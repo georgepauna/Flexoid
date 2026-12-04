@@ -258,11 +258,9 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     (x, out) => {
       const e = smoothstep(elbowX - 0.05, elbowX + 0.05, x);
       const w = smoothstep(wristX - 0.03, wristX + 0.015, x);
-      // the inner half of the shoulder ball stays with the collar bone, so a lowered arm keeps a natural shoulder line
-      const sh = 0.55 * smoothstep(shX + 0.04, shX - 0.045, x);
+      // the whole shoulder ball turns with the upper arm, so the shoulder stays round in every pose
       out.fill(0);
-      out[BONE_INDEX.LeftShoulder] = sh;
-      out[BONE_INDEX.LeftUpperArm] = (1 - e) * (1 - sh);
+      out[BONE_INDEX.LeftUpperArm] = 1 - e;
       out[BONE_INDEX.LeftLowerArm] = e * (1 - w);
       out[BONE_INDEX.LeftHand] = e * w;
       return out;
