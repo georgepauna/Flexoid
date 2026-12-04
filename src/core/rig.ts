@@ -339,22 +339,33 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   const hkey = (dx: number, zf: number, zb: number, y: number, dy: number, e = 2.8): TubeKeyDef =>
     k(wristX + dx * hd, [wristX + dx * hd, shoulderY + dy * hd, 0.002], [zf * hd, zb * hd, y * hd, y * hd], e);
   const handSkin = (_s: number, out: Skin) => skinRamp(out, 'LeftHand', 'LeftHand', 0);
+  // The hand starts as a stub of wrist that carries the forearm on: a little
+  // slimmer than the arm where it is still inside it, a little fuller where the
+  // arm ends, so the two cross at a slight angle and no crease shows.
+  const stub = (dx: number, grow: number, e: number): TubeKeyDef => {
+    const r = armL.ring(armL.tOf(wristX + dx)).r;
+    return k(wristX + dx, [wristX + dx, shoulderY, 0.001], [r[0] + grow, r[1] + grow, r[2] + grow, r[3] + grow], e);
+  };
   const handL = new Tube(
     'handL',
     X,
     Z,
     Y,
     [
+      k(wristX - 0.036, [wristX - 0.036, shoulderY, 0], [0, 0, 0, 0], 2),
+      stub(-0.024, -0.002, 2),
+      stub(-0.004, 0.0006, 2.1),
       // the palm; the fingers are separate, jointed sweeps (see body.ts)
-      hkey(-0.02, 0, 0, 0, 0, 2),
-      hkey(0.0, 0.029, 0.029, 0.019, 0, 2.3),
       hkey(0.03, 0.038, 0.036, 0.0165, -0.001, 2.7),
       hkey(0.065, 0.0405, 0.0395, 0.0145, -0.001, 3),
-      hkey(0.088, 0.0375, 0.0375, 0.0118, -0.001, 3),
-      hkey(0.098, 0.03, 0.031, 0.007, -0.001, 2.6),
-      hkey(0.102, 0, 0, 0, -0.001, 2),
+      hkey(0.082, 0.039, 0.0385, 0.0126, -0.001, 3),
+      // a blunt front edge for the fingers to grow out of, set back on the little finger's side
+      hkey(0.091, 0.038, 0.03, 0.0114, -0.001, 3),
+      hkey(0.097, 0.0365, 0.017, 0.0106, -0.001, 2.8),
+      hkey(0.1005, 0.033, 0.011, 0.0082, -0.001, 2.4),
+      hkey(0.1025, 0, 0, 0, -0.001, 2),
     ],
-    { wrist: wristX, palm: wristX + 0.045 * hd, knuckles: wristX + 0.088 * hd, tip: wristX + 0.102 * hd },
+    { wrist: wristX, palm: wristX + 0.045 * hd, knuckles: wristX + 0.088 * hd, tip: wristX + 0.1025 * hd },
     handSkin,
   );
 

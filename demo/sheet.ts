@@ -58,10 +58,12 @@ spec.cells.forEach((cell, i) => {
   scene.add(ground);
   const f = new Flexoid(typeof cell.config === 'string' ? PRESETS[cell.config] : (cell.config ?? {}));
   scene.add(f.object);
+  (window as any).__f = f;
   if (cell.anim) {
     f.play(cell.anim, { fade: 0 });
     f.update(cell.time ?? 0);
   }
+  if ((cell as any).hide) f.object.traverse((o: any) => { if (o.isMesh && new RegExp((cell as any).hide).test(o.name)) o.visible = false; });
   if (cell.wire) f.object.traverse((o: any) => { if (o.isMesh) o.material.wireframe = true; });
   const h = f.rig.params.height;
   const cam = new THREE.PerspectiveCamera(30, spec.w / spec.h, 0.05, 50);

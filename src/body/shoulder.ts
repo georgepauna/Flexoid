@@ -14,13 +14,16 @@ export const SINK = 0.0013;
  * The chest and the back run out onto the arm in an arc tangent to both,
  * instead of meeting it at a seam. Given a point of the torso's surface and
  * its normal there, this is how far the skin is lifted along that normal.
- * The body uses it for the skin, garments for whatever lies over it.
+ * The body uses it for the skin, garments for whatever lies over it. `info`,
+ * if given, is told how far past the arm's surface the point lies (metres
+ * along the torso, 0 where it is still outside).
  */
-export function shoulderBlend(c: Ctx): (p: Vector3, n: Vector3) => number {
+export function shoulderBlend(c: Ctx): (p: Vector3, n: Vector3, info?: { past: number }) => number {
   const d = c.d;
   const arm = c.t.armL;
   const ring = makeRing();
-  return (p, n) => {
+  return (p, n, info) => {
+    if (info) info.past = 0;
     const ax = Math.abs(p.x);
     const dy = p.y - d.shoulderY;
     if (ax < d.shX - 0.1 || Math.abs(dy) > 0.13) return 0;
@@ -42,6 +45,9 @@ export function shoulderBlend(c: Ctx): (p: Vector3, n: Vector3) => number {
     const u = (R * (1 - cos) - dist) / sin;
     if (u <= 0) return 0;
     const uMax = R * sin;
-    return u <= uMax ? R - Math.sqrt(R * R - u * u) : R * (1 - cos) * (1 - smoothstep(uMax, uMax + 0.03, u));
+    if (u <= uMax) return R - Math.sqrt(R * R - u * u);
+    // past the point where the arc lands on the arm the torso is under the arm's skin
+    if (info) info.past = u - uMax;
+    return R * (1 - cos) * (1 - smoothstep(uMax, uMax + 0.03, u));
   };
 }
