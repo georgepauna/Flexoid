@@ -3,7 +3,7 @@ import { BONE_COUNT, BONE_INDEX, Skin } from '../core/bones';
 import { LoftOpts } from '../core/builder';
 import { DEG, lerp, smoothstep, TAU } from '../core/math';
 import { loft, sweep } from '../core/builder';
-import { sheet } from '../core/prims';
+import { ball, facing, sheet } from '../core/prims';
 import { TubeName } from '../core/rig';
 import { makeRing, Ring, Tube } from '../core/tube';
 import { Cover, Ctx } from './types';
@@ -279,6 +279,8 @@ export interface SkirtOpts {
   flare: number;
   pleats?: number;
   pleatDepth?: number;
+  /** Knife pleats: each fold swells slowly and breaks off in a hard edge (default: soft waves). */
+  sharp?: boolean;
   /** Open sweep, e.g. coat tails that leave the front open. */
   theta?: [number, number];
   /** Extra hem length by angle (tattered edges, high-low hems). */
@@ -295,6 +297,8 @@ export interface SkirtOpts {
   lip?: number;
   /** Extra gap that opens up just below the waist seam (a belted tunic blousing out over trousers). */
   bloom?: number;
+  /** Heights relative to the hip joint between which the cloth passes from the hips to the legs (default [0.05, -0.1]). */
+  blend?: [number, number];
   /** Room kept around the bare thighs (default: most of `offset`). Garments worn over trousers want about 0.03. */
   clear?: number;
 }
@@ -346,7 +350,10 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
       const drop = Math.max(0, hipsY - y);
       const grow = 1 + o.flare * below + drop * 0.12;
       let gap = o.offset + extra - (inLip ? lip : 0) + bloom * smoothstep(0, 0.07, o.top - y);
-      if (o.pleats) gap += (o.pleatDepth ?? 0.012) * below * (0.5 + 0.5 * Math.cos(theta * o.pleats));
+      if (o.pleats) {
+        const ph = (theta * o.pleats) / TAU;
+        gap += (o.pleatDepth ?? 0.012) * below * (o.sharp ? Math.pow(Math.max(0, ph - Math.floor(ph + 1e-6)), 1.3) : 0.5 + 0.5 * Math.cos(theta * o.pleats));
+      }
       let x = _p.x * grow + _n.x * gap;
       let z = _p.z * grow + _n.z * gap;
       // never let a thigh show through: stay outside both legs at this height
@@ -368,7 +375,7 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
     },
     (p) => {
       // hips at the waist; further down each side follows its own leg
-      const w = smoothstep(d.hipY + 0.05, d.hipY - 0.1, p.y) * (0.96 - 0.6 * stiff);
+      const w = smoothstep(d.hipY + (o.blend ? o.blend[0] : 0.05), d.hipY + (o.blend ? o.blend[1] : -0.1), p.y) * (0.96 - 0.6 * stiff);
       const left = smoothstep(-0.13, 0.13, p.x);
       const shin = smoothstep(kneeY + 0.03, kneeY - 0.16, p.y) * 0.8;
       // above the hips the cloth moves exactly like the torso under it
@@ -384,3 +391,30 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
     !o.theta,
   );
 }
+
+/**
+ * Fold lines drawn down a skirt: thin strips lying just outside the cloth at
+ * the given angles, so the pleats stay visible in an export. With knife pleats,
+ * `pleatLines` puts one on the crest of every `every`-th fold.
+ */
+export function skirtLines(c: Ctx, channel: string, o: SkirtOpts, angles: number[], range: [number, number] = [0.14, 0.9], width = 0.011): void {
+  for (const a of angles) skirt(c, channel, { ...o, theta: [a - width, a + width], range, extra: (o.extra ?? 0) + 0.0012, lip: 0, cols: 2, rows: (o.rows ?? Math.max(6, (o.top - o.hem) * 26)) });
+}
+export function pleatLines(o: SkirtOpts, every = 1, shift = 0): number[] {
+  const n = o.pleats ?? 0;
+  const out: number[] = [];
+  for (let i = shift; i < n; i += every) out.push(((i + 1) * TAU) / n - 0.034);
+  return out;
+}
+
+/** A row of rivets or studs round a tube at one height. */
+export function rivets(c: Ctx, channel: string, tube: Tube | TubeName, t: number, angles: number[], offset: number | ((theta: number, t: number) => number), size = 0.0045): void {
+  const tb = tubeOf(c, tube);
+  const skin = skinAt(tb, t);
+  for (const th of angles) {
+    tb.surf(t, th, _p, _n);
+    ball(c.m(channel), facing(_p.clone().addScaledVector(_n, typeof offset === 'function' ? offset(th, t) : offset), _n, [size, size, size * 0.6]), skin, { rows: 3, cols: 6 });
+  }
+}
+/** Evenly spaced angles between two (inclusive). */
+export const spread = (a0: number, a1: number, n: number): number[] => Array.from({ length: n }, (_, i) => (n === 1 ? (a0 + a1) / 2 : a0 + ((a1 - a0) * i) / (n - 1)));

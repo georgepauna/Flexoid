@@ -161,14 +161,32 @@ export function maxHairAt(c: Ctx, t: number): number {
 function drawScalp(c: Ctx, s: Scalp, channel = 'main', warp?: (p: Vector3, k: number, theta: number, t: number) => void): void {
   const hs = c.d.hs;
   c.loft(channel, 'head', {
-    from: s.line,
+    // the hairline is cut into points: it draws back at each parting
+    from: (theta) => Math.min(0.97, s.line(theta) + 0.022 * locks(theta, 0)),
     to: 1,
-    rows: 20,
-    cols: 56,
+    rows: 28,
+    cols: 126,
     lipStart: s.lip * hs,
-    offset: (k, theta, t) => tuck(c, t, s.thick(theta, t, k) * hs),
+    offset: (k, theta, t) => {
+      const base = s.thick(theta, t, k) * hs;
+      return tuck(c, t, base - locks(theta, k) * Math.min(0.009 * hs, base * 0.6));
+    },
     warp,
   });
+}
+
+/**
+ * Hair is drawn in chunky locks, not as a smooth cap: V-shaped partings run
+ * from the crown to the hairline, uneven in width and depth, wandering a
+ * little on the way. 0 on a lock, up to 1 in a parting.
+ */
+function locks(theta: number, k: number): number {
+  const u = (theta / (Math.PI * 2)) * 21 + 0.6 * Math.sin(theta * 2 + 0.7) + 0.32 * Math.sin(k * 5 + theta * 4);
+  const id = Math.floor(u);
+  const f = u - id;
+  const h = Math.sin(id * 127.1 + 3.7) * 43758.5453;
+  const depth = 0.5 + 0.5 * (h - Math.floor(h));
+  return Math.max(0, 1 - Math.abs(f - 0.5) / 0.2) * depth * smoothstep(1, 0.8, k);
 }
 
 const _skin = new Float32Array(BONE_COUNT);

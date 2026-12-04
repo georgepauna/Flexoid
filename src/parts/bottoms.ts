@@ -2,7 +2,7 @@ import { DEG, smoothstep, TAU } from '../core/math';
 import { ball, facing } from '../core/prims';
 import { Vector3 } from 'three';
 import { Ctx, registerPart } from './types';
-import { BACK, band, creases, finer, FRONT, INK, joint, LAYER, legCover, near, patch, piping, ridge, seat, seatCover, skinAt, skirt, Stroke, strokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, creases, finer, FRONT, INK, joint, LAYER, legCover, near, patch, piping, pleatLines, ridge, rivets, seat, seatCover, skinAt, skirt, skirtLines, Stroke, strokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
 import { Tube } from '../core/tube';
 
 /** Leg-tube angle of the outer side of a leg (sgn +1 = left leg). */
@@ -55,11 +55,19 @@ registerPart({
   id: 'briefs',
   slot: 'bottom',
   label: 'Briefs',
-  channels: { main: { label: 'Fabric', color: '#3b4a6b' }, band: { label: 'Waistband', color: '#e9e6df' } },
+  channels: { main: { label: 'Fabric', color: '#3b4a6b' }, band: { label: 'Waistband', color: '#e9e6df' }, ink: INK },
   build(c) {
+    const leg = c.t.legL;
     const top = seat(c, 'main', LAYER.under, 0.0);
-    band(c, 'band', 'torso', top - 0.012, top + 0.002, LAYER.under, 0.003);
-    trouserLegs(c, 'main', c.t.legL.m('hip', 0.045), LAYER.under, 0.004);
+    // a broad elastic waistband
+    band(c, 'band', 'torso', top - 0.022, top + 0.002, LAYER.under, 0.003);
+    const end = leg.m('hip', 0.045);
+    trouserLegs(c, 'main', end, LAYER.under, 0.004);
+    // the seams of the front panel, and the seat seam
+    const fit = () => LAYER.under;
+    for (const s of [1, -1]) strokes(c, 'ink', 'torso', fit, [[top - 0.024, top * 0.34, FRONT + s * 0.34, FRONT + s * 0.1]], { taper: false, width: 0.0015, bow: s * 0.004 });
+    strokes(c, 'ink', 'torso', fit, [[top - 0.024, top * 0.3, BACK, BACK]], { taper: false, width: 0.0015 });
+    for (const s of [1, -1]) strokes(c, 'ink', 'torso', fit, [[top * 0.62, top * 0.5, FRONT + s * 0.2, FRONT + s * 0.7]], { width: 0.002 });
   },
   covers: (c) => [seatCover(c, c.t.torso.m('belt')), ...legCover(c.t.legL.m('hip', 0.045))],
 });
@@ -226,15 +234,27 @@ registerPart({
   id: 'skirt',
   slot: 'bottom',
   label: 'Pleated skirt',
-  channels: { main: { label: 'Fabric', color: '#8c3f5a' }, band: { label: 'Waistband', color: '#5e2a3d' } },
+  channels: { main: { label: 'Fabric', color: '#8c3f5a' }, band: { label: 'Waistband & straps', color: '#5e2a3d', kind: 'leather' }, buckle: { label: 'Buckles', color: '#c9b37a', kind: 'metal' }, ink: INK },
   build(c) {
     const torso = c.t.torso;
+    const L = torso.length;
     underBriefs(c, 'main');
     const top = torso.m('belt', 0.035);
     // under a dress, robe, coat or tunic it lies flat, as a slip
     const slip = c.has('top', 'skirted');
-    skirt(c, 'main', { top: torso.sOf(top), hem: c.d.hipY - 0.22, offset: LAYER.bottom, flare: slip ? 0.04 : 0.42, pleats: 14, pleatDepth: slip ? 0.003 : 0.022, clear: slip ? 0.006 : undefined });
-    band(c, 'band', 'torso', top - 0.03, top + 0.004, LAYER.bottom, 0.003);
+    const shape = { top: torso.sOf(top), hem: c.d.hipY - 0.22, offset: LAYER.bottom, flare: slip ? 0.04 : 0.36, pleats: 14, pleatDepth: slip ? 0.003 : 0.02, sharp: !slip, cols: 56, clear: slip ? 0.006 : undefined };
+    skirt(c, 'main', shape);
+    band(c, 'band', 'torso', top - 0.034, top + 0.004, LAYER.bottom, 0.004);
+    if (slip) return;
+    // a kilt: knife pleats all round, a stitched hem, two buckled straps on the hip
+    skirt(c, 'ink', { ...shape, range: [0.9, 0.925], extra: 0.0014, lip: 0 });
+    skirtLines(c, 'ink', shape, pleatLines(shape), [0.2, 0.88], 0.008);
+    const hip = FRONT + 0.85;
+    for (const dy of [0.05, 0.085]) {
+      const tt = top - dy / L;
+      band(c, 'band', 'torso', tt - 0.009 / L, tt + 0.009 / L, 0, 0, { theta: [hip - 0.42, hip + 0.3], cols: 6, offset: (k) => LAYER.bottom + 0.012 + 0.016 * (dy - 0.03) / 0.055 + 0.002 * Math.pow(Math.max(0, Math.sin(Math.PI * k)), 0.3) });
+      rivets(c, 'buckle', 'torso', tt, [hip - 0.1], LAYER.bottom + 0.016 + 0.016 * (dy - 0.03) / 0.055, 0.007);
+    }
   },
   covers: underBriefsCovers,
 });
@@ -243,16 +263,23 @@ registerPart({
   id: 'longskirt',
   slot: 'bottom',
   label: 'Long skirt',
-  channels: { main: { label: 'Fabric', color: '#3d5a6e' }, band: { label: 'Waistband & hem', color: '#d9c7a0' } },
+  channels: { main: { label: 'Fabric', color: '#3d5a6e' }, band: { label: 'Waistband & hem', color: '#d9c7a0' }, buckle: { label: 'Clasp', color: '#c9b37a', kind: 'metal' }, ink: INK },
   build(c) {
     const torso = c.t.torso;
     underBriefs(c, 'main');
     const top = torso.m('belt', 0.035);
     const slip = c.has('top', 'skirted');
-    const shape = { top: torso.sOf(top), hem: 0.13, offset: LAYER.bottom, flare: slip ? 0.3 : 0.5, pleats: 7, pleatDepth: slip ? 0.012 : 0.03, cols: 42, clear: slip ? 0.006 : undefined };
+    const shape = { top: torso.sOf(top), hem: 0.13, offset: LAYER.bottom, flare: slip ? 0.3 : 0.4, pleats: 7, pleatDepth: slip ? 0.012 : 0.036, sharp: !slip, cols: 56, clear: slip ? 0.006 : undefined };
     skirt(c, 'main', shape);
     skirt(c, 'band', { ...shape, range: [0.93, 1], extra: 0.003 });
-    band(c, 'band', 'torso', top - 0.03, top + 0.004, LAYER.bottom, 0.003);
+    band(c, 'band', 'torso', top - 0.04, top + 0.004, LAYER.bottom, 0.0045);
+    if (slip) return;
+    // a wrap skirt: the bound edge runs down the front from a clasp at the waist
+    const wrap = FRONT + 0.34;
+    skirt(c, 'band', { ...shape, theta: [wrap - 0.045, wrap + 0.045], range: [0.02, 0.93], extra: 0.0025, lip: 0, cols: 2 });
+    skirt(c, 'band', { ...shape, range: [0.885, 0.903], extra: 0.002, lip: 0 });
+    skirtLines(c, 'ink', shape, pleatLines(shape), [0.18, 0.86]);
+    rivets(c, 'buckle', 'torso', top - 0.018, [wrap], LAYER.bottom + 0.007, 0.011);
   },
   covers: underBriefsCovers,
 });
@@ -264,43 +291,60 @@ registerPart({
   channels: {
     main: { label: 'Plate', color: '#9aa3ad', kind: 'metal' },
     under: { label: 'Cloth', color: '#3a3f4a' },
-    trim: { label: 'Trim', color: '#c9a94e', kind: 'metal' },
+    trim: { label: 'Trim & rivets', color: '#c9a94e', kind: 'metal' },
+    strap: { label: 'Straps', color: '#4a3524', kind: 'leather' },
+    ink: INK,
   },
   build(c) {
     const leg = c.t.legL;
+    const L = leg.length;
     const top = seat(c, 'under', LAYER.bottom);
-    trouserLegs(c, 'under', leg.m('ankle', -0.03), LAYER.bottom);
-    band(c, 'trim', 'torso', top - 0.034, top - 0.002, LAYER.bottom, 0.004);
+    const end = leg.m('ankle', -0.03);
+    const knee = leg.m('knee', 0.01);
+    const fold = creases(leg, knee, BACK, 0.0035);
+    const cloth = (th: number, t: number) => LAYER.bottom + (t > 0 ? fold(th, t) : 0);
+    trouserLegs(c, 'under', end, (_k, th, t) => cloth(th, t), 0.006, finer(leg, knee, 26, 0.14));
+    band(c, 'strap', 'torso', top - 0.034, top - 0.002, LAYER.bottom, 0.004);
+    buckle(c, 'trim', top - 0.018, LAYER.bottom + 0.002);
     const p = new Vector3();
     const n = new Vector3();
     c.sides((side, sgn) => {
       const tube = c.tube('leg', side);
       const inner = outer(-sgn);
-      // cuisse: flared at the top, slimmer on the inside of the thigh
-      c.loft('main', tube, {
-        from: leg.m('hip', 0.075),
-        to: leg.m('knee', -0.055),
-        rows: 30,
-        lipStart: 0.008,
-        lipEnd: 0.008,
-        offset: (k, th) => (LAYER.bottom + 0.011 + 0.012 * (1 - k) * (1 - k)) * (1 - 0.45 * near(th, inner, 1.3)) + 0.004 * near(th, 90 * DEG, 0.5),
-      });
-      // greave with a ridge down the shin
-      c.loft('main', tube, {
-        from: leg.m('knee', 0.05),
-        to: leg.m('ankle', -0.04),
-        rows: 30,
-        lipStart: 0.008,
-        lipEnd: 0.008,
-        offset: (k, th) => LAYER.boot + 0.006 + 0.006 * near(th, 90 * DEG, 0.6) + 0.005 * Math.pow(1 - k, 3),
-      });
-      band(c, 'trim', tube, leg.m('ankle', -0.07), leg.m('ankle', -0.04), LAYER.boot + 0.006, 0.004);
-      // knee cop: a dome over the kneecap that stays put as the knee bends
+      legLines(c, 'ink', tube, sgn, cloth, end, { seam: false });
+      // cuisse: flared at the top, ridged down the front, slimmer on the inside of the thigh
+      const c0 = leg.m('hip', 0.075);
+      const c1 = leg.m('knee', -0.055);
+      const cuisse = (k: number, th: number) => (LAYER.bottom + 0.01 + 0.012 * (1 - k) * (1 - k)) * (1 - 0.45 * near(th, inner, 1.3)) + 0.006 * Math.pow(near(th, 90 * DEG, 0.45), 1.6);
+      c.loft('main', tube, { from: c0, to: c1, rows: 30, cols: 32, lipStart: 0.008, lipEnd: 0.008, offset: (k, th) => cuisse(k, th) });
+      // it only wraps the front and outside: straps close it behind
+      band(c, 'trim', tube, c0, c0 + 0.014 / L, 0, 0, { offset: (k, th) => cuisse(0.03, th) + 0.0008 + 0.002 * Math.sqrt(Math.max(0, Math.sin(Math.PI * k))) });
+      band(c, 'trim', tube, c1 - 0.014 / L, c1, 0, 0, { offset: (k, th) => cuisse(0.97, th) + 0.0008 + 0.002 * Math.sqrt(Math.max(0, Math.sin(Math.PI * k))) });
+      for (const f of [0.3, 0.68]) {
+        const tt = c0 + (c1 - c0) * f;
+        band(c, 'strap', tube, tt - 0.009 / L, tt + 0.009 / L, 0, 0, { theta: [200 * DEG, 340 * DEG], cols: 6, offset: (k, th) => cuisse(f, th) + 0.0012 + 0.0018 * Math.pow(Math.max(0, Math.sin(Math.PI * k)), 0.3) });
+        rivets(c, 'trim', tube, tt, [outer(sgn) - sgn * 0.5], cuisse(f, outer(sgn)) + 0.002, 0.0045);
+      }
+      // greave with a sharp ridge down the shin, flared over the knee and the ankle
+      const g0 = leg.m('knee', 0.05);
+      const g1 = leg.m('ankle', -0.04);
+      const greave = (k: number, th: number) => LAYER.boot + 0.005 + 0.008 * Math.pow(near(th, 90 * DEG, 0.5), 1.6) + 0.006 * Math.pow(1 - k, 3) + 0.004 * Math.pow(k, 4);
+      c.loft('main', tube, { from: g0, to: g1, rows: 30, cols: 32, lipStart: 0.008, lipEnd: 0.008, offset: (k, th) => greave(k, th) });
+      band(c, 'trim', tube, g0, g0 + 0.014 / L, 0, 0, { offset: (k, th) => greave(0.03, th) + 0.0008 + 0.002 * Math.sqrt(Math.max(0, Math.sin(Math.PI * k))) });
+      band(c, 'trim', tube, g1 - 0.03 / L, g1, 0, 0, { offset: (k, th) => greave(0.95, th) + 0.0008 + 0.003 * Math.sqrt(Math.max(0, Math.sin(Math.PI * k))) });
+      const gm = (g0 + g1) / 2;
+      band(c, 'strap', tube, gm - 0.009 / L, gm + 0.009 / L, 0, 0, { theta: [200 * DEG, 340 * DEG], cols: 6, offset: (k, th) => greave(0.5, th) + 0.0012 + 0.0018 * Math.pow(Math.max(0, Math.sin(Math.PI * k)), 0.3) });
+      // poleyn: a pointed cop over the kneecap that stays put as the knee bends, a lame above and below, a wing on the outside
       const kt = leg.m('knee');
+      const ks = skinAt(tube, kt);
       tube.surf(kt, 90 * DEG, p, n);
       const r = 0.052 * Math.pow(c.rig.params.legs, 0.6);
-      ball(c.m('main'), facing(p.clone().addScaledVector(n, -0.012), n, [r, r * 1.15, r * 0.72]), skinAt(tube, kt), { rows: 7, cols: 12 });
-      ball(c.m('trim'), facing(p.clone().addScaledVector(n, r * 0.58), n, [r * 0.3, r * 0.3, r * 0.2]), skinAt(tube, kt), { rows: 4, cols: 8 });
+      for (const dy of [0.04, -0.04]) ball(c.m('main'), facing(p.clone().addScaledVector(n, -0.016).add(new Vector3(0, dy, 0)), n, [r * 0.95, r * 0.6, r * 0.6]), ks, { rows: 5, cols: 10 });
+      ball(c.m('main'), facing(p.clone().addScaledVector(n, -0.012), n, [r, r * 1.05, r * 0.72]), ks, { rows: 7, cols: 12, warp: (q) => void (q.z += 0.4 * Math.max(0, q.z) * Math.max(0, 1 - 2.2 * Math.hypot(q.x, q.y))) });
+      ball(c.m('trim'), facing(p.clone().addScaledVector(n, r * 0.66), n, [r * 0.2, r * 0.2, r * 0.16]), ks, { rows: 4, cols: 8 });
+      tube.surf(kt, outer(sgn), p, n);
+      ball(c.m('main'), facing(p.clone().addScaledVector(n, 0.012), n, [r * 0.7, r * 0.95, r * 0.16]), ks, { rows: 5, cols: 10 });
+      ball(c.m('trim'), facing(p.clone().addScaledVector(n, 0.021), n, [r * 0.14, r * 0.14, r * 0.1]), ks, { rows: 3, cols: 6 });
     });
   },
   covers: (c) => [seatCover(c, c.t.torso.m('belt', 0.035)), ...legCover(c.t.legL.m('ankle', -0.03))],

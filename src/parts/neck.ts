@@ -4,7 +4,7 @@ import { sweep } from '../core/builder';
 import { lerp, smoothstep, TAU } from '../core/math';
 import { ball, facing, sheet } from '../core/prims';
 import { Ctx, registerPart } from './types';
-import { BACK, band, FRONT, frontLayer, near, skinAt, topEase, topLayer } from './util';
+import { BACK, band, FRONT, frontLayer, INK, near, piping, skinAt, strokes, topEase, topLayer } from './util';
 
 const _p = new Vector3();
 const _n = new Vector3();
@@ -43,7 +43,7 @@ registerPart({
   id: 'scarf',
   slot: 'neck',
   label: 'Scarf',
-  channels: { main: { label: 'Wool', color: '#c94f3d', kind: 'knit' }, trim: { label: 'Fringe', color: '#f0e6d0', kind: 'knit' } },
+  channels: { main: { label: 'Wool', color: '#c94f3d', kind: 'knit' }, trim: { label: 'Fringe', color: '#f0e6d0', kind: 'knit' }, ink: INK },
   build(c) {
     const t = c.t.torso;
     const g = topLayer(c);
@@ -67,6 +67,30 @@ registerPart({
     const t1 = t.m('chest', -0.07);
     strip(c, 'main', (f) => th - 0.06 * f, t0, t1, gap, (f) => 0.066 + 0.012 * f, 0.007);
     strip(c, 'trim', th - 0.06, t1 - 0.004 / t.length, t1 - 0.028 / t.length, gap, () => 0.072, 0.004);
+    // the fringe: a row of tassels
+    for (let i = 0; i < 6; i++) {
+      const a = th - 0.06 + (i - 2.5) * 0.045;
+      piping(c, 'trim', 'torso', (f) => [t1 - (0.026 + 0.03 * f) / t.length, a + 0.004 * Math.sin(i * 2.1) * f], gap + 0.004, (f) => 0.0036 * (1 - 0.45 * f), 3, 4);
+    }
+    // the folds of the turns, and the creases where the end leaves the knot
+    const c0 = t.m('collar', -0.004);
+    const c1 = t.m('neckMid', 0.03);
+    const roll = (thh: number, tt: number) => {
+      const k = (tt - c0) / (c1 - c0);
+      const wrap = Math.pow(Math.abs(Math.sin(Math.PI * (k * 2 + 0.07 * Math.sin(thh * 2)))), 0.55);
+      return Math.max(0.01, (g + 0.004) * (1 - k * 1.3)) + 0.01 + 0.017 * wrap * (1 - 0.25 * k) + 0.001;
+    };
+    const list: [number, number, number, number][] = [];
+    for (let i = 0; i < 7; i++) {
+      const a = FRONT + 0.75 + i * 0.82;
+      list.push([lerp(c0, c1, 0.12 + 0.5 * (i % 2)), lerp(c0, c1, 0.36 + 0.5 * (i % 2)), a, a + 0.5]);
+    }
+    strokes(c, 'ink', 'torso', roll, list, { width: 0.0026 });
+    strokes(c, 'ink', 'torso', gap + 0.0075, [
+      [t0 - 0.02 / t.length, t0 - 0.075 / t.length, th - 0.01, th + 0.035],
+      [t0 - 0.03 / t.length, t0 - 0.13 / t.length, th - 0.05, th - 0.075],
+      [lerp(t0, t1, 0.62), lerp(t0, t1, 0.8), th - 0.02, th - 0.07],
+    ], { width: 0.0024 });
   },
 });
 
@@ -166,7 +190,7 @@ registerPart({
   id: 'bandana',
   slot: 'neck',
   label: 'Bandana',
-  channels: { main: { label: 'Cloth', color: '#b8402e' }, trim: { label: 'Border', color: '#f2e8cf' } },
+  channels: { main: { label: 'Cloth', color: '#b8402e' }, trim: { label: 'Border', color: '#f2e8cf' }, ink: INK },
   build(c) {
     const t = c.t.torso;
     const g = topLayer(c);
@@ -180,6 +204,19 @@ registerPart({
       lipEnd: 0.008,
       offset: (k) => Math.max(0.006, (g + 0.004) * (1 - k)) + 0.005 + 0.008 * Math.sin(Math.PI * k),
     });
+    // knotted at the nape, with two short ends
+    t.surf(t.m('neckBase', 0.0), BACK, _p, _n);
+    const kn = _p.clone().addScaledVector(_n, g + 0.016);
+    const ks = skinAt(t, t.m('neckBase', 0.0));
+    ball(c.m('main'), facing(kn, _n, [0.016, 0.014, 0.011]), ks, { rows: 5, cols: 8, warp: (q) => void q.multiplyScalar(1 / Math.max(Math.abs(q.x), Math.abs(q.y), 0.72)) });
+    for (const sgn of [1, -1]) {
+      const pts = [0, 0.03, 0.062].map((dy) => kn.clone().add(new Vector3(sgn * (0.006 + dy * 0.5), -dy, -0.004 - dy * 0.1)));
+      sweep(c.m('main'), pts, () => [0.003, 0.012], ks, { caps: true, cols: 6, up: new Vector3(0, 0, -1) });
+    }
+    // drawn folds fanning from the neck across the triangle
+    const fl: [number, number, number, number][] = [];
+    for (const a of [-0.34, -0.12, 0.1, 0.3]) fl.push([t.m('collar', 0.004), t.m('collar', -0.05 - 0.02 * Math.cos(a * 7)), FRONT + a, FRONT + a * 0.55]);
+    strokes(c, 'ink', 'torso', (_th, tt) => g + lerp(0.0155, 0.0085, smoothstep(t.m('collar', 0.016), t.m('collar', -0.06), tt)), fl, { width: 0.0024 });
     // the triangle hanging over the chest, with a border peeking out behind it
     const tTop = t.m('collar', 0.016);
     const tri = (channel: string, half: number, tTip: number, lift: number) =>
