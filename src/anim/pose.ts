@@ -33,6 +33,32 @@ export interface ArmPose {
   wrist?: [number, number, number];
 }
 
+/** Send a hand somewhere: the arm is solved to put the wrist there. */
+export interface Reach {
+  /**
+   * Where the wrist goes (reference metres, as for a figure 1.75 m tall), in
+   * the frame of `space`. x is towards the arm's own side, so the same numbers
+   * serve both arms; y is up, z forward.
+   */
+  at: [number, number, number];
+  /**
+   * 'world': from the spot on the floor under the figure. 'hips', 'chest',
+   * 'head': from that joint, turning with it. 'body': from the chest joint but
+   * square to the world, for hands that hold a line while the trunk turns
+   * behind them. Default 'chest'.
+   */
+  space?: 'world' | 'hips' | 'chest' | 'head' | 'body';
+  /** Which way the elbow points, in the chest's frame: default down, a little out and back. */
+  elbow?: [number, number, number];
+  /**
+   * Turn of the forearm, degrees. At 0 the palm faces across the bend of the
+   * elbow (thumb up on a forearm held out in front); + turns it up, - down.
+   */
+  roll?: number;
+  /** 0..1: how far the arm has gone over from its posed angles (see `arm`) to the reach. Default 1. */
+  mix?: number;
+}
+
 export interface FootPose {
   /** Offset of the sole from its rest spot, in leg lengths. */
   x?: number;
@@ -56,6 +82,10 @@ export class Pose {
   footR: Required<FootPose> = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0 };
   /** Finger curl per hand, 0..1. */
   curl = { L: 0.26, R: 0.26 };
+  /** Index finger on its own (pointing), where it is not to follow the hand's curl. */
+  index: { L: number | null; R: number | null } = { L: null, R: null };
+  reachL: Reach | null = null;
+  reachR: Reach | null = null;
 
   constructor() {
     for (const n of BONE_NAMES) this.q[n] = new Quaternion();
@@ -67,13 +97,21 @@ export class Pose {
     this.footL = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0 };
     this.footR = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0 };
     this.curl.L = this.curl.R = 0.26;
+    this.reachL = this.reachR = null;
+    this.index.L = this.index.R = null;
     return this;
   }
 
-  /** Finger curl: 0 = flat hand, 0.26 = relaxed (the default), 1 = fist. */
-  fingers(side: 'L' | 'R' | 'both', curl: number): this {
-    if (side !== 'R') this.curl.L = curl;
-    if (side !== 'L') this.curl.R = curl;
+  /** Finger curl: 0 = flat hand, 0.26 = relaxed (the default), 1 = fist. `index` curls the index finger on its own: 0 with a fist points. */
+  fingers(side: 'L' | 'R' | 'both', curl: number, index: number | null = null): this {
+    if (side !== 'R') {
+      this.curl.L = curl;
+      this.index.L = index;
+    }
+    if (side !== 'L') {
+      this.curl.R = curl;
+      this.index.R = index;
+    }
     return this;
   }
 
@@ -106,6 +144,16 @@ export class Pose {
     this.q[(P + 'Shoulder') as BoneName].copy(rz(s * (a.shrug ?? 0)));
     const w = a.wrist ?? [0, 0, 0];
     this.q[(P + 'Hand') as BoneName].copy(rz(-s * w[0]).multiply(ry(-s * w[1])).multiply(rx(-w[2])));
+    return this;
+  }
+  /**
+   * Put a wrist at a point: on the chin, on a hip, on the floor, on the other
+   * hand. Shrug and wrist still come from `arm`; with `mix` below 1 the arm is
+   * part of the way there from the angles `arm` gave it.
+   */
+  reach(side: 'L' | 'R', r: Reach): this {
+    if (side === 'L') this.reachL = r;
+    else this.reachR = r;
     return this;
   }
   foot(side: 'L' | 'R', f: FootPose): this {
@@ -240,10 +288,12 @@ export class Solver {
           set('Distal', _y.set(0.3 * s, -0.6, -0.74), 46 * c);
         } else {
           const k = f === 'Index' ? 0.92 : f === 'Little' ? 1.1 : f === 'Ring' ? 1.05 : 1;
+          const own = f === 'Index' ? (side === 'L' ? p.index.L : p.index.R) : null;
+          const cf = own === null ? c : clamp(own, 0, 1.1);
           const down = _y.set(0, -1, 0);
-          set('Proximal', down, 76 * c * k);
-          set('Intermediate', down, 100 * Math.pow(c, 0.9) * k);
-          set('Distal', down, 62 * c * k);
+          set('Proximal', down, 76 * cf * k);
+          set('Intermediate', down, 100 * Math.pow(cf, 0.9) * k);
+          set('Distal', down, 62 * cf * k);
         }
       }
     }
@@ -252,6 +302,59 @@ export class Solver {
     const chestQ = spineW.clone().multiply(p.q.Chest);
     const spineP = hipsP.clone().add(_v.copy(this.off.Spine).applyQuaternion(hipsQ));
     const chestP = spineP.clone().add(_v.copy(this.off.Chest).applyQuaternion(spineW));
+
+    // arms sent to a point: two-bone IK from the shoulder to the wrist
+    for (const side of ['L', 'R'] as const) {
+      const r = side === 'L' ? p.reachL : p.reachR;
+      const mix = clamp(r?.mix ?? 1, 0, 1);
+      if (!r || mix <= 0) continue;
+      const s = side === 'L' ? 1 : -1;
+      const P = side === 'L' ? 'Left' : 'Right';
+      const target = new Vector3(r.at[0] * s, r.at[1], r.at[2]);
+      const space = r.space ?? 'chest';
+      if (space === 'hips') target.applyQuaternion(hipsQ).add(hipsP);
+      else if (space === 'chest') target.applyQuaternion(chestQ).add(chestP);
+      else if (space === 'body') target.add(chestP);
+      else if (space === 'head') {
+        const neckW = chestQ.clone().multiply(p.q.Neck);
+        const headW = neckW.clone().multiply(p.q.Head);
+        const headP = chestP.clone().add(_v.copy(this.off.Neck).applyQuaternion(chestQ)).add(_v.copy(this.off.Head).applyQuaternion(neckW));
+        target.applyQuaternion(headW).add(headP);
+      }
+      const shoulderW = chestQ.clone().multiply(p.q[(P + 'Shoulder') as BoneName]);
+      const root = chestP
+        .clone()
+        .add(_v.copy(this.off[(P + 'Shoulder') as BoneName]).applyQuaternion(chestQ))
+        .add(_v.copy(this.off[(P + 'UpperArm') as BoneName]).applyQuaternion(shoulderW));
+      const L1 = this.off[(P + 'LowerArm') as BoneName].length();
+      const L2 = this.off[(P + 'Hand') as BoneName].length();
+      const to = target.sub(root);
+      const dist = clamp(to.length(), Math.abs(L1 - L2) + 0.02, (L1 + L2) * 0.999);
+      const dir = to.normalize();
+      const e = r.elbow ?? [0.35, -1, -0.3];
+      const pole = new Vector3(e[0] * s, e[1], e[2]).applyQuaternion(chestQ);
+      pole.addScaledVector(dir, -pole.dot(dir));
+      if (pole.lengthSq() < 1e-6) pole.set(0, -1, 0).addScaledVector(dir, dir.y);
+      pole.normalize();
+      const cosA = clamp((L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist), -1, 1);
+      const upper = dir.clone().multiplyScalar(cosA).addScaledVector(pole, Math.sqrt(1 - cosA * cosA));
+      const fore = dir.clone().multiplyScalar(dist).addScaledVector(upper, -L1).normalize();
+      // the arm runs along its own x; the elbow folds the forearm towards z
+      _x.copy(upper).multiplyScalar(s);
+      _z.copy(fore).addScaledVector(upper, -fore.dot(upper));
+      if (_z.lengthSq() < 1e-8) _z.copy(pole).negate();
+      _z.normalize();
+      _y.crossVectors(_z, _x).normalize();
+      const upperW = basisQuat(_x, _y, _z);
+      const flex = Math.acos(clamp(upper.dot(fore), -1, 1));
+      const qu = shoulderW.invert().multiply(upperW);
+      // the turn of the forearm is shared between the elbow and the wrist, as the two bones in there share it
+      const half = rx(-(r.roll ?? 0) * 0.5 * mix);
+      const ql = new Quaternion().setFromAxisAngle(AY, -s * flex).multiply(half);
+      p.q[(P + 'UpperArm') as BoneName].slerp(qu, mix);
+      p.q[(P + 'LowerArm') as BoneName].slerp(ql, mix);
+      p.q[(P + 'Hand') as BoneName].premultiply(half);
+    }
     return {
       q: BONE_NAMES.map((n) => p.q[n].clone()),
       hips: hipsP.multiplyScalar(this.K),

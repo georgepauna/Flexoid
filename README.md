@@ -40,7 +40,7 @@ hero.update(deltaSeconds);
   | `back` | backpack, quiver, wings, sword, shield |
 
 - **Look** – flat painted colour with pen hatching: one small tiling texture per material kind (cloth, denim, knit, leather, metal, skin, hair …), generated in code and shared between parts. The face has its own painted texture with drawn lines (nose, lips, brows, lashes, optional beard shadow, and as much cheekbone, frown and furrow as `face.lines` asks for). Colours stay plain material colours, so recolouring is instant. `InkRenderer` adds the outlines on screen (see below).
-- **Animations** – Idle, Walk, Run, Jump, Wave, Dance, Sit, Attack, Cheer, Bow (plus TPose), exaggerated on purpose and authored procedurally with leg IK and baked per character, so feet stay planted whatever the proportions. Capes swing with the motion; fingers relax, wave and make fists.
+- **Animations** – 45 clips covering what an adventure or story game asks of a character: standing about, getting around, conversation, feelings, handling things and a fight from guard to defeat (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Capes swing with the motion; fingers relax, point and make fists.
 - **Export** – `.glb` with meshes, skeleton, textures, tangents and all animation clips.
 
 ## Try it
@@ -72,6 +72,30 @@ f.play('Run', { fade: 0.25 });
 const json = f.toJSON();                     // the whole character, as plain JSON
 const glb = await exportGLB(f);              // ArrayBuffer
 ```
+
+### Animations
+
+| Group | Clips |
+| --- | --- |
+| Basics | `Idle` `Sit` `Crouch` `Kneel` `Sleep` (and `TPose`) |
+| Move | `Walk` `Run` `Jump` `Sneak` `Climb` `Push` `Carry` `Fall` `Dodge` |
+| Talk | `Wave` `Bow` `Talk` `Nod` `ShakeHead` `Shrug` `Point` `Clap` `Salute` |
+| Feel | `Dance` `Cheer` `Think` `LookAround` `Laugh` `Sad` `Angry` `Startled` |
+| Act | `PickUp` `Interact` `Give` `Drink` `Throw` |
+| Fight | `Attack` `Guard` `Punch` `Kick` `Block` `Hit` `Die` `Cast` `Shoot` |
+
+```ts
+import { Flexoid, CLIP_INFO, CLIP_GROUPS } from 'flexoid';
+
+Flexoid.animations;            // every clip name
+CLIP_INFO.Sneak;               // { label, group: 'Move', duration, loop: true, speed: 0.63 }
+f.play('PickUp', { fade: 0.2 });
+await exportGLB(f, { animations: ['Idle', 'Walk', 'Run', 'Talk', 'PickUp'] });   // only the ones you need
+```
+
+Gaits (`Walk`, `Run`, `Sneak`, `Push`, `Carry`) stay on the spot: move the character yourself at `CLIP_INFO[name].speed` metres a second (for a 1.75 m figure) and the feet will not slide. Looping clips loop cleanly; one-shots start and end standing, except `Die` (`holds: true`), which stays down. `Climb` is a ladder climb in place, `Fall` an airborne loop to play between a jump and a landing, and `Shoot` draws and looses a bow (the bow itself is yours to attach to `LeftHand`).
+
+A clip is a function that poses the figure at a time: hips, spine, head, arms by angle, feet by position (the legs are solved), fingers by curl. A hand can also be sent to a point in the frame of the chest, head, hips or the floor with `pose.reach('R', { at: [x, y, z], space: 'head' })`, and the arm is solved to put the wrist there. `src/anim/story.ts` is the place to read how the built-in ones are made and to add your own.
 
 `three` is a peer dependency (r170 or newer). The character is a `THREE.Group` (`f.object`) containing one `SkinnedMesh` per material channel, named `<slot>_<channel>` (`body_skin`, `hat_main`, `boots_sole` …), all bound to one skeleton (`f.skeleton`, `f.bones.Head` …).
 
@@ -165,7 +189,7 @@ Besides `loft` there are `sweep` (straps, cords, horns), `sheet`, `lathe`, `ball
 src/core      tubes, mesh builder, skeleton, body parameters, rig
 src/body      body, sculpted head, face and eye textures
 src/parts     the part catalogue (one file per slot family)
-src/anim      pose controls, IK solver, clips, cape solver
+src/anim      pose controls, leg and arm IK, the clips (clips.ts, story.ts), cape solver
 src/          Flexoid class, materials, inked textures, ink renderer, export, presets, random
 demo/         the Flexoid Workshop customizer
 scripts/      command-line export

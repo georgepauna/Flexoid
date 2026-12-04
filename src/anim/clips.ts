@@ -3,54 +3,24 @@ import { BONE_INDEX, BONE_NAMES } from '../core/bones';
 import { Rig } from '../core/rig';
 import { clamp, lerp, smoothstep, TAU } from '../core/math';
 import { curve, Frame, Pose, Solver } from './pose';
+import { ClipDef, ClipInfo, stride } from './gait';
+import { STORY } from './story';
 
-export interface ClipInfo {
-  label: string;
-  duration: number;
-  loop: boolean;
-  /** Forward speed the motion implies (m/s at 1.75 m); drives the cape. */
-  speed?: number;
-}
+import type { ClipGroup } from './gait';
+export type { ClipInfo, ClipGroup } from './gait';
 
 const sin = Math.sin;
 const cos = Math.cos;
-
-type PoseFn = (p: Pose, t: number, u: number) => void;
-
-/**
- * One foot's path fore and aft over a stride, in leg lengths, for a gait that
- * stays on the spot. While u < stance the foot is planted and carried straight
- * back at a steady speed, from `front` to `-back`, so it does not slide when
- * the figure is moved forward at the clip's speed; then it swings forward
- * through `swing` ([u, z] keys), leaving and meeting the ground at that speed.
- */
-function stride(stance: number, front: number, back: number, swing: [number, number][]): (u: number) => number {
-  const v = -(front + back) / stance;
-  const keys: [number, number, number][] = [[stance, -back, v], ...swing.map(([u, z]) => [u, z, 0] as [number, number, number]), [1, front, v]];
-  for (let i = 1; i < keys.length - 1; i++) keys[i][2] = (keys[i + 1][1] - keys[i - 1][1]) / (keys[i + 1][0] - keys[i - 1][0]);
-  return (u: number) => {
-    u -= Math.floor(u);
-    if (u < stance) return front + v * u;
-    let i = 0;
-    while (i < keys.length - 2 && u >= keys[i + 1][0]) i++;
-    const [t0, v0, m0] = keys[i];
-    const [t1, v1, m1] = keys[i + 1];
-    const h = t1 - t0;
-    const k = (u - t0) / h;
-    const k2 = k * k;
-    const k3 = k2 * k;
-    return (2 * k3 - 3 * k2 + 1) * v0 + (k3 - 2 * k2 + k) * h * m0 + (-2 * k3 + 3 * k2) * v1 + (k3 - k2) * h * m1;
-  };
-}
 
 /**
  * The house style is comic-book attitude: wide stances, weight thrown onto one
  * hip, arms held off the body, big anticipation before a move and a held,
  * overshot extreme after it.
  */
-const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
+const BASICS: Record<string, ClipDef> = {
   TPose: {
     label: 'T-pose',
+    group: 'Basics',
     duration: 1,
     loop: true,
     fn: () => {},
@@ -58,6 +28,7 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
 
   Idle: {
     label: 'Idle',
+    group: 'Basics',
     duration: 6,
     loop: true,
     fn: (p, _t, u) => {
@@ -79,6 +50,7 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
 
   Walk: {
     label: 'Walk',
+    group: 'Move',
     duration: 1.04,
     loop: true,
     speed: 1.28,
@@ -113,6 +85,7 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
 
   Run: {
     label: 'Run',
+    group: 'Move',
     duration: 0.58,
     loop: true,
     speed: 3.5,
@@ -140,6 +113,7 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
 
   Jump: {
     label: 'Jump',
+    group: 'Move',
     duration: 1.4,
     loop: false,
     fn: (() => {
@@ -172,6 +146,7 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
 
   Wave: {
     label: 'Wave',
+    group: 'Talk',
     duration: 2.8,
     loop: true,
     fn: (() => {
@@ -205,6 +180,7 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
 
   Dance: {
     label: 'Dance',
+    group: 'Feel',
     duration: 2,
     loop: true,
     fn: (() => {
@@ -231,6 +207,7 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
 
   Sit: {
     label: 'Sit',
+    group: 'Basics',
     duration: 5,
     loop: true,
     fn: (p, _t, u) => {
@@ -251,6 +228,7 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
 
   Attack: {
     label: 'Attack',
+    group: 'Fight',
     duration: 1.25,
     loop: false,
     fn: (() => {
@@ -287,6 +265,7 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
 
   Cheer: {
     label: 'Cheer',
+    group: 'Feel',
     duration: 1.2,
     loop: true,
     fn: (() => {
@@ -315,6 +294,7 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
 
   Bow: {
     label: 'Bow',
+    group: 'Talk',
     duration: 3,
     loop: false,
     fn: (() => {
@@ -340,8 +320,17 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
   },
 };
 
-export type ClipName = 'TPose' | 'Idle' | 'Walk' | 'Run' | 'Jump' | 'Wave' | 'Dance' | 'Sit' | 'Attack' | 'Cheer' | 'Bow';
+const DEFS: Record<string, ClipDef> = { ...BASICS, ...STORY };
+
+export type ClipName =
+  | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'Sleep'
+  | 'Walk' | 'Run' | 'Jump' | 'Sneak' | 'Climb' | 'Push' | 'Carry' | 'Fall' | 'Dodge'
+  | 'Wave' | 'Dance' | 'Cheer' | 'Bow' | 'Talk' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Clap' | 'Salute'
+  | 'PickUp' | 'Interact' | 'Give' | 'Drink' | 'Throw'
+  | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'Die' | 'Cast' | 'Shoot';
 export const CLIP_INFO = DEFS as Record<ClipName, ClipInfo>;
+/** The groups the clips are sorted into, in display order. */
+export const CLIP_GROUPS: ClipGroup[] = ['Basics', 'Move', 'Talk', 'Feel', 'Act', 'Fight'];
 
 const FPS = 30;
 const CAPE = ['Cape1', 'Cape2', 'Cape3', 'Cape4'] as const;
@@ -486,7 +475,6 @@ function solveCape(frames: Frame[], info: ClipInfo, K: number, dt: number): Quat
   return out;
 }
 
-/** Bake a named animation for one skeleton. */
 /** Finger curl per clip [left, right]: 0 flat, 0.26 relaxed, 1 fist. Clips may still override it per frame. */
 const HANDS: Partial<Record<ClipName, [number, number]>> = {
   TPose: [0, 0],
@@ -502,6 +490,7 @@ const HANDS: Partial<Record<ClipName, [number, number]>> = {
   Bow: [0.4, 0.4],
 };
 
+/** Bake a named animation for one skeleton. */
 export function bakeClip(name: ClipName, rig: Rig): AnimationClip {
   const def = DEFS[name];
   if (!def) throw new Error(`Unknown animation "${name}"`);

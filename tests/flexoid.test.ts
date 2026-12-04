@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SkinnedMesh } from 'three';
 import '../src/node';
-import { BODY_PARAMS, BodyParams, BONE_NAMES, CLIP_INFO, exportGLB, Flexoid, FlexoidConfig, listParts, PRESETS, randomConfig, SLOTS } from '../src';
+import { BODY_PARAMS, BodyParams, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, exportGLB, Flexoid, FlexoidConfig, listParts, PRESETS, randomConfig, SLOTS } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -128,6 +128,46 @@ describe('animation', () => {
           }
         }
       }
+    }
+  });
+
+  it('files every clip in a group and has the set a story game asks for', () => {
+    for (const name of Flexoid.animations) expect(CLIP_GROUPS, name).toContain(CLIP_INFO[name].group);
+    for (const group of CLIP_GROUPS) expect(Flexoid.animations.some((n) => CLIP_INFO[n].group === group), group).toBe(true);
+    for (const name of ['Idle', 'Walk', 'Run', 'Jump', 'Sneak', 'Climb', 'Talk', 'Nod', 'Point', 'PickUp', 'Interact', 'Give', 'Punch', 'Hit', 'Die'] as const) {
+      expect(Flexoid.animations, name).toContain(name);
+    }
+  });
+
+  it('sends hands where a clip reaches for them', () => {
+    for (const body of [BODIES.default, BODIES.chibi]) {
+      const f = new Flexoid({ body });
+      const at = (bone: 'LeftHand' | 'RightHand' | 'LeftLowerLeg' | 'Head') => f.bones[bone].getWorldPosition(f.bones.Root.position.clone());
+      const h = f.getBody().height;
+      // clapping: the wrists meet and part
+      f.play('Clap', { fade: 0 });
+      let near = Infinity;
+      let far = 0;
+      for (let i = 0; i < 24; i++) {
+        f.update(1 / 30);
+        f.object.updateMatrixWorld(true);
+        const d = at('LeftHand').distanceTo(at('RightHand')) / h;
+        near = Math.min(near, d);
+        far = Math.max(far, d);
+      }
+      expect(near).toBeLessThan(0.06);
+      expect(far).toBeGreaterThan(0.14);
+      // kneeling: a hand rests on the raised knee
+      f.play('Kneel', { fade: 0 });
+      f.update(0.5);
+      f.object.updateMatrixWorld(true);
+      expect(at('LeftHand').distanceTo(at('LeftLowerLeg')) / h).toBeLessThan(0.12);
+      // saluting: the hand comes up beside the head
+      f.play('Salute', { fade: 0 });
+      f.update(0.9);
+      f.object.updateMatrixWorld(true);
+      expect(at('RightHand').distanceTo(at('Head')) / h).toBeLessThan(0.2);
+      expect(at('RightHand').y).toBeGreaterThan(at('Head').y - 0.05 * h);
     }
   });
 

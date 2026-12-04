@@ -5,7 +5,9 @@ import { strToU8, zipSync } from 'three/examples/jsm/libs/fflate.module.js';
 import {
   BODY_PARAMS,
   BodyParams,
+  ClipGroup,
   ClipName,
+  CLIP_GROUPS,
   CLIP_INFO,
   DEFAULT_BODY,
   exportGLB,
@@ -242,49 +244,84 @@ function start(resumed: Saved): void {
   const motion = $('motion');
   function play(name: ClipName): void {
     anim = name;
+    group = CLIP_INFO[name].group;
     if (name === 'TPose') flex.stop();
     else flex.play(name);
     paintMotion();
     persist();
   }
+  // one-shots go back to standing; one that ends in a held pose (Die) stays there a while first
+  let back = 0;
   flex.mixer.addEventListener('finished', () => {
-    if (!CLIP_INFO[anim].loop) window.setTimeout(() => anim !== 'Idle' && play('Idle'), 350);
+    const done = anim;
+    const info = CLIP_INFO[done];
+    window.clearTimeout(back);
+    if (!info.loop) back = window.setTimeout(() => anim === done && play('Idle'), info.holds ? 1800 : 350);
   });
+  let group: ClipGroup = CLIP_INFO[anim].group;
   function paintMotion(): void {
-    motion.replaceChildren(
-      ...Flexoid.animations.map((n) => el('button', { class: 'chip', type: 'button', ariaPressed: String(n === anim), onclick: () => play(n) }, CLIP_INFO[n].label)),
+    const tabs = CLIP_GROUPS.map((g) =>
       el(
         'button',
         {
-          class: 'chip',
+          class: 'tab',
           type: 'button',
-          ariaPressed: String(spin),
-          title: 'Turn the turntable',
+          role: 'tab',
+          ariaSelected: String(g === group),
           onclick: () => {
-            spin = !spin;
+            group = g;
             paintMotion();
-            persist();
           },
         },
-        'Spin',
-      ),
-      el(
-        'button',
-        {
-          class: 'chip',
-          type: 'button',
-          ariaPressed: String(inked),
-          title: 'Comic-book ink lines',
-          onclick: () => {
-            inked = !inked;
-            ink.enabled = inked;
-            paintMotion();
-            persist();
-          },
-        },
-        'Ink',
+        g,
       ),
     );
+    const clips = Flexoid.animations
+      .filter((n) => CLIP_INFO[n].group === group)
+      .map((n) => el('button', { class: 'chip', type: 'button', ariaPressed: String(n === anim), onclick: () => play(n) }, CLIP_INFO[n].label));
+    motion.replaceChildren(
+      el('div', { class: 'motion-tabs', role: 'tablist', ariaLabel: 'Animation group' }, ...tabs),
+      el('div', { class: 'motion-clips' }, ...clips),
+      el(
+        'div',
+        { class: 'motion-view' },
+        el(
+          'button',
+          {
+            class: 'chip',
+            type: 'button',
+            ariaPressed: String(spin),
+            title: 'Turn the turntable',
+            onclick: () => {
+              spin = !spin;
+              paintMotion();
+              persist();
+            },
+          },
+          'Spin',
+        ),
+        el(
+          'button',
+          {
+            class: 'chip',
+            type: 'button',
+            ariaPressed: String(inked),
+            title: 'Comic-book ink lines',
+            onclick: () => {
+              inked = !inked;
+              ink.enabled = inked;
+              paintMotion();
+              persist();
+            },
+          },
+          'Ink',
+        ),
+      ),
+    );
+    // on a narrow screen the row of groups scrolls: keep the open one in sight
+    const open = motion.querySelector<HTMLElement>('[aria-selected="true"]');
+    const row = open?.parentElement;
+    if (open && row && row.scrollWidth > row.clientWidth) row.scrollLeft += open.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - open.offsetWidth) / 2;
   }
   play(anim);
 

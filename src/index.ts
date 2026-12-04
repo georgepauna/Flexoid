@@ -16,9 +16,10 @@ export { SLOTS, SLOT_LABELS, Ctx, registerPart, getPart, listParts } from './par
 export type { SlotId, PartDef, ChannelDef, MatKind, Cover } from './parts/types';
 export { FACE_OPTIONS, DEFAULT_FACE, faceInfo } from './body/body';
 export type { FaceOptions } from './body/body';
-export { CLIP_INFO, bakeClip } from './anim/clips';
-export type { ClipName, ClipInfo } from './anim/clips';
+export { CLIP_INFO, CLIP_GROUPS, bakeClip } from './anim/clips';
+export type { ClipName, ClipInfo, ClipGroup } from './anim/clips';
 export { Pose, Solver, curve } from './anim/pose';
+export type { ArmPose, FootPose, Reach } from './anim/pose';
 export { exportGLB, exportGLTF } from './export';
 export type { ExportOptions } from './export';
 export { PRESETS, PRESET_NAMES } from './presets';
