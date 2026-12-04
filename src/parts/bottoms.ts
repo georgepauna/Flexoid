@@ -2,7 +2,7 @@ import { DEG, smoothstep, TAU } from '../core/math';
 import { ball, facing } from '../core/prims';
 import { Vector3 } from 'three';
 import { Ctx, registerPart } from './types';
-import { BACK, band, creases, finer, FRONT, INK, joint, LAYER, legCover, near, patch, piping, pleatLines, ridge, rivets, seat, seatCover, skinAt, skirt, skirtLines, Stroke, strokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, creases, finer, FRONT, INK, joint, LAYER, legCover, near, patch, piping, pleatLines, ridge, rivets, seat, seatCover, skinAt, skirt, skirtLines, Stroke, strokes, trouserLegs, TRUNK, underBriefs, underBriefsCovers } from './util';
 import { Tube } from '../core/tube';
 
 /** Leg-tube angle of the outer side of a leg (sgn +1 = left leg). */
@@ -61,46 +61,73 @@ registerPart({
     const top = seat(c, 'main', LAYER.under, 0.0);
     // a broad elastic waistband
     band(c, 'band', 'torso', top - 0.022, top + 0.002, LAYER.under, 0.003);
-    const end = leg.m('hip', 0.045);
+    // cut as trunks: the legs end below the crease where the thigh leaves the body
+    const end = leg.m('hip', TRUNK);
     trouserLegs(c, 'main', end, LAYER.under, 0.004);
+    c.sides((side) => band(c, 'band', c.tube('leg', side), end - 0.014 / leg.length, end + 0.002 / leg.length, LAYER.under, 0.002));
     // the seams of the front panel, and the seat seam
     const fit = () => LAYER.under;
     for (const s of [1, -1]) strokes(c, 'ink', 'torso', fit, [[top - 0.024, top * 0.34, FRONT + s * 0.34, FRONT + s * 0.1]], { taper: false, width: 0.0015, bow: s * 0.004 });
     strokes(c, 'ink', 'torso', fit, [[top - 0.024, top * 0.3, BACK, BACK]], { taper: false, width: 0.0015 });
     for (const s of [1, -1]) strokes(c, 'ink', 'torso', fit, [[top * 0.62, top * 0.5, FRONT + s * 0.2, FRONT + s * 0.7]], { width: 0.002 });
   },
-  covers: (c) => [seatCover(c, c.t.torso.m('belt')), ...legCover(c.t.legL.m('hip', 0.045))],
+  covers: (c) => [seatCover(c, c.t.torso.m('belt')), ...legCover(c.t.legL.m('hip', TRUNK))],
 });
 
 registerPart({
   id: 'shorts',
   slot: 'bottom',
+  tags: ['trousers'],
   label: 'Shorts',
-  channels: { main: { label: 'Fabric', color: '#5d7a4f' }, band: { label: 'Waistband', color: '#3f5536' }, ink: INK },
+  channels: { main: { label: 'Fabric', color: '#5d7a4f' }, band: { label: 'Waistband, stripes & cuffs', color: '#3f5536' }, ink: INK },
   build(c) {
-    const top = seat(c, 'main', LAYER.bottom + 0.001);
+    const B = LAYER.bottom + 0.001;
+    const top = seat(c, 'main', B);
     const leg = c.t.legL;
-    // loose, slightly flared legs ending mid-thigh
-    const end = leg.m('knee', -0.13);
-    const off: Off = (_k, _th, t) => LAYER.bottom + 0.001 + 0.009 * (t / end) * (t / end);
-    trouserLegs(c, 'main', end, off, 0.007);
+    const L = leg.length;
+    const TL = c.t.torso.length;
+    // baggy legs that stand off the thigh and end in a deep turned cuff
+    const end = leg.m('knee', -0.12);
+    const off: Off = (_k, th, t) => {
+      const k = t / end;
+      return B + 0.014 * k * k + 0.0035 * smoothstep(0.35, 1, k) * Math.sin(th * 3 + 1.2);
+    };
+    trouserLegs(c, 'main', end, off, 0.009, 30);
     c.sides((side, sgn) => {
       const tube = c.tube('leg', side);
-      ridge(c, 'main', tube, leg.m('hip', 0.03), end, outer(sgn), 0.07, off, 0.0016);
-      band(c, 'main', tube, end - 0.022 / leg.length, end + 0.001, LAYER.bottom + 0.0095, 0.002);
+      const o = outer(sgn);
+      // a broad stripe down the outside of each leg, and the cuff
+      ridge(c, 'band', tube, leg.m('hip', 0.02), end - 0.03 / L, o, 0.17, off, 0.0016, 30);
+      band(c, 'band', tube, end - 0.034 / L, end + 0.002 / L, 0, 0, { offset: (k, th) => off(1, th, end) + 0.001 + 0.0035 * Math.pow(Math.max(0, Math.sin(Math.PI * k)), 0.3) });
+      strokes(c, 'ink', tube, (th, t) => off(0, th, t) + 0.0012, [[end - 0.036 / L, end - 0.036 / L, o + 0.5, o + TAU - 0.5]], { taper: false, width: 0.0016, n: 14 });
       legLines(c, 'ink', tube, sgn, (th, t) => off(0, th, t), end, { seam: false });
+      // the hem swings in a couple of hard folds
+      strokes(c, 'ink', tube, (th, t) => off(0, th, t), [
+        [end - 0.11 / L, end - 0.045 / L, 90 * DEG - sgn * 0.5, 90 * DEG - sgn * 0.62],
+        [end - 0.09 / L, end - 0.045 / L, 270 * DEG + sgn * 0.4, 270 * DEG + sgn * 0.55],
+      ], { width: 0.0026 });
     });
-    band(c, 'band', 'torso', top - 0.028, top + 0.002, LAYER.bottom + 0.001, 0.003);
-    tailoring(c, 'main', top, LAYER.bottom + 0.001, { ink: 'ink' });
-    // drawcord ends
-    for (const s of [1, -1]) piping(c, 'band', 'torso', (f) => [top - 0.014 - 0.075 * f, FRONT + s * (0.05 + 0.03 * f)], LAYER.bottom + 0.004, 0.0028, 5);
+    // a deep elastic waistband, gathered, with a drawcord
+    band(c, 'band', 'torso', top - 0.044, top + 0.002, B, 0.0042);
+    const gathers: Stroke[] = [];
+    for (let i = 0; i < 12; i++) {
+      const a = (i + 0.5) * (TAU / 12);
+      if (Math.abs(a - FRONT) < 0.3) continue;
+      gathers.push([top - 0.046, top - 0.046 - (0.016 + 0.01 * (i % 3)) / TL / 1, a, a + 0.03]);
+    }
+    strokes(c, 'ink', 'torso', B + 0.0005, gathers, { width: 0.002 });
+    tailoring(c, 'main', top - 0.012, B, { ink: 'ink' });
+    for (const s of [1, -1]) {
+      piping(c, 'band', 'torso', (f) => [top - 0.02 - 0.09 * f, FRONT + s * (0.05 + 0.05 * f)], B + 0.0065 + 0.002, (f) => (f > 0.86 ? 0.0052 : 0.0032), 6);
+    }
   },
-  covers: (c) => [seatCover(c, c.t.torso.m('belt', 0.035)), ...legCover(c.t.legL.m('knee', -0.15))],
+  covers: (c) => [seatCover(c, c.t.torso.m('belt', 0.035)), ...legCover(c.t.legL.m('knee', -0.14))],
 });
 
 registerPart({
   id: 'jeans',
   slot: 'bottom',
+  tags: ['trousers'],
   label: 'Jeans',
   channels: {
     main: { label: 'Denim', color: '#3f5f8f', kind: 'denim' },
@@ -159,6 +186,7 @@ export function buckle(c: Ctx, channel: string, t: number, offset: number, size 
 registerPart({
   id: 'cargo',
   slot: 'bottom',
+  tags: ['bulky'],
   label: 'Cargo trousers',
   channels: {
     main: { label: 'Fabric', color: '#77705a' },
@@ -288,6 +316,7 @@ registerPart({
   id: 'plate',
   slot: 'bottom',
   label: 'Plate legs',
+  tags: ['bulky'],
   channels: {
     main: { label: 'Plate', color: '#9aa3ad', kind: 'metal' },
     under: { label: 'Cloth', color: '#3a3f4a' },

@@ -195,6 +195,8 @@ export interface LoftOpts {
   cols?: number;
   /** Exact number of evenly spaced rows (short bands, cuffs). */
   steps?: number;
+  /** Explicit row positions, 0..1 across the range (overrides rows and steps). */
+  ks?: number[];
   /** Partial sweep in radians, e.g. an open-front jacket. */
   theta?: [number, number];
   /** Distance from the skin (reference metres). k runs 0..1 along the range. */
@@ -225,7 +227,8 @@ export function loft(sink: Sink, tube: Tube, o: LoftOpts = {}): void {
 
   // Row parameters k (0..1 across the range) and per-row extra inset (lips).
   let ks: number[];
-  if (fromF || toF || o.steps) {
+  if (o.ks) ks = o.ks.slice();
+  else if (fromF || toF || o.steps) {
     const n = o.steps ?? (typeof o.rows === 'number' ? o.rows : 12);
     ks = [];
     const poleEnd = !toF && to >= 1 && tube.poleEnd;

@@ -21,7 +21,7 @@ hero.update(deltaSeconds);
 
 ## What you get
 
-- **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, with 21 sliders for build, proportions and face on top. Sculpted head with a modelled nose, lips, eye sockets, eyeballs and ears; drawn muscles; hands with five jointed fingers.
+- **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, with 21 sliders for build, proportions and face on top. Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. Arms, legs and bare feet grow out of the body as one continuous skin: each limb starts exactly where it comes out of the torso and its edge is held by the torso's bones, so shoulders, hips and ankles stay closed and smooth in every pose.
 - **Skeleton** – 56 bones with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes.
 - **Parts** – 11 slots, each a swappable piece of geometry with its own colour channels:
 
@@ -39,7 +39,7 @@ hero.update(deltaSeconds);
   | `neck` | scarf, tie, bowtie, necklace, bandana |
   | `back` | backpack, quiver, wings, sword, shield |
 
-- **Look** – flat painted colour with pen hatching: one small tiling texture per material kind (cloth, denim, knit, leather, metal, skin, hair …), generated in code and shared between parts. The face has its own painted texture with drawn lines (cheekbones, nose, frown, lips, brows, lashes, optional beard shadow). Colours stay plain material colours, so recolouring is instant. `InkRenderer` adds the outlines on screen (see below).
+- **Look** – flat painted colour with pen hatching: one small tiling texture per material kind (cloth, denim, knit, leather, metal, skin, hair …), generated in code and shared between parts. The face has its own painted texture with drawn lines (nose, lips, brows, lashes, optional beard shadow, and as much cheekbone, frown and furrow as `face.lines` asks for). Colours stay plain material colours, so recolouring is instant. `InkRenderer` adds the outlines on screen (see below).
 - **Animations** – Idle, Walk, Run, Jump, Wave, Dance, Sit, Attack, Cheer, Bow (plus TPose), exaggerated on purpose and authored procedurally with leg IK and baked per character, so feet stay planted whatever the proportions. Capes swing with the motion; fingers relax, wave and make fists.
 - **Export** – `.glb` with meshes, skeleton, textures, tangents and all animation clips.
 
@@ -101,7 +101,8 @@ interface FlexoidConfig {
   face?: { mouth: 'neutral' | 'smile' | 'frown' | 'open';
            brows: 'soft' | 'thick' | 'angry' | 'worried' | 'none';
            eyes: 'round' | 'tall' | 'sleepy' | 'narrow';
-           stubble: 'none' | 'light' | 'heavy' };
+           stubble: 'none' | 'light' | 'heavy';
+           lines: 'none' | 'light' | 'heavy' };   // ink drawn into the face: features only … every furrow
   parts?: { [slot]: 'id' | { id, colors?: { [channel]: '#hex' } } | null };
   detail?: number;              // mesh density, 0.6 (low) … 1 … 1.6 (close-ups)
 }
@@ -133,7 +134,7 @@ import { Flexoid, exportGLB } from 'flexoid';
 const glb = await exportGLB(new Flexoid({ parts: { top: 'hoodie' } }));
 ```
 
-The file contains the T-pose mesh, the skeleton, every clip as a named animation, and the textures. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
+The file contains the T-pose mesh, the skeleton, every clip as a named animation, and the textures. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
 
 ## Make your own parts
 

@@ -15,13 +15,15 @@ import type { FaceOptions } from './body';
  */
 const HH = 0.235; // chin to crown at U = 1
 const FE = 0.5; // eye line, as a fraction of the head height
-const FM = 0.245; // mouth line
-const EYE_R = 0.0125;
+const FM = 0.222; // mouth line
+const FN = 0.316; // base of the nose
+const EYE_R = 0.0142;
+const IRIS_R = 0.0068;
 
 /** Row anchors: fractions of the head height where feature rows nominally sit. */
 const ANCHORS = ['pole0', 'chin', 'lipB', 'lineL', 'lineM', 'lineU', 'lipT', 'base', 'tip', 'eyeLo', 'lidL', 'lidU', 'eyeHi', 'brow', 'top', 'pole1'] as const;
 type Anchor = (typeof ANCHORS)[number];
-const NOM: number[] = [0, 0.1, FM - 0.036, FM - 0.004, FM, FM + 0.004, FM + 0.032, 0.335, 0.392, FE - 0.065, FE - 0.016, FE + 0.026, FE + 0.062, 0.6, 0.74, 1];
+const NOM: number[] = [0, 0.095, FM - 0.038, FM - 0.004, FM, FM + 0.004, FM + 0.034, FN, FN + 0.057, FE - 0.068, FE - 0.019, FE + 0.03, FE + 0.066, 0.61, 0.74, 1];
 const COUNTS = [5, 3, 4, 1, 1, 4, 4, 4, 3, 4, 3, 4, 2, 5, 8];
 const A = Object.fromEntries(ANCHORS.map((n, i) => [n, i])) as Record<Anchor, number>;
 
@@ -53,10 +55,11 @@ const _p = new Vector3();
 const _n = new Vector3();
 
 const EYE_SHAPE: Record<FaceOptions['eyes'], [number, number, number]> = {
-  round: [0.014, 0.0047, 0.0043],
-  tall: [0.014, 0.0058, 0.0047],
-  sleepy: [0.0138, 0.0031, 0.0037],
-  narrow: [0.0128, 0.0037, 0.0034],
+  // drawn a size up from life: big, readable eyes carry a comic face
+  round: [0.0162, 0.0061, 0.005],
+  tall: [0.0162, 0.0073, 0.0054],
+  sleepy: [0.016, 0.0039, 0.0045],
+  narrow: [0.015, 0.0045, 0.004],
 };
 
 export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
@@ -112,7 +115,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
   const xc = 0.0315 * P0.eyeSpacing;
   const ye = FE * HH;
   const ym = FM * HH;
-  const wm = 0.0245;
+  const wm = 0.0265;
   const open = face.mouth === 'open';
   const cv = face.mouth === 'smile' ? 0.003 : face.mouth === 'frown' ? -0.004 : open ? 0.001 : -0.0006;
   const tOf = (f: number) => head.tOf(chinY + f * d.hh);
@@ -140,7 +143,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
   const R = EYE_R * U;
   const RL = (EYE_R + 0.0013) * U;
   const cy = chinY + FE * d.hh;
-  const cz = zEye - 0.0168 * U;
+  const cz = zEye - (EYE_R + 0.0046) * U;
   const centreL = new Vector3(xc * U, cy, cz);
   const centreR = new Vector3(-xc * U, cy, cz);
 
@@ -187,11 +190,11 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
       set(A.lineU, yU);
       set(A.lineM, yM);
       set(A.lineL, yL);
-      set(A.lipT, yU + 0.0004 + 0.0068 * tU);
-      set(A.lipB, yL - 0.0004 - 0.0092 * tL);
+      set(A.lipT, yU + 0.0004 + 0.0074 * tU);
+      set(A.lipB, yL - 0.0004 - 0.0098 * tL);
       // the nose tip hangs lower than its row would sit
       const xt = baseX(NOM[A.tip], theta);
-      act[A.tip] = lerp(NOM[A.tip], 0.366, Math.exp(-(xt * xt) / (0.017 * 0.017)));
+      act[A.tip] = lerp(NOM[A.tip], FN + 0.031, Math.exp(-(xt * xt) / (0.017 * 0.017)));
     }
     const yTip = act[A.tip] * HH;
     const yBase = NOM[A.base] * HH;
@@ -216,9 +219,9 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
         // ---- brow, sockets, cheeks ----
         const ex = ax - xc;
         const ey = y - ye;
-        const yb = ye + 0.0215;
-        dz -= 0.0078 * g2(ex, 0.021, ey + 0.001, 0.0135);
-        dn += 0.005 * Math.exp(-((y - yb) * (y - yb)) / (0.0075 * 0.0075)) * ss(0.004, 0.02, ax) * (1 - ss(0.05, 0.068, ax));
+        const yb = ye + 0.0238;
+        dz -= 0.0098 * g2(ex, 0.022, ey + 0.001, 0.015);
+        dn += 0.0066 * Math.exp(-((y - yb) * (y - yb)) / (0.0075 * 0.0075)) * ss(0.004, 0.02, ax) * (1 - ss(0.05, 0.068, ax));
         dn += 0.002 * g2(x, 0.012, y - yb, 0.01);
         dz -= 0.003 * g2(x, 0.011, y - (ye + 0.003), 0.008);
         dn += 0.003 * g2(ax - 0.046, 0.02, y - 0.103, 0.022);
@@ -245,19 +248,19 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
           const r = (y - yTip) / (yRoot - yTip);
           if (r < 1.3) {
             const rc = Math.min(1, r);
-            const pr = ns * (0.0235 * Math.pow(1 - rc, 1.25) + 0.001) * (1 - ss(1, 1.3, r));
+            const pr = ns * (0.0255 * Math.pow(1 - rc, 1.12) + 0.001) * (1 - ss(1, 1.3, r));
             dz += pr * prof(lerp(0.0118, 0.0075, Math.pow(rc, 0.7)) * (0.7 + 0.3 * ns));
           }
         } else if (y > yBase - 0.004) {
           const qn = clamp((y - yBase) / Math.max(1e-6, yTip - yBase), 0, 1);
-          dz += ns * 0.0245 * Math.pow(qn, 0.9) * prof(0.0135 * (0.7 + 0.3 * ns));
+          dz += ns * 0.0265 * Math.pow(qn, 0.8) * prof(0.0135 * (0.7 + 0.3 * ns));
           // nostrils
           dz -= ns * 0.0035 * Math.sin(Math.PI * qn) * Math.exp(-((ax - 0.0066) * (ax - 0.0066)) / (0.003 * 0.003));
         }
-        dz += ns * 0.003 * g2(x, 0.009, y - yTip - 0.004, 0.007);
+        dz += ns * 0.0042 * g2(x, 0.0105, y - yTip - 0.003, 0.0075);
         dz -= ns * 0.0042 * g2(x, 0.012, y - yTip, 0.0032);
         const ala = ns * g2(ax - 0.0128, 0.005, y - (yBase + 0.0065), 0.0058);
-        dz += 0.0085 * ala;
+        dz += 0.0095 * ala;
         dx += sgn * 0.0018 * ala;
 
         _p.addScaledVector(_n, dn * U * fw);
@@ -287,7 +290,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
       const a = (i * cols + j) * 3, b = a - 3;
       S[i * cols + j] = S[i * cols + j - 1] + Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]) / U;
     }
-  const key = [face.eyes, face.mouth, face.brows, face.stubble, P0.headSize, P0.jaw, P0.eyeSize, P0.eyeSpacing, P0.noseSize, rows, cols].join('|');
+  const key = [face.eyes, face.mouth, face.brows, face.stubble, face.lines, P0.headSize, P0.jaw, P0.eyeSize, P0.eyeSpacing, P0.noseSize, rows, cols].join('|');
   return { rows, cols, P, X, Y, F, S, ang, row, U, eye: { xc, ye, w, hu, hl, centreL, centreR, radius: R }, mouth: { w: wm, open }, key };
 }
 
@@ -418,10 +421,15 @@ export function faceTextures(g: HeadGrid, colors: FaceColors, face: FaceOptions)
   const hgt = new Float32Array(S * SH);
   const { xc, ye, w } = g.eye;
   const wm = g.mouth.w;
+  const yN = FN * HH;
+  const yM = FM * HH;
   const thick = face.brows === 'thick' ? 1.55 : 1;
   const tilt = face.brows === 'angry' ? -1 : face.brows === 'worried' ? 1 : 0;
+  // how much of the face is drawn in: nothing but the features, the main planes, or every furrow
+  const heavy = face.lines === 'heavy' ? 1 : 0;
+  const lined = face.lines === 'none' ? 0 : 1;
   // lips are skin with blood in it: lean towards the mouth colour, keep the skin's lightness in mind
-  const lr = lerp(skin.r, lipC.r, 0.4), lg = lerp(skin.g, lipC.g, 0.4), lb = lerp(skin.b, lipC.b, 0.4);
+  const lr = lerp(skin.r, lipC.r, 0.5), lg = lerp(skin.g, lipC.g, 0.5), lb = lerp(skin.b, lipC.b, 0.5);
   const lum = 0.3 * skin.r + 0.6 * skin.g + 0.1 * skin.b;
 
   const g2 = (dx: number, sx: number, dy: number, sy: number) => Math.exp(-(dx * dx) / (sx * sx) - (dy * dy) / (sy * sy));
@@ -463,7 +471,7 @@ export function faceTextures(g: HeadGrid, colors: FaceColors, face: FaceOptions)
       let h = 0.5;
       if (fine > 0.02 && fw > 0.01) h += 0.02 * fine * (pores(sa * 620, y * 620) - 0.6);
       if (fw > 0.01) {
-        const blush = fw * (0.5 * g2(ax - 0.043, 0.02, y - 0.1, 0.02) + 0.42 * g2(x, 0.012, y - 0.088, 0.012) + 0.2 * g2(x, 0.02, y - 0.02, 0.014));
+        const blush = fw * (0.5 * g2(ax - 0.043, 0.02, y - 0.1, 0.02) + 0.42 * g2(x, 0.012, y - yN - 0.0093, 0.012) + 0.2 * g2(x, 0.02, y - 0.02, 0.014));
         gC *= 1 - 0.2 * blush;
         bC *= 1 - 0.24 * blush;
         const sock = fw * g2(ax - xc, 0.019, y - ye + 0.001, 0.011);
@@ -516,7 +524,7 @@ export function faceTextures(g: HeadGrid, colors: FaceColors, face: FaceOptions)
             gC = lerp(gC, 0.05, pocket);
             bC = lerp(bC, 0.045, pocket);
           }
-          const lashU = Math.exp(-Math.pow((gi - row.lidU) / 0.55, 2)) * (1 - ss(1.0, 1.12, Math.abs(sE))) * (0.7 + 0.3 * clamp(sE * 0.5 + 0.5, 0, 1));
+          const lashU = Math.exp(-Math.pow((gi - row.lidU) / 0.72, 2)) * (1 - ss(1.0, 1.12, Math.abs(sE))) * (0.7 + 0.3 * clamp(sE * 0.5 + 0.5, 0, 1));
           const lashL = Math.exp(-Math.pow((gi - row.lidL) / 0.4, 2)) * inX * 0.7;
           const lash = clamp(lashU + lashL, 0, 1) * 0.86;
           r = lerp(r, 0.035, lash);
@@ -531,23 +539,23 @@ export function faceTextures(g: HeadGrid, colors: FaceColors, face: FaceOptions)
         // ---- brows: short hairs along an arch ----
         if (face.brows !== 'none' && ax > 0.004 && ax < 0.06) {
           const t = clamp((ax - 0.0075) / 0.045, 0, 1);
-          const yb = ye + 0.0192 + 0.0052 * Math.sin(Math.PI * Math.pow(t, 1.2)) * (1 - 0.35 * t) - 0.0028 * t * t + tilt * 0.0042 * (0.45 - t) - (tilt < 0 ? 0.001 : 0);
-          const th = lerp(0.0046, 0.0012, Math.pow(t, 1.25)) * thick;
+          const yb = ye + 0.0222 + 0.0052 * Math.sin(Math.PI * Math.pow(t, 1.2)) * (1 - 0.35 * t) - 0.0028 * t * t + tilt * 0.0042 * (0.45 - t) - (tilt < 0 ? 0.001 : 0);
+          const th = lerp(0.0056, 0.0016, Math.pow(t, 1.25)) * thick;
           const dist = Math.abs(y - yb) / th;
           if (dist < 1.3) {
             const body = (1 - ss(0.45, 1.15, dist)) * ss(0.0, 0.1, t) * (1 - ss(0.9, 1.0, t)) * ss(0.0045, 0.009, ax);
             // hairs lean outwards: stretch the noise along a slanted direction
             const hair = vnoise(tx / 2.6 + ty * 0.5 * (x > 0 ? 1 : -1), ty / 5, 4);
-            const m = clamp(body * (0.5 + 0.95 * hair) * (1 - 0.3 * t), 0, 1) * 0.92 * fw;
-            r = lerp(r, brow.r * 0.45, m);
-            gC = lerp(gC, brow.g * 0.45, m);
-            bC = lerp(bC, brow.b * 0.45, m);
+            const m = clamp(body * (0.75 + 0.8 * hair) * (1 - 0.2 * t), 0, 1) * 0.96 * fw;
+            r = lerp(r, brow.r * 0.36, m);
+            gC = lerp(gC, brow.g * 0.36, m);
+            bC = lerp(bC, brow.b * 0.36, m);
             h += m * 0.2 * (hair - 0.3);
           }
         }
         // bags under the eyes and the fold from nose to mouth keep the skin from looking airbrushed
-        const bag = fw * g2(ax - xc + 0.001, 0.011, y - (ye - 0.0108), 0.003);
-        const fold = fw * g2(ax - 0.0185 - (0.085 - y) * 0.5, 0.0024, y - 0.072, 0.013);
+        const bag = lined * fw * g2(ax - xc + 0.001, 0.012, y - (ye - 0.0128), 0.003);
+        const fold = lined * fw * g2(ax - 0.0185 - (yN + 0.0063 - y) * 0.5, 0.0024, y - yN + 0.0067, 0.013);
         const age = 0.1 * bag + 0.1 * fold;
         r *= 1 - 0.7 * age;
         gC *= 1 - age;
@@ -563,26 +571,32 @@ export function faceTextures(g: HeadGrid, colors: FaceColors, face: FaceOptions)
         r *= 1 - 0.08 * side;
         gC *= 1 - 0.11 * side;
         bC *= 1 - 0.12 * side;
-        ink = Math.max(ink, 0.75 * pen(ax - xl, 0.0011) * span1(y, 0.07, 0.109, 0.012));
-        // two short hatch strokes below it
-        for (let q = 1; q <= 2; q++) ink = Math.max(ink, 0.55 * pen(ax - xl - 0.0045 * q, 0.0009) * span1(y, 0.074 + 0.004 * q, 0.1 - 0.005 * q, 0.008));
-        // jaw hatching
-        const hatch = fr((y + ax * 0.9) / 0.0052);
-        ink = Math.max(ink, 0.6 * (1 - ss(0.1, 0.2, Math.abs(hatch - 0.5))) * ss(0.4, 0.75, g2(ax - 0.06, 0.008, y - 0.047, 0.013)));
-        // the fold from nose to mouth
-        ink = Math.max(ink, 0.8 * pen(ax - 0.0185 - (0.085 - y) * 0.5, 0.001) * span1(y, 0.063, 0.085, 0.008));
-        // the shadow side of the nose, and a tick at the bridge on the other
-        const nl = 0.0072 + 0.0015 * Math.sin((y - 0.088) * 60);
-        ink = Math.max(ink, 0.9 * pen(x - nl, 0.001) * span1(y, 0.092, ye + 0.004, 0.01));
-        ink = Math.max(ink, 0.75 * pen(x + nl, 0.0009) * span1(y, ye - 0.016, ye + 0.004, 0.006));
-        // frown ticks between the brows
-        ink = Math.max(ink, 0.85 * pen(ax - 0.0042 - (y - ye - 0.014) * 0.25, 0.0009) * span1(y, ye + 0.012, ye + 0.026, 0.004));
-        // one broken line across the forehead
-        ink = Math.max(ink, 0.65 * pen(y - ye - 0.043 - 0.002 * Math.cos(x * 60), 0.0009) * span1(x, -0.03, 0.024, 0.012) * ss(0.35, 0.5, vnoise(x * 190, 3, 12)));
-        // under the eyes
-        ink = Math.max(ink, 0.75 * pen(y - (ye - 0.0112) - 30 * (ax - xc) * (ax - xc), 0.0008) * span1(ax, xc - 0.011, xc + 0.011, 0.006));
+        if (lined) {
+          ink = Math.max(ink, (0.55 + 0.25 * heavy) * pen(ax - xl, 0.001) * span1(y, 0.078 - 0.008 * heavy, 0.107, 0.012));
+          // the fold from nose to mouth
+          ink = Math.max(ink, (0.5 + 0.3 * heavy) * pen(ax - 0.0185 - (yN + 0.0063 - y) * 0.5, 0.001) * span1(y, yN - 0.0127 - 0.003 * heavy, yN + 0.0043, 0.008));
+        }
+        if (heavy) {
+          // two short hatch strokes below the cheekbone
+          for (let q = 1; q <= 2; q++) ink = Math.max(ink, 0.55 * pen(ax - xl - 0.0045 * q, 0.0009) * span1(y, 0.074 + 0.004 * q, 0.1 - 0.005 * q, 0.008));
+          // jaw hatching
+          const hatch = fr((y + ax * 0.9) / 0.0052);
+          ink = Math.max(ink, 0.6 * (1 - ss(0.1, 0.2, Math.abs(hatch - 0.5))) * ss(0.4, 0.75, g2(ax - 0.06, 0.008, y - 0.047, 0.013)));
+          // frown ticks between the brows
+          ink = Math.max(ink, 0.85 * pen(ax - 0.0042 - (y - ye - 0.016) * 0.25, 0.0009) * span1(y, ye + 0.014, ye + 0.028, 0.004));
+          // one broken line across the forehead
+          ink = Math.max(ink, 0.65 * pen(y - ye - 0.045 - 0.002 * Math.cos(x * 60), 0.0009) * span1(x, -0.03, 0.024, 0.012) * ss(0.35, 0.5, vnoise(x * 190, 3, 12)));
+          // under the eyes
+          ink = Math.max(ink, 0.7 * pen(y - (ye - 0.0135) - 30 * (ax - xc) * (ax - xc), 0.0008) * span1(ax, xc - 0.011, xc + 0.011, 0.006));
+        }
+        // the nose: its shadow side from the bridge down, the hook under the tip, and the wings
+        const nl = 0.0078 + 0.0016 * Math.sin((y - yN - 0.009) * 60);
+        if (lined) ink = Math.max(ink, 0.9 * pen(x - nl, 0.001) * span1(y, yN + 0.012, ye - 0.008, 0.01));
+        ink = Math.max(ink, 0.9 * pen(y - yN - 0.0005 - 26 * x * x, 0.00095) * span1(x, -0.0075, 0.0075, 0.004));
+        const wing = Math.hypot(ax - 0.0122, (y - yN - 0.0066) * 0.9) - 0.0063;
+        ink = Math.max(ink, 0.85 * pen(wing, 0.00095) * ss(0.0135, 0.016, ax) * span1(y, yN + 0.0008, yN + 0.0123, 0.003));
         // under the lower lip, and the chin
-        ink = Math.max(ink, 0.95 * pen(y - 0.041 - 14 * x * x, 0.0009) * span1(x, -0.011, 0.011, 0.006));
+        ink = Math.max(ink, 0.95 * pen(y - yM + 0.0172 - 14 * x * x, 0.0009) * span1(x, -0.011, 0.011, 0.006));
         // outline the lips
         if (Math.abs(sM) < 1.08) {
           const edge = 1 - ss(0.9, 1.06, Math.abs(sM));
@@ -597,7 +611,7 @@ export function faceTextures(g: HeadGrid, colors: FaceColors, face: FaceOptions)
       // ---- beard shadow: jaw, chin and upper lip, rising to the sideburns ----
       if (stub > 0) {
         const aa = Math.abs(lerp(ang[j0], ang[j1 === 0 ? j0 : j1], fj));
-        const yTop = lerp(0.079, 0.135, ss(38, 78, aa));
+        const yTop = lerp(yN + 0.0003, 0.135, ss(38, 78, aa));
         let m = (1 - ss(yTop - 0.014, yTop, y)) * (1 - ss(84, 100, aa)) * ss(0.004, 0.02, y);
         const sM = x / wm;
         // not on the lips
@@ -650,7 +664,7 @@ export function eyeTexture(irisColor: string): DataTexture {
   const data = new Uint8Array(S * S * 4);
   const iris = new Color(irisColor);
   // texture radius 0.5 ↔ 118° from the gaze; rho = (angle/118°)^0.6 / 2
-  const rIris = Math.pow(Math.asin(0.0059 / EYE_R) / (118 * DEG), 0.6) * 0.5;
+  const rIris = Math.pow(Math.asin(IRIS_R / EYE_R) / (118 * DEG), 0.6) * 0.5;
   const rPupil = rIris * 0.36;
   for (let y = 0; y < S; y++)
     for (let x = 0; x < S; x++) {
@@ -730,6 +744,7 @@ export function drawEar(c: Ctx, sgn: number): void {
   const nr = Math.max(8, Math.round(15 * c.detail));
   const nb = Math.max(4, Math.round(5 * c.detail));
   const rowsN = nr + nb + 1;
+  const ni = Math.round(nr * 0.45);
   const colsN = Math.max(20, Math.round(34 * c.detail));
   const EP = new Float32Array(rowsN * colsN * 3);
   const EH = new Float32Array(rowsN * colsN * 3);
@@ -771,10 +786,12 @@ export function drawEar(c: Ctx, sgn: number): void {
       return lerp(h, -0.0012, attach * ss(0.72, 1, v));
     };
     const hRim = front(1);
+    // the edge of the bowl, drawn as its own darker patch: it keeps clear of the lobe and opens towards the cheek
+    const vB = 0.5 + 0.08 * Math.max(0, sn) - 0.2 * Math.max(0, -sn) + 0.1 * Math.max(0, -cs);
     for (let i = 0; i < rowsN; i++) {
       const frontFace = i <= nr;
       // v: 0 at the bowl, 1 at the rim, then back to 0 behind
-      const v = frontFace ? i / nr : 1 - (i - nr - 1) / (nb - 1);
+      const v = frontFace ? (i <= ni ? (i / ni) * vB : vB + ((i - ni) / (nr - ni)) * (1 - vB)) : 1 - (i - nr - 1) / (nb - 1);
       // the back: the thickness of the rim, then in towards the skull
       const h = frontFace ? front(v) : lerp(-0.0105, hRim - 0.0044 * (1 - 0.4 * attach), Math.pow(v, 3));
       let a = CA + (a0 - CA) * v;
@@ -791,5 +808,9 @@ export function drawEar(c: Ctx, sgn: number): void {
       EH[o] = eOut.x * s2; EH[o + 1] = eOut.y * s2; EH[o + 2] = eOut.z * s2;
     }
   }
-  addGrid(c.m('ear'), rowsN, colsN, EP, () => hd, { closed: true, hint: EH });
+  // the bowl and the rest are separate surfaces, so the ink draws the line between them
+  const cut = (ni + 1) * colsN * 3;
+  addGrid(c.m('earIn'), ni + 1, colsN, EP.subarray(0, cut), () => hd, { closed: true, hint: EH.subarray(0, cut) });
+  const o0 = ni * colsN * 3;
+  addGrid(c.m('ear'), rowsN - ni, colsN, EP.subarray(o0), () => hd, { closed: true, hint: EH.subarray(o0) });
 }

@@ -244,10 +244,11 @@ const PATTERNS: Partial<Record<MatKind, Pattern>> = {
   },
   hair: {
     repeat: 2,
-    ink: { n: 22, per: [1, 3], len: [90, 220], width: 2.1, angle: UP, spread: 0.12, gap: 7, bow: 0.04 },
-    dark: 0.8,
-    wear: { n: 14, per: [1, 3], len: [70, 180], width: 2.4, angle: UP, spread: 0.12, gap: 7, bow: 0.04 },
-    light: 0.55,
+    // the locks are modelled, so the pen only adds a few strands and highlights along them
+    ink: { n: 13, per: [1, 2], len: [90, 220], width: 2, angle: UP, spread: 0.1, gap: 7, bow: 0.04 },
+    dark: 0.6,
+    wear: { n: 16, per: [1, 3], len: [70, 180], width: 2.6, angle: UP, spread: 0.1, gap: 7, bow: 0.04 },
+    light: 0.6,
     base(u, v, o) {
       grey(o, 0.82 + 0.1 * (noise(u, v, 16, 2, 5) - 0.5));
     },

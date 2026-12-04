@@ -523,6 +523,7 @@ function start(resumed: Saved): void {
           option('brows', 'Brows'),
           option('mouth', 'Mouth'),
           option('stubble', 'Stubble'),
+          option('lines', 'Face lines'),
           paletteRow('Eye colour', 'eyes', ['#4a3222', '#5a3d25', '#6b5a3a', '#4d7a4a', '#56708c', '#4a78a8', '#7d8a94']),
           paletteRow('Lips', 'mouth', ['#8a3b3b', '#a04a4c', '#b0404a', '#7a3a34', '#5b3a35', '#c0606a']),
         ),

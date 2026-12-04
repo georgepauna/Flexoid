@@ -18,7 +18,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
   Biker: {
     body: { height: 1.84, shoulders: 1.12, chest: 1.12, arms: 1.15, jaw: 1.1 },
     colors: { skin: '#d7a27e', hair: '#3a2618', eyes: '#5d6f78' },
-    face: { stubble: 'heavy', brows: 'thick', mouth: 'neutral' },
+    face: { stubble: 'heavy', brows: 'thick', mouth: 'neutral', lines: 'heavy' },
     parts: {
       hair: 'short',
       glasses: 'aviator',
@@ -32,7 +32,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
   Detective: {
     body: { height: 1.8, waist: 1.08, belly: 0.15 },
     colors: { skin: '#e2b08e', hair: '#4a3222', eyes: '#56708c' },
-    face: { stubble: 'light', eyes: 'sleepy', mouth: 'neutral' },
+    face: { stubble: 'light', eyes: 'sleepy', mouth: 'neutral', lines: 'heavy' },
     parts: {
       hair: 'quiff',
       top: { id: 'coat', colors: { main: '#6e5e48', shirt: '#dcd8cc' } },
@@ -42,9 +42,9 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Athlete: {
-    body: { height: 1.72, bust: 0.45, waist: 0.9, shoulders: 0.92, legs: 1.06, jaw: 0.88 },
+    body: { height: 1.72, bust: 0.45, waist: 0.9, shoulders: 0.92, legs: 1.06, jaw: 0.86, eyeSize: 1.1, noseSize: 0.85 },
     colors: { skin: '#b97d56', hair: '#16110e', eyes: '#4a3222', mouth: '#a04a4c' },
-    face: { mouth: 'neutral' },
+    face: { mouth: 'neutral', eyes: 'tall', lines: 'none' },
     parts: {
       hair: 'ponytail',
       hat: { id: 'headband', colors: { main: '#c9c5bb' } },
@@ -54,9 +54,9 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Hiker: {
-    body: { height: 1.68, bust: 0.35, waist: 0.92, shoulders: 0.9, jaw: 0.86 },
+    body: { height: 1.68, bust: 0.35, waist: 0.92, shoulders: 0.9, jaw: 0.84, eyeSize: 1.12, noseSize: 0.8 },
     colors: { skin: '#f0cdb2', hair: '#b0733a', eyes: '#4d7a4a', mouth: '#a84e52' },
-    face: { mouth: 'smile' },
+    face: { mouth: 'smile', eyes: 'tall', lines: 'none' },
     parts: {
       hair: 'bob',
       hat: { id: 'beanie', colors: { main: '#7d3b2c' } },
@@ -70,7 +70,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
   Boxer: {
     body: { height: 1.83, shoulders: 1.22, chest: 1.22, arms: 1.35, legs: 1.12, jaw: 1.12 },
     colors: { skin: '#70442b', hair: '#16110e', eyes: '#3a2618' },
-    face: { brows: 'angry', mouth: 'neutral', stubble: 'light' },
+    face: { brows: 'angry', mouth: 'neutral', stubble: 'light', lines: 'heavy' },
     parts: {
       hair: 'buzz',
       bottom: { id: 'shorts', colors: { main: '#8f1f1f' } },
@@ -81,7 +81,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
   Cowboy: {
     body: { height: 1.84, legLength: 1.05 },
     colors: { skin: '#d39c75', hair: '#7a4a26', eyes: '#56708c' },
-    face: { stubble: 'light', mouth: 'neutral' },
+    face: { stubble: 'light', mouth: 'neutral', lines: 'heavy' },
     parts: {
       hair: 'short',
       beard: 'moustache',
@@ -108,7 +108,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
   Wizard: {
     body: { height: 1.72, waist: 1.08, noseSize: 1.5, shoulders: 0.92 },
     colors: { skin: '#e9c1a4', hair: '#d9d6cf', eyes: '#5b6fb0' },
-    face: { brows: 'thick', eyes: 'sleepy', mouth: 'neutral' },
+    face: { brows: 'thick', eyes: 'sleepy', mouth: 'neutral', lines: 'heavy' },
     parts: {
       hair: 'long',
       beard: 'long',
@@ -123,7 +123,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
   Knight: {
     body: { height: 1.88, shoulders: 1.18, chest: 1.18, arms: 1.22, legs: 1.12 },
     colors: { skin: '#d39c75', hair: '#3a2618', eyes: '#3d6b8c' },
-    face: { brows: 'angry', mouth: 'neutral', stubble: 'light' },
+    face: { brows: 'angry', mouth: 'neutral', stubble: 'light', lines: 'heavy' },
     parts: {
       hair: 'short',
       hat: 'knight',
@@ -136,9 +136,9 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Royal: {
-    body: { height: 1.7, bust: 0.6, waist: 0.86, hips: 1.08, shoulders: 0.88, jaw: 0.84 },
+    body: { height: 1.7, bust: 0.6, waist: 0.86, hips: 1.08, shoulders: 0.88, jaw: 0.84, eyeSize: 1.1, noseSize: 0.85 },
     colors: { skin: '#f0cdb2', hair: '#b0733a', eyes: '#3f8a6a', mouth: '#b0404a' },
-    face: { mouth: 'smile' },
+    face: { mouth: 'smile', eyes: 'tall', lines: 'none' },
     parts: {
       hair: 'bun',
       hat: 'crown',
@@ -153,7 +153,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
   Viking: {
     body: { height: 1.92, shoulders: 1.25, chest: 1.2, waist: 1.2, belly: 0.3, arms: 1.4, legs: 1.22, jaw: 1.15 },
     colors: { skin: '#e3b08e', hair: '#a8482c', eyes: '#4a78a8' },
-    face: { brows: 'thick', mouth: 'neutral' },
+    face: { brows: 'thick', mouth: 'neutral', lines: 'heavy' },
     parts: {
       hair: 'long',
       beard: 'full',
@@ -168,7 +168,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
   Ranger: {
     body: { height: 1.8, shoulders: 0.94, waist: 0.9, earPoint: 1, earSize: 1.15, jaw: 0.86, legLength: 1.06 },
     colors: { skin: '#efd3ba', hair: '#e2cf9a', eyes: '#3f8a6a' },
-    face: { mouth: 'neutral' },
+    face: { mouth: 'neutral', lines: 'none' },
     parts: {
       hair: 'long',
       top: { id: 'tunic', colors: { main: '#34503a' } },
@@ -182,7 +182,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
   Orc: {
     body: { height: 2.05, shoulders: 1.35, chest: 1.3, waist: 1.25, arms: 1.55, legs: 1.3, jaw: 1.25, headSize: 0.95, earPoint: 0.7, noseSize: 1.6, hands: 1.25 },
     colors: { skin: '#7d9c5f', hair: '#16110e', eyes: '#9c3a2a', mouth: '#5b3a35' },
-    face: { brows: 'angry', mouth: 'frown', eyes: 'sleepy' },
+    face: { brows: 'angry', mouth: 'frown', eyes: 'sleepy', lines: 'heavy' },
     parts: {
       hair: 'mohawk',
       top: null,

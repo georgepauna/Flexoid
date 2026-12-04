@@ -306,7 +306,7 @@ registerPart({
   label: 'Round glasses',
   channels: { main: METAL('#8c7440'), lens: CLEAR, tips: { ...TIPS, color: '#4a2f1c' }, pads: PADS },
   build(c) {
-    wireFrame(c, ROUND);
+    wireFrame(c, ROUND, { wire: 0.0013 });
   },
 });
 
@@ -316,7 +316,7 @@ registerPart({
   label: 'Square glasses',
   channels: { main: { label: 'Frame', color: '#1b1b1e', kind: 'plastic' }, lens: CLEAR, hinge: HINGE },
   build(c) {
-    acetateFrame(c, SQUARE);
+    acetateFrame(c, SQUARE, { depth: 0.002, width: 0.0025 });
   },
 });
 
@@ -326,7 +326,7 @@ registerPart({
   label: 'Aviators',
   channels: { main: METAL('#b9a05a'), lens: { label: 'Lenses', color: '#3b4a2c', kind: 'glass', opacity: 0.72 }, tips: TIPS, pads: PADS },
   build(c) {
-    wireFrame(c, AVIATOR, { hingeAt: 40, doubleBridge: true, lensScale: 1 });
+    wireFrame(c, AVIATOR, { hingeAt: 40, doubleBridge: true, lensScale: 1, wire: 0.0012 });
   },
 });
 
@@ -336,7 +336,7 @@ registerPart({
   label: 'Sunglasses',
   channels: { main: { label: 'Frame', color: '#111113', kind: 'plastic' }, lens: { label: 'Lenses', color: '#0c0f12', kind: 'glass', opacity: 0.93 }, hinge: HINGE },
   build(c) {
-    acetateFrame(c, WAYFARER, { depth: 0.0019, width: 0.0022 });
+    acetateFrame(c, WAYFARER, { depth: 0.0022, width: 0.0028 });
   },
 });
 

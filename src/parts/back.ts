@@ -148,6 +148,7 @@ registerPart({
     pocket: { label: 'Pockets', color: '#4c5a3e' },
     strap: { label: 'Straps', color: '#2e2f2b' },
     trim: { label: 'Zips & buckles', color: '#9aa0a6', kind: 'metal' },
+    roll: { label: 'Bedroll', color: '#a8815a', kind: 'felt' },
   },
   build(c) {
     const d = c.d;
@@ -212,6 +213,38 @@ registerPart({
     const top = C.y + hh * 0.985;
     const hz = C.z + hd * 0.1;
     sweep(c.m('strap'), smooth([[-0.036, top - 0.01, hz], [-0.03, top + 0.026, hz - 0.004], [0, top + 0.036, hz - 0.006], [0.03, top + 0.026, hz - 0.004], [0.036, top - 0.01, hz]], 3).map((q) => new Vector3(q[0], q[1], q[2])), (): [number, number] => [0.009, 0.0045], chest, { cols: 6, up: new Vector3(0, 0, 1) });
+    // a bedroll strapped across the top
+    const rr = 0.043;
+    const RC = new Vector3(C.x, top + rr * 0.72, C.z - hd * 0.3);
+    ball(c.m('roll'), xf([RC.x, RC.y, RC.z], [0, 0, 90 * DEG], [rr, hw * 1.12, rr]), chest, {
+      rows: 10,
+      cols: 14,
+      warp: (p) => {
+        // a rolled blanket: a drum with flat, slightly dished ends
+        const r = Math.hypot(p.x, p.z) || 1e-6;
+        const e = Math.min(1, r / 0.5);
+        p.x *= e / r;
+        p.z *= e / r;
+        p.y = Math.sign(p.y) * Math.min(1, Math.abs(p.y) * 1.6) * (1 - 0.06 * (1 - e));
+      },
+    });
+    for (const sgn of [1, -1]) {
+      const ring: Vector3[] = [];
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * TAU;
+        ring.push(new Vector3(RC.x + sgn * hw * 0.52, RC.y + Math.cos(a) * (rr + 0.002), RC.z + Math.sin(a) * (rr + 0.002)));
+      }
+      sweep(c.m('strap'), ring, (): [number, number] => [0.0025, 0.008], chest, { closed: true, cols: 6, up: new Vector3(sgn, 0, 0) });
+      box(c.m('trim'), xf([RC.x + sgn * hw * 0.52, RC.y + 0.01, RC.z - rr - 0.003], [0.2, 0, 0]), [0.022, 0.018, 0.005], chest);
+      // the spiral of the roll, seen end on
+      const sp: Vector3[] = [];
+      for (let i = 0; i <= 14; i++) {
+        const a = (i / 14) * TAU * 1.6;
+        const r = rr * (0.2 + 0.62 * (i / 14));
+        sp.push(new Vector3(RC.x + sgn * (hw * 1.12 * 0.985 + 0.001), RC.y + Math.cos(a) * r, RC.z + Math.sin(a) * r));
+      }
+      sweep(c.m('strap'), sp, 0.0022, chest, { cols: 4, caps: true });
+    }
     // compression straps across the lower pocket, each with a buckle
     for (const sgn of [1, -1]) {
       const pts: Pt[] = [];

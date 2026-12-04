@@ -449,9 +449,9 @@ registerPart({
 
     // hood: cloth draped from the crown to the shoulders, open in an arch around the face
     const hs = d.hs / 1.14;
-    const off = 0.025 * Math.max(1, hs);
+    const off = 0.03 * Math.max(1, hs);
     const tE = head.m('ears');
-    const tBrow = head.m('hairline', -0.005);
+    const tBrow = head.m('hairline', -0.018);
     const open = 62 * DEG;
     const hE = 0.42; // share of the sheet below the ears
     const tS = t.m('collar', 0.006);
@@ -475,10 +475,8 @@ registerPart({
         out.addScaledVector(_n, off - inset + 0.012 * hs * backness * smoothstep(tE, 0.9, tt));
         // slack cloth gathers into a soft point behind the crown
         // the slack is cut into a point that hangs behind the crown
-        const up = smoothstep(tE, 0.97, tt);
-        const tail = Math.pow(near(th, BACK, 1.0), 1.6);
-        out.z -= (0.03 * backness + 0.065 * tail) * hs * up * up;
-        out.y -= (0.012 * backness + 0.03 * tail) * hs * smoothstep(0.72, 1, tt);
+        // heavy cloth lies close on the crown
+        out.y -= 0.006 * hs * smoothstep(0.7, 1, tt);
       } else {
         const sK = h / hE;
         k.yoke(tS, th, 0.008 - inset, _a);
@@ -488,12 +486,14 @@ registerPart({
         const e = 1 - Math.pow(1 - sK, 1.7);
         out.set(lerp(_a.x, _b.x, e), lerp(_a.y, _b.y, sK), lerp(_a.z, _b.z, e));
       }
+      // the slack sags in a broad, round bag behind the head and the nape before it settles on the back
+      out.z -= 0.06 * hs * backness * Math.pow(Math.sin(Math.PI * Math.pow(h, 1.25)), 0.8);
       // the rim of the opening stands forward to shade the face
       const dth = Math.abs(angDiff(th, FRONT));
       const rimK = smoothstep(open + 0.9, open, dth) * smoothstep(0.0, 0.5, h);
-      out.z += 0.034 * hs * rimK;
-      // the rim comes to a slight peak over the brow
-      out.y += 0.016 * hs * rimK * Math.pow(near(th, FRONT, 0.55), 2);
+      out.z += 0.04 * hs * rimK;
+      // and droops a little over the brow under its own weight
+      out.y -= 0.012 * hs * rimK * Math.pow(near(th, FRONT, 0.8), 2);
       return out;
     };
     // lower edge of the sheet per column: the arch of the face opening

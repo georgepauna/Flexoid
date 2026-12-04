@@ -154,10 +154,12 @@ export class Solver {
   private K: number;
   private legLen: number;
   private off = {} as Record<BoneName, Vector3>;
+  private toesY: number;
 
   constructor(private rig: Rig) {
     this.K = rig.K;
     this.legLen = rig.dims.legU + rig.dims.legL;
+    this.toesY = rig.joints.LeftToes.y;
     for (const [name, parent] of BONE_DEFS) {
       this.off[name] = rig.joints[name].clone();
       if (parent) this.off[name].sub(rig.joints[parent]);
@@ -176,12 +178,15 @@ export class Solver {
       const P = side === 'L' ? 'Left' : 'Right';
       const f = side === 'L' ? p.footL : p.footR;
       const hip = hipsP.clone().add(this.off[(P + 'UpperLeg') as BoneName].clone().applyQuaternion(hipsQ));
-      // ankle position from the sole target; pivot on the ball (toes down) or the heel (toes up)
+      // ankle position from the sole target; pivot on the joint of the toes (toes down: they stay
+      // flat on the floor) or on the heel (toes up)
       const ground = new Vector3(d.hipX * s + f.x * this.legLen, f.y * this.legLen, f.z * this.legLen);
       const yawQ = ry(s * f.yaw);
       const footQ = yawQ.clone().multiply(rx(f.pitch));
-      const heelZ = 0.045 * rig.params.feet;
-      const pivot = f.pitch >= 0 ? new Vector3(0, 0, d.toesZ) : new Vector3(0, 0, -heelZ);
+      const ft = d.footLen / 0.272;
+      // the heel's edge, where a foot with its toes up meets the floor
+      const heelZ = 0.06 * ft;
+      const pivot = f.pitch >= 0 ? new Vector3(0, this.toesY, d.toesZ) : new Vector3(0, 0, -heelZ);
       const ankle = ground
         .clone()
         .add(pivot.clone().applyQuaternion(yawQ))
@@ -210,9 +215,11 @@ export class Solver {
       p.q[(P + 'UpperLeg') as BoneName].copy(hipsQ.clone().invert().multiply(upperW));
       p.q[(P + 'LowerLeg') as BoneName].copy(lowerLocal);
       p.q[(P + 'Foot') as BoneName].copy(lowerW.clone().invert().multiply(footQ));
-      // toes stay flat while the heel peels off the ground
-      const grounded = 1 - smoothstep(0.0, 0.06, f.y);
-      p.q[(P + 'Toes') as BoneName].copy(rx(-Math.max(0, f.pitch) * grounded));
+      // toes stay flat while the heel peels off the ground, and straighten only as far as
+      // the height of the ball lets them: their tips never dip into the floor
+      const up = Math.max(0, f.pitch);
+      const droop = Math.asin(clamp((f.y * this.legLen) / (0.17 * ft), 0, 1)) / DEG; // long enough for a pointed boot
+      p.q[(P + 'Toes') as BoneName].copy(rx(-Math.max(0, up - droop)));
     }
 
     // fingers: each joint bends about the axis that takes the finger towards the palm

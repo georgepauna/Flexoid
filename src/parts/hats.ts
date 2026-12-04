@@ -267,7 +267,7 @@ registerPart({
   id: 'tophat',
   slot: 'hat',
   label: 'Top hat',
-  channels: { main: { label: 'Silk plush', color: '#17181c', kind: 'felt' }, band: { label: 'Band & binding', color: '#0c0c0e', kind: 'cloth' } },
+  channels: { main: { label: 'Silk plush', color: '#17181c', kind: 'felt' }, band: { label: 'Band & binding', color: '#6b2a34', kind: 'cloth' } },
   hat: { hair: 'tuck' },
   build(c) {
     const GAP = gapOf(c, lineOf(c));

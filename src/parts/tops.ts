@@ -4,7 +4,7 @@ import { loft, sweep } from '../core/builder';
 import { DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ball, facing, xf } from '../core/prims';
 import { Ctx, Cover, registerPart } from './types';
-import { BACK, band, creases, finer, FRONT, INK, joint, LAYER, near, patch, piping, pleatLines, ridge, rivets, skinAt, skirt, skirtLines, spread, strokes, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, creases, finer, FRONT, INK, joint, LAYER, near, patch, piping, pleatLines, ridge, rivets, shoulderCaps, skinAt, skirt, skirtLines, spread, strokes, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
 import { buckle } from './bottoms';
 
 type Line = (theta: number) => number;
@@ -85,12 +85,13 @@ export function fitted(c: Ctx, base: number, o: { tight?: number; slack?: number
 }
 
 /** Fitted sleeves on both arms, with their seams and fold lines drawn in the `ink` channel. */
-export function fittedSleeves(c: Ctx, channel: string, to: number, off: Fit, o: { lip?: number; ink?: string } = {}): void {
+export function fittedSleeves(c: Ctx, channel: string, to: number, off: Fit, o: { lip?: number; ink?: string; neck?: Line } = {}): void {
   const arm = c.t.armL;
   const L = arm.length;
   const el = arm.m('elbow');
   const long = to > el;
   const seam = arm.m('shoulder', 0.016);
+  shoulderCaps(c, channel, off(90 * DEG, arm.m('shoulder')) - 0.003, o.neck);
   c.sides((side) => {
     const tube = c.tube('arm', side);
     c.loft(channel, tube, { from: 0, to, offset: (_k, th, t) => off(th, t), lipEnd: o.lip ?? 0.006, rows: long ? finer(arm, el, 24) : 24 });
@@ -208,7 +209,7 @@ registerPart({
     // short sleeves that hug the arm, with a stitched hem
     const end = c.t.armL.m('bicep', 0.02);
     const sl = fitted(c, LAYER.top - 0.001, { tight: 0.003, slack: 0 });
-    fittedSleeves(c, 'main', end, sl, { ink: 'ink' });
+    fittedSleeves(c, 'main', end, sl, { ink: 'ink', neck });
     cuffs(c, 'main', end, sl(0, end) + 0.0005, 0.018, 0.002);
   },
   covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.03), c.t.torso.m('collar', -0.02)), ...armCover(c.t.armL.m('bicep', 0.02))],
@@ -233,7 +234,7 @@ registerPart({
     bodyLines(c, 'ink', fit, t.m('hips', 0.06));
     const wrist = arm.m('wrist', -0.012);
     const sl = fitted(c, LAYER.top + 0.001, { tight: 0.004, slack: 0.005, folds: 0.0035 });
-    fittedSleeves(c, 'main', wrist, sl, { ink: 'ink' });
+    fittedSleeves(c, 'main', wrist, sl, { ink: 'ink', neck });
     cuffs(c, 'trim', wrist, sl(0, wrist) - 0.0015, 0.035, 0.0045);
   },
   covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.02), c.t.torso.m('collar', -0.02)), ...armCover(c.t.armL.m('wrist', -0.012))],
@@ -243,6 +244,7 @@ registerPart({
   id: 'tank',
   slot: 'top',
   label: 'Tank top',
+  tags: ['lowneck'],
   channels: { main: { label: 'Fabric', color: '#e8e4dc', kind: 'knit' }, trim: { label: 'Binding', color: '#c9c3b6' }, ink: INK },
   build(c) {
     const t = c.t.torso;
@@ -251,10 +253,11 @@ registerPart({
     const hem = t.m('hips', 0.035);
     // a ribbed vest, skin tight (but clear of the chest it is stretched over)
     const O = LAYER.top - 0.0005;
-    const fit: Fit = () => O;
-    bodice(c, 'main', hem, line, O);
+    // the hem hangs just clear of a belt
+    const fit: Fit = (_th, tt) => O + 0.0045 * (1 - smoothstep(t.m('belt', 0.0), t.m('belt', 0.07), tt));
+    bodice(c, 'main', hem, line, (_k, th, tt) => fit(th, tt));
     collarTrim(c, 'trim', line, O, 0.013);
-    band(c, 'trim', 'torso', hem, hem + 0.018 / L, O + 0.0005, 0.0022);
+    band(c, 'trim', 'torso', hem, hem + 0.018 / L, O + 0.005, 0.0022);
     bodyLines(c, 'ink', fit, hem + 0.018 / L, { armpit: false });
     // pulled tight across the chest and into the small of the back
     torsoStrokes(c, 'ink', fit, [
@@ -291,7 +294,7 @@ registerPart({
     // cap sleeves, cut close, with a turned cuff
     const end = c.t.armL.m('shoulder', 0.085);
     const sl = fitted(c, O + 0.0005, { tight: 0.002, slack: 0 });
-    fittedSleeves(c, 'main', end, sl, { ink: 'ink' });
+    fittedSleeves(c, 'main', end, sl, { ink: 'ink', neck });
     cuffs(c, 'trim', end, sl(0, end) + 0.0005, 0.016, 0.003);
     void L;
   },
@@ -321,7 +324,7 @@ registerPart({
     bodyLines(c, 'ink', fit, hemTop);
     const wrist = arm.m('wrist', -0.01);
     const sl = fitted(c, O - 0.003, { tight: 0.0035, slack: 0.006, folds: 0.004 });
-    fittedSleeves(c, 'main', wrist, sl, { ink: 'ink' });
+    fittedSleeves(c, 'main', wrist, sl, { ink: 'ink', neck });
     cuffs(c, 'trim', wrist, sl(0, wrist) - 0.002, 0.035, 0.005);
     // kangaroo pocket: a flat sewn panel with slanted openings
     c.loft('pocket', 'torso', {
@@ -375,14 +378,15 @@ function openFront(
   const t = c.t.torso;
   const arm = c.t.armL;
   const shirtNeck = neckline(c, 0.004);
-  // the shirt underneath
+  // the shirt underneath, kept well inside the shell so it never shows through it
+  const S = LAYER.top - 0.003;
   if (o.shirtFront) {
     // only what shows: the front panel in the opening, and the tail below a short jacket
-    bodice(c, 'shirt', t.m('hips', 0.035), shirtNeck, LAYER.top - 0.001, [FRONT - o.shirtFront, FRONT + o.shirtFront], 28, 8);
-    if (o.shirtTail) c.loft('shirt', 'torso', { from: t.m('hips', 0.035), to: o.hem + 0.03 / t.length, steps: 5, offset: LAYER.top - 0.001, lipStart: 0.007 });
-  } else bodice(c, 'shirt', t.m('hips', 0.035), shirtNeck, LAYER.top - 0.001);
-  collarTrim(c, 'shirt', shirtNeck, LAYER.top - 0.001, 0.012);
-  placket(c, 'shirt', t.m('hips', 0.04), shirtNeck(FRONT) - 0.012 / t.length, LAYER.top - 0.001);
+    bodice(c, 'shirt', t.m('hips', 0.035), shirtNeck, S, [FRONT - o.shirtFront, FRONT + o.shirtFront], 28, 8);
+    if (o.shirtTail) c.loft('shirt', 'torso', { from: t.m('hips', 0.035), to: o.hem + 0.03 / t.length, steps: 5, offset: S, lipStart: 0.007 });
+  } else bodice(c, 'shirt', t.m('hips', 0.035), shirtNeck, S);
+  collarTrim(c, 'shirt', shirtNeck, S, 0.012);
+  placket(c, 'shirt', t.m('hips', 0.04), shirtNeck(FRONT) - 0.012 / t.length, S);
   if (!o.collar) {
     // the shirt's own turned-down collar, open at the throat
     c.loft('shirt', 'torso', {
@@ -396,7 +400,7 @@ function openFront(
   }
   if (o.shirtSleeves) {
     const sl = fitted(c, LAYER.top - 0.001, { tight: 0.004, slack: 0.005, folds: 0.003 });
-    fittedSleeves(c, 'shirt', o.shirtSleeves, sl, { ink: 'ink' });
+    fittedSleeves(c, 'shirt', o.shirtSleeves, sl, { ink: 'ink', neck: shirtNeck });
     cuffs(c, 'shirt', o.shirtSleeves, sl(0, o.shirtSleeves) - 0.001, 0.03, 0.004);
   }
   const line: Line = o.line ?? (() => t.m('neckBase', -0.012));
@@ -411,7 +415,7 @@ function openFront(
   if (o.hemBand) band(c, 'trim', 'torso', o.hem, o.hem + 0.045 / t.length, o.offset - 0.002, 0.005, { theta: th, offset: (k, thh, tt) => o.offset - 0.002 + ez(thh, tt) + 0.005 * Math.sqrt(Math.max(0, Math.sin(Math.PI * k))) });
   if (o.sleeveTo) {
     const sl = fitted(c, o.sleeveOffset ?? o.offset - 0.004, { tight: 0.0035, slack: 0.005, folds: 0.004 });
-    fittedSleeves(c, 'main', o.sleeveTo, sl, { ink: 'ink' });
+    fittedSleeves(c, 'main', o.sleeveTo, sl, { ink: 'ink', neck: line });
     cuffs(c, o.cuffChannel ?? 'trim', o.sleeveTo, sl(0, o.sleeveTo) - 0.0015, 0.034, 0.005);
     // yoke seams across the back and down from the shoulders at the front
     const yoke = t.m('shoulder', -0.05);
@@ -493,7 +497,7 @@ registerPart({
     };
     // it stands a little proud round the armholes, over the shirt's sleeve heads
     const ease = (th: number, tt: number) => 0.008 * (near(th, 0, 1.25) + near(th, Math.PI, 1.25)) * smoothstep(t.m('chest', -0.02), t.m('chest', 0.05), tt);
-    openFront(c, { hem: t.m('belt', -0.015), gap: 0.16, offset: O, line, shirtSleeves: c.t.armL.m('wrist', -0.012), rows: 22, ease });
+    openFront(c, { hem: t.m('belt', -0.015), gap: 0.16, offset: O, line, shirtSleeves: c.t.armL.m('wrist', -0.012), rows: 34, ease });
     buttons(c, 'trim', t.m('belt', 0.02), t.m('ribs', 0.03), 3, FRONT - 0.2, O + 0.001);
     weltPockets(c, 'main', t.m('belt', 0.05), O + 0.0005, 0.42, 0.3);
   },
@@ -513,7 +517,7 @@ registerPart({
     const waistY = t.sOf(t.m('waist', -0.02));
     openFront(c, { hem: t.m('waist', -0.03), gap, offset: O, sleeveTo: c.t.armL.m('wrist', -0.012), sleeveOffset: O - 0.004, collar: 0.03, rows: 18, shirtFront: gap + 0.5 });
     // tails to the knee, open at the front
-    const tails = { top: waistY, hem: c.d.hipY - c.d.legU - 0.02, offset: O, flare: 0.26, theta: [FRONT + gap, FRONT + TAU - gap] as [number, number], pleats: 5, pleatDepth: 0.012, cols: 36, stiff: 0.05, clear: 0.046, blend: [0.07, -0.03] as [number, number] };
+    const tails = { top: waistY, hem: c.d.hipY - c.d.legU - 0.02, offset: O, flare: 0.26, theta: [FRONT + gap, FRONT + TAU - gap] as [number, number], pleats: 5, pleatDepth: 0.012, cols: 36, stiff: 0.05, clear: 0.046, blend: [0.07, -0.03] as [number, number], seat: 0.09 };
     skirt(c, 'main', tails);
     // the back vent and the folds that hang from the belt
     skirtLines(c, 'ink', tails, [BACK], [0.3, 0.98], 0.006);
@@ -590,7 +594,7 @@ registerPart({
     band(c, 'trim', 'torso', t.m('neckBase', 0.012), t.m('neckBase', 0.03), A - 0.012, 0.004);
     // tassets: overlapping hard lames
     const top = t.sOf(t.m('belt', 0.012));
-    const shape = { top, hem: c.d.hipY - 0.13, offset: A - 0.004, flare: 0.14, pleats: 6, pleatDepth: 0.014, sharp: true, stiff: 0.35, rows: 6, cols: 36, clear: 0.036 };
+    const shape = { top, hem: c.d.hipY - 0.13, offset: A - 0.004, flare: 0.14, pleats: 6, pleatDepth: 0.014, sharp: true, stiff: 0.35, rows: 6, cols: 36, clear: 0.036, room: false };
     skirt(c, 'main', shape);
     skirt(c, 'trim', { ...shape, range: [0.84, 1], extra: 0.003 });
     skirt(c, 'ink', { ...shape, range: [0.3, 0.345], extra: 0.0016, lip: 0 });
@@ -699,6 +703,7 @@ registerPart({
       const k = smoothstep(el - 0.06 / AL, end, tt);
       return O - 0.007 + 0.016 * k + 0.075 * Math.pow(k, 1.6) * Math.pow(near(th, 270 * DEG, 1.5), 1.3);
     };
+    shoulderCaps(c, 'main', bell(90 * DEG, arm.m('shoulder')) - 0.003, neck);
     c.sides((side) => {
       const tube = c.tube('arm', side);
       c.loft('main', tube, { from: 0, to: end, offset: (_k, th, tt) => bell(th, tt), lipEnd: 0.008, rows: 28 });
@@ -763,7 +768,7 @@ registerPart({
     skirtLines(c, 'ink', shape, pleatLines(shape), [0.25, 0.84]);
     const end = c.t.armL.m('bicep', 0.045);
     const sl = fitted(c, O, { tight: 0.003, slack: 0 });
-    fittedSleeves(c, 'main', end, sl, { ink: 'ink', lip: 0.007 });
+    fittedSleeves(c, 'main', end, sl, { ink: 'ink', lip: 0.007, neck });
     cuffs(c, 'trim', end, sl(0, end) + 0.0005, 0.024, 0.003);
     // a heavy belt with a long tail and a pouch on the hip
     const b0 = t.m('waist', -0.056);
@@ -784,7 +789,7 @@ registerPart({
   id: 'dress',
   slot: 'top',
   label: 'Dress',
-  tags: ['skirted'],
+  tags: ['skirted', 'lowneck'],
   channels: { main: { label: 'Fabric', color: '#c2456b' }, trim: { label: 'Ribbon & hem', color: '#f3e3c8' }, ink: INK },
   build(c) {
     const t = c.t.torso;

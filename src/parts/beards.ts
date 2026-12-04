@@ -1,11 +1,10 @@
 import { Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import { BONE_COUNT, BONE_INDEX, Skin } from '../core/bones';
-import { DEG, lerp, smoothstep } from '../core/math';
-import { ball } from '../core/prims';
+import { DEG, hash, lerp, smoothstep } from '../core/math';
 import { curve } from '../anim/pose';
 import { ChannelDef, Ctx, registerPart } from './types';
-import { fromFront, stand, T } from './hair';
+import { fromFront, strand, T } from './hair';
 import { topLayer } from './util';
 
 const FRONT = 90 * DEG;
@@ -32,8 +31,9 @@ function moustache(c: Ctx, size = 1, droop = 1, width = 21, curl = 0): void {
     pts,
     (f) => {
       const au = Math.abs(f * 2 - 1);
-      const w = (0.55 + 0.45 * smoothstep(0, 0.3, au)) * (1 - 0.6 * smoothstep(0.45, 1, au));
-      return [0.0042 * hs * size * w, 0.0072 * hs * size * w];
+      // two fat lobes that run out to points
+      const w = (0.6 + 0.4 * smoothstep(0, 0.3, au)) * (1 - 0.86 * smoothstep(0.4, 1, au));
+      return [0.0046 * hs * size * w, 0.0082 * hs * size * w];
     },
     c.rigid('Head'),
     { caps: true, cols: 8, up: new Vector3(0, 0, 1) },
@@ -50,8 +50,8 @@ function jawBeard(c: Ctx, top: (a: number) => number, thick: number, reach = 98,
     from: 0,
     to: (th) => T(c, top(fromFront(th))),
     theta: [FRONT - reach * DEG, FRONT + reach * DEG],
-    rows: 12,
-    cols: 56,
+    rows: 10,
+    cols: 44,
     offset: (k, th) => {
       const a = fromFront(th);
       const edge = (1 - smoothstep(0.62, 1, k)) * (1 - smoothstep(reach - 22, reach, a));
@@ -62,7 +62,87 @@ function jawBeard(c: Ctx, top: (a: number) => number, thick: number, reach = 98,
   });
 }
 
-// under the lip, up round the corners of the mouth to meet the moustache, then along the cheek to the sideburn
+const tuftW = (f: number): number => (0.5 + 0.5 * smoothstep(0, 0.3, f)) * Math.pow(Math.max(0, 1 - Math.pow(f, 2.2)), 0.85);
+
+/** Head t (real) of the edge of the jaw at an angle: below it the head turns under. */
+function jawT(c: Ctx, th: number): number {
+  for (let t = 0.01; t < 0.3; t += 0.01) {
+    c.t.head.surf(t, th, _p, _n);
+    if (_n.y > -0.45) return t;
+  }
+  return 0.3;
+}
+
+interface Tuft {
+  /** Root and tip: angle round the head and real head t. */
+  th0: number;
+  t0: number;
+  th1: number;
+  t1: number;
+  /** Half-width, half-height and distance from the skin (head units). */
+  w: number;
+  h: number;
+  lift: number;
+  /** Past its tip the tuft hangs down this far and juts forward this far. */
+  hang?: number;
+  fwd?: number;
+}
+
+/** One chunky tuft of beard: lies on the face from its root and ends in a point. */
+function tuft(c: Ctx, o: Tuft): void {
+  const hs = c.d.hs;
+  const C: Vector3[] = [];
+  const N: Vector3[] = [];
+  const n = 5;
+  for (let i = 0; i <= n; i++) {
+    const f = i / n;
+    c.t.head.surf(lerp(o.t0, o.t1, f), lerp(o.th0, o.th1, f), _p, _n);
+    const p = _p.clone().addScaledVector(_n, o.lift * hs * (0.2 + 0.8 * smoothstep(0, 0.4, f)));
+    p.y -= (o.hang ?? 0) * hs * f * f;
+    p.z += (o.fwd ?? 0) * hs * f * f;
+    C.push(p);
+    N.push(_n.clone());
+  }
+  strand(c.m('main'), C, N, (f) => o.w * hs * tuftW(f), (f) => o.h * hs * tuftW(f), c.rigid('Head'));
+}
+
+/**
+ * Break a jaw beard into tufts: a row down the cheeks and a fringe along the
+ * jaw whose points hang clear of it. `len` is how far they hang at the chin.
+ */
+function jawTufts(c: Ctx, top: (a: number) => number, thick: number, reach: number, len: number, chin = 0.012): void {
+  let seed = 3;
+  for (const [count, row] of [[9, 0], [12, 1]] as const) {
+    for (let i = 0; i < count; i++) {
+      const sa = lerp(-reach + 10, reach - 10, (i + 0.5) / count) + 5 * (hash(seed++) - 0.5);
+      const a = Math.abs(sa);
+      const th = FRONT + sa * DEG;
+      const tTop = T(c, top(a));
+      const tJaw = jawT(c, th);
+      const mid = 1 - smoothstep(0, 55, a);
+      const r = hash(seed++);
+      const lift = thick + 0.004 + chin * mid * 0.8;
+      if (row === 0) {
+        // cheeks; the mouth is left clear
+        if (a < 26 || tTop - tJaw < 0.06) continue;
+        tuft(c, { th0: th, t0: lerp(tJaw, tTop, 0.86), th1: th + Math.sign(sa) * -0.08, t1: lerp(tJaw, tTop, 0.3), w: 0.017, h: 0.006, lift: lift * 0.8 });
+      } else {
+        tuft(c, {
+          th0: th,
+          t0: lerp(tJaw, tTop, a < 26 ? 0.75 : 0.5),
+          th1: th * 0.92 + FRONT * 0.08,
+          t1: Math.max(0.012, tJaw - 0.012),
+          w: 0.018 + 0.004 * mid,
+          h: 0.0075,
+          lift,
+          hang: len * (0.55 + 0.45 * mid) * (0.8 + 0.4 * r),
+          fwd: 0.004 * mid,
+        });
+      }
+    }
+  }
+}
+
 const FULL_TOP = curve([[0, 0.152], [14, 0.156], [22, 0.18], [30, 0.232], [42, 0.285], [58, 0.345], [78, 0.43], [98, 0.44]]);
 
 registerPart({
@@ -82,18 +162,11 @@ registerPart({
     const hs = c.d.hs;
     moustache(c, 0.95, 1.5, 20);
     jawBeard(c, (a) => 0.16 - 0.1 * smoothstep(8, 34, a), 0.01, 36, 0.01);
-    // the tuft
-    c.t.head.surf(T(c, 0.02), FRONT, _p, _n);
-    ball(c.m('main'), stand(_p.clone().add(new Vector3(0, -0.008 * hs, 0.006 * hs)), new Vector3(0, 1, 0.25), [0.021 * hs, 0.03 * hs, 0.019 * hs]), c.rigid('Head'), {
-      rows: 8,
-      cols: 12,
-      warp: (p) => {
-        if (p.y < 0) {
-          p.x *= 1 + p.y * 0.6;
-          p.z *= 1 + p.y * 0.6;
-        }
-      },
-    });
+    // the tuft: a few locks drawn to a point under the chin
+    for (const [sa, len, w] of [[0, 0.05, 0.016], [-9, 0.036, 0.012], [9, 0.038, 0.012]] as const) {
+      const th = FRONT + sa * DEG;
+      tuft(c, { th0: th, t0: T(c, 0.13), th1: FRONT + sa * 0.5 * DEG, t1: 0.015, w, h: w * 0.75, lift: 0.011, hang: len, fwd: 0.006 });
+    }
   },
 });
 
@@ -104,7 +177,8 @@ registerPart({
   channels: BEARD,
   build(c) {
     moustache(c, 1.1, 1.2, 22);
-    jawBeard(c, FULL_TOP, 0.014);
+    jawBeard(c, FULL_TOP, 0.012);
+    jawTufts(c, FULL_TOP, 0.012, 98, 0.022);
   },
 });
 
@@ -120,7 +194,8 @@ registerPart({
     const hs = d.hs;
     const torso = c.t.torso;
     moustache(c, 1.2, 1.8, 23);
-    jawBeard(c, FULL_TOP, 0.017, 98, 0.018);
+    jawBeard(c, FULL_TOP, 0.015, 98, 0.018);
+    jawTufts(c, FULL_TOP, 0.015, 98, 0.03, 0.018);
     // the long part rests on the chest, in front of whatever is worn there
     const chin = d.chinY;
     const ys = [0.035, -0.01, -0.06, -0.12, -0.18, -0.235].map((v) => chin + v * hs);
@@ -136,22 +211,40 @@ registerPart({
       }
       return new Vector3(0, y, z);
     });
+    const skinAt = (p: Vector3) => {
+      const hd = smoothstep(d.neckY - 0.01, chin + 0.01, p.y);
+      _skin.fill(0);
+      _skin[BONE_INDEX.Head] = 0.35 + 0.65 * hd;
+      _skin[BONE_INDEX.Chest] = 0.65 * (1 - hd);
+      return _skin as Skin;
+    };
+    // the body of it, then thick locks over it that end in points at different lengths
     sweep(
       c.m('main'),
-      pts,
+      pts.slice(0, 5),
       (f) => {
-        const w = Math.sin(Math.PI * Math.pow(lerp(0.12, 1, f), 0.75));
-        return [(0.012 + 0.026 * w) * hs, (0.014 + 0.058 * w * (1 - 0.35 * f)) * hs];
+        const w = Math.sin(Math.PI * Math.pow(lerp(0.12, 1, f), 0.8));
+        return [(0.01 + 0.02 * w) * hs, (0.012 + 0.046 * w) * hs];
       },
-      (p) => {
-        const hd = smoothstep(d.neckY - 0.01, chin + 0.01, p.y);
-        _skin.fill(0);
-        _skin[BONE_INDEX.Head] = 0.35 + 0.65 * hd;
-        _skin[BONE_INDEX.Chest] = 0.65 * (1 - hd);
-        return _skin as Skin;
-      },
-      { caps: true, cols: 12, up: new Vector3(0, 0, 1) },
+      skinAt,
+      { caps: true, cols: 10, up: new Vector3(0, 0, 1) },
     );
+    const fwd = new Vector3(0, 0, 1);
+    const n = pts.length;
+    for (const [u, len, wide] of [[0, 1, 1.15], [-0.42, 0.86, 1], [0.42, 0.82, 1], [-0.8, 0.64, 0.85], [0.8, 0.68, 0.85]] as const) {
+      const C: Vector3[] = [];
+      for (let j = 0; j < 9; j++) {
+        const f = j / 8;
+        const g = f * len * (n - 1);
+        const j0 = Math.min(Math.floor(g), n - 2);
+        const p = pts[j0].clone().lerp(pts[j0 + 1], g - j0);
+        const w = Math.sin(Math.PI * Math.pow(lerp(0.1, 0.96, f), 0.8));
+        p.x += u * (0.012 + 0.05 * w) * hs;
+        p.z += (0.012 + 0.014 * w - 0.014 * Math.abs(u)) * hs;
+        C.push(p);
+      }
+      strand(c.m('main'), C, C.map(() => fwd), (f) => 0.024 * wide * hs * tuftW(f * 0.9 + 0.1 * f * f), (f) => 0.012 * hs * tuftW(f), skinAt, 0.6);
+    }
   },
 });
 
@@ -175,9 +268,17 @@ registerPart({
         offset: (k, th) => {
           const a = fromFront(th);
           const edge = Math.sin(Math.PI * k) ** 0.6 * smoothstep(24, 36, a) * (1 - smoothstep(84, 96, a));
-          return (0.003 + 0.014 * edge) * hs;
+          return (0.003 + 0.012 * edge) * hs;
         },
       });
+      // tufts along the jaw, swept forward to a point
+      for (let i = 0; i < 5; i++) {
+        const a = lerp(34, 88, i / 4);
+        const th = FRONT - sgn * a * DEG;
+        const tLo = T(c, lo(a));
+        const tHi = T(c, hi(a));
+        tuft(c, { th0: th, t0: lerp(tLo, tHi, 0.8), th1: th + sgn * 0.16, t1: tLo - 0.025, w: 0.017, h: 0.007, lift: 0.014, hang: 0.008, fwd: 0.003 });
+      }
     }
   },
 });

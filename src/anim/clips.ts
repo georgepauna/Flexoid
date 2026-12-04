@@ -18,6 +18,32 @@ const cos = Math.cos;
 type PoseFn = (p: Pose, t: number, u: number) => void;
 
 /**
+ * One foot's path fore and aft over a stride, in leg lengths, for a gait that
+ * stays on the spot. While u < stance the foot is planted and carried straight
+ * back at a steady speed, from `front` to `-back`, so it does not slide when
+ * the figure is moved forward at the clip's speed; then it swings forward
+ * through `swing` ([u, z] keys), leaving and meeting the ground at that speed.
+ */
+function stride(stance: number, front: number, back: number, swing: [number, number][]): (u: number) => number {
+  const v = -(front + back) / stance;
+  const keys: [number, number, number][] = [[stance, -back, v], ...swing.map(([u, z]) => [u, z, 0] as [number, number, number]), [1, front, v]];
+  for (let i = 1; i < keys.length - 1; i++) keys[i][2] = (keys[i + 1][1] - keys[i - 1][1]) / (keys[i + 1][0] - keys[i - 1][0]);
+  return (u: number) => {
+    u -= Math.floor(u);
+    if (u < stance) return front + v * u;
+    let i = 0;
+    while (i < keys.length - 2 && u >= keys[i + 1][0]) i++;
+    const [t0, v0, m0] = keys[i];
+    const [t1, v1, m1] = keys[i + 1];
+    const h = t1 - t0;
+    const k = (u - t0) / h;
+    const k2 = k * k;
+    const k3 = k2 * k;
+    return (2 * k3 - 3 * k2 + 1) * v0 + (k3 - 2 * k2 + k) * h * m0 + (-2 * k3 + 3 * k2) * v1 + (k3 - k2) * h * m1;
+  };
+}
+
+/**
  * The house style is comic-book attitude: wide stances, weight thrown onto one
  * hip, arms held off the body, big anticipation before a move and a held,
  * overshot extreme after it.
@@ -39,7 +65,7 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
       const s = sin(u * TAU); // slow sway of the weight
       const look = sin(u * TAU + 1.2);
       // weight on the right leg, hip thrown out; the left leg stands off to the side
-      p.hips(-0.05 + 0.014 * s, -0.034 - 0.005 * b, 0.005, 2, -9 + 1.5 * s, -6 + 1.5 * s);
+      p.hips(-0.05 + 0.014 * s, -0.022 - 0.004 * b, 0.005, 2, -9 + 1.5 * s, -6 + 1.5 * s);
       // chest out, shoulders back and tipped against the hips
       p.spine(-6 - 2.6 * b, 7 - 2 * s, 10 - 2 * s);
       p.head(1 + 1.2 * b, 9 + 7 * look, -5 + 1.5 * s);
@@ -55,49 +81,59 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
     label: 'Walk',
     duration: 1.04,
     loop: true,
-    speed: 1.6,
+    speed: 1.28,
     fn: (() => {
-      const S = 0.84; // stride, in leg lengths
-      const z = curve([[0, S / 2], [0.6, -S / 2], [0.8, 0.04], [0.94, S / 2 + 0.035]], true);
-      const y = curve([[0, 0], [0.6, 0], [0.72, 0.12], [0.84, 0.09], [0.96, 0.014]], true);
-      const pitch = curve([[0, -22], [0.1, 0], [0.4, 0], [0.6, 44], [0.72, 30], [0.88, -20]], true);
+      const ST = 0.6; // share of the stride each foot spends on the ground
+      // heel strike a step ahead of the hips, toe-off far behind them: the weight is always carried forward
+      const z = stride(ST, 0.36, 0.58, [[0.8, 0.06], [0.93, 0.4]]);
+      const y = curve([[0, 0], [ST, 0], [0.72, 0.075], [0.82, 0.06], [0.93, 0.032]], true);
+      const pitch = curve([[0, -15], [0.09, 0], [0.33, 0], [0.5, 20], [ST, 56], [0.72, 34], [0.86, -6], [0.95, -17]], true);
+      // a foot coming down heel first: toes up, and a touch of room for the heel of a boot
+      const foot = (u: number, x: number) => {
+        const pt = pitch(u);
+        return { x, z: z(u), y: y(u) + 0.005 * Math.max(0, -pt / 15), pitch: pt, yaw: 11 };
+      };
       return (p: Pose, _t: number, u: number) => {
         const a = u * TAU;
-        // a swagger: the hips roll and swing, the shoulders answer the other way
-        p.hips(0.036 * sin(a - 0.3), -0.06 - 0.04 * cos(2 * a - 0.5), 0, 3, -11 * cos(a), 5.5 * sin(a));
-        p.spine(3, 21 * cos(a), -8 * sin(a));
-        p.head(-4 + 1.5 * cos(2 * a), -9 * cos(a), 2.5 * sin(a));
+        // a swagger: the hips roll and swing, the shoulders answer the other way.
+        // The hips ride high over a nearly straight standing leg and dip as the weight changes feet.
+        p.hips(0.036 * sin(a - 0.3), -0.03 - 0.011 * cos(2 * a - 0.35), 0, 5, -11 * cos(a), 5.5 * sin(a));
+        p.spine(4, 21 * cos(a), -8 * sin(a));
+        p.head(-7 + 1.5 * cos(2 * a), -9 * cos(a), 2.5 * sin(a));
         const sw = 30 * cos(a);
         const fl = Math.max(0, -cos(a - 0.4));
         const fr = Math.max(0, cos(a - 0.4));
-        p.arm('L', { raise: -71, swing: -sw + 2, elbow: 24 + 20 * fl, twist: -4, shrug: 3 * sin(a) });
-        p.arm('R', { raise: -71, swing: sw + 2, elbow: 24 + 20 * fr, twist: -4, shrug: -3 * sin(a) });
-        p.foot('L', { x: 0.035, z: z(u), y: y(u), pitch: pitch(u), yaw: 11 });
-        p.foot('R', { x: -0.035, z: z(u + 0.5), y: y(u + 0.5), pitch: pitch(u + 0.5), yaw: 11 });
+        p.arm('L', { raise: -70 + 6 * fl, swing: -sw + 2, elbow: 24 + 20 * fl, twist: -4, shrug: 3 * sin(a) });
+        p.arm('R', { raise: -70 + 6 * fr, swing: sw + 2, elbow: 24 + 20 * fr, twist: -4, shrug: -3 * sin(a) });
+        p.foot('L', foot(u, 0.035));
+        p.foot('R', foot(u + 0.5, -0.035));
       };
     })(),
   },
 
   Run: {
     label: 'Run',
-    duration: 0.64,
+    duration: 0.58,
     loop: true,
-    speed: 5.4,
+    speed: 3.5,
     fn: (() => {
-      // contact → push off → heel to the seat → knee driven high → reach
-      const z = curve([[0, 0.34], [0.17, 0.0], [0.35, -0.44], [0.5, -0.52], [0.66, -0.04], [0.8, 0.3], [0.92, 0.42]], true);
-      const y = curve([[0, 0.0], [0.17, 0], [0.33, 0.03], [0.5, 0.4], [0.66, 0.36], [0.8, 0.3], [0.92, 0.1]], true);
-      const pitch = curve([[0, -10], [0.17, 0], [0.35, 52], [0.5, 100], [0.66, 46], [0.8, 8], [0.92, -12]], true);
+      const ST = 0.3; // each foot is down for less than half a step: both are in the air in between
+      // contact → push off → heel to the seat → knee driven high → reach, and back down onto the ground at its speed
+      const z = stride(ST, 0.22, 0.5, [[0.45, -0.42], [0.62, 0.0], [0.8, 0.36], [0.93, 0.4]]);
+      const y = curve([[0, 0], [ST, 0], [0.45, 0.34], [0.6, 0.42], [0.75, 0.3], [0.9, 0.12]], true);
+      const pitch = curve([[0, -8], [0.05, 0], [0.15, 0], [ST, 58], [0.45, 100], [0.62, 50], [0.8, 5], [0.93, -10]], true);
+      // the hips, per step: landing → sink over the foot → launched → top of the flight
+      const hop = curve([[0, -0.045], [0.24, -0.08], [0.6, 0.005], [0.8, 0.03]], true);
       return (p: Pose, _t: number, u: number) => {
         const a = u * TAU;
-        p.hips(0.016 * sin(a - 0.5), -0.062 + 0.045 * cos(2 * (a - 0.42 * TAU)), 0, 15, -15 * cos(a), 4 * sin(a));
+        p.hips(0.016 * sin(a - 0.5), hop(u * 2), 0, 15, -15 * cos(a), 4 * sin(a));
         p.spine(17, 30 * cos(a), -6 * sin(a));
         p.head(-20, -15 * cos(a), 0);
         const sw = 58 * cos(a);
         p.arm('L', { raise: -70, swing: -sw + 8, elbow: 92 - 22 * cos(a), twist: 4, shrug: 4 });
         p.arm('R', { raise: -70, swing: sw + 8, elbow: 92 + 22 * cos(a), twist: 4, shrug: 4 });
-        p.foot('L', { x: 0.01, z: z(u), y: y(u), pitch: pitch(u), yaw: 3 });
-        p.foot('R', { x: -0.01, z: z(u + 0.5), y: y(u + 0.5), pitch: pitch(u + 0.5), yaw: 3 });
+        p.foot('L', { x: 0.025, z: z(u), y: y(u), pitch: pitch(u), yaw: 3 });
+        p.foot('R', { x: -0.025, z: z(u + 0.5), y: y(u + 0.5), pitch: pitch(u + 0.5), yaw: 3 });
       };
     })(),
   },
@@ -108,13 +144,13 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
     loop: false,
     fn: (() => {
       // deep crouch → launch → tucked apex → heavy landing → recover
-      const hipY = curve([[0, -0.03], [0.32, -0.4], [0.44, 0.02], [0.68, 0.78], [0.92, 0.0], [1.03, -0.36], [1.4, -0.03]]);
-      const footY = curve([[0, 0], [0.42, 0], [0.54, 0.44], [0.68, 0.68], [0.82, 0.3], [0.92, 0], [1.4, 0]]);
-      const footP = curve([[0, 0], [0.34, 0], [0.44, 48], [0.56, 62], [0.8, 30], [0.92, 0], [1.4, 0]]);
+      const hipY = curve([[0, -0.03], [0.32, -0.4], [0.44, 0.02], [0.68, 0.78], [0.92, -0.03], [1.03, -0.36], [1.4, -0.03]]);
+      const footY = curve([[0, 0], [0.42, 0], [0.54, 0.5], [0.68, 0.95], [0.82, 0.42], [0.92, 0], [1.4, 0]]);
+      const footP = curve([[0, 0], [0.34, 0], [0.44, 48], [0.56, 62], [0.8, 30], [0.92, 14], [1.0, 0], [1.4, 0]]);
       const spread = curve([[0, 0.05], [0.44, 0.05], [0.68, 0.11], [0.92, 0.09], [1.4, 0.05]]);
       const lean = curve([[0, 1], [0.32, 34], [0.46, -10], [0.68, -4], [0.92, 8], [1.03, 32], [1.4, 1]]);
-      const armSwing = curve([[0, -4], [0.32, -78], [0.48, 160], [0.68, 148], [0.92, 40], [1.03, -30], [1.4, -4]]);
-      const armRaise = curve([[0, -68], [0.32, -62], [0.48, -74], [0.68, -66], [0.92, -40], [1.03, -48], [1.4, -68]]);
+      const armSwing = curve([[0, -4], [0.3, -78], [0.5, 160], [0.68, 148], [0.92, 84], [1.03, -30], [1.4, -4]]);
+      const armRaise = curve([[0, -68], [0.32, -62], [0.48, -74], [0.68, -66], [0.92, -52], [1.03, -48], [1.4, -68]]);
       const elbow = curve([[0, 28], [0.32, 40], [0.48, 14], [0.68, 30], [0.92, 30], [1.03, 55], [1.4, 28]]);
       const fist = curve([[0, 0.4], [0.32, 0.9], [0.68, 0.9], [1.03, 0.6], [1.4, 0.4]]);
       return (p: Pose, t: number) => {
@@ -205,8 +241,9 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
       p.hips(0, -d + 0.03, -0.07, -14, 0, 0);
       p.spine(24 - 1.5 * b, 4 * s, -3);
       p.head(-8 + 0.8 * b, 10 * sin(u * TAU + 1), 5);
-      p.arm('L', { raise: -76, swing: 16, elbow: 72 + 2 * b, twist: -28, shrug: 3 + b });
-      p.arm('R', { raise: -76, swing: 24, elbow: 52 + 2 * b, twist: -24, shrug: 3 + b });
+      // a hand resting on each thigh
+      p.arm('L', { raise: -76, swing: 15.5, elbow: 70 + 0.8 * b, twist: -40, wrist: [-58, -15, 0], shrug: 3 + b });
+      p.arm('R', { raise: -84, swing: 27, elbow: 47 + 0.8 * b, twist: -41, wrist: [-46, -8, 0], shrug: 3 + b });
       p.foot('L', { x: 0.14, z: d - 0.1, yaw: 32 });
       p.foot('R', { x: -0.12, z: d + 0.2, yaw: 22, pitch: -24 - 4 * s });
     },
@@ -223,24 +260,27 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
       const elbow = curve([[0, 32], [0.3, 112], [0.44, 120], [0.56, 8], [0.62, 4], [0.86, 22], [1.25, 32]]);
       const twist = curve([[0, -8], [0.3, 84], [0.44, 90], [0.6, 24], [1.25, -8]]);
       const across = curve([[0, 0], [0.3, -34], [0.44, -44], [0.56, 62], [0.62, 84], [0.86, 72], [1.25, 0]]);
-      const yaw = curve([[0, 0], [0.3, -40], [0.44, -48], [0.56, 44], [0.62, 58], [0.86, 50], [1.25, 0]]);
+      const yaw = curve([[0, 0], [0.3, -40], [0.44, -48], [0.56, 40], [0.62, 50], [0.86, 44], [1.25, 0]]);
       const lunge = curve([[0, 0], [0.3, -0.07], [0.44, -0.09], [0.58, 0.3], [0.86, 0.28], [1.25, 0]]);
-      const drop = curve([[0, -0.03], [0.3, -0.07], [0.44, -0.05], [0.58, -0.24], [0.86, -0.21], [1.25, -0.03]]);
-      const step = curve([[0, 0.02], [0.42, 0.02], [0.58, 0.52], [0.86, 0.52], [1.25, 0.02]]);
+      const drop = curve([[0, -0.03], [0.3, -0.07], [0.44, -0.05], [0.58, -0.15], [0.86, -0.13], [1.25, -0.03]]);
+      const step = curve([[0, 0.02], [0.42, 0.02], [0.58, 0.6], [0.86, 0.6], [1.25, 0.02]]);
+      // the back foot steps away for the wind-up and stays put while the body is thrown forward off it
+      const brace = curve([[0, 0], [0.05, 0], [0.27, 1], [0.92, 1], [1.2, 0], [1.25, 0]]);
       const lift = curve([[0, 0], [0.4, 0], [0.5, 0.09], [0.58, 0], [0.9, 0], [1.05, 0.05], [1.2, 0]]);
       return (p: Pose, t: number) => {
         const yw = yaw(t);
         const lg = lunge(t);
         const k = clamp(lg / 0.3, 0, 1);
         const back = clamp(-lg / 0.09, 0, 1);
-        p.hips(0, drop(t), lg * 0.62, 5 + 0.28 * yw, yw * 0.45, -0.06 * yw);
+        const br = brace(t);
+        p.hips(0, drop(t), lg, 5 + 0.28 * yw, yw * 0.45, -0.06 * yw);
         p.spine(8 + 0.32 * yw, yw * 0.75, -0.1 * yw);
         p.head(-5 - 0.12 * Math.abs(yw), -yw * 0.95, 0);
         p.arm('R', { raise: raise(t), swing: swing(t), fwd: across(t), elbow: elbow(t), twist: twist(t), shrug: 8 * back });
         // the off arm guards during the wind-up and is flung back by the swing
         p.arm('L', { raise: lerp(-58, -34, k), swing: lerp(34 * back - 6, -62, k), elbow: lerp(40 + 50 * back, 30, k), twist: lerp(10, -20, k) });
         p.foot('L', { x: 0.06, z: step(t), y: lift(t), yaw: 6, pitch: -14 * sin(clamp((t - 0.4) / 0.18, 0, 1) * Math.PI) });
-        p.foot('R', { x: -0.07, z: -0.05 - 0.12 * k, pitch: 34 * k, yaw: 30 });
+        p.foot('R', { x: -0.07, z: -0.05 - 0.2 * br, y: 0.2 * br * (1 - br), pitch: 34 * k, yaw: 30 });
       };
     })(),
   },
@@ -260,9 +300,9 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
         const k = pump(u);
         const crouch = clamp(-hop(u) / 0.24, 0, 1);
         p.hips(0, hop(u), -0.03 * crouch, 2 + 10 * crouch);
-        p.spine(-12 * k + 12 * crouch, 0, 4 * sin(a));
+        p.spine(-9 * k + 12 * crouch, 0, 4 * sin(a));
         p.head(-18 * k + 4 * crouch, 0, 5 * sin(a));
-        const arm = { raise: lerp(24, 72, k), fwd: lerp(40, 6, k), twist: 84, elbow: lerp(118, 12, k), shrug: 12 * k };
+        const arm = { raise: lerp(-40, 72, k), fwd: lerp(56, 6, k), twist: 84, elbow: lerp(122, 12, k), shrug: 12 * k };
         p.arm('L', arm);
         p.arm('R', { ...arm, raise: arm.raise - 6 * sin(a) });
         const y = footY(u);
@@ -278,22 +318,23 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
     duration: 3,
     loop: false,
     fn: (() => {
-      // a showman's bow: rise and open the arms, sweep down low with a leg drawn back, snap back up
+      // a showman's bow: rise and open the arms, step back and sweep down low over a straight front leg, snap back up
       const k = curve([[0, 0], [0.38, -0.16], [1.05, 1.06], [1.3, 1], [1.95, 1], [2.45, -0.1], [3, 0]]);
       const open = curve([[0, 0], [0.38, 1], [1.05, 0.4], [1.95, 0.4], [2.45, 0.6], [3, 0]]);
       return (p: Pose, t: number) => {
         const b = k(t);
         const d = clamp(b, 0, 1);
         const o = open(t);
-        p.hips(0.01 * d, -0.03 - 0.1 * d, -0.13 * d, 34 * b, 6 * d);
-        p.spine(58 * b, 0, 0);
+        p.hips(0.01 * d, -0.03 - 0.012 * d, -0.27 * d, 30 * b, 6 * d);
+        p.spine(48 * b, 0, 0);
         p.head(lerp(0, -22, d) - 8 * Math.min(0, b), 6 * d, 0);
         // one arm folds across the waist, the other sweeps out wide and back
         p.arm('R', { raise: lerp(-68, -36, d), swing: lerp(-5, 46, d), fwd: 46 * d, elbow: lerp(32, 112, d), twist: lerp(-8, 44, d) });
         p.arm('L', { raise: lerp(-66, -4, Math.max(o, d)), swing: lerp(-6, -12, d), fwd: -10 * d, elbow: lerp(30, 12, Math.max(o, d)), twist: lerp(-6, 80, Math.max(o, d)), wrist: [-20 * d, 0, 0] });
         p.fingers('L', lerp(0.4, 0.05, Math.max(o, d)));
-        p.foot('L', { x: 0.06, z: 0.05 * d, yaw: 16 });
-        p.foot('R', { x: -0.06, z: -0.3 * d, pitch: 30 * d, yaw: 26 });
+        // a step back onto one leg; the other stays out in front, straight, on its heel
+        p.foot('L', { x: 0.06, z: 0.04, yaw: 16, pitch: -26 * d });
+        p.foot('R', { x: -0.06 - 0.03 * d, z: -0.4 * d, y: 0.2 * d * (1 - d), yaw: 26 + 12 * d });
       };
     })(),
   },

@@ -1,12 +1,13 @@
 import { Vector3 } from 'three';
 import { BONE_COUNT, BONE_INDEX, Skin } from '../core/bones';
 import { LoftOpts } from '../core/builder';
-import { DEG, lerp, smoothstep, TAU } from '../core/math';
+import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { loft, sweep } from '../core/builder';
 import { ball, facing, sheet } from '../core/prims';
 import { TubeName } from '../core/rig';
 import { makeRing, Ring, Tube } from '../core/tube';
 import { Cover, Ctx } from './types';
+import { shoulderBlend } from '../body/shoulder';
 
 /**
  * How far each clothing layer sits from the skin (reference metres). Keeping
@@ -161,6 +162,69 @@ export function piping(c: Ctx, channel: string, tube: Tube | TubeName, path: (f:
   sweep(c.m(channel), pts, radius, (_q, f) => skins[Math.round(f * n)], { caps: true, cols });
 }
 
+// ---- shoulders -----------------------------------------------------------------
+
+/**
+ * How far the body's skin is lifted off the torso tube where the chest and the
+ * back run out onto the arm (the same blend the body itself uses).
+ */
+export function shoulderLift(c: Ctx): (theta: number, t: number, outP?: Vector3) => number {
+  const torso = c.t.torso;
+  const blend = shoulderBlend(c);
+  const p = new Vector3();
+  const n = new Vector3();
+  return (theta, t, outP) => {
+    torso.surf(t, theta, p, n);
+    const lift = blend(p, n);
+    if (outP) outP.copy(p).addScaledVector(n, lift);
+    return lift;
+  };
+}
+
+const _a = new Vector3();
+const _b = new Vector3();
+const _c = new Vector3();
+const _d = new Vector3();
+const _e = new Vector3();
+
+/**
+ * The cloth over the point of each shoulder: it carries a garment's body round
+ * onto its sleeve the way the skin runs from the chest onto the arm, so nothing
+ * shows through when an arm is raised. `offset` is the sleeve's gap at the
+ * shoulder; `top` keeps it below a neckline.
+ */
+export function shoulderCaps(c: Ctx, channel: string, offset: number, top?: (theta: number) => number): void {
+  const d = c.d;
+  const torso = c.t.torso;
+  const L = torso.length;
+  const lift = shoulderLift(c);
+  const t0 = torso.tOf(d.shoulderY - 0.125);
+  const t1 = torso.tOf(d.shoulderY + 0.085);
+  const e = 0.004;
+  for (const side of [0, Math.PI]) {
+    c.loft(channel, 'torso', {
+      from: t0,
+      to: top ? (th) => Math.max(t0 + 0.01, Math.min(t1, top(th) - 0.012 / L)) : t1,
+      theta: [side - 1.08, side + 1.08],
+      steps: 30,
+      cols: 26,
+      warp: (p, _k, th, t) => {
+        // the lifted skin, pushed out along its own normal
+        const h = lift(th, t, _a);
+        lift(th + e, t, _b);
+        lift(th - e, t, _c);
+        lift(th, t + e, _d);
+        lift(th, t - e, _e);
+        _b.sub(_c);
+        _d.sub(_e);
+        _d.cross(_b).normalize();
+        // sunk under the garment's own body where the skin is not lifted at all
+        p.copy(_a).addScaledVector(_d, Math.max(0.0025, offset - 0.0045 * (1 - smoothstep(0.0005, 0.006, h))));
+      },
+    });
+  }
+}
+
 // ---- drawn lines ---------------------------------------------------------------
 
 /** The channel that carries a garment's drawn seams and fold lines. */
@@ -198,7 +262,7 @@ export function strokes(c: Ctx, channel: string, tube: Tube | TubeName, offset: 
       channel,
       tb,
       (f) => [lerp(t0, t1, f) + b * Math.sin(Math.PI * f), lerp(a0, a1, f)],
-      (th, t) => off(th, t) - w * 0.35,
+      (th, t) => off(th, t) - w * 0.1,
       taper ? (f) => Math.max(0.0005, w * Math.min(1, f * 7 + 0.35) * Math.pow(1 - f, 0.75)) : w,
       n,
       4,
@@ -263,9 +327,11 @@ export const legCover = (to: number): Cover[] => [
 /** Slip shorts in the skirt's own cloth, for wearing under skirts, dresses and robes: a stride can never show skin at the hip. */
 export function underBriefs(c: Ctx, channel: string): void {
   seat(c, channel, LAYER.under, 0);
-  trouserLegs(c, channel, c.t.legL.m('hip', 0.1), LAYER.under, 0.004);
+  trouserLegs(c, channel, c.t.legL.m('hip', TRUNK), LAYER.under, 0.004);
 }
-export const underBriefsCovers = (c: Ctx): Cover[] => [seatCover(c, c.t.torso.m('belt')), ...legCover(c.t.legL.m('hip', 0.1))];
+/** How far below the hip joint the legs of briefs reach: clear of the crease where the thigh leaves the body. */
+export const TRUNK = 0.15;
+export const underBriefsCovers = (c: Ctx): Cover[] => [seatCover(c, c.t.torso.m('belt')), ...legCover(c.t.legL.m('hip', TRUNK))];
 
 // ---- skirts --------------------------------------------------------------------
 
@@ -301,6 +367,10 @@ export interface SkirtOpts {
   blend?: [number, number];
   /** Room kept around the bare thighs (default: most of `offset`). Garments worn over trousers want about 0.03. */
   clear?: number;
+  /** false = keep `clear` as given, whatever trousers are worn underneath. */
+  room?: boolean;
+  /** How much further down the back stays with the hips before it passes to the legs (metres): coat tails that drape over the seat in a bow. */
+  seat?: number;
 }
 
 const _p = new Vector3();
@@ -329,7 +399,9 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   const widest = torso.m('hips');
   const hipsY = torso.sOf(widest);
   const extra = o.extra ?? 0;
-  const clear = o.clear ?? Math.max(0.014, o.offset * 0.7);
+  // over trousers the cloth needs more room than over bare legs: bottoms say how much with a tag
+  const room = o.room === false ? 0 : c.has('bottom', 'bulky') ? 0.02 : c.has('bottom', 'trousers') ? 0.01 : 0;
+  const clear = (o.clear ?? Math.max(0.014, o.offset * 0.7)) + room;
   const bloom = o.bloom ?? 0;
   sheet(
     c.m(channel),
@@ -375,7 +447,8 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
     },
     (p) => {
       // hips at the waist; further down each side follows its own leg
-      const w = smoothstep(d.hipY + (o.blend ? o.blend[0] : 0.05), d.hipY + (o.blend ? o.blend[1] : -0.1), p.y) * (0.96 - 0.6 * stiff);
+      const low = (o.seat ?? 0) * smoothstep(0.02, -0.05, p.z);
+      const w = smoothstep(d.hipY + (o.blend ? o.blend[0] : 0.05) - low, d.hipY + (o.blend ? o.blend[1] : -0.1) - low * 1.6, p.y) * (0.96 - 0.6 * stiff);
       const left = smoothstep(-0.13, 0.13, p.x);
       const shin = smoothstep(kneeY + 0.03, kneeY - 0.16, p.y) * 0.8;
       // above the hips the cloth moves exactly like the torso under it

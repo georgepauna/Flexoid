@@ -1,4 +1,4 @@
-import { AnimationAction, AnimationClip, AnimationMixer, Bone, Group, LoopOnce, LoopRepeat, Matrix4, MeshStandardMaterial, Skeleton, SkinnedMesh } from 'three';
+import { AnimationAction, AnimationClip, AnimationMixer, Bone, Color, Group, LoopOnce, LoopRepeat, Matrix4, MeshStandardMaterial, Skeleton, SkinnedMesh } from 'three';
 import { BONE_DEFS, BONE_NAMES, BoneName } from './core/bones';
 import { MeshBuilder } from './core/builder';
 import { BodyParams, resolveBody } from './core/params';
@@ -16,6 +16,8 @@ const BODY_CHANNELS = {
   head: { kind: 'skin', color: '#ffffff' },
   // ears are their own mesh so they can be outlined against the head
   ear: { kind: 'skin', color: '@skin' },
+  // the bowl of the ear, in shadow
+  earIn: { kind: 'skin', color: '@skin', shade: 0.6 },
   eye: { kind: 'eye', color: '#ffffff' },
 } as const;
 
@@ -235,6 +237,12 @@ export class Flexoid {
     return this.palette[k] ?? (k === 'brows' ? this.palette.hair : '#ff00ff');
   }
 
+  private bodyColor(channel: keyof typeof BODY_CHANNELS): string {
+    const cd = BODY_CHANNELS[channel] as { color: string; shade?: number };
+    const col = this.resolveColor(cd.color);
+    return cd.shade ? '#' + new Color(col).multiplyScalar(cd.shade).getHexString() : col;
+  }
+
   private tint(mat: MeshStandardMaterial, color: string): void {
     mat.color.set(color);
     if (mat.userData.kind === 'glow') mat.emissive.set(color);
@@ -264,7 +272,7 @@ export class Flexoid {
       const owner = key.slice(0, cut);
       const channel = key.slice(cut + 1);
       if (owner === 'body' && (channel === 'head' || channel === 'eye')) this.paintFace(m, channel);
-      else if (owner === 'body') this.tint(m, this.resolveColor(BODY_CHANNELS[channel as keyof typeof BODY_CHANNELS].color));
+      else if (owner === 'body') this.tint(m, this.bodyColor(channel as keyof typeof BODY_CHANNELS));
       else {
         const sel = this.parts[owner as SlotId]!;
         const def = getPart(owner as SlotId, sel.id)!;
@@ -343,7 +351,7 @@ export class Flexoid {
         this.paintFace(m, ch);
         return m;
       }
-      return makeMaterial(`body_${ch}`, cd.kind, this.resolveColor(cd.color));
+      return makeMaterial(`body_${ch}`, cd.kind, this.bodyColor(ch as keyof typeof BODY_CHANNELS));
     });
     for (const [key, mesh] of this.meshes) {
       if (seen.has(key)) continue;
@@ -395,7 +403,7 @@ export class Flexoid {
         // skin and face are one surface: no ink line where they meet
         if (key === 'body_skin' || key === 'body_head') mesh.userData.ink = 'skin';
         // the face has its lines painted on
-        if (key === 'body_head' || key === 'body_ear') mesh.userData.inkValleys = false;
+        if (key === 'body_head' || key === 'body_ear' || key === 'body_earIn') mesh.userData.inkValleys = false;
         mesh.bind(this.skeleton, new Matrix4());
         this.object.add(mesh);
         this.meshes.set(key, mesh);
