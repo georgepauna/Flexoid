@@ -104,6 +104,11 @@ body {
   border-left: 1px solid var(--line);
 }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 14px 16px 10px; }
+.export-opts { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+.export-opts summary { cursor: pointer; padding: 2px 0; }
+.export-opts summary:hover { color: var(--ink); }
+.export-opts .chips { margin-top: 8px; }
+.export-opts .chip { font-size: 12px; padding: 6px 9px; }
 .tabs { display: flex; gap: 2px; padding: 0 16px; border-bottom: 1px solid var(--line); }
 .tabs button {
   appearance: none; border: 0; background: none; color: var(--muted); cursor: pointer;

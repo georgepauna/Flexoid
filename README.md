@@ -40,8 +40,8 @@ hero.update(deltaSeconds);
   | `back` | backpack, quiver, wings, sword, shield |
 
 - **Look** – flat painted colour with pen hatching: one small tiling texture per material kind (cloth, denim, knit, leather, metal, skin, hair …), generated in code and shared between parts. The face has its own painted texture with drawn lines (nose, lips, brows, lashes, optional beard shadow, and as much cheekbone, frown and furrow as `face.lines` asks for). Colours stay plain material colours, so recolouring is instant. `InkRenderer` adds the outlines on screen (see below).
-- **Animations** – 45 clips covering what an adventure or story game asks of a character: standing about, getting around, conversation, feelings, handling things and a fight from guard to defeat (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Capes swing with the motion; fingers relax, point and make fists.
-- **Export** – `.glb` with meshes, skeleton, textures, tangents and all animation clips.
+- **Animations** – 117 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, tool work, melee from guard to knockdown and back up, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Capes swing with the motion; fingers relax, point and make fists.
+- **Export** – `.glb` with meshes, skeleton, textures, tangents and the animation clips you pick (all of them by default).
 
 ## Try it
 
@@ -77,25 +77,43 @@ const glb = await exportGLB(f);              // ArrayBuffer
 
 | Group | Clips |
 | --- | --- |
-| Basics | `Idle` `Sit` `Crouch` `Kneel` `Sleep` (and `TPose`) |
-| Move | `Walk` `Run` `Jump` `Sneak` `Climb` `Push` `Carry` `Fall` `Dodge` |
-| Talk | `Wave` `Bow` `Talk` `Nod` `ShakeHead` `Shrug` `Point` `Clap` `Salute` |
-| Feel | `Dance` `Cheer` `Think` `LookAround` `Laugh` `Sad` `Angry` `Startled` |
-| Act | `PickUp` `Interact` `Give` `Drink` `Throw` |
-| Fight | `Attack` `Guard` `Punch` `Kick` `Block` `Hit` `Die` `Cast` `Shoot` |
+| Basics | `Idle` `Sit` `Crouch` `Kneel` `Sleep` `SitGround` `Lean` `ArmsCrossed` `HandsOnHips` `Wait` `Stretch` `Meditate` (and `TPose`) |
+| Move | `Walk` `Run` `Sprint` `Sneak` `WalkBack` `StrafeLeft` `StrafeRight` `TurnLeft` `TurnRight` `Push` `Pull` `Carry` `Limp` `Shamble` |
+| Traverse | `Jump` `Fall` `Land` `Dodge` `Roll` `Slide` `Vault` `Flip` `Crawl` `Climb` `Hang` `Mantle` `Swim` `Tread` `Fly` |
+| Talk | `Wave` `Bow` `Talk` `Nod` `ShakeHead` `Shrug` `Point` `Clap` `Salute` `ThumbsUp` `Beckon` `Halt` `Handshake` `HighFive` `Phone` |
+| Feel | `Dance` `Cheer` `Think` `LookAround` `Laugh` `Sad` `Angry` `Startled` `Cry` `Facepalm` `Yawn` `Scared` `Shiver` `Tired` `Flex` `Taunt` `Defeat` |
+| Act | `PickUp` `Interact` `Give` `Drink` `Throw` `Eat` `Read` `Type` `Catch` `Search` `Drive` `Ride` |
+| Work | `Chop` `Mine` `Dig` `Hammer` `Fish` `Gather` `Water` |
+| Fight | `Attack` `Guard` `Punch` `Kick` `Uppercut` `Roundhouse` `Slash` `Stab` `Smash` `Block` `Parry` `Hit` `Stunned` `Knockdown` `GetUp` `Die` |
+| Ranged | `Cast` `Channel` `Summon` `Shoot` `AimPistol` `FirePistol` `AimRifle` `FireRifle` `Reload` |
 
 ```ts
 import { Flexoid, CLIP_INFO, CLIP_GROUPS } from 'flexoid';
 
 Flexoid.animations;            // every clip name
 CLIP_INFO.Sneak;               // { label, group: 'Move', duration, loop: true, speed: 0.63 }
+CLIP_INFO.StrafeLeft;          // { …, speed: 0.77, heading: 90 }
 f.play('PickUp', { fade: 0.2 });
 await exportGLB(f, { animations: ['Idle', 'Walk', 'Run', 'Talk', 'PickUp'] });   // only the ones you need
 ```
 
-Gaits (`Walk`, `Run`, `Sneak`, `Push`, `Carry`) stay on the spot: move the character yourself at `CLIP_INFO[name].speed` metres a second (for a 1.75 m figure) and the feet will not slide. Looping clips loop cleanly; one-shots start and end standing, except `Die` (`holds: true`), which stays down. `Climb` is a ladder climb in place, `Fall` an airborne loop to play between a jump and a landing, and `Shoot` draws and looses a bow (the bow itself is yours to attach to `LeftHand`).
+Every clip plays on the spot, and `CLIP_INFO` says how the character should travel while it does, so that the feet do not slide. All distances are for a 1.75 m figure; scale them with the character's height.
 
-A clip is a function that poses the figure at a time: hips, spine, head, arms by angle, feet by position (the legs are solved), fingers by curl. A hand can also be sent to a point in the frame of the chest, head, hips or the floor with `pose.reach('R', { at: [x, y, z], space: 'head' })`, and the arm is solved to put the wrist there. `src/anim/story.ts` is the place to read how the built-in ones are made and to add your own.
+| Field | Meaning | Clips |
+| --- | --- | --- |
+| `speed` | Move the character at this many metres a second while the clip plays. | the gaits, and `Roll` `Slide` `Vault` `Crawl` `Swim` `Fly` `Ride` |
+| `heading` | Direction of that travel, in degrees from straight ahead: 90 is the character's left, 180 backwards. | `StrafeLeft` `StrafeRight` `WalkBack` `Pull` |
+| `turn` | Turn the character by this many degrees, evenly, over the clip (positive is to its left). | `TurnLeft` `TurnRight` |
+| `ends` | Where the clip leaves the body, `[left, up, forward]` in metres: move the character there when it finishes. | `Mantle` |
+| `holds` | A one-shot that does not come back to standing; it stays in its last pose. | `Die` `Knockdown` `Defeat` |
+
+Looping clips loop cleanly. One-shots start and end standing, with three kinds of exception: the ones that `holds`, `GetUp` (which starts flat on the back, exactly where `Knockdown` and `Die` end), and the pieces of a longer move: `Fall` is an airborne loop to play between `Jump` and `Land`, `Hang` a loop on a ledge that `Mantle` climbs up from, `Punch`, `Uppercut` and `Parry` start and end in `Guard`, and the `Aim…` loops are what `Fire…` and `Reload` start and end in. `Climb` is a ladder climb in place. `FireRifle` is one round and loops, so hold it for a burst.
+
+Nothing is held in the hands: tools, weapons, phones, steering wheels and mounts are yours to attach (to `RightHand`, `LeftHand`, or under the character), and the clips are posed so that they fit. `Slash`, `Stab`, `Parry` and `Attack` use the right hand, `Smash`, `Chop`, `Mine`, `Dig` and the rifle clips both, and `Shoot` holds a bow in the left.
+
+A clip is a function that poses the figure at a time: hips, spine, head, arms by angle, feet by position (the legs are solved), fingers by curl. A hand can also be sent to a point in the frame of the chest, head, hips, body or the floor with `pose.reach('R', { at: [x, y, z], space: 'head' })`, and the arm is solved to put the wrist there. A foot that leaves the ground for good (a kick, a swim stroke, a crawl) is marked `free`, so it turns with its own ankle instead of being held flat to the floor. The clips are in `src/anim`: `clips.ts` (the basics and the bake), `story.ts` (adventure and conversation), `moves.ts` (locomotion and traversal), `social.ts` (gestures, feelings, everyday and tool work) and `combat.ts` (melee and ranged). They are the place to read how the built-in ones are made and to add your own.
+
+Clips are sampled at 30 frames a second and then thinned: a key is dropped when a player interpolating between its neighbours would land within a tenth of a degree of it. `bakeClip(name, rig, 0)` keeps every frame, and a larger number makes smaller files.
 
 `three` is a peer dependency (r170 or newer). The character is a `THREE.Group` (`f.object`) containing one `SkinnedMesh` per material channel, named `<slot>_<channel>` (`body_skin`, `hat_main`, `boots_sole` …), all bound to one skeleton (`f.skeleton`, `f.bones.Head` …).
 
@@ -150,6 +168,16 @@ npm run export -- my-hero.json hero.glb
 npm run export -- --all
 ```
 
+Every animation goes into the file unless you say which ones you want, by group or by name:
+
+```bash
+npm run export -- Knight --groups Basics,Move,Fight
+```
+
+```bash
+npm run export -- Knight --clips Idle,Walk,Run,Jump
+```
+
 In your own Node script, import the small polyfill first:
 
 ```ts
@@ -158,7 +186,7 @@ import { Flexoid, exportGLB } from 'flexoid';
 const glb = await exportGLB(new Flexoid({ parts: { top: 'hoodie' } }));
 ```
 
-The file contains the T-pose mesh, the skeleton, every clip as a named animation, and the textures. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
+The file contains the T-pose mesh, the skeleton, the clips as named animations, and the textures. With all 117 clips a character is around 9 MB, of which roughly half is animation; a set of twenty or so brings it close to 5 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
 
 ## Make your own parts
 
@@ -189,7 +217,7 @@ Besides `loft` there are `sweep` (straps, cords, horns), `sheet`, `lathe`, `ball
 src/core      tubes, mesh builder, skeleton, body parameters, rig
 src/body      body, sculpted head, face and eye textures
 src/parts     the part catalogue (one file per slot family)
-src/anim      pose controls, leg and arm IK, the clips (clips.ts, story.ts), cape solver
+src/anim      pose controls, leg and arm IK, the clips (clips.ts, story.ts, moves.ts, social.ts, combat.ts), cape solver
 src/          Flexoid class, materials, inked textures, ink renderer, export, presets, random
 demo/         the Flexoid Workshop customizer
 scripts/      command-line export

@@ -1,17 +1,23 @@
 import { Pose } from './pose';
 
-export type ClipGroup = 'Basics' | 'Move' | 'Talk' | 'Feel' | 'Act' | 'Fight';
+export type ClipGroup = 'Basics' | 'Move' | 'Traverse' | 'Talk' | 'Feel' | 'Act' | 'Work' | 'Fight' | 'Ranged';
 
 export interface ClipInfo {
   label: string;
-  /** Where the clip is filed: standing about, getting around, conversation, feeling, handling things, combat. */
+  /** Where the clip is filed: standing about, getting around on foot, getting over and through things, conversation, feeling, handling things, tool work, close combat, combat at range. */
   group: ClipGroup;
   duration: number;
   loop: boolean;
   /** A one-shot that ends in a pose to be held (lying dead) instead of back on its feet. */
   holds?: boolean;
-  /** Forward speed the motion implies (m/s at 1.75 m); drives the cape. */
+  /** Speed over the ground the motion implies (m/s at 1.75 m): the clip stays on the spot, so move the character at this speed. Drives the cape too. */
   speed?: number;
+  /** Which way that speed goes, in degrees from straight ahead: 90 to the figure's left, -90 to its right, 180 backwards. Default 0. */
+  heading?: number;
+  /** Degrees to turn the character, spread evenly over the clip, for the feet to hold their ground (left is positive). */
+  turn?: number;
+  /** Where the figure ends up from where it started (metres at 1.75 m: left, up, forward), for a clip that climbs out of its spot: put the character there when it ends. */
+  ends?: [number, number, number];
 }
 
 export type PoseFn = (p: Pose, t: number, u: number) => void;

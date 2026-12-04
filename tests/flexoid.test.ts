@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SkinnedMesh } from 'three';
 import '../src/node';
-import { BODY_PARAMS, BodyParams, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, exportGLB, Flexoid, FlexoidConfig, listParts, PRESETS, randomConfig, SLOTS } from '../src';
+import { bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, exportGLB, Flexoid, FlexoidConfig, listParts, PRESETS, randomConfig, SLOTS } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -131,11 +131,84 @@ describe('animation', () => {
     }
   });
 
-  it('files every clip in a group and has the set a story game asks for', () => {
+  it('files every clip in a group and has the staples games ask for', () => {
     for (const name of Flexoid.animations) expect(CLIP_GROUPS, name).toContain(CLIP_INFO[name].group);
     for (const group of CLIP_GROUPS) expect(Flexoid.animations.some((n) => CLIP_INFO[n].group === group), group).toBe(true);
     for (const name of ['Idle', 'Walk', 'Run', 'Jump', 'Sneak', 'Climb', 'Talk', 'Nod', 'Point', 'PickUp', 'Interact', 'Give', 'Punch', 'Hit', 'Die'] as const) {
       expect(Flexoid.animations, name).toContain(name);
+    }
+    for (const name of ['WalkBack', 'StrafeLeft', 'StrafeRight', 'Sprint', 'TurnLeft', 'TurnRight', 'Land', 'Roll', 'Crawl', 'Swim', 'Hang', 'Mantle'] as const) {
+      expect(Flexoid.animations, name).toContain(name);
+    }
+    for (const name of ['Slash', 'Stab', 'Parry', 'Knockdown', 'GetUp', 'AimPistol', 'AimRifle', 'Reload', 'Chop', 'Mine', 'Fish', 'Eat', 'Drive', 'Ride'] as const) {
+      expect(Flexoid.animations, name).toContain(name);
+    }
+    expect(Flexoid.animations.length).toBeGreaterThan(110);
+  });
+
+  it('says how the character moves while a clip plays', () => {
+    for (const name of Flexoid.animations) {
+      const info = CLIP_INFO[name];
+      if (info.heading !== undefined) expect(info.speed, `${name}: a heading goes with a speed`).toBeGreaterThan(0);
+      if (info.holds || info.ends || info.turn) expect(info.loop, `${name}: ends somewhere else, so it cannot loop`).toBe(false);
+    }
+    expect(CLIP_INFO.Walk.heading ?? 0).toBe(0);
+    expect(CLIP_INFO.WalkBack.heading).toBe(180);
+    expect(CLIP_INFO.StrafeLeft.heading).toBe(90);
+    expect(CLIP_INFO.StrafeRight.heading).toBe(-90);
+    expect(CLIP_INFO.TurnLeft.turn).toBe(90);
+    expect(CLIP_INFO.TurnRight.turn).toBe(-90);
+    expect(CLIP_INFO.Mantle.ends?.[1]).toBeGreaterThan(1.5);
+    expect(CLIP_INFO.Sprint.speed!).toBeGreaterThan(CLIP_INFO.Run.speed!);
+  });
+
+  it('gets up from where a knockdown leaves the body', () => {
+    const f = new Flexoid(PRESETS.Adventurer);
+    const pose = (name: 'Knockdown' | 'Die' | 'GetUp', at: 'start' | 'end') => {
+      const clip = f.getClip(name);
+      return clip.tracks.map((tr) => {
+        const n = tr.getValueSize();
+        return Array.from(at === 'start' ? tr.values.slice(0, n) : tr.values.slice(-n));
+      });
+    };
+    const up = pose('GetUp', 'start');
+    const names = f.getClip('GetUp').tracks.map((tr) => tr.name);
+    for (const from of ['Knockdown', 'Die'] as const) {
+      const down = pose(from, 'end');
+      names.forEach((track, i) => {
+        // the cape and the arms settle their own way; the body, legs and where it lies must agree
+        if (!/^(Hips|Spine|Chest|.*UpperLeg|.*LowerLeg)\./.test(track)) return;
+        const same = track.endsWith('.position') ? Math.hypot(...up[i].map((v, k) => v - down[i][k])) : 1 - Math.abs(up[i].reduce((s, v, k) => s + v * down[i][k], 0));
+        expect(same, `${from} → GetUp: ${track}`).toBeLessThan(track.endsWith('.position') ? 0.03 : 0.01);
+      });
+    }
+  });
+
+  it('leaves out keys a player can put back, without moving anything', () => {
+    const f = new Flexoid(PRESETS.Adventurer);
+    for (const name of ['Idle', 'Run', 'Slash', 'Swim'] as const) {
+      const full = bakeClip(name, f.rig, 0);
+      const lean = bakeClip(name, f.rig);
+      const keys = (c: typeof full) => c.tracks.reduce((s, tr) => s + tr.times.length, 0);
+      expect(keys(lean), name).toBeLessThan(keys(full) * (name === 'Idle' ? 0.7 : 1));
+      lean.tracks.forEach((tr, i) => {
+        const ref = full.tracks[i];
+        expect(tr.name).toBe(ref.name);
+        expect(tr.times[tr.times.length - 1]).toBeCloseTo(ref.times[ref.times.length - 1], 5);
+        const n = tr.getValueSize();
+        const a = (tr as any).createInterpolant();
+        for (let k = 0; k < ref.times.length; k++) {
+          const got = a.evaluate(ref.times[k]);
+          if (n === 4) {
+            let dot = 0;
+            for (let s = 0; s < 4; s++) dot += got[s] * ref.values[k * 4 + s];
+            // within a fifth of a degree of the frame it replaces
+            expect(1 - Math.abs(dot), `${name}: ${tr.name} at ${ref.times[k]}`).toBeLessThan(2e-6);
+          } else {
+            for (let s = 0; s < n; s++) expect(Math.abs(got[s] - ref.values[k * n + s])).toBeLessThan(0.002);
+          }
+        }
+      });
     }
   });
 
@@ -206,5 +279,15 @@ describe('export', () => {
     const names = json.nodes.map((n: { name: string }) => n.name);
     for (const bone of ['Hips', 'Head', 'LeftHand', 'RightFoot']) expect(names).toContain(bone);
     expect(json.meshes.length).toBeGreaterThan(5);
+  });
+
+  it('writes only the animations asked for', async () => {
+    const f = new Flexoid(PRESETS.Adventurer);
+    const read = (glb: ArrayBuffer) => JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, new DataView(glb).getUint32(12, true))));
+    const some = await exportGLB(f, { animations: ['Idle', 'Walk', 'AimRifle'] });
+    expect(read(some).animations.map((a: { name: string }) => a.name)).toEqual(['Idle', 'Walk', 'AimRifle']);
+    const none = await exportGLB(f, { animations: 'none' });
+    expect(read(none).animations ?? []).toEqual([]);
+    expect(none.byteLength).toBeLessThan(some.byteLength);
   });
 });

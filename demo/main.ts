@@ -601,25 +601,51 @@ function start(resumed: Saved): void {
   const claude = (window as any).claude;
   const downloads: Promise<any> = claude?.use ? Promise.resolve(claude.use('downloads')).catch(() => null) : Promise.resolve(null);
   const exportBtn = $<HTMLButtonElement>('btn-export');
+  // which groups of animations go into the file: all of them is a big download
+  const inFile = new Set<ClipGroup>(CLIP_GROUPS);
+  const exportClips = () => Flexoid.animations.filter((n) => n !== 'TPose' && inFile.has(CLIP_INFO[n].group));
+  function buildExportOpts(): void {
+    const n = exportClips().length;
+    $('export-sum').textContent = `Animations in the file: ${n === Flexoid.animations.length - 1 ? `all ${n}` : n || 'none'}`;
+    $('export-groups').replaceChildren(
+      ...CLIP_GROUPS.map((g) =>
+        el(
+          'button',
+          {
+            class: 'chip',
+            type: 'button',
+            ariaPressed: String(inFile.has(g)),
+            onclick: () => {
+              if (!inFile.delete(g)) inFile.add(g);
+              buildExportOpts();
+            },
+          },
+          `${g} ${Flexoid.animations.filter((c) => c !== 'TPose' && CLIP_INFO[c].group === g).length}`,
+        ),
+      ),
+    );
+  }
+  buildExportOpts();
   exportBtn.onclick = async () => {
     exportBtn.disabled = true;
     exportBtn.textContent = 'Exporting…';
     try {
-      const glb = await exportGLB(flex);
+      const clips = exportClips();
+      const glb = await exportGLB(flex, { animations: clips.length ? clips : 'none' });
       const json = JSON.stringify(flex.toJSON(), null, 2);
       const cap = await downloads;
       if (cap) {
         // hosted viewers save a zip: the .glb plus the config that rebuilds it
         const zip = zipSync({ 'flexoid-character.glb': new Uint8Array(glb), 'flexoid-character.json': strToU8(json) }, { level: 0 });
         await cap.save({ filename: 'flexoid-character.zip', data: zip });
-        toast('Saved flexoid-character.zip (GLB + config).');
+        toast(`Saved flexoid-character.zip (GLB with ${clips.length} animations + config, ${(zip.byteLength / 1048576).toFixed(1)} MB).`);
       } else if (claude?.use) {
         toast('Saving files is not available in this view. Use Config to copy the character instead.');
       } else {
         const a = el('a', { href: URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' })), download: 'flexoid-character.glb' });
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-        toast(`Exported flexoid-character.glb (${(glb.byteLength / 1024).toFixed(0)} KB, rigged, ${Flexoid.animations.length - 1} animations).`);
+        toast(`Exported flexoid-character.glb (${(glb.byteLength / 1024).toFixed(0)} KB, rigged, ${clips.length} animations).`);
       }
     } catch (e: any) {
       toast(e?.code === 'declined' ? 'Download cancelled.' : 'Export failed: ' + (e?.message ?? e));

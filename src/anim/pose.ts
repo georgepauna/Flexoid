@@ -68,6 +68,12 @@ export interface FootPose {
   pitch?: number;
   /** + = toes out. */
   yaw?: number;
+  /**
+   * 0..1: how far the foot is off the ground for good (swimming, tumbling,
+   * hanging). At 1 it turns about its own ankle instead of rolling over the
+   * toes or the heel, and the toes stay straight.
+   */
+  free?: number;
 }
 
 /**
@@ -78,12 +84,13 @@ export class Pose {
   q = {} as Record<BoneName, Quaternion>;
   /** Hips offset from rest in leg lengths. */
   hipsOffset = new Vector3();
-  footL: Required<FootPose> = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0 };
-  footR: Required<FootPose> = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0 };
+  footL: Required<FootPose> = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0 };
+  footR: Required<FootPose> = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0 };
   /** Finger curl per hand, 0..1. */
   curl = { L: 0.26, R: 0.26 };
   /** Index finger on its own (pointing), where it is not to follow the hand's curl. */
   index: { L: number | null; R: number | null } = { L: null, R: null };
+  thumb: { L: number | null; R: number | null } = { L: null, R: null };
   reachL: Reach | null = null;
   reachR: Reach | null = null;
 
@@ -94,23 +101,30 @@ export class Pose {
   reset(): this {
     for (const n of BONE_NAMES) this.q[n].identity();
     this.hipsOffset.set(0, 0, 0);
-    this.footL = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0 };
-    this.footR = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0 };
+    this.footL = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0 };
+    this.footR = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0 };
     this.curl.L = this.curl.R = 0.26;
     this.reachL = this.reachR = null;
     this.index.L = this.index.R = null;
+    this.thumb.L = this.thumb.R = null;
     return this;
   }
 
-  /** Finger curl: 0 = flat hand, 0.26 = relaxed (the default), 1 = fist. `index` curls the index finger on its own: 0 with a fist points. */
-  fingers(side: 'L' | 'R' | 'both', curl: number, index: number | null = null): this {
+  /**
+   * Finger curl: 0 = flat hand, 0.26 = relaxed (the default), 1 = fist. `index`
+   * and `thumb` curl those two on their own: a fist with index 0 points, a
+   * fist with thumb 0 is a thumbs-up.
+   */
+  fingers(side: 'L' | 'R' | 'both', curl: number, index: number | null = null, thumb: number | null = null): this {
     if (side !== 'R') {
       this.curl.L = curl;
       this.index.L = index;
+      this.thumb.L = thumb;
     }
     if (side !== 'L') {
       this.curl.R = curl;
       this.index.R = index;
+      this.thumb.R = thumb;
     }
     return this;
   }
@@ -158,7 +172,7 @@ export class Pose {
   }
   foot(side: 'L' | 'R', f: FootPose): this {
     const t = side === 'L' ? this.footL : this.footR;
-    Object.assign(t, { x: 0, y: 0, z: 0, pitch: 0, yaw: 0 }, f);
+    Object.assign(t, { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0 }, f);
     return this;
   }
 }
@@ -239,6 +253,8 @@ export class Solver {
         .clone()
         .add(pivot.clone().applyQuaternion(yawQ))
         .add(new Vector3(0, d.ankleY, 0).sub(pivot).applyQuaternion(footQ));
+      const free = clamp(f.free, 0, 1);
+      if (free > 0) ankle.lerp(_v.copy(ground).setY(ground.y + d.ankleY), free);
       // two-bone IK, knee pointing forward (following the foot's yaw a little)
       const L1 = d.legU;
       const L2 = d.legL;
@@ -267,7 +283,7 @@ export class Solver {
       // the height of the ball lets them: their tips never dip into the floor
       const up = Math.max(0, f.pitch);
       const droop = Math.asin(clamp((f.y * this.legLen) / (0.17 * ft), 0, 1)) / DEG; // long enough for a pointed boot
-      p.q[(P + 'Toes') as BoneName].copy(rx(-Math.max(0, up - droop)));
+      p.q[(P + 'Toes') as BoneName].copy(rx(-Math.max(0, up - droop) * (1 - free)));
     }
 
     // fingers: each joint bends about the axis that takes the finger towards the palm
@@ -283,9 +299,11 @@ export class Solver {
           return p.q[(P + f + seg) as BoneName].setFromAxisAngle(axis, angle * DEG);
         };
         if (f === 'Thumb') {
-          set('Proximal', _y.set(0.5 * s, -0.85, 0), 26 * c).premultiply(ry(s * 22 * c));
-          set('Intermediate', _y.set(0.3 * s, -0.6, -0.74), 34 * c);
-          set('Distal', _y.set(0.3 * s, -0.6, -0.74), 46 * c);
+          const own = side === 'L' ? p.thumb.L : p.thumb.R;
+          const ct = own === null ? c : clamp(own, 0, 1.1);
+          set('Proximal', _y.set(0.5 * s, -0.85, 0), 26 * ct).premultiply(ry(s * 22 * ct));
+          set('Intermediate', _y.set(0.3 * s, -0.6, -0.74), 34 * ct);
+          set('Distal', _y.set(0.3 * s, -0.6, -0.74), 46 * ct);
         } else {
           const k = f === 'Index' ? 0.92 : f === 'Little' ? 1.1 : f === 'Ring' ? 1.05 : 1;
           const own = f === 'Index' ? (side === 'L' ? p.index.L : p.index.R) : null;

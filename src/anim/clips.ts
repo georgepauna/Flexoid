@@ -1,10 +1,13 @@
 import { AnimationClip, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from 'three';
 import { BONE_INDEX, BONE_NAMES } from '../core/bones';
 import { Rig } from '../core/rig';
-import { clamp, lerp, smoothstep, TAU } from '../core/math';
+import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { curve, Frame, Pose, Solver } from './pose';
 import { ClipDef, ClipInfo, stride } from './gait';
 import { STORY } from './story';
+import { MOVES } from './moves';
+import { SOCIAL } from './social';
+import { COMBAT } from './combat';
 
 import type { ClipGroup } from './gait';
 export type { ClipInfo, ClipGroup } from './gait';
@@ -113,7 +116,7 @@ const BASICS: Record<string, ClipDef> = {
 
   Jump: {
     label: 'Jump',
-    group: 'Move',
+    group: 'Traverse',
     duration: 1.4,
     loop: false,
     fn: (() => {
@@ -320,17 +323,22 @@ const BASICS: Record<string, ClipDef> = {
   },
 };
 
-const DEFS: Record<string, ClipDef> = { ...BASICS, ...STORY };
+const DEFS: Record<string, ClipDef> = { ...BASICS, ...STORY, ...MOVES, ...SOCIAL, ...COMBAT };
 
 export type ClipName =
-  | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'Sleep'
-  | 'Walk' | 'Run' | 'Jump' | 'Sneak' | 'Climb' | 'Push' | 'Carry' | 'Fall' | 'Dodge'
-  | 'Wave' | 'Dance' | 'Cheer' | 'Bow' | 'Talk' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Clap' | 'Salute'
-  | 'PickUp' | 'Interact' | 'Give' | 'Drink' | 'Throw'
-  | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'Die' | 'Cast' | 'Shoot';
+  | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'Sleep' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'Stretch' | 'Meditate'
+  | 'Walk' | 'Run' | 'Sneak' | 'Push' | 'Carry' | 'WalkBack' | 'StrafeLeft' | 'StrafeRight' | 'Sprint' | 'TurnLeft' | 'TurnRight' | 'Limp' | 'Pull' | 'Shamble'
+  | 'Jump' | 'Climb' | 'Fall' | 'Dodge' | 'Land' | 'Roll' | 'Slide' | 'Crawl' | 'Swim' | 'Tread' | 'Hang' | 'Mantle' | 'Vault' | 'Flip' | 'Fly'
+  | 'Wave' | 'Bow' | 'Talk' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Clap' | 'Salute' | 'ThumbsUp' | 'Beckon' | 'Halt' | 'Handshake' | 'HighFive' | 'Phone'
+  | 'Dance' | 'Cheer' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Cry' | 'Facepalm' | 'Yawn' | 'Scared' | 'Shiver' | 'Tired' | 'Flex' | 'Taunt' | 'Defeat'
+  | 'PickUp' | 'Interact' | 'Give' | 'Drink' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride'
+  | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water'
+  | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'Stunned'
+  | 'Cast' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'FireRifle' | 'Reload' | 'Channel' | 'Summon';
+
 export const CLIP_INFO = DEFS as Record<ClipName, ClipInfo>;
 /** The groups the clips are sorted into, in display order. */
-export const CLIP_GROUPS: ClipGroup[] = ['Basics', 'Move', 'Talk', 'Feel', 'Act', 'Fight'];
+export const CLIP_GROUPS: ClipGroup[] = ['Basics', 'Move', 'Traverse', 'Talk', 'Feel', 'Act', 'Work', 'Fight', 'Ranged'];
 
 const FPS = 30;
 const CAPE = ['Cape1', 'Cape2', 'Cape3', 'Cape4'] as const;
@@ -346,7 +354,8 @@ function solveCape(frames: Frame[], info: ClipInfo, K: number, dt: number): Quat
   const n = frames.length;
   const out: Quaternion[][] = frames.map(() => []);
   const dirs = CAPE.map(() => DOWN.clone());
-  const speed = info.speed ?? 0;
+  // the cape only knows the wind from ahead: going backwards or sideways it gets what there is of it
+  const speed = Math.max(0, (info.speed ?? 0) * Math.cos(((info.heading ?? 0) * Math.PI) / 180));
   const passes = info.loop ? 4 : 1;
   const SEG = 0.22 * K; // spacing of the cape joints
   const TAIL = 0.5 * K; // cloth carried by the last joint
@@ -490,8 +499,50 @@ const HANDS: Partial<Record<ClipName, [number, number]>> = {
   Bow: [0.4, 0.4],
 };
 
-/** Bake a named animation for one skeleton. */
-export function bakeClip(name: ClipName, rig: Rig): AnimationClip {
+/** The longest gap, in frames, that key reduction may leave between two keys. */
+const MAX_GAP = 15;
+
+/**
+ * Drop the keys a player would put back by itself: a key goes when interpolating
+ * between its neighbours that stay lands within `fits` of it. The first and last
+ * keys always stay, so loops still close.
+ */
+function thin(times: Float32Array, values: Float32Array, size: number, fits: (a: number, c: number, i: number, k: number) => boolean): [Float32Array, Float32Array] {
+  const n = times.length;
+  const keep = [0];
+  let a = 0;
+  while (a < n - 1) {
+    let b = a + 1;
+    for (let c = a + 2; c < n && c - a <= MAX_GAP; c++) {
+      let ok = true;
+      for (let i = a + 1; i < c && ok; i++) ok = fits(a, c, i, (times[i] - times[a]) / (times[c] - times[a]));
+      if (!ok) break;
+      b = c;
+    }
+    keep.push(b);
+    a = b;
+  }
+  if (keep.length === n) return [times, values];
+  const t = new Float32Array(keep.length);
+  const v = new Float32Array(keep.length * size);
+  keep.forEach((k, j) => {
+    t[j] = times[k];
+    for (let s = 0; s < size; s++) v[j * size + s] = values[k * size + s];
+  });
+  return [t, v];
+}
+
+const _qa = new Quaternion();
+const _qc = new Quaternion();
+const _qi = new Quaternion();
+
+/**
+ * Bake a named animation for one skeleton, sampled at 30 frames a second.
+ * `precision` is how far, in degrees, a joint may stray from those samples
+ * so that keys can be left out (the hips get about half a millimetre for each
+ * tenth of a degree); 0 keeps every frame.
+ */
+export function bakeClip(name: ClipName, rig: Rig, precision = 0.1): AnimationClip {
   const def = DEFS[name];
   if (!def) throw new Error(`Unknown animation "${name}"`);
   const solver = new Solver(rig);
@@ -514,7 +565,17 @@ export function bakeClip(name: ClipName, rig: Rig): AnimationClip {
   const tracks = [];
   const hips = new Float32Array(n * 3);
   frames.forEach((f, i) => f.hips.toArray(hips, i * 3));
-  tracks.push(new VectorKeyframeTrack('Hips.position', times, hips));
+  const slack = precision * 0.005 * rig.K; // 0.1 degrees: half a millimetre on a 1.75 m figure
+  const [ht, hv] =
+    precision > 0
+      ? thin(times, hips, 3, (a, c, i, k) => {
+          for (let s = 0; s < 3; s++) if (Math.abs(hips[a * 3 + s] + (hips[c * 3 + s] - hips[a * 3 + s]) * k - hips[i * 3 + s]) > slack) return false;
+          return true;
+        })
+      : [times, hips];
+  tracks.push(new VectorKeyframeTrack('Hips.position', ht, hv));
+  const half = (precision * DEG) / 2;
+  const miss = (half * half) / 2; // 1 - cos(half the angle)
   for (const bone of BONE_NAMES) {
     if (bone === 'Root') continue;
     const bi = BONE_INDEX[bone];
@@ -534,7 +595,17 @@ export function bakeClip(name: ClipName, rig: Rig): AnimationClip {
       tracks.push(new QuaternionKeyframeTrack(bone + '.quaternion', new Float32Array([0, times[n - 1]]), new Float32Array([...values.subarray(0, 4), ...values.subarray(0, 4)])));
       continue;
     }
-    tracks.push(new QuaternionKeyframeTrack(bone + '.quaternion', times, values));
+    const [qt, qv] =
+      precision > 0
+        ? thin(times, values, 4, (a, c, i, k) => {
+            _qa.fromArray(values, a * 4);
+            _qc.fromArray(values, c * 4);
+            _qi.fromArray(values, i * 4);
+            _qa.slerp(_qc, k);
+            return 1 - Math.abs(_qa.dot(_qi)) / Math.sqrt(_qa.lengthSq() * _qi.lengthSq()) <= miss;
+          })
+        : [times, values];
+    tracks.push(new QuaternionKeyframeTrack(bone + '.quaternion', qt, qv));
   }
   return new AnimationClip(name, def.duration, tracks);
 }

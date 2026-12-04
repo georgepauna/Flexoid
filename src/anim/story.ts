@@ -12,12 +12,12 @@ import { ClipDef, stride } from './gait';
 const sin = Math.sin;
 const cos = Math.cos;
 
-type V3 = [number, number, number];
+export type V3 = [number, number, number];
 
 /** Arms hanging the way every one-shot starts and ends. */
-const REST: ArmPose = { raise: -68, swing: -5, elbow: 30, twist: -8 };
+export const REST: ArmPose = { raise: -68, swing: -5, elbow: 30, twist: -8 };
 
-function mixArm(a: ArmPose, b: ArmPose, k: number): ArmPose {
+export function mixArm(a: ArmPose, b: ArmPose, k: number): ArmPose {
   const wa = a.wrist ?? [0, 0, 0];
   const wb = b.wrist ?? [0, 0, 0];
   return {
@@ -31,14 +31,14 @@ function mixArm(a: ArmPose, b: ArmPose, k: number): ArmPose {
   };
 }
 
-const mix3 = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
+export const mix3 = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
 /** 0 → 1 between a and b, back to 0 between c and d. */
-const pulse = (t: number, a: number, b: number, c: number, d: number) => smoothstep(a, b, t) * (1 - smoothstep(c, d, t));
+export const pulse = (t: number, a: number, b: number, c: number, d: number) => smoothstep(a, b, t) * (1 - smoothstep(c, d, t));
 /** A foot picked up and put down again while k goes 0 → 1. */
-const hopOver = (k: number, h: number) => h * sin(Math.PI * clamp(k, 0, 1));
+export const hopOver = (k: number, h: number) => h * sin(Math.PI * clamp(k, 0, 1));
 
 /** Standing easy: the pose a one-shot leaves from and comes back to. */
-function stand(p: Pose): void {
+export function stand(p: Pose): void {
   p.hips(0, -0.03, 0);
   p.arm('L', REST);
   p.arm('R', REST);
@@ -141,7 +141,7 @@ export const STORY: Record<string, ClipDef> = {
 
   Climb: {
     label: 'Climb',
-    group: 'Move',
+    group: 'Traverse',
     duration: 1.2,
     loop: true,
     fn: (p, _t, u) => {
@@ -222,7 +222,7 @@ export const STORY: Record<string, ClipDef> = {
 
   Fall: {
     label: 'Fall',
-    group: 'Move',
+    group: 'Traverse',
     duration: 0.9,
     loop: true,
     fn: (p, _t, u) => {
@@ -241,7 +241,7 @@ export const STORY: Record<string, ClipDef> = {
 
   Dodge: {
     label: 'Dodge',
-    group: 'Move',
+    group: 'Traverse',
     duration: 0.9,
     loop: false,
     fn: (() => {
@@ -817,7 +817,7 @@ export const STORY: Record<string, ClipDef> = {
 
   Cast: {
     label: 'Cast',
-    group: 'Fight',
+    group: 'Ranged',
     duration: 1.8,
     loop: false,
     fn: (() => {
@@ -847,7 +847,7 @@ export const STORY: Record<string, ClipDef> = {
 
   Shoot: {
     label: 'Shoot',
-    group: 'Fight',
+    group: 'Ranged',
     duration: 2.4,
     loop: false,
     fn: (() => {
@@ -876,11 +876,11 @@ export const STORY: Record<string, ClipDef> = {
 };
 
 /** Where the fists sit in the guard, from the chest joint, world axes. */
-const GUARD_L: V3 = [0.1, 0.11, 0.38];
-const GUARD_R: V3 = [0.06, 0.1, 0.2];
+export const GUARD_L: V3 = [0.1, 0.11, 0.38];
+export const GUARD_R: V3 = [0.06, 0.1, 0.2];
 
 /** Fighting stance: side-on, lead foot and fist forward, rear fist at the chin, light on the feet. */
-function guard(p: Pose, b: number, bounce: number): void {
+export function guard(p: Pose, b: number, bounce: number): void {
   p.hips(0, -0.1 - 0.02 * bounce, 0, 6, -28, 0);
   p.spine(10, -10, 0);
   p.head(4, 34, 0);
