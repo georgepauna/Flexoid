@@ -50,8 +50,8 @@ function jawBeard(c: Ctx, top: (a: number) => number, thick: number, reach = 98,
     from: 0,
     to: (th) => T(c, top(fromFront(th))),
     theta: [FRONT - reach * DEG, FRONT + reach * DEG],
-    rows: 9,
-    cols: 26,
+    rows: 12,
+    cols: 56,
     offset: (k, th) => {
       const a = fromFront(th);
       const edge = (1 - smoothstep(0.62, 1, k)) * (1 - smoothstep(reach - 22, reach, a));
@@ -62,7 +62,8 @@ function jawBeard(c: Ctx, top: (a: number) => number, thick: number, reach = 98,
   });
 }
 
-const FULL_TOP = curve([[0, 0.155], [24, 0.165], [38, 0.25], [58, 0.33], [78, 0.43], [98, 0.44]]);
+// under the lip, up round the corners of the mouth to meet the moustache, then along the cheek to the sideburn
+const FULL_TOP = curve([[0, 0.152], [14, 0.156], [22, 0.18], [30, 0.232], [42, 0.285], [58, 0.345], [78, 0.43], [98, 0.44]]);
 
 registerPart({
   id: 'moustache',
