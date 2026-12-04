@@ -103,10 +103,10 @@ function mixSkin(...parts: [BoneName, number][]): Skin {
 }
 
 type Gap = (theta: number, t: number) => number;
-const BARE = 0.0055;
+export const BARE = 0.0055;
 
 /** A strap round a limb. */
-function strap(c: Ctx, channel: string, tube: Tube, t0: number, t1: number, gap: number | Gap, thick = 0.0036): void {
+export function strap(c: Ctx, channel: string, tube: Tube, t0: number, t1: number, gap: number | Gap, thick = 0.0036): void {
   const g = typeof gap === 'function' ? gap : () => gap as number;
   c.loft(channel, tube, { from: t0, to: t1, steps: 4, offset: (k, th, t) => g(th, t) + thick * Math.pow(Math.max(0, Math.sin(Math.PI * k)), 0.35) });
 }
@@ -125,7 +125,7 @@ function waistGap(c: Ctx): Gap {
 }
 
 /** Gap for things strapped to a leg. `low`: at or below the knee. */
-function legGap(c: Ctx, low = false): number {
+export function legGap(c: Ctx, low = false): number {
   const b = c.worn.bottom;
   // bare skin carries muscle the tube does not know about: stay clear of it
   let g = BARE;
@@ -138,14 +138,14 @@ function legGap(c: Ctx, low = false): number {
   return g;
 }
 /** The same on the shin, where a boot shaft may be in the way. */
-function shinGap(c: Ctx): number {
+export function shinGap(c: Ctx): number {
   const boots = c.worn.boots;
   const tall = !!boots && ['tall', 'cowboy', 'plate', 'fur', 'combat', 'elf'].includes(boots.id);
   return Math.max(legGap(c, true), tall ? LAYER.boot + 0.012 : 0);
 }
 
 /** Gap for things strapped to an arm. */
-function armGap(c: Ctx, fore = false): number {
+export function armGap(c: Ctx, fore = false): number {
   const top = c.worn.top;
   let g = BARE;
   if (top) {

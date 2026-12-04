@@ -18,7 +18,8 @@ const LOOK: Record<MatKind, { roughness: number; metalness: number }> = {
   fur: { roughness: 1, metalness: 0 },
   glass: { roughness: 0.12, metalness: 0.1 },
   plastic: { roughness: 0.45, metalness: 0 },
-  eye: { roughness: 0.3, metalness: 0 },
+  // matte: the catch-light is painted on, and a glossy ball turns white seen from the side
+  eye: { roughness: 0.8, metalness: 0 },
   glow: { roughness: 0.4, metalness: 0 },
 };
 

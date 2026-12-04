@@ -360,7 +360,7 @@ function start(resumed: Saved): void {
     { id: 'head', label: 'Head', build: headTab },
     { id: 'outfit', label: 'Outfit', build: () => (['top', 'bottom', 'boots', 'gloves'] as SlotId[]).map(slotCard) },
     { id: 'extras', label: 'Extras', build: () => (['hat', 'glasses', 'cape', 'neck', 'back'] as SlotId[]).map(slotCard) },
-    { id: 'gear', label: 'Gear', build: () => (['belt', 'harness', 'arms', 'legs'] as SlotId[]).map(slotCard) },
+    { id: 'gear', label: 'Gear', build: () => (['belt', 'harness', 'arms', 'legs', 'wear'] as SlotId[]).map(slotCard) },
   ];
   if (!TABS.some((t) => t.id === tab)) tab = 'outfit';
   function paintTabs(): void {

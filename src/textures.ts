@@ -179,7 +179,8 @@ const UP = Math.PI / 2;
 const PATTERNS: Partial<Record<MatKind, Pattern>> = {
   cloth: {
     repeat: 2,
-    ink: { n: 4, per: [3, 6], len: [34, 84], width: 1.25, angle: UP + 0.5, spread: 0.5, gap: 6.5, bow: 0.06 },
+    // few clusters of long strokes: a patch of hatching reads as shading, scattered ticks read as dirt
+    ink: { n: 2, per: [5, 8], len: [70, 150], width: 1.3, angle: UP + 0.5, spread: 0.35, gap: 7.5, bow: 0.05 },
     dark: 0.8,
     wear: { n: 3, per: [1, 3], len: [30, 70], width: 1.6, angle: UP, spread: 0.7, gap: 8 },
     light: 0.1,
@@ -189,7 +190,7 @@ const PATTERNS: Partial<Record<MatKind, Pattern>> = {
   },
   denim: {
     repeat: 2,
-    ink: { n: 5, per: [3, 5], len: [35, 90], width: 1.3, angle: UP + 0.4, spread: 0.4, gap: 6, bow: 0.05 },
+    ink: { n: 3, per: [4, 7], len: [60, 140], width: 1.3, angle: UP + 0.4, spread: 0.3, gap: 7, bow: 0.05 },
     dark: 0.8,
     wear: { n: 6, per: [2, 5], len: [30, 90], width: 2.2, angle: UP, spread: 0.3, gap: 6 },
     light: 0.2,
@@ -205,7 +206,7 @@ const PATTERNS: Partial<Record<MatKind, Pattern>> = {
   },
   knit: {
     repeat: 2,
-    ink: { n: 4, per: [3, 5], len: [30, 80], width: 1.25, angle: UP + 0.5, spread: 0.5, gap: 7 },
+    ink: { n: 2, per: [4, 7], len: [60, 130], width: 1.25, angle: UP + 0.5, spread: 0.35, gap: 7.5 },
     dark: 0.75,
     base(u, v, o) {
       // ribs drawn as rows of short dark ticks

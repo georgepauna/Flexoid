@@ -3,8 +3,9 @@ import { BoneName, Skin } from '../core/bones';
 import { loft, LoftOpts, MeshBuilder, rigid, Sink } from '../core/builder';
 import { Dims, Rig, TubeName } from '../core/rig';
 import { Tube } from '../core/tube';
+import { shoulderSkin, ShoulderSkin } from '../body/shoulder';
 
-export const SLOTS = ['hair', 'beard', 'hat', 'glasses', 'top', 'bottom', 'boots', 'gloves', 'cape', 'neck', 'back', 'belt', 'harness', 'arms', 'legs'] as const;
+export const SLOTS = ['hair', 'beard', 'hat', 'glasses', 'top', 'bottom', 'boots', 'gloves', 'cape', 'neck', 'back', 'belt', 'harness', 'arms', 'legs', 'wear'] as const;
 export type SlotId = (typeof SLOTS)[number];
 
 export const SLOT_LABELS: Record<SlotId, string> = {
@@ -23,6 +24,7 @@ export const SLOT_LABELS: Record<SlotId, string> = {
   harness: 'Harness',
   arms: 'Arm gear',
   legs: 'Leg gear',
+  wear: 'Wear & tear',
 };
 
 /** How a colour channel is shaded. */
@@ -109,8 +111,15 @@ export class Ctx {
     const base = defCols[tb.name.replace(/[LR]$/, '')] ?? 16;
     const r = o.rows ?? 18;
     const rows = typeof r === 'function' ? (t: number) => r(t) * this.detail : r * this.detail;
-    loft(this.m(channel), tb, { ...o, cols: this.n(o.cols ?? base), rows });
+    // whatever is worn over the shoulder moves with it the way the skin does, unless it brings weights of its own
+    let skin = o.skin;
+    if (!skin && (tb === this.t.torso || tb === this.t.armL || tb === this.t.armR)) {
+      const ss = (this.shoulder ??= shoulderSkin(this));
+      skin = tb === this.t.torso ? (s, _k, _th, _t, p) => ss.torso(s, p) : (s, _k, _th, _t, p) => ss.arm(s, p);
+    }
+    loft(this.m(channel), tb, { ...o, skin, cols: this.n(o.cols ?? base), rows });
   }
+  private shoulder?: ShoulderSkin;
 }
 
 const REGISTRY = new Map<SlotId, Map<string, PartDef>>();

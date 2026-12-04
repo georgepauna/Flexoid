@@ -88,6 +88,40 @@ describe('look', () => {
     bare.dispose();
     coat.dispose();
   });
+
+  it('mends cloth, mends skin where there is no cloth, and leaves plate alone', () => {
+    const names = (cfg: FlexoidConfig) => {
+      const f = new Flexoid(cfg);
+      const n = f.getMeshes('wear').map((m) => m.name);
+      f.dispose();
+      return n;
+    };
+    expect(names({ parts: { top: 'longsleeve', bottom: 'jeans', wear: 'patched' } })).toContain('wear_main');
+    expect(names({ parts: { wear: 'stitched' } })).toContain('wear_thread');
+    expect(names({ parts: { top: 'plate', bottom: 'plate', wear: 'patched' } })).toEqual([]);
+  });
+
+  it('lets clothes share the shoulder with the arm, as the skin does', () => {
+    const f = new Flexoid({ parts: { top: 'longsleeve' } });
+    const arm = BONE_NAMES.indexOf('LeftUpperArm');
+    const chest = BONE_NAMES.indexOf('Chest');
+    let shared = 0;
+    for (const m of f.getMeshes('top')) {
+      const si = m.geometry.getAttribute('skinIndex');
+      const sw = m.geometry.getAttribute('skinWeight');
+      for (let i = 0; i < si.count; i++) {
+        let a = 0, c = 0;
+        for (let k = 0; k < 4; k++) {
+          const b = si.getComponent(i, k), w = sw.getComponent(i, k);
+          if (b === arm) a += w;
+          if (b === chest) c += w;
+        }
+        if (a > 0.2 && c > 0.2) shared++;
+      }
+    }
+    expect(shared).toBeGreaterThan(20);
+    f.dispose();
+  });
 });
 
 describe('catalogue', () => {

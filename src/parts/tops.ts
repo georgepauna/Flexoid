@@ -91,7 +91,7 @@ export function fittedSleeves(c: Ctx, channel: string, to: number, off: Fit, o: 
   const el = arm.m('elbow');
   const long = to > el;
   const seam = arm.m('shoulder', 0.016);
-  shoulderCaps(c, channel, off(90 * DEG, arm.m('shoulder')) - 0.003, o.neck);
+  shoulderCaps(c, channel, (ax) => off(90 * DEG, arm.tOf(Math.max(ax, c.d.shX))) - 0.003, o.neck);
   c.sides((side) => {
     const tube = c.tube('arm', side);
     c.loft(channel, tube, { from: 0, to, offset: (_k, th, t) => off(th, t), lipEnd: o.lip ?? 0.006, rows: long ? finer(arm, el, 24) : 24 });
@@ -416,7 +416,7 @@ function openFront(
   if (o.sleeveTo) {
     const sl = fitted(c, o.sleeveOffset ?? o.offset - 0.004, { tight: 0.0035, slack: 0.005, folds: 0.004 });
     fittedSleeves(c, 'main', o.sleeveTo, sl, { ink: 'ink', neck: line });
-    cuffs(c, o.cuffChannel ?? 'trim', o.sleeveTo, sl(0, o.sleeveTo) - 0.0015, 0.034, 0.005);
+    cuffs(c, o.cuffChannel ?? 'trim', o.sleeveTo, sl(0, o.sleeveTo) - 0.0015, 0.042, 0.0065);
     // yoke seams across the back and down from the shoulders at the front
     const yoke = t.m('shoulder', -0.05);
     strokes(c, 'ink', 'torso', fit, [[yoke, yoke, BACK - 1.05, BACK + 1.05]], { taper: false, width: 0.002, n: 12 });
@@ -458,12 +458,12 @@ registerPart({
     const hem = t.m('belt', -0.02);
     const ease = torsoEase(c);
     const arm = c.t.armL;
-    openFront(c, { hem, gap, offset: O, sleeveTo: arm.m('wrist', -0.012), sleeveOffset: O - 0.004, collar: 0.02, hemBand: true, ease, rows: 22, shirtFront: gap + 0.5, shirtTail: true });
+    openFront(c, { hem, gap, offset: O, sleeveTo: arm.m('wrist', -0.012), sleeveOffset: O - 0.004, collar: 0.034, hemBand: true, ease, rows: 22, shirtFront: gap + 0.5, shirtTail: true });
     // reinforced panels: a pad on each shoulder, a patch on each elbow, a zipped pocket on the left sleeve
     const sl = fitted(c, O - 0.004, { tight: 0.0035, slack: 0.005 });
     c.sides((side, sgn) => {
       const tube = c.tube('arm', side);
-      patch(c, 'panel', tube, arm.m('shoulder', 0.0), arm.m('shoulder', 0.075), 35 * DEG, 145 * DEG, (_k, th, tt) => sl(th, tt), 0.0035, 5);
+      patch(c, 'panel', tube, arm.m('shoulder', 0.03), arm.m('shoulder', 0.1), 35 * DEG, 145 * DEG, (_k, th, tt) => sl(th, tt) + 0.001, 0.0045, 5);
       patch(c, 'panel', tube, arm.m('elbow', -0.045), arm.m('elbow', 0.055), 125 * DEG, 235 * DEG, (_k, th, tt) => sl(th, tt) + 0.001, 0.0035, 6);
       if (sgn > 0) {
         patch(c, 'panel', tube, arm.m('bicep', -0.012), arm.m('bicep', 0.05), 40 * DEG, 110 * DEG, (_k, th, tt) => sl(th, tt), 0.004, 5);
@@ -515,9 +515,9 @@ registerPart({
     const O = LAYER.outer;
     const gap = 0.26;
     const waistY = t.sOf(t.m('waist', -0.02));
-    openFront(c, { hem: t.m('waist', -0.03), gap, offset: O, sleeveTo: c.t.armL.m('wrist', -0.012), sleeveOffset: O - 0.004, collar: 0.03, rows: 18, shirtFront: gap + 0.5 });
+    openFront(c, { hem: t.m('waist', -0.03), gap, offset: O, sleeveTo: c.t.armL.m('wrist', -0.012), sleeveOffset: O - 0.004, collar: 0.048, rows: 18, shirtFront: gap + 0.5 });
     // tails to the knee, open at the front
-    const tails = { top: waistY, hem: c.d.hipY - c.d.legU - 0.02, offset: O, flare: 0.26, theta: [FRONT + gap, FRONT + TAU - gap] as [number, number], pleats: 5, pleatDepth: 0.012, cols: 36, stiff: 0.05, clear: 0.046, blend: [0.07, -0.03] as [number, number], seat: 0.09 };
+    const tails = { top: waistY, hem: c.d.hipY - c.d.legU - 0.02, offset: O, flare: 0.34, theta: [FRONT + gap, FRONT + TAU - gap] as [number, number], pleats: 5, pleatDepth: 0.012, cols: 36, stiff: 0.05, clear: 0.046, blend: [0.07, -0.03] as [number, number], seat: 0.09 };
     skirt(c, 'main', tails);
     // the back vent and the folds that hang from the belt
     skirtLines(c, 'ink', tails, [BACK], [0.3, 0.98], 0.006);

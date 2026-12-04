@@ -7,7 +7,7 @@ import { smoothstep } from '../core/math';
 import { TubeName } from '../core/rig';
 import type { Tube } from '../core/tube';
 import { buildHeadGrid, drawEar, drawHead, HeadGrid } from './head';
-import { shoulderBlend, SINK } from './shoulder';
+import { shoulderSkin, shoulderBlend, SINK } from './shoulder';
 
 export interface FaceOptions {
   mouth: 'smile' | 'neutral' | 'frown' | 'open';
@@ -95,19 +95,9 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
   // The skin of the shoulder hangs partly from the upper arm, more so the further
   // out it is. The torso and a bare arm both take their weights from this one
   // field, so where they meet they move as one skin in any pose.
-  const capR = Math.max(...t.armL.ring(t.armL.m('shoulder')).r);
-  const armShare = (p: Vector3, onArm = false): number => {
-    const ax = Math.abs(p.x);
-    if (ax < d.shX - 0.035) return 0;
-    const a = smoothstep(d.shX - 0.035, d.shX + 0.04, ax);
-    return onArm ? a : a * (1 - smoothstep(capR + 0.005, capR + 0.05, Math.hypot(p.y - d.shoulderY, p.z)));
-  };
-  const torsoWeights = (s: Skin, p: Vector3): void => {
-    const a = armShare(p);
-    if (a <= 0) return;
-    for (let i = 0; i < BONE_COUNT; i++) s[i] *= 1 - a;
-    s[BONE_INDEX[p.x >= 0 ? 'LeftUpperArm' : 'RightUpperArm']] += a;
-  };
+  const shSkin = shoulderSkin(c);
+  const armShare = shSkin.share;
+  const torsoWeights = shSkin.torso;
   const torsoRows = (tt: number) => (tt < belt ? 84 : 110);
   draw('torso', torsoRows, torsoWarp, 88, torsoWeights);
   // a limb whose root is on show starts exactly where it comes out of the torso
@@ -383,9 +373,17 @@ function anatomy(c: Ctx): (p: Vector3, k: number, theta: number, t: number) => v
       h += 0.006 * Math.exp(-((p.y - cy) * (p.y - cy)) / (0.006 * 0.006)) * smoothstep(0.012, 0.03, ax) * (1 - smoothstep(0.13 * sh, 0.165 * sh, ax)) * f;
       h -= 0.003 * g(p.x, 0.014, p.y - (d.shoulderY + 0.05), 0.012) * f;
       // chest: two soft plates with a groove between and a crease below
-      h += 0.0095 * soft * g(ax - 0.08 * sh, 0.06, p.y - pecY, 0.042) * f;
+      // chest: two slabs, each with a lower edge that sweeps up and out into the armpit, a groove between them
+      const u = ax / d.shX;
+      const yLow = d.shoulderY - 0.135 + (u > 0.42 ? 0.3 * (u - 0.42) * (u - 0.42) : 0.1 * (0.42 - u) * (0.42 - u));
+      const slab = smoothstep(yLow - 0.004, yLow + 0.02, p.y) * (1 - smoothstep(d.shoulderY - 0.02, d.shoulderY + 0.035, p.y)) * smoothstep(0.006, 0.035, ax);
+      // their outer edge is thick where it runs up into the arm: the front wall of the armpit
+      // (kept low enough to stay under the edge of a vest's armhole)
+      const wall = g(ax - (d.shX - 0.05), 0.03, p.y - (d.shoulderY - 0.045), 0.05) * smoothstep(0.01, 0.05, p.z);
+      h += soft * (0.0075 * slab * f * (1 - 0.55 * wall) + 0.0042 * wall);
+      // the ribs stand back from them
+      h -= 0.006 * soft * lean * (1 - smoothstep(yLow - 0.008, yLow + 0.004, p.y)) * smoothstep(yLow - 0.075, yLow - 0.012, p.y) * f;
       h -= 0.006 * soft * Math.exp(-(p.x * p.x) / (0.009 * 0.009)) * smoothstep(d.chestY + 0.01, d.chestY + 0.05, p.y) * (1 - smoothstep(d.shoulderY - 0.03, d.shoulderY + 0.02, p.y)) * f;
-      h -= 0.0065 * soft * lean * g(ax - 0.08 * sh, 0.07, p.y - (pecY - 0.058), 0.008) * f;
       // stomach
       h -= 0.004 * lean * Math.exp(-(p.x * p.x) / (0.007 * 0.007)) * smoothstep(d.hipY + 0.13, d.hipY + 0.17, p.y) * (1 - smoothstep(d.chestY, d.chestY + 0.04, p.y)) * f;
       // a drawn six-pack: three grooves across, one down each side

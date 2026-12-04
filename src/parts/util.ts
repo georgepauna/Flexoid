@@ -168,14 +168,14 @@ export function piping(c: Ctx, channel: string, tube: Tube | TubeName, path: (f:
  * How far the body's skin is lifted off the torso tube where the chest and the
  * back run out onto the arm (the same blend the body itself uses).
  */
-export function shoulderLift(c: Ctx): (theta: number, t: number, outP?: Vector3) => number {
+export function shoulderLift(c: Ctx): (theta: number, t: number, outP?: Vector3, info?: { past: number }) => number {
   const torso = c.t.torso;
   const blend = shoulderBlend(c);
   const p = new Vector3();
   const n = new Vector3();
-  return (theta, t, outP) => {
+  return (theta, t, outP, info) => {
     torso.surf(t, theta, p, n);
-    const lift = blend(p, n);
+    const lift = blend(p, n, info);
     if (outP) outP.copy(p).addScaledVector(n, lift);
     return lift;
   };
@@ -191,9 +191,11 @@ const _e = new Vector3();
  * The cloth over the point of each shoulder: it carries a garment's body round
  * onto its sleeve the way the skin runs from the chest onto the arm, so nothing
  * shows through when an arm is raised. `offset` is the sleeve's gap at the
- * shoulder; `top` keeps it below a neckline.
+ * shoulder, or a function of how far out along the arm the cloth is (a sleeve
+ * that tightens down the arm must not let its cap show through); `top` keeps
+ * it below a neckline.
  */
-export function shoulderCaps(c: Ctx, channel: string, offset: number, top?: (theta: number) => number): void {
+export function shoulderCaps(c: Ctx, channel: string, offset: number | ((ax: number) => number), top?: (theta: number) => number): void {
   const d = c.d;
   const torso = c.t.torso;
   const L = torso.length;
@@ -201,6 +203,8 @@ export function shoulderCaps(c: Ctx, channel: string, offset: number, top?: (the
   const t0 = torso.tOf(d.shoulderY - 0.125);
   const t1 = torso.tOf(d.shoulderY + 0.085);
   const e = 0.004;
+  const info = { past: 0 };
+  const gap = typeof offset === 'function' ? offset : () => offset;
   for (const side of [0, Math.PI]) {
     c.loft(channel, 'torso', {
       from: t0,
@@ -210,7 +214,8 @@ export function shoulderCaps(c: Ctx, channel: string, offset: number, top?: (the
       cols: 26,
       warp: (p, _k, th, t) => {
         // the lifted skin, pushed out along its own normal
-        const h = lift(th, t, _a);
+        const h = lift(th, t, _a, info);
+        const past = info.past;
         lift(th + e, t, _b);
         lift(th - e, t, _c);
         lift(th, t + e, _d);
@@ -219,7 +224,17 @@ export function shoulderCaps(c: Ctx, channel: string, offset: number, top?: (the
         _d.sub(_e);
         _d.cross(_b).normalize();
         // sunk under the garment's own body where the skin is not lifted at all
-        p.copy(_a).addScaledVector(_d, Math.max(0.0025, offset - 0.0045 * (1 - smoothstep(0.0005, 0.006, h))));
+        p.copy(_a).addScaledVector(_d, Math.max(0.0025, gap(Math.abs(_a.x)) - 0.0045 * (1 - smoothstep(0.0005, 0.006, h))));
+        if (past > 0) {
+          // past where it lands on the arm the cap goes under the sleeve for good, as the skin does under the arm's
+          const dy = p.y - d.shoulderY;
+          const q = Math.hypot(dy, p.z);
+          const dive = Math.min(0.012 * smoothstep(0, 0.015, past), q * 0.5);
+          if (q > 1e-5) {
+            p.y -= (dy / q) * dive;
+            p.z -= (p.z / q) * dive;
+          }
+        }
       },
     });
   }

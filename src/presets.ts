@@ -20,6 +20,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
       harness: 'bandolier',
       arms: 'bracer',
       legs: { id: 'kneepads', colors: { cap: '#b06a2c' } },
+      wear: 'stitched',
     },
   },
   Scrapper: {
@@ -38,6 +39,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
       harness: { id: 'straps', colors: { pouch: '#b06a2c' } },
       arms: { id: 'rig', colors: { main: '#9aa0a6' } },
       legs: 'scavenger',
+      wear: 'patched',
     },
   },
   Bruiser: {
@@ -86,6 +88,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
       boots: { id: 'ankle', colors: { main: '#3a2c24' } },
       gloves: { id: 'short', colors: { main: '#b9ad92' } },
       back: { id: 'backpack', colors: { main: '#59603f' } },
+      wear: 'battered',
       belt: 'utility',
       arms: { id: 'pads', colors: { cap: '#c9c2ac' } },
       legs: { id: 'kneepads', colors: { cap: '#c9c2ac' } },
@@ -108,6 +111,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
       harness: 'bandolier',
       arms: 'wraps',
       legs: 'wraps',
+      wear: 'stitched',
     },
   },
   // ---- everyday and fantasy ----
@@ -123,6 +127,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
       boots: { id: 'sneakers', colors: { main: '#e9e6df', accent: '#b3402e' } },
       back: 'backpack',
       legs: 'thighrig',
+      wear: 'patched',
     },
   },
   Biker: {

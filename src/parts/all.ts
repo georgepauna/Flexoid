@@ -11,3 +11,4 @@ import './capes';
 import './neck';
 import './back';
 import './gear';
+import './wear';
