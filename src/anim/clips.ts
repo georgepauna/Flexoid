@@ -52,22 +52,22 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
 
   Walk: {
     label: 'Walk',
-    duration: 1.05,
+    duration: 0.96,
     loop: true,
     speed: 1.4,
     fn: (() => {
-      const S = 0.62; // stride, in leg lengths
+      const S = 0.7; // stride, in leg lengths
       const z = curve([[0, S / 2], [0.6, -S / 2], [0.8, 0.02], [0.94, S / 2 + 0.03]], true);
       const y = curve([[0, 0], [0.6, 0], [0.72, 0.085], [0.84, 0.07], [0.96, 0.012]], true);
       const pitch = curve([[0, -16], [0.1, 0], [0.42, 0], [0.6, 36], [0.72, 22], [0.88, -14]], true);
       return (p: Pose, _t: number, u: number) => {
         const a = u * TAU;
-        p.hips(0.022 * sin(a - 0.3), -0.045 - 0.02 * cos(2 * a), 0, 3, -6 * cos(a), 2.5 * sin(a));
-        p.spine(3, 11 * cos(a), -3 * sin(a));
+        p.hips(0.02 * sin(a - 0.3), -0.036 - 0.03 * cos(2 * a), 0, 1.5, -6 * cos(a), 2.5 * sin(a));
+        p.spine(2.5, 11 * cos(a), -3 * sin(a));
         p.head(-2, -5 * cos(a), 0.5 * sin(a));
-        const sw = 26 * cos(a);
-        p.arm('L', { raise: -77, swing: -sw + 4, elbow: 16 + 14 * Math.max(0, -cos(a - 0.4)), twist: 6 });
-        p.arm('R', { raise: -77, swing: sw + 4, elbow: 16 + 14 * Math.max(0, cos(a - 0.4)), twist: 6 });
+        const sw = 21 * cos(a);
+        p.arm('L', { raise: -78, swing: -sw + 1, elbow: 12 + 12 * Math.max(0, -cos(a - 0.4)), twist: 6 });
+        p.arm('R', { raise: -78, swing: sw + 1, elbow: 12 + 12 * Math.max(0, cos(a - 0.4)), twist: 6 });
         p.foot('L', { z: z(u), y: y(u), pitch: pitch(u), yaw: 4 });
         p.foot('R', { z: z(u + 0.5), y: y(u + 0.5), pitch: pitch(u + 0.5), yaw: 4 });
       };
@@ -85,7 +85,7 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
       const pitch = curve([[0, -6], [0.17, 0], [0.35, 46], [0.5, 78], [0.68, 30], [0.86, -4]], true);
       return (p: Pose, _t: number, u: number) => {
         const a = u * TAU;
-        p.hips(0.012 * sin(a - 0.5), -0.075 + 0.04 * cos(2 * (a - 0.42 * TAU)), 0, 9, -10 * cos(a), 3 * sin(a));
+        p.hips(0.012 * sin(a - 0.5), -0.04 + 0.032 * cos(2 * (a - 0.42 * TAU)), 0, 9, -10 * cos(a), 3 * sin(a));
         p.spine(11, 20 * cos(a), -4 * sin(a));
         p.head(-9, -9 * cos(a), 0);
         const sw = 46 * cos(a);
@@ -196,6 +196,7 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
       const swing = curve([[0, 3], [0.3, -30], [0.42, 30], [0.52, 62], [0.7, 46], [1, 3]]);
       const elbow = curve([[0, 14], [0.3, 105], [0.42, 60], [0.52, 12], [0.7, 24], [1, 14]]);
       const twist = curve([[0, 8], [0.3, 80], [0.52, 30], [1, 8]]);
+      const across = curve([[0, 0], [0.3, -25], [0.52, 58], [0.7, 50], [1, 0]]);
       const yaw = curve([[0, 0], [0.3, -28], [0.52, 32], [0.7, 26], [1, 0]]);
       const lunge = curve([[0, 0], [0.3, -0.03], [0.52, 0.16], [0.7, 0.14], [1, 0]]);
       const drop = curve([[0, -0.012], [0.3, -0.05], [0.52, -0.13], [0.7, -0.11], [1, -0.012]]);
@@ -204,7 +205,7 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
         p.hips(0, drop(t), lunge(t) * 0.5, 4 + 0.2 * yw, yw * 0.45);
         p.spine(6 + 0.25 * yw, yw * 0.8, 0);
         p.head(-3, -yw * 0.9, 0);
-        p.arm('R', { raise: raise(t), swing: swing(t), elbow: elbow(t), twist: twist(t) });
+        p.arm('R', { raise: raise(t), swing: swing(t), fwd: across(t), elbow: elbow(t), twist: twist(t) });
         p.arm('L', { raise: -62, swing: -10 - yw * 0.6, elbow: 50, twist: 20 });
         p.foot('L', { x: 0.03, z: lunge(t) * 1.6, y: 0.04 * sin(clamp((t - 0.3) / 0.22, 0, 1) * Math.PI), yaw: 4 });
         p.foot('R', { x: -0.03, z: -0.1 * clamp(lunge(t) / 0.16, 0, 1), pitch: 18 * clamp(lunge(t) / 0.16, 0, 1), yaw: 22 });
@@ -258,55 +259,133 @@ const CAPE = ['Cape1', 'Cape2', 'Cape3', 'Cape4'] as const;
 const DOWN = new Vector3(0, -1, 0);
 
 /**
- * Cape bones are not keyed by hand: a small pendulum solver hangs them from
- * the chest, drags them with the motion and keeps them out of the body. The
- * result is baked into the clip, so it plays in any engine.
+ * Cape bones are not keyed by hand: a small pendulum solver hangs a chain from
+ * the shoulder blades, drags it with the motion and keeps it behind the back,
+ * the seat and the swinging legs. The result is baked into the clip, so it
+ * plays in any engine. Lengths are the reference skeleton's, scaled by K.
  */
 function solveCape(frames: Frame[], info: ClipInfo, K: number, dt: number): Quaternion[][] {
   const n = frames.length;
   const out: Quaternion[][] = frames.map(() => []);
   const dirs = CAPE.map(() => DOWN.clone());
-  const speed = (info.speed ?? 0) * (K / 1.0);
-  const passes = info.loop ? 3 : 1;
+  const speed = info.speed ?? 0;
+  const passes = info.loop ? 4 : 1;
+  const SEG = 0.22 * K; // spacing of the cape joints
+  const TAIL = 0.5 * K; // cloth carried by the last joint
+  const REST = 0.12 * K; // how far behind the spine the chain hangs at rest
   const prevP = frames[0].chestP.clone();
   const vel = new Vector3();
   const target = new Vector3();
   const local = new Vector3();
-  const inv = new Quaternion();
+  const P = new Vector3();
+  const E = new Vector3();
+  const chestInv = new Quaternion();
+  const hipsInv = new Quaternion();
+  const q = new Quaternion();
   const swing = new Quaternion();
   const chestDown = new Vector3();
-  let time = 0;
+  const thigh = new Vector3();
+  const shin = new Vector3();
+  // legs in the hips' side view: [hipY, hipZ, kneeY, kneeZ, ankleY, ankleZ] per leg
+  const legs = [new Float32Array(6), new Float32Array(6)];
+  const LEG = [
+    [BONE_INDEX.LeftUpperLeg, BONE_INDEX.LeftLowerLeg],
+    [BONE_INDEX.RightUpperLeg, BONE_INDEX.RightLowerLeg],
+  ];
+  // flutter repeats with the clip, so loops stay seamless
+  const duration = (n - 1) * dt;
+  const w1 = (TAU * Math.max(1, Math.round(duration * 1.3))) / duration;
+  const w2 = (TAU * Math.max(1, Math.round(duration * 1.9))) / duration;
+
+  /** Push a point of the chain out of the body. */
+  const collide = (fr: Frame, pt: Vector3): void => {
+    // back: a plane behind the chest that gives way below the waist
+    local.copy(pt).sub(fr.chestP).applyQuaternion(chestInv);
+    const below = Math.max(0, -0.26 * K - local.y);
+    const backZ = -REST + 0.004 * K + below * 0.9;
+    if (local.z > backZ) {
+      local.z = backZ;
+      pt.copy(local).applyQuaternion(fr.chestQ).add(fr.chestP);
+    }
+    // seat and legs, seen from the side in the hips' frame
+    local.copy(pt).sub(fr.hips).applyQuaternion(hipsInv);
+    let maxZ = Infinity;
+    if (local.y > -0.24 * K) maxZ = -REST + 0.004 * K + Math.max(0, local.y - 0.12 * K) * 0.9;
+    for (const l of legs) {
+      for (let s = 0; s < 2; s++) {
+        const ay = l[s * 2], az = l[s * 2 + 1], by = l[s * 2 + 2], bz = l[s * 2 + 3];
+        const r = (s ? 0.1 : 0.115) * K;
+        const dy = by - ay, dz = bz - az;
+        const u = clamp(((local.y - ay) * dy + (local.z - az) * dz) / (dy * dy + dz * dz), 0, 1);
+        const cy = ay + dy * u, cz = az + dz * u;
+        const off = local.y - cy;
+        if (Math.abs(off) < r) maxZ = Math.min(maxZ, cz - Math.sqrt(r * r - off * off));
+      }
+    }
+    if (local.z > maxZ) {
+      local.z = maxZ;
+      pt.copy(local).applyQuaternion(fr.q[BONE_INDEX.Hips]).add(fr.hips);
+    }
+    // floor
+    if (pt.y < 0.03 * K) pt.y = 0.03 * K;
+  };
+
   for (let pass = 0; pass < passes; pass++) {
     for (let f = 0; f < n; f++) {
       if (info.loop && f === n - 1 && pass < passes - 1) continue; // last frame repeats the first
       const fr = frames[f];
-      vel.copy(fr.chestP).sub(prevP).divideScalar(dt);
-      if (vel.length() > 8) vel.setLength(8);
+      const time = f * dt;
+      vel.copy(fr.chestP).sub(prevP).divideScalar(dt * K);
+      if (vel.length() > 6) vel.setLength(6);
       prevP.copy(fr.chestP);
-      time += dt;
-      inv.copy(fr.chestQ).invert();
+      const hipsQ = fr.q[BONE_INDEX.Hips];
+      chestInv.copy(fr.chestQ).invert();
+      hipsInv.copy(hipsQ).invert();
       chestDown.copy(DOWN).applyQuaternion(fr.chestQ);
+      for (let s = 0; s < 2; s++) {
+        thigh.copy(DOWN).applyQuaternion(fr.q[LEG[s][0]]);
+        shin.copy(DOWN).applyQuaternion(q.copy(fr.q[LEG[s][0]]).multiply(fr.q[LEG[s][1]]));
+        const l = legs[s];
+        l[0] = 0;
+        l[1] = 0;
+        l[2] = l[0] + thigh.y * 0.43 * K;
+        l[3] = l[1] + thigh.z * 0.43 * K;
+        l[4] = l[2] + shin.y * 0.45 * K;
+        l[5] = l[3] + shin.z * 0.45 * K;
+      }
+      // the chain starts between the shoulder blades
+      P.set(0, 0.22 * K, -REST).applyQuaternion(fr.chestQ).add(fr.chestP);
       let parentW = fr.chestQ.clone();
       for (let i = 0; i < 4; i++) {
         const depth = (i + 1) / 4;
-        // gravity + drag from travel and from the chest's own motion + flutter
+        // gravity, drag from travel and from the body's own motion, flutter
         target.set(0, -1, 0);
-        target.z -= speed * 0.16 * (0.5 + depth);
-        target.addScaledVector(vel, -0.09 * (0.4 + depth));
-        const fl = (0.02 + 0.045 * Math.min(speed, 5)) * depth;
-        target.x += fl * sin(time * 9 - i * 1.3) * 0.7;
-        target.z += fl * cos(time * 11 - i * 1.1);
+        target.z -= speed * 0.13 * (0.15 + 1.3 * depth);
+        target.x -= vel.x * 0.1 * (0.4 + depth);
+        target.z -= vel.z * 0.1 * (0.4 + depth);
+        // air catches the cloth on the way down and holds it back on the way up
+        const fall = Math.max(0, -vel.y);
+        target.y += fall * 0.2 * depth - Math.max(0, vel.y) * 0.03;
+        target.z -= fall * 0.16 * depth;
+        const fl = (0.012 + 0.03 * Math.min(speed, 5)) * depth;
+        target.x += fl * 0.7 * sin(time * w1 - i * 1.3);
+        target.z += fl * cos(time * w2 - i * 1.1);
         target.normalize();
-        // never swing forward through the back
-        local.copy(target).applyQuaternion(inv);
-        const maxZ = -0.02 - 0.03 * i;
-        if (local.z > maxZ) {
-          local.z = maxZ;
-          local.normalize();
-          target.copy(local).applyQuaternion(fr.chestQ);
-        }
-        const rate = 16 / (1 + i * 0.7);
+        const rate = 15 / (1 + i * 0.7);
         dirs[i].lerp(target, 1 - Math.exp(-dt * rate)).normalize();
+        // the body is solid: bend the segment around it
+        const last = i === 3;
+        for (let it = 0; it < 2; it++) {
+          E.copy(P).addScaledVector(dirs[i], SEG);
+          collide(fr, E);
+          dirs[i].copy(E).sub(P).normalize();
+          if (last) {
+            E.copy(P).addScaledVector(dirs[i], TAIL);
+            collide(fr, E);
+            dirs[i].copy(E).sub(P).normalize();
+          }
+        }
+        P.addScaledVector(dirs[i], SEG);
         swing.setFromUnitVectors(chestDown, dirs[i]);
         const world = swing.clone().multiply(fr.chestQ);
         out[f][i] = parentW.clone().invert().multiply(world);
@@ -314,11 +393,22 @@ function solveCape(frames: Frame[], info: ClipInfo, K: number, dt: number): Quat
       }
     }
   }
-  if (info.loop) out[n - 1] = out[0].map((q) => q.clone());
+  if (info.loop) out[n - 1] = out[0].map((x) => x.clone());
   return out;
 }
 
 /** Bake a named animation for one skeleton. */
+/** Finger curl per clip [left, right]: 0 flat, 0.26 relaxed, 1 fist. Clips may still override it per frame. */
+const HANDS: Partial<Record<ClipName, [number, number]>> = {
+  TPose: [0, 0],
+  Run: [0.7, 0.7],
+  Jump: [0.5, 0.5],
+  Attack: [0.55, 1],
+  Cheer: [0.95, 0.95],
+  Wave: [0.3, 0.05],
+  Sit: [0.32, 0.32],
+};
+
 export function bakeClip(name: ClipName, rig: Rig): AnimationClip {
   const def = DEFS[name];
   if (!def) throw new Error(`Unknown animation "${name}"`);
@@ -331,6 +421,8 @@ export function bakeClip(name: ClipName, rig: Rig): AnimationClip {
     const t = i * dt;
     const u = def.loop && i === n - 1 ? 0 : t / def.duration;
     pose.reset();
+    const hands = HANDS[name];
+    if (hands) pose.fingers('L', hands[0]).fingers('R', hands[1]);
     def.fn(pose, def.loop && i === n - 1 ? 0 : t, u);
     frames.push(solver.solve(pose));
   }
@@ -352,6 +444,13 @@ export function bakeClip(name: ClipName, rig: Rig): AnimationClip {
       if (i > 0 && prev.dot(q) < 0) q.set(-q.x, -q.y, -q.z, -q.w);
       prev.copy(q);
       q.toArray(values, i * 4);
+    }
+    // a bone that never moves in this clip only needs its first and last key
+    let still = true;
+    for (let i = 4; i < values.length && still; i++) if (Math.abs(values[i] - values[i % 4]) > 1e-5) still = false;
+    if (still && n > 2) {
+      tracks.push(new QuaternionKeyframeTrack(bone + '.quaternion', new Float32Array([0, times[n - 1]]), new Float32Array([...values.subarray(0, 4), ...values.subarray(0, 4)])));
+      continue;
     }
     tracks.push(new QuaternionKeyframeTrack(bone + '.quaternion', times, values));
   }

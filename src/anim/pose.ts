@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import { BONE_DEFS, BONE_NAMES, BoneName } from '../core/bones';
+import { BONE_DEFS, BONE_NAMES, BoneName, FINGERS } from '../core/bones';
 import { Rig } from '../core/rig';
 import { clamp, DEG, smoothstep } from '../core/math';
 
@@ -54,6 +54,8 @@ export class Pose {
   hipsOffset = new Vector3();
   footL: Required<FootPose> = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0 };
   footR: Required<FootPose> = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0 };
+  /** Finger curl per hand, 0..1. */
+  curl = { L: 0.26, R: 0.26 };
 
   constructor() {
     for (const n of BONE_NAMES) this.q[n] = new Quaternion();
@@ -64,6 +66,14 @@ export class Pose {
     this.hipsOffset.set(0, 0, 0);
     this.footL = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0 };
     this.footR = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0 };
+    this.curl.L = this.curl.R = 0.26;
+    return this;
+  }
+
+  /** Finger curl: 0 = flat hand, 0.26 = relaxed (the default), 1 = fist. */
+  fingers(side: 'L' | 'R' | 'both', curl: number): this {
+    if (side !== 'R') this.curl.L = curl;
+    if (side !== 'L') this.curl.R = curl;
     return this;
   }
 
@@ -203,6 +213,32 @@ export class Solver {
       // toes stay flat while the heel peels off the ground
       const grounded = 1 - smoothstep(0.0, 0.06, f.y);
       p.q[(P + 'Toes') as BoneName].copy(rx(-Math.max(0, f.pitch) * grounded));
+    }
+
+    // fingers: each joint bends about the axis that takes the finger towards the palm
+    for (const side of ['L', 'R'] as const) {
+      const s = side === 'L' ? 1 : -1;
+      const P = side === 'L' ? 'Left' : 'Right';
+      const c = clamp(side === 'L' ? p.curl.L : p.curl.R, 0, 1.1);
+      for (const f of FINGERS) {
+        const dir = _v.copy(rig.fingers[f].dir);
+        dir.x *= s;
+        const set = (seg: string, towards: Vector3, angle: number) => {
+          const axis = _x.crossVectors(dir, towards).normalize();
+          return p.q[(P + f + seg) as BoneName].setFromAxisAngle(axis, angle * DEG);
+        };
+        if (f === 'Thumb') {
+          set('Proximal', _y.set(0.5 * s, -0.85, 0), 26 * c).premultiply(ry(s * 22 * c));
+          set('Intermediate', _y.set(0.3 * s, -0.6, -0.74), 34 * c);
+          set('Distal', _y.set(0.3 * s, -0.6, -0.74), 46 * c);
+        } else {
+          const k = f === 'Index' ? 0.92 : f === 'Little' ? 1.1 : f === 'Ring' ? 1.05 : 1;
+          const down = _y.set(0, -1, 0);
+          set('Proximal', down, 76 * c * k);
+          set('Intermediate', down, 100 * Math.pow(c, 0.9) * k);
+          set('Distal', down, 62 * c * k);
+        }
+      }
     }
 
     const spineW = hipsQ.clone().multiply(p.q.Spine);

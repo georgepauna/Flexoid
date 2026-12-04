@@ -19,3 +19,8 @@ export type { FaceOptions } from './body/body';
 export { CLIP_INFO, bakeClip } from './anim/clips';
 export type { ClipName, ClipInfo } from './anim/clips';
 export { Pose, Solver, curve } from './anim/pose';
+export { exportGLB, exportGLTF } from './export';
+export type { ExportOptions } from './export';
+export { PRESETS, PRESET_NAMES } from './presets';
+export { randomConfig, rng } from './random';
+export { LAYER, band, skirt, near } from './parts/util';

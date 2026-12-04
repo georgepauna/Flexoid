@@ -11,6 +11,8 @@ export class Sink {
   si: number[] = [];
   sw: number[] = [];
   idx: number[] = [];
+  /** UVs are a unique 0..1 layout (a painted texture), not tiling metres. */
+  uniqueUV = false;
 
   get count(): number {
     return this.pos.length / 3;
@@ -51,9 +53,14 @@ export interface GridOpts {
   /** Rough outward directions (rows*cols*3), used only to pick the facing. */
   hint?: Float32Array | null;
   flip?: boolean;
-  /** UV tiling. */
+  /** Extra UV tiling on top of the real-size layout. */
   uv?: [number, number];
+  /** Explicit UVs (rows*cols*2) for uniquely painted surfaces. */
+  uvs?: Float32Array | null;
 }
+
+/** UVs are laid out at real size: one UV unit is this many reference metres. */
+export const UV_UNIT = 0.25;
 
 /**
  * Append a rows×cols quad grid with smooth normals. Degenerate rows (poles)
@@ -113,13 +120,48 @@ export function addGrid(sink: Sink, rows: number, cols: number, P: Float32Array,
   const base = sink.count;
   const vc = closed ? cols + 1 : cols;
   const [us, vs] = opts.uv ?? [1, 1];
+  // Real-size UVs: u follows the mean arc length across the columns, v along
+  // the rows, so detail textures keep their scale on every part. Closed loops
+  // are rounded to whole half-units so that tiles meet at the seam.
+  const U = new Float32Array(vc);
+  const V = new Float32Array(rows);
+  if (!opts.uvs) {
+    const dist = (a: number, b: number) => Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]);
+    for (let j = 1; j < vc; j++) {
+      let sum = 0, n = 0;
+      for (let i = 0; i < rows; i++) {
+        const d = dist(i * cols + (j % cols), i * cols + j - 1);
+        if (d > 1e-7) { sum += d; n++; }
+      }
+      U[j] = U[j - 1] + (n ? sum / n : 0);
+    }
+    for (let i = 1; i < rows; i++) {
+      let sum = 0;
+      for (let j = 0; j < cols; j++) sum += dist(i * cols + j, (i - 1) * cols + j);
+      V[i] = V[i - 1] + sum / cols;
+    }
+    let ku = us / UV_UNIT;
+    if (closed && U[vc - 1] > 0) {
+      const total = (U[vc - 1] / UV_UNIT) * us;
+      ku *= Math.max(0.5, Math.round(total * 2) / 2) / total;
+    }
+    for (let j = 0; j < vc; j++) U[j] *= ku;
+    for (let i = 0; i < rows; i++) V[i] *= vs / UV_UNIT;
+  }
   for (let i = 0; i < rows; i++) {
     for (let j = 0; j < vc; j++) {
       const jj = j % cols;
       const o = (i * cols + jj) * 3;
       _p.set(P[o], P[o + 1], P[o + 2]);
       _n.set(N[o] * sgn, N[o + 1] * sgn, N[o + 2] * sgn);
-      sink.vertex(_p, _n, (j / (vc - 1)) * us, (i / Math.max(1, rows - 1)) * vs, skinAt(i, jj));
+      let u = U[j], v = V[i];
+      if (opts.uvs) {
+        // explicit layouts carry one extra column when closed, so the seam can wrap
+        const k = (i * vc + j) * 2;
+        u = opts.uvs[k];
+        v = opts.uvs[k + 1];
+      }
+      sink.vertex(_p, _n, u, v, skinAt(i, jj));
     }
   }
   const same = (a: number, b: number) => {
@@ -322,7 +364,6 @@ export function addGeometry(sink: Sink, geo: BufferGeometry, matrix: Matrix4 | n
     g.computeVertexNormals();
     nor = g.getAttribute('normal');
   }
-  const uv = g.getAttribute('uv');
   const base = sink.count;
   let flip = false;
   if (matrix) {
@@ -336,7 +377,11 @@ export function addGeometry(sink: Sink, geo: BufferGeometry, matrix: Matrix4 | n
       _p.applyMatrix4(matrix);
       _n.applyMatrix3(_nm).normalize();
     }
-    sink.vertex(_p, _n, uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0, typeof skinAt === 'function' ? skinAt(_p) : skinAt);
+    // box-projected, real-size UVs
+    const ax = Math.abs(_n.x), ay = Math.abs(_n.y), az = Math.abs(_n.z);
+    const pu = ax > ay && ax > az ? _p.z : _p.x;
+    const pv = ay > ax && ay > az ? _p.z : _p.y;
+    sink.vertex(_p, _n, pu / UV_UNIT, pv / UV_UNIT, typeof skinAt === 'function' ? skinAt(_p) : skinAt);
   }
   const push = (a: number, b: number, c: number) => (flip ? sink.idx.push(base + a, base + c, base + b) : sink.idx.push(base + a, base + b, base + c));
   if (g.index) for (let i = 0; i < g.index.count; i += 3) push(g.index.getX(i), g.index.getX(i + 1), g.index.getX(i + 2));
@@ -372,46 +417,32 @@ export class MeshBuilder {
     return true;
   }
 
-  /** scale is applied to positions (reference space → character size). */
-  build(scale: number): { geometry: BufferGeometry; materials: string[] } | null {
-    const used = [...this.sinks.entries()].filter(([, s]) => s.idx.length > 0);
-    if (!used.length) return null;
-    let nv = 0;
-    let ni = 0;
-    for (const [, s] of used) {
-      nv += s.count;
-      ni += s.idx.length;
+  /**
+   * One geometry per material channel (one material per mesh keeps exports
+   * clean in every engine). scale takes positions from reference space to
+   * character size.
+   */
+  build(scale: number, uvRepeat?: (channel: string) => number): { channel: string; geometry: BufferGeometry }[] {
+    const out: { channel: string; geometry: BufferGeometry }[] = [];
+    for (const [channel, s] of this.sinks) {
+      if (!s.idx.length) continue;
+      const nv = s.count;
+      const pos = new Float32Array(s.pos.length);
+      for (let i = 0; i < pos.length; i++) pos[i] = s.pos[i] * scale;
+      const geometry = new BufferGeometry();
+      geometry.setAttribute('position', new BufferAttribute(pos, 3));
+      geometry.setAttribute('normal', new BufferAttribute(new Float32Array(s.nor), 3));
+      const uv = new Float32Array(s.uv);
+      const rep = s.uniqueUV ? 1 : (uvRepeat?.(channel) ?? 1);
+      if (rep !== 1) for (let i = 0; i < uv.length; i++) uv[i] *= rep;
+      geometry.setAttribute('uv', new BufferAttribute(uv, 2));
+      geometry.setAttribute('skinIndex', new BufferAttribute(new Uint16Array(s.si), 4));
+      geometry.setAttribute('skinWeight', new BufferAttribute(new Float32Array(s.sw), 4));
+      geometry.setIndex(new BufferAttribute(nv > 65535 ? new Uint32Array(s.idx) : new Uint16Array(s.idx), 1));
+      // generous static bounds: the mesh is animated by bones
+      geometry.boundingSphere = new Sphere(new Vector3(0, 1 * scale, 0), 2.5 * scale);
+      out.push({ channel, geometry });
     }
-    const pos = new Float32Array(nv * 3);
-    const nor = new Float32Array(nv * 3);
-    const uv = new Float32Array(nv * 2);
-    const si = new Uint16Array(nv * 4);
-    const sw = new Float32Array(nv * 4);
-    const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
-    const geometry = new BufferGeometry();
-    let vo = 0;
-    let io = 0;
-    const materials: string[] = [];
-    used.forEach(([name, s], gi) => {
-      for (let i = 0; i < s.pos.length; i++) pos[vo * 3 + i] = s.pos[i] * scale;
-      nor.set(s.nor, vo * 3);
-      uv.set(s.uv, vo * 2);
-      si.set(s.si, vo * 4);
-      sw.set(s.sw, vo * 4);
-      for (let i = 0; i < s.idx.length; i++) idx[io + i] = s.idx[i] + vo;
-      geometry.addGroup(io, s.idx.length, gi);
-      materials.push(name);
-      vo += s.count;
-      io += s.idx.length;
-    });
-    geometry.setAttribute('position', new BufferAttribute(pos, 3));
-    geometry.setAttribute('normal', new BufferAttribute(nor, 3));
-    geometry.setAttribute('uv', new BufferAttribute(uv, 2));
-    geometry.setAttribute('skinIndex', new BufferAttribute(si, 4));
-    geometry.setAttribute('skinWeight', new BufferAttribute(sw, 4));
-    geometry.setIndex(new BufferAttribute(idx, 1));
-    // generous static bounds: the mesh is animated by bones
-    geometry.boundingSphere = new Sphere(new Vector3(0, 1 * scale, 0), 2.5 * scale);
-    return { geometry, materials };
+    return out;
   }
 }

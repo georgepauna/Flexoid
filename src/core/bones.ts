@@ -30,7 +30,41 @@ export const BONE_DEFS = [
   ['Cape2', 'Cape1'],
   ['Cape3', 'Cape2'],
   ['Cape4', 'Cape3'],
+  ['LeftThumbProximal', 'LeftHand'],
+  ['LeftThumbIntermediate', 'LeftThumbProximal'],
+  ['LeftThumbDistal', 'LeftThumbIntermediate'],
+  ['LeftIndexProximal', 'LeftHand'],
+  ['LeftIndexIntermediate', 'LeftIndexProximal'],
+  ['LeftIndexDistal', 'LeftIndexIntermediate'],
+  ['LeftMiddleProximal', 'LeftHand'],
+  ['LeftMiddleIntermediate', 'LeftMiddleProximal'],
+  ['LeftMiddleDistal', 'LeftMiddleIntermediate'],
+  ['LeftRingProximal', 'LeftHand'],
+  ['LeftRingIntermediate', 'LeftRingProximal'],
+  ['LeftRingDistal', 'LeftRingIntermediate'],
+  ['LeftLittleProximal', 'LeftHand'],
+  ['LeftLittleIntermediate', 'LeftLittleProximal'],
+  ['LeftLittleDistal', 'LeftLittleIntermediate'],
+  ['RightThumbProximal', 'RightHand'],
+  ['RightThumbIntermediate', 'RightThumbProximal'],
+  ['RightThumbDistal', 'RightThumbIntermediate'],
+  ['RightIndexProximal', 'RightHand'],
+  ['RightIndexIntermediate', 'RightIndexProximal'],
+  ['RightIndexDistal', 'RightIndexIntermediate'],
+  ['RightMiddleProximal', 'RightHand'],
+  ['RightMiddleIntermediate', 'RightMiddleProximal'],
+  ['RightMiddleDistal', 'RightMiddleIntermediate'],
+  ['RightRingProximal', 'RightHand'],
+  ['RightRingIntermediate', 'RightRingProximal'],
+  ['RightRingDistal', 'RightRingIntermediate'],
+  ['RightLittleProximal', 'RightHand'],
+  ['RightLittleIntermediate', 'RightLittleProximal'],
+  ['RightLittleDistal', 'RightLittleIntermediate'],
 ] as const;
+
+export const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'] as const;
+export const PHALANGES = ['Proximal', 'Intermediate', 'Distal'] as const;
+export type FingerName = (typeof FINGERS)[number];
 
 export type BoneName = (typeof BONE_DEFS)[number][0];
 

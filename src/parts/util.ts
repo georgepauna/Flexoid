@@ -1,11 +1,12 @@
 import { Vector3 } from 'three';
-import { BONE_INDEX, Skin } from '../core/bones';
+import { BONE_COUNT, BONE_INDEX, Skin } from '../core/bones';
 import { LoftOpts } from '../core/builder';
-import { DEG, smoothstep, TAU } from '../core/math';
+import { DEG, lerp, smoothstep, TAU } from '../core/math';
+import { loft, sweep } from '../core/builder';
 import { sheet } from '../core/prims';
 import { TubeName } from '../core/rig';
-import { Tube } from '../core/tube';
-import { Ctx } from './types';
+import { makeRing, Ring, Tube } from '../core/tube';
+import { Cover, Ctx } from './types';
 
 /**
  * How far each clothing layer sits from the skin (reference metres). Keeping
@@ -17,7 +18,7 @@ export const LAYER = {
   under: 0.006,
   /** trousers, shorts */
   bottom: 0.011,
-  /** boot shafts and glove cuffs (over trousers and sleeves? no: over skin, under loose sleeves) */
+  /** boot shafts and glove cuffs: over trousers, under shirt sleeves */
   boot: 0.015,
   /** shirts */
   top: 0.017,
@@ -49,6 +50,147 @@ export function near(theta: number, centre: number, width: number): number {
 export const FRONT = 90 * DEG;
 export const BACK = 270 * DEG;
 
+/**
+ * Distance from the skin of whatever top is worn, at the chest and collar.
+ * Neckwear and anything else layered over "the top" should sit outside this.
+ * Tops advertise their layer with the tags 'outer' and 'armor'.
+ */
+export function topLayer(c: Ctx): number {
+  if (!c.worn.top) return 0;
+  if (c.has('top', 'armor')) return LAYER.armor + 0.008;
+  if (c.has('top', 'outer')) return LAYER.outer;
+  return LAYER.top;
+}
+
+/** Like topLayer, but down the centre front, where open jackets show the shirt. */
+export function frontLayer(c: Ctx): number {
+  return c.has('top', 'open') ? LAYER.top : topLayer(c);
+}
+
+/** A private copy of a tube's skin weights at t. */
+export function skinAt(tube: Tube, t: number): Skin {
+  return tube.skin(t, new Float32Array(BONE_COUNT));
+}
+
+// ---- tailoring -----------------------------------------------------------------
+
+type Off = number | ((k: number, theta: number, t: number) => number);
+const tubeOf = (c: Ctx, tube: Tube | TubeName): Tube => (typeof tube === 'string' ? c.t[tube] : tube);
+const extent = (g: Ring, cs: number, sn: number) => g.c.x * cs + g.c.z * sn + Math.hypot((cs >= 0 ? g.r[0] : g.r[1]) * cs, (sn >= 0 ? g.r[2] : g.r[3]) * sn);
+
+/**
+ * Wearing ease: the extra gap that lets cloth hang between two torso heights
+ * (by default hips to chest) instead of shrink-wrapping the waist. Tops that
+ * use the default carry the tag 'ease' so neckwear can lie on top of them.
+ */
+export function torsoEase(c: Ctx, amount = 0.6, t0 = c.t.torso.m('hips'), t1 = c.t.torso.m('chest'), max = 0.024): (theta: number, t: number) => number {
+  const torso = c.t.torso;
+  const a = makeRing();
+  const b = makeRing();
+  const g = makeRing();
+  torso.ring(t0, a);
+  torso.ring(t1, b);
+  return (theta, t) => {
+    if (t <= t0 || t >= t1) return 0;
+    const cs = Math.cos(theta);
+    const sn = Math.sin(theta);
+    torso.ring(t, g);
+    return Math.min(max, amount * Math.max(0, lerp(extent(a, cs, sn), extent(b, cs, sn), (t - t0) / (t1 - t0)) - extent(g, cs, sn)));
+  };
+}
+
+/** The ease of whatever top is worn (zero for fitted tops), for things lying on it. */
+export function topEase(c: Ctx): (theta: number, t: number) => number {
+  let f = _ease.get(c);
+  if (!f) _ease.set(c, (f = c.has('top', 'ease') ? torsoEase(c) : () => 0));
+  return f;
+}
+const _ease = new WeakMap<Ctx, (theta: number, t: number) => number>();
+
+/** A few soft creases across a tube around one spot (elbows, knees): add to a loft offset. */
+export function creases(tube: Tube, at: number, side: number, depth = 0.004, spread = 0.05, pitch = 0.042): (theta: number, t: number) => number {
+  const L = tube.length;
+  return (theta, t) => {
+    const ds = (t - at) * L;
+    if (Math.abs(ds) > spread * 2.4) return 0;
+    return depth * Math.exp(-(ds * ds) / (spread * spread)) * Math.cos((ds / pitch) * TAU + 1.1 * Math.sin(theta * 2)) * (0.25 + 0.75 * near(theta, side, 1.9));
+  };
+}
+/** Row density that is finer near one spot, for lofts that carry creases there. */
+export const finer = (tube: Tube, at: number, base = 24, reach = 0.11) => (t: number) => (Math.abs(t - at) * tube.length < reach ? Math.max(base, 4.2 / (0.042 / tube.length)) : base);
+
+/** A raised seam or placket running along a tube at one angle. */
+export function ridge(c: Ctx, channel: string, tube: Tube | TubeName, from: number, to: number, theta: number, half: number, offset: Off, height = 0.002, rows: number | ((t: number) => number) = 26): void {
+  const off = typeof offset === 'function' ? offset : () => offset as number;
+  // straight to the kernel: a seam needs only three vertices across
+  const dense = typeof rows === 'function' ? (t: number) => rows(t) * c.detail : rows * c.detail;
+  loft(c.m(channel), tubeOf(c, tube), { from, to, rows: dense, cols: 2, theta: [theta - half, theta + half], offset: (k, th, t) => off(k, th, t) + (Math.abs(th - theta) < half * 0.6 ? height : -0.0025) });
+}
+
+/** A patch sewn onto a garment: pockets, flaps, belt loops, elbow patches. */
+export function patch(c: Ctx, channel: string, tube: Tube | TubeName, t0: number, t1: number, th0: number, th1: number, offset: Off, puff = 0.003, steps = 5): void {
+  const off = typeof offset === 'function' ? offset : () => offset as number;
+  c.loft(channel, tube, {
+    from: t0,
+    to: t1,
+    theta: [th0, th1],
+    steps,
+    cols: 6,
+    offset: (k, th, t) => off(k, th, t) - 0.0025 + (puff + 0.0025) * Math.pow(Math.max(0, Math.sin(Math.PI * k) * Math.sin((Math.PI * (th - th0)) / (th1 - th0))), 0.3),
+  });
+}
+
+/** A welt, piping or stitched edge drawn along a path of (t, theta) on a tube. */
+export function piping(c: Ctx, channel: string, tube: Tube | TubeName, path: (f: number) => [number, number], offset: number | ((theta: number, t: number) => number), radius = 0.003, n = 8): void {
+  const tb = tubeOf(c, tube);
+  const pts: Vector3[] = [];
+  const skins: Skin[] = [];
+  for (let i = 0; i <= n; i++) {
+    const [t, th] = path(i / n);
+    tb.surf(t, th, _p, _n);
+    pts.push(_p.clone().addScaledVector(_n, typeof offset === 'function' ? offset(th, t) : offset));
+    skins.push(skinAt(tb, t));
+  }
+  sweep(c.m(channel), pts, radius, (_q, f) => skins[Math.round(f * n)], { caps: true, cols: 5 });
+}
+
+// ---- trousers ----------------------------------------------------------------
+
+/** Pelvis shell from the crotch up to the waistband; returns the waist t. */
+export function seat(c: Ctx, channel: string, offset: number, rise = 0.035): number {
+  const top = c.t.torso.m('belt', rise);
+  c.loft(channel, 'torso', { from: 0, to: top, offset, lipEnd: 0.006, rows: 60 });
+  return top;
+}
+
+/** Both trouser legs from inside the hip down to a point on the leg tube. */
+export function trouserLegs(c: Ctx, channel: string, to: number, offset: number | ((k: number, theta: number, t: number, sgn: number) => number), lip = 0.006, rows: number | ((t: number) => number) = 26): void {
+  c.sides((side, sgn) =>
+    c.loft(channel, c.tube('leg', side), {
+      from: 0,
+      to,
+      offset: typeof offset === 'function' ? (k, th, t) => offset(k, th, t, sgn) : offset,
+      lipEnd: lip,
+      rows,
+    }),
+  );
+}
+
+export const seatCover = (c: Ctx, top: number): Cover => ({ tube: 'torso', from: 0, to: top - 0.012 });
+export const legCover = (to: number): Cover[] => [
+  { tube: 'legL', from: 0, to: to - 0.02 },
+  { tube: 'legR', from: 0, to: to - 0.02 },
+];
+
+/** Slip shorts in the skirt's own cloth, for wearing under skirts, dresses and robes: a stride can never show skin at the hip. */
+export function underBriefs(c: Ctx, channel: string): void {
+  seat(c, channel, LAYER.under, 0);
+  trouserLegs(c, channel, c.t.legL.m('hip', 0.1), LAYER.under, 0.004);
+}
+export const underBriefsCovers = (c: Ctx): Cover[] => [seatCover(c, c.t.torso.m('belt')), ...legCover(c.t.legL.m('hip', 0.1))];
+
+// ---- skirts --------------------------------------------------------------------
+
 export interface SkirtOpts {
   /** Heights (reference metres above the floor) of the waist seam and hem. */
   top: number;
@@ -61,37 +203,61 @@ export interface SkirtOpts {
   pleatDepth?: number;
   /** Open sweep, e.g. coat tails that leave the front open. */
   theta?: [number, number];
-  /** Extra hem length by angle and a 0..1 column position (tattered edges, high-low hems). */
+  /** Extra hem length by angle (tattered edges, high-low hems). */
   hemFn?: (theta: number) => number;
   rows?: number;
   cols?: number;
   /** 0 = follows the legs fully, 1 = hangs from the hips only. */
   stiff?: number;
+  /** Draw only part of the length (0 = waist, 1 = hem): trims and borders in another channel. */
+  range?: [number, number];
+  /** Added to the gap everywhere (a trim drawn just outside its skirt). */
+  extra?: number;
+  /** Fold the hem inward so the cloth looks solid (default 0.008; 0 for none). */
+  lip?: number;
+  /** Extra gap that opens up just below the waist seam (a belted tunic blousing out over trousers). */
+  bloom?: number;
+  /** Room kept around the bare thighs (default: most of `offset`). Garments worn over trousers want about 0.03. */
+  clear?: number;
 }
 
 const _p = new Vector3();
 const _n = new Vector3();
-const _s = new Float32Array(BONE_INDEX.Cape4 + 1);
+const _s = new Float32Array(BONE_COUNT);
+const _ring = makeRing();
 
 /**
  * A skirt hanging from the torso: skirts, dresses, robes, coat tails, tassets.
- * It is weighted to the hips and both legs so it swings with a stride.
+ * It always clears both thighs, whatever the body sliders say, and it is
+ * weighted to the hips and both legs so it swings with a stride.
  */
 export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   const torso = c.t.torso;
+  const leg = c.t.legL;
   const d = c.d;
-  const rows = Math.round((o.rows ?? Math.max(6, (o.top - o.hem) * 28)) * c.detail);
-  const cols = c.n(o.cols ?? 32);
+  const [v0, v1] = o.range ?? [0, 1];
+  const lip = o.range && v1 < 1 ? 0 : (o.lip ?? 0.008);
+  const rows = Math.max(2, Math.round((o.rows ?? Math.max(6, (o.top - o.hem) * 26)) * c.detail * (v1 - v0)));
+  const total = rows + (lip ? 2 : 0);
+  const cols = c.n(o.cols ?? (o.pleats ? o.pleats * 4 : 32));
   const th0 = o.theta ? o.theta[0] : 0;
   const th1 = o.theta ? o.theta[1] : TAU;
   const kneeY = d.hipY - d.legU;
   const stiff = o.stiff ?? 0;
   const widest = torso.m('hips');
+  const hipsY = torso.sOf(widest);
+  const extra = o.extra ?? 0;
+  const clear = o.clear ?? Math.max(0.014, o.offset * 0.7);
+  const bloom = o.bloom ?? 0;
   sheet(
     c.m(channel),
-    rows,
+    total,
     cols,
-    (u, v, out) => {
+    (u, vv, out) => {
+      // the last two rows fold back inside the hem
+      const i = Math.round(vv * total);
+      const inLip = i > rows;
+      const v = v0 + (v1 - v0) * (i <= rows ? i / rows : i === rows + 1 ? 1 : 0.97);
       const theta = th0 + (th1 - th0) * u;
       const hem = o.hem - (o.hemFn ? o.hemFn(theta) : 0);
       const y = o.top + (hem - o.top) * v;
@@ -99,23 +265,41 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
       const t = Math.max(torso.tOf(y), widest);
       torso.surf(t, theta, _p, _n);
       const below = smoothstep(o.top, hem, y);
-      const drop = Math.max(0, torso.sOf(widest) - y);
+      const drop = Math.max(0, hipsY - y);
       const grow = 1 + o.flare * below + drop * 0.12;
-      let gap = o.offset;
+      let gap = o.offset + extra - (inLip ? lip : 0) + bloom * smoothstep(0, 0.07, o.top - y);
       if (o.pleats) gap += (o.pleatDepth ?? 0.012) * below * (0.5 + 0.5 * Math.cos(theta * o.pleats));
-      out.set(_p.x * grow + _n.x * gap, y, _p.z * grow + _n.z * gap);
+      let x = _p.x * grow + _n.x * gap;
+      let z = _p.z * grow + _n.z * gap;
+      // never let a thigh show through: stay outside both legs at this height
+      if (y < d.hipY + 0.04) {
+        const r = Math.hypot(x, z) || 1e-6;
+        const cx = x / r;
+        const cz = z / r;
+        leg.ring(leg.tOf(Math.max(0.02, d.hipY - y)), _ring);
+        const rx = _ring.r[0]; // the outer radius, whichever leg is on this side
+        const rz = cz >= 0 ? _ring.r[2] : _ring.r[3];
+        const fade = smoothstep(d.hipY + 0.04, d.hipY - 0.02, y);
+        const need = (Math.abs(cx) * d.hipX + Math.hypot(rx * cx, rz * cz) + clear) * fade + extra - (inLip ? lip : 0);
+        if (need > r) {
+          x = cx * need;
+          z = cz * need;
+        }
+      }
+      out.set(x, y, z);
     },
     (p) => {
       // hips at the waist; further down each side follows its own leg
-      const leg = smoothstep(d.hipY + 0.03, d.hipY - 0.16, p.y) * (0.92 - 0.6 * stiff);
-      const left = smoothstep(-0.05, 0.05, p.x);
-      const shin = smoothstep(kneeY + 0.04, kneeY - 0.2, p.y) * 0.75;
-      _s.fill(0);
-      _s[BONE_INDEX.Hips] = 1 - leg;
-      _s[BONE_INDEX.LeftUpperLeg] = leg * left * (1 - shin);
-      _s[BONE_INDEX.RightUpperLeg] = leg * (1 - left) * (1 - shin);
-      _s[BONE_INDEX.LeftLowerLeg] = leg * left * shin;
-      _s[BONE_INDEX.RightLowerLeg] = leg * (1 - left) * shin;
+      const w = smoothstep(d.hipY + 0.05, d.hipY - 0.1, p.y) * (0.96 - 0.6 * stiff);
+      const left = smoothstep(-0.13, 0.13, p.x);
+      const shin = smoothstep(kneeY + 0.03, kneeY - 0.16, p.y) * 0.8;
+      // above the hips the cloth moves exactly like the torso under it
+      torso.skin(torso.tOf(p.y), _s);
+      for (let i = 0; i < BONE_COUNT; i++) _s[i] *= 1 - w;
+      _s[BONE_INDEX.LeftUpperLeg] = w * left * (1 - shin);
+      _s[BONE_INDEX.RightUpperLeg] = w * (1 - left) * (1 - shin);
+      _s[BONE_INDEX.LeftLowerLeg] = w * left * shin;
+      _s[BONE_INDEX.RightLowerLeg] = w * (1 - left) * shin;
       return _s as Skin;
     },
     (p) => _n.set(p.x, 0, p.z),

@@ -1,10 +1,10 @@
 // Dev-only contact sheet: renders many characters / poses / angles into one image.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { Flexoid, FlexoidConfig, ClipName } from '../src';
+import { Flexoid, FlexoidConfig, ClipName, PRESETS } from '../src';
 
 interface Cell {
-  config?: FlexoidConfig;
+  config?: FlexoidConfig | string;
   anim?: ClipName;
   time?: number;
   yaw?: number;
@@ -23,6 +23,7 @@ interface Spec {
 }
 
 const spec: Spec = (window as any).__SPEC ?? JSON.parse(decodeURIComponent(location.hash.slice(1)));
+if ((spec as any).real === false) (globalThis as any).__FLEXOID_REAL = false;
 const rows = Math.ceil(spec.cells.length / spec.cols);
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1);
@@ -51,21 +52,23 @@ spec.cells.forEach((cell, i) => {
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
-  const f = new Flexoid(cell.config ?? {});
+  const f = new Flexoid(typeof cell.config === 'string' ? PRESETS[cell.config] : (cell.config ?? {}));
   scene.add(f.object);
   if (cell.anim) {
     f.play(cell.anim, { fade: 0 });
     f.update(cell.time ?? 0);
   }
-  if (cell.wire) f.object.traverse((o: any) => { if (o.isMesh) for (const m of o.material) m.wireframe = true; });
+  if (cell.wire) f.object.traverse((o: any) => { if (o.isMesh) o.material.wireframe = true; });
   const h = f.rig.params.height;
   const cam = new THREE.PerspectiveCamera(30, spec.w / spec.h, 0.05, 50);
   const yaw = ((cell.yaw ?? 20) * Math.PI) / 180;
   const pitch = ((cell.pitch ?? 8) * Math.PI) / 180;
   const dist = (cell.dist ?? 2.4) * h;
   const ty = (cell.y ?? 0.52) * h;
-  cam.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, ty + Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist);
-  cam.lookAt(0, ty, 0);
+  const tx = ((cell as any).x ?? 0) * h;
+  const tz = ((cell as any).z ?? 0) * h;
+  cam.position.set(tx + Math.sin(yaw) * Math.cos(pitch) * dist, ty + Math.sin(pitch) * dist, tz + Math.cos(yaw) * Math.cos(pitch) * dist);
+  cam.lookAt(tx, ty, tz);
   const cx = (i % spec.cols) * spec.w;
   const cy = (rows - 1 - Math.floor(i / spec.cols)) * spec.h;
   renderer.setViewport(cx, cy, spec.w, spec.h);

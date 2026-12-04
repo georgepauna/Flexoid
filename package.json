@@ -1,32 +1,69 @@
 {
   "name": "flexoid",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "version": "0.1.0",
+  "description": "A flexible, customisable, rigged and animated humanoid: procedural body, swappable shaped parts, baked animations and GLB export.",
+  "main": "./dist/flexoid.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "vite",
+    "build": "vite build -c vite.lib.config.ts && tsc -p tsconfig.build.json",
+    "build:demo": "vite build",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run",
+    "export": "tsx scripts/export.ts"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/georgepauna/Flexoid.git"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "keywords": [
+    "three",
+    "threejs",
+    "character",
+    "humanoid",
+    "avatar",
+    "procedural",
+    "gltf",
+    "rig",
+    "animation"
+  ],
   "bugs": {
     "url": "https://github.com/georgepauna/Flexoid/issues"
   },
   "homepage": "https://github.com/georgepauna/Flexoid#readme",
-  "dependencies": {
-    "three": "^0.187.0"
-  },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/three": "^0.187.0",
+    "three": "^0.187.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^5.1.2"
+  },
+  "type": "module",
+  "module": "./dist/flexoid.js",
+  "types": "./dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/flexoid.js"
+    },
+    "./node": {
+      "types": "./dist/types/node.d.ts",
+      "import": "./dist/node.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md"
+  ],
+  "sideEffects": [
+    "./src/parts/*.ts",
+    "./src/node.ts",
+    "./dist/*.js"
+  ],
+  "peerDependencies": {
+    "three": ">=0.170.0"
   }
 }

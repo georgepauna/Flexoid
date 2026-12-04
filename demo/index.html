@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flexoid Workshop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Hanken+Grotesk:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="app">
+  <main id="stage" aria-label="Character preview">
+    <canvas id="view"></canvas>
+    <header class="brand">
+      <h1>Flexoid</h1>
+      <p>Flexible humanoid workshop</p>
+    </header>
+    <dl class="readout" id="readout" aria-live="polite"></dl>
+    <div class="motion" id="motion" role="group" aria-label="Animation"></div>
+  </main>
+  <aside id="panel" aria-label="Customise">
+    <div class="actions">
+      <button type="button" class="btn primary" id="btn-random">Randomise</button>
+      <label class="select"><span class="sr">Preset</span>
+        <select id="preset"></select>
+      </label>
+      <button type="button" class="btn" id="btn-export">Download GLB</button>
+      <button type="button" class="btn" id="btn-json">Config</button>
+    </div>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Sections"></nav>
+    <div class="scroll" id="content"></div>
+  </aside>
+</div>
+<dialog id="json-dialog" aria-labelledby="json-title">
+  <form method="dialog" id="json-form">
+    <h2 id="json-title">Character config</h2>
+    <p>This JSON is the whole character. Pass it to <code>new Flexoid(config)</code>, or paste one here and apply it.</p>
+    <textarea id="json-text" spellcheck="false" aria-label="Config JSON"></textarea>
+    <p class="error" id="json-error" role="alert"></p>
+    <div class="row">
+      <button type="button" class="btn" id="json-copy">Copy</button>
+      <button type="button" class="btn primary" id="json-apply">Apply</button>
+      <button type="submit" class="btn" id="json-close">Close</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>

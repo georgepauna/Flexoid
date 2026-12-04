@@ -1,3 +1,490 @@
-import { registerPart } from './types';
+import { Vector3 } from 'three';
+import { BONE_COUNT, BONE_INDEX, Skin } from '../core/bones';
+import { sweep } from '../core/builder';
+import { angDiff, clamp, DEG, hash, lerp, noise1, smoothstep } from '../core/math';
+import { ball, facing, lathe, sheet, xf } from '../core/prims';
+import { Ctx, registerPart } from './types';
+import { BACK, FRONT, near, topLayer } from './util';
 
-void registerPart;
+const _p = new Vector3();
+const _n = new Vector3();
+const _a = new Vector3();
+const _b = new Vector3();
+const _s = new Float32Array(BONE_COUNT);
+
+/** How far the worn top stands off the torso, so cloaks and packs sit on it, not in it. */
+export function topGap(c: Ctx): number {
+  return c.worn.top ? topLayer(c) : 0.004;
+}
+
+/**
+ * The shoulder joint is a ball that cloth and straps have to stay off however
+ * the arm turns: returns a function that pushes a point out of both.
+ */
+export function shoulderClear(c: Ctx, gap: number): (p: Vector3, extra?: number) => Vector3 {
+  const d = c.d;
+  const arm = c.t.armL;
+  arm.surf(arm.m('shoulder'), 90 * DEG, _p, _n);
+  const ballR = Math.max(0.05, _p.y - d.shoulderY) + gap;
+  return (p, extra = 0) => {
+    const sx = p.x < 0 ? -d.shX : d.shX;
+    const dx = p.x - sx;
+    const dy = p.y - d.shoulderY;
+    const dist = Math.hypot(dx, dy, p.z);
+    const R = ballR + extra;
+    if (dist < R && dist > 1e-5) p.set(sx + (dx * R) / dist, d.shoulderY + (dy * R) / dist, (p.z * R) / dist);
+    return p;
+  };
+}
+
+/**
+ * The line a cloth hangs along behind the body: it touches the shoulder
+ * blades (or the seat, if that sticks out further) and falls straight from
+ * there instead of following the waist in. Returns a depth (positive, behind).
+ */
+export function backLine(c: Ctx): (y: number) => number {
+  const torso = c.t.torso;
+  const d = c.d;
+  const y0 = d.shoulderY + 0.02;
+  const y1 = d.hipY - 0.09;
+  const N = 24;
+  const env: number[] = [];
+  let run = 0;
+  for (let i = 0; i <= N; i++) {
+    const y = lerp(y0, y1, i / N);
+    torso.pos(torso.tOf(y), BACK, _p);
+    // a little extra room for whatever is worn on the seat
+    run = Math.max(run, -_p.z + (y < d.hipY + 0.1 ? 0.008 : 0));
+    env.push(run);
+  }
+  return (y) => {
+    const f = clamp((y0 - y) / (y0 - y1), 0, 1) * N;
+    const i = Math.min(N - 1, Math.floor(f));
+    return lerp(env[i], env[i + 1], f - i);
+  };
+}
+
+/** Blend down the cape chain by height, so the cloth bends as one curve. */
+export function capeSkin(c: Ctx): (y: number) => Skin {
+  const y1 = c.J('Cape1').y;
+  const y2 = c.J('Cape2').y;
+  const y3 = c.J('Cape3').y;
+  const y4 = c.J('Cape4').y;
+  const b = 0.1;
+  return (y) => {
+    const w1 = smoothstep(y1 + 0.02, y1 - 0.1, y);
+    const w2 = smoothstep(y2 + b, y2 - b, y);
+    const w3 = smoothstep(y3 + b, y3 - b, y);
+    const w4 = smoothstep(y4 + b, y4 - b, y);
+    _s.fill(0);
+    _s[BONE_INDEX.Chest] = 1 - w1;
+    _s[BONE_INDEX.Cape1] = w1 * (1 - w2);
+    _s[BONE_INDEX.Cape2] = w1 * w2 * (1 - w3);
+    _s[BONE_INDEX.Cape3] = w1 * w2 * w3 * (1 - w4);
+    _s[BONE_INDEX.Cape4] = w1 * w2 * w3 * w4;
+    return _s;
+  };
+}
+
+interface CloakSpec {
+  /** Height of the hem above the floor. */
+  hemY: number;
+  /** Half-width at the hem (the top follows the shoulders). */
+  hemW: number;
+  folds: number;
+  foldDepth: number;
+  /** How much the cloth leans away from the body per metre of drop. */
+  lean: number;
+  /** Per-column length factor (1 = full length): ragged or scalloped hems. */
+  hemFn?: (a: number) => number;
+  cols?: number;
+  /** Skip the shoulder yoke (a cowl or collar takes its place). */
+  noYoke?: boolean;
+  /** Extra stand-off, for a second layer over another cloak. */
+  over?: number;
+}
+
+interface Cloak {
+  /** Point on the cloth: a = -1 (right edge) … +1 (left edge), v = 0 (yoke) … 1 (hem). */
+  point(a: number, v: number, inset: number, out: Vector3): Vector3;
+  /** Point on the shoulder yoke, `extra` metres above it. */
+  yoke(t: number, theta: number, extra: number, out: Vector3): Vector3;
+  /** Lower edge of the yoke around the body. */
+  edge(theta: number): number;
+  /** Keep a point off the shoulder joints. */
+  clear(p: Vector3, extra?: number): Vector3;
+  gap: number;
+}
+
+/**
+ * A cape: a yoke that sits on the shoulders around the neck, and a lined
+ * sheet that hangs from its back edge down the cape bones.
+ */
+function cloak(c: Ctx, main: string, lining: string, s: CloakSpec): Cloak {
+  const torso = c.t.torso;
+  const d = c.d;
+  const gap = topGap(c) + 0.011 + (s.over ?? 0);
+  const back = backLine(c);
+  const skinOf = capeSkin(c);
+
+  const clear = shoulderClear(c, gap);
+  const yoke = (t: number, theta: number, extra: number, out: Vector3): Vector3 => {
+    torso.surf(t, theta, out, _n);
+    return clear(out.addScaledVector(_n, gap + extra), extra);
+  };
+  // the yoke reaches lower on the chest and the back than over the shoulders
+  const edge = (theta: number): number => {
+    const side = Math.abs(Math.cos(theta));
+    const front = near(theta, FRONT, 0.9);
+    return torso.tOf(d.shoulderY + 0.014 + 0.034 * smoothstep(0.35, 1, side) - 0.024 * front);
+  };
+  const tNeck = torso.m('neckBase', 0.012);
+  if (!s.noYoke) {
+    c.loft(main, 'torso', {
+      from: edge,
+      to: tNeck,
+      steps: 6,
+      cols: 30,
+      lipStart: 0.007,
+      lipEnd: 0.006,
+      warp: (p, k, th, t) => {
+        // lies flat on the shoulders, stands a little off the neck
+        yoke(t, th, -0.004 * k, p);
+      },
+    });
+  }
+
+  // depth of the clothed back at one spot, so the cloth lies on the shoulder blades
+  const bodyZ = (x: number, y: number): number => {
+    const t = torso.tOf(y);
+    const ax = Math.abs(x);
+    let lo = 0;
+    let hi = Math.PI / 2;
+    for (let i = 0; i < 9; i++) {
+      const mid = (lo + hi) / 2;
+      torso.surf(t, BACK + mid, _b, _n);
+      if (_b.x + _n.x * gap < ax) lo = mid;
+      else hi = mid;
+    }
+    torso.surf(t, BACK + (lo + hi) / 2, _b, _n);
+    return _b.z + _n.z * gap;
+  };
+  // a skirt or coat tail underneath pushes the cloth out
+  const flare = c.has('top', 'skirted') || /skirt/.test(c.worn.bottom?.id ?? '') ? 0.1 : 0;
+  const phi = 74 * DEG;
+  const top = (a: number, out: Vector3) => yoke(edge(BACK + a * phi), BACK + a * phi, 0.001, out);
+  const topW = top(1, _a).x;
+  const hemW = Math.max(s.hemW, topW + 0.02);
+  const yMid = top(0, _a).y;
+  const lenFull = yMid - s.hemY;
+  const point = (a: number, v: number, inset: number, out: Vector3): Vector3 => {
+    top(a, _a);
+    const len = (_a.y - s.hemY) * (s.hemFn ? s.hemFn(a) : 1);
+    const drop = len * v;
+    const y = _a.y - drop;
+    const f = clamp(drop / lenFull, 0, 1);
+    // gathered at the yoke, the folds open out and deepen towards the hem
+    const ph = a * Math.PI * s.folds + 0.5 * Math.sin(a * 5.3 + 1.1);
+    const fold = s.foldDepth * (0.22 + 0.78 * smoothstep(0.0, 0.7, f));
+    const wave = 0.5 - 0.5 * Math.cos(ph);
+    const w = lerp(topW, hemW, Math.pow(f, 1.35));
+    const xh = w * (a - (0.05 / s.folds) * Math.sin(ph) * (0.3 + 0.7 * f));
+    const zh = -(back(y) + gap) - s.lean * drop - fold * wave - 0.012 * f * (1 - a * a) - flare * Math.max(0, d.hipY + 0.12 - y);
+    // off the yoke the cloth turns from lying on the shoulders to hanging
+    const k = smoothstep(0, 0.14, drop);
+    const x = lerp(_a.x, xh, k);
+    const z = lerp(_a.z, zh, k);
+    out.set(x, y, Math.min(z, y > d.chestY ? bodyZ(x, y) - 0.0005 : 0) + inset);
+    if (drop < 0.3) clear(out, inset ? -inset : 0);
+    return out;
+  };
+  const cols = c.n(s.cols ?? 26);
+  const rows = Math.max(6, Math.round(lenFull * 21 * c.detail));
+  const thick = 0.007;
+  const bySkin = (p: Vector3) => skinOf(p.y);
+  // outer face; its border column / row turns in to meet the lining
+  sheet(
+    c.m(main),
+    rows + 1,
+    cols + 2,
+    (u, v, out) => {
+      const j = Math.round(u * (cols + 2));
+      const i = Math.round(v * (rows + 1));
+      const lip = j === 0 || j === cols + 2 || i === rows + 1;
+      const a = clamp((j - 1) / cols, 0, 1) * 2 - 1;
+      point(a, Math.min(1, i / rows), lip ? thick : 0, out);
+    },
+    bySkin,
+    new Vector3(0, 0, -1),
+  );
+  sheet(c.m(lining), Math.max(4, Math.round(rows * 0.5)), cols, (u, v, out) => point(u * 2 - 1, v, thick, out), bySkin, new Vector3(0, 0, 1));
+  return { point, yoke, edge, clear, gap };
+}
+
+/** Brooch at the throat: a domed disc with a raised rim. */
+function clasp(c: Ctx, channel: string, k: Cloak, r = 0.017, theta = FRONT): void {
+  const t = c.t.torso;
+  k.yoke(k.edge(theta) + 0.012 / t.length, theta, 0.004, _p);
+  t.surf(k.edge(theta), theta, _a, _n);
+  const m = facing(_p.clone(), _n, 1);
+  lathe(c.m(channel), [[0, 0], [r, 0], [r, 0.005], [r * 0.82, 0.006], [r * 0.78, 0.0035], [r * 0.5, 0.006], [0, 0.007]].map(([x, y]) => [x, y] as [number, number]), m.multiply(xf([0, 0, 0], [90 * DEG, 0, 0])), c.rigid('Chest'), { cols: 14 });
+}
+
+const calfHem = (c: Ctx) => c.d.ankleY + c.d.legL * 0.5;
+
+// ---------------------------------------------------------------------------
+
+registerPart({
+  id: 'classic',
+  slot: 'cape',
+  label: 'Classic cape',
+  channels: { main: { label: 'Cloth', color: '#a3282e' }, lining: { label: 'Lining', color: '#e9c46a' }, clasp: { label: 'Clasp', color: '#d9b45a', kind: 'metal' } },
+  build(c) {
+    const k = cloak(c, 'main', 'lining', { hemY: calfHem(c), hemW: 0.27, folds: 3, foldDepth: 0.03, lean: 0.02 });
+    clasp(c, 'clasp', k);
+  },
+});
+
+registerPart({
+  id: 'capelet',
+  slot: 'cape',
+  label: 'Capelet',
+  channels: { main: { label: 'Cloth', color: '#2f5d50' }, lining: { label: 'Lining', color: '#d8cfa8' }, clasp: { label: 'Toggles', color: '#c9b37a', kind: 'metal' } },
+  build(c) {
+    const d = c.d;
+    const t = c.t.torso;
+    const k = cloak(c, 'main', 'lining', { hemY: d.chestY - 0.02, hemW: 0.2, folds: 2, foldDepth: 0.014, lean: 0.07, hemFn: (a) => 1 - 0.1 * a * a });
+    // a tall stand-up collar, open at the throat
+    const open = 34 * DEG;
+    const stand = (kk: number) => k.gap - 0.008 + 0.026 * kk * kk;
+    c.loft('main', 'torso', {
+      from: t.m('neckBase', 0.004),
+      to: t.m('neckMid', 0.02),
+      theta: [FRONT + open, FRONT + 360 * DEG - open],
+      steps: 6,
+      cols: 26,
+      offset: stand,
+      lipEnd: 0.007,
+    });
+    c.loft('lining', 'torso', {
+      from: t.m('neckBase', 0.012),
+      to: t.m('neckMid', 0.018),
+      theta: [FRONT + open + 0.03, FRONT + 360 * DEG - open - 0.03],
+      steps: 5,
+      cols: 26,
+      offset: (kk) => stand(lerp(0.15, 1, kk)) - 0.005,
+      flip: true,
+    });
+    // two toggles and a cord across the throat
+    for (const sgn of [1, -1]) clasp(c, 'clasp', k, 0.011, FRONT - sgn * 0.42);
+    const pts: Vector3[] = [];
+    for (let i = 0; i <= 8; i++) {
+      const th = FRONT + (i / 8 - 0.5) * 0.84;
+      const sag = 0.02 * Math.sin((i / 8) * Math.PI);
+      pts.push(k.yoke(k.edge(th) + (0.012 - sag) / t.length, th, 0.006, new Vector3()));
+    }
+    sweep(c.m('clasp'), pts, 0.003, c.rigid('Chest'), { cols: 5 });
+  },
+});
+
+registerPart({
+  id: 'tattered',
+  slot: 'cape',
+  label: 'Tattered cloak',
+  channels: { main: { label: 'Cloth', color: '#4b4a44' }, lining: { label: 'Inside', color: '#33322e' }, clasp: { label: 'Cord', color: '#8a7a5c', kind: 'leather' } },
+  build(c) {
+    const d = c.d;
+    // long rags of uneven length, torn into points with deep notches between them
+    const rag = (a: number) => {
+      const x = (a + 1) * 3.5 + 0.3 * Math.sin(a * 9);
+      const i = Math.floor(x);
+      const f = x - i;
+      const tooth = 1 - Math.abs(f - 0.5) * 2;
+      return 1 - 0.04 - 0.16 * hash(i + 7) - 0.14 * (1 - Math.pow(tooth, 0.5)) - 0.02 * noise1(a * 23);
+    };
+    const k = cloak(c, 'main', 'lining', { hemY: d.ankleY + 0.07, hemW: 0.29, folds: 4, foldDepth: 0.03, lean: 0.02, hemFn: rag, cols: 30 });
+    // a short second layer over the shoulders, just as torn
+    const rag2 = (a: number) => {
+      const x = (a + 1) * 2.5 + 0.4 * Math.sin(a * 7 + 2);
+      const f = x - Math.floor(x);
+      return 1 - 0.2 * hash(Math.floor(x) + 31) - 0.22 * Math.pow(Math.abs(f - 0.5) * 2, 2) - 0.03 * noise1(a * 19);
+    };
+    cloak(c, 'main', 'lining', { hemY: d.chestY + 0.03, hemW: 0.15, folds: 3, foldDepth: 0.006, lean: 0.03, hemFn: rag2, cols: 18, noYoke: true, over: 0.02 });
+    // knotted cord at the throat with two hanging ends
+    clasp(c, 'clasp', k, 0.009);
+    const t = c.t.torso;
+    for (const sgn of [1, -1]) {
+      const pts: Vector3[] = [];
+      for (let i = 0; i <= 5; i++) {
+        const th = FRONT - sgn * (0.03 + i * 0.012);
+        t.surf(k.edge(FRONT) - (i * (sgn > 0 ? 0.02 : 0.015)) / t.length, th, _p, _n);
+        pts.push(_p.clone().addScaledVector(_n, k.gap + 0.004 - Math.min(0.006, i * 0.002)));
+      }
+      sweep(c.m('clasp'), pts, 0.0035, c.rigid('Chest'), { caps: true, cols: 5 });
+    }
+  },
+});
+
+registerPart({
+  id: 'royal',
+  slot: 'cape',
+  label: 'Royal mantle',
+  channels: {
+    main: { label: 'Velvet', color: '#7a1f3d' },
+    lining: { label: 'Lining', color: '#efe6d2' },
+    fur: { label: 'Ermine', color: '#f6f1e6', kind: 'fur' },
+    spots: { label: 'Ermine tails', color: '#2a2422', kind: 'fur' },
+    clasp: { label: 'Chain', color: '#e0b84a', kind: 'metal' },
+  },
+  build(c) {
+    const t = c.t.torso;
+    const k = cloak(c, 'main', 'lining', { hemY: 0.03, hemW: 0.37, folds: 4, foldDepth: 0.034, lean: 0.05, cols: 27, noYoke: true });
+    const skinOf = capeSkin(c);
+    // ermine trim down both edges and along the hem
+    const edge: Vector3[] = [];
+    for (let i = 0; i <= 9; i++) edge.push(k.point(1, 0.16 + (i / 9) * 0.84, 0.003, new Vector3()));
+    for (let i = 1; i <= 19; i++) edge.push(k.point(1 - (i / 20) * 2, 1, 0.003, new Vector3()));
+    for (let i = 0; i <= 9; i++) edge.push(k.point(-1, 1 - (i / 9) * 0.84, 0.003, new Vector3()));
+    sweep(c.m('fur'), edge, (f) => 0.021 * (0.35 + 0.65 * smoothstep(0, 0.12, Math.min(f, 1 - f))), (p) => skinOf(p.y), { caps: true, cols: 7 });
+    // deep ermine collar over the shoulders, with its black tails
+    const pile = (th: number, kk: number) => 0.02 + 0.006 * noise1(th * 7 + kk * 4);
+    c.loft('fur', 'torso', {
+      from: (th) => k.edge(th) - 0.018 / t.length,
+      to: t.m('neckBase', 0.016),
+      steps: 6,
+      cols: 24,
+      warp: (p, kk, th, tt) => {
+        k.yoke(tt, th, pile(th, kk) * Math.sqrt(Math.max(0, Math.sin(Math.PI * kk))) - 0.004, p);
+      },
+    });
+    for (let i = 0; i < 11; i++) {
+      const th = (i / 11) * 360 * DEG + 0.28;
+      const tt = lerp(k.edge(th), t.m('neckBase'), 0.3 + 0.25 * (i % 2));
+      k.yoke(tt, th, 0.018, _p);
+      t.surf(tt, th, _a, _n);
+      ball(c.m('spots'), facing(_p.clone(), _n, [0.0055, 0.012, 0.006]), c.rigid('Chest'), { rows: 4, cols: 6 });
+    }
+    // chain of office across the chest, with a pendant
+    const pts: Vector3[] = [];
+    for (let i = 0; i <= 12; i++) {
+      const u = i / 12 - 0.5;
+      const th = FRONT + u * 1.7;
+      t.surf(k.edge(th) - (0.02 + 0.06 * (1 - 4 * u * u)) / t.length, th, _p, _n);
+      pts.push(_p.clone().addScaledVector(_n, k.gap + 0.002));
+    }
+    sweep(c.m('clasp'), pts, 0.0055, c.rigid('Chest'), { cols: 6 });
+    t.surf(k.edge(FRONT) - 0.092 / t.length, FRONT, _p, _n);
+    lathe(c.m('clasp'), [[0, 0], [0.024, 0], [0.024, 0.004], [0.021, 0.006], [0.019, 0.003], [0.012, 0.007], [0, 0.008]], facing(_p.clone().addScaledVector(_n, k.gap), _n, 1).multiply(xf([0, 0, 0], [90 * DEG, 0, 0])), c.rigid('Chest'), { cols: 14 });
+  },
+});
+
+registerPart({
+  id: 'hooded',
+  slot: 'cape',
+  label: 'Hooded cloak',
+  tags: ['hood-up'],
+  channels: { main: { label: 'Cloth', color: '#3c4a3a' }, lining: { label: 'Lining', color: '#262b25' }, clasp: { label: 'Clasp', color: '#b9a27a', kind: 'metal' } },
+  build(c) {
+    const d = c.d;
+    const t = c.t.torso;
+    const head = c.t.head;
+    const k = cloak(c, 'main', 'lining', { hemY: d.ankleY + 0.1, hemW: 0.31, folds: 3, foldDepth: 0.03, lean: 0.02, cols: 23 });
+    // cowl: a soft roll of cloth around the neck
+    c.loft('main', 'torso', {
+      from: t.m('neckBase', -0.012),
+      to: t.m('neckMid', 0.012),
+      steps: 7,
+      cols: 26,
+      offset: (kk) => k.gap - 0.01 + 0.022 * Math.sqrt(Math.max(0, Math.sin(Math.PI * Math.min(1, kk * 1.1)))),
+    });
+    clasp(c, 'clasp', k, 0.016);
+
+    // hood: cloth draped from the crown to the shoulders, open in an arch around the face
+    const hs = d.hs / 1.14;
+    const off = 0.034 * Math.max(1, hs);
+    const tE = head.m('ears');
+    const tBrow = head.m('hairline', -0.005);
+    const open = 62 * DEG;
+    const hE = 0.42; // share of the sheet below the ears
+    const tS = t.m('collar', 0.006);
+    const headSkin = new Float32Array(BONE_COUNT);
+    const yLow = d.shoulderY + 0.04;
+    head.pos(tE, 0, _p);
+    const yEar = _p.y;
+    const skinAt = (p: Vector3): Skin => {
+      const w = smoothstep(yLow, yEar, p.y);
+      headSkin.fill(0);
+      headSkin[BONE_INDEX.Chest] = (1 - w) * (1 - w);
+      headSkin[BONE_INDEX.Neck] = 2 * w * (1 - w);
+      headSkin[BONE_INDEX.Head] = w * w;
+      return headSkin;
+    };
+    const surface = (th: number, h: number, inset: number, out: Vector3): Vector3 => {
+      const backness = near(th, BACK, 1.4);
+      if (h >= hE) {
+        const tt = lerp(tE, 1, (h - hE) / (1 - hE));
+        head.surf(tt, th, out, _n);
+        out.addScaledVector(_n, off - inset + 0.012 * hs * backness * smoothstep(tE, 0.9, tt));
+        // slack cloth gathers into a soft point behind the crown
+        const up = smoothstep(tE, 0.97, tt);
+        out.z -= 0.045 * hs * backness * up * up;
+        out.y -= 0.01 * hs * backness * smoothstep(0.8, 1, tt);
+      } else {
+        const sK = h / hE;
+        k.yoke(tS, th, 0.008 - inset, _a);
+        head.surf(tE, th, _b, _n);
+        _b.addScaledVector(_n, off - inset);
+        // falls from the head and spreads onto the shoulders
+        const e = 1 - Math.pow(1 - sK, 1.7);
+        out.set(lerp(_a.x, _b.x, e), lerp(_a.y, _b.y, sK), lerp(_a.z, _b.z, e));
+      }
+      // the rim of the opening stands forward to shade the face
+      const dth = Math.abs(angDiff(th, FRONT));
+      const rimK = smoothstep(open + 0.9, open, dth) * smoothstep(0.0, 0.5, h);
+      out.z += 0.03 * hs * rimK;
+      return out;
+    };
+    // lower edge of the sheet per column: the arch of the face opening
+    const hTop = hE + (1 - hE) * ((tBrow - tE) / (1 - tE));
+    const arch = (th: number): number => {
+      const dth = Math.abs(angDiff(th, FRONT));
+      if (dth >= open) return 0;
+      return hTop * Math.pow(1 - Math.pow(dth / open, 2.6), 1 / 2.6);
+    };
+    // columns crowd towards the sides of the opening, where the arch is steep
+    const nW = 10;
+    const nB = c.n(16);
+    const cols = nW + nB;
+    const thetaOf = (u: number): number => {
+      const j = u * cols;
+      if (j <= nW) return FRONT + open * Math.sin((Math.PI / 2) * ((j / nW) * 2 - 1));
+      return FRONT + open + ((j - nW) / nB) * (360 * DEG - 2 * open);
+    };
+    const centre = new Vector3(0, d.headY + 0.08, d.headZ);
+    const rows = 11;
+    const grid = (channel: string, inset: number, rws: number, inward: boolean) =>
+      sheet(
+        c.m(channel),
+        rws,
+        cols,
+        (u, v, out) => {
+          const th = thetaOf(u);
+          const h0 = arch(th);
+          surface(th, lerp(h0, 1, v), inset, out);
+        },
+        skinAt,
+        (p) => (inward ? _n.set(centre.x - p.x, (centre.y - p.y) * 0.3, centre.z - p.z) : _n.set(p.x - centre.x, (p.y - centre.y) * 0.3, p.z - centre.z)),
+        true,
+      );
+    grid('main', 0, rows, false);
+    grid('lining', 0.006, 7, true);
+    // rolled hem around the face
+    const rim: Vector3[] = [];
+    const N = 22;
+    for (let i = 0; i <= N; i++) {
+      const th = FRONT + open * Math.sin((Math.PI / 2) * ((i / N) * 2 - 1)) * 0.999;
+      rim.push(surface(th, arch(th), 0.003, new Vector3()));
+    }
+    sweep(c.m('main'), rim, 0.0075, (p) => skinAt(p), { caps: true, cols: 6 });
+  },
+});

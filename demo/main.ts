@@ -1,0 +1,606 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { strToU8, zipSync } from 'three/examples/jsm/libs/fflate.module.js';
+import {
+  BODY_PARAMS,
+  BodyParams,
+  ClipName,
+  CLIP_INFO,
+  DEFAULT_BODY,
+  exportGLB,
+  FACE_OPTIONS,
+  FaceOptions,
+  Flexoid,
+  FlexoidConfig,
+  getPart,
+  HAIR_TONES,
+  listParts,
+  Palette,
+  PRESETS,
+  randomConfig,
+  SKIN_TONES,
+  SLOT_LABELS,
+  SlotId,
+} from '../src';
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { class?: string } = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] => {
+  const e = document.createElement(tag);
+  const { class: cls, ...rest } = props as any;
+  if (cls) e.className = cls;
+  Object.assign(e, rest);
+  e.append(...kids);
+  return e;
+};
+const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const hot = (window as any).claude?.hot;
+const STORE = 'flexoid-workshop';
+
+// ---- saved state -----------------------------------------------------------------
+interface Saved {
+  config?: FlexoidConfig;
+  anim?: ClipName;
+  tab?: string;
+  spin?: boolean;
+}
+function load(): Saved {
+  try {
+    return JSON.parse(localStorage.getItem(STORE) ?? '{}');
+  } catch {
+    return {};
+  }
+}
+
+function start(resumed: Saved): void {
+  const saved: Saved = resumed.config ? resumed : load();
+  const flex = new Flexoid(saved.config ?? PRESETS.Adventurer);
+  let anim: ClipName = saved.anim && CLIP_INFO[saved.anim] ? saved.anim : 'Idle';
+  let tab = saved.tab ?? 'outfit';
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let spin = saved.spin ?? !calm;
+
+  let saveTimer = 0;
+  const persist = () => {
+    clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(STORE, JSON.stringify({ config: flex.toJSON(), anim, tab, spin }));
+      } catch {
+        /* storage is a convenience only */
+      }
+    }, 300);
+  };
+  hot?.snapshot?.(() => ({ config: flex.toJSON(), anim, tab, spin }));
+
+  // ---- stage -------------------------------------------------------------------
+  const stage = $('stage');
+  const canvas = $<HTMLCanvasElement>('view');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.55;
+  const key = new THREE.DirectionalLight(0xffffff, 2.3);
+  key.position.set(2.2, 4.2, 3.4);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, { left: -2.2, right: 2.2, top: 3.2, bottom: -1, near: 0.5, far: 12 });
+  key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.01;
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(0xdfe8ff, 0.9);
+  rim.position.set(-3, 2.5, -3);
+  scene.add(rim);
+
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.enablePan = false;
+  controls.maxPolarAngle = Math.PI * 0.53;
+  controls.autoRotateSpeed = 1.6;
+
+  // turntable with degree ticks, and a height ruler: this is a fitting room
+  const tableTex = new THREE.CanvasTexture(document.createElement('canvas'));
+  tableTex.colorSpace = THREE.SRGBColorSpace;
+  const table = new THREE.Mesh(new THREE.CircleGeometry(1.05, 96), new THREE.MeshStandardMaterial({ map: tableTex, roughness: 1 }));
+  table.rotation.x = -Math.PI / 2;
+  table.receiveShadow = true;
+  const turntable = new THREE.Group();
+  turntable.add(table);
+  scene.add(turntable);
+  const shadowFloor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: 0.16 }));
+  shadowFloor.rotation.x = -Math.PI / 2;
+  shadowFloor.position.y = -0.002;
+  shadowFloor.receiveShadow = true;
+  scene.add(shadowFloor);
+  const rulerTex = new THREE.CanvasTexture(document.createElement('canvas'));
+  rulerTex.colorSpace = THREE.SRGBColorSpace;
+  const RULER_H = 2.6;
+  const ruler = new THREE.Mesh(new THREE.PlaneGeometry(0.34, RULER_H), new THREE.MeshBasicMaterial({ map: rulerTex, transparent: true, toneMapped: false }));
+  ruler.position.set(-1.05, RULER_H / 2, -0.45);
+  scene.add(ruler);
+  const marker = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.012, 0.012), new THREE.MeshBasicMaterial({ color: '#ffc800', toneMapped: false }));
+  marker.position.set(-0.98, 1.75, -0.44);
+  scene.add(marker);
+
+  function paintProps(): void {
+    const ink = css('--ink');
+    const muted = css('--muted');
+    const a = css('--stage-a');
+    // turntable
+    const tc = tableTex.image as HTMLCanvasElement;
+    tc.width = tc.height = 1024;
+    const g = tc.getContext('2d')!;
+    g.fillStyle = css('--stage-b');
+    g.fillRect(0, 0, 1024, 1024);
+    void a;
+    g.translate(512, 512);
+    g.strokeStyle = muted;
+    g.fillStyle = muted;
+    g.lineWidth = 3;
+    g.beginPath();
+    g.arc(0, 0, 500, 0, Math.PI * 2);
+    g.stroke();
+    g.font = '600 22px sans-serif';
+    g.textAlign = 'center';
+    for (let deg = 0; deg < 360; deg += 5) {
+      const long = deg % 45 === 0;
+      g.save();
+      g.rotate((deg * Math.PI) / 180);
+      g.globalAlpha = long ? 0.9 : 0.45;
+      g.lineWidth = long ? 4 : 2;
+      g.beginPath();
+      g.moveTo(0, -500);
+      g.lineTo(0, long ? -462 : -482);
+      g.stroke();
+      if (long) g.fillText(String(deg) + '°', 0, -432);
+      g.restore();
+    }
+    tableTex.needsUpdate = true;
+    // ruler: a tick every 10 cm, a label every 50 cm
+    const rc = rulerTex.image as HTMLCanvasElement;
+    rc.width = 136;
+    rc.height = 1040;
+    const r = rc.getContext('2d')!;
+    r.clearRect(0, 0, rc.width, rc.height);
+    r.strokeStyle = ink;
+    r.fillStyle = ink;
+    r.font = '600 24px sans-serif';
+    r.textBaseline = 'middle';
+    r.lineWidth = 3;
+    r.globalAlpha = 0.75;
+    r.beginPath();
+    r.moveTo(132, 0);
+    r.lineTo(132, 1040);
+    r.stroke();
+    for (let i = 0; i <= 26; i++) {
+      const y = 1040 - (i / 26) * 1040;
+      const big = i % 5 === 0;
+      r.globalAlpha = big ? 0.9 : 0.45;
+      r.lineWidth = big ? 3 : 2;
+      r.beginPath();
+      r.moveTo(132, y);
+      r.lineTo(big ? 84 : 108, y);
+      r.stroke();
+      if (big && i > 0) r.fillText((i / 10).toFixed(1), 22, y);
+    }
+    rulerTex.needsUpdate = true;
+  }
+  paintProps();
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paintProps);
+  new MutationObserver(paintProps).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  turntable.add(flex.object);
+
+  let framedHeight = 0;
+  function frame(force = false): void {
+    const h = flex.rig.params.height;
+    marker.position.y = h;
+    if (!force && Math.abs(h - framedHeight) < 0.02) return;
+    const dir = camera.position.clone().sub(controls.target);
+    if (force) dir.set(0.55, 0.16, 1).normalize();
+    else dir.normalize();
+    const aspect = camera.aspect;
+    const dist = (h * 1.35) / Math.tan((camera.fov * Math.PI) / 360) / (aspect < 0.8 ? aspect * 2.3 : 1.95);
+    controls.target.set(0, h * 0.5, 0);
+    camera.position.copy(controls.target).addScaledVector(dir, dist);
+    controls.minDistance = h * 0.6;
+    controls.maxDistance = h * 6;
+    framedHeight = h;
+  }
+
+  function resize(): void {
+    const w = stage.clientWidth;
+    const h = stage.clientHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / Math.max(1, h);
+    camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(() => {
+    resize();
+    frame(true);
+  }).observe(stage);
+  resize();
+  frame(true);
+
+  // ---- motion ------------------------------------------------------------------
+  const motion = $('motion');
+  function play(name: ClipName): void {
+    anim = name;
+    if (name === 'TPose') flex.stop();
+    else flex.play(name);
+    paintMotion();
+    persist();
+  }
+  flex.mixer.addEventListener('finished', () => {
+    if (!CLIP_INFO[anim].loop) window.setTimeout(() => anim !== 'Idle' && play('Idle'), 350);
+  });
+  function paintMotion(): void {
+    motion.replaceChildren(
+      ...Flexoid.animations.map((n) => el('button', { class: 'chip', type: 'button', ariaPressed: String(n === anim), onclick: () => play(n) }, CLIP_INFO[n].label)),
+      el(
+        'button',
+        {
+          class: 'chip',
+          type: 'button',
+          ariaPressed: String(spin),
+          title: 'Turn the turntable',
+          onclick: () => {
+            spin = !spin;
+            paintMotion();
+            persist();
+          },
+        },
+        'Spin',
+      ),
+    );
+  }
+  play(anim);
+
+  // ---- readout -----------------------------------------------------------------
+  const readout = $('readout');
+  function paintReadout(): void {
+    const s = flex.stats();
+    const heads = flex.rig.params.height / (flex.rig.dims.hh * flex.rig.K);
+    const rows: [string, string][] = [
+      ['Height', flex.rig.params.height.toFixed(2) + ' m'],
+      ['Proportion', heads.toFixed(1) + ' heads'],
+      ['Triangles', Math.round(s.triangles).toLocaleString('en')],
+      ['Rig', `${flex.skeleton.bones.length} bones`],
+    ];
+    readout.replaceChildren(...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]));
+  }
+
+  const changed = () => {
+    frame();
+    paintReadout();
+    persist();
+  };
+
+  // ---- panel -------------------------------------------------------------------
+  const content = $('content');
+  const TABS: { id: string; label: string; build: () => Node[] }[] = [
+    { id: 'body', label: 'Body', build: bodyTab },
+    { id: 'head', label: 'Head', build: headTab },
+    { id: 'outfit', label: 'Outfit', build: () => (['top', 'bottom', 'boots', 'gloves'] as SlotId[]).map(slotCard) },
+    { id: 'gear', label: 'Gear', build: () => (['hat', 'glasses', 'cape', 'neck', 'back'] as SlotId[]).map(slotCard) },
+  ];
+  if (!TABS.some((t) => t.id === tab)) tab = 'outfit';
+  function paintTabs(): void {
+    $('tabs').replaceChildren(
+      ...TABS.map((t) =>
+        el(
+          'button',
+          {
+            type: 'button',
+            role: 'tab',
+            id: 'tab-' + t.id,
+            ariaSelected: String(t.id === tab),
+            onclick: () => {
+              tab = t.id;
+              paintTabs();
+              paintPanel(true);
+              persist();
+            },
+          },
+          t.label,
+        ),
+      ),
+    );
+  }
+  function paintPanel(resetScroll = false): void {
+    const top = resetScroll ? 0 : content.scrollTop;
+    content.replaceChildren(...TABS.find((t) => t.id === tab)!.build());
+    content.scrollTop = top;
+  }
+
+  function card(title: string, current: string, ...kids: Node[]): HTMLElement {
+    return el('section', { class: 'card' }, el('header', {}, el('h2', {}, title), el('span', { class: 'current' }, current)), ...kids);
+  }
+
+  function colorInput(id: string, value: string, oninput: (v: string) => void): HTMLInputElement {
+    const i = el('input', { type: 'color', id, value: /^#[0-9a-f]{6}$/i.test(value) ? value : '#888888' });
+    i.setAttribute('aria-label', 'Custom colour');
+    i.oninput = () => oninput(i.value);
+    i.onchange = () => persist();
+    return i;
+  }
+
+  function resolved(spec: string): string {
+    if (!spec.startsWith('@')) return spec;
+    const p = flex.getPalette();
+    const k = spec.slice(1) as keyof Palette;
+    return p[k] ?? p.hair;
+  }
+
+  function slotCard(slot: SlotId): HTMLElement {
+    const sel = flex.getPart(slot);
+    const def = sel ? getPart(slot, sel.id) : undefined;
+    const choose = (id: string | null) => {
+      flex.setPart(slot, id);
+      paintPanel();
+      changed();
+    };
+    const chips = el(
+      'div',
+      { class: 'chips' },
+      el('button', { class: 'chip', type: 'button', ariaPressed: String(!sel), onclick: () => choose(null) }, 'None'),
+      ...listParts(slot).map((p) => el('button', { class: 'chip', type: 'button', ariaPressed: String(sel?.id === p.id), onclick: () => choose(p.id) }, p.label)),
+    );
+    const kids: Node[] = [chips];
+    if (sel && def) {
+      const rows = Object.entries(def.channels).map(([ch, cd]) => {
+        const over = sel.colors?.[ch];
+        const input = colorInput(`c-${slot}-${ch}`, over ?? resolved(cd.color), (v) => flex.setPartColor(slot, ch, v));
+        input.onchange = () => {
+          paintPanel();
+          persist();
+        };
+        const reset = over
+          ? el(
+              'button',
+              {
+                class: 'linkish',
+                type: 'button',
+                onclick: () => {
+                  const colors = { ...flex.getPart(slot)!.colors };
+                  delete colors[ch];
+                  flex.setPart(slot, { id: sel.id, colors });
+                  paintPanel();
+                  persist();
+                },
+              },
+              'reset',
+            )
+          : el('span', {});
+        return el('div', { class: 'color-row' }, el('span', {}, cd.label), el('div', { class: 'swatches' }, input, reset));
+      });
+      kids.push(el('div', { class: 'colors' }, ...rows));
+    }
+    return card(SLOT_LABELS[slot], def?.label ?? 'None', ...kids);
+  }
+
+  function paletteRow(label: string, keyName: keyof Palette, tones: string[]): HTMLElement {
+    const current = (flex.getPalette()[keyName] ?? flex.getPalette().hair).toLowerCase();
+    const set = (v: string, repaint: boolean) => {
+      flex.setColor(keyName, v);
+      if (repaint) paintPanel();
+      persist();
+    };
+    const input = colorInput('pal-' + keyName, current, (v) => set(v, false));
+    input.onchange = () => paintPanel();
+    return el(
+      'div',
+      { class: 'color-row' },
+      el('span', {}, label),
+      el(
+        'div',
+        { class: 'swatches' },
+        ...tones.map((t) => {
+          const b = el('button', { class: 'swatch', type: 'button', title: t, ariaPressed: String(t.toLowerCase() === current), onclick: () => set(t, true) });
+          b.style.setProperty('--c', t);
+          b.setAttribute('aria-label', `${label} ${t}`);
+          return b;
+        }),
+        input,
+      ),
+    );
+  }
+
+  let pendingBody: Partial<BodyParams> | null = null;
+  function slider(spec: (typeof BODY_PARAMS)[number]): HTMLElement {
+    const id = 'p-' + spec.key;
+    const value = flex.getBody()[spec.key];
+    const out = el('output', { htmlFor: id as any }, value.toFixed(2));
+    const input = el('input', { type: 'range', id, min: String(spec.min), max: String(spec.max), step: '0.01', value: String(value) });
+    input.oninput = () => {
+      out.textContent = Number(input.value).toFixed(2);
+      // rebuild at most once per frame while dragging
+      if (!pendingBody) {
+        pendingBody = {};
+        requestAnimationFrame(() => {
+          flex.setBody(pendingBody!);
+          pendingBody = null;
+          changed();
+        });
+      }
+      pendingBody[spec.key] = Number(input.value);
+    };
+    return el('div', { class: 'slider' }, el('label', { htmlFor: id }, spec.label), input, out);
+  }
+  const sliders = (group: string) => BODY_PARAMS.filter((p) => p.group === group).map(slider);
+  const resetLink = (group?: string) =>
+    el(
+      'button',
+      {
+        class: 'linkish',
+        type: 'button',
+        onclick: () => {
+          const keys = BODY_PARAMS.filter((p) => !group || p.group === group).map((p) => p.key);
+          flex.setBody(Object.fromEntries(keys.map((k) => [k, DEFAULT_BODY[k]])));
+          paintPanel();
+          changed();
+        },
+      },
+      'reset',
+    );
+
+  function bodyTab(): Node[] {
+    return [
+      card('Skin', '', el('div', { class: 'colors' }, paletteRow('Tone', 'skin', SKIN_TONES))),
+      el('section', { class: 'card' }, el('header', {}, el('h2', {}, 'Build'), resetLink('Build')), ...sliders('Build')),
+      el('section', { class: 'card' }, el('header', {}, el('h2', {}, 'Proportions'), resetLink('Proportions')), ...sliders('Proportions')),
+    ];
+  }
+
+  function headTab(): Node[] {
+    const face = flex.getFace();
+    const option = <K extends keyof FaceOptions>(k: K, label: string) =>
+      el(
+        'div',
+        { class: 'color-row' },
+        el('span', {}, label),
+        el(
+          'div',
+          { class: 'chips' },
+          ...FACE_OPTIONS[k].map((v) =>
+            el(
+              'button',
+              {
+                class: 'chip',
+                type: 'button',
+                ariaPressed: String(face[k] === v),
+                onclick: () => {
+                  flex.setFace({ [k]: v } as Partial<FaceOptions>);
+                  paintPanel();
+                  changed();
+                },
+              },
+              v,
+            ),
+          ),
+        ),
+      );
+    return [
+      card(
+        'Face',
+        '',
+        el('div', { class: 'colors' }, option('eyes', 'Eyes'), option('brows', 'Brows'), option('mouth', 'Mouth'), paletteRow('Eye colour', 'eyes', ['#3d6b8c', '#4d7a4a', '#6b4a2e', '#3a2618', '#7d8a94', '#7d4fc0', '#b83a2a'])),
+      ),
+      el('section', { class: 'card' }, el('header', {}, el('h2', {}, 'Features'), resetLink('Face')), ...sliders('Face')),
+      card('Hair colour', '', el('div', { class: 'colors' }, paletteRow('Tone', 'hair', HAIR_TONES))),
+      slotCard('hair'),
+      slotCard('beard'),
+    ];
+  }
+
+  // ---- actions -----------------------------------------------------------------
+  const toastEl = $('toast');
+  let toastTimer = 0;
+  function toast(msg: string): void {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), 3200);
+  }
+
+  function apply(config: FlexoidConfig): void {
+    flex.setConfig(config);
+    paintPanel();
+    frame();
+    paintReadout();
+    persist();
+  }
+
+  const preset = $<HTMLSelectElement>('preset');
+  preset.append(el('option', { value: '' }, 'Presets…'), ...Object.keys(PRESETS).map((n) => el('option', { value: n }, n)));
+  preset.onchange = () => {
+    if (preset.value) apply(PRESETS[preset.value]);
+    preset.value = '';
+  };
+  $('btn-random').onclick = () => apply(randomConfig());
+
+  const claude = (window as any).claude;
+  const downloads: Promise<any> = claude?.use ? Promise.resolve(claude.use('downloads')).catch(() => null) : Promise.resolve(null);
+  const exportBtn = $<HTMLButtonElement>('btn-export');
+  exportBtn.onclick = async () => {
+    exportBtn.disabled = true;
+    exportBtn.textContent = 'Exporting…';
+    try {
+      const glb = await exportGLB(flex);
+      const json = JSON.stringify(flex.toJSON(), null, 2);
+      const cap = await downloads;
+      if (cap) {
+        // hosted viewers save a zip: the .glb plus the config that rebuilds it
+        const zip = zipSync({ 'flexoid-character.glb': new Uint8Array(glb), 'flexoid-character.json': strToU8(json) }, { level: 0 });
+        await cap.save({ filename: 'flexoid-character.zip', data: zip });
+        toast('Saved flexoid-character.zip (GLB + config).');
+      } else if (claude?.use) {
+        toast('Saving files is not available in this view. Use Config to copy the character instead.');
+      } else {
+        const a = el('a', { href: URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' })), download: 'flexoid-character.glb' });
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        toast(`Exported flexoid-character.glb (${(glb.byteLength / 1024).toFixed(0)} KB, rigged, ${Flexoid.animations.length - 1} animations).`);
+      }
+    } catch (e: any) {
+      toast(e?.code === 'declined' ? 'Download cancelled.' : 'Export failed: ' + (e?.message ?? e));
+    } finally {
+      exportBtn.disabled = false;
+      exportBtn.textContent = 'Download GLB';
+    }
+  };
+
+  const dialog = $<HTMLDialogElement>('json-dialog');
+  const jsonText = $<HTMLTextAreaElement>('json-text');
+  const jsonError = $('json-error');
+  $('btn-json').onclick = () => {
+    jsonText.value = JSON.stringify(flex.toJSON(), null, 2);
+    jsonError.textContent = '';
+    dialog.showModal();
+  };
+  $('json-copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(jsonText.value);
+      toast('Config copied.');
+    } catch {
+      jsonText.select();
+      jsonError.textContent = 'Copying is blocked here. The text is selected: press Ctrl/Cmd+C.';
+    }
+  };
+  $('json-apply').onclick = () => {
+    try {
+      const cfg = JSON.parse(jsonText.value);
+      if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) throw new Error('expected a JSON object');
+      apply(cfg);
+      dialog.close();
+      toast('Config applied.');
+    } catch (e: any) {
+      jsonError.textContent = 'That is not a valid config: ' + e.message + '. Paste the JSON from the Config button.';
+    }
+  };
+
+  paintTabs();
+  paintPanel(true);
+  paintReadout();
+
+  // ---- loop --------------------------------------------------------------------
+  const clock = new THREE.Clock();
+  renderer.setAnimationLoop(() => {
+    const dt = Math.min(clock.getDelta(), 0.1);
+    if (spin) turntable.rotation.y += dt * 0.35;
+    flex.update(dt);
+    controls.update();
+    renderer.render(scene, camera);
+  });
+
+  // dev / test hook
+  (window as any).flexoid = flex;
+}
+
+if (hot?.ready) hot.ready(start);
+else start(hot?.data ?? {});

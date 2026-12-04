@@ -3,21 +3,27 @@ import { sweep } from '../core/builder';
 import { DEG, lerp } from '../core/math';
 import { ball, facing } from '../core/prims';
 import { Cover, Ctx } from '../parts/types';
-import { TubeName } from '../core/rig';
+import { BONE_COUNT, BONE_INDEX, BoneName, FINGERS, FingerName, Skin } from '../core/bones';
+import { smoothstep } from '../core/math';
+import { REAL, TubeName } from '../core/rig';
+import { buildHeadGrid, drawEar, drawHead, HeadGrid } from './head';
 
 export interface FaceOptions {
   mouth: 'smile' | 'neutral' | 'frown' | 'open' | 'none';
   brows: 'soft' | 'thick' | 'angry' | 'worried' | 'none';
   eyes: 'round' | 'tall' | 'sleepy' | 'dot';
+  /** Beard shadow painted on the jaw. */
+  stubble: 'none' | 'light' | 'heavy';
 }
 
 export const FACE_OPTIONS: { [K in keyof FaceOptions]: FaceOptions[K][] } = {
   mouth: ['smile', 'neutral', 'frown', 'open', 'none'],
   brows: ['soft', 'thick', 'angry', 'worried', 'none'],
   eyes: ['round', 'tall', 'sleepy', 'dot'],
+  stubble: ['none', 'light', 'heavy'],
 };
 
-export const DEFAULT_FACE: FaceOptions = { mouth: 'smile', brows: 'soft', eyes: 'round' };
+export const DEFAULT_FACE: FaceOptions = { mouth: 'neutral', brows: 'soft', eyes: 'round', stubble: 'none' };
 
 /** Where the face features sit, for parts that need to line up with them. */
 export interface FaceInfo {
@@ -50,6 +56,16 @@ export function faceInfo(c: Ctx): FaceInfo {
   const nose = _p.clone();
   head.surf(head.m('mouth'), 90 * DEG, _p, _n);
   const mouth = _p.clone();
+  if (REAL()) {
+    // life-size face: eyes sit in their sockets, the nose stands proud of the face
+    const U = c.d.hh / 0.235;
+    const z = Math.min(eyeL.z, eyeR.z) - 0.0043 * U;
+    eyeL.set(0.0315 * P.eyeSpacing * U, c.d.chinY + 0.5 * c.d.hh, z);
+    eyeR.set(-eyeL.x, eyeL.y, z);
+    earL.add(new Vector3(0.002 * U, 0.02 * U, -0.012 * U));
+    nose.z += (0.35 + 0.65 * P.noseSize) * 0.024 * U;
+    return { eyeL, eyeR, eyeDir: new Vector3(0, 0, 1), eyeR0: 0.019 * U, earL, nose, mouth };
+  }
   return { eyeL, eyeR, eyeDir: new Vector3(0, 0, 1), eyeR0: 0.0215 * hs * P.eyeSize, earL, nose, mouth };
 }
 
@@ -68,7 +84,7 @@ function visible(covers: Cover[], tube: TubeName): [number, number][] {
   return out;
 }
 
-export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): void {
+export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid | null {
   const { t, d } = c;
   const P = c.rig.params;
   const hs = d.hs;
@@ -80,7 +96,8 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): void {
   // extra rows where the legs meet the pelvis keep that crease clean
   const belt = t.torso.m('belt');
   draw('torso', (tt) => (tt < belt ? 60 : 30));
-  draw('head', 26);
+  const real = REAL();
+  if (!real) draw('head', 26);
   const floor = (p: Vector3) => {
     if (p.y < 0) p.y = 0;
   };
@@ -98,6 +115,13 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): void {
     thumb(c, skin, sgn, 0);
     fingers(c, skin, sgn, 0);
   });
+
+  if (real) {
+    const grid = buildHeadGrid(c, face);
+    drawHead(c, grid);
+    if (!c.hideEars) for (const sgn of [1, -1]) drawEar(c, sgn);
+    return grid;
+  }
 
   // ---- face ----------------------------------------------------------------
   const head = t.head;
@@ -192,10 +216,12 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): void {
       });
     }
   }
+  return null;
 }
 
 /** A mitten thumb. `grow` puffs it out for gloves. */
 export function thumb(c: Ctx, channel: string, sgn: number, grow: number): void {
+  if (REAL()) return finger(c, channel, sgn, 'Thumb', grow);
   const d = c.d;
   const hd = d.handLen / 0.172;
   const bone = sgn > 0 ? 'LeftHand' : 'RightHand';
@@ -208,6 +234,10 @@ export function thumb(c: Ctx, channel: string, sgn: number, grow: number): void 
 
 /** Four loosely curled fingers. `grow` puffs them out for gloves. */
 export function fingers(c: Ctx, channel: string, sgn: number, grow: number): void {
+  if (REAL()) {
+    for (const f of FINGERS) if (f !== 'Thumb') finger(c, channel, sgn, f, grow);
+    return;
+  }
   const d = c.d;
   const hd = d.handLen / 0.172;
   const bone = sgn > 0 ? 'LeftHand' : 'RightHand';
@@ -230,4 +260,57 @@ export function fingers(c: Ctx, channel: string, sgn: number, grow: number): voi
     for (const q of pts) q.x *= sgn;
     sweep(c.m(channel), pts, (f) => lerp(0.0112, 0.0088, f) * hd + grow, c.rigid(bone), { caps: true, cols: 7 });
   }
+}
+
+/**
+ * One jointed finger (or the thumb): a tapered sweep with a little swell at
+ * each knuckle, weighted to its three bones. `grow` puffs it out for gloves.
+ */
+export function finger(c: Ctx, channel: string, sgn: number, name: FingerName, grow = 0): void {
+  const L = c.rig.fingers[name];
+  const side = sgn > 0 ? 'Left' : 'Right';
+  const [l0, l1, l2] = L.len;
+  const total = l0 + l1 + l2;
+  const r0 = L.radius;
+  const thumbK = name === 'Thumb' ? 1.25 : 1;
+  // stations along the finger (distance from the knuckle) and their radii
+  const st: [number, number][] = [];
+  const add = (s: number, r: number) => st.push([s, r + grow]);
+  add(-0.014 * thumbK * (r0 / 0.0086), r0 * 1.12 * thumbK);
+  add(0, r0 * 1.1 * thumbK);
+  add(l0 * 0.5, r0 * (name === 'Thumb' ? 1.08 : 0.98));
+  add(l0 - r0 * 0.5, r0 * 1.0);
+  add(l0, r0 * 1.05);
+  add(l0 + r0 * 0.5, r0 * 0.97);
+  add(l0 + l1 * 0.55, r0 * 0.9);
+  add(l0 + l1, r0 * 0.95);
+  add(l0 + l1 + l2 * 0.4, r0 * 0.86);
+  const rt = r0 * 0.8 + grow;
+  const tc = total - r0 * 0.8;
+  add(tc, rt);
+  for (const k of [0.45, 0.75, 0.93]) st.push([tc + rt * k, rt * Math.sqrt(1 - k * k)]);
+  const pts = st.map(([s]) => {
+    const p = L.base.clone().addScaledVector(L.dir, s);
+    p.x *= sgn;
+    return p;
+  });
+  const hand = BONE_INDEX[(side + 'Hand') as BoneName];
+  const b0 = BONE_INDEX[(side + name + 'Proximal') as BoneName];
+  const b1 = BONE_INDEX[(side + name + 'Intermediate') as BoneName];
+  const b2 = BONE_INDEX[(side + name + 'Distal') as BoneName];
+  const skins: Skin[] = st.map(([s]) => {
+    const w = new Float32Array(BONE_COUNT);
+    const a = smoothstep(-0.007, 0.006, s);
+    const b = smoothstep(l0 - 0.006, l0 + 0.006, s);
+    const d2 = smoothstep(l0 + l1 - 0.005, l0 + l1 + 0.005, s);
+    w[hand] = 1 - a;
+    w[b0] = a * (1 - b);
+    w[b1] = a * b * (1 - d2);
+    w[b2] = a * b * d2;
+    return w;
+  });
+  const n = st.length;
+  const at = (f: number) => Math.min(n - 1, Math.max(0, Math.round(f * (n - 1))));
+  // slightly flattened, like a real finger
+  sweep(c.m(channel), pts, (f) => [st[at(f)][1] * 1.04, st[at(f)][1] * 0.92], (_p2, f) => skins[at(f)], { caps: true, cols: Math.max(6, Math.round(8 * c.detail)), up: new Vector3(0, 1, 0) });
 }

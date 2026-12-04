@@ -4,6 +4,7 @@ import { MeshBuilder } from './core/builder';
 import { BodyParams, resolveBody } from './core/params';
 import { buildRig, Rig } from './core/rig';
 import { buildBody, DEFAULT_FACE, FaceOptions } from './body/body';
+import { eyeTexture, faceTextures, HeadGrid } from './body/head';
 import { Cover, Ctx, getPart, PartDef, SlotId, SLOTS } from './parts/types';
 import { DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
 import { makeMaterial } from './materials';
@@ -17,6 +18,8 @@ const BODY_CHANNELS = {
   pupil: { kind: 'eye', color: '#15110f' },
   brow: { kind: 'hair', color: '@brows' },
   mouth: { kind: 'skin', color: '@mouth' },
+  head: { kind: 'skin', color: '#ffffff' },
+  eye: { kind: 'eye', color: '#ffffff' },
 } as const;
 
 export interface PlayOptions {
@@ -52,6 +55,7 @@ export class Flexoid {
   private action: AnimationAction | null = null;
   private current: { name: ClipName; opts: PlayOptions } | null = null;
   private rigVersion = 0;
+  private headGrid: HeadGrid | null = null;
 
   constructor(config: FlexoidConfig = {}) {
     this.object.name = 'Flexoid';
@@ -239,21 +243,35 @@ export class Flexoid {
     if (mat.userData.kind === 'glow') mat.emissive.set(color);
   }
 
+  /** The face and the eyes are painted: skin tone, lips, brows and iris live in their own textures. */
+  private paintFace(m: MeshStandardMaterial, channel: 'head' | 'eye'): void {
+    if (channel === 'eye') {
+      m.map = eyeTexture(this.resolveColor('@eyes'));
+    } else if (this.headGrid) {
+      const tex = faceTextures(this.headGrid, { skin: this.resolveColor('@skin'), brows: this.resolveColor('@brows'), mouth: this.resolveColor('@mouth') }, this.face);
+      m.map = tex.map;
+      m.normalMap = tex.normalMap;
+      m.normalScale.set(0.5, -0.5);
+    }
+    m.needsUpdate = true;
+  }
+
   private findMaterial(name: string): MeshStandardMaterial | null {
-    for (const mesh of this.meshes.values()) for (const m of mesh.material as MeshStandardMaterial[]) if (m.name === name) return m;
-    return null;
+    return (this.meshes.get(name)?.material as MeshStandardMaterial | undefined) ?? null;
   }
 
   private refreshColors(): this {
     for (const [key, mesh] of this.meshes) {
-      for (const m of mesh.material as MeshStandardMaterial[]) {
-        const channel = m.name.slice(m.name.indexOf('_') + 1);
-        if (key === 'body') this.tint(m, this.resolveColor(BODY_CHANNELS[channel as keyof typeof BODY_CHANNELS].color));
-        else {
-          const sel = this.parts[key as SlotId]!;
-          const def = getPart(key as SlotId, sel.id)!;
-          this.tint(m, this.resolveColor(sel.colors?.[channel] ?? def.channels[channel].color));
-        }
+      const m = mesh.material as MeshStandardMaterial;
+      const cut = key.indexOf('_');
+      const owner = key.slice(0, cut);
+      const channel = key.slice(cut + 1);
+      if (owner === 'body' && (channel === 'head' || channel === 'eye')) this.paintFace(m, channel);
+      else if (owner === 'body') this.tint(m, this.resolveColor(BODY_CHANNELS[channel as keyof typeof BODY_CHANNELS].color));
+      else {
+        const sel = this.parts[owner as SlotId]!;
+        const def = getPart(owner as SlotId, sel.id)!;
+        this.tint(m, this.resolveColor(sel.colors?.[channel] ?? def.channels[channel].color));
       }
     }
     return this;
@@ -269,19 +287,17 @@ export class Flexoid {
     }
   }
 
+  /** The skinned meshes of one slot (or of the body), e.g. to add outlines or swap materials. */
+  getMeshes(owner: SlotId | 'body'): SkinnedMesh[] {
+    return [...this.meshes].filter(([k]) => k.startsWith(owner + '_')).map(([, m]) => m);
+  }
+
   /** Regenerate every mesh from the current configuration. */
   rebuild(): this {
-    const hadRig = !!this.rig;
     this.rig = buildRig(this.body);
     this.rigVersion++;
     const { joints, K } = this.rig;
-    if (!hadRig || !this.action) this.placeBones();
-    else {
-      // keep the running pose; only re-seat the joints that animation does not drive
-      const hipsY = this.bones.Hips.position.y;
-      this.placeBones();
-      void hipsY;
-    }
+    this.placeBones(); // a running clip is re-baked below and takes over again
     BONE_NAMES.forEach((n, i) => this.skeleton.boneInverses[i].makeTranslation(-joints[n].x * K, -joints[n].y * K, -joints[n].z * K));
 
     const c = new Ctx(this.rig);
@@ -315,20 +331,23 @@ export class Flexoid {
       c.b = new MeshBuilder();
       def.build(c);
       if (def.covers) covers.push(...def.covers(c));
-      this.commit(slot, c.b, K, (ch) => {
+      this.commit(slot, c.b, K, seen, (ch) => {
         const cd = def.channels[ch];
         if (!cd) throw new Error(`Part ${def.id} draws into unknown channel "${ch}"`);
         return makeMaterial(`${slot}_${ch}`, cd.kind ?? 'cloth', this.resolveColor(sel.colors?.[ch] ?? cd.color), cd.opacity ?? 1);
       });
-      seen.add(slot);
     }
     c.b = new MeshBuilder();
-    buildBody(c, this.face, covers);
-    this.commit('body', c.b, K, (ch) => {
+    this.headGrid = buildBody(c, this.face, covers);
+    this.commit('body', c.b, K, seen, (ch) => {
       const cd = BODY_CHANNELS[ch as keyof typeof BODY_CHANNELS];
+      if (ch === 'head' || ch === 'eye') {
+        const m = makeMaterial(`body_${ch}`, cd.kind, '#ffffff', { textures: false });
+        this.paintFace(m, ch);
+        return m;
+      }
       return makeMaterial(`body_${ch}`, cd.kind, this.resolveColor(cd.color));
     });
-    seen.add('body');
     for (const [key, mesh] of this.meshes) {
       if (seen.has(key)) continue;
       this.object.remove(mesh);
@@ -354,38 +373,38 @@ export class Flexoid {
     return this;
   }
 
-  private commit(key: string, b: MeshBuilder, K: number, material: (channel: string) => MeshStandardMaterial): void {
-    const built = b.build(K);
-    let mesh = this.meshes.get(key);
-    if (!built) {
+  /** One skinned mesh per material channel, named like its material: "hat_main", "body_skin". */
+  private commit(owner: string, b: MeshBuilder, K: number, seen: Set<string>, material: (channel: string) => MeshStandardMaterial): void {
+    const mats = new Map<string, MeshStandardMaterial>();
+    const mat = (channel: string) => {
+      let m = mats.get(channel);
+      if (!m) mats.set(channel, (m = material(channel)));
+      return m;
+    };
+    for (const { channel, geometry } of b.build(K, (ch) => mat(ch).userData.uvRepeat ?? 1)) {
+      const key = `${owner}_${channel}`;
+      seen.add(key);
+      let mesh = this.meshes.get(key);
       if (mesh) {
-        this.object.remove(mesh);
         this.disposeMesh(mesh);
-        this.meshes.delete(key);
+        mesh.geometry = geometry;
+        mesh.material = mat(channel);
+      } else {
+        mesh = new SkinnedMesh(geometry, mat(channel));
+        mesh.name = key;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+        mesh.bind(this.skeleton, new Matrix4());
+        this.object.add(mesh);
+        this.meshes.set(key, mesh);
       }
-      return;
-    }
-    const mats = built.materials.map(material);
-    if (mesh) {
-      mesh.geometry.dispose();
-      for (const m of mesh.material as MeshStandardMaterial[]) m.dispose();
-      mesh.geometry = built.geometry;
-      mesh.material = mats;
-    } else {
-      mesh = new SkinnedMesh(built.geometry, mats);
-      mesh.name = key === 'body' ? 'Body' : 'Part_' + key;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
-      mesh.bind(this.skeleton, new Matrix4());
-      this.object.add(mesh);
-      this.meshes.set(key, mesh);
     }
   }
 
   private disposeMesh(mesh: SkinnedMesh): void {
     mesh.geometry.dispose();
-    for (const m of mesh.material as MeshStandardMaterial[]) m.dispose();
+    (mesh.material as MeshStandardMaterial).dispose();
   }
 
   /** Triangle and vertex totals of the current build. */
