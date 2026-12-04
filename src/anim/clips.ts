@@ -43,8 +43,8 @@ const DEFS: Record<string, ClipInfo & { fn: PoseFn }> = {
       p.hips(0.012 * shift, -0.012 - 0.003 * b, 0, 1, 2 * shift, -1.2 * shift);
       p.spine(1.5 - 1.2 * b, -2 * shift, 1.6 * shift);
       p.head(-1 + 0.8 * b, 3 * sin(u * TAU + 1), -0.6 * shift);
-      p.arm('L', { raise: -75 - 0.8 * b, swing: 3 + 1.5 * shift, elbow: 14 + 2 * b, twist: 8, shrug: 1.2 * b });
-      p.arm('R', { raise: -75 - 0.8 * b, swing: 3 - 1.5 * shift, elbow: 14 + 2 * b, twist: 8, shrug: 1.2 * b });
+      p.arm('L', { raise: -82 - 0.8 * b, swing: 3 + 1.5 * shift, elbow: 14 + 2 * b, twist: 8, shrug: 1.2 * b });
+      p.arm('R', { raise: -82 - 0.8 * b, swing: 3 - 1.5 * shift, elbow: 14 + 2 * b, twist: 8, shrug: 1.2 * b });
       p.foot('L', { x: 0.02, yaw: 9 });
       p.foot('R', { x: -0.02, yaw: 9 });
     },

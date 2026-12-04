@@ -98,7 +98,7 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   const hipY = ankleY + legL + legU;
   const spineY = hipY + 0.16;
   const chestY = hipY + 0.3;
-  const shoulderY = hipY + 0.5;
+  const shoulderY = hipY + 0.47;
   const neckY = hipY + 0.545;
   // life-size head: about 7.5 heads tall at the default proportions
   const hs = P.headSize * 0.94;
@@ -167,7 +167,7 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
 
   // ---- torso ---------------------------------------------------------------
   const neckTop = headY + 0.045 * hs;
-  const nbY = shoulderY + 0.088;
+  const nbY = shoulderY + 0.1;
   const nmY = Math.max(nbY + 0.012, (neckY + headY) / 2);
   const nk = Math.pow(hs, 0.5);
   const hipW = 0.172 * hi;
@@ -187,12 +187,12 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
       k(spineY, [0, spineY, 0], sym(0.142 * wa, 0.092 * wa + 0.075 * belly, 0.08 * Math.pow(wa, 0.7)), 2.25),
       k(chestY - 0.02, [0, chestY - 0.02, 0], sym(0.15 * wc, 0.102 * wc + 0.04 * belly, 0.096 * Math.pow(ch, 0.5)), 2.35),
       k(hipY + 0.39, [0, hipY + 0.39, 0], sym(0.176 * ch * mix(1, sh, 0.4), 0.113 * ch + 0.008 + 0.04 * bust, 0.106 * Math.pow(ch, 0.7)), 2.5),
-      k(shoulderY - 0.01, [0, shoulderY - 0.01, 0], sym(0.168 * sh * mix(1, ch, 0.3), 0.094 * Math.pow(ch, 0.5) + 0.012 * bust, 0.096), 2.6),
-      // square shoulders under a sloping trapezius, so the arms grow out of the torso
-      k(shoulderY + 0.03, [0, shoulderY + 0.03, 0], sym(0.166 * sh * mix(1, ch, 0.2), 0.08 * Math.pow(ch, 0.4), 0.086), 2.5),
-      k(shoulderY + 0.05, [0, shoulderY + 0.05, -0.002], sym(0.14 * mix(1, sh, 0.8), 0.062, 0.074), 2.2),
-      k(shoulderY + 0.064, [0, shoulderY + 0.064, -0.003], sym(0.098 * mix(1, sh, 0.5), 0.056, 0.07), 2.1),
-      k(shoulderY + 0.076, [0, shoulderY + 0.076, -0.003], sym(0.068, 0.054, 0.065), 2),
+      k(shoulderY + 0.002, [0, shoulderY + 0.002, 0], sym(0.168 * sh * mix(1, ch, 0.3), 0.094 * Math.pow(ch, 0.5) + 0.012 * bust, 0.096), 2.6),
+      // the shoulder girdle, then the trapezius sloping up to the neck
+      k(shoulderY + 0.038, [0, shoulderY + 0.038, 0], sym(0.172 * sh * mix(1, ch, 0.2), 0.07 * Math.pow(ch, 0.4), 0.082), 2.25),
+      k(shoulderY + 0.052, [0, shoulderY + 0.052, -0.002], sym(0.124 * mix(1, sh, 0.8), 0.063, 0.077), 2.1),
+      k(shoulderY + 0.068, [0, shoulderY + 0.068, -0.003], sym(0.084 * mix(1, sh, 0.5), 0.057, 0.071), 2.05),
+      k(shoulderY + 0.084, [0, shoulderY + 0.084, -0.003], sym(0.065, 0.054, 0.065), 2),
       // the torso runs on through the neck, so there is no seam at the collar
       k(nbY, [0, nbY, -0.002], sym(0.06, 0.054, 0.062), 2),
       k(nmY, [0, nmY, 0.002], sym(0.055, 0.051, 0.062), 2),
@@ -200,7 +200,7 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
       // carries on up inside the skull, so the nape has no ledge
       k(chinY + 0.46 * hh, [0, chinY + 0.46 * hh, 0.004], sym(0.05 * nk, 0.045 * nk, 0.06 * nk), 2),
     ],
-    { crotch: hipY - 0.105, hips: hipY, belt: hipY + 0.075, waist: spineY, ribs: chestY - 0.02, chest: hipY + 0.39, shoulder: shoulderY - 0.01, collar: shoulderY + 0.03, neckBase: nbY, neckMid: nmY, neckTop: headY },
+    { crotch: hipY - 0.105, hips: hipY, belt: hipY + 0.075, waist: spineY, ribs: chestY - 0.02, chest: hipY + 0.39, shoulder: shoulderY + 0.002, collar: shoulderY + 0.038, neckBase: nbY, neckMid: nmY, neckTop: headY },
     (y, out) => {
       const a = smoothstep(spineY - 0.09, spineY + 0.05, y);
       const b = smoothstep(chestY - 0.07, chestY + 0.07, y);
@@ -244,12 +244,12 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   const UH = hh / 0.235;
   const jf = (f: number) => lerp(jw, 1, smoothstep(0.2, 0.45, f));
   const SKULL: [number, number, number, number, number, number][] = [
-    [0.035, 0.083, 0.018, 0.029, 0.05, 2],
-    [0.1, 0.092, -0.022, 0.047, 0.03, 2.3],
-    [0.19, 0.089, -0.056, 0.059, 0.0, 2.4],
-    [0.28, 0.092, -0.068, 0.0645, 0.0, 2.35],
-    [0.36, 0.091, -0.0775, 0.0675, 0.001, 2.25],
-    [0.46, 0.089, -0.0875, 0.0705, 0.001, 2.2],
+    [0.035, 0.083, 0.018, 0.0275, 0.05, 2.1],
+    [0.1, 0.092, -0.022, 0.0445, 0.03, 2.3],
+    [0.19, 0.089, -0.056, 0.0565, 0.0, 2.35],
+    [0.28, 0.092, -0.068, 0.0625, 0.0, 2.3],
+    [0.36, 0.091, -0.0775, 0.066, 0.001, 2.25],
+    [0.46, 0.089, -0.0875, 0.07, 0.001, 2.2],
     [0.56, 0.093, -0.0955, 0.074, -0.005, 2.15],
     [0.68, 0.097, -0.1, 0.0775, -0.008, 2.1],
     [0.82, 0.088, -0.096, 0.073, -0.012, 2.1],
@@ -293,9 +293,9 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     Y,
     [
       ak(-0.058, 0, 0, 0, 0),
-      ak(-0.03, 0.045 * a6, 0.045 * a6, 0.041 * a6, 0.044 * a6),
-      ak(0.0, 0.054 * a6, 0.054 * a6, 0.05 * a6, 0.052 * a6),
-      ak(0.06 * AL, 0.05 * a, 0.05 * a, 0.052 * a, 0.049 * a),
+      ak(-0.03, 0.045 * a6, 0.045 * a6, 0.035 * a6, 0.044 * a6),
+      ak(0.0, 0.054 * a6, 0.054 * a6, 0.042 * a6, 0.052 * a6),
+      ak(0.06 * AL, 0.05 * a, 0.05 * a, 0.047 * a, 0.049 * a),
       ak(0.14 * AL, 0.046 * a, 0.045 * a, 0.047 * a, 0.045 * a),
       ak(0.235 * AL, 0.039 * a6, 0.039 * a6, 0.039 * a6, 0.039 * a6),
       ak(0.27 * AL, 0.038 * a6, 0.039 * a6, 0.038 * a6, 0.039 * a6),
@@ -309,9 +309,11 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     (x, out) => {
       const e = smoothstep(elbowX - 0.05, elbowX + 0.05, x);
       const w = smoothstep(wristX - 0.03, wristX + 0.015, x);
-      // the whole shoulder ball turns with the upper arm, so the shoulder stays round in every pose
+      // the inboard half of the shoulder ball stays with the collar bone, so a lowered arm does not lift a bump above the shoulder line
+      const sh = 0.7 * smoothstep(shX + 0.02, shX - 0.05, x);
       out.fill(0);
-      out[BONE_INDEX.LeftUpperArm] = 1 - e;
+      out[BONE_INDEX.LeftShoulder] = sh;
+      out[BONE_INDEX.LeftUpperArm] = (1 - e) * (1 - sh);
       out[BONE_INDEX.LeftLowerArm] = e * (1 - w);
       out[BONE_INDEX.LeftHand] = e * w;
       return out;

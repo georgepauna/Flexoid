@@ -15,17 +15,17 @@ import { Cover, Ctx } from './types';
  */
 export const LAYER = {
   /** underwear, tights, the hand part of gloves */
-  under: 0.006,
+  under: 0.004,
   /** trousers, shorts */
-  bottom: 0.011,
+  bottom: 0.008,
   /** boot shafts and glove cuffs: over trousers, under shirt sleeves */
-  boot: 0.015,
+  boot: 0.0105,
   /** shirts */
-  top: 0.017,
+  top: 0.0125,
   /** jackets, hoodies, robes */
-  outer: 0.027,
+  outer: 0.019,
   /** plate armour */
-  armor: 0.034,
+  armor: 0.027,
 };
 
 /** A raised, rounded band around a tube: cuffs, hems, belts, straps. */
@@ -113,7 +113,10 @@ export function creases(tube: Tube, at: number, side: number, depth = 0.004, spr
   return (theta, t) => {
     const ds = (t - at) * L;
     if (Math.abs(ds) > spread * 2.4) return 0;
-    return depth * Math.exp(-(ds * ds) / (spread * spread)) * Math.cos((ds / pitch) * TAU + 1.1 * Math.sin(theta * 2)) * (0.25 + 0.75 * near(theta, side, 1.9));
+    // folds wander and fade round the limb, so they never read as stacked rings
+    const wander = 1.9 * Math.sin(theta * 2 + at * 37) + 0.9 * Math.sin(theta * 5 + 1.3);
+    const fade = 0.55 + 0.45 * Math.sin(theta * 3 + ds * 60 + at * 11);
+    return 0.75 * depth * Math.exp(-(ds * ds) / (spread * spread)) * Math.cos((ds / pitch) * TAU + wander) * fade * (0.2 + 0.8 * near(theta, side, 1.9));
   };
 }
 /** Row density that is finer near one spot, for lofts that carry creases there. */

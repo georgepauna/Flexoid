@@ -200,7 +200,7 @@ function anatomy(c: Ctx): (p: Vector3) => void {
     if (p.z > 0) {
       const f = smoothstep(0, 0.03, p.z);
       // collarbones rise gently from the notch to the shoulders
-      const cy = d.shoulderY + 0.042 + 0.012 * smoothstep(0.02, 0.15 * sh, ax);
+      const cy = d.shoulderY + 0.042 + 0.01 * smoothstep(0.02, 0.15 * sh, ax);
       h += 0.004 * Math.exp(-((p.y - cy) * (p.y - cy)) / (0.007 * 0.007)) * smoothstep(0.012, 0.03, ax) * (1 - smoothstep(0.13 * sh, 0.165 * sh, ax)) * f;
       h -= 0.003 * g(p.x, 0.014, p.y - (d.shoulderY + 0.05), 0.012) * f;
       // chest: two soft plates with a groove between and a crease below

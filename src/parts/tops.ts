@@ -303,12 +303,13 @@ function openFront(
     // a turned-down collar: stands at the neck, rolls outward, open at the front
     const cg = o.gap * 0.55;
     c.loft('trim', 'torso', {
-      from: t.m('collar', -0.012),
-      to: t.m('neckBase', 0.012),
+      from: (thh) => t.m('neckBase', -0.036 - 0.03 * near(thh, FRONT, 1.1)),
+      to: t.m('neckBase', 0.016),
       theta: [FRONT + cg, FRONT + TAU - cg],
       steps: 6,
-      lipStart: 0.006,
-      offset: (k, thh) => o.offset - 0.004 + o.collar! * Math.pow(1 - k, 1.5) * (1 + 0.5 * near(thh, FRONT, 1.2)) + 0.004 * k,
+      lipStart: 0.005,
+      // the leaf lies on the shoulders; only its fold stands a little proud of the neck
+      offset: (k, thh) => o.offset - 0.003 + 0.35 * o.collar! * Math.sin(Math.PI * Math.pow(k, 0.8)) * (1 + 0.4 * near(thh, FRONT, 1.2)) + 0.003 * k,
     });
   }
   void arm;

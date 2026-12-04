@@ -53,10 +53,10 @@ const _p = new Vector3();
 const _n = new Vector3();
 
 const EYE_SHAPE: Record<FaceOptions['eyes'], [number, number, number]> = {
-  round: [0.0138, 0.0064, 0.0038],
-  tall: [0.0138, 0.0078, 0.0044],
-  sleepy: [0.0138, 0.0036, 0.0032],
-  narrow: [0.0124, 0.0048, 0.003],
+  round: [0.014, 0.0047, 0.0043],
+  tall: [0.014, 0.0058, 0.0047],
+  sleepy: [0.0138, 0.0031, 0.0037],
+  narrow: [0.0128, 0.0037, 0.0034],
 };
 
 export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
@@ -238,16 +238,17 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
           const r = (y - yTip) / (yRoot - yTip);
           if (r < 1.3) {
             const rc = Math.min(1, r);
-            const pr = ns * (0.025 * Math.pow(1 - rc, 1.25) + 0.001) * (1 - ss(1, 1.3, r));
+            const pr = ns * (0.0235 * Math.pow(1 - rc, 1.25) + 0.001) * (1 - ss(1, 1.3, r));
             dz += pr * prof(lerp(0.0118, 0.0075, Math.pow(rc, 0.7)) * (0.7 + 0.3 * ns));
           }
         } else if (y > yBase - 0.004) {
           const qn = clamp((y - yBase) / Math.max(1e-6, yTip - yBase), 0, 1);
-          dz += ns * 0.026 * Math.pow(qn, 0.9) * prof(0.0125 * (0.7 + 0.3 * ns));
+          dz += ns * 0.0245 * Math.pow(qn, 0.9) * prof(0.0135 * (0.7 + 0.3 * ns));
           // nostrils
           dz -= ns * 0.0035 * Math.sin(Math.PI * qn) * Math.exp(-((ax - 0.0066) * (ax - 0.0066)) / (0.003 * 0.003));
         }
-        dz += ns * 0.0025 * g2(x, 0.007, y - yTip - 0.003, 0.006);
+        dz += ns * 0.003 * g2(x, 0.009, y - yTip - 0.004, 0.007);
+        dz -= ns * 0.0042 * g2(x, 0.012, y - yTip, 0.0032);
         const ala = ns * g2(ax - 0.0128, 0.005, y - (yBase + 0.0065), 0.0058);
         dz += 0.0085 * ala;
         dx += sgn * 0.0018 * ala;
@@ -411,7 +412,7 @@ export function faceTextures(g: HeadGrid, colors: FaceColors, face: FaceOptions)
   const thick = face.brows === 'thick' ? 1.55 : 1;
   const tilt = face.brows === 'angry' ? -1 : face.brows === 'worried' ? 1 : 0;
   // lips are skin with blood in it: lean towards the mouth colour, keep the skin's lightness in mind
-  const lr = lerp(skin.r, lipC.r, 0.62), lg = lerp(skin.g, lipC.g, 0.62), lb = lerp(skin.b, lipC.b, 0.62);
+  const lr = lerp(skin.r, lipC.r, 0.5), lg = lerp(skin.g, lipC.g, 0.5), lb = lerp(skin.b, lipC.b, 0.5);
   const lum = 0.3 * skin.r + 0.6 * skin.g + 0.1 * skin.b;
 
   for (let ty = 0; ty < S; ty++) {
@@ -520,10 +521,10 @@ export function faceTextures(g: HeadGrid, colors: FaceColors, face: FaceOptions)
             const body = (1 - ss(0.45, 1.15, dist)) * ss(0.0, 0.1, t) * (1 - ss(0.9, 1.0, t)) * ss(0.0045, 0.009, ax);
             // hairs lean outwards: stretch the noise along a slanted direction
             const hair = vnoise(tx / 1.3 + ty * 0.5 * (x > 0 ? 1 : -1), ty / 5, 4);
-            const m = clamp(body * (0.25 + 1.15 * hair) * (1 - 0.35 * t), 0, 1) * 0.9 * fw;
-            r = lerp(r, brow.r * 0.55, m);
-            gC = lerp(gC, brow.g * 0.55, m);
-            bC = lerp(bC, brow.b * 0.55, m);
+            const m = clamp(body * (0.5 + 0.95 * hair) * (1 - 0.3 * t), 0, 1) * 0.92 * fw;
+            r = lerp(r, brow.r * 0.45, m);
+            gC = lerp(gC, brow.g * 0.45, m);
+            bC = lerp(bC, brow.b * 0.45, m);
             h += m * 0.2 * (hair - 0.3);
           }
         }
@@ -597,9 +598,9 @@ export function eyeTexture(irisColor: string): DataTexture {
       // sclera: off-white, pinker and darker towards the corners, shaded under the upper lid
       const edge = ss(rIris, 0.5, rad);
       const veins = vnoise(x / 3 + 40, y / 7, 8) * edge;
-      let r = 0.86 - 0.16 * edge;
-      let g = 0.84 - 0.24 * edge - 0.08 * veins;
-      let b = 0.8 - 0.26 * edge - 0.08 * veins;
+      let r = 0.78 - 0.18 * edge;
+      let g = 0.75 - 0.24 * edge - 0.08 * veins;
+      let b = 0.71 - 0.25 * edge - 0.08 * veins;
       const k = rad / rIris;
       if (k < 1.08) {
         const fib = vnoise(angle * 9 + 20, k * 3, 9) * 0.6 + vnoise(angle * 23 + 5, k * 6, 10) * 0.4;
@@ -618,9 +619,9 @@ export function eyeTexture(irisColor: string): DataTexture {
         b = lerp(b, ib, m);
       }
       // lid shadow from above (+v is up on the eyeball)
-      const shade = 1 - 0.5 * ss(-0.02, 0.3, v) * ss(0.02, 0.2, rad + 0.1);
+      const shade = 1 - 0.62 * ss(-0.03, 0.2, v) * ss(0.02, 0.2, rad + 0.1);
       // a small painted catch-light, up and to one side of the pupil
-      const cl = Math.exp(-((u - rIris * 0.38) ** 2 + (v - rIris * 0.42) ** 2) / (rIris * 0.16) ** 2);
+      const cl = 0.4 * Math.exp(-((u - rIris * 0.38) ** 2 + (v - rIris * 0.36) ** 2) / (rIris * 0.13) ** 2);
       const o = (y * S + x) * 4;
       data[o] = enc(r * shade + cl * 0.9);
       data[o + 1] = enc(g * shade + cl * 0.9);

@@ -31,9 +31,9 @@ export function strap(sink: Sink, pts: Vector3[], skin: Skin | ((p: Vector3, f: 
 const _rx = new Matrix4().makeRotationX(Math.PI / 2);
 
 /** A small dome lying on a surface: rivets, snaps, eyelets. */
-export function stud(sink: Sink, pos: Vector3, normal: Vector3, r: number, skin: Skin, h = r * 0.5, rows = 2): void {
+export function stud(sink: Sink, pos: Vector3, normal: Vector3, r: number, skin: Skin, h = r * 0.5, rows = 2, cols = 6): void {
   const m = facing(pos, normal, 1).multiply(_rx).scale(_m.set(r, h, r));
-  ball(sink, m, skin, { rows, cols: 6 });
+  ball(sink, m, skin, { rows, cols });
 }
 
 /** A buckle: a wire frame with a prong, lying on a surface. `along` is the way the strap runs. */
@@ -50,6 +50,8 @@ export function buckle(sink: Sink, pos: Vector3, normal: Vector3, along: Vector3
 export interface LaceRow {
   a: Vector3;
   b: Vector3;
+  /** The surface midway between the eyelets, and its normal. */
+  m: Vector3;
   n: Vector3;
   skin: Skin;
 }
@@ -60,19 +62,20 @@ export function lacing(c: Ctx, laceCh: string, eyeCh: string | null, rows: LaceR
   const r = o.r ?? 0.0016;
   const lift = o.lift ?? 0.004;
   const sink = c.m(laceCh);
-  const line = (p0: Vector3, n0: Vector3, s0: Skin, p1: Vector3, n1: Vector3, s1: Skin) => {
-    const a = p0.clone().addScaledVector(n0, r * 0.4);
-    const b = p1.clone().addScaledVector(n1, r * 0.4);
-    const mid = a.clone().add(b).multiplyScalar(0.5).addScaledVector(_q.copy(n0).add(n1).normalize(), lift);
-    sweep(sink, [a, mid, b], r, byIndex([s0, s0, s1]), { cols: 4 });
+  // each lace rises from its eyelet, crosses above the surface between the rows and dives into the next
+  const line = (p0: Vector3, r0: LaceRow, p1: Vector3, r1: LaceRow) => {
+    const a = p0.clone().addScaledVector(r0.n, r * 0.4);
+    const b = p1.clone().addScaledVector(r1.n, r * 0.4);
+    const mid = r0.m.clone().add(r1.m).multiplyScalar(0.5).addScaledVector(_q.copy(r0.n).add(r1.n).normalize(), lift);
+    sweep(sink, [a, mid, b], r, byIndex([r0.skin, r0.skin, r1.skin]), { cols: 3 });
   };
   rows.forEach((row, i) => {
-    if (eyeCh) for (const e of [row.a, row.b]) stud(c.m(eyeCh), e, row.n, o.eye ?? 0.0032, row.skin, 0.0014);
-    if (i === 0) line(row.a, row.n, row.skin, row.b, row.n, row.skin);
+    if (eyeCh) for (const e of [row.a, row.b]) stud(c.m(eyeCh), e, row.n, o.eye ?? 0.0032, row.skin, 0.0014, 2, 5);
+    if (i === 0) line(row.a, row, row.b, row);
     const next = rows[i + 1];
     if (!next) return;
-    line(row.a, row.n, row.skin, next.b, next.n, next.skin);
-    line(row.b, row.n, row.skin, next.a, next.n, next.skin);
+    line(row.a, row, next.b, next);
+    line(row.b, row, next.a, next);
   });
   if (!o.bow) return;
   // the bow: a knot, two loops and two loose ends
@@ -81,12 +84,12 @@ export function lacing(c: Ctx, laceCh: string, eyeCh: string | null, rows: LaceR
   const d = last.b.clone().sub(last.a).normalize();
   const g = new Vector3().crossVectors(last.n, d);
   if (g.z - g.y < 0) g.negate();
-  const centre = last.a.clone().add(last.b).multiplyScalar(0.5).addScaledVector(last.n, lift * 0.8);
+  const centre = last.m.clone().addScaledVector(last.n, lift * 0.9);
   const at = (x: number, y: number, z: number) => centre.clone().addScaledVector(d, x * L).addScaledVector(g, y * L).addScaledVector(last.n, z * L);
   ball(sink, facing(centre, last.n, [r * 2.2, r * 1.8, r * 1.6]), last.skin, { rows: 3, cols: 6 });
   for (const sd of [1, -1]) {
-    sweep(sink, [at(0, 0, 0), at(0.55 * sd, -0.1, 0.16), at(1.05 * sd, 0.18, 0.1), at(0.8 * sd, 0.5, 0.04), at(0.12 * sd, 0.1, 0.02)], r, last.skin, { cols: 4 });
-    sweep(sink, [at(0, 0, 0), at(0.3 * sd, 0.55, 0.03), at(0.55 * sd, 1.15, -0.03)], r, last.skin, { cols: 4, caps: true });
+    sweep(sink, [at(0, 0, 0), at(0.55 * sd, -0.1, 0.16), at(1.05 * sd, 0.18, 0.1), at(0.8 * sd, 0.5, 0.04), at(0.12 * sd, 0.1, 0.02)], r, last.skin, { cols: 3 });
+    sweep(sink, [at(0, 0, 0), at(0.3 * sd, 0.55, 0.03), at(0.55 * sd, 1.15, -0.03)], r, last.skin, { cols: 3, caps: true });
   }
 }
 
@@ -236,11 +239,15 @@ function onUpper(sh: Shoe, t: number, theta: number, extra: number, out: Vector3
   return out;
 }
 
-/** The shoe upper, or with a range a panel sewn onto it: a shell of the foot that sits down into the sole. */
-function upper(sh: Shoe, channel: string, extra = 0, o: Partial<LoftOpts> = {}): void {
+/** All of a foot shell that can show above the sole; its columns line up with a full turn of 16. */
+const UNDER: [number, number] = [-45 * DEG, 225 * DEG];
+/** Reference z of the last ring before each rounded end of the foot. */
+const HEEL_END = -0.05;
+const TOE_END = 0.185;
+
+/** A shell of the foot that sits down into the sole: the upper, or with a range a panel sewn onto it. */
+function shell(sh: Shoe, channel: string, extra: number, o: Partial<LoftOpts>): void {
   sh.c.loft(channel, sh.foot, {
-    from: 0,
-    to: 1,
     offset: sh.s.off + extra,
     rows: 24,
     cols: 16,
@@ -253,6 +260,14 @@ function upper(sh: Shoe, channel: string, extra = 0, o: Partial<LoftOpts> = {}):
   });
 }
 
+/** The shoe upper. Between the rounded ends its underside is buried in the sole, so it is left out. */
+function upper(sh: Shoe, channel: string, rows = 24, whole = false): void {
+  if (whole) return shell(sh, channel, 0, { from: 0, to: 1, rows });
+  shell(sh, channel, 0, { from: 0, to: sh.fz(HEEL_END), rows });
+  shell(sh, channel, 0, { from: sh.fz(HEEL_END), to: sh.fz(TOE_END), rows, theta: UNDER, cols: 12 });
+  shell(sh, channel, 0, { from: sh.fz(TOE_END), to: 1, rows });
+}
+
 /** A slab under the foot following its outline. `layer` picks part of its thickness (outsole, footbed). */
 function sole(sh: Shoe, channel: string, layer: [number, number] = [0, 1]): void {
   const { foot, s } = sh;
@@ -260,10 +275,12 @@ function sole(sh: Shoe, channel: string, layer: [number, number] = [0, 1]): void
   const e = s.crisp ?? 0.34;
   const w0 = 0.015 * sh.ft;
   const whole = layer[0] <= 0 && layer[1] >= 1;
-  sh.c.loft(channel, foot, {
-    from: 0,
-    to: 1,
-    rows: 24,
+  // a curled toe needs rows enough to follow the roll, or the upper shows through the sole
+  const cut = s.toe === 'curl' ? foot.tOf(sh.c.d.toesZ * 0.75) : 1;
+  for (const [from, to, rows] of cut < 1 ? [[0, cut, 20], [cut, 1, 64]] : [[0, 1, 22]]) sh.c.loft(channel, foot, {
+    from,
+    to,
+    rows,
     cols: 14,
     warp: (p, _k, theta, t) => {
       foot.ring(t, ring);
@@ -372,7 +389,7 @@ function welt(sh: Shoe, channel: string, radius = 0.003): void {
 function heelLines(sh: Shoe, channel: string, fracs: number[], radius = 0.0011): void {
   for (const f of fracs) {
     const path = heelPath(sh, 40, 0.0004, (z) => lerp(soleBottom(sh, z), soleTop(sh, z), f), sh.breast - 0.004);
-    if (path.length >= 3) sweep(sh.c.m(channel), path.map((q) => q.p), radius, sh.c.rigid(sh.footBone), { cols: 4 });
+    if (path.length >= 3) sweep(sh.c.m(channel), path.map((q) => q.p), radius, sh.c.rigid(sh.footBone), { cols: 3 });
   }
 }
 
@@ -395,7 +412,7 @@ function treadBars(sh: Shoe, channel: string): void {
   const lift = sh.s.lift ?? 0;
   if (!lift) return;
   const ring = makeRing();
-  const zs = [-0.05, -0.032, -0.014, 0.004, 0.072, 0.09, 0.108, 0.126, 0.144, 0.162, 0.18];
+  const zs = [-0.046, -0.022, 0.002, 0.076, 0.1, 0.124, 0.148, 0.172];
   zs.forEach((zr, i) => {
     const t = sh.fz(zr);
     sh.foot.ring(t, ring);
@@ -448,7 +465,7 @@ function shaft(sh: Shoe, channel: string, extra: number | ((k: number, theta: nu
     from: fn ? (th) => topAt(sh, th) : sh.top,
     to: 1,
     lipStart: 0.006,
-    rows: fn ? Math.round(9 + s.top * 45) : (t) => (t > dense ? 80 : 26),
+    rows: fn ? Math.round(9 + s.top * 34) : (t) => (t > dense ? 64 : 26),
     ...o,
     offset: (k, th, t) => shaftGap(sh, th, t) + ex(k, th, t),
     warp: (p, _k, th) => throat(sh, p, th),
@@ -489,7 +506,7 @@ function seam(sh: Shoe, channel: string, path: (f: number) => [number, number], 
     pts.push(onUpper(sh, t, th, extra, new Vector3()));
     skins.push(skinAt(sh.foot, t));
   }
-  sweep(sh.c.m(channel), pts, radius, byIndex(skins), { cols: 4 });
+  sweep(sh.c.m(channel), pts, radius, byIndex(skins), { cols: 3 });
 }
 
 /** The same on the shaft: a path of (height above the ankle, angle). */
@@ -502,7 +519,7 @@ function shaftSeam(sh: Shoe, channel: string, path: (f: number) => [number, numb
     pts.push(onShaft(sh, t, th, extra, new Vector3()));
     skins.push(skinAt(sh.leg, t));
   }
-  sweep(sh.c.m(channel), pts, radius, byIndex(skins), { cols: 4 });
+  sweep(sh.c.m(channel), pts, radius, byIndex(skins), { cols: 3 });
 }
 
 /** Where the front of the shaft lands on the instep: its height above the ankle and its z. */
@@ -523,10 +540,10 @@ function footRow(sh: Shoe, z: number, halfW: number, extra: number): LaceRow {
   const t = sh.foot.tOf(z);
   const r = sh.foot.ring(t).r[0] + sh.s.off;
   const a = Math.asin(Math.pow(clamp(halfW / r, 0, 0.95), 1.2));
-  const row: LaceRow = { a: new Vector3(), b: new Vector3(), n: new Vector3(), skin: skinAt(sh.foot, t) };
+  const row: LaceRow = { a: new Vector3(), b: new Vector3(), m: new Vector3(), n: new Vector3(), skin: skinAt(sh.foot, t) };
   onUpper(sh, t, 90 * DEG - a, extra, row.a);
   onUpper(sh, t, 90 * DEG + a, extra, row.b);
-  onUpper(sh, t, 90 * DEG, extra, _p, row.n);
+  onUpper(sh, t, 90 * DEG, extra, row.m, row.n);
   return row;
 }
 
@@ -535,9 +552,10 @@ function legRow(sh: Shoe, h: number, halfW: number, extra: number): LaceRow {
   const t = sh.leg.m('ankle', -h);
   const r = sh.leg.ring(t).r[0] + shaftGap(sh, FRONT, t);
   const a = Math.asin(clamp(halfW / r, 0, 0.9));
-  const row: LaceRow = { a: new Vector3(), b: new Vector3(), n: new Vector3(), skin: skinAt(sh.leg, t) };
+  const row: LaceRow = { a: new Vector3(), b: new Vector3(), m: new Vector3(), n: new Vector3(), skin: skinAt(sh.leg, t) };
   onShaft(sh, t, FRONT - a, extra, row.a);
   onShaft(sh, t, FRONT + a, extra, row.b);
+  onShaft(sh, t, FRONT, extra, row.m);
   // the throat tilts the surface, so take the normal from the surface itself
   const dt = 0.006 / sh.leg.length;
   onShaft(sh, Math.max(0, t - dt), FRONT, extra, _p);
@@ -571,18 +589,21 @@ function tongue(sh: Shoe, channel: string, zFront: number, hTop: number, halfW: 
     pts.push(onUpper(sh, t, 90 * DEG, extra, new Vector3()));
     skins.push(skinAt(sh.foot, t));
   }
-  const h0 = J.h + 0.012;
-  const nl = 5;
-  for (let i = 0; i < nl; i++) {
-    const f = i / (nl - 1);
-    const t = sh.leg.m('ankle', -lerp(h0, hTop, f));
+  // close steps round the curve of the throat, longer ones up the shin
+  const h0 = J.h + 0.01;
+  const hs: number[] = [];
+  for (let h = h0; h < hTop - 0.004; h += h < 0.075 ? 0.014 : 0.05) hs.push(h);
+  hs.push(hTop);
+  for (const h of hs) {
+    const f = (h - h0) / Math.max(1e-6, hTop - h0);
+    const t = sh.leg.m('ankle', -h);
     const p = onShaft(sh, t, FRONT, extra, new Vector3());
     // the free end stands a little away from the shin
-    p.z += flare * f * f;
+    p.z += flare * f * f * f;
     pts.push(p);
     skins.push(skinAt(sh.leg, t));
   }
-  strap(sh.c.m(channel), pts, byIndex(skins), halfW, 0.003, X);
+  strap(sh.c.m(channel), pts, byIndex(skins), halfW, 0.002, X);
 }
 
 /** A loop of webbing or leather standing above the collar, for pulling the boot on. */
@@ -602,7 +623,7 @@ function pullLoop(sh: Shoe, channel: string, theta: number, halfW = 0.007, rise 
 
 /** A strap round the shaft with a buckle on the outer side. */
 function buckledStrap(sh: Shoe, strapCh: string, buckleCh: string, h: number, width: number, base = 0.0015, at = 20 * DEG): void {
-  shaftBand(sh, strapCh, h - width / 2, h + width / 2, base, 0.0022);
+  shaftBand(sh, strapCh, h - width / 2, h + width / 2, base, 0.0022, { steps: 4 });
   const t = sh.leg.m('ankle', -h);
   const nrm = new Vector3();
   const pos = onShaft(sh, t, sh.ang(at), base + 0.0036, new Vector3(), nrm);
@@ -625,24 +646,36 @@ function bootCovers(c: Ctx, s: BootSpec): Cover[] {
   ];
 }
 
-/** The part of an overlay worth drawing: the top of the foot down to just inside the sole. */
-const OVER: [number, number] = [-34 * DEG, 214 * DEG];
-
 /** A cap sewn over the toes; z is on the reference foot. */
-function toeCap(sh: Shoe, channel: string, z: number, extra = 0.0022): void {
-  upper(sh, channel, extra, { from: sh.fz(z), to: 1, theta: OVER, cols: 11, rows: 30, lipStart: 0.003 });
+function toeCap(sh: Shoe, channel: string, z: number, extra = 0.0022, rows = 30): void {
+  shell(sh, channel, extra, { from: sh.fz(z), to: sh.fz(TOE_END), theta: UNDER, cols: 12, rows, lipStart: 0.003 });
+  shell(sh, channel, extra, { from: sh.fz(TOE_END), to: 1, rows });
 }
 
 /** A stiffener sewn round the back of the heel, cut back towards the top. */
 function heelCounter(sh: Shoe, channel: string, zLow: number, zHigh: number, extra = 0.0022): void {
-  upper(sh, channel, extra, {
-    from: 0,
-    to: (th) => sh.fz(lerp(zLow, zHigh, smoothstep(0.15, 0.95, Math.sin(th)))),
-    theta: OVER,
-    cols: 11,
-    rows: 7,
-    lipEnd: 0.003,
-  });
+  shell(sh, channel, extra, { from: 0, to: (th) => sh.fz(lerp(zLow, zHigh, smoothstep(0.15, 0.95, Math.sin(th)))), cols: 12, rows: 6, lipEnd: 0.003 });
+}
+
+/** Where a ray from a point inside the foot leaves it: for straps that hug bare skin. */
+function footEdge(sh: Shoe, from: Vector3, dir: Vector3, out: Vector3): Vector3 {
+  const ring = makeRing();
+  const inside = (p: Vector3) => {
+    const t = sh.foot.tOf(p.z);
+    if (t <= 0 || t >= 1) return false;
+    sh.foot.ring(t, ring);
+    const dx = (p.x - ring.c.x) / Math.max(1e-6, p.x > ring.c.x ? ring.r[0] : ring.r[1]);
+    const dy = (p.y - ring.c.y) / Math.max(1e-6, p.y > ring.c.y ? ring.r[2] : ring.r[3]);
+    return Math.pow(Math.abs(dx), ring.e) + Math.pow(Math.abs(dy), ring.e) < 1;
+  };
+  let lo = 0;
+  let hi = 0.12;
+  for (let i = 0; i < 14; i++) {
+    const mid = (lo + hi) / 2;
+    if (inside(out.copy(from).addScaledVector(dir, mid))) lo = mid;
+    else hi = mid;
+  }
+  return out.copy(from).addScaledVector(dir, lo);
 }
 
 // ---------------------------------------------------------------------------
@@ -680,14 +713,14 @@ registerPart({
       collar(sh, 'main', 0.0042, 0.0005);
       // vulcanised rubber: toe cap, heel patch, a stripe round the foxing and a ribbed bumper
       toeCap(sh, 'accent', 0.128);
-      heelCounter(sh, 'accent', -0.02, -0.046);
+      heelCounter(sh, 'accent', -0.036, -0.058);
       rimLine(sh, 'accent', 0.0005, (z) => soleTop(sh, z) * 0.66, 0.0017);
       lugs(sh, 'sole', 46, { len: 0.0045 * ft, depth: 0.0035, from: 0.12, to: 0.52, zone: (z) => z > 0.135 * ft });
       // quarter panels meet the vamp in a curved seam each side
       for (const a of [1, -1]) seam(sh, 'main', (f) => [sh.fz(lerp(0.03, 0.096, f)), (90 - a * lerp(80, 30, Math.sqrt(f))) * DEG], 0.0003, 0.0013, 7);
       const zFront = 0.112 * ft;
-      tongue(sh, 'main', zFront + 0.008 * ft, SNEAKERS.top + 0.016, 0.0165, 0.0018, 0.008);
-      lacing(c, 'laces', 'eyelets', laceRows(sh, zFront, SNEAKERS.top - 0.016, 0.0155, 0.0125 * ft), { r: 0.0019, lift: 0.0042, bow: 0.02 });
+      tongue(sh, 'main', zFront + 0.008 * ft, SNEAKERS.top + 0.012, 0.012, 0.0008, 0.006);
+      lacing(c, 'laces', 'eyelets', laceRows(sh, zFront, SNEAKERS.top - 0.016, 0.0155, 0.0125 * ft), { r: 0.0019, lift: 0.0036, bow: 0.02 });
     });
   },
   covers: (c) => bootCovers(c, SNEAKERS),
@@ -799,23 +832,23 @@ registerPart({
     c.sides((side, sgn) => {
       const sh = shoe(c, side, sgn, s);
       const { leg, ft } = sh;
-      upper(sh, 'main');
+      upper(sh, 'main', 19);
       sole(sh, 'sole');
-      lugs(sh, 'sole', 30, { len: 0.012 * ft, depth: 0.0055, to: 0.5 });
+      lugs(sh, 'sole', 20, { len: 0.0145 * ft, depth: 0.0055, to: 0.5 });
       treadBars(sh, 'sole');
       welt(sh, 'welt', 0.0027);
-      shaft(sh, 'main');
-      toeCap(sh, 'cap', 0.124);
+      shaft(sh, 'main', 0, { cols: 14 });
+      toeCap(sh, 'cap', 0.124, 0.0022, 22);
       heelCounter(sh, 'cap', 0.004, -0.04);
       // padded collar and the backstay down to the counter
-      shaftBand(sh, 'main', s.top - 0.03, s.top + 0.004, 0.001, 0.0055);
-      ridge(c, 'cap', leg, leg.m('ankle', -s.top + 0.032), leg.m('ankle', -0.02), BACK, 0.11, (_k, th, t) => shaftGap(sh, th, t), 0.0018, 20);
+      shaftBand(sh, 'main', s.top - 0.03, s.top + 0.004, 0.001, 0.0055, { steps: 4 });
+      ridge(c, 'cap', leg, leg.m('ankle', -s.top + 0.032), leg.m('ankle', -0.02), BACK, 0.11, (_k, th, t) => shaftGap(sh, th, t), 0.0018, 14);
       pullLoop(sh, 'cap', BACK, 0.0075, 0.018, 0.03);
       // quarters stitched over the vamp
-      for (const a of [1, -1]) seam(sh, 'main', (f) => [sh.fz(lerp(0.016, 0.086, f)), (90 - a * lerp(86, 22, f * f)) * DEG], 0.0003, 0.0014, 8);
+      for (const a of [1, -1]) seam(sh, 'main', (f) => [sh.fz(lerp(0.016, 0.086, f)), (90 - a * lerp(86, 22, f * f)) * DEG], 0.0003, 0.0014, 6);
       const zFront = 0.108 * ft;
-      tongue(sh, 'main', zFront + 0.008 * ft, s.top + 0.012, 0.0185, 0.002, 0.007);
-      lacing(c, 'laces', 'eyelets', laceRows(sh, zFront, s.top - 0.012, 0.017, 0.021), { r: 0.0019, lift: 0.0045, bow: 0.022 });
+      tongue(sh, 'main', zFront + 0.008 * ft, s.top + 0.012, 0.013, 0.0008, 0.006);
+      lacing(c, 'laces', 'eyelets', laceRows(sh, zFront, s.top - 0.014, 0.017, 0.026), { r: 0.002, lift: 0.0038, bow: 0.022 });
     });
   },
   covers: (c) => bootCovers(c, combatSpec(c)),
@@ -851,7 +884,7 @@ registerPart({
       upper(sh, 'main');
       sole(sh, 'sole');
       welt(sh, 'welt', 0.0026);
-      heelLines(sh, 'welt', [0.22, 0.42, 0.62], 0.001);
+      heelLines(sh, 'welt', [0.3, 0.58], 0.001);
       shaft(sh, 'main');
       // piping round the scalloped top and down both side seams, with a pull strap at each
       collar(sh, 'trim', 0.0022, 0.0008, 24);
@@ -861,15 +894,14 @@ registerPart({
       }
       // rows of fancy stitching on the shaft, front and back
       for (const centre of [FRONT, BACK]) {
-        for (const lvl of [0.42, 0.56, 0.7, 0.84]) {
+        for (const lvl of [0.46, 0.64, 0.82]) {
           const wide = lvl < 0.5 ? 0.5 : 0.72;
-          shaftSeam(sh, 'trim', (f) => [s.top * (lvl - 0.2 * (1 - 4 * (f - 0.5) * (f - 0.5))), centre + (f - 0.5) * 2 * wide], 0.0005, 0.0011, 9);
+          shaftSeam(sh, 'trim', (f) => [s.top * (lvl - 0.2 * (1 - 4 * (f - 0.5) * (f - 0.5))), centre + (f - 0.5) * 2 * wide], 0.0005, 0.0011, 8);
         }
       }
       // the vamp: its curved top line and the stitched toe "bug"
       for (const a of [1, -1]) seam(sh, 'trim', (f) => [sh.fz(lerp(0.004, 0.088, f)), (90 - a * lerp(84, 0, f * f)) * DEG], 0.0004, 0.0011, 9);
       for (const zr of [0.118, 0.134]) seam(sh, 'trim', (f) => [sh.fz(zr + 0.016 * Math.sin(Math.PI * f)), lerp(28, 152, f) * DEG], 0.0004, 0.001, 8);
-      heelCounter(sh, 'main', -0.004, -0.04, 0.0018);
     });
   },
   covers: (c) => bootCovers(c, { ...cowboySpec(c), top: cowboySpec(c).top - 0.03 }),
@@ -909,18 +941,26 @@ registerPart({
         buckle(c.m('buckle'), _p.clone().addScaledVector(nrm, 0.0055), nrm, new Vector3().crossVectors(Z, nrm).normalize(), 0.0075, 0.0105 * ft, hb, 0.0013);
       }
       // a strap cupping the heel, a riser each side, and the ankle strap with its buckle
-      const cup = heelPath(sh, 44, -SANDALS.margin - 0.003, () => 0.06, 0.004 * ft);
-      strap(c.m('main'), cup.map((q) => q.p), hb, 0.0075, 0.0014, Y);
+      const centre = new Vector3(c.d.hipX * sgn, 0.058, -0.012 * ft);
+      const cup: Vector3[] = [];
+      for (let i = 0; i <= 10; i++) {
+        const a = lerp(-14, 194, i / 10) * DEG;
+        const dir = new Vector3(Math.cos(a) * sgn, 0, -Math.sin(a));
+        cup.push(footEdge(sh, centre, dir, new Vector3()).addScaledVector(dir, 0.0022));
+      }
+      strap(c.m('main'), cup, hb, 0.0075, 0.0014, Y);
       const tA = leg.m('ankle', -0.012);
       const lb = skinAt(leg, tA);
       c.loft('main', leg, { from: tA - 0.011 / leg.length, to: tA + 0.011 / leg.length, steps: 3, offset: (k) => 0.0014 + 0.0026 * flat(k) });
       for (const a of [0, 180]) {
         leg.surf(tA, sh.ang(a * DEG), _p, _n);
         const high = _p.clone().addScaledVector(_n, 0.003);
-        foot.surf(sh.fz(0.002), sh.ang(a * DEG), _q, _n);
-        const low = new Vector3(_q.x + _n.x * 0.003, H * 0.8, _q.z);
-        const mid = new Vector3(_q.x + _n.x * 0.0035, 0.06, _q.z);
-        strap(c.m('main'), [low, mid, high], byIndex([hb, hb, lb]), 0.0075, 0.0013, Z);
+        // up the side of the foot from the footbed, then on to the ankle strap
+        const out = new Vector3(a ? -sgn : sgn, 0, 0);
+        const path: Vector3[] = [];
+        for (const y of [H * 0.8, 0.036, 0.054, 0.07]) path.push(footEdge(sh, _q.set(c.d.hipX * sgn, y, 0.002 * ft), out, new Vector3()).addScaledVector(out, 0.0022));
+        for (const q of path) if (Math.abs(q.x - c.d.hipX * sgn) < Math.abs(high.x - c.d.hipX * sgn) && q.y > 0.05) q.x = high.x;
+        strap(c.m('main'), [...path, high], byIndex([hb, hb, hb, hb, lb]), 0.0075, 0.0013, Z);
       }
       leg.surf(tA, sh.ang(48 * DEG), _p, _n);
       const nb = _n.clone();
@@ -946,18 +986,11 @@ registerPart({
       const sh = shoe(c, side, sgn, s);
       const { foot, leg } = sh;
       // segmented sabaton: overlapping lames from the instep to the toe
-      const lame = (k: number) => 0.0045 * (1 - ((k * 7) % 1)) * smoothstep(0.28, 0.34, k) * (1 - smoothstep(0.9, 1, k));
-      c.loft('main', foot, {
-        from: 0,
-        to: 1,
-        offset: (k) => s.off + lame(k),
-        rows: 44,
-        cols: 16,
-        warp: (p) => {
-          if (p.y < s.sole * 0.6) p.y = s.sole * 0.6;
-          sh.warp(p);
-        },
-      });
+      const lame = (t: number) => 0.0045 * (1 - ((t * 7) % 1)) * smoothstep(0.28, 0.34, t) * (1 - smoothstep(0.9, 1, t));
+      const plates = (o: Partial<LoftOpts>) => shell(sh, 'main', 0, { rows: 38, offset: (_k, _th, t) => s.off + lame(t), ...o });
+      plates({ from: 0, to: sh.fz(HEEL_END) });
+      plates({ from: sh.fz(HEEL_END), to: sh.fz(TOE_END), theta: UNDER, cols: 12 });
+      plates({ from: sh.fz(TOE_END), to: 1 });
       sole(sh, 'sole');
       // a rivet at each end of every lame
       for (let i = 2; i < 7; i++) {
@@ -965,16 +998,16 @@ registerPart({
         for (const a of [16, 164]) {
           const nrm = new Vector3();
           const pos = onUpper(sh, t, a * DEG, 0.0035, new Vector3(), nrm);
-          stud(c.m('trim'), pos, nrm, 0.0028, skinAt(foot, t), 0.0016, 3);
+          stud(c.m('trim'), pos, nrm, 0.0028, skinAt(foot, t), 0.0016);
         }
       }
       shaft(sh, 'main');
       // two lames over the ankle, then the greave: a ridge down the shin and rolled edges
-      shaftBand(sh, 'main', 0.02, 0.058, 0.001, 0.004);
-      shaftBand(sh, 'main', 0.05, 0.088, 0.002, 0.004);
+      shaftBand(sh, 'main', 0.02, 0.058, 0.001, 0.004, { steps: 3 });
+      shaftBand(sh, 'main', 0.05, 0.088, 0.002, 0.004, { steps: 3 });
       ridge(c, 'main', leg, leg.m('ankle', -s.top + 0.03), leg.m('ankle', -0.11), FRONT, 0.1, (_k, th, t) => shaftGap(sh, th, t), 0.003, 22);
-      shaftBand(sh, 'trim', s.top - 0.02, s.top + 0.004, 0.003, 0.005);
-      shaftBand(sh, 'trim', 0.084, 0.102, 0.003, 0.004);
+      shaftBand(sh, 'trim', s.top - 0.02, s.top + 0.004, 0.003, 0.005, { steps: 4 });
+      shaftBand(sh, 'trim', 0.084, 0.102, 0.003, 0.004, { steps: 4 });
       // straps buckled round the calf, riveted to the plate at each side
       for (const h of [s.top * 0.36, s.top * 0.72]) {
         shaft(sh, 'strap', (k) => 0.0012 + 0.002 * Math.sqrt(Math.max(0, Math.sin(Math.PI * k))), { from: leg.m('ankle', -h - 0.009), to: leg.m('ankle', -h + 0.009), steps: 3, theta: [150 * DEG, 390 * DEG], cols: 10, lipStart: 0, rows: undefined });
@@ -985,7 +1018,7 @@ registerPart({
         buckle(c.m('trim'), pos, nrm, new Vector3().crossVectors(Y, nrm).normalize(), 0.008, 0.0115, sk, 0.0014);
         for (const a of [22, 158]) {
           const p2 = onShaft(sh, t, sh.ang(a * DEG), 0.001, new Vector3(), nrm);
-          stud(c.m('trim'), p2, nrm, 0.0034, sk, 0.002, 3);
+          stud(c.m('trim'), p2, nrm, 0.0034, sk, 0.002);
         }
       }
       // knee cop: a domed plate over the kneecap with a wing on the outer side
@@ -998,7 +1031,7 @@ registerPart({
       ball(c.m('main'), facing(kp.clone().addScaledVector(kn, -0.012), kn, [r * 1.0 + 0.012, r * 1.05 + 0.018, 0.036]), sk, { rows: 8, cols: 14 });
       stud(c.m('trim'), kp.clone().addScaledVector(kn, 0.022), kn, 0.011, sk, 0.008, 3);
       leg.surf(kt, sh.ang(8 * DEG), _p, _n);
-      ball(c.m('main'), facing(_p.clone().addScaledVector(_n, LAYER.armor - 0.014), _n, [0.034, 0.04, 0.012]), sk, { rows: 5, cols: 10 });
+      ball(c.m('main'), facing(_p.clone().addScaledVector(_n, LAYER.armor - 0.014), _n, [0.034, 0.04, 0.012]), sk, { rows: 4, cols: 8 });
       stud(c.m('trim'), _p.clone().addScaledVector(_n, LAYER.armor - 0.002), _n, 0.0045, sk, 0.003, 3);
     });
   },
@@ -1091,7 +1124,7 @@ registerPart({
     c.sides((side, sgn) => {
       const sh = shoe(c, side, sgn, ELF);
       const { foot } = sh;
-      upper(sh, 'main', 0, { rows: 30 });
+      upper(sh, 'main', 30, true);
       sole(sh, 'sole');
       shaft(sh, 'main');
       // blanket-stitched cuff, the centre seam along the toe and a stitched sole
