@@ -368,8 +368,8 @@ function pores(x: number, y: number): number {
 }
 const enc = (x: number) => Math.round(255 * Math.pow(clamp(x, 0, 1), 1 / 2.2));
 
-function finish(data: Uint8Array, size: number, srgb: boolean, name: string): DataTexture {
-  const t = new DataTexture(data, size, size, RGBAFormat, UnsignedByteType);
+function finish(data: Uint8Array, size: number, srgb: boolean, name: string, height = size): DataTexture {
+  const t = new DataTexture(data, size, height, RGBAFormat, UnsignedByteType);
   t.wrapS = RepeatWrapping;
   t.wrapT = ClampToEdgeWrapping;
   t.magFilter = LinearFilter;
@@ -392,7 +392,8 @@ export interface FaceTextures {
   normalMap: DataTexture;
 }
 
-const FACE_SIZE = 768;
+// 1024 across (the columns are dense over the face), 512 up: powers of two, for engines that insist
+const FACE_SIZE = 1024;
 let faceCache: { key: string; tex: FaceTextures }[] = [];
 
 /** Paint the face for a head grid: skin tones, lips, brows, lashes; plus a matching normal map. */
@@ -400,14 +401,14 @@ export function faceTextures(g: HeadGrid, colors: FaceColors, face: FaceOptions)
   const key = `${g.key}|${colors.skin}|${colors.brows}|${colors.mouth}`;
   const hit = faceCache.find((e) => e.key === key);
   if (hit) return hit.tex;
-  const S = FACE_SIZE;
+  const S = FACE_SIZE, SH = FACE_SIZE / 2;
   const { rows, cols, X, Y, F, S: SA, ang, row } = g;
   const stub = face.stubble === 'heavy' ? 0.62 : face.stubble === 'light' ? 0.34 : 0;
   const skin = new Color(colors.skin);
   const brow = new Color(colors.brows);
   const lipC = new Color(colors.mouth);
-  const alb = new Uint8Array(S * S * 4);
-  const hgt = new Float32Array(S * S);
+  const alb = new Uint8Array(S * SH * 4);
+  const hgt = new Float32Array(S * SH);
   const { xc, ye, w } = g.eye;
   const wm = g.mouth.w;
   const thick = face.brows === 'thick' ? 1.55 : 1;
@@ -419,11 +420,11 @@ export function faceTextures(g: HeadGrid, colors: FaceColors, face: FaceOptions)
   const g2 = (dx: number, sx: number, dy: number, sy: number) => Math.exp(-(dx * dx) / (sx * sx) - (dy * dy) / (sy * sy));
   // the pen: a slightly unsteady hand
   let wob = 0;
-  const pen = (d: number, wd: number) => 1 - ss(wd * 0.75, wd * 1.35, Math.abs(d + wob));
+  const pen = (d: number, wd: number) => 1 - ss(wd * 0.95, wd * 1.65, Math.abs(d + wob));
   const span1 = (v: number, a0: number, a1: number, soft: number) => ss(a0, a0 + soft, v) * (1 - ss(a1 - soft, a1, v));
 
-  for (let ty = 0; ty < S; ty++) {
-    const gi = ((ty + 0.5) / S) * (rows - 1);
+  for (let ty = 0; ty < SH; ty++) {
+    const gi = ((ty + 0.5) / SH) * (rows - 1);
     const i0 = Math.min(rows - 2, Math.floor(gi));
     const fi = gi - i0;
     for (let tx = 0; tx < S; tx++) {
@@ -470,7 +471,7 @@ export function faceTextures(g: HeadGrid, colors: FaceColors, face: FaceOptions)
           const band = ss(row.lipB - 0.45, row.lipB + 0.5, gi) * (1 - ss(row.lipT - 0.5, row.lipT + 0.45, gi));
           const m = band * edge;
           if (m > 0) {
-            const crease = vnoise(tx / 2.4, ty / 21, 3);
+            const crease = vnoise(tx / 3.2, ty / 14, 3);
             const v = 0.86 + 0.2 * crease;
             // darker towards the line between the lips, lighter on the lower lip's belly
             const toLine = 1 - clamp(Math.abs(gi - row.lineM) / 3.2, 0, 1);
@@ -528,7 +529,7 @@ export function faceTextures(g: HeadGrid, colors: FaceColors, face: FaceOptions)
           if (dist < 1.3) {
             const body = (1 - ss(0.45, 1.15, dist)) * ss(0.0, 0.1, t) * (1 - ss(0.9, 1.0, t)) * ss(0.0045, 0.009, ax);
             // hairs lean outwards: stretch the noise along a slanted direction
-            const hair = vnoise(tx / 1.95 + ty * 0.33 * (x > 0 ? 1 : -1), ty / 7.5, 4);
+            const hair = vnoise(tx / 2.6 + ty * 0.5 * (x > 0 ? 1 : -1), ty / 5, 4);
             const m = clamp(body * (0.5 + 0.95 * hair) * (1 - 0.3 * t), 0, 1) * 0.92 * fw;
             r = lerp(r, brow.r * 0.45, m);
             gC = lerp(gC, brow.g * 0.45, m);
@@ -620,8 +621,8 @@ export function faceTextures(g: HeadGrid, colors: FaceColors, face: FaceOptions)
     }
   }
   const tex: FaceTextures = {
-    map: finish(alb, S, true, 'face_albedo'),
-    normalMap: finish(normalsFromHeight(hgt, S, S, 5, true), S, false, 'face_normal'),
+    map: finish(alb, S, true, 'face_albedo', SH),
+    normalMap: finish(normalsFromHeight(hgt, S, SH, 5, true), S, false, 'face_normal', SH),
   };
   faceCache.unshift({ key, tex });
   for (const old of faceCache.splice(6)) {
