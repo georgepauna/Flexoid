@@ -2,22 +2,52 @@ import { DEG, smoothstep, TAU } from '../core/math';
 import { ball, facing } from '../core/prims';
 import { Vector3 } from 'three';
 import { Ctx, registerPart } from './types';
-import { BACK, band, creases, finer, FRONT, LAYER, legCover, near, patch, piping, ridge, seat, seatCover, skinAt, skirt, trouserLegs, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, creases, finer, FRONT, INK, joint, LAYER, legCover, near, patch, piping, ridge, seat, seatCover, skinAt, skirt, Stroke, strokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
+import { Tube } from '../core/tube';
 
 /** Leg-tube angle of the outer side of a leg (sgn +1 = left leg). */
 const outer = (sgn: number) => (sgn > 0 ? 0 : 180 * DEG);
 
 type Off = (k: number, theta: number, t: number) => number;
 
+/**
+ * The drawn lines of a trouser leg: the outer seam, whiskers at the hip crease,
+ * folds behind and around the knee and, for long legs, the stack at the ankle.
+ */
+function legLines(c: Ctx, ink: string, tube: Tube, sgn: number, off: (theta: number, t: number) => number, end: number, o: { knee?: boolean; stack?: boolean; seam?: boolean } = {}): void {
+  const leg = c.t.legL;
+  const L = leg.length;
+  // angle measured from the front of the leg towards its outer side
+  const A = (a: number) => 90 * DEG - sgn * a;
+  if (o.seam !== false) strokes(c, ink, tube, (th, t) => off(th, t) + 0.0012, [[leg.m('hip', 0.03), end - 0.012 / L, outer(sgn), outer(sgn)]], { taper: false, width: 0.0017, n: 14 });
+  const list: Stroke[] = [
+    [leg.m('hip', 0.06), leg.m('hip', 0.03), A(-0.55), A(0.85)],
+    [leg.m('hip', 0.095), leg.m('hip', 0.07), A(-0.45), A(0.6)],
+  ];
+  if (o.knee !== false && end > leg.m('knee', 0.08)) {
+    joint(c, ink, tube, leg.m('knee', 0.005), BACK, off, { count: 3, reach: 0.04, arc: 1.25 });
+    list.push([leg.m('knee', -0.055), leg.m('knee', -0.04), A(-0.75), A(0.6)], [leg.m('knee', 0.05), leg.m('knee', 0.066), A(0.85), A(-0.45)]);
+  }
+  if (o.stack) list.push([end - 0.056 / L, end - 0.05 / L, A(-1.2), A(0.9)], [end - 0.034 / L, end - 0.03 / L, A(1.35), A(-0.6)]);
+  strokes(c, ink, tube, off, list);
+}
+
 /** What makes trousers read as trousers: a fly, belt loops, hip and seat pockets. */
-function tailoring(c: Ctx, channel: string, top: number, base: number | Off, o: { loops?: boolean; back?: boolean; front?: boolean } = {}): void {
+function tailoring(c: Ctx, channel: string, top: number, base: number | Off, o: { loops?: boolean; back?: boolean; front?: boolean; ink?: string } = {}): void {
   const off: Off = typeof base === 'function' ? base : () => base;
   ridge(c, channel, 'torso', top * 0.4, top - 0.03, FRONT + 0.03, 0.07, off, 0.0018, 40);
   if (o.loops) for (const a of [FRONT - 0.5, FRONT + 0.5, -0.3, Math.PI + 0.3, BACK]) patch(c, channel, 'torso', top - 0.036, top + 0.001, a - 0.045, a + 0.045, LAYER.bottom + 0.003, 0.0015, 3);
   for (const s of [1, -1]) {
     // curved hip pocket openings and patch pockets on the seat
-    if (o.front !== false) piping(c, channel, 'torso', (f) => [top - 0.034 - 0.085 * f * f, FRONT + s * (0.55 + 0.8 * Math.sin((f * Math.PI) / 2))], (th, t) => off(0, th, t) + 0.0005, 0.003);
-    if (o.back !== false) patch(c, channel, 'torso', top * 0.5, top * 0.8, BACK + s * 0.52 - 0.3, BACK + s * 0.52 + 0.3, off, 0.0022);
+    if (o.front !== false) piping(c, o.ink ?? channel, 'torso', (f) => [top - 0.034 - 0.085 * f * f, FRONT + s * (0.55 + 0.8 * Math.sin((f * Math.PI) / 2))], (th, t) => off(0, th, t) + 0.0005, o.ink ? 0.0022 : 0.003);
+    if (o.back !== false) patch(c, channel, 'torso', top * 0.5, top * 0.8, BACK + s * 0.52 - 0.3, BACK + s * 0.52 + 0.3, off, 0.003);
+  }
+  if (o.ink) {
+    // the stitched curve of the fly, the seat seam, and the creases that run out of the crotch
+    const fit = (th: number, t: number) => off(0, th, t);
+    strokes(c, o.ink, 'torso', fit, [[top - 0.034, top * 0.52, FRONT - 0.16, FRONT - 0.16], [top * 0.52, top * 0.42, FRONT - 0.16, FRONT - 0.02]], { taper: false, width: 0.0016 });
+    strokes(c, o.ink, 'torso', fit, [[top - 0.04, top * 0.35, BACK, BACK]], { taper: false, width: 0.0017 });
+    for (const s of [1, -1]) strokes(c, o.ink, 'torso', fit, [[top * 0.36, top * 0.5, FRONT + s * 0.12, FRONT + s * 0.75], [top * 0.3, top * 0.36, FRONT + s * 0.2, FRONT + s * 0.6]]);
   }
 }
 
@@ -38,21 +68,22 @@ registerPart({
   id: 'shorts',
   slot: 'bottom',
   label: 'Shorts',
-  channels: { main: { label: 'Fabric', color: '#5d7a4f' }, band: { label: 'Waistband', color: '#3f5536' } },
+  channels: { main: { label: 'Fabric', color: '#5d7a4f' }, band: { label: 'Waistband', color: '#3f5536' }, ink: INK },
   build(c) {
     const top = seat(c, 'main', LAYER.bottom + 0.001);
     const leg = c.t.legL;
     // loose, slightly flared legs ending mid-thigh
     const end = leg.m('knee', -0.13);
-    const off: Off = (_k, _th, t) => LAYER.bottom + 0.001 + 0.017 * (t / end) * (t / end);
+    const off: Off = (_k, _th, t) => LAYER.bottom + 0.001 + 0.009 * (t / end) * (t / end);
     trouserLegs(c, 'main', end, off, 0.007);
     c.sides((side, sgn) => {
       const tube = c.tube('leg', side);
       ridge(c, 'main', tube, leg.m('hip', 0.03), end, outer(sgn), 0.07, off, 0.0016);
-      band(c, 'main', tube, end - 0.022 / leg.length, end + 0.001, LAYER.bottom + 0.017, 0.002);
+      band(c, 'main', tube, end - 0.022 / leg.length, end + 0.001, LAYER.bottom + 0.0095, 0.002);
+      legLines(c, 'ink', tube, sgn, (th, t) => off(0, th, t), end, { seam: false });
     });
     band(c, 'band', 'torso', top - 0.028, top + 0.002, LAYER.bottom + 0.001, 0.003);
-    tailoring(c, 'main', top, LAYER.bottom + 0.001);
+    tailoring(c, 'main', top, LAYER.bottom + 0.001, { ink: 'ink' });
     // drawcord ends
     for (const s of [1, -1]) piping(c, 'band', 'torso', (f) => [top - 0.014 - 0.075 * f, FRONT + s * (0.05 + 0.03 * f)], LAYER.bottom + 0.004, 0.0028, 5);
   },
@@ -67,6 +98,7 @@ registerPart({
     main: { label: 'Denim', color: '#3f5f8f', kind: 'denim' },
     belt: { label: 'Belt', color: '#4a3524', kind: 'leather' },
     buckle: { label: 'Buckle', color: '#c9b37a', kind: 'metal' },
+    ink: INK,
   },
   build(c) {
     const top = seat(c, 'main', LAYER.bottom);
@@ -78,8 +110,10 @@ registerPart({
     // straight leg with a little room below the thigh, creased behind the knee and stacked at the ankle
     const off: Off = (_k, th, t) => {
       const k = t / end;
-      const stack = 0.004 * smoothstep(0.84, 0.92, k) * (1 - smoothstep(0.965, 0.99, k)) * (0.5 + 0.5 * Math.cos(((t * L) / 0.034) * TAU + 1.5 * Math.sin(th)));
-      return LAYER.bottom + 0.001 + 0.006 * smoothstep(0.1, 0.6, k) + fold(th, t) + stack;
+      // cloth stacked on the boot: each fold swells and breaks off sharply
+      const x = (t * L) / 0.034 + 0.24 * Math.sin(th);
+      const stack = 0.0055 * smoothstep(0.84, 0.92, k) * (1 - smoothstep(0.965, 0.99, k)) * Math.pow(x - Math.floor(x), 1.6);
+      return LAYER.bottom + 0.001 + 0.003 * smoothstep(0.1, 0.6, k) + fold(th, t) + stack;
     };
     const dense = finer(leg, knee, 26, 0.14);
     const rows = (t: number) => (t > end * 0.82 ? (3.5 * L) / 0.034 : dense(t));
@@ -88,9 +122,10 @@ registerPart({
       const tube = c.tube('leg', side);
       ridge(c, 'main', tube, leg.m('hip', 0.03), end, outer(sgn), 0.07, off, 0.0016, rows);
       // stitched hems
-      band(c, 'main', tube, leg.m('ankle', -0.05), leg.m('ankle', -0.028), LAYER.bottom + 0.007, 0.0025);
+      band(c, 'main', tube, leg.m('ankle', -0.05), leg.m('ankle', -0.028), LAYER.bottom + 0.004, 0.0025);
+      legLines(c, 'ink', tube, sgn, (th, t) => off(0, th, t), end, { stack: true });
     });
-    tailoring(c, 'main', top, LAYER.bottom, { loops: true });
+    tailoring(c, 'main', top, LAYER.bottom, { loops: true, ink: 'ink' });
     band(c, 'belt', 'torso', top - 0.03, top - 0.004, LAYER.bottom, 0.003);
     buckle(c, 'buckle', (top - 0.03 + top - 0.004) / 2, LAYER.bottom + 0.001);
   },
@@ -120,7 +155,9 @@ registerPart({
   channels: {
     main: { label: 'Fabric', color: '#77705a' },
     pocket: { label: 'Pockets', color: '#69634f' },
-    belt: { label: 'Belt', color: '#2f2c27', kind: 'leather' },
+    belt: { label: 'Belt & strap', color: '#2f2c27', kind: 'leather' },
+    buckle: { label: 'Buckles', color: '#b9b2a0', kind: 'metal' },
+    ink: INK,
   },
   build(c) {
     const leg = c.t.legL;
@@ -128,30 +165,47 @@ registerPart({
     const top = c.t.torso.m('belt', 0.035);
     const seatOff: Off = (_k, _th, t) => LAYER.bottom + 0.001 + 0.006 * (1 - smoothstep(0.3, 0.62, t / top));
     c.loft('main', 'torso', { from: 0, to: top, lipEnd: 0.006, rows: 60, offset: seatOff });
-    tailoring(c, 'main', top, seatOff, { loops: true, front: false });
+    tailoring(c, 'main', top, seatOff, { loops: true, front: false, ink: 'ink' });
     const end = leg.m('ankle', -0.035);
-    // baggy through the thigh and calf, gathered in at the ankle; slimmer on the inside so the legs don't merge
-    const loose = (k: number, th: number, _t: number, sgn: number) => {
-      const bag = (0.012 + 0.012 * Math.sin(Math.PI * Math.pow(k, 0.8))) * smoothstep(0.0, 0.3, k) - 0.008 * smoothstep(0.86, 1, k);
-      return LAYER.bottom + 0.004 + bag * (1 - 0.55 * near(th, outer(-sgn), 1.2));
+    // a working cut: some room through the thigh and calf, gathered in at the ankle, with hard folds behind the knee
+    const knee = leg.m('knee', 0.01);
+    const fold = creases(leg, knee, BACK, 0.0045);
+    const loose = (k: number, th: number, t: number, sgn: number) => {
+      const bag = (0.004 + 0.006 * Math.sin(Math.PI * Math.pow(k, 0.8))) * smoothstep(0.0, 0.3, k) - 0.004 * smoothstep(0.86, 1, k);
+      return LAYER.bottom + 0.003 + bag * (1 - 0.55 * near(th, outer(-sgn), 1.2)) + (t > 0 ? fold(th, t) : 0);
     };
-    trouserLegs(c, 'main', end, loose, 0.006);
+    trouserLegs(c, 'main', end, loose, 0.006, finer(leg, knee, 26, 0.14));
     c.sides((side, sgn) => {
       const tube = c.tube('leg', side);
-      band(c, 'main', tube, leg.m('ankle', -0.075), leg.m('ankle', -0.03), LAYER.bottom + 0.006, 0.006);
+      band(c, 'main', tube, leg.m('ankle', -0.075), leg.m('ankle', -0.03), LAYER.bottom + 0.003, 0.005);
+      const fit = (th: number, t: number) => loose(t / end, th, t, sgn);
+      legLines(c, 'ink', tube, sgn, fit, end, { stack: true });
+      // double-layer knee panel
+      patch(c, 'pocket', tube, leg.m('knee', -0.065), leg.m('knee', 0.08), 90 * DEG - 0.9, 90 * DEG + 0.9, (_k, th, t) => fit(th, t) + 0.0005, 0.0035, 7);
+      // a strap round the right thigh, buckled at the front
+      if (sgn < 0) {
+        const s0 = leg.m('hip', 0.125);
+        const s1 = leg.m('hip', 0.153);
+        band(c, 'belt', tube, s0, s1, 0, 0, { offset: (k, th, t) => fit(th, t) + 0.001 + 0.0035 * Math.pow(Math.max(0, Math.sin(Math.PI * k)), 0.3) });
+        const p = new Vector3();
+        const n = new Vector3();
+        tube.surf((s0 + s1) / 2, 90 * DEG + 0.5, p, n);
+        ball(c.m('buckle'), facing(p.addScaledVector(n, fit(90 * DEG + 0.5, (s0 + s1) / 2) + 0.004), n, [0.015, 0.018, 0.003]), skinAt(tube, (s0 + s1) / 2), { rows: 5, cols: 10, warp: (q) => void q.multiplyScalar(1 / Math.max(Math.abs(q.x), Math.abs(q.y), 0.6)) });
+      }
       // bellows pocket with a flap on the outside of each thigh
       const o = outer(sgn);
       const t0 = leg.m('knee', -0.2);
       const t1 = leg.m('knee', -0.06);
       const k0 = (t0 + t1) / 2 / end;
       const base = loose(k0, o, 0, sgn);
+      const box = (k: number, th: number, w: number) => Math.pow(Math.max(0, near(th, o, w) * Math.sin(Math.PI * k)), 0.2);
       c.loft('pocket', tube, {
         from: t0,
         to: t1,
         theta: [o - 0.75, o + 0.75],
         steps: 6,
         cols: 8,
-        offset: (k, th) => base - 0.004 + 0.02 * Math.pow(near(th, o, 0.75), 0.35) * Math.pow(Math.sin(Math.PI * k), 0.3),
+        offset: (k, th) => base - 0.004 + 0.016 * box(k, th, 0.75),
       });
       c.loft('pocket', tube, {
         from: t0 - 0.006,
@@ -159,10 +213,11 @@ registerPart({
         theta: [o - 0.8, o + 0.8],
         steps: 4,
         cols: 8,
-        offset: (k, th) => base - 0.004 + 0.027 * Math.pow(near(th, o, 0.8), 0.35) * Math.pow(Math.sin(Math.PI * k), 0.3),
+        offset: (k, th) => base - 0.004 + 0.021 * box(k, th, 0.8),
       });
     });
     band(c, 'belt', 'torso', top - 0.03, top - 0.004, LAYER.bottom + 0.001, 0.003);
+    buckle(c, 'buckle', top - 0.017, LAYER.bottom + 0.002);
   },
   covers: (c) => [seatCover(c, c.t.torso.m('belt', 0.035)), ...legCover(c.t.legL.m('ankle', -0.035))],
 });

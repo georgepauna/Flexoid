@@ -22,7 +22,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     parts: {
       hair: 'short',
       glasses: 'aviator',
-      top: { id: 'jacket', colors: { main: '#26211e', shirt: '#b9b4a8' } },
+      top: { id: 'jacket', colors: { main: '#26211e', panel: '#3a3431', shirt: '#b9b4a8' } },
       bottom: { id: 'jeans', colors: { main: '#2e3a4d' } },
       boots: { id: 'combat', colors: { main: '#221d1a' } },
       gloves: { id: 'fingerless', colors: { main: '#221d1a' } },

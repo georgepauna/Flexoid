@@ -2,24 +2,19 @@ import { DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, Repe
 import type { MatKind } from './parts/types';
 
 /**
- * Procedural, tileable PBR detail textures: one small set per material kind,
- * shared by every material of that kind and tinted by the material colour.
- * Everything is plain typed-array maths, so it works in Node as well.
+ * Procedural, tileable comic-style textures: one small hand-inked tile per
+ * material kind, shared by every material of that kind and tinted by the
+ * material colour. Everything is plain typed-array maths, so it works in Node
+ * as well.
  *
  * Conventions: UVs are in units of 0.25 m (see builder.addGrid) and each kind
- * repeats `repeat` times per unit, baked into the UVs. Normal maps follow the
- * glTF convention (green up), used with normalScale.y < 0 as GLTFLoader does.
+ * repeats `repeat` times per unit, baked into the UVs.
  */
 export interface TextureSet {
   /** Albedo multiplier (sRGB), tinted by material.color. */
   map: DataTexture;
-  normalMap: DataTexture;
-  /** R = cavity occlusion, G = roughness, B = metalness multiplier (glTF ORM). */
-  orm: DataTexture;
   /** Tiles per UV unit (0.25 m). Always even, so closed loops stay seamless. */
   repeat: number;
-  /** Normal strength for the material. */
-  bump: number;
 }
 
 const SIZE = 256;
@@ -79,181 +74,224 @@ const fr = (x: number) => x - Math.floor(x);
 const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const ss = (a: number, b: number, x: number) => sm(sat((x - a) / (b - a)));
 
+// ---- ink ---------------------------------------------------------------------
+/**
+ * Pen strokes, rasterised into a tile that wraps: clusters of roughly parallel
+ * strokes (hatching), each one tapered like a brush-pen line.
+ */
+interface StrokeSpec {
+  /** Clusters per tile. */
+  n: number;
+  /** Strokes per cluster. */
+  per: [number, number];
+  /** Stroke length, pixels. */
+  len: [number, number];
+  /** Widest half-width, pixels. */
+  width: number;
+  /** Mean direction (radians, 0 = along u) and how far clusters stray from it. */
+  angle: number;
+  spread: number;
+  /** Distance between the strokes of a cluster, pixels. */
+  gap: number;
+  /** Sideways bow of a stroke as a fraction of its length. */
+  bow?: number;
+}
+
+function strokes(seed: number, sp: StrokeSpec): Float32Array {
+  const out = new Float32Array(SIZE * SIZE);
+  let k = 0;
+  const rnd = () => h2(k++, seed, 77);
+  const stamp = (x: number, y: number, r: number, a: number) => {
+    const x0 = Math.floor(x - r - 1), x1 = Math.ceil(x + r + 1), y0 = Math.floor(y - r - 1), y1 = Math.ceil(y + r + 1);
+    for (let yy = y0; yy <= y1; yy++)
+      for (let xx = x0; xx <= x1; xx++) {
+        const d = Math.hypot(xx + 0.5 - x, yy + 0.5 - y);
+        const c = a * sat(r + 0.6 - d);
+        if (c <= 0) continue;
+        const i = mod(yy, SIZE) * SIZE + mod(xx, SIZE);
+        if (c > out[i]) out[i] = c;
+      }
+  };
+  for (let c = 0; c < sp.n; c++) {
+    const cx = rnd() * SIZE, cy = rnd() * SIZE;
+    const ang = sp.angle + (rnd() - 0.5) * 2 * sp.spread;
+    const dx = Math.cos(ang), dy = Math.sin(ang);
+    const count = Math.round(lerp(sp.per[0], sp.per[1], rnd()));
+    const base = lerp(sp.len[0], sp.len[1], rnd());
+    for (let s = 0; s < count; s++) {
+      const off = (s - (count - 1) / 2) * sp.gap * (0.8 + 0.4 * rnd());
+      const len = base * (0.55 + 0.6 * rnd());
+      const slide = (rnd() - 0.5) * base * 0.35;
+      const bow = (sp.bow ?? 0.04) * len * (rnd() - 0.5) * 2;
+      const w = sp.width * (0.7 + 0.5 * rnd());
+      const a = 0.75 + 0.25 * rnd();
+      const steps = Math.ceil(len * 2);
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const along = (t - 0.5) * len + slide;
+        const side = off + bow * Math.sin(Math.PI * t);
+        // a pen line: quick to full width, long tapering tail
+        const r = w * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.7)), 0.8);
+        stamp(cx + dx * along - dy * side, cy + dy * along + dx * side, r, a);
+      }
+    }
+  }
+  return out;
+}
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
 // ---- patterns ------------------------------------------------------------------
-/** One texel of a pattern: height 0..1, albedo multiplier (grey or rgb), roughness 0..1. */
+/** One texel of a pattern: albedo multiplier (grey or rgb). */
 interface Texel {
-  h: number;
   r: number;
   g: number;
   b: number;
-  rough: number;
 }
 interface Pattern {
   repeat: number;
-  bump: number;
-  at(u: number, v: number, o: Texel): void;
+  /** Dark pen strokes and how black they go. */
+  ink?: StrokeSpec;
+  dark?: number;
+  /** Light strokes: scuffs, scratches, worn highlights. */
+  wear?: StrokeSpec;
+  light?: number;
+  /** The flat painted base under the lines. */
+  base(u: number, v: number, o: Texel): void;
 }
 const _c: [number, number] = [0, 0];
 const grey = (o: Texel, a: number) => (o.r = o.g = o.b = a);
+const UP = Math.PI / 2;
 
+/**
+ * The comic look: flat painted colour with soft tonal blotches, hand-drawn
+ * hatching and a few worn highlights. No fine weave or grain: lines carry the
+ * material instead, as in an inked drawing.
+ */
 const PATTERNS: Partial<Record<MatKind, Pattern>> = {
   cloth: {
-    repeat: 4,
-    bump: 0.55,
-    at(u, v, o) {
-      const x = u * 64, y = v * 64;
-      const fx = Math.sin(Math.PI * fr(x)), fy = Math.sin(Math.PI * fr(y));
-      const over = (Math.floor(x) + Math.floor(y)) & 1;
-      const thread = over ? fx * (0.5 + 0.5 * fy) : fy * (0.5 + 0.5 * fx);
-      const slub = noise(u, v, 64, 6, 3) * 0.5 + noise(u, v, 6, 64, 4) * 0.5;
-      o.h = sat(thread * 0.8 + slub * 0.2);
-      grey(o, 0.8 + 0.12 * thread + 0.08 * fbm(u, v, 5, 3, 7) + 0.06 * (slub - 0.5));
-      o.rough = 0.95 - 0.1 * thread;
+    repeat: 2,
+    ink: { n: 7, per: [2, 5], len: [40, 110], width: 1.7, angle: UP, spread: 0.55, gap: 7, bow: 0.08 },
+    dark: 0.62,
+    wear: { n: 3, per: [1, 3], len: [30, 70], width: 1.6, angle: UP, spread: 0.7, gap: 8 },
+    light: 0.1,
+    base(u, v, o) {
+      grey(o, 0.9 + 0.08 * (fbm(u, v, 3, 3, 7) - 0.5) * 2 * 0.5);
     },
   },
   denim: {
-    repeat: 4,
-    bump: 0.7,
-    at(u, v, o) {
-      const x = u * 64, y = v * 64;
-      // 3/1 twill: diagonal ridges of indigo warp over a pale weft
-      const d = fr((x + y) / 4);
-      const ridge = Math.sin(Math.PI * Math.min(1, d / 0.75));
-      const weft = d > 0.75 ? Math.sin((Math.PI * (d - 0.75)) / 0.25) : 0;
-      const thread = Math.sin(Math.PI * fr(x));
-      const slub = noise(u, v, 96, 4, 11);
-      o.h = sat(ridge * (0.55 + 0.45 * thread) + weft * 0.25);
-      const fade = fbm(u, v, 4, 3, 5);
-      const a = 0.66 + 0.16 * ridge * thread + 0.14 * (slub - 0.5) + 0.1 * (fade - 0.5);
-      // the pale weft shows as lighter, slightly desaturated specks
-      o.r = sat(a + 0.42 * weft);
-      o.g = sat(a + 0.4 * weft);
-      o.b = sat(a + 0.34 * weft);
-      o.rough = 0.9 - 0.08 * ridge;
+    repeat: 2,
+    ink: { n: 8, per: [2, 4], len: [35, 100], width: 1.6, angle: UP, spread: 0.35, gap: 6, bow: 0.05 },
+    dark: 0.6,
+    wear: { n: 6, per: [2, 5], len: [30, 90], width: 2.2, angle: UP, spread: 0.3, gap: 6 },
+    light: 0.2,
+    base(u, v, o) {
+      // faint twill, drawn as broken diagonal dashes
+      const d = fr((u + v) * 40);
+      const twill = ss(0.0, 0.25, d) * (1 - ss(0.25, 0.5, d)) * ss(0.45, 0.6, noise(u, v, 24, 24, 3));
+      const a = 0.88 + 0.07 * (fbm(u, v, 3, 3, 5) - 0.5) + 0.06 * twill;
+      o.r = a;
+      o.g = a;
+      o.b = a * 0.99;
     },
   },
   knit: {
-    repeat: 4,
-    bump: 0.9,
-    at(u, v, o) {
-      const cx = fr(u * 16) - 0.5;
-      const cy = fr(v * 20);
-      // two strands per stitch forming a V
-      const xs = 0.08 + 0.3 * cy;
-      const dist = Math.min(Math.abs(cx - xs), Math.abs(cx + xs), Math.abs(Math.abs(cx) - (0.38 + 0.3 * (cy - 1))));
-      const strand = ss(0.2, 0.02, dist);
-      const fuzz = fbm(u, v, 48, 2, 21);
-      o.h = sat(strand * 0.85 + fuzz * 0.15);
-      grey(o, 0.74 + 0.2 * strand + 0.08 * (fuzz - 0.5) + 0.06 * (fbm(u, v, 4, 2, 2) - 0.5));
-      o.rough = 0.97;
+    repeat: 2,
+    ink: { n: 5, per: [2, 4], len: [30, 80], width: 1.5, angle: UP, spread: 0.5, gap: 7 },
+    dark: 0.5,
+    base(u, v, o) {
+      // ribs drawn as rows of short dark ticks
+      const rib = fr(u * 20);
+      const tick = (1 - ss(0.0, 0.16, Math.abs(rib - 0.5))) * ss(0.25, 0.4, Math.sin(Math.PI * fr(v * 20 + 0.5 * Math.floor(u * 20))));
+      grey(o, 0.92 - 0.16 * tick + 0.06 * (fbm(u, v, 3, 2, 9) - 0.5));
     },
   },
   leather: {
-    repeat: 4,
-    bump: 0.6,
-    at(u, v, o) {
-      cells(u, v, 22, 31, _c);
-      const crease = ss(0.0, 0.16, _c[1] - _c[0]);
-      cells(u, v, 6, 32, _c);
-      const fold = ss(0.0, 0.07, _c[1] - _c[0]);
-      const grain = fbm(u, v, 40, 2, 33);
-      o.h = sat(crease * 0.6 + fold * 0.25 + grain * 0.15);
-      const wear = fbm(u, v, 5, 3, 34);
-      grey(o, 0.78 + 0.12 * crease + 0.08 * fold * crease + 0.1 * (wear - 0.5));
-      o.rough = sat(0.4 + 0.22 * (1 - crease) + 0.22 * (wear - 0.35) + 0.1 * grain);
+    repeat: 2,
+    ink: { n: 10, per: [2, 5], len: [16, 60], width: 1.5, angle: 0.6, spread: 1.6, gap: 5, bow: 0.1 },
+    dark: 0.6,
+    wear: { n: 7, per: [1, 3], len: [14, 50], width: 1.8, angle: 0.3, spread: 1.6, gap: 6 },
+    light: 0.26,
+    base(u, v, o) {
+      const blot = fbm(u, v, 3, 3, 2);
+      const a = 0.86 + 0.14 * (blot - 0.5);
+      o.r = a;
+      o.g = a * 0.985;
+      o.b = a * 0.97;
     },
   },
   metal: {
     repeat: 2,
-    bump: 0.3,
-    at(u, v, o) {
-      const brush = noise(u, v, 6, 256, 41) * 0.6 + noise(u, v, 16, 128, 42) * 0.4;
-      const ding = fbm(u, v, 6, 3, 43);
-      cells(u, v, 5, 44, _c);
-      const pit = ss(0.07, 0.0, _c[0]) * 0.6;
-      o.h = sat(0.5 + 0.28 * (brush - 0.5) + 0.3 * (ding - 0.5) - 0.5 * pit);
-      grey(o, 0.86 + 0.1 * brush + 0.08 * (ding - 0.5) - 0.2 * pit);
-      o.rough = sat(0.26 + 0.3 * ding + 0.14 * brush + 0.3 * pit);
+    ink: { n: 6, per: [1, 3], len: [20, 90], width: 1.2, angle: 0.4, spread: 1.6, gap: 6 },
+    dark: 0.55,
+    wear: { n: 12, per: [1, 4], len: [20, 120], width: 1.3, angle: 0.2, spread: 1.6, gap: 4 },
+    light: 0.38,
+    base(u, v, o) {
+      // dents and grime as soft dark patches
+      const grime = ss(0.55, 0.8, fbm(u, v, 3, 3, 12));
+      grey(o, 0.86 - 0.2 * grime + 0.06 * (noise(u, v, 6, 6, 4) - 0.5));
     },
   },
   skin: {
-    repeat: 4,
-    bump: 0.16,
-    at(u, v, o) {
-      cells(u, v, 60, 51, _c);
-      const pore = ss(0.0, 0.34, _c[0]);
-      const line = ss(0.0, 0.1, _c[1] - _c[0]);
-      const mott = fbm(u, v, 6, 3, 52);
-      o.h = sat(0.55 * pore + 0.45 * line);
-      // blood shows through unevenly: mottle towards red, never grey
-      const a = 0.93 + 0.07 * mott;
-      o.r = sat(a + 0.02);
-      o.g = sat(a - 0.03 * (1 - mott));
-      o.b = sat(a - 0.045 * (1 - mott));
-      o.rough = sat(0.5 + 0.16 * mott + 0.1 * (1 - line));
+    repeat: 2,
+    ink: { n: 3, per: [3, 5], len: [14, 34], width: 1.0, angle: 0.9, spread: 0.5, gap: 5 },
+    dark: 0.2,
+    base(u, v, o) {
+      const m = fbm(u, v, 3, 3, 21);
+      o.r = 0.97 + 0.03 * (m - 0.5);
+      o.g = 0.96 + 0.05 * (m - 0.5);
+      o.b = 0.95 + 0.07 * (m - 0.5);
     },
   },
   hair: {
     repeat: 2,
-    bump: 0.9,
-    at(u, v, o) {
-      // strands run along v
-      const a = noise(u, v, 128, 3, 61);
-      const b = noise(u, v, 48, 2, 62);
-      const cl = noise(u, v, 14, 2, 63);
-      o.h = sat(a * 0.45 + b * 0.3 + cl * 0.25);
-      grey(o, sat(0.62 + 0.3 * (a - 0.5) + 0.34 * (cl - 0.5) + 0.2 * (b - 0.5)));
-      o.rough = sat(0.38 + 0.3 * a);
+    ink: { n: 22, per: [1, 3], len: [90, 220], width: 2.1, angle: UP, spread: 0.12, gap: 7, bow: 0.04 },
+    dark: 0.8,
+    wear: { n: 14, per: [1, 3], len: [70, 180], width: 2.4, angle: UP, spread: 0.12, gap: 7, bow: 0.04 },
+    light: 0.55,
+    base(u, v, o) {
+      grey(o, 0.82 + 0.1 * (noise(u, v, 16, 2, 5) - 0.5));
     },
   },
   fur: {
-    repeat: 4,
-    bump: 1,
-    at(u, v, o) {
-      const a = noise(u, v, 96, 14, 71);
-      const b = noise(u, v, 36, 6, 72);
-      o.h = sat(a * 0.6 + b * 0.4);
-      grey(o, sat(0.64 + 0.3 * (a - 0.5) + 0.36 * (b - 0.5)));
-      o.rough = 1;
+    repeat: 2,
+    ink: { n: 40, per: [1, 3], len: [14, 40], width: 1.3, angle: UP, spread: 0.45, gap: 5, bow: 0.1 },
+    dark: 0.5,
+    wear: { n: 26, per: [1, 2], len: [14, 36], width: 1.4, angle: UP, spread: 0.45, gap: 5, bow: 0.1 },
+    light: 0.22,
+    base(u, v, o) {
+      grey(o, 0.84 + 0.1 * (fbm(u, v, 4, 2, 15) - 0.5));
     },
   },
   rubber: {
-    repeat: 4,
-    bump: 0.3,
-    at(u, v, o) {
-      const n = fbm(u, v, 56, 2, 81);
-      const w = fbm(u, v, 5, 3, 82);
-      o.h = n;
-      grey(o, 0.86 + 0.1 * (w - 0.5) + 0.06 * (n - 0.5));
-      o.rough = sat(0.78 + 0.2 * (w - 0.5));
+    repeat: 2,
+    ink: { n: 4, per: [1, 3], len: [16, 50], width: 1.3, angle: 0, spread: 1.6, gap: 6 },
+    dark: 0.5,
+    wear: { n: 4, per: [1, 2], len: [14, 40], width: 1.4, angle: 0, spread: 1.6, gap: 6 },
+    light: 0.16,
+    base(u, v, o) {
+      grey(o, 0.9 + 0.08 * (fbm(u, v, 3, 2, 31) - 0.5));
     },
   },
   felt: {
-    repeat: 4,
-    bump: 0.45,
-    at(u, v, o) {
-      const n = fbm(u, v, 40, 3, 91);
-      const f = noise(u, v, 110, 20, 92) * 0.5 + noise(u, v, 20, 110, 93) * 0.5;
-      o.h = sat(n * 0.6 + f * 0.4);
-      grey(o, 0.82 + 0.14 * (n - 0.5) + 0.1 * (f - 0.5));
-      o.rough = 1;
+    repeat: 2,
+    ink: { n: 5, per: [2, 4], len: [26, 70], width: 1.5, angle: UP, spread: 0.8, gap: 7 },
+    dark: 0.5,
+    base(u, v, o) {
+      grey(o, 0.9 + 0.1 * (fbm(u, v, 3, 3, 41) - 0.5));
     },
   },
   straw: {
-    repeat: 4,
-    bump: 1,
-    at(u, v, o) {
-      const x = u * 16, y = v * 16;
-      const fx = fr(x), fy = fr(y);
-      const over = (Math.floor(x) + Math.floor(y)) & 1;
-      // flat strips with rounded edges, fibres along each strip
-      const edge = over ? ss(0, 0.16, fx) * ss(1, 0.84, fx) : ss(0, 0.16, fy) * ss(1, 0.84, fy);
-      const dip = over ? 0.6 + 0.4 * Math.sin(Math.PI * fy) : 0.6 + 0.4 * Math.sin(Math.PI * fx);
-      const fibre = over ? noise(u, v, 160, 8, 101) : noise(u, v, 8, 160, 102);
-      o.h = sat(edge * dip * 0.85 + fibre * 0.15);
-      const tone = h2(Math.floor(over ? x : y), over, 103);
-      grey(o, sat(0.7 + 0.16 * edge * dip + 0.14 * (fibre - 0.5) + 0.12 * (tone - 0.5)));
-      o.rough = 0.72 + 0.2 * fibre;
+    repeat: 2,
+    ink: { n: 9, per: [2, 4], len: [20, 60], width: 1.3, angle: 0, spread: 0.3, gap: 6 },
+    dark: 0.5,
+    base(u, v, o) {
+      // plaited bands with a dark line between them
+      const band = fr(v * 16);
+      const line = 1 - ss(0.0, 0.12, Math.min(band, 1 - band));
+      const a = 0.92 - 0.3 * line + 0.08 * (noise(u, v, 32, 16, 6) - 0.5);
+      o.r = a;
+      o.g = a * 0.98;
+      o.b = a * 0.93;
     },
   },
 };
@@ -294,46 +332,36 @@ export function normalsFromHeight(h: Float32Array, w: number, hgt: number, stren
 const toSRGB = (x: number) => Math.round(255 * Math.pow(sat(x), 1 / 2.2));
 const CACHE = new Map<string, TextureSet>();
 
-/** The shared detail textures of a material kind, or null for smooth kinds (glass, plastic, eyes). */
+/** The shared inked texture of a material kind, or null for smooth kinds (glass, plastic, eyes). */
 export function getTextures(kind: MatKind): TextureSet | null {
   const p = PATTERNS[kind];
   if (!p) return null;
   let set = CACHE.get(kind);
   if (set) return set;
   const n = SIZE * SIZE;
-  const height = new Float32Array(n);
   const alb = new Uint8Array(n * 4);
-  const orm = new Uint8Array(n * 4);
-  const o: Texel = { h: 0, r: 1, g: 1, b: 1, rough: 1 };
+  const seed = kind.length * 131 + kind.charCodeAt(0) * 17 + kind.charCodeAt(kind.length - 1);
+  const ink = p.ink ? strokes(seed, p.ink) : null;
+  const wear = p.wear ? strokes(seed + 500, p.wear) : null;
+  const o: Texel = { r: 1, g: 1, b: 1 };
   for (let y = 0; y < SIZE; y++)
     for (let x = 0; x < SIZE; x++) {
-      p.at((x + 0.5) / SIZE, (y + 0.5) / SIZE, o);
+      p.base((x + 0.5) / SIZE, (y + 0.5) / SIZE, o);
       const i = y * SIZE + x;
-      height[i] = o.h;
-      alb[i * 4] = toSRGB(o.r);
-      alb[i * 4 + 1] = toSRGB(o.g);
-      alb[i * 4 + 2] = toSRGB(o.b);
+      const up = wear ? (p.light ?? 0.2) * wear[i] : 0;
+      const down = ink ? 1 - (p.dark ?? 0.5) * ink[i] : 1;
+      alb[i * 4] = toSRGB((o.r + up) * down);
+      alb[i * 4 + 1] = toSRGB((o.g + up) * down);
+      alb[i * 4 + 2] = toSRGB((o.b + up) * down);
       alb[i * 4 + 3] = 255;
-      orm[i * 4] = Math.round(255 * sat(0.55 + 0.45 * o.h));
-      orm[i * 4 + 1] = Math.round(255 * sat(o.rough));
-      orm[i * 4 + 2] = 255;
-      orm[i * 4 + 3] = 255;
     }
-  set = {
-    map: tex(alb, true),
-    normalMap: tex(normalsFromHeight(height, SIZE, SIZE, 6), false),
-    orm: tex(orm, false),
-    repeat: p.repeat,
-    bump: p.bump,
-  };
-  set.map.name = `${kind}_albedo`;
-  set.normalMap.name = `${kind}_normal`;
-  set.orm.name = `${kind}_orm`;
+  set = { map: tex(alb, true), repeat: p.repeat };
+  set.map.name = `${kind}_ink`;
   CACHE.set(kind, set);
   return set;
 }
 
-/** Tiles per UV unit for a kind (1 when it has no detail textures). */
+/** Tiles per UV unit for a kind (1 when it has no texture). */
 export function uvRepeat(kind: MatKind): number {
   return PATTERNS[kind]?.repeat ?? 1;
 }

@@ -23,7 +23,7 @@ export const LAYER = {
   /** shirts */
   top: 0.0125,
   /** jackets, hoodies, robes */
-  outer: 0.019,
+  outer: 0.0165,
   /** plate armour */
   armor: 0.027,
 };
@@ -79,11 +79,12 @@ const tubeOf = (c: Ctx, tube: Tube | TubeName): Tube => (typeof tube === 'string
 const extent = (g: Ring, cs: number, sn: number) => g.c.x * cs + g.c.z * sn + Math.hypot((cs >= 0 ? g.r[0] : g.r[1]) * cs, (sn >= 0 ? g.r[2] : g.r[3]) * sn);
 
 /**
- * Wearing ease: the extra gap that lets cloth hang between two torso heights
- * (by default hips to chest) instead of shrink-wrapping the waist. Tops that
+ * Wearing ease: a little extra gap that lets cloth hang between two torso
+ * heights (by default hips to chest) instead of shrink-wrapping the waist,
+ * while still showing the taper of the body underneath. Tops that
  * use the default carry the tag 'ease' so neckwear can lie on top of them.
  */
-export function torsoEase(c: Ctx, amount = 0.6, t0 = c.t.torso.m('hips'), t1 = c.t.torso.m('chest'), max = 0.024): (theta: number, t: number) => number {
+export function torsoEase(c: Ctx, amount = 0.28, t0 = c.t.torso.m('hips'), t1 = c.t.torso.m('chest'), max = 0.011): (theta: number, t: number) => number {
   const torso = c.t.torso;
   const a = makeRing();
   const b = makeRing();
@@ -107,7 +108,7 @@ export function topEase(c: Ctx): (theta: number, t: number) => number {
 }
 const _ease = new WeakMap<Ctx, (theta: number, t: number) => number>();
 
-/** A few soft creases across a tube around one spot (elbows, knees): add to a loft offset. */
+/** A few hard-edged folds across a tube around one spot (elbows, knees): add to a loft offset. */
 export function creases(tube: Tube, at: number, side: number, depth = 0.004, spread = 0.05, pitch = 0.042): (theta: number, t: number) => number {
   const L = tube.length;
   return (theta, t) => {
@@ -116,7 +117,10 @@ export function creases(tube: Tube, at: number, side: number, depth = 0.004, spr
     // folds wander and fade round the limb, so they never read as stacked rings
     const wander = 1.9 * Math.sin(theta * 2 + at * 37) + 0.9 * Math.sin(theta * 5 + 1.3);
     const fade = 0.55 + 0.45 * Math.sin(theta * 3 + ds * 60 + at * 11);
-    return 0.75 * depth * Math.exp(-(ds * ds) / (spread * spread)) * Math.cos((ds / pitch) * TAU + wander) * fade * (0.2 + 0.8 * near(theta, side, 1.9));
+    // each fold swells slowly and breaks off sharply, like cloth stacked on itself
+    const x = ds / pitch + wander / TAU;
+    const saw = 2 * Math.pow(x - Math.floor(x), 1.7) - 0.75;
+    return 0.75 * depth * Math.exp(-(ds * ds) / (spread * spread)) * saw * fade * (0.2 + 0.8 * near(theta, side, 1.9));
   };
 }
 /** Row density that is finer near one spot, for lofts that carry creases there. */
@@ -144,7 +148,7 @@ export function patch(c: Ctx, channel: string, tube: Tube | TubeName, t0: number
 }
 
 /** A welt, piping or stitched edge drawn along a path of (t, theta) on a tube. */
-export function piping(c: Ctx, channel: string, tube: Tube | TubeName, path: (f: number) => [number, number], offset: number | ((theta: number, t: number) => number), radius = 0.003, n = 8): void {
+export function piping(c: Ctx, channel: string, tube: Tube | TubeName, path: (f: number) => [number, number], offset: number | ((theta: number, t: number) => number), radius: number | ((f: number) => number) = 0.003, n = 8, cols = 5): void {
   const tb = tubeOf(c, tube);
   const pts: Vector3[] = [];
   const skins: Skin[] = [];
@@ -154,7 +158,78 @@ export function piping(c: Ctx, channel: string, tube: Tube | TubeName, path: (f:
     pts.push(_p.clone().addScaledVector(_n, typeof offset === 'function' ? offset(th, t) : offset));
     skins.push(skinAt(tb, t));
   }
-  sweep(c.m(channel), pts, radius, (_q, f) => skins[Math.round(f * n)], { caps: true, cols: 5 });
+  sweep(c.m(channel), pts, radius, (_q, f) => skins[Math.round(f * n)], { caps: true, cols });
+}
+
+// ---- drawn lines ---------------------------------------------------------------
+
+/** The channel that carries a garment's drawn seams and fold lines. */
+export const INK = { label: 'Seams & folds', color: '#1b1613', kind: 'felt' } as const;
+
+export type Stroke = [t0: number, t1: number, theta0: number, theta1: number];
+export interface StrokeOpts {
+  /** Widest half-width of the line (metres). */
+  width?: number;
+  /** false = an even line (a seam); true = a pen stroke that starts full and tapers out. */
+  taper?: boolean;
+  /** Sideways bow of the line, in metres along the tube. */
+  bow?: number;
+  n?: number;
+}
+
+/**
+ * Lines drawn on a garment the way a comic artist inks them: seams as even
+ * lines, folds as short strokes that start heavy and taper away. They are thin
+ * cords lying in the cloth, so they export with the model and move with it.
+ * Each stroke runs from (t0, theta0) to (t1, theta1) on the tube.
+ */
+export function strokes(c: Ctx, channel: string, tube: Tube | TubeName, offset: number | ((theta: number, t: number) => number), list: Stroke[], o: StrokeOpts = {}): void {
+  const tb = tubeOf(c, tube);
+  const w = o.width ?? 0.0026;
+  const taper = o.taper ?? true;
+  const bow = (o.bow ?? (taper ? 0.006 : 0)) / tb.length;
+  const off = typeof offset === 'function' ? offset : () => offset as number;
+  list.forEach(([t0, t1, a0, a1], i) => {
+    const arc = Math.abs(a1 - a0) * 0.06 + Math.abs(t1 - t0) * tb.length;
+    const n = o.n ?? Math.max(4, Math.min(14, Math.round(arc / 0.012)));
+    const b = bow * (i % 2 ? -1 : 1);
+    piping(
+      c,
+      channel,
+      tb,
+      (f) => [lerp(t0, t1, f) + b * Math.sin(Math.PI * f), lerp(a0, a1, f)],
+      (th, t) => off(th, t) - w * 0.35,
+      taper ? (f) => Math.max(0.0005, w * Math.min(1, f * 7 + 0.35) * Math.pow(1 - f, 0.75)) : w,
+      n,
+      4,
+    );
+  });
+}
+
+/** Strokes on the torso, mirrored left and right; angles are measured away from `centre`. */
+export function torsoStrokes(c: Ctx, channel: string, offset: number | ((theta: number, t: number) => number), list: Stroke[], o: StrokeOpts = {}, centre = FRONT): void {
+  const both: Stroke[] = [];
+  for (const [t0, t1, a0, a1] of list) both.push([t0, t1, centre + a0, centre + a1], [t0, t1, centre - a0, centre - a1]);
+  strokes(c, channel, 'torso', offset, both, o);
+}
+
+/**
+ * Fold lines fanning out of the crook of a joint: bunched together on the
+ * inside of the bend, spreading as they run round the limb.
+ */
+export function joint(c: Ctx, channel: string, tube: Tube | TubeName, at: number, side: number, offset: number | ((theta: number, t: number) => number), o: { count?: number; reach?: number; arc?: number; width?: number } = {}): void {
+  const tb = tubeOf(c, tube);
+  const count = o.count ?? 4;
+  const reach = (o.reach ?? 0.05) / tb.length;
+  const arc = o.arc ?? 1.5;
+  const list: Stroke[] = [];
+  for (let i = 0; i < count; i++) {
+    const u = count === 1 ? 0 : (i / (count - 1)) * 2 - 1;
+    const dir = i % 2 ? 1 : -1;
+    const len = arc * (0.7 + 0.3 * Math.cos(i * 2.4));
+    list.push([at + u * reach * 0.3, at + u * reach, side + dir * 0.12, side + dir * (0.12 + len)]);
+  }
+  strokes(c, channel, tb, offset, list, { width: o.width });
 }
 
 // ---- trousers ----------------------------------------------------------------

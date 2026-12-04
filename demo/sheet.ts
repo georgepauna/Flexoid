@@ -1,7 +1,7 @@
 // Dev-only contact sheet: renders many characters / poses / angles into one image.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { Flexoid, FlexoidConfig, ClipName, PRESETS } from '../src';
+import { Flexoid, FlexoidConfig, ClipName, PRESETS, InkRenderer } from '../src';
 
 interface Cell {
   config?: FlexoidConfig | string;
@@ -35,6 +35,9 @@ document.body.appendChild(renderer.domElement);
 const pmrem = new THREE.PMREMGenerator(renderer);
 const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
+const ink = new InkRenderer(renderer, (spec as any).ink ?? {});
+ink.enabled = (spec as any).ink !== false;
+ink.setSize(spec.w, spec.h);
 renderer.setScissorTest(true);
 spec.cells.forEach((cell, i) => {
   const scene = new THREE.Scene();
@@ -51,6 +54,7 @@ spec.cells.forEach((cell, i) => {
   const ground = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.MeshStandardMaterial({ color: '#8f99a3', roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
+  ground.userData.noInk = true;
   scene.add(ground);
   const f = new Flexoid(typeof cell.config === 'string' ? PRESETS[cell.config] : (cell.config ?? {}));
   scene.add(f.object);
@@ -73,7 +77,7 @@ spec.cells.forEach((cell, i) => {
   const cy = (rows - 1 - Math.floor(i / spec.cols)) * spec.h;
   renderer.setViewport(cx, cy, spec.w, spec.h);
   renderer.setScissor(cx, cy, spec.w, spec.h);
-  renderer.render(scene, cam);
+  ink.render(scene, cam);
   if (cell.label) {
     const d = document.createElement('div');
     d.textContent = cell.label;

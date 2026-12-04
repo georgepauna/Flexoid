@@ -22,6 +22,7 @@ import {
   SKIN_TONES,
   SLOT_LABELS,
   SlotId,
+  InkRenderer,
 } from '../src';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -43,6 +44,7 @@ interface Saved {
   anim?: ClipName;
   tab?: string;
   spin?: boolean;
+  ink?: boolean;
 }
 function load(): Saved {
   try {
@@ -59,19 +61,20 @@ function start(resumed: Saved): void {
   let tab = saved.tab ?? 'outfit';
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let spin = saved.spin ?? !calm;
+  let inked = saved.ink ?? true;
 
   let saveTimer = 0;
   const persist = () => {
     clearTimeout(saveTimer);
     saveTimer = window.setTimeout(() => {
       try {
-        localStorage.setItem(STORE, JSON.stringify({ config: flex.toJSON(), anim, tab, spin }));
+        localStorage.setItem(STORE, JSON.stringify({ config: flex.toJSON(), anim, tab, spin, ink: inked }));
       } catch {
         /* storage is a convenience only */
       }
     }, 300);
   };
-  hot?.snapshot?.(() => ({ config: flex.toJSON(), anim, tab, spin }));
+  hot?.snapshot?.(() => ({ config: flex.toJSON(), anim, tab, spin, ink: inked }));
 
   // ---- stage -------------------------------------------------------------------
   const stage = $('stage');
@@ -80,6 +83,8 @@ function start(resumed: Saved): void {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.toneMapping = THREE.NeutralToneMapping;
+  const ink = new InkRenderer(renderer);
+  ink.enabled = inked;
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -111,20 +116,25 @@ function start(resumed: Saved): void {
   table.receiveShadow = true;
   const turntable = new THREE.Group();
   turntable.add(table);
+  // the props stay clean: only the character is inked
+  table.userData.noInk = true;
   scene.add(turntable);
   const shadowFloor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: 0.16 }));
   shadowFloor.rotation.x = -Math.PI / 2;
   shadowFloor.position.y = -0.002;
   shadowFloor.receiveShadow = true;
+  shadowFloor.userData.noInk = true;
   scene.add(shadowFloor);
   const rulerTex = new THREE.CanvasTexture(document.createElement('canvas'));
   rulerTex.colorSpace = THREE.SRGBColorSpace;
   const RULER_H = 2.6;
   const ruler = new THREE.Mesh(new THREE.PlaneGeometry(0.34, RULER_H), new THREE.MeshBasicMaterial({ map: rulerTex, transparent: true, toneMapped: false }));
   ruler.position.set(-1.05, RULER_H / 2, -0.45);
+  ruler.userData.noInk = true;
   scene.add(ruler);
   const marker = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.012, 0.012), new THREE.MeshBasicMaterial({ color: '#ffc800', toneMapped: false }));
   marker.position.set(-0.98, 1.75, -0.44);
+  marker.userData.noInk = true;
   scene.add(marker);
 
   function paintProps(): void {
@@ -217,6 +227,7 @@ function start(resumed: Saved): void {
     const w = stage.clientWidth;
     const h = stage.clientHeight;
     renderer.setSize(w, h, false);
+    ink.setSize(w, h);
     camera.aspect = w / Math.max(1, h);
     camera.updateProjectionMatrix();
   }
@@ -256,6 +267,22 @@ function start(resumed: Saved): void {
           },
         },
         'Spin',
+      ),
+      el(
+        'button',
+        {
+          class: 'chip',
+          type: 'button',
+          ariaPressed: String(inked),
+          title: 'Comic-book ink lines',
+          onclick: () => {
+            inked = !inked;
+            ink.enabled = inked;
+            paintMotion();
+            persist();
+          },
+        },
+        'Ink',
       ),
     );
   }
@@ -604,7 +631,7 @@ function start(resumed: Saved): void {
     if (spin) turntable.rotation.y += dt * 0.35;
     flex.update(dt);
     controls.update();
-    renderer.render(scene, camera);
+    ink.render(scene, camera);
   });
 
   // dev / test hook

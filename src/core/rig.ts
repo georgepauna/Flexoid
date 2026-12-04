@@ -88,20 +88,28 @@ function chain3(a: BoneName, b: BoneName, c: BoneName, w1: (s: number) => number
 
 export function buildRig(input?: Partial<BodyParams>): Rig {
   const P = resolveBody(input);
-  const { chest: ch, waist: wa, hips: hi, shoulders: sh, bust, belly } = P;
+  const { bust, belly } = P;
+  // The house style is heroic comic-book anatomy: at the neutral sliders the
+  // figure already has broad shoulders, a deep chest, a tight waist, long legs
+  // and oversized hands, forearms, calves and feet. The sliders work on top.
+  const sh = P.shoulders * 1.13;
+  const ch = P.chest * 1.07;
+  const wa = P.waist * 0.91;
+  const hi = P.hips * 0.95;
+  const LEG = P.legLength * 1.03;
   const mix = lerp;
 
   // ---- vertical layout (reference metres) --------------------------------
   const ankleY = 0.08;
-  const legU = 0.43 * P.legLength;
-  const legL = 0.41 * P.legLength;
+  const legU = 0.43 * LEG;
+  const legL = 0.41 * LEG;
   const hipY = ankleY + legL + legU;
   const spineY = hipY + 0.16;
   const chestY = hipY + 0.3;
   const shoulderY = hipY + 0.47;
   const neckY = hipY + 0.545;
   // life-size head: about 7.5 heads tall at the default proportions
-  const hs = P.headSize * 0.94;
+  const hs = P.headSize * 0.99;
   const headY = neckY + 0.07 * P.neckLength;
   const chinY = headY - 0.03 * hs;
   const hh = 0.25 * hs;
@@ -115,9 +123,9 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   const AL = P.armLength;
   const elbowX = shX + 0.27 * AL;
   const wristX = shX + 0.52 * AL;
-  const hd = P.hands;
+  const hd = P.hands * 1.2;
   const handLen = 0.172 * hd;
-  const ft = P.feet;
+  const ft = P.feet * 1.13;
   const toesZ = 0.11 * ft;
   const footLen = 0.272 * ft;
 
@@ -282,7 +290,9 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   );
 
   // ---- arm (left) --------------------------------------------------------------
-  const a = P.arms * 1.1;
+  const a = P.arms * 1.14;
+  // forearms like a dock worker's
+  const fa = 1.17;
   const a6 = Math.pow(a, 0.6);
   const ak = (dx: number, zf: number, zb: number, yu: number, yd: number, e = 2): TubeKeyDef =>
     k(shX + dx, [shX + dx, shoulderY, 0], [zf, zb, yu, yd], e);
@@ -298,11 +308,11 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
       ak(0.06 * AL, 0.05 * a, 0.05 * a, 0.047 * a, 0.049 * a),
       ak(0.14 * AL, 0.046 * a, 0.045 * a, 0.047 * a, 0.045 * a),
       ak(0.235 * AL, 0.039 * a6, 0.039 * a6, 0.039 * a6, 0.039 * a6),
-      ak(0.27 * AL, 0.038 * a6, 0.039 * a6, 0.038 * a6, 0.039 * a6),
-      ak(0.325 * AL, 0.041 * a6, 0.041 * a6, 0.04 * a6, 0.042 * a6),
-      ak(0.42 * AL, 0.035 * a6, 0.035 * a6, 0.033 * a6, 0.034 * a6),
-      ak(0.5 * AL, 0.031 * a6, 0.031 * a6, 0.026 * a6, 0.026 * a6),
-      ak(0.52 * AL, 0.03 * a6, 0.03 * a6, 0.0245 * a6, 0.0245 * a6),
+      ak(0.27 * AL, 0.04 * a6, 0.041 * a6, 0.04 * a6, 0.041 * a6),
+      ak(0.325 * AL, 0.041 * a6 * fa, 0.041 * a6 * fa, 0.04 * a6 * fa, 0.042 * a6 * fa),
+      ak(0.42 * AL, 0.035 * a6 * fa, 0.035 * a6 * fa, 0.033 * a6 * fa, 0.034 * a6 * fa),
+      ak(0.5 * AL, 0.033 * a6, 0.033 * a6, 0.028 * a6, 0.028 * a6),
+      ak(0.52 * AL, 0.032 * a6, 0.032 * a6, 0.0265 * a6, 0.0265 * a6),
       ak(0.555 * AL, 0, 0, 0, 0),
     ],
     { start: shX - 0.058, shoulder: shX, bicep: shX + 0.14 * AL, elbow: elbowX, forearm: shX + 0.4 * AL, wrist: wristX, end: shX + 0.555 * AL },
@@ -344,7 +354,7 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   );
 
   // ---- leg (left); stations are distance below the hip joint ---------------------
-  const l = P.legs * 1.07;
+  const l = P.legs * 1.13;
   const l7 = Math.pow(l, 0.7);
   const legLen = legU + legL;
   const lk = (d: number, xo: number, xi: number, zf: number, zb: number, e = 2): TubeKeyDef =>
@@ -359,17 +369,17 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
       lk(-0.065, 0, 0, 0, 0),
       lk(-0.03, 0.068 * l7, 0.07 * l7, 0.074 * l7, 0.078 * l7),
       lk(0.02, 0.08 * l, 0.085 * l, 0.087 * l, 0.091 * l),
-      lk(0.13 * P.legLength, 0.079 * l, 0.08 * l, 0.083 * l, 0.085 * l),
-      lk(0.27 * P.legLength, 0.068 * l, 0.066 * l, 0.07 * l, 0.07 * l),
+      lk(0.13 * LEG, 0.079 * l, 0.08 * l, 0.083 * l, 0.085 * l),
+      lk(0.27 * LEG, 0.068 * l, 0.066 * l, 0.07 * l, 0.07 * l),
       lk(legU - 0.045, 0.056 * l7, 0.055 * l7, 0.058 * l7, 0.056 * l7),
       lk(legU, 0.052 * l7, 0.052 * l7, 0.056 * l7, 0.052 * l7),
-      lk(legU + 0.1 * P.legLength, 0.051 * l7, 0.049 * l7, 0.046 * l7, 0.063 * l7),
-      lk(legU + 0.23 * P.legLength, 0.042 * l7, 0.041 * l7, 0.04 * l7, 0.048 * l7),
+      lk(legU + 0.1 * LEG, 0.056 * l7, 0.053 * l7, 0.048 * l7, 0.07 * l7),
+      lk(legU + 0.23 * LEG, 0.045 * l7, 0.043 * l7, 0.041 * l7, 0.052 * l7),
       lk(legLen - 0.05, 0.036 * l7, 0.036 * l7, 0.037 * l7, 0.039 * l7),
       lk(legLen, 0.035 * l7, 0.035 * l7, 0.038 * l7, 0.038 * l7),
       lk(legLen + 0.04, 0, 0, 0, 0),
     ],
-    { start: -0.065, hip: 0, thigh: 0.2 * P.legLength, knee: legU, calf: legU + 0.1 * P.legLength, shin: legU + 0.23 * P.legLength, ankle: legLen, end: legLen + 0.04 },
+    { start: -0.065, hip: 0, thigh: 0.2 * LEG, knee: legU, calf: legU + 0.1 * LEG, shin: legU + 0.23 * LEG, ankle: legLen, end: legLen + 0.04 },
     chain3(
       'LeftUpperLeg',
       'LeftLowerLeg',

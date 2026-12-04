@@ -390,6 +390,10 @@ export class Flexoid {
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         mesh.frustumCulled = false;
+        // skin and face are one surface: no ink line where they meet
+        if (key === 'body_skin' || key === 'body_head') mesh.userData.ink = 'skin';
+        // the face has its lines painted on
+        if (key === 'body_head') mesh.userData.inkValleys = false;
         mesh.bind(this.skeleton, new Matrix4());
         this.object.add(mesh);
         this.meshes.set(key, mesh);

@@ -83,7 +83,7 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
 
   // extra rows where the legs meet the pelvis keep that crease clean
   const belt = t.torso.m('belt');
-  draw('torso', (tt) => (tt < belt ? 60 : 44), anatomy(c), 44);
+  draw('torso', (tt) => (tt < belt ? 84 : 110), anatomy(c), 72);
   const floor = (p: Vector3) => {
     if (p.y < 0) p.y = 0;
   };
@@ -201,20 +201,24 @@ function anatomy(c: Ctx): (p: Vector3) => void {
       const f = smoothstep(0, 0.03, p.z);
       // collarbones rise gently from the notch to the shoulders
       const cy = d.shoulderY + 0.042 + 0.01 * smoothstep(0.02, 0.15 * sh, ax);
-      h += 0.004 * Math.exp(-((p.y - cy) * (p.y - cy)) / (0.007 * 0.007)) * smoothstep(0.012, 0.03, ax) * (1 - smoothstep(0.13 * sh, 0.165 * sh, ax)) * f;
+      h += 0.006 * Math.exp(-((p.y - cy) * (p.y - cy)) / (0.006 * 0.006)) * smoothstep(0.012, 0.03, ax) * (1 - smoothstep(0.13 * sh, 0.165 * sh, ax)) * f;
       h -= 0.003 * g(p.x, 0.014, p.y - (d.shoulderY + 0.05), 0.012) * f;
       // chest: two soft plates with a groove between and a crease below
-      h += 0.0045 * soft * g(ax - 0.075 * sh, 0.055, p.y - pecY, 0.045) * f;
-      h -= 0.003 * soft * Math.exp(-(p.x * p.x) / (0.011 * 0.011)) * smoothstep(d.chestY + 0.01, d.chestY + 0.05, p.y) * (1 - smoothstep(d.shoulderY - 0.03, d.shoulderY + 0.02, p.y)) * f;
-      h -= 0.0025 * soft * lean * g(ax - 0.075 * sh, 0.06, p.y - (pecY - 0.06), 0.012) * f;
+      h += 0.0095 * soft * g(ax - 0.08 * sh, 0.06, p.y - pecY, 0.042) * f;
+      h -= 0.006 * soft * Math.exp(-(p.x * p.x) / (0.009 * 0.009)) * smoothstep(d.chestY + 0.01, d.chestY + 0.05, p.y) * (1 - smoothstep(d.shoulderY - 0.03, d.shoulderY + 0.02, p.y)) * f;
+      h -= 0.0065 * soft * lean * g(ax - 0.08 * sh, 0.07, p.y - (pecY - 0.058), 0.008) * f;
       // stomach
-      h -= 0.002 * lean * Math.exp(-(p.x * p.x) / (0.009 * 0.009)) * smoothstep(d.hipY + 0.13, d.hipY + 0.17, p.y) * (1 - smoothstep(d.chestY, d.chestY + 0.04, p.y)) * f;
+      h -= 0.004 * lean * Math.exp(-(p.x * p.x) / (0.007 * 0.007)) * smoothstep(d.hipY + 0.13, d.hipY + 0.17, p.y) * (1 - smoothstep(d.chestY, d.chestY + 0.04, p.y)) * f;
+      // a drawn six-pack: three grooves across, one down each side
+      const abs = lean * soft * f;
+      for (const gy of [0.185, 0.235, 0.285]) h -= 0.0032 * abs * Math.exp(-Math.pow((p.y - d.hipY - gy) / 0.006, 2)) * (1 - smoothstep(0.045, 0.07, ax));
+      h -= 0.003 * abs * Math.exp(-Math.pow((ax - 0.066 - 0.05 * (p.y - d.hipY - 0.2)) / 0.007, 2)) * smoothstep(d.hipY + 0.11, d.hipY + 0.15, p.y) * (1 - smoothstep(d.hipY + 0.3, d.hipY + 0.335, p.y));
       h -= 0.0055 * g(p.x, 0.007, p.y - (d.hipY + 0.115), 0.006) * f;
       h += 0.002 * lean * g(ax - 0.12, 0.03, p.y - (d.hipY + 0.06), 0.03) * f;
     } else {
       const f = smoothstep(0, 0.03, -p.z);
-      h -= 0.0045 * Math.exp(-(p.x * p.x) / (0.012 * 0.012)) * smoothstep(d.hipY + 0.04, d.hipY + 0.1, p.y) * (1 - smoothstep(d.shoulderY - 0.02, d.shoulderY + 0.04, p.y)) * f;
-      h += 0.004 * g(ax - 0.085 * sh, 0.045, p.y - (d.hipY + 0.41), 0.055) * f;
+      h -= 0.0065 * Math.exp(-(p.x * p.x) / (0.01 * 0.01)) * smoothstep(d.hipY + 0.04, d.hipY + 0.1, p.y) * (1 - smoothstep(d.shoulderY - 0.02, d.shoulderY + 0.04, p.y)) * f;
+      h += 0.007 * g(ax - 0.09 * sh, 0.045, p.y - (d.hipY + 0.41), 0.055) * f;
       h -= 0.006 * Math.exp(-(p.x * p.x) / (0.011 * 0.011)) * smoothstep(d.hipY - 0.1, d.hipY - 0.06, p.y) * (1 - smoothstep(d.hipY, d.hipY + 0.045, p.y)) * f;
       // dimples above the seat
       h -= 0.002 * g(ax - 0.035, 0.012, p.y - (d.hipY + 0.07), 0.012) * f;
@@ -243,7 +247,7 @@ function bareFoot(c: Ctx, sgn: number): (p: Vector3) => void {
   const d = c.d;
   const ft = d.footLen / 0.272;
   const cx = d.hipX * sgn;
-  const ankleR = 0.031 * Math.pow(c.rig.params.legs * 1.07, 0.7);
+  const ankleR = 0.031 * Math.pow(c.rig.params.legs * 1.13, 0.7);
   return (p: Vector3) => {
     const z = p.z / ft;
     const u = ((p.x - cx) * sgn) / ft;
@@ -274,7 +278,7 @@ function bareFoot(c: Ctx, sgn: number): (p: Vector3) => void {
 function ankle(c: Ctx, sgn: number): (p: Vector3) => void {
   const d = c.d;
   const cx = d.hipX * sgn;
-  const l7 = Math.pow(c.rig.params.legs * 1.07, 0.7);
+  const l7 = Math.pow(c.rig.params.legs * 1.13, 0.7);
   return (p: Vector3) => {
     if (p.y > d.ankleY + 0.05) return;
     const dx0 = p.x - cx;

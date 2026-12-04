@@ -1,8 +1,8 @@
 # Flexoid
 
-A flexible humanoid for your projects: one rigged, animated, life-size character whose body, face, clothes and gear are all generated from a small JSON description. Parts are real geometry, not texture swaps — boots, gloves, capes, hats, glasses, hair, tops and bottoms all have their own shapes, and all of them re-fit themselves to any body you dial in.
+A flexible humanoid for your projects: one rigged, animated character in a hand-inked, comic-book style — heroic proportions, heavy outlines, hatched textures — whose body, face, clothes and gear are all generated from a small JSON description. Parts are real geometry, not texture swaps — boots, gloves, capes, hats, glasses, hair, tops and bottoms all have their own shapes, and all of them re-fit themselves to any body you dial in.
 
-It runs in three.js and exports standard **glTF / GLB** (skinned meshes, one skeleton, PBR materials with textures, baked animations), so the same character works in Blender, Unity, Godot, Unreal, Babylon and the web.
+It runs in three.js and exports standard **glTF / GLB** (skinned meshes, one skeleton, materials with inked textures, baked animations), so the same character works in Blender, Unity, Godot, Unreal, Babylon and the web.
 
 ```ts
 import { Flexoid } from 'flexoid';
@@ -21,7 +21,7 @@ hero.update(deltaSeconds);
 
 ## What you get
 
-- **Body** – life-size proportions (about 7.5 heads tall), 21 sliders for build, proportions and face. Sculpted head with a modelled nose, lips, eye sockets, eyeballs and ears; hands with five jointed fingers.
+- **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, with 21 sliders for build, proportions and face on top. Sculpted head with a modelled nose, lips, eye sockets, eyeballs and ears; drawn muscles; hands with five jointed fingers.
 - **Skeleton** – 56 bones with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes.
 - **Parts** – 11 slots, each a swappable piece of geometry with its own colour channels:
 
@@ -39,8 +39,8 @@ hero.update(deltaSeconds);
   | `neck` | scarf, tie, bowtie, necklace, bandana |
   | `back` | backpack, quiver, wings, sword, shield |
 
-- **Materials** – PBR, with small tiling albedo / normal / roughness textures per material kind (cloth weave, denim twill, knit, leather grain, brushed metal, skin, hair strands …) generated in code and shared between parts. The face and the eyes have their own painted textures (lips, brows, lashes, optional beard shadow, iris). Colours stay plain material colours, so recolouring is instant.
-- **Animations** – Idle, Walk, Run, Jump, Wave, Dance, Sit, Attack, Cheer, Bow (plus TPose), authored procedurally with leg IK and baked per character, so feet stay planted whatever the proportions. Capes swing with the motion; fingers relax, wave and make fists.
+- **Look** – flat painted colour with pen hatching: one small tiling texture per material kind (cloth, denim, knit, leather, metal, skin, hair …), generated in code and shared between parts. The face has its own painted texture with drawn lines (cheekbones, nose, frown, lips, brows, lashes, optional beard shadow). Colours stay plain material colours, so recolouring is instant. `InkRenderer` adds the outlines on screen (see below).
+- **Animations** – Idle, Walk, Run, Jump, Wave, Dance, Sit, Attack, Cheer, Bow (plus TPose), exaggerated on purpose and authored procedurally with leg IK and baked per character, so feet stay planted whatever the proportions. Capes swing with the motion; fingers relax, wave and make fists.
 - **Export** – `.glb` with meshes, skeleton, textures, tangents and all animation clips.
 
 ## Try it
@@ -53,7 +53,7 @@ npm install
 npm run dev
 ```
 
-Opens the **Flexoid Workshop**: pick parts, drag sliders, recolour, preview the animations, then download a GLB or copy the character's JSON.
+Opens the **Flexoid Workshop**: pick parts, drag sliders, recolour, preview the animations, switch the ink lines on and off, then download a GLB or copy the character's JSON.
 
 ## Use it in three.js
 
@@ -74,6 +74,21 @@ const glb = await exportGLB(f);              // ArrayBuffer
 ```
 
 `three` is a peer dependency (r170 or newer). The character is a `THREE.Group` (`f.object`) containing one `SkinnedMesh` per material channel, named `<slot>_<channel>` (`body_skin`, `hat_main`, `boots_sole` …), all bound to one skeleton (`f.skeleton`, `f.bones.Head` …).
+
+### Ink outlines
+
+The outlines are a screen-space effect, so they work on any mesh in the scene and need no extra geometry. Use `InkRenderer` in place of `renderer.render`:
+
+```ts
+import { InkRenderer } from 'flexoid';
+
+const ink = new InkRenderer(renderer, { thickness: 1.1, silhouette: 2, creases: 0.6, valleys: 0.85 });
+ink.setSize(width, height);          // again on resize
+// every frame:
+ink.render(scene, camera);
+```
+
+It draws a heavy line round every figure, finer lines where two materials meet or one surface passes in front of another, and lines into hollows (between muscles, in folds). Set `userData.noInk = true` on floors and backdrops. The lines are not part of the exported GLB: in another engine, use its own outline or toon post-process — the textures and shapes carry the rest of the style.
 
 ### Config
 
@@ -150,7 +165,7 @@ src/core      tubes, mesh builder, skeleton, body parameters, rig
 src/body      body, sculpted head, face and eye textures
 src/parts     the part catalogue (one file per slot family)
 src/anim      pose controls, IK solver, clips, cape solver
-src/          Flexoid class, materials, textures, export, presets, random
+src/          Flexoid class, materials, inked textures, ink renderer, export, presets, random
 demo/         the Flexoid Workshop customizer
 scripts/      command-line export
 tests/        catalogue, animation and export checks
@@ -166,6 +181,7 @@ npm run typecheck
 
 ## Limits worth knowing
 
-- Everything is generated by code, so the look is clean, mid-2000s-game realism rather than scanned or hand-sculpted likenesses.
+- Everything is generated by code: the style is a stylised comic look, not hand-painted concept art, and the hatching is procedural.
+- Ink outlines are drawn by `InkRenderer` at render time and do not travel inside the GLB.
 - There are no facial bones or blend shapes: expressions are chosen at build time (`face`), not animated.
 - Capes are driven by baked bone motion, not live cloth simulation; in an engine you can replace the four `Cape` bones' animation with physics.

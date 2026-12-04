@@ -24,3 +24,5 @@ export type { ExportOptions } from './export';
 export { PRESETS, PRESET_NAMES } from './presets';
 export { randomConfig, rng } from './random';
 export { LAYER, band, skirt, near } from './parts/util';
+export { InkRenderer } from './ink';
+export type { InkOptions } from './ink';
