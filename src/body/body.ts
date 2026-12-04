@@ -514,7 +514,11 @@ function instep(c: Ctx, side: 'L' | 'R', sgn: number): (p: Vector3, k: number, t
     foot.surf(t, theta, sp, nF);
     const top = smoothstep(0.25, 0.7, nF.y);
     if (top <= 0) return;
-    p.y += top * (R - Math.sqrt(R * R - (R - dist) * (R - dist)));
+    // a quarter circle would arrive upright, its last stretch one long ragged step: from 60° on it runs straight,
+    // and goes under the shin's skin at a definite angle
+    const a = R - dist;
+    const a1 = R * 0.866;
+    p.y += top * (a <= a1 ? R - Math.sqrt(R * R - a * a) : R * 0.5 + (a - a1) * 1.732);
   };
 }
 

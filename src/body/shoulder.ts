@@ -9,6 +9,8 @@ import { makeRing } from '../core/tube';
  * clean line, instead of lying in each other over a ragged band.
  */
 export const SINK = 0.0013;
+/** The shoulder can land shallower: the arm's skin starts exactly on the line where the two cross, so nothing is left to lie in a ragged band. */
+const SHOULDER_SINK = 0.0004;
 
 /**
  * The chest and the back run out onto the arm in an arc tangent to both,
@@ -34,14 +36,15 @@ export function shoulderBlend(c: Ctx): (p: Vector3, n: Vector3, info?: { past: n
     const q = Math.hypot(dy, p.z);
     if (q < 1e-5) return 0;
     const g = Math.hypot(p.z / rz, dy / ry);
-    const dist = q * (1 - 1 / g) + SINK;
+    const dist = q * (1 - 1 / g) + SHOULDER_SINK;
     const ay = dy / q;
     const az = p.z / q;
     const cos = clamp(n.y * ay + n.z * az, -0.3, 1);
     if (cos > 0.995) return 0;
     const sin = Math.sqrt(1 - cos * cos);
-    // generous where the chest and the back tie into the shoulder, tight in the armpit
-    const R = 0.045 - 0.02 * Math.max(0, -ay);
+    // generous where the chest and the back tie into the shoulder (most of all straight in front and behind,
+    // where pectoral and deltoid run into each other), tight in the armpit
+    const R = 0.045 + 0.06 * az * az - 0.02 * Math.max(0, -ay);
     const u = (R * (1 - cos) - dist) / sin;
     if (u <= 0) return 0;
     const uMax = R * sin;

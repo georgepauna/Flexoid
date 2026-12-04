@@ -135,7 +135,7 @@ void main() {
       div += dot(s.rg * 2.0 - 1.0, dir) * same;
       n += same;
     }
-    float v = step(5.5, n) * smoothstep(0.085, 0.17, -div / max(n, 1.0));
+    float v = step(5.5, n) * smoothstep(0.12, 0.2, -div / max(n, 1.0));
     edge = max(edge, uValley * v);
   }
   vec3 rgb = mix(col.rgb, uInk, edge);
