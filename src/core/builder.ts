@@ -1,0 +1,417 @@
+import { BufferAttribute, BufferGeometry, Matrix3, Matrix4, Sphere, Vector3 } from 'three';
+import { BONE_COUNT, BONE_INDEX, BoneName, Skin } from './bones';
+import { Tube } from './tube';
+import { TAU } from './math';
+
+/** Vertex streams for one material channel of a part. */
+export class Sink {
+  pos: number[] = [];
+  nor: number[] = [];
+  uv: number[] = [];
+  si: number[] = [];
+  sw: number[] = [];
+  idx: number[] = [];
+
+  get count(): number {
+    return this.pos.length / 3;
+  }
+
+  vertex(p: Vector3, n: Vector3, u: number, v: number, s: Skin): number {
+    const i = this.count;
+    this.pos.push(p.x, p.y, p.z);
+    this.nor.push(n.x, n.y, n.z);
+    this.uv.push(u, v);
+    // keep the 4 strongest influences
+    let i0 = 0, i1 = 0, i2 = 0, i3 = 0, w0 = 0, w1 = 0, w2 = 0, w3 = 0;
+    for (let b = 0; b < BONE_COUNT; b++) {
+      const w = s[b];
+      if (w <= w3) continue;
+      if (w > w0) { i3 = i2; w3 = w2; i2 = i1; w2 = w1; i1 = i0; w1 = w0; i0 = b; w0 = w; }
+      else if (w > w1) { i3 = i2; w3 = w2; i2 = i1; w2 = w1; i1 = b; w1 = w; }
+      else if (w > w2) { i3 = i2; w3 = w2; i2 = b; w2 = w; }
+      else { i3 = b; w3 = w; }
+    }
+    const sum = w0 + w1 + w2 + w3 || 1;
+    this.si.push(i0, i1, i2, i3);
+    this.sw.push(w0 / sum, w1 / sum, w2 / sum, w3 / sum);
+    return i;
+  }
+}
+
+const _p = new Vector3();
+const _n = new Vector3();
+const _du = new Vector3();
+const _dv = new Vector3();
+const _q = new Vector3();
+const _hint = new Vector3();
+
+export interface GridOpts {
+  /** Columns wrap around (a closed ring). */
+  closed?: boolean;
+  /** Rough outward directions (rows*cols*3), used only to pick the facing. */
+  hint?: Float32Array | null;
+  flip?: boolean;
+  /** UV tiling. */
+  uv?: [number, number];
+}
+
+/**
+ * Append a rows×cols quad grid with smooth normals. Degenerate rows (poles)
+ * are handled, and the facing is decided from the hint so callers never have
+ * to think about winding or mirrored geometry.
+ */
+export function addGrid(sink: Sink, rows: number, cols: number, P: Float32Array, skinAt: (i: number, j: number) => Skin, opts: GridOpts = {}): void {
+  const closed = !!opts.closed;
+  const N = new Float32Array(rows * cols * 3);
+  const at = (i: number, j: number, out: Vector3) => {
+    const o = (i * cols + j) * 3;
+    return out.set(P[o], P[o + 1], P[o + 2]);
+  };
+  let vote = 0;
+  const degenerate: number[] = [];
+  for (let i = 0; i < rows; i++) {
+    for (let j = 0; j < cols; j++) {
+      const jp = closed ? (j + 1) % cols : Math.min(j + 1, cols - 1);
+      const jm = closed ? (j + cols - 1) % cols : Math.max(j - 1, 0);
+      const ip = Math.min(i + 1, rows - 1);
+      const im = Math.max(i - 1, 0);
+      at(i, jp, _du).sub(at(i, jm, _q));
+      at(ip, j, _dv).sub(at(im, j, _q));
+      _n.crossVectors(_du, _dv);
+      const len = _n.length();
+      const o = (i * cols + j) * 3;
+      if (len < 1e-12) {
+        degenerate.push(i * cols + j);
+        continue;
+      }
+      _n.multiplyScalar(1 / len);
+      N[o] = _n.x; N[o + 1] = _n.y; N[o + 2] = _n.z;
+      if (opts.hint) vote += _n.x * opts.hint[o] + _n.y * opts.hint[o + 1] + _n.z * opts.hint[o + 2];
+    }
+  }
+  // Degenerate vertices borrow the average normal of their nearest valid row.
+  for (const vi of degenerate) {
+    const i = Math.floor(vi / cols);
+    _n.set(0, 0, 0);
+    for (let d = 1; d < rows && _n.lengthSq() < 1e-12; d++) {
+      for (const ii of [i - d, i + d]) {
+        if (ii < 0 || ii >= rows) continue;
+        for (let jj = 0; jj < cols; jj++) {
+          const o = (ii * cols + jj) * 3;
+          _n.x += N[o]; _n.y += N[o + 1]; _n.z += N[o + 2];
+        }
+      }
+    }
+    if (_n.lengthSq() < 1e-12) _n.set(0, 1, 0);
+    _n.normalize();
+    const o = vi * 3;
+    N[o] = _n.x; N[o + 1] = _n.y; N[o + 2] = _n.z;
+  }
+  let flip = vote < 0;
+  if (opts.flip) flip = !flip;
+  const sgn = flip ? -1 : 1;
+  const base = sink.count;
+  const vc = closed ? cols + 1 : cols;
+  const [us, vs] = opts.uv ?? [1, 1];
+  for (let i = 0; i < rows; i++) {
+    for (let j = 0; j < vc; j++) {
+      const jj = j % cols;
+      const o = (i * cols + jj) * 3;
+      _p.set(P[o], P[o + 1], P[o + 2]);
+      _n.set(N[o] * sgn, N[o + 1] * sgn, N[o + 2] * sgn);
+      sink.vertex(_p, _n, (j / (vc - 1)) * us, (i / Math.max(1, rows - 1)) * vs, skinAt(i, jj));
+    }
+  }
+  const same = (a: number, b: number) => {
+    const p = sink.pos;
+    const dx = p[a * 3] - p[b * 3], dy = p[a * 3 + 1] - p[b * 3 + 1], dz = p[a * 3 + 2] - p[b * 3 + 2];
+    return dx * dx + dy * dy + dz * dz < 1e-14;
+  };
+  const tri = (a: number, b: number, c: number) => {
+    if (same(a, b) || same(b, c) || same(a, c)) return;
+    if (flip) sink.idx.push(a, c, b);
+    else sink.idx.push(a, b, c);
+  };
+  for (let i = 0; i < rows - 1; i++) {
+    for (let j = 0; j < vc - 1; j++) {
+      const a = base + i * vc + j;
+      const b = a + 1;
+      const c = a + vc;
+      const d = c + 1;
+      tri(a, b, c);
+      tri(b, d, c);
+    }
+  }
+}
+
+export interface LoftOpts {
+  /** Range along the tube; may depend on theta (necklines, hairlines). */
+  from?: number | ((theta: number) => number);
+  to?: number | ((theta: number) => number);
+  /** Rows per unit t when the range is constant (may vary with t), else the row count. */
+  rows?: number | ((t: number) => number);
+  cols?: number;
+  /** Exact number of evenly spaced rows (short bands, cuffs). */
+  steps?: number;
+  /** Partial sweep in radians, e.g. an open-front jacket. */
+  theta?: [number, number];
+  /** Distance from the skin (reference metres). k runs 0..1 along the range. */
+  offset?: number | ((k: number, theta: number, t: number) => number);
+  /** Fold the open edges inward by this thickness so cloth looks solid. */
+  lipStart?: number;
+  lipEnd?: number;
+  warp?: (p: Vector3, k: number, theta: number, t: number) => void;
+  /** Adjust weights after the tube's own (k, theta, t, position). */
+  skin?: (s: Skin, k: number, theta: number, t: number, p: Vector3) => void;
+  flip?: boolean;
+  uv?: [number, number];
+}
+
+/** Draw a tube, or a shell offset from it, into a sink. */
+export function loft(sink: Sink, tube: Tube, o: LoftOpts = {}): void {
+  const cols = o.cols ?? 16;
+  const closed = !o.theta;
+  const th0 = o.theta ? o.theta[0] : 0;
+  const th1 = o.theta ? o.theta[1] : TAU;
+  const nCols = closed ? cols : cols + 1;
+  const fromF = typeof o.from === 'function' ? o.from : null;
+  const toF = typeof o.to === 'function' ? o.to : null;
+  const from = fromF ? 0 : ((o.from as number) ?? 0);
+  const to = toF ? 1 : ((o.to as number) ?? 1);
+  const offF = typeof o.offset === 'function' ? o.offset : null;
+  const off0 = offF ? 0 : ((o.offset as number) ?? 0);
+
+  // Row parameters k (0..1 across the range) and per-row extra inset (lips).
+  let ks: number[];
+  if (fromF || toF || o.steps) {
+    const n = o.steps ?? (typeof o.rows === 'number' ? o.rows : 12);
+    ks = [];
+    const poleEnd = !toF && to >= 1 && tube.poleEnd;
+    const poleStart = !fromF && from <= 0 && tube.poleStart;
+    for (let i = 0; i <= n; i++) {
+      let k = i / n;
+      if (poleEnd && poleStart) k = k * k * (3 - 2 * k);
+      else if (poleEnd) k = 1 - (1 - k) * (1 - k);
+      else if (poleStart) k = k * k;
+      ks.push(k);
+    }
+  } else {
+    const span = to - from || 1;
+    ks = tube.stations(from, to, o.rows ?? 16).map((t) => (t - from) / span);
+  }
+  const inset: number[] = ks.map(() => 0);
+  if (o.lipStart) {
+    ks.unshift(0.02, 0);
+    inset.unshift(o.lipStart, o.lipStart);
+  }
+  if (o.lipEnd) {
+    ks.push(1, 0.98);
+    inset.push(o.lipEnd, o.lipEnd);
+  }
+  const rows = ks.length;
+  const P = new Float32Array(rows * nCols * 3);
+  const H = new Float32Array(rows * nCols * 3);
+  const skins: Skin[] = new Array(rows * nCols);
+  const rowSkin = new Float32Array(BONE_COUNT);
+  const needNormal = !!offF || off0 !== 0 || !!o.lipStart || !!o.lipEnd;
+  for (let j = 0; j < nCols; j++) {
+    const theta = th0 + ((th1 - th0) * j) / cols;
+    const a = fromF ? fromF(theta) : from;
+    const b = toF ? toF(theta) : to;
+    for (let i = 0; i < rows; i++) {
+      const k = ks[i];
+      const t = a + (b - a) * k;
+      const d = (offF ? offF(k, theta, t) : off0) - inset[i];
+      if (needNormal) {
+        tube.surf(t, theta, _p, _hint);
+        _p.addScaledVector(_hint, d);
+      } else {
+        const ring = tube.ring(t);
+        Tube.ringPoint(ring, tube.u, tube.v, theta, _p);
+        _hint.copy(_p).sub(ring.c);
+      }
+      if (o.warp) o.warp(_p, k, theta, t);
+      const vi = i * nCols + j;
+      P[vi * 3] = _p.x; P[vi * 3 + 1] = _p.y; P[vi * 3 + 2] = _p.z;
+      // lips face the other way, so they do not vote on the facing
+      const lip = inset[i] !== 0;
+      H[vi * 3] = lip ? 0 : _hint.x; H[vi * 3 + 1] = lip ? 0 : _hint.y; H[vi * 3 + 2] = lip ? 0 : _hint.z;
+      tube.skin(t, rowSkin);
+      if (o.skin) o.skin(rowSkin, k, theta, t, _p);
+      skins[vi] = rowSkin.slice();
+    }
+  }
+  addGrid(sink, rows, nCols, P, (i, j) => skins[i * nCols + j], { closed, hint: H, flip: o.flip, uv: o.uv });
+}
+
+export interface SweepOpts {
+  closed?: boolean;
+  cols?: number;
+  /** Close the ends with a rounded tip. */
+  caps?: boolean;
+  /** Reference "up" used to orient elliptical cross-sections. */
+  up?: Vector3;
+  flip?: boolean;
+}
+
+/**
+ * Sweep a round or elliptical cross-section along a polyline: straps, rims,
+ * ponytails, horns, cords. radius may vary along the path (f = 0..1).
+ */
+export function sweep(
+  sink: Sink,
+  pts: Vector3[],
+  radius: number | ((f: number) => number | [number, number]),
+  skinAt: Skin | ((p: Vector3, f: number) => Skin),
+  o: SweepOpts = {},
+): void {
+  const cols = o.cols ?? 8;
+  const n = pts.length;
+  const closed = !!o.closed;
+  const caps = !!o.caps && !closed;
+  const rowsN = n + (closed ? 1 : 0) + (caps ? 2 : 0);
+  const P = new Float32Array(rowsN * cols * 3);
+  const H = new Float32Array(rowsN * cols * 3);
+  const skins: Skin[] = new Array(rowsN);
+  const tan = new Vector3();
+  const nrm = new Vector3();
+  const bin = new Vector3();
+  const up = o.up ?? new Vector3(0, 1, 0);
+  let row = 0;
+  const emit = (c: Vector3, f: number, scale: number) => {
+    const r = typeof radius === 'number' ? radius : radius(f);
+    const ru = (typeof r === 'number' ? r : r[0]) * scale;
+    const rv = (typeof r === 'number' ? r : r[1]) * scale;
+    for (let j = 0; j < cols; j++) {
+      const a = (j / cols) * TAU;
+      const o3 = (row * cols + j) * 3;
+      _q.copy(nrm).multiplyScalar(Math.cos(a) * ru).addScaledVector(bin, Math.sin(a) * rv);
+      H[o3] = _q.x; H[o3 + 1] = _q.y; H[o3 + 2] = _q.z;
+      P[o3] = c.x + _q.x; P[o3 + 1] = c.y + _q.y; P[o3 + 2] = c.z + _q.z;
+    }
+    skins[row] = typeof skinAt === 'function' ? skinAt(c, f).slice() : skinAt;
+    row++;
+  };
+  const total = closed ? n : n - 1;
+  for (let i = 0; i < (closed ? n + 1 : n); i++) {
+    const ii = i % n;
+    const prev = pts[closed ? (ii + n - 1) % n : Math.max(ii - 1, 0)];
+    const next = pts[closed ? (ii + 1) % n : Math.min(ii + 1, n - 1)];
+    tan.copy(next).sub(prev).normalize();
+    // frame: keep "up" as stable as possible along the path
+    bin.crossVectors(tan, up);
+    if (bin.lengthSq() < 1e-6) bin.crossVectors(tan, new Vector3(1, 0, 0));
+    bin.normalize();
+    nrm.crossVectors(bin, tan).normalize();
+    const f = i / total;
+    if (caps && i === 0) emit(pts[0], 0, 0);
+    emit(pts[ii], f, 1);
+    if (caps && i === n - 1) emit(pts[n - 1], 1, 0);
+  }
+  addGrid(sink, rowsN, cols, P, (i) => skins[i], { closed: true, hint: H, flip: o.flip });
+}
+
+const _nm = new Matrix3();
+
+/** Append any three.js geometry, transformed, with rigid or computed weights. */
+export function addGeometry(sink: Sink, geo: BufferGeometry, matrix: Matrix4 | null, skinAt: Skin | ((p: Vector3) => Skin)): void {
+  const g = geo;
+  const pos = g.getAttribute('position');
+  let nor = g.getAttribute('normal');
+  if (!nor) {
+    g.computeVertexNormals();
+    nor = g.getAttribute('normal');
+  }
+  const uv = g.getAttribute('uv');
+  const base = sink.count;
+  let flip = false;
+  if (matrix) {
+    _nm.getNormalMatrix(matrix);
+    flip = matrix.determinant() < 0;
+  }
+  for (let i = 0; i < pos.count; i++) {
+    _p.fromBufferAttribute(pos, i);
+    _n.fromBufferAttribute(nor, i);
+    if (matrix) {
+      _p.applyMatrix4(matrix);
+      _n.applyMatrix3(_nm).normalize();
+    }
+    sink.vertex(_p, _n, uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0, typeof skinAt === 'function' ? skinAt(_p) : skinAt);
+  }
+  const push = (a: number, b: number, c: number) => (flip ? sink.idx.push(base + a, base + c, base + b) : sink.idx.push(base + a, base + b, base + c));
+  if (g.index) for (let i = 0; i < g.index.count; i += 3) push(g.index.getX(i), g.index.getX(i + 1), g.index.getX(i + 2));
+  else for (let i = 0; i < pos.count; i += 3) push(i, i + 1, i + 2);
+  geo.dispose();
+}
+
+export const rigid = (() => {
+  const cache = new Map<string, Skin>();
+  return (bone: BoneName): Skin => {
+    let s = cache.get(bone);
+    if (!s) {
+      s = new Float32Array(BONE_COUNT);
+      s[BONE_INDEX[bone]] = 1;
+      cache.set(bone, s);
+    }
+    return s;
+  };
+})();
+
+/** Collects the material channels of one part and bakes a skinned geometry. */
+export class MeshBuilder {
+  sinks = new Map<string, Sink>();
+
+  sink(material: string): Sink {
+    let s = this.sinks.get(material);
+    if (!s) this.sinks.set(material, (s = new Sink()));
+    return s;
+  }
+
+  get empty(): boolean {
+    for (const s of this.sinks.values()) if (s.idx.length) return false;
+    return true;
+  }
+
+  /** scale is applied to positions (reference space → character size). */
+  build(scale: number): { geometry: BufferGeometry; materials: string[] } | null {
+    const used = [...this.sinks.entries()].filter(([, s]) => s.idx.length > 0);
+    if (!used.length) return null;
+    let nv = 0;
+    let ni = 0;
+    for (const [, s] of used) {
+      nv += s.count;
+      ni += s.idx.length;
+    }
+    const pos = new Float32Array(nv * 3);
+    const nor = new Float32Array(nv * 3);
+    const uv = new Float32Array(nv * 2);
+    const si = new Uint16Array(nv * 4);
+    const sw = new Float32Array(nv * 4);
+    const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    const geometry = new BufferGeometry();
+    let vo = 0;
+    let io = 0;
+    const materials: string[] = [];
+    used.forEach(([name, s], gi) => {
+      for (let i = 0; i < s.pos.length; i++) pos[vo * 3 + i] = s.pos[i] * scale;
+      nor.set(s.nor, vo * 3);
+      uv.set(s.uv, vo * 2);
+      si.set(s.si, vo * 4);
+      sw.set(s.sw, vo * 4);
+      for (let i = 0; i < s.idx.length; i++) idx[io + i] = s.idx[i] + vo;
+      geometry.addGroup(io, s.idx.length, gi);
+      materials.push(name);
+      vo += s.count;
+      io += s.idx.length;
+    });
+    geometry.setAttribute('position', new BufferAttribute(pos, 3));
+    geometry.setAttribute('normal', new BufferAttribute(nor, 3));
+    geometry.setAttribute('uv', new BufferAttribute(uv, 2));
+    geometry.setAttribute('skinIndex', new BufferAttribute(si, 4));
+    geometry.setAttribute('skinWeight', new BufferAttribute(sw, 4));
+    geometry.setIndex(new BufferAttribute(idx, 1));
+    // generous static bounds: the mesh is animated by bones
+    geometry.boundingSphere = new Sphere(new Vector3(0, 1 * scale, 0), 2.5 * scale);
+    return { geometry, materials };
+  }
+}

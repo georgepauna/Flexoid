@@ -1,0 +1,409 @@
+import { AnimationAction, AnimationClip, AnimationMixer, Bone, Group, LoopOnce, LoopRepeat, Matrix4, MeshStandardMaterial, Skeleton, SkinnedMesh } from 'three';
+import { BONE_DEFS, BONE_NAMES, BoneName } from './core/bones';
+import { MeshBuilder } from './core/builder';
+import { BodyParams, resolveBody } from './core/params';
+import { buildRig, Rig } from './core/rig';
+import { buildBody, DEFAULT_FACE, FaceOptions } from './body/body';
+import { Cover, Ctx, getPart, PartDef, SlotId, SLOTS } from './parts/types';
+import { DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
+import { makeMaterial } from './materials';
+import { bakeClip, CLIP_INFO, ClipName } from './anim/clips';
+import './parts/all';
+
+const BODY_CHANNELS = {
+  skin: { kind: 'skin', color: '@skin' },
+  eyeWhite: { kind: 'eye', color: '#f7f5f0' },
+  iris: { kind: 'eye', color: '@eyes' },
+  pupil: { kind: 'eye', color: '#15110f' },
+  brow: { kind: 'hair', color: '@brows' },
+  mouth: { kind: 'skin', color: '@mouth' },
+} as const;
+
+export interface PlayOptions {
+  /** Cross-fade time in seconds. */
+  fade?: number;
+  loop?: boolean;
+  speed?: number;
+}
+
+/**
+ * A customisable, rigged, animated humanoid.
+ *
+ *   const hero = new Flexoid({ parts: { hat: 'wizard', boots: 'tall' } });
+ *   scene.add(hero.object);
+ *   hero.play('Walk');
+ *   // each frame: hero.update(dt)
+ */
+export class Flexoid {
+  /** Add this to your scene. */
+  readonly object = new Group();
+  readonly bones = {} as Record<BoneName, Bone>;
+  readonly skeleton: Skeleton;
+  readonly mixer: AnimationMixer;
+  rig!: Rig;
+
+  private body: BodyParams;
+  private palette: Palette;
+  private face: FaceOptions;
+  private parts: Partial<Record<SlotId, PartSelection>> = {};
+  private detail = 1;
+  private meshes = new Map<string, SkinnedMesh>();
+  private clips = new Map<string, AnimationClip>();
+  private action: AnimationAction | null = null;
+  private current: { name: ClipName; opts: PlayOptions } | null = null;
+  private rigVersion = 0;
+
+  constructor(config: FlexoidConfig = {}) {
+    this.object.name = 'Flexoid';
+    for (const [name] of BONE_DEFS) {
+      const b = new Bone();
+      b.name = name;
+      this.bones[name] = b;
+    }
+    for (const [name, parent] of BONE_DEFS) if (parent) this.bones[parent].add(this.bones[name]);
+    this.object.add(this.bones.Root);
+    this.skeleton = new Skeleton(
+      BONE_NAMES.map((n) => this.bones[n]),
+      BONE_NAMES.map(() => new Matrix4()),
+    );
+    this.mixer = new AnimationMixer(this.object);
+    this.body = resolveBody(config.body);
+    this.palette = { ...DEFAULT_PALETTE, ...config.colors };
+    this.face = { ...DEFAULT_FACE, ...config.face };
+    this.detail = config.detail ?? 1;
+    this.applyParts(config.parts ?? {});
+    this.rebuild();
+  }
+
+  // ---- configuration ---------------------------------------------------------
+
+  /** Replace the whole look. Missing sections fall back to defaults. */
+  setConfig(config: FlexoidConfig): this {
+    this.body = resolveBody(config.body);
+    this.palette = { ...DEFAULT_PALETTE, ...config.colors };
+    this.face = { ...DEFAULT_FACE, ...config.face };
+    this.detail = config.detail ?? 1;
+    this.parts = {};
+    this.applyParts(config.parts ?? {});
+    return this.rebuild();
+  }
+
+  /** Change body sliders, e.g. setBody({ height: 1.9, shoulders: 1.2 }). */
+  setBody(params: Partial<BodyParams>): this {
+    this.body = resolveBody({ ...this.body, ...params });
+    return this.rebuild();
+  }
+
+  /** Wear a part, or pass null to take the slot off. */
+  setPart(slot: SlotId, part: string | PartSelection | null): this {
+    this.applyParts({ [slot]: part });
+    return this.rebuild();
+  }
+
+  /** Recolour one channel of a worn part. No geometry is rebuilt. */
+  setPartColor(slot: SlotId, channel: string, color: string): this {
+    const sel = this.parts[slot];
+    if (!sel) return this;
+    sel.colors = { ...sel.colors, [channel]: color };
+    const mat = this.findMaterial(`${slot}_${channel}`);
+    if (mat) this.tint(mat, color);
+    return this;
+  }
+
+  /** Change skin / hair / eyes / brows / mouth colour. */
+  setColor(key: keyof Palette, color: string): this {
+    this.palette[key] = color;
+    return this.refreshColors();
+  }
+
+  setFace(face: Partial<FaceOptions>): this {
+    this.face = { ...this.face, ...face };
+    return this.rebuild();
+  }
+
+  setDetail(detail: number): this {
+    this.detail = detail;
+    return this.rebuild();
+  }
+
+  getPart(slot: SlotId): PartSelection | null {
+    return this.parts[slot] ?? null;
+  }
+  getBody(): BodyParams {
+    return { ...this.body };
+  }
+  getPalette(): Palette {
+    return { ...this.palette };
+  }
+  getFace(): FaceOptions {
+    return { ...this.face };
+  }
+
+  /** The current look as plain JSON. Feed it back to `new Flexoid(json)`. */
+  toJSON(): FlexoidConfig {
+    const parts: FlexoidConfig['parts'] = {};
+    for (const s of SLOTS) {
+      const sel = this.parts[s];
+      parts[s] = sel ? (sel.colors && Object.keys(sel.colors).length ? { id: sel.id, colors: { ...sel.colors } } : sel.id) : null;
+    }
+    return { body: { ...this.body }, colors: { ...this.palette }, face: { ...this.face }, parts, detail: this.detail };
+  }
+
+  /** A bone to parent props to (weapons in a hand, a pet on a shoulder…). */
+  getBone(name: BoneName): Bone {
+    return this.bones[name];
+  }
+
+  // ---- animation ---------------------------------------------------------------
+
+  /** Names of the built-in animations. */
+  static get animations(): ClipName[] {
+    return Object.keys(CLIP_INFO) as ClipName[];
+  }
+
+  /** Baked clip for this character's proportions (cached). */
+  getClip(name: ClipName): AnimationClip {
+    const key = name + '#' + this.rigVersion;
+    let clip = this.clips.get(key);
+    if (!clip) {
+      clip = bakeClip(name, this.rig);
+      this.clips.set(key, clip);
+    }
+    return clip;
+  }
+
+  play(name: ClipName, opts: PlayOptions = {}): AnimationAction {
+    const clip = this.getClip(name);
+    const next = this.mixer.clipAction(clip);
+    const loop = opts.loop ?? CLIP_INFO[name].loop;
+    next.reset();
+    next.setLoop(loop ? LoopRepeat : LoopOnce, Infinity);
+    next.clampWhenFinished = !loop;
+    next.timeScale = opts.speed ?? 1;
+    const fade = opts.fade ?? 0.25;
+    if (this.action && this.action !== next && fade > 0) {
+      next.play();
+      this.action.crossFadeTo(next, fade, false);
+    } else {
+      if (this.action && this.action !== next) this.action.stop();
+      next.play();
+    }
+    this.action = next;
+    this.current = { name, opts };
+    return next;
+  }
+
+  stop(): void {
+    this.mixer.stopAllAction();
+    this.action = null;
+    this.current = null;
+    this.resetPose();
+  }
+
+  /** Advance animation; call once per frame with the frame time in seconds. */
+  update(dt: number): void {
+    this.mixer.update(dt);
+  }
+
+  /** Back to the T-pose. */
+  resetPose(): void {
+    for (const n of BONE_NAMES) {
+      const b = this.bones[n];
+      b.quaternion.identity();
+      b.scale.set(1, 1, 1);
+    }
+    this.placeBones();
+  }
+
+  // ---- building ----------------------------------------------------------------
+
+  private applyParts(parts: NonNullable<FlexoidConfig['parts']>): void {
+    for (const key in parts) {
+      const slot = key as SlotId;
+      if (!SLOTS.includes(slot)) continue;
+      const v = parts[slot];
+      const sel = typeof v === 'string' ? { id: v } : v ? { id: v.id, colors: v.colors ? { ...v.colors } : undefined } : null;
+      if (sel && sel.id !== 'none' && getPart(slot, sel.id)) this.parts[slot] = sel;
+      else delete this.parts[slot];
+    }
+  }
+
+  private resolveColor(spec: string): string {
+    if (!spec.startsWith('@')) return spec;
+    const k = spec.slice(1) as keyof Palette;
+    return this.palette[k] ?? (k === 'brows' ? this.palette.hair : '#ff00ff');
+  }
+
+  private tint(mat: MeshStandardMaterial, color: string): void {
+    mat.color.set(color);
+    if (mat.userData.kind === 'glow') mat.emissive.set(color);
+  }
+
+  private findMaterial(name: string): MeshStandardMaterial | null {
+    for (const mesh of this.meshes.values()) for (const m of mesh.material as MeshStandardMaterial[]) if (m.name === name) return m;
+    return null;
+  }
+
+  private refreshColors(): this {
+    for (const [key, mesh] of this.meshes) {
+      for (const m of mesh.material as MeshStandardMaterial[]) {
+        const channel = m.name.slice(m.name.indexOf('_') + 1);
+        if (key === 'body') this.tint(m, this.resolveColor(BODY_CHANNELS[channel as keyof typeof BODY_CHANNELS].color));
+        else {
+          const sel = this.parts[key as SlotId]!;
+          const def = getPart(key as SlotId, sel.id)!;
+          this.tint(m, this.resolveColor(sel.colors?.[channel] ?? def.channels[channel].color));
+        }
+      }
+    }
+    return this;
+  }
+
+  private placeBones(): void {
+    const { joints, K } = this.rig;
+    for (const [name, parent] of BONE_DEFS) {
+      const b = this.bones[name];
+      const j = joints[name];
+      if (parent) b.position.copy(j).sub(joints[parent]).multiplyScalar(K);
+      else b.position.copy(j).multiplyScalar(K);
+    }
+  }
+
+  /** Regenerate every mesh from the current configuration. */
+  rebuild(): this {
+    const hadRig = !!this.rig;
+    this.rig = buildRig(this.body);
+    this.rigVersion++;
+    const { joints, K } = this.rig;
+    if (!hadRig || !this.action) this.placeBones();
+    else {
+      // keep the running pose; only re-seat the joints that animation does not drive
+      const hipsY = this.bones.Hips.position.y;
+      this.placeBones();
+      void hipsY;
+    }
+    BONE_NAMES.forEach((n, i) => this.skeleton.boneInverses[i].makeTranslation(-joints[n].x * K, -joints[n].y * K, -joints[n].z * K));
+
+    const c = new Ctx(this.rig);
+    c.detail = this.detail;
+    const worn: [SlotId, PartDef, PartSelection][] = [];
+    for (const slot of SLOTS) {
+      const sel = this.parts[slot];
+      const def = sel && getPart(slot, sel.id);
+      if (sel && def) {
+        worn.push([slot, def, sel]);
+        c.worn[slot] = def;
+      }
+    }
+    const hat = c.worn.hat?.hat;
+    if (hat) {
+      const mode = hat.hair ?? 'tuck';
+      c.hideHair = mode === 'hide';
+      c.hatLine = mode === 'tuck' ? (hat.line ?? this.rig.tubes.head.m('hatLine')) : null;
+      c.hideEars = !!hat.hidesEars;
+    }
+
+    if (c.worn.cape?.tags?.includes('hood-up')) {
+      c.hoodUp = true;
+      if (!c.hideHair && c.hatLine === null) c.hatLine = this.rig.tubes.head.m('ears', -0.02);
+    }
+
+    const seen = new Set<string>();
+    const covers: Cover[] = [];
+    for (const [slot, def, sel] of worn) {
+      if (slot === 'hair' && c.hideHair) continue;
+      c.b = new MeshBuilder();
+      def.build(c);
+      if (def.covers) covers.push(...def.covers(c));
+      this.commit(slot, c.b, K, (ch) => {
+        const cd = def.channels[ch];
+        if (!cd) throw new Error(`Part ${def.id} draws into unknown channel "${ch}"`);
+        return makeMaterial(`${slot}_${ch}`, cd.kind ?? 'cloth', this.resolveColor(sel.colors?.[ch] ?? cd.color), cd.opacity ?? 1);
+      });
+      seen.add(slot);
+    }
+    c.b = new MeshBuilder();
+    buildBody(c, this.face, covers);
+    this.commit('body', c.b, K, (ch) => {
+      const cd = BODY_CHANNELS[ch as keyof typeof BODY_CHANNELS];
+      return makeMaterial(`body_${ch}`, cd.kind, this.resolveColor(cd.color));
+    });
+    seen.add('body');
+    for (const [key, mesh] of this.meshes) {
+      if (seen.has(key)) continue;
+      this.object.remove(mesh);
+      this.disposeMesh(mesh);
+      this.meshes.delete(key);
+    }
+
+    // proportions changed → the playing clip must be re-baked for the new skeleton
+    if (this.current) {
+      const t = this.action ? this.action.time : 0;
+      const { name, opts } = this.current;
+      this.mixer.stopAllAction();
+      for (const [key, clip] of this.clips) {
+        if (!key.endsWith('#' + this.rigVersion)) {
+          this.mixer.uncacheClip(clip);
+          this.clips.delete(key);
+        }
+      }
+      this.action = null;
+      const a = this.play(name, { ...opts, fade: 0 });
+      a.time = Math.min(t, a.getClip().duration);
+    }
+    return this;
+  }
+
+  private commit(key: string, b: MeshBuilder, K: number, material: (channel: string) => MeshStandardMaterial): void {
+    const built = b.build(K);
+    let mesh = this.meshes.get(key);
+    if (!built) {
+      if (mesh) {
+        this.object.remove(mesh);
+        this.disposeMesh(mesh);
+        this.meshes.delete(key);
+      }
+      return;
+    }
+    const mats = built.materials.map(material);
+    if (mesh) {
+      mesh.geometry.dispose();
+      for (const m of mesh.material as MeshStandardMaterial[]) m.dispose();
+      mesh.geometry = built.geometry;
+      mesh.material = mats;
+    } else {
+      mesh = new SkinnedMesh(built.geometry, mats);
+      mesh.name = key === 'body' ? 'Body' : 'Part_' + key;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      mesh.bind(this.skeleton, new Matrix4());
+      this.object.add(mesh);
+      this.meshes.set(key, mesh);
+    }
+  }
+
+  private disposeMesh(mesh: SkinnedMesh): void {
+    mesh.geometry.dispose();
+    for (const m of mesh.material as MeshStandardMaterial[]) m.dispose();
+  }
+
+  /** Triangle and vertex totals of the current build. */
+  stats(): { triangles: number; vertices: number; meshes: number } {
+    let triangles = 0;
+    let vertices = 0;
+    for (const m of this.meshes.values()) {
+      triangles += (m.geometry.index?.count ?? 0) / 3;
+      vertices += m.geometry.getAttribute('position').count;
+    }
+    return { triangles, vertices, meshes: this.meshes.size };
+  }
+
+  dispose(): void {
+    this.mixer.stopAllAction();
+    for (const mesh of this.meshes.values()) this.disposeMesh(mesh);
+    this.meshes.clear();
+    this.skeleton.dispose();
+    this.object.clear();
+  }
+}

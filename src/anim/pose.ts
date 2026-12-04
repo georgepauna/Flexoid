@@ -1,0 +1,260 @@
+import { Quaternion, Vector3 } from 'three';
+import { BONE_DEFS, BONE_NAMES, BoneName } from '../core/bones';
+import { Rig } from '../core/rig';
+import { clamp, DEG, smoothstep } from '../core/math';
+
+const AX = new Vector3(1, 0, 0);
+const AY = new Vector3(0, 1, 0);
+const AZ = new Vector3(0, 0, 1);
+const _q = new Quaternion();
+
+export const rx = (deg: number) => new Quaternion().setFromAxisAngle(AX, deg * DEG);
+export const ry = (deg: number) => new Quaternion().setFromAxisAngle(AY, deg * DEG);
+export const rz = (deg: number) => new Quaternion().setFromAxisAngle(AZ, deg * DEG);
+
+/** Yaw, then pitch, then roll. Positive: lean forward / turn left / tip right. */
+export function ypr(pitch = 0, yaw = 0, roll = 0): Quaternion {
+  return ry(yaw).multiply(rx(pitch)).multiply(rz(roll));
+}
+
+export interface ArmPose {
+  /** 0 = T-pose, -80 = hanging at the side, +80 = straight up. */
+  raise?: number;
+  /** Swing a hanging arm forward (+) or back (-). */
+  swing?: number;
+  /** Bring a raised arm forward across the body. */
+  fwd?: number;
+  /** Rotate along the arm: + turns the palm forward / up. */
+  twist?: number;
+  elbow?: number;
+  /** Lift the shoulder (shrug). */
+  shrug?: number;
+  /** Wrist: bend (palm side), side-to-side, and roll. */
+  wrist?: [number, number, number];
+}
+
+export interface FootPose {
+  /** Offset of the sole from its rest spot, in leg lengths. */
+  x?: number;
+  y?: number;
+  z?: number;
+  /** + = toes down / heel up, - = toes up. */
+  pitch?: number;
+  /** + = toes out. */
+  yaw?: number;
+}
+
+/**
+ * One frame of animation, described with a few readable controls. Legs are
+ * solved with IK from foot targets, so feet never slide through the floor.
+ */
+export class Pose {
+  q = {} as Record<BoneName, Quaternion>;
+  /** Hips offset from rest in leg lengths. */
+  hipsOffset = new Vector3();
+  footL: Required<FootPose> = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0 };
+  footR: Required<FootPose> = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0 };
+
+  constructor() {
+    for (const n of BONE_NAMES) this.q[n] = new Quaternion();
+  }
+
+  reset(): this {
+    for (const n of BONE_NAMES) this.q[n].identity();
+    this.hipsOffset.set(0, 0, 0);
+    this.footL = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0 };
+    this.footR = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0 };
+    return this;
+  }
+
+  hips(x: number, y: number, z: number, pitch = 0, yaw = 0, roll = 0): this {
+    this.hipsOffset.set(x, y, z);
+    this.q.Hips.copy(ypr(pitch, yaw, roll));
+    return this;
+  }
+  /** Spread over the two spine bones. */
+  spine(pitch = 0, yaw = 0, roll = 0): this {
+    this.q.Spine.copy(ypr(pitch * 0.5, yaw * 0.5, roll * 0.5));
+    this.q.Chest.copy(ypr(pitch * 0.5, yaw * 0.5, roll * 0.5));
+    return this;
+  }
+  /** Spread over neck and head. */
+  head(pitch = 0, yaw = 0, roll = 0): this {
+    this.q.Neck.copy(ypr(pitch * 0.4, yaw * 0.4, roll * 0.4));
+    this.q.Head.copy(ypr(pitch * 0.6, yaw * 0.6, roll * 0.6));
+    return this;
+  }
+  arm(side: 'L' | 'R', a: ArmPose): this {
+    const s = side === 'L' ? 1 : -1;
+    const P = side === 'L' ? 'Left' : 'Right';
+    const q = ry(-s * (a.fwd ?? 0))
+      .multiply(rx(-(a.swing ?? 0)))
+      .multiply(rz(s * (a.raise ?? 0)))
+      .multiply(rx(-(a.twist ?? 0)));
+    this.q[(P + 'UpperArm') as BoneName].copy(q);
+    this.q[(P + 'LowerArm') as BoneName].copy(ry(-s * (a.elbow ?? 0)));
+    this.q[(P + 'Shoulder') as BoneName].copy(rz(s * (a.shrug ?? 0)));
+    const w = a.wrist ?? [0, 0, 0];
+    this.q[(P + 'Hand') as BoneName].copy(rz(-s * w[0]).multiply(ry(-s * w[1])).multiply(rx(-w[2])));
+    return this;
+  }
+  foot(side: 'L' | 'R', f: FootPose): this {
+    const t = side === 'L' ? this.footL : this.footR;
+    Object.assign(t, { x: 0, y: 0, z: 0, pitch: 0, yaw: 0 }, f);
+    return this;
+  }
+}
+
+/** Solved pose: local rotations for every bone plus the hips position. */
+export interface Frame {
+  q: Quaternion[];
+  hips: Vector3;
+  chestQ: Quaternion;
+  chestP: Vector3;
+}
+
+const _v = new Vector3();
+const _x = new Vector3();
+const _y = new Vector3();
+const _z = new Vector3();
+
+function basisQuat(x: Vector3, y: Vector3, z: Vector3): Quaternion {
+  // rotation matrix columns → quaternion
+  const m00 = x.x, m01 = y.x, m02 = z.x, m10 = x.y, m11 = y.y, m12 = z.y, m20 = x.z, m21 = y.z, m22 = z.z;
+  const tr = m00 + m11 + m22;
+  const q = new Quaternion();
+  if (tr > 0) {
+    const s = 0.5 / Math.sqrt(tr + 1);
+    q.set((m21 - m12) * s, (m02 - m20) * s, (m10 - m01) * s, 0.25 / s);
+  } else if (m00 > m11 && m00 > m22) {
+    const s = 2 * Math.sqrt(1 + m00 - m11 - m22);
+    q.set(0.25 * s, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s);
+  } else if (m11 > m22) {
+    const s = 2 * Math.sqrt(1 + m11 - m00 - m22);
+    q.set((m01 + m10) / s, 0.25 * s, (m12 + m21) / s, (m02 - m20) / s);
+  } else {
+    const s = 2 * Math.sqrt(1 + m22 - m00 - m11);
+    q.set((m02 + m20) / s, (m12 + m21) / s, 0.25 * s, (m10 - m01) / s);
+  }
+  return q.normalize();
+}
+
+/** Turns Pose controls into bone rotations for one specific skeleton. */
+export class Solver {
+  private K: number;
+  private legLen: number;
+  private off = {} as Record<BoneName, Vector3>;
+
+  constructor(private rig: Rig) {
+    this.K = rig.K;
+    this.legLen = rig.dims.legU + rig.dims.legL;
+    for (const [name, parent] of BONE_DEFS) {
+      this.off[name] = rig.joints[name].clone();
+      if (parent) this.off[name].sub(rig.joints[parent]);
+    }
+  }
+
+  solve(p: Pose): Frame {
+    const { rig } = this;
+    const d = rig.dims;
+    const hipsRest = rig.joints.Hips;
+    const hipsP = hipsRest.clone().addScaledVector(p.hipsOffset, this.legLen);
+    const hipsQ = p.q.Hips.clone();
+
+    for (const side of ['L', 'R'] as const) {
+      const s = side === 'L' ? 1 : -1;
+      const P = side === 'L' ? 'Left' : 'Right';
+      const f = side === 'L' ? p.footL : p.footR;
+      const hip = hipsP.clone().add(this.off[(P + 'UpperLeg') as BoneName].clone().applyQuaternion(hipsQ));
+      // ankle position from the sole target; pivot on the ball (toes down) or the heel (toes up)
+      const ground = new Vector3(d.hipX * s + f.x * this.legLen, f.y * this.legLen, f.z * this.legLen);
+      const yawQ = ry(s * f.yaw);
+      const footQ = yawQ.clone().multiply(rx(f.pitch));
+      const heelZ = 0.045 * rig.params.feet;
+      const pivot = f.pitch >= 0 ? new Vector3(0, 0, d.toesZ) : new Vector3(0, 0, -heelZ);
+      const ankle = ground
+        .clone()
+        .add(pivot.clone().applyQuaternion(yawQ))
+        .add(new Vector3(0, d.ankleY, 0).sub(pivot).applyQuaternion(footQ));
+      // two-bone IK, knee pointing forward (following the foot's yaw a little)
+      const L1 = d.legU;
+      const L2 = d.legL;
+      const to = ankle.clone().sub(hip);
+      const dist = clamp(to.length(), 0.05, (L1 + L2) * 0.9995);
+      const dir = to.normalize();
+      const pole = new Vector3(0, 0, 1).applyQuaternion(ry(s * f.yaw * 0.6)).applyQuaternion(_q.copy(hipsQ));
+      pole.addScaledVector(dir, -pole.dot(dir));
+      if (pole.lengthSq() < 1e-6) pole.set(0, 0, 1);
+      pole.normalize();
+      const cosHip = clamp((L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist), -1, 1);
+      const cosKnee = clamp((L1 * L1 + L2 * L2 - dist * dist) / (2 * L1 * L2), -1, 1);
+      const aHip = Math.acos(cosHip);
+      const flex = Math.PI - Math.acos(cosKnee);
+      const thigh = dir.clone().multiplyScalar(Math.cos(aHip)).addScaledVector(pole, Math.sin(aHip));
+      _y.copy(thigh).negate();
+      _z.copy(pole).addScaledVector(_y, -pole.dot(_y)).normalize();
+      _x.crossVectors(_y, _z).normalize();
+      const upperW = basisQuat(_x, _y, _z);
+      const lowerLocal = new Quaternion().setFromAxisAngle(AX, flex);
+      const lowerW = upperW.clone().multiply(lowerLocal);
+      p.q[(P + 'UpperLeg') as BoneName].copy(hipsQ.clone().invert().multiply(upperW));
+      p.q[(P + 'LowerLeg') as BoneName].copy(lowerLocal);
+      p.q[(P + 'Foot') as BoneName].copy(lowerW.clone().invert().multiply(footQ));
+      // toes stay flat while the heel peels off the ground
+      const grounded = 1 - smoothstep(0.0, 0.06, f.y);
+      p.q[(P + 'Toes') as BoneName].copy(rx(-Math.max(0, f.pitch) * grounded));
+    }
+
+    const spineW = hipsQ.clone().multiply(p.q.Spine);
+    const chestQ = spineW.clone().multiply(p.q.Chest);
+    const spineP = hipsP.clone().add(_v.copy(this.off.Spine).applyQuaternion(hipsQ));
+    const chestP = spineP.clone().add(_v.copy(this.off.Chest).applyQuaternion(spineW));
+    return {
+      q: BONE_NAMES.map((n) => p.q[n].clone()),
+      hips: hipsP.multiplyScalar(this.K),
+      chestQ,
+      chestP: chestP.multiplyScalar(this.K),
+    };
+  }
+}
+
+/** Smooth interpolation through [time, value] keys; periodic keys live in [0,1). */
+export function curve(keys: [number, number][], periodic = false): (t: number) => number {
+  const n = keys.length;
+  return (t: number) => {
+    if (periodic) t = t - Math.floor(t);
+    const key = (i: number): [number, number] => {
+      if (!periodic) return keys[clamp(i, 0, n - 1)];
+      const w = Math.floor(i / n);
+      const k = keys[((i % n) + n) % n];
+      return [k[0] + w, k[1]];
+    };
+    let i = 0;
+    if (periodic) {
+      i = -1;
+      while (i < n - 1 && t >= key(i + 1)[0]) i++;
+    } else {
+      if (t <= keys[0][0]) return keys[0][1];
+      if (t >= keys[n - 1][0]) return keys[n - 1][1];
+      while (i < n - 2 && t >= keys[i + 1][0]) i++;
+    }
+    const [t0, v0] = key(i);
+    const [t1, v1] = key(i + 1);
+    const [tm, vm] = key(i - 1);
+    const [tp, vp] = key(i + 2);
+    const h = t1 - t0;
+    const u = (t - t0) / h;
+    // monotone-limited tangents: easing without overshoot
+    const slope = (ta: number, va: number, tb: number, vb: number, tc: number, vc: number) => {
+      if (tb === ta || tc === tb) return 0;
+      const d0 = (vb - va) / (tb - ta);
+      const d1 = (vc - vb) / (tc - tb);
+      return d0 * d1 <= 0 ? 0 : (2 * d0 * d1) / (d0 + d1);
+    };
+    const m0 = slope(tm, vm, t0, v0, t1, v1);
+    const m1 = slope(t0, v0, t1, v1, tp, vp);
+    const u2 = u * u;
+    const u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * v0 + (u3 - 2 * u2 + u) * h * m0 + (-2 * u3 + 3 * u2) * v1 + (u3 - u2) * h * m1;
+  };
+}

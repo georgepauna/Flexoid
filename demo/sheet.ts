@@ -1,0 +1,81 @@
+// Dev-only contact sheet: renders many characters / poses / angles into one image.
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { Flexoid, FlexoidConfig, ClipName } from '../src';
+
+interface Cell {
+  config?: FlexoidConfig;
+  anim?: ClipName;
+  time?: number;
+  yaw?: number;
+  pitch?: number;
+  dist?: number;
+  y?: number;
+  label?: string;
+  wire?: boolean;
+}
+interface Spec {
+  cols: number;
+  w: number;
+  h: number;
+  cells: Cell[];
+  bg?: string;
+}
+
+const spec: Spec = (window as any).__SPEC ?? JSON.parse(decodeURIComponent(location.hash.slice(1)));
+const rows = Math.ceil(spec.cells.length / spec.cols);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(spec.cols * spec.w, rows * spec.h);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+const pmrem = new THREE.PMREMGenerator(renderer);
+const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+renderer.setScissorTest(true);
+spec.cells.forEach((cell, i) => {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(spec.bg ?? '#aab3bd');
+  scene.environment = env;
+  scene.environmentIntensity = 0.55;
+  const key = new THREE.DirectionalLight(0xffffff, 2.2);
+  key.position.set(2.5, 4, 3.5);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.camera.left = -2; key.shadow.camera.right = 2; key.shadow.camera.top = 3; key.shadow.camera.bottom = -1;
+  key.shadow.bias = -0.0005;
+  scene.add(key);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.MeshStandardMaterial({ color: '#8f99a3', roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+  const f = new Flexoid(cell.config ?? {});
+  scene.add(f.object);
+  if (cell.anim) {
+    f.play(cell.anim, { fade: 0 });
+    f.update(cell.time ?? 0);
+  }
+  if (cell.wire) f.object.traverse((o: any) => { if (o.isMesh) for (const m of o.material) m.wireframe = true; });
+  const h = f.rig.params.height;
+  const cam = new THREE.PerspectiveCamera(30, spec.w / spec.h, 0.05, 50);
+  const yaw = ((cell.yaw ?? 20) * Math.PI) / 180;
+  const pitch = ((cell.pitch ?? 8) * Math.PI) / 180;
+  const dist = (cell.dist ?? 2.4) * h;
+  const ty = (cell.y ?? 0.52) * h;
+  cam.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, ty + Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist);
+  cam.lookAt(0, ty, 0);
+  const cx = (i % spec.cols) * spec.w;
+  const cy = (rows - 1 - Math.floor(i / spec.cols)) * spec.h;
+  renderer.setViewport(cx, cy, spec.w, spec.h);
+  renderer.setScissor(cx, cy, spec.w, spec.h);
+  renderer.render(scene, cam);
+  if (cell.label) {
+    const d = document.createElement('div');
+    d.textContent = cell.label;
+    d.style.cssText = `position:absolute;left:${cx + 6}px;top:${Math.floor(i / spec.cols) * spec.h + 4}px;font:12px monospace;color:#111;background:#fffa;padding:1px 4px`;
+    document.body.appendChild(d);
+  }
+});
+(window as any).__done = true;
