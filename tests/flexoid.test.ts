@@ -38,6 +38,58 @@ function check(f: Flexoid, what: string): void {
   expect(meshes).toBeGreaterThan(0);
 }
 
+describe('look', () => {
+  it('bakes painted shading into vertex colours, as bytes', () => {
+    const f = new Flexoid(PRESETS.Outlaw);
+    const top = f.getMeshes('top').find((m) => m.name === 'top_main')!;
+    const col = top.geometry.getAttribute('color');
+    expect(col, 'cloth carries vertex colours').toBeTruthy();
+    expect(col.normalized && col.array instanceof Uint8Array).toBe(true);
+    let lo = 255, hi = 0;
+    for (let i = 0; i < col.array.length; i++) {
+      lo = Math.min(lo, col.array[i]);
+      hi = Math.max(hi, col.array[i]);
+    }
+    // some of it in shadow, some of it lit, none of it black
+    expect(hi).toBeGreaterThan(215);
+    expect(lo).toBeLessThan(170);
+    expect(lo).toBeGreaterThan(30);
+    expect((top.material as any).vertexColors).toBe(true);
+    // lenses are not painted
+    const lens = f.getMeshes('glasses').find((m) => m.name === 'glasses_lens')!;
+    expect(lens.geometry.getAttribute('color')).toBeUndefined();
+    f.dispose();
+  });
+
+  it('paints the face coarse on request and refines it later', async () => {
+    const f = new Flexoid({ colors: { skin: '#c08a64' }, face: { brows: 'thin' } }, { faceResolution: 128 });
+    const head = () => f.getMeshes('body').find((m) => m.name === 'body_head')!.material as any;
+    expect(head().map.image.width).toBe(128);
+    expect(await f.refineFace(256, 50)).toBe(true);
+    expect(head().map.image.width).toBe(256);
+    // a refinement overtaken by a change is dropped
+    const late = f.refineFace(512, 1);
+    f.setColor('skin', '#70442b');
+    expect(await late).toBe(false);
+    f.dispose();
+  });
+
+  it('straps gear outside whatever is worn under it', () => {
+    const r = (f: Flexoid, name: string) => {
+      const m = f.getMeshes(name.split('_')[0] as any).find((x) => x.name === name)!;
+      const p = m.geometry.getAttribute('position');
+      let far = 0;
+      for (let i = 0; i < p.count; i++) far = Math.max(far, Math.hypot(p.getX(i), p.getZ(i)));
+      return far;
+    };
+    const bare = new Flexoid({ parts: { bottom: 'jeans', belt: 'heavy' } });
+    const coat = new Flexoid({ parts: { bottom: 'jeans', top: 'coat', belt: 'heavy' } });
+    expect(r(coat, 'belt_main')).toBeGreaterThan(r(bare, 'belt_main') + 0.008);
+    bare.dispose();
+    coat.dispose();
+  });
+});
+
 describe('catalogue', () => {
   it('has parts in every slot', () => {
     for (const slot of SLOTS) expect(listParts(slot).length, slot).toBeGreaterThan(1);

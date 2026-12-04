@@ -11,7 +11,7 @@ import { shoulderBlend, SINK } from './shoulder';
 
 export interface FaceOptions {
   mouth: 'smile' | 'neutral' | 'frown' | 'open';
-  brows: 'soft' | 'thick' | 'angry' | 'worried' | 'none';
+  brows: 'soft' | 'thin' | 'thick' | 'angry' | 'worried' | 'none';
   eyes: 'round' | 'tall' | 'sleepy' | 'narrow';
   /** Beard shadow painted on the jaw. */
   stubble: 'none' | 'light' | 'heavy';
@@ -21,7 +21,7 @@ export interface FaceOptions {
 
 export const FACE_OPTIONS: { [K in keyof FaceOptions]: FaceOptions[K][] } = {
   mouth: ['neutral', 'smile', 'frown', 'open'],
-  brows: ['soft', 'thick', 'angry', 'worried', 'none'],
+  brows: ['soft', 'thin', 'thick', 'angry', 'worried', 'none'],
   eyes: ['round', 'tall', 'sleepy', 'narrow'],
   stubble: ['none', 'light', 'heavy'],
   lines: ['none', 'light', 'heavy'],

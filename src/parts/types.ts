@@ -4,7 +4,7 @@ import { loft, LoftOpts, MeshBuilder, rigid, Sink } from '../core/builder';
 import { Dims, Rig, TubeName } from '../core/rig';
 import { Tube } from '../core/tube';
 
-export const SLOTS = ['hair', 'beard', 'hat', 'glasses', 'top', 'bottom', 'boots', 'gloves', 'cape', 'neck', 'back'] as const;
+export const SLOTS = ['hair', 'beard', 'hat', 'glasses', 'top', 'bottom', 'boots', 'gloves', 'cape', 'neck', 'back', 'belt', 'harness', 'arms', 'legs'] as const;
 export type SlotId = (typeof SLOTS)[number];
 
 export const SLOT_LABELS: Record<SlotId, string> = {
@@ -19,6 +19,10 @@ export const SLOT_LABELS: Record<SlotId, string> = {
   cape: 'Cape',
   neck: 'Neckwear',
   back: 'Back',
+  belt: 'Belt',
+  harness: 'Harness',
+  arms: 'Arm gear',
+  legs: 'Leg gear',
 };
 
 /** How a colour channel is shaded. */

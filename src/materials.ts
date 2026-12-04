@@ -55,6 +55,10 @@ export function makeMaterial(name: string, kind: MatKind, color: string, opts: M
     m.emissive = new Color(color);
     m.emissiveIntensity = 1.4;
   }
+  // painted shading is baked into the vertex colours (see paintShading); smooth, shiny and lit kinds stay clean
+  const paint = kind === 'eye' || kind === 'glass' || kind === 'glow' ? 0 : kind === 'plastic' ? 0.6 : 1;
+  if (paint > 0) m.vertexColors = true;
+  m.userData.paint = paint;
   m.userData.kind = kind;
   m.userData.uvRepeat = uvRepeat(kind);
   return m;

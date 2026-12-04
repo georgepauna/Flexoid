@@ -24,13 +24,13 @@ function backScale(c: Ctx): number {
   return clamp(_p.x / 0.176, 0.85, 1.3);
 }
 
-interface Pt {
+export interface Pt {
   p: Vector3;
   n: Vector3;
 }
 
 /** A point on the clothed torso, `off` metres above the top. */
-function onTorso(c: Ctx, theta: number, y: number, off: number, clear?: (p: Vector3) => Vector3): Pt {
+export function onTorso(c: Ctx, theta: number, y: number, off: number, clear?: (p: Vector3) => Vector3): Pt {
   const torso = c.t.torso;
   const t = torso.tOf(y);
   const p = new Vector3();
@@ -42,7 +42,7 @@ function onTorso(c: Ctx, theta: number, y: number, off: number, clear?: (p: Vect
 }
 
 /** Smooth a row of keys into a curve (Catmull-Rom), `per` samples per span. */
-function smooth(keys: number[][], per: number): number[][] {
+export function smooth(keys: number[][], per: number): number[][] {
   const out: number[][] = [];
   const n = keys.length;
   for (let i = 0; i < n - 1; i++) {
@@ -60,7 +60,7 @@ function smooth(keys: number[][], per: number): number[][] {
 }
 
 /** A flat strap lying on a surface: `pts` carry the surface normal it lies against. */
-function ribbon(sink: Sink, pts: Pt[], halfW: number | ((f: number) => number), thick: number | ((f: number) => number), skinAt: Skin | ((p: Vector3) => Skin), closed = false): void {
+export function ribbon(sink: Sink, pts: Pt[], halfW: number | ((f: number) => number), thick: number | ((f: number) => number), skinAt: Skin | ((p: Vector3) => Skin), closed = false): void {
   const n = pts.length;
   const rows = closed ? n : n - 1;
   const wF = typeof halfW === 'function' ? halfW : () => halfW;
@@ -88,7 +88,7 @@ function ribbon(sink: Sink, pts: Pt[], halfW: number | ((f: number) => number), 
 }
 
 /** A rectangular buckle frame with its bar, lying on a strap. */
-function buckle(sink: Sink, at: Pt, along: Vector3, w: number, h: number, skin: Skin): void {
+export function buckle(sink: Sink, at: Pt, along: Vector3, w: number, h: number, skin: Skin): void {
   const side = new Vector3().crossVectors(along, at.n).normalize();
   const tan = new Vector3().crossVectors(at.n, side).normalize();
   const m = new Matrix4().makeBasis(side, tan, at.n).setPosition(at.p.clone().addScaledVector(at.n, 0.0055));
@@ -99,7 +99,7 @@ function buckle(sink: Sink, at: Pt, along: Vector3, w: number, h: number, skin: 
 }
 
 /** Skin of the torso at a point's height, so straps stay on a bending body. */
-function torsoSkin(c: Ctx): (p: Vector3) => Skin {
+export function torsoSkin(c: Ctx): (p: Vector3) => Skin {
   const s = new Float32Array(BONE_COUNT);
   const torso = c.t.torso;
   return (p) => torso.skin(clamp(torso.tOf(p.y), 0, 1), s);

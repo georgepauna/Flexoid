@@ -43,8 +43,8 @@ spec.cells.forEach((cell, i) => {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(spec.bg ?? '#aab3bd');
   scene.environment = env;
-  scene.environmentIntensity = (spec as any).env ?? 0.45;
-  const key = new THREE.DirectionalLight(0xffffff, (spec as any).key ?? 2.1);
+  scene.environmentIntensity = (spec as any).env ?? 1.05;
+  const key = new THREE.DirectionalLight(0xffffff, (spec as any).key ?? 1.15);
   key.position.set(...(((spec as any).keyPos ?? [3.5, 4.2, 2.5]) as [number, number, number]));
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);

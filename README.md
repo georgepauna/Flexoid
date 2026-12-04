@@ -23,23 +23,30 @@ hero.update(deltaSeconds);
 
 - **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, with 21 sliders for build, proportions and face on top. Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. Arms, legs and bare feet grow out of the body as one continuous skin: each limb starts exactly where it comes out of the torso and its edge is held by the torso's bones, so shoulders, hips and ankles stay closed and smooth in every pose.
 - **Skeleton** – 56 bones with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes.
-- **Parts** – 11 slots, each a swappable piece of geometry with its own colour channels:
+- **Parts** – 15 slots, each a swappable piece of geometry with its own colour channels:
 
   | Slot | Parts |
   |---|---|
   | `hair` | buzz, short, quiff, spiky, bob, long, ponytail, bun, mohawk, afro, pigtails |
   | `beard` | moustache, goatee, full, long, chops |
-  | `hat` | cap, beanie, beret, tophat, cowboy, wizard, straw, crown, knight, viking, headband, party, catears |
+  | `hat` | cap, beanie, beret, tophat, cowboy, wizard, straw, crown, knight, viking, headband, party, catears, goggles (pushed up on the forehead) |
   | `glasses` | round, square, aviator, shades, visor, monocle, goggles, eyepatch |
   | `top` | tee, longsleeve, tank, crop, hoodie, jacket, vest, coat, plate, robe, tunic, dress |
   | `bottom` | briefs, shorts, jeans, cargo, skirt, longskirt, plate |
   | `boots` | sneakers, ankle, tall, combat, cowboy, sandals, plate, fur, elf |
   | `gloves` | short, long, gauntlets, fingerless, mittens, boxing, bracers |
   | `cape` | classic, capelet, tattered, royal, hooded |
-  | `neck` | scarf, tie, bowtie, necklace, bandana |
+  | `neck` | scarf, tie, bowtie, necklace, bandana, choker |
   | `back` | backpack, quiver, wings, sword, shield |
+  | `belt` | utility (buckle and four pouches), gunbelt (slung belt, cartridges, thigh holster with a pistol), wrap (torn hip cloth), heavy (studs and an oversized buckle) |
+  | `harness` | bandolier (shells across the chest), straps (harness with a ring, pouch and knife), guard (one spiked shoulder plate on a strap) |
+  | `arms` | wraps, bracer (bracer on one arm, bands on the other), spiked (cuffs), pads (elbow pads), rig (one armoured arm, the other wrapped) |
+  | `legs` | kneepads, shinguards, thighrig (drop-leg pouch), wraps, scavenger (nothing matches) |
 
-- **Look** – flat painted colour with pen hatching: one small tiling texture per material kind (cloth, denim, knit, leather, metal, skin, hair …), generated in code and shared between parts. The face has its own painted texture with drawn lines (nose, lips, brows, lashes, optional beard shadow, and as much cheekbone, frown and furrow as `face.lines` asks for). Colours stay plain material colours, so recolouring is instant. `InkRenderer` adds the outlines on screen (see below).
+  The last four are gear: strapped on over the clothes, deliberately lopsided, and they measure what is worn under them, so any piece goes with any outfit.
+
+- **Look** – inked and hand-painted, after the comic-book games: flat colour brushed on in visible washes, black pen hatching, and shading that is painted rather than lit. Every mesh carries baked vertex colours (`COLOR_0` in the export): creases, the undersides of forms and the contact shadows between pieces (under the chin, inside a collar, beneath a belt or a pauldron) are darkened and cooled, so the figure keeps its drawn look under flat lighting in any engine. One small tiling texture per material kind (cloth, denim, knit, leather, metal, skin, hair …) is generated in code and shared between parts. The face has its own painted texture with brush-pen lines: heavy lashes, solid brows, the nose and its wing, lips, optional beard shadow, and as much cheekbone, frown and furrow as `face.lines` asks for. Colours stay plain material colours, so recolouring is instant. Light it flat: a bright environment and a weak key light suit it better than a strong sun. `InkRenderer` adds the outlines on screen (see below).
+- **Presets** – 20 ready-made characters in `PRESETS`: six wasteland regulars built from the gear (`Outlaw`, `Scrapper`, `Bruiser`, `Gunslinger`, `Mechanic`, `Nomad`), then `Street`, `Biker`, `Detective`, `Athlete`, `Hiker`, `Boxer`, `Cowboy`, `Adventurer`, `Wizard`, `Knight`, `Royal`, `Viking`, `Ranger` and `Orc`. `randomConfig(seed)` makes more.
 - **Animations** – 117 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, tool work, melee from guard to knockdown and back up, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Capes swing with the motion; fingers relax, point and make fists.
 - **Export** – `.glb` with meshes, skeleton, textures, tangents and the animation clips you pick (all of them by default).
 
@@ -141,7 +148,7 @@ interface FlexoidConfig {
                                 // jaw, eyeSize, eyeSpacing, noseSize, earSize, earPoint
   colors?: { skin, hair, eyes, brows, mouth };
   face?: { mouth: 'neutral' | 'smile' | 'frown' | 'open';
-           brows: 'soft' | 'thick' | 'angry' | 'worried' | 'none';
+           brows: 'soft' | 'thin' | 'thick' | 'angry' | 'worried' | 'none';
            eyes: 'round' | 'tall' | 'sleepy' | 'narrow';
            stubble: 'none' | 'light' | 'heavy';
            lines: 'none' | 'light' | 'heavy' };   // ink drawn into the face: features only … every furrow
@@ -186,7 +193,7 @@ import { Flexoid, exportGLB } from 'flexoid';
 const glb = await exportGLB(new Flexoid({ parts: { top: 'hoodie' } }));
 ```
 
-The file contains the T-pose mesh, the skeleton, the clips as named animations, and the textures. With all 117 clips a character is around 9 MB, of which roughly half is animation; a set of twenty or so brings it close to 5 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
+The file contains the T-pose mesh, the skeleton, the clips as named animations, and the textures. A fully geared character is around 6 MB of mesh and textures (85k triangles at the default detail; `detail: 0.6` roughly halves that); all 117 clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
 
 ## Make your own parts
 
@@ -235,6 +242,8 @@ npm run typecheck
 ## Limits worth knowing
 
 - Everything is generated by code: the style is a stylised comic look, not hand-painted concept art, and the hatching is procedural.
+- The painted shading is baked for the rest pose: a contact shadow under a raised arm stays where it was painted. It is subtle enough not to read as wrong, and it is what gives the flat-lit look its depth.
+- Painting a face takes a moment (about two seconds at the default 1024 px). An editor can build with `new Flexoid(config, { faceResolution: 384 })` and call `await f.refineFace(1024)` once the sliders stop, as the Workshop does; the fine texture is painted in slices between frames.
 - Ink outlines are drawn by `InkRenderer` at render time and do not travel inside the GLB.
 - There are no facial bones or blend shapes: expressions are chosen at build time (`face`), not animated.
 - Capes are driven by baked bone motion, not live cloth simulation; in an engine you can replace the four `Cape` bones' animation with physics.

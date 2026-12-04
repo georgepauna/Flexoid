@@ -92,11 +92,11 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   // The house style is heroic comic-book anatomy: at the neutral sliders the
   // figure already has broad shoulders, a deep chest, a tight waist, long legs
   // and oversized hands, forearms, calves and feet. The sliders work on top.
-  const sh = P.shoulders * 1.13;
-  const ch = P.chest * 1.07;
-  const wa = P.waist * 0.91;
-  const hi = P.hips * 0.95;
-  const LEG = P.legLength * 1.03;
+  const sh = P.shoulders * 1.17;
+  const ch = P.chest * 1.1;
+  const wa = P.waist * 0.86;
+  const hi = P.hips * 0.94;
+  const LEG = P.legLength * 1.05;
   const mix = lerp;
 
   // ---- vertical layout (reference metres) --------------------------------
@@ -109,7 +109,7 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   const shoulderY = hipY + 0.47;
   const neckY = hipY + 0.545;
   // life-size head: about 7.5 heads tall at the default proportions
-  const hs = P.headSize * 0.99;
+  const hs = P.headSize * 1.05;
   const headY = neckY + 0.07 * P.neckLength;
   const chinY = headY - 0.03 * hs;
   const hh = 0.25 * hs;
@@ -123,9 +123,9 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   const AL = P.armLength;
   const elbowX = shX + 0.27 * AL;
   const wristX = shX + 0.52 * AL;
-  const hd = P.hands * 1.2;
+  const hd = P.hands * 1.27;
   const handLen = 0.172 * hd;
-  const ft = P.feet * 1.13;
+  const ft = P.feet * 1.2;
   const toesZ = 0.11 * ft;
   const footLen = 0.272 * ft;
 
@@ -251,14 +251,15 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   const headSkin = (_s: number, out: Skin) => skinRamp(out, 'Head', 'Head', 0);
   // skull and jaw at life size: [height fraction, front z, back z, half width, widest plane z, exponent]
   const UH = hh / 0.235;
-  const jf = (f: number) => lerp(jw, 1, smoothstep(0.2, 0.45, f));
+  // a narrow jaw also comes to more of a point, a wide one is squarer at the chin
+  const jf = (f: number) => lerp(Math.pow(jw, 1.7), 1, smoothstep(0.1, 0.5, f));
   const SKULL: [number, number, number, number, number, number][] = [
     // a squared chin, a straight jawline up to a clear corner below the ear, then the cheeks
-    [0.035, 0.087, 0.02, 0.029, 0.052, 2.4],
-    [0.1, 0.094, -0.022, 0.0415, 0.03, 2.55],
-    [0.19, 0.09, -0.056, 0.053, 0.0, 2.3],
-    [0.27, 0.092, -0.067, 0.061, 0.0, 2.1],
-    [0.36, 0.091, -0.0775, 0.0655, 0.001, 2.0],
+    [0.035, 0.087, 0.02, 0.0235, 0.052, 2.5],
+    [0.1, 0.094, -0.022, 0.034, 0.03, 2.6],
+    [0.19, 0.09, -0.056, 0.0455, 0.0, 2.4],
+    [0.27, 0.092, -0.067, 0.055, 0.0, 2.2],
+    [0.36, 0.091, -0.0775, 0.063, 0.001, 2.05],
     [0.46, 0.089, -0.0875, 0.07, 0.001, 2.0],
     [0.56, 0.093, -0.0955, 0.074, -0.005, 2.08],
     [0.68, 0.097, -0.1, 0.0775, -0.008, 2.1],
@@ -279,11 +280,11 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     skull,
     {
       chin: chinY,
-      mouth: chinY + 0.222 * hh,
-      nose: chinY + 0.35 * hh,
-      ears: chinY + 0.45 * hh,
-      eyes: chinY + 0.5 * hh,
-      brow: chinY + 0.59 * hh,
+      mouth: chinY + 0.208 * hh,
+      nose: chinY + 0.332 * hh,
+      ears: chinY + 0.432 * hh,
+      eyes: chinY + 0.475 * hh,
+      brow: chinY + 0.565 * hh,
       hatLine: chinY + 0.72 * hh,
       hairline: chinY + 0.8 * hh,
       crown: crownY,
@@ -294,7 +295,7 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   // ---- arm (left) --------------------------------------------------------------
   const a = P.arms * 1.14;
   // forearms like a dock worker's
-  const fa = 1.17;
+  const fa = 1.23;
   const a6 = Math.pow(a, 0.6);
   const ak = (dx: number, zf: number, zb: number, yu: number, yd: number, e = 2): TubeKeyDef =>
     k(shX + dx, [shX + dx, shoulderY, 0], [zf, zb, yu, yd], e);

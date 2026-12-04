@@ -4,10 +4,11 @@ import { MeshBuilder } from './core/builder';
 import { BodyParams, resolveBody } from './core/params';
 import { buildRig, Rig } from './core/rig';
 import { buildBody, DEFAULT_FACE, FaceOptions } from './body/body';
-import { eyeTexture, faceTextures, HeadGrid } from './body/head';
+import { eyeTexture, faceTextures, faceTexturesSliced, HeadGrid } from './body/head';
 import { Cover, Ctx, getPart, PartDef, SlotId, SLOTS } from './parts/types';
 import { DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
 import { makeMaterial } from './materials';
+import { packColors, shadeOcclusion } from './core/occlusion';
 import { bakeClip, CLIP_INFO, ClipName } from './anim/clips';
 import './parts/all';
 
@@ -49,6 +50,8 @@ export class Flexoid {
   private face: FaceOptions;
   private parts: Partial<Record<SlotId, PartSelection>> = {};
   private detail = 1;
+  private faceSize = 1024;
+  private faceTicket = 0;
   private meshes = new Map<string, SkinnedMesh>();
   private clips = new Map<string, AnimationClip>();
   private action: AnimationAction | null = null;
@@ -56,7 +59,8 @@ export class Flexoid {
   private rigVersion = 0;
   private headGrid: HeadGrid | null = null;
 
-  constructor(config: FlexoidConfig = {}) {
+  constructor(config: FlexoidConfig = {}, opts: { faceResolution?: number } = {}) {
+    if (opts.faceResolution) this.faceSize = opts.faceResolution;
     this.object.name = 'Flexoid';
     for (const [name] of BONE_DEFS) {
       const b = new Bone();
@@ -253,12 +257,58 @@ export class Flexoid {
     if (channel === 'eye') {
       m.map = eyeTexture(this.resolveColor('@eyes'));
     } else if (this.headGrid) {
-      const tex = faceTextures(this.headGrid, { skin: this.resolveColor('@skin'), brows: this.resolveColor('@brows'), mouth: this.resolveColor('@mouth') }, this.face);
+      const tex = faceTextures(this.headGrid, this.faceColors(), this.face, this.faceSize);
       m.map = tex.map;
       m.normalMap = tex.normalMap;
       m.normalScale.set(0.5, -0.5);
     }
     m.needsUpdate = true;
+  }
+
+  private faceColors() {
+    return { skin: this.resolveColor('@skin'), brows: this.resolveColor('@brows'), mouth: this.resolveColor('@mouth') };
+  }
+
+  /**
+   * Side of the painted face texture, in pixels (default 1024). Painting a
+   * fine face takes a moment, so an interactive editor can keep this low
+   * while sliders move and call `refineFace` when they stop.
+   */
+  setFaceResolution(px: number): this {
+    if (px !== this.faceSize) {
+      this.faceSize = px;
+      const m = this.findMaterial('body_head');
+      if (m) this.paintFace(m, 'head');
+    }
+    return this;
+  }
+
+  /**
+   * Paint the face at `px` a little at a time (about `budget` ms per slice,
+   * between frames) and swap it in when it is ready. Resolves false if the
+   * character changed in the meantime, so the result was dropped.
+   */
+  refineFace(px = 1024, budget = 8): Promise<boolean> {
+    const grid = this.headGrid;
+    if (!grid) return Promise.resolve(false);
+    const colors = this.faceColors();
+    const job = faceTexturesSliced(grid, colors, this.face, px);
+    const ticket = ++this.faceTicket;
+    return new Promise((resolve) => {
+      const tick = () => {
+        if (ticket !== this.faceTicket || grid.key !== this.headGrid?.key || JSON.stringify(colors) !== JSON.stringify(this.faceColors())) return resolve(false);
+        const tex = job.step(budget);
+        if (!tex) return void setTimeout(tick, 0);
+        const m = this.findMaterial('body_head');
+        if (m && m.map !== tex.map) {
+          m.map = tex.map;
+          m.normalMap = tex.normalMap;
+          m.needsUpdate = true;
+        }
+        resolve(true);
+      };
+      tick();
+    });
   }
 
   private findMaterial(name: string): MeshStandardMaterial | null {
@@ -360,6 +410,9 @@ export class Flexoid {
       this.meshes.delete(key);
     }
 
+    const geos = [...this.meshes.values()].map((m) => m.geometry);
+    shadeOcclusion(geos, K);
+    packColors(geos);
     // proportions changed → the playing clip must be re-baked for the new skeleton
     if (this.current) {
       const t = this.action ? this.action.time : 0;
@@ -386,7 +439,7 @@ export class Flexoid {
       if (!m) mats.set(channel, (m = material(channel)));
       return m;
     };
-    for (const { channel, geometry } of b.build(K, (ch) => mat(ch).userData.uvRepeat ?? 1)) {
+    for (const { channel, geometry } of b.build(K, (ch) => mat(ch).userData.uvRepeat ?? 1, (ch) => mat(ch).userData.paint ?? 0)) {
       const key = `${owner}_${channel}`;
       seen.add(key);
       let mesh = this.meshes.get(key);

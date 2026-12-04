@@ -681,3 +681,39 @@ registerPart({
     }
   },
 });
+
+registerPart({
+  id: 'goggles',
+  slot: 'hat',
+  label: 'Goggles, pushed up',
+  channels: {
+    main: { label: 'Frames', color: '#8c8f94', kind: 'metal' },
+    lens: { label: 'Lenses', color: '#c9772a', kind: 'glass', opacity: 0.62 },
+    pad: { label: 'Padding', color: '#3a2a20', kind: 'leather' },
+    strap: { label: 'Strap', color: '#2a2a2e', kind: 'cloth' },
+  },
+  hat: { hair: 'keep' },
+  build(c) {
+    const hs = c.d.hs;
+    const hd = c.rigid('Head');
+    const tk = c.t.head.m('hatLine') - 0.03;
+    const over = (th: number, t: number) => hairOffsetAt(c, t, th) + 0.0015;
+    hoop(c, 'strap', tk - 0.032, tk + 0.032, over, 0.002, 36);
+    const R = 0.0215;
+    const rims: Vector3[] = [];
+    for (const sgn of [1, -1]) {
+      const th = FRONT - sgn * 0.37;
+      const a = onHead(c, tk, th, 0);
+      const p = a.p.clone().addScaledVector(a.n, over(th, tk) + 0.003 * hs);
+      const m = stand(p, a.n, [hs, hs, hs], Y);
+      // a padded cup against the head, a threaded rim, and the lens set into it
+      lathe(c.m('pad'), [[R * 1.0, -0.004], [R * 1.22, -0.002], [R * 1.26, 0.003], [R * 1.14, 0.008]], m, hd, { cols: 18 });
+      lathe(c.m('main'), [[R * 1.12, 0.006], [R * 1.12, 0.018], [R * 1.04, 0.0215], [R * 0.9, 0.0215], [R * 0.88, 0.017]], m, hd, { cols: 18 });
+      ball(c.m('lens'), stand(p.clone().addScaledVector(a.n, 0.0165 * hs), a.n, [R * 0.9 * hs, 0.0035 * hs, R * 0.9 * hs], Y), hd, { rows: 5, cols: 14 });
+      const inner = onHead(c, tk, FRONT - sgn * 0.13, 0);
+      rims.push(inner.p.clone().addScaledVector(inner.n, over(FRONT, tk) + 0.014 * hs));
+    }
+    const mid = onHead(c, tk, FRONT, 0);
+    sweep(c.m('main'), [rims[0], mid.p.clone().addScaledVector(mid.n, over(FRONT, tk) + 0.017 * hs), rims[1]], 0.0035 * hs, hd, { cols: 6 });
+  },
+});

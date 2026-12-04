@@ -58,7 +58,14 @@ function load(): Saved {
 
 function start(resumed: Saved): void {
   const saved: Saved = resumed.config ? resumed : load();
-  const flex = new Flexoid(saved.config ?? PRESETS.Street);
+  // the face is painted coarse while things change, and fine once they settle
+  const flex = new Flexoid(saved.config ?? PRESETS.Outlaw, { faceResolution: 384 });
+  let refineTimer = 0;
+  const refine = () => {
+    clearTimeout(refineTimer);
+    refineTimer = window.setTimeout(() => void flex.refineFace(1024), 350);
+  };
+  refine();
   let anim: ClipName = saved.anim && CLIP_INFO[saved.anim] ? saved.anim : 'Idle';
   let tab = saved.tab ?? 'outfit';
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -67,6 +74,7 @@ function start(resumed: Saved): void {
 
   let saveTimer = 0;
   const persist = () => {
+    refine();
     clearTimeout(saveTimer);
     saveTimer = window.setTimeout(() => {
       try {
@@ -90,8 +98,8 @@ function start(resumed: Saved): void {
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.45;
-  const key = new THREE.DirectionalLight(0xfff4e8, 2.1);
+  scene.environmentIntensity = 1.05;
+  const key = new THREE.DirectionalLight(0xfff4e8, 1.15);
   key.position.set(3.5, 4.2, 2.5);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
@@ -99,7 +107,7 @@ function start(resumed: Saved): void {
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.01;
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0xdfe8ff, 0.9);
+  const rim = new THREE.DirectionalLight(0xdfe8ff, 0.7);
   rim.position.set(-3, 2.5, -3);
   scene.add(rim);
 
@@ -351,7 +359,8 @@ function start(resumed: Saved): void {
     { id: 'body', label: 'Body', build: bodyTab },
     { id: 'head', label: 'Head', build: headTab },
     { id: 'outfit', label: 'Outfit', build: () => (['top', 'bottom', 'boots', 'gloves'] as SlotId[]).map(slotCard) },
-    { id: 'gear', label: 'Gear', build: () => (['hat', 'glasses', 'cape', 'neck', 'back'] as SlotId[]).map(slotCard) },
+    { id: 'extras', label: 'Extras', build: () => (['hat', 'glasses', 'cape', 'neck', 'back'] as SlotId[]).map(slotCard) },
+    { id: 'gear', label: 'Gear', build: () => (['belt', 'harness', 'arms', 'legs'] as SlotId[]).map(slotCard) },
   ];
   if (!TABS.some((t) => t.id === tab)) tab = 'outfit';
   function paintTabs(): void {
@@ -631,6 +640,8 @@ function start(resumed: Saved): void {
     exportBtn.textContent = 'Exporting…';
     try {
       const clips = exportClips();
+      clearTimeout(refineTimer);
+      await flex.refineFace(1024, 40);
       const glb = await exportGLB(flex, { animations: clips.length ? clips : 'none' });
       const json = JSON.stringify(flex.toJSON(), null, 2);
       const cap = await downloads;

@@ -28,7 +28,7 @@ function hsl(h: number, s: number, l: number): string {
 }
 
 /** How often each slot is left empty in a random character. */
-const EMPTY_CHANCE: Record<SlotId, number> = { hair: 0.06, beard: 0.72, hat: 0.5, glasses: 0.68, top: 0.03, bottom: 0, boots: 0.08, gloves: 0.6, cape: 0.72, neck: 0.72, back: 0.75 };
+const EMPTY_CHANCE: Record<SlotId, number> = { hair: 0.06, beard: 0.72, hat: 0.5, glasses: 0.68, top: 0.03, bottom: 0, boots: 0.08, gloves: 0.6, cape: 0.72, neck: 0.72, back: 0.75, belt: 0.45, harness: 0.7, arms: 0.6, legs: 0.6 };
 
 /** A random but coherent character. Pass a seed for a repeatable result. */
 export function randomConfig(seed: number = Math.floor(Math.random() * 2 ** 31)): FlexoidConfig {

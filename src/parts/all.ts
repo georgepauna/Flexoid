@@ -10,3 +10,4 @@ import './gloves';
 import './capes';
 import './neck';
 import './back';
+import './gear';

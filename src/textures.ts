@@ -159,6 +159,15 @@ interface Pattern {
   base(u: number, v: number, o: Texel): void;
 }
 const _c: [number, number] = [0, 0];
+/**
+ * Brushed-on tone: broad patches with a soft but visible edge, the way flat
+ * colour laid down by hand pools darker in places. Returns a signed offset.
+ */
+function wash(u: number, v: number, seed: number, amount: number): number {
+  const a = fbm(u, v, 2, 3, seed);
+  const b = fbm(u, v, 4, 2, seed + 50);
+  return amount * (0.6 * (ss(0.44, 0.56, a) - 0.5) + 0.5 * (b - 0.5));
+}
 const grey = (o: Texel, a: number) => (o.r = o.g = o.b = a);
 const UP = Math.PI / 2;
 
@@ -170,25 +179,25 @@ const UP = Math.PI / 2;
 const PATTERNS: Partial<Record<MatKind, Pattern>> = {
   cloth: {
     repeat: 2,
-    ink: { n: 7, per: [2, 5], len: [40, 110], width: 1.7, angle: UP, spread: 0.55, gap: 7, bow: 0.08 },
-    dark: 0.62,
+    ink: { n: 4, per: [3, 6], len: [34, 84], width: 1.25, angle: UP + 0.5, spread: 0.5, gap: 6.5, bow: 0.06 },
+    dark: 0.8,
     wear: { n: 3, per: [1, 3], len: [30, 70], width: 1.6, angle: UP, spread: 0.7, gap: 8 },
     light: 0.1,
     base(u, v, o) {
-      grey(o, 0.9 + 0.08 * (fbm(u, v, 3, 3, 7) - 0.5) * 2 * 0.5);
+      grey(o, 0.9 + wash(u, v, 7, 0.13));
     },
   },
   denim: {
     repeat: 2,
-    ink: { n: 8, per: [2, 4], len: [35, 100], width: 1.6, angle: UP, spread: 0.35, gap: 6, bow: 0.05 },
-    dark: 0.6,
+    ink: { n: 5, per: [3, 5], len: [35, 90], width: 1.3, angle: UP + 0.4, spread: 0.4, gap: 6, bow: 0.05 },
+    dark: 0.8,
     wear: { n: 6, per: [2, 5], len: [30, 90], width: 2.2, angle: UP, spread: 0.3, gap: 6 },
     light: 0.2,
     base(u, v, o) {
       // faint twill, drawn as broken diagonal dashes
       const d = fr((u + v) * 40);
       const twill = ss(0.0, 0.25, d) * (1 - ss(0.25, 0.5, d)) * ss(0.45, 0.6, noise(u, v, 24, 24, 3));
-      const a = 0.88 + 0.07 * (fbm(u, v, 3, 3, 5) - 0.5) + 0.06 * twill;
+      const a = 0.88 + wash(u, v, 5, 0.14) + 0.06 * twill;
       o.r = a;
       o.g = a;
       o.b = a * 0.99;
@@ -196,24 +205,23 @@ const PATTERNS: Partial<Record<MatKind, Pattern>> = {
   },
   knit: {
     repeat: 2,
-    ink: { n: 5, per: [2, 4], len: [30, 80], width: 1.5, angle: UP, spread: 0.5, gap: 7 },
-    dark: 0.5,
+    ink: { n: 4, per: [3, 5], len: [30, 80], width: 1.25, angle: UP + 0.5, spread: 0.5, gap: 7 },
+    dark: 0.75,
     base(u, v, o) {
       // ribs drawn as rows of short dark ticks
       const rib = fr(u * 20);
       const tick = (1 - ss(0.0, 0.16, Math.abs(rib - 0.5))) * ss(0.25, 0.4, Math.sin(Math.PI * fr(v * 20 + 0.5 * Math.floor(u * 20))));
-      grey(o, 0.92 - 0.16 * tick + 0.06 * (fbm(u, v, 3, 2, 9) - 0.5));
+      grey(o, 0.92 - 0.16 * tick + wash(u, v, 9, 0.1));
     },
   },
   leather: {
     repeat: 2,
-    ink: { n: 10, per: [2, 5], len: [16, 60], width: 1.5, angle: 0.6, spread: 1.6, gap: 5, bow: 0.1 },
-    dark: 0.6,
+    ink: { n: 7, per: [3, 6], len: [18, 56], width: 1.25, angle: 0.6, spread: 1.6, gap: 5, bow: 0.1 },
+    dark: 0.85,
     wear: { n: 7, per: [1, 3], len: [14, 50], width: 1.8, angle: 0.3, spread: 1.6, gap: 6 },
     light: 0.26,
     base(u, v, o) {
-      const blot = fbm(u, v, 3, 3, 2);
-      const a = 0.86 + 0.14 * (blot - 0.5);
+      const a = 0.86 + wash(u, v, 2, 0.2);
       o.r = a;
       o.g = a * 0.985;
       o.b = a * 0.97;
@@ -221,20 +229,20 @@ const PATTERNS: Partial<Record<MatKind, Pattern>> = {
   },
   metal: {
     repeat: 2,
-    ink: { n: 6, per: [1, 3], len: [20, 90], width: 1.2, angle: 0.4, spread: 1.6, gap: 6 },
-    dark: 0.55,
+    ink: { n: 6, per: [2, 4], len: [20, 80], width: 1.1, angle: 0.4, spread: 1.6, gap: 5 },
+    dark: 0.85,
     wear: { n: 12, per: [1, 4], len: [20, 120], width: 1.3, angle: 0.2, spread: 1.6, gap: 4 },
     light: 0.38,
     base(u, v, o) {
       // dents and grime as soft dark patches
       const grime = ss(0.55, 0.8, fbm(u, v, 3, 3, 12));
-      grey(o, 0.86 - 0.2 * grime + 0.06 * (noise(u, v, 6, 6, 4) - 0.5));
+      grey(o, 0.86 - 0.24 * grime + wash(u, v, 4, 0.12));
     },
   },
   skin: {
     repeat: 2,
     ink: { n: 3, per: [3, 5], len: [14, 34], width: 1.0, angle: 0.9, spread: 0.5, gap: 5 },
-    dark: 0.2,
+    dark: 0.11,
     base(u, v, o) {
       const m = fbm(u, v, 3, 3, 21);
       o.r = 0.97 + 0.03 * (m - 0.5);
@@ -246,7 +254,7 @@ const PATTERNS: Partial<Record<MatKind, Pattern>> = {
     repeat: 2,
     // the locks are modelled, so the pen only adds a few strands and highlights along them
     ink: { n: 13, per: [1, 2], len: [90, 220], width: 2, angle: UP, spread: 0.1, gap: 7, bow: 0.04 },
-    dark: 0.6,
+    dark: 0.5,
     wear: { n: 16, per: [1, 3], len: [70, 180], width: 2.6, angle: UP, spread: 0.1, gap: 7, bow: 0.04 },
     light: 0.6,
     base(u, v, o) {
@@ -265,20 +273,20 @@ const PATTERNS: Partial<Record<MatKind, Pattern>> = {
   },
   rubber: {
     repeat: 2,
-    ink: { n: 4, per: [1, 3], len: [16, 50], width: 1.3, angle: 0, spread: 1.6, gap: 6 },
-    dark: 0.5,
+    ink: { n: 4, per: [2, 4], len: [16, 50], width: 1.2, angle: 0, spread: 1.6, gap: 6 },
+    dark: 0.8,
     wear: { n: 4, per: [1, 2], len: [14, 40], width: 1.4, angle: 0, spread: 1.6, gap: 6 },
     light: 0.16,
     base(u, v, o) {
-      grey(o, 0.9 + 0.08 * (fbm(u, v, 3, 2, 31) - 0.5));
+      grey(o, 0.9 + wash(u, v, 31, 0.12));
     },
   },
   felt: {
     repeat: 2,
-    ink: { n: 5, per: [2, 4], len: [26, 70], width: 1.5, angle: UP, spread: 0.8, gap: 7 },
-    dark: 0.5,
+    ink: { n: 4, per: [3, 5], len: [26, 70], width: 1.25, angle: UP + 0.5, spread: 0.8, gap: 7 },
+    dark: 0.75,
     base(u, v, o) {
-      grey(o, 0.9 + 0.1 * (fbm(u, v, 3, 3, 41) - 0.5));
+      grey(o, 0.9 + wash(u, v, 41, 0.12));
     },
   },
   straw: {
@@ -350,7 +358,8 @@ export function getTextures(kind: MatKind): TextureSet | null {
       p.base((x + 0.5) / SIZE, (y + 0.5) / SIZE, o);
       const i = y * SIZE + x;
       const up = wear ? (p.light ?? 0.2) * wear[i] : 0;
-      const down = ink ? 1 - (p.dark ?? 0.5) * ink[i] : 1;
+      // ink is mixed by eye, not in linear light: otherwise a pen line dries to mid grey
+      const down = ink ? Math.pow(1 - (p.dark ?? 0.5) * ink[i], 2.2) : 1;
       alb[i * 4] = toSRGB((o.r + up) * down);
       alb[i * 4 + 1] = toSRGB((o.g + up) * down);
       alb[i * 4 + 2] = toSRGB((o.b + up) * down);

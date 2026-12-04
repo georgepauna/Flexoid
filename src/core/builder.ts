@@ -405,6 +405,106 @@ export const rigid = (() => {
   };
 })();
 
+/**
+ * Painted shading, worked out from the shape and stored as vertex colours:
+ * hollows and creases go dark, raised edges catch a worn highlight, and the
+ * undersides of things sit in shadow. It is what a texture painter would put
+ * in by hand, and it stays with the mesh in an export (COLOR_0).
+ *
+ * Positions are in reference metres. `amount` scales the whole effect.
+ */
+export function paintShading(pos: ArrayLike<number>, nor: ArrayLike<number>, idx: ArrayLike<number>, nv: number, amount = 1): Float32Array {
+  const col = new Float32Array(nv * 3).fill(1);
+  if (amount <= 0 || !idx.length) return col;
+  // weld vertices that share a place, so shading runs across UV seams and hard edges
+  const weld = new Int32Array(nv);
+  const at = new Map<number, number>();
+  let nw = 0;
+  for (let i = 0; i < nv; i++) {
+    const k = Math.round(pos[i * 3] * 2500) + 8192 + 16384 * (Math.round(pos[i * 3 + 1] * 2500) + 8192 + 16384 * (Math.round(pos[i * 3 + 2] * 2500) + 8192));
+    let w = at.get(k);
+    if (w === undefined) at.set(k, (w = nw++));
+    weld[i] = w;
+  }
+  const P = new Float32Array(nw * 3);
+  const N = new Float32Array(nw * 3);
+  for (let i = 0; i < nv; i++) {
+    const w = weld[i] * 3;
+    P[w] = pos[i * 3];
+    P[w + 1] = pos[i * 3 + 1];
+    P[w + 2] = pos[i * 3 + 2];
+    N[w] += nor[i * 3];
+    N[w + 1] += nor[i * 3 + 1];
+    N[w + 2] += nor[i * 3 + 2];
+  }
+  for (let w = 0; w < nw; w++) {
+    const l = Math.hypot(N[w * 3], N[w * 3 + 1], N[w * 3 + 2]) || 1;
+    N[w * 3] /= l;
+    N[w * 3 + 1] /= l;
+    N[w * 3 + 2] /= l;
+  }
+  // how far each vertex sits below (+) or above (-) the average of its neighbours
+  const sum = new Float32Array(nw * 3);
+  const len = new Float32Array(nw);
+  const cnt = new Float32Array(nw);
+  const edge = (a: number, b: number) => {
+    if (a === b) return;
+    const dx = P[b * 3] - P[a * 3], dy = P[b * 3 + 1] - P[a * 3 + 1], dz = P[b * 3 + 2] - P[a * 3 + 2];
+    sum[a * 3] += dx;
+    sum[a * 3 + 1] += dy;
+    sum[a * 3 + 2] += dz;
+    len[a] += Math.hypot(dx, dy, dz);
+    cnt[a]++;
+  };
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = weld[idx[t]], b = weld[idx[t + 1]], c = weld[idx[t + 2]];
+    edge(a, b); edge(b, a); edge(b, c); edge(c, b); edge(c, a); edge(a, c);
+  }
+  let cur = new Float32Array(nw);
+  for (let w = 0; w < nw; w++) {
+    if (!cnt[w]) continue;
+    const L = len[w] / cnt[w];
+    const d = (sum[w * 3] * N[w * 3] + sum[w * 3 + 1] * N[w * 3 + 1] + sum[w * 3 + 2] * N[w * 3 + 2]) / cnt[w];
+    // curvature in 1/m, capped so slivers do not shout
+    cur[w] = Math.max(-160, Math.min(160, (2 * d) / Math.max(L * L, 1e-6)));
+  }
+  const smooth = (src: Float32Array, times: number): Float32Array => {
+    let a = src;
+    for (let k = 0; k < times; k++) {
+      const acc = new Float32Array(nw);
+      for (let t = 0; t < idx.length; t += 3) {
+        const x = weld[idx[t]], y = weld[idx[t + 1]], z = weld[idx[t + 2]];
+        acc[x] += a[y] + a[z];
+        acc[y] += a[x] + a[z];
+        acc[z] += a[x] + a[y];
+      }
+      const b = new Float32Array(nw);
+      for (let w = 0; w < nw; w++) b[w] = cnt[w] ? 0.5 * a[w] + (0.5 * acc[w]) / cnt[w] : a[w];
+      a = b;
+    }
+    return a;
+  };
+  const fine = smooth(cur, 1);
+  const broad = smooth(fine, 7);
+  const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+  for (let i = 0; i < nv; i++) {
+    const w = weld[i];
+    const hollow = sat(broad[w] / 14); // a fold the width of a hand
+    const crease = sat(fine[w] / 45); // a seam, a knuckle, the corner of a pocket
+    const ridge = sat(-fine[w] / 40);
+    const ny = N[w * 3 + 1];
+    const under = ny < 0 ? Math.pow(-ny, 1.5) : 0;
+    const dark = sat((0.34 * hollow + 0.26 * crease + 0.24 * under) * amount);
+    const lit = (0.16 * ridge + 0.04 * Math.max(0, ny)) * amount;
+    const v = sat(0.84 * (1 - dark) + lit + 0.16 * (1 - amount));
+    // shadows lean cool, as painted ones do
+    col[i * 3] = v * (1 - 0.1 * dark);
+    col[i * 3 + 1] = v * (1 - 0.13 * dark);
+    col[i * 3 + 2] = v * (1 - 0.02 * dark);
+  }
+  return col;
+}
+
 /** Collects the material channels of one part and bakes a skinned geometry. */
 export class MeshBuilder {
   sinks = new Map<string, Sink>();
@@ -425,7 +525,7 @@ export class MeshBuilder {
    * clean in every engine). scale takes positions from reference space to
    * character size.
    */
-  build(scale: number, uvRepeat?: (channel: string) => number): { channel: string; geometry: BufferGeometry }[] {
+  build(scale: number, uvRepeat?: (channel: string) => number, paint?: (channel: string) => number): { channel: string; geometry: BufferGeometry }[] {
     const out: { channel: string; geometry: BufferGeometry }[] = [];
     for (const [channel, s] of this.sinks) {
       if (!s.idx.length) continue;
@@ -439,6 +539,8 @@ export class MeshBuilder {
       const rep = s.uniqueUV ? 1 : (uvRepeat?.(channel) ?? 1);
       if (rep !== 1) for (let i = 0; i < uv.length; i++) uv[i] *= rep;
       geometry.setAttribute('uv', new BufferAttribute(uv, 2));
+      const amount = paint ? paint(channel) : 0;
+      if (amount > 0) geometry.setAttribute('color', new BufferAttribute(paintShading(s.pos, s.nor, s.idx, nv, amount), 3));
       geometry.setAttribute('skinIndex', new BufferAttribute(new Uint16Array(s.si), 4));
       geometry.setAttribute('skinWeight', new BufferAttribute(new Float32Array(s.sw), 4));
       geometry.setIndex(new BufferAttribute(nv > 65535 ? new Uint32Array(s.idx) : new Uint16Array(s.idx), 1));
