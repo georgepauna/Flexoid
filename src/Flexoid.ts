@@ -14,6 +14,8 @@ import './parts/all';
 const BODY_CHANNELS = {
   skin: { kind: 'skin', color: '@skin' },
   head: { kind: 'skin', color: '#ffffff' },
+  // ears are their own mesh so they can be outlined against the head
+  ear: { kind: 'skin', color: '@skin' },
   eye: { kind: 'eye', color: '#ffffff' },
 } as const;
 
@@ -393,7 +395,7 @@ export class Flexoid {
         // skin and face are one surface: no ink line where they meet
         if (key === 'body_skin' || key === 'body_head') mesh.userData.ink = 'skin';
         // the face has its lines painted on
-        if (key === 'body_head') mesh.userData.inkValleys = false;
+        if (key === 'body_head' || key === 'body_ear') mesh.userData.inkValleys = false;
         mesh.bind(this.skeleton, new Matrix4());
         this.object.add(mesh);
         this.meshes.set(key, mesh);

@@ -194,7 +194,7 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
       k(hipY + 0.075, [0, hipY + 0.075, 0], sym(0.158 * mix(hi, wa, 0.45), 0.1 * mix(1, wa, 0.5) + 0.06 * belly, 0.104 * mix(1, wa, 0.4)), 2.3),
       k(spineY, [0, spineY, 0], sym(0.142 * wa, 0.092 * wa + 0.075 * belly, 0.08 * Math.pow(wa, 0.7)), 2.25),
       k(chestY - 0.02, [0, chestY - 0.02, 0], sym(0.15 * wc, 0.102 * wc + 0.04 * belly, 0.096 * Math.pow(ch, 0.5)), 2.35),
-      k(hipY + 0.39, [0, hipY + 0.39, 0], sym(0.176 * ch * mix(1, sh, 0.4), 0.113 * ch + 0.008 + 0.04 * bust, 0.106 * Math.pow(ch, 0.7)), 2.5),
+      k(hipY + 0.39, [0, hipY + 0.39, 0], sym(0.166 * ch * mix(1, sh, 0.4), 0.113 * ch + 0.008 + 0.04 * bust, 0.106 * Math.pow(ch, 0.7)), 2.5),
       k(shoulderY + 0.002, [0, shoulderY + 0.002, 0], sym(0.168 * sh * mix(1, ch, 0.3), 0.094 * Math.pow(ch, 0.5) + 0.012 * bust, 0.096), 2.6),
       // the shoulder girdle, then the trapezius sloping up to the neck
       k(shoulderY + 0.038, [0, shoulderY + 0.038, 0], sym(0.172 * sh * mix(1, ch, 0.2), 0.07 * Math.pow(ch, 0.4), 0.082), 2.25),
@@ -232,8 +232,9 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     Z,
     [
       k(nbY, [0, nbY, -0.002], sym(0.06, 0.054, 0.062)),
-      k(nmY, [0, nmY, 0.002], sym(0.055, 0.051, 0.062)),
-      k(neckTop, [0, neckTop, 0.005], sym(0.057 * nk, 0.05 * nk, 0.066 * nk)),
+      k(nmY, [0, nmY, 0.001], sym(0.053, 0.05, 0.062)),
+      // the top sits inside the head: narrower than the jaw, and well behind the chin
+      k(neckTop, [0, neckTop, 0.003], sym(0.052 * nk, 0.046 * nk, 0.066 * nk)),
     ],
     { base: nbY, mid: nmY, top: headY },
     chain3(
@@ -252,11 +253,12 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   const UH = hh / 0.235;
   const jf = (f: number) => lerp(jw, 1, smoothstep(0.2, 0.45, f));
   const SKULL: [number, number, number, number, number, number][] = [
-    [0.035, 0.083, 0.018, 0.0275, 0.05, 2.1],
-    [0.1, 0.092, -0.022, 0.0445, 0.03, 2.3],
-    [0.19, 0.089, -0.056, 0.0565, 0.0, 2.35],
-    [0.28, 0.092, -0.068, 0.0625, 0.0, 2.3],
-    [0.36, 0.091, -0.0775, 0.066, 0.001, 2.25],
+    // a squared chin, a straight jawline up to a clear corner below the ear, then the cheeks
+    [0.035, 0.087, 0.02, 0.029, 0.052, 2.4],
+    [0.1, 0.094, -0.022, 0.0415, 0.03, 2.55],
+    [0.19, 0.09, -0.056, 0.053, 0.0, 2.45],
+    [0.27, 0.092, -0.067, 0.061, 0.0, 2.35],
+    [0.36, 0.091, -0.0775, 0.0655, 0.001, 2.25],
     [0.46, 0.089, -0.0875, 0.07, 0.001, 2.2],
     [0.56, 0.093, -0.0955, 0.074, -0.005, 2.15],
     [0.68, 0.097, -0.1, 0.0775, -0.008, 2.1],
@@ -302,8 +304,10 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     Z,
     Y,
     [
+      // a blunt end, hidden inside the chest: from there out the arm is nearly a cylinder, so it leaves the torso at a shallow angle
       ak(-0.058, 0, 0, 0, 0),
-      ak(-0.03, 0.045 * a6, 0.045 * a6, 0.035 * a6, 0.044 * a6),
+      ak(-0.05, 0.04 * a6, 0.04 * a6, 0.031 * a6, 0.04 * a6),
+      ak(-0.03, 0.047 * a6, 0.047 * a6, 0.036 * a6, 0.046 * a6),
       ak(0.0, 0.054 * a6, 0.054 * a6, 0.042 * a6, 0.052 * a6),
       ak(0.06 * AL, 0.05 * a, 0.05 * a, 0.047 * a, 0.049 * a),
       ak(0.14 * AL, 0.046 * a, 0.045 * a, 0.047 * a, 0.045 * a),
@@ -311,8 +315,9 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
       ak(0.27 * AL, 0.04 * a6, 0.041 * a6, 0.04 * a6, 0.041 * a6),
       ak(0.325 * AL, 0.041 * a6 * fa, 0.041 * a6 * fa, 0.04 * a6 * fa, 0.042 * a6 * fa),
       ak(0.42 * AL, 0.035 * a6 * fa, 0.035 * a6 * fa, 0.033 * a6 * fa, 0.034 * a6 * fa),
-      ak(0.5 * AL, 0.033 * a6, 0.033 * a6, 0.028 * a6, 0.028 * a6),
-      ak(0.52 * AL, 0.032 * a6, 0.032 * a6, 0.0265 * a6, 0.0265 * a6),
+      ak(0.5 * AL, 0.033 * a6, 0.033 * a6, 0.025 * a6, 0.025 * a6),
+      // the wrist is a flat oval, no thicker than the hand it runs into
+      ak(0.52 * AL, 0.032 * a6, 0.032 * a6, 0.0215 * a6, 0.0215 * a6),
       ak(0.555 * AL, 0, 0, 0, 0),
     ],
     { start: shX - 0.058, shoulder: shX, bicep: shX + 0.14 * AL, elbow: elbowX, forearm: shX + 0.4 * AL, wrist: wristX, end: shX + 0.555 * AL },
