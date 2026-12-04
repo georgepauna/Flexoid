@@ -23,7 +23,6 @@ interface Spec {
 }
 
 const spec: Spec = (window as any).__SPEC ?? JSON.parse(decodeURIComponent(location.hash.slice(1)));
-if ((spec as any).real === false) (globalThis as any).__FLEXOID_REAL = false;
 const rows = Math.ceil(spec.cells.length / spec.cols);
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1);

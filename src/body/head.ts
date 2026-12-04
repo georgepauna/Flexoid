@@ -56,7 +56,7 @@ const EYE_SHAPE: Record<FaceOptions['eyes'], [number, number, number]> = {
   round: [0.0138, 0.0064, 0.0038],
   tall: [0.0138, 0.0078, 0.0044],
   sleepy: [0.0138, 0.0036, 0.0032],
-  dot: [0.0118, 0.0048, 0.003],
+  narrow: [0.0124, 0.0048, 0.003],
 };
 
 export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {

@@ -35,7 +35,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
 };
 const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const hot = (window as any).claude?.hot;
-const STORE = 'flexoid-workshop';
+const STORE = 'flexoid-workshop-2';
 
 // ---- saved state -----------------------------------------------------------------
 interface Saved {
@@ -54,7 +54,7 @@ function load(): Saved {
 
 function start(resumed: Saved): void {
   const saved: Saved = resumed.config ? resumed : load();
-  const flex = new Flexoid(saved.config ?? PRESETS.Adventurer);
+  const flex = new Flexoid(saved.config ?? PRESETS.Street);
   let anim: ClipName = saved.anim && CLIP_INFO[saved.anim] ? saved.anim : 'Idle';
   let tab = saved.tab ?? 'outfit';
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -489,7 +489,16 @@ function start(resumed: Saved): void {
       card(
         'Face',
         '',
-        el('div', { class: 'colors' }, option('eyes', 'Eyes'), option('brows', 'Brows'), option('mouth', 'Mouth'), paletteRow('Eye colour', 'eyes', ['#3d6b8c', '#4d7a4a', '#6b4a2e', '#3a2618', '#7d8a94', '#7d4fc0', '#b83a2a'])),
+        el(
+          'div',
+          { class: 'colors' },
+          option('eyes', 'Eyes'),
+          option('brows', 'Brows'),
+          option('mouth', 'Mouth'),
+          option('stubble', 'Stubble'),
+          paletteRow('Eye colour', 'eyes', ['#4a3222', '#5a3d25', '#6b5a3a', '#4d7a4a', '#56708c', '#4a78a8', '#7d8a94']),
+          paletteRow('Lips', 'mouth', ['#8a3b3b', '#a04a4c', '#b0404a', '#7a3a34', '#5b3a35', '#c0606a']),
+        ),
       ),
       el('section', { class: 'card' }, el('header', {}, el('h2', {}, 'Features'), resetLink('Face')), ...sliders('Face')),
       card('Hair colour', '', el('div', { class: 'colors' }, paletteRow('Tone', 'hair', HAIR_TONES))),

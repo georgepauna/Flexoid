@@ -86,11 +86,7 @@ function chain3(a: BoneName, b: BoneName, c: BoneName, w1: (s: number) => number
   };
 }
 
-/** Temporary switch while the realistic head is being fitted. */
-export const REAL = (): boolean => (globalThis as any).__FLEXOID_REAL !== false;
-
 export function buildRig(input?: Partial<BodyParams>): Rig {
-  const real = REAL();
   const P = resolveBody(input);
   const { chest: ch, waist: wa, hips: hi, shoulders: sh, bust, belly } = P;
   const mix = lerp;
@@ -105,12 +101,12 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   const shoulderY = hipY + 0.5;
   const neckY = hipY + 0.545;
   // life-size head: about 7.5 heads tall at the default proportions
-  const hs = P.headSize * (real ? 0.94 : 1.14);
+  const hs = P.headSize * 0.94;
   const headY = neckY + 0.07 * P.neckLength;
   const chinY = headY - 0.03 * hs;
   const hh = 0.25 * hs;
   const crownY = chinY + hh;
-  const headZ = real ? 0.018 : 0.012;
+  const headZ = 0.018;
   const K = P.height / crownY;
 
   // ---- horizontal layout ---------------------------------------------------
@@ -119,9 +115,9 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   const AL = P.armLength;
   const elbowX = shX + 0.27 * AL;
   const wristX = shX + 0.52 * AL;
-  const hd = P.hands * (real ? 1 : 1.14);
+  const hd = P.hands;
   const handLen = 0.172 * hd;
-  const ft = P.feet * (real ? 1 : 1.04);
+  const ft = P.feet;
   const toesZ = 0.11 * ft;
   const footLen = 0.272 * ft;
 
@@ -171,10 +167,10 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
 
   // ---- torso ---------------------------------------------------------------
   const neckTop = headY + 0.045 * hs;
-  const nbY = shoulderY + (real ? 0.088 : 0.052);
+  const nbY = shoulderY + 0.088;
   const nmY = Math.max(nbY + 0.012, (neckY + headY) / 2);
   const nk = Math.pow(hs, 0.5);
-  const hipW = (real ? 0.172 : 0.178) * hi;
+  const hipW = 0.172 * hi;
   const k = (s: number, c: [number, number, number], r: TubeKeyDef['r'], e = 2): TubeKeyDef => ({ s, c, r, e });
   const sym = (rx: number, zf: number, zb: number): [number, number, number, number] => [rx, rx, zf, zb];
   const wc = mix(wa, ch, 0.65);
@@ -186,41 +182,29 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     [
       k(hipY - 0.105, [0, hipY - 0.105, 0], 0),
       k(hipY - 0.07, [0, hipY - 0.07, 0], sym(0.118 * hi, 0.082, 0.098), 2.2),
-      k(hipY, [0, hipY, 0], sym(hipW, 0.098 + 0.03 * belly, (real ? 0.126 : 0.116) * Math.pow(hi, 0.6)), 2.3),
+      k(hipY, [0, hipY, 0], sym(hipW, 0.098 + 0.03 * belly, 0.126 * Math.pow(hi, 0.6)), 2.3),
       k(hipY + 0.075, [0, hipY + 0.075, 0], sym(0.158 * mix(hi, wa, 0.45), 0.1 * mix(1, wa, 0.5) + 0.06 * belly, 0.104 * mix(1, wa, 0.4)), 2.3),
-      k(spineY, [0, spineY, 0], sym((real ? 0.142 : 0.129) * wa, 0.092 * wa + 0.075 * belly, (real ? 0.08 : 0.086) * Math.pow(wa, 0.7)), 2.25),
+      k(spineY, [0, spineY, 0], sym(0.142 * wa, 0.092 * wa + 0.075 * belly, 0.08 * Math.pow(wa, 0.7)), 2.25),
       k(chestY - 0.02, [0, chestY - 0.02, 0], sym(0.15 * wc, 0.102 * wc + 0.04 * belly, 0.096 * Math.pow(ch, 0.5)), 2.35),
-      k(hipY + 0.39, [0, hipY + 0.39, 0], sym(0.176 * ch * mix(1, sh, 0.4), 0.113 * ch + (real ? 0.008 : 0) + 0.04 * bust, 0.106 * Math.pow(ch, 0.7)), 2.5),
+      k(hipY + 0.39, [0, hipY + 0.39, 0], sym(0.176 * ch * mix(1, sh, 0.4), 0.113 * ch + 0.008 + 0.04 * bust, 0.106 * Math.pow(ch, 0.7)), 2.5),
       k(shoulderY - 0.01, [0, shoulderY - 0.01, 0], sym(0.168 * sh * mix(1, ch, 0.3), 0.094 * Math.pow(ch, 0.5) + 0.012 * bust, 0.096), 2.6),
-      ...(real
-        ? [
-            // square shoulders under a sloping trapezius, so the arms grow out of the torso
-            k(shoulderY + 0.03, [0, shoulderY + 0.03, 0], sym(0.166 * sh * mix(1, ch, 0.2), 0.08 * Math.pow(ch, 0.4), 0.086), 2.5),
-            k(shoulderY + 0.05, [0, shoulderY + 0.05, -0.002], sym(0.14 * mix(1, sh, 0.8), 0.062, 0.074), 2.2),
-            k(shoulderY + 0.064, [0, shoulderY + 0.064, -0.003], sym(0.098 * mix(1, sh, 0.5), 0.056, 0.07), 2.1),
-            k(shoulderY + 0.076, [0, shoulderY + 0.076, -0.003], sym(0.068, 0.054, 0.065), 2),
-          ]
-        : [k(shoulderY + 0.03, [0, shoulderY + 0.03, 0], sym(0.118 * mix(1, sh, 0.6), 0.066, 0.076), 2.3)]),
+      // square shoulders under a sloping trapezius, so the arms grow out of the torso
+      k(shoulderY + 0.03, [0, shoulderY + 0.03, 0], sym(0.166 * sh * mix(1, ch, 0.2), 0.08 * Math.pow(ch, 0.4), 0.086), 2.5),
+      k(shoulderY + 0.05, [0, shoulderY + 0.05, -0.002], sym(0.14 * mix(1, sh, 0.8), 0.062, 0.074), 2.2),
+      k(shoulderY + 0.064, [0, shoulderY + 0.064, -0.003], sym(0.098 * mix(1, sh, 0.5), 0.056, 0.07), 2.1),
+      k(shoulderY + 0.076, [0, shoulderY + 0.076, -0.003], sym(0.068, 0.054, 0.065), 2),
       // the torso runs on through the neck, so there is no seam at the collar
-      ...(real
-        ? [
-            k(nbY, [0, nbY, -0.002], sym(0.06, 0.054, 0.062), 2),
-            k(nmY, [0, nmY, 0.002], sym(0.055, 0.051, 0.062), 2),
-            k(neckTop, [0, neckTop, 0.005], sym(0.057 * nk, 0.05 * nk, 0.066 * nk), 2),
-            // carries on up inside the skull, so the nape has no ledge
-            k(chinY + 0.46 * hh, [0, chinY + 0.46 * hh, 0.004], sym(0.05 * nk, 0.045 * nk, 0.06 * nk), 2),
-          ]
-        : [
-            k(nbY, [0, nbY, 0], sym(0.057, 0.055, 0.059), 2),
-            k(nmY, [0, nmY, headZ * 0.3], sym(0.051, 0.052, 0.054), 2),
-            k(neckTop, [0, neckTop, headZ * 0.6], sym(0.05 * nk, 0.052 * nk, 0.054 * nk), 2),
-          ]),
+      k(nbY, [0, nbY, -0.002], sym(0.06, 0.054, 0.062), 2),
+      k(nmY, [0, nmY, 0.002], sym(0.055, 0.051, 0.062), 2),
+      k(neckTop, [0, neckTop, 0.005], sym(0.057 * nk, 0.05 * nk, 0.066 * nk), 2),
+      // carries on up inside the skull, so the nape has no ledge
+      k(chinY + 0.46 * hh, [0, chinY + 0.46 * hh, 0.004], sym(0.05 * nk, 0.045 * nk, 0.06 * nk), 2),
     ],
     { crotch: hipY - 0.105, hips: hipY, belt: hipY + 0.075, waist: spineY, ribs: chestY - 0.02, chest: hipY + 0.39, shoulder: shoulderY - 0.01, collar: shoulderY + 0.03, neckBase: nbY, neckMid: nmY, neckTop: headY },
     (y, out) => {
       const a = smoothstep(spineY - 0.09, spineY + 0.05, y);
       const b = smoothstep(chestY - 0.07, chestY + 0.07, y);
-      const n = real ? smoothstep(neckY + 0.015, neckY + 0.055, y) : smoothstep(neckY - 0.025, neckY + 0.02, y);
+      const n = smoothstep(neckY + 0.015, neckY + 0.055, y);
       const h = smoothstep(headY - 0.035, headY + 0.015, y);
       out.fill(0);
       out[BONE_INDEX.Hips] = 1 - a;
@@ -239,9 +223,9 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     X,
     Z,
     [
-      ...(real
-        ? [k(nbY, [0, nbY, -0.002], sym(0.06, 0.054, 0.062)), k(nmY, [0, nmY, 0.002], sym(0.055, 0.051, 0.062)), k(neckTop, [0, neckTop, 0.005], sym(0.057 * nk, 0.05 * nk, 0.066 * nk))]
-        : [k(nbY, [0, nbY, 0], sym(0.057, 0.055, 0.059)), k(nmY, [0, nmY, headZ * 0.3], sym(0.051, 0.052, 0.054)), k(neckTop, [0, neckTop, headZ * 0.6], sym(0.05 * nk, 0.052 * nk, 0.054 * nk))]),
+      k(nbY, [0, nbY, -0.002], sym(0.06, 0.054, 0.062)),
+      k(nmY, [0, nmY, 0.002], sym(0.055, 0.051, 0.062)),
+      k(neckTop, [0, neckTop, 0.005], sym(0.057 * nk, 0.05 * nk, 0.066 * nk)),
     ],
     { base: nbY, mid: nmY, top: headY },
     chain3(
@@ -255,8 +239,6 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
 
   // ---- head ------------------------------------------------------------------
   const jw = P.jaw;
-  const hk = (f: number, rx: number, zf: number, zb: number, dz: number, e = 2.15): TubeKeyDef =>
-    k(chinY + f * hh, [0, chinY + f * hh, headZ + dz * hs], sym(rx * hs, zf * hs, zb * hs), e);
   const headSkin = (_s: number, out: Skin) => skinRamp(out, 'Head', 'Head', 0);
   // skull and jaw at life size: [height fraction, front z, back z, half width, widest plane z, exponent]
   const UH = hh / 0.235;
@@ -274,7 +256,7 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     [0.92, 0.066, -0.078, 0.058, -0.012, 2.05],
     [0.98, 0.031, -0.045, 0.03, -0.01, 2],
   ];
-  const realKeys: TubeKeyDef[] = [
+  const skull: TubeKeyDef[] = [
     k(chinY, [0, chinY, headZ + 0.052 * UH], 0),
     ...SKULL.map(([f, zF, zB, rx, zc, e]) => k(chinY + f * hh, [0, chinY + f * hh, headZ + zc * UH], sym(rx * jf(f) * UH, (zF - zc) * UH, (zc - zB) * UH), e)),
     k(crownY, [0, crownY, headZ - 0.008 * UH], 0),
@@ -284,43 +266,18 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     Y,
     X,
     Z,
-    real
-      ? realKeys
-      : [
-          hk(0, 0, 0, 0, 0.024),
-          hk(0.05, 0.044 * jw, 0.042, 0.032, 0.02),
-          hk(0.14, 0.066 * jw, 0.066, 0.052, 0.012),
-          hk(0.28, 0.082 * Math.pow(jw, 0.6), 0.087, 0.076, 0.005),
-          hk(0.45, 0.092, 0.096, 0.094, 0),
-          hk(0.62, 0.096, 0.098, 0.102, 0),
-          hk(0.78, 0.09, 0.09, 0.096, 0),
-          hk(0.9, 0.07, 0.07, 0.076, 0),
-          hk(0.97, 0.039, 0.039, 0.043, 0),
-          hk(1, 0, 0, 0, 0),
-        ],
-    real
-      ? {
-          chin: chinY,
-          mouth: chinY + 0.245 * hh,
-          nose: chinY + 0.37 * hh,
-          ears: chinY + 0.45 * hh,
-          eyes: chinY + 0.5 * hh,
-          brow: chinY + 0.59 * hh,
-          hatLine: chinY + 0.72 * hh,
-          hairline: chinY + 0.8 * hh,
-          crown: crownY,
-        }
-      : {
-          chin: chinY,
-          mouth: chinY + 0.2 * hh,
-          nose: chinY + 0.33 * hh,
-          ears: chinY + 0.42 * hh,
-          eyes: chinY + 0.455 * hh,
-          brow: chinY + 0.575 * hh,
-          hatLine: chinY + 0.7 * hh,
-          hairline: chinY + 0.76 * hh,
-          crown: crownY,
-        },
+    skull,
+    {
+      chin: chinY,
+      mouth: chinY + 0.245 * hh,
+      nose: chinY + 0.37 * hh,
+      ears: chinY + 0.45 * hh,
+      eyes: chinY + 0.5 * hh,
+      brow: chinY + 0.59 * hh,
+      hatLine: chinY + 0.72 * hh,
+      hairline: chinY + 0.8 * hh,
+      crown: crownY,
+    },
     headSkin,
   );
 
@@ -336,8 +293,8 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     Y,
     [
       ak(-0.058, 0, 0, 0, 0),
-      ak(-0.03, 0.045 * a6, 0.045 * a6, (real ? 0.041 : 0.048) * a6, 0.044 * a6),
-      ak(0.0, 0.054 * a6, 0.054 * a6, (real ? 0.05 : 0.058) * a6, 0.052 * a6),
+      ak(-0.03, 0.045 * a6, 0.045 * a6, 0.041 * a6, 0.044 * a6),
+      ak(0.0, 0.054 * a6, 0.054 * a6, 0.05 * a6, 0.052 * a6),
       ak(0.06 * AL, 0.05 * a, 0.05 * a, 0.052 * a, 0.049 * a),
       ak(0.14 * AL, 0.046 * a, 0.045 * a, 0.047 * a, 0.045 * a),
       ak(0.235 * AL, 0.039 * a6, 0.039 * a6, 0.039 * a6, 0.039 * a6),
@@ -370,28 +327,17 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     X,
     Z,
     Y,
-    real
-      ? [
-          // a real palm: the fingers are separate, jointed sweeps
-          hkey(-0.02, 0, 0, 0, 0, 2),
-          hkey(0.0, 0.029, 0.029, 0.019, 0, 2.3),
-          hkey(0.03, 0.038, 0.036, 0.0165, -0.001, 2.7),
-          hkey(0.065, 0.0405, 0.0395, 0.0145, -0.001, 3),
-          hkey(0.088, 0.0375, 0.0375, 0.0118, -0.001, 3),
-          hkey(0.098, 0.03, 0.031, 0.007, -0.001, 2.6),
-          hkey(0.102, 0, 0, 0, -0.001, 2),
-        ]
-      : [
-          hkey(-0.02, 0, 0, 0, 0, 2),
-          hkey(0.0, 0.029, 0.029, 0.0235, 0, 2.2),
-          hkey(0.035, 0.043, 0.039, 0.0215, 0),
-          hkey(0.08, 0.046, 0.043, 0.019, -0.001, 3),
-          hkey(0.099, 0.04, 0.038, 0.014, -0.002, 2.6),
-          hkey(0.108, 0, 0, 0, -0.002, 2),
-        ],
-    real
-      ? { wrist: wristX, palm: wristX + 0.045 * hd, knuckles: wristX + 0.088 * hd, tip: wristX + 0.102 * hd }
-      : { wrist: wristX, palm: wristX + 0.045 * hd, knuckles: wristX + 0.085 * hd, tip: wristX + 0.108 * hd },
+    [
+      // the palm; the fingers are separate, jointed sweeps (see body.ts)
+      hkey(-0.02, 0, 0, 0, 0, 2),
+      hkey(0.0, 0.029, 0.029, 0.019, 0, 2.3),
+      hkey(0.03, 0.038, 0.036, 0.0165, -0.001, 2.7),
+      hkey(0.065, 0.0405, 0.0395, 0.0145, -0.001, 3),
+      hkey(0.088, 0.0375, 0.0375, 0.0118, -0.001, 3),
+      hkey(0.098, 0.03, 0.031, 0.007, -0.001, 2.6),
+      hkey(0.102, 0, 0, 0, -0.001, 2),
+    ],
+    { wrist: wristX, palm: wristX + 0.045 * hd, knuckles: wristX + 0.088 * hd, tip: wristX + 0.102 * hd },
     handSkin,
   );
 

@@ -5,7 +5,7 @@ import { DEG, lerp, smoothstep } from '../core/math';
 import { ball } from '../core/prims';
 import { curve } from '../anim/pose';
 import { ChannelDef, Ctx, registerPart } from './types';
-import { fromFront, stand } from './hair';
+import { fromFront, stand, T } from './hair';
 import { topLayer } from './util';
 
 const FRONT = 90 * DEG;
@@ -22,9 +22,10 @@ function moustache(c: Ctx, size = 1, droop = 1, width = 21, curl = 0): void {
   for (let i = 0; i <= n; i++) {
     const u = (i / n) * 2 - 1;
     const au = Math.abs(u);
-    const t = 0.262 - 0.04 * droop * au * au + curl * 0.07 * smoothstep(0.7, 1, au);
+    // on the upper lip (the styles are drawn in reference head t: see hair.ts)
+    const t = T(c, 0.27 - 0.04 * droop * au * au + curl * 0.07 * smoothstep(0.7, 1, au));
     head.surf(t, FRONT + u * width * DEG, _p, _n);
-    pts.push(_p.clone().addScaledVector(_n, 0.004 * hs * size));
+    pts.push(_p.clone().addScaledVector(_n, (0.0035 + 0.0015 * size) * hs));
   }
   sweep(
     c.m('main'),
@@ -32,7 +33,7 @@ function moustache(c: Ctx, size = 1, droop = 1, width = 21, curl = 0): void {
     (f) => {
       const au = Math.abs(f * 2 - 1);
       const w = (0.55 + 0.45 * smoothstep(0, 0.3, au)) * (1 - 0.6 * smoothstep(0.45, 1, au));
-      return [0.0062 * hs * size * w, 0.0105 * hs * size * w];
+      return [0.0042 * hs * size * w, 0.0072 * hs * size * w];
     },
     c.rigid('Head'),
     { caps: true, cols: 8, up: new Vector3(0, 0, 1) },
@@ -47,14 +48,16 @@ function jawBeard(c: Ctx, top: (a: number) => number, thick: number, reach = 98,
   const hs = c.d.hs;
   c.loft('main', 'head', {
     from: 0,
-    to: (th) => top(fromFront(th)),
+    to: (th) => T(c, top(fromFront(th))),
     theta: [FRONT - reach * DEG, FRONT + reach * DEG],
     rows: 9,
     cols: 26,
     offset: (k, th) => {
       const a = fromFront(th);
       const edge = (1 - smoothstep(0.62, 1, k)) * (1 - smoothstep(reach - 22, reach, a));
-      return (0.0015 + (thick + chin * (1 - smoothstep(0, 55, a)) * (1 - k)) * edge) * hs;
+      // the chin and the mound round the mouth stand proud of the head's own surface
+      const relief = 0.0045 * (1 - smoothstep(18, 50, a));
+      return (0.0015 + relief + (thick + chin * (1 - smoothstep(0, 55, a)) * (1 - k)) * edge) * hs;
     },
   });
 }
@@ -79,7 +82,7 @@ registerPart({
     moustache(c, 0.95, 1.5, 20);
     jawBeard(c, (a) => 0.16 - 0.1 * smoothstep(8, 34, a), 0.01, 36, 0.01);
     // the tuft
-    c.t.head.surf(0.02, FRONT, _p, _n);
+    c.t.head.surf(T(c, 0.02), FRONT, _p, _n);
     ball(c.m('main'), stand(_p.clone().add(new Vector3(0, -0.008 * hs, 0.006 * hs)), new Vector3(0, 1, 0.25), [0.021 * hs, 0.03 * hs, 0.019 * hs]), c.rigid('Head'), {
       rows: 8,
       cols: 12,
@@ -120,12 +123,15 @@ registerPart({
     // the long part rests on the chest, in front of whatever is worn there
     const chin = d.chinY;
     const ys = [0.035, -0.01, -0.06, -0.12, -0.18, -0.235].map((v) => chin + v * hs);
-    let z = d.headZ + 0.05 * hs;
+    // it starts on the front of the chin and falls from there
+    c.t.head.surf(c.t.head.tOf(ys[0]), FRONT, _p, _n);
+    const chinZ = _p.z;
+    let z = chinZ - 0.012 * hs;
     const pts = ys.map((y, i) => {
       if (i > 0) {
         const tt = torso.tOf(y);
         const front = tt < torso.m('neckBase') ? torso.pos(tt, FRONT, _p).z + topLayer(c) + [0, 0.02, 0.03, 0.03, 0.026, 0.02][i] * hs : 0;
-        z = Math.max(d.headZ + [0.05, 0.075, 0.082, 0.08, 0.072, 0.06][i] * hs, front);
+        z = Math.max(chinZ - [0.012, 0.004, 0.006, 0.014, 0.026, 0.04][i] * hs, front);
       }
       return new Vector3(0, y, z);
     });
@@ -160,15 +166,15 @@ registerPart({
     const hi = curve([[24, 0.27], [44, 0.33], [70, 0.42], [96, 0.46]]);
     for (const sgn of [1, -1]) {
       c.loft('main', 'head', {
-        from: (th) => lo(fromFront(th)),
-        to: (th) => hi(fromFront(th)),
+        from: (th) => T(c, lo(fromFront(th))),
+        to: (th) => T(c, hi(fromFront(th))),
         theta: sgn > 0 ? [FRONT - 96 * DEG, FRONT - 24 * DEG] : [FRONT + 24 * DEG, FRONT + 96 * DEG],
         rows: 7,
         cols: 12,
         offset: (k, th) => {
           const a = fromFront(th);
           const edge = Math.sin(Math.PI * k) ** 0.6 * smoothstep(24, 36, a) * (1 - smoothstep(84, 96, a));
-          return (0.0015 + 0.017 * edge) * hs;
+          return (0.003 + 0.014 * edge) * hs;
         },
       });
     }

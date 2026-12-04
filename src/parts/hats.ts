@@ -4,7 +4,7 @@ import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ball, box, lathe } from '../core/prims';
 import { curve } from '../anim/pose';
 import { Ctx, registerPart } from './types';
-import { curtain, fromFront, hairOffsetAt, maxHairAt, onHead, stand } from './hair';
+import { curtain, fromFront, hairOffsetAt, maxHairAt, noseAt, onHead, stand } from './hair';
 
 const FRONT = 90 * DEG;
 const BACK = 270 * DEG;
@@ -14,8 +14,16 @@ const Z = new Vector3(0, 0, 1);
 const _p = new Vector3();
 const _n = new Vector3();
 
-/** Gap between scalp and hat: clears tucked hair (≤ 0.010) on any head size. */
-const GAP = 0.017;
+/**
+ * Gap between scalp and hat: snug on a bare head, just clear of whatever hair
+ * is tucked under it (looked up where the hat's edge sits, at head t `low`).
+ */
+function gapOf(c: Ctx, low: number): number {
+  const line = lineOf(c);
+  let m = 0;
+  for (const t of [low, line, line + 0.1]) m = Math.max(m, maxHairAt(c, t));
+  return clamp(m + 0.003, 0.0045, 0.017);
+}
 
 /** Head t where a hat sits: the line the hair was tucked to, else the head's own hat line. */
 const lineOf = (c: Ctx): number => c.hatLine ?? c.t.head.m('hatLine');
@@ -82,7 +90,7 @@ function dome(
   c: Ctx,
   channel: string,
   from: number | ((theta: number) => number),
-  gap: number | ((k: number, theta: number, t: number) => number) = GAP,
+  gap: number | ((k: number, theta: number, t: number) => number),
   warp?: (p: Vector3, k: number, theta: number, t: number) => void,
   cols = 32,
   rows = 18,
@@ -147,6 +155,7 @@ registerPart({
     const hs = c.d.hs;
     const hd = c.rigid('Head');
     const t0 = lineOf(c) - 0.04;
+    const GAP = gapOf(c, t0);
     // the stiffened front panels stand a little proud of the skull
     const off = (t: number, theta: number) => GAP + 0.006 * hs * smoothstep(75, 15, fromFront(theta)) * Math.sin(Math.PI * clamp((t - t0) / (1 - t0), 0, 1)) ** 0.7;
     // the adjuster opening at the back
@@ -196,10 +205,11 @@ registerPart({
   slot: 'hat',
   label: 'Beanie',
   channels: { main: { label: 'Knit', color: '#3d4347', kind: 'knit' }, cuff: { label: 'Cuff', color: '#353a3e', kind: 'knit' } },
-  hat: { hair: 'tuck', line: 0.66 },
+  hat: { hair: 'tuck', line: 0.68 },
   build(c) {
     const hs = c.d.hs;
     const line = lineOf(c);
+    const GAP = gapOf(c, line - 0.085);
     const slack = 0.014 * hs;
     // the crown is gathered into darts at the top
     dome(
@@ -229,11 +239,11 @@ registerPart({
   slot: 'hat',
   label: 'Beret',
   channels: { main: { label: 'Wool felt', color: '#5a1f28', kind: 'felt' }, band: { label: 'Binding', color: '#1c1a19', kind: 'leather' } },
-  hat: { hair: 'tuck', line: 0.69 },
+  hat: { hair: 'tuck', line: 0.71 },
   build(c) {
     const hs = c.d.hs;
     const hd = c.rigid('Head');
-    const m = bandFrame(c, lineOf(c) - 0.015, GAP - 0.002, { tilt: -3 });
+    const m = bandFrame(c, lineOf(c) - 0.015, gapOf(c, lineOf(c) - 0.015), { tilt: -3 });
     // a soft disc pulled down over the character's right ear
     const slump = (p: Vector3) => {
       const h = Math.max(0, p.y - 0.012);
@@ -260,6 +270,7 @@ registerPart({
   channels: { main: { label: 'Silk plush', color: '#17181c', kind: 'felt' }, band: { label: 'Band & binding', color: '#0c0c0e', kind: 'cloth' } },
   hat: { hair: 'tuck' },
   build(c) {
+    const GAP = gapOf(c, lineOf(c));
     const m = bandFrame(c, lineOf(c), GAP, { tilt: -4 });
     const hd = c.rigid('Head');
     brim(c, m, {
@@ -287,6 +298,7 @@ registerPart({
   hat: { hair: 'tuck' },
   build(c) {
     const hs = c.d.hs;
+    const GAP = gapOf(c, lineOf(c));
     const m = bandFrame(c, lineOf(c), GAP, { tilt: -5 });
     const hd = c.rigid('Head');
     brim(c, m, {
@@ -336,6 +348,7 @@ registerPart({
   hat: { hair: 'tuck' },
   build(c) {
     const hs = c.d.hs;
+    const GAP = gapOf(c, lineOf(c));
     const m = bandFrame(c, lineOf(c), GAP, { tilt: -6 });
     const hd = c.rigid('Head');
     brim(c, m, {
@@ -396,11 +409,12 @@ registerPart({
   hat: { hair: 'tuck' },
   build(c) {
     const hs = c.d.hs;
+    const GAP = gapOf(c, lineOf(c));
     const m = bandFrame(c, lineOf(c), GAP, { tilt: -3 });
     const hd = c.rigid('Head');
     brim(c, m, {
       r1: 2.05,
-      y: (r) => -0.028 * (r - 1) ** 1.5,
+      y: (r) => -0.028 * Math.max(0, r - 1) ** 1.5,
       n: 8,
       warp: (p, a) => {
         const k = clamp((Math.hypot(p.x, p.z) - 1) / 1.05, 0, 1);
@@ -487,7 +501,7 @@ registerPart({
     const d = c.d;
     const head = c.t.head;
     const hd = c.rigid('Head');
-    const gap = 0.021;
+    const gap = 0.012;
     const brow = head.m('brow') + 0.055;
     const cheek = head.m('eyes') + 0.05;
     // open-faced (barbute): the bowl dips to cheek plates either side of the face
@@ -514,10 +528,9 @@ registerPart({
     }, gap + 0.004, 0.0038 * hs);
     const nose: Vector3[] = [];
     const tn = head.m('nose');
-    const noseOut = Math.max(0, c.rig.params.noseSize * 0.018 + 0.004 - gap / hs);
     for (let i = 0; i <= 5; i++) {
-      const t = lerp(brow + 0.02, tn - 0.02, i / 5);
-      nose.push(onHead(c, t, FRONT, (gap + 0.001) / hs + noseOut * smoothstep(brow, lerp(brow, tn, 0.7), t)).p);
+      const t = lerp(brow + 0.02, tn + 0.015, i / 5);
+      nose.push(onHead(c, t, FRONT, Math.max(gap + 0.001, noseAt(c, head.sOf(t)) + 0.004) / hs).p);
     }
     sweep(c.m('trim'), nose, (f) => [0.0095 * hs * (1 - 0.3 * f), 0.003 * hs], hd, { caps: true, cols: 8, up: X });
     // medial ridge
@@ -540,12 +553,12 @@ registerPart({
   slot: 'hat',
   label: 'Viking helmet',
   channels: { main: { label: 'Iron', color: '#7d848b', kind: 'metal' }, trim: { label: 'Bands', color: '#8e7a4d', kind: 'metal' }, horn: { label: 'Horns', color: '#d8cdb4', kind: 'plastic' } },
-  hat: { hair: 'tuck', line: 0.68 },
+  hat: { hair: 'tuck', line: 0.7 },
   build(c) {
     const hs = c.d.hs;
     const hd = c.rigid('Head');
     const line = lineOf(c);
-    const g = GAP + 0.001;
+    const g = gapOf(c, line - 0.055) + 0.001;
     dome(c, 'main', line - 0.04, g, undefined, 36);
     // riveted rim and bands crossing over the crown
     hoop(c, 'trim', line - 0.055, line + 0.03, g + 0.001, 0.0025, 36);
@@ -557,7 +570,7 @@ registerPart({
     const nose: Vector3[] = [];
     for (let i = 0; i <= 4; i++) {
       const t = lerp(line - 0.03, tn + 0.03, i / 4);
-      nose.push(onHead(c, t, FRONT, (g + 0.001) / hs + Math.max(0, c.rig.params.noseSize * 0.014 + 0.004 - g / hs) * smoothstep(line - 0.1, tn + 0.06, t)).p);
+      nose.push(onHead(c, t, FRONT, Math.max(g + 0.001, noseAt(c, c.t.head.sOf(t)) + 0.004) / hs).p);
     }
     sweep(c.m('trim'), nose, (f) => [0.009 * hs * (1 - 0.35 * f), 0.003 * hs], hd, { caps: true, cols: 8, up: X });
     // horns in riveted sockets

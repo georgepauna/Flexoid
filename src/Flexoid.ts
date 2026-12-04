@@ -13,11 +13,6 @@ import './parts/all';
 
 const BODY_CHANNELS = {
   skin: { kind: 'skin', color: '@skin' },
-  eyeWhite: { kind: 'eye', color: '#f7f5f0' },
-  iris: { kind: 'eye', color: '@eyes' },
-  pupil: { kind: 'eye', color: '#15110f' },
-  brow: { kind: 'hair', color: '@brows' },
-  mouth: { kind: 'skin', color: '@mouth' },
   head: { kind: 'skin', color: '#ffffff' },
   eye: { kind: 'eye', color: '#ffffff' },
 } as const;

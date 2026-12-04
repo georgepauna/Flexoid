@@ -6,7 +6,7 @@ import { faceInfo } from '../body/body';
 import { curve } from '../anim/pose';
 import { Ctx, registerPart } from './types';
 import { topLayer } from './util';
-import { fromFront, hairOffsetAt, hangSkin, stand } from './hair';
+import { fromFront, hairOffsetAt, hangSkin, noseAt, stand } from './hair';
 
 const FRONT = 90 * DEG;
 const Y = new Vector3(0, 1, 0);
@@ -54,28 +54,38 @@ function thetaAtX(c: Ctx, t: number, x: number): number {
   return (lo + hi) / 2;
 }
 
-const earTopT = (c: Ctx): number => c.t.head.m('ears') + 0.124 * c.rig.params.earSize;
-/** Where a temple arm rests: the top of the ear's root (big ears grow more outwards than their root does). */
-const earRootT = (c: Ctx): number => c.t.head.m('ears') + 0.124 * (1 + 0.45 * (c.rig.params.earSize - 1));
+/** Head t of the top of the ear: straps and cords pass above it. */
+const earTopT = (c: Ctx): number => c.t.head.m('ears') + 0.135 * c.rig.params.earSize;
 
-function fit(c: Ctx, o: { wrap?: number; tilt?: number; out?: number } = {}): Fit {
+/** z of the face's centre line at height y: the head's own surface plus the nose. */
+function midZ(c: Ctx, y: number, x = 0): number {
+  c.t.head.surf(c.t.head.tOf(y), FRONT, _p, _n);
+  return _p.z + noseAt(c, y, x);
+}
+
+function fit(c: Ctx, o: { wrap?: number; tilt?: number; out?: number; seat?: boolean } = {}): Fit {
   const f = faceInfo(c);
   const head = c.t.head;
-  const hs = c.d.hs;
+  // life-size scale: sizes below are real metres on an average head
+  const hs = c.d.hh / 0.235;
   const ex = f.eyeL.x;
-  const cx = ex * 1.08;
-  const W = Math.min(Math.max(0.74 * ex, 1.12 * f.eyeR0), cx - 0.0085 * hs);
-  const cy = f.eyeL.y - 0.002 * hs;
-  // the lens plane clears the eyeball (with lashes), the brow and the cheek
-  const te = head.tOf(f.eyeL.y);
-  let z = f.eyeL.z + 0.6 * f.eyeR0 + 0.0085 * hs;
-  for (const [t, clear] of [[head.m('brow'), 0.005], [te - 0.09, 0.004]] as const) {
-    head.surf(t, thetaAtX(c, t, ex), _p, _n);
-    z = Math.max(z, _p.z + clear * hs);
-  }
-  z += (o.out ?? 0) * hs;
+  const cx = ex * 1.07;
+  const W = Math.min(Math.max(0.74 * ex, 1.15 * f.eyeR0), cx - 0.0085 * hs);
+  const cy = f.eyeL.y - 0.0015 * hs;
   const wrap = (o.wrap ?? 6) * DEG;
   const tilt = (o.tilt ?? 7) * DEG;
+  // the lens plane: a lash's length in front of the cornea, clear of the brow
+  // ridge above and the cheek below (the lens leans in at the bottom)
+  let z = f.eyeL.z + (o.seat ? 0.008 : 0.012) * hs;
+  if (!o.seat) {
+    const lean = Math.sin(tilt) * 0.9 * W;
+    head.surf(head.m('brow'), thetaAtX(c, head.m('brow'), ex), _p, _n);
+    z = Math.max(z, _p.z + 0.0085 * hs - lean);
+    const tc = head.tOf(cy - 0.9 * W);
+    head.surf(tc, thetaAtX(c, tc, cx), _p, _n);
+    z = Math.max(z, _p.z + 0.005 * hs + lean);
+  }
+  z += (o.out ?? 0) * hs;
   const basis = (sgn: number) => {
     const r = new Vector3(sgn * Math.cos(wrap), 0, -Math.sin(wrap));
     const u0 = new Vector3(0, Math.cos(tilt), Math.sin(tilt));
@@ -88,7 +98,8 @@ function fit(c: Ctx, o: { wrap?: number; tilt?: number; out?: number } = {}): Fi
     const b = B[sgn];
     return new Vector3(sgn * cx, cy, z).addScaledVector(b.r, u).addScaledVector(b.u, v).addScaledVector(b.n, d);
   };
-  const ear = new Vector3(f.earL.x + 0.0035 * hs, head.sOf(earRootT(c)) + 0.001 * hs, f.earL.z - 0.004 * hs);
+  // the face reports where a temple arm rests: over the top of the ear, at its front
+  const ear = f.earL.clone().add(new Vector3(0.0012 * hs, 0.0008 * hs, 0));
   return {
     hs,
     W,
@@ -173,10 +184,10 @@ function temple(c: Ctx, f: Fit, sgn: number, hinge: Vector3, o: TempleOpts): voi
   const ear = new Vector3(sgn * f.ear.x, f.ear.y, f.ear.z);
   const pts: Vector3[] = [];
   const n = 6;
-  for (let i = 0; i <= n; i++) pts.push(clearHead(c, hinge.clone().lerp(ear, i / n), 0.0028 * hs));
+  for (let i = 0; i <= n; i++) pts.push(clearHead(c, hinge.clone().lerp(ear, i / n), 0.0022 * hs));
   // the hook: down behind the ear, hugging the head
-  const hook: [number, number][] = [[-0.006, -0.012], [-0.0165, -0.019], [-0.03, -0.022]];
-  for (const [dy, dz] of hook) pts.push(clearHead(c, new Vector3(ear.x - sgn * 0.002 * hs, ear.y + dy * es * hs, ear.z + dz * es * hs), 0.0022 * hs));
+  const hook: [number, number][] = [[-0.004, -0.009], [-0.013, -0.015], [-0.026, -0.018]];
+  for (const [dy, dz] of hook) pts.push(clearHead(c, new Vector3(ear.x - sgn * 0.002 * hs, ear.y + dy * es * hs, ear.z + dz * es * hs), 0.0018 * hs));
   const bend = n / (pts.length - 1);
   const rad = (fr: number): [number, number] => {
     const k = clamp(fr / bend, 0, 1);
@@ -192,15 +203,17 @@ function temple(c: Ctx, f: Fit, sgn: number, hinge: Vector3, o: TempleOpts): voi
   sweep(c.m(o.tipChannel ?? 'tips'), pts.slice(cut), (fr) => [o.r1[0] * (1.9 - 0.5 * fr), o.r1[1] * 1.7], hd, { caps: true, cols: 6, up: Y });
 }
 
-/** Nose pads on wire arms, behind the inner lower rim. */
+/** Nose pads on wire arms: they rest on the flanks of the nose, just below the bridge. */
 function pads(c: Ctx, f: Fit, shape: Shape, grow: number, channel = 'pads'): void {
   const hs = f.hs;
   const hd = c.rigid('Head');
+  const y = f.P(1, 0, -0.3 * f.W).y;
+  const x = Math.min(0.0085 * hs, f.P(1, -shape(Math.PI) * f.W, 0).x - 0.0015 * hs);
   for (const sgn of [1, -1]) {
     const a = rimAt(f, sgn, shape, grow, 205);
-    const pad = f.P(sgn, -(shape(190 * DEG) * f.W + 0.0035 * hs), -0.2 * f.W, -0.0075 * hs);
-    sweep(c.m('main'), [a, a.clone().lerp(pad, 0.5).add(new Vector3(0, -0.003 * hs, -0.001 * hs)), pad], 0.0006 * hs, hd, { cols: 4 });
-    ball(c.m(channel), stand(pad, new Vector3(-sgn * 0.75, 0, -0.66), [0.0026 * hs, 0.0011 * hs, 0.0052 * hs], Y), hd, { rows: 4, cols: 8 });
+    const pad = new Vector3(sgn * x, y, Math.min(midZ(c, y, x) + 0.0014 * hs, a.z - 0.002 * hs));
+    sweep(c.m('main'), [a, a.clone().lerp(pad, 0.5).add(new Vector3(0, -0.0025 * hs, 0)), pad], 0.0005 * hs, hd, { cols: 4 });
+    ball(c.m(channel), stand(pad, new Vector3(-sgn * 0.8, 0, 0.6), [0.0024 * hs, 0.001 * hs, 0.0048 * hs], Y), hd, { rows: 4, cols: 8 });
   }
 }
 
@@ -209,7 +222,7 @@ function wireFrame(c: Ctx, shape: Shape, o: { wire?: number; hingeAt?: number; d
   const f = fit(c);
   const hs = f.hs;
   const hd = c.rigid('Head');
-  const w = (o.wire ?? 0.0011) * hs;
+  const w = (o.wire ?? 0.00075) * hs;
   for (const sgn of [1, -1]) {
     lens(c, f, sgn, shape, 'lens', o.lensScale ?? 1);
     sweep(c.m('main'), rimPath(f, sgn, shape, w * 0.6), () => [w * 1.25, w], hd, { closed: true, cols: 6, up: f.N(sgn) });
@@ -226,7 +239,12 @@ function wireFrame(c: Ctx, shape: Shape, o: { wire?: number; hingeAt?: number; d
     const a = rimAt(f, 1, shape, w, deg);
     const b = rimAt(f, -1, shape, w, deg);
     const mid = a.clone().lerp(b, 0.5).add(new Vector3(0, lift * hs, bow * hs));
-    const q = (p: Vector3) => p.clone().lerp(mid, 0.55).add(new Vector3(0, lift * 0.35 * hs, bow * 0.3 * hs));
+    mid.z = Math.max(mid.z, midZ(c, mid.y) + r + 0.0006 * hs);
+    const q = (p: Vector3) => {
+      const m = p.clone().lerp(mid, 0.55).add(new Vector3(0, lift * 0.35 * hs, 0));
+      m.z = Math.max(m.z + bow * 0.3 * hs, midZ(c, m.y, m.x) + r + 0.0006 * hs);
+      return m;
+    };
     sweep(c.m('main'), [a, q(a), mid, q(b), b], r, hd, { cols: 5 });
   };
   if (o.doubleBridge) {
@@ -266,7 +284,13 @@ function acetateFrame(c: Ctx, shape: Shape, o: { depth?: number; width?: number 
   const b = rimAt(f, -1, shape, wide, 150);
   const lo = (p: Vector3) => p.clone().add(new Vector3(0, -0.004 * hs, 0));
   const mid = a.clone().lerp(b, 0.5).add(new Vector3(0, 0.0015 * hs, 0.001 * hs));
-  sweep(c.m('main'), [lo(a), a.clone().lerp(mid, 0.5).add(new Vector3(0, 0.0005 * hs, 0)), mid, b.clone().lerp(mid, 0.5).add(new Vector3(0, 0.0005 * hs, 0)), lo(b)], (fr) => [depth, wide * (1.5 - 0.5 * Math.sin(Math.PI * fr))], hd, { cols: 8, up: new Vector3(0, 0, 1) });
+  mid.z = Math.max(mid.z, midZ(c, mid.y - 0.003 * hs) + depth + 0.0005 * hs);
+  const half = (p: Vector3) => {
+    const m = p.clone().lerp(mid, 0.5).add(new Vector3(0, 0.0005 * hs, 0));
+    m.z = Math.max(m.z, midZ(c, m.y - 0.003 * hs, m.x) + depth + 0.0005 * hs);
+    return m;
+  };
+  sweep(c.m('main'), [lo(a), half(a), mid, half(b), lo(b)], (fr) => [depth, wide * (1.5 - 0.5 * Math.sin(Math.PI * fr))], hd, { cols: 8, up: new Vector3(0, 0, 1) });
   return f;
 }
 
@@ -334,13 +358,13 @@ registerPart({
     // a one-piece shield wrapped round the face; how far it stands off comes from the lens fit
     const span = 70;
     head.surf(te, FRONT, _p, _n);
-    const front = f.P(1, -f.P(1, 0, 0).x, 0).z - _p.z;
+    const front = Math.max(f.P(1, -f.P(1, 0, 0).x, 0).z - _p.z, noseAt(c, head.sOf(te - 0.02)) + 0.004 * hs);
     const off = (theta: number) => lerp(0.004 * hs, front, Math.cos((Math.min(fromFront(theta), span) / span) * 90 * DEG) ** 0.8);
     const top = te + 0.085;
     const low = (theta: number) => {
       const a = fromFront(theta);
       // cut up over the nose, swept up towards the temples
-      return te - 0.095 + 0.075 * Math.exp(-((a / 9) ** 2)) + 0.1 * smoothstep(30, span, a) ** 1.6;
+      return te - 0.095 + 0.075 * Math.exp(-((a / 10) ** 2)) + 0.1 * smoothstep(30, span, a) ** 1.6;
     };
     c.loft('lens', 'head', { from: low, to: top, steps: 6, cols: 44, theta: [FRONT - span * DEG, FRONT + span * DEG], offset: (_k, th) => off(th) });
     // brow bar along the top edge, nose piece in the notch
@@ -373,7 +397,7 @@ registerPart({
   label: 'Monocle',
   channels: { main: METAL('#b9a05a'), lens: CLEAR, cord: { label: 'Cord', color: '#15151a', kind: 'cloth' } },
   build(c) {
-    const f = fit(c, { wrap: 9, tilt: 4, out: -0.004 });
+    const f = fit(c, { wrap: 9, tilt: 4, seat: true });
     const hs = f.hs;
     const hd = c.rigid('Head');
     const sgn = -1;
@@ -438,7 +462,7 @@ registerPart({
       lens(c, f, sgn, shape, 'lens', 0.97, 0.001 * hs);
       // threaded rim, cup body, and a padded edge against the face
       tube('main', sgn, [[1.1, -0.006], [1.1, 0.0005], [1.06, 0.003], [0.97, 0.003], [0.95, 0.001]]);
-      tube('pad', sgn, [[1.02, -0.017], [1.2, -0.0165], [1.24, -0.012], [1.2, -0.007], [1.1, -0.006]]);
+      tube('pad', sgn, [[1.02, -0.013], [1.2, -0.0125], [1.24, -0.009], [1.2, -0.0065], [1.1, -0.006]]);
       for (let i = 0; i < 6; i++) {
         const a = rimAt(f, sgn, shape, 0.1 * f.W, i * 60 + 30, -0.003 * hs);
         ball(c.m('main'), stand(a, new Vector3(Math.cos(i), 0.5, 1), [0.0012 * hs, 0.0012 * hs, 0.0012 * hs]), hd, { rows: 3, cols: 6 });
@@ -447,7 +471,9 @@ registerPart({
     // nose bridge: a short leather tab
     const a = rimAt(f, 1, shape, 0.16 * f.W, 180, -0.008 * hs);
     const b = rimAt(f, -1, shape, 0.16 * f.W, 180, -0.008 * hs);
-    sweep(c.m('pad'), [a, a.clone().lerp(b, 0.5).add(new Vector3(0, 0.0015 * hs, 0.002 * hs)), b], () => [0.0065 * hs, 0.0018 * hs], hd, { caps: true, cols: 6, up: Y });
+    const tab = a.clone().lerp(b, 0.5).add(new Vector3(0, 0.0015 * hs, 0.002 * hs));
+    tab.z = Math.max(tab.z, midZ(c, tab.y) + 0.0025 * hs);
+    sweep(c.m('pad'), [a, tab, b], () => [0.0065 * hs, 0.0018 * hs], hd, { caps: true, cols: 6, up: Y });
     // strap: from the cups, up over the ears, round the back of the head, over any hair
     const te = head.m('eyes');
     const a0 = 52;
@@ -467,7 +493,7 @@ registerPart({
       const t = centre(a0);
       head.surf(t, th, _p, _n);
       const s = _p.clone().addScaledVector(_n, off(th, t) + 0.0006);
-      const cup = rimAt(f, sgn, shape, 0.2 * f.W, 0, -0.011 * hs);
+      const cup = rimAt(f, sgn, shape, 0.2 * f.W, 0, -0.009 * hs);
       sweep(c.m('strap'), [cup, cup.clone().lerp(s, 0.5), s, s.clone().add(new Vector3(0, 0, -0.004 * hs))], () => [half * 0.25 * hs * 0.96, 0.0012 * hs], hd, { cols: 6, up: Y });
       // slide buckle
       box(c.m('main'), new Matrix4().lookAt(new Vector3(), _n, Y).setPosition(cup.clone().lerp(s, 0.6).addScaledVector(_n, 0.0012 * hs)), [0.0045 * hs, half * 0.56 * hs, 0.0016 * hs], hd);
@@ -488,7 +514,7 @@ registerPart({
     const hd = c.rigid('Head');
     const sgn = -1;
     // seated on the brow and cheek: just clear of the eyeball, edge turned in towards the face
-    const d = info.eyeL.z + 0.6 * info.eyeR0 + 0.0025 * hs - f.P(sgn, 0, 0).z;
+    const d = info.eyeL.z + 0.0045 * hs - f.P(sgn, 0, 0).z;
     const shape: Shape = (phi) => superellipse(0.98, 0.8, 2.4)(phi) * (1 + 0.16 * Math.max(0, -Math.sin(phi)) ** 2.5);
     lathe(c.m('main'), [[1.04, -0.011], [1.06, -0.004], [1.0, 0.0005], [0.8, 0.004], [0.45, 0.0065], [0, 0.0075]].map(([r, y]) => [r, y * hs] as [number, number]), f.M(sgn, 0, 0, d), hd, {
       cols: 24,

@@ -1,25 +1,24 @@
 import { Vector3 } from 'three';
 import { sweep } from '../core/builder';
-import { DEG, lerp } from '../core/math';
-import { ball, facing } from '../core/prims';
+import { clamp, DEG } from '../core/math';
 import { Cover, Ctx } from '../parts/types';
 import { BONE_COUNT, BONE_INDEX, BoneName, FINGERS, FingerName, Skin } from '../core/bones';
 import { smoothstep } from '../core/math';
-import { REAL, TubeName } from '../core/rig';
+import { TubeName } from '../core/rig';
 import { buildHeadGrid, drawEar, drawHead, HeadGrid } from './head';
 
 export interface FaceOptions {
-  mouth: 'smile' | 'neutral' | 'frown' | 'open' | 'none';
+  mouth: 'smile' | 'neutral' | 'frown' | 'open';
   brows: 'soft' | 'thick' | 'angry' | 'worried' | 'none';
-  eyes: 'round' | 'tall' | 'sleepy' | 'dot';
+  eyes: 'round' | 'tall' | 'sleepy' | 'narrow';
   /** Beard shadow painted on the jaw. */
   stubble: 'none' | 'light' | 'heavy';
 }
 
 export const FACE_OPTIONS: { [K in keyof FaceOptions]: FaceOptions[K][] } = {
-  mouth: ['smile', 'neutral', 'frown', 'open', 'none'],
+  mouth: ['neutral', 'smile', 'frown', 'open'],
   brows: ['soft', 'thick', 'angry', 'worried', 'none'],
-  eyes: ['round', 'tall', 'sleepy', 'dot'],
+  eyes: ['round', 'tall', 'sleepy', 'narrow'],
   stubble: ['none', 'light', 'heavy'],
 };
 
@@ -42,31 +41,20 @@ const _n = new Vector3();
 export function faceInfo(c: Ctx): FaceInfo {
   const { head } = c.t;
   const P = c.rig.params;
-  const hs = c.d.hs;
-  const ang = 24 * DEG * P.eyeSpacing;
-  const eye = (sgn: number) => {
-    head.surf(head.m('eyes'), 90 * DEG - sgn * ang, _p, _n);
-    return _p.clone();
-  };
-  const eyeL = eye(1);
-  const eyeR = eye(-1);
+  // life-size scale: the eyes sit in their sockets, the nose stands proud of the face
+  const U = c.d.hh / 0.235;
+  const x = 0.0315 * P.eyeSpacing * U;
+  head.surf(head.m('eyes'), Math.acos(Math.min(1, x / (0.074 * U))), _p, _n);
+  const eyeL = new Vector3(x, c.d.chinY + 0.5 * c.d.hh, _p.z - 0.0043 * U);
+  const eyeR = new Vector3(-x, eyeL.y, eyeL.z);
   head.surf(head.m('ears'), 0, _p, _n);
-  const earL = _p.clone();
+  const earL = _p.clone().add(new Vector3(0.002 * U, 0.02 * U, -0.012 * U));
   head.surf(head.m('nose'), 90 * DEG, _p, _n);
   const nose = _p.clone();
+  nose.z += (0.35 + 0.65 * P.noseSize) * 0.024 * U;
   head.surf(head.m('mouth'), 90 * DEG, _p, _n);
   const mouth = _p.clone();
-  if (REAL()) {
-    // life-size face: eyes sit in their sockets, the nose stands proud of the face
-    const U = c.d.hh / 0.235;
-    const z = Math.min(eyeL.z, eyeR.z) - 0.0043 * U;
-    eyeL.set(0.0315 * P.eyeSpacing * U, c.d.chinY + 0.5 * c.d.hh, z);
-    eyeR.set(-eyeL.x, eyeL.y, z);
-    earL.add(new Vector3(0.002 * U, 0.02 * U, -0.012 * U));
-    nose.z += (0.35 + 0.65 * P.noseSize) * 0.024 * U;
-    return { eyeL, eyeR, eyeDir: new Vector3(0, 0, 1), eyeR0: 0.019 * U, earL, nose, mouth };
-  }
-  return { eyeL, eyeR, eyeDir: new Vector3(0, 0, 1), eyeR0: 0.0215 * hs * P.eyeSize, earL, nose, mouth };
+  return { eyeL, eyeR, eyeDir: new Vector3(0, 0, 1), eyeR0: 0.019 * U, earL, nose, mouth };
 }
 
 /** Parts of a tube left visible after the worn parts have claimed their covers. */
@@ -84,28 +72,33 @@ function visible(covers: Cover[], tube: TubeName): [number, number][] {
   return out;
 }
 
-export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid | null {
+export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid {
   const { t, d } = c;
   const P = c.rig.params;
   const hs = d.hs;
   const skin = 'skin';
-  const draw = (name: TubeName, rows: number | ((t: number) => number), warp?: (p: Vector3) => void) => {
-    for (const [from, to] of visible(covers, name)) c.loft(skin, name, { from, to, rows, warp });
+  const draw = (name: TubeName, rows: number | ((t: number) => number), warp?: (p: Vector3) => void, cols?: number) => {
+    for (const [from, to] of visible(covers, name)) c.loft(skin, name, { from, to, rows, warp, cols });
   };
 
   // extra rows where the legs meet the pelvis keep that crease clean
   const belt = t.torso.m('belt');
-  draw('torso', (tt) => (tt < belt ? 60 : 30));
-  const real = REAL();
-  if (!real) draw('head', 26);
+  draw('torso', (tt) => (tt < belt ? 60 : 44), anatomy(c), 44);
   const floor = (p: Vector3) => {
     if (p.y < 0) p.y = 0;
   };
   for (const s of ['L', 'R'] as const) {
     draw(`arm${s}`, 22);
     draw(`hand${s}`, 12);
-    draw(`leg${s}`, (tt) => (tt < 0.2 ? 60 : 24));
-    draw(`foot${s}`, 14, floor);
+    const sgn = s === 'L' ? 1 : -1;
+    const bare = visible(covers, `foot${s}`);
+    const whole = bare.length === 1 && bare[0][0] < 1e-3 && bare[0][1] > 1 - 1e-3;
+    draw(`leg${s}`, (tt) => (tt < 0.2 ? 60 : 24), whole ? ankle(c, sgn) : undefined);
+    if (whole) {
+      // a whole bare foot gets toes and a slimmer ankle
+      c.loft(skin, `foot${s}`, { from: 0, to: 1, rows: (tt) => (tt < 0.36 ? 90 : 26), cols: 40, warp: bareFoot(c, sgn) });
+      toes(c, skin, s, sgn);
+    } else draw(`foot${s}`, 14, floor);
   }
 
   // ---- thumbs (only when the hand itself is visible) --------------------------
@@ -116,150 +109,20 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
     fingers(c, skin, sgn, 0);
   });
 
-  if (real) {
-    const grid = buildHeadGrid(c, face);
-    drawHead(c, grid);
-    if (!c.hideEars) for (const sgn of [1, -1]) drawEar(c, sgn);
-    return grid;
-  }
-
-  // ---- face ----------------------------------------------------------------
-  const head = t.head;
-  const hd = c.rigid('Head');
-  const f = faceInfo(c);
-  const es = P.eyeSize * hs;
-  const eyeShape: Record<FaceOptions['eyes'], [number, number]> = { round: [0.0185, 0.0215], tall: [0.016, 0.026], sleepy: [0.02, 0.015], dot: [0.011, 0.013] };
-  const [ew, eh] = eyeShape[face.eyes];
-  for (const sgn of [1, -1]) {
-    const e = sgn > 0 ? f.eyeL : f.eyeR;
-    head.surf(head.m('eyes'), 90 * DEG - sgn * 24 * DEG * P.eyeSpacing, _p, _n);
-    // eyes look forward, but sit on the curve of the face
-    const dir = _n.clone().multiplyScalar(0.45).add(new Vector3(0, 0, 0.55)).normalize();
-    const at = (depth: number) => e.clone().addScaledVector(dir, depth * hs);
-    if (face.eyes === 'dot') {
-      ball(c.m('pupil'), facing(at(-0.001), dir, [ew * es, eh * es, 0.006 * es]), hd, { rows: 8, cols: 14 });
-      ball(c.m('eyeWhite'), facing(at(0.0035 * es).add(new Vector3(-0.003 * es, 0.004 * es, 0)), dir, 0.0028 * es), hd, { rows: 5, cols: 8 });
-      continue;
-    }
-    ball(c.m('eyeWhite'), facing(at(-0.004), dir, [ew * es, eh * es, 0.008 * es]), hd, { rows: 8, cols: 16 });
-    const iy = face.eyes === 'sleepy' ? -0.001 : 0;
-    const ir = Math.min(ew, eh) * 0.66;
-    ball(c.m('iris'), facing(at(0.0006).add(new Vector3(0, iy * es, 0)), dir, [ir * es, ir * es, 0.0048 * es]), hd, { rows: 6, cols: 14 });
-    ball(c.m('pupil'), facing(at(0.0026).add(new Vector3(0, iy * es, 0)), dir, [ir * 0.52 * es, ir * 0.52 * es, 0.0036 * es]), hd, { rows: 5, cols: 12 });
-    ball(c.m('eyeWhite'), facing(at(0.0052).add(new Vector3(-0.0045 * es, (0.005 + iy) * es, 0)), dir, 0.0026 * es), hd, { rows: 4, cols: 8 });
-    if (face.eyes === 'sleepy') {
-      // heavy upper lid
-      ball(c.m(skin), facing(at(-0.0025).add(new Vector3(0, 0.0105 * es, 0)), dir, [ew * 1.12 * es, 0.0085 * es, 0.0095 * es]), hd, { rows: 6, cols: 14 });
-    }
-  }
-
-  if (face.brows !== 'none') {
-    const thick = face.brows === 'thick' ? 1.7 : 1;
-    const tilt = face.brows === 'angry' ? -0.38 : face.brows === 'worried' ? 0.32 : 0.06;
-    for (const sgn of [1, -1]) {
-      const pts: Vector3[] = [];
-      const n = 6;
-      for (let i = 0; i <= n; i++) {
-        const u = i / n - 0.5; // inner → outer
-        const th = 90 * DEG - sgn * (24 * P.eyeSpacing + u * 22) * DEG;
-        const arch = (0.25 - u * u) * 0.022 - u * tilt * 0.06;
-        head.surf(head.m('brow') + (arch + (face.eyes === 'tall' ? 0.012 : 0)) * P.eyeSize, th, _p, _n);
-        pts.push(_p.clone().addScaledVector(_n, 0.0015 * hs));
-      }
-      sweep(c.m('brow'), pts, (fr) => [0.0042 * hs * thick * (1 - 0.5 * Math.abs(fr - 0.45)), 0.0032 * hs], hd, { caps: true, cols: 6, up: new Vector3(0, 0, 1) });
-    }
-  }
-
-  if (P.noseSize > 0.05) {
-    const ns = P.noseSize * hs;
-    head.surf(head.m('nose') + 0.012, 90 * DEG, _p, _n);
-    ball(c.m(skin), facing(_p.clone().add(new Vector3(0, 0, -0.004 * hs)), new Vector3(0, -0.25, 1), [0.0125 * ns, 0.014 * ns, 0.017 * ns]), hd, { rows: 7, cols: 12 });
-  }
-
-  if (face.mouth !== 'none') {
-    if (face.mouth === 'open') {
-      head.surf(head.m('mouth'), 90 * DEG, _p, _n);
-      ball(c.m('mouth'), facing(_p.clone().addScaledVector(_n, -0.0035 * hs), _n, [0.016 * hs, 0.011 * hs, 0.005 * hs]), hd, { rows: 6, cols: 14 });
-    } else {
-      const curve = face.mouth === 'smile' ? 1 : face.mouth === 'frown' ? -0.8 : 0;
-      const pts: Vector3[] = [];
-      const n = 10;
-      for (let i = 0; i <= n; i++) {
-        const u = (i / n) * 2 - 1;
-        head.surf(head.m('mouth') + curve * (u * u - 0.4) * 0.03, (90 + u * 17) * DEG, _p, _n);
-        pts.push(_p.clone().addScaledVector(_n, 0.0004 * hs));
-      }
-      sweep(c.m('mouth'), pts, (fr) => [0.0034 * hs * (0.55 + 0.9 * Math.sin(fr * Math.PI)), 0.0026 * hs], hd, { caps: true, cols: 6, up: new Vector3(0, 0, 1) });
-    }
-  }
-
-  if (!c.hideEars) {
-    const es2 = P.earSize * hs;
-    const point = P.earPoint;
-    for (const sgn of [1, -1]) {
-      head.surf(head.m('ears'), sgn > 0 ? 4 * DEG : 176 * DEG, _p, _n);
-      const pos = _p.clone().add(new Vector3(-sgn * 0.004 * hs, 0, -0.006 * hs));
-      const m = facing(pos, new Vector3(sgn * 0.94, 0, -0.34), [0.017 * es2, 0.03 * es2, 0.008 * es2]);
-      ball(c.m(skin), m, hd, {
-        rows: 8,
-        cols: 12,
-        warp: (p) => {
-          // pull the top up and back into a point
-          if (point > 0 && p.y > 0) {
-            const k = p.y * p.y * point;
-            p.y += k * 1.9;
-            p.x -= k * 1.1;
-            p.x *= 1 - 0.55 * k;
-            p.z *= 1 - 0.3 * k;
-          }
-        },
-      });
-    }
-  }
-  return null;
+  const grid = buildHeadGrid(c, face);
+  drawHead(c, grid);
+  if (!c.hideEars) for (const sgn of [1, -1]) drawEar(c, sgn);
+  return grid;
 }
 
-/** A mitten thumb. `grow` puffs it out for gloves. */
+/** The thumb. `grow` puffs it out for gloves. */
 export function thumb(c: Ctx, channel: string, sgn: number, grow: number): void {
-  if (REAL()) return finger(c, channel, sgn, 'Thumb', grow);
-  const d = c.d;
-  const hd = d.handLen / 0.172;
-  const bone = sgn > 0 ? 'LeftHand' : 'RightHand';
-  const base = new Vector3((d.wristX + 0.028 * hd) * sgn, d.shoulderY - 0.004 * hd, 0.03 * hd);
-  const mid = new Vector3((d.wristX + 0.058 * hd) * sgn, d.shoulderY - 0.008 * hd, 0.058 * hd);
-  const tip = new Vector3((d.wristX + 0.088 * hd) * sgn, d.shoulderY - 0.014 * hd, 0.07 * hd);
-  const pts = [base, base.clone().lerp(mid, 0.5), mid, mid.clone().lerp(tip, 0.55), tip];
-  sweep(c.m(channel), pts, (f) => lerp(0.0165, 0.0115, f) * hd + grow, c.rigid(bone), { caps: true, cols: 8 });
+  finger(c, channel, sgn, 'Thumb', grow);
 }
 
-/** Four loosely curled fingers. `grow` puffs them out for gloves. */
+/** The four fingers. `grow` puffs them out for gloves. */
 export function fingers(c: Ctx, channel: string, sgn: number, grow: number): void {
-  if (REAL()) {
-    for (const f of FINGERS) if (f !== 'Thumb') finger(c, channel, sgn, f, grow);
-    return;
-  }
-  const d = c.d;
-  const hd = d.handLen / 0.172;
-  const bone = sgn > 0 ? 'LeftHand' : 'RightHand';
-  const zs = [0.031, 0.0105, -0.0105, -0.0305];
-  const lens = [0.07, 0.079, 0.073, 0.057];
-  for (let i = 0; i < 4; i++) {
-    const pts: Vector3[] = [];
-    const p = new Vector3(d.wristX + 0.074 * hd, d.shoulderY - 0.002 * hd, zs[i] * hd);
-    let ang = 6 * DEG;
-    const seg = (lens[i] * hd) / 3;
-    pts.push(p.clone());
-    for (let j = 0; j < 4; j++) {
-      const step = j === 0 ? 0.03 * hd : seg;
-      p.x += Math.cos(ang) * step;
-      p.y -= Math.sin(ang) * step;
-      p.z += zs[i] * 0.06 * step * 10;
-      pts.push(p.clone());
-      ang += (j === 0 ? 10 : 24) * DEG;
-    }
-    for (const q of pts) q.x *= sgn;
-    sweep(c.m(channel), pts, (f) => lerp(0.0112, 0.0088, f) * hd + grow, c.rigid(bone), { caps: true, cols: 7 });
-  }
+  for (const f of FINGERS) if (f !== 'Thumb') finger(c, channel, sgn, f, grow);
 }
 
 /**
@@ -312,5 +175,149 @@ export function finger(c: Ctx, channel: string, sgn: number, name: FingerName, g
   const n = st.length;
   const at = (f: number) => Math.min(n - 1, Math.max(0, Math.round(f * (n - 1))));
   // slightly flattened, like a real finger
-  sweep(c.m(channel), pts, (f) => [st[at(f)][1] * 1.04, st[at(f)][1] * 0.92], (_p2, f) => skins[at(f)], { caps: true, cols: Math.max(6, Math.round(8 * c.detail)), up: new Vector3(0, 1, 0) });
+  sweep(c.m(channel), pts, (f) => [st[at(f)][1] * 0.92, st[at(f)][1] * 1.04], (_p2, f) => skins[at(f)], { caps: true, cols: Math.max(6, Math.round(8 * c.detail)), up: new Vector3(0, 1, 0) });
+}
+
+/**
+ * Surface anatomy for bare skin: collarbones, chest, the line down the
+ * stomach, navel, spine and shoulder blades. Every bump stays under the
+ * thinnest clothing layer, so garments still cover it.
+ */
+function anatomy(c: Ctx): (p: Vector3) => void {
+  const d = c.d;
+  const P = c.rig.params;
+  const g = (x: number, sx: number, y: number, sy: number) => Math.exp(-(x * x) / (sx * sx) - (y * y) / (sy * sy));
+  const sh = P.shoulders;
+  const lean = 1 - 0.7 * P.belly;
+  const soft = 1 - 0.6 * P.bust;
+  const pecY = d.hipY + 0.405;
+  return (p: Vector3) => {
+    if (p.y > d.shoulderY + 0.07 || p.y < d.hipY - 0.1) return;
+    const r = Math.hypot(p.x, p.z);
+    if (r < 1e-4) return;
+    const ax = Math.abs(p.x);
+    let h = 0;
+    if (p.z > 0) {
+      const f = smoothstep(0, 0.03, p.z);
+      // collarbones rise gently from the notch to the shoulders
+      const cy = d.shoulderY + 0.042 + 0.012 * smoothstep(0.02, 0.15 * sh, ax);
+      h += 0.004 * Math.exp(-((p.y - cy) * (p.y - cy)) / (0.007 * 0.007)) * smoothstep(0.012, 0.03, ax) * (1 - smoothstep(0.13 * sh, 0.165 * sh, ax)) * f;
+      h -= 0.003 * g(p.x, 0.014, p.y - (d.shoulderY + 0.05), 0.012) * f;
+      // chest: two soft plates with a groove between and a crease below
+      h += 0.0045 * soft * g(ax - 0.075 * sh, 0.055, p.y - pecY, 0.045) * f;
+      h -= 0.003 * soft * Math.exp(-(p.x * p.x) / (0.011 * 0.011)) * smoothstep(d.chestY + 0.01, d.chestY + 0.05, p.y) * (1 - smoothstep(d.shoulderY - 0.03, d.shoulderY + 0.02, p.y)) * f;
+      h -= 0.0025 * soft * lean * g(ax - 0.075 * sh, 0.06, p.y - (pecY - 0.06), 0.012) * f;
+      // stomach
+      h -= 0.002 * lean * Math.exp(-(p.x * p.x) / (0.009 * 0.009)) * smoothstep(d.hipY + 0.13, d.hipY + 0.17, p.y) * (1 - smoothstep(d.chestY, d.chestY + 0.04, p.y)) * f;
+      h -= 0.0055 * g(p.x, 0.007, p.y - (d.hipY + 0.115), 0.006) * f;
+      h += 0.002 * lean * g(ax - 0.12, 0.03, p.y - (d.hipY + 0.06), 0.03) * f;
+    } else {
+      const f = smoothstep(0, 0.03, -p.z);
+      h -= 0.0045 * Math.exp(-(p.x * p.x) / (0.012 * 0.012)) * smoothstep(d.hipY + 0.04, d.hipY + 0.1, p.y) * (1 - smoothstep(d.shoulderY - 0.02, d.shoulderY + 0.04, p.y)) * f;
+      h += 0.004 * g(ax - 0.085 * sh, 0.045, p.y - (d.hipY + 0.41), 0.055) * f;
+      h -= 0.006 * Math.exp(-(p.x * p.x) / (0.011 * 0.011)) * smoothstep(d.hipY - 0.1, d.hipY - 0.06, p.y) * (1 - smoothstep(d.hipY, d.hipY + 0.045, p.y)) * f;
+      // dimples above the seat
+      h -= 0.002 * g(ax - 0.035, 0.012, p.y - (d.hipY + 0.07), 0.012) * f;
+    }
+    p.x += (p.x / r) * h;
+    p.z += (p.z / r) * h;
+  };
+}
+
+/** Toe layout, life-size, left foot: [offset outwards from the foot axis, z where it leaves the foot, length, radius]. */
+const TOES: [number, number, number, number][] = [
+  [-0.0295, 0.15, 0.05, 0.0125],
+  [-0.008, 0.151, 0.046, 0.0088],
+  [0.0098, 0.147, 0.042, 0.0084],
+  [0.0265, 0.141, 0.037, 0.008],
+  [0.0415, 0.133, 0.031, 0.0074],
+];
+
+/** Where the toes leave the foot, at a given offset outwards from the foot axis. */
+function toeLine(u: number): number {
+  return 0.151 - 0.018 * smoothstep(-0.008, 0.0415, u) * smoothstep(-0.008, 0.0415, u);
+}
+
+/** Reshapes the foot tube for bare skin: a blunt front for the toes to grow from, a flatter forefoot and a slim ankle. */
+function bareFoot(c: Ctx, sgn: number): (p: Vector3) => void {
+  const d = c.d;
+  const ft = d.footLen / 0.272;
+  const cx = d.hipX * sgn;
+  const ankleR = 0.031 * Math.pow(c.rig.params.legs * 1.07, 0.7);
+  return (p: Vector3) => {
+    const z = p.z / ft;
+    const u = ((p.x - cx) * sgn) / ft;
+    // forefoot thins towards the toes
+    p.y *= 1 - 0.36 * smoothstep(0.09, 0.15, z);
+    // blunt, slanted front
+    const a = toeLine(u) - 0.012;
+    if (z > a) p.z = (a + 0.014 * Math.tanh((z - a) / 0.014)) * ft;
+    // the top of the foot tucks inside the shin, so the two meet in a clean line
+    const k = smoothstep(0.034, 0.068, p.y) * (1 - smoothstep(0.0, 0.04, z));
+    if (k > 0) {
+      const dx = p.x - cx;
+      const r = Math.hypot(dx, p.z);
+      const lim = ankleR - 0.007 + (1 - k) * 0.05;
+      if (r > lim) {
+        p.x = cx + (dx * lim) / r;
+        p.z *= lim / r;
+      }
+    }
+    if (p.y < 0) p.y = 0;
+  };
+}
+
+/**
+ * The shin above a bare foot: it runs straight down into the foot instead of
+ * closing off at the ankle, and gets the bony bumps either side.
+ */
+function ankle(c: Ctx, sgn: number): (p: Vector3) => void {
+  const d = c.d;
+  const cx = d.hipX * sgn;
+  const l7 = Math.pow(c.rig.params.legs * 1.07, 0.7);
+  return (p: Vector3) => {
+    if (p.y > d.ankleY + 0.05) return;
+    const dx0 = p.x - cx;
+    const r = Math.hypot(dx0, p.z);
+    if (p.y < d.ankleY && r > 1e-5) {
+      const ca = dx0 / r;
+      const sa = p.z / r;
+      const R = 1 / Math.hypot(ca / (0.035 * l7), sa / (0.038 * l7));
+      if (r < R) {
+        p.x = cx + ca * R;
+        p.z = sa * R;
+      }
+    }
+    const dx = (p.x - cx) * sgn;
+    const outer = Math.exp(-((p.y - d.ankleY + 0.008) ** 2) / (0.013 * 0.013) - ((p.z + 0.006) ** 2) / (0.014 * 0.014)) * smoothstep(0.012, 0.03, dx);
+    const inner = Math.exp(-((p.y - d.ankleY - 0.002) ** 2) / (0.013 * 0.013) - (p.z * p.z) / (0.014 * 0.014)) * smoothstep(0.012, 0.03, -dx);
+    p.x += sgn * (0.0055 * outer - 0.005 * inner);
+  };
+}
+
+/** Five toes, weighted to the foot and toe bones like the foot under them. */
+function toes(c: Ctx, channel: string, side: 'L' | 'R', sgn: number): void {
+  const d = c.d;
+  const ft = d.footLen / 0.272;
+  const foot = c.tube('foot', side);
+  const cx = d.hipX * sgn;
+  const skin: Skin = new Float32Array(BONE_COUNT);
+  TOES.forEach(([u, z0, len, r0], i) => {
+    const r = r0 * ft;
+    const st: [number, number, number][] = []; // distance along the toe, radius, centre height
+    const add = (q: number, k: number, y: number) => st.push([q * len * ft, r * k, r * y]);
+    add(-0.5, 1.12, 1.5);
+    add(-0.1, 1.1, 1.36);
+    add(0.25, 0.92, 1.12);
+    add(0.5, i ? 1.0 : 0.96, i ? 1.12 : 1.0);
+    add(0.72, i ? 0.98 : 1.06, 0.93);
+    const tc = 1 - r0 / len;
+    add(tc, 0.96, 0.9);
+    for (const k of [0.45, 0.75, 0.93]) st.push([(tc * len + r0 * 0.96 * k) * ft, r * 0.96 * Math.sqrt(1 - k * k), r * 0.9]);
+    // toes splay a little outwards from the foot axis
+    const pts = st.map(([q, , y]) => new Vector3(cx + sgn * (u * ft + q * u * 0.16), y, z0 * ft + q));
+    const n = st.length;
+    const at = (f: number) => Math.min(n - 1, Math.max(0, Math.round(f * (n - 1))));
+    sweep(c.m(channel), pts, (f) => [st[at(f)][1] * 0.9, st[at(f)][1] * 1.14], (p) => foot.skin(clamp(foot.tOf(p.z), 0, 1), skin), { caps: true, cols: Math.max(6, Math.round(8 * c.detail)), up: new Vector3(0, 1, 0) });
+  });
 }

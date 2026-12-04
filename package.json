@@ -37,7 +37,6 @@
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
-    "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^5.1.2"
   },
   "type": "module",
