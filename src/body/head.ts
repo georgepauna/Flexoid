@@ -429,14 +429,21 @@ export function faceTextures(g: HeadGrid, colors: FaceColors, face: FaceOptions)
       const ax = Math.abs(x);
 
       // ---- skin: uneven, warmer where blood is close ----
-      const sa = bil(SA);
+      // arc position round the head; the back seam is where it wraps, so extend it there instead of blending across
+      const wrap = j1 === 0;
+      const sa0 = wrap ? SA[a] + fj * (SA[a] - SA[a - 1]) : lerp(SA[a], SA[b], fj);
+      const sa1 = wrap ? SA[c2] + fj * (SA[c2] - SA[c2 - 1]) : lerp(SA[c2], SA[d2], fj);
+      const sa = lerp(sa0, sa1, fi);
+      // metres per texel: fine detail fades where the texture is stretched (back of the head)
+      const span = Math.abs(wrap ? SA[a] - SA[a - 1] : SA[b] - SA[a]) * (cols / S);
+      const fine = 1 - ss(0.3, 0.85, span * 620);
       const mott = vnoise(sa * 60, y * 60, 1) * 0.6 + vnoise(sa * 170, y * 170, 2) * 0.4;
       const tone = 0.93 + 0.07 * mott;
       let r = skin.r * (tone + 0.02);
       let gC = skin.g * (tone - 0.03 * (1 - mott));
       let bC = skin.b * (tone - 0.045 * (1 - mott));
       const po = pores(sa * 620, y * 620);
-      let h = 0.5 + 0.04 * (po - 0.6);
+      let h = 0.5 + 0.04 * fine * (po - 0.6);
       if (fw > 0.01) {
         const g2 = (dx: number, sx: number, dy: number, sy: number) => Math.exp(-(dx * dx) / (sx * sx) - (dy * dy) / (sy * sy));
         const blush = fw * (0.5 * g2(ax - 0.043, 0.02, y - 0.1, 0.02) + 0.42 * g2(x, 0.012, y - 0.088, 0.012) + 0.2 * g2(x, 0.02, y - 0.02, 0.014));
