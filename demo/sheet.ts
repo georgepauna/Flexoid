@@ -30,6 +30,8 @@ interface Cell {
   seat?: boolean;
   /** The face shapes, each 0..1. */
   face?: { mouth?: number; eyes?: number };
+  /** Aim at the face wherever the pose has put the head, from this many head heights away, instead of `y` and `dist`. */
+  head?: number;
   /** What a game puts round its people (props.ts), to see what the ink pass makes of it; 'marked' is the same with the wall marked `noInk`. */
   clutter?: boolean | 'marked';
   /** Hold the paint against the light (PaintHold), to see what it does under a hard sun; the sheet's own `paint` is for every cell that does not say. */
@@ -149,10 +151,17 @@ for (const [i, cell] of spec.cells.entries()) {
   const cam = new THREE.PerspectiveCamera(30, spec.w / spec.h, 0.05, 50);
   const yaw = ((cell.yaw ?? 20) * Math.PI) / 180;
   const pitch = ((cell.pitch ?? 8) * Math.PI) / 180;
-  const dist = (cell.dist ?? 2.4) * h;
-  const ty = (cell.y ?? 0.52) * h;
-  const tx = ((cell as any).x ?? 0) * h;
-  const tz = ((cell as any).z ?? 0) * h;
+  let dist = (cell.dist ?? 2.4) * h;
+  let ty = (cell.y ?? 0.52) * h;
+  let tx = ((cell as any).x ?? 0) * h;
+  let tz = ((cell as any).z ?? 0) * h;
+  if (cell.head) {
+    const hh = f.rig.dims.hh * f.rig.K;
+    const bone = (cell.glb ? (window as any).__gltf.scene : f.object).getObjectByName('Head') as THREE.Object3D;
+    bone.updateWorldMatrix(true, false);
+    const at = bone.localToWorld(new THREE.Vector3(0, 0.36 * hh, 0.1 * hh));
+    [tx, ty, tz, dist] = [at.x, at.y, at.z, cell.head * hh];
+  }
   cam.position.set(tx + Math.sin(yaw) * Math.cos(pitch) * dist, ty + Math.sin(pitch) * dist, tz + Math.cos(yaw) * Math.cos(pitch) * dist);
   cam.lookAt(tx, ty, tz);
   const cx = (i % spec.cols) * spec.w;

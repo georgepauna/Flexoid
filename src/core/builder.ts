@@ -316,7 +316,7 @@ export function loft(sink: Sink, tube: Tube, o: LoftOpts = {}): void {
         _p.addScaledVector(_hint, d);
       } else {
         const ring = tube.ring(t);
-        Tube.ringPoint(ring, tube.u, tube.v, theta, _p);
+        tube.point(ring, theta, _p);
         _hint.copy(_p).sub(ring.c);
       }
       if (o.warp) o.warp(_p, k, theta, t);

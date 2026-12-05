@@ -5,7 +5,7 @@ import { Cover, Ctx } from '../parts/types';
 import { BONE_COUNT, BONE_INDEX, BoneName, FINGERS, FingerName, Skin } from '../core/bones';
 import { smoothstep } from '../core/math';
 import { TubeName } from '../core/rig';
-import type { Tube } from '../core/tube';
+import { makeRing, Tube } from '../core/tube';
 import { buildHeadGrid, drawEar, drawHead, HeadGrid } from './head';
 import { shoulderSkin, shoulderBlend, SINK } from './shoulder';
 
@@ -335,7 +335,11 @@ function anatomy(c: Ctx): (p: Vector3, k: number, theta: number, t: number) => v
   const g = (x: number, sx: number, y: number, sy: number) => Math.exp(-(x * x) / (sx * sx) - (y * y) / (sy * sy));
   const sh = P.shoulders;
   const lean = 1 - 0.7 * P.belly;
-  const soft = 1 - 0.6 * P.bust;
+  // chest plates and a six-pack are not drawn on a body with a bust
+  const bust = c.rig.bust;
+  const soft = 1 - smoothstep(0, 0.25, P.bust);
+  const wallAt = new Vector3();
+  const wallRing = makeRing();
   const pecY = d.hipY + 0.405;
   // the chest runs onto the arm: an arc tangent to both, instead of a seam
   const torso = c.t.torso;
@@ -359,7 +363,7 @@ function anatomy(c: Ctx): (p: Vector3, k: number, theta: number, t: number) => v
       }
     }
   };
-  return (p: Vector3, _k: number, theta: number, t: number) => {
+  const muscle = (p: Vector3, theta: number, t: number): void => {
     shoulder(p, theta, t);
     if (p.y > d.shoulderY + 0.07 || p.y < d.hipY - 0.1) return;
     const r = Math.hypot(p.x, p.z);
@@ -380,12 +384,12 @@ function anatomy(c: Ctx): (p: Vector3, k: number, theta: number, t: number) => v
       // their outer edge is thick where it runs up into the arm: the front wall of the armpit
       // (kept low enough to stay under the edge of a vest's armhole)
       const wall = g(ax - (d.shX - 0.05), 0.03, p.y - (d.shoulderY - 0.045), 0.05) * smoothstep(0.01, 0.05, p.z);
-      h += soft * (0.0075 * slab * f * (1 - 0.55 * wall) + 0.0042 * wall);
+      h += soft * 0.0075 * slab * f * (1 - 0.55 * wall) + Math.max(soft, 0.5) * 0.0042 * wall;
       // the ribs stand back from them
       h -= 0.006 * soft * lean * (1 - smoothstep(yLow - 0.008, yLow + 0.004, p.y)) * smoothstep(yLow - 0.075, yLow - 0.012, p.y) * f;
       h -= 0.006 * soft * Math.exp(-(p.x * p.x) / (0.009 * 0.009)) * smoothstep(d.chestY + 0.01, d.chestY + 0.05, p.y) * (1 - smoothstep(d.shoulderY - 0.03, d.shoulderY + 0.02, p.y)) * f;
       // stomach
-      h -= 0.004 * lean * Math.exp(-(p.x * p.x) / (0.007 * 0.007)) * smoothstep(d.hipY + 0.13, d.hipY + 0.17, p.y) * (1 - smoothstep(d.chestY, d.chestY + 0.04, p.y)) * f;
+      h -= 0.004 * lean * (0.55 + 0.45 * soft) * Math.exp(-(p.x * p.x) / (0.007 * 0.007)) * smoothstep(d.hipY + 0.13, d.hipY + 0.17, p.y) * (1 - smoothstep(d.chestY, d.chestY + 0.04, p.y)) * f;
       // a drawn six-pack: three grooves across, one down each side
       const abs = lean * soft * f;
       for (const gy of [0.185, 0.235, 0.285]) h -= 0.0032 * abs * Math.exp(-Math.pow((p.y - d.hipY - gy) / 0.006, 2)) * (1 - smoothstep(0.045, 0.07, ax));
@@ -403,6 +407,14 @@ function anatomy(c: Ctx): (p: Vector3, k: number, theta: number, t: number) => v
     p.x += (p.x / r) * h;
     p.z += (p.z / r) * h;
   };
+  if (!bust) return (p, _k, theta, t) => muscle(p, theta, t);
+  // the drawing goes on the chest wall, and the bust on that: bare, with the hollow between that cloth would span
+  return (p, _k, theta, t) => {
+    Tube.ringPoint(torso.ring(t, wallRing), torso.u, torso.v, theta, wallAt);
+    p.copy(wallAt);
+    muscle(p, theta, t);
+    bust.lift(p, true, wallAt);
+  };
 }
 
 const lobe = (dot: number, w: number) => Math.exp((-2 * (1 - dot)) / (w * w));
@@ -419,6 +431,8 @@ function armAnatomy(c: Ctx, sgn: number): (p: Vector3) => void {
   const E = d.elbowX - d.shX;
   const W = d.wristX - d.shX;
   const F = W - E;
+  // drawn fainter on a body with a bust, as its chest is
+  const strength = 1.4 * (1 - 0.35 * smoothstep(0, 0.25, c.rig.params.bust));
   return (p) => {
     const xa = sgn * p.x - d.shX;
     if (xa < 0 || xa > W + 0.01) return;
@@ -446,7 +460,7 @@ function armAnatomy(c: Ctx, sgn: number): (p: Vector3) => void {
     h -= 0.0024 * run(xa, E + 0.03, W - 0.04, 0.03) * lobe(up * 0.95 - fr * 0.31, 0.19);
     h -= 0.0024 * run(xa, E + 0.06, W - 0.015, 0.03) * lobe(-up, 0.19);
     h += 0.003 * bump(xa, W - 0.014, 0.01) * lobe(up * 0.7 - fr * 0.7, 0.4);
-    h *= 1.4;
+    h *= strength;
     p.y += up * h;
     p.z += fr * h;
   };

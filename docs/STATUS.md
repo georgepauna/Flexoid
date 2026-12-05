@@ -4,7 +4,7 @@ A map of what exists, what is known to be weak, and what has not been built. Wri
 
 ## What exists
 
-- **Body**: 22 sliders (build, proportions, posture, face shape), continuous skin from torso to limbs, jointed fingers and toes, surface anatomy on bare skin, a sculpted head with a painted face (mouth, brows, eyes, stubble, lines) and painted eyes.
+- **Body**: 22 sliders (build, proportions, posture, face shape), continuous skin from torso to limbs, jointed fingers and toes, surface anatomy on bare skin (chest plates, a six-pack and drawn arm muscle on a flat chest; on a body with a bust two rounded forms, a plain stomach and fainter arms), a sculpted head with a painted face (mouth, brows, eyes, stubble, lines) and painted eyes.
 - **People**: `age` (child, adult, elder), `build` (slight, average, athletic, heavy, heroic) and `frame` (masculine, feminine) on a config set where the sliders, the face lines and an elder's hair colour start (`src/person.ts`); explicit values win, and a config without them builds what it always did. An elder's bent back is the `stoop` slider: posture, applied by the solver to every clip but the T-pose.
 - **Parts**: 271 in 19 slots – hair 12, facial hair 5, hats 34, glasses 12, masks 12, tops 32, bottoms 20, boots 19, gloves 13, capes 6, neckwear 15, shoulders 8, back 20, belts 9, hip 17, harnesses 12, arm gear 12, leg gear 9, mends 4. Four worlds (`historic`, `modern`, `scifi`, `wasteland`); parts without a theme go anywhere, and everyday things are filed under every world they turn up in (`ALSO` in `themes.ts`).
 - **Wear**: four levels on every part; tearing on tops, bottoms and capes.
@@ -20,7 +20,7 @@ A map of what exists, what is known to be weak, and what has not been built. Wri
 - **Look**: inked textures per material at four wear levels, painted shading and contact shadows in vertex colours, `InkRenderer` outlines. Over a whole game scene the outlines leave out what is see-through (blob shadows, decals, beams, glass) and what is no mesh (sprites, particles, lines) by themselves, follow the cut of an `alphaTest` card, and take `userData.noInk` on a level's root for everything in it (`inkRole`, `inkRoles`). For a game that lights with a hard sun and a filmic tone mapping, `PaintHold` pulls the light on a figure's materials towards the level the paint was made for, cuts the highlight of what is matte and makes up for ACES, at run time and only on what it is given (`src/paint.ts`).
 - **Export**: GLB/glTF with skeleton, grip points, skins, materials, textures and chosen clips, each clip with its `CLIP_INFO` entry as extras, and the face shapes on request; works in Node.
 - **Workshop**: the customizer in `demo/`.
-- **Tests**: 129, all passing at the last full run.
+- **Tests**: 130, all passing at the last full run.
 
 ## Known weak spots
 
@@ -29,6 +29,8 @@ None of these break a build; they are things a close look will find.
 ### Body and shared code
 
 - A small lump of skin at the nape shows in back views of some bodies.
+- The bust is one shape under every garment: a breastplate, a hard suit and a quilted parka show the same two forms as a tee. Clips do not know the body's girth, so a guard arm can touch a full bust, as it can a large belly.
+- Where a sleeve meets the body in front of the armpit, the painted contact shadow leaves a dark smudge on some tops (tee, shirt, hoodie), on every body.
 - `skirt()` lets wide trousers poke through in `Idle` unless the garment passes `clear`, and its thigh clamp fades out near the hip.
 - `topLayer()` does not know about the extra thickness of layered tops; gear over a jacket-over-shirt can touch it.
 - Trouser `buckle()` pokes through tops on large bellies.

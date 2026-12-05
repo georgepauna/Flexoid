@@ -653,6 +653,53 @@ describe('people', () => {
     }
   });
 
+  it('gives a body with a bust two rounded forms on the chest, which clothes lie over', () => {
+    const she = new Flexoid({ frame: 'feminine', body: { bust: 0.6 } });
+    const flat = new Flexoid({ frame: 'feminine', body: { bust: 0 } });
+    const dressed = new Flexoid({ frame: 'feminine', body: { bust: 0.6 }, parts: { top: 'tee' } });
+    const { bust, tubes, K } = she.rig;
+    if (!bust) throw new Error('no bust');
+    // a flat chest has none, and its torso is the rings alone
+    expect(flat.rig.bust).toBeNull();
+    expect(flat.rig.tubes.torso.relief).toBeUndefined();
+    // fullest at the two apexes, the same on both sides, bare or dressed
+    for (const side of [1, -1]) for (const bare of [false, true]) expect(bust.height(side * bust.apexX, bust.apexY, bare)).toBeCloseTo(bust.depth, 3);
+    expect(bust.depth).toBeGreaterThan(0.03);
+    expect(bust.apexY).toBeLessThan(tubes.torso.sOf(tubes.torso.m('chest')));
+    // between them bare skin is back on the breastbone, and cloth is held up most of the way across
+    expect(bust.height(0, bust.apexY, true)).toBe(0);
+    expect(bust.height(0, bust.apexY) / bust.depth).toBeGreaterThan(0.5);
+    expect(bust.height(0, bust.apexY) / bust.depth).toBeLessThan(0.85);
+    // under them the skin ends in a fold, and cloth hangs on a little way
+    expect(bust.height(bust.apexX, bust.foldY - 0.001, true)).toBe(0);
+    expect(bust.height(bust.apexX, bust.foldY - 0.001)).toBeGreaterThan(0.2 * bust.depth);
+    expect(bust.height(bust.apexX, bust.foldY - 0.04)).toBe(0);
+    // nothing of it reaches the collarbones, the sides or the back
+    const p = new Vector3();
+    for (const [x, y, z] of [[bust.apexX, tubes.torso.sOf(tubes.torso.m('collar')), 0.1], [0.19, bust.apexY, 0.02], [bust.apexX, bust.apexY, -0.1]]) {
+      bust.lift(p.set(x, y, z));
+      expect(p.toArray()).toEqual([x, y, z]);
+    }
+    // it is on the torso's own surface: the skin, and what is worn over the skin, stand further forward than on a flat chest
+    const front = (f: Flexoid, name: RegExp): number => {
+      let far = -Infinity;
+      f.object.traverse((o) => {
+        if (!(o instanceof SkinnedMesh) || !name.test(o.name)) return;
+        const at = o.geometry.getAttribute('position');
+        for (let i = 0; i < at.count; i++) if (at.getY(i) > bust.foldY * K && at.getY(i) < (bust.apexY + 0.05) * K) far = Math.max(far, at.getZ(i) / K);
+      });
+      return far;
+    };
+    expect(front(she, /^body_skin/) - front(flat, /^body_skin/)).toBeGreaterThan(0.3 * bust.depth);
+    expect(front(dressed, /^top_main/)).toBeGreaterThan(front(she, /^body_skin/));
+    expect(front(dressed, /^top_main/) - front(she, /^body_skin/)).toBeLessThan(0.03);
+    // a fuller bust stands further off the chest and sits lower
+    const full = new Flexoid({ frame: 'feminine', body: { bust: 1 } });
+    expect(full.rig.bust!.depth).toBeGreaterThan(bust.depth * 1.3);
+    expect(full.rig.bust!.apexY).toBeLessThan(bust.apexY);
+    for (const f of [she, flat, dressed, full]) f.dispose();
+  });
+
   it('builds every kind of person, dressed', () => {
     const parts = { hair: 'short', top: 'coverall', bottom: 'coverall', boots: 'workboots', harness: 'apron', belt: 'toolbelt', hat: 'flatcap' };
     for (const age of AGES) {

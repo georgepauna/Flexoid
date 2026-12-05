@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import { BONE_NAMES, BoneName, FINGERS, FingerName, PHALANGES, Skin, skinRamp } from './bones';
 import { BodyParams, resolveBody } from './params';
 import { Tube, TubeKeyDef } from './tube';
+import { Bust, makeBust } from './bust';
 import { lerp, smoothstep } from './math';
 import { BONE_INDEX } from './bones';
 
@@ -42,6 +43,8 @@ export interface Rig {
   /** Rest joint positions in reference space (model space, not parent-relative). */
   joints: Record<BoneName, Vector3>;
   tubes: Record<TubeName, Tube>;
+  /** The shape of the bust on the torso, where there is one. */
+  bust: Bust | null;
   /** Left-hand finger layout in reference space (mirror x for the right hand). */
   fingers: Record<FingerName, FingerLayout>;
 }
@@ -196,8 +199,8 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
       k(hipY + 0.075, [0, hipY + 0.075, 0], sym(0.158 * mix(hi, wa, 0.45), 0.1 * mix(1, wa, 0.5) + 0.06 * belly, 0.104 * mix(1, wa, 0.4)), 2.3),
       k(spineY, [0, spineY, 0], sym(0.142 * wa, 0.092 * wa + 0.075 * belly, 0.08 * Math.pow(wa, 0.7)), 2.25),
       k(chestY - 0.02, [0, chestY - 0.02, 0], sym(0.15 * wc, 0.102 * wc + 0.04 * belly, 0.096 * Math.pow(ch, 0.5)), 2.35),
-      k(hipY + 0.39, [0, hipY + 0.39, 0], sym(0.166 * ch * mix(1, sh, 0.4), 0.116 * ch + 0.008 + 0.04 * bust, 0.106 * Math.pow(ch, 0.7)), 2.85),
-      k(shoulderY + 0.002, [0, shoulderY + 0.002, 0], sym(0.168 * sh * mix(1, ch, 0.3), 0.104 * Math.pow(ch, 0.5) + 0.012 * bust, 0.096), 2.8),
+      k(hipY + 0.39, [0, hipY + 0.39, 0], sym(0.166 * ch * mix(1, sh, 0.4), 0.116 * ch + 0.008, 0.106 * Math.pow(ch, 0.7)), 2.85),
+      k(shoulderY + 0.002, [0, shoulderY + 0.002, 0], sym(0.168 * sh * mix(1, ch, 0.3), 0.104 * Math.pow(ch, 0.5), 0.096), 2.8),
       // the shoulder girdle, then the trapezius sloping up to the neck
       k(shoulderY + 0.038, [0, shoulderY + 0.038, 0], sym(0.156 * sh * mix(1, ch, 0.2), 0.075 * Math.pow(ch, 0.4), 0.082), 2.2),
       k(shoulderY + 0.052, [0, shoulderY + 0.052, -0.002], sym(0.118 * mix(1, sh, 0.8), 0.063, 0.077), 2.1),
@@ -225,6 +228,8 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
       return out;
     },
   );
+  const bustShape = bust > 0 ? makeBust(bust, hipY, 0.166 * ch * mix(1, sh, 0.4)) : null;
+  if (bustShape) torso.relief = (p) => bustShape.lift(p);
 
   // ---- neck ------------------------------------------------------------------
   const neck = new Tube(
@@ -457,5 +462,5 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     footR: footL.mirror('footR'),
   };
 
-  return { params: P, K, dims, joints: J, tubes, fingers };
+  return { params: P, K, dims, joints: J, tubes, fingers, bust: bustShape };
 }

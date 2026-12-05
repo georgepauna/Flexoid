@@ -30,7 +30,8 @@ FlexoidConfig ──► age, build, frame ──► body sliders ──► Rig (
 | `src/core/params.ts` | the body sliders (`BODY_PARAMS`), their ranges and defaults; `resolveBody(sliders, base)` |
 | `src/person.ts` | `age`, `build` and `frame`: the slider values (`personBody`), face lines and hair colour such a person starts from. A config's own `body`, `face` and `colors` are laid over them; with none of the three the base is `DEFAULT_BODY` |
 | `src/core/bones.ts` | the skeleton: 56 bones (humanoid naming, three per finger, four cape bones), skin-weight helpers (`skin`, `skinMix`, `skinRamp`, `skinMirror`, `mirrorBone`) |
-| `src/core/tube.ts` | `Tube`: a stack of super-elliptic rings along an axis; surface lookup and weights |
+| `src/core/tube.ts` | `Tube`: a stack of super-elliptic rings along an axis; surface lookup and weights. A tube can carry a `relief`, a shape laid over its rings that `pos`, `surf`, `point` and every loft follow |
+| `src/core/bust.ts` | `makeBust`: the two forms of the bust, the torso's relief on a body whose `bust` slider is above 0 (`rig.bust`). One height for what cloth lies on, which spans most of the hollow between them and hangs a little way under them, and one for bare skin |
 | `src/core/rig.ts` | `buildRig(params)`: dimensions (`Dims`), joint positions, the eleven tubes with their named landmarks, finger layout |
 | `src/core/builder.ts` | `Sink` (raw vertex streams per channel), `addGrid`, `loft` (a shell over a tube), `sweep` (a section along a path), `addGeometry`, `paintShading`, `MeshBuilder` |
 | `src/core/prims.ts` | `ball`, `lathe`, `box`, `cyl`, `sheet`, and the placement helpers `xf`, `facing` |
