@@ -46,7 +46,10 @@ FlexoidConfig ──► body sliders ──► Rig (joints, tubes, scale K)
 | `src/materials.ts` | one `MeshStandardMaterial` per channel: look per `MatKind`, `weathered` colours |
 | `src/textures.ts` | the small tiling inked texture per material kind, at four wear levels |
 | `src/ink.ts` | `InkRenderer`: the outline pass |
-| `src/anim/*` | pose language, IK solver, clips, baking, cape solver (see `ANIMATION.md`) |
+| `src/anim/*` | pose language, IK solver, clips, baking, cape solver (see `ANIMATION.md`); `fit.ts` carries a clip to another body (`Stance`, `fitClip`) |
+| `src/game/bake.ts` | the game build: pieces in, one welded mesh and its atlas out (`bakeGame`, `GameOptions`) |
+| `src/game/hidden.ts` | which triangles lie under another piece (`findCovered`), which thin pieces lie on a surface (`lyingOn`), lifting layers apart (`settle`) |
+| `src/game/simplify.ts` | `thin`: rows and columns out of every grid until the figure is on budget |
 | `src/Flexoid.ts` | the class users hold: config in, meshes and mixer out |
 | `src/config.ts`, `presets.ts`, `random.ts` | config types and palettes; the 42 presets and their grouping; `randomConfig`, `recolor` |
 | `src/export.ts`, `src/node.ts` | GLB/glTF export; shims that make it work in Node |
@@ -95,6 +98,22 @@ The body is drawn from these tubes, and **clothes are drawn as shells offset fro
 
 Changing a colour does none of this: `setPartColor` and `setColor` only set material colours (and repaint the face texture for skin tone).
 
+## The game build (`{ game: true }`)
+
+The same steps as above, at detail 0.5, but `commit` collects the pieces instead of placing meshes, and `bakeGame` makes one mesh of them:
+
+1. **What goes.** The ink channel, and line work: grids narrower than 6 mm that lie on another surface (`lyingOn`). `lines: true` keeps the second kind.
+2. **What is hidden** (`findCovered`). A ray along the normal of every vertex, and of a few points inside every triangle, looks 3 cm out for another piece. A triangle is hidden when all of them find one and no bare point is near; the margin grows with how differently the two pieces are skinned, so what could slide into view stays. Loose cloth (`Sink.loose`: skirts, anything on the cape bones) hides nothing.
+3. **Thinning** (`thin`). Every `addGrid` records its grid in `Sink.grids`; rows and columns are taken out one at a time, cheapest first, until the triangle count is on budget. The cost of a row is how far the surface moves without it, in the rest pose and with the bones bent (so elbows and knees keep their rings), times a factor for the head and eyes. Quads are present, hidden (drawn or not, whichever is cheaper) or gone (torn away), and closing a hole costs extra.
+4. **Layers** (`settle`). Coarse polygons of one piece cut through coarse polygons of the piece under it. Each piece is lifted along its normals until it clears what lay under it in the full build, in order from the skin out, by at most 2.4 cm. The order comes from step 2, which counts for every pair of pieces how often one was found over the other, looking out from the lower one and in from the upper one (a stripe narrower than the cloth's grid has none of the cloth's vertices under it). Two pieces found over each other in turns (tufts of a beard) have no order and are left alone, and where the order runs in a ring (the trouser leg over the boot's trim, the trim over the cuff, the cuff over the leg) the weakest link is left out.
+5. **Shade and facing** (`spread`). A vertex that stays takes the median painted shade and the mean normal of the rows it now stands for, seen parts only.
+6. **Atlas.** Up to six inked tiles get a band across the atlas (its U wraps, so a tile still repeats along one direction; triangles are sorted into the band by their lowest tile line); the rest become their mean grey in the vertex colours. The face gets a square of 0.31 of the side, the eyes one of 1/16.
+7. **Weld.** One opaque mesh, `game_opaque`: colour = painted shade × material colour (× the tile's grey, × a darkening for metal) as 16-bit vertex colours, weights as bytes; glass goes into `game_glass` with its opacity in the vertex alpha.
+
+`bones: 'few'` re-hangs vertices in the weld (`FEWER`); the skeleton object keeps its 56 bones so clips and code that name bones still work, and the exporter leaves the unused ones out.
+
+Nothing in the default build runs through this code: a config without `game` builds exactly what it did before (every preset's meshes and clips were hashed before and after when this was added).
+
 ## Surfaces, materials and the look
 
 - Geometry carries `position`, `normal`, `uv`, `color`, `skinIndex`, `skinWeight`. UVs are in units of 0.25 m so the shared textures tile at a real-world scale.
@@ -110,6 +129,14 @@ Arms and legs are separate tubes from the torso. On bare skin, `body.ts` joins t
 ## Export
 
 `exportGLB` / `exportGLTF` put the character in its rest pose at the origin, take the clips asked for (`animations: ClipName[] | 'all' | 'none'`, plus `extraClips` of your own), add tangents to normal-mapped meshes, run three's `GLTFExporter` and put the live pose back. The file has one skeleton, one skinned mesh per channel with humanoid bone names, and the textures embedded. In Node, `src/node.ts` supplies `FileReader`, a canvas stand-in and a PNG encoder; import it before exporting.
+
+With `merge`, `quantize` or `bones: 'used'`, `prepare` (in `export.ts`) makes the meshes the file is to have, for the time of the export, and leaves the character alone:
+
+- **merge** groups meshes whose materials differ in colour only (`sameLook`) and writes each group as one mesh, the colour of every piece multiplied into its vertex colours (16 bits a channel).
+- **quantize** stores positions as 16-bit fractions of one box round the whole figure and folds the box into the inverse bind matrices, because a skinned mesh's own node transform is ignored by engines; normals and weights become 16-bit, joints bytes. Weights are 16-bit and not 8 because a hem a metre from its bones moves more than a millimetre for one part in 255.
+- **bones: 'used'** drops finger bones nothing is weighted to, and their tracks. Cape bones always stay, so every file made the same way has the same bones; their tracks go when no cape is worn, except from a clips-only file.
+
+`faceResolution` and `faceNormalMap` swap the face textures for the time of the export. Every file carries the body's stance in the Root node's extras; `exportClips` writes the skeleton and clips alone, and `fitClip` (`src/anim/fit.ts`) uses the two stances to move the hips track and solve the legs again with the pose solver's own formulas (`Solver.solve`): change one and change the other.
 
 ## Design rules that keep it working
 

@@ -427,6 +427,7 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   const bloom = o.bloom ?? 0;
   const sink = c.m(channel);
   const i0 = sink.idx.length;
+  const first = sink.count;
   sheet(
     sink,
     total,
@@ -494,6 +495,7 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   );
   // hanging cloth is not cut by the tears of what it hangs over
   c.tears.exempt(sink, i0, sink.idx.length);
+  sink.loose.push(first, sink.count);
 }
 
 /**

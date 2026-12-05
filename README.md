@@ -61,6 +61,7 @@ hero.update(deltaSeconds);
   `randomConfig(seed)` makes more.
 - **Animations** – 117 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, tool work, melee from guard to knockdown and back up, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Capes swing with the motion; fingers relax, point and make fists.
 - **Export** – `.glb` with meshes, skeleton, textures, tangents and the animation clips you pick (all of them by default).
+- **A build for games** – the same character as one mesh with one texture at a triangle budget (8,000 by default), what clothes cover left out, and clips that can be shared between bodies: see [For games](#for-games-one-mesh-one-texture).
 
 ## Try it
 
@@ -231,6 +232,96 @@ const glb = await exportGLB(new Flexoid({ parts: { top: 'hoodie' } }));
 
 The file contains the T-pose mesh, the skeleton, the clips as named animations, and the textures. A fully geared character is 4–7 MB of mesh and textures (60k–120k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all 117 clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
 
+## For games: one mesh, one texture
+
+A full character is dozens of meshes and tens of thousands of triangles, which is right for a close-up and too much for a dozen people on a phone. Ask for the game build and the same config comes out as one skinned mesh with one texture:
+
+```ts
+const person = new Flexoid(config, { game: true });                                   // 8,000 triangles, 1024 px atlas
+const far = new Flexoid(config, { game: { triangles: 5000, atlas: 512, bones: 'few' } });
+scene.add(person.object);                                                              // plays the same clips
+```
+
+What it does: builds the character at half detail; leaves out every triangle that lies under another piece (skin under clothes, a shirt under a jacket; loose cloth such as skirts and cloaks hides nothing, since it swings away); thins the rest row by row to the budget, giving up triangles where bones bend the least; lifts each layer clear of the coarser one under it; and packs the inked tiles, the face and the eyes into one atlas. Colours and the painted shading go into the vertex colours. The result is one mesh, `game_opaque`, and a second, `game_glass`, only when something transparent is worn (a visor, a helmet bubble).
+
+| Option | Default | |
+|---|---|---|
+| `triangles` | 8000 | the budget for the whole figure; 5,000 still reads well at game distance |
+| `atlas` | 1024 | side of the texture in pixels; 512 for small screens |
+| `bones` | `'all'` | `'few'` hangs ring and little fingers on the middle finger's bones and fingertips on the joint before: 38 bones to export instead of 56 |
+| `detail` | 0.5 | the detail the character is built at before thinning |
+| `lines` | `false` | `true` keeps drawn lines (seams, a plaid, stitches) as geometry |
+
+Everything else is as before: the same config builds the same character every time, the bones keep their names, `setPart`, `setColor`, `setBody` and the four wear levels all work (each change rebuilds, about 0.7 s). Measured at detail 0.6 for the full build, files without clips:
+
+| | full: meshes | triangles | .glb | game: meshes | triangles | .glb | quantized |
+|---|---|---|---|---|---|---|---|
+| Astronaut | 42 | 32,705 | 2,964 KB | 2 | 7,990 | 530 KB | 472 KB |
+| Salvager | 54 | 45,897 | 3,863 KB | 2 | 7,992 | 581 KB | 518 KB |
+| Farmhand | 40 | 54,096 | 4,648 KB | 1 | 7,998 | 589 KB | 528 KB |
+| Woodsman | 48 | 46,392 | 4,189 KB | 1 | 7,979 | 522 KB | 470 KB |
+
+At 5,000 triangles the same four are 360–425 KB quantized. Twenty clips add about 0.8 MB to a file (0.5 MB with `bones: 'few'`), unless they are shared (below). `npx tsx scripts/dev/game-report.ts` prints this table for any presets.
+
+What the game build gives up: drawn lines and anything finer than its triangles; the ink line between two pieces of clothing when `InkRenderer` draws it (it is one mesh now; silhouette and crease lines stay); metal's shine, a lamp's glow and the face's normal map (one matte material, colour only); and at low budgets the holes of torn cloth can close and a contact shadow becomes a flat tone.
+
+### Smaller files
+
+`exportGLB(character, options)` writes any build, full or game, and can make the file smaller:
+
+| Option | |
+|---|---|
+| `quantize: true` | positions, normals and skin weights as 16-bit integers, joints as bytes: about two thirds of the geometry, nothing to see. The file then requires `KHR_mesh_quantization` (three.js, Babylon, Godot, Unity glTFast and Blender read it). |
+| `merge: true` | full build only: one mesh per material instead of one per colour channel, the colours moved into the vertices; 40–55 meshes become 12–14. Channels can no longer be recoloured one by one in what loads the file. |
+| `faceResolution: 256` | full build only: the painted face scaled down (it is 1024 px, and with its normal map between 1 and 1.6 MB of a file) |
+| `faceNormalMap: false` | full build only: no normal map on the face |
+| `bones: 'used'` | leaves out finger bones nothing hangs on (the default for a game build with `bones: 'few'`) |
+
+A full Salvager goes from 3.9 MB to 2.0 MB with the first four. From the command line:
+
+```bash
+npm run export -- Knight --game
+```
+
+```bash
+npm run export -- Knight --triangles 5000 --atlas 512 --few-bones --quantize --clips Idle,Walk,Run
+```
+
+```bash
+npm run export -- Knight --merge --quantize --face 256 --no-face-normal
+```
+
+Served gzipped, these files are about half their size again.
+
+### One set of clips for everybody
+
+Clips are baked per skeleton, and the skeleton follows the body sliders. To keep the clips out of every person's file, export them once and fit them to each body when it loads:
+
+```ts
+import { exportClips, exportGLB, fitClip, Flexoid } from 'flexoid';
+
+// once, when the assets are made
+const ref = new Flexoid({}, { game: { bones: 'few' } });
+const clipsFile = await exportClips(ref, { animations: ['Idle', 'Walk', 'Run', 'Sit'] });   // skeleton and clips, no mesh
+const personFile = await exportGLB(new Flexoid(config, { game: { bones: 'few' } }), { animations: 'none', quantize: true });
+
+// in the game, with three's GLTFLoader
+const clips = await loader.loadAsync('clips.glb');
+const person = await loader.loadAsync('person.glb');
+const from = clips.scene.getObjectByName('Root').userData.flexoid;      // the stance each file carries
+const to = person.scene.getObjectByName('Root').userData.flexoid;
+const mixer = new THREE.AnimationMixer(person.scene);
+mixer.clipAction(fitClip(clips.animations[1], from, to)).play();
+```
+
+```bash
+npm run export -- Knight clips.glb --clips-only --few-bones --groups Basics,Move
+```
+
+Bodies whose `stance.skeleton` is the same share clips as they are; `fitClip` hands the clip back untouched. For any other body it moves the hips track to the new leg length and solves both legs again from where the feet were put down, so feet land on the floor as they do in a clip baked for that body (within 3 mm on every body tried, where the clip as it is leaves them centimetres off, twenty and more on a much shorter or taller body). Height and head size alone change nothing else: those bodies are exact. What is left is in the arms: a hand sent to a spot on the body (on the hips, to the mouth) misses by 1 to 5 cm when shoulders or arm length differ from the body the clips were baked on, more at the ends of the sliders. Characters that need that exact keep their own clips.
+
+Export every person the same way (all with `bones: 'few'`, or none) so the files have the same bones as the clips.
+
 ## Make your own parts
 
 A part is a function that draws into named colour channels. The body is described by "tubes" (torso, head, arms, hands, legs, feet); clothes are shells offset from those tubes, so they inherit the body's shape and skin weights and never poke through:
@@ -262,11 +353,12 @@ Besides `loft` there are `sweep` (straps, cords, horns), `sheet`, `lathe`, `ball
 src/core      tubes, mesh builder, skeleton, body parameters, rig
 src/body      body, sculpted head, face and eye textures
 src/parts     the part catalogue (one file per slot family, plus historic.ts, modern.ts, scifi.ts), wear and tear (tear.ts)
-src/anim      pose controls, leg and arm IK, the clips (clips.ts, story.ts, moves.ts, social.ts, combat.ts), cape solver
+src/anim      pose controls, leg and arm IK, the clips (clips.ts, story.ts, moves.ts, social.ts, combat.ts), cape solver, fitting a clip to another body (fit.ts)
+src/game      the game build: what is hidden (hidden.ts), thinning to a budget (simplify.ts), atlas and welding (bake.ts)
 src/          Flexoid class, materials, inked textures, ink renderer, export, presets, random
 demo/         the Flexoid Workshop customizer
 scripts/      command-line export, contact sheets (shot.cjs), dev helpers (scripts/dev)
-tests/        catalogue, animation and export checks
+tests/        catalogue, animation, game build and export checks
 docs/         notes for working on the code
 ```
 
@@ -287,5 +379,6 @@ npm run typecheck
 - Painting a face takes a moment (about two seconds at the default 1024 px). An editor can build with `new Flexoid(config, { faceResolution: 384 })` and call `await f.refineFace(1024)` once the sliders stop, as the Workshop does; the fine texture is painted in slices between frames.
 - Wear is built in, not a slider: changing a piece's condition rebuilds it. Torn cloth is cut along the mesh, so a rip is as fine as the mesh is (raise `detail` for close-ups), holes sit in fixed places per garment, and skirts and cloaks fray at the hem but get no holes.
 - Ink outlines are drawn by `InkRenderer` at render time and do not travel inside the GLB.
+- The game build is for the distance games show people at. It has no drawn lines, one matte material, and coarser shapes the lower the budget; a close-up wants the full build.
 - There are no facial bones or blend shapes: expressions are chosen at build time (`face`), not animated.
 - Capes are driven by baked bone motion, not live cloth simulation; in an engine you can replace the four `Cape` bones' animation with physics.

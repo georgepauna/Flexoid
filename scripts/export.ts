@@ -11,11 +11,19 @@
  *   npm run export -- Knight --groups Basics,Move,Fight
  *   npm run export -- Knight --clips Idle,Walk,Run,Jump
  *   npm run export -- Knight --clips none
+ *
+ * For a game: one mesh and one texture at a triangle budget, and smaller files.
+ *
+ *   npm run export -- Knight --game                  → the game-ready build (8000 triangles)
+ *   npm run export -- Knight --game --triangles 5000 --atlas 512 --few-bones
+ *   npm run export -- Knight --merge --quantize --face 256 --no-face-normal
+ *                                                    → the full build, in a smaller file
+ *   npm run export -- Knight clips.glb --clips-only  → skeleton and clips, to share between bodies
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import '../src/node';
-import { CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, Flexoid, FlexoidConfig, PRESETS, randomConfig } from '../src';
+import { CLIP_GROUPS, CLIP_INFO, ClipName, exportClips, exportGLB, ExportOptions, Flexoid, FlexoidConfig, GameOptions, PRESETS, randomConfig } from '../src';
 
 const args = process.argv.slice(2);
 
@@ -26,6 +34,13 @@ function option(name: string): string | undefined {
   const [, value] = args.splice(i, 2);
   if (value === undefined) throw new Error(`${name} needs a value`);
   return value;
+}
+
+/** Take `--name` out of the arguments; true if it was there. */
+function flag(name: string): boolean {
+  const i = args.indexOf(name);
+  if (i >= 0) args.splice(i, 1);
+  return i >= 0;
 }
 
 function pickClips(): ClipName[] | 'none' {
@@ -41,19 +56,31 @@ function pickClips(): ClipName[] | 'none' {
   return all.filter((n) => want.has(n) || inGroups.has(CLIP_INFO[n].group));
 }
 const animations = pickClips();
+const number = (name: string) => {
+  const v = option(name);
+  if (v !== undefined && !(Number(v) > 0)) throw new Error(`${name} needs a number`);
+  return v === undefined ? undefined : Number(v);
+};
+const triangles = number('--triangles'), atlas = number('--atlas'), few = flag('--few-bones');
+const game: GameOptions | null = flag('--game') || triangles || atlas || few ? { triangles, atlas, bones: few ? 'few' : 'all' } : null;
+const how: ExportOptions = { merge: flag('--merge'), quantize: flag('--quantize'), faceResolution: number('--face'), faceNormalMap: !flag('--no-face-normal') };
+const clipsOnly = flag('--clips-only');
 
 async function write(config: FlexoidConfig, out: string): Promise<void> {
-  const flexoid = new Flexoid(config);
-  const glb = await exportGLB(flexoid, { animations });
+  const flexoid = new Flexoid(config, game ? { game } : {});
+  const glb = clipsOnly ? await exportClips(flexoid, { animations }) : await exportGLB(flexoid, { ...how, animations });
   mkdirSync(dirname(resolve(out)), { recursive: true });
   writeFileSync(out, Buffer.from(glb));
-  const s = flexoid.stats();
-  console.log(`${out}  ${(glb.byteLength / 1024).toFixed(0)} KB  ${Math.round(s.triangles)} triangles  ${s.meshes} meshes  ${animations === 'none' ? 0 : animations.length} animations`);
+  // count what is in the file: merging and --clips-only change it
+  const json = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, new DataView(glb).getUint32(12, true))));
+  const shape = clipsOnly ? `${json.nodes.length} bones` : `${Math.round(flexoid.stats().triangles)} triangles  ${json.meshes.length} meshes`;
+  console.log(`${out}  ${(glb.byteLength / 1024).toFixed(0)} KB  ${shape}  ${json.animations?.length ?? 0} animations`);
   flexoid.dispose();
 }
 
 if (!args.length) {
-  console.log(`Usage: npm run export -- <preset | config.json | --all | --random [seed]> [out.glb] [--groups A,B] [--clips X,Y | none]\nPresets: ${Object.keys(PRESETS).join(', ')}`);
+  console.log(`Usage: npm run export -- <preset | config.json | --all | --random [seed]> [out.glb] [--groups A,B] [--clips X,Y | none]
+  [--game] [--triangles N] [--atlas N] [--few-bones] [--merge] [--quantize] [--face N] [--no-face-normal] [--clips-only]\nPresets: ${Object.keys(PRESETS).join(', ')}`);
   process.exit(1);
 }
 if (args[0] === '--all') {

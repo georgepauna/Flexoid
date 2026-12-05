@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { MeshStandardMaterial, SkinnedMesh } from 'three';
+import { AnimationClip, AnimationMixer, MeshStandardMaterial, SkinnedMesh, Vector3 } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '../src/node';
-import { bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, CONDITIONS, exportGLB, Flexoid, FlexoidConfig, listParts, PRESET_GROUPS, PRESETS, randomConfig, SLOTS, THEMES } from '../src';
+import { bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, CONDITIONS, exportClips, exportGLB, fitClip, Flexoid, FlexoidConfig, listParts, PRESET_GROUPS, PRESETS, randomConfig, SLOTS, THEMES } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -37,6 +38,9 @@ function check(f: Flexoid, what: string): void {
   });
   expect(meshes).toBeGreaterThan(0);
 }
+
+/** Side of a material's colour texture, pixels. */
+const side = (m: MeshStandardMaterial) => (m.map!.image as { width: number }).width;
 
 describe('look', () => {
   it('bakes painted shading into vertex colours, as bytes', () => {
@@ -444,7 +448,111 @@ describe('animation', () => {
   });
 });
 
+describe('game build', () => {
+  const sum = (f: Flexoid) => {
+    const col = f.getMeshes('game' as any)[0].geometry.getAttribute('color');
+    let v = 0;
+    for (let i = 0; i < col.count; i++) v += col.getX(i) + col.getY(i) + col.getZ(i);
+    return v / col.count / 3;
+  };
+
+  it('makes one mesh with one texture at the triangle budget', () => {
+    const full = new Flexoid(PRESETS.Farmhand);
+    const f = new Flexoid(PRESETS.Farmhand, { game: true });
+    check(f, 'Farmhand, game');
+    const s = f.stats();
+    expect(s.meshes).toBe(1);
+    expect(full.stats().meshes).toBeGreaterThan(20);
+    expect(s.triangles).toBeLessThanOrEqual(8000);
+    expect(s.triangles).toBeGreaterThan(7600);
+    expect(s.game!.from, 'made from many more').toBeGreaterThan(s.triangles * 2);
+    expect(s.game!.hidden, 'what clothes cover is left out').toBeGreaterThan(500);
+    const [mesh] = f.getMeshes('game' as any);
+    expect(mesh.name).toBe('game_opaque');
+    const mat = mesh.material as MeshStandardMaterial;
+    expect(side(mat)).toBe(1024);
+    expect(mat.vertexColors && !mat.transparent).toBe(true);
+    // the colours and the painted shading are in the vertices: both ends of the range are there
+    const col = mesh.geometry.getAttribute('color');
+    let lo = 1, hi = 0;
+    for (let i = 0; i < col.count; i++) {
+      const v = Math.max(col.getX(i), col.getY(i), col.getZ(i));
+      lo = Math.min(lo, v);
+      hi = Math.max(hi, v);
+    }
+    expect(hi).toBeGreaterThan(0.5);
+    expect(lo).toBeLessThan(0.1);
+    // the same bones under it, and the same clips play
+    expect(f.skeleton.bones.map((b) => b.name)).toEqual(full.skeleton.bones.map((b) => b.name));
+    f.play('Run', { fade: 0 });
+    f.update(0.3);
+    expect(f.bones.LeftUpperLeg.quaternion.w).toBeLessThan(0.999);
+    // a default build knows nothing of it
+    expect(full.gameOptions).toBeNull();
+    expect(full.stats().game).toBeUndefined();
+  });
+
+  it('gives glass a mesh of its own, and nothing else', () => {
+    const f = new Flexoid(PRESETS.Astronaut, { game: true });
+    check(f, 'Astronaut, game');
+    expect(f.getMeshes('game' as any).map((m) => m.name).sort()).toEqual(['game_glass', 'game_opaque']);
+    const glass = f.getMeshes('game' as any).find((m) => m.name === 'game_glass')!.material as MeshStandardMaterial;
+    expect(glass.transparent).toBe(true);
+    expect(f.stats().triangles).toBeLessThanOrEqual(8000);
+  });
+
+  it('keeps to a smaller budget, atlas and skeleton when asked', () => {
+    for (const name of ['Knight', 'Woodsman']) {
+      const f = new Flexoid(PRESETS[name], { game: { triangles: 5000, atlas: 512, bones: 'few' } });
+      check(f, `${name}, small game build`);
+      expect(f.stats().triangles).toBeLessThanOrEqual(5000);
+      expect(f.stats().triangles).toBeGreaterThan(4600);
+      for (const m of f.getMeshes('game' as any)) {
+        expect(side(m.material as MeshStandardMaterial)).toBe(512);
+        // ring and little fingers follow the middle one, fingertips the joint before
+        const si = m.geometry.getAttribute('skinIndex'), sw = m.geometry.getAttribute('skinWeight');
+        for (let i = 0; i < si.count; i++) for (let k = 0; k < 4; k++) if (sw.getComponent(i, k) > 0 && /Ring|Little|Distal/.test(BONE_NAMES[si.getComponent(i, k)])) throw new Error(`${name}: vertex ${i} hangs on ${BONE_NAMES[si.getComponent(i, k)]}`);
+      }
+      f.dispose();
+    }
+  });
+
+  it('builds the same character every time, on every body, at every wear level', () => {
+    const a = new Flexoid(PRESETS.Salvager, { game: true });
+    const b = new Flexoid(PRESETS.Salvager, { game: true });
+    expect(Array.from(b.getMeshes('game' as any)[0].geometry.getAttribute('position').array)).toEqual(Array.from(a.getMeshes('game' as any)[0].geometry.getAttribute('position').array));
+    const shade: number[] = [];
+    for (const condition of CONDITIONS) {
+      const f = new Flexoid({ ...PRESETS.Outlaw, condition }, { game: true });
+      check(f, `Outlaw, game, ${condition}`);
+      expect(f.stats().triangles).toBeLessThanOrEqual(8000);
+      shade.push(sum(f));
+      f.dispose();
+    }
+    expect(shade[3], 'torn clothes are fouled and faded').not.toBeCloseTo(shade[0], 2);
+    for (const [name, body] of Object.entries(BODIES)) {
+      const f = new Flexoid({ ...PRESETS.Royal, body }, { game: true });
+      check(f, `Royal, game, ${name} body`);
+      expect(f.stats().triangles).toBeLessThanOrEqual(8000);
+      f.dispose();
+    }
+  });
+
+  it('changes outfit and colour like any other build', () => {
+    const f = new Flexoid(PRESETS.Farmhand, { game: true });
+    const before = sum(f);
+    f.setPart('hat', 'wizard');
+    f.setPartColor('top', 'main', '#101010');
+    expect(f.stats().meshes).toBe(1);
+    expect(f.stats().triangles).toBeLessThanOrEqual(8000);
+    expect(sum(f)).toBeLessThan(before);
+    check(f, 'Farmhand, game, changed');
+  });
+});
+
 describe('export', () => {
+  const read = (glb: ArrayBuffer) => JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, new DataView(glb).getUint32(12, true))));
+
   it('writes a GLB with one skeleton, skinned meshes and all animations', async () => {
     const f = new Flexoid(PRESETS.Knight);
     f.play('Run', { fade: 0 });
@@ -468,11 +576,126 @@ describe('export', () => {
 
   it('writes only the animations asked for', async () => {
     const f = new Flexoid(PRESETS.Adventurer);
-    const read = (glb: ArrayBuffer) => JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, new DataView(glb).getUint32(12, true))));
     const some = await exportGLB(f, { animations: ['Idle', 'Walk', 'AimRifle'] });
     expect(read(some).animations.map((a: { name: string }) => a.name)).toEqual(['Idle', 'Walk', 'AimRifle']);
     const none = await exportGLB(f, { animations: 'none' });
     expect(read(none).animations ?? []).toEqual([]);
     expect(none.byteLength).toBeLessThan(some.byteLength);
+  });
+
+  it('writes a game build as one mesh on a skeleton of 38 bones when it has few', async () => {
+    const f = new Flexoid(PRESETS.Woodsman, { game: { bones: 'few' } });
+    const json = read(await exportGLB(f, { animations: ['Idle', 'Walk'] }));
+    expect(json.meshes.length).toBe(1);
+    expect(json.images.length).toBe(1);
+    expect(json.skins[0].joints.length).toBe(38);
+    expect(json.extensionsRequired ?? []).toEqual([]);
+    const names = json.nodes.map((n: { name: string }) => n.name);
+    for (const bone of ['Hips', 'LeftMiddleProximal', 'RightThumbIntermediate', 'Cape4']) expect(names).toContain(bone);
+    for (const bone of ['LeftRingProximal', 'RightLittleDistal', 'LeftIndexDistal']) expect(names).not.toContain(bone);
+    // no cape is worn: its bones stay for clips to find, their tracks are left out
+    const moved = new Set(json.animations.flatMap((a: any) => a.channels.map((c: any) => json.nodes[c.target.node].name)));
+    expect(moved.has('LeftUpperLeg') && !moved.has('Cape1') && !moved.has('LeftRingProximal')).toBe(true);
+    // the character still has every bone
+    expect(f.skeleton.bones.length).toBe(BONE_NAMES.length);
+    expect(f.bones.LeftRingProximal.parent).toBe(f.bones.LeftHand);
+    const all = read(await exportGLB(f, { animations: 'none', bones: 'all' }));
+    expect(all.skins[0].joints.length).toBe(BONE_NAMES.length);
+  });
+
+  it('merges by material and packs the numbers on request, and leaves the character as it was', async () => {
+    const f = new Flexoid({ ...PRESETS.Salvager, detail: 0.5 });
+    const plain = await exportGLB(f, { animations: 'none' });
+    const merged = read(await exportGLB(f, { animations: 'none', merge: true }));
+    expect(read(plain).meshes.length).toBe(f.stats().meshes);
+    expect(merged.meshes.length).toBeLessThan(f.stats().meshes / 2);
+    // what was the colour of a material is now in the vertices
+    // merged meshes are named for their material; one on its own keeps its name, `<slot>_<channel>`
+    const multi = merged.nodes.filter((n: any) => n.mesh !== undefined && !n.name.includes('_'));
+    expect(multi.length).toBeGreaterThan(3);
+    for (const n of multi) {
+      const prim = merged.meshes[n.mesh].primitives[0];
+      expect(prim.attributes.COLOR_0, `${n.name} carries colours`).toBeDefined();
+      expect(merged.materials[prim.material].pbrMetallicRoughness.baseColorFactor, `${n.name} is white under them`).toBeUndefined();
+    }
+    const count = (j: any) => j.meshes.reduce((n: number, m: any) => n + j.accessors[m.primitives[0].indices].count, 0);
+    expect(count(merged), 'every triangle is still there').toBe(count(read(plain)));
+
+    const packed = await exportGLB(f, { animations: 'none', quantize: true });
+    const pj = read(packed);
+    expect(pj.extensionsRequired).toEqual(['KHR_mesh_quantization']);
+    const prim = pj.meshes[0].primitives[0].attributes;
+    expect(pj.accessors[prim.POSITION]).toMatchObject({ componentType: 5122, normalized: true });
+    expect(pj.accessors[prim.NORMAL]).toMatchObject({ componentType: 5122, normalized: true });
+    expect(pj.accessors[prim.WEIGHTS_0]).toMatchObject({ componentType: 5123, normalized: true });
+    expect(pj.accessors[prim.JOINTS_0].componentType).toBe(5121);
+    // positions are fractions of one box round the figure; the bind matrices hold its size
+    for (const k of [0, 1, 2]) expect(Math.abs(pj.accessors[prim.POSITION].max[k])).toBeLessThanOrEqual(32767);
+    expect(packed.byteLength).toBeLessThan(plain.byteLength * 0.85);
+
+    const face = await exportGLB(f, { animations: 'none', faceResolution: 256, faceNormalMap: false });
+    expect(read(face).images.length).toBe(read(plain).images.length - 1);
+    expect(read(face).materials.some((m: any) => m.normalTexture)).toBe(false);
+    expect(face.byteLength).toBeLessThan(plain.byteLength - 500000);
+    const small = await exportGLB(f, { animations: 'none', merge: true, quantize: true, faceResolution: 256, faceNormalMap: false });
+    expect(small.byteLength).toBeLessThan(plain.byteLength * 0.6);
+
+    // nothing of this stays behind
+    const head = f.getMeshes('body').find((m) => m.name === 'body_head')!.material as MeshStandardMaterial;
+    expect(head.normalMap && side(head)).toBe(1024);
+    expect(f.stats().meshes).toBe(read(plain).meshes.length);
+    expect(new Uint8Array(await exportGLB(f, { animations: 'none' }))).toEqual(new Uint8Array(plain));
+  });
+
+  it('shares clips between bodies and plants their feet again', async () => {
+    const ref = new Flexoid({});
+    const clips = read(await exportClips(ref, { animations: ['Idle', 'Walk', 'Sit'] }));
+    expect(clips.meshes).toBeUndefined();
+    expect(clips.animations.map((a: { name: string }) => a.name)).toEqual(['Idle', 'Walk', 'Sit']);
+    expect(clips.nodes.length).toBe(BONE_NAMES.length);
+    const root = clips.nodes.find((n: { name: string }) => n.name === 'Root');
+    expect(root.extras.flexoid).toEqual(ref.stance);
+    // the skeleton is a matter of the body alone
+    expect(new Flexoid(PRESETS.Knight).stance.skeleton).toBe(new Flexoid({ body: PRESETS.Knight.body }).stance.skeleton);
+    expect(new Flexoid({ body: { chest: 1.3, belly: 0.8 } }).stance).toEqual(ref.stance);
+    expect(new Flexoid({ body: { legLength: 1.1 } }).stance.skeleton).not.toBe(ref.stance.skeleton);
+    expect(fitClip(ref.getClip('Walk'), ref.stance, new Flexoid({ body: { chest: 1.3 } }).stance)).toBe(ref.getClip('Walk'));
+
+    // how far the feet of a body are from where its own clip puts them, playing another clip
+    const off = (f: Flexoid, clip: AnimationClip, own: AnimationClip) => {
+      const bones = ['LeftFoot', 'RightFoot', 'LeftToes', 'RightToes'] as const;
+      const at = (c: AnimationClip, t: number) => {
+        const mixer = new AnimationMixer(f.object);
+        mixer.clipAction(c).play();
+        mixer.setTime(t);
+        f.object.updateMatrixWorld(true);
+        const p = bones.map((b) => f.bones[b].getWorldPosition(new Vector3()));
+        mixer.stopAllAction();
+        mixer.uncacheRoot(f.object);
+        return p;
+      };
+      let worst = 0;
+      for (let k = 0; k < 10; k++) {
+        const t = (own.duration * (k + 0.5)) / 10;
+        const a = at(own, t), b = at(clip, t);
+        a.forEach((p, i) => (worst = Math.max(worst, p.distanceTo(b[i]))));
+      }
+      return worst;
+    };
+    const tall = new Flexoid({ body: { height: 2.1, headSize: 0.9 } });
+    const odd = new Flexoid({ body: { height: 1.5, legLength: 0.8, feet: 1.4, hips: 1.3, shoulders: 1.3 } });
+    for (const name of ['Walk', 'Run', 'Crouch', 'Sit'] as const) {
+      const shared = ref.getClip(name);
+      expect(off(tall, shared, tall.getClip(name)), `${name} as it is, on a taller body`).toBeGreaterThan(0.05);
+      expect(off(tall, fitClip(shared, ref.stance, tall.stance), tall.getClip(name)), `${name} fitted to a taller body`).toBeLessThan(0.002);
+      expect(off(odd, fitClip(shared, ref.stance, odd.stance), odd.getClip(name)), `${name} fitted to other proportions`).toBeLessThan(0.005);
+    }
+    expect(off(odd, ref.getClip('Run'), odd.getClip('Run')), 'Run as it is, on other proportions').toBeGreaterThan(0.05);
+
+    // and through a file, as a game gets them
+    const file = await new GLTFLoader().parseAsync(await exportClips(ref, { animations: ['Walk'] }), '');
+    const from = file.scene.getObjectByName('Root')!.userData.flexoid;
+    expect(from).toEqual(ref.stance);
+    expect(off(odd, fitClip(file.animations[0], from, odd.stance), odd.getClip('Walk')), 'Walk from a file, fitted').toBeLessThan(0.005);
   });
 });

@@ -1,7 +1,8 @@
 // Dev-only contact sheet: renders many characters / poses / angles into one image.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { Condition, Flexoid, FlexoidConfig, ClipName, PRESETS, InkRenderer, recolor } from '../src';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { Condition, exportGLB, ExportOptions, Flexoid, FlexoidConfig, ClipName, GameOptions, PRESETS, InkRenderer, recolor } from '../src';
 
 interface Cell {
   config?: FlexoidConfig | string;
@@ -17,6 +18,12 @@ interface Cell {
   y?: number;
   label?: string;
   wire?: boolean;
+  /** The game-ready build (one mesh, one texture) instead of the full one; an object passes `GameOptions`. */
+  game?: boolean | GameOptions;
+  /** Overrides the config's detail. */
+  detail?: number;
+  /** Show the character as a game would get it: exported to .glb and read back with three's GLTFLoader; an object passes `ExportOptions`. */
+  glb?: boolean | ExportOptions;
 }
 interface Spec {
   cols: number;
@@ -43,7 +50,7 @@ const ink = new InkRenderer(renderer, (spec as any).ink ?? {});
 ink.enabled = (spec as any).ink !== false;
 ink.setSize(spec.w, spec.h);
 renderer.setScissorTest(true);
-spec.cells.forEach((cell, i) => {
+for (const [i, cell] of spec.cells.entries()) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(spec.bg ?? '#aab3bd');
   scene.environment = env;
@@ -63,15 +70,27 @@ spec.cells.forEach((cell, i) => {
   let cfg: FlexoidConfig = typeof cell.config === 'string' ? PRESETS[cell.config] : (cell.config ?? {});
   if (cell.recolor !== undefined) cfg = recolor(cfg, cell.recolor);
   if (cell.condition) cfg = { ...cfg, condition: cell.condition };
-  const f = new Flexoid(cfg);
-  scene.add(f.object);
+  if (cell.detail !== undefined) cfg = { ...cfg, detail: cell.detail };
+  const f = new Flexoid(cfg, cell.game ? { game: cell.game } : {});
   (window as any).__f = f;
-  if (cell.anim) {
-    f.play(cell.anim, { fade: 0 });
-    f.update(cell.time ?? 0);
+  if (cell.glb) {
+    const file = await new GLTFLoader().parseAsync(await exportGLB(f, { ...(cell.glb === true ? {} : cell.glb), animations: cell.anim ? [cell.anim] : 'none' }), '');
+    file.scene.traverse((o: any) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    scene.add(file.scene);
+    if (cell.anim) {
+      const mixer = new THREE.AnimationMixer(file.scene);
+      mixer.clipAction(file.animations[0]).play();
+      mixer.setTime(cell.time ?? 0);
+    }
+  } else {
+    scene.add(f.object);
+    if (cell.anim) {
+      f.play(cell.anim, { fade: 0 });
+      f.update(cell.time ?? 0);
+    }
   }
-  if ((cell as any).hide) f.object.traverse((o: any) => { if (o.isMesh && new RegExp((cell as any).hide).test(o.name)) o.visible = false; });
-  if (cell.wire) f.object.traverse((o: any) => { if (o.isMesh) o.material.wireframe = true; });
+  if ((cell as any).hide) scene.traverse((o: any) => { if (o.isMesh && new RegExp((cell as any).hide).test(o.name)) o.visible = false; });
+  if (cell.wire) scene.traverse((o: any) => { if (o.isMesh && !o.userData.noInk) o.material.wireframe = true; });
   const h = f.rig.params.height;
   const cam = new THREE.PerspectiveCamera(30, spec.w / spec.h, 0.05, 50);
   const yaw = ((cell.yaw ?? 20) * Math.PI) / 180;
@@ -93,5 +112,5 @@ spec.cells.forEach((cell, i) => {
     d.style.cssText = `position:absolute;left:${cx + 6}px;top:${Math.floor(i / spec.cols) * spec.h + 4}px;font:12px monospace;color:#111;background:#fffa;padding:1px 4px`;
     document.body.appendChild(d);
   }
-});
+}
 (window as any).__done = true;

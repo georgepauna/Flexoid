@@ -63,6 +63,9 @@ The spec:
 | `y` | height the camera looks at, **as a fraction of the character's height** (0.9 head, 0.5 middle, 0.12 boots) | 0.52 |
 | `label` | text in the cell's corner | – |
 | `wire` | `true` draws wireframe | – |
+| `detail` | overrides the config's detail | – |
+| `game` | `true` or a `GameOptions` object: the game build instead of the full one | – |
+| `glb` | `true` or an `ExportOptions` object: the character exported and read back with three's `GLTFLoader`, as a game gets it | – |
 
 Keep cells at least 400 × 640 so details survive, and do close-ups of small things (a watch, a buckle, a face).
 
@@ -107,7 +110,8 @@ node scripts/dev/workshop-shot.cjs /tmp/workshop.png 1380 900 dark
 | `condition` | pristine → torn fades colour, opens cloth and shows skin; per-piece condition; armour and skirts keep what they must; **`every <slot> builds worn out`** |
 | `configuration` | presets round-trip through JSON (one test per world); every preset is filed under one world; themed random characters only use their theme; presets only name parts that exist; random characters are repeatable |
 | `animation` | every clip bakes with finite, loopable keys on every body; clips are filed in groups; `speed`/`heading`/`turn`/`ends` are sane; key thinning stays within tolerance; hands reach their targets; feet stay on the floor |
-| `export` | a GLB has one skeleton, skinned meshes and the animations asked for |
+| `game build` | one mesh and one texture on budget, glass apart, a smaller budget, atlas and skeleton, the same result every time on every body and at every wear level, changes in place |
+| `export` | a GLB has one skeleton, skinned meshes and the animations asked for; a game build is one mesh on 38 bones; merging, quantizing and the face options do what they say and leave the character as it was; shared clips fit other bodies, also read back from a file |
 
 The catalogue tests pick up new parts automatically: registering a part is enough to have it built on every body.
 
@@ -154,6 +158,14 @@ npm run export -- Knight
 writes `exports/Knight.glb`. Also `my-hero.json hero.glb` (a config saved from the Workshop), `--all` (every preset), `--random 42`, and `--groups Basics,Move,Fight` or `--clips Idle,Walk,Run` or `--clips none` to choose the animations. A full character with every clip is 4–7 MB and 60k–120k triangles; `--clips` is what makes it small.
 
 In code it is `exportGLB(flexoid, options)` from `src/export.ts`; in Node, import `flexoid/node` (`src/node.ts`) first.
+
+For games: `--game` (with `--triangles N`, `--atlas N`, `--few-bones`) exports the game build; `--merge`, `--quantize`, `--face N` and `--no-face-normal` make any file smaller; `--clips-only` writes the skeleton and clips without a mesh. The README's "For games" section says what each does.
+
+```bash
+npx tsx scripts/dev/game-report.ts
+```
+
+prints meshes, triangles and file sizes of the full and the game build for four presets (name others, or pass `--triangles 5000 --bones few`). The table in the README comes from it. To compare the two by eye, put a full cell and a `"game": true` cell side by side on a contact sheet, at `"dist": 2.4` and at `"dist": 8`, which is how far away a game usually shows people.
 
 ## The Workshop
 

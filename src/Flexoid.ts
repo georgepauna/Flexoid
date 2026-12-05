@@ -1,4 +1,4 @@
-import { AnimationAction, AnimationClip, AnimationMixer, Bone, Color, Group, LoopOnce, LoopRepeat, Matrix4, MeshStandardMaterial, Skeleton, SkinnedMesh } from 'three';
+import { AnimationAction, AnimationClip, AnimationMixer, Bone, BufferGeometry, Color, Group, LoopOnce, LoopRepeat, Matrix4, MeshStandardMaterial, Skeleton, SkinnedMesh } from 'three';
 import { BONE_DEFS, BONE_NAMES, BoneName } from './core/bones';
 import { MeshBuilder } from './core/builder';
 import { BodyParams, resolveBody } from './core/params';
@@ -12,6 +12,9 @@ import { Condition, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, Palette, PartSel
 import { makeMaterial, weathered } from './materials';
 import { packColors, shadeOcclusion } from './core/occlusion';
 import { bakeClip, CLIP_INFO, ClipName } from './anim/clips';
+import { Stance, stanceOf } from './anim/fit';
+import { bakeGame, GameBuild, GameOptions, GamePiece } from './game/bake';
+import { INK } from './parts/util';
 import './parts/all';
 
 const BODY_CHANNELS = {
@@ -61,8 +64,35 @@ export class Flexoid {
   private current: { name: ClipName; opts: PlayOptions } | null = null;
   private rigVersion = 0;
   private headGrid: HeadGrid | null = null;
+  private game: GameOptions | null = null;
+  private gameStats: GameBuild['stats'] | null = null;
 
-  constructor(config: FlexoidConfig = {}, opts: { faceResolution?: number } = {}) {
+  /**
+   * What a clip depends on in a body. `skeleton` is the same for two characters
+   * exactly when their skeletons are: clips baked for one fit the other
+   * unchanged. The lengths are what `fitClip` needs to carry a clip over to a
+   * body of other proportions.
+   */
+  get stance(): Stance {
+    return stanceOf(this.rig);
+  }
+
+  /** The options of a game build, or null for the full build. */
+  get gameOptions(): Readonly<GameOptions> | null {
+    return this.game;
+  }
+
+  /**
+   * `game` builds the character game-ready instead: one skinned mesh with one
+   * texture (plus one for glass), thinned to a triangle budget, with what is
+   * hidden under clothes left out. See `GameOptions`.
+   */
+  constructor(config: FlexoidConfig = {}, opts: { faceResolution?: number; game?: GameOptions | boolean } = {}) {
+    if (opts.game) {
+      this.game = opts.game === true ? {} : { ...opts.game };
+      // the face is painted at the size of its square in the atlas
+      this.faceSize = Math.round((this.game.atlas ?? 1024) * 0.3125);
+    }
     if (opts.faceResolution) this.faceSize = opts.faceResolution;
     this.object.name = 'Flexoid';
     for (const [name] of BONE_DEFS) {
@@ -117,6 +147,8 @@ export class Flexoid {
     const sel = this.parts[slot];
     if (!sel) return this;
     sel.colors = { ...sel.colors, [channel]: color };
+    // in the game build colour lives in the vertex colours of the one mesh
+    if (this.game) return this.rebuild();
     const mat = this.findMaterial(`${slot}_${channel}`);
     if (mat) this.tint(mat, color);
     return this;
@@ -302,7 +334,7 @@ export class Flexoid {
    * while sliders move and call `refineFace` when they stop.
    */
   setFaceResolution(px: number): this {
-    if (px !== this.faceSize) {
+    if (px !== this.faceSize && !this.game) {
       this.faceSize = px;
       const m = this.findMaterial('body_head');
       if (m) this.paintFace(m, 'head');
@@ -317,7 +349,7 @@ export class Flexoid {
    */
   refineFace(px = 1024, budget = 8): Promise<boolean> {
     const grid = this.headGrid;
-    if (!grid) return Promise.resolve(false);
+    if (!grid || this.game) return Promise.resolve(false);
     const colors = this.faceColors();
     const job = faceTexturesSliced(grid, colors, this.face, px);
     const ticket = ++this.faceTicket;
@@ -343,6 +375,7 @@ export class Flexoid {
   }
 
   private refreshColors(): this {
+    if (this.game) return this.rebuild();
     for (const [key, mesh] of this.meshes) {
       const m = mesh.material as MeshStandardMaterial;
       const cut = key.indexOf('_');
@@ -383,7 +416,8 @@ export class Flexoid {
     BONE_NAMES.forEach((n, i) => this.skeleton.boneInverses[i].makeTranslation(-joints[n].x * K, -joints[n].y * K, -joints[n].z * K));
 
     const c = new Ctx(this.rig);
-    c.detail = this.detail;
+    c.detail = this.game ? (this.game.detail ?? 0.5) : this.detail;
+    const pieces: GamePiece[] | null = this.game ? [] : null;
     const worn: [SlotId, PartDef, PartSelection][] = [];
     for (const slot of SLOTS) {
       const sel = this.parts[slot];
@@ -439,7 +473,7 @@ export class Flexoid {
         if (!cd) throw new Error(`Part ${def.id} draws into unknown channel "${ch}"`);
         // skin and hair a part draws (a bare arm in a torn sleeve, a fur-less scalp) stay as they are
         return makeMaterial(`${slot}_${ch}`, cd.kind ?? 'cloth', this.resolveColor(sel.colors?.[ch] ?? cd.color), { opacity: cd.opacity ?? 1, wear: cd.color.startsWith('@') ? 0 : level });
-      }, level, SLOTS.indexOf(slot) * 13 + 1);
+      }, level, SLOTS.indexOf(slot) * 13 + 1, pieces, (ch) => def.channels[ch] === INK);
     }
     c.b = new MeshBuilder();
     c.begin(null, 0);
@@ -452,7 +486,23 @@ export class Flexoid {
         return m;
       }
       return makeMaterial(`body_${ch}`, cd.kind, this.bodyColor(ch as keyof typeof BODY_CHANNELS));
-    });
+    }, 0, 0, pieces);
+    if (pieces) {
+      // the same painted pieces as ever, then hidden parts out, thinned, and welded into one mesh
+      shadeOcclusion(pieces.map((p) => p.geometry), K);
+      const built = bakeGame(pieces, K, this.game!);
+      for (const p of pieces) {
+        p.geometry.dispose();
+        p.material.dispose();
+      }
+      this.gameStats = built.stats;
+      seen.clear();
+      for (const [key, m] of [['game_opaque', built.opaque], ['game_glass', built.glass]] as const) {
+        if (!m) continue;
+        seen.add(key);
+        this.place(key, m.geometry, m.material);
+      }
+    }
     for (const [key, mesh] of this.meshes) {
       if (seen.has(key)) continue;
       this.object.remove(mesh);
@@ -461,8 +511,10 @@ export class Flexoid {
     }
 
     const geos = [...this.meshes.values()].map((m) => m.geometry);
-    shadeOcclusion(geos, K);
-    packColors(geos);
+    if (!pieces) {
+      shadeOcclusion(geos, K);
+      packColors(geos);
+    }
     // proportions changed → the playing clip must be re-baked for the new skeleton
     if (this.current) {
       const t = this.action ? this.action.time : 0;
@@ -482,36 +534,42 @@ export class Flexoid {
   }
 
   /** One skinned mesh per material channel, named like its material: "hat_main", "body_skin". */
-  private commit(owner: string, b: MeshBuilder, K: number, seen: Set<string>, material: (channel: string) => MeshStandardMaterial, wear = 0, seed = 0): void {
+  private commit(owner: string, b: MeshBuilder, K: number, seen: Set<string>, material: (channel: string) => MeshStandardMaterial, wear = 0, seed = 0, pieces: GamePiece[] | null = null, ink?: (channel: string) => boolean): void {
     const mats = new Map<string, MeshStandardMaterial>();
     const mat = (channel: string) => {
       let m = mats.get(channel);
       if (!m) mats.set(channel, (m = material(channel)));
       return m;
     };
-    for (const { channel, geometry } of b.build(K, (ch) => mat(ch).userData.uvRepeat ?? 1, (ch) => mat(ch).userData.paint ?? 0)) {
+    for (const { channel, geometry, sink } of b.build(K, (ch) => mat(ch).userData.uvRepeat ?? 1, (ch) => mat(ch).userData.paint ?? 0)) {
       const key = `${owner}_${channel}`;
       seen.add(key);
       if (wear && mat(channel).userData.wear) grime(geometry, K, wear, seed);
-      let mesh = this.meshes.get(key);
-      if (mesh) {
-        this.disposeMesh(mesh);
-        mesh.geometry = geometry;
-        mesh.material = mat(channel);
-      } else {
-        mesh = new SkinnedMesh(geometry, mat(channel));
-        mesh.name = key;
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        mesh.frustumCulled = false;
-        // skin and face are one surface: no ink line where they meet
-        if (key === 'body_skin' || key === 'body_head') mesh.userData.ink = 'skin';
-        // the face has its lines painted on
-        if (key === 'body_head' || key === 'body_ear' || key === 'body_earIn') mesh.userData.inkValleys = false;
-        mesh.bind(this.skeleton, new Matrix4());
-        this.object.add(mesh);
-        this.meshes.set(key, mesh);
-      }
+      if (pieces) pieces.push({ key, geometry, material: mat(channel), sink, ink: ink?.(channel) ?? false });
+      else this.place(key, geometry, mat(channel));
+    }
+  }
+
+  /** Put a geometry in the scene under a name, in place of the mesh that had it before. */
+  private place(key: string, geometry: BufferGeometry, material: MeshStandardMaterial): void {
+    let mesh = this.meshes.get(key);
+    if (mesh) {
+      this.disposeMesh(mesh);
+      mesh.geometry = geometry;
+      mesh.material = material;
+    } else {
+      mesh = new SkinnedMesh(geometry, material);
+      mesh.name = key;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      // skin and face are one surface: no ink line where they meet
+      if (key === 'body_skin' || key === 'body_head') mesh.userData.ink = 'skin';
+      // the face has its lines painted on
+      if (key === 'body_head' || key === 'body_ear' || key === 'body_earIn') mesh.userData.inkValleys = false;
+      mesh.bind(this.skeleton, new Matrix4());
+      this.object.add(mesh);
+      this.meshes.set(key, mesh);
     }
   }
 
@@ -520,15 +578,15 @@ export class Flexoid {
     (mesh.material as MeshStandardMaterial).dispose();
   }
 
-  /** Triangle and vertex totals of the current build. */
-  stats(): { triangles: number; vertices: number; meshes: number } {
+  /** Triangle and vertex totals of the current build; for a game build, also what it was made from. */
+  stats(): { triangles: number; vertices: number; meshes: number; game?: GameBuild['stats'] } {
     let triangles = 0;
     let vertices = 0;
     for (const m of this.meshes.values()) {
       triangles += (m.geometry.index?.count ?? 0) / 3;
       vertices += m.geometry.getAttribute('position').count;
     }
-    return { triangles, vertices, meshes: this.meshes.size };
+    return { triangles, vertices, meshes: this.meshes.size, ...(this.gameStats ? { game: this.gameStats } : {}) };
   }
 
   dispose(): void {
