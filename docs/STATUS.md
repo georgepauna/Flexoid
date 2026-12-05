@@ -23,7 +23,7 @@ A map of what exists, what is known to be weak, and what has not been built. Wri
 - **Shared clips**: `exportClips` writes skeleton and clips without a mesh; `fitClip` carries a clip to a body of other proportions and plants the feet again.
 - **Live changes**: a change to a full build draws again only the pieces it touches (a hat 20–50 ms, a coat 0.3 s, where a whole build is 0.3 s) and leaves the skeleton and the running clip alone. A game build can be made in a worker (`{ game, worker }`, `flexoid/worker`): the page is held for a few milliseconds instead of 0.5–1 s, and the build shown stays until the new one is in.
 - **Workshop**: the customizer in `demo/`, showing the full build or any level of the game build.
-- **Tests**: 131, all passing at the last full run.
+- **Tests**: 159, all passing at the last full run.
 
 ## Known weak spots
 

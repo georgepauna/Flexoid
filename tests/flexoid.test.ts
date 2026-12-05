@@ -271,13 +271,29 @@ describe("paint under a game's light", () => {
     expect(mats.map((m) => m.version)).toEqual(versions.map((v) => v + 1));
     expect(paint.materials.length).toBe(mats.length);
 
-    // a rebuilt character has new materials: the old ones are let go of with it, and the new ones are held when it is added again
+    // a change draws again only what it touches: what is kept stays held, what is thrown away is let go of and given back
+    // as it was, and the new materials are held when the character is added again
     f.setPart('hat', 'beanie');
+    const changed = materials(f.object);
+    const kept = mats.filter((m) => changed.includes(m));
+    const gone = mats.filter((m) => !changed.includes(m));
+    expect(kept.length).toBeGreaterThan(8);
+    expect(gone.length).toBeGreaterThan(0);
+    expect(changed.length).toBeGreaterThan(kept.length);
+    expect(new Set(paint.materials)).toEqual(new Set(kept));
+    for (const m of gone) expect(m.onBeforeCompile, m.name).toBe(Material.prototype.onBeforeCompile);
+    for (const m of changed) if (!kept.includes(m)) expect(m.customProgramCacheKey(), m.name).toBe(plain);
+    const held = kept.map((m) => m.version);
+    expect(new Set(paint.add(f.object).materials)).toEqual(new Set(changed));
+    expect(kept.map((m) => m.version)).toEqual(held);
+
+    // a new body draws everything again: all of it is let go of
+    f.setBody({ height: 0.7 });
     expect(paint.materials).toEqual([]);
     const rebuilt = materials(f.object);
-    expect(rebuilt.some((m) => mats.includes(m))).toBe(false);
+    expect(rebuilt.some((m) => changed.includes(m))).toBe(false);
     expect(new Set(paint.add(f.object).materials)).toEqual(new Set(rebuilt));
-    for (const m of mats) expect(m.onBeforeCompile, m.name).toBe(Material.prototype.onBeforeCompile);
+    for (const m of changed) expect(m.onBeforeCompile, m.name).toBe(Material.prototype.onBeforeCompile);
 
     paint.remove(f.object);
     expect(paint.materials).toEqual([]);

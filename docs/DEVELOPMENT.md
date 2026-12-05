@@ -144,7 +144,7 @@ node scripts/dev/workshop-shot.cjs /tmp/workshop.png 1380 900 dark
 |---|---|
 | `look` | painted shading is baked into vertex colours; face painting coarse then fine; gear sits outside what is under it; mending patches; clothes share the shoulder weights with the arm |
 | `ink in a game scene` | what the ink pass makes of an object by its material and kind, and of what `userData` says; every mesh of a figure is inked, its glass too, and in a file the lens is still on a skinned node; `noInk` on a group covers what is in it and hidden things are not listed |
-| `paint under a game's light` | a character's materials are untouched until they are handed to a `PaintHold`, held once, let go when it is rebuilt and given back as they were; the lines go into three's standard shader where the test expects and a shader it does not know is left alone; the uniforms follow the fields and the renderer's tone mapping; the light is pulled towards the level from both sides; three's ACES, with the numbers read out of three's own shader, gives back what `unAces` was asked for; an exported file is the same with and without |
+| `paint under a game's light` | a character's materials are untouched until they are handed to a `PaintHold`, held once, still held through a change that keeps them, let go when a change throws them away and given back as they were; the lines go into three's standard shader where the test expects and a shader it does not know is left alone; the uniforms follow the fields and the renderer's tone mapping; the light is pulled towards the level from both sides; three's ACES, with the numbers read out of three's own shader, gives back what `unAces` was asked for; an exported file is the same with and without |
 | `catalogue` | every slot has parts; **`every <slot> builds a valid mesh on every body`** (all parts of the slot on four bodies – default, every slider at its minimum, every slider at its maximum, and a big-headed short one: finite positions and normals, no degenerate triangles, valid weights); low and high detail |
 | `condition` | pristine → torn fades colour, opens cloth and shows skin; per-piece condition; armour and skirts keep what they must; **`every <slot> builds worn out`** |
 | `configuration` | presets round-trip through JSON (one test per world); every preset is filed under one world; themed random characters only use their theme; presets only name parts that exist; random characters are repeatable |
@@ -171,7 +171,7 @@ npx vitest run -t "every top"
 npx vitest run -t "builds worn out"
 ```
 
-The whole suite takes **about 12 minutes** on a small machine. Run it in the background and read the log, rather than waiting on it in a terminal with a short timeout:
+The whole suite takes **about 14 minutes** on a small machine. Run it in the background and read the log, rather than waiting on it in a terminal with a short timeout:
 
 ```bash
 npx vitest run > /tmp/vitest.log 2>&1 &
