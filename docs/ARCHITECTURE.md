@@ -1,0 +1,119 @@
+# How Flexoid is put together
+
+A character is a function of a small JSON config. Nothing is loaded: the skeleton, the body, every garment, the textures and the animations are computed, and recomputed when the config changes.
+
+```
+FlexoidConfig ──► body sliders ──► Rig (joints, tubes, scale K)
+                                     │
+        parts worn (one per slot) ───┤  each part draws into colour channels:  Ctx + MeshBuilder
+                                     │       wear: tears cut the cloth, threads hang from the hems
+                                     ▼
+                         body, drawn last, minus what the clothes cover
+                                     │
+                         contact shadows across all pieces, colours packed to bytes
+                                     │
+                         one SkinnedMesh per colour channel, all on one Skeleton
+                                     │
+                         clips baked for this skeleton on demand (cached)
+```
+
+## Coordinates and units
+
+- +Y up, the character faces +Z, the character's left is +X.
+- Everything is modelled in **reference space**: metres on a figure 1.75 m tall. `rig.K` scales reference space to the character's real height (`params.height`), and is applied once, when geometry is baked and bones are placed.
+- Angles around a tube (`theta`) are radians. On the torso, neck, head and legs: 0 = the character's left, 90° = front (`FRONT`), 180° = right, 270° = back (`BACK`). On the arms, which are modelled in T-pose: 0 = front, 90° = up, 180° = back, 270° = down. On legs, `t` grows downward (hip → ankle); on the torso it grows upward (crotch → neck).
+
+## Module map
+
+| Path | What it is |
+|---|---|
+| `src/core/params.ts` | the body sliders (`BODY_PARAMS`), their ranges and defaults |
+| `src/core/bones.ts` | the skeleton: 56 bones (humanoid naming, three per finger, four cape bones), skin-weight helpers (`skin`, `skinMix`, `skinRamp`, `skinMirror`, `mirrorBone`) |
+| `src/core/tube.ts` | `Tube`: a stack of super-elliptic rings along an axis; surface lookup and weights |
+| `src/core/rig.ts` | `buildRig(params)`: dimensions (`Dims`), joint positions, the eleven tubes with their named landmarks, finger layout |
+| `src/core/builder.ts` | `Sink` (raw vertex streams per channel), `addGrid`, `loft` (a shell over a tube), `sweep` (a section along a path), `addGeometry`, `paintShading`, `MeshBuilder` |
+| `src/core/prims.ts` | `ball`, `lathe`, `box`, `cyl`, `sheet`, and the placement helpers `xf`, `facing` |
+| `src/core/occlusion.ts` | `shadeOcclusion` (contact shadows between pieces), `packColors` |
+| `src/core/weather.ts` | `grime` (stains and mud in the vertex colours) |
+| `src/core/math.ts` | `clamp`, `lerp`, `smoothstep`, `band`, `spow`, `hash`, `noise1`, `angDiff` |
+| `src/body/body.ts` | `buildBody`: skin for what the clothes leave bare, limb-to-torso joins, hands, feet, surface anatomy; face options |
+| `src/body/head.ts` | the sculpted head grid, eyes, and the painted face and eye textures |
+| `src/body/shoulder.ts` | the chest-to-arm blend and the shoulder weights that clothes share with the skin |
+| `src/parts/types.ts` | `PartDef`, `Ctx` (the build context), slots, themes, the registry |
+| `src/parts/util.ts`, `gear.ts` | shared garment and strapped-gear helpers (see `PARTS.md`) |
+| `src/parts/*.ts` | the catalogue: one file per slot family, plus `historic.ts`, `modern.ts`, `scifi.ts`; `themes.ts` files the core parts under worlds; `all.ts` imports everything |
+| `src/parts/tear.ts` | wear and tear (see `WEAR.md`) |
+| `src/materials.ts` | one `MeshStandardMaterial` per channel: look per `MatKind`, `weathered` colours |
+| `src/textures.ts` | the small tiling inked texture per material kind, at four wear levels |
+| `src/ink.ts` | `InkRenderer`: the outline pass |
+| `src/anim/*` | pose language, IK solver, clips, baking, cape solver (see `ANIMATION.md`) |
+| `src/Flexoid.ts` | the class users hold: config in, meshes and mixer out |
+| `src/config.ts`, `presets.ts`, `random.ts` | config types and palettes; the 42 presets and their grouping; `randomConfig`, `recolor` |
+| `src/export.ts`, `src/node.ts` | GLB/glTF export; shims that make it work in Node |
+| `demo/` | the Workshop (`main.ts`) and the contact-sheet page (`sheet.ts`) |
+
+## The rig
+
+`buildRig` turns the sliders into:
+
+- **`dims`** – key measurements in reference space (`hipY`, `shoulderY`, `shX`, `elbowX`, `wristX`, `legU`, `legL`, `hh` head height, `hs` head scale, …). Parts read these instead of hard-coding heights.
+- **`joints`** – rest position of every bone.
+- **`tubes`** – `torso`, `neck`, `head`, `armL/R`, `handL/R`, `legL/R`, `footL/R`. Right-side tubes are mirrors of the left.
+- **`K`** – the scale that puts the crown at `params.height`.
+
+A **tube** is the central idea. It is a stack of rings along a straight axis; each ring has a centre, four radii (so front/back and inner/outer can differ) and a super-ellipse exponent (2 = ellipse, higher = boxier). Between rings everything is interpolated smoothly. A tube answers:
+
+- `surf(t, theta, outP, outN)` – the surface point and normal at `t` (0..1 along) and `theta` (around)
+- `skin(t, out)` – the bone weights at `t`
+- `m(name, ds)` – the `t` of a named landmark plus `ds` metres; `tOf(s)` / `sOf(t)` convert between `t` and the coordinate along the axis
+- `ring(t)`, `pos(t, theta)`, `stations(from, to, density)`, `length`
+
+Landmarks:
+
+| Tube | Names |
+|---|---|
+| torso | `crotch`, `hips`, `belt`, `waist`, `ribs`, `chest`, `shoulder`, `collar`, `neckBase`, `neckMid`, `neckTop` |
+| neck | `base`, `mid`, `top` |
+| head | `chin`, `mouth`, `nose`, `ears`, `eyes`, `brow`, `hatLine`, `hairline` (and the rest in `rig.ts`) |
+| arm | `start`, `shoulder`, `bicep`, `elbow`, `forearm`, `wrist`, `end` |
+| hand | `wrist`, `palm`, `knuckles`, `tip` |
+| leg | `start`, `hip`, `thigh`, `knee`, `calf`, `shin`, `ankle`, `end` |
+| foot | `heel`, `ankle`, `arch`, `ball`, `toe` |
+
+The body is drawn from these tubes, and **clothes are drawn as shells offset from the same tubes**. That is why clothes fit every body, and why they deform exactly like the skin under them: a shell vertex takes the tube's weights at its `t`.
+
+## Building a character (`Flexoid.rebuild`)
+
+1. `buildRig(body)`; bones are placed and the inverse bind matrices set.
+2. A `Ctx` is made for the rig; `c.worn` lists the part of every slot, so parts can see each other.
+3. Hat, full-head mask and raised hood decide what happens to hair and ears (`hideHair`, `hatLine`, `hideEars`, `hoodUp`).
+4. For each worn part, in slot order: a fresh `MeshBuilder`; `c.begin(def, level)`; `def.build(c)`. If the tear system reports the build cut something it should not have (`tears.conflict`, `tears.layered`), the part is built a second time with the hem rules corrected. Then `tears.fray` hangs threads from torn hems, `tears.clip` removes whatever was sewn onto cloth that is now gone, and the part's `covers` (minus what the tears expose) are collected.
+5. `commit`: one geometry per channel, scaled by `K`, painted shading baked to vertex colours, grime added for worn parts, one `SkinnedMesh` named `<slot>_<channel>` with one material.
+6. The body is built last (`buildBody`), skipping every stretch of tube a part declared covered. Channels: `skin`, `head` (painted face texture), `ear`, `earIn`, `eye`.
+7. `shadeOcclusion` darkens vertices that face nearby surface of *any* piece (under a chin, inside a collar, under a pack); `packColors` stores the colours as bytes.
+8. If a clip is playing it is re-baked for the new skeleton and resumes at the same time.
+
+Changing a colour does none of this: `setPartColor` and `setColor` only set material colours (and repaint the face texture for skin tone).
+
+## Surfaces, materials and the look
+
+- Geometry carries `position`, `normal`, `uv`, `color`, `skinIndex`, `skinWeight`. UVs are in units of 0.25 m so the shared textures tile at a real-world scale.
+- **Colour** is the material's colour. **Texture** is a small grey-scale inked tile per `MatKind`, shared by every material of that kind and multiplied by the colour. **Shading** that a painter would add by hand (dark hollows, worn highlights on edges, shadowed undersides, contact shadows, dirt) is in the vertex colours. All three survive a glTF export as plain PBR + `COLOR_0`.
+- Materials are matte `MeshStandardMaterial`s; the comic look comes from the textures and the outline, not from a custom lighting model.
+- `InkRenderer` (`src/ink.ts`) draws the outline as a screen-space pass: lines where materials meet, on the silhouette (heavier), along creases and in hollows. Meshes that share `userData.ink` count as one surface; `userData.noInk` keeps an object free of lines; `userData.inkValleys = false` is for surfaces whose lines are painted (the face).
+- The face is the exception to "no per-character textures": the head mesh has a painted texture (skin tones, lips, brows, lashes, lines, stubble) and a normal map, laid out in the head grid's own coordinates so paint and geometry always line up. It is painted coarse first and refined between frames (`setFaceResolution`, `refineFace`).
+
+## Body joins
+
+Arms and legs are separate tubes from the torso. On bare skin, `body.ts` joins them: each limb column is traced to the torso surface (`entry`), flares out to meet it at a tangent (`limbRoot`), and its weights fade from torso to limb over a few centimetres. `shoulder.ts` does the same for the chest-to-arm blend and exposes the result (`shoulderBlend`, `shoulderSkin`) so a sleeve or a jacket body lifted over the shoulder moves with the skin; `Ctx.loft` applies those weights to anything drawn on the torso or the arms unless the part brings its own.
+
+## Export
+
+`exportGLB` / `exportGLTF` put the character in its rest pose at the origin, take the clips asked for (`animations: ClipName[] | 'all' | 'none'`, plus `extraClips` of your own), add tangents to normal-mapped meshes, run three's `GLTFExporter` and put the live pose back. The file has one skeleton, one skinned mesh per channel with humanoid bone names, and the textures embedded. In Node, `src/node.ts` supplies `FileReader`, a canvas stand-in and a PNG encoder; import it before exporting.
+
+## Design rules that keep it working
+
+- **Parts never know each other by id.** They ask for tags (`c.has('boots', 'tall')`) and layer themselves with the gap helpers.
+- **Everything is deterministic.** Random choices come from hashes of the part id (`c.rand(n)`) or a seed, so a config always builds the same character.
+- **One mesh, one material, one channel.** It keeps recolouring cheap and exports clean in every engine.
+- **The body hides what is covered.** Covers save triangles and stop skin poking through in motion; a tear re-exposes its stretch.

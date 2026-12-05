@@ -1,0 +1,177 @@
+# Writing parts
+
+A part is one piece a character can wear in one slot: a jacket, a pair of boots, a quiver, a haircut. It is a `PartDef`, registered at import time, whose `build(c)` draws geometry into named colour channels. `README.md` has the smallest possible example; this is the long version.
+
+## Anatomy of a part
+
+```ts
+import { themed } from './types';
+import { LAYER, INK, strokes, FRONT } from './util';
+
+const registerPart = themed('modern');          // or `registerPart` from './types' for a part that fits any world
+
+registerPart({
+  id: 'gilet',
+  slot: 'top',
+  label: 'Padded gilet',
+  tags: ['outer', 'open'],                       // what other parts may need to know (see Tags)
+  channels: {                                    // every channel is a mesh, a material and a colour the user can change
+    main: { label: 'Shell', color: '#3f5a45', kind: 'cloth' },
+    lining: { label: 'Lining', color: '#c9772e', kind: 'cloth' },
+    metal: { label: 'Zip & snaps', color: '#b9bcc2', kind: 'metal' },
+    ink: INK,                                    // drawn seams and folds
+  },
+  build(c) {
+    const torso = c.t.torso;
+    c.loft('main', torso, { from: torso.m('belt', -0.02), to: torso.m('collar'), offset: LAYER.outer, lipStart: 0.006, lipEnd: 0.006 });
+    if (!c.ragged) { /* hem trim, only while the hem is whole */ }
+    strokes(c, 'ink', torso, LAYER.outer + 0.001, [[torso.m('belt'), torso.m('chest'), FRONT, FRONT]]);
+  },
+  covers: (c) => [{ tube: 'torso', from: c.t.torso.m('belt'), to: c.t.torso.m('shoulder') }],
+});
+```
+
+- **`id`** is unique within its slot and is what configs store. Never rename a shipped id: saved configs and presets name it.
+- **`channels`**: 3–6 meaningfully separate ones per garment (main cloth, panels or trim, straps or leather, hardware, accent or glow, `ink`), with good default colours. `color` may be `@skin`, `@hair` or `@eyes` to follow the character's palette. `kind` chooses the look and the shared texture: `cloth`, `denim`, `knit`, `felt`, `straw`, `leather`, `rubber`, `metal`, `mail`, `fur`, `glass` (takes `opacity`), `plastic`, `glow` (emissive), and `skin`, `hair`, `eye` for the body. Drawing into a channel that is not declared throws.
+- **`build(c)`** may be called twice for one build (the tear system sometimes asks for a second go), so it must not keep state between calls.
+- **`covers(c)`** lists stretches of body tube the part hides completely. The body is not drawn there: fewer triangles, and no skin poking through when the cloth stretches. Tops, bottoms, boots and gloves should always declare them (`torsoCover`, `armCover`, `seatCover`, `legCover`, `bootCovers`, `gloveCovers` do the usual cases). Only claim what is hidden from every angle and in every pose.
+- **`hat`** (hats, and masks that cover the head): `{ hair: 'keep' | 'tuck' | 'hide', line?, hidesEars? }`. `tuck` flattens hair under the hat line, `hide` removes it.
+- **`themes`**: the worlds a part belongs in (`historic`, `modern`, `scifi`, `wasteland`); leave it out for a part that goes anywhere. `themed('scifi')` returns a `registerPart` that files everything under one theme. The core catalogue is themed in one table, `src/parts/themes.ts`.
+
+A new part file must be imported from `src/parts/all.ts`. After adding parts, update the table and the counts in `README.md` (`python3 scripts/dev/parts-table.py` prints the table).
+
+## The build context `c`
+
+| | |
+|---|---|
+| `c.d` | `Dims`: key heights and widths in reference metres |
+| `c.t.torso`, `c.tube('arm', side)` … | the body tubes |
+| `c.J('LeftHand')` | rest position of a joint |
+| `c.m('main')` | the `Sink` of a channel, for the free-standing primitives |
+| `c.loft(channel, tube, opts)` | a shell over a tube: the way cloth is drawn. Applies shoulder weights and wear |
+| `c.n(cols)` | a column count scaled by the detail setting |
+| `c.rigid('Head')` | weights that follow one bone |
+| `c.sides((side, sgn, bone) => …)` | run once per side; `sgn` is +1 for the character's left; `bone('Hand')` → `LeftHand` |
+| `c.worn`, `c.has(slot, tag?)` | what else is worn |
+| `c.condition`, `c.ragged`, `c.torn`, `c.rand(n)` | wear (see `WEAR.md`) |
+| `c.keepHem(limb)`, `c.whole()` | tell the tear system what must stay in one piece |
+| `c.hatLine`, `c.hideHair`, `c.hideEars`, `c.hoodUp` | set by the hat, mask or hood being worn |
+
+### `loft` options
+
+`from` / `to` (numbers or functions of theta: necklines, hairlines), `theta: [a, b]` for a partial sweep (an open-front jacket), `offset` (a number or `(k, theta, t) => metres` from the skin; `k` runs 0..1 along the range), `lipStart` / `lipEnd` (fold a free edge inward so cloth looks solid; **also what marks an edge as a hem that can fray**), `warp(p, k, theta, t)` to push points after the fact (a hanging sleeve, a belly), `skin(s, k, theta, t, p)` to adjust weights, `rows` (a density per unit `t`, or a function of `t`), `steps` (exact rows for short bands), `ks` (explicit row positions), `cols`, `flip`, `uv`, `tear` (`false`: never tear this piece; `true`: tear it even in a slot that normally does not).
+
+### Free-standing shapes
+
+From `src/core/prims.ts` and `builder.ts`, each drawing into a `Sink` with a `Skin` (or a function from position to `Skin`): `ball`, `lathe` (a profile turned around an axis), `box`, `cyl`, `sheet`, `sweep` (a round or elliptical section along a path: straps, cords, horns, rims), `addGeometry` (any three.js geometry). `xf(pos, rot, scale)` and `facing(pos, dir, scale, roll)` make the placement matrices.
+
+## Layering
+
+Every garment sits at a fixed distance from the skin, so layers never fight:
+
+| `LAYER` | metres | for |
+|---|---|---|
+| `under` | 0.004 | underwear, tights, the hand part of gloves |
+| `bottom` | 0.008 | trousers, shorts |
+| `boot` | 0.0105 | boot shafts and glove cuffs: over trousers, under shirt sleeves |
+| `top` | 0.0125 | shirts |
+| `outer` | 0.0165 | jackets, hoodies, robes |
+| `armor` | 0.027 | plate |
+
+Anything strapped on top asks how far out it has to sit, and gets an answer that depends on what is worn:
+
+- `topLayer(c)`, `frontLayer(c)`, `topEase(c)` (util.ts) – the surface of the top
+- `waistGap(c)`, `legGap(c, low)`, `shinGap(c)`, `armGap(c, fore)` (gear.ts) – for belts, thigh rigs, shin guards, bracers
+- `sleeveGap(c)` (gloves.ts), `shaftGap` (boots.ts), `gapOf(c)` (hats.ts: over hair, hoods and full-head masks), `topGap`, `shoulderClear` (capes.ts)
+
+Gear must work over every top and bottom **and on bare skin**. If something z-fights (shimmering patches on a sheet), one of the two is not using the gap helpers.
+
+## Tags
+
+Parts never test each other's ids. They read tags:
+
+| Slot | Tag | Means | Read by |
+|---|---|---|---|
+| top | `sleeves` | long sleeves at shirt thickness | arm gear, gloves |
+| top | `thicksleeves` | long sleeves at jacket thickness | arm gear, gloves |
+| top | `halfsleeves` | sleeves that stop above the elbow | upper-arm gear |
+| top | `cropped` | ends above the waist | belts |
+| top | `outer` | sits at jacket thickness (`topLayer` answers `LAYER.outer`) | everything worn over a top |
+| top | `ease` | hangs loose off the body by the default amount (`topEase`) | neckwear, harnesses |
+| top | `open` | worn open down the front | neckwear, harnesses |
+| top | `lowneck` | neckline below the collarbone | neckwear |
+| top | `skirted` | has skirts or tails below the waist | bottoms, belts, capes, mending patches |
+| top, bottom | `armor` | plate thickness (`LAYER.armor`) | everything strapped over it, gloves, mending patches |
+| bottom | `trousers`, `bulky`, `short` | leg coverage and thickness | leg gear, boots |
+| boots | `tall` | shaft reaches the shin | shin gear, trouser tuck |
+| gloves | `cuffed` | cuff over the forearm | bracers, wear |
+| cape | `hood-up` | a raised hood | hair, hats |
+
+Two older spellings survive inside the themed files for their own gap helpers, alongside the shared tags: `longsleeve` (historic.ts) and `sleeved` (modern.ts). New code should read `sleeves` / `thicksleeves`.
+
+Give a new garment the tags that describe it and the rest of the catalogue treats it correctly. If a part needs to know something no tag says, add a tag (and a row here) rather than an id check.
+
+## Where the helpers are
+
+All helpers in the part files are exported; reuse them before writing a new one, and export your own.
+
+| File | Helpers |
+|---|---|
+| `util.ts` | `LAYER`, `FRONT`, `BACK`, `band` (a raised band around a tube), `patch` (a puffed panel), `ridge`, `piping` (a cord along a path on a tube), `strokes` / `torsoStrokes` (ink lines; `Stroke = [t0, t1, theta0, theta1]`), `joint` (crease fans at elbow and knee), `creases`, `finer` (extra rows near a joint), `rivets`, `spread`, `near`, `skinAt`, `torsoEase`, `shoulderLift`, `shoulderCaps`, `seat`, `trouserLegs`, `seatCover`, `legCover`, `underBriefs`, `skirt` (+ `skirtLines`, `pleatLines`), `INK` |
+| `tops.ts` | `neckline`, `vneck`, `bodice`, `fitted`, `fittedSleeves`, `sleeves`, `collarTrim`, `placket`, `buttons`, `weltPockets`, `cuffs`, `bodyLines`, `openFront`, `frontEdges`, `torsoCover`, `armCover` |
+| `bottoms.ts` | `outer`, `legLines`, `tailoring`, `buckle` |
+| `boots.ts` | `shoe`, `shell`, `upper`, `sole`, `welt`, `lugs`, `treadBars`, `shaft`, `shaftBand`, `collar`, `tongue`, `lacing`, `laceRows`, `buckledStrap`, `pullLoop`, `toeCap`, `heelCounter`, `bootCovers`, and the `*Spec` tables the stock boots are built from |
+| `gloves.ts` | `hand`, `digit`, `fingerTube`, `fingerSeams`, `cuff`, `wristStrap`, `gloveCovers`, `sleeveGap` |
+| `gear.ts` | placement: `on(tube, t, theta, off)` → a point with its normal, `frame`; shapes: `slab`, `plate`, `ringOn`, `spike`, `pouch`, `strap`, `wrapping`, `jointPad`; assemblies: `belt` (returns a function that places things on it), `plateBuckle`, `sling` + `slingStrap`, `shoulderGuard`, `bracer`, `armBand`, `spikedCuff`, `kneePad`, `shinGuard`, `thighRig`; `mixSkin`, `hipSkin`; the gaps above |
+| `back.ts` | `onTorso`, `backScale`, `ribbon`, `buckle`, `baldric`, `slung`, `wing`, `torsoSkin` |
+| `hats.ts` | `gapOf`, `lineOf`, `bandFrame`, `brim`, `dome`, `hoop`, `meridian`, `overTop`, `rivets` |
+| `hair.ts` | scalp and hairline (`drawScalp`, `hairline`, `tuck`, `underHat`), locks and strands (`lock`, `strand`, `curtain`, `tail`, `puffs`, `hangLock`) |
+| `glasses.ts` | lens shapes (`ROUND`, `SQUARE`, `WAYFARER`, `AVIATOR`), `fit`, `lens`, `rimPath`, `temple`, `pads`, `wireFrame`, `acetateFrame` |
+| `neck.ts` | `on`, `strip`, `neckBand` |
+| `capes.ts` | `cloak`, `clasp`, `capeSkin`, `backLine`, `calfHem`, `topGap`, `shoulderClear` |
+| `wear.ts` | `sewnPatch`, `mend`, `taped`, `ticks` |
+| `body/body.ts` | `faceInfo(c)` (where eyes, nose, mouth and ears are, for masks and glasses), `finger`, `fingers`, `thumb` |
+
+The quickest way in is to read the two or three stock parts closest to what you are making: tops and bottoms for garments, `gear.ts` for anything strapped on.
+
+## Skinning
+
+- Cloth drawn with `c.loft` takes the tube's weights; on the torso and arms it also gets the shoulder blend, so a sleeve head moves like the skin under it.
+- Rigid things follow one bone: `c.rigid('Head')`, `c.rigid('LeftLowerArm')`.
+- In between: `skinAt(tube, t)` (the body's weights at a height), `mixSkin(['Hips', 0.6], ['Spine', 0.4])`, `skinMix`, or a function from position to `Skin` for a shape that spans a joint (a long holster, a scabbard).
+- Capes and anything that should swing use the four cape bones (`capeSkin`); their motion is solved when clips are baked.
+- Things carried at the hip are rigid on `Hips`. They do not swing, and a hanging hand can pass through them; keep them compact and outside the hand's arc.
+
+## Budget
+
+A garment is roughly 3–8k triangles, an accessory 0.3–2.5k; the heaviest tops in the themed batches reach 12–20k and that is too many to repeat. Use `c.n(cols)` for column counts and densities for rows, so the detail setting works.
+
+## Wear
+
+Every part is built at four wear levels. Read `WEAR.md`; the short version:
+
+- draw cloth with `c.loft` and give free edges a lip, and tops, bottoms and capes fray and tear by themselves
+- skip trims that close a hem when it will be torn: `if (!c.ragged) cuffs(…)`
+- hard things do not tear: at `c.ragged` and `c.torn` they dent, crack, lose a piece, go dark – chosen with `c.rand(n)` so it is the same every build
+- nothing may float or break at any level
+
+## Checklist
+
+1. `npm run typecheck` is clean.
+2. `npx vitest run -t "every <slot>"` passes (valid mesh on every body, and worn out).
+3. A contact sheet (see `DEVELOPMENT.md`): three angles, three bodies, `Idle` / `TPose` / an action clip, three wear levels, with the things it must coexist with. Looked at, not just rendered.
+4. `npx tsx scripts/dev/stray.ts <slot>/<id>` finds nothing far from the body.
+5. Tags, themes, covers and 3–6 channels with sensible defaults are in place; the README table is updated.
+6. For a batch: one or two presets in `src/presets.ts` (or the theme file's `*_PRESETS`) that show it off, filed in `PRESET_GROUPS`.
+
+## Pitfalls found the hard way
+
+- `piping` and `strokes` do not apply the shoulder lift: a line that crosses the shoulder on a lifted garment sinks into it. Keep ink off that zone or add the lift to the offset (`shoulderLift(c)`).
+- Piping thinner than about 3 mm disappears under the outline pass.
+- `brim()` in hats.ts starts at an inner radius of 0.985: a shape function with a fractional power of `r - 1` gives `NaN` there. Clamp.
+- `topLayer(c)` reports the standard layer of the top, not the extra thickness of a layered one (a jacket over a shirt front): gear over such tops needs a little more room.
+- The leg tube ends in a pole at the ankle. A loft that runs to `t = 1` closes to a point; stop at `leg.m('ankle')`.
+- `skirt()` keeps clear of bare thighs by default; over trousers pass `clear: 0.03`, or wide trousers poke through in `Idle`.
+- Soles never lift the foot: a platform or a heel is drawn downward and outward, and tall heels show the bare foot from below.
+- A garment whose inner layer (a shirt front under a jacket) has its own hem needs `tear: false` on that inner piece, or a hem trim skipped at `c.ragged`; the tear system recovers by rebuilding, but it is cheaper to say so.
+- Glow channels do not tear or fade the way cloth does: for "dead" lights at `torn`, draw them in a dark channel instead.

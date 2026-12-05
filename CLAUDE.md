@@ -1,0 +1,46 @@
+# Flexoid – notes for coding sessions
+
+Flexoid is a procedural, rigged, animated humanoid in TypeScript + three.js. There are no art assets: the body, every garment and every animation is code. `README.md` is the user-facing manual; the notes under `docs/` are for whoever changes the code.
+
+| Read | For |
+|---|---|
+| `docs/ARCHITECTURE.md` | how a character is built, from sliders to skinned meshes; module map |
+| `docs/PARTS.md` | writing clothes and accessories: conventions, layering, tags, helpers, checklist |
+| `docs/WEAR.md` | wear levels: fading, grime, tearing, and how a part cooperates |
+| `docs/ANIMATION.md` | the pose language, adding a clip, baking, the cape |
+| `docs/DEVELOPMENT.md` | commands, looking at renders, tests, export, building the Workshop |
+| `docs/STATUS.md` | what exists, known weak spots, ideas not built |
+
+## Commands
+
+```bash
+npm ci
+npm run dev -- --port 5173 --strictPort   # Workshop at /, contact sheets at /sheet.html
+npm run typecheck                          # must stay clean
+npx vitest run -t "every top"              # one test by name; see below before running the whole suite
+npm run export -- Knight out.glb           # GLB from a preset or a saved config
+npm run build:demo                         # the Workshop as static files in dist-demo/
+```
+
+## Things that will save you time
+
+- **Look at what you make.** Geometry bugs do not show in tests. Start the dev server, render a contact sheet with `scripts/shot.cjs` (spec format in `docs/DEVELOPMENT.md`; `scripts/dev/sheet-spec.py` writes specs), open the PNG and fix what you see: front, side and back, a big, a small and a female body, `Idle`, `TPose` and one action clip, and at `ragged` and `torn` as well as `pristine`.
+- **The full test suite takes 9–10 minutes** and each test has 60 s. Run single tests with `-t` while working; run everything in the background into a log before a commit that touches shared code.
+- **`tsx` scripts must live inside the repository** (they import `three` from its `node_modules`). Scripts that build a character in Node start with `import '../../src/node'` (canvas and FileReader shims).
+- **If the dev server serves stale code** (errors about missing exports after an edit), restart it; the file watcher goes stale now and then.
+- Coordinates: +Y up, the character faces +Z, the character's **left is +X**. Lengths are reference metres for a 1.75 m figure; the rig's `K` scales them to the character.
+- Parts react to each other through **tags**, never through ids (`c.has('top', 'thicksleeves')`). A new garment that should be treated like a jacket only needs the tag.
+- One mesh per colour channel, named `<slot>_<channel>`. Every channel is user-recolourable.
+- Code style: compact, a short comment where the *why* is not obvious, no banners. Helpers in part files are exported so the next part can reuse them.
+
+## Style and originality
+
+The look is a hand-inked comic style: chunky readable shapes, panels, straps, visible seams, exaggerated proportions and poses, flat lighting with inked textures and an outline pass. Smooth featureless "balloon" surfaces are the thing to avoid.
+
+Every design is an original, generic archetype (a space suit, a gambeson, a parka, a wasteland raider). Do not recreate a specific existing character, costume, logo or brand, whatever the reference that set the style.
+
+## Housekeeping
+
+- No licence has been chosen for this project; do not add one unasked.
+- Keep the parts table and the counts in `README.md` true when parts are added (`python3 scripts/dev/parts-table.py`).
+- The Workshop demo is also published by hand as a hosted page from `dist-demo/`; rebuilding it does not update that page.
