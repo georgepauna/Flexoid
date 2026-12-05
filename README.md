@@ -607,21 +607,21 @@ Level 0 against the full build at its default detail, files without clips:
 
 | | full: meshes | triangles | .glb | level 0: meshes | triangles | .glb | quantized |
 |---|---|---|---|---|---|---|---|
-| Astronaut | 42 | 57,672 | 3,934 KB | 2 | 48,954 | 2,494 KB | 2,228 KB |
-| Salvager | 54 | 77,211 | 5,065 KB | 2 | 65,134 | 3,498 KB | 3,135 KB |
-| Farmhand | 40 | 99,074 | 6,333 KB | 1 | 79,167 | 4,558 KB | 4,129 KB |
-| Woodsman | 48 | 86,914 | 5,719 KB | 1 | 57,830 | 3,567 KB | 3,252 KB |
+| Astronaut | 42 | 57,672 | 3,908 KB | 2 | 48,954 | 2,467 KB | 2,201 KB |
+| Salvager | 54 | 82,478 | 5,248 KB | 2 | 70,078 | 3,657 KB | 3,271 KB |
+| Farmhand | 40 | 99,074 | 6,276 KB | 1 | 79,475 | 4,513 KB | 4,083 KB |
+| Woodsman | 48 | 86,914 | 5,692 KB | 1 | 57,880 | 3,536 KB | 3,221 KB |
 
 Level 1 against the full build at detail 0.6:
 
 | | full: meshes | triangles | .glb | level 1: meshes | triangles | .glb | quantized |
 |---|---|---|---|---|---|---|---|
-| Astronaut | 42 | 32,705 | 2,964 KB | 2 | 7,994 | 559 KB | 501 KB |
-| Salvager | 54 | 45,897 | 3,863 KB | 2 | 7,994 | 612 KB | 550 KB |
-| Farmhand | 40 | 54,096 | 4,648 KB | 1 | 7,998 | 619 KB | 559 KB |
-| Woodsman | 48 | 46,392 | 4,189 KB | 1 | 7,981 | 548 KB | 496 KB |
+| Astronaut | 42 | 32,705 | 2,938 KB | 2 | 7,994 | 556 KB | 497 KB |
+| Salvager | 54 | 55,886 | 4,224 KB | 2 | 8,000 | 611 KB | 548 KB |
+| Farmhand | 40 | 54,096 | 4,588 KB | 1 | 7,993 | 614 KB | 553 KB |
+| Woodsman | 48 | 46,392 | 4,161 KB | 1 | 7,995 | 546 KB | 493 KB |
 
-Quantized, the same four are 283–350 KB at level 2 and 144–196 KB at level 3. Twenty clips add about 0.8 MB to a file (0.5 MB with `bones: 'few'`), unless they are shared (below). `npx tsx scripts/dev/game-report.ts --lod 0` prints these tables for any presets and level.
+Quantized, the same four are 283–349 KB at level 2 and 146–198 KB at level 3. (The Salvager is the one of the four with a bust: the cloth over it is kept as fine at low detail as at full, or one layer shows through the next, so her full build loses less to a lower `detail` than the others.) Twenty clips add about 0.8 MB to a file (0.5 MB with `bones: 'few'`), unless they are shared (below). `npx tsx scripts/dev/game-report.ts --lod 0` prints these tables for any presets and level.
 
 What levels 1 to 3 give up: drawn lines and anything finer than their triangles; metal's shine, a lamp's glow and the face's normal map; and at low budgets the holes of torn cloth can close and a contact shadow becomes a flat tone. What level 0 costs: as many triangles as a full build nearly, and a 2048 px texture for each character (22 MB on a graphics card with its mipmaps, uncompressed).
 
