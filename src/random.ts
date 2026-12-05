@@ -1,7 +1,7 @@
 import { BODY_PARAMS, BodyParams } from './core/params';
 import { FACE_OPTIONS, FaceOptions } from './body/body';
 import { FlexoidConfig, HAIR_TONES, SKIN_TONES } from './config';
-import { listParts, SlotId, SLOTS } from './parts/types';
+import { listParts, SlotId, SLOTS, Theme } from './parts/types';
 
 /** Small seedable generator (mulberry32). */
 export function rng(seed: number): () => number {
@@ -30,8 +30,8 @@ function hsl(h: number, s: number, l: number): string {
 /** How often each slot is left empty in a random character. */
 const EMPTY_CHANCE: Record<SlotId, number> = { hair: 0.06, beard: 0.72, hat: 0.5, glasses: 0.68, top: 0.03, bottom: 0, boots: 0.08, gloves: 0.6, cape: 0.72, neck: 0.72, back: 0.75, belt: 0.45, harness: 0.7, arms: 0.6, legs: 0.6, mask: 0.85, shoulders: 0.8, hip: 0.6, wear: 0.65 };
 
-/** A random but coherent character. Pass a seed for a repeatable result. */
-export function randomConfig(seed: number = Math.floor(Math.random() * 2 ** 31)): FlexoidConfig {
+/** A random but coherent character. Pass a seed for a repeatable result, and a theme to dress it for one kind of world. */
+export function randomConfig(seed: number = Math.floor(Math.random() * 2 ** 31), opts: { theme?: Theme | null } = {}): FlexoidConfig {
   const r = rng(seed);
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
   // a small palette of related hues keeps the outfit from looking like confetti
@@ -58,7 +58,7 @@ export function randomConfig(seed: number = Math.floor(Math.random() * 2 ** 31))
 
   const parts: FlexoidConfig['parts'] = {};
   for (const slot of SLOTS) {
-    const options = listParts(slot);
+    const options = listParts(slot, opts.theme);
     if (!options.length || r() < EMPTY_CHANCE[slot]) {
       parts[slot] = null;
       continue;

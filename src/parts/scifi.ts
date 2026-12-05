@@ -15,8 +15,10 @@ import { armGap, belt, frame, Gap, hipSkin, legGap, mixSkin, on, shinGap, slab, 
 import { fromFront, hairOffsetAt, noseAt, onHead, smooth, stand } from './hair';
 import { gapOf, hoop, meridian, overTop } from './hats';
 import { armCover, bodice, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, torsoCover } from './tops';
-import { Ctx, registerPart } from './types';
+import { Ctx, themed } from './types';
 import { BACK, band, creases, finer, FRONT, INK, LAYER, legCover, near, patch, ridge, seat, seatCover, trouserLegs, piping, shoulderCaps, shoulderLift, skinAt, Stroke, strokes, topEase, topLayer, torsoEase, torsoStrokes } from './util';
+
+const registerPart = themed('scifi');
 
 /**
  * Science fiction: space suits, powered armour, cyberpunk street wear and the

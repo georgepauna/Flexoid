@@ -27,6 +27,9 @@ import {
   SKIN_TONES,
   SLOT_LABELS,
   SlotId,
+  Theme,
+  THEME_LABELS,
+  THEMES,
   InkRenderer,
 } from '../src';
 
@@ -50,6 +53,7 @@ interface Saved {
   tab?: string;
   spin?: boolean;
   ink?: boolean;
+  theme?: Theme | null;
 }
 function load(): Saved {
   try {
@@ -74,6 +78,8 @@ function start(resumed: Saved): void {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let spin = saved.spin ?? !calm;
   let inked = saved.ink ?? true;
+  // which world the wardrobe is narrowed to (null: everything)
+  let theme: Theme | null = saved.theme && THEMES.includes(saved.theme) ? saved.theme : null;
 
   let saveTimer = 0;
   const persist = () => {
@@ -81,13 +87,13 @@ function start(resumed: Saved): void {
     clearTimeout(saveTimer);
     saveTimer = window.setTimeout(() => {
       try {
-        localStorage.setItem(STORE, JSON.stringify({ config: flex.toJSON(), anim, tab, spin, ink: inked }));
+        localStorage.setItem(STORE, JSON.stringify({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme }));
       } catch {
         /* storage is a convenience only */
       }
     }, 300);
   };
-  hot?.snapshot?.(() => ({ config: flex.toJSON(), anim, tab, spin, ink: inked }));
+  hot?.snapshot?.(() => ({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme }));
 
   // ---- stage -------------------------------------------------------------------
   const stage = $('stage');
@@ -361,9 +367,9 @@ function start(resumed: Saved): void {
   const TABS: { id: string; label: string; build: () => Node[] }[] = [
     { id: 'body', label: 'Body', build: bodyTab },
     { id: 'head', label: 'Head', build: headTab },
-    { id: 'outfit', label: 'Outfit', build: () => [conditionCard(), colourwayCard(), ...(['top', 'bottom', 'boots', 'gloves'] as SlotId[]).map(slotCard)] },
-    { id: 'extras', label: 'Extras', build: () => (['hat', 'glasses', 'mask', 'cape', 'neck', 'back'] as SlotId[]).map(slotCard) },
-    { id: 'gear', label: 'Gear', build: () => (['belt', 'hip', 'harness', 'shoulders', 'arms', 'legs', 'wear'] as SlotId[]).map(slotCard) },
+    { id: 'outfit', label: 'Outfit', build: () => [themeCard(), conditionCard(), colourwayCard(), ...(['top', 'bottom', 'boots', 'gloves'] as SlotId[]).map(slotCard)] },
+    { id: 'extras', label: 'Extras', build: () => [themeCard(), ...(['hat', 'glasses', 'mask', 'cape', 'neck', 'back'] as SlotId[]).map(slotCard)] },
+    { id: 'gear', label: 'Gear', build: () => [themeCard(), ...(['belt', 'hip', 'harness', 'shoulders', 'arms', 'legs', 'wear'] as SlotId[]).map(slotCard)] },
   ];
   if (!TABS.some((t) => t.id === tab)) tab = 'outfit';
   function paintTabs(): void {
@@ -420,6 +426,25 @@ function start(resumed: Saved): void {
     ragged: 'Dirty, frayed at the hems, trims coming off, a hole or two.',
     torn: 'Falling apart: a sleeve gone, knees and elbows through, rust and mud.',
   };
+  /** Narrows every list of parts to one kind of world, and the Random button with it. */
+  function themeCard(): HTMLElement {
+    const set = (t: Theme | null) => {
+      theme = t;
+      paintPanel();
+      persist();
+    };
+    return card(
+      'Wardrobe',
+      theme ? THEME_LABELS[theme] : 'Everything',
+      el(
+        'div',
+        { class: 'chips' },
+        el('button', { class: 'chip', type: 'button', ariaPressed: String(!theme), onclick: () => set(null) }, 'Everything'),
+        ...THEMES.map((t) => el('button', { class: 'chip', type: 'button', ariaPressed: String(theme === t), onclick: () => set(t) }, THEME_LABELS[t])),
+      ),
+      el('p', { class: 'hint' }, 'Shows only the pieces that belong in that kind of world. Random dresses the character from the same wardrobe.'),
+    );
+  }
   /** How used the whole outfit is; single pieces can differ (set on their own card). */
   function conditionCard(): HTMLElement {
     const now = flex.getCondition();
@@ -471,7 +496,10 @@ function start(resumed: Saved): void {
       'div',
       { class: 'chips' },
       el('button', { class: 'chip', type: 'button', ariaPressed: String(!sel), onclick: () => choose(null) }, 'None'),
-      ...listParts(slot).map((p) => el('button', { class: 'chip', type: 'button', ariaPressed: String(sel?.id === p.id), onclick: () => choose(p.id) }, p.label)),
+      // the piece being worn stays listed even when it is from another world
+      ...listParts(slot)
+        .filter((p) => !theme || !p.themes || p.themes.includes(theme) || p.id === sel?.id)
+        .map((p) => el('button', { class: 'chip', type: 'button', ariaPressed: String(sel?.id === p.id), onclick: () => choose(p.id) }, p.label)),
     );
     const kids: Node[] = [chips];
     if (sel && def) {
@@ -674,7 +702,7 @@ function start(resumed: Saved): void {
     if (preset.value) apply(PRESETS[preset.value]);
     preset.value = '';
   };
-  $('btn-random').onclick = () => apply(randomConfig());
+  $('btn-random').onclick = () => apply(randomConfig(undefined, { theme }));
 
   const claude = (window as any).claude;
   const downloads: Promise<any> = claude?.use ? Promise.resolve(claude.use('downloads')).catch(() => null) : Promise.resolve(null);

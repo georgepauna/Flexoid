@@ -15,3 +15,4 @@ import './wear';
 import './historic';
 import './modern';
 import './scifi';
+import './themes';

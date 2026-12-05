@@ -31,6 +31,11 @@ export const SLOT_LABELS: Record<SlotId, string> = {
   wear: 'Wear & tear',
 };
 
+/** The kinds of world a part belongs in. A part with no theme goes anywhere. */
+export const THEMES = ['historic', 'modern', 'scifi', 'wasteland'] as const;
+export type Theme = (typeof THEMES)[number];
+export const THEME_LABELS: Record<Theme, string> = { historic: 'Historic & fantasy', modern: 'Present day', scifi: 'Sci-fi', wasteland: 'Wasteland' };
+
 /** How a colour channel is shaded. */
 export type MatKind = 'cloth' | 'denim' | 'knit' | 'felt' | 'straw' | 'leather' | 'rubber' | 'metal' | 'mail' | 'skin' | 'hair' | 'fur' | 'glass' | 'plastic' | 'eye' | 'glow';
 
@@ -61,6 +66,8 @@ export interface PartDef {
   hat?: { line?: number; hair?: 'keep' | 'tuck' | 'hide'; hidesEars?: boolean };
   /** Tags other parts can react to (e.g. "hood", "longsleeve"). */
   tags?: string[];
+  /** The worlds it belongs in (see THEMES); leave out for a part that goes anywhere. */
+  themes?: Theme[];
 }
 
 export type Side = 'L' | 'R';
@@ -175,6 +182,13 @@ export function registerPart(def: PartDef): PartDef {
 export function getPart(slot: SlotId, id: string | null | undefined): PartDef | undefined {
   return id ? REGISTRY.get(slot)!.get(id) : undefined;
 }
-export function listParts(slot: SlotId): PartDef[] {
-  return [...REGISTRY.get(slot)!.values()];
+/** A `registerPart` that files everything under one theme unless the part names its own. */
+export const themed =
+  (...themes: Theme[]) =>
+  (def: PartDef): PartDef =>
+    registerPart({ themes, ...def });
+/** The parts of a slot; with a theme, only those that belong in it (or anywhere). */
+export function listParts(slot: SlotId, theme?: Theme | null): PartDef[] {
+  const all = [...REGISTRY.get(slot)!.values()];
+  return theme ? all.filter((p) => !p.themes || p.themes.includes(theme)) : all;
 }
