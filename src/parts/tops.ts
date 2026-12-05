@@ -149,10 +149,7 @@ export function bodyLines(c: Ctx, ink: string, off: Fit, hem: number, o: { front
  */
 export function bustLines(c: Ctx, ink: string, off: Fit, o: { gap?: number; under?: boolean } = {}): void {
   const bust = c.rig.bust;
-  if (!bust) return;
-  // asked here and not through a point's height: whoever draws these goes by the span
-  bust.asked?.();
-  if (bust.span > 0.5 || bust.depth < 0.014) return;
+  if (!bust || bust.span > 0.5 || bust.depth < 0.014) return;
   const t = c.t.torso;
   const a = bust.apexX;
   const down = bust.apexY - bust.foldY;

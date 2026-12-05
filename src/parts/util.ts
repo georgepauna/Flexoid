@@ -402,6 +402,15 @@ export interface SkirtOpts {
   lip?: number;
   /** Extra gap that opens up just below the waist seam (a belted tunic blousing out over trousers). */
   bloom?: number;
+  /**
+   * A strip of another skirt's shape, lying on it (an apron's panel): the rows and columns that skirt was drawn
+   * with, the `lines` of its entry in `c.skirts`. The strip then has its points on the skirt's own lines and moves
+   * with the cloth under it, so the two do not cut through each other however coarse they are; `rows` and `cols`
+   * are not used.
+   */
+  on?: { rows: number; cols: number; theta?: [number, number] };
+  /** The cloth before its folds and `extra` is at least this far from the body, by angle and height: what lies on a skirt and on the shirt tail hanging over it. */
+  over?: (theta: number, y: number) => number;
   /** Heights relative to the hip joint between which the cloth passes from the hips to the legs (default [0.05, -0.1]). */
   blend?: [number, number];
   /** Room kept around the bare thighs (default: most of `offset`). Garments worn over trousers want about 0.03. */
@@ -431,17 +440,45 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   const d = c.d;
   const [v0, v1] = o.range ?? [0, 1];
   const slot = c.part?.slot;
-  if (!o.range && (slot === 'top' || slot === 'bottom')) c.hang(slot, o);
+  // at low detail a trim lies on the lines of the skirt it trims, like anything laid on a skirt: two coarse grids of one cut show through each other
+  const cut = o.on || c.detail >= 1 ? undefined : c.cut.find((h) => h.shape.top === o.top && h.shape.hem === o.hem && h.shape.offset === o.offset && h.shape.flare === o.flare && h.shape.pleats === o.pleats && h.shape.hemFn === o.hemFn);
+  const on = o.on ?? cut?.lines;
   const lip = o.range && v1 < 1 ? 0 : (o.lip ?? 0.008);
-  const rows = Math.max(2, Math.round((o.rows ?? Math.max(6, (o.top - o.hem) * 26)) * c.detail * (v1 - v0)));
+  const th0 = o.theta ? o.theta[0] : 0;
+  const th1 = o.theta ? o.theta[1] : TAU;
+  // the other skirt's lines between two edges; one that all but falls on an edge is left to the edge
+  const lines = (a: number, b: number, step: number, from: number): number[] => {
+    const out = [a];
+    for (let k = Math.ceil((a - from) / step + 0.12); from + k * step < b - step * 0.12; k++) out.push(from + k * step);
+    out.push(b);
+    return out;
+  };
+  const vs = on ? lines(v0, v1, 1 / on.rows, 0) : null;
+  const rows = vs ? vs.length - 1 : Math.max(2, Math.round((o.rows ?? Math.max(6, (o.top - o.hem) * 26)) * c.detail * (v1 - v0)));
   const total = rows + (lip ? 2 : 0);
   // a worn hem: the whole skirt and every trim on it share one ragged edge
   if (!o.range || o.range[1] >= 1 || o.range[0] <= 0) c.tears.noteSkirt();
   const rag = o.whole ? null : c.tears.hemRag(channel, o.cols ?? (o.pleats ? o.pleats * 4 : 32));
-  const cols = c.n(rag && !(o.cols && o.cols <= 4) ? rag.cols : (o.cols ?? (o.pleats ? o.pleats * 4 : 32)));
+  const own = c.n(rag && !(o.cols && o.cols <= 4) ? rag.cols : (o.cols ?? (o.pleats ? o.pleats * 4 : 32)));
+  let ths: number[] | null = null;
+  const a0 = on?.theta ? on.theta[0] : 0;
+  const step = on ? ((on.theta ? on.theta[1] : TAU) - a0) / on.cols : 0;
+  // a ragged edge needs columns of its own as well, for the teeth
+  const teeth = !!rag && !(o.cols && o.cols <= 4);
+  if (on) {
+    ths = lines(th0, th1, step, a0);
+    if (teeth) {
+      for (let j = 1; j < own; j++) {
+        const th = th0 + ((th1 - th0) * j) / own;
+        if (ths.every((x) => Math.abs(x - th) > step * 0.12)) ths.push(th);
+      }
+      ths.sort((a, b) => a - b);
+    }
+  }
+  const cols = ths ? ths.length - 1 : own;
+  if (!o.range && !on) c.cut.push({ shape: o, lines: { rows, cols, theta: o.theta } });
+  if (!o.range && (slot === 'top' || slot === 'bottom')) c.hung.push({ slot, shape: o, lines: on ?? { rows, cols, theta: o.theta } });
   const ragDepth = rag ? Math.min(rag.depth, (o.top - o.hem) * 0.45) : 0;
-  const th0 = o.theta ? o.theta[0] : 0;
-  const th1 = o.theta ? o.theta[1] : TAU;
   const kneeY = d.hipY - d.legU;
   const stiff = o.stiff ?? 0;
   const widest = torso.m('hips');
@@ -454,6 +491,87 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   const sink = c.m(channel);
   const i0 = sink.idx.length;
   const first = sink.count;
+  // `bare`: where the cloth itself is, without what this strip adds to it
+  const point = (theta: number, v: number, inLip: boolean, out: Vector3, bare = false): Vector3 => {
+    const more = bare ? 0 : extra - (inLip ? lip : 0);
+    const hem = o.hem - (o.hemFn ? o.hemFn(theta) : 0);
+    let y = o.top + (hem - o.top) * v;
+    if (rag) {
+      // what hangs below the tear is gathered into its edge; a band drawn higher up stays where it was
+      const torn = hem + ragDepth * rag.rag(theta);
+      if (y < torn) y = torn - (0.002 * (torn - y)) / (torn - hem);
+    }
+    // follow the torso down to the hips, then keep the hip outline and flare
+    const t = Math.max(torso.tOf(y), widest);
+    torso.surf(t, theta, _p, _n);
+    const below = smoothstep(o.top, hem, y);
+    const drop = Math.max(0, hipsY - y);
+    const grow = 1 + o.flare * below + drop * 0.12;
+    let gap = o.offset + more + bloom * smoothstep(0, 0.07, o.top - y);
+    if (o.pleats) {
+      const ph = (theta * o.pleats) / TAU;
+      gap += (o.pleatDepth ?? 0.012) * below * (o.sharp ? Math.pow(Math.max(0, ph - Math.floor(ph + 1e-6)), 1.3) : 0.5 + 0.5 * Math.cos(theta * o.pleats));
+    }
+    // lifted as a whole, folds and all: flattening them where it is lifted would twist the row of cells below
+    if (o.over && !bare) gap += Math.max(0, o.over(theta, y) - o.offset - bloom * smoothstep(0, 0.07, o.top - y));
+    let x = _p.x * grow + _n.x * gap;
+    let z = _p.z * grow + _n.z * gap;
+    // never let a thigh show through: stay outside both legs at this height
+    if (y < d.hipY + 0.04) {
+      const r = Math.hypot(x, z) || 1e-6;
+      const cx = x / r;
+      const cz = z / r;
+      leg.ring(leg.tOf(Math.max(0.02, d.hipY - y)), _ring);
+      const rx = _ring.r[0]; // the outer radius, whichever leg is on this side
+      const rz = cz >= 0 ? _ring.r[2] : _ring.r[3];
+      const fade = smoothstep(d.hipY + 0.04, d.hipY - 0.02, y);
+      const need = (Math.abs(cx) * d.hipX + Math.hypot(rx * cx, rz * cz) + clear) * fade + more;
+      if (need > r) {
+        x = cx * need;
+        z = cz * need;
+      }
+    }
+    return out.set(x, y, z);
+  };
+  // where a line is, and the lines either side of it with how far between them
+  const cell = (x: number, by: number, from: number): [number, number, number] => {
+    const f = (x - from) / by;
+    if (Math.abs(f - Math.round(f)) < 1e-6) return [x, x, 0];
+    return [from + Math.floor(f) * by, from + (Math.floor(f) + 1) * by, f - Math.floor(f)];
+  };
+  const skinOf = (p: Vector3): Skin => {
+    // hips at the waist; further down each side follows its own leg
+    const low = (o.seat ?? 0) * smoothstep(0.02, -0.05, p.z);
+    const w = smoothstep(d.hipY + (o.blend ? o.blend[0] : 0.05) - low, d.hipY + (o.blend ? o.blend[1] : -0.1) - low * 1.6, p.y) * (0.96 - 0.6 * stiff);
+    const left = smoothstep(-0.13, 0.13, p.x);
+    const shin = smoothstep(kneeY + 0.03, kneeY - 0.16, p.y) * 0.8;
+    // above the hips the cloth moves exactly like the torso under it
+    torso.skin(torso.tOf(p.y), _s);
+    for (let i = 0; i < BONE_COUNT; i++) _s[i] *= 1 - w;
+    _s[BONE_INDEX.LeftUpperLeg] = w * left * (1 - shin);
+    _s[BONE_INDEX.RightUpperLeg] = w * (1 - left) * (1 - shin);
+    _s[BONE_INDEX.LeftLowerLeg] = w * left * shin;
+    _s[BONE_INDEX.RightLowerLeg] = w * (1 - left) * shin;
+    return _s as Skin;
+  };
+  // What lies on another skirt moves as the cloth under it does: a point on its lines with the weights of the cloth
+  // there, a point between them with those of the points round it. Weights of its own, a few millimetres further out,
+  // would carry it through the cloth as the legs part.
+  const held = new Float32Array(BONE_COUNT);
+  const corner = (theta: number, v: number, inLip: boolean, out: Vector3, share: number): Vector3 => {
+    const sk = skinOf(point(theta, v, false, out, true));
+    for (let i = 0; i < BONE_COUNT; i++) held[i] += sk[i] * share;
+    return point(theta, v, inLip, out);
+  };
+  const qa = new Vector3();
+  const qb = new Vector3();
+  // A cell of the other skirt is two triangles, and where it is twisted (cloth pushed out over a thigh beside cloth that
+  // is not) their shared edge is a ridge standing above the flat between the four corners: how far, outward along (nx, nz).
+  const ridge = (tl: number, vu: number, inLip: boolean, nx: number, nz: number): number => {
+    const dv = 1 / on!.rows;
+    point(tl + step, vu, inLip, qa).add(point(tl, vu + dv, inLip, qb)).sub(point(tl, vu, inLip, qb)).sub(point(tl + step, vu + dv, inLip, qb));
+    return qa.x * nx + qa.z * nz;
+  };
   sheet(
     sink,
     total,
@@ -462,60 +580,36 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
       // the last two rows fold back inside the hem
       const i = Math.round(vv * total);
       const inLip = i > rows;
-      const v = v0 + (v1 - v0) * (i <= rows ? i / rows : i === rows + 1 ? 1 : 0.97);
-      const theta = th0 + (th1 - th0) * u;
-      const hem = o.hem - (o.hemFn ? o.hemFn(theta) : 0);
-      let y = o.top + (hem - o.top) * v;
-      if (rag) {
-        // what hangs below the tear is gathered into its edge; a band drawn higher up stays where it was
-        const torn = hem + ragDepth * rag.rag(theta);
-        if (y < torn) y = torn - (0.002 * (torn - y)) / (torn - hem);
+      const v = vs && i <= rows ? vs[i] : v0 + (v1 - v0) * (i <= rows ? i / rows : i === rows + 1 ? 1 : 0.97);
+      const theta = ths ? ths[Math.round(u * cols)] : th0 + (th1 - th0) * u;
+      if (!on) {
+        point(theta, v, inLip, out);
+        return;
       }
-      // follow the torso down to the hips, then keep the hip outline and flare
-      const t = Math.max(torso.tOf(y), widest);
-      torso.surf(t, theta, _p, _n);
-      const below = smoothstep(o.top, hem, y);
-      const drop = Math.max(0, hipsY - y);
-      const grow = 1 + o.flare * below + drop * 0.12;
-      let gap = o.offset + extra - (inLip ? lip : 0) + bloom * smoothstep(0, 0.07, o.top - y);
-      if (o.pleats) {
-        const ph = (theta * o.pleats) / TAU;
-        gap += (o.pleatDepth ?? 0.012) * below * (o.sharp ? Math.pow(Math.max(0, ph - Math.floor(ph + 1e-6)), 1.3) : 0.5 + 0.5 * Math.cos(theta * o.pleats));
+      // an edge between the other skirt's lines lies on the flat of its cells, not on the shape they were cut from
+      const [va, vb, fv] = cell(v, 1 / on.rows, 0);
+      const [ta, tb, ft] = teeth ? [theta, theta, 0] : cell(theta, step, a0);
+      held.fill(0);
+      corner(ta, va, inLip, out, (1 - ft) * (1 - fv));
+      if (ft) out.lerp(corner(tb, va, inLip, qa, ft * (1 - fv)), ft);
+      if (fv) {
+        corner(ta, vb, inLip, qb, (1 - ft) * fv);
+        if (ft) qb.lerp(corner(tb, vb, inLip, qa, ft * fv), ft);
+        out.lerp(qb, fv);
       }
-      let x = _p.x * grow + _n.x * gap;
-      let z = _p.z * grow + _n.z * gap;
-      // never let a thigh show through: stay outside both legs at this height
-      if (y < d.hipY + 0.04) {
-        const r = Math.hypot(x, z) || 1e-6;
-        const cx = x / r;
-        const cz = z / r;
-        leg.ring(leg.tOf(Math.max(0.02, d.hipY - y)), _ring);
-        const rx = _ring.r[0]; // the outer radius, whichever leg is on this side
-        const rz = cz >= 0 ? _ring.r[2] : _ring.r[3];
-        const fade = smoothstep(d.hipY + 0.04, d.hipY - 0.02, y);
-        const need = (Math.abs(cx) * d.hipX + Math.hypot(rx * cx, rz * cz) + clear) * fade + extra - (inLip ? lip : 0);
-        if (need > r) {
-          x = cx * need;
-          z = cz * need;
-        }
+      if (!ft && !fv) return;
+      // an edge that crosses cells has to clear their ridges
+      const r = Math.hypot(out.x, out.z) || 1;
+      const nx = out.x / r;
+      const nz = out.z / r;
+      const dv = 1 / on.rows;
+      const lift = !ft ? Math.max(ridge(ta - step, va, inLip, nx, nz), ridge(ta, va, inLip, nx, nz)) * fv * (1 - fv) : !fv ? Math.max(ridge(ta, va - dv, inLip, nx, nz), ridge(ta, va, inLip, nx, nz)) * ft * (1 - ft) : ridge(ta, va, inLip, nx, nz) * Math.max(fv * (1 - fv), ft * (1 - ft));
+      if (lift > 0) {
+        out.x += nx * lift;
+        out.z += nz * lift;
       }
-      out.set(x, y, z);
     },
-    (p) => {
-      // hips at the waist; further down each side follows its own leg
-      const low = (o.seat ?? 0) * smoothstep(0.02, -0.05, p.z);
-      const w = smoothstep(d.hipY + (o.blend ? o.blend[0] : 0.05) - low, d.hipY + (o.blend ? o.blend[1] : -0.1) - low * 1.6, p.y) * (0.96 - 0.6 * stiff);
-      const left = smoothstep(-0.13, 0.13, p.x);
-      const shin = smoothstep(kneeY + 0.03, kneeY - 0.16, p.y) * 0.8;
-      // above the hips the cloth moves exactly like the torso under it
-      torso.skin(torso.tOf(p.y), _s);
-      for (let i = 0; i < BONE_COUNT; i++) _s[i] *= 1 - w;
-      _s[BONE_INDEX.LeftUpperLeg] = w * left * (1 - shin);
-      _s[BONE_INDEX.RightUpperLeg] = w * (1 - left) * (1 - shin);
-      _s[BONE_INDEX.LeftLowerLeg] = w * left * shin;
-      _s[BONE_INDEX.RightLowerLeg] = w * (1 - left) * shin;
-      return _s as Skin;
-    },
+    (p) => (on ? held : skinOf(p)),
     (p) => _n.set(p.x, 0, p.z),
     !o.theta,
   );

@@ -50,7 +50,9 @@ const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _x = new Vecto
  * misses by a few centimetres when shoulders or arm length differ.
  *
  * Bodies with the same `stance.skeleton` get the clip back unchanged; bodies
- * that differ in height or head size only are exact.
+ * that differ in height or head size only are exact. The copy keeps what the
+ * clip says of itself in `userData` but for a seated clip's `contacts`, which
+ * are measured on one body: ask the other body for its own (`flexoid.contacts`).
  */
 export function fitClip(clip: AnimationClip, from: Stance, to: Stance): AnimationClip {
   if (from.skeleton === to.skeleton) return clip;
@@ -125,7 +127,9 @@ export function fitClip(clip: AnimationClip, from: Stance, to: Stance): Animatio
     });
     at.forEach((i, j) => (tracks[i] = new QuaternionKeyframeTrack(tracks[i].name, times, out[j])));
   }
-  // what the clip says of itself goes along, but for where a seat is: that is the old body's (`Flexoid.contacts` has the new one's)
-  const { contacts: _old, ...says } = (clip.userData ?? {}) as Record<string, unknown>;
-  return Object.assign(new AnimationClip(clip.name, clip.duration, tracks), { userData: says });
+  const out = new AnimationClip(clip.name, clip.duration, tracks);
+  // what the clip says of itself goes along (its moments, its hands); where it sits is the body's own it was baked for
+  const { contacts: _contacts, ...info } = clip.userData as Record<string, unknown>;
+  out.userData = info;
+  return out;
 }

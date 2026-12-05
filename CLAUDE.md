@@ -25,7 +25,7 @@ npm run build:demo                         # the Workshop as static files in dis
 ## Things that will save you time
 
 - **Look at what you make.** Geometry bugs do not show in tests. Start the dev server, render a contact sheet with `scripts/shot.cjs` (spec format in `docs/DEVELOPMENT.md`; `scripts/dev/sheet-spec.py` writes specs), open the PNG and fix what you see: front, side and back, a big, a small and a female body, `Idle`, `TPose` and one action clip, and at `ragged` and `torn` as well as `pristine`.
-- **The full test suite takes 9–10 minutes** and each test has 60 s. Run single tests with `-t` while working; run everything in the background into a log before a commit that touches shared code.
+- **The full test suite takes about 14 minutes** and each test has 60 s. Run single tests with `-t` while working; run everything in the background into a log before a commit that touches shared code.
 - **`tsx` scripts must live inside the repository** (they import `three` from its `node_modules`). Scripts that build a character in Node start with `import '../../src/node'` (canvas and FileReader shims).
 - **If the dev server serves stale code** (errors about missing exports after an edit), restart it; the file watcher goes stale now and then.
 - Coordinates: +Y up, the character faces +Z, the character's **left is +X**. Lengths are reference metres for a 1.75 m figure; the rig's `K` scales them to the character.

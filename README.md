@@ -336,13 +336,14 @@ face.talking = true;
 face.update(dt);                                          // every frame
 ```
 
-In any other engine they are two ordinary blend shapes: set `mouthOpen` from the loudness of the voice and pulse `blink` for a fifth of a second every few seconds. They add about 100 KB to a file. Three things to know:
+A game build (see [For games](#for-games-one-mesh-one-texture)) has them on its one mesh, at every level: ask for them when it is made (`game: { lod: 1, face: true }`), or use `expression`, which makes the build again with them. The budget stays the same: the lines that part the lips and edge the lids are then the last to be thinned, and the rows they keep are taken somewhere else.
+
+In any other engine they are two ordinary blend shapes: set `mouthOpen` from the loudness of the voice and pulse `blink` for a fifth of a second every few seconds. A `.glb` lists only the vertices they move (sparse accessors, which are part of glTF 2.0; three's loader reads them and the Khronos validator passes the files): about 20 KB on a full build or level 0, 1–2 KB at levels 1 to 3. `exportGLB(f, { face: true, sparse: false })`, or `--no-sparse`, writes every vertex for a loader that cannot read that, at 75 KB (level 3) to 0.9 MB (level 0). Four things to know:
 
 - Behind a mask or a helmet's chin bar the mouth only stirs (40% of the way), enough to tell who is speaking; glass and a microphone hide nothing.
 - Whatever a hat or a mask puts within a finger's breadth of the jaw rides on it, so the chin never comes through a strap. Make your own straps close to the skin and your own shells well clear of it.
 - There is one mouth shape, not a set of visemes, and no teeth: the open mouth is a dark shape, as in a comic panel. The eyes do not turn.
-
-**On a game build** the same lines work, at every level. The first `expression` bakes the character once more with the two shapes carried through to its one mesh (`game: { face: true }` has them from the first build, and `exportGLB(game, { face: true })` asks for them as well). The bake keeps the rows the lids and the lips need, and skin that only shows when the jaw drops or a lid comes down is not left out as hidden; the triangle budget is the same with them. A shape spans the whole of its mesh, so on one mesh the two cost 24 bytes a vertex wherever it is: about 1 MB in a file at level 0, 150–190 KB at level 1, 100–140 KB at level 2 and 60–90 KB at level 3, a third less with `quantize`. That bake gives the character new materials, as any change does: add it to a `PaintHold` again. At level 3 an eye is a few triangles, so a blink there is a dark line that closes.
+- At levels 2 and 3 of the game build an eyelid is a few triangles: from close up a shut eye shows the eyeball at its corners. Those levels are made to be seen from further off.
 
 ### Ink outlines
 
@@ -357,7 +358,7 @@ ink.setSize(width, height);          // again on resize
 ink.render(scene, camera);
 ```
 
-It draws a heavy line round every figure, finer lines where two materials meet or one surface passes in front of another, and lines into hollows (between muscles, in folds).
+It draws a heavy line round every figure, finer lines where two materials meet or one surface passes in front of another, and lines into hollows (between muscles, in folds). A mesh that holds several surfaces (a game build, a merged export) says which is which with a number per vertex, the attribute `inkId`, and gets the same lines between them; `InkRenderer` reads it from a loaded file too.
 
 In a game it draws the whole scene, not one figure on a floor, so it tells people and things from effects by itself:
 
@@ -377,8 +378,6 @@ Shadows that lights cast are never outlined: the lines come from shapes, not fro
 | `noInk = false` | Lines after all: on a see-through mesh that should have them (a glass bottle), or on one thing inside a `noInk` level. |
 | `ink = 'name'` | Meshes with the same name are one surface, with no line where they meet (a Flexoid's skin and head). On a see-through mesh it also asks for lines. |
 | `inkValleys = false` | No lines in the hollows of this mesh: a Flexoid's face has them painted on. |
-
-A mesh that holds several surfaces (a game build, a merged export) says which is which with a number per vertex, the attribute `inkId`, and gets the same lines between them; `InkRenderer` reads it from a loaded file too.
 
 `inkRoles(scene)` gives what the pass will make of every object without drawing anything, `'ink'`, `'mask'` (no lines, but hides them) or `'skip'`, for the day a line turns up where none was wanted.
 
@@ -407,7 +406,7 @@ const paint = new PaintHold();     // { hold: 0.6, shade: 0.5, level: 2, shine: 
 paint.add(flexoid.object);         // or the scene of a loaded GLB, or the group all the people are in
 ```
 
-It changes how the standard materials under what it is given are shaded, at run time. Light is measured as a level: 1 is the light in which a white surface sends back its own colour, which a `DirectionalLight` of intensity π gives to a surface facing it.
+It changes how the standard materials under what it is given are shaded, at run time, a game build's one material like the full build's many. Light is measured as a level: 1 is the light in which a white surface sends back its own colour, which a `DirectionalLight` of intensity π gives to a surface facing it.
 
 | Option | Does | Default |
 | --- | --- | --- |
@@ -422,7 +421,7 @@ All of them are fields, to change at any time. With the defaults a sun side at 1
 
 - **Day and night.** Light far below the level is lifted a long way: in a light of 0.1, dusk, the people still show as in one of 0.45 and stand out of a dark street. Bring the level down with your light (`paint.level = 2 * daylight`, with `daylight` from 1 at noon to whatever night is), or set `shade` to 0 and leave the dark to the lights.
 - The colour and the direction of the light are kept: a red sunset reddens the people, and the sunlit side is still the brighter one. Only how much brighter changes.
-- A rebuilt character (`setPart`, `setBody`, any change) has new materials, and so has a clone: add it again. What is held already is passed over, and what is disposed of is let go.
+- A character that changes has new materials for whatever was drawn again (the part and what depends on it after `setPart`, everything after `setBody` or on a game build), and so has a clone: add it again after a change. What is held already is passed over, and what is disposed of is let go.
 - `tone` knows three's ACES Filmic only. Under AgX, Reinhard or a tone mapping of your own the colours are left to it, and `hold` and `shine` still do their part. To come out near white under ACES a surface has to be written out about four times as bright as white, so a bloom pass ahead of the tone mapping will catch the lightest paint: raise its threshold, or turn `tone` off.
 - It works with `InkRenderer` and with a plain `renderer.render`. Other materials (basic, toon, a shader of your own) and the rest of the scene are not touched, and nothing of it is in an exported file: in another engine, give the figures that engine's unlit or toon shading.
 - By itself it does nothing: no character is drawn any differently until it is added.
@@ -561,7 +560,7 @@ import { Flexoid, exportGLB } from 'flexoid';
 const glb = await exportGLB(new Flexoid({ parts: { top: 'hoodie' } }));
 ```
 
-The file contains the T-pose mesh, the skeleton with a grip point in each hand, the clips as named animations (each with its `CLIP_INFO` entry as extras: how it travels, what the hands hold, its moments, what it sits on and where this body touches that, whether it reads over a gait), the textures and, with `face: true`, the two face shapes as morph targets. A fully geared character is 4–7 MB of mesh and textures (60k–120k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all 122 clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
+The file contains the T-pose mesh, the skeleton with a grip point in each hand, the clips as named animations (each with its `CLIP_INFO` entry as extras: how it travels, what the hands hold, its moments, what it sits on and where this body touches that, whether it reads over a gait), the textures and, with `face: true`, the two face shapes as morph targets. A fully geared character is 4–7 MB of mesh and textures (60k–120k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all 117 clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
 
 ## For games: one mesh, one texture
 
@@ -600,11 +599,9 @@ At every level the result is one mesh, `game_opaque`, and a second, `game_glass`
 | `detail` | 0.5 | the detail the character is built at before thinning; level 0 takes the character's own |
 | `lines` | `false` | `true` keeps drawn lines (seams, a plaid, stitches) as geometry, `'ink'` the ink channel as well (level 0) |
 | `sharp` | `false` | the atlas of level 0: tiles at full size, with the roughness, metalness and glow textures |
-| `face` | `false` | carry the two face shapes, `mouthOpen` and `blink`, through the bake; asking for `expression` turns it on (see [A face that moves](#a-face-that-moves)) |
+| `face` | `false` | `true` gives the mesh the two shapes of [a face that moves](#a-face-that-moves), `mouthOpen` and `blink`; using `expression` turns it on |
 
-Everything else is as before: the same config builds the same character every time, the bones keep their names, `setPart`, `setColor`, `setBody` and the four wear levels all work (a change bakes the whole character again: about 0.5 s, 0.7–1 s at level 0; with a worker, below, off the page's thread), and `InkRenderer` draws its lines between the pieces of the one mesh as it does between the meshes of the full build. The levels are skinned to the same bones, so an engine can hang them on one skeleton and switch by distance; Flexoid builds one level per character and does not switch them itself.
-
-A game build is the same character to the rest of the library. It holds things (`hold`, the grip points `f.grips` and `LeftGrip` / `RightGrip` in its file), calls `onMark` at a clip's moments, answers `contacts` for a seat, lays a gesture over a gait, and gives its one material to a `PaintHold`; its file carries each clip's `CLIP_INFO` extras as a full build's does. With `bones: 'few'` (levels 2 and 3) a hand closes on a thing with the six finger bones it has left. Its face moves too: `expression`, or `face: true` at export, carries the two shapes through the bake (what that costs is under [A face that moves](#a-face-that-moves)).
+Everything else is as before: the same config builds the same character every time, the bones keep their names, `setPart`, `setColor`, `setBody` and the four wear levels all work (a change bakes the whole character again: about 0.5 s, 0.7–1 s at level 0; with a worker, below, off the page's thread), and `InkRenderer` draws its lines between the pieces of the one mesh as it does between the meshes of the full build. The grip points, `hold`, gestures over a gait, a clip's moments and seat, and `PaintHold` are the same at every level. The levels are skinned to the same bones, so an engine can hang them on one skeleton and switch by distance; Flexoid builds one level per character and does not switch them itself.
 
 Level 0 against the full build at its default detail, files without clips:
 
@@ -620,11 +617,11 @@ Level 1 against the full build at detail 0.6:
 | | full: meshes | triangles | .glb | level 1: meshes | triangles | .glb | quantized |
 |---|---|---|---|---|---|---|---|
 | Astronaut | 42 | 32,705 | 2,938 KB | 2 | 7,994 | 556 KB | 497 KB |
-| Salvager | 54 | 48,482 | 3,957 KB | 2 | 7,989 | 610 KB | 547 KB |
-| Farmhand | 40 | 54,096 | 4,588 KB | 1 | 7,987 | 614 KB | 553 KB |
-| Woodsman | 48 | 46,392 | 4,161 KB | 1 | 7,995 | 543 KB | 491 KB |
+| Salvager | 54 | 55,886 | 4,224 KB | 2 | 8,000 | 611 KB | 548 KB |
+| Farmhand | 40 | 54,096 | 4,588 KB | 1 | 7,993 | 614 KB | 553 KB |
+| Woodsman | 48 | 46,392 | 4,161 KB | 1 | 7,995 | 546 KB | 493 KB |
 
-Quantized, the same four are 281–349 KB at level 2 and 148–198 KB at level 3. Twenty clips add about 0.8 MB to a file (0.5 MB with `bones: 'few'`), unless they are shared (below). `npx tsx scripts/dev/game-report.ts --lod 0` prints these tables for any presets and level.
+Quantized, the same four are 283–349 KB at level 2 and 146–198 KB at level 3. (The Salvager is the one of the four with a bust: the cloth over it is kept as fine at low detail as at full, or one layer shows through the next, so her full build loses less to a lower `detail` than the others.) Twenty clips add about 0.8 MB to a file (0.5 MB with `bones: 'few'`), unless they are shared (below). `npx tsx scripts/dev/game-report.ts --lod 0` prints these tables for any presets and level.
 
 What levels 1 to 3 give up: drawn lines and anything finer than their triangles; metal's shine, a lamp's glow and the face's normal map; and at low budgets the holes of torn cloth can close and a contact shadow becomes a flat tone. What level 0 costs: as many triangles as a full build nearly, and a 2048 px texture for each character (22 MB on a graphics card with its mipmaps, uncompressed).
 
@@ -665,6 +662,7 @@ The full build takes no worker; it changes in place, piece by piece.
 | `faceResolution: 256` | full build only: the painted face scaled down (it is 1024 px, and with its normal map between 1 and 1.6 MB of a file) |
 | `faceNormalMap: false` | full build only: no normal map on the face |
 | `bones: 'used'` | leaves out finger bones nothing hangs on (the default for a game build with `bones: 'few'`) |
+| `sparse: false` | the face shapes written for every vertex of their mesh instead of only for those they move, for a loader that cannot read sparse accessors |
 | `inkIds: false` | a game build or a merged one without the surface number `InkRenderer` reads (`_INKID`, four bytes a vertex): 5–8% of the file, for a renderer that draws no lines between pieces |
 
 A full Salvager goes from 3.9 MB to 2.1 MB with the first four. From the command line:
@@ -682,7 +680,7 @@ npm run export -- Knight --lod 2 --quantize --clips Idle,Walk,Run
 ```
 
 ```bash
-npm run export -- Knight --merge --quantize --face-size 256 --no-face-normal
+npm run export -- Knight --merge --quantize --face-resolution 256 --no-face-normal
 ```
 
 Served gzipped, these files are about half their size again.
@@ -714,9 +712,7 @@ npm run export -- Knight clips.glb --clips-only --few-bones --groups Basics,Move
 
 Bodies whose `stance.skeleton` is the same share clips as they are; `fitClip` hands the clip back untouched. For any other body it moves the hips track to the new leg length and solves both legs again from where the feet were put down, so feet land on the floor as they do in a clip baked for that body (within 3 mm on every body tried, where the clip as it is leaves them centimetres off, twenty and more on a much shorter or taller body). Height and head size alone change nothing else: those bodies are exact. What is left is in the arms: a hand sent to a spot on the body (on the hips, to the mouth) misses by 1 to 5 cm when shoulders or arm length differ from the body the clips were baked on, more at the ends of the sliders. Characters that need that exact keep their own clips.
 
-A fitted clip keeps what the clip says of itself in `userData` (its moments, what the hands hold, what it sits on, its gesture) but not `contacts`, where the seat is: that was the body's it was baked on. For another body ask `f.contacts(name)` when its file is made and keep the answer beside the file.
-
-Export every person the same way (all with `bones: 'few'`, or none) so the files have the same bones as the clips.
+Export every person the same way (all with `bones: 'few'`, or none) so the files have the same bones as the clips. The grip points are in both files, and the tracks that turn a tool in the hand come with the clips. A fitted clip keeps what it says of itself (`userData`: its moments, hands, seat and gesture) except `contacts`, which are measured on one body: take those from `flexoid.contacts(name)` when each person's file is made.
 
 ## Make your own parts
 
@@ -775,7 +771,7 @@ npm run typecheck
 - Painting a face takes a moment (about two seconds at the default 1024 px). An editor can build with `new Flexoid(config, { faceResolution: 384 })` and call `await f.refineFace(1024)` once the sliders stop, as the Workshop does; the fine texture is painted in slices between frames.
 - Wear is built in, not a slider: changing a piece's condition draws it again. Torn cloth is cut along the mesh, so a rip is as fine as the mesh is (raise `detail` for close-ups), holes sit in fixed places per garment, and skirts and cloaks fray at the hem but get no holes.
 - Ink outlines are drawn by `InkRenderer` at render time and do not travel inside the GLB.
-- Levels 1 to 3 of the game build are for the distance games show people at: no drawn lines, one matte material, and coarser shapes the lower the level. A close-up wants level 0 or the full build, and level 0 is nearly as heavy as the full build in everything but draw calls.
 - The colours are painted for flat, strong light and Neutral tone mapping. Under a hard sun and a filmic tone mapping they wash out and go grey unless the figures are given to a `PaintHold`, which is three.js only (see [In a game's own light](#in-a-games-own-light)).
 - The face moves in two ways only: the mouth opens and the eyes shut (`expression`). The cut of the mouth and the brows is chosen at build time (`face`); there are no visemes, no teeth and no moving eyes, and the shapes move the surface without re-aiming its normals, which flat light forgives.
+- Levels 1 to 3 of the game build are for the distance games show people at: no drawn lines, one matte material, and coarser shapes the lower the level. A close-up wants level 0 or the full build, and level 0 is nearly as heavy as the full build in everything but draw calls.
 - Capes are driven by baked bone motion, not live cloth simulation; in an engine you can replace the four `Cape` bones' animation with physics.

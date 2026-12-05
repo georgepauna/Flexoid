@@ -136,6 +136,7 @@ export class Ctx {
     this.part = part;
     this.condition = condition;
     this.tears = new Tears(this);
+    this.cut = [];
     if (keepHem) this.tears.keep('torso');
     this.tears.hemAt = hemAt;
   }
@@ -190,18 +191,16 @@ export class Ctx {
       return Reflect.ownKeys(o);
     },
   });
-  /** Which build of a part this is: `Flexoid` counts them, and a skirt is known by the build it is from. */
-  build = 0;
-  /** The skirts hung so far, as they are (asking here is not noted): `Flexoid` hangs those of a part it keeps again. */
-  hung: { slot: SlotId; shape: import('./util').SkirtOpts; from: number }[] = [];
-  /** The skirts of the top and bottom built so far, in order: an apron hung over one is cut to the same shape. */
-  get skirts(): readonly { slot: SlotId; shape: import('./util').SkirtOpts }[] {
-    this.reads.set('skirts', this.answer('skirts'));
+  /** The skirts of the top and bottom built so far, in order (`skirt` adds its own), each with the rows and columns it was drawn in. */
+  hung: { slot: SlotId; shape: import('./util').SkirtOpts; lines: NonNullable<import('./util').SkirtOpts['on']> }[] = [];
+  /** The skirts the part being built has drawn so far, each with its rows and columns: at low detail its trims lie on those (`skirt`). */
+  cut: { shape: import('./util').SkirtOpts; lines: NonNullable<import('./util').SkirtOpts['on']> }[] = [];
+  /** Those skirts, for what hangs over them: an apron is cut to the same shape, so it depends on both parts and on how they hang. */
+  get skirts(): Ctx['hung'] {
+    this.reads.set('top', this.outfit.top);
+    this.reads.set('bottom', this.outfit.bottom);
+    this.reads.set('skirts', JSON.stringify(this.hung));
     return this.hung;
-  }
-  /** A top or a bottom has a skirt, for what is hung over it later. */
-  hang(slot: SlotId, shape: import('./util').SkirtOpts): void {
-    this.hung.push({ slot, shape, from: this.build });
   }
   /** Set while a hat that tucks hair is worn. */
   get hatLine(): number | null {
@@ -235,23 +234,8 @@ export class Ctx {
   }
   /** Whether every answer in `reads` (as `[...c.reads]` of an earlier build) would be the same now. */
   same(reads: [string, unknown][]): boolean {
-    for (const [k, v] of reads) if (this.answer(k) !== v) return false;
+    for (const [k, v] of reads) if ((k === 'skirts' ? JSON.stringify(this.hung) : k in this.head ? this.head[k as keyof typeof this.head] : this.outfit[k as SlotId]) !== v) return false;
     return true;
-  }
-  private answer(k: string): unknown {
-    if (k === 'skirts') return this.hung.map((s) => `${s.slot}#${s.from}`).join();
-    if (k === 'bust') return this.rig.bust?.span;
-    return k in this.head ? this.head[k as keyof typeof this.head] : this.outfit[k as SlotId];
-  }
-  /** Ask without it being noted: for what `Flexoid` works out for a part and notes in a way of its own (the span of a bust). */
-  quiet<T>(ask: () => T): T {
-    const outer = this.reads;
-    this.reads = new Map();
-    try {
-      return ask();
-    } finally {
-      this.reads = outer;
-    }
   }
   private memos = new Map<string, { value: unknown; reads: Map<string, unknown> }>();
   /**
@@ -318,6 +302,7 @@ export class Ctx {
     const sink = this.m(channel);
     let cols = o.cols ?? base;
     let dense: typeof rows = rows;
+    let whole = false;
     const bust = this.rig.bust;
     if (tb === this.t.torso && bust) {
       // two forms and a hollow to show: what covers a bust is finer than a torso needs otherwise, with a column down the middle
@@ -326,10 +311,19 @@ export class Ctx {
       const mid = o.theta ? (o.theta[0] + o.theta[1]) / 2 : Math.PI / 2;
       const a = typeof o.from === 'function' ? o.from(mid) : (o.from ?? 0);
       const b = typeof o.to === 'function' ? o.to(mid) : (o.to ?? 1);
-      const over = a < tb.tOf(bust.apexY + 0.07) && b > tb.tOf(bust.foldY - 0.03) && (b - a) * tb.length > 0.1;
-      if (over && !o.steps && !o.ks) dense = typeof rows === 'function' ? (t: number) => rows(t) * 1.35 : rows * 1.35;
+      const t0 = tb.tOf(bust.foldY - 0.03), t1 = tb.tOf(bust.apexY + 0.07);
+      const across = a < t1 && b > t0;
+      // layers lie millimetres apart, and two coarse grids cut through each other over a form: there
+      // cloth stays as fine at low detail as it is at full
+      whole = across && this.detail < 1;
+      if (across && (b - a) * tb.length > 0.1 && !o.steps && !o.ks) {
+        if (!whole) dense = typeof rows === 'function' ? (t: number) => rows(t) * 1.35 : rows * 1.35;
+        // an edge that is a line of its own takes rows as a count, evenly spaced: all of them stay
+        else if (typeof o.from === 'function' || typeof o.to === 'function') dense = typeof r === 'function' ? rows : r * 1.35;
+        else dense = (t: number) => (typeof r === 'function' ? r(t) : r) * 1.35 * (t > t0 && t < t1 ? 1 : this.detail);
+      }
     }
-    this.tears.draw(channel, tb, { ...o, skin, cols: this.n(cols), rows: dense }, sink, (opts) => {
+    this.tears.draw(channel, tb, { ...o, skin, cols: whole ? Math.max(6, Math.round(cols)) : this.n(cols), rows: dense }, sink, (opts) => {
       if (tb === this.t.torso && opts.cols) {
         const [th0, th1] = opts.theta ?? [0, TAU];
         const a = typeof opts.from === 'function' ? opts.from((th0 + th1) / 2) : (opts.from ?? 0);

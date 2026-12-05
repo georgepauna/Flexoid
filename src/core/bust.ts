@@ -18,8 +18,8 @@ export interface Bust {
    * them, 1 a stiff sheet held up from one to the other (a breastplate). It is set for each part as it is built.
    */
   span: number;
-  /** Called when the span set made a difference to a point: `Flexoid` notes by it which parts lie over the bust and go by the span. */
-  asked?: () => void;
+  /** Set when a point on the forms is asked for at the span set: what is drawn there depends on whatever set it, and nothing else does. */
+  asked: boolean;
   /** How far the surface stands off the chest wall at a point of the front, for a span (the one set, unless given). */
   height(x: number, y: number, span?: number): number;
   /** Move a point out to the surface: `at` is where on the chest wall it stands, if it has been moved off it since. */
@@ -65,19 +65,20 @@ export function makeBust(size: number, hipY: number, half: number): Bust {
     apexY,
     foldY: apexY - down,
     span: 1,
+    asked: false,
     // cloth lies between the skin and the sheet
-    height: (x, y, span) => {
-      const skin = form(x, y, true), sheet = form(x, y, false);
+    height(x, y, span) {
+      // a sheet reaches everywhere the skin does: where it is flat, how a thing lies makes no difference
+      const sheet = form(x, y, false);
+      if (!sheet) return 0;
       if (span === undefined) {
+        bust.asked = true;
         span = bust.span;
-        if (skin !== sheet) bust.asked?.();
       }
-      return span <= 0 ? skin : span >= 1 ? sheet : lerp(skin, sheet, span);
+      return span >= 1 ? sheet : span <= 0 ? form(x, y, true) : lerp(form(x, y, true), sheet, span);
     },
     lift(p, span, at = p) {
-      const f = front(at.z);
-      if (f <= 0) return;
-      const h = bust.height(at.x, at.y, span) * f;
+      const h = bust.height(at.x, at.y, span) * front(at.z);
       if (h > 0) p.addScaledVector(dir(at.x), h);
     },
   };

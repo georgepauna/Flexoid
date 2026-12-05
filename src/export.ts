@@ -4,6 +4,7 @@ import { BONE_NAMES, BONE_PARENT } from './core/bones';
 import { Flexoid } from './Flexoid';
 import { ClipName } from './anim/clips';
 import { INK_ID } from './ink';
+import { GRIP_NAMES } from './hold';
 
 export interface ExportOptions {
   /** Which built-in animations to embed. Default: all of them. */
@@ -53,6 +54,12 @@ export interface ExportOptions {
    * outline shader of your own, still draws lines between their pieces. Default true.
    */
   inkIds?: boolean;
+  /**
+   * false writes the face shapes for every vertex of their mesh, for a loader that cannot read sparse
+   * accessors. As it is, a .glb lists only the vertices a shape moves: on a game build, which is one
+   * mesh, that is the difference between a few kilobytes and a third of the file. Default true.
+   */
+  sparse?: boolean;
   /** Leave the meshes out: a file with the skeleton and the clips only, to share between bodies (see `exportClips`). */
   skeletonOnly?: boolean;
 }
@@ -121,12 +128,14 @@ function prepare(flexoid: Flexoid, meshes: SkinnedMesh[], merge: boolean, quanti
   // bind matrices put them back, which every engine honours on a skinned mesh
   // (a transform on the mesh's own node is ignored there).
   const fold = new Matrix4(), unfold = new Matrix4();
+  let unit = 1;
   if (quantize) {
     const box = new Box3();
     for (const m of meshes) box.union(_box.setFromBufferAttribute(m.geometry.getAttribute('position') as BufferAttribute));
     const half = box.getSize(new Vector3()).multiplyScalar(0.5);
     const side = Math.max(half.x, half.y, half.z) * 1.0001;
     fold.makeScale(side, side, side).setPosition(box.getCenter(new Vector3()));
+    unit = 1 / side;
     unfold.copy(fold).invert();
   }
   const to = new Int32Array(BONE_NAMES.length);
@@ -182,24 +191,24 @@ function prepare(flexoid: Flexoid, meshes: SkinnedMesh[], merge: boolean, quanti
       copy('position', 3);
       copy('normal', 3);
     }
-    copy('uv', 2);
-    if (one) copy('tangent', 4);
-    // the face shapes go along by name; a mesh of the group that has none stays where it is under them.
-    // Packed, they are fractions of the same box as the positions they move, in half the bytes
-    const shaped = list.map((m) => m.geometry.morphAttributes.position as BufferAttribute[] | undefined);
-    const shapes = [...new Set(shaped.flatMap((s) => s?.map((a) => a.name) ?? []))];
+    // the face shapes go with their vertices, in the units of the positions; a mesh of the group without them stays still
+    const shaped = (m: SkinnedMesh) => (m.geometry.morphAttributes.position as BufferAttribute[] | undefined) ?? [];
+    const shapes = [...new Set(list.flatMap((m) => shaped(m).map((a) => a.name)))];
     if (shapes.length) {
-      const k = quantize ? unfold.elements[0] * 32767 : 1;
       g.morphAttributes.position = shapes.map((name) => {
-        const array = quantize ? new Int16Array(n * 3) : new Float32Array(n * 3);
-        list.forEach((_m, j) => {
-          const src = shaped[j]?.find((a) => a.name === name);
-          if (src) for (let i = 0; i < src.count * 3; i++) array[at[j] * 3 + i] = quantize ? Math.round((src.array[i] as number) * k) : (src.array[i] as number);
+        const moved = new Float32Array(n * 3);
+        list.forEach((m, k) => {
+          const src = shaped(m).find((a) => a.name === name);
+          if (src) for (let i = 0; i < src.array.length; i++) moved[at[k] * 3 + i] = src.array[i] * unit;
         });
-        return Object.assign(new BufferAttribute(array, 3, quantize), { name });
+        const shape = new BufferAttribute(moved, 3);
+        shape.name = name;
+        return shape;
       });
       g.morphTargetsRelative = true;
     }
+    copy('uv', 2);
+    if (one) copy('tangent', 4);
     // what `InkRenderer` draws lines between: a game build says so itself, merged meshes are told apart here
     if (one && list[0].geometry.getAttribute(INK_ID)) g.setAttribute(INK_ID, list[0].geometry.getAttribute(INK_ID));
     else if (!one) {
@@ -319,6 +328,89 @@ function shrink(tex: Texture, size: number, unit: boolean): Texture {
 }
 
 /**
+ * A shape that moves a few vertices of a mesh (a face, on a character that is one mesh) is written for every
+ * vertex of it. Here such accessors become sparse ones, which list only what moves, and the buffer is packed
+ * again without the rest.
+ */
+function sparseShapes(glb: ArrayBuffer): ArrayBuffer {
+  const head = new DataView(glb);
+  const jsonLength = head.getUint32(12, true);
+  const json = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, jsonLength)));
+  const shapes = new Set<number>();
+  for (const mesh of json.meshes ?? []) for (const p of mesh.primitives) for (const t of p.targets ?? []) for (const a of Object.values(t)) shapes.add(a as number);
+  if (!shapes.size) return glb;
+  const bin = new Uint8Array(glb, 28 + jsonLength, head.getUint32(20 + jsonLength, true));
+  const users = new Map<number, number>();
+  for (const a of json.accessors ?? []) if (a.bufferView !== undefined) users.set(a.bufferView, (users.get(a.bufferView) ?? 0) + 1);
+  // what each shape moves; it stays as it is where a list would be no smaller, or its view is shared
+  const lists = new Map<number, { at: Uint16Array | Uint32Array; by: Float32Array }>();
+  for (const i of shapes) {
+    const a = json.accessors[i];
+    const view = json.bufferViews[a.bufferView];
+    if (!view || a.sparse || a.componentType !== 5126 || a.type !== 'VEC3' || users.get(a.bufferView) !== 1 || (view.byteStride ?? 12) !== 12) continue;
+    const from = (view.byteOffset ?? 0) + (a.byteOffset ?? 0);
+    const all = new Float32Array(bin.slice(from, from + a.count * 12).buffer);
+    const moved: number[] = [];
+    for (let v = 0; v < a.count; v++) if (all[v * 3] || all[v * 3 + 1] || all[v * 3 + 2]) moved.push(v);
+    // a sparse accessor lists one vertex at least
+    if (!moved.length) moved.push(0);
+    const at = a.count > 65535 ? new Uint32Array(moved) : new Uint16Array(moved);
+    if (moved.length * (12 + at.BYTES_PER_ELEMENT) >= a.count * 12) continue;
+    const by = new Float32Array(moved.length * 3);
+    moved.forEach((v, k) => by.set(all.subarray(v * 3, v * 3 + 3), k * 3));
+    lists.set(i, { at, by });
+  }
+  if (!lists.size) return glb;
+  const gone = new Set([...lists.keys()].map((i) => json.accessors[i].bufferView as number));
+  const parts: Uint8Array[] = [];
+  const views: object[] = [];
+  let length = 0;
+  const add = (bytes: Uint8Array, def: object = {}): number => {
+    const pad = (4 - (length % 4)) % 4;
+    parts.push(new Uint8Array(pad), bytes);
+    views.push({ ...def, buffer: 0, byteOffset: length + pad, byteLength: bytes.byteLength });
+    length += pad + bytes.byteLength;
+    return views.length - 1;
+  };
+  const now = new Map<number, number>();
+  json.bufferViews.forEach((view: { byteOffset?: number; byteLength: number }, i: number) => {
+    if (!gone.has(i)) now.set(i, add(bin.subarray(view.byteOffset ?? 0, (view.byteOffset ?? 0) + view.byteLength), view));
+  });
+  const bytes = (a: Uint16Array | Uint32Array | Float32Array) => new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+  json.accessors.forEach((a: any, i: number) => {
+    const list = lists.get(i);
+    if (list) {
+      delete a.bufferView;
+      delete a.byteOffset;
+      a.sparse = { count: list.at.length, indices: { bufferView: add(bytes(list.at)), componentType: list.at instanceof Uint32Array ? 5125 : 5123 }, values: { bufferView: add(bytes(list.by)) } };
+    } else if (a.bufferView !== undefined) a.bufferView = now.get(a.bufferView);
+  });
+  for (const image of json.images ?? []) if (image.bufferView !== undefined) image.bufferView = now.get(image.bufferView);
+  json.bufferViews = views;
+  parts.push(new Uint8Array((4 - (length % 4)) % 4));
+  length += (4 - (length % 4)) % 4;
+  json.buffers[0].byteLength = length;
+  // the file again: its header, the JSON padded with spaces to a multiple of four, the buffer
+  const text = new TextEncoder().encode(JSON.stringify(json));
+  const padded = text.length + ((4 - (text.length % 4)) % 4);
+  const out = new Uint8Array(28 + padded + length).fill(0x20, 20 + text.length, 20 + padded);
+  const dv = new DataView(out.buffer);
+  out.set(new Uint8Array(glb, 0, 12));
+  dv.setUint32(8, out.length, true);
+  dv.setUint32(12, padded, true);
+  dv.setUint32(16, 0x4e4f534a, true);
+  out.set(text, 20);
+  dv.setUint32(20 + padded, length, true);
+  dv.setUint32(24 + padded, 0x004e4942, true);
+  let o = 28 + padded;
+  for (const part of parts) {
+    out.set(part, o);
+    o += part.length;
+  }
+  return out.buffer;
+}
+
+/**
  * Export the character, in its current outfit, as glTF 2.0: skinned meshes on
  * one shared skeleton in the T-pose, PBR materials, and the animations as
  * clips. Opens in Blender, Unity, Godot, Unreal, three.js, Babylon…
@@ -331,7 +423,7 @@ export async function exportGLTF(flexoid: Flexoid, options: ExportOptions = {}):
 
   if (options.face) {
     void flexoid.expression;
-    // a game build gets its shapes with a new bake, which a worker hands over later
+    // a game build is made again with its face shapes, which a worker takes a moment over
     await flexoid.ready;
   }
   // Export from the rest pose and with a still face, then put the live pose back.
@@ -406,10 +498,11 @@ export async function exportGLTF(flexoid: Flexoid, options: ExportOptions = {}):
     }
   // a file of clips to share serves characters with a cape too
   if (kept && options.skeletonOnly) for (const n of BONE_NAMES) if (n.startsWith('Cape')) kept.add(n);
-  // the tracks of bones that are gone go; a grip point's own track and what the clip says of itself stay
-  const isBone = new Set<string>(BONE_NAMES);
-  const stays = (node: string) => kept!.has(node) || !isBone.has(node);
-  if (kept) clips = clips.map((c) => Object.assign(new AnimationClip(c.name, c.duration, c.tracks.filter((t) => stays(t.name.slice(0, t.name.indexOf('.'))))), { userData: c.userData }));
+  // the grip points turn with their hands' tools, and what a clip says of itself (its moments, its seat) goes with it
+  if (kept) {
+    for (const grip of Object.values(GRIP_NAMES)) kept.add(grip);
+    clips = clips.map((c) => Object.assign(new AnimationClip(c.name, c.duration, c.tracks.filter((t) => kept.has(t.name.slice(0, t.name.indexOf('.'))))), { userData: c.userData }));
+  }
   try {
     const exporter = new GLTFExporter();
     // skeleton first, then the meshes, all as scene roots: the layout Blender and game engines expect
@@ -418,7 +511,8 @@ export async function exportGLTF(flexoid: Flexoid, options: ExportOptions = {}):
     const animations = (nodes.length === 1 ? clips : nodes.map((_, i) => (i === 0 ? clips : []))) as any;
     // what a game needs to share clips between bodies (see exportClips)
     flexoid.bones.Root.userData.flexoid = flexoid.stance;
-    return await exporter.parseAsync(nodes as any, { binary: options.binary ?? true, animations, onlyVisible: true });
+    const file = await exporter.parseAsync(nodes as any, { binary: options.binary ?? true, animations, onlyVisible: true });
+    return (options.binary ?? true) && options.sparse !== false ? sparseShapes(file as ArrayBuffer) : file;
   } finally {
     delete flexoid.bones.Root.userData.flexoid;
     ready.restore();

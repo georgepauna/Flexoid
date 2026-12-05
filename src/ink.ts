@@ -51,22 +51,22 @@ const INK_VERT = /* glsl */ `
 #include <morphtarget_pars_vertex>
 #include <skinning_pars_vertex>
 varying vec3 vN;
-#ifdef INK_IDS
-attribute float INK_IDS;
-varying float vId;
-#endif
 #ifdef USE_CUT
 uniform mat3 uMapMatrix;
 varying vec2 vCut;
 #endif
-void main() {
 #ifdef INK_IDS
-  vId = INK_IDS;
+attribute float INK_IDS;
+varying float vId;
 #endif
+void main() {
   #ifdef USE_CUT
   vCut = (uMapMatrix * vec3(uv, 1.0)).xy;
   #endif
   #include <morphinstance_vertex>
+#ifdef INK_IDS
+  vId = INK_IDS;
+#endif
   #include <beginnormal_vertex>
   #include <morphnormal_vertex>
   #include <skinbase_vertex>
@@ -82,13 +82,13 @@ void main() {
 const INK_FRAG = /* glsl */ `
 uniform float uId;
 varying vec3 vN;
-#ifdef INK_IDS
-varying float vId;
-#endif
 #ifdef USE_CUT
 uniform sampler2D uMap;
 uniform float uCut;
 varying vec2 vCut;
+#endif
+#ifdef INK_IDS
+varying float vId;
 #endif
 void main() {
   #ifdef USE_CUT
@@ -256,8 +256,8 @@ export class InkRenderer {
   private quadScene = new Scene();
   private quadCam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private mats = new WeakMap<Object3D, ShaderMaterial>();
-  private counts = new WeakMap<object, number>();
   private roles = new Map<Object3D, InkRole>();
+  private counts = new WeakMap<object, number>();
   private size = new Vector2(1, 1);
   private thickness: number;
 
@@ -341,7 +341,6 @@ export class InkRenderer {
     // a card cut out by its texture is cut out here too, or its whole rectangle would be outlined
     const cut = src.alphaTest > 0 ? (src.map ?? null) : null;
     if ('USE_CUT' in m.defines !== !!cut) {
-      // beside the define that splits a mesh into surfaces, which stays
       if (cut) m.defines.USE_CUT = '';
       else delete m.defines.USE_CUT;
       m.needsUpdate = true;

@@ -58,7 +58,8 @@ export function apron(c: Ctx, o: ApronOpts): void {
   // Over a long skirt, a dress or coat tails the panel is a piece of that same shape, a little further out, so it
   // lies on the cloth however that flares and swings; over anything shorter it hangs clear of it.
   const worn = c.skirts.filter((s) => s.shape.hem < hemY + 0.06);
-  const under = (worn.find((s) => s.slot === 'top') ?? worn[0])?.shape;
+  const skirted = worn.find((s) => s.slot === 'top') ?? worn[0];
+  const under = skirted?.shape;
   const short = !under && (c.skirts.length > 0 || c.has('top', 'skirted'));
   const G = base + 0.0045 + (short ? 0.012 : 0);
   let panel: SkirtOpts;
@@ -68,7 +69,11 @@ export function apron(c: Ctx, o: ApronOpts): void {
     const len = under.top - under.hem;
     v0 = clamp((under.top - y0) / len, 0, 0.5);
     v1 = clamp((under.top - hemY) / len, v0 + 0.2, 1);
-    panel = { ...under, theta: sweep, extra: (under.extra ?? 0) + 0.0055, cols: 18, rows: R / (v1 - v0), hemFn: under.hemFn, lip: 0.004 };
+    // a shirt's tail or a jerkin's hem may hang over a skirt as far as the hips: the panel goes over that as well
+    const hips = t.sOf(t.m('hips'));
+    const tails = skirted.slot === 'bottom' && c.worn.top ? (th: number, y: number) => (gap(th, Math.max(t.tOf(y), t.m('hips'))) - 0.001) * smoothstep(hips - 0.075, hips - 0.015, y) : undefined;
+    // on the skirt's own rows and columns: its folds are the panel's folds, and neither shows through the other
+    panel = { ...under, theta: sweep, extra: (under.extra ?? 0) + 0.0055, cols: 18, on: skirted.lines, over: tails, hemFn: under.hemFn, lip: 0.004 };
     // the skirt may start lower than the apron is tied
     if (under.top < y0 - 0.004) c.loft('main', 'torso', { from: t.tOf(under.top) - 0.004 / L, to: waist, theta: sweep, steps: 3, cols: 14, offset: (_k, th, tt) => Math.max(gap(th, tt) + 0.004, under.offset + 0.0055) });
   } else panel = { top: y0, hem: hemY, offset: G, flare: short ? 0.14 : 0.03, cols: 18, rows: R, clear: short ? 0.05 : 0.03, bloom: short ? 0.01 : 0, theta: sweep, lip: 0.004, hemFn: (th) => -0.045 * Math.pow(from(th) / w, 4) };

@@ -71,9 +71,9 @@ interface Saved {
   spin?: boolean;
   ink?: boolean;
   theme?: Theme | null;
+  walk?: Walk | null;
   /** The level of the game build shown; null or missing: the full build. */
   build?: number | null;
-  walk?: Walk | null;
 }
 function load(): Saved {
   try {
@@ -101,12 +101,12 @@ function start(resumed: Saved): void {
   let talk = false;
   // which world the wardrobe is narrowed to (null: everything)
   let theme: Theme | null = saved.theme && THEMES.includes(saved.theme) ? saved.theme : null;
+  // whose clothes Random picks (null: anything on anybody)
+  let walk: Walk | null = saved.walk && WALKS.includes(saved.walk) ? saved.walk : null;
   // the same character as a game build, made in a worker and shown in place of the full one
   let level: number | null = [0, 1, 2, 3].includes(saved.build as number) ? saved.build! : null;
   let twin: Flexoid | null = null;
   let twinConfig = '';
-  // whose clothes Random picks (null: anything on anybody)
-  let walk: Walk | null = saved.walk && WALKS.includes(saved.walk) ? saved.walk : null;
 
   let saveTimer = 0;
   const persist = () => {
@@ -114,13 +114,13 @@ function start(resumed: Saved): void {
     clearTimeout(saveTimer);
     saveTimer = window.setTimeout(() => {
       try {
-        localStorage.setItem(STORE, JSON.stringify({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme, build: level, walk }));
+        localStorage.setItem(STORE, JSON.stringify({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme, walk, build: level }));
       } catch {
         /* storage is a convenience only */
       }
     }, 300);
   };
-  hot?.snapshot?.(() => ({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme, build: level, walk }));
+  hot?.snapshot?.(() => ({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme, walk, build: level }));
 
   // ---- stage -------------------------------------------------------------------
   const stage = $('stage');
@@ -289,23 +289,25 @@ function start(resumed: Saved): void {
   // with `over` on, a clip whose arms read over a gait is laid over the one that plays (a walk, if none does)
   let over = false;
   let gestured: ClipName | null = null;
+  // what is done to the character is done to its game build as well
+  const shown = () => (twin ? [flex, twin] : [flex]);
   function play(name: ClipName): void {
     if (over && CLIP_INFO[name].gesture) {
       if (!CLIP_INFO[anim].speed) {
         anim = 'Walk';
-        flex.play('Walk');
+        for (const f of shown()) f.play('Walk');
       }
       gestured = flex.gesturing === name ? null : name;
-      flex.gesture(gestured);
+      for (const f of shown()) f.gesture(gestured);
       paintMotion();
       persist();
       return;
     }
-    flex.gesture(null);
+    for (const f of shown()) f.gesture(null);
     gestured = null;
     anim = name;
     group = CLIP_INFO[name].group;
-    for (const f of twin ? [flex, twin] : [flex]) {
+    for (const f of shown()) {
       if (name === 'TPose') f.stop();
       else f.play(name);
     }
@@ -397,7 +399,7 @@ function start(resumed: Saved): void {
             onclick: () => {
               over = !over;
               if (!over) {
-                flex.gesture(null);
+                for (const f of shown()) f.gesture(null);
                 gestured = null;
               }
               paintMotion();
@@ -414,13 +416,7 @@ function start(resumed: Saved): void {
             title: 'Talk and blink: the face shapes a game drives',
             onclick: () => {
               talk = !talk;
-              flex.expression.talking = talk;
-              // a game build is baked once more, with the shapes, the first time it is asked to talk
-              const t = twin;
-              if (t && (talk || t.gameOptions?.face)) {
-                t.expression.talking = talk;
-                t.ready.then(() => twin === t && paintReadout(), () => {});
-              }
+              for (const f of shown()) f.expression.talking = talk;
               paintMotion();
             },
           },
@@ -473,7 +469,7 @@ function start(resumed: Saved): void {
   }
   const paintBuild = () =>
     $('build').replaceChildren(
-      el('span', {}, 'Mesh'),
+      el('span', {}, 'Build'),
       ...LEVELS.map(([lod, label, title]) => el('button', { class: 'chip', type: 'button', ariaPressed: String(lod === level), title, onclick: () => setBuild(lod) }, label)),
     );
   function setBuild(next: number | null): void {
@@ -1020,13 +1016,13 @@ function start(resumed: Saved): void {
     const dt = Math.min(clock.getDelta(), 0.1);
     if (spin) turntable.rotation.y += dt * 0.35;
     flex.update(dt);
-    syncTwin();
-    twin?.update(dt);
     // a gesture that ended by itself lets its chip go
     if (gestured && !flex.gesturing) {
       gestured = null;
       paintMotion();
     }
+    syncTwin();
+    twin?.update(dt);
     controls.update();
     ink.render(scene, camera);
   });

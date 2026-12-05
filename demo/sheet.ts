@@ -19,16 +19,10 @@ interface Cell {
   y?: number;
   label?: string;
   wire?: boolean;
-  /** The game-ready build (one mesh, one texture) instead of the full one; an object passes `GameOptions`. */
-  game?: boolean | GameOptions;
-  /** Have the game build made in a worker, as a page that must not stall would. */
-  worker?: boolean;
-  /** Overrides the config's detail. */
-  detail?: number;
-  /** Show the character as a game would get it: exported to .glb, read back with three's GLTFLoader and played with a plain mixer; an object passes `ExportOptions`. */
-  glb?: boolean | ExportOptions;
   /** Test props in the hands (see props.ts). */
   hold?: { L?: string; R?: string; fingers?: boolean };
+  /** Show it the way a game gets it: exported to GLB, loaded back with three's GLTFLoader, and played with a plain mixer; an object passes `ExportOptions`. */
+  glb?: boolean | ExportOptions;
   /** A gesture laid over the clip (its arms and head), and how far into it. */
   over?: ClipName;
   overTime?: number;
@@ -42,6 +36,12 @@ interface Cell {
   clutter?: boolean | 'marked';
   /** Hold the paint against the light (PaintHold), to see what it does under a hard sun; the sheet's own `paint` is for every cell that does not say. */
   paint?: boolean | PaintHoldOptions;
+  /** The game-ready build (one mesh, one texture) instead of the full one; an object passes `GameOptions`. */
+  game?: boolean | GameOptions;
+  /** Have the game build made in a worker, as a page that must not stall would. */
+  worker?: boolean;
+  /** Overrides the config's detail. */
+  detail?: number;
 }
 interface Spec {
   cols: number;

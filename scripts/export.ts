@@ -12,7 +12,8 @@
  *   npm run export -- Knight --clips Idle,Walk,Run,Jump
  *   npm run export -- Knight --clips none
  *
- * and, with --face, the shapes of a face that moves (mouthOpen, blink):
+ * and, with --face, the shapes of a face that moves (mouthOpen, blink), in a game build as well
+ * (--no-sparse writes them out for every vertex, for a loader that cannot read sparse accessors):
  *
  *   npm run export -- Knight --face
  *
@@ -23,7 +24,7 @@
  *   npm run export -- Knight --lod 2                 → 5000 triangles, a 512 px texture, 38 bones (3: 2500, 256)
  *   npm run export -- Knight --game --triangles 5000 --atlas 512 --few-bones
  *                                                    → or any of a level's settings by hand (--tolerance 0.001, --all-bones)
- *   npm run export -- Knight --merge --quantize --face-size 256 --no-face-normal
+ *   npm run export -- Knight --merge --quantize --face-resolution 256 --no-face-normal
  *                                                    → the full build, in a smaller file
  *   npm run export -- Knight clips.glb --clips-only  → skeleton and clips, to share between bodies
  */
@@ -74,11 +75,11 @@ const lod = lodArg === undefined ? undefined : (Number(lodArg) as 0 | 1 | 2 | 3)
 const triangles = number('--triangles'), atlas = number('--atlas'), tolerance = number('--tolerance');
 const bones = flag('--few-bones') ? 'few' : flag('--all-bones') ? 'all' : undefined;
 const game: GameOptions | null = flag('--game') || lod !== undefined || triangles || atlas || tolerance || bones ? { lod, triangles, atlas, tolerance, bones } : null;
-const how: ExportOptions = { merge: flag('--merge'), quantize: flag('--quantize'), faceResolution: number('--face-size'), face: flag('--face'), faceNormalMap: !flag('--no-face-normal'), inkIds: !flag('--no-ink-ids') };
+const how: ExportOptions = { merge: flag('--merge'), quantize: flag('--quantize'), faceResolution: number('--face-resolution'), face: flag('--face'), faceNormalMap: !flag('--no-face-normal'), inkIds: !flag('--no-ink-ids'), sparse: !flag('--no-sparse') };
 const clipsOnly = flag('--clips-only');
 
 async function write(config: FlexoidConfig, out: string): Promise<void> {
-  const flexoid = new Flexoid(config, game ? { game } : {});
+  const flexoid = new Flexoid(config, game ? { game: { ...game, face: how.face } } : {});
   const glb = clipsOnly ? await exportClips(flexoid, { animations }) : await exportGLB(flexoid, { ...how, animations });
   mkdirSync(dirname(resolve(out)), { recursive: true });
   writeFileSync(out, Buffer.from(glb));
@@ -91,7 +92,7 @@ async function write(config: FlexoidConfig, out: string): Promise<void> {
 
 if (!args.length) {
   console.log(`Usage: npm run export -- <preset | config.json | --all | --random [seed]> [out.glb] [--groups A,B] [--clips X,Y | none]
-  [--game] [--lod 0-3] [--triangles N] [--tolerance M] [--atlas N] [--few-bones | --all-bones] [--face] [--merge] [--quantize] [--face-size N] [--no-face-normal] [--no-ink-ids] [--clips-only]\nPresets: ${Object.keys(PRESETS).join(', ')}`);
+  [--game] [--lod 0-3] [--triangles N] [--tolerance M] [--atlas N] [--few-bones | --all-bones] [--merge] [--quantize] [--face] [--no-sparse] [--face-resolution N] [--no-face-normal] [--no-ink-ids] [--clips-only]\nPresets: ${Object.keys(PRESETS).join(', ')}`);
   process.exit(1);
 }
 if (args[0] === '--all') {

@@ -161,17 +161,6 @@ export function lyingOn(field: Field, meshes: CoverMesh[], thin: Set<number>, to
   return out;
 }
 
-/**
- * The figure in another state (a face shape full on): a field of it, where each mesh's vertices
- * are there (null: where they were), and the box round everything that moved, a ray's length wider.
- */
-export interface CoverState {
-  field: Field;
-  pos: (ArrayLike<number> | null)[];
-  lo: number[];
-  hi: number[];
-}
-
 export interface CoverResult {
   /** Per mesh and triangle: 1 where every corner is covered and away from any edge of the cover. */
   hidden: Uint8Array[];
@@ -190,11 +179,9 @@ export interface CoverResult {
  * for good only if nothing bare of its own surface is near, which keeps a
  * strip under every hem, neckline and gap for the moment things slide:
  * `margin[0]` wide under a cover that moves with it, `margin[1]` under one that
- * hangs on other bones. Pieces in `skip` are not there at all. With `states`,
- * a point is covered only if it is in each of them as well: what a moving face
- * uncovers is not hidden.
+ * hangs on other bones. Pieces in `skip` are not there at all.
  */
-export function findCovered(field: Field, meshes: CoverMesh[], reach: number, margin: [number, number], skip: Set<number> = new Set(), states: CoverState[] = []): CoverResult {
+export function findCovered(field: Field, meshes: CoverMesh[], reach: number, margin: [number, number], skip: Set<number> = new Set()): CoverResult {
   const over = new Map<number, number>();
   const hits: number[] = [], above: number[] = [];
   const same = margin[0] * 0.002;
@@ -203,20 +190,20 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
    * How many pieces cover a point for good. Leaves in `above` every piece over it, hanging cloth
    * included, and in `slide` how differently the nearest-moving cover is skinned (0..2).
    */
-  const probe = (m: CoverMesh, v: number, x: number, y: number, z: number, dx: number, dy: number, dz: number, me: number, look = field): number => {
+  const probe = (m: CoverMesh, v: number, x: number, y: number, z: number, dx: number, dy: number, dz: number, me: number): number => {
     hits.length = 0;
     above.length = 0;
     slide = 2;
     near = Infinity;
     nearest = spot = -1;
-    look.cast(x, y, z, dx, dy, dz, reach, me, (piece, t, behind, tri) => {
+    field.cast(x, y, z, dx, dy, dz, reach, me, (piece, t, behind, tri) => {
       // a surface drawn twice in one place (both faces of a vane) covers nothing: each would hide the other
       if (!behind || t < same || skip.has(piece)) return;
       if (!above.includes(piece)) above.push(piece);
-      if (look.free[tri / 4]) return;
+      if (field.free[tri / 4]) return;
       if (!hits.includes(piece)) hits.push(piece);
-      if (t < near) { near = t; nearest = look.tri[tri]; spot = look.tri[tri + 1]; }
-      const c = meshes[look.tri[tri]], q = look.tri[tri + 1];
+      if (t < near) { near = t; nearest = field.tri[tri]; spot = field.tri[tri + 1]; }
+      const c = meshes[field.tri[tri]], q = field.tri[tri + 1];
       if (!m.si || !m.sw || !c.si || !c.sw) { slide = 2; return; }
       let d = 0;
       for (let k = 0; k < 4; k++) {
@@ -229,9 +216,8 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
     });
     return hits.length;
   };
-  const within = (s: CoverState, x: number, y: number, z: number) => x > s.lo[0] && x < s.hi[0] && y > s.lo[1] && y < s.hi[1] && z > s.lo[2] && z < s.hi[2];
   const layers: Uint8Array[] = [], gap: Float32Array[] = [], by: Int32Array[] = [], at: Int32Array[] = [];
-  const hidden = meshes.map((m, mi) => {
+  const hidden = meshes.map((m) => {
     const p = m.pos, n = m.nor, ix = m.idx, nv = p.length / 3;
     const lay = new Uint8Array(nv), far = new Float32Array(nv).fill(Infinity), who = new Int32Array(nv).fill(-1), where = new Int32Array(nv).fill(-1);
     layers.push(lay);
@@ -258,14 +244,8 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
       if (skip.has(me)) continue;
       const x = p[v * 3], y = p[v * 3 + 1], z = p[v * 3 + 2];
       let k = probe(m, v, x, y, z, n[v * 3], n[v * 3 + 1], n[v * 3 + 2], me);
-      const close = near, which = nearest, there = spot, slid = slide;
+      const close = near, which = nearest, there = spot;
       for (const q of above) over.set(q * PAIR + me, (over.get(q * PAIR + me) ?? 0) + 1);
-      // and with the face moved: where this point is then, under what is there then
-      for (const s of states) {
-        if (!k || !within(s, x, y, z)) continue;
-        const q = s.pos[mi] ?? p;
-        if (!probe(m, v, q[v * 3], q[v * 3 + 1], q[v * 3 + 2], n[v * 3], n[v * 3 + 1], n[v * 3 + 2], me, s.field)) k = 0;
-      }
       // and downwards: a stripe narrower than the cloth's own grid has none of the cloth's vertices under it
       above.length = 0;
       field.cast(x, y, z, -n[v * 3], -n[v * 3 + 1], -n[v * 3 + 2], reach, me, (piece, _t, behind) => {
@@ -279,7 +259,7 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
         who[v] = which;
         where[v] = there;
         any = true;
-        keep[v] = margin[0] + (margin[1] - margin[0]) * Math.min(1, slid / 0.6);
+        keep[v] = margin[0] + (margin[1] - margin[0]) * Math.min(1, slide / 0.6);
       } else isBare(x, y, z);
     }
     if (!any) return out;
@@ -295,13 +275,7 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
         let dx = n[a * 3] * wa + n[b * 3] * wb + n[c * 3] * wc, dy = n[a * 3 + 1] * wa + n[b * 3 + 1] * wb + n[c * 3 + 1] * wc, dz = n[a * 3 + 2] * wa + n[b * 3 + 2] * wb + n[c * 3 + 2] * wc;
         const l = Math.hypot(dx, dy, dz) || 1;
         dx /= l; dy /= l; dz /= l;
-        let under = probe(m, a, x, y, z, dx, dy, dz, m.piece[a]);
-        for (const st of states) {
-          if (!under || !within(st, x, y, z)) continue;
-          const q = st.pos[mi] ?? p;
-          under = probe(m, a, q[a * 3] * wa + q[b * 3] * wb + q[c * 3] * wc, q[a * 3 + 1] * wa + q[b * 3 + 1] * wb + q[c * 3 + 1] * wc, q[a * 3 + 2] * wa + q[b * 3 + 2] * wb + q[c * 3 + 2] * wc, dx, dy, dz, m.piece[a], st.field);
-        }
-        if (!under) {
+        if (!probe(m, a, x, y, z, dx, dy, dz, m.piece[a])) {
           covered = false;
           isBare(x, y, z);
         }
