@@ -1,5 +1,6 @@
 import { FlexoidConfig } from './config';
 import { HISTORIC_PRESETS } from './parts/historic';
+import { MODERN_PRESETS } from './parts/modern';
 import { SCIFI_PRESETS } from './parts/scifi';
 
 /** Ready-made characters. Use them as-is or as starting points. */
@@ -334,6 +335,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
       legs: { id: 'shinguards', colors: { main: '#5a5650', cap: '#5a5650' } },
     },
   },
+  ...MODERN_PRESETS,
   ...HISTORIC_PRESETS,
   ...SCIFI_PRESETS,
 };
@@ -343,7 +345,7 @@ export const PRESET_NAMES = Object.keys(PRESETS);
 /** The presets by the kind of world they come from, for menus. */
 export const PRESET_GROUPS: { label: string; names: string[] }[] = [
   { label: 'Wasteland', names: ['Outlaw', 'Scrapper', 'Bruiser', 'Gunslinger', 'Mechanic', 'Nomad'] },
-  { label: 'Present day', names: ['Street', 'Biker', 'Detective', 'Athlete', 'Hiker', 'Boxer', 'Cowboy'] },
+  { label: 'Present day', names: ['Street', 'Biker', 'Detective', 'Athlete', 'Hiker', 'Boxer', 'Cowboy', ...Object.keys(MODERN_PRESETS)] },
   { label: 'Historic & fantasy', names: ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(HISTORIC_PRESETS)] },
   { label: 'Sci-fi', names: Object.keys(SCIFI_PRESETS) },
 ];

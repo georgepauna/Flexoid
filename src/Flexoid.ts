@@ -400,6 +400,15 @@ export class Flexoid {
       c.hatLine = mode === 'tuck' ? (hat.line ?? this.rig.tubes.head.m('hatLine')) : null;
       c.hideEars = !!hat.hidesEars;
     }
+    // a mask that covers the whole head (a balaclava) treats hair the way a hat does
+    const hood = c.worn.mask?.hat;
+    if (hood) {
+      if (hood.hair === 'hide') {
+        c.hideHair = true;
+        c.hatLine = null;
+      }
+      c.hideEars ||= !!hood.hidesEars;
+    }
 
     if (c.worn.cape?.tags?.includes('hood-up')) {
       c.hoodUp = true;

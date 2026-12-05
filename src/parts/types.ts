@@ -62,7 +62,7 @@ export interface PartDef {
   channels: Record<string, ChannelDef>;
   build(c: Ctx): void;
   covers?(c: Ctx): Cover[];
-  /** Hats: where the hat sits and how it treats hair. */
+  /** Hats, and masks that cover the head: where it sits and how it treats hair. */
   hat?: { line?: number; hair?: 'keep' | 'tuck' | 'hide'; hidesEars?: boolean };
   /** Tags other parts can react to (e.g. "hood", "longsleeve"). */
   tags?: string[];

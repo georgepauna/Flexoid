@@ -22,6 +22,8 @@ export function gapOf(c: Ctx, low: number): number {
   const line = lineOf(c);
   let m = 0;
   for (const t of [low, line, line + 0.1]) m = Math.max(m, maxHairAt(c, t));
+  // a mask that covers the whole head is one more layer under the hat
+  if (c.worn.mask?.hat) m = Math.max(m, 0.0062 * c.d.hs);
   return clamp(m + 0.003, 0.0045, 0.017);
 }
 
