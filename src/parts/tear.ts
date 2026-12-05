@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
-import { LoftHole, LoftOpts, MeshBuilder, Sink } from '../core/builder';
+import { BONE_COUNT, Skin } from '../core/bones';
+import { LoftHole, LoftOpts, MeshBuilder, Sink, sweep } from '../core/builder';
 import { clamp, lerp, TAU } from '../core/math';
 import { makeRing, Tube } from '../core/tube';
 import type { Cover, Ctx, MatKind, SlotId } from './types';
@@ -30,6 +31,9 @@ interface Edge {
   max: number;
   /** How far off the body the torn cloth lies. */
   off: number;
+  /** The cloth it was torn from, and the sweep of angles that cloth covers. */
+  channel: string;
+  sweep: [number, number];
 }
 interface Hole extends LoftHole {
   tube: Tube;
@@ -158,7 +162,7 @@ export class Tears {
       const off = torn && limb !== 'torso' && tube.name.endsWith(side) && span > (limb === 'arm' ? 0.2 : 0.45) ? span * lerp(limb === 'arm' ? 0.28 : 0.2, limb === 'arm' ? 0.5 : 0.4, c.rand(limb === 'arm' ? 42 : 44)) * Math.min(1, soft * 1.4) : 0;
       const rag = ragged(s, cols, torn && limb === 'torso' ? 2 : torn ? 1 : 0);
       const most = Math.max(0, span * 0.6 - off);
-      this.edges.push({ tube, end, edge: mine, depth: (th) => (off + Math.min(most, jag * rag(th))) / L, max: (off + Math.min(most, jag * 1.15)) / L, off: offAt(mid, mine(mid)) });
+      this.edges.push({ tube, end, edge: mine, depth: (th) => (off + Math.min(most, jag * rag(th))) / L, max: (off + Math.min(most, jag * 1.15)) / L, off: offAt(mid, mine(mid)), channel, sweep: o.theta ?? [0, TAU] });
       if (limb === 'torso') this.hem = true;
     }
     // every layer and trim that reaches into a torn hem ends at the same ragged line
@@ -295,6 +299,37 @@ export class Tears {
       if (!cut) for (const h of this.holes) if (h.tube === tube && !(hard && out > h.off + 0.011) && Math.abs(t - h.t) < h.half(theta)) return true;
     }
     return false;
+  }
+
+  /** Loose threads hanging from the torn hems. */
+  fray(b: MeshBuilder): void {
+    const c = this.c;
+    const n = new Vector3();
+    const dir = new Vector3();
+    this.edges.forEach((e, k) => {
+      const sink = b.sink(e.channel);
+      const i0 = sink.idx.length;
+      const sgn = e.end === 'end' ? 1 : -1;
+      const count = c.torn ? 8 : 4;
+      for (let i = 0; i < count; i++) {
+        const r = (j: number) => c.rand(900 + k * 97 + i * 7 + j);
+        const theta = lerp(e.sweep[0], e.sweep[1], (i + 0.15 + 0.7 * r(0)) / count);
+        const t = e.edge(theta) - sgn * e.depth(theta);
+        if (t < 0.02 || t > 0.98) continue;
+        e.tube.surf(t, theta, _p, n);
+        e.tube.surf(t + sgn * 0.02, theta, _q, dir);
+        dir.copy(_q).sub(_p).normalize();
+        const at = _p.clone().addScaledVector(n, e.off + 0.001).addScaledVector(dir, -0.004);
+        const len = lerp(0.018, 0.05, r(1)) * (c.torn ? 1.25 : 1);
+        // across the hem, so a thread can lean either way
+        const side = new Vector3().crossVectors(n, dir).multiplyScalar((r(2) - 0.5) * 0.9);
+        const pts = [0, 0.35, 0.7, 1].map((f) => at.clone().addScaledVector(dir, len * f).addScaledVector(side, len * f * f).addScaledVector(n, 0.004 * Math.sin(Math.PI * f) - 0.003 * f));
+        const skin = new Float32Array(BONE_COUNT) as Skin;
+        e.tube.skin(t, skin);
+        sweep(sink, pts, (f) => 0.0016 * (1 - 0.6 * f), skin, { cols: 4 });
+      }
+      this.exempt(sink, i0, sink.idx.length);
+    });
   }
 
   /** Take away whatever the part drew on cloth that is no longer there. */

@@ -420,6 +420,7 @@ export class Flexoid {
         c.begin(def, level, true);
         def.build(c);
       }
+      c.tears.fray(c.b);
       c.tears.clip(c.b);
       if (def.covers) covers.push(...uncover(def.covers(c), c.tears.exposed()));
       this.commit(slot, c.b, K, seen, (ch) => {
