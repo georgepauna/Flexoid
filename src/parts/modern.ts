@@ -245,7 +245,7 @@ registerPart({
     const pk1 = t.m('chest', 0.02);
     patch(c, 'main', 'torso', pk0, pk1, FRONT - 0.66, FRONT - 0.3, (_k, th, tt) => fit(th, tt), 0.003, 4);
     strokes(c, 'ink', 'torso', (th, tt) => fit(th, tt) + 0.003, [[pk1 - 0.012 / L, pk1 - 0.012 / L, FRONT - 0.64, FRONT - 0.32]], { taper: false, width: 0.0013 });
-    bodyLines(c, 'ink', fit, t.m('hips', 0.05));
+    bodyLines(c, 'ink', fit, t.m('hips', 0.05), { front: 0.07 });
     // the yoke across the shoulders and the box pleat under it
     const yoke = t.m('shoulder', -0.05);
     strokes(c, 'ink', 'torso', fit, [[yoke, yoke, BACK - 1.05, BACK + 1.05]], { taper: false, width: 0.002, n: 12 });
@@ -3284,6 +3284,7 @@ registerPart({
 /** Ready-made present-day characters built from the parts above (plus a few from the base set). */
 export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
   'Office Worker': {
+    features: 'fine',
     body: { height: 1.72, bust: 0.36, waist: 0.88, hips: 1.04, shoulders: 0.9, legLength: 1.05, jaw: 0.84, eyeSize: 1.08, noseSize: 0.82 },
     colors: { skin: '#d39c75', hair: '#3a2618', eyes: '#5a4632', mouth: '#a8424a' },
     face: { lashes: 'full', brows: 'thin', eyes: 'tall', mouth: 'smile', lines: 'none' },
@@ -3299,6 +3300,7 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Agent: {
+    features: 'square',
     body: { height: 1.88, shoulders: 1.1, chest: 1.08, waist: 0.98, arms: 1.1, jaw: 1.12 },
     colors: { skin: '#b97d56', hair: '#16110e', eyes: '#3a2a20' },
     face: { brows: 'thick', eyes: 'narrow', mouth: 'neutral', lines: 'light' },
@@ -3313,6 +3315,7 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Builder: {
+    features: 'heavy',
     condition: 'worn',
     body: { height: 1.8, shoulders: 1.1, chest: 1.1, waist: 1.1, belly: 0.22, arms: 1.2, legs: 1.08, jaw: 1.08, hands: 1.08 },
     colors: { skin: '#c98f68', hair: '#7a4a26', eyes: '#5a7d6a' },
@@ -3354,6 +3357,7 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Scientist: {
+    features: 'long',
     body: { height: 1.68, bust: 0.3, waist: 0.9, hips: 1.02, shoulders: 0.88, arms: 0.92, legs: 0.96, jaw: 0.86, eyeSize: 1.06 },
     colors: { skin: '#96603f', hair: '#16110e', eyes: '#4a3222', mouth: '#8c3038' },
     face: { lashes: 'full', brows: 'soft', eyes: 'tall', mouth: 'neutral', lines: 'none' },
@@ -3370,6 +3374,7 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Survivor: {
+    features: 'lean',
     condition: 'torn',
     body: { height: 1.8, shoulders: 1.02, chest: 1.0, waist: 0.94, arms: 1.06, jaw: 1.02 },
     colors: { skin: '#b9825c', hair: '#4a3222', eyes: '#7a8a5a' },
@@ -3390,6 +3395,7 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Farmhand: {
+    features: 'round',
     condition: 'ragged',
     body: { height: 1.78, shoulders: 1.06, chest: 1.04, waist: 1.08, belly: 0.3, arms: 1.12, legs: 1.06, jaw: 1.04 },
     colors: { skin: '#eec1a0', hair: '#b0733a', eyes: '#3d6b8c' },
@@ -3408,6 +3414,7 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Courier: {
+    features: 'fine',
     body: { height: 1.74, shoulders: 0.96, chest: 0.96, waist: 0.9, arms: 1.0, legs: 1.06, legLength: 1.05, jaw: 0.94 },
     colors: { skin: '#70442b', hair: '#16110e', eyes: '#4a3222' },
     face: { brows: 'soft', eyes: 'round', mouth: 'smile', lines: 'none' },
@@ -3423,6 +3430,7 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Marauder: {
+    features: 'hawk',
     condition: 'ragged',
     body: { height: 1.94, shoulders: 1.26, chest: 1.24, waist: 1.1, arms: 1.42, legs: 1.2, jaw: 1.18, hands: 1.12 },
     colors: { skin: '#a8714c', hair: '#b83a2a', eyes: '#b5873a' },
@@ -3444,6 +3452,7 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Rider: {
+    features: 'broad',
     body: { height: 1.76, bust: 0.34, waist: 0.86, hips: 1.04, shoulders: 0.94, legLength: 1.06, jaw: 0.86 },
     colors: { skin: '#e8b592', hair: '#16110e', eyes: '#3f8a8a' },
     face: { lashes: 'full', brows: 'thin', eyes: 'narrow', mouth: 'neutral', lines: 'none' },

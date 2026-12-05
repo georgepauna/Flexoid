@@ -1,9 +1,9 @@
-import { BODY_PARAMS, BodyParams, LATER_PARAMS } from './core/params';
+import { BODY_PARAMS, BodyParams, DEFAULT_BODY, LATER_PARAMS } from './core/params';
 import { FACE_OPTIONS, FaceOptions } from './body/body';
 import { Condition, FlexoidConfig, HAIR_TONES, SKIN_TONES } from './config';
 import { findClashes } from './parts/clash';
 import { getPart, listParts, PartDef, SlotId, SLOTS, Theme, Walk } from './parts/types';
-import { Age, AGES, BodyFrame, Build, BUILDS, FRAMES, Person, personBody } from './person';
+import { Age, AGES, BodyFrame, Build, BUILDS, Features, FEATURES, FRAMES, Person, personBody } from './person';
 
 /** Small seedable generator (mulberry32). */
 export function rng(seed: number): () => number {
@@ -35,17 +35,17 @@ const EMPTY_CHANCE: Record<SlotId, number> = { hair: 0.06, beard: 0.72, hat: 0.5
 export interface RandomOptions extends Person {
   /** Dress the character from one kind of world. */
   theme?: Theme | null;
-  /** Dress it for a walk of life. With this, or an age, build or frame, the result is an ordinary person of that kind. */
+  /** Dress it for a walk of life. With this, or an age, build, frame or features, the result is an ordinary person of that kind. */
   walk?: Walk;
 }
 
 /**
  * A random but coherent character. Pass a seed for a repeatable result, and a theme to dress it for one kind
- * of world. With a walk of life (or an age, build or frame) it is one of the people of that world, built by
+ * of world. With a walk of life (or an age, build, frame or features) it is one of the people of that world, built by
  * `randomPerson`; without, anything the wardrobe holds on a body of any shape.
  */
 export function randomConfig(seed: number = Math.floor(Math.random() * 2 ** 31), opts: RandomOptions = {}): FlexoidConfig {
-  if (opts.walk || opts.age || opts.build || opts.frame) return randomPerson(seed, opts);
+  if (opts.walk || opts.age || opts.build || opts.frame || opts.features) return randomPerson(seed, opts);
   const r = rng(seed);
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
   // a small palette of related hues keeps the outfit from looking like confetti
@@ -65,6 +65,14 @@ export function randomConfig(seed: number = Math.floor(Math.random() * 2 ** 31),
   if (r() < 0.5) body.bust = 0;
   if (r() < 0.7) body.belly = 0;
   if (r() < 0.85) body.earPoint = 0;
+  // the shape of the face came later: it is drawn from streams of its own, so a seed still gives the character it always gave, with a face of its own
+  const features = randomFeatures(seed, body.bust ? 'feminine' : 'masculine');
+  const typed = personBody({ features });
+  for (const k of ['jaw', 'eyeSize', 'eyeSpacing', 'noseSize', 'earSize'] as const) {
+    const p = BODY_PARAMS.find((q) => q.key === k)!;
+    body[k] = Math.round(Math.min(p.max, Math.max(p.min, (body[k]! * typed[k]) / DEFAULT_BODY[k])) * 100) / 100;
+  }
+  Object.assign(body, randomFace(seed, typed));
 
   const face = {} as FaceOptions;
   // the lashes go with the body and take no draw of their own, so a seed gives the character it always gave
@@ -91,6 +99,7 @@ export function randomConfig(seed: number = Math.floor(Math.random() * 2 ** 31),
   const w = r();
   const condition = w < 0.4 ? 'pristine' : w < 0.75 ? 'worn' : w < 0.92 ? 'ragged' : 'torn';
   return {
+    features,
     condition,
     body,
     face,
@@ -103,7 +112,36 @@ export function randomConfig(seed: number = Math.floor(Math.random() * 2 ** 31),
   };
 }
 
+/** How far each slider of the face's shape strays from where it starts: as a share of the start, or (either side of 0) as such. */
+const FACE_SPREAD: Partial<Record<keyof BodyParams, number>> = { faceWidth: 0.1, cheeks: 0.24, chin: 0.26, noseWidth: 0.26, noseBridge: 0.85, lips: 0.3, mouthWidth: 0.15, eyeTilt: 0.8 };
+
+/** A face of one's own: the sliders of its shape, strayed from `base` by a draw that depends on nothing but the seed. */
+export function randomFace(seed: number, base: BodyParams = DEFAULT_BODY, spread = 1): Partial<BodyParams> {
+  const r = rng(Math.imul(seed + 7, 0x85ebca6b) ^ 0x1b873593);
+  const out: Partial<BodyParams> = {};
+  for (const key of Object.keys(FACE_SPREAD) as (keyof BodyParams)[]) {
+    const p = BODY_PARAMS.find((q) => q.key === key)!;
+    const d = (r() + r() - 1) * FACE_SPREAD[key]! * spread;
+    out[key] = Math.round(Math.min(p.max, Math.max(p.min, p.min < 0 ? base[key] + d : base[key] * (1 + d))) * 100) / 100;
+  }
+  return out;
+}
+
 type Odds<T extends string> = Partial<Record<T, number>>;
+
+/** How often each kind of face turns up: any of them on anybody, some more on one frame than the other. */
+const FEATURE_ODDS: Record<BodyFrame, Record<Features, number>> = {
+  masculine: { even: 2, square: 2, long: 1.4, round: 1.2, heart: 0.5, hawk: 1.2, broad: 1.4, fine: 0.6, heavy: 1.2, lean: 1.4 },
+  feminine: { even: 2, square: 0.7, long: 1.2, round: 1.4, heart: 2, hawk: 0.8, broad: 1.4, fine: 2, heavy: 0.6, lean: 1 },
+};
+
+/** The kind of face a seed has: like `randomFace`, a draw that depends on nothing but the seed. */
+export function randomFeatures(seed: number, frame: BodyFrame = 'masculine'): Features {
+  const odds = FEATURE_ODDS[frame];
+  let x = rng(Math.imul(seed + 13, 0xc2b2ae35) ^ 0x27d4eb2f)() * FEATURES.reduce((s, k) => s + odds[k], 0);
+  for (const k of FEATURES) if ((x -= odds[k]) < 0) return k;
+  return 'even';
+}
 
 /** Who does the work of a town: the builds of each walk of life, by how common they are. */
 const BUILD_ODDS: Record<Walk, Odds<Build>> = {
@@ -194,14 +232,18 @@ export function randomPerson(seed: number = Math.floor(Math.random() * 2 ** 31),
   const man = frame === 'masculine';
 
   // people of one build are not copies of each other
-  const base = personBody({ age, build, frame });
+  const features: Features = FEATURES.includes(opts.features!) ? opts.features! : randomFeatures(seed, frame);
+  const base = personBody({ age, build, frame, features });
   const body: Partial<BodyParams> = {};
   const vary = (key: keyof BodyParams, by: number) => {
     const p = BODY_PARAMS.find((q) => q.key === key)!;
     body[key] = Math.round(Math.min(p.max, Math.max(p.min, base[key] * (1 + (r() + r() - 1) * by))) * 100) / 100;
   };
   vary('height', 0.05);
-  for (const k of ['shoulders', 'waist', 'jaw', 'eyeSize', 'eyeSpacing', 'noseSize', 'earSize'] as const) vary(k, k === 'shoulders' || k === 'waist' ? 0.05 : 0.12);
+  const STRAY = { shoulders: 0.05, waist: 0.05, jaw: 0.15, eyeSize: 0.14, eyeSpacing: 0.1, noseSize: 0.3, earSize: 0.16 } as const;
+  for (const k of Object.keys(STRAY) as (keyof typeof STRAY)[]) vary(k, STRAY[k]);
+  // (the rest of the face's shape from a stream of its own, as in `randomConfig`; a child's face strays less from a child's)
+  Object.assign(body, randomFace(seed, base, age === 'child' ? 0.5 : 0.7));
 
   const hard = walk === 'labourer' || walk === 'guard' || walk === 'rogue' || walk === 'traveller';
   const face: Partial<FaceOptions> = {
@@ -282,7 +324,7 @@ export function randomPerson(seed: number = Math.floor(Math.random() * 2 ** 31),
   if (level < 0) level = 1;
   // nothing stays new for long out there
   if (theme === 'wasteland' && slip < 0.6) level = Math.min(3, level + 1);
-  return { age, build, frame, condition: WORSE[level], body, face, parts, colors: { skin: SKIN_TONES[tone], hair, eyes } };
+  return { age, build, frame, features, condition: WORSE[level], body, face, parts, colors: { skin: SKIN_TONES[tone], hair, eyes } };
 }
 
 function toHsl(hex: string): [number, number, number] {

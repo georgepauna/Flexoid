@@ -1,13 +1,14 @@
 import { AnimationAction, AnimationClip, AnimationMixer, Bone, Color, Group, LoopOnce, LoopRepeat, Matrix4, MeshStandardMaterial, Object3D, Skeleton, SkinnedMesh } from 'three';
 import { BONE_DEFS, BONE_NAMES, BoneName } from './core/bones';
 import { MeshBuilder } from './core/builder';
-import { BodyParams, resolveBody } from './core/params';
+import { BODY_PARAMS, BodyParams, resolveBody } from './core/params';
 import { Person, personBody, personColors, personFace, personOf } from './person';
 import { buildRig, Rig } from './core/rig';
 import { buildBody, DEFAULT_FACE, FaceOptions } from './body/body';
 import { eyeTexture, faceTextures, faceTexturesSliced, HeadGrid } from './body/head';
 import { Cover, Ctx, getPart, PartDef, SlotId, SLOTS } from './parts/types';
 import { uncover } from './parts/tear';
+import { bustSpan } from './parts/util';
 import { grime } from './core/weather';
 import { Condition, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
 import { makeMaterial, weathered } from './materials';
@@ -120,13 +121,16 @@ export class Flexoid {
   }
 
   /**
-   * Make this someone else: an age, a build, a frame, or several at once. The sliders go to what such a
-   * person starts from, and with a new age the face lines and (to and from grey) the hair follow.
+   * Make this someone else: an age, a build, a frame, a kind of face, or several at once. The sliders go to what
+   * such a person starts from (with a new kind of face alone, only those of the face: the body stays as it was set),
+   * and with a new age the face lines and (to and from grey) the hair follow.
    */
   setPerson(person: Person): this {
     const was = this.person;
     this.person = { ...was, ...person };
-    this.body = personBody(this.person);
+    const base = personBody(this.person);
+    const faceOnly = this.person.age === was.age && this.person.build === was.build && this.person.frame === was.frame;
+    this.body = faceOnly ? { ...this.body, ...Object.fromEntries(BODY_PARAMS.filter((p) => p.group === 'Face').map((p) => [p.key, base[p.key]])) } : base;
     if (this.person.frame !== was.frame) this.face = { ...this.face, lashes: personFace(this.person).lashes ?? DEFAULT_FACE.lashes };
     if (this.person.age !== was.age) {
       this.face = { ...this.face, lines: DEFAULT_FACE.lines, ...personFace(this.person) };
@@ -426,7 +430,7 @@ export class Flexoid {
   /** The face and the eyes are painted: skin tone, lips, brows and iris live in their own textures. */
   private paintFace(m: MeshStandardMaterial, channel: 'head' | 'eye'): void {
     if (channel === 'eye') {
-      m.map = eyeTexture(this.resolveColor('@eyes'));
+      m.map = eyeTexture(this.resolveColor('@eyes'), this.headGrid?.eye.iris);
     } else if (this.headGrid) {
       const tex = faceTextures(this.headGrid, this.faceColors(), this.face, this.faceSize);
       m.map = tex.map;
@@ -574,6 +578,7 @@ export class Flexoid {
       const level = slot === 'hair' || slot === 'beard' ? 0 : Math.max(0, CONDITIONS.indexOf(sel.condition ?? this.condition));
       c.b = new MeshBuilder();
       c.begin(def, level);
+      if (this.rig.bust) this.rig.bust.span = bustSpan(c, slot);
       def.build(c);
       const redo = c.tears.layered;
       if (c.tears.conflict || redo) {
@@ -596,6 +601,8 @@ export class Flexoid {
     c.b = new MeshBuilder();
     c.begin(null, 0);
     this.headGrid = buildBody(c, this.face, covers);
+    // from here on the torso's surface is that of what is worn on it
+    if (this.rig.bust) this.rig.bust.span = c.worn.top ? bustSpan(c, 'top') : 0;
     this.commit('body', c.b, K, seen, (ch) => {
       const cd = BODY_CHANNELS[ch as keyof typeof BODY_CHANNELS];
       if (ch === 'head' || ch === 'eye') {

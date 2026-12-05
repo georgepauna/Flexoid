@@ -416,7 +416,7 @@ function anatomy(c: Ctx): (p: Vector3, k: number, theta: number, t: number) => v
     Tube.ringPoint(torso.ring(t, wallRing), torso.u, torso.v, theta, wallAt);
     p.copy(wallAt);
     muscle(p, theta, t);
-    bust.lift(p, true, wallAt);
+    bust.lift(p, 0, wallAt);
   };
 }
 

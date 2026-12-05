@@ -21,7 +21,7 @@ hero.update(deltaSeconds);
 
 ## What you get
 
-- **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, with 22 sliders for build, proportions, posture and face on top. Three words make ordinary people of it instead: an `age` (child, adult, elder), a `build` (slight, average, athletic, heavy, heroic) and a `frame` (masculine, feminine) set the sliders, the lines of the face, an elder's grey hair and bent back (see [Ordinary people](#ordinary-people)). Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. Arms, legs and bare feet grow out of the body as one continuous skin: each limb starts exactly where it comes out of the torso and its edge is held by the torso's bones, so shoulders, hips and ankles stay closed and smooth in every pose.
+- **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, with 30 sliders for build, proportions, posture and face on top. Four words make ordinary people of it instead: an `age` (child, adult, elder), a `build` (slight, average, athletic, heavy, heroic), a `frame` (masculine, feminine) and `features` (ten kinds of face, from square to fine) set the sliders, the lines of the face, an elder's grey hair and bent back (see [Ordinary people](#ordinary-people)). Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. Arms, legs and bare feet grow out of the body as one continuous skin: each limb starts exactly where it comes out of the torso and its edge is held by the torso's bones, so shoulders, hips and ankles stay closed and smooth in every pose.
 - **Skeleton** – 56 bones with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes, and a grip point in each hand (`LeftGrip`, `RightGrip`) takes whatever the character holds.
 - **Parts** – 19 slots and 271 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers four kinds of world: historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
 
@@ -424,12 +424,14 @@ All of them are fields, to change at any time. With the defaults a sun side at 1
 
 ```ts
 interface FlexoidConfig {
-  age?: 'child' | 'adult' | 'elder';        // who it is, in three words: they set where the sliders,
+  age?: 'child' | 'adult' | 'elder';        // who it is, in four words: they set where the sliders,
   build?: 'slight' | 'average' | 'athletic' | 'heavy' | 'heroic';   // the face lines and (for an
-  frame?: 'masculine' | 'feminine';         // elder) the hair colour start. Left out: adult, heroic
+  frame?: 'masculine' | 'feminine';         // elder) the hair colour start. Left out: adult, heroic,
+  features?: 'even' | 'square' | 'long' | 'round' | 'heart' | 'hawk' | 'broad' | 'fine' | 'heavy' | 'lean';   // even
   body?: Partial<BodyParams>;   // height, shoulders, chest, waist, hips, bust, belly, arms, legs,
                                 // headSize, neckLength, armLength, legLength, hands, feet, stoop,
-                                // jaw, eyeSize, eyeSpacing, noseSize, earSize, earPoint
+                                // jaw, faceWidth, cheeks, chin, eyeSize, eyeSpacing, eyeTilt, noseSize,
+                                // noseWidth, noseBridge, lips, mouthWidth, earSize, earPoint
   colors?: { skin, hair, eyes, brows, mouth };
   face?: { mouth: 'neutral' | 'smile' | 'frown' | 'open';
            brows: 'soft' | 'thin' | 'thick' | 'angry' | 'worried' | 'none';
@@ -447,22 +449,25 @@ interface FlexoidConfig {
 
 ### Ordinary people
 
-Left alone, the body is the comic-book hero. Most of the people in a town are not, and three words say so without touching a slider:
+Left alone, the body is the comic-book hero. Most of the people in a town are not, and four words say so without touching a slider:
 
 ```ts
-new Flexoid({ age: 'elder', build: 'slight', frame: 'feminine', parts: { hair: 'bun', top: 'longsleeve', bottom: 'longskirt' } });
+new Flexoid({ age: 'elder', build: 'slight', frame: 'feminine', features: 'fine', parts: { hair: 'bun', top: 'longsleeve', bottom: 'longskirt' } });
 new Flexoid(PRESETS.Smith);                                   // one of the seventeen everyday presets
 new Flexoid(randomConfig(seed, { theme: 'scifi', walk: 'labourer' }));   // someone who works on the station
-hero.setPerson({ build: 'heavy' });
+hero.setPerson({ build: 'heavy', features: 'round' });   // the sliders start again; a new kind of face alone resets only the face
 ```
 
-- **`age`** – `child` is about ten: 1.36 m, a large head, short legs, big eyes, a smooth face. `elder` is a little shorter and thinner, grey unless the config gives a hair colour, with the lines of age in the face (`face.lines: 'aged'`) and a bent back: the `stoop` slider is posture, and it bends every clip but the T-pose, so the skeleton and the export stay standard.
+- **`age`** – `child` is about ten: 1.36 m, a large head, short legs, and a child's face: round, with full cheeks down to a small chin, a short turned-up nose, a small mouth, big round eyes and no lines. `elder` is a little shorter and thinner, grey unless the config gives a hair colour, with the lines of age in the face (`face.lines: 'aged'`) and a bent back: the `stoop` slider is posture, and it bends every clip but the T-pose, so the skeleton and the export stay standard.
 - **`build`** – `slight`, `average`, `athletic`, `heavy`, and the `heroic` the sliders were made around. With an age and no build, children and elders are `average`.
 - **`frame`** – `masculine` or `feminine`: shoulders, waist, hips, bust, jaw and about ten centimetres of height, and full lashes (`face.lashes: 'full'`). A narrow jaw makes the whole face softer: fuller cheeks and lips, a rounder chin, a lighter and more arched brow, less ink.
+- **`features`** – the kind of face, so that the people of one place are not one family. A face is told from another by a few things that go together, so each kind moves several face sliders at once: `even` (the default), `square` (broad jaw, strong chin, thin straight mouth), `long` (narrow, hollow-cheeked, a long high-bridged nose), `round` (wide, full cheeks, small chin, short turned-up nose), `heart` (wide cheekbones down to a small chin, large eyes, full lips), `hawk` (a big hooked nose between close, narrow eyes), `broad` (a broad flat nose, full lips, wide-set eyes), `fine` (small delicate features, large slanted eyes), `heavy` (jowls, a thick nose, a heavy chin, small eyes) and `lean` (sharp cheekbones, hollow cheeks, a long chin). Any of them goes with any age, build and frame; on a child it shows at half strength. `FEATURES` lists them, `FEATURES_ABOUT` describes them, and the presets each have one.
 
-They only move where the sliders start (`personBody({ age, build, frame })` returns the values, `personFace` the face options): anything a config sets under `body`, `face` or `colors` still wins, and a config with none of the three builds exactly what it always did.
+Under the kinds are the sliders of the `Face` group, for a face nobody else has: `jaw`, `faceWidth`, `cheeks` (hollow to full), `chin` (small and set back to long and jutting), `eyeSize`, `eyeSpacing`, `eyeTilt`, `noseSize`, `noseWidth`, `noseBridge` (−1 scooped and turned up, +1 high and hooked), `lips`, `mouthWidth`, `earSize` and `earPoint`.
 
-`randomConfig(seed, { theme, walk, age, build, frame })` draws an ordinary person once it is given a walk of life or any of the three words (`randomPerson` is the same generator by name). Ages and builds fall as they do in such a crowd (guards are fit adults; one townsperson in five is old, one in eight a child), skin runs evenly over the eight tones with hair and eyes to go with it, clothes are the ones that walk of life wears in that world and are kept as such people keep them, a one-piece suit comes with its own legs, nothing clashes, and only guards, rogues, travellers and gentry go armed (parts that are or carry a weapon have the `weapon` tag). The same seed and options always give the same person. Without a walk of life or a word about the person it is the generator it always was: any body in anything.
+The four words only move where the sliders start (`personBody({ age, build, frame, features })` returns the values, `personFace` the face options): anything a config sets under `body`, `face` or `colors` still wins, and a config with none of the four builds what it always did.
+
+`randomConfig(seed, { theme, walk, age, build, frame, features })` draws an ordinary person once it is given a walk of life or any of the four words (`randomPerson` is the same generator by name). Ages and builds fall as they do in such a crowd (guards are fit adults; one townsperson in five is old, one in eight a child), skin runs evenly over the eight tones with hair and eyes to go with it, clothes are the ones that walk of life wears in that world and are kept as such people keep them, a one-piece suit comes with its own legs, nothing clashes, and only guards, rogues, travellers and gentry go armed (parts that are or carry a weapon have the `weapon` tag). Everyone drawn gets a face of their own: a kind of face (`randomFeatures(seed, frame)`) and, around it, a shape nobody else has (`randomFace(seed, base)`). Both depend on the seed alone, so a seed keeps its clothes, colours and build whatever face it is given. The same seed and options always give the same person. Without a walk of life or a word about the person it is the generator it always was, any body in anything, now with a face of its own as well.
 
 ### Choosing parts without seeing them
 
@@ -481,7 +486,7 @@ const person = new Flexoid(config);
 
 - **`describeCatalogue(theme?)`** returns every slot with its parts (for one world, or all of them): id, label, themes, tags, colour channels with their defaults, the walks of life a part suits (`labourer`, `townsfolk`, `learned`, `gentry`, `guard`, `rogue`, `traveller`, `performer`; `WALKS`), the frame that mostly wears it where one does, and one sentence saying what it looks like and who would wear it. With them come the ages, builds and frames (`person`), the body sliders (range, default and what each does), the face options, the palette with its skin and hair tones, the four conditions, the parts that cannot be worn together, and the names of the presets as worked examples, the everyday ones with their walk of life and a line about who they are.
 - **`catalogueText(theme?)`** is that catalogue as a block of text, one line per part: 14–23 KB for one world against 37–68 KB of JSON.
-- **`configSchema(theme?, { colors, sliders })`** is a JSON Schema for a `FlexoidConfig` limited to that world's parts, built to be accepted as a strict response format: no optional keys, no unions, no numeric bounds. Every key is therefore required, `"none"` is the id for an empty slot, `""` the colour for "keep the default" and `-1` the slider for "the usual value"; slider ranges are in the descriptions. An answer always gives `age`, `build` and `frame`, which is enough to get a town of different bodies; `sliders: ['height', 'belly']` asks for those sliders as well (none by default). `colors: 'none'` asks for part ids only, `'main'` (the default) for the main colour of each piece, `'all'` for every channel.
+- **`configSchema(theme?, { colors, sliders })`** is a JSON Schema for a `FlexoidConfig` limited to that world's parts, built to be accepted as a strict response format: no optional keys, no unions, no numeric bounds. Every key is therefore required, `"none"` is the id for an empty slot, `""` the colour for "keep the default" and `-1` the slider for "the usual value"; slider ranges are in the descriptions. An answer always gives `age`, `build`, `frame` and `features`, which is enough to get a town of different bodies and faces; `sliders: ['height', 'belly']` asks for those sliders as well (none by default). `colors: 'none'` asks for part ids only, `'main'` (the default) for the main colour of each piece, `'all'` for every channel.
 - **`validateConfig(config, theme?)`** takes anything and returns a config that builds what it says, with the list of what was changed (`{ path, problem, was, now }`): an age, build or frame that is not one of the choices, unknown keys, slots and part ids (an id that only differs in spelling, or is the part's label, is repaired), parts from another world, sliders out of range, colours that are not colours, an empty `bottom`, and parts that cannot be worn together (`CLASHES`: a rigid mask under a closed helmet, glasses over a mask with eye pieces, a beard under a wrapped cloth mask, a shoulder guard on a shoulder that already carries a piece). A config that needs nothing comes back with no changes. `new Flexoid(config)` itself stays forgiving, as before: it silently skips what it does not know.
 
 `npx tsx scripts/dev/catalogue.ts historic text` (or `json`, or `schema`) prints them.

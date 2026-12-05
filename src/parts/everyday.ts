@@ -599,6 +599,7 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
     walk: 'labourer',
     about: 'A stout miller, floured to the elbows, in a bib apron and a flat cap.',
     config: {
+      features: 'round',
       age: 'adult',
       build: 'heavy',
       frame: 'masculine',
@@ -622,6 +623,7 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
     walk: 'labourer',
     about: 'A farm woman in a straw hat, a laced shirt, a long skirt and a waist apron, a kerchief at her throat.',
     config: {
+      features: 'broad',
       age: 'adult',
       build: 'average',
       frame: 'feminine',
@@ -644,6 +646,7 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
     walk: 'labourer',
     about: 'A blacksmith stripped to a leather apron, thick-armed and bearded, bracers on his forearms.',
     config: {
+      features: 'square',
       age: 'adult',
       build: 'heavy',
       frame: 'masculine',
@@ -667,6 +670,7 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
     walk: 'townsfolk',
     about: 'A broad, cheerful innkeeper in a waistcoat and a long skirt, an apron tied over them and a purse at her belt.',
     config: {
+      features: 'round',
       age: 'adult',
       build: 'heavy',
       frame: 'feminine',
@@ -688,6 +692,7 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
     walk: 'traveller',
     about: 'An old carter, thin and bent, in a patched tunic, a flat cap and a scarf, a lantern at his belt.',
     config: {
+      features: 'lean',
       age: 'elder',
       build: 'slight',
       frame: 'masculine',
@@ -713,6 +718,7 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
     walk: 'labourer',
     about: 'A station technician in a work coverall and a vest of pockets, a tool belt, a utility cap and safety glasses.',
     config: {
+      features: 'round',
       age: 'adult',
       build: 'average',
       frame: 'feminine',
@@ -738,6 +744,7 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
     walk: 'labourer',
     about: 'An old hydroponics tender in a green crew jumpsuit and a stained apron, gloves on, a tablet at her hip.',
     config: {
+      features: 'fine',
       age: 'elder',
       build: 'average',
       frame: 'feminine',
@@ -760,6 +767,7 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
     walk: 'learned',
     about: 'A slight young medic in scrubs, examination gloves on, a pass round his neck and a display at one eye.',
     config: {
+      features: 'long',
       age: 'adult',
       build: 'slight',
       frame: 'masculine',
@@ -784,6 +792,7 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
     walk: 'townsfolk',
     about: 'A heavy, balding records clerk in a grey crew jumpsuit, a headset on and a slate at his hip.',
     config: {
+      features: 'heavy',
       age: 'adult',
       build: 'heavy',
       frame: 'masculine',
@@ -807,6 +816,7 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
     walk: 'labourer',
     about: 'A cargo hauler in an orange coverall under a lifting frame, hard hat, knee pads and heavy gloves.',
     config: {
+      features: 'square',
       age: 'adult',
       build: 'athletic',
       frame: 'masculine',
@@ -832,6 +842,7 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
     walk: 'townsfolk',
     about: 'An elderly grocer, balding, with a moustache and round glasses, a green apron over shirt and trousers.',
     config: {
+      features: 'round',
       age: 'elder',
       build: 'average',
       frame: 'masculine',
@@ -855,6 +866,7 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
     walk: 'learned',
     about: 'A nurse in blue scrubs and trainers, hair in a bun, a pass round her neck and a watch on her wrist.',
     config: {
+      features: 'heart',
       age: 'adult',
       build: 'average',
       frame: 'feminine',
@@ -876,6 +888,7 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
     walk: 'labourer',
     about: 'A heavy-set lorry driver in a checked overshirt, jeans, a cap and sunglasses, keys on his belt.',
     config: {
+      features: 'heavy',
       age: 'adult',
       build: 'heavy',
       frame: 'masculine',
@@ -918,6 +931,7 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
     walk: 'townsfolk',
     about: 'A small, stooped old woman in a sweater, a long skirt and a scarf, white hair in a bun, round glasses.',
     config: {
+      features: 'long',
       age: 'elder',
       build: 'slight',
       frame: 'feminine',
@@ -939,6 +953,7 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
     walk: 'townsfolk',
     about: 'A wasteland market trader: a big woman in a long coat and a scarf, pouches on a wrapped belt, a pack on her back.',
     config: {
+      features: 'round',
       age: 'adult',
       build: 'heavy',
       frame: 'feminine',
@@ -963,6 +978,7 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
     walk: 'labourer',
     about: 'An old grower who keeps a patch of the wasteland green: straw hat, checked shirt, bib overalls, rubber boots.',
     config: {
+      features: 'hawk',
       age: 'elder',
       build: 'slight',
       frame: 'masculine',

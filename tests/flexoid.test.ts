@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ACESFilmicToneMapping, AgXToneMapping, AnimationMixer, BufferGeometry, DirectionalLight, Group, Line, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, NoToneMapping, Object3D, Points, Quaternion, ReinhardToneMapping, Scene, ShaderChunk, ShaderLib, SkinnedMesh, Sprite, Vector3 } from 'three';
 import '../src/node';
-import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, findClashes, fingerBones, Flexoid, FlexoidConfig, FRAMES, gestureBones, Gestures, getPart, heldShader, inkRole, inkRoles, GRIP_NAMES, HandGrip, listParts, lowerBody, marksPassed, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
+import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, FEATURES, findClashes, fingerBones, Flexoid, FlexoidConfig, FRAMES, gestureBones, Gestures, getPart, heldShader, inkRole, inkRoles, GRIP_NAMES, HandGrip, listParts, lowerBody, marksPassed, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -653,6 +653,119 @@ describe('people', () => {
     }
   });
 
+  it('gives people faces of their own: a kind of face as the fourth word, and sliders for its shape', () => {
+    const FACE = BODY_PARAMS.filter((p) => p.group === 'Face').map((p) => p.key);
+    for (const k of ['faceWidth', 'cheeks', 'chin', 'noseWidth', 'noseBridge', 'lips', 'mouthWidth', 'eyeTilt'] as const) expect(FACE).toContain(k);
+    // a kind of face moves the sliders of the face and nothing else, and stays inside their ranges on anybody
+    expect(personBody({ features: 'even' })).toEqual(DEFAULT_BODY);
+    for (const features of FEATURES) {
+      const b = personBody({ features });
+      for (const p of BODY_PARAMS) if (p.group !== 'Face') expect(b[p.key], `${features}: ${p.key}`).toBe(DEFAULT_BODY[p.key]);
+      if (features !== 'even') expect(FACE.filter((k) => b[k] !== DEFAULT_BODY[k]).length, features).toBeGreaterThan(5);
+      for (const age of AGES) for (const frame of FRAMES) for (const p of BODY_PARAMS) {
+        const v = personBody({ age, frame, features })[p.key];
+        expect(v >= p.min && v <= p.max, `${age} ${frame} ${features}: ${p.key} = ${v}`).toBe(true);
+      }
+    }
+    // the outline of the head tells them apart from across a room: half the width at the mouth, at the nose, at the ears
+    const p = new Vector3(), n = new Vector3();
+    const outline = (cfg: FlexoidConfig): number[] => {
+      const f = new Flexoid({ parts: {}, detail: 0.6, ...cfg });
+      const { head } = f.rig.tubes;
+      const w = ['mouth', 'nose', 'ears'].map((m) => (head.surf(head.m(m), 0, p, n), p.x / f.rig.K / f.rig.params.headSize));
+      f.dispose();
+      return w;
+    };
+    const even = outline({}), heavy = outline({ features: 'heavy' }), long = outline({ features: 'long' }), heart = outline({ features: 'heart' });
+    expect(heavy[0]).toBeGreaterThan(even[0] * 1.12);
+    expect(long[0]).toBeLessThan(even[0] * 0.92);
+    expect(long[2]).toBeLessThan(even[2] * 0.95);
+    // (a heart: wide at the cheekbones, small at the chin)
+    expect(heart[2] / heart[0]).toBeGreaterThan((even[2] / even[0]) * 1.03);
+    // a child's face is round: full cheeks as wide as the head above them, where an adult's tapers from the ears down
+    const kid = personBody({ age: 'child' });
+    expect(kid.cheeks).toBeGreaterThan(1.3);
+    expect(kid.chin).toBeLessThan(0.8);
+    expect(kid.noseBridge).toBeLessThan(-0.5);
+    expect(kid.lips).toBeLessThan(0.85);
+    const child = outline({ age: 'child' });
+    expect(child[1] / child[2]).toBeGreaterThan(even[1] / even[2] + 0.05);
+    expect(child[0] / child[2]).toBeGreaterThan(even[0] / even[2] + 0.05);
+    // at their defaults the new sliders leave the head as it was, and each of them moves it
+    const digest = (cfg: FlexoidConfig): number => {
+      const f = new Flexoid({ parts: {}, detail: 0.6, ...cfg });
+      let sum = 0;
+      for (const m of f.getMeshes('body')) if (/head/.test(m.name)) { const at = m.geometry.getAttribute('position'); for (let i = 0; i < at.count; i++) sum += Math.abs(at.getX(i)) + 2 * at.getY(i) + 3 * at.getZ(i); }
+      f.dispose();
+      return sum;
+    };
+    const plain = digest({});
+    expect(plain).not.toBe(0);
+    expect(digest({ body: { faceWidth: 1, cheeks: 1, chin: 1, noseWidth: 1, noseBridge: 0, lips: 1, mouthWidth: 1, eyeTilt: 0 } })).toBe(plain);
+    for (const k of ['faceWidth', 'cheeks', 'chin', 'noseWidth', 'noseBridge', 'lips', 'mouthWidth', 'eyeTilt'] as const) {
+      const q = BODY_PARAMS.find((r) => r.key === k)!;
+      for (const v of q.min < 0 ? [q.min, q.max] : [q.max]) expect(digest({ body: { [k]: v } }), `${k} ${v}`).not.toBe(plain);
+    }
+    // the word is kept, read back, set and repaired like the other three
+    const f = new Flexoid({ features: 'hawk' });
+    expect(f.getPerson()).toEqual({ features: 'hawk' });
+    expect(f.toJSON().features).toBe('hawk');
+    expect(f.getBody()).toEqual(personBody({ features: 'hawk' }));
+    f.setPerson({ features: 'round' });
+    expect(f.getBody()).toEqual(personBody({ features: 'round' }));
+    // (a new kind of face alone leaves the body as it was set; any other word starts the sliders again)
+    f.setBody({ height: 1.9, jaw: 0.8 });
+    f.setPerson({ features: 'lean' });
+    expect(f.getBody()).toEqual({ ...personBody({ features: 'lean' }), height: 1.9 });
+    f.setPerson({ build: 'slight' });
+    expect(f.getBody()).toEqual(personBody({ build: 'slight', features: 'lean' }));
+    f.dispose();
+    expect(describeCatalogue().person.find((w) => w.key === 'features')!.options.map((o) => o.id)).toEqual([...FEATURES]);
+    expect(validateConfig({ features: 'Square' }).config.features).toBe('square');
+    expect(validateConfig({ features: 'pretty' }).changes[0].path).toBe('features');
+  });
+
+  it('draws people at random with faces of their own, and gives the presets theirs', () => {
+    const FACE = BODY_PARAMS.filter((p) => p.group === 'Face').map((p) => p.key);
+    // every slider of the face at once, at either end, still builds a whole character
+    for (const end of ['min', 'max'] as const) {
+      const f = new Flexoid({ body: Object.fromEntries(FACE.map((k) => [k, BODY_PARAMS.find((q) => q.key === k)![end]])), parts: { hair: 'short', top: 'tee', bottom: 'jeans', glasses: 'round', hat: 'cap', beard: 'full' } });
+      f.object.traverse((o) => {
+        if (!(o instanceof SkinnedMesh)) return;
+        const at = o.geometry.getAttribute('position');
+        for (let i = 0; i < at.count; i += 7) expect(Number.isFinite(at.getX(i) + at.getY(i) + at.getZ(i))).toBe(true);
+      });
+      f.dispose();
+    }
+    // a seed's face is its own, whatever else is asked of it, and a crowd is not one family
+    expect(randomFace(7)).toEqual(randomFace(7));
+    expect(randomFace(7)).not.toEqual(randomFace(8));
+    expect(randomFeatures(7, 'feminine')).toBe(randomFeatures(7, 'feminine'));
+    const kinds = new Set<string>();
+    const faces = new Set<string>();
+    for (let seed = 1; seed <= 40; seed++) {
+      const cfg = randomPerson(seed, { walk: 'townsfolk' });
+      expect(FEATURES).toContain(cfg.features);
+      kinds.add(cfg.features!);
+      faces.add(JSON.stringify(randomFace(seed)));
+      // (what it was given for a face is what it has: nothing of it is clamped or dropped)
+      const wild = randomConfig(seed);
+      expect(FEATURES).toContain(wild.features);
+      for (const c of [cfg, wild]) expect(validateConfig(c).changes.filter((ch) => !ch.path.startsWith('parts')), `seed ${seed}`).toEqual([]);
+      // asking for a kind of face changes the face and leaves the clothes
+      const lean = randomPerson(seed, { walk: 'townsfolk', features: 'lean' });
+      expect(lean.features).toBe('lean');
+      expect(lean.parts).toEqual(cfg.parts);
+      expect(lean.colors).toEqual(cfg.colors);
+    }
+    expect(kinds.size).toBeGreaterThanOrEqual(8);
+    expect(faces.size).toBe(40);
+    // and so are the presets
+    const used = new Set(Object.values(PRESETS).map((c) => c.features ?? 'even'));
+    expect(used.size).toBe(FEATURES.length);
+    for (const g of PRESET_GROUPS) expect(new Set(g.names.map((n) => PRESETS[n].features ?? 'even')).size, g.label).toBeGreaterThanOrEqual(6);
+  });
+
   it('gives a body with a bust two rounded forms on the chest, which clothes lie over', () => {
     const she = new Flexoid({ frame: 'feminine', body: { bust: 0.6 } });
     const flat = new Flexoid({ frame: 'feminine', body: { bust: 0 } });
@@ -662,18 +775,23 @@ describe('people', () => {
     // a flat chest has none, and its torso is the rings alone
     expect(flat.rig.bust).toBeNull();
     expect(flat.rig.tubes.torso.relief).toBeUndefined();
-    // fullest at the two apexes, the same on both sides, bare or dressed
-    for (const side of [1, -1]) for (const bare of [false, true]) expect(bust.height(side * bust.apexX, bust.apexY, bare)).toBeCloseTo(bust.depth, 3);
+    // fullest at the two apexes, the same on both sides, whatever lies on it: skin (0), a shirt, a stiff sheet (1)
+    for (const side of [1, -1]) for (const span of [0, 0.4, 1]) expect(bust.height(side * bust.apexX, bust.apexY, span)).toBeCloseTo(bust.depth, 3);
     expect(bust.depth).toBeGreaterThan(0.03);
     expect(bust.apexY).toBeLessThan(tubes.torso.sOf(tubes.torso.m('chest')));
-    // between them bare skin is back on the breastbone, and cloth is held up most of the way across
-    expect(bust.height(0, bust.apexY, true)).toBe(0);
-    expect(bust.height(0, bust.apexY) / bust.depth).toBeGreaterThan(0.5);
-    expect(bust.height(0, bust.apexY) / bust.depth).toBeLessThan(0.85);
-    // under them the skin ends in a fold, and cloth hangs on a little way
-    expect(bust.height(bust.apexX, bust.foldY - 0.001, true)).toBe(0);
-    expect(bust.height(bust.apexX, bust.foldY - 0.001)).toBeGreaterThan(0.2 * bust.depth);
-    expect(bust.height(bust.apexX, bust.foldY - 0.04)).toBe(0);
+    // between them bare skin is back on the breastbone, a sheet is held up most of the way across, and cloth lies
+    // between the two, the closer to the skin the closer it fits
+    const mid = (span: number) => bust.height(0, bust.apexY, span) / bust.depth;
+    expect(mid(0)).toBe(0);
+    expect(mid(1)).toBeGreaterThan(0.5);
+    expect(mid(1)).toBeLessThan(0.85);
+    expect(mid(0.4)).toBeGreaterThan(0.15);
+    expect(mid(0.4)).toBeLessThan(0.4);
+    for (const [a, b] of [[0, 0.12], [0.12, 0.25], [0.25, 0.4], [0.4, 0.65], [0.65, 1]]) expect(mid(a)).toBeLessThan(mid(b));
+    // under them the skin ends in a fold, and a sheet hangs on a little way
+    expect(bust.height(bust.apexX, bust.foldY - 0.001, 0)).toBe(0);
+    expect(bust.height(bust.apexX, bust.foldY - 0.001, 1)).toBeGreaterThan(0.2 * bust.depth);
+    expect(bust.height(bust.apexX, bust.foldY - 0.04, 1)).toBe(0);
     // nothing of it reaches the collarbones, the sides or the back
     const p = new Vector3();
     for (const [x, y, z] of [[bust.apexX, tubes.torso.sOf(tubes.torso.m('collar')), 0.1], [0.19, bust.apexY, 0.02], [bust.apexX, bust.apexY, -0.1]]) {
@@ -693,6 +811,42 @@ describe('people', () => {
     expect(front(she, /^body_skin/) - front(flat, /^body_skin/)).toBeGreaterThan(0.3 * bust.depth);
     expect(front(dressed, /^top_main/)).toBeGreaterThan(front(she, /^body_skin/));
     expect(front(dressed, /^top_main/) - front(she, /^body_skin/)).toBeLessThan(0.03);
+    // each top lies on it its own way: skin tight, cut close, a shirt, a jacket, plate
+    const spans = ['bodysuit', 'tank', 'tee', 'hoodie', 'plate'].map((top) => {
+      const f = new Flexoid({ frame: 'feminine', body: { bust: 0.6 }, parts: { top } });
+      const span = f.rig.bust!.span;
+      f.dispose();
+      return span;
+    });
+    for (let i = 1; i < spans.length; i++) expect(spans[i]).toBeGreaterThan(spans[i - 1]);
+    expect(spans[spans.length - 1]).toBe(1);
+    expect(dressed.rig.bust!.span).toBe(spans[2]);
+    expect(she.rig.bust!.span).toBe(0);
+    // so a shirt shows the hollow between the two forms, and a breastplate bridges it: how far the cloth at the
+    // breastbone lies behind the cloth at the fullest point
+    const plated = new Flexoid({ frame: 'feminine', body: { bust: 0.6 }, parts: { top: 'plate' } });
+    const hollow = (f: Flexoid): number => {
+      const z = (x: number): number => {
+        let far = -Infinity;
+        for (const m of f.getMeshes('top')) {
+          if (m.name !== 'top_main') continue;
+          const at = m.geometry.getAttribute('position');
+          for (let i = 0; i < at.count; i++) if (Math.abs(at.getX(i) / K - x) < 0.014 && Math.abs(at.getY(i) / K - bust.apexY) < 0.012) far = Math.max(far, at.getZ(i) / K);
+        }
+        return far;
+      };
+      return z(bust.apexX) - z(0);
+    };
+    expect(hollow(dressed)).toBeGreaterThan(0.45 * bust.depth);
+    expect(hollow(dressed)).toBeGreaterThan(hollow(plated) + 0.25 * bust.depth);
+    // the pull across the hollow and the turn under each form are drawn on cloth that lies close, and only on a bust
+    const ink = (f: Flexoid): number => f.getMeshes('top').find((m) => m.name === 'top_ink')?.geometry.getAttribute('position').count ?? 0;
+    const flatTee = new Flexoid({ frame: 'feminine', body: { bust: 0 }, parts: { top: 'tee' } });
+    const hooded = (b: number) => new Flexoid({ frame: 'feminine', body: { bust: b }, parts: { top: 'hoodie' } });
+    const [h0, h1] = [hooded(0), hooded(0.6)];
+    expect(ink(dressed)).toBeGreaterThan(ink(flatTee) + 200);
+    expect(ink(h1)).toBe(ink(h0));
+    for (const f of [plated, flatTee, h0, h1]) f.dispose();
     // a fuller bust stands further off the chest and sits lower
     const full = new Flexoid({ frame: 'feminine', body: { bust: 1 } });
     expect(full.rig.bust!.depth).toBeGreaterThan(bust.depth * 1.3);

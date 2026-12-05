@@ -1,10 +1,10 @@
 import { Vector3 } from 'three';
-import { smoothstep } from './math';
+import { lerp, smoothstep } from './math';
 
 /**
  * The bust: two rounded forms on the front of the rib cage. They are part of the torso's own surface, so clothes are
- * drawn over them like over any other part of the body, and what stretches from one to the other (a shirt, a
- * breastplate) spans most of the hollow between them, which bare skin does not.
+ * drawn over them like over any other part of the body. What is stretched from one to the other is held off the
+ * hollow between them, the stiffer the further: `span` says how far, for whatever is being drawn.
  */
 export interface Bust {
   /** How far the forms stand off the chest wall at their fullest. */
@@ -13,10 +13,15 @@ export interface Bust {
   apexX: number;
   apexY: number;
   foldY: number;
-  /** How far the surface stands off the chest wall at a point of the front: as cloth lies over it, or the bare skin. */
-  height(x: number, y: number, bare?: boolean): number;
+  /**
+   * How what is drawn now lies over the two forms: 0 as the skin does, into the hollow between them and the fold under
+   * them, 1 a stiff sheet held up from one to the other (a breastplate). It is set for each part as it is built.
+   */
+  span: number;
+  /** How far the surface stands off the chest wall at a point of the front, for a span (the one set, unless given). */
+  height(x: number, y: number, span?: number): number;
   /** Move a point out to the surface: `at` is where on the chest wall it stands, if it has been moved off it since. */
-  lift(p: Vector3, bare?: boolean, at?: Vector3): void;
+  lift(p: Vector3, span?: number, at?: Vector3): void;
 }
 
 const _d = new Vector3();
@@ -30,12 +35,12 @@ export function makeBust(size: number, hipY: number, half: number): Bust {
   const wide = 0.39 * half + 0.01 * size;
   const up = 0.086 + 0.01 * size;
   const down = 0.05 + 0.014 * size;
-  // towards the middle the skin stops short of it, the fuller the closer; cloth is held up most of the way across,
+  // towards the middle the skin stops short of it, the fuller the closer; a sheet is held up most of the way across,
   // and hangs a little way down from the fullest point before it is back on the ribs
   const inSkin = Math.min(wide * (0.84 + 0.16 * size), apexX - 0.012);
   const inCloth = 2.1 * apexX;
   const HANG = 1.45;
-  const height = (x: number, y: number, bare = false): number => {
+  const form = (x: number, y: number, bare: boolean): number => {
     // rounded across the middle, where the two sides of what spans it meet
     const dx = Math.hypot(x, 0.012) - apexX;
     const u = dx / (dx > 0 ? wide : bare ? inSkin : inCloth);
@@ -52,15 +57,18 @@ export function makeBust(size: number, hipY: number, half: number): Bust {
   // they point a little apart and, the fuller the more, down
   const dir = (x: number): Vector3 => _d.set(0.24 * Math.tanh(x / (0.5 * apexX)), -(0.06 + 0.14 * size), 1).normalize();
   const front = (z: number) => smoothstep(0, 0.05, z);
-  return {
+  const bust: Bust = {
     depth,
     apexX,
     apexY,
     foldY: apexY - down,
-    height,
-    lift(p, bare, at = p) {
-      const h = height(at.x, at.y, bare) * front(at.z);
+    span: 1,
+    // cloth lies between the skin and the sheet
+    height: (x, y, span = bust.span) => (span <= 0 ? form(x, y, true) : span >= 1 ? form(x, y, false) : lerp(form(x, y, true), form(x, y, false), span)),
+    lift(p, span, at = p) {
+      const h = bust.height(at.x, at.y, span) * front(at.z);
       if (h > 0) p.addScaledVector(dir(at.x), h);
     },
   };
+  return bust;
 }

@@ -19,6 +19,8 @@ import {
   exportGLB,
   FACE_OPTIONS,
   FaceOptions,
+  FEATURES,
+  FEATURES_ABOUT,
   Flexoid,
   FlexoidConfig,
   FRAME_ABOUT,
@@ -699,7 +701,7 @@ function start(resumed: Saved): void {
         type: 'button',
         onclick: () => {
           const keys = BODY_PARAMS.filter((p) => !group || p.group === group).map((p) => p.key);
-          // back to what the age, build and frame give
+          // back to what the age, build, frame and features give
           const base = personBody(flex.getPerson());
           flex.setBody(Object.fromEntries(keys.map((k) => [k, base[k]])));
           paintPanel();
@@ -709,10 +711,10 @@ function start(resumed: Saved): void {
       'reset',
     );
 
-  /** Who it is in three words; each sets the sliders below to match. */
+  /** Who it is in four words; each sets the sliders below to match. */
   function whoCard(): HTMLElement {
     const who = flex.getPerson();
-    const now = { age: who.age ?? 'adult', build: who.build ?? (who.age && who.age !== 'adult' ? 'average' : 'heroic'), frame: who.frame ?? 'masculine' };
+    const now = { age: who.age ?? 'adult', build: who.build ?? (who.age && who.age !== 'adult' ? 'average' : 'heroic'), frame: who.frame ?? 'masculine', features: who.features ?? 'even' };
     const row = <K extends keyof Person>(k: K, label: string, options: readonly string[]) =>
       el(
         'div',
@@ -741,9 +743,9 @@ function start(resumed: Saved): void {
       );
     return card(
       'Who',
-      `${now.age}, ${now.build}, ${now.frame}`,
-      el('div', { class: 'colors' }, row('age', 'Age', AGES), row('build', 'Build', BUILDS), row('frame', 'Frame', FRAMES)),
-      el('p', { class: 'hint' }, `${AGE_ABOUT[now.age]} ${BUILD_ABOUT[now.build]} ${FRAME_ABOUT[now.frame]} Choosing one sets the sliders below; they can still be moved.`),
+      `${now.age}, ${now.build}, ${now.frame}, ${now.features} features`,
+      el('div', { class: 'colors' }, row('age', 'Age', AGES), row('build', 'Build', BUILDS), row('frame', 'Frame', FRAMES), row('features', 'Features', FEATURES)),
+      el('p', { class: 'hint' }, `${AGE_ABOUT[now.age]} ${BUILD_ABOUT[now.build]} ${FRAME_ABOUT[now.frame]} ${FEATURES_ABOUT[now.features]} Choosing one sets the sliders (a kind of face, only those under Head); they can still be moved.`),
     );
   }
 

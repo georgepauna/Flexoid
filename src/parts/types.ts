@@ -3,6 +3,7 @@ import { BoneName, Skin } from '../core/bones';
 import { loft, LoftOpts, MeshBuilder, rigid, Sink } from '../core/builder';
 import { Dims, Rig, TubeName } from '../core/rig';
 import { Tube } from '../core/tube';
+import { TAU } from '../core/math';
 import { shoulderSkin, ShoulderSkin } from '../body/shoulder';
 import { Limb, Tears } from './tear';
 
@@ -216,8 +217,31 @@ export class Ctx {
       skin = tb === this.t.torso ? (s, _k, _th, _t, p) => ss.torso(s, p) : (s, _k, _th, _t, p) => ss.arm(s, p);
     }
     const sink = this.m(channel);
-    this.tears.draw(channel, tb, { ...o, skin, cols: this.n(o.cols ?? base), rows }, sink, (opts) => loft(sink, tb, opts));
+    let cols = o.cols ?? base;
+    let dense: typeof rows = rows;
+    const bust = this.rig.bust;
+    if (tb === this.t.torso && bust) {
+      // two forms and a hollow to show: what covers a bust is finer than a torso needs otherwise, with a column down the middle
+      const sweep = o.theta ? o.theta[1] - o.theta[0] : TAU;
+      cols = Math.max(cols, o.theta ? Math.ceil(sweep / 0.158) : 40);
+      const mid = o.theta ? (o.theta[0] + o.theta[1]) / 2 : Math.PI / 2;
+      const a = typeof o.from === 'function' ? o.from(mid) : (o.from ?? 0);
+      const b = typeof o.to === 'function' ? o.to(mid) : (o.to ?? 1);
+      const over = a < tb.tOf(bust.apexY + 0.07) && b > tb.tOf(bust.foldY - 0.03) && (b - a) * tb.length > 0.1;
+      if (over && !o.steps && !o.ks) dense = typeof rows === 'function' ? (t: number) => rows(t) * 1.35 : rows * 1.35;
+    }
+    this.tears.draw(channel, tb, { ...o, skin, cols: this.n(cols), rows: dense }, sink, (opts) => {
+      if (tb === this.t.torso && opts.cols) {
+        const [th0, th1] = opts.theta ?? [0, TAU];
+        const a = typeof opts.from === 'function' ? opts.from((th0 + th1) / 2) : (opts.from ?? 0);
+        const b = typeof opts.to === 'function' ? opts.to((th0 + th1) / 2) : (opts.to ?? 1);
+        if ((b - a) * tb.length > 0.2) this.facets = { from: th0, step: (th1 - th0) / opts.cols };
+      }
+      loft(sink, tb, opts);
+    });
   }
+  /** The columns of the last long piece lofted on the torso: where its flat faces begin, and how wide they are (see piping). */
+  facets: { from: number; step: number } | null = null;
   private shoulder?: ShoulderSkin;
 }
 

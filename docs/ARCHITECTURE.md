@@ -28,10 +28,10 @@ FlexoidConfig ──► age, build, frame ──► body sliders ──► Rig (
 | Path | What it is |
 |---|---|
 | `src/core/params.ts` | the body sliders (`BODY_PARAMS`), their ranges and defaults; `resolveBody(sliders, base)` |
-| `src/person.ts` | `age`, `build` and `frame`: the slider values (`personBody`), face lines and hair colour such a person starts from. A config's own `body`, `face` and `colors` are laid over them; with none of the three the base is `DEFAULT_BODY` |
+| `src/person.ts` | `age`, `build`, `frame` and `features`: the slider values (`personBody`), face lines and hair colour such a person starts from. A frame, an age and a kind of face are tables of factors on the sliders (and of what is added to the two that run either side of 0); a child's table is what makes its face a child's. A config's own `body`, `face` and `colors` are laid over them; with none of the four the base is `DEFAULT_BODY` |
 | `src/core/bones.ts` | the skeleton: 56 bones (humanoid naming, three per finger, four cape bones), skin-weight helpers (`skin`, `skinMix`, `skinRamp`, `skinMirror`, `mirrorBone`) |
 | `src/core/tube.ts` | `Tube`: a stack of super-elliptic rings along an axis; surface lookup and weights. A tube can carry a `relief`, a shape laid over its rings that `pos`, `surf`, `point` and every loft follow |
-| `src/core/bust.ts` | `makeBust`: the two forms of the bust, the torso's relief on a body whose `bust` slider is above 0 (`rig.bust`). One height for what cloth lies on, which spans most of the hollow between them and hangs a little way under them, and one for bare skin |
+| `src/core/bust.ts` | `makeBust`: the two forms of the bust, the torso's relief on a body whose `bust` slider is above 0 (`rig.bust`). Two heights, one for bare skin and one for a stiff sheet that spans most of the hollow between the forms and hangs a little way under them; what is built lies between the two by `bust.span`, which `Flexoid` sets per part from the worn top's tags |
 | `src/core/rig.ts` | `buildRig(params)`: dimensions (`Dims`), joint positions, the eleven tubes with their named landmarks, finger layout |
 | `src/core/builder.ts` | `Sink` (raw vertex streams per channel), `addGrid`, `loft` (a shell over a tube), `sweep` (a section along a path), `addGeometry`, `paintShading`, `MeshBuilder` |
 | `src/core/prims.ts` | `ball`, `lathe`, `box`, `cyl`, `sheet`, and the placement helpers `xf`, `facing` |
@@ -39,7 +39,7 @@ FlexoidConfig ──► age, build, frame ──► body sliders ──► Rig (
 | `src/core/weather.ts` | `grime` (stains and mud in the vertex colours) |
 | `src/core/math.ts` | `clamp`, `lerp`, `smoothstep`, `band`, `spow`, `hash`, `noise1`, `angDiff` |
 | `src/body/body.ts` | `buildBody`: skin for what the clothes leave bare, limb-to-torso joins, hands, feet, surface anatomy; face options |
-| `src/body/head.ts` | the sculpted head grid, eyes, and the painted face and eye textures. `grid.soft` (0..1, from the `jaw` slider) is how soft the face is: the sculpt fills the cheeks and lips and rounds the chin by it, the paint thins the brow and holds back the pen. Lines across the cheeks and up the nose are drawn only at `lines: 'heavy'` and `'aged'` |
+| `src/body/head.ts` | the sculpted head grid, eyes, and the painted face and eye textures. The skull's outline is the head tube in `rig.ts` (`faceWidth`, `cheeks`, `chin`, `jaw`); the grid lays the features on it at fixed heights, which hats, glasses, masks and beards rely on, and shapes them by the rest of the `Face` sliders; `grid.look` hands the painter what it needs to draw the same nose, cheeks and lips. `grid.soft` (0..1, from the `jaw` slider, or from full cheeks) is how soft the face is: the sculpt fills the cheeks and lips and rounds the chin by it, the paint thins the brow and holds back the pen. Lines across the cheeks and up the nose are drawn only at `lines: 'heavy'` and `'aged'` |
 | `src/body/shoulder.ts` | the chest-to-arm blend and the shoulder weights that clothes share with the skin |
 | `src/parts/types.ts` | `PartDef`, `Ctx` (the build context), slots, themes, the registry |
 | `src/parts/util.ts`, `gear.ts` | shared garment and strapped-gear helpers (see `PARTS.md`) |
@@ -52,7 +52,7 @@ FlexoidConfig ──► age, build, frame ──► body sliders ──► Rig (
 | `src/paint.ts` | `PaintHold`: the figures' materials under a game's hard light and filmic tone mapping |
 | `src/anim/*` | pose language, IK solver, clips, baking, cape solver, where a body touches what it sits on, gestures laid over a gait (see `ANIMATION.md`) |
 | `src/Flexoid.ts` | the class users hold: config in, meshes and mixer out |
-| `src/config.ts`, `presets.ts`, `random.ts` | config types and palettes; the 59 presets and their grouping; `randomConfig` (any body in anything), `randomPerson` (the ordinary people of a walk of life: the tables of odds at the top of it are where a crowd is tuned), `recolor` |
+| `src/config.ts`, `presets.ts`, `random.ts` | config types and palettes; the 59 presets and their grouping; `randomConfig` (any body in anything), `randomPerson` (the ordinary people of a walk of life: the tables of odds at the top of it are where a crowd is tuned), `randomFeatures` and `randomFace` (a kind of face and a shape of its own, each from a stream that depends on the seed alone, so adding to them never changes what else a seed gives), `recolor` |
 | `src/catalogue.ts` | the catalogue as data for tools and language models: `describeCatalogue`, `catalogueText`, `configSchema`, `validateConfig` |
 | `src/hold.ts` | things in hands: where each hand's grip point sits and how it faces (`gripFrame`), the closed hand (`closedHand`), `HandGrip` (keeps a hand closed on a Flexoid or on a loaded file) |
 | `src/expression.ts` | the moving face: the two shapes over the head grid (`headShapes`), laid on the meshes with what rides the jaw (`shapeFace`), and `Expression`, which talks and blinks on a Flexoid or on a loaded file |

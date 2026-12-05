@@ -101,6 +101,7 @@ Parts never test each other's ids. They read tags:
 | top | `ease` | hangs loose off the body by the default amount (`topEase`) | neckwear, harnesses |
 | top | `open` | worn open down the front | neckwear, harnesses |
 | top | `lowneck` | neckline below the collarbone | neckwear |
+| top | `skintight`, `fitted` | a second skin; cut close (a tank, a crop top, a dress bodice) | `bustSpan`: how closely the cloth follows a bust |
 | top | `skirted` | has skirts or tails below the waist | bottoms, belts, capes, mending patches |
 | top, bottom | `armor` | plate thickness (`LAYER.armor`) | everything strapped over it, gloves, mending patches |
 | bottom | `trousers`, `bulky`, `short` | leg coverage and thickness | leg gear, boots |
@@ -142,7 +143,7 @@ All helpers in the part files are exported; reuse them before writing a new one,
 | File | Helpers |
 |---|---|
 | `util.ts` | `LAYER`, `FRONT`, `BACK`, `band` (a raised band around a tube), `patch` (a puffed panel), `ridge`, `piping` (a cord along a path on a tube), `strokes` / `torsoStrokes` (ink lines; `Stroke = [t0, t1, theta0, theta1]`), `joint` (crease fans at elbow and knee), `creases`, `finer` (extra rows near a joint), `rivets`, `spread`, `near`, `skinAt`, `torsoEase`, `shoulderLift`, `shoulderCaps`, `seat`, `trouserLegs`, `seatCover`, `legCover`, `underBriefs`, `skirt` (+ `skirtLines`, `pleatLines`), `INK` |
-| `tops.ts` | `neckline`, `vneck`, `bodice`, `fitted`, `fittedSleeves`, `sleeves`, `collarTrim`, `placket`, `buttons`, `weltPockets`, `cuffs`, `bodyLines`, `openFront`, `frontEdges`, `torsoCover`, `armCover` |
+| `tops.ts` | `neckline`, `vneck`, `bodice`, `fitted`, `fittedSleeves`, `sleeves`, `collarTrim`, `placket`, `buttons`, `weltPockets`, `cuffs`, `bodyLines`, `bustLines`, `openFront`, `frontEdges`, `torsoCover`, `armCover` |
 | `bottoms.ts` | `outer`, `legLines`, `tailoring`, `buckle` |
 | `boots.ts` | `shoe`, `shell`, `upper`, `sole`, `welt`, `lugs`, `treadBars`, `shaft`, `shaftBand`, `collar`, `tongue`, `lacing`, `laceRows`, `buckledStrap`, `pullLoop`, `toeCap`, `heelCounter`, `bootCovers`, and the `*Spec` tables the stock boots are built from |
 | `gloves.ts` | `hand`, `digit`, `fingerTube`, `fingerSeams`, `cuff`, `wristStrap`, `gloveCovers`, `sleeveGap` |
@@ -194,6 +195,8 @@ Every part is built at four wear levels. Read `WEAR.md`; the short version:
 
 - A hat or a mask is carried by the jaw where it lies within 12 mm of the skin of the lower face, once the face is made to move (`ARCHITECTURE.md`, The moving face). Draw a chin strap or a cloth mask 1–6 mm off the skin and it follows the chin; keep a rigid shell 3 cm clear of the jaw and it stays rigid. In between it gives a little. Look at a new one with `"face": { "mouth": 1 }` in a sheet cell.
 - The bust is not in the torso's rings: it is the torso tube's `relief` (`rig.bust`, `src/core/bust.ts`). Whatever is drawn with `loft`, `torso.surf` or `torso.pos` lies on it without doing anything. Something placed from a ring's radii alone (`torso.ring(t).r`) sits on the chest wall behind it: take the point from `torso.point(ring, theta, out)` instead.
+- How closely a piece follows the two forms is `rig.bust.span`, 0 for skin to 1 for a stiff sheet that bridges the hollow between them. `Flexoid` sets it before each part is built, from the worn top's tags (`bustSpan` in `util.ts`): `armor` 1, `outer` 0.65, an ordinary top 0.4, `fitted` 0.25, `skintight` 0.12. A new top only needs the right tag. On such a body `c.loft` makes torso cloth finer (about 5% more triangles on the character), so the forms stay round.
+- Cloth that lies close shows the hollow, and ink says so: `bustLines(c, ink, off)` draws the pull lines across it and a curve under each form (`bodyLines` calls it; a top with its own front calls it directly, with `gap` for a placket and `under: false` where a waist seam does that job). Strokes that cross the hollow take `facets: c.facets`, which lays them on the flat faces of the last torso loft instead of on the true surface behind its chords.
 - `piping` and `strokes` do not apply the shoulder lift: a line that crosses the shoulder on a lifted garment sinks into it. Keep ink off that zone or add the lift to the offset (`shoulderLift(c)`).
 - Piping thinner than about 3 mm disappears under the outline pass.
 - `brim()` in hats.ts starts at an inner radius of 0.985: a shape function with a fractional power of `r - 1` gives `NaN` there. Clamp.

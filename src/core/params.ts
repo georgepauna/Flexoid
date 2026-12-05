@@ -27,6 +27,16 @@ export interface BodyParams {
   earPoint: number;
   /** 0..1: posture, from standing straight to the bent back of great age. Changes every clip, not the mesh. */
   stoop: number;
+  faceWidth: number;
+  cheeks: number;
+  chin: number;
+  noseWidth: number;
+  /** -1..1: the nose in profile, from scooped and turned up, through straight (0), to high and hooked. */
+  noseBridge: number;
+  lips: number;
+  mouthWidth: number;
+  /** -1..1: the outer corners of the eyes turned down, level with the stylised default (0), or turned up. */
+  eyeTilt: number;
 }
 
 export interface ParamSpec {
@@ -63,14 +73,22 @@ export const BODY_PARAMS: ParamSpec[] = [
   { key: 'earSize', label: 'Ear size', min: 0.6, max: 1.6, def: 1, group: 'Face', about: 'Ear size.' },
   { key: 'earPoint', label: 'Ear point', min: 0, max: 1, def: 0, group: 'Face', about: '0 is a round human ear, 1 a long pointed ear.' },
   { key: 'stoop', label: 'Stoop', min: 0, max: 1, def: 0, group: 'Proportions', about: 'Posture: 0 stands straight, 1 has the bent back, forward head and soft knees of great age.' },
+  { key: 'faceWidth', label: 'Face width', min: 0.88, max: 1.14, def: 1, group: 'Face', about: 'Width of the whole head against its height: under 1 a long, narrow face, over 1 a broad one.' },
+  { key: 'cheeks', label: 'Cheeks', min: 0.6, max: 1.5, def: 1, group: 'Face', about: 'Fullness of the cheeks and the lower face: 0.7 hollow and gaunt, 1.3 round and full; children are about 1.4.' },
+  { key: 'chin', label: 'Chin', min: 0.6, max: 1.4, def: 1, group: 'Face', about: 'Size of the chin: under 1 small, round and set back, over 1 broad and jutting.' },
+  { key: 'noseWidth', label: 'Nose width', min: 0.7, max: 1.5, def: 1, group: 'Face', about: 'Width of the nose at the nostrils.' },
+  { key: 'noseBridge', label: 'Nose bridge', min: -1, max: 1, def: 0, group: 'Face', about: 'The nose in profile: -1 scooped and turned up (a snub nose), 0 straight, 1 high-bridged and hooked.' },
+  { key: 'lips', label: 'Lips', min: 0.5, max: 1.6, def: 1, group: 'Face', about: 'Fullness of the lips: 0.6 thin and pale, 1.4 full.' },
+  { key: 'mouthWidth', label: 'Mouth width', min: 0.8, max: 1.3, def: 1, group: 'Face', about: 'Width of the mouth.' },
+  { key: 'eyeTilt', label: 'Eye tilt', min: -1, max: 1, def: 0, group: 'Face', about: 'Slant of the eyes: -1 the outer corners turned down, 1 turned up.' },
 ];
 
 /** Sliders added after the first release come last, and `randomConfig`'s first generator leaves them alone. */
-export const LATER_PARAMS: (keyof BodyParams)[] = ['stoop'];
+export const LATER_PARAMS: (keyof BodyParams)[] = ['stoop', 'faceWidth', 'cheeks', 'chin', 'noseWidth', 'noseBridge', 'lips', 'mouthWidth', 'eyeTilt'];
 
 export const DEFAULT_BODY: BodyParams = Object.fromEntries(BODY_PARAMS.map((p) => [p.key, p.def])) as unknown as BodyParams;
 
-/** Sliders on top of a base: the defaults, or what `personBody` gives for an age, build and frame. */
+/** Sliders on top of a base: the defaults, or what `personBody` gives for an age, build, frame and features. */
 export function resolveBody(p?: Partial<BodyParams>, base: BodyParams = DEFAULT_BODY): BodyParams {
   const out = { ...base };
   if (p)
