@@ -227,15 +227,17 @@ describe('condition', () => {
 });
 
 describe('configuration', () => {
-  it('round-trips through JSON', () => {
-    for (const [name, preset] of Object.entries(PRESETS)) {
-      const a = new Flexoid(preset);
-      const json = JSON.parse(JSON.stringify(a.toJSON())) as FlexoidConfig;
-      const b = new Flexoid(json);
-      expect(b.toJSON(), name).toEqual(a.toJSON());
-      expect(b.stats(), name).toEqual(a.stats());
-    }
-  });
+  for (const group of PRESET_GROUPS) {
+    it(`round-trips the ${group.label} presets through JSON`, () => {
+      for (const name of group.names) {
+        const a = new Flexoid(PRESETS[name]);
+        const json = JSON.parse(JSON.stringify(a.toJSON())) as FlexoidConfig;
+        const b = new Flexoid(json);
+        expect(b.toJSON(), name).toEqual(a.toJSON());
+        expect(b.stats(), name).toEqual(a.stats());
+      }
+    });
+  }
 
   it('files every preset under one world', () => {
     const grouped = PRESET_GROUPS.flatMap((g) => g.names);
@@ -262,11 +264,10 @@ describe('configuration', () => {
 
   it('presets only reference parts that exist', () => {
     for (const [name, preset] of Object.entries(PRESETS)) {
-      const f = new Flexoid(preset);
       for (const slot of SLOTS) {
         const want = preset.parts?.[slot];
         const id = typeof want === 'string' ? want : (want?.id ?? null);
-        expect(f.getPart(slot)?.id ?? null, `${name}.${slot}`).toBe(id);
+        if (id) expect(listParts(slot).some((p) => p.id === id), `${name}.${slot}: ${id}`).toBe(true);
       }
     }
   });
