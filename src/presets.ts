@@ -1,4 +1,5 @@
 import { FlexoidConfig } from './config';
+import { HISTORIC_PRESETS } from './parts/historic';
 import { SCIFI_PRESETS } from './parts/scifi';
 
 /** Ready-made characters. Use them as-is or as starting points. */
@@ -333,6 +334,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
       legs: { id: 'shinguards', colors: { main: '#5a5650', cap: '#5a5650' } },
     },
   },
+  ...HISTORIC_PRESETS,
   ...SCIFI_PRESETS,
 };
 
