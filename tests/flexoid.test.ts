@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MeshStandardMaterial, SkinnedMesh } from 'three';
 import '../src/node';
-import { bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, CONDITIONS, exportGLB, Flexoid, FlexoidConfig, listParts, PRESETS, randomConfig, SLOTS } from '../src';
+import { bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, CONDITIONS, exportGLB, Flexoid, FlexoidConfig, listParts, PRESET_GROUPS, PRESETS, randomConfig, SLOTS, THEMES } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -234,6 +234,29 @@ describe('configuration', () => {
       const b = new Flexoid(json);
       expect(b.toJSON(), name).toEqual(a.toJSON());
       expect(b.stats(), name).toEqual(a.stats());
+    }
+  });
+
+  it('files every preset under one world', () => {
+    const grouped = PRESET_GROUPS.flatMap((g) => g.names);
+    expect([...grouped].sort()).toEqual(Object.keys(PRESETS).sort());
+  });
+
+  it('dresses a random character from one theme only', () => {
+    for (const theme of THEMES) {
+      // every theme can dress a whole character
+      for (const slot of ['top', 'bottom', 'boots', 'hat', 'gloves', 'back', 'belt'] as const) expect(listParts(slot, theme).length, `${theme} ${slot}`).toBeGreaterThan(1);
+      for (let seed = 1; seed <= 12; seed++) {
+        const cfg = randomConfig(seed, { theme });
+        for (const slot of SLOTS) {
+          const sel = cfg.parts?.[slot];
+          const id = typeof sel === 'string' ? sel : sel?.id;
+          if (!id) continue;
+          const def = listParts(slot).find((p) => p.id === id)!;
+          expect(!def.themes || def.themes.includes(theme), `${theme} ${slot}/${id}`).toBe(true);
+        }
+      }
+      expect(new Flexoid(randomConfig(5, { theme })).stats().triangles).toBeGreaterThan(10000);
     }
   });
 

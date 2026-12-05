@@ -22,7 +22,7 @@ export { Pose, Solver, curve } from './anim/pose';
 export type { ArmPose, FootPose, Reach } from './anim/pose';
 export { exportGLB, exportGLTF } from './export';
 export type { ExportOptions } from './export';
-export { PRESETS, PRESET_NAMES } from './presets';
+export { PRESETS, PRESET_NAMES, PRESET_GROUPS } from './presets';
 export { randomConfig, recolor, rng } from './random';
 export { LAYER, band, skirt, near } from './parts/util';
 export { InkRenderer } from './ink';

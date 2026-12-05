@@ -21,6 +21,7 @@ import {
   HAIR_TONES,
   listParts,
   Palette,
+  PRESET_GROUPS,
   PRESETS,
   randomConfig,
   recolor,
@@ -697,7 +698,10 @@ function start(resumed: Saved): void {
   }
 
   const preset = $<HTMLSelectElement>('preset');
-  preset.append(el('option', { value: '' }, 'Presets…'), ...Object.keys(PRESETS).map((n) => el('option', { value: n }, n)));
+  preset.append(
+    el('option', { value: '' }, 'Presets…'),
+    ...PRESET_GROUPS.map((g) => el('optgroup', { label: g.label }, ...g.names.map((n) => el('option', { value: n }, n)))),
+  );
   preset.onchange = () => {
     if (preset.value) apply(PRESETS[preset.value]);
     preset.value = '';

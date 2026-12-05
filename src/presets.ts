@@ -339,3 +339,11 @@ export const PRESETS: Record<string, FlexoidConfig> = {
 };
 
 export const PRESET_NAMES = Object.keys(PRESETS);
+
+/** The presets by the kind of world they come from, for menus. */
+export const PRESET_GROUPS: { label: string; names: string[] }[] = [
+  { label: 'Wasteland', names: ['Outlaw', 'Scrapper', 'Bruiser', 'Gunslinger', 'Mechanic', 'Nomad'] },
+  { label: 'Present day', names: ['Street', 'Biker', 'Detective', 'Athlete', 'Hiker', 'Boxer', 'Cowboy'] },
+  { label: 'Historic & fantasy', names: ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(HISTORIC_PRESETS)] },
+  { label: 'Sci-fi', names: Object.keys(SCIFI_PRESETS) },
+];
