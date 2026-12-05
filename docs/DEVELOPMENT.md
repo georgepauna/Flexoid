@@ -65,6 +65,7 @@ The spec:
 | `wire` | `true` draws wireframe | – |
 | `detail` | overrides the config's detail | – |
 | `game` | `true` or a `GameOptions` object: the game build instead of the full one | – |
+| `worker` | with `game`: have it built in a real worker (`src/worker.ts`), as a page that must not stall would | – |
 | `glb` | `true` or an `ExportOptions` object: the character exported and read back with three's `GLTFLoader`, as a game gets it | – |
 
 Keep cells at least 400 × 640 so details survive, and do close-ups of small things (a watch, a buckle, a face).
@@ -111,6 +112,8 @@ node scripts/dev/workshop-shot.cjs /tmp/workshop.png 1380 900 dark
 | `configuration` | presets round-trip through JSON (one test per world); every preset is filed under one world; themed random characters only use their theme; presets only name parts that exist; random characters are repeatable |
 | `animation` | every clip bakes with finite, loopable keys on every body; clips are filed in groups; `speed`/`heading`/`turn`/`ends` are sane; key thinning stays within tolerance; hands reach their targets; feet stay on the floor |
 | `game build` | one mesh and one texture on budget, glass apart, a smaller budget, atlas and skeleton, the same result every time on every body and at every wear level, changes in place; the four levels and their options; level 0 keeps the full build's mesh, tiles and shine, on every body and at every wear level; a surface drawn twice does not hide itself |
+| `live changes` | a character changed step by step (parts, condition, colours, face, body, whole configurations) is byte for byte the one a fresh build of the same configuration gives; only the pieces a change touches are drawn again, and the shadows on the ones that stayed are laid again; clothes leave the skeleton and the running clip alone, a body slider re-bakes the clip where it was; a game build lets go of its textures when it changes |
+| `worker` | a game build made through `localWorker` is the same character as one built directly, at levels 0 and 1; the bake hands its arrays over and keeps none; the old build and its skeleton stay until the new one is in, changes made together are one build, and changes during a build are one more; a failed build rejects `ready`, the next one works, and an answer for a disposed character is dropped |
 | `export` | a GLB has one skeleton, skinned meshes and the animations asked for; a game build is one mesh on 38 bones; level 0 goes out with its three textures and the surface numbers, which can be left out; merging, quantizing and the face options do what they say and leave the character as it was; shared clips fit other bodies, also read back from a file |
 
 The catalogue tests pick up new parts automatically: registering a part is enough to have it built on every body.
@@ -179,9 +182,11 @@ It prints the views that differ most, then the median and the worst; the levels'
 
 ## The Workshop
 
-`demo/main.ts` is a plain TypeScript page with no framework: a panel with the tabs Body, Head, Outfit, Extras and Gear (the last three with the wardrobe theme filter), presets grouped by world, Random and colourway buttons, the animation player sorted by clip group, the ink toggle, and saving, loading and exporting a character. State is kept in `localStorage` where there is one. `demo/sheet.ts` is the contact-sheet page.
+`demo/main.ts` is a plain TypeScript page with no framework: a panel with the tabs Body, Head, Outfit, Extras and Gear (the last three with the wardrobe theme filter), presets grouped by world, Random and colourway buttons, the animation player sorted by clip group, the ink toggle, the *Build* row, and saving, loading and exporting a character.
 
-`npm run build:demo` writes it to `dist-demo/` as an `index.html` and two hashed assets with relative paths, so the folder can be served from anywhere.
+The character edited is always the full build (`window.flexoid`). *Build* shows it as a game build instead: a second `Flexoid` with `{ game: { lod }, worker }` (`window.flexoidGame()`), which gets the full one's configuration whenever it differs (checked every frame, so no control has to know about it) and takes its place on the turntable once its first build is in. The worker is `src/worker.ts`; where the page may not start one (the worker's `error` event), `localWorker()` stands in. Download then writes the build shown. State is kept in `localStorage` where there is one. `demo/sheet.ts` is the contact-sheet page.
+
+`npm run build:demo` writes it to `dist-demo/` as an `index.html` and three hashed assets with relative paths (script, styles and the worker's script, which is the library once more), so the folder can be served from anywhere.
 
 ## Traps
 

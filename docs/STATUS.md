@@ -14,8 +14,9 @@ A map of what exists, what is known to be weak, and what has not been built. Wri
 - **Export**: GLB/glTF with skeleton, skins, materials, textures and chosen clips; works in Node. Options for smaller files: meshes merged by material, quantized geometry, a smaller face, no face normal map, unused finger bones left out.
 - **Game build**: `new Flexoid(config, { game })` gives one skinned mesh (two with glass) with one atlas texture, hidden surfaces removed, at four levels of detail (`lod`). Level 0 is the full build baked whole (44,000–80,000 triangles, a 2048 px atlas with roughness, metalness and glow beside it) and differs from the full build in 0.05% of the picture at worst; levels 1 to 3 are 8,000, 5,000 and 2,500 triangles, and all 42 presets land on those budgets. `InkRenderer` draws its lines between the pieces of the one mesh.
 - **Shared clips**: `exportClips` writes skeleton and clips without a mesh; `fitClip` carries a clip to a body of other proportions and plants the feet again.
-- **Workshop**: the customizer in `demo/`.
-- **Tests**: 79, all passing at the last full run.
+- **Live changes**: a change to a full build draws again only the pieces it touches (a hat 20–50 ms, a coat 0.3 s, where a whole build is 0.3 s) and leaves the skeleton and the running clip alone. A game build can be made in a worker (`{ game, worker }`, `flexoid/worker`): the page is held for a few milliseconds instead of 0.5–1 s, and the build shown stays until the new one is in.
+- **Workshop**: the customizer in `demo/`, showing the full build or any level of the game build.
+- **Tests**: 87, all passing at the last full run.
 
 ## Known weak spots
 
@@ -30,6 +31,7 @@ None of these break a build; they are things a close look will find.
 - Soles never lift the foot: heels show the bare foot from below, and thick soles sink into the floor plane rather than raise the figure.
 - Hip items are rigid on the hips: a hanging hand can pass through a holster, and nothing swings.
 - Painted contact shadows are baked for the rest pose.
+- What is kept between changes is decided per slot and by the part asked about, not by the answer: a belt that asked whether the top has thick sleeves is drawn again for any other top. And the contact shadows are laid again over the whole figure at every change, about 20 ms of a small one.
 
 ### Wear
 
@@ -58,7 +60,9 @@ None of these break a build; they are things a close look will find.
 - A layer can show through the one above it where both have become coarse: a thin sliver of the shirt beside an overall's bib, a notch in the stripe of the Footman's tabard, both at 5,000 triangles, and at 8,000 a patch of the trouser leg in the Salvager's left knee pad. Layers are lifted clear of each other only as far as 2.4 cm, and two pieces that each lie over the other somewhere (a strap half sunk into a stripe) are not put in order at all.
 - At level 3 the figure is a silhouette with colours: panes, straps and fingers merge, and what lies under a slashed sleeve can show as a patch.
 - Holes in torn cloth can close below about 6,000 triangles, and contact shadows flatten: a vertex that stays takes the typical shade of the rows that went.
-- Every change to a game build (part, colour, body) rebuilds it: about 0.7 s, 1 s at level 0.
+- Every change to a game build (part, colour, body) bakes the whole character again: about 0.5 s, 0.7–1 s at level 0. A worker takes that off the page's thread but does not shorten it; the pieces are not kept between bakes as the full build's are, and neither is the bake of what did not change.
+- A worker's first answer includes the browser compiling the library there, and each new build's texture is uploaded on the page's thread when first drawn (a 2048 px atlas at level 0): not measured on a real graphics card here, only with a software renderer.
+- A worker knows only the parts its own script registered: parts registered on the page are dropped from a build made elsewhere, silently, as unknown part ids are everywhere.
 
 ## Not built
 
@@ -68,6 +72,7 @@ Ideas that came up and were left, roughly by how much they would add:
 - **Facial animation**: blend shapes or jaw and eye bones; blinking; expressions as clips.
 - **Tearing beyond three slots**: gloves, boots, hats and soft gear.
 - **Swinging accessories**: secondary bones for hip items, scarves, long hair and earrings, solved like the cape.
+- **Keeping pieces between bakes**: a game build made from the kept pieces of the full build's cache, so that a hat swap bakes only what the hat touches; and a worker for the full build's first build.
 - **Switching levels of detail**: the four levels are four builds, each a character of its own; nothing holds several on one skeleton and switches by distance, and there is no impostor for the far end.
 - **Arms in `fitClip`**: legs are solved again for the new body, arms keep their rotations, so a hand sent to a spot on the body lands a few centimetres off when shoulders or arm length differ.
 - **Leaner clip files**: a clip in a `.glb` is two thirds bookkeeping (an accessor pair for every track); tracks that share their key times could share one accessor.

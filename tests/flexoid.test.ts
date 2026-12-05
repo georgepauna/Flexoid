@@ -1,9 +1,10 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { AnimationClip, AnimationMixer, MeshStandardMaterial, SkinnedMesh, Vector3 } from 'three';
+import { AnimationClip, AnimationMixer, DataTexture, MeshStandardMaterial, SkinnedMesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '../src/node';
 import { CoverMesh, Field, findCovered } from '../src/game/hidden';
-import { bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, CONDITIONS, exportClips, exportGLB, fitClip, Flexoid, FlexoidConfig, gameSettings, INK_ID, listParts, PRESET_GROUPS, PRESETS, randomConfig, SLOTS, THEMES } from '../src';
+import { bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BuildWorker, CLIP_GROUPS, CLIP_INFO, CONDITIONS, exportClips, exportGLB, fitClip, Flexoid, FlexoidConfig, gameBuffers, gameMeshes, gameSettings, INK_ID, listParts, localWorker, PRESET_GROUPS, PRESETS, randomConfig, rng, SlotId, SLOTS, THEMES } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -72,10 +73,14 @@ describe('look', () => {
     expect(head().map.image.width).toBe(128);
     expect(await f.refineFace(256, 50)).toBe(true);
     expect(head().map.image.width).toBe(256);
-    // a refinement overtaken by a change is dropped
+    // the fine face stays through a change that leaves the head alone
+    f.setPart('hat', 'wizard').setPartColor('hat', 'main', '#223344');
+    expect(head().map.image.width).toBe(256);
+    // a refinement overtaken by a change is dropped, and the new face starts coarse again
     const late = f.refineFace(512, 1);
     f.setColor('skin', '#70442b');
     expect(await late).toBe(false);
+    expect(head().map.image.width).toBe(128);
     f.dispose();
   });
 
@@ -660,6 +665,224 @@ describe('game build', () => {
     const layered = [quad(1, 0), quad(2, 0.001)];
     const under = findCovered(new Field(layered, 0.0225), layered, 0.03, [0.01, 0.035]);
     expect([...under.hidden[0], ...under.hidden[1]]).toEqual([1, 1, 0, 0]);
+  });
+});
+
+/** Everything a character shows, as one number: every mesh with its vertices, colours, weights, material and, baked, its textures. */
+function print(f: Flexoid): string {
+  const h = createHash('sha1');
+  const meshes: SkinnedMesh[] = [];
+  f.object.traverse((o) => void (o instanceof SkinnedMesh && meshes.push(o)));
+  const bytes = (a: ArrayLike<number>) => new Uint8Array((a as Uint8Array).buffer, (a as Uint8Array).byteOffset, (a as Uint8Array).byteLength);
+  for (const m of meshes.sort((a, b) => (a.name < b.name ? -1 : 1))) {
+    h.update(m.name);
+    for (const [name, attr] of Object.entries(m.geometry.attributes).sort()) h.update(name).update(bytes(attr.array));
+    h.update(bytes(m.geometry.index!.array));
+    const mat = m.material as MeshStandardMaterial;
+    h.update([mat.color.getHexString(), mat.roughness, mat.metalness, mat.opacity, mat.emissive.getHexString(), mat.emissiveIntensity].join());
+    for (const t of [mat.map, mat.roughnessMap, mat.emissiveMap]) h.update(t ? (m.name.startsWith('game_') ? bytes((t as DataTexture).image.data!) : t.name) : '-');
+  }
+  return h.digest('hex');
+}
+
+describe('live changes', () => {
+  it('changes step by step into the character a fresh build of the same configuration gives', () => {
+    const f = new Flexoid({ ...PRESETS.Salvager, detail: 0.5 });
+    f.play('Walk');
+    const r = rng(11);
+    const pick = <T,>(a: readonly T[]): T => a[Math.floor(r() * a.length)];
+    // what pieces ask each other about: a hat over hair, a hood, a mask over the whole head, thick sleeves, skirts, bare limbs
+    const steps: [string, () => unknown][] = [
+      ['a hat', () => f.setPart('hat', 'wizard')],
+      ['a mask over the head', () => f.setPart('mask', 'balaclava')],
+      ['no hat', () => f.setPart('hat', null)],
+      ['a hooded cloak', () => f.setPart('cape', 'hooded')],
+      ['a thick coat', () => f.setPart('top', 'parka')],
+      ['no mask', () => f.setPart('mask', null)],
+      ['a skirt', () => f.setPart('bottom', 'skirt')],
+      ['torn', () => f.setCondition('torn')],
+      ['boots kept whole', () => f.setCondition('pristine', 'boots')],
+      ['bare arms', () => f.setPart('top', 'tank')],
+      ['a colour of a part', () => f.setPartColor('top', 'main', '#204060')],
+      ['skin', () => f.setColor('skin', '#8a5a3c')],
+      ['a face', () => f.setFace({ mouth: 'open', brows: 'angry' })],
+      ['a body', () => f.setBody({ height: 1.62, shoulders: 1.12, belly: 1.2 })],
+      ['less detail', () => f.setDetail(0.4)],
+      ['another character', () => f.setConfig({ ...PRESETS.Knight, detail: 0.5 })],
+      ['worn', () => f.setCondition('worn')],
+    ];
+    for (let i = 0; i < 14; i++) {
+      const slot = pick(SLOTS), other = randomConfig(Math.floor(r() * 1e6)).parts?.[slot] ?? null;
+      steps.push(r() < 0.75 ? [`${slot} of a random character`, () => f.setPart(slot, r() < 0.2 ? null : other)] : [`${slot} ragged`, () => f.setCondition(pick(CONDITIONS), slot)]);
+    }
+    for (const [what, change] of steps) {
+      change();
+      const fresh = new Flexoid(f.toJSON());
+      expect(print(f), what).toBe(print(fresh));
+      fresh.dispose();
+    }
+    check(f, 'changed step by step');
+  });
+
+  it('draws again only what a change touches', () => {
+    const f = new Flexoid({ ...PRESETS.Salvager, detail: 0.6 });
+    const owners = [...SLOTS, 'body'] as (SlotId | 'body')[];
+    const redrawn = (change: () => unknown): string[] => {
+      const before = new Map(owners.map((o) => [o, f.getMeshes(o).map((m) => m.geometry)]));
+      change();
+      return owners.filter((o) => {
+        const was = before.get(o)!, now = f.getMeshes(o).map((m) => m.geometry);
+        return now.length !== was.length || now.some((g, i) => g !== was[i]);
+      });
+    };
+    // the visor and the hair sit under a hat and asked about it; nothing else did
+    expect(redrawn(() => f.setPart('hat', 'wizard'))).toEqual(['hair', 'hat', 'mask']);
+    expect(redrawn(() => f.setPart('hat', 'wizard'))).toEqual([]);
+    expect(redrawn(() => f.setPartColor('top', 'main', '#112233'))).toEqual([]);
+    expect(redrawn(() => f.setColor('skin', '#aa7755'))).toEqual([]);
+    expect(redrawn(() => f.setCondition('torn', 'boots'))).toEqual(['boots']);
+    // gloves cover other skin, and what is strapped to the arm sits over them
+    expect(redrawn(() => f.setPart('gloves', 'long'))).toEqual(['gloves', 'arms', 'body']);
+    // a thick coat moves everything strapped over it, and nothing under or beside it
+    const coat = redrawn(() => f.setPart('top', 'parka'));
+    expect(coat).toEqual(expect.arrayContaining(['top', 'back', 'belt', 'harness', 'body']));
+    for (const o of ['hair', 'hat', 'bottom', 'boots']) expect(coat, o).not.toContain(o);
+    // the skeleton changed: everything
+    expect(redrawn(() => f.setBody({ height: 1.9 }))).toEqual(owners.filter((o) => f.getMeshes(o).length));
+    // shadows between the pieces are laid again over the ones that stayed: with the hat gone, the hair under it is lit
+    const hair = f.getMeshes('hair')[0].geometry.getAttribute('color'), sum = (a: ArrayLike<number>) => Array.from(a).reduce((n, v) => n + v, 0);
+    f.setPart('mask', null);
+    const shaded = sum(hair.array);
+    f.setPart('hat', null);
+    expect(sum(f.getMeshes('hair')[0].geometry.getAttribute('color').array)).toBeGreaterThan(shaded);
+  });
+
+  it('leaves the skeleton and the clip playing alone when clothes change', () => {
+    const f = new Flexoid({ ...PRESETS.Outlaw, detail: 0.5 });
+    const action = f.play('Walk');
+    f.update(0.4);
+    const rig = f.rig;
+    f.setPart('top', 'doublet').setCondition('torn').setPart('hat', 'wizard');
+    expect(f.rig).toBe(rig);
+    expect(f.mixer.existingAction(f.getClip('Walk'))).toBe(action);
+    expect(action.isRunning()).toBe(true);
+    expect(action.time).toBeCloseTo(0.4, 5);
+    // a body of other proportions has another skeleton: the clip is baked again and goes on from where it was
+    f.setBody({ height: 1.9 });
+    const now = f.mixer.existingAction(f.getClip('Walk'))!;
+    expect(f.rig).not.toBe(rig);
+    expect(now).not.toBe(action);
+    expect(now.isRunning()).toBe(true);
+    expect(now.time).toBeCloseTo(0.4, 5);
+  });
+
+  it('lets go of the textures of a game build when it changes', () => {
+    const f = new Flexoid(PRESETS.Astronaut, { game: { lod: 0 } });
+    const mat = (f.object.getObjectByName('game_opaque') as SkinnedMesh).material as MeshStandardMaterial;
+    const gone: string[] = [];
+    for (const t of [mat.map!, mat.roughnessMap!, mat.emissiveMap!]) t.addEventListener('dispose', () => gone.push(t.name));
+    f.setPart('hat', 'wizard');
+    expect(gone.sort()).toEqual(['flexoid_atlas', 'flexoid_glow', 'flexoid_made']);
+    expect((f.object.getObjectByName('game_opaque') as SkinnedMesh).material).not.toBe(mat);
+  });
+});
+
+describe('worker', () => {
+  it('has a game build made elsewhere and shows the same character', async () => {
+    const worker = localWorker();
+    for (const lod of [0, 1] as const) {
+      const f = new Flexoid(PRESETS.Outlaw, { game: { lod }, worker });
+      // the skeleton and the clips are there at once, the meshes are on their way
+      expect(f.stats().meshes).toBe(0);
+      f.play('Walk');
+      expect(f.rig.params.height).toBe(f.getBody().height);
+      expect(await f.ready).toBe(f);
+      const direct = new Flexoid(PRESETS.Outlaw, { game: { lod } });
+      expect(f.stats()).toEqual(direct.stats());
+      expect(print(f), `level ${lod}`).toBe(print(direct));
+      check(f, `Outlaw, level ${lod}, from a worker`);
+      f.dispose();
+    }
+    expect(() => new Flexoid({}, { worker })).toThrow(/game/);
+  });
+
+  it('hands a build over as plain arrays, none of them kept', () => {
+    const data = Flexoid.gameData(PRESETS.Astronaut, { lod: 0 });
+    const buffers = gameBuffers(data);
+    expect(new Set(buffers).size).toBe(buffers.length);
+    const moved = structuredClone(data, { transfer: buffers });
+    expect(data.atlas.length + data.opaque.position.length + data.made!.length).toBe(0);
+    const built = gameMeshes(moved);
+    expect(built.opaque.geometry.index!.count / 3 + (built.glass?.geometry.index!.count ?? 0) / 3).toBe(moved.stats.triangles);
+    expect((built.opaque.material.map as DataTexture).image.data).toBe(moved.atlas);
+    // and the next build is whole again
+    expect(Flexoid.gameData(PRESETS.Astronaut, { lod: 0 }).atlas.length).toBe(2048 * 2048 * 4);
+  });
+
+  it('keeps the character whole while a build is on its way, and builds once for changes made together', async () => {
+    const inner = localWorker();
+    let posts = 0;
+    const worker: BuildWorker = { ...inner, postMessage: (m) => (posts++, inner.postMessage(m)) };
+    const f = new Flexoid(PRESETS.Farmhand, { game: true, worker });
+    await f.ready;
+    expect(posts).toBe(1);
+    const mesh = f.object.getObjectByName('game_opaque') as SkinnedMesh, geometry = mesh.geometry, rig = f.rig;
+    f.play('Run');
+    f.update(0.25);
+    f.setPart('hat', 'wizard').setBody({ height: 1.95 }).setPartColor('top', 'main', '#203040');
+    // the configuration is the new one at once; what is shown is still the old one, with its skeleton
+    expect(f.getPart('hat')?.id).toBe('wizard');
+    expect(f.getBody().height).toBe(1.95);
+    expect(mesh.geometry).toBe(geometry);
+    expect(f.rig).toBe(rig);
+    const settled = f.ready;
+    await Promise.resolve();
+    expect(posts).toBe(2);
+    // a change while that build is being made: one more build after it, however many changes
+    f.setPart('boots', 'tall').setPart('gloves', null);
+    expect(posts).toBe(2);
+    await settled;
+    expect(posts).toBe(3);
+    expect(mesh.geometry).not.toBe(geometry);
+    expect(f.rig.params.height).toBe(1.95);
+    const run = f.mixer.existingAction(f.getClip('Run'))!;
+    expect(run.isRunning()).toBe(true);
+    expect(run.time).toBeCloseTo(0.25, 5);
+    const direct = new Flexoid(f.toJSON(), { game: true });
+    expect(print(f)).toBe(print(direct));
+    await f.ready;
+    expect(posts).toBe(3);
+  });
+
+  it('says so when a build fails, takes the next one, and drops one that comes back to nobody', async () => {
+    const small = new Flexoid(PRESETS.Reaver, { game: { lod: 0, atlas: 256 }, worker: localWorker() });
+    await expect(small.ready).rejects.toThrow(/too small/);
+    expect(small.stats().meshes).toBe(0);
+
+    const inner = localWorker(), listeners = new Set<(e: { data: any }) => void>();
+    let fail = true;
+    const flaky: BuildWorker = {
+      addEventListener: (t, l) => (listeners.add(l), inner.addEventListener(t, l)),
+      removeEventListener: (t, l) => (listeners.delete(l), inner.removeEventListener(t, l)),
+      postMessage(m: any) {
+        if (!fail) return inner.postMessage(m);
+        fail = false;
+        setTimeout(() => listeners.forEach((l) => l({ data: { flexoid: 'built', id: m.id, error: 'out of luck' } })), 0);
+      },
+    };
+    const f = new Flexoid(PRESETS.Knight, { game: { lod: 2 }, worker: flaky });
+    await expect(f.ready).rejects.toThrow(/out of luck/);
+    await f.setPart('hat', null).ready;
+    expect(f.stats().meshes).toBe(1);
+
+    // disposed while its build is being made: the answer is for nobody
+    const gone = new Flexoid(PRESETS.Knight, { game: { lod: 2 }, worker: flaky });
+    await Promise.resolve();
+    gone.dispose();
+    await gone.ready;
+    await f.setPart('hat', 'wizard').ready;
+    expect(gone.stats().meshes).toBe(0);
+    expect(listeners.size).toBe(1);
   });
 });
 

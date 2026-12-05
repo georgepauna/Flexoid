@@ -56,6 +56,9 @@ A new part file must be imported from `src/parts/all.ts`. After adding parts, up
 | `c.condition`, `c.ragged`, `c.torn`, `c.rand(n)` | wear (see `WEAR.md`) |
 | `c.keepHem(limb)`, `c.whole()` | tell the tear system what must stay in one piece |
 | `c.hatLine`, `c.hideHair`, `c.hideEars`, `c.hoodUp` | set by the hat, mask or hood being worn |
+| `c.memo(key, make)` | a value several parts share in one build, computed once (`topEase`, the scalp) |
+
+**Ask through `c`, and only through `c`.** A character that changes keeps the meshes of every part that did not ask about what changed: the context notes each question a part puts to it (`c.has`, `c.worn`, the hat flags, anything inside a `c.memo`) and `Flexoid` draws the part again when an answer differs. So a shape may depend on the part itself, its condition, the rig, the detail, and whatever it asked `c` about the outfit, and on nothing else: no module-level variable set by another part, no field one part leaves on the context for the next, no cache keyed by the context (`c.memo` is that cache, and keeps the questions). A part that breaks this looks right when the character is built whole and stale after a swap; the `live changes` tests catch it for the parts they happen to wear.
 
 ### `loft` options
 
@@ -162,6 +165,7 @@ Every part is built at four wear levels. Read `WEAR.md`; the short version:
 3. A contact sheet (see `DEVELOPMENT.md`): three angles, three bodies, `Idle` / `TPose` / an action clip, three wear levels, with the things it must coexist with. Looked at, not just rendered.
 4. `npx tsx scripts/dev/stray.ts <slot>/<id>` finds nothing far from the body.
 5. Tags, themes, covers and 3–6 channels with sensible defaults are in place; the README table is updated.
+   If the part looks at the rest of the outfit: put it on, then change what it looks at with `setPart`, and compare with a fresh build of the same configuration.
 6. For a batch: one or two presets in `src/presets.ts` (or the theme file's `*_PRESETS`) that show it off, filed in `PRESET_GROUPS`.
 
 ## Pitfalls found the hard way

@@ -1,5 +1,5 @@
 export { Flexoid } from './Flexoid';
-export type { PlayOptions } from './Flexoid';
+export type { PlayOptions, BuildWorker } from './Flexoid';
 export type { FlexoidConfig, PartSelection, Palette, Condition } from './config';
 export { DEFAULT_PALETTE, SKIN_TONES, HAIR_TONES, CONDITIONS } from './config';
 export { BODY_PARAMS, DEFAULT_BODY, resolveBody } from './core/params';
@@ -29,5 +29,6 @@ export { randomConfig, recolor, rng } from './random';
 export { LAYER, band, skirt, near } from './parts/util';
 export { InkRenderer, INK_ID } from './ink';
 export type { InkOptions } from './ink';
-export { gameSettings } from './game/bake';
-export type { GameOptions, GameBuild } from './game/bake';
+export { gameSettings, gameMeshes, gameBuffers } from './game/bake';
+export type { GameOptions, GameBuild, GameData, GameArrays } from './game/bake';
+export { serveBuilds, localWorker } from './game/serve';

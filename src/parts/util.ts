@@ -103,11 +103,8 @@ export function torsoEase(c: Ctx, amount = 0.28, t0 = c.t.torso.m('hips'), t1 = 
 
 /** The ease of whatever top is worn (zero for fitted tops), for things lying on it. */
 export function topEase(c: Ctx): (theta: number, t: number) => number {
-  let f = _ease.get(c);
-  if (!f) _ease.set(c, (f = c.has('top', 'ease') ? torsoEase(c) : () => 0));
-  return f;
+  return c.memo('topEase', () => (c.has('top', 'ease') ? torsoEase(c) : () => 0));
 }
-const _ease = new WeakMap<Ctx, (theta: number, t: number) => number>();
 
 /** A few hard-edged folds across a tube around one spot (elbows, knees): add to a loft offset. */
 export function creases(tube: Tube, at: number, side: number, depth = 0.004, spread = 0.05, pitch = 0.042): (theta: number, t: number) => number {

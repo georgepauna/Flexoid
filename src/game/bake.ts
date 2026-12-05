@@ -104,6 +104,37 @@ export interface GameBuild {
   stats: { triangles: number; from: number; hidden: number; worst: number; tile: number };
 }
 
+/** The vertices of one mesh of a game build. Glass has no texture and no surface ids, and its colours have an alpha. */
+export interface GameArrays {
+  position: Float32Array;
+  normal: Float32Array;
+  uv: Float32Array | null;
+  inkId: Uint8Array | null;
+  color: Uint16Array;
+  skinIndex: Uint8Array;
+  skinWeight: Uint8Array;
+  index: Uint16Array | Uint32Array;
+}
+/**
+ * A game build as plain arrays: all of the work done, nothing of three.js in it. So it can be
+ * made on another thread and handed over (`gameBuffers` lists what to transfer); `gameMeshes`
+ * makes the meshes of it.
+ */
+export interface GameData {
+  K: number;
+  opaque: GameArrays;
+  glass: GameArrays | null;
+  /** The atlas, RGBA, `side` pixels square. `sharp`: laid out in blocks (level 0) rather than strips. */
+  atlas: Uint8Array;
+  side: number;
+  sharp: boolean;
+  /** Level 0: roughness and metalness, and what glows if anything does, `small` pixels square. */
+  made: Uint8Array | null;
+  glow: Uint8Array | null;
+  small: number;
+  stats: GameBuild['stats'];
+}
+
 /** The brightest a lamp's material is set (`makeMaterial`): the glow texture holds a share of this. */
 const GLOW = 1.4;
 const CAPE = [BONE_INDEX.Cape1, BONE_INDEX.Cape2, BONE_INDEX.Cape3, BONE_INDEX.Cape4];
@@ -171,6 +202,11 @@ function spread(col: ArrayLike<number> | undefined, nor: ArrayLike<number>, grid
 }
 
 export function bakeGame(pieces: GamePiece[], K: number, options: GameOptions = {}): GameBuild {
+  return gameMeshes(bakeGameData(pieces, K, options));
+}
+
+/** The whole bake, as plain arrays. */
+export function bakeGameData(pieces: GamePiece[], K: number, options: GameOptions = {}): GameData {
   const opts = gameSettings(options);
   const A = opts.atlas;
   const target = opts.triangles;
@@ -502,9 +538,49 @@ export function bakeGame(pieces: GamePiece[], K: number, options: GameOptions = 
     }
   });
 
-  const atlas = new DataTexture(px, A, A, RGBAFormat, UnsignedByteType);
+  const arrays = (o: typeof glass & { ink?: number[] }, uv: number[] | null, alpha: boolean): GameArrays => {
+    const nv = o.pos.length / 3;
+    // colours carry the tint as well as the shading now, and dark cloth needs the finer steps of 16 bits
+    const color = new Uint16Array(nv * (alpha ? 4 : 3));
+    for (let i = 0; i < color.length; i++) color[i] = Math.max(0, Math.min(65535, Math.round(o.col[i] * 65535)));
+    return {
+      position: new Float32Array(o.pos),
+      normal: new Float32Array(o.nor),
+      uv: uv && new Float32Array(uv),
+      inkId: o.ink ? new Uint8Array(o.ink) : null,
+      color,
+      // bytes are enough for a bone and a weight, and every glTF reader takes them
+      skinIndex: new Uint8Array(o.si),
+      skinWeight: new Uint8Array(o.sw),
+      index: nv > 65535 ? new Uint32Array(o.idx) : new Uint16Array(o.idx),
+    };
+  };
+  return {
+    K,
+    opaque: arrays(out, out.uv, false),
+    glass: glass.idx.length ? arrays(glass, null, true) : null,
+    atlas: px,
+    side: A,
+    sharp: !!sharp,
+    made: sharp?.made ?? null,
+    glow: sharp?.glow ?? null,
+    small: sharp?.side ?? 0,
+    stats: { triangles: (out.idx.length + glass.idx.length) / 3, from, hidden: hiddenCount, worst: thinned.worst, tile: Math.round(r) },
+  };
+}
+
+/** Every buffer of a game build, to hand it to another thread without copying. */
+export function gameBuffers(d: GameData): ArrayBuffer[] {
+  const out = new Set<ArrayBuffer>();
+  for (const a of [d.atlas, d.made, d.glow, ...Object.values(d.opaque), ...Object.values(d.glass ?? {})]) if (a) out.add(a.buffer as ArrayBuffer);
+  return [...out];
+}
+
+/** The meshes, materials and textures of a game build. They use the arrays of `d` as they are. */
+export function gameMeshes(d: GameData): GameBuild {
+  const atlas = new DataTexture(d.atlas, d.side, d.side, RGBAFormat, UnsignedByteType);
   atlas.name = 'flexoid_atlas';
-  atlas.wrapS = sharp ? ClampToEdgeWrapping : RepeatWrapping;
+  atlas.wrapS = d.sharp ? ClampToEdgeWrapping : RepeatWrapping;
   atlas.wrapT = ClampToEdgeWrapping;
   atlas.magFilter = LinearFilter;
   atlas.minFilter = LinearMipmapLinearFilter;
@@ -513,51 +589,42 @@ export function bakeGame(pieces: GamePiece[], K: number, options: GameOptions = 
   atlas.colorSpace = SRGBColorSpace;
   atlas.needsUpdate = true;
 
-  const geometry = (o: typeof glass & { ink?: number[] }, uv: number[] | null, alpha: boolean): BufferGeometry => {
+  const geometry = (a: GameArrays): BufferGeometry => {
     const g = new BufferGeometry();
-    const nv = o.pos.length / 3;
-    g.setAttribute('position', new BufferAttribute(new Float32Array(o.pos), 3));
-    g.setAttribute('normal', new BufferAttribute(new Float32Array(o.nor), 3));
-    if (uv) g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
-    if (o.ink) g.setAttribute(INK_ID, new BufferAttribute(new Uint8Array(o.ink), 1));
-    // colours carry the tint as well as the shading now, and dark cloth needs the finer steps of 16 bits
-    const n = alpha ? 4 : 3;
-    const col = new Uint16Array(nv * n);
-    for (let i = 0; i < col.length; i++) col[i] = Math.max(0, Math.min(65535, Math.round(o.col[i] * 65535)));
-    g.setAttribute('color', new BufferAttribute(col, n, true));
-    // bytes are enough for a bone and a weight, and every glTF reader takes them
-    g.setAttribute('skinIndex', new BufferAttribute(new Uint8Array(o.si), 4));
-    g.setAttribute('skinWeight', new BufferAttribute(new Uint8Array(o.sw), 4, true));
-    g.setIndex(new BufferAttribute(nv > 65535 ? new Uint32Array(o.idx) : new Uint16Array(o.idx), 1));
-    g.boundingSphere = new Sphere(new Vector3(0, 1 * K, 0), 2.5 * K);
+    g.setAttribute('position', new BufferAttribute(a.position, 3));
+    g.setAttribute('normal', new BufferAttribute(a.normal, 3));
+    if (a.uv) g.setAttribute('uv', new BufferAttribute(a.uv, 2));
+    if (a.inkId) g.setAttribute(INK_ID, new BufferAttribute(a.inkId, 1));
+    g.setAttribute('color', new BufferAttribute(a.color, a.color.length / (a.position.length / 3), true));
+    g.setAttribute('skinIndex', new BufferAttribute(a.skinIndex, 4));
+    g.setAttribute('skinWeight', new BufferAttribute(a.skinWeight, 4, true));
+    g.setIndex(new BufferAttribute(a.index, 1));
+    g.boundingSphere = new Sphere(new Vector3(0, 1 * d.K, 0), 2.5 * d.K);
     return g;
   };
   const material = new MeshStandardMaterial({ name: 'flexoid_game', map: atlas, vertexColors: true, roughness: 0.9, metalness: 0, side: DoubleSide });
-  if (sharp) {
-    // what each spot is made of, an eighth of the atlas's size: never between two blocks, so no mips
-    const small = (data: Uint8Array, name: string, srgb: boolean) => {
-      const t = new DataTexture(data, sharp.side, sharp.side, RGBAFormat, UnsignedByteType);
-      t.name = name;
-      t.magFilter = t.minFilter = LinearFilter;
-      t.generateMipmaps = false;
-      t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
-      t.needsUpdate = true;
-      return t;
-    };
-    material.roughnessMap = material.metalnessMap = small(sharp.made, 'flexoid_made', false);
+  // what each spot is made of, an eighth of the atlas's size: never between two blocks, so no mips
+  const small = (data: Uint8Array, name: string, srgb: boolean) => {
+    const t = new DataTexture(data, d.small, d.small, RGBAFormat, UnsignedByteType);
+    t.name = name;
+    t.magFilter = t.minFilter = LinearFilter;
+    t.generateMipmaps = false;
+    t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
+    t.needsUpdate = true;
+    return t;
+  };
+  if (d.made) {
+    material.roughnessMap = material.metalnessMap = small(d.made, 'flexoid_made', false);
     material.roughness = material.metalness = 1;
-    if (sharp.glow) {
-      material.emissiveMap = small(sharp.glow, 'flexoid_glow', true);
-      material.emissive.set(0xffffff);
-      material.emissiveIntensity = GLOW;
-    }
   }
-  const opaque: GameMesh = { geometry: geometry(out, out.uv, false), material };
-  const glassMesh: GameMesh | null = glass.idx.length
-    ? {
-        geometry: geometry(glass, null, true),
-        material: new MeshStandardMaterial({ name: 'flexoid_game_glass', vertexColors: true, transparent: true, depthWrite: false, roughness: 0.12, metalness: 0.1, side: DoubleSide }),
-      }
-    : null;
-  return { opaque, glass: glassMesh, stats: { triangles: (out.idx.length + glass.idx.length) / 3, from, hidden: hiddenCount, worst: thinned.worst, tile: Math.round(r) } };
+  if (d.glow) {
+    material.emissiveMap = small(d.glow, 'flexoid_glow', true);
+    material.emissive.set(0xffffff);
+    material.emissiveIntensity = GLOW;
+  }
+  const glass: GameMesh | null = d.glass && {
+    geometry: geometry(d.glass),
+    material: new MeshStandardMaterial({ name: 'flexoid_game_glass', vertexColors: true, transparent: true, depthWrite: false, roughness: 0.12, metalness: 0.1, side: DoubleSide }),
+  };
+  return { opaque: { geometry: geometry(d.opaque), material }, glass, stats: d.stats };
 }

@@ -20,6 +20,8 @@ interface Cell {
   wire?: boolean;
   /** The game-ready build (one mesh, one texture) instead of the full one; an object passes `GameOptions`. */
   game?: boolean | GameOptions;
+  /** Have the game build made in a worker, as a page that must not stall would. */
+  worker?: boolean;
   /** Overrides the config's detail. */
   detail?: number;
   /** Show the character as a game would get it: exported to .glb and read back with three's GLTFLoader; an object passes `ExportOptions`. */
@@ -50,6 +52,7 @@ const ink = new InkRenderer(renderer, (spec as any).ink ?? {});
 ink.enabled = (spec as any).ink !== false;
 ink.setSize(spec.w, spec.h);
 renderer.setScissorTest(true);
+let builder: Worker | undefined;
 for (const [i, cell] of spec.cells.entries()) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(spec.bg ?? '#aab3bd');
@@ -71,7 +74,8 @@ for (const [i, cell] of spec.cells.entries()) {
   if (cell.recolor !== undefined) cfg = recolor(cfg, cell.recolor);
   if (cell.condition) cfg = { ...cfg, condition: cell.condition };
   if (cell.detail !== undefined) cfg = { ...cfg, detail: cell.detail };
-  const f = new Flexoid(cfg, cell.game ? { game: cell.game } : {});
+  const f = new Flexoid(cfg, cell.game ? { game: cell.game, worker: cell.worker ? (builder ??= new Worker(new URL('../src/worker.ts', import.meta.url), { type: 'module' })) : undefined } : {});
+  await f.ready;
   (window as any).__f = f;
   if (cell.glb) {
     const file = await new GLTFLoader().parseAsync(await exportGLB(f, { ...(cell.glb === true ? {} : cell.glb), animations: cell.anim ? [cell.anim] : 'none' }), '');

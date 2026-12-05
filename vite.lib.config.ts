@@ -7,7 +7,7 @@ export default defineConfig({
     emptyOutDir: true,
     sourcemap: true,
     minify: false,
-    lib: { entry: { flexoid: 'src/index.ts', node: 'src/node.ts' }, formats: ['es'] },
+    lib: { entry: { flexoid: 'src/index.ts', node: 'src/node.ts', worker: 'src/worker.ts' }, formats: ['es'] },
     rollupOptions: { external: [/^three($|\/)/] },
   },
 });

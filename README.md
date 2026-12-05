@@ -73,7 +73,7 @@ npm install
 npm run dev
 ```
 
-Opens the **Flexoid Workshop**: pick parts, drag sliders, recolour, preview the animations, switch the ink lines on and off, then download a GLB or copy the character's JSON.
+Opens the **Flexoid Workshop**: pick parts, drag sliders, recolour, preview the animations, switch the ink lines on and off, look at the character as the full build or as any level of the game build (*Build*), then download a GLB of what is shown or copy the character's JSON.
 
 ## Use it in three.js
 
@@ -92,6 +92,8 @@ f.play('Run', { fade: 0.25 });
 const json = f.toJSON();                     // the whole character, as plain JSON
 const glb = await exportGLB(f);              // ArrayBuffer
 ```
+
+Changes are live. A change draws again only the pieces it touches: the rest of the meshes, the skeleton and the clip playing stay as they are, and the shadows the pieces cast on each other are laid again over all of them. On a fully geared character a colour costs nothing, a hat or a belt 20–50 ms, gloves or boots 50–120 ms, a coat 0.2–0.3 s (everything strapped over it moves with it), and the body sliders or the condition of the whole outfit, which touch everything, 0.3–0.4 s.
 
 ### Animations
 
@@ -270,7 +272,7 @@ At every level the result is one mesh, `game_opaque`, and a second, `game_glass`
 | `lines` | `false` | `true` keeps drawn lines (seams, a plaid, stitches) as geometry, `'ink'` the ink channel as well (level 0) |
 | `sharp` | `false` | the atlas of level 0: tiles at full size, with the roughness, metalness and glow textures |
 
-Everything else is as before: the same config builds the same character every time, the bones keep their names, `setPart`, `setColor`, `setBody` and the four wear levels all work (each change rebuilds: about 0.7 s, 1 s at level 0), and `InkRenderer` draws its lines between the pieces of the one mesh as it does between the meshes of the full build. The levels are skinned to the same bones, so an engine can hang them on one skeleton and switch by distance; Flexoid builds one level per character and does not switch them itself.
+Everything else is as before: the same config builds the same character every time, the bones keep their names, `setPart`, `setColor`, `setBody` and the four wear levels all work (a change bakes the whole character again: about 0.5 s, 0.7–1 s at level 0; with a worker, below, off the page's thread), and `InkRenderer` draws its lines between the pieces of the one mesh as it does between the meshes of the full build. The levels are skinned to the same bones, so an engine can hang them on one skeleton and switch by distance; Flexoid builds one level per character and does not switch them itself.
 
 Level 0 against the full build at its default detail, files without clips:
 
@@ -293,6 +295,32 @@ Level 1 against the full build at detail 0.6:
 Quantized, the same four are 283–350 KB at level 2 and 144–196 KB at level 3. Twenty clips add about 0.8 MB to a file (0.5 MB with `bones: 'few'`), unless they are shared (below). `npx tsx scripts/dev/game-report.ts --lod 0` prints these tables for any presets and level.
 
 What levels 1 to 3 give up: drawn lines and anything finer than their triangles; metal's shine, a lamp's glow and the face's normal map; and at low budgets the holes of torn cloth can close and a contact shadow becomes a flat tone. What level 0 costs: as many triangles as a full build nearly, and a 2048 px texture for each character (22 MB on a graphics card with its mipmaps, uncompressed).
+
+### Changing a game build without a stall
+
+A bake is plain computation, so a worker can do it. Give the character one and nothing blocks the page:
+
+```ts
+const worker = new Worker(new URL('flexoid/worker', import.meta.url), { type: 'module' });
+const hero = new Flexoid(config, { game: { lod: 0 }, worker });
+scene.add(hero.object);          // the skeleton and the clips are there at once; the mesh is on its way
+hero.play('Idle');
+await hero.ready;                // what is shown is what is configured
+
+hero.setPart('hat', 'wizard');   // returns at once; the build shown stays, skeleton and all, until the new one is in
+hero.setBody({ height: 1.9 }).setPart('boots', 'tall');   // changes made together are one build
+await hero.ready;
+```
+
+The page posts the configuration; the worker answers with the finished arrays, handed over without a copy; skeleton, mesh and the clip playing then change in one step, so the character is whole at every frame. In Chromium a hat swap at level 0 holds the page for 7 ms instead of 715 (6–8 ms instead of 590 at level 1), and the new build is in after 0.5–0.8 s. What is left on the page's thread is the browser's own upload of the new texture when it is first drawn.
+
+- One worker serves any number of characters, one build at a time. While a character's build is being made, its further changes wait and go out as one.
+- `ready` resolves when the character shown is the one configured, and rejects if its build failed. `stats()` and `exportGLB` see what is shown: await `ready` first.
+- A worker knows the parts its own script registered. With parts of your own, make the worker's script yours: import them, then `serveBuilds(self)` (from `flexoid`), which is all `flexoid/worker` does.
+- `localWorker()` is the same on the page's own thread, for Node, for tests and for pages that may not start workers: the build blocks, everything else behaves alike.
+- `Flexoid.gameData(config, game)` is the bake as plain arrays with no scene made, and `gameMeshes(data)` the meshes of it, for a pipeline of your own.
+
+The full build takes no worker; it changes in place, piece by piece.
 
 ### Smaller files
 
@@ -388,11 +416,11 @@ src/core      tubes, mesh builder, skeleton, body parameters, rig
 src/body      body, sculpted head, face and eye textures
 src/parts     the part catalogue (one file per slot family, plus historic.ts, modern.ts, scifi.ts), wear and tear (tear.ts)
 src/anim      pose controls, leg and arm IK, the clips (clips.ts, story.ts, moves.ts, social.ts, combat.ts), cape solver, fitting a clip to another body (fit.ts)
-src/game      the game build: what is hidden (hidden.ts), thinning to a budget (simplify.ts), atlas and welding (bake.ts)
-src/          Flexoid class, materials, inked textures, ink renderer, export, presets, random
+src/game      the game build: what is hidden (hidden.ts), thinning to a budget (simplify.ts), atlas and welding (bake.ts), builds for another thread (serve.ts)
+src/          Flexoid class, materials, inked textures, ink renderer, export, presets, random, the build worker's script (worker.ts)
 demo/         the Flexoid Workshop customizer
 scripts/      command-line export, contact sheets (shot.cjs), dev helpers (scripts/dev)
-tests/        catalogue, animation, game build and export checks
+tests/        catalogue, animation, live changes, game build, worker and export checks
 docs/         notes for working on the code
 ```
 
@@ -411,7 +439,7 @@ npm run typecheck
 - Everything is generated by code: the style is a stylised comic look, not hand-painted concept art, and the hatching is procedural: patches of pen strokes spread over a material, not placed where the shadows fall.
 - The painted shading is baked for the rest pose: a contact shadow under a raised arm stays where it was painted. It is subtle enough not to read as wrong, and it is what gives the flat-lit look its depth.
 - Painting a face takes a moment (about two seconds at the default 1024 px). An editor can build with `new Flexoid(config, { faceResolution: 384 })` and call `await f.refineFace(1024)` once the sliders stop, as the Workshop does; the fine texture is painted in slices between frames.
-- Wear is built in, not a slider: changing a piece's condition rebuilds it. Torn cloth is cut along the mesh, so a rip is as fine as the mesh is (raise `detail` for close-ups), holes sit in fixed places per garment, and skirts and cloaks fray at the hem but get no holes.
+- Wear is built in, not a slider: changing a piece's condition draws it again. Torn cloth is cut along the mesh, so a rip is as fine as the mesh is (raise `detail` for close-ups), holes sit in fixed places per garment, and skirts and cloaks fray at the hem but get no holes.
 - Ink outlines are drawn by `InkRenderer` at render time and do not travel inside the GLB.
 - Levels 1 to 3 of the game build are for the distance games show people at: no drawn lines, one matte material, and coarser shapes the lower the level. A close-up wants level 0 or the full build, and level 0 is nearly as heavy as the full build in everything but draw calls.
 - There are no facial bones or blend shapes: expressions are chosen at build time (`face`), not animated.

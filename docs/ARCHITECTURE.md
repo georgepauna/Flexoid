@@ -33,7 +33,7 @@ FlexoidConfig ──► body sliders ──► Rig (joints, tubes, scale K)
 | `src/core/rig.ts` | `buildRig(params)`: dimensions (`Dims`), joint positions, the eleven tubes with their named landmarks, finger layout |
 | `src/core/builder.ts` | `Sink` (raw vertex streams per channel), `addGrid`, `loft` (a shell over a tube), `sweep` (a section along a path), `addGeometry`, `paintShading`, `MeshBuilder` |
 | `src/core/prims.ts` | `ball`, `lathe`, `box`, `cyl`, `sheet`, and the placement helpers `xf`, `facing` |
-| `src/core/occlusion.ts` | `shadeOcclusion` (contact shadows between pieces), `packColors` |
+| `src/core/occlusion.ts` | contact shadows between pieces: `shadeFrom` (over colours kept apart from the mesh, written as bytes; the full build) and `shadeOcclusion` (in place; the game build) |
 | `src/core/weather.ts` | `grime` (stains and mud in the vertex colours) |
 | `src/core/math.ts` | `clamp`, `lerp`, `smoothstep`, `band`, `spow`, `hash`, `noise1`, `angDiff` |
 | `src/body/body.ts` | `buildBody`: skin for what the clothes leave bare, limb-to-torso joins, hands, feet, surface anatomy; face options |
@@ -47,10 +47,11 @@ FlexoidConfig ──► body sliders ──► Rig (joints, tubes, scale K)
 | `src/textures.ts` | the small tiling inked texture per material kind, at four wear levels |
 | `src/ink.ts` | `InkRenderer`: the outline pass |
 | `src/anim/*` | pose language, IK solver, clips, baking, cape solver (see `ANIMATION.md`); `fit.ts` carries a clip to another body (`Stance`, `fitClip`) |
-| `src/game/bake.ts` | the game build: pieces in, one welded mesh and its atlas out (`bakeGame`, `GameOptions`, the four levels in `gameSettings`) |
+| `src/game/bake.ts` | the game build: pieces in, one welded mesh and its atlas out, as plain arrays (`bakeGameData`, `GameData`) and as meshes (`gameMeshes`); `GameOptions`, the four levels in `gameSettings` |
 | `src/game/hidden.ts` | which triangles lie under another piece (`findCovered`), which thin pieces lie on a surface (`lyingOn`), lifting layers apart (`settle`) |
 | `src/game/simplify.ts` | `thin`: rows and columns out of every grid until the figure is on budget, or until the next one would lose more than the tolerance |
 | `src/game/atlas.ts` | `sharpAtlas`: the atlas of level 0, every tile in a block of its own at full size, with the textures for roughness, metalness and glow |
+| `src/game/serve.ts`, `src/worker.ts` | game builds for another thread: `serveBuilds` (the whole of a worker's script, which `worker.ts` is), `localWorker` (the same on this thread) |
 | `src/Flexoid.ts` | the class users hold: config in, meshes and mixer out |
 | `src/config.ts`, `presets.ts`, `random.ts` | config types and palettes; the 42 presets and their grouping; `randomConfig`, `recolor` |
 | `src/export.ts`, `src/node.ts` | GLB/glTF export; shims that make it work in Node |
@@ -88,20 +89,36 @@ The body is drawn from these tubes, and **clothes are drawn as shells offset fro
 
 ## Building a character (`Flexoid.rebuild`)
 
-1. `buildRig(body)`; bones are placed and the inverse bind matrices set.
+1. `fit(body)`: `buildRig(body)`, bones placed, inverse bind matrices set. Only when the body sliders changed; a change of clothes leaves the skeleton as it is.
 2. A `Ctx` is made for the rig; `c.worn` lists the part of every slot, so parts can see each other.
 3. Hat, full-head mask and raised hood decide what happens to hair and ears (`hideHair`, `hatLine`, `hideEars`, `hoodUp`).
-4. For each worn part, in slot order: a fresh `MeshBuilder`; `c.begin(def, level)`; `def.build(c)`. If the tear system reports the build cut something it should not have (`tears.conflict`, `tears.layered`), the part is built a second time with the hem rules corrected. Then `tears.fray` hangs threads from torn hems, `tears.clip` removes whatever was sewn onto cloth that is now gone, and the part's `covers` (minus what the tears expose) are collected.
-5. `commit`: one geometry per channel, scaled by `K`, painted shading baked to vertex colours, grime added for worn parts, one `SkinnedMesh` named `<slot>_<channel>` with one material.
-6. The body is built last (`buildBody`), skipping every stretch of tube a part declared covered. Channels: `skin`, `head` (painted face texture), `ear`, `earIn`, `eye`.
-7. `shadeOcclusion` darkens vertices that face nearby surface of *any* piece (under a chin, inside a collar, under a pack); `packColors` stores the colours as bytes.
-8. If a clip is playing it is re-baked for the new skeleton and resumes at the same time.
+4. For each worn part, in slot order: a fresh `MeshBuilder`; `c.begin(def, level)`; `def.build(c)`. If the tear system reports the build cut something it should not have (`tears.conflict`, `tears.layered`), the part is built a second time with the hem rules corrected. Then `tears.fray` hangs threads from torn hems, `tears.clip` removes whatever was sewn onto cloth that is now gone, and the part's `covers` (minus what the tears expose) are collected. A part that is the same as last time, and got the same answers, is not built: its meshes and covers are kept (below).
+5. `commit`: one geometry per channel, scaled by `K`, painted shading baked to vertex colours, grime added for worn parts, one `SkinnedMesh` named `<slot>_<channel>` with one material. The float colours are put aside (`base`) and the mesh gets a byte attribute to be filled in step 7.
+6. The body is built last (`buildBody`), skipping every stretch of tube a part declared covered. Channels: `skin`, `head` (painted face texture), `ear`, `earIn`, `eye`. Kept as well, while the face, the covers and what it asked stay the same.
+7. `shadeFrom` darkens vertices that face nearby surface of *any* piece (under a chin, inside a collar, under a pack) and writes base colour × shadow as bytes: over every mesh, kept or new, since a piece that stayed can be in the shadow of one that changed.
+8. If the skeleton changed and a clip is playing, it is re-baked for the new skeleton and resumes at the same time (`rebake`).
 
 Changing a colour does none of this: `setPartColor` and `setColor` only set material colours (and repaint the face texture for skin tone).
 
+### What is kept between changes
+
+`Flexoid.built` remembers, per slot and for the body, what the meshes were made from: the part, its wear level and the detail (`sig`), and everything the part asked about the rest of the outfit while it was being built, with the answers (`reads`). A slot is drawn again only if its `sig` changed or one of those questions has another answer now (`c.same(reads)`); a new skeleton clears everything.
+
+The questions are recorded by the context itself, so a part does nothing for it:
+
+- `c.worn` is a proxy: reading `c.worn.top`, `'cape' in c.worn`, and so `c.has('top', 'thicksleeves')`, records the slot and the part found in it. Listing the whole outfit (`Object.keys(c.worn)`) records a question that never has the same answer.
+- `c.hatLine`, `c.hideHair`, `c.hideEars`, `c.hoodUp` are accessors that record themselves.
+- `c.memo(key, make)` is for a value several parts share in one build (the torso ease of the top, the scalp under a hairstyle). It computes once and remembers what `make` asked; every later caller is recorded as having asked the same, which a plain module-level cache would hide from all but the first.
+
+The answer compared is the `PartDef` object, not a tag: a belt that asked whether the top has thick sleeves is drawn again when the top becomes any other top. Coarser than it could be, and never wrong.
+
+So the rule for parts (`PARTS.md`): whatever a shape depends on outside the part is asked through `c`. Module state, or a field stashed on the context by an earlier part, would be invisible here, and the part would stay as it was when it should have changed. The `live changes` tests change a character step by step and compare every mesh, byte for byte, with a fresh build of the same configuration; run them after touching anything parts share.
+
+On a fully geared character (Salvager, 54 meshes, default detail): a hat or a belt 20–50 ms, gloves or boots 80–120 ms, a coat 0.3 s, body sliders or the outfit's condition 0.4 s; a whole build is 0.3 s. Of a small change about 20 ms is step 7 over the whole figure, most of it marking triangles in the grid.
+
 ## The game build (`{ game: true }`)
 
-The same steps as above, but `commit` collects the pieces instead of placing meshes, and `bakeGame` makes one mesh of them. `gameSettings` turns `lod` into the options the steps read; levels 1 to 3 differ in numbers only, level 0 skips or replaces the steps marked so.
+The same steps as above, but `commit` collects the pieces instead of placing meshes, nothing is kept between changes, and `bakeGameData` makes one mesh of the pieces. `gameSettings` turns `lod` into the options the steps read; levels 1 to 3 differ in numbers only, level 0 skips or replaces the steps marked so.
 
 1. **What goes.** The ink channel, and line work: grids narrower than 6 mm that lie on another surface (`lyingOn`). `lines: true` keeps the second kind, `'ink'` both (level 0).
 2. **What is hidden** (`findCovered`). A ray along the normal of every vertex, and of a few points inside every triangle, looks 3 cm out for another piece. A triangle is hidden when all of them find one and no bare point is near; the margin grows with how differently the two pieces are skinned, so what could slide into view stays. Loose cloth (`Sink.loose`: skirts, anything on the cape bones) hides nothing, and neither does a surface that lies exactly on the one asking (both faces of a vane, a band a part drew twice): each would hide the other.
@@ -111,6 +128,8 @@ The same steps as above, but `commit` collects the pieces instead of placing mes
 6. **Atlas.** Up to six inked tiles get a band across the atlas (its U wraps, so a tile still repeats along one direction; triangles are sorted into the band by their lowest tile line); the rest become their mean grey in the vertex colours. The face gets a square of 0.31 of the side, the eyes one of 1/16.
    With `sharp` (level 0) `sharpAtlas` lays it out instead. A tile repeats over a surface and cannot in an atlas, so every tile gets a block a little over one repeat each way, drawn on past its edge, and each triangle is moved into the block by whole repeats in u and in v; the block is as much larger than the tile as the longest triangle on it (a sliver across a seam that runs over a dozen repeats is clamped instead). Tiles keep the full build's 256 px a repeat and shrink only if the atlas is too small, the face has 1024 px, and surfaces with no tile share a white patch per kind of material. Everything sits on a grid of 8 px, because two textures an eighth of the atlas's size carry the rest of the material: roughness and metalness (`roughnessMap`, `metalnessMap`) and what glows (`emissiveMap`), constant over each block.
 7. **Weld.** One opaque mesh, `game_opaque`: colour = painted shade × material colour (× the tile's grey, × a darkening for metal; neither with `sharp`, where the textures say it) as 16-bit vertex colours, weights as bytes; glass goes into `game_glass` with its opacity in the vertex alpha. Every vertex also gets the number of the surface it came from (`inkId`, a byte: skin and face share one, and 128 is added where hollows are painted on already), which is what `InkRenderer` draws its lines between now that the pieces are one mesh. The exporter writes it as `_INKID`, a loader hands it back as `_inkid`, and the renderer reads either.
+
+The bake ends in plain arrays (`GameData`: vertices, indices, the atlas and its two companions, the stats); `gameMeshes` wraps them in geometries, textures and materials without copying. That split is what lets a worker do the work. With `{ game, worker }` a character does not build at all: `rebuild` posts `{ flexoid: 'build', id, config, game, face }` (once per turn of the event loop, however many setters ran; one build in flight per character, the newest configuration next), `serveBuilds` on the other side answers with `Flexoid.gameData(config, game)` and transfers its buffers (`gameBuffers`), and `onBuilt` then does `fit(body)`, `show(data)` and `rebake()` in one go, so the skeleton shown always belongs to the mesh shown. `rig`, `stance` and the clips therefore follow what is shown, not what was last set; `ready` resolves when the two agree. Only the first skeleton is set at once, so clips can be played before the first mesh arrives. Requests carry a number from a counter shared by all characters, which is how several can use one worker. `localWorker` runs the same request and reply through `structuredClone` with the same transfer on this thread, so tests exercise what a real worker does, detached buffers included.
 
 `bones: 'few'` re-hangs vertices in the weld (`FEWER`); the skeleton object keeps its 56 bones so clips and code that name bones still work, and the exporter leaves the unused ones out.
 
@@ -145,6 +164,7 @@ With `merge`, `quantize` or `bones: 'used'`, `prepare` (in `export.ts`) makes th
 ## Design rules that keep it working
 
 - **Parts never know each other by id.** They ask for tags (`c.has('boots', 'tall')`) and layer themselves with the gap helpers.
+- **Parts ask through the context.** What a part's shape depends on outside itself goes through `c` (`c.has`, `c.worn`, the hat flags, `c.memo`), because that is how `Flexoid` knows which pieces a change touches.
 - **Everything is deterministic.** Random choices come from hashes of the part id (`c.rand(n)`) or a seed, so a config always builds the same character.
 - **One mesh, one material, one channel.** It keeps recolouring cheap and exports clean in every engine.
 - **The body hides what is covered.** Covers save triangles and stop skin poking through in motion; a tear re-exposes its stretch.
