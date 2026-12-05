@@ -29,8 +29,11 @@ interface Edge {
   depth: (theta: number) => number;
   /** The deepest it goes. */
   max: number;
-  /** How far off the body the torn cloth lies. */
+  /** How far off the body the torn cloth lies: at the middle of its sweep, and anywhere on it. */
   off: number;
+  offAt: (theta: number, t: number) => number;
+  /** The cloth's own push away from the tube (a hanging sleeve). */
+  warp?: (p: Vector3, theta: number, t: number) => void;
   /** The cloth it was torn from, and the sweep of angles that cloth covers. */
   channel: string;
   sweep: [number, number];
@@ -122,6 +125,24 @@ export class Tears {
   get conflict(): boolean {
     return this.skirt && this.hem && !this.kept.has('torso');
   }
+  /** Only the hem at this height on the body tears (set for the second go at a layered garment). */
+  hemAt: number | null = null;
+  /** How low the part's cloth reaches on the body. */
+  private floor = Infinity;
+  /**
+   * A layered garment tore a hem it should not have: a shirt front under a jacket has a hem of its own, and tearing
+   * that cuts the jacket in two. Says how to build the part again: with only the lowest hem torn (`at`), or, when
+   * even that one has cloth hanging below it, with the body hems left whole (`keep`).
+   */
+  get layered(): { at: number | null; keep: boolean } | null {
+    const torso = this.c.t.torso;
+    const L = torso.length;
+    const hems = this.edges.filter((e) => e.tube === torso && e.end === 'start').map((e) => e.edge((e.sweep[0] + e.sweep[1]) / 2));
+    if (this.hemAt !== null || !hems.length) return null;
+    const real = hems.filter((h) => (h - this.floor) * L <= 0.02);
+    if (real.length === hems.length && (Math.max(...hems) - Math.min(...hems)) * L <= 0.02) return null;
+    return real.length ? { at: Math.min(...real), keep: false } : { at: null, keep: true };
+  }
 
   private limb(tube: Tube): Limb | null {
     const t = this.c.t;
@@ -138,13 +159,14 @@ export class Tears {
     const part = c.part;
     const limb = this.limb(tube);
     const soft = part ? (SOFT[part.channels[channel]?.kind ?? 'cloth'] ?? 0) : 0;
-    if (!part || this.off || c.condition < 2 || !limb || !soft || o.tear === false || (!AUTO.has(part.slot) && o.tear !== true)) return run(o);
-    const torn = c.condition >= 3;
     const L = tube.length;
     const mid = o.theta ? (o.theta[0] + o.theta[1]) / 2 : 1.5 * Math.PI;
     const fromAt = (th: number) => (typeof o.from === 'function' ? o.from(th) : (o.from ?? 0));
     const toAt = (th: number) => (typeof o.to === 'function' ? o.to(th) : (o.to ?? 1));
     const span = (toAt(mid) - fromAt(mid)) * L;
+    if (part && limb === 'torso' && soft && span > 0.12) this.floor = Math.min(this.floor, fromAt(mid));
+    if (!part || this.off || c.condition < 2 || !limb || !soft || o.tear === false || (!AUTO.has(part.slot) && o.tear !== true)) return run(o);
+    const torn = c.condition >= 3;
     const cols = Math.round((o.cols ?? 16) * (o.theta ? 1.25 : 1.4));
     const offAt = (th: number, t: number) => (typeof o.offset === 'function' ? o.offset((t - fromAt(th)) / (toAt(th) - fromAt(th) || 1), th, t) : (o.offset ?? 0));
     const out: LoftOpts = { ...o };
@@ -154,7 +176,8 @@ export class Tears {
     const end = limb === 'torso' ? 'start' : 'end';
     const lip = end === 'start' ? o.lipStart : o.lipEnd;
     const mine = end === 'start' ? fromAt : toAt;
-    if (lip && span > (limb === 'torso' ? 0.12 : 0.07) && !this.kept.has(limb) && !this.edges.some((x) => x.tube === tube && Math.abs(x.edge(mid) - mine(mid)) * L < 0.006)) {
+    const other = limb === 'torso' && this.hemAt !== null && Math.abs(mine(mid) - this.hemAt) * L > 0.006;
+    if (lip && !other && span > (limb === 'torso' ? 0.12 : 0.07) && !this.kept.has(limb) && !this.edges.some((x) => x.tube === tube && Math.abs(x.edge(mid) - mine(mid)) * L < 0.006)) {
       const s = Math.floor(c.rand(this.seed(tube, 1)) * 1e6);
       const jag = (torn ? (limb === 'arm' ? 0.05 : limb === 'leg' ? 0.065 : 0.05) : limb === 'leg' ? 0.036 : 0.03) * soft;
       // one sleeve, one trouser leg comes off short
@@ -162,7 +185,7 @@ export class Tears {
       const off = torn && limb !== 'torso' && tube.name.endsWith(side) && span > (limb === 'arm' ? 0.2 : 0.45) ? span * lerp(limb === 'arm' ? 0.28 : 0.2, limb === 'arm' ? 0.5 : 0.4, c.rand(limb === 'arm' ? 42 : 44)) * Math.min(1, soft * 1.4) : 0;
       const rag = ragged(s, cols, torn && limb === 'torso' ? 2 : torn ? 1 : 0);
       const most = Math.max(0, span * 0.6 - off);
-      this.edges.push({ tube, end, edge: mine, depth: (th) => (off + Math.min(most, jag * rag(th))) / L, max: (off + Math.min(most, jag * 1.15)) / L, off: offAt(mid, mine(mid)), channel, sweep: o.theta ?? [0, TAU] });
+      this.edges.push({ tube, end, edge: mine, depth: (th) => (off + Math.min(most, jag * rag(th))) / L, max: (off + Math.min(most, jag * 1.15)) / L, off: offAt(mid, mine(mid)), offAt, warp: o.warp && ((p, th, t) => o.warp!(p, (t - fromAt(th)) / (toAt(th) - fromAt(th) || 1), th, t)), channel, sweep: o.theta ?? [0, TAU] });
       if (limb === 'torso') this.hem = true;
     }
     // every layer and trim that reaches into a torn hem ends at the same ragged line
@@ -319,7 +342,10 @@ export class Tears {
         e.tube.surf(t, theta, _p, n);
         e.tube.surf(t + sgn * 0.02, theta, _q, dir);
         dir.copy(_q).sub(_p).normalize();
-        const at = _p.clone().addScaledVector(n, e.off + 0.001).addScaledVector(dir, -0.004);
+        const at = _p.clone().addScaledVector(n, e.offAt(theta, t) + 0.001);
+        // a sleeve that hangs wide takes its threads with it
+        e.warp?.(at, theta, t);
+        at.addScaledVector(dir, -0.004);
         const len = lerp(0.018, 0.05, r(1)) * (c.torn ? 1.25 : 1);
         // across the hem, so a thread can lean either way
         const side = new Vector3().crossVectors(n, dir).multiplyScalar((r(2) - 0.5) * 0.9);

@@ -414,10 +414,12 @@ export class Flexoid {
       c.b = new MeshBuilder();
       c.begin(def, level);
       def.build(c);
-      if (c.tears.conflict) {
-        // a skirt hangs from the hem that was torn: build again with that hem whole
+      const redo = c.tears.layered;
+      if (c.tears.conflict || redo) {
+        // a skirt hangs from the hem that was torn: build again with that hem whole;
+        // a shirt under a jacket has a hem of its own: build again with only the lowest one torn
         c.b = new MeshBuilder();
-        c.begin(def, level, true);
+        c.begin(def, level, c.tears.conflict || !!redo?.keep, redo?.at ?? null);
         def.build(c);
       }
       c.tears.fray(c.b);

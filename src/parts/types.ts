@@ -83,12 +83,13 @@ export class Ctx {
   condition = 0;
   /** The tears of the part being built. */
   tears = new Tears(this);
-  /** Start a part: `keepHem` builds it again with the body hem left whole. */
-  begin(part: PartDef | null, condition: number, keepHem = false): void {
+  /** Start a part: `keepHem` builds it again with the body hem left whole, `hemAt` with only the hem at that height torn. */
+  begin(part: PartDef | null, condition: number, keepHem = false, hemAt: number | null = null): void {
     this.part = part;
     this.condition = condition;
     this.tears = new Tears(this);
     if (keepHem) this.tears.keep('torso');
+    this.tears.hemAt = hemAt;
   }
   /** Leave the hems on this limb whole whatever the condition: a bodice that ends in a waist seam, a sleeve sewn to a glove. */
   keepHem(limb: Limb): void {
