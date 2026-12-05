@@ -110,8 +110,8 @@ node scripts/dev/workshop-shot.cjs /tmp/workshop.png 1380 900 dark
 | `condition` | pristine → torn fades colour, opens cloth and shows skin; per-piece condition; armour and skirts keep what they must; **`every <slot> builds worn out`** |
 | `configuration` | presets round-trip through JSON (one test per world); every preset is filed under one world; themed random characters only use their theme; presets only name parts that exist; random characters are repeatable |
 | `animation` | every clip bakes with finite, loopable keys on every body; clips are filed in groups; `speed`/`heading`/`turn`/`ends` are sane; key thinning stays within tolerance; hands reach their targets; feet stay on the floor |
-| `game build` | one mesh and one texture on budget, glass apart, a smaller budget, atlas and skeleton, the same result every time on every body and at every wear level, changes in place |
-| `export` | a GLB has one skeleton, skinned meshes and the animations asked for; a game build is one mesh on 38 bones; merging, quantizing and the face options do what they say and leave the character as it was; shared clips fit other bodies, also read back from a file |
+| `game build` | one mesh and one texture on budget, glass apart, a smaller budget, atlas and skeleton, the same result every time on every body and at every wear level, changes in place; the four levels and their options; level 0 keeps the full build's mesh, tiles and shine, on every body and at every wear level; a surface drawn twice does not hide itself |
+| `export` | a GLB has one skeleton, skinned meshes and the animations asked for; a game build is one mesh on 38 bones; level 0 goes out with its three textures and the surface numbers, which can be left out; merging, quantizing and the face options do what they say and leave the character as it was; shared clips fit other bodies, also read back from a file |
 
 The catalogue tests pick up new parts automatically: registering a part is enough to have it built on every body.
 
@@ -159,13 +159,23 @@ writes `exports/Knight.glb`. Also `my-hero.json hero.glb` (a config saved from t
 
 In code it is `exportGLB(flexoid, options)` from `src/export.ts`; in Node, import `flexoid/node` (`src/node.ts`) first.
 
-For games: `--game` (with `--triangles N`, `--atlas N`, `--few-bones`) exports the game build; `--merge`, `--quantize`, `--face N` and `--no-face-normal` make any file smaller; `--clips-only` writes the skeleton and clips without a mesh. The README's "For games" section says what each does.
+For games: `--game` or `--lod 0`…`3` exports the game build at that level (`--triangles N`, `--tolerance M`, `--atlas N`, `--few-bones`, `--all-bones` set one thing by hand); `--no-ink-ids` leaves the surface numbers out; `--merge`, `--quantize`, `--face N` and `--no-face-normal` make any file smaller; `--clips-only` writes the skeleton and clips without a mesh. The README's "For games" section says what each does.
 
 ```bash
 npx tsx scripts/dev/game-report.ts
 ```
 
-prints meshes, triangles and file sizes of the full and the game build for four presets (name others, or pass `--triangles 5000 --bones few`). The table in the README comes from it. To compare the two by eye, put a full cell and a `"game": true` cell side by side on a contact sheet, at `"dist": 2.4` and at `"dist": 8`, which is how far away a game usually shows people.
+prints meshes, triangles and file sizes of the full and the game build for four presets (name others, or pass `--lod 0`, `--triangles 5000 --bones few`). The tables in the README come from it. To compare the two by eye, put a full cell and a `"game": true` cell side by side on a contact sheet, at `"dist": 2.4` and at `"dist": 8`, which is how far away a game usually shows people.
+
+A level is judged by what it loses, not by its triangle count. `scripts/dev/lod-grade.ts` writes sheets of every preset from three sides, the full build beside the game build, and counts the pixels that differ strongly between the two:
+
+```bash
+npx tsx scripts/dev/lod-grade.ts spec /tmp/g0- '{"lod":0}'
+for f in /tmp/g0-*.json; do node scripts/shot.cjs $f ${f%.json}.png; done
+npx tsx scripts/dev/lod-grade.ts score /tmp/g0-
+```
+
+It prints the views that differ most, then the median and the worst; the levels' column in the README's table is this. Look at the worst views before believing a number, in both directions: a difference can be the full build's fault (skin poking through cloth in a run, which the game build has cut away), and a small one can still be a whole detail (the Duelist's cuffs went missing at 0.09%). Any change to `src/game/` wants the grade of level 0 and of level 1 run again.
 
 ## The Workshop
 

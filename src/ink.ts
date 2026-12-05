@@ -33,11 +33,28 @@ export interface InkOptions {
   valleys?: number;
 }
 
+/**
+ * A vertex attribute that splits one mesh into surfaces: a number from 0 to 125 per vertex, the same
+ * on every corner of a triangle, plus 128 where hollows are not to be drawn. A game build carries it,
+ * so the lines between its pieces are drawn although it is one mesh.
+ */
+export const INK_ID = 'inkId';
+/** The same attribute as three's glTF loader names it in a file that was exported with it. */
+const INK_ID_LOADED = '_inkid';
+const inkIds = (o: Mesh) => (o.geometry.getAttribute(INK_ID) ? INK_ID : o.geometry.getAttribute(INK_ID_LOADED) ? INK_ID_LOADED : null);
+
 const INK_VERT = /* glsl */ `
 #include <common>
 #include <skinning_pars_vertex>
 varying vec3 vN;
+#ifdef INK_IDS
+attribute float INK_IDS;
+varying float vId;
+#endif
 void main() {
+#ifdef INK_IDS
+  vId = INK_IDS;
+#endif
   #include <beginnormal_vertex>
   #include <skinbase_vertex>
   #include <skinnormal_vertex>
@@ -51,10 +68,20 @@ void main() {
 const INK_FRAG = /* glsl */ `
 uniform float uId;
 varying vec3 vN;
+#ifdef INK_IDS
+varying float vId;
+#endif
 void main() {
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
-  gl_FragColor = uId > 0.0 ? vec4(n * 0.5 + 0.5, uId) : vec4(0.0);
+  float id = uId;
+#ifdef INK_IDS
+  // uId is the first of the mesh's own run of ids
+  float own = floor(vId + 0.5);
+  float painted = step(127.5, own);
+  id = (mod(uId * 255.0 - 1.0 + own - 128.0 * painted, 126.0) + 1.0 + 128.0 * painted) / 255.0;
+#endif
+  gl_FragColor = uId > 0.0 ? vec4(n * 0.5 + 0.5, id) : vec4(0.0);
 }`;
 
 const POST_VERT = /* glsl */ `
@@ -169,6 +196,7 @@ export class InkRenderer {
   private quadScene = new Scene();
   private quadCam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private mats = new WeakMap<Object3D, ShaderMaterial>();
+  private counts = new WeakMap<object, number>();
   private size = new Vector2(1, 1);
   private thickness: number;
 
@@ -217,10 +245,27 @@ export class InkRenderer {
     this.post.uniforms.uThick.value = this.thickness * pr;
   }
 
+  /** How many surfaces a mesh is split into by its `INK_ID` attribute (1 without one). */
+  private surfaces(o: Mesh): number {
+    const name = inkIds(o);
+    if (!name) return 1;
+    const a = o.geometry.getAttribute(name);
+    let n = this.counts.get(a);
+    if (!n) {
+      n = 1;
+      for (let i = 0; i < a.count; i++) n = Math.max(n, (a.getX(i) & 127) + 1);
+      this.counts.set(a, n);
+    }
+    return n;
+  }
+
   private inkMaterial(o: Mesh, id: number): ShaderMaterial {
     let m = this.mats.get(o);
-    if (!m) {
-      m = new ShaderMaterial({ vertexShader: INK_VERT, fragmentShader: INK_FRAG, uniforms: { uId: { value: 0 } }, blending: NoBlending });
+    // the shader reads the attribute under the name the geometry has it
+    const split = inkIds(o);
+    if (!m || (m.defines.INK_IDS ?? null) !== split) {
+      m?.dispose();
+      m = new ShaderMaterial({ vertexShader: INK_VERT, fragmentShader: INK_FRAG, uniforms: { uId: { value: 0 } }, blending: NoBlending, defines: split ? { INK_IDS: split } : {} });
       this.mats.set(o, m);
     }
     const src = o.material as Material;
@@ -243,6 +288,7 @@ export class InkRenderer {
     // 2. normals and a surface id per mesh
     const swapped: [Mesh, Material | Material[]][] = [];
     const ids = new Map<string, number>();
+    let next = 0;
     scene.traverseVisible((o) => {
       const mesh = o as Mesh;
       if (!mesh.isMesh) return;
@@ -250,7 +296,11 @@ export class InkRenderer {
       if (!mesh.userData.noInk) {
         const key = (mesh.userData.ink as string | undefined) ?? mesh.uuid;
         id = ids.get(key) ?? 0;
-        if (!id) ids.set(key, (id = (ids.size % 126) + 1));
+        if (!id) {
+          ids.set(key, (id = (next % 126) + 1));
+          // a mesh split into surfaces takes a run of ids
+          next += this.surfaces(mesh);
+        }
         if (mesh.userData.inkValleys === false) id += 128;
       }
       swapped.push([mesh, mesh.material]);

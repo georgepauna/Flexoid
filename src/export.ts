@@ -3,6 +3,7 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { BONE_NAMES, BONE_PARENT } from './core/bones';
 import { Flexoid } from './Flexoid';
 import { ClipName } from './anim/clips';
+import { INK_ID } from './ink';
 
 export interface ExportOptions {
   /** Which built-in animations to embed. Default: all of them. */
@@ -40,6 +41,12 @@ export interface ExportOptions {
    * Godot, Unity (glTFast) and Blender read. Default false.
    */
   quantize?: boolean;
+  /**
+   * false leaves out the number that says which surface a vertex belongs to (`_INKID`; a byte,
+   * stored as four). A game build and a merged mesh carry it so that `InkRenderer`, or an
+   * outline shader of your own, still draws lines between their pieces. Default true.
+   */
+  inkIds?: boolean;
   /** Leave the meshes out: a file with the skeleton and the clips only, to share between bodies (see `exportClips`). */
   skeletonOnly?: boolean;
 }
@@ -75,6 +82,14 @@ function packWeights(w: number[], out: Uint16Array, at: number): void {
 function prepare(flexoid: Flexoid, meshes: SkinnedMesh[], merge: boolean, quantize: boolean, prune: boolean): { meshes: SkinnedMesh[]; kept: Set<string> | null; restore: () => void } {
   if (!merge && !quantize && !prune) return { meshes, kept: null, restore: () => {} };
   const undo: (() => void)[] = [];
+  // a surface number for every mesh of the figure, the same in every merged group: skin and face are one
+  const surfaces = new Map<string, number>();
+  const inkOf = (name: string): number => {
+    const key = name === 'body_head' ? 'body_skin' : name;
+    let id = surfaces.get(key);
+    if (id === undefined) surfaces.set(key, (id = surfaces.size % 126));
+    return id + (name === 'body_head' || name === 'body_ear' || name === 'body_earIn' ? 128 : 0);
+  };
   // fingers go when nothing hangs on them; the cape's bones stay in the skeleton whatever is worn,
   // so every file made this way has the same bones and can share clips, and only their tracks go
   const isCape = BONE_NAMES.map((n) => n.startsWith('Cape'));
@@ -163,6 +178,13 @@ function prepare(flexoid: Flexoid, meshes: SkinnedMesh[], merge: boolean, quanti
     }
     copy('uv', 2);
     if (one) copy('tangent', 4);
+    // what `InkRenderer` draws lines between: a game build says so itself, merged meshes are told apart here
+    if (one && list[0].geometry.getAttribute(INK_ID)) g.setAttribute(INK_ID, list[0].geometry.getAttribute(INK_ID));
+    else if (!one) {
+      const ink = new Uint8Array(n);
+      list.forEach((m, k) => ink.fill(inkOf(m.name), at[k], at[k + 1]));
+      g.setAttribute(INK_ID, new BufferAttribute(ink, 1));
+    }
     if (!one) {
       // the colour of each piece goes into its vertices, over the painted shading; two bytes a channel, for the dark end
       const col = new Uint16Array(n * 3);
@@ -339,6 +361,13 @@ export async function exportGLTF(flexoid: Flexoid, options: ExportOptions = {}):
   const prune = (options.bones ?? (flexoid.gameOptions?.bones === 'few' ? 'used' : 'all')) === 'used';
   const ready = prepare(flexoid, skinned, !!options.merge && !flexoid.gameOptions, !!options.quantize, prune);
   const kept = ready.kept;
+  if (options.inkIds === false)
+    for (const m of ready.meshes) {
+      const ids = m.geometry.getAttribute(INK_ID);
+      if (!ids) continue;
+      m.geometry.deleteAttribute(INK_ID);
+      swaps.push(() => m.geometry.setAttribute(INK_ID, ids));
+    }
   // a file of clips to share serves characters with a cape too
   if (kept && options.skeletonOnly) for (const n of BONE_NAMES) if (n.startsWith('Cape')) kept.add(n);
   if (kept) clips = clips.map((c) => new AnimationClip(c.name, c.duration, c.tracks.filter((t) => kept.has(t.name.slice(0, t.name.indexOf('.'))))));

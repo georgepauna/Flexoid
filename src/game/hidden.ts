@@ -179,6 +179,7 @@ export interface CoverResult {
 export function findCovered(field: Field, meshes: CoverMesh[], reach: number, margin: [number, number], skip: Set<number> = new Set()): CoverResult {
   const over = new Map<number, number>();
   const hits: number[] = [], above: number[] = [];
+  const same = margin[0] * 0.002;
   let slide = 0;
   /**
    * How many pieces cover a point for good. Leaves in `above` every piece over it, hanging cloth
@@ -188,8 +189,9 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
     hits.length = 0;
     above.length = 0;
     slide = 2;
-    field.cast(x, y, z, dx, dy, dz, reach, me, (piece, _t, behind, tri) => {
-      if (!behind || skip.has(piece)) return;
+    field.cast(x, y, z, dx, dy, dz, reach, me, (piece, t, behind, tri) => {
+      // a surface drawn twice in one place (both faces of a vane) covers nothing: each would hide the other
+      if (!behind || t < same || skip.has(piece)) return;
       if (!above.includes(piece)) above.push(piece);
       if (field.free[tri / 4]) return;
       if (!hits.includes(piece)) hits.push(piece);

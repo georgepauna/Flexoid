@@ -24,6 +24,8 @@ export interface ThinMesh {
   hidden?: Uint8Array | null;
   /** Costs are multiplied by this: above 1 for what should keep its shape longest (the face). */
   care?: number;
+  /** Painted colours, three per vertex: with `shade`, a line whose shade its neighbours cannot stand in for costs as well. */
+  col?: ArrayLike<number> | null;
 }
 
 interface Grid {
@@ -61,7 +63,13 @@ export interface ThinResult {
   worst: number;
 }
 
-export function thin(meshes: ThinMesh[], target: number, lever: number): ThinResult {
+/**
+ * `target`: stop at this many triangles. `tolerance`: stop sooner, when the
+ * cheapest line left would cost more than this (a length): with a target of 0
+ * the figure is thinned by what is lost and not by a count. `shade` is the
+ * length one whole step of painted colour (black to white) counts as.
+ */
+export function thin(meshes: ThinMesh[], target: number, lever: number, tolerance = Infinity, shade = 0): ThinResult {
   const grids: Grid[] = [];
   const free: number[][] = meshes.map(() => []);
   let total = 0;
@@ -184,7 +192,10 @@ export function thin(meshes: ThinMesh[], target: number, lever: number): ThinRes
         w += Math.abs(_acc[bone]);
         _acc[bone] = 0;
       }
-    return Math.max(d, 0.5 * w * lever);
+    let e = Math.max(d, 0.5 * w * lever);
+    const col = shade ? mesh.col : null;
+    if (col) for (let k = 0; k < 3; k++) e = Math.max(e, shade * Math.abs(col[q * 3 + k] - (1 - t) * col[a * 3 + k] - t * col[b * 3 + k]));
+    return e;
   };
   /** Cost of taking out row or column `id`: the worst any point between its neighbours ends up off. */
   const cost = (g: Grid, axis: number, id: number): number => {
@@ -273,6 +284,7 @@ export function thin(meshes: ThinMesh[], target: number, lever: number): ThinRes
         continue;
       }
     }
+    if (c.err > tolerance) break;
     const line = c.axis ? g.cols : g.rows;
     const k = line.indexOf(c.id);
     if (k <= 0 || k >= line.length - 1) continue;

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { AnimationClip, AnimationMixer, MeshStandardMaterial, SkinnedMesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '../src/node';
-import { bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, CONDITIONS, exportClips, exportGLB, fitClip, Flexoid, FlexoidConfig, listParts, PRESET_GROUPS, PRESETS, randomConfig, SLOTS, THEMES } from '../src';
+import { CoverMesh, Field, findCovered } from '../src/game/hidden';
+import { bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, CONDITIONS, exportClips, exportGLB, fitClip, Flexoid, FlexoidConfig, gameSettings, INK_ID, listParts, PRESET_GROUPS, PRESETS, randomConfig, SLOTS, THEMES } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -548,6 +549,118 @@ describe('game build', () => {
     expect(sum(f)).toBeLessThan(before);
     check(f, 'Farmhand, game, changed');
   });
+
+  it('has four levels, each a ready set of options that can still be given one by one', () => {
+    expect(gameSettings({})).toEqual({ lod: 1, triangles: 8000, tolerance: Infinity, atlas: 1024, bones: 'all', detail: 0.5, lines: false, sharp: false });
+    expect(gameSettings({ lod: 0 }, 0.8)).toEqual({ lod: 0, triangles: 0, tolerance: 0.0002, atlas: 2048, bones: 'all', detail: 0.8, lines: 'ink', sharp: true });
+    expect(gameSettings({ lod: 3, atlas: 512, bones: 'all' })).toMatchObject({ triangles: 2500, atlas: 512, bones: 'all', detail: 0.5 });
+    for (const [lod, triangles, atlas] of [[2, 5000, 512], [3, 2500, 256]] as const) {
+      const f = new Flexoid(PRESETS.Knight, { game: { lod } });
+      check(f, `Knight, level ${lod}`);
+      expect(f.gameOptions).toMatchObject({ lod, triangles, atlas, bones: 'few' });
+      expect(f.stats().triangles).toBeLessThanOrEqual(triangles);
+      expect(f.stats().triangles).toBeGreaterThan(triangles * 0.95);
+      const [mesh] = f.getMeshes('game' as any);
+      expect(side(mesh.material as MeshStandardMaterial)).toBe(atlas);
+      // every level says which surface a vertex is of, for the ink lines between them
+      expect(mesh.geometry.getAttribute(INK_ID).count).toBe(mesh.geometry.getAttribute('position').count);
+      f.dispose();
+    }
+  });
+
+  it('bakes the full build whole at level 0: its mesh, its lines, its tiles and its shine', () => {
+    const full = new Flexoid(PRESETS.Salvager);
+    const f = new Flexoid(PRESETS.Salvager, { game: { lod: 0 } });
+    check(f, 'Salvager, level 0');
+    const s = f.stats(), g = s.game!;
+    expect(f.getMeshes('game' as any).map((m) => m.name).sort()).toEqual(['game_glass', 'game_opaque']);
+    expect(full.stats().meshes).toBeGreaterThan(40);
+    // made from the full build as it stands, ink lines and all; no count is aimed at
+    expect(g.from).toBe(full.stats().triangles);
+    expect(g.hidden, 'what clothes cover is left out').toBeGreaterThan(5000);
+    expect(s.triangles, 'and little else').toBeGreaterThan((g.from - g.hidden) * 0.95);
+    expect(s.triangles).toBeLessThan(g.from - g.hidden * 0.9);
+    expect(g.worst, 'no surface moved by more than a fifth of a millimetre').toBeLessThan(0.00022);
+    // the rows that go are those that change nothing: with no tolerance, none do
+    const all = new Flexoid(PRESETS.Salvager, { game: { lod: 0, tolerance: 0 } });
+    expect(all.stats().game!.worst).toBe(0);
+    expect(all.stats().triangles).toBeGreaterThan(s.triangles);
+    all.dispose();
+    expect(g.tile, 'a tile repeat has the pixels the full build shows').toBe(256);
+    const mesh = f.getMeshes('game' as any).find((m) => m.name === 'game_opaque')!;
+    const mat = mesh.material as MeshStandardMaterial;
+    expect(side(mat)).toBe(2048);
+    // what each spot is made of, and what glows, in two small textures beside the picture
+    const made = mat.roughnessMap!.image as { width: number; data: Uint8Array };
+    expect(made.width).toBe(256);
+    expect(mat.metalnessMap).toBe(mat.roughnessMap);
+    expect(mat.roughness * mat.metalness).toBe(1);
+    const kinds = new Set<number>();
+    let metal = 0;
+    for (let i = 0; i < made.data.length; i += 4) {
+      kinds.add(made.data[i + 1] * 256 + made.data[i + 2]);
+      metal = Math.max(metal, made.data[i + 2]);
+    }
+    expect(kinds.size).toBeGreaterThan(4);
+    expect(metal, 'steel is metal again').toBeGreaterThan(150);
+    expect((mat.emissiveMap!.image as { width: number }).width).toBe(256);
+    expect(mat.emissiveIntensity).toBeGreaterThan(1);
+    // every triangle sits inside the atlas: no tile repeats across it
+    const uv = mesh.geometry.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) if (uv.getX(i) < 0 || uv.getX(i) > 1 || uv.getY(i) < 0 || uv.getY(i) > 1) throw new Error(`uv ${i} is outside the atlas`);
+    // surfaces are told apart, and the face has its lines painted on
+    const ink = mesh.geometry.getAttribute(INK_ID);
+    expect(ink.array instanceof Uint8Array && ink.count === uv.count).toBe(true);
+    const ids = new Set(Array.from(ink.array as Uint8Array));
+    expect(ids.size).toBeGreaterThan(30);
+    expect([...ids].some((id) => id >= 128)).toBe(true);
+    // the bones and clips of any other build
+    expect(f.skeleton.bones.length).toBe(BONE_NAMES.length);
+    f.setPart('hat', 'wizard');
+    expect(f.stats().triangles).not.toBe(s.triangles);
+    check(f, 'Salvager, level 0, changed');
+    // a character with nothing that glows has no glow texture
+    const plain = new Flexoid(PRESETS.Woodsman, { game: { lod: 0 } });
+    check(plain, 'Woodsman, level 0');
+    expect(plain.stats().meshes).toBe(1);
+    expect((plain.getMeshes('game' as any)[0].material as MeshStandardMaterial).emissiveMap).toBeNull();
+  });
+
+  it('holds at level 0 on every body and at every wear level', () => {
+    for (const condition of CONDITIONS) {
+      const f = new Flexoid({ ...PRESETS.Outlaw, condition }, { game: { lod: 0 } });
+      check(f, `Outlaw, level 0, ${condition}`);
+      // the figure, and the lenses of his glasses
+      expect(f.stats().meshes).toBe(2);
+      expect(f.stats().game!.tile).toBe(256);
+      f.dispose();
+    }
+    for (const [name, body] of Object.entries(BODIES)) {
+      const f = new Flexoid({ ...PRESETS.Royal, body }, { game: { lod: 0 } });
+      check(f, `Royal, level 0, ${name} body`);
+      // the tolerance is a length on the reference figure: it grows and shrinks with the body
+      expect(f.stats().game!.worst).toBeLessThan(0.0004);
+      f.dispose();
+    }
+  });
+
+  it('does not take a surface drawn twice in one place for a cover of itself', () => {
+    // both faces of an arrow's vane lie exactly on each other; neither hides the other
+    const quad = (id: number, z: number): CoverMesh => ({
+      pos: new Float32Array([0, 0, z, 0.1, 0, z, 0.1, 0.1, z, 0, 0.1, z]),
+      nor: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+      idx: [0, 1, 2, 0, 2, 3],
+      piece: new Int32Array(4).fill(id),
+      solid: true,
+    });
+    const twice = [quad(1, 0), quad(2, 0)];
+    const same = findCovered(new Field(twice, 0.0225), twice, 0.03, [0.01, 0.035]);
+    expect([...same.hidden[0], ...same.hidden[1]]).toEqual([0, 0, 0, 0]);
+    // a millimetre above it is a cover
+    const layered = [quad(1, 0), quad(2, 0.001)];
+    const under = findCovered(new Field(layered, 0.0225), layered, 0.03, [0.01, 0.035]);
+    expect([...under.hidden[0], ...under.hidden[1]]).toEqual([1, 1, 0, 0]);
+  });
 });
 
 describe('export', () => {
@@ -601,6 +714,35 @@ describe('export', () => {
     expect(f.bones.LeftRingProximal.parent).toBe(f.bones.LeftHand);
     const all = read(await exportGLB(f, { animations: 'none', bones: 'all' }));
     expect(all.skins[0].joints.length).toBe(BONE_NAMES.length);
+  });
+
+  it('writes level 0 with its three textures and the surface ids, packed or not', async () => {
+    const f = new Flexoid(PRESETS.Salvager, { game: { lod: 0 } });
+    for (const how of [{}, { quantize: true }]) {
+      const json = read(await exportGLB(f, { animations: 'none', ...how }));
+      expect(json.meshes.length).toBe(2);
+      expect(json.images.length).toBe(3);
+      const node = json.nodes.find((n: any) => n.name === 'game_opaque');
+      const prim = json.meshes[node.mesh].primitives[0];
+      // a loader hands a custom attribute back in lower case: `InkRenderer` reads it under that name too
+      expect(json.accessors[prim.attributes._INKID]).toMatchObject({ componentType: 5121, type: 'SCALAR' });
+      const mat = json.materials[prim.material];
+      expect(mat.pbrMetallicRoughness.metallicRoughnessTexture).toBeDefined();
+      expect(mat.pbrMetallicRoughness.baseColorTexture).toBeDefined();
+      expect(mat.emissiveTexture).toBeDefined();
+      expect(mat.extensions.KHR_materials_emissive_strength.emissiveStrength).toBeGreaterThan(1);
+    }
+    // the lower levels carry the ids as well
+    const person = new Flexoid(PRESETS.Woodsman, { game: true });
+    const with_ = await exportGLB(person, { animations: 'none' });
+    const low = read(with_);
+    expect(low.meshes[0].primitives[0].attributes._INKID).toBeDefined();
+    expect(low.images.length).toBe(1);
+    // unless the file is for a renderer that draws its own lines
+    const without = await exportGLB(person, { animations: 'none', inkIds: false });
+    expect(read(without).meshes[0].primitives[0].attributes._INKID).toBeUndefined();
+    expect(without.byteLength).toBeLessThan(with_.byteLength - 10000);
+    expect(person.getMeshes('game' as any)[0].geometry.getAttribute(INK_ID), 'the character keeps them').toBeDefined();
   });
 
   it('merges by material and packs the numbers on request, and leaves the character as it was', async () => {

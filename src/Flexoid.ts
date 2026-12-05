@@ -13,7 +13,7 @@ import { makeMaterial, weathered } from './materials';
 import { packColors, shadeOcclusion } from './core/occlusion';
 import { bakeClip, CLIP_INFO, ClipName } from './anim/clips';
 import { Stance, stanceOf } from './anim/fit';
-import { bakeGame, GameBuild, GameOptions, GamePiece } from './game/bake';
+import { bakeGame, GameBuild, GameOptions, GamePiece, gameSettings } from './game/bake';
 import { INK } from './parts/util';
 import './parts/all';
 
@@ -77,9 +77,9 @@ export class Flexoid {
     return stanceOf(this.rig);
   }
 
-  /** The options of a game build, or null for the full build. */
-  get gameOptions(): Readonly<GameOptions> | null {
-    return this.game;
+  /** The options of a game build, every one filled in, or null for the full build. */
+  get gameOptions(): Readonly<Required<GameOptions>> | null {
+    return this.game ? gameSettings(this.game, this.detail) : null;
   }
 
   /**
@@ -91,7 +91,8 @@ export class Flexoid {
     if (opts.game) {
       this.game = opts.game === true ? {} : { ...opts.game };
       // the face is painted at the size of its square in the atlas
-      this.faceSize = Math.round((this.game.atlas ?? 1024) * 0.3125);
+      const set = gameSettings(this.game);
+      this.faceSize = set.sharp ? Math.min(1024, set.atlas / 2) : Math.round(set.atlas * 0.3125);
     }
     if (opts.faceResolution) this.faceSize = opts.faceResolution;
     this.object.name = 'Flexoid';
@@ -416,7 +417,7 @@ export class Flexoid {
     BONE_NAMES.forEach((n, i) => this.skeleton.boneInverses[i].makeTranslation(-joints[n].x * K, -joints[n].y * K, -joints[n].z * K));
 
     const c = new Ctx(this.rig);
-    c.detail = this.game ? (this.game.detail ?? 0.5) : this.detail;
+    c.detail = this.game ? gameSettings(this.game, this.detail).detail : this.detail;
     const pieces: GamePiece[] | null = this.game ? [] : null;
     const worn: [SlotId, PartDef, PartSelection][] = [];
     for (const slot of SLOTS) {
@@ -490,7 +491,7 @@ export class Flexoid {
     if (pieces) {
       // the same painted pieces as ever, then hidden parts out, thinned, and welded into one mesh
       shadeOcclusion(pieces.map((p) => p.geometry), K);
-      const built = bakeGame(pieces, K, this.game!);
+      const built = bakeGame(pieces, K, gameSettings(this.game!, this.detail));
       for (const p of pieces) {
         p.geometry.dispose();
         p.material.dispose();

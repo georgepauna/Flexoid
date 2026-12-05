@@ -12,10 +12,10 @@ A map of what exists, what is known to be weak, and what has not been built. Wri
 - **Animation**: 117 baked clips in nine groups (plus the T-pose), cape motion baked in.
 - **Look**: inked textures per material at four wear levels, painted shading and contact shadows in vertex colours, `InkRenderer` outlines.
 - **Export**: GLB/glTF with skeleton, skins, materials, textures and chosen clips; works in Node. Options for smaller files: meshes merged by material, quantized geometry, a smaller face, no face normal map, unused finger bones left out.
-- **Game build**: `new Flexoid(config, { game })` gives one skinned mesh (two with glass) with one atlas texture at a triangle budget, hidden surfaces removed, on the same skeleton or one with fewer finger bones. All 42 presets land on budget at 8,000 and 5,000 triangles.
+- **Game build**: `new Flexoid(config, { game })` gives one skinned mesh (two with glass) with one atlas texture, hidden surfaces removed, at four levels of detail (`lod`). Level 0 is the full build baked whole (44,000–80,000 triangles, a 2048 px atlas with roughness, metalness and glow beside it) and differs from the full build in 0.05% of the picture at worst; levels 1 to 3 are 8,000, 5,000 and 2,500 triangles, and all 42 presets land on those budgets. `InkRenderer` draws its lines between the pieces of the one mesh.
 - **Shared clips**: `exportClips` writes skeleton and clips without a mesh; `fitClip` carries a clip to a body of other proportions and plants the feet again.
 - **Workshop**: the customizer in `demo/`.
-- **Tests**: 74, all passing at the last full run.
+- **Tests**: 79, all passing at the last full run.
 
 ## Known weak spots
 
@@ -49,12 +49,16 @@ None of these break a build; they are things a close look will find.
 
 ### Game build
 
-- Lines drawn as geometry (seams, a plaid, stitches) are left out, and `InkRenderer` draws no line between pieces of one mesh: a game build looks plainer than the full one close up. `lines: true` keeps the geometry at the cost of triangles.
-- One matte material: metal is darkened to stand in for its shine, lamps do not glow, the face has no normal map.
+- Levels 1 to 3 leave out lines drawn as geometry (seams, a plaid, stitches) and look plainer than the full build close up. `lines: true` keeps the geometry at the cost of triangles; level 0 keeps everything.
+- Levels 1 to 3 are one matte material: metal is darkened to stand in for its shine, lamps do not glow. No level has the face's normal map.
+- Level 0 is as heavy as it looks: 44,000–80,000 triangles and a 2048 px atlas per character. Its saving against the full build is draw calls (1–2 for 40–55), the triangles nobody sees (11–35%) and a third of the file. One preset (`Reaver`) has more tiles than fit at full size and gets them at 227 px a repeat instead of 256.
+- The thinning of level 0 measures what a row costs in the rest pose and with single bones bent, as the other levels do. A surface held to a fifth of a millimetre there was within a pixel of the full build in every clip looked at, which is not every clip.
+- A file carries the surface number of every vertex for the ink lines (`_INKID`), which glTF stores in four bytes: 5–8% of a game or merged file. `inkIds: false` leaves it out.
 - Thinning removes whole rows and columns of a part's own grid, so a part drawn with few rows cannot get coarser and a figure of many small parts spends its budget on them. Free-standing shapes (`ball`, `box`, `addGeometry`) are kept as they are.
-- A layer can show through the one above it where both have become coarse: a thin sliver of the shirt beside an overall's bib, a notch in the stripe of the Footman's tabard, both at 5,000 triangles. Layers are lifted clear of each other only as far as 2.4 cm, and two pieces that each lie over the other somewhere (a strap half sunk into a stripe) are not put in order at all.
+- A layer can show through the one above it where both have become coarse: a thin sliver of the shirt beside an overall's bib, a notch in the stripe of the Footman's tabard, both at 5,000 triangles, and at 8,000 a patch of the trouser leg in the Salvager's left knee pad. Layers are lifted clear of each other only as far as 2.4 cm, and two pieces that each lie over the other somewhere (a strap half sunk into a stripe) are not put in order at all.
+- At level 3 the figure is a silhouette with colours: panes, straps and fingers merge, and what lies under a slashed sleeve can show as a patch.
 - Holes in torn cloth can close below about 6,000 triangles, and contact shadows flatten: a vertex that stays takes the typical shade of the rows that went.
-- Every change to a game build (part, colour, body) rebuilds it, about 0.7 s.
+- Every change to a game build (part, colour, body) rebuilds it: about 0.7 s, 1 s at level 0.
 
 ## Not built
 
@@ -64,7 +68,7 @@ Ideas that came up and were left, roughly by how much they would add:
 - **Facial animation**: blend shapes or jaw and eye bones; blinking; expressions as clips.
 - **Tearing beyond three slots**: gloves, boots, hats and soft gear.
 - **Swinging accessories**: secondary bones for hip items, scarves, long hair and earrings, solved like the cape.
-- **A chain of levels of detail**: the game build is one level at a budget of your choosing; nothing switches between levels by distance, and there is no impostor for the far end.
+- **Switching levels of detail**: the four levels are four builds, each a character of its own; nothing holds several on one skeleton and switches by distance, and there is no impostor for the far end.
 - **Arms in `fitClip`**: legs are solved again for the new body, arms keep their rotations, so a hand sent to a spot on the body lands a few centimetres off when shoulders or arm length differ.
 - **Leaner clip files**: a clip in a `.glb` is two thirds bookkeeping (an accessor pair for every track); tracks that share their key times could share one accessor.
 - **More bodies**: age, non-human proportions beyond the sliders (digitigrade legs, tails, extra arms).

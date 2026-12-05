@@ -61,7 +61,7 @@ hero.update(deltaSeconds);
   `randomConfig(seed)` makes more.
 - **Animations** – 117 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, tool work, melee from guard to knockdown and back up, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Capes swing with the motion; fingers relax, point and make fists.
 - **Export** – `.glb` with meshes, skeleton, textures, tangents and the animation clips you pick (all of them by default).
-- **A build for games** – the same character as one mesh with one texture at a triangle budget (8,000 by default), what clothes cover left out, and clips that can be shared between bodies: see [For games](#for-games-one-mesh-one-texture).
+- **A build for games** – the same character as one mesh with one texture, at four levels of detail: from the full build baked whole for close-ups down to 2,500 triangles for a crowd, what clothes cover left out, and clips that can be shared between bodies: see [For games](#for-games-one-mesh-one-texture).
 
 ## Try it
 
@@ -150,7 +150,7 @@ ink.setSize(width, height);          // again on resize
 ink.render(scene, camera);
 ```
 
-It draws a heavy line round every figure, finer lines where two materials meet or one surface passes in front of another, and lines into hollows (between muscles, in folds). Set `userData.noInk = true` on floors and backdrops. The lines are not part of the exported GLB: in another engine, use its own outline or toon post-process — the textures and shapes carry the rest of the style.
+It draws a heavy line round every figure, finer lines where two materials meet or one surface passes in front of another, and lines into hollows (between muscles, in folds). Set `userData.noInk = true` on floors and backdrops. A mesh that holds several surfaces (a game build, a merged export) says which is which with a number per vertex, the attribute `inkId`, and gets the same lines between them; `InkRenderer` reads it from a loaded file too. The lines themselves are not part of the exported GLB: in another engine, use its own outline or toon post-process — the textures and shapes carry the rest of the style.
 
 ### Config
 
@@ -234,36 +234,65 @@ The file contains the T-pose mesh, the skeleton, the clips as named animations, 
 
 ## For games: one mesh, one texture
 
-A full character is dozens of meshes and tens of thousands of triangles, which is right for a close-up and too much for a dozen people on a phone. Ask for the game build and the same config comes out as one skinned mesh with one texture:
+A full character is dozens of meshes, each a draw call, and tens of thousands of triangles. Ask for a game build and the same config comes out as one skinned mesh with one texture, at one of four levels of detail:
 
 ```ts
-const person = new Flexoid(config, { game: true });                                   // 8,000 triangles, 1024 px atlas
-const far = new Flexoid(config, { game: { triangles: 5000, atlas: 512, bones: 'few' } });
-scene.add(person.object);                                                              // plays the same clips
+const hero = new Flexoid(config, { game: { lod: 0 } });    // the full build, baked: for close-ups
+const person = new Flexoid(config, { game: true });        // level 1: 8,000 triangles, a 1024 px atlas
+const far = new Flexoid(config, { game: { lod: 2 } });     // 5,000 triangles, 512 px, fewer finger bones
+const crowd = new Flexoid(config, { game: { lod: 3 } });   // 2,500 triangles, 256 px
+scene.add(person.object);                                   // every level plays the same clips
 ```
 
-What it does: builds the character at half detail; leaves out every triangle that lies under another piece (skin under clothes, a shirt under a jacket; loose cloth such as skirts and cloaks hides nothing, since it swings away); thins the rest row by row to the budget, giving up triangles where bones bend the least; lifts each layer clear of the coarser one under it; and packs the inked tiles, the face and the eyes into one atlas. Colours and the painted shading go into the vertex colours. The result is one mesh, `game_opaque`, and a second, `game_glass`, only when something transparent is worn (a visor, a helmet bubble).
+| Level | For | Triangles | Texture | Bones | Differs from the full build in |
+|---|---|---|---|---|---|
+| 0 | close-ups, portraits, a character screen | no budget: 44,000–80,000 | 2048 px, and two of 256 px | 56 | 0.00% of the picture (0.05%) |
+| 1, the default | the distance a game shows people at | 8,000 | 1024 px | 56 | 0.8% (2.9%) |
+| 2 | further off, small screens | 5,000 | 512 px | 38 | 1.8% (5.9%) |
+| 3 | a crowd | 2,500 | 256 px | 38 | 4.7% (10.8%) |
 
-| Option | Default | |
+The last column is how the levels are graded: by what is lost, not by a count. Every preset is drawn from three sides as the full build and as the game build, ink lines on, the figure about 500 px tall, and the pixels whose colour is off by more than a quarter of its range are counted: the median of the 126 views, the worst of them in brackets. Levels 2 and 3 are judged closer up here than they are meant to be seen.
+
+**Level 0 is the full build, baked.** It takes the character at its own `detail`, with every drawn line and the ink channel's seams and folds; leaves out the triangles that lie under another piece; and takes a row out of a surface only where that moves it by less than a fifth of a millimetre and leaves the painted shade as it was. No triangle count is aimed at: 11–35% of the full build's triangles go this way, nearly all of them out of sight. Every inked tile is in the atlas at the size the full build shows it (256 px a repeat) and the painted face at 1024 px. Two small textures beside the atlas say how rough and how metallic each spot is and what glows, so steel shines and lamps are lit as before. What is left of the difference: the face has no normal map.
+
+**Levels 1 to 3 are made for distance.** They build the character at half detail and without drawn lines; leave out every triangle that lies under another piece (skin under clothes, a shirt under a jacket; loose cloth such as skirts and cloaks hides nothing, since it swings away); thin the rest row by row to the budget, giving up triangles where bones bend the least; lift each layer clear of the coarser one under it; and pack the inked tiles, the face and the eyes into one atlas, shrunk to fit. They are one matte material: colours and the painted shading are in the vertex colours.
+
+At every level the result is one mesh, `game_opaque`, and a second, `game_glass`, only when something transparent is worn (a visor, a helmet bubble). Each option of a level can be given on its own:
+
+| Option | Level 1 | |
 |---|---|---|
-| `triangles` | 8000 | the budget for the whole figure; 5,000 still reads well at game distance |
-| `atlas` | 1024 | side of the texture in pixels; 512 for small screens |
+| `lod` | 1 | one of the four sets above; whatever else is given overrides it |
+| `triangles` | 8000 | the budget for the whole figure; `0` for none (level 0) |
+| `tolerance` | none | thin by what is lost instead of to a count: a row goes only while the surface moves less than this, in metres on a 1.75 m figure. Level 0 uses 0.0002; with 0.001 it has another 10–25% fewer triangles |
+| `atlas` | 1024 | side of the texture in pixels: 256, 512, 1024 or 2048 |
 | `bones` | `'all'` | `'few'` hangs ring and little fingers on the middle finger's bones and fingertips on the joint before: 38 bones to export instead of 56 |
-| `detail` | 0.5 | the detail the character is built at before thinning |
-| `lines` | `false` | `true` keeps drawn lines (seams, a plaid, stitches) as geometry |
+| `detail` | 0.5 | the detail the character is built at before thinning; level 0 takes the character's own |
+| `lines` | `false` | `true` keeps drawn lines (seams, a plaid, stitches) as geometry, `'ink'` the ink channel as well (level 0) |
+| `sharp` | `false` | the atlas of level 0: tiles at full size, with the roughness, metalness and glow textures |
 
-Everything else is as before: the same config builds the same character every time, the bones keep their names, `setPart`, `setColor`, `setBody` and the four wear levels all work (each change rebuilds, about 0.7 s). Measured at detail 0.6 for the full build, files without clips:
+Everything else is as before: the same config builds the same character every time, the bones keep their names, `setPart`, `setColor`, `setBody` and the four wear levels all work (each change rebuilds: about 0.7 s, 1 s at level 0), and `InkRenderer` draws its lines between the pieces of the one mesh as it does between the meshes of the full build. The levels are skinned to the same bones, so an engine can hang them on one skeleton and switch by distance; Flexoid builds one level per character and does not switch them itself.
 
-| | full: meshes | triangles | .glb | game: meshes | triangles | .glb | quantized |
+Level 0 against the full build at its default detail, files without clips:
+
+| | full: meshes | triangles | .glb | level 0: meshes | triangles | .glb | quantized |
 |---|---|---|---|---|---|---|---|
-| Astronaut | 42 | 32,705 | 2,964 KB | 2 | 7,990 | 530 KB | 472 KB |
-| Salvager | 54 | 45,897 | 3,863 KB | 2 | 7,992 | 581 KB | 518 KB |
-| Farmhand | 40 | 54,096 | 4,648 KB | 1 | 7,998 | 589 KB | 528 KB |
-| Woodsman | 48 | 46,392 | 4,189 KB | 1 | 7,979 | 522 KB | 470 KB |
+| Astronaut | 42 | 57,672 | 3,934 KB | 2 | 48,954 | 2,494 KB | 2,228 KB |
+| Salvager | 54 | 77,211 | 5,065 KB | 2 | 65,134 | 3,498 KB | 3,135 KB |
+| Farmhand | 40 | 99,074 | 6,333 KB | 1 | 79,167 | 4,558 KB | 4,129 KB |
+| Woodsman | 48 | 86,914 | 5,719 KB | 1 | 57,830 | 3,567 KB | 3,252 KB |
 
-At 5,000 triangles the same four are 360–425 KB quantized. Twenty clips add about 0.8 MB to a file (0.5 MB with `bones: 'few'`), unless they are shared (below). `npx tsx scripts/dev/game-report.ts` prints this table for any presets.
+Level 1 against the full build at detail 0.6:
 
-What the game build gives up: drawn lines and anything finer than its triangles; the ink line between two pieces of clothing when `InkRenderer` draws it (it is one mesh now; silhouette and crease lines stay); metal's shine, a lamp's glow and the face's normal map (one matte material, colour only); and at low budgets the holes of torn cloth can close and a contact shadow becomes a flat tone.
+| | full: meshes | triangles | .glb | level 1: meshes | triangles | .glb | quantized |
+|---|---|---|---|---|---|---|---|
+| Astronaut | 42 | 32,705 | 2,964 KB | 2 | 7,994 | 559 KB | 501 KB |
+| Salvager | 54 | 45,897 | 3,863 KB | 2 | 7,994 | 612 KB | 550 KB |
+| Farmhand | 40 | 54,096 | 4,648 KB | 1 | 7,998 | 619 KB | 559 KB |
+| Woodsman | 48 | 46,392 | 4,189 KB | 1 | 7,981 | 548 KB | 496 KB |
+
+Quantized, the same four are 283–350 KB at level 2 and 144–196 KB at level 3. Twenty clips add about 0.8 MB to a file (0.5 MB with `bones: 'few'`), unless they are shared (below). `npx tsx scripts/dev/game-report.ts --lod 0` prints these tables for any presets and level.
+
+What levels 1 to 3 give up: drawn lines and anything finer than their triangles; metal's shine, a lamp's glow and the face's normal map; and at low budgets the holes of torn cloth can close and a contact shadow becomes a flat tone. What level 0 costs: as many triangles as a full build nearly, and a 2048 px texture for each character (22 MB on a graphics card with its mipmaps, uncompressed).
 
 ### Smaller files
 
@@ -276,15 +305,20 @@ What the game build gives up: drawn lines and anything finer than its triangles;
 | `faceResolution: 256` | full build only: the painted face scaled down (it is 1024 px, and with its normal map between 1 and 1.6 MB of a file) |
 | `faceNormalMap: false` | full build only: no normal map on the face |
 | `bones: 'used'` | leaves out finger bones nothing hangs on (the default for a game build with `bones: 'few'`) |
+| `inkIds: false` | a game build or a merged one without the surface number `InkRenderer` reads (`_INKID`, four bytes a vertex): 5–8% of the file, for a renderer that draws no lines between pieces |
 
-A full Salvager goes from 3.9 MB to 2.0 MB with the first four. From the command line:
+A full Salvager goes from 3.9 MB to 2.1 MB with the first four. From the command line:
 
 ```bash
 npm run export -- Knight --game
 ```
 
 ```bash
-npm run export -- Knight --triangles 5000 --atlas 512 --few-bones --quantize --clips Idle,Walk,Run
+npm run export -- Knight --lod 0 --quantize
+```
+
+```bash
+npm run export -- Knight --lod 2 --quantize --clips Idle,Walk,Run
 ```
 
 ```bash
@@ -379,6 +413,6 @@ npm run typecheck
 - Painting a face takes a moment (about two seconds at the default 1024 px). An editor can build with `new Flexoid(config, { faceResolution: 384 })` and call `await f.refineFace(1024)` once the sliders stop, as the Workshop does; the fine texture is painted in slices between frames.
 - Wear is built in, not a slider: changing a piece's condition rebuilds it. Torn cloth is cut along the mesh, so a rip is as fine as the mesh is (raise `detail` for close-ups), holes sit in fixed places per garment, and skirts and cloaks fray at the hem but get no holes.
 - Ink outlines are drawn by `InkRenderer` at render time and do not travel inside the GLB.
-- The game build is for the distance games show people at. It has no drawn lines, one matte material, and coarser shapes the lower the budget; a close-up wants the full build.
+- Levels 1 to 3 of the game build are for the distance games show people at: no drawn lines, one matte material, and coarser shapes the lower the level. A close-up wants level 0 or the full build, and level 0 is nearly as heavy as the full build in everything but draw calls.
 - There are no facial bones or blend shapes: expressions are chosen at build time (`face`), not animated.
 - Capes are driven by baked bone motion, not live cloth simulation; in an engine you can replace the four `Cape` bones' animation with physics.

@@ -14,8 +14,11 @@
  *
  * For a game: one mesh and one texture at a triangle budget, and smaller files.
  *
- *   npm run export -- Knight --game                  → the game-ready build (8000 triangles)
+ *   npm run export -- Knight --game                  → the game-ready build (level 1: 8000 triangles)
+ *   npm run export -- Knight --lod 0                 → the full build baked, for close-ups
+ *   npm run export -- Knight --lod 2                 → 5000 triangles, a 512 px texture, 38 bones (3: 2500, 256)
  *   npm run export -- Knight --game --triangles 5000 --atlas 512 --few-bones
+ *                                                    → or any of a level's settings by hand (--tolerance 0.001, --all-bones)
  *   npm run export -- Knight --merge --quantize --face 256 --no-face-normal
  *                                                    → the full build, in a smaller file
  *   npm run export -- Knight clips.glb --clips-only  → skeleton and clips, to share between bodies
@@ -61,9 +64,13 @@ const number = (name: string) => {
   if (v !== undefined && !(Number(v) > 0)) throw new Error(`${name} needs a number`);
   return v === undefined ? undefined : Number(v);
 };
-const triangles = number('--triangles'), atlas = number('--atlas'), few = flag('--few-bones');
-const game: GameOptions | null = flag('--game') || triangles || atlas || few ? { triangles, atlas, bones: few ? 'few' : 'all' } : null;
-const how: ExportOptions = { merge: flag('--merge'), quantize: flag('--quantize'), faceResolution: number('--face'), faceNormalMap: !flag('--no-face-normal') };
+const lodArg = option('--lod');
+if (lodArg !== undefined && !['0', '1', '2', '3'].includes(lodArg)) throw new Error('--lod is 0, 1, 2 or 3');
+const lod = lodArg === undefined ? undefined : (Number(lodArg) as 0 | 1 | 2 | 3);
+const triangles = number('--triangles'), atlas = number('--atlas'), tolerance = number('--tolerance');
+const bones = flag('--few-bones') ? 'few' : flag('--all-bones') ? 'all' : undefined;
+const game: GameOptions | null = flag('--game') || lod !== undefined || triangles || atlas || tolerance || bones ? { lod, triangles, atlas, tolerance, bones } : null;
+const how: ExportOptions = { merge: flag('--merge'), quantize: flag('--quantize'), faceResolution: number('--face'), faceNormalMap: !flag('--no-face-normal'), inkIds: !flag('--no-ink-ids') };
 const clipsOnly = flag('--clips-only');
 
 async function write(config: FlexoidConfig, out: string): Promise<void> {
@@ -80,7 +87,7 @@ async function write(config: FlexoidConfig, out: string): Promise<void> {
 
 if (!args.length) {
   console.log(`Usage: npm run export -- <preset | config.json | --all | --random [seed]> [out.glb] [--groups A,B] [--clips X,Y | none]
-  [--game] [--triangles N] [--atlas N] [--few-bones] [--merge] [--quantize] [--face N] [--no-face-normal] [--clips-only]\nPresets: ${Object.keys(PRESETS).join(', ')}`);
+  [--game] [--lod 0-3] [--triangles N] [--tolerance M] [--atlas N] [--few-bones | --all-bones] [--merge] [--quantize] [--face N] [--no-face-normal] [--no-ink-ids] [--clips-only]\nPresets: ${Object.keys(PRESETS).join(', ')}`);
   process.exit(1);
 }
 if (args[0] === '--all') {
