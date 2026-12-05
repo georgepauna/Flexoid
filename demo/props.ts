@@ -91,3 +91,57 @@ export function furniture(seat: SeatInfo, c: ClipContacts): THREE.Group {
   }
   return g;
 }
+
+/**
+ * What a game puts round its people, to look at the ink pass with: a blob shadow, a decal on the ground, a beam and a
+ * pane of glass (all see-through), a label, sparks and a wire (not meshes at all), a leaf card cut out by its texture,
+ * and a crate, a wall and three instanced posts, which are solid. Nothing here is marked: it shows what the pass does by itself.
+ */
+export function clutter(): THREE.Group {
+  const flat = (geo: THREE.BufferGeometry, m: THREE.Material, y: number, x = 0, z = 0) => {
+    const o = new THREE.Mesh(geo, m);
+    o.rotation.x = -Math.PI / 2;
+    o.position.set(x, y, z);
+    return o;
+  };
+  const blob = flat(new THREE.CircleGeometry(0.42, 32), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.35, depthWrite: false }), 0.004);
+  const decal = flat(new THREE.RingGeometry(0.5, 0.62, 40), new THREE.MeshBasicMaterial({ color: '#d8b520', transparent: true, opacity: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 0.003, 0.25, 0.35);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.6, 12).rotateZ(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#59e0ff', transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+  beam.position.set(0, 1.15, 0.32);
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.8), new THREE.MeshStandardMaterial({ color: '#9fd0e8', transparent: true, opacity: 0.3, roughness: 0.1, side: THREE.DoubleSide }));
+  pane.position.set(-0.42, 0.75, 0.38);
+  // a leaf: a card whose shape is in its texture
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 128;
+  const g = cv.getContext('2d')!;
+  g.fillStyle = '#3f8f3a';
+  for (const [x, y, r] of [[64, 44, 34], [38, 76, 26], [90, 80, 28], [64, 100, 18]]) {
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  }
+  const leafTex = new THREE.CanvasTexture(cv);
+  leafTex.colorSpace = THREE.SRGBColorSpace;
+  const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.7), new THREE.MeshStandardMaterial({ map: leafTex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1 }));
+  leaf.position.set(0.5, 0.62, 0.36);
+  const label = new THREE.Sprite(new THREE.SpriteMaterial({ color: '#ffe9a8' }));
+  label.scale.set(0.36, 0.1, 1);
+  label.position.set(0, 2.02, 0);
+  const pts: number[] = [];
+  for (let i = 0; i < 40; i++) pts.push(0.5 * Math.cos(i * 2.4) * (0.3 + (i % 7) / 9), 0.9 + (i % 11) / 12, 0.3 + 0.2 * Math.sin(i * 1.7));
+  const sparks = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)), new THREE.PointsMaterial({ color: '#ffb347', size: 0.03 }));
+  const wire = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.8, 1.7, 0.3), new THREE.Vector3(0, 1.45, 0.34), new THREE.Vector3(0.8, 1.7, 0.3)]), new THREE.LineBasicMaterial({ color: '#222' }));
+  const crate = box(WOOD, 0.34, 0.34, 0.34, -0.62, 0.17, -0.1);
+  const wall = box(mat('#7c8794'), 1.9, 1.3, 0.08, 0, 0.65, -0.55);
+  // three posts drawn as one instanced mesh
+  const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.05, 0.5, 10), mat('#b5493a'), 3);
+  for (let i = 0; i < 3; i++) posts.setMatrixAt(i, new THREE.Matrix4().makeTranslation(0.55 + 0.18 * i, 0.25, -0.2 + 0.12 * i));
+  blob.name = 'blob';
+  decal.name = 'decal';
+  beam.name = 'beam';
+  pane.name = 'pane';
+  leaf.name = 'leaf';
+  crate.name = 'crate';
+  wall.name = 'wall';
+  return group(blob, decal, beam, pane, leaf, label, sparks, wire, crate, wall, posts);
+}

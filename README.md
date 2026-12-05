@@ -352,7 +352,34 @@ ink.setSize(width, height);          // again on resize
 ink.render(scene, camera);
 ```
 
-It draws a heavy line round every figure, finer lines where two materials meet or one surface passes in front of another, and lines into hollows (between muscles, in folds). Set `userData.noInk = true` on floors and backdrops. The lines are not part of the exported GLB: in another engine, use its own outline or toon post-process — the textures and shapes carry the rest of the style.
+It draws a heavy line round every figure, finer lines where two materials meet or one surface passes in front of another, and lines into hollows (between muscles, in folds).
+
+In a game it draws the whole scene, not one figure on a floor, so it tells people and things from effects by itself:
+
+| In the scene | Lines |
+| --- | --- |
+| a solid mesh: a figure, a crate, a wall | yes |
+| a mesh drawn see-through, which is one whose material is `transparent` or has `depthWrite` off: a blob shadow, a decal on the ground, a beam, a glow, a pane of glass | none, and it hides none: the lines of what is behind show through it |
+| a sprite, points, a line: labels, particles, wires | none |
+| a skinned mesh, see-through or not: the lens of a figure's goggles, a visor | yes |
+| a mesh cut out by its texture (`alphaTest` and a `map`): leaves, a fence | along the cut, not round the card |
+
+Shadows that lights cast are never outlined: the lines come from shapes, not from the picture. The rest is said in `userData`:
+
+| `userData` | Does |
+| --- | --- |
+| `noInk = true` | No lines on this object or on anything under it. A solid mesh still hides the lines of what is behind it. For the floor, the terrain, the sky and the buildings, if only the people are to be inked: set it once on the level's root. |
+| `noInk = false` | Lines after all: on a see-through mesh that should have them (a glass bottle), or on one thing inside a `noInk` level. |
+| `ink = 'name'` | Meshes with the same name are one surface, with no line where they meet (a Flexoid's skin and head). On a see-through mesh it also asks for lines. |
+| `inkValleys = false` | No lines in the hollows of this mesh: a Flexoid's face has them painted on. |
+
+`inkRoles(scene)` gives what the pass will make of every object without drawing anything, `'ink'`, `'mask'` (no lines, but hides them) or `'skip'`, for the day a line turns up where none was wanted.
+
+- The heavy outline goes where something inked meets something that is not: a `noInk` floor, the empty background. In a world that is inked all over, sky and ground included, figures get the fine line only; mark the scenery `noInk` to set the people off.
+- The scene is drawn twice, once for the picture and once for the lines, and the result goes to the canvas with the renderer's tone mapping applied: `InkRenderer` takes the place of `renderer.render`, and is not a pass in a post-processing chain.
+- Lines keep their width in pixels however far away a figure is.
+
+The lines are not part of the exported GLB: in another engine, use its own outline or toon post-process — the textures and shapes carry the rest of the style.
 
 ### Config
 

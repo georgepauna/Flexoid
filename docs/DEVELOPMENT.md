@@ -66,6 +66,7 @@ The spec:
 | `hold` | test props in the hands, by name from `demo/props.ts`: `{ "R": "hammer", "L": "bow" }`; `"fingers": false` leaves the hands to the clip | – |
 | `glb` | `true` shows the character the way a game gets it: exported to GLB, loaded back with `GLTFLoader` and played with a plain mixer | – |
 | `over`, `overTime` | a gesture laid over `anim` (its arms and head, as `CLIP_INFO` says), and the seconds into it; with `glb`, through `Gestures` on the loaded file's own mixer | – |
+| `clutter` | `true` puts what a game puts round its people into the cell (`clutter` in `demo/props.ts`: a blob shadow, a decal, a beam, glass, a leaf card, a label, sparks, a wire, a crate, a wall, instanced posts) to see what the ink pass makes of it; `"marked"` is the same with the wall under `noInk` | – |
 | `seat` | `true` with a clip that sits: draws a plain chair, wheel, mount and foot pads from the clip's contacts (`furniture` in `demo/props.ts`), from the file's own extras when `glb` is set | – |
 | `face` | the face shapes, each 0 to 1: `{ "mouth": 1, "eyes": 0.5 }` (with `glb`, written into the file and driven by `Expression` on the loaded scene) | – |
 
@@ -125,6 +126,7 @@ node scripts/dev/workshop-shot.cjs /tmp/workshop.png 1380 900 dark
 | Group | Checks |
 |---|---|
 | `look` | painted shading is baked into vertex colours; face painting coarse then fine; gear sits outside what is under it; mending patches; clothes share the shoulder weights with the arm |
+| `ink in a game scene` | what the ink pass makes of an object by its material and kind, and of what `userData` says; every mesh of a figure is inked, its glass too, and in a file the lens is still on a skinned node; `noInk` on a group covers what is in it and hidden things are not listed |
 | `catalogue` | every slot has parts; **`every <slot> builds a valid mesh on every body`** (all parts of the slot on four bodies – default, every slider at its minimum, every slider at its maximum, and a big-headed short one: finite positions and normals, no degenerate triangles, valid weights); low and high detail |
 | `condition` | pristine → torn fades colour, opens cloth and shows skin; per-piece condition; armour and skirts keep what they must; **`every <slot> builds worn out`** |
 | `configuration` | presets round-trip through JSON (one test per world); every preset is filed under one world; themed random characters only use their theme; presets only name parts that exist; random characters are repeatable |

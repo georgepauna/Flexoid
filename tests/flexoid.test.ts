@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { AnimationMixer, BufferGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
+import { AnimationMixer, BufferGeometry, DirectionalLight, Group, Line, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Points, Quaternion, Scene, SkinnedMesh, Sprite, Vector3 } from 'three';
 import '../src/node';
-import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, findClashes, fingerBones, Flexoid, FlexoidConfig, FRAMES, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, listParts, lowerBody, marksPassed, PartDef, personBody, PRESET_GROUPS, PRESETS, randomConfig, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, upperBody, validateConfig, WALKS } from '../src';
+import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, findClashes, fingerBones, Flexoid, FlexoidConfig, FRAMES, gestureBones, Gestures, getPart, inkRole, inkRoles, GRIP_NAMES, HandGrip, listParts, lowerBody, marksPassed, PartDef, personBody, PRESET_GROUPS, PRESETS, randomConfig, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, upperBody, validateConfig, WALKS } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -121,6 +121,102 @@ describe('look', () => {
     }
     expect(shared).toBeGreaterThan(20);
     f.dispose();
+  });
+});
+
+describe('ink in a game scene', () => {
+  const geo = new BufferGeometry();
+  const solid = () => new Mesh(geo, new MeshStandardMaterial());
+  const sheer = (opts: ConstructorParameters<typeof MeshBasicMaterial>[0] = { transparent: true, opacity: 0.4 }) => new Mesh(geo, new MeshBasicMaterial(opts));
+
+  it('inks what is solid, and leaves out what is see-through or no mesh at all', () => {
+    expect(inkRole(solid())).toBe('ink');
+    // blended, or drawn without writing depth: a blob shadow, glass, a beam, a decal
+    expect(inkRole(sheer())).toBe('skip');
+    expect(inkRole(sheer({ transparent: true }))).toBe('skip');
+    expect(inkRole(sheer({ depthWrite: false, polygonOffset: true }))).toBe('skip');
+    // a label, sparks, a wire
+    for (const o of [new Sprite(), new Points(geo), new Line(geo)]) expect(inkRole(o), o.type).toBe('skip');
+    // a mesh of several materials is see-through only if all of them are
+    expect(inkRole(new Mesh(geo, [new MeshStandardMaterial(), new MeshBasicMaterial({ transparent: true })]))).toBe('ink');
+    expect(inkRole(new Mesh(geo, [new MeshBasicMaterial({ depthWrite: false }), new MeshBasicMaterial({ transparent: true })]))).toBe('skip');
+    // cut out by its texture is still solid
+    expect(inkRole(new Mesh(geo, new MeshStandardMaterial({ alphaTest: 0.5 })))).toBe('ink');
+  });
+
+  it('does as an object says: no ink, ink after all, one surface with another', () => {
+    // a solid thing without ink still hides the lines behind it; a see-through one is simply not there
+    const floor = solid();
+    floor.userData.noInk = true;
+    expect(inkRole(floor)).toBe('mask');
+    const pane = sheer();
+    pane.userData.noInk = true;
+    expect(inkRole(pane)).toBe('skip');
+    // a see-through thing that asks for its lines gets them
+    const bottle = sheer();
+    bottle.userData.noInk = false;
+    expect(inkRole(bottle)).toBe('ink');
+    const visor = sheer();
+    visor.userData.ink = 'helmet';
+    expect(inkRole(visor)).toBe('ink');
+  });
+
+  it('keeps every part of a figure inked, glass and all, live and in a file', async () => {
+    let glass = 0;
+    for (const name of ['Mechanic', 'Wizard', 'Biker', 'Detective']) {
+      const f = new Flexoid(PRESETS[name], { faceResolution: 64 });
+      const scene = new Scene().add(f.object);
+      const roles = inkRoles(scene);
+      let meshes = 0;
+      f.object.traverse((o) => void (o instanceof SkinnedMesh && meshes++));
+      expect(roles.size, name).toBe(meshes);
+      for (const [o, role] of roles) {
+        expect(role, `${name} ${o.name}`).toBe('ink');
+        if (((o as Mesh).material as MeshStandardMaterial).transparent) glass++;
+      }
+      if (name === 'Mechanic') {
+        // in a file the lens is a blended material on a node with a skin: a loader makes a skinned mesh of it, which is what keeps it inked
+        const glb = await exportGLB(f, { animations: 'none' });
+        const json = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, new DataView(glb).getUint32(12, true))));
+        const blended = new Set<number>(json.materials.flatMap((m: { alphaMode?: string }, i: number) => (m.alphaMode === 'BLEND' ? [i] : [])));
+        const lenses = json.nodes.filter((n: { mesh?: number }) => n.mesh !== undefined && json.meshes[n.mesh].primitives.some((p: { material: number }) => blended.has(p.material)));
+        expect(lenses.length).toBeGreaterThan(0);
+        for (const n of lenses) expect(n.skin, n.name).toBeDefined();
+      }
+      f.dispose();
+    }
+    expect(glass, 'a lens among them').toBeGreaterThan(0);
+  });
+
+  it('reads a whole scene: no ink on a group covers what is in it, and what is hidden is not there', () => {
+    const scene = new Scene();
+    const level = new Group();
+    level.userData.noInk = true;
+    const wall = solid();
+    const window = sheer();
+    const sign = solid();
+    sign.userData.noInk = false;
+    const room = new Group().add(wall, window, sign);
+    level.add(room);
+    const crate = solid();
+    const beam = sheer({ transparent: true, depthWrite: false });
+    const gone = solid();
+    gone.visible = false;
+    const inside = solid();
+    gone.add(inside);
+    const label = new Sprite();
+    crate.add(label);
+    scene.add(level, crate, beam, gone, new DirectionalLight());
+    const roles = inkRoles(scene);
+    expect(roles.get(wall)).toBe('mask');
+    expect(roles.get(window)).toBe('skip');
+    expect(roles.get(sign)).toBe('ink');
+    expect(roles.get(crate)).toBe('ink');
+    expect(roles.get(beam)).toBe('skip');
+    expect(roles.get(label)).toBe('skip');
+    // only what is drawn is listed
+    expect(roles.size).toBe(6);
+    expect(roles.has(gone) || roles.has(inside)).toBe(false);
   });
 });
 

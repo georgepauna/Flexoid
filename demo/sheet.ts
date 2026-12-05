@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CLIP_INFO, Condition, exportGLB, Expression, Flexoid, FlexoidConfig, ClipName, Gestures, HandGrip, PRESETS, InkRenderer, recolor } from '../src';
-import { furniture, PROPS } from './props';
+import { clutter, furniture, PROPS } from './props';
 
 interface Cell {
   config?: FlexoidConfig | string;
@@ -30,6 +30,8 @@ interface Cell {
   seat?: boolean;
   /** The face shapes, each 0..1. */
   face?: { mouth?: number; eyes?: number };
+  /** What a game puts round its people (props.ts), to see what the ink pass makes of it; 'marked' is the same with the wall marked `noInk`. */
+  clutter?: boolean | 'marked';
 }
 interface Spec {
   cols: number;
@@ -114,6 +116,11 @@ for (const [i, cell] of spec.cells.entries()) {
     // from the file's own numbers when it is shown as a game gets it
     const contacts = cell.glb ? (window as any).__gltf.animations[0].userData.contacts : f.contacts(cell.anim)!;
     scene.add(furniture(CLIP_INFO[cell.anim].seat!, contacts));
+  }
+  if (cell.clutter) {
+    const things = clutter();
+    if (cell.clutter === 'marked') things.getObjectByName('wall')!.userData.noInk = true;
+    scene.add(things);
   }
   if (cell.face) {
     const face = cell.glb ? new Expression((window as any).__gltf.scene) : f.expression;

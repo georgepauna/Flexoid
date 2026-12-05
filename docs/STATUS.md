@@ -17,10 +17,10 @@ A map of what exists, what is known to be weak, and what has not been built. Wri
 - **Somewhere to sit**: `CLIP_INFO[name].seat` on `Sit`, `Drive`, `Ride` and `SitGround` says what the clip sits on (a chair, the ground, a saddle; a wheel in the hands), and `f.contacts(name)` gives, for the body at hand, the top of the seat, how deep it may be and where the back is, the soles of both feet (pedal and stirrups), both grips, the wheel's middle and radius, the saddle's bounce and girth (`src/anim/contact.ts`). In the baked clip's `userData` and the file's extras.
 - **Gestures over a gait**: `f.gesture(name)` lays a clip's arms and head over whatever plays, fading in and out, a one-shot letting go by itself; `CLIP_INFO[name].gesture` marks 34 clips for it with the part each gives (the right arm, both, the head alone). `Gestures` does the same on any mixer for a loaded file, `upperBody` / `lowerBody` split a clip for engines that mask by clip (`src/anim/layer.ts`).
 - **A face that moves**: two morph targets laid over the head on first use of `f.expression` (or `exportGLB(f, { face: true })`), `mouthOpen` and `blink`; beards, chin straps and cloth masks ride the jaw; `Expression` talks, blinks and takes values by hand, on a Flexoid or on a loaded file (`src/expression.ts`). Built without them, a character is byte for byte what it was.
-- **Look**: inked textures per material at four wear levels, painted shading and contact shadows in vertex colours, `InkRenderer` outlines.
+- **Look**: inked textures per material at four wear levels, painted shading and contact shadows in vertex colours, `InkRenderer` outlines. Over a whole game scene the outlines leave out what is see-through (blob shadows, decals, beams, glass) and what is no mesh (sprites, particles, lines) by themselves, follow the cut of an `alphaTest` card, and take `userData.noInk` on a level's root for everything in it (`inkRole`, `inkRoles`).
 - **Export**: GLB/glTF with skeleton, grip points, skins, materials, textures and chosen clips, each clip with its `CLIP_INFO` entry as extras, and the face shapes on request; works in Node.
 - **Workshop**: the customizer in `demo/`.
-- **Tests**: 119, all passing at the last full run.
+- **Tests**: 123, all passing at the last full run.
 
 ## Known weak spots
 
@@ -87,6 +87,16 @@ None of these break a build; they are things a close look will find.
 - Only the `beard`, `hat` and `mask` slots ride. A high collar, a scarf or a hood on a top is passed by the chin as it is by a nod of the head.
 - A game that merges meshes or bakes an atlas must carry the two targets over to the merged head (and `mouthOpen` to whatever rode the jaw).
 
+### Ink in a game scene
+
+- See-through is all or nothing, told by the material (`transparent`, or `depthWrite` off): a window in a solid wall mesh is solid, and a see-through mesh that asks for lines (`noInk = false`) hides the lines behind it like a solid one.
+- A figure's own lines are drawn over a beam or a pane that passes in front of it, at full strength.
+- A cut-out follows the alpha of `map` only, through the texture's own transform: not `alphaMap`, not a second set of UVs, and a mesh of several materials takes its cut from the first.
+- At most 126 surfaces are told apart in a frame. Past that two meshes can share a number, and lose the line where they touch (a step in depth or a crease between them is still drawn).
+- The pass switches the materials of what it leaves out to invisible while it draws and back again; a material read by something else in that moment (a render from `onBeforeRender`: a mirror, water) sees it switched off.
+- Instanced meshes were looked at; batched meshes and custom shaders that move vertices were not: the pass draws a mesh by its own geometry, bones, morphs and instance matrices.
+- The line is as wide in pixels at any distance, so a far crowd is heavier in ink than a near one.
+
 ### Wear
 
 - Only tops, bottoms and capes tear.
@@ -135,4 +145,5 @@ Ideas that came up and were left, roughly by how much they would add:
 - Which clips are gestures over a gait is data too (`GESTURES`), and each was looked at over `Walk` and `Run` before it went in.
 - A clip moves no bone for a held thing: what a tool needs is a grip track (`p.grip`), so every clip stays what it was with empty hands.
 - What a game may want at run time but a still character does not need (the face shapes) is laid on when asked for, never by default: a config builds the same meshes it always did.
+- In the ink pass a skinned mesh is a figure's and is always inked, whatever its material: a rule about scenery must not change how a character baked into a file long ago is drawn.
 - The README's parts table and counts follow the code.

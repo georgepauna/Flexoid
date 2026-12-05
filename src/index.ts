@@ -40,5 +40,5 @@ export type { EverydayPreset } from './parts/everyday';
 export { randomConfig, randomPerson, recolor, rng } from './random';
 export type { RandomOptions } from './random';
 export { LAYER, band, skirt, near } from './parts/util';
-export { InkRenderer } from './ink';
-export type { InkOptions } from './ink';
+export { InkRenderer, inkRole, inkRoles } from './ink';
+export type { InkOptions, InkRole } from './ink';
