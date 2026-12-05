@@ -13,6 +13,7 @@ const LOOK: Record<MatKind, { roughness: number; metalness: number }> = {
   leather: { roughness: 0.7, metalness: 0 },
   rubber: { roughness: 0.85, metalness: 0 },
   metal: { roughness: 0.5, metalness: 0.55 },
+  mail: { roughness: 0.58, metalness: 0.45 },
   skin: { roughness: 0.8, metalness: 0 },
   hair: { roughness: 0.7, metalness: 0 },
   fur: { roughness: 1, metalness: 0 },
@@ -38,7 +39,7 @@ export function weathered(color: string, kind: MatKind, level: number): Color {
   if (!l || kind === 'skin' || kind === 'hair' || kind === 'eye') return c;
   const luma = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
   _grey.setRGB(luma, luma, luma);
-  if (kind === 'metal') return c.lerp(_grey, [0, 0.1, 0.2, 0.3][l]).lerp(RUST, [0, 0.1, 0.24, 0.38][l]).multiplyScalar([1, 0.93, 0.84, 0.75][l]);
+  if (kind === 'metal' || kind === 'mail') return c.lerp(_grey, [0, 0.1, 0.2, 0.3][l]).lerp(RUST, [0, 0.1, 0.24, 0.38][l]).multiplyScalar([1, 0.93, 0.84, 0.75][l]);
   if (kind === 'glow') return c.lerp(_grey, [0, 0.05, 0.15, 0.3][l]).multiplyScalar([1, 0.9, 0.7, 0.45][l]);
   const k = kind === 'leather' || kind === 'rubber' || kind === 'plastic' || kind === 'glass' ? 0.65 : 1;
   return c.lerp(_grey, k * [0, 0.14, 0.28, 0.4][l]).lerp(DUST, k * [0, 0.07, 0.16, 0.25][l]).multiplyScalar([1, 0.97, 0.92, 0.86][l]);

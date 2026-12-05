@@ -32,7 +32,7 @@ export const SLOT_LABELS: Record<SlotId, string> = {
 };
 
 /** How a colour channel is shaded. */
-export type MatKind = 'cloth' | 'denim' | 'knit' | 'felt' | 'straw' | 'leather' | 'rubber' | 'metal' | 'skin' | 'hair' | 'fur' | 'glass' | 'plastic' | 'eye' | 'glow';
+export type MatKind = 'cloth' | 'denim' | 'knit' | 'felt' | 'straw' | 'leather' | 'rubber' | 'metal' | 'mail' | 'skin' | 'hair' | 'fur' | 'glass' | 'plastic' | 'eye' | 'glow';
 
 export interface ChannelDef {
   label: string;

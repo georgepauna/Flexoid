@@ -240,6 +240,23 @@ const PATTERNS: Partial<Record<MatKind, Pattern>> = {
       grey(o, 0.86 - 0.24 * grime + wash(u, v, 4, 0.12));
     },
   },
+  mail: {
+    repeat: 3,
+    ink: { n: 3, per: [3, 5], len: [30, 90], width: 1.2, angle: UP + 0.4, spread: 0.5, gap: 7 },
+    dark: 0.7,
+    base(u, v, o) {
+      // rows of rings, each row half a ring along from the last: drawn as dark C-shapes with a lit top
+      const n = 18;
+      const row = Math.floor(v * n);
+      const x = fr(u * n + (row % 2) * 0.5) - 0.5;
+      const y = fr(v * n) - 0.5;
+      const d = Math.hypot(x, y * 1.15);
+      const ring = 1 - ss(0.06, 0.13, Math.abs(d - 0.34));
+      const lit = ring * ss(0.0, 0.3, -y) * 0.5;
+      const hole = 1 - ss(0.12, 0.24, d);
+      grey(o, 0.8 - 0.42 * ring * (1 - lit) - 0.2 * hole + 0.16 * lit + wash(u, v, 61, 0.12));
+    },
+  },
   skin: {
     repeat: 2,
     ink: { n: 3, per: [3, 5], len: [14, 34], width: 1.0, angle: 0.9, spread: 0.5, gap: 5 },
@@ -367,7 +384,8 @@ export function getTextures(kind: MatKind, wear = 0): TextureSet | null {
   const seed = kind.length * 131 + kind.charCodeAt(0) * 17 + kind.charCodeAt(kind.length - 1);
   const ink = p.ink ? strokes(seed, p.ink) : null;
   const worn = p.wear ? strokes(seed + 500, p.wear) : null;
-  const hard = kind === 'metal' || kind === 'plastic' || kind === 'rubber';
+  const iron = kind === 'metal' || kind === 'mail';
+  const hard = iron || kind === 'plastic' || kind === 'rubber';
   // use: light scuffs everywhere, long scratches on hard things, loose dark threads on cloth
   const scuff = level ? strokes(seed + 700, hard ? { n: 9 * level, per: [1, 3], len: [20, 130], width: 1.0, angle: 0.3, spread: 1.6, gap: 4 } : { n: 4 * level + 2, per: [1, 3], len: [12, 46], width: 1.6, angle: UP, spread: 1.2, gap: 5 }) : null;
   const fray = level > 1 ? strokes(seed + 800, hard ? { n: 5 * level, per: [1, 2], len: [8, 30], width: 1.4, angle: 0.9, spread: 1.6, gap: 4 } : { n: 7 * (level - 1), per: [2, 4], len: [8, 24], width: 1.0, angle: 0, spread: 1.6, gap: 4, bow: 0.2 }) : null;
@@ -387,8 +405,8 @@ export function getTextures(kind: MatKind, wear = 0): TextureSet | null {
         // stains with an edge: brown on cloth, rust on metal
         const st = ss(0.64 - 0.05 * level, 0.69 - 0.05 * level, fbm(u, v, 3, 3, seed + 900));
         const sp = level > 1 ? ss(0.7, 0.73, fbm(u, v, 9, 2, seed + 901)) : 0;
-        const a = Math.min(1, st + 0.7 * sp) * (kind === 'metal' ? 0.16 + 0.1 * level : 0.07 + 0.045 * level);
-        if (kind === 'metal') {
+        const a = Math.min(1, st + 0.7 * sp) * (iron ? 0.16 + 0.1 * level : 0.07 + 0.045 * level);
+        if (iron) {
           sr = 1 - 0.55 * a;
           sg = 1 - 1.05 * a;
           sb = 1 - 1.4 * a;
