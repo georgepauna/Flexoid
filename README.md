@@ -23,31 +23,42 @@ hero.update(deltaSeconds);
 
 - **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, with 21 sliders for build, proportions and face on top. Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. Arms, legs and bare feet grow out of the body as one continuous skin: each limb starts exactly where it comes out of the torso and its edge is held by the torso's bones, so shoulders, hips and ankles stay closed and smooth in every pose.
 - **Skeleton** – 56 bones with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes.
-- **Parts** – 16 slots, each a swappable piece of geometry with its own colour channels:
+- **Parts** – 19 slots and 259 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers four kinds of world: historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
 
-  | Slot | Parts |
-  |---|---|
-  | `hair` | buzz, short, quiff, spiky, bob, long, ponytail, bun, mohawk, afro, pigtails |
-  | `beard` | moustache, goatee, full, long, chops |
-  | `hat` | cap, beanie, beret, tophat, cowboy, wizard, straw, crown, knight, viking, headband, party, catears, goggles (pushed up on the forehead) |
-  | `glasses` | round, square, aviator, shades, visor, monocle, goggles, eyepatch |
-  | `top` | tee, longsleeve, tank, crop, hoodie, jacket, vest, coat, plate, robe, tunic, dress |
-  | `bottom` | briefs, shorts, jeans, cargo, skirt, longskirt, plate |
-  | `boots` | sneakers, ankle, tall, combat, cowboy, sandals, plate, fur, elf |
-  | `gloves` | short, long, gauntlets, fingerless, mittens, boxing, bracers |
-  | `cape` | classic, capelet, tattered, royal, hooded |
-  | `neck` | scarf, tie, bowtie, necklace, bandana, choker |
-  | `back` | backpack, quiver, wings, sword, shield |
-  | `belt` | utility (buckle and four pouches), gunbelt (slung belt, cartridges, thigh holster with a pistol), wrap (torn hip cloth), heavy (studs and an oversized buckle) |
-  | `harness` | bandolier (shells across the chest), straps (harness with a ring, pouch and knife), guard (one spiked shoulder plate on a strap) |
-  | `arms` | wraps, bracer (bracer on one arm, bands on the other), spiked (cuffs), pads (elbow pads), rig (one armoured arm, the other wrapped) |
-  | `legs` | kneepads, shinguards, thighrig (drop-leg pouch), wraps, scavenger (nothing matches) |
-  | `wear` | patched (patches sewn on with thread that does not match), stitched (rips stitched shut), taped (tape wound round a thigh, a shin, an arm), battered (some of each) |
+  | Slot | Core | Historic & fantasy | Present day | Sci-fi |
+  |---|---|---|---|---|
+  | `hair` | buzz, short, quiff, spiky, bob, long, ponytail, bun, mohawk, afro, pigtails | – | – | – |
+  | `beard` | moustache, goatee, full, long, chops | – | – | – |
+  | `hat` | cap, beanie, beret, tophat, cowboy, wizard, straw, crown, knight, viking, headband, party, catears, goggles | tricorn, turban, coif, kettle, circlet, feathered | hardhat, combat, fedora, ushanka, bucket, headphones, bandana, motorcycle | spacehelmet, cyberhelm, pilot, commset |
+  | `glasses` | round, square, aviator, shades, visor, monocle, goggles, eyepatch | – | safety | cybervisor, hud, optics |
+  | `mask` | – | plague, veil, domino | surgical, bandit, respirator, gasmask, balaclava, hockey | rebreather, facevisor, cybermask |
+  | `top` | tee, longsleeve, tank, crop, hoodie, jacket, vest, coat, plate, robe, tunic, dress | gambeson, doublet, hauberk, peasant, kimono | shirt, suit, parka, bomber, labcoat, flannel, hivis | spacesuit, bodysuit, exo, cyberjacket, flightsuit |
+  | `bottom` | briefs, shorts, jeans, cargo, skirt, longskirt, plate | breeches, hose, kilt, loincloth | slacks, joggers, overalls | eva, skinsuit, exolegs, techpants |
+  | `boots` | sneakers, ankle, tall, combat, cowboy, sandals, plate, fur, elf | buckled, wrapped | oxfords, workboots, hightops, wellies, heels | magboots, sabatons, runner |
+  | `gloves` | short, long, gauntlets, fingerless, mittens, boxing, bracers | – | work, tactical, latex | cyberhand, eva, datagloves |
+  | `cape` | classic, capelet, tattered, royal, hooded | furcloak | – | – |
+  | `neck` | choker, scarf, tie, bowtie, necklace, bandana | amulet, jabot, gorget, torc | dogtags, lanyard, shemagh | techcollar, hoses |
+  | `shoulders` | – | pauldrons, mantle, epaulettes | pads, tire | powerpads, launcher, cowl |
+  | `back` | backpack, quiver, wings, sword, shield | bedroll, bow, staff, lute, axe | rifle, messenger, skateboard, duffel, guitar | jetpack, tanks, powerpack, antenna, carbine |
+  | `belt` | utility, gunbelt, wrap, heavy | sash, swordbelt | toolbelt, dress | techbelt |
+  | `hip` | – | scabbard, dagger, pouches, potions, lantern, horn | holster, radio, canteen, tools, flashlight, fannypack, keys | blaster, cells, datapad, grenades |
+  | `harness` | bandolier, straps, guard | baldric | platecarrier, suspenders | core, exoframe |
+  | `arms` | wraps, bracer, spiked, pads, rig | vambraces | watch, smartband, elbowpads | wristcomp, exoarms, shieldgen |
+  | `legs` | kneepads, shinguards, thighrig, wraps, scavenger | greaves | kneebraces | exostruts, thrusters |
+  | `wear` | patched, stitched, taped, battered | – | – | – |
 
-  The last five go on over the clothes. Gear (`belt`, `harness`, `arms`, `legs`) is strapped on, deliberately lopsided; `wear` is the mending a hard life leaves behind. Both measure what is worn under them, so any piece goes with any outfit. Where there is no cloth the same mends go on the skin: a plaster, a stitched cut, a bandage. Nothing is put on plate, or where gear already has the place.
+  `mask` goes on the face, `shoulders` over the top, `hip` hangs from the belt (or brings a strap of its own). Gear (`belt`, `harness`, `arms`, `legs`, `shoulders`, `hip`) is strapped on over the clothes and measures what is worn under it, so any piece goes with any outfit; `wear` is the mending a hard life leaves behind (patches, stitches, tape), and where there is no cloth the same mends go on the skin.
+
+  Every part carries the **themes** it belongs in (`historic`, `modern`, `scifi`, `wasteland`; a tee is at home in two, hair in all of them). `listParts(slot, theme)` narrows the catalogue to one world and `randomConfig(seed, { theme })` dresses a random character from it.
 
 - **Look** – inked and hand-painted, after the comic-book games: flat colour brushed on in visible washes, black pen hatching, and shading that is painted rather than lit. Every mesh carries baked vertex colours (`COLOR_0` in the export): creases, the undersides of forms and the contact shadows between pieces (under the chin, inside a collar, beneath a belt or a pauldron) are darkened and cooled, so the figure keeps its drawn look under flat lighting in any engine. One small tiling texture per material kind (cloth, denim, knit, leather, metal, skin, hair …) is generated in code and shared between parts. The face has its own painted texture with brush-pen lines: heavy lashes, solid brows, the nose and its wing, lips, optional beard shadow, and as much cheekbone, frown and furrow as `face.lines` asks for. Colours stay plain material colours, so recolouring is instant. Light it flat: a bright environment and a weak key light suit it better than a strong sun. `InkRenderer` adds the outlines on screen (see below).
-- **Presets** – 20 ready-made characters in `PRESETS`: six wasteland regulars built from the gear (`Outlaw`, `Scrapper`, `Bruiser`, `Gunslinger`, `Mechanic`, `Nomad`), then `Street`, `Biker`, `Detective`, `Athlete`, `Hiker`, `Boxer`, `Cowboy`, `Adventurer`, `Wizard`, `Knight`, `Royal`, `Viking`, `Ranger` and `Orc`. `randomConfig(seed)` makes more.
+- **Presets** – 45 ready-made characters in `PRESETS`, listed by world in `PRESET_GROUPS`:
+  - wasteland: `Outlaw`, `Scrapper`, `Bruiser`, `Gunslinger`, `Mechanic`, `Nomad`
+  - present day: `Street`, `Biker`, `Detective`, `Athlete`, `Hiker`, `Boxer`, `Cowboy`, `Office Worker`, `Agent`, `Builder`, `Operator`, `Scientist`, `Survivor`, `Farmhand`, `Courier`, `Marauder`, `Rider`
+  - historic and fantasy: `Adventurer`, `Wizard`, `Knight`, `Royal`, `Viking`, `Ranger`, `Orc`, `Woodsman`, `Footman`, `Duelist`, `Reaver`, `PlagueDoctor`, `Caravaneer`
+  - sci-fi: `Astronaut`, `Trooper`, `Netrunner`, `Pilot`, `Cyborg`, `Salvager`
+
+  `randomConfig(seed)` makes more.
 - **Animations** – 117 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, tool work, melee from guard to knockdown and back up, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Capes swing with the motion; fingers relax, point and make fists.
 - **Export** – `.glb` with meshes, skeleton, textures, tangents and the animation clips you pick (all of them by default).
 
@@ -159,7 +170,7 @@ interface FlexoidConfig {
 }
 ```
 
-`BODY_PARAMS` lists every slider with its range; `listParts(slot)` lists the catalogue with each part's channels.
+`BODY_PARAMS` lists every slider with its range; `listParts(slot)` lists the catalogue with each part's channels and themes, and `listParts(slot, 'scifi')` only the parts that belong in one kind of world (`THEMES`, `THEME_LABELS`).
 
 ### Wear: pristine to torn
 
@@ -218,7 +229,7 @@ import { Flexoid, exportGLB } from 'flexoid';
 const glb = await exportGLB(new Flexoid({ parts: { top: 'hoodie' } }));
 ```
 
-The file contains the T-pose mesh, the skeleton, the clips as named animations, and the textures. A fully geared character is around 6 MB of mesh and textures (85k triangles at the default detail; `detail: 0.6` roughly halves that); all 117 clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
+The file contains the T-pose mesh, the skeleton, the clips as named animations, and the textures. A fully geared character is 4–7 MB of mesh and textures (60k–120k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all 117 clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
 
 ## Make your own parts
 
@@ -243,14 +254,14 @@ registerPart({
 
 Cloth drawn with `c.loft` over the body, with a `lipStart` / `lipEnd` on its free edges, wears out by itself in the `top`, `bottom` and `cape` slots (pass `tear: true` to opt in elsewhere, `tear: false` or `c.whole()` to stay in one piece, `c.keepHem('torso')` when the hem is a seam something else hangs from). For touches of your own there are `c.condition` (0–3), `c.ragged`, `c.torn` and `c.rand(n)`, a number that is fixed per part: skip the cuffs when ragged, crack the lens when torn.
 
-Besides `loft` there are `sweep` (straps, cords, horns), `sheet`, `lathe`, `ball`, `box` and `cyl` for free-standing shapes, each taking a bone (or a weight function) to follow. `kind` picks the material look: `cloth`, `denim`, `knit`, `felt`, `straw`, `leather`, `rubber`, `metal`, `skin`, `hair`, `fur`, `glass`, `plastic`, `eye`, `glow`. Have a look at `src/parts/` for the built-in catalogue.
+Besides `loft` there are `sweep` (straps, cords, horns), `sheet`, `lathe`, `ball`, `box` and `cyl` for free-standing shapes, each taking a bone (or a weight function) to follow. `kind` picks the material look: `cloth`, `denim`, `knit`, `felt`, `straw`, `leather`, `rubber`, `metal`, `mail`, `skin`, `hair`, `fur`, `glass`, `plastic`, `eye`, `glow`. Give a part `themes: ['scifi']` to file it under a world (or register a whole file's worth with `const registerPart = themed('scifi')`), and `tags` so other parts can make room for it: `sleeves` / `thicksleeves` / `halfsleeves` on tops, `tall` on boots, `cuffed` on gloves, `bulky` / `trousers` / `short` on bottoms, `armor`, `skirted`, `open`. Have a look at `src/parts/` for the built-in catalogue; `historic.ts`, `modern.ts` and `scifi.ts` hold the themed sets.
 
 ## Project layout
 
 ```
 src/core      tubes, mesh builder, skeleton, body parameters, rig
 src/body      body, sculpted head, face and eye textures
-src/parts     the part catalogue (one file per slot family)
+src/parts     the part catalogue (one file per slot family, plus historic.ts, modern.ts, scifi.ts), wear and tear (tear.ts)
 src/anim      pose controls, leg and arm IK, the clips (clips.ts, story.ts, moves.ts, social.ts, combat.ts), cape solver
 src/          Flexoid class, materials, inked textures, ink renderer, export, presets, random
 demo/         the Flexoid Workshop customizer
