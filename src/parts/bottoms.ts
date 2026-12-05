@@ -325,6 +325,7 @@ registerPart({
     ink: INK,
   },
   build(c) {
+    c.whole();
     const leg = c.t.legL;
     const L = leg.length;
     const top = seat(c, 'under', LAYER.bottom);

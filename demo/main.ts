@@ -9,6 +9,8 @@ import {
   ClipName,
   CLIP_GROUPS,
   CLIP_INFO,
+  Condition,
+  CONDITIONS,
   DEFAULT_BODY,
   exportGLB,
   FACE_OPTIONS,
@@ -358,9 +360,9 @@ function start(resumed: Saved): void {
   const TABS: { id: string; label: string; build: () => Node[] }[] = [
     { id: 'body', label: 'Body', build: bodyTab },
     { id: 'head', label: 'Head', build: headTab },
-    { id: 'outfit', label: 'Outfit', build: () => (['top', 'bottom', 'boots', 'gloves'] as SlotId[]).map(slotCard) },
-    { id: 'extras', label: 'Extras', build: () => (['hat', 'glasses', 'cape', 'neck', 'back'] as SlotId[]).map(slotCard) },
-    { id: 'gear', label: 'Gear', build: () => (['belt', 'hip', 'harness', 'shoulders', 'arms', 'legs', 'mask', 'wear'] as SlotId[]).map(slotCard) },
+    { id: 'outfit', label: 'Outfit', build: () => [conditionCard(), ...(['top', 'bottom', 'boots', 'gloves'] as SlotId[]).map(slotCard)] },
+    { id: 'extras', label: 'Extras', build: () => (['hat', 'glasses', 'mask', 'cape', 'neck', 'back'] as SlotId[]).map(slotCard) },
+    { id: 'gear', label: 'Gear', build: () => (['belt', 'hip', 'harness', 'shoulders', 'arms', 'legs', 'wear'] as SlotId[]).map(slotCard) },
   ];
   if (!TABS.some((t) => t.id === tab)) tab = 'outfit';
   function paintTabs(): void {
@@ -410,11 +412,35 @@ function start(resumed: Saved): void {
     return p[k] ?? p.hair;
   }
 
+  const CONDITION_LABELS: Record<Condition, string> = { pristine: 'Pristine', worn: 'Worn', ragged: 'Ragged', torn: 'Torn' };
+  const CONDITION_NOTES: Record<Condition, string> = {
+    pristine: 'Fresh colours, clean cloth, whole hems.',
+    worn: 'Faded and scuffed, with the first stains.',
+    ragged: 'Dirty, frayed at the hems, trims coming off, a hole or two.',
+    torn: 'Falling apart: a sleeve gone, knees and elbows through, rust and mud.',
+  };
+  /** How used the whole outfit is; single pieces can differ (set on their own card). */
+  function conditionCard(): HTMLElement {
+    const now = flex.getCondition();
+    const set = (c: Condition) => {
+      flex.setCondition(c);
+      paintPanel();
+      changed();
+    };
+    return card(
+      'Condition',
+      CONDITION_LABELS[now],
+      el('div', { class: 'chips' }, ...CONDITIONS.map((c) => el('button', { class: 'chip', type: 'button', ariaPressed: String(now === c), onclick: () => set(c) }, CONDITION_LABELS[c]))),
+      el('p', { class: 'hint' }, CONDITION_NOTES[now] + ' Applies to everything worn; any piece can be set apart on its own card.'),
+    );
+  }
+
   function slotCard(slot: SlotId): HTMLElement {
     const sel = flex.getPart(slot);
     const def = sel ? getPart(slot, sel.id) : undefined;
     const choose = (id: string | null) => {
-      flex.setPart(slot, id);
+      const keep = flex.getPart(slot)?.condition;
+      flex.setPart(slot, id && keep ? { id, condition: keep } : id);
       paintPanel();
       changed();
     };
@@ -442,7 +468,7 @@ function start(resumed: Saved): void {
                 onclick: () => {
                   const colors = { ...flex.getPart(slot)!.colors };
                   delete colors[ch];
-                  flex.setPart(slot, { id: sel.id, colors });
+                  flex.setPart(slot, { id: sel.id, colors, condition: sel.condition });
                   paintPanel();
                   persist();
                 },
@@ -452,6 +478,26 @@ function start(resumed: Saved): void {
           : el('span', {});
         return el('div', { class: 'color-row' }, el('span', {}, cd.label), el('div', { class: 'swatches' }, input, reset));
       });
+      if (slot !== 'hair' && slot !== 'beard') {
+        const setOwn = (c: Condition | null) => {
+          flex.setCondition(c, slot);
+          paintPanel();
+          changed();
+        };
+        rows.push(
+          el(
+            'div',
+            { class: 'color-row' },
+            el('span', {}, 'Condition'),
+            el(
+              'div',
+              { class: 'chips mini' },
+              el('button', { class: 'chip', type: 'button', ariaPressed: String(!sel.condition), onclick: () => setOwn(null) }, 'As outfit'),
+              ...CONDITIONS.map((c) => el('button', { class: 'chip', type: 'button', ariaPressed: String(sel.condition === c), onclick: () => setOwn(c) }, CONDITION_LABELS[c])),
+            ),
+          ),
+        );
+      }
       kids.push(el('div', { class: 'colors' }, ...rows));
     }
     return card(SLOT_LABELS[slot], def?.label ?? 'None', ...kids);

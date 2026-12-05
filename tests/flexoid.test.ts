@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { SkinnedMesh } from 'three';
+import { MeshStandardMaterial, SkinnedMesh } from 'three';
 import '../src/node';
-import { bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, exportGLB, Flexoid, FlexoidConfig, listParts, PRESETS, randomConfig, SLOTS } from '../src';
+import { bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, CONDITIONS, exportGLB, Flexoid, FlexoidConfig, listParts, PRESETS, randomConfig, SLOTS } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -149,6 +149,79 @@ describe('catalogue', () => {
       f.dispose();
     }
   });
+});
+
+describe('condition', () => {
+  const tris = (f: Flexoid, name: string) => (f.object.getObjectByName(name) as SkinnedMesh).geometry.index!.count / 3;
+  const mat = (f: Flexoid, name: string) => (f.object.getObjectByName(name) as SkinnedMesh).material as MeshStandardMaterial;
+
+  it('goes from pristine to torn: colour fades, cloth opens, skin shows', () => {
+    const parts = { top: 'longsleeve', bottom: 'jeans', boots: 'ankle', cape: 'classic' };
+    const at = Object.fromEntries(CONDITIONS.map((condition) => [condition, new Flexoid({ parts, condition })]));
+    for (const c of CONDITIONS) check(at[c], c);
+    // each level has its own colour and its own drawing of the cloth
+    const seenColours = new Set(CONDITIONS.map((c) => mat(at[c], 'top_main').color.getHexString()));
+    const seenMaps = new Set(CONDITIONS.map((c) => mat(at[c], 'top_main').map!.uuid));
+    expect(seenColours.size).toBe(4);
+    expect(seenMaps.size).toBe(4);
+    // worn only looks used; ragged and torn uncover more and more of the body
+    expect(tris(at.worn, 'body_skin')).toBe(tris(at.pristine, 'body_skin'));
+    expect(tris(at.ragged, 'body_skin')).toBeGreaterThan(tris(at.pristine, 'body_skin'));
+    expect(tris(at.torn, 'body_skin')).toBeGreaterThan(tris(at.ragged, 'body_skin'));
+    // recolouring a worn piece keeps it worn
+    at.torn.setPartColor('top', 'main', '#ff0000');
+    expect(mat(at.torn, 'top_main').color.getHexString()).not.toBe('ff0000');
+    at.pristine.setPartColor('top', 'main', '#ff0000');
+    expect(mat(at.pristine, 'top_main').color.getHexString()).toBe('ff0000');
+    for (const c of CONDITIONS) at[c].dispose();
+  });
+
+  it('lets one piece differ from the rest, and remembers it', () => {
+    const f = new Flexoid({ parts: { top: 'tee', bottom: { id: 'jeans', condition: 'torn' } }, condition: 'worn' });
+    expect(f.getCondition()).toBe('worn');
+    expect(f.getCondition('top')).toBe('worn');
+    expect(f.getCondition('bottom')).toBe('torn');
+    const whole = new Flexoid({ parts: { top: 'tee', bottom: 'jeans' }, condition: 'worn' });
+    expect(tris(f, 'bottom_main')).not.toBe(tris(whole, 'bottom_main'));
+    expect(tris(f, 'top_main')).toBe(tris(whole, 'top_main'));
+    f.setCondition('pristine', 'top');
+    const json = JSON.parse(JSON.stringify(f.toJSON())) as FlexoidConfig;
+    expect(json.condition).toBe('worn');
+    expect(json.parts!.top).toEqual({ id: 'tee', condition: 'pristine' });
+    const again = new Flexoid(json);
+    expect(again.toJSON()).toEqual(f.toJSON());
+    expect(again.stats()).toEqual(f.stats());
+    f.setCondition(null, 'top');
+    expect(f.toJSON().parts!.top).toBe('tee');
+  });
+
+  it('armour stays in one piece, and a skirt keeps its waist', () => {
+    const plate = (condition: 'pristine' | 'torn') => new Flexoid({ parts: { top: 'plate', bottom: 'plate' }, condition });
+    expect(plate('torn').stats().triangles).toBe(plate('pristine').stats().triangles);
+    // a dress is torn at the hem of its skirt, not at the seam the skirt hangs from
+    const dress = (condition: 'pristine' | 'ragged') => new Flexoid({ parts: { top: 'dress' }, condition });
+    const box = (f: Flexoid) => {
+      const g = (f.object.getObjectByName('top_main') as SkinnedMesh).geometry;
+      g.computeBoundingBox();
+      return g.boundingBox!;
+    };
+    expect(box(dress('ragged')).min.y).toBeGreaterThan(box(dress('pristine')).min.y);
+    check(dress('ragged'), 'ragged dress');
+  });
+
+  for (const condition of ['ragged', 'torn'] as const) {
+    it(`everything builds ${condition} on every body`, () => {
+      for (const slot of SLOTS) {
+        for (const part of listParts(slot)) {
+          for (const [bodyName, body] of Object.entries(BODIES)) {
+            const f = new Flexoid({ body, parts: { [slot]: part.id }, condition });
+            check(f, `${condition} ${slot}/${part.id} on ${bodyName}`);
+            f.dispose();
+          }
+        }
+      }
+    });
+  }
 });
 
 describe('configuration', () => {

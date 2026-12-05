@@ -57,6 +57,8 @@ export interface GridOpts {
   uv?: [number, number];
   /** Explicit UVs (rows*cols*2) for uniquely painted surfaces. */
   uvs?: Float32Array | null;
+  /** Leave out the quad whose first corner is row i, column j (holes). */
+  cut?: (i: number, j: number) => boolean;
 }
 
 /** UVs are laid out at real size: one UV unit is this many reference metres. */
@@ -176,6 +178,7 @@ export function addGrid(sink: Sink, rows: number, cols: number, P: Float32Array,
   };
   for (let i = 0; i < rows - 1; i++) {
     for (let j = 0; j < vc - 1; j++) {
+      if (opts.cut && opts.cut(i, j)) continue;
       const a = base + i * vc + j;
       const b = a + 1;
       const c = a + vc;
@@ -209,7 +212,23 @@ export interface LoftOpts {
   skin?: (s: Skin, k: number, theta: number, t: number, p: Vector3) => void;
   flip?: boolean;
   uv?: [number, number];
+  /** Torn ends: how much of the range (in t) is missing at each angle, from the start and from the end. */
+  tearStart?: (theta: number) => number;
+  tearEnd?: (theta: number) => number;
+  /** Holes torn through the cloth. */
+  holes?: LoftHole[];
+  /** Parts only: false keeps this piece whole however worn the part is, true lets it tear in a slot that normally does not. */
+  tear?: boolean;
 }
+
+/** A hole in a loft: centred on (t, theta), `half(theta)` is its half-height in t at that angle (0 outside). */
+export interface LoftHole {
+  t: number;
+  half: (theta: number) => number;
+}
+
+// rows that fall in a tear are gathered into this much of t at its edge, so the grid stays whole
+const GATHER = 0.003;
 
 /** Draw a tube, or a shell offset from it, into a sink. */
 export function loft(sink: Sink, tube: Tube, o: LoftOpts = {}): void {
@@ -259,14 +278,39 @@ export function loft(sink: Sink, tube: Tube, o: LoftOpts = {}): void {
   const skins: Skin[] = new Array(rows * nCols);
   const rowSkin = new Float32Array(BONE_COUNT);
   const needNormal = !!offF || off0 !== 0 || !!o.lipStart || !!o.lipEnd;
+  const holes = o.holes && o.holes.length ? o.holes : null;
+  // per hole and column: the last row below the hole's middle (-1 where the hole does not reach)
+  const split = holes ? holes.map(() => new Int32Array(nCols).fill(-1)) : null;
   for (let j = 0; j < nCols; j++) {
     const theta = th0 + ((th1 - th0) * j) / cols;
     const a = fromF ? fromF(theta) : from;
     const b = toF ? toF(theta) : to;
+    const span = b - a || 1e-9;
+    let a2 = o.tearStart ? a + Math.max(0, o.tearStart(theta)) : a;
+    let b2 = o.tearEnd ? b - Math.max(0, o.tearEnd(theta)) : b;
+    // nothing left at this angle: the whole column closes to a point on the torn line, lips and all
+    const dead = !!(o.tearStart || o.tearEnd) && b2 - a2 < 0.004;
+    if (dead) a2 = b2 = Math.min(b, Math.max(a, o.tearEnd ? b2 : a2));
+    const halves = holes ? holes.map((h) => h.half(theta)) : null;
     for (let i = 0; i < rows; i++) {
-      const k = ks[i];
-      const t = a + (b - a) * k;
-      const d = (offF ? offF(k, theta, t) : off0) - inset[i];
+      let k = ks[i];
+      let t = a + (b - a) * k;
+      if (dead) t = a2;
+      else if (a2 > a && t < a2) t = a2 - (GATHER * (a2 - t)) / (a2 - a);
+      else if (b2 < b && t > b2) t = b2 + (GATHER * (t - b2)) / (b - b2);
+      else if (halves)
+        for (let h = 0; h < halves.length; h++) {
+          const half = halves[h];
+          const c = holes![h].t;
+          if (half <= 0 || c <= a2 || c >= b2) continue;
+          // inset rows are lips, not cloth: the hole is cut through the outer surface only
+          if (inset[i] === 0 && t < c && (i + 1 >= rows || inset[i + 1] !== 0 || a + (b - a) * ks[i + 1] >= c)) split![h][j] = i;
+          const dt = t - c;
+          if (Math.abs(dt) >= half) continue;
+          t = dt < 0 ? c - half + GATHER * (1 + dt / half) : c + half - GATHER * (1 - dt / half);
+        }
+      if (t !== a + (b - a) * k) k = (t - a) / span;
+      const d = (offF ? offF(k, theta, t) : off0) - (dead ? 0 : inset[i]);
       if (needNormal) {
         tube.surf(t, theta, _p, _hint);
         _p.addScaledVector(_hint, d);
@@ -286,7 +330,14 @@ export function loft(sink: Sink, tube: Tube, o: LoftOpts = {}): void {
       skins[vi] = rowSkin.slice();
     }
   }
-  addGrid(sink, rows, nCols, P, (i, j) => skins[i * nCols + j], { closed, hint: H, flip: o.flip, uv: o.uv });
+  const cut = split
+    ? (i: number, j: number) => {
+        const j2 = (j + 1) % nCols;
+        for (const s of split) if (s[j] >= 0 && s[j2] >= 0 && (s[j] === i || s[j2] === i)) return true;
+        return false;
+      }
+    : undefined;
+  addGrid(sink, rows, nCols, P, (i, j) => skins[i * nCols + j], { closed, hint: H, flip: o.flip, uv: o.uv, cut });
 }
 
 export interface SweepOpts {

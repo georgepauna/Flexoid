@@ -4,6 +4,7 @@ import { loft, LoftOpts, MeshBuilder, rigid, Sink } from '../core/builder';
 import { Dims, Rig, TubeName } from '../core/rig';
 import { Tube } from '../core/tube';
 import { shoulderSkin, ShoulderSkin } from '../body/shoulder';
+import { Limb, Tears } from './tear';
 
 export const SLOTS = ['hair', 'beard', 'hat', 'glasses', 'top', 'bottom', 'boots', 'gloves', 'cape', 'neck', 'back', 'belt', 'harness', 'arms', 'legs', 'mask', 'shoulders', 'hip', 'wear'] as const;
 export type SlotId = (typeof SLOTS)[number];
@@ -73,6 +74,23 @@ export class Ctx {
   /** The part being built, and how worn it is: 0 pristine, 1 worn, 2 ragged, 3 torn. */
   part: PartDef | null = null;
   condition = 0;
+  /** The tears of the part being built. */
+  tears = new Tears(this);
+  /** Start a part: `keepHem` builds it again with the body hem left whole. */
+  begin(part: PartDef | null, condition: number, keepHem = false): void {
+    this.part = part;
+    this.condition = condition;
+    this.tears = new Tears(this);
+    if (keepHem) this.tears.keep('torso');
+  }
+  /** Leave the hems on this limb whole whatever the condition: a bodice that ends in a waist seam, a sleeve sewn to a glove. */
+  keepHem(limb: Limb): void {
+    this.tears.keep(limb);
+  }
+  /** Nothing of this part tears, however worn: it only fades, stains and scratches. */
+  whole(): void {
+    this.tears.off = true;
+  }
   /** Hems fray and trims come off from here on. */
   get ragged(): boolean {
     return this.condition >= 2;
@@ -140,7 +158,8 @@ export class Ctx {
       const ss = (this.shoulder ??= shoulderSkin(this));
       skin = tb === this.t.torso ? (s, _k, _th, _t, p) => ss.torso(s, p) : (s, _k, _th, _t, p) => ss.arm(s, p);
     }
-    loft(this.m(channel), tb, { ...o, skin, cols: this.n(o.cols ?? base), rows });
+    const sink = this.m(channel);
+    this.tears.draw(channel, tb, { ...o, skin, cols: this.n(o.cols ?? base), rows }, sink, (opts) => loft(sink, tb, opts));
   }
   private shoulder?: ShoulderSkin;
 }

@@ -23,8 +23,31 @@ const LOOK: Record<MatKind, { roughness: number; metalness: number }> = {
   glow: { roughness: 0.4, metalness: 0 },
 };
 
+const DUST = new Color('#8f8069');
+const RUST = new Color('#6b4630');
+const _grey = new Color();
+
+/**
+ * What is left of a colour at a wear level (0 pristine … 3 torn): cloth fades
+ * and takes on dust, metal dulls toward rust, lights go dim. Skin and hair are
+ * left alone.
+ */
+export function weathered(color: string, kind: MatKind, level: number): Color {
+  const c = new Color(color);
+  const l = Math.min(3, Math.max(0, Math.round(level)));
+  if (!l || kind === 'skin' || kind === 'hair' || kind === 'eye') return c;
+  const luma = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  _grey.setRGB(luma, luma, luma);
+  if (kind === 'metal') return c.lerp(_grey, [0, 0.1, 0.2, 0.3][l]).lerp(RUST, [0, 0.1, 0.24, 0.38][l]).multiplyScalar([1, 0.93, 0.84, 0.75][l]);
+  if (kind === 'glow') return c.lerp(_grey, [0, 0.05, 0.15, 0.3][l]).multiplyScalar([1, 0.9, 0.7, 0.45][l]);
+  const k = kind === 'leather' || kind === 'rubber' || kind === 'plastic' || kind === 'glass' ? 0.65 : 1;
+  return c.lerp(_grey, k * [0, 0.14, 0.28, 0.4][l]).lerp(DUST, k * [0, 0.07, 0.16, 0.25][l]).multiplyScalar([1, 0.97, 0.92, 0.86][l]);
+}
+
 export interface MaterialOptions {
   opacity?: number;
+  /** Wear level 0..3: fades the colour and swaps in a more scuffed and stained texture. */
+  wear?: number;
   /** Skip the shared detail textures (flat colour, smallest export). */
   textures?: boolean;
 }
@@ -38,29 +61,32 @@ export function makeMaterial(name: string, kind: MatKind, color: string, opts: M
   const o = typeof opts === 'number' ? { opacity: opts } : opts;
   const opacity = o.opacity ?? 1;
   const look = LOOK[kind] ?? LOOK.cloth;
+  const wear = Math.min(3, Math.max(0, Math.round(o.wear ?? 0)));
   const m = new MeshStandardMaterial({
     name,
-    color: new Color(color),
+    color: weathered(color, kind, wear),
     roughness: look.roughness,
     metalness: look.metalness,
     side: kind === 'skin' || kind === 'eye' ? FrontSide : DoubleSide,
   });
-  const tx = o.textures === false ? null : getTextures(kind);
+  const tx = o.textures === false ? null : getTextures(kind, wear);
   if (tx) m.map = tx.map;
   if (kind === 'glass' && opacity < 1) {
     m.transparent = true;
-    m.opacity = opacity;
+    // dusty glass lets less through
+    m.opacity = Math.min(1, opacity + 0.06 * wear);
     m.depthWrite = false;
   }
   if (kind === 'glow') {
-    m.emissive = new Color(color);
-    m.emissiveIntensity = 1.4;
+    m.emissive = weathered(color, kind, wear);
+    m.emissiveIntensity = 1.4 * [1, 0.85, 0.55, 0.3][wear];
   }
   // painted shading is baked into the vertex colours (see paintShading); smooth, shiny and lit kinds stay clean
   const paint = kind === 'eye' || kind === 'glass' || kind === 'glow' ? 0 : kind === 'plastic' ? 0.6 : 1;
   if (paint > 0) m.vertexColors = true;
   m.userData.paint = paint;
   m.userData.kind = kind;
-  m.userData.uvRepeat = uvRepeat(kind);
+  m.userData.wear = wear;
+  m.userData.uvRepeat = tx ? tx.repeat : uvRepeat(kind);
   return m;
 }

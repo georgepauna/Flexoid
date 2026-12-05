@@ -210,3 +210,6 @@ dialog .error { color: #c62828; min-height: 1.2em; margin: 6px 0 0; }
 @media (prefers-reduced-motion: reduce) {
   #toast { transition: none; }
 }
+.chips.mini { gap: 4px; }
+.chips.mini .chip { padding: 5px 8px; font-size: 11px; }
+.card .hint { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; }

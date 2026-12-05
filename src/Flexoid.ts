@@ -6,8 +6,10 @@ import { buildRig, Rig } from './core/rig';
 import { buildBody, DEFAULT_FACE, FaceOptions } from './body/body';
 import { eyeTexture, faceTextures, faceTexturesSliced, HeadGrid } from './body/head';
 import { Cover, Ctx, getPart, PartDef, SlotId, SLOTS } from './parts/types';
+import { uncover } from './parts/tear';
+import { grime } from './core/weather';
 import { Condition, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
-import { makeMaterial } from './materials';
+import { makeMaterial, weathered } from './materials';
 import { packColors, shadeOcclusion } from './core/occlusion';
 import { bakeClip, CLIP_INFO, ClipName } from './anim/clips';
 import './parts/all';
@@ -273,8 +275,8 @@ export class Flexoid {
   }
 
   private tint(mat: MeshStandardMaterial, color: string): void {
-    mat.color.set(color);
-    if (mat.userData.kind === 'glow') mat.emissive.set(color);
+    mat.color.copy(weathered(color, mat.userData.kind, mat.userData.wear ?? 0));
+    if (mat.userData.kind === 'glow') mat.emissive.copy(mat.color);
   }
 
   /** The face and the eyes are painted: skin tone, lips, brows and iris live in their own textures. */
@@ -408,20 +410,27 @@ export class Flexoid {
     const covers: Cover[] = [];
     for (const [slot, def, sel] of worn) {
       if (slot === 'hair' && c.hideHair) continue;
+      const level = slot === 'hair' || slot === 'beard' ? 0 : Math.max(0, CONDITIONS.indexOf(sel.condition ?? this.condition));
       c.b = new MeshBuilder();
-      c.part = def;
-      c.condition = slot === 'hair' || slot === 'beard' ? 0 : Math.max(0, CONDITIONS.indexOf(sel.condition ?? this.condition));
+      c.begin(def, level);
       def.build(c);
-      if (def.covers) covers.push(...def.covers(c));
+      if (c.tears.conflict) {
+        // a skirt hangs from the hem that was torn: build again with that hem whole
+        c.b = new MeshBuilder();
+        c.begin(def, level, true);
+        def.build(c);
+      }
+      c.tears.clip(c.b);
+      if (def.covers) covers.push(...uncover(def.covers(c), c.tears.exposed()));
       this.commit(slot, c.b, K, seen, (ch) => {
         const cd = def.channels[ch];
         if (!cd) throw new Error(`Part ${def.id} draws into unknown channel "${ch}"`);
-        return makeMaterial(`${slot}_${ch}`, cd.kind ?? 'cloth', this.resolveColor(sel.colors?.[ch] ?? cd.color), cd.opacity ?? 1);
-      });
+        // skin and hair a part draws (a bare arm in a torn sleeve, a fur-less scalp) stay as they are
+        return makeMaterial(`${slot}_${ch}`, cd.kind ?? 'cloth', this.resolveColor(sel.colors?.[ch] ?? cd.color), { opacity: cd.opacity ?? 1, wear: cd.color.startsWith('@') ? 0 : level });
+      }, level, SLOTS.indexOf(slot) * 13 + 1);
     }
     c.b = new MeshBuilder();
-    c.part = null;
-    c.condition = 0;
+    c.begin(null, 0);
     this.headGrid = buildBody(c, this.face, covers);
     this.commit('body', c.b, K, seen, (ch) => {
       const cd = BODY_CHANNELS[ch as keyof typeof BODY_CHANNELS];
@@ -461,7 +470,7 @@ export class Flexoid {
   }
 
   /** One skinned mesh per material channel, named like its material: "hat_main", "body_skin". */
-  private commit(owner: string, b: MeshBuilder, K: number, seen: Set<string>, material: (channel: string) => MeshStandardMaterial): void {
+  private commit(owner: string, b: MeshBuilder, K: number, seen: Set<string>, material: (channel: string) => MeshStandardMaterial, wear = 0, seed = 0): void {
     const mats = new Map<string, MeshStandardMaterial>();
     const mat = (channel: string) => {
       let m = mats.get(channel);
@@ -471,6 +480,7 @@ export class Flexoid {
     for (const { channel, geometry } of b.build(K, (ch) => mat(ch).userData.uvRepeat ?? 1, (ch) => mat(ch).userData.paint ?? 0)) {
       const key = `${owner}_${channel}`;
       seen.add(key);
+      if (wear && mat(channel).userData.wear) grime(geometry, K, wear, seed);
       let mesh = this.meshes.get(key);
       if (mesh) {
         this.disposeMesh(mesh);

@@ -321,7 +321,7 @@ export function seat(c: Ctx, channel: string, offset: number, rise = 0.035): num
 }
 
 /** Both trouser legs from inside the hip down to a point on the leg tube. */
-export function trouserLegs(c: Ctx, channel: string, to: number, offset: number | ((k: number, theta: number, t: number, sgn: number) => number), lip = 0.006, rows: number | ((t: number) => number) = 26): void {
+export function trouserLegs(c: Ctx, channel: string, to: number, offset: number | ((k: number, theta: number, t: number, sgn: number) => number), lip = 0.006, rows: number | ((t: number) => number) = 26, tear?: boolean): void {
   c.sides((side, sgn) =>
     c.loft(channel, c.tube('leg', side), {
       from: 0,
@@ -329,6 +329,7 @@ export function trouserLegs(c: Ctx, channel: string, to: number, offset: number 
       offset: typeof offset === 'function' ? (k, th, t) => offset(k, th, t, sgn) : offset,
       lipEnd: lip,
       rows,
+      tear,
     }),
   );
 }
@@ -342,7 +343,7 @@ export const legCover = (to: number): Cover[] => [
 /** Slip shorts in the skirt's own cloth, for wearing under skirts, dresses and robes: a stride can never show skin at the hip. */
 export function underBriefs(c: Ctx, channel: string): void {
   seat(c, channel, LAYER.under, 0);
-  trouserLegs(c, channel, c.t.legL.m('hip', TRUNK), LAYER.under, 0.004);
+  trouserLegs(c, channel, c.t.legL.m('hip', TRUNK), LAYER.under, 0.004, 26, false);
 }
 /** How far below the hip joint the legs of briefs reach: clear of the crease where the thigh leaves the body. */
 export const TRUNK = 0.15;
@@ -386,6 +387,8 @@ export interface SkirtOpts {
   room?: boolean;
   /** How much further down the back stays with the hips before it passes to the legs (metres): coat tails that drape over the seat in a bow. */
   seat?: number;
+  /** Keep the hem whole however worn the part is. */
+  whole?: boolean;
 }
 
 const _p = new Vector3();
@@ -406,7 +409,11 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   const lip = o.range && v1 < 1 ? 0 : (o.lip ?? 0.008);
   const rows = Math.max(2, Math.round((o.rows ?? Math.max(6, (o.top - o.hem) * 26)) * c.detail * (v1 - v0)));
   const total = rows + (lip ? 2 : 0);
-  const cols = c.n(o.cols ?? (o.pleats ? o.pleats * 4 : 32));
+  // a worn hem: the whole skirt and every trim on it share one ragged edge
+  if (!o.range || o.range[1] >= 1 || o.range[0] <= 0) c.tears.noteSkirt();
+  const rag = o.whole ? null : c.tears.hemRag(channel, o.cols ?? (o.pleats ? o.pleats * 4 : 32));
+  const cols = c.n(rag && !(o.cols && o.cols <= 4) ? rag.cols : (o.cols ?? (o.pleats ? o.pleats * 4 : 32)));
+  const ragDepth = rag ? Math.min(rag.depth, (o.top - o.hem) * 0.45) : 0;
   const th0 = o.theta ? o.theta[0] : 0;
   const th1 = o.theta ? o.theta[1] : TAU;
   const kneeY = d.hipY - d.legU;
@@ -418,8 +425,10 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   const room = o.room === false ? 0 : c.has('bottom', 'bulky') ? 0.02 : c.has('bottom', 'trousers') ? 0.01 : 0;
   const clear = (o.clear ?? Math.max(0.014, o.offset * 0.7)) + room;
   const bloom = o.bloom ?? 0;
+  const sink = c.m(channel);
+  const i0 = sink.idx.length;
   sheet(
-    c.m(channel),
+    sink,
     total,
     cols,
     (u, vv, out) => {
@@ -429,7 +438,12 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
       const v = v0 + (v1 - v0) * (i <= rows ? i / rows : i === rows + 1 ? 1 : 0.97);
       const theta = th0 + (th1 - th0) * u;
       const hem = o.hem - (o.hemFn ? o.hemFn(theta) : 0);
-      const y = o.top + (hem - o.top) * v;
+      let y = o.top + (hem - o.top) * v;
+      if (rag) {
+        // what hangs below the tear is gathered into its edge; a band drawn higher up stays where it was
+        const torn = hem + ragDepth * rag.rag(theta);
+        if (y < torn) y = torn - (0.002 * (torn - y)) / (torn - hem);
+      }
       // follow the torso down to the hips, then keep the hip outline and flare
       const t = Math.max(torso.tOf(y), widest);
       torso.surf(t, theta, _p, _n);
@@ -478,6 +492,8 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
     (p) => _n.set(p.x, 0, p.z),
     !o.theta,
   );
+  // hanging cloth is not cut by the tears of what it hangs over
+  c.tears.exempt(sink, i0, sink.idx.length);
 }
 
 /**

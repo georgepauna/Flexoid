@@ -546,6 +546,8 @@ registerPart({
     ink: { label: 'Engraved lines', color: '#3a3f47', kind: 'metal' },
   },
   build(c) {
+    // armour dents and rusts; the cloth under it is held together by the plates
+    c.whole();
     const t = c.t.torso;
     const L = t.length;
     const arm = c.t.armL;

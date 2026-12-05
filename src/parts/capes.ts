@@ -149,6 +149,7 @@ export function cloak(c: Ctx, main: string, lining: string, s: CloakSpec): Cloak
       cols: 30,
       lipStart: 0.007,
       lipEnd: 0.006,
+      tear: false,
       warp: (p, k, th, t) => {
         // lies flat on the shoulders, stands a little off the neck
         yoke(t, th, -0.004 * k, p);
@@ -179,9 +180,12 @@ export function cloak(c: Ctx, main: string, lining: string, s: CloakSpec): Cloak
   const hemW = Math.max(s.hemW, topW + 0.02);
   const yMid = top(0, _a).y;
   const lenFull = yMid - s.hemY;
+  // worn cloaks fray upward from the hem: every column simply hangs shorter, so linings and fold lines follow
+  const rag = c.tears.hemRag(main, s.cols ?? 26, 1);
+  const ragK = rag ? Math.min(0.5, (rag.depth * 1.5) / lenFull) : 0;
   const point = (a: number, v: number, inset: number, out: Vector3): Vector3 => {
     top(a, _a);
-    const len = (_a.y - s.hemY) * (s.hemFn ? s.hemFn(a) : 1);
+    const len = (_a.y - s.hemY) * (s.hemFn ? s.hemFn(a) : 1) * (rag ? 1 - ragK * rag.rag((a + 1) * Math.PI) : 1);
     const drop = len * v;
     const y = _a.y - drop;
     const f = clamp(drop / lenFull, 0, 1);
@@ -201,7 +205,7 @@ export function cloak(c: Ctx, main: string, lining: string, s: CloakSpec): Cloak
     if (drop < 0.3) clear(out, inset ? -inset : 0);
     return out;
   };
-  const cols = c.n(Math.round((s.cols ?? 26) * 1.5));
+  const cols = c.n(Math.round((rag ? rag.cols : (s.cols ?? 26)) * 1.5));
   const rows = Math.max(6, Math.round(lenFull * 21 * c.detail));
   const thick = 0.007;
   const bySkin = (p: Vector3) => skinOf(p.y);

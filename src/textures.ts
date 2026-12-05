@@ -341,34 +341,71 @@ export function normalsFromHeight(h: Float32Array, w: number, hgt: number, stren
 
 const toSRGB = (x: number) => Math.round(255 * Math.pow(sat(x), 1 / 2.2));
 const CACHE = new Map<string, TextureSet>();
+// smooth kinds have no texture of their own, but they do scuff
+const SCUFFED: Pattern = {
+  repeat: 2,
+  base(_u, _v, o) {
+    grey(o, 0.97);
+  },
+};
+const UNWORN = new Set<MatKind>(['skin', 'hair', 'eye', 'glass', 'glow']);
 
-/** The shared inked texture of a material kind, or null for smooth kinds (glass, plastic, eyes). */
-export function getTextures(kind: MatKind): TextureSet | null {
-  const p = PATTERNS[kind];
+/**
+ * The shared inked texture of a material kind, or null for smooth kinds (glass,
+ * plastic, eyes). `wear` 1..3 gives the same drawing with use on it: scuffs,
+ * stains and frayed threads on cloth, scratches and rust on metal.
+ */
+export function getTextures(kind: MatKind, wear = 0): TextureSet | null {
+  const level = UNWORN.has(kind) ? 0 : Math.min(3, Math.max(0, Math.round(wear)));
+  const p = PATTERNS[kind] ?? (level ? SCUFFED : undefined);
   if (!p) return null;
-  let set = CACHE.get(kind);
+  const key = level ? `${kind}:${level}` : kind;
+  let set = CACHE.get(key);
   if (set) return set;
   const n = SIZE * SIZE;
   const alb = new Uint8Array(n * 4);
   const seed = kind.length * 131 + kind.charCodeAt(0) * 17 + kind.charCodeAt(kind.length - 1);
   const ink = p.ink ? strokes(seed, p.ink) : null;
-  const wear = p.wear ? strokes(seed + 500, p.wear) : null;
+  const worn = p.wear ? strokes(seed + 500, p.wear) : null;
+  const hard = kind === 'metal' || kind === 'plastic' || kind === 'rubber';
+  // use: light scuffs everywhere, long scratches on hard things, loose dark threads on cloth
+  const scuff = level ? strokes(seed + 700, hard ? { n: 9 * level, per: [1, 3], len: [20, 130], width: 1.0, angle: 0.3, spread: 1.6, gap: 4 } : { n: 4 * level + 2, per: [1, 3], len: [12, 46], width: 1.6, angle: UP, spread: 1.2, gap: 5 }) : null;
+  const fray = level > 1 ? strokes(seed + 800, hard ? { n: 5 * level, per: [1, 2], len: [8, 30], width: 1.4, angle: 0.9, spread: 1.6, gap: 4 } : { n: 7 * (level - 1), per: [2, 4], len: [8, 24], width: 1.0, angle: 0, spread: 1.6, gap: 4, bow: 0.2 }) : null;
   const o: Texel = { r: 1, g: 1, b: 1 };
   for (let y = 0; y < SIZE; y++)
     for (let x = 0; x < SIZE; x++) {
       p.base((x + 0.5) / SIZE, (y + 0.5) / SIZE, o);
       const i = y * SIZE + x;
-      const up = wear ? (p.light ?? 0.2) * wear[i] : 0;
+      let up = worn ? (p.light ?? 0.2) * worn[i] : 0;
       // ink is mixed by eye, not in linear light: otherwise a pen line dries to mid grey
-      const down = ink ? Math.pow(1 - (p.dark ?? 0.5) * ink[i], 2.2) : 1;
-      alb[i * 4] = toSRGB((o.r + up) * down);
-      alb[i * 4 + 1] = toSRGB((o.g + up) * down);
-      alb[i * 4 + 2] = toSRGB((o.b + up) * down);
+      let down = ink ? Math.pow(1 - (p.dark ?? 0.5) * ink[i], 2.2) : 1;
+      let sr = 1, sg = 1, sb = 1;
+      if (level) {
+        const u = (x + 0.5) / SIZE, v = (y + 0.5) / SIZE;
+        up += (hard ? 0.3 : 0.1 + 0.03 * level) * scuff![i];
+        if (fray) down *= Math.pow(1 - (hard ? 0.55 : 0.5) * fray[i], 2.2);
+        // stains with an edge: brown on cloth, rust on metal
+        const st = ss(0.64 - 0.05 * level, 0.69 - 0.05 * level, fbm(u, v, 3, 3, seed + 900));
+        const sp = level > 1 ? ss(0.7, 0.73, fbm(u, v, 9, 2, seed + 901)) : 0;
+        const a = Math.min(1, st + 0.7 * sp) * (kind === 'metal' ? 0.16 + 0.1 * level : 0.07 + 0.045 * level);
+        if (kind === 'metal') {
+          sr = 1 - 0.55 * a;
+          sg = 1 - 1.05 * a;
+          sb = 1 - 1.4 * a;
+        } else {
+          sr = 1 - 0.8 * a;
+          sg = 1 - 0.95 * a;
+          sb = 1 - 1.15 * a;
+        }
+      }
+      alb[i * 4] = toSRGB((o.r + up) * down * sr);
+      alb[i * 4 + 1] = toSRGB((o.g + up) * down * sg);
+      alb[i * 4 + 2] = toSRGB((o.b + up) * down * sb);
       alb[i * 4 + 3] = 255;
     }
   set = { map: tex(alb, true), repeat: p.repeat };
-  set.map.name = `${kind}_ink`;
-  CACHE.set(kind, set);
+  set.map.name = level ? `${kind}_ink_${level}` : `${kind}_ink`;
+  CACHE.set(key, set);
   return set;
 }
 
