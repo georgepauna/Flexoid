@@ -23,10 +23,12 @@ export type { Catalogue, CataloguePart, ClashSide, SchemaOptions, ConfigChange }
 export { FACE_OPTIONS, DEFAULT_FACE, faceInfo } from './body/body';
 export type { FaceOptions } from './body/body';
 export { CLIP_INFO, CLIP_GROUPS, bakeClip } from './anim/clips';
-export type { ClipName, ClipInfo, ClipGroup } from './anim/clips';
+export type { ClipName, ClipInfo, ClipGroup, HandUse } from './anim/clips';
 export { Pose, Solver, curve } from './anim/pose';
-export type { ArmPose, FootPose, Reach } from './anim/pose';
+export type { ArmPose, FootPose, GripAim, Reach } from './anim/pose';
 export { exportGLB, exportGLTF } from './export';
+export { closedHand, fingerBones, GRIP_CURL, GRIP_NAMES, gripFrame, HandGrip } from './hold';
+export type { Hand, HoldOptions } from './hold';
 export type { ExportOptions } from './export';
 export { PRESETS, PRESET_NAMES, PRESET_GROUPS } from './presets';
 export { EVERYDAY_PRESETS } from './parts/everyday';

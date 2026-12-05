@@ -1,16 +1,17 @@
-import { AnimationClip, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from 'three';
-import { BONE_INDEX, BONE_NAMES } from '../core/bones';
+import { AnimationClip, Matrix4, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from 'three';
+import { BONE_INDEX, BONE_NAMES, BoneName } from '../core/bones';
+import { GRIP_NAMES, gripFrame } from '../hold';
 import { Rig } from '../core/rig';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
-import { curve, Frame, Pose, Solver } from './pose';
-import { ClipDef, ClipInfo, stride } from './gait';
-import { STORY } from './story';
+import { curve, Frame, GripAim, Pose, Solver } from './pose';
+import { ClipDef, ClipInfo, HandUse, stride } from './gait';
+import { STORY, swung } from './story';
 import { MOVES } from './moves';
 import { SOCIAL } from './social';
 import { COMBAT } from './combat';
 
 import type { ClipGroup } from './gait';
-export type { ClipInfo, ClipGroup } from './gait';
+export type { ClipInfo, ClipGroup, HandUse } from './gait';
 
 const sin = Math.sin;
 const cos = Math.cos;
@@ -248,7 +249,13 @@ const BASICS: Record<string, ClipDef> = {
       // the back foot steps away for the wind-up and stays put while the body is thrown forward off it
       const brace = curve([[0, 0], [0.05, 0], [0.27, 1], [0.92, 1], [1.2, 0], [1.25, 0]]);
       const lift = curve([[0, 0], [0.4, 0], [0.5, 0.09], [0.58, 0], [0.9, 0], [1.05, 0.05], [1.2, 0]]);
+      // the weapon: cocked back over the shoulder, brought over the top and down across to the left
+      const bx = curve([[0, 0.25], [0.22, -0.1], [0.3, -0.15], [0.44, -0.2], [0.5, 0.15], [0.56, 0.5], [0.62, 0.55], [0.86, 0.5], [1.25, 0.25]]);
+      const by = curve([[0, 0], [0.22, 0.9], [0.3, 0.8], [0.44, 0.7], [0.5, 0.75], [0.56, -0.05], [0.62, -0.3], [0.86, -0.3], [1.25, 0]]);
+      const bz = curve([[0, 0.97], [0.22, -0.3], [0.3, -0.58], [0.44, -0.7], [0.5, 0.6], [0.56, 0.86], [0.62, 0.78], [0.86, 0.8], [1.25, 0.97]]);
+      const held = curve([[0, 0], [0.22, 1], [0.9, 1], [1.25, 0]]);
       return (p: Pose, t: number) => {
+        p.grip('R', swung([bx(t), by(t), bz(t)], [0.96, 0, -0.28], held(t)));
         const yw = yaw(t);
         const lg = lunge(t);
         const k = clamp(lg / 0.3, 0, 1);
@@ -337,6 +344,51 @@ export type ClipName =
   | 'Cast' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'FireRifle' | 'Reload' | 'Channel' | 'Summon';
 
 export const CLIP_INFO = DEFS as Record<ClipName, ClipInfo>;
+
+const handle = (thing: string): HandUse => ({ thing, grip: 'handle' });
+const item = (thing: string, from?: number, to?: number): HandUse => ({ thing, grip: 'item', ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}) });
+const fixed = (thing: string): HandUse => ({ thing, grip: 'fixed' });
+const second = (thing: string): HandUse => ({ thing, grip: 'support' });
+const both = (use: HandUse) => ({ L: use, R: use });
+const twoHanded = (thing: string) => ({ R: handle(thing), L: second(thing) });
+
+/** What the hands have hold of, clip by clip. Where a clip is not listed its hands are empty. */
+const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
+  Attack: { R: handle('one-handed weapon: sword, club, hand axe') },
+  Slash: { R: handle('blade') },
+  Stab: { R: handle('blade, or a short spear') },
+  Smash: twoHanded('two-handed weapon: maul, great axe'),
+  AimPistol: { R: handle('pistol'), L: second('pistol') },
+  FirePistol: { R: handle('pistol'), L: second('pistol') },
+  AimRifle: twoHanded('long gun, by its grip'),
+  FireRifle: twoHanded('long gun, by its grip'),
+  Reload: twoHanded('long gun, by its grip'),
+  Shoot: { L: handle('bow'), R: item('arrow on the string', 0.5, 1.65) },
+  Chop: twoHanded('felling axe, held near the end of the haft'),
+  Mine: twoHanded('pickaxe, held near the end of the haft'),
+  Dig: twoHanded('spade or shovel, held by its top with the blade down'),
+  Hammer: { R: handle('hammer'), L: fixed('the work on the bench or anvil') },
+  Fish: { R: handle('fishing rod'), L: second('the reel') },
+  Water: { R: handle('watering can, by its top handle') },
+  Gather: { R: item('what is picked', 0.6, 1.85) },
+  PickUp: { R: item('what is picked up', 0.85) },
+  Give: { R: item('what is handed over, on the open hand', 0, 1.1) },
+  Throw: { R: item('what is thrown', 0, 0.58) },
+  Catch: { R: item('what is caught', 0.5), L: second('what is caught') },
+  Drink: { R: handle('cup, mug or bottle') },
+  Eat: { L: item('bowl or plate'), R: item('spoon, or a bite of food') },
+  Read: { L: item('book, open'), R: second('book: this hand turns the page') },
+  Phone: { R: item('phone or handset') },
+  Interact: { R: fixed('switch, door handle, lid') },
+  Type: both(fixed('keyboard or console')),
+  Search: both(fixed('chest or bag being gone through')),
+  Carry: both(second('load carried against the belly: hang it on the Chest bone')),
+  Push: both(fixed('what is pushed')),
+  Pull: both(fixed('rope or handle')),
+  Drive: both(fixed('steering wheel')),
+  Ride: both(fixed('reins')),
+};
+for (const [name, hands] of Object.entries(HELD)) DEFS[name].hands = hands;
 /** The groups the clips are sorted into, in display order. */
 export const CLIP_GROUPS: ClipGroup[] = ['Basics', 'Move', 'Traverse', 'Talk', 'Feel', 'Act', 'Work', 'Fight', 'Ranged'];
 
@@ -536,6 +588,39 @@ const _qa = new Quaternion();
 const _qc = new Quaternion();
 const _qi = new Quaternion();
 
+const ARM = ['Shoulder', 'UpperArm', 'LowerArm', 'Hand'];
+const _m = new Matrix4();
+const _y = new Vector3();
+const _z = new Vector3();
+
+/** A hand's turn and its grip point's place in the character's space, for one solved frame. */
+function gripAt(frame: Frame, rig: Rig, side: 'L' | 'R', rest: Vector3, q: Quaternion, at: Vector3): void {
+  let parent: BoneName = 'Hips';
+  q.copy(frame.q[BONE_INDEX.Hips]);
+  at.copy(frame.hips);
+  for (const bone of ['Spine', 'Chest', ...ARM.map((n) => (side === 'L' ? 'Left' : 'Right') + n)] as BoneName[]) {
+    at.add(_y.copy(rig.joints[bone]).sub(rig.joints[parent]).multiplyScalar(rig.K).applyQuaternion(q));
+    q.multiply(frame.q[BONE_INDEX[bone]]);
+    parent = bone;
+  }
+  at.add(_y.copy(rest).applyQuaternion(q));
+}
+
+/** The grip's turn (in the character's space) that points a held thing the way the clip asks, from the way the hand holds it by itself. */
+function aimGrip(aim: GripAim, nat: Quaternion, other: Vector3): Quaternion {
+  const dir = (v: GripAim['up']) => (v === undefined ? null : v === 'other' ? (aim.free ? other.clone().lerp(_z.set(...aim.free).normalize(), clamp(aim.freed ?? 0, 0, 1)).normalize() : other.clone()) : new Vector3(...v).normalize());
+  const up = dir(aim.up);
+  const fwd = dir(aim.fwd);
+  const q = nat.clone();
+  if (up && fwd) {
+    if (aim.lead === 'fwd') up.addScaledVector(fwd, -up.dot(fwd)).normalize();
+    else fwd.addScaledVector(up, -fwd.dot(up)).normalize();
+    q.setFromRotationMatrix(_m.makeBasis(_y.crossVectors(up, fwd), up, fwd));
+  } else if (up) q.setFromUnitVectors(_y.set(0, 1, 0).applyQuaternion(nat), up).multiply(nat);
+  else if (fwd) q.setFromUnitVectors(_z.set(0, 0, 1).applyQuaternion(nat), fwd).multiply(nat);
+  return nat.clone().slerp(q, clamp(aim.mix ?? 1, 0, 1));
+}
+
 /**
  * Bake a named animation for one skeleton, sampled at 30 frames a second.
  * `precision` is how far, in degrees, a joint may stray from those samples
@@ -550,6 +635,11 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1): AnimationCl
   const n = Math.max(2, Math.round(def.duration * FPS) + 1);
   const dt = def.duration / (n - 1);
   const frames: Frame[] = [];
+  // where the clip says which way a held thing points, the grip point of that hand gets a track of its own
+  const rest = { L: gripFrame(rig, 'L'), R: gripFrame(rig, 'R') };
+  const grips: Record<'L' | 'R', Quaternion[]> = { L: [], R: [] };
+  const hq = { L: new Quaternion(), R: new Quaternion() };
+  const at = { L: new Vector3(), R: new Vector3() };
   for (let i = 0; i < n; i++) {
     const t = i * dt;
     const u = def.loop && i === n - 1 ? 0 : t / def.duration;
@@ -557,7 +647,16 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1): AnimationCl
     const hands = HANDS[name];
     if (hands) pose.fingers('L', hands[0]).fingers('R', hands[1]);
     def.fn(pose, def.loop && i === n - 1 ? 0 : t, u);
-    frames.push(solver.solve(pose));
+    const frame = solver.solve(pose);
+    frames.push(frame);
+    if (!pose.grips.L && !pose.grips.R) continue;
+    for (const side of ['L', 'R'] as const) gripAt(frame, rig, side, rest[side].position, hq[side], at[side]);
+    for (const side of ['L', 'R'] as const) {
+      const aim = pose.grips[side];
+      if (!aim) continue;
+      const other = at[side === 'L' ? 'R' : 'L'].clone().sub(at[side]).normalize();
+      grips[side][i] = hq[side].clone().invert().multiply(aimGrip(aim, hq[side].clone().multiply(rest[side].quaternion), other));
+    }
   }
   const cape = name === 'TPose' ? null : solveCape(frames, def, rig.K, dt);
   const times = new Float32Array(n);
@@ -607,5 +706,31 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1): AnimationCl
         : [times, values];
     tracks.push(new QuaternionKeyframeTrack(bone + '.quaternion', qt, qv));
   }
-  return new AnimationClip(name, def.duration, tracks);
+  for (const side of ['L', 'R'] as const) {
+    if (!grips[side].length) continue;
+    const values = new Float32Array(n * 4);
+    const prev = new Quaternion();
+    for (let i = 0; i < n; i++) {
+      const q = grips[side][i] ?? rest[side].quaternion.clone();
+      if (i > 0 && prev.dot(q) < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+      prev.copy(q);
+      q.toArray(values, i * 4);
+    }
+    const [qt, qv] =
+      precision > 0
+        ? thin(times, values, 4, (a, c, i, k) => {
+            _qa.fromArray(values, a * 4);
+            _qc.fromArray(values, c * 4);
+            _qi.fromArray(values, i * 4);
+            _qa.slerp(_qc, k);
+            return 1 - Math.abs(_qa.dot(_qi)) / Math.sqrt(_qa.lengthSq() * _qi.lengthSq()) <= miss;
+          })
+        : [times, values];
+    tracks.push(new QuaternionKeyframeTrack(GRIP_NAMES[side] + '.quaternion', qt, qv));
+  }
+  const clip = new AnimationClip(name, def.duration, tracks);
+  // what CLIP_INFO says of it travels with the clip, and into an exported file as the animation's extras
+  const { fn: _fn, ...info } = def;
+  clip.userData = JSON.parse(JSON.stringify(info));
+  return clip;
 }

@@ -12,10 +12,11 @@ A map of what exists, what is known to be weak, and what has not been built. Wri
 - **Presets**: 59, filed under four worlds (`PRESET_GROUPS`); 17 of them are ordinary people (`EVERYDAY_PRESETS`: a miller, a medic, a shopkeeper, a child, a pensioner …) with their walk of life and a line each. `randomConfig(seed, { theme })` dresses any body in anything; with a `walk` (or an age, build or frame) it draws one of the ordinary people of that world (`randomPerson`).
 - **The catalogue as data**: every part says what it is and who would wear it (`about`, `walks`, `frame`); `describeCatalogue(theme)` and `catalogueText(theme)` hand the whole catalogue to a tool or a language model, `configSchema(theme)` is a strict-format JSON Schema for its answer, and `validateConfig(config, theme)` repairs a config and lists what it changed, including parts that cannot be worn together (`CLASHES`).
 - **Animation**: 117 baked clips in nine groups (plus the T-pose), cape motion baked in.
+- **Things in hands**: a grip point in each hand (`f.grips`, `LeftGrip` / `RightGrip` in the file) with a documented frame, `hold` / `release` with the fingers closed round the thing, `CLIP_INFO[name].hands` for what each clip holds and how, and a grip track in the clips drawn for a tool so that it points where the work is (`src/hold.ts`). Props themselves are the game's.
 - **Look**: inked textures per material at four wear levels, painted shading and contact shadows in vertex colours, `InkRenderer` outlines.
-- **Export**: GLB/glTF with skeleton, skins, materials, textures and chosen clips; works in Node.
+- **Export**: GLB/glTF with skeleton, grip points, skins, materials, textures and chosen clips, each clip with its `CLIP_INFO` entry as extras; works in Node.
 - **Workshop**: the customizer in `demo/`.
-- **Tests**: 86, all passing at the last full run.
+- **Tests**: 91, all passing at the last full run.
 
 ## Known weak spots
 
@@ -30,6 +31,14 @@ None of these break a build; they are things a close look will find.
 - Soles never lift the foot: heels show the bare foot from below, and thick soles sink into the floor plane rather than raise the figure.
 - Hip items are rigid on the hips: a hanging hand can pass through a holster, and nothing swings.
 - Painted contact shadows are baked for the rest pose.
+
+### Things in hands
+
+- The clips were drawn before anything was held in them. A grip track turns the tool, but the second hand of a two-handed swing (`Chop`, `Mine`, `Smash`, `Dig`) is only near the haft, not round it, and the hands do not slide along it.
+- A long gun lies in both hands, which in `AimRifle` and `FireRifle` points it about 30° to the right of where the character faces; aim the character, not the gun, or turn the grip yourself.
+- `Attack`, `Slash` and `Stab` turn a blade further than a wrist would: close up, the hilt sits askew in the fist.
+- The grip is one point for a fist round a handle about 3 cm thick. Thicker things sink into the fingers, a thing on an open palm (`Give`) lies on its side, and the fingers have one closed pose, not one per prop.
+- `Hammer`, `Shoot`, `Phone`, `Eat`'s spoon and every clip not drawn for a tool leave the grip as the hand holds a thing by itself: a sword carried through `Walk` points ahead and a little down.
 
 ### Wear
 
@@ -54,7 +63,7 @@ None of these break a build; they are things a close look will find.
 
 Ideas that came up and were left, roughly by how much they would add:
 
-- **Props**: weapons, tools, cups, phones as attachable objects with grip points, and clips that use them.
+- **Props**: the weapons, tools, cups and phones themselves, as parts of the library in its style (the grip points and the clips are there; `demo/props.ts` has plain test shapes). A spear, a staff, a broom and a tray have no clips of their own; a shield arm has no grip point.
 - **Facial animation**: blend shapes or jaw and eye bones; blinking; expressions as clips.
 - **Tearing beyond three slots**: gloves, boots, hats and soft gear.
 - **Swinging accessories**: secondary bones for hip items, scarves, long hair and earrings, solved like the cape.
@@ -74,4 +83,5 @@ Ideas that came up and were left, roughly by how much they would add:
 - `age`, `build` and `frame` only move defaults. They never change what a config that names its sliders, face and colours builds, and a config without them builds the hero.
 - Every part carries a sentence and its walks of life (in its definition or in `src/parts/about.ts`); what cannot be worn together is a rule between tags in `src/parts/clash.ts`, found by looking at a sheet.
 - Every design is an original generic archetype in the comic style; nothing recreates an existing character, costume, logo or brand.
+- A clip moves no bone for a held thing: what a tool needs is a grip track (`p.grip`), so every clip stays what it was with empty hands.
 - The README's parts table and counts follow the code.

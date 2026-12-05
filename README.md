@@ -22,7 +22,7 @@ hero.update(deltaSeconds);
 ## What you get
 
 - **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, with 22 sliders for build, proportions, posture and face on top. Three words make ordinary people of it instead: an `age` (child, adult, elder), a `build` (slight, average, athletic, heavy, heroic) and a `frame` (masculine, feminine) set the sliders, the lines of the face, an elder's grey hair and bent back (see [Ordinary people](#ordinary-people)). Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. Arms, legs and bare feet grow out of the body as one continuous skin: each limb starts exactly where it comes out of the torso and its edge is held by the torso's bones, so shoulders, hips and ankles stay closed and smooth in every pose.
-- **Skeleton** – 56 bones with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes.
+- **Skeleton** – 56 bones with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes, and a grip point in each hand (`LeftGrip`, `RightGrip`) takes whatever the character holds.
 - **Parts** – 19 slots and 271 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers four kinds of world: historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
 
   | Slot | Core | Historic & fantasy | Present day | Sci-fi | Everyday |
@@ -132,13 +132,58 @@ Every clip plays on the spot, and `CLIP_INFO` says how the character should trav
 
 Looping clips loop cleanly. One-shots start and end standing, with three kinds of exception: the ones that `holds`, `GetUp` (which starts flat on the back, exactly where `Knockdown` and `Die` end), and the pieces of a longer move: `Fall` is an airborne loop to play between `Jump` and `Land`, `Hang` a loop on a ledge that `Mantle` climbs up from, `Punch`, `Uppercut` and `Parry` start and end in `Guard`, and the `Aim…` loops are what `Fire…` and `Reload` start and end in. `Climb` is a ladder climb in place. `FireRifle` is one round and loops, so hold it for a burst.
 
-Nothing is held in the hands: tools, weapons, phones, steering wheels and mounts are yours to attach (to `RightHand`, `LeftHand`, or under the character), and the clips are posed so that they fit. `Slash`, `Stab`, `Parry` and `Attack` use the right hand, `Smash`, `Chop`, `Mine`, `Dig` and the rifle clips both, and `Shoot` holds a bow in the left.
+Nothing is held in the hands: tools, weapons, phones, steering wheels and mounts are yours to attach, and the clips are posed so that they fit. [Things in hands](#things-in-hands) has the grip points for them and what each clip holds.
 
 A clip is a function that poses the figure at a time: hips, spine, head, arms by angle, feet by position (the legs are solved), fingers by curl. A hand can also be sent to a point in the frame of the chest, head, hips, body or the floor with `pose.reach('R', { at: [x, y, z], space: 'head' })`, and the arm is solved to put the wrist there. A foot that leaves the ground for good (a kick, a swim stroke, a crawl) is marked `free`, so it turns with its own ankle instead of being held flat to the floor. The clips are in `src/anim`: `clips.ts` (the basics and the bake), `story.ts` (adventure and conversation), `moves.ts` (locomotion and traversal), `social.ts` (gestures, feelings, everyday and tool work) and `combat.ts` (melee and ranged). They are the place to read how the built-in ones are made and to add your own.
 
 Clips are sampled at 30 frames a second and then thinned: a key is dropped when a player interpolating between its neighbours would land within a tenth of a degree of it. `bakeClip(name, rig, 0)` keeps every frame, and a larger number makes smaller files.
 
 `three` is a peer dependency (r170 or newer). The character is a `THREE.Group` (`f.object`) containing one `SkinnedMesh` per material channel, named `<slot>_<channel>` (`body_skin`, `hat_main`, `boots_sole` …), all bound to one skeleton (`f.skeleton`, `f.bones.Head` …).
+
+### Things in hands
+
+Nothing is drawn in the hands: tools, weapons, cups and phones are yours. Each hand has a **grip point** for them, an empty node riding on the hand bone: `f.grips.R` and `f.grips.L`, named `RightGrip` and `LeftGrip` in the exported file.
+
+```ts
+f.hold(hammer, 'R');                       // parented to the right grip; the fingers close round it whatever clip plays
+f.hold(coin, 'L', { fingers: false });     // the hand left to the clip: a thing on an open palm
+f.release('R');                            // gives the hammer back
+CLIP_INFO.Chop.hands;                      // { R: { thing: 'felling axe, …', grip: 'handle' }, L: { thing: …, grip: 'support' } }
+```
+
+Make the thing the way the character is made, in metres, with its origin where the hand takes it:
+
+| Axis | Goes | For example |
+| --- | --- | --- |
+| +Y | along the handle and out of the fist past the thumb | a blade, the head of an axe, the mouth of a cup |
+| +Z | the way the knuckles face | a barrel, the edge that cuts |
+| +X | to the thing's own left | |
+
+With the forearm level and the thumb on top, that is the character's own up, forward and left, in either hand, so one model serves both. (Only a thing with a side that faces the palm, such as a phone, needs mirroring for the other hand.) The grip point is not scaled with the character: a hammer keeps its size in a child's hand.
+
+The clips drawn for a tool or a weapon turn the grip point themselves, so the thing points where the work is: a pick goes back over the head and into the rock face, a blade is level through `Slash` and points at the target in `Stab`, a pistol is level and straight ahead, a long gun lies in both hands, a cup stays upright until it is tipped. That is one more track in those clips (`RightGrip.quaternion`); no bone moves for it, and with empty hands the clip is what it always was. `CLIP_INFO[name].hands` says, per hand, what the clip was drawn for and how it is held:
+
+| `grip` | The hand | What to do |
+| --- | --- | --- |
+| `handle` | is a fist round a haft, a hilt or a grip | put the thing on this hand's grip point |
+| `item` | has a small thing in the fingers or on the palm | the same, with `{ fingers: false }`; `from` and `to` are the seconds at which it is taken up and let go (`PickUp`, `Gather`, `Throw`, `Give`, the arrow in `Shoot`) |
+| `support` | steadies what the other hand holds | nothing goes on it |
+| `fixed` | is on something that stays where it is: a wheel, reins, the work on a bench | nothing goes on it |
+
+Two-handed tools go on the right hand and are held near the end of the haft (`Chop`, `Mine`, `Smash`), a spade by its top with the blade down (`Dig`), a long gun by its grip, a bow in the left hand. A load carried in both arms (`Carry`) is better hung on the `Chest` bone.
+
+A game that plays the exported file has no Flexoid object, and needs none: the grip points and their tracks are in the file. Add the prop to the node, and keep the fingers closed with the helper the class itself uses (the closed hand is stored on the grip node):
+
+```ts
+import { HandGrip } from 'flexoid';
+
+const grip = new HandGrip(gltf.scene, 'R');
+gltf.scene.getObjectByName('RightGrip').add(hammer);
+grip.apply();        // every frame, after mixer.update(dt)
+grip.release();      // when the hand lets go: the fingers go back to the animation
+```
+
+Each animation in the file also carries what `CLIP_INFO` says of it as its extras: after loading with three.js, `clip.userData.hands`, `.loop`, `.speed`, `.holds` and the rest.
 
 ### Ink outlines
 
@@ -277,7 +322,7 @@ import { Flexoid, exportGLB } from 'flexoid';
 const glb = await exportGLB(new Flexoid({ parts: { top: 'hoodie' } }));
 ```
 
-The file contains the T-pose mesh, the skeleton, the clips as named animations, and the textures. A fully geared character is 4–7 MB of mesh and textures (60k–120k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all 117 clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
+The file contains the T-pose mesh, the skeleton with a grip point in each hand, the clips as named animations (each with its `CLIP_INFO` entry as extras), and the textures. A fully geared character is 4–7 MB of mesh and textures (60k–120k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all 117 clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
 
 ## Make your own parts
 
@@ -311,8 +356,8 @@ src/core      tubes, mesh builder, skeleton, body parameters, rig
 src/body      body, sculpted head, face and eye textures
 src/parts     the part catalogue (one file per slot family, plus historic.ts, modern.ts, scifi.ts, everyday.ts), wear and tear (tear.ts)
 src/anim      pose controls, leg and arm IK, the clips (clips.ts, story.ts, moves.ts, social.ts, combat.ts), cape solver
-src/          Flexoid class, materials, inked textures, ink renderer, export, presets, random, ages and builds (person.ts), the catalogue as data (catalogue.ts)
-demo/         the Flexoid Workshop customizer
+src/          Flexoid class, materials, inked textures, ink renderer, export, presets, random, ages and builds (person.ts), the catalogue as data (catalogue.ts), things in hands (hold.ts)
+demo/         the Flexoid Workshop customizer, the contact-sheet page and its test props
 scripts/      command-line export, contact sheets (shot.cjs), dev helpers (scripts/dev)
 tests/        catalogue, animation and export checks
 docs/         notes for working on the code

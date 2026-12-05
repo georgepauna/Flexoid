@@ -21,7 +21,8 @@ function digest(config: FlexoidConfig, clips = false): string {
   if (clips) {
     for (const name of Flexoid.animations) {
       const c = createHash('sha1');
-      for (const t of f.getClip(name).tracks) c.update(t.name).update(new Uint8Array(t.times.buffer)).update(new Uint8Array(t.values.buffer));
+      // the bones only: a grip point's own track (a tool turned in the hand) moves none of them
+      for (const t of f.getClip(name).tracks) if (!t.name.includes('Grip')) c.update(t.name).update(new Uint8Array(t.times.buffer)).update(new Uint8Array(t.values.buffer));
       console.log(`clip ${name} ${c.digest('hex').slice(0, 12)}`);
     }
   }

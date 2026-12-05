@@ -2,6 +2,22 @@ import { Pose } from './pose';
 
 export type ClipGroup = 'Basics' | 'Move' | 'Traverse' | 'Talk' | 'Feel' | 'Act' | 'Work' | 'Fight' | 'Ranged';
 
+/** What a hand has hold of in a clip, for a game that puts the thing in it (see `Flexoid.hold`). */
+export interface HandUse {
+  /** What the clip was drawn for, in a few words. */
+  thing: string;
+  /**
+   * 'handle': the fist is round a haft, a hilt or a grip. Put the thing on this hand's grip point.
+   * 'item': a small thing in the fingers or on the palm. On the grip point too, the fingers left to the clip.
+   * 'support': the hand steadies what the other one holds. Nothing goes on it.
+   * 'fixed': the hand is on something that stays where it is: a wheel, reins, the work on a bench. Nothing goes on it.
+   */
+  grip: 'handle' | 'item' | 'support' | 'fixed';
+  /** Seconds into the clip at which the hand takes the thing up, and lets it go. Left out: it has it from the start, and to the end. */
+  from?: number;
+  to?: number;
+}
+
 export interface ClipInfo {
   label: string;
   /** Where the clip is filed: standing about, getting around on foot, getting over and through things, conversation, feeling, handling things, tool work, close combat, combat at range. */
@@ -18,6 +34,8 @@ export interface ClipInfo {
   turn?: number;
   /** Where the figure ends up from where it started (metres at 1.75 m: left, up, forward), for a clip that climbs out of its spot: put the character there when it ends. */
   ends?: [number, number, number];
+  /** What the hands have hold of, for the clips drawn with something in them. */
+  hands?: { L?: HandUse; R?: HandUse };
 }
 
 export type PoseFn = (p: Pose, t: number, u: number) => void;

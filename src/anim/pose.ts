@@ -76,6 +76,21 @@ export interface FootPose {
   free?: number;
 }
 
+/** Where a held thing points, in the character's space (x to its left, y up, z ahead); 'other' is towards the other hand's grip. */
+export interface GripAim {
+  /** Where the thing's +Y goes: a blade, the head of an axe. */
+  up?: [number, number, number] | 'other';
+  /** Where its +Z faces: a barrel, the edge that cuts. */
+  fwd?: [number, number, number] | 'other';
+  /** With 'other': where it points instead once the other hand has let go of it, and how far gone that hand is (0..1). */
+  free?: [number, number, number];
+  freed?: number;
+  /** Which of the two is met exactly when both are given (default 'up'); the other as nearly as can be. */
+  lead?: 'up' | 'fwd';
+  /** 0..1: fades it in from the way the hand holds a thing by itself. */
+  mix?: number;
+}
+
 /**
  * One frame of animation, described with a few readable controls. Legs are
  * solved with IK from foot targets, so feet never slide through the floor.
@@ -93,6 +108,8 @@ export class Pose {
   thumb: { L: number | null; R: number | null } = { L: null, R: null };
   reachL: Reach | null = null;
   reachR: Reach | null = null;
+  /** Which way the thing in each hand points, where the clip says (see `grip`). */
+  grips: { L: GripAim | null; R: GripAim | null } = { L: null, R: null };
 
   constructor() {
     for (const n of BONE_NAMES) this.q[n] = new Quaternion();
@@ -105,6 +122,7 @@ export class Pose {
     this.footR = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0 };
     this.curl.L = this.curl.R = 0.26;
     this.reachL = this.reachR = null;
+    this.grips.L = this.grips.R = null;
     this.index.L = this.index.R = null;
     this.thumb.L = this.thumb.R = null;
     return this;
@@ -126,6 +144,16 @@ export class Pose {
       this.index.R = index;
       this.thumb.R = thumb;
     }
+    return this;
+  }
+
+  /**
+   * Which way the thing in a hand points, for a clip drawn for a tool or a weapon: the arms are placed by
+   * their hands and the wrist does not know what it holds, so the grip point turns in the hand instead.
+   * It moves no bone: the clip is the same with empty hands.
+   */
+  grip(side: 'L' | 'R', aim: GripAim): this {
+    this.grips[side] = aim;
     return this;
   }
 

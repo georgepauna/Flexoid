@@ -1,7 +1,7 @@
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ArmPose, curve, Pose } from './pose';
 import { ClipDef } from './gait';
-import { guard, GUARD_L, GUARD_R, hopOver, mix3, mixArm, pulse, REST, stand, V3 } from './story';
+import { guard, GUARD_L, GUARD_R, hopOver, mix3, mixArm, pulse, REST, stand, swung, V3 } from './story';
 
 /**
  * The rest of a fight: blades (cut, thrust, two-handed smash, parry), more
@@ -30,6 +30,7 @@ function pistol(p: Pose, b: number, kick: number): void {
   p.reach('R', { at: [0.025, 0.2 + lift, 0.6 - 0.07 * kick], space: 'body', elbow: [0.5, -1, 0] });
   p.reach('L', { at: [-0.005, 0.185 + lift, 0.59 - 0.07 * kick], space: 'body', elbow: [0.5, -1, 0], roll: 30 });
   p.fingers('R', 0.9, 0.5).fingers('L', 0.8);
+  p.grip('R', { fwd: [0, 0.3 * kick, 1], up: [0, 1, 0], lead: 'fwd' }); // level and straight ahead, the muzzle thrown up by the shot
   p.foot('L', { x: 0.1, z: 0.06, yaw: 8 });
   p.foot('R', { x: -0.1, z: -0.06, yaw: 14 });
 }
@@ -49,6 +50,7 @@ function rifle(p: Pose, b: number, kick: number, low = 0, grab = 0): void {
   const fore: V3 = [-0.15, 0.07 + 0.05 * kick, 0.55 - 0.05 * kick];
   p.reach('L', { at: mix3(mix3(fore, [-0.1, -0.04, 0.2], low), [0.2, -0.3, 0.02], grab), space: 'body', elbow: [0.6, -1, 0], roll: 80 * (1 - grab) });
   p.fingers('R', 0.9, 0.5).fingers('L', lerp(0.7, 0.95, grab));
+  p.grip('R', { fwd: 'other', free: [0.45, 0.55, 0.7], freed: low, up: [0, 1, 0], lead: 'fwd' }); // the barrel lies in the forward hand; out of the shoulder it is carried muzzle up
   p.foot('L', { x: 0.06, z: 0.2, yaw: 0 });
   p.foot('R', { x: -0.08, z: -0.22, yaw: 50, pitch: 10 });
 }
@@ -78,6 +80,8 @@ export const COMBAT: Record<string, ClipDef> = {
         p.reach('R', { at: arc(A, B, C, s), space: 'body', elbow: [0.6, -1, -0.2], roll: lerp(30, -50, s), mix: e });
         p.arm('L', mixArm(REST, { raise: -50, swing: -20, elbow: 70, twist: 0 }, e));
         p.fingers('R', lerp(0.45, 1, e));
+        // the blade trails the hand into the cut and is whipped round ahead of it at the end
+        p.grip('R', swung(arc([-0.5, 0.6, -0.6], [-0.7, 0, 1.4], [0.85, -0.05, 0.5], s), [0, 1, 0], e));
         const step = smoothstep(0.26, 0.42, t) * (1 - smoothstep(0.68, 0.86, t));
         p.foot('L', { x: 0.06, z: 0.02 + 0.3 * step, y: hopOver((t - 0.26) / 0.16, 0.06) + hopOver((t - 0.68) / 0.18, 0.05), yaw: 12 });
         p.foot('R', { x: -0.07, z: -0.02, yaw: 14 + 20 * e, pitch: 30 * s * e });
@@ -105,6 +109,7 @@ export const COMBAT: Record<string, ClipDef> = {
         p.reach('R', { at: mix3([0.2, -0.1, -0.02], [0.04, 0.08, 0.84], th), space: 'body', elbow: [0.6, -1, -0.3], roll: -30 * th, mix: e });
         p.arm('L', mixArm(REST, { raise: -52, swing: -46, elbow: 24, twist: 0 }, th));
         p.fingers('R', lerp(0.45, 1, e));
+        p.grip('R', { up: [0.06, 0.03, 1], fwd: [0, -1, 0], mix: e }); // the point at the target from the draw to the end of the thrust
         const step = smoothstep(0.2, 0.32, t) * (1 - smoothstep(0.58, 0.76, t));
         p.foot('R', { x: -0.06, z: -0.02 + 0.5 * step, y: hopOver((t - 0.2) / 0.12, 0.06) + hopOver((t - 0.58) / 0.18, 0.05), yaw: 4 });
         p.foot('L', { x: 0.07, z: 0.02, yaw: 18 + 30 * th, pitch: 12 * th });
@@ -139,6 +144,8 @@ export const COMBAT: Record<string, ClipDef> = {
           p.reach(side, { at: [at[0] + (side === 'L' ? -0.02 : 0), at[1] - (side === 'L' ? 0.05 : 0), at[2]], elbow: [lerp(0.5, 1, hi), lerp(-1, 0.2, hi), lerp(0, 0.3, hi)], mix });
         }
         p.fingers('both', lerp(0.45, 1, mix));
+        // its head hangs down the back at the top and is buried in the ground ahead at the bottom
+        p.grip('R', swung(w >= 0 ? mix3([0, 1, 0.15], [0, 0.1, -1], hi) : mix3([0, 1, 0.15], [0, -0.3, 0.95], lo), [1, 0, 0], mix));
         p.foot('L', { x: 0.1, z: 0.08, y: hop * 0.9, yaw: 14, pitch: 200 * hop });
         p.foot('R', { x: -0.1, z: -0.06, y: hop * 0.9, yaw: 22, pitch: 200 * hop });
       };

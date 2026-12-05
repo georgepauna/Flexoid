@@ -63,6 +63,8 @@ The spec:
 | `y` | height the camera looks at, **as a fraction of the character's height** (0.9 head, 0.5 middle, 0.12 boots) | 0.52 |
 | `label` | text in the cell's corner | – |
 | `wire` | `true` draws wireframe | – |
+| `hold` | test props in the hands, by name from `demo/props.ts`: `{ "R": "hammer", "L": "bow" }`; `"fingers": false` leaves the hands to the clip | – |
+| `glb` | `true` shows the character the way a game gets it: exported to GLB, loaded back with `GLTFLoader` and played with a plain mixer | – |
 
 Keep cells at least 400 × 640 so details survive, and do close-ups of small things (a watch, a buckle, a face).
 
@@ -91,7 +93,7 @@ AGE=child npx tsx scripts/dev/people-spec.ts /tmp/kids.json modern townsfolk 8
 npx tsx scripts/dev/walks.ts wasteland townsfolk
 ```
 
-`scripts/dev/digest.ts` prints a hash of the geometry of every preset, of a set of random characters and of every clip. Run it before and after a change to shared code (`npx tsx scripts/dev/digest.ts > before.txt`): presets and clips that should not have changed must hash the same. Random characters change whenever a part is added or filed under another world.
+`scripts/dev/digest.ts` prints a hash of the geometry of every preset, of a set of random characters and of the bone tracks of every clip. Run it before and after a change to shared code (`npx tsx scripts/dev/digest.ts > before.txt`): presets and clips that should not have changed must hash the same. Random characters change whenever a part is added or filed under another world.
 
 ### The Workshop itself
 
@@ -122,6 +124,7 @@ node scripts/dev/workshop-shot.cjs /tmp/workshop.png 1380 900 dark
 | `people` | no age, build or frame is the hero it always was; the three words move the slider defaults and explicit values win; every age × build × frame builds dressed; an elder is grey, lined and bent in every clip but the T-pose; the everyday presets are dressed from their own world; `randomConfig` with a walk of life is repeatable, theme-pure, suited to the walk, clash-free and unarmed where it should be, and a crowd of them covers every skin tone, age and everyday build |
 | `catalogue as data` | every part has its sentence and valid walks of life; `describeCatalogue` is plain JSON limited to its theme; `configSchema` has nothing a strict response format refuses; an answer that fits the schema builds once validated; `validateConfig` repairs, reports and is idempotent; clashes; presets pass untouched |
 | `animation` | every clip bakes with finite, loopable keys on every body; clips are filed in groups; `speed`/`heading`/`turn`/`ends` are sane; key thinning stays within tolerance; hands reach their targets; feet stay on the floor |
+| `things in hands` | a grip point in each fist, mirrored, facing the documented way on every body; `hold` closes the fingers whatever plays and `release` gives them back; `CLIP_INFO.hands` is sane; the clips drawn for a tool turn the grip (and nothing but the grip) so that a pick, a blade, a pistol, a long gun and a cup point where they should; the file carries the grip nodes, the closed hand and the tool tracks |
 | `export` | a GLB has one skeleton, skinned meshes and the animations asked for |
 
 The catalogue tests pick up new parts automatically: registering a part is enough to have it built on every body.

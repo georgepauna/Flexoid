@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { MeshStandardMaterial, SkinnedMesh } from 'three';
+import { Group, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
 import '../src/node';
-import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportGLB, FACE_OPTIONS, findClashes, Flexoid, FlexoidConfig, FRAMES, getPart, listParts, PartDef, personBody, PRESET_GROUPS, PRESETS, randomConfig, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, validateConfig, WALKS } from '../src';
+import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportGLB, FACE_OPTIONS, findClashes, fingerBones, Flexoid, FlexoidConfig, FRAMES, getPart, GRIP_NAMES, HandGrip, listParts, PartDef, personBody, PRESET_GROUPS, PRESETS, randomConfig, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, validateConfig, WALKS } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -831,6 +831,212 @@ describe('animation', () => {
         expect(y).toBeLessThan(0.45);
       }
     }
+  });
+});
+
+describe('things in hands', () => {
+  /** A grip point's place and axes in the character's space, at a moment of a clip. */
+  const gripAt = (f: Flexoid, hand: 'L' | 'R', clip?: ClipName, t = 0) => {
+    if (clip) {
+      f.play(clip, { fade: 0 });
+      f.mixer.setTime(t);
+    } else f.stop();
+    f.object.updateMatrixWorld(true);
+    const m = f.grips[hand].matrixWorld;
+    const axis = (i: number) => new Vector3().setFromMatrixColumn(m, i).normalize();
+    return { at: new Vector3().setFromMatrixPosition(m), x: axis(0), y: axis(1), z: axis(2) };
+  };
+
+  it('has a grip point in each fist, a thing facing the same way in either', () => {
+    for (const [name, body] of Object.entries(BODIES)) {
+      const f = new Flexoid({ body });
+      const L = gripAt(f, 'L');
+      const R = gripAt(f, 'R');
+      for (const hand of ['L', 'R'] as const) {
+        const grip = f.grips[hand];
+        expect(grip.name).toBe(GRIP_NAMES[hand]);
+        expect(grip.parent, name).toBe(f.bones[hand === 'L' ? 'LeftHand' : 'RightHand']);
+        // inside the hand: nearer the wrist than the fingertips are
+        expect(grip.position.length(), name).toBeLessThan(f.rig.dims.handLen * f.rig.K);
+        expect(grip.position.y, `${name}: on the palm side`).toBeLessThan(0);
+        expect(Object.keys(grip.userData.closed), name).toEqual(fingerBones(hand));
+      }
+      // in the T-pose the handle runs out past the thumb, which is forward, and the thing faces along the fingers
+      for (const g of [L, R]) expect(g.y.z, name).toBeGreaterThan(0.9);
+      expect(L.z.x, name).toBeGreaterThan(0.9);
+      expect(R.z.x, name).toBeLessThan(-0.9);
+      // one is the mirror image of the other
+      expect(R.at.x, name).toBeCloseTo(-L.at.x, 5);
+      expect(R.at.y, name).toBeCloseTo(L.at.y, 5);
+      expect(R.y.x, name).toBeCloseTo(-L.y.x, 5);
+      expect(R.y.z, name).toBeCloseTo(L.y.z, 5);
+      f.dispose();
+    }
+    // forearms level and thumbs on top, both hands hold a thing the way the character itself stands: up, ahead, left
+    const f = new Flexoid();
+    for (const hand of ['L', 'R'] as const) {
+      const g = gripAt(f, hand, 'AimPistol', 0.5);
+      if (hand === 'R') {
+        expect(g.y.y).toBeGreaterThan(0.99);
+        expect(g.z.z).toBeGreaterThan(0.99);
+        expect(g.x.x).toBeGreaterThan(0.99);
+      }
+    }
+  });
+
+  it('holds a thing with the fingers closed round it whatever plays, and lets it go', () => {
+    const f = new Flexoid(PRESETS.Smith);
+    const plain = new Flexoid(PRESETS.Smith);
+    const hammer = new Group();
+    const fingers = (g: Flexoid, hand: 'L' | 'R') => fingerBones(hand).map((b) => g.bones[b].quaternion.toArray().map((v) => +v.toFixed(4)));
+    f.play('Walk', { fade: 0 });
+    plain.play('Walk', { fade: 0 });
+    f.update(0.2);
+    plain.update(0.2);
+    expect(fingers(f, 'R')).toEqual(fingers(plain, 'R'));
+    expect(f.hold(hammer, 'R')).toBe(f);
+    expect(hammer.parent).toBe(f.grips.R);
+    expect(f.holding('R')).toBe(hammer);
+    expect(f.holding('L')).toBe(null);
+    const closed = fingerBones('R').map((b) => (f.grips.R.userData.closed[b] as number[]).map((v) => +v.toFixed(4)));
+    for (let i = 0; i < 12; i++) {
+      f.update(1 / 30);
+      plain.update(1 / 30);
+      expect(fingers(f, 'R'), 'the hand that holds stays closed').toEqual(closed);
+      expect(fingers(f, 'L'), 'the other hand is left to the clip').toEqual(fingers(plain, 'L'));
+    }
+    expect(fingers(f, 'R')).not.toEqual(fingers(plain, 'R'));
+    // other proportions: it is still held, in a hand of another size
+    const reach = f.grips.R.position.length();
+    f.setBody({ hands: 1.3 });
+    plain.setBody({ hands: 1.3 });
+    expect(hammer.parent).toBe(f.grips.R);
+    expect(f.grips.R.position.length()).toBeGreaterThan(reach * 1.2);
+    // moved to the other hand, then put down: the fingers go back to what the clip does
+    f.hold(hammer, 'L');
+    expect(f.holding('R')).toBe(null);
+    expect(hammer.parent).toBe(f.grips.L);
+    expect(f.release('L')).toBe(hammer);
+    expect(hammer.parent).toBe(null);
+    expect(f.release('L')).toBe(null);
+    f.update(1 / 30);
+    plain.update(1 / 30);
+    for (const hand of ['L', 'R'] as const) expect(fingers(f, hand), hand).toEqual(fingers(plain, hand));
+    // an open hand on request: a thing lying on the palm
+    f.hold(hammer, 'R', { fingers: false });
+    f.update(1 / 30);
+    plain.update(1 / 30);
+    expect(fingers(f, 'R')).toEqual(fingers(plain, 'R'));
+  });
+
+  it('says what the hands have hold of, clip by clip', () => {
+    const GRIPS = ['handle', 'item', 'support', 'fixed'];
+    let n = 0;
+    for (const name of Flexoid.animations) {
+      const hands = CLIP_INFO[name].hands;
+      if (!hands) continue;
+      n++;
+      for (const use of Object.values(hands)) {
+        expect(GRIPS, name).toContain(use.grip);
+        expect(use.thing.length, name).toBeGreaterThan(2);
+        expect(use.from ?? 0, name).toBeLessThan(use.to ?? CLIP_INFO[name].duration);
+        expect(use.to ?? 0, name).toBeLessThanOrEqual(CLIP_INFO[name].duration);
+      }
+    }
+    expect(n).toBeGreaterThan(25);
+    for (const name of ['Chop', 'Mine', 'Dig', 'Hammer', 'Attack', 'Slash', 'AimPistol', 'AimRifle', 'Drink'] as const) expect(CLIP_INFO[name].hands?.R?.grip, name).toBe('handle');
+    expect(CLIP_INFO.Shoot.hands?.L?.grip).toBe('handle');
+    expect(CLIP_INFO.Idle.hands).toBeUndefined();
+    // the same travels with the baked clip
+    const f = new Flexoid();
+    expect(f.getClip('Chop').userData.hands).toEqual(CLIP_INFO.Chop.hands);
+    expect(f.getClip('Walk').userData).toMatchObject({ loop: true, speed: CLIP_INFO.Walk.speed, group: 'Move' });
+  });
+
+  it('points a held tool where the work is, without moving a bone for it', () => {
+    for (const [bodyName, body] of [['default', BODIES.default], ['chibi', BODIES.chibi]] as const) {
+      const f = new Flexoid({ body });
+      // only clips drawn for a tool turn the grip; the rest leave it as the hand holds a thing by itself
+      const turned = Flexoid.animations.filter((n) => f.getClip(n).tracks.some((t) => t.name.includes('Grip')));
+      for (const name of ['Attack', 'Slash', 'Stab', 'Smash', 'Chop', 'Mine', 'Dig', 'AimPistol', 'AimRifle', 'Reload', 'Drink', 'Water', 'Fish'] as const) expect(turned, name).toContain(name);
+      for (const name of ['Idle', 'Walk', 'Run', 'Hammer', 'Punch', 'Wave'] as const) expect(turned, name).not.toContain(name);
+      for (const name of turned) {
+        const clip = f.getClip(name);
+        expect(clip.tracks.filter((t) => !t.name.includes('Grip')).length, `${name}: one track a bone and the hips' place, as before`).toBe(BONE_NAMES.length);
+        for (const t of clip.tracks.filter((t) => t.name.includes('Grip'))) expect(t.name).toMatch(/^(Left|Right)Grip\.quaternion$/);
+      }
+      const what = (clip: string) => `${bodyName}: ${clip}`;
+      // a thrust: the point at the target; a pistol: level and straight ahead
+      expect(gripAt(f, 'R', 'Stab', 0.4).y.z, what('Stab')).toBeGreaterThan(0.97);
+      const pistol = gripAt(f, 'R', 'AimPistol', 1);
+      expect(pistol.z.z, what('AimPistol')).toBeGreaterThan(0.99);
+      expect(pistol.y.y, what('AimPistol')).toBeGreaterThan(0.99);
+      expect(gripAt(f, 'R', 'FirePistol', 0.05).z.y, what('FirePistol kicks up')).toBeGreaterThan(0.2);
+      // a long gun lies in both hands
+      for (const [clip, t] of [['AimRifle', 1], ['FireRifle', 0.05]] as const) {
+        const R = gripAt(f, 'R', clip, t);
+        const L = gripAt(f, 'L', clip, t);
+        const to = L.at.clone().sub(R.at);
+        expect(to.clone().normalize().dot(R.z), what(clip)).toBeGreaterThan(0.999);
+        expect(R.y.y, what(clip)).toBeGreaterThan(0.9);
+      }
+      // a pick: behind the head at the top of the swing, in the face ahead at the bottom
+      const up = gripAt(f, 'R', 'Mine', 0.55);
+      expect(up.y.z, what('Mine, wound up')).toBeLessThan(-0.5);
+      expect(up.at.clone().addScaledVector(up.y, 0.7 * f.rig.K).z, what('Mine, wound up')).toBeLessThan(up.at.z);
+      const down = gripAt(f, 'R', 'Mine', 0.8);
+      expect(down.y.z, what('Mine, struck')).toBeGreaterThan(0.8);
+      expect(down.y.y, what('Mine, struck')).toBeLessThan(0);
+      // a maul ends in the ground ahead, a spade starts with its blade there, a cup stays upright until it is tipped
+      const smash = gripAt(f, 'R', 'Smash', 0.76);
+      expect(smash.at.y + smash.y.y * 0.8 * f.rig.K, what('Smash')).toBeLessThan(0.25 * f.rig.K);
+      expect(gripAt(f, 'R', 'Dig', 0).y.y, what('Dig')).toBeGreaterThan(0.9);
+      expect(gripAt(f, 'R', 'Drink', 0).y.y, what('Drink')).toBeGreaterThan(0.99);
+      expect(gripAt(f, 'R', 'Drink', 1.3).y.z, what('Drink')).toBeLessThan(-0.5);
+      // and back to rest when a clip that does not turn it takes over
+      const rest = new Quaternion().copy(f.grips.R.quaternion);
+      f.stop();
+      f.play('Idle', { fade: 0 });
+      f.update(0.1);
+      expect(f.grips.R.quaternion.angleTo(new Flexoid({ body }).grips.R.quaternion), what('rest')).toBeLessThan(1e-4);
+      expect(rest.angleTo(f.grips.R.quaternion), what('was turned')).toBeGreaterThan(0.1);
+      f.dispose();
+    }
+  });
+
+  it('writes the grip points, the closed hand and the tool tracks into the exported file', async () => {
+    const f = new Flexoid(PRESETS.Farmer);
+    const glb = await exportGLB(f, { animations: ['Idle', 'Chop'] });
+    const json = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, new DataView(glb).getUint32(12, true))));
+    const index = (name: string) => json.nodes.findIndex((n: { name: string }) => n.name === name);
+    for (const hand of ['L', 'R'] as const) {
+      const grip = json.nodes[index(GRIP_NAMES[hand])];
+      expect(grip, GRIP_NAMES[hand]).toBeDefined();
+      expect(json.nodes[index(hand === 'L' ? 'LeftHand' : 'RightHand')].children).toContain(index(GRIP_NAMES[hand]));
+      expect(grip.rotation.length).toBe(4);
+      expect(Object.keys(grip.extras.closed)).toEqual(fingerBones(hand));
+      for (const skin of json.skins) expect(skin.joints, 'a grip point is no bone').not.toContain(index(GRIP_NAMES[hand]));
+    }
+    const [idle, chop] = json.animations;
+    const targets = (a: { channels: { target: { node: number } }[] }) => a.channels.map((c) => c.target.node);
+    expect(targets(chop)).toContain(index('RightGrip'));
+    expect(targets(idle)).not.toContain(index('RightGrip'));
+    expect(chop.extras.hands).toEqual(CLIP_INFO.Chop.hands);
+    expect(idle.extras.loop).toBe(true);
+    // a loaded character is a plain tree of named nodes: the same helper closes its hand
+    const root = new Object3D();
+    const hand = new Object3D();
+    const grip = new Object3D();
+    grip.name = 'RightGrip';
+    grip.userData.closed = json.nodes[index('RightGrip')].extras.closed;
+    const bones = fingerBones('R').map((name) => Object.assign(new Object3D(), { name }));
+    hand.add(grip, ...bones);
+    root.add(hand);
+    const held = new HandGrip(root, 'R');
+    held.apply();
+    bones.forEach((b) => expect(b.quaternion.toArray().map((v) => +v.toFixed(4)), b.name).toEqual((grip.userData.closed[b.name] as number[]).map((v) => +v.toFixed(4))));
+    held.release();
+    bones.forEach((b) => expect(b.quaternion.w, b.name).toBe(1));
   });
 });
 

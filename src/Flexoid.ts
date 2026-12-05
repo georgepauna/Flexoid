@@ -1,4 +1,4 @@
-import { AnimationAction, AnimationClip, AnimationMixer, Bone, Color, Group, LoopOnce, LoopRepeat, Matrix4, MeshStandardMaterial, Skeleton, SkinnedMesh } from 'three';
+import { AnimationAction, AnimationClip, AnimationMixer, Bone, Color, Group, LoopOnce, LoopRepeat, Matrix4, MeshStandardMaterial, Object3D, Skeleton, SkinnedMesh } from 'three';
 import { BONE_DEFS, BONE_NAMES, BoneName } from './core/bones';
 import { MeshBuilder } from './core/builder';
 import { BodyParams, resolveBody } from './core/params';
@@ -13,6 +13,7 @@ import { Condition, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, Palette, PartSel
 import { makeMaterial, weathered } from './materials';
 import { packColors, shadeOcclusion } from './core/occlusion';
 import { bakeClip, CLIP_INFO, ClipName } from './anim/clips';
+import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, HoldOptions } from './hold';
 import './parts/all';
 
 const BODY_CHANNELS = {
@@ -46,6 +47,8 @@ export class Flexoid {
   readonly bones = {} as Record<BoneName, Bone>;
   readonly skeleton: Skeleton;
   readonly mixer: AnimationMixer;
+  /** The grip points: empty nodes on the hand bones where a held thing goes (see `hold`). */
+  readonly grips: Record<Hand, Object3D> = { L: new Object3D(), R: new Object3D() };
   rig!: Rig;
 
   private person: Person = {};
@@ -63,6 +66,7 @@ export class Flexoid {
   private current: { name: ClipName; opts: PlayOptions } | null = null;
   private rigVersion = 0;
   private headGrid: HeadGrid | null = null;
+  private held: Partial<Record<Hand, { object: Object3D; fingers: HandGrip | null }>> = {};
 
   constructor(config: FlexoidConfig = {}, opts: { faceResolution?: number } = {}) {
     if (opts.faceResolution) this.faceSize = opts.faceResolution;
@@ -74,6 +78,10 @@ export class Flexoid {
     }
     for (const [name, parent] of BONE_DEFS) if (parent) this.bones[parent].add(this.bones[name]);
     this.object.add(this.bones.Root);
+    for (const hand of ['L', 'R'] as const) {
+      this.grips[hand].name = GRIP_NAMES[hand];
+      this.bones[hand === 'L' ? 'LeftHand' : 'RightHand'].add(this.grips[hand]);
+    }
     this.skeleton = new Skeleton(
       BONE_NAMES.map((n) => this.bones[n]),
       BONE_NAMES.map(() => new Matrix4()),
@@ -260,6 +268,43 @@ export class Flexoid {
   /** Advance animation; call once per frame with the frame time in seconds. */
   update(dt: number): void {
     this.mixer.update(dt);
+    this.settleHands();
+  }
+
+  // ---- things in hands ---------------------------------------------------------
+
+  /**
+   * Put something in a hand: it is parented to that hand's grip point (see `hold.ts` for which way a thing
+   * should face) and the fingers close round it whatever clip plays. Clips drawn for a tool turn the grip
+   * point themselves, so the thing points where the work is.
+   */
+  hold(object: Object3D, hand: Hand = 'R', opts: HoldOptions = {}): this {
+    for (const h of ['L', 'R'] as const) if (this.held[h]?.object === object || h === hand) this.release(h);
+    object.position.set(0, 0, 0);
+    object.quaternion.identity();
+    this.grips[hand].add(object);
+    this.held[hand] = { object, fingers: opts.fingers === false ? null : new HandGrip(this.object, hand) };
+    this.settleHands();
+    return this;
+  }
+
+  /** Let go of what a hand holds; it is returned, taken off the character. */
+  release(hand: Hand): Object3D | null {
+    const h = this.held[hand];
+    if (!h) return null;
+    h.fingers?.release();
+    h.object.removeFromParent();
+    delete this.held[hand];
+    return h.object;
+  }
+
+  /** What a hand holds, if anything. */
+  holding(hand: Hand): Object3D | null {
+    return this.held[hand]?.object ?? null;
+  }
+
+  private settleHands(): void {
+    for (const hand of ['L', 'R'] as const) this.held[hand]?.fingers?.apply();
   }
 
   /** Back to the T-pose. */
@@ -270,6 +315,7 @@ export class Flexoid {
       b.scale.set(1, 1, 1);
     }
     this.placeBones();
+    this.settleHands();
   }
 
   // ---- building ----------------------------------------------------------------
@@ -404,6 +450,14 @@ export class Flexoid {
     this.rigVersion++;
     const { joints, K } = this.rig;
     this.placeBones(); // a running clip is re-baked below and takes over again
+    for (const hand of ['L', 'R'] as const) {
+      const grip = this.grips[hand];
+      const at = gripFrame(this.rig, hand);
+      grip.position.copy(at.position);
+      grip.quaternion.copy(at.quaternion);
+      grip.userData.closed = closedHand(this.rig, hand);
+      this.held[hand]?.fingers?.refresh();
+    }
     BONE_NAMES.forEach((n, i) => this.skeleton.boneInverses[i].makeTranslation(-joints[n].x * K, -joints[n].y * K, -joints[n].z * K));
 
     const c = new Ctx(this.rig);

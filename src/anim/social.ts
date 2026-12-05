@@ -1,7 +1,7 @@
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ArmPose, curve, Pose } from './pose';
 import { ClipDef } from './gait';
-import { hopOver, mix3, mixArm, pulse, REST, stand } from './story';
+import { hopOver, mix3, mixArm, pulse, REST, stand, swung } from './story';
 
 /**
  * People being people: more gestures between two characters, more states of
@@ -381,6 +381,7 @@ export const SOCIAL: Record<string, ClipDef> = {
       p.arm('R', { ...REST, wrist: [20 * bite, 0, 0] });
       p.reach('R', { at: mix3([0.0, -0.09, 0.3], [0.05, 0.26, 0.2], bite), elbow: [0.7, -1, 0], roll: lerp(-40, 60, bite) });
       p.fingers('L', 0.3).fingers('R', 0.7);
+      p.grip('L', { up: [0, 1, 0], fwd: [0, 0, 1] }); // the bowl kept level
       p.foot('L', { x: 0.07, z: 0.02, yaw: 18 });
       p.foot('R', { x: -0.07, z: -0.02, yaw: 14 });
     },
@@ -549,6 +550,8 @@ export const SOCIAL: Record<string, ClipDef> = {
         p.reach('R', { at: mix3([0.2, 0.34, 0.02], [-0.14, -0.2, 0.42], k), space: 'body', elbow: [0.6, -1, 0] });
         p.reach('L', { at: mix3([-0.14, 0.3, 0.1], [0.2, -0.24, 0.38], k), space: 'body', elbow: [0.6, -1, 0] });
         p.fingers('both', 1);
+        // the head behind the right shoulder at the top, and in the trunk ahead and to the left at the bottom
+        p.grip('R', swung(w >= 0 ? mix3([-0.2, 0.95, 0.2], [-0.45, 0.35, -0.82], w) : mix3([-0.2, 0.95, 0.2], [0.5, -0.1, 0.86], -w), [0.89, 0.27, -0.37]));
         p.foot('L', { x: 0.1, z: 0.14, yaw: 10 });
         p.foot('R', { x: -0.12, z: -0.14, yaw: 40, pitch: 20 * k });
       };
@@ -574,6 +577,8 @@ export const SOCIAL: Record<string, ClipDef> = {
         p.reach('R', { at: mix3([0.07, 0.5, 0.02], [0.06, -0.1, 0.5], k), elbow: pole });
         p.reach('L', { at: mix3([0.05, 0.46, 0.06], [0.04, -0.16, 0.47], k), elbow: pole });
         p.fingers('both', 1);
+        const kk = clamp(k, 0, 1);
+        p.grip('R', swung(kk < 0.5 ? mix3([0, 0.3, -0.95], [0, 0.85, 0.5], kk * 2) : mix3([0, 0.85, 0.5], [0, -0.35, 0.94], kk * 2 - 1), [1, 0, 0]));
         p.foot('L', { x: 0.1, z: 0.1, yaw: 14 });
         p.foot('R', { x: -0.1, z: -0.08, yaw: 24 });
       };
@@ -597,6 +602,9 @@ export const SOCIAL: Record<string, ClipDef> = {
       p.reach('R', { at: mix3(mix3([0.12, -0.02, 0.3], [0.1, -0.12, 0.38], down), [0.02, 0.12, 0.2], toss), elbow: [0.7, -1, -0.2] });
       p.reach('L', { at: mix3(mix3([0.08, -0.22, 0.4], [0.06, -0.34, 0.5], down), [0.34, 0.0, 0.3], toss), elbow: [0.5, -1, -0.2] });
       p.fingers('both', 1);
+      // held by its top: the shaft goes down through the other hand to the blade, into the ground and then up and out to the left
+      const blade = mix3(mix3([0.15, -0.98, 0], [0.1, -0.85, 0.5], down), [0.9, -0.35, 0.25], toss);
+      p.grip('R', { up: [-blade[0], -blade[1], -blade[2]], fwd: mix3([0, 0.2, 1], [0.2, 1, 0.2], toss) });
       p.foot('L', { x: 0.1, z: 0.12, yaw: 14 });
       p.foot('R', { x: -0.1, z: -0.1, yaw: 30, pitch: 16 * down });
     },
@@ -645,6 +653,7 @@ export const SOCIAL: Record<string, ClipDef> = {
       p.arm('L', REST);
       p.reach('L', { at: [0.03 * cos(ph) * reel, -0.2 + 0.03 * sin(ph) * reel + 0.08 * tug, 0.2], space: 'body', elbow: [0.7, -1, -0.2] });
       p.fingers('R', 1).fingers('L', 0.8);
+      p.grip('R', { up: mix3([0.04, 0.5, 0.86], [0, 0.9, 0.44], tug), fwd: [0, -0.6, 0.8] }); // out over the water, and whipped up at the bite
       p.foot('L', { x: 0.08, z: 0.1, yaw: 12 });
       p.foot('R', { x: -0.08, z: -0.08, yaw: 26 });
     },
@@ -687,6 +696,7 @@ export const SOCIAL: Record<string, ClipDef> = {
       p.reach('R', { at: [0.12 - 0.16 * s, -0.1, 0.42], space: 'body', elbow: [0.6, -1, 0], roll: -35 });
       p.arm('L', { raise: -62, swing: -8, elbow: 36, twist: -8 });
       p.fingers('R', 1).fingers('L', 0.45);
+      p.grip('R', { fwd: [0.3 * s, -0.45, 0.9], up: [0, 1, 0], lead: 'fwd' }); // hung from its handle, the spout tipped down ahead
       p.foot('L', { x: 0.1, z: 0.04, yaw: 20 });
       p.foot('R', { x: -0.1, z: -0.02, yaw: 18 });
     },

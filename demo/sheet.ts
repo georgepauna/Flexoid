@@ -1,7 +1,9 @@
 // Dev-only contact sheet: renders many characters / poses / angles into one image.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { Condition, Flexoid, FlexoidConfig, ClipName, PRESETS, InkRenderer, recolor } from '../src';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { Condition, exportGLB, Flexoid, FlexoidConfig, ClipName, HandGrip, PRESETS, InkRenderer, recolor } from '../src';
+import { PROPS } from './props';
 
 interface Cell {
   config?: FlexoidConfig | string;
@@ -17,6 +19,10 @@ interface Cell {
   y?: number;
   label?: string;
   wire?: boolean;
+  /** Test props in the hands (see props.ts). */
+  hold?: { L?: string; R?: string; fingers?: boolean };
+  /** Show it the way a game gets it: exported to GLB, loaded back, and played with a plain mixer. */
+  glb?: boolean;
 }
 interface Spec {
   cols: number;
@@ -43,7 +49,7 @@ const ink = new InkRenderer(renderer, (spec as any).ink ?? {});
 ink.enabled = (spec as any).ink !== false;
 ink.setSize(spec.w, spec.h);
 renderer.setScissorTest(true);
-spec.cells.forEach((cell, i) => {
+for (const [i, cell] of spec.cells.entries()) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(spec.bg ?? '#aab3bd');
   scene.environment = env;
@@ -64,11 +70,30 @@ spec.cells.forEach((cell, i) => {
   if (cell.recolor !== undefined) cfg = recolor(cfg, cell.recolor);
   if (cell.condition) cfg = { ...cfg, condition: cell.condition };
   const f = new Flexoid(cfg);
-  scene.add(f.object);
   (window as any).__f = f;
-  if (cell.anim) {
-    f.play(cell.anim, { fade: 0 });
-    f.update(cell.time ?? 0);
+  if (cell.glb) {
+    const gltf = await new GLTFLoader().parseAsync(await exportGLB(f, { animations: cell.anim ? [cell.anim] : 'none' }), '');
+    scene.add(gltf.scene);
+    (window as any).__gltf = gltf;
+    const mixer = new THREE.AnimationMixer(gltf.scene);
+    if (cell.anim) mixer.clipAction(gltf.animations[0]).play();
+    mixer.update(cell.time ?? 0);
+    for (const hand of ['L', 'R'] as const) {
+      const prop = cell.hold?.[hand] ?? '';
+      if (!PROPS[prop]) continue;
+      gltf.scene.getObjectByName(hand === 'L' ? 'LeftGrip' : 'RightGrip')!.add(PROPS[prop]());
+      if (cell.hold?.fingers !== false) new HandGrip(gltf.scene, hand).apply();
+    }
+  } else {
+    scene.add(f.object);
+    if (cell.anim) {
+      f.play(cell.anim, { fade: 0 });
+      f.update(cell.time ?? 0);
+    }
+    for (const hand of ['L', 'R'] as const) {
+      const prop = cell.hold?.[hand] ?? '';
+      if (PROPS[prop]) f.hold(PROPS[prop](), hand, { fingers: cell.hold?.fingers });
+    }
   }
   if ((cell as any).hide) f.object.traverse((o: any) => { if (o.isMesh && new RegExp((cell as any).hide).test(o.name)) o.visible = false; });
   if (cell.wire) f.object.traverse((o: any) => { if (o.isMesh) o.material.wireframe = true; });
@@ -93,5 +118,5 @@ spec.cells.forEach((cell, i) => {
     d.style.cssText = `position:absolute;left:${cx + 6}px;top:${Math.floor(i / spec.cols) * spec.h + 4}px;font:12px monospace;color:#111;background:#fffa;padding:1px 4px`;
     document.body.appendChild(d);
   }
-});
+}
 (window as any).__done = true;

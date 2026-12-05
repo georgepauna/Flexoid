@@ -1,5 +1,5 @@
 import { clamp, lerp, smoothstep, TAU } from '../core/math';
-import { ArmPose, curve, Pose } from './pose';
+import { ArmPose, curve, GripAim, Pose } from './pose';
 import { ClipDef, stride } from './gait';
 
 /**
@@ -34,6 +34,12 @@ export function mixArm(a: ArmPose, b: ArmPose, k: number): ArmPose {
 export const mix3 = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
 /** 0 → 1 between a and b, back to 0 between c and d. */
 export const pulse = (t: number, a: number, b: number, c: number, d: number) => smoothstep(a, b, t) * (1 - smoothstep(c, d, t));
+/** A tool swung round an axis: its head goes along `dir`, and its edge leads the way round. */
+export const swung = (dir: V3, about: V3, mix = 1): GripAim => ({
+  up: dir,
+  fwd: [about[1] * dir[2] - about[2] * dir[1], about[2] * dir[0] - about[0] * dir[2], about[0] * dir[1] - about[1] * dir[0]],
+  mix,
+});
 /** A foot picked up and put down again while k goes 0 → 1. */
 export const hopOver = (k: number, h: number) => h * sin(Math.PI * clamp(k, 0, 1));
 
@@ -642,6 +648,7 @@ export const STORY: Record<string, ClipDef> = {
         p.head(-20 * tip, 0, 0);
         p.arm('R', { ...REST, wrist: [10, 0, 0], shrug: 4 * v });
         p.reach('R', { at: [0.07, -0.11 + 0.05 * tip, 0.19], space: 'head', elbow: [0.8, -1 + 0.3 * tip, 0.1], mix: v });
+        p.grip('R', { up: mix3([0, 1, 0], [0.12, 0.42, -0.9], tip), fwd: [0, 0, 1] }); // kept upright, and tipped to the lips
         p.fingers('R', lerp(0.45, 0.7, smoothstep(0, 0.2, t)));
       };
     })(),

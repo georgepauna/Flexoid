@@ -52,8 +52,9 @@ FlexoidConfig ──► age, build, frame ──► body sliders ──► Rig (
 | `src/Flexoid.ts` | the class users hold: config in, meshes and mixer out |
 | `src/config.ts`, `presets.ts`, `random.ts` | config types and palettes; the 59 presets and their grouping; `randomConfig` (any body in anything), `randomPerson` (the ordinary people of a walk of life: the tables of odds at the top of it are where a crowd is tuned), `recolor` |
 | `src/catalogue.ts` | the catalogue as data for tools and language models: `describeCatalogue`, `catalogueText`, `configSchema`, `validateConfig` |
+| `src/hold.ts` | things in hands: where each hand's grip point sits and how it faces (`gripFrame`), the closed hand (`closedHand`), `HandGrip` (keeps a hand closed on a Flexoid or on a loaded file) |
 | `src/export.ts`, `src/node.ts` | GLB/glTF export; shims that make it work in Node |
-| `demo/` | the Workshop (`main.ts`) and the contact-sheet page (`sheet.ts`) |
+| `demo/` | the Workshop (`main.ts`), the contact-sheet page (`sheet.ts`) and the plain props it puts in hands (`props.ts`) |
 
 ## The rig
 
@@ -112,7 +113,7 @@ Arms and legs are separate tubes from the torso. On bare skin, `body.ts` joins t
 
 ## Export
 
-`exportGLB` / `exportGLTF` put the character in its rest pose at the origin, take the clips asked for (`animations: ClipName[] | 'all' | 'none'`, plus `extraClips` of your own), add tangents to normal-mapped meshes, run three's `GLTFExporter` and put the live pose back. The file has one skeleton, one skinned mesh per channel with humanoid bone names, and the textures embedded. In Node, `src/node.ts` supplies `FileReader`, a canvas stand-in and a PNG encoder; import it before exporting.
+`exportGLB` / `exportGLTF` put the character in its rest pose at the origin, take the clips asked for (`animations: ClipName[] | 'all' | 'none'`, plus `extraClips` of your own), add tangents to normal-mapped meshes, run three's `GLTFExporter` and put the live pose back. The file has one skeleton, one skinned mesh per channel with humanoid bone names, and the textures embedded. The two grip points are ordinary nodes under the hand bones (not joints of the skin), written with their closed-hand pose as extras, and anything held at the time goes with them; each animation carries its `CLIP_INFO` entry as extras. In Node, `src/node.ts` supplies `FileReader`, a canvas stand-in and a PNG encoder; import it before exporting.
 
 ## Design rules that keep it working
 
