@@ -2,7 +2,7 @@
 
 There are no keyframe files. A clip is a function that describes a pose at a time with a handful of readable controls; legs and reaching arms are solved by IK; the result is sampled at 30 frames a second and baked into a three.js `AnimationClip` for the character's own skeleton. Because the bake is per skeleton, a clip fits a 1.2 m figure and a 2.3 m one equally, and it exports to any engine as plain bone tracks.
 
-`README.md` covers playing clips, what `speed`, `heading`, `turn`, `ends` and `holds` mean to a game, and how a game puts things in the hands. This is about writing them.
+`README.md` covers playing clips, what `speed`, `heading`, `turn`, `ends` and `holds` mean to a game, how a game puts things in the hands, and the moments a clip marks for it. This is about writing them.
 
 ## Where things are
 
@@ -10,7 +10,7 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 |---|---|
 | `src/anim/pose.ts` | `Pose` (the controls), `Solver` (IK and the bone rotations), `curve`, the `ArmPose` / `Reach` / `FootPose` types |
 | `src/anim/gait.ts` | `ClipInfo`, `HandUse`, `ClipDef`, `ClipGroup`, `stride` (a foot's path for a gait that does not slide) |
-| `src/anim/clips.ts` | the basic set, the `ClipName` union, `CLIP_INFO`, `CLIP_GROUPS`, per-clip finger defaults (`HANDS`), what each clip's hands hold (`HELD`), the cape solver, key thinning, grip tracks, `bakeClip` |
+| `src/anim/clips.ts` | the basic set, the `ClipName` union, `CLIP_INFO`, `CLIP_GROUPS`, per-clip finger defaults (`HANDS`), what each clip's hands hold (`HELD`), each clip's moments (`MARKS`), the cape solver, key thinning, grip tracks, `bakeClip` |
 | `src/hold.ts` | the grip points: where they sit in the hand and which way they face (`gripFrame`), the closed hand (`closedHand`, `HandGrip`) |
 | `src/anim/story.ts` | adventure and story clips: sneaking, carrying, talking, feeling, handling things, a fight from guard to defeat; `REST`, `mixArm` |
 | `src/anim/moves.ts` | getting around: strafes, turns, sprint, limp, roll, slide, crawl, swim, hang, mantle, vault, sitting and waiting poses |
@@ -42,7 +42,7 @@ Nod: {
 
 `fn(p, t, u)` is called for every frame with a fresh `Pose`: `t` is the time in seconds, `u` is `t / duration` (0..1). For a loop, the last frame is evaluated at `u = 0` so it closes exactly; write loops in terms of `u` (`sin(u * TAU)`) and one-shots in terms of `t`.
 
-`ClipInfo`: `label`, `group`, `duration`, `loop`, and for the game: `holds` (ends in a pose to be held, like lying dead), `speed` (m/s over the ground at 1.75 m that the motion implies; the clip itself stays on the spot), `heading` (direction of that speed in degrees, 90 = to the figure's left), `turn` (degrees the character should be turned over the clip), `ends` (where a climbing clip leaves the figure: left, up, forward in metres), `hands` (what each hand has hold of: filled in from the `HELD` table in `clips.ts`, not in the clip's own definition). `bakeClip` copies the whole entry into `clip.userData`, which the exporter writes as the animation's extras.
+`ClipInfo`: `label`, `group`, `duration`, `loop`, and for the game: `holds` (ends in a pose to be held, like lying dead), `speed` (m/s over the ground at 1.75 m that the motion implies; the clip itself stays on the spot), `heading` (direction of that speed in degrees, 90 = to the figure's left), `turn` (degrees the character should be turned over the clip), `ends` (where a climbing clip leaves the figure: left, up, forward in metres), `hands` (what each hand has hold of: filled in from the `HELD` table in `clips.ts`, not in the clip's own definition), `marks` (its moments, from the `MARKS` table in the same way; `gait.ts` has the kinds and `marksPassed`). `bakeClip` copies the whole entry into `clip.userData`, which the exporter writes as the animation's extras.
 
 ## The controls
 
@@ -88,8 +88,9 @@ The reference is a comic: exaggerated, readable, never floaty.
 1. Add the definition to the fitting set (`story.ts`, `moves.ts`, `social.ts`, `combat.ts`).
 2. Add its name to the `ClipName` union in `clips.ts`, on the line of its group.
 3. Optionally give it finger defaults in `HANDS` (`[left, right]` curl).
-4. Look at it: a contact sheet of the clip at six or eight times across its duration, from the front and the side, on the default body and on `Bruiser` or a small body. Hands inside the torso and knees bending backwards only show in pictures.
-5. `npx vitest run -t "bakes every clip"` (finite, loopable keys on every body), `-t "says how the character moves"`, `-t "plays and keeps feet on the floor"`.
+4. Give it its moments in `MARKS`: a `step` for every foot that comes down, the `strike` or `launch` of an attack, `reach` and `release` where a hand takes a thing and lets it go (the same times as `from` and `to` in `HELD`). `npx tsx scripts/dev/marks.ts MyClip` prints what the feet and the hands do: when each foot is asked to plant and is seen to, when each hand and foot is fastest and furthest out, and a table over time. A blow is marked where it would meet something, a frame or two after the limb is fastest, not at the end of the follow-through.
+5. Look at it: a contact sheet of the clip at six or eight times across its duration, from the front and the side, on the default body and on `Bruiser` or a small body, and one cell at each mark's time. Hands inside the torso and knees bending backwards only show in pictures.
+6. `npx vitest run -t "bakes every clip"` (finite, loopable keys on every body), `-t "says how the character moves"`, `-t "plays and keeps feet on the floor"`, `-t "the moments of a clip"` (a footfall the clip does not mark fails here, and so does a mark where no foot comes down).
 
 A sheet of one clip over time:
 

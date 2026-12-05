@@ -94,6 +94,8 @@ AGE=child npx tsx scripts/dev/people-spec.ts /tmp/kids.json modern townsfolk 8
 npx tsx scripts/dev/walks.ts wasteland townsfolk
 ```
 
+`scripts/dev/marks.ts` prints what the feet and hands of every clip do, or of the clips named with a table over time, for writing and checking the `marks` in `CLIP_INFO` (see `docs/ANIMATION.md`).
+
 `scripts/dev/digest.ts` prints a hash of the geometry of every preset, of a set of random characters and of the bone tracks of every clip. Run it before and after a change to shared code (`npx tsx scripts/dev/digest.ts > before.txt`): presets and clips that should not have changed must hash the same. Random characters change whenever a part is added or filed under another world.
 
 ### The Workshop itself
@@ -126,6 +128,7 @@ node scripts/dev/workshop-shot.cjs /tmp/workshop.png 1380 900 dark
 | `catalogue as data` | every part has its sentence and valid walks of life; `describeCatalogue` is plain JSON limited to its theme; `configSchema` has nothing a strict response format refuses; an answer that fits the schema builds once validated; `validateConfig` repairs, reports and is idempotent; clashes; presets pass untouched |
 | `animation` | every clip bakes with finite, loopable keys on every body; clips are filed in groups; `speed`/`heading`/`turn`/`ends` are sane; key thinning stays within tolerance; hands reach their targets; feet stay on the floor |
 | `things in hands` | a grip point in each fist, mirrored, facing the documented way on every body; `hold` closes the fingers whatever plays and `release` gives them back; `CLIP_INFO.hands` is sane; the clips drawn for a tool turn the grip (and nothing but the grip) so that a pick, a blade, a pistol, a long gun and a cup point where they should; the file carries the grip nodes, the closed hand and the tool tracks |
+| `the moments of a clip` | marks are in order, inside the clip, on real bones, and in the baked clip's `userData`; every footfall the played clip shows has a `step` (or a `land`) within a tenth of a second and every `step` has a foot coming down; a `strike` falls within a tenth of a second after the limb is fastest; feet are off the ground between `leap` and `land` and the hips are down at a fall's; `reach` and `release` agree with `hands`; `marksPassed` windows and loops; `onMark` hears a walk's footfalls and a punch's one blow; the file carries the marks |
 | `a face that moves` | no shapes until `expression` is used, then two on the head, kept through a rebuild; the mouth opens 7–11 mm and nothing above it or behind the ears moves; the lids cover the eyeball and clear it on the way, for every eye shape at every size; a beard, a chin strap and a cloth mask ride the jaw, a hat that stands clear carries nothing, a covered mouth opens 40%; `Expression` blinks, talks, stops and takes values by hand; the file has the targets only when asked, at rest, and no clip drives them |
 | `export` | a GLB has one skeleton, skinned meshes and the animations asked for |
 

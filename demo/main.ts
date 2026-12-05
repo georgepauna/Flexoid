@@ -292,6 +292,15 @@ function start(resumed: Saved): void {
     window.clearTimeout(back);
     if (!info.loop) back = window.setTimeout(() => anim === done && play('Idle'), info.holds ? 1800 : 350);
   });
+  // the playing clip's moments, as a game would hear them
+  const moment = $('moment');
+  let said = 0;
+  flex.onMark = (mark) => {
+    moment.textContent = `${mark.kind} · ${mark.bone.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()}`;
+    moment.classList.add('on');
+    window.clearTimeout(said);
+    said = window.setTimeout(() => moment.classList.remove('on'), 150);
+  };
   let group: ClipGroup = CLIP_INFO[anim].group;
   function paintMotion(): void {
     const tabs = CLIP_GROUPS.map((g) =>

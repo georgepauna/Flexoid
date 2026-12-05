@@ -13,11 +13,12 @@ A map of what exists, what is known to be weak, and what has not been built. Wri
 - **The catalogue as data**: every part says what it is and who would wear it (`about`, `walks`, `frame`); `describeCatalogue(theme)` and `catalogueText(theme)` hand the whole catalogue to a tool or a language model, `configSchema(theme)` is a strict-format JSON Schema for its answer, and `validateConfig(config, theme)` repairs a config and lists what it changed, including parts that cannot be worn together (`CLASHES`).
 - **Animation**: 117 baked clips in nine groups (plus the T-pose), cape motion baked in.
 - **Things in hands**: a grip point in each hand (`f.grips`, `LeftGrip` / `RightGrip` in the file) with a documented frame, `hold` / `release` with the fingers closed round the thing, `CLIP_INFO[name].hands` for what each clip holds and how, and a grip track in the clips drawn for a tool so that it points where the work is (`src/hold.ts`). Props themselves are the game's.
+- **Moments**: `CLIP_INFO[name].marks` on 60 clips: footfalls, leaps and landings, the blow or the tool landing, the missile away, the blow taken, the hand on the thing and off it, each with its time and the bone that does it. In the baked clip's `userData` and the file's extras; `f.onMark` hears them live and `marksPassed` reads them for a game's own mixer.
 - **A face that moves**: two morph targets laid over the head on first use of `f.expression` (or `exportGLB(f, { face: true })`), `mouthOpen` and `blink`; beards, chin straps and cloth masks ride the jaw; `Expression` talks, blinks and takes values by hand, on a Flexoid or on a loaded file (`src/expression.ts`). Built without them, a character is byte for byte what it was.
 - **Look**: inked textures per material at four wear levels, painted shading and contact shadows in vertex colours, `InkRenderer` outlines.
 - **Export**: GLB/glTF with skeleton, grip points, skins, materials, textures and chosen clips, each clip with its `CLIP_INFO` entry as extras, and the face shapes on request; works in Node.
 - **Workshop**: the customizer in `demo/`.
-- **Tests**: 97, all passing at the last full run.
+- **Tests**: 103, all passing at the last full run.
 
 ## Known weak spots
 
@@ -40,6 +41,14 @@ None of these break a build; they are things a close look will find.
 - `Attack`, `Slash` and `Stab` turn a blade further than a wrist would: close up, the hilt sits askew in the fist.
 - The grip is one point for a fist round a handle about 3 cm thick. Thicker things sink into the fingers, a thing on an open palm (`Give`) lies on its side, and the fingers have one closed pose, not one per prop.
 - `Hammer`, `Shoot`, `Phone`, `Eat`'s spoon and every clip not drawn for a tool leave the grip as the hand holds a thing by itself: a sword carried through `Walk` points ahead and a little down.
+
+### Moments
+
+- The marks are written by hand beside the clips (`MARKS` in `src/anim/clips.ts`), read off the motion. The tests hold footfalls, strikes, leaps and landings to what the baked clip does; a `reach` or a `release` is only held to the `hands` entry and, for a few, to where the hand is.
+- A mark names the hand, not the weapon's edge or the tool's head: where the blow falls is a prop's length further out, and the game knows the prop.
+- `struck` is on `Chest` in `Hit`, `Knockdown` and `Die` whatever the blow was; the clips are one reaction each, not one per place hit. All three begin with the blow, so their mark is at 0: a body thrown by `Knockdown` is clear of the ground by 0.2 s, which is what an eye puts the hit at.
+- What comes down in `Crawl` (elbows and knees), the hands in `Roll` and `GetUp`, the keys of `Type`, the spoon of `Eat` and the cup of `Drink` are not marked.
+- `onMark` hears the clip last played only: a clip that is fading out says nothing more. A clip played backwards, or a loop that goes round more than once in one update, is not followed.
 
 ### The moving face
 
@@ -94,6 +103,7 @@ Ideas that came up and were left, roughly by how much they would add:
 - `age`, `build` and `frame` only move defaults. They never change what a config that names its sliders, face and colours builds, and a config without them builds the hero.
 - Every part carries a sentence and its walks of life (in its definition or in `src/parts/about.ts`); what cannot be worn together is a rule between tags in `src/parts/clash.ts`, found by looking at a sheet.
 - Every design is an original generic archetype in the comic style; nothing recreates an existing character, costume, logo or brand.
+- A clip's moments are data beside it (`MARKS`), not code in it, and the tests measure them against the baked motion: a new clip that steps, strikes or lets go lists them.
 - A clip moves no bone for a held thing: what a tool needs is a grip track (`p.grip`), so every clip stays what it was with empty hands.
 - What a game may want at run time but a still character does not need (the face shapes) is laid on when asked for, never by default: a config builds the same meshes it always did.
 - The README's parts table and counts follow the code.

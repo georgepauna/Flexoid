@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BufferGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
 import '../src/node';
-import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, findClashes, fingerBones, Flexoid, FlexoidConfig, FRAMES, getPart, GRIP_NAMES, HandGrip, listParts, PartDef, personBody, PRESET_GROUPS, PRESETS, randomConfig, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, validateConfig, WALKS } from '../src';
+import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, findClashes, fingerBones, Flexoid, FlexoidConfig, FRAMES, getPart, GRIP_NAMES, HandGrip, listParts, marksPassed, PartDef, personBody, PRESET_GROUPS, PRESETS, randomConfig, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, validateConfig, WALKS } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -1037,6 +1037,213 @@ describe('things in hands', () => {
     bones.forEach((b) => expect(b.quaternion.toArray().map((v) => +v.toFixed(4)), b.name).toEqual((grip.userData.closed[b.name] as number[]).map((v) => +v.toFixed(4))));
     held.release();
     bones.forEach((b) => expect(b.quaternion.w, b.name).toBe(1));
+  });
+});
+
+describe('the moments of a clip', () => {
+  const HZ = 120;
+  const TRACKED = ['LeftFoot', 'RightFoot', 'LeftToes', 'RightToes', 'LeftHand', 'RightHand', 'Hips'] as const;
+  type Tracked = (typeof TRACKED)[number];
+  const body = new Flexoid({}, { faceResolution: 64 });
+  const seen = new Map<ClipName, Record<Tracked, Vector3>[]>();
+  /** Where the feet, the hands and the hips are through a clip, 120 times a second, in metres at 1.75 m. */
+  const watch = (name: ClipName) => {
+    if (!seen.has(name)) {
+      const action = body.play(name, { fade: 0 });
+      const n = Math.round(CLIP_INFO[name].duration * HZ);
+      const frames: Record<Tracked, Vector3>[] = [];
+      for (let i = 0; i <= n; i++) {
+        action.time = Math.min(i / HZ, CLIP_INFO[name].duration - 1e-4);
+        body.mixer.update(0);
+        body.object.updateMatrixWorld(true);
+        frames.push(Object.fromEntries(TRACKED.map((b) => [b, body.bones[b].getWorldPosition(new Vector3()).divideScalar(body.rig.K)])) as Record<Tracked, Vector3>);
+      }
+      seen.set(name, frames);
+    }
+    return seen.get(name)!;
+  };
+  const frame = (name: ClipName, t: number) => watch(name)[clampIndex(name, Math.round(t * HZ))];
+  const clampIndex = (name: ClipName, i: number) => Math.max(0, Math.min(watch(name).length - 1, i));
+  /** A foot's height off the floor: its lower end, the ankle, or the ball when the heel is up. */
+  const sole = (fr: Record<Tracked, Vector3>, side: 'Left' | 'Right') => Math.min(fr[`${side}Foot`].y - 0.085, fr[`${side}Toes`].y - 0.03);
+  const fastest = (name: ClipName, bone: Tracked) => {
+    const frames = watch(name);
+    let best = 1;
+    const v = (i: number) => frames[i][bone].distanceTo(frames[i - 1][bone]);
+    for (let i = 2; i < frames.length; i++) if (v(i) > v(best)) best = i;
+    return best / HZ;
+  };
+  const marks = (name: ClipName, kind?: string) => (CLIP_INFO[name].marks ?? []).filter((m) => !kind || m.kind === kind);
+  /** How far apart two times of a clip are, round the loop if it is one. */
+  const apart = (name: ClipName, a: number, b: number) => {
+    const d = Math.abs(a - b);
+    return CLIP_INFO[name].loop ? Math.min(d, CLIP_INFO[name].duration - d) : d;
+  };
+
+  it('are in order, on bones that exist, and travel with the baked clip', () => {
+    const KINDS = ['step', 'leap', 'land', 'strike', 'launch', 'struck', 'reach', 'release'];
+    let marked = 0;
+    for (const name of Flexoid.animations) {
+      const info = CLIP_INFO[name];
+      if (!info.marks) continue;
+      marked++;
+      expect(info.marks.length, name).toBeGreaterThan(0);
+      info.marks.forEach((m, i) => {
+        expect(KINDS, `${name}: ${m.kind}`).toContain(m.kind);
+        expect(BONE_NAMES, `${name}: ${m.bone}`).toContain(m.bone);
+        expect(m.t, `${name}: ${m.kind} inside the clip`).toBeGreaterThanOrEqual(0);
+        expect(m.t, `${name}: ${m.kind} inside the clip`).toBeLessThan(info.duration);
+        if (i) expect(m.t, `${name}: in order`).toBeGreaterThanOrEqual(info.marks![i - 1].t);
+      });
+    }
+    expect(marked).toBeGreaterThan(50);
+    // every gait says when its feet come down, every attack when it counts
+    for (const name of Flexoid.animations) {
+      const info = CLIP_INFO[name];
+      if (info.group === 'Move') expect(marks(name, 'step').length, `${name}: footfalls`).toBeGreaterThan(0);
+    }
+    for (const name of ['Attack', 'Punch', 'Kick', 'Slash', 'Stab', 'Smash', 'Uppercut', 'Roundhouse', 'Chop', 'Mine', 'Hammer'] as const) expect(marks(name, 'strike').length, `${name}: one blow`).toBe(1);
+    for (const name of ['Throw', 'Cast', 'Shoot', 'FirePistol', 'FireRifle', 'Summon'] as const) expect(marks(name, 'launch').length, `${name}: one shot`).toBe(1);
+    for (const name of ['Hit', 'Knockdown', 'Die', 'Parry'] as const) expect(marks(name, 'struck').length, `${name}: the blow it answers`).toBe(1);
+    // what a game measured off the motion by hand before the marks were there
+    expect(marks('Punch', 'strike')[0].t).toBeCloseTo(0.24, 1);
+    expect(marks('Smash', 'strike')[0].t).toBeCloseTo(0.65, 1);
+    expect(marks('Hit', 'struck')[0].t).toBe(0);
+    expect(marks('Knockdown', 'struck')[0].t).toBe(0);
+    expect(body.getClip('Walk').userData.marks).toEqual(CLIP_INFO.Walk.marks);
+    expect(body.getClip('Idle').userData.marks).toBeUndefined();
+  });
+
+  it('put a footfall where a foot comes down, and nowhere else', () => {
+    // lying, sitting, in the water, in the air or on a ladder there is no floor to come down on
+    const NO_FLOOR: ClipName[] = ['Sleep', 'Sit', 'SitGround', 'Meditate', 'Crouch', 'Kneel', 'Drive', 'Ride', 'Crawl', 'Swim', 'Tread', 'Hang', 'Fly', 'Fall', 'Climb', 'Mantle', 'Die', 'Knockdown', 'GetUp', 'Gather'];
+    for (const name of Flexoid.animations) {
+      if (name === 'TPose' || NO_FLOOR.includes(name)) continue;
+      const info = CLIP_INFO[name];
+      const frames = watch(name);
+      const n = frames.length - 1;
+      for (const side of ['Left', 'Right'] as const) {
+        const floor = Math.min(...frames.map((fr) => sole(fr, side)));
+        const y = (i: number) => sole(frames[i], side) - floor;
+        // seen: down through 15 mm after having been above 40 mm; a loop is gone round twice so that a foot in the air at the start is seen to land
+        let up = y(0) > 0.04;
+        const falls: number[] = [];
+        for (let k = 0; k <= (info.loop ? 2 * n : n); k++) {
+          const i = info.loop ? k % n : k;
+          if (!up && y(i) > 0.04) up = true;
+          else if (up && y(i) < 0.015) {
+            up = false;
+            if (!info.loop || k >= n) falls.push(i / HZ);
+          }
+        }
+        const told = marks(name).filter((m) => (m.kind === 'step' && m.bone === `${side}Foot`) || m.kind === 'land');
+        for (const t of falls) expect(Math.min(1, ...told.map((m) => apart(name, m.t, t))), `${name}: the ${side.toLowerCase()} foot comes down at ${t.toFixed(2)}`).toBeLessThan(0.1);
+        // told: at the mark the foot is down, and it was in the air on the way there
+        for (const m of marks(name, 'step').filter((m) => m.bone === `${side}Foot`)) {
+          const at = Math.round(m.t * HZ);
+          const before = Array.from({ length: 36 }, (_, k) => y(info.loop ? (((at - k) % n) + n) % n : Math.max(0, at - k)));
+          expect(Math.min(y(clampIndex(name, at)), y(clampIndex(name, at + 6))), `${name}: the ${side.toLowerCase()} foot is down at ${m.t}`).toBeLessThan(0.025);
+          expect(Math.max(...before), `${name}: the ${side.toLowerCase()} foot was lifted before ${m.t}`).toBeGreaterThan(0.012);
+        }
+      }
+    }
+  });
+
+  it('land a blow just as the fist, the foot or the tool is fastest, and let fly as the hand is', () => {
+    for (const name of Flexoid.animations) {
+      for (const m of marks(name)) {
+        // a spade is pushed in, not swung; a shot, a spell held overhead and a loosed string are no swing of the hand either
+        if (name === 'Dig' || !(m.kind === 'strike' || (m.kind === 'launch' && (name === 'Throw' || name === 'Cast')))) continue;
+        const peak = fastest(name, m.bone as Tracked);
+        expect(m.t - peak, `${name}: ${m.kind} at ${m.t}, ${m.bone} fastest at ${peak.toFixed(2)}`).toBeGreaterThanOrEqual(0);
+        expect(m.t - peak, `${name}: ${m.kind} at ${m.t}, ${m.bone} fastest at ${peak.toFixed(2)}`).toBeLessThan(0.1);
+      }
+    }
+    // a thrust lands with the arm or the leg all but straight
+    for (const name of ['Punch', 'Stab', 'Kick'] as const) {
+      const m = marks(name, 'strike')[0];
+      const out = watch(name).map((fr) => fr[m.bone as Tracked].distanceTo(fr.Hips));
+      expect(out[Math.round(m.t * HZ)], `${name}: reach at the blow`).toBeGreaterThan(0.9 * Math.max(...out));
+    }
+  });
+
+  it('leave the ground at a leap and are back on it at a landing', () => {
+    const feet = (name: ClipName, t: number) => {
+      const fr = frame(name, t);
+      const floor = (side: 'Left' | 'Right') => Math.min(...watch(name).map((x) => sole(x, side)));
+      return [sole(fr, 'Left') - floor('Left'), sole(fr, 'Right') - floor('Right')];
+    };
+    for (const name of ['Jump', 'Flip', 'Vault', 'Cheer'] as const) {
+      const [off] = marks(name, 'leap');
+      const [on] = marks(name, 'land');
+      expect(on.t, name).toBeGreaterThan(off.t);
+      expect(Math.min(...feet(name, off.t - 0.08)), `${name}: a foot on the ground before the leap`).toBeLessThan(0.04);
+      expect(Math.min(...feet(name, (off.t + on.t) / 2)), `${name}: both feet in the air`).toBeGreaterThan(0.1);
+      expect(Math.max(...feet(name, on.t + 0.04)), `${name}: both feet down after the landing`).toBeLessThan(0.04);
+    }
+    expect(Math.min(...feet('Land', 0)), 'Land starts in the air').toBeGreaterThan(0.1);
+    expect(Math.max(...feet('Land', marks('Land', 'land')[0].t + 0.04))).toBeLessThan(0.04);
+    // a fall ends with the body on the ground: the hips are down, and were well up a third of a second before
+    for (const name of ['Knockdown', 'Die'] as const) {
+      const [on] = marks(name, 'land');
+      expect(frame(name, on.t).Hips.y, `${name}: down`).toBeLessThan(0.25);
+      expect(frame(name, on.t - 0.33).Hips.y, `${name}: still falling`).toBeGreaterThan(0.45);
+      expect(frame(name, on.t + 0.3).Hips.y - frame(name, on.t).Hips.y, `${name}: and stays down`).toBeLessThan(0.05);
+    }
+  });
+
+  it('say when a hand takes a thing and lets it go, as the hands entry does', () => {
+    for (const name of Flexoid.animations) {
+      for (const side of ['L', 'R'] as const) {
+        const use = CLIP_INFO[name].hands?.[side];
+        const bone = side === 'L' ? 'LeftHand' : 'RightHand';
+        if (use?.from) expect(marks(name, 'reach').some((m) => m.bone === bone && m.t === use.from), `${name}: taken at ${use.from}`).toBe(true);
+        if (use?.to) expect(marks(name).some((m) => (m.kind === 'release' || m.kind === 'launch') && m.bone === bone && m.t === use.to), `${name}: let go at ${use.to}`).toBe(true);
+      }
+    }
+    // the hand is where the thing is: at the floor for what is picked up, as far out as it goes on a switch
+    expect(frame('PickUp', marks('PickUp', 'reach')[0].t).RightHand.y, 'the wrist, a hand above the floor').toBeLessThan(0.25);
+    const out = watch('Interact').map((fr) => fr.RightHand.z);
+    expect(out[Math.round(marks('Interact', 'reach')[0].t * HZ)]).toBeGreaterThan(Math.max(...out) - 0.05);
+    // and the palms are together at a clap
+    for (const m of marks('Clap', 'reach')) {
+      const gap = (t: number) => frame('Clap', t).LeftHand.distanceTo(frame('Clap', t).RightHand);
+      expect(gap(m.t), `Clap at ${m.t}`).toBeLessThan(gap(m.t + 0.1) - 0.1);
+    }
+  });
+
+  it('tell a game what it went through, live and from a file', async () => {
+    const walk = CLIP_INFO.Walk;
+    const kinds = (list: { kind: string; bone: string }[]) => list.map((m) => `${m.kind} ${m.bone}`);
+    expect(kinds(marksPassed(walk, 0, 0.1))).toEqual(['step LeftFoot']);
+    expect(marksPassed(walk, 0.1, 0.5)).toEqual([]);
+    expect(kinds(marksPassed(walk, 0.5, 0.6))).toEqual(['step RightFoot']);
+    expect(kinds(marksPassed(walk, 0.3, 0.52)), 'up to, not including').toEqual([]);
+    expect(kinds(marksPassed(walk, 0.52, 0.55))).toEqual(['step RightFoot']);
+    expect(kinds(marksPassed(walk, 1.0, 0.02)), 'round the loop').toEqual(['step LeftFoot']);
+    expect(kinds(marksPassed(walk, 0.4, 0.1)), 'round the loop').toEqual(['step RightFoot', 'step LeftFoot']);
+    expect(marksPassed(walk, 0.3, 0.3)).toEqual([]);
+    expect(marksPassed(CLIP_INFO.Idle, 0, 6)).toEqual([]);
+    // live: the callback hears each footfall of a walk once, and the one blow of a punch
+    const f = new Flexoid({}, { faceResolution: 64 });
+    const heard: string[] = [];
+    f.onMark = (m, clip) => heard.push(`${clip} ${m.kind} ${m.bone}`);
+    f.play('Walk', { fade: 0 });
+    for (let i = 0; i < 60; i++) f.update(1 / 30);
+    expect(heard).toEqual(['Walk step LeftFoot', 'Walk step RightFoot', 'Walk step LeftFoot', 'Walk step RightFoot']);
+    heard.length = 0;
+    f.play('Punch', { fade: 0 });
+    for (let i = 0; i < 45; i++) f.update(1 / 30);
+    expect(heard).toEqual(['Punch strike RightHand']);
+    // from a file: the marks are in each animation's extras, and the same helper reads them off a loaded clip
+    const glb = await exportGLB(f, { animations: ['Walk', 'Punch', 'Idle'] });
+    const json = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, new DataView(glb).getUint32(12, true))));
+    const [w, p, idle] = json.animations;
+    expect(w.extras.marks).toEqual(CLIP_INFO.Walk.marks);
+    expect(p.extras.marks).toEqual(CLIP_INFO.Punch.marks);
+    expect(idle.extras.marks).toBeUndefined();
+    expect(kinds(marksPassed({ duration: w.extras.duration, userData: w.extras }, 0.5, 0.6))).toEqual(['step RightFoot']);
+    f.dispose();
   });
 });
 

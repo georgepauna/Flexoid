@@ -1,3 +1,4 @@
+import { BoneName } from '../core/bones';
 import { Pose } from './pose';
 
 export type ClipGroup = 'Basics' | 'Move' | 'Traverse' | 'Talk' | 'Feel' | 'Act' | 'Work' | 'Fight' | 'Ranged';
@@ -18,6 +19,27 @@ export interface HandUse {
   to?: number;
 }
 
+/**
+ * What happens at a marked moment of a clip.
+ * 'step': a foot comes down and takes weight.
+ * 'leap': the feet leave the ground. 'land': the body comes down on it, on its feet after a leap or on its back in a fall.
+ * 'strike': the blow or the tool lands: do the damage, split the log.
+ * 'launch': something is sent on its way: the stone leaves the hand, the arrow the string, the shot the barrel, the spell the fingers. Start it flying here.
+ * 'struck': the blow this clip is the answer to arrives. Start the clip so that this meets the other one's 'strike'.
+ * 'reach': the hand is on the thing: it is picked up or caught, the handle is taken, two hands meet.
+ * 'release': the hand lets go of what it had: handed over, set down, let be.
+ */
+export type MarkKind = 'step' | 'leap' | 'land' | 'strike' | 'launch' | 'struck' | 'reach' | 'release';
+
+/** A moment in a clip for a game to hang something on: a sound, a puff of dust, the damage, a thing changing hands. */
+export interface ClipMark {
+  /** Seconds into the clip. */
+  t: number;
+  kind: MarkKind;
+  /** The bone that does it or takes it: a foot, the hand (for a weapon or a tool, the one that holds it), `Hips` for the body as a whole. Where it is in the world is where it happens. */
+  bone: BoneName;
+}
+
 export interface ClipInfo {
   label: string;
   /** Where the clip is filed: standing about, getting around on foot, getting over and through things, conversation, feeling, handling things, tool work, close combat, combat at range. */
@@ -36,6 +58,20 @@ export interface ClipInfo {
   ends?: [number, number, number];
   /** What the hands have hold of, for the clips drawn with something in them. */
   hands?: { L?: HandUse; R?: HandUse };
+  /** The clip's moments, in order: footfalls, the blow landing, the hand on the thing. Left out where it has none. */
+  marks?: ClipMark[];
+}
+
+/**
+ * The marks a clip went through between two of its times, in order. Call it each frame with the action's time before
+ * and after the mixer's update. From `from` up to but not including `to`; when a loop has gone round (`to` is the
+ * smaller) those to the end, then those from the start. Takes a `CLIP_INFO` entry or a clip, baked or loaded from a file.
+ */
+export function marksPassed(clip: { duration: number; marks?: ClipMark[]; userData?: { marks?: ClipMark[] } }, from: number, to: number): ClipMark[] {
+  const marks = clip.marks ?? clip.userData?.marks;
+  if (!marks || from === to) return [];
+  if (to > from) return marks.filter((m) => m.t >= from && m.t < to);
+  return [...marks.filter((m) => m.t >= from), ...marks.filter((m) => m.t < to)];
 }
 
 export type PoseFn = (p: Pose, t: number, u: number) => void;

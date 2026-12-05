@@ -63,7 +63,7 @@ hero.update(deltaSeconds);
   Seventeen of them are the people who keep a place running (`EVERYDAY_PRESETS`, each with its world, walk of life and a line about it; `PRESET_GROUPS[i].everyday`): `Miller`, `Farmer`, `Smith`, `Innkeeper`, `Carter`; `Technician`, `Tender`, `Medic`, `Clerk`, `Hauler`; `Shopkeeper`, `Nurse`, `Driver`, `Schoolkid`, `Pensioner`; `Trader`, `Grower`.
 
   `randomConfig(seed)` makes more.
-- **Animations** – 117 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, tool work, melee from guard to knockdown and back up, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Capes swing with the motion; fingers relax, point and make fists.
+- **Animations** – 117 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, tool work, melee from guard to knockdown and back up, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). Capes swing with the motion; fingers relax, point and make fists.
 - **A face that moves** – the mouth opens and the eyes shut at run time, by two shapes on the head (`mouthOpen`, `blink`): `f.expression.talking = true` and the character speaks and blinks, in the Workshop under **Talk** and in an exported file all the same (see [A face that moves](#a-face-that-moves)).
 - **Export** – `.glb` with meshes, skeleton, textures, tangents, the animation clips you pick (all of them by default) and, if you ask, the face shapes.
 
@@ -185,6 +185,46 @@ grip.release();      // when the hand lets go: the fingers go back to the animat
 ```
 
 Each animation in the file also carries what `CLIP_INFO` says of it as its extras: after loading with three.js, `clip.userData.hands`, `.loop`, `.speed`, `.holds` and the rest.
+
+### Moments in a clip
+
+A game hangs things on moments: the footstep on the footfall, the damage on the blow, the item changing hands as the hand closes on it. `CLIP_INFO[name].marks` lists them, in order and in seconds, for the 60 clips that have any:
+
+```ts
+CLIP_INFO.Walk.marks;     // [{ t: 0, kind: 'step', bone: 'LeftFoot' }, { t: 0.52, kind: 'step', bone: 'RightFoot' }]
+CLIP_INFO.Punch.marks;    // [{ t: 0.24, kind: 'strike', bone: 'RightHand' }]
+CLIP_INFO.Hit.marks;      // [{ t: 0, kind: 'struck', bone: 'Chest' }, { t: 0.14, kind: 'step', bone: 'RightFoot' }, …]
+
+f.onMark = (mark, clip) => {                // called from f.update(dt) as the playing clip goes through each one
+  if (mark.kind === 'step') dust(f.bones[mark.bone].getWorldPosition(new THREE.Vector3()));
+};
+```
+
+| `kind` | The moment | Clips |
+| --- | --- | --- |
+| `step` | A foot comes down and takes weight. | every gait (the left foot at the start of the loop; `Shamble` drags the right), `TurnLeft` `TurnRight`, and each step, stamp and lunge elsewhere: `Attack` `Slash` `Stab` `Smash` `Kick` `Roundhouse` `Hit` `Throw` `Cast` `Shoot` `Catch` `Dodge` `Roll` `Slide` `Bow` `Salute` `Dance` `Angry` `Startled`, the rungs of `Climb`, the ledge of `Mantle` |
+| `leap` `land` | The feet leave the ground; the body comes down on it, on its feet after a leap or on its back in a fall. | `Jump` `Flip` `Vault` `Cheer`; `Land`; `Knockdown` `Die` |
+| `strike` | The blow or the tool lands: do the damage, split the log. | `Attack` `Slash` `Stab` `Smash` `Punch` `Uppercut` `Kick` `Roundhouse` `Chop` `Mine` `Dig` `Hammer` |
+| `launch` | Something is sent on its way: the stone leaves the hand, the arrow the string, the shot the barrel, the spell the fingers, the earth the spade. Start it flying here. | `Throw` `Shoot` `FirePistol` `FireRifle` `Cast` `Summon` `Dig` |
+| `struck` | The blow this clip is the answer to arrives. | `Hit` `Knockdown` `Die` (at 0: they begin with it), `Parry` (0.14: the forearm is up to meet it) |
+| `reach` | The hand is on the thing: picked up, caught, taken hold of; two hands meet. | `PickUp` `Catch` `Gather` `Interact` `Handshake` `HighFive` `Clap` `Shoot` (the arrow) `Reload` (the magazine) `Vault` `Climb` |
+| `release` | The hand lets go of what it had. | `Give` `Gather` `Interact` `Handshake` `Reload` |
+
+`bone` is the bone that does it or takes it: a foot, a hand (for a weapon or a tool the hand that holds it, so the blow itself is at the thing's business end), `Hips` for the whole body in a leap or a fall. Where that bone is in the world is where the moment happens. A hand that takes a thing up or lets it go has the same times in `hands` (`from`, `to`).
+
+To make a blow connect, start the other body's answer at the attacker's `strike` less its own `struck`: `Hit` and `Knockdown` 0.24 s after a `Punch` begins, `Parry` 0.10 s after. A thrown or loosed thing starts at the `launch`, from the hand.
+
+In an exported file the marks are in each animation's extras (`clip.userData.marks` after loading with three.js), and `marksPassed` reads either form, for a game that plays the clips through its own mixer:
+
+```ts
+import { marksPassed } from 'flexoid';
+
+const before = action.time;
+mixer.update(dt);
+for (const mark of marksPassed(action.getClip(), before, action.time)) play(mark);   // a CLIP_INFO entry works too
+```
+
+The Workshop shows each moment under its title as the clip goes through it. `marksPassed` gives the marks from the first time up to, not including, the second, and follows a loop round. Times are seconds into the clip, whatever speed it plays at. The clips without marks are the ones in which nothing lands, arrives or lets go (`Idle`, `Talk`, `Guard`, `Block` …) and the ones with no floor under them (`Swim`, `Tread`, `Fly`, `Fall`, `Hang`, `Crawl`).
 
 ### A face that moves
 
@@ -361,7 +401,7 @@ import { Flexoid, exportGLB } from 'flexoid';
 const glb = await exportGLB(new Flexoid({ parts: { top: 'hoodie' } }));
 ```
 
-The file contains the T-pose mesh, the skeleton with a grip point in each hand, the clips as named animations (each with its `CLIP_INFO` entry as extras), the textures and, with `face: true`, the two face shapes as morph targets. A fully geared character is 4–7 MB of mesh and textures (60k–120k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all 117 clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
+The file contains the T-pose mesh, the skeleton with a grip point in each hand, the clips as named animations (each with its `CLIP_INFO` entry as extras: how it travels, what the hands hold, its moments), the textures and, with `face: true`, the two face shapes as morph targets. A fully geared character is 4–7 MB of mesh and textures (60k–120k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all 117 clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
 
 ## Make your own parts
 

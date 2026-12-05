@@ -4,14 +4,15 @@ import { GRIP_NAMES, gripFrame } from '../hold';
 import { Rig } from '../core/rig';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { curve, Frame, GripAim, Pose, Solver } from './pose';
-import { ClipDef, ClipInfo, HandUse, stride } from './gait';
+import { ClipDef, ClipInfo, ClipMark, HandUse, MarkKind, stride } from './gait';
 import { STORY, swung } from './story';
 import { MOVES } from './moves';
 import { SOCIAL } from './social';
 import { COMBAT } from './combat';
 
 import type { ClipGroup } from './gait';
-export type { ClipInfo, ClipGroup, HandUse } from './gait';
+export type { ClipInfo, ClipGroup, ClipMark, HandUse, MarkKind } from './gait';
+export { marksPassed } from './gait';
 
 const sin = Math.sin;
 const cos = Math.cos;
@@ -389,6 +390,90 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Ride: both(fixed('reins')),
 };
 for (const [name, hands] of Object.entries(HELD)) DEFS[name].hands = hands;
+
+const mark = (kind: MarkKind, bone: BoneName) => (...at: number[]): ClipMark[] => at.map((t) => ({ t, kind, bone }));
+const stepL = mark('step', 'LeftFoot');
+const stepR = mark('step', 'RightFoot');
+const steps = (...at: number[]) => [...stepL(...at), ...stepR(...at)]; // both feet together
+const leap = mark('leap', 'Hips');
+const land = mark('land', 'Hips');
+const strike = mark('strike', 'RightHand');
+const kick = mark('strike', 'RightFoot');
+const launch = mark('launch', 'RightHand');
+const struck = mark('struck', 'Chest');
+const reach = mark('reach', 'RightHand');
+const reachL = mark('reach', 'LeftHand');
+const release = mark('release', 'RightHand');
+const releaseL = mark('release', 'LeftHand');
+
+/**
+ * The moments of each clip, in seconds, read off the motion (`scripts/dev/marks.ts` prints what the feet and hands do).
+ * A gait plants the left foot at the start of the loop. Where a clip is not listed it has none: nothing in it lands, lets go or arrives.
+ */
+const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
+  Walk: [stepL(0), stepR(0.52)],
+  Run: [stepL(0), stepR(0.29)],
+  Sprint: [stepL(0), stepR(0.25)],
+  Sneak: [stepL(0), stepR(0.75)],
+  Push: [stepL(0), stepR(0.6)],
+  Pull: [stepL(0), stepR(0.65)],
+  Carry: [stepL(0), stepR(0.55)],
+  WalkBack: [stepL(0), stepR(0.55)],
+  StrafeLeft: [stepL(0), stepR(0.4)],
+  StrafeRight: [stepR(0), stepL(0.4)],
+  TurnLeft: [stepL(0.38), stepR(0.72)],
+  TurnRight: [stepR(0.38), stepL(0.72)],
+  Limp: [stepL(0), stepR(0.81)],
+  Shamble: [stepL(0)], // the other foot is dragged
+  Jump: [leap(0.44), land(0.92)],
+  Land: [land(0.1)],
+  Flip: [leap(0.25), land(0.76)],
+  Vault: [leap(0.05), reachL(0.22), land(0.79)],
+  Dodge: [stepR(0.2, 0.85)],
+  Roll: [steps(0.71)],
+  Slide: [stepL(1.01)],
+  Climb: [reachL(0.3), stepR(0.3), reach(0.9), stepL(0.9)], // a hand takes a rung as the opposite foot does
+  Mantle: [stepR(0.95), stepL(1.3)],
+  Bow: [stepR(0.95, 2.35)],
+  Salute: [stepR(0.29, 1.94)],
+  Clap: [reach(0, 0.4)],
+  Handshake: [reach(0.5), release(1.8)],
+  HighFive: [reach(0.56)],
+  Dance: [stepR(0.45), stepL(1.45)],
+  Cheer: [leap(0.33), land(0.8)],
+  Angry: [stepR(0.27)],
+  Startled: [steps(0.2)],
+  PickUp: [reach(0.85)],
+  Interact: [reach(0.35), release(1.05)],
+  Give: [release(1.1)],
+  Throw: [stepL(0.57), launch(0.58), stepL(1.23)],
+  Catch: [reach(0.5), stepR(0.57, 1.15)],
+  Gather: [reach(0.6), release(1.85)],
+  Chop: [strike(0.82)],
+  Mine: [strike(0.71)],
+  Dig: [strike(0.4), launch(1.24)], // the spade bites, and the load is thrown off it
+  Hammer: [strike(0.54)],
+  Attack: [stepR(0.25), strike(0.54), stepL(0.57), steps(1.18)],
+  Slash: [strike(0.41), stepL(0.42, 0.86)],
+  Stab: [strike(0.28), stepR(0.32, 0.76)],
+  Smash: [strike(0.65), steps(0.66)],
+  Punch: [strike(0.24)],
+  Uppercut: [strike(0.31)],
+  Kick: [kick(0.36), stepR(0.98)],
+  Roundhouse: [kick(0.5), stepR(1.09)],
+  Parry: [mark('struck', 'LeftLowerArm')(0.14)], // the forearm is there to meet it
+  Hit: [struck(0), stepR(0.14, 0.65)],
+  Knockdown: [struck(0), land(0.62)],
+  Die: [struck(0), land(1.05)],
+  Cast: [launch(0.8), stepL(0.82, 1.7)],
+  Summon: [launch(1.7)],
+  Shoot: [steps(0.35), reach(0.5), launch(1.65), steps(2.35)],
+  FirePistol: [launch(0)],
+  FireRifle: [launch(0)],
+  Reload: [reachL(0.45), releaseL(0.85)], // a hand to the belt for the magazine, and the magazine home
+};
+for (const [name, marks] of Object.entries(MARKS)) DEFS[name].marks = marks.flat().sort((a, b) => a.t - b.t);
+
 /** The groups the clips are sorted into, in display order. */
 export const CLIP_GROUPS: ClipGroup[] = ['Basics', 'Move', 'Traverse', 'Talk', 'Feel', 'Act', 'Work', 'Fight', 'Ranged'];
 

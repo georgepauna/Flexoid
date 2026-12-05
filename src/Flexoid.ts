@@ -12,7 +12,7 @@ import { grime } from './core/weather';
 import { Condition, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
 import { makeMaterial, weathered } from './materials';
 import { packColors, shadeOcclusion } from './core/occlusion';
-import { bakeClip, CLIP_INFO, ClipName } from './anim/clips';
+import { bakeClip, CLIP_INFO, ClipMark, ClipName, marksPassed } from './anim/clips';
 import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, HoldOptions } from './hold';
 import { Expression, shapeFace } from './expression';
 import './parts/all';
@@ -51,6 +51,8 @@ export class Flexoid {
   /** The grip points: empty nodes on the hand bones where a held thing goes (see `hold`). */
   readonly grips: Record<Hand, Object3D> = { L: new Object3D(), R: new Object3D() };
   rig!: Rig;
+  /** Called from `update` for each moment the playing clip goes through (see `CLIP_INFO[name].marks`): a footfall, the blow landing, the hand on the thing. */
+  onMark: ((mark: ClipMark, clip: ClipName) => void) | null = null;
 
   private person: Person = {};
   private body: BodyParams;
@@ -269,9 +271,12 @@ export class Flexoid {
 
   /** Advance animation; call once per frame with the frame time in seconds. */
   update(dt: number): void {
+    const action = this.action;
+    const from = action ? action.time : 0;
     this.mixer.update(dt);
     this.settleHands();
     this.live?.update(dt);
+    if (this.onMark && action && this.current) for (const mark of marksPassed(CLIP_INFO[this.current.name], from, action.time)) this.onMark(mark, this.current.name);
   }
 
   // ---- the face at run time ------------------------------------------------------
