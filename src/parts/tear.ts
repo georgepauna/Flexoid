@@ -141,7 +141,7 @@ export class Tears {
     const fromAt = (th: number) => (typeof o.from === 'function' ? o.from(th) : (o.from ?? 0));
     const toAt = (th: number) => (typeof o.to === 'function' ? o.to(th) : (o.to ?? 1));
     const span = (toAt(mid) - fromAt(mid)) * L;
-    const cols = Math.round((o.cols ?? 16) * (o.theta ? 1.3 : 1.6));
+    const cols = Math.round((o.cols ?? 16) * (o.theta ? 1.25 : 1.4));
     const offAt = (th: number, t: number) => (typeof o.offset === 'function' ? o.offset((t - fromAt(th)) / (toAt(th) - fromAt(th) || 1), th, t) : (o.offset ?? 0));
     const out: LoftOpts = { ...o };
     let changed = false;

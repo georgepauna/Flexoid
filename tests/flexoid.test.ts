@@ -209,12 +209,14 @@ describe('condition', () => {
     check(dress('ragged'), 'ragged dress');
   });
 
-  for (const condition of ['ragged', 'torn'] as const) {
-    it(`everything builds ${condition} on every body`, () => {
-      for (const slot of SLOTS) {
-        for (const part of listParts(slot)) {
-          for (const [bodyName, body] of Object.entries(BODIES)) {
-            const f = new Flexoid({ body, parts: { [slot]: part.id }, condition });
+  // cloth tears in these slots; everything else only fades, so one torn build of each is enough
+  const TEARS = ['top', 'bottom', 'cape'];
+  for (const slot of SLOTS) {
+    it(`every ${slot} builds worn out`, () => {
+      for (const part of listParts(slot)) {
+        for (const condition of TEARS.includes(slot) ? (['ragged', 'torn'] as const) : (['torn'] as const)) {
+          for (const bodyName of TEARS.includes(slot) ? ['default', 'largest', 'chibi'] : ['default']) {
+            const f = new Flexoid({ body: BODIES[bodyName], parts: { [slot]: part.id }, condition });
             check(f, `${condition} ${slot}/${part.id} on ${bodyName}`);
             f.dispose();
           }

@@ -23,7 +23,7 @@ export type { ArmPose, FootPose, Reach } from './anim/pose';
 export { exportGLB, exportGLTF } from './export';
 export type { ExportOptions } from './export';
 export { PRESETS, PRESET_NAMES } from './presets';
-export { randomConfig, rng } from './random';
+export { randomConfig, recolor, rng } from './random';
 export { LAYER, band, skirt, near } from './parts/util';
 export { InkRenderer } from './ink';
 export type { InkOptions } from './ink';

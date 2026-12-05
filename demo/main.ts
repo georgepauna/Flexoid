@@ -23,6 +23,7 @@ import {
   Palette,
   PRESETS,
   randomConfig,
+  recolor,
   SKIN_TONES,
   SLOT_LABELS,
   SlotId,
@@ -360,7 +361,7 @@ function start(resumed: Saved): void {
   const TABS: { id: string; label: string; build: () => Node[] }[] = [
     { id: 'body', label: 'Body', build: bodyTab },
     { id: 'head', label: 'Head', build: headTab },
-    { id: 'outfit', label: 'Outfit', build: () => [conditionCard(), ...(['top', 'bottom', 'boots', 'gloves'] as SlotId[]).map(slotCard)] },
+    { id: 'outfit', label: 'Outfit', build: () => [conditionCard(), colourwayCard(), ...(['top', 'bottom', 'boots', 'gloves'] as SlotId[]).map(slotCard)] },
     { id: 'extras', label: 'Extras', build: () => (['hat', 'glasses', 'mask', 'cape', 'neck', 'back'] as SlotId[]).map(slotCard) },
     { id: 'gear', label: 'Gear', build: () => (['belt', 'hip', 'harness', 'shoulders', 'arms', 'legs', 'wear'] as SlotId[]).map(slotCard) },
   ];
@@ -432,6 +433,28 @@ function start(resumed: Saved): void {
       CONDITION_LABELS[now],
       el('div', { class: 'chips' }, ...CONDITIONS.map((c) => el('button', { class: 'chip', type: 'button', ariaPressed: String(now === c), onclick: () => set(c) }, CONDITION_LABELS[c]))),
       el('p', { class: 'hint' }, CONDITION_NOTES[now] + ' Applies to everything worn; any piece can be set apart on its own card.'),
+    );
+  }
+  /** The same outfit in other colours, for telling a crowd of the same character apart. */
+  function colourwayCard(): HTMLElement {
+    const plain = () => {
+      const cfg = flex.toJSON();
+      for (const slot of Object.keys(cfg.parts ?? {}) as SlotId[]) {
+        const sel = cfg.parts![slot];
+        if (sel && typeof sel === 'object') cfg.parts![slot] = sel.condition ? { id: sel.id, condition: sel.condition } : sel.id;
+      }
+      apply(cfg);
+    };
+    return card(
+      'Colourway',
+      '',
+      el(
+        'div',
+        { class: 'chips' },
+        el('button', { class: 'chip', type: 'button', onclick: () => apply(recolor(flex.toJSON())) }, 'New colourway'),
+        el('button', { class: 'chip', type: 'button', onclick: plain }, 'Original colours'),
+      ),
+      el('p', { class: 'hint' }, 'Recolours every dyed piece together, so the outfit still matches. Each colour can also be set by hand on its card.'),
     );
   }
 

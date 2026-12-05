@@ -1,10 +1,14 @@
 // Dev-only contact sheet: renders many characters / poses / angles into one image.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { Flexoid, FlexoidConfig, ClipName, PRESETS, InkRenderer } from '../src';
+import { Condition, Flexoid, FlexoidConfig, ClipName, PRESETS, InkRenderer, recolor } from '../src';
 
 interface Cell {
   config?: FlexoidConfig | string;
+  /** Seed of another colourway of the same outfit. */
+  recolor?: number;
+  /** Overrides the config's condition. */
+  condition?: Condition;
   anim?: ClipName;
   time?: number;
   yaw?: number;
@@ -56,7 +60,10 @@ spec.cells.forEach((cell, i) => {
   ground.receiveShadow = true;
   ground.userData.noInk = true;
   scene.add(ground);
-  const f = new Flexoid(typeof cell.config === 'string' ? PRESETS[cell.config] : (cell.config ?? {}));
+  let cfg: FlexoidConfig = typeof cell.config === 'string' ? PRESETS[cell.config] : (cell.config ?? {});
+  if (cell.recolor !== undefined) cfg = recolor(cfg, cell.recolor);
+  if (cell.condition) cfg = { ...cfg, condition: cell.condition };
+  const f = new Flexoid(cfg);
   scene.add(f.object);
   (window as any).__f = f;
   if (cell.anim) {
