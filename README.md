@@ -578,8 +578,8 @@ scene.add(person.object);                                   // every level plays
 |---|---|---|---|---|---|
 | 0 | close-ups, portraits, a character screen | no budget: 44,000–80,000 | 2048 px, and two of 256 px | 56 | 0.00% of the picture (0.05%) |
 | 1, the default | the distance a game shows people at | 8,000 | 1024 px | 56 | 0.8% (2.6%) |
-| 2 | further off, small screens | 5,000 | 512 px | 38 | 1.7% (4.6%) |
-| 3 | a crowd | 2,500 | 256 px | 38 | 4.3% (10.1%) |
+| 2 | further off, small screens | 5,000 | 512 px | 38 | 1.7% (4.7%) |
+| 3 | a crowd | 2,500 | 256 px | 38 | 4.4% (10.2%) |
 
 The last column is how the levels are graded: by what is lost, not by a count. Every preset is drawn from three sides as the full build and as the game build, ink lines on, the figure about 500 px tall, and the pixels whose colour is off by more than a quarter of its range are counted: the median of the 177 views, the worst of them in brackets. Levels 2 and 3 are judged closer up here than they are meant to be seen.
 
