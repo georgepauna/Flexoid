@@ -180,7 +180,7 @@ registerPart({
   id: 'spacesuit',
   slot: 'top',
   label: 'EVA suit',
-  tags: ['armor'],
+  tags: ['armor', 'thicksleeves'],
   channels: {
     main: { label: 'Shell', color: '#e6e3da', kind: 'cloth' },
     joint: { label: 'Bellows & hoses', color: '#6c747d', kind: 'rubber' },
@@ -285,7 +285,7 @@ registerPart({
   id: 'bodysuit',
   slot: 'top',
   label: 'Pilot bodysuit',
-  tags: ['skintight'],
+  tags: ['skintight', 'sleeves'],
   channels: {
     main: { label: 'Suit', color: '#262b36', kind: 'rubber' },
     side: { label: 'Side panels', color: '#8a2f3a', kind: 'cloth' },
@@ -364,7 +364,7 @@ registerPart({
   id: 'exo',
   slot: 'top',
   label: 'Exo armour',
-  tags: ['armor'],
+  tags: ['armor', 'thicksleeves'],
   channels: {
     main: { label: 'Plates', color: '#66727f', kind: 'metal' },
     trim: { label: 'Frame & spine', color: '#2b3038', kind: 'metal' },
@@ -496,7 +496,7 @@ registerPart({
   id: 'cyberjacket',
   slot: 'top',
   label: 'Cyber jacket',
-  tags: ['outer', 'open'],
+  tags: ['outer', 'open', 'thicksleeves'],
   channels: {
     main: { label: 'Jacket', color: '#23262d', kind: 'leather' },
     panel: { label: 'Pads, collar & cuffs', color: '#4a4f5a', kind: 'rubber' },
@@ -726,17 +726,19 @@ registerPart({
     const k0 = knee - 0.062 / L;
     const k1 = knee + 0.058 / L;
     const end = leg.m('ankle', -0.03);
+    const tuck = c.has('boots', 'tall') && !['magboots', 'sabatons'].includes(c.worn.boots!.id) ? 1 : 0;
     c.sides((side, sgn) => {
       const tube = c.tube('leg', side);
       const inner = legAng(sgn, Math.PI);
       const slim = (th: number) => 1 - 0.5 * near(th, inner, 1.2);
       const thigh: Gap = (th, tt) => B + 0.004 + 0.012 * smoothstep(0.03, 0.22, tt / k0) * slim(th) + 0.003 * Math.sin(Math.PI * clamp(tt / k0, 0, 1));
-      const shin: Gap = (th, tt) => B + 0.014 - 0.004 * smoothstep(k1, end, tt) + 0.003 * Math.sin(Math.PI * clamp((tt - k1) / (end - k1), 0, 1));
+      // into any tall boot that is not made to go over it, the leg is tucked
+      const shin: Gap = (th, tt) => lerp(B + 0.014 - 0.004 * smoothstep(k1, end, tt) + 0.003 * Math.sin(Math.PI * clamp((tt - k1) / (end - k1), 0, 1)), B, tuck * smoothstep(end - 0.27 / L, end - 0.19 / L, tt));
       // the thigh ends in the knee bellows, not in a hem: only the ankle frays
       c.loft('main', tube, { from: 0, to: k0 + 0.006 / L, rows: 26, lipEnd: 0.005, tear: false, offset: (_k, th, tt) => thigh(th, tt) });
       bellows(c, 'joint', tube, k0, k1, (th) => B + 0.008 + 0.004 * slim(th), 0.0065, 0.02);
       c.loft('main', tube, { from: k1 - 0.006 / L, to: end, rows: 26, lipStart: 0.005, lipEnd: 0.004, offset: (_k, th, tt) => shin(th, tt) });
-      profiled(c, 'metal', tube, end - 0.03 / L, end + 0.002 / L, B + 0.008, ring(0.007));
+      if (!tuck) profiled(c, 'metal', tube, end - 0.03 / L, end + 0.002 / L, B + 0.008, ring(0.007));
       // two stripes round the thigh, a seam down the outside
       const s0 = leg.m('hip', 0.115);
       for (const dt of [0, 0.02]) band(c, 'patch', tube, s0 + dt / L, s0 + (dt + 0.012) / L, 0, 0, { offset: (k, th, tt) => thigh(th, tt) + 0.0005 + 0.0012 * Math.sqrt(Math.max(0, Math.sin(Math.PI * k))) });
@@ -953,6 +955,7 @@ registerPart({
   id: 'magboots',
   slot: 'boots',
   label: 'Mag boots',
+  tags: ['tall'],
   channels: {
     main: { label: 'Shell', color: '#dcd9d0', kind: 'cloth' },
     sole: { label: 'Sole', color: '#2a2d33', kind: 'rubber' },
@@ -992,6 +995,7 @@ registerPart({
   id: 'sabatons',
   slot: 'boots',
   label: 'Exo boots',
+  tags: ['tall'],
   channels: {
     main: { label: 'Plates', color: '#66727f', kind: 'metal' },
     trim: { label: 'Frame & joints', color: '#2b3038', kind: 'metal' },
@@ -2092,6 +2096,7 @@ registerPart({
   id: 'cyberhand',
   slot: 'gloves',
   label: 'Powered gauntlets',
+  tags: ['cuffed'],
   channels: {
     main: { label: 'Plates', color: '#66727f', kind: 'metal' },
     under: { label: 'Glove', color: '#1c1e22', kind: 'rubber' },
@@ -2134,6 +2139,7 @@ registerPart({
   id: 'eva',
   slot: 'gloves',
   label: 'EVA gloves',
+  tags: ['cuffed'],
   channels: {
     main: { label: 'Glove', color: '#e6e3da', kind: 'cloth' },
     grip: { label: 'Palms & fingertips', color: '#6c747d', kind: 'rubber' },

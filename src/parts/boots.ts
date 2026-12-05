@@ -770,6 +770,7 @@ registerPart({
   id: 'tall',
   slot: 'boots',
   label: 'Tall boots',
+  tags: ['tall'],
   channels: {
     main: { label: 'Leather', color: '#3d2b1f', kind: 'leather' },
     cuff: { label: 'Cuff', color: '#59412e', kind: 'leather' },
@@ -819,6 +820,7 @@ registerPart({
   id: 'combat',
   slot: 'boots',
   label: 'Combat boots',
+  tags: ['tall'],
   channels: {
     main: { label: 'Leather', color: '#27272a', kind: 'leather' },
     sole: { label: 'Sole', color: '#161617', kind: 'rubber' },
@@ -871,6 +873,7 @@ registerPart({
   id: 'cowboy',
   slot: 'boots',
   label: 'Cowboy boots',
+  tags: ['tall'],
   channels: {
     main: { label: 'Leather', color: '#76502f', kind: 'leather' },
     sole: { label: 'Sole & heel', color: '#30211a', kind: 'leather' },
@@ -974,6 +977,7 @@ registerPart({
   id: 'plate',
   slot: 'boots',
   label: 'Plate greaves',
+  tags: ['tall'],
   channels: {
     main: { label: 'Plate', color: '#8b9299', kind: 'metal' },
     trim: { label: 'Trim & rivets', color: '#84703f', kind: 'metal' },
@@ -1043,6 +1047,7 @@ registerPart({
   id: 'fur',
   slot: 'boots',
   label: 'Fur boots',
+  tags: ['tall'],
   channels: {
     main: { label: 'Suede', color: '#94714c', kind: 'felt' },
     fur: { label: 'Fur', color: '#d6cebd', kind: 'fur' },
@@ -1114,6 +1119,7 @@ registerPart({
   id: 'elf',
   slot: 'boots',
   label: 'Elf shoes',
+  tags: ['tall'],
   channels: {
     main: { label: 'Felt', color: '#4c6647', kind: 'felt' },
     sole: { label: 'Sole', color: '#40311f', kind: 'leather' },

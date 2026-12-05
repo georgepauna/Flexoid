@@ -194,7 +194,7 @@ registerPart({
   id: 'tee',
   slot: 'top',
   label: 'T-shirt',
-  tags: ['ease'],
+  tags: ['ease', 'halfsleeves'],
   channels: { main: { label: 'Fabric', color: '#d9534a' }, trim: { label: 'Collar', color: '#f2efe8', kind: 'knit' }, ink: INK },
   build(c) {
     const t = c.t.torso;
@@ -219,7 +219,7 @@ registerPart({
   id: 'longsleeve',
   slot: 'top',
   label: 'Sweater',
-  tags: ['ease'],
+  tags: ['ease', 'sleeves'],
   channels: { main: { label: 'Knit', color: '#4f7f8a', kind: 'knit' }, trim: { label: 'Ribbing', color: '#3a626b', kind: 'knit' }, ink: INK },
   build(c) {
     const t = c.t.torso;
@@ -273,6 +273,7 @@ registerPart({
   id: 'crop',
   slot: 'top',
   label: 'Crop top',
+  tags: ['cropped'],
   channels: { main: { label: 'Fabric', color: '#e3a23c' }, trim: { label: 'Trim', color: '#f4e9d2' }, ink: INK },
   build(c) {
     const t = c.t.torso;
@@ -307,7 +308,7 @@ registerPart({
   id: 'hoodie',
   slot: 'top',
   label: 'Hoodie',
-  tags: ['outer', 'ease'],
+  tags: ['outer', 'ease', 'thicksleeves'],
   channels: { main: { label: 'Fleece', color: '#5b6b8c', kind: 'knit' }, trim: { label: 'Ribbing & cords', color: '#e6e2d8', kind: 'knit' }, pocket: { label: 'Pocket', color: '#52617f', kind: 'knit' }, ink: INK },
   build(c) {
     const t = c.t.torso;
@@ -442,7 +443,7 @@ registerPart({
   id: 'jacket',
   slot: 'top',
   label: 'Bomber jacket',
-  tags: ['outer', 'open', 'ease'],
+  tags: ['outer', 'open', 'ease', 'thicksleeves'],
   channels: {
     main: { label: 'Jacket', color: '#5c4630', kind: 'leather' },
     trim: { label: 'Collar & ribbing', color: '#2e2a26', kind: 'knit' },
@@ -484,7 +485,7 @@ registerPart({
   id: 'vest',
   slot: 'top',
   label: 'Waistcoat',
-  tags: ['outer', 'open'],
+  tags: ['outer', 'open', 'sleeves'],
   channels: { main: { label: 'Vest', color: '#6e3b2f' }, shirt: { label: 'Shirt', color: '#efe9dc' }, trim: { label: 'Buttons', color: '#d2b56a', kind: 'metal' }, ink: INK },
   build(c) {
     const t = c.t.torso;
@@ -508,7 +509,7 @@ registerPart({
   id: 'coat',
   slot: 'top',
   label: 'Long coat',
-  tags: ['outer', 'open', 'skirted'],
+  tags: ['outer', 'open', 'skirted', 'thicksleeves'],
   channels: { main: { label: 'Coat', color: '#3c4350', kind: 'felt' }, trim: { label: 'Collar & cuffs', color: '#2a2f39' }, shirt: { label: 'Shirt', color: '#d8d2c4' }, buttons: { label: 'Buttons', color: '#b9a36a', kind: 'metal' }, ink: INK },
   build(c) {
     const t = c.t.torso;
@@ -655,7 +656,7 @@ registerPart({
   id: 'robe',
   slot: 'top',
   label: 'Robe',
-  tags: ['outer', 'skirted'],
+  tags: ['outer', 'skirted', 'thicksleeves'],
   channels: { main: { label: 'Cloth', color: '#4a3a7a' }, trim: { label: 'Trim', color: '#d9b95a' }, sash: { label: 'Sash', color: '#8c2f3f' }, ink: INK },
   build(c) {
     const t = c.t.torso;
@@ -726,7 +727,7 @@ registerPart({
   id: 'tunic',
   slot: 'top',
   label: 'Tunic',
-  tags: ['skirted'],
+  tags: ['skirted', 'halfsleeves'],
   channels: {
     main: { label: 'Cloth', color: '#5d7f4a' },
     trim: { label: 'Trim', color: '#d8c48a' },

@@ -77,7 +77,7 @@ registerPart({
 registerPart({
   id: 'shorts',
   slot: 'bottom',
-  tags: ['trousers'],
+  tags: ['trousers', 'short'],
   label: 'Shorts',
   channels: { main: { label: 'Fabric', color: '#5d7a4f' }, band: { label: 'Waistband, stripes & cuffs', color: '#3f5536' }, ink: INK },
   build(c) {
@@ -316,7 +316,7 @@ registerPart({
   id: 'plate',
   slot: 'bottom',
   label: 'Plate legs',
-  tags: ['bulky'],
+  tags: ['bulky', 'armor'],
   channels: {
     main: { label: 'Plate', color: '#9aa3ad', kind: 'metal' },
     under: { label: 'Cloth', color: '#3a3f4a' },

@@ -84,7 +84,7 @@ export function cloth(c: Ctx): { torso: Gap | null; thigh: Gap | null; shin: Gap
   const top = c.worn.top;
   const bottom = c.worn.bottom;
   const armour = c.has('top', 'armor');
-  const plate = bottom?.id === 'plate';
+  const plate = c.has('bottom', 'armor');
   const ease = topEase(c);
   const tl = topLayer(c);
   const skirted = c.has('top', 'skirted');
@@ -148,7 +148,7 @@ export function tapes(c: Ctx, few = false): void {
   if (!skirted && thighsFree && c.worn.bottom?.id !== 'shorts') taped(c, 'tape', c.tube('leg', 'L'), leg.m('hip', 0.27), legGap(c), 3);
   if (kneesFree && shinGap(c) <= legGap(c, true)) taped(c, 'tape', c.tube('leg', 'R'), leg.m('knee', 0.15), legGap(c, true), 2);
   if (armsFree) taped(c, 'tape', c.tube('arm', 'R'), arm.m('shoulder', 0.16), armGap(c), 2, 0.022);
-  if (!few && armsFree && !(c.worn.gloves && ['long', 'gauntlets', 'bracers'].includes(c.worn.gloves.id))) taped(c, 'tape', c.tube('arm', 'L'), arm.m('elbow', 0.11), armGap(c, true), 3, 0.02);
+  if (!few && armsFree && !c.has('gloves', 'cuffed')) taped(c, 'tape', c.tube('arm', 'L'), arm.m('elbow', 0.11), armGap(c, true), 3, 0.02);
 }
 
 registerPart({

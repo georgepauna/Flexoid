@@ -116,9 +116,9 @@ export function strap(c: Ctx, channel: string, tube: Tube, t0: number, t1: numbe
 /** How far out a belt has to sit to lie on whatever covers the hips. */
 export function waistGap(c: Ctx): Gap {
   const b = c.worn.bottom;
-  const under = !b ? LAYER.under : b.id === 'plate' ? LAYER.armor + 0.006 : c.has('bottom', 'bulky') ? LAYER.bottom + 0.009 : LAYER.bottom + 0.004;
+  const under = !b ? LAYER.under : c.has('bottom', 'armor') ? LAYER.armor + 0.006 : c.has('bottom', 'bulky') ? LAYER.bottom + 0.009 : LAYER.bottom + 0.004;
   const top = c.worn.top;
-  if (!top || top.id === 'crop') return () => under;
+  if (!top || c.has('top', 'cropped')) return () => under;
   const ease = topEase(c);
   const over = topLayer(c) + (c.has('top', 'skirted') ? 0.014 : 0.003);
   return (th, t) => Math.max(under, over + ease(th, t));
@@ -130,17 +130,16 @@ export function legGap(c: Ctx, low = false): number {
   // bare skin carries muscle the tube does not know about: stay clear of it
   let g = BARE;
   if (b) {
-    if (b.id === 'plate') g = LAYER.armor + 0.004;
+    if (c.has('bottom', 'armor')) g = LAYER.armor + 0.004;
     else if (c.has('bottom', 'bulky')) g = LAYER.bottom + 0.012;
-    else if (b.id === 'shorts') g = low ? BARE : LAYER.bottom + 0.008;
+    else if (c.has('bottom', 'short')) g = low ? BARE : LAYER.bottom + 0.008;
     else if (c.has('bottom', 'trousers')) g = LAYER.bottom + 0.005;
   }
   return g;
 }
 /** The same on the shin, where a boot shaft may be in the way. */
 export function shinGap(c: Ctx): number {
-  const boots = c.worn.boots;
-  const tall = !!boots && ['tall', 'cowboy', 'plate', 'fur', 'combat', 'elf'].includes(boots.id);
+  const tall = c.has('boots', 'tall');
   return Math.max(legGap(c, true), tall ? LAYER.boot + 0.012 : 0);
 }
 
@@ -150,12 +149,11 @@ export function armGap(c: Ctx, fore = false): number {
   let g = BARE;
   if (top) {
     if (c.has('top', 'armor')) g = LAYER.armor + 0.006;
-    else if (['hoodie', 'jacket', 'coat', 'robe'].includes(top.id)) g = LAYER.outer + 0.007;
-    else if (['longsleeve', 'vest'].includes(top.id)) g = LAYER.top + 0.004;
-    else if (['tee', 'tunic'].includes(top.id) && !fore) g = LAYER.top + 0.004;
+    else if (c.has('top', 'thicksleeves')) g = LAYER.outer + 0.007;
+    else if (c.has('top', 'sleeves')) g = LAYER.top + 0.004;
+    else if (c.has('top', 'halfsleeves') && !fore) g = LAYER.top + 0.004;
   }
-  const gl = c.worn.gloves;
-  if (fore && gl && ['long', 'gauntlets', 'bracers'].includes(gl.id)) g = Math.max(g, LAYER.boot + 0.012);
+  if (fore && c.has('gloves', 'cuffed')) g = Math.max(g, LAYER.boot + 0.012);
   return g;
 }
 

@@ -27,10 +27,8 @@ export const PALMSIDE = 270 * DEG;
 
 /** How far the worn top's sleeve stands off the forearm (0 for bare forearms). */
 export function sleeveGap(c: Ctx): number {
-  const id = c.worn.top?.id;
-  if (!id) return 0;
-  if (['hoodie', 'jacket', 'coat', 'robe'].includes(id)) return LAYER.outer;
-  if (['longsleeve', 'vest', 'plate'].includes(id)) return LAYER.top;
+  if (c.has('top', 'thicksleeves')) return LAYER.outer;
+  if (c.has('top', 'sleeves') || c.has('top', 'armor')) return LAYER.top;
   return 0;
 }
 
@@ -296,6 +294,7 @@ registerPart({
   id: 'long',
   slot: 'gloves',
   label: 'Long gloves',
+  tags: ['cuffed'],
   channels: {
     main: { label: 'Fabric', color: '#27262c', kind: 'cloth' },
     trim: { label: 'Hem', color: '#3d3a47', kind: 'cloth' },
@@ -332,6 +331,7 @@ registerPart({
   id: 'gauntlets',
   slot: 'gloves',
   label: 'Gauntlets',
+  tags: ['cuffed'],
   channels: {
     main: { label: 'Plate', color: '#8b9299', kind: 'metal' },
     trim: { label: 'Trim & rivets', color: '#84703f', kind: 'metal' },
@@ -594,6 +594,7 @@ registerPart({
   id: 'bracers',
   slot: 'gloves',
   label: 'Bracers',
+  tags: ['cuffed'],
   channels: {
     main: { label: 'Leather', color: '#4c3525', kind: 'leather' },
     trim: { label: 'Buckles & rivets', color: '#857a5c', kind: 'metal' },
