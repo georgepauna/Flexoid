@@ -6,6 +6,7 @@ import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { curve, Frame, GripAim, Pose, Solver } from './pose';
 import { ClipDef, ClipInfo, ClipMark, HandUse, MarkKind, stride } from './gait';
 import { SeatInfo, seatContacts } from './contact';
+import type { GesturePart } from './layer';
 import { STORY, swung } from './story';
 import { MOVES } from './moves';
 import { SOCIAL } from './social';
@@ -484,6 +485,18 @@ const SEATS: Partial<Record<ClipName, SeatInfo>> = {
   Ride: { on: 'saddle', thing: 'saddle of a mount at a gallop, or of a machine sat astride: feet in stirrups, reins low in both hands' },
 };
 for (const [name, seat] of Object.entries(SEATS)) DEFS[name].seat = seat;
+
+// the clips whose arms and head read over a gait as well as standing, and which of them to lay over it:
+// one arm (the other goes on swinging), both, or the head alone. Looked at over Walk and Run, each of them.
+// Left out: what the trunk or the legs act (Bow, Laugh, Tired, Sad), and what is aimed out of a turned stance
+// (the rifle, Punch, Cast), which points 30 to 40 degrees aside over a body that faces ahead. The pistol keeps its aim.
+const over = (part: GesturePart, ...names: ClipName[]): [ClipName, GesturePart][] => names.map((n) => [n, part]);
+const GESTURES: [ClipName, GesturePart][] = [
+  ...over('R', 'Wave', 'Point', 'Salute', 'ThumbsUp', 'Beckon', 'Halt', 'HighFive', 'Facepalm', 'LookAround', 'Give', 'Drink'),
+  ...over('both', 'Talk', 'Shrug', 'Clap', 'Phone', 'Cheer', 'Think', 'Angry', 'Yawn', 'Taunt', 'Flex', 'Scared', 'Cry', 'Eat', 'Read', 'Throw', 'Catch', 'Guard', 'Block', 'AimPistol', 'FirePistol'),
+  ...over('head', 'Nod', 'ShakeHead'),
+];
+for (const [name, part] of GESTURES) DEFS[name].gesture = part;
 
 /** The groups the clips are sorted into, in display order. */
 export const CLIP_GROUPS: ClipGroup[] = ['Basics', 'Move', 'Traverse', 'Talk', 'Feel', 'Act', 'Work', 'Fight', 'Ranged'];

@@ -1,6 +1,7 @@
 import { BoneName } from '../core/bones';
 import { Pose } from './pose';
 import type { SeatInfo } from './contact';
+import type { GesturePart } from './layer';
 
 export type ClipGroup = 'Basics' | 'Move' | 'Traverse' | 'Talk' | 'Feel' | 'Act' | 'Work' | 'Fight' | 'Ranged';
 
@@ -61,6 +62,8 @@ export interface ClipInfo {
   hands?: { L?: HandUse; R?: HandUse };
   /** What the body is sat on, for the clips that sit. Where the seat, the feet and the hands are depends on the body: see `contacts` on the baked clip. */
   seat?: SeatInfo;
+  /** Its arms and head read over a gait too (a wave over a walk): which of them to lay over, one arm, both, or the head alone. Left out where the whole body is the gesture. */
+  gesture?: GesturePart;
   /** The clip's moments, in order: footfalls, the blow landing, the hand on the thing. Left out where it has none. */
   marks?: ClipMark[];
 }

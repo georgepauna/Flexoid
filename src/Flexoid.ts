@@ -13,6 +13,7 @@ import { Condition, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, Palette, PartSel
 import { makeMaterial, weathered } from './materials';
 import { packColors, shadeOcclusion } from './core/occlusion';
 import { bakeClip, CLIP_INFO, ClipContacts, ClipMark, ClipName, marksPassed } from './anim/clips';
+import { gestureBones, GestureOptions, Gestures, halvesOf } from './anim/layer';
 import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, HoldOptions } from './hold';
 import { Expression, shapeFace } from './expression';
 import './parts/all';
@@ -71,6 +72,8 @@ export class Flexoid {
   private headGrid: HeadGrid | null = null;
   private held: Partial<Record<Hand, { object: Object3D; fingers: HandGrip | null }>> = {};
   private live: Expression | null = null;
+  private layer: Gestures | null = null;
+  private over: { name: ClipName; opts: GestureOptions } | null = null;
 
   constructor(config: FlexoidConfig = {}, opts: { faceResolution?: number } = {}) {
     if (opts.faceResolution) this.faceSize = opts.faceResolution;
@@ -271,7 +274,31 @@ export class Flexoid {
     return next;
   }
 
+  /**
+   * Lay a clip's arms and head over whatever plays, the trunk and the legs going on as they were: `gesture('Wave')` while
+   * `Walk` plays. Which of it is laid over is the clip's own `gesture` in `CLIP_INFO` (one arm, both, or the head alone; the
+   * neck and the head come with an arm), or `opts.part`. A gesture that does not loop hands the arms back as it ends;
+   * `gesture(null)` ends one that does. `play` leaves a gesture alone, `stop` ends it.
+   */
+  gesture(name: ClipName | null, opts: GestureOptions = {}): AnimationAction | null {
+    this.layer ??= new Gestures(this.mixer);
+    if (!name) {
+      this.layer.stop(opts.fade);
+      this.over = null;
+      return null;
+    }
+    this.over = { name, opts };
+    return this.layer.play(this.getClip(name), opts);
+  }
+
+  /** The gesture laid over what plays, while it has not begun to let go. */
+  get gesturing(): ClipName | null {
+    return this.layer?.current && this.over ? this.over.name : null;
+  }
+
   stop(): void {
+    this.layer?.stop(0);
+    this.over = null;
     this.mixer.stopAllAction();
     this.action = null;
     this.current = null;
@@ -282,10 +309,17 @@ export class Flexoid {
   update(dt: number): void {
     const action = this.action;
     const from = action ? action.time : 0;
+    const over = this.layer?.current;
+    const overFrom = over ? over.action.time : 0;
+    this.layer?.update(dt);
     this.mixer.update(dt);
     this.settleHands();
     this.live?.update(dt);
     if (this.onMark && action && this.current) for (const mark of marksPassed(CLIP_INFO[this.current.name], from, action.time)) this.onMark(mark, this.current.name);
+    // of a gesture, the moments of the arms it plays
+    if (this.onMark && over && this.over) {
+      for (const mark of marksPassed(CLIP_INFO[this.over.name], overFrom, over.action.time)) if (gestureBones(over.part).includes(mark.bone)) this.onMark(mark, this.over.name);
+    }
   }
 
   // ---- the face at run time ------------------------------------------------------
@@ -584,20 +618,26 @@ export class Flexoid {
       this.layFace();
       this.live.refresh();
     }
-    // proportions changed → the playing clip must be re-baked for the new skeleton
-    if (this.current) {
+    // proportions changed → what plays must be re-baked for the new skeleton
+    const over = this.layer?.current && this.over ? { ...this.over, time: this.layer.current.action.time } : null;
+    if (this.current || over) {
       const t = this.action ? this.action.time : 0;
-      const { name, opts } = this.current;
+      const base = this.current;
+      this.layer?.stop(0);
       this.mixer.stopAllAction();
       for (const [key, clip] of this.clips) {
         if (!key.endsWith('#' + this.rigVersion)) {
+          for (const half of halvesOf(clip)) this.mixer.uncacheClip(half);
           this.mixer.uncacheClip(clip);
           this.clips.delete(key);
         }
       }
       this.action = null;
-      const a = this.play(name, { ...opts, fade: 0 });
-      a.time = Math.min(t, a.getClip().duration);
+      if (base) {
+        const a = this.play(base.name, { ...base.opts, fade: 0 });
+        a.time = Math.min(t, a.getClip().duration);
+      }
+      if (over) this.gesture(over.name, { ...over.opts, fade: 0 })!.time = over.time;
     }
     return this;
   }

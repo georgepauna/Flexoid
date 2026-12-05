@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BufferGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
+import { AnimationMixer, BufferGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
 import '../src/node';
-import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, findClashes, fingerBones, Flexoid, FlexoidConfig, FRAMES, getPart, GRIP_NAMES, HandGrip, listParts, marksPassed, PartDef, personBody, PRESET_GROUPS, PRESETS, randomConfig, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, validateConfig, WALKS } from '../src';
+import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, findClashes, fingerBones, Flexoid, FlexoidConfig, FRAMES, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, listParts, lowerBody, marksPassed, PartDef, personBody, PRESET_GROUPS, PRESETS, randomConfig, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, upperBody, validateConfig, WALKS } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -1461,6 +1461,259 @@ describe('somewhere to sit', () => {
       expect(extras.seat, name).toEqual(CLIP_INFO[name].seat);
       expect(extras.contacts, name).toEqual(f.contacts(name) ?? undefined);
     }
+    f.dispose();
+  });
+});
+
+describe('gestures over a gait', () => {
+  const snap = (f: Flexoid) => ({ hips: f.bones.Hips.position.clone(), q: Object.fromEntries(BONE_NAMES.map((b) => [b, f.bones[b].quaternion.clone()])) });
+  /** Degrees between two turns. Not `angleTo`: an arc cosine near 1 makes 0.05 degrees out of rounding. */
+  const angle = (a: Quaternion, b: Quaternion) => {
+    const d = a.clone().normalize().invert().multiply(b.clone().normalize());
+    return (2 * Math.atan2(Math.hypot(d.x, d.y, d.z), Math.abs(d.w)) * 180) / Math.PI;
+  };
+  /** The pose with a clip at a time, and perhaps a gesture over it at a time of its own. */
+  const pose = (f: Flexoid, base: ClipName, baseTime: number, over?: ClipName, overTime = 0) => {
+    f.stop();
+    f.play(base, { fade: 0 }).time = baseTime;
+    if (over) f.gesture(over, { fade: 0 })!.time = overTime;
+    f.update(0);
+    return snap(f);
+  };
+  const PARTS = ['L', 'R', 'both', 'head'] as const;
+
+  it('names the clips whose arms and head read over a gait, and which of them', () => {
+    const named = Flexoid.animations.filter((n) => CLIP_INFO[n].gesture);
+    expect(named.length).toBe(33);
+    for (const n of named) {
+      expect(PARTS, n).toContain(CLIP_INFO[n].gesture);
+      expect(CLIP_INFO[n].speed, `${n}: a gait is what is under a gesture, not one`).toBeUndefined();
+      expect(CLIP_INFO[n].seat, n).toBeUndefined();
+    }
+    expect(CLIP_INFO.Wave.gesture).toBe('R');
+    expect(CLIP_INFO.Phone.gesture).toBe('both');
+    expect(CLIP_INFO.Nod.gesture).toBe('head');
+    for (const n of ['Walk', 'Bow', 'Kick', 'Sit', 'Die', 'AimRifle', 'Punch'] as const) expect(CLIP_INFO[n].gesture, n).toBeUndefined();
+    // a one-armed gesture leaves the other hand to the gait: nothing is held in it
+    for (const n of named) if (CLIP_INFO[n].gesture === 'R') expect(CLIP_INFO[n].hands?.L, n).toBeUndefined();
+    const f = new Flexoid({}, { faceResolution: 64 });
+    expect(f.getClip('Wave').userData.gesture).toBe('R');
+    expect(f.getClip('Walk').userData.gesture).toBeUndefined();
+    f.dispose();
+  });
+
+  it('splits a clip into the arms and head, and the rest', () => {
+    const f = new Flexoid({}, { faceResolution: 64 });
+    const bone = (track: { name: string }) => track.name.slice(0, track.name.lastIndexOf('.'));
+    for (const name of ['Wave', 'Chop', 'Walk'] as const) {
+      const clip = f.getClip(name);
+      for (const part of PARTS) {
+        const up = upperBody(clip, part);
+        const low = lowerBody(clip, part);
+        const mine = new Set(gestureBones(part));
+        expect(up.tracks.length + low.tracks.length, `${name} ${part}`).toBe(clip.tracks.length);
+        expect(up.tracks.every((t) => mine.has(bone(t)) && clip.tracks.includes(t)), `${name} ${part}: its own bones, the clip's own tracks`).toBe(true);
+        expect(low.tracks.every((t) => !mine.has(bone(t)) && clip.tracks.includes(t)), `${name} ${part}: the rest`).toBe(true);
+        expect(up.tracks.map(bone).sort(), `${name} ${part}: all of them`).toEqual([...mine].filter((b) => clip.tracks.some((t) => bone(t) === b)).sort());
+        expect(up.duration).toBe(clip.duration);
+        expect(upperBody(clip, part), 'the same clip when asked again').toBe(up);
+        expect(up.userData).toMatchObject({ of: name, part, duration: CLIP_INFO[name].duration });
+      }
+    }
+    // the trunk, the hips, the legs and the cape are never a gesture's
+    const all = gestureBones('both');
+    for (const b of ['Root', 'Hips', 'Spine', 'Chest', 'LeftUpperLeg', 'RightFoot', 'Cape1']) expect(all, b).not.toContain(b);
+    for (const b of ['Neck', 'Head', 'LeftShoulder', 'RightHand', 'LeftIndexDistal', 'RightGrip']) expect(all, b).toContain(b);
+    expect(gestureBones('R').filter((b) => b.startsWith('Left'))).toEqual([]);
+    expect(gestureBones('head')).toEqual(['Neck', 'Head']);
+    expect(gestureBones('L').length).toBe(gestureBones('R').length);
+    // by default a clip is split as it says itself, and a tool's grip track goes with its hand
+    expect(upperBody(f.getClip('Wave'))).toBe(upperBody(f.getClip('Wave'), 'R'));
+    expect(upperBody(f.getClip('Walk'))).toBe(upperBody(f.getClip('Walk'), 'both'));
+    expect(upperBody(f.getClip('Chop'), 'both').tracks.some((t) => bone(t) === 'RightGrip')).toBe(true);
+    expect(lowerBody(f.getClip('Walk')).tracks.some((t) => t.name === 'Hips.position')).toBe(true);
+    f.dispose();
+  });
+
+  it('lays a wave over a walk: the legs and the trunk are the walk\'s, the arm and the head the wave\'s', () => {
+    const f = new Flexoid({}, { faceResolution: 64 });
+    const cases: [ClipName, number, ClipName, number][] = [['Walk', 0.3, 'Wave', 1.0], ['Run', 0.2, 'Phone', 1.3], ['Sneak', 0.5, 'Nod', 0.6], ['Walk', 0.8, 'Read', 2], ['StrafeLeft', 0.3, 'AimPistol', 1]];
+    for (const [base, baseTime, over, overTime] of cases) {
+      const what = `${over} over ${base}`;
+      const under = pose(f, base, baseTime);
+      const alone = pose(f, over, overTime);
+      const both = pose(f, base, baseTime, over, overTime);
+      expect(f.gesturing, what).toBe(over);
+      const mine = new Set(gestureBones(CLIP_INFO[over].gesture));
+      expect(both.hips.distanceTo(under.hips), `${what}: the hips`).toBeLessThan(1e-6);
+      for (const b of BONE_NAMES) expect(angle(both.q[b], (mine.has(b) ? alone : under).q[b]), `${what}: ${b}`).toBeLessThan(0.05);
+      // and it is not the same thing either way
+      expect(angle(alone.q.RightUpperLeg, under.q.RightUpperLeg) + angle(alone.q.Spine, under.q.Spine), `${what}: the two differ below`).toBeGreaterThan(3);
+    }
+    // a part of one's own choosing: the whole of both arms for a wave, or only the head
+    const under = pose(f, 'Walk', 0.3);
+    const alone = pose(f, 'Wave', 1.0);
+    f.stop();
+    f.play('Walk', { fade: 0 }).time = 0.3;
+    f.gesture('Wave', { fade: 0, part: 'both' })!.time = 1.0;
+    f.update(0);
+    expect(angle(f.bones.LeftUpperArm.quaternion, alone.q.LeftUpperArm)).toBeLessThan(0.05);
+    expect(angle(alone.q.LeftUpperArm, under.q.LeftUpperArm)).toBeGreaterThan(10);
+    f.dispose();
+  });
+
+  it('comes in and goes out without a jerk, and the legs never notice', () => {
+    const f = new Flexoid({}, { faceResolution: 64 });
+    const twin = new Flexoid({}, { faceResolution: 64 });
+    const DT = 1 / 60;
+    const hand = (x: Flexoid) => x.bones.RightHand.getWorldPosition(new Vector3());
+    const step = () => {
+      f.update(DT);
+      twin.update(DT);
+      f.object.updateMatrixWorld(true);
+      twin.object.updateMatrixWorld(true);
+    };
+    f.play('Walk', { fade: 0 });
+    twin.play('Walk', { fade: 0 });
+    for (let i = 0; i < 20; i++) step();
+    f.gesture('Wave', { loop: false });
+    expect(f.gesturing).toBe('Wave');
+    let last = hand(f);
+    let furthest = 0;
+    let jerk = 0;
+    const frames = Math.round((CLIP_INFO.Wave.duration + 0.5) / DT);
+    for (let i = 0; i < frames; i++) {
+      step();
+      const now = hand(f);
+      jerk = Math.max(jerk, now.distanceTo(last));
+      furthest = Math.max(furthest, now.distanceTo(hand(twin)));
+      last = now;
+      for (const b of ['Hips', 'Spine', 'Chest', 'LeftUpperLeg', 'RightLowerLeg', 'LeftFoot', 'LeftUpperArm', 'LeftHand'] as const) {
+        expect(angle(f.bones[b].quaternion, twin.bones[b].quaternion), `${b} at frame ${i}`).toBeLessThan(0.05);
+      }
+      // a sixtieth of a second in, the arm has barely left the walk; a quarter of a second in, it is the wave's
+      if (i === 0) expect(now.distanceTo(hand(twin)), 'starts from the walk').toBeLessThan(0.02);
+      if (i === 30) expect(now.distanceTo(hand(twin)), 'the arm is up').toBeGreaterThan(0.3);
+    }
+    expect(furthest, 'the hand went up to wave').toBeGreaterThan(0.6);
+    // the hand goes 11 cm a frame in the wave by itself and 4 in the walk; dropped in without a fade it jumps 30
+    expect(jerk, 'no jump from one frame to the next').toBeLessThan(0.16);
+    // it did not loop, so it has let go by itself and the arm is the walk's again
+    expect(f.gesturing).toBeNull();
+    expect(hand(f).distanceTo(hand(twin))).toBeLessThan(1e-4);
+    for (const b of BONE_NAMES) expect(angle(f.bones[b].quaternion, twin.bones[b].quaternion), b).toBeLessThan(0.01);
+    // a pose held to its last frame starts to let go a fade before its end, so as to be gone as it ends
+    f.gesture('Guard', { loop: false });
+    const end = Math.round(CLIP_INFO.Guard.duration / DT);
+    for (let i = 0; i <= end; i++) {
+      step();
+      if (i === end >> 1) expect(hand(f).distanceTo(hand(twin)), 'fists up half way through').toBeGreaterThan(0.3);
+    }
+    expect(f.gesturing).toBeNull();
+    expect(hand(f).distanceTo(hand(twin)), 'and down again as the clip ends').toBeLessThan(0.01);
+    f.dispose();
+    twin.dispose();
+  });
+
+  it('stays through a change of gait and a change of body, and ends when told', () => {
+    const f = new Flexoid({}, { faceResolution: 64 });
+    const run = (seconds: number) => {
+      for (let i = 0; i < Math.round(seconds * 60); i++) f.update(1 / 60);
+    };
+    f.play('Walk', { fade: 0 });
+    const talk = f.gesture('Talk')!;
+    run(CLIP_INFO.Talk.duration * 2 + 0.5);
+    expect(f.gesturing, 'a loop goes on').toBe('Talk');
+    f.play('Run');
+    run(0.5);
+    expect(f.gesturing, 'a new gait leaves it').toBe('Talk');
+    const alone = pose(new Flexoid({}, { faceResolution: 64 }), 'Talk', talk.time);
+    expect(angle(f.bones.RightLowerArm.quaternion, alone.q.RightLowerArm)).toBeLessThan(0.05);
+    // another gesture takes its place
+    f.gesture('Guard');
+    expect(f.gesturing).toBe('Guard');
+    run(0.5);
+    expect(talk.isRunning(), 'the first has let go').toBe(false);
+    // a body of other proportions: the gesture is still there, where it was
+    const guard = f.gesture('Guard', { fade: 0 })!;
+    run(0.4);
+    const t = guard.time;
+    f.setBody({ height: 1.5, armLength: 1.1 });
+    expect(f.gesturing).toBe('Guard');
+    f.update(0);
+    const again = pose(new Flexoid({ body: { height: 1.5, armLength: 1.1 } }, { faceResolution: 64 }), 'Guard', t);
+    expect(angle(f.bones.LeftLowerArm.quaternion, again.q.LeftLowerArm)).toBeLessThan(0.05);
+    // told to end, it gives the arms back to the gait
+    f.gesture(null);
+    expect(f.gesturing).toBeNull();
+    run(0.3);
+    const under = snap(f);
+    const base = pose(new Flexoid({ body: { height: 1.5, armLength: 1.1 } }, { faceResolution: 64 }), 'Run', f.mixer.existingAction(f.getClip('Run'))!.time);
+    for (const b of BONE_NAMES) expect(angle(under.q[b], base.q[b]), `${b}: the run's again`).toBeLessThan(0.05);
+    // and stop() ends everything: the T-pose
+    f.gesture('Wave', { fade: 0 });
+    f.update(0.1);
+    f.stop();
+    expect(f.gesturing).toBeNull();
+    f.update(0.1);
+    for (const b of BONE_NAMES) expect(angle(f.bones[b].quaternion, new Quaternion()), b).toBeLessThan(1e-3);
+    // with nothing under it, a gesture plays over the pose the body is in
+    f.gesture('Salute', { fade: 0 })!.time = 1;
+    f.update(0);
+    expect(angle(f.bones.RightUpperArm.quaternion, new Quaternion())).toBeGreaterThan(20);
+    expect(angle(f.bones.LeftUpperLeg.quaternion, new Quaternion())).toBeLessThan(1e-3);
+    f.dispose();
+  });
+
+  it('tells a game the moments of the arms it plays, and leaves the footfalls to the gait', () => {
+    const f = new Flexoid({}, { faceResolution: 64 });
+    const heard: string[] = [];
+    f.onMark = (m, clip) => heard.push(`${clip} ${m.kind} ${m.bone}`);
+    f.play('Walk', { fade: 0 });
+    f.gesture('Throw', { fade: 0 });
+    for (let i = 0; i < Math.round(CLIP_INFO.Throw.duration * 60) + 6; i++) f.update(1 / 60);
+    expect(heard.filter((h) => h.startsWith('Throw'))).toEqual(['Throw launch RightHand']);
+    expect(heard.filter((h) => h.startsWith('Walk')).slice(0, 3)).toEqual(['Walk step LeftFoot', 'Walk step RightFoot', 'Walk step LeftFoot']);
+    f.dispose();
+  });
+
+  it('works on any mixer, and a file says which clips are gestures', async () => {
+    const f = new Flexoid(PRESETS.Farmer, { faceResolution: 64 });
+    // a game's own mixer on the same bones, playing clips as a loaded file has them: by bone name
+    const mixer = new AnimationMixer(f.object);
+    const walk = bakeClip('Walk', f.rig);
+    const wave = bakeClip('Wave', f.rig);
+    const base = mixer.clipAction(walk);
+    base.play();
+    base.time = 0.3;
+    const gestures = new Gestures(mixer);
+    expect(gestures.current).toBeNull();
+    const action = gestures.play(wave, { fade: 0 });
+    action.time = 1.0;
+    expect(gestures.current).toMatchObject({ clip: wave, part: 'R' });
+    expect(action.getClip()).toBe(upperBody(wave, 'R'));
+    gestures.update(0);
+    mixer.update(0);
+    const both = snap(f);
+    mixer.stopAllAction();
+    const under = pose(f, 'Walk', 0.3);
+    const alone = pose(f, 'Wave', 1.0);
+    f.stop();
+    const mine = new Set(gestureBones('R'));
+    for (const b of BONE_NAMES) expect(angle(both.q[b], (mine.has(b) ? alone : under).q[b]), b).toBeLessThan(0.05);
+    // let go at once
+    base.play();
+    gestures.play(wave, { fade: 0 });
+    gestures.stop(0);
+    expect(gestures.current).toBeNull();
+    expect(mixer.clipAction(upperBody(wave)).isRunning()).toBe(false);
+    mixer.stopAllAction();
+    const glb = await exportGLB(f, { animations: ['Walk', 'Wave', 'Nod'] });
+    const json = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, new DataView(glb).getUint32(12, true))));
+    expect(json.animations.map((a: { extras: { gesture?: string } }) => a.extras.gesture)).toEqual([undefined, 'R', 'head']);
+    // in the file a track is a channel on a node: every bone a gesture takes over is a node of that name
+    const nodes = new Set(json.nodes.map((n: { name: string }) => n.name));
+    for (const b of gestureBones('both')) expect(nodes.has(b), b).toBe(true);
     f.dispose();
   });
 });

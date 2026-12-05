@@ -63,7 +63,7 @@ hero.update(deltaSeconds);
   Seventeen of them are the people who keep a place running (`EVERYDAY_PRESETS`, each with its world, walk of life and a line about it; `PRESET_GROUPS[i].everyday`): `Miller`, `Farmer`, `Smith`, `Innkeeper`, `Carter`; `Technician`, `Tender`, `Medic`, `Clerk`, `Hauler`; `Shopkeeper`, `Nurse`, `Driver`, `Schoolkid`, `Pensioner`; `Trader`, `Grower`.
 
   `randomConfig(seed)` makes more.
-- **Animations** – 117 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, tool work, melee from guard to knockdown and back up, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). Capes swing with the motion; fingers relax, point and make fists.
+- **Animations** – 117 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, tool work, melee from guard to knockdown and back up, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). A wave, a phone call or a nod can be laid over a walk or a run (see [A gesture over a gait](#a-gesture-over-a-gait)). Capes swing with the motion; fingers relax, point and make fists.
 - **A face that moves** – the mouth opens and the eyes shut at run time, by two shapes on the head (`mouthOpen`, `blink`): `f.expression.talking = true` and the character speaks and blinks, in the Workshop under **Talk** and in an exported file all the same (see [A face that moves](#a-face-that-moves)).
 - **Export** – `.glb` with meshes, skeleton, textures, tangents, the animation clips you pick (all of them by default) and, if you ask, the face shapes.
 
@@ -261,6 +261,45 @@ The numbers are this body's: a child's chair is 12 cm lower than the default adu
 
 In an exported file both are in the extras of each animation that sits, the contacts already worked out for the body in the file: `clip.userData.seat` and `clip.userData.contacts` after loading with three.js. `npx tsx scripts/dev/seats.ts Farmer` prints them for a preset or a config.
 
+### A gesture over a gait
+
+People wave, nod and talk into a phone while they walk. `f.gesture(name)` lays a clip's arms and head over whatever plays, and the trunk, the hips and the legs go on as they were:
+
+```ts
+f.play('Walk');
+f.gesture('Wave', { loop: false });   // the right arm and the head wave once, then go back to the walk
+f.gesture('Phone');                   // a clip that loops stays,
+f.play('Run');                        // through a change of gait,
+f.gesture(null);                      // until it is told to end
+```
+
+`CLIP_INFO[name].gesture` marks the 33 clips that read well this way, each looked at over `Walk` and `Run`, and says which of the clip is laid over:
+
+| `gesture` | Laid over | Clips |
+| --- | --- | --- |
+| `'R'` | the right arm, the neck and the head; the left arm goes on swinging | `Wave` `Point` `Salute` `ThumbsUp` `Beckon` `Halt` `HighFive` `Facepalm` `LookAround` `Give` `Drink` |
+| `'both'` | both arms, the neck and the head | `Talk` `Shrug` `Clap` `Phone` `Cheer` `Think` `Angry` `Yawn` `Taunt` `Flex` `Scared` `Cry` `Eat` `Read` `Throw` `Catch` `Guard` `Block` `AimPistol` `FirePistol` |
+| `'head'` | the neck and the head | `Nod` `ShakeHead` |
+
+The options are `fade` (seconds to come in and to go out, 0.25), `loop`, `speed` and `part` (`'L'`, `'R'`, `'both'` or `'head'`, to lay any clip over, or another part of these). A gesture that does not loop starts to let go a fade before its end and is gone as it ends; `f.gesturing` names the one in place. Its moments on the arms reach `onMark` (the `launch` of a `Throw`); the footfalls are the gait's. The Workshop has it under **Layer**.
+
+A game that plays a loaded file through its own mixer uses the same thing by itself. The file says which clips are gestures (`clip.userData.gesture`):
+
+```ts
+import { Gestures } from 'flexoid';
+
+const gestures = new Gestures(mixer);
+mixer.clipAction(clips.Walk).play();
+gestures.play(clips.Wave, { loop: false });
+
+gestures.update(dt);        // every frame, before the mixer
+mixer.update(dt);
+```
+
+`Gestures` plays the gesture's own bones as one more action, so much heavier than what is under it that it takes them over. Nothing about the actions under it changes, and they may cross-fade as they like meanwhile. For an engine that masks by clip instead, `upperBody(clip, part)` and `lowerBody(clip, part)` give the two halves as clips of their own, and `gestureBones(part)` the bone names.
+
+The arms are laid over as they hang from the chest, so a hand that goes to the head arrives (a phone at the ear, a salute, a palm on the face), and a hand that went to the hip does not: the hips are the gait's, which is why `Wave` gives only its right arm. The pistol keeps its aim over a walk, a run or a strafe, pointing where the body faces. The rifle clips, `Punch` and `Cast` are not among the 33: they are drawn out of a turned stance, and over a body that faces ahead they point 30° to 40° to one side.
+
 ### A face that moves
 
 The cut of a face is chosen when it is built (`face: { mouth, brows, eyes … }`). On top of that the mouth opens and the eyes shut while the game runs, with nothing rebuilt and no clip involved:
@@ -436,7 +475,7 @@ import { Flexoid, exportGLB } from 'flexoid';
 const glb = await exportGLB(new Flexoid({ parts: { top: 'hoodie' } }));
 ```
 
-The file contains the T-pose mesh, the skeleton with a grip point in each hand, the clips as named animations (each with its `CLIP_INFO` entry as extras: how it travels, what the hands hold, its moments, what it sits on and where this body touches that), the textures and, with `face: true`, the two face shapes as morph targets. A fully geared character is 4–7 MB of mesh and textures (60k–120k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all 117 clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
+The file contains the T-pose mesh, the skeleton with a grip point in each hand, the clips as named animations (each with its `CLIP_INFO` entry as extras: how it travels, what the hands hold, its moments, what it sits on and where this body touches that, whether it reads over a gait), the textures and, with `face: true`, the two face shapes as morph targets. A fully geared character is 4–7 MB of mesh and textures (60k–120k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all 117 clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
 
 ## Make your own parts
 

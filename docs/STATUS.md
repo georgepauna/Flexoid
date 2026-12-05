@@ -15,11 +15,12 @@ A map of what exists, what is known to be weak, and what has not been built. Wri
 - **Things in hands**: a grip point in each hand (`f.grips`, `LeftGrip` / `RightGrip` in the file) with a documented frame, `hold` / `release` with the fingers closed round the thing, `CLIP_INFO[name].hands` for what each clip holds and how, and a grip track in the clips drawn for a tool so that it points where the work is (`src/hold.ts`). Props themselves are the game's.
 - **Moments**: `CLIP_INFO[name].marks` on 60 clips: footfalls, leaps and landings, the blow or the tool landing, the missile away, the blow taken, the hand on the thing and off it, each with its time and the bone that does it. In the baked clip's `userData` and the file's extras; `f.onMark` hears them live and `marksPassed` reads them for a game's own mixer.
 - **Somewhere to sit**: `CLIP_INFO[name].seat` on `Sit`, `Drive`, `Ride` and `SitGround` says what the clip sits on (a chair, the ground, a saddle; a wheel in the hands), and `f.contacts(name)` gives, for the body at hand, the top of the seat, how deep it may be and where the back is, the soles of both feet (pedal and stirrups), both grips, the wheel's middle and radius, the saddle's bounce and girth (`src/anim/contact.ts`). In the baked clip's `userData` and the file's extras.
+- **Gestures over a gait**: `f.gesture(name)` lays a clip's arms and head over whatever plays, fading in and out, a one-shot letting go by itself; `CLIP_INFO[name].gesture` marks 33 clips for it with the part each gives (the right arm, both, the head alone). `Gestures` does the same on any mixer for a loaded file, `upperBody` / `lowerBody` split a clip for engines that mask by clip (`src/anim/layer.ts`).
 - **A face that moves**: two morph targets laid over the head on first use of `f.expression` (or `exportGLB(f, { face: true })`), `mouthOpen` and `blink`; beards, chin straps and cloth masks ride the jaw; `Expression` talks, blinks and takes values by hand, on a Flexoid or on a loaded file (`src/expression.ts`). Built without them, a character is byte for byte what it was.
 - **Look**: inked textures per material at four wear levels, painted shading and contact shadows in vertex colours, `InkRenderer` outlines.
 - **Export**: GLB/glTF with skeleton, grip points, skins, materials, textures and chosen clips, each clip with its `CLIP_INFO` entry as extras, and the face shapes on request; works in Node.
 - **Workshop**: the customizer in `demo/`.
-- **Tests**: 110, all passing at the last full run.
+- **Tests**: 117, all passing at the last full run.
 
 ## Known weak spots
 
@@ -59,6 +60,15 @@ None of these break a build; they are things a close look will find.
 - The right foot's `heel` is the sole under the ankle, which in a foot stood on the back of its heel is 1 to 4 cm off the floor.
 - `girth` is the room between the legs a fifth of the way up the thigh and down the calf from the knee. Nearer the hips the thighs close in: a mount's back must narrow towards the saddle, as backs do.
 - Only the four clips have a seat. `Type`, `Read`, `Eat` and `Phone` stand; `Sleep`, `Meditate`, `Kneel` and `Crouch` are on the floor without data, and so are the wall behind `Lean` and the console before `Type`.
+
+### Gestures
+
+- A gesture is the clip's own arm rotations hung on the gait's chest: nothing is solved again. What reached for the head still arrives; what reached for the hips, the thigh or the ground does not, and a trunk that leans (a run, a sneak) carries the gesture with it.
+- The pistol clips keep their aim over a gait (the right forearm within a degree of where it points standing). The rifle clips, `Punch` and `Cast` are not marked: drawn out of a turned stance, over a body that faces ahead they point 30° to 40° to the side (measured at the right forearm). They can still be laid over with `part`; aim offsets are not built.
+- `Throw` over a gait has no wind-up of the trunk behind it, and `Cheer` no jump: the arms alone.
+- One gesture at a time. A second takes the place of the first, and while they change over the gait's own arms show through by up to a third for a moment.
+- `Gestures` works by weight (the gesture's action weighs ten thousand times what is under it), which leans on how three.js's mixer averages; an engine with bone masks should use `upperBody` and `lowerBody` instead.
+- Fingers come with the arm: a gait's own finger curl gives way to the gesture's. A thing held through a gesture stays in the fist only if the game holds it there (`hold`).
 
 ### The moving face
 
@@ -101,7 +111,7 @@ Ideas that came up and were left, roughly by how much they would add:
 - **More bodies**: non-human proportions beyond the sliders (digitigrade legs, tails, extra arms); ages between the three (a toddler, a teenager) are sliders only.
 - **Wardrobe for every walk of life**: sci-fi and wasteland clothes for gentry and the learned; children's clothes as designs of their own.
 - **Layered tops**: a shirt and a jacket as two slots instead of one garment that draws both.
-- **Additive and partial animation**: upper-body gestures over locomotion; aim offsets.
+- **Aim offsets and additive animation**: aiming up, down and to the side over a gait; a trunk that leans into a gesture laid over it.
 - **Root motion in the export**, as an option, for engines that want it.
 - **A published package**: the library builds (`npm run build`) but has not been published, and no licence has been chosen.
 
@@ -115,6 +125,7 @@ Ideas that came up and were left, roughly by how much they would add:
 - Every design is an original generic archetype in the comic style; nothing recreates an existing character, costume, logo or brand.
 - A clip's moments are data beside it (`MARKS`), not code in it, and the tests measure them against the baked motion: a new clip that steps, strikes or lets go lists them.
 - What a clip sits on is data beside it too (`SEATS`), and where a body touches it is measured from the solved frames and the body's own tubes when the clip is baked, never written down as numbers.
+- Which clips are gestures over a gait is data too (`GESTURES`), and each was looked at over `Walk` and `Run` before it went in.
 - A clip moves no bone for a held thing: what a tool needs is a grip track (`p.grip`), so every clip stays what it was with empty hands.
 - What a game may want at run time but a still character does not need (the face shapes) is laid on when asked for, never by default: a config builds the same meshes it always did.
 - The README's parts table and counts follow the code.

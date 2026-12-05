@@ -48,7 +48,7 @@ FlexoidConfig ──► age, build, frame ──► body sliders ──► Rig (
 | `src/materials.ts` | one `MeshStandardMaterial` per channel: look per `MatKind`, `weathered` colours |
 | `src/textures.ts` | the small tiling inked texture per material kind, at four wear levels |
 | `src/ink.ts` | `InkRenderer`: the outline pass |
-| `src/anim/*` | pose language, IK solver, clips, baking, cape solver, where a body touches what it sits on (see `ANIMATION.md`) |
+| `src/anim/*` | pose language, IK solver, clips, baking, cape solver, where a body touches what it sits on, gestures laid over a gait (see `ANIMATION.md`) |
 | `src/Flexoid.ts` | the class users hold: config in, meshes and mixer out |
 | `src/config.ts`, `presets.ts`, `random.ts` | config types and palettes; the 59 presets and their grouping; `randomConfig` (any body in anything), `randomPerson` (the ordinary people of a walk of life: the tables of odds at the top of it are where a crowd is tuned), `recolor` |
 | `src/catalogue.ts` | the catalogue as data for tools and language models: `describeCatalogue`, `catalogueText`, `configSchema`, `validateConfig` |

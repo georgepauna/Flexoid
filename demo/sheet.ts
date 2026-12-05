@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { CLIP_INFO, Condition, exportGLB, Expression, Flexoid, FlexoidConfig, ClipName, HandGrip, PRESETS, InkRenderer, recolor } from '../src';
+import { CLIP_INFO, Condition, exportGLB, Expression, Flexoid, FlexoidConfig, ClipName, Gestures, HandGrip, PRESETS, InkRenderer, recolor } from '../src';
 import { furniture, PROPS } from './props';
 
 interface Cell {
@@ -23,6 +23,9 @@ interface Cell {
   hold?: { L?: string; R?: string; fingers?: boolean };
   /** Show it the way a game gets it: exported to GLB, loaded back, and played with a plain mixer. */
   glb?: boolean;
+  /** A gesture laid over the clip (its arms and head), and how far into it. */
+  over?: ClipName;
+  overTime?: number;
   /** With a clip that sits: the chair, the wheel, the mount it sits on, built from its contacts. */
   seat?: boolean;
   /** The face shapes, each 0..1. */
@@ -76,12 +79,16 @@ for (const [i, cell] of spec.cells.entries()) {
   const f = new Flexoid(cfg);
   (window as any).__f = f;
   if (cell.glb) {
-    const gltf = await new GLTFLoader().parseAsync(await exportGLB(f, { animations: cell.anim ? [cell.anim] : 'none', face: !!cell.face }), '');
+    const gltf = await new GLTFLoader().parseAsync(await exportGLB(f, { animations: cell.anim ? (cell.over ? [cell.anim, cell.over] : [cell.anim]) : 'none', face: !!cell.face }), '');
     scene.add(gltf.scene);
     (window as any).__gltf = gltf;
     const mixer = new THREE.AnimationMixer(gltf.scene);
     if (cell.anim) mixer.clipAction(gltf.animations[0]).play();
     mixer.update(cell.time ?? 0);
+    if (cell.anim && cell.over) {
+      new Gestures(mixer).play(gltf.animations[1], { fade: 0 }).time = cell.overTime ?? 0;
+      mixer.update(0);
+    }
     for (const hand of ['L', 'R'] as const) {
       const prop = cell.hold?.[hand] ?? '';
       if (!PROPS[prop]) continue;
@@ -93,6 +100,10 @@ for (const [i, cell] of spec.cells.entries()) {
     if (cell.anim) {
       f.play(cell.anim, { fade: 0 });
       f.update(cell.time ?? 0);
+      if (cell.over) {
+        f.gesture(cell.over, { fade: 0 })!.time = cell.overTime ?? 0;
+        f.update(0);
+      }
     }
     for (const hand of ['L', 'R'] as const) {
       const prop = cell.hold?.[hand] ?? '';

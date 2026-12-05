@@ -276,7 +276,23 @@ function start(resumed: Saved): void {
 
   // ---- motion ------------------------------------------------------------------
   const motion = $('motion');
+  // with `over` on, a clip whose arms read over a gait is laid over the one that plays (a walk, if none does)
+  let over = false;
+  let gestured: ClipName | null = null;
   function play(name: ClipName): void {
+    if (over && CLIP_INFO[name].gesture) {
+      if (!CLIP_INFO[anim].speed) {
+        anim = 'Walk';
+        flex.play('Walk');
+      }
+      gestured = flex.gesturing === name ? null : name;
+      flex.gesture(gestured);
+      paintMotion();
+      persist();
+      return;
+    }
+    flex.gesture(null);
+    gestured = null;
     anim = name;
     group = CLIP_INFO[name].group;
     if (name === 'TPose') flex.stop();
@@ -321,7 +337,7 @@ function start(resumed: Saved): void {
     );
     const clips = Flexoid.animations
       .filter((n) => CLIP_INFO[n].group === group)
-      .map((n) => el('button', { class: 'chip', type: 'button', ariaPressed: String(n === anim), onclick: () => play(n) }, CLIP_INFO[n].label));
+      .map((n) => el('button', { class: over && !CLIP_INFO[n].gesture && !CLIP_INFO[n].speed ? 'chip dim' : 'chip', type: 'button', ariaPressed: String(n === anim || n === gestured), onclick: () => play(n) }, CLIP_INFO[n].label));
     motion.replaceChildren(
       el('div', { class: 'motion-tabs', role: 'tablist', ariaLabel: 'Animation group' }, ...tabs),
       el('div', { class: 'motion-clips' }, ...clips),
@@ -358,6 +374,24 @@ function start(resumed: Saved): void {
             },
           },
           'Ink',
+        ),
+        el(
+          'button',
+          {
+            class: 'chip',
+            type: 'button',
+            ariaPressed: String(over),
+            title: 'Lay a gesture over the gait: pick a walk or a run, then a wave, a phone call, a nod',
+            onclick: () => {
+              over = !over;
+              if (!over) {
+                flex.gesture(null);
+                gestured = null;
+              }
+              paintMotion();
+            },
+          },
+          'Layer',
         ),
         el(
           'button',
@@ -900,6 +934,11 @@ function start(resumed: Saved): void {
     const dt = Math.min(clock.getDelta(), 0.1);
     if (spin) turntable.rotation.y += dt * 0.35;
     flex.update(dt);
+    // a gesture that ended by itself lets its chip go
+    if (gestured && !flex.gesturing) {
+      gestured = null;
+      paintMotion();
+    }
     controls.update();
     ink.render(scene, camera);
   });
