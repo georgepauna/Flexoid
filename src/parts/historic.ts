@@ -3097,7 +3097,7 @@ export const HISTORIC_PRESETS: Record<string, FlexoidConfig> = {
   Duelist: {
     body: { height: 1.76, bust: 0.36, waist: 0.84, hips: 1.02, shoulders: 0.94, arms: 0.98, legs: 1.06, legLength: 1.05, jaw: 0.86, eyeSize: 1.08, noseSize: 0.85 },
     colors: { skin: '#eec1a0', hair: '#16110e', eyes: '#5a4a8a', mouth: '#a8424a' },
-    face: { brows: 'thin', eyes: 'tall', mouth: 'smile', lines: 'none' },
+    face: { lashes: 'full', brows: 'thin', eyes: 'tall', mouth: 'smile', lines: 'none' },
     parts: {
       hair: 'ponytail',
       hat: { id: 'tricorn', colors: { main: '#231f2b', trim: '#c9a94e', cockade: '#2f6a8a', feather: '#f2ecdc' } },

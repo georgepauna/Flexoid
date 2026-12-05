@@ -33,7 +33,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     condition: 'ragged',
     body: { height: 1.7, bust: 0.42, waist: 0.86, hips: 1.06, shoulders: 0.9, arms: 1.04, legs: 1.08, legLength: 1.04, jaw: 0.82, eyeSize: 1.12, noseSize: 0.78 },
     colors: { skin: '#e6b594', hair: '#b3262a', eyes: '#3f8a8a', mouth: '#a8424a' },
-    face: { brows: 'thin', eyes: 'tall', mouth: 'smile', lines: 'light' },
+    face: { lashes: 'full', brows: 'thin', eyes: 'tall', mouth: 'smile', lines: 'light' },
     parts: {
       hair: 'pigtails',
       hat: { id: 'goggles', colors: { lens: '#4d9a8c' } },
@@ -70,7 +70,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
   Gunslinger: {
     body: { height: 1.76, bust: 0.38, waist: 0.84, hips: 1.04, shoulders: 0.9, legLength: 1.07, jaw: 0.84, eyeSize: 1.08, noseSize: 0.8 },
     colors: { skin: '#a8714c', hair: '#1a1412', eyes: '#b5873a', mouth: '#8c3038' },
-    face: { brows: 'thin', eyes: 'narrow', mouth: 'neutral', lines: 'light' },
+    face: { lashes: 'full', brows: 'thin', eyes: 'narrow', mouth: 'neutral', lines: 'light' },
     parts: {
       hair: 'long',
       hat: { id: 'cowboy', colors: { main: '#3a2c24', band: '#a3271f' } },
@@ -174,7 +174,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
   Athlete: {
     body: { height: 1.72, bust: 0.45, waist: 0.9, shoulders: 0.92, legs: 1.06, jaw: 0.86, eyeSize: 1.1, noseSize: 0.85 },
     colors: { skin: '#b97d56', hair: '#16110e', eyes: '#4a3222', mouth: '#a04a4c' },
-    face: { mouth: 'neutral', eyes: 'tall', lines: 'none' },
+    face: { lashes: 'full', mouth: 'neutral', eyes: 'tall', lines: 'none' },
     parts: {
       hair: 'ponytail',
       hat: { id: 'headband', colors: { main: '#c9c5bb' } },
@@ -187,7 +187,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     condition: 'worn',
     body: { height: 1.68, bust: 0.35, waist: 0.92, shoulders: 0.9, jaw: 0.84, eyeSize: 1.12, noseSize: 0.8 },
     colors: { skin: '#f0cdb2', hair: '#b0733a', eyes: '#4d7a4a', mouth: '#a84e52' },
-    face: { mouth: 'smile', eyes: 'tall', lines: 'none' },
+    face: { lashes: 'full', mouth: 'smile', eyes: 'tall', lines: 'none' },
     parts: {
       hair: 'bob',
       hat: { id: 'beanie', colors: { main: '#7d3b2c' } },
@@ -274,7 +274,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
   Royal: {
     body: { height: 1.7, bust: 0.6, waist: 0.86, hips: 1.08, shoulders: 0.88, jaw: 0.84, eyeSize: 1.1, noseSize: 0.85 },
     colors: { skin: '#f0cdb2', hair: '#b0733a', eyes: '#3f8a6a', mouth: '#b0404a' },
-    face: { mouth: 'smile', eyes: 'tall', lines: 'none' },
+    face: { lashes: 'full', mouth: 'smile', eyes: 'tall', lines: 'none' },
     parts: {
       hair: 'bun',
       hat: 'crown',

@@ -87,9 +87,10 @@ export function personBody(person: Person = {}): BodyParams {
   return out;
 }
 
-/** The face and hair an age starts from. */
+/** The face and hair an age and a frame start from. */
 export function personFace(person: Person = {}): Partial<FaceOptions> {
-  return person.age === 'child' ? { lines: 'none', brows: 'thin' } : person.age === 'elder' ? { lines: 'aged' } : {};
+  const lashes: Partial<FaceOptions> = person.frame === 'feminine' ? { lashes: 'full' } : {};
+  return person.age === 'child' ? { lines: 'none', brows: 'thin', ...lashes } : person.age === 'elder' ? { lines: 'aged', ...lashes } : lashes;
 }
 export const ELDER_HAIR = '#9a9a9a';
 export function personColors(person: Person = {}): Partial<Palette> {

@@ -2645,7 +2645,7 @@ export const SCIFI_PRESETS: Record<string, FlexoidConfig> = {
   Netrunner: {
     body: { height: 1.68, bust: 0.4, waist: 0.86, hips: 1.04, shoulders: 0.9, legs: 1.04, jaw: 0.84, eyeSize: 1.12, noseSize: 0.8 },
     colors: { skin: '#eec1a0', hair: '#35d0c2', eyes: '#8a4fd0', mouth: '#a8424a' },
-    face: { brows: 'thin', eyes: 'tall', mouth: 'smile' },
+    face: { lashes: 'full', brows: 'thin', eyes: 'tall', mouth: 'smile' },
     parts: {
       hair: 'bob',
       hat: { id: 'commset', colors: { glow: '#ff3fa4' } },
@@ -2701,7 +2701,7 @@ export const SCIFI_PRESETS: Record<string, FlexoidConfig> = {
   Salvager: {
     body: { height: 1.72, bust: 0.3, shoulders: 0.98, waist: 0.96, hips: 1.04, arms: 1.08, legs: 1.1, jaw: 0.92 },
     colors: { skin: '#b97d56', hair: '#3a2a20', eyes: '#7a8a5a' },
-    face: { brows: 'thick', mouth: 'neutral', lines: 'light' },
+    face: { lashes: 'full', brows: 'thick', mouth: 'neutral', lines: 'light' },
     condition: 'ragged',
     parts: {
       hair: 'ponytail',

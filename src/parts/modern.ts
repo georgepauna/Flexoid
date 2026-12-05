@@ -3286,7 +3286,7 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
   'Office Worker': {
     body: { height: 1.72, bust: 0.36, waist: 0.88, hips: 1.04, shoulders: 0.9, legLength: 1.05, jaw: 0.84, eyeSize: 1.08, noseSize: 0.82 },
     colors: { skin: '#d39c75', hair: '#3a2618', eyes: '#5a4632', mouth: '#a8424a' },
-    face: { brows: 'thin', eyes: 'tall', mouth: 'smile', lines: 'none' },
+    face: { lashes: 'full', brows: 'thin', eyes: 'tall', mouth: 'smile', lines: 'none' },
     parts: {
       hair: 'bun',
       glasses: { id: 'square', colors: { main: '#5a2d2d' } },
@@ -3356,7 +3356,7 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
   Scientist: {
     body: { height: 1.68, bust: 0.3, waist: 0.9, hips: 1.02, shoulders: 0.88, arms: 0.92, legs: 0.96, jaw: 0.86, eyeSize: 1.06 },
     colors: { skin: '#96603f', hair: '#16110e', eyes: '#4a3222', mouth: '#8c3038' },
-    face: { brows: 'soft', eyes: 'tall', mouth: 'neutral', lines: 'none' },
+    face: { lashes: 'full', brows: 'soft', eyes: 'tall', mouth: 'neutral', lines: 'none' },
     parts: {
       hair: 'bob',
       glasses: { id: 'safety', colors: { main: '#3d74c0' } },
@@ -3446,7 +3446,7 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
   Rider: {
     body: { height: 1.76, bust: 0.34, waist: 0.86, hips: 1.04, shoulders: 0.94, legLength: 1.06, jaw: 0.86 },
     colors: { skin: '#e8b592', hair: '#16110e', eyes: '#3f8a8a' },
-    face: { brows: 'thin', eyes: 'narrow', mouth: 'neutral', lines: 'none' },
+    face: { lashes: 'full', brows: 'thin', eyes: 'narrow', mouth: 'neutral', lines: 'none' },
     parts: {
       hair: 'short',
       hat: { id: 'motorcycle', colors: { main: '#1d1f24', stripe: '#d9e14a' } },

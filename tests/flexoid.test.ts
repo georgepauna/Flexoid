@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ACESFilmicToneMapping, AgXToneMapping, AnimationMixer, BufferGeometry, DirectionalLight, Group, Line, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, NoToneMapping, Object3D, Points, Quaternion, ReinhardToneMapping, Scene, ShaderChunk, ShaderLib, SkinnedMesh, Sprite, Vector3 } from 'three';
 import '../src/node';
-import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, findClashes, fingerBones, Flexoid, FlexoidConfig, FRAMES, gestureBones, Gestures, getPart, heldShader, inkRole, inkRoles, GRIP_NAMES, HandGrip, listParts, lowerBody, marksPassed, PaintHold, PartDef, personBody, PRESET_GROUPS, PRESETS, randomConfig, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
+import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, findClashes, fingerBones, Flexoid, FlexoidConfig, FRAMES, gestureBones, Gestures, getPart, heldShader, inkRole, inkRoles, GRIP_NAMES, HandGrip, listParts, lowerBody, marksPassed, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -698,6 +698,57 @@ describe('people', () => {
     expect(full.rig.bust!.depth).toBeGreaterThan(bust.depth * 1.3);
     expect(full.rig.bust!.apexY).toBeLessThan(bust.apexY);
     for (const f of [she, flat, dressed, full]) f.dispose();
+  });
+
+  it('draws a face no harder than it is, and a woman\'s lashes full', () => {
+    // how much ink and shade is on the face: the mean darkness of its texture, on the same head at the same size
+    // (a skin colour of its own, so that no face painted by an earlier test at another size is handed back from the cache)
+    const inked = (config: FlexoidConfig): number => {
+      const f = new Flexoid({ parts: {}, colors: { skin: '#c7a17e' }, ...config }, { faceResolution: 256 });
+      const image = (f.getMeshes('body').find((m) => m.name === 'body_head')!.material as any).map.image;
+      const data = image.data as Uint8Array;
+      expect(image.width).toBe(256);
+      let n = 0;
+      for (let i = 0; i < data.length; i += 4) n += 255 - Math.max(data[i], data[i + 1], data[i + 2]);
+      f.dispose();
+      return n / (data.length / 4);
+    };
+    // an ordinary face is its features and little else: the lines across the cheeks and up the nose are a hard face's
+    const none = inked({ face: { lines: 'none' } });
+    const light = inked({ face: { lines: 'light' } });
+    const heavy = inked({ face: { lines: 'heavy' } });
+    const aged = inked({ face: { lines: 'aged' } });
+    expect(light).toBeGreaterThanOrEqual(none);
+    expect(light - none).toBeLessThan(0.25 * (heavy - none));
+    expect(aged).toBeGreaterThan(heavy);
+    // the lashes: plain unless asked for, full on the feminine frame at every age, and following the frame when it changes
+    expect(new Set(FACE_OPTIONS.lashes)).toEqual(new Set(['plain', 'full']));
+    expect(inked({ face: { lashes: 'full' } }) - inked({ face: { lashes: 'plain' } })).toBeGreaterThan(5 * (light - none));
+    expect(inked({})).toBe(inked({ face: { lashes: 'plain' } }));
+    for (const age of AGES) {
+      const she = new Flexoid({ age, frame: 'feminine' }, { faceResolution: 64 });
+      const he = new Flexoid({ age, frame: 'masculine' }, { faceResolution: 64 });
+      expect(she.getFace().lashes, age).toBe('full');
+      expect(he.getFace().lashes, age).toBe('plain');
+      expect(new Flexoid({ age, frame: 'feminine', face: { lashes: 'plain' } }, { faceResolution: 64 }).getFace().lashes).toBe('plain');
+      he.setPerson({ frame: 'feminine' });
+      expect(he.getFace().lashes).toBe('full');
+      expect(he.getFace().lines).toBe(she.getFace().lines);
+      he.setPerson({ frame: 'masculine' });
+      expect(he.getFace().lashes).toBe('plain');
+      she.dispose();
+      he.dispose();
+    }
+    // a random character's lashes go with its body, and take no draw of their own
+    for (let seed = 1; seed <= 12; seed++) {
+      const c = randomConfig(seed);
+      expect(c.face!.lashes, `seed ${seed}`).toBe(c.body!.bust ? 'full' : 'plain');
+    }
+    // every preset with a bust is drawn with them
+    for (const [name, preset] of Object.entries(PRESETS)) {
+      const bust = preset.body?.bust ?? (preset.age === 'child' ? 0 : personBody(preset).bust);
+      if (bust > 0) expect({ ...personFace(preset), ...preset.face }.lashes, name).toBe('full');
+    }
   });
 
   it('builds every kind of person, dressed', () => {

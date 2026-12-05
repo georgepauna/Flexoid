@@ -792,6 +792,7 @@ function start(resumed: Saved): void {
           'div',
           { class: 'colors' },
           option('eyes', 'Eyes'),
+          option('lashes', 'Lashes'),
           option('brows', 'Brows'),
           option('mouth', 'Mouth'),
           option('stubble', 'Stubble'),

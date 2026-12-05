@@ -17,6 +17,8 @@ export interface FaceOptions {
   stubble: 'none' | 'light' | 'heavy';
   /** How much ink is drawn into the face: just the features, the main planes, every furrow, or the lines of old age as well. */
   lines: 'none' | 'light' | 'heavy' | 'aged';
+  /** How the upper eyelid is drawn: one plain line, or a heavy lash line that runs out into a wing. */
+  lashes: 'plain' | 'full';
 }
 
 export const FACE_OPTIONS: { [K in keyof FaceOptions]: FaceOptions[K][] } = {
@@ -25,9 +27,10 @@ export const FACE_OPTIONS: { [K in keyof FaceOptions]: FaceOptions[K][] } = {
   eyes: ['round', 'tall', 'sleepy', 'narrow'],
   stubble: ['none', 'light', 'heavy'],
   lines: ['none', 'light', 'heavy', 'aged'],
+  lashes: ['plain', 'full'],
 };
 
-export const DEFAULT_FACE: FaceOptions = { mouth: 'neutral', brows: 'soft', eyes: 'round', stubble: 'none', lines: 'light' };
+export const DEFAULT_FACE: FaceOptions = { mouth: 'neutral', brows: 'soft', eyes: 'round', stubble: 'none', lines: 'light', lashes: 'plain' };
 
 /** Where the face features sit, for parts that need to line up with them. */
 export interface FaceInfo {

@@ -3,7 +3,7 @@ export type { PlayOptions } from './Flexoid';
 export type { FlexoidConfig, PartSelection, Palette, Condition } from './config';
 export { DEFAULT_PALETTE, SKIN_TONES, HAIR_TONES, SKIN_TONE_NAMES, HAIR_TONE_NAMES, CONDITIONS, CONDITION_ABOUT } from './config';
 export { BODY_PARAMS, DEFAULT_BODY, resolveBody } from './core/params';
-export { AGES, BUILDS, FRAMES, AGE_ABOUT, BUILD_ABOUT, FRAME_ABOUT, personBody } from './person';
+export { AGES, BUILDS, FRAMES, AGE_ABOUT, BUILD_ABOUT, FRAME_ABOUT, personBody, personFace } from './person';
 export type { Person, Age, Build, BodyFrame } from './person';
 export type { BodyParams, ParamSpec } from './core/params';
 export { BONE_DEFS, BONE_NAMES, skin, skinRamp, skinMix } from './core/bones';

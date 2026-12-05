@@ -127,6 +127,7 @@ export class Flexoid {
     const was = this.person;
     this.person = { ...was, ...person };
     this.body = personBody(this.person);
+    if (this.person.frame !== was.frame) this.face = { ...this.face, lashes: personFace(this.person).lashes ?? DEFAULT_FACE.lashes };
     if (this.person.age !== was.age) {
       this.face = { ...this.face, lines: DEFAULT_FACE.lines, ...personFace(this.person) };
       const grey = personColors({ age: 'elder' }).hair!;

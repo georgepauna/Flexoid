@@ -39,7 +39,7 @@ FlexoidConfig ──► age, build, frame ──► body sliders ──► Rig (
 | `src/core/weather.ts` | `grime` (stains and mud in the vertex colours) |
 | `src/core/math.ts` | `clamp`, `lerp`, `smoothstep`, `band`, `spow`, `hash`, `noise1`, `angDiff` |
 | `src/body/body.ts` | `buildBody`: skin for what the clothes leave bare, limb-to-torso joins, hands, feet, surface anatomy; face options |
-| `src/body/head.ts` | the sculpted head grid, eyes, and the painted face and eye textures |
+| `src/body/head.ts` | the sculpted head grid, eyes, and the painted face and eye textures. `grid.soft` (0..1, from the `jaw` slider) is how soft the face is: the sculpt fills the cheeks and lips and rounds the chin by it, the paint thins the brow and holds back the pen. Lines across the cheeks and up the nose are drawn only at `lines: 'heavy'` and `'aged'` |
 | `src/body/shoulder.ts` | the chest-to-arm blend and the shoulder weights that clothes share with the skin |
 | `src/parts/types.ts` | `PartDef`, `Ctx` (the build context), slots, themes, the registry |
 | `src/parts/util.ts`, `gear.ts` | shared garment and strapped-gear helpers (see `PARTS.md`) |

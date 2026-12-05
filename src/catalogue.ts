@@ -59,6 +59,7 @@ const FACE_ABOUT: Record<keyof FaceOptions, string> = {
   eyes: 'The shape of the eyes.',
   stubble: 'Beard shadow painted on the jaw.',
   lines: 'How much ink is drawn into the face: none for a child or a smooth young face, light for most adults, heavy for a hard or weathered one, aged for the crow\'s feet and furrows of an elder.',
+  lashes: 'How the upper eyelid is drawn: plain is one thin line, full a heavy lash line that runs out into a wing, as a woman\'s eyes are drawn in comics. The feminine frame starts from full.',
 };
 const PERSON: { key: keyof Person; about: string; default: string; options: readonly string[]; each: Record<string, string> }[] = [
   { key: 'age', about: 'How old.', default: 'adult', options: AGES, each: AGE_ABOUT },

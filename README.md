@@ -435,7 +435,8 @@ interface FlexoidConfig {
            brows: 'soft' | 'thin' | 'thick' | 'angry' | 'worried' | 'none';
            eyes: 'round' | 'tall' | 'sleepy' | 'narrow';
            stubble: 'none' | 'light' | 'heavy';
-           lines: 'none' | 'light' | 'heavy' | 'aged' };   // ink drawn into the face: features only … an elder's furrows
+           lines: 'none' | 'light' | 'heavy' | 'aged';     // ink drawn into the face: features only … an elder's furrows
+           lashes: 'plain' | 'full' };                     // the upper lid: one thin line, or a heavy lash line with a wing
   parts?: { [slot]: 'id' | { id, colors?: { [channel]: '#hex' }, condition? } | null };
   condition?: 'pristine' | 'worn' | 'ragged' | 'torn';   // how used the outfit is; a part can override it
   detail?: number;              // mesh density, 0.6 (low) … 1 … 1.6 (close-ups)
@@ -457,9 +458,9 @@ hero.setPerson({ build: 'heavy' });
 
 - **`age`** – `child` is about ten: 1.36 m, a large head, short legs, big eyes, a smooth face. `elder` is a little shorter and thinner, grey unless the config gives a hair colour, with the lines of age in the face (`face.lines: 'aged'`) and a bent back: the `stoop` slider is posture, and it bends every clip but the T-pose, so the skeleton and the export stay standard.
 - **`build`** – `slight`, `average`, `athletic`, `heavy`, and the `heroic` the sliders were made around. With an age and no build, children and elders are `average`.
-- **`frame`** – `masculine` or `feminine`: shoulders, waist, hips, bust, jaw and about ten centimetres of height.
+- **`frame`** – `masculine` or `feminine`: shoulders, waist, hips, bust, jaw and about ten centimetres of height, and full lashes (`face.lashes: 'full'`). A narrow jaw makes the whole face softer: fuller cheeks and lips, a rounder chin, a lighter and more arched brow, less ink.
 
-They only move where the sliders start (`personBody({ age, build, frame })` returns the values): anything a config sets under `body`, `face` or `colors` still wins, and a config with none of the three builds exactly what it always did.
+They only move where the sliders start (`personBody({ age, build, frame })` returns the values, `personFace` the face options): anything a config sets under `body`, `face` or `colors` still wins, and a config with none of the three builds exactly what it always did.
 
 `randomConfig(seed, { theme, walk, age, build, frame })` draws an ordinary person once it is given a walk of life or any of the three words (`randomPerson` is the same generator by name). Ages and builds fall as they do in such a crowd (guards are fit adults; one townsperson in five is old, one in eight a child), skin runs evenly over the eight tones with hair and eyes to go with it, clothes are the ones that walk of life wears in that world and are kept as such people keep them, a one-piece suit comes with its own legs, nothing clashes, and only guards, rogues, travellers and gentry go armed (parts that are or carry a weapon have the `weapon` tag). The same seed and options always give the same person. Without a walk of life or a word about the person it is the generator it always was: any body in anything.
 

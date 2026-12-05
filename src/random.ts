@@ -67,7 +67,9 @@ export function randomConfig(seed: number = Math.floor(Math.random() * 2 ** 31),
   if (r() < 0.85) body.earPoint = 0;
 
   const face = {} as FaceOptions;
-  for (const k of Object.keys(FACE_OPTIONS) as (keyof FaceOptions)[]) (face as any)[k] = pick(k === 'lines' ? FACE_OPTIONS.lines.slice(0, 3) : FACE_OPTIONS[k]);
+  // the lashes go with the body and take no draw of their own, so a seed gives the character it always gave
+  for (const k of Object.keys(FACE_OPTIONS) as (keyof FaceOptions)[]) if (k !== 'lashes') (face as any)[k] = pick(k === 'lines' ? FACE_OPTIONS.lines.slice(0, 3) : FACE_OPTIONS[k]);
+  face.lashes = body.bust ? 'full' : 'plain';
   if (r() < 0.6) face.mouth = 'neutral';
   if (r() < 0.55) face.stubble = 'none';
 
