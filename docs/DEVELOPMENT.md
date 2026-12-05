@@ -63,8 +63,11 @@ The spec:
 | `y` | height the camera looks at, **as a fraction of the character's height** (0.9 head, 0.5 middle, 0.12 boots) | 0.52 |
 | `label` | text in the cell's corner | – |
 | `wire` | `true` draws wireframe | – |
+| `detail` | overrides the config's detail | – |
+| `game` | `true` or a `GameOptions` object: the game build instead of the full one | – |
+| `worker` | with `game`: have it built in a real worker (`src/worker.ts`), as a page that must not stall would | – |
 | `hold` | test props in the hands, by name from `demo/props.ts`: `{ "R": "hammer", "L": "bow" }`; `"fingers": false` leaves the hands to the clip | – |
-| `glb` | `true` shows the character the way a game gets it: exported to GLB, loaded back with `GLTFLoader` and played with a plain mixer | – |
+| `glb` | `true` or an `ExportOptions` object: shows the character the way a game gets it: exported to GLB, loaded back with `GLTFLoader` and played with a plain mixer | – |
 | `over`, `overTime` | a gesture laid over `anim` (its arms and head, as `CLIP_INFO` says), and the seconds into it; with `glb`, through `Gestures` on the loaded file's own mixer | – |
 | `clutter` | `true` puts what a game puts round its people into the cell (`clutter` in `demo/props.ts`: a blob shadow, a decal, a beam, glass, a leaf card, a label, sparks, a wire, a crate, a wall, instanced posts) to see what the ink pass makes of it; `"marked"` is the same with the wall under `noInk` | – |
 | `seat` | `true` with a clip that sits: draws a plain chair, wheel, mount and foot pads from the clip's contacts (`furniture` in `demo/props.ts`), from the file's own extras when `glb` is set | – |
@@ -153,7 +156,10 @@ node scripts/dev/workshop-shot.cjs /tmp/workshop.png 1380 900 dark
 | `somewhere to sit` | which clips have a `seat`, and `contacts` for nothing else; the chair's top and back agree with the posed skin to 12 mm and the calves clear its front edge, on six bodies; sole points lie on the soles and hand points on the grips; both grips stay on the wheel's rim round the whole loop; the saddle is under the trunk, between the knees, and bounces as the skin does; clothes change nothing, a child's numbers are smaller, every number is finite; the file's extras carry them |
 | `gestures over a gait` | which clips are marked and with which part; a clip splits into the arms and head and the rest without losing or copying a track; under a gesture every bone of the gait's is the gait's and every bone of the gesture's the gesture's, to 0.05°; it fades in and out without a jump while the legs match a twin that only walks; a one-shot is gone as it ends; it stays through a change of gait and of body; its marks on the arms are heard; the same on a plain mixer, and the file's extras say which clips are gestures |
 | `a face that moves` | no shapes until `expression` is used, then two on the head, kept through a rebuild; the mouth opens 7–11 mm and nothing above it or behind the ears moves; the lids cover the eyeball and clear it on the way, for every eye shape at every size; a beard, a chin strap and a cloth mask ride the jaw, a hat that stands clear carries nothing, a covered mouth opens 40%; `Expression` blinks, talks, stops and takes values by hand; the file has the targets only when asked, at rest, and no clip drives them |
-| `export` | a GLB has one skeleton, skinned meshes and the animations asked for |
+| `game build` | one mesh and one texture on budget, glass apart, a smaller budget, atlas and skeleton, the same result every time on every body and at every wear level, changes in place; the four levels and their options; level 0 keeps the full build's mesh, tiles and shine, on every body and at every wear level; a surface drawn twice does not hide itself; with `face` the two shapes come through the thinning onto the one mesh, at every level, and a build without them is as it was |
+| `live changes` | a character changed step by step (parts, condition, colours, face, body, whole configurations) is byte for byte the one a fresh build of the same configuration gives; only the pieces a change touches are drawn again, and the shadows on the ones that stayed are laid again; clothes leave the skeleton and the running clip alone, a body slider re-bakes the clip where it was; what hangs over a skirt and what lies on a bust is drawn again with the part it asked about, and what asked nothing stays; a game build lets go of its textures when it changes |
+| `worker` | a game build made through `localWorker` is the same character as one built directly, at levels 0 and 1; the bake hands its arrays over and keeps none; the old build and its skeleton stay until the new one is in, changes made together are one build, and changes during a build are one more; a failed build rejects `ready`, the next one works, and an answer for a disposed character is dropped; the face shapes are made there too once `expression` is asked for |
+| `export` | a GLB has one skeleton, skinned meshes and the animations asked for; a game build is one mesh on 38 bones; level 0 goes out with its three textures and the surface numbers, which can be left out; merging, quantizing and the face options do what they say and leave the character as it was; shared clips fit other bodies, also read back from a file; a game file keeps the face shapes (as lists of what moves, equal to the shapes written out in full, with the rest of the file untouched), the grip points and what each clip says of itself; a fitted clip keeps that too, but for where it sits |
 
 The catalogue tests pick up new parts automatically: registering a part is enough to have it built on every body.
 
@@ -201,11 +207,31 @@ writes `exports/Knight.glb`. Also `my-hero.json hero.glb` (a config saved from t
 
 In code it is `exportGLB(flexoid, options)` from `src/export.ts`; in Node, import `flexoid/node` (`src/node.ts`) first.
 
+For games: `--game` or `--lod 0`…`3` exports the game build at that level (`--triangles N`, `--tolerance M`, `--atlas N`, `--few-bones`, `--all-bones` set one thing by hand); `--no-ink-ids` leaves the surface numbers out; `--merge`, `--quantize`, `--face-resolution N` and `--no-face-normal` make any file smaller; `--face` adds the face shapes to any build (`--no-sparse` writes them out for every vertex); `--clips-only` writes the skeleton and clips without a mesh. The README's "For games" section says what each does.
+
+```bash
+npx tsx scripts/dev/game-report.ts
+```
+
+prints meshes, triangles and file sizes of the full and the game build for four presets (name others, or pass `--lod 0`, `--triangles 5000 --bones few`). The tables in the README come from it. To compare the two by eye, put a full cell and a `"game": true` cell side by side on a contact sheet, at `"dist": 2.4` and at `"dist": 8`, which is how far away a game usually shows people.
+
+A level is judged by what it loses, not by its triangle count. `scripts/dev/lod-grade.ts` writes sheets of every preset from three sides, the full build beside the game build, and counts the pixels that differ strongly between the two:
+
+```bash
+npx tsx scripts/dev/lod-grade.ts spec /tmp/g0- '{"lod":0}'
+for f in /tmp/g0-*.json; do node scripts/shot.cjs $f ${f%.json}.png; done
+npx tsx scripts/dev/lod-grade.ts score /tmp/g0-
+```
+
+It prints the views that differ most, then the median and the worst; the levels' column in the README's table is this. Look at the worst views before believing a number, in both directions: a difference can be the full build's fault (skin poking through cloth in a run, which the game build has cut away), and a small one can still be a whole detail (the Duelist's cuffs went missing at 0.09%). Any change to `src/game/` wants the grade of level 0 and of level 1 run again.
+
 ## The Workshop
 
-`demo/main.ts` is a plain TypeScript page with no framework: a panel with the tabs Body, Head, Outfit, Extras and Gear (the last three with the wardrobe theme filter), presets grouped by world, Random and colourway buttons, the animation player sorted by clip group, the ink toggle, and saving, loading and exporting a character. State is kept in `localStorage` where there is one. `demo/sheet.ts` is the contact-sheet page.
+`demo/main.ts` is a plain TypeScript page with no framework: a panel with the tabs Body, Head, Outfit, Extras and Gear (the last three with the wardrobe theme filter), presets grouped by world, Random and colourway buttons, the animation player sorted by clip group, the ink toggle, the *Build* row, and saving, loading and exporting a character.
 
-`npm run build:demo` writes it to `dist-demo/` as an `index.html` and two hashed assets with relative paths, so the folder can be served from anywhere.
+The character edited is always the full build (`window.flexoid`). *Build* shows it as a game build instead: a second `Flexoid` with `{ game: { lod }, worker }` (`window.flexoidGame()`), which gets the full one's configuration whenever it differs (checked every frame, so no control has to know about it) and takes its place on the turntable once its first build is in. The worker is `src/worker.ts`; where the page may not start one (the worker's `error` event), `localWorker()` stands in. Download then writes the build shown. State is kept in `localStorage` where there is one. `demo/sheet.ts` is the contact-sheet page.
+
+`npm run build:demo` writes it to `dist-demo/` as an `index.html` and three hashed assets with relative paths (script, styles and the worker's script, which is the library once more), so the folder can be served from anywhere.
 
 ## Traps
 

@@ -114,11 +114,8 @@ export function torsoEase(c: Ctx, amount = 0.28, t0 = c.t.torso.m('hips'), t1 = 
 
 /** The ease of whatever top is worn (zero for fitted tops), for things lying on it. */
 export function topEase(c: Ctx): (theta: number, t: number) => number {
-  let f = _ease.get(c);
-  if (!f) _ease.set(c, (f = c.has('top', 'ease') ? torsoEase(c) : () => 0));
-  return f;
+  return c.memo('topEase', () => (c.has('top', 'ease') ? torsoEase(c) : () => 0));
 }
-const _ease = new WeakMap<Ctx, (theta: number, t: number) => number>();
 
 /** A few hard-edged folds across a tube around one spot (elbows, knees): add to a loft offset. */
 export function creases(tube: Tube, at: number, side: number, depth = 0.004, spread = 0.05, pitch = 0.042): (theta: number, t: number) => number {
@@ -434,7 +431,7 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   const d = c.d;
   const [v0, v1] = o.range ?? [0, 1];
   const slot = c.part?.slot;
-  if (!o.range && (slot === 'top' || slot === 'bottom')) c.skirts.push({ slot, shape: o });
+  if (!o.range && (slot === 'top' || slot === 'bottom')) c.hung.push({ slot, shape: o });
   const lip = o.range && v1 < 1 ? 0 : (o.lip ?? 0.008);
   const rows = Math.max(2, Math.round((o.rows ?? Math.max(6, (o.top - o.hem) * 26)) * c.detail * (v1 - v0)));
   const total = rows + (lip ? 2 : 0);
@@ -456,6 +453,7 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   const bloom = o.bloom ?? 0;
   const sink = c.m(channel);
   const i0 = sink.idx.length;
+  const first = sink.count;
   sheet(
     sink,
     total,
@@ -523,6 +521,7 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   );
   // hanging cloth is not cut by the tears of what it hangs over
   c.tears.exempt(sink, i0, sink.idx.length);
+  sink.loose.push(first, sink.count);
 }
 
 /**

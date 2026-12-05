@@ -1,4 +1,4 @@
-import { AnimationAction, AnimationClip, AnimationMixer, Bone, Color, Group, LoopOnce, LoopRepeat, Matrix4, MeshStandardMaterial, Object3D, Skeleton, SkinnedMesh } from 'three';
+import { AnimationAction, AnimationClip, AnimationMixer, Bone, BufferAttribute, BufferGeometry, Color, Group, LoopOnce, LoopRepeat, Matrix4, Mesh, MeshStandardMaterial, Object3D, Skeleton, SkinnedMesh } from 'three';
 import { BONE_DEFS, BONE_NAMES, BoneName } from './core/bones';
 import { MeshBuilder } from './core/builder';
 import { BODY_PARAMS, BodyParams, resolveBody } from './core/params';
@@ -8,15 +8,17 @@ import { buildBody, DEFAULT_FACE, FaceOptions } from './body/body';
 import { eyeTexture, faceTextures, faceTexturesSliced, HeadGrid } from './body/head';
 import { Cover, Ctx, getPart, PartDef, SlotId, SLOTS } from './parts/types';
 import { uncover } from './parts/tear';
-import { bustSpan } from './parts/util';
+import { bustSpan, INK } from './parts/util';
 import { grime } from './core/weather';
 import { Condition, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
 import { makeMaterial, weathered } from './materials';
-import { packColors, shadeOcclusion } from './core/occlusion';
+import { shadeFrom, shadeOcclusion } from './core/occlusion';
 import { bakeClip, CLIP_INFO, ClipContacts, ClipMark, ClipName, marksPassed } from './anim/clips';
 import { gestureBones, GestureOptions, Gestures, halvesOf } from './anim/layer';
+import { Stance, stanceOf } from './anim/fit';
 import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, HoldOptions } from './hold';
 import { Expression, shapeFace } from './expression';
+import { bakeGameData, GameBuild, GameData, GameOptions, GamePiece, gameMeshes, gameSettings } from './game/bake';
 import './parts/all';
 
 const BODY_CHANNELS = {
@@ -28,6 +30,18 @@ const BODY_CHANNELS = {
   earIn: { kind: 'skin', color: '@skin', shade: 0.6 },
   eye: { kind: 'eye', color: '#ffffff' },
 } as const;
+
+/**
+ * What of a `Worker` a character uses to have its game build made on another thread. A worker
+ * whose script is `flexoid/worker` (or calls `serveBuilds`) is one; `localWorker()` is one on this thread.
+ */
+export interface BuildWorker {
+  postMessage(message: unknown): void;
+  addEventListener(type: 'message', listener: (e: { data: any }) => void): void;
+  removeEventListener(type: 'message', listener: (e: { data: any }) => void): void;
+}
+/** Requests are told apart by number, so characters can share a worker. */
+let asked = 0;
 
 export interface PlayOptions {
   /** Cross-fade time in seconds. */
@@ -75,8 +89,54 @@ export class Flexoid {
   private live: Expression | null = null;
   private layer: Gestures | null = null;
   private over: { name: ClipName; opts: GestureOptions } | null = null;
+  private game: GameOptions | null = null;
+  private gameStats: GameBuild['stats'] | null = null;
+  /** What each slot, and the body, was last built from: its meshes are kept for as long as none of it changes. */
+  private built = new Map<string, { def: PartDef | null; sig: string; reads: [string, unknown][]; covers: Cover[]; keys: string[]; skirts: Ctx['hung'] }>();
+  /** The painted shading of each mesh as it was made; the shadows between pieces are laid over it again at every change. */
+  private base = new WeakMap<BufferGeometry, Float32Array>();
+  private rigKey = '';
+  private data: GameData | null = null;
+  private worker: BuildWorker | null = null;
+  /** The build a worker is making: its number, and the body it is for. */
+  private sent: { id: number; body: BodyParams } | null = null;
+  /** The configuration changed after that build was asked for. */
+  private stale = false;
+  private waiting: { resolve: (f: Flexoid) => void; reject: (e: Error) => void }[] = [];
 
-  constructor(config: FlexoidConfig = {}, opts: { faceResolution?: number } = {}) {
+  /**
+   * What a clip depends on in a body. `skeleton` is the same for two characters
+   * exactly when their skeletons are: clips baked for one fit the other
+   * unchanged. The lengths are what `fitClip` needs to carry a clip over to a
+   * body of other proportions.
+   */
+  get stance(): Stance {
+    return stanceOf(this.rig);
+  }
+
+  /** The options of a game build, every one filled in, or null for the full build. */
+  get gameOptions(): Readonly<Required<GameOptions>> | null {
+    return this.game ? gameSettings(this.game, this.detail) : null;
+  }
+
+  /**
+   * `game` builds the character game-ready instead: one skinned mesh with one
+   * texture (plus one for glass), thinned to a triangle budget, with what is
+   * hidden under clothes left out. See `GameOptions`.
+   *
+   * `worker` has a game build made on another thread. Nothing then blocks: a
+   * change returns at once, the character stays as it was, skeleton and all,
+   * until the new build arrives, and `ready` tells when it has. The skeleton
+   * and the clips are there from the start; the first mesh is not.
+   */
+  constructor(config: FlexoidConfig = {}, opts: { faceResolution?: number; game?: GameOptions | boolean; worker?: BuildWorker } = {}) {
+    if (opts.worker && !opts.game) throw new Error('A worker makes game builds: pass `game` as well (the full build changes in place)');
+    if (opts.game) {
+      this.game = opts.game === true ? {} : { ...opts.game };
+      // the face is painted at the size of its square in the atlas
+      const set = gameSettings(this.game);
+      this.faceSize = set.sharp ? Math.min(1024, set.atlas / 2) : Math.round(set.atlas * 0.3125);
+    }
     if (opts.faceResolution) this.faceSize = opts.faceResolution;
     this.object.name = 'Flexoid';
     for (const [name] of BONE_DEFS) {
@@ -102,7 +162,31 @@ export class Flexoid {
     this.detail = config.detail ?? 1;
     this.condition = config.condition ?? 'pristine';
     this.applyParts(config.parts ?? {});
+    if (opts.worker) {
+      this.worker = opts.worker;
+      this.worker.addEventListener('message', this.onBuilt);
+    }
     this.rebuild();
+  }
+
+  /**
+   * A game build of a configuration as plain arrays, with no scene made: what a
+   * worker computes (`serveBuilds`) and a character with a `worker` shows.
+   */
+  static gameData(config: FlexoidConfig, game: GameOptions | boolean = true, faceResolution?: number): GameData {
+    const f = new Flexoid(config, { game: game || true, faceResolution });
+    const data = f.data!;
+    f.dispose();
+    return data;
+  }
+
+  /**
+   * Resolves once the character shown is the one configured: at once, unless a
+   * worker is still building. Rejects if that build failed.
+   */
+  get ready(): Promise<this> {
+    if (!this.sent) return Promise.resolve(this);
+    return new Promise((resolve, reject) => this.waiting.push({ resolve: resolve as (f: Flexoid) => void, reject }));
   }
 
   // ---- configuration ---------------------------------------------------------
@@ -161,6 +245,8 @@ export class Flexoid {
     const sel = this.parts[slot];
     if (!sel) return this;
     sel.colors = { ...sel.colors, [channel]: color };
+    // in the game build colour lives in the vertex colours of the one mesh
+    if (this.game) return this.rebuild();
     const mat = this.findMaterial(`${slot}_${channel}`);
     if (mat) this.tint(mat, color);
     return this;
@@ -336,17 +422,23 @@ export class Flexoid {
    */
   get expression(): Expression {
     if (!this.live) {
-      this.layFace();
       this.live = new Expression(this.object);
+      // a game build has them from its bake: it is made again with them, unless it was made so
+      if (!this.game) this.layFace();
+      else if (!this.game.face) {
+        this.game = { ...this.game, face: true };
+        this.rebuild();
+      }
+      this.live.refresh();
     }
     return this.live;
   }
 
-  private layFace(): void {
-    const head = this.meshes.get('body_head');
+  /** Lay the face shapes over the meshes that carry them: the built ones, or the pieces of a game build before they are baked. */
+  private layFace(of = (prefix: string): Mesh[] => [...this.meshes].filter(([key]) => key.startsWith(prefix)).map(([, mesh]) => mesh)): void {
+    const head = of('body_head')[0];
     if (!this.headGrid || !head) return;
-    const of = (slot: string) => [...this.meshes].filter(([key]) => key.startsWith(slot + '_')).map(([, mesh]) => mesh);
-    shapeFace(this.headGrid, this.rig.K, { head, beard: of('beard'), worn: [...of('hat'), ...of('mask')] });
+    shapeFace(this.headGrid, this.rig.K, { head, beard: of('beard_'), worn: [...of('hat_'), ...of('mask_')] });
   }
 
   // ---- things in hands ---------------------------------------------------------
@@ -429,15 +521,17 @@ export class Flexoid {
 
   /** The face and the eyes are painted: skin tone, lips, brows and iris live in their own textures. */
   private paintFace(m: MeshStandardMaterial, channel: 'head' | 'eye'): void {
+    const before = m.map;
     if (channel === 'eye') {
       m.map = eyeTexture(this.resolveColor('@eyes'), this.headGrid?.eye.iris);
     } else if (this.headGrid) {
+      // a face painted finer since (`refineFace`) is what this gives back, for as long as it is the same face
       const tex = faceTextures(this.headGrid, this.faceColors(), this.face, this.faceSize);
       m.map = tex.map;
       m.normalMap = tex.normalMap;
       m.normalScale.set(0.5, -0.5);
     }
-    m.needsUpdate = true;
+    if (m.map !== before) m.needsUpdate = true;
   }
 
   private faceColors() {
@@ -450,7 +544,7 @@ export class Flexoid {
    * while sliders move and call `refineFace` when they stop.
    */
   setFaceResolution(px: number): this {
-    if (px !== this.faceSize) {
+    if (px !== this.faceSize && !this.game) {
       this.faceSize = px;
       const m = this.findMaterial('body_head');
       if (m) this.paintFace(m, 'head');
@@ -465,7 +559,7 @@ export class Flexoid {
    */
   refineFace(px = 1024, budget = 8): Promise<boolean> {
     const grid = this.headGrid;
-    if (!grid) return Promise.resolve(false);
+    if (!grid || this.game) return Promise.resolve(false);
     const colors = this.faceColors();
     const job = faceTexturesSliced(grid, colors, this.face, px);
     const ticket = ++this.faceTicket;
@@ -491,20 +585,25 @@ export class Flexoid {
   }
 
   private refreshColors(): this {
-    for (const [key, mesh] of this.meshes) {
-      const m = mesh.material as MeshStandardMaterial;
-      const cut = key.indexOf('_');
-      const owner = key.slice(0, cut);
-      const channel = key.slice(cut + 1);
-      if (owner === 'body' && (channel === 'head' || channel === 'eye')) this.paintFace(m, channel);
-      else if (owner === 'body') this.tint(m, this.bodyColor(channel as keyof typeof BODY_CHANNELS));
-      else {
-        const sel = this.parts[owner as SlotId]!;
-        const def = getPart(owner as SlotId, sel.id)!;
-        this.tint(m, this.resolveColor(sel.colors?.[channel] ?? def.channels[channel].color));
-      }
-    }
+    if (this.game) return this.rebuild();
+    for (const key of this.meshes.keys()) this.recolor(key);
     return this;
+  }
+
+  /** Give the mesh `<owner>_<channel>` the colour the configuration has for it now. */
+  private recolor(key: string): void {
+    const m = this.findMaterial(key);
+    if (!m) return;
+    const cut = key.indexOf('_');
+    const owner = key.slice(0, cut);
+    const channel = key.slice(cut + 1);
+    if (owner === 'body' && (channel === 'head' || channel === 'eye')) this.paintFace(m, channel);
+    else if (owner === 'body') this.tint(m, this.bodyColor(channel as keyof typeof BODY_CHANNELS));
+    else {
+      const sel = this.parts[owner as SlotId]!;
+      const def = getPart(owner as SlotId, sel.id)!;
+      this.tint(m, this.resolveColor(sel.colors?.[channel] ?? def.channels[channel].color));
+    }
   }
 
   private placeBones(): void {
@@ -522,12 +621,18 @@ export class Flexoid {
     return [...this.meshes].filter(([k]) => k.startsWith(owner + '_')).map(([, m]) => m);
   }
 
-  /** Regenerate every mesh from the current configuration. */
-  rebuild(): this {
-    this.rig = buildRig(this.body);
+  /**
+   * The skeleton for a body. It follows the body sliders alone: a change of
+   * clothes leaves it, and the clip playing, as they are. True if it changed.
+   */
+  private fit(body: BodyParams): boolean {
+    const key = JSON.stringify(body);
+    if (key === this.rigKey) return false;
+    this.rigKey = key;
+    this.rig = buildRig(body);
     this.rigVersion++;
     const { joints, K } = this.rig;
-    this.placeBones(); // a running clip is re-baked below and takes over again
+    this.placeBones(); // a running clip is re-baked for it (`rebake`) and takes over again
     for (const hand of ['L', 'R'] as const) {
       const grip = this.grips[hand];
       const at = gripFrame(this.rig, hand);
@@ -537,9 +642,108 @@ export class Flexoid {
       this.held[hand]?.fingers?.refresh();
     }
     BONE_NAMES.forEach((n, i) => this.skeleton.boneInverses[i].makeTranslation(-joints[n].x * K, -joints[n].y * K, -joints[n].z * K));
+    this.built.clear();
+    return true;
+  }
+
+  /** Proportions changed: what plays, and a gesture laid over it, is baked again for the new skeleton and goes on from where it was. */
+  private rebake(): void {
+    const over = this.layer?.current && this.over ? { ...this.over, time: this.layer.current.action.time } : null;
+    const base = this.current;
+    if (!base && !over) return;
+    const t = this.action ? this.action.time : 0;
+    this.layer?.stop(0);
+    this.mixer.stopAllAction();
+    for (const [key, clip] of this.clips) {
+      if (!key.endsWith('#' + this.rigVersion)) {
+        for (const half of halvesOf(clip)) this.mixer.uncacheClip(half);
+        this.mixer.uncacheClip(clip);
+        this.clips.delete(key);
+      }
+    }
+    this.action = null;
+    if (base) {
+      const a = this.play(base.name, { ...base.opts, fade: 0 });
+      a.time = Math.min(t, a.getClip().duration);
+    }
+    if (over) this.gesture(over.name, { ...over.opts, fade: 0 })!.time = over.time;
+  }
+
+  /** Have the worker build the current configuration; one build at a time, the newest configuration next. */
+  private ask(): void {
+    if (this.sent) {
+      this.stale = true;
+      return;
+    }
+    this.stale = false;
+    const sent = (this.sent = { id: ++asked, body: this.body });
+    // sent when the caller is done, so several changes made in a row are one build
+    queueMicrotask(() => {
+      if (this.sent !== sent) return;
+      this.stale = false;
+      sent.body = { ...this.body };
+      this.worker!.postMessage({ flexoid: 'build', id: sent.id, config: this.toJSON(), game: this.game, face: this.faceSize });
+    });
+  }
+
+  private onBuilt = (e: { data: any }): void => {
+    const m = e.data;
+    if (!this.sent || m?.flexoid !== 'built' || m.id !== this.sent.id) return;
+    const { body } = this.sent;
+    this.sent = null;
+    if (m.data) {
+      // skeleton, meshes and clip change together, so the character is whole at every frame
+      const newRig = this.fit(body);
+      this.show(m.data);
+      if (newRig) this.rebake();
+    }
+    if (this.stale) return this.ask();
+    const waiting = this.waiting.splice(0);
+    if (m.data) for (const w of waiting) w.resolve(this);
+    else {
+      const error = new Error(`The build failed in the worker: ${m.error}`);
+      for (const w of waiting) w.reject(error);
+      if (!waiting.length) console.error(error);
+    }
+  };
+
+  /** Put a game build in the scene in place of the one before. */
+  private show(data: GameData): void {
+    const built = gameMeshes(data);
+    this.data = data;
+    this.gameStats = built.stats;
+    for (const [key, m] of [['game_opaque', built.opaque], ['game_glass', built.glass]] as const) {
+      if (m) this.place(key, m.geometry, m.material);
+      else this.drop(key);
+    }
+    this.live?.refresh();
+  }
+
+  private drop(key: string): void {
+    const mesh = this.meshes.get(key);
+    if (!mesh) return;
+    this.object.remove(mesh);
+    this.disposeMesh(mesh);
+    this.meshes.delete(key);
+  }
+
+  /**
+   * Regenerate the meshes from the current configuration. With a worker this
+   * only asks for them: see `ready`.
+   */
+  rebuild(): this {
+    if (this.worker) {
+      // the first skeleton at once, so clips can be played while the first meshes are on their way
+      if (!this.rigKey) this.fit(this.body);
+      this.ask();
+      return this;
+    }
+    const newRig = this.fit(this.body);
+    const K = this.rig.K;
 
     const c = new Ctx(this.rig);
-    c.detail = this.detail;
+    c.detail = this.game ? gameSettings(this.game, this.detail).detail : this.detail;
+    const pieces: GamePiece[] | null = this.game ? [] : null;
     const worn: [SlotId, PartDef, PartSelection][] = [];
     for (const slot of SLOTS) {
       const sel = this.parts[slot];
@@ -573,12 +777,39 @@ export class Flexoid {
 
     const seen = new Set<string>();
     const covers: Cover[] = [];
+    // A part is drawn again only when it changed or something it asked about the outfit did (`Ctx.reads`);
+    // the game build is baked from every piece each time
+    const keep = !pieces;
+    if (!keep) this.built.clear();
+    const stays = new Set<string>(['body']);
     for (const [slot, def, sel] of worn) {
       if (slot === 'hair' && c.hideHair) continue;
       const level = slot === 'hair' || slot === 'beard' ? 0 : Math.max(0, CONDITIONS.indexOf(sel.condition ?? this.condition));
+      stays.add(slot);
+      const sig = `${def.id} ${level} ${c.detail}`;
+      const kept = this.built.get(slot);
+      if (kept && kept.def === def && kept.sig === sig && c.same(kept.reads)) {
+        covers.push(...kept.covers);
+        c.hung.push(...kept.skirts);
+        for (const key of kept.keys) {
+          seen.add(key);
+          this.recolor(key);
+        }
+        continue;
+      }
+      c.reads = new Map();
       c.b = new MeshBuilder();
       c.begin(def, level);
-      if (this.rig.bust) this.rig.bust.span = bustSpan(c, slot);
+      const hung = c.hung.length;
+      // how a part lies over a bust is the top's doing, which only what is drawn on the bust has asked about
+      const bust = this.rig.bust, lying = new Map<string, unknown>();
+      if (bust) {
+        const reads = c.reads;
+        c.reads = lying;
+        bust.span = bustSpan(c, slot);
+        c.reads = reads;
+        bust.asked = false;
+      }
       def.build(c);
       const redo = c.tears.layered;
       if (c.tears.conflict || redo) {
@@ -590,117 +821,146 @@ export class Flexoid {
       }
       c.tears.fray(c.b);
       c.tears.clip(c.b);
-      if (def.covers) covers.push(...uncover(def.covers(c), c.tears.exposed()));
-      this.commit(slot, c.b, K, seen, (ch) => {
+      const own = def.covers ? uncover(def.covers(c), c.tears.exposed()) : [];
+      covers.push(...own);
+      const keys = this.commit(slot, c.b, K, seen, (ch) => {
         const cd = def.channels[ch];
         if (!cd) throw new Error(`Part ${def.id} draws into unknown channel "${ch}"`);
         // skin and hair a part draws (a bare arm in a torn sleeve, a fur-less scalp) stay as they are
         return makeMaterial(`${slot}_${ch}`, cd.kind ?? 'cloth', this.resolveColor(sel.colors?.[ch] ?? cd.color), { opacity: cd.opacity ?? 1, wear: cd.color.startsWith('@') ? 0 : level });
-      }, level, SLOTS.indexOf(slot) * 13 + 1);
+      }, level, SLOTS.indexOf(slot) * 13 + 1, pieces, (ch) => def.channels[ch] === INK);
+      if (bust?.asked) for (const [k, v] of lying) c.reads.set(k, v);
+      if (keep) this.built.set(slot, { def, sig, reads: [...c.reads], covers: own, keys, skirts: c.hung.slice(hung) });
     }
-    c.b = new MeshBuilder();
-    c.begin(null, 0);
-    this.headGrid = buildBody(c, this.face, covers);
+    for (const slot of this.built.keys()) if (!stays.has(slot)) this.built.delete(slot);
+    // the body, less what the clothes cover
+    const bodySig = JSON.stringify([this.face, covers, c.detail]);
+    const keptBody = this.built.get('body');
+    if (keptBody && keptBody.sig === bodySig && c.same(keptBody.reads)) {
+      for (const key of keptBody.keys) {
+        seen.add(key);
+        this.recolor(key);
+      }
+    } else {
+      c.reads = new Map();
+      c.b = new MeshBuilder();
+      c.begin(null, 0);
+      this.headGrid = buildBody(c, this.face, covers);
+      const keys = this.commit('body', c.b, K, seen, (ch) => {
+        const cd = BODY_CHANNELS[ch as keyof typeof BODY_CHANNELS];
+        if (ch === 'head' || ch === 'eye') {
+          const m = makeMaterial(`body_${ch}`, cd.kind, '#ffffff', { textures: false });
+          this.paintFace(m, ch);
+          return m;
+        }
+        return makeMaterial(`body_${ch}`, cd.kind, this.bodyColor(ch as keyof typeof BODY_CHANNELS));
+      }, 0, 0, pieces);
+      if (keep) this.built.set('body', { def: null, sig: bodySig, reads: [...c.reads], covers: [], keys, skirts: [] });
+    }
     // from here on the torso's surface is that of what is worn on it
     if (this.rig.bust) this.rig.bust.span = c.worn.top ? bustSpan(c, 'top') : 0;
-    this.commit('body', c.b, K, seen, (ch) => {
-      const cd = BODY_CHANNELS[ch as keyof typeof BODY_CHANNELS];
-      if (ch === 'head' || ch === 'eye') {
-        const m = makeMaterial(`body_${ch}`, cd.kind, '#ffffff', { textures: false });
-        this.paintFace(m, ch);
-        return m;
+    if (pieces) {
+      // the same painted pieces as ever, then hidden parts out, thinned, and welded into one mesh
+      shadeOcclusion(pieces.map((p) => p.geometry), K);
+      const set = gameSettings(this.game!, this.detail);
+      // the face shapes are laid over the pieces, and the bake carries them along
+      if (set.face) this.layFace((prefix) => pieces.filter((p) => p.key.startsWith(prefix)).map((p) => new Mesh(p.geometry, p.material)));
+      const data = bakeGameData(pieces, K, set);
+      for (const p of pieces) {
+        p.geometry.dispose();
+        p.material.dispose();
       }
-      return makeMaterial(`body_${ch}`, cd.kind, this.bodyColor(ch as keyof typeof BODY_CHANNELS));
-    });
-    for (const [key, mesh] of this.meshes) {
-      if (seen.has(key)) continue;
-      this.object.remove(mesh);
-      this.disposeMesh(mesh);
-      this.meshes.delete(key);
-    }
-
-    const geos = [...this.meshes.values()].map((m) => m.geometry);
-    shadeOcclusion(geos, K);
-    packColors(geos);
-    if (this.live) {
-      this.layFace();
-      this.live.refresh();
-    }
-    // proportions changed → what plays must be re-baked for the new skeleton
-    const over = this.layer?.current && this.over ? { ...this.over, time: this.layer.current.action.time } : null;
-    if (this.current || over) {
-      const t = this.action ? this.action.time : 0;
-      const base = this.current;
-      this.layer?.stop(0);
-      this.mixer.stopAllAction();
-      for (const [key, clip] of this.clips) {
-        if (!key.endsWith('#' + this.rigVersion)) {
-          for (const half of halvesOf(clip)) this.mixer.uncacheClip(half);
-          this.mixer.uncacheClip(clip);
-          this.clips.delete(key);
-        }
+      this.show(data);
+    } else {
+      for (const key of [...this.meshes.keys()]) if (!seen.has(key)) this.drop(key);
+      // contact shadows between the pieces, over the shading each was painted with
+      shadeFrom([...this.meshes.values()].map((m) => m.geometry), (g) => this.base.get(g), K);
+      if (this.live) {
+        this.layFace();
+        this.live.refresh();
       }
-      this.action = null;
-      if (base) {
-        const a = this.play(base.name, { ...base.opts, fade: 0 });
-        a.time = Math.min(t, a.getClip().duration);
-      }
-      if (over) this.gesture(over.name, { ...over.opts, fade: 0 })!.time = over.time;
     }
+    if (newRig) this.rebake();
     return this;
   }
 
   /** One skinned mesh per material channel, named like its material: "hat_main", "body_skin". */
-  private commit(owner: string, b: MeshBuilder, K: number, seen: Set<string>, material: (channel: string) => MeshStandardMaterial, wear = 0, seed = 0): void {
+  private commit(owner: string, b: MeshBuilder, K: number, seen: Set<string>, material: (channel: string) => MeshStandardMaterial, wear = 0, seed = 0, pieces: GamePiece[] | null = null, ink?: (channel: string) => boolean): string[] {
+    const keys: string[] = [];
     const mats = new Map<string, MeshStandardMaterial>();
     const mat = (channel: string) => {
       let m = mats.get(channel);
       if (!m) mats.set(channel, (m = material(channel)));
       return m;
     };
-    for (const { channel, geometry } of b.build(K, (ch) => mat(ch).userData.uvRepeat ?? 1, (ch) => mat(ch).userData.paint ?? 0)) {
+    for (const { channel, geometry, sink } of b.build(K, (ch) => mat(ch).userData.uvRepeat ?? 1, (ch) => mat(ch).userData.paint ?? 0)) {
       const key = `${owner}_${channel}`;
       seen.add(key);
+      keys.push(key);
       if (wear && mat(channel).userData.wear) grime(geometry, K, wear, seed);
-      let mesh = this.meshes.get(key);
-      if (mesh) {
-        this.disposeMesh(mesh);
-        mesh.geometry = geometry;
-        mesh.material = mat(channel);
-      } else {
-        mesh = new SkinnedMesh(geometry, mat(channel));
-        mesh.name = key;
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        mesh.frustumCulled = false;
-        // skin and face are one surface: no ink line where they meet
-        if (key === 'body_skin' || key === 'body_head') mesh.userData.ink = 'skin';
-        // the face has its lines painted on
-        if (key === 'body_head' || key === 'body_ear' || key === 'body_earIn') mesh.userData.inkValleys = false;
-        mesh.bind(this.skeleton, new Matrix4());
-        this.object.add(mesh);
-        this.meshes.set(key, mesh);
+      if (pieces) pieces.push({ key, geometry, material: mat(channel), sink, ink: ink?.(channel) ?? false });
+      else {
+        // the painted shading is kept as it is; the mesh carries it with the shadows laid over, as bytes
+        const col = geometry.getAttribute('color');
+        if (col) {
+          this.base.set(geometry, col.array as Float32Array);
+          geometry.setAttribute('color', new BufferAttribute(new Uint8Array(col.array.length), 3, true));
+        }
+        this.place(key, geometry, mat(channel));
       }
+    }
+    return keys;
+  }
+
+  /** Put a geometry in the scene under a name, in place of the mesh that had it before. */
+  private place(key: string, geometry: BufferGeometry, material: MeshStandardMaterial): void {
+    let mesh = this.meshes.get(key);
+    if (mesh) {
+      this.disposeMesh(mesh);
+      mesh.geometry = geometry;
+      mesh.material = material;
+      // face shapes are the geometry's own, and three keeps the lists of the one before
+      mesh.morphTargetInfluences = mesh.morphTargetDictionary = undefined;
+      mesh.updateMorphTargets();
+    } else {
+      mesh = new SkinnedMesh(geometry, material);
+      mesh.name = key;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      // skin and face are one surface: no ink line where they meet
+      if (key === 'body_skin' || key === 'body_head') mesh.userData.ink = 'skin';
+      // the face has its lines painted on
+      if (key === 'body_head' || key === 'body_ear' || key === 'body_earIn') mesh.userData.inkValleys = false;
+      mesh.bind(this.skeleton, new Matrix4());
+      this.object.add(mesh);
+      this.meshes.set(key, mesh);
     }
   }
 
   private disposeMesh(mesh: SkinnedMesh): void {
     mesh.geometry.dispose();
-    (mesh.material as MeshStandardMaterial).dispose();
+    const m = mesh.material as MeshStandardMaterial;
+    // a game build's atlas is its own and goes with it; tiles and painted faces are shared between characters
+    if (mesh.name.startsWith('game_')) for (const t of new Set([m.map, m.roughnessMap, m.emissiveMap])) t?.dispose();
+    m.dispose();
   }
 
-  /** Triangle and vertex totals of the current build. */
-  stats(): { triangles: number; vertices: number; meshes: number } {
+  /** Triangle and vertex totals of the current build; for a game build, also what it was made from. */
+  stats(): { triangles: number; vertices: number; meshes: number; game?: GameBuild['stats'] } {
     let triangles = 0;
     let vertices = 0;
     for (const m of this.meshes.values()) {
       triangles += (m.geometry.index?.count ?? 0) / 3;
       vertices += m.geometry.getAttribute('position').count;
     }
-    return { triangles, vertices, meshes: this.meshes.size };
+    return { triangles, vertices, meshes: this.meshes.size, ...(this.gameStats ? { game: this.gameStats } : {}) };
   }
 
   dispose(): void {
+    this.worker?.removeEventListener('message', this.onBuilt);
+    this.sent = null;
+    for (const w of this.waiting.splice(0)) w.resolve(this);
     this.mixer.stopAllAction();
     for (const mesh of this.meshes.values()) this.disposeMesh(mesh);
     this.meshes.clear();

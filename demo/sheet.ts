@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { CLIP_INFO, Condition, exportGLB, Expression, Flexoid, FlexoidConfig, ClipName, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, PRESETS, InkRenderer, recolor } from '../src';
+import { CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, PRESETS, InkRenderer, recolor } from '../src';
 import { clutter, furniture, PROPS } from './props';
 
 interface Cell {
@@ -21,8 +21,8 @@ interface Cell {
   wire?: boolean;
   /** Test props in the hands (see props.ts). */
   hold?: { L?: string; R?: string; fingers?: boolean };
-  /** Show it the way a game gets it: exported to GLB, loaded back, and played with a plain mixer. */
-  glb?: boolean;
+  /** Show it the way a game gets it: exported to GLB, loaded back with three's GLTFLoader, and played with a plain mixer; an object passes `ExportOptions`. */
+  glb?: boolean | ExportOptions;
   /** A gesture laid over the clip (its arms and head), and how far into it. */
   over?: ClipName;
   overTime?: number;
@@ -36,6 +36,12 @@ interface Cell {
   clutter?: boolean | 'marked';
   /** Hold the paint against the light (PaintHold), to see what it does under a hard sun; the sheet's own `paint` is for every cell that does not say. */
   paint?: boolean | PaintHoldOptions;
+  /** The game-ready build (one mesh, one texture) instead of the full one; an object passes `GameOptions`. */
+  game?: boolean | GameOptions;
+  /** Have the game build made in a worker, as a page that must not stall would. */
+  worker?: boolean;
+  /** Overrides the config's detail. */
+  detail?: number;
 }
 interface Spec {
   cols: number;
@@ -72,6 +78,7 @@ const ink = new InkRenderer(renderer, spec.ink || {});
 ink.enabled = spec.ink !== false;
 ink.setSize(spec.w, spec.h);
 renderer.setScissorTest(true);
+let builder: Worker | undefined;
 for (const [i, cell] of spec.cells.entries()) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(spec.bg ?? '#aab3bd');
@@ -92,10 +99,13 @@ for (const [i, cell] of spec.cells.entries()) {
   let cfg: FlexoidConfig = typeof cell.config === 'string' ? PRESETS[cell.config] : (cell.config ?? {});
   if (cell.recolor !== undefined) cfg = recolor(cfg, cell.recolor);
   if (cell.condition) cfg = { ...cfg, condition: cell.condition };
-  const f = new Flexoid(cfg);
+  if (cell.detail !== undefined) cfg = { ...cfg, detail: cell.detail };
+  const f = new Flexoid(cfg, cell.game ? { game: cell.game, worker: cell.worker ? (builder ??= new Worker(new URL('../src/worker.ts', import.meta.url), { type: 'module' })) : undefined } : {});
+  await f.ready;
   (window as any).__f = f;
   if (cell.glb) {
-    const gltf = await new GLTFLoader().parseAsync(await exportGLB(f, { animations: cell.anim ? (cell.over ? [cell.anim, cell.over] : [cell.anim]) : 'none', face: !!cell.face }), '');
+    const gltf = await new GLTFLoader().parseAsync(await exportGLB(f, { ...(cell.glb === true ? {} : cell.glb), animations: cell.anim ? (cell.over ? [cell.anim, cell.over] : [cell.anim]) : 'none', face: !!cell.face }), '');
+    gltf.scene.traverse((o: any) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
     scene.add(gltf.scene);
     (window as any).__gltf = gltf;
     const mixer = new THREE.AnimationMixer(gltf.scene);
@@ -145,8 +155,8 @@ for (const [i, cell] of spec.cells.entries()) {
     face.eyes = cell.face.eyes ?? 0;
     face.update(0);
   }
-  if ((cell as any).hide) f.object.traverse((o: any) => { if (o.isMesh && new RegExp((cell as any).hide).test(o.name)) o.visible = false; });
-  if (cell.wire) f.object.traverse((o: any) => { if (o.isMesh) o.material.wireframe = true; });
+  if ((cell as any).hide) scene.traverse((o: any) => { if (o.isMesh && new RegExp((cell as any).hide).test(o.name)) o.visible = false; });
+  if (cell.wire) scene.traverse((o: any) => { if (o.isMesh && !o.userData.noInk) o.material.wireframe = true; });
   const h = f.rig.params.height;
   const cam = new THREE.PerspectiveCamera(30, spec.w / spec.h, 0.05, 50);
   const yaw = ((cell.yaw ?? 20) * Math.PI) / 180;

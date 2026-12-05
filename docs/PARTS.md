@@ -57,6 +57,9 @@ A new part file must be imported from `src/parts/all.ts`. After adding parts, up
 | `c.condition`, `c.ragged`, `c.torn`, `c.rand(n)` | wear (see `WEAR.md`) |
 | `c.keepHem(limb)`, `c.whole()` | tell the tear system what must stay in one piece |
 | `c.hatLine`, `c.hideHair`, `c.hideEars`, `c.hoodUp` | set by the hat, mask or hood being worn |
+| `c.memo(key, make)` | a value several parts share in one build, computed once (`topEase`, the scalp) |
+
+**Ask through `c`, and only through `c`.** A character that changes keeps the meshes of every part that did not ask about what changed: the context notes each question a part puts to it (`c.has`, `c.worn`, the hat flags, anything inside a `c.memo`) and `Flexoid` draws the part again when an answer differs. So a shape may depend on the part itself, its condition, the rig, the detail, and whatever it asked `c` about the outfit, and on nothing else: no module-level variable set by another part, no field one part leaves on the context for the next (`c.skirts` is the one there is, and it records itself), no cache keyed by the context (`c.memo` is that cache, and keeps the questions). A part that breaks this looks right when the character is built whole and stale after a swap; the `live changes` tests catch it for the parts they happen to wear.
 
 ### `loft` options
 
@@ -188,6 +191,7 @@ Every part is built at four wear levels. Read `WEAR.md`; the short version:
 3. A contact sheet (see `DEVELOPMENT.md`): three angles, three bodies, `Idle` / `TPose` / an action clip, three wear levels, with the things it must coexist with. Looked at, not just rendered.
 4. `npx tsx scripts/dev/stray.ts <slot>/<id>` finds nothing far from the body.
 5. Tags, themes, covers and 3–6 channels with sensible defaults are in place; the README table is updated.
+   If the part looks at the rest of the outfit: put it on, then change what it looks at with `setPart`, and compare with a fresh build of the same configuration.
 6. A sentence and the walks of life, in the definition or in `src/parts/about.ts` (`npx vitest run -t "says of every part"` fails without the sentence), a `frame` if it is mostly worn on one, a line in `WEAPONS` if it is one, and a row in `CLASHES` if a sheet shows it cannot be worn with something. A new hair is picked by `randomPerson` like any other part unless `HAIR_ODDS` in `src/random.ts` says who wears it.
 7. For a batch: one or two presets in `src/presets.ts` (or the theme file's `*_PRESETS`) that show it off, filed in `PRESET_GROUPS`.
 
@@ -195,14 +199,14 @@ Every part is built at four wear levels. Read `WEAR.md`; the short version:
 
 - A hat or a mask is carried by the jaw where it lies within 12 mm of the skin of the lower face, once the face is made to move (`ARCHITECTURE.md`, The moving face). Draw a chin strap or a cloth mask 1–6 mm off the skin and it follows the chin; keep a rigid shell 3 cm clear of the jaw and it stays rigid. In between it gives a little. Look at a new one with `"face": { "mouth": 1 }` in a sheet cell.
 - The bust is not in the torso's rings: it is the torso tube's `relief` (`rig.bust`, `src/core/bust.ts`). Whatever is drawn with `loft`, `torso.surf` or `torso.pos` lies on it without doing anything. Something placed from a ring's radii alone (`torso.ring(t).r`) sits on the chest wall behind it: take the point from `torso.point(ring, theta, out)` instead.
-- How closely a piece follows the two forms is `rig.bust.span`, 0 for skin to 1 for a stiff sheet that bridges the hollow between them. `Flexoid` sets it before each part is built, from the worn top's tags (`bustSpan` in `util.ts`): `armor` 1, `outer` 0.65, an ordinary top 0.4, `fitted` 0.25, `skintight` 0.12. A new top only needs the right tag. On such a body `c.loft` makes torso cloth finer (about 5% more triangles on the character), so the forms stay round.
+- How closely a piece follows the two forms is `rig.bust.span`, 0 for skin to 1 for a stiff sheet that bridges the hollow between them. `Flexoid` sets it before each part is built, from the worn top's tags (`bustSpan` in `util.ts`): `armor` 1, `outer` 0.65, an ordinary top 0.4, `fitted` 0.25, `skintight` 0.12. A new top only needs the right tag. A part that takes a point on the forms has asked about the top by doing so, and is drawn again when the top changes; one that never comes near them is not. On such a body `c.loft` makes torso cloth finer (about 5% more triangles on the character), so the forms stay round.
 - Cloth that lies close shows the hollow, and ink says so: `bustLines(c, ink, off)` draws the pull lines across it and a curve under each form (`bodyLines` calls it; a top with its own front calls it directly, with `gap` for a placket and `under: false` where a waist seam does that job). Strokes that cross the hollow take `facets: c.facets`, which lays them on the flat faces of the last torso loft instead of on the true surface behind its chords.
 - `piping` and `strokes` do not apply the shoulder lift: a line that crosses the shoulder on a lifted garment sinks into it. Keep ink off that zone or add the lift to the offset (`shoulderLift(c)`).
 - Piping thinner than about 3 mm disappears under the outline pass.
 - `brim()` in hats.ts starts at an inner radius of 0.985: a shape function with a fractional power of `r - 1` gives `NaN` there. Clamp.
 - `topLayer(c)` reports the standard layer of the top, not the extra thickness of a layered one (a jacket over a shirt front): gear over such tops needs a little more room.
 - The leg tube ends in a pole at the ankle. A loft that runs to `t = 1` closes to a point; stop at `leg.m('ankle')`.
-- `skirt()` called from a top or a bottom records its shape in `c.skirts` (parts are built in `SLOTS` order, so anything later can read it): a panel that must lie on a skirt is drawn as a `range` of that same shape with a little `extra`, not as a shape of its own, or the skirt's flare comes through it.
+- `skirt()` called from a top or a bottom records its shape, and anything built later reads the list as `c.skirts` (parts are built in `SLOTS` order). Reading it is a question like any other: the reader is drawn again when the top, the bottom or how they hang changes. A panel that must lie on a skirt is drawn as a `range` of that same shape with a little `extra`, not as a shape of its own, or the skirt's flare comes through it.
 - `skirt()` keeps clear of bare thighs by default; over trousers pass `clear: 0.03`, or wide trousers poke through in `Idle`.
 - Soles never lift the foot: a platform or a heel is drawn downward and outward, and tall heels show the bare foot from below.
 - A garment whose inner layer (a shirt front under a jacket) has its own hem needs `tear: false` on that inner piece, or a hem trim skipped at `c.ragged`; the tear system recovers by rebuilding, but it is cheaper to say so.

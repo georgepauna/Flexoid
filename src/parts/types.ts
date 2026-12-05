@@ -165,15 +165,95 @@ export class Ctx {
     return (h >>> 0) / 4294967296;
   }
   b!: MeshBuilder;
-  worn: Partial<Record<SlotId, PartDef>> = {};
-  /** The skirts of the top and bottom built so far, in order: an apron hung over one is cut to the same shape. */
-  skirts: { slot: SlotId; shape: import('./util').SkirtOpts }[] = [];
+  /**
+   * What the part being built has asked about the rest of the outfit, and the answers: which part
+   * is in a slot, where the hat sits. `Flexoid` keeps a part's meshes for as long as every answer
+   * stays the same, so whatever a part's shape depends on has to be asked through this context.
+   */
+  reads = new Map<string, unknown>();
+  private outfit: Partial<Record<SlotId, PartDef>> = {};
+  private head = { hatLine: null as number | null, hideHair: false, hideEars: false, hoodUp: false };
+  /** The parts worn, by slot. */
+  worn: Partial<Record<SlotId, PartDef>> = new Proxy(this.outfit, {
+    get: (o, k) => {
+      const v = o[k as SlotId];
+      if (typeof k === 'string') this.reads.set(k, v);
+      return v;
+    },
+    has: (o, k) => {
+      if (typeof k === 'string') this.reads.set(k, o[k as SlotId]);
+      return k in o;
+    },
+    // whoever lists the outfit depends on all of it
+    ownKeys: (o) => {
+      this.reads.set('*', NaN);
+      return Reflect.ownKeys(o);
+    },
+  });
+  /** The skirts of the top and bottom built so far, in order (`skirt` adds its own). */
+  hung: { slot: SlotId; shape: import('./util').SkirtOpts }[] = [];
+  /** Those skirts, for what hangs over them: an apron is cut to the same shape, so it depends on both parts and on how they hang. */
+  get skirts(): Ctx['hung'] {
+    this.reads.set('top', this.outfit.top);
+    this.reads.set('bottom', this.outfit.bottom);
+    this.reads.set('skirts', JSON.stringify(this.hung));
+    return this.hung;
+  }
   /** Set while a hat that tucks hair is worn. */
-  hatLine: number | null = null;
-  hideHair = false;
-  hideEars = false;
+  get hatLine(): number | null {
+    this.reads.set('hatLine', this.head.hatLine);
+    return this.head.hatLine;
+  }
+  set hatLine(v: number | null) {
+    this.head.hatLine = v;
+  }
+  get hideHair(): boolean {
+    this.reads.set('hideHair', this.head.hideHair);
+    return this.head.hideHair;
+  }
+  set hideHair(v: boolean) {
+    this.head.hideHair = v;
+  }
+  get hideEars(): boolean {
+    this.reads.set('hideEars', this.head.hideEars);
+    return this.head.hideEars;
+  }
+  set hideEars(v: boolean) {
+    this.head.hideEars = v;
+  }
   /** A hood is up: hair should stay flat and close to the head. */
-  hoodUp = false;
+  get hoodUp(): boolean {
+    this.reads.set('hoodUp', this.head.hoodUp);
+    return this.head.hoodUp;
+  }
+  set hoodUp(v: boolean) {
+    this.head.hoodUp = v;
+  }
+  /** Whether every answer in `reads` (as `[...c.reads]` of an earlier build) would be the same now. */
+  same(reads: [string, unknown][]): boolean {
+    for (const [k, v] of reads) if ((k === 'skirts' ? JSON.stringify(this.hung) : k in this.head ? this.head[k as keyof typeof this.head] : this.outfit[k as SlotId]) !== v) return false;
+    return true;
+  }
+  private memos = new Map<string, { value: unknown; reads: Map<string, unknown> }>();
+  /**
+   * A value worked out once per build and shared between parts (the scalp, the ease of the top).
+   * Every part that asks for it depends on what it was worked out from, not only the first.
+   */
+  memo<T>(key: string, make: () => T): T {
+    let m = this.memos.get(key);
+    if (!m) {
+      const outer = this.reads;
+      this.reads = new Map();
+      try {
+        m = { value: make(), reads: this.reads };
+      } finally {
+        this.reads = outer;
+      }
+      this.memos.set(key, m);
+    }
+    for (const [k, v] of m.reads) this.reads.set(k, v);
+    return m.value as T;
+  }
 
   constructor(public rig: Rig) {
     this.d = rig.dims;

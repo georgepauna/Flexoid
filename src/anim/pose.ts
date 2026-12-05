@@ -218,7 +218,7 @@ const _x = new Vector3();
 const _y = new Vector3();
 const _z = new Vector3();
 
-function basisQuat(x: Vector3, y: Vector3, z: Vector3): Quaternion {
+export function basisQuat(x: Vector3, y: Vector3, z: Vector3): Quaternion {
   // rotation matrix columns → quaternion
   const m00 = x.x, m01 = y.x, m02 = z.x, m10 = x.y, m11 = y.y, m12 = z.y, m20 = x.z, m21 = y.z, m22 = z.z;
   const tr = m00 + m11 + m22;

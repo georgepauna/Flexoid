@@ -9,6 +9,7 @@ import {
   BodyParams,
   BUILD_ABOUT,
   BUILDS,
+  BuildWorker,
   ClipGroup,
   ClipName,
   CLIP_GROUPS,
@@ -28,6 +29,7 @@ import {
   getPart,
   HAIR_TONES,
   listParts,
+  localWorker,
   Palette,
   Person,
   personBody,
@@ -70,6 +72,8 @@ interface Saved {
   ink?: boolean;
   theme?: Theme | null;
   walk?: Walk | null;
+  /** The level of the game build shown; null or missing: the full build. */
+  build?: number | null;
 }
 function load(): Saved {
   try {
@@ -99,6 +103,10 @@ function start(resumed: Saved): void {
   let theme: Theme | null = saved.theme && THEMES.includes(saved.theme) ? saved.theme : null;
   // whose clothes Random picks (null: anything on anybody)
   let walk: Walk | null = saved.walk && WALKS.includes(saved.walk) ? saved.walk : null;
+  // the same character as a game build, made in a worker and shown in place of the full one
+  let level: number | null = [0, 1, 2, 3].includes(saved.build as number) ? saved.build! : null;
+  let twin: Flexoid | null = null;
+  let twinConfig = '';
 
   let saveTimer = 0;
   const persist = () => {
@@ -106,13 +114,13 @@ function start(resumed: Saved): void {
     clearTimeout(saveTimer);
     saveTimer = window.setTimeout(() => {
       try {
-        localStorage.setItem(STORE, JSON.stringify({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme, walk }));
+        localStorage.setItem(STORE, JSON.stringify({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme, walk, build: level }));
       } catch {
         /* storage is a convenience only */
       }
     }, 300);
   };
-  hot?.snapshot?.(() => ({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme, walk }));
+  hot?.snapshot?.(() => ({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme, walk, build: level }));
 
   // ---- stage -------------------------------------------------------------------
   const stage = $('stage');
@@ -281,24 +289,28 @@ function start(resumed: Saved): void {
   // with `over` on, a clip whose arms read over a gait is laid over the one that plays (a walk, if none does)
   let over = false;
   let gestured: ClipName | null = null;
+  // what is done to the character is done to its game build as well
+  const shown = () => (twin ? [flex, twin] : [flex]);
   function play(name: ClipName): void {
     if (over && CLIP_INFO[name].gesture) {
       if (!CLIP_INFO[anim].speed) {
         anim = 'Walk';
-        flex.play('Walk');
+        for (const f of shown()) f.play('Walk');
       }
       gestured = flex.gesturing === name ? null : name;
-      flex.gesture(gestured);
+      for (const f of shown()) f.gesture(gestured);
       paintMotion();
       persist();
       return;
     }
-    flex.gesture(null);
+    for (const f of shown()) f.gesture(null);
     gestured = null;
     anim = name;
     group = CLIP_INFO[name].group;
-    if (name === 'TPose') flex.stop();
-    else flex.play(name);
+    for (const f of shown()) {
+      if (name === 'TPose') f.stop();
+      else f.play(name);
+    }
     paintMotion();
     persist();
   }
@@ -387,7 +399,7 @@ function start(resumed: Saved): void {
             onclick: () => {
               over = !over;
               if (!over) {
-                flex.gesture(null);
+                for (const f of shown()) f.gesture(null);
                 gestured = null;
               }
               paintMotion();
@@ -404,7 +416,7 @@ function start(resumed: Saved): void {
             title: 'Talk and blink: the face shapes a game drives',
             onclick: () => {
               talk = !talk;
-              flex.expression.talking = talk;
+              for (const f of shown()) f.expression.talking = talk;
               paintMotion();
             },
           },
@@ -422,15 +434,78 @@ function start(resumed: Saved): void {
   // ---- readout -----------------------------------------------------------------
   const readout = $('readout');
   function paintReadout(): void {
-    const s = flex.stats();
+    const s = (twin ?? flex).stats();
     const heads = flex.rig.params.height / (flex.rig.dims.hh * flex.rig.K);
     const rows: [string, string][] = [
       ['Height', flex.rig.params.height.toFixed(2) + ' m'],
       ['Proportion', heads.toFixed(1) + ' heads'],
-      ['Triangles', Math.round(s.triangles).toLocaleString('en')],
+      ['Triangles', s.meshes ? `${Math.round(s.triangles).toLocaleString('en')} in ${s.meshes} ${s.meshes === 1 ? 'mesh' : 'meshes'}` : 'building…'],
       ['Rig', `${flex.skeleton.bones.length} bones`],
     ];
     readout.replaceChildren(...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]));
+  }
+
+  // ---- build -------------------------------------------------------------------
+  const LEVELS: [number | null, string, string][] = [
+    [null, 'Full', 'A mesh for every colour of every part: the most detail, every colour live'],
+    [0, 'Game 0', 'Level 0: the full build baked into one mesh and one texture'],
+    [1, 'Game 1', 'Level 1: 8,000 triangles, a 1024 px texture'],
+    [2, 'Game 2', 'Level 2: 5,000 triangles, a 512 px texture'],
+    [3, 'Game 3', 'Level 3: 2,500 triangles, a 256 px texture'],
+  ];
+  let builder: BuildWorker | null = null;
+  function makeBuilder(): BuildWorker {
+    try {
+      const w = new Worker(new URL('../src/worker.ts', import.meta.url), { type: 'module' });
+      // where the page may not start a worker, build on this thread instead
+      w.addEventListener('error', () => {
+        builder = localWorker();
+        setBuild(level);
+      }, { once: true });
+      return w;
+    } catch {
+      return localWorker();
+    }
+  }
+  const paintBuild = () =>
+    $('build').replaceChildren(
+      el('span', {}, 'Build'),
+      ...LEVELS.map(([lod, label, title]) => el('button', { class: 'chip', type: 'button', ariaPressed: String(lod === level), title, onclick: () => setBuild(lod) }, label)),
+    );
+  function setBuild(next: number | null): void {
+    level = next;
+    const old = twin;
+    twin = null;
+    // the full build stands in until the game build is there
+    turntable.add(flex.object);
+    if (level !== null) {
+      const t = (twin = new Flexoid(flex.toJSON(), { game: { lod: level as 0 | 1 | 2 | 3, face: talk }, worker: (builder ??= makeBuilder()) }));
+      if (talk) t.expression.talking = true;
+      twinConfig = JSON.stringify(flex.toJSON());
+      turntable.add(t.object);
+      t.ready.then(() => {
+        if (twin !== t) return;
+        turntable.remove(flex.object);
+        paintReadout();
+      }, (e) => toast(String(e.message ?? e)));
+    }
+    if (old) {
+      turntable.remove(old.object);
+      old.dispose();
+    }
+    play(anim);
+    paintBuild();
+    paintReadout();
+  }
+  /** Every change to the character goes to its game build too; it changes when the worker is done. */
+  function syncTwin(): void {
+    const t = twin;
+    if (!t) return;
+    const config = flex.toJSON(), json = JSON.stringify(config);
+    if (json === twinConfig) return;
+    twinConfig = json;
+    t.setConfig(config);
+    t.ready.then(() => twin === t && paintReadout(), (e) => toast(String(e.message ?? e)));
   }
 
   const changed = () => {
@@ -873,8 +948,10 @@ function start(resumed: Saved): void {
     try {
       const clips = exportClips();
       clearTimeout(refineTimer);
-      await flex.refineFace(1024, 40);
-      const glb = await exportGLB(flex, { animations: clips.length ? clips : 'none' });
+      syncTwin();
+      if (twin) await twin.ready;
+      else await flex.refineFace(1024, 40);
+      const glb = await exportGLB(twin ?? flex, { animations: clips.length ? clips : 'none' });
       const json = JSON.stringify(flex.toJSON(), null, 2);
       const cap = await downloads;
       if (cap) {
@@ -929,6 +1006,8 @@ function start(resumed: Saved): void {
 
   paintTabs();
   paintPanel(true);
+  if (level === null) paintBuild();
+  else setBuild(level);
   paintReadout();
 
   // ---- loop --------------------------------------------------------------------
@@ -942,12 +1021,15 @@ function start(resumed: Saved): void {
       gestured = null;
       paintMotion();
     }
+    syncTwin();
+    twin?.update(dt);
     controls.update();
     ink.render(scene, camera);
   });
 
   // dev / test hook
   (window as any).flexoid = flex;
+  (window as any).flexoidGame = () => twin;
 }
 
 if (hot?.ready) hot.ready(start);

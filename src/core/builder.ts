@@ -13,6 +13,10 @@ export class Sink {
   idx: number[] = [];
   /** UVs are a unique 0..1 layout (a painted texture), not tiling metres. */
   uniqueUV = false;
+  /** Every grid drawn into this sink, as (first vertex, rows, columns) triples: what the game build thins row by row. */
+  grids: number[] = [];
+  /** Vertex ranges (start, end) of cloth that hangs free of the body and so hides nothing for good: skirts, cloaks. */
+  loose: number[] = [];
 
   get count(): number {
     return this.pos.length / 3;
@@ -121,6 +125,7 @@ export function addGrid(sink: Sink, rows: number, cols: number, P: Float32Array,
   const sgn = flip ? -1 : 1;
   const base = sink.count;
   const vc = closed ? cols + 1 : cols;
+  sink.grids.push(base, rows, vc);
   const [us, vs] = opts.uv ?? [1, 1];
   // Real-size UVs: u follows the mean arc length across the columns, v along
   // the rows, so detail textures keep their scale on every part. Closed loops
@@ -576,8 +581,8 @@ export class MeshBuilder {
    * clean in every engine). scale takes positions from reference space to
    * character size.
    */
-  build(scale: number, uvRepeat?: (channel: string) => number, paint?: (channel: string) => number): { channel: string; geometry: BufferGeometry }[] {
-    const out: { channel: string; geometry: BufferGeometry }[] = [];
+  build(scale: number, uvRepeat?: (channel: string) => number, paint?: (channel: string) => number): { channel: string; geometry: BufferGeometry; sink: Sink }[] {
+    const out: { channel: string; geometry: BufferGeometry; sink: Sink }[] = [];
     for (const [channel, s] of this.sinks) {
       if (!s.idx.length) continue;
       const nv = s.count;
@@ -597,7 +602,7 @@ export class MeshBuilder {
       geometry.setIndex(new BufferAttribute(nv > 65535 ? new Uint32Array(s.idx) : new Uint16Array(s.idx), 1));
       // generous static bounds: the mesh is animated by bones
       geometry.boundingSphere = new Sphere(new Vector3(0, 1 * scale, 0), 2.5 * scale);
-      out.push({ channel, geometry });
+      out.push({ channel, geometry, sink: s });
     }
     return out;
   }

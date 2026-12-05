@@ -89,7 +89,6 @@ export function finish(c: Ctx, s: Scalp): Scalp {
 }
 
 export const SCALPS: Record<string, (c: Ctx) => Scalp> = {};
-export const scalpCache = new WeakMap<Ctx, { id: string; scalp: Scalp }>();
 
 export interface LineSpec {
   front: number;
@@ -140,13 +139,9 @@ export const flatTop = (c: Ctx): boolean => c.hatLine !== null || c.hoodUp;
 export function scalpOf(c: Ctx): Scalp | null {
   const def = c.worn.hair;
   if (!def || c.hideHair) return null;
-  const hit = scalpCache.get(c);
-  if (hit && hit.id === def.id) return hit.scalp;
   const fn = SCALPS[def.id];
   if (!fn) return null;
-  const scalp = finish(c, fn(c));
-  scalpCache.set(c, { id: def.id, scalp });
-  return scalp;
+  return c.memo('scalp ' + def.id, () => finish(c, fn(c)));
 }
 
 /**

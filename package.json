@@ -50,6 +50,10 @@
     "./node": {
       "types": "./dist/types/node.d.ts",
       "import": "./dist/node.js"
+    },
+    "./worker": {
+      "types": "./dist/types/worker.d.ts",
+      "import": "./dist/worker.js"
     }
   },
   "files": [
@@ -60,6 +64,7 @@
   "sideEffects": [
     "./src/parts/*.ts",
     "./src/node.ts",
+    "./src/worker.ts",
     "./dist/*.js"
   ],
   "peerDependencies": {

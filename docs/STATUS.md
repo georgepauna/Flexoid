@@ -16,10 +16,13 @@ A map of what exists, what is known to be weak, and what has not been built. Wri
 - **Moments**: `CLIP_INFO[name].marks` on 60 clips: footfalls, leaps and landings, the blow or the tool landing, the missile away, the blow taken, the hand on the thing and off it, each with its time and the bone that does it. In the baked clip's `userData` and the file's extras; `f.onMark` hears them live and `marksPassed` reads them for a game's own mixer.
 - **Somewhere to sit**: `CLIP_INFO[name].seat` on `Sit`, `Drive`, `Ride` and `SitGround` says what the clip sits on (a chair, the ground, a saddle; a wheel in the hands), and `f.contacts(name)` gives, for the body at hand, the top of the seat, how deep it may be and where the back is, the soles of both feet (pedal and stirrups), both grips, the wheel's middle and radius, the saddle's bounce and girth (`src/anim/contact.ts`). In the baked clip's `userData` and the file's extras.
 - **Gestures over a gait**: `f.gesture(name)` lays a clip's arms and head over whatever plays, fading in and out, a one-shot letting go by itself; `CLIP_INFO[name].gesture` marks 34 clips for it with the part each gives (the right arm, both, the head alone). `Gestures` does the same on any mixer for a loaded file, `upperBody` / `lowerBody` split a clip for engines that mask by clip (`src/anim/layer.ts`).
-- **A face that moves**: two morph targets laid over the head on first use of `f.expression` (or `exportGLB(f, { face: true })`), `mouthOpen` and `blink`; beards, chin straps and cloth masks ride the jaw; `Expression` talks, blinks and takes values by hand, on a Flexoid or on a loaded file (`src/expression.ts`). Built without them, a character is byte for byte what it was.
+- **A face that moves**: two morph targets laid over the head on first use of `f.expression` (or `exportGLB(f, { face: true })`), `mouthOpen` and `blink`; beards, chin straps and cloth masks ride the jaw; `Expression` talks, blinks and takes values by hand, on a Flexoid or on a loaded file (`src/expression.ts`). Built without them, a character is byte for byte what it was. A game build carries them on its one mesh at every level (`game: { face: true }`, or the first use of `expression`), and a `.glb` lists only the vertices they move, 1–20 KB.
 - **Look**: inked textures per material at four wear levels, painted shading and contact shadows in vertex colours, `InkRenderer` outlines. Over a whole game scene the outlines leave out what is see-through (blob shadows, decals, beams, glass) and what is no mesh (sprites, particles, lines) by themselves, follow the cut of an `alphaTest` card, and take `userData.noInk` on a level's root for everything in it (`inkRole`, `inkRoles`). For a game that lights with a hard sun and a filmic tone mapping, `PaintHold` pulls the light on a figure's materials towards the level the paint was made for, cuts the highlight of what is matte and makes up for ACES, at run time and only on what it is given (`src/paint.ts`).
-- **Export**: GLB/glTF with skeleton, grip points, skins, materials, textures and chosen clips, each clip with its `CLIP_INFO` entry as extras, and the face shapes on request; works in Node.
-- **Workshop**: the customizer in `demo/`.
+- **Export**: GLB/glTF with skeleton, grip points, skins, materials, textures and chosen clips, each clip with its `CLIP_INFO` entry as extras, and the face shapes on request; works in Node. Options for smaller files: meshes merged by material, quantized geometry, a smaller face, no face normal map, unused finger bones left out.
+- **Game build**: `new Flexoid(config, { game })` gives one skinned mesh (two with glass) with one atlas texture, hidden surfaces removed, at four levels of detail (`lod`). Level 0 is the full build baked whole (44,000–80,000 triangles, a 2048 px atlas with roughness, metalness and glow beside it) and differs from the full build in 0.05% of the picture at worst; levels 1 to 3 are 8,000, 5,000 and 2,500 triangles, and all 59 presets land on those budgets, with the face shapes and without. `InkRenderer` draws its lines between the pieces of the one mesh.
+- **Shared clips**: `exportClips` writes skeleton and clips without a mesh; `fitClip` carries a clip to a body of other proportions and plants the feet again.
+- **Live changes**: a change to a full build draws again only the pieces it touches (a hat 20–50 ms, a coat 0.3 s, where a whole build is 0.3 s) and leaves the skeleton and the running clip alone. A game build can be made in a worker (`{ game, worker }`, `flexoid/worker`): the page is held for a few milliseconds instead of 0.5–1 s, and the build shown stays until the new one is in.
+- **Workshop**: the customizer in `demo/`, showing the full build or any level of the game build.
 - **Tests**: 131, all passing at the last full run.
 
 ## Known weak spots
@@ -40,6 +43,7 @@ None of these break a build; they are things a close look will find.
 - Soles never lift the foot: heels show the bare foot from below, and thick soles sink into the floor plane rather than raise the figure.
 - Hip items are rigid on the hips: a hanging hand can pass through a holster, and nothing swings.
 - Painted contact shadows are baked for the rest pose.
+- What is kept between changes is decided per slot and by the part asked about, not by the answer: a belt that asked whether the top has thick sleeves is drawn again for any other top. And the contact shadows are laid again over the whole figure at every change, about 20 ms of a small one.
 
 ### Standing about
 
@@ -90,7 +94,9 @@ None of these break a build; they are things a close look will find.
 - Nothing tells a soft thing from a hard one: whatever a hat or mask puts within 12 mm of the jaw's skin rides the jaw fully, fading to nothing at 30 mm. A chin strap and a cloth mask should; a great helm's cheek edge and the bottom of the bubble helmet also give by a few millimetres there, rather than let the chin through.
 - Behind anything opaque in front of the lips the whole shape is scaled to 40% (`QUIET`), so a rigid mask on the face is warped by under 4 mm instead of 9. The test is five lines of sight from the lips; four must be blocked.
 - Only the `beard`, `hat` and `mask` slots ride. A high collar, a scarf or a hood on a top is passed by the chin as it is by a nod of the head.
-- A game that merges meshes or bakes an atlas must carry the two targets over to the merged head (and `mouthOpen` to whatever rode the jaw).
+- In a game build the shapes are thinned with the head: the rows that part the lips and edge the lids go last, but at levels 2 and 3 a lid is a few triangles, and shut it shows the eyeball at its corners from close up. At level 1 the lashes are a smear of the atlas on the shut lid.
+- A file's shapes are sparse accessors. They are part of glTF 2.0, three's loader reads them and the Khronos validator passes the files; no other engine's importer was tried. `sparse: false` writes them out in full.
+- A pipeline of your own that merges meshes or bakes an atlas from a full build must carry the two targets over to the merged head (and `mouthOpen` to whatever rode the jaw), as `exportGLB`'s `merge` and the game build do.
 
 ### Ink in a game scene
 
@@ -132,6 +138,22 @@ None of these break a build; they are things a close look will find.
 - **Random**: a seed's character changes when parts are added to the catalogue or filed under another world, for both generators; a game that must keep a person should store the config, not the seed.
 - Not every part has been checked on every body in every clip. The tests prove meshes are valid, not that they look right.
 
+### Game build
+
+- Levels 1 to 3 leave out lines drawn as geometry (seams, a plaid, stitches) and look plainer than the full build close up. `lines: true` keeps the geometry at the cost of triangles; level 0 keeps everything.
+- Levels 1 to 3 are one matte material: metal is darkened to stand in for its shine, lamps do not glow. No level has the face's normal map.
+- Level 0 is as heavy as it looks: 44,000–80,000 triangles and a 2048 px atlas per character. Its saving against the full build is draw calls (1–2 for 40–55), the triangles nobody sees (11–35%) and a third of the file. One preset (`Reaver`) has more tiles than fit at full size and gets them at 227 px a repeat instead of 256.
+- The thinning of level 0 measures what a row costs in the rest pose and with single bones bent, as the other levels do. A surface held to a fifth of a millimetre there was within a pixel of the full build in every clip looked at, which is not every clip.
+- A file carries the surface number of every vertex for the ink lines (`_INKID`), which glTF stores in four bytes: 5–8% of a game or merged file. `inkIds: false` leaves it out.
+- Thinning removes whole rows and columns of a part's own grid, so a part drawn with few rows cannot get coarser and a figure of many small parts spends its budget on them. Free-standing shapes (`ball`, `box`, `addGeometry`) are kept as they are.
+- A layer can show through the one above it where both have become coarse: a thin sliver of the shirt beside an overall's bib, a notch in the stripe of the Footman's tabard, both at 5,000 triangles, and at 8,000 a patch of the trouser leg in the Salvager's left knee pad. Layers are lifted clear of each other only as far as 2.4 cm, and two pieces that each lie over the other somewhere (a strap half sunk into a stripe) are not put in order at all.
+- At level 1 the eyeball can come through the thinned lid at the outer corner of an eye (the Adventurer's left, sometimes the Knight's): a pale sliver from close up. The lid's rows are thinned to a chord and the ball under it is not sunk to match.
+- At level 3 the figure is a silhouette with colours: panes, straps and fingers merge, and what lies under a slashed sleeve can show as a patch.
+- Holes in torn cloth can close below about 6,000 triangles, and contact shadows flatten: a vertex that stays takes the typical shade of the rows that went.
+- Every change to a game build (part, colour, body) bakes the whole character again: about 0.5 s, 0.7–1 s at level 0. A worker takes that off the page's thread but does not shorten it; the pieces are not kept between bakes as the full build's are, and neither is the bake of what did not change.
+- A worker's first answer includes the browser compiling the library there, and each new build's texture is uploaded on the page's thread when first drawn (a 2048 px atlas at level 0): not measured on a real graphics card here, only with a software renderer.
+- A worker knows only the parts its own script registered: parts registered on the page are dropped from a build made elsewhere, silently, as unknown part ids are everywhere.
+
 ## Not built
 
 Ideas that came up and were left, roughly by how much they would add:
@@ -140,7 +162,10 @@ Ideas that came up and were left, roughly by how much they would add:
 - **More of the face**: visemes for lip-sync, teeth, shapes for a smile, a frown and the brows, eyes that look at something (the eyeballs are part of the head's rigid meshes, so a gaze needs two bones or a shape per direction); expressions keyed into the clips (`Laugh`, `Cry`, `Shout` play with a still face unless the game drives it).
 - **Tearing beyond three slots**: gloves, boots, hats and soft gear.
 - **Swinging accessories**: secondary bones for hip items, scarves, long hair and earrings, solved like the cape.
-- **Levels of detail**: a low-triangle build for crowds (`setDetail` thins meshes, but there is no merged-mesh, atlas-textured output).
+- **Keeping pieces between bakes**: a game build made from the kept pieces of the full build's cache, so that a hat swap bakes only what the hat touches; and a worker for the full build's first build.
+- **Switching levels of detail**: the four levels are four builds, each a character of its own; nothing holds several on one skeleton and switches by distance, and there is no impostor for the far end.
+- **Arms in `fitClip`**: legs are solved again for the new body, arms keep their rotations, so a hand sent to a spot on the body lands a few centimetres off when shoulders or arm length differ.
+- **Leaner clip files**: a clip in a `.glb` is two thirds bookkeeping (an accessor pair for every track); tracks that share their key times could share one accessor.
 - **More bodies**: non-human proportions beyond the sliders (digitigrade legs, tails, extra arms); ages between the three (a toddler, a teenager) are sliders only.
 - **Wardrobe for every walk of life**: sci-fi and wasteland clothes for gentry and the learned; children's clothes as designs of their own.
 - **Layered tops**: a shirt and a jacket as two slots instead of one garment that draws both.

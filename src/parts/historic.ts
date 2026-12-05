@@ -258,7 +258,7 @@ registerPart({
         offset: (k, th, tt) => sl(th, tt) + 0.003 + (0.014 + 0.003 * Math.cos(th * 9)) * Math.sqrt(Math.max(0, Math.sin(Math.PI * k))) * smoothstep(-50 * DEG, 5 * DEG, th) * smoothstep(230 * DEG, 175 * DEG, th),
       });
       if (!c.ragged) {
-        cuffs(c, 'trim', wrist, sl(0, wrist) - 0.001, 0.03, 0.0045);
+        band(c, 'trim', tube, wrist - 0.03 / AL, wrist + 0.003 / AL, sl(0, wrist) - 0.001, 0.0045);
         c.loft('slash', tube, { from: wrist - 0.004 / AL, to: wrist + 0.024 / AL, steps: 3, cols: 24, lipEnd: 0.003, offset: (k, th) => 0.006 + 0.012 * k + 0.004 * k * Math.cos(th * 9) });
       }
     });
