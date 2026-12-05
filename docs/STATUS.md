@@ -17,10 +17,10 @@ A map of what exists, what is known to be weak, and what has not been built. Wri
 - **Somewhere to sit**: `CLIP_INFO[name].seat` on `Sit`, `Drive`, `Ride` and `SitGround` says what the clip sits on (a chair, the ground, a saddle; a wheel in the hands), and `f.contacts(name)` gives, for the body at hand, the top of the seat, how deep it may be and where the back is, the soles of both feet (pedal and stirrups), both grips, the wheel's middle and radius, the saddle's bounce and girth (`src/anim/contact.ts`). In the baked clip's `userData` and the file's extras.
 - **Gestures over a gait**: `f.gesture(name)` lays a clip's arms and head over whatever plays, fading in and out, a one-shot letting go by itself; `CLIP_INFO[name].gesture` marks 34 clips for it with the part each gives (the right arm, both, the head alone). `Gestures` does the same on any mixer for a loaded file, `upperBody` / `lowerBody` split a clip for engines that mask by clip (`src/anim/layer.ts`).
 - **A face that moves**: two morph targets laid over the head on first use of `f.expression` (or `exportGLB(f, { face: true })`), `mouthOpen` and `blink`; beards, chin straps and cloth masks ride the jaw; `Expression` talks, blinks and takes values by hand, on a Flexoid or on a loaded file (`src/expression.ts`). Built without them, a character is byte for byte what it was.
-- **Look**: inked textures per material at four wear levels, painted shading and contact shadows in vertex colours, `InkRenderer` outlines. Over a whole game scene the outlines leave out what is see-through (blob shadows, decals, beams, glass) and what is no mesh (sprites, particles, lines) by themselves, follow the cut of an `alphaTest` card, and take `userData.noInk` on a level's root for everything in it (`inkRole`, `inkRoles`).
+- **Look**: inked textures per material at four wear levels, painted shading and contact shadows in vertex colours, `InkRenderer` outlines. Over a whole game scene the outlines leave out what is see-through (blob shadows, decals, beams, glass) and what is no mesh (sprites, particles, lines) by themselves, follow the cut of an `alphaTest` card, and take `userData.noInk` on a level's root for everything in it (`inkRole`, `inkRoles`). For a game that lights with a hard sun and a filmic tone mapping, `PaintHold` pulls the light on a figure's materials towards the level the paint was made for, cuts the highlight of what is matte and makes up for ACES, at run time and only on what it is given (`src/paint.ts`).
 - **Export**: GLB/glTF with skeleton, grip points, skins, materials, textures and chosen clips, each clip with its `CLIP_INFO` entry as extras, and the face shapes on request; works in Node.
 - **Workshop**: the customizer in `demo/`.
-- **Tests**: 123, all passing at the last full run.
+- **Tests**: 129, all passing at the last full run.
 
 ## Known weak spots
 
@@ -97,6 +97,17 @@ None of these break a build; they are things a close look will find.
 - Instanced meshes were looked at; batched meshes and custom shaders that move vertices were not: the pass draws a mesh by its own geometry, bones, morphs and instance matrices.
 - The line is as wide in pixels at any distance, so a far crowd is heavier in ink than a near one.
 
+### In a game's own light
+
+- The paint is made for the Workshop's light, which on a matte ball measures about 2 on the side facing the lamp and 0.7 on the far side (1 being the light in which white shows as white), through Neutral tone mapping. Nothing in a config or a file says so: a game finds out by looking, and `PaintHold` is the answer for three.js only.
+- `PaintHold` does not know the scene's light. Its `level` stays where it was put, so with `shade` above 0 the people stay lit when the light goes down, until the game brings the level down too.
+- The light on a surface is one number, the brightness of its diffuse light against its own colour. Stronger and weaker light are squeezed by two different powers that meet at the level with a bend; no band was seen there, but it is not smooth.
+- Which highlights go is told from the material's numbers alone: metalness from 0 to 0.4 and roughness from 0.35 down to 0.15 bring it back. `plastic` and `glow` lose theirs with cloth and skin.
+- `tone` undoes three's ACES Filmic and nothing else, with the constants of three r187 written into `src/paint.ts` (a test reads three's own shader and fails if they part). It takes the exposure from the renderer as each material is drawn.
+- What it writes out for ACES is not a colour to look at: near-white paint is about four times white, and a pure colour takes a little less than nothing of the other two. A float target keeps both (`InkRenderer`'s is one); an 8-bit target between the scene and the tone mapping cuts them off, bloom ahead of the tone mapping catches the bright ones, and fog or a see-through material mixes with the written value, not with the colour seen.
+- Looked at with `InkRenderer` and with plain `renderer.render`, live and from a file. Not looked at in a post-processing chain, which should behave as `InkRenderer` does (float target, tone mapping at the end), nor on `WebGPURenderer`, which does not run `onBeforeCompile` at all: there it does nothing.
+- A held material compiles to a program of its own, and its hooks (`onBeforeCompile`, `customProgramCacheKey`, `onBeforeRender`) are wrapped; a game that replaces them afterwards, instead of wrapping in turn, undoes the hold without telling it.
+
 ### Wear
 
 - Only tops, bottoms and capes tear.
@@ -145,5 +156,6 @@ Ideas that came up and were left, roughly by how much they would add:
 - Which clips are gestures over a gait is data too (`GESTURES`), and each was looked at over `Walk` and `Run` before it went in.
 - A clip moves no bone for a held thing: what a tool needs is a grip track (`p.grip`), so every clip stays what it was with empty hands.
 - What a game may want at run time but a still character does not need (the face shapes) is laid on when asked for, never by default: a config builds the same meshes it always did.
+- `PaintHold` is the only thing that changes a shader of three's, and it does so only for materials it is handed. What it goes by in that shader (two includes and four names) is listed in the test `holds the paint in three's own standard shader`: on a new three, that test says what moved.
 - In the ink pass a skinned mesh is a figure's and is always inked, whatever its material: a rule about scenery must not change how a character baked into a file long ago is drawn.
 - The README's parts table and counts follow the code.

@@ -381,6 +381,45 @@ Shadows that lights cast are never outlined: the lines come from shapes, not fro
 
 The lines are not part of the exported GLB: in another engine, use its own outline or toon post-process — the textures and shapes carry the rest of the style.
 
+### In a game's own light
+
+The paint was made for the Workshop's light: a bright room all round, a weak lamp, and `NeutralToneMapping`. That light is flat and strong. A white surface gets about twice the light it would need to show as white on the side that faces the lamp, and 0.7 times on the side away from it, so the colours in the textures are darker than what you see. A game with a sun and a filmic tone mapping shows the same figure differently, for three reasons:
+
+| What you see | Why | What helps |
+| --- | --- | --- |
+| the sunlit side pale and washed out, the other side near black | a sun several times as strong as the light from the sky; the Workshop's two sides are under 3 to 1 | more light from all round (a hemisphere light, an environment) against the sun, or `PaintHold` |
+| a pale sheen on cloth, skin and hair, like plastic | every standard material has a highlight: it is nothing in a soft light and plain under a hard one | `PaintHold` |
+| every colour lighter and greyer | `ACESFilmicToneMapping` does that to all colours, by design (AgX more so): at the same light a skin tone keeps about two thirds of its colour | `renderer.toneMapping = THREE.NeutralToneMapping`, or `PaintHold` |
+
+`PaintHold` is for the game that keeps its sun and its tone mapping:
+
+```ts
+import { PaintHold } from 'flexoid';
+
+const paint = new PaintHold();     // { hold: 0.6, shade: 0.5, level: 2, shine: 0.3, tone: true }
+paint.add(flexoid.object);         // or the scene of a loaded GLB, or the group all the people are in
+```
+
+It changes how the standard materials under what it is given are shaded, at run time. Light is measured as a level: 1 is the light in which a white surface sends back its own colour, which a `DirectionalLight` of intensity π gives to a surface facing it.
+
+| Option | Does | Default |
+| --- | --- | --- |
+| `level` | The light the paint is pulled towards. | 2, the Workshop's |
+| `hold` | How far the paint holds against light stronger than `level`: 0 is lit as any material, 1 gets no brighter than at `level`. | 0.6 |
+| `shade` | The same against weaker light: the side away from the sun, a cast shadow, night. | 0.5 |
+| `shine` | What is left of the highlight of what is matte. Metal, glass and anything polished keep theirs. | 0.3 |
+| `tone` | Makes up for `ACESFilmicToneMapping`, so that these materials come out as they would under Neutral. `'aces'` if the game maps its tones in a pass of its own and the renderer does not know; `false` leaves the colours to the tone mapping. | `true` |
+| `exposure` | The exposure the tone mapping is done at, if it is not the renderer's `toneMappingExposure`. | the renderer's |
+
+All of them are fields, to change at any time. With the defaults a sun side at 1.3 and a far side at 0.25, five to one, are shown as 1.6 and 0.7; `paint.shown(light)` gives the number for any light, to try settings without a renderer.
+
+- **Day and night.** Light far below the level is lifted a long way: in a light of 0.1, dusk, the people still show as in one of 0.45 and stand out of a dark street. Bring the level down with your light (`paint.level = 2 * daylight`, with `daylight` from 1 at noon to whatever night is), or set `shade` to 0 and leave the dark to the lights.
+- The colour and the direction of the light are kept: a red sunset reddens the people, and the sunlit side is still the brighter one. Only how much brighter changes.
+- A rebuilt character (`setPart`, `setBody`, any change) has new materials, and so has a clone: add it again. What is held already is passed over, and what is disposed of is let go.
+- `tone` knows three's ACES Filmic only. Under AgX, Reinhard or a tone mapping of your own the colours are left to it, and `hold` and `shine` still do their part. To come out near white under ACES a surface has to be written out about four times as bright as white, so a bloom pass ahead of the tone mapping will catch the lightest paint: raise its threshold, or turn `tone` off.
+- It works with `InkRenderer` and with a plain `renderer.render`. Other materials (basic, toon, a shader of your own) and the rest of the scene are not touched, and nothing of it is in an exported file: in another engine, give the figures that engine's unlit or toon shading.
+- By itself it does nothing: no character is drawn any differently until it is added.
+
 ### Config
 
 ```ts
@@ -543,7 +582,7 @@ src/core      tubes, mesh builder, skeleton, body parameters, rig
 src/body      body, sculpted head, face and eye textures
 src/parts     the part catalogue (one file per slot family, plus historic.ts, modern.ts, scifi.ts, everyday.ts), wear and tear (tear.ts)
 src/anim      pose controls, leg and arm IK, the clips (clips.ts, story.ts, moves.ts, social.ts, combat.ts), cape solver
-src/          Flexoid class, materials, inked textures, ink renderer, export, presets, random, ages and builds (person.ts), the catalogue as data (catalogue.ts), things in hands (hold.ts), the moving face (expression.ts)
+src/          Flexoid class, materials, inked textures, ink renderer, the paint under a game's light (paint.ts), export, presets, random, ages and builds (person.ts), the catalogue as data (catalogue.ts), things in hands (hold.ts), the moving face (expression.ts)
 demo/         the Flexoid Workshop customizer, the contact-sheet page and its test props
 scripts/      command-line export, contact sheets (shot.cjs), dev helpers (scripts/dev)
 tests/        catalogue, animation and export checks
@@ -567,5 +606,6 @@ npm run typecheck
 - Painting a face takes a moment (about two seconds at the default 1024 px). An editor can build with `new Flexoid(config, { faceResolution: 384 })` and call `await f.refineFace(1024)` once the sliders stop, as the Workshop does; the fine texture is painted in slices between frames.
 - Wear is built in, not a slider: changing a piece's condition rebuilds it. Torn cloth is cut along the mesh, so a rip is as fine as the mesh is (raise `detail` for close-ups), holes sit in fixed places per garment, and skirts and cloaks fray at the hem but get no holes.
 - Ink outlines are drawn by `InkRenderer` at render time and do not travel inside the GLB.
+- The colours are painted for flat, strong light and Neutral tone mapping. Under a hard sun and a filmic tone mapping they wash out and go grey unless the figures are given to a `PaintHold`, which is three.js only (see [In a game's own light](#in-a-games-own-light)).
 - The face moves in two ways only: the mouth opens and the eyes shut (`expression`). The cut of the mouth and the brows is chosen at build time (`face`); there are no visemes, no teeth and no moving eyes, and the shapes move the surface without re-aiming its normals, which flat light forgives.
 - Capes are driven by baked bone motion, not live cloth simulation; in an engine you can replace the four `Cape` bones' animation with physics.

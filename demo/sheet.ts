@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { CLIP_INFO, Condition, exportGLB, Expression, Flexoid, FlexoidConfig, ClipName, Gestures, HandGrip, PRESETS, InkRenderer, recolor } from '../src';
+import { CLIP_INFO, Condition, exportGLB, Expression, Flexoid, FlexoidConfig, ClipName, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, PRESETS, InkRenderer, recolor } from '../src';
 import { clutter, furniture, PROPS } from './props';
 
 interface Cell {
@@ -32,6 +32,8 @@ interface Cell {
   face?: { mouth?: number; eyes?: number };
   /** What a game puts round its people (props.ts), to see what the ink pass makes of it; 'marked' is the same with the wall marked `noInk`. */
   clutter?: boolean | 'marked';
+  /** Hold the paint against the light (PaintHold), to see what it does under a hard sun; the sheet's own `paint` is for every cell that does not say. */
+  paint?: boolean | PaintHoldOptions;
 }
 interface Spec {
   cols: number;
@@ -39,6 +41,16 @@ interface Spec {
   h: number;
   cells: Cell[];
   bg?: string;
+  /** A game's light in place of the Workshop's: 'aces' for ACES Filmic tone mapping (otherwise Neutral) and its exposure, the lamp's strength and place, the room's strength. */
+  tone?: 'aces';
+  exposure?: number;
+  key?: number;
+  keyPos?: [number, number, number];
+  env?: number;
+  /** The outline pass's options, or false for none. */
+  ink?: InkOptions | false;
+  /** Hold the paint in every cell that does not say otherwise. */
+  paint?: boolean | PaintHoldOptions;
 }
 
 const spec: Spec = (window as any).__SPEC ?? JSON.parse(decodeURIComponent(location.hash.slice(1)));
@@ -48,23 +60,23 @@ renderer.setPixelRatio(1);
 renderer.setSize(spec.cols * spec.w, rows * spec.h);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = (spec as any).tone === 'aces' ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping;
-renderer.toneMappingExposure = (spec as any).exposure ?? 1;
+renderer.toneMapping = spec.tone === 'aces' ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping;
+renderer.toneMappingExposure = spec.exposure ?? 1;
 document.body.appendChild(renderer.domElement);
 const pmrem = new THREE.PMREMGenerator(renderer);
 const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
-const ink = new InkRenderer(renderer, (spec as any).ink ?? {});
-ink.enabled = (spec as any).ink !== false;
+const ink = new InkRenderer(renderer, spec.ink || {});
+ink.enabled = spec.ink !== false;
 ink.setSize(spec.w, spec.h);
 renderer.setScissorTest(true);
 for (const [i, cell] of spec.cells.entries()) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(spec.bg ?? '#aab3bd');
   scene.environment = env;
-  scene.environmentIntensity = (spec as any).env ?? 1.05;
-  const key = new THREE.DirectionalLight(0xffffff, (spec as any).key ?? 1.15);
-  key.position.set(...(((spec as any).keyPos ?? [3.5, 4.2, 2.5]) as [number, number, number]));
+  scene.environmentIntensity = spec.env ?? 1.05;
+  const key = new THREE.DirectionalLight(0xffffff, spec.key ?? 1.15);
+  key.position.set(...(spec.keyPos ?? [3.5, 4.2, 2.5]));
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
   key.shadow.camera.left = -2; key.shadow.camera.right = 2; key.shadow.camera.top = 3; key.shadow.camera.bottom = -1;
@@ -122,6 +134,8 @@ for (const [i, cell] of spec.cells.entries()) {
     if (cell.clutter === 'marked') things.getObjectByName('wall')!.userData.noInk = true;
     scene.add(things);
   }
+  const paint = cell.paint ?? spec.paint;
+  if (paint) new PaintHold(paint === true ? {} : paint).add(cell.glb ? (window as any).__gltf.scene : f.object);
   if (cell.face) {
     const face = cell.glb ? new Expression((window as any).__gltf.scene) : f.expression;
     face.blinking = false;

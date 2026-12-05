@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { AnimationMixer, BufferGeometry, DirectionalLight, Group, Line, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Points, Quaternion, Scene, SkinnedMesh, Sprite, Vector3 } from 'three';
+import { ACESFilmicToneMapping, AgXToneMapping, AnimationMixer, BufferGeometry, DirectionalLight, Group, Line, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, NoToneMapping, Object3D, Points, Quaternion, ReinhardToneMapping, Scene, ShaderChunk, ShaderLib, SkinnedMesh, Sprite, Vector3 } from 'three';
 import '../src/node';
-import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, findClashes, fingerBones, Flexoid, FlexoidConfig, FRAMES, gestureBones, Gestures, getPart, inkRole, inkRoles, GRIP_NAMES, HandGrip, listParts, lowerBody, marksPassed, PartDef, personBody, PRESET_GROUPS, PRESETS, randomConfig, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, upperBody, validateConfig, WALKS } from '../src';
+import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, findClashes, fingerBones, Flexoid, FlexoidConfig, FRAMES, gestureBones, Gestures, getPart, heldShader, inkRole, inkRoles, GRIP_NAMES, HandGrip, listParts, lowerBody, marksPassed, PaintHold, PartDef, personBody, PRESET_GROUPS, PRESETS, randomConfig, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -217,6 +217,215 @@ describe('ink in a game scene', () => {
     // only what is drawn is listed
     expect(roles.size).toBe(6);
     expect(roles.has(gone) || roles.has(inside)).toBe(false);
+  });
+});
+
+describe("paint under a game's light", () => {
+  const fragment = ShaderLib.physical.fragmentShader;
+  const NAMES = ['uPaintExposure', 'uPaintHold', 'uPaintLevel', 'uPaintShade', 'uPaintShine', 'uPaintTone'];
+  // what a renderer does with a material: hand it its shader as it compiles, and tell it that it is about to be drawn
+  const compile = (m: Material) => {
+    const shader = { uniforms: {} as Record<string, { value: number }>, vertexShader: '', fragmentShader: fragment };
+    m.onBeforeCompile(shader as never, null as never);
+    return shader;
+  };
+  const draw = (m: Material, renderer: { toneMapping: number; toneMappingExposure: number }) => (m.onBeforeRender as (...a: unknown[]) => void)(renderer);
+  const materials = (root: Object3D): Material[] => {
+    const all = new Set<Material>();
+    root.traverse((o) => void [(o as Mesh).material ?? []].flat().forEach((m) => all.add(m)));
+    return [...all];
+  };
+
+  it('leaves a character alone until it is asked, and lets go of it again', () => {
+    const f = new Flexoid(PRESETS.Mechanic);
+    const mats = materials(f.object);
+    expect(mats.length).toBeGreaterThan(8);
+    const plain = new MeshStandardMaterial().customProgramCacheKey();
+    for (const m of mats) {
+      expect(m.onBeforeCompile, m.name).toBe(Material.prototype.onBeforeCompile);
+      expect(m.onBeforeRender, m.name).toBe(Material.prototype.onBeforeRender);
+      expect(compile(m).fragmentShader, m.name).toBe(fragment);
+    }
+    const versions = mats.map((m) => m.version);
+    const paint = new PaintHold().add(f.object);
+    expect(new Set(paint.materials)).toEqual(new Set(mats));
+    mats.forEach((m, i) => {
+      // compiled anew, and never with the program of a material that is not held
+      expect(m.version, m.name).toBe(versions[i] + 1);
+      expect(m.customProgramCacheKey(), m.name).not.toBe(plain);
+      expect(m.customProgramCacheKey(), m.name).toBe(mats[0].customProgramCacheKey());
+      expect(Object.keys(compile(m).uniforms).sort(), m.name).toEqual(NAMES);
+    });
+    // asked again, as after a rebuild, it does nothing to what it holds already
+    paint.add(f.object);
+    expect(mats.map((m) => m.version)).toEqual(versions.map((v) => v + 1));
+    expect(paint.materials.length).toBe(mats.length);
+
+    // a rebuilt character has new materials: the old ones are let go of with it, and the new ones are held when it is added again
+    f.setPart('hat', 'beanie');
+    expect(paint.materials).toEqual([]);
+    const rebuilt = materials(f.object);
+    expect(rebuilt.some((m) => mats.includes(m))).toBe(false);
+    expect(new Set(paint.add(f.object).materials)).toEqual(new Set(rebuilt));
+    for (const m of mats) expect(m.onBeforeCompile, m.name).toBe(Material.prototype.onBeforeCompile);
+
+    paint.remove(f.object);
+    expect(paint.materials).toEqual([]);
+    rebuilt.forEach((m) => {
+      expect(m.onBeforeCompile, m.name).toBe(Material.prototype.onBeforeCompile);
+      expect(m.onBeforeRender, m.name).toBe(Material.prototype.onBeforeRender);
+      expect(m.customProgramCacheKey(), m.name).toBe(plain);
+    });
+    // let go of by hand, a material is compiled anew as well
+    const one = new MeshStandardMaterial();
+    const v = one.version;
+    paint.add(one).remove(one);
+    expect(one.version).toBe(v + 2);
+  });
+
+  it("holds the paint in three's own standard shader, and leaves one it does not know as it is", () => {
+    // what the added lines go by is still where three had it
+    expect(fragment).toContain('vec4 diffuseColor');
+    expect(fragment).toContain('ReflectedLight reflectedLight');
+    expect(ShaderChunk.metalnessmap_fragment).toContain('float metalnessFactor');
+    expect(ShaderChunk.roughnessmap_fragment).toContain('float roughnessFactor');
+    for (const anchor of ['#include <lights_fragment_end>', '#include <aomap_fragment>', '#include <opaque_fragment>', '#include <tonemapping_fragment>']) expect(fragment.split(anchor).length, anchor).toBe(2);
+
+    const held = heldShader(fragment);
+    const at = (text: string) => {
+      expect(held.split(text).length, text).toBe(2);
+      return held.indexOf(text);
+    };
+    // the light is pulled in where it has all been added up, before anything is made of it
+    expect(at('lit > 1.0 ? uPaintHold : uPaintShade')).toBeGreaterThan(at('#include <lights_fragment_end>'));
+    expect(at('lit > 1.0 ? uPaintHold : uPaintShade')).toBeLessThan(at('#include <aomap_fragment>'));
+    // and the tone mapping is made up for where the colour is written out, before it is mapped
+    expect(at('paintUnAces(paintNeutral(gl_FragColor.rgb')).toBeGreaterThan(at('#include <opaque_fragment>'));
+    expect(at('paintUnAces(paintNeutral(gl_FragColor.rgb')).toBeLessThan(at('#include <tonemapping_fragment>'));
+    for (const name of NAMES) expect(held, name).toContain(`uniform float ${name};`);
+    expect(held.replace(/^[\s\S]*?#define STANDARD/, '#define STANDARD').length).toBeGreaterThan(fragment.length);
+    expect(heldShader(held)).toBe(held);
+    const other = 'void main() { gl_FragColor = vec4(1.0); }';
+    expect(heldShader(other)).toBe(other);
+
+    // a material with a hook of its own keeps it
+    const m = new MeshStandardMaterial();
+    let own = 0;
+    m.onBeforeCompile = (shader) => {
+      own++;
+      shader.fragmentShader = '// mine\n' + shader.fragmentShader;
+    };
+    const paint = new PaintHold().add(m);
+    const shader = compile(m);
+    expect(own).toBe(1);
+    expect(shader.fragmentShader).toContain('// mine');
+    expect(shader.fragmentShader).toContain('uPaintHold');
+    // only three's standard materials are held, and each by one holder at a time
+    const basic = new MeshBasicMaterial();
+    const standard = new MeshStandardMaterial();
+    paint.add(new Group().add(new Mesh(new BufferGeometry(), [basic, standard]), new Sprite()));
+    expect(paint.materials).toEqual([m, standard]);
+    expect(basic.onBeforeCompile).toBe(Material.prototype.onBeforeCompile);
+    const second = new PaintHold({ hold: 0.2 }).add(m);
+    expect(paint.materials).toEqual([standard]);
+    expect(second.materials).toEqual([m]);
+    expect(compile(m).fragmentShader.split('uniform float uPaintHold;').length).toBe(2);
+    expect(own).toBe(2);
+  });
+
+  it('follows its fields, and the renderer it is drawn by', () => {
+    const m = new MeshStandardMaterial();
+    const paint = new PaintHold().add(m);
+    const u = compile(m).uniforms;
+    draw(m, { toneMapping: ACESFilmicToneMapping, toneMappingExposure: 0.7 });
+    expect([u.uPaintHold.value, u.uPaintShade.value, u.uPaintLevel.value, u.uPaintShine.value]).toEqual([0.6, 0.5, 2, 0.3]);
+    expect([u.uPaintTone.value, u.uPaintExposure.value]).toEqual([1, 0.7]);
+    // a tone mapping it cannot undo is left to do its work
+    for (const toneMapping of [NoToneMapping, NeutralToneMapping, AgXToneMapping, ReinhardToneMapping]) {
+      draw(m, { toneMapping, toneMappingExposure: 1 });
+      expect(u.uPaintTone.value, String(toneMapping)).toBe(0);
+    }
+    // a game that maps its tones in a pass of its own says so
+    paint.tone = 'aces';
+    paint.exposure = 1.3;
+    draw(m, { toneMapping: NoToneMapping, toneMappingExposure: 1 });
+    expect([u.uPaintTone.value, u.uPaintExposure.value]).toEqual([1, 1.3]);
+    paint.tone = false;
+    paint.level = 0.4;
+    paint.shine = 1;
+    draw(m, { toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1 });
+    expect([u.uPaintTone.value, u.uPaintLevel.value, u.uPaintShine.value]).toEqual([0, 0.4, 1]);
+    // let go of, it hears no more
+    paint.remove();
+    paint.level = 3;
+    draw(m, { toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1 });
+    expect(u.uPaintLevel.value).toBe(0.4);
+  });
+
+  it('pulls the light towards its level: less of a hard sun, more of the shade', () => {
+    const paint = new PaintHold();
+    expect(paint.shown(paint.level)).toBeCloseTo(paint.level);
+    const lights = [0.02, 0.1, 0.25, 0.7, 1.3, 2, 3, 5, 9];
+    lights.forEach((light, i) => {
+      const shown = paint.shown(light);
+      // nearer the level than the light was, on the same side of it, and in the same order
+      expect(Math.abs(Math.log(shown / paint.level)), String(light)).toBeLessThanOrEqual(Math.abs(Math.log(light / paint.level)) * 0.61);
+      expect(Math.sign(shown - paint.level), String(light)).toBe(Math.sign(light - paint.level));
+      if (i) expect(shown, String(light)).toBeGreaterThan(paint.shown(lights[i - 1]));
+    });
+    // a sun side five times as bright as the shade comes out a little over twice as bright
+    expect(paint.shown(1.3) / paint.shown(0.25)).toBeLessThan(2.4);
+    // holding nothing changes nothing, and holding everything leaves the level whatever the light
+    const none = new PaintHold({ hold: 0, shade: 0 });
+    const all = new PaintHold({ hold: 1, shade: 1, level: 1.5 });
+    for (const light of lights) {
+      expect(none.shown(light), String(light)).toBeCloseTo(light);
+      expect(all.shown(light), String(light)).toBeCloseTo(1.5);
+    }
+    // at night the paint stays lit unless the level comes down with the light
+    expect(paint.shown(0.1)).toBeGreaterThan(0.4);
+    paint.level = 0.2;
+    expect(paint.shown(0.1)).toBeLessThan(0.15);
+  });
+
+  it("gives three's ACES tone mapping what it takes to show a colour as it is", () => {
+    // three's own numbers, read out of its shader: a change there shows here
+    const src = ShaderChunk.tonemapping_pars_fragment;
+    const numbers = (from: string, to: string): number[] => {
+      const start = src.indexOf(from);
+      expect(start, from).toBeGreaterThan(-1);
+      return src.slice(start, src.indexOf(to, start)).replace(/\/\/.*$/gm, '').match(/-?\d*\.\d+/g)!.map(Number);
+    };
+    const IN = numbers('ACESInputMat = mat3(', ');');
+    const OUT = numbers('ACESOutputMat = mat3(', ');');
+    const FIT = numbers('vec3 RRTAndODTFit', 'return a / b');
+    expect([IN.length, OUT.length, FIT.length]).toEqual([9, 9, 5]);
+    expect(src).toContain('color *= toneMappingExposure / 0.6;');
+    // a GLSL mat3 is written in columns
+    const mul = (m: number[], v: number[]) => [0, 1, 2].map((i) => m[i] * v[0] + m[3 + i] * v[1] + m[6 + i] * v[2]);
+    const fit = (v: number) => (v * (v + FIT[0]) - FIT[1]) / (v * (FIT[2] * v + FIT[3]) + FIT[4]);
+    const aces = (c: number[]) => mul(OUT, mul(IN, c.map((x) => x / 0.6)).map(fit));
+    // what it does to a colour, left to itself: a skin tone comes out greyer than it went in
+    const spread = (c: number[]) => Math.max(...c) - Math.min(...c);
+    expect(spread(aces([0.8, 0.45, 0.3]))).toBeLessThan(spread([0.8, 0.45, 0.3]) * 0.75);
+    for (const c of [[0, 0, 0], [0.02, 0.02, 0.02], [0.5, 0.5, 0.5], [0.8, 0.45, 0.3], [0.9, 0.2, 0.1], [0.05, 0.3, 0.6], [0.2, 0.6, 0.1], [0, 0.8, 0], [0.95, 0.9, 0.8]] as [number, number, number][]) {
+      const back = aces(unAces(c));
+      c.forEach((x, i) => expect(back[i], `${c} [${i}]`).toBeCloseTo(x, 3));
+    }
+    // paint asks for nothing a target cannot hold; only a pure colour takes less than nothing of the others, which a float target keeps
+    expect(Math.min(...unAces([0.9, 0.2, 0.1]))).toBeGreaterThan(0);
+    expect(Math.min(...unAces([0, 0.8, 0]))).toBeLessThan(0);
+  });
+
+  it('is no part of what is exported', async () => {
+    const f = new Flexoid(PRESETS.Farmer);
+    const file = async () => {
+      const glb = await exportGLB(f, { animations: 'none' });
+      return JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, new DataView(glb).getUint32(12, true))));
+    };
+    const before = await file();
+    new PaintHold().add(f.object);
+    expect(await file()).toEqual(before);
   });
 });
 

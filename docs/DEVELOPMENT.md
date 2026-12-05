@@ -69,6 +69,19 @@ The spec:
 | `clutter` | `true` puts what a game puts round its people into the cell (`clutter` in `demo/props.ts`: a blob shadow, a decal, a beam, glass, a leaf card, a label, sparks, a wire, a crate, a wall, instanced posts) to see what the ink pass makes of it; `"marked"` is the same with the wall under `noInk` | – |
 | `seat` | `true` with a clip that sits: draws a plain chair, wheel, mount and foot pads from the clip's contacts (`furniture` in `demo/props.ts`), from the file's own extras when `glb` is set | – |
 | `face` | the face shapes, each 0 to 1: `{ "mouth": 1, "eyes": 0.5 }` (with `glb`, written into the file and driven by `Expression` on the loaded scene) | – |
+| `paint` | `true` or `PaintHold`'s options: the figure's materials are held against the light; `false` where the sheet's own `paint` is not wanted | the sheet's |
+
+Beside `cols`, `w`, `h`, `bg` and `cells` a spec may set a game's light in place of the Workshop's, for every cell:
+
+| Spec field | Meaning | Default |
+|---|---|---|
+| `tone`, `exposure` | `"aces"` for ACES Filmic tone mapping, and the exposure | Neutral, 1 |
+| `key`, `keyPos` | the lamp's intensity and where it stands (it casts the shadows) | 1.15, `[3.5, 4.2, 2.5]` |
+| `env` | the strength of the room all round | 1.05 |
+| `ink` | `InkRenderer`'s options, or `false` for a plain `renderer.render` | on |
+| `paint` | as the cell field, for every cell that does not say | – |
+
+A hard sun at noon is about `"tone": "aces", "key": 7, "env": 0.8, "keyPos": [3, 6, 2.5]`, a low one with little sky `"key": 4, "env": 0.35`, dusk `"key": 0.5, "env": 0.12, "keyPos": [5, 1.5, 2.5]`. A sheet with a row of figures as they are and a row with `"paint": true` shows what `PaintHold` does there; a file loaded with `glb` casts no shadow, as in a game that has not set `castShadow`.
 
 Keep cells at least 400 × 640 so details survive, and do close-ups of small things (a watch, a buckle, a face).
 
@@ -127,6 +140,7 @@ node scripts/dev/workshop-shot.cjs /tmp/workshop.png 1380 900 dark
 |---|---|
 | `look` | painted shading is baked into vertex colours; face painting coarse then fine; gear sits outside what is under it; mending patches; clothes share the shoulder weights with the arm |
 | `ink in a game scene` | what the ink pass makes of an object by its material and kind, and of what `userData` says; every mesh of a figure is inked, its glass too, and in a file the lens is still on a skinned node; `noInk` on a group covers what is in it and hidden things are not listed |
+| `paint under a game's light` | a character's materials are untouched until they are handed to a `PaintHold`, held once, let go when it is rebuilt and given back as they were; the lines go into three's standard shader where the test expects and a shader it does not know is left alone; the uniforms follow the fields and the renderer's tone mapping; the light is pulled towards the level from both sides; three's ACES, with the numbers read out of three's own shader, gives back what `unAces` was asked for; an exported file is the same with and without |
 | `catalogue` | every slot has parts; **`every <slot> builds a valid mesh on every body`** (all parts of the slot on four bodies – default, every slider at its minimum, every slider at its maximum, and a big-headed short one: finite positions and normals, no degenerate triangles, valid weights); low and high detail |
 | `condition` | pristine → torn fades colour, opens cloth and shows skin; per-piece condition; armour and skirts keep what they must; **`every <slot> builds worn out`** |
 | `configuration` | presets round-trip through JSON (one test per world); every preset is filed under one world; themed random characters only use their theme; presets only name parts that exist; random characters are repeatable |

@@ -42,3 +42,5 @@ export type { RandomOptions } from './random';
 export { LAYER, band, skirt, near } from './parts/util';
 export { InkRenderer, inkRole, inkRoles } from './ink';
 export type { InkOptions, InkRole } from './ink';
+export { PaintHold, heldShader, unAces } from './paint';
+export type { PaintHoldOptions } from './paint';
