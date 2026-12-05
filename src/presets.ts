@@ -1,4 +1,5 @@
 import { FlexoidConfig } from './config';
+import { Theme } from './parts/types';
 import { HISTORIC_PRESETS } from './parts/historic';
 import { MODERN_PRESETS } from './parts/modern';
 import { SCIFI_PRESETS } from './parts/scifi';
@@ -343,9 +344,9 @@ export const PRESETS: Record<string, FlexoidConfig> = {
 export const PRESET_NAMES = Object.keys(PRESETS);
 
 /** The presets by the kind of world they come from, for menus. */
-export const PRESET_GROUPS: { label: string; names: string[] }[] = [
-  { label: 'Wasteland', names: ['Outlaw', 'Scrapper', 'Bruiser', 'Gunslinger', 'Mechanic', 'Nomad'] },
-  { label: 'Present day', names: ['Street', 'Biker', 'Detective', 'Athlete', 'Hiker', 'Boxer', 'Cowboy', ...Object.keys(MODERN_PRESETS)] },
-  { label: 'Historic & fantasy', names: ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(HISTORIC_PRESETS)] },
-  { label: 'Sci-fi', names: Object.keys(SCIFI_PRESETS) },
+export const PRESET_GROUPS: { theme: Theme; label: string; names: string[] }[] = [
+  { theme: 'wasteland', label: 'Wasteland', names: ['Outlaw', 'Scrapper', 'Bruiser', 'Gunslinger', 'Mechanic', 'Nomad'] },
+  { theme: 'modern', label: 'Present day', names: ['Street', 'Biker', 'Detective', 'Athlete', 'Hiker', 'Boxer', 'Cowboy', ...Object.keys(MODERN_PRESETS)] },
+  { theme: 'historic', label: 'Historic & fantasy', names: ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(HISTORIC_PRESETS)] },
+  { theme: 'scifi', label: 'Sci-fi', names: Object.keys(SCIFI_PRESETS) },
 ];

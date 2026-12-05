@@ -479,6 +479,7 @@ registerPart({
   id: 'guard',
   slot: 'harness',
   label: 'Shoulder guard',
+  tags: ['shoulder'],
   channels: {
     main: { label: 'Plate', color: '#7d8087', kind: 'metal' },
     trim: { label: 'Rivets & spikes', color: '#c5c0ae', kind: 'metal' },

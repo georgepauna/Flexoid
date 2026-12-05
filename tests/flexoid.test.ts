@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MeshStandardMaterial, SkinnedMesh } from 'three';
 import '../src/node';
-import { bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, CONDITIONS, exportGLB, Flexoid, FlexoidConfig, listParts, PRESET_GROUPS, PRESETS, randomConfig, SLOTS, THEMES } from '../src';
+import { bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, CONDITIONS, configSchema, describeCatalogue, exportGLB, FACE_OPTIONS, findClashes, Flexoid, FlexoidConfig, getPart, listParts, PRESET_GROUPS, PRESETS, randomConfig, rng, SLOTS, THEMES, validateConfig, WALKS } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -293,6 +293,166 @@ describe('configuration', () => {
     expect(f.getMeshes('hat')).toEqual([]);
     f.setBody({ height: 99 });
     expect(f.getBody().height).toBe(2.3);
+  });
+});
+
+describe('catalogue as data', () => {
+  type Schema = { type?: unknown; enum?: unknown[]; properties?: Record<string, Schema>; required?: string[]; additionalProperties?: unknown; description?: string };
+  /** What a strict response format refuses or caps: unions, optional keys, open objects, bounds. */
+  function refused(s: Schema, path = '$'): string[] {
+    const bad = ['anyOf', 'oneOf', 'allOf', 'not', '$ref', 'minimum', 'maximum', 'pattern', 'minLength', 'maxLength'].filter((k) => k in s).map((k) => `${path}: ${k}`);
+    if (typeof s.type !== 'string') bad.push(`${path}: type ${JSON.stringify(s.type)}`);
+    if (s.enum && new Set(s.enum.map((e) => String(e).toLowerCase())).size !== s.enum.length) bad.push(`${path}: enum values differ only in case`);
+    if (s.type !== 'object') return bad;
+    if (s.additionalProperties !== false) bad.push(`${path}: open object`);
+    if (JSON.stringify(s.required) !== JSON.stringify(Object.keys(s.properties ?? {}))) bad.push(`${path}: optional keys`);
+    for (const [k, v] of Object.entries(s.properties ?? {})) bad.push(...refused(v, `${path}.${k}`));
+    return bad;
+  }
+  /** Some answer the schema allows, sliders out of range included. */
+  function answer(s: Schema, r: () => number): unknown {
+    if (s.type === 'object') return Object.fromEntries(Object.entries(s.properties!).map(([k, v]) => [k, answer(v, r)]));
+    if (s.enum) return s.enum[Math.floor(r() * s.enum.length)];
+    if (s.type === 'number') return r() * 3;
+    return r() < 0.4 ? '' : '#' + Math.floor(r() * 0xffffff).toString(16).padStart(6, '0');
+  }
+
+  it('says of every part what it is and who would wear it', () => {
+    for (const slot of SLOTS) {
+      for (const part of listParts(slot)) {
+        expect(part.about, `${slot}/${part.id}`).toMatch(/^[A-Z].{25,}\.$/);
+        for (const walk of part.walks ?? []) expect(WALKS, `${slot}/${part.id}`).toContain(walk);
+      }
+    }
+    for (const p of BODY_PARAMS) expect(p.about, p.key).toMatch(/^[A-Z0-9].{5,}\.$/);
+  });
+
+  it('describes one world, or all of them, as plain JSON', () => {
+    for (const theme of [null, ...THEMES]) {
+      const cat = describeCatalogue(theme);
+      expect(JSON.parse(JSON.stringify(cat)), `${theme}`).toEqual(cat);
+      expect(cat.slots.map((s) => s.id)).toEqual([...SLOTS]);
+      for (const slot of cat.slots) {
+        expect(slot.parts.map((p) => p.id), `${theme} ${slot.id}`).toEqual(listParts(slot.id, theme).map((p) => p.id));
+        for (const part of slot.parts) {
+          if (theme) expect(part.themes, `${slot.id}/${part.id}`).toContain(theme);
+          expect(Object.keys(part.channels), `${slot.id}/${part.id}`).toEqual(Object.keys(getPart(slot.id, part.id)!.channels));
+        }
+      }
+      expect(cat.body.map((b) => b.key)).toEqual(BODY_PARAMS.map((p) => p.key));
+      expect(cat.face.map((f) => f.key)).toEqual(Object.keys(FACE_OPTIONS));
+      expect(cat.presets.map((p) => p.name)).toEqual(PRESET_GROUPS.filter((g) => !theme || g.theme === theme).flatMap((g) => g.names));
+      // the text for a prompt names every part, and is a fraction of the JSON
+      const text = catalogueText(theme);
+      for (const slot of cat.slots) for (const part of slot.parts) expect(text, `${slot.id}/${part.id}`).toContain(`\n- ${part.id}: ${part.about}`);
+      expect(text.length).toBeLessThan(JSON.stringify(cat).length / 2);
+    }
+    expect(describeCatalogue().clashes.length).toBe(CLASHES.length);
+    for (const clash of describeCatalogue().clashes) expect(clash.a.ids.length * clash.b.ids.length, clash.why).toBeGreaterThan(0);
+  });
+
+  it('gives a schema a strict response format accepts', () => {
+    for (const theme of [null, ...THEMES]) {
+      for (const colors of ['none', 'main', 'all'] as const) {
+        const schema = configSchema(theme, { colors }) as Schema;
+        expect(refused(schema), `${theme} ${colors}`).toEqual([]);
+        const parts = schema.properties!.parts.properties!;
+        for (const slot of SLOTS) {
+          const ids = listParts(slot, theme).map((p) => p.id);
+          if (!ids.length) expect(parts[slot], `${theme} ${slot}`).toBeUndefined();
+          else expect((colors === 'none' ? parts[slot] : parts[slot].properties!.id).enum, `${theme} ${slot}`).toEqual(slot === 'bottom' ? ids : [...ids, 'none']);
+        }
+      }
+    }
+    expect(Object.keys((configSchema('scifi', { sliders: ['height', 'waist'] }) as Schema).properties!.body.properties!)).toEqual(['height', 'waist']);
+  });
+
+  it('builds whatever fits the schema, once validated', () => {
+    for (const theme of THEMES) {
+      for (const colors of ['main', 'all'] as const) {
+        const r = rng(theme.length * 7 + colors.length);
+        const { config, changes } = validateConfig(answer(configSchema(theme, { colors }) as Schema, r), theme);
+        // nothing in an answer is an unknown key, slot or part: only sliders are clamped, colours and clashes dropped
+        for (const c of changes) expect(c.problem, c.path).toMatch(/^(out of range|no such colour|cannot be worn)/);
+        for (const slot of SLOTS) {
+          const sel = config.parts?.[slot];
+          if (!sel) continue;
+          const def = getPart(slot, typeof sel === 'string' ? sel : sel.id)!;
+          expect(def.themes?.includes(theme) ?? true, `${theme} ${slot}/${def.id}`).toBe(true);
+          if (typeof sel !== 'string') for (const [ch, col] of Object.entries(sel.colors ?? {})) expect(def.channels[ch] && col, `${slot}/${def.id}.${ch}`).toMatch(/^#[0-9a-f]{6}$/);
+        }
+        expect(validateConfig(config, theme)).toEqual({ config, changes: [] });
+        const f = new Flexoid(config);
+        check(f, `${theme} answer`);
+        f.dispose();
+      }
+    }
+  });
+
+  it('repairs a config and says what it changed', () => {
+    const { config, changes } = validateConfig(
+      {
+        body: { height: 9, waist: 'wide', wingspan: 2, chest: 1, bust: null },
+        colors: { skin: 'F80', hair: 'blonde', aura: '#ffffff', eyes: '' },
+        face: { mouth: 'grin', eyes: 'narrow' },
+        parts: {
+          hat: 'Top Hat', // a label
+          top: { id: 'TUNIC', colors: { main: '#AABBCC', sparkle: '#ffffff', trim: 'gold' }, mood: 'smug' },
+          bottom: 'none',
+          boots: 'sneakers', // present day
+          mask: 'plague',
+          glasses: 'round', // the plague mask has eye pieces
+          cape: 'wings',
+          tail: 'fox',
+          gloves: null,
+        },
+        condition: 'filthy',
+        detail: 9,
+        notes: 'a plague doctor',
+      },
+      'historic',
+    );
+    expect(config).toEqual({
+      body: { height: BODY_PARAMS.find((p) => p.key === 'height')!.max, chest: 1 },
+      colors: { skin: '#ff8800' },
+      face: { eyes: 'narrow' },
+      parts: { hat: 'tophat', top: { id: 'tunic', colors: { main: '#aabbcc' } }, bottom: 'briefs', boots: null, mask: 'plague', glasses: null, cape: null, gloves: null },
+      detail: 2,
+    });
+    const said = Object.fromEntries(changes.map((c) => [c.path, c.problem]));
+    expect(Object.keys(said).sort()).toEqual(
+      ['body.height', 'body.waist', 'body.wingspan', 'colors.aura', 'colors.hair', 'colors.skin', 'condition', 'detail', 'face.mouth', 'notes', 'parts.boots', 'parts.bottom', 'parts.cape', 'parts.glasses', 'parts.hat', 'parts.tail', 'parts.top', 'parts.top.colors.main', 'parts.top.colors.sparkle', 'parts.top.colors.trim', 'parts.top.mood'].sort(),
+    );
+    expect(said['parts.hat']).toBe('id repaired');
+    expect(said['parts.boots']).toMatch(/^not a historic/);
+    expect(said['parts.glasses']).toMatch(/^cannot be worn with mask plague/);
+    expect(said['parts.cape']).toBe('no such part');
+    expect(said['body.height']).toMatch(/^out of range/);
+    // a second pass finds nothing left to do
+    expect(validateConfig(config, 'historic')).toEqual({ config, changes: [] });
+    expect(validateConfig('a knight').config).toEqual({ parts: { bottom: 'briefs' } });
+  });
+
+  it('knows what cannot be worn together, by tag', () => {
+    const worn = (parts: Partial<Record<(typeof SLOTS)[number], string>>) => validateConfig({ parts: { bottom: 'jeans', ...parts } }).config.parts!;
+    expect(worn({ hat: 'spacehelmet', mask: 'rebreather', beard: 'long' })).toMatchObject({ hat: 'spacehelmet', mask: null, beard: null });
+    expect(worn({ hat: 'knight', beard: 'long' })).toMatchObject({ hat: 'knight', beard: 'long' });
+    expect(worn({ mask: 'bandit', beard: 'goatee' })).toMatchObject({ mask: 'bandit', beard: null });
+    expect(worn({ mask: 'veil', beard: 'goatee' })).toMatchObject({ mask: 'veil', beard: 'goatee' });
+    expect(worn({ mask: 'veil', beard: 'chops' })).toMatchObject({ mask: 'veil', beard: null });
+    expect(worn({ shoulders: 'pauldrons', harness: 'guard' })).toMatchObject({ shoulders: 'pauldrons', harness: null });
+    expect(findClashes({ hat: getPart('hat', 'cap'), mask: getPart('mask', 'gasmask'), glasses: getPart('glasses', 'round') }).map((c) => c.drop)).toEqual(['glasses']);
+  });
+
+  it('leaves presets and good configs as they are', () => {
+    for (const [name, preset] of Object.entries(PRESETS)) expect(validateConfig(preset).changes, name).toEqual([]);
+    for (const name of ['Knight', 'Caravaneer']) {
+      const a = new Flexoid(PRESETS[name]);
+      const b = new Flexoid(validateConfig(a.toJSON()).config);
+      expect(b.toJSON(), name).toEqual(a.toJSON());
+      a.dispose();
+      b.dispose();
+    }
   });
 });
 

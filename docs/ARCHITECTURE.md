@@ -42,6 +42,7 @@ FlexoidConfig ──► body sliders ──► Rig (joints, tubes, scale K)
 | `src/parts/types.ts` | `PartDef`, `Ctx` (the build context), slots, themes, the registry |
 | `src/parts/util.ts`, `gear.ts` | shared garment and strapped-gear helpers (see `PARTS.md`) |
 | `src/parts/*.ts` | the catalogue: one file per slot family, plus `historic.ts`, `modern.ts`, `scifi.ts`; `themes.ts` files the core parts under worlds; `all.ts` imports everything |
+| `src/parts/about.ts`, `clash.ts` | what each part is and who wears it, in words; which parts cannot be worn together |
 | `src/parts/tear.ts` | wear and tear (see `WEAR.md`) |
 | `src/materials.ts` | one `MeshStandardMaterial` per channel: look per `MatKind`, `weathered` colours |
 | `src/textures.ts` | the small tiling inked texture per material kind, at four wear levels |
@@ -49,6 +50,7 @@ FlexoidConfig ──► body sliders ──► Rig (joints, tubes, scale K)
 | `src/anim/*` | pose language, IK solver, clips, baking, cape solver (see `ANIMATION.md`) |
 | `src/Flexoid.ts` | the class users hold: config in, meshes and mixer out |
 | `src/config.ts`, `presets.ts`, `random.ts` | config types and palettes; the 42 presets and their grouping; `randomConfig`, `recolor` |
+| `src/catalogue.ts` | the catalogue as data for tools and language models: `describeCatalogue`, `catalogueText`, `configSchema`, `validateConfig` |
 | `src/export.ts`, `src/node.ts` | GLB/glTF export; shims that make it work in Node |
 | `demo/` | the Workshop (`main.ts`) and the contact-sheet page (`sheet.ts`) |
 

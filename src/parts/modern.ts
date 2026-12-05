@@ -1592,6 +1592,7 @@ registerPart({
   id: 'motorcycle',
   slot: 'hat',
   label: 'Full-face helmet',
+  tags: ['closed', 'sealed'],
   channels: {
     main: { label: 'Shell', color: '#c2312b', kind: 'plastic' },
     stripe: { label: 'Stripe', color: '#f1eee5', kind: 'plastic' },
@@ -1761,6 +1762,7 @@ registerPart({
   id: 'bandit',
   slot: 'mask',
   label: 'Bandit scarf',
+  tags: ['wrap'],
   channels: {
     main: { label: 'Cloth', color: '#7a2f2a' },
     trim: { label: 'Border', color: '#e3d9bd' },
@@ -1823,6 +1825,7 @@ registerPart({
   id: 'respirator',
   slot: 'mask',
   label: 'Respirator',
+  tags: ['rigid'],
   channels: {
     main: { label: 'Facepiece', color: '#3d4349', kind: 'rubber' },
     filter: { label: 'Filters', color: '#a8487e', kind: 'plastic' },
@@ -1878,6 +1881,7 @@ registerPart({
   id: 'gasmask',
   slot: 'mask',
   label: 'Gas mask',
+  tags: ['rigid', 'eyes'],
   channels: {
     main: { label: 'Rubber', color: '#30362f', kind: 'rubber' },
     lens: { label: 'Lenses', color: '#3f5548', kind: 'glass', opacity: 0.5 },
@@ -1965,6 +1969,7 @@ registerPart({
   id: 'balaclava',
   slot: 'mask',
   label: 'Balaclava',
+  tags: ['wrap'],
   hat: { hair: 'hide', hidesEars: true },
   channels: {
     main: { label: 'Knit', color: '#25282d', kind: 'knit' },
@@ -2014,6 +2019,7 @@ registerPart({
   id: 'hockey',
   slot: 'mask',
   label: 'Goalie mask',
+  tags: ['rigid', 'eyes'],
   channels: {
     main: { label: 'Shell', color: '#e4decd', kind: 'plastic' },
     holes: { label: 'Vent holes', color: '#1a1614' },

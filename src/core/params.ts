@@ -34,30 +34,32 @@ export interface ParamSpec {
   max: number;
   def: number;
   group: 'Build' | 'Proportions' | 'Face';
+  /** What the slider does, in a sentence. */
+  about: string;
 }
 
 export const BODY_PARAMS: ParamSpec[] = [
-  { key: 'height', label: 'Height (m)', min: 1.0, max: 2.3, def: 1.75, group: 'Build' },
-  { key: 'shoulders', label: 'Shoulders', min: 0.75, max: 1.4, def: 1, group: 'Build' },
-  { key: 'chest', label: 'Chest', min: 0.8, max: 1.45, def: 1, group: 'Build' },
-  { key: 'waist', label: 'Waist', min: 0.75, max: 1.6, def: 1, group: 'Build' },
-  { key: 'hips', label: 'Hips', min: 0.8, max: 1.4, def: 1, group: 'Build' },
-  { key: 'bust', label: 'Bust', min: 0, max: 1, def: 0, group: 'Build' },
-  { key: 'belly', label: 'Belly', min: 0, max: 1, def: 0, group: 'Build' },
-  { key: 'arms', label: 'Arm thickness', min: 0.7, max: 1.7, def: 1, group: 'Build' },
-  { key: 'legs', label: 'Leg thickness', min: 0.7, max: 1.6, def: 1, group: 'Build' },
-  { key: 'headSize', label: 'Head size', min: 0.8, max: 1.7, def: 1, group: 'Proportions' },
-  { key: 'neckLength', label: 'Neck length', min: 0.5, max: 1.6, def: 1, group: 'Proportions' },
-  { key: 'armLength', label: 'Arm length', min: 0.8, max: 1.2, def: 1, group: 'Proportions' },
-  { key: 'legLength', label: 'Leg length', min: 0.7, max: 1.25, def: 1, group: 'Proportions' },
-  { key: 'hands', label: 'Hand size', min: 0.8, max: 1.5, def: 1, group: 'Proportions' },
-  { key: 'feet', label: 'Foot size', min: 0.8, max: 1.5, def: 1, group: 'Proportions' },
-  { key: 'jaw', label: 'Jaw width', min: 0.75, max: 1.25, def: 1, group: 'Face' },
-  { key: 'eyeSize', label: 'Eye size', min: 0.6, max: 1.6, def: 1, group: 'Face' },
-  { key: 'eyeSpacing', label: 'Eye spacing', min: 0.8, max: 1.25, def: 1, group: 'Face' },
-  { key: 'noseSize', label: 'Nose size', min: 0, max: 2, def: 1, group: 'Face' },
-  { key: 'earSize', label: 'Ear size', min: 0.6, max: 1.6, def: 1, group: 'Face' },
-  { key: 'earPoint', label: 'Ear point', min: 0, max: 1, def: 0, group: 'Face' },
+  { key: 'height', label: 'Height (m)', min: 1.0, max: 2.3, def: 1.75, group: 'Build', about: 'Standing height in metres. 1.75 is an average adult; a child is 1.1 to 1.5.' },
+  { key: 'shoulders', label: 'Shoulders', min: 0.75, max: 1.4, def: 1, group: 'Build', about: 'Shoulder width. 1 is broad and heroic; 0.85 to 0.92 for a slight or feminine frame.' },
+  { key: 'chest', label: 'Chest', min: 0.8, max: 1.45, def: 1, group: 'Build', about: 'Depth and width of the rib cage. 1 is a deep, athletic chest.' },
+  { key: 'waist', label: 'Waist', min: 0.75, max: 1.6, def: 1, group: 'Build', about: 'Girth at the waist. Under 0.9 is narrow; over 1.15 reads as stout.' },
+  { key: 'hips', label: 'Hips', min: 0.8, max: 1.4, def: 1, group: 'Build', about: 'Width of the hips.' },
+  { key: 'bust', label: 'Bust', min: 0, max: 1, def: 0, group: 'Build', about: '0 is a flat chest, 1 a full bust.' },
+  { key: 'belly', label: 'Belly', min: 0, max: 1, def: 0, group: 'Build', about: '0 is a flat stomach, 1 a big round belly.' },
+  { key: 'arms', label: 'Arm thickness', min: 0.7, max: 1.7, def: 1, group: 'Build', about: 'Thickness of the arms: muscle or bulk. 1 is strong, 0.8 thin, 1.4 a strongman.' },
+  { key: 'legs', label: 'Leg thickness', min: 0.7, max: 1.6, def: 1, group: 'Build', about: 'Thickness of the legs.' },
+  { key: 'headSize', label: 'Head size', min: 0.8, max: 1.7, def: 1, group: 'Proportions', about: 'Head size against the body. Children are 1.15 to 1.35.' },
+  { key: 'neckLength', label: 'Neck length', min: 0.5, max: 1.6, def: 1, group: 'Proportions', about: 'Length of the neck.' },
+  { key: 'armLength', label: 'Arm length', min: 0.8, max: 1.2, def: 1, group: 'Proportions', about: 'Length of the arms.' },
+  { key: 'legLength', label: 'Leg length', min: 0.7, max: 1.25, def: 1, group: 'Proportions', about: 'Length of the legs against the trunk. Children and stocky people are under 1.' },
+  { key: 'hands', label: 'Hand size', min: 0.8, max: 1.5, def: 1, group: 'Proportions', about: 'Hand size. 1 is the oversized comic-book hand; 0.85 is natural.' },
+  { key: 'feet', label: 'Foot size', min: 0.8, max: 1.5, def: 1, group: 'Proportions', about: 'Foot size. 1 is large; 0.85 is natural.' },
+  { key: 'jaw', label: 'Jaw width', min: 0.75, max: 1.25, def: 1, group: 'Face', about: 'Jaw width: 0.8 narrow and soft, 1.2 square and heavy.' },
+  { key: 'eyeSize', label: 'Eye size', min: 0.6, max: 1.6, def: 1, group: 'Face', about: 'Eye size. Larger eyes read as younger and softer.' },
+  { key: 'eyeSpacing', label: 'Eye spacing', min: 0.8, max: 1.25, def: 1, group: 'Face', about: 'Distance between the eyes.' },
+  { key: 'noseSize', label: 'Nose size', min: 0, max: 2, def: 1, group: 'Face', about: '0 is a button nose, 1 average, 2 very large.' },
+  { key: 'earSize', label: 'Ear size', min: 0.6, max: 1.6, def: 1, group: 'Face', about: 'Ear size.' },
+  { key: 'earPoint', label: 'Ear point', min: 0, max: 1, def: 0, group: 'Face', about: '0 is a round human ear, 1 a long pointed ear.' },
 ];
 
 export const DEFAULT_BODY: BodyParams = Object.fromEntries(BODY_PARAMS.map((p) => [p.key, p.def])) as unknown as BodyParams;

@@ -10,6 +10,7 @@ import {
   CLIP_GROUPS,
   CLIP_INFO,
   Condition,
+  CONDITION_ABOUT,
   CONDITIONS,
   DEFAULT_BODY,
   exportGLB,
@@ -421,12 +422,6 @@ function start(resumed: Saved): void {
   }
 
   const CONDITION_LABELS: Record<Condition, string> = { pristine: 'Pristine', worn: 'Worn', ragged: 'Ragged', torn: 'Torn' };
-  const CONDITION_NOTES: Record<Condition, string> = {
-    pristine: 'Fresh colours, clean cloth, whole hems.',
-    worn: 'Faded and scuffed, with the first stains.',
-    ragged: 'Dirty, frayed at the hems, trims coming off, a hole or two.',
-    torn: 'Falling apart: a sleeve gone, knees and elbows through, rust and mud.',
-  };
   /** Narrows every list of parts to one kind of world, and the Random button with it. */
   function themeCard(): HTMLElement {
     const set = (t: Theme | null) => {
@@ -458,7 +453,7 @@ function start(resumed: Saved): void {
       'Condition',
       CONDITION_LABELS[now],
       el('div', { class: 'chips' }, ...CONDITIONS.map((c) => el('button', { class: 'chip', type: 'button', ariaPressed: String(now === c), onclick: () => set(c) }, CONDITION_LABELS[c]))),
-      el('p', { class: 'hint' }, CONDITION_NOTES[now] + ' Applies to everything worn; any piece can be set apart on its own card.'),
+      el('p', { class: 'hint' }, CONDITION_ABOUT[now] + ' Applies to everything worn; any piece can be set apart on its own card.'),
     );
   }
   /** The same outfit in other colours, for telling a crowd of the same character apart. */
@@ -500,7 +495,7 @@ function start(resumed: Saved): void {
       // the piece being worn stays listed even when it is from another world
       ...listParts(slot)
         .filter((p) => !theme || !p.themes || p.themes.includes(theme) || p.id === sel?.id)
-        .map((p) => el('button', { class: 'chip', type: 'button', ariaPressed: String(sel?.id === p.id), onclick: () => choose(p.id) }, p.label)),
+        .map((p) => el('button', { class: 'chip', type: 'button', title: p.about ?? '', ariaPressed: String(sel?.id === p.id), onclick: () => choose(p.id) }, p.label)),
     );
     const kids: Node[] = [chips];
     if (sel && def) {

@@ -37,6 +37,7 @@ registerPart({
 - **`covers(c)`** lists stretches of body tube the part hides completely. The body is not drawn there: fewer triangles, and no skin poking through when the cloth stretches. Tops, bottoms, boots and gloves should always declare them (`torsoCover`, `armCover`, `seatCover`, `legCover`, `bootCovers`, `gloveCovers` do the usual cases). Only claim what is hidden from every angle and in every pose.
 - **`hat`** (hats, and masks that cover the head): `{ hair: 'keep' | 'tuck' | 'hide', line?, hidesEars? }`. `tuck` flattens hair under the hat line, `hide` removes it.
 - **`themes`**: the worlds a part belongs in (`historic`, `modern`, `scifi`, `wasteland`); leave it out for a part that goes anywhere. `themed('scifi')` returns a `registerPart` that files everything under one theme. The core catalogue is themed in one table, `src/parts/themes.ts`.
+- **`about`** and **`walks`**: one plain sentence saying what the part looks like and who would wear it, and the walks of life it suits (`WALKS` in `types.ts`: `labourer`, `townsfolk`, `learned`, `gentry`, `guard`, `rogue`, `traveller`, `performer`). Leave `walks` out for something anyone wears; `[]` means nobody wears it by chance. They are what a tool or a language model reads instead of looking (`describeCatalogue`), so write for a reader who cannot see the part: shape, material, what stands out, then the people. Both live in one table, `src/parts/about.ts`, keyed by slot and id; a part may also carry them itself.
 
 A new part file must be imported from `src/parts/all.ts`. After adding parts, update the table and the counts in `README.md` (`python3 scripts/dev/parts-table.py` prints the table).
 
@@ -106,6 +107,16 @@ Parts never test each other's ids. They read tags:
 | boots | `tall` | shaft reaches the shin | shin gear, trouser tuck |
 | gloves | `cuffed` | cuff over the forearm | bracers, wear |
 | cape | `hood-up` | a raised hood | hair, hats |
+| hat | `closed` | covers the whole face | `CLASHES`: no rigid mask under it |
+| hat | `sealed` | closed and tight at the neck | `CLASHES`: no long beard |
+| mask | `rigid` | a hard shell over the mouth and nose | `CLASHES` |
+| mask | `eyes` | has eye pieces of its own | `CLASHES`: no glasses |
+| mask | `wrap` | cloth tight round the jaw | `CLASHES`: no beard on the jaw |
+| mask | `drape` | cloth hanging loose from the nose | `CLASHES`: no beard on the cheeks |
+| beard | `jaw`, `wide`, `long` | grows on the chin; also on the cheeks; hangs to the chest | `CLASHES` |
+| harness | `shoulder` | puts a plate on one shoulder | `CLASHES`: not with a shoulders piece |
+
+The last eight are read by no part: they feed `CLASHES` in `src/parts/clash.ts`, the list of what cannot be worn together (`{ a: [slot, tag?], b: [slot, tag?], drop, why }`). `validateConfig` applies it and `describeCatalogue` reports it. A clash is for two parts that cannot share a body, seen on a sheet; when one part can make room for the other, do that in `build` instead.
 
 Two older spellings survive inside the themed files for their own gap helpers, alongside the shared tags: `longsleeve` (historic.ts) and `sleeved` (modern.ts). New code should read `sleeves` / `thicksleeves`.
 
@@ -162,7 +173,8 @@ Every part is built at four wear levels. Read `WEAR.md`; the short version:
 3. A contact sheet (see `DEVELOPMENT.md`): three angles, three bodies, `Idle` / `TPose` / an action clip, three wear levels, with the things it must coexist with. Looked at, not just rendered.
 4. `npx tsx scripts/dev/stray.ts <slot>/<id>` finds nothing far from the body.
 5. Tags, themes, covers and 3–6 channels with sensible defaults are in place; the README table is updated.
-6. For a batch: one or two presets in `src/presets.ts` (or the theme file's `*_PRESETS`) that show it off, filed in `PRESET_GROUPS`.
+6. A sentence and the walks of life in `src/parts/about.ts` (`npx vitest run -t "says of every part"` fails without the sentence), and a row in `CLASHES` if a sheet shows it cannot be worn with something.
+7. For a batch: one or two presets in `src/presets.ts` (or the theme file's `*_PRESETS`) that show it off, filed in `PRESET_GROUPS`.
 
 ## Pitfalls found the hard way
 

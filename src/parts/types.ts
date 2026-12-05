@@ -31,10 +31,51 @@ export const SLOT_LABELS: Record<SlotId, string> = {
   wear: 'Wear & tear',
 };
 
+/** What each slot is for, in a sentence. */
+export const SLOT_ABOUT: Record<SlotId, string> = {
+  hair: 'The haircut. Its colour is colors.hair.',
+  beard: 'Facial hair, in the hair colour.',
+  hat: 'Anything worn on the head: hats, helmets, headsets.',
+  glasses: 'Eyewear.',
+  top: 'The garment on the upper body. Empty is a bare chest.',
+  bottom: 'The garment on the legs.',
+  boots: 'Footwear. Empty is bare feet.',
+  gloves: 'Handwear.',
+  cape: 'A cloak or cape hanging from the shoulders.',
+  neck: 'Something round the neck: a scarf, a tie, jewellery, a collar.',
+  back: 'One thing carried on the back: a bag, a weapon, an instrument, a pack.',
+  belt: 'A belt over the clothes at the waist.',
+  harness: 'Straps or a vest over the chest, on top of the top.',
+  arms: 'Gear on the arms, over the sleeves.',
+  legs: 'Gear on the legs, over the trousers.',
+  mask: 'Something over the face.',
+  shoulders: 'Something on the shoulders, over the top.',
+  hip: 'One thing hanging at the hip, from the belt or a strap of its own.',
+  wear: 'The mending a hard life leaves: patches, stitches, tape.',
+};
+
 /** The kinds of world a part belongs in. A part with no theme goes anywhere. */
 export const THEMES = ['historic', 'modern', 'scifi', 'wasteland'] as const;
 export type Theme = (typeof THEMES)[number];
 export const THEME_LABELS: Record<Theme, string> = { historic: 'Historic & fantasy', modern: 'Present day', scifi: 'Sci-fi', wasteland: 'Wasteland' };
+
+/**
+ * Walks of life: who would wear a part. A part lists the ones it suits; with no list it suits anyone,
+ * and with an empty list nobody gets it by chance (underwear, costume pieces).
+ */
+export const WALKS = ['labourer', 'townsfolk', 'learned', 'gentry', 'guard', 'rogue', 'traveller', 'performer'] as const;
+export type Walk = (typeof WALKS)[number];
+export const WALK_LABELS: Record<Walk, string> = { labourer: 'Labourer', townsfolk: 'Townsfolk', learned: 'Learned', gentry: 'Gentry', guard: 'Guard', rogue: 'Rogue', traveller: 'Traveller', performer: 'Performer' };
+export const WALK_ABOUT: Record<Walk, string> = {
+  labourer: 'Works with the hands: farmer, miller, smith, carter, builder, mechanic, hauler, deck or field hand.',
+  townsfolk: 'Ordinary people at home, in the shop and in the street: shopkeeper, innkeeper, clerk, driver, student.',
+  learned: 'Lives by knowledge: healer, medic, nurse, scholar, scribe, scientist, priest, wizard.',
+  gentry: 'The well-off and those who rule: noble, rich merchant, official, executive.',
+  guard: 'Carries arms for a living: watchman, soldier, knight, police, security, trooper.',
+  rogue: 'Outside the law or the walls: outlaw, raider, smuggler, street tough, scavenger.',
+  traveller: 'On the road: carter, courier, pilgrim, hunter, ranger, pilot, adventurer.',
+  performer: 'Dresses to be looked at: minstrel, jester, dancer, athlete, reveller, anyone in costume.',
+};
 
 /** How a colour channel is shaded. */
 export type MatKind = 'cloth' | 'denim' | 'knit' | 'felt' | 'straw' | 'leather' | 'rubber' | 'metal' | 'mail' | 'skin' | 'hair' | 'fur' | 'glass' | 'plastic' | 'eye' | 'glow';
@@ -68,6 +109,10 @@ export interface PartDef {
   tags?: string[];
   /** The worlds it belongs in (see THEMES); leave out for a part that goes anywhere. */
   themes?: Theme[];
+  /** One plain sentence: what it looks like and who would wear it. Read by people and by language models choosing parts. */
+  about?: string;
+  /** Who would wear it (see WALKS). Leave out for anyone; an empty list keeps it out of random characters. */
+  walks?: Walk[];
 }
 
 export type Side = 'L' | 'R';

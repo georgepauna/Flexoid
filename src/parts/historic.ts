@@ -1433,6 +1433,7 @@ registerPart({
   id: 'plague',
   slot: 'mask',
   label: 'Beaked mask',
+  tags: ['rigid', 'eyes'],
   channels: {
     main: { label: 'Leather', color: '#3b2f27', kind: 'leather' },
     lens: { label: 'Lenses', color: '#9fc4b4', kind: 'glass', opacity: 0.8 },
@@ -1529,6 +1530,7 @@ registerPart({
   id: 'veil',
   slot: 'mask',
   label: 'Face veil',
+  tags: ['drape'],
   channels: {
     main: { label: 'Cloth', color: '#7a2f2a', kind: 'cloth' },
     trim: { label: 'Border & ties', color: '#c9a94e', kind: 'cloth' },

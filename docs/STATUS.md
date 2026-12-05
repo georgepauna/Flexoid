@@ -9,11 +9,12 @@ A map of what exists, what is known to be weak, and what has not been built. Wri
 - **Wear**: four levels on every part; tearing on tops, bottoms and capes.
 - **Colour**: every channel recolourable; `recolor(config, seed)` gives a coherent colourway; skin, hair, eye and mouth palette.
 - **Presets**: 42, filed under four worlds (`PRESET_GROUPS`). `randomConfig(seed, { theme })`.
+- **The catalogue as data**: every part says what it is and who would wear it (`about`, `walks`); `describeCatalogue(theme)` and `catalogueText(theme)` hand the whole catalogue to a tool or a language model, `configSchema(theme)` is a strict-format JSON Schema for its answer, and `validateConfig(config, theme)` repairs a config and lists what it changed, including parts that cannot be worn together (`CLASHES`).
 - **Animation**: 117 baked clips in nine groups (plus the T-pose), cape motion baked in.
 - **Look**: inked textures per material at four wear levels, painted shading and contact shadows in vertex colours, `InkRenderer` outlines.
 - **Export**: GLB/glTF with skeleton, skins, materials, textures and chosen clips; works in Node.
 - **Workshop**: the customizer in `demo/`.
-- **Tests**: 66, all passing at the last full run.
+- **Tests**: 73, all passing at the last full run.
 
 ## Known weak spots
 
@@ -38,11 +39,12 @@ None of these break a build; they are things a close look will find.
 
 ### Parts
 
-- **Head**: beards poke through masks and the veil; long hair hangs below the bubble helmet; hard-hat cracks are faint; fur-cloak collar tufts look sparse.
+- **Head**: beards poke through cloth masks and the veil, and a goatee's tip through the veil (the combinations that show are in `CLASHES`, so `validateConfig` takes the beard off; `new Flexoid` and `randomConfig(seed, { theme })` still allow them); long hair hangs below the bubble helmet; hard-hat cracks are faint; fur-cloak collar tufts look sparse.
 - **Sci-fi**: the exo rig's rails are thin; hoses and the tech collar clip high collars; the wrist computer and shield generator overlap the cyber jacket's forearm display; EVA and exo tops are heavy (12–20k triangles).
 - **Historic**: the amulet cord sinks on very muscular chests; vambrace inner straps show over thick sleeves; mantle caps read as separate pads; the axe head is plain from behind; the kilt drops its pouch under skirted tops; stockings stop at the ankle on bare feet; the sash over the peasant shirt shows its cord end.
 - **Present day**: the watch hides under thick cuffs; the lab coat's inner front panel is flat grey from the side; the Survivor preset is about 120k triangles.
 - **Coverage**: no present-day or sci-fi capes; no historic gloves beyond the core set; four mends in the `wear` slot serve every world.
+- **Worlds**: a theme only holds what was filed under it. Everyday things a historic smith, a sci-fi medic or a wasteland cook would want (work gloves, keys, a lanyard, latex gloves) are present-day parts only, and twelve of the presets borrow a part or two from another world than the one they are filed under.
 - Not every part has been checked on every body in every clip. The tests prove meshes are valid, not that they look right.
 
 ## Not built
@@ -65,5 +67,6 @@ Ideas that came up and were left, roughly by how much they would add:
 - Part ids are stable: saved configs and presets name them.
 - Parts talk through tags, layer through gap helpers, and never check each other's ids.
 - A config always builds the same character: no `Math.random` in a build.
+- Every part carries a sentence and its walks of life in `src/parts/about.ts`; what cannot be worn together is a rule between tags in `src/parts/clash.ts`, found by looking at a sheet.
 - Every design is an original generic archetype in the comic style; nothing recreates an existing character, costume, logo or brand.
 - The README's parts table and counts follow the code.

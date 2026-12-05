@@ -1,0 +1,370 @@
+import { BODY_PARAMS, BodyParams } from './core/params';
+import { DEFAULT_FACE, FACE_OPTIONS, FaceOptions } from './body/body';
+import { CONDITION_ABOUT, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, HAIR_TONE_NAMES, HAIR_TONES, Palette, PartSelection, SKIN_TONE_NAMES, SKIN_TONES } from './config';
+import { CLASHES, findClashes } from './parts/clash';
+import { getPart, listParts, MatKind, PartDef, SLOT_ABOUT, SLOT_LABELS, SlotId, SLOTS, Theme, THEME_LABELS, THEMES, Walk, WALK_ABOUT, WALK_LABELS, WALKS } from './parts/types';
+import { PRESET_GROUPS } from './presets';
+import './parts/all';
+
+// ---- the catalogue as plain data ---------------------------------------------------
+
+export interface CataloguePart {
+  id: string;
+  label: string;
+  /** What it looks like and who would wear it. */
+  about: string;
+  themes: Theme[];
+  /** The walks of life it suits; empty: nobody wears it by chance. */
+  walks: Walk[];
+  tags: string[];
+  /** The colours that can be set, with their defaults ("@skin", "@hair": follows the character). */
+  channels: Record<string, { label: string; color: string; kind: MatKind }>;
+}
+
+export interface ClashSide {
+  slot: SlotId;
+  /** The tag that marks the parts concerned; without one, every part of the slot. */
+  tag?: string;
+  ids: string[];
+}
+
+export interface Catalogue {
+  /** The world this catalogue is narrowed to, or null for everything. */
+  theme: Theme | null;
+  /** How to write a config, in a few sentences. */
+  how: string[];
+  themes: { id: Theme; label: string }[];
+  walks: { id: Walk; label: string; about: string }[];
+  slots: { id: SlotId; label: string; about: string; parts: CataloguePart[] }[];
+  body: { key: keyof BodyParams; label: string; group: string; min: number; max: number; default: number; about: string }[];
+  face: { key: keyof FaceOptions; options: string[]; default: string; about: string }[];
+  /** The colours of the person. `tones` are the ready-made ones, named; any hex colour is allowed. */
+  colors: { key: keyof Palette; default: string; about: string; tones?: { name: string; color: string }[] }[];
+  conditions: { id: string; about: string }[];
+  /** Parts that cannot be worn together: any id of `a` with any id of `b`; `drops` names the slot that gives way. */
+  clashes: { a: ClashSide; b: ClashSide; drops: SlotId; why: string }[];
+  /** Ready-made characters, as worked examples: `PRESETS[name]` is the config. */
+  presets: { name: string; theme: Theme }[];
+}
+
+const FACE_ABOUT: Record<keyof FaceOptions, string> = {
+  mouth: 'The set of the mouth.',
+  brows: 'The shape of the eyebrows.',
+  eyes: 'The shape of the eyes.',
+  stubble: 'Beard shadow painted on the jaw.',
+  lines: 'How much ink is drawn into the face: none for a young, smooth face, heavy for an old or hard one.',
+};
+
+const tones = (colors: string[], names: string[]) => colors.map((color, i) => ({ name: names[i], color }));
+const toneList = (colors: string[], names: string[]) => colors.map((c, i) => `${names[i]} ${c}`).join(', ');
+const COLOR_ABOUT: Record<keyof Palette, string> = {
+  skin: `Skin tone, from ${toneList(SKIN_TONES.slice(0, 8), SKIN_TONE_NAMES)}; for other folk ${toneList(SKIN_TONES.slice(8), SKIN_TONE_NAMES.slice(8))}. People in one place differ: use the whole range, not the middle of it.`,
+  hair: `Hair colour, also used by beards and brows: ${toneList(HAIR_TONES.slice(0, 9), HAIR_TONE_NAMES)}; or ${toneList(HAIR_TONES.slice(9), HAIR_TONE_NAMES.slice(9))}. Vary it from person to person; old people go grey or white.`,
+  eyes: 'Iris colour.',
+  brows: 'Eyebrow colour; leave out to follow the hair.',
+  mouth: 'Lip colour.',
+};
+
+const describePart = (p: PartDef): CataloguePart => ({
+  id: p.id,
+  label: p.label,
+  about: p.about ?? p.label + '.',
+  themes: p.themes ? [...p.themes] : [...THEMES],
+  walks: p.walks ? [...p.walks] : [...WALKS],
+  tags: [...(p.tags ?? [])],
+  channels: Object.fromEntries(Object.entries(p.channels).map(([k, c]) => [k, { label: c.label, color: c.color, kind: c.kind ?? 'cloth' }])),
+});
+
+const clashSide = ([slot, tag]: [SlotId, string?], theme?: Theme | null): ClashSide => ({
+  slot,
+  ...(tag ? { tag } : {}),
+  ids: listParts(slot, theme).filter((p) => !tag || p.tags?.includes(tag)).map((p) => p.id),
+});
+
+/**
+ * Everything a character can be made of, as plain JSON: the slots and their parts (with a sentence each on
+ * what the part looks like and who would wear it), the body sliders, face options, palette and wear levels.
+ * Pass a theme for one kind of world. Made to be handed to a language model, or to any tool that picks parts
+ * without seeing them.
+ */
+export function describeCatalogue(theme?: Theme | null): Catalogue {
+  return {
+    theme: theme ?? null,
+    how: [
+      'A character is a FlexoidConfig: { body, colors, face, parts, condition }. Every section and every key in it is optional.',
+      'parts maps a slot to a part id, or to { id, colors: { channel: "#rrggbb" } } to recolour it. null or "none" leaves the slot empty. Ids are unique within a slot only.',
+      'body holds sliders; one left out keeps its default. The default body is tall, broad and heroic: ordinary people want narrower shoulders, thinner arms and smaller hands.',
+      'Colours are six-digit hex strings. A channel left out, or given as "", keeps the default listed here.',
+      'condition is how used the whole outfit is.',
+      'validateConfig(config, theme) repairs a config and lists what it changed; configSchema(theme) is a JSON Schema for answers.',
+    ],
+    themes: THEMES.map((id) => ({ id, label: THEME_LABELS[id] })),
+    walks: WALKS.map((id) => ({ id, label: WALK_LABELS[id], about: WALK_ABOUT[id] })),
+    slots: SLOTS.map((id) => ({ id, label: SLOT_LABELS[id], about: SLOT_ABOUT[id], parts: listParts(id, theme).map(describePart) })),
+    body: BODY_PARAMS.map((p) => ({ key: p.key, label: p.label, group: p.group, min: p.min, max: p.max, default: p.def, about: p.about })),
+    face: (Object.keys(FACE_OPTIONS) as (keyof FaceOptions)[]).map((key) => ({ key, options: [...FACE_OPTIONS[key]], default: DEFAULT_FACE[key], about: FACE_ABOUT[key] })),
+    colors: [
+      { key: 'skin', default: DEFAULT_PALETTE.skin, about: COLOR_ABOUT.skin, tones: tones(SKIN_TONES, SKIN_TONE_NAMES) },
+      { key: 'hair', default: DEFAULT_PALETTE.hair, about: COLOR_ABOUT.hair, tones: tones(HAIR_TONES, HAIR_TONE_NAMES) },
+      { key: 'eyes', default: DEFAULT_PALETTE.eyes, about: COLOR_ABOUT.eyes },
+      { key: 'brows', default: DEFAULT_PALETTE.hair, about: COLOR_ABOUT.brows },
+      { key: 'mouth', default: DEFAULT_PALETTE.mouth, about: COLOR_ABOUT.mouth },
+    ],
+    conditions: CONDITIONS.map((id) => ({ id, about: CONDITION_ABOUT[id] })),
+    clashes: CLASHES.map((c) => ({ a: clashSide(c.a, theme), b: clashSide(c.b, theme), drops: c[c.drop][0], why: c.why })).filter((c) => c.a.ids.length && c.b.ids.length),
+    presets: PRESET_GROUPS.filter((g) => !theme || g.theme === theme).flatMap((g) => g.names.map((name) => ({ name, theme: g.theme }))),
+  };
+}
+
+/**
+ * The same catalogue as a block of plain text, for a prompt: about a quarter of the JSON's size. One line per
+ * part ("id: what it is. [who wears it] {colour channels}"), then the sliders, the face, the palette, wear
+ * and what cannot be worn together.
+ */
+export function catalogueText(theme?: Theme | null): string {
+  const cat = describeCatalogue(theme);
+  const out: string[] = [];
+  out.push(`# Flexoid wardrobe${theme ? ': ' + THEME_LABELS[theme] : ''}`, '', ...cat.how, '');
+  out.push('## Walks of life', 'In [brackets] after a part: who would wear it. No brackets: anyone.', ...cat.walks.map((w) => `- ${w.id}: ${w.about}`), '');
+  out.push('## Parts', 'One per slot. In {braces}: the colours that can be set.');
+  for (const slot of cat.slots) {
+    if (!slot.parts.length) continue;
+    out.push('', `### ${slot.id} (${slot.label}): ${slot.about}`);
+    for (const p of slot.parts) {
+      const who = p.walks.length === WALKS.length ? '' : ` [${p.walks.join(', ') || 'nobody by chance'}]`;
+      out.push(`- ${p.id}: ${p.about}${who} {${Object.keys(p.channels).join(', ')}}`);
+    }
+  }
+  out.push('', '## Body sliders', 'key: lowest to highest (default). What it does.', ...cat.body.map((b) => `- ${b.key}: ${b.min} to ${b.max} (${b.default}). ${b.about}`));
+  out.push('', '## Face', ...cat.face.map((f) => `- ${f.key}: ${f.options.join(', ')} (default ${f.default}). ${f.about}`));
+  out.push('', '## Colours of the person', ...cat.colors.map((c) => `- ${c.key} (default ${c.default}): ${c.about}`));
+  out.push('', '## Condition', ...cat.conditions.map((c) => `- ${c.id}: ${c.about}`));
+  if (cat.clashes.length) {
+    const ids = (x: ClashSide) => `${x.slot} ${x.tag ? x.ids.join(', ') : '(any)'}`;
+    out.push('', '## Not together', ...cat.clashes.map((c) => `- ${ids(c.a)} with ${ids(c.b)}: ${c.why}. The ${c.drops} comes off.`));
+  }
+  return out.join('\n') + '\n';
+}
+
+// ---- a JSON Schema for configs -----------------------------------------------------
+
+export interface SchemaOptions {
+  /**
+   * Which colours an answer sets on a part: 'none' (ids only, the shortest answers), 'main' (the main colour
+   * of each piece, the default) or 'all' (every channel any part of the slot has: complete, and long).
+   */
+  colors?: 'none' | 'main' | 'all';
+  /** The body sliders an answer sets; the rest keep their defaults. Default: all of them. */
+  sliders?: (keyof BodyParams)[];
+}
+
+type Schema = Record<string, unknown>;
+/** Every key required, nothing else allowed: what a strict response format wants of an object. */
+const obj = (properties: Record<string, Schema>, description?: string): Schema => ({
+  type: 'object',
+  ...(description ? { description } : {}),
+  properties,
+  required: Object.keys(properties),
+  additionalProperties: false,
+});
+const hex = (what: string): Schema => ({ type: 'string', description: `${what} "#rrggbb", or "" for the default.` });
+
+/**
+ * A JSON Schema for a FlexoidConfig limited to one theme's parts (or to the whole catalogue), made to be
+ * used as a strict response format: it has no optional keys, no unions and no numeric bounds, which is what
+ * such formats cap or refuse. Every key is therefore required; "none" is the part id for an empty slot and
+ * "" the colour for "keep the default". Slider ranges are in the descriptions.
+ * Pass whatever comes back through `validateConfig`, which clamps, clears the "none" and "" and reports.
+ */
+export function configSchema(theme?: Theme | null, opts: SchemaOptions = {}): Schema {
+  const colors = opts.colors ?? 'main';
+  const sliders = BODY_PARAMS.filter((p) => !opts.sliders || opts.sliders.includes(p.key));
+  const slot = (id: SlotId): Schema => {
+    const parts = listParts(id, theme);
+    // everyone wears something on the legs: the one slot that cannot be empty
+    const pick: Schema = { type: 'string', enum: [...parts.map((p) => p.id), ...(id === 'bottom' ? [] : ['none'])] };
+    const about = `${SLOT_LABELS[id]}. ${SLOT_ABOUT[id]}`;
+    if (colors === 'none') return { ...pick, description: about };
+    const channels = colors === 'main' ? ['main'] : [...new Set(parts.flatMap((p) => Object.keys(p.channels)))];
+    const what = (ch: string) => (colors === 'main' ? 'The main colour of the piece.' : `The ${ch} colour, where the chosen part has one.`);
+    return obj({ id: pick, colors: obj(Object.fromEntries(channels.map((ch) => [ch, hex(what(ch))]))) }, about);
+  };
+  return obj(
+    {
+      body: obj(Object.fromEntries(sliders.map((p) => [p.key, { type: 'number', description: `${p.about} ${p.min} to ${p.max}, default ${p.def}.` }])), 'Body sliders.'),
+      colors: obj(Object.fromEntries((['skin', 'hair', 'eyes', 'mouth'] as const).map((k) => [k, hex(COLOR_ABOUT[k])])), 'The colours of the person.'),
+      face: obj(Object.fromEntries((Object.keys(FACE_OPTIONS) as (keyof FaceOptions)[]).map((k) => [k, { type: 'string', enum: [...FACE_OPTIONS[k]], description: `${FACE_ABOUT[k]} Default ${DEFAULT_FACE[k]}.` }]))),
+      // a slot the theme has nothing for is left out
+      parts: obj(Object.fromEntries(SLOTS.filter((s) => listParts(s, theme).length).map((s) => [s, slot(s)])), 'What is worn, one part per slot; "none" leaves a slot empty.'),
+      condition: { type: 'string', enum: [...CONDITIONS], description: 'How used the whole outfit is. ' + CONDITIONS.map((c) => `${c}: ${CONDITION_ABOUT[c]}`).join(' ') },
+    },
+    `A Flexoid character${theme ? ` for a ${THEME_LABELS[theme].toLowerCase()} world` : ''}.`,
+  );
+}
+
+// ---- repairing a config ------------------------------------------------------------
+
+export interface ConfigChange {
+  /** Where in the config, e.g. "parts.hat" or "body.height". */
+  path: string;
+  problem: string;
+  was: unknown;
+  /** What is there now; undefined when the entry was taken out. */
+  now: unknown;
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+/** null, undefined and "" all mean "the default". */
+const unset = (v: unknown) => v == null || (typeof v === 'string' && !v.trim());
+/** "#abc", "ABCDEF", "#AbCdEf" → "#aabbcc" form, or null. */
+function hexOf(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(v.trim());
+  if (!m) return null;
+  const h = m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1];
+  return '#' + h.toLowerCase();
+}
+
+/**
+ * Make any object into a config that builds what it says. Returns the corrected config and a list of what
+ * was changed: unknown keys, slots and part ids (an id that only differs in spelling, or that is the part's
+ * label, is repaired), parts from outside the theme, sliders out of range, colours that are not colours,
+ * and parts that cannot be worn together. A config that needs no change comes back equal, with no changes.
+ */
+export function validateConfig(input: unknown, theme?: Theme | null): { config: FlexoidConfig; changes: ConfigChange[] } {
+  const changes: ConfigChange[] = [];
+  const note = (path: string, problem: string, was: unknown, now?: unknown) => changes.push({ path, problem, was, now });
+  const config: FlexoidConfig = {};
+  if (!isObj(input)) {
+    note('', 'not a config object', input, {});
+    return { config: { parts: { bottom: 'briefs' } }, changes };
+  }
+  for (const k of Object.keys(input)) if (!['body', 'colors', 'face', 'parts', 'condition', 'detail'].includes(k)) note(k, 'unknown key', input[k]);
+  /** Go through one section; null and undefined mean "the default" and pass silently. */
+  const section = (name: string, each: (k: string, v: unknown, path: string) => void): void => {
+    const v = input[name];
+    if (v == null) return;
+    if (!isObj(v)) return void note(name, 'not an object', v);
+    for (const [k, x] of Object.entries(v)) if (!unset(x)) each(k, x, `${name}.${k}`);
+  };
+
+  const body: Partial<BodyParams> = {};
+  section('body', (k, v, path) => {
+    const spec = BODY_PARAMS.find((p) => p.key === k);
+    if (!spec) return void note(path, 'unknown slider', v);
+    if (typeof v !== 'number' || !isFinite(v)) return void note(path, 'not a number', v);
+    const c = Math.min(spec.max, Math.max(spec.min, v));
+    if (c !== v) note(path, `out of range ${spec.min} to ${spec.max}`, v, c);
+    body[spec.key] = c;
+  });
+  if (input.body != null && isObj(input.body)) config.body = body;
+
+  const colors: Partial<Palette> = {};
+  section('colors', (k, v, path) => {
+    if (!(k in COLOR_ABOUT)) return void note(path, 'unknown colour', v);
+    const h = hexOf(v);
+    if (!h) return void note(path, 'not a hex colour', v);
+    if (h !== v) note(path, 'colour rewritten as #rrggbb', v, h);
+    colors[k as keyof Palette] = h;
+  });
+  if (input.colors != null && isObj(input.colors)) config.colors = colors;
+
+  const face: Partial<FaceOptions> = {};
+  section('face', (k, v, path) => {
+    const options = FACE_OPTIONS[k as keyof FaceOptions] as string[] | undefined;
+    if (!options) return void note(path, 'unknown face option', v);
+    if (!options.includes(v as string)) return void note(path, `not one of ${options.join(', ')}`, v);
+    (face as Record<string, unknown>)[k] = v;
+  });
+  if (input.face != null && isObj(input.face)) config.face = face;
+
+  if (!unset(input.condition)) {
+    if (CONDITIONS.includes(input.condition as never)) config.condition = input.condition as FlexoidConfig['condition'];
+    else note('condition', `not one of ${CONDITIONS.join(', ')}`, input.condition);
+  }
+  if (input.detail != null) {
+    if (typeof input.detail !== 'number' || !isFinite(input.detail)) note('detail', 'not a number', input.detail);
+    else {
+      config.detail = Math.min(2, Math.max(0.4, input.detail));
+      if (config.detail !== input.detail) note('detail', 'out of range 0.4 to 2', input.detail, config.detail);
+    }
+  }
+
+  const parts: NonNullable<FlexoidConfig['parts']> = {};
+  const worn: Partial<Record<SlotId, PartDef>> = {};
+  const given = input.parts;
+  if (given != null && !isObj(given)) note('parts', 'not an object', given);
+  for (const [k, v] of Object.entries(isObj(given) ? given : {})) {
+    const path = `parts.${k}`;
+    if (!SLOTS.includes(k as SlotId)) {
+      note(path, 'unknown slot', v);
+      continue;
+    }
+    const slot = k as SlotId;
+    if (v == null) {
+      parts[slot] = null;
+      continue;
+    }
+    const want = typeof v === 'string' ? v : isObj(v) ? v.id : undefined;
+    if (typeof want !== 'string') {
+      note(path, 'not a part id or { id }', v, null);
+      parts[slot] = null;
+      continue;
+    }
+    if (unset(want) || plain(want) === 'none') {
+      parts[slot] = null;
+      continue;
+    }
+    // the id as given, or one that only differs in spelling, or the part's label
+    const all = listParts(slot);
+    const def = getPart(slot, want) ?? all.find((p) => plain(p.id) === plain(want)) ?? all.find((p) => plain(p.label) === plain(want));
+    if (!def) {
+      note(path, 'no such part', want, null);
+      parts[slot] = null;
+      continue;
+    }
+    if (def.id !== want) note(path, 'id repaired', want, def.id);
+    if (theme && def.themes && !def.themes.includes(theme)) {
+      note(path, `not a ${THEME_LABELS[theme].toLowerCase()} part`, def.id, null);
+      parts[slot] = null;
+      continue;
+    }
+    const sel: PartSelection = { id: def.id };
+    if (isObj(v)) {
+      for (const key of Object.keys(v)) if (!['id', 'colors', 'condition'].includes(key)) note(`${path}.${key}`, 'unknown key', v[key]);
+      if (v.colors != null && !isObj(v.colors)) note(`${path}.colors`, 'not an object', v.colors);
+      for (const [ch, col] of Object.entries(isObj(v.colors) ? v.colors : {})) {
+        if (unset(col)) continue;
+        if (!def.channels[ch]) {
+          note(`${path}.colors.${ch}`, `no such colour on ${def.id}: it has ${Object.keys(def.channels).join(', ')}`, col);
+          continue;
+        }
+        const h = hexOf(col);
+        if (!h) {
+          note(`${path}.colors.${ch}`, 'not a hex colour', col);
+          continue;
+        }
+        if (h !== col) note(`${path}.colors.${ch}`, 'colour rewritten as #rrggbb', col, h);
+        (sel.colors ??= {})[ch] = h;
+      }
+      if (!unset(v.condition)) {
+        if (CONDITIONS.includes(v.condition as never)) sel.condition = v.condition as PartSelection['condition'];
+        else note(`${path}.condition`, `not one of ${CONDITIONS.join(', ')}`, v.condition);
+      }
+    }
+    parts[slot] = sel.colors || sel.condition ? sel : def.id;
+    worn[slot] = def;
+  }
+  for (const { clash, drop, keep } of findClashes(worn)) {
+    note(`parts.${drop}`, `cannot be worn with ${keep} ${worn[keep]!.id}: ${clash.why}`, worn[drop]!.id, null);
+    parts[drop] = null;
+    delete worn[drop];
+  }
+  if (!worn.bottom) {
+    note('parts.bottom', 'nothing worn below the waist', (isObj(given) ? given.bottom : undefined) ?? null, 'briefs');
+    parts.bottom = 'briefs';
+  }
+  config.parts = parts;
+  return { config, changes };
+}

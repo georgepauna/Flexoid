@@ -496,6 +496,7 @@ registerPart({
   id: 'knight',
   slot: 'hat',
   label: 'Knight helm',
+  tags: ['closed'],
   channels: { main: { label: 'Steel', color: '#9aa1aa', kind: 'metal' }, trim: { label: 'Brass trim', color: '#a8873f', kind: 'metal' }, plume: { label: 'Plume', color: '#8e1f28', kind: 'fur' } },
   hat: { hair: 'hide', hidesEars: true },
   build(c) {

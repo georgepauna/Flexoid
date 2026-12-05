@@ -157,6 +157,7 @@ registerPart({
   id: 'goatee',
   slot: 'beard',
   label: 'Goatee',
+  tags: ['jaw'],
   channels: BEARD,
   build(c) {
     const hs = c.d.hs;
@@ -174,6 +175,7 @@ registerPart({
   id: 'full',
   slot: 'beard',
   label: 'Full beard',
+  tags: ['jaw', 'wide'],
   channels: BEARD,
   build(c) {
     moustache(c, 1.1, 1.2, 22);
@@ -188,6 +190,7 @@ registerPart({
   id: 'long',
   slot: 'beard',
   label: 'Long beard',
+  tags: ['jaw', 'wide', 'long'],
   channels: BEARD,
   build(c) {
     const d = c.d;
@@ -252,6 +255,7 @@ registerPart({
   id: 'chops',
   slot: 'beard',
   label: 'Mutton chops',
+  tags: ['jaw', 'wide'],
   channels: BEARD,
   build(c) {
     const hs = c.d.hs;

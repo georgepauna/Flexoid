@@ -5,6 +5,12 @@ import { SlotId } from './parts/types';
 /** How used a piece is: fresh from the shop, lived in, frayed and stained, or falling apart. */
 export const CONDITIONS = ['pristine', 'worn', 'ragged', 'torn'] as const;
 export type Condition = (typeof CONDITIONS)[number];
+export const CONDITION_ABOUT: Record<Condition, string> = {
+  pristine: 'Fresh colours, clean cloth, whole hems.',
+  worn: 'Faded and scuffed, with the first stains.',
+  ragged: 'Dirty, frayed at the hems, trims coming off, a hole or two.',
+  torn: 'Falling apart: a sleeve gone, knees and elbows through, rust and mud.',
+};
 
 export interface PartSelection {
   id: string;
@@ -39,3 +45,6 @@ export const DEFAULT_PALETTE: Palette = { skin: '#e8b592', hair: '#4a3222', eyes
 
 export const SKIN_TONES = ['#f6d7c0', '#eec1a0', '#e8b592', '#d39c75', '#b97d56', '#96603f', '#70442b', '#4c2d1c', '#8fbf6a', '#7fa8d9', '#c9a3e0', '#b9bec7'];
 export const HAIR_TONES = ['#16110e', '#3a2618', '#4a3222', '#7a4a26', '#b0733a', '#d9a760', '#f0d79a', '#f3efe6', '#9a9a9a', '#b83a2a', '#e06a9c', '#4a78d0', '#3fae7a', '#7d4fc0'];
+/** What the tones are called, in the same order: the first eight skins are human, the first nine hair colours natural. */
+export const SKIN_TONE_NAMES = ['pale', 'fair', 'light', 'tan', 'light brown', 'brown', 'dark brown', 'very dark', 'green', 'blue', 'violet', 'grey'];
+export const HAIR_TONE_NAMES = ['black', 'dark brown', 'brown', 'chestnut', 'ginger', 'dark blond', 'blond', 'white', 'grey', 'dyed red', 'dyed pink', 'dyed blue', 'dyed green', 'dyed purple'];

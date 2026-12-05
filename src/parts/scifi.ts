@@ -1138,6 +1138,7 @@ registerPart({
   id: 'spacehelmet',
   slot: 'hat',
   label: 'Bubble helmet',
+  tags: ['closed', 'sealed'],
   channels: {
     glass: { label: 'Dome', color: '#bfe6f2', kind: 'glass', opacity: 0.3 },
     main: { label: 'Housings', color: '#e6e3da', kind: 'plastic' },
@@ -1217,6 +1218,7 @@ registerPart({
   id: 'cyberhelm',
   slot: 'hat',
   label: 'Trooper helmet',
+  tags: ['closed', 'sealed'],
   channels: {
     main: { label: 'Shell', color: '#4a515c', kind: 'metal' },
     trim: { label: 'Faceplate & crest', color: '#1e2126', kind: 'metal' },
@@ -1365,6 +1367,7 @@ registerPart({
   id: 'rebreather',
   slot: 'mask',
   label: 'Rebreather',
+  tags: ['rigid'],
   channels: {
     main: { label: 'Mask', color: '#2b2e33', kind: 'rubber' },
     metal: { label: 'Canister & ports', color: '#8e969f', kind: 'metal' },
@@ -1419,6 +1422,7 @@ registerPart({
   id: 'facevisor',
   slot: 'mask',
   label: 'Face shield',
+  tags: ['rigid'],
   channels: {
     lens: { label: 'Shield', color: '#9fe0ea', kind: 'glass', opacity: 0.3 },
     main: { label: 'Brow band', color: '#2b2e35', kind: 'plastic' },
@@ -1458,6 +1462,7 @@ registerPart({
   id: 'cybermask',
   slot: 'mask',
   label: 'Plated half-mask',
+  tags: ['rigid'],
   channels: {
     main: { label: 'Plates', color: '#4a515c', kind: 'metal' },
     trim: { label: 'Keel & filters', color: '#1e2126', kind: 'metal' },

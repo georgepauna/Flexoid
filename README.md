@@ -172,6 +172,28 @@ interface FlexoidConfig {
 
 `BODY_PARAMS` lists every slider with its range; `listParts(slot)` lists the catalogue with each part's channels and themes, and `listParts(slot, 'scifi')` only the parts that belong in one kind of world (`THEMES`, `THEME_LABELS`).
 
+### Choosing parts without seeing them
+
+A game that lets a script or a language model dress its people needs the catalogue as data, an answer format, and a check on what comes back.
+
+```ts
+import { describeCatalogue, catalogueText, configSchema, validateConfig, Flexoid } from 'flexoid';
+
+const catalogue = describeCatalogue('historic');   // plain JSON: slots, parts, sliders, face, palette, wear, clashes, presets
+const prompt = catalogueText('historic');          // the same as text for a prompt, about a third of the size
+const schema = configSchema('historic');           // a JSON Schema for the answer
+
+const { config, changes } = validateConfig(answer, 'historic');
+const person = new Flexoid(config);
+```
+
+- **`describeCatalogue(theme?)`** returns every slot with its parts (for one world, or all of them): id, label, themes, tags, colour channels with their defaults, the walks of life a part suits (`labourer`, `townsfolk`, `learned`, `gentry`, `guard`, `rogue`, `traveller`, `performer`; `WALKS`) and one sentence saying what it looks like and who would wear it. With them come the body sliders (range, default and what each does), the face options, the palette with its skin and hair tones, the four conditions, the parts that cannot be worn together, and the names of the presets as worked examples.
+- **`catalogueText(theme?)`** is that catalogue as a block of text, one line per part: 14–23 KB for one world against 37–68 KB of JSON.
+- **`configSchema(theme?, { colors, sliders })`** is a JSON Schema for a `FlexoidConfig` limited to that world's parts, built to be accepted as a strict response format: no optional keys, no unions, no numeric bounds. Every key is therefore required, `"none"` is the id for an empty slot and `""` the colour for "keep the default"; slider ranges are in the descriptions. `colors: 'none'` asks for part ids only, `'main'` (the default) for the main colour of each piece, `'all'` for every channel; `sliders` limits which body sliders are asked for.
+- **`validateConfig(config, theme?)`** takes anything and returns a config that builds what it says, with the list of what was changed (`{ path, problem, was, now }`): unknown keys, slots and part ids (an id that only differs in spelling, or is the part's label, is repaired), parts from another world, sliders out of range, colours that are not colours, an empty `bottom`, and parts that cannot be worn together (`CLASHES`: a rigid mask under a closed helmet, glasses over a mask with eye pieces, a beard under a wrapped cloth mask, a shoulder guard on a shoulder that already carries a piece). A config that needs nothing comes back with no changes. `new Flexoid(config)` itself stays forgiving, as before: it silently skips what it does not know.
+
+`npx tsx scripts/dev/catalogue.ts historic text` (or `json`, or `schema`) prints them.
+
 ### Wear: pristine to torn
 
 Every piece comes in four conditions, set for the whole outfit (`condition`, `hero.setCondition('ragged')`) or for one piece (`{ id: 'jeans', condition: 'torn' }`, `hero.setCondition('torn', 'bottom')`):
@@ -263,7 +285,7 @@ src/core      tubes, mesh builder, skeleton, body parameters, rig
 src/body      body, sculpted head, face and eye textures
 src/parts     the part catalogue (one file per slot family, plus historic.ts, modern.ts, scifi.ts), wear and tear (tear.ts)
 src/anim      pose controls, leg and arm IK, the clips (clips.ts, story.ts, moves.ts, social.ts, combat.ts), cape solver
-src/          Flexoid class, materials, inked textures, ink renderer, export, presets, random
+src/          Flexoid class, materials, inked textures, ink renderer, export, presets, random, the catalogue as data (catalogue.ts)
 demo/         the Flexoid Workshop customizer
 scripts/      command-line export, contact sheets (shot.cjs), dev helpers (scripts/dev)
 tests/        catalogue, animation and export checks
