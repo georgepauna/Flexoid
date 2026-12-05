@@ -1,4 +1,5 @@
 import { FlexoidConfig } from './config';
+import { SCIFI_PRESETS } from './parts/scifi';
 
 /** Ready-made characters. Use them as-is or as starting points. */
 export const PRESETS: Record<string, FlexoidConfig> = {
@@ -332,6 +333,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
       legs: { id: 'shinguards', colors: { main: '#5a5650', cap: '#5a5650' } },
     },
   },
+  ...SCIFI_PRESETS,
 };
 
 export const PRESET_NAMES = Object.keys(PRESETS);
