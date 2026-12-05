@@ -1,6 +1,7 @@
 // Plain props to look at grips with: each is made the way a held thing should be (see src/hold.ts),
 // +Y along the handle and out past the thumb, +Z the way it faces, its origin where the hand takes it.
 import * as THREE from 'three';
+import type { ClipContacts, SeatInfo } from '../src';
 
 const mat = (color: string, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: metal ? 0.45 : 0.8, metalness: metal });
 const WOOD = mat('#8a5a34');
@@ -59,3 +60,33 @@ export const PROPS: Record<string, () => THREE.Group> = {
   },
   box: () => group(box(WOOD, 0.4, 0.3, 0.3, 0, 0.02, 0)),
 };
+
+/**
+ * Plain furniture built from a seated clip's contacts, in the character's space: a seat with its back, a wheel and a
+ * pedal, a mount's back with stirrups and reins, pads where the hands and feet are on the floor. What a game does with the same numbers.
+ */
+export function furniture(seat: SeatInfo, c: ClipContacts): THREE.Group {
+  const g = new THREE.Group();
+  const pad = (at: number[], m: THREE.Material = RED) => g.add(box(m, 0.07, 0.012, 0.07, at[0], at[1] - 0.006, at[2]));
+  if (seat.on === 'chair') {
+    const from = (c.back ? c.back[2] : c.seat[2] - 0.15) - 0.03;
+    const to = c.seat[2] + (c.depth ?? 0.35);
+    g.add(box(WOOD, 0.46, 0.05, to - from, c.seat[0], c.seat[1] - 0.025, (from + to) / 2));
+    for (const x of [-0.2, 0.2]) for (const z of [from + 0.03, to - 0.03]) g.add(rod(WOOD, 0.02, 0, c.seat[1] - 0.05, c.seat[0] + x, z));
+    if (c.back) g.add(box(WOOD, 0.46, c.back[1] + 0.12 - c.seat[1], 0.03, c.seat[0], (c.back[1] + 0.12 + c.seat[1]) / 2, c.back[2] - 0.015));
+  }
+  if (seat.on === 'saddle') {
+    // a barrel as wide as the knees leave room for, its top where the seat is
+    const r = (c.girth ?? 0.35) / 2;
+    g.add(bar(WOOD, r, c.seat[2] - 0.6, c.seat[2] + 0.7, c.seat[0], c.seat[1] - r));
+    g.add(bar(DARK, 0.006, c.hands.L[2], c.seat[2] + 0.7, 0, c.hands.L[1]));
+  }
+  if (seat.on === 'ground') for (const side of ['L', 'R'] as const) pad(c.hands[side]);
+  for (const side of ['L', 'R'] as const) pad(c.feet[side].ball, seat.on === 'saddle' ? STEEL : side === 'R' && c.wheel ? DARK : RED);
+  if (c.wheel) {
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(c.wheel.radius, 0.012, 8, 32), DARK);
+    rim.position.set(c.wheel.at[0], c.wheel.at[1], c.wheel.at[2]);
+    g.add(rim, bar(DARK, 0.015, c.wheel.at[2], c.wheel.at[2] + 0.3, c.wheel.at[0], c.wheel.at[1]));
+  }
+  return g;
+}

@@ -5,6 +5,7 @@ import { Rig } from '../core/rig';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { curve, Frame, GripAim, Pose, Solver } from './pose';
 import { ClipDef, ClipInfo, ClipMark, HandUse, MarkKind, stride } from './gait';
+import { SeatInfo, seatContacts } from './contact';
 import { STORY, swung } from './story';
 import { MOVES } from './moves';
 import { SOCIAL } from './social';
@@ -13,6 +14,7 @@ import { COMBAT } from './combat';
 import type { ClipGroup } from './gait';
 export type { ClipInfo, ClipGroup, ClipMark, HandUse, MarkKind } from './gait';
 export { marksPassed } from './gait';
+export type { ClipContacts, SeatInfo } from './contact';
 
 const sin = Math.sin;
 const cos = Math.cos;
@@ -474,6 +476,15 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
 };
 for (const [name, marks] of Object.entries(MARKS)) DEFS[name].marks = marks.flat().sort((a, b) => a.t - b.t);
 
+/** What the seated clips sit on. Where that is depends on the body: `bakeClip` works it out for each (`clip.userData.contacts`). */
+const SEATS: Partial<Record<ClipName, SeatInfo>> = {
+  Sit: { on: 'chair', thing: 'chair, bench, crate or low wall, with a back or without' },
+  Drive: { on: 'chair', thing: 'driving seat, with an upright wheel before the chest and a pedal under the right foot', wheel: true },
+  SitGround: { on: 'ground', thing: 'the floor, both hands on it behind the hips' },
+  Ride: { on: 'saddle', thing: 'saddle of a mount at a gallop, or of a machine sat astride: feet in stirrups, reins low in both hands' },
+};
+for (const [name, seat] of Object.entries(SEATS)) DEFS[name].seat = seat;
+
 /** The groups the clips are sorted into, in display order. */
 export const CLIP_GROUPS: ClipGroup[] = ['Basics', 'Move', 'Traverse', 'Talk', 'Feel', 'Act', 'Work', 'Fight', 'Ranged'];
 
@@ -817,5 +828,7 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1): AnimationCl
   // what CLIP_INFO says of it travels with the clip, and into an exported file as the animation's extras
   const { fn: _fn, ...info } = def;
   clip.userData = JSON.parse(JSON.stringify(info));
+  // and for a clip that sits, where this body's seat, feet and hands are
+  if (def.seat) clip.userData.contacts = seatContacts(def.seat, rig, frames);
   return clip;
 }

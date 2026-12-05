@@ -63,7 +63,7 @@ hero.update(deltaSeconds);
   Seventeen of them are the people who keep a place running (`EVERYDAY_PRESETS`, each with its world, walk of life and a line about it; `PRESET_GROUPS[i].everyday`): `Miller`, `Farmer`, `Smith`, `Innkeeper`, `Carter`; `Technician`, `Tender`, `Medic`, `Clerk`, `Hauler`; `Shopkeeper`, `Nurse`, `Driver`, `Schoolkid`, `Pensioner`; `Trader`, `Grower`.
 
   `randomConfig(seed)` makes more.
-- **Animations** – 117 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, tool work, melee from guard to knockdown and back up, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). Capes swing with the motion; fingers relax, point and make fists.
+- **Animations** – 117 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, tool work, melee from guard to knockdown and back up, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). Capes swing with the motion; fingers relax, point and make fists.
 - **A face that moves** – the mouth opens and the eyes shut at run time, by two shapes on the head (`mouthOpen`, `blink`): `f.expression.talking = true` and the character speaks and blinks, in the Workshop under **Talk** and in an exported file all the same (see [A face that moves](#a-face-that-moves)).
 - **Export** – `.glb` with meshes, skeleton, textures, tangents, the animation clips you pick (all of them by default) and, if you ask, the face shapes.
 
@@ -225,6 +225,41 @@ for (const mark of marksPassed(action.getClip(), before, action.time)) play(mark
 ```
 
 The Workshop shows each moment under its title as the clip goes through it. `marksPassed` gives the marks from the first time up to, not including, the second, and follows a loop round. Times are seconds into the clip, whatever speed it plays at. The clips without marks are the ones in which nothing lands, arrives or lets go (`Idle`, `Talk`, `Guard`, `Block` …) and the ones with no floor under them (`Swim`, `Tread`, `Fly`, `Fall`, `Hang`, `Crawl`).
+
+### Somewhere to sit
+
+`Sit`, `Drive`, `Ride` and `SitGround` put the body on something the game brings: a chair, a driving seat, a mount, the floor. `CLIP_INFO[name].seat` says what each was drawn for, and `f.contacts(name)` where this body touches it, in metres in the character's own space (x to its left, y up, z ahead, from the spot of floor it stands on):
+
+```ts
+CLIP_INFO.Drive.seat;            // { on: 'chair', thing: 'driving seat, with an upright wheel before the chest and a pedal under the right foot', wheel: true }
+
+const c = f.contacts('Sit')!;    // null for a clip that does not sit; these numbers are the default body's
+c.seat;                          // [0, 0.408, -0.06]       the top of the seat, under the middle of the hips
+c.depth;                         // 0.346                   the thighs lie on it this far forward of that
+c.back;                          // [0.005, 0.827, -0.192]  where a backrest meets the back
+c.feet.L.ball;                   // [0.269, 0, 0.458]       under the ball of the left foot
+c.hands.R;                       // [-0.164, 0.55, 0.29]    the right hand's grip point, on the thigh
+
+// the character onto a chair that stands in the world, both facing the same way: seat to seat
+f.object.position.copy(chairSeatTop).sub(new THREE.Vector3(...c.seat).applyQuaternion(f.object.quaternion));
+// or the furniture to the character
+wheel.position.copy(f.object.localToWorld(new THREE.Vector3(...f.contacts('Drive')!.wheel!.at)));
+```
+
+| Field | In | What it is |
+| --- | --- | --- |
+| `seat` | all four | The top of the seat under the middle of the hips: the chair's seat, the saddle, the floor (y = 0). |
+| `depth` | `Sit` `Drive` | How far forward of `seat` the thighs lie on it. A seat that deep ends at the back of the calves. |
+| `back` | `Sit` `Drive` | The hindmost point of the back: a backrest stands behind it. A bench or a crate without one does as well. |
+| `feet.L` `feet.R` | all four | Two points on each sole: `heel`, under the ankle, and `ball`, under the ball of the foot, which is where a pedal or a stirrup goes. In the chairs and on the floor the left foot stands flat (y = 0) and the right is out on its heel with the toes up, in `Drive` on a pedal; in `Ride` both hang in stirrups, clear of the ground. |
+| `hands.L` `hands.R` | all four | Each hand's grip point (where `LeftGrip` and `RightGrip` are): on the thighs, on the wheel's rim, on the reins. On the ground, the spot of the floor under the palm. |
+| `wheel` | `Drive` | `at`, the middle of the wheel, and the `radius` of its rim. It stands upright and faces the driver; the rim goes through both fists, to within a centimetre, all the way round the loop as they turn it a little each way. |
+| `bounce` | `Ride` | The saddle goes up and down by this much either side of `seat`, once a loop. |
+| `girth` | `Ride` | The room between the legs at the knees: how wide the mount's back may be there. |
+
+The numbers are this body's: a child's chair is 12 cm lower than the default adult's (0.29 m against 0.41 m), its wheel lower and nearer. They are taken at the start of the loop and from the bare body, so clothes add their thickness: a skirt lies on the seat, a cape hangs through a solid backrest. Furniture of a fixed height takes the character raised or lowered by the difference (the first line above does that); the feet then hang or sink by as much, which a few centimetres do not show. The wheel is a small one, 19 cm across on the default body, because the fists are close together: a wider wheel has its middle at `wheel.at` and the hands inside its rim.
+
+In an exported file both are in the extras of each animation that sits, the contacts already worked out for the body in the file: `clip.userData.seat` and `clip.userData.contacts` after loading with three.js. `npx tsx scripts/dev/seats.ts Farmer` prints them for a preset or a config.
 
 ### A face that moves
 
@@ -401,7 +436,7 @@ import { Flexoid, exportGLB } from 'flexoid';
 const glb = await exportGLB(new Flexoid({ parts: { top: 'hoodie' } }));
 ```
 
-The file contains the T-pose mesh, the skeleton with a grip point in each hand, the clips as named animations (each with its `CLIP_INFO` entry as extras: how it travels, what the hands hold, its moments), the textures and, with `face: true`, the two face shapes as morph targets. A fully geared character is 4–7 MB of mesh and textures (60k–120k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all 117 clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
+The file contains the T-pose mesh, the skeleton with a grip point in each hand, the clips as named animations (each with its `CLIP_INFO` entry as extras: how it travels, what the hands hold, its moments, what it sits on and where this body touches that), the textures and, with `face: true`, the two face shapes as morph targets. A fully geared character is 4–7 MB of mesh and textures (60k–120k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all 117 clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
 
 ## Make your own parts
 

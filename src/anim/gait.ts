@@ -1,5 +1,6 @@
 import { BoneName } from '../core/bones';
 import { Pose } from './pose';
+import type { SeatInfo } from './contact';
 
 export type ClipGroup = 'Basics' | 'Move' | 'Traverse' | 'Talk' | 'Feel' | 'Act' | 'Work' | 'Fight' | 'Ranged';
 
@@ -58,6 +59,8 @@ export interface ClipInfo {
   ends?: [number, number, number];
   /** What the hands have hold of, for the clips drawn with something in them. */
   hands?: { L?: HandUse; R?: HandUse };
+  /** What the body is sat on, for the clips that sit. Where the seat, the feet and the hands are depends on the body: see `contacts` on the baked clip. */
+  seat?: SeatInfo;
   /** The clip's moments, in order: footfalls, the blow landing, the hand on the thing. Left out where it has none. */
   marks?: ClipMark[];
 }

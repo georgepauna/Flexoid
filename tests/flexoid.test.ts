@@ -1247,6 +1247,224 @@ describe('the moments of a clip', () => {
   });
 });
 
+describe('somewhere to sit', () => {
+  const SITS: ClipName[] = ['Sit', 'SitGround', 'Drive', 'Ride'];
+  const SIDES = ['L', 'R'] as const;
+  // the body with every slider at its largest is left out: Drive folds its arms up before its face (docs/STATUS.md)
+  const PEOPLE: Record<string, FlexoidConfig> = {
+    default: {},
+    smallest: { body: BODIES.smallest },
+    chibi: { body: BODIES.chibi },
+    child: { age: 'child' },
+    'heavy elder': { age: 'elder', build: 'heavy' },
+    'slight woman': { frame: 'feminine', build: 'slight' },
+  };
+  const everyone = (fn: (f: Flexoid, who: string) => void) => {
+    for (const [who, config] of Object.entries(PEOPLE)) {
+      const f = new Flexoid(config, { faceResolution: 64 });
+      fn(f, who);
+      f.dispose();
+    }
+  };
+  const put = (f: Flexoid, name: ClipName, time = 0) => {
+    f.play(name, { fade: 0 }).time = time;
+    f.mixer.update(0);
+    f.object.updateMatrixWorld(true);
+  };
+  /** Where a clip puts the bare skin at a time, in the character's space. */
+  const skinIn = (f: Flexoid, name: ClipName, time = 0): Vector3[] => {
+    put(f, name, time);
+    const m = f.getMeshes('body').find((x) => x.name === 'body_skin')!;
+    return Array.from({ length: m.geometry.getAttribute('position').count }, (_, i) => m.localToWorld(m.getVertexPosition(i, new Vector3())));
+  };
+  const lowest = (pts: Vector3[]) => pts.reduce((y, p) => Math.min(y, p.y), Infinity);
+  const grip = (f: Flexoid, side: 'L' | 'R') => f.object.getObjectByName(GRIP_NAMES[side])!.getWorldPosition(new Vector3());
+  const bone = (f: Flexoid, name: (typeof BONE_NAMES)[number]) => f.bones[name].getWorldPosition(new Vector3());
+
+  it('says which clips sit and on what, and nothing of a clip that stands', () => {
+    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].seat).sort()).toEqual([...SITS].sort());
+    expect(SITS.map((n) => CLIP_INFO[n].seat!.on)).toEqual(['chair', 'ground', 'chair', 'saddle']);
+    for (const n of SITS) expect(CLIP_INFO[n].seat!.thing.length, n).toBeGreaterThan(10);
+    expect(SITS.filter((n) => CLIP_INFO[n].seat!.wheel)).toEqual(['Drive']);
+    const f = new Flexoid({}, { faceResolution: 64 });
+    expect(f.contacts('Walk')).toBeNull();
+    expect(f.contacts('Idle')).toBeNull();
+    const keys = (n: ClipName) => Object.keys(f.contacts(n)!).sort();
+    expect(keys('Sit')).toEqual(['back', 'depth', 'feet', 'hands', 'seat']);
+    expect(keys('Drive')).toEqual(['back', 'depth', 'feet', 'hands', 'seat', 'wheel']);
+    expect(keys('SitGround')).toEqual(['feet', 'hands', 'seat']);
+    expect(keys('Ride')).toEqual(['bounce', 'feet', 'girth', 'hands', 'seat']);
+    // a clip baked by hand carries them too
+    expect(bakeClip('Sit', f.rig).userData.contacts).toEqual(f.contacts('Sit'));
+    expect(bakeClip('Walk', f.rig).userData.contacts).toBeUndefined();
+    f.dispose();
+  });
+
+  it('puts a chair under the thighs and its back behind the body, whatever the body', () => {
+    everyone((f, who) => {
+      const K = f.rig.K;
+      for (const name of ['Sit', 'Drive'] as const) {
+        const what = `${who} ${name}`;
+        const c = f.contacts(name)!;
+        const skin = skinIn(f, name);
+        const hips = bone(f, 'Hips');
+        expect(Math.hypot(c.seat[0] - hips.x, c.seat[2] - hips.z), `${what}: under the hips`).toBeLessThan(0.002);
+        expect(c.seat[1], what).toBeLessThan(hips.y);
+        expect(c.seat[1], what).toBeGreaterThan(0.2 * K);
+        // what lies over the seat rests on it: its lowest point is the seat's top
+        const over = skin.filter((p) => Math.abs(p.x) < 0.3 * K && p.z > c.back![2] - 0.02 && p.z < c.seat[2] + 0.7 * c.depth!);
+        expect(Math.abs(lowest(over) - c.seat[1]), `${what}: the seat against the skin`).toBeLessThan(0.012);
+        // the back is the hindmost of the trunk, well above the seat
+        const trunk = skin.filter((p) => Math.abs(p.x) < 0.1 * K && p.y > c.seat[1] + 0.1 * K && p.y < c.seat[1] + 0.6 * K);
+        expect(Math.abs(trunk.reduce((z, p) => Math.min(z, p.z), Infinity) - c.back![2]), `${what}: the back against the skin`).toBeLessThan(0.012);
+        expect(c.back![1], what).toBeGreaterThan(c.seat[1] + 0.2 * K);
+        expect(c.back![2], what).toBeLessThan(c.seat[2]);
+        // a seat this deep stops at the back of the calves
+        const shins = skin.filter((p) => p.y < c.seat[1] - 0.03 * K && p.y > 0.12 * K);
+        expect(shins.reduce((z, p) => Math.min(z, p.z), Infinity), `${what}: the calves before the seat's edge`).toBeGreaterThan(c.seat[2] + c.depth! - 0.012);
+        expect(c.depth!, what).toBeGreaterThan(0.2 * K);
+      }
+    });
+  });
+
+  it('finds the soles of both feet and the grip of both hands', () => {
+    everyone((f, who) => {
+      const K = f.rig.K;
+      for (const name of SITS) {
+        const what = `${who} ${name}`;
+        const on = CLIP_INFO[name].seat!.on;
+        const c = f.contacts(name)!;
+        const skin = skinIn(f, name);
+        const off = (pt: number[]) => skin.reduce((d, p) => Math.min(d, Math.hypot(p.x - pt[0], p.y - pt[1], p.z - pt[2])), Infinity);
+        for (const side of SIDES) {
+          const { heel, ball } = c.feet[side];
+          expect(off(heel), `${what} ${side}: under the ankle, on the sole`).toBeLessThan(0.005);
+          expect(off(ball), `${what} ${side}: under the ball, on the sole`).toBeLessThan(0.005);
+          expect(ball[2], `${what} ${side}: toes ahead`).toBeGreaterThan(heel[2]);
+          const g = grip(f, side);
+          if (on === 'ground') g.y = 0;
+          expect(g.distanceTo(new Vector3(...c.hands[side])), `${what} ${side}: the grip`).toBeLessThan(0.002);
+        }
+        expect(c.feet.L.heel[0], `${what}: the left foot is on the left`).toBeGreaterThan(c.feet.R.heel[0]);
+        if (on === 'saddle') {
+          // in the stirrups, off the ground, one each side of the mount
+          for (const side of SIDES) {
+            expect(c.feet[side].ball[1], what).toBeGreaterThan(0.1 * K);
+            expect(c.feet[side].ball[1], what).toBeLessThan(c.seat[1] - 0.15 * K);
+            expect(Math.abs(c.feet[side].ball[0]), what).toBeGreaterThan(c.girth! / 2);
+          }
+          expect(c.feet.L.ball[1], what).toBeCloseTo(c.feet.R.ball[1], 3);
+        } else {
+          // the left foot flat on the floor, the right one out on its heel or on the pedal
+          expect(c.feet.L.heel[1], what).toBeCloseTo(0, 3);
+          expect(c.feet.L.ball[1], what).toBeCloseTo(0, 3);
+          expect(c.feet.R.heel[1], what).toBeGreaterThanOrEqual(0);
+          expect(c.feet.R.heel[1], what).toBeLessThan(0.05 * K);
+          expect(c.feet.R.ball[2], what).toBeGreaterThan(c.feet.L.ball[2]);
+        }
+        if (on === 'ground') {
+          expect(c.seat[1], what).toBe(0);
+          for (const side of SIDES) {
+            expect(c.hands[side][1], `${what} ${side}: the floor under the palm`).toBe(0);
+            expect(Math.abs(grip(f, side).y), `${what} ${side}: and the palm near it`).toBeLessThan(0.11 * K);
+            expect(c.hands[side][2], `${what} ${side}: behind the hips`).toBeLessThan(c.seat[2]);
+          }
+        }
+      }
+    });
+  });
+
+  it('fits a wheel to both hands all the way round the loop', () => {
+    everyone((f, who) => {
+      const K = f.rig.K;
+      const c = f.contacts('Drive')!;
+      const w = c.wheel!;
+      expect(Math.abs(w.at[0]), `${who}: on the middle line`).toBeLessThan(0.005);
+      expect(w.at[1], `${who}: above the lap`).toBeGreaterThan(c.seat[1] + 0.25 * K);
+      expect(w.at[2], `${who}: before the driver`).toBeGreaterThan(c.seat[2] + 0.3 * K);
+      expect(w.radius, who).toBeGreaterThan(0.05);
+      expect(w.radius, who).toBeLessThan(0.15);
+      const turn = [Infinity, -Infinity];
+      for (let i = 0; i < 24; i++) {
+        put(f, 'Drive', (i / 24) * CLIP_INFO.Drive.duration);
+        for (const side of SIDES) {
+          const g = grip(f, side);
+          expect(Math.abs(Math.hypot(g.x - w.at[0], g.y - w.at[1]) - w.radius), `${who} ${side} at ${i}/24: on the rim`).toBeLessThan(0.015);
+          expect(Math.abs(g.z - w.at[2]), `${who} ${side} at ${i}/24: in the wheel's plane`).toBeLessThan(0.01);
+          expect(Math.sign(g.x - w.at[0]), `${who} ${side}: on its own side`).toBe(side === 'L' ? 1 : -1);
+        }
+        const a = Math.atan2(grip(f, 'L').y - w.at[1], grip(f, 'L').x - w.at[0]);
+        turn[0] = Math.min(turn[0], a);
+        turn[1] = Math.max(turn[1], a);
+      }
+      expect(turn[1] - turn[0], `${who}: the wheel is turned`).toBeGreaterThan(0.6);
+    });
+  });
+
+  it('puts a saddle under the trunk and between the knees, and says how far it goes up and down', () => {
+    everyone((f, who) => {
+      const K = f.rig.K;
+      const c = f.contacts('Ride')!;
+      const crotch = (time: number) => lowest(skinIn(f, 'Ride', time).filter((p) => Math.abs(p.x) < 0.05 * K && Math.abs(p.z - c.seat[2]) < 0.2 * K));
+      const lows = Array.from({ length: 14 }, (_, i) => crotch((i / 14) * CLIP_INFO.Ride.duration));
+      expect(Math.abs(lows[0] - c.seat[1]), `${who}: the saddle against the skin`).toBeLessThan(0.025);
+      expect(Math.abs((Math.max(...lows) - Math.min(...lows)) / 2 - c.bounce!), `${who}: up and down`).toBeLessThan(0.004);
+      expect(c.bounce!, who).toBeGreaterThan(0.01);
+      // the legs round the knees stand clear of a back this wide, and leave little more room than that
+      const skin = skinIn(f, 'Ride');
+      const inner = SIDES.map((side) => {
+        const name = side === 'L' ? 'Left' : 'Right';
+        const knee = bone(f, `${name}LowerLeg`);
+        const reach = 0.2 * knee.distanceTo(bone(f, `${name}UpperLeg`));
+        return skin.filter((p) => p.distanceTo(knee) < reach).reduce((x, p) => Math.min(x, Math.abs(p.x)), Infinity);
+      });
+      const room = inner[0] + inner[1];
+      expect(room - c.girth!, `${who}: the knees clear of the mount`).toBeGreaterThan(-0.01);
+      expect(room - c.girth!, `${who}: and close to it`).toBeLessThan(0.05);
+      expect(c.girth!, who).toBeLessThan(bone(f, 'LeftLowerLeg').x - bone(f, 'RightLowerLeg').x);
+    });
+  });
+
+  it('comes from the bare body alone, the same every time, and grows with it', () => {
+    const of = (config: FlexoidConfig) => {
+      const f = new Flexoid(config, { faceResolution: 64 });
+      const all = Object.fromEntries(SITS.map((n) => [n, f.contacts(n)!]));
+      f.dispose();
+      return all;
+    };
+    const bare = of({});
+    expect(of({}), 'twice the same').toEqual(bare);
+    expect(of({ parts: PRESETS.Knight.parts, colors: { skin: '#70442b' } }), 'clothes and colours change nothing').toEqual(bare);
+    const child = of({ age: 'child' });
+    expect(child.Sit.seat[1]).toBeLessThan(bare.Sit.seat[1] - 0.08);
+    expect(child.Sit.depth!).toBeLessThan(bare.Sit.depth!);
+    expect(child.Ride.seat[1]).toBeLessThan(bare.Ride.seat[1] - 0.1);
+    expect(child.Ride.girth!).toBeLessThan(bare.Ride.girth!);
+    expect(child.Drive.wheel!.at[1]).toBeLessThan(bare.Drive.wheel!.at[1] - 0.1);
+    // every number is one, on bodies of every sort
+    const numbers = (v: unknown): number[] => (typeof v === 'number' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(numbers) : []);
+    for (const config of [{ body: BODIES.largest }, { body: BODIES.smallest }, ...[11, 12, 13, 14].map((seed) => randomPerson(seed))]) {
+      const all = numbers(of(config));
+      expect(all.length).toBeGreaterThan(80);
+      expect(all.every(Number.isFinite), JSON.stringify(config.body ?? config)).toBe(true);
+    }
+  });
+
+  it('travels with the exported file', async () => {
+    const f = new Flexoid(PRESETS.Farmer, { faceResolution: 64 });
+    const names: ClipName[] = [...SITS, 'Walk'];
+    const glb = await exportGLB(f, { animations: names });
+    const json = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, new DataView(glb).getUint32(12, true))));
+    for (const [i, name] of names.entries()) {
+      const extras = json.animations[i].extras;
+      expect(json.animations[i].name).toBe(name);
+      expect(extras.seat, name).toEqual(CLIP_INFO[name].seat);
+      expect(extras.contacts, name).toEqual(f.contacts(name) ?? undefined);
+    }
+    f.dispose();
+  });
+});
+
 describe('a face that moves', () => {
   const head = (f: Flexoid) => f.getMeshes('body').find((m) => m.name === 'body_head')!;
   const shape = (m: SkinnedMesh, name: string) => m.geometry.morphAttributes.position![m.morphTargetDictionary![name]].array as Float32Array;

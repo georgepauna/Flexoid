@@ -23,7 +23,7 @@ export type { Catalogue, CataloguePart, ClashSide, SchemaOptions, ConfigChange }
 export { FACE_OPTIONS, DEFAULT_FACE, faceInfo } from './body/body';
 export type { FaceOptions } from './body/body';
 export { CLIP_INFO, CLIP_GROUPS, bakeClip, marksPassed } from './anim/clips';
-export type { ClipName, ClipInfo, ClipGroup, ClipMark, HandUse, MarkKind } from './anim/clips';
+export type { ClipName, ClipInfo, ClipGroup, ClipMark, ClipContacts, HandUse, MarkKind, SeatInfo } from './anim/clips';
 export { Pose, Solver, curve } from './anim/pose';
 export type { ArmPose, FootPose, GripAim, Reach } from './anim/pose';
 export { exportGLB, exportGLTF } from './export';

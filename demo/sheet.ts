@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { Condition, exportGLB, Expression, Flexoid, FlexoidConfig, ClipName, HandGrip, PRESETS, InkRenderer, recolor } from '../src';
-import { PROPS } from './props';
+import { CLIP_INFO, Condition, exportGLB, Expression, Flexoid, FlexoidConfig, ClipName, HandGrip, PRESETS, InkRenderer, recolor } from '../src';
+import { furniture, PROPS } from './props';
 
 interface Cell {
   config?: FlexoidConfig | string;
@@ -23,6 +23,8 @@ interface Cell {
   hold?: { L?: string; R?: string; fingers?: boolean };
   /** Show it the way a game gets it: exported to GLB, loaded back, and played with a plain mixer. */
   glb?: boolean;
+  /** With a clip that sits: the chair, the wheel, the mount it sits on, built from its contacts. */
+  seat?: boolean;
   /** The face shapes, each 0..1. */
   face?: { mouth?: number; eyes?: number };
 }
@@ -96,6 +98,11 @@ for (const [i, cell] of spec.cells.entries()) {
       const prop = cell.hold?.[hand] ?? '';
       if (PROPS[prop]) f.hold(PROPS[prop](), hand, { fingers: cell.hold?.fingers });
     }
+  }
+  if (cell.seat && cell.anim && CLIP_INFO[cell.anim].seat) {
+    // from the file's own numbers when it is shown as a game gets it
+    const contacts = cell.glb ? (window as any).__gltf.animations[0].userData.contacts : f.contacts(cell.anim)!;
+    scene.add(furniture(CLIP_INFO[cell.anim].seat!, contacts));
   }
   if (cell.face) {
     const face = cell.glb ? new Expression((window as any).__gltf.scene) : f.expression;

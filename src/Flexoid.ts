@@ -12,7 +12,7 @@ import { grime } from './core/weather';
 import { Condition, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
 import { makeMaterial, weathered } from './materials';
 import { packColors, shadeOcclusion } from './core/occlusion';
-import { bakeClip, CLIP_INFO, ClipMark, ClipName, marksPassed } from './anim/clips';
+import { bakeClip, CLIP_INFO, ClipContacts, ClipMark, ClipName, marksPassed } from './anim/clips';
 import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, HoldOptions } from './hold';
 import { Expression, shapeFace } from './expression';
 import './parts/all';
@@ -239,6 +239,15 @@ export class Flexoid {
       this.clips.set(key, clip);
     }
     return clip;
+  }
+
+  /**
+   * Where this body touches what it sits on in a seated clip (`Sit`, `SitGround`, `Drive`, `Ride`): the seat's top, the
+   * backrest, the soles, the grip points, the wheel. In the character's own space; `object.localToWorld` takes a point to the scene.
+   * Null for a clip that does not sit. The same numbers are in the baked clip (`getClip(name).userData.contacts`) and in an exported file.
+   */
+  contacts(name: ClipName): ClipContacts | null {
+    return (this.getClip(name).userData.contacts as ClipContacts | undefined) ?? null;
   }
 
   play(name: ClipName, opts: PlayOptions = {}): AnimationAction {
