@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, PRESETS, InkRenderer, recolor } from '../src';
+import { CarryId, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, PRESETS, InkRenderer, recolor } from '../src';
 import { clutter, furniture, PROPS } from './props';
 
 interface Cell {
@@ -21,6 +21,9 @@ interface Cell {
   wire?: boolean;
   /** Test props in the hands (see props.ts). */
   hold?: { L?: string; R?: string; fingers?: boolean };
+  /** The outfit's own kept things: `out` makes them objects left on their carry points, `take` puts one in a hand before the clip plays (`{ "R": "hipL" }`). */
+  out?: CarryId[];
+  take?: { L?: CarryId; R?: CarryId };
   /** Show it the way a game gets it: exported to GLB, loaded back with three's GLTFLoader, and played with a plain mixer; an object passes `ExportOptions`. */
   glb?: boolean | ExportOptions;
   /** A gesture laid over the clip (its arms and head), and how far into it. */
@@ -123,6 +126,11 @@ for (const [i, cell] of spec.cells.entries()) {
     }
   } else {
     scene.add(f.object);
+    for (const id of cell.out ?? []) f.thing(id);
+    for (const hand of ['L', 'R'] as const) {
+      const thing = cell.take?.[hand] && f.thing(cell.take[hand]!);
+      if (thing) f.hold(thing, hand);
+    }
     if (cell.anim) {
       f.play(cell.anim, { fade: 0 });
       f.update(cell.time ?? 0);

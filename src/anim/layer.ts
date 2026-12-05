@@ -1,8 +1,12 @@
 import { AnimationAction, AnimationClip, AnimationMixer, LoopOnce, LoopRepeat } from 'three';
 import { BONE_NAMES } from '../core/bones';
 
-/** Which of a clip is laid over another: one arm or both, each with the neck and the head, or the neck and the head alone. */
-export type GesturePart = 'L' | 'R' | 'both' | 'head';
+/**
+ * Which of a clip is laid over another: one arm or both, each with the neck and the head; the neck and the head alone;
+ * or everything above the hips ('upper': both arms, the head, the spine and the chest), for a hand that has to find a
+ * place on the body itself, a hilt at the hip, whatever the gait does with the trunk.
+ */
+export type GesturePart = 'L' | 'R' | 'both' | 'head' | 'upper';
 
 export interface GestureOptions {
   /** Seconds to come in and to go out. Default 0.25. */
@@ -21,9 +25,10 @@ const PARTS: Record<GesturePart, Set<string>> = {
   L: new Set([...HEAD, ...arm('Left')]),
   R: new Set([...HEAD, ...arm('Right')]),
   both: new Set([...HEAD, ...arm('Left'), ...arm('Right')]),
+  upper: new Set([...HEAD, ...arm('Left'), ...arm('Right'), 'Spine', 'Chest']),
 };
 
-/** The bones and grip points a gesture of that part takes over: the trunk, the hips, the legs and the cape are never among them. */
+/** The bones and grip points a gesture of that part takes over: the hips, the legs and the cape are never among them, and the spine and the chest only for 'upper'. */
 export function gestureBones(part: GesturePart = 'both'): string[] {
   return [...PARTS[part]];
 }

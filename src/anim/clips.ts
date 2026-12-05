@@ -1,9 +1,10 @@
 import { AnimationClip, Matrix4, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from 'three';
 import { BONE_INDEX, BONE_NAMES, BoneName } from '../core/bones';
 import { GRIP_NAMES, gripFrame } from '../hold';
+import { ClipCarried, Kept, mirrorBone, mirrorUse } from '../carry';
 import { Rig } from '../core/rig';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
-import { curve, Frame, GripAim, Pose, Solver } from './pose';
+import { curve, Frame, GripAim, Pose, Solver, threaded } from './pose';
 import { ClipDef, ClipInfo, ClipMark, HandUse, MarkKind, stride } from './gait';
 import { SeatInfo, seatContacts } from './contact';
 import type { GesturePart } from './layer';
@@ -11,6 +12,8 @@ import { STORY, swung } from './story';
 import { MOVES } from './moves';
 import { SOCIAL } from './social';
 import { COMBAT } from './combat';
+import { HANDLE } from './handle';
+import { clipCarry } from './carry';
 
 import type { ClipGroup } from './gait';
 export type { ClipInfo, ClipGroup, ClipMark, HandUse, MarkKind } from './gait';
@@ -334,7 +337,7 @@ const BASICS: Record<string, ClipDef> = {
   },
 };
 
-const DEFS: Record<string, ClipDef> = { ...BASICS, ...STORY, ...MOVES, ...SOCIAL, ...COMBAT };
+const DEFS: Record<string, ClipDef> = { ...BASICS, ...STORY, ...MOVES, ...SOCIAL, ...COMBAT, ...HANDLE };
 
 export type ClipName =
   | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'Sleep' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped'
@@ -345,7 +348,8 @@ export type ClipName =
   | 'PickUp' | 'Interact' | 'Give' | 'Drink' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride'
   | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water' | 'Repair'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'Stunned'
-  | 'Cast' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'FireRifle' | 'Reload' | 'Channel' | 'Summon';
+  | 'Cast' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'FireRifle' | 'Reload' | 'Channel' | 'Summon'
+  | 'DrawSword' | 'SheatheSword' | 'DrawPistol' | 'HolsterPistol' | 'DrawBack' | 'SheatheBack';
 
 export const CLIP_INFO = DEFS as Record<ClipName, ClipInfo>;
 
@@ -377,6 +381,12 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Water: { R: handle('watering can, by its top handle') },
   Gather: { R: item('what is picked', 0.6, 1.85) },
   PickUp: { R: item('what is picked up', 0.85) },
+  DrawSword: { R: { ...handle('sword, from its scabbard'), from: 0.4 } },
+  SheatheSword: { R: { ...handle('sword, to its scabbard'), to: 1.46 } },
+  DrawPistol: { R: { ...handle('pistol, from its holster'), from: 0.27 }, L: { ...second('pistol'), from: 0.75 } },
+  HolsterPistol: { R: { ...handle('pistol, to its holster'), to: 0.86 }, L: { ...second('pistol'), to: 0.2 } },
+  DrawBack: { R: { ...handle('long blade, from across the back'), from: 0.46 } },
+  SheatheBack: { R: { ...handle('long blade, to its place across the back'), to: 1.56 } },
   Give: { R: item('what is handed over, on the open hand', 0, 1.1) },
   Throw: { R: item('what is thrown', 0, 0.58) },
   Catch: { R: item('what is caught', 0.5), L: second('what is caught') },
@@ -409,6 +419,8 @@ const reach = mark('reach', 'RightHand');
 const reachL = mark('reach', 'LeftHand');
 const release = mark('release', 'RightHand');
 const releaseL = mark('release', 'LeftHand');
+const take = mark('take', 'RightHand');
+const stow = mark('stow', 'RightHand');
 
 /**
  * The moments of each clip, in seconds, read off the motion (`scripts/dev/marks.ts` prints what the feet and hands do).
@@ -448,6 +460,12 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   Angry: [stepR(0.27)],
   Startled: [steps(0.2)],
   PickUp: [reach(0.85)],
+  DrawSword: [reach(0.36), take(0.4)],
+  SheatheSword: [stow(1.46), release(1.6)],
+  DrawPistol: [reach(0.24), take(0.27), reachL(0.75)], // the other hand comes to the butt as the pistol comes level
+  HolsterPistol: [releaseL(0.2), stow(0.86), release(0.98)],
+  DrawBack: [reach(0.42), take(0.46)],
+  SheatheBack: [stow(1.56), release(1.7)],
   Interact: [reach(0.35), release(1.05)],
   Give: [release(1.1)],
   Throw: [stepL(0.57), launch(0.58), stepL(1.23)],
@@ -494,6 +512,8 @@ for (const [name, seat] of Object.entries(SEATS)) DEFS[name].seat = seat;
 const over = (part: GesturePart, ...names: ClipName[]): [ClipName, GesturePart][] => names.map((n) => [n, part]);
 const GESTURES: [ClipName, GesturePart][] = [
   ...over('R', 'Wave', 'Point', 'Salute', 'ThumbsUp', 'Beckon', 'Halt', 'HighFive', 'Facepalm', 'LookAround', 'Give', 'Drink'),
+  // the trunk goes with the arm that draws: the hand is on the hilt whatever the gait under it does with the body
+  ...over('upper', 'DrawSword', 'SheatheSword', 'DrawPistol', 'HolsterPistol', 'DrawBack', 'SheatheBack'),
   ...over('both', 'Talk', 'Argue', 'Shrug', 'Clap', 'Phone', 'Cheer', 'Think', 'Angry', 'Yawn', 'Taunt', 'Flex', 'Scared', 'Cry', 'Eat', 'Read', 'Throw', 'Catch', 'Guard', 'Block', 'AimPistol', 'FirePistol'),
   ...over('head', 'Nod', 'ShakeHead'),
 ];
@@ -732,21 +752,50 @@ function aimGrip(aim: GripAim, nat: Quaternion, other: Vector3): Quaternion {
 }
 
 /**
+ * A left-hander does these the other way round: the clips drawn with something in a hand or taken from the body, and
+ * the fight. The rest are the same for everyone (a handshake is with the right hand, a turn to the left goes left).
+ */
+export function isHanded(name: ClipName): boolean {
+  const info = DEFS[name];
+  return !!info && (!!info.hands || !!info.carry || info.group === 'Fight' || info.group === 'Ranged');
+}
+
+/** What a clip says of itself, for the clip baked the other way round. */
+function mirrorInfo(info: ClipInfo): ClipInfo {
+  const out: ClipInfo = { ...info, mirrored: true };
+  if (info.hands) out.hands = { ...(info.hands.R ? { L: info.hands.R } : {}), ...(info.hands.L ? { R: info.hands.L } : {}) };
+  if (info.marks) out.marks = info.marks.map((m) => ({ ...m, bone: mirrorBone(m.bone) }));
+  if (info.gesture === 'L' || info.gesture === 'R') out.gesture = info.gesture === 'L' ? 'R' : 'L';
+  if (info.carry) out.carry = mirrorUse(info.carry);
+  return out;
+}
+
+/**
  * Bake a named animation for one skeleton, sampled at 30 frames a second.
  * `precision` is how far, in degrees, a joint may stray from those samples
  * so that keys can be left out (the hips get about half a millimetre for each
  * tenth of a degree); 0 keeps every frame.
+ *
+ * A clip that takes a thing from the body or puts it back (`CLIP_INFO[name].carry`)
+ * is baked for the place this character keeps it: `kept` is what the outfit gives
+ * (`flexoid.carry` as `Kept`; `Flexoid` passes it), and without it the usual place of
+ * such a thing on this body. `userData.carry` says which place it was, and whether
+ * the outfit gave it. `mirror` bakes the clip for the other hand, under the same name
+ * (`userData.mirrored`): its hands, marks and carry point are those of the other side.
  */
-export function bakeClip(name: ClipName, rig: Rig, precision = 0.1): AnimationClip {
+export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[] = [], mirror = false): AnimationClip {
   const def = DEFS[name];
   if (!def) throw new Error(`Unknown animation "${name}"`);
-  const solver = new Solver(rig, name !== 'TPose');
+  const carry = def.carry && mirror ? mirrorUse(def.carry) : def.carry;
   const pose = new Pose();
   const n = Math.max(2, Math.round(def.duration * FPS) + 1);
   const dt = def.duration / (n - 1);
   const frames: Frame[] = [];
   // where the clip says which way a held thing points, the grip point of that hand gets a track of its own
   const rest = { L: gripFrame(rig, 'L'), R: gripFrame(rig, 'R') };
+  // a clip that draws or puts away is baked for the place this outfit keeps the thing, or where one is usually kept
+  const use = carry ? clipCarry(carry, rig, kept) : null;
+  const solver = new Solver(rig, name !== 'TPose', use ? { kept: use.kept, grips: rest } : null);
   const grips: Record<'L' | 'R', Quaternion[]> = { L: [], R: [] };
   const hq = { L: new Quaternion(), R: new Quaternion() };
   const at = { L: new Vector3(), R: new Vector3() };
@@ -757,6 +806,7 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1): AnimationCl
     const hands = HANDS[name];
     if (hands) pose.fingers('L', hands[0]).fingers('R', hands[1]);
     def.fn(pose, def.loop && i === n - 1 ? 0 : t, u);
+    if (mirror) pose.mirror();
     const frame = solver.solve(pose);
     frames.push(frame);
     if (!pose.grips.L && !pose.grips.R) continue;
@@ -765,7 +815,13 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1): AnimationCl
       const aim = pose.grips[side];
       if (!aim) continue;
       const other = at[side === 'L' ? 'R' : 'L'].clone().sub(at[side]).normalize();
-      grips[side][i] = hq[side].clone().invert().multiply(aimGrip(aim, hq[side].clone().multiply(rest[side].quaternion), other));
+      const q = aimGrip(aim, hq[side].clone().multiply(rest[side].quaternion), other);
+      const stowed = clamp(aim.stowed ?? 0, 0, 1);
+      if (stowed > 0 && use && frame.carry) {
+        const lie = threaded(frame.carry.at, frame.carry.q, use.kept.pull, at[side], rig.K);
+        q.slerp(lie.q, stowed * lie.near);
+      }
+      grips[side][i] = hq[side].clone().invert().multiply(q);
     }
   }
   const cape = name === 'TPose' ? null : solveCape(frames, def, rig.K, dt);
@@ -841,8 +897,10 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1): AnimationCl
   const clip = new AnimationClip(name, def.duration, tracks);
   // what CLIP_INFO says of it travels with the clip, and into an exported file as the animation's extras
   const { fn: _fn, ...info } = def;
-  clip.userData = JSON.parse(JSON.stringify(info));
+  clip.userData = JSON.parse(JSON.stringify(mirror ? mirrorInfo(info) : info));
   // and for a clip that sits, where this body's seat, feet and hands are
   if (def.seat) clip.userData.contacts = seatContacts(def.seat, rig, frames);
+  // and for one that draws or puts away, which place it was given
+  if (carry && use) clip.userData.carry = { hand: carry.hand, point: use.kept.id, holds: use.kept.holds, given: use.given } satisfies ClipCarried;
   return clip;
 }

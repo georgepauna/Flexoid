@@ -19,6 +19,16 @@ export interface PartSelection {
   colors?: Record<string, string>;
   /** Overrides the character's overall condition for this one piece. */
   condition?: Condition;
+  /**
+   * False: worn without the things it keeps: an empty scabbard, an empty holster. The carry points are there all the
+   * same (`flexoid.carry`), for a sword or a pistol of your own. Default true.
+   */
+  filled?: boolean;
+  /**
+   * A part that keeps a thing, worn the other way round: the scabbard on the right hip, the holster on the left, for a
+   * hand on the other side. Default: as the character is (`leftHanded`). Other parts are worn one way only.
+   */
+  mirror?: boolean;
 }
 
 export interface Palette {
@@ -50,6 +60,11 @@ export interface FlexoidConfig {
   condition?: Condition;
   /** Mesh density: 0.6 (low-poly) … 1 (default) … 1.6 (smooth close-ups). */
   detail?: number;
+  /**
+   * Left-handed: the clips with something in a hand or taken from the body, and the fight, are played the other way
+   * round (`isHanded` says which), and what the outfit keeps is worn on the other side: the sword on the right hip.
+   */
+  leftHanded?: boolean;
 }
 
 export const DEFAULT_PALETTE: Palette = { skin: '#e8b592', hair: '#4a3222', eyes: '#3d6b8c', mouth: '#8a3b3b' };

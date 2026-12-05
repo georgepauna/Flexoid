@@ -6,6 +6,7 @@ import { ball, box, cyl, facing, lathe, sheet, xf } from '../core/prims';
 import { makeRing, Tube } from '../core/tube';
 import type { FlexoidConfig } from '../config';
 import { Ctx, Cover, Side, themed } from './types';
+import type { CarryId } from '../carry';
 import { BACK, band, creases, finer, FRONT, frontLayer, INK, joint, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skinAt, skirt, skirtLines, SkirtOpts, pleatLines, spread, Stroke, strokes, topEase, topLayer, torsoEase, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bodyLines, buttons, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, torsoCover, vneck } from './tops';
 import { legLines, outer } from './bottoms';
@@ -1899,27 +1900,43 @@ interface SheathOpts {
   /** Leave the blade out (an empty sheath) or the tip fitting off. */
   empty?: boolean;
   noChape?: boolean;
+  /** The carry point this sheath is, on the bone it hangs from: the blade is then the thing kept there. */
+  keep?: CarryId;
+  bone?: BoneName;
 }
 
 /** A blade in its sheath: leather with a metal mouth, band and tip, and the hilt standing out of it. Returns points for hanging it. */
-function sheathed(c: Ctx, sheath: string, metal: string, grip: string, o: SheathOpts): { mouth: Vector3; band: Vector3; wide: Vector3 } {
+export function sheathed(c: Ctx, sheath: string, metal: string, grip: string, o: SheathOpts): { mouth: Vector3; band: Vector3; wide: Vector3 } {
   const { top, dir, len, w, skin } = o;
   // the flat of the blade lies against the body
   const wide = new Vector3().crossVectors(dir, o.out).normalize();
   const P = (d: number, lift = 0) => top.clone().addScaledVector(dir, d).addScaledVector(o.out, lift);
   const th = w * 0.42;
-  sweep(c.m(sheath), [P(0), P(len * 0.5), P(len)], (f) => [w * (1 - 0.5 * f), th * (1 - 0.3 * f)], skin, { caps: true, cols: 8, up: wide });
-  sweep(c.m(metal), [P(-0.002), P(len * 0.07)], () => [w * 1.12, th * 1.25], skin, { caps: true, cols: 8, up: wide });
+  // with the blade out the mouth is open: the leather starts a little way down, and its end is the floor one looks in at
+  const open = o.empty || (!!o.keep && !c.home(o.keep));
+  const deep = open ? len * 0.06 : 0;
+  sweep(c.m(sheath), [P(deep), P(len * 0.5), P(len)], (f) => [w * (1 - 0.5 * f), th * (1 - 0.3 * f)], skin, { caps: true, cols: 8, up: wide });
+  if (open) {
+    // the collar, turned over its rim and down the inside
+    const flat = o.out.clone().addScaledVector(dir, -o.out.dot(dir)).normalize();
+    const M = new Matrix4().makeBasis(wide.clone().multiplyScalar(-w * 1.12), dir.clone().negate(), flat.multiplyScalar(th * 1.25)).setPosition(P(0));
+    lathe(c.m(metal), [[1, -len * 0.07], [1, 0.002], [0.94, 0.0045], [0.87, 0.002], [0.85, -deep]], M, skin, { cols: 8 });
+  } else sweep(c.m(metal), [P(-0.002), P(len * 0.07)], () => [w * 1.12, th * 1.25], skin, { caps: true, cols: 8, up: wide });
   const bandAt = len * 0.3;
   sweep(c.m(metal), [P(bandAt - 0.009), P(bandAt + 0.009)], () => [w * 0.94, th * 1.2], skin, { caps: true, cols: 8, up: wide });
   if (!o.noChape) sweep(c.m(metal), [P(len * 0.88), P(len * 0.96), P(len + 0.012)], (f) => [w * (0.62 - 0.4 * f), th * (0.85 - 0.3 * f)], skin, { caps: true, cols: 8, up: wide });
-  if (!o.empty) {
+  const hilt = () => {
     const g = P(-0.012);
     sweep(c.m(metal), [g.clone().addScaledVector(wide, -o.guard), g, g.clone().addScaledVector(wide, o.guard)], (f) => [th * 0.9, th * (0.75 + 0.5 * Math.abs(2 * f - 1))], skin, { caps: true, cols: 6, up: dir });
     sweep(c.m(grip), [P(-0.018), P(-0.018 - o.grip * 0.5), P(-0.018 - o.grip)], (f) => w * (0.44 + 0.08 * Math.sin(Math.PI * f)), skin, { cols: 8 });
     const pm = P(-0.018 - o.grip - w * 0.45);
     ball(c.m(metal), new Matrix4().makeScale(w * 0.72, w * 0.72, w * 0.72).setPosition(pm), skin, { rows: 5, cols: 8 });
-  }
+    // the blade is only ever seen out of its sheath: a diamond section, slim enough to go back in
+    const taper = [1, 0.86, 0.66, 0.08];
+    if (c.alone) sweep(c.m(metal), [P(-0.008), P(len * 0.45), P(len * 0.82), P(len * 0.95)], (f) => [w * 0.76 * taper[Math.round(f * 3)], th * (0.34 - 0.14 * f)], skin, { caps: true, cols: 4, up: wide });
+  };
+  if (o.keep) c.keep(o.keep, { bone: o.bone ?? 'Hips', at: P(-0.018 - o.grip / 2), y: dir, z: wide, pull: [0, -len, 0] }, o.empty ? null : hilt);
+  else if (!o.empty) hilt();
   return { mouth: P(len * 0.035, th), band: P(bandAt, th), wide };
 }
 
@@ -1927,6 +1944,7 @@ registerPart({
   id: 'scabbard',
   slot: 'hip',
   label: 'Sword & scabbard',
+  keeps: { hipL: 'sword' },
   channels: {
     strap: { label: 'Belt & hangers', color: '#3b2b1f', kind: 'leather' },
     scabbard: { label: 'Scabbard', color: '#5a2e22', kind: 'leather' },
@@ -1936,15 +1954,16 @@ registerPart({
   build(c) {
     const at = hipHang(c, 'strap', 0, 0.04);
     const s = clamp(c.d.hipY / 0.93, 0.78, 1.25);
-    // at the left hip, raked back so the point clears the heel
-    const top = hung(c, at, -6 * DEG, -0.06, 0.024);
+    // forward of the left hip, where the other hand reaches the hilt and the arm on this side hangs clear of it, and raked back so the point clears the heel
+    const top = hung(c, at, 20 * DEG, -0.06, 0.024);
     const dir = new Vector3(0.1, -0.84, -0.53).normalize();
     const out = new Vector3(1, 0.05, 0.1).normalize();
-    const sk = mixSkin(['Hips', 0.82], ['LeftUpperLeg', 0.18]);
-    const h = sheathed(c, 'scabbard', 'metal', 'grip', { top: top.p, dir, out, len: 0.6 * s, w: 0.026, grip: 0.1, guard: 0.075, skin: sk, empty: c.torn, noChape: c.ragged });
+    // all of it on the hips, as the sword's carry point is: a scabbard that swung with the thigh would leave its sword behind
+    const sk = c.rigid('Hips');
+    const h = sheathed(c, 'scabbard', 'metal', 'grip', { top: top.p, dir, out, len: 0.6 * s, w: 0.026, grip: 0.1, guard: 0.075, skin: sk, empty: c.torn, noChape: c.ragged, keep: 'hipL' });
     // two hangers from the belt, one to the mouth and one to the band
-    const a = hanger(c, 'strap', at, 16 * DEG);
-    const b = hanger(c, 'strap', at, -38 * DEG);
+    const a = hanger(c, 'strap', at, 40 * DEG);
+    const b = hanger(c, 'strap', at, -14 * DEG);
     const hips = c.rigid('Hips');
     dropStrap(c, 'strap', a.p, h.mouth, out, (_p, f) => (f < 0.5 ? hips : sk));
     if (!c.torn) dropStrap(c, 'strap', b.p, h.band, out, (_p, f) => (f < 0.5 ? hips : sk));
@@ -1960,6 +1979,7 @@ registerPart({
   id: 'dagger',
   slot: 'hip',
   label: 'Dagger',
+  keeps: { hipR: 'dagger' },
   channels: {
     strap: { label: 'Belt & frog', color: '#3b2b1f', kind: 'leather' },
     sheath: { label: 'Sheath', color: '#4a3524', kind: 'leather' },
@@ -1975,7 +1995,7 @@ registerPart({
     const dir = new Vector3(-0.08, -0.9, -0.42).normalize();
     const out = top.n.clone().setY(0).normalize();
     const sk = c.rigid('Hips');
-    const h = sheathed(c, 'sheath', 'metal', 'grip', { top: top.p, dir, out, len: 0.23, w: 0.019, grip: 0.075, guard: 0.04, skin: sk, empty: c.torn, noChape: c.ragged });
+    const h = sheathed(c, 'sheath', 'metal', 'grip', { top: top.p, dir, out, len: 0.23, w: 0.019, grip: 0.075, guard: 0.04, skin: sk, empty: c.torn, noChape: c.ragged, keep: 'hipR' });
     const a = hanger(c, 'strap', at, th + 0.02, 0.012);
     dropStrap(c, 'strap', a.p, h.mouth, out, sk, 0.011);
     // a frog round the sheath

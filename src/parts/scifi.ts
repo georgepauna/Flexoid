@@ -15,6 +15,7 @@ import { armGap, belt, frame, Gap, hipSkin, legGap, mixSkin, on, shinGap, slab, 
 import { fromFront, hairOffsetAt, noseAt, onHead, smooth, stand } from './hair';
 import { gapOf, hoop, meridian, overTop } from './hats';
 import { armCover, bodice, bustLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, torsoCover } from './tops';
+import { bent, block as cut, holster, holsterFrame, pocket } from './things';
 import { Ctx, themed } from './types';
 import { BACK, band, creases, finer, FRONT, INK, LAYER, legCover, near, patch, ridge, seat, seatCover, trouserLegs, piping, shoulderCaps, shoulderLift, skinAt, Stroke, strokes, topEase, topLayer, torsoEase, torsoStrokes } from './util';
 
@@ -1744,10 +1745,27 @@ function hipClip(c: Ctx, strapCh: string, metalCh: string, theta: number, w = 0.
   return frame(hipAt(c, theta, 0.02, 0), Y, 0);
 }
 
+/** A blaster in its own frame (things.ts): a slab-sided receiver with a charge window, a shrouded barrel and a raked grip. `lamp` is the channel its lights are in. */
+export function blasterGun(c: Ctx, metal: string, grip: string, lamp: string, M: Matrix4, skin: Skin): void {
+  const g = c.m(metal);
+  cut(g, M, [0, 0.06, 0.024], [0.0145, 0.02, 0.058], skin, { k: 0.84 });
+  // the barrel in its shroud, ringed at the muzzle, and the emitter in it
+  const bore = M.clone().multiply(xf([0, 0.064, 0.08], [Math.PI / 2, 0, 0]));
+  lathe(g, [[0.0125, 0], [0.0125, 0.052], [0.016, 0.055], [0.016, 0.068], [0.0135, 0.071], [0.009, 0.071], [0.008, 0.062], [0, 0.062]], bore, skin, { cols: 8 });
+  lathe(c.m(lamp), [[0.0055, 0.06], [0.0055, 0.068], [0, 0.07]], bore, skin, { cols: 6 });
+  // a cell under the barrel, a rail along the top, the guard, and a charge window in either side
+  cut(c.m(grip), M, [0, 0.036, 0.066], [0.0095, 0.009, 0.03], skin);
+  cut(c.m(grip), M, [0, 0.083, 0.02], [0.006, 0.0045, 0.05], skin);
+  bent(g, M, [[0, 0.04, 0.026], [0, 0.008, 0.03], [0, 0.006, 0.05], [0, 0.03, 0.058]], 0.005, 0.0026, skin);
+  for (const s of [1, -1]) cut(c.m(lamp), M, [s * 0.0142, 0.062, 0.02], [0.0016, 0.006, 0.017], skin, { k: 0.85, rows: 4, cols: 6 });
+  cut(c.m(grip), M, [0, -0.012, -0.004], [0.0125, 0.055, 0.019], skin, { turn: [0.3, 0, 0], k: 0.75 });
+}
+
 registerPart({
   id: 'blaster',
   slot: 'hip',
   label: 'Holstered blaster',
+  keeps: { hipR: 'pistol' },
   channels: {
     main: { label: 'Holster', color: '#2c2e33', kind: 'plastic' },
     metal: { label: 'Blaster', color: '#8e969f', kind: 'metal' },
@@ -1760,17 +1778,12 @@ registerPart({
     const th = Math.PI - 0.4;
     const m = hipClip(c, 'grip', 'metal', th, 0.044);
     const P = inFrame(m);
-    const out = new Vector3(0, 0, 1).transformDirection(m);
-    const pt = (x: number, y: number, z: number): Pt => ({ p: P(x, y, z), n: out });
-    slab(c.m('main'), pt(0.006, -0.03, 0), Y, 0.072, 0.13, 0.036, skin, { square: 0.82, taper: 0.3, rows: 6, cols: 10 });
-    slab(c.m('grip'), pt(0.006, 0.014, 0.005), Y, 0.078, 0.02, 0.036, skin, { square: 0.85, rows: 3, cols: 10 });
-    if (lost(c, 1, 0.45)) return;
-    // the receiver standing out of the holster with a charge window in its side, the grip raked back
-    const gun = m.clone().multiply(new Matrix4().makeTranslation(0.008, 0.05, 0.02));
-    chamfer(c.m('metal'), sized(gun, 0.027, 0.034, 0.0145), skin, 0.8, 6, 10);
-    box(c.m('grip'), gun.clone().multiply(new Matrix4().makeTranslation(0, 0.036, 0)), [0.05, 0.006, 0.012], skin);
-    chamfer(c.m('grip'), sized(gun.clone().multiply(new Matrix4().makeTranslation(-0.044, 0.018, 0)).multiply(new Matrix4().makeRotationZ(-0.5)), 0.038, 0.0155, 0.0125), skin, 0.75, 5, 8);
-    slab(c.m(lit(c, 'grip')), pt(0.01, 0.058, 0.0335), Y, 0.034, 0.012, 0.003, skin, { square: 0.85, rows: 3, cols: 6 });
+    // the blaster stands in it muzzle down, the receiver's end and the grip clear of the mouth
+    const fwd = new Vector3(1, 0, 0).transformDirection(m);
+    const M = c.keep('hipR', { bone: 'Hips', at: P(-0.0415, 0.062, 0.023), y: fwd, z: new Vector3(0, -1, 0), pull: [0, 0, -0.12] }, lost(c, 1, 0.45) ? null : (M) => blasterGun(c, 'metal', 'grip', lit(c, 'grip'), M, skin));
+    // a hard shell cut to it, banded below its mouth
+    holster(c.m('main'), M, skin, 0.165, 0.021);
+    pocket(c.m('grip'), holsterFrame(M), [0.045, -0.058, 0], [0.047, 0.01, 0.0225], skin, { k: 0.86, rows: 3, cols: 12 });
   },
 });
 

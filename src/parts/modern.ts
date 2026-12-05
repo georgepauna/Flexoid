@@ -11,6 +11,7 @@ import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSlee
 import { buckle as beltPlate, legLines, Off, outer, tailoring } from './bottoms';
 import { baldric, onTorso, Pt, ribbon, slung, smooth, torsoSkin } from './back';
 import * as B from './boots';
+import { holster, pistol } from './things';
 import * as H from './hats';
 import * as G from './glasses';
 import * as GL from './gloves';
@@ -2280,6 +2281,7 @@ registerPart({
   id: 'holster',
   slot: 'hip',
   label: 'Hip holster',
+  keeps: { hipR: 'pistol' },
   channels: {
     main: { label: 'Holster', color: '#2c2723', kind: 'leather' },
     gun: { label: 'Pistol', color: '#565a61', kind: 'metal' },
@@ -2289,26 +2291,27 @@ registerPart({
   build(c) {
     const h = hipLine(c);
     const th = 176 * DEG;
-    const sk = hung(c, h.at(th).p);
+    // all of it on the hips, as the pistol's carry point is
+    const sk = c.rigid('Hips');
     hanger(c, 'main', h, th, 0.052, sk);
     const a = h.at(th, 0.005, -0.05);
     const L = local(a);
     // which way is forward along the hip
     const f = L.dir(1, 0, 0).z > 0 ? 1 : -1;
-    // butt canted forward, muzzle to the rear
+    // butt canted forward, muzzle to the rear: `at` is a point so far forward, up the holster and out from the hip
     const up = L.dir(f * 0.24, 1, 0);
-    slab(c.m('main'), a, up, 0.068, 0.15, 0.028, sk, { taper: 0.34, square: 0.78, rows: 8 });
-    for (const y of [0.05, -0.05]) B.stud(c.m('snap'), L.P(-f * 0.02 + f * 0.24 * y, y, 0.0225), a.n, 0.0042, sk);
-    // an empty holster once things have got that bad
-    if (c.torn) return;
-    const gp = L.P(f * 0.02, 0.088, 0.012);
-    slab(c.m('gun'), { p: gp, n: a.n }, up, 0.074, 0.03, 0.013, sk, { square: 0.85 });
-    slab(c.m('grip'), { p: gp.clone().addScaledVector(L.dir(-f * 0.6, 0.8, 0), 0.05), n: a.n }, L.dir(-f * 0.4, 1, 0), 0.036, 0.086, 0.014, sk, { square: 0.8 });
-    // retention strap over the back of the slide
-    if (!c.ragged) {
-      sweep(c.m('main'), [L.P(f * 0.034, 0.06, 0.02), L.P(f * 0.03, 0.094, 0.03), L.P(f * 0.022, 0.108, 0.012), L.P(f * 0.02, 0.1, -0.004)], (): [number, number] => [0.002, 0.008], sk, { cols: 6, up: L.dir(1, 0, 0), caps: true });
-      B.stud(c.m('snap'), L.P(f * 0.032, 0.072, 0.0245), a.n, 0.0048, sk);
-    }
+    const fwd = L.dir(f, -0.24, 0);
+    const at = (u: number, v: number, w: number) => a.p.clone().addScaledVector(fwd, u).addScaledVector(up, v).addScaledVector(a.n, w);
+    // the pistol stands in it muzzle down, the end of the slide and the grip clear of the mouth for the hand; lost, once things have got that bad
+    const M = c.keep('hipR', { bone: 'Hips', at: at(-0.0475, 0.085, 0.0135), y: fwd, z: up.clone().negate(), pull: [0, 0, -0.13] }, c.torn ? null : (M) => {
+      pistol(c, 'gun', 'grip', M, sk);
+      // retention strap over the back of the slide
+      if (c.ragged || c.alone) return;
+      sweep(c.m('main'), [at(0.0145, 0.045, 0.0315), at(0.0145, 0.113, 0.0305), at(0.0145, 0.131, 0.0135), at(0.0145, 0.116, -0.001)], (): [number, number] => [0.008, 0.002], sk, { cols: 6, up: fwd, caps: true });
+      B.stud(c.m('snap'), at(0.0145, 0.056, 0.0325), a.n, 0.0048, sk);
+    });
+    holster(c.m('main'), M, sk);
+    for (const v of [0.02, -0.05]) B.stud(c.m('snap'), at(-0.024 - 0.1 * v, v, 0.0295), a.n, 0.0042, sk);
   },
 });
 

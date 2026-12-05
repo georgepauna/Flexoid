@@ -698,7 +698,7 @@ export const STORY: Record<string, ClipDef> = {
     fn: (p, _t, u) => {
       const b = sin(u * TAU * 2);
       const bounce = Math.abs(sin(u * TAU * 2));
-      guard(p, b, bounce);
+      guardArmed(p, b, bounce);
     },
   },
 
@@ -885,6 +885,13 @@ export const STORY: Record<string, ClipDef> = {
 /** Where the fists sit in the guard, from the chest joint, world axes. */
 export const GUARD_L: V3 = [0.1, 0.11, 0.38];
 export const GUARD_R: V3 = [0.06, 0.1, 0.2];
+const GUARD_BLADE: V3 = [-0.35, 0.75, 0.55];
+
+/** The guard as it is stood in, and as a draw ends: a blade in the rear fist is carried up and forward, clear of the face. The blows from the guard are bare-handed. */
+export function guardArmed(p: Pose, b = 0, bounce = 0): void {
+  guard(p, b, bounce);
+  p.grip('R', { up: GUARD_BLADE });
+}
 
 /** Fighting stance: side-on, lead foot and fist forward, rear fist at the chin, light on the feet. */
 export function guard(p: Pose, b: number, bounce: number): void {

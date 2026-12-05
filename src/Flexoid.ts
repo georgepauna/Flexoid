@@ -1,5 +1,5 @@
-import { AnimationAction, AnimationClip, AnimationMixer, Bone, BufferAttribute, BufferGeometry, Color, Group, LoopOnce, LoopRepeat, Matrix4, Mesh, MeshStandardMaterial, Object3D, Skeleton, SkinnedMesh } from 'three';
-import { BONE_DEFS, BONE_NAMES, BoneName } from './core/bones';
+import { AnimationAction, AnimationClip, AnimationMixer, Bone, BufferAttribute, BufferGeometry, Color, Group, LoopOnce, LoopRepeat, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Skeleton, SkinnedMesh, Vector3 } from 'three';
+import { BONE_DEFS, BONE_INDEX, BONE_NAMES, BoneName } from './core/bones';
 import { MeshBuilder } from './core/builder';
 import { BODY_PARAMS, BodyParams, resolveBody } from './core/params';
 import { Person, personBody, personColors, personFace, personOf } from './person';
@@ -13,10 +13,11 @@ import { grime } from './core/weather';
 import { Condition, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
 import { makeMaterial, weathered } from './materials';
 import { shadeFrom, shadeOcclusion } from './core/occlusion';
-import { bakeClip, CLIP_INFO, ClipContacts, ClipMark, ClipName, marksPassed } from './anim/clips';
+import { bakeClip, CLIP_INFO, ClipContacts, ClipMark, ClipName, isHanded, marksPassed } from './anim/clips';
 import { gestureBones, GestureOptions, Gestures, halvesOf } from './anim/layer';
 import { Stance, stanceOf } from './anim/fit';
 import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, HoldOptions } from './hold';
+import { Carry, CARRY_NAMES, CarryId, CarryInfo, ClipCarried, Kept, KeptData, mirrorBone, mirrorCarry, mirrorKept } from './carry';
 import { Expression, shapeFace } from './expression';
 import { bakeGameData, GameBuild, GameData, GameOptions, GamePiece, gameMeshes, gameSettings } from './game/bake';
 import './parts/all';
@@ -48,7 +49,12 @@ export interface PlayOptions {
   fade?: number;
   loop?: boolean;
   speed?: number;
+  /** The clip the other way round, left for right. Default: as the character is (a left-hander's handed clips are). */
+  mirror?: boolean;
 }
+
+/** The bone on the other side, by index: for a part worn the other way round. */
+const OTHER_SIDE = BONE_NAMES.map((n) => BONE_INDEX[mirrorBone(n)]);
 
 /**
  * A customisable, rigged, animated humanoid.
@@ -66,6 +72,17 @@ export class Flexoid {
   readonly mixer: AnimationMixer;
   /** The grip points: empty nodes on the hand bones where a held thing goes (see `hold`). */
   readonly grips: Record<Hand, Object3D> = { L: new Object3D(), R: new Object3D() };
+  /**
+   * The carry points this outfit gives, by place: where a thing is kept while no hand has it (`carry.ts`). Each is an
+   * empty node on a bone with the axes of the thing kept there, as a grip point has those of the thing held: a prop
+   * parented to `carry.hipL.node` sits in the scabbard, hilt up. `thing` gives the outfit's own sword or pistol.
+   */
+  readonly carry: Partial<Record<CarryId, Carry>> = {};
+  /**
+   * A clip that draws a thing or puts it away moves the outfit's own thing by itself: into the hand at its `take`,
+   * back on its carry point at its `stow`. False leaves that to you (`onMark`).
+   */
+  handling = true;
   rig!: Rig;
   /** Called from `update` for each moment the playing clip goes through (see `CLIP_INFO[name].marks`): a footfall, the blow landing, the hand on the thing. */
   onMark: ((mark: ClipMark, clip: ClipName) => void) | null = null;
@@ -83,6 +100,7 @@ export class Flexoid {
   private clips = new Map<string, AnimationClip>();
   private action: AnimationAction | null = null;
   private current: { name: ClipName; opts: PlayOptions } | null = null;
+  private leftHanded = false;
   private rigVersion = 0;
   private headGrid: HeadGrid | null = null;
   private held: Partial<Record<Hand, { object: Object3D; fingers: HandGrip | null }>> = {};
@@ -92,7 +110,15 @@ export class Flexoid {
   private game: GameOptions | null = null;
   private gameStats: GameBuild['stats'] | null = null;
   /** What each slot, and the body, was last built from: its meshes are kept for as long as none of it changes. */
-  private built = new Map<string, { def: PartDef | null; sig: string; reads: [string, unknown][]; covers: Cover[]; keys: string[]; skirts: Ctx['hung'] }>();
+  private built = new Map<string, { def: PartDef | null; sig: string; reads: [string, unknown][]; covers: Cover[]; keys: string[]; skirts: Ctx['hung']; carry: KeptData[] }>();
+  /** The carry points as clips are baked for them, and a number that changes when they do. */
+  private kept: Kept[] = [];
+  private keptKey = '';
+  private keptVersion = 0;
+  private keptMoved = false;
+  /** The kept things that are out as objects of their own (`thing`), so not drawn with their parts. */
+  private out = new Set<CarryId>();
+  private things = new Map<CarryId, Group>();
   /** The painted shading of each mesh as it was made; the shadows between pieces are laid over it again at every change. */
   private base = new WeakMap<BufferGeometry, Float32Array>();
   private rigKey = '';
@@ -161,6 +187,7 @@ export class Flexoid {
     this.face = { ...DEFAULT_FACE, ...personFace(this.person), ...config.face };
     this.detail = config.detail ?? 1;
     this.condition = config.condition ?? 'pristine';
+    this.leftHanded = config.leftHanded === true;
     this.applyParts(config.parts ?? {});
     if (opts.worker) {
       this.worker = opts.worker;
@@ -199,6 +226,7 @@ export class Flexoid {
     this.face = { ...DEFAULT_FACE, ...personFace(this.person), ...config.face };
     this.detail = config.detail ?? 1;
     this.condition = config.condition ?? 'pristine';
+    this.leftHanded = config.leftHanded === true;
     this.parts = {};
     this.applyParts(config.parts ?? {});
     return this.rebuild();
@@ -249,6 +277,7 @@ export class Flexoid {
     if (this.game) return this.rebuild();
     const mat = this.findMaterial(`${slot}_${channel}`);
     if (mat) this.tint(mat, color);
+    this.tintThings();
     return this;
   }
 
@@ -302,14 +331,16 @@ export class Flexoid {
     for (const s of SLOTS) {
       const sel = this.parts[s];
       if (!sel) parts[s] = null;
-      else if ((sel.colors && Object.keys(sel.colors).length) || sel.condition) {
+      else if ((sel.colors && Object.keys(sel.colors).length) || sel.condition || sel.filled === false || sel.mirror !== undefined) {
         const out: PartSelection = { id: sel.id };
         if (sel.colors && Object.keys(sel.colors).length) out.colors = { ...sel.colors };
         if (sel.condition) out.condition = sel.condition;
+        if (sel.filled === false) out.filled = false;
+        if (sel.mirror !== undefined) out.mirror = sel.mirror;
         parts[s] = out;
       } else parts[s] = sel.id;
     }
-    return { ...this.person, body: { ...this.body }, colors: { ...this.palette }, face: { ...this.face }, parts, condition: this.condition, detail: this.detail };
+    return { ...this.person, body: { ...this.body }, colors: { ...this.palette }, face: { ...this.face }, parts, condition: this.condition, detail: this.detail, ...(this.leftHanded ? { leftHanded: true } : {}) };
   }
 
   /** A bone to parent props to (weapons in a hand, a pet on a shoulder…). */
@@ -324,15 +355,37 @@ export class Flexoid {
     return Object.keys(CLIP_INFO) as ClipName[];
   }
 
-  /** Baked clip for this character's proportions (cached). */
-  getClip(name: ClipName): AnimationClip {
-    const key = name + '#' + this.rigVersion;
+  /**
+   * Baked clip for this character's proportions (cached). `mirror` gives it the other way round, left for right
+   * (`userData.mirrored`); by default a left-handed character's handed clips are (`isHanded`).
+   */
+  getClip(name: ClipName, mirror = this.mirrors(name)): AnimationClip {
+    const key = this.clipKey(name, mirror);
     let clip = this.clips.get(key);
     if (!clip) {
-      clip = bakeClip(name, this.rig);
+      clip = bakeClip(name, this.rig, undefined, this.kept, mirror);
       this.clips.set(key, clip);
     }
     return clip;
+  }
+  /** A clip is baked for the skeleton and, if it takes a thing from the body, for where this outfit keeps it. */
+  private clipKey(name: ClipName, mirror: boolean): string {
+    return name + (mirror ? '~' : '') + '#' + this.rigVersion + (CLIP_INFO[name].carry ? '.' + this.keptVersion : '');
+  }
+  private mirrors(name: ClipName, opts?: { mirror?: boolean }): boolean {
+    return opts?.mirror ?? (this.leftHanded && isHanded(name));
+  }
+
+  /** Left-handed or not (`config.leftHanded`): what plays goes over to the other hand, and what the outfit keeps to the other side. */
+  setLeftHanded(on: boolean): this {
+    if (on === this.leftHanded) return this;
+    this.leftHanded = on;
+    this.rebuild();
+    this.rebake();
+    return this;
+  }
+  get isLeftHanded(): boolean {
+    return this.leftHanded;
   }
 
   /**
@@ -345,7 +398,9 @@ export class Flexoid {
   }
 
   play(name: ClipName, opts: PlayOptions = {}): AnimationAction {
-    const clip = this.getClip(name);
+    const mirror = this.mirrors(name, opts);
+    const clip = this.getClip(name, mirror);
+    this.makeReady(name, mirror);
     const next = this.mixer.clipAction(clip);
     const loop = opts.loop ?? CLIP_INFO[name].loop;
     next.reset();
@@ -368,10 +423,10 @@ export class Flexoid {
   /**
    * Lay a clip's arms and head over whatever plays, the trunk and the legs going on as they were: `gesture('Wave')` while
    * `Walk` plays. Which of it is laid over is the clip's own `gesture` in `CLIP_INFO` (one arm, both, or the head alone; the
-   * neck and the head come with an arm), or `opts.part`. A gesture that does not loop hands the arms back as it ends;
+   * neck and the head come with an arm; 'upper' takes the spine and the chest too), or `opts.part`. A gesture that does not loop hands the arms back as it ends;
    * `gesture(null)` ends one that does. `play` leaves a gesture alone, `stop` ends it.
    */
-  gesture(name: ClipName | null, opts: GestureOptions = {}): AnimationAction | null {
+  gesture(name: ClipName | null, opts: GestureOptions & { mirror?: boolean } = {}): AnimationAction | null {
     this.layer ??= new Gestures(this.mixer);
     if (!name) {
       this.layer.stop(opts.fade);
@@ -379,7 +434,9 @@ export class Flexoid {
       return null;
     }
     this.over = { name, opts };
-    return this.layer.play(this.getClip(name), opts);
+    const mirror = this.mirrors(name, opts);
+    this.makeReady(name, mirror);
+    return this.layer.play(this.getClip(name, mirror), opts);
   }
 
   /** The gesture laid over what plays, while it has not begun to let go. */
@@ -406,11 +463,33 @@ export class Flexoid {
     this.mixer.update(dt);
     this.settleHands();
     this.live?.update(dt);
-    if (this.onMark && action && this.current) for (const mark of marksPassed(CLIP_INFO[this.current.name], from, action.time)) this.onMark(mark, this.current.name);
+    // the marks are the baked clip's own: those of a clip played the other way round are on the other side
+    if (action && this.current) for (const mark of marksPassed(action.getClip(), from, action.time)) this.atMark(mark, this.current.name, action.getClip());
     // of a gesture, the moments of the arms it plays
-    if (this.onMark && over && this.over) {
-      for (const mark of marksPassed(CLIP_INFO[this.over.name], overFrom, over.action.time)) if (gestureBones(over.part).includes(mark.bone)) this.onMark(mark, this.over.name);
+    if (over && this.over) {
+      for (const mark of marksPassed(over.clip, overFrom, over.action.time)) if (gestureBones(over.part).includes(mark.bone)) this.atMark(mark, this.over.name, over.clip);
     }
+  }
+
+  private atMark(mark: ClipMark, name: ClipName, clip: AnimationClip): void {
+    const use = this.handling && (mark.kind === 'take' || mark.kind === 'stow') ? (clip.userData.carry as ClipCarried | undefined) : undefined;
+    // only where the outfit has the place the clip was baked for: elsewhere the hand goes where such a thing usually is, and the thing is yours
+    if (use?.given && this.carry[use.point]) {
+      const node = this.carry[use.point]!.node;
+      if (mark.kind === 'stow') this.stow(use.hand, use.point);
+      else if (!this.held[use.hand]) {
+        // what is on the point, the outfit's own thing or one put there; from a carrier worn empty, nothing
+        const thing = node.children[0] ?? (this.carry[use.point]!.filled ? this.thing(use.point) : null);
+        if (thing) this.hold(thing, use.hand);
+      }
+    }
+    this.onMark?.(mark, name);
+  }
+
+  /** A clip that will take the outfit's own thing has it made beforehand, so the part is not redrawn in the middle of the move. */
+  private makeReady(name: ClipName, mirror: boolean): void {
+    const use = this.handling && CLIP_INFO[name].carry ? (this.getClip(name, mirror).userData.carry as ClipCarried | undefined) : undefined;
+    if (use?.given && this.carry[use.point]?.filled && CLIP_INFO[name].marks?.some((m) => m.kind === 'take')) this.thing(use.point);
   }
 
   // ---- the face at run time ------------------------------------------------------
@@ -468,6 +547,54 @@ export class Flexoid {
     return h.object;
   }
 
+  /**
+   * The thing the outfit keeps at a carry point, as an object of its own: the sword of the scabbard, the pistol of
+   * the holster. It is made in the frame a held thing has (`hold.ts`), one mesh a colour channel named
+   * `<holds>_<channel>` in the part's colours, and sits on its carry point until `hold` takes it into a hand; `stow`
+   * puts it back. From the first call the part is drawn without it, its mouth open. It follows the outfit: recoloured
+   * and worn with its part, and gone from the character with a part that keeps no such thing.
+   *
+   * `thing(id, false)` gives it back to the costume: the object is disposed of and the part drawn with it again.
+   * Null where the outfit keeps nothing there (no such part, a torn scabbard that lost its sword).
+   */
+  thing(id: CarryId, own = true): Object3D | null {
+    if (!own) {
+      const g = this.things.get(id);
+      if (!this.out.delete(id)) return null;
+      if (g) {
+        for (const h of ['L', 'R'] as const) if (this.held[h]?.object === g) this.release(h);
+        this.scrap(g);
+      }
+      this.things.delete(id);
+      this.rebuild();
+      return null;
+    }
+    if (!this.carry[id]?.thing) return null;
+    if (!this.out.has(id)) {
+      this.out.add(id);
+      this.rebuild();
+      // a worker's build comes later: the thing is here at once all the same
+      if (!this.things.has(id)) this.refreshThings(null);
+    }
+    return this.things.get(id) ?? null;
+  }
+
+  /**
+   * Put a thing on a carry point: what a hand holds (`stow('R', 'hipL')`) or any object made the way a held thing is.
+   * It sits there as it is carried, a sword hilt up in the scabbard, a pistol butt back in the holster.
+   */
+  stow(what: Object3D | Hand, id: CarryId): this {
+    const at = this.carry[id];
+    if (!at) throw new Error(`This outfit has no carry point "${id}" (see flexoid.carry)`);
+    const object = typeof what === 'string' ? this.held[what]?.object : what;
+    if (!object) return this;
+    for (const h of ['L', 'R'] as const) if (this.held[h]?.object === object) this.release(h);
+    object.position.set(0, 0, 0);
+    object.quaternion.identity();
+    at.node.add(object);
+    return this;
+  }
+
   /** What a hand holds, if anything. */
   holding(hand: Hand): Object3D | null {
     return this.held[hand]?.object ?? null;
@@ -497,6 +624,8 @@ export class Flexoid {
       const v = parts[slot];
       const sel: PartSelection | null = typeof v === 'string' ? { id: v } : v ? { id: v.id, colors: v.colors ? { ...v.colors } : undefined } : null;
       if (sel && typeof v === 'object' && v && v.condition && CONDITIONS.includes(v.condition)) sel.condition = v.condition;
+      if (sel && typeof v === 'object' && v && v.filled === false) sel.filled = false;
+      if (sel && typeof v === 'object' && v && typeof v.mirror === 'boolean') sel.mirror = v.mirror;
       if (sel && sel.id !== 'none' && getPart(slot, sel.id)) this.parts[slot] = sel;
       else delete this.parts[slot];
     }
@@ -655,7 +784,7 @@ export class Flexoid {
     this.layer?.stop(0);
     this.mixer.stopAllAction();
     for (const [key, clip] of this.clips) {
-      if (!key.endsWith('#' + this.rigVersion)) {
+      if (key !== this.clipKey(clip.name as ClipName, !!clip.userData.mirrored)) {
         for (const half of halvesOf(clip)) this.mixer.uncacheClip(half);
         this.mixer.uncacheClip(clip);
         this.clips.delete(key);
@@ -682,7 +811,14 @@ export class Flexoid {
       if (this.sent !== sent) return;
       this.stale = false;
       sent.body = { ...this.body };
-      this.worker!.postMessage({ flexoid: 'build', id: sent.id, config: this.toJSON(), game: this.game, face: this.faceSize });
+      // a part whose thing is out as an object is built without it there too
+      const config = this.toJSON();
+      for (const id of this.out) {
+        const slot = this.carry[id]?.slot;
+        const sel = slot && this.parts[slot];
+        if (slot && sel) config.parts![slot] = { ...sel, filled: false };
+      }
+      this.worker!.postMessage({ flexoid: 'build', id: sent.id, config, game: this.game, face: this.faceSize });
     });
   }
 
@@ -695,7 +831,8 @@ export class Flexoid {
       // skeleton, meshes and clip change together, so the character is whole at every frame
       const newRig = this.fit(body);
       this.show(m.data);
-      if (newRig) this.rebake();
+      this.refreshThings(null);
+      this.settle(newRig);
     }
     if (this.stale) return this.ask();
     const waiting = this.waiting.splice(0);
@@ -712,6 +849,7 @@ export class Flexoid {
     const built = gameMeshes(data);
     this.data = data;
     this.gameStats = built.stats;
+    this.setCarry(data.carry ?? []);
     for (const [key, m] of [['game_opaque', built.opaque], ['game_glass', built.glass]] as const) {
       if (m) this.place(key, m.geometry, m.material);
       else this.drop(key);
@@ -727,23 +865,10 @@ export class Flexoid {
     this.meshes.delete(key);
   }
 
-  /**
-   * Regenerate the meshes from the current configuration. With a worker this
-   * only asks for them: see `ready`.
-   */
-  rebuild(): this {
-    if (this.worker) {
-      // the first skeleton at once, so clips can be played while the first meshes are on their way
-      if (!this.rigKey) this.fit(this.body);
-      this.ask();
-      return this;
-    }
-    const newRig = this.fit(this.body);
-    const K = this.rig.K;
-
+  /** A context for building the parts of the current outfit: what is worn, and what a hat or a hood does to the hair. */
+  private context(): { c: Ctx; worn: [SlotId, PartDef, PartSelection][] } {
     const c = new Ctx(this.rig);
     c.detail = this.game ? gameSettings(this.game, this.detail).detail : this.detail;
-    const pieces: GamePiece[] | null = this.game ? [] : null;
     const worn: [SlotId, PartDef, PartSelection][] = [];
     for (const slot of SLOTS) {
       const sel = this.parts[slot];
@@ -774,7 +899,30 @@ export class Flexoid {
       c.hoodUp = true;
       if (!c.hideHair && c.hatLine === null) c.hatLine = this.rig.tubes.head.m('ears', -0.02);
     }
+    c.out = this.out;
+    return { c, worn };
+  }
 
+  private level(slot: SlotId, sel: PartSelection): number {
+    return slot === 'hair' || slot === 'beard' ? 0 : Math.max(0, CONDITIONS.indexOf(sel.condition ?? this.condition));
+  }
+
+  /**
+   * Regenerate the meshes from the current configuration. With a worker this
+   * only asks for them: see `ready`.
+   */
+  rebuild(): this {
+    if (this.worker) {
+      // the first skeleton at once, so clips can be played while the first meshes are on their way
+      if (!this.rigKey) this.fit(this.body);
+      this.ask();
+      return this;
+    }
+    const newRig = this.fit(this.body);
+    const K = this.rig.K;
+
+    const { c, worn } = this.context();
+    const pieces: GamePiece[] | null = this.game ? [] : null;
     const seen = new Set<string>();
     const covers: Cover[] = [];
     // A part is drawn again only when it changed or something it asked about the outfit did (`Ctx.reads`);
@@ -782,15 +930,23 @@ export class Flexoid {
     const keep = !pieces;
     if (!keep) this.built.clear();
     const stays = new Set<string>(['body']);
+    const carried: KeptData[] = [];
+    const fresh = new Set<SlotId>();
     for (const [slot, def, sel] of worn) {
       if (slot === 'hair' && c.hideHair) continue;
-      const level = slot === 'hair' || slot === 'beard' ? 0 : Math.max(0, CONDITIONS.indexOf(sel.condition ?? this.condition));
+      const level = this.level(slot, sel);
       stays.add(slot);
-      const sig = `${def.id} ${level} ${c.detail}`;
+      c.filled = sel.filled !== false;
+      // what keeps a thing is worn on the side of the hand that takes it
+      const flip = this.flips(def, sel);
+      c.out = flip ? new Set([...this.out].map(mirrorCarry)) : this.out;
+      // a part that keeps things is drawn again when one of them comes or goes
+      const sig = `${def.id} ${level} ${c.detail}` + (def.keeps ? ` ${c.filled} ${flip} ${Object.keys(def.keeps).filter((id) => c.out.has(id as CarryId))}` : '');
       const kept = this.built.get(slot);
       if (kept && kept.def === def && kept.sig === sig && c.same(kept.reads)) {
         covers.push(...kept.covers);
         c.hung.push(...kept.skirts);
+        carried.push(...kept.carry);
         for (const key of kept.keys) {
           seen.add(key);
           this.recolor(key);
@@ -821,6 +977,11 @@ export class Flexoid {
       }
       c.tears.fray(c.b);
       c.tears.clip(c.b);
+      if (flip) {
+        c.b.mirror((i) => OTHER_SIDE[i]);
+        c.kept = c.kept.map(mirrorKept);
+        c.out = this.out;
+      }
       const own = def.covers ? uncover(def.covers(c), c.tears.exposed()) : [];
       covers.push(...own);
       const keys = this.commit(slot, c.b, K, seen, (ch) => {
@@ -830,7 +991,10 @@ export class Flexoid {
         return makeMaterial(`${slot}_${ch}`, cd.kind ?? 'cloth', this.resolveColor(sel.colors?.[ch] ?? cd.color), { opacity: cd.opacity ?? 1, wear: cd.color.startsWith('@') ? 0 : level });
       }, level, SLOTS.indexOf(slot) * 13 + 1, pieces, (ch) => def.channels[ch] === INK);
       if (bust?.asked) for (const [k, v] of lying) c.reads.set(k, v);
-      if (keep) this.built.set(slot, { def, sig, reads: [...c.reads], covers: own, keys, skirts: c.hung.slice(hung) });
+      const carry = c.kept.map((k): KeptData => ({ ...k, slot, filled: c.home(k.id), at: k.at.toArray(), q: k.q.toArray() as KeptData['q'] }));
+      carried.push(...carry);
+      fresh.add(slot);
+      if (keep) this.built.set(slot, { def, sig, reads: [...c.reads], covers: own, keys, skirts: c.hung.slice(hung), carry });
     }
     for (const slot of this.built.keys()) if (!stays.has(slot)) this.built.delete(slot);
     // the body, less what the clothes cover
@@ -855,7 +1019,7 @@ export class Flexoid {
         }
         return makeMaterial(`body_${ch}`, cd.kind, this.bodyColor(ch as keyof typeof BODY_CHANNELS));
       }, 0, 0, pieces);
-      if (keep) this.built.set('body', { def: null, sig: bodySig, reads: [...c.reads], covers: [], keys, skirts: [] });
+      if (keep) this.built.set('body', { def: null, sig: bodySig, reads: [...c.reads], covers: [], keys, skirts: [], carry: [] });
     }
     // from here on the torso's surface is that of what is worn on it
     if (this.rig.bust) this.rig.bust.span = c.worn.top ? bustSpan(c, 'top') : 0;
@@ -870,8 +1034,10 @@ export class Flexoid {
         p.geometry.dispose();
         p.material.dispose();
       }
+      data.carry = carried;
       this.show(data);
     } else {
+      this.setCarry(carried);
       for (const key of [...this.meshes.keys()]) if (!seen.has(key)) this.drop(key);
       // contact shadows between the pieces, over the shading each was painted with
       shadeFrom([...this.meshes.values()].map((m) => m.geometry), (g) => this.base.get(g), K);
@@ -880,8 +1046,146 @@ export class Flexoid {
         this.live.refresh();
       }
     }
-    if (newRig) this.rebake();
+    this.refreshThings(fresh);
+    this.settle(newRig);
     return this;
+  }
+
+  /** A new skeleton, or a thing kept elsewhere: what plays is baked again for it. */
+  private settle(newRig: boolean): void {
+    const moved = this.keptMoved && [this.current, this.layer?.current ? this.over : null].some((p) => p && CLIP_INFO[p.name].carry);
+    this.keptMoved = false;
+    if (newRig || moved) this.rebake();
+  }
+
+  /** Put the carry points the outfit gives on their bones, as nodes named like the place, and take away those it gives no more. */
+  private setCarry(list: KeptData[]): void {
+    const { joints, K } = this.rig;
+    const seen = new Set<CarryId>();
+    this.kept = [];
+    for (const k of list) {
+      // where two parts keep something at the same place, the first worn has it
+      if (seen.has(k.id)) continue;
+      seen.add(k.id);
+      const node = this.carry[k.id]?.node ?? new Object3D();
+      node.name = CARRY_NAMES[k.id];
+      node.position.fromArray(k.at).sub(joints[k.bone]).multiplyScalar(K);
+      node.quaternion.fromArray(k.q);
+      const info: CarryInfo = { id: k.id, slot: k.slot, holds: k.holds, pull: [k.pull[0] * K, k.pull[1] * K, k.pull[2] * K], thing: k.thing, filled: k.thing && k.filled };
+      node.userData.carry = info;
+      if (node.parent !== this.bones[k.bone]) this.bones[k.bone].add(node);
+      this.carry[k.id] = { ...info, node, bone: k.bone };
+      this.kept.push({ id: k.id, bone: k.bone, at: new Vector3().fromArray(k.at), q: new Quaternion().fromArray(k.q), holds: k.holds, pull: k.pull, thing: k.thing });
+    }
+    for (const id of Object.keys(this.carry) as CarryId[]) {
+      if (seen.has(id)) continue;
+      this.carry[id]!.node.removeFromParent();
+      delete this.carry[id];
+    }
+    const key = JSON.stringify(this.kept.map((k) => [k.id, k.bone, k.holds, k.at.toArray(), k.q.toArray()]));
+    if (key !== this.keptKey) {
+      this.keptKey = key;
+      this.keptVersion++;
+      this.keptMoved = true;
+    }
+  }
+
+  /** A part that keeps a thing is worn the other way round by a left-hander, or where it says so itself. */
+  private flips(def: PartDef, sel: PartSelection): boolean {
+    return !!def.keeps && (sel.mirror ?? this.leftHanded);
+  }
+
+  /** The things that are out as objects follow the outfit: made again when their part was (`fresh`; null: all of them), recoloured, and gone with a part that keeps no such thing. */
+  private refreshThings(fresh: Set<SlotId> | null): void {
+    for (const id of [...this.out]) {
+      const at = this.carry[id];
+      let g = this.things.get(id);
+      if (!at?.thing) {
+        // what sat on the carry point went with it; what is in a hand or was put somewhere else is left there, the user's from now on
+        this.out.delete(id);
+        this.things.delete(id);
+        if (g && g.parent && !g.parent.parent && Object.values(CARRY_NAMES).includes(g.parent.name as never)) this.scrap(g);
+        continue;
+      }
+      if (!g) {
+        g = new Group();
+        this.things.set(id, g);
+        at.node.add(g);
+      }
+      g.name = at.holds;
+      if (!g.children.length || !fresh || fresh.has(at.slot)) this.makeThing(id, g);
+    }
+    this.tintThings();
+  }
+
+  /** Build the thing kept at a carry point by itself: the part once more, with only that thing drawn, moved into the thing's own frame. */
+  private makeThing(id: CarryId, g: Group): void {
+    this.scrap(g, true);
+    const at = this.carry[id]!;
+    const sel = this.parts[at.slot];
+    const def = sel && getPart(at.slot, sel.id);
+    if (!sel || !def) return;
+    const { c } = this.context();
+    const level = this.level(at.slot, sel);
+    // the thing itself is the same whichever side it is worn on: built as the part has it, unmirrored
+    const from = this.flips(def, sel) ? mirrorCarry(id) : id;
+    c.b = new MeshBuilder();
+    c.solo = new MeshBuilder();
+    c.alone = from;
+    c.begin(def, level);
+    def.build(c);
+    const k = c.kept.find((k) => k.id === from);
+    if (!k) return;
+    // into the thing's frame before it is painted, so its shading is that of the thing held upright
+    const inv = new Matrix4().compose(k.at, k.q, new Vector3(1, 1, 1)).invert();
+    const v = new Vector3();
+    for (const s of c.solo.sinks.values()) {
+      for (let i = 0; i < s.pos.length; i += 3) {
+        v.fromArray(s.pos, i).applyMatrix4(inv).toArray(s.pos, i);
+        v.fromArray(s.nor, i).transformDirection(inv).toArray(s.nor, i);
+      }
+    }
+    const mats = new Map<string, MeshStandardMaterial>();
+    const mat = (ch: string) => {
+      let m = mats.get(ch);
+      const cd = def.channels[ch];
+      if (!m) mats.set(ch, (m = makeMaterial(`${at.holds}_${ch}`, cd.kind ?? 'cloth', this.resolveColor(sel.colors?.[ch] ?? cd.color), { opacity: cd.opacity ?? 1, wear: cd.color.startsWith('@') ? 0 : level })));
+      return m;
+    };
+    for (const { channel, geometry } of c.solo.build(this.rig.K, (ch) => mat(ch).userData.uvRepeat ?? 1, (ch) => mat(ch).userData.paint ?? 0)) {
+      geometry.deleteAttribute('skinIndex');
+      geometry.deleteAttribute('skinWeight');
+      geometry.computeBoundingSphere();
+      const mesh = new Mesh(geometry, mat(channel));
+      mesh.name = `${at.holds}_${channel}`;
+      mesh.userData.channel = channel;
+      mesh.castShadow = mesh.receiveShadow = true;
+      g.add(mesh);
+    }
+  }
+
+  /** Give the things the colours their parts have now. */
+  private tintThings(): void {
+    for (const [id, g] of this.things) {
+      const slot = this.carry[id]?.slot;
+      const sel = slot && this.parts[slot];
+      const def = sel && getPart(slot, sel.id);
+      if (!sel || !def) continue;
+      for (const m of g.children as Mesh[]) {
+        const ch = m.userData.channel as string;
+        if (def.channels[ch]) this.tint(m.material as MeshStandardMaterial, this.resolveColor(sel.colors?.[ch] ?? def.channels[ch].color));
+      }
+    }
+  }
+
+  /** Dispose of a thing's meshes, and unless `keep`, take it from wherever it is. */
+  private scrap(g: Group, keep = false): void {
+    for (const m of [...g.children] as Mesh[]) {
+      m.geometry.dispose();
+      (m.material as MeshStandardMaterial).dispose();
+      g.remove(m);
+    }
+    if (!keep) g.removeFromParent();
   }
 
   /** One skinned mesh per material channel, named like its material: "hat_main", "body_skin". */
@@ -964,6 +1268,8 @@ export class Flexoid {
     this.mixer.stopAllAction();
     for (const mesh of this.meshes.values()) this.disposeMesh(mesh);
     this.meshes.clear();
+    for (const g of this.things.values()) this.scrap(g);
+    this.things.clear();
     this.skeleton.dispose();
     this.object.clear();
   }

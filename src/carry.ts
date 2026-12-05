@@ -1,0 +1,127 @@
+import { Matrix4, Object3D, Quaternion, Vector3 } from 'three';
+import { BoneName } from './core/bones';
+import type { SlotId } from './parts/types';
+import type { Hand } from './hold';
+
+/**
+ * Things kept on the body. Where a thing is while no hand has it is a carry
+ * point: an empty node on a bone, named as below and written to the exported
+ * file with the skeleton, as the grip points are. A point is there only where
+ * the outfit gives one (a scabbard, a holster): `flexoid.carry` lists those a
+ * character has, and a part's `keeps` those it brings.
+ *
+ * A carry point has the axes of the thing kept there, the same ones a grip
+ * point gives it in the hand (hold.ts: +Y along the handle out past the thumb,
+ * +Z the way the knuckles face, the origin where the hand takes it). So one
+ * model serves both: parented to the carry point it sits as it is carried, a
+ * sword hilt up in its scabbard, a pistol butt back in its holster; parented
+ * to the grip point it is in the fist.
+ */
+export const CARRY_NAMES = {
+  hipL: 'LeftHipCarry',
+  hipR: 'RightHipCarry',
+  beltFront: 'BeltFrontCarry',
+  beltBack: 'BeltBackCarry',
+  thighL: 'LeftThighCarry',
+  thighR: 'RightThighCarry',
+  chest: 'ChestCarry',
+  backL: 'LeftBackCarry',
+  backR: 'RightBackCarry',
+  sideL: 'LeftSideCarry',
+  sideR: 'RightSideCarry',
+} as const;
+/** The places: on the belt at either hip, in front and in the small of the back; low on a thigh; on the chest; across the back with the handle over either shoulder; slung at either side. */
+export type CarryId = keyof typeof CARRY_NAMES;
+export const CARRY_IDS = Object.keys(CARRY_NAMES) as CarryId[];
+
+/** What a carry point says of itself: on `flexoid.carry`, and in the node's extras in a file (`userData.carry` once three has loaded it). */
+export interface CarryInfo {
+  id: CarryId;
+  /** The slot of the part that gives it. */
+  slot: SlotId;
+  /** What is kept there, in a word: 'sword', 'dagger', 'pistol', 'rifle', 'axe', 'bow'. A clip that draws says which kinds it is for. */
+  holds: string;
+  /** The way out: which way and how far the thing travels before it is free, in its own axes and in metres. A blade leaves its scabbard hilt first, [0, -length, 0]; a pistol its holster butt first, [0, 0, -depth]. Zeros where it only has to be lifted off. */
+  pull: [number, number, number];
+  /** The part has a thing of its own to keep there (`flexoid.thing(id)` is that thing as an object); false where it is lost (a torn scabbard) or there never was one. */
+  thing: boolean;
+  /** That thing is drawn in its place as part of the costume. False once it is out as an object of its own, or the part is worn with `filled: false`. */
+  filled: boolean;
+}
+
+/** A carry point of a character: what it says, and the node itself, a child of its bone. */
+export interface Carry extends CarryInfo {
+  node: Object3D;
+  bone: BoneName;
+}
+
+/** A carry point as a part gives it while it is built: on a bone, at a place and a turn in the rest pose, in reference metres. */
+export interface Kept {
+  id: CarryId;
+  bone: BoneName;
+  at: Vector3;
+  q: Quaternion;
+  holds: string;
+  pull: [number, number, number];
+  thing: boolean;
+}
+
+/** A carry point of a worn part as plain numbers (reference metres): what a game build made on another thread sends with its mesh. */
+export interface KeptData extends Omit<Kept, 'at' | 'q'> {
+  slot: SlotId;
+  filled: boolean;
+  at: [number, number, number];
+  q: [number, number, number, number];
+}
+
+/** What a clip that takes a thing from the body, or puts it back, is drawn for. */
+export interface ClipCarry {
+  /** The hand that takes it. */
+  hand: Hand;
+  /** The places it can take it from, the likeliest first: a character is given the first its outfit has. */
+  points: CarryId[];
+  /** The kinds of thing (`CarryInfo.holds`) it is for. */
+  holds: string[];
+}
+/** The same of a baked clip (`clip.userData.carry`, the animation's extras in a file): the one place this body takes it from. */
+export interface ClipCarried {
+  hand: Hand;
+  point: CarryId;
+  holds: string;
+  /** The outfit the clip was baked for gives that point. False: it goes where such a thing is usually carried. */
+  given: boolean;
+}
+
+const swap = (s: string, a: string, b: string) => (s.startsWith(a) ? b + s.slice(a.length) : s.startsWith(b) ? a + s.slice(b.length) : s);
+/** The same place on the other side of the body. */
+export const mirrorCarry = (id: CarryId): CarryId => (/[LR]$/.test(id) ? id.slice(0, -1) + (id.endsWith('L') ? 'R' : 'L') : id) as CarryId;
+export const mirrorBone = (bone: BoneName): BoneName => swap(bone, 'Left', 'Right') as BoneName;
+
+/** A carry point's turn from the way two of the thing's axes point: its +Y, and as near as can be its +Z. */
+export function carryTurn(y: Vector3, z: Vector3): Quaternion {
+  const Y = y.clone().normalize();
+  const Z = z.clone().addScaledVector(Y, -z.dot(Y)).normalize();
+  return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3().crossVectors(Y, Z), Y, Z));
+}
+
+/** A carry point on the other side of the body: the thing itself is not mirrored, so its own left changes sides. */
+export function mirrorKept(k: Kept): Kept {
+  const flip = (v: Vector3) => {
+    v.applyQuaternion(k.q);
+    return v.setX(-v.x);
+  };
+  return { ...k, id: mirrorCarry(k.id), bone: mirrorBone(k.bone), at: k.at.clone().setX(-k.at.x), q: carryTurn(flip(new Vector3(0, 1, 0)), flip(new Vector3(0, 0, 1))) };
+}
+
+/** The same clip for the other hand. */
+export const mirrorUse = (use: ClipCarry): ClipCarry => ({ ...use, hand: use.hand === 'L' ? 'R' : 'L', points: use.points.map(mirrorCarry) });
+
+/** The carry points of a character loaded from an exported file, by place. */
+export function carryPoints(root: Object3D): Partial<Record<CarryId, Carry>> {
+  const out: Partial<Record<CarryId, Carry>> = {};
+  root.traverse((node) => {
+    const info = node.userData.carry as CarryInfo | undefined;
+    if (info?.id && CARRY_NAMES[info.id] === node.name && node.parent) out[info.id] = { ...info, node, bone: node.parent.name as BoneName };
+  });
+  return out;
+}

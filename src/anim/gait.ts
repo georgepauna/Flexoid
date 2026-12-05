@@ -2,6 +2,7 @@ import { BoneName } from '../core/bones';
 import { Pose } from './pose';
 import type { SeatInfo } from './contact';
 import type { GesturePart } from './layer';
+import type { ClipCarry } from '../carry';
 
 export type ClipGroup = 'Basics' | 'Move' | 'Traverse' | 'Talk' | 'Feel' | 'Act' | 'Work' | 'Fight' | 'Ranged';
 
@@ -30,8 +31,10 @@ export interface HandUse {
  * 'struck': the blow this clip is the answer to arrives. Start the clip so that this meets the other one's 'strike'.
  * 'reach': the hand is on the thing: it is picked up or caught, the handle is taken, two hands meet.
  * 'release': the hand lets go of what it had: handed over, set down, let be.
+ * 'take': a thing kept on the body leaves its place in the hand that reached for it: move it from the carry point to that hand's grip point.
+ * 'stow': it is back in its place, the hand still on it: move it from the grip point to the carry point. The `release` follows.
  */
-export type MarkKind = 'step' | 'leap' | 'land' | 'strike' | 'launch' | 'struck' | 'reach' | 'release';
+export type MarkKind = 'step' | 'leap' | 'land' | 'strike' | 'launch' | 'struck' | 'reach' | 'release' | 'take' | 'stow';
 
 /** A moment in a clip for a game to hang something on: a sound, a puff of dust, the damage, a thing changing hands. */
 export interface ClipMark {
@@ -62,10 +65,20 @@ export interface ClipInfo {
   hands?: { L?: HandUse; R?: HandUse };
   /** What the body is sat on, for the clips that sit. Where the seat, the feet and the hands are depends on the body: see `contacts` on the baked clip. */
   seat?: SeatInfo;
-  /** Its arms and head read over a gait too (a wave over a walk): which of them to lay over, one arm, both, or the head alone. Left out where the whole body is the gesture. */
+  /** Its arms and head read over a gait too (a wave over a walk): which of them to lay over, one arm, both, the head alone, or all above the hips ('upper': a draw, where the trunk goes with the arm). Left out where the whole body is the gesture. */
   gesture?: GesturePart;
   /** The clip's moments, in order: footfalls, the blow landing, the hand on the thing. Left out where it has none. */
   marks?: ClipMark[];
+  /**
+   * The clip takes a thing from where it is kept on the body, or puts it back: with which hand, from which places and
+   * what kinds of thing. The hand finds the place on each body; the baked clip says which place it was given (`userData.carry`).
+   */
+  carry?: ClipCarry;
+  /** The clip it leaves from and the one it ends in, pose for pose: a draw ends where `Guard` begins. Left out: standing easy, as every one-shot starts and ends. */
+  from?: string;
+  into?: string;
+  /** On a baked clip: it was baked the other way round, left for right, as a left-hander does it. Hands, marks and carry are those of the mirrored clip. */
+  mirrored?: boolean;
 }
 
 /**

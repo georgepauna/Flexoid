@@ -1,5 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
-import { BONE_DEFS, BONE_NAMES, BoneName, FINGERS } from '../core/bones';
+import { BONE_DEFS, BONE_NAMES, BONE_PARENT, BoneName, FINGERS } from '../core/bones';
+import type { Kept } from '../carry';
 import { Rig } from '../core/rig';
 import { clamp, DEG, smoothstep } from '../core/math';
 
@@ -46,8 +47,26 @@ export interface Reach {
    * 'head': from that joint, turning with it. 'body': from the chest joint but
    * square to the world, for hands that hold a line while the trunk turns
    * behind them. Default 'chest'.
+   *
+   * 'carry': from the place on the body where the thing the clip is about is kept (`ClipInfo.carry`), in that thing's
+   * own axes and not mirrored. There it is the hand's grip point that goes to the spot, not the wrist, and the forearm
+   * and the wrist turn the hand to lie along the handle: [0, 0, 0] is the hand closed on a hilt in its scabbard.
    */
-  space?: 'world' | 'hips' | 'chest' | 'head' | 'body';
+  space?: 'world' | 'hips' | 'chest' | 'head' | 'body' | 'carry';
+  /** With 'carry': 0..1, how far the thing has come along its way out of what keeps it (`CarryInfo.pull`). No further than the arm can follow. */
+  out?: number;
+  /**
+   * In a clip that draws or puts away (`ClipInfo.carry`): 0..1, how far the hand is turned to lie along the handle of
+   * the thing, as that lies on its way out (`threaded`). Default 1 with 'carry', 0 anywhere else: give it to a reach
+   * the hand makes while the blade is still coming out of its scabbard. Below 0 the hand lies the other way round,
+   * thumb to the mouth: the hand that steadies a scabbard.
+   */
+  hand?: number;
+  /**
+   * With a hand turned to a handle (`hand`): the side of the handle the wrist is on, in the chest's frame as `elbow`
+   * is. The hand that goes to a hilt at the far hip comes to it from the front. Left out, whichever side is the least turn.
+   */
+  from?: [number, number, number];
   /** Which way the elbow points, in the chest's frame: default down, a little out and back. */
   elbow?: [number, number, number];
   /**
@@ -89,6 +108,12 @@ export interface GripAim {
   lead?: 'up' | 'fwd';
   /** 0..1: fades it in from the way the hand holds a thing by itself. */
   mix?: number;
+  /**
+   * 0..1: how far the thing lies as it does where the body keeps it (`ClipInfo.carry`), whatever the rest says and
+   * whichever way the hand is turned on it. At 1 a blade is in line with its scabbard, and once the hand leaves that
+   * line it still runs through the mouth (`threaded`). A thing that has come clear is let go of it by itself.
+   */
+  stowed?: number;
 }
 
 /**
@@ -108,6 +133,8 @@ export class Pose {
   thumb: { L: number | null; R: number | null } = { L: null, R: null };
   reachL: Reach | null = null;
   reachR: Reach | null = null;
+  /** Reaches laid over the first, in order (see `reachOver`). */
+  over: { L: Reach[]; R: Reach[] } = { L: [], R: [] };
   /** Which way the thing in each hand points, where the clip says (see `grip`). */
   grips: { L: GripAim | null; R: GripAim | null } = { L: null, R: null };
 
@@ -122,6 +149,8 @@ export class Pose {
     this.footR = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0 };
     this.curl.L = this.curl.R = 0.26;
     this.reachL = this.reachR = null;
+    this.over.L = [];
+    this.over.R = [];
     this.grips.L = this.grips.R = null;
     this.index.L = this.index.R = null;
     this.thumb.L = this.thumb.R = null;
@@ -198,9 +227,49 @@ export class Pose {
     else this.reachR = r;
     return this;
   }
+  /**
+   * Another reach laid over what the arm has so far: at `mix` 1 the arm is all its own, below that the wrist is part
+   * of the way there from where `reach` (or the reach laid over before it) had it. For a hand that goes from one
+   * place to another: it travels between them, and the elbow with it.
+   */
+  reachOver(side: 'L' | 'R', r: Reach): this {
+    this.over[side].push(r);
+    return this;
+  }
   foot(side: 'L' | 'R', f: FootPose): this {
     const t = side === 'L' ? this.footL : this.footR;
     Object.assign(t, { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0 }, f);
+    return this;
+  }
+
+  /** The same pose the other way round, left for right: what a left-hander does with a clip drawn for the right hand. */
+  mirror(): this {
+    const flip = (q: Quaternion) => q.set(q.x, -q.y, -q.z, q.w);
+    for (const n of BONE_NAMES) {
+      if (n.startsWith('Left')) {
+        const a = this.q[n], b = this.q[('Right' + n.slice(4)) as BoneName];
+        _q.copy(a);
+        a.copy(flip(b));
+        b.copy(flip(_q));
+      } else if (!n.startsWith('Right')) flip(this.q[n]);
+    }
+    this.hipsOffset.x = -this.hipsOffset.x;
+    [this.footL, this.footR] = [this.footR, this.footL];
+    this.footL.x = -this.footL.x;
+    this.footR.x = -this.footR.x;
+    for (const o of [this.curl, this.index, this.thumb, this.over, this.grips] as { L: unknown; R: unknown }[]) [o.L, o.R] = [o.R, o.L];
+    [this.reachL, this.reachR] = [this.reachR, this.reachL];
+    // a place in a kept thing's own axes: the thing is not mirrored, so its own left changes sides
+    const there = (r: Reach): Reach => (r.space === 'carry' ? { ...r, at: [-r.at[0], r.at[1], r.at[2]] } : r);
+    if (this.reachL) this.reachL = there(this.reachL);
+    if (this.reachR) this.reachR = there(this.reachR);
+    this.over.L = this.over.L.map(there);
+    this.over.R = this.over.R.map(there);
+    const way = <T>(v: T): T => (Array.isArray(v) ? ([-v[0], v[1], v[2]] as T) : v);
+    for (const side of ['L', 'R'] as const) {
+      const g = this.grips[side];
+      if (g) this.grips[side] = { ...g, up: way(g.up), fwd: way(g.fwd), free: way(g.free) };
+    }
     return this;
   }
 }
@@ -211,6 +280,36 @@ export interface Frame {
   hips: Vector3;
   chestQ: Quaternion;
   chestP: Vector3;
+  /** Where the thing the clip is about is kept, and how it lies there, in the character's space: only for a clip that says (`ClipInfo.carry`). */
+  carry?: { at: Vector3; q: Quaternion };
+}
+
+/** Which way the elbow points where a reach does not say, in the chest's frame: down, a little out and back. */
+const ELBOW: readonly number[] = [0.35, -1, -0.3];
+/** How far the forearm turns, and the wrist bends, to lay a hand along a handle (radians). */
+const ROLL = 2;
+const WRIST = 1.2;
+/** From where the hand takes a kept thing to the mouth of what keeps it, and how far past its way out it goes before it is all the hand's (metres). */
+const MOUTH = 0.07;
+const CLEAR = 0.3;
+
+const _back = new Vector3();
+const _to = new Vector3();
+
+/**
+ * How a thing lies on its way out of what keeps it, or back in, with its grip point at `g`: turned from the way it
+ * sits there so that its way out still runs through the mouth, as a blade has to. `near` is 1 until it is clear and 0
+ * once it is well away. `at` and `q` are where it is kept (`Frame.carry`), `pull` its way out, `K` the scale they are in.
+ */
+export function threaded(at: Vector3, q: Quaternion, pull: readonly number[], g: Vector3, K = 1): { q: Quaternion; near: number } {
+  const back = _back.set(-pull[0], -pull[1], -pull[2]);
+  const len = back.length() * K;
+  const to = _to.copy(at).sub(g);
+  if (len < 1e-6) return { q: q.clone(), near: 1 - smoothstep(MOUTH * K, (MOUTH + CLEAR) * K, to.length()) };
+  back.normalize().applyQuaternion(q);
+  const far = to.addScaledVector(back, MOUTH * K).length();
+  const lie = far > 1e-6 ? new Quaternion().setFromUnitVectors(back, to.multiplyScalar(1 / far)).multiply(q) : q.clone();
+  return { q: lie, near: 1 - smoothstep(len + MOUTH * K, len + (MOUTH + CLEAR) * K, far) };
 }
 
 const _v = new Vector3();
@@ -247,8 +346,11 @@ export class Solver {
   private toesY: number;
   private stoop: number;
 
-  /** `posture: false` leaves out the body's stoop: the T-pose is the same for everyone. */
-  constructor(private rig: Rig, posture = true) {
+  /**
+   * `posture: false` leaves out the body's stoop: the T-pose is the same for everyone. `carry` is the place on the
+   * body a clip takes its thing from, with the hands' grip frames (`gripFrame`): what `space: 'carry'` reaches for.
+   */
+  constructor(private rig: Rig, posture = true, private carry: { kept: Kept; grips: Record<'L' | 'R', { position: Vector3; quaternion: Quaternion }> } | null = null) {
     this.stoop = posture ? clamp(rig.params.stoop ?? 0, 0, 1) : 0;
     this.K = rig.K;
     this.legLen = rig.dims.legU + rig.dims.legL;
@@ -369,24 +471,29 @@ export class Solver {
     const spineP = hipsP.clone().add(_v.copy(this.off.Spine).applyQuaternion(hipsQ));
     const chestP = spineP.clone().add(_v.copy(this.off.Chest).applyQuaternion(spineW));
 
+    // where the clip's thing is kept, carried by its bone (trunk and legs are final; a place on an arm would not be)
+    let kept: { at: Vector3; q: Quaternion } | null = null;
+    if (this.carry) {
+      const k = this.carry.kept;
+      const chain: BoneName[] = [];
+      for (let bone: BoneName | null = k.bone; bone && bone !== 'Hips'; bone = BONE_PARENT[bone]) chain.unshift(bone);
+      const at = hipsP.clone();
+      const q = hipsQ.clone();
+      for (const bone of chain) {
+        at.add(_v.copy(this.off[bone]).applyQuaternion(q));
+        q.multiply(p.q[bone]);
+      }
+      kept = { at: at.add(_v.copy(k.at).sub(rig.joints[k.bone]).applyQuaternion(q)), q: q.multiply(k.q) };
+    }
+
     // arms sent to a point: two-bone IK from the shoulder to the wrist
     for (const side of ['L', 'R'] as const) {
-      const r = side === 'L' ? p.reachL : p.reachR;
-      const mix = clamp(r?.mix ?? 1, 0, 1);
-      if (!r || mix <= 0) continue;
+      const first = side === 'L' ? p.reachL : p.reachR;
+      const list = (first ? [first, ...p.over[side]] : p.over[side]).filter((r) => (r.mix ?? 1) > 0);
+      if (!list.length) continue;
       const s = side === 'L' ? 1 : -1;
       const P = side === 'L' ? 'Left' : 'Right';
-      const target = new Vector3(r.at[0] * s, r.at[1], r.at[2]);
-      const space = r.space ?? 'chest';
-      if (space === 'hips') target.applyQuaternion(hipsQ).add(hipsP);
-      else if (space === 'chest') target.applyQuaternion(chestQ).add(chestP);
-      else if (space === 'body') target.add(chestP);
-      else if (space === 'head') {
-        const neckW = chestQ.clone().multiply(p.q.Neck);
-        const headW = neckW.clone().multiply(p.q.Head);
-        const headP = chestP.clone().add(_v.copy(this.off.Neck).applyQuaternion(chestQ)).add(_v.copy(this.off.Head).applyQuaternion(neckW));
-        target.applyQuaternion(headW).add(headP);
-      }
+      const posed = p.q[(P + 'Hand') as BoneName].clone(); // the wrist as `arm` gave it
       const shoulderW = chestQ.clone().multiply(p.q[(P + 'Shoulder') as BoneName]);
       const root = chestP
         .clone()
@@ -394,38 +501,158 @@ export class Solver {
         .add(_v.copy(this.off[(P + 'UpperArm') as BoneName]).applyQuaternion(shoulderW));
       const L1 = this.off[(P + 'LowerArm') as BoneName].length();
       const L2 = this.off[(P + 'Hand') as BoneName].length();
-      const to = target.sub(root);
-      const dist = clamp(to.length(), Math.abs(L1 - L2) + 0.02, (L1 + L2) * 0.999);
-      const dir = to.normalize();
-      const e = r.elbow ?? [0.35, -1, -0.3];
-      const pole = new Vector3(e[0] * s, e[1], e[2]).applyQuaternion(chestQ);
-      pole.addScaledVector(dir, -pole.dot(dir));
-      if (pole.lengthSq() < 1e-6) pole.set(0, -1, 0).addScaledVector(dir, dir.y);
-      pole.normalize();
-      const cosA = clamp((L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist), -1, 1);
-      const upper = dir.clone().multiplyScalar(cosA).addScaledVector(pole, Math.sqrt(1 - cosA * cosA));
-      const fore = dir.clone().multiplyScalar(dist).addScaledVector(upper, -L1).normalize();
-      // the arm runs along its own x; the elbow folds the forearm towards z
-      _x.copy(upper).multiplyScalar(s);
-      _z.copy(fore).addScaledVector(upper, -fore.dot(upper));
-      if (_z.lengthSq() < 1e-8) _z.copy(pole).negate();
-      _z.normalize();
-      _y.crossVectors(_z, _x).normalize();
-      const upperW = basisQuat(_x, _y, _z);
-      const flex = Math.acos(clamp(upper.dot(fore), -1, 1));
-      const qu = shoulderW.invert().multiply(upperW);
-      // the turn of the forearm is shared between the elbow and the wrist, as the two bones in there share it
-      const half = rx(-(r.roll ?? 0) * 0.5 * mix);
-      const ql = new Quaternion().setFromAxisAngle(AY, -s * flex).multiply(half);
-      p.q[(P + 'UpperArm') as BoneName].slerp(qu, mix);
-      p.q[(P + 'LowerArm') as BoneName].slerp(ql, mix);
-      p.q[(P + 'Hand') as BoneName].premultiply(half);
+      const point = (r: Reach): Vector3 => {
+        const space = r.space ?? 'chest';
+        const target = new Vector3(r.at[0] * s, r.at[1], r.at[2]);
+        if (space === 'hips') target.applyQuaternion(hipsQ).add(hipsP);
+        else if (space === 'chest') target.applyQuaternion(chestQ).add(chestP);
+        else if (space === 'body') target.add(chestP);
+        else if (space === 'head') {
+          const neckW = chestQ.clone().multiply(p.q.Neck);
+          const headW = neckW.clone().multiply(p.q.Head);
+          const headP = chestP.clone().add(_v.copy(this.off.Neck).applyQuaternion(chestQ)).add(_v.copy(this.off.Head).applyQuaternion(neckW));
+          target.applyQuaternion(headW).add(headP);
+        }
+        return target;
+      };
+      // the turn of the upper arm and the bend of the elbow that put the wrist at a point (which is used up)
+      const bend = (goal: Vector3, e: readonly number[] = ELBOW) => {
+        const to = goal.sub(root);
+        const dist = clamp(to.length(), Math.abs(L1 - L2) + 0.02, (L1 + L2) * 0.999);
+        const dir = to.normalize();
+        const pole = new Vector3(e[0] * s, e[1], e[2]).applyQuaternion(chestQ);
+        pole.addScaledVector(dir, -pole.dot(dir));
+        if (pole.lengthSq() < 1e-6) pole.set(0, -1, 0).addScaledVector(dir, dir.y);
+        pole.normalize();
+        const cosA = clamp((L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist), -1, 1);
+        const upper = dir.clone().multiplyScalar(cosA).addScaledVector(pole, Math.sqrt(1 - cosA * cosA));
+        const fore = dir.clone().multiplyScalar(dist).addScaledVector(upper, -L1).normalize();
+        // the arm runs along its own x; the elbow folds the forearm towards z
+        _x.copy(upper).multiplyScalar(s);
+        _z.copy(fore).addScaledVector(upper, -fore.dot(upper));
+        if (_z.lengthSq() < 1e-8) _z.copy(pole).negate();
+        _z.normalize();
+        _y.crossVectors(_z, _x).normalize();
+        return { upperW: basisQuat(_x, _y, _z), flex: Math.acos(clamp(upper.dot(fore), -1, 1)), wrist: root.clone().addScaledVector(upper, L1).addScaledVector(fore, L2) };
+      };
+      // how far a reach turns the hand to the handle of the clip's thing
+      const turnOf = (r: Reach) => (kept && this.carry ? clamp(r.hand ?? (r.space === 'carry' ? 1 : 0), -1, 1) : 0);
+      /**
+       * A hand that takes the handle: the forearm turns it round to it and the wrist bends the rest of the way, as
+       * far as each goes. At the thing's place it is the grip point that goes to the spot, so the wrist is moved
+       * by what the grip point is off.
+       */
+      const taking = (r: Reach, hand: number, kept: { at: Vector3; q: Quaternion }, carry: NonNullable<Solver['carry']>) => {
+        const g = carry.grips[side];
+        const pull = carry.kept.pull;
+        const turn = Math.abs(hand);
+        const base = r.space === 'carry' ? new Vector3(r.at[0], r.at[1], r.at[2]).applyQuaternion(kept.q).add(kept.at) : null;
+        const way = new Vector3(...pull).applyQuaternion(kept.q);
+        const off = new Vector3();
+        const handW = new Quaternion();
+        let got = bend(base ? base.clone() : point(r), r.elbow);
+        let roll = 0;
+        for (let i = 0; i < 6; i++) {
+          const lowerW = got.upperW.clone().multiply(_q.setFromAxisAngle(AY, -s * got.flex));
+          handW.copy(lowerW).multiply(posed);
+          if (i === 0) off.copy(g.position).multiplyScalar(1 / this.K).applyQuaternion(handW);
+          const lie = threaded(kept.at, kept.q, pull, _v.copy(got.wrist).add(off));
+          const want = new Vector3(0, Math.sign(hand) || 1, 0).applyQuaternion(lie.q);
+          // the whole turn wanted of the hand: the handle along the fist, and the wrist on the side it is to come from
+          const all = new Quaternion().setFromUnitVectors(_y.set(0, 1, 0).applyQuaternion(_q.copy(handW).multiply(g.quaternion)), want);
+          if (r.from) {
+            const from = new Vector3(r.from[0] * s, r.from[1], r.from[2]).applyQuaternion(chestQ);
+            from.addScaledVector(want, -from.dot(want));
+            const has = _y.copy(g.position).negate().applyQuaternion(_q.copy(all).multiply(handW));
+            has.addScaledVector(want, -has.dot(want));
+            if (from.lengthSq() > 1e-8 && has.lengthSq() > 1e-12) all.premultiply(_q.setFromAxisAngle(want, Math.atan2(_z.crossVectors(has, from).dot(want), has.dot(from))));
+          }
+          all.slerp(_q.identity(), 1 - turn * lie.near);
+          // the forearm takes what of it is a turn about itself, the wrist the rest
+          const along = _x.set(1, 0, 0).applyQuaternion(lowerW).clone();
+          if (all.w < 0) all.set(-all.x, -all.y, -all.z, -all.w);
+          roll = clamp(2 * Math.atan2(all.x * along.x + all.y * along.y + all.z * along.z, all.w), -ROLL, ROLL);
+          const turned = new Quaternion().setFromAxisAngle(along, roll);
+          const rest = all.multiply(_q.copy(turned).invert());
+          const angle = 2 * Math.acos(clamp(Math.abs(rest.w), 0, 1));
+          if (angle > WRIST) rest.slerp(_q.identity(), 1 - WRIST / angle);
+          handW.premultiply(turned).premultiply(rest);
+          off.copy(g.position).multiplyScalar(1 / this.K).applyQuaternion(handW);
+          if (!base) continue;
+          // no further out than the arm can follow
+          let out = clamp(r.out ?? 0, 0, 1);
+          if (out > 0 && way.lengthSq() > 1e-8) {
+            const from = base.clone().sub(off).sub(root);
+            const R = (L1 + L2) * 0.985;
+            const a = way.lengthSq(), b = 2 * from.dot(way), c = from.lengthSq() - R * R;
+            // where its way leaves the arm's reach, or, should it never come within it, where it passes nearest
+            const disc = b * b - 4 * a * c;
+            out = Math.min(out, Math.max(0, (disc > 0 ? -b + Math.sqrt(disc) : -b) / (2 * a)));
+          }
+          got = bend(base.clone().addScaledVector(way, out).sub(off), r.elbow);
+        }
+        return { got, handW, roll };
+      };
+      const set = (upperW: Quaternion, ql: Quaternion, qh: Quaternion, mix: number) => {
+        p.q[(P + 'UpperArm') as BoneName].slerp(shoulderW.clone().invert().multiply(upperW), mix);
+        p.q[(P + 'LowerArm') as BoneName].slerp(ql, mix);
+        p.q[(P + 'Hand') as BoneName].slerp(qh, mix);
+      };
+      if (list.length === 1) {
+        const r = list[0];
+        const mix = clamp(r.mix ?? 1, 0, 1);
+        const hand = turnOf(r);
+        if (r.space === 'carry' || hand !== 0) {
+          if (!kept || !this.carry) continue;
+          const { got, handW, roll } = taking(r, hand, kept, this.carry);
+          const ql = new Quaternion().setFromAxisAngle(AY, -s * got.flex).multiply(_q.setFromAxisAngle(AX, roll / 2));
+          set(got.upperW, ql, got.upperW.clone().multiply(ql).invert().multiply(handW), mix);
+          continue;
+        }
+        const { upperW, flex } = bend(point(r), r.elbow);
+        const qu = shoulderW.clone().invert().multiply(upperW);
+        // the turn of the forearm is shared between the elbow and the wrist, as the two bones in there share it
+        const half = rx(-(r.roll ?? 0) * 0.5 * mix);
+        const ql = new Quaternion().setFromAxisAngle(AY, -s * flex).multiply(half);
+        p.q[(P + 'UpperArm') as BoneName].slerp(qu, mix);
+        p.q[(P + 'LowerArm') as BoneName].slerp(ql, mix);
+        p.q[(P + 'Hand') as BoneName].premultiply(half);
+        continue;
+      }
+      // one reach laid over another: the wrist goes from the one's place to the other's, and the arm is solved once
+      // for where it is between them (turning the joints from one answer to the other would swing the elbow about)
+      const goal = new Vector3();
+      const pole = new Vector3();
+      const hands: { handW: Quaternion | null; roll: number; t: number }[] = [];
+      let weight = 0;
+      for (const r of list) {
+        const mix = clamp(r.mix ?? 1, 0, 1);
+        const hand = turnOf(r);
+        const takes = r.space === 'carry' || hand !== 0;
+        if (takes && !(kept && this.carry)) continue;
+        const got = takes ? taking(r, hand, kept!, this.carry!) : null;
+        weight += mix - weight * mix;
+        const t = mix / weight;
+        goal.lerp(got ? got.got.wrist : point(r), t);
+        pole.lerp(_v.fromArray(r.elbow ?? ELBOW), t);
+        hands.push({ handW: got ? got.handW : null, roll: r.roll ?? 0, t });
+      }
+      if (weight <= 0) continue;
+      const got = bend(goal, pole.toArray());
+      const lowerW = got.upperW.clone().multiply(_q.setFromAxisAngle(AY, -s * got.flex));
+      const handW = new Quaternion();
+      for (const h of hands) handW.slerp(h.handW ?? lowerW.clone().multiply(rx(-h.roll)).multiply(posed), h.t);
+      const rel = lowerW.clone().invert().multiply(handW).multiply(_q.copy(posed).invert());
+      const roll = clamp(2 * Math.atan2(rel.x * Math.sign(rel.w || 1), Math.abs(rel.w)), -ROLL, ROLL);
+      const ql = new Quaternion().setFromAxisAngle(AY, -s * got.flex).multiply(_q.setFromAxisAngle(AX, roll / 2));
+      set(got.upperW, ql, got.upperW.clone().multiply(ql).invert().multiply(handW), weight);
     }
     return {
       q: BONE_NAMES.map((n) => p.q[n].clone()),
       hips: hipsP.multiplyScalar(this.K),
       chestQ,
       chestP: chestP.multiplyScalar(this.K),
+      ...(kept ? { carry: { at: kept.at.multiplyScalar(this.K), q: kept.q } } : {}),
     };
   }
 }

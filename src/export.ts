@@ -60,7 +60,7 @@ export interface ExportOptions {
    * mesh, that is the difference between a few kilobytes and a third of the file. Default true.
    */
   sparse?: boolean;
-  /** Leave the meshes out: a file with the skeleton and the clips only, to share between bodies (see `exportClips`). */
+  /** Leave the meshes out: a file with the skeleton and the clips only, to share between bodies (see `exportClips`). The carry points and what the hands hold stay out too. */
   skeletonOnly?: boolean;
 }
 
@@ -493,6 +493,13 @@ export async function exportGLTF(flexoid: Flexoid, options: ExportOptions = {}):
       if (!ids) continue;
       m.geometry.deleteAttribute(INK_ID);
       swaps.push(() => m.geometry.setAttribute(INK_ID, ids));
+    }
+  // a file of clips to share holds nothing of one outfit: no place to keep things, nothing in a hand
+  if (options.skeletonOnly)
+    for (const o of [...Object.values(flexoid.carry).map((c) => c.node), ...Object.values(flexoid.grips).flatMap((g) => g.children)]) {
+      if (!o.visible) continue;
+      o.visible = false;
+      swaps.push(() => void (o.visible = true));
     }
   // a file of clips to share serves characters with a cape too
   if (kept && options.skeletonOnly) for (const n of BONE_NAMES) if (n.startsWith('Cape')) kept.add(n);

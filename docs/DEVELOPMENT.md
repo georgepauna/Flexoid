@@ -67,6 +67,7 @@ The spec:
 | `game` | `true` or a `GameOptions` object: the game build instead of the full one | – |
 | `worker` | with `game`: have it built in a real worker (`src/worker.ts`), as a page that must not stall would | – |
 | `hold` | test props in the hands, by name from `demo/props.ts`: `{ "R": "hammer", "L": "bow" }`; `"fingers": false` leaves the hands to the clip | – |
+| `out`, `take` | the outfit's own kept things: `"out": ["hipL"]` makes them objects left on their carry points (the carrier drawn empty), `"take": { "R": "hipL" }` puts one in a hand before the clip plays, as a put-away needs. A draw played as `anim` hands its thing over by itself; one laid `over` a gait does not | – |
 | `glb` | `true` or an `ExportOptions` object: shows the character the way a game gets it: exported to GLB, loaded back with `GLTFLoader` and played with a plain mixer | – |
 | `over`, `overTime` | a gesture laid over `anim` (its arms and head, as `CLIP_INFO` says), and the seconds into it; with `glb`, through `Gestures` on the loaded file's own mixer | – |
 | `clutter` | `true` puts what a game puts round its people into the cell (`clutter` in `demo/props.ts`: a blob shadow, a decal, a beam, glass, a leaf card, a label, sparks, a wire, a crate, a wall, instanced posts) to see what the ink pass makes of it; `"marked"` is the same with the wall under `noInk` | – |
@@ -98,6 +99,16 @@ python3 scripts/dev/sheet-spec.py /tmp/tops.json top jacket,coat,hoodie --conds 
 `--base '{"hair":"short","bottom":"jeans"}'` sets what else is worn, `--bodyj '{"bust":0.6}'` the body, `--dist`, `--y`, `--anim`, `--cols`, `--w`, `--h` the rest. Run it without arguments for the full help.
 
 `scripts/dev/catalogue.ts` prints the catalogue as a tool would get it (`npx tsx scripts/dev/catalogue.ts scifi text`, or `json`, or `schema`).
+
+`scripts/dev/clip-spec.py` writes one clip through time on six bodies (a child, an elder, a slight and a heavy build, a bust, a hero in a cape): the sheet for anything a hand has to find on the body.
+
+```bash
+python3 scripts/dev/clip-spec.py /tmp/draw.json DrawSword 0.2,0.36,0.4,0.6,0.9,1.4 --parts '{"hip":"scabbard"}' --yaw 35
+python3 scripts/dev/clip-spec.py /tmp/away.json SheatheSword 0.5,0.9,1.2,1.46,1.6,1.9 --parts '{"hip":"scabbard"}' --yaw 35 --take R:hipL
+node scripts/shot.cjs /tmp/draw.json /tmp/draw.png
+```
+
+`--over Run:0.2` lays the clip over a gait, `--left` makes them left-handed.
 
 `scripts/dev/random-sheet.ts` writes a sheet of random characters, one row per theme, which is the quickest way to see how the catalogue mixes:
 
@@ -152,6 +163,7 @@ node scripts/dev/workshop-shot.cjs /tmp/workshop.png 1380 900 dark
 | `catalogue as data` | every part has its sentence and valid walks of life; `describeCatalogue` is plain JSON limited to its theme; `configSchema` has nothing a strict response format refuses; an answer that fits the schema builds once validated; `validateConfig` repairs, reports and is idempotent; clashes; presets pass untouched |
 | `animation` | every clip bakes with finite, loopable keys on every body; clips are filed in groups; `speed`/`heading`/`turn`/`ends` are sane; key thinning stays within tolerance; hands reach their targets; feet stay on the floor |
 | `things in hands` | a grip point in each fist, mirrored, facing the documented way on every body; `hold` closes the fingers whatever plays and `release` gives them back; `CLIP_INFO.hands` is sane; the clips drawn for a tool turn the grip (and nothing but the grip) so that a pick, a blade, a pistol, a long gun and a cup point where they should; the file carries the grip nodes, the closed hand and the tool tracks |
+| `things kept on the body` | a carry point for everything a part `keeps` and nowhere else, on its bone and its side on four bodies, the same in the catalogue and found again from the nodes; a carrier worn empty, its thing as an object in the held-thing frame, into a hand and back, given back; the grip point within 8 mm of the carry point at `take` and `stow` for every draw on six bodies, and leaving along the way out; a draw ends in the first frame of its ready clip and a put-away starts there; the thing changes hands at the marks, not before, and not from an empty carrier; a left-hander is the right-hander in a mirror, clip by clip; a draw laid over a walk and a run still lands and leaves the legs alone; the file has the carry nodes, a thing that is out and the clips' `carry`, and a clips-only file has none; `validateConfig` takes `leftHanded`, `filled` and `mirror` |
 | `the moments of a clip` | marks are in order, inside the clip, on real bones, and in the baked clip's `userData`; every footfall the played clip shows has a `step` (or a `land`) within a tenth of a second and every `step` has a foot coming down; a `strike` falls within a tenth of a second after the limb is fastest; feet are off the ground between `leap` and `land` and the hips are down at a fall's; `reach` and `release` agree with `hands`; `marksPassed` windows and loops; `onMark` hears a walk's footfalls and a punch's one blow; the file carries the marks |
 | `somewhere to sit` | which clips have a `seat`, and `contacts` for nothing else; the chair's top and back agree with the posed skin to 12 mm and the calves clear its front edge, on six bodies; sole points lie on the soles and hand points on the grips; both grips stay on the wheel's rim round the whole loop; the saddle is under the trunk, between the knees, and bounces as the skin does; clothes change nothing, a child's numbers are smaller, every number is finite; the file's extras carry them |
 | `gestures over a gait` | which clips are marked and with which part; a clip splits into the arms and head and the rest without losing or copying a track; under a gesture every bone of the gait's is the gait's and every bone of the gesture's the gesture's, to 0.05°; it fades in and out without a jump while the legs match a twin that only walks; a one-shot is gone as it ends; it stays through a change of gait and of body; its marks on the arms are heard; the same on a plain mixer, and the file's extras say which clips are gestures |

@@ -1,6 +1,7 @@
 import { BODY_PARAMS, BodyParams } from './core/params';
 import { DEFAULT_FACE, FACE_OPTIONS, FaceOptions } from './body/body';
 import { CONDITION_ABOUT, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, HAIR_TONE_NAMES, HAIR_TONES, Palette, PartSelection, SKIN_TONE_NAMES, SKIN_TONES } from './config';
+import { CarryId } from './carry';
 import { CLASHES, findClashes } from './parts/clash';
 import { getPart, listParts, MatKind, PartDef, SLOT_ABOUT, SLOT_LABELS, SlotId, SLOTS, Theme, THEME_LABELS, THEMES, Walk, WALK_ABOUT, WALK_LABELS, WALKS } from './parts/types';
 import { AGE_ABOUT, AGES, BUILD_ABOUT, BUILDS, FEATURES, FEATURES_ABOUT, FRAME_ABOUT, FRAMES, Person } from './person';
@@ -21,6 +22,8 @@ export interface CataloguePart {
   /** The frame that mostly wears it, where one does. */
   frame?: 'masculine' | 'feminine';
   tags: string[];
+  /** The carry points it gives, and what kind of thing it keeps at each: `{ hipL: 'sword' }`. Left out: it keeps nothing. */
+  keeps?: Partial<Record<CarryId, string>>;
   /** The colours that can be set, with their defaults ("@skin", "@hair": follows the character). */
   channels: Record<string, { label: string; color: string; kind: MatKind }>;
 }
@@ -86,6 +89,7 @@ const describePart = (p: PartDef): CataloguePart => ({
   walks: p.walks ? [...p.walks] : [...WALKS],
   ...(p.frame ? { frame: p.frame } : {}),
   tags: [...(p.tags ?? [])],
+  ...(p.keeps ? { keeps: { ...p.keeps } } : {}),
   channels: Object.fromEntries(Object.entries(p.channels).map(([k, c]) => [k, { label: c.label, color: c.color, kind: c.kind ?? 'cloth' }])),
 });
 
@@ -111,6 +115,7 @@ export function describeCatalogue(theme?: Theme | null): Catalogue {
       'body holds sliders, for what the four words do not say: one left out keeps the value they give it.',
       'Colours are six-digit hex strings. A channel left out, or given as "", keeps the default listed here.',
       'condition is how used the whole outfit is.',
+      'A part that keeps something (keeps, as { place: thing }) is worn with it in place: a sword in the scabbard. { id, filled: false } wears it empty; leftHanded: true puts what is kept on the other side and the weapon in the left hand.',
       'validateConfig(config, theme) repairs a config and lists what it changed; configSchema(theme) is a JSON Schema for answers.',
     ],
     themes: THEMES.map((id) => ({ id, label: THEME_LABELS[id] })),
@@ -155,7 +160,8 @@ export function catalogueText(theme?: Theme | null): string {
     out.push('', `### ${slot.id} (${slot.label}): ${slot.about}`);
     for (const p of slot.parts) {
       const who = p.walks.length === WALKS.length ? '' : ` [${p.walks.join(', ') || 'nobody by chance'}]`;
-      out.push(`- ${p.id}: ${p.about}${who} {${Object.keys(p.channels).join(', ')}}`);
+      const keeps = p.keeps ? ` (keeps ${Object.entries(p.keeps).map(([at, what]) => `${what} at ${at}`).join(', ')})` : '';
+      out.push(`- ${p.id}: ${p.about}${who}${keeps} {${Object.keys(p.channels).join(', ')}}`);
     }
   }
   out.push('', '## Body sliders', 'key: lowest to highest (default without age, build, frame or features). What it does.', ...cat.body.map((b) => `- ${b.key}: ${b.min} to ${b.max} (${b.default}). ${b.about}`));
@@ -269,7 +275,7 @@ export function validateConfig(input: unknown, theme?: Theme | null): { config: 
     note('', 'not a config object', input, {});
     return { config: { parts: { bottom: 'briefs' } }, changes };
   }
-  for (const k of Object.keys(input)) if (!['age', 'build', 'frame', 'features', 'body', 'colors', 'face', 'parts', 'condition', 'detail'].includes(k)) note(k, 'unknown key', input[k]);
+  for (const k of Object.keys(input)) if (!['age', 'build', 'frame', 'features', 'body', 'colors', 'face', 'parts', 'condition', 'detail', 'leftHanded'].includes(k)) note(k, 'unknown key', input[k]);
   for (const w of PERSON) {
     const v = input[w.key];
     if (unset(v)) continue;
@@ -324,6 +330,10 @@ export function validateConfig(input: unknown, theme?: Theme | null): { config: 
     if (CONDITIONS.includes(input.condition as never)) config.condition = input.condition as FlexoidConfig['condition'];
     else note('condition', `not one of ${CONDITIONS.join(', ')}`, input.condition);
   }
+  if (input.leftHanded != null) {
+    if (typeof input.leftHanded !== 'boolean') note('leftHanded', 'not true or false', input.leftHanded);
+    else if (input.leftHanded) config.leftHanded = true;
+  }
   if (input.detail != null) {
     if (typeof input.detail !== 'number' || !isFinite(input.detail)) note('detail', 'not a number', input.detail);
     else {
@@ -373,7 +383,7 @@ export function validateConfig(input: unknown, theme?: Theme | null): { config: 
     }
     const sel: PartSelection = { id: def.id };
     if (isObj(v)) {
-      for (const key of Object.keys(v)) if (!['id', 'colors', 'condition'].includes(key)) note(`${path}.${key}`, 'unknown key', v[key]);
+      for (const key of Object.keys(v)) if (!['id', 'colors', 'condition', 'filled', 'mirror'].includes(key)) note(`${path}.${key}`, 'unknown key', v[key]);
       if (v.colors != null && !isObj(v.colors)) note(`${path}.colors`, 'not an object', v.colors);
       for (const [ch, col] of Object.entries(isObj(v.colors) ? v.colors : {})) {
         if (unset(col)) continue;
@@ -393,8 +403,15 @@ export function validateConfig(input: unknown, theme?: Theme | null): { config: 
         if (CONDITIONS.includes(v.condition as never)) sel.condition = v.condition as PartSelection['condition'];
         else note(`${path}.condition`, `not one of ${CONDITIONS.join(', ')}`, v.condition);
       }
+      // only a part that keeps something can be worn empty, or the other way round
+      for (const key of ['filled', 'mirror'] as const) {
+        if (v[key] == null) continue;
+        if (typeof v[key] !== 'boolean') note(`${path}.${key}`, 'not true or false', v[key]);
+        else if (!def.keeps) note(`${path}.${key}`, `${def.id} keeps nothing`, v[key]);
+        else if (key === 'mirror' || v[key] === false) sel[key] = v[key] as boolean;
+      }
     }
-    parts[slot] = sel.colors || sel.condition ? sel : def.id;
+    parts[slot] = Object.keys(sel).length > 1 ? sel : def.id;
     worn[slot] = def;
   }
   for (const { clash, drop, keep } of findClashes(worn)) {

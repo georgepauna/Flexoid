@@ -431,6 +431,7 @@ registerPart({
   id: 'sword',
   slot: 'back',
   label: 'Sheathed sword',
+  keeps: { backR: 'sword' },
   channels: {
     main: { label: 'Scabbard', color: '#3a2a20', kind: 'leather' },
     trim: { label: 'Fittings', color: '#b9bdc4', kind: 'metal' },
@@ -442,10 +443,11 @@ registerPart({
     baldric(c, 'strap', 'trim');
     const M = slung(c, 0.02, 0.05, 36 * DEG, 0.01);
     const blade = M.clone().multiply(xf([0, 0, 0], [0, 0, 0], [1, 1, 0.38]));
-    // scabbard, with a raised seam, throat (locket) and tip (chape)
-    lathe(c.m('main'), [[0, -0.47], [0.012, -0.466], [0.019, -0.44], [0.025, -0.3], [0.028, 0.0], [0.029, 0.275], [0, 0.275]], blade, chest, { cols: 12 });
+    // scabbard, with a raised seam, throat (locket) and tip (chape); with the sword out the throat is turned in over its rim, and the leather ends a little way down as the floor one looks in at
+    const open = !c.home('backR');
+    lathe(c.m('main'), [[0, -0.47], [0.012, -0.466], [0.019, -0.44], [0.025, -0.3], [0.028, 0.0], [0.029, open ? 0.24 : 0.275], [0, open ? 0.24 : 0.275]], blade, chest, { cols: 12 });
     sweep(c.m('main'), [-0.4, -0.2, 0, 0.2].map((y) => new Vector3(0, y, -0.0105).applyMatrix4(M)), 0.002, chest, { cols: 4 });
-    lathe(c.m('trim'), [[0.03, 0.2], [0.0325, 0.204], [0.0325, 0.276], [0.031, 0.282], [0, 0.282]], blade, chest, { cols: 12 });
+    lathe(c.m('trim'), [[0.03, 0.2], [0.0325, 0.204], [0.0325, 0.276], [0.031, 0.282], ...((open ? [[0.0285, 0.282], [0.027, 0.277], [0.0265, 0.24]] : [[0, 0.282]]) as [number, number][])], blade, chest, { cols: 12 });
     lathe(c.m('trim'), [[0, -0.492], [0.006, -0.49], [0.008, -0.482], [0.0125, -0.474], [0.0215, -0.44], [0.0255, -0.37], [0.0235, -0.366]], blade, chest, { cols: 12 });
     lathe(c.m('trim'), [[0.0285, 0.04], [0.0305, 0.043], [0.0305, 0.067], [0.0285, 0.07]], blade, chest, { cols: 12 });
     // the baldric's hanger rings
@@ -454,32 +456,39 @@ registerPart({
       for (let i = 0; i < 8; i++) ring.push(new Vector3(0.034 + 0.008 * Math.cos((i / 8) * TAU), y + 0.008 * Math.sin((i / 8) * TAU), 0).applyMatrix4(M));
       sweep(c.m('trim'), ring, 0.0022, chest, { closed: true, cols: 4 });
     }
-    // crossguard: a bar that swells at the centre and droops at the tips
-    const guard: Vector3[] = [];
-    for (let i = 0; i <= 10; i++) {
-      const x = lerp(-0.105, 0.105, i / 10);
-      guard.push(new Vector3(x, 0.297 - 0.02 * Math.pow(Math.abs(x) / 0.105, 2.2), 0).applyMatrix4(M));
-    }
-    sweep(c.m('trim'), guard, (f): [number, number] => [0.0075 + 0.004 * Math.exp(-Math.pow((f - 0.5) * 9, 2)), 0.0065 + 0.004 * Math.exp(-Math.pow((f - 0.5) * 9, 2))], chest, { caps: true, cols: 7 });
-    for (const sx of [-1, 1]) ball(c.m('trim'), M.clone().multiply(xf([sx * 0.107, 0.277, 0], [0, 0, 0], [0.0105, 0.0105, 0.0095])), chest, { rows: 5, cols: 8 });
-    // grip bound in cord, and a wheel pommel
-    const wrap: [number, number][] = [[0.011, 0.305]];
-    for (let i = 0; i <= 14; i++) {
-      const y = lerp(0.31, 0.415, i / 14);
-      const swell = 0.0128 + 0.0022 * Math.sin((Math.PI * i) / 14);
-      wrap.push([swell + (i % 2 ? 0.0011 : 0), y]);
-    }
-    wrap.push([0.0105, 0.42]);
-    lathe(c.m('grip'), wrap, M.clone().multiply(xf([0, 0, 0], [0, 0, 0], [1, 1, 0.8])), chest, { cols: 10 });
-    lathe(c.m('trim'), [[0.012, 0.416], [0.0135, 0.419], [0.0135, 0.424], [0.011, 0.427]], M, chest, { cols: 10 });
-    lathe(
-      c.m('trim'),
-      [[0, -0.011], [0.008, -0.011], [0.0105, -0.007], [0.019, -0.007], [0.023, -0.004], [0.023, 0.004], [0.019, 0.007], [0.0105, 0.007], [0.008, 0.011], [0, 0.011]],
-      M.clone().multiply(xf([0, 0.448, 0], [90 * DEG, 0, 0])),
-      chest,
-      { cols: 14 },
-    );
-    ball(c.m('trim'), M.clone().multiply(xf([0, 0.474, 0], [0, 0, 0], [0.005, 0.005, 0.005])), chest, { rows: 4, cols: 6 });
+    // the sword is the thing kept here, its hilt over the right shoulder for the right hand
+    const dir = (x: number, y: number) => new Vector3(x, y, 0).transformDirection(M);
+    c.keep('backR', { bone: 'Chest', at: new Vector3(0, 0.3625, 0).applyMatrix4(M), y: dir(0, -1), z: dir(-1, 0), pull: [0, -0.72, 0] }, () => {
+      // crossguard: a bar that swells at the centre and droops at the tips
+      const guard: Vector3[] = [];
+      for (let i = 0; i <= 10; i++) {
+        const x = lerp(-0.105, 0.105, i / 10);
+        guard.push(new Vector3(x, 0.297 - 0.02 * Math.pow(Math.abs(x) / 0.105, 2.2), 0).applyMatrix4(M));
+      }
+      sweep(c.m('trim'), guard, (f): [number, number] => [0.0075 + 0.004 * Math.exp(-Math.pow((f - 0.5) * 9, 2)), 0.0065 + 0.004 * Math.exp(-Math.pow((f - 0.5) * 9, 2))], chest, { caps: true, cols: 7 });
+      for (const sx of [-1, 1]) ball(c.m('trim'), M.clone().multiply(xf([sx * 0.107, 0.277, 0], [0, 0, 0], [0.0105, 0.0105, 0.0095])), chest, { rows: 5, cols: 8 });
+      // grip bound in cord, and a wheel pommel
+      const wrap: [number, number][] = [[0.011, 0.305]];
+      for (let i = 0; i <= 14; i++) {
+        const y = lerp(0.31, 0.415, i / 14);
+        const swell = 0.0128 + 0.0022 * Math.sin((Math.PI * i) / 14);
+        wrap.push([swell + (i % 2 ? 0.0011 : 0), y]);
+      }
+      wrap.push([0.0105, 0.42]);
+      lathe(c.m('grip'), wrap, M.clone().multiply(xf([0, 0, 0], [0, 0, 0], [1, 1, 0.8])), chest, { cols: 10 });
+      lathe(c.m('trim'), [[0.012, 0.416], [0.0135, 0.419], [0.0135, 0.424], [0.011, 0.427]], M, chest, { cols: 10 });
+      lathe(
+        c.m('trim'),
+        [[0, -0.011], [0.008, -0.011], [0.0105, -0.007], [0.019, -0.007], [0.023, -0.004], [0.023, 0.004], [0.019, 0.007], [0.0105, 0.007], [0.008, 0.011], [0, 0.011]],
+        M.clone().multiply(xf([0, 0.448, 0], [90 * DEG, 0, 0])),
+        chest,
+        { cols: 14 },
+      );
+      ball(c.m('trim'), M.clone().multiply(xf([0, 0.474, 0], [0, 0, 0], [0.005, 0.005, 0.005])), chest, { rows: 4, cols: 6 });
+      // the blade is only ever seen out of its scabbard: a diamond section, slim enough to go back in
+      const taper = [1, 0.96, 0.86, 0.08];
+      if (c.alone) sweep(c.m('trim'), [0.292, 0.05, -0.3, -0.445].map((y) => new Vector3(0, y, 0).applyMatrix4(M)), (f): [number, number] => [0.0235 * taper[Math.round(f * 3)], 0.0052 - 0.002 * f], chest, { caps: true, cols: 4, up: dir(1, 0) });
+    });
   },
 });
 

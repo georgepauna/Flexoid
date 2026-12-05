@@ -1,11 +1,14 @@
-import { Vector3 } from 'three';
+import { Matrix4, Vector3 } from 'three';
 import { BoneName, Skin } from '../core/bones';
+import { CarryId, carryTurn, Kept } from '../carry';
 import { loft, LoftOpts, MeshBuilder, rigid, Sink } from '../core/builder';
 import { Dims, Rig, TubeName } from '../core/rig';
 import { Tube } from '../core/tube';
 import { TAU } from '../core/math';
 import { shoulderSkin, ShoulderSkin } from '../body/shoulder';
 import { Limb, Tears } from './tear';
+
+const ONE = new Vector3(1, 1, 1);
 
 export const SLOTS = ['hair', 'beard', 'hat', 'glasses', 'top', 'bottom', 'boots', 'gloves', 'cape', 'neck', 'back', 'belt', 'harness', 'arms', 'legs', 'mask', 'shoulders', 'hip', 'wear'] as const;
 export type SlotId = (typeof SLOTS)[number];
@@ -116,6 +119,8 @@ export interface PartDef {
   walks?: Walk[];
   /** The frame that mostly wears it, where one does: a dress, a kilt. People picked by chance seldom wear it on the other. */
   frame?: 'masculine' | 'feminine';
+  /** The carry points it gives, and what kind of thing is kept at each (see carry.ts): `{ hipL: 'sword' }`. Its `build` places each with `c.keep`. */
+  keeps?: Partial<Record<CarryId, string>>;
 }
 
 export type Side = 'L' | 'R';
@@ -137,6 +142,7 @@ export class Ctx {
     this.condition = condition;
     this.tears = new Tears(this);
     this.cut = [];
+    this.kept = [];
     if (keepHem) this.tears.keep('torso');
     this.tears.hemAt = hemAt;
   }
@@ -166,6 +172,42 @@ export class Ctx {
     return (h >>> 0) / 4294967296;
   }
   b!: MeshBuilder;
+  /** The carry points the part being built has placed so far (`keep`). */
+  kept: Kept[] = [];
+  /** False: the part is built without the things it keeps. They are out, in a hand or as objects of their own. */
+  filled = true;
+  /** The points whose thing is out as an object of its own (`Flexoid.thing`), so not drawn with the part either. */
+  out = new Set<CarryId>();
+  /** One kept thing is built by itself, into `solo` (`Flexoid.thing`): the rest of the part is drawn as ever, to be thrown away. */
+  alone: CarryId | null = null;
+  solo: MeshBuilder | null = null;
+  /**
+   * A place this part keeps a thing, and the thing in it. `at` is where the hand takes the thing, `y` the way its
+   * handle runs out of the fist past the thumb (down a blade, to an axe's head, up a pistol's grip to the slide)
+   * and `z` the way the knuckles face when it is held (a barrel, the edge that cuts), in the rest pose; `pull` the
+   * way out, in those axes (`CarryInfo.pull`). `draw` draws the thing where it is kept, stiff on `bone`, with `c.m`
+   * as ever, and is handed the matrix that puts the thing's own frame there; leave it out where the thing is lost.
+   * It is not called when the part is worn `filled: false`. Returns that matrix, for what is drawn round the thing.
+   */
+  keep(id: CarryId, o: { bone: BoneName; at: Vector3; y: Vector3; z: Vector3; pull?: [number, number, number] }, draw?: ((m: Matrix4) => void) | null): Matrix4 {
+    const holds = this.part?.keeps?.[id];
+    if (!holds) throw new Error(`Part ${this.part?.id} places a carry point "${id}" that its \`keeps\` does not name`);
+    const q = carryTurn(o.y, o.z);
+    this.kept.push({ id, bone: o.bone, at: o.at.clone(), q, holds, pull: o.pull ?? [0, 0, 0], thing: !!draw });
+    const m = new Matrix4().compose(o.at, q, ONE);
+    if (!draw) return m;
+    if (this.alone === id && this.solo) {
+      const all = this.b;
+      this.b = this.solo;
+      draw(m);
+      this.b = all;
+    } else if (this.home(id) && !this.alone) draw(m);
+    return m;
+  }
+  /** The thing kept at a point is in its place, drawn with the part. False: draw what keeps it empty, with its mouth open. */
+  home(id: CarryId): boolean {
+    return this.filled && !this.out.has(id);
+  }
   /**
    * What the part being built has asked about the rest of the outfit, and the answers: which part
    * is in a slot, where the hat sits. `Flexoid` keeps a part's meshes for as long as every answer

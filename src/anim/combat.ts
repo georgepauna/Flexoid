@@ -20,7 +20,7 @@ const LAID: ArmPose = { raise: -46, swing: -14, elbow: 22, twist: 34 };
 const LAID_R: ArmPose = { ...LAID, raise: -58, elbow: 52 };
 
 /** Two hands on a pistol at arm's length. `kick` 0..1 is the recoil. */
-function pistol(p: Pose, b: number, kick: number): void {
+export function pistol(p: Pose, b: number, kick: number): void {
   p.hips(0, -0.09, -0.01 * kick, 5 - 3 * kick, 0, 0);
   p.spine(6 - 5 * kick + 0.6 * b, 0, 0);
   p.head(4, 0, 0);

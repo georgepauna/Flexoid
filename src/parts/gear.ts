@@ -7,6 +7,7 @@ import { Tube } from '../core/tube';
 import { buckle as strapBuckle, onTorso, Pt, ribbon, smooth, torsoSkin } from './back';
 import { buckle as wireBuckle, stud } from './boots';
 import { shoulderClear, topGap } from './capes';
+import { holster, pistol } from './things';
 import { Ctx, registerPart, Side } from './types';
 import { BACK, FRONT, INK, LAYER, piping, rivets, skinAt, skirt, spread, topEase, topLayer } from './util';
 
@@ -241,6 +242,7 @@ registerPart({
   id: 'gunbelt',
   slot: 'belt',
   label: 'Gun belt & holster',
+  keeps: { thighR: 'pistol' },
   channels: {
     main: { label: 'Belts', color: '#4a3220', kind: 'leather' },
     holster: { label: 'Holster', color: '#33241a', kind: 'leather' },
@@ -268,9 +270,15 @@ registerPart({
     const g = legGap(c);
     const th = right - 22 * DEG;
     const tH = leg.m('hip', 0.2);
-    const sk = skinAt(leg, tH);
+    // stiff on the thigh, as the pistol's carry point is
+    const sk = c.rigid('RightUpperLeg');
     const h = on(leg, tH, th, g + 0.004);
-    slab(c.m('holster'), h, Y, 0.082, 0.19, 0.026, sk, { taper: 0.3, square: 0.76, rows: 8 });
+    const out = h.n.clone().setY(0).normalize();
+    const fwd = new Vector3().crossVectors(Y, out);
+    const at = (u: number, v: number, w: number) => h.p.clone().addScaledVector(fwd, u).addScaledVector(out, w).setY(h.p.y + v);
+    // the pistol: muzzle down, the end of the slide and the grip standing out of the top where the hanging hand finds them
+    const M = c.keep('thighR', { bone: 'RightUpperLeg', at: at(-0.0475, 0.107, 0.0135), y: fwd, z: new Vector3(0, -1, 0), pull: [0, 0, -0.15] }, (M) => pistol(c, 'gun', 'grip', M, sk));
+    holster(c.m('holster'), M, sk, 0.2);
     strap(c, 'main', leg, leg.m('hip', 0.215), leg.m('hip', 0.243), g, 0.004);
     strap(c, 'main', leg, leg.m('hip', 0.27), leg.m('hip', 0.292), g, 0.004);
     for (const ds of [0.229, 0.281]) {
@@ -282,13 +290,7 @@ registerPart({
     const hips = hipSkin(c, a.p);
     const topP = h.p.clone().add(new Vector3(0, 0.085, 0));
     sweep(c.m('main'), [a.p, a.p.clone().lerp(topP, 0.5).addScaledVector(a.n, 0.004), topP], () => [0.014, 0.003], (_q, f) => (f < 0.4 ? hips : sk), { cols: 6, up: a.n });
-    // the pistol: the back of the slide and the grip stand out of the top
-    const fwd = new Vector3().crossVectors(Y, h.n).normalize();
-    const gp = h.p.clone().add(new Vector3(0, 0.092, 0)).addScaledVector(h.n, 0.013);
-    slab(c.m('gun'), { p: gp, n: h.n }, Y, 0.07, 0.03, 0.013, sk, { square: 0.84 });
-    const back = fwd.z < 0 ? fwd : fwd.clone().negate();
-    slab(c.m('grip'), { p: gp.clone().addScaledVector(back, 0.03).add(new Vector3(0, 0.036, 0)), n: h.n }, Y.clone().addScaledVector(back, 0.42), 0.032, 0.076, 0.012, sk, { square: 0.8 });
-    stud(c.m('buckle'), h.p.clone().addScaledVector(h.n, 0.026 * 0.99).add(new Vector3(0, 0.035, 0)), h.n, 0.006, sk);
+    stud(c.m('buckle'), at(0.004, 0.035, 0.0305), out, 0.006, sk);
   },
 });
 

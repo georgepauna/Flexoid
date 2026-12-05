@@ -58,6 +58,7 @@ A new part file must be imported from `src/parts/all.ts`. After adding parts, up
 | `c.keepHem(limb)`, `c.whole()` | tell the tear system what must stay in one piece |
 | `c.hatLine`, `c.hideHair`, `c.hideEars`, `c.hoodUp` | set by the hat, mask or hood being worn |
 | `c.memo(key, make)` | a value several parts share in one build, computed once (`topEase`, the scalp) |
+| `c.keep(id, place, draw)`, `c.home(id)` | a place the part keeps a thing, and whether the thing is in it (see Keeping a thing) |
 
 **Ask through `c`, and only through `c`.** A character that changes keeps the meshes of every part that did not ask about what changed: the context notes each question a part puts to it (`c.has`, `c.worn`, the hat flags, anything inside a `c.memo`) and `Flexoid` draws the part again when an answer differs. So a shape may depend on the part itself, its condition, the rig, the detail, and whatever it asked `c` about the outfit, and on nothing else: no module-level variable set by another part, no field one part leaves on the context for the next (`c.skirts` is the one there is, and it records itself), no cache keyed by the context (`c.memo` is that cache, and keeps the questions). A part that breaks this looks right when the character is built whole and stale after a swap; the `live changes` tests catch it for the parts they happen to wear.
 
@@ -68,6 +69,25 @@ A new part file must be imported from `src/parts/all.ts`. After adding parts, up
 ### Free-standing shapes
 
 From `src/core/prims.ts` and `builder.ts`, each drawing into a `Sink` with a `Skin` (or a function from position to `Skin`): `ball`, `lathe` (a profile turned around an axis), `box`, `cyl`, `sheet`, `sweep` (a round or elliptical section along a path: straps, cords, horns, rims), `addGeometry` (any three.js geometry). `xf(pos, rot, scale)` and `facing(pos, dir, scale, roll)` make the placement matrices.
+
+## Keeping a thing
+
+A part that carries something a hand can take (a sword, a pistol) says where in its definition, `keeps: { hipR: 'pistol' }`, and places it while it builds:
+
+```ts
+// the pistol stands in it muzzle down: its +Y (up the grip to the slide) runs forward, its +Z (the barrel) down
+const M = c.keep('hipR', { bone: 'Hips', at, y: fwd, z: down, pull: [0, 0, -0.13] }, c.torn ? null : (M) => pistol(c, 'gun', 'grip', M, sk));
+holster(c.m('main'), M, sk);   // what is drawn round it, in the same frame
+```
+
+- `id` is one of the places in `CARRY_NAMES` (`src/carry.ts`): the hips, the belt front and back, the thighs, the chest, across the back, slung at a side. The word in `keeps` is the kind of thing (`'sword'`, `'pistol'`, `'dagger'`): a clip that draws says which kinds it is for, so a new holster works with `DrawPistol` by keeping a `'pistol'` at `hipR` or `thighR`.
+- `at` is where the hand takes the thing; `y` and `z` the way the thing's own +Y and +Z point there, in the rest pose. The frame is the one a grip point gives a held thing (+Y along the handle and out past the thumb, +Z the way it faces), so `y` runs down a sheathed blade, and from the butt of a holstered pistol to its slide.
+- `pull` is the way out in those axes, in reference metres: what a drawing hand follows. Zeros where the thing is only lifted off.
+- `draw(M)` draws the thing in its own frame, `M` putting that frame in its place (the helpers in `things.ts` take it: `pistol`, `holster`, `mouth`, `block`, `bent`). Skin it stiff to `bone`, the bone the carry point is on, and **skin what holds it to the same bone**: a scabbard that swung with the thigh would leave its sword and its carry point behind. Leave `draw` out where the thing is lost (a torn scabbard): the place stays, with `thing: false`.
+
+`c.keep` calls `draw` only while the thing is at home. Worn `filled: false`, or once `flexoid.thing(id)` has made the thing an object of its own, it is not drawn, and the part must look right without it: `c.home(id)` says which, for a mouth that is open either way (`mouth` in `things.ts`) and a strap that only closes over a pistol that is there. The object `thing` gives is this same `draw`, run once more by itself and moved into the thing's frame, one mesh a channel, so the thing needs no second definition; give its channels names that read on their own (`metal`, `grip`).
+
+A part with `keeps` is the one kind that can be worn the other way round (`mirror: true`, or a left-handed character): `Flexoid` builds it as written and mirrors the result, carry points and all. Write it for the right-handed side only, and keep it clear of anything on the other side that is not mirrored with it.
 
 ## Layering
 
@@ -193,7 +213,8 @@ Every part is built at four wear levels. Read `WEAR.md`; the short version:
 5. Tags, themes, covers and 3–6 channels with sensible defaults are in place; the README table is updated.
    If the part looks at the rest of the outfit: put it on, then change what it looks at with `setPart`, and compare with a fresh build of the same configuration.
 6. A sentence and the walks of life, in the definition or in `src/parts/about.ts` (`npx vitest run -t "says of every part"` fails without the sentence), a `frame` if it is mostly worn on one, a line in `WEAPONS` if it is one, and a row in `CLASHES` if a sheet shows it cannot be worn with something. A new hair is picked by `randomPerson` like any other part unless `HAIR_ODDS` in `src/random.ts` says who wears it.
-7. For a batch: one or two presets in `src/presets.ts` (or the theme file's `*_PRESETS`) that show it off, filed in `PRESET_GROUPS`.
+7. If it keeps a thing: `keeps`, `c.keep`, and a sheet of it full, empty (`"out": ["hipL"]` on the cell) and through the clip that draws from it on a small, a heavy and a stooped body. `npx vitest run -t "things kept on the body"` checks every carrier on every body.
+8. For a batch: one or two presets in `src/presets.ts` (or the theme file's `*_PRESETS`) that show it off, filed in `PRESET_GROUPS`.
 
 ## Pitfalls found the hard way
 

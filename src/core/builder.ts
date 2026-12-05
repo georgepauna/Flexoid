@@ -576,6 +576,18 @@ export class MeshBuilder {
     return true;
   }
 
+  /** Everything drawn so far the other way round, left for right: `bone` gives the bone on the other side. */
+  mirror(bone: (index: number) => number): void {
+    for (const s of this.sinks.values()) {
+      for (let i = 0; i < s.pos.length; i += 3) {
+        s.pos[i] = -s.pos[i];
+        s.nor[i] = -s.nor[i];
+      }
+      for (let i = 0; i < s.si.length; i++) s.si[i] = bone(s.si[i]);
+      for (let i = 0; i < s.idx.length; i += 3) [s.idx[i + 1], s.idx[i + 2]] = [s.idx[i + 2], s.idx[i + 1]];
+    }
+  }
+
   /**
    * One geometry per material channel (one material per mesh keeps exports
    * clean in every engine). scale takes positions from reference space to

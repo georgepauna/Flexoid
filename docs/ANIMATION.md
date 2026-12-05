@@ -18,8 +18,10 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 | `src/anim/moves.ts` | getting around: strafes, turns, sprint, limp, roll, slide, crawl, swim, hang, mantle, vault, sitting and waiting poses |
 | `src/anim/social.ts` | gestures, emotions, eating, reading, typing, driving, riding, tool work |
 | `src/anim/combat.ts` | melee and ranged: slash, stab, parry, knockdown, get up, aim, fire, reload, cast, channel |
+| `src/anim/handle.ts` | a thing taken from the body and put back: `draw` (the builder), `away` (a draw backwards), `mixPose`, and the six clips |
+| `src/carry.ts`, `src/anim/carry.ts` | the carry points (names, what they say of themselves, their mirror images); where a clip takes its thing from on one body (`clipCarry`, `usualCarry`) |
 
-All sets are merged into one table in `clips.ts` (`DEFS`); 122 clips and the T-pose, in nine groups: `Basics`, `Move`, `Traverse`, `Talk`, `Feel`, `Act`, `Work`, `Fight`, `Ranged`.
+All sets are merged into one table in `clips.ts` (`DEFS`); 128 clips and the T-pose, in nine groups: `Basics`, `Move`, `Traverse`, `Talk`, `Feel`, `Act`, `Work`, `Fight`, `Ranged`.
 
 ## A clip
 
@@ -56,7 +58,8 @@ All angles are degrees. All offsets of the hips and the feet are in **leg length
 | `p.spine(pitch, yaw, roll)` | spread over the two spine bones. + pitch bends forward |
 | `p.head(pitch, yaw, roll)` | spread over neck and head |
 | `p.arm(side, { raise, swing, fwd, twist, elbow, shrug, wrist })` | forward kinematics for an arm. `raise`: 0 = T-pose, −80 = hanging, +80 = straight up. `swing`: a hanging arm forward (+) or back. `fwd`: a raised arm forward across the body. `twist`: along the arm, + turns the palm forward/up. `wrist: [bend, side, roll]` |
-| `p.reach(side, { at, space, elbow, roll, mix })` | inverse kinematics: puts the wrist at a point. `at: [x, y, z]` with x **towards the arm's own side** (so the same numbers serve both arms), y up, z forward. `space`: `'chest'` (default), `'hips'`, `'head'`, `'world'` (from the floor spot under the figure), `'body'` (from the chest but square to the world). `mix` 0..1 blends from the `arm` angles to the reach |
+| `p.reach(side, { at, space, elbow, roll, mix })` | inverse kinematics: puts the wrist at a point. `at: [x, y, z]` with x **towards the arm's own side** (so the same numbers serve both arms), y up, z forward. `space`: `'chest'` (default), `'hips'`, `'head'`, `'world'` (from the floor spot under the figure), `'body'` (from the chest but square to the world), `'carry'` (the place a thing is kept: see below). `mix` 0..1 blends from the `arm` angles to the reach |
+| `p.reachOver(side, reach)` | one more reach laid over the first, by its `mix`: a hand on its way from one target to the next. Two or more are blended as targets (wrist, elbow side, the turn of the hand) and the arm is solved once, so it never takes the long way round between them |
 | `p.foot(side, { x, y, z, pitch, yaw, free })` | where the sole is, from its rest spot. The leg is solved to reach it, so feet never go through the floor. `pitch` + = toes down. `free` 0..1 for a foot that is off the ground for good (swimming, hanging) |
 | `p.fingers(side \| 'both', curl, index?, thumb?)` | 0 flat, 0.26 relaxed, 1 fist. A fist with `index` 0 points; with `thumb` 0 it is a thumbs-up |
 | `p.grip(side, { up, fwd, lead, mix, free, freed })` | which way the thing in that hand points, in the character's space (x to its left, y up, z ahead): `up` is where its +Y goes (the blade, the head of the axe), `fwd` where its +Z faces (the barrel, the edge). It moves no bone: see below |
@@ -72,6 +75,35 @@ Arms are placed by their hands (`reach`) or by angles, and nothing in a clip kno
 A frame with no `p.grip` gets the rest grip, and a clip that never calls it gets no track, so the thing sits the way `gripFrame` puts it: +Y out of the fist past the thumb, leaning 18° towards the knuckles. To see what a hand is doing, `npx tsx scripts/dev/grips.ts Chop,Mine 8` prints both grips' place and axes through a clip, and a sheet cell takes `"hold": { "R": "axe" }` (test shapes from `demo/props.ts`).
 
 When a clip is drawn for something in the hand, add it to `HELD` in `clips.ts` as well.
+
+### A thing kept on the body
+
+A clip that takes a thing from the body or puts it back says so in its definition: `carry: { hand: 'R', points: ['hipR', 'thighR'], holds: ['pistol'] }`, with `into` (a draw) or `from` (a put-away) naming the clip whose first frame it shares. `bakeClip` then finds the place on the character it bakes for (`clipCarry` in `anim/carry.ts`): the first of `points` the outfit has with a thing of one of those kinds, else where such a thing is usually worn (`usualCarry`, which builds the first part that keeps one on that body and reads its carry point). The baked clip records which (`userData.carry`, with `given: false` for the usual place).
+
+In such a clip a reach can be made in the carry point's own frame:
+
+| Option | Does |
+|---|---|
+| `space: 'carry'` | `at` is in the axes of the thing kept there, not mirrored, and it is the hand's **grip point** that goes to it, not the wrist: `[0, 0, 0]` is the hand closed on the hilt |
+| `out` 0..1 | how far along the way out (`CarryInfo.pull`) the thing has come. The hand goes no further than the arm can follow: past that, it stays where the way leaves its reach |
+| `hand` −1..1 | how far the hand is turned to lie along the handle. 1 by default with `'carry'`, 0 elsewhere; give it to a later reach while the blade is still coming out. Below 0 the hand lies the other way round, thumb to the mouth (the hand that steadies a scabbard) |
+| `from: [x, y, z]` | the side of the handle the wrist is on, in the chest's frame as `elbow` is. A hand that crosses to the far hip must come to the hilt from the front, or the forearm goes through the belly |
+
+The hand's turn is split the way an arm does it: the forearm takes what is twist about itself (up to 2 rad), the wrist the rest (up to 1.2 rad). `p.grip(side, { stowed })` (0..1) lays the thing along its way out instead of along the hand: `threaded(at, q, pull, grip, K)` in `pose.ts` turns it about the mouth of what keeps it, 7 cm out from home, so a blade runs through the mouth wherever the hand has got to, and lets go of that by itself (`near`) once the point is 30 cm clear. The solver uses the same function for the hand, which is what keeps hand and thing agreed.
+
+`draw(o)` in `handle.ts` builds a draw from a few numbers, and every put-away is its draw played backwards through a time map (`away(d, keys)`), slower at the mouth:
+
+- `on`: when the hand closes on the handle; `out: [from, to]`: the pull; `clear`: when the thing is free; `into`: the settle into the ready pose (`ready`, a pose function such as `guardArmed`).
+- `via`: a point the hand passes between the pull and the ready pose, where the straight line would cross the body or the face.
+- `swing`: where the thing's +Y points on the way from its place to the ready pose, so a long blade goes round the head and not through it.
+- `turn`, `bow`, `hips`, `shoulder`, `look`: what the trunk, the shoulder and the eyes give to the reach. The arm is short for a cross-body draw (0.27 m and 0.25 m); the trunk makes up the rest, and holds until the pull is over.
+- `elbow`, `from`: as on the reach. `steady`: a place on the carrier for the other hand.
+
+The body mixes from standing easy to the ready pose with `mixPose(p, to, k)`, which blends whole poses, their reaches included.
+
+Marks: `reach` when the hand closes, `take` two or three frames later when the thing starts to move; `stow` when it is home, `release` when the hand leaves. `hands` has `from` at the `take` and `to` at the `stow`. `scripts/dev/marks.ts` shows the hand's speed; the test `things kept on the body` measures the grip point against the carry point at each of them on six bodies.
+
+**The other hand.** `pose.mirror()` turns a whole pose left for right, and `bakeClip(name, rig, precision, kept, true)` bakes a clip that way under the same name, with `userData.mirrored` and the hands, marks, gesture arm and carry point of the other side (`mirrorInfo`). `isHanded(name)` is true for a clip with `hands` or `carry` and for the groups Fight and Ranged: those are what a left-handed character plays mirrored. Write clips for the right hand only.
 
 Helpers: `curve(keys, periodic?)` is a smooth, non-overshooting interpolation through `[time, value]` keys and the main tool for timing; `stride(stance, front, back, swing)` gives a planted foot a steady backward travel so it does not slide when the game moves the character at the clip's `speed`; `REST` is the hanging arm every one-shot starts and ends in, and `mixArm(a, b, k)` blends two arm poses.
 
@@ -90,9 +122,9 @@ The reference is a comic: exaggerated, readable, never floaty.
 1. Add the definition to the fitting set (`story.ts`, `moves.ts`, `social.ts`, `combat.ts`).
 2. Add its name to the `ClipName` union in `clips.ts`, on the line of its group.
 3. Optionally give it finger defaults in `HANDS` (`[left, right]` curl).
-4. Give it its moments in `MARKS`: a `step` for every foot that comes down, the `strike` or `launch` of an attack, `reach` and `release` where a hand takes a thing and lets it go (the same times as `from` and `to` in `HELD`). `npx tsx scripts/dev/marks.ts MyClip` prints what the feet and the hands do: when each foot is asked to plant and is seen to, when each hand and foot is fastest and furthest out, and a table over time. A blow is marked where it would meet something, a frame or two after the limb is fastest, not at the end of the follow-through.
+4. Give it its moments in `MARKS`: a `step` for every foot that comes down, the `strike` or `launch` of an attack, `reach` and `release` where a hand takes a thing and lets it go (the same times as `from` and `to` in `HELD`), `take` and `stow` where a thing leaves its place on the body and comes back to it. `npx tsx scripts/dev/marks.ts MyClip` prints what the feet and the hands do: when each foot is asked to plant and is seen to, when each hand and foot is fastest and furthest out, and a table over time. A blow is marked where it would meet something, a frame or two after the limb is fastest, not at the end of the follow-through.
 5. If it sits on something the game brings, give it an entry in `SEATS` (`on`: chair, ground or saddle). The contacts then come by themselves for every body; `npx tsx scripts/dev/seats.ts` prints them, and a sheet cell with `"seat": true` draws a chair, a wheel or a mount from them to see whether the figure sits on it.
-6. If its arms and head would read over a walk (a greeting, a thing done with the hands at chest height or at the head), look at it there: a sheet cell with `"anim": "Walk", "over": "MyClip", "overTime": 1.2`, from the front and the side, and over `Run`. If it does, add it to `GESTURES` with the part it gives: one arm when the other only rests or goes to the hip, the head alone when the arms do nothing.
+6. If its arms and head would read over a walk (a greeting, a thing done with the hands at chest height or at the head), look at it there: a sheet cell with `"anim": "Walk", "over": "MyClip", "overTime": 1.2`, from the front and the side, and over `Run`. If it does, add it to `GESTURES` with the part it gives: one arm when the other only rests or goes to the hip, the head alone when the arms do nothing, `'upper'` (the spine and the chest as well) when a hand has to find a place on the body itself.
 7. Look at it: a contact sheet of the clip at six or eight times across its duration, from the front and the side, on the default body and on `Bruiser` or a small body, and one cell at each mark's time. Hands inside the torso and knees bending backwards only show in pictures.
 8. `npx vitest run -t "bakes every clip"` (finite, loopable keys on every body), `-t "says how the character moves"`, `-t "plays and keeps feet on the floor"`, `-t "the moments of a clip"` (a footfall the clip does not mark fails here, and so does a mark where no foot comes down).
 
@@ -108,19 +140,21 @@ A sheet of one clip over time:
 
 ## Baking
 
-`bakeClip(name, rig, precision = 0.1)`:
+`bakeClip(name, rig, precision = 0.1, kept = [], mirror = false)`:
 
 1. Samples `fn` at 30 fps; `Solver.solve(pose)` turns the controls into a local rotation per bone and a hips position, solving both legs and any reaching arm.
 2. `solveCape` runs a small pendulum chain for the four cape bones: hung from the shoulder blades, dragged by the motion and by the clip's `speed`, kept behind the back, the seat and the swinging legs. Loops are run several times so the cape is in its cycle when the clip starts. The result is ordinary bone keys, so capes move in every engine without a cloth simulation.
 3. Keys are thinned: a key is dropped when interpolating its neighbours stays within `precision` degrees (about half a millimetre of hips travel per tenth of a degree). A bone that never moves keeps two keys. `precision = 0` keeps every frame.
 4. A hand whose clip called `p.grip` gets a track for its grip point after the bone tracks, thinned the same way.
 
-`Flexoid.getClip(name)` caches the baked clip per skeleton; changing a body slider re-bakes the playing clip and resumes it at the same time.
+`kept` is the outfit's carry points, for a clip with `carry`; `mirror` bakes it for the other hand.
+
+`Flexoid.getClip(name)` caches the baked clip per skeleton, per handedness and, for a clip with `carry`, per set of carry points; changing a body slider, or the part a playing draw takes its thing from, re-bakes the playing clip and resumes it at the same time.
 
 ## Limits
 
 - Clips are in place; root motion is the game's job, using `speed`, `heading`, `turn` and `ends`.
-- No props are animated, only the grip points they go on. The second hand of a two-handed tool is near the haft, not solved onto it.
+- No props are animated, only the grip points they go on and, in a draw, the turn that keeps a blade in its scabbard on the way out. The second hand of a two-handed tool is near the haft, not solved onto it.
 - No clip moves the face. The mouth and the eyelids are two shapes driven at run time by `Expression` (`src/expression.ts`), beside the mixer and not through it: `Talk`, `Laugh` or `Sleep` play with a still face unless the game sets `talking`, `mouth` or `eyes`.
 - No blending between two clips beyond three's cross-fade, and no additive layers (an upper-body wave over a walk).
 - The cape solver knows only wind from ahead and the body's own motion.

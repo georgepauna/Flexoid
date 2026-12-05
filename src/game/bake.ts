@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, Sphere, SRGBColorSpace, UnsignedByteType, Vector3 } from 'three';
+import type { KeptData } from '../carry';
 import { BONE_COUNT, BONE_INDEX, BONE_NAMES, BoneName } from '../core/bones';
 import { Sink } from '../core/builder';
 import { AtlasInput, Rect, sharpAtlas } from './atlas';
@@ -142,6 +143,8 @@ export interface GameData {
   glow: Uint8Array | null;
   small: number;
   stats: GameBuild['stats'];
+  /** The carry points the outfit gives (`carry.ts`): they are nodes on the skeleton, not part of the mesh. */
+  carry?: KeptData[];
 }
 
 /** The brightest a lamp's material is set (`makeMaterial`): the glow texture holds a share of this. */
