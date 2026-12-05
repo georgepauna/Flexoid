@@ -13,13 +13,15 @@ import type { FaceOptions } from './body';
  *
  * Feature sizes below are metres on a life-size head (U = 1).
  */
-const HH = 0.235; // chin to crown at U = 1
+export const HH = 0.235; // chin to crown at U = 1
 // Stylised, not measured: the eyes sit a little below the middle of the head and the
 // lower face is short, which leaves a big cranium and makes room for big eyes.
-const FE = 0.475; // eye line, as a fraction of the head height
-const FM = 0.208; // mouth line
+export const FE = 0.475; // eye line, as a fraction of the head height
+export const FM = 0.208; // mouth line
 const FN = 0.298; // base of the nose
-const EYE_R = 0.0166;
+export const EYE_R = 0.0166;
+/** The eyelids lie this far off the eyeball. */
+export const LID_GAP = 0.0013;
 const IRIS_R = 0.0078;
 
 /** Row anchors: fractions of the head height where feature rows nominally sit. */
@@ -51,6 +53,11 @@ export interface HeadGrid {
   row: Record<Anchor, number>;
   /** Head scale: reference metres per life-size metre. */
   U: number;
+  /** Where the face coordinates start, in reference space: the height of the chin and the depth of the head's axis. */
+  chinY: number;
+  headZ: number;
+  /** The grid's first vertex in its mesh, once drawn; each row holds cols + 1 of them (the seam column comes twice). */
+  base: number;
   eye: { xc: number; ye: number; w: number; hu: number; hl: number; centreL: Vector3; centreR: Vector3; radius: number };
   mouth: { w: number; open: boolean };
   /** Stable description of everything the paint depends on. */
@@ -166,7 +173,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
     }
   }
   const R = EYE_R * U;
-  const RL = (EYE_R + 0.0013) * U;
+  const RL = (EYE_R + LID_GAP) * U;
   const cy = chinY + FE * d.hh;
   const cz = zEye - (EYE_R + 0.0046) * U;
   const centreL = new Vector3(xc * U, cy, cz);
@@ -319,7 +326,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
       S[i * cols + j] = S[i * cols + j - 1] + Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]) / U;
     }
   const key = [face.eyes, face.mouth, face.brows, face.stubble, face.lines, P0.headSize, P0.jaw, P0.eyeSize, P0.eyeSpacing, P0.noseSize, rows, cols].join('|');
-  return { rows, cols, P, X, Y, F, S, ang, uc, vr, row, U, eye: { xc, ye, w, hu, hl, centreL, centreR, radius: R }, mouth: { w: wm, open }, key };
+  return { rows, cols, P, X, Y, F, S, ang, uc, vr, row, U, chinY, headZ: d.headZ, base: 0, eye: { xc, ye, w, hu, hl, centreL, centreR, radius: R }, mouth: { w: wm, open }, key };
 }
 
 /** Draw the head grid and both eyeballs. */
@@ -342,6 +349,7 @@ export function drawHead(c: Ctx, g: HeadGrid): void {
     }
   const sink = c.m('head');
   sink.uniqueUV = true;
+  g.base = sink.count;
   addGrid(sink, rows, cols, P, () => hd, { closed: true, hint: H, uvs });
 
   // ---- eyeballs: the front of a sphere, with a radial texture layout ----

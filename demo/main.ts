@@ -92,6 +92,7 @@ function start(resumed: Saved): void {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let spin = saved.spin ?? !calm;
   let inked = saved.ink ?? true;
+  let talk = false;
   // which world the wardrobe is narrowed to (null: everything)
   let theme: Theme | null = saved.theme && THEMES.includes(saved.theme) ? saved.theme : null;
   // whose clothes Random picks (null: anything on anybody)
@@ -348,6 +349,21 @@ function start(resumed: Saved): void {
             },
           },
           'Ink',
+        ),
+        el(
+          'button',
+          {
+            class: 'chip',
+            type: 'button',
+            ariaPressed: String(talk),
+            title: 'Talk and blink: the face shapes a game drives',
+            onclick: () => {
+              talk = !talk;
+              flex.expression.talking = talk;
+              paintMotion();
+            },
+          },
+          'Talk',
         ),
       ),
     );

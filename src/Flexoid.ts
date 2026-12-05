@@ -14,6 +14,7 @@ import { makeMaterial, weathered } from './materials';
 import { packColors, shadeOcclusion } from './core/occlusion';
 import { bakeClip, CLIP_INFO, ClipName } from './anim/clips';
 import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, HoldOptions } from './hold';
+import { Expression, shapeFace } from './expression';
 import './parts/all';
 
 const BODY_CHANNELS = {
@@ -67,6 +68,7 @@ export class Flexoid {
   private rigVersion = 0;
   private headGrid: HeadGrid | null = null;
   private held: Partial<Record<Hand, { object: Object3D; fingers: HandGrip | null }>> = {};
+  private live: Expression | null = null;
 
   constructor(config: FlexoidConfig = {}, opts: { faceResolution?: number } = {}) {
     if (opts.faceResolution) this.faceSize = opts.faceResolution;
@@ -269,6 +271,29 @@ export class Flexoid {
   update(dt: number): void {
     this.mixer.update(dt);
     this.settleHands();
+    this.live?.update(dt);
+  }
+
+  // ---- the face at run time ------------------------------------------------------
+
+  /**
+   * The moving face: `expression.talking = true`, `expression.mouth = 0.6`, `expression.eyes = 1`, and it
+   * blinks by itself. The first use lays two shapes over the head, `mouthOpen` and `blink` (see
+   * `expression.ts`); a character that never asks for it is built without them.
+   */
+  get expression(): Expression {
+    if (!this.live) {
+      this.layFace();
+      this.live = new Expression(this.object);
+    }
+    return this.live;
+  }
+
+  private layFace(): void {
+    const head = this.meshes.get('body_head');
+    if (!this.headGrid || !head) return;
+    const of = (slot: string) => [...this.meshes].filter(([key]) => key.startsWith(slot + '_')).map(([, mesh]) => mesh);
+    shapeFace(this.headGrid, this.rig.K, { head, beard: of('beard'), worn: [...of('hat'), ...of('mask')] });
   }
 
   // ---- things in hands ---------------------------------------------------------
@@ -541,6 +566,10 @@ export class Flexoid {
     const geos = [...this.meshes.values()].map((m) => m.geometry);
     shadeOcclusion(geos, K);
     packColors(geos);
+    if (this.live) {
+      this.layFace();
+      this.live.refresh();
+    }
     // proportions changed → the playing clip must be re-baked for the new skeleton
     if (this.current) {
       const t = this.action ? this.action.time : 0;

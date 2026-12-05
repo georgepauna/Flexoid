@@ -11,6 +11,10 @@
  *   npm run export -- Knight --groups Basics,Move,Fight
  *   npm run export -- Knight --clips Idle,Walk,Run,Jump
  *   npm run export -- Knight --clips none
+ *
+ * and, with --face, the shapes of a face that moves (mouthOpen, blink):
+ *
+ *   npm run export -- Knight --face
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
@@ -41,10 +45,12 @@ function pickClips(): ClipName[] | 'none' {
   return all.filter((n) => want.has(n) || inGroups.has(CLIP_INFO[n].group));
 }
 const animations = pickClips();
+const face = args.includes('--face');
+if (face) args.splice(args.indexOf('--face'), 1);
 
 async function write(config: FlexoidConfig, out: string): Promise<void> {
   const flexoid = new Flexoid(config);
-  const glb = await exportGLB(flexoid, { animations });
+  const glb = await exportGLB(flexoid, { animations, face });
   mkdirSync(dirname(resolve(out)), { recursive: true });
   writeFileSync(out, Buffer.from(glb));
   const s = flexoid.stats();
@@ -53,7 +59,7 @@ async function write(config: FlexoidConfig, out: string): Promise<void> {
 }
 
 if (!args.length) {
-  console.log(`Usage: npm run export -- <preset | config.json | --all | --random [seed]> [out.glb] [--groups A,B] [--clips X,Y | none]\nPresets: ${Object.keys(PRESETS).join(', ')}`);
+  console.log(`Usage: npm run export -- <preset | config.json | --all | --random [seed]> [out.glb] [--groups A,B] [--clips X,Y | none] [--face]\nPresets: ${Object.keys(PRESETS).join(', ')}`);
   process.exit(1);
 }
 if (args[0] === '--all') {

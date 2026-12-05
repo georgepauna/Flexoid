@@ -13,6 +13,12 @@ export interface ExportOptions {
   binary?: boolean;
   /** Write vertex tangents so every engine shades the normal maps identically. Default true. */
   tangents?: boolean;
+  /**
+   * Write the face shapes as morph targets (`mouthOpen`, `blink`), for a mouth and eyelids that move in the
+   * engine: `new Expression(gltf.scene)` drives them in three.js. Default: only if the character's
+   * `expression` is already in use.
+   */
+  face?: boolean;
 }
 
 /**
@@ -26,7 +32,8 @@ export async function exportGLTF(flexoid: Flexoid, options: ExportOptions = {}):
   const names = options.animations === 'none' ? [] : !options.animations || options.animations === 'all' ? Flexoid.animations.filter((n) => n !== 'TPose') : options.animations;
   const clips = [...names.map((n) => flexoid.getClip(n)), ...(options.extraClips ?? [])];
 
-  // Export from the rest pose, then put the live pose back.
+  if (options.face) void flexoid.expression;
+  // Export from the rest pose and with a still face, then put the live pose back.
   const saved = BONE_NAMES.map((n) => {
     const b = flexoid.bones[n];
     return { p: b.position.clone(), q: b.quaternion.clone(), s: b.scale.clone() };
@@ -39,6 +46,13 @@ export async function exportGLTF(flexoid: Flexoid, options: ExportOptions = {}):
   root.scale.set(1, 1, 1);
   if (rootSaved.parent) rootSaved.parent.remove(root);
   root.updateMatrixWorld(true);
+  const faces: [Mesh, number[]][] = [];
+  root.traverse((o) => {
+    const shown = (o as Mesh).morphTargetInfluences;
+    if (!shown) return;
+    faces.push([o as Mesh, [...shown]]);
+    shown.fill(0);
+  });
   // Normal-mapped meshes get explicit tangents for the export (and the matching
   // green-channel sign), so importers do not have to derive a tangent space.
   const tangentMeshes: Mesh[] = [];
@@ -79,6 +93,7 @@ export async function exportGLTF(flexoid: Flexoid, options: ExportOptions = {}):
       const mat = mesh.material as MeshStandardMaterial;
       mat.normalScale.y = -Math.abs(mat.normalScale.y);
     }
+    for (const [mesh, shown] of faces) shown.forEach((v, i) => (mesh.morphTargetInfluences![i] = v));
     if (rootSaved.parent) rootSaved.parent.add(root);
     root.position.copy(rootSaved.p as Vector3);
     root.quaternion.copy(rootSaved.q as Quaternion);

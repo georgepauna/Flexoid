@@ -192,6 +192,7 @@ Every part is built at four wear levels. Read `WEAR.md`; the short version:
 
 ## Pitfalls found the hard way
 
+- A hat or a mask is carried by the jaw where it lies within 12 mm of the skin of the lower face, once the face is made to move (`ARCHITECTURE.md`, The moving face). Draw a chin strap or a cloth mask 1–6 mm off the skin and it follows the chin; keep a rigid shell 3 cm clear of the jaw and it stays rigid. In between it gives a little. Look at a new one with `"face": { "mouth": 1 }` in a sheet cell.
 - `piping` and `strokes` do not apply the shoulder lift: a line that crosses the shoulder on a lifted garment sinks into it. Keep ink off that zone or add the lift to the offset (`shoulderLift(c)`).
 - Piping thinner than about 3 mm disappears under the outline pass.
 - `brim()` in hats.ts starts at an inner radius of 0.985: a shape function with a fractional power of `r - 1` gives `NaN` there. Clamp.

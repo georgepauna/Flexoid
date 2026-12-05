@@ -53,6 +53,7 @@ FlexoidConfig ──► age, build, frame ──► body sliders ──► Rig (
 | `src/config.ts`, `presets.ts`, `random.ts` | config types and palettes; the 59 presets and their grouping; `randomConfig` (any body in anything), `randomPerson` (the ordinary people of a walk of life: the tables of odds at the top of it are where a crowd is tuned), `recolor` |
 | `src/catalogue.ts` | the catalogue as data for tools and language models: `describeCatalogue`, `catalogueText`, `configSchema`, `validateConfig` |
 | `src/hold.ts` | things in hands: where each hand's grip point sits and how it faces (`gripFrame`), the closed hand (`closedHand`), `HandGrip` (keeps a hand closed on a Flexoid or on a loaded file) |
+| `src/expression.ts` | the moving face: the two shapes over the head grid (`headShapes`), laid on the meshes with what rides the jaw (`shapeFace`), and `Expression`, which talks and blinks on a Flexoid or on a loaded file |
 | `src/export.ts`, `src/node.ts` | GLB/glTF export; shims that make it work in Node |
 | `demo/` | the Workshop (`main.ts`), the contact-sheet page (`sheet.ts`) and the plain props it puts in hands (`props.ts`) |
 
@@ -111,9 +112,20 @@ Changing a colour does none of this: `setPartColor` and `setColor` only set mate
 
 Arms and legs are separate tubes from the torso. On bare skin, `body.ts` joins them: each limb column is traced to the torso surface (`entry`), flares out to meet it at a tangent (`limbRoot`), and its weights fade from torso to limb over a few centimetres. `shoulder.ts` does the same for the chest-to-arm blend and exposes the result (`shoulderBlend`, `shoulderSkin`) so a sleeve or a jacket body lifted over the shoulder moves with the skin; `Ctx.loft` applies those weights to anything drawn on the torso or the arms unless the part brings its own.
 
+## The moving face
+
+The head is a grid whose rows follow the lips and the eyelids (`head.ts`), which is what makes two shapes cheap to state. `headShapes(grid)` gives an offset per grid vertex:
+
+- **`mouthOpen`** swings the jaw about a hinge in front of the ear. `jawWeight` says how much of the swing a point takes: nothing above the mouth line in front, rising to the whole of it 14 mm below, with the line running up to the hinge at the side of the face; `jawMove` turns that into a drop in proportion to the distance in front of the hinge, and a little backwards. Across the mouth the lower lip takes a lens-shaped share of its own, so the lips part most in the middle and not at all at the corners; the row between the lips goes half-way and back, which is the dark of the open mouth (its texels are already the inked line between the lips).
+- **`blink`** takes the upper lid's edge down to meet the lower, which rises a fifth of the way; the skin between the lid and the brow unfolds after it, and every point settles on the lid's sphere round the eyeball, lifted where a straight path would cut through the ball on the way.
+
+`shapeFace` scales these to the character, copies them onto the head mesh (the grid's seam column comes twice there), and gives `mouthOpen` to what rides the jaw: every vertex of the `beard` meshes by `jawWeight` alone, and of the `hat` and `mask` meshes where it also lies within 12 mm of the lower face's skin (fading out by 30 mm). If four of five lines of sight from the lips end on something opaque, the mouth is covered and the whole shape is scaled to 40%. A mesh that would move less than a millimetre gets no shape.
+
+Nothing of this is in a default build. `Flexoid.expression` lays the shapes on first use and again after every rebuild; the base geometry is never touched, so `scripts/dev/digest.ts` cannot tell a character with a face from one without. `InkRenderer`'s own vertex shader includes the morph chunks, or the outline would stay behind when the jaw moves.
+
 ## Export
 
-`exportGLB` / `exportGLTF` put the character in its rest pose at the origin, take the clips asked for (`animations: ClipName[] | 'all' | 'none'`, plus `extraClips` of your own), add tangents to normal-mapped meshes, run three's `GLTFExporter` and put the live pose back. The file has one skeleton, one skinned mesh per channel with humanoid bone names, and the textures embedded. The two grip points are ordinary nodes under the hand bones (not joints of the skin), written with their closed-hand pose as extras, and anything held at the time goes with them; each animation carries its `CLIP_INFO` entry as extras. In Node, `src/node.ts` supplies `FileReader`, a canvas stand-in and a PNG encoder; import it before exporting.
+`exportGLB` / `exportGLTF` put the character in its rest pose at the origin, take the clips asked for (`animations: ClipName[] | 'all' | 'none'`, plus `extraClips` of your own), add tangents to normal-mapped meshes, run three's `GLTFExporter` and put the live pose back. The file has one skeleton, one skinned mesh per channel with humanoid bone names, and the textures embedded. The two grip points are ordinary nodes under the hand bones (not joints of the skin), written with their closed-hand pose as extras, and anything held at the time goes with them; each animation carries its `CLIP_INFO` entry as extras. With `face: true` (or once `f.expression` is in use) the head and whatever rides the jaw carry their morph targets, written at rest whatever the face is doing. In Node, `src/node.ts` supplies `FileReader`, a canvas stand-in and a PNG encoder; import it before exporting.
 
 ## Design rules that keep it working
 

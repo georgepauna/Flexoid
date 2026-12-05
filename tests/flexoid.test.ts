@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Group, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
+import { BufferGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
 import '../src/node';
-import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportGLB, FACE_OPTIONS, findClashes, fingerBones, Flexoid, FlexoidConfig, FRAMES, getPart, GRIP_NAMES, HandGrip, listParts, PartDef, personBody, PRESET_GROUPS, PRESETS, randomConfig, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, validateConfig, WALKS } from '../src';
+import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, findClashes, fingerBones, Flexoid, FlexoidConfig, FRAMES, getPart, GRIP_NAMES, HandGrip, listParts, PartDef, personBody, PRESET_GROUPS, PRESETS, randomConfig, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, validateConfig, WALKS } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -1037,6 +1037,287 @@ describe('things in hands', () => {
     bones.forEach((b) => expect(b.quaternion.toArray().map((v) => +v.toFixed(4)), b.name).toEqual((grip.userData.closed[b.name] as number[]).map((v) => +v.toFixed(4))));
     held.release();
     bones.forEach((b) => expect(b.quaternion.w, b.name).toBe(1));
+  });
+});
+
+describe('a face that moves', () => {
+  const head = (f: Flexoid) => f.getMeshes('body').find((m) => m.name === 'body_head')!;
+  const shape = (m: SkinnedMesh, name: string) => m.geometry.morphAttributes.position![m.morphTargetDictionary![name]].array as Float32Array;
+  // life-size millimetres on this head, in the character's own units
+  const mm = (f: Flexoid) => (f.rig.dims.hh / 0.235) * f.rig.K * 0.001;
+  /** The frontmost point of a mesh on the line through (x, y) along Z, with its shapes at the given strengths. */
+  function frontZ(m: SkinnedMesh, x: number, y: number, shown: Record<string, number> = {}): number {
+    const P = Float32Array.from(m.geometry.getAttribute('position').array as Float32Array);
+    for (const [name, k] of Object.entries(shown)) shape(m, name).forEach((d, i) => (P[i] += d * k));
+    const idx = m.geometry.index!.array;
+    let best = -Infinity;
+    for (let t = 0; t < idx.length; t += 3) {
+      const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+      const d = (P[b + 1] - P[c + 1]) * (P[a] - P[c]) + (P[c] - P[b]) * (P[a + 1] - P[c + 1]);
+      if (Math.abs(d) < 1e-14) continue;
+      const u = ((P[b + 1] - P[c + 1]) * (x - P[c]) + (P[c] - P[b]) * (y - P[c + 1])) / d;
+      const v = ((P[c + 1] - P[a + 1]) * (x - P[c]) + (P[a] - P[c]) * (y - P[c + 1])) / d;
+      if (u < 0 || v < 0 || u + v > 1) continue;
+      best = Math.max(best, u * P[a + 2] + v * P[b + 2] + (1 - u - v) * P[c + 2]);
+    }
+    return best;
+  }
+  const drop = (m: SkinnedMesh) => (m.morphTargetDictionary ? -shape(m, 'mouthOpen').reduce((lo, v, i) => (i % 3 === 1 ? Math.min(lo, v) : lo), 0) : 0);
+
+  it('builds no shapes until they are asked for, then two on the head, and keeps them through a rebuild', () => {
+    const f = new Flexoid(PRESETS.Farmer, { faceResolution: 64 });
+    f.object.traverse((o) => o instanceof SkinnedMesh && expect(o.geometry.morphAttributes.position, o.name).toBeUndefined());
+    expect(head(f).morphTargetInfluences).toBeUndefined();
+    const before = Array.from(head(f).geometry.getAttribute('position').array);
+    const face = f.expression;
+    expect(f.expression, 'one face per character').toBe(face);
+    expect(head(f).morphTargetDictionary).toEqual({ mouthOpen: 0, blink: 1 });
+    expect(Object.keys(head(f).morphTargetDictionary!)).toEqual([...FACE_SHAPES]);
+    expect(head(f).geometry.morphTargetsRelative).toBe(true);
+    expect(Array.from(head(f).geometry.getAttribute('position').array), 'the head itself is as it was').toEqual(before);
+    for (const name of FACE_SHAPES) {
+      expect(shape(head(f), name).length).toBe(before.length);
+      expect(shape(head(f), name).every(isFinite), name).toBe(true);
+    }
+    face.mouth = 0.5;
+    f.setBody({ height: 1.95, headSize: 1.2 });
+    f.update(0);
+    expect(head(f).morphTargetDictionary).toEqual({ mouthOpen: 0, blink: 1 });
+    expect(head(f).morphTargetInfluences![0], 'the new head wears the same face').toBe(0.5);
+    check(f, 'with a face');
+  });
+
+  it('opens the mouth: the chin drops, the lips part, and the rest of the head stays where it is', () => {
+    for (const [name, config] of Object.entries({ default: {}, smile: { face: { mouth: 'smile' } }, big: { body: BODIES.largest }, small: { body: BODIES.smallest }, chibi: { body: BODIES.chibi } }) as [string, FlexoidConfig][]) {
+      const f = new Flexoid(config, { faceResolution: 64 });
+      void f.expression;
+      const u = mm(f), K = f.rig.K, d = f.rig.dims;
+      const pos = head(f).geometry.getAttribute('position');
+      const open = shape(head(f), 'mouthOpen');
+      expect(drop(head(f)) / u, `${name}: how far the chin drops, mm`).toBeGreaterThan(7.5);
+      expect(drop(head(f)) / u, `${name}: how far the chin drops, mm`).toBeLessThan(11.5);
+      const lips: [number, number][] = [];
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i), z = pos.getZ(i), dy = open[i * 3 + 1], dz = open[i * 3 + 2];
+        expect(open[i * 3], `${name}: nothing goes sideways`).toBe(0);
+        expect(dy, `${name}: nothing goes up`).toBeLessThanOrEqual(0);
+        // the skull, the nose and everything behind the ears keep still
+        if (y > (d.chinY + 0.45 * d.hh) * K || z < d.headZ * K || (Math.abs(pos.getX(i)) < 12 * u && y > (d.chinY + 0.27 * d.hh) * K)) expect(Math.hypot(dy, dz), `${name}: vertex ${i} at ${((y / K - d.chinY) / d.hh).toFixed(2)} of the head`).toBe(0);
+        if (Math.abs(pos.getX(i)) < 0.3 * u && z > (d.headZ + 0.05 * d.hh) * K && Math.abs(y / K - d.chinY - 0.208 * d.hh) < 0.03 * d.hh) lips.push([y, dy]);
+      }
+      // down the middle of the face: lips that touched stand apart
+      let gap = 0;
+      for (const [ya, da] of lips) for (const [yb, db] of lips) if (ya > yb && ya - yb < 1.2 * u) gap = Math.max(gap, ya + da - (yb + db));
+      expect(gap / u, `${name}: between the lips, mm`).toBeGreaterThan(7);
+      f.dispose();
+    }
+  });
+
+  it('shuts the eyes: the lids meet in front of the eyeball, clear it on the way, and move nothing else', () => {
+    for (const eyes of FACE_OPTIONS.eyes)
+      for (const eyeSize of [0.6, 1, 1.6]) {
+        const f = new Flexoid({ face: { eyes }, body: { eyeSize } }, { faceResolution: 64 });
+        void f.expression;
+        const what = `${eyes} eyes × ${eyeSize}`;
+        const u = mm(f);
+        const R = 16.6 * u;
+        const ball = f.getMeshes('body').find((m) => m.name === 'body_eye')!.geometry.getAttribute('position');
+        const pos = head(f).geometry.getAttribute('position');
+        const lids = shape(head(f), 'blink');
+        expect(lids.every(isFinite), `${what}: finite`).toBe(true);
+        for (const side of [1, -1]) {
+          // the front pole of the eyeball
+          const C = new Vector3(0, 0, -Infinity);
+          for (let i = 0; i < ball.count; i++) if (ball.getX(i) * side > 0 && ball.getZ(i) > C.z) C.fromBufferAttribute(ball, i);
+          C.z -= R;
+          for (const [dx, dy] of [[0, 0], [5, 0.5], [-5, -0.5], [0, 2], [0, -1.5]]) {
+            const x = C.x + dx * eyeSize * u, y = C.y + dy * eyeSize * u;
+            const surface = C.z + Math.sqrt(R * R - (x - C.x) ** 2 - (y - C.y) ** 2);
+            expect(frontZ(head(f), x, y), `${what}: the open eye shows`).toBeLessThan(surface);
+            const lid = frontZ(head(f), x, y, { blink: 1 });
+            expect(lid, `${what}: the lid covers it`).toBeGreaterThan(surface);
+            // in the middle of the eye the lid lies on the ball; towards the nose the face stands off it anyway
+            // (a big eye's lid has further to come round, and stands a little prouder for it)
+            if (!dx) expect((lid - surface) / u, `${what}: and lies on it, mm`).toBeLessThan(3 + 1.5 * eyeSize);
+          }
+        }
+        const p = new Vector3(), q = new Vector3(), C = new Vector3();
+        let moved = 0;
+        for (let i = 0; i < pos.count; i++) {
+          q.fromArray(lids, i * 3);
+          if (q.lengthSq() === 0) continue;
+          moved++;
+          p.fromBufferAttribute(pos, i);
+          // which eye, and where its ball is
+          C.set(0, 0, -Infinity);
+          for (let k = 0; k < ball.count; k++) if (ball.getX(k) * p.x > 0 && ball.getZ(k) > C.z) C.fromBufferAttribute(ball, k);
+          C.z -= R;
+          expect(Math.hypot(p.x - C.x, p.y - C.y) / u, `${what}: only round the eye`).toBeLessThan(26 * Math.max(1, eyeSize));
+          expect(q.x).toBe(0);
+          // the skin of a lid never passes through the eyeball; what starts behind it (the dark of the open eye) may
+          if (p.distanceTo(C) < R) continue;
+          for (const t of [0.25, 0.5, 0.75, 1]) expect(p.clone().addScaledVector(q, t).distanceTo(C) / u, `${what}: clear of the eyeball at ${t}`).toBeGreaterThan(16.6 - 0.02);
+        }
+        expect(moved, what).toBeGreaterThan(40);
+        f.dispose();
+      }
+  });
+
+  it('takes along what is worn on the jaw, and leaves a helmet as it is', () => {
+    const shaped = (f: Flexoid, slot: SlotId) => f.getMeshes(slot).filter((m) => m.geometry.morphAttributes.position).map((m) => m.name);
+    const bare = new Flexoid({}, { faceResolution: 64 });
+    void bare.expression;
+    const full = drop(head(bare));
+
+    const bearded = new Flexoid({ parts: { beard: 'full' } }, { faceResolution: 64 });
+    void bearded.expression;
+    const beard = bearded.getMeshes('beard')[0];
+    expect(beard.morphTargetDictionary, 'a beard has no eyelids').toEqual({ mouthOpen: 0 });
+    expect(drop(beard) / full).toBeGreaterThan(0.85);
+    expect(drop(beard) / full).toBeLessThan(1.2);
+    // the moustache sits on the upper lip, which does not move
+    const tache = new Flexoid({ parts: { beard: 'moustache' } }, { faceResolution: 64 });
+    void tache.expression;
+    expect(drop(tache.getMeshes('beard')[0]) / full).toBeLessThan(0.25);
+
+    // a chin strap rides on the chin; the steel above it does not bend
+    const strapped = new Flexoid({ parts: { hat: 'kettle' } }, { faceResolution: 64 });
+    void strapped.expression;
+    expect(shaped(strapped, 'hat')).toEqual(['hat_strap']);
+    expect(drop(strapped.getMeshes('hat').find((m) => m.name === 'hat_strap')!) / full).toBeGreaterThan(0.8);
+    // what stands clear of the jaw has no shape to carry
+    for (const hat of ['cap', 'cowboy', 'viking', 'hardhat', 'headphones']) {
+      const f = new Flexoid({ parts: { hat } }, { faceResolution: 64 });
+      void f.expression;
+      expect(shaped(f, 'hat'), hat).toEqual([]);
+      expect(drop(head(f)), `${hat}: the mouth opens as ever`).toBeCloseTo(full, 6);
+    }
+
+    // behind a mask or a chin bar the mouth only stirs, and what lies on it goes with it;
+    // a mask over the eyes, a pane of glass or a microphone hides nothing
+    for (const [slot, id, share] of [['mask', 'bandit', 0.4], ['mask', 'surgical', 0.4], ['mask', 'gasmask', 0.4], ['mask', 'respirator', 0.4], ['hat', 'motorcycle', 0.4], ['mask', 'domino', 1], ['mask', 'facevisor', 1], ['hat', 'spacehelmet', 1], ['hat', 'pilot', 1]] as const) {
+      const f = new Flexoid({ parts: { [slot]: id } }, { faceResolution: 64 });
+      void f.expression;
+      expect(drop(head(f)) / full, id).toBeCloseTo(share, 5);
+      if (id === 'bandit' || id === 'surgical') expect(shaped(f, 'mask').length, id).toBeGreaterThan(0);
+      for (const m of f.getMeshes(slot)) expect(drop(m) / full, `${m.name} goes no further than the chin`).toBeLessThan(share * 1.05);
+    }
+    // taking the mask off gives the mouth back, and the beard its shape
+    bearded.setPart('mask', 'bandit');
+    expect(drop(head(bearded)) / full).toBeCloseTo(0.4, 5);
+    bearded.setPart('mask', null);
+    expect(drop(head(bearded)) / full).toBeCloseTo(1, 5);
+    expect(bearded.getMeshes('beard')[0].morphTargetDictionary).toEqual({ mouthOpen: 0 });
+  });
+
+  it('talks and blinks by itself, and does as it is told', () => {
+    const f = new Flexoid({}, { faceResolution: 64 });
+    void f.expression;
+    const shown = () => head(f).morphTargetInfluences!;
+    const run = (face: Expression, seconds: number) => {
+      const out: { mouth: number; eyes: number }[] = [];
+      for (let i = 0; i < seconds * 60; i++) {
+        face.update(1 / 60);
+        out.push({ ...face.shown });
+      }
+      return out;
+    };
+    const face = new Expression(f.object, 7);
+    // left alone it blinks now and then, quickly, and keeps its mouth shut
+    const idle = run(face, 30);
+    const blinks = idle.filter((s, i) => s.eyes > 0.5 && idle[i - 1].eyes <= 0.5).length;
+    expect(blinks).toBeGreaterThanOrEqual(4);
+    expect(blinks).toBeLessThanOrEqual(20);
+    expect(Math.max(...idle.map((s) => s.eyes))).toBe(1);
+    expect(idle.filter((s) => s.eyes > 0.05).length / idle.length, 'eyes open nearly all the time').toBeLessThan(0.12);
+    expect(Math.max(...idle.map((s) => s.mouth))).toBe(0);
+    // another person does not blink in step
+    const other = run(new Expression(f.object, 8), 30);
+    expect(other.findIndex((s) => s.eyes > 0.5)).not.toBe(idle.findIndex((s) => s.eyes > 0.5));
+    // told to, at once
+    face.blinking = false;
+    run(face, 1);
+    expect(run(face, 10).every((s) => s.eyes === 0)).toBe(true);
+    face.blink();
+    expect(Math.max(...run(face, 0.3).map((s) => s.eyes))).toBe(1);
+    expect(face.shown.eyes).toBe(0);
+
+    // speaking: the mouth opens and shuts in syllables, rests between words, and stops when told
+    face.talking = true;
+    const speech = run(face, 20);
+    const mouths = speech.map((s) => s.mouth);
+    expect(Math.max(...mouths)).toBeGreaterThan(0.7);
+    expect(Math.max(...mouths)).toBeLessThanOrEqual(1);
+    expect(mouths.filter((m) => m < 0.05).length / mouths.length, 'rests').toBeGreaterThan(0.15);
+    expect(mouths.filter((m) => m > 0.25).length / mouths.length, 'open').toBeGreaterThan(0.2);
+    const syllables = mouths.filter((m, i) => i > 0 && i < mouths.length - 1 && m > 0.15 && m >= mouths[i - 1] && m > mouths[i + 1]).length;
+    expect(syllables / 20, 'syllables a second').toBeGreaterThan(2);
+    expect(syllables / 20, 'syllables a second').toBeLessThan(7);
+    expect(Math.max(...mouths.map((m, i) => (i ? Math.abs(m - mouths[i - 1]) : 0))), 'no snapping').toBeLessThan(0.35);
+    face.talking = false;
+    run(face, 0.35);
+    expect(face.shown.mouth).toBeLessThan(0.01);
+
+    // by hand: a voice's loudness, a sleeper's eyes
+    face.mouth = 0.7;
+    face.eyes = 1;
+    face.update(0);
+    expect(shown()).toEqual([0.7, 1]);
+    face.mouth = 3;
+    face.eyes = -1;
+    face.update(0);
+    expect(shown()).toEqual([1, 0]);
+    face.mouth = 0;
+    face.update(0);
+
+    // the character's own face is advanced with the character
+    f.expression.blinking = false;
+    f.expression.mouth = 0.25;
+    f.play('Walk', { fade: 0 });
+    f.update(1 / 30);
+    expect(shown()).toEqual([0.25, 0]);
+    expect(Expression.has(f.object)).toBe(true);
+    expect(Expression.has(new Flexoid({}, { faceResolution: 64 }).object)).toBe(false);
+  });
+
+  it('writes the face into the exported file when asked, at rest, under the same names', async () => {
+    const read = (glb: ArrayBuffer) => JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, new DataView(glb).getUint32(12, true))));
+    const f = new Flexoid({ parts: { beard: 'full', top: 'tunic' } }, { faceResolution: 64 });
+    const plain = await exportGLB(f, { animations: 'none' });
+    for (const m of read(plain).meshes) for (const p of m.primitives) expect(p.targets, m.name).toBeUndefined();
+    expect(head(f).morphTargetInfluences, 'an export without a face leaves the character without one').toBeUndefined();
+
+    const glb = await exportGLB(f, { animations: ['Talk'], face: true });
+    expect(glb.byteLength).toBeGreaterThan(plain.byteLength);
+    const json = read(glb);
+    const mesh = (name: string) => json.meshes[json.nodes.find((n: { name: string }) => n.name === name).mesh];
+    expect(mesh('body_head').extras.targetNames).toEqual(['mouthOpen', 'blink']);
+    expect(mesh('body_head').weights).toEqual([0, 0]);
+    expect(mesh('body_head').primitives[0].targets.map((t: object) => Object.keys(t))).toEqual([['POSITION'], ['POSITION']]);
+    expect(mesh('beard_main').extras.targetNames).toEqual(['mouthOpen']);
+    expect(mesh('body_skin').primitives[0].targets, 'only the face has shapes').toBeUndefined();
+    for (const a of json.animations) for (const ch of a.channels) expect(ch.target.path, 'no clip drives the face').not.toBe('weights');
+
+    // a face in mid-word is written shut, and is still in mid-word afterwards
+    f.expression.blinking = false;
+    f.expression.mouth = 0.8;
+    f.update(0);
+    expect(read(await exportGLB(f, { animations: 'none' })).meshes.find((m: { extras?: { targetNames?: string[] } }) => m.extras?.targetNames?.length === 2).weights).toEqual([0, 0]);
+    expect(head(f).morphTargetInfluences).toEqual([0.8, 0]);
+
+    // loaded back, a mesh carries its shapes by name: the same driver works them
+    const loaded = new Group();
+    const names = mesh('body_head').extras.targetNames as string[];
+    const part = new Mesh(new BufferGeometry());
+    part.morphTargetDictionary = Object.fromEntries(names.map((n, i) => [n, i]));
+    part.morphTargetInfluences = names.map(() => 0);
+    loaded.add(part);
+    const face = new Expression(loaded, 3);
+    face.blinking = false;
+    face.mouth = 0.6;
+    face.eyes = 0.3;
+    face.update(1 / 60);
+    expect(part.morphTargetInfluences).toEqual([0.6, 0.3]);
   });
 });
 

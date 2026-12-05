@@ -29,6 +29,8 @@ export type { ArmPose, FootPose, GripAim, Reach } from './anim/pose';
 export { exportGLB, exportGLTF } from './export';
 export { closedHand, fingerBones, GRIP_CURL, GRIP_NAMES, gripFrame, HandGrip } from './hold';
 export type { Hand, HoldOptions } from './hold';
+export { Expression, FACE_SHAPES, headShapes, shapeFace } from './expression';
+export type { FaceShape, FaceMeshes } from './expression';
 export type { ExportOptions } from './export';
 export { PRESETS, PRESET_NAMES, PRESET_GROUPS } from './presets';
 export { EVERYDAY_PRESETS } from './parts/everyday';

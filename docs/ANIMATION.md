@@ -116,6 +116,6 @@ A sheet of one clip over time:
 
 - Clips are in place; root motion is the game's job, using `speed`, `heading`, `turn` and `ends`.
 - No props are animated, only the grip points they go on. The second hand of a two-handed tool is near the haft, not solved onto it.
-- No facial animation: the face is painted, with fixed expressions chosen in the config.
+- No clip moves the face. The mouth and the eyelids are two shapes driven at run time by `Expression` (`src/expression.ts`), beside the mixer and not through it: `Talk`, `Laugh` or `Sleep` play with a still face unless the game sets `talking`, `mouth` or `eyes`.
 - No blending between two clips beyond three's cross-fade, and no additive layers (an upper-body wave over a walk).
 - The cape solver knows only wind from ahead and the body's own motion.

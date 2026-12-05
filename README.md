@@ -64,7 +64,8 @@ hero.update(deltaSeconds);
 
   `randomConfig(seed)` makes more.
 - **Animations** – 117 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, tool work, melee from guard to knockdown and back up, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Capes swing with the motion; fingers relax, point and make fists.
-- **Export** – `.glb` with meshes, skeleton, textures, tangents and the animation clips you pick (all of them by default).
+- **A face that moves** – the mouth opens and the eyes shut at run time, by two shapes on the head (`mouthOpen`, `blink`): `f.expression.talking = true` and the character speaks and blinks, in the Workshop under **Talk** and in an exported file all the same (see [A face that moves](#a-face-that-moves)).
+- **Export** – `.glb` with meshes, skeleton, textures, tangents, the animation clips you pick (all of them by default) and, if you ask, the face shapes.
 
 ## Try it
 
@@ -184,6 +185,38 @@ grip.release();      // when the hand lets go: the fingers go back to the animat
 ```
 
 Each animation in the file also carries what `CLIP_INFO` says of it as its extras: after loading with three.js, `clip.userData.hands`, `.loop`, `.speed`, `.holds` and the rest.
+
+### A face that moves
+
+The cut of a face is chosen when it is built (`face: { mouth, brows, eyes … }`). On top of that the mouth opens and the eyes shut while the game runs, with nothing rebuilt and no clip involved:
+
+```ts
+const face = f.expression;      // first use lays two shapes over the head: mouthOpen and blink
+face.talking = true;            // the mouth works at words, with rests between them, until you set it false
+face.mouth = loudness;          // or drive it yourself, 0 to 1: the level of a voice, a yawn, a gasp
+face.eyes = 1;                  // 0 to 1: asleep, or 0.3 for narrowed eyes
+face.blink();                   // now; it also blinks by itself every few seconds (face.blinking = false stops that)
+// each frame: f.update(dt) advances the face with the animation
+```
+
+The two shapes are morph targets on `body_head`, named `mouthOpen` and `blink`. `mouthOpen` swings the jaw: the chin drops about a centimetre, the lips part on a dark mouth, and what lies on the jaw goes with it: a beard, a chin strap, a cloth mask. `blink` brings the upper lid down round the eyeball to meet the lower one. A character that never touches `expression` is built without them, exactly as before.
+
+A game that plays the exported file asks for them at export, and drives them with the same class, which needs no Flexoid: only the loaded scene.
+
+```ts
+const glb = await exportGLB(f, { face: true });          // npm run export -- Knight --face
+
+import { Expression } from 'flexoid';
+const face = new Expression(gltf.scene);
+face.talking = true;
+face.update(dt);                                          // every frame
+```
+
+In any other engine they are two ordinary blend shapes: set `mouthOpen` from the loudness of the voice and pulse `blink` for a fifth of a second every few seconds. They add about 100 KB to a file. Three things to know:
+
+- Behind a mask or a helmet's chin bar the mouth only stirs (40% of the way), enough to tell who is speaking; glass and a microphone hide nothing.
+- Whatever a hat or a mask puts within a finger's breadth of the jaw rides on it, so the chin never comes through a strap. Make your own straps close to the skin and your own shells well clear of it.
+- There is one mouth shape, not a set of visemes, and no teeth: the open mouth is a dark shape, as in a comic panel. The eyes do not turn.
 
 ### Ink outlines
 
@@ -314,6 +347,12 @@ npm run export -- Knight --groups Basics,Move,Fight
 npm run export -- Knight --clips Idle,Walk,Run,Jump
 ```
 
+Add `--face` for a mouth and eyelids that move in the engine (see [A face that moves](#a-face-that-moves)):
+
+```bash
+npm run export -- Knight --face
+```
+
 In your own Node script, import the small polyfill first:
 
 ```ts
@@ -322,7 +361,7 @@ import { Flexoid, exportGLB } from 'flexoid';
 const glb = await exportGLB(new Flexoid({ parts: { top: 'hoodie' } }));
 ```
 
-The file contains the T-pose mesh, the skeleton with a grip point in each hand, the clips as named animations (each with its `CLIP_INFO` entry as extras), and the textures. A fully geared character is 4–7 MB of mesh and textures (60k–120k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all 117 clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
+The file contains the T-pose mesh, the skeleton with a grip point in each hand, the clips as named animations (each with its `CLIP_INFO` entry as extras), the textures and, with `face: true`, the two face shapes as morph targets. A fully geared character is 4–7 MB of mesh and textures (60k–120k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all 117 clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
 
 ## Make your own parts
 
@@ -356,7 +395,7 @@ src/core      tubes, mesh builder, skeleton, body parameters, rig
 src/body      body, sculpted head, face and eye textures
 src/parts     the part catalogue (one file per slot family, plus historic.ts, modern.ts, scifi.ts, everyday.ts), wear and tear (tear.ts)
 src/anim      pose controls, leg and arm IK, the clips (clips.ts, story.ts, moves.ts, social.ts, combat.ts), cape solver
-src/          Flexoid class, materials, inked textures, ink renderer, export, presets, random, ages and builds (person.ts), the catalogue as data (catalogue.ts), things in hands (hold.ts)
+src/          Flexoid class, materials, inked textures, ink renderer, export, presets, random, ages and builds (person.ts), the catalogue as data (catalogue.ts), things in hands (hold.ts), the moving face (expression.ts)
 demo/         the Flexoid Workshop customizer, the contact-sheet page and its test props
 scripts/      command-line export, contact sheets (shot.cjs), dev helpers (scripts/dev)
 tests/        catalogue, animation and export checks
@@ -380,5 +419,5 @@ npm run typecheck
 - Painting a face takes a moment (about two seconds at the default 1024 px). An editor can build with `new Flexoid(config, { faceResolution: 384 })` and call `await f.refineFace(1024)` once the sliders stop, as the Workshop does; the fine texture is painted in slices between frames.
 - Wear is built in, not a slider: changing a piece's condition rebuilds it. Torn cloth is cut along the mesh, so a rip is as fine as the mesh is (raise `detail` for close-ups), holes sit in fixed places per garment, and skirts and cloaks fray at the hem but get no holes.
 - Ink outlines are drawn by `InkRenderer` at render time and do not travel inside the GLB.
-- There are no facial bones or blend shapes: expressions are chosen at build time (`face`), not animated.
+- The face moves in two ways only: the mouth opens and the eyes shut (`expression`). The cut of the mouth and the brows is chosen at build time (`face`); there are no visemes, no teeth and no moving eyes, and the shapes move the surface without re-aiming its normals, which flat light forgives.
 - Capes are driven by baked bone motion, not live cloth simulation; in an engine you can replace the four `Cape` bones' animation with physics.

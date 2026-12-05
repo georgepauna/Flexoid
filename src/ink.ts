@@ -35,14 +35,18 @@ export interface InkOptions {
 
 const INK_VERT = /* glsl */ `
 #include <common>
+#include <morphtarget_pars_vertex>
 #include <skinning_pars_vertex>
 varying vec3 vN;
 void main() {
+  #include <morphinstance_vertex>
   #include <beginnormal_vertex>
+  #include <morphnormal_vertex>
   #include <skinbase_vertex>
   #include <skinnormal_vertex>
   #include <defaultnormal_vertex>
   #include <begin_vertex>
+  #include <morphtarget_vertex>
   #include <skinning_vertex>
   #include <project_vertex>
   vN = normalize(transformedNormal);

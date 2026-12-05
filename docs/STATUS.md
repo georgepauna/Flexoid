@@ -13,10 +13,11 @@ A map of what exists, what is known to be weak, and what has not been built. Wri
 - **The catalogue as data**: every part says what it is and who would wear it (`about`, `walks`, `frame`); `describeCatalogue(theme)` and `catalogueText(theme)` hand the whole catalogue to a tool or a language model, `configSchema(theme)` is a strict-format JSON Schema for its answer, and `validateConfig(config, theme)` repairs a config and lists what it changed, including parts that cannot be worn together (`CLASHES`).
 - **Animation**: 117 baked clips in nine groups (plus the T-pose), cape motion baked in.
 - **Things in hands**: a grip point in each hand (`f.grips`, `LeftGrip` / `RightGrip` in the file) with a documented frame, `hold` / `release` with the fingers closed round the thing, `CLIP_INFO[name].hands` for what each clip holds and how, and a grip track in the clips drawn for a tool so that it points where the work is (`src/hold.ts`). Props themselves are the game's.
+- **A face that moves**: two morph targets laid over the head on first use of `f.expression` (or `exportGLB(f, { face: true })`), `mouthOpen` and `blink`; beards, chin straps and cloth masks ride the jaw; `Expression` talks, blinks and takes values by hand, on a Flexoid or on a loaded file (`src/expression.ts`). Built without them, a character is byte for byte what it was.
 - **Look**: inked textures per material at four wear levels, painted shading and contact shadows in vertex colours, `InkRenderer` outlines.
-- **Export**: GLB/glTF with skeleton, grip points, skins, materials, textures and chosen clips, each clip with its `CLIP_INFO` entry as extras; works in Node.
+- **Export**: GLB/glTF with skeleton, grip points, skins, materials, textures and chosen clips, each clip with its `CLIP_INFO` entry as extras, and the face shapes on request; works in Node.
 - **Workshop**: the customizer in `demo/`.
-- **Tests**: 91, all passing at the last full run.
+- **Tests**: 97, all passing at the last full run.
 
 ## Known weak spots
 
@@ -40,6 +41,16 @@ None of these break a build; they are things a close look will find.
 - The grip is one point for a fist round a handle about 3 cm thick. Thicker things sink into the fingers, a thing on an open palm (`Give`) lies on its side, and the fingers have one closed pose, not one per prop.
 - `Hammer`, `Shoot`, `Phone`, `Eat`'s spoon and every clip not drawn for a tool leave the grip as the hand holds a thing by itself: a sword carried through `Walk` points ahead and a little down.
 
+### The moving face
+
+- One mouth shape: the jaw swings and the lips part on a dark mouth. No visemes, no teeth or tongue, no smile or brow shapes, and the eyes do not turn.
+- The shapes move positions only. Normals stay those of the resting face, so under a strong side light an open mouth and a shut lid are shaded as if they had not moved.
+- A shut lid is the skin under the brow stretched down: its paint (the crease, the socket shadow) stretches with it, and on the largest eyes the lid stands a few millimetres proud of the ball, so that it clears it half-way.
+- Nothing tells a soft thing from a hard one: whatever a hat or mask puts within 12 mm of the jaw's skin rides the jaw fully, fading to nothing at 30 mm. A chin strap and a cloth mask should; a great helm's cheek edge and the bottom of the bubble helmet also give by a few millimetres there, rather than let the chin through.
+- Behind anything opaque in front of the lips the whole shape is scaled to 40% (`QUIET`), so a rigid mask on the face is warped by under 4 mm instead of 9. The test is five lines of sight from the lips; four must be blocked.
+- Only the `beard`, `hat` and `mask` slots ride. A high collar, a scarf or a hood on a top is passed by the chin as it is by a nod of the head.
+- A game that merges meshes or bakes an atlas must carry the two targets over to the merged head (and `mouthOpen` to whatever rode the jaw).
+
 ### Wear
 
 - Only tops, bottoms and capes tear.
@@ -49,7 +60,7 @@ None of these break a build; they are things a close look will find.
 
 ### Parts
 
-- **Head**: beards poke through cloth masks and the veil, and a goatee's tip through the veil (the combinations that show are in `CLASHES`, so `validateConfig` takes the beard off; `new Flexoid` and `randomConfig(seed, { theme })` still allow them); long hair hangs below the bubble helmet; hard-hat cracks are faint; fur-cloak collar tufts look sparse.
+- **Head**: the lower lip shows as a sliver through the bandit mask and the balaclava; beards poke through cloth masks and the veil, and a goatee's tip through the veil (the combinations that show are in `CLASHES`, so `validateConfig` takes the beard off; `new Flexoid` and `randomConfig(seed, { theme })` still allow them); long hair hangs below the bubble helmet; hard-hat cracks are faint; fur-cloak collar tufts look sparse.
 - **Sci-fi**: the exo rig's rails are thin; hoses and the tech collar clip high collars; the wrist computer and shield generator overlap the cyber jacket's forearm display; EVA and exo tops are heavy (12–20k triangles).
 - **Historic**: the amulet cord sinks on very muscular chests; vambrace inner straps show over thick sleeves; mantle caps read as separate pads; the axe head is plain from behind; the kilt drops its pouch under skirted tops; stockings stop at the ankle on bare feet; the sash over the peasant shirt shows its cord end.
 - **Present day**: the watch hides under thick cuffs; the lab coat's inner front panel is flat grey from the side; the Survivor preset is about 120k triangles.
@@ -64,7 +75,7 @@ None of these break a build; they are things a close look will find.
 Ideas that came up and were left, roughly by how much they would add:
 
 - **Props**: the weapons, tools, cups and phones themselves, as parts of the library in its style (the grip points and the clips are there; `demo/props.ts` has plain test shapes). A spear, a staff, a broom and a tray have no clips of their own; a shield arm has no grip point.
-- **Facial animation**: blend shapes or jaw and eye bones; blinking; expressions as clips.
+- **More of the face**: visemes for lip-sync, teeth, shapes for a smile, a frown and the brows, eyes that look at something (the eyeballs are part of the head's rigid meshes, so a gaze needs two bones or a shape per direction); expressions keyed into the clips (`Laugh`, `Cry`, `Shout` play with a still face unless the game drives it).
 - **Tearing beyond three slots**: gloves, boots, hats and soft gear.
 - **Swinging accessories**: secondary bones for hip items, scarves, long hair and earrings, solved like the cape.
 - **Levels of detail**: a low-triangle build for crowds (`setDetail` thins meshes, but there is no merged-mesh, atlas-textured output).
@@ -84,4 +95,5 @@ Ideas that came up and were left, roughly by how much they would add:
 - Every part carries a sentence and its walks of life (in its definition or in `src/parts/about.ts`); what cannot be worn together is a rule between tags in `src/parts/clash.ts`, found by looking at a sheet.
 - Every design is an original generic archetype in the comic style; nothing recreates an existing character, costume, logo or brand.
 - A clip moves no bone for a held thing: what a tool needs is a grip track (`p.grip`), so every clip stays what it was with empty hands.
+- What a game may want at run time but a still character does not need (the face shapes) is laid on when asked for, never by default: a config builds the same meshes it always did.
 - The README's parts table and counts follow the code.

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { Condition, exportGLB, Flexoid, FlexoidConfig, ClipName, HandGrip, PRESETS, InkRenderer, recolor } from '../src';
+import { Condition, exportGLB, Expression, Flexoid, FlexoidConfig, ClipName, HandGrip, PRESETS, InkRenderer, recolor } from '../src';
 import { PROPS } from './props';
 
 interface Cell {
@@ -23,6 +23,8 @@ interface Cell {
   hold?: { L?: string; R?: string; fingers?: boolean };
   /** Show it the way a game gets it: exported to GLB, loaded back, and played with a plain mixer. */
   glb?: boolean;
+  /** The face shapes, each 0..1. */
+  face?: { mouth?: number; eyes?: number };
 }
 interface Spec {
   cols: number;
@@ -72,7 +74,7 @@ for (const [i, cell] of spec.cells.entries()) {
   const f = new Flexoid(cfg);
   (window as any).__f = f;
   if (cell.glb) {
-    const gltf = await new GLTFLoader().parseAsync(await exportGLB(f, { animations: cell.anim ? [cell.anim] : 'none' }), '');
+    const gltf = await new GLTFLoader().parseAsync(await exportGLB(f, { animations: cell.anim ? [cell.anim] : 'none', face: !!cell.face }), '');
     scene.add(gltf.scene);
     (window as any).__gltf = gltf;
     const mixer = new THREE.AnimationMixer(gltf.scene);
@@ -94,6 +96,13 @@ for (const [i, cell] of spec.cells.entries()) {
       const prop = cell.hold?.[hand] ?? '';
       if (PROPS[prop]) f.hold(PROPS[prop](), hand, { fingers: cell.hold?.fingers });
     }
+  }
+  if (cell.face) {
+    const face = cell.glb ? new Expression((window as any).__gltf.scene) : f.expression;
+    face.blinking = false;
+    face.mouth = cell.face.mouth ?? 0;
+    face.eyes = cell.face.eyes ?? 0;
+    face.update(0);
   }
   if ((cell as any).hide) f.object.traverse((o: any) => { if (o.isMesh && new RegExp((cell as any).hide).test(o.name)) o.visible = false; });
   if (cell.wire) f.object.traverse((o: any) => { if (o.isMesh) o.material.wireframe = true; });
