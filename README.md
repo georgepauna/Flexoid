@@ -342,6 +342,8 @@ In any other engine they are two ordinary blend shapes: set `mouthOpen` from the
 - Whatever a hat or a mask puts within a finger's breadth of the jaw rides on it, so the chin never comes through a strap. Make your own straps close to the skin and your own shells well clear of it.
 - There is one mouth shape, not a set of visemes, and no teeth: the open mouth is a dark shape, as in a comic panel. The eyes do not turn.
 
+**On a game build** the same lines work, at every level. The first `expression` bakes the character once more with the two shapes carried through to its one mesh (`game: { face: true }` has them from the first build, and `exportGLB(game, { face: true })` asks for them as well). The bake keeps the rows the lids and the lips need, and skin that only shows when the jaw drops or a lid comes down is not left out as hidden; the triangle budget is the same with them. A shape spans the whole of its mesh, so on one mesh the two cost 24 bytes a vertex wherever it is: about 1 MB in a file at level 0, 150–190 KB at level 1, 100–140 KB at level 2 and 60–90 KB at level 3, a third less with `quantize`. That bake gives the character new materials, as any change does: add it to a `PaintHold` again. At level 3 an eye is a few triangles, so a blink there is a dark line that closes.
+
 ### Ink outlines
 
 The outlines are a screen-space effect, so they work on any mesh in the scene and need no extra geometry. Use `InkRenderer` in place of `renderer.render`:
@@ -577,10 +579,10 @@ scene.add(person.object);                                   // every level plays
 |---|---|---|---|---|---|
 | 0 | close-ups, portraits, a character screen | no budget: 44,000–80,000 | 2048 px, and two of 256 px | 56 | 0.00% of the picture (0.05%) |
 | 1, the default | the distance a game shows people at | 8,000 | 1024 px | 56 | 0.8% (2.6%) |
-| 2 | further off, small screens | 5,000 | 512 px | 38 | 1.8% (4.5%) |
-| 3 | a crowd | 2,500 | 256 px | 38 | 4.6% (9.9%) |
+| 2 | further off, small screens | 5,000 | 512 px | 38 | 1.7% (4.6%) |
+| 3 | a crowd | 2,500 | 256 px | 38 | 4.3% (10.1%) |
 
-The last column is how the levels are graded: by what is lost, not by a count. Every preset is drawn from three sides as the full build and as the game build, ink lines on, the figure about 500 px tall, and the pixels whose colour is off by more than a quarter of its range are counted: the median of the 126 views, the worst of them in brackets. Levels 2 and 3 are judged closer up here than they are meant to be seen.
+The last column is how the levels are graded: by what is lost, not by a count. Every preset is drawn from three sides as the full build and as the game build, ink lines on, the figure about 500 px tall, and the pixels whose colour is off by more than a quarter of its range are counted: the median of the 177 views, the worst of them in brackets. Levels 2 and 3 are judged closer up here than they are meant to be seen.
 
 **Level 0 is the full build, baked.** It takes the character at its own `detail`, with every drawn line and the ink channel's seams and folds; leaves out the triangles that lie under another piece; and takes a row out of a surface only where that moves it by less than a fifth of a millimetre and leaves the painted shade as it was. No triangle count is aimed at: 11–35% of the full build's triangles go this way, nearly all of them out of sight. Every inked tile is in the atlas at the size the full build shows it (256 px a repeat) and the painted face at 1024 px. Two small textures beside the atlas say how rough and how metallic each spot is and what glows, so steel shines and lamps are lit as before. What is left of the difference: the face has no normal map.
 
@@ -598,10 +600,11 @@ At every level the result is one mesh, `game_opaque`, and a second, `game_glass`
 | `detail` | 0.5 | the detail the character is built at before thinning; level 0 takes the character's own |
 | `lines` | `false` | `true` keeps drawn lines (seams, a plaid, stitches) as geometry, `'ink'` the ink channel as well (level 0) |
 | `sharp` | `false` | the atlas of level 0: tiles at full size, with the roughness, metalness and glow textures |
+| `face` | `false` | carry the two face shapes, `mouthOpen` and `blink`, through the bake; asking for `expression` turns it on (see [A face that moves](#a-face-that-moves)) |
 
 Everything else is as before: the same config builds the same character every time, the bones keep their names, `setPart`, `setColor`, `setBody` and the four wear levels all work (a change bakes the whole character again: about 0.5 s, 0.7–1 s at level 0; with a worker, below, off the page's thread), and `InkRenderer` draws its lines between the pieces of the one mesh as it does between the meshes of the full build. The levels are skinned to the same bones, so an engine can hang them on one skeleton and switch by distance; Flexoid builds one level per character and does not switch them itself.
 
-A game build is the same character to the rest of the library. It holds things (`hold`, the grip points `f.grips` and `LeftGrip` / `RightGrip` in its file), calls `onMark` at a clip's moments, answers `contacts` for a seat, lays a gesture over a gait, and gives its one material to a `PaintHold`; its file carries each clip's `CLIP_INFO` extras as a full build's does. With `bones: 'few'` (levels 2 and 3) a hand closes on a thing with the six finger bones it has left. One thing does not carry over yet: the moving face. `f.expression` finds no shapes on a game build, and `face: true` adds none to its file.
+A game build is the same character to the rest of the library. It holds things (`hold`, the grip points `f.grips` and `LeftGrip` / `RightGrip` in its file), calls `onMark` at a clip's moments, answers `contacts` for a seat, lays a gesture over a gait, and gives its one material to a `PaintHold`; its file carries each clip's `CLIP_INFO` extras as a full build's does. With `bones: 'few'` (levels 2 and 3) a hand closes on a thing with the six finger bones it has left. Its face moves too: `expression`, or `face: true` at export, carries the two shapes through the bake (what that costs is under [A face that moves](#a-face-that-moves)).
 
 Level 0 against the full build at its default detail, files without clips:
 

@@ -26,6 +26,8 @@ export interface ThinMesh {
   care?: number;
   /** Painted colours, three per vertex: with `shade`, a line whose shade its neighbours cannot stand in for costs as well. */
   col?: ArrayLike<number> | null;
+  /** Face shapes, as offsets of three per vertex: a line whose way of moving its neighbours cannot stand in for costs as well. */
+  shapes?: ArrayLike<number>[] | null;
 }
 
 interface Grid {
@@ -195,6 +197,12 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
     let e = Math.max(d, 0.5 * w * lever);
     const col = shade ? mesh.col : null;
     if (col) for (let k = 0; k < 3; k++) e = Math.max(e, shade * Math.abs(col[q * 3 + k] - (1 - t) * col[a * 3 + k] - t * col[b * 3 + k]));
+    // where the point would be with a shape full on, against where the run between its neighbours is then
+    if (mesh.shapes)
+      for (const o of mesh.shapes) {
+        const dx = o[q * 3] - (1 - t) * o[a * 3] - t * o[b * 3], dy = o[q * 3 + 1] - (1 - t) * o[a * 3 + 1] - t * o[b * 3 + 1], dz = o[q * 3 + 2] - (1 - t) * o[a * 3 + 2] - t * o[b * 3 + 2];
+        e = Math.max(e, Math.hypot(dx, dy, dz));
+      }
     return e;
   };
   /** Cost of taking out row or column `id`: the worst any point between its neighbours ends up off. */

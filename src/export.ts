@@ -184,18 +184,19 @@ function prepare(flexoid: Flexoid, meshes: SkinnedMesh[], merge: boolean, quanti
     }
     copy('uv', 2);
     if (one) copy('tangent', 4);
-    // the face shapes go along by name; a mesh of the group that has none stays where it is under them
+    // the face shapes go along by name; a mesh of the group that has none stays where it is under them.
+    // Packed, they are fractions of the same box as the positions they move, in half the bytes
     const shaped = list.map((m) => m.geometry.morphAttributes.position as BufferAttribute[] | undefined);
     const shapes = [...new Set(shaped.flatMap((s) => s?.map((a) => a.name) ?? []))];
     if (shapes.length) {
-      const k = unfold.elements[0];
+      const k = quantize ? unfold.elements[0] * 32767 : 1;
       g.morphAttributes.position = shapes.map((name) => {
-        const array = new Float32Array(n * 3);
+        const array = quantize ? new Int16Array(n * 3) : new Float32Array(n * 3);
         list.forEach((_m, j) => {
           const src = shaped[j]?.find((a) => a.name === name);
-          if (src) for (let i = 0; i < src.count * 3; i++) array[at[j] * 3 + i] = (src.array[i] as number) * k;
+          if (src) for (let i = 0; i < src.count * 3; i++) array[at[j] * 3 + i] = quantize ? Math.round((src.array[i] as number) * k) : (src.array[i] as number);
         });
-        return Object.assign(new BufferAttribute(array, 3), { name });
+        return Object.assign(new BufferAttribute(array, 3, quantize), { name });
       });
       g.morphTargetsRelative = true;
     }
@@ -266,6 +267,8 @@ function prepare(flexoid: Flexoid, meshes: SkinnedMesh[], merge: boolean, quanti
     names.add(name);
     const mesh = new SkinnedMesh(g, material);
     mesh.name = name;
+    // what the ink pass is told about a piece goes into the file with it (merged pieces say it per vertex)
+    if (one) mesh.userData = list[0].userData;
     mesh.bind(skeleton, new Matrix4());
     undo.push(() => g.dispose());
     out.push(mesh);
@@ -326,7 +329,11 @@ export async function exportGLTF(flexoid: Flexoid, options: ExportOptions = {}):
   const names = options.animations === 'none' ? [] : !options.animations || options.animations === 'all' ? Flexoid.animations.filter((n) => n !== 'TPose') : options.animations;
   let clips = [...names.map((n) => flexoid.getClip(n)), ...(options.extraClips ?? [])];
 
-  if (options.face) void flexoid.expression;
+  if (options.face) {
+    void flexoid.expression;
+    // a game build gets its shapes with a new bake, which a worker hands over later
+    await flexoid.ready;
+  }
   // Export from the rest pose and with a still face, then put the live pose back.
   const saved = BONE_NAMES.map((n) => {
     const b = flexoid.bones[n];

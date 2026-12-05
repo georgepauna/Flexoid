@@ -1,4 +1,4 @@
-import { AnimationAction, AnimationClip, AnimationMixer, Bone, BufferAttribute, BufferGeometry, Color, Group, LoopOnce, LoopRepeat, Matrix4, MeshStandardMaterial, Object3D, Skeleton, SkinnedMesh } from 'three';
+import { AnimationAction, AnimationClip, AnimationMixer, Bone, BufferAttribute, BufferGeometry, Color, Group, LoopOnce, LoopRepeat, Matrix4, Mesh, MeshStandardMaterial, Object3D, Skeleton, SkinnedMesh } from 'three';
 import { BONE_DEFS, BONE_NAMES, BoneName } from './core/bones';
 import { MeshBuilder } from './core/builder';
 import { BODY_PARAMS, BodyParams, resolveBody } from './core/params';
@@ -424,7 +424,12 @@ export class Flexoid {
    */
   get expression(): Expression {
     if (!this.live) {
-      this.layFace();
+      // a game build is baked once more, with the shapes (`GameOptions.face`); from a worker they come when that build does
+      if (!this.game) this.layFace();
+      else if (!this.game.face) {
+        this.game = { ...this.game, face: true };
+        this.rebuild();
+      }
       this.live = new Expression(this.object);
     }
     return this.live;
@@ -712,6 +717,7 @@ export class Flexoid {
       if (m) this.place(key, m.geometry, m.material);
       else this.drop(key);
     }
+    this.live?.refresh();
   }
 
   private drop(key: string): void {
@@ -860,7 +866,14 @@ export class Flexoid {
     if (pieces) {
       // the same painted pieces as ever, then hidden parts out, thinned, and welded into one mesh
       shadeOcclusion(pieces.map((p) => p.geometry), K);
-      const data = bakeGameData(pieces, K, gameSettings(this.game!, this.detail));
+      const set = gameSettings(this.game!, this.detail);
+      // the moving face is laid on the pieces as on the meshes of a full build; the bake carries it to the vertices it leaves
+      const head = pieces.find((p) => p.key === 'body_head');
+      if (set.face && this.headGrid && head) {
+        const of = (slot: string) => pieces.filter((p) => p.key.startsWith(slot + '_')).map((p) => new Mesh(p.geometry, p.material));
+        shapeFace(this.headGrid, K, { head: new Mesh(head.geometry, head.material), beard: of('beard'), worn: [...of('hat'), ...of('mask')] });
+      }
+      const data = bakeGameData(pieces, K, set);
       for (const p of pieces) {
         p.geometry.dispose();
         p.material.dispose();
@@ -914,6 +927,9 @@ export class Flexoid {
       this.disposeMesh(mesh);
       mesh.geometry = geometry;
       mesh.material = material;
+      // the face shapes of a game build come with its geometry and go with it (three keeps the old lists otherwise)
+      mesh.updateMorphTargets();
+      if (!geometry.morphAttributes.position) mesh.morphTargetInfluences = mesh.morphTargetDictionary = undefined;
     } else {
       mesh = new SkinnedMesh(geometry, material);
       mesh.name = key;

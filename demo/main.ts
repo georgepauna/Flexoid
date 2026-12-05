@@ -415,6 +415,12 @@ function start(resumed: Saved): void {
             onclick: () => {
               talk = !talk;
               flex.expression.talking = talk;
+              // a game build is baked once more, with the shapes, the first time it is asked to talk
+              const t = twin;
+              if (t && (talk || t.gameOptions?.face)) {
+                t.expression.talking = talk;
+                t.ready.then(() => twin === t && paintReadout(), () => {});
+              }
               paintMotion();
             },
           },
@@ -477,7 +483,8 @@ function start(resumed: Saved): void {
     // the full build stands in until the game build is there
     turntable.add(flex.object);
     if (level !== null) {
-      const t = (twin = new Flexoid(flex.toJSON(), { game: { lod: level as 0 | 1 | 2 | 3 }, worker: (builder ??= makeBuilder()) }));
+      const t = (twin = new Flexoid(flex.toJSON(), { game: { lod: level as 0 | 1 | 2 | 3, face: talk }, worker: (builder ??= makeBuilder()) }));
+      if (talk) t.expression.talking = true;
       twinConfig = JSON.stringify(flex.toJSON());
       turntable.add(t.object);
       t.ready.then(() => {
