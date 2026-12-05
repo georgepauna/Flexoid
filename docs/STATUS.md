@@ -11,16 +11,16 @@ A map of what exists, what is known to be weak, and what has not been built. Wri
 - **Colour**: every channel recolourable; `recolor(config, seed)` gives a coherent colourway; skin, hair, eye and mouth palette.
 - **Presets**: 59, filed under four worlds (`PRESET_GROUPS`); 17 of them are ordinary people (`EVERYDAY_PRESETS`: a miller, a medic, a shopkeeper, a child, a pensioner …) with their walk of life and a line each. `randomConfig(seed, { theme })` dresses any body in anything; with a `walk` (or an age, build or frame) it draws one of the ordinary people of that world (`randomPerson`).
 - **The catalogue as data**: every part says what it is and who would wear it (`about`, `walks`, `frame`); `describeCatalogue(theme)` and `catalogueText(theme)` hand the whole catalogue to a tool or a language model, `configSchema(theme)` is a strict-format JSON Schema for its answer, and `validateConfig(config, theme)` repairs a config and lists what it changed, including parts that cannot be worn together (`CLASHES`).
-- **Animation**: 117 baked clips in nine groups (plus the T-pose), cape motion baked in.
+- **Animation**: 122 baked clips in nine groups (plus the T-pose), cape motion baked in. `Idle` is a hero's stance; `Stand`, `StandEasy` and `HandsClasped` are the quiet ones for people who only stand about, with the weight on both legs, on the left one (`Idle` has it on the right) and with the hands together.
 - **Things in hands**: a grip point in each hand (`f.grips`, `LeftGrip` / `RightGrip` in the file) with a documented frame, `hold` / `release` with the fingers closed round the thing, `CLIP_INFO[name].hands` for what each clip holds and how, and a grip track in the clips drawn for a tool so that it points where the work is (`src/hold.ts`). Props themselves are the game's.
 - **Moments**: `CLIP_INFO[name].marks` on 60 clips: footfalls, leaps and landings, the blow or the tool landing, the missile away, the blow taken, the hand on the thing and off it, each with its time and the bone that does it. In the baked clip's `userData` and the file's extras; `f.onMark` hears them live and `marksPassed` reads them for a game's own mixer.
 - **Somewhere to sit**: `CLIP_INFO[name].seat` on `Sit`, `Drive`, `Ride` and `SitGround` says what the clip sits on (a chair, the ground, a saddle; a wheel in the hands), and `f.contacts(name)` gives, for the body at hand, the top of the seat, how deep it may be and where the back is, the soles of both feet (pedal and stirrups), both grips, the wheel's middle and radius, the saddle's bounce and girth (`src/anim/contact.ts`). In the baked clip's `userData` and the file's extras.
-- **Gestures over a gait**: `f.gesture(name)` lays a clip's arms and head over whatever plays, fading in and out, a one-shot letting go by itself; `CLIP_INFO[name].gesture` marks 33 clips for it with the part each gives (the right arm, both, the head alone). `Gestures` does the same on any mixer for a loaded file, `upperBody` / `lowerBody` split a clip for engines that mask by clip (`src/anim/layer.ts`).
+- **Gestures over a gait**: `f.gesture(name)` lays a clip's arms and head over whatever plays, fading in and out, a one-shot letting go by itself; `CLIP_INFO[name].gesture` marks 34 clips for it with the part each gives (the right arm, both, the head alone). `Gestures` does the same on any mixer for a loaded file, `upperBody` / `lowerBody` split a clip for engines that mask by clip (`src/anim/layer.ts`).
 - **A face that moves**: two morph targets laid over the head on first use of `f.expression` (or `exportGLB(f, { face: true })`), `mouthOpen` and `blink`; beards, chin straps and cloth masks ride the jaw; `Expression` talks, blinks and takes values by hand, on a Flexoid or on a loaded file (`src/expression.ts`). Built without them, a character is byte for byte what it was.
 - **Look**: inked textures per material at four wear levels, painted shading and contact shadows in vertex colours, `InkRenderer` outlines.
 - **Export**: GLB/glTF with skeleton, grip points, skins, materials, textures and chosen clips, each clip with its `CLIP_INFO` entry as extras, and the face shapes on request; works in Node.
 - **Workshop**: the customizer in `demo/`.
-- **Tests**: 117, all passing at the last full run.
+- **Tests**: 119, all passing at the last full run.
 
 ## Known weak spots
 
@@ -36,12 +36,19 @@ None of these break a build; they are things a close look will find.
 - Hip items are rigid on the hips: a hanging hand can pass through a holster, and nothing swings.
 - Painted contact shadows are baked for the rest pose.
 
+### Standing about
+
+- The quiet stands hang the arms by angle, close to the body, and bring clasped hands to one spot in front of the hips, the same for every body. They were looked at on slight, heavy, child and chibi bodies and over coats, robes, skirts and plate; on the all-max body the forearms of `HandsClasped` cross over the belly and press into it, and the braced hand of `Repair` and the finger of `Argue` come up before the face.
+- All three are loops of 6 to 8 s with nothing in them but breath, a sway and a look about: no shift of weight, no scratch, no glance at the ground. A crowd wants them mixed and started at different times (the README shows how), or it breathes in step.
+- There is no mirrored clip: everyone in `StandEasy` leans the same way.
+
 ### Things in hands
 
 - The clips were drawn before anything was held in them. A grip track turns the tool, but the second hand of a two-handed swing (`Chop`, `Mine`, `Smash`, `Dig`) is only near the haft, not round it, and the hands do not slide along it.
 - A long gun lies in both hands, which in `AimRifle` and `FireRifle` points it about 30° to the right of where the character faces; aim the character, not the gun, or turn the grip yourself.
 - `Attack`, `Slash` and `Stab` turn a blade further than a wrist would: close up, the hilt sits askew in the fist.
 - The grip is one point for a fist round a handle about 3 cm thick. Thicker things sink into the fingers, a thing on an open palm (`Give`) lies on its side, and the fingers have one closed pose, not one per prop.
+- `Repair` takes a wrench round a bolt in front of the chest. The far end of a 16 cm wrench stays within about 2 cm of one spot, by a correction fitted to how the hand tips, not by solving for it; a longer tool wanders more. Where the machine is is not data: its face is where the left hand lies (`f.grips.L`), about 0.45 m ahead of the chest, and that hand moves about 2 cm over the loop.
 - `Hammer`, `Shoot`, `Phone`, `Eat`'s spoon and every clip not drawn for a tool leave the grip as the hand holds a thing by itself: a sword carried through `Walk` points ahead and a little down.
 
 ### Moments
@@ -49,7 +56,7 @@ None of these break a build; they are things a close look will find.
 - The marks are written by hand beside the clips (`MARKS` in `src/anim/clips.ts`), read off the motion. The tests hold footfalls, strikes, leaps and landings to what the baked clip does; a `reach` or a `release` is only held to the `hands` entry and, for a few, to where the hand is.
 - A mark names the hand, not the weapon's edge or the tool's head: where the blow falls is a prop's length further out, and the game knows the prop.
 - `struck` is on `Chest` in `Hit`, `Knockdown` and `Die` whatever the blow was; the clips are one reaction each, not one per place hit. All three begin with the blow, so their mark is at 0: a body thrown by `Knockdown` is clear of the ground by 0.2 s, which is what an eye puts the hit at.
-- What comes down in `Crawl` (elbows and knees), the hands in `Roll` and `GetUp`, the keys of `Type`, the spoon of `Eat` and the cup of `Drink` are not marked.
+- What comes down in `Crawl` (elbows and knees), the hands in `Roll` and `GetUp`, the keys of `Type`, the turns of the wrench in `Repair`, the spoon of `Eat` and the cup of `Drink` are not marked.
 - `onMark` hears the clip last played only: a clip that is fading out says nothing more. A clip played backwards, or a loop that goes round more than once in one update, is not followed.
 
 ### Seats
@@ -65,7 +72,7 @@ None of these break a build; they are things a close look will find.
 
 - A gesture is the clip's own arm rotations hung on the gait's chest: nothing is solved again. What reached for the head still arrives; what reached for the hips, the thigh or the ground does not, and a trunk that leans (a run, a sneak) carries the gesture with it.
 - The pistol clips keep their aim over a gait (the right forearm within a degree of where it points standing). The rifle clips, `Punch` and `Cast` are not marked: drawn out of a turned stance, over a body that faces ahead they point 30° to 40° to the side (measured at the right forearm). They can still be laid over with `part`; aim offsets are not built.
-- `Throw` over a gait has no wind-up of the trunk behind it, and `Cheer` no jump: the arms alone.
+- `Throw` over a gait has no wind-up of the trunk behind it, `Cheer` no jump and `Argue` no lean behind its finger, and the fist `Argue` sets on the hip is only near it: the arms alone.
 - One gesture at a time. A second takes the place of the first, and while they change over the gait's own arms show through by up to a third for a moment.
 - `Gestures` works by weight (the gesture's action weighs ten thousand times what is under it), which leans on how three.js's mixer averages; an engine with bone masks should use `upperBody` and `lowerBody` instead.
 - Fingers come with the arm: a gait's own finger curl gives way to the gesture's. A thing held through a gesture stays in the fist only if the game holds it there (`hold`).

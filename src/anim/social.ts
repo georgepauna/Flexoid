@@ -1,7 +1,7 @@
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ArmPose, curve, Pose } from './pose';
 import { ClipDef } from './gait';
-import { hopOver, mix3, mixArm, pulse, REST, stand, swung } from './story';
+import { hopOver, mix3, mixArm, pulse, REST, stand, swung, V3 } from './story';
 
 /**
  * People being people: more gestures between two characters, more states of
@@ -81,6 +81,43 @@ export const SOCIAL: Record<string, ClipDef> = {
         p.arm('R', { ...REST, wrist: [-64 * c, 0, 0], shrug: 6 * c });
         p.reach('R', { at: [0.12, 0.16, 0.5], space: 'body', elbow: [0.5, -1, 0], roll: -85, mix: clamp(v * 1.3, 0, 1) });
         p.fingers('R', lerp(0.45, 0, c));
+      };
+    })(),
+  },
+
+  Argue: {
+    label: 'Argue',
+    group: 'Talk',
+    duration: 3.6,
+    loop: true,
+    fn: (() => {
+      // three beats: a finger jabbed at the other, twice; both hands thrown wide; the edge of a hand brought down on the other palm, twice
+      const jab = curve([[0, 0.15], [0.07, 1], [0.15, 0.4], [0.22, 1.05], [0.32, 0.55], [0.42, 0], [0.9, 0]], true);
+      const wide = curve([[0, 0], [0.36, 0], [0.47, 1.08], [0.52, 1], [0.64, 1], [0.76, 0]], true);
+      const chop = curve([[0, 0], [0.7, 0], [0.79, 1], [0.84, 0.35], [0.9, 1], [0.97, 0.3]], true);
+      const flat = curve([[0, 0], [0.68, 0], [0.76, 1], [0.93, 1]], true); // the hands held out for it
+      const HIP: V3 = [0.21, -0.24, 0]; // a fist on the hip while the other hand does the talking
+      const OUT: V3 = [0.4, -0.04, 0.2];
+      const to = (base: V3, ...parts: [V3, number][]): V3 => parts.reduce((at, [b, k]) => mix3(at, b, clamp(k, 0, 1)), base);
+      return (p: Pose, _t: number, u: number) => {
+        const j = jab(u);
+        const w = clamp(wide(u), 0, 1);
+        const c = chop(u);
+        const f = flat(u);
+        const open = clamp(w + f, 0, 1);
+        const shake = sin(u * TAU * 4) * (1 - clamp(j, 0, 1));
+        // leaning in at the other with the weight on the front foot; back on the heels for the open hands
+        p.hips(0.01, -0.05 - 0.01 * j, 0.03 + 0.02 * j - 0.04 * w, 7 + 4 * j - 7 * w, 5 * j, 0);
+        p.spine(8 + 5 * j - 9 * w + 4 * c, 7 * j, 0);
+        p.head(-3 + 5 * j - 4 * w + 6 * c, 6 * shake, 5 * w);
+        p.arm('R', { ...REST, shrug: 4 + 4 * j + 12 * w, wrist: [-20 * w, 0, 0] });
+        p.reach('R', { at: to([0.15, 0, 0.3], [[0.1, 0.1, 0.42 + 0.14 * j], j], [OUT, w], [[0.06, 0.16 - 0.24 * c, 0.33], f]), space: 'body', elbow: [0.5, -1, -0.2], roll: 85 * w + 10 * f });
+        p.arm('L', { ...REST, shrug: 3 + 12 * w, wrist: [30 - 50 * open, 0, 0] });
+        p.reach('L', { at: to(HIP, [OUT, w], [[0.04, -0.1, 0.32], f]), space: 'body', elbow: to([1, -0.2, -0.7], [[0.5, -1, -0.3], open]), roll: 85 * open });
+        p.fingers('R', lerp(lerp(0.5, 1, clamp(j, 0, 1)), 0.05, open), lerp(lerp(0.25, 0, clamp(j, 0, 1)), 0.05, open));
+        p.fingers('L', lerp(0.7, 0.05, open));
+        p.foot('L', { x: 0.1, z: 0.12, yaw: 10 });
+        p.foot('R', { x: -0.1, z: -0.08, yaw: 26 });
       };
     })(),
   },
@@ -632,6 +669,35 @@ export const SOCIAL: Record<string, ClipDef> = {
         p.foot('R', { x: -0.09, z: -0.06, yaw: 22 });
       };
     })(),
+  },
+
+  Repair: {
+    label: 'Repair',
+    group: 'Work',
+    duration: 3.6,
+    loop: true,
+    fn: (p, _t, u) => {
+      const a = u * TAU;
+      // at a machine with its works at chest height: one hand flat on it, the other cranking a wrench round a bolt, then a lean in to see how it sits
+      const look = pulse(u, 0.6, 0.7, 0.88, 0.97);
+      const turn = (1 - look) * sin(a * 5);
+      // the hips go back as the chest goes in, so that the hand on the machine stays where it is
+      p.hips(0.02, -0.04 - 0.02 * look, 0.02 - 0.035 * look, 5 + 3 * look, -8, 0);
+      p.spine(7 + 7 * look, -6 + 3 * turn, -4 * look);
+      p.head(6 + 8 * look, -4 - 6 * look, 9 * look);
+      p.arm('L', { ...REST, wrist: [-55, 0, 0], shrug: 5 });
+      p.reach('L', { at: [0.26, 0.03, 0.4], space: 'body', elbow: [0.9, -0.6, -0.2], roll: -80 });
+      // the hand goes round the bolt at the wrench's length, and the wrench points from the hand at the bolt
+      const phi = (42 + 30 * turn) * DEG;
+      const R = 0.16;
+      p.arm('R', { ...REST, shrug: 3 + 3 * turn });
+      // (the hand tips over as it comes down, which takes the grip further than the wrist: the wrist goes less far for it)
+      p.reach('R', { at: [-0.02 + R * cos(phi), 0.1 - R * (0.67 + 0.72 * (sin(phi) - 0.67)), 0.4 - 0.05 * look], space: 'body', elbow: [0.8, -0.9, -0.2], roll: -30 });
+      p.grip('R', { up: [cos(phi), sin(phi), 0.12], fwd: [0, 0, 1] });
+      p.fingers('R', 1).fingers('L', 0.12);
+      p.foot('L', { x: 0.08, z: 0.11, yaw: 10 });
+      p.foot('R', { x: -0.1, z: -0.08, yaw: 26 });
+    },
   },
 
   Fish: {

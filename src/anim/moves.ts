@@ -205,6 +205,68 @@ export const MOVES: Record<string, ClipDef> = {
     },
   },
 
+  Stand: {
+    label: 'Stand',
+    group: 'Basics',
+    duration: 7,
+    loop: true,
+    fn: (p, _t, u) => {
+      const b = sin(u * TAU * 2); // breath
+      const s = sin(u * TAU);
+      // somebody in a crowd with nothing to do: feet under the hips, arms hanging, only the breath and a slow look about
+      p.hips(-0.012 + 0.008 * s, -0.012 - 0.003 * b, 0, 1, -2, -1.2 + 0.8 * s);
+      p.spine(1 - 1.4 * b, 2, 1.5 - 0.8 * s);
+      p.head(2 + 0.8 * b, 5 * sin(u * TAU + 0.9), -1);
+      p.arm('L', { raise: -79 - 0.6 * b, swing: 1 + s, elbow: 12 + 1.5 * b, twist: -4, shrug: 1.6 * b });
+      p.arm('R', { raise: -80 - 0.6 * b, swing: 3 - s, elbow: 15 + 1.5 * b, twist: -6, shrug: 1.6 * b });
+      p.fingers('both', 0.32);
+      p.foot('L', { x: 0.035, z: 0.015, yaw: 13 });
+      p.foot('R', { x: -0.035, z: -0.015, yaw: 10 });
+    },
+  },
+
+  StandEasy: {
+    label: 'Stand easy',
+    group: 'Basics',
+    duration: 8,
+    loop: true,
+    fn: (p, _t, u) => {
+      const b = sin(u * TAU * 2);
+      const s = sin(u * TAU);
+      // the weight settled on the left leg (Idle has it on the right), the right one loose out in front; the shoulders tip the other way
+      p.hips(0.06 + 0.008 * s, -0.028 - 0.003 * b, 0, 1, 5, 6.5 + 0.8 * s);
+      p.spine(2 - 1.4 * b, -4, -8 - 0.6 * s);
+      p.head(1 + 0.8 * b, -4 + 8 * sin(u * TAU + 2), 2);
+      p.arm('L', { raise: -77, swing: -3 + s, elbow: 12 + 1.5 * b, twist: -4, shrug: 1.5 * b });
+      p.arm('R', { raise: -80, swing: 5 - s, elbow: 20 + 1.5 * b, twist: -2, shrug: 1.5 * b - 1 });
+      p.fingers('both', 0.34);
+      p.foot('L', { x: 0.03, z: -0.015, yaw: 10 });
+      p.foot('R', { x: -0.085, z: 0.07, yaw: 24 });
+    },
+  },
+
+  HandsClasped: {
+    label: 'Hands clasped',
+    group: 'Basics',
+    duration: 6,
+    loop: true,
+    fn: (p, _t, u) => {
+      const b = sin(u * TAU * 2);
+      const s = sin(u * TAU);
+      // waiting politely: one hand over the other, low in front, and a slow rock from heel to toe
+      p.hips(0.006 * s, -0.012, 0.008 * s, 0.5, 0, 0);
+      p.spine(1 - 1.2 * b, 2 * s, 0);
+      p.head(3 + 0.8 * b, 6 * sin(u * TAU + 0.6), 0);
+      p.arm('L', { ...REST, shrug: 2 + b, wrist: [10, 0, 0] });
+      p.arm('R', { ...REST, shrug: 2 + b, wrist: [10, 0, 0] });
+      p.reach('L', { at: [0.01, -0.03, 0.15], space: 'hips', elbow: [1, -0.5, -0.4], roll: -40 });
+      p.reach('R', { at: [0.045, 0.0, 0.175], space: 'hips', elbow: [1, -0.5, -0.4], roll: -40 });
+      p.fingers('L', 0.35).fingers('R', 0.7);
+      p.foot('L', { x: 0.04, z: 0.01, yaw: 14 });
+      p.foot('R', { x: -0.04, z: -0.01, yaw: 12 });
+    },
+  },
+
   Stretch: {
     label: 'Stretch',
     group: 'Basics',

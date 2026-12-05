@@ -819,6 +819,114 @@ describe('animation', () => {
     }
   });
 
+  const TOWNSFOLK: FlexoidConfig[] = [{}, { body: BODIES.chibi }, { age: 'elder', build: 'heavy' }, { frame: 'feminine', build: 'slight' }];
+
+  it('stands a crowd about quietly: arms by the sides or hands together, and less going on than in Idle', () => {
+    const CALM = ['Stand', 'StandEasy', 'HandsClasped'] as const;
+    for (const name of CALM) expect(CLIP_INFO[name], name).toMatchObject({ group: 'Basics', loop: true });
+    for (const config of TOWNSFOLK) {
+      const f = new Flexoid(config, { faceResolution: 64 });
+      const h = f.getBody().height;
+      const at = (bone: (typeof BONE_NAMES)[number]) => f.bones[bone].getWorldPosition(new Vector3());
+      // over one loop: how far apart the hands get, how far each wanders, whether the feet stay, and where the hips are over them
+      const watch = (name: ClipName) => {
+        const N = 48;
+        const box = [0, 1].map(() => ({ lo: new Vector3().setScalar(Infinity), hi: new Vector3().setScalar(-Infinity) }));
+        const stood: Vector3[] = [];
+        const seen = { apart: 0, wander: 0, feet: 0, lean: 0, ahead: Infinity, low: Infinity, high: -Infinity };
+        f.play(name, { fade: 0 });
+        for (let i = 0; i < N; i++) {
+          f.update(i ? CLIP_INFO[name].duration / N : 0);
+          f.object.updateMatrixWorld(true);
+          const hands = [at('LeftHand'), at('RightHand')];
+          const feet = [at('LeftFoot'), at('RightFoot')];
+          if (!i) stood.push(...feet);
+          hands.forEach((p, k) => (box[k].lo.min(p), box[k].hi.max(p)));
+          seen.apart = Math.max(seen.apart, hands[0].distanceTo(hands[1]) / h);
+          feet.forEach((p, k) => (seen.feet = Math.max(seen.feet, p.distanceTo(stood[k]) / h)));
+          seen.lean += (at('Hips').x - (feet[0].x + feet[1].x) / 2) / h / N;
+          for (const p of hands) {
+            seen.ahead = Math.min(seen.ahead, (p.z - at('Hips').z) / h);
+            seen.low = Math.min(seen.low, (p.y - at('Hips').y) / h);
+            seen.high = Math.max(seen.high, (p.y - at('Chest').y) / h);
+          }
+        }
+        seen.wander = Math.max(...box.map((b) => b.hi.distanceTo(b.lo))) / h;
+        return seen;
+      };
+      const idle = watch('Idle');
+      const calm = Object.fromEntries(CALM.map((name) => [name, watch(name)]));
+      for (const name of CALM) {
+        expect(calm[name].apart, `${name}: the hands nearer the body than Idle's`).toBeLessThan(idle.apart - 0.02);
+        expect(calm[name].wander, `${name}: the hands hardly move`).toBeLessThan(idle.wander * 0.8);
+        expect(calm[name].feet, `${name}: the feet stay where they are`).toBeLessThan(0.002);
+      }
+      // Idle has its weight on the right leg, StandEasy on the left, Stand on both: a crowd need not all lean one way
+      expect(idle.lean).toBeLessThan(-0.02);
+      expect(calm.StandEasy.lean).toBeGreaterThan(0.02);
+      expect(Math.abs(calm.Stand.lean)).toBeLessThan(0.012);
+      // clasped: the wrists together all the way round, in front of the hips and below the chest
+      expect(calm.HandsClasped.apart).toBeLessThan(0.08);
+      expect(calm.HandsClasped.ahead).toBeGreaterThan(0.03);
+      expect(calm.HandsClasped.low).toBeGreaterThan(-0.1);
+      expect(calm.HandsClasped.high).toBeLessThan(-0.05);
+      f.dispose();
+    }
+  });
+
+  it('mends a machine with one hand braced on it, and argues with a finger, open hands and a chop', () => {
+    expect(CLIP_INFO.Repair).toMatchObject({ group: 'Work', loop: true, hands: { R: { grip: 'handle' }, L: { grip: 'fixed' } } });
+    expect(CLIP_INFO.Argue).toMatchObject({ group: 'Talk', loop: true, gesture: 'both' });
+    expect(CLIP_INFO.Argue.hands).toBeUndefined();
+    for (const config of TOWNSFOLK) {
+      const f = new Flexoid(config, { faceResolution: 64 });
+      const h = f.getBody().height;
+      const at = (bone: (typeof BONE_NAMES)[number]) => f.bones[bone].getWorldPosition(new Vector3());
+      const put = (name: ClipName, u: number) => {
+        f.play(name, { fade: 0 });
+        f.update(u * CLIP_INFO[name].duration);
+        f.object.updateMatrixWorld(true);
+      };
+      const span = (pts: Vector3[]) => pts.reduce((hi, p) => hi.max(p), new Vector3().setScalar(-Infinity)).distanceTo(pts.reduce((lo, p) => lo.min(p), new Vector3().setScalar(Infinity))) / h;
+      // the wrench goes round a bolt: the hand travels, the far end of the wrench stays on the bolt, and the other hand stays on the machine
+      const hand: Vector3[] = [];
+      const jaw: Vector3[] = [];
+      const braced: Vector3[] = [];
+      for (let i = 0; i <= 20; i++) {
+        put('Repair', (i / 20) * 0.55);
+        const grip = f.grips.R.getWorldPosition(new Vector3());
+        hand.push(grip);
+        jaw.push(new Vector3(0, 0.16 * f.rig.K, 0).applyQuaternion(f.grips.R.getWorldQuaternion(new Quaternion())).add(grip));
+      }
+      for (let i = 0; i < 20; i++) {
+        put('Repair', i / 20);
+        braced.push(f.grips.L.getWorldPosition(new Vector3()));
+        expect(braced[i].y, 'the work is at chest height').toBeGreaterThan(at('Chest').y - 0.06 * h);
+        expect(braced[i].z - at('Chest').z, 'and at arm\'s length').toBeGreaterThan(0.15 * h);
+      }
+      expect(span(hand)).toBeGreaterThan(0.05);
+      expect(span(jaw)).toBeLessThan(0.02);
+      expect(span(braced)).toBeLessThan(0.02);
+      // the jab: the right hand far out in front with one finger, the left fist on the hip
+      put('Argue', 0.07);
+      expect((at('RightHand').z - at('Chest').z) / h).toBeGreaterThan(0.22);
+      expect(at('LeftHand').distanceTo(at('Hips')) / h).toBeLessThan(0.17);
+      const bend = (finger: 'Index' | 'Middle') => 2 * Math.acos(Math.min(1, Math.abs(f.bones[`Right${finger}Proximal`].quaternion.w)));
+      expect(bend('Index')).toBeLessThan(0.2);
+      expect(bend('Middle')).toBeGreaterThan(1);
+      // both hands thrown wide
+      put('Argue', 0.55);
+      expect(at('LeftHand').distanceTo(at('RightHand')) / h).toBeGreaterThan(0.4);
+      // the edge of a hand on the other palm, twice, lifted between
+      const over = [0.79, 0.84, 0.9].map((u) => (put('Argue', u), { apart: at('LeftHand').distanceTo(at('RightHand')) / h, up: (at('RightHand').y - at('LeftHand').y) / h }));
+      for (const blow of [over[0], over[2]]) {
+        expect(blow.apart).toBeLessThan(0.1);
+        expect(over[1].up - blow.up).toBeGreaterThan(0.05);
+      }
+      f.dispose();
+    }
+  });
+
   it('plays and keeps feet on the floor', () => {
     const f = new Flexoid(PRESETS.Adventurer);
     f.play('Walk', { fade: 0 });
@@ -1484,7 +1592,7 @@ describe('gestures over a gait', () => {
 
   it('names the clips whose arms and head read over a gait, and which of them', () => {
     const named = Flexoid.animations.filter((n) => CLIP_INFO[n].gesture);
-    expect(named.length).toBe(33);
+    expect(named.length).toBe(34);
     for (const n of named) {
       expect(PARTS, n).toContain(CLIP_INFO[n].gesture);
       expect(CLIP_INFO[n].speed, `${n}: a gait is what is under a gesture, not one`).toBeUndefined();

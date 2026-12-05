@@ -19,7 +19,7 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 | `src/anim/social.ts` | gestures, emotions, eating, reading, typing, driving, riding, tool work |
 | `src/anim/combat.ts` | melee and ranged: slash, stab, parry, knockdown, get up, aim, fire, reload, cast, channel |
 
-All sets are merged into one table in `clips.ts` (`DEFS`); 117 clips and the T-pose, in nine groups: `Basics`, `Move`, `Traverse`, `Talk`, `Feel`, `Act`, `Work`, `Fight`, `Ranged`.
+All sets are merged into one table in `clips.ts` (`DEFS`); 122 clips and the T-pose, in nine groups: `Basics`, `Move`, `Traverse`, `Talk`, `Feel`, `Act`, `Work`, `Fight`, `Ranged`.
 
 ## A clip
 
@@ -79,7 +79,7 @@ Helpers: `curve(keys, periodic?)` is a smooth, non-overshooting interpolation th
 
 The reference is a comic: exaggerated, readable, never floaty.
 
-- **Silhouette first.** Arms off the body, weight on one leg, hips and shoulders tipped against each other. `Idle` is a contrapposto with gunslinger arms, not a soldier at attention.
+- **Silhouette first.** Arms off the body, weight on one leg, hips and shoulders tipped against each other. `Idle` is a contrapposto with gunslinger arms, not a soldier at attention. (`Stand`, `StandEasy` and `HandsClasped` are the quiet exception, made for the people who fill a street behind the ones the scene is about: arms hanging, small moves, nothing that draws the eye.)
 - **Anticipation, extreme, hold, settle.** Wind up the other way before a move, overshoot the extreme, hold it a few frames longer than feels natural, then settle. Most one-shots are one `curve` with exactly those keys.
 - **One-shots start and end in the rest pose** (arms at `REST`, feet at their rest spots) so they blend in and out of `Idle`; the exceptions are marked `holds`.
 - **Loops are written in `u`** and must return exactly to where they started.

@@ -36,6 +36,7 @@ export const PROPS: Record<string, () => THREE.Group> = {
   // a stick with a red top and a nub on the side it faces: shows the grip's axes
   stick: () => group(rod(WOOD, 0.014, -0.12, 0.3), rod(RED, 0.016, 0.3, 0.36), box(RED, 0.012, 0.012, 0.05, 0, 0.2, 0.03), box(STEEL, 0.04, 0.008, 0.008, 0.025, 0.1, 0)),
   sword: () => group(rod(DARK, 0.014, -0.09, 0.07), box(STEEL, 0.03, 0.022, 0.16, 0, 0.08, 0), box(STEEL, 0.008, 0.72, 0.05, 0, 0.45, 0), rod(STEEL, 0.022, -0.115, -0.09)),
+  wrench: () => group(rod(STEEL, 0.011, -0.07, 0.15), box(STEEL, 0.05, 0.045, 0.014, 0, 0.17, 0), box(DARK, 0.022, 0.03, 0.018, 0, 0.185, 0)),
   hammer: () => group(rod(WOOD, 0.014, -0.1, 0.22), box(STEEL, 0.045, 0.05, 0.11, 0, 0.23, 0.005)),
   axe: () => group(rod(WOOD, 0.016, -0.1, 0.66), box(STEEL, 0.02, 0.13, 0.11, 0, 0.6, 0.06), box(STEEL, 0.03, 0.06, 0.05, 0, 0.6, 0)),
   pick: () => group(rod(WOOD, 0.017, -0.1, 0.72), box(STEEL, 0.03, 0.035, 0.52, 0, 0.7, 0)),
