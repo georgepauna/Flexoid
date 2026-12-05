@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AnimationClip, AnimationMixer, DataTexture, MeshStandardMaterial, SkinnedMesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '../src/node';
-import { CoverMesh, Field, findCovered } from '../src/game/hidden';
+import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
 import { bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BuildWorker, CLIP_GROUPS, CLIP_INFO, CONDITIONS, exportClips, exportGLB, fitClip, Flexoid, FlexoidConfig, gameBuffers, gameMeshes, gameSettings, INK_ID, listParts, localWorker, PRESET_GROUPS, PRESETS, randomConfig, rng, SlotId, SLOTS, THEMES } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
@@ -665,6 +665,35 @@ describe('game build', () => {
     const layered = [quad(1, 0), quad(2, 0.001)];
     const under = findCovered(new Field(layered, 0.0225), layered, 0.03, [0.01, 0.035]);
     expect([...under.hidden[0], ...under.hidden[1]]).toEqual([1, 1, 0, 0]);
+  });
+
+  it('keeps a thinned layer clear of the one under it, and takes it down with a layer that goes down', () => {
+    // two strips over a bump, 2 mm apart; the upper one thinned to its two ends is a chord through the bump
+    const xs = [0, 0.05, 0.1, 0.15, 0.2], bump = [0, 0.006, 0.008, 0.006, 0];
+    const strip = (id: number, up: number, cols: number[]): CoverMesh => {
+      const pos: number[] = [], nor: number[] = [], idx: number[] = [];
+      for (const y of [0, 0.1]) xs.forEach((x, c) => (pos.push(x, y, bump[c] + up), nor.push(0, 0, 1)));
+      for (let k = 0; k + 1 < cols.length; k++) idx.push(cols[k], cols[k + 1], cols[k + 1] + 5, cols[k], cols[k + 1] + 5, cols[k] + 5);
+      return { pos: new Float32Array(pos), nor: new Float32Array(nor), idx, piece: new Int32Array(10).fill(id), solid: true };
+    };
+    const all = [0, 1, 2, 3, 4];
+    const whole = [strip(1, 0, all), strip(2, 0.002, all)];
+    const full = new Field(whole, 0.0225);
+    const { over } = findCovered(full, whole, 0.03, [0.01, 0.035]);
+    const thinned = [whole[0], strip(2, 0.002, [0, 4])];
+    const gap = 0.002;
+    const lift = settle(thinned, full, over, 0.0225, gap, 0.012);
+    expect([...lift[0]], 'the lower layer stays').toEqual(new Array(10).fill(0));
+    // the chord's middle is over the top of the bump, with room to spare
+    const middle = (l: Float32Array) => 0.002 + (l[0] + l[4]) / 2;
+    expect(middle(lift[1])).toBeGreaterThan(0.008 + gap - 1e-4);
+    expect(middle(lift[1])).toBeLessThan(0.008 + gap + 0.004);
+    // the lower layer goes down 4 mm and the upper wants to go down a centimetre: it follows, and no further than there is room
+    const sunk = [new Float32Array(10).fill(0.004), new Float32Array(10).fill(0.01)];
+    const down = settle(thinned, full, over, 0.0225, gap, 0.012, sunk);
+    expect(down[0][2]).toBeCloseTo(-0.004, 6);
+    expect(middle(down[1])).toBeGreaterThan(0.004 + gap - 1e-4);
+    expect(middle(down[1])).toBeLessThan(middle(lift[1]) - 0.003);
   });
 });
 

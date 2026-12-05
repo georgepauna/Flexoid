@@ -94,9 +94,10 @@ export class Field {
   /**
    * Every triangle of another piece that the ray from `o` along `d` meets up to
    * `far` away: its piece, the distance, whether it is met from behind (it
-   * faces the way the ray goes), and its place in `tri`.
+   * faces the way the ray goes), its place in `tri`, and where on it: the
+   * shares of its second and third corner.
    */
-  cast(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, far: number, me: number, hit: (piece: number, t: number, behind: boolean, tri: number) => void): void {
+  cast(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, far: number, me: number, hit: (piece: number, t: number, behind: boolean, tri: number, u: number, w: number) => void): void {
     if (!this.ok) return;
     const [nx, ny] = this.n;
     const steps = Math.max(1, Math.ceil(far / (this.h * 0.3)));
@@ -131,7 +132,7 @@ export class Field {
         const gx = e1y * e2z - e1z * e2y, gy = e1z * e2x - e1x * e2z, gz = e1x * e2y - e1y * e2x;
         const facing = (gx * dx + gy * dy + gz * dz) / (Math.hypot(gx, gy, gz) || 1);
         if (Math.abs(facing) < 0.3) continue; // grazing: says nothing
-        hit(tPiece[t], dist, facing > 0, t * 4);
+        hit(tPiece[t], dist, facing > 0, t * 4, u, w);
       }
     }
   }
@@ -165,6 +166,10 @@ export interface CoverResult {
   hidden: Uint8Array[];
   /** Per mesh and vertex: how many layers lie over it (0: bare). */
   layers: Uint8Array[];
+  /** Per mesh and vertex: how far above it the nearest of those layers lies (infinite when bare), and which mesh that is and which of its vertices is there (-1 when bare). */
+  gap: Float32Array[];
+  by: Int32Array[];
+  at: Int32Array[];
   /** How often piece P was found over piece Q, looking out from Q and in from P, keyed by the pair. */
   over: Map<number, number>;
 }
@@ -180,7 +185,7 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
   const over = new Map<number, number>();
   const hits: number[] = [], above: number[] = [];
   const same = margin[0] * 0.002;
-  let slide = 0;
+  let slide = 0, near = Infinity, nearest = -1, spot = -1;
   /**
    * How many pieces cover a point for good. Leaves in `above` every piece over it, hanging cloth
    * included, and in `slide` how differently the nearest-moving cover is skinned (0..2).
@@ -189,12 +194,15 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
     hits.length = 0;
     above.length = 0;
     slide = 2;
+    near = Infinity;
+    nearest = spot = -1;
     field.cast(x, y, z, dx, dy, dz, reach, me, (piece, t, behind, tri) => {
       // a surface drawn twice in one place (both faces of a vane) covers nothing: each would hide the other
       if (!behind || t < same || skip.has(piece)) return;
       if (!above.includes(piece)) above.push(piece);
       if (field.free[tri / 4]) return;
       if (!hits.includes(piece)) hits.push(piece);
+      if (t < near) { near = t; nearest = field.tri[tri]; spot = field.tri[tri + 1]; }
       const c = meshes[field.tri[tri]], q = field.tri[tri + 1];
       if (!m.si || !m.sw || !c.si || !c.sw) { slide = 2; return; }
       let d = 0;
@@ -208,11 +216,14 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
     });
     return hits.length;
   };
-  const layers: Uint8Array[] = [];
+  const layers: Uint8Array[] = [], gap: Float32Array[] = [], by: Int32Array[] = [], at: Int32Array[] = [];
   const hidden = meshes.map((m) => {
     const p = m.pos, n = m.nor, ix = m.idx, nv = p.length / 3;
-    const lay = new Uint8Array(nv);
+    const lay = new Uint8Array(nv), far = new Float32Array(nv).fill(Infinity), who = new Int32Array(nv).fill(-1), where = new Int32Array(nv).fill(-1);
     layers.push(lay);
+    gap.push(far);
+    by.push(who);
+    at.push(where);
     const out = new Uint8Array(ix.length / 3);
     for (let t = 0; t < ix.length; t += 3) if (skip.has(m.piece[ix[t]])) out[t / 3] = 1;
     if (!m.solid || !reach) return out;
@@ -233,6 +244,7 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
       if (skip.has(me)) continue;
       const x = p[v * 3], y = p[v * 3 + 1], z = p[v * 3 + 2];
       let k = probe(m, v, x, y, z, n[v * 3], n[v * 3 + 1], n[v * 3 + 2], me);
+      const close = near, which = nearest, there = spot;
       for (const q of above) over.set(q * PAIR + me, (over.get(q * PAIR + me) ?? 0) + 1);
       // and downwards: a stripe narrower than the cloth's own grid has none of the cloth's vertices under it
       above.length = 0;
@@ -243,6 +255,9 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
       if (m.loose && m.loose[v]) k = 0;
       lay[v] = Math.min(3, k);
       if (k) {
+        far[v] = close;
+        who[v] = which;
+        where[v] = there;
         any = true;
         keep[v] = margin[0] + (margin[1] - margin[0]) * Math.min(1, slide / 0.6);
       } else isBare(x, y, z);
@@ -286,7 +301,7 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
     for (let t = 0; t < ix.length; t += 3) if (inside[t / 3] && deep[ix[t]] && deep[ix[t + 1]] && deep[ix[t + 2]]) out[t / 3] = 1;
     return out;
   });
-  return { hidden, layers, over };
+  return { hidden, layers, gap, by, at, over };
 }
 
 /**
@@ -297,9 +312,12 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
  * vertex, how far to move along the normal. `meshes` are the thinned ones and
  * `full` is the field of the same meshes before thinning, which says what the
  * order was at each spot; `gap` is what to leave between two layers, `most`
- * how far apart they are looked for.
+ * how far apart they are looked for. `sunk` is how far each vertex would go
+ * inwards if nothing lay under it (`tuck` in the bake): what is returned has
+ * that in it, so a layer that goes down takes the layers on it down with it,
+ * and is itself held up by what it lies on.
  */
-export function settle(meshes: CoverMesh[], full: Field, over: Map<number, number>, cell: number, gap: number, most: number): Float32Array[] {
+export function settle(meshes: CoverMesh[], full: Field, over: Map<number, number>, cell: number, gap: number, most: number, sunk?: Float32Array[]): Float32Array[] {
   // which piece belongs over which, and how deep in the stack each one is. Two that run through
   // each other (tufts of a beard, a knot) are over each other in turns: those are left as they are,
   // unless one is much the smaller: a badge whose rim is sunk into the plate it sits on.
@@ -341,7 +359,7 @@ export function settle(meshes: CoverMesh[], full: Field, over: Map<number, numbe
     return r;
   };
   for (const p of below.keys()) depthOf(p);
-  const lift = meshes.map((m) => new Float32Array(m.pos.length / 3));
+  const lift = meshes.map((m, mi) => (sunk ? sunk[mi].map((d) => -d) : new Float32Array(m.pos.length / 3)));
   const field = new Field(meshes, cell);
   // triangles of the pieces that have something under them, lowest first
   const todo: number[] = [];
@@ -352,7 +370,7 @@ export function settle(meshes: CoverMesh[], full: Field, over: Map<number, numbe
   const depth = (i: number) => rank.get(meshes[todo[i * 2]].piece[meshes[todo[i * 2]].idx[todo[i * 2 + 1]]])!;
   const order = Array.from({ length: todo.length / 2 }, (_, i) => i).sort((a, b) => depth(a) - depth(b));
   // within one piece every triangle is measured before any of it moves
-  const want = meshes.map((m) => new Float32Array(m.pos.length / 3));
+  const want = lift.map((l) => Float32Array.from(l));
   let at = 0;
   const flush = (to: number) => {
     for (; at < to; at++) {
@@ -361,9 +379,18 @@ export function settle(meshes: CoverMesh[], full: Field, over: Map<number, numbe
     }
   };
   let current = -1;
-  const N = 3; // sample points along each edge of a triangle
   const T = field.tri;
-  const was: number[] = [];
+  const was: number[] = [], found: number[] = [];
+  // A point of a triangle has to stand at least so high: its corners go up by the least that does it,
+  // each by its share of the point. Nothing ever comes down again, so what held before still holds.
+  const raise = (w: Float32Array, a: number, b: number, c: number, wa: number, wb: number, wc: number, need: number) => {
+    const short = Math.min(need, 2 * most) - (w[a] * wa + w[b] * wb + w[c] * wc);
+    if (!(short > 0)) return;
+    const k = short / (wa * wa + wb * wb + wc * wc);
+    w[a] += k * wa;
+    w[b] += k * wb;
+    w[c] += k * wc;
+  };
   for (let o = 0; o < order.length; o++) {
     const mi = todo[order[o] * 2], t = todo[order[o] * 2 + 1];
     const m = meshes[mi], p = m.pos, n = m.nor, ix = m.idx;
@@ -371,36 +398,44 @@ export function settle(meshes: CoverMesh[], full: Field, over: Map<number, numbe
     if (me !== current) { flush(o); current = me; }
     const under = below.get(me)!;
     const a = ix[t] * 3, b = ix[t + 1] * 3, c = ix[t + 2] * 3;
-    let need = 0;
+    // from well under the surface outwards, and from further under where the surface goes down itself
+    const lo = most - Math.min(0, lift[mi][ix[t]], lift[mi][ix[t + 1]], lift[mi][ix[t + 2]]);
+    // points a centimetre apart: a coarse triangle is looked at in more places than a fine one
+    const N = Math.max(3, Math.min(8, Math.ceil(Math.max(Math.hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2]), Math.hypot(p[b] - p[c], p[b + 1] - p[c + 1], p[b + 2] - p[c + 2]), Math.hypot(p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2])) / (5 * gap))));
     for (let i = 0; i <= N; i++) for (let j = 0; j <= N - i; j++) {
-      const wa = i / N, wb = j / N, wc = 1 - wa - wb;
+      const wa = i / N, wb = j / N, wc = (N - i - j) / N;
+      let need = -Infinity;
       let dx = n[a] * wa + n[b] * wb + n[c] * wc, dy = n[a + 1] * wa + n[b + 1] * wb + n[c + 1] * wc, dz = n[a + 2] * wa + n[b + 2] * wb + n[c + 2] * wc;
       const l = Math.hypot(dx, dy, dz);
       if (l < 1e-6) continue;
       dx /= l; dy /= l; dz /= l;
-      // from well under the surface outwards: what is found at `most` is level with it
-      const x = p[a] * wa + p[b] * wb + p[c] * wc - dx * most, y = p[a + 1] * wa + p[b + 1] * wb + p[c + 1] * wc - dy * most, z = p[a + 2] * wa + p[b + 2] * wb + p[c + 2] * wc - dz * most;
+      // what is found at `lo` is level with the surface
+      const x = p[a] * wa + p[b] * wb + p[c] * wc - dx * lo, y = p[a + 1] * wa + p[b + 1] * wb + p[c + 1] * wc - dy * lo, z = p[a + 2] * wa + p[b + 2] * wb + p[c + 2] * wc - dz * lo;
+      // the thinned build first, which is quick to ask: at most points every layer has room as it is
+      const to = want[mi], stood = to[ix[t]] * wa + to[ix[t + 1]] * wb + to[ix[t + 2]] * wc;
+      found.length = 0;
+      field.cast(x, y, z, dx, dy, dz, lo + most, me, (piece, d, behind, tri, u, w) => {
+        if (!behind || !under.includes(piece)) return;
+        // where that layer ends up once it has been moved itself
+        const up = lift[T[tri]];
+        const h = d - lo + up[T[tri + 1]] * (1 - u - w) + up[T[tri + 2]] * u + up[T[tri + 3]] * w + gap;
+        if (h > stood) found.push(piece, h);
+      });
+      if (!found.length) continue;
       // in the full build: this piece's own surface on the ray, and the layers that were under it there
-      let own = most;
+      let own = lo;
       was.length = 0;
-      full.cast(x, y, z, dx, dy, dz, 2 * most, -1, (piece, d, behind) => {
+      full.cast(x, y, z, dx, dy, dz, lo + most, -1, (piece, d, behind) => {
         if (!behind) return;
         if (piece === me) { if (d > own) own = d; }
         else if (under.includes(piece)) was.push(piece, d);
       });
-      field.cast(x, y, z, dx, dy, dz, 2 * most, me, (piece, d, behind, tri) => {
-        if (!behind || !under.includes(piece)) return;
-        let lay = false;
-        for (let k = 0; k < was.length; k += 2) if (was[k] === piece && was[k + 1] < own) { lay = true; break; }
-        if (!lay) return;
-        // where that layer ends up once it has been lifted itself
-        const up = lift[T[tri]];
-        const h = d - most + Math.max(up[T[tri + 1]], up[T[tri + 2]], up[T[tri + 3]]) + gap;
-        if (h > need) need = h;
-      });
+      for (let f = 0; f < found.length; f += 2) {
+        if (found[f + 1] <= need) continue;
+        for (let k = 0; k < was.length; k += 2) if (was[k] === found[f] && was[k + 1] < own) { need = found[f + 1]; break; }
+      }
+      raise(to, ix[t], ix[t + 1], ix[t + 2], wa, wb, wc, need);
     }
-    need = Math.min(need, 2 * most);
-    if (need > 0) for (let k = 0; k < 3; k++) if (need > want[mi][ix[t + k]]) want[mi][ix[t + k]] = need;
   }
   flush(order.length);
   return lift;
