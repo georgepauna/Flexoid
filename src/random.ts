@@ -1,7 +1,9 @@
-import { BODY_PARAMS, BodyParams } from './core/params';
+import { BODY_PARAMS, BodyParams, LATER_PARAMS } from './core/params';
 import { FACE_OPTIONS, FaceOptions } from './body/body';
-import { FlexoidConfig, HAIR_TONES, SKIN_TONES } from './config';
-import { listParts, SlotId, SLOTS, Theme } from './parts/types';
+import { Condition, FlexoidConfig, HAIR_TONES, SKIN_TONES } from './config';
+import { findClashes } from './parts/clash';
+import { getPart, listParts, PartDef, SlotId, SLOTS, Theme, Walk } from './parts/types';
+import { Age, AGES, BodyFrame, Build, BUILDS, FRAMES, Person, personBody } from './person';
 
 /** Small seedable generator (mulberry32). */
 export function rng(seed: number): () => number {
@@ -30,8 +32,20 @@ function hsl(h: number, s: number, l: number): string {
 /** How often each slot is left empty in a random character. */
 const EMPTY_CHANCE: Record<SlotId, number> = { hair: 0.06, beard: 0.72, hat: 0.5, glasses: 0.68, top: 0.03, bottom: 0, boots: 0.08, gloves: 0.6, cape: 0.72, neck: 0.72, back: 0.75, belt: 0.45, harness: 0.7, arms: 0.6, legs: 0.6, mask: 0.85, shoulders: 0.8, hip: 0.6, wear: 0.65 };
 
-/** A random but coherent character. Pass a seed for a repeatable result, and a theme to dress it for one kind of world. */
-export function randomConfig(seed: number = Math.floor(Math.random() * 2 ** 31), opts: { theme?: Theme | null } = {}): FlexoidConfig {
+export interface RandomOptions extends Person {
+  /** Dress the character from one kind of world. */
+  theme?: Theme | null;
+  /** Dress it for a walk of life. With this, or an age, build or frame, the result is an ordinary person of that kind. */
+  walk?: Walk;
+}
+
+/**
+ * A random but coherent character. Pass a seed for a repeatable result, and a theme to dress it for one kind
+ * of world. With a walk of life (or an age, build or frame) it is one of the people of that world, built by
+ * `randomPerson`; without, anything the wardrobe holds on a body of any shape.
+ */
+export function randomConfig(seed: number = Math.floor(Math.random() * 2 ** 31), opts: RandomOptions = {}): FlexoidConfig {
+  if (opts.walk || opts.age || opts.build || opts.frame) return randomPerson(seed, opts);
   const r = rng(seed);
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
   // a small palette of related hues keeps the outfit from looking like confetti
@@ -42,6 +56,7 @@ export function randomConfig(seed: number = Math.floor(Math.random() * 2 ** 31),
 
   const body: Partial<BodyParams> = {};
   for (const p of BODY_PARAMS) {
+    if (LATER_PARAMS.includes(p.key)) continue;
     // cluster around the default with the occasional outlier
     const spread = r() < 0.2 ? 1 : 0.45;
     const v = p.def + (r() + r() - 1) * spread * (r() < 0.5 ? p.def - p.min : p.max - p.def);
@@ -52,7 +67,7 @@ export function randomConfig(seed: number = Math.floor(Math.random() * 2 ** 31),
   if (r() < 0.85) body.earPoint = 0;
 
   const face = {} as FaceOptions;
-  for (const k of Object.keys(FACE_OPTIONS) as (keyof FaceOptions)[]) (face as any)[k] = pick(FACE_OPTIONS[k]);
+  for (const k of Object.keys(FACE_OPTIONS) as (keyof FaceOptions)[]) (face as any)[k] = pick(k === 'lines' ? FACE_OPTIONS.lines.slice(0, 3) : FACE_OPTIONS[k]);
   if (r() < 0.6) face.mouth = 'neutral';
   if (r() < 0.55) face.stubble = 'none';
 
@@ -84,6 +99,188 @@ export function randomConfig(seed: number = Math.floor(Math.random() * 2 ** 31),
       eyes: pick(['#4a3222', '#5a3d25', '#3a2618', '#6b5a3a', '#56708c', '#4a78a8', '#4d7a4a', '#6f7a80']),
     },
   };
+}
+
+type Odds<T extends string> = Partial<Record<T, number>>;
+
+/** Who does the work of a town: the builds of each walk of life, by how common they are. */
+const BUILD_ODDS: Record<Walk, Odds<Build>> = {
+  labourer: { average: 4, heavy: 2.5, athletic: 2.5, slight: 1 },
+  townsfolk: { average: 5, slight: 2, heavy: 2.5, athletic: 0.5 },
+  learned: { average: 4, slight: 3.5, heavy: 2.5 },
+  gentry: { average: 4, slight: 2.5, heavy: 3, athletic: 0.5 },
+  guard: { athletic: 5, heroic: 2.5, average: 1.5, heavy: 1 },
+  rogue: { athletic: 4, slight: 3, average: 2.5, heroic: 0.5 },
+  traveller: { average: 4, athletic: 3, slight: 2, heavy: 1 },
+  performer: { average: 4, slight: 3, athletic: 2.5, heavy: 0.5 },
+};
+/** Children and elders among them. Nobody sends a child to stand guard. */
+const AGE_ODDS: Record<Walk, Odds<Age>> = {
+  labourer: { adult: 0.77, elder: 0.17, child: 0.06 },
+  townsfolk: { adult: 0.68, elder: 0.2, child: 0.12 },
+  learned: { adult: 0.7, elder: 0.3 },
+  gentry: { adult: 0.7, elder: 0.24, child: 0.06 },
+  guard: { adult: 0.94, elder: 0.06 },
+  rogue: { adult: 0.92, elder: 0.08 },
+  traveller: { adult: 0.74, elder: 0.2, child: 0.06 },
+  performer: { adult: 0.8, elder: 0.1, child: 0.1 },
+};
+/** How often an ordinary person wears something in a slot, and what each walk of life changes about that. */
+const WORN: Record<SlotId, number> = { hair: 0.96, beard: 0.35, hat: 0.3, glasses: 0.12, top: 1, bottom: 1, boots: 1, gloves: 0.1, cape: 0.04, neck: 0.25, back: 0.1, belt: 0.45, harness: 0.12, arms: 0.15, legs: 0.05, mask: 0.02, shoulders: 0.02, hip: 0.3, wear: 0.1 };
+const WORN_BY: Record<Walk, Partial<Record<SlotId, number>>> = {
+  labourer: { hat: 0.45, gloves: 0.3, harness: 0.4, belt: 0.5, hip: 0.4, wear: 0.25 },
+  townsfolk: { neck: 0.3 },
+  learned: { glasses: 0.4, neck: 0.35, hip: 0.35 },
+  gentry: { hat: 0.45, gloves: 0.3, cape: 0.2, neck: 0.5, arms: 0.3 },
+  guard: { hat: 0.6, gloves: 0.6, cape: 0.15, back: 0.35, belt: 0.8, harness: 0.5, legs: 0.4, shoulders: 0.45, hip: 0.5 },
+  rogue: { hat: 0.4, gloves: 0.4, cape: 0.15, back: 0.3, mask: 0.25, hip: 0.5, wear: 0.25 },
+  traveller: { hat: 0.5, cape: 0.2, neck: 0.4, back: 0.65, hip: 0.45, wear: 0.2 },
+  performer: { hat: 0.35, neck: 0.4, arms: 0.3, cape: 0.12 },
+};
+/** Who goes armed. A part tagged `weapon` is left to them. */
+const ARMED: Walk[] = ['guard', 'rogue', 'traveller', 'gentry'];
+/** Hair by who wears it; a cut not named here is picked like any other part. */
+const HAIR_ODDS: Record<'man' | 'woman' | 'boy' | 'girl' | 'oldman' | 'oldwoman', Record<string, number>> = {
+  man: { short: 4, buzz: 2, quiff: 2, balding: 1, spiky: 1, afro: 1, ponytail: 0.6, long: 0.6, bun: 0.3, bob: 0.2, pigtails: 0 },
+  woman: { ponytail: 3, bob: 3, long: 3, bun: 2.5, short: 1, afro: 1, pigtails: 0.5, quiff: 0.3, buzz: 0.2, spiky: 0.2, balding: 0 },
+  boy: { short: 4, spiky: 2, quiff: 1, afro: 1, buzz: 1, bob: 0.6, ponytail: 0.2, long: 0.2, bun: 0, pigtails: 0, balding: 0, mohawk: 0 },
+  girl: { pigtails: 3, ponytail: 3, bob: 2.5, long: 2, short: 1, afro: 1, bun: 0.6, spiky: 0.2, quiff: 0.1, buzz: 0, balding: 0, mohawk: 0 },
+  oldman: { balding: 4, short: 3, buzz: 1.5, long: 0.4, ponytail: 0.3, quiff: 0.3, afro: 0.3, spiky: 0, bun: 0, bob: 0, pigtails: 0, mohawk: 0 },
+  oldwoman: { bun: 4, bob: 3, short: 2, long: 1, ponytail: 0.6, afro: 0.5, pigtails: 0, quiff: 0, buzz: 0, spiky: 0, balding: 0, mohawk: 0 },
+};
+/** How the clothes of each walk of life have been kept: pristine, worn, ragged, torn. */
+const KEPT: Record<Walk, number[]> = {
+  labourer: [0.2, 0.55, 0.22, 0.03],
+  townsfolk: [0.45, 0.45, 0.1, 0],
+  learned: [0.7, 0.28, 0.02, 0],
+  gentry: [0.78, 0.22, 0, 0],
+  guard: [0.3, 0.55, 0.13, 0.02],
+  rogue: [0.15, 0.45, 0.3, 0.1],
+  traveller: [0.2, 0.5, 0.26, 0.04],
+  performer: [0.5, 0.4, 0.1, 0],
+};
+/** Hues of everyday cloth by how common they are: blue, brown, olive, ochre, dull red, teal, and now and then purple or pink. */
+const DYES: Record<string, number> = { 0.6: 3, 0.07: 3, 0.21: 2, 0.12: 1.5, 0.01: 1.5, 0.5: 1, 0.78: 0.4, 0.92: 0.3 };
+const WORSE: Condition[] = ['pristine', 'worn', 'ragged', 'torn'];
+const BROWN_EYES = ['#4a3222', '#5a3d25', '#3a2618', '#6b5a3a'];
+const LIGHT_EYES = ['#56708c', '#4a78a8', '#4d7a4a', '#6f7a80'];
+
+/**
+ * One of the ordinary people of a world: a labourer, a clerk, a guard, a child of the town. The age, build
+ * and frame are drawn as they fall in such a crowd (or taken from the options), the clothes are those that
+ * walk of life wears in that theme, nothing clashes, skin runs over the whole range of tones and hair goes
+ * with it. The same seed and options always give the same person.
+ */
+export function randomPerson(seed: number = Math.floor(Math.random() * 2 ** 31), opts: RandomOptions = {}): FlexoidConfig {
+  // a stream of its own, so a seed gives unrelated people with and without a walk of life
+  const r = rng(Math.imul(seed + 1, 0x9e3779b1) ^ 0x27d4eb2f);
+  const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
+  const weigh = <T extends string>(odds: Odds<T>): T => {
+    const keys = (Object.keys(odds) as T[]).filter((k) => odds[k]! > 0);
+    let x = r() * keys.reduce((s, k) => s + odds[k]!, 0);
+    for (const k of keys) if ((x -= odds[k]!) < 0) return k;
+    return keys[keys.length - 1];
+  };
+  const { theme } = opts;
+  const walk = opts.walk ?? 'townsfolk';
+  // all are drawn even when an option overrides one, so giving one of them does not change the others
+  const drawn = { age: weigh(AGE_ODDS[walk]), frame: pick(FRAMES), build: weigh(BUILD_ODDS[walk]), young: weigh<Build>({ average: 3, slight: 1.5, heavy: 1 }) };
+  const age: Age = AGES.includes(opts.age!) ? opts.age! : drawn.age;
+  const frame: BodyFrame = FRAMES.includes(opts.frame!) ? opts.frame! : drawn.frame;
+  // the very young and the very old are not built like people who lift for a living
+  const build: Build = BUILDS.includes(opts.build!) ? opts.build! : age === 'adult' ? drawn.build : drawn.young;
+  const man = frame === 'masculine';
+
+  // people of one build are not copies of each other
+  const base = personBody({ age, build, frame });
+  const body: Partial<BodyParams> = {};
+  const vary = (key: keyof BodyParams, by: number) => {
+    const p = BODY_PARAMS.find((q) => q.key === key)!;
+    body[key] = Math.round(Math.min(p.max, Math.max(p.min, base[key] * (1 + (r() + r() - 1) * by))) * 100) / 100;
+  };
+  vary('height', 0.05);
+  for (const k of ['shoulders', 'waist', 'jaw', 'eyeSize', 'eyeSpacing', 'noseSize', 'earSize'] as const) vary(k, k === 'shoulders' || k === 'waist' ? 0.05 : 0.12);
+
+  const hard = walk === 'labourer' || walk === 'guard' || walk === 'rogue' || walk === 'traveller';
+  const face: Partial<FaceOptions> = {
+    mouth: r() < 0.55 ? 'neutral' : weigh({ smile: 3, frown: hard ? 2 : 1, neutral: 1 }),
+    brows: age === 'child' ? weigh({ thin: 3, soft: 2, worried: 0.4 }) : man ? weigh({ soft: 3, thick: 3, thin: 1, angry: walk === 'guard' || walk === 'rogue' ? 2 : 0.6, worried: 0.6 }) : weigh({ soft: 4, thin: 3, thick: 0.8, angry: 0.3, worried: 0.5 }),
+    eyes: weigh({ round: 4, tall: 2, sleepy: 1.2, narrow: 1.5 }),
+  };
+  const shadow = r(), lined = r();
+  // the lines of the face follow the age; hard living and youth show on some adults
+  if (age === 'adult') face.lines = lined < (hard ? 0.3 : 0.12) ? 'heavy' : lined > 0.82 ? 'none' : 'light';
+
+  const tone = Math.floor(r() * 8);
+  const natural: Record<string, number> = tone >= 5 ? { 0: 6, 1: 3, 2: 1 } : tone >= 3 ? { 0: 4, 1: 4, 2: 3, 3: 1.5, 5: 0.3 } : { 0: 1.5, 1: 3, 2: 3, 3: 2.5, 4: 1.5, 5: 2.5, 6: 2 };
+  const greying = r(), dyed = r(), bottle = pick(HAIR_TONES.slice(9));
+  let hair = HAIR_TONES[+weigh(natural)];
+  if (age === 'elder' ? greying < 0.9 : age === 'adult' && greying < 0.07) hair = greying < (age === 'elder' ? 0.3 : 0.02) ? HAIR_TONES[7] : HAIR_TONES[8];
+  else if (age === 'adult' && theme !== 'historic' && dyed < (walk === 'performer' || walk === 'rogue' ? 0.15 : 0.02)) hair = bottle;
+  const eyes = pick(r() < (tone >= 4 ? 0.92 : 0.5) ? BROWN_EYES : LIGHT_EYES);
+
+  // a small palette, as in `randomConfig`, in the dyes working clothes come in; those who dress to be seen use the whole wheel
+  const showy = walk === 'performer' || walk === 'gentry';
+  const dye = () => {
+    const wheel = r(), common = +weigh(DYES) + (r() - 0.5) * 0.06;
+    return showy ? wheel : (common + 1) % 1;
+  };
+  const hue = dye();
+  const hues = [hue, (hue + 0.04 + r() * 0.06) % 1, dye()];
+  const loud = showy ? 0.25 : 0.04;
+  const cloth = () => (r() < 0.4 ? hsl(0.08, 0.06, 0.12 + r() * 0.66) : hsl(pick(hues), 0.1 + r() * (r() < loud ? 0.45 : 0.2), 0.2 + r() * 0.32));
+
+  const hairOdds = HAIR_ODDS[age === 'child' ? (man ? 'boy' : 'girl') : age === 'elder' ? (man ? 'oldman' : 'oldwoman') : man ? 'man' : 'woman'];
+  const armed = ARMED.includes(walk) && age !== 'child';
+  const suits = (p: PartDef) => !p.walks || p.walks.includes(walk);
+  const chance = (slot: SlotId) => {
+    if (slot === 'beard') return !man || age === 'child' ? 0 : age === 'elder' ? 0.5 : 0.35;
+    if (slot === 'hair') return age === 'elder' && man ? 0.82 : man ? 0.94 : 1;
+    if (age === 'child' && (slot === 'mask' || slot === 'shoulders' || slot === 'cape')) return 0;
+    const p = WORN_BY[walk][slot] ?? WORN[slot];
+    return slot === 'glasses' && age === 'elder' ? p + 0.25 : slot === 'wear' && theme === 'wasteland' ? p + 0.25 : p;
+  };
+  const worn: Partial<Record<SlotId, PartDef>> = {};
+  const parts: FlexoidConfig['parts'] = {};
+  for (const slot of SLOTS) {
+    const wear = r() < chance(slot);
+    const all = listParts(slot, theme).filter((p) => (armed || !p.tags?.includes('weapon')) && (slot !== 'bottom' || !p.tags?.includes('onepiece')));
+    // everyone is dressed: where a walk of life has nothing of its own in this world, anything that anyone wears will do
+    const dress = slot === 'top' || slot === 'bottom' || slot === 'boots';
+    const fits = (p: PartDef) => !p.frame || p.frame === frame;
+    let options = all.filter(suits);
+    if (dress && !options.some(fits)) options = all.filter((p) => p.walks?.length !== 0);
+    const odds: Record<string, number> = {};
+    for (const p of options) odds[p.id] = (slot === 'hair' ? (hairOdds[p.id] ?? 1) : p.walks ? 2.5 : 1) * (p.frame && p.frame !== frame ? 0.1 : 1);
+    const any = options.some((p) => odds[p.id] > 0);
+    const id = any ? weigh(odds) : '';
+    const paint = r(), colour = cloth();
+    // a one-piece suit brings its own legs, in its own colours
+    const suit = slot === 'bottom' && worn.top?.tags?.includes('onepiece') ? getPart('bottom', worn.top.id) : undefined;
+    const def = suit ?? (wear && any ? options.find((p) => p.id === id) : undefined);
+    if (!def) {
+      parts[slot] = null;
+      continue;
+    }
+    worn[slot] = def;
+    const colors: Record<string, string> = {};
+    const main = def.channels.main;
+    if (suit) {
+      const top = parts.top;
+      if (typeof top === 'object' && top?.colors) for (const [ch, c] of Object.entries(top.colors)) if (def.channels[ch]) colors[ch] = c;
+    } else if (main && !main.color.startsWith('@') && (!main.kind || ['cloth', 'denim', 'knit', 'felt'].includes(main.kind)) && paint < 0.7) colors.main = colour;
+    parts[slot] = Object.keys(colors).length ? { id: def.id, colors } : def.id;
+  }
+  for (const { drop } of findClashes(worn)) parts[drop] = null;
+  const jaw = typeof parts.beard === 'string' && getPart('beard', parts.beard)?.tags?.includes('jaw');
+  face.stubble = man && age !== 'child' && !jaw && shadow < 0.3 ? (shadow < 0.18 ? 'light' : 'heavy') : 'none';
+
+  const kept = r(), slip = r();
+  let level = KEPT[walk].findIndex((_, i, odds) => kept < odds.slice(0, i + 1).reduce((a, b) => a + b, 0));
+  if (level < 0) level = 1;
+  // nothing stays new for long out there
+  if (theme === 'wasteland' && slip < 0.6) level = Math.min(3, level + 1);
+  return { age, build, frame, condition: WORSE[level], body, face, parts, colors: { skin: SKIN_TONES[tone], hair, eyes } };
 }
 
 function toHsl(hex: string): [number, number, number] {

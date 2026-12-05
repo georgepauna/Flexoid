@@ -113,6 +113,8 @@ export interface PartDef {
   about?: string;
   /** Who would wear it (see WALKS). Leave out for anyone; an empty list keeps it out of random characters. */
   walks?: Walk[];
+  /** The frame that mostly wears it, where one does: a dress, a kilt. People picked by chance seldom wear it on the other. */
+  frame?: 'masculine' | 'feminine';
 }
 
 export type Side = 'L' | 'R';
@@ -163,6 +165,8 @@ export class Ctx {
   }
   b!: MeshBuilder;
   worn: Partial<Record<SlotId, PartDef>> = {};
+  /** The skirts of the top and bottom built so far, in order: an apron hung over one is cut to the same shape. */
+  skirts: { slot: SlotId; shape: import('./util').SkirtOpts }[] = [];
   /** Set while a hat that tucks hair is worn. */
   hatLine: number | null = null;
   hideHair = false;

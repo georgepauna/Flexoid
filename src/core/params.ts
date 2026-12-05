@@ -25,6 +25,8 @@ export interface BodyParams {
   earSize: number;
   /** 0 = round ears, 1 = long pointed ears. */
   earPoint: number;
+  /** 0..1: posture, from standing straight to the bent back of great age. Changes every clip, not the mesh. */
+  stoop: number;
 }
 
 export interface ParamSpec {
@@ -60,12 +62,17 @@ export const BODY_PARAMS: ParamSpec[] = [
   { key: 'noseSize', label: 'Nose size', min: 0, max: 2, def: 1, group: 'Face', about: '0 is a button nose, 1 average, 2 very large.' },
   { key: 'earSize', label: 'Ear size', min: 0.6, max: 1.6, def: 1, group: 'Face', about: 'Ear size.' },
   { key: 'earPoint', label: 'Ear point', min: 0, max: 1, def: 0, group: 'Face', about: '0 is a round human ear, 1 a long pointed ear.' },
+  { key: 'stoop', label: 'Stoop', min: 0, max: 1, def: 0, group: 'Proportions', about: 'Posture: 0 stands straight, 1 has the bent back, forward head and soft knees of great age.' },
 ];
+
+/** Sliders added after the first release come last, and `randomConfig`'s first generator leaves them alone. */
+export const LATER_PARAMS: (keyof BodyParams)[] = ['stoop'];
 
 export const DEFAULT_BODY: BodyParams = Object.fromEntries(BODY_PARAMS.map((p) => [p.key, p.def])) as unknown as BodyParams;
 
-export function resolveBody(p?: Partial<BodyParams>): BodyParams {
-  const out = { ...DEFAULT_BODY };
+/** Sliders on top of a base: the defaults, or what `personBody` gives for an age, build and frame. */
+export function resolveBody(p?: Partial<BodyParams>, base: BodyParams = DEFAULT_BODY): BodyParams {
+  const out = { ...base };
   if (p)
     for (const spec of BODY_PARAMS) {
       const v = p[spec.key];

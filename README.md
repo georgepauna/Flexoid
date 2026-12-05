@@ -21,42 +21,46 @@ hero.update(deltaSeconds);
 
 ## What you get
 
-- **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, with 21 sliders for build, proportions and face on top. Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. Arms, legs and bare feet grow out of the body as one continuous skin: each limb starts exactly where it comes out of the torso and its edge is held by the torso's bones, so shoulders, hips and ankles stay closed and smooth in every pose.
+- **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, with 22 sliders for build, proportions, posture and face on top. Three words make ordinary people of it instead: an `age` (child, adult, elder), a `build` (slight, average, athletic, heavy, heroic) and a `frame` (masculine, feminine) set the sliders, the lines of the face, an elder's grey hair and bent back (see [Ordinary people](#ordinary-people)). Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. Arms, legs and bare feet grow out of the body as one continuous skin: each limb starts exactly where it comes out of the torso and its edge is held by the torso's bones, so shoulders, hips and ankles stay closed and smooth in every pose.
 - **Skeleton** – 56 bones with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes.
-- **Parts** – 19 slots and 259 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers four kinds of world: historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
+- **Parts** – 19 slots and 271 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers four kinds of world: historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
 
-  | Slot | Core | Historic & fantasy | Present day | Sci-fi |
-  |---|---|---|---|---|
-  | `hair` | buzz, short, quiff, spiky, bob, long, ponytail, bun, mohawk, afro, pigtails | – | – | – |
-  | `beard` | moustache, goatee, full, long, chops | – | – | – |
-  | `hat` | cap, beanie, beret, tophat, cowboy, wizard, straw, crown, knight, viking, headband, party, catears, goggles | tricorn, turban, coif, kettle, circlet, feathered | hardhat, combat, fedora, ushanka, bucket, headphones, bandana, motorcycle | spacehelmet, cyberhelm, pilot, commset |
-  | `glasses` | round, square, aviator, shades, visor, monocle, goggles, eyepatch | – | safety | cybervisor, hud, optics |
-  | `mask` | – | plague, veil, domino | surgical, bandit, respirator, gasmask, balaclava, hockey | rebreather, facevisor, cybermask |
-  | `top` | tee, longsleeve, tank, crop, hoodie, jacket, vest, coat, plate, robe, tunic, dress | gambeson, doublet, hauberk, peasant, kimono | shirt, suit, parka, bomber, labcoat, flannel, hivis | spacesuit, bodysuit, exo, cyberjacket, flightsuit |
-  | `bottom` | briefs, shorts, jeans, cargo, skirt, longskirt, plate | breeches, hose, kilt, loincloth | slacks, joggers, overalls | eva, skinsuit, exolegs, techpants |
-  | `boots` | sneakers, ankle, tall, combat, cowboy, sandals, plate, fur, elf | buckled, wrapped | oxfords, workboots, hightops, wellies, heels | magboots, sabatons, runner |
-  | `gloves` | short, long, gauntlets, fingerless, mittens, boxing, bracers | – | work, tactical, latex | cyberhand, eva, datagloves |
-  | `cape` | classic, capelet, tattered, royal, hooded | furcloak | – | – |
-  | `neck` | choker, scarf, tie, bowtie, necklace, bandana | amulet, jabot, gorget, torc | dogtags, lanyard, shemagh | techcollar, hoses |
-  | `shoulders` | – | pauldrons, mantle, epaulettes | pads, tire | powerpads, launcher, cowl |
-  | `back` | backpack, quiver, wings, sword, shield | bedroll, bow, staff, lute, axe | rifle, messenger, skateboard, duffel, guitar | jetpack, tanks, powerpack, antenna, carbine |
-  | `belt` | utility, gunbelt, wrap, heavy | sash, swordbelt | toolbelt, dress | techbelt |
-  | `hip` | – | scabbard, dagger, pouches, potions, lantern, horn | holster, radio, canteen, tools, flashlight, fannypack, keys | blaster, cells, datapad, grenades |
-  | `harness` | bandolier, straps, guard | baldric | platecarrier, suspenders | core, exoframe |
-  | `arms` | wraps, bracer, spiked, pads, rig | vambraces | watch, smartband, elbowpads | wristcomp, exoarms, shieldgen |
-  | `legs` | kneepads, shinguards, thighrig, wraps, scavenger | greaves | kneebraces | exostruts, thrusters |
-  | `wear` | patched, stitched, taped, battered | – | – | – |
+  | Slot | Core | Historic & fantasy | Present day | Sci-fi | Everyday |
+  |---|---|---|---|---|---|
+  | `hair` | buzz, short, quiff, spiky, bob, long, ponytail, bun, mohawk, afro, pigtails, balding | – | – | – | – |
+  | `beard` | moustache, goatee, full, long, chops | – | – | – | – |
+  | `hat` | cap, beanie, beret, tophat, cowboy, wizard, straw, crown, knight, viking, headband, party, catears, goggles | tricorn, turban, coif, kettle, circlet, feathered | hardhat, combat, fedora, ushanka, bucket, headphones, bandana, motorcycle | spacehelmet, cyberhelm, pilot, commset | flatcap, utilitycap |
+  | `glasses` | round, square, aviator, shades, visor, monocle, goggles, eyepatch | – | safety | cybervisor, hud, optics | – |
+  | `mask` | – | plague, veil, domino | surgical, bandit, respirator, gasmask, balaclava, hockey | rebreather, facevisor, cybermask | – |
+  | `top` | tee, longsleeve, tank, crop, hoodie, jacket, vest, coat, plate, robe, tunic, dress | gambeson, doublet, hauberk, peasant, kimono | shirt, suit, parka, bomber, labcoat, flannel, hivis | spacesuit, bodysuit, exo, cyberjacket, flightsuit | scrubs, jumpsuit, coverall |
+  | `bottom` | briefs, shorts, jeans, cargo, skirt, longskirt, plate | breeches, hose, kilt, loincloth | slacks, joggers, overalls | eva, skinsuit, exolegs, techpants | jumpsuit, coverall |
+  | `boots` | sneakers, ankle, tall, combat, cowboy, sandals, plate, fur, elf | buckled, wrapped | oxfords, workboots, hightops, wellies, heels | magboots, sabatons, runner | – |
+  | `gloves` | short, long, gauntlets, fingerless, mittens, boxing, bracers | – | work, tactical, latex | cyberhand, eva, datagloves | – |
+  | `cape` | classic, capelet, tattered, royal, hooded | furcloak | – | – | – |
+  | `neck` | choker, scarf, tie, bowtie, necklace, bandana | amulet, jabot, gorget, torc | dogtags, lanyard, shemagh | techcollar, hoses | – |
+  | `shoulders` | – | pauldrons, mantle, epaulettes | pads, tire | powerpads, launcher, cowl | – |
+  | `back` | backpack, quiver, wings, sword, shield | bedroll, bow, staff, lute, axe | rifle, messenger, skateboard, duffel, guitar | jetpack, tanks, powerpack, antenna, carbine | – |
+  | `belt` | utility, gunbelt, wrap, heavy | sash, swordbelt | toolbelt, dress | techbelt | – |
+  | `hip` | – | scabbard, dagger, pouches, potions, lantern, horn | holster, radio, canteen, tools, flashlight, fannypack, keys | blaster, cells, datapad, grenades | – |
+  | `harness` | bandolier, straps, guard | baldric | platecarrier, suspenders | core, exoframe | apron, waistapron, smithapron, workvest |
+  | `arms` | wraps, bracer, spiked, pads, rig | vambraces | watch, smartband, elbowpads | wristcomp, exoarms, shieldgen | – |
+  | `legs` | kneepads, shinguards, thighrig, wraps, scavenger | greaves | kneebraces | exostruts, thrusters | – |
+  | `wear` | patched, stitched, taped, battered | – | – | – | – |
 
   `mask` goes on the face, `shoulders` over the top, `hip` hangs from the belt (or brings a strap of its own). Gear (`belt`, `harness`, `arms`, `legs`, `shoulders`, `hip`) is strapped on over the clothes and measures what is worn under it, so any piece goes with any outfit; `wear` is the mending a hard life leaves behind (patches, stitches, tape), and where there is no cloth the same mends go on the skin.
 
-  Every part carries the **themes** it belongs in (`historic`, `modern`, `scifi`, `wasteland`; a tee is at home in two, hair in all of them). `listParts(slot, theme)` narrows the catalogue to one world and `randomConfig(seed, { theme })` dresses a random character from it.
+  The last column is everyday working dress: aprons, a flat cap and a utility cap, scrubs, a crew jumpsuit and a work coverall (each a top with legs to match), a vest of pockets.
+
+  Every part carries the **themes** it belongs in (`historic`, `modern`, `scifi`, `wasteland`; a tee is at home in three, an apron and hair in all of them) and the **walks of life** that wear it (`labourer`, `townsfolk`, `learned`, `gentry`, `guard`, `rogue`, `traveller`, `performer`). `listParts(slot, theme)` narrows the catalogue to one world, `randomConfig(seed, { theme })` dresses a random character from it, and `randomConfig(seed, { theme, walk })` draws one of that world's ordinary people.
 
 - **Look** – inked and hand-painted, after the comic-book games: flat colour brushed on in visible washes, black pen hatching, and shading that is painted rather than lit. Every mesh carries baked vertex colours (`COLOR_0` in the export): creases, the undersides of forms and the contact shadows between pieces (under the chin, inside a collar, beneath a belt or a pauldron) are darkened and cooled, so the figure keeps its drawn look under flat lighting in any engine. One small tiling texture per material kind (cloth, denim, knit, leather, metal, skin, hair …) is generated in code and shared between parts. The face has its own painted texture with brush-pen lines: heavy lashes, solid brows, the nose and its wing, lips, optional beard shadow, and as much cheekbone, frown and furrow as `face.lines` asks for. Colours stay plain material colours, so recolouring is instant. Light it flat: a bright environment and a weak key light suit it better than a strong sun. `InkRenderer` adds the outlines on screen (see below).
-- **Presets** – 42 ready-made characters in `PRESETS`, listed by world in `PRESET_GROUPS`:
+- **Presets** – 59 ready-made characters in `PRESETS`, listed by world in `PRESET_GROUPS`:
   - wasteland: `Outlaw`, `Scrapper`, `Bruiser`, `Gunslinger`, `Mechanic`, `Nomad`
   - present day: `Street`, `Biker`, `Detective`, `Athlete`, `Hiker`, `Boxer`, `Cowboy`, `Office Worker`, `Agent`, `Builder`, `Operator`, `Scientist`, `Survivor`, `Farmhand`, `Courier`, `Marauder`, `Rider`
   - historic and fantasy: `Adventurer`, `Wizard`, `Knight`, `Royal`, `Viking`, `Ranger`, `Orc`, `Woodsman`, `Footman`, `Duelist`, `Reaver`, `PlagueDoctor`, `Caravaneer`
   - sci-fi: `Astronaut`, `Trooper`, `Netrunner`, `Pilot`, `Cyborg`, `Salvager`
+
+  Seventeen of them are the people who keep a place running (`EVERYDAY_PRESETS`, each with its world, walk of life and a line about it; `PRESET_GROUPS[i].everyday`): `Miller`, `Farmer`, `Smith`, `Innkeeper`, `Carter`; `Technician`, `Tender`, `Medic`, `Clerk`, `Hauler`; `Shopkeeper`, `Nurse`, `Driver`, `Schoolkid`, `Pensioner`; `Trader`, `Grower`.
 
   `randomConfig(seed)` makes more.
 - **Animations** – 117 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, tool work, melee from guard to knockdown and back up, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Capes swing with the motion; fingers relax, point and make fists.
@@ -155,15 +159,18 @@ It draws a heavy line round every figure, finer lines where two materials meet o
 
 ```ts
 interface FlexoidConfig {
+  age?: 'child' | 'adult' | 'elder';        // who it is, in three words: they set where the sliders,
+  build?: 'slight' | 'average' | 'athletic' | 'heavy' | 'heroic';   // the face lines and (for an
+  frame?: 'masculine' | 'feminine';         // elder) the hair colour start. Left out: adult, heroic
   body?: Partial<BodyParams>;   // height, shoulders, chest, waist, hips, bust, belly, arms, legs,
-                                // headSize, neckLength, armLength, legLength, hands, feet,
+                                // headSize, neckLength, armLength, legLength, hands, feet, stoop,
                                 // jaw, eyeSize, eyeSpacing, noseSize, earSize, earPoint
   colors?: { skin, hair, eyes, brows, mouth };
   face?: { mouth: 'neutral' | 'smile' | 'frown' | 'open';
            brows: 'soft' | 'thin' | 'thick' | 'angry' | 'worried' | 'none';
            eyes: 'round' | 'tall' | 'sleepy' | 'narrow';
            stubble: 'none' | 'light' | 'heavy';
-           lines: 'none' | 'light' | 'heavy' };   // ink drawn into the face: features only … every furrow
+           lines: 'none' | 'light' | 'heavy' | 'aged' };   // ink drawn into the face: features only … an elder's furrows
   parts?: { [slot]: 'id' | { id, colors?: { [channel]: '#hex' }, condition? } | null };
   condition?: 'pristine' | 'worn' | 'ragged' | 'torn';   // how used the outfit is; a part can override it
   detail?: number;              // mesh density, 0.6 (low) … 1 … 1.6 (close-ups)
@@ -171,6 +178,25 @@ interface FlexoidConfig {
 ```
 
 `BODY_PARAMS` lists every slider with its range; `listParts(slot)` lists the catalogue with each part's channels and themes, and `listParts(slot, 'scifi')` only the parts that belong in one kind of world (`THEMES`, `THEME_LABELS`).
+
+### Ordinary people
+
+Left alone, the body is the comic-book hero. Most of the people in a town are not, and three words say so without touching a slider:
+
+```ts
+new Flexoid({ age: 'elder', build: 'slight', frame: 'feminine', parts: { hair: 'bun', top: 'longsleeve', bottom: 'longskirt' } });
+new Flexoid(PRESETS.Smith);                                   // one of the seventeen everyday presets
+new Flexoid(randomConfig(seed, { theme: 'scifi', walk: 'labourer' }));   // someone who works on the station
+hero.setPerson({ build: 'heavy' });
+```
+
+- **`age`** – `child` is about ten: 1.36 m, a large head, short legs, big eyes, a smooth face. `elder` is a little shorter and thinner, grey unless the config gives a hair colour, with the lines of age in the face (`face.lines: 'aged'`) and a bent back: the `stoop` slider is posture, and it bends every clip but the T-pose, so the skeleton and the export stay standard.
+- **`build`** – `slight`, `average`, `athletic`, `heavy`, and the `heroic` the sliders were made around. With an age and no build, children and elders are `average`.
+- **`frame`** – `masculine` or `feminine`: shoulders, waist, hips, bust, jaw and about ten centimetres of height.
+
+They only move where the sliders start (`personBody({ age, build, frame })` returns the values): anything a config sets under `body`, `face` or `colors` still wins, and a config with none of the three builds exactly what it always did.
+
+`randomConfig(seed, { theme, walk, age, build, frame })` draws an ordinary person once it is given a walk of life or any of the three words (`randomPerson` is the same generator by name). Ages and builds fall as they do in such a crowd (guards are fit adults; one townsperson in five is old, one in eight a child), skin runs evenly over the eight tones with hair and eyes to go with it, clothes are the ones that walk of life wears in that world and are kept as such people keep them, a one-piece suit comes with its own legs, nothing clashes, and only guards, rogues, travellers and gentry go armed (parts that are or carry a weapon have the `weapon` tag). The same seed and options always give the same person. Without a walk of life or a word about the person it is the generator it always was: any body in anything.
 
 ### Choosing parts without seeing them
 
@@ -187,10 +213,10 @@ const { config, changes } = validateConfig(answer, 'historic');
 const person = new Flexoid(config);
 ```
 
-- **`describeCatalogue(theme?)`** returns every slot with its parts (for one world, or all of them): id, label, themes, tags, colour channels with their defaults, the walks of life a part suits (`labourer`, `townsfolk`, `learned`, `gentry`, `guard`, `rogue`, `traveller`, `performer`; `WALKS`) and one sentence saying what it looks like and who would wear it. With them come the body sliders (range, default and what each does), the face options, the palette with its skin and hair tones, the four conditions, the parts that cannot be worn together, and the names of the presets as worked examples.
+- **`describeCatalogue(theme?)`** returns every slot with its parts (for one world, or all of them): id, label, themes, tags, colour channels with their defaults, the walks of life a part suits (`labourer`, `townsfolk`, `learned`, `gentry`, `guard`, `rogue`, `traveller`, `performer`; `WALKS`), the frame that mostly wears it where one does, and one sentence saying what it looks like and who would wear it. With them come the ages, builds and frames (`person`), the body sliders (range, default and what each does), the face options, the palette with its skin and hair tones, the four conditions, the parts that cannot be worn together, and the names of the presets as worked examples, the everyday ones with their walk of life and a line about who they are.
 - **`catalogueText(theme?)`** is that catalogue as a block of text, one line per part: 14–23 KB for one world against 37–68 KB of JSON.
-- **`configSchema(theme?, { colors, sliders })`** is a JSON Schema for a `FlexoidConfig` limited to that world's parts, built to be accepted as a strict response format: no optional keys, no unions, no numeric bounds. Every key is therefore required, `"none"` is the id for an empty slot and `""` the colour for "keep the default"; slider ranges are in the descriptions. `colors: 'none'` asks for part ids only, `'main'` (the default) for the main colour of each piece, `'all'` for every channel; `sliders` limits which body sliders are asked for.
-- **`validateConfig(config, theme?)`** takes anything and returns a config that builds what it says, with the list of what was changed (`{ path, problem, was, now }`): unknown keys, slots and part ids (an id that only differs in spelling, or is the part's label, is repaired), parts from another world, sliders out of range, colours that are not colours, an empty `bottom`, and parts that cannot be worn together (`CLASHES`: a rigid mask under a closed helmet, glasses over a mask with eye pieces, a beard under a wrapped cloth mask, a shoulder guard on a shoulder that already carries a piece). A config that needs nothing comes back with no changes. `new Flexoid(config)` itself stays forgiving, as before: it silently skips what it does not know.
+- **`configSchema(theme?, { colors, sliders })`** is a JSON Schema for a `FlexoidConfig` limited to that world's parts, built to be accepted as a strict response format: no optional keys, no unions, no numeric bounds. Every key is therefore required, `"none"` is the id for an empty slot, `""` the colour for "keep the default" and `-1` the slider for "the usual value"; slider ranges are in the descriptions. An answer always gives `age`, `build` and `frame`, which is enough to get a town of different bodies; `sliders: ['height', 'belly']` asks for those sliders as well (none by default). `colors: 'none'` asks for part ids only, `'main'` (the default) for the main colour of each piece, `'all'` for every channel.
+- **`validateConfig(config, theme?)`** takes anything and returns a config that builds what it says, with the list of what was changed (`{ path, problem, was, now }`): an age, build or frame that is not one of the choices, unknown keys, slots and part ids (an id that only differs in spelling, or is the part's label, is repaired), parts from another world, sliders out of range, colours that are not colours, an empty `bottom`, and parts that cannot be worn together (`CLASHES`: a rigid mask under a closed helmet, glasses over a mask with eye pieces, a beard under a wrapped cloth mask, a shoulder guard on a shoulder that already carries a piece). A config that needs nothing comes back with no changes. `new Flexoid(config)` itself stays forgiving, as before: it silently skips what it does not know.
 
 `npx tsx scripts/dev/catalogue.ts historic text` (or `json`, or `schema`) prints them.
 
@@ -276,16 +302,16 @@ registerPart({
 
 Cloth drawn with `c.loft` over the body, with a `lipStart` / `lipEnd` on its free edges, wears out by itself in the `top`, `bottom` and `cape` slots (pass `tear: true` to opt in elsewhere, `tear: false` or `c.whole()` to stay in one piece, `c.keepHem('torso')` when the hem is a seam something else hangs from). For touches of your own there are `c.condition` (0–3), `c.ragged`, `c.torn` and `c.rand(n)`, a number that is fixed per part: skip the cuffs when ragged, crack the lens when torn.
 
-Besides `loft` there are `sweep` (straps, cords, horns), `sheet`, `lathe`, `ball`, `box` and `cyl` for free-standing shapes, each taking a bone (or a weight function) to follow. `kind` picks the material look: `cloth`, `denim`, `knit`, `felt`, `straw`, `leather`, `rubber`, `metal`, `mail`, `skin`, `hair`, `fur`, `glass`, `plastic`, `eye`, `glow`. Give a part `themes: ['scifi']` to file it under a world (or register a whole file's worth with `const registerPart = themed('scifi')`), and `tags` so other parts can make room for it: `sleeves` / `thicksleeves` / `halfsleeves` on tops, `tall` on boots, `cuffed` on gloves, `bulky` / `trousers` / `short` on bottoms, `armor`, `skirted`, `open`. Have a look at `src/parts/` for the built-in catalogue; `historic.ts`, `modern.ts` and `scifi.ts` hold the themed sets.
+Besides `loft` there are `sweep` (straps, cords, horns), `sheet`, `lathe`, `ball`, `box` and `cyl` for free-standing shapes, each taking a bone (or a weight function) to follow. `kind` picks the material look: `cloth`, `denim`, `knit`, `felt`, `straw`, `leather`, `rubber`, `metal`, `mail`, `skin`, `hair`, `fur`, `glass`, `plastic`, `eye`, `glow`. Give a part `themes: ['scifi']` to file it under a world (or register a whole file's worth with `const registerPart = themed('scifi')`), and `tags` so other parts can make room for it: `sleeves` / `thicksleeves` / `halfsleeves` on tops, `tall` on boots, `cuffed` on gloves, `bulky` / `trousers` / `short` on bottoms, `armor`, `skirted`, `open`, `onepiece` on the top and the legs of a suit that share an id, `apron`, `weapon`. `about` (a sentence), `walks` (who wears it) and `frame` (where it is mostly worn on one) are what the catalogue and the random generators go by. Have a look at `src/parts/` for the built-in catalogue; `historic.ts`, `modern.ts` and `scifi.ts` hold the themed sets and `everyday.ts` working dress and the everyday presets.
 
 ## Project layout
 
 ```
 src/core      tubes, mesh builder, skeleton, body parameters, rig
 src/body      body, sculpted head, face and eye textures
-src/parts     the part catalogue (one file per slot family, plus historic.ts, modern.ts, scifi.ts), wear and tear (tear.ts)
+src/parts     the part catalogue (one file per slot family, plus historic.ts, modern.ts, scifi.ts, everyday.ts), wear and tear (tear.ts)
 src/anim      pose controls, leg and arm IK, the clips (clips.ts, story.ts, moves.ts, social.ts, combat.ts), cape solver
-src/          Flexoid class, materials, inked textures, ink renderer, export, presets, random, the catalogue as data (catalogue.ts)
+src/          Flexoid class, materials, inked textures, ink renderer, export, presets, random, ages and builds (person.ts), the catalogue as data (catalogue.ts)
 demo/         the Flexoid Workshop customizer
 scripts/      command-line export, contact sheets (shot.cjs), dev helpers (scripts/dev)
 tests/        catalogue, animation and export checks

@@ -82,7 +82,7 @@ Every garment sits at a fixed distance from the skin, so layers never fight:
 Anything strapped on top asks how far out it has to sit, and gets an answer that depends on what is worn:
 
 - `topLayer(c)`, `frontLayer(c)`, `topEase(c)` (util.ts) – the surface of the top
-- `waistGap(c)`, `legGap(c, low)`, `shinGap(c)`, `armGap(c, fore)` (gear.ts) – for belts, thigh rigs, shin guards, bracers
+- `waistGap(c)`, `legGap(c, low)`, `shinGap(c)`, `armGap(c, fore)` (gear.ts) – for belts, thigh rigs, shin guards, bracers. `waistGap` also clears an apron; the apron itself asks with `waistGap(c, false)`
 - `sleeveGap(c)` (gloves.ts), `shaftGap` (boots.ts), `gapOf(c)` (hats.ts: over hair, hoods and full-head masks), `topGap`, `shoulderClear` (capes.ts)
 
 Gear must work over every top and bottom **and on bare skin**. If something z-fights (shimmering patches on a sheet), one of the two is not using the gap helpers.
@@ -115,12 +115,25 @@ Parts never test each other's ids. They read tags:
 | mask | `drape` | cloth hanging loose from the nose | `CLASHES`: no beard on the cheeks |
 | beard | `jaw`, `wide`, `long` | grows on the chin; also on the cheeks; hangs to the chest | `CLASHES` |
 | harness | `shoulder` | puts a plate on one shoulder | `CLASHES`: not with a shoulders piece |
+| harness | `apron` | an apron hangs from the waist | belts: `waistGap` makes room, so every belt goes on over it |
+| top, bottom | `onepiece` | the top and the legs of one suit; the two share an id | `randomPerson`: the top brings its legs, in its colours, and the legs are not picked alone |
+| any | `weapon` | is a weapon or carries one (set from the `WEAPONS` table in `about.ts`) | `randomPerson`: only guards, rogues, travellers and gentry go armed; a game that wants an unarmed crowd |
 
-The last eight are read by no part: they feed `CLASHES` in `src/parts/clash.ts`, the list of what cannot be worn together (`{ a: [slot, tag?], b: [slot, tag?], drop, why }`). `validateConfig` applies it and `describeCatalogue` reports it. A clash is for two parts that cannot share a body, seen on a sheet; when one part can make room for the other, do that in `build` instead.
+The eight from `closed` to `shoulder` are read by no part: they feed `CLASHES` in `src/parts/clash.ts`, the list of what cannot be worn together (`{ a: [slot, tag?], b: [slot, tag?], drop, why }`). `validateConfig` applies it and `describeCatalogue` reports it. A clash is for two parts that cannot share a body, seen on a sheet; when one part can make room for the other, do that in `build` instead.
 
 Two older spellings survive inside the themed files for their own gap helpers, alongside the shared tags: `longsleeve` (historic.ts) and `sleeved` (modern.ts). New code should read `sleeves` / `thicksleeves`.
 
 Give a new garment the tags that describe it and the rest of the catalogue treats it correctly. If a part needs to know something no tag says, add a tag (and a row here) rather than an id check.
+
+## Who wears it
+
+Three fields say who a part is for. No part reads them: the catalogue hands them to whoever picks (`describeCatalogue`), and the random generators go by them.
+
+- `about` – one sentence: what it looks like and who would wear it.
+- `walks` – the walks of life that wear it (`WALKS`). Left out: anyone. `[]`: nobody by chance (the briefs).
+- `frame` – `'masculine'` or `'feminine'` where a part is mostly worn on one (a dress, a kilt, heels). `randomPerson` picks it for the other one time in ten.
+
+A part can carry them in its own definition, as the ones in `everyday.ts` do; `about.ts` fills in whatever a definition leaves out from its tables (`ABOUT`, `FRAME`). `themes.ts` ends with `ALSO`, which files everyday things made with one batch (work gloves, a lanyard, a tool belt) under the other worlds they turn up in. `npx tsx scripts/dev/walks.ts scifi labourer` lists what a walk of life can wear in a world: a walk with nothing in `top`, `bottom` or `boots` is dressed by `randomPerson` from what anyone in that world wears, and in any other slot goes without.
 
 ## Where the helpers are
 
@@ -133,10 +146,11 @@ All helpers in the part files are exported; reuse them before writing a new one,
 | `bottoms.ts` | `outer`, `legLines`, `tailoring`, `buckle` |
 | `boots.ts` | `shoe`, `shell`, `upper`, `sole`, `welt`, `lugs`, `treadBars`, `shaft`, `shaftBand`, `collar`, `tongue`, `lacing`, `laceRows`, `buckledStrap`, `pullLoop`, `toeCap`, `heelCounter`, `bootCovers`, and the `*Spec` tables the stock boots are built from |
 | `gloves.ts` | `hand`, `digit`, `fingerTube`, `fingerSeams`, `cuff`, `wristStrap`, `gloveCovers`, `sleeveGap` |
+| `everyday.ts` | `apron` (a panel hung from the waist, with or without a bib; over a skirt it is cut as a strip of that skirt, read from `c.skirts`), `peak` (a cap's peak) |
 | `gear.ts` | placement: `on(tube, t, theta, off)` → a point with its normal, `frame`; shapes: `slab`, `plate`, `ringOn`, `spike`, `pouch`, `strap`, `wrapping`, `jointPad`; assemblies: `belt` (returns a function that places things on it), `plateBuckle`, `sling` + `slingStrap`, `shoulderGuard`, `bracer`, `armBand`, `spikedCuff`, `kneePad`, `shinGuard`, `thighRig`; `mixSkin`, `hipSkin`; the gaps above |
 | `back.ts` | `onTorso`, `backScale`, `ribbon`, `buckle`, `baldric`, `slung`, `wing`, `torsoSkin` |
 | `hats.ts` | `gapOf`, `lineOf`, `bandFrame`, `brim`, `dome`, `hoop`, `meridian`, `overTop`, `rivets` |
-| `hair.ts` | scalp and hairline (`drawScalp`, `hairline`, `tuck`, `underHat`), locks and strands (`lock`, `strand`, `curtain`, `tail`, `puffs`, `hangLock`) |
+| `hair.ts` | scalp and hairline (`drawScalp`, `hairline`, `tuck`, `underHat`; a `Scalp` with `top` and `bare` leaves the crown bald), locks and strands (`lock`, `strand`, `curtain`, `tail`, `puffs`, `hangLock`) |
 | `glasses.ts` | lens shapes (`ROUND`, `SQUARE`, `WAYFARER`, `AVIATOR`), `fit`, `lens`, `rimPath`, `temple`, `pads`, `wireFrame`, `acetateFrame` |
 | `neck.ts` | `on`, `strip`, `neckBand` |
 | `capes.ts` | `cloak`, `clasp`, `capeSkin`, `backLine`, `calfHem`, `topGap`, `shoulderClear` |
@@ -173,7 +187,7 @@ Every part is built at four wear levels. Read `WEAR.md`; the short version:
 3. A contact sheet (see `DEVELOPMENT.md`): three angles, three bodies, `Idle` / `TPose` / an action clip, three wear levels, with the things it must coexist with. Looked at, not just rendered.
 4. `npx tsx scripts/dev/stray.ts <slot>/<id>` finds nothing far from the body.
 5. Tags, themes, covers and 3–6 channels with sensible defaults are in place; the README table is updated.
-6. A sentence and the walks of life in `src/parts/about.ts` (`npx vitest run -t "says of every part"` fails without the sentence), and a row in `CLASHES` if a sheet shows it cannot be worn with something.
+6. A sentence and the walks of life, in the definition or in `src/parts/about.ts` (`npx vitest run -t "says of every part"` fails without the sentence), a `frame` if it is mostly worn on one, a line in `WEAPONS` if it is one, and a row in `CLASHES` if a sheet shows it cannot be worn with something. A new hair is picked by `randomPerson` like any other part unless `HAIR_ODDS` in `src/random.ts` says who wears it.
 7. For a batch: one or two presets in `src/presets.ts` (or the theme file's `*_PRESETS`) that show it off, filed in `PRESET_GROUPS`.
 
 ## Pitfalls found the hard way
@@ -183,6 +197,7 @@ Every part is built at four wear levels. Read `WEAR.md`; the short version:
 - `brim()` in hats.ts starts at an inner radius of 0.985: a shape function with a fractional power of `r - 1` gives `NaN` there. Clamp.
 - `topLayer(c)` reports the standard layer of the top, not the extra thickness of a layered one (a jacket over a shirt front): gear over such tops needs a little more room.
 - The leg tube ends in a pole at the ankle. A loft that runs to `t = 1` closes to a point; stop at `leg.m('ankle')`.
+- `skirt()` called from a top or a bottom records its shape in `c.skirts` (parts are built in `SLOTS` order, so anything later can read it): a panel that must lie on a skirt is drawn as a `range` of that same shape with a little `extra`, not as a shape of its own, or the skirt's flare comes through it.
 - `skirt()` keeps clear of bare thighs by default; over trousers pass `clear: 0.03`, or wide trousers poke through in `Idle`.
 - Soles never lift the foot: a platform or a heel is drawn downward and outward, and tall heels show the bare foot from below.
 - A garment whose inner layer (a shirt front under a jacket) has its own hem needs `tear: false` on that inner piece, or a hem trim skipped at `c.ragged`; the tear system recovers by rebuilding, but it is cheaper to say so.

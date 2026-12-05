@@ -406,6 +406,8 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   const leg = c.t.legL;
   const d = c.d;
   const [v0, v1] = o.range ?? [0, 1];
+  const slot = c.part?.slot;
+  if (!o.range && (slot === 'top' || slot === 'bottom')) c.skirts.push({ slot, shape: o });
   const lip = o.range && v1 < 1 ? 0 : (o.lip ?? 0.008);
   const rows = Math.max(2, Math.round((o.rows ?? Math.max(6, (o.top - o.hem) * 26)) * c.detail * (v1 - v0)));
   const total = rows + (lip ? 2 : 0);

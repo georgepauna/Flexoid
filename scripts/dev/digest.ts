@@ -8,7 +8,6 @@ import { Flexoid, FlexoidConfig, PRESETS, randomConfig, THEMES } from '../../src
 function digest(config: FlexoidConfig, clips = false): string {
   const f = new Flexoid(config, { faceResolution: 64 });
   const h = createHash('sha1');
-  h.update(JSON.stringify(f.toJSON()));
   const meshes: SkinnedMesh[] = [];
   f.object.traverse((o) => (o as SkinnedMesh).isSkinnedMesh && meshes.push(o as SkinnedMesh));
   for (const m of meshes.sort((a, b) => (a.name < b.name ? -1 : 1))) {

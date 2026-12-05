@@ -3,6 +3,8 @@ import { DEFAULT_FACE, FACE_OPTIONS, FaceOptions } from './body/body';
 import { CONDITION_ABOUT, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, HAIR_TONE_NAMES, HAIR_TONES, Palette, PartSelection, SKIN_TONE_NAMES, SKIN_TONES } from './config';
 import { CLASHES, findClashes } from './parts/clash';
 import { getPart, listParts, MatKind, PartDef, SLOT_ABOUT, SLOT_LABELS, SlotId, SLOTS, Theme, THEME_LABELS, THEMES, Walk, WALK_ABOUT, WALK_LABELS, WALKS } from './parts/types';
+import { AGE_ABOUT, AGES, BUILD_ABOUT, BUILDS, FRAME_ABOUT, FRAMES, Person } from './person';
+import { EVERYDAY_PRESETS } from './parts/everyday';
 import { PRESET_GROUPS } from './presets';
 import './parts/all';
 
@@ -16,6 +18,8 @@ export interface CataloguePart {
   themes: Theme[];
   /** The walks of life it suits; empty: nobody wears it by chance. */
   walks: Walk[];
+  /** The frame that mostly wears it, where one does. */
+  frame?: 'masculine' | 'feminine';
   tags: string[];
   /** The colours that can be set, with their defaults ("@skin", "@hair": follows the character). */
   channels: Record<string, { label: string; color: string; kind: MatKind }>;
@@ -35,6 +39,8 @@ export interface Catalogue {
   how: string[];
   themes: { id: Theme; label: string }[];
   walks: { id: Walk; label: string; about: string }[];
+  /** Who the character is, in three words: each sets where the body sliders (and for age, face lines and hair) start. */
+  person: { key: keyof Person; about: string; default: string; options: { id: string; about: string }[] }[];
   slots: { id: SlotId; label: string; about: string; parts: CataloguePart[] }[];
   body: { key: keyof BodyParams; label: string; group: string; min: number; max: number; default: number; about: string }[];
   face: { key: keyof FaceOptions; options: string[]; default: string; about: string }[];
@@ -44,7 +50,7 @@ export interface Catalogue {
   /** Parts that cannot be worn together: any id of `a` with any id of `b`; `drops` names the slot that gives way. */
   clashes: { a: ClashSide; b: ClashSide; drops: SlotId; why: string }[];
   /** Ready-made characters, as worked examples: `PRESETS[name]` is the config. */
-  presets: { name: string; theme: Theme }[];
+  presets: { name: string; theme: Theme; walk?: Walk; about?: string }[];
 }
 
 const FACE_ABOUT: Record<keyof FaceOptions, string> = {
@@ -52,14 +58,19 @@ const FACE_ABOUT: Record<keyof FaceOptions, string> = {
   brows: 'The shape of the eyebrows.',
   eyes: 'The shape of the eyes.',
   stubble: 'Beard shadow painted on the jaw.',
-  lines: 'How much ink is drawn into the face: none for a young, smooth face, heavy for an old or hard one.',
+  lines: 'How much ink is drawn into the face: none for a child or a smooth young face, light for most adults, heavy for a hard or weathered one, aged for the crow\'s feet and furrows of an elder.',
 };
+const PERSON: { key: keyof Person; about: string; default: string; options: readonly string[]; each: Record<string, string> }[] = [
+  { key: 'age', about: 'How old.', default: 'adult', options: AGES, each: AGE_ABOUT },
+  { key: 'build', about: 'How the body is built. Most people in a town are average, slight or heavy; athletic and heroic are for those who fight or train.', default: 'heroic', options: BUILDS, each: BUILD_ABOUT },
+  { key: 'frame', about: 'The cut of the skeleton.', default: 'masculine', options: FRAMES, each: FRAME_ABOUT },
+];
 
 const tones = (colors: string[], names: string[]) => colors.map((color, i) => ({ name: names[i], color }));
 const toneList = (colors: string[], names: string[]) => colors.map((c, i) => `${names[i]} ${c}`).join(', ');
 const COLOR_ABOUT: Record<keyof Palette, string> = {
   skin: `Skin tone, from ${toneList(SKIN_TONES.slice(0, 8), SKIN_TONE_NAMES)}; for other folk ${toneList(SKIN_TONES.slice(8), SKIN_TONE_NAMES.slice(8))}. People in one place differ: use the whole range, not the middle of it.`,
-  hair: `Hair colour, also used by beards and brows: ${toneList(HAIR_TONES.slice(0, 9), HAIR_TONE_NAMES)}; or ${toneList(HAIR_TONES.slice(9), HAIR_TONE_NAMES.slice(9))}. Vary it from person to person; old people go grey or white.`,
+  hair: `Hair colour, also used by beards and brows: ${toneList(HAIR_TONES.slice(0, 9), HAIR_TONE_NAMES)}; or ${toneList(HAIR_TONES.slice(9), HAIR_TONE_NAMES.slice(9))}. Vary it from person to person; an elder left at the default is grey.`,
   eyes: 'Iris colour.',
   brows: 'Eyebrow colour; leave out to follow the hair.',
   mouth: 'Lip colour.',
@@ -71,6 +82,7 @@ const describePart = (p: PartDef): CataloguePart => ({
   about: p.about ?? p.label + '.',
   themes: p.themes ? [...p.themes] : [...THEMES],
   walks: p.walks ? [...p.walks] : [...WALKS],
+  ...(p.frame ? { frame: p.frame } : {}),
   tags: [...(p.tags ?? [])],
   channels: Object.fromEntries(Object.entries(p.channels).map(([k, c]) => [k, { label: c.label, color: c.color, kind: c.kind ?? 'cloth' }])),
 });
@@ -91,15 +103,17 @@ export function describeCatalogue(theme?: Theme | null): Catalogue {
   return {
     theme: theme ?? null,
     how: [
-      'A character is a FlexoidConfig: { body, colors, face, parts, condition }. Every section and every key in it is optional.',
+      'A character is a FlexoidConfig: { age, build, frame, body, colors, face, parts, condition }. Every section and every key in it is optional.',
+      'age, build and frame say who it is in three words, and set the body, the lines of the face and (for an elder) grey hair to match. Left out, the body is the adult comic-book hero: for ordinary people say build "average", "slight" or "heavy".',
       'parts maps a slot to a part id, or to { id, colors: { channel: "#rrggbb" } } to recolour it. null or "none" leaves the slot empty. Ids are unique within a slot only.',
-      'body holds sliders; one left out keeps its default. The default body is tall, broad and heroic: ordinary people want narrower shoulders, thinner arms and smaller hands.',
+      'body holds sliders, for what the three words do not say: one left out keeps the value they give it.',
       'Colours are six-digit hex strings. A channel left out, or given as "", keeps the default listed here.',
       'condition is how used the whole outfit is.',
       'validateConfig(config, theme) repairs a config and lists what it changed; configSchema(theme) is a JSON Schema for answers.',
     ],
     themes: THEMES.map((id) => ({ id, label: THEME_LABELS[id] })),
     walks: WALKS.map((id) => ({ id, label: WALK_LABELS[id], about: WALK_ABOUT[id] })),
+    person: PERSON.map((w) => ({ key: w.key, about: w.about, default: w.default, options: w.options.map((id) => ({ id, about: w.each[id] })) })),
     slots: SLOTS.map((id) => ({ id, label: SLOT_LABELS[id], about: SLOT_ABOUT[id], parts: listParts(id, theme).map(describePart) })),
     body: BODY_PARAMS.map((p) => ({ key: p.key, label: p.label, group: p.group, min: p.min, max: p.max, default: p.def, about: p.about })),
     face: (Object.keys(FACE_OPTIONS) as (keyof FaceOptions)[]).map((key) => ({ key, options: [...FACE_OPTIONS[key]], default: DEFAULT_FACE[key], about: FACE_ABOUT[key] })),
@@ -112,7 +126,12 @@ export function describeCatalogue(theme?: Theme | null): Catalogue {
     ],
     conditions: CONDITIONS.map((id) => ({ id, about: CONDITION_ABOUT[id] })),
     clashes: CLASHES.map((c) => ({ a: clashSide(c.a, theme), b: clashSide(c.b, theme), drops: c[c.drop][0], why: c.why })).filter((c) => c.a.ids.length && c.b.ids.length),
-    presets: PRESET_GROUPS.filter((g) => !theme || g.theme === theme).flatMap((g) => g.names.map((name) => ({ name, theme: g.theme }))),
+    presets: PRESET_GROUPS.filter((g) => !theme || g.theme === theme).flatMap((g) =>
+      g.names.map((name) => {
+        const e = EVERYDAY_PRESETS[name];
+        return e ? { name, theme: g.theme, walk: e.walk, about: e.about } : { name, theme: g.theme };
+      }),
+    ),
   };
 }
 
@@ -126,7 +145,9 @@ export function catalogueText(theme?: Theme | null): string {
   const out: string[] = [];
   out.push(`# Flexoid wardrobe${theme ? ': ' + THEME_LABELS[theme] : ''}`, '', ...cat.how, '');
   out.push('## Walks of life', 'In [brackets] after a part: who would wear it. No brackets: anyone.', ...cat.walks.map((w) => `- ${w.id}: ${w.about}`), '');
-  out.push('## Parts', 'One per slot. In {braces}: the colours that can be set.');
+  out.push('## Who');
+  for (const w of cat.person) out.push(`${w.key} (default ${w.default}): ${w.about}`, ...w.options.map((o) => `- ${o.id}: ${o.about}`));
+  out.push('', '## Parts', 'One per slot. In {braces}: the colours that can be set.');
   for (const slot of cat.slots) {
     if (!slot.parts.length) continue;
     out.push('', `### ${slot.id} (${slot.label}): ${slot.about}`);
@@ -135,7 +156,7 @@ export function catalogueText(theme?: Theme | null): string {
       out.push(`- ${p.id}: ${p.about}${who} {${Object.keys(p.channels).join(', ')}}`);
     }
   }
-  out.push('', '## Body sliders', 'key: lowest to highest (default). What it does.', ...cat.body.map((b) => `- ${b.key}: ${b.min} to ${b.max} (${b.default}). ${b.about}`));
+  out.push('', '## Body sliders', 'key: lowest to highest (default without age, build or frame). What it does.', ...cat.body.map((b) => `- ${b.key}: ${b.min} to ${b.max} (${b.default}). ${b.about}`));
   out.push('', '## Face', ...cat.face.map((f) => `- ${f.key}: ${f.options.join(', ')} (default ${f.default}). ${f.about}`));
   out.push('', '## Colours of the person', ...cat.colors.map((c) => `- ${c.key} (default ${c.default}): ${c.about}`));
   out.push('', '## Condition', ...cat.conditions.map((c) => `- ${c.id}: ${c.about}`));
@@ -154,7 +175,10 @@ export interface SchemaOptions {
    * of each piece, the default) or 'all' (every channel any part of the slot has: complete, and long).
    */
   colors?: 'none' | 'main' | 'all';
-  /** The body sliders an answer sets; the rest keep their defaults. Default: all of them. */
+  /**
+   * The body sliders an answer sets on top of age, build and frame, which are always asked for. Default: none.
+   * An answer may give -1 for "the usual value for such a person".
+   */
   sliders?: (keyof BodyParams)[];
 }
 
@@ -168,17 +192,19 @@ const obj = (properties: Record<string, Schema>, description?: string): Schema =
   additionalProperties: false,
 });
 const hex = (what: string): Schema => ({ type: 'string', description: `${what} "#rrggbb", or "" for the default.` });
+const choice = (options: readonly string[], description: string): Schema => ({ type: 'string', enum: [...options], description });
 
 /**
  * A JSON Schema for a FlexoidConfig limited to one theme's parts (or to the whole catalogue), made to be
  * used as a strict response format: it has no optional keys, no unions and no numeric bounds, which is what
- * such formats cap or refuse. Every key is therefore required; "none" is the part id for an empty slot and
- * "" the colour for "keep the default". Slider ranges are in the descriptions.
+ * such formats cap or refuse. Every key is therefore required; "none" is the part id for an empty slot, ""
+ * the colour for "keep the default" and -1 the slider for "the usual value". Slider ranges are in the
+ * descriptions. The body comes from age, build and frame; name the sliders an answer should set as well.
  * Pass whatever comes back through `validateConfig`, which clamps, clears the "none" and "" and reports.
  */
 export function configSchema(theme?: Theme | null, opts: SchemaOptions = {}): Schema {
   const colors = opts.colors ?? 'main';
-  const sliders = BODY_PARAMS.filter((p) => !opts.sliders || opts.sliders.includes(p.key));
+  const sliders = BODY_PARAMS.filter((p) => opts.sliders?.includes(p.key));
   const slot = (id: SlotId): Schema => {
     const parts = listParts(id, theme);
     // everyone wears something on the legs: the one slot that cannot be empty
@@ -191,12 +217,13 @@ export function configSchema(theme?: Theme | null, opts: SchemaOptions = {}): Sc
   };
   return obj(
     {
-      body: obj(Object.fromEntries(sliders.map((p) => [p.key, { type: 'number', description: `${p.about} ${p.min} to ${p.max}, default ${p.def}.` }])), 'Body sliders.'),
+      ...Object.fromEntries(PERSON.map((w) => [w.key, choice(w.options, `${w.about} ${w.options.map((id) => `${id}: ${w.each[id]}`).join(' ')}`)])),
+      ...(sliders.length ? { body: obj(Object.fromEntries(sliders.map((p) => [p.key, { type: 'number', description: `${p.about} ${p.min} to ${p.max}, or -1 for the usual value of the age, build and frame.` }])), 'Body sliders, on top of age, build and frame.') } : {}),
       colors: obj(Object.fromEntries((['skin', 'hair', 'eyes', 'mouth'] as const).map((k) => [k, hex(COLOR_ABOUT[k])])), 'The colours of the person.'),
-      face: obj(Object.fromEntries((Object.keys(FACE_OPTIONS) as (keyof FaceOptions)[]).map((k) => [k, { type: 'string', enum: [...FACE_OPTIONS[k]], description: `${FACE_ABOUT[k]} Default ${DEFAULT_FACE[k]}.` }]))),
+      face: obj(Object.fromEntries((Object.keys(FACE_OPTIONS) as (keyof FaceOptions)[]).map((k) => [k, choice(FACE_OPTIONS[k], `${FACE_ABOUT[k]} Default ${DEFAULT_FACE[k]}.`)]))),
       // a slot the theme has nothing for is left out
       parts: obj(Object.fromEntries(SLOTS.filter((s) => listParts(s, theme).length).map((s) => [s, slot(s)])), 'What is worn, one part per slot; "none" leaves a slot empty.'),
-      condition: { type: 'string', enum: [...CONDITIONS], description: 'How used the whole outfit is. ' + CONDITIONS.map((c) => `${c}: ${CONDITION_ABOUT[c]}`).join(' ') },
+      condition: choice(CONDITIONS, 'How used the whole outfit is. ' + CONDITIONS.map((c) => `${c}: ${CONDITION_ABOUT[c]}`).join(' ')),
     },
     `A Flexoid character${theme ? ` for a ${THEME_LABELS[theme].toLowerCase()} world` : ''}.`,
   );
@@ -228,7 +255,7 @@ function hexOf(v: unknown): string | null {
 
 /**
  * Make any object into a config that builds what it says. Returns the corrected config and a list of what
- * was changed: unknown keys, slots and part ids (an id that only differs in spelling, or that is the part's
+ * was changed: an age, build or frame that is none of the choices, unknown keys, slots and part ids (an id that only differs in spelling, or that is the part's
  * label, is repaired), parts from outside the theme, sliders out of range, colours that are not colours,
  * and parts that cannot be worn together. A config that needs no change comes back equal, with no changes.
  */
@@ -240,7 +267,17 @@ export function validateConfig(input: unknown, theme?: Theme | null): { config: 
     note('', 'not a config object', input, {});
     return { config: { parts: { bottom: 'briefs' } }, changes };
   }
-  for (const k of Object.keys(input)) if (!['body', 'colors', 'face', 'parts', 'condition', 'detail'].includes(k)) note(k, 'unknown key', input[k]);
+  for (const k of Object.keys(input)) if (!['age', 'build', 'frame', 'body', 'colors', 'face', 'parts', 'condition', 'detail'].includes(k)) note(k, 'unknown key', input[k]);
+  for (const w of PERSON) {
+    const v = input[w.key];
+    if (unset(v)) continue;
+    const id = typeof v === 'string' ? w.options.find((o) => o === plain(v)) : undefined;
+    if (!id) note(w.key, `not one of ${w.options.join(', ')}`, v);
+    else {
+      if (id !== v) note(w.key, 'spelling repaired', v, id);
+      (config as Record<string, unknown>)[w.key] = id;
+    }
+  }
   /** Go through one section; null and undefined mean "the default" and pass silently. */
   const section = (name: string, each: (k: string, v: unknown, path: string) => void): void => {
     const v = input[name];
@@ -254,6 +291,8 @@ export function validateConfig(input: unknown, theme?: Theme | null): { config: 
     const spec = BODY_PARAMS.find((p) => p.key === k);
     if (!spec) return void note(path, 'unknown slider', v);
     if (typeof v !== 'number' || !isFinite(v)) return void note(path, 'not a number', v);
+    // -1: the usual value for the age, build and frame
+    if (v === -1) return;
     const c = Math.min(spec.max, Math.max(spec.min, v));
     if (c !== v) note(path, `out of range ${spec.min} to ${spec.max}`, v, c);
     body[spec.key] = c;

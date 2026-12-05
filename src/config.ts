@@ -1,6 +1,7 @@
 import { BodyParams } from './core/params';
 import { FaceOptions } from './body/body';
 import { SlotId } from './parts/types';
+import type { Age, BodyFrame, Build } from './person';
 
 /** How used a piece is: fresh from the shop, lived in, frayed and stained, or falling apart. */
 export const CONDITIONS = ['pristine', 'worn', 'ragged', 'torn'] as const;
@@ -31,6 +32,14 @@ export interface Palette {
 
 /** A complete, JSON-serialisable character description. */
 export interface FlexoidConfig {
+  /**
+   * Who this is: `age` ('child', 'adult', 'elder'), `build` ('slight', 'average', 'athletic', 'heavy', 'heroic')
+   * and `frame` ('masculine', 'feminine') set what the sliders, the face lines and the hair colour start from.
+   * Anything in `body`, `face` and `colors` still wins. Default: an adult of heroic build.
+   */
+  age?: Age;
+  build?: Build;
+  frame?: BodyFrame;
   body?: Partial<BodyParams>;
   colors?: Partial<Palette>;
   face?: Partial<FaceOptions>;

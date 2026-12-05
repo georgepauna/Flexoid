@@ -3,7 +3,7 @@
 A character is a function of a small JSON config. Nothing is loaded: the skeleton, the body, every garment, the textures and the animations are computed, and recomputed when the config changes.
 
 ```
-FlexoidConfig ──► body sliders ──► Rig (joints, tubes, scale K)
+FlexoidConfig ──► age, build, frame ──► body sliders ──► Rig (joints, tubes, scale K)
                                      │
         parts worn (one per slot) ───┤  each part draws into colour channels:  Ctx + MeshBuilder
                                      │       wear: tears cut the cloth, threads hang from the hems
@@ -27,7 +27,8 @@ FlexoidConfig ──► body sliders ──► Rig (joints, tubes, scale K)
 
 | Path | What it is |
 |---|---|
-| `src/core/params.ts` | the body sliders (`BODY_PARAMS`), their ranges and defaults |
+| `src/core/params.ts` | the body sliders (`BODY_PARAMS`), their ranges and defaults; `resolveBody(sliders, base)` |
+| `src/person.ts` | `age`, `build` and `frame`: the slider values (`personBody`), face lines and hair colour such a person starts from. A config's own `body`, `face` and `colors` are laid over them; with none of the three the base is `DEFAULT_BODY` |
 | `src/core/bones.ts` | the skeleton: 56 bones (humanoid naming, three per finger, four cape bones), skin-weight helpers (`skin`, `skinMix`, `skinRamp`, `skinMirror`, `mirrorBone`) |
 | `src/core/tube.ts` | `Tube`: a stack of super-elliptic rings along an axis; surface lookup and weights |
 | `src/core/rig.ts` | `buildRig(params)`: dimensions (`Dims`), joint positions, the eleven tubes with their named landmarks, finger layout |
@@ -41,15 +42,15 @@ FlexoidConfig ──► body sliders ──► Rig (joints, tubes, scale K)
 | `src/body/shoulder.ts` | the chest-to-arm blend and the shoulder weights that clothes share with the skin |
 | `src/parts/types.ts` | `PartDef`, `Ctx` (the build context), slots, themes, the registry |
 | `src/parts/util.ts`, `gear.ts` | shared garment and strapped-gear helpers (see `PARTS.md`) |
-| `src/parts/*.ts` | the catalogue: one file per slot family, plus `historic.ts`, `modern.ts`, `scifi.ts`; `themes.ts` files the core parts under worlds; `all.ts` imports everything |
-| `src/parts/about.ts`, `clash.ts` | what each part is and who wears it, in words; which parts cannot be worn together |
+| `src/parts/*.ts` | the catalogue: one file per slot family, plus `historic.ts`, `modern.ts`, `scifi.ts` and `everyday.ts` (working dress and the everyday presets); `themes.ts` files the core parts under worlds, and everyday things under every world they turn up in; `all.ts` imports everything |
+| `src/parts/about.ts`, `clash.ts` | what each part is and who wears it, in words (and the `frame` and `weapon` tables); which parts cannot be worn together |
 | `src/parts/tear.ts` | wear and tear (see `WEAR.md`) |
 | `src/materials.ts` | one `MeshStandardMaterial` per channel: look per `MatKind`, `weathered` colours |
 | `src/textures.ts` | the small tiling inked texture per material kind, at four wear levels |
 | `src/ink.ts` | `InkRenderer`: the outline pass |
 | `src/anim/*` | pose language, IK solver, clips, baking, cape solver (see `ANIMATION.md`) |
 | `src/Flexoid.ts` | the class users hold: config in, meshes and mixer out |
-| `src/config.ts`, `presets.ts`, `random.ts` | config types and palettes; the 42 presets and their grouping; `randomConfig`, `recolor` |
+| `src/config.ts`, `presets.ts`, `random.ts` | config types and palettes; the 59 presets and their grouping; `randomConfig` (any body in anything), `randomPerson` (the ordinary people of a walk of life: the tables of odds at the top of it are where a crowd is tuned), `recolor` |
 | `src/catalogue.ts` | the catalogue as data for tools and language models: `describeCatalogue`, `catalogueText`, `configSchema`, `validateConfig` |
 | `src/export.ts`, `src/node.ts` | GLB/glTF export; shims that make it work in Node |
 | `demo/` | the Workshop (`main.ts`) and the contact-sheet page (`sheet.ts`) |
@@ -86,8 +87,8 @@ The body is drawn from these tubes, and **clothes are drawn as shells offset fro
 
 ## Building a character (`Flexoid.rebuild`)
 
-1. `buildRig(body)`; bones are placed and the inverse bind matrices set.
-2. A `Ctx` is made for the rig; `c.worn` lists the part of every slot, so parts can see each other.
+1. `buildRig(body)`; bones are placed and the inverse bind matrices set. `body` is every slider, already resolved: the constructor and `setPerson` lay the config's sliders over `personBody(person)`, so nothing below this line knows about ages or builds.
+2. A `Ctx` is made for the rig; `c.worn` lists the part of every slot, so parts can see each other. One `Ctx` serves the whole build, and parts are built in `SLOTS` order: what an earlier part leaves on it (`c.skirts`, the shapes of the skirts drawn so far) a later one can read.
 3. Hat, full-head mask and raised hood decide what happens to hair and ears (`hideHair`, `hatLine`, `hideEars`, `hoodUp`).
 4. For each worn part, in slot order: a fresh `MeshBuilder`; `c.begin(def, level)`; `def.build(c)`. If the tear system reports the build cut something it should not have (`tears.conflict`, `tears.layered`), the part is built a second time with the hem rules corrected. Then `tears.fray` hangs threads from torn hems, `tears.clip` removes whatever was sewn onto cloth that is now gone, and the part's `covers` (minus what the tears expose) are collected.
 5. `commit`: one geometry per channel, scaled by `K`, painted shading baked to vertex colours, grime added for worn parts, one `SkinnedMesh` named `<slot>_<channel>` with one material.

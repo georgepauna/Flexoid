@@ -114,13 +114,15 @@ export function strap(c: Ctx, channel: string, tube: Tube, t0: number, t1: numbe
 // ---- what is worn underneath ------------------------------------------------------
 
 /** How far out a belt has to sit to lie on whatever covers the hips. */
-export function waistGap(c: Ctx): Gap {
+export function waistGap(c: Ctx, apron = true): Gap {
   const b = c.worn.bottom;
-  const under = !b ? LAYER.under : c.has('bottom', 'armor') ? LAYER.armor + 0.006 : c.has('bottom', 'bulky') ? LAYER.bottom + 0.009 : LAYER.bottom + 0.004;
+  // a belt goes on over an apron; the apron itself asks without
+  const more = apron && c.has('harness', 'apron') ? 0.0075 : 0;
+  const under = (!b ? LAYER.under : c.has('bottom', 'armor') ? LAYER.armor + 0.006 : c.has('bottom', 'bulky') ? LAYER.bottom + 0.009 : LAYER.bottom + 0.004) + more;
   const top = c.worn.top;
   if (!top || c.has('top', 'cropped')) return () => under;
   const ease = topEase(c);
-  const over = topLayer(c) + (c.has('top', 'skirted') ? 0.014 : 0.003);
+  const over = topLayer(c) + (c.has('top', 'skirted') ? 0.014 : 0.003) + more;
   return (th, t) => Math.max(under, over + ease(th, t));
 }
 

@@ -82,6 +82,17 @@ python3 scripts/dev/sheet-spec.py /tmp/tops.json top jacket,coat,hoodie --conds 
 npx tsx scripts/dev/random-sheet.ts /tmp/random.json 11,23,37,58
 ```
 
+`scripts/dev/people-spec.ts` does the same for ordinary people: the everyday presets front and back, or a row of random people per walk of life (keep a sheet to about 32 cells; a very wide one times out loading). `scripts/dev/walks.ts` lists what each walk of life can wear in each world, slot by slot: an empty line there is a gap in the wardrobe.
+
+```bash
+npx tsx scripts/dev/people-spec.ts /tmp/everyday.json presets scifi
+npx tsx scripts/dev/people-spec.ts /tmp/crowd.json historic labourer,townsfolk,learned,gentry 8
+AGE=child npx tsx scripts/dev/people-spec.ts /tmp/kids.json modern townsfolk 8
+npx tsx scripts/dev/walks.ts wasteland townsfolk
+```
+
+`scripts/dev/digest.ts` prints a hash of the geometry of every preset, of a set of random characters and of every clip. Run it before and after a change to shared code (`npx tsx scripts/dev/digest.ts > before.txt`): presets and clips that should not have changed must hash the same. Random characters change whenever a part is added or filed under another world.
+
 ### The Workshop itself
 
 `scripts/dev/workshop-shot.cjs` screenshots the customizer (UI and all), optionally after running some JavaScript in the page. The page exposes the live character as `window.flexoid`.
@@ -108,6 +119,7 @@ node scripts/dev/workshop-shot.cjs /tmp/workshop.png 1380 900 dark
 | `catalogue` | every slot has parts; **`every <slot> builds a valid mesh on every body`** (all parts of the slot on four bodies – default, every slider at its minimum, every slider at its maximum, and a big-headed short one: finite positions and normals, no degenerate triangles, valid weights); low and high detail |
 | `condition` | pristine → torn fades colour, opens cloth and shows skin; per-piece condition; armour and skirts keep what they must; **`every <slot> builds worn out`** |
 | `configuration` | presets round-trip through JSON (one test per world); every preset is filed under one world; themed random characters only use their theme; presets only name parts that exist; random characters are repeatable |
+| `people` | no age, build or frame is the hero it always was; the three words move the slider defaults and explicit values win; every age × build × frame builds dressed; an elder is grey, lined and bent in every clip but the T-pose; the everyday presets are dressed from their own world; `randomConfig` with a walk of life is repeatable, theme-pure, suited to the walk, clash-free and unarmed where it should be, and a crowd of them covers every skin tone, age and everyday build |
 | `catalogue as data` | every part has its sentence and valid walks of life; `describeCatalogue` is plain JSON limited to its theme; `configSchema` has nothing a strict response format refuses; an answer that fits the schema builds once validated; `validateConfig` repairs, reports and is idempotent; clashes; presets pass untouched |
 | `animation` | every clip bakes with finite, loopable keys on every body; clips are filed in groups; `speed`/`heading`/`turn`/`ends` are sane; key thinning stays within tolerance; hands reach their targets; feet stay on the floor |
 | `export` | a GLB has one skeleton, skinned meshes and the animations asked for |
@@ -122,7 +134,7 @@ npx vitest run -t "every top"
 npx vitest run -t "builds worn out"
 ```
 
-The whole suite takes **9–10 minutes** on a small machine. Run it in the background and read the log, rather than waiting on it in a terminal with a short timeout:
+The whole suite takes **about 12 minutes** on a small machine. Run it in the background and read the log, rather than waiting on it in a terminal with a short timeout:
 
 ```bash
 npx vitest run > /tmp/vitest.log 2>&1 &

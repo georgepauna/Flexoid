@@ -27,6 +27,7 @@ const ABOUT: Partial<Record<SlotId, Record<string, [Walk[] | null, string]>>> = 
     pigtails: [null, 'Two tails tied at the sides of the head; children and the young.'],
     bob: [null, 'Straight hair cut level at the jaw.'],
     long: [null, 'Loose hair falling past the shoulders.'],
+    balding: [null, 'A bald crown with short hair left round the sides and back; middle-aged and old men.'],
   },
   beard: {
     moustache: [null, 'A full moustache over a clean chin.'],
@@ -122,10 +123,10 @@ const ABOUT: Partial<Record<SlotId, Record<string, [Walk[] | null, string]>>> = 
     skirt: [[T, P], 'A short pleated skirt with a buckled waistband; schoolgirls, athletes, the young.'],
     longskirt: [[T, L, N, S], 'A full skirt to the ankle; townswomen and farm women.'],
     plate: [[G], 'Plate leg armour over cloth; knights.'],
-    breeches: [[T, N, L, G, V], 'Trousers to the knee with stockings below; townsmen, servants, sailors, gentlemen.'],
-    hose: [[P, N, T, G], 'Tight leggings with each leg a different colour; jesters, pages, heralds, mercenaries.'],
+    breeches: [[T, N, L, G, V, S], 'Trousers to the knee with stockings below; townsmen, servants, sailors, gentlemen.'],
+    hose: [[P, N, G], 'Tight leggings with each leg a different colour; jesters, pages, heralds, mercenaries.'],
     kilt: [[G, V, L, R], 'A heavy pleated wool kilt with a belt and a pouch; highland warriors and herders.'],
-    loincloth: [[R, L, P], 'Cloth panels front and back hung from a cord, trimmed with fur; tribesmen, gladiators, castaways.'],
+    loincloth: [[R, P], 'Cloth panels front and back hung from a cord, trimmed with fur; tribesmen, gladiators, castaways.'],
     slacks: [[T, N, S], 'Pressed suit trousers with a belt; office workers, officials.'],
     joggers: [[T, P, L], 'Soft track pants with side stripes and a drawstring; athletes, anyone at home.'],
     overalls: [[L], 'Denim bib overalls with patch pockets; farmers, mechanics, painters.'],
@@ -143,7 +144,7 @@ const ABOUT: Partial<Record<SlotId, Record<string, [Walk[] | null, string]>>> = 
     sandals: [[T, L, S, V], 'Strapped leather sandals; hot countries, monks, the poor.'],
     plate: [[G], 'Steel greaves and foot plates; knights.'],
     fur: [[V, L, G], 'Suede boots lined and trimmed with fur; northerners, hunters, winter.'],
-    elf: [[P, T], 'Soft felt shoes with long curled toes and a bell; jesters, fairy folk, festival costume.'],
+    elf: [[P], 'Soft felt shoes with long curled toes and a bell; jesters, fairy folk, festival costume.'],
     buckled: [[T, N, S, L], 'Low leather shoes with a big buckle; townsfolk, servants, clergy.'],
     wrapped: [[L, V, R], 'Cloth strips wound round the foot and ankle over a leather sole; the poor, pilgrims, monks.'],
     oxfords: [[T, N, S], 'Polished lace-up leather shoes; the office, formal wear.'],
@@ -320,5 +321,34 @@ for (const [slot, ids] of Object.entries(ABOUT) as [SlotId, Record<string, [Walk
     if (!def) continue;
     def.about ??= about;
     if (walks && !def.walks) def.walks = walks;
+  }
+}
+
+/** Parts that are a weapon or carry one get the `weapon` tag, so a crowd can be picked unarmed. */
+const WEAPONS: Partial<Record<SlotId, string[]>> = {
+  back: ['quiver', 'sword', 'shield', 'bow', 'axe', 'rifle', 'carbine'],
+  hip: ['scabbard', 'dagger', 'holster', 'blaster', 'grenades'],
+  shoulders: ['launcher'],
+  belt: ['gunbelt'],
+  harness: ['bandolier'],
+};
+for (const [slot, ids] of Object.entries(WEAPONS) as [SlotId, string[]][]) {
+  for (const id of ids) {
+    const def = getPart(slot, id);
+    if (def && !def.tags?.includes('weapon')) def.tags = [...(def.tags ?? []), 'weapon'];
+  }
+}
+
+/** What is mostly worn on one frame; a part's own `frame` wins. */
+const FRAME: Record<'masculine' | 'feminine', Partial<Record<SlotId, string[]>>> = {
+  feminine: { top: ['dress', 'crop'], bottom: ['skirt', 'longskirt'], boots: ['heels'], neck: ['choker'], mask: ['veil'] },
+  masculine: { bottom: ['kilt', 'loincloth'], neck: ['tie', 'bowtie'] },
+};
+for (const [frame, slots] of Object.entries(FRAME) as ['masculine' | 'feminine', Partial<Record<SlotId, string[]>>][]) {
+  for (const [slot, ids] of Object.entries(slots) as [SlotId, string[]][]) {
+    for (const id of ids) {
+      const def = getPart(slot, id);
+      if (def) def.frame ??= frame;
+    }
   }
 }

@@ -7,7 +7,7 @@ const W: Theme = 'wasteland';
 
 /** Where the core catalogue belongs. Hair, beards, underwear and mends go anywhere and are left out. */
 const CORE: Partial<Record<SlotId, Record<string, Theme[]>>> = {
-  hat: { cap: [M, W], beanie: [M, W], beret: [M], tophat: [H, M], cowboy: [H, M, W], wizard: [H], straw: [H, M], crown: [H], knight: [H], viking: [H], headband: [M, W], party: [M], catears: [M], goggles: [W, S] },
+  hat: { cap: [M, W], beanie: [M, W], beret: [M], tophat: [H, M], cowboy: [H, M, W], wizard: [H], straw: [H, M, W], crown: [H], knight: [H], viking: [H], headband: [M, W], party: [M], catears: [M], goggles: [W, S] },
   glasses: { round: [H, M], square: [M], aviator: [M, W], shades: [M, S], visor: [M, S], monocle: [H], goggles: [W, S], eyepatch: [H, W] },
   top: { tee: [M, W], longsleeve: [M, W, S], tank: [M, W], crop: [M], hoodie: [M], jacket: [M, W], vest: [H, M, W], coat: [H, M, W], plate: [H], robe: [H], tunic: [H], dress: [H, M] },
   bottom: { shorts: [M, W], jeans: [M, W], cargo: [M, W, S], skirt: [M], longskirt: [H, M], plate: [H] },
@@ -28,3 +28,29 @@ for (const [slot, ids] of Object.entries(CORE) as [SlotId, Record<string, Theme[
     if (def && !def.themes) def.themes = themes;
   }
 }
+
+/** Everyday things that turn up in more worlds than the batch they were made with: these are added to what a part already has. */
+const ALSO: Partial<Record<SlotId, Record<string, Theme[]>>> = {
+  hat: { bandana: [H, W], hardhat: [S, W], bucket: [W], ushanka: [W], beanie: [S] },
+  glasses: { safety: [S, W] },
+  top: { tee: [S], tank: [S], shirt: [S], labcoat: [S], flannel: [W], hoodie: [W], parka: [W] },
+  bottom: { slacks: [S], overalls: [W] },
+  boots: { workboots: [S, W], wellies: [W], sneakers: [S] },
+  gloves: { work: [S, W], latex: [S] },
+  neck: { lanyard: [S] },
+  back: { backpack: [S], duffel: [S, W], messenger: [S, W] },
+  belt: { toolbelt: [S, W] },
+  harness: { suspenders: [W] },
+  arms: { watch: [S, W] },
+  legs: { kneepads: [S] },
+  mask: { surgical: [S], respirator: [S, W], gasmask: [W] },
+  hip: { tools: [S, W], flashlight: [S, W], radio: [S, W], canteen: [W], keys: [S, W], fannypack: [W], pouches: [W], lantern: [W] },
+};
+
+for (const [slot, ids] of Object.entries(ALSO) as [SlotId, Record<string, Theme[]>][]) {
+  for (const [id, more] of Object.entries(ids)) {
+    const def = getPart(slot, id);
+    if (def?.themes) def.themes = [...def.themes, ...more.filter((t) => !def.themes!.includes(t))];
+  }
+}
+

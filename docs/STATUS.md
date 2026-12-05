@@ -4,17 +4,18 @@ A map of what exists, what is known to be weak, and what has not been built. Wri
 
 ## What exists
 
-- **Body**: 21 sliders (build, proportions, face shape), continuous skin from torso to limbs, jointed fingers and toes, surface anatomy on bare skin, a sculpted head with a painted face (mouth, brows, eyes, stubble, lines) and painted eyes.
-- **Parts**: 259 in 19 slots – hair 11, facial hair 5, hats 32, glasses 12, masks 12, tops 29, bottoms 18, boots 19, gloves 13, capes 6, neckwear 15, shoulders 8, back 20, belts 9, hip 17, harnesses 8, arm gear 12, leg gear 9, mends 4. Four worlds (`historic`, `modern`, `scifi`, `wasteland`); parts without a theme go anywhere.
+- **Body**: 22 sliders (build, proportions, posture, face shape), continuous skin from torso to limbs, jointed fingers and toes, surface anatomy on bare skin, a sculpted head with a painted face (mouth, brows, eyes, stubble, lines) and painted eyes.
+- **People**: `age` (child, adult, elder), `build` (slight, average, athletic, heavy, heroic) and `frame` (masculine, feminine) on a config set where the sliders, the face lines and an elder's hair colour start (`src/person.ts`); explicit values win, and a config without them builds what it always did. An elder's bent back is the `stoop` slider: posture, applied by the solver to every clip but the T-pose.
+- **Parts**: 271 in 19 slots – hair 12, facial hair 5, hats 34, glasses 12, masks 12, tops 32, bottoms 20, boots 19, gloves 13, capes 6, neckwear 15, shoulders 8, back 20, belts 9, hip 17, harnesses 12, arm gear 12, leg gear 9, mends 4. Four worlds (`historic`, `modern`, `scifi`, `wasteland`); parts without a theme go anywhere, and everyday things are filed under every world they turn up in (`ALSO` in `themes.ts`).
 - **Wear**: four levels on every part; tearing on tops, bottoms and capes.
 - **Colour**: every channel recolourable; `recolor(config, seed)` gives a coherent colourway; skin, hair, eye and mouth palette.
-- **Presets**: 42, filed under four worlds (`PRESET_GROUPS`). `randomConfig(seed, { theme })`.
-- **The catalogue as data**: every part says what it is and who would wear it (`about`, `walks`); `describeCatalogue(theme)` and `catalogueText(theme)` hand the whole catalogue to a tool or a language model, `configSchema(theme)` is a strict-format JSON Schema for its answer, and `validateConfig(config, theme)` repairs a config and lists what it changed, including parts that cannot be worn together (`CLASHES`).
+- **Presets**: 59, filed under four worlds (`PRESET_GROUPS`); 17 of them are ordinary people (`EVERYDAY_PRESETS`: a miller, a medic, a shopkeeper, a child, a pensioner …) with their walk of life and a line each. `randomConfig(seed, { theme })` dresses any body in anything; with a `walk` (or an age, build or frame) it draws one of the ordinary people of that world (`randomPerson`).
+- **The catalogue as data**: every part says what it is and who would wear it (`about`, `walks`, `frame`); `describeCatalogue(theme)` and `catalogueText(theme)` hand the whole catalogue to a tool or a language model, `configSchema(theme)` is a strict-format JSON Schema for its answer, and `validateConfig(config, theme)` repairs a config and lists what it changed, including parts that cannot be worn together (`CLASHES`).
 - **Animation**: 117 baked clips in nine groups (plus the T-pose), cape motion baked in.
 - **Look**: inked textures per material at four wear levels, painted shading and contact shadows in vertex colours, `InkRenderer` outlines.
 - **Export**: GLB/glTF with skeleton, skins, materials, textures and chosen clips; works in Node.
 - **Workshop**: the customizer in `demo/`.
-- **Tests**: 73, all passing at the last full run.
+- **Tests**: 86, all passing at the last full run.
 
 ## Known weak spots
 
@@ -44,7 +45,9 @@ None of these break a build; they are things a close look will find.
 - **Historic**: the amulet cord sinks on very muscular chests; vambrace inner straps show over thick sleeves; mantle caps read as separate pads; the axe head is plain from behind; the kilt drops its pouch under skirted tops; stockings stop at the ankle on bare feet; the sash over the peasant shirt shows its cord end.
 - **Present day**: the watch hides under thick cuffs; the lab coat's inner front panel is flat grey from the side; the Survivor preset is about 120k triangles.
 - **Coverage**: no present-day or sci-fi capes; no historic gloves beyond the core set; four mends in the `wear` slot serve every world.
-- **Worlds**: a theme only holds what was filed under it. Everyday things a historic smith, a sci-fi medic or a wasteland cook would want (work gloves, keys, a lanyard, latex gloves) are present-day parts only, and twelve of the presets borrow a part or two from another world than the one they are filed under.
+- **Worlds**: a theme only holds what was filed under it, and twelve of the older presets borrow a part or two from another world than the one they are filed under (the everyday presets do not). Some walks of life are thin in some worlds: sci-fi gentry have one top of their own (the shirt), wasteland townsfolk no boots or gloves, historic labourers no gloves but the core ones; `npx tsx scripts/dev/walks.ts all` shows the gaps, and `randomPerson` borrows clothes from other walks where it must.
+- **Everyday**: an apron's panel shows between the legs from behind in a long stride; the flat cap reads as a round cap from the front; the jumpsuit and coverall are a top and a bottom that only look like one garment when both are worn (`randomPerson` and the presets pair them, a hand-written config can split them); a child wears the same garments scaled down, so pockets and buckles are child-sized too.
+- **Random**: a seed's character changes when parts are added to the catalogue or filed under another world, for both generators; a game that must keep a person should store the config, not the seed.
 - Not every part has been checked on every body in every clip. The tests prove meshes are valid, not that they look right.
 
 ## Not built
@@ -56,7 +59,8 @@ Ideas that came up and were left, roughly by how much they would add:
 - **Tearing beyond three slots**: gloves, boots, hats and soft gear.
 - **Swinging accessories**: secondary bones for hip items, scarves, long hair and earrings, solved like the cape.
 - **Levels of detail**: a low-triangle build for crowds (`setDetail` thins meshes, but there is no merged-mesh, atlas-textured output).
-- **More bodies**: age, non-human proportions beyond the sliders (digitigrade legs, tails, extra arms).
+- **More bodies**: non-human proportions beyond the sliders (digitigrade legs, tails, extra arms); ages between the three (a toddler, a teenager) are sliders only.
+- **Wardrobe for every walk of life**: sci-fi and wasteland clothes for gentry and the learned; children's clothes as designs of their own.
 - **Layered tops**: a shirt and a jacket as two slots instead of one garment that draws both.
 - **Additive and partial animation**: upper-body gestures over locomotion; aim offsets.
 - **Root motion in the export**, as an option, for engines that want it.
@@ -67,6 +71,7 @@ Ideas that came up and were left, roughly by how much they would add:
 - Part ids are stable: saved configs and presets name them.
 - Parts talk through tags, layer through gap helpers, and never check each other's ids.
 - A config always builds the same character: no `Math.random` in a build.
-- Every part carries a sentence and its walks of life in `src/parts/about.ts`; what cannot be worn together is a rule between tags in `src/parts/clash.ts`, found by looking at a sheet.
+- `age`, `build` and `frame` only move defaults. They never change what a config that names its sliders, face and colours builds, and a config without them builds the hero.
+- Every part carries a sentence and its walks of life (in its definition or in `src/parts/about.ts`); what cannot be worn together is a rule between tags in `src/parts/clash.ts`, found by looking at a sheet.
 - Every design is an original generic archetype in the comic style; nothing recreates an existing character, costume, logo or brand.
 - The README's parts table and counts follow the code.

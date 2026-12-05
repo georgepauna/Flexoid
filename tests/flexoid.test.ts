@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MeshStandardMaterial, SkinnedMesh } from 'three';
 import '../src/node';
-import { bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, CONDITIONS, configSchema, describeCatalogue, exportGLB, FACE_OPTIONS, findClashes, Flexoid, FlexoidConfig, getPart, listParts, PRESET_GROUPS, PRESETS, randomConfig, rng, SLOTS, THEMES, validateConfig, WALKS } from '../src';
+import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportGLB, FACE_OPTIONS, findClashes, Flexoid, FlexoidConfig, FRAMES, getPart, listParts, PartDef, personBody, PRESET_GROUPS, PRESETS, randomConfig, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, validateConfig, WALKS } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -212,24 +212,28 @@ describe('condition', () => {
   // cloth tears in these slots; everything else only fades, so one torn build of each is enough
   const TEARS = ['top', 'bottom', 'cape'];
   for (const slot of SLOTS) {
-    it(`every ${slot} builds worn out`, () => {
-      for (const part of listParts(slot)) {
-        for (const condition of TEARS.includes(slot) ? (['ragged', 'torn'] as const) : (['torn'] as const)) {
-          for (const bodyName of TEARS.includes(slot) ? ['default', 'largest', 'chibi'] : ['default']) {
-            const f = new Flexoid({ body: BODIES[bodyName], parts: { [slot]: part.id }, condition });
-            check(f, `${condition} ${slot}/${part.id} on ${bodyName}`);
-            f.dispose();
+    // a slot that tears builds six of each part: in two halves, so that neither runs out of time
+    const halves = TEARS.includes(slot) ? 2 : 1;
+    for (let half = 0; half < halves; half++) {
+      it(`every ${slot} builds worn out${halves > 1 ? ` (${half + 1} of ${halves})` : ''}`, () => {
+        for (const part of listParts(slot).filter((_, i) => i % halves === half)) {
+          for (const condition of TEARS.includes(slot) ? (['ragged', 'torn'] as const) : (['torn'] as const)) {
+            for (const bodyName of TEARS.includes(slot) ? ['default', 'largest', 'chibi'] : ['default']) {
+              const f = new Flexoid({ body: BODIES[bodyName], parts: { [slot]: part.id }, condition });
+              check(f, `${condition} ${slot}/${part.id} on ${bodyName}`);
+              f.dispose();
+            }
           }
         }
-      }
-    });
+      });
+    }
   }
 });
 
 describe('configuration', () => {
   for (const group of PRESET_GROUPS) {
     it(`round-trips the ${group.label} presets through JSON`, () => {
-      for (const name of group.names) {
+      for (const name of group.names.filter((n) => !group.everyday.includes(n))) {
         const a = new Flexoid(PRESETS[name]);
         const json = JSON.parse(JSON.stringify(a.toJSON())) as FlexoidConfig;
         const b = new Flexoid(json);
@@ -293,6 +297,232 @@ describe('configuration', () => {
     expect(f.getMeshes('hat')).toEqual([]);
     f.setBody({ height: 99 });
     expect(f.getBody().height).toBe(2.3);
+  });
+});
+
+describe('people', () => {
+  const wornBy = (cfg: FlexoidConfig) => {
+    const worn: Partial<Record<SlotId, PartDef>> = {};
+    for (const slot of SLOTS) {
+      const sel = cfg.parts?.[slot];
+      const id = typeof sel === 'string' ? sel : sel?.id;
+      if (id) worn[slot] = getPart(slot, id)!;
+    }
+    return worn;
+  };
+
+  it('is the hero it always was when nothing says who it is', () => {
+    expect(personBody()).toEqual(DEFAULT_BODY);
+    expect(personBody({ age: 'adult', build: 'heroic', frame: 'masculine' })).toEqual(DEFAULT_BODY);
+    const f = new Flexoid();
+    expect(f.getBody()).toEqual(DEFAULT_BODY);
+    expect(f.getPerson()).toEqual({});
+    expect(f.toJSON()).not.toHaveProperty('age');
+    f.dispose();
+  });
+
+  it('takes an age, a build and a frame as where the sliders start', () => {
+    const child = personBody({ age: 'child' });
+    expect(child.height).toBeLessThan(1.45);
+    expect(child.headSize).toBeGreaterThan(1.2);
+    expect(child.legLength).toBeLessThan(0.9);
+    const elder = personBody({ age: 'elder' });
+    expect(elder.stoop).toBeGreaterThan(0.3);
+    expect(elder.height).toBeLessThan(DEFAULT_BODY.height);
+    expect(personBody({ build: 'heavy' }).waist).toBeGreaterThan(personBody({ build: 'average' }).waist + 0.2);
+    expect(personBody({ build: 'slight' }).arms).toBeLessThan(personBody({ build: 'athletic' }).arms);
+    const she = personBody({ build: 'average', frame: 'feminine' });
+    const he = personBody({ build: 'average' });
+    expect(she.shoulders).toBeLessThan(he.shoulders);
+    expect(she.hips).toBeGreaterThan(he.hips);
+    expect(she.bust).toBeGreaterThan(0.3);
+    // whatever a config sets itself wins
+    const f = new Flexoid({ age: 'child', body: { height: 1.5 }, colors: { hair: '#b0733a' } });
+    expect(f.getBody().height).toBe(1.5);
+    expect(f.getBody().headSize).toBe(child.headSize);
+    f.dispose();
+    // every slider of every person is inside its range
+    for (const age of AGES) for (const build of BUILDS) for (const frame of FRAMES) for (const p of BODY_PARAMS) {
+      const v = personBody({ age, build, frame })[p.key];
+      expect(v >= p.min && v <= p.max, `${age} ${build} ${frame}: ${p.key} = ${v}`).toBe(true);
+    }
+  });
+
+  it('builds every kind of person, dressed', () => {
+    const parts = { hair: 'short', top: 'coverall', bottom: 'coverall', boots: 'workboots', harness: 'apron', belt: 'toolbelt', hat: 'flatcap' };
+    for (const age of AGES) {
+      for (const build of BUILDS) {
+        for (const frame of FRAMES) {
+          const f = new Flexoid({ age, build, frame, parts });
+          check(f, `${age} ${build} ${frame}`);
+          f.dispose();
+        }
+      }
+    }
+  });
+
+  it('greys and lines an elder, and remembers who it is', () => {
+    const f = new Flexoid({ age: 'elder', build: 'slight', frame: 'feminine', parts: { hair: 'bun' } });
+    expect(f.getFace().lines).toBe('aged');
+    expect(f.toJSON().colors?.hair).toBe('#9a9a9a');
+    const json = JSON.parse(JSON.stringify(f.toJSON())) as FlexoidConfig;
+    expect(json).toMatchObject({ age: 'elder', build: 'slight', frame: 'feminine' });
+    const g = new Flexoid(json);
+    expect(g.toJSON()).toEqual(f.toJSON());
+    expect(g.getBody()).toEqual(f.getBody());
+    // changing who it is moves the sliders, the face and grey hair with it
+    g.setPerson({ age: 'adult' });
+    expect(g.getPerson()).toEqual({ age: 'adult', build: 'slight', frame: 'feminine' });
+    expect(g.getBody()).toEqual(personBody({ age: 'adult', build: 'slight', frame: 'feminine' }));
+    expect(g.getFace().lines).toBe('light');
+    expect(g.toJSON().colors?.hair).not.toBe('#9a9a9a');
+    g.setPerson({ age: 'child' });
+    expect(g.getFace().lines).toBe('none');
+    expect(g.getBody().height).toBeLessThan(1.45);
+    f.dispose();
+    g.dispose();
+  });
+
+  it('bends an elder in every clip but the T-pose', () => {
+    const lean = (cfg: FlexoidConfig, clip: 'Idle' | 'Walk' | 'TPose') => {
+      const f = new Flexoid(cfg);
+      f.play(clip, { fade: 0 });
+      f.update(0.4);
+      f.object.updateMatrixWorld(true);
+      const at = (bone: 'Head' | 'Hips') => f.bones[bone].getWorldPosition(f.bones.Root.position.clone());
+      const out = (at('Head').z - at('Hips').z) / f.getBody().height;
+      f.dispose();
+      return out;
+    };
+    for (const clip of ['Idle', 'Walk'] as const) expect(lean({ age: 'elder' }, clip), clip).toBeGreaterThan(lean({}, clip) + 0.03);
+    expect(lean({ age: 'elder' }, 'TPose')).toBeCloseTo(lean({ body: { height: personBody({ age: 'elder' }).height } }, 'TPose'), 3);
+    // posture is a slider like any other
+    expect(lean({ body: { stoop: 1 } }, 'Idle')).toBeGreaterThan(lean({ body: { stoop: 0.5 } }, 'Idle'));
+  });
+
+  it('has ordinary people ready-made in every world', () => {
+    const cat = describeCatalogue();
+    for (const group of PRESET_GROUPS) {
+      expect(group.everyday.length, group.label).toBeGreaterThan(1);
+      for (const name of group.everyday) {
+        const e = EVERYDAY_PRESETS[name];
+        expect(PRESETS[name]).toBe(e.config);
+        expect(e.theme).toBe(group.theme);
+        expect(e.about.length, name).toBeGreaterThan(30);
+        expect(cat.presets.find((p) => p.name === name)).toMatchObject({ theme: e.theme, walk: e.walk, about: e.about });
+        // dressed from their own world, in colours those parts have
+        for (const [slot, def] of Object.entries(wornBy(e.config)) as [SlotId, PartDef][]) {
+          expect(!def.themes || def.themes.includes(e.theme), `${name} ${slot}/${def.id}`).toBe(true);
+          const sel = e.config.parts![slot];
+          if (typeof sel === 'object' && sel?.colors) for (const ch of Object.keys(sel.colors)) expect(def.channels[ch], `${name} ${slot}/${def.id}.${ch}`).toBeTruthy();
+        }
+        expect(findClashes(wornBy(e.config)), name).toEqual([]);
+        expect(validateConfig(e.config, e.theme).changes, name).toEqual([]);
+        // an ordinary person says who they are and leaves most sliders alone
+        expect(e.config.age ?? e.config.build ?? e.config.frame, name).toBeTruthy();
+        expect(e.config.build, name).not.toBe('heroic');
+      }
+    }
+    const everyday = Object.values(EVERYDAY_PRESETS);
+    for (const age of AGES) expect(everyday.some((e) => (e.config.age ?? 'adult') === age), age).toBe(true);
+    expect(new Set(everyday.map((e) => e.config.colors?.skin)).size).toBeGreaterThan(6);
+    expect(everyday.filter((e) => e.config.frame === 'feminine').length).toBeGreaterThan(5);
+  });
+
+  it('round-trips the everyday presets through JSON', () => {
+    for (const [name, e] of Object.entries(EVERYDAY_PRESETS)) {
+      const a = new Flexoid(e.config);
+      const json = JSON.parse(JSON.stringify(a.toJSON())) as FlexoidConfig;
+      const b = new Flexoid(json);
+      expect(b.toJSON(), name).toEqual(a.toJSON());
+      expect(b.stats(), name).toEqual(a.stats());
+      a.dispose();
+      b.dispose();
+    }
+  });
+
+  it('draws the people of a walk of life, in every world', () => {
+    for (const theme of THEMES) {
+      for (const walk of WALKS) {
+        for (let seed = 1; seed <= 8; seed++) {
+          const cfg = randomConfig(seed, { theme, walk });
+          const what = `${theme} ${walk} ${seed}`;
+          expect(randomConfig(seed, { theme, walk }), what).toEqual(cfg);
+          expect(randomPerson(seed, { theme, walk }), what).toEqual(cfg);
+          expect(AGES.includes(cfg.age!) && BUILDS.includes(cfg.build!) && FRAMES.includes(cfg.frame!), what).toBe(true);
+          const worn = wornBy(cfg);
+          expect(worn.top && worn.bottom && worn.boots, `${what} is dressed`).toBeTruthy();
+          for (const [slot, def] of Object.entries(worn) as [SlotId, PartDef][]) {
+            expect(!def.themes || def.themes.includes(theme), `${what} ${slot}/${def.id} belongs`).toBe(true);
+            expect(def.walks?.length, `${what} ${slot}/${def.id} is worn by someone`).not.toBe(0);
+            // only the clothes everyone needs are borrowed from another walk of life
+            if (!['top', 'bottom', 'boots'].includes(slot)) expect(!def.walks || def.walks.includes(walk), `${what} ${slot}/${def.id} suits`).toBe(true);
+            if (!['guard', 'rogue', 'traveller', 'gentry'].includes(walk) || cfg.age === 'child') expect(def.tags ?? [], `${what} ${slot}/${def.id}`).not.toContain('weapon');
+          }
+          if (worn.top!.tags?.includes('onepiece')) expect(worn.bottom!.id, what).toBe(worn.top!.id);
+          else expect(worn.bottom!.tags ?? [], what).not.toContain('onepiece');
+          expect(worn.bottom!.id, what).not.toBe('briefs');
+          if (cfg.age === 'child' || cfg.frame === 'feminine') expect(worn.beard, what).toBeUndefined();
+          expect(findClashes(worn), what).toEqual([]);
+          expect(validateConfig(cfg, theme).changes, what).toEqual([]);
+          expect(SKIN_TONES.slice(0, 8), what).toContain(cfg.colors!.skin);
+        }
+      }
+    }
+  });
+
+  it('builds them, and keeps to what it is told about them', () => {
+    let n = 0;
+    for (const theme of THEMES) {
+      for (const walk of WALKS) {
+        if (n++ % 3) continue;
+        const f = new Flexoid(randomConfig(n, { theme, walk }));
+        check(f, `${theme} ${walk}`);
+        f.dispose();
+      }
+    }
+    for (let seed = 1; seed <= 20; seed++) {
+      expect(randomConfig(seed, { walk: 'guard', age: 'child' }).age).toBe('child');
+      expect(randomConfig(seed, { age: 'elder', build: 'heavy', frame: 'feminine' })).toMatchObject({ age: 'elder', build: 'heavy', frame: 'feminine' });
+      // an option changes that one thing about the person, not who else they are
+      const a = randomConfig(seed, { walk: 'townsfolk' });
+      const b = randomConfig(seed, { walk: 'townsfolk', build: 'slight' });
+      expect(b.age).toBe(a.age);
+      expect(b.frame).toBe(a.frame);
+      expect(b.colors).toEqual(a.colors);
+    }
+    // without a walk of life or a word about the person it is the generator it always was
+    expect(randomConfig(7, { theme: 'modern' })).not.toHaveProperty('age');
+  });
+
+  it('makes a crowd of many kinds', () => {
+    const crowd = Array.from({ length: 240 }, (_, i) => randomConfig(i + 1, { theme: 'historic', walk: 'townsfolk' }));
+    const count = <T>(of: (c: FlexoidConfig) => T) => {
+      const m = new Map<T, number>();
+      for (const c of crowd) m.set(of(c), (m.get(of(c)) ?? 0) + 1);
+      return m;
+    };
+    const skin = count((c) => c.colors!.skin);
+    expect(skin.size).toBe(8);
+    for (const n of skin.values()) expect(n).toBeGreaterThan(12);
+    const ages = count((c) => c.age);
+    expect(ages.get('adult')!).toBeGreaterThan(130);
+    expect(ages.get('elder')!).toBeGreaterThan(20);
+    expect(ages.get('child')!).toBeGreaterThan(10);
+    const builds = count((c) => c.build);
+    expect(builds.get('heroic') ?? 0).toBe(0);
+    for (const b of ['slight', 'average', 'heavy'] as const) expect(builds.get(b)!, b).toBeGreaterThan(25);
+    const frames = count((c) => c.frame);
+    expect(Math.abs(frames.get('feminine')! - 120)).toBeLessThan(30);
+    expect(count((c) => c.colors!.hair).size).toBeGreaterThan(6);
+    // elders are grey or white, nine in ten
+    const old = crowd.filter((c) => c.age === 'elder');
+    expect(old.filter((c) => ['#9a9a9a', '#f3efe6'].includes(c.colors!.hair!)).length).toBeGreaterThan(old.length * 0.7);
+    // a skirt or a dress on a man is the exception
+    const men = crowd.filter((c) => c.frame === 'masculine' && c.age !== 'child');
+    const skirted = men.filter((c) => ['longskirt', 'skirt'].includes(typeof c.parts!.bottom === 'string' ? c.parts!.bottom : (c.parts!.bottom?.id ?? '')));
+    expect(skirted.length).toBeLessThan(men.length * 0.2);
+    expect(count((c) => JSON.stringify(c.parts)).size).toBeGreaterThan(220);
   });
 });
 

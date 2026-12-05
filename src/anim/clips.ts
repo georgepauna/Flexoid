@@ -545,7 +545,7 @@ const _qi = new Quaternion();
 export function bakeClip(name: ClipName, rig: Rig, precision = 0.1): AnimationClip {
   const def = DEFS[name];
   if (!def) throw new Error(`Unknown animation "${name}"`);
-  const solver = new Solver(rig);
+  const solver = new Solver(rig, name !== 'TPose');
   const pose = new Pose();
   const n = Math.max(2, Math.round(def.duration * FPS) + 1);
   const dt = def.duration / (n - 1);

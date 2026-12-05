@@ -496,7 +496,8 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
   const lift = face.brows === 'thin' ? 0.0022 : 0;
   const tilt = face.brows === 'angry' ? -1 : face.brows === 'worried' ? 1 : 0;
   // how much of the face is drawn in: nothing but the features, the main planes, or every furrow
-  const heavy = face.lines === 'heavy' ? 1 : 0;
+  const aged = face.lines === 'aged' ? 1 : 0;
+  const heavy = face.lines === 'heavy' || aged ? 1 : 0;
   const lined = face.lines === 'none' ? 0 : 1;
   // lips are skin with blood in it: lean towards the mouth colour, keep the skin's lightness in mind
   const lr = lerp(skin.r, lipC.r, 0.7), lg = lerp(skin.g, lipC.g, 0.7), lb = lerp(skin.b, lipC.b, 0.7);
@@ -695,6 +696,19 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
           ink = Math.max(ink, 0.65 * pen(y - ye - 0.045 - 0.002 * Math.cos(x * 60), 0.0009) * span1(x, -0.03, 0.024, 0.012) * ss(0.35, 0.5, vnoise(x * 190, 3, 12)));
           // under the eyes
           ink = Math.max(ink, 0.7 * pen(y - (ye - 0.0135) - 30 * (ax - xc) * (ax - xc), 0.0008) * span1(ax, xc - 0.011, xc + 0.011, 0.006));
+        }
+        if (aged) {
+          // old age: crow's feet fanning from the outer corner of the eye
+          const x0 = xc + w + 0.0035;
+          for (let q = -1; q <= 1; q++) ink = Math.max(ink, 0.75 * pen(y - ye - 0.0012 - q * (0.003 + 0.42 * (ax - x0)), 0.0008) * span1(ax, x0, x0 + 0.0105 - 0.002 * Math.abs(q), 0.004));
+          // bags: a second, lower arc under each eye
+          ink = Math.max(ink, 0.65 * pen(y - (ye - 0.0195) - 20 * (ax - xc) * (ax - xc), 0.0008) * span1(ax, xc - 0.012, xc + 0.013, 0.006));
+          // two long furrows across the forehead, above and below the broken one
+          for (const [fy, seed] of [[0.036, 21], [0.055, 22]] as const)
+            ink = Math.max(ink, 0.7 * pen(y - ye - fy - 0.0016 * Math.cos(x * 55 + seed), 0.0009) * span1(x, -0.036, 0.036, 0.014) * ss(0.22, 0.38, vnoise(x * 150, seed, 12)));
+          // the fold that runs down from each corner of the mouth, and a crease in the cheek beside it
+          ink = Math.max(ink, 0.75 * pen(ax - wm - 0.0035 - (yM - y) * 0.22, 0.0009) * span1(y, yM - 0.017, yM - 0.001, 0.005));
+          ink = Math.max(ink, 0.6 * pen(ax - 0.034 - (yN - y) * 0.3, 0.0009) * span1(y, yM - 0.006, yN + 0.004, 0.008));
         }
         // the nose: its shadow side from the bridge down, the hook under the tip, and the wings
         const nl = 0.0078 + 0.0016 * Math.sin((y - yN - 0.009) * 60);

@@ -36,6 +36,10 @@ export interface Scalp {
   curtain?: { a0: number; top: number; gap: number };
   /** Unevenness of the hairline (head t; default 0.006). */
   fringe?: number;
+  /** A bald crown: the hair stops at this head t on the way up, and thins out into the skin there. */
+  top?: (theta: number) => number;
+  /** Degrees from the front, to each side, where nothing grows at all (used with `top`). */
+  bare?: number;
 }
 
 /**
@@ -80,6 +84,7 @@ export function finish(c: Ctx, s: Scalp): Scalp {
       return lerp(Math.min(v, v0), v, smoothstep(ring + 0.1, ring + 0.16, t));
     },
     curtain: s.curtain && { ...s.curtain, top: T(c, s.curtain.top) },
+    top: s.top && ((th) => T(c, s.top!(th))),
   };
 }
 
@@ -155,7 +160,7 @@ export function hairOffsetAt(c: Ctx, t: number, theta: number): number {
   const hs = c.d.hs;
   let off = 0;
   const l = s.line(theta);
-  if (t >= l) off = tuck(c, t, s.thick(theta, t, (t - l) / Math.max(1e-4, 1 - l)) * hs);
+  if (t >= l && !(s.top && (t > s.top(theta) || fromFront(theta) < (s.bare ?? 0)))) off = tuck(c, t, s.thick(theta, t, (t - l) / Math.max(1e-4, 1 - l)) * hs);
   if (s.curtain && !c.hoodUp && fromFront(theta) >= s.curtain.a0 + 6 && t <= s.curtain.top) off = Math.max(off, s.curtain.gap * hs);
   return off;
 }
@@ -170,16 +175,20 @@ export function maxHairAt(c: Ctx, t: number): number {
 export function drawScalp(c: Ctx, s: Scalp, channel = 'main', warp?: (p: Vector3, k: number, theta: number, t: number) => void): void {
   const hs = c.d.hs;
   const inner = s.inner ?? 0.55;
+  const top = s.top;
+  const bare = (s.bare ?? 0) * DEG;
   c.loft(channel, 'head', {
     from: (theta) => Math.min(0.97, s.line(theta)),
-    to: 1,
+    to: top ? (theta) => Math.max(top(theta), Math.min(0.97, s.line(theta)) + 0.01) : 1,
+    theta: top && bare ? [FRONT + bare, FRONT + Math.PI * 2 - bare] : undefined,
     rows: s.rows ?? 14,
     cols: s.cols ?? 64,
     lipStart: s.lip ? s.lip * hs : undefined,
     offset: (k, theta, t) => {
       const env = tuck(c, t, s.thick(theta, t, k) * hs);
       // no ledge at the hairline: the hair grows out of the head
-      return s.lip ? env : lerp(Math.min(env, 0.0045 * hs), Math.max(0.0045 * hs, env * inner), smoothstep(0, 0.1, k));
+      const off = s.lip ? env : lerp(Math.min(env, 0.0045 * hs), Math.max(0.0045 * hs, env * inner), smoothstep(0, 0.1, k));
+      return top ? lerp(off, 0.0012 * hs, smoothstep(0.62, 1, k)) : off;
     },
     warp,
   });
@@ -496,6 +505,25 @@ hairPart('buzz', 'Buzz cut', (c) => ({
   fringe: 0.003,
   cols: 72,
 }));
+
+hairPart(
+  'balding',
+  'Balding',
+  (c) => ({
+    // a bare crown: what is left runs from temple to temple round the back
+    line: hairline(c, { front: 0.9, temple: 0.86, burn: 0.5, ear: 0.58, behind: 0.36, nape: 0.22 }),
+    top: (th) => lerp(0.6, 0.8, smoothstep(62, 94, fromFront(th))),
+    bare: 66,
+    thick: (_th, t) => 0.009 + 0.004 * smoothstep(0.7, 0.5, t),
+    inner: 0.8,
+    fringe: 0.004,
+  }),
+  (c, s) =>
+    cover(c, s, [{ t: 0.75, n: 13, len: 0.2, w: 0.022, h: 0.008 }, { t: 0.6, n: 12, len: 0.2, w: 0.021, h: 0.008, phase: 0.5 }, { t: 0.44, n: 10, len: 0.25, w: 0.02, h: 0.0075 }], (o, a) => {
+      if (a < 74 + 16 * smoothstep(0.6, 0.75, o.t0)) return null;
+      o.tip = 0.003;
+    }),
+);
 
 /** Rings of locks for a short cut, crown to nape. */
 export const CROP: Layer[] = [

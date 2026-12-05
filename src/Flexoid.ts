@@ -2,6 +2,7 @@ import { AnimationAction, AnimationClip, AnimationMixer, Bone, Color, Group, Loo
 import { BONE_DEFS, BONE_NAMES, BoneName } from './core/bones';
 import { MeshBuilder } from './core/builder';
 import { BodyParams, resolveBody } from './core/params';
+import { Person, personBody, personColors, personFace, personOf } from './person';
 import { buildRig, Rig } from './core/rig';
 import { buildBody, DEFAULT_FACE, FaceOptions } from './body/body';
 import { eyeTexture, faceTextures, faceTexturesSliced, HeadGrid } from './body/head';
@@ -47,6 +48,7 @@ export class Flexoid {
   readonly mixer: AnimationMixer;
   rig!: Rig;
 
+  private person: Person = {};
   private body: BodyParams;
   private palette: Palette;
   private face: FaceOptions;
@@ -77,9 +79,10 @@ export class Flexoid {
       BONE_NAMES.map(() => new Matrix4()),
     );
     this.mixer = new AnimationMixer(this.object);
-    this.body = resolveBody(config.body);
-    this.palette = { ...DEFAULT_PALETTE, ...config.colors };
-    this.face = { ...DEFAULT_FACE, ...config.face };
+    this.person = personOf(config);
+    this.body = resolveBody(config.body, personBody(this.person));
+    this.palette = { ...DEFAULT_PALETTE, ...personColors(this.person), ...config.colors };
+    this.face = { ...DEFAULT_FACE, ...personFace(this.person), ...config.face };
     this.detail = config.detail ?? 1;
     this.condition = config.condition ?? 'pristine';
     this.applyParts(config.parts ?? {});
@@ -90,14 +93,35 @@ export class Flexoid {
 
   /** Replace the whole look. Missing sections fall back to defaults. */
   setConfig(config: FlexoidConfig): this {
-    this.body = resolveBody(config.body);
-    this.palette = { ...DEFAULT_PALETTE, ...config.colors };
-    this.face = { ...DEFAULT_FACE, ...config.face };
+    this.person = personOf(config);
+    this.body = resolveBody(config.body, personBody(this.person));
+    this.palette = { ...DEFAULT_PALETTE, ...personColors(this.person), ...config.colors };
+    this.face = { ...DEFAULT_FACE, ...personFace(this.person), ...config.face };
     this.detail = config.detail ?? 1;
     this.condition = config.condition ?? 'pristine';
     this.parts = {};
     this.applyParts(config.parts ?? {});
     return this.rebuild();
+  }
+
+  /**
+   * Make this someone else: an age, a build, a frame, or several at once. The sliders go to what such a
+   * person starts from, and with a new age the face lines and (to and from grey) the hair follow.
+   */
+  setPerson(person: Person): this {
+    const was = this.person;
+    this.person = { ...was, ...person };
+    this.body = personBody(this.person);
+    if (this.person.age !== was.age) {
+      this.face = { ...this.face, lines: DEFAULT_FACE.lines, ...personFace(this.person) };
+      const grey = personColors({ age: 'elder' }).hair!;
+      if (this.person.age === 'elder') this.palette.hair = grey;
+      else if (this.palette.hair === grey) this.palette.hair = DEFAULT_PALETTE.hair;
+    }
+    return this.rebuild();
+  }
+  getPerson(): Person {
+    return { ...this.person };
   }
 
   /** Change body sliders, e.g. setBody({ height: 1.9, shoulders: 1.2 }). */
@@ -179,7 +203,7 @@ export class Flexoid {
         parts[s] = out;
       } else parts[s] = sel.id;
     }
-    return { body: { ...this.body }, colors: { ...this.palette }, face: { ...this.face }, parts, condition: this.condition, detail: this.detail };
+    return { ...this.person, body: { ...this.body }, colors: { ...this.palette }, face: { ...this.face }, parts, condition: this.condition, detail: this.detail };
   }
 
   /** A bone to parent props to (weapons in a hand, a pet on a shoulder…). */

@@ -3,6 +3,7 @@ import { Theme } from './parts/types';
 import { HISTORIC_PRESETS } from './parts/historic';
 import { MODERN_PRESETS } from './parts/modern';
 import { SCIFI_PRESETS } from './parts/scifi';
+import { EVERYDAY_PRESETS } from './parts/everyday';
 
 /** Ready-made characters. Use them as-is or as starting points. */
 export const PRESETS: Record<string, FlexoidConfig> = {
@@ -339,14 +340,19 @@ export const PRESETS: Record<string, FlexoidConfig> = {
   ...MODERN_PRESETS,
   ...HISTORIC_PRESETS,
   ...SCIFI_PRESETS,
+  ...Object.fromEntries(Object.entries(EVERYDAY_PRESETS).map(([name, p]) => [name, p.config])),
 };
 
 export const PRESET_NAMES = Object.keys(PRESETS);
 
-/** The presets by the kind of world they come from, for menus. */
-export const PRESET_GROUPS: { theme: Theme; label: string; names: string[] }[] = [
-  { theme: 'wasteland', label: 'Wasteland', names: ['Outlaw', 'Scrapper', 'Bruiser', 'Gunslinger', 'Mechanic', 'Nomad'] },
-  { theme: 'modern', label: 'Present day', names: ['Street', 'Biker', 'Detective', 'Athlete', 'Hiker', 'Boxer', 'Cowboy', ...Object.keys(MODERN_PRESETS)] },
-  { theme: 'historic', label: 'Historic & fantasy', names: ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(HISTORIC_PRESETS)] },
-  { theme: 'scifi', label: 'Sci-fi', names: Object.keys(SCIFI_PRESETS) },
-];
+const everyday = (theme: Theme) => Object.keys(EVERYDAY_PRESETS).filter((n) => EVERYDAY_PRESETS[n].theme === theme);
+
+/** The presets by the kind of world they come from, for menus. `everyday` are the ordinary people among the names. */
+export const PRESET_GROUPS: { theme: Theme; label: string; names: string[]; everyday: string[] }[] = (
+  [
+    { theme: 'wasteland', label: 'Wasteland', names: ['Outlaw', 'Scrapper', 'Bruiser', 'Gunslinger', 'Mechanic', 'Nomad'] },
+    { theme: 'modern', label: 'Present day', names: ['Street', 'Biker', 'Detective', 'Athlete', 'Hiker', 'Boxer', 'Cowboy', ...Object.keys(MODERN_PRESETS)] },
+    { theme: 'historic', label: 'Historic & fantasy', names: ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(HISTORIC_PRESETS)] },
+    { theme: 'scifi', label: 'Sci-fi', names: Object.keys(SCIFI_PRESETS) },
+  ] as const
+).map((g) => ({ ...g, names: [...g.names, ...everyday(g.theme)], everyday: everyday(g.theme) }));

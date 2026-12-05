@@ -15,8 +15,8 @@ export interface FaceOptions {
   eyes: 'round' | 'tall' | 'sleepy' | 'narrow';
   /** Beard shadow painted on the jaw. */
   stubble: 'none' | 'light' | 'heavy';
-  /** How much ink is drawn into the face: just the features, the main planes, or every furrow. */
-  lines: 'none' | 'light' | 'heavy';
+  /** How much ink is drawn into the face: just the features, the main planes, every furrow, or the lines of old age as well. */
+  lines: 'none' | 'light' | 'heavy' | 'aged';
 }
 
 export const FACE_OPTIONS: { [K in keyof FaceOptions]: FaceOptions[K][] } = {
@@ -24,7 +24,7 @@ export const FACE_OPTIONS: { [K in keyof FaceOptions]: FaceOptions[K][] } = {
   brows: ['soft', 'thin', 'thick', 'angry', 'worried', 'none'],
   eyes: ['round', 'tall', 'sleepy', 'narrow'],
   stubble: ['none', 'light', 'heavy'],
-  lines: ['none', 'light', 'heavy'],
+  lines: ['none', 'light', 'heavy', 'aged'],
 };
 
 export const DEFAULT_FACE: FaceOptions = { mouth: 'neutral', brows: 'soft', eyes: 'round', stubble: 'none', lines: 'light' };

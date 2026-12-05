@@ -217,8 +217,11 @@ export class Solver {
   private legLen: number;
   private off = {} as Record<BoneName, Vector3>;
   private toesY: number;
+  private stoop: number;
 
-  constructor(private rig: Rig) {
+  /** `posture: false` leaves out the body's stoop: the T-pose is the same for everyone. */
+  constructor(private rig: Rig, posture = true) {
+    this.stoop = posture ? clamp(rig.params.stoop ?? 0, 0, 1) : 0;
     this.K = rig.K;
     this.legLen = rig.dims.legU + rig.dims.legL;
     this.toesY = rig.joints.LeftToes.y;
@@ -232,6 +235,23 @@ export class Solver {
     const { rig } = this;
     const d = rig.dims;
     const hipsRest = rig.joints.Hips;
+    const st = this.stoop;
+    if (st > 0) {
+      // an old back, laid over whatever the clip does: the upper spine curls forward, the head is carried in
+      // front of the chest and tips back to look ahead, the shoulders roll in, the knees give a little
+      const back = 7 * st, upper = 17 * st;
+      p.q.Spine.premultiply(rx(back));
+      p.q.Chest.premultiply(rx(upper));
+      p.q.Neck.premultiply(rx(15 * st));
+      p.q.Head.premultiply(rx(-21 * st));
+      p.q.LeftShoulder.premultiply(ry(-9 * st));
+      p.q.RightShoulder.premultiply(ry(9 * st));
+      // arms keep hanging from the shoulders, not from the leaning chest (an arm sent to a point is solved below anyway)
+      p.q.LeftUpperArm.premultiply(rx(-(back + upper) * 0.85));
+      p.q.RightUpperArm.premultiply(rx(-(back + upper) * 0.85));
+      p.hipsOffset.y -= 0.03 * st;
+      p.hipsOffset.z -= 0.018 * st;
+    }
     const hipsP = hipsRest.clone().addScaledVector(p.hipsOffset, this.legLen);
     const hipsQ = p.q.Hips.clone();
 

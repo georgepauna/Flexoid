@@ -117,7 +117,7 @@ function sleevesM(c: Ctx, channel: string, to: number, off: Fit, o: { rows?: num
 }
 
 /** Rings of ink round a tube at the given t (quilting, ribbing, stripes). */
-function rings(c: Ctx, channel: string, tube: Tube | 'torso', ts: number[], off: number | Gap, width = 0.0018, th0 = 0, th1 = TAU): void {
+export function rings(c: Ctx, channel: string, tube: Tube | 'torso', ts: number[], off: number | Gap, width = 0.0018, th0 = 0, th1 = TAU): void {
   strokes(c, channel, tube, off, ts.map((t) => [t, t, th0, th1]), { taper: false, width, n: Math.max(8, Math.round((Math.abs(th1 - th0) / TAU) * 28)) });
 }
 
@@ -2780,7 +2780,7 @@ registerPart({
 // ---- neck -------------------------------------------------------------------------
 
 /** A loop round the neck that hangs down the front to `lo` (a torso t). */
-function neckLoop(c: Ctx, lo: number, lift = 0.004, n = 32, pow = 1.35): { pts: Pt[]; skins: Skin[]; g: number } {
+export function neckLoop(c: Ctx, lo: number, lift = 0.004, n = 32, pow = 1.35): { pts: Pt[]; skins: Skin[]; g: number } {
   const t = c.t.torso;
   const ease = topEase(c);
   const g = frontLayer(c) + lift;
@@ -3014,7 +3014,7 @@ registerPart({
 // ---- harness ----------------------------------------------------------------------
 
 /** A strap from the back, over one shoulder and down the front: keys are [degrees round from the side, height above the shoulder]. */
-function overShoulder(c: Ctx, sgn: number, keys: number[][], gap: number): Pt[] {
+export function overShoulder(c: Ctx, sgn: number, keys: number[][], gap: number): Pt[] {
   const clear = shoulderClear(c, gap);
   return smooth(keys, 4).map(([th, dy]) => onTorso(c, sgn > 0 ? th * DEG : Math.PI - th * DEG, c.d.shoulderY + dy, gap, clear));
 }

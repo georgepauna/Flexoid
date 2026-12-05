@@ -57,6 +57,8 @@ All angles are degrees. All offsets of the hips and the feet are in **leg length
 | `p.foot(side, { x, y, z, pitch, yaw, free })` | where the sole is, from its rest spot. The leg is solved to reach it, so feet never go through the floor. `pitch` + = toes down. `free` 0..1 for a foot that is off the ground for good (swimming, hanging) |
 | `p.fingers(side \| 'both', curl, index?, thumb?)` | 0 flat, 0.26 relaxed, 1 fist. A fist with `index` 0 points; with `thumb` 0 it is a thumbs-up |
 
+Posture is not a control. The body's `stoop` slider (0..1; an elder has 0.55) is applied by the `Solver` on top of whatever a clip asks for: the upper spine and neck curl forward, the head tips back to look ahead, the shoulders roll in, the hips sink a little into the knees. Every clip gets it and no clip has to know; only `TPose` is baked without (`new Solver(rig, false)`), so the exported rest pose stays standard. A clip that reaches for something (`p.reach`) is solved after the bend, so hands still land.
+
 Helpers: `curve(keys, periodic?)` is a smooth, non-overshooting interpolation through `[time, value]` keys and the main tool for timing; `stride(stance, front, back, swing)` gives a planted foot a steady backward travel so it does not slide when the game moves the character at the clip's `speed`; `REST` is the hanging arm every one-shot starts and ends in, and `mixArm(a, b, k)` blends two arm poses.
 
 ## House style
