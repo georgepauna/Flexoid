@@ -744,7 +744,7 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
     walk: 'labourer',
     about: 'An old hydroponics tender in a green crew jumpsuit and a stained apron, gloves on, a tablet at her hip.',
     config: {
-      features: 'fine',
+      features: 'lean',
       age: 'elder',
       build: 'average',
       frame: 'feminine',
