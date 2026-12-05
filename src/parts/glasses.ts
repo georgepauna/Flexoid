@@ -8,26 +8,26 @@ import { Ctx, registerPart } from './types';
 import { topLayer } from './util';
 import { fromFront, hairOffsetAt, hangSkin, noseAt, stand } from './hair';
 
-const FRONT = 90 * DEG;
-const Y = new Vector3(0, 1, 0);
-const _p = new Vector3();
-const _n = new Vector3();
+export const FRONT = 90 * DEG;
+export const Y = new Vector3(0, 1, 0);
+export const _p = new Vector3();
+export const _n = new Vector3();
 
 /** Outline of a lens: distance from its centre (in half-widths) by angle; 0° = temple side, 90° = up. */
-type Shape = (phi: number) => number;
+export type Shape = (phi: number) => number;
 
-const superellipse = (w: number, h: number, n: number): Shape => (phi) => Math.pow(Math.pow(Math.abs(Math.cos(phi)) / w, n) + Math.pow(Math.abs(Math.sin(phi)) / h, n), -1 / n);
+export const superellipse = (w: number, h: number, n: number): Shape => (phi) => Math.pow(Math.pow(Math.abs(Math.cos(phi)) / w, n) + Math.pow(Math.abs(Math.sin(phi)) / h, n), -1 / n);
 
-const ROUND: Shape = () => 0.9;
+export const ROUND: Shape = () => 0.9;
 /** Rounded rectangle, a touch taller at the temple side. */
-const SQUARE: Shape = (phi) => superellipse(1, 0.7, 4.5)(phi) * (1 + 0.04 * Math.cos(phi - 50 * DEG));
+export const SQUARE: Shape = (phi) => superellipse(1, 0.7, 4.5)(phi) * (1 + 0.04 * Math.cos(phi - 50 * DEG));
 /** Trapezoid with a raised outer corner. */
-const WAYFARER: Shape = (phi) => superellipse(1.02, 0.8, 3.6)(phi) * (1 + 0.1 * Math.cos(phi - 38 * DEG) - 0.05 * Math.cos(phi + 120 * DEG));
+export const WAYFARER: Shape = (phi) => superellipse(1.02, 0.8, 3.6)(phi) * (1 + 0.1 * Math.cos(phi - 38 * DEG) - 0.05 * Math.cos(phi + 120 * DEG));
 /** Teardrop, sagging towards the cheek. */
-const AVIATOR: Shape = (phi) => superellipse(1.04, 0.86, 2.5)(phi) * (1 + 0.2 * Math.max(0, Math.cos(phi + 68 * DEG)) ** 2);
+export const AVIATOR: Shape = (phi) => superellipse(1.04, 0.86, 2.5)(phi) * (1 + 0.2 * Math.max(0, Math.cos(phi + 68 * DEG)) ** 2);
 
 /** Everything needed to hang something in front of the eyes, measured from the face. */
-interface Fit {
+export interface Fit {
   hs: number;
   /** Half-width of a normal lens (m). */
   W: number;
@@ -42,7 +42,7 @@ interface Fit {
 }
 
 /** Head-tube angle (left side) at which the surface at t sits at sideways distance x. */
-function thetaAtX(c: Ctx, t: number, x: number): number {
+export function thetaAtX(c: Ctx, t: number, x: number): number {
   let lo = 0;
   let hi = FRONT;
   for (let i = 0; i < 16; i++) {
@@ -55,15 +55,15 @@ function thetaAtX(c: Ctx, t: number, x: number): number {
 }
 
 /** Head t of the top of the ear: straps and cords pass above it. */
-const earTopT = (c: Ctx): number => c.t.head.m('ears') + 0.135 * c.rig.params.earSize;
+export const earTopT = (c: Ctx): number => c.t.head.m('ears') + 0.135 * c.rig.params.earSize;
 
 /** z of the face's centre line at height y: the head's own surface plus the nose. */
-function midZ(c: Ctx, y: number, x = 0): number {
+export function midZ(c: Ctx, y: number, x = 0): number {
   c.t.head.surf(c.t.head.tOf(y), FRONT, _p, _n);
   return _p.z + noseAt(c, y, x);
 }
 
-function fit(c: Ctx, o: { wrap?: number; tilt?: number; out?: number; seat?: boolean } = {}): Fit {
+export function fit(c: Ctx, o: { wrap?: number; tilt?: number; out?: number; seat?: boolean } = {}): Fit {
   const f = faceInfo(c);
   const head = c.t.head;
   // life-size scale: sizes below are real metres on an average head
@@ -114,7 +114,7 @@ function fit(c: Ctx, o: { wrap?: number; tilt?: number; out?: number; seat?: boo
 }
 
 /** Keep a point at least `clear` outside the head's own surface. */
-function clearHead(c: Ctx, p: Vector3, clear: number): Vector3 {
+export function clearHead(c: Ctx, p: Vector3, clear: number): Vector3 {
   const head = c.t.head;
   const cz = c.d.headZ;
   const t = head.tOf(p.y);
@@ -133,10 +133,10 @@ function clearHead(c: Ctx, p: Vector3, clear: number): Vector3 {
 }
 
 /** Shape angle seen by a lathe at angle a (lathes turn the other way on the right lens). */
-const phiOf = (sgn: number, a: number): number => -sgn * a;
+export const phiOf = (sgn: number, a: number): number => -sgn * a;
 
 /** A lens: a thin, slightly domed disc cut to the shape. */
-function lens(c: Ctx, f: Fit, sgn: number, shape: Shape, channel = 'lens', scale = 1, d = 0): void {
+export function lens(c: Ctx, f: Fit, sgn: number, shape: Shape, channel = 'lens', scale = 1, d = 0): void {
   const e = 0.0007 * f.hs;
   const W = f.W * scale;
   lathe(c.m(channel), [[0, -e], [0.6, -e * 0.8], [1, 0], [0.6, e * 1.4], [0, e * 1.8]], f.M(sgn, 0, 0, d), c.rigid('Head'), {
@@ -149,7 +149,7 @@ function lens(c: Ctx, f: Fit, sgn: number, shape: Shape, channel = 'lens', scale
   });
 }
 
-function rimPath(f: Fit, sgn: number, shape: Shape, grow: number, n = 32, d = 0): Vector3[] {
+export function rimPath(f: Fit, sgn: number, shape: Shape, grow: number, n = 32, d = 0): Vector3[] {
   const pts: Vector3[] = [];
   for (let i = 0; i < n; i++) {
     const phi = (i / n) * TAU;
@@ -160,13 +160,13 @@ function rimPath(f: Fit, sgn: number, shape: Shape, grow: number, n = 32, d = 0)
 }
 
 /** Point on the rim's centre line at shape angle phi (degrees). */
-const rimAt = (f: Fit, sgn: number, shape: Shape, grow: number, deg: number, d = 0): Vector3 => {
+export const rimAt = (f: Fit, sgn: number, shape: Shape, grow: number, deg: number, d = 0): Vector3 => {
   const phi = deg * DEG;
   const r = shape(phi) * f.W + grow;
   return f.P(sgn, Math.cos(phi) * r, Math.sin(phi) * r, d);
 };
 
-interface TempleOpts {
+export interface TempleOpts {
   /** Cross-section [height, thickness] at the hinge and at the ear (m). */
   r0: [number, number];
   r1: [number, number];
@@ -177,7 +177,7 @@ interface TempleOpts {
 }
 
 /** A temple arm from a hinge point back over the ear, hooked down behind it. */
-function temple(c: Ctx, f: Fit, sgn: number, hinge: Vector3, o: TempleOpts): void {
+export function temple(c: Ctx, f: Fit, sgn: number, hinge: Vector3, o: TempleOpts): void {
   const hs = f.hs;
   const hd = c.rigid('Head');
   const es = c.rig.params.earSize;
@@ -204,7 +204,7 @@ function temple(c: Ctx, f: Fit, sgn: number, hinge: Vector3, o: TempleOpts): voi
 }
 
 /** Nose pads on wire arms: they rest on the flanks of the nose, just below the bridge. */
-function pads(c: Ctx, f: Fit, shape: Shape, grow: number, channel = 'pads'): void {
+export function pads(c: Ctx, f: Fit, shape: Shape, grow: number, channel = 'pads'): void {
   const hs = f.hs;
   const hd = c.rigid('Head');
   const y = f.P(1, 0, -0.3 * f.W).y;
@@ -218,7 +218,7 @@ function pads(c: Ctx, f: Fit, shape: Shape, grow: number, channel = 'pads'): voi
 }
 
 /** Thin metal frame: wire rims, bridge(s), pads, wire temples with sleeves. */
-function wireFrame(c: Ctx, shape: Shape, o: { wire?: number; hingeAt?: number; doubleBridge?: boolean; lensScale?: number } = {}): Fit {
+export function wireFrame(c: Ctx, shape: Shape, o: { wire?: number; hingeAt?: number; doubleBridge?: boolean; lensScale?: number } = {}): Fit {
   const f = fit(c);
   const hs = f.hs;
   const hd = c.rigid('Head');
@@ -256,7 +256,7 @@ function wireFrame(c: Ctx, shape: Shape, o: { wire?: number; hingeAt?: number; d
 }
 
 /** Thick acetate frame: moulded front, keyhole bridge, wide temples, pinned hinges. */
-function acetateFrame(c: Ctx, shape: Shape, o: { depth?: number; width?: number } = {}): Fit {
+export function acetateFrame(c: Ctx, shape: Shape, o: { depth?: number; width?: number } = {}): Fit {
   const f = fit(c, { wrap: 5 });
   const hs = f.hs;
   const hd = c.rigid('Head');
@@ -294,11 +294,11 @@ function acetateFrame(c: Ctx, shape: Shape, o: { depth?: number; width?: number 
   return f;
 }
 
-const METAL = (color: string) => ({ label: 'Frame', color, kind: 'metal' as const });
-const CLEAR = { label: 'Lenses', color: '#cfe3ea', kind: 'glass' as const, opacity: 0.16 };
-const TIPS = { label: 'Temple tips', color: '#1c1c1f', kind: 'plastic' as const };
-const PADS = { label: 'Nose pads', color: '#d9d5cc', kind: 'rubber' as const };
-const HINGE = { label: 'Hinges', color: '#b9bcc2', kind: 'metal' as const };
+export const METAL = (color: string) => ({ label: 'Frame', color, kind: 'metal' as const });
+export const CLEAR = { label: 'Lenses', color: '#cfe3ea', kind: 'glass' as const, opacity: 0.16 };
+export const TIPS = { label: 'Temple tips', color: '#1c1c1f', kind: 'plastic' as const };
+export const PADS = { label: 'Nose pads', color: '#d9d5cc', kind: 'rubber' as const };
+export const HINGE = { label: 'Hinges', color: '#b9bcc2', kind: 'metal' as const };
 
 registerPart({
   id: 'round',

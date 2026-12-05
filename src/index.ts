@@ -1,7 +1,7 @@
 export { Flexoid } from './Flexoid';
 export type { PlayOptions } from './Flexoid';
-export type { FlexoidConfig, PartSelection, Palette } from './config';
-export { DEFAULT_PALETTE, SKIN_TONES, HAIR_TONES } from './config';
+export type { FlexoidConfig, PartSelection, Palette, Condition } from './config';
+export { DEFAULT_PALETTE, SKIN_TONES, HAIR_TONES, CONDITIONS } from './config';
 export { BODY_PARAMS, DEFAULT_BODY, resolveBody } from './core/params';
 export type { BodyParams, ParamSpec } from './core/params';
 export { BONE_DEFS, BONE_NAMES, skin, skinRamp, skinMix } from './core/bones';

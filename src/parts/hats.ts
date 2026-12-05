@@ -6,19 +6,19 @@ import { curve } from '../anim/pose';
 import { Ctx, registerPart } from './types';
 import { curtain, fromFront, hairOffsetAt, maxHairAt, noseAt, onHead, stand } from './hair';
 
-const FRONT = 90 * DEG;
-const BACK = 270 * DEG;
-const X = new Vector3(1, 0, 0);
-const Y = new Vector3(0, 1, 0);
-const Z = new Vector3(0, 0, 1);
-const _p = new Vector3();
-const _n = new Vector3();
+export const FRONT = 90 * DEG;
+export const BACK = 270 * DEG;
+export const X = new Vector3(1, 0, 0);
+export const Y = new Vector3(0, 1, 0);
+export const Z = new Vector3(0, 0, 1);
+export const _p = new Vector3();
+export const _n = new Vector3();
 
 /**
  * Gap between scalp and hat: snug on a bare head, just clear of whatever hair
  * is tucked under it (looked up where the hat's edge sits, at head t `low`).
  */
-function gapOf(c: Ctx, low: number): number {
+export function gapOf(c: Ctx, low: number): number {
   const line = lineOf(c);
   let m = 0;
   for (const t of [low, line, line + 0.1]) m = Math.max(m, maxHairAt(c, t));
@@ -26,14 +26,14 @@ function gapOf(c: Ctx, low: number): number {
 }
 
 /** Head t where a hat sits: the line the hair was tucked to, else the head's own hat line. */
-const lineOf = (c: Ctx): number => c.hatLine ?? c.t.head.m('hatLine');
+export const lineOf = (c: Ctx): number => c.hatLine ?? c.t.head.m('hatLine');
 
 /**
  * Transform for lathe profiles in "band units": radius 1 is the head's own
  * outline at head t (plus a gap), and heights are in head units. So a profile
  * of [1, 0] → [1, 0.1] is a cylinder that fits any head exactly.
  */
-function bandFrame(c: Ctx, t: number, gap: number, opts: { tilt?: number; roll?: number; lift?: number } = {}): Matrix4 {
+export function bandFrame(c: Ctx, t: number, gap: number, opts: { tilt?: number; roll?: number; lift?: number } = {}): Matrix4 {
   const r = c.t.head.ring(t);
   const hs = c.d.hs;
   // the head outline is slightly squarer than an ellipse: +3% covers the corners
@@ -46,14 +46,14 @@ function bandFrame(c: Ctx, t: number, gap: number, opts: { tilt?: number; roll?:
   return m.multiply(new Matrix4().makeScale(rx, hs, rz));
 }
 
-type Warp = (p: Vector3, a: number, i: number) => void;
+export type Warp = (p: Vector3, a: number, i: number) => void;
 
 /**
  * A brim in band units: under side out, then top side back in (keeps normals
  * outward), with an optional bound edge in another channel, and the
  * sweatband that closes the gap to the head underneath.
  */
-function brim(
+export function brim(
   c: Ctx,
   m: Matrix4,
   o: { channel?: string; r1: number; y: (r: number) => number; thick?: number; n?: number; warp?: Warp; edge?: string; sweat?: string | false; cols?: number },
@@ -86,7 +86,7 @@ function brim(
 }
 
 /** A dome that follows the skull from head t `from` to the crown. */
-function dome(
+export function dome(
   c: Ctx,
   channel: string,
   from: number | ((theta: number) => number),
@@ -99,7 +99,7 @@ function dome(
 }
 
 /** A flat band round the head between two head t, with a gently rounded face. */
-function hoop(c: Ctx, channel: string, t0: number, t1: number, off: number | ((theta: number, t: number) => number), bulge = 0.003, cols = 32, theta?: [number, number]): void {
+export function hoop(c: Ctx, channel: string, t0: number, t1: number, off: number | ((theta: number, t: number) => number), bulge = 0.003, cols = 32, theta?: [number, number]): void {
   c.loft(channel, 'head', {
     from: t0,
     to: t1,
@@ -111,7 +111,7 @@ function hoop(c: Ctx, channel: string, t0: number, t1: number, off: number | ((t
 }
 
 /** Points up a meridian of the head, pushed out by `off` metres. */
-function meridian(c: Ctx, theta: number, t0: number, t1: number, off: number | ((t: number) => number), n = 10): Vector3[] {
+export function meridian(c: Ctx, theta: number, t0: number, t1: number, off: number | ((t: number) => number), n = 10): Vector3[] {
   const pts: Vector3[] = [];
   for (let i = 0; i <= n; i++) {
     const t = lerp(t0, t1, i / n);
@@ -122,13 +122,13 @@ function meridian(c: Ctx, theta: number, t0: number, t1: number, off: number | (
 }
 
 /** Front-to-back line over the top of the head. */
-function overTop(c: Ctx, tFront: number, tBack: number, off: number, n = 16): Vector3[] {
+export function overTop(c: Ctx, tFront: number, tBack: number, off: number, n = 16): Vector3[] {
   const a = meridian(c, FRONT, tFront, 1, off, n >> 1);
   const b = meridian(c, BACK, 1, tBack, off, n >> 1);
   return a.concat(b.slice(1));
 }
 
-function rivets(c: Ctx, channel: string, n: number, at: (i: number) => [number, number], off: number, r: number): void {
+export function rivets(c: Ctx, channel: string, n: number, at: (i: number) => [number, number], off: number, r: number): void {
   const hd = c.rigid('Head');
   for (let i = 0; i < n; i++) {
     const [t, theta] = at(i);

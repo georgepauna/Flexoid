@@ -6,15 +6,15 @@ import { BACK, band, creases, finer, FRONT, INK, joint, LAYER, legCover, near, p
 import { Tube } from '../core/tube';
 
 /** Leg-tube angle of the outer side of a leg (sgn +1 = left leg). */
-const outer = (sgn: number) => (sgn > 0 ? 0 : 180 * DEG);
+export const outer = (sgn: number) => (sgn > 0 ? 0 : 180 * DEG);
 
-type Off = (k: number, theta: number, t: number) => number;
+export type Off = (k: number, theta: number, t: number) => number;
 
 /**
  * The drawn lines of a trouser leg: the outer seam, whiskers at the hip crease,
  * folds behind and around the knee and, for long legs, the stack at the ankle.
  */
-function legLines(c: Ctx, ink: string, tube: Tube, sgn: number, off: (theta: number, t: number) => number, end: number, o: { knee?: boolean; stack?: boolean; seam?: boolean } = {}): void {
+export function legLines(c: Ctx, ink: string, tube: Tube, sgn: number, off: (theta: number, t: number) => number, end: number, o: { knee?: boolean; stack?: boolean; seam?: boolean } = {}): void {
   const leg = c.t.legL;
   const L = leg.length;
   // angle measured from the front of the leg towards its outer side
@@ -33,7 +33,7 @@ function legLines(c: Ctx, ink: string, tube: Tube, sgn: number, off: (theta: num
 }
 
 /** What makes trousers read as trousers: a fly, belt loops, hip and seat pockets. */
-function tailoring(c: Ctx, channel: string, top: number, base: number | Off, o: { loops?: boolean; back?: boolean; front?: boolean; ink?: string } = {}): void {
+export function tailoring(c: Ctx, channel: string, top: number, base: number | Off, o: { loops?: boolean; back?: boolean; front?: boolean; ink?: string } = {}): void {
   const off: Off = typeof base === 'function' ? base : () => base;
   ridge(c, channel, 'torso', top * 0.4, top - 0.03, FRONT + 0.03, 0.07, off, 0.0018, 40);
   if (o.loops) for (const a of [FRONT - 0.5, FRONT + 0.5, -0.3, Math.PI + 0.3, BACK]) patch(c, channel, 'torso', top - 0.036, top + 0.001, a - 0.045, a + 0.045, LAYER.bottom + 0.003, 0.0015, 3);

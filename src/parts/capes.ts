@@ -6,11 +6,11 @@ import { ball, facing, lathe, sheet, xf } from '../core/prims';
 import { Ctx, registerPart } from './types';
 import { BACK, FRONT, INK, near, topLayer } from './util';
 
-const _p = new Vector3();
-const _n = new Vector3();
-const _a = new Vector3();
-const _b = new Vector3();
-const _s = new Float32Array(BONE_COUNT);
+export const _p = new Vector3();
+export const _n = new Vector3();
+export const _a = new Vector3();
+export const _b = new Vector3();
+export const _s = new Float32Array(BONE_COUNT);
 
 /** How far the worn top stands off the torso, so cloaks and packs sit on it, not in it. */
 export function topGap(c: Ctx): number {
@@ -86,7 +86,7 @@ export function capeSkin(c: Ctx): (y: number) => Skin {
   };
 }
 
-interface CloakSpec {
+export interface CloakSpec {
   /** Height of the hem above the floor. */
   hemY: number;
   /** Half-width at the hem (the top follows the shoulders). */
@@ -106,7 +106,7 @@ interface CloakSpec {
   over?: number;
 }
 
-interface Cloak {
+export interface Cloak {
   /** Point on the cloth: a = -1 (right edge) … +1 (left edge), v = 0 (yoke) … 1 (hem). */
   point(a: number, v: number, inset: number, out: Vector3): Vector3;
   /** Point on the shoulder yoke, `extra` metres above it. */
@@ -122,7 +122,7 @@ interface Cloak {
  * A cape: a yoke that sits on the shoulders around the neck, and a lined
  * sheet that hangs from its back edge down the cape bones.
  */
-function cloak(c: Ctx, main: string, lining: string, s: CloakSpec): Cloak {
+export function cloak(c: Ctx, main: string, lining: string, s: CloakSpec): Cloak {
   const torso = c.t.torso;
   const d = c.d;
   const gap = topGap(c) + 0.011 + (s.over ?? 0);
@@ -246,7 +246,7 @@ function cloak(c: Ctx, main: string, lining: string, s: CloakSpec): Cloak {
 }
 
 /** Brooch at the throat: a domed disc with a raised rim. */
-function clasp(c: Ctx, channel: string, k: Cloak, r = 0.017, theta = FRONT): void {
+export function clasp(c: Ctx, channel: string, k: Cloak, r = 0.017, theta = FRONT): void {
   const t = c.t.torso;
   k.yoke(k.edge(theta) + 0.012 / t.length, theta, 0.004, _p);
   t.surf(k.edge(theta), theta, _a, _n);
@@ -254,7 +254,7 @@ function clasp(c: Ctx, channel: string, k: Cloak, r = 0.017, theta = FRONT): voi
   lathe(c.m(channel), [[0, 0], [r, 0], [r, 0.005], [r * 0.82, 0.006], [r * 0.78, 0.0035], [r * 0.5, 0.006], [0, 0.007]].map(([x, y]) => [x, y] as [number, number]), m.multiply(xf([0, 0, 0], [90 * DEG, 0, 0])), c.rigid('Chest'), { cols: 14 });
 }
 
-const calfHem = (c: Ctx) => c.d.ankleY + c.d.legL * 0.5;
+export const calfHem = (c: Ctx) => c.d.ankleY + c.d.legL * 0.5;
 
 // ---------------------------------------------------------------------------
 

@@ -13,15 +13,15 @@ import { FRONT, patch, Stroke, strokes, topEase, topLayer } from './util';
  * already has the place.
  */
 
-type Gap = (theta: number, t: number) => number;
+export type Gap = (theta: number, t: number) => number;
 
 /** Thread: a row of short stitches. */
-function ticks(c: Ctx, thread: string, tube: Tube, gap: Gap, list: Stroke[]): void {
+export function ticks(c: Ctx, thread: string, tube: Tube, gap: Gap, list: Stroke[]): void {
   strokes(c, thread, tube, (th, t) => gap(th, t) + 0.0012, list, { taper: false, width: 0.0012, n: 2 });
 }
 
 /** A patch sewn on with big stitches all round. `w` is its width in radians, `h` its height in metres. */
-function sewnPatch(c: Ctx, cloth: string, thread: string, tube: Tube, t: number, theta: number, w: number, h: number, r: number, gap: Gap): void {
+export function sewnPatch(c: Ctx, cloth: string, thread: string, tube: Tube, t: number, theta: number, w: number, h: number, r: number, gap: Gap): void {
   const L = tube.length;
   const t0 = t - h / 2 / L, t1 = t + h / 2 / L;
   const a0 = theta - w / 2, a1 = theta + w / 2;
@@ -47,7 +47,7 @@ function sewnPatch(c: Ctx, cloth: string, thread: string, tube: Tube, t: number,
 }
 
 /** A rip stitched shut: the line of the tear, and cross stitches pulling it closed. It runs from (t0, a0) to (t1, a1). */
-function mend(c: Ctx, tear: string, thread: string, tube: Tube, t0: number, a0: number, t1: number, a1: number, r: number, gap: Gap): void {
+export function mend(c: Ctx, tear: string, thread: string, tube: Tube, t0: number, a0: number, t1: number, a1: number, r: number, gap: Gap): void {
   const L = tube.length;
   const len = Math.hypot((t1 - t0) * L, (a1 - a0) * r);
   strokes(c, tear, tube, (th, t) => gap(th, t) + 0.0004, [[t0, t1, a0, a1]], { taper: true, width: 0.0019 });
@@ -66,7 +66,7 @@ function mend(c: Ctx, tear: string, thread: string, tube: Tube, t0: number, a0: 
 }
 
 /** Tape wound round a limb: a few turns, none quite on top of the last. */
-function taped(c: Ctx, channel: string, tube: Tube, t: number, gap: number, turns = 2, width = 0.024): void {
+export function taped(c: Ctx, channel: string, tube: Tube, t: number, gap: number, turns = 2, width = 0.024): void {
   const L = tube.length;
   for (let i = 0; i < turns; i++) {
     const tc = t + ((i - (turns - 1) / 2) * width * 0.8) / L;
@@ -74,13 +74,13 @@ function taped(c: Ctx, channel: string, tube: Tube, t: number, gap: number, turn
   }
 }
 
-function free(c: Ctx): { armsFree: boolean; kneesFree: boolean; thighsFree: boolean } {
+export function free(c: Ctx): { armsFree: boolean; kneesFree: boolean; thighsFree: boolean } {
   const legs = c.worn.legs?.id;
   return { armsFree: !c.worn.arms, kneesFree: !legs || legs === 'thighrig', thighsFree: !legs || !['thighrig', 'scavenger'].includes(legs) };
 }
 
 /** Where a mend can go: gaps over the worn clothes or the bare skin, or null where plate or strapped gear has the place. */
-function cloth(c: Ctx): { torso: Gap | null; thigh: Gap | null; shin: Gap | null; upper: Gap | null; fore: Gap | null } {
+export function cloth(c: Ctx): { torso: Gap | null; thigh: Gap | null; shin: Gap | null; upper: Gap | null; fore: Gap | null } {
   const top = c.worn.top;
   const bottom = c.worn.bottom;
   const armour = c.has('top', 'armor');
@@ -102,13 +102,13 @@ function cloth(c: Ctx): { torso: Gap | null; thigh: Gap | null; shin: Gap | null
   };
 }
 
-const PATCH_A = { label: 'Patches', color: '#8a6b47', kind: 'cloth' } as const;
-const PATCH_B = { label: 'Odd patch', color: '#58707c', kind: 'denim' } as const;
-const THREAD = { label: 'Thread', color: '#b4502c', kind: 'cloth' } as const;
-const TEAR = { label: 'Tears', color: '#1b1613', kind: 'felt' } as const;
-const TAPE = { label: 'Tape', color: '#a9adb0', kind: 'plastic' } as const;
+export const PATCH_A = { label: 'Patches', color: '#8a6b47', kind: 'cloth' } as const;
+export const PATCH_B = { label: 'Odd patch', color: '#58707c', kind: 'denim' } as const;
+export const THREAD = { label: 'Thread', color: '#b4502c', kind: 'cloth' } as const;
+export const TEAR = { label: 'Tears', color: '#1b1613', kind: 'felt' } as const;
+export const TAPE = { label: 'Tape', color: '#a9adb0', kind: 'plastic' } as const;
 
-function patches(c: Ctx, few = false): void {
+export function patches(c: Ctx, few = false): void {
   const g = cloth(c);
   const leg = c.t.legL;
   const arm = c.t.armL;
@@ -125,7 +125,7 @@ function patches(c: Ctx, few = false): void {
   if (g.torso) sewnPatch(c, few ? 'main' : 'odd', 'thread', torso, torso.m('waist', 0.03), FRONT + 0.78, 0.5, 0.072, 0.14, g.torso);
 }
 
-function mends(c: Ctx, few = false): void {
+export function mends(c: Ctx, few = false): void {
   const g = cloth(c);
   const leg = c.t.legL;
   const arm = c.t.armL;
@@ -140,7 +140,7 @@ function mends(c: Ctx, few = false): void {
   if (g.fore && !few) mend(c, 'tear', 'thread', c.tube('arm', 'L'), arm.m('elbow', 0.07), 95 * DEG, arm.m('elbow', 0.16), 80 * DEG, 0.04, g.fore);
 }
 
-function tapes(c: Ctx, few = false): void {
+export function tapes(c: Ctx, few = false): void {
   const leg = c.t.legL;
   const arm = c.t.armL;
   const skirted = c.has('top', 'skirted');

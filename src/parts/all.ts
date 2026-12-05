@@ -12,3 +12,6 @@ import './neck';
 import './back';
 import './gear';
 import './wear';
+import './historic';
+import './modern';
+import './scifi';

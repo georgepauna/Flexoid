@@ -9,24 +9,24 @@ import { buckle, byIndex, LaceRow, lacing, strap, stud } from './boots';
 import { Cover, Ctx, registerPart, Side } from './types';
 import { band, LAYER, patch, piping, skinAt } from './util';
 
-const X = new Vector3(1, 0, 0);
-const Y = new Vector3(0, 1, 0);
-const _p = new Vector3();
-const _n = new Vector3();
+export const X = new Vector3(1, 0, 0);
+export const Y = new Vector3(0, 1, 0);
+export const _p = new Vector3();
+export const _n = new Vector3();
 
 /** Hand scale relative to the reference hand. */
-const handScale = (c: Ctx) => c.d.handLen / 0.172;
+export const handScale = (c: Ctx) => c.d.handLen / 0.172;
 
 /** Glove leather over the palm, and how much it fattens each finger. */
-const PALM = 0.0034;
-const GROW = 0.0022;
+export const PALM = 0.0034;
+export const GROW = 0.0022;
 
 /** Angles round the hand: thumb side, back of the hand, little-finger side, palm. */
-const BACK = 90 * DEG;
-const PALMSIDE = 270 * DEG;
+export const BACK = 90 * DEG;
+export const PALMSIDE = 270 * DEG;
 
 /** How far the worn top's sleeve stands off the forearm (0 for bare forearms). */
-function sleeveGap(c: Ctx): number {
+export function sleeveGap(c: Ctx): number {
   const id = c.worn.top?.id;
   if (!id) return 0;
   if (['hoodie', 'jacket', 'coat', 'robe'].includes(id)) return LAYER.outer;
@@ -34,12 +34,12 @@ function sleeveGap(c: Ctx): number {
   return 0;
 }
 
-const sideBone = (side: Side, n: string) => ((side === 'L' ? 'Left' : 'Right') + n) as BoneName;
+export const sideBone = (side: Side, n: string) => ((side === 'L' ? 'Left' : 'Right') + n) as BoneName;
 
 // ---- fingers ----------------------------------------------------------------------
 
 /** One finger of the rig, with the same shape and weights the body gives it. */
-interface Digit {
+export interface Digit {
   name: FingerName;
   len: [number, number, number];
   total: number;
@@ -55,7 +55,7 @@ interface Digit {
   on(s: number, angle: number, grow: number, out?: Vector3): Vector3;
 }
 
-function digit(c: Ctx, name: FingerName, sgn: number): Digit {
+export function digit(c: Ctx, name: FingerName, sgn: number): Digit {
   const L = c.rig.fingers[name];
   const side = sgn > 0 ? 'Left' : 'Right';
   const [l0, l1, l2] = L.len;
@@ -123,7 +123,7 @@ function digit(c: Ctx, name: FingerName, sgn: number): Digit {
 }
 
 /** A tube round part of a finger: `st` lists distance from the knuckle and gap from the skin. */
-function fingerTube(c: Ctx, channel: string, dg: Digit, st: [number, number][], cols: number, rigidAt?: number): void {
+export function fingerTube(c: Ctx, channel: string, dg: Digit, st: [number, number][], cols: number, rigidAt?: number): void {
   const pts = st.map(([s]) => dg.on(s, 0, -dg.radius(s)));
   const fixed = rigidAt === undefined ? null : dg.skin(rigidAt);
   const skins = st.map(([s]) => fixed ?? dg.skin(s));
@@ -136,7 +136,7 @@ function fingerTube(c: Ctx, channel: string, dg: Digit, st: [number, number][], 
 }
 
 /** The first joint of a glove finger, cut off with a rolled hem: the rest of the finger stays bare. */
-function fingerSleeve(c: Ctx, channel: string, dg: Digit, end: number, grow: number): void {
+export function fingerSleeve(c: Ctx, channel: string, dg: Digit, end: number, grow: number): void {
   const k = dg.name === 'Thumb' ? 1.25 : 1;
   const start = -0.014 * k * (dg.r0 / 0.0086);
   fingerTube(
@@ -157,7 +157,7 @@ function fingerSleeve(c: Ctx, channel: string, dg: Digit, end: number, grow: num
 }
 
 /** One plate of finger armour, riding on a single bone. */
-function fingerLame(c: Ctx, channel: string, dg: Digit, a: number, b: number, grow: number): void {
+export function fingerLame(c: Ctx, channel: string, dg: Digit, a: number, b: number, grow: number): void {
   fingerTube(
     c,
     channel,
@@ -175,7 +175,7 @@ function fingerLame(c: Ctx, channel: string, dg: Digit, a: number, b: number, gr
 }
 
 /** A seam along a glove finger, `angle` round from its back. */
-function fingerSeam(c: Ctx, channel: string, dg: Digit, angle: number, grow: number, from = 0.002): void {
+export function fingerSeam(c: Ctx, channel: string, dg: Digit, angle: number, grow: number, from = 0.002): void {
   const [l0, l1] = dg.len;
   const end = dg.total - dg.r0 * 1.1;
   const ss = [from, l0 - 0.004, l0, l0 + 0.004, l0 + l1 - 0.004, l0 + l1, l0 + l1 + 0.004, end].filter((s) => s >= from && s <= end);
@@ -191,14 +191,14 @@ function fingerSeam(c: Ctx, channel: string, dg: Digit, angle: number, grow: num
 // ---- hands and cuffs -----------------------------------------------------------------
 
 /** A fitted glove hand: palm shell plus jointed fingers and thumb. */
-function hand(c: Ctx, channel: string, side: Side, sgn: number, off = PALM, grow = GROW): void {
+export function hand(c: Ctx, channel: string, side: Side, sgn: number, off = PALM, grow = GROW): void {
   c.loft(channel, c.tube('hand', side), { from: 0, to: 1, offset: off, rows: 20 });
   fingers(c, channel, sgn, grow);
   thumb(c, channel, sgn, grow);
 }
 
 /** Fourchette seams down both sides of every finger, and one along the thumb. */
-function fingerSeams(c: Ctx, channel: string, sgn: number, grow = GROW): void {
+export function fingerSeams(c: Ctx, channel: string, sgn: number, grow = GROW): void {
   for (const f of FINGERS) {
     const dg = digit(c, f, sgn);
     if (f === 'Thumb') fingerSeam(c, channel, dg, 20 * DEG, grow, dg.len[0] * 0.5);
@@ -207,21 +207,21 @@ function fingerSeams(c: Ctx, channel: string, sgn: number, grow = GROW): void {
 }
 
 /** The three "points": lines of stitching fanning over the back of the hand. */
-function points(c: Ctx, channel: string, side: Side, off: number): void {
+export function points(c: Ctx, channel: string, side: Side, off: number): void {
   const h = c.tube('hand', side);
   const hs = handScale(c);
   for (const a of [56, 90, 124]) piping(c, channel, h, (f) => [lerp(h.m('knuckles', -0.014 * hs), h.m('wrist', 0.026 * hs), f), (a - (a - 90) * 0.3 * f) * DEG], off + 0.0002, 0.001, 5);
 }
 
 /** The sleeve of a glove on the forearm: `len` metres up from the wrist, closing in to the hand. */
-function cuff(c: Ctx, channel: string, side: Side, len: number, off: number | ((k: number, theta: number, t: number) => number), lip = 0.004, to = PALM + 0.0008): void {
+export function cuff(c: Ctx, channel: string, side: Side, len: number, off: number | ((k: number, theta: number, t: number) => number), lip = 0.004, to = PALM + 0.0008): void {
   const arm = c.tube('arm', side);
   const fn = typeof off === 'function' ? off : () => off;
   c.loft(channel, arm, { from: arm.m('wrist', -len), to: 1, offset: (k, th, t) => lerp(fn(k, th, t), to, smoothstep(arm.m('wrist', -0.018), arm.m('wrist', 0.006), t)), lipStart: lip, rows: 30 });
 }
 
 /** A strap round the wrist that buckles on the back of it. */
-function wristStrap(c: Ctx, strapCh: string, buckleCh: string, side: Side, at: number, width: number, base: number, theta = BACK): void {
+export function wristStrap(c: Ctx, strapCh: string, buckleCh: string, side: Side, at: number, width: number, base: number, theta = BACK): void {
   const arm = c.tube('arm', side);
   const t = arm.m('wrist', -at);
   const dt = width / 2 / arm.length;
@@ -241,7 +241,7 @@ function wristStrap(c: Ctx, strapCh: string, buckleCh: string, side: Side, at: n
 }
 
 /** A pair of lace holes either side of an angle on the forearm. */
-function armRow(arm: Tube, t: number, theta: number, half: number, off: number): LaceRow {
+export function armRow(arm: Tube, t: number, theta: number, half: number, off: number): LaceRow {
   const row: LaceRow = { a: new Vector3(), b: new Vector3(), m: new Vector3(), n: new Vector3(), skin: skinAt(arm, t) };
   arm.surf(t, theta - half, _p, _n);
   row.a.copy(_p).addScaledVector(_n, off);
@@ -252,7 +252,7 @@ function armRow(arm: Tube, t: number, theta: number, half: number, off: number):
   return row;
 }
 
-function gloveCovers(c: Ctx, len: number, hands = true): Cover[] {
+export function gloveCovers(c: Ctx, len: number, hands = true): Cover[] {
   const from = c.t.armL.m('wrist', -len + 0.02);
   const out: Cover[] = [];
   if (len > 0.03) out.push({ tube: 'armL', from, to: 1 }, { tube: 'armR', from, to: 1 });
@@ -291,7 +291,7 @@ registerPart({
   covers: (c) => gloveCovers(c, 0.05),
 });
 
-const longLen = (c: Ctx) => c.d.wristX - c.d.elbowX + 0.07;
+export const longLen = (c: Ctx) => c.d.wristX - c.d.elbowX + 0.07;
 registerPart({
   id: 'long',
   slot: 'gloves',
@@ -327,7 +327,7 @@ registerPart({
   covers: (c) => gloveCovers(c, longLen(c)),
 });
 
-const GAUNTLET_LEN = 0.15;
+export const GAUNTLET_LEN = 0.15;
 registerPart({
   id: 'gauntlets',
   slot: 'gloves',
@@ -586,7 +586,7 @@ registerPart({
   covers: (c) => gloveCovers(c, 0.09),
 });
 
-const bracerSpan = (c: Ctx) => {
+export const bracerSpan = (c: Ctx) => {
   const fore = c.d.wristX - c.d.elbowX;
   return { len: fore * 0.74, end: 0.014 };
 };

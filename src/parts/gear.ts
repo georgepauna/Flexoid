@@ -17,12 +17,12 @@ import { BACK, FRONT, INK, LAYER, piping, rivets, skinAt, skirt, spread, topEase
  * and sits just outside, so any of it goes with any outfit.
  */
 
-const Y = new Vector3(0, 1, 0);
+export const Y = new Vector3(0, 1, 0);
 
 // ---- placing things ---------------------------------------------------------------
 
 /** A point `off` above a tube's surface, with the normal there. */
-function on(tube: Tube, t: number, theta: number, off: number): Pt {
+export function on(tube: Tube, t: number, theta: number, off: number): Pt {
   const p = new Vector3();
   const n = new Vector3();
   tube.surf(t, theta, p, n);
@@ -31,15 +31,15 @@ function on(tube: Tube, t: number, theta: number, off: number): Pt {
 }
 
 /** A frame lying on a surface: x across, y as near `up` as the surface allows, z straight out. */
-function frame(at: Pt, up: Vector3, lift = 0): Matrix4 {
+export function frame(at: Pt, up: Vector3, lift = 0): Matrix4 {
   const z = at.n.clone().normalize();
   const y = up.clone().addScaledVector(z, -up.dot(z)).normalize();
   const x = new Vector3().crossVectors(y, z);
   return new Matrix4().makeBasis(x, y, z).setPosition(at.p.clone().addScaledVector(z, lift));
 }
-const _sc = new Vector3();
+export const _sc = new Vector3();
 
-interface SlabOpts {
+export interface SlabOpts {
   /** 0.5 = a soft pillow, 0.85 = nearly a box. */
   square?: number;
   /** Wider at the top than the bottom by this fraction (negative: the other way). */
@@ -52,7 +52,7 @@ interface SlabOpts {
  * A rounded slab lying on a surface: pouches, pads, plates, holsters. `w` is
  * its width across, `h` its height along `up`, `d` how far it stands out.
  */
-function slab(sink: Sink, at: Pt, up: Vector3, w: number, h: number, d: number, skin: Skin, o: SlabOpts = {}): void {
+export function slab(sink: Sink, at: Pt, up: Vector3, w: number, h: number, d: number, skin: Skin, o: SlabOpts = {}): void {
   const sq = o.square ?? 0.7;
   const taper = o.taper ?? 0;
   const m = frame(at, up).scale(_sc.set(w / 2, h / 2, d * sq));
@@ -67,12 +67,12 @@ function slab(sink: Sink, at: Pt, up: Vector3, w: number, h: number, d: number, 
 }
 
 /** A flat-faced plate. */
-function plate(sink: Sink, at: Pt, up: Vector3, w: number, h: number, d: number, skin: Skin): void {
+export function plate(sink: Sink, at: Pt, up: Vector3, w: number, h: number, d: number, skin: Skin): void {
   box(sink, frame(at, up, d / 2 - 0.002), [w, h, d + 0.004], skin);
 }
 
 /** A wire ring lying on a surface. */
-function ringOn(sink: Sink, at: Pt, r: number, wire: number, skin: Skin, squash = 1): void {
+export function ringOn(sink: Sink, at: Pt, r: number, wire: number, skin: Skin, squash = 1): void {
   const m = frame(at, Y, wire);
   const pts: Vector3[] = [];
   for (let i = 0; i < 12; i++) pts.push(new Vector3(Math.cos((i / 12) * TAU) * r, Math.sin((i / 12) * TAU) * r * squash, 0).applyMatrix4(m));
@@ -80,7 +80,7 @@ function ringOn(sink: Sink, at: Pt, r: number, wire: number, skin: Skin, squash 
 }
 
 /** A spike standing on a surface. */
-function spike(sink: Sink, at: Pt, r: number, len: number, skin: Skin): void {
+export function spike(sink: Sink, at: Pt, r: number, len: number, skin: Skin): void {
   const z = at.n.clone().normalize();
   const x = new Vector3().crossVectors(Math.abs(z.y) > 0.9 ? new Vector3(1, 0, 0) : Y, z).normalize();
   const m = new Matrix4().makeBasis(x, z, new Vector3().crossVectors(x, z)).setPosition(at.p.clone().addScaledVector(z, len / 2 - 0.001));
@@ -88,7 +88,7 @@ function spike(sink: Sink, at: Pt, r: number, len: number, skin: Skin): void {
 }
 
 /** A pouch with a flap and a snap. */
-function pouch(c: Ctx, body: string, flap: string, snap: string, at: Pt, up: Vector3, w: number, h: number, d: number, skin: Skin): void {
+export function pouch(c: Ctx, body: string, flap: string, snap: string, at: Pt, up: Vector3, w: number, h: number, d: number, skin: Skin): void {
   const y = up.clone().addScaledVector(at.n, -up.dot(at.n)).normalize();
   slab(c.m(body), { p: at.p.clone().addScaledVector(at.n, d * 0.15), n: at.n }, up, w, h, d * 0.85, skin, { square: 0.74 });
   const fp = at.p.clone().addScaledVector(y, h * 0.23).addScaledVector(at.n, d * 0.36);
@@ -96,13 +96,13 @@ function pouch(c: Ctx, body: string, flap: string, snap: string, at: Pt, up: Vec
   stud(c.m(snap), at.p.clone().addScaledVector(y, h * 0.03).addScaledVector(at.n, d * 1.17), at.n, Math.min(w, h) * 0.085, skin);
 }
 
-function mixSkin(...parts: [BoneName, number][]): Skin {
+export function mixSkin(...parts: [BoneName, number][]): Skin {
   const s = new Float32Array(BONE_COUNT) as Skin;
   for (const [b, w] of parts) s[BONE_INDEX[b]] = w;
   return s;
 }
 
-type Gap = (theta: number, t: number) => number;
+export type Gap = (theta: number, t: number) => number;
 export const BARE = 0.0055;
 
 /** A strap round a limb. */
@@ -114,7 +114,7 @@ export function strap(c: Ctx, channel: string, tube: Tube, t0: number, t1: numbe
 // ---- what is worn underneath ------------------------------------------------------
 
 /** How far out a belt has to sit to lie on whatever covers the hips. */
-function waistGap(c: Ctx): Gap {
+export function waistGap(c: Ctx): Gap {
   const b = c.worn.bottom;
   const under = !b ? LAYER.under : b.id === 'plate' ? LAYER.armor + 0.006 : c.has('bottom', 'bulky') ? LAYER.bottom + 0.009 : LAYER.bottom + 0.004;
   const top = c.worn.top;
@@ -161,7 +161,7 @@ export function armGap(c: Ctx, fore = false): number {
 
 // ---- belts ---------------------------------------------------------------------------
 
-interface BeltOpts {
+export interface BeltOpts {
   /** Height of the belt's middle (reference metres above the floor). */
   y: number;
   width: number;
@@ -172,10 +172,10 @@ interface BeltOpts {
   /** Extra gap, for a belt worn over another piece. */
   extra?: number;
 }
-type BeltAt = (theta: number, lift?: number, dy?: number) => Pt;
+export type BeltAt = (theta: number, lift?: number, dy?: number) => Pt;
 
 /** A belt round the hips. Returns a locator for points on its outer face. */
-function belt(c: Ctx, channel: string, o: BeltOpts): BeltAt {
+export function belt(c: Ctx, channel: string, o: BeltOpts): BeltAt {
   const torso = c.t.torso;
   const gap = waistGap(c);
   const thick = o.thick ?? 0.0045;
@@ -194,10 +194,10 @@ function belt(c: Ctx, channel: string, o: BeltOpts): BeltAt {
     return on(torso, t, th, gap(th, t) + extra + thick + lift);
   };
 }
-const hipSkin = (c: Ctx, p: Vector3): Skin => skinAt(c.t.torso, c.t.torso.tOf(p.y));
+export const hipSkin = (c: Ctx, p: Vector3): Skin => skinAt(c.t.torso, c.t.torso.tOf(p.y));
 
 /** A square frame buckle with a plate behind it. */
-function plateBuckle(c: Ctx, channel: string, at: Pt, w: number, h: number): void {
+export function plateBuckle(c: Ctx, channel: string, at: Pt, w: number, h: number): void {
   const sk = hipSkin(c, at.p);
   plate(c.m(channel), at, Y, w * 0.82, h * 0.8, 0.004, sk);
   const m = frame(at, Y, 0.0055);
@@ -348,14 +348,14 @@ registerPart({
 // ---- harnesses ---------------------------------------------------------------------
 
 /** A loop slung from one shoulder to the far side of the body. Returns a locator along it. */
-function sling(c: Ctx, o: { hi: number; lo: number; top: number; extra?: number }): (theta: number, lift?: number) => Pt {
+export function sling(c: Ctx, o: { hi: number; lo: number; top: number; extra?: number }): (theta: number, lift?: number) => Pt {
   const gap = topGap(c) + (c.has('cape') ? 0.016 : 0.003) + (o.extra ?? 0);
   const clear = shoulderClear(c, gap);
   const yc = (o.hi + o.lo) / 2;
   const A = (o.hi - o.lo) / 2;
   return (th, lift = 0) => onTorso(c, th, yc + A * Math.cos(th - o.top), gap + lift, clear);
 }
-function slingStrap(c: Ctx, channel: string, at: (theta: number) => Pt, halfW: number, thick = 0.004): void {
+export function slingStrap(c: Ctx, channel: string, at: (theta: number) => Pt, halfW: number, thick = 0.004): void {
   const N = c.n(46);
   const pts: Pt[] = [];
   for (let i = 0; i < N; i++) pts.push(at((i / N) * TAU));
@@ -448,7 +448,7 @@ registerPart({
 });
 
 /** A guard over one shoulder: a ridged dome and two lames down the arm. */
-function shoulderGuard(c: Ctx, side: Side, main: string, trim: string, spikes = 0): void {
+export function shoulderGuard(c: Ctx, side: Side, main: string, trim: string, spikes = 0): void {
   const d = c.d;
   const sgn = side === 'L' ? 1 : -1;
   const arm = c.t.armL;
@@ -500,7 +500,7 @@ registerPart({
 // ---- arms ------------------------------------------------------------------------------
 
 /** Bandage wound round a limb: each turn overlaps the last. */
-function wrapping(c: Ctx, channel: string, tube: Tube, t0: number, t1: number, gap: number, pitch = 0.023, ink = 'ink'): void {
+export function wrapping(c: Ctx, channel: string, tube: Tube, t0: number, t1: number, gap: number, pitch = 0.023, ink = 'ink'): void {
   const L = tube.length;
   // the edge of each turn, drawn in
   const turns = Math.floor(((t1 - t0) * L) / pitch);
@@ -527,7 +527,7 @@ function wrapping(c: Ctx, channel: string, tube: Tube, t0: number, t1: number, g
 }
 
 /** A hard pad strapped over a joint. */
-function jointPad(c: Ctx, pad: string, cap: string, strapCh: string, tube: Tube, tJ: number, theta: number, gap: number, w: number, h: number, dp: number): void {
+export function jointPad(c: Ctx, pad: string, cap: string, strapCh: string, tube: Tube, tJ: number, theta: number, gap: number, w: number, h: number, dp: number): void {
   const sk = skinAt(tube, tJ);
   const at = on(tube, tJ, theta, gap);
   const half = h / tube.length;
@@ -537,7 +537,7 @@ function jointPad(c: Ctx, pad: string, cap: string, strapCh: string, tube: Tube,
 }
 
 /** A leather bracer with a plate on the back of the forearm and buckled straps. */
-function bracer(c: Ctx, side: Side, main: string, plateCh: string, metal: string): void {
+export function bracer(c: Ctx, side: Side, main: string, plateCh: string, metal: string): void {
   const arm = c.t.armL;
   const tube = c.tube('arm', side);
   const g = armGap(c, true);
@@ -558,7 +558,7 @@ function bracer(c: Ctx, side: Side, main: string, plateCh: string, metal: string
 }
 
 /** A band round the upper arm. */
-function armBand(c: Ctx, side: Side, channel: string, metal: string, at = 0.02, width = 0.026): void {
+export function armBand(c: Ctx, side: Side, channel: string, metal: string, at = 0.02, width = 0.026): void {
   const arm = c.t.armL;
   const tube = c.tube('arm', side);
   const g = armGap(c);
@@ -570,7 +570,7 @@ function armBand(c: Ctx, side: Side, channel: string, metal: string, at = 0.02, 
 }
 
 /** A cuff with a row of spikes. */
-function spikedCuff(c: Ctx, side: Side, channel: string, metal: string): void {
+export function spikedCuff(c: Ctx, side: Side, channel: string, metal: string): void {
   const arm = c.t.armL;
   const tube = c.tube('arm', side);
   const g = armGap(c, true);
@@ -582,7 +582,7 @@ function spikedCuff(c: Ctx, side: Side, channel: string, metal: string): void {
   for (let i = 0; i < 9; i++) spike(c.m(metal), on(tube, t, (i / 9) * TAU + 0.3, g + 0.0048), 0.0068, 0.022, sk);
 }
 
-const WRAP = { label: 'Wraps', color: '#cdc2a5', kind: 'cloth' } as const;
+export const WRAP = { label: 'Wraps', color: '#cdc2a5', kind: 'cloth' } as const;
 
 registerPart({
   id: 'wraps',
@@ -664,13 +664,13 @@ registerPart({
 
 // ---- legs ------------------------------------------------------------------------------
 
-function kneePad(c: Ctx, side: Side, pad: string, cap: string, strapCh: string): void {
+export function kneePad(c: Ctx, side: Side, pad: string, cap: string, strapCh: string): void {
   const leg = c.t.legL;
   jointPad(c, pad, cap, strapCh, c.tube('leg', side), leg.m('knee', 0.006), 90 * DEG, legGap(c, true) + 0.002, 0.112, 0.15, 0.03);
 }
 
 /** A plate down the front of the shin with two straps round the calf. */
-function shinGuard(c: Ctx, side: Side, main: string, strapCh: string, metal: string): void {
+export function shinGuard(c: Ctx, side: Side, main: string, strapCh: string, metal: string): void {
   const leg = c.t.legL;
   const tube = c.tube('leg', side);
   const g = shinGap(c);
@@ -699,7 +699,7 @@ function shinGuard(c: Ctx, side: Side, main: string, strapCh: string, metal: str
 }
 
 /** A pouch strapped to the thigh, hung from the belt line. */
-function thighRig(c: Ctx, side: Side, main: string, pouchCh: string, metal: string): void {
+export function thighRig(c: Ctx, side: Side, main: string, pouchCh: string, metal: string): void {
   const sgn = side === 'L' ? 1 : -1;
   const leg = c.t.legL;
   const tube = c.tube('leg', side);
@@ -722,7 +722,7 @@ function thighRig(c: Ctx, side: Side, main: string, pouchCh: string, metal: stri
   sweep(c.m(main), [a.p, a.p.clone().lerp(topP, 0.5).addScaledVector(a.n, 0.005), topP], () => [0.012, 0.0028], (_q, f) => (f < 0.4 ? hips : sk), { cols: 6, up: a.n });
 }
 
-const PAD_CHANNELS = {
+export const PAD_CHANNELS = {
   main: { label: 'Pads', color: '#33363b', kind: 'rubber' },
   cap: { label: 'Caps', color: '#8a8d93', kind: 'metal' },
   strap: { label: 'Straps', color: '#1f1f22', kind: 'cloth' },

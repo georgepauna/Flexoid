@@ -6,7 +6,7 @@ import { buildRig, Rig } from './core/rig';
 import { buildBody, DEFAULT_FACE, FaceOptions } from './body/body';
 import { eyeTexture, faceTextures, faceTexturesSliced, HeadGrid } from './body/head';
 import { Cover, Ctx, getPart, PartDef, SlotId, SLOTS } from './parts/types';
-import { DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
+import { Condition, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
 import { makeMaterial } from './materials';
 import { packColors, shadeOcclusion } from './core/occlusion';
 import { bakeClip, CLIP_INFO, ClipName } from './anim/clips';
@@ -50,6 +50,7 @@ export class Flexoid {
   private face: FaceOptions;
   private parts: Partial<Record<SlotId, PartSelection>> = {};
   private detail = 1;
+  private condition: Condition = 'pristine';
   private faceSize = 1024;
   private faceTicket = 0;
   private meshes = new Map<string, SkinnedMesh>();
@@ -78,6 +79,7 @@ export class Flexoid {
     this.palette = { ...DEFAULT_PALETTE, ...config.colors };
     this.face = { ...DEFAULT_FACE, ...config.face };
     this.detail = config.detail ?? 1;
+    this.condition = config.condition ?? 'pristine';
     this.applyParts(config.parts ?? {});
     this.rebuild();
   }
@@ -90,6 +92,7 @@ export class Flexoid {
     this.palette = { ...DEFAULT_PALETTE, ...config.colors };
     this.face = { ...DEFAULT_FACE, ...config.face };
     this.detail = config.detail ?? 1;
+    this.condition = config.condition ?? 'pristine';
     this.parts = {};
     this.applyParts(config.parts ?? {});
     return this.rebuild();
@@ -128,6 +131,21 @@ export class Flexoid {
     return this.rebuild();
   }
 
+  /** How used the outfit is, or with a slot, that one piece (null: follow the outfit again). */
+  setCondition(condition: Condition | null, slot?: SlotId): this {
+    if (slot) {
+      const sel = this.parts[slot];
+      if (!sel) return this;
+      if (condition) sel.condition = condition;
+      else delete sel.condition;
+    } else this.condition = condition ?? 'pristine';
+    return this.rebuild();
+  }
+  /** The condition a slot is built with (without a slot: the outfit's). */
+  getCondition(slot?: SlotId): Condition {
+    return (slot && this.parts[slot]?.condition) || this.condition;
+  }
+
   setDetail(detail: number): this {
     this.detail = detail;
     return this.rebuild();
@@ -151,9 +169,15 @@ export class Flexoid {
     const parts: FlexoidConfig['parts'] = {};
     for (const s of SLOTS) {
       const sel = this.parts[s];
-      parts[s] = sel ? (sel.colors && Object.keys(sel.colors).length ? { id: sel.id, colors: { ...sel.colors } } : sel.id) : null;
+      if (!sel) parts[s] = null;
+      else if ((sel.colors && Object.keys(sel.colors).length) || sel.condition) {
+        const out: PartSelection = { id: sel.id };
+        if (sel.colors && Object.keys(sel.colors).length) out.colors = { ...sel.colors };
+        if (sel.condition) out.condition = sel.condition;
+        parts[s] = out;
+      } else parts[s] = sel.id;
     }
-    return { body: { ...this.body }, colors: { ...this.palette }, face: { ...this.face }, parts, detail: this.detail };
+    return { body: { ...this.body }, colors: { ...this.palette }, face: { ...this.face }, parts, condition: this.condition, detail: this.detail };
   }
 
   /** A bone to parent props to (weapons in a hand, a pet on a shoulder…). */
@@ -229,7 +253,8 @@ export class Flexoid {
       const slot = key as SlotId;
       if (!SLOTS.includes(slot)) continue;
       const v = parts[slot];
-      const sel = typeof v === 'string' ? { id: v } : v ? { id: v.id, colors: v.colors ? { ...v.colors } : undefined } : null;
+      const sel: PartSelection | null = typeof v === 'string' ? { id: v } : v ? { id: v.id, colors: v.colors ? { ...v.colors } : undefined } : null;
+      if (sel && typeof v === 'object' && v && v.condition && CONDITIONS.includes(v.condition)) sel.condition = v.condition;
       if (sel && sel.id !== 'none' && getPart(slot, sel.id)) this.parts[slot] = sel;
       else delete this.parts[slot];
     }
@@ -384,6 +409,8 @@ export class Flexoid {
     for (const [slot, def, sel] of worn) {
       if (slot === 'hair' && c.hideHair) continue;
       c.b = new MeshBuilder();
+      c.part = def;
+      c.condition = slot === 'hair' || slot === 'beard' ? 0 : Math.max(0, CONDITIONS.indexOf(sel.condition ?? this.condition));
       def.build(c);
       if (def.covers) covers.push(...def.covers(c));
       this.commit(slot, c.b, K, seen, (ch) => {
@@ -393,6 +420,8 @@ export class Flexoid {
       });
     }
     c.b = new MeshBuilder();
+    c.part = null;
+    c.condition = 0;
     this.headGrid = buildBody(c, this.face, covers);
     this.commit('body', c.b, K, seen, (ch) => {
       const cd = BODY_CHANNELS[ch as keyof typeof BODY_CHANNELS];

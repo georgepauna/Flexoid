@@ -7,19 +7,19 @@ import { backLine, shoulderClear, topGap } from './capes';
 import { Ctx, registerPart } from './types';
 import { FRONT, topEase } from './util';
 
-const _p = new Vector3();
-const _n = new Vector3();
-const _t = new Vector3();
-const _s = new Vector3();
-const _h = new Vector3();
+export const _p = new Vector3();
+export const _n = new Vector3();
+export const _t = new Vector3();
+export const _s = new Vector3();
+export const _h = new Vector3();
 
 /** How far behind the spine things carried on the back sit: on the top, and outside a cape. */
-function stand(c: Ctx): number {
+export function stand(c: Ctx): number {
   return backLine(c)(c.d.chestY + 0.06) + topGap(c) + (c.has('cape') ? 0.052 : 0.005);
 }
 
 /** Width of the back relative to the reference body, for sizing what hangs on it. */
-function backScale(c: Ctx): number {
+export function backScale(c: Ctx): number {
   c.t.torso.pos(c.t.torso.m('chest'), 0, _p);
   return clamp(_p.x / 0.176, 0.85, 1.3);
 }
@@ -109,7 +109,7 @@ export function torsoSkin(c: Ctx): (p: Vector3) => Skin {
  * A strap slung from the right shoulder to the left hip and round the back,
  * with a buckle on the chest: what quivers, scabbards and shields hang from.
  */
-function baldric(c: Ctx, channel: string, metal: string, halfW = 0.015): void {
+export function baldric(c: Ctx, channel: string, metal: string, halfW = 0.015): void {
   const d = c.d;
   const gap = topGap(c) + (c.has('cape') ? 0.016 : 0.003);
   const clear = shoulderClear(c, gap);
@@ -133,7 +133,7 @@ function baldric(c: Ctx, channel: string, metal: string, halfW = 0.015): void {
 }
 
 /** Local frame of something lying diagonally across the back: +Y runs up towards the right shoulder. */
-function slung(c: Ctx, depth: number, lift: number, angle: number, x = 0): Matrix4 {
+export function slung(c: Ctx, depth: number, lift: number, angle: number, x = 0): Matrix4 {
   return xf([x, c.d.chestY + lift, -(stand(c) + depth)], [0, 0, angle]);
 }
 
@@ -354,7 +354,7 @@ registerPart({
 });
 
 /** One wing: layered rows of feathers hanging from an arched leading edge. */
-function wing(c: Ctx, sgn: number, z0: number, k: number): void {
+export function wing(c: Ctx, sgn: number, z0: number, k: number): void {
   const d = c.d;
   const chest = c.rigid('Chest');
   const sY = d.shoulderY;

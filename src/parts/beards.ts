@@ -7,13 +7,13 @@ import { ChannelDef, Ctx, registerPart } from './types';
 import { fromFront, strand, T } from './hair';
 import { topLayer } from './util';
 
-const FRONT = 90 * DEG;
-const BEARD: Record<string, ChannelDef> = { main: { label: 'Hair', color: '@hair', kind: 'hair' } };
-const _p = new Vector3();
-const _n = new Vector3();
+export const FRONT = 90 * DEG;
+export const BEARD: Record<string, ChannelDef> = { main: { label: 'Hair', color: '@hair', kind: 'hair' } };
+export const _p = new Vector3();
+export const _n = new Vector3();
 
 /** Two lobes under the nose. `droop` pulls the ends down, `size` thickens it, `curl` flicks the tips up. */
-function moustache(c: Ctx, size = 1, droop = 1, width = 21, curl = 0): void {
+export function moustache(c: Ctx, size = 1, droop = 1, width = 21, curl = 0): void {
   const head = c.t.head;
   const hs = c.d.hs;
   const pts: Vector3[] = [];
@@ -44,7 +44,7 @@ function moustache(c: Ctx, size = 1, droop = 1, width = 21, curl = 0): void {
  * Beard hugging the jaw. `top` is the upper edge (head t) by degrees from the
  * front; it thins out to nothing at its edges so it blends into the cheeks.
  */
-function jawBeard(c: Ctx, top: (a: number) => number, thick: number, reach = 98, chin = 0.012): void {
+export function jawBeard(c: Ctx, top: (a: number) => number, thick: number, reach = 98, chin = 0.012): void {
   const hs = c.d.hs;
   c.loft('main', 'head', {
     from: 0,
@@ -62,10 +62,10 @@ function jawBeard(c: Ctx, top: (a: number) => number, thick: number, reach = 98,
   });
 }
 
-const tuftW = (f: number): number => (0.5 + 0.5 * smoothstep(0, 0.3, f)) * Math.pow(Math.max(0, 1 - Math.pow(f, 2.2)), 0.85);
+export const tuftW = (f: number): number => (0.5 + 0.5 * smoothstep(0, 0.3, f)) * Math.pow(Math.max(0, 1 - Math.pow(f, 2.2)), 0.85);
 
 /** Head t (real) of the edge of the jaw at an angle: below it the head turns under. */
-function jawT(c: Ctx, th: number): number {
+export function jawT(c: Ctx, th: number): number {
   for (let t = 0.01; t < 0.3; t += 0.01) {
     c.t.head.surf(t, th, _p, _n);
     if (_n.y > -0.45) return t;
@@ -73,7 +73,7 @@ function jawT(c: Ctx, th: number): number {
   return 0.3;
 }
 
-interface Tuft {
+export interface Tuft {
   /** Root and tip: angle round the head and real head t. */
   th0: number;
   t0: number;
@@ -89,7 +89,7 @@ interface Tuft {
 }
 
 /** One chunky tuft of beard: lies on the face from its root and ends in a point. */
-function tuft(c: Ctx, o: Tuft): void {
+export function tuft(c: Ctx, o: Tuft): void {
   const hs = c.d.hs;
   const C: Vector3[] = [];
   const N: Vector3[] = [];
@@ -110,7 +110,7 @@ function tuft(c: Ctx, o: Tuft): void {
  * Break a jaw beard into tufts: a row down the cheeks and a fringe along the
  * jaw whose points hang clear of it. `len` is how far they hang at the chin.
  */
-function jawTufts(c: Ctx, top: (a: number) => number, thick: number, reach: number, len: number, chin = 0.012): void {
+export function jawTufts(c: Ctx, top: (a: number) => number, thick: number, reach: number, len: number, chin = 0.012): void {
   let seed = 3;
   for (const [count, row] of [[9, 0], [12, 1]] as const) {
     for (let i = 0; i < count; i++) {
@@ -143,7 +143,7 @@ function jawTufts(c: Ctx, top: (a: number) => number, thick: number, reach: numb
   }
 }
 
-const FULL_TOP = curve([[0, 0.152], [14, 0.156], [22, 0.18], [30, 0.232], [42, 0.285], [58, 0.345], [78, 0.43], [98, 0.44]]);
+export const FULL_TOP = curve([[0, 0.152], [14, 0.156], [22, 0.18], [30, 0.232], [42, 0.285], [58, 0.345], [78, 0.43], [98, 0.44]]);
 
 registerPart({
   id: 'moustache',
@@ -182,7 +182,7 @@ registerPart({
   },
 });
 
-const _skin = new Float32Array(BONE_COUNT);
+export const _skin = new Float32Array(BONE_COUNT);
 
 registerPart({
   id: 'long',

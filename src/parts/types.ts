@@ -5,7 +5,7 @@ import { Dims, Rig, TubeName } from '../core/rig';
 import { Tube } from '../core/tube';
 import { shoulderSkin, ShoulderSkin } from '../body/shoulder';
 
-export const SLOTS = ['hair', 'beard', 'hat', 'glasses', 'top', 'bottom', 'boots', 'gloves', 'cape', 'neck', 'back', 'belt', 'harness', 'arms', 'legs', 'wear'] as const;
+export const SLOTS = ['hair', 'beard', 'hat', 'glasses', 'top', 'bottom', 'boots', 'gloves', 'cape', 'neck', 'back', 'belt', 'harness', 'arms', 'legs', 'mask', 'shoulders', 'hip', 'wear'] as const;
 export type SlotId = (typeof SLOTS)[number];
 
 export const SLOT_LABELS: Record<SlotId, string> = {
@@ -24,6 +24,9 @@ export const SLOT_LABELS: Record<SlotId, string> = {
   harness: 'Harness',
   arms: 'Arm gear',
   legs: 'Leg gear',
+  mask: 'Mask',
+  shoulders: 'Shoulders',
+  hip: 'Hip',
   wear: 'Wear & tear',
 };
 
@@ -67,6 +70,26 @@ export class Ctx {
   t: Record<TubeName, Tube>;
   /** Mesh density multiplier. */
   detail = 1;
+  /** The part being built, and how worn it is: 0 pristine, 1 worn, 2 ragged, 3 torn. */
+  part: PartDef | null = null;
+  condition = 0;
+  /** Hems fray and trims come off from here on. */
+  get ragged(): boolean {
+    return this.condition >= 2;
+  }
+  get torn(): boolean {
+    return this.condition >= 3;
+  }
+  /** A number in 0..1 that stays the same for this part and this n: which button is missing, which plate is dented. */
+  rand(n = 0): number {
+    const id = this.part ? this.part.slot + '/' + this.part.id : '';
+    let h = 2166136261 ^ Math.imul(n + 1, 0x9e3779b1);
+    for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+    h ^= h >>> 15;
+    h = Math.imul(h, 0x2c1b3c6d);
+    h ^= h >>> 12;
+    return (h >>> 0) / 4294967296;
+  }
   b!: MeshBuilder;
   worn: Partial<Record<SlotId, PartDef>> = {};
   /** Set while a hat that tucks hair is worn. */

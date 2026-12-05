@@ -7,9 +7,9 @@ import { Ctx, Cover, registerPart } from './types';
 import { BACK, band, creases, finer, FRONT, INK, joint, LAYER, near, patch, piping, pleatLines, ridge, rivets, shoulderCaps, skinAt, skirt, skirtLines, spread, strokes, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
 import { buckle } from './bottoms';
 
-type Line = (theta: number) => number;
-const _p = new Vector3();
-const _n = new Vector3();
+export type Line = (theta: number) => number;
+export const _p = new Vector3();
+export const _n = new Vector3();
 
 /** A round neckline that dips a little at the front. `depth` deepens the scoop (metres). */
 export function neckline(c: Ctx, depth = 0): Line {
@@ -63,7 +63,7 @@ export function sleeves(c: Ctx, channel: string, to: number, offset: number | ((
   );
 }
 
-type Fit = (theta: number, t: number) => number;
+export type Fit = (theta: number, t: number) => number;
 
 /**
  * The gap of a fitted sleeve: full at the shoulder seam, close on the upper arm
@@ -113,7 +113,7 @@ export function fittedSleeves(c: Ctx, channel: string, to: number, off: Fit, o: 
 }
 
 /** The lines a shirt body needs: side seams, drag lines at the waist and out of the armpits. */
-function bodyLines(c: Ctx, ink: string, off: Fit, hem: number, o: { front?: number; back?: boolean; armpit?: boolean } = {}): void {
+export function bodyLines(c: Ctx, ink: string, off: Fit, hem: number, o: { front?: number; back?: boolean; armpit?: boolean } = {}): void {
   const t = c.t.torso;
   const w = t.m('waist');
   const L = t.length;
@@ -141,18 +141,18 @@ function bodyLines(c: Ctx, ink: string, off: Fit, hem: number, o: { front?: numb
 }
 
 /** A shirt front: a buttoned placket from hem to neck. */
-function placket(c: Ctx, channel: string, t0: number, t1: number, offset: number, count = 6): void {
+export function placket(c: Ctx, channel: string, t0: number, t1: number, offset: number, count = 6): void {
   ridge(c, channel, 'torso', t0, t1, FRONT, 0.055, offset, 0.0015, 30);
   buttons(c, channel, t0 + (t1 - t0) * 0.08, t1 - (t1 - t0) * 0.04, count, FRONT, offset + 0.0015, 0.0055);
 }
 
 /** A slanted welt pocket on each side of the front. */
-function weltPockets(c: Ctx, channel: string, t: number, offset: number | ((theta: number, t: number) => number), at = 0.75, length = 0.3): void {
+export function weltPockets(c: Ctx, channel: string, t: number, offset: number | ((theta: number, t: number) => number), at = 0.75, length = 0.3): void {
   for (const s of [1, -1]) piping(c, channel, 'torso', (f) => [t + 0.045 * (f - 0.5), FRONT + s * (at + length * f)], offset, 0.0035, 6);
 }
 
 /** Cuff bands near the wrist (or wherever the sleeve ends). */
-function cuffs(c: Ctx, channel: string, to: number, offset: number, width = 0.03, height = 0.004): void {
+export function cuffs(c: Ctx, channel: string, to: number, offset: number, width = 0.03, height = 0.004): void {
   const L = c.t.armL.length;
   c.sides((side) => band(c, channel, c.tube('arm', side), to - width / L, to + 0.003 / L, offset, height));
 }
@@ -161,10 +161,10 @@ export const armCover = (to: number): Cover[] => [
   { tube: 'armL', from: 0, to: to - 0.03 },
   { tube: 'armR', from: 0, to: to - 0.03 },
 ];
-const torsoCover = (c: Ctx, hem: number, upTo: number): Cover => ({ tube: 'torso', from: hem + 0.012, to: upTo });
+export const torsoCover = (c: Ctx, hem: number, upTo: number): Cover => ({ tube: 'torso', from: hem + 0.012, to: upTo });
 
 /** Edge strips that close the cut of an open-front garment down to the layer beneath. */
-function frontEdges(c: Ctx, channel: string, hem: number, neck: Line, gap: number, outer: number, inner: number, ease: (theta: number, t: number) => number = () => 0, rows = 28): void {
+export function frontEdges(c: Ctx, channel: string, hem: number, neck: Line, gap: number, outer: number, inner: number, ease: (theta: number, t: number) => number = () => 0, rows = 28): void {
   for (const sgn of [1, -1]) {
     const edge = FRONT + sgn * gap;
     loft(c.m(channel), c.t.torso, {
@@ -179,7 +179,7 @@ function frontEdges(c: Ctx, channel: string, hem: number, neck: Line, gap: numbe
 }
 
 /** A row of buttons down the front, between two torso heights. */
-function buttons(c: Ctx, channel: string, t0: number, t1: number, count: number, theta: number, offset: number, size = 0.008): void {
+export function buttons(c: Ctx, channel: string, t0: number, t1: number, count: number, theta: number, offset: number, size = 0.008): void {
   const torso = c.t.torso;
   for (let i = 0; i < count; i++) {
     const t = lerp(t0, t1, count === 1 ? 0.5 : i / (count - 1));
@@ -371,7 +371,7 @@ registerPart({
 });
 
 /** The shared build of jacket, vest and coat: an open-front shell over a shirt. */
-function openFront(
+export function openFront(
   c: Ctx,
   o: { hem: number; gap: number; offset: number; sleeveTo?: number; sleeveOffset?: number; line?: Line; shirtSleeves?: number; collar?: number; hemBand?: boolean; cuffChannel?: string; ease?: (theta: number, t: number) => number; rows?: number; shirtFront?: number; shirtTail?: boolean },
 ): void {

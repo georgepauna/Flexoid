@@ -6,12 +6,12 @@ import { ball, facing, sheet } from '../core/prims';
 import { Ctx, registerPart } from './types';
 import { BACK, band, FRONT, frontLayer, INK, near, piping, skinAt, strokes, topEase, topLayer } from './util';
 
-const _p = new Vector3();
-const _n = new Vector3();
-const FWD = new Vector3(0, 0, 1);
+export const _p = new Vector3();
+export const _n = new Vector3();
+export const FWD = new Vector3(0, 0, 1);
 
 /** A point `gap` off the torso surface. */
-function on(c: Ctx, t: number, theta: number, gap: number): Vector3 {
+export function on(c: Ctx, t: number, theta: number, gap: number): Vector3 {
   c.t.torso.surf(t, theta, _p, _n);
   // loose tops hang off the body below the chest; lie on them, not in them
   const loose = gap >= topLayer(c) || !c.has('top', 'open') ? topEase(c)(theta, t) : 0;
@@ -19,7 +19,7 @@ function on(c: Ctx, t: number, theta: number, gap: number): Vector3 {
 }
 
 /** A flat strip of cloth lying down the chest from one torso height to another. */
-function strip(c: Ctx, channel: string, theta: number | ((f: number) => number), t0: number, t1: number, gap: number, width: (f: number) => number, thick = 0.004): void {
+export function strip(c: Ctx, channel: string, theta: number | ((f: number) => number), t0: number, t1: number, gap: number, width: (f: number) => number, thick = 0.004): void {
   const torso = c.t.torso;
   const pts: Vector3[] = [];
   const skins: Skin[] = [];
@@ -34,7 +34,7 @@ function strip(c: Ctx, channel: string, theta: number | ((f: number) => number),
 }
 
 /** A thin band round the neck, for collars and ties to hang from. */
-function neckBand(c: Ctx, channel: string, base: number, height = 0.003, width = 0.022): void {
+export function neckBand(c: Ctx, channel: string, base: number, height = 0.003, width = 0.022): void {
   const t = c.t.torso;
   band(c, channel, 'torso', t.m('neckBase', 0.002), t.m('neckBase', 0.002 + width), base, height);
 }

@@ -1,4 +1,4 @@
-// Dev tool: node scripts/shot.cjs <spec.json> <out.png>   (needs `npm run dev` running)
+// Dev tool: node scripts/shot.cjs <spec.json> <out.png>   (needs `npm run dev` running; PORT=5181 for another port)
 const { chromium } = require('playwright');
 const { readFileSync } = require('node:fs');
 
@@ -12,7 +12,7 @@ const errors = [];
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push(String(e.stack || e)));
 await page.addInitScript((s) => { window.__SPEC = s; }, spec);
-await page.goto('http://localhost:5173/sheet.html');
+await page.goto(`http://localhost:${process.env.PORT || 5173}/sheet.html`);
 try {
   await page.waitForFunction(() => window.__done === true, null, { timeout: 60000 });
 } catch (e) {

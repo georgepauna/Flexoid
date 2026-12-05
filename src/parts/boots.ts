@@ -9,13 +9,13 @@ import { BACK, FRONT, LAYER, near, ridge, skinAt } from './util';
 
 // ---- hardware shared with the gloves -------------------------------------------
 
-const X = new Vector3(1, 0, 0);
-const Y = new Vector3(0, 1, 0);
-const Z = new Vector3(0, 0, 1);
-const _p = new Vector3();
-const _n = new Vector3();
-const _q = new Vector3();
-const _m = new Vector3();
+export const X = new Vector3(1, 0, 0);
+export const Y = new Vector3(0, 1, 0);
+export const Z = new Vector3(0, 0, 1);
+export const _p = new Vector3();
+export const _n = new Vector3();
+export const _q = new Vector3();
+export const _m = new Vector3();
 
 /** Pick a per-point skin for a sweep from a list as long as its path. */
 export const byIndex =
@@ -28,7 +28,7 @@ export function strap(sink: Sink, pts: Vector3[], skin: Skin | ((p: Vector3, f: 
   sweep(sink, pts, () => [halfW, halfT], skin, { cols: o.cols ?? 6, caps: o.caps ?? !o.closed, closed: o.closed, up: across });
 }
 
-const _rx = new Matrix4().makeRotationX(Math.PI / 2);
+export const _rx = new Matrix4().makeRotationX(Math.PI / 2);
 
 /** A small dome lying on a surface: rivets, snaps, eyelets. */
 export function stud(sink: Sink, pos: Vector3, normal: Vector3, r: number, skin: Skin, h = r * 0.5, rows = 2, cols = 6): void {
@@ -95,9 +95,9 @@ export function lacing(c: Ctx, laceCh: string, eyeCh: string | null, rows: LaceR
 
 // ---- the shoe -------------------------------------------------------------------
 
-type Toe = 'round' | 'cap' | 'point' | 'curl';
+export type Toe = 'round' | 'cap' | 'point' | 'curl';
 
-interface BootSpec {
+export interface BootSpec {
   /** Gap between the foot and the upper. */
   off: number;
   /** Shaft height above the ankle joint (reference metres). */
@@ -126,10 +126,10 @@ interface BootSpec {
 }
 
 /** Boot legs sit just outside trouser hems so slim trousers tuck in cleanly. */
-const SHAFT = LAYER.boot + 0.006;
+export const SHAFT = LAYER.boot + 0.006;
 
 /** Reshape the front of a shoe. Works on finished positions, so uppers and soles agree. */
-function toeWarp(c: Ctx, sgn: number, kind: Toe): (p: Vector3) => void {
+export function toeWarp(c: Ctx, sgn: number, kind: Toe): (p: Vector3) => void {
   const foot = c.t.footL;
   const cx = c.d.hipX * sgn;
   const z0 = c.d.toesZ * 0.6;
@@ -158,10 +158,10 @@ function toeWarp(c: Ctx, sgn: number, kind: Toe): (p: Vector3) => void {
   };
 }
 
-const sideBone = (side: Side, n: string) => ((side === 'L' ? 'Left' : 'Right') + n) as BoneName;
+export const sideBone = (side: Side, n: string) => ((side === 'L' ? 'Left' : 'Right') + n) as BoneName;
 
 /** Everything about one shoe that its pieces share. */
-interface Shoe {
+export interface Shoe {
   c: Ctx;
   side: Side;
   sgn: number;
@@ -186,7 +186,7 @@ interface Shoe {
   legBone: BoneName;
 }
 
-function shoe(c: Ctx, side: Side, sgn: number, s: BootSpec): Shoe {
+export function shoe(c: Ctx, side: Side, sgn: number, s: BootSpec): Shoe {
   const foot = c.tube('foot', side);
   const leg = c.tube('leg', side);
   const ft = c.d.toesZ / 0.11;
@@ -214,13 +214,13 @@ function shoe(c: Ctx, side: Side, sgn: number, s: BootSpec): Shoe {
 }
 
 /** Height of the welt line (the top of the sole) at a point along the foot. */
-function soleTop(sh: Shoe, z: number): number {
+export function soleTop(sh: Shoe, z: number): number {
   const s = sh.s;
   return s.sole + (s.heel ? s.heel * (1 - smoothstep(sh.breast - 0.012 * sh.ft, sh.ball, z)) : 0);
 }
 
 /** Underside of the sole: on the floor under the heel and the ball, clear of it under the arch. */
-function soleBottom(sh: Shoe, z: number): number {
+export function soleBottom(sh: Shoe, z: number): number {
   const s = sh.s;
   const top = soleTop(sh, z);
   const front = smoothstep(sh.breast - 0.0025, sh.breast + 0.0025, z);
@@ -229,7 +229,7 @@ function soleBottom(sh: Shoe, z: number): number {
 }
 
 /** A point on the upper (the shell of the foot), `extra` metres proud of it. */
-function onUpper(sh: Shoe, t: number, theta: number, extra: number, out: Vector3, nrm?: Vector3): Vector3 {
+export function onUpper(sh: Shoe, t: number, theta: number, extra: number, out: Vector3, nrm?: Vector3): Vector3 {
   sh.foot.surf(t, theta, out, _n);
   out.addScaledVector(_n, sh.s.off + extra);
   const floor = soleTop(sh, out.z) * 0.6;
@@ -240,13 +240,13 @@ function onUpper(sh: Shoe, t: number, theta: number, extra: number, out: Vector3
 }
 
 /** All of a foot shell that can show above the sole; its columns line up with a full turn of 16. */
-const UNDER: [number, number] = [-45 * DEG, 225 * DEG];
+export const UNDER: [number, number] = [-45 * DEG, 225 * DEG];
 /** Reference z of the last ring before each rounded end of the foot. */
-const HEEL_END = -0.05;
-const TOE_END = 0.185;
+export const HEEL_END = -0.05;
+export const TOE_END = 0.185;
 
 /** A shell of the foot that sits down into the sole: the upper, or with a range a panel sewn onto it. */
-function shell(sh: Shoe, channel: string, extra: number, o: Partial<LoftOpts>): void {
+export function shell(sh: Shoe, channel: string, extra: number, o: Partial<LoftOpts>): void {
   sh.c.loft(channel, sh.foot, {
     offset: sh.s.off + extra,
     rows: 24,
@@ -261,7 +261,7 @@ function shell(sh: Shoe, channel: string, extra: number, o: Partial<LoftOpts>): 
 }
 
 /** The shoe upper. Between the rounded ends its underside is buried in the sole, so it is left out. */
-function upper(sh: Shoe, channel: string, rows = 24, whole = false): void {
+export function upper(sh: Shoe, channel: string, rows = 24, whole = false): void {
   if (whole) return shell(sh, channel, 0, { from: 0, to: 1, rows });
   shell(sh, channel, 0, { from: 0, to: sh.fz(HEEL_END), rows });
   shell(sh, channel, 0, { from: sh.fz(HEEL_END), to: sh.fz(TOE_END), rows, theta: UNDER, cols: 12 });
@@ -269,7 +269,7 @@ function upper(sh: Shoe, channel: string, rows = 24, whole = false): void {
 }
 
 /** A slab under the foot following its outline. `layer` picks part of its thickness (outsole, footbed). */
-function sole(sh: Shoe, channel: string, layer: [number, number] = [0, 1]): void {
+export function sole(sh: Shoe, channel: string, layer: [number, number] = [0, 1]): void {
   const { foot, s } = sh;
   const ring = makeRing();
   const e = s.crisp ?? 0.34;
@@ -305,7 +305,7 @@ function sole(sh: Shoe, channel: string, layer: [number, number] = [0, 1]): void
   });
 }
 
-interface RimPt {
+export interface RimPt {
   p: Vector3;
   t: number;
   /** z before the toe was reshaped. */
@@ -315,7 +315,7 @@ interface RimPt {
 }
 
 /** Evenly spaced points round the edge of the sole: from the heel up the +x side, round the toe and back. */
-function rim(sh: Shoe, n: number, out: number, height: (z: number) => number): RimPt[] {
+export function rim(sh: Shoe, n: number, out: number, height: (z: number) => number): RimPt[] {
   const { foot, s } = sh;
   const ring = makeRing();
   const M = 72;
@@ -364,7 +364,7 @@ function rim(sh: Shoe, n: number, out: number, height: (z: number) => number): R
 }
 
 /** The part of the rim behind a z, in one run round the back of the heel. */
-function heelPath(sh: Shoe, n: number, out: number, height: (z: number) => number, zMax: number): RimPt[] {
+export function heelPath(sh: Shoe, n: number, out: number, height: (z: number) => number, zMax: number): RimPt[] {
   const all = rim(sh, n, out, height);
   const left: RimPt[] = [];
   const right: RimPt[] = [];
@@ -375,18 +375,18 @@ function heelPath(sh: Shoe, n: number, out: number, height: (z: number) => numbe
 }
 
 /** A cord running right round the sole: the welt, a foxing stripe, a line of stitching. */
-function rimLine(sh: Shoe, channel: string, out: number, height: (z: number) => number, radius: number, n = 30): void {
+export function rimLine(sh: Shoe, channel: string, out: number, height: (z: number) => number, radius: number, n = 30): void {
   const pts = rim(sh, n, out, height);
   sweep(sh.c.m(channel), pts.map((q) => q.p), radius, byIndex(pts.map((q) => skinAt(sh.foot, q.t)), true), { closed: true, cols: 4 });
 }
 
 /** The welt: a stitched strip where the upper meets the sole. */
-function welt(sh: Shoe, channel: string, radius = 0.003): void {
+export function welt(sh: Shoe, channel: string, radius = 0.003): void {
   rimLine(sh, channel, -sh.s.margin * 0.45, (z) => soleTop(sh, z) + 0.001, radius);
 }
 
 /** The lifts of a stacked heel: lines round the back of the heel block. */
-function heelLines(sh: Shoe, channel: string, fracs: number[], radius = 0.0011): void {
+export function heelLines(sh: Shoe, channel: string, fracs: number[], radius = 0.0011): void {
   for (const f of fracs) {
     const path = heelPath(sh, 40, 0.0004, (z) => lerp(soleBottom(sh, z), soleTop(sh, z), f), sh.breast - 0.004);
     if (path.length >= 3) sweep(sh.c.m(channel), path.map((q) => q.p), radius, sh.c.rigid(sh.footBone), { cols: 3 });
@@ -394,7 +394,7 @@ function heelLines(sh: Shoe, channel: string, fracs: number[], radius = 0.0011):
 }
 
 /** Tread blocks standing out of the sole wall; by default from the floor up to half its height. */
-function lugs(sh: Shoe, channel: string, n: number, o: { len: number; depth: number; from?: number; to?: number; zone?: (z: number) => boolean }): void {
+export function lugs(sh: Shoe, channel: string, n: number, o: { len: number; depth: number; from?: number; to?: number; zone?: (z: number) => boolean }): void {
   for (const q of rim(sh, n, o.depth * 0.15, () => 0)) {
     if (o.zone && !o.zone(q.z)) continue;
     const top = soleTop(sh, q.z);
@@ -408,7 +408,7 @@ function lugs(sh: Shoe, channel: string, n: number, o: { len: number; depth: num
 }
 
 /** Bars of tread under the heel and the ball of a floating sole. */
-function treadBars(sh: Shoe, channel: string): void {
+export function treadBars(sh: Shoe, channel: string): void {
   const lift = sh.s.lift ?? 0;
   if (!lift) return;
   const ring = makeRing();
@@ -426,10 +426,10 @@ function treadBars(sh: Shoe, channel: string): void {
 }
 
 /** t on the leg of the shaft's top edge at an angle. */
-const topAt = (sh: Shoe, theta: number) => sh.leg.m('ankle', -sh.s.top - (sh.s.topFn ? sh.s.topFn(theta) : 0));
+export const topAt = (sh: Shoe, theta: number) => sh.leg.m('ankle', -sh.s.top - (sh.s.topFn ? sh.s.topFn(theta) : 0));
 
 /** The shaft's gap from the leg: its own taper, pulled in around the ankle bone. */
-function shaftGap(sh: Shoe, theta: number, t: number): number {
+export function shaftGap(sh: Shoe, theta: number, t: number): number {
   const off = sh.s.shaftOff ?? SHAFT;
   const g = typeof off === 'function' ? off(clamp((t - sh.top) / (1 - sh.top), 0, 1), theta) : off;
   const fit = sh.s.fit ?? LAYER.boot - 0.002;
@@ -439,7 +439,7 @@ function shaftGap(sh: Shoe, theta: number, t: number): number {
 }
 
 /** The front of the shaft sweeps forward over the instep instead of meeting it at a right angle. */
-function throat(sh: Shoe, p: Vector3, theta: number): void {
+export function throat(sh: Shoe, p: Vector3, theta: number): void {
   const th = sh.s.throat;
   if (!th) return;
   const w = clamp((sh.c.d.ankleY + 0.068 - p.y) / 0.068, 0, 1.5);
@@ -447,7 +447,7 @@ function throat(sh: Shoe, p: Vector3, theta: number): void {
 }
 
 /** A point on the shaft, `extra` metres proud of it. */
-function onShaft(sh: Shoe, t: number, theta: number, extra: number, out: Vector3, nrm?: Vector3): Vector3 {
+export function onShaft(sh: Shoe, t: number, theta: number, extra: number, out: Vector3, nrm?: Vector3): Vector3 {
   sh.leg.surf(t, theta, out, _n);
   out.addScaledVector(_n, shaftGap(sh, theta, t) + extra);
   throat(sh, out, theta);
@@ -456,7 +456,7 @@ function onShaft(sh: Shoe, t: number, theta: number, extra: number, out: Vector3
 }
 
 /** The boot leg, from its top edge down into the shoe; or with a range, a panel or band on it. */
-function shaft(sh: Shoe, channel: string, extra: number | ((k: number, theta: number, t: number) => number) = 0, o: Partial<LoftOpts> = {}): void {
+export function shaft(sh: Shoe, channel: string, extra: number | ((k: number, theta: number, t: number) => number) = 0, o: Partial<LoftOpts> = {}): void {
   const { leg, s } = sh;
   const fn = s.topFn;
   const dense = leg.m('ankle', -0.055);
@@ -473,7 +473,7 @@ function shaft(sh: Shoe, channel: string, extra: number | ((k: number, theta: nu
 }
 
 /** A raised band round the shaft between two heights above the ankle. */
-function shaftBand(sh: Shoe, channel: string, h0: number, h1: number, base: number, height: number, o: Partial<LoftOpts> = {}): void {
+export function shaftBand(sh: Shoe, channel: string, h0: number, h1: number, base: number, height: number, o: Partial<LoftOpts> = {}): void {
   shaft(sh, channel, (k) => base + height * Math.sqrt(Math.max(0, Math.sin(Math.PI * k))), {
     from: sh.leg.m('ankle', -Math.max(h0, h1)),
     to: sh.leg.m('ankle', -Math.min(h0, h1)),
@@ -485,7 +485,7 @@ function shaftBand(sh: Shoe, channel: string, h0: number, h1: number, base: numb
 }
 
 /** A rolled edge round the top of the shaft, following any scallops. */
-function collar(sh: Shoe, channel: string, radius: number, extra = 0, n = 16): void {
+export function collar(sh: Shoe, channel: string, radius: number, extra = 0, n = 16): void {
   const pts: Vector3[] = [];
   const skins: Skin[] = [];
   for (let i = 0; i < n; i++) {
@@ -498,7 +498,7 @@ function collar(sh: Shoe, channel: string, radius: number, extra = 0, n = 16): v
 }
 
 /** A seam or line of stitching drawn across the upper along a path of (t, angle). */
-function seam(sh: Shoe, channel: string, path: (f: number) => [number, number], extra = 0.0004, radius = 0.0012, n = 8): void {
+export function seam(sh: Shoe, channel: string, path: (f: number) => [number, number], extra = 0.0004, radius = 0.0012, n = 8): void {
   const pts: Vector3[] = [];
   const skins: Skin[] = [];
   for (let i = 0; i <= n; i++) {
@@ -510,7 +510,7 @@ function seam(sh: Shoe, channel: string, path: (f: number) => [number, number], 
 }
 
 /** The same on the shaft: a path of (height above the ankle, angle). */
-function shaftSeam(sh: Shoe, channel: string, path: (f: number) => [number, number], extra = 0.0004, radius = 0.0012, n = 8): void {
+export function shaftSeam(sh: Shoe, channel: string, path: (f: number) => [number, number], extra = 0.0004, radius = 0.0012, n = 8): void {
   const pts: Vector3[] = [];
   const skins: Skin[] = [];
   for (let i = 0; i <= n; i++) {
@@ -523,7 +523,7 @@ function shaftSeam(sh: Shoe, channel: string, path: (f: number) => [number, numb
 }
 
 /** Where the front of the shaft lands on the instep: its height above the ankle and its z. */
-function junction(sh: Shoe): { h: number; z: number } {
+export function junction(sh: Shoe): { h: number; z: number } {
   const a = new Vector3();
   const b = new Vector3();
   let h = 0.09;
@@ -536,7 +536,7 @@ function junction(sh: Shoe): { h: number; z: number } {
 }
 
 /** A pair of eyelets either side of the instep. */
-function footRow(sh: Shoe, z: number, halfW: number, extra: number): LaceRow {
+export function footRow(sh: Shoe, z: number, halfW: number, extra: number): LaceRow {
   const t = sh.foot.tOf(z);
   const r = sh.foot.ring(t).r[0] + sh.s.off;
   const a = Math.asin(Math.pow(clamp(halfW / r, 0, 0.95), 1.2));
@@ -548,7 +548,7 @@ function footRow(sh: Shoe, z: number, halfW: number, extra: number): LaceRow {
 }
 
 /** A pair of eyelets either side of the shin, `h` metres above the ankle. */
-function legRow(sh: Shoe, h: number, halfW: number, extra: number): LaceRow {
+export function legRow(sh: Shoe, h: number, halfW: number, extra: number): LaceRow {
   const t = sh.leg.m('ankle', -h);
   const r = sh.leg.ring(t).r[0] + shaftGap(sh, FRONT, t);
   const a = Math.asin(clamp(halfW / r, 0, 0.9));
@@ -565,7 +565,7 @@ function legRow(sh: Shoe, h: number, halfW: number, extra: number): LaceRow {
 }
 
 /** Eyelet rows from just behind the toe, up the instep and the shin to `hTop` above the ankle. */
-function laceRows(sh: Shoe, zFront: number, hTop: number, halfW: number, pitch: number, extra = 0.0006): LaceRow[] {
+export function laceRows(sh: Shoe, zFront: number, hTop: number, halfW: number, pitch: number, extra = 0.0006): LaceRow[] {
   const J = junction(sh);
   const rows: LaceRow[] = [];
   const z0 = J.z + 0.007;
@@ -578,7 +578,7 @@ function laceRows(sh: Shoe, zFront: number, hTop: number, halfW: number, pitch: 
 }
 
 /** The tongue: a padded strip under the laces, from behind the toe to above the collar. */
-function tongue(sh: Shoe, channel: string, zFront: number, hTop: number, halfW: number, extra = 0.002, flare = 0.006): void {
+export function tongue(sh: Shoe, channel: string, zFront: number, hTop: number, halfW: number, extra = 0.002, flare = 0.006): void {
   const J = junction(sh);
   const pts: Vector3[] = [];
   const skins: Skin[] = [];
@@ -607,7 +607,7 @@ function tongue(sh: Shoe, channel: string, zFront: number, hTop: number, halfW: 
 }
 
 /** A loop of webbing or leather standing above the collar, for pulling the boot on. */
-function pullLoop(sh: Shoe, channel: string, theta: number, halfW = 0.007, rise = 0.016, drop = 0.024): void {
+export function pullLoop(sh: Shoe, channel: string, theta: number, halfW = 0.007, rise = 0.016, drop = 0.024): void {
   const t0 = topAt(sh, theta);
   const dt = drop / sh.leg.length;
   const n = new Vector3();
@@ -622,7 +622,7 @@ function pullLoop(sh: Shoe, channel: string, theta: number, halfW = 0.007, rise 
 }
 
 /** A strap round the shaft with a buckle on the outer side. */
-function buckledStrap(sh: Shoe, strapCh: string, buckleCh: string, h: number, width: number, base = 0.0015, at = 20 * DEG): void {
+export function buckledStrap(sh: Shoe, strapCh: string, buckleCh: string, h: number, width: number, base = 0.0015, at = 20 * DEG): void {
   shaftBand(sh, strapCh, h - width / 2, h + width / 2, base, 0.0022, { steps: 4 });
   const t = sh.leg.m('ankle', -h);
   const nrm = new Vector3();
@@ -636,7 +636,7 @@ function buckledStrap(sh: Shoe, strapCh: string, buckleCh: string, h: number, wi
   strap(sh.c.m(strapCh), [pos, mid, tip], skin, width * 0.42, 0.0011, Y);
 }
 
-function bootCovers(c: Ctx, s: BootSpec): Cover[] {
+export function bootCovers(c: Ctx, s: BootSpec): Cover[] {
   const from = c.t.legL.m('ankle', -s.top + 0.025);
   return [
     { tube: 'footL', from: 0, to: 1 },
@@ -647,18 +647,18 @@ function bootCovers(c: Ctx, s: BootSpec): Cover[] {
 }
 
 /** A cap sewn over the toes; z is on the reference foot. */
-function toeCap(sh: Shoe, channel: string, z: number, extra = 0.0022, rows = 30): void {
+export function toeCap(sh: Shoe, channel: string, z: number, extra = 0.0022, rows = 30): void {
   shell(sh, channel, extra, { from: sh.fz(z), to: sh.fz(TOE_END), theta: UNDER, cols: 12, rows, lipStart: 0.003 });
   shell(sh, channel, extra, { from: sh.fz(TOE_END), to: 1, rows });
 }
 
 /** A stiffener sewn round the back of the heel, cut back towards the top. */
-function heelCounter(sh: Shoe, channel: string, zLow: number, zHigh: number, extra = 0.0022): void {
+export function heelCounter(sh: Shoe, channel: string, zLow: number, zHigh: number, extra = 0.0022): void {
   shell(sh, channel, extra, { from: 0, to: (th) => sh.fz(lerp(zLow, zHigh, smoothstep(0.15, 0.95, Math.sin(th)))), cols: 12, rows: 6, lipEnd: 0.003 });
 }
 
 /** Where a ray from a point inside the foot leaves it: for straps that hug bare skin. */
-function footEdge(sh: Shoe, from: Vector3, dir: Vector3, out: Vector3): Vector3 {
+export function footEdge(sh: Shoe, from: Vector3, dir: Vector3, out: Vector3): Vector3 {
   const ring = makeRing();
   const inside = (p: Vector3) => {
     const t = sh.foot.tOf(p.z);
@@ -680,7 +680,7 @@ function footEdge(sh: Shoe, from: Vector3, dir: Vector3, out: Vector3): Vector3 
 
 // ---------------------------------------------------------------------------
 
-const SNEAKERS: BootSpec = {
+export const SNEAKERS: BootSpec = {
   off: 0.008,
   top: 0.034,
   // the collar dips under the ankle bones and rises to a tab at the heel
@@ -726,7 +726,7 @@ registerPart({
   covers: (c) => bootCovers(c, SNEAKERS),
 });
 
-const ANKLE: BootSpec = { off: 0.008, top: 0.1, sole: 0.009, margin: 0.003, heel: 0.019, toe: 'round', throat: 0.03, shaftOff: (k) => SHAFT + 0.002 * (1 - k), crisp: 0.28 };
+export const ANKLE: BootSpec = { off: 0.008, top: 0.1, sole: 0.009, margin: 0.003, heel: 0.019, toe: 'round', throat: 0.03, shaftOff: (k) => SHAFT + 0.002 * (1 - k), crisp: 0.28 };
 registerPart({
   id: 'ankle',
   slot: 'boots',
@@ -765,7 +765,7 @@ registerPart({
   covers: (c) => bootCovers(c, ANKLE),
 });
 
-const tallSpec = (c: Ctx): BootSpec => ({ off: 0.008, top: c.d.legL - 0.075, sole: 0.009, margin: 0.003, heel: 0.021, toe: 'round', throat: 0.03, shaftOff: (k) => SHAFT + 0.003 * (1 - k), crisp: 0.28 });
+export const tallSpec = (c: Ctx): BootSpec => ({ off: 0.008, top: c.d.legL - 0.075, sole: 0.009, margin: 0.003, heel: 0.021, toe: 'round', throat: 0.03, shaftOff: (k) => SHAFT + 0.003 * (1 - k), crisp: 0.28 });
 registerPart({
   id: 'tall',
   slot: 'boots',
@@ -802,7 +802,7 @@ registerPart({
   covers: (c) => bootCovers(c, tallSpec(c)),
 });
 
-const combatSpec = (c: Ctx): BootSpec => ({
+export const combatSpec = (c: Ctx): BootSpec => ({
   off: 0.0105,
   top: Math.min(0.185, c.d.legL * 0.48),
   sole: 0.024,
@@ -854,7 +854,7 @@ registerPart({
   covers: (c) => bootCovers(c, combatSpec(c)),
 });
 
-const cowboySpec = (c: Ctx): BootSpec => ({
+export const cowboySpec = (c: Ctx): BootSpec => ({
   off: 0.008,
   top: Math.min(0.23, c.d.legL * 0.56),
   // scalloped top: high at the sides, dipping front and back
@@ -907,7 +907,7 @@ registerPart({
   covers: (c) => bootCovers(c, { ...cowboySpec(c), top: cowboySpec(c).top - 0.03 }),
 });
 
-const SANDALS: BootSpec = { off: 0.0025, top: 0, sole: 0.02, margin: 0.004, toe: 'round', crisp: 0.26 };
+export const SANDALS: BootSpec = { off: 0.0025, top: 0, sole: 0.02, margin: 0.004, toe: 'round', crisp: 0.26 };
 registerPart({
   id: 'sandals',
   slot: 'boots',
@@ -969,7 +969,7 @@ registerPart({
   },
 });
 
-const plateSpec = (c: Ctx): BootSpec => ({ off: 0.014, top: c.d.legL - 0.05, sole: 0.012, margin: 0.002, toe: 'point', fit: LAYER.armor - 0.01, throat: 0.02, shaftOff: LAYER.armor - 0.006, crisp: 0.3 });
+export const plateSpec = (c: Ctx): BootSpec => ({ off: 0.014, top: c.d.legL - 0.05, sole: 0.012, margin: 0.002, toe: 'point', fit: LAYER.armor - 0.01, throat: 0.02, shaftOff: LAYER.armor - 0.006, crisp: 0.3 });
 registerPart({
   id: 'plate',
   slot: 'boots',
@@ -1038,7 +1038,7 @@ registerPart({
   covers: (c) => bootCovers(c, plateSpec(c)),
 });
 
-const furSpec = (c: Ctx): BootSpec => ({ off: 0.014, top: Math.min(0.17, c.d.legL * 0.42), sole: 0.02, margin: 0.005, arch: 0.004, toe: 'cap', throat: 0.022, fit: SHAFT + 0.004, shaftOff: (k) => SHAFT + 0.01 - 0.003 * k, crisp: 0.4 });
+export const furSpec = (c: Ctx): BootSpec => ({ off: 0.014, top: Math.min(0.17, c.d.legL * 0.42), sole: 0.02, margin: 0.005, arch: 0.004, toe: 'cap', throat: 0.022, fit: SHAFT + 0.004, shaftOff: (k) => SHAFT + 0.01 - 0.003 * k, crisp: 0.4 });
 registerPart({
   id: 'fur',
   slot: 'boots',
@@ -1097,7 +1097,7 @@ registerPart({
   covers: (c) => bootCovers(c, furSpec(c)),
 });
 
-const ELF: BootSpec = {
+export const ELF: BootSpec = {
   off: 0.009,
   top: 0.07,
   // zigzag cuff

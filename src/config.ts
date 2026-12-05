@@ -2,10 +2,16 @@ import { BodyParams } from './core/params';
 import { FaceOptions } from './body/body';
 import { SlotId } from './parts/types';
 
+/** How used a piece is: fresh from the shop, lived in, frayed and stained, or falling apart. */
+export const CONDITIONS = ['pristine', 'worn', 'ragged', 'torn'] as const;
+export type Condition = (typeof CONDITIONS)[number];
+
 export interface PartSelection {
   id: string;
   /** Per-channel colour overrides (hex). */
   colors?: Record<string, string>;
+  /** Overrides the character's overall condition for this one piece. */
+  condition?: Condition;
 }
 
 export interface Palette {
@@ -23,6 +29,8 @@ export interface FlexoidConfig {
   colors?: Partial<Palette>;
   face?: Partial<FaceOptions>;
   parts?: Partial<Record<SlotId, PartSelection | string | null>>;
+  /** How used everything worn is. Single pieces can override it. Default 'pristine'. */
+  condition?: Condition;
   /** Mesh density: 0.6 (low-poly) … 1 (default) … 1.6 (smooth close-ups). */
   detail?: number;
 }
