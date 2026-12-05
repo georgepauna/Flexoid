@@ -125,6 +125,7 @@ export function bodyLines(c: Ctx, ink: string, off: Fit, hem: number, o: { front
   ];
   if (o.armpit !== false) front.push([t.m('chest', 0.085), t.m('chest', 0.05), 1.38, Math.max(g + 0.12, 0.8)]);
   torsoStrokes(c, ink, off, front);
+  bustLines(c, ink, off, { gap: g });
   if (o.back !== false)
     torsoStrokes(
       c,
@@ -138,6 +139,63 @@ export function bodyLines(c: Ctx, ink: string, off: Fit, hem: number, o: { front
       {},
       BACK,
     );
+}
+
+/**
+ * What a bust does to cloth that lies close on it: the pull across the hollow between the two forms, drawn as a few
+ * lines that dip into it, and the turn of the cloth under each form. Nothing on what bridges the hollow (a jacket,
+ * plate). Call it after the cloth is lofted: the lines lie on its faces. `gap` keeps the centre front clear, for a
+ * placket or a zip; `under: false` leaves out the turn under the forms, where seams already draw it.
+ */
+export function bustLines(c: Ctx, ink: string, off: Fit, o: { gap?: number; under?: boolean } = {}): void {
+  const bust = c.rig.bust;
+  if (!bust) return;
+  // asked here and not through a point's height: whoever draws these goes by the span
+  bust.asked?.();
+  if (bust.span > 0.5 || bust.depth < 0.014) return;
+  const t = c.t.torso;
+  const a = bust.apexX;
+  const down = bust.apexY - bust.foldY;
+  // fainter and shorter on a small one
+  const k = smoothstep(0.014, 0.042, bust.depth);
+  const width = 0.0018 + 0.0007 * k;
+  // the angle on the torso of a point of its front, given how far from the middle and how high it is
+  const at = (x: number, y: number): [number, number] => {
+    const tt = t.tOf(y);
+    let lo = FRONT - 1.45;
+    let hi = FRONT + 1.45;
+    for (let i = 0; i < 18; i++) {
+      const mid = (lo + hi) / 2;
+      if (t.pos(tt, mid, _p).x > x) lo = mid;
+      else hi = mid;
+    }
+    return [tt, (lo + hi) / 2];
+  };
+  // across the hollow a line lies on the cloth's flat faces, which stand over the surface they are cut from
+  const line = (x0: number, y0: number, x1: number, y1: number, bow: number, w = width, lift = 0.0006, faces = true): void => {
+    const [t0, a0] = at(x0, y0);
+    const [t1, a1] = at(x1, y1);
+    strokes(c, ink, 'torso', (th, tt) => off(th, tt) + lift, [[t0, t1, a0, a1]], { width: w, bow, n: 14, facets: faces ? c.facets : null });
+  };
+  const y = bust.apexY;
+  const reach = 0.5 + 0.12 * k;
+  const gap = o.gap ?? 0;
+  if (gap > 0) {
+    // either side of a placket: pulled from the buttons towards the fullest point, where there is room for it
+    const g = Math.abs(t.pos(t.tOf(y), FRONT + gap, _p).x) + 0.003;
+    if (g < (reach - 0.25) * a)
+      for (const s of [1, -1]) {
+        line(s * g, y + 0.014, s * reach * a, y + 0.02, 0.004);
+        line(s * g, y - 0.012, s * (reach - 0.1) * a, y - 0.004, -0.004);
+      }
+  } else {
+    // from one form across to the other, each starting where the cloth leaves a form
+    line(-reach * a, y + 0.022, 0.36 * a, y + 0.012, -0.005);
+    line(reach * a, y - 0.004, -0.3 * a, y - 0.014, -0.005);
+    if (k > 0.4) line(0.42 * a, y + 0.05, -0.12 * a, y + 0.04, -0.003, width * 0.8);
+  }
+  // under each form, running out before the hollow; the fold there is sharper than the cloth's rows, so it stands a little off
+  if (o.under !== false) for (const s of [1, -1]) line(s * 1.36 * a, y - 0.46 * down, s * 0.5 * a, y - 0.62 * down, -0.38 * down * (0.7 + 0.3 * k), width, 0.002, false);
 }
 
 /** A shirt front: a buttoned placket from hem to neck. */
@@ -244,7 +302,7 @@ registerPart({
   id: 'tank',
   slot: 'top',
   label: 'Tank top',
-  tags: ['lowneck'],
+  tags: ['lowneck', 'fitted'],
   channels: { main: { label: 'Fabric', color: '#e8e4dc', kind: 'knit' }, trim: { label: 'Binding', color: '#c9c3b6' }, ink: INK },
   build(c) {
     const t = c.t.torso;
@@ -259,11 +317,12 @@ registerPart({
     collarTrim(c, 'trim', line, O, 0.013);
     band(c, 'trim', 'torso', hem, hem + 0.018 / L, O + 0.005, 0.0022);
     bodyLines(c, 'ink', fit, hem + 0.018 / L, { armpit: false });
-    // pulled tight across the chest and into the small of the back
-    torsoStrokes(c, 'ink', fit, [
-      [t.m('chest', 0.03), t.m('chest', 0.0), 1.15, 0.5],
-      [t.m('ribs', 0.03), t.m('ribs', 0.015), 1.25, 0.55],
-    ]);
+    // pulled tight across the chest (a bust has lines of its own, from bodyLines) and into the small of the back
+    if (!c.rig.bust)
+      torsoStrokes(c, 'ink', fit, [
+        [t.m('chest', 0.03), t.m('chest', 0.0), 1.15, 0.5],
+        [t.m('ribs', 0.03), t.m('ribs', 0.015), 1.25, 0.55],
+      ]);
     torsoStrokes(c, 'ink', fit, [[t.m('ribs', 0.04), t.m('ribs', 0.015), 1.2, 0.4]], {}, BACK);
   },
   covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.035), c.t.torso.m('chest', -0.03))],
@@ -273,7 +332,7 @@ registerPart({
   id: 'crop',
   slot: 'top',
   label: 'Crop top',
-  tags: ['cropped'],
+  tags: ['cropped', 'fitted'],
   channels: { main: { label: 'Fabric', color: '#e3a23c' }, trim: { label: 'Trim', color: '#f4e9d2' }, ink: INK },
   build(c) {
     const t = c.t.torso;
@@ -292,6 +351,7 @@ registerPart({
       [t.m('ribs', 0.075), t.m('ribs', 0.05), 1.25, 0.5],
     ]);
     torsoStrokes(c, 'ink', fit, [[t.m('chest', 0.08), t.m('chest', 0.045), 1.35, 0.7]], {}, BACK);
+    bustLines(c, 'ink', fit);
     // cap sleeves, cut close, with a turned cuff
     const end = c.t.armL.m('shoulder', 0.085);
     const sl = fitted(c, O + 0.0005, { tight: 0.002, slack: 0 });
@@ -762,6 +822,7 @@ registerPart({
       [t.m('waist', 0.1), t.m('waist', 0.08), 1.2, 0.75],
     ]);
     torsoStrokes(c, 'ink', fit, [[t.m('chest', 0.08), t.m('chest', 0.045), 1.35, 0.75], [t.m('waist', 0.07), t.m('waist', 0.035), 1.3, 0.5]], {}, BACK);
+    bustLines(c, 'ink', fit);
     const yoke = t.m('shoulder', -0.045);
     strokes(c, 'ink', 'torso', fit, [[yoke, yoke, BACK - 1.05, BACK + 1.05]], { taper: false, width: 0.002, n: 12 });
     // the skirt stands off the belt in stiff knife pleats
@@ -792,7 +853,7 @@ registerPart({
   id: 'dress',
   slot: 'top',
   label: 'Dress',
-  tags: ['skirted', 'lowneck'],
+  tags: ['skirted', 'lowneck', 'fitted'],
   channels: { main: { label: 'Fabric', color: '#c2456b' }, trim: { label: 'Ribbon & hem', color: '#f3e3c8' }, ink: INK },
   build(c) {
     const t = c.t.torso;
@@ -812,6 +873,7 @@ registerPart({
       [t.m('chest', 0.0), t.m('chest', -0.025), 1.2, 0.62],
       [t.m('waist', 0.05), t.m('waist', 0.03), 1.3, 0.7],
     ]);
+    bustLines(c, 'ink', fit, { under: false });
     // a full skirt in sharp pleats
     const shape = { top: t.sOf(waist), hem: c.d.hipY - c.d.legU + 0.03, offset: O, flare: 0.5, pleats: 10, pleatDepth: 0.032, sharp: true, cols: 60, clear: 0.03 };
     skirt(c, 'main', shape);

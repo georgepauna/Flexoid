@@ -48,6 +48,8 @@ export class Tube {
   readonly poleEnd: boolean;
   /** Named landmarks, as t values. */
   marks: Record<string, number> = {};
+  /** A shape laid over the rings: it moves a ring's point to where the surface is (the bust on the torso). */
+  relief?: (p: Vector3) => void;
 
   constructor(
     public name: string,
@@ -151,8 +153,15 @@ export class Tube {
     return out.copy(ring.c).addScaledVector(u, a).addScaledVector(v, b);
   }
 
+  /** Point of the surface on a ring of this tube: the ring's own point, and whatever relief lies over it. */
+  point(ring: Ring, theta: number, out: Vector3): Vector3 {
+    Tube.ringPoint(ring, this.u, this.v, theta, out);
+    if (this.relief) this.relief(out);
+    return out;
+  }
+
   pos(t: number, theta: number, out: Vector3): Vector3 {
-    return Tube.ringPoint(this.ring(t, _ring), this.u, this.v, theta, out);
+    return this.point(this.ring(t, _ring), theta, out);
   }
 
   /** Surface point and outward unit normal. */
@@ -160,13 +169,13 @@ export class Tube {
     const et = 2e-3;
     const eh = 4e-3;
     const ring = this.ring(t, _ring);
-    Tube.ringPoint(ring, this.u, this.v, theta, outP);
-    Tube.ringPoint(ring, this.u, this.v, theta + eh, _a);
-    Tube.ringPoint(ring, this.u, this.v, theta - eh, _b);
+    this.point(ring, theta, outP);
+    this.point(ring, theta + eh, _a);
+    this.point(ring, theta - eh, _b);
     const t0 = Math.max(0, t - et);
     const t1 = Math.min(1, t + et);
-    Tube.ringPoint(this.ring(t0, _ringA), this.u, this.v, theta, _c);
-    Tube.ringPoint(this.ring(t1, _ringB), this.u, this.v, theta, _d);
+    this.point(this.ring(t0, _ringA), theta, _c);
+    this.point(this.ring(t1, _ringB), theta, _d);
     _a.sub(_b); // d/dtheta
     _d.sub(_c); // d/dt
     outN.crossVectors(_a, _d);
@@ -230,6 +239,13 @@ export class Tube {
     const src = this.skinAt;
     const t = new Tube(name, axis, this.u, this.v, keys, {}, (s, out) => skinMirror(out, src(s, out)));
     t.marks = { ...this.marks };
+    const relief = this.relief;
+    if (relief)
+      t.relief = (p) => {
+        p.x = -p.x;
+        relief(p);
+        p.x = -p.x;
+      };
     return t;
   }
 }

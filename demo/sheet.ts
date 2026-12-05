@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { Condition, exportGLB, ExportOptions, Flexoid, FlexoidConfig, ClipName, GameOptions, PRESETS, InkRenderer, recolor } from '../src';
+import { CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, PRESETS, InkRenderer, recolor } from '../src';
+import { clutter, furniture, PROPS } from './props';
 
 interface Cell {
   config?: FlexoidConfig | string;
@@ -24,8 +25,23 @@ interface Cell {
   worker?: boolean;
   /** Overrides the config's detail. */
   detail?: number;
-  /** Show the character as a game would get it: exported to .glb and read back with three's GLTFLoader; an object passes `ExportOptions`. */
+  /** Show the character as a game would get it: exported to .glb, read back with three's GLTFLoader and played with a plain mixer; an object passes `ExportOptions`. */
   glb?: boolean | ExportOptions;
+  /** Test props in the hands (see props.ts). */
+  hold?: { L?: string; R?: string; fingers?: boolean };
+  /** A gesture laid over the clip (its arms and head), and how far into it. */
+  over?: ClipName;
+  overTime?: number;
+  /** With a clip that sits: the chair, the wheel, the mount it sits on, built from its contacts. */
+  seat?: boolean;
+  /** The face shapes, each 0..1. */
+  face?: { mouth?: number; eyes?: number };
+  /** Aim at the face wherever the pose has put the head, from this many head heights away, instead of `y` and `dist`. */
+  head?: number;
+  /** What a game puts round its people (props.ts), to see what the ink pass makes of it; 'marked' is the same with the wall marked `noInk`. */
+  clutter?: boolean | 'marked';
+  /** Hold the paint against the light (PaintHold), to see what it does under a hard sun; the sheet's own `paint` is for every cell that does not say. */
+  paint?: boolean | PaintHoldOptions;
 }
 interface Spec {
   cols: number;
@@ -33,6 +49,16 @@ interface Spec {
   h: number;
   cells: Cell[];
   bg?: string;
+  /** A game's light in place of the Workshop's: 'aces' for ACES Filmic tone mapping (otherwise Neutral) and its exposure, the lamp's strength and place, the room's strength. */
+  tone?: 'aces';
+  exposure?: number;
+  key?: number;
+  keyPos?: [number, number, number];
+  env?: number;
+  /** The outline pass's options, or false for none. */
+  ink?: InkOptions | false;
+  /** Hold the paint in every cell that does not say otherwise. */
+  paint?: boolean | PaintHoldOptions;
 }
 
 const spec: Spec = (window as any).__SPEC ?? JSON.parse(decodeURIComponent(location.hash.slice(1)));
@@ -42,14 +68,14 @@ renderer.setPixelRatio(1);
 renderer.setSize(spec.cols * spec.w, rows * spec.h);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = (spec as any).tone === 'aces' ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping;
-renderer.toneMappingExposure = (spec as any).exposure ?? 1;
+renderer.toneMapping = spec.tone === 'aces' ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping;
+renderer.toneMappingExposure = spec.exposure ?? 1;
 document.body.appendChild(renderer.domElement);
 const pmrem = new THREE.PMREMGenerator(renderer);
 const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
-const ink = new InkRenderer(renderer, (spec as any).ink ?? {});
-ink.enabled = (spec as any).ink !== false;
+const ink = new InkRenderer(renderer, spec.ink || {});
+ink.enabled = spec.ink !== false;
 ink.setSize(spec.w, spec.h);
 renderer.setScissorTest(true);
 let builder: Worker | undefined;
@@ -57,9 +83,9 @@ for (const [i, cell] of spec.cells.entries()) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(spec.bg ?? '#aab3bd');
   scene.environment = env;
-  scene.environmentIntensity = (spec as any).env ?? 1.05;
-  const key = new THREE.DirectionalLight(0xffffff, (spec as any).key ?? 1.15);
-  key.position.set(...(((spec as any).keyPos ?? [3.5, 4.2, 2.5]) as [number, number, number]));
+  scene.environmentIntensity = spec.env ?? 1.05;
+  const key = new THREE.DirectionalLight(0xffffff, spec.key ?? 1.15);
+  key.position.set(...(spec.keyPos ?? [3.5, 4.2, 2.5]));
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
   key.shadow.camera.left = -2; key.shadow.camera.right = 2; key.shadow.camera.top = 3; key.shadow.camera.bottom = -1;
@@ -78,20 +104,56 @@ for (const [i, cell] of spec.cells.entries()) {
   await f.ready;
   (window as any).__f = f;
   if (cell.glb) {
-    const file = await new GLTFLoader().parseAsync(await exportGLB(f, { ...(cell.glb === true ? {} : cell.glb), animations: cell.anim ? [cell.anim] : 'none' }), '');
-    file.scene.traverse((o: any) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-    scene.add(file.scene);
-    if (cell.anim) {
-      const mixer = new THREE.AnimationMixer(file.scene);
-      mixer.clipAction(file.animations[0]).play();
-      mixer.setTime(cell.time ?? 0);
+    const gltf = await new GLTFLoader().parseAsync(await exportGLB(f, { ...(cell.glb === true ? {} : cell.glb), animations: cell.anim ? (cell.over ? [cell.anim, cell.over] : [cell.anim]) : 'none', face: !!cell.face }), '');
+    gltf.scene.traverse((o: any) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    scene.add(gltf.scene);
+    (window as any).__gltf = gltf;
+    const mixer = new THREE.AnimationMixer(gltf.scene);
+    if (cell.anim) mixer.clipAction(gltf.animations[0]).play();
+    mixer.update(cell.time ?? 0);
+    if (cell.anim && cell.over) {
+      new Gestures(mixer).play(gltf.animations[1], { fade: 0 }).time = cell.overTime ?? 0;
+      mixer.update(0);
+    }
+    for (const hand of ['L', 'R'] as const) {
+      const prop = cell.hold?.[hand] ?? '';
+      if (!PROPS[prop]) continue;
+      gltf.scene.getObjectByName(hand === 'L' ? 'LeftGrip' : 'RightGrip')!.add(PROPS[prop]());
+      if (cell.hold?.fingers !== false) new HandGrip(gltf.scene, hand).apply();
     }
   } else {
     scene.add(f.object);
     if (cell.anim) {
       f.play(cell.anim, { fade: 0 });
       f.update(cell.time ?? 0);
+      if (cell.over) {
+        f.gesture(cell.over, { fade: 0 })!.time = cell.overTime ?? 0;
+        f.update(0);
+      }
     }
+    for (const hand of ['L', 'R'] as const) {
+      const prop = cell.hold?.[hand] ?? '';
+      if (PROPS[prop]) f.hold(PROPS[prop](), hand, { fingers: cell.hold?.fingers });
+    }
+  }
+  if (cell.seat && cell.anim && CLIP_INFO[cell.anim].seat) {
+    // from the file's own numbers when it is shown as a game gets it
+    const contacts = cell.glb ? (window as any).__gltf.animations[0].userData.contacts : f.contacts(cell.anim)!;
+    scene.add(furniture(CLIP_INFO[cell.anim].seat!, contacts));
+  }
+  if (cell.clutter) {
+    const things = clutter();
+    if (cell.clutter === 'marked') things.getObjectByName('wall')!.userData.noInk = true;
+    scene.add(things);
+  }
+  const paint = cell.paint ?? spec.paint;
+  if (paint) new PaintHold(paint === true ? {} : paint).add(cell.glb ? (window as any).__gltf.scene : f.object);
+  if (cell.face) {
+    const face = cell.glb ? new Expression((window as any).__gltf.scene) : f.expression;
+    face.blinking = false;
+    face.mouth = cell.face.mouth ?? 0;
+    face.eyes = cell.face.eyes ?? 0;
+    face.update(0);
   }
   if ((cell as any).hide) scene.traverse((o: any) => { if (o.isMesh && new RegExp((cell as any).hide).test(o.name)) o.visible = false; });
   if (cell.wire) scene.traverse((o: any) => { if (o.isMesh && !o.userData.noInk) o.material.wireframe = true; });
@@ -99,10 +161,17 @@ for (const [i, cell] of spec.cells.entries()) {
   const cam = new THREE.PerspectiveCamera(30, spec.w / spec.h, 0.05, 50);
   const yaw = ((cell.yaw ?? 20) * Math.PI) / 180;
   const pitch = ((cell.pitch ?? 8) * Math.PI) / 180;
-  const dist = (cell.dist ?? 2.4) * h;
-  const ty = (cell.y ?? 0.52) * h;
-  const tx = ((cell as any).x ?? 0) * h;
-  const tz = ((cell as any).z ?? 0) * h;
+  let dist = (cell.dist ?? 2.4) * h;
+  let ty = (cell.y ?? 0.52) * h;
+  let tx = ((cell as any).x ?? 0) * h;
+  let tz = ((cell as any).z ?? 0) * h;
+  if (cell.head) {
+    const hh = f.rig.dims.hh * f.rig.K;
+    const bone = (cell.glb ? (window as any).__gltf.scene : f.object).getObjectByName('Head') as THREE.Object3D;
+    bone.updateWorldMatrix(true, false);
+    const at = bone.localToWorld(new THREE.Vector3(0, 0.36 * hh, 0.1 * hh));
+    [tx, ty, tz, dist] = [at.x, at.y, at.z, cell.head * hh];
+  }
   cam.position.set(tx + Math.sin(yaw) * Math.cos(pitch) * dist, ty + Math.sin(pitch) * dist, tz + Math.cos(yaw) * Math.cos(pitch) * dist);
   cam.lookAt(tx, ty, tz);
   const cx = (i % spec.cols) * spec.w;

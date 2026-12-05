@@ -1433,6 +1433,7 @@ registerPart({
   id: 'plague',
   slot: 'mask',
   label: 'Beaked mask',
+  tags: ['rigid', 'eyes'],
   channels: {
     main: { label: 'Leather', color: '#3b2f27', kind: 'leather' },
     lens: { label: 'Lenses', color: '#9fc4b4', kind: 'glass', opacity: 0.8 },
@@ -1529,6 +1530,7 @@ registerPart({
   id: 'veil',
   slot: 'mask',
   label: 'Face veil',
+  tags: ['drape'],
   channels: {
     main: { label: 'Cloth', color: '#7a2f2a', kind: 'cloth' },
     trim: { label: 'Border & ties', color: '#c9a94e', kind: 'cloth' },
@@ -3049,6 +3051,7 @@ registerPart({
 export const HISTORIC_PRESETS: Record<string, FlexoidConfig> = {
   // a forester who lives in what he made himself
   Woodsman: {
+    features: 'square',
     body: { height: 1.8, shoulders: 1.04, chest: 1.0, waist: 0.94, arms: 1.05, legs: 1.02, jaw: 1.02, noseSize: 1.1 },
     colors: { skin: '#d39c75', hair: '#7a4a26', eyes: '#4f7a4a' },
     face: { brows: 'thick', eyes: 'narrow', mouth: 'neutral', stubble: 'light', lines: 'light' },
@@ -3070,6 +3073,7 @@ export const HISTORIC_PRESETS: Record<string, FlexoidConfig> = {
   },
   // a town's hired spear, in the town's colours
   Footman: {
+    features: 'round',
     body: { height: 1.88, shoulders: 1.16, chest: 1.14, waist: 1.04, belly: 0.2, arms: 1.18, legs: 1.12, jaw: 1.14, hands: 1.08 },
     colors: { skin: '#e8b592', hair: '#3a2618', eyes: '#3d6b8c' },
     face: { brows: 'angry', eyes: 'narrow', mouth: 'frown', stubble: 'heavy', lines: 'heavy' },
@@ -3093,9 +3097,10 @@ export const HISTORIC_PRESETS: Record<string, FlexoidConfig> = {
   },
   // a blade for hire with expensive tastes
   Duelist: {
+    features: 'heart',
     body: { height: 1.76, bust: 0.36, waist: 0.84, hips: 1.02, shoulders: 0.94, arms: 0.98, legs: 1.06, legLength: 1.05, jaw: 0.86, eyeSize: 1.08, noseSize: 0.85 },
     colors: { skin: '#eec1a0', hair: '#16110e', eyes: '#5a4a8a', mouth: '#a8424a' },
-    face: { brows: 'thin', eyes: 'tall', mouth: 'smile', lines: 'none' },
+    face: { lashes: 'full', brows: 'thin', eyes: 'tall', mouth: 'smile', lines: 'none' },
     parts: {
       hair: 'ponytail',
       hat: { id: 'tricorn', colors: { main: '#231f2b', trim: '#c9a94e', cockade: '#2f6a8a', feather: '#f2ecdc' } },
@@ -3112,6 +3117,7 @@ export const HISTORIC_PRESETS: Record<string, FlexoidConfig> = {
   },
   // a raider from the cold coast: everything he owns has been in a fight
   Reaver: {
+    features: 'lean',
     body: { height: 2.0, shoulders: 1.32, chest: 1.3, waist: 1.12, belly: 0.1, arms: 1.5, legs: 1.26, jaw: 1.24, hands: 1.16, headSize: 0.96, noseSize: 1.2 },
     colors: { skin: '#c98f68', hair: '#b83a2a', eyes: '#7a8a5a' },
     face: { brows: 'angry', eyes: 'narrow', mouth: 'frown', stubble: 'heavy', lines: 'heavy' },
@@ -3133,6 +3139,7 @@ export const HISTORIC_PRESETS: Record<string, FlexoidConfig> = {
   },
   // nobody asks what is under the mask, or in the flasks
   PlagueDoctor: {
+    features: 'long',
     body: { height: 1.82, shoulders: 0.9, chest: 0.9, waist: 0.86, arms: 0.9, legs: 0.94, legLength: 1.05, neckLength: 1.1 },
     colors: { skin: '#f6d7c0', hair: '#9a9a9a', eyes: '#4a3222' },
     face: { brows: 'worried', eyes: 'sleepy', mouth: 'neutral', lines: 'heavy' },
@@ -3153,6 +3160,7 @@ export const HISTORIC_PRESETS: Record<string, FlexoidConfig> = {
   },
   // buys in one town, sells in the next, and haggles in both
   Caravaneer: {
+    features: 'hawk',
     body: { height: 1.68, shoulders: 1.05, chest: 1.16, waist: 1.42, hips: 1.24, belly: 0.8, arms: 1.24, legs: 1.24, jaw: 1.1 },
     colors: { skin: '#96603f', hair: '#16110e', eyes: '#4a3222' },
     face: { brows: 'thick', eyes: 'round', mouth: 'smile', stubble: 'light', lines: 'light' },

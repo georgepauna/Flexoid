@@ -1,16 +1,21 @@
-import { AnimationClip, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from 'three';
-import { BONE_INDEX, BONE_NAMES } from '../core/bones';
+import { AnimationClip, Matrix4, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from 'three';
+import { BONE_INDEX, BONE_NAMES, BoneName } from '../core/bones';
+import { GRIP_NAMES, gripFrame } from '../hold';
 import { Rig } from '../core/rig';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
-import { curve, Frame, Pose, Solver } from './pose';
-import { ClipDef, ClipInfo, stride } from './gait';
-import { STORY } from './story';
+import { curve, Frame, GripAim, Pose, Solver } from './pose';
+import { ClipDef, ClipInfo, ClipMark, HandUse, MarkKind, stride } from './gait';
+import { SeatInfo, seatContacts } from './contact';
+import type { GesturePart } from './layer';
+import { STORY, swung } from './story';
 import { MOVES } from './moves';
 import { SOCIAL } from './social';
 import { COMBAT } from './combat';
 
 import type { ClipGroup } from './gait';
-export type { ClipInfo, ClipGroup } from './gait';
+export type { ClipInfo, ClipGroup, ClipMark, HandUse, MarkKind } from './gait';
+export { marksPassed } from './gait';
+export type { ClipContacts, SeatInfo } from './contact';
 
 const sin = Math.sin;
 const cos = Math.cos;
@@ -248,7 +253,13 @@ const BASICS: Record<string, ClipDef> = {
       // the back foot steps away for the wind-up and stays put while the body is thrown forward off it
       const brace = curve([[0, 0], [0.05, 0], [0.27, 1], [0.92, 1], [1.2, 0], [1.25, 0]]);
       const lift = curve([[0, 0], [0.4, 0], [0.5, 0.09], [0.58, 0], [0.9, 0], [1.05, 0.05], [1.2, 0]]);
+      // the weapon: cocked back over the shoulder, brought over the top and down across to the left
+      const bx = curve([[0, 0.25], [0.22, -0.1], [0.3, -0.15], [0.44, -0.2], [0.5, 0.15], [0.56, 0.5], [0.62, 0.55], [0.86, 0.5], [1.25, 0.25]]);
+      const by = curve([[0, 0], [0.22, 0.9], [0.3, 0.8], [0.44, 0.7], [0.5, 0.75], [0.56, -0.05], [0.62, -0.3], [0.86, -0.3], [1.25, 0]]);
+      const bz = curve([[0, 0.97], [0.22, -0.3], [0.3, -0.58], [0.44, -0.7], [0.5, 0.6], [0.56, 0.86], [0.62, 0.78], [0.86, 0.8], [1.25, 0.97]]);
+      const held = curve([[0, 0], [0.22, 1], [0.9, 1], [1.25, 0]]);
       return (p: Pose, t: number) => {
+        p.grip('R', swung([bx(t), by(t), bz(t)], [0.96, 0, -0.28], held(t)));
         const yw = yaw(t);
         const lg = lunge(t);
         const k = clamp(lg / 0.3, 0, 1);
@@ -326,17 +337,168 @@ const BASICS: Record<string, ClipDef> = {
 const DEFS: Record<string, ClipDef> = { ...BASICS, ...STORY, ...MOVES, ...SOCIAL, ...COMBAT };
 
 export type ClipName =
-  | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'Sleep' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'Stretch' | 'Meditate'
+  | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'Sleep' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped'
   | 'Walk' | 'Run' | 'Sneak' | 'Push' | 'Carry' | 'WalkBack' | 'StrafeLeft' | 'StrafeRight' | 'Sprint' | 'TurnLeft' | 'TurnRight' | 'Limp' | 'Pull' | 'Shamble'
   | 'Jump' | 'Climb' | 'Fall' | 'Dodge' | 'Land' | 'Roll' | 'Slide' | 'Crawl' | 'Swim' | 'Tread' | 'Hang' | 'Mantle' | 'Vault' | 'Flip' | 'Fly'
-  | 'Wave' | 'Bow' | 'Talk' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Clap' | 'Salute' | 'ThumbsUp' | 'Beckon' | 'Halt' | 'Handshake' | 'HighFive' | 'Phone'
+  | 'Wave' | 'Bow' | 'Talk' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Clap' | 'Salute' | 'ThumbsUp' | 'Beckon' | 'Halt' | 'Handshake' | 'HighFive' | 'Phone' | 'Argue'
   | 'Dance' | 'Cheer' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Cry' | 'Facepalm' | 'Yawn' | 'Scared' | 'Shiver' | 'Tired' | 'Flex' | 'Taunt' | 'Defeat'
   | 'PickUp' | 'Interact' | 'Give' | 'Drink' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride'
-  | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water'
+  | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water' | 'Repair'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'Stunned'
   | 'Cast' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'FireRifle' | 'Reload' | 'Channel' | 'Summon';
 
 export const CLIP_INFO = DEFS as Record<ClipName, ClipInfo>;
+
+const handle = (thing: string): HandUse => ({ thing, grip: 'handle' });
+const item = (thing: string, from?: number, to?: number): HandUse => ({ thing, grip: 'item', ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}) });
+const fixed = (thing: string): HandUse => ({ thing, grip: 'fixed' });
+const second = (thing: string): HandUse => ({ thing, grip: 'support' });
+const both = (use: HandUse) => ({ L: use, R: use });
+const twoHanded = (thing: string) => ({ R: handle(thing), L: second(thing) });
+
+/** What the hands have hold of, clip by clip. Where a clip is not listed its hands are empty. */
+const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
+  Attack: { R: handle('one-handed weapon: sword, club, hand axe') },
+  Slash: { R: handle('blade') },
+  Stab: { R: handle('blade, or a short spear') },
+  Smash: twoHanded('two-handed weapon: maul, great axe'),
+  AimPistol: { R: handle('pistol'), L: second('pistol') },
+  FirePistol: { R: handle('pistol'), L: second('pistol') },
+  AimRifle: twoHanded('long gun, by its grip'),
+  FireRifle: twoHanded('long gun, by its grip'),
+  Reload: twoHanded('long gun, by its grip'),
+  Shoot: { L: handle('bow'), R: item('arrow on the string', 0.5, 1.65) },
+  Chop: twoHanded('felling axe, held near the end of the haft'),
+  Mine: twoHanded('pickaxe, held near the end of the haft'),
+  Dig: twoHanded('spade or shovel, held by its top with the blade down'),
+  Hammer: { R: handle('hammer'), L: fixed('the work on the bench or anvil') },
+  Repair: { R: handle('wrench, spanner or screwdriver'), L: fixed('the machine being mended') },
+  Fish: { R: handle('fishing rod'), L: second('the reel') },
+  Water: { R: handle('watering can, by its top handle') },
+  Gather: { R: item('what is picked', 0.6, 1.85) },
+  PickUp: { R: item('what is picked up', 0.85) },
+  Give: { R: item('what is handed over, on the open hand', 0, 1.1) },
+  Throw: { R: item('what is thrown', 0, 0.58) },
+  Catch: { R: item('what is caught', 0.5), L: second('what is caught') },
+  Drink: { R: handle('cup, mug or bottle') },
+  Eat: { L: item('bowl or plate'), R: item('spoon, or a bite of food') },
+  Read: { L: item('book, open'), R: second('book: this hand turns the page') },
+  Phone: { R: item('phone or handset') },
+  Interact: { R: fixed('switch, door handle, lid') },
+  Type: both(fixed('keyboard or console')),
+  Search: both(fixed('chest or bag being gone through')),
+  Carry: both(second('load carried against the belly: hang it on the Chest bone')),
+  Push: both(fixed('what is pushed')),
+  Pull: both(fixed('rope or handle')),
+  Drive: both(fixed('steering wheel')),
+  Ride: both(fixed('reins')),
+};
+for (const [name, hands] of Object.entries(HELD)) DEFS[name].hands = hands;
+
+const mark = (kind: MarkKind, bone: BoneName) => (...at: number[]): ClipMark[] => at.map((t) => ({ t, kind, bone }));
+const stepL = mark('step', 'LeftFoot');
+const stepR = mark('step', 'RightFoot');
+const steps = (...at: number[]) => [...stepL(...at), ...stepR(...at)]; // both feet together
+const leap = mark('leap', 'Hips');
+const land = mark('land', 'Hips');
+const strike = mark('strike', 'RightHand');
+const kick = mark('strike', 'RightFoot');
+const launch = mark('launch', 'RightHand');
+const struck = mark('struck', 'Chest');
+const reach = mark('reach', 'RightHand');
+const reachL = mark('reach', 'LeftHand');
+const release = mark('release', 'RightHand');
+const releaseL = mark('release', 'LeftHand');
+
+/**
+ * The moments of each clip, in seconds, read off the motion (`scripts/dev/marks.ts` prints what the feet and hands do).
+ * A gait plants the left foot at the start of the loop. Where a clip is not listed it has none: nothing in it lands, lets go or arrives.
+ */
+const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
+  Walk: [stepL(0), stepR(0.52)],
+  Run: [stepL(0), stepR(0.29)],
+  Sprint: [stepL(0), stepR(0.25)],
+  Sneak: [stepL(0), stepR(0.75)],
+  Push: [stepL(0), stepR(0.6)],
+  Pull: [stepL(0), stepR(0.65)],
+  Carry: [stepL(0), stepR(0.55)],
+  WalkBack: [stepL(0), stepR(0.55)],
+  StrafeLeft: [stepL(0), stepR(0.4)],
+  StrafeRight: [stepR(0), stepL(0.4)],
+  TurnLeft: [stepL(0.38), stepR(0.72)],
+  TurnRight: [stepR(0.38), stepL(0.72)],
+  Limp: [stepL(0), stepR(0.81)],
+  Shamble: [stepL(0)], // the other foot is dragged
+  Jump: [leap(0.44), land(0.92)],
+  Land: [land(0.1)],
+  Flip: [leap(0.25), land(0.76)],
+  Vault: [leap(0.05), reachL(0.22), land(0.79)],
+  Dodge: [stepR(0.2, 0.85)],
+  Roll: [steps(0.71)],
+  Slide: [stepL(1.01)],
+  Climb: [reachL(0.3), stepR(0.3), reach(0.9), stepL(0.9)], // a hand takes a rung as the opposite foot does
+  Mantle: [stepR(0.95), stepL(1.3)],
+  Bow: [stepR(0.95, 2.35)],
+  Salute: [stepR(0.29, 1.94)],
+  Clap: [reach(0, 0.4)],
+  Handshake: [reach(0.5), release(1.8)],
+  HighFive: [reach(0.56)],
+  Dance: [stepR(0.45), stepL(1.45)],
+  Cheer: [leap(0.33), land(0.8)],
+  Angry: [stepR(0.27)],
+  Startled: [steps(0.2)],
+  PickUp: [reach(0.85)],
+  Interact: [reach(0.35), release(1.05)],
+  Give: [release(1.1)],
+  Throw: [stepL(0.57), launch(0.58), stepL(1.23)],
+  Catch: [reach(0.5), stepR(0.57, 1.15)],
+  Gather: [reach(0.6), release(1.85)],
+  Chop: [strike(0.82)],
+  Mine: [strike(0.71)],
+  Dig: [strike(0.4), launch(1.24)], // the spade bites, and the load is thrown off it
+  Hammer: [strike(0.54)],
+  Attack: [stepR(0.25), strike(0.54), stepL(0.57), steps(1.18)],
+  Slash: [strike(0.41), stepL(0.42, 0.86)],
+  Stab: [strike(0.28), stepR(0.32, 0.76)],
+  Smash: [strike(0.65), steps(0.66)],
+  Punch: [strike(0.24)],
+  Uppercut: [strike(0.31)],
+  Kick: [kick(0.36), stepR(0.98)],
+  Roundhouse: [kick(0.5), stepR(1.09)],
+  Parry: [mark('struck', 'LeftLowerArm')(0.14)], // the forearm is there to meet it
+  Hit: [struck(0), stepR(0.14, 0.65)],
+  Knockdown: [struck(0), land(0.62)],
+  Die: [struck(0), land(1.05)],
+  Cast: [launch(0.8), stepL(0.82, 1.7)],
+  Summon: [launch(1.7)],
+  Shoot: [steps(0.35), reach(0.5), launch(1.65), steps(2.35)],
+  FirePistol: [launch(0)],
+  FireRifle: [launch(0)],
+  Reload: [reachL(0.45), releaseL(0.85)], // a hand to the belt for the magazine, and the magazine home
+};
+for (const [name, marks] of Object.entries(MARKS)) DEFS[name].marks = marks.flat().sort((a, b) => a.t - b.t);
+
+/** What the seated clips sit on. Where that is depends on the body: `bakeClip` works it out for each (`clip.userData.contacts`). */
+const SEATS: Partial<Record<ClipName, SeatInfo>> = {
+  Sit: { on: 'chair', thing: 'chair, bench, crate or low wall, with a back or without' },
+  Drive: { on: 'chair', thing: 'driving seat, with an upright wheel before the chest and a pedal under the right foot', wheel: true },
+  SitGround: { on: 'ground', thing: 'the floor, both hands on it behind the hips' },
+  Ride: { on: 'saddle', thing: 'saddle of a mount at a gallop, or of a machine sat astride: feet in stirrups, reins low in both hands' },
+};
+for (const [name, seat] of Object.entries(SEATS)) DEFS[name].seat = seat;
+
+// the clips whose arms and head read over a gait as well as standing, and which of them to lay over it:
+// one arm (the other goes on swinging), both, or the head alone. Looked at over Walk and Run, each of them.
+// Left out: what the trunk or the legs act (Bow, Laugh, Tired, Sad), and what is aimed out of a turned stance
+// (the rifle, Punch, Cast), which points 30 to 40 degrees aside over a body that faces ahead. The pistol keeps its aim.
+const over = (part: GesturePart, ...names: ClipName[]): [ClipName, GesturePart][] => names.map((n) => [n, part]);
+const GESTURES: [ClipName, GesturePart][] = [
+  ...over('R', 'Wave', 'Point', 'Salute', 'ThumbsUp', 'Beckon', 'Halt', 'HighFive', 'Facepalm', 'LookAround', 'Give', 'Drink'),
+  ...over('both', 'Talk', 'Argue', 'Shrug', 'Clap', 'Phone', 'Cheer', 'Think', 'Angry', 'Yawn', 'Taunt', 'Flex', 'Scared', 'Cry', 'Eat', 'Read', 'Throw', 'Catch', 'Guard', 'Block', 'AimPistol', 'FirePistol'),
+  ...over('head', 'Nod', 'ShakeHead'),
+];
+for (const [name, part] of GESTURES) DEFS[name].gesture = part;
+
 /** The groups the clips are sorted into, in display order. */
 export const CLIP_GROUPS: ClipGroup[] = ['Basics', 'Move', 'Traverse', 'Talk', 'Feel', 'Act', 'Work', 'Fight', 'Ranged'];
 
@@ -536,6 +698,39 @@ const _qa = new Quaternion();
 const _qc = new Quaternion();
 const _qi = new Quaternion();
 
+const ARM = ['Shoulder', 'UpperArm', 'LowerArm', 'Hand'];
+const _m = new Matrix4();
+const _y = new Vector3();
+const _z = new Vector3();
+
+/** A hand's turn and its grip point's place in the character's space, for one solved frame. */
+function gripAt(frame: Frame, rig: Rig, side: 'L' | 'R', rest: Vector3, q: Quaternion, at: Vector3): void {
+  let parent: BoneName = 'Hips';
+  q.copy(frame.q[BONE_INDEX.Hips]);
+  at.copy(frame.hips);
+  for (const bone of ['Spine', 'Chest', ...ARM.map((n) => (side === 'L' ? 'Left' : 'Right') + n)] as BoneName[]) {
+    at.add(_y.copy(rig.joints[bone]).sub(rig.joints[parent]).multiplyScalar(rig.K).applyQuaternion(q));
+    q.multiply(frame.q[BONE_INDEX[bone]]);
+    parent = bone;
+  }
+  at.add(_y.copy(rest).applyQuaternion(q));
+}
+
+/** The grip's turn (in the character's space) that points a held thing the way the clip asks, from the way the hand holds it by itself. */
+function aimGrip(aim: GripAim, nat: Quaternion, other: Vector3): Quaternion {
+  const dir = (v: GripAim['up']) => (v === undefined ? null : v === 'other' ? (aim.free ? other.clone().lerp(_z.set(...aim.free).normalize(), clamp(aim.freed ?? 0, 0, 1)).normalize() : other.clone()) : new Vector3(...v).normalize());
+  const up = dir(aim.up);
+  const fwd = dir(aim.fwd);
+  const q = nat.clone();
+  if (up && fwd) {
+    if (aim.lead === 'fwd') up.addScaledVector(fwd, -up.dot(fwd)).normalize();
+    else fwd.addScaledVector(up, -fwd.dot(up)).normalize();
+    q.setFromRotationMatrix(_m.makeBasis(_y.crossVectors(up, fwd), up, fwd));
+  } else if (up) q.setFromUnitVectors(_y.set(0, 1, 0).applyQuaternion(nat), up).multiply(nat);
+  else if (fwd) q.setFromUnitVectors(_z.set(0, 0, 1).applyQuaternion(nat), fwd).multiply(nat);
+  return nat.clone().slerp(q, clamp(aim.mix ?? 1, 0, 1));
+}
+
 /**
  * Bake a named animation for one skeleton, sampled at 30 frames a second.
  * `precision` is how far, in degrees, a joint may stray from those samples
@@ -545,11 +740,16 @@ const _qi = new Quaternion();
 export function bakeClip(name: ClipName, rig: Rig, precision = 0.1): AnimationClip {
   const def = DEFS[name];
   if (!def) throw new Error(`Unknown animation "${name}"`);
-  const solver = new Solver(rig);
+  const solver = new Solver(rig, name !== 'TPose');
   const pose = new Pose();
   const n = Math.max(2, Math.round(def.duration * FPS) + 1);
   const dt = def.duration / (n - 1);
   const frames: Frame[] = [];
+  // where the clip says which way a held thing points, the grip point of that hand gets a track of its own
+  const rest = { L: gripFrame(rig, 'L'), R: gripFrame(rig, 'R') };
+  const grips: Record<'L' | 'R', Quaternion[]> = { L: [], R: [] };
+  const hq = { L: new Quaternion(), R: new Quaternion() };
+  const at = { L: new Vector3(), R: new Vector3() };
   for (let i = 0; i < n; i++) {
     const t = i * dt;
     const u = def.loop && i === n - 1 ? 0 : t / def.duration;
@@ -557,7 +757,16 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1): AnimationCl
     const hands = HANDS[name];
     if (hands) pose.fingers('L', hands[0]).fingers('R', hands[1]);
     def.fn(pose, def.loop && i === n - 1 ? 0 : t, u);
-    frames.push(solver.solve(pose));
+    const frame = solver.solve(pose);
+    frames.push(frame);
+    if (!pose.grips.L && !pose.grips.R) continue;
+    for (const side of ['L', 'R'] as const) gripAt(frame, rig, side, rest[side].position, hq[side], at[side]);
+    for (const side of ['L', 'R'] as const) {
+      const aim = pose.grips[side];
+      if (!aim) continue;
+      const other = at[side === 'L' ? 'R' : 'L'].clone().sub(at[side]).normalize();
+      grips[side][i] = hq[side].clone().invert().multiply(aimGrip(aim, hq[side].clone().multiply(rest[side].quaternion), other));
+    }
   }
   const cape = name === 'TPose' ? null : solveCape(frames, def, rig.K, dt);
   const times = new Float32Array(n);
@@ -607,5 +816,33 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1): AnimationCl
         : [times, values];
     tracks.push(new QuaternionKeyframeTrack(bone + '.quaternion', qt, qv));
   }
-  return new AnimationClip(name, def.duration, tracks);
+  for (const side of ['L', 'R'] as const) {
+    if (!grips[side].length) continue;
+    const values = new Float32Array(n * 4);
+    const prev = new Quaternion();
+    for (let i = 0; i < n; i++) {
+      const q = grips[side][i] ?? rest[side].quaternion.clone();
+      if (i > 0 && prev.dot(q) < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+      prev.copy(q);
+      q.toArray(values, i * 4);
+    }
+    const [qt, qv] =
+      precision > 0
+        ? thin(times, values, 4, (a, c, i, k) => {
+            _qa.fromArray(values, a * 4);
+            _qc.fromArray(values, c * 4);
+            _qi.fromArray(values, i * 4);
+            _qa.slerp(_qc, k);
+            return 1 - Math.abs(_qa.dot(_qi)) / Math.sqrt(_qa.lengthSq() * _qi.lengthSq()) <= miss;
+          })
+        : [times, values];
+    tracks.push(new QuaternionKeyframeTrack(GRIP_NAMES[side] + '.quaternion', qt, qv));
+  }
+  const clip = new AnimationClip(name, def.duration, tracks);
+  // what CLIP_INFO says of it travels with the clip, and into an exported file as the animation's extras
+  const { fn: _fn, ...info } = def;
+  clip.userData = JSON.parse(JSON.stringify(info));
+  // and for a clip that sits, where this body's seat, feet and hands are
+  if (def.seat) clip.userData.contacts = seatContacts(def.seat, rig, frames);
+  return clip;
 }

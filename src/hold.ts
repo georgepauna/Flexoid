@@ -1,0 +1,100 @@
+import { Matrix4, Object3D, Quaternion, Vector3 } from 'three';
+import { BONE_INDEX, BoneName, FINGERS, PHALANGES } from './core/bones';
+import { DEG } from './core/math';
+import { Rig } from './core/rig';
+import { Pose, Solver } from './anim/pose';
+
+/**
+ * Things in hands. Each hand carries a grip point, an empty node named
+ * `LeftGrip` / `RightGrip` that rides on the hand bone and is written to the
+ * exported file with it. A thing made the way the character is (+Y up, +Z
+ * forward, +X to its left, in metres, its origin where the hand takes it)
+ * and parented there sits in the fist:
+ *
+ *   +Y  along the handle, out of the fist past the thumb: a blade, an axe head, the mouth of a cup
+ *   +Z  the way the knuckles face, along the forearm: a gun's barrel, the edge that cuts
+ *   +X  the thing's own left: the same in either hand, so one model serves both
+ *
+ * With the forearm level and the thumb on top, that is the character's own up, forward and left.
+ */
+export type Hand = 'L' | 'R';
+export const GRIP_NAMES: Record<Hand, string> = { L: 'LeftGrip', R: 'RightGrip' };
+/** The finger curl that closes a hand round a handle about 3 cm thick (1 is an empty fist). */
+export const GRIP_CURL = 0.84;
+
+// the middle of the channel between the palm and the closed fingers, from the wrist, for a life-size left hand
+const GRIP_AT = [0.084, -0.034, 0.002];
+// a handle crosses the palm on a slant: its top leans the way the knuckles face
+const GRIP_LEAN = 18;
+
+const side = (hand: Hand) => (hand === 'L' ? 'Left' : 'Right');
+
+/** The finger bones of a hand, knuckle first. */
+export function fingerBones(hand: Hand): BoneName[] {
+  return FINGERS.flatMap((f) => PHALANGES.map((p) => (side(hand) + f + p) as BoneName));
+}
+
+/** Where a hand's grip point sits on its hand bone, in the character's own units. */
+export function gripFrame(rig: Rig, hand: Hand): { position: Vector3; quaternion: Quaternion } {
+  const s = hand === 'L' ? 1 : -1;
+  const hd = (rig.dims.handLen / 0.172) * rig.K;
+  const basis = new Matrix4().makeBasis(new Vector3(0, s, 0), new Vector3(0, 0, 1), new Vector3(s, 0, 0));
+  return {
+    position: new Vector3(GRIP_AT[0] * s * hd, GRIP_AT[1] * hd, GRIP_AT[2] * hd),
+    quaternion: new Quaternion().setFromRotationMatrix(basis).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), GRIP_LEAN * DEG)),
+  };
+}
+
+/** The finger rotations of a hand closed that far (0 flat, 1 a fist), as [x, y, z, w] per finger bone. */
+export function closedHand(rig: Rig, hand: Hand, curl = GRIP_CURL): Record<string, number[]> {
+  const frame = new Solver(rig, false).solve(new Pose().fingers(hand, curl, null, Math.min(1.1, curl + 0.2)));
+  return Object.fromEntries(fingerBones(hand).map((b) => [b, frame.q[BONE_INDEX[b]].toArray().map((v) => +v.toFixed(5))]));
+}
+
+/**
+ * Keeps the fingers of one hand closed round what it holds, whatever the clip does with them. It works on a
+ * Flexoid and on a character loaded from an exported file alike: the grip point carries the closed hand.
+ * Call `apply()` after the animation has been advanced, and `release()` when the hand lets go.
+ */
+export class HandGrip {
+  readonly grip: Object3D;
+  private bones: { bone: Object3D; ours: Quaternion; theirs: Quaternion }[] = [];
+
+  constructor(root: Object3D, readonly hand: Hand) {
+    const grip = root.getObjectByName(GRIP_NAMES[hand]);
+    if (!grip) throw new Error(`No ${GRIP_NAMES[hand]} under this object`);
+    this.grip = grip;
+    this.refresh();
+  }
+
+  /** Read the closed hand again: after the character was rebuilt with other proportions. */
+  refresh(): void {
+    const closed = (this.grip.userData.closed ?? {}) as Record<string, number[]>;
+    const hand = this.grip.parent!;
+    const old = this.bones;
+    this.bones = [];
+    for (const [name, q] of Object.entries(closed)) {
+      const bone = hand.getObjectByName(name);
+      if (!bone) continue;
+      const was = old.find((o) => o.bone === bone);
+      this.bones.push({ bone, ours: new Quaternion().fromArray(q), theirs: was ? was.theirs : bone.quaternion.clone() });
+    }
+  }
+
+  apply(): void {
+    for (const b of this.bones) {
+      // a mixer only writes a bone when its value changes: what it last wrote is kept, to be put back on release
+      if (!b.bone.quaternion.equals(b.ours)) b.theirs.copy(b.bone.quaternion);
+      b.bone.quaternion.copy(b.ours);
+    }
+  }
+
+  release(): void {
+    for (const b of this.bones) b.bone.quaternion.copy(b.theirs);
+  }
+}
+
+export interface HoldOptions {
+  /** Close the fingers round it whatever the clip does with them (default true). False leaves the hand to the clip: a thing on an open palm. */
+  fingers?: boolean;
+}

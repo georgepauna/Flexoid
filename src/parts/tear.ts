@@ -294,8 +294,8 @@ export class Tears {
     const ry = (y >= 0 ? ring.r[2] : ring.r[3]) || 1e-6;
     let theta = Math.atan2(spow(y / ry, ring.e / 2), spow(x / rx, ring.e / 2));
     if (theta < 0) theta += TAU;
-    Tube.ringPoint(ring, tube.u, tube.v, theta, _q);
-    return [t, theta, Math.hypot(x, y) - _q.sub(ring.c).length()];
+    tube.point(ring, theta, _q).sub(ring.c);
+    return [t, theta, Math.hypot(x, y) - Math.hypot(_q.dot(tube.u), _q.dot(tube.v))];
   }
 
   /**

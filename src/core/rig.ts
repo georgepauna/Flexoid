@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import { BONE_NAMES, BoneName, FINGERS, FingerName, PHALANGES, Skin, skinRamp } from './bones';
 import { BodyParams, resolveBody } from './params';
 import { Tube, TubeKeyDef } from './tube';
+import { Bust, makeBust } from './bust';
 import { lerp, smoothstep } from './math';
 import { BONE_INDEX } from './bones';
 
@@ -42,6 +43,8 @@ export interface Rig {
   /** Rest joint positions in reference space (model space, not parent-relative). */
   joints: Record<BoneName, Vector3>;
   tubes: Record<TubeName, Tube>;
+  /** The shape of the bust on the torso, where there is one. */
+  bust: Bust | null;
   /** Left-hand finger layout in reference space (mirror x for the right hand). */
   fingers: Record<FingerName, FingerLayout>;
 }
@@ -179,7 +182,8 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   const nmY = Math.max(nbY + 0.012, (neckY + headY) / 2);
   const nk = Math.pow(hs, 0.5);
   // a slight jaw and a slight build carry a slimmer neck
-  const nw = 0.95 * lerp(1, Math.min(P.jaw, 1.15), 0.5) * (1 - 0.07 * Math.min(1, bust * 2));
+  // (a narrow or gaunt face sits on a thinner neck, or the neck would stand out beside the jaw)
+  const nw = 0.95 * lerp(1, Math.min(P.jaw, 1.15), 0.5) * (1 - 0.07 * Math.min(1, bust * 2)) * lerp(1, Math.min(1, P.faceWidth), 0.8) * (1 + 0.2 * Math.min(0, P.cheeks - 1));
   const hipW = 0.172 * hi;
   const k = (s: number, c: [number, number, number], r: TubeKeyDef['r'], e = 2): TubeKeyDef => ({ s, c, r, e });
   const sym = (rx: number, zf: number, zb: number): [number, number, number, number] => [rx, rx, zf, zb];
@@ -196,8 +200,8 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
       k(hipY + 0.075, [0, hipY + 0.075, 0], sym(0.158 * mix(hi, wa, 0.45), 0.1 * mix(1, wa, 0.5) + 0.06 * belly, 0.104 * mix(1, wa, 0.4)), 2.3),
       k(spineY, [0, spineY, 0], sym(0.142 * wa, 0.092 * wa + 0.075 * belly, 0.08 * Math.pow(wa, 0.7)), 2.25),
       k(chestY - 0.02, [0, chestY - 0.02, 0], sym(0.15 * wc, 0.102 * wc + 0.04 * belly, 0.096 * Math.pow(ch, 0.5)), 2.35),
-      k(hipY + 0.39, [0, hipY + 0.39, 0], sym(0.166 * ch * mix(1, sh, 0.4), 0.116 * ch + 0.008 + 0.04 * bust, 0.106 * Math.pow(ch, 0.7)), 2.85),
-      k(shoulderY + 0.002, [0, shoulderY + 0.002, 0], sym(0.168 * sh * mix(1, ch, 0.3), 0.104 * Math.pow(ch, 0.5) + 0.012 * bust, 0.096), 2.8),
+      k(hipY + 0.39, [0, hipY + 0.39, 0], sym(0.166 * ch * mix(1, sh, 0.4), 0.116 * ch + 0.008, 0.106 * Math.pow(ch, 0.7)), 2.85),
+      k(shoulderY + 0.002, [0, shoulderY + 0.002, 0], sym(0.168 * sh * mix(1, ch, 0.3), 0.104 * Math.pow(ch, 0.5), 0.096), 2.8),
       // the shoulder girdle, then the trapezius sloping up to the neck
       k(shoulderY + 0.038, [0, shoulderY + 0.038, 0], sym(0.156 * sh * mix(1, ch, 0.2), 0.075 * Math.pow(ch, 0.4), 0.082), 2.2),
       k(shoulderY + 0.052, [0, shoulderY + 0.052, -0.002], sym(0.118 * mix(1, sh, 0.8), 0.063, 0.077), 2.1),
@@ -225,6 +229,8 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
       return out;
     },
   );
+  const bustShape = bust > 0 ? makeBust(bust, hipY, 0.166 * ch * mix(1, sh, 0.4)) : null;
+  if (bustShape) torso.relief = (p) => bustShape.lift(p);
 
   // ---- neck ------------------------------------------------------------------
   const neck = new Tube(
@@ -272,9 +278,17 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     [0.98, 0.034, -0.046, 0.03, -0.01, 2],
   ];
 
+  // faces differ: long or broad, the lower face hollow or full (where a child's is round), the chin small and set back or jutting
+  const full = P.cheeks - 1;
+  const jut = P.chin - 1;
+  const lower = (f: number, at: number[]) => (f < 0.07 ? at[0] : f < 0.15 ? at[1] : f < 0.23 ? at[2] : f < 0.32 ? at[3] : f < 0.4 ? at[4] : f < 0.5 ? (at[5] ?? 0) : 0);
+  const wide = (f: number) => P.faceWidth * (1 + full * (full > 0 ? 1 : 0.6) * lower(f, [0.05, 0.22, 0.42, 0.48, 0.32, 0.12])) * (1 + jut * lower(f, [0.3, 0.06, 0, 0, 0]));
+  const fore = (f: number) => jut * lower(f, [0.012, 0.008, 0.002, 0, 0]);
   const skull: TubeKeyDef[] = [
-    k(chinY, [0, chinY, headZ + 0.046 * UH], 0),
-    ...SKULL.map(([f, zF, zB, rx, zc, e]) => k(chinY + f * hh, [0, chinY + f * hh, headZ + zc * UH], sym(rx * jf(f) * UH, (zF - zc) * UH, (zc - zB) * UH), e)),
+    k(chinY, [0, chinY, headZ + (0.046 + 0.5 * fore(0)) * UH], 0),
+    ...SKULL.map(([f, zF, zB, rx, zc, e]) =>
+      k(chinY + f * hh, [0, chinY + f * hh, headZ + zc * UH], sym(rx * jf(f) * wide(f) * UH, (zF + fore(f) - zc) * UH, (zc - zB) * UH), e + 0.25 * Math.max(0, full) * lower(f, [0, 0.3, 0.6, 0.4, 0])),
+    ),
     k(crownY, [0, crownY, headZ - 0.008 * UH], 0),
   ];
   const head = new Tube(
@@ -457,5 +471,5 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     footR: footL.mirror('footR'),
   };
 
-  return { params: P, K, dims, joints: J, tubes, fingers };
+  return { params: P, K, dims, joints: J, tubes, fingers, bust: bustShape };
 }

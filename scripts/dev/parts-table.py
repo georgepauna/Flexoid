@@ -10,17 +10,17 @@ import os
 import re
 
 SLOTS = ['hair', 'beard', 'hat', 'glasses', 'mask', 'top', 'bottom', 'boots', 'gloves', 'cape', 'neck', 'shoulders', 'back', 'belt', 'hip', 'harness', 'arms', 'legs', 'wear']
-cols = {'core': {}, 'historic': {}, 'modern': {}, 'scifi': {}}
+cols = {'core': {}, 'historic': {}, 'modern': {}, 'scifi': {}, 'everyday': {}}
 for f in sorted(glob.glob('src/parts/*.ts')):
     name = os.path.basename(f)[:-3]
     col = name if name in cols else 'core'
     for m in re.finditer(r"registerPart\(\{\n  id: '([^']+)',\n  slot: '([^']+)',", open(f).read()):
         cols[col].setdefault(m.group(2), []).append(m.group(1))
-print('  | Slot | Core | Historic & fantasy | Present day | Sci-fi |')
-print('  |---|---|---|---|---|')
+print('  | Slot | Core | Historic & fantasy | Present day | Sci-fi | Everyday |')
+print('  |---|---|---|---|---|---|')
 total = 0
 for sl in SLOTS:
-    row = [', '.join(cols[c].get(sl, [])) or '–' for c in ['core', 'historic', 'modern', 'scifi']]
+    row = [', '.join(cols[c].get(sl, [])) or '–' for c in cols]
     total += sum(len(cols[c].get(sl, [])) for c in cols)
     print(f"  | `{sl}` | " + ' | '.join(row) + ' |')
 print(f"{total} parts (plus hair)")

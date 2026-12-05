@@ -1,20 +1,24 @@
-import { AnimationAction, BufferAttribute, AnimationClip, AnimationMixer, Bone, BufferGeometry, Color, Group, LoopOnce, LoopRepeat, Matrix4, MeshStandardMaterial, Skeleton, SkinnedMesh } from 'three';
+import { AnimationAction, AnimationClip, AnimationMixer, Bone, BufferAttribute, BufferGeometry, Color, Group, LoopOnce, LoopRepeat, Matrix4, MeshStandardMaterial, Object3D, Skeleton, SkinnedMesh } from 'three';
 import { BONE_DEFS, BONE_NAMES, BoneName } from './core/bones';
 import { MeshBuilder } from './core/builder';
-import { BodyParams, resolveBody } from './core/params';
+import { BODY_PARAMS, BodyParams, resolveBody } from './core/params';
+import { Person, personBody, personColors, personFace, personOf } from './person';
 import { buildRig, Rig } from './core/rig';
 import { buildBody, DEFAULT_FACE, FaceOptions } from './body/body';
 import { eyeTexture, faceTextures, faceTexturesSliced, HeadGrid } from './body/head';
 import { Cover, Ctx, getPart, PartDef, SlotId, SLOTS } from './parts/types';
 import { uncover } from './parts/tear';
+import { bustSpan, INK } from './parts/util';
 import { grime } from './core/weather';
 import { Condition, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
 import { makeMaterial, weathered } from './materials';
 import { shadeFrom, shadeOcclusion } from './core/occlusion';
-import { bakeClip, CLIP_INFO, ClipName } from './anim/clips';
+import { bakeClip, CLIP_INFO, ClipContacts, ClipMark, ClipName, marksPassed } from './anim/clips';
+import { gestureBones, GestureOptions, Gestures, halvesOf } from './anim/layer';
 import { Stance, stanceOf } from './anim/fit';
+import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, HoldOptions } from './hold';
+import { Expression, shapeFace } from './expression';
 import { bakeGameData, GameBuild, GameData, GameOptions, GamePiece, gameMeshes, gameSettings } from './game/bake';
-import { INK } from './parts/util';
 import './parts/all';
 
 const BODY_CHANNELS = {
@@ -60,8 +64,13 @@ export class Flexoid {
   readonly bones = {} as Record<BoneName, Bone>;
   readonly skeleton: Skeleton;
   readonly mixer: AnimationMixer;
+  /** The grip points: empty nodes on the hand bones where a held thing goes (see `hold`). */
+  readonly grips: Record<Hand, Object3D> = { L: new Object3D(), R: new Object3D() };
   rig!: Rig;
+  /** Called from `update` for each moment the playing clip goes through (see `CLIP_INFO[name].marks`): a footfall, the blow landing, the hand on the thing. */
+  onMark: ((mark: ClipMark, clip: ClipName) => void) | null = null;
 
+  private person: Person = {};
   private body: BodyParams;
   private palette: Palette;
   private face: FaceOptions;
@@ -79,10 +88,12 @@ export class Flexoid {
   private game: GameOptions | null = null;
   private gameStats: GameBuild['stats'] | null = null;
   /** What each slot, and the body, was last built from: its meshes are kept for as long as none of it changes. */
-  private built = new Map<string, { def: PartDef | null; sig: string; reads: [string, unknown][]; covers: Cover[]; keys: string[] }>();
+  private built = new Map<string, { def: PartDef | null; sig: string; reads: [string, unknown][]; covers: Cover[]; skirts: Ctx['hung']; keys: string[] }>();
   /** The painted shading of each mesh as it was made; the shadows between pieces are laid over it again at every change. */
   private base = new WeakMap<BufferGeometry, Float32Array>();
   private rigKey = '';
+  /** Counts the parts built: a skirt is known by the build it is from (`Ctx.hang`). */
+  private builds = 0;
   private data: GameData | null = null;
   private worker: BuildWorker | null = null;
   /** The build a worker is making: its number, and the body it is for. */
@@ -90,6 +101,10 @@ export class Flexoid {
   /** The configuration changed after that build was asked for. */
   private stale = false;
   private waiting: { resolve: (f: Flexoid) => void; reject: (e: Error) => void }[] = [];
+  private held: Partial<Record<Hand, { object: Object3D; fingers: HandGrip | null }>> = {};
+  private live: Expression | null = null;
+  private layer: Gestures | null = null;
+  private over: { name: ClipName; opts: GestureOptions } | null = null;
 
   /**
    * What a clip depends on in a body. `skeleton` is the same for two characters
@@ -133,14 +148,19 @@ export class Flexoid {
     }
     for (const [name, parent] of BONE_DEFS) if (parent) this.bones[parent].add(this.bones[name]);
     this.object.add(this.bones.Root);
+    for (const hand of ['L', 'R'] as const) {
+      this.grips[hand].name = GRIP_NAMES[hand];
+      this.bones[hand === 'L' ? 'LeftHand' : 'RightHand'].add(this.grips[hand]);
+    }
     this.skeleton = new Skeleton(
       BONE_NAMES.map((n) => this.bones[n]),
       BONE_NAMES.map(() => new Matrix4()),
     );
     this.mixer = new AnimationMixer(this.object);
-    this.body = resolveBody(config.body);
-    this.palette = { ...DEFAULT_PALETTE, ...config.colors };
-    this.face = { ...DEFAULT_FACE, ...config.face };
+    this.person = personOf(config);
+    this.body = resolveBody(config.body, personBody(this.person));
+    this.palette = { ...DEFAULT_PALETTE, ...personColors(this.person), ...config.colors };
+    this.face = { ...DEFAULT_FACE, ...personFace(this.person), ...config.face };
     this.detail = config.detail ?? 1;
     this.condition = config.condition ?? 'pristine';
     this.applyParts(config.parts ?? {});
@@ -175,14 +195,39 @@ export class Flexoid {
 
   /** Replace the whole look. Missing sections fall back to defaults. */
   setConfig(config: FlexoidConfig): this {
-    this.body = resolveBody(config.body);
-    this.palette = { ...DEFAULT_PALETTE, ...config.colors };
-    this.face = { ...DEFAULT_FACE, ...config.face };
+    this.person = personOf(config);
+    this.body = resolveBody(config.body, personBody(this.person));
+    this.palette = { ...DEFAULT_PALETTE, ...personColors(this.person), ...config.colors };
+    this.face = { ...DEFAULT_FACE, ...personFace(this.person), ...config.face };
     this.detail = config.detail ?? 1;
     this.condition = config.condition ?? 'pristine';
     this.parts = {};
     this.applyParts(config.parts ?? {});
     return this.rebuild();
+  }
+
+  /**
+   * Make this someone else: an age, a build, a frame, a kind of face, or several at once. The sliders go to what
+   * such a person starts from (with a new kind of face alone, only those of the face: the body stays as it was set),
+   * and with a new age the face lines and (to and from grey) the hair follow.
+   */
+  setPerson(person: Person): this {
+    const was = this.person;
+    this.person = { ...was, ...person };
+    const base = personBody(this.person);
+    const faceOnly = this.person.age === was.age && this.person.build === was.build && this.person.frame === was.frame;
+    this.body = faceOnly ? { ...this.body, ...Object.fromEntries(BODY_PARAMS.filter((p) => p.group === 'Face').map((p) => [p.key, base[p.key]])) } : base;
+    if (this.person.frame !== was.frame) this.face = { ...this.face, lashes: personFace(this.person).lashes ?? DEFAULT_FACE.lashes };
+    if (this.person.age !== was.age) {
+      this.face = { ...this.face, lines: DEFAULT_FACE.lines, ...personFace(this.person) };
+      const grey = personColors({ age: 'elder' }).hair!;
+      if (this.person.age === 'elder') this.palette.hair = grey;
+      else if (this.palette.hair === grey) this.palette.hair = DEFAULT_PALETTE.hair;
+    }
+    return this.rebuild();
+  }
+  getPerson(): Person {
+    return { ...this.person };
   }
 
   /** Change body sliders, e.g. setBody({ height: 1.9, shoulders: 1.2 }). */
@@ -266,7 +311,7 @@ export class Flexoid {
         parts[s] = out;
       } else parts[s] = sel.id;
     }
-    return { body: { ...this.body }, colors: { ...this.palette }, face: { ...this.face }, parts, condition: this.condition, detail: this.detail };
+    return { ...this.person, body: { ...this.body }, colors: { ...this.palette }, face: { ...this.face }, parts, condition: this.condition, detail: this.detail };
   }
 
   /** A bone to parent props to (weapons in a hand, a pet on a shoulder…). */
@@ -292,6 +337,15 @@ export class Flexoid {
     return clip;
   }
 
+  /**
+   * Where this body touches what it sits on in a seated clip (`Sit`, `SitGround`, `Drive`, `Ride`): the seat's top, the
+   * backrest, the soles, the grip points, the wheel. In the character's own space; `object.localToWorld` takes a point to the scene.
+   * Null for a clip that does not sit. The same numbers are in the baked clip (`getClip(name).userData.contacts`) and in an exported file.
+   */
+  contacts(name: ClipName): ClipContacts | null {
+    return (this.getClip(name).userData.contacts as ClipContacts | undefined) ?? null;
+  }
+
   play(name: ClipName, opts: PlayOptions = {}): AnimationAction {
     const clip = this.getClip(name);
     const next = this.mixer.clipAction(clip);
@@ -313,7 +367,31 @@ export class Flexoid {
     return next;
   }
 
+  /**
+   * Lay a clip's arms and head over whatever plays, the trunk and the legs going on as they were: `gesture('Wave')` while
+   * `Walk` plays. Which of it is laid over is the clip's own `gesture` in `CLIP_INFO` (one arm, both, or the head alone; the
+   * neck and the head come with an arm), or `opts.part`. A gesture that does not loop hands the arms back as it ends;
+   * `gesture(null)` ends one that does. `play` leaves a gesture alone, `stop` ends it.
+   */
+  gesture(name: ClipName | null, opts: GestureOptions = {}): AnimationAction | null {
+    this.layer ??= new Gestures(this.mixer);
+    if (!name) {
+      this.layer.stop(opts.fade);
+      this.over = null;
+      return null;
+    }
+    this.over = { name, opts };
+    return this.layer.play(this.getClip(name), opts);
+  }
+
+  /** The gesture laid over what plays, while it has not begun to let go. */
+  get gesturing(): ClipName | null {
+    return this.layer?.current && this.over ? this.over.name : null;
+  }
+
   stop(): void {
+    this.layer?.stop(0);
+    this.over = null;
     this.mixer.stopAllAction();
     this.action = null;
     this.current = null;
@@ -322,7 +400,77 @@ export class Flexoid {
 
   /** Advance animation; call once per frame with the frame time in seconds. */
   update(dt: number): void {
+    const action = this.action;
+    const from = action ? action.time : 0;
+    const over = this.layer?.current;
+    const overFrom = over ? over.action.time : 0;
+    this.layer?.update(dt);
     this.mixer.update(dt);
+    this.settleHands();
+    this.live?.update(dt);
+    if (this.onMark && action && this.current) for (const mark of marksPassed(CLIP_INFO[this.current.name], from, action.time)) this.onMark(mark, this.current.name);
+    // of a gesture, the moments of the arms it plays
+    if (this.onMark && over && this.over) {
+      for (const mark of marksPassed(CLIP_INFO[this.over.name], overFrom, over.action.time)) if (gestureBones(over.part).includes(mark.bone)) this.onMark(mark, this.over.name);
+    }
+  }
+
+  // ---- the face at run time ------------------------------------------------------
+
+  /**
+   * The moving face: `expression.talking = true`, `expression.mouth = 0.6`, `expression.eyes = 1`, and it
+   * blinks by itself. The first use lays two shapes over the head, `mouthOpen` and `blink` (see
+   * `expression.ts`); a character that never asks for it is built without them.
+   */
+  get expression(): Expression {
+    if (!this.live) {
+      this.layFace();
+      this.live = new Expression(this.object);
+    }
+    return this.live;
+  }
+
+  private layFace(): void {
+    const head = this.meshes.get('body_head');
+    if (!this.headGrid || !head) return;
+    const of = (slot: string) => [...this.meshes].filter(([key]) => key.startsWith(slot + '_')).map(([, mesh]) => mesh);
+    shapeFace(this.headGrid, this.rig.K, { head, beard: of('beard'), worn: [...of('hat'), ...of('mask')] });
+  }
+
+  // ---- things in hands ---------------------------------------------------------
+
+  /**
+   * Put something in a hand: it is parented to that hand's grip point (see `hold.ts` for which way a thing
+   * should face) and the fingers close round it whatever clip plays. Clips drawn for a tool turn the grip
+   * point themselves, so the thing points where the work is.
+   */
+  hold(object: Object3D, hand: Hand = 'R', opts: HoldOptions = {}): this {
+    for (const h of ['L', 'R'] as const) if (this.held[h]?.object === object || h === hand) this.release(h);
+    object.position.set(0, 0, 0);
+    object.quaternion.identity();
+    this.grips[hand].add(object);
+    this.held[hand] = { object, fingers: opts.fingers === false ? null : new HandGrip(this.object, hand) };
+    this.settleHands();
+    return this;
+  }
+
+  /** Let go of what a hand holds; it is returned, taken off the character. */
+  release(hand: Hand): Object3D | null {
+    const h = this.held[hand];
+    if (!h) return null;
+    h.fingers?.release();
+    h.object.removeFromParent();
+    delete this.held[hand];
+    return h.object;
+  }
+
+  /** What a hand holds, if anything. */
+  holding(hand: Hand): Object3D | null {
+    return this.held[hand]?.object ?? null;
+  }
+
+  private settleHands(): void {
+    for (const hand of ['L', 'R'] as const) this.held[hand]?.fingers?.apply();
   }
 
   /** Back to the T-pose. */
@@ -333,6 +481,7 @@ export class Flexoid {
       b.scale.set(1, 1, 1);
     }
     this.placeBones();
+    this.settleHands();
   }
 
   // ---- building ----------------------------------------------------------------
@@ -370,7 +519,7 @@ export class Flexoid {
   private paintFace(m: MeshStandardMaterial, channel: 'head' | 'eye'): void {
     const before = m.map;
     if (channel === 'eye') {
-      m.map = eyeTexture(this.resolveColor('@eyes'));
+      m.map = eyeTexture(this.resolveColor('@eyes'), this.headGrid?.eye.iris);
     } else if (this.headGrid) {
       // a face painted finer since (`refineFace`) is what this gives back, for as long as it is the same face
       const tex = faceTextures(this.headGrid, this.faceColors(), this.face, this.faceSize);
@@ -480,26 +629,40 @@ export class Flexoid {
     this.rigVersion++;
     const { joints, K } = this.rig;
     this.placeBones(); // a running clip is re-baked for it (`rebake`) and takes over again
+    for (const hand of ['L', 'R'] as const) {
+      const grip = this.grips[hand];
+      const at = gripFrame(this.rig, hand);
+      grip.position.copy(at.position);
+      grip.quaternion.copy(at.quaternion);
+      grip.userData.closed = closedHand(this.rig, hand);
+      this.held[hand]?.fingers?.refresh();
+    }
     BONE_NAMES.forEach((n, i) => this.skeleton.boneInverses[i].makeTranslation(-joints[n].x * K, -joints[n].y * K, -joints[n].z * K));
     this.built.clear();
     return true;
   }
 
-  /** Proportions changed: the playing clip is baked again for the new skeleton and goes on from where it was. */
+  /** Proportions changed: what plays (a clip, a gesture over it) is baked again for the new skeleton and goes on from where it was. */
   private rebake(): void {
-    if (!this.current) return;
+    const over = this.layer?.current && this.over ? { ...this.over, time: this.layer.current.action.time } : null;
+    if (!this.current && !over) return;
     const t = this.action ? this.action.time : 0;
-    const { name, opts } = this.current;
+    const base = this.current;
+    this.layer?.stop(0);
     this.mixer.stopAllAction();
     for (const [key, clip] of this.clips) {
       if (!key.endsWith('#' + this.rigVersion)) {
+        for (const half of halvesOf(clip)) this.mixer.uncacheClip(half);
         this.mixer.uncacheClip(clip);
         this.clips.delete(key);
       }
     }
     this.action = null;
-    const a = this.play(name, { ...opts, fade: 0 });
-    a.time = Math.min(t, a.getClip().duration);
+    if (base) {
+      const a = this.play(base.name, { ...base.opts, fade: 0 });
+      a.time = Math.min(t, a.getClip().duration);
+    }
+    if (over) this.gesture(over.name, { ...over.opts, fade: 0 })!.time = over.time;
   }
 
   /** Have the worker build the current configuration; one build at a time, the newest configuration next. */
@@ -614,14 +777,22 @@ export class Flexoid {
     const keep = !pieces;
     if (!keep) this.built.clear();
     const stays = new Set<string>(['body']);
+    // How a part lies over a bust goes by the top's tags and the part's slot. That is worked out here and noted
+    // for a part only if it drew where it matters: the hat and the boots do not go by the top for it
+    const bust = this.rig.bust;
+    if (bust) bust.asked = () => c.reads.set('bust', bust.span);
+    let last: SlotId | null = null;
     for (const [slot, def, sel] of worn) {
       if (slot === 'hair' && c.hideHair) continue;
+      last = slot;
       const level = slot === 'hair' || slot === 'beard' ? 0 : Math.max(0, CONDITIONS.indexOf(sel.condition ?? this.condition));
       stays.add(slot);
       const sig = `${def.id} ${level} ${c.detail}`;
+      if (bust) bust.span = c.quiet(() => bustSpan(c, slot));
       const kept = this.built.get(slot);
       if (kept && kept.def === def && kept.sig === sig && c.same(kept.reads)) {
         covers.push(...kept.covers);
+        c.hung.push(...kept.skirts);
         for (const key of kept.keys) {
           seen.add(key);
           this.recolor(key);
@@ -630,6 +801,8 @@ export class Flexoid {
       }
       c.reads = new Map();
       c.b = new MeshBuilder();
+      c.build = ++this.builds;
+      const hung = c.hung.length;
       c.begin(def, level);
       def.build(c);
       const redo = c.tears.layered;
@@ -637,6 +810,7 @@ export class Flexoid {
         // a skirt hangs from the hem that was torn: build again with that hem whole;
         // a shirt under a jacket has a hem of its own: build again with only the lowest one torn
         c.b = new MeshBuilder();
+        c.hung.length = hung;
         c.begin(def, level, c.tears.conflict || !!redo?.keep, redo?.at ?? null);
         def.build(c);
       }
@@ -650,11 +824,13 @@ export class Flexoid {
         // skin and hair a part draws (a bare arm in a torn sleeve, a fur-less scalp) stay as they are
         return makeMaterial(`${slot}_${ch}`, cd.kind ?? 'cloth', this.resolveColor(sel.colors?.[ch] ?? cd.color), { opacity: cd.opacity ?? 1, wear: cd.color.startsWith('@') ? 0 : level });
       }, level, SLOTS.indexOf(slot) * 13 + 1, pieces, (ch) => def.channels[ch] === INK);
-      if (keep) this.built.set(slot, { def, sig, reads: [...c.reads], covers: own, keys });
+      if (keep) this.built.set(slot, { def, sig, reads: [...c.reads], covers: own, skirts: c.hung.slice(hung), keys });
     }
     for (const slot of this.built.keys()) if (!stays.has(slot)) this.built.delete(slot);
-    // the body, less what the clothes cover
-    const bodySig = JSON.stringify([this.face, covers, c.detail]);
+    // the body, less what the clothes cover; over a bust it is drawn as the last thing worn lies
+    c.reads = new Map();
+    if (bust) bust.span = last ? c.quiet(() => bustSpan(c, last!)) : 0;
+    const bodySig = JSON.stringify([this.face, covers, c.detail, bust?.span]);
     const keptBody = this.built.get('body');
     if (keptBody && keptBody.sig === bodySig && c.same(keptBody.reads)) {
       for (const key of keptBody.keys) {
@@ -662,7 +838,6 @@ export class Flexoid {
         this.recolor(key);
       }
     } else {
-      c.reads = new Map();
       c.b = new MeshBuilder();
       c.begin(null, 0);
       this.headGrid = buildBody(c, this.face, covers);
@@ -675,7 +850,12 @@ export class Flexoid {
         }
         return makeMaterial(`body_${ch}`, cd.kind, this.bodyColor(ch as keyof typeof BODY_CHANNELS));
       }, 0, 0, pieces);
-      if (keep) this.built.set('body', { def: null, sig: bodySig, reads: [...c.reads], covers: [], keys });
+      if (keep) this.built.set('body', { def: null, sig: bodySig, reads: [...c.reads], covers: [], skirts: [], keys });
+    }
+    // from here on the torso's surface is that of what is worn on it
+    if (bust) {
+      bust.span = c.worn.top ? bustSpan(c, 'top') : 0;
+      bust.asked = undefined;
     }
     if (pieces) {
       // the same painted pieces as ever, then hidden parts out, thinned, and welded into one mesh
@@ -690,6 +870,10 @@ export class Flexoid {
       for (const key of [...this.meshes.keys()]) if (!seen.has(key)) this.drop(key);
       // contact shadows between the pieces, over the shading each was painted with
       shadeFrom([...this.meshes.values()].map((m) => m.geometry), (g) => this.base.get(g), K);
+      if (this.live) {
+        this.layFace();
+        this.live.refresh();
+      }
     }
     if (newRig) this.rebake();
     return this;

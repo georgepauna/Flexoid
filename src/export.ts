@@ -15,6 +15,12 @@ export interface ExportOptions {
   /** Write vertex tangents so every engine shades the normal maps identically. Default true. */
   tangents?: boolean;
   /**
+   * Write the face shapes as morph targets (`mouthOpen`, `blink`), for a mouth and eyelids that move in the
+   * engine: `new Expression(gltf.scene)` drives them in three.js. Default: only if the character's
+   * `expression` is already in use.
+   */
+  face?: boolean;
+  /**
    * 'used' leaves out the finger bones that no vertex is weighted to, with
    * their animation tracks, and the cape's tracks when no cape is worn. The
    * body's 22 bones and the cape's 4 always stay, so files of different
@@ -178,6 +184,21 @@ function prepare(flexoid: Flexoid, meshes: SkinnedMesh[], merge: boolean, quanti
     }
     copy('uv', 2);
     if (one) copy('tangent', 4);
+    // the face shapes go along by name; a mesh of the group that has none stays where it is under them
+    const shaped = list.map((m) => m.geometry.morphAttributes.position as BufferAttribute[] | undefined);
+    const shapes = [...new Set(shaped.flatMap((s) => s?.map((a) => a.name) ?? []))];
+    if (shapes.length) {
+      const k = unfold.elements[0];
+      g.morphAttributes.position = shapes.map((name) => {
+        const array = new Float32Array(n * 3);
+        list.forEach((_m, j) => {
+          const src = shaped[j]?.find((a) => a.name === name);
+          if (src) for (let i = 0; i < src.count * 3; i++) array[at[j] * 3 + i] = (src.array[i] as number) * k;
+        });
+        return Object.assign(new BufferAttribute(array, 3), { name });
+      });
+      g.morphTargetsRelative = true;
+    }
     // what `InkRenderer` draws lines between: a game build says so itself, merged meshes are told apart here
     if (one && list[0].geometry.getAttribute(INK_ID)) g.setAttribute(INK_ID, list[0].geometry.getAttribute(INK_ID));
     else if (!one) {
@@ -305,7 +326,8 @@ export async function exportGLTF(flexoid: Flexoid, options: ExportOptions = {}):
   const names = options.animations === 'none' ? [] : !options.animations || options.animations === 'all' ? Flexoid.animations.filter((n) => n !== 'TPose') : options.animations;
   let clips = [...names.map((n) => flexoid.getClip(n)), ...(options.extraClips ?? [])];
 
-  // Export from the rest pose, then put the live pose back.
+  if (options.face) void flexoid.expression;
+  // Export from the rest pose and with a still face, then put the live pose back.
   const saved = BONE_NAMES.map((n) => {
     const b = flexoid.bones[n];
     return { p: b.position.clone(), q: b.quaternion.clone(), s: b.scale.clone() };
@@ -318,6 +340,13 @@ export async function exportGLTF(flexoid: Flexoid, options: ExportOptions = {}):
   root.scale.set(1, 1, 1);
   if (rootSaved.parent) rootSaved.parent.remove(root);
   root.updateMatrixWorld(true);
+  const faces: [Mesh, number[]][] = [];
+  root.traverse((o) => {
+    const shown = (o as Mesh).morphTargetInfluences;
+    if (!shown) return;
+    faces.push([o as Mesh, [...shown]]);
+    shown.fill(0);
+  });
   // what the file is to carry of the face: swapped in for the time of the export
   const swaps: (() => void)[] = [];
   if (!flexoid.gameOptions)
@@ -370,7 +399,10 @@ export async function exportGLTF(flexoid: Flexoid, options: ExportOptions = {}):
     }
   // a file of clips to share serves characters with a cape too
   if (kept && options.skeletonOnly) for (const n of BONE_NAMES) if (n.startsWith('Cape')) kept.add(n);
-  if (kept) clips = clips.map((c) => new AnimationClip(c.name, c.duration, c.tracks.filter((t) => kept.has(t.name.slice(0, t.name.indexOf('.'))))));
+  // the tracks of bones that are gone go; a grip point's own track and what the clip says of itself stay
+  const isBone = new Set<string>(BONE_NAMES);
+  const stays = (node: string) => kept!.has(node) || !isBone.has(node);
+  if (kept) clips = clips.map((c) => Object.assign(new AnimationClip(c.name, c.duration, c.tracks.filter((t) => stays(t.name.slice(0, t.name.indexOf('.'))))), { userData: c.userData }));
   try {
     const exporter = new GLTFExporter();
     // skeleton first, then the meshes, all as scene roots: the layout Blender and game engines expect
@@ -389,6 +421,7 @@ export async function exportGLTF(flexoid: Flexoid, options: ExportOptions = {}):
       const mat = mesh.material as MeshStandardMaterial;
       mat.normalScale.y = -Math.abs(mat.normalScale.y);
     }
+    for (const [mesh, shown] of faces) shown.forEach((v, i) => (mesh.morphTargetInfluences![i] = v));
     if (rootSaved.parent) rootSaved.parent.add(root);
     root.position.copy(rootSaved.p as Vector3);
     root.quaternion.copy(rootSaved.q as Quaternion);

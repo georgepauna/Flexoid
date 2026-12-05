@@ -3,6 +3,7 @@ import { BoneName, Skin } from '../core/bones';
 import { loft, LoftOpts, MeshBuilder, rigid, Sink } from '../core/builder';
 import { Dims, Rig, TubeName } from '../core/rig';
 import { Tube } from '../core/tube';
+import { TAU } from '../core/math';
 import { shoulderSkin, ShoulderSkin } from '../body/shoulder';
 import { Limb, Tears } from './tear';
 
@@ -31,10 +32,51 @@ export const SLOT_LABELS: Record<SlotId, string> = {
   wear: 'Wear & tear',
 };
 
+/** What each slot is for, in a sentence. */
+export const SLOT_ABOUT: Record<SlotId, string> = {
+  hair: 'The haircut. Its colour is colors.hair.',
+  beard: 'Facial hair, in the hair colour.',
+  hat: 'Anything worn on the head: hats, helmets, headsets.',
+  glasses: 'Eyewear.',
+  top: 'The garment on the upper body. Empty is a bare chest.',
+  bottom: 'The garment on the legs.',
+  boots: 'Footwear. Empty is bare feet.',
+  gloves: 'Handwear.',
+  cape: 'A cloak or cape hanging from the shoulders.',
+  neck: 'Something round the neck: a scarf, a tie, jewellery, a collar.',
+  back: 'One thing carried on the back: a bag, a weapon, an instrument, a pack.',
+  belt: 'A belt over the clothes at the waist.',
+  harness: 'Straps or a vest over the chest, on top of the top.',
+  arms: 'Gear on the arms, over the sleeves.',
+  legs: 'Gear on the legs, over the trousers.',
+  mask: 'Something over the face.',
+  shoulders: 'Something on the shoulders, over the top.',
+  hip: 'One thing hanging at the hip, from the belt or a strap of its own.',
+  wear: 'The mending a hard life leaves: patches, stitches, tape.',
+};
+
 /** The kinds of world a part belongs in. A part with no theme goes anywhere. */
 export const THEMES = ['historic', 'modern', 'scifi', 'wasteland'] as const;
 export type Theme = (typeof THEMES)[number];
 export const THEME_LABELS: Record<Theme, string> = { historic: 'Historic & fantasy', modern: 'Present day', scifi: 'Sci-fi', wasteland: 'Wasteland' };
+
+/**
+ * Walks of life: who would wear a part. A part lists the ones it suits; with no list it suits anyone,
+ * and with an empty list nobody gets it by chance (underwear, costume pieces).
+ */
+export const WALKS = ['labourer', 'townsfolk', 'learned', 'gentry', 'guard', 'rogue', 'traveller', 'performer'] as const;
+export type Walk = (typeof WALKS)[number];
+export const WALK_LABELS: Record<Walk, string> = { labourer: 'Labourer', townsfolk: 'Townsfolk', learned: 'Learned', gentry: 'Gentry', guard: 'Guard', rogue: 'Rogue', traveller: 'Traveller', performer: 'Performer' };
+export const WALK_ABOUT: Record<Walk, string> = {
+  labourer: 'Works with the hands: farmer, miller, smith, carter, builder, mechanic, hauler, deck or field hand.',
+  townsfolk: 'Ordinary people at home, in the shop and in the street: shopkeeper, innkeeper, clerk, driver, student.',
+  learned: 'Lives by knowledge: healer, medic, nurse, scholar, scribe, scientist, priest, wizard.',
+  gentry: 'The well-off and those who rule: noble, rich merchant, official, executive.',
+  guard: 'Carries arms for a living: watchman, soldier, knight, police, security, trooper.',
+  rogue: 'Outside the law or the walls: outlaw, raider, smuggler, street tough, scavenger.',
+  traveller: 'On the road: carter, courier, pilgrim, hunter, ranger, pilot, adventurer.',
+  performer: 'Dresses to be looked at: minstrel, jester, dancer, athlete, reveller, anyone in costume.',
+};
 
 /** How a colour channel is shaded. */
 export type MatKind = 'cloth' | 'denim' | 'knit' | 'felt' | 'straw' | 'leather' | 'rubber' | 'metal' | 'mail' | 'skin' | 'hair' | 'fur' | 'glass' | 'plastic' | 'eye' | 'glow';
@@ -68,6 +110,12 @@ export interface PartDef {
   tags?: string[];
   /** The worlds it belongs in (see THEMES); leave out for a part that goes anywhere. */
   themes?: Theme[];
+  /** One plain sentence: what it looks like and who would wear it. Read by people and by language models choosing parts. */
+  about?: string;
+  /** Who would wear it (see WALKS). Leave out for anyone; an empty list keeps it out of random characters. */
+  walks?: Walk[];
+  /** The frame that mostly wears it, where one does: a dress, a kilt. People picked by chance seldom wear it on the other. */
+  frame?: 'masculine' | 'feminine';
 }
 
 export type Side = 'L' | 'R';
@@ -142,6 +190,19 @@ export class Ctx {
       return Reflect.ownKeys(o);
     },
   });
+  /** Which build of a part this is: `Flexoid` counts them, and a skirt is known by the build it is from. */
+  build = 0;
+  /** The skirts hung so far, as they are (asking here is not noted): `Flexoid` hangs those of a part it keeps again. */
+  hung: { slot: SlotId; shape: import('./util').SkirtOpts; from: number }[] = [];
+  /** The skirts of the top and bottom built so far, in order: an apron hung over one is cut to the same shape. */
+  get skirts(): readonly { slot: SlotId; shape: import('./util').SkirtOpts }[] {
+    this.reads.set('skirts', this.answer('skirts'));
+    return this.hung;
+  }
+  /** A top or a bottom has a skirt, for what is hung over it later. */
+  hang(slot: SlotId, shape: import('./util').SkirtOpts): void {
+    this.hung.push({ slot, shape, from: this.build });
+  }
   /** Set while a hat that tucks hair is worn. */
   get hatLine(): number | null {
     this.reads.set('hatLine', this.head.hatLine);
@@ -174,8 +235,23 @@ export class Ctx {
   }
   /** Whether every answer in `reads` (as `[...c.reads]` of an earlier build) would be the same now. */
   same(reads: [string, unknown][]): boolean {
-    for (const [k, v] of reads) if ((k in this.head ? this.head[k as keyof typeof this.head] : this.outfit[k as SlotId]) !== v) return false;
+    for (const [k, v] of reads) if (this.answer(k) !== v) return false;
     return true;
+  }
+  private answer(k: string): unknown {
+    if (k === 'skirts') return this.hung.map((s) => `${s.slot}#${s.from}`).join();
+    if (k === 'bust') return this.rig.bust?.span;
+    return k in this.head ? this.head[k as keyof typeof this.head] : this.outfit[k as SlotId];
+  }
+  /** Ask without it being noted: for what `Flexoid` works out for a part and notes in a way of its own (the span of a bust). */
+  quiet<T>(ask: () => T): T {
+    const outer = this.reads;
+    this.reads = new Map();
+    try {
+      return ask();
+    } finally {
+      this.reads = outer;
+    }
   }
   private memos = new Map<string, { value: unknown; reads: Map<string, unknown> }>();
   /**
@@ -240,8 +316,31 @@ export class Ctx {
       skin = tb === this.t.torso ? (s, _k, _th, _t, p) => ss.torso(s, p) : (s, _k, _th, _t, p) => ss.arm(s, p);
     }
     const sink = this.m(channel);
-    this.tears.draw(channel, tb, { ...o, skin, cols: this.n(o.cols ?? base), rows }, sink, (opts) => loft(sink, tb, opts));
+    let cols = o.cols ?? base;
+    let dense: typeof rows = rows;
+    const bust = this.rig.bust;
+    if (tb === this.t.torso && bust) {
+      // two forms and a hollow to show: what covers a bust is finer than a torso needs otherwise, with a column down the middle
+      const sweep = o.theta ? o.theta[1] - o.theta[0] : TAU;
+      cols = Math.max(cols, o.theta ? Math.ceil(sweep / 0.158) : 40);
+      const mid = o.theta ? (o.theta[0] + o.theta[1]) / 2 : Math.PI / 2;
+      const a = typeof o.from === 'function' ? o.from(mid) : (o.from ?? 0);
+      const b = typeof o.to === 'function' ? o.to(mid) : (o.to ?? 1);
+      const over = a < tb.tOf(bust.apexY + 0.07) && b > tb.tOf(bust.foldY - 0.03) && (b - a) * tb.length > 0.1;
+      if (over && !o.steps && !o.ks) dense = typeof rows === 'function' ? (t: number) => rows(t) * 1.35 : rows * 1.35;
+    }
+    this.tears.draw(channel, tb, { ...o, skin, cols: this.n(cols), rows: dense }, sink, (opts) => {
+      if (tb === this.t.torso && opts.cols) {
+        const [th0, th1] = opts.theta ?? [0, TAU];
+        const a = typeof opts.from === 'function' ? opts.from((th0 + th1) / 2) : (opts.from ?? 0);
+        const b = typeof opts.to === 'function' ? opts.to((th0 + th1) / 2) : (opts.to ?? 1);
+        if ((b - a) * tb.length > 0.2) this.facets = { from: th0, step: (th1 - th0) / opts.cols };
+      }
+      loft(sink, tb, opts);
+    });
   }
+  /** The columns of the last long piece lofted on the torso: where its flat faces begin, and how wide they are (see piping). */
+  facets: { from: number; step: number } | null = null;
   private shoulder?: ShoulderSkin;
 }
 

@@ -21,46 +21,51 @@ hero.update(deltaSeconds);
 
 ## What you get
 
-- **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, with 21 sliders for build, proportions and face on top. Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. Arms, legs and bare feet grow out of the body as one continuous skin: each limb starts exactly where it comes out of the torso and its edge is held by the torso's bones, so shoulders, hips and ankles stay closed and smooth in every pose.
-- **Skeleton** – 56 bones with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes.
-- **Parts** – 19 slots and 259 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers four kinds of world: historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
+- **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, with 30 sliders for build, proportions, posture and face on top. Four words make ordinary people of it instead: an `age` (child, adult, elder), a `build` (slight, average, athletic, heavy, heroic), a `frame` (masculine, feminine) and `features` (ten kinds of face, from square to fine) set the sliders, the lines of the face, an elder's grey hair and bent back (see [Ordinary people](#ordinary-people)). Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. Arms, legs and bare feet grow out of the body as one continuous skin: each limb starts exactly where it comes out of the torso and its edge is held by the torso's bones, so shoulders, hips and ankles stay closed and smooth in every pose.
+- **Skeleton** – 56 bones with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes, and a grip point in each hand (`LeftGrip`, `RightGrip`) takes whatever the character holds.
+- **Parts** – 19 slots and 271 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers four kinds of world: historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
 
-  | Slot | Core | Historic & fantasy | Present day | Sci-fi |
-  |---|---|---|---|---|
-  | `hair` | buzz, short, quiff, spiky, bob, long, ponytail, bun, mohawk, afro, pigtails | – | – | – |
-  | `beard` | moustache, goatee, full, long, chops | – | – | – |
-  | `hat` | cap, beanie, beret, tophat, cowboy, wizard, straw, crown, knight, viking, headband, party, catears, goggles | tricorn, turban, coif, kettle, circlet, feathered | hardhat, combat, fedora, ushanka, bucket, headphones, bandana, motorcycle | spacehelmet, cyberhelm, pilot, commset |
-  | `glasses` | round, square, aviator, shades, visor, monocle, goggles, eyepatch | – | safety | cybervisor, hud, optics |
-  | `mask` | – | plague, veil, domino | surgical, bandit, respirator, gasmask, balaclava, hockey | rebreather, facevisor, cybermask |
-  | `top` | tee, longsleeve, tank, crop, hoodie, jacket, vest, coat, plate, robe, tunic, dress | gambeson, doublet, hauberk, peasant, kimono | shirt, suit, parka, bomber, labcoat, flannel, hivis | spacesuit, bodysuit, exo, cyberjacket, flightsuit |
-  | `bottom` | briefs, shorts, jeans, cargo, skirt, longskirt, plate | breeches, hose, kilt, loincloth | slacks, joggers, overalls | eva, skinsuit, exolegs, techpants |
-  | `boots` | sneakers, ankle, tall, combat, cowboy, sandals, plate, fur, elf | buckled, wrapped | oxfords, workboots, hightops, wellies, heels | magboots, sabatons, runner |
-  | `gloves` | short, long, gauntlets, fingerless, mittens, boxing, bracers | – | work, tactical, latex | cyberhand, eva, datagloves |
-  | `cape` | classic, capelet, tattered, royal, hooded | furcloak | – | – |
-  | `neck` | choker, scarf, tie, bowtie, necklace, bandana | amulet, jabot, gorget, torc | dogtags, lanyard, shemagh | techcollar, hoses |
-  | `shoulders` | – | pauldrons, mantle, epaulettes | pads, tire | powerpads, launcher, cowl |
-  | `back` | backpack, quiver, wings, sword, shield | bedroll, bow, staff, lute, axe | rifle, messenger, skateboard, duffel, guitar | jetpack, tanks, powerpack, antenna, carbine |
-  | `belt` | utility, gunbelt, wrap, heavy | sash, swordbelt | toolbelt, dress | techbelt |
-  | `hip` | – | scabbard, dagger, pouches, potions, lantern, horn | holster, radio, canteen, tools, flashlight, fannypack, keys | blaster, cells, datapad, grenades |
-  | `harness` | bandolier, straps, guard | baldric | platecarrier, suspenders | core, exoframe |
-  | `arms` | wraps, bracer, spiked, pads, rig | vambraces | watch, smartband, elbowpads | wristcomp, exoarms, shieldgen |
-  | `legs` | kneepads, shinguards, thighrig, wraps, scavenger | greaves | kneebraces | exostruts, thrusters |
-  | `wear` | patched, stitched, taped, battered | – | – | – |
+  | Slot | Core | Historic & fantasy | Present day | Sci-fi | Everyday |
+  |---|---|---|---|---|---|
+  | `hair` | buzz, short, quiff, spiky, bob, long, ponytail, bun, mohawk, afro, pigtails, balding | – | – | – | – |
+  | `beard` | moustache, goatee, full, long, chops | – | – | – | – |
+  | `hat` | cap, beanie, beret, tophat, cowboy, wizard, straw, crown, knight, viking, headband, party, catears, goggles | tricorn, turban, coif, kettle, circlet, feathered | hardhat, combat, fedora, ushanka, bucket, headphones, bandana, motorcycle | spacehelmet, cyberhelm, pilot, commset | flatcap, utilitycap |
+  | `glasses` | round, square, aviator, shades, visor, monocle, goggles, eyepatch | – | safety | cybervisor, hud, optics | – |
+  | `mask` | – | plague, veil, domino | surgical, bandit, respirator, gasmask, balaclava, hockey | rebreather, facevisor, cybermask | – |
+  | `top` | tee, longsleeve, tank, crop, hoodie, jacket, vest, coat, plate, robe, tunic, dress | gambeson, doublet, hauberk, peasant, kimono | shirt, suit, parka, bomber, labcoat, flannel, hivis | spacesuit, bodysuit, exo, cyberjacket, flightsuit | scrubs, jumpsuit, coverall |
+  | `bottom` | briefs, shorts, jeans, cargo, skirt, longskirt, plate | breeches, hose, kilt, loincloth | slacks, joggers, overalls | eva, skinsuit, exolegs, techpants | jumpsuit, coverall |
+  | `boots` | sneakers, ankle, tall, combat, cowboy, sandals, plate, fur, elf | buckled, wrapped | oxfords, workboots, hightops, wellies, heels | magboots, sabatons, runner | – |
+  | `gloves` | short, long, gauntlets, fingerless, mittens, boxing, bracers | – | work, tactical, latex | cyberhand, eva, datagloves | – |
+  | `cape` | classic, capelet, tattered, royal, hooded | furcloak | – | – | – |
+  | `neck` | choker, scarf, tie, bowtie, necklace, bandana | amulet, jabot, gorget, torc | dogtags, lanyard, shemagh | techcollar, hoses | – |
+  | `shoulders` | – | pauldrons, mantle, epaulettes | pads, tire | powerpads, launcher, cowl | – |
+  | `back` | backpack, quiver, wings, sword, shield | bedroll, bow, staff, lute, axe | rifle, messenger, skateboard, duffel, guitar | jetpack, tanks, powerpack, antenna, carbine | – |
+  | `belt` | utility, gunbelt, wrap, heavy | sash, swordbelt | toolbelt, dress | techbelt | – |
+  | `hip` | – | scabbard, dagger, pouches, potions, lantern, horn | holster, radio, canteen, tools, flashlight, fannypack, keys | blaster, cells, datapad, grenades | – |
+  | `harness` | bandolier, straps, guard | baldric | platecarrier, suspenders | core, exoframe | apron, waistapron, smithapron, workvest |
+  | `arms` | wraps, bracer, spiked, pads, rig | vambraces | watch, smartband, elbowpads | wristcomp, exoarms, shieldgen | – |
+  | `legs` | kneepads, shinguards, thighrig, wraps, scavenger | greaves | kneebraces | exostruts, thrusters | – |
+  | `wear` | patched, stitched, taped, battered | – | – | – | – |
 
   `mask` goes on the face, `shoulders` over the top, `hip` hangs from the belt (or brings a strap of its own). Gear (`belt`, `harness`, `arms`, `legs`, `shoulders`, `hip`) is strapped on over the clothes and measures what is worn under it, so any piece goes with any outfit; `wear` is the mending a hard life leaves behind (patches, stitches, tape), and where there is no cloth the same mends go on the skin.
 
-  Every part carries the **themes** it belongs in (`historic`, `modern`, `scifi`, `wasteland`; a tee is at home in two, hair in all of them). `listParts(slot, theme)` narrows the catalogue to one world and `randomConfig(seed, { theme })` dresses a random character from it.
+  The last column is everyday working dress: aprons, a flat cap and a utility cap, scrubs, a crew jumpsuit and a work coverall (each a top with legs to match), a vest of pockets.
+
+  Every part carries the **themes** it belongs in (`historic`, `modern`, `scifi`, `wasteland`; a tee is at home in three, an apron and hair in all of them) and the **walks of life** that wear it (`labourer`, `townsfolk`, `learned`, `gentry`, `guard`, `rogue`, `traveller`, `performer`). `listParts(slot, theme)` narrows the catalogue to one world, `randomConfig(seed, { theme })` dresses a random character from it, and `randomConfig(seed, { theme, walk })` draws one of that world's ordinary people.
 
 - **Look** – inked and hand-painted, after the comic-book games: flat colour brushed on in visible washes, black pen hatching, and shading that is painted rather than lit. Every mesh carries baked vertex colours (`COLOR_0` in the export): creases, the undersides of forms and the contact shadows between pieces (under the chin, inside a collar, beneath a belt or a pauldron) are darkened and cooled, so the figure keeps its drawn look under flat lighting in any engine. One small tiling texture per material kind (cloth, denim, knit, leather, metal, skin, hair …) is generated in code and shared between parts. The face has its own painted texture with brush-pen lines: heavy lashes, solid brows, the nose and its wing, lips, optional beard shadow, and as much cheekbone, frown and furrow as `face.lines` asks for. Colours stay plain material colours, so recolouring is instant. Light it flat: a bright environment and a weak key light suit it better than a strong sun. `InkRenderer` adds the outlines on screen (see below).
-- **Presets** – 42 ready-made characters in `PRESETS`, listed by world in `PRESET_GROUPS`:
+- **Presets** – 59 ready-made characters in `PRESETS`, listed by world in `PRESET_GROUPS`:
   - wasteland: `Outlaw`, `Scrapper`, `Bruiser`, `Gunslinger`, `Mechanic`, `Nomad`
   - present day: `Street`, `Biker`, `Detective`, `Athlete`, `Hiker`, `Boxer`, `Cowboy`, `Office Worker`, `Agent`, `Builder`, `Operator`, `Scientist`, `Survivor`, `Farmhand`, `Courier`, `Marauder`, `Rider`
   - historic and fantasy: `Adventurer`, `Wizard`, `Knight`, `Royal`, `Viking`, `Ranger`, `Orc`, `Woodsman`, `Footman`, `Duelist`, `Reaver`, `PlagueDoctor`, `Caravaneer`
   - sci-fi: `Astronaut`, `Trooper`, `Netrunner`, `Pilot`, `Cyborg`, `Salvager`
 
+  Seventeen of them are the people who keep a place running (`EVERYDAY_PRESETS`, each with its world, walk of life and a line about it; `PRESET_GROUPS[i].everyday`): `Miller`, `Farmer`, `Smith`, `Innkeeper`, `Carter`; `Technician`, `Tender`, `Medic`, `Clerk`, `Hauler`; `Shopkeeper`, `Nurse`, `Driver`, `Schoolkid`, `Pensioner`; `Trader`, `Grower`.
+
   `randomConfig(seed)` makes more.
-- **Animations** – 117 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, tool work, melee from guard to knockdown and back up, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Capes swing with the motion; fingers relax, point and make fists.
-- **Export** – `.glb` with meshes, skeleton, textures, tangents and the animation clips you pick (all of them by default).
+- **Animations** – 122 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, tool work, melee from guard to knockdown and back up, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). A wave, a phone call or a nod can be laid over a walk or a run (see [A gesture over a gait](#a-gesture-over-a-gait)). Capes swing with the motion; fingers relax, point and make fists.
+- **A face that moves** – the mouth opens and the eyes shut at run time, by two shapes on the head (`mouthOpen`, `blink`): `f.expression.talking = true` and the character speaks and blinks, in the Workshop under **Talk** and in an exported file all the same (see [A face that moves](#a-face-that-moves)).
+- **Export** – `.glb` with meshes, skeleton, textures, tangents, the animation clips you pick (all of them by default) and, if you ask, the face shapes.
 - **A build for games** – the same character as one mesh with one texture, at four levels of detail: from the full build baked whole for close-ups down to 2,500 triangles for a crowd, what clothes cover left out, and clips that can be shared between bodies: see [For games](#for-games-one-mesh-one-texture).
 
 ## Try it
@@ -99,13 +104,13 @@ Changes are live. A change draws again only the pieces it touches: the rest of t
 
 | Group | Clips |
 | --- | --- |
-| Basics | `Idle` `Sit` `Crouch` `Kneel` `Sleep` `SitGround` `Lean` `ArmsCrossed` `HandsOnHips` `Wait` `Stretch` `Meditate` (and `TPose`) |
+| Basics | `Idle` `Sit` `Crouch` `Kneel` `Sleep` `SitGround` `Lean` `ArmsCrossed` `HandsOnHips` `Wait` `Stand` `StandEasy` `HandsClasped` `Stretch` `Meditate` (and `TPose`) |
 | Move | `Walk` `Run` `Sprint` `Sneak` `WalkBack` `StrafeLeft` `StrafeRight` `TurnLeft` `TurnRight` `Push` `Pull` `Carry` `Limp` `Shamble` |
 | Traverse | `Jump` `Fall` `Land` `Dodge` `Roll` `Slide` `Vault` `Flip` `Crawl` `Climb` `Hang` `Mantle` `Swim` `Tread` `Fly` |
-| Talk | `Wave` `Bow` `Talk` `Nod` `ShakeHead` `Shrug` `Point` `Clap` `Salute` `ThumbsUp` `Beckon` `Halt` `Handshake` `HighFive` `Phone` |
+| Talk | `Wave` `Bow` `Talk` `Nod` `ShakeHead` `Shrug` `Point` `Clap` `Salute` `ThumbsUp` `Beckon` `Halt` `Handshake` `HighFive` `Phone` `Argue` |
 | Feel | `Dance` `Cheer` `Think` `LookAround` `Laugh` `Sad` `Angry` `Startled` `Cry` `Facepalm` `Yawn` `Scared` `Shiver` `Tired` `Flex` `Taunt` `Defeat` |
 | Act | `PickUp` `Interact` `Give` `Drink` `Throw` `Eat` `Read` `Type` `Catch` `Search` `Drive` `Ride` |
-| Work | `Chop` `Mine` `Dig` `Hammer` `Fish` `Gather` `Water` |
+| Work | `Chop` `Mine` `Dig` `Hammer` `Fish` `Gather` `Water` `Repair` |
 | Fight | `Attack` `Guard` `Punch` `Kick` `Uppercut` `Roundhouse` `Slash` `Stab` `Smash` `Block` `Parry` `Hit` `Stunned` `Knockdown` `GetUp` `Die` |
 | Ranged | `Cast` `Channel` `Summon` `Shoot` `AimPistol` `FirePistol` `AimRifle` `FireRifle` `Reload` |
 
@@ -131,13 +136,211 @@ Every clip plays on the spot, and `CLIP_INFO` says how the character should trav
 
 Looping clips loop cleanly. One-shots start and end standing, with three kinds of exception: the ones that `holds`, `GetUp` (which starts flat on the back, exactly where `Knockdown` and `Die` end), and the pieces of a longer move: `Fall` is an airborne loop to play between `Jump` and `Land`, `Hang` a loop on a ledge that `Mantle` climbs up from, `Punch`, `Uppercut` and `Parry` start and end in `Guard`, and the `Aim…` loops are what `Fire…` and `Reload` start and end in. `Climb` is a ladder climb in place. `FireRifle` is one round and loops, so hold it for a burst.
 
-Nothing is held in the hands: tools, weapons, phones, steering wheels and mounts are yours to attach (to `RightHand`, `LeftHand`, or under the character), and the clips are posed so that they fit. `Slash`, `Stab`, `Parry` and `Attack` use the right hand, `Smash`, `Chop`, `Mine`, `Dig` and the rifle clips both, and `Shoot` holds a bow in the left.
+`Idle` is a hero's stance: one hip out, arms held off the body. A town full of it looks like a casting call, so people who only stand about have three quieter ways to do it: `Stand` (both feet under the hips, arms hanging), `StandEasy` (the weight on the left leg, where `Idle` has it on the right) and `HandsClasped` (one hand over the other, low in front). They breathe and look about and move nothing else, and beside them there are `ArmsCrossed`, `HandsOnHips`, `Wait` and `Lean`. Give a crowd a mix of them, and start each person somewhere else in the loop so that they do not breathe in step:
+
+```ts
+const stand = (['Stand', 'StandEasy', 'HandsClasped', 'ArmsCrossed'] as const)[i % 4];
+f.play(stand).time = Math.random() * CLIP_INFO[stand].duration;
+```
+
+Nothing is held in the hands: tools, weapons, phones, steering wheels and mounts are yours to attach, and the clips are posed so that they fit. [Things in hands](#things-in-hands) has the grip points for them and what each clip holds.
 
 A clip is a function that poses the figure at a time: hips, spine, head, arms by angle, feet by position (the legs are solved), fingers by curl. A hand can also be sent to a point in the frame of the chest, head, hips, body or the floor with `pose.reach('R', { at: [x, y, z], space: 'head' })`, and the arm is solved to put the wrist there. A foot that leaves the ground for good (a kick, a swim stroke, a crawl) is marked `free`, so it turns with its own ankle instead of being held flat to the floor. The clips are in `src/anim`: `clips.ts` (the basics and the bake), `story.ts` (adventure and conversation), `moves.ts` (locomotion and traversal), `social.ts` (gestures, feelings, everyday and tool work) and `combat.ts` (melee and ranged). They are the place to read how the built-in ones are made and to add your own.
 
 Clips are sampled at 30 frames a second and then thinned: a key is dropped when a player interpolating between its neighbours would land within a tenth of a degree of it. `bakeClip(name, rig, 0)` keeps every frame, and a larger number makes smaller files.
 
 `three` is a peer dependency (r170 or newer). The character is a `THREE.Group` (`f.object`) containing one `SkinnedMesh` per material channel, named `<slot>_<channel>` (`body_skin`, `hat_main`, `boots_sole` …), all bound to one skeleton (`f.skeleton`, `f.bones.Head` …).
+
+### Things in hands
+
+Nothing is drawn in the hands: tools, weapons, cups and phones are yours. Each hand has a **grip point** for them, an empty node riding on the hand bone: `f.grips.R` and `f.grips.L`, named `RightGrip` and `LeftGrip` in the exported file.
+
+```ts
+f.hold(hammer, 'R');                       // parented to the right grip; the fingers close round it whatever clip plays
+f.hold(coin, 'L', { fingers: false });     // the hand left to the clip: a thing on an open palm
+f.release('R');                            // gives the hammer back
+CLIP_INFO.Chop.hands;                      // { R: { thing: 'felling axe, …', grip: 'handle' }, L: { thing: …, grip: 'support' } }
+```
+
+Make the thing the way the character is made, in metres, with its origin where the hand takes it:
+
+| Axis | Goes | For example |
+| --- | --- | --- |
+| +Y | along the handle and out of the fist past the thumb | a blade, the head of an axe, the mouth of a cup |
+| +Z | the way the knuckles face | a barrel, the edge that cuts |
+| +X | to the thing's own left | |
+
+With the forearm level and the thumb on top, that is the character's own up, forward and left, in either hand, so one model serves both. (Only a thing with a side that faces the palm, such as a phone, needs mirroring for the other hand.) The grip point is not scaled with the character: a hammer keeps its size in a child's hand.
+
+The clips drawn for a tool or a weapon turn the grip point themselves, so the thing points where the work is: a pick goes back over the head and into the rock face, a blade is level through `Slash` and points at the target in `Stab`, a pistol is level and straight ahead, a long gun lies in both hands, a cup stays upright until it is tipped. That is one more track in those clips (`RightGrip.quaternion`); no bone moves for it, and with empty hands the clip is what it always was. `CLIP_INFO[name].hands` says, per hand, what the clip was drawn for and how it is held:
+
+| `grip` | The hand | What to do |
+| --- | --- | --- |
+| `handle` | is a fist round a haft, a hilt or a grip | put the thing on this hand's grip point |
+| `item` | has a small thing in the fingers or on the palm | the same, with `{ fingers: false }`; `from` and `to` are the seconds at which it is taken up and let go (`PickUp`, `Gather`, `Throw`, `Give`, the arrow in `Shoot`) |
+| `support` | steadies what the other hand holds | nothing goes on it |
+| `fixed` | is on something that stays where it is: a wheel, reins, the work on a bench | nothing goes on it |
+
+Two-handed tools go on the right hand and are held near the end of the haft (`Chop`, `Mine`, `Smash`), a spade by its top with the blade down (`Dig`), a long gun by its grip, a bow in the left hand. A load carried in both arms (`Carry`) is better hung on the `Chest` bone.
+
+A game that plays the exported file has no Flexoid object, and needs none: the grip points and their tracks are in the file. Add the prop to the node, and keep the fingers closed with the helper the class itself uses (the closed hand is stored on the grip node):
+
+```ts
+import { HandGrip } from 'flexoid';
+
+const grip = new HandGrip(gltf.scene, 'R');
+gltf.scene.getObjectByName('RightGrip').add(hammer);
+grip.apply();        // every frame, after mixer.update(dt)
+grip.release();      // when the hand lets go: the fingers go back to the animation
+```
+
+Each animation in the file also carries what `CLIP_INFO` says of it as its extras: after loading with three.js, `clip.userData.hands`, `.loop`, `.speed`, `.holds` and the rest.
+
+### Moments in a clip
+
+A game hangs things on moments: the footstep on the footfall, the damage on the blow, the item changing hands as the hand closes on it. `CLIP_INFO[name].marks` lists them, in order and in seconds, for the 60 clips that have any:
+
+```ts
+CLIP_INFO.Walk.marks;     // [{ t: 0, kind: 'step', bone: 'LeftFoot' }, { t: 0.52, kind: 'step', bone: 'RightFoot' }]
+CLIP_INFO.Punch.marks;    // [{ t: 0.24, kind: 'strike', bone: 'RightHand' }]
+CLIP_INFO.Hit.marks;      // [{ t: 0, kind: 'struck', bone: 'Chest' }, { t: 0.14, kind: 'step', bone: 'RightFoot' }, …]
+
+f.onMark = (mark, clip) => {                // called from f.update(dt) as the playing clip goes through each one
+  if (mark.kind === 'step') dust(f.bones[mark.bone].getWorldPosition(new THREE.Vector3()));
+};
+```
+
+| `kind` | The moment | Clips |
+| --- | --- | --- |
+| `step` | A foot comes down and takes weight. | every gait (the left foot at the start of the loop; `Shamble` drags the right), `TurnLeft` `TurnRight`, and each step, stamp and lunge elsewhere: `Attack` `Slash` `Stab` `Smash` `Kick` `Roundhouse` `Hit` `Throw` `Cast` `Shoot` `Catch` `Dodge` `Roll` `Slide` `Bow` `Salute` `Dance` `Angry` `Startled`, the rungs of `Climb`, the ledge of `Mantle` |
+| `leap` `land` | The feet leave the ground; the body comes down on it, on its feet after a leap or on its back in a fall. | `Jump` `Flip` `Vault` `Cheer`; `Land`; `Knockdown` `Die` |
+| `strike` | The blow or the tool lands: do the damage, split the log. | `Attack` `Slash` `Stab` `Smash` `Punch` `Uppercut` `Kick` `Roundhouse` `Chop` `Mine` `Dig` `Hammer` |
+| `launch` | Something is sent on its way: the stone leaves the hand, the arrow the string, the shot the barrel, the spell the fingers, the earth the spade. Start it flying here. | `Throw` `Shoot` `FirePistol` `FireRifle` `Cast` `Summon` `Dig` |
+| `struck` | The blow this clip is the answer to arrives. | `Hit` `Knockdown` `Die` (at 0: they begin with it), `Parry` (0.14: the forearm is up to meet it) |
+| `reach` | The hand is on the thing: picked up, caught, taken hold of; two hands meet. | `PickUp` `Catch` `Gather` `Interact` `Handshake` `HighFive` `Clap` `Shoot` (the arrow) `Reload` (the magazine) `Vault` `Climb` |
+| `release` | The hand lets go of what it had. | `Give` `Gather` `Interact` `Handshake` `Reload` |
+
+`bone` is the bone that does it or takes it: a foot, a hand (for a weapon or a tool the hand that holds it, so the blow itself is at the thing's business end), `Hips` for the whole body in a leap or a fall. Where that bone is in the world is where the moment happens. A hand that takes a thing up or lets it go has the same times in `hands` (`from`, `to`).
+
+To make a blow connect, start the other body's answer at the attacker's `strike` less its own `struck`: `Hit` and `Knockdown` 0.24 s after a `Punch` begins, `Parry` 0.10 s after. A thrown or loosed thing starts at the `launch`, from the hand.
+
+In an exported file the marks are in each animation's extras (`clip.userData.marks` after loading with three.js), and `marksPassed` reads either form, for a game that plays the clips through its own mixer:
+
+```ts
+import { marksPassed } from 'flexoid';
+
+const before = action.time;
+mixer.update(dt);
+for (const mark of marksPassed(action.getClip(), before, action.time)) play(mark);   // a CLIP_INFO entry works too
+```
+
+The Workshop shows each moment under its title as the clip goes through it. `marksPassed` gives the marks from the first time up to, not including, the second, and follows a loop round. Times are seconds into the clip, whatever speed it plays at. The clips without marks are the ones in which nothing lands, arrives or lets go (`Idle`, `Talk`, `Guard`, `Block` …) and the ones with no floor under them (`Swim`, `Tread`, `Fly`, `Fall`, `Hang`, `Crawl`).
+
+### Somewhere to sit
+
+`Sit`, `Drive`, `Ride` and `SitGround` put the body on something the game brings: a chair, a driving seat, a mount, the floor. `CLIP_INFO[name].seat` says what each was drawn for, and `f.contacts(name)` where this body touches it, in metres in the character's own space (x to its left, y up, z ahead, from the spot of floor it stands on):
+
+```ts
+CLIP_INFO.Drive.seat;            // { on: 'chair', thing: 'driving seat, with an upright wheel before the chest and a pedal under the right foot', wheel: true }
+
+const c = f.contacts('Sit')!;    // null for a clip that does not sit; these numbers are the default body's
+c.seat;                          // [0, 0.408, -0.06]       the top of the seat, under the middle of the hips
+c.depth;                         // 0.346                   the thighs lie on it this far forward of that
+c.back;                          // [0.005, 0.827, -0.192]  where a backrest meets the back
+c.feet.L.ball;                   // [0.269, 0, 0.458]       under the ball of the left foot
+c.hands.R;                       // [-0.164, 0.55, 0.29]    the right hand's grip point, on the thigh
+
+// the character onto a chair that stands in the world, both facing the same way: seat to seat
+f.object.position.copy(chairSeatTop).sub(new THREE.Vector3(...c.seat).applyQuaternion(f.object.quaternion));
+// or the furniture to the character
+wheel.position.copy(f.object.localToWorld(new THREE.Vector3(...f.contacts('Drive')!.wheel!.at)));
+```
+
+| Field | In | What it is |
+| --- | --- | --- |
+| `seat` | all four | The top of the seat under the middle of the hips: the chair's seat, the saddle, the floor (y = 0). |
+| `depth` | `Sit` `Drive` | How far forward of `seat` the thighs lie on it. A seat that deep ends at the back of the calves. |
+| `back` | `Sit` `Drive` | The hindmost point of the back: a backrest stands behind it. A bench or a crate without one does as well. |
+| `feet.L` `feet.R` | all four | Two points on each sole: `heel`, under the ankle, and `ball`, under the ball of the foot, which is where a pedal or a stirrup goes. In the chairs and on the floor the left foot stands flat (y = 0) and the right is out on its heel with the toes up, in `Drive` on a pedal; in `Ride` both hang in stirrups, clear of the ground. |
+| `hands.L` `hands.R` | all four | Each hand's grip point (where `LeftGrip` and `RightGrip` are): on the thighs, on the wheel's rim, on the reins. On the ground, the spot of the floor under the palm. |
+| `wheel` | `Drive` | `at`, the middle of the wheel, and the `radius` of its rim. It stands upright and faces the driver; the rim goes through both fists, to within a centimetre, all the way round the loop as they turn it a little each way. |
+| `bounce` | `Ride` | The saddle goes up and down by this much either side of `seat`, once a loop. |
+| `girth` | `Ride` | The room between the legs at the knees: how wide the mount's back may be there. |
+
+The numbers are this body's: a child's chair is 12 cm lower than the default adult's (0.29 m against 0.41 m), its wheel lower and nearer. They are taken at the start of the loop and from the bare body, so clothes add their thickness: a skirt lies on the seat, a cape hangs through a solid backrest. Furniture of a fixed height takes the character raised or lowered by the difference (the first line above does that); the feet then hang or sink by as much, which a few centimetres do not show. The wheel is a small one, 19 cm across on the default body, because the fists are close together: a wider wheel has its middle at `wheel.at` and the hands inside its rim.
+
+In an exported file both are in the extras of each animation that sits, the contacts already worked out for the body in the file: `clip.userData.seat` and `clip.userData.contacts` after loading with three.js. `npx tsx scripts/dev/seats.ts Farmer` prints them for a preset or a config.
+
+### A gesture over a gait
+
+People wave, nod and talk into a phone while they walk. `f.gesture(name)` lays a clip's arms and head over whatever plays, and the trunk, the hips and the legs go on as they were:
+
+```ts
+f.play('Walk');
+f.gesture('Wave', { loop: false });   // the right arm and the head wave once, then go back to the walk
+f.gesture('Phone');                   // a clip that loops stays,
+f.play('Run');                        // through a change of gait,
+f.gesture(null);                      // until it is told to end
+```
+
+`CLIP_INFO[name].gesture` marks the 34 clips that read well this way, each looked at over `Walk` and `Run`, and says which of the clip is laid over:
+
+| `gesture` | Laid over | Clips |
+| --- | --- | --- |
+| `'R'` | the right arm, the neck and the head; the left arm goes on swinging | `Wave` `Point` `Salute` `ThumbsUp` `Beckon` `Halt` `HighFive` `Facepalm` `LookAround` `Give` `Drink` |
+| `'both'` | both arms, the neck and the head | `Talk` `Argue` `Shrug` `Clap` `Phone` `Cheer` `Think` `Angry` `Yawn` `Taunt` `Flex` `Scared` `Cry` `Eat` `Read` `Throw` `Catch` `Guard` `Block` `AimPistol` `FirePistol` |
+| `'head'` | the neck and the head | `Nod` `ShakeHead` |
+
+The options are `fade` (seconds to come in and to go out, 0.25), `loop`, `speed` and `part` (`'L'`, `'R'`, `'both'` or `'head'`, to lay any clip over, or another part of these). A gesture that does not loop starts to let go a fade before its end and is gone as it ends; `f.gesturing` names the one in place. Its moments on the arms reach `onMark` (the `launch` of a `Throw`); the footfalls are the gait's. The Workshop has it under **Layer**.
+
+A game that plays a loaded file through its own mixer uses the same thing by itself. The file says which clips are gestures (`clip.userData.gesture`):
+
+```ts
+import { Gestures } from 'flexoid';
+
+const gestures = new Gestures(mixer);
+mixer.clipAction(clips.Walk).play();
+gestures.play(clips.Wave, { loop: false });
+
+gestures.update(dt);        // every frame, before the mixer
+mixer.update(dt);
+```
+
+`Gestures` plays the gesture's own bones as one more action, so much heavier than what is under it that it takes them over. Nothing about the actions under it changes, and they may cross-fade as they like meanwhile. For an engine that masks by clip instead, `upperBody(clip, part)` and `lowerBody(clip, part)` give the two halves as clips of their own, and `gestureBones(part)` the bone names.
+
+The arms are laid over as they hang from the chest, so a hand that goes to the head arrives (a phone at the ear, a salute, a palm on the face), and a hand that went to the hip does not: the hips are the gait's, which is why `Wave` gives only its right arm. The pistol keeps its aim over a walk, a run or a strafe, pointing where the body faces. The rifle clips, `Punch` and `Cast` are not among the 34: they are drawn out of a turned stance, and over a body that faces ahead they point 30° to 40° to one side.
+
+### A face that moves
+
+The cut of a face is chosen when it is built (`face: { mouth, brows, eyes … }`). On top of that the mouth opens and the eyes shut while the game runs, with nothing rebuilt and no clip involved:
+
+```ts
+const face = f.expression;      // first use lays two shapes over the head: mouthOpen and blink
+face.talking = true;            // the mouth works at words, with rests between them, until you set it false
+face.mouth = loudness;          // or drive it yourself, 0 to 1: the level of a voice, a yawn, a gasp
+face.eyes = 1;                  // 0 to 1: asleep, or 0.3 for narrowed eyes
+face.blink();                   // now; it also blinks by itself every few seconds (face.blinking = false stops that)
+// each frame: f.update(dt) advances the face with the animation
+```
+
+The two shapes are morph targets on `body_head`, named `mouthOpen` and `blink`. `mouthOpen` swings the jaw: the chin drops about a centimetre, the lips part on a dark mouth, and what lies on the jaw goes with it: a beard, a chin strap, a cloth mask. `blink` brings the upper lid down round the eyeball to meet the lower one. A character that never touches `expression` is built without them, exactly as before.
+
+A game that plays the exported file asks for them at export, and drives them with the same class, which needs no Flexoid: only the loaded scene.
+
+```ts
+const glb = await exportGLB(f, { face: true });          // npm run export -- Knight --face
+
+import { Expression } from 'flexoid';
+const face = new Expression(gltf.scene);
+face.talking = true;
+face.update(dt);                                          // every frame
+```
+
+In any other engine they are two ordinary blend shapes: set `mouthOpen` from the loudness of the voice and pulse `blink` for a fifth of a second every few seconds. They add about 100 KB to a file. Three things to know:
+
+- Behind a mask or a helmet's chin bar the mouth only stirs (40% of the way), enough to tell who is speaking; glass and a microphone hide nothing.
+- Whatever a hat or a mask puts within a finger's breadth of the jaw rides on it, so the chin never comes through a strap. Make your own straps close to the skin and your own shells well clear of it.
+- There is one mouth shape, not a set of visemes, and no teeth: the open mouth is a dark shape, as in a comic panel. The eyes do not turn.
 
 ### Ink outlines
 
@@ -152,21 +355,95 @@ ink.setSize(width, height);          // again on resize
 ink.render(scene, camera);
 ```
 
-It draws a heavy line round every figure, finer lines where two materials meet or one surface passes in front of another, and lines into hollows (between muscles, in folds). Set `userData.noInk = true` on floors and backdrops. A mesh that holds several surfaces (a game build, a merged export) says which is which with a number per vertex, the attribute `inkId`, and gets the same lines between them; `InkRenderer` reads it from a loaded file too. The lines themselves are not part of the exported GLB: in another engine, use its own outline or toon post-process — the textures and shapes carry the rest of the style.
+It draws a heavy line round every figure, finer lines where two materials meet or one surface passes in front of another, and lines into hollows (between muscles, in folds).
+
+In a game it draws the whole scene, not one figure on a floor, so it tells people and things from effects by itself:
+
+| In the scene | Lines |
+| --- | --- |
+| a solid mesh: a figure, a crate, a wall | yes |
+| a mesh drawn see-through, which is one whose material is `transparent` or has `depthWrite` off: a blob shadow, a decal on the ground, a beam, a glow, a pane of glass | none, and it hides none: the lines of what is behind show through it |
+| a sprite, points, a line: labels, particles, wires | none |
+| a skinned mesh, see-through or not: the lens of a figure's goggles, a visor | yes |
+| a mesh cut out by its texture (`alphaTest` and a `map`): leaves, a fence | along the cut, not round the card |
+
+Shadows that lights cast are never outlined: the lines come from shapes, not from the picture. The rest is said in `userData`:
+
+| `userData` | Does |
+| --- | --- |
+| `noInk = true` | No lines on this object or on anything under it. A solid mesh still hides the lines of what is behind it. For the floor, the terrain, the sky and the buildings, if only the people are to be inked: set it once on the level's root. |
+| `noInk = false` | Lines after all: on a see-through mesh that should have them (a glass bottle), or on one thing inside a `noInk` level. |
+| `ink = 'name'` | Meshes with the same name are one surface, with no line where they meet (a Flexoid's skin and head). On a see-through mesh it also asks for lines. |
+| `inkValleys = false` | No lines in the hollows of this mesh: a Flexoid's face has them painted on. |
+
+A mesh that holds several surfaces (a game build, a merged export) says which is which with a number per vertex, the attribute `inkId`, and gets the same lines between them; `InkRenderer` reads it from a loaded file too.
+
+`inkRoles(scene)` gives what the pass will make of every object without drawing anything, `'ink'`, `'mask'` (no lines, but hides them) or `'skip'`, for the day a line turns up where none was wanted.
+
+- The heavy outline goes where something inked meets something that is not: a `noInk` floor, the empty background. In a world that is inked all over, sky and ground included, figures get the fine line only; mark the scenery `noInk` to set the people off.
+- The scene is drawn twice, once for the picture and once for the lines, and the result goes to the canvas with the renderer's tone mapping applied: `InkRenderer` takes the place of `renderer.render`, and is not a pass in a post-processing chain.
+- Lines keep their width in pixels however far away a figure is.
+
+The lines are not part of the exported GLB: in another engine, use its own outline or toon post-process — the textures and shapes carry the rest of the style.
+
+### In a game's own light
+
+The paint was made for the Workshop's light: a bright room all round, a weak lamp, and `NeutralToneMapping`. That light is flat and strong. A white surface gets about twice the light it would need to show as white on the side that faces the lamp, and 0.7 times on the side away from it, so the colours in the textures are darker than what you see. A game with a sun and a filmic tone mapping shows the same figure differently, for three reasons:
+
+| What you see | Why | What helps |
+| --- | --- | --- |
+| the sunlit side pale and washed out, the other side near black | a sun several times as strong as the light from the sky; the Workshop's two sides are under 3 to 1 | more light from all round (a hemisphere light, an environment) against the sun, or `PaintHold` |
+| a pale sheen on cloth, skin and hair, like plastic | every standard material has a highlight: it is nothing in a soft light and plain under a hard one | `PaintHold` |
+| every colour lighter and greyer | `ACESFilmicToneMapping` does that to all colours, by design (AgX more so): at the same light a skin tone keeps about two thirds of its colour | `renderer.toneMapping = THREE.NeutralToneMapping`, or `PaintHold` |
+
+`PaintHold` is for the game that keeps its sun and its tone mapping:
+
+```ts
+import { PaintHold } from 'flexoid';
+
+const paint = new PaintHold();     // { hold: 0.6, shade: 0.5, level: 2, shine: 0.3, tone: true }
+paint.add(flexoid.object);         // or the scene of a loaded GLB, or the group all the people are in
+```
+
+It changes how the standard materials under what it is given are shaded, at run time. Light is measured as a level: 1 is the light in which a white surface sends back its own colour, which a `DirectionalLight` of intensity π gives to a surface facing it.
+
+| Option | Does | Default |
+| --- | --- | --- |
+| `level` | The light the paint is pulled towards. | 2, the Workshop's |
+| `hold` | How far the paint holds against light stronger than `level`: 0 is lit as any material, 1 gets no brighter than at `level`. | 0.6 |
+| `shade` | The same against weaker light: the side away from the sun, a cast shadow, night. | 0.5 |
+| `shine` | What is left of the highlight of what is matte. Metal, glass and anything polished keep theirs. | 0.3 |
+| `tone` | Makes up for `ACESFilmicToneMapping`, so that these materials come out as they would under Neutral. `'aces'` if the game maps its tones in a pass of its own and the renderer does not know; `false` leaves the colours to the tone mapping. | `true` |
+| `exposure` | The exposure the tone mapping is done at, if it is not the renderer's `toneMappingExposure`. | the renderer's |
+
+All of them are fields, to change at any time. With the defaults a sun side at 1.3 and a far side at 0.25, five to one, are shown as 1.6 and 0.7; `paint.shown(light)` gives the number for any light, to try settings without a renderer.
+
+- **Day and night.** Light far below the level is lifted a long way: in a light of 0.1, dusk, the people still show as in one of 0.45 and stand out of a dark street. Bring the level down with your light (`paint.level = 2 * daylight`, with `daylight` from 1 at noon to whatever night is), or set `shade` to 0 and leave the dark to the lights.
+- The colour and the direction of the light are kept: a red sunset reddens the people, and the sunlit side is still the brighter one. Only how much brighter changes.
+- A rebuilt character (`setPart`, `setBody`, any change) has new materials, and so has a clone: add it again. What is held already is passed over, and what is disposed of is let go.
+- `tone` knows three's ACES Filmic only. Under AgX, Reinhard or a tone mapping of your own the colours are left to it, and `hold` and `shine` still do their part. To come out near white under ACES a surface has to be written out about four times as bright as white, so a bloom pass ahead of the tone mapping will catch the lightest paint: raise its threshold, or turn `tone` off.
+- It works with `InkRenderer` and with a plain `renderer.render`. Other materials (basic, toon, a shader of your own) and the rest of the scene are not touched, and nothing of it is in an exported file: in another engine, give the figures that engine's unlit or toon shading.
+- By itself it does nothing: no character is drawn any differently until it is added.
 
 ### Config
 
 ```ts
 interface FlexoidConfig {
+  age?: 'child' | 'adult' | 'elder';        // who it is, in four words: they set where the sliders,
+  build?: 'slight' | 'average' | 'athletic' | 'heavy' | 'heroic';   // the face lines and (for an
+  frame?: 'masculine' | 'feminine';         // elder) the hair colour start. Left out: adult, heroic,
+  features?: 'even' | 'square' | 'long' | 'round' | 'heart' | 'hawk' | 'broad' | 'fine' | 'heavy' | 'lean';   // even
   body?: Partial<BodyParams>;   // height, shoulders, chest, waist, hips, bust, belly, arms, legs,
-                                // headSize, neckLength, armLength, legLength, hands, feet,
-                                // jaw, eyeSize, eyeSpacing, noseSize, earSize, earPoint
+                                // headSize, neckLength, armLength, legLength, hands, feet, stoop,
+                                // jaw, faceWidth, cheeks, chin, eyeSize, eyeSpacing, eyeTilt, noseSize,
+                                // noseWidth, noseBridge, lips, mouthWidth, earSize, earPoint
   colors?: { skin, hair, eyes, brows, mouth };
   face?: { mouth: 'neutral' | 'smile' | 'frown' | 'open';
            brows: 'soft' | 'thin' | 'thick' | 'angry' | 'worried' | 'none';
            eyes: 'round' | 'tall' | 'sleepy' | 'narrow';
            stubble: 'none' | 'light' | 'heavy';
-           lines: 'none' | 'light' | 'heavy' };   // ink drawn into the face: features only … every furrow
+           lines: 'none' | 'light' | 'heavy' | 'aged';     // ink drawn into the face: features only … an elder's furrows
+           lashes: 'plain' | 'full' };                     // the upper lid: one thin line, or a heavy lash line with a wing
   parts?: { [slot]: 'id' | { id, colors?: { [channel]: '#hex' }, condition? } | null };
   condition?: 'pristine' | 'worn' | 'ragged' | 'torn';   // how used the outfit is; a part can override it
   detail?: number;              // mesh density, 0.6 (low) … 1 … 1.6 (close-ups)
@@ -174,6 +451,50 @@ interface FlexoidConfig {
 ```
 
 `BODY_PARAMS` lists every slider with its range; `listParts(slot)` lists the catalogue with each part's channels and themes, and `listParts(slot, 'scifi')` only the parts that belong in one kind of world (`THEMES`, `THEME_LABELS`).
+
+### Ordinary people
+
+Left alone, the body is the comic-book hero. Most of the people in a town are not, and four words say so without touching a slider:
+
+```ts
+new Flexoid({ age: 'elder', build: 'slight', frame: 'feminine', features: 'fine', parts: { hair: 'bun', top: 'longsleeve', bottom: 'longskirt' } });
+new Flexoid(PRESETS.Smith);                                   // one of the seventeen everyday presets
+new Flexoid(randomConfig(seed, { theme: 'scifi', walk: 'labourer' }));   // someone who works on the station
+hero.setPerson({ build: 'heavy', features: 'round' });   // the sliders start again; a new kind of face alone resets only the face
+```
+
+- **`age`** – `child` is about ten: 1.36 m, a large head, short legs, and a child's face: round, with full cheeks down to a small chin, a short turned-up nose, a small mouth, big round eyes and no lines. `elder` is a little shorter and thinner, grey unless the config gives a hair colour, with the lines of age in the face (`face.lines: 'aged'`) and a bent back: the `stoop` slider is posture, and it bends every clip but the T-pose, so the skeleton and the export stay standard.
+- **`build`** – `slight`, `average`, `athletic`, `heavy`, and the `heroic` the sliders were made around. With an age and no build, children and elders are `average`.
+- **`frame`** – `masculine` or `feminine`: shoulders, waist, hips, bust, jaw and about ten centimetres of height, and full lashes (`face.lashes: 'full'`). A narrow jaw makes the whole face softer: fuller cheeks and lips, a rounder chin, a lighter and more arched brow, less ink.
+- **`features`** – the kind of face, so that the people of one place are not one family. A face is told from another by a few things that go together, so each kind moves several face sliders at once: `even` (the default), `square` (broad jaw, strong chin, thin straight mouth), `long` (narrow, hollow-cheeked, a long high-bridged nose), `round` (wide, full cheeks, small chin, short turned-up nose), `heart` (wide cheekbones down to a small chin, large eyes, full lips), `hawk` (a big hooked nose between close, narrow eyes), `broad` (a broad flat nose, full lips, wide-set eyes), `fine` (small delicate features, large slanted eyes), `heavy` (jowls, a thick nose, a heavy chin, small eyes) and `lean` (sharp cheekbones, hollow cheeks, a long chin). Any of them goes with any age, build and frame; on a child it shows at half strength. `FEATURES` lists them, `FEATURES_ABOUT` describes them, and the presets each have one.
+
+Under the kinds are the sliders of the `Face` group, for a face nobody else has: `jaw`, `faceWidth`, `cheeks` (hollow to full), `chin` (small and set back to long and jutting), `eyeSize`, `eyeSpacing`, `eyeTilt`, `noseSize`, `noseWidth`, `noseBridge` (−1 scooped and turned up, +1 high and hooked), `lips`, `mouthWidth`, `earSize` and `earPoint`.
+
+The four words only move where the sliders start (`personBody({ age, build, frame, features })` returns the values, `personFace` the face options): anything a config sets under `body`, `face` or `colors` still wins, and a config with none of the four builds what it always did.
+
+`randomConfig(seed, { theme, walk, age, build, frame, features })` draws an ordinary person once it is given a walk of life or any of the four words (`randomPerson` is the same generator by name). Ages and builds fall as they do in such a crowd (guards are fit adults; one townsperson in five is old, one in eight a child), skin runs evenly over the eight tones with hair and eyes to go with it, clothes are the ones that walk of life wears in that world and are kept as such people keep them, a one-piece suit comes with its own legs, nothing clashes, and only guards, rogues, travellers and gentry go armed (parts that are or carry a weapon have the `weapon` tag). Everyone drawn gets a face of their own: a kind of face (`randomFeatures(seed, frame)`) and, around it, a shape nobody else has (`randomFace(seed, base)`). Both depend on the seed alone, so a seed keeps its clothes, colours and build whatever face it is given. The same seed and options always give the same person. Without a walk of life or a word about the person it is the generator it always was, any body in anything, now with a face of its own as well.
+
+### Choosing parts without seeing them
+
+A game that lets a script or a language model dress its people needs the catalogue as data, an answer format, and a check on what comes back.
+
+```ts
+import { describeCatalogue, catalogueText, configSchema, validateConfig, Flexoid } from 'flexoid';
+
+const catalogue = describeCatalogue('historic');   // plain JSON: slots, parts, sliders, face, palette, wear, clashes, presets
+const prompt = catalogueText('historic');          // the same as text for a prompt, about a third of the size
+const schema = configSchema('historic');           // a JSON Schema for the answer
+
+const { config, changes } = validateConfig(answer, 'historic');
+const person = new Flexoid(config);
+```
+
+- **`describeCatalogue(theme?)`** returns every slot with its parts (for one world, or all of them): id, label, themes, tags, colour channels with their defaults, the walks of life a part suits (`labourer`, `townsfolk`, `learned`, `gentry`, `guard`, `rogue`, `traveller`, `performer`; `WALKS`), the frame that mostly wears it where one does, and one sentence saying what it looks like and who would wear it. With them come the ages, builds and frames (`person`), the body sliders (range, default and what each does), the face options, the palette with its skin and hair tones, the four conditions, the parts that cannot be worn together, and the names of the presets as worked examples, the everyday ones with their walk of life and a line about who they are.
+- **`catalogueText(theme?)`** is that catalogue as a block of text, one line per part: 14–23 KB for one world against 37–68 KB of JSON.
+- **`configSchema(theme?, { colors, sliders })`** is a JSON Schema for a `FlexoidConfig` limited to that world's parts, built to be accepted as a strict response format: no optional keys, no unions, no numeric bounds. Every key is therefore required, `"none"` is the id for an empty slot, `""` the colour for "keep the default" and `-1` the slider for "the usual value"; slider ranges are in the descriptions. An answer always gives `age`, `build`, `frame` and `features`, which is enough to get a town of different bodies and faces; `sliders: ['height', 'belly']` asks for those sliders as well (none by default). `colors: 'none'` asks for part ids only, `'main'` (the default) for the main colour of each piece, `'all'` for every channel.
+- **`validateConfig(config, theme?)`** takes anything and returns a config that builds what it says, with the list of what was changed (`{ path, problem, was, now }`): an age, build or frame that is not one of the choices, unknown keys, slots and part ids (an id that only differs in spelling, or is the part's label, is repaired), parts from another world, sliders out of range, colours that are not colours, an empty `bottom`, and parts that cannot be worn together (`CLASHES`: a rigid mask under a closed helmet, glasses over a mask with eye pieces, a beard under a wrapped cloth mask, a shoulder guard on a shoulder that already carries a piece). A config that needs nothing comes back with no changes. `new Flexoid(config)` itself stays forgiving, as before: it silently skips what it does not know.
+
+`npx tsx scripts/dev/catalogue.ts historic text` (or `json`, or `schema`) prints them.
 
 ### Wear: pristine to torn
 
@@ -224,6 +545,12 @@ npm run export -- Knight --groups Basics,Move,Fight
 npm run export -- Knight --clips Idle,Walk,Run,Jump
 ```
 
+Add `--face` for a mouth and eyelids that move in the engine (see [A face that moves](#a-face-that-moves)):
+
+```bash
+npm run export -- Knight --face
+```
+
 In your own Node script, import the small polyfill first:
 
 ```ts
@@ -232,7 +559,7 @@ import { Flexoid, exportGLB } from 'flexoid';
 const glb = await exportGLB(new Flexoid({ parts: { top: 'hoodie' } }));
 ```
 
-The file contains the T-pose mesh, the skeleton, the clips as named animations, and the textures. A fully geared character is 4–7 MB of mesh and textures (60k–120k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all 117 clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
+The file contains the T-pose mesh, the skeleton with a grip point in each hand, the clips as named animations (each with its `CLIP_INFO` entry as extras: how it travels, what the hands hold, its moments, what it sits on and where this body touches that, whether it reads over a gait), the textures and, with `face: true`, the two face shapes as morph targets. A fully geared character is 4–7 MB of mesh and textures (60k–120k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all 122 clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
 
 ## For games: one mesh, one texture
 
@@ -274,25 +601,27 @@ At every level the result is one mesh, `game_opaque`, and a second, `game_glass`
 
 Everything else is as before: the same config builds the same character every time, the bones keep their names, `setPart`, `setColor`, `setBody` and the four wear levels all work (a change bakes the whole character again: about 0.5 s, 0.7–1 s at level 0; with a worker, below, off the page's thread), and `InkRenderer` draws its lines between the pieces of the one mesh as it does between the meshes of the full build. The levels are skinned to the same bones, so an engine can hang them on one skeleton and switch by distance; Flexoid builds one level per character and does not switch them itself.
 
+A game build is the same character to the rest of the library. It holds things (`hold`, the grip points `f.grips` and `LeftGrip` / `RightGrip` in its file), calls `onMark` at a clip's moments, answers `contacts` for a seat, lays a gesture over a gait, and gives its one material to a `PaintHold`; its file carries each clip's `CLIP_INFO` extras as a full build's does. With `bones: 'few'` (levels 2 and 3) a hand closes on a thing with the six finger bones it has left. One thing does not carry over yet: the moving face. `f.expression` finds no shapes on a game build, and `face: true` adds none to its file.
+
 Level 0 against the full build at its default detail, files without clips:
 
 | | full: meshes | triangles | .glb | level 0: meshes | triangles | .glb | quantized |
 |---|---|---|---|---|---|---|---|
-| Astronaut | 42 | 57,672 | 3,934 KB | 2 | 48,954 | 2,494 KB | 2,228 KB |
-| Salvager | 54 | 77,211 | 5,065 KB | 2 | 65,134 | 3,498 KB | 3,135 KB |
-| Farmhand | 40 | 99,074 | 6,333 KB | 1 | 79,167 | 4,558 KB | 4,129 KB |
-| Woodsman | 48 | 86,914 | 5,719 KB | 1 | 57,830 | 3,567 KB | 3,252 KB |
+| Astronaut | 42 | 57,672 | 3,908 KB | 2 | 48,954 | 2,467 KB | 2,201 KB |
+| Salvager | 54 | 82,478 | 5,248 KB | 2 | 70,078 | 3,657 KB | 3,271 KB |
+| Farmhand | 40 | 99,074 | 6,276 KB | 1 | 79,475 | 4,513 KB | 4,083 KB |
+| Woodsman | 48 | 86,914 | 5,692 KB | 1 | 57,880 | 3,536 KB | 3,221 KB |
 
 Level 1 against the full build at detail 0.6:
 
 | | full: meshes | triangles | .glb | level 1: meshes | triangles | .glb | quantized |
 |---|---|---|---|---|---|---|---|
-| Astronaut | 42 | 32,705 | 2,964 KB | 2 | 7,994 | 559 KB | 501 KB |
-| Salvager | 54 | 45,897 | 3,863 KB | 2 | 7,994 | 612 KB | 550 KB |
-| Farmhand | 40 | 54,096 | 4,648 KB | 1 | 7,998 | 619 KB | 559 KB |
-| Woodsman | 48 | 46,392 | 4,189 KB | 1 | 7,981 | 548 KB | 496 KB |
+| Astronaut | 42 | 32,705 | 2,938 KB | 2 | 7,994 | 556 KB | 497 KB |
+| Salvager | 54 | 48,482 | 3,957 KB | 2 | 7,989 | 610 KB | 547 KB |
+| Farmhand | 40 | 54,096 | 4,588 KB | 1 | 7,987 | 614 KB | 553 KB |
+| Woodsman | 48 | 46,392 | 4,161 KB | 1 | 7,995 | 543 KB | 491 KB |
 
-Quantized, the same four are 283–350 KB at level 2 and 144–196 KB at level 3. Twenty clips add about 0.8 MB to a file (0.5 MB with `bones: 'few'`), unless they are shared (below). `npx tsx scripts/dev/game-report.ts --lod 0` prints these tables for any presets and level.
+Quantized, the same four are 281–349 KB at level 2 and 148–198 KB at level 3. Twenty clips add about 0.8 MB to a file (0.5 MB with `bones: 'few'`), unless they are shared (below). `npx tsx scripts/dev/game-report.ts --lod 0` prints these tables for any presets and level.
 
 What levels 1 to 3 give up: drawn lines and anything finer than their triangles; metal's shine, a lamp's glow and the face's normal map; and at low budgets the holes of torn cloth can close and a contact shadow becomes a flat tone. What level 0 costs: as many triangles as a full build nearly, and a 2048 px texture for each character (22 MB on a graphics card with its mipmaps, uncompressed).
 
@@ -350,7 +679,7 @@ npm run export -- Knight --lod 2 --quantize --clips Idle,Walk,Run
 ```
 
 ```bash
-npm run export -- Knight --merge --quantize --face 256 --no-face-normal
+npm run export -- Knight --merge --quantize --face-size 256 --no-face-normal
 ```
 
 Served gzipped, these files are about half their size again.
@@ -382,6 +711,8 @@ npm run export -- Knight clips.glb --clips-only --few-bones --groups Basics,Move
 
 Bodies whose `stance.skeleton` is the same share clips as they are; `fitClip` hands the clip back untouched. For any other body it moves the hips track to the new leg length and solves both legs again from where the feet were put down, so feet land on the floor as they do in a clip baked for that body (within 3 mm on every body tried, where the clip as it is leaves them centimetres off, twenty and more on a much shorter or taller body). Height and head size alone change nothing else: those bodies are exact. What is left is in the arms: a hand sent to a spot on the body (on the hips, to the mouth) misses by 1 to 5 cm when shoulders or arm length differ from the body the clips were baked on, more at the ends of the sliders. Characters that need that exact keep their own clips.
 
+A fitted clip keeps what the clip says of itself in `userData` (its moments, what the hands hold, what it sits on, its gesture) but not `contacts`, where the seat is: that was the body's it was baked on. For another body ask `f.contacts(name)` when its file is made and keep the answer beside the file.
+
 Export every person the same way (all with `bones: 'few'`, or none) so the files have the same bones as the clips.
 
 ## Make your own parts
@@ -407,18 +738,18 @@ registerPart({
 
 Cloth drawn with `c.loft` over the body, with a `lipStart` / `lipEnd` on its free edges, wears out by itself in the `top`, `bottom` and `cape` slots (pass `tear: true` to opt in elsewhere, `tear: false` or `c.whole()` to stay in one piece, `c.keepHem('torso')` when the hem is a seam something else hangs from). For touches of your own there are `c.condition` (0–3), `c.ragged`, `c.torn` and `c.rand(n)`, a number that is fixed per part: skip the cuffs when ragged, crack the lens when torn.
 
-Besides `loft` there are `sweep` (straps, cords, horns), `sheet`, `lathe`, `ball`, `box` and `cyl` for free-standing shapes, each taking a bone (or a weight function) to follow. `kind` picks the material look: `cloth`, `denim`, `knit`, `felt`, `straw`, `leather`, `rubber`, `metal`, `mail`, `skin`, `hair`, `fur`, `glass`, `plastic`, `eye`, `glow`. Give a part `themes: ['scifi']` to file it under a world (or register a whole file's worth with `const registerPart = themed('scifi')`), and `tags` so other parts can make room for it: `sleeves` / `thicksleeves` / `halfsleeves` on tops, `tall` on boots, `cuffed` on gloves, `bulky` / `trousers` / `short` on bottoms, `armor`, `skirted`, `open`. Have a look at `src/parts/` for the built-in catalogue; `historic.ts`, `modern.ts` and `scifi.ts` hold the themed sets.
+Besides `loft` there are `sweep` (straps, cords, horns), `sheet`, `lathe`, `ball`, `box` and `cyl` for free-standing shapes, each taking a bone (or a weight function) to follow. `kind` picks the material look: `cloth`, `denim`, `knit`, `felt`, `straw`, `leather`, `rubber`, `metal`, `mail`, `skin`, `hair`, `fur`, `glass`, `plastic`, `eye`, `glow`. Give a part `themes: ['scifi']` to file it under a world (or register a whole file's worth with `const registerPart = themed('scifi')`), and `tags` so other parts can make room for it: `sleeves` / `thicksleeves` / `halfsleeves` on tops, `tall` on boots, `cuffed` on gloves, `bulky` / `trousers` / `short` on bottoms, `armor`, `skirted`, `open`, `onepiece` on the top and the legs of a suit that share an id, `apron`, `weapon`. `about` (a sentence), `walks` (who wears it) and `frame` (where it is mostly worn on one) are what the catalogue and the random generators go by. Have a look at `src/parts/` for the built-in catalogue; `historic.ts`, `modern.ts` and `scifi.ts` hold the themed sets and `everyday.ts` working dress and the everyday presets.
 
 ## Project layout
 
 ```
 src/core      tubes, mesh builder, skeleton, body parameters, rig
 src/body      body, sculpted head, face and eye textures
-src/parts     the part catalogue (one file per slot family, plus historic.ts, modern.ts, scifi.ts), wear and tear (tear.ts)
+src/parts     the part catalogue (one file per slot family, plus historic.ts, modern.ts, scifi.ts, everyday.ts), wear and tear (tear.ts)
 src/anim      pose controls, leg and arm IK, the clips (clips.ts, story.ts, moves.ts, social.ts, combat.ts), cape solver, fitting a clip to another body (fit.ts)
 src/game      the game build: what is hidden (hidden.ts), thinning to a budget (simplify.ts), atlas and welding (bake.ts), builds for another thread (serve.ts)
-src/          Flexoid class, materials, inked textures, ink renderer, export, presets, random, the build worker's script (worker.ts)
-demo/         the Flexoid Workshop customizer
+src/          Flexoid class, materials, inked textures, ink renderer, the paint under a game's light (paint.ts), export, presets, random, ages and builds (person.ts), the catalogue as data (catalogue.ts), things in hands (hold.ts), the moving face (expression.ts), the build worker's script (worker.ts)
+demo/         the Flexoid Workshop customizer, the contact-sheet page and its test props
 scripts/      command-line export, contact sheets (shot.cjs), dev helpers (scripts/dev)
 tests/        catalogue, animation, live changes, game build, worker and export checks
 docs/         notes for working on the code
@@ -442,5 +773,6 @@ npm run typecheck
 - Wear is built in, not a slider: changing a piece's condition draws it again. Torn cloth is cut along the mesh, so a rip is as fine as the mesh is (raise `detail` for close-ups), holes sit in fixed places per garment, and skirts and cloaks fray at the hem but get no holes.
 - Ink outlines are drawn by `InkRenderer` at render time and do not travel inside the GLB.
 - Levels 1 to 3 of the game build are for the distance games show people at: no drawn lines, one matte material, and coarser shapes the lower the level. A close-up wants level 0 or the full build, and level 0 is nearly as heavy as the full build in everything but draw calls.
-- There are no facial bones or blend shapes: expressions are chosen at build time (`face`), not animated.
+- The colours are painted for flat, strong light and Neutral tone mapping. Under a hard sun and a filmic tone mapping they wash out and go grey unless the figures are given to a `PaintHold`, which is three.js only (see [In a game's own light](#in-a-games-own-light)).
+- The face moves in two ways only: the mouth opens and the eyes shut (`expression`). The cut of the mouth and the brows is chosen at build time (`face`); there are no visemes, no teeth and no moving eyes, and the shapes move the surface without re-aiming its normals, which flat light forgives.
 - Capes are driven by baked bone motion, not live cloth simulation; in an engine you can replace the four `Cape` bones' animation with physics.

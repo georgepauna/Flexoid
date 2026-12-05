@@ -4,19 +4,26 @@ A map of what exists, what is known to be weak, and what has not been built. Wri
 
 ## What exists
 
-- **Body**: 21 sliders (build, proportions, face shape), continuous skin from torso to limbs, jointed fingers and toes, surface anatomy on bare skin, a sculpted head with a painted face (mouth, brows, eyes, stubble, lines) and painted eyes.
-- **Parts**: 259 in 19 slots – hair 11, facial hair 5, hats 32, glasses 12, masks 12, tops 29, bottoms 18, boots 19, gloves 13, capes 6, neckwear 15, shoulders 8, back 20, belts 9, hip 17, harnesses 8, arm gear 12, leg gear 9, mends 4. Four worlds (`historic`, `modern`, `scifi`, `wasteland`); parts without a theme go anywhere.
+- **Body**: 30 sliders (build, proportions, posture, and 14 for the shape of the face), continuous skin from torso to limbs, jointed fingers and toes, surface anatomy on bare skin (chest plates, a six-pack and drawn arm muscle on a flat chest; on a body with a bust two rounded forms, a plain stomach and fainter arms), a sculpted head with a painted face (mouth, brows, eyes, lashes, stubble, lines; softer the narrower the jaw) and painted eyes.
+- **People**: `age` (child, adult, elder), `build` (slight, average, athletic, heavy, heroic), `frame` (masculine, feminine) and `features` (ten kinds of face: even, square, long, round, heart, hawk, broad, fine, heavy, lean) on a config set where the sliders, the face lines and an elder's hair colour start (`src/person.ts`); explicit values win, and a config without them builds what it always did. An elder's bent back is the `stoop` slider: posture, applied by the solver to every clip but the T-pose.
+- **Parts**: 271 in 19 slots – hair 12, facial hair 5, hats 34, glasses 12, masks 12, tops 32, bottoms 20, boots 19, gloves 13, capes 6, neckwear 15, shoulders 8, back 20, belts 9, hip 17, harnesses 12, arm gear 12, leg gear 9, mends 4. Four worlds (`historic`, `modern`, `scifi`, `wasteland`); parts without a theme go anywhere, and everyday things are filed under every world they turn up in (`ALSO` in `themes.ts`).
 - **Wear**: four levels on every part; tearing on tops, bottoms and capes.
 - **Colour**: every channel recolourable; `recolor(config, seed)` gives a coherent colourway; skin, hair, eye and mouth palette.
-- **Presets**: 42, filed under four worlds (`PRESET_GROUPS`). `randomConfig(seed, { theme })`.
-- **Animation**: 117 baked clips in nine groups (plus the T-pose), cape motion baked in.
-- **Look**: inked textures per material at four wear levels, painted shading and contact shadows in vertex colours, `InkRenderer` outlines.
-- **Export**: GLB/glTF with skeleton, skins, materials, textures and chosen clips; works in Node. Options for smaller files: meshes merged by material, quantized geometry, a smaller face, no face normal map, unused finger bones left out.
-- **Game build**: `new Flexoid(config, { game })` gives one skinned mesh (two with glass) with one atlas texture, hidden surfaces removed, at four levels of detail (`lod`). Level 0 is the full build baked whole (44,000–80,000 triangles, a 2048 px atlas with roughness, metalness and glow beside it) and differs from the full build in 0.05% of the picture at worst; levels 1 to 3 are 8,000, 5,000 and 2,500 triangles, and all 42 presets land on those budgets. `InkRenderer` draws its lines between the pieces of the one mesh.
+- **Presets**: 59, filed under four worlds (`PRESET_GROUPS`); 17 of them are ordinary people (`EVERYDAY_PRESETS`: a miller, a medic, a shopkeeper, a child, a pensioner …) with their walk of life and a line each. `randomConfig(seed, { theme })` dresses any body in anything; with a `walk` (or an age, build, frame or features) it draws one of the ordinary people of that world (`randomPerson`). Every preset and every character drawn at random has a face of its own.
+- **The catalogue as data**: every part says what it is and who would wear it (`about`, `walks`, `frame`); `describeCatalogue(theme)` and `catalogueText(theme)` hand the whole catalogue to a tool or a language model, `configSchema(theme)` is a strict-format JSON Schema for its answer, and `validateConfig(config, theme)` repairs a config and lists what it changed, including parts that cannot be worn together (`CLASHES`).
+- **Animation**: 122 baked clips in nine groups (plus the T-pose), cape motion baked in. `Idle` is a hero's stance; `Stand`, `StandEasy` and `HandsClasped` are the quiet ones for people who only stand about, with the weight on both legs, on the left one (`Idle` has it on the right) and with the hands together.
+- **Things in hands**: a grip point in each hand (`f.grips`, `LeftGrip` / `RightGrip` in the file) with a documented frame, `hold` / `release` with the fingers closed round the thing, `CLIP_INFO[name].hands` for what each clip holds and how, and a grip track in the clips drawn for a tool so that it points where the work is (`src/hold.ts`). Props themselves are the game's.
+- **Moments**: `CLIP_INFO[name].marks` on 60 clips: footfalls, leaps and landings, the blow or the tool landing, the missile away, the blow taken, the hand on the thing and off it, each with its time and the bone that does it. In the baked clip's `userData` and the file's extras; `f.onMark` hears them live and `marksPassed` reads them for a game's own mixer.
+- **Somewhere to sit**: `CLIP_INFO[name].seat` on `Sit`, `Drive`, `Ride` and `SitGround` says what the clip sits on (a chair, the ground, a saddle; a wheel in the hands), and `f.contacts(name)` gives, for the body at hand, the top of the seat, how deep it may be and where the back is, the soles of both feet (pedal and stirrups), both grips, the wheel's middle and radius, the saddle's bounce and girth (`src/anim/contact.ts`). In the baked clip's `userData` and the file's extras.
+- **Gestures over a gait**: `f.gesture(name)` lays a clip's arms and head over whatever plays, fading in and out, a one-shot letting go by itself; `CLIP_INFO[name].gesture` marks 34 clips for it with the part each gives (the right arm, both, the head alone). `Gestures` does the same on any mixer for a loaded file, `upperBody` / `lowerBody` split a clip for engines that mask by clip (`src/anim/layer.ts`).
+- **A face that moves**: two morph targets laid over the head on first use of `f.expression` (or `exportGLB(f, { face: true })`), `mouthOpen` and `blink`; beards, chin straps and cloth masks ride the jaw; `Expression` talks, blinks and takes values by hand, on a Flexoid or on a loaded file (`src/expression.ts`). Built without them, a character is byte for byte what it was.
+- **Look**: inked textures per material at four wear levels, painted shading and contact shadows in vertex colours, `InkRenderer` outlines. Over a whole game scene the outlines leave out what is see-through (blob shadows, decals, beams, glass) and what is no mesh (sprites, particles, lines) by themselves, follow the cut of an `alphaTest` card, and take `userData.noInk` on a level's root for everything in it (`inkRole`, `inkRoles`). For a game that lights with a hard sun and a filmic tone mapping, `PaintHold` pulls the light on a figure's materials towards the level the paint was made for, cuts the highlight of what is matte and makes up for ACES, at run time and only on what it is given (`src/paint.ts`).
+- **Export**: GLB/glTF with skeleton, grip points, skins, materials, textures and chosen clips, each clip with its `CLIP_INFO` entry as extras, and the face shapes on request; works in Node. Options for smaller files: meshes merged by material, quantized geometry, a smaller face, no face normal map, unused finger bones left out.
+- **Game build**: `new Flexoid(config, { game })` gives one skinned mesh (two with glass) with one atlas texture, hidden surfaces removed, at four levels of detail (`lod`). Level 0 is the full build baked whole (44,000–80,000 triangles, a 2048 px atlas with roughness, metalness and glow beside it) and differs from the full build in 0.05% of the picture at worst; levels 1 to 3 are 8,000, 5,000 and 2,500 triangles, and all 59 presets land on those budgets. `InkRenderer` draws its lines between the pieces of the one mesh.
 - **Shared clips**: `exportClips` writes skeleton and clips without a mesh; `fitClip` carries a clip to a body of other proportions and plants the feet again.
 - **Live changes**: a change to a full build draws again only the pieces it touches (a hat 20–50 ms, a coat 0.3 s, where a whole build is 0.3 s) and leaves the skeleton and the running clip alone. A game build can be made in a worker (`{ game, worker }`, `flexoid/worker`): the page is held for a few milliseconds instead of 0.5–1 s, and the build shown stays until the new one is in.
 - **Workshop**: the customizer in `demo/`, showing the full build or any level of the game build.
-- **Tests**: 87, all passing at the last full run.
+- **Tests**: 155, all passing at the last full run.
 
 ## Known weak spots
 
@@ -25,6 +32,11 @@ None of these break a build; they are things a close look will find.
 ### Body and shared code
 
 - A small lump of skin at the nape shows in back views of some bodies.
+- The features sit at the same heights on every head (hats, glasses, masks, beards and the face shapes rely on it), so no face has a longer nose, a higher mouth or a lower brow than another, and a child's eyes are not lower in its head. Faces differ in outline, in the size and shape of each feature and in how they are drawn. The softness of a face comes from the `jaw` slider and from full cheeks, so a narrow-jawed man gets the fuller lips and lighter brow too.
+- A child's light eyes read pale at a distance: the opening is large and the iris, though drawn larger for it, is a light colour on white.
+- The brow casts a real shadow over the eyes when the character receives shadows. The hollow between the eyes was flattened so that it does not join into a band across the nose, on a snub nose most of all; under a low shadow-map resolution it can still blotch.
+- How closely cloth follows the bust goes by four tags on the top (`bustSpan`), not by the garment: a stiff leather jacket and a soft cardigan are both `outer`. What is worn under or over the top (a vest, a harness, a cape's clasp) takes the top's span. Clips do not know the body's girth, so a guard arm can touch a full bust, as it can a large belly.
+- Where a sleeve meets the body in front of the armpit, the painted contact shadow leaves a dark smudge on some tops (tee, shirt, hoodie), on every body.
 - `skirt()` lets wide trousers poke through in `Idle` unless the garment passes `clear`, and its thigh clamp fades out near the hip.
 - `topLayer()` does not know about the extra thickness of layered tops; gear over a jacket-over-shirt can touch it.
 - Trouser `buckle()` pokes through tops on large bellies.
@@ -32,6 +44,78 @@ None of these break a build; they are things a close look will find.
 - Hip items are rigid on the hips: a hanging hand can pass through a holster, and nothing swings.
 - Painted contact shadows are baked for the rest pose.
 - What is kept between changes is decided per slot and by the part asked about, not by the answer: a belt that asked whether the top has thick sleeves is drawn again for any other top. And the contact shadows are laid again over the whole figure at every change, about 20 ms of a small one.
+
+### Standing about
+
+- The quiet stands hang the arms by angle, close to the body, and bring clasped hands to one spot in front of the hips, the same for every body. They were looked at on slight, heavy, child and chibi bodies and over coats, robes, skirts and plate; on the all-max body the forearms of `HandsClasped` cross over the belly and press into it, and the braced hand of `Repair` and the finger of `Argue` come up before the face.
+- All three are loops of 6 to 8 s with nothing in them but breath, a sway and a look about: no shift of weight, no scratch, no glance at the ground. A crowd wants them mixed and started at different times (the README shows how), or it breathes in step.
+- There is no mirrored clip: everyone in `StandEasy` leans the same way.
+
+### Things in hands
+
+- The clips were drawn before anything was held in them. A grip track turns the tool, but the second hand of a two-handed swing (`Chop`, `Mine`, `Smash`, `Dig`) is only near the haft, not round it, and the hands do not slide along it.
+- A long gun lies in both hands, which in `AimRifle` and `FireRifle` points it about 30° to the right of where the character faces; aim the character, not the gun, or turn the grip yourself.
+- `Attack`, `Slash` and `Stab` turn a blade further than a wrist would: close up, the hilt sits askew in the fist.
+- The grip is one point for a fist round a handle about 3 cm thick. Thicker things sink into the fingers, a thing on an open palm (`Give`) lies on its side, and the fingers have one closed pose, not one per prop.
+- `Repair` takes a wrench round a bolt in front of the chest. The far end of a 16 cm wrench stays within about 2 cm of one spot, by a correction fitted to how the hand tips, not by solving for it; a longer tool wanders more. Where the machine is is not data: its face is where the left hand lies (`f.grips.L`), about 0.45 m ahead of the chest, and that hand moves about 2 cm over the loop.
+- `Hammer`, `Shoot`, `Phone`, `Eat`'s spoon and every clip not drawn for a tool leave the grip as the hand holds a thing by itself: a sword carried through `Walk` points ahead and a little down.
+
+### Moments
+
+- The marks are written by hand beside the clips (`MARKS` in `src/anim/clips.ts`), read off the motion. The tests hold footfalls, strikes, leaps and landings to what the baked clip does; a `reach` or a `release` is only held to the `hands` entry and, for a few, to where the hand is.
+- A mark names the hand, not the weapon's edge or the tool's head: where the blow falls is a prop's length further out, and the game knows the prop.
+- `struck` is on `Chest` in `Hit`, `Knockdown` and `Die` whatever the blow was; the clips are one reaction each, not one per place hit. All three begin with the blow, so their mark is at 0: a body thrown by `Knockdown` is clear of the ground by 0.2 s, which is what an eye puts the hit at.
+- What comes down in `Crawl` (elbows and knees), the hands in `Roll` and `GetUp`, the keys of `Type`, the turns of the wrench in `Repair`, the spoon of `Eat` and the cup of `Drink` are not marked.
+- `onMark` hears the clip last played only: a clip that is fading out says nothing more. A clip played backwards, or a loop that goes round more than once in one update, is not followed.
+
+### Seats
+
+- The contacts are the bare body's, at the start of the loop. Clothes are not measured: a skirt or a tasset is as much higher on the seat as it is thick, and a cape hangs through a solid backrest.
+- `SitGround` sits the bare body 3 to 5 cm into the floor, as if the flesh gave, and its palms are from 3 cm under the floor (default body; 9 cm with every slider at its largest) to 7 cm over it (every slider at its smallest); `seat` and `hands` are the floor itself. A floor of glass, or one seen from below, shows it.
+- `Drive` holds its fists close together, so the wheel through them is small: 19 cm across on the default body. On a body with every slider at its largest the arms fold up before the face and the wheel fitted to them means nothing (a rim 12 cm across, the hands up to 5 cm off it); the tests leave that body out.
+- The right foot's `heel` is the sole under the ankle, which in a foot stood on the back of its heel is 1 to 4 cm off the floor.
+- `girth` is the room between the legs a fifth of the way up the thigh and down the calf from the knee. Nearer the hips the thighs close in: a mount's back must narrow towards the saddle, as backs do.
+- Only the four clips have a seat. `Type`, `Read`, `Eat` and `Phone` stand; `Sleep`, `Meditate`, `Kneel` and `Crouch` are on the floor without data, and so are the wall behind `Lean` and the console before `Type`.
+
+### Gestures
+
+- A gesture is the clip's own arm rotations hung on the gait's chest: nothing is solved again. What reached for the head still arrives; what reached for the hips, the thigh or the ground does not, and a trunk that leans (a run, a sneak) carries the gesture with it.
+- The pistol clips keep their aim over a gait (the right forearm within a degree of where it points standing). The rifle clips, `Punch` and `Cast` are not marked: drawn out of a turned stance, over a body that faces ahead they point 30° to 40° to the side (measured at the right forearm). They can still be laid over with `part`; aim offsets are not built.
+- `Throw` over a gait has no wind-up of the trunk behind it, `Cheer` no jump and `Argue` no lean behind its finger, and the fist `Argue` sets on the hip is only near it: the arms alone.
+- One gesture at a time. A second takes the place of the first, and while they change over the gait's own arms show through by up to a third for a moment.
+- `Gestures` works by weight (the gesture's action weighs ten thousand times what is under it), which leans on how three.js's mixer averages; an engine with bone masks should use `upperBody` and `lowerBody` instead.
+- Fingers come with the arm: a gait's own finger curl gives way to the gesture's. A thing held through a gesture stays in the fist only if the game holds it there (`hold`).
+
+### The moving face
+
+- One mouth shape: the jaw swings and the lips part on a dark mouth. No visemes, no teeth or tongue, no smile or brow shapes, and the eyes do not turn.
+- The shapes move positions only. Normals stay those of the resting face, so under a strong side light an open mouth and a shut lid are shaded as if they had not moved.
+- A shut lid is the skin under the brow stretched down: its paint (the crease, the socket shadow) stretches with it, and on the largest eyes the lid stands a few millimetres proud of the ball, so that it clears it half-way.
+- Nothing tells a soft thing from a hard one: whatever a hat or mask puts within 12 mm of the jaw's skin rides the jaw fully, fading to nothing at 30 mm. A chin strap and a cloth mask should; a great helm's cheek edge and the bottom of the bubble helmet also give by a few millimetres there, rather than let the chin through.
+- Behind anything opaque in front of the lips the whole shape is scaled to 40% (`QUIET`), so a rigid mask on the face is warped by under 4 mm instead of 9. The test is five lines of sight from the lips; four must be blocked.
+- Only the `beard`, `hat` and `mask` slots ride. A high collar, a scarf or a hood on a top is passed by the chin as it is by a nod of the head.
+- A game that merges meshes or bakes an atlas must carry the two targets over to the merged head (and `mouthOpen` to whatever rode the jaw).
+
+### Ink in a game scene
+
+- See-through is all or nothing, told by the material (`transparent`, or `depthWrite` off): a window in a solid wall mesh is solid, and a see-through mesh that asks for lines (`noInk = false`) hides the lines behind it like a solid one.
+- A figure's own lines are drawn over a beam or a pane that passes in front of it, at full strength.
+- A cut-out follows the alpha of `map` only, through the texture's own transform: not `alphaMap`, not a second set of UVs, and a mesh of several materials takes its cut from the first.
+- At most 126 surfaces are told apart in a frame. Past that two meshes can share a number, and lose the line where they touch (a step in depth or a crease between them is still drawn).
+- The pass switches the materials of what it leaves out to invisible while it draws and back again; a material read by something else in that moment (a render from `onBeforeRender`: a mirror, water) sees it switched off.
+- Instanced meshes were looked at; batched meshes and custom shaders that move vertices were not: the pass draws a mesh by its own geometry, bones, morphs and instance matrices.
+- The line is as wide in pixels at any distance, so a far crowd is heavier in ink than a near one.
+
+### In a game's own light
+
+- The paint is made for the Workshop's light, which on a matte ball measures about 2 on the side facing the lamp and 0.7 on the far side (1 being the light in which white shows as white), through Neutral tone mapping. Nothing in a config or a file says so: a game finds out by looking, and `PaintHold` is the answer for three.js only.
+- `PaintHold` does not know the scene's light. Its `level` stays where it was put, so with `shade` above 0 the people stay lit when the light goes down, until the game brings the level down too.
+- The light on a surface is one number, the brightness of its diffuse light against its own colour. Stronger and weaker light are squeezed by two different powers that meet at the level with a bend; no band was seen there, but it is not smooth.
+- Which highlights go is told from the material's numbers alone: metalness from 0 to 0.4 and roughness from 0.35 down to 0.15 bring it back. `plastic` and `glow` lose theirs with cloth and skin.
+- `tone` undoes three's ACES Filmic and nothing else, with the constants of three r187 written into `src/paint.ts` (a test reads three's own shader and fails if they part). It takes the exposure from the renderer as each material is drawn.
+- What it writes out for ACES is not a colour to look at: near-white paint is about four times white, and a pure colour takes a little less than nothing of the other two. A float target keeps both (`InkRenderer`'s is one); an 8-bit target between the scene and the tone mapping cuts them off, bloom ahead of the tone mapping catches the bright ones, and fog or a see-through material mixes with the written value, not with the colour seen.
+- Looked at with `InkRenderer` and with plain `renderer.render`, live and from a file. Not looked at in a post-processing chain, which should behave as `InkRenderer` does (float target, tone mapping at the end), nor on `WebGPURenderer`, which does not run `onBeforeCompile` at all: there it does nothing.
+- A held material compiles to a program of its own, and its hooks (`onBeforeCompile`, `customProgramCacheKey`, `onBeforeRender`) are wrapped; a game that replaces them afterwards, instead of wrapping in turn, undoes the hold without telling it.
 
 ### Wear
 
@@ -42,11 +126,14 @@ None of these break a build; they are things a close look will find.
 
 ### Parts
 
-- **Head**: beards poke through masks and the veil; long hair hangs below the bubble helmet; hard-hat cracks are faint; fur-cloak collar tufts look sparse.
+- **Head**: the lower lip shows as a sliver through the bandit mask and the balaclava; beards poke through cloth masks and the veil, and a goatee's tip through the veil (the combinations that show are in `CLASHES`, so `validateConfig` takes the beard off; `new Flexoid` and `randomConfig(seed, { theme })` still allow them); long hair hangs below the bubble helmet; hard-hat cracks are faint; fur-cloak collar tufts look sparse.
 - **Sci-fi**: the exo rig's rails are thin; hoses and the tech collar clip high collars; the wrist computer and shield generator overlap the cyber jacket's forearm display; EVA and exo tops are heavy (12–20k triangles).
 - **Historic**: the amulet cord sinks on very muscular chests; vambrace inner straps show over thick sleeves; mantle caps read as separate pads; the axe head is plain from behind; the kilt drops its pouch under skirted tops; stockings stop at the ankle on bare feet; the sash over the peasant shirt shows its cord end.
 - **Present day**: the watch hides under thick cuffs; the lab coat's inner front panel is flat grey from the side; the Survivor preset is about 120k triangles.
 - **Coverage**: no present-day or sci-fi capes; no historic gloves beyond the core set; four mends in the `wear` slot serve every world.
+- **Worlds**: a theme only holds what was filed under it, and twelve of the older presets borrow a part or two from another world than the one they are filed under (the everyday presets do not). Some walks of life are thin in some worlds: sci-fi gentry have one top of their own (the shirt), wasteland townsfolk no boots or gloves, historic labourers no gloves but the core ones; `npx tsx scripts/dev/walks.ts all` shows the gaps, and `randomPerson` borrows clothes from other walks where it must.
+- **Everyday**: an apron's panel shows between the legs from behind in a long stride; the flat cap reads as a round cap from the front; the jumpsuit and coverall are a top and a bottom that only look like one garment when both are worn (`randomPerson` and the presets pair them, a hand-written config can split them); a child wears the same garments scaled down, so pockets and buckles are child-sized too.
+- **Random**: a seed's character changes when parts are added to the catalogue or filed under another world, for both generators; a game that must keep a person should store the config, not the seed.
 - Not every part has been checked on every body in every clip. The tests prove meshes are valid, not that they look right.
 
 ### Game build
@@ -59,6 +146,7 @@ None of these break a build; they are things a close look will find.
 - Thinning removes whole rows and columns of a part's own grid, so a part drawn with few rows cannot get coarser and a figure of many small parts spends its budget on them. Free-standing shapes (`ball`, `box`, `addGeometry`) are kept as they are.
 - A layer can show through the one above it where both have become coarse: a thin sliver of the shirt beside an overall's bib, a notch in the stripe of the Footman's tabard, both at 5,000 triangles, and at 8,000 a patch of the trouser leg in the Salvager's left knee pad. Layers are given room only as far as 3 cm down and 2.4 cm up, and two pieces that each lie over the other somewhere (a strap half sunk into a stripe, a boot's shaft and the wraps wound over it) are not put in order at all. Seen on a lab coat over overalls: a speck of the bib at a lapel at 5,000 triangles, and at 2,500 a few patches of it at the lapels, beside the breast pocket and at the waist where the coat's edge crosses the bib. Seen on a beanie: hair through the cuff at the back at 5,000, and through its side as well at 2,500, where the cuff also flares.
 - Two things of the full build that a game build inherits: the back pockets of overalls come through the back of a lab coat worn over them, and a coat's shoulder seam is a weak spot where the sleeve is set in (specks of the layer under it at 5,000 triangles and below).
+- The moving face does not reach a game build: the bake does not carry the two shapes, so `expression` moves nothing there and `exportGLB(game, { face: true })` writes none. Everything else of the library was tried on levels 0 to 3: things in hands and the grip points, moments, seat contacts, gestures, `PaintHold`, and the clip extras in a file with and without `quantize`.
 - At level 3 the figure is a silhouette with colours: panes, straps and fingers merge, and what lies under a slashed sleeve can show as a patch. A long thin thing carried on the back loses most of its length (the haft of the Reaver's axe).
 - Holes in torn cloth can close below about 6,000 triangles, and contact shadows flatten: a vertex that stays takes the typical shade of the rows that went.
 - Every change to a game build (part, colour, body) bakes the whole character again: about 0.5 s, 0.7–1 s at level 0. A worker takes that off the page's thread but does not shorten it; the pieces are not kept between bakes as the full build's are, and neither is the bake of what did not change.
@@ -69,17 +157,18 @@ None of these break a build; they are things a close look will find.
 
 Ideas that came up and were left, roughly by how much they would add:
 
-- **Props**: weapons, tools, cups, phones as attachable objects with grip points, and clips that use them.
-- **Facial animation**: blend shapes or jaw and eye bones; blinking; expressions as clips.
+- **Props**: the weapons, tools, cups and phones themselves, as parts of the library in its style (the grip points and the clips are there; `demo/props.ts` has plain test shapes). A spear, a staff, a broom and a tray have no clips of their own; a shield arm has no grip point.
+- **More of the face**: visemes for lip-sync, teeth, shapes for a smile, a frown and the brows, eyes that look at something (the eyeballs are part of the head's rigid meshes, so a gaze needs two bones or a shape per direction); expressions keyed into the clips (`Laugh`, `Cry`, `Shout` play with a still face unless the game drives it).
 - **Tearing beyond three slots**: gloves, boots, hats and soft gear.
 - **Swinging accessories**: secondary bones for hip items, scarves, long hair and earrings, solved like the cape.
 - **Keeping pieces between bakes**: a game build made from the kept pieces of the full build's cache, so that a hat swap bakes only what the hat touches; and a worker for the full build's first build.
 - **Switching levels of detail**: the four levels are four builds, each a character of its own; nothing holds several on one skeleton and switches by distance, and there is no impostor for the far end.
 - **Arms in `fitClip`**: legs are solved again for the new body, arms keep their rotations, so a hand sent to a spot on the body lands a few centimetres off when shoulders or arm length differ.
 - **Leaner clip files**: a clip in a `.glb` is two thirds bookkeeping (an accessor pair for every track); tracks that share their key times could share one accessor.
-- **More bodies**: age, non-human proportions beyond the sliders (digitigrade legs, tails, extra arms).
+- **More bodies**: non-human proportions beyond the sliders (digitigrade legs, tails, extra arms); ages between the three (a toddler, a teenager) are sliders only.
+- **Wardrobe for every walk of life**: sci-fi and wasteland clothes for gentry and the learned; children's clothes as designs of their own.
 - **Layered tops**: a shirt and a jacket as two slots instead of one garment that draws both.
-- **Additive and partial animation**: upper-body gestures over locomotion; aim offsets.
+- **Aim offsets and additive animation**: aiming up, down and to the side over a gait; a trunk that leans into a gesture laid over it.
 - **Root motion in the export**, as an option, for engines that want it.
 - **A published package**: the library builds (`npm run build`) but has not been published, and no licence has been chosen.
 
@@ -88,5 +177,14 @@ Ideas that came up and were left, roughly by how much they would add:
 - Part ids are stable: saved configs and presets name them.
 - Parts talk through tags, layer through gap helpers, and never check each other's ids.
 - A config always builds the same character: no `Math.random` in a build.
+- `age`, `build`, `frame` and `features` only move defaults. They never change what a config that names its sliders, face and colours builds, and a config without them builds the hero.
+- Every part carries a sentence and its walks of life (in its definition or in `src/parts/about.ts`); what cannot be worn together is a rule between tags in `src/parts/clash.ts`, found by looking at a sheet.
 - Every design is an original generic archetype in the comic style; nothing recreates an existing character, costume, logo or brand.
+- A clip's moments are data beside it (`MARKS`), not code in it, and the tests measure them against the baked motion: a new clip that steps, strikes or lets go lists them.
+- What a clip sits on is data beside it too (`SEATS`), and where a body touches it is measured from the solved frames and the body's own tubes when the clip is baked, never written down as numbers.
+- Which clips are gestures over a gait is data too (`GESTURES`), and each was looked at over `Walk` and `Run` before it went in.
+- A clip moves no bone for a held thing: what a tool needs is a grip track (`p.grip`), so every clip stays what it was with empty hands.
+- What a game may want at run time but a still character does not need (the face shapes) is laid on when asked for, never by default: a config builds the same meshes it always did.
+- `PaintHold` is the only thing that changes a shader of three's, and it does so only for materials it is handed. What it goes by in that shader (two includes and four names) is listed in the test `holds the paint in three's own standard shader`: on a new three, that test says what moved.
+- In the ink pass a skinned mesh is a figure's and is always inked, whatever its material: a rule about scenery must not change how a character baked into a file long ago is drawn.
 - The README's parts table and counts follow the code.

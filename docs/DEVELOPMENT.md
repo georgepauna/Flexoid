@@ -35,7 +35,7 @@ npm run dev -- --port 5173 --strictPort
 node scripts/shot.cjs spec.json out.png
 ```
 
-Use `PORT=5181 node scripts/shot.cjs …` for a server on another port. Console errors and warnings of the page are printed; `TIMEOUT` means the page never finished (usually an exception while building a character: read the errors above it). Two lines are normal with the software renderer and can be ignored: a `PCFSoftShadowMap has been removed` warning and a `GPU stall due to ReadPixels` driver message.
+Use `PORT=5181 node scripts/shot.cjs …` for a server on another port. Console errors and warnings of the page are printed; `TIMEOUT` means the page never finished (usually an exception while building a character: read the errors above it); a `page.goto: Timeout` before anything else means the sheet took more than 30 s to build: split it. Two lines are normal with the software renderer and can be ignored: a `PCFSoftShadowMap has been removed` warning and a `GPU stall due to ReadPixels` driver message.
 
 The spec:
 
@@ -66,7 +66,26 @@ The spec:
 | `detail` | overrides the config's detail | – |
 | `game` | `true` or a `GameOptions` object: the game build instead of the full one | – |
 | `worker` | with `game`: have it built in a real worker (`src/worker.ts`), as a page that must not stall would | – |
-| `glb` | `true` or an `ExportOptions` object: the character exported and read back with three's `GLTFLoader`, as a game gets it | – |
+| `glb` | `true` or an `ExportOptions` object: the character the way a game gets it, exported to GLB, loaded back with `GLTFLoader` and played with a plain mixer | – |
+| `hold` | test props in the hands, by name from `demo/props.ts`: `{ "R": "hammer", "L": "bow" }`; `"fingers": false` leaves the hands to the clip | – |
+| `over`, `overTime` | a gesture laid over `anim` (its arms and head, as `CLIP_INFO` says), and the seconds into it; with `glb`, through `Gestures` on the loaded file's own mixer | – |
+| `clutter` | `true` puts what a game puts round its people into the cell (`clutter` in `demo/props.ts`: a blob shadow, a decal, a beam, glass, a leaf card, a label, sparks, a wire, a crate, a wall, instanced posts) to see what the ink pass makes of it; `"marked"` is the same with the wall under `noInk` | – |
+| `seat` | `true` with a clip that sits: draws a plain chair, wheel, mount and foot pads from the clip's contacts (`furniture` in `demo/props.ts`), from the file's own extras when `glb` is set | – |
+| `head` | aims at the face wherever the pose has put the head, from this many head heights away (2.6 fills the cell with the head), in place of `y` and `dist`: for children, elders and clips that move the head | – |
+| `face` | the face shapes, each 0 to 1: `{ "mouth": 1, "eyes": 0.5 }` (with `glb`, written into the file and driven by `Expression` on the loaded scene) | – |
+| `paint` | `true` or `PaintHold`'s options: the figure's materials are held against the light; `false` where the sheet's own `paint` is not wanted | the sheet's |
+
+Beside `cols`, `w`, `h`, `bg` and `cells` a spec may set a game's light in place of the Workshop's, for every cell:
+
+| Spec field | Meaning | Default |
+|---|---|---|
+| `tone`, `exposure` | `"aces"` for ACES Filmic tone mapping, and the exposure | Neutral, 1 |
+| `key`, `keyPos` | the lamp's intensity and where it stands (it casts the shadows) | 1.15, `[3.5, 4.2, 2.5]` |
+| `env` | the strength of the room all round | 1.05 |
+| `ink` | `InkRenderer`'s options, or `false` for a plain `renderer.render` | on |
+| `paint` | as the cell field, for every cell that does not say | – |
+
+A hard sun at noon is about `"tone": "aces", "key": 7, "env": 0.8, "keyPos": [3, 6, 2.5]`, a low one with little sky `"key": 4, "env": 0.35`, dusk `"key": 0.5, "env": 0.12, "keyPos": [5, 1.5, 2.5]`. A sheet with a row of figures as they are and a row with `"paint": true` shows what `PaintHold` does there; a file loaded with `glb` casts no shadow, as in a game that has not set `castShadow`.
 
 Keep cells at least 400 × 640 so details survive, and do close-ups of small things (a watch, a buckle, a face).
 
@@ -78,11 +97,28 @@ python3 scripts/dev/sheet-spec.py /tmp/tops.json top jacket,coat,hoodie --conds 
 
 `--base '{"hair":"short","bottom":"jeans"}'` sets what else is worn, `--bodyj '{"bust":0.6}'` the body, `--dist`, `--y`, `--anim`, `--cols`, `--w`, `--h` the rest. Run it without arguments for the full help.
 
+`scripts/dev/catalogue.ts` prints the catalogue as a tool would get it (`npx tsx scripts/dev/catalogue.ts scifi text`, or `json`, or `schema`).
+
 `scripts/dev/random-sheet.ts` writes a sheet of random characters, one row per theme, which is the quickest way to see how the catalogue mixes:
 
 ```bash
 npx tsx scripts/dev/random-sheet.ts /tmp/random.json 11,23,37,58
 ```
+
+`scripts/dev/people-spec.ts` does the same for ordinary people: the everyday presets front and back, or a row of random people per walk of life (keep a sheet to about 32 cells, and to about 20 when every cell is a close-up of a different face, since each face is painted before the page has loaded; a larger one times out loading). `scripts/dev/walks.ts` lists what each walk of life can wear in each world, slot by slot: an empty line there is a gap in the wardrobe.
+
+```bash
+npx tsx scripts/dev/people-spec.ts /tmp/everyday.json presets scifi
+npx tsx scripts/dev/people-spec.ts /tmp/crowd.json historic labourer,townsfolk,learned,gentry 8
+AGE=child npx tsx scripts/dev/people-spec.ts /tmp/kids.json modern townsfolk 8
+npx tsx scripts/dev/walks.ts wasteland townsfolk
+```
+
+`scripts/dev/marks.ts` prints what the feet and hands of every clip do, or of the clips named with a table over time, for writing and checking the `marks` in `CLIP_INFO` (see `docs/ANIMATION.md`).
+
+`scripts/dev/seats.ts` prints the seat contacts of `Sit`, `SitGround`, `Drive` and `Ride` for a preset or a config (`npx tsx scripts/dev/seats.ts Farmer`).
+
+`scripts/dev/digest.ts` prints a hash of the geometry of every preset, of a set of random characters and of the bone tracks of every clip. Run it before and after a change to shared code (`npx tsx scripts/dev/digest.ts > before.txt`): presets and clips that should not have changed must hash the same. Random characters change whenever a part is added or filed under another world.
 
 ### The Workshop itself
 
@@ -107,10 +143,19 @@ node scripts/dev/workshop-shot.cjs /tmp/workshop.png 1380 900 dark
 | Group | Checks |
 |---|---|
 | `look` | painted shading is baked into vertex colours; face painting coarse then fine; gear sits outside what is under it; mending patches; clothes share the shoulder weights with the arm |
+| `ink in a game scene` | what the ink pass makes of an object by its material and kind, and of what `userData` says; every mesh of a figure is inked, its glass too, and in a file the lens is still on a skinned node; `noInk` on a group covers what is in it and hidden things are not listed |
+| `paint under a game's light` | a character's materials are untouched until they are handed to a `PaintHold`, held once, let go when it is rebuilt and given back as they were; the lines go into three's standard shader where the test expects and a shader it does not know is left alone; the uniforms follow the fields and the renderer's tone mapping; the light is pulled towards the level from both sides; three's ACES, with the numbers read out of three's own shader, gives back what `unAces` was asked for; an exported file is the same with and without |
 | `catalogue` | every slot has parts; **`every <slot> builds a valid mesh on every body`** (all parts of the slot on four bodies – default, every slider at its minimum, every slider at its maximum, and a big-headed short one: finite positions and normals, no degenerate triangles, valid weights); low and high detail |
 | `condition` | pristine → torn fades colour, opens cloth and shows skin; per-piece condition; armour and skirts keep what they must; **`every <slot> builds worn out`** |
 | `configuration` | presets round-trip through JSON (one test per world); every preset is filed under one world; themed random characters only use their theme; presets only name parts that exist; random characters are repeatable |
+| `people` | no age, build or frame is the hero it always was; the four words move the slider defaults and explicit values win; a kind of face moves the face sliders alone, stays in range on anybody and changes the head's outline, a child's face is round, the new face sliders leave the head as it was at their defaults and each moves it, and both ends of every face slider at once still build; random people and the presets have faces of their own, and a seed keeps its clothes whatever face it is given; a bust is two forms on the torso's own surface, apart on bare skin and spanned by cloth by as much as the top's tags say, with the pull lines drawn on cloth that lies close, and a flat chest has none; a `light` face carries hardly more ink than one with no lines, and lashes are plain unless asked for, full on the feminine frame, on a random character with a bust and on every preset with one; every age × build × frame builds dressed; an elder is grey, lined and bent in every clip but the T-pose; the everyday presets are dressed from their own world; `randomConfig` with a walk of life is repeatable, theme-pure, suited to the walk, clash-free and unarmed where it should be, and a crowd of them covers every skin tone, age and everyday build |
+| `catalogue as data` | every part has its sentence and valid walks of life; `describeCatalogue` is plain JSON limited to its theme; `configSchema` has nothing a strict response format refuses; an answer that fits the schema builds once validated; `validateConfig` repairs, reports and is idempotent; clashes; presets pass untouched |
 | `animation` | every clip bakes with finite, loopable keys on every body; clips are filed in groups; `speed`/`heading`/`turn`/`ends` are sane; key thinning stays within tolerance; hands reach their targets; feet stay on the floor |
+| `things in hands` | a grip point in each fist, mirrored, facing the documented way on every body; `hold` closes the fingers whatever plays and `release` gives them back; `CLIP_INFO.hands` is sane; the clips drawn for a tool turn the grip (and nothing but the grip) so that a pick, a blade, a pistol, a long gun and a cup point where they should; the file carries the grip nodes, the closed hand and the tool tracks |
+| `the moments of a clip` | marks are in order, inside the clip, on real bones, and in the baked clip's `userData`; every footfall the played clip shows has a `step` (or a `land`) within a tenth of a second and every `step` has a foot coming down; a `strike` falls within a tenth of a second after the limb is fastest; feet are off the ground between `leap` and `land` and the hips are down at a fall's; `reach` and `release` agree with `hands`; `marksPassed` windows and loops; `onMark` hears a walk's footfalls and a punch's one blow; the file carries the marks |
+| `somewhere to sit` | which clips have a `seat`, and `contacts` for nothing else; the chair's top and back agree with the posed skin to 12 mm and the calves clear its front edge, on six bodies; sole points lie on the soles and hand points on the grips; both grips stay on the wheel's rim round the whole loop; the saddle is under the trunk, between the knees, and bounces as the skin does; clothes change nothing, a child's numbers are smaller, every number is finite; the file's extras carry them |
+| `gestures over a gait` | which clips are marked and with which part; a clip splits into the arms and head and the rest without losing or copying a track; under a gesture every bone of the gait's is the gait's and every bone of the gesture's the gesture's, to 0.05°; it fades in and out without a jump while the legs match a twin that only walks; a one-shot is gone as it ends; it stays through a change of gait and of body; its marks on the arms are heard; the same on a plain mixer, and the file's extras say which clips are gestures |
+| `a face that moves` | no shapes until `expression` is used, then two on the head, kept through a rebuild; the mouth opens 7–11 mm and nothing above it or behind the ears moves; the lids cover the eyeball and clear it on the way, for every eye shape at every size; a beard, a chin strap and a cloth mask ride the jaw, a hat that stands clear carries nothing, a covered mouth opens 40%; `Expression` blinks, talks, stops and takes values by hand; the file has the targets only when asked, at rest, and no clip drives them |
 | `game build` | one mesh and one texture on budget, glass apart, a smaller budget, atlas and skeleton, the same result every time on every body and at every wear level, changes in place; the four levels and their options; level 0 keeps the full build's mesh, tiles and shine, on every body and at every wear level; a surface drawn twice does not hide itself |
 | `live changes` | a character changed step by step (parts, condition, colours, face, body, whole configurations) is byte for byte the one a fresh build of the same configuration gives; only the pieces a change touches are drawn again, and the shadows on the ones that stayed are laid again; clothes leave the skeleton and the running clip alone, a body slider re-bakes the clip where it was; a game build lets go of its textures when it changes |
 | `worker` | a game build made through `localWorker` is the same character as one built directly, at levels 0 and 1; the bake hands its arrays over and keeps none; the old build and its skeleton stay until the new one is in, changes made together are one build, and changes during a build are one more; a failed build rejects `ready`, the next one works, and an answer for a disposed character is dropped |
@@ -126,7 +171,7 @@ npx vitest run -t "every top"
 npx vitest run -t "builds worn out"
 ```
 
-The whole suite takes **9–10 minutes** on a small machine. Run it in the background and read the log, rather than waiting on it in a terminal with a short timeout:
+The whole suite takes **about 12 minutes** on a small machine. Run it in the background and read the log, rather than waiting on it in a terminal with a short timeout:
 
 ```bash
 npx vitest run > /tmp/vitest.log 2>&1 &
@@ -162,7 +207,7 @@ writes `exports/Knight.glb`. Also `my-hero.json hero.glb` (a config saved from t
 
 In code it is `exportGLB(flexoid, options)` from `src/export.ts`; in Node, import `flexoid/node` (`src/node.ts`) first.
 
-For games: `--game` or `--lod 0`…`3` exports the game build at that level (`--triangles N`, `--tolerance M`, `--atlas N`, `--few-bones`, `--all-bones` set one thing by hand); `--no-ink-ids` leaves the surface numbers out; `--merge`, `--quantize`, `--face N` and `--no-face-normal` make any file smaller; `--clips-only` writes the skeleton and clips without a mesh. The README's "For games" section says what each does.
+For games: `--game` or `--lod 0`…`3` exports the game build at that level (`--triangles N`, `--tolerance M`, `--atlas N`, `--few-bones`, `--all-bones` set one thing by hand); `--no-ink-ids` leaves the surface numbers out; `--merge`, `--quantize`, `--face-size N` and `--no-face-normal` make any file smaller; `--clips-only` writes the skeleton and clips without a mesh. The README's "For games" section says what each does.
 
 ```bash
 npx tsx scripts/dev/game-report.ts

@@ -73,6 +73,9 @@ body {
   text-transform: uppercase;
 }
 .brand p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+/* the clip's moments as they go by: a footfall, the blow landing */
+.brand .moment { margin-top: 10px; color: inherit; font: 700 12px/1 var(--display); text-transform: uppercase; letter-spacing: 0.08em; opacity: 0; transition: opacity 0.6s; }
+.brand .moment.on { opacity: 1; transition: none; }
 .readout {
   position: absolute; right: 16px; top: 16px; margin: 0;
   display: grid; grid-template-columns: auto auto; gap: 2px 12px;
@@ -147,6 +150,7 @@ section.card:last-child { border-bottom: 0; }
 .chip:hover { border-color: var(--ink); }
 .chip[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .motion .chip { backdrop-filter: blur(6px); }
+.motion .chip.dim { opacity: 0.45; }
 
 .colors { display: grid; gap: 6px; margin-top: 10px; }
 .color-row { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 8px; }
@@ -203,6 +207,7 @@ dialog .error { color: #c62828; min-height: 1.2em; margin: 6px 0 0; }
   #panel { border-left: 0; border-top: 1px solid var(--line); }
   .brand h1 { font-size: 30px; }
   .brand p { display: none; }
+  .brand .moment { display: block; margin-top: 6px; }
   .readout { grid-template-columns: auto auto; }
   .motion { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'tabs view' 'clips clips'; gap: 6px 8px; padding: 8px 16px 10px; }
   .motion-tabs, .motion-clips { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }

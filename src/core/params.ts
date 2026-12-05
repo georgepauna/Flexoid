@@ -25,6 +25,18 @@ export interface BodyParams {
   earSize: number;
   /** 0 = round ears, 1 = long pointed ears. */
   earPoint: number;
+  /** 0..1: posture, from standing straight to the bent back of great age. Changes every clip, not the mesh. */
+  stoop: number;
+  faceWidth: number;
+  cheeks: number;
+  chin: number;
+  noseWidth: number;
+  /** -1..1: the nose in profile, from scooped and turned up, through straight (0), to high and hooked. */
+  noseBridge: number;
+  lips: number;
+  mouthWidth: number;
+  /** -1..1: the outer corners of the eyes turned down, level with the stylised default (0), or turned up. */
+  eyeTilt: number;
 }
 
 export interface ParamSpec {
@@ -34,36 +46,51 @@ export interface ParamSpec {
   max: number;
   def: number;
   group: 'Build' | 'Proportions' | 'Face';
+  /** What the slider does, in a sentence. */
+  about: string;
 }
 
 export const BODY_PARAMS: ParamSpec[] = [
-  { key: 'height', label: 'Height (m)', min: 1.0, max: 2.3, def: 1.75, group: 'Build' },
-  { key: 'shoulders', label: 'Shoulders', min: 0.75, max: 1.4, def: 1, group: 'Build' },
-  { key: 'chest', label: 'Chest', min: 0.8, max: 1.45, def: 1, group: 'Build' },
-  { key: 'waist', label: 'Waist', min: 0.75, max: 1.6, def: 1, group: 'Build' },
-  { key: 'hips', label: 'Hips', min: 0.8, max: 1.4, def: 1, group: 'Build' },
-  { key: 'bust', label: 'Bust', min: 0, max: 1, def: 0, group: 'Build' },
-  { key: 'belly', label: 'Belly', min: 0, max: 1, def: 0, group: 'Build' },
-  { key: 'arms', label: 'Arm thickness', min: 0.7, max: 1.7, def: 1, group: 'Build' },
-  { key: 'legs', label: 'Leg thickness', min: 0.7, max: 1.6, def: 1, group: 'Build' },
-  { key: 'headSize', label: 'Head size', min: 0.8, max: 1.7, def: 1, group: 'Proportions' },
-  { key: 'neckLength', label: 'Neck length', min: 0.5, max: 1.6, def: 1, group: 'Proportions' },
-  { key: 'armLength', label: 'Arm length', min: 0.8, max: 1.2, def: 1, group: 'Proportions' },
-  { key: 'legLength', label: 'Leg length', min: 0.7, max: 1.25, def: 1, group: 'Proportions' },
-  { key: 'hands', label: 'Hand size', min: 0.8, max: 1.5, def: 1, group: 'Proportions' },
-  { key: 'feet', label: 'Foot size', min: 0.8, max: 1.5, def: 1, group: 'Proportions' },
-  { key: 'jaw', label: 'Jaw width', min: 0.75, max: 1.25, def: 1, group: 'Face' },
-  { key: 'eyeSize', label: 'Eye size', min: 0.6, max: 1.6, def: 1, group: 'Face' },
-  { key: 'eyeSpacing', label: 'Eye spacing', min: 0.8, max: 1.25, def: 1, group: 'Face' },
-  { key: 'noseSize', label: 'Nose size', min: 0, max: 2, def: 1, group: 'Face' },
-  { key: 'earSize', label: 'Ear size', min: 0.6, max: 1.6, def: 1, group: 'Face' },
-  { key: 'earPoint', label: 'Ear point', min: 0, max: 1, def: 0, group: 'Face' },
+  { key: 'height', label: 'Height (m)', min: 1.0, max: 2.3, def: 1.75, group: 'Build', about: 'Standing height in metres. 1.75 is an average adult; a child is 1.1 to 1.5.' },
+  { key: 'shoulders', label: 'Shoulders', min: 0.75, max: 1.4, def: 1, group: 'Build', about: 'Shoulder width. 1 is broad and heroic; 0.85 to 0.92 for a slight or feminine frame.' },
+  { key: 'chest', label: 'Chest', min: 0.8, max: 1.45, def: 1, group: 'Build', about: 'Depth and width of the rib cage. 1 is a deep, athletic chest.' },
+  { key: 'waist', label: 'Waist', min: 0.75, max: 1.6, def: 1, group: 'Build', about: 'Girth at the waist. Under 0.9 is narrow; over 1.15 reads as stout.' },
+  { key: 'hips', label: 'Hips', min: 0.8, max: 1.4, def: 1, group: 'Build', about: 'Width of the hips.' },
+  { key: 'bust', label: 'Bust', min: 0, max: 1, def: 0, group: 'Build', about: '0 is a flat chest, 1 a full bust.' },
+  { key: 'belly', label: 'Belly', min: 0, max: 1, def: 0, group: 'Build', about: '0 is a flat stomach, 1 a big round belly.' },
+  { key: 'arms', label: 'Arm thickness', min: 0.7, max: 1.7, def: 1, group: 'Build', about: 'Thickness of the arms: muscle or bulk. 1 is strong, 0.8 thin, 1.4 a strongman.' },
+  { key: 'legs', label: 'Leg thickness', min: 0.7, max: 1.6, def: 1, group: 'Build', about: 'Thickness of the legs.' },
+  { key: 'headSize', label: 'Head size', min: 0.8, max: 1.7, def: 1, group: 'Proportions', about: 'Head size against the body. Children are 1.15 to 1.35.' },
+  { key: 'neckLength', label: 'Neck length', min: 0.5, max: 1.6, def: 1, group: 'Proportions', about: 'Length of the neck.' },
+  { key: 'armLength', label: 'Arm length', min: 0.8, max: 1.2, def: 1, group: 'Proportions', about: 'Length of the arms.' },
+  { key: 'legLength', label: 'Leg length', min: 0.7, max: 1.25, def: 1, group: 'Proportions', about: 'Length of the legs against the trunk. Children and stocky people are under 1.' },
+  { key: 'hands', label: 'Hand size', min: 0.8, max: 1.5, def: 1, group: 'Proportions', about: 'Hand size. 1 is the oversized comic-book hand; 0.85 is natural.' },
+  { key: 'feet', label: 'Foot size', min: 0.8, max: 1.5, def: 1, group: 'Proportions', about: 'Foot size. 1 is large; 0.85 is natural.' },
+  { key: 'jaw', label: 'Jaw width', min: 0.75, max: 1.25, def: 1, group: 'Face', about: 'Jaw width: 0.8 narrow and soft, 1.2 square and heavy.' },
+  { key: 'eyeSize', label: 'Eye size', min: 0.6, max: 1.6, def: 1, group: 'Face', about: 'Eye size. Larger eyes read as younger and softer.' },
+  { key: 'eyeSpacing', label: 'Eye spacing', min: 0.8, max: 1.25, def: 1, group: 'Face', about: 'Distance between the eyes.' },
+  { key: 'noseSize', label: 'Nose size', min: 0, max: 2, def: 1, group: 'Face', about: '0 is a button nose, 1 average, 2 very large.' },
+  { key: 'earSize', label: 'Ear size', min: 0.6, max: 1.6, def: 1, group: 'Face', about: 'Ear size.' },
+  { key: 'earPoint', label: 'Ear point', min: 0, max: 1, def: 0, group: 'Face', about: '0 is a round human ear, 1 a long pointed ear.' },
+  { key: 'stoop', label: 'Stoop', min: 0, max: 1, def: 0, group: 'Proportions', about: 'Posture: 0 stands straight, 1 has the bent back, forward head and soft knees of great age.' },
+  { key: 'faceWidth', label: 'Face width', min: 0.88, max: 1.14, def: 1, group: 'Face', about: 'Width of the whole head against its height: under 1 a long, narrow face, over 1 a broad one.' },
+  { key: 'cheeks', label: 'Cheeks', min: 0.6, max: 1.5, def: 1, group: 'Face', about: 'Fullness of the cheeks and the lower face: 0.7 hollow and gaunt, 1.3 round and full; children are about 1.4.' },
+  { key: 'chin', label: 'Chin', min: 0.6, max: 1.4, def: 1, group: 'Face', about: 'Size of the chin: under 1 small, round and set back, over 1 broad and jutting.' },
+  { key: 'noseWidth', label: 'Nose width', min: 0.7, max: 1.5, def: 1, group: 'Face', about: 'Width of the nose at the nostrils.' },
+  { key: 'noseBridge', label: 'Nose bridge', min: -1, max: 1, def: 0, group: 'Face', about: 'The nose in profile: -1 scooped and turned up (a snub nose), 0 straight, 1 high-bridged and hooked.' },
+  { key: 'lips', label: 'Lips', min: 0.5, max: 1.6, def: 1, group: 'Face', about: 'Fullness of the lips: 0.6 thin and pale, 1.4 full.' },
+  { key: 'mouthWidth', label: 'Mouth width', min: 0.8, max: 1.3, def: 1, group: 'Face', about: 'Width of the mouth.' },
+  { key: 'eyeTilt', label: 'Eye tilt', min: -1, max: 1, def: 0, group: 'Face', about: 'Slant of the eyes: -1 the outer corners turned down, 1 turned up.' },
 ];
+
+/** Sliders added after the first release come last, and `randomConfig`'s first generator leaves them alone. */
+export const LATER_PARAMS: (keyof BodyParams)[] = ['stoop', 'faceWidth', 'cheeks', 'chin', 'noseWidth', 'noseBridge', 'lips', 'mouthWidth', 'eyeTilt'];
 
 export const DEFAULT_BODY: BodyParams = Object.fromEntries(BODY_PARAMS.map((p) => [p.key, p.def])) as unknown as BodyParams;
 
-export function resolveBody(p?: Partial<BodyParams>): BodyParams {
-  const out = { ...DEFAULT_BODY };
+/** Sliders on top of a base: the defaults, or what `personBody` gives for an age, build, frame and features. */
+export function resolveBody(p?: Partial<BodyParams>, base: BodyParams = DEFAULT_BODY): BodyParams {
+  const out = { ...base };
   if (p)
     for (const spec of BODY_PARAMS) {
       const v = p[spec.key];

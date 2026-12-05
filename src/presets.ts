@@ -1,12 +1,15 @@
 import { FlexoidConfig } from './config';
+import { Theme } from './parts/types';
 import { HISTORIC_PRESETS } from './parts/historic';
 import { MODERN_PRESETS } from './parts/modern';
 import { SCIFI_PRESETS } from './parts/scifi';
+import { EVERYDAY_PRESETS } from './parts/everyday';
 
 /** Ready-made characters. Use them as-is or as starting points. */
 export const PRESETS: Record<string, FlexoidConfig> = {
   // ---- wasteland regulars: layered, mismatched, strapped together ----
   Outlaw: {
+    features: 'lean',
     condition: 'worn',
     body: { height: 1.86, shoulders: 1.08, chest: 1.05, waist: 0.96, arms: 1.12, jaw: 1.06, legLength: 1.03 },
     colors: { skin: '#c98f68', hair: '#2a1d16', eyes: '#6f8a94' },
@@ -28,10 +31,11 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Scrapper: {
+    features: 'fine',
     condition: 'ragged',
     body: { height: 1.7, bust: 0.42, waist: 0.86, hips: 1.06, shoulders: 0.9, arms: 1.04, legs: 1.08, legLength: 1.04, jaw: 0.82, eyeSize: 1.12, noseSize: 0.78 },
     colors: { skin: '#e6b594', hair: '#b3262a', eyes: '#3f8a8a', mouth: '#a8424a' },
-    face: { brows: 'thin', eyes: 'tall', mouth: 'smile', lines: 'light' },
+    face: { lashes: 'full', brows: 'thin', eyes: 'tall', mouth: 'smile', lines: 'light' },
     parts: {
       hair: 'pigtails',
       hat: { id: 'goggles', colors: { lens: '#4d9a8c' } },
@@ -48,6 +52,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Bruiser: {
+    features: 'heavy',
     condition: 'worn',
     body: { height: 1.98, shoulders: 1.3, chest: 1.3, waist: 1.14, belly: 0.12, arms: 1.5, legs: 1.24, jaw: 1.22, hands: 1.15, headSize: 0.97, noseSize: 1.25 },
     colors: { skin: '#b9825c', hair: '#c9c2b0', eyes: '#7a8a5a' },
@@ -66,9 +71,10 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Gunslinger: {
+    features: 'heart',
     body: { height: 1.76, bust: 0.38, waist: 0.84, hips: 1.04, shoulders: 0.9, legLength: 1.07, jaw: 0.84, eyeSize: 1.08, noseSize: 0.8 },
     colors: { skin: '#a8714c', hair: '#1a1412', eyes: '#b5873a', mouth: '#8c3038' },
-    face: { brows: 'thin', eyes: 'narrow', mouth: 'neutral', lines: 'light' },
+    face: { lashes: 'full', brows: 'thin', eyes: 'narrow', mouth: 'neutral', lines: 'light' },
     parts: {
       hair: 'long',
       hat: { id: 'cowboy', colors: { main: '#3a2c24', band: '#a3271f' } },
@@ -82,6 +88,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Mechanic: {
+    features: 'broad',
     condition: 'worn',
     body: { height: 1.78, shoulders: 1.04, waist: 1.06, belly: 0.1, arms: 1.15 },
     colors: { skin: '#7a4f33', hair: '#16110e', eyes: '#4a3222' },
@@ -102,6 +109,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Nomad: {
+    features: 'long',
     condition: 'ragged',
     body: { height: 1.74, shoulders: 0.96, waist: 0.92, legLength: 1.04, jaw: 0.94 },
     colors: { skin: '#8f5c3c', hair: '#16110e', eyes: '#7d9c8a' },
@@ -140,6 +148,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Biker: {
+    features: 'square',
     condition: 'worn',
     body: { height: 1.84, shoulders: 1.12, chest: 1.12, arms: 1.15, jaw: 1.1 },
     colors: { skin: '#d7a27e', hair: '#3a2618', eyes: '#5d6f78' },
@@ -158,6 +167,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Detective: {
+    features: 'long',
     body: { height: 1.8, waist: 1.08, belly: 0.15 },
     colors: { skin: '#e2b08e', hair: '#4a3222', eyes: '#56708c' },
     face: { stubble: 'light', eyes: 'sleepy', mouth: 'neutral', lines: 'heavy' },
@@ -170,9 +180,10 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Athlete: {
+    features: 'heart',
     body: { height: 1.72, bust: 0.45, waist: 0.9, shoulders: 0.92, legs: 1.06, jaw: 0.86, eyeSize: 1.1, noseSize: 0.85 },
     colors: { skin: '#b97d56', hair: '#16110e', eyes: '#4a3222', mouth: '#a04a4c' },
-    face: { mouth: 'neutral', eyes: 'tall', lines: 'none' },
+    face: { lashes: 'full', mouth: 'neutral', eyes: 'tall', lines: 'none' },
     parts: {
       hair: 'ponytail',
       hat: { id: 'headband', colors: { main: '#c9c5bb' } },
@@ -182,10 +193,11 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Hiker: {
+    features: 'round',
     condition: 'worn',
     body: { height: 1.68, bust: 0.35, waist: 0.92, shoulders: 0.9, jaw: 0.84, eyeSize: 1.12, noseSize: 0.8 },
     colors: { skin: '#f0cdb2', hair: '#b0733a', eyes: '#4d7a4a', mouth: '#a84e52' },
-    face: { mouth: 'smile', eyes: 'tall', lines: 'none' },
+    face: { lashes: 'full', mouth: 'smile', eyes: 'tall', lines: 'none' },
     parts: {
       hair: 'bob',
       hat: { id: 'beanie', colors: { main: '#7d3b2c' } },
@@ -199,6 +211,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Boxer: {
+    features: 'broad',
     body: { height: 1.83, shoulders: 1.22, chest: 1.22, arms: 1.35, legs: 1.12, jaw: 1.12 },
     colors: { skin: '#70442b', hair: '#16110e', eyes: '#3a2618' },
     face: { brows: 'angry', mouth: 'neutral', stubble: 'light', lines: 'heavy' },
@@ -210,6 +223,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Cowboy: {
+    features: 'lean',
     condition: 'worn',
     body: { height: 1.84, legLength: 1.05 },
     colors: { skin: '#d39c75', hair: '#7a4a26', eyes: '#56708c' },
@@ -240,6 +254,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Wizard: {
+    features: 'hawk',
     body: { height: 1.72, waist: 1.08, noseSize: 1.5, shoulders: 0.92 },
     colors: { skin: '#e9c1a4', hair: '#d9d6cf', eyes: '#5b6fb0' },
     face: { brows: 'thick', eyes: 'sleepy', mouth: 'neutral', lines: 'heavy' },
@@ -255,6 +270,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Knight: {
+    features: 'square',
     body: { height: 1.88, shoulders: 1.18, chest: 1.18, arms: 1.22, legs: 1.12 },
     colors: { skin: '#d39c75', hair: '#3a2618', eyes: '#3d6b8c' },
     face: { brows: 'angry', mouth: 'neutral', stubble: 'light', lines: 'heavy' },
@@ -270,9 +286,10 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Royal: {
+    features: 'fine',
     body: { height: 1.7, bust: 0.6, waist: 0.86, hips: 1.08, shoulders: 0.88, jaw: 0.84, eyeSize: 1.1, noseSize: 0.85 },
     colors: { skin: '#f0cdb2', hair: '#b0733a', eyes: '#3f8a6a', mouth: '#b0404a' },
-    face: { mouth: 'smile', eyes: 'tall', lines: 'none' },
+    face: { lashes: 'full', mouth: 'smile', eyes: 'tall', lines: 'none' },
     parts: {
       hair: 'bun',
       hat: 'crown',
@@ -285,6 +302,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Viking: {
+    features: 'heavy',
     condition: 'worn',
     body: { height: 1.92, shoulders: 1.25, chest: 1.2, waist: 1.2, belly: 0.3, arms: 1.4, legs: 1.22, jaw: 1.15 },
     colors: { skin: '#e3b08e', hair: '#a8482c', eyes: '#4a78a8' },
@@ -303,6 +321,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Ranger: {
+    features: 'lean',
     condition: 'worn',
     body: { height: 1.8, shoulders: 0.94, waist: 0.9, earPoint: 1, earSize: 1.15, jaw: 0.86, legLength: 1.06 },
     colors: { skin: '#efd3ba', hair: '#e2cf9a', eyes: '#3f8a6a' },
@@ -319,6 +338,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Orc: {
+    features: 'broad',
     condition: 'torn',
     body: { height: 2.05, shoulders: 1.35, chest: 1.3, waist: 1.25, arms: 1.55, legs: 1.3, jaw: 1.25, headSize: 0.95, earPoint: 0.7, noseSize: 1.6, hands: 1.25 },
     colors: { skin: '#7d9c5f', hair: '#16110e', eyes: '#9c3a2a', mouth: '#5b3a35' },
@@ -338,14 +358,19 @@ export const PRESETS: Record<string, FlexoidConfig> = {
   ...MODERN_PRESETS,
   ...HISTORIC_PRESETS,
   ...SCIFI_PRESETS,
+  ...Object.fromEntries(Object.entries(EVERYDAY_PRESETS).map(([name, p]) => [name, p.config])),
 };
 
 export const PRESET_NAMES = Object.keys(PRESETS);
 
-/** The presets by the kind of world they come from, for menus. */
-export const PRESET_GROUPS: { label: string; names: string[] }[] = [
-  { label: 'Wasteland', names: ['Outlaw', 'Scrapper', 'Bruiser', 'Gunslinger', 'Mechanic', 'Nomad'] },
-  { label: 'Present day', names: ['Street', 'Biker', 'Detective', 'Athlete', 'Hiker', 'Boxer', 'Cowboy', ...Object.keys(MODERN_PRESETS)] },
-  { label: 'Historic & fantasy', names: ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(HISTORIC_PRESETS)] },
-  { label: 'Sci-fi', names: Object.keys(SCIFI_PRESETS) },
-];
+const everyday = (theme: Theme) => Object.keys(EVERYDAY_PRESETS).filter((n) => EVERYDAY_PRESETS[n].theme === theme);
+
+/** The presets by the kind of world they come from, for menus. `everyday` are the ordinary people among the names. */
+export const PRESET_GROUPS: { theme: Theme; label: string; names: string[]; everyday: string[] }[] = (
+  [
+    { theme: 'wasteland', label: 'Wasteland', names: ['Outlaw', 'Scrapper', 'Bruiser', 'Gunslinger', 'Mechanic', 'Nomad'] },
+    { theme: 'modern', label: 'Present day', names: ['Street', 'Biker', 'Detective', 'Athlete', 'Hiker', 'Boxer', 'Cowboy', ...Object.keys(MODERN_PRESETS)] },
+    { theme: 'historic', label: 'Historic & fantasy', names: ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(HISTORIC_PRESETS)] },
+    { theme: 'scifi', label: 'Sci-fi', names: Object.keys(SCIFI_PRESETS) },
+  ] as const
+).map((g) => ({ ...g, names: [...g.names, ...everyday(g.theme)], everyday: everyday(g.theme) }));

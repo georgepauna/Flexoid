@@ -14,7 +14,7 @@ import { legLines, tailoring } from './bottoms';
 import { armGap, belt, frame, Gap, hipSkin, legGap, mixSkin, on, shinGap, slab, strap as gearStrap, waistGap, Y } from './gear';
 import { fromFront, hairOffsetAt, noseAt, onHead, smooth, stand } from './hair';
 import { gapOf, hoop, meridian, overTop } from './hats';
-import { armCover, bodice, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, torsoCover } from './tops';
+import { armCover, bodice, bustLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, torsoCover } from './tops';
 import { Ctx, themed } from './types';
 import { BACK, band, creases, finer, FRONT, INK, LAYER, legCover, near, patch, ridge, seat, seatCover, trouserLegs, piping, shoulderCaps, shoulderLift, skinAt, Stroke, strokes, topEase, topLayer, torsoEase, torsoStrokes } from './util';
 
@@ -312,8 +312,10 @@ registerPart({
     // lines that follow the body: under the chest, down the stomach, in to the hips; shoulder blades and spine behind
     const w = t.m('waist');
     lines(c, 'ink', 'torso', O + 0.0008, [[hem + 0.01 / L, t.m('neckBase', -0.018), FRONT, FRONT], [hem + 0.01 / L, t.m('shoulder', 0.01), BACK, BACK]], 0.0015);
+    // (under a bust where there is one, not across it)
+    const under = c.rig.bust ? t.tOf(c.rig.bust.foldY - 0.006) : t.m('chest', -0.07);
     torsoStrokes(c, 'ink', O + 0.0008, [
-      [t.m('chest', -0.07), t.m('chest', -0.045), 0.06, 0.95],
+      [under, under + 0.025 / L, 0.06, 0.95],
       [w + 0.045 / L, w - 0.03 / L, 0.4, 0.34],
       [w - 0.03 / L, hem + 0.03 / L, 0.34, 0.75],
       [t.m('chest', 0.07), t.m('shoulder', 0.012), 0.55, 0.3],
@@ -624,6 +626,7 @@ registerPart({
       gathers.push([w + 0.014 / L, w + (0.034 + 0.012 * (i % 3)) / L, a, a + 0.03], [w - 0.032 / L, w - (0.05 + 0.012 * ((i + 1) % 3)) / L, a + 0.1, a + 0.07]);
     }
     strokes(c, 'ink', 'torso', (th, tt) => fit(th, tt) + 0.0004, gathers, { width: 0.0019 });
+    bustLines(c, 'ink', fit, { gap: 0.08 });
     // slanted chest pockets with zips
     const pf = (_k: number, th: number, tt: number) => fit(th, tt);
     for (const s of [1, -1]) {
@@ -1138,6 +1141,7 @@ registerPart({
   id: 'spacehelmet',
   slot: 'hat',
   label: 'Bubble helmet',
+  tags: ['closed', 'sealed'],
   channels: {
     glass: { label: 'Dome', color: '#bfe6f2', kind: 'glass', opacity: 0.3 },
     main: { label: 'Housings', color: '#e6e3da', kind: 'plastic' },
@@ -1217,6 +1221,7 @@ registerPart({
   id: 'cyberhelm',
   slot: 'hat',
   label: 'Trooper helmet',
+  tags: ['closed', 'sealed'],
   channels: {
     main: { label: 'Shell', color: '#4a515c', kind: 'metal' },
     trim: { label: 'Faceplate & crest', color: '#1e2126', kind: 'metal' },
@@ -1365,6 +1370,7 @@ registerPart({
   id: 'rebreather',
   slot: 'mask',
   label: 'Rebreather',
+  tags: ['rigid'],
   channels: {
     main: { label: 'Mask', color: '#2b2e33', kind: 'rubber' },
     metal: { label: 'Canister & ports', color: '#8e969f', kind: 'metal' },
@@ -1419,6 +1425,7 @@ registerPart({
   id: 'facevisor',
   slot: 'mask',
   label: 'Face shield',
+  tags: ['rigid'],
   channels: {
     lens: { label: 'Shield', color: '#9fe0ea', kind: 'glass', opacity: 0.3 },
     main: { label: 'Brow band', color: '#2b2e35', kind: 'plastic' },
@@ -1458,6 +1465,7 @@ registerPart({
   id: 'cybermask',
   slot: 'mask',
   label: 'Plated half-mask',
+  tags: ['rigid'],
   channels: {
     main: { label: 'Plates', color: '#4a515c', kind: 'metal' },
     trim: { label: 'Keel & filters', color: '#1e2126', kind: 'metal' },
@@ -2619,6 +2627,7 @@ export const SCIFI_PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Trooper: {
+    features: 'square',
     body: { height: 1.94, shoulders: 1.24, chest: 1.22, waist: 1.08, arms: 1.3, legs: 1.18, jaw: 1.18, hands: 1.1 },
     colors: { skin: '#96603f', hair: '#1b1512', eyes: '#6a5a3a' },
     face: { brows: 'angry', eyes: 'narrow', mouth: 'frown', lines: 'heavy' },
@@ -2638,9 +2647,10 @@ export const SCIFI_PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Netrunner: {
+    features: 'fine',
     body: { height: 1.68, bust: 0.4, waist: 0.86, hips: 1.04, shoulders: 0.9, legs: 1.04, jaw: 0.84, eyeSize: 1.12, noseSize: 0.8 },
     colors: { skin: '#eec1a0', hair: '#35d0c2', eyes: '#8a4fd0', mouth: '#a8424a' },
-    face: { brows: 'thin', eyes: 'tall', mouth: 'smile' },
+    face: { lashes: 'full', brows: 'thin', eyes: 'tall', mouth: 'smile' },
     parts: {
       hair: 'bob',
       hat: { id: 'commset', colors: { glow: '#ff3fa4' } },
@@ -2655,6 +2665,7 @@ export const SCIFI_PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Pilot: {
+    features: 'long',
     body: { height: 1.76, shoulders: 1.0, chest: 0.98, legLength: 1.03, jaw: 0.96 },
     colors: { skin: '#f0c7a6', hair: '#b5642a', eyes: '#3d6b8c' },
     face: { brows: 'thick', mouth: 'neutral', stubble: 'light', lines: 'light' },
@@ -2674,6 +2685,7 @@ export const SCIFI_PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Cyborg: {
+    features: 'lean',
     body: { height: 1.84, shoulders: 1.06, chest: 0.98, waist: 0.9, arms: 1.06, legs: 1.02, jaw: 1.1, noseSize: 1.1 },
     colors: { skin: '#b9bec7', hair: '#e8e6e0', eyes: '#d0403a', mouth: '#6a6f7a' },
     face: { brows: 'angry', eyes: 'narrow', mouth: 'frown', lines: 'heavy' },
@@ -2694,9 +2706,10 @@ export const SCIFI_PRESETS: Record<string, FlexoidConfig> = {
     },
   },
   Salvager: {
+    features: 'broad',
     body: { height: 1.72, bust: 0.3, shoulders: 0.98, waist: 0.96, hips: 1.04, arms: 1.08, legs: 1.1, jaw: 0.92 },
     colors: { skin: '#b97d56', hair: '#3a2a20', eyes: '#7a8a5a' },
-    face: { brows: 'thick', mouth: 'neutral', lines: 'light' },
+    face: { lashes: 'full', brows: 'thick', mouth: 'neutral', lines: 'light' },
     condition: 'ragged',
     parts: {
       hair: 'ponytail',

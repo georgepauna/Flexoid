@@ -125,5 +125,7 @@ export function fitClip(clip: AnimationClip, from: Stance, to: Stance): Animatio
     });
     at.forEach((i, j) => (tracks[i] = new QuaternionKeyframeTrack(tracks[i].name, times, out[j])));
   }
-  return new AnimationClip(clip.name, clip.duration, tracks);
+  // what the clip says of itself goes along, but for where a seat is: that is the old body's (`Flexoid.contacts` has the new one's)
+  const { contacts: _old, ...says } = (clip.userData ?? {}) as Record<string, unknown>;
+  return Object.assign(new AnimationClip(clip.name, clip.duration, tracks), { userData: says });
 }

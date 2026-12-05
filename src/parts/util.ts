@@ -6,7 +6,7 @@ import { loft, sweep } from '../core/builder';
 import { ball, facing, sheet } from '../core/prims';
 import { TubeName } from '../core/rig';
 import { makeRing, Ring, Tube } from '../core/tube';
-import { Cover, Ctx } from './types';
+import { Cover, Ctx, SlotId } from './types';
 import { shoulderBlend } from '../body/shoulder';
 
 /**
@@ -61,6 +61,17 @@ export function topLayer(c: Ctx): number {
   if (c.has('top', 'armor')) return LAYER.armor + 0.008;
   if (c.has('top', 'outer')) return LAYER.outer;
   return LAYER.top;
+}
+
+/**
+ * How a part lies over a bust (Bust.span): a skin-tight top goes into the hollow between the two forms and under
+ * them, a vest or a dress cut close ('fitted') nearly so, a shirt half way, a jacket bridges most of it and plate
+ * all of it. Whatever is worn over the top lies the way the top does.
+ */
+export function bustSpan(c: Ctx, slot: SlotId): number {
+  const top = (tag: string) => c.has('top', tag);
+  if (!c.worn.top || (slot === 'neck' && top('lowneck'))) return slot === 'neck' ? 0 : 0.3;
+  return top('armor') ? 1 : top('outer') ? 0.65 : top('skintight') ? 0.12 : top('fitted') ? 0.25 : 0.4;
 }
 
 /** Like topLayer, but down the centre front, where open jackets show the shirt. */
@@ -145,15 +156,27 @@ export function patch(c: Ctx, channel: string, tube: Tube | TubeName, t0: number
   });
 }
 
-/** A welt, piping or stitched edge drawn along a path of (t, theta) on a tube. */
-export function piping(c: Ctx, channel: string, tube: Tube | TubeName, path: (f: number) => [number, number], offset: number | ((theta: number, t: number) => number), radius: number | ((f: number) => number) = 0.003, n = 8, cols = 5): void {
+/**
+ * A welt, piping or stitched edge drawn along a path of (t, theta) on a tube. `facets` are the columns of the loft it
+ * lies on (Ctx.facets), where that has a hollow to cross: the line then runs over the loft's flat faces instead of
+ * the rounder surface they stand for, which lies under them there.
+ */
+export function piping(c: Ctx, channel: string, tube: Tube | TubeName, path: (f: number) => [number, number], offset: number | ((theta: number, t: number) => number), radius: number | ((f: number) => number) = 0.003, n = 8, cols = 5, facets: Ctx['facets'] = null): void {
   const tb = tubeOf(c, tube);
   const pts: Vector3[] = [];
   const skins: Skin[] = [];
+  const off = typeof offset === 'function' ? offset : () => offset as number;
+  const at = (t: number, th: number, out: Vector3): Vector3 => {
+    tb.surf(t, th, out, _n);
+    return out.addScaledVector(_n, off(th, t));
+  };
   for (let i = 0; i <= n; i++) {
     const [t, th] = path(i / n);
-    tb.surf(t, th, _p, _n);
-    pts.push(_p.clone().addScaledVector(_n, typeof offset === 'function' ? offset(th, t) : offset));
+    if (facets) {
+      const j = Math.floor((th - facets.from) / facets.step);
+      at(t, facets.from + j * facets.step, _p).lerp(at(t, facets.from + (j + 1) * facets.step, _q), (th - facets.from) / facets.step - j);
+    } else at(t, th, _p);
+    pts.push(_p.clone());
     skins.push(skinAt(tb, t));
   }
   sweep(c.m(channel), pts, radius, (_q, f) => skins[Math.round(f * n)], { caps: true, cols });
@@ -251,6 +274,8 @@ export interface StrokeOpts {
   /** Sideways bow of the line, in metres along the tube. */
   bow?: number;
   n?: number;
+  /** The columns of the loft the lines lie on, for lines that cross a hollow in it (see piping). */
+  facets?: Ctx['facets'];
 }
 
 /**
@@ -278,6 +303,7 @@ export function strokes(c: Ctx, channel: string, tube: Tube | TubeName, offset: 
       taper ? (f) => Math.max(0.0005, w * Math.min(1, f * 7 + 0.35) * Math.pow(1 - f, 0.75)) : w,
       n,
       4,
+      o.facets,
     );
   });
 }
@@ -390,6 +416,7 @@ export interface SkirtOpts {
 
 const _p = new Vector3();
 const _n = new Vector3();
+const _q = new Vector3();
 const _s = new Float32Array(BONE_COUNT);
 const _ring = makeRing();
 
@@ -403,6 +430,8 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   const leg = c.t.legL;
   const d = c.d;
   const [v0, v1] = o.range ?? [0, 1];
+  const slot = c.part?.slot;
+  if (!o.range && (slot === 'top' || slot === 'bottom')) c.hang(slot, o);
   const lip = o.range && v1 < 1 ? 0 : (o.lip ?? 0.008);
   const rows = Math.max(2, Math.round((o.rows ?? Math.max(6, (o.top - o.hem) * 26)) * c.detail * (v1 - v0)));
   const total = rows + (lip ? 2 : 0);

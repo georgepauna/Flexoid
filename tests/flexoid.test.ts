@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { AnimationClip, AnimationMixer, DataTexture, MeshStandardMaterial, SkinnedMesh, Vector3 } from 'three';
+import { ACESFilmicToneMapping, AgXToneMapping, AnimationClip, AnimationMixer, BufferGeometry, DataTexture, DirectionalLight, Group, Line, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, NoToneMapping, Object3D, Points, Quaternion, ReinhardToneMapping, Scene, ShaderChunk, ShaderLib, SkinnedMesh, Sprite, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '../src/node';
 import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
-import { bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BuildWorker, CLIP_GROUPS, CLIP_INFO, CONDITIONS, exportClips, exportGLB, fitClip, Flexoid, FlexoidConfig, gameBuffers, gameMeshes, gameSettings, INK_ID, listParts, localWorker, PRESET_GROUPS, PRESETS, randomConfig, rng, SlotId, SLOTS, THEMES } from '../src';
+import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, heldShader, INK_ID, inkRole, inkRoles, GRIP_NAMES, HandGrip, listParts, localWorker, lowerBody, marksPassed, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -134,6 +134,322 @@ describe('look', () => {
   });
 });
 
+describe('ink in a game scene', () => {
+  const geo = new BufferGeometry();
+  const solid = () => new Mesh(geo, new MeshStandardMaterial());
+  const sheer = (opts: ConstructorParameters<typeof MeshBasicMaterial>[0] = { transparent: true, opacity: 0.4 }) => new Mesh(geo, new MeshBasicMaterial(opts));
+
+  it('inks what is solid, and leaves out what is see-through or no mesh at all', () => {
+    expect(inkRole(solid())).toBe('ink');
+    // blended, or drawn without writing depth: a blob shadow, glass, a beam, a decal
+    expect(inkRole(sheer())).toBe('skip');
+    expect(inkRole(sheer({ transparent: true }))).toBe('skip');
+    expect(inkRole(sheer({ depthWrite: false, polygonOffset: true }))).toBe('skip');
+    // a label, sparks, a wire
+    for (const o of [new Sprite(), new Points(geo), new Line(geo)]) expect(inkRole(o), o.type).toBe('skip');
+    // a mesh of several materials is see-through only if all of them are
+    expect(inkRole(new Mesh(geo, [new MeshStandardMaterial(), new MeshBasicMaterial({ transparent: true })]))).toBe('ink');
+    expect(inkRole(new Mesh(geo, [new MeshBasicMaterial({ depthWrite: false }), new MeshBasicMaterial({ transparent: true })]))).toBe('skip');
+    // cut out by its texture is still solid
+    expect(inkRole(new Mesh(geo, new MeshStandardMaterial({ alphaTest: 0.5 })))).toBe('ink');
+  });
+
+  it('does as an object says: no ink, ink after all, one surface with another', () => {
+    // a solid thing without ink still hides the lines behind it; a see-through one is simply not there
+    const floor = solid();
+    floor.userData.noInk = true;
+    expect(inkRole(floor)).toBe('mask');
+    const pane = sheer();
+    pane.userData.noInk = true;
+    expect(inkRole(pane)).toBe('skip');
+    // a see-through thing that asks for its lines gets them
+    const bottle = sheer();
+    bottle.userData.noInk = false;
+    expect(inkRole(bottle)).toBe('ink');
+    const visor = sheer();
+    visor.userData.ink = 'helmet';
+    expect(inkRole(visor)).toBe('ink');
+  });
+
+  it('keeps every part of a figure inked, glass and all, live and in a file', async () => {
+    let glass = 0;
+    for (const name of ['Mechanic', 'Wizard', 'Biker', 'Detective']) {
+      const f = new Flexoid(PRESETS[name], { faceResolution: 64 });
+      const scene = new Scene().add(f.object);
+      const roles = inkRoles(scene);
+      let meshes = 0;
+      f.object.traverse((o) => void (o instanceof SkinnedMesh && meshes++));
+      expect(roles.size, name).toBe(meshes);
+      for (const [o, role] of roles) {
+        expect(role, `${name} ${o.name}`).toBe('ink');
+        if (((o as Mesh).material as MeshStandardMaterial).transparent) glass++;
+      }
+      if (name === 'Mechanic') {
+        // in a file the lens is a blended material on a node with a skin: a loader makes a skinned mesh of it, which is what keeps it inked
+        const glb = await exportGLB(f, { animations: 'none' });
+        const json = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, new DataView(glb).getUint32(12, true))));
+        const blended = new Set<number>(json.materials.flatMap((m: { alphaMode?: string }, i: number) => (m.alphaMode === 'BLEND' ? [i] : [])));
+        const lenses = json.nodes.filter((n: { mesh?: number }) => n.mesh !== undefined && json.meshes[n.mesh].primitives.some((p: { material: number }) => blended.has(p.material)));
+        expect(lenses.length).toBeGreaterThan(0);
+        for (const n of lenses) expect(n.skin, n.name).toBeDefined();
+      }
+      f.dispose();
+    }
+    expect(glass, 'a lens among them').toBeGreaterThan(0);
+  });
+
+  it('reads a whole scene: no ink on a group covers what is in it, and what is hidden is not there', () => {
+    const scene = new Scene();
+    const level = new Group();
+    level.userData.noInk = true;
+    const wall = solid();
+    const window = sheer();
+    const sign = solid();
+    sign.userData.noInk = false;
+    const room = new Group().add(wall, window, sign);
+    level.add(room);
+    const crate = solid();
+    const beam = sheer({ transparent: true, depthWrite: false });
+    const gone = solid();
+    gone.visible = false;
+    const inside = solid();
+    gone.add(inside);
+    const label = new Sprite();
+    crate.add(label);
+    scene.add(level, crate, beam, gone, new DirectionalLight());
+    const roles = inkRoles(scene);
+    expect(roles.get(wall)).toBe('mask');
+    expect(roles.get(window)).toBe('skip');
+    expect(roles.get(sign)).toBe('ink');
+    expect(roles.get(crate)).toBe('ink');
+    expect(roles.get(beam)).toBe('skip');
+    expect(roles.get(label)).toBe('skip');
+    // only what is drawn is listed
+    expect(roles.size).toBe(6);
+    expect(roles.has(gone) || roles.has(inside)).toBe(false);
+  });
+});
+
+describe("paint under a game's light", () => {
+  const fragment = ShaderLib.physical.fragmentShader;
+  const NAMES = ['uPaintExposure', 'uPaintHold', 'uPaintLevel', 'uPaintShade', 'uPaintShine', 'uPaintTone'];
+  // what a renderer does with a material: hand it its shader as it compiles, and tell it that it is about to be drawn
+  const compile = (m: Material) => {
+    const shader = { uniforms: {} as Record<string, { value: number }>, vertexShader: '', fragmentShader: fragment };
+    m.onBeforeCompile(shader as never, null as never);
+    return shader;
+  };
+  const draw = (m: Material, renderer: { toneMapping: number; toneMappingExposure: number }) => (m.onBeforeRender as (...a: unknown[]) => void)(renderer);
+  const materials = (root: Object3D): Material[] => {
+    const all = new Set<Material>();
+    root.traverse((o) => void [(o as Mesh).material ?? []].flat().forEach((m) => all.add(m)));
+    return [...all];
+  };
+
+  it('leaves a character alone until it is asked, and lets go of it again', () => {
+    const f = new Flexoid(PRESETS.Mechanic);
+    const mats = materials(f.object);
+    expect(mats.length).toBeGreaterThan(8);
+    const plain = new MeshStandardMaterial().customProgramCacheKey();
+    for (const m of mats) {
+      expect(m.onBeforeCompile, m.name).toBe(Material.prototype.onBeforeCompile);
+      expect(m.onBeforeRender, m.name).toBe(Material.prototype.onBeforeRender);
+      expect(compile(m).fragmentShader, m.name).toBe(fragment);
+    }
+    const versions = mats.map((m) => m.version);
+    const paint = new PaintHold().add(f.object);
+    expect(new Set(paint.materials)).toEqual(new Set(mats));
+    mats.forEach((m, i) => {
+      // compiled anew, and never with the program of a material that is not held
+      expect(m.version, m.name).toBe(versions[i] + 1);
+      expect(m.customProgramCacheKey(), m.name).not.toBe(plain);
+      expect(m.customProgramCacheKey(), m.name).toBe(mats[0].customProgramCacheKey());
+      expect(Object.keys(compile(m).uniforms).sort(), m.name).toEqual(NAMES);
+    });
+    // asked again, as after a rebuild, it does nothing to what it holds already
+    paint.add(f.object);
+    expect(mats.map((m) => m.version)).toEqual(versions.map((v) => v + 1));
+    expect(paint.materials.length).toBe(mats.length);
+
+    // a change gives the pieces it touches new materials: the old ones are let go of with them, what was not
+    // drawn again is still held, and the new ones are held when the character is added again
+    f.setPart('hat', 'beanie');
+    const rebuilt = materials(f.object);
+    const stayed = rebuilt.filter((m) => mats.includes(m)), gone = mats.filter((m) => !rebuilt.includes(m));
+    expect(stayed.length).toBeGreaterThan(8);
+    expect(gone.length).toBeGreaterThan(0);
+    expect(rebuilt.length).toBeGreaterThan(stayed.length);
+    expect(new Set(paint.materials)).toEqual(new Set(stayed));
+    expect(new Set(paint.add(f.object).materials)).toEqual(new Set(rebuilt));
+    for (const m of gone) expect(m.onBeforeCompile, m.name).toBe(Material.prototype.onBeforeCompile);
+    // a whole new character has none of the old ones
+    f.setBody({ height: 1.8 });
+    expect(paint.materials).toEqual([]);
+    expect(materials(f.object).some((m) => rebuilt.includes(m))).toBe(false);
+    rebuilt.length = 0;
+    rebuilt.push(...materials(f.object));
+    expect(new Set(paint.add(f.object).materials)).toEqual(new Set(rebuilt));
+
+    paint.remove(f.object);
+    expect(paint.materials).toEqual([]);
+    rebuilt.forEach((m) => {
+      expect(m.onBeforeCompile, m.name).toBe(Material.prototype.onBeforeCompile);
+      expect(m.onBeforeRender, m.name).toBe(Material.prototype.onBeforeRender);
+      expect(m.customProgramCacheKey(), m.name).toBe(plain);
+    });
+    // let go of by hand, a material is compiled anew as well
+    const one = new MeshStandardMaterial();
+    const v = one.version;
+    paint.add(one).remove(one);
+    expect(one.version).toBe(v + 2);
+  });
+
+  it("holds the paint in three's own standard shader, and leaves one it does not know as it is", () => {
+    // what the added lines go by is still where three had it
+    expect(fragment).toContain('vec4 diffuseColor');
+    expect(fragment).toContain('ReflectedLight reflectedLight');
+    expect(ShaderChunk.metalnessmap_fragment).toContain('float metalnessFactor');
+    expect(ShaderChunk.roughnessmap_fragment).toContain('float roughnessFactor');
+    for (const anchor of ['#include <lights_fragment_end>', '#include <aomap_fragment>', '#include <opaque_fragment>', '#include <tonemapping_fragment>']) expect(fragment.split(anchor).length, anchor).toBe(2);
+
+    const held = heldShader(fragment);
+    const at = (text: string) => {
+      expect(held.split(text).length, text).toBe(2);
+      return held.indexOf(text);
+    };
+    // the light is pulled in where it has all been added up, before anything is made of it
+    expect(at('lit > 1.0 ? uPaintHold : uPaintShade')).toBeGreaterThan(at('#include <lights_fragment_end>'));
+    expect(at('lit > 1.0 ? uPaintHold : uPaintShade')).toBeLessThan(at('#include <aomap_fragment>'));
+    // and the tone mapping is made up for where the colour is written out, before it is mapped
+    expect(at('paintUnAces(paintNeutral(gl_FragColor.rgb')).toBeGreaterThan(at('#include <opaque_fragment>'));
+    expect(at('paintUnAces(paintNeutral(gl_FragColor.rgb')).toBeLessThan(at('#include <tonemapping_fragment>'));
+    for (const name of NAMES) expect(held, name).toContain(`uniform float ${name};`);
+    expect(held.replace(/^[\s\S]*?#define STANDARD/, '#define STANDARD').length).toBeGreaterThan(fragment.length);
+    expect(heldShader(held)).toBe(held);
+    const other = 'void main() { gl_FragColor = vec4(1.0); }';
+    expect(heldShader(other)).toBe(other);
+
+    // a material with a hook of its own keeps it
+    const m = new MeshStandardMaterial();
+    let own = 0;
+    m.onBeforeCompile = (shader) => {
+      own++;
+      shader.fragmentShader = '// mine\n' + shader.fragmentShader;
+    };
+    const paint = new PaintHold().add(m);
+    const shader = compile(m);
+    expect(own).toBe(1);
+    expect(shader.fragmentShader).toContain('// mine');
+    expect(shader.fragmentShader).toContain('uPaintHold');
+    // only three's standard materials are held, and each by one holder at a time
+    const basic = new MeshBasicMaterial();
+    const standard = new MeshStandardMaterial();
+    paint.add(new Group().add(new Mesh(new BufferGeometry(), [basic, standard]), new Sprite()));
+    expect(paint.materials).toEqual([m, standard]);
+    expect(basic.onBeforeCompile).toBe(Material.prototype.onBeforeCompile);
+    const second = new PaintHold({ hold: 0.2 }).add(m);
+    expect(paint.materials).toEqual([standard]);
+    expect(second.materials).toEqual([m]);
+    expect(compile(m).fragmentShader.split('uniform float uPaintHold;').length).toBe(2);
+    expect(own).toBe(2);
+  });
+
+  it('follows its fields, and the renderer it is drawn by', () => {
+    const m = new MeshStandardMaterial();
+    const paint = new PaintHold().add(m);
+    const u = compile(m).uniforms;
+    draw(m, { toneMapping: ACESFilmicToneMapping, toneMappingExposure: 0.7 });
+    expect([u.uPaintHold.value, u.uPaintShade.value, u.uPaintLevel.value, u.uPaintShine.value]).toEqual([0.6, 0.5, 2, 0.3]);
+    expect([u.uPaintTone.value, u.uPaintExposure.value]).toEqual([1, 0.7]);
+    // a tone mapping it cannot undo is left to do its work
+    for (const toneMapping of [NoToneMapping, NeutralToneMapping, AgXToneMapping, ReinhardToneMapping]) {
+      draw(m, { toneMapping, toneMappingExposure: 1 });
+      expect(u.uPaintTone.value, String(toneMapping)).toBe(0);
+    }
+    // a game that maps its tones in a pass of its own says so
+    paint.tone = 'aces';
+    paint.exposure = 1.3;
+    draw(m, { toneMapping: NoToneMapping, toneMappingExposure: 1 });
+    expect([u.uPaintTone.value, u.uPaintExposure.value]).toEqual([1, 1.3]);
+    paint.tone = false;
+    paint.level = 0.4;
+    paint.shine = 1;
+    draw(m, { toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1 });
+    expect([u.uPaintTone.value, u.uPaintLevel.value, u.uPaintShine.value]).toEqual([0, 0.4, 1]);
+    // let go of, it hears no more
+    paint.remove();
+    paint.level = 3;
+    draw(m, { toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1 });
+    expect(u.uPaintLevel.value).toBe(0.4);
+  });
+
+  it('pulls the light towards its level: less of a hard sun, more of the shade', () => {
+    const paint = new PaintHold();
+    expect(paint.shown(paint.level)).toBeCloseTo(paint.level);
+    const lights = [0.02, 0.1, 0.25, 0.7, 1.3, 2, 3, 5, 9];
+    lights.forEach((light, i) => {
+      const shown = paint.shown(light);
+      // nearer the level than the light was, on the same side of it, and in the same order
+      expect(Math.abs(Math.log(shown / paint.level)), String(light)).toBeLessThanOrEqual(Math.abs(Math.log(light / paint.level)) * 0.61);
+      expect(Math.sign(shown - paint.level), String(light)).toBe(Math.sign(light - paint.level));
+      if (i) expect(shown, String(light)).toBeGreaterThan(paint.shown(lights[i - 1]));
+    });
+    // a sun side five times as bright as the shade comes out a little over twice as bright
+    expect(paint.shown(1.3) / paint.shown(0.25)).toBeLessThan(2.4);
+    // holding nothing changes nothing, and holding everything leaves the level whatever the light
+    const none = new PaintHold({ hold: 0, shade: 0 });
+    const all = new PaintHold({ hold: 1, shade: 1, level: 1.5 });
+    for (const light of lights) {
+      expect(none.shown(light), String(light)).toBeCloseTo(light);
+      expect(all.shown(light), String(light)).toBeCloseTo(1.5);
+    }
+    // at night the paint stays lit unless the level comes down with the light
+    expect(paint.shown(0.1)).toBeGreaterThan(0.4);
+    paint.level = 0.2;
+    expect(paint.shown(0.1)).toBeLessThan(0.15);
+  });
+
+  it("gives three's ACES tone mapping what it takes to show a colour as it is", () => {
+    // three's own numbers, read out of its shader: a change there shows here
+    const src = ShaderChunk.tonemapping_pars_fragment;
+    const numbers = (from: string, to: string): number[] => {
+      const start = src.indexOf(from);
+      expect(start, from).toBeGreaterThan(-1);
+      return src.slice(start, src.indexOf(to, start)).replace(/\/\/.*$/gm, '').match(/-?\d*\.\d+/g)!.map(Number);
+    };
+    const IN = numbers('ACESInputMat = mat3(', ');');
+    const OUT = numbers('ACESOutputMat = mat3(', ');');
+    const FIT = numbers('vec3 RRTAndODTFit', 'return a / b');
+    expect([IN.length, OUT.length, FIT.length]).toEqual([9, 9, 5]);
+    expect(src).toContain('color *= toneMappingExposure / 0.6;');
+    // a GLSL mat3 is written in columns
+    const mul = (m: number[], v: number[]) => [0, 1, 2].map((i) => m[i] * v[0] + m[3 + i] * v[1] + m[6 + i] * v[2]);
+    const fit = (v: number) => (v * (v + FIT[0]) - FIT[1]) / (v * (FIT[2] * v + FIT[3]) + FIT[4]);
+    const aces = (c: number[]) => mul(OUT, mul(IN, c.map((x) => x / 0.6)).map(fit));
+    // what it does to a colour, left to itself: a skin tone comes out greyer than it went in
+    const spread = (c: number[]) => Math.max(...c) - Math.min(...c);
+    expect(spread(aces([0.8, 0.45, 0.3]))).toBeLessThan(spread([0.8, 0.45, 0.3]) * 0.75);
+    for (const c of [[0, 0, 0], [0.02, 0.02, 0.02], [0.5, 0.5, 0.5], [0.8, 0.45, 0.3], [0.9, 0.2, 0.1], [0.05, 0.3, 0.6], [0.2, 0.6, 0.1], [0, 0.8, 0], [0.95, 0.9, 0.8]] as [number, number, number][]) {
+      const back = aces(unAces(c));
+      c.forEach((x, i) => expect(back[i], `${c} [${i}]`).toBeCloseTo(x, 3));
+    }
+    // paint asks for nothing a target cannot hold; only a pure colour takes less than nothing of the others, which a float target keeps
+    expect(Math.min(...unAces([0.9, 0.2, 0.1]))).toBeGreaterThan(0);
+    expect(Math.min(...unAces([0, 0.8, 0]))).toBeLessThan(0);
+  });
+
+  it('is no part of what is exported', async () => {
+    const f = new Flexoid(PRESETS.Farmer);
+    const file = async () => {
+      const glb = await exportGLB(f, { animations: 'none' });
+      return JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, new DataView(glb).getUint32(12, true))));
+    };
+    const before = await file();
+    new PaintHold().add(f.object);
+    expect(await file()).toEqual(before);
+  });
+});
+
 describe('catalogue', () => {
   it('has parts in every slot', () => {
     for (const slot of SLOTS) expect(listParts(slot).length, slot).toBeGreaterThan(1);
@@ -222,24 +538,28 @@ describe('condition', () => {
   // cloth tears in these slots; everything else only fades, so one torn build of each is enough
   const TEARS = ['top', 'bottom', 'cape'];
   for (const slot of SLOTS) {
-    it(`every ${slot} builds worn out`, () => {
-      for (const part of listParts(slot)) {
-        for (const condition of TEARS.includes(slot) ? (['ragged', 'torn'] as const) : (['torn'] as const)) {
-          for (const bodyName of TEARS.includes(slot) ? ['default', 'largest', 'chibi'] : ['default']) {
-            const f = new Flexoid({ body: BODIES[bodyName], parts: { [slot]: part.id }, condition });
-            check(f, `${condition} ${slot}/${part.id} on ${bodyName}`);
-            f.dispose();
+    // a slot that tears builds six of each part: in two halves, so that neither runs out of time
+    const halves = TEARS.includes(slot) ? 2 : 1;
+    for (let half = 0; half < halves; half++) {
+      it(`every ${slot} builds worn out${halves > 1 ? ` (${half + 1} of ${halves})` : ''}`, () => {
+        for (const part of listParts(slot).filter((_, i) => i % halves === half)) {
+          for (const condition of TEARS.includes(slot) ? (['ragged', 'torn'] as const) : (['torn'] as const)) {
+            for (const bodyName of TEARS.includes(slot) ? ['default', 'largest', 'chibi'] : ['default']) {
+              const f = new Flexoid({ body: BODIES[bodyName], parts: { [slot]: part.id }, condition });
+              check(f, `${condition} ${slot}/${part.id} on ${bodyName}`);
+              f.dispose();
+            }
           }
         }
-      }
-    });
+      });
+    }
   }
 });
 
 describe('configuration', () => {
   for (const group of PRESET_GROUPS) {
     it(`round-trips the ${group.label} presets through JSON`, () => {
-      for (const name of group.names) {
+      for (const name of group.names.filter((n) => !group.everyday.includes(n))) {
         const a = new Flexoid(PRESETS[name]);
         const json = JSON.parse(JSON.stringify(a.toJSON())) as FlexoidConfig;
         const b = new Flexoid(json);
@@ -303,6 +623,644 @@ describe('configuration', () => {
     expect(f.getMeshes('hat')).toEqual([]);
     f.setBody({ height: 99 });
     expect(f.getBody().height).toBe(2.3);
+  });
+});
+
+describe('people', () => {
+  const wornBy = (cfg: FlexoidConfig) => {
+    const worn: Partial<Record<SlotId, PartDef>> = {};
+    for (const slot of SLOTS) {
+      const sel = cfg.parts?.[slot];
+      const id = typeof sel === 'string' ? sel : sel?.id;
+      if (id) worn[slot] = getPart(slot, id)!;
+    }
+    return worn;
+  };
+
+  it('is the hero it always was when nothing says who it is', () => {
+    expect(personBody()).toEqual(DEFAULT_BODY);
+    expect(personBody({ age: 'adult', build: 'heroic', frame: 'masculine' })).toEqual(DEFAULT_BODY);
+    const f = new Flexoid();
+    expect(f.getBody()).toEqual(DEFAULT_BODY);
+    expect(f.getPerson()).toEqual({});
+    expect(f.toJSON()).not.toHaveProperty('age');
+    f.dispose();
+  });
+
+  it('takes an age, a build and a frame as where the sliders start', () => {
+    const child = personBody({ age: 'child' });
+    expect(child.height).toBeLessThan(1.45);
+    expect(child.headSize).toBeGreaterThan(1.2);
+    expect(child.legLength).toBeLessThan(0.9);
+    const elder = personBody({ age: 'elder' });
+    expect(elder.stoop).toBeGreaterThan(0.3);
+    expect(elder.height).toBeLessThan(DEFAULT_BODY.height);
+    expect(personBody({ build: 'heavy' }).waist).toBeGreaterThan(personBody({ build: 'average' }).waist + 0.2);
+    expect(personBody({ build: 'slight' }).arms).toBeLessThan(personBody({ build: 'athletic' }).arms);
+    const she = personBody({ build: 'average', frame: 'feminine' });
+    const he = personBody({ build: 'average' });
+    expect(she.shoulders).toBeLessThan(he.shoulders);
+    expect(she.hips).toBeGreaterThan(he.hips);
+    expect(she.bust).toBeGreaterThan(0.3);
+    // whatever a config sets itself wins
+    const f = new Flexoid({ age: 'child', body: { height: 1.5 }, colors: { hair: '#b0733a' } });
+    expect(f.getBody().height).toBe(1.5);
+    expect(f.getBody().headSize).toBe(child.headSize);
+    f.dispose();
+    // every slider of every person is inside its range
+    for (const age of AGES) for (const build of BUILDS) for (const frame of FRAMES) for (const p of BODY_PARAMS) {
+      const v = personBody({ age, build, frame })[p.key];
+      expect(v >= p.min && v <= p.max, `${age} ${build} ${frame}: ${p.key} = ${v}`).toBe(true);
+    }
+  });
+
+  it('gives people faces of their own: a kind of face as the fourth word, and sliders for its shape', () => {
+    const FACE = BODY_PARAMS.filter((p) => p.group === 'Face').map((p) => p.key);
+    for (const k of ['faceWidth', 'cheeks', 'chin', 'noseWidth', 'noseBridge', 'lips', 'mouthWidth', 'eyeTilt'] as const) expect(FACE).toContain(k);
+    // a kind of face moves the sliders of the face and nothing else, and stays inside their ranges on anybody
+    expect(personBody({ features: 'even' })).toEqual(DEFAULT_BODY);
+    for (const features of FEATURES) {
+      const b = personBody({ features });
+      for (const p of BODY_PARAMS) if (p.group !== 'Face') expect(b[p.key], `${features}: ${p.key}`).toBe(DEFAULT_BODY[p.key]);
+      if (features !== 'even') expect(FACE.filter((k) => b[k] !== DEFAULT_BODY[k]).length, features).toBeGreaterThan(5);
+      for (const age of AGES) for (const frame of FRAMES) for (const p of BODY_PARAMS) {
+        const v = personBody({ age, frame, features })[p.key];
+        expect(v >= p.min && v <= p.max, `${age} ${frame} ${features}: ${p.key} = ${v}`).toBe(true);
+      }
+    }
+    // the outline of the head tells them apart from across a room: half the width at the mouth, at the nose, at the ears
+    const p = new Vector3(), n = new Vector3();
+    const outline = (cfg: FlexoidConfig): number[] => {
+      const f = new Flexoid({ parts: {}, detail: 0.6, ...cfg });
+      const { head } = f.rig.tubes;
+      const w = ['mouth', 'nose', 'ears'].map((m) => (head.surf(head.m(m), 0, p, n), p.x / f.rig.K / f.rig.params.headSize));
+      f.dispose();
+      return w;
+    };
+    const even = outline({}), heavy = outline({ features: 'heavy' }), long = outline({ features: 'long' }), heart = outline({ features: 'heart' });
+    expect(heavy[0]).toBeGreaterThan(even[0] * 1.12);
+    expect(long[0]).toBeLessThan(even[0] * 0.92);
+    expect(long[2]).toBeLessThan(even[2] * 0.95);
+    // (a heart: wide at the cheekbones, small at the chin)
+    expect(heart[2] / heart[0]).toBeGreaterThan((even[2] / even[0]) * 1.03);
+    // a child's face is round: full cheeks as wide as the head above them, where an adult's tapers from the ears down
+    const kid = personBody({ age: 'child' });
+    expect(kid.cheeks).toBeGreaterThan(1.3);
+    expect(kid.chin).toBeLessThan(0.8);
+    expect(kid.noseBridge).toBeLessThan(-0.5);
+    expect(kid.lips).toBeLessThan(0.85);
+    const child = outline({ age: 'child' });
+    expect(child[1] / child[2]).toBeGreaterThan(even[1] / even[2] + 0.05);
+    expect(child[0] / child[2]).toBeGreaterThan(even[0] / even[2] + 0.05);
+    // at their defaults the new sliders leave the head as it was, and each of them moves it
+    const digest = (cfg: FlexoidConfig): number => {
+      const f = new Flexoid({ parts: {}, detail: 0.6, ...cfg });
+      let sum = 0;
+      for (const m of f.getMeshes('body')) if (/head/.test(m.name)) { const at = m.geometry.getAttribute('position'); for (let i = 0; i < at.count; i++) sum += Math.abs(at.getX(i)) + 2 * at.getY(i) + 3 * at.getZ(i); }
+      f.dispose();
+      return sum;
+    };
+    const plain = digest({});
+    expect(plain).not.toBe(0);
+    expect(digest({ body: { faceWidth: 1, cheeks: 1, chin: 1, noseWidth: 1, noseBridge: 0, lips: 1, mouthWidth: 1, eyeTilt: 0 } })).toBe(plain);
+    for (const k of ['faceWidth', 'cheeks', 'chin', 'noseWidth', 'noseBridge', 'lips', 'mouthWidth', 'eyeTilt'] as const) {
+      const q = BODY_PARAMS.find((r) => r.key === k)!;
+      for (const v of q.min < 0 ? [q.min, q.max] : [q.max]) expect(digest({ body: { [k]: v } }), `${k} ${v}`).not.toBe(plain);
+    }
+    // the word is kept, read back, set and repaired like the other three
+    const f = new Flexoid({ features: 'hawk' });
+    expect(f.getPerson()).toEqual({ features: 'hawk' });
+    expect(f.toJSON().features).toBe('hawk');
+    expect(f.getBody()).toEqual(personBody({ features: 'hawk' }));
+    f.setPerson({ features: 'round' });
+    expect(f.getBody()).toEqual(personBody({ features: 'round' }));
+    // (a new kind of face alone leaves the body as it was set; any other word starts the sliders again)
+    f.setBody({ height: 1.9, jaw: 0.8 });
+    f.setPerson({ features: 'lean' });
+    expect(f.getBody()).toEqual({ ...personBody({ features: 'lean' }), height: 1.9 });
+    f.setPerson({ build: 'slight' });
+    expect(f.getBody()).toEqual(personBody({ build: 'slight', features: 'lean' }));
+    f.dispose();
+    expect(describeCatalogue().person.find((w) => w.key === 'features')!.options.map((o) => o.id)).toEqual([...FEATURES]);
+    expect(validateConfig({ features: 'Square' }).config.features).toBe('square');
+    expect(validateConfig({ features: 'pretty' }).changes[0].path).toBe('features');
+  });
+
+  it('draws people at random with faces of their own, and gives the presets theirs', () => {
+    const FACE = BODY_PARAMS.filter((p) => p.group === 'Face').map((p) => p.key);
+    // every slider of the face at once, at either end, still builds a whole character
+    for (const end of ['min', 'max'] as const) {
+      const f = new Flexoid({ body: Object.fromEntries(FACE.map((k) => [k, BODY_PARAMS.find((q) => q.key === k)![end]])), parts: { hair: 'short', top: 'tee', bottom: 'jeans', glasses: 'round', hat: 'cap', beard: 'full' } });
+      f.object.traverse((o) => {
+        if (!(o instanceof SkinnedMesh)) return;
+        const at = o.geometry.getAttribute('position');
+        for (let i = 0; i < at.count; i += 7) expect(Number.isFinite(at.getX(i) + at.getY(i) + at.getZ(i))).toBe(true);
+      });
+      f.dispose();
+    }
+    // a seed's face is its own, whatever else is asked of it, and a crowd is not one family
+    expect(randomFace(7)).toEqual(randomFace(7));
+    expect(randomFace(7)).not.toEqual(randomFace(8));
+    expect(randomFeatures(7, 'feminine')).toBe(randomFeatures(7, 'feminine'));
+    const kinds = new Set<string>();
+    const faces = new Set<string>();
+    for (let seed = 1; seed <= 40; seed++) {
+      const cfg = randomPerson(seed, { walk: 'townsfolk' });
+      expect(FEATURES).toContain(cfg.features);
+      kinds.add(cfg.features!);
+      faces.add(JSON.stringify(randomFace(seed)));
+      // (what it was given for a face is what it has: nothing of it is clamped or dropped)
+      const wild = randomConfig(seed);
+      expect(FEATURES).toContain(wild.features);
+      for (const c of [cfg, wild]) expect(validateConfig(c).changes.filter((ch) => !ch.path.startsWith('parts')), `seed ${seed}`).toEqual([]);
+      // asking for a kind of face changes the face and leaves the clothes
+      const lean = randomPerson(seed, { walk: 'townsfolk', features: 'lean' });
+      expect(lean.features).toBe('lean');
+      expect(lean.parts).toEqual(cfg.parts);
+      expect(lean.colors).toEqual(cfg.colors);
+    }
+    expect(kinds.size).toBeGreaterThanOrEqual(8);
+    expect(faces.size).toBe(40);
+    // and so are the presets
+    const used = new Set(Object.values(PRESETS).map((c) => c.features ?? 'even'));
+    expect(used.size).toBe(FEATURES.length);
+    for (const g of PRESET_GROUPS) expect(new Set(g.names.map((n) => PRESETS[n].features ?? 'even')).size, g.label).toBeGreaterThanOrEqual(6);
+  });
+
+  it('gives a body with a bust two rounded forms on the chest, which clothes lie over', () => {
+    const she = new Flexoid({ frame: 'feminine', body: { bust: 0.6 } });
+    const flat = new Flexoid({ frame: 'feminine', body: { bust: 0 } });
+    const dressed = new Flexoid({ frame: 'feminine', body: { bust: 0.6 }, parts: { top: 'tee' } });
+    const { bust, tubes, K } = she.rig;
+    if (!bust) throw new Error('no bust');
+    // a flat chest has none, and its torso is the rings alone
+    expect(flat.rig.bust).toBeNull();
+    expect(flat.rig.tubes.torso.relief).toBeUndefined();
+    // fullest at the two apexes, the same on both sides, whatever lies on it: skin (0), a shirt, a stiff sheet (1)
+    for (const side of [1, -1]) for (const span of [0, 0.4, 1]) expect(bust.height(side * bust.apexX, bust.apexY, span)).toBeCloseTo(bust.depth, 3);
+    expect(bust.depth).toBeGreaterThan(0.03);
+    expect(bust.apexY).toBeLessThan(tubes.torso.sOf(tubes.torso.m('chest')));
+    // between them bare skin is back on the breastbone, a sheet is held up most of the way across, and cloth lies
+    // between the two, the closer to the skin the closer it fits
+    const mid = (span: number) => bust.height(0, bust.apexY, span) / bust.depth;
+    expect(mid(0)).toBe(0);
+    expect(mid(1)).toBeGreaterThan(0.5);
+    expect(mid(1)).toBeLessThan(0.85);
+    expect(mid(0.4)).toBeGreaterThan(0.15);
+    expect(mid(0.4)).toBeLessThan(0.4);
+    for (const [a, b] of [[0, 0.12], [0.12, 0.25], [0.25, 0.4], [0.4, 0.65], [0.65, 1]]) expect(mid(a)).toBeLessThan(mid(b));
+    // under them the skin ends in a fold, and a sheet hangs on a little way
+    expect(bust.height(bust.apexX, bust.foldY - 0.001, 0)).toBe(0);
+    expect(bust.height(bust.apexX, bust.foldY - 0.001, 1)).toBeGreaterThan(0.2 * bust.depth);
+    expect(bust.height(bust.apexX, bust.foldY - 0.04, 1)).toBe(0);
+    // nothing of it reaches the collarbones, the sides or the back
+    const p = new Vector3();
+    for (const [x, y, z] of [[bust.apexX, tubes.torso.sOf(tubes.torso.m('collar')), 0.1], [0.19, bust.apexY, 0.02], [bust.apexX, bust.apexY, -0.1]]) {
+      bust.lift(p.set(x, y, z));
+      expect(p.toArray()).toEqual([x, y, z]);
+    }
+    // it is on the torso's own surface: the skin, and what is worn over the skin, stand further forward than on a flat chest
+    const front = (f: Flexoid, name: RegExp): number => {
+      let far = -Infinity;
+      f.object.traverse((o) => {
+        if (!(o instanceof SkinnedMesh) || !name.test(o.name)) return;
+        const at = o.geometry.getAttribute('position');
+        for (let i = 0; i < at.count; i++) if (at.getY(i) > bust.foldY * K && at.getY(i) < (bust.apexY + 0.05) * K) far = Math.max(far, at.getZ(i) / K);
+      });
+      return far;
+    };
+    expect(front(she, /^body_skin/) - front(flat, /^body_skin/)).toBeGreaterThan(0.3 * bust.depth);
+    expect(front(dressed, /^top_main/)).toBeGreaterThan(front(she, /^body_skin/));
+    expect(front(dressed, /^top_main/) - front(she, /^body_skin/)).toBeLessThan(0.03);
+    // each top lies on it its own way: skin tight, cut close, a shirt, a jacket, plate
+    const spans = ['bodysuit', 'tank', 'tee', 'hoodie', 'plate'].map((top) => {
+      const f = new Flexoid({ frame: 'feminine', body: { bust: 0.6 }, parts: { top } });
+      const span = f.rig.bust!.span;
+      f.dispose();
+      return span;
+    });
+    for (let i = 1; i < spans.length; i++) expect(spans[i]).toBeGreaterThan(spans[i - 1]);
+    expect(spans[spans.length - 1]).toBe(1);
+    expect(dressed.rig.bust!.span).toBe(spans[2]);
+    expect(she.rig.bust!.span).toBe(0);
+    // so a shirt shows the hollow between the two forms, and a breastplate bridges it: how far the cloth at the
+    // breastbone lies behind the cloth at the fullest point
+    const plated = new Flexoid({ frame: 'feminine', body: { bust: 0.6 }, parts: { top: 'plate' } });
+    const hollow = (f: Flexoid): number => {
+      const z = (x: number): number => {
+        let far = -Infinity;
+        for (const m of f.getMeshes('top')) {
+          if (m.name !== 'top_main') continue;
+          const at = m.geometry.getAttribute('position');
+          for (let i = 0; i < at.count; i++) if (Math.abs(at.getX(i) / K - x) < 0.014 && Math.abs(at.getY(i) / K - bust.apexY) < 0.012) far = Math.max(far, at.getZ(i) / K);
+        }
+        return far;
+      };
+      return z(bust.apexX) - z(0);
+    };
+    expect(hollow(dressed)).toBeGreaterThan(0.45 * bust.depth);
+    expect(hollow(dressed)).toBeGreaterThan(hollow(plated) + 0.25 * bust.depth);
+    // the pull across the hollow and the turn under each form are drawn on cloth that lies close, and only on a bust
+    const ink = (f: Flexoid): number => f.getMeshes('top').find((m) => m.name === 'top_ink')?.geometry.getAttribute('position').count ?? 0;
+    const flatTee = new Flexoid({ frame: 'feminine', body: { bust: 0 }, parts: { top: 'tee' } });
+    const hooded = (b: number) => new Flexoid({ frame: 'feminine', body: { bust: b }, parts: { top: 'hoodie' } });
+    const [h0, h1] = [hooded(0), hooded(0.6)];
+    expect(ink(dressed)).toBeGreaterThan(ink(flatTee) + 200);
+    expect(ink(h1)).toBe(ink(h0));
+    for (const f of [plated, flatTee, h0, h1]) f.dispose();
+    // a fuller bust stands further off the chest and sits lower
+    const full = new Flexoid({ frame: 'feminine', body: { bust: 1 } });
+    expect(full.rig.bust!.depth).toBeGreaterThan(bust.depth * 1.3);
+    expect(full.rig.bust!.apexY).toBeLessThan(bust.apexY);
+    for (const f of [she, flat, dressed, full]) f.dispose();
+  });
+
+  it('draws a face no harder than it is, and a woman\'s lashes full', () => {
+    // how much ink and shade is on the face: the mean darkness of its texture, on the same head at the same size
+    // (a skin colour of its own, so that no face painted by an earlier test at another size is handed back from the cache)
+    const inked = (config: FlexoidConfig): number => {
+      const f = new Flexoid({ parts: {}, colors: { skin: '#c7a17e' }, ...config }, { faceResolution: 256 });
+      const image = (f.getMeshes('body').find((m) => m.name === 'body_head')!.material as any).map.image;
+      const data = image.data as Uint8Array;
+      expect(image.width).toBe(256);
+      let n = 0;
+      for (let i = 0; i < data.length; i += 4) n += 255 - Math.max(data[i], data[i + 1], data[i + 2]);
+      f.dispose();
+      return n / (data.length / 4);
+    };
+    // an ordinary face is its features and little else: the lines across the cheeks and up the nose are a hard face's
+    const none = inked({ face: { lines: 'none' } });
+    const light = inked({ face: { lines: 'light' } });
+    const heavy = inked({ face: { lines: 'heavy' } });
+    const aged = inked({ face: { lines: 'aged' } });
+    expect(light).toBeGreaterThanOrEqual(none);
+    expect(light - none).toBeLessThan(0.25 * (heavy - none));
+    expect(aged).toBeGreaterThan(heavy);
+    // the lashes: plain unless asked for, full on the feminine frame at every age, and following the frame when it changes
+    expect(new Set(FACE_OPTIONS.lashes)).toEqual(new Set(['plain', 'full']));
+    expect(inked({ face: { lashes: 'full' } }) - inked({ face: { lashes: 'plain' } })).toBeGreaterThan(5 * (light - none));
+    expect(inked({})).toBe(inked({ face: { lashes: 'plain' } }));
+    for (const age of AGES) {
+      const she = new Flexoid({ age, frame: 'feminine' }, { faceResolution: 64 });
+      const he = new Flexoid({ age, frame: 'masculine' }, { faceResolution: 64 });
+      expect(she.getFace().lashes, age).toBe('full');
+      expect(he.getFace().lashes, age).toBe('plain');
+      expect(new Flexoid({ age, frame: 'feminine', face: { lashes: 'plain' } }, { faceResolution: 64 }).getFace().lashes).toBe('plain');
+      he.setPerson({ frame: 'feminine' });
+      expect(he.getFace().lashes).toBe('full');
+      expect(he.getFace().lines).toBe(she.getFace().lines);
+      he.setPerson({ frame: 'masculine' });
+      expect(he.getFace().lashes).toBe('plain');
+      she.dispose();
+      he.dispose();
+    }
+    // a random character's lashes go with its body, and take no draw of their own
+    for (let seed = 1; seed <= 12; seed++) {
+      const c = randomConfig(seed);
+      expect(c.face!.lashes, `seed ${seed}`).toBe(c.body!.bust ? 'full' : 'plain');
+    }
+    // every preset with a bust is drawn with them
+    for (const [name, preset] of Object.entries(PRESETS)) {
+      const bust = preset.body?.bust ?? (preset.age === 'child' ? 0 : personBody(preset).bust);
+      if (bust > 0) expect({ ...personFace(preset), ...preset.face }.lashes, name).toBe('full');
+    }
+  });
+
+  it('builds every kind of person, dressed', () => {
+    const parts = { hair: 'short', top: 'coverall', bottom: 'coverall', boots: 'workboots', harness: 'apron', belt: 'toolbelt', hat: 'flatcap' };
+    for (const age of AGES) {
+      for (const build of BUILDS) {
+        for (const frame of FRAMES) {
+          const f = new Flexoid({ age, build, frame, parts });
+          check(f, `${age} ${build} ${frame}`);
+          f.dispose();
+        }
+      }
+    }
+  });
+
+  it('greys and lines an elder, and remembers who it is', () => {
+    const f = new Flexoid({ age: 'elder', build: 'slight', frame: 'feminine', parts: { hair: 'bun' } });
+    expect(f.getFace().lines).toBe('aged');
+    expect(f.toJSON().colors?.hair).toBe('#9a9a9a');
+    const json = JSON.parse(JSON.stringify(f.toJSON())) as FlexoidConfig;
+    expect(json).toMatchObject({ age: 'elder', build: 'slight', frame: 'feminine' });
+    const g = new Flexoid(json);
+    expect(g.toJSON()).toEqual(f.toJSON());
+    expect(g.getBody()).toEqual(f.getBody());
+    // changing who it is moves the sliders, the face and grey hair with it
+    g.setPerson({ age: 'adult' });
+    expect(g.getPerson()).toEqual({ age: 'adult', build: 'slight', frame: 'feminine' });
+    expect(g.getBody()).toEqual(personBody({ age: 'adult', build: 'slight', frame: 'feminine' }));
+    expect(g.getFace().lines).toBe('light');
+    expect(g.toJSON().colors?.hair).not.toBe('#9a9a9a');
+    g.setPerson({ age: 'child' });
+    expect(g.getFace().lines).toBe('none');
+    expect(g.getBody().height).toBeLessThan(1.45);
+    f.dispose();
+    g.dispose();
+  });
+
+  it('bends an elder in every clip but the T-pose', () => {
+    const lean = (cfg: FlexoidConfig, clip: 'Idle' | 'Walk' | 'TPose') => {
+      const f = new Flexoid(cfg);
+      f.play(clip, { fade: 0 });
+      f.update(0.4);
+      f.object.updateMatrixWorld(true);
+      const at = (bone: 'Head' | 'Hips') => f.bones[bone].getWorldPosition(f.bones.Root.position.clone());
+      const out = (at('Head').z - at('Hips').z) / f.getBody().height;
+      f.dispose();
+      return out;
+    };
+    for (const clip of ['Idle', 'Walk'] as const) expect(lean({ age: 'elder' }, clip), clip).toBeGreaterThan(lean({}, clip) + 0.03);
+    expect(lean({ age: 'elder' }, 'TPose')).toBeCloseTo(lean({ body: { height: personBody({ age: 'elder' }).height } }, 'TPose'), 3);
+    // posture is a slider like any other
+    expect(lean({ body: { stoop: 1 } }, 'Idle')).toBeGreaterThan(lean({ body: { stoop: 0.5 } }, 'Idle'));
+  });
+
+  it('has ordinary people ready-made in every world', () => {
+    const cat = describeCatalogue();
+    for (const group of PRESET_GROUPS) {
+      expect(group.everyday.length, group.label).toBeGreaterThan(1);
+      for (const name of group.everyday) {
+        const e = EVERYDAY_PRESETS[name];
+        expect(PRESETS[name]).toBe(e.config);
+        expect(e.theme).toBe(group.theme);
+        expect(e.about.length, name).toBeGreaterThan(30);
+        expect(cat.presets.find((p) => p.name === name)).toMatchObject({ theme: e.theme, walk: e.walk, about: e.about });
+        // dressed from their own world, in colours those parts have
+        for (const [slot, def] of Object.entries(wornBy(e.config)) as [SlotId, PartDef][]) {
+          expect(!def.themes || def.themes.includes(e.theme), `${name} ${slot}/${def.id}`).toBe(true);
+          const sel = e.config.parts![slot];
+          if (typeof sel === 'object' && sel?.colors) for (const ch of Object.keys(sel.colors)) expect(def.channels[ch], `${name} ${slot}/${def.id}.${ch}`).toBeTruthy();
+        }
+        expect(findClashes(wornBy(e.config)), name).toEqual([]);
+        expect(validateConfig(e.config, e.theme).changes, name).toEqual([]);
+        // an ordinary person says who they are and leaves most sliders alone
+        expect(e.config.age ?? e.config.build ?? e.config.frame, name).toBeTruthy();
+        expect(e.config.build, name).not.toBe('heroic');
+      }
+    }
+    const everyday = Object.values(EVERYDAY_PRESETS);
+    for (const age of AGES) expect(everyday.some((e) => (e.config.age ?? 'adult') === age), age).toBe(true);
+    expect(new Set(everyday.map((e) => e.config.colors?.skin)).size).toBeGreaterThan(6);
+    expect(everyday.filter((e) => e.config.frame === 'feminine').length).toBeGreaterThan(5);
+  });
+
+  it('round-trips the everyday presets through JSON', () => {
+    for (const [name, e] of Object.entries(EVERYDAY_PRESETS)) {
+      const a = new Flexoid(e.config);
+      const json = JSON.parse(JSON.stringify(a.toJSON())) as FlexoidConfig;
+      const b = new Flexoid(json);
+      expect(b.toJSON(), name).toEqual(a.toJSON());
+      expect(b.stats(), name).toEqual(a.stats());
+      a.dispose();
+      b.dispose();
+    }
+  });
+
+  it('draws the people of a walk of life, in every world', () => {
+    for (const theme of THEMES) {
+      for (const walk of WALKS) {
+        for (let seed = 1; seed <= 8; seed++) {
+          const cfg = randomConfig(seed, { theme, walk });
+          const what = `${theme} ${walk} ${seed}`;
+          expect(randomConfig(seed, { theme, walk }), what).toEqual(cfg);
+          expect(randomPerson(seed, { theme, walk }), what).toEqual(cfg);
+          expect(AGES.includes(cfg.age!) && BUILDS.includes(cfg.build!) && FRAMES.includes(cfg.frame!), what).toBe(true);
+          const worn = wornBy(cfg);
+          expect(worn.top && worn.bottom && worn.boots, `${what} is dressed`).toBeTruthy();
+          for (const [slot, def] of Object.entries(worn) as [SlotId, PartDef][]) {
+            expect(!def.themes || def.themes.includes(theme), `${what} ${slot}/${def.id} belongs`).toBe(true);
+            expect(def.walks?.length, `${what} ${slot}/${def.id} is worn by someone`).not.toBe(0);
+            // only the clothes everyone needs are borrowed from another walk of life
+            if (!['top', 'bottom', 'boots'].includes(slot)) expect(!def.walks || def.walks.includes(walk), `${what} ${slot}/${def.id} suits`).toBe(true);
+            if (!['guard', 'rogue', 'traveller', 'gentry'].includes(walk) || cfg.age === 'child') expect(def.tags ?? [], `${what} ${slot}/${def.id}`).not.toContain('weapon');
+          }
+          if (worn.top!.tags?.includes('onepiece')) expect(worn.bottom!.id, what).toBe(worn.top!.id);
+          else expect(worn.bottom!.tags ?? [], what).not.toContain('onepiece');
+          expect(worn.bottom!.id, what).not.toBe('briefs');
+          if (cfg.age === 'child' || cfg.frame === 'feminine') expect(worn.beard, what).toBeUndefined();
+          expect(findClashes(worn), what).toEqual([]);
+          expect(validateConfig(cfg, theme).changes, what).toEqual([]);
+          expect(SKIN_TONES.slice(0, 8), what).toContain(cfg.colors!.skin);
+        }
+      }
+    }
+  });
+
+  it('builds them, and keeps to what it is told about them', () => {
+    let n = 0;
+    for (const theme of THEMES) {
+      for (const walk of WALKS) {
+        if (n++ % 3) continue;
+        const f = new Flexoid(randomConfig(n, { theme, walk }));
+        check(f, `${theme} ${walk}`);
+        f.dispose();
+      }
+    }
+    for (let seed = 1; seed <= 20; seed++) {
+      expect(randomConfig(seed, { walk: 'guard', age: 'child' }).age).toBe('child');
+      expect(randomConfig(seed, { age: 'elder', build: 'heavy', frame: 'feminine' })).toMatchObject({ age: 'elder', build: 'heavy', frame: 'feminine' });
+      // an option changes that one thing about the person, not who else they are
+      const a = randomConfig(seed, { walk: 'townsfolk' });
+      const b = randomConfig(seed, { walk: 'townsfolk', build: 'slight' });
+      expect(b.age).toBe(a.age);
+      expect(b.frame).toBe(a.frame);
+      expect(b.colors).toEqual(a.colors);
+    }
+    // without a walk of life or a word about the person it is the generator it always was
+    expect(randomConfig(7, { theme: 'modern' })).not.toHaveProperty('age');
+  });
+
+  it('makes a crowd of many kinds', () => {
+    const crowd = Array.from({ length: 240 }, (_, i) => randomConfig(i + 1, { theme: 'historic', walk: 'townsfolk' }));
+    const count = <T>(of: (c: FlexoidConfig) => T) => {
+      const m = new Map<T, number>();
+      for (const c of crowd) m.set(of(c), (m.get(of(c)) ?? 0) + 1);
+      return m;
+    };
+    const skin = count((c) => c.colors!.skin);
+    expect(skin.size).toBe(8);
+    for (const n of skin.values()) expect(n).toBeGreaterThan(12);
+    const ages = count((c) => c.age);
+    expect(ages.get('adult')!).toBeGreaterThan(130);
+    expect(ages.get('elder')!).toBeGreaterThan(20);
+    expect(ages.get('child')!).toBeGreaterThan(10);
+    const builds = count((c) => c.build);
+    expect(builds.get('heroic') ?? 0).toBe(0);
+    for (const b of ['slight', 'average', 'heavy'] as const) expect(builds.get(b)!, b).toBeGreaterThan(25);
+    const frames = count((c) => c.frame);
+    expect(Math.abs(frames.get('feminine')! - 120)).toBeLessThan(30);
+    expect(count((c) => c.colors!.hair).size).toBeGreaterThan(6);
+    // elders are grey or white, nine in ten
+    const old = crowd.filter((c) => c.age === 'elder');
+    expect(old.filter((c) => ['#9a9a9a', '#f3efe6'].includes(c.colors!.hair!)).length).toBeGreaterThan(old.length * 0.7);
+    // a skirt or a dress on a man is the exception
+    const men = crowd.filter((c) => c.frame === 'masculine' && c.age !== 'child');
+    const skirted = men.filter((c) => ['longskirt', 'skirt'].includes(typeof c.parts!.bottom === 'string' ? c.parts!.bottom : (c.parts!.bottom?.id ?? '')));
+    expect(skirted.length).toBeLessThan(men.length * 0.2);
+    expect(count((c) => JSON.stringify(c.parts)).size).toBeGreaterThan(220);
+  });
+});
+
+describe('catalogue as data', () => {
+  type Schema = { type?: unknown; enum?: unknown[]; properties?: Record<string, Schema>; required?: string[]; additionalProperties?: unknown; description?: string };
+  /** What a strict response format refuses or caps: unions, optional keys, open objects, bounds. */
+  function refused(s: Schema, path = '$'): string[] {
+    const bad = ['anyOf', 'oneOf', 'allOf', 'not', '$ref', 'minimum', 'maximum', 'pattern', 'minLength', 'maxLength'].filter((k) => k in s).map((k) => `${path}: ${k}`);
+    if (typeof s.type !== 'string') bad.push(`${path}: type ${JSON.stringify(s.type)}`);
+    if (s.enum && new Set(s.enum.map((e) => String(e).toLowerCase())).size !== s.enum.length) bad.push(`${path}: enum values differ only in case`);
+    if (s.type !== 'object') return bad;
+    if (s.additionalProperties !== false) bad.push(`${path}: open object`);
+    if (JSON.stringify(s.required) !== JSON.stringify(Object.keys(s.properties ?? {}))) bad.push(`${path}: optional keys`);
+    for (const [k, v] of Object.entries(s.properties ?? {})) bad.push(...refused(v, `${path}.${k}`));
+    return bad;
+  }
+  /** Some answer the schema allows, sliders out of range included. */
+  function answer(s: Schema, r: () => number): unknown {
+    if (s.type === 'object') return Object.fromEntries(Object.entries(s.properties!).map(([k, v]) => [k, answer(v, r)]));
+    if (s.enum) return s.enum[Math.floor(r() * s.enum.length)];
+    if (s.type === 'number') return r() * 3;
+    return r() < 0.4 ? '' : '#' + Math.floor(r() * 0xffffff).toString(16).padStart(6, '0');
+  }
+
+  it('says of every part what it is and who would wear it', () => {
+    for (const slot of SLOTS) {
+      for (const part of listParts(slot)) {
+        expect(part.about, `${slot}/${part.id}`).toMatch(/^[A-Z].{25,}\.$/);
+        for (const walk of part.walks ?? []) expect(WALKS, `${slot}/${part.id}`).toContain(walk);
+      }
+    }
+    for (const p of BODY_PARAMS) expect(p.about, p.key).toMatch(/^[A-Z0-9].{5,}\.$/);
+  });
+
+  it('describes one world, or all of them, as plain JSON', () => {
+    for (const theme of [null, ...THEMES]) {
+      const cat = describeCatalogue(theme);
+      expect(JSON.parse(JSON.stringify(cat)), `${theme}`).toEqual(cat);
+      expect(cat.slots.map((s) => s.id)).toEqual([...SLOTS]);
+      for (const slot of cat.slots) {
+        expect(slot.parts.map((p) => p.id), `${theme} ${slot.id}`).toEqual(listParts(slot.id, theme).map((p) => p.id));
+        for (const part of slot.parts) {
+          if (theme) expect(part.themes, `${slot.id}/${part.id}`).toContain(theme);
+          expect(Object.keys(part.channels), `${slot.id}/${part.id}`).toEqual(Object.keys(getPart(slot.id, part.id)!.channels));
+        }
+      }
+      expect(cat.body.map((b) => b.key)).toEqual(BODY_PARAMS.map((p) => p.key));
+      expect(cat.face.map((f) => f.key)).toEqual(Object.keys(FACE_OPTIONS));
+      expect(cat.presets.map((p) => p.name)).toEqual(PRESET_GROUPS.filter((g) => !theme || g.theme === theme).flatMap((g) => g.names));
+      // the text for a prompt names every part, and is a fraction of the JSON
+      const text = catalogueText(theme);
+      for (const slot of cat.slots) for (const part of slot.parts) expect(text, `${slot.id}/${part.id}`).toContain(`\n- ${part.id}: ${part.about}`);
+      expect(text.length).toBeLessThan(JSON.stringify(cat).length / 2);
+    }
+    expect(describeCatalogue().clashes.length).toBe(CLASHES.length);
+    for (const clash of describeCatalogue().clashes) expect(clash.a.ids.length * clash.b.ids.length, clash.why).toBeGreaterThan(0);
+  });
+
+  it('gives a schema a strict response format accepts', () => {
+    for (const theme of [null, ...THEMES]) {
+      for (const colors of ['none', 'main', 'all'] as const) {
+        const schema = configSchema(theme, { colors }) as Schema;
+        expect(refused(schema), `${theme} ${colors}`).toEqual([]);
+        const parts = schema.properties!.parts.properties!;
+        for (const slot of SLOTS) {
+          const ids = listParts(slot, theme).map((p) => p.id);
+          if (!ids.length) expect(parts[slot], `${theme} ${slot}`).toBeUndefined();
+          else expect((colors === 'none' ? parts[slot] : parts[slot].properties!.id).enum, `${theme} ${slot}`).toEqual(slot === 'bottom' ? ids : [...ids, 'none']);
+        }
+      }
+    }
+    expect(Object.keys((configSchema('scifi', { sliders: ['height', 'waist'] }) as Schema).properties!.body.properties!)).toEqual(['height', 'waist']);
+  });
+
+  it('builds whatever fits the schema, once validated', () => {
+    for (const theme of THEMES) {
+      for (const colors of ['main', 'all'] as const) {
+        const r = rng(theme.length * 7 + colors.length);
+        const { config, changes } = validateConfig(answer(configSchema(theme, { colors }) as Schema, r), theme);
+        // nothing in an answer is an unknown key, slot or part: only sliders are clamped, colours and clashes dropped
+        for (const c of changes) expect(c.problem, c.path).toMatch(/^(out of range|no such colour|cannot be worn)/);
+        for (const slot of SLOTS) {
+          const sel = config.parts?.[slot];
+          if (!sel) continue;
+          const def = getPart(slot, typeof sel === 'string' ? sel : sel.id)!;
+          expect(def.themes?.includes(theme) ?? true, `${theme} ${slot}/${def.id}`).toBe(true);
+          if (typeof sel !== 'string') for (const [ch, col] of Object.entries(sel.colors ?? {})) expect(def.channels[ch] && col, `${slot}/${def.id}.${ch}`).toMatch(/^#[0-9a-f]{6}$/);
+        }
+        expect(validateConfig(config, theme)).toEqual({ config, changes: [] });
+        const f = new Flexoid(config);
+        check(f, `${theme} answer`);
+        f.dispose();
+      }
+    }
+  });
+
+  it('repairs a config and says what it changed', () => {
+    const { config, changes } = validateConfig(
+      {
+        body: { height: 9, waist: 'wide', wingspan: 2, chest: 1, bust: null },
+        colors: { skin: 'F80', hair: 'blonde', aura: '#ffffff', eyes: '' },
+        face: { mouth: 'grin', eyes: 'narrow' },
+        parts: {
+          hat: 'Top Hat', // a label
+          top: { id: 'TUNIC', colors: { main: '#AABBCC', sparkle: '#ffffff', trim: 'gold' }, mood: 'smug' },
+          bottom: 'none',
+          boots: 'sneakers', // present day
+          mask: 'plague',
+          glasses: 'round', // the plague mask has eye pieces
+          cape: 'wings',
+          tail: 'fox',
+          gloves: null,
+        },
+        condition: 'filthy',
+        detail: 9,
+        notes: 'a plague doctor',
+      },
+      'historic',
+    );
+    expect(config).toEqual({
+      body: { height: BODY_PARAMS.find((p) => p.key === 'height')!.max, chest: 1 },
+      colors: { skin: '#ff8800' },
+      face: { eyes: 'narrow' },
+      parts: { hat: 'tophat', top: { id: 'tunic', colors: { main: '#aabbcc' } }, bottom: 'briefs', boots: null, mask: 'plague', glasses: null, cape: null, gloves: null },
+      detail: 2,
+    });
+    const said = Object.fromEntries(changes.map((c) => [c.path, c.problem]));
+    expect(Object.keys(said).sort()).toEqual(
+      ['body.height', 'body.waist', 'body.wingspan', 'colors.aura', 'colors.hair', 'colors.skin', 'condition', 'detail', 'face.mouth', 'notes', 'parts.boots', 'parts.bottom', 'parts.cape', 'parts.glasses', 'parts.hat', 'parts.tail', 'parts.top', 'parts.top.colors.main', 'parts.top.colors.sparkle', 'parts.top.colors.trim', 'parts.top.mood'].sort(),
+    );
+    expect(said['parts.hat']).toBe('id repaired');
+    expect(said['parts.boots']).toMatch(/^not a historic/);
+    expect(said['parts.glasses']).toMatch(/^cannot be worn with mask plague/);
+    expect(said['parts.cape']).toBe('no such part');
+    expect(said['body.height']).toMatch(/^out of range/);
+    // a second pass finds nothing left to do
+    expect(validateConfig(config, 'historic')).toEqual({ config, changes: [] });
+    expect(validateConfig('a knight').config).toEqual({ parts: { bottom: 'briefs' } });
+  });
+
+  it('knows what cannot be worn together, by tag', () => {
+    const worn = (parts: Partial<Record<(typeof SLOTS)[number], string>>) => validateConfig({ parts: { bottom: 'jeans', ...parts } }).config.parts!;
+    expect(worn({ hat: 'spacehelmet', mask: 'rebreather', beard: 'long' })).toMatchObject({ hat: 'spacehelmet', mask: null, beard: null });
+    expect(worn({ hat: 'knight', beard: 'long' })).toMatchObject({ hat: 'knight', beard: 'long' });
+    expect(worn({ mask: 'bandit', beard: 'goatee' })).toMatchObject({ mask: 'bandit', beard: null });
+    expect(worn({ mask: 'veil', beard: 'goatee' })).toMatchObject({ mask: 'veil', beard: 'goatee' });
+    expect(worn({ mask: 'veil', beard: 'chops' })).toMatchObject({ mask: 'veil', beard: null });
+    expect(worn({ shoulders: 'pauldrons', harness: 'guard' })).toMatchObject({ shoulders: 'pauldrons', harness: null });
+    expect(findClashes({ hat: getPart('hat', 'cap'), mask: getPart('mask', 'gasmask'), glasses: getPart('glasses', 'round') }).map((c) => c.drop)).toEqual(['glasses']);
+  });
+
+  it('leaves presets and good configs as they are', () => {
+    for (const [name, preset] of Object.entries(PRESETS)) expect(validateConfig(preset).changes, name).toEqual([]);
+    for (const name of ['Knight', 'Caravaneer']) {
+      const a = new Flexoid(PRESETS[name]);
+      const b = new Flexoid(validateConfig(a.toJSON()).config);
+      expect(b.toJSON(), name).toEqual(a.toJSON());
+      a.dispose();
+      b.dispose();
+    }
   });
 });
 
@@ -439,6 +1397,114 @@ describe('animation', () => {
     }
   });
 
+  const TOWNSFOLK: FlexoidConfig[] = [{}, { body: BODIES.chibi }, { age: 'elder', build: 'heavy' }, { frame: 'feminine', build: 'slight' }];
+
+  it('stands a crowd about quietly: arms by the sides or hands together, and less going on than in Idle', () => {
+    const CALM = ['Stand', 'StandEasy', 'HandsClasped'] as const;
+    for (const name of CALM) expect(CLIP_INFO[name], name).toMatchObject({ group: 'Basics', loop: true });
+    for (const config of TOWNSFOLK) {
+      const f = new Flexoid(config, { faceResolution: 64 });
+      const h = f.getBody().height;
+      const at = (bone: (typeof BONE_NAMES)[number]) => f.bones[bone].getWorldPosition(new Vector3());
+      // over one loop: how far apart the hands get, how far each wanders, whether the feet stay, and where the hips are over them
+      const watch = (name: ClipName) => {
+        const N = 48;
+        const box = [0, 1].map(() => ({ lo: new Vector3().setScalar(Infinity), hi: new Vector3().setScalar(-Infinity) }));
+        const stood: Vector3[] = [];
+        const seen = { apart: 0, wander: 0, feet: 0, lean: 0, ahead: Infinity, low: Infinity, high: -Infinity };
+        f.play(name, { fade: 0 });
+        for (let i = 0; i < N; i++) {
+          f.update(i ? CLIP_INFO[name].duration / N : 0);
+          f.object.updateMatrixWorld(true);
+          const hands = [at('LeftHand'), at('RightHand')];
+          const feet = [at('LeftFoot'), at('RightFoot')];
+          if (!i) stood.push(...feet);
+          hands.forEach((p, k) => (box[k].lo.min(p), box[k].hi.max(p)));
+          seen.apart = Math.max(seen.apart, hands[0].distanceTo(hands[1]) / h);
+          feet.forEach((p, k) => (seen.feet = Math.max(seen.feet, p.distanceTo(stood[k]) / h)));
+          seen.lean += (at('Hips').x - (feet[0].x + feet[1].x) / 2) / h / N;
+          for (const p of hands) {
+            seen.ahead = Math.min(seen.ahead, (p.z - at('Hips').z) / h);
+            seen.low = Math.min(seen.low, (p.y - at('Hips').y) / h);
+            seen.high = Math.max(seen.high, (p.y - at('Chest').y) / h);
+          }
+        }
+        seen.wander = Math.max(...box.map((b) => b.hi.distanceTo(b.lo))) / h;
+        return seen;
+      };
+      const idle = watch('Idle');
+      const calm = Object.fromEntries(CALM.map((name) => [name, watch(name)]));
+      for (const name of CALM) {
+        expect(calm[name].apart, `${name}: the hands nearer the body than Idle's`).toBeLessThan(idle.apart - 0.02);
+        expect(calm[name].wander, `${name}: the hands hardly move`).toBeLessThan(idle.wander * 0.8);
+        expect(calm[name].feet, `${name}: the feet stay where they are`).toBeLessThan(0.002);
+      }
+      // Idle has its weight on the right leg, StandEasy on the left, Stand on both: a crowd need not all lean one way
+      expect(idle.lean).toBeLessThan(-0.02);
+      expect(calm.StandEasy.lean).toBeGreaterThan(0.02);
+      expect(Math.abs(calm.Stand.lean)).toBeLessThan(0.012);
+      // clasped: the wrists together all the way round, in front of the hips and below the chest
+      expect(calm.HandsClasped.apart).toBeLessThan(0.08);
+      expect(calm.HandsClasped.ahead).toBeGreaterThan(0.03);
+      expect(calm.HandsClasped.low).toBeGreaterThan(-0.1);
+      expect(calm.HandsClasped.high).toBeLessThan(-0.05);
+      f.dispose();
+    }
+  });
+
+  it('mends a machine with one hand braced on it, and argues with a finger, open hands and a chop', () => {
+    expect(CLIP_INFO.Repair).toMatchObject({ group: 'Work', loop: true, hands: { R: { grip: 'handle' }, L: { grip: 'fixed' } } });
+    expect(CLIP_INFO.Argue).toMatchObject({ group: 'Talk', loop: true, gesture: 'both' });
+    expect(CLIP_INFO.Argue.hands).toBeUndefined();
+    for (const config of TOWNSFOLK) {
+      const f = new Flexoid(config, { faceResolution: 64 });
+      const h = f.getBody().height;
+      const at = (bone: (typeof BONE_NAMES)[number]) => f.bones[bone].getWorldPosition(new Vector3());
+      const put = (name: ClipName, u: number) => {
+        f.play(name, { fade: 0 });
+        f.update(u * CLIP_INFO[name].duration);
+        f.object.updateMatrixWorld(true);
+      };
+      const span = (pts: Vector3[]) => pts.reduce((hi, p) => hi.max(p), new Vector3().setScalar(-Infinity)).distanceTo(pts.reduce((lo, p) => lo.min(p), new Vector3().setScalar(Infinity))) / h;
+      // the wrench goes round a bolt: the hand travels, the far end of the wrench stays on the bolt, and the other hand stays on the machine
+      const hand: Vector3[] = [];
+      const jaw: Vector3[] = [];
+      const braced: Vector3[] = [];
+      for (let i = 0; i <= 20; i++) {
+        put('Repair', (i / 20) * 0.55);
+        const grip = f.grips.R.getWorldPosition(new Vector3());
+        hand.push(grip);
+        jaw.push(new Vector3(0, 0.16 * f.rig.K, 0).applyQuaternion(f.grips.R.getWorldQuaternion(new Quaternion())).add(grip));
+      }
+      for (let i = 0; i < 20; i++) {
+        put('Repair', i / 20);
+        braced.push(f.grips.L.getWorldPosition(new Vector3()));
+        expect(braced[i].y, 'the work is at chest height').toBeGreaterThan(at('Chest').y - 0.06 * h);
+        expect(braced[i].z - at('Chest').z, 'and at arm\'s length').toBeGreaterThan(0.15 * h);
+      }
+      expect(span(hand)).toBeGreaterThan(0.05);
+      expect(span(jaw)).toBeLessThan(0.02);
+      expect(span(braced)).toBeLessThan(0.02);
+      // the jab: the right hand far out in front with one finger, the left fist on the hip
+      put('Argue', 0.07);
+      expect((at('RightHand').z - at('Chest').z) / h).toBeGreaterThan(0.22);
+      expect(at('LeftHand').distanceTo(at('Hips')) / h).toBeLessThan(0.17);
+      const bend = (finger: 'Index' | 'Middle') => 2 * Math.acos(Math.min(1, Math.abs(f.bones[`Right${finger}Proximal`].quaternion.w)));
+      expect(bend('Index')).toBeLessThan(0.2);
+      expect(bend('Middle')).toBeGreaterThan(1);
+      // both hands thrown wide
+      put('Argue', 0.55);
+      expect(at('LeftHand').distanceTo(at('RightHand')) / h).toBeGreaterThan(0.4);
+      // the edge of a hand on the other palm, twice, lifted between
+      const over = [0.79, 0.84, 0.9].map((u) => (put('Argue', u), { apart: at('LeftHand').distanceTo(at('RightHand')) / h, up: (at('RightHand').y - at('LeftHand').y) / h }));
+      for (const blow of [over[0], over[2]]) {
+        expect(blow.apart).toBeLessThan(0.1);
+        expect(over[1].up - blow.up).toBeGreaterThan(0.05);
+      }
+      f.dispose();
+    }
+  });
+
   it('plays and keeps feet on the floor', () => {
     const f = new Flexoid(PRESETS.Adventurer);
     f.play('Walk', { fade: 0 });
@@ -451,6 +1517,1171 @@ describe('animation', () => {
         expect(y).toBeLessThan(0.45);
       }
     }
+  });
+});
+
+describe('things in hands', () => {
+  /** A grip point's place and axes in the character's space, at a moment of a clip. */
+  const gripAt = (f: Flexoid, hand: 'L' | 'R', clip?: ClipName, t = 0) => {
+    if (clip) {
+      f.play(clip, { fade: 0 });
+      f.mixer.setTime(t);
+    } else f.stop();
+    f.object.updateMatrixWorld(true);
+    const m = f.grips[hand].matrixWorld;
+    const axis = (i: number) => new Vector3().setFromMatrixColumn(m, i).normalize();
+    return { at: new Vector3().setFromMatrixPosition(m), x: axis(0), y: axis(1), z: axis(2) };
+  };
+
+  it('has a grip point in each fist, a thing facing the same way in either', () => {
+    for (const [name, body] of Object.entries(BODIES)) {
+      const f = new Flexoid({ body });
+      const L = gripAt(f, 'L');
+      const R = gripAt(f, 'R');
+      for (const hand of ['L', 'R'] as const) {
+        const grip = f.grips[hand];
+        expect(grip.name).toBe(GRIP_NAMES[hand]);
+        expect(grip.parent, name).toBe(f.bones[hand === 'L' ? 'LeftHand' : 'RightHand']);
+        // inside the hand: nearer the wrist than the fingertips are
+        expect(grip.position.length(), name).toBeLessThan(f.rig.dims.handLen * f.rig.K);
+        expect(grip.position.y, `${name}: on the palm side`).toBeLessThan(0);
+        expect(Object.keys(grip.userData.closed), name).toEqual(fingerBones(hand));
+      }
+      // in the T-pose the handle runs out past the thumb, which is forward, and the thing faces along the fingers
+      for (const g of [L, R]) expect(g.y.z, name).toBeGreaterThan(0.9);
+      expect(L.z.x, name).toBeGreaterThan(0.9);
+      expect(R.z.x, name).toBeLessThan(-0.9);
+      // one is the mirror image of the other
+      expect(R.at.x, name).toBeCloseTo(-L.at.x, 5);
+      expect(R.at.y, name).toBeCloseTo(L.at.y, 5);
+      expect(R.y.x, name).toBeCloseTo(-L.y.x, 5);
+      expect(R.y.z, name).toBeCloseTo(L.y.z, 5);
+      f.dispose();
+    }
+    // forearms level and thumbs on top, both hands hold a thing the way the character itself stands: up, ahead, left
+    const f = new Flexoid();
+    for (const hand of ['L', 'R'] as const) {
+      const g = gripAt(f, hand, 'AimPistol', 0.5);
+      if (hand === 'R') {
+        expect(g.y.y).toBeGreaterThan(0.99);
+        expect(g.z.z).toBeGreaterThan(0.99);
+        expect(g.x.x).toBeGreaterThan(0.99);
+      }
+    }
+  });
+
+  it('holds a thing with the fingers closed round it whatever plays, and lets it go', () => {
+    const f = new Flexoid(PRESETS.Smith);
+    const plain = new Flexoid(PRESETS.Smith);
+    const hammer = new Group();
+    const fingers = (g: Flexoid, hand: 'L' | 'R') => fingerBones(hand).map((b) => g.bones[b].quaternion.toArray().map((v) => +v.toFixed(4)));
+    f.play('Walk', { fade: 0 });
+    plain.play('Walk', { fade: 0 });
+    f.update(0.2);
+    plain.update(0.2);
+    expect(fingers(f, 'R')).toEqual(fingers(plain, 'R'));
+    expect(f.hold(hammer, 'R')).toBe(f);
+    expect(hammer.parent).toBe(f.grips.R);
+    expect(f.holding('R')).toBe(hammer);
+    expect(f.holding('L')).toBe(null);
+    const closed = fingerBones('R').map((b) => (f.grips.R.userData.closed[b] as number[]).map((v) => +v.toFixed(4)));
+    for (let i = 0; i < 12; i++) {
+      f.update(1 / 30);
+      plain.update(1 / 30);
+      expect(fingers(f, 'R'), 'the hand that holds stays closed').toEqual(closed);
+      expect(fingers(f, 'L'), 'the other hand is left to the clip').toEqual(fingers(plain, 'L'));
+    }
+    expect(fingers(f, 'R')).not.toEqual(fingers(plain, 'R'));
+    // other proportions: it is still held, in a hand of another size
+    const reach = f.grips.R.position.length();
+    f.setBody({ hands: 1.3 });
+    plain.setBody({ hands: 1.3 });
+    expect(hammer.parent).toBe(f.grips.R);
+    expect(f.grips.R.position.length()).toBeGreaterThan(reach * 1.2);
+    // moved to the other hand, then put down: the fingers go back to what the clip does
+    f.hold(hammer, 'L');
+    expect(f.holding('R')).toBe(null);
+    expect(hammer.parent).toBe(f.grips.L);
+    expect(f.release('L')).toBe(hammer);
+    expect(hammer.parent).toBe(null);
+    expect(f.release('L')).toBe(null);
+    f.update(1 / 30);
+    plain.update(1 / 30);
+    for (const hand of ['L', 'R'] as const) expect(fingers(f, hand), hand).toEqual(fingers(plain, hand));
+    // an open hand on request: a thing lying on the palm
+    f.hold(hammer, 'R', { fingers: false });
+    f.update(1 / 30);
+    plain.update(1 / 30);
+    expect(fingers(f, 'R')).toEqual(fingers(plain, 'R'));
+  });
+
+  it('says what the hands have hold of, clip by clip', () => {
+    const GRIPS = ['handle', 'item', 'support', 'fixed'];
+    let n = 0;
+    for (const name of Flexoid.animations) {
+      const hands = CLIP_INFO[name].hands;
+      if (!hands) continue;
+      n++;
+      for (const use of Object.values(hands)) {
+        expect(GRIPS, name).toContain(use.grip);
+        expect(use.thing.length, name).toBeGreaterThan(2);
+        expect(use.from ?? 0, name).toBeLessThan(use.to ?? CLIP_INFO[name].duration);
+        expect(use.to ?? 0, name).toBeLessThanOrEqual(CLIP_INFO[name].duration);
+      }
+    }
+    expect(n).toBeGreaterThan(25);
+    for (const name of ['Chop', 'Mine', 'Dig', 'Hammer', 'Attack', 'Slash', 'AimPistol', 'AimRifle', 'Drink'] as const) expect(CLIP_INFO[name].hands?.R?.grip, name).toBe('handle');
+    expect(CLIP_INFO.Shoot.hands?.L?.grip).toBe('handle');
+    expect(CLIP_INFO.Idle.hands).toBeUndefined();
+    // the same travels with the baked clip
+    const f = new Flexoid();
+    expect(f.getClip('Chop').userData.hands).toEqual(CLIP_INFO.Chop.hands);
+    expect(f.getClip('Walk').userData).toMatchObject({ loop: true, speed: CLIP_INFO.Walk.speed, group: 'Move' });
+  });
+
+  it('points a held tool where the work is, without moving a bone for it', () => {
+    for (const [bodyName, body] of [['default', BODIES.default], ['chibi', BODIES.chibi]] as const) {
+      const f = new Flexoid({ body });
+      // only clips drawn for a tool turn the grip; the rest leave it as the hand holds a thing by itself
+      const turned = Flexoid.animations.filter((n) => f.getClip(n).tracks.some((t) => t.name.includes('Grip')));
+      for (const name of ['Attack', 'Slash', 'Stab', 'Smash', 'Chop', 'Mine', 'Dig', 'AimPistol', 'AimRifle', 'Reload', 'Drink', 'Water', 'Fish'] as const) expect(turned, name).toContain(name);
+      for (const name of ['Idle', 'Walk', 'Run', 'Hammer', 'Punch', 'Wave'] as const) expect(turned, name).not.toContain(name);
+      for (const name of turned) {
+        const clip = f.getClip(name);
+        expect(clip.tracks.filter((t) => !t.name.includes('Grip')).length, `${name}: one track a bone and the hips' place, as before`).toBe(BONE_NAMES.length);
+        for (const t of clip.tracks.filter((t) => t.name.includes('Grip'))) expect(t.name).toMatch(/^(Left|Right)Grip\.quaternion$/);
+      }
+      const what = (clip: string) => `${bodyName}: ${clip}`;
+      // a thrust: the point at the target; a pistol: level and straight ahead
+      expect(gripAt(f, 'R', 'Stab', 0.4).y.z, what('Stab')).toBeGreaterThan(0.97);
+      const pistol = gripAt(f, 'R', 'AimPistol', 1);
+      expect(pistol.z.z, what('AimPistol')).toBeGreaterThan(0.99);
+      expect(pistol.y.y, what('AimPistol')).toBeGreaterThan(0.99);
+      expect(gripAt(f, 'R', 'FirePistol', 0.05).z.y, what('FirePistol kicks up')).toBeGreaterThan(0.2);
+      // a long gun lies in both hands
+      for (const [clip, t] of [['AimRifle', 1], ['FireRifle', 0.05]] as const) {
+        const R = gripAt(f, 'R', clip, t);
+        const L = gripAt(f, 'L', clip, t);
+        const to = L.at.clone().sub(R.at);
+        expect(to.clone().normalize().dot(R.z), what(clip)).toBeGreaterThan(0.999);
+        expect(R.y.y, what(clip)).toBeGreaterThan(0.9);
+      }
+      // a pick: behind the head at the top of the swing, in the face ahead at the bottom
+      const up = gripAt(f, 'R', 'Mine', 0.55);
+      expect(up.y.z, what('Mine, wound up')).toBeLessThan(-0.5);
+      expect(up.at.clone().addScaledVector(up.y, 0.7 * f.rig.K).z, what('Mine, wound up')).toBeLessThan(up.at.z);
+      const down = gripAt(f, 'R', 'Mine', 0.8);
+      expect(down.y.z, what('Mine, struck')).toBeGreaterThan(0.8);
+      expect(down.y.y, what('Mine, struck')).toBeLessThan(0);
+      // a maul ends in the ground ahead, a spade starts with its blade there, a cup stays upright until it is tipped
+      const smash = gripAt(f, 'R', 'Smash', 0.76);
+      expect(smash.at.y + smash.y.y * 0.8 * f.rig.K, what('Smash')).toBeLessThan(0.25 * f.rig.K);
+      expect(gripAt(f, 'R', 'Dig', 0).y.y, what('Dig')).toBeGreaterThan(0.9);
+      expect(gripAt(f, 'R', 'Drink', 0).y.y, what('Drink')).toBeGreaterThan(0.99);
+      expect(gripAt(f, 'R', 'Drink', 1.3).y.z, what('Drink')).toBeLessThan(-0.5);
+      // and back to rest when a clip that does not turn it takes over
+      const rest = new Quaternion().copy(f.grips.R.quaternion);
+      f.stop();
+      f.play('Idle', { fade: 0 });
+      f.update(0.1);
+      expect(f.grips.R.quaternion.angleTo(new Flexoid({ body }).grips.R.quaternion), what('rest')).toBeLessThan(1e-4);
+      expect(rest.angleTo(f.grips.R.quaternion), what('was turned')).toBeGreaterThan(0.1);
+      f.dispose();
+    }
+  });
+
+  it('writes the grip points, the closed hand and the tool tracks into the exported file', async () => {
+    const f = new Flexoid(PRESETS.Farmer);
+    const glb = await exportGLB(f, { animations: ['Idle', 'Chop'] });
+    const json = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, new DataView(glb).getUint32(12, true))));
+    const index = (name: string) => json.nodes.findIndex((n: { name: string }) => n.name === name);
+    for (const hand of ['L', 'R'] as const) {
+      const grip = json.nodes[index(GRIP_NAMES[hand])];
+      expect(grip, GRIP_NAMES[hand]).toBeDefined();
+      expect(json.nodes[index(hand === 'L' ? 'LeftHand' : 'RightHand')].children).toContain(index(GRIP_NAMES[hand]));
+      expect(grip.rotation.length).toBe(4);
+      expect(Object.keys(grip.extras.closed)).toEqual(fingerBones(hand));
+      for (const skin of json.skins) expect(skin.joints, 'a grip point is no bone').not.toContain(index(GRIP_NAMES[hand]));
+    }
+    const [idle, chop] = json.animations;
+    const targets = (a: { channels: { target: { node: number } }[] }) => a.channels.map((c) => c.target.node);
+    expect(targets(chop)).toContain(index('RightGrip'));
+    expect(targets(idle)).not.toContain(index('RightGrip'));
+    expect(chop.extras.hands).toEqual(CLIP_INFO.Chop.hands);
+    expect(idle.extras.loop).toBe(true);
+    // a loaded character is a plain tree of named nodes: the same helper closes its hand
+    const root = new Object3D();
+    const hand = new Object3D();
+    const grip = new Object3D();
+    grip.name = 'RightGrip';
+    grip.userData.closed = json.nodes[index('RightGrip')].extras.closed;
+    const bones = fingerBones('R').map((name) => Object.assign(new Object3D(), { name }));
+    hand.add(grip, ...bones);
+    root.add(hand);
+    const held = new HandGrip(root, 'R');
+    held.apply();
+    bones.forEach((b) => expect(b.quaternion.toArray().map((v) => +v.toFixed(4)), b.name).toEqual((grip.userData.closed[b.name] as number[]).map((v) => +v.toFixed(4))));
+    held.release();
+    bones.forEach((b) => expect(b.quaternion.w, b.name).toBe(1));
+  });
+});
+
+describe('the moments of a clip', () => {
+  const HZ = 120;
+  const TRACKED = ['LeftFoot', 'RightFoot', 'LeftToes', 'RightToes', 'LeftHand', 'RightHand', 'Hips'] as const;
+  type Tracked = (typeof TRACKED)[number];
+  const body = new Flexoid({}, { faceResolution: 64 });
+  const seen = new Map<ClipName, Record<Tracked, Vector3>[]>();
+  /** Where the feet, the hands and the hips are through a clip, 120 times a second, in metres at 1.75 m. */
+  const watch = (name: ClipName) => {
+    if (!seen.has(name)) {
+      const action = body.play(name, { fade: 0 });
+      const n = Math.round(CLIP_INFO[name].duration * HZ);
+      const frames: Record<Tracked, Vector3>[] = [];
+      for (let i = 0; i <= n; i++) {
+        action.time = Math.min(i / HZ, CLIP_INFO[name].duration - 1e-4);
+        body.mixer.update(0);
+        body.object.updateMatrixWorld(true);
+        frames.push(Object.fromEntries(TRACKED.map((b) => [b, body.bones[b].getWorldPosition(new Vector3()).divideScalar(body.rig.K)])) as Record<Tracked, Vector3>);
+      }
+      seen.set(name, frames);
+    }
+    return seen.get(name)!;
+  };
+  const frame = (name: ClipName, t: number) => watch(name)[clampIndex(name, Math.round(t * HZ))];
+  const clampIndex = (name: ClipName, i: number) => Math.max(0, Math.min(watch(name).length - 1, i));
+  /** A foot's height off the floor: its lower end, the ankle, or the ball when the heel is up. */
+  const sole = (fr: Record<Tracked, Vector3>, side: 'Left' | 'Right') => Math.min(fr[`${side}Foot`].y - 0.085, fr[`${side}Toes`].y - 0.03);
+  const fastest = (name: ClipName, bone: Tracked) => {
+    const frames = watch(name);
+    let best = 1;
+    const v = (i: number) => frames[i][bone].distanceTo(frames[i - 1][bone]);
+    for (let i = 2; i < frames.length; i++) if (v(i) > v(best)) best = i;
+    return best / HZ;
+  };
+  const marks = (name: ClipName, kind?: string) => (CLIP_INFO[name].marks ?? []).filter((m) => !kind || m.kind === kind);
+  /** How far apart two times of a clip are, round the loop if it is one. */
+  const apart = (name: ClipName, a: number, b: number) => {
+    const d = Math.abs(a - b);
+    return CLIP_INFO[name].loop ? Math.min(d, CLIP_INFO[name].duration - d) : d;
+  };
+
+  it('are in order, on bones that exist, and travel with the baked clip', () => {
+    const KINDS = ['step', 'leap', 'land', 'strike', 'launch', 'struck', 'reach', 'release'];
+    let marked = 0;
+    for (const name of Flexoid.animations) {
+      const info = CLIP_INFO[name];
+      if (!info.marks) continue;
+      marked++;
+      expect(info.marks.length, name).toBeGreaterThan(0);
+      info.marks.forEach((m, i) => {
+        expect(KINDS, `${name}: ${m.kind}`).toContain(m.kind);
+        expect(BONE_NAMES, `${name}: ${m.bone}`).toContain(m.bone);
+        expect(m.t, `${name}: ${m.kind} inside the clip`).toBeGreaterThanOrEqual(0);
+        expect(m.t, `${name}: ${m.kind} inside the clip`).toBeLessThan(info.duration);
+        if (i) expect(m.t, `${name}: in order`).toBeGreaterThanOrEqual(info.marks![i - 1].t);
+      });
+    }
+    expect(marked).toBeGreaterThan(50);
+    // every gait says when its feet come down, every attack when it counts
+    for (const name of Flexoid.animations) {
+      const info = CLIP_INFO[name];
+      if (info.group === 'Move') expect(marks(name, 'step').length, `${name}: footfalls`).toBeGreaterThan(0);
+    }
+    for (const name of ['Attack', 'Punch', 'Kick', 'Slash', 'Stab', 'Smash', 'Uppercut', 'Roundhouse', 'Chop', 'Mine', 'Hammer'] as const) expect(marks(name, 'strike').length, `${name}: one blow`).toBe(1);
+    for (const name of ['Throw', 'Cast', 'Shoot', 'FirePistol', 'FireRifle', 'Summon'] as const) expect(marks(name, 'launch').length, `${name}: one shot`).toBe(1);
+    for (const name of ['Hit', 'Knockdown', 'Die', 'Parry'] as const) expect(marks(name, 'struck').length, `${name}: the blow it answers`).toBe(1);
+    // what a game measured off the motion by hand before the marks were there
+    expect(marks('Punch', 'strike')[0].t).toBeCloseTo(0.24, 1);
+    expect(marks('Smash', 'strike')[0].t).toBeCloseTo(0.65, 1);
+    expect(marks('Hit', 'struck')[0].t).toBe(0);
+    expect(marks('Knockdown', 'struck')[0].t).toBe(0);
+    expect(body.getClip('Walk').userData.marks).toEqual(CLIP_INFO.Walk.marks);
+    expect(body.getClip('Idle').userData.marks).toBeUndefined();
+  });
+
+  it('put a footfall where a foot comes down, and nowhere else', () => {
+    // lying, sitting, in the water, in the air or on a ladder there is no floor to come down on
+    const NO_FLOOR: ClipName[] = ['Sleep', 'Sit', 'SitGround', 'Meditate', 'Crouch', 'Kneel', 'Drive', 'Ride', 'Crawl', 'Swim', 'Tread', 'Hang', 'Fly', 'Fall', 'Climb', 'Mantle', 'Die', 'Knockdown', 'GetUp', 'Gather'];
+    for (const name of Flexoid.animations) {
+      if (name === 'TPose' || NO_FLOOR.includes(name)) continue;
+      const info = CLIP_INFO[name];
+      const frames = watch(name);
+      const n = frames.length - 1;
+      for (const side of ['Left', 'Right'] as const) {
+        const floor = Math.min(...frames.map((fr) => sole(fr, side)));
+        const y = (i: number) => sole(frames[i], side) - floor;
+        // seen: down through 15 mm after having been above 40 mm; a loop is gone round twice so that a foot in the air at the start is seen to land
+        let up = y(0) > 0.04;
+        const falls: number[] = [];
+        for (let k = 0; k <= (info.loop ? 2 * n : n); k++) {
+          const i = info.loop ? k % n : k;
+          if (!up && y(i) > 0.04) up = true;
+          else if (up && y(i) < 0.015) {
+            up = false;
+            if (!info.loop || k >= n) falls.push(i / HZ);
+          }
+        }
+        const told = marks(name).filter((m) => (m.kind === 'step' && m.bone === `${side}Foot`) || m.kind === 'land');
+        for (const t of falls) expect(Math.min(1, ...told.map((m) => apart(name, m.t, t))), `${name}: the ${side.toLowerCase()} foot comes down at ${t.toFixed(2)}`).toBeLessThan(0.1);
+        // told: at the mark the foot is down, and it was in the air on the way there
+        for (const m of marks(name, 'step').filter((m) => m.bone === `${side}Foot`)) {
+          const at = Math.round(m.t * HZ);
+          const before = Array.from({ length: 36 }, (_, k) => y(info.loop ? (((at - k) % n) + n) % n : Math.max(0, at - k)));
+          expect(Math.min(y(clampIndex(name, at)), y(clampIndex(name, at + 6))), `${name}: the ${side.toLowerCase()} foot is down at ${m.t}`).toBeLessThan(0.025);
+          expect(Math.max(...before), `${name}: the ${side.toLowerCase()} foot was lifted before ${m.t}`).toBeGreaterThan(0.012);
+        }
+      }
+    }
+  });
+
+  it('land a blow just as the fist, the foot or the tool is fastest, and let fly as the hand is', () => {
+    for (const name of Flexoid.animations) {
+      for (const m of marks(name)) {
+        // a spade is pushed in, not swung; a shot, a spell held overhead and a loosed string are no swing of the hand either
+        if (name === 'Dig' || !(m.kind === 'strike' || (m.kind === 'launch' && (name === 'Throw' || name === 'Cast')))) continue;
+        const peak = fastest(name, m.bone as Tracked);
+        expect(m.t - peak, `${name}: ${m.kind} at ${m.t}, ${m.bone} fastest at ${peak.toFixed(2)}`).toBeGreaterThanOrEqual(0);
+        expect(m.t - peak, `${name}: ${m.kind} at ${m.t}, ${m.bone} fastest at ${peak.toFixed(2)}`).toBeLessThan(0.1);
+      }
+    }
+    // a thrust lands with the arm or the leg all but straight
+    for (const name of ['Punch', 'Stab', 'Kick'] as const) {
+      const m = marks(name, 'strike')[0];
+      const out = watch(name).map((fr) => fr[m.bone as Tracked].distanceTo(fr.Hips));
+      expect(out[Math.round(m.t * HZ)], `${name}: reach at the blow`).toBeGreaterThan(0.9 * Math.max(...out));
+    }
+  });
+
+  it('leave the ground at a leap and are back on it at a landing', () => {
+    const feet = (name: ClipName, t: number) => {
+      const fr = frame(name, t);
+      const floor = (side: 'Left' | 'Right') => Math.min(...watch(name).map((x) => sole(x, side)));
+      return [sole(fr, 'Left') - floor('Left'), sole(fr, 'Right') - floor('Right')];
+    };
+    for (const name of ['Jump', 'Flip', 'Vault', 'Cheer'] as const) {
+      const [off] = marks(name, 'leap');
+      const [on] = marks(name, 'land');
+      expect(on.t, name).toBeGreaterThan(off.t);
+      expect(Math.min(...feet(name, off.t - 0.08)), `${name}: a foot on the ground before the leap`).toBeLessThan(0.04);
+      expect(Math.min(...feet(name, (off.t + on.t) / 2)), `${name}: both feet in the air`).toBeGreaterThan(0.1);
+      expect(Math.max(...feet(name, on.t + 0.04)), `${name}: both feet down after the landing`).toBeLessThan(0.04);
+    }
+    expect(Math.min(...feet('Land', 0)), 'Land starts in the air').toBeGreaterThan(0.1);
+    expect(Math.max(...feet('Land', marks('Land', 'land')[0].t + 0.04))).toBeLessThan(0.04);
+    // a fall ends with the body on the ground: the hips are down, and were well up a third of a second before
+    for (const name of ['Knockdown', 'Die'] as const) {
+      const [on] = marks(name, 'land');
+      expect(frame(name, on.t).Hips.y, `${name}: down`).toBeLessThan(0.25);
+      expect(frame(name, on.t - 0.33).Hips.y, `${name}: still falling`).toBeGreaterThan(0.45);
+      expect(frame(name, on.t + 0.3).Hips.y - frame(name, on.t).Hips.y, `${name}: and stays down`).toBeLessThan(0.05);
+    }
+  });
+
+  it('say when a hand takes a thing and lets it go, as the hands entry does', () => {
+    for (const name of Flexoid.animations) {
+      for (const side of ['L', 'R'] as const) {
+        const use = CLIP_INFO[name].hands?.[side];
+        const bone = side === 'L' ? 'LeftHand' : 'RightHand';
+        if (use?.from) expect(marks(name, 'reach').some((m) => m.bone === bone && m.t === use.from), `${name}: taken at ${use.from}`).toBe(true);
+        if (use?.to) expect(marks(name).some((m) => (m.kind === 'release' || m.kind === 'launch') && m.bone === bone && m.t === use.to), `${name}: let go at ${use.to}`).toBe(true);
+      }
+    }
+    // the hand is where the thing is: at the floor for what is picked up, as far out as it goes on a switch
+    expect(frame('PickUp', marks('PickUp', 'reach')[0].t).RightHand.y, 'the wrist, a hand above the floor').toBeLessThan(0.25);
+    const out = watch('Interact').map((fr) => fr.RightHand.z);
+    expect(out[Math.round(marks('Interact', 'reach')[0].t * HZ)]).toBeGreaterThan(Math.max(...out) - 0.05);
+    // and the palms are together at a clap
+    for (const m of marks('Clap', 'reach')) {
+      const gap = (t: number) => frame('Clap', t).LeftHand.distanceTo(frame('Clap', t).RightHand);
+      expect(gap(m.t), `Clap at ${m.t}`).toBeLessThan(gap(m.t + 0.1) - 0.1);
+    }
+  });
+
+  it('tell a game what it went through, live and from a file', async () => {
+    const walk = CLIP_INFO.Walk;
+    const kinds = (list: { kind: string; bone: string }[]) => list.map((m) => `${m.kind} ${m.bone}`);
+    expect(kinds(marksPassed(walk, 0, 0.1))).toEqual(['step LeftFoot']);
+    expect(marksPassed(walk, 0.1, 0.5)).toEqual([]);
+    expect(kinds(marksPassed(walk, 0.5, 0.6))).toEqual(['step RightFoot']);
+    expect(kinds(marksPassed(walk, 0.3, 0.52)), 'up to, not including').toEqual([]);
+    expect(kinds(marksPassed(walk, 0.52, 0.55))).toEqual(['step RightFoot']);
+    expect(kinds(marksPassed(walk, 1.0, 0.02)), 'round the loop').toEqual(['step LeftFoot']);
+    expect(kinds(marksPassed(walk, 0.4, 0.1)), 'round the loop').toEqual(['step RightFoot', 'step LeftFoot']);
+    expect(marksPassed(walk, 0.3, 0.3)).toEqual([]);
+    expect(marksPassed(CLIP_INFO.Idle, 0, 6)).toEqual([]);
+    // live: the callback hears each footfall of a walk once, and the one blow of a punch
+    const f = new Flexoid({}, { faceResolution: 64 });
+    const heard: string[] = [];
+    f.onMark = (m, clip) => heard.push(`${clip} ${m.kind} ${m.bone}`);
+    f.play('Walk', { fade: 0 });
+    for (let i = 0; i < 60; i++) f.update(1 / 30);
+    expect(heard).toEqual(['Walk step LeftFoot', 'Walk step RightFoot', 'Walk step LeftFoot', 'Walk step RightFoot']);
+    heard.length = 0;
+    f.play('Punch', { fade: 0 });
+    for (let i = 0; i < 45; i++) f.update(1 / 30);
+    expect(heard).toEqual(['Punch strike RightHand']);
+    // from a file: the marks are in each animation's extras, and the same helper reads them off a loaded clip
+    const glb = await exportGLB(f, { animations: ['Walk', 'Punch', 'Idle'] });
+    const json = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, new DataView(glb).getUint32(12, true))));
+    const [w, p, idle] = json.animations;
+    expect(w.extras.marks).toEqual(CLIP_INFO.Walk.marks);
+    expect(p.extras.marks).toEqual(CLIP_INFO.Punch.marks);
+    expect(idle.extras.marks).toBeUndefined();
+    expect(kinds(marksPassed({ duration: w.extras.duration, userData: w.extras }, 0.5, 0.6))).toEqual(['step RightFoot']);
+    f.dispose();
+  });
+});
+
+describe('somewhere to sit', () => {
+  const SITS: ClipName[] = ['Sit', 'SitGround', 'Drive', 'Ride'];
+  const SIDES = ['L', 'R'] as const;
+  // the body with every slider at its largest is left out: Drive folds its arms up before its face (docs/STATUS.md)
+  const PEOPLE: Record<string, FlexoidConfig> = {
+    default: {},
+    smallest: { body: BODIES.smallest },
+    chibi: { body: BODIES.chibi },
+    child: { age: 'child' },
+    'heavy elder': { age: 'elder', build: 'heavy' },
+    'slight woman': { frame: 'feminine', build: 'slight' },
+  };
+  const everyone = (fn: (f: Flexoid, who: string) => void) => {
+    for (const [who, config] of Object.entries(PEOPLE)) {
+      const f = new Flexoid(config, { faceResolution: 64 });
+      fn(f, who);
+      f.dispose();
+    }
+  };
+  const put = (f: Flexoid, name: ClipName, time = 0) => {
+    f.play(name, { fade: 0 }).time = time;
+    f.mixer.update(0);
+    f.object.updateMatrixWorld(true);
+  };
+  /** Where a clip puts the bare skin at a time, in the character's space. */
+  const skinIn = (f: Flexoid, name: ClipName, time = 0): Vector3[] => {
+    put(f, name, time);
+    const m = f.getMeshes('body').find((x) => x.name === 'body_skin')!;
+    return Array.from({ length: m.geometry.getAttribute('position').count }, (_, i) => m.localToWorld(m.getVertexPosition(i, new Vector3())));
+  };
+  const lowest = (pts: Vector3[]) => pts.reduce((y, p) => Math.min(y, p.y), Infinity);
+  const grip = (f: Flexoid, side: 'L' | 'R') => f.object.getObjectByName(GRIP_NAMES[side])!.getWorldPosition(new Vector3());
+  const bone = (f: Flexoid, name: (typeof BONE_NAMES)[number]) => f.bones[name].getWorldPosition(new Vector3());
+
+  it('says which clips sit and on what, and nothing of a clip that stands', () => {
+    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].seat).sort()).toEqual([...SITS].sort());
+    expect(SITS.map((n) => CLIP_INFO[n].seat!.on)).toEqual(['chair', 'ground', 'chair', 'saddle']);
+    for (const n of SITS) expect(CLIP_INFO[n].seat!.thing.length, n).toBeGreaterThan(10);
+    expect(SITS.filter((n) => CLIP_INFO[n].seat!.wheel)).toEqual(['Drive']);
+    const f = new Flexoid({}, { faceResolution: 64 });
+    expect(f.contacts('Walk')).toBeNull();
+    expect(f.contacts('Idle')).toBeNull();
+    const keys = (n: ClipName) => Object.keys(f.contacts(n)!).sort();
+    expect(keys('Sit')).toEqual(['back', 'depth', 'feet', 'hands', 'seat']);
+    expect(keys('Drive')).toEqual(['back', 'depth', 'feet', 'hands', 'seat', 'wheel']);
+    expect(keys('SitGround')).toEqual(['feet', 'hands', 'seat']);
+    expect(keys('Ride')).toEqual(['bounce', 'feet', 'girth', 'hands', 'seat']);
+    // a clip baked by hand carries them too
+    expect(bakeClip('Sit', f.rig).userData.contacts).toEqual(f.contacts('Sit'));
+    expect(bakeClip('Walk', f.rig).userData.contacts).toBeUndefined();
+    f.dispose();
+  });
+
+  it('puts a chair under the thighs and its back behind the body, whatever the body', () => {
+    everyone((f, who) => {
+      const K = f.rig.K;
+      for (const name of ['Sit', 'Drive'] as const) {
+        const what = `${who} ${name}`;
+        const c = f.contacts(name)!;
+        const skin = skinIn(f, name);
+        const hips = bone(f, 'Hips');
+        expect(Math.hypot(c.seat[0] - hips.x, c.seat[2] - hips.z), `${what}: under the hips`).toBeLessThan(0.002);
+        expect(c.seat[1], what).toBeLessThan(hips.y);
+        expect(c.seat[1], what).toBeGreaterThan(0.2 * K);
+        // what lies over the seat rests on it: its lowest point is the seat's top
+        const over = skin.filter((p) => Math.abs(p.x) < 0.3 * K && p.z > c.back![2] - 0.02 && p.z < c.seat[2] + 0.7 * c.depth!);
+        expect(Math.abs(lowest(over) - c.seat[1]), `${what}: the seat against the skin`).toBeLessThan(0.012);
+        // the back is the hindmost of the trunk, well above the seat
+        const trunk = skin.filter((p) => Math.abs(p.x) < 0.1 * K && p.y > c.seat[1] + 0.1 * K && p.y < c.seat[1] + 0.6 * K);
+        expect(Math.abs(trunk.reduce((z, p) => Math.min(z, p.z), Infinity) - c.back![2]), `${what}: the back against the skin`).toBeLessThan(0.012);
+        expect(c.back![1], what).toBeGreaterThan(c.seat[1] + 0.2 * K);
+        expect(c.back![2], what).toBeLessThan(c.seat[2]);
+        // a seat this deep stops at the back of the calves
+        const shins = skin.filter((p) => p.y < c.seat[1] - 0.03 * K && p.y > 0.12 * K);
+        expect(shins.reduce((z, p) => Math.min(z, p.z), Infinity), `${what}: the calves before the seat's edge`).toBeGreaterThan(c.seat[2] + c.depth! - 0.012);
+        expect(c.depth!, what).toBeGreaterThan(0.2 * K);
+      }
+    });
+  });
+
+  it('finds the soles of both feet and the grip of both hands', () => {
+    everyone((f, who) => {
+      const K = f.rig.K;
+      for (const name of SITS) {
+        const what = `${who} ${name}`;
+        const on = CLIP_INFO[name].seat!.on;
+        const c = f.contacts(name)!;
+        const skin = skinIn(f, name);
+        const off = (pt: number[]) => skin.reduce((d, p) => Math.min(d, Math.hypot(p.x - pt[0], p.y - pt[1], p.z - pt[2])), Infinity);
+        for (const side of SIDES) {
+          const { heel, ball } = c.feet[side];
+          expect(off(heel), `${what} ${side}: under the ankle, on the sole`).toBeLessThan(0.005);
+          expect(off(ball), `${what} ${side}: under the ball, on the sole`).toBeLessThan(0.005);
+          expect(ball[2], `${what} ${side}: toes ahead`).toBeGreaterThan(heel[2]);
+          const g = grip(f, side);
+          if (on === 'ground') g.y = 0;
+          expect(g.distanceTo(new Vector3(...c.hands[side])), `${what} ${side}: the grip`).toBeLessThan(0.002);
+        }
+        expect(c.feet.L.heel[0], `${what}: the left foot is on the left`).toBeGreaterThan(c.feet.R.heel[0]);
+        if (on === 'saddle') {
+          // in the stirrups, off the ground, one each side of the mount
+          for (const side of SIDES) {
+            expect(c.feet[side].ball[1], what).toBeGreaterThan(0.1 * K);
+            expect(c.feet[side].ball[1], what).toBeLessThan(c.seat[1] - 0.15 * K);
+            expect(Math.abs(c.feet[side].ball[0]), what).toBeGreaterThan(c.girth! / 2);
+          }
+          expect(c.feet.L.ball[1], what).toBeCloseTo(c.feet.R.ball[1], 3);
+        } else {
+          // the left foot flat on the floor, the right one out on its heel or on the pedal
+          expect(c.feet.L.heel[1], what).toBeCloseTo(0, 3);
+          expect(c.feet.L.ball[1], what).toBeCloseTo(0, 3);
+          expect(c.feet.R.heel[1], what).toBeGreaterThanOrEqual(0);
+          expect(c.feet.R.heel[1], what).toBeLessThan(0.05 * K);
+          expect(c.feet.R.ball[2], what).toBeGreaterThan(c.feet.L.ball[2]);
+        }
+        if (on === 'ground') {
+          expect(c.seat[1], what).toBe(0);
+          for (const side of SIDES) {
+            expect(c.hands[side][1], `${what} ${side}: the floor under the palm`).toBe(0);
+            expect(Math.abs(grip(f, side).y), `${what} ${side}: and the palm near it`).toBeLessThan(0.11 * K);
+            expect(c.hands[side][2], `${what} ${side}: behind the hips`).toBeLessThan(c.seat[2]);
+          }
+        }
+      }
+    });
+  });
+
+  it('fits a wheel to both hands all the way round the loop', () => {
+    everyone((f, who) => {
+      const K = f.rig.K;
+      const c = f.contacts('Drive')!;
+      const w = c.wheel!;
+      expect(Math.abs(w.at[0]), `${who}: on the middle line`).toBeLessThan(0.005);
+      expect(w.at[1], `${who}: above the lap`).toBeGreaterThan(c.seat[1] + 0.25 * K);
+      expect(w.at[2], `${who}: before the driver`).toBeGreaterThan(c.seat[2] + 0.3 * K);
+      expect(w.radius, who).toBeGreaterThan(0.05);
+      expect(w.radius, who).toBeLessThan(0.15);
+      const turn = [Infinity, -Infinity];
+      for (let i = 0; i < 24; i++) {
+        put(f, 'Drive', (i / 24) * CLIP_INFO.Drive.duration);
+        for (const side of SIDES) {
+          const g = grip(f, side);
+          expect(Math.abs(Math.hypot(g.x - w.at[0], g.y - w.at[1]) - w.radius), `${who} ${side} at ${i}/24: on the rim`).toBeLessThan(0.015);
+          expect(Math.abs(g.z - w.at[2]), `${who} ${side} at ${i}/24: in the wheel's plane`).toBeLessThan(0.01);
+          expect(Math.sign(g.x - w.at[0]), `${who} ${side}: on its own side`).toBe(side === 'L' ? 1 : -1);
+        }
+        const a = Math.atan2(grip(f, 'L').y - w.at[1], grip(f, 'L').x - w.at[0]);
+        turn[0] = Math.min(turn[0], a);
+        turn[1] = Math.max(turn[1], a);
+      }
+      expect(turn[1] - turn[0], `${who}: the wheel is turned`).toBeGreaterThan(0.6);
+    });
+  });
+
+  it('puts a saddle under the trunk and between the knees, and says how far it goes up and down', () => {
+    everyone((f, who) => {
+      const K = f.rig.K;
+      const c = f.contacts('Ride')!;
+      const crotch = (time: number) => lowest(skinIn(f, 'Ride', time).filter((p) => Math.abs(p.x) < 0.05 * K && Math.abs(p.z - c.seat[2]) < 0.2 * K));
+      const lows = Array.from({ length: 14 }, (_, i) => crotch((i / 14) * CLIP_INFO.Ride.duration));
+      expect(Math.abs(lows[0] - c.seat[1]), `${who}: the saddle against the skin`).toBeLessThan(0.025);
+      expect(Math.abs((Math.max(...lows) - Math.min(...lows)) / 2 - c.bounce!), `${who}: up and down`).toBeLessThan(0.004);
+      expect(c.bounce!, who).toBeGreaterThan(0.01);
+      // the legs round the knees stand clear of a back this wide, and leave little more room than that
+      const skin = skinIn(f, 'Ride');
+      const inner = SIDES.map((side) => {
+        const name = side === 'L' ? 'Left' : 'Right';
+        const knee = bone(f, `${name}LowerLeg`);
+        const reach = 0.2 * knee.distanceTo(bone(f, `${name}UpperLeg`));
+        return skin.filter((p) => p.distanceTo(knee) < reach).reduce((x, p) => Math.min(x, Math.abs(p.x)), Infinity);
+      });
+      const room = inner[0] + inner[1];
+      expect(room - c.girth!, `${who}: the knees clear of the mount`).toBeGreaterThan(-0.01);
+      expect(room - c.girth!, `${who}: and close to it`).toBeLessThan(0.05);
+      expect(c.girth!, who).toBeLessThan(bone(f, 'LeftLowerLeg').x - bone(f, 'RightLowerLeg').x);
+    });
+  });
+
+  it('comes from the bare body alone, the same every time, and grows with it', () => {
+    const of = (config: FlexoidConfig) => {
+      const f = new Flexoid(config, { faceResolution: 64 });
+      const all = Object.fromEntries(SITS.map((n) => [n, f.contacts(n)!]));
+      f.dispose();
+      return all;
+    };
+    const bare = of({});
+    expect(of({}), 'twice the same').toEqual(bare);
+    expect(of({ parts: PRESETS.Knight.parts, colors: { skin: '#70442b' } }), 'clothes and colours change nothing').toEqual(bare);
+    const child = of({ age: 'child' });
+    expect(child.Sit.seat[1]).toBeLessThan(bare.Sit.seat[1] - 0.08);
+    expect(child.Sit.depth!).toBeLessThan(bare.Sit.depth!);
+    expect(child.Ride.seat[1]).toBeLessThan(bare.Ride.seat[1] - 0.1);
+    expect(child.Ride.girth!).toBeLessThan(bare.Ride.girth!);
+    expect(child.Drive.wheel!.at[1]).toBeLessThan(bare.Drive.wheel!.at[1] - 0.1);
+    // every number is one, on bodies of every sort
+    const numbers = (v: unknown): number[] => (typeof v === 'number' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(numbers) : []);
+    for (const config of [{ body: BODIES.largest }, { body: BODIES.smallest }, ...[11, 12, 13, 14].map((seed) => randomPerson(seed))]) {
+      const all = numbers(of(config));
+      expect(all.length).toBeGreaterThan(80);
+      expect(all.every(Number.isFinite), JSON.stringify(config.body ?? config)).toBe(true);
+    }
+  });
+
+  it('travels with the exported file', async () => {
+    const f = new Flexoid(PRESETS.Farmer, { faceResolution: 64 });
+    const names: ClipName[] = [...SITS, 'Walk'];
+    const glb = await exportGLB(f, { animations: names });
+    const json = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, new DataView(glb).getUint32(12, true))));
+    for (const [i, name] of names.entries()) {
+      const extras = json.animations[i].extras;
+      expect(json.animations[i].name).toBe(name);
+      expect(extras.seat, name).toEqual(CLIP_INFO[name].seat);
+      expect(extras.contacts, name).toEqual(f.contacts(name) ?? undefined);
+    }
+    f.dispose();
+  });
+});
+
+describe('gestures over a gait', () => {
+  const snap = (f: Flexoid) => ({ hips: f.bones.Hips.position.clone(), q: Object.fromEntries(BONE_NAMES.map((b) => [b, f.bones[b].quaternion.clone()])) });
+  /** Degrees between two turns. Not `angleTo`: an arc cosine near 1 makes 0.05 degrees out of rounding. */
+  const angle = (a: Quaternion, b: Quaternion) => {
+    const d = a.clone().normalize().invert().multiply(b.clone().normalize());
+    return (2 * Math.atan2(Math.hypot(d.x, d.y, d.z), Math.abs(d.w)) * 180) / Math.PI;
+  };
+  /** The pose with a clip at a time, and perhaps a gesture over it at a time of its own. */
+  const pose = (f: Flexoid, base: ClipName, baseTime: number, over?: ClipName, overTime = 0) => {
+    f.stop();
+    f.play(base, { fade: 0 }).time = baseTime;
+    if (over) f.gesture(over, { fade: 0 })!.time = overTime;
+    f.update(0);
+    return snap(f);
+  };
+  const PARTS = ['L', 'R', 'both', 'head'] as const;
+
+  it('names the clips whose arms and head read over a gait, and which of them', () => {
+    const named = Flexoid.animations.filter((n) => CLIP_INFO[n].gesture);
+    expect(named.length).toBe(34);
+    for (const n of named) {
+      expect(PARTS, n).toContain(CLIP_INFO[n].gesture);
+      expect(CLIP_INFO[n].speed, `${n}: a gait is what is under a gesture, not one`).toBeUndefined();
+      expect(CLIP_INFO[n].seat, n).toBeUndefined();
+    }
+    expect(CLIP_INFO.Wave.gesture).toBe('R');
+    expect(CLIP_INFO.Phone.gesture).toBe('both');
+    expect(CLIP_INFO.Nod.gesture).toBe('head');
+    for (const n of ['Walk', 'Bow', 'Kick', 'Sit', 'Die', 'AimRifle', 'Punch'] as const) expect(CLIP_INFO[n].gesture, n).toBeUndefined();
+    // a one-armed gesture leaves the other hand to the gait: nothing is held in it
+    for (const n of named) if (CLIP_INFO[n].gesture === 'R') expect(CLIP_INFO[n].hands?.L, n).toBeUndefined();
+    const f = new Flexoid({}, { faceResolution: 64 });
+    expect(f.getClip('Wave').userData.gesture).toBe('R');
+    expect(f.getClip('Walk').userData.gesture).toBeUndefined();
+    f.dispose();
+  });
+
+  it('splits a clip into the arms and head, and the rest', () => {
+    const f = new Flexoid({}, { faceResolution: 64 });
+    const bone = (track: { name: string }) => track.name.slice(0, track.name.lastIndexOf('.'));
+    for (const name of ['Wave', 'Chop', 'Walk'] as const) {
+      const clip = f.getClip(name);
+      for (const part of PARTS) {
+        const up = upperBody(clip, part);
+        const low = lowerBody(clip, part);
+        const mine = new Set(gestureBones(part));
+        expect(up.tracks.length + low.tracks.length, `${name} ${part}`).toBe(clip.tracks.length);
+        expect(up.tracks.every((t) => mine.has(bone(t)) && clip.tracks.includes(t)), `${name} ${part}: its own bones, the clip's own tracks`).toBe(true);
+        expect(low.tracks.every((t) => !mine.has(bone(t)) && clip.tracks.includes(t)), `${name} ${part}: the rest`).toBe(true);
+        expect(up.tracks.map(bone).sort(), `${name} ${part}: all of them`).toEqual([...mine].filter((b) => clip.tracks.some((t) => bone(t) === b)).sort());
+        expect(up.duration).toBe(clip.duration);
+        expect(upperBody(clip, part), 'the same clip when asked again').toBe(up);
+        expect(up.userData).toMatchObject({ of: name, part, duration: CLIP_INFO[name].duration });
+      }
+    }
+    // the trunk, the hips, the legs and the cape are never a gesture's
+    const all = gestureBones('both');
+    for (const b of ['Root', 'Hips', 'Spine', 'Chest', 'LeftUpperLeg', 'RightFoot', 'Cape1']) expect(all, b).not.toContain(b);
+    for (const b of ['Neck', 'Head', 'LeftShoulder', 'RightHand', 'LeftIndexDistal', 'RightGrip']) expect(all, b).toContain(b);
+    expect(gestureBones('R').filter((b) => b.startsWith('Left'))).toEqual([]);
+    expect(gestureBones('head')).toEqual(['Neck', 'Head']);
+    expect(gestureBones('L').length).toBe(gestureBones('R').length);
+    // by default a clip is split as it says itself, and a tool's grip track goes with its hand
+    expect(upperBody(f.getClip('Wave'))).toBe(upperBody(f.getClip('Wave'), 'R'));
+    expect(upperBody(f.getClip('Walk'))).toBe(upperBody(f.getClip('Walk'), 'both'));
+    expect(upperBody(f.getClip('Chop'), 'both').tracks.some((t) => bone(t) === 'RightGrip')).toBe(true);
+    expect(lowerBody(f.getClip('Walk')).tracks.some((t) => t.name === 'Hips.position')).toBe(true);
+    f.dispose();
+  });
+
+  it('lays a wave over a walk: the legs and the trunk are the walk\'s, the arm and the head the wave\'s', () => {
+    const f = new Flexoid({}, { faceResolution: 64 });
+    const cases: [ClipName, number, ClipName, number][] = [['Walk', 0.3, 'Wave', 1.0], ['Run', 0.2, 'Phone', 1.3], ['Sneak', 0.5, 'Nod', 0.6], ['Walk', 0.8, 'Read', 2], ['StrafeLeft', 0.3, 'AimPistol', 1]];
+    for (const [base, baseTime, over, overTime] of cases) {
+      const what = `${over} over ${base}`;
+      const under = pose(f, base, baseTime);
+      const alone = pose(f, over, overTime);
+      const both = pose(f, base, baseTime, over, overTime);
+      expect(f.gesturing, what).toBe(over);
+      const mine = new Set(gestureBones(CLIP_INFO[over].gesture));
+      expect(both.hips.distanceTo(under.hips), `${what}: the hips`).toBeLessThan(1e-6);
+      for (const b of BONE_NAMES) expect(angle(both.q[b], (mine.has(b) ? alone : under).q[b]), `${what}: ${b}`).toBeLessThan(0.05);
+      // and it is not the same thing either way
+      expect(angle(alone.q.RightUpperLeg, under.q.RightUpperLeg) + angle(alone.q.Spine, under.q.Spine), `${what}: the two differ below`).toBeGreaterThan(3);
+    }
+    // a part of one's own choosing: the whole of both arms for a wave, or only the head
+    const under = pose(f, 'Walk', 0.3);
+    const alone = pose(f, 'Wave', 1.0);
+    f.stop();
+    f.play('Walk', { fade: 0 }).time = 0.3;
+    f.gesture('Wave', { fade: 0, part: 'both' })!.time = 1.0;
+    f.update(0);
+    expect(angle(f.bones.LeftUpperArm.quaternion, alone.q.LeftUpperArm)).toBeLessThan(0.05);
+    expect(angle(alone.q.LeftUpperArm, under.q.LeftUpperArm)).toBeGreaterThan(10);
+    f.dispose();
+  });
+
+  it('comes in and goes out without a jerk, and the legs never notice', () => {
+    const f = new Flexoid({}, { faceResolution: 64 });
+    const twin = new Flexoid({}, { faceResolution: 64 });
+    const DT = 1 / 60;
+    const hand = (x: Flexoid) => x.bones.RightHand.getWorldPosition(new Vector3());
+    const step = () => {
+      f.update(DT);
+      twin.update(DT);
+      f.object.updateMatrixWorld(true);
+      twin.object.updateMatrixWorld(true);
+    };
+    f.play('Walk', { fade: 0 });
+    twin.play('Walk', { fade: 0 });
+    for (let i = 0; i < 20; i++) step();
+    f.gesture('Wave', { loop: false });
+    expect(f.gesturing).toBe('Wave');
+    let last = hand(f);
+    let furthest = 0;
+    let jerk = 0;
+    const frames = Math.round((CLIP_INFO.Wave.duration + 0.5) / DT);
+    for (let i = 0; i < frames; i++) {
+      step();
+      const now = hand(f);
+      jerk = Math.max(jerk, now.distanceTo(last));
+      furthest = Math.max(furthest, now.distanceTo(hand(twin)));
+      last = now;
+      for (const b of ['Hips', 'Spine', 'Chest', 'LeftUpperLeg', 'RightLowerLeg', 'LeftFoot', 'LeftUpperArm', 'LeftHand'] as const) {
+        expect(angle(f.bones[b].quaternion, twin.bones[b].quaternion), `${b} at frame ${i}`).toBeLessThan(0.05);
+      }
+      // a sixtieth of a second in, the arm has barely left the walk; a quarter of a second in, it is the wave's
+      if (i === 0) expect(now.distanceTo(hand(twin)), 'starts from the walk').toBeLessThan(0.02);
+      if (i === 30) expect(now.distanceTo(hand(twin)), 'the arm is up').toBeGreaterThan(0.3);
+    }
+    expect(furthest, 'the hand went up to wave').toBeGreaterThan(0.6);
+    // the hand goes 11 cm a frame in the wave by itself and 4 in the walk; dropped in without a fade it jumps 30
+    expect(jerk, 'no jump from one frame to the next').toBeLessThan(0.16);
+    // it did not loop, so it has let go by itself and the arm is the walk's again
+    expect(f.gesturing).toBeNull();
+    expect(hand(f).distanceTo(hand(twin))).toBeLessThan(1e-4);
+    for (const b of BONE_NAMES) expect(angle(f.bones[b].quaternion, twin.bones[b].quaternion), b).toBeLessThan(0.01);
+    // a pose held to its last frame starts to let go a fade before its end, so as to be gone as it ends
+    f.gesture('Guard', { loop: false });
+    const end = Math.round(CLIP_INFO.Guard.duration / DT);
+    for (let i = 0; i <= end; i++) {
+      step();
+      if (i === end >> 1) expect(hand(f).distanceTo(hand(twin)), 'fists up half way through').toBeGreaterThan(0.3);
+    }
+    expect(f.gesturing).toBeNull();
+    expect(hand(f).distanceTo(hand(twin)), 'and down again as the clip ends').toBeLessThan(0.01);
+    f.dispose();
+    twin.dispose();
+  });
+
+  it('stays through a change of gait and a change of body, and ends when told', () => {
+    const f = new Flexoid({}, { faceResolution: 64 });
+    const run = (seconds: number) => {
+      for (let i = 0; i < Math.round(seconds * 60); i++) f.update(1 / 60);
+    };
+    f.play('Walk', { fade: 0 });
+    const talk = f.gesture('Talk')!;
+    run(CLIP_INFO.Talk.duration * 2 + 0.5);
+    expect(f.gesturing, 'a loop goes on').toBe('Talk');
+    f.play('Run');
+    run(0.5);
+    expect(f.gesturing, 'a new gait leaves it').toBe('Talk');
+    const alone = pose(new Flexoid({}, { faceResolution: 64 }), 'Talk', talk.time);
+    expect(angle(f.bones.RightLowerArm.quaternion, alone.q.RightLowerArm)).toBeLessThan(0.05);
+    // another gesture takes its place
+    f.gesture('Guard');
+    expect(f.gesturing).toBe('Guard');
+    run(0.5);
+    expect(talk.isRunning(), 'the first has let go').toBe(false);
+    // a body of other proportions: the gesture is still there, where it was
+    const guard = f.gesture('Guard', { fade: 0 })!;
+    run(0.4);
+    const t = guard.time;
+    f.setBody({ height: 1.5, armLength: 1.1 });
+    expect(f.gesturing).toBe('Guard');
+    f.update(0);
+    const again = pose(new Flexoid({ body: { height: 1.5, armLength: 1.1 } }, { faceResolution: 64 }), 'Guard', t);
+    expect(angle(f.bones.LeftLowerArm.quaternion, again.q.LeftLowerArm)).toBeLessThan(0.05);
+    // told to end, it gives the arms back to the gait
+    f.gesture(null);
+    expect(f.gesturing).toBeNull();
+    run(0.3);
+    const under = snap(f);
+    const base = pose(new Flexoid({ body: { height: 1.5, armLength: 1.1 } }, { faceResolution: 64 }), 'Run', f.mixer.existingAction(f.getClip('Run'))!.time);
+    for (const b of BONE_NAMES) expect(angle(under.q[b], base.q[b]), `${b}: the run's again`).toBeLessThan(0.05);
+    // and stop() ends everything: the T-pose
+    f.gesture('Wave', { fade: 0 });
+    f.update(0.1);
+    f.stop();
+    expect(f.gesturing).toBeNull();
+    f.update(0.1);
+    for (const b of BONE_NAMES) expect(angle(f.bones[b].quaternion, new Quaternion()), b).toBeLessThan(1e-3);
+    // with nothing under it, a gesture plays over the pose the body is in
+    f.gesture('Salute', { fade: 0 })!.time = 1;
+    f.update(0);
+    expect(angle(f.bones.RightUpperArm.quaternion, new Quaternion())).toBeGreaterThan(20);
+    expect(angle(f.bones.LeftUpperLeg.quaternion, new Quaternion())).toBeLessThan(1e-3);
+    f.dispose();
+  });
+
+  it('tells a game the moments of the arms it plays, and leaves the footfalls to the gait', () => {
+    const f = new Flexoid({}, { faceResolution: 64 });
+    const heard: string[] = [];
+    f.onMark = (m, clip) => heard.push(`${clip} ${m.kind} ${m.bone}`);
+    f.play('Walk', { fade: 0 });
+    f.gesture('Throw', { fade: 0 });
+    for (let i = 0; i < Math.round(CLIP_INFO.Throw.duration * 60) + 6; i++) f.update(1 / 60);
+    expect(heard.filter((h) => h.startsWith('Throw'))).toEqual(['Throw launch RightHand']);
+    expect(heard.filter((h) => h.startsWith('Walk')).slice(0, 3)).toEqual(['Walk step LeftFoot', 'Walk step RightFoot', 'Walk step LeftFoot']);
+    f.dispose();
+  });
+
+  it('works on any mixer, and a file says which clips are gestures', async () => {
+    const f = new Flexoid(PRESETS.Farmer, { faceResolution: 64 });
+    // a game's own mixer on the same bones, playing clips as a loaded file has them: by bone name
+    const mixer = new AnimationMixer(f.object);
+    const walk = bakeClip('Walk', f.rig);
+    const wave = bakeClip('Wave', f.rig);
+    const base = mixer.clipAction(walk);
+    base.play();
+    base.time = 0.3;
+    const gestures = new Gestures(mixer);
+    expect(gestures.current).toBeNull();
+    const action = gestures.play(wave, { fade: 0 });
+    action.time = 1.0;
+    expect(gestures.current).toMatchObject({ clip: wave, part: 'R' });
+    expect(action.getClip()).toBe(upperBody(wave, 'R'));
+    gestures.update(0);
+    mixer.update(0);
+    const both = snap(f);
+    mixer.stopAllAction();
+    const under = pose(f, 'Walk', 0.3);
+    const alone = pose(f, 'Wave', 1.0);
+    f.stop();
+    const mine = new Set(gestureBones('R'));
+    for (const b of BONE_NAMES) expect(angle(both.q[b], (mine.has(b) ? alone : under).q[b]), b).toBeLessThan(0.05);
+    // let go at once
+    base.play();
+    gestures.play(wave, { fade: 0 });
+    gestures.stop(0);
+    expect(gestures.current).toBeNull();
+    expect(mixer.clipAction(upperBody(wave)).isRunning()).toBe(false);
+    mixer.stopAllAction();
+    const glb = await exportGLB(f, { animations: ['Walk', 'Wave', 'Nod'] });
+    const json = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, new DataView(glb).getUint32(12, true))));
+    expect(json.animations.map((a: { extras: { gesture?: string } }) => a.extras.gesture)).toEqual([undefined, 'R', 'head']);
+    // in the file a track is a channel on a node: every bone a gesture takes over is a node of that name
+    const nodes = new Set(json.nodes.map((n: { name: string }) => n.name));
+    for (const b of gestureBones('both')) expect(nodes.has(b), b).toBe(true);
+    f.dispose();
+  });
+});
+
+describe('a face that moves', () => {
+  const head = (f: Flexoid) => f.getMeshes('body').find((m) => m.name === 'body_head')!;
+  const shape = (m: SkinnedMesh, name: string) => m.geometry.morphAttributes.position![m.morphTargetDictionary![name]].array as Float32Array;
+  // life-size millimetres on this head, in the character's own units
+  const mm = (f: Flexoid) => (f.rig.dims.hh / 0.235) * f.rig.K * 0.001;
+  /** The frontmost point of a mesh on the line through (x, y) along Z, with its shapes at the given strengths. */
+  function frontZ(m: SkinnedMesh, x: number, y: number, shown: Record<string, number> = {}): number {
+    const P = Float32Array.from(m.geometry.getAttribute('position').array as Float32Array);
+    for (const [name, k] of Object.entries(shown)) shape(m, name).forEach((d, i) => (P[i] += d * k));
+    const idx = m.geometry.index!.array;
+    let best = -Infinity;
+    for (let t = 0; t < idx.length; t += 3) {
+      const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+      const d = (P[b + 1] - P[c + 1]) * (P[a] - P[c]) + (P[c] - P[b]) * (P[a + 1] - P[c + 1]);
+      if (Math.abs(d) < 1e-14) continue;
+      const u = ((P[b + 1] - P[c + 1]) * (x - P[c]) + (P[c] - P[b]) * (y - P[c + 1])) / d;
+      const v = ((P[c + 1] - P[a + 1]) * (x - P[c]) + (P[a] - P[c]) * (y - P[c + 1])) / d;
+      if (u < 0 || v < 0 || u + v > 1) continue;
+      best = Math.max(best, u * P[a + 2] + v * P[b + 2] + (1 - u - v) * P[c + 2]);
+    }
+    return best;
+  }
+  const drop = (m: SkinnedMesh) => (m.morphTargetDictionary ? -shape(m, 'mouthOpen').reduce((lo, v, i) => (i % 3 === 1 ? Math.min(lo, v) : lo), 0) : 0);
+
+  it('builds no shapes until they are asked for, then two on the head, and keeps them through a rebuild', () => {
+    const f = new Flexoid(PRESETS.Farmer, { faceResolution: 64 });
+    f.object.traverse((o) => o instanceof SkinnedMesh && expect(o.geometry.morphAttributes.position, o.name).toBeUndefined());
+    expect(head(f).morphTargetInfluences).toBeUndefined();
+    const before = Array.from(head(f).geometry.getAttribute('position').array);
+    const face = f.expression;
+    expect(f.expression, 'one face per character').toBe(face);
+    expect(head(f).morphTargetDictionary).toEqual({ mouthOpen: 0, blink: 1 });
+    expect(Object.keys(head(f).morphTargetDictionary!)).toEqual([...FACE_SHAPES]);
+    expect(head(f).geometry.morphTargetsRelative).toBe(true);
+    expect(Array.from(head(f).geometry.getAttribute('position').array), 'the head itself is as it was').toEqual(before);
+    for (const name of FACE_SHAPES) {
+      expect(shape(head(f), name).length).toBe(before.length);
+      expect(shape(head(f), name).every(isFinite), name).toBe(true);
+    }
+    face.mouth = 0.5;
+    f.setBody({ height: 1.95, headSize: 1.2 });
+    f.update(0);
+    expect(head(f).morphTargetDictionary).toEqual({ mouthOpen: 0, blink: 1 });
+    expect(head(f).morphTargetInfluences![0], 'the new head wears the same face').toBe(0.5);
+    check(f, 'with a face');
+  });
+
+  it('opens the mouth: the chin drops, the lips part, and the rest of the head stays where it is', () => {
+    for (const [name, config] of Object.entries({ default: {}, smile: { face: { mouth: 'smile' } }, big: { body: BODIES.largest }, small: { body: BODIES.smallest }, chibi: { body: BODIES.chibi } }) as [string, FlexoidConfig][]) {
+      const f = new Flexoid(config, { faceResolution: 64 });
+      void f.expression;
+      const u = mm(f), K = f.rig.K, d = f.rig.dims;
+      const pos = head(f).geometry.getAttribute('position');
+      const open = shape(head(f), 'mouthOpen');
+      expect(drop(head(f)) / u, `${name}: how far the chin drops, mm`).toBeGreaterThan(7.5);
+      expect(drop(head(f)) / u, `${name}: how far the chin drops, mm`).toBeLessThan(11.5);
+      const lips: [number, number][] = [];
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i), z = pos.getZ(i), dy = open[i * 3 + 1], dz = open[i * 3 + 2];
+        expect(open[i * 3], `${name}: nothing goes sideways`).toBe(0);
+        expect(dy, `${name}: nothing goes up`).toBeLessThanOrEqual(0);
+        // the skull, the nose and everything behind the ears keep still
+        if (y > (d.chinY + 0.45 * d.hh) * K || z < d.headZ * K || (Math.abs(pos.getX(i)) < 12 * u && y > (d.chinY + 0.27 * d.hh) * K)) expect(Math.hypot(dy, dz), `${name}: vertex ${i} at ${((y / K - d.chinY) / d.hh).toFixed(2)} of the head`).toBe(0);
+        if (Math.abs(pos.getX(i)) < 0.3 * u && z > (d.headZ + 0.05 * d.hh) * K && Math.abs(y / K - d.chinY - 0.208 * d.hh) < 0.03 * d.hh) lips.push([y, dy]);
+      }
+      // down the middle of the face: lips that touched stand apart
+      let gap = 0;
+      for (const [ya, da] of lips) for (const [yb, db] of lips) if (ya > yb && ya - yb < 1.2 * u) gap = Math.max(gap, ya + da - (yb + db));
+      expect(gap / u, `${name}: between the lips, mm`).toBeGreaterThan(7);
+      f.dispose();
+    }
+  });
+
+  it('shuts the eyes: the lids meet in front of the eyeball, clear it on the way, and move nothing else', () => {
+    for (const eyes of FACE_OPTIONS.eyes)
+      for (const eyeSize of [0.6, 1, 1.6]) {
+        const f = new Flexoid({ face: { eyes }, body: { eyeSize } }, { faceResolution: 64 });
+        void f.expression;
+        const what = `${eyes} eyes × ${eyeSize}`;
+        const u = mm(f);
+        const R = 16.6 * u;
+        const ball = f.getMeshes('body').find((m) => m.name === 'body_eye')!.geometry.getAttribute('position');
+        const pos = head(f).geometry.getAttribute('position');
+        const lids = shape(head(f), 'blink');
+        expect(lids.every(isFinite), `${what}: finite`).toBe(true);
+        for (const side of [1, -1]) {
+          // the front pole of the eyeball
+          const C = new Vector3(0, 0, -Infinity);
+          for (let i = 0; i < ball.count; i++) if (ball.getX(i) * side > 0 && ball.getZ(i) > C.z) C.fromBufferAttribute(ball, i);
+          C.z -= R;
+          for (const [dx, dy] of [[0, 0], [5, 0.5], [-5, -0.5], [0, 2], [0, -1.5]]) {
+            const x = C.x + dx * eyeSize * u, y = C.y + dy * eyeSize * u;
+            const surface = C.z + Math.sqrt(R * R - (x - C.x) ** 2 - (y - C.y) ** 2);
+            expect(frontZ(head(f), x, y), `${what}: the open eye shows`).toBeLessThan(surface);
+            const lid = frontZ(head(f), x, y, { blink: 1 });
+            expect(lid, `${what}: the lid covers it`).toBeGreaterThan(surface);
+            // in the middle of the eye the lid lies on the ball; towards the nose the face stands off it anyway
+            // (a big eye's lid has further to come round, and stands a little prouder for it)
+            if (!dx) expect((lid - surface) / u, `${what}: and lies on it, mm`).toBeLessThan(3 + 1.5 * eyeSize);
+          }
+        }
+        const p = new Vector3(), q = new Vector3(), C = new Vector3();
+        let moved = 0;
+        for (let i = 0; i < pos.count; i++) {
+          q.fromArray(lids, i * 3);
+          if (q.lengthSq() === 0) continue;
+          moved++;
+          p.fromBufferAttribute(pos, i);
+          // which eye, and where its ball is
+          C.set(0, 0, -Infinity);
+          for (let k = 0; k < ball.count; k++) if (ball.getX(k) * p.x > 0 && ball.getZ(k) > C.z) C.fromBufferAttribute(ball, k);
+          C.z -= R;
+          expect(Math.hypot(p.x - C.x, p.y - C.y) / u, `${what}: only round the eye`).toBeLessThan(26 * Math.max(1, eyeSize));
+          expect(q.x).toBe(0);
+          // the skin of a lid never passes through the eyeball; what starts behind it (the dark of the open eye) may
+          if (p.distanceTo(C) < R) continue;
+          for (const t of [0.25, 0.5, 0.75, 1]) expect(p.clone().addScaledVector(q, t).distanceTo(C) / u, `${what}: clear of the eyeball at ${t}`).toBeGreaterThan(16.6 - 0.02);
+        }
+        expect(moved, what).toBeGreaterThan(40);
+        f.dispose();
+      }
+  });
+
+  it('takes along what is worn on the jaw, and leaves a helmet as it is', () => {
+    const shaped = (f: Flexoid, slot: SlotId) => f.getMeshes(slot).filter((m) => m.geometry.morphAttributes.position).map((m) => m.name);
+    const bare = new Flexoid({}, { faceResolution: 64 });
+    void bare.expression;
+    const full = drop(head(bare));
+
+    const bearded = new Flexoid({ parts: { beard: 'full' } }, { faceResolution: 64 });
+    void bearded.expression;
+    const beard = bearded.getMeshes('beard')[0];
+    expect(beard.morphTargetDictionary, 'a beard has no eyelids').toEqual({ mouthOpen: 0 });
+    expect(drop(beard) / full).toBeGreaterThan(0.85);
+    expect(drop(beard) / full).toBeLessThan(1.2);
+    // the moustache sits on the upper lip, which does not move
+    const tache = new Flexoid({ parts: { beard: 'moustache' } }, { faceResolution: 64 });
+    void tache.expression;
+    expect(drop(tache.getMeshes('beard')[0]) / full).toBeLessThan(0.25);
+
+    // a chin strap rides on the chin; the steel above it does not bend
+    const strapped = new Flexoid({ parts: { hat: 'kettle' } }, { faceResolution: 64 });
+    void strapped.expression;
+    expect(shaped(strapped, 'hat')).toEqual(['hat_strap']);
+    expect(drop(strapped.getMeshes('hat').find((m) => m.name === 'hat_strap')!) / full).toBeGreaterThan(0.8);
+    // what stands clear of the jaw has no shape to carry
+    for (const hat of ['cap', 'cowboy', 'viking', 'hardhat', 'headphones']) {
+      const f = new Flexoid({ parts: { hat } }, { faceResolution: 64 });
+      void f.expression;
+      expect(shaped(f, 'hat'), hat).toEqual([]);
+      expect(drop(head(f)), `${hat}: the mouth opens as ever`).toBeCloseTo(full, 6);
+    }
+
+    // behind a mask or a chin bar the mouth only stirs, and what lies on it goes with it;
+    // a mask over the eyes, a pane of glass or a microphone hides nothing
+    for (const [slot, id, share] of [['mask', 'bandit', 0.4], ['mask', 'surgical', 0.4], ['mask', 'gasmask', 0.4], ['mask', 'respirator', 0.4], ['hat', 'motorcycle', 0.4], ['mask', 'domino', 1], ['mask', 'facevisor', 1], ['hat', 'spacehelmet', 1], ['hat', 'pilot', 1]] as const) {
+      const f = new Flexoid({ parts: { [slot]: id } }, { faceResolution: 64 });
+      void f.expression;
+      expect(drop(head(f)) / full, id).toBeCloseTo(share, 5);
+      if (id === 'bandit' || id === 'surgical') expect(shaped(f, 'mask').length, id).toBeGreaterThan(0);
+      for (const m of f.getMeshes(slot)) expect(drop(m) / full, `${m.name} goes no further than the chin`).toBeLessThan(share * 1.05);
+    }
+    // taking the mask off gives the mouth back, and the beard its shape
+    bearded.setPart('mask', 'bandit');
+    expect(drop(head(bearded)) / full).toBeCloseTo(0.4, 5);
+    bearded.setPart('mask', null);
+    expect(drop(head(bearded)) / full).toBeCloseTo(1, 5);
+    expect(bearded.getMeshes('beard')[0].morphTargetDictionary).toEqual({ mouthOpen: 0 });
+  });
+
+  it('talks and blinks by itself, and does as it is told', () => {
+    const f = new Flexoid({}, { faceResolution: 64 });
+    void f.expression;
+    const shown = () => head(f).morphTargetInfluences!;
+    const run = (face: Expression, seconds: number) => {
+      const out: { mouth: number; eyes: number }[] = [];
+      for (let i = 0; i < seconds * 60; i++) {
+        face.update(1 / 60);
+        out.push({ ...face.shown });
+      }
+      return out;
+    };
+    const face = new Expression(f.object, 7);
+    // left alone it blinks now and then, quickly, and keeps its mouth shut
+    const idle = run(face, 30);
+    const blinks = idle.filter((s, i) => s.eyes > 0.5 && idle[i - 1].eyes <= 0.5).length;
+    expect(blinks).toBeGreaterThanOrEqual(4);
+    expect(blinks).toBeLessThanOrEqual(20);
+    expect(Math.max(...idle.map((s) => s.eyes))).toBe(1);
+    expect(idle.filter((s) => s.eyes > 0.05).length / idle.length, 'eyes open nearly all the time').toBeLessThan(0.12);
+    expect(Math.max(...idle.map((s) => s.mouth))).toBe(0);
+    // another person does not blink in step
+    const other = run(new Expression(f.object, 8), 30);
+    expect(other.findIndex((s) => s.eyes > 0.5)).not.toBe(idle.findIndex((s) => s.eyes > 0.5));
+    // told to, at once
+    face.blinking = false;
+    run(face, 1);
+    expect(run(face, 10).every((s) => s.eyes === 0)).toBe(true);
+    face.blink();
+    expect(Math.max(...run(face, 0.3).map((s) => s.eyes))).toBe(1);
+    expect(face.shown.eyes).toBe(0);
+
+    // speaking: the mouth opens and shuts in syllables, rests between words, and stops when told
+    face.talking = true;
+    const speech = run(face, 20);
+    const mouths = speech.map((s) => s.mouth);
+    expect(Math.max(...mouths)).toBeGreaterThan(0.7);
+    expect(Math.max(...mouths)).toBeLessThanOrEqual(1);
+    expect(mouths.filter((m) => m < 0.05).length / mouths.length, 'rests').toBeGreaterThan(0.15);
+    expect(mouths.filter((m) => m > 0.25).length / mouths.length, 'open').toBeGreaterThan(0.2);
+    const syllables = mouths.filter((m, i) => i > 0 && i < mouths.length - 1 && m > 0.15 && m >= mouths[i - 1] && m > mouths[i + 1]).length;
+    expect(syllables / 20, 'syllables a second').toBeGreaterThan(2);
+    expect(syllables / 20, 'syllables a second').toBeLessThan(7);
+    expect(Math.max(...mouths.map((m, i) => (i ? Math.abs(m - mouths[i - 1]) : 0))), 'no snapping').toBeLessThan(0.35);
+    face.talking = false;
+    run(face, 0.35);
+    expect(face.shown.mouth).toBeLessThan(0.01);
+
+    // by hand: a voice's loudness, a sleeper's eyes
+    face.mouth = 0.7;
+    face.eyes = 1;
+    face.update(0);
+    expect(shown()).toEqual([0.7, 1]);
+    face.mouth = 3;
+    face.eyes = -1;
+    face.update(0);
+    expect(shown()).toEqual([1, 0]);
+    face.mouth = 0;
+    face.update(0);
+
+    // the character's own face is advanced with the character
+    f.expression.blinking = false;
+    f.expression.mouth = 0.25;
+    f.play('Walk', { fade: 0 });
+    f.update(1 / 30);
+    expect(shown()).toEqual([0.25, 0]);
+    expect(Expression.has(f.object)).toBe(true);
+    expect(Expression.has(new Flexoid({}, { faceResolution: 64 }).object)).toBe(false);
+  });
+
+  it('writes the face into the exported file when asked, at rest, under the same names', async () => {
+    const read = (glb: ArrayBuffer) => JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, new DataView(glb).getUint32(12, true))));
+    const f = new Flexoid({ parts: { beard: 'full', top: 'tunic' } }, { faceResolution: 64 });
+    const plain = await exportGLB(f, { animations: 'none' });
+    for (const m of read(plain).meshes) for (const p of m.primitives) expect(p.targets, m.name).toBeUndefined();
+    expect(head(f).morphTargetInfluences, 'an export without a face leaves the character without one').toBeUndefined();
+
+    const glb = await exportGLB(f, { animations: ['Talk'], face: true });
+    expect(glb.byteLength).toBeGreaterThan(plain.byteLength);
+    const json = read(glb);
+    const mesh = (name: string) => json.meshes[json.nodes.find((n: { name: string }) => n.name === name).mesh];
+    expect(mesh('body_head').extras.targetNames).toEqual(['mouthOpen', 'blink']);
+    expect(mesh('body_head').weights).toEqual([0, 0]);
+    expect(mesh('body_head').primitives[0].targets.map((t: object) => Object.keys(t))).toEqual([['POSITION'], ['POSITION']]);
+    expect(mesh('beard_main').extras.targetNames).toEqual(['mouthOpen']);
+    expect(mesh('body_skin').primitives[0].targets, 'only the face has shapes').toBeUndefined();
+    for (const a of json.animations) for (const ch of a.channels) expect(ch.target.path, 'no clip drives the face').not.toBe('weights');
+
+    // a face in mid-word is written shut, and is still in mid-word afterwards
+    f.expression.blinking = false;
+    f.expression.mouth = 0.8;
+    f.update(0);
+    expect(read(await exportGLB(f, { animations: 'none' })).meshes.find((m: { extras?: { targetNames?: string[] } }) => m.extras?.targetNames?.length === 2).weights).toEqual([0, 0]);
+    expect(head(f).morphTargetInfluences).toEqual([0.8, 0]);
+
+    // loaded back, a mesh carries its shapes by name: the same driver works them
+    const loaded = new Group();
+    const names = mesh('body_head').extras.targetNames as string[];
+    const part = new Mesh(new BufferGeometry());
+    part.morphTargetDictionary = Object.fromEntries(names.map((n, i) => [n, i]));
+    part.morphTargetInfluences = names.map(() => 0);
+    loaded.add(part);
+    const face = new Expression(loaded, 3);
+    face.blinking = false;
+    face.mouth = 0.6;
+    face.eyes = 0.3;
+    face.update(1 / 60);
+    expect(part.morphTargetInfluences).toEqual([0.6, 0.3]);
   });
 });
 
@@ -1046,7 +3277,9 @@ describe('export', () => {
     const clips = read(await exportClips(ref, { animations: ['Idle', 'Walk', 'Sit'] }));
     expect(clips.meshes).toBeUndefined();
     expect(clips.animations.map((a: { name: string }) => a.name)).toEqual(['Idle', 'Walk', 'Sit']);
-    expect(clips.nodes.length).toBe(BONE_NAMES.length);
+    // the skeleton, and the grip point in each hand
+    expect(clips.nodes.length).toBe(BONE_NAMES.length + 2);
+    for (const hand of ['L', 'R'] as const) expect(clips.nodes.some((n: { name: string }) => n.name === GRIP_NAMES[hand])).toBe(true);
     const root = clips.nodes.find((n: { name: string }) => n.name === 'Root');
     expect(root.extras.flexoid).toEqual(ref.stance);
     // the skeleton is a matter of the body alone

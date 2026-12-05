@@ -3,26 +3,36 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { strToU8, zipSync } from 'three/examples/jsm/libs/fflate.module.js';
 import {
+  AGE_ABOUT,
+  AGES,
   BODY_PARAMS,
   BodyParams,
+  BUILD_ABOUT,
+  BUILDS,
   BuildWorker,
   ClipGroup,
   ClipName,
   CLIP_GROUPS,
   CLIP_INFO,
   Condition,
+  CONDITION_ABOUT,
   CONDITIONS,
-  DEFAULT_BODY,
   exportGLB,
   FACE_OPTIONS,
   FaceOptions,
+  FEATURES,
+  FEATURES_ABOUT,
   Flexoid,
   FlexoidConfig,
+  FRAME_ABOUT,
+  FRAMES,
   getPart,
   HAIR_TONES,
   listParts,
   localWorker,
   Palette,
+  Person,
+  personBody,
   PRESET_GROUPS,
   PRESETS,
   randomConfig,
@@ -33,6 +43,10 @@ import {
   Theme,
   THEME_LABELS,
   THEMES,
+  Walk,
+  WALK_ABOUT,
+  WALK_LABELS,
+  WALKS,
   InkRenderer,
 } from '../src';
 
@@ -59,6 +73,7 @@ interface Saved {
   theme?: Theme | null;
   /** The level of the game build shown; null or missing: the full build. */
   build?: number | null;
+  walk?: Walk | null;
 }
 function load(): Saved {
   try {
@@ -83,12 +98,15 @@ function start(resumed: Saved): void {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let spin = saved.spin ?? !calm;
   let inked = saved.ink ?? true;
+  let talk = false;
   // which world the wardrobe is narrowed to (null: everything)
   let theme: Theme | null = saved.theme && THEMES.includes(saved.theme) ? saved.theme : null;
   // the same character as a game build, made in a worker and shown in place of the full one
   let level: number | null = [0, 1, 2, 3].includes(saved.build as number) ? saved.build! : null;
   let twin: Flexoid | null = null;
   let twinConfig = '';
+  // whose clothes Random picks (null: anything on anybody)
+  let walk: Walk | null = saved.walk && WALKS.includes(saved.walk) ? saved.walk : null;
 
   let saveTimer = 0;
   const persist = () => {
@@ -96,13 +114,13 @@ function start(resumed: Saved): void {
     clearTimeout(saveTimer);
     saveTimer = window.setTimeout(() => {
       try {
-        localStorage.setItem(STORE, JSON.stringify({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme, build: level }));
+        localStorage.setItem(STORE, JSON.stringify({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme, build: level, walk }));
       } catch {
         /* storage is a convenience only */
       }
     }, 300);
   };
-  hot?.snapshot?.(() => ({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme, build: level }));
+  hot?.snapshot?.(() => ({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme, build: level, walk }));
 
   // ---- stage -------------------------------------------------------------------
   const stage = $('stage');
@@ -268,7 +286,23 @@ function start(resumed: Saved): void {
 
   // ---- motion ------------------------------------------------------------------
   const motion = $('motion');
+  // with `over` on, a clip whose arms read over a gait is laid over the one that plays (a walk, if none does)
+  let over = false;
+  let gestured: ClipName | null = null;
   function play(name: ClipName): void {
+    if (over && CLIP_INFO[name].gesture) {
+      if (!CLIP_INFO[anim].speed) {
+        anim = 'Walk';
+        flex.play('Walk');
+      }
+      gestured = flex.gesturing === name ? null : name;
+      flex.gesture(gestured);
+      paintMotion();
+      persist();
+      return;
+    }
+    flex.gesture(null);
+    gestured = null;
     anim = name;
     group = CLIP_INFO[name].group;
     for (const f of twin ? [flex, twin] : [flex]) {
@@ -286,6 +320,15 @@ function start(resumed: Saved): void {
     window.clearTimeout(back);
     if (!info.loop) back = window.setTimeout(() => anim === done && play('Idle'), info.holds ? 1800 : 350);
   });
+  // the playing clip's moments, as a game would hear them
+  const moment = $('moment');
+  let said = 0;
+  flex.onMark = (mark) => {
+    moment.textContent = `${mark.kind} · ${mark.bone.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()}`;
+    moment.classList.add('on');
+    window.clearTimeout(said);
+    said = window.setTimeout(() => moment.classList.remove('on'), 150);
+  };
   let group: ClipGroup = CLIP_INFO[anim].group;
   function paintMotion(): void {
     const tabs = CLIP_GROUPS.map((g) =>
@@ -306,7 +349,7 @@ function start(resumed: Saved): void {
     );
     const clips = Flexoid.animations
       .filter((n) => CLIP_INFO[n].group === group)
-      .map((n) => el('button', { class: 'chip', type: 'button', ariaPressed: String(n === anim), onclick: () => play(n) }, CLIP_INFO[n].label));
+      .map((n) => el('button', { class: over && !CLIP_INFO[n].gesture && !CLIP_INFO[n].speed ? 'chip dim' : 'chip', type: 'button', ariaPressed: String(n === anim || n === gestured), onclick: () => play(n) }, CLIP_INFO[n].label));
     motion.replaceChildren(
       el('div', { class: 'motion-tabs', role: 'tablist', ariaLabel: 'Animation group' }, ...tabs),
       el('div', { class: 'motion-clips' }, ...clips),
@@ -344,6 +387,39 @@ function start(resumed: Saved): void {
           },
           'Ink',
         ),
+        el(
+          'button',
+          {
+            class: 'chip',
+            type: 'button',
+            ariaPressed: String(over),
+            title: 'Lay a gesture over the gait: pick a walk or a run, then a wave, a phone call, a nod',
+            onclick: () => {
+              over = !over;
+              if (!over) {
+                flex.gesture(null);
+                gestured = null;
+              }
+              paintMotion();
+            },
+          },
+          'Layer',
+        ),
+        el(
+          'button',
+          {
+            class: 'chip',
+            type: 'button',
+            ariaPressed: String(talk),
+            title: 'Talk and blink: the face shapes a game drives',
+            onclick: () => {
+              talk = !talk;
+              flex.expression.talking = talk;
+              paintMotion();
+            },
+          },
+          'Talk',
+        ),
       ),
     );
     // on a narrow screen the row of groups scrolls: keep the open one in sight
@@ -368,7 +444,7 @@ function start(resumed: Saved): void {
   }
 
   // ---- build -------------------------------------------------------------------
-  const BUILDS: [number | null, string, string][] = [
+  const LEVELS: [number | null, string, string][] = [
     [null, 'Full', 'A mesh for every colour of every part: the most detail, every colour live'],
     [0, 'Game 0', 'Level 0: the full build baked into one mesh and one texture'],
     [1, 'Game 1', 'Level 1: 8,000 triangles, a 1024 px texture'],
@@ -391,8 +467,8 @@ function start(resumed: Saved): void {
   }
   const paintBuild = () =>
     $('build').replaceChildren(
-      el('span', {}, 'Build'),
-      ...BUILDS.map(([lod, label, title]) => el('button', { class: 'chip', type: 'button', ariaPressed: String(lod === level), title, onclick: () => setBuild(lod) }, label)),
+      el('span', {}, 'Mesh'),
+      ...LEVELS.map(([lod, label, title]) => el('button', { class: 'chip', type: 'button', ariaPressed: String(lod === level), title, onclick: () => setBuild(lod) }, label)),
     );
   function setBuild(next: number | null): void {
     level = next;
@@ -440,7 +516,7 @@ function start(resumed: Saved): void {
   const TABS: { id: string; label: string; build: () => Node[] }[] = [
     { id: 'body', label: 'Body', build: bodyTab },
     { id: 'head', label: 'Head', build: headTab },
-    { id: 'outfit', label: 'Outfit', build: () => [themeCard(), conditionCard(), colourwayCard(), ...(['top', 'bottom', 'boots', 'gloves'] as SlotId[]).map(slotCard)] },
+    { id: 'outfit', label: 'Outfit', build: () => [themeCard(), walkCard(), conditionCard(), colourwayCard(), ...(['top', 'bottom', 'boots', 'gloves'] as SlotId[]).map(slotCard)] },
     { id: 'extras', label: 'Extras', build: () => [themeCard(), ...(['hat', 'glasses', 'mask', 'cape', 'neck', 'back'] as SlotId[]).map(slotCard)] },
     { id: 'gear', label: 'Gear', build: () => [themeCard(), ...(['belt', 'hip', 'harness', 'shoulders', 'arms', 'legs', 'wear'] as SlotId[]).map(slotCard)] },
   ];
@@ -493,12 +569,6 @@ function start(resumed: Saved): void {
   }
 
   const CONDITION_LABELS: Record<Condition, string> = { pristine: 'Pristine', worn: 'Worn', ragged: 'Ragged', torn: 'Torn' };
-  const CONDITION_NOTES: Record<Condition, string> = {
-    pristine: 'Fresh colours, clean cloth, whole hems.',
-    worn: 'Faded and scuffed, with the first stains.',
-    ragged: 'Dirty, frayed at the hems, trims coming off, a hole or two.',
-    torn: 'Falling apart: a sleeve gone, knees and elbows through, rust and mud.',
-  };
   /** Narrows every list of parts to one kind of world, and the Random button with it. */
   function themeCard(): HTMLElement {
     const set = (t: Theme | null) => {
@@ -518,6 +588,25 @@ function start(resumed: Saved): void {
       el('p', { class: 'hint' }, 'Shows only the pieces that belong in that kind of world. Random dresses the character from the same wardrobe.'),
     );
   }
+  /** Who the Random button makes: anything at all, or one of the ordinary people of a walk of life. */
+  function walkCard(): HTMLElement {
+    const set = (w: Walk | null) => {
+      walk = w;
+      paintPanel();
+      persist();
+    };
+    return card(
+      'Random makes',
+      walk ? WALK_LABELS[walk] : 'Anyone',
+      el(
+        'div',
+        { class: 'chips' },
+        el('button', { class: 'chip', type: 'button', ariaPressed: String(!walk), onclick: () => set(null) }, 'Anyone'),
+        ...WALKS.map((w) => el('button', { class: 'chip', type: 'button', ariaPressed: String(walk === w), onclick: () => set(w) }, WALK_LABELS[w])),
+      ),
+      el('p', { class: 'hint' }, walk ? `${WALK_ABOUT[walk]} Random draws an ordinary person of that kind: age, build and clothes to match.` : 'Any body in anything the wardrobe holds. Pick a walk of life for the ordinary people of a town.'),
+    );
+  }
   /** How used the whole outfit is; single pieces can differ (set on their own card). */
   function conditionCard(): HTMLElement {
     const now = flex.getCondition();
@@ -530,7 +619,7 @@ function start(resumed: Saved): void {
       'Condition',
       CONDITION_LABELS[now],
       el('div', { class: 'chips' }, ...CONDITIONS.map((c) => el('button', { class: 'chip', type: 'button', ariaPressed: String(now === c), onclick: () => set(c) }, CONDITION_LABELS[c]))),
-      el('p', { class: 'hint' }, CONDITION_NOTES[now] + ' Applies to everything worn; any piece can be set apart on its own card.'),
+      el('p', { class: 'hint' }, CONDITION_ABOUT[now] + ' Applies to everything worn; any piece can be set apart on its own card.'),
     );
   }
   /** The same outfit in other colours, for telling a crowd of the same character apart. */
@@ -572,7 +661,7 @@ function start(resumed: Saved): void {
       // the piece being worn stays listed even when it is from another world
       ...listParts(slot)
         .filter((p) => !theme || !p.themes || p.themes.includes(theme) || p.id === sel?.id)
-        .map((p) => el('button', { class: 'chip', type: 'button', ariaPressed: String(sel?.id === p.id), onclick: () => choose(p.id) }, p.label)),
+        .map((p) => el('button', { class: 'chip', type: 'button', title: p.about ?? '', ariaPressed: String(sel?.id === p.id), onclick: () => choose(p.id) }, p.label)),
     );
     const kids: Node[] = [chips];
     if (sel && def) {
@@ -684,7 +773,9 @@ function start(resumed: Saved): void {
         type: 'button',
         onclick: () => {
           const keys = BODY_PARAMS.filter((p) => !group || p.group === group).map((p) => p.key);
-          flex.setBody(Object.fromEntries(keys.map((k) => [k, DEFAULT_BODY[k]])));
+          // back to what the age, build, frame and features give
+          const base = personBody(flex.getPerson());
+          flex.setBody(Object.fromEntries(keys.map((k) => [k, base[k]])));
           paintPanel();
           changed();
         },
@@ -692,8 +783,47 @@ function start(resumed: Saved): void {
       'reset',
     );
 
+  /** Who it is in four words; each sets the sliders below to match. */
+  function whoCard(): HTMLElement {
+    const who = flex.getPerson();
+    const now = { age: who.age ?? 'adult', build: who.build ?? (who.age && who.age !== 'adult' ? 'average' : 'heroic'), frame: who.frame ?? 'masculine', features: who.features ?? 'even' };
+    const row = <K extends keyof Person>(k: K, label: string, options: readonly string[]) =>
+      el(
+        'div',
+        { class: 'color-row' },
+        el('span', {}, label),
+        el(
+          'div',
+          { class: 'chips' },
+          ...options.map((v) =>
+            el(
+              'button',
+              {
+                class: 'chip',
+                type: 'button',
+                ariaPressed: String(now[k] === v),
+                onclick: () => {
+                  flex.setPerson({ [k]: v } as Person);
+                  paintPanel();
+                  changed();
+                },
+              },
+              v,
+            ),
+          ),
+        ),
+      );
+    return card(
+      'Who',
+      `${now.age}, ${now.build}, ${now.frame}, ${now.features} features`,
+      el('div', { class: 'colors' }, row('age', 'Age', AGES), row('build', 'Build', BUILDS), row('frame', 'Frame', FRAMES), row('features', 'Features', FEATURES)),
+      el('p', { class: 'hint' }, `${AGE_ABOUT[now.age]} ${BUILD_ABOUT[now.build]} ${FRAME_ABOUT[now.frame]} ${FEATURES_ABOUT[now.features]} Choosing one sets the sliders (a kind of face, only those under Head); they can still be moved.`),
+    );
+  }
+
   function bodyTab(): Node[] {
     return [
+      whoCard(),
       card('Skin', '', el('div', { class: 'colors' }, paletteRow('Tone', 'skin', SKIN_TONES))),
       el('section', { class: 'card' }, el('header', {}, el('h2', {}, 'Build'), resetLink('Build')), ...sliders('Build')),
       el('section', { class: 'card' }, el('header', {}, el('h2', {}, 'Proportions'), resetLink('Proportions')), ...sliders('Proportions')),
@@ -736,6 +866,7 @@ function start(resumed: Saved): void {
           'div',
           { class: 'colors' },
           option('eyes', 'Eyes'),
+          option('lashes', 'Lashes'),
           option('brows', 'Brows'),
           option('mouth', 'Mouth'),
           option('stubble', 'Stubble'),
@@ -778,7 +909,7 @@ function start(resumed: Saved): void {
     if (preset.value) apply(PRESETS[preset.value]);
     preset.value = '';
   };
-  $('btn-random').onclick = () => apply(randomConfig(undefined, { theme }));
+  $('btn-random').onclick = () => apply(randomConfig(undefined, { theme, ...(walk ? { walk } : {}) }));
 
   const claude = (window as any).claude;
   const downloads: Promise<any> = claude?.use ? Promise.resolve(claude.use('downloads')).catch(() => null) : Promise.resolve(null);
@@ -884,6 +1015,11 @@ function start(resumed: Saved): void {
     flex.update(dt);
     syncTwin();
     twin?.update(dt);
+    // a gesture that ended by itself lets its chip go
+    if (gestured && !flex.gesturing) {
+      gestured = null;
+      paintMotion();
+    }
     controls.update();
     ink.render(scene, camera);
   });

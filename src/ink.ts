@@ -5,6 +5,7 @@ import {
   DoubleSide,
   HalfFloatType,
   Material,
+  Matrix3,
   Mesh,
   NearestFilter,
   NoBlending,
@@ -14,6 +15,8 @@ import {
   PlaneGeometry,
   Scene,
   ShaderMaterial,
+  SkinnedMesh,
+  Texture,
   UnsignedIntType,
   Vector2,
   WebGLRenderer,
@@ -45,21 +48,32 @@ const inkIds = (o: Mesh) => (o.geometry.getAttribute(INK_ID) ? INK_ID : o.geomet
 
 const INK_VERT = /* glsl */ `
 #include <common>
+#include <morphtarget_pars_vertex>
 #include <skinning_pars_vertex>
 varying vec3 vN;
 #ifdef INK_IDS
 attribute float INK_IDS;
 varying float vId;
 #endif
+#ifdef USE_CUT
+uniform mat3 uMapMatrix;
+varying vec2 vCut;
+#endif
 void main() {
 #ifdef INK_IDS
   vId = INK_IDS;
 #endif
+  #ifdef USE_CUT
+  vCut = (uMapMatrix * vec3(uv, 1.0)).xy;
+  #endif
+  #include <morphinstance_vertex>
   #include <beginnormal_vertex>
+  #include <morphnormal_vertex>
   #include <skinbase_vertex>
   #include <skinnormal_vertex>
   #include <defaultnormal_vertex>
   #include <begin_vertex>
+  #include <morphtarget_vertex>
   #include <skinning_vertex>
   #include <project_vertex>
   vN = normalize(transformedNormal);
@@ -71,7 +85,15 @@ varying vec3 vN;
 #ifdef INK_IDS
 varying float vId;
 #endif
+#ifdef USE_CUT
+uniform sampler2D uMap;
+uniform float uCut;
+varying vec2 vCut;
+#endif
 void main() {
+  #ifdef USE_CUT
+  if (texture2D(uMap, vCut).a < uCut) discard;
+  #endif
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
   float id = uId;
@@ -171,6 +193,42 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+/** What the ink pass makes of an object. 'ink': it gets lines. 'mask': it gets none, and hides the lines of what is behind it. 'skip': it is not there. */
+export type InkRole = 'ink' | 'mask' | 'skip';
+
+/** Drawn blended, or without writing depth: a beam, a glow, glass, a blob shadow, a decal. */
+const sheer = (m: Material | Material[]): boolean => (Array.isArray(m) ? m.every(sheer) : m.transparent || !m.depthWrite);
+
+/**
+ * What the ink pass makes of one object, left to itself. `noInk` is what the object or the nearest thing above it
+ * says in `userData.noInk` (`inkRoles` works that out for a whole scene).
+ *
+ * - Anything that is not a mesh (a sprite, points, a line) is skipped.
+ * - A mesh drawn see-through (`transparent`, or `depthWrite` off) is skipped, unless it is skinned (a figure's
+ *   lens keeps its rim) or asks for ink itself with `userData.noInk = false` or a `userData.ink` name.
+ * - A solid mesh under `noInk` is a mask: no lines on it, none through it.
+ * - Every other mesh is inked.
+ */
+export function inkRole(o: Object3D, noInk = !!o.userData.noInk): InkRole {
+  const mesh = o as Mesh;
+  if (!mesh.isMesh) return 'skip';
+  const asked = o.userData.noInk === false || typeof o.userData.ink === 'string';
+  if (sheer(mesh.material) && (noInk || !(asked || (o as SkinnedMesh).isSkinnedMesh))) return 'skip';
+  return noInk ? 'mask' : 'ink';
+}
+
+/** The role of everything in a scene that is drawn and visible. `userData.noInk` on an object covers all that is under it, until one of them says `false`. */
+export function inkRoles(root: Object3D, into = new Map<Object3D, InkRole>()): Map<Object3D, InkRole> {
+  const walk = (o: Object3D, noInk: boolean) => {
+    if (!o.visible) return;
+    if (o.userData.noInk !== undefined) noInk = !!o.userData.noInk;
+    if ((o as Mesh).material) into.set(o, inkRole(o, noInk));
+    for (const child of o.children) walk(child, noInk);
+  };
+  walk(root, false);
+  return into;
+}
+
 /**
  * Draws a scene with comic-book ink lines: a heavy outline round every figure
  * and finer lines wherever two materials meet or one surface passes in front
@@ -182,10 +240,12 @@ void main() {
  *   // each frame, instead of renderer.render(scene, camera):
  *   ink.render(scene, camera);
  *
- * Give an object `userData.noInk = true` to keep it free of lines (floors,
- * backdrops), give meshes the same `userData.ink` string to treat them as
- * one surface with no line between them, and set `userData.inkValleys = false`
- * on a mesh whose lines are already drawn in its texture (a Flexoid's face).
+ * Solid meshes get lines; see-through ones (beams, glass, blob shadows, decals) and sprites, points and lines get
+ * none and hide none (`inkRole` has the rule). Give an object `userData.noInk = true` to keep it and all that is
+ * under it free of lines (floors, backdrops, a whole level), give meshes the same `userData.ink` string to treat
+ * them as one surface with no line between them, and set `userData.inkValleys = false` on a mesh whose lines are
+ * already drawn in its texture (a Flexoid's face). A mesh cut out by its texture (`alphaTest` and a `map`) is
+ * outlined along the cut.
  */
 export class InkRenderer {
   enabled = true;
@@ -197,6 +257,7 @@ export class InkRenderer {
   private quadCam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private mats = new WeakMap<Object3D, ShaderMaterial>();
   private counts = new WeakMap<object, number>();
+  private roles = new Map<Object3D, InkRole>();
   private size = new Vector2(1, 1);
   private thickness: number;
 
@@ -265,12 +326,32 @@ export class InkRenderer {
     const split = inkIds(o);
     if (!m || (m.defines.INK_IDS ?? null) !== split) {
       m?.dispose();
-      m = new ShaderMaterial({ vertexShader: INK_VERT, fragmentShader: INK_FRAG, uniforms: { uId: { value: 0 } }, blending: NoBlending, defines: split ? { INK_IDS: split } : {} });
+      m = new ShaderMaterial({
+        vertexShader: INK_VERT,
+        fragmentShader: INK_FRAG,
+        uniforms: { uId: { value: 0 }, uMap: { value: null }, uCut: { value: 0 }, uMapMatrix: { value: new Matrix3() } },
+        blending: NoBlending,
+        defines: split ? { INK_IDS: split } : {},
+      });
       this.mats.set(o, m);
     }
-    const src = o.material as Material;
-    m.side = src.side ?? DoubleSide;
+    const src = (Array.isArray(o.material) ? o.material[0] : o.material) as Material & { map?: Texture | null };
+    m.side = Array.isArray(o.material) ? DoubleSide : (src.side ?? DoubleSide);
     m.uniforms.uId.value = id / 255;
+    // a card cut out by its texture is cut out here too, or its whole rectangle would be outlined
+    const cut = src.alphaTest > 0 ? (src.map ?? null) : null;
+    if ('USE_CUT' in m.defines !== !!cut) {
+      // beside the define that splits a mesh into surfaces, which stays
+      if (cut) m.defines.USE_CUT = '';
+      else delete m.defines.USE_CUT;
+      m.needsUpdate = true;
+    }
+    if (cut) {
+      if (cut.matrixAutoUpdate) cut.updateMatrix();
+      m.uniforms.uMap.value = cut;
+      m.uniforms.uMapMatrix.value = cut.matrix;
+      m.uniforms.uCut.value = src.alphaTest;
+    }
     return m;
   }
 
@@ -285,15 +366,23 @@ export class InkRenderer {
     r.setRenderTarget(this.color);
     r.render(scene, camera);
 
-    // 2. normals and a surface id per mesh
+    // 2. normals and a surface id per mesh; what is see-through or no mesh at all is left out of this pass
     const swapped: [Mesh, Material | Material[]][] = [];
+    const hidden = new Map<Material, boolean>();
     const ids = new Map<string, number>();
     let next = 0;
-    scene.traverseVisible((o) => {
+    this.roles.clear();
+    for (const [o, role] of inkRoles(scene, this.roles)) {
       const mesh = o as Mesh;
-      if (!mesh.isMesh) return;
+      if (role === 'skip') {
+        for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+          if (!hidden.has(m)) hidden.set(m, m.visible);
+          m.visible = false;
+        }
+        continue;
+      }
       let id = 0;
-      if (!mesh.userData.noInk) {
+      if (role === 'ink') {
         const key = (mesh.userData.ink as string | undefined) ?? mesh.uuid;
         id = ids.get(key) ?? 0;
         if (!id) {
@@ -305,7 +394,7 @@ export class InkRenderer {
       }
       swapped.push([mesh, mesh.material]);
       mesh.material = this.inkMaterial(mesh, id);
-    });
+    }
     const bg = scene.background;
     scene.background = null;
     const clearColor = r.getClearColor(new Color());
@@ -319,6 +408,8 @@ export class InkRenderer {
     r.shadowMap.autoUpdate = shadows;
     scene.background = bg;
     for (const [mesh, mat] of swapped) mesh.material = mat;
+    for (const [m, visible] of hidden) m.visible = visible;
+    this.roles.clear();
 
     // 3. ink the picture
     const cam = camera as PerspectiveCamera;

@@ -1,6 +1,46 @@
+import { BoneName } from '../core/bones';
 import { Pose } from './pose';
+import type { SeatInfo } from './contact';
+import type { GesturePart } from './layer';
 
 export type ClipGroup = 'Basics' | 'Move' | 'Traverse' | 'Talk' | 'Feel' | 'Act' | 'Work' | 'Fight' | 'Ranged';
+
+/** What a hand has hold of in a clip, for a game that puts the thing in it (see `Flexoid.hold`). */
+export interface HandUse {
+  /** What the clip was drawn for, in a few words. */
+  thing: string;
+  /**
+   * 'handle': the fist is round a haft, a hilt or a grip. Put the thing on this hand's grip point.
+   * 'item': a small thing in the fingers or on the palm. On the grip point too, the fingers left to the clip.
+   * 'support': the hand steadies what the other one holds. Nothing goes on it.
+   * 'fixed': the hand is on something that stays where it is: a wheel, reins, the work on a bench. Nothing goes on it.
+   */
+  grip: 'handle' | 'item' | 'support' | 'fixed';
+  /** Seconds into the clip at which the hand takes the thing up, and lets it go. Left out: it has it from the start, and to the end. */
+  from?: number;
+  to?: number;
+}
+
+/**
+ * What happens at a marked moment of a clip.
+ * 'step': a foot comes down and takes weight.
+ * 'leap': the feet leave the ground. 'land': the body comes down on it, on its feet after a leap or on its back in a fall.
+ * 'strike': the blow or the tool lands: do the damage, split the log.
+ * 'launch': something is sent on its way: the stone leaves the hand, the arrow the string, the shot the barrel, the spell the fingers. Start it flying here.
+ * 'struck': the blow this clip is the answer to arrives. Start the clip so that this meets the other one's 'strike'.
+ * 'reach': the hand is on the thing: it is picked up or caught, the handle is taken, two hands meet.
+ * 'release': the hand lets go of what it had: handed over, set down, let be.
+ */
+export type MarkKind = 'step' | 'leap' | 'land' | 'strike' | 'launch' | 'struck' | 'reach' | 'release';
+
+/** A moment in a clip for a game to hang something on: a sound, a puff of dust, the damage, a thing changing hands. */
+export interface ClipMark {
+  /** Seconds into the clip. */
+  t: number;
+  kind: MarkKind;
+  /** The bone that does it or takes it: a foot, the hand (for a weapon or a tool, the one that holds it), `Hips` for the body as a whole. Where it is in the world is where it happens. */
+  bone: BoneName;
+}
 
 export interface ClipInfo {
   label: string;
@@ -18,6 +58,26 @@ export interface ClipInfo {
   turn?: number;
   /** Where the figure ends up from where it started (metres at 1.75 m: left, up, forward), for a clip that climbs out of its spot: put the character there when it ends. */
   ends?: [number, number, number];
+  /** What the hands have hold of, for the clips drawn with something in them. */
+  hands?: { L?: HandUse; R?: HandUse };
+  /** What the body is sat on, for the clips that sit. Where the seat, the feet and the hands are depends on the body: see `contacts` on the baked clip. */
+  seat?: SeatInfo;
+  /** Its arms and head read over a gait too (a wave over a walk): which of them to lay over, one arm, both, or the head alone. Left out where the whole body is the gesture. */
+  gesture?: GesturePart;
+  /** The clip's moments, in order: footfalls, the blow landing, the hand on the thing. Left out where it has none. */
+  marks?: ClipMark[];
+}
+
+/**
+ * The marks a clip went through between two of its times, in order. Call it each frame with the action's time before
+ * and after the mixer's update. From `from` up to but not including `to`; when a loop has gone round (`to` is the
+ * smaller) those to the end, then those from the start. Takes a `CLIP_INFO` entry or a clip, baked or loaded from a file.
+ */
+export function marksPassed(clip: { duration: number; marks?: ClipMark[]; userData?: { marks?: ClipMark[] } }, from: number, to: number): ClipMark[] {
+  const marks = clip.marks ?? clip.userData?.marks;
+  if (!marks || from === to) return [];
+  if (to > from) return marks.filter((m) => m.t >= from && m.t < to);
+  return [...marks.filter((m) => m.t >= from), ...marks.filter((m) => m.t < to)];
 }
 
 export type PoseFn = (p: Pose, t: number, u: number) => void;
