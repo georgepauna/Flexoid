@@ -3,7 +3,7 @@ import { CarryId, ITEM } from '../carry';
 import type { Hand } from '../hold';
 import { ArmPose, curve, Pose, rx, ry, rz, ypr } from './pose';
 import { ClipDef, ClipMark, MarkKind } from './gait';
-import { away, mixPose } from './handle';
+import { away, heldAside, mixPose } from './handle';
 import { mixArm, pulse, REST, stand, V3, weigh } from './story';
 
 /**
@@ -77,6 +77,7 @@ function stash(o: Stash): (p: Pose, x: number, care: number) => void {
     p.q.Spine.premultiply(ry(twist)).multiply(rx((o.bow ?? 0) * 0.5 * lean));
     p.q.Chest.premultiply(ry(twist)).multiply(rx((o.bow ?? 0) * 0.5 * lean));
     p.q[H === 'L' ? 'LeftShoulder' : 'RightShoulder'].premultiply(ry(s * (o.shoulder ?? 0) * lean)).multiply(rz(-s * (o.shrug ?? 0) * lean));
+    p.aside = heldAside(x, o.at * 0.15, o.at * 0.8, o.out - 0.02);
     weigh(p, s * (o.weight ?? 0) * sway(x));
     p.hipsOffset.y -= (o.dip ?? 0) * lean;
     // the arm with nothing to do goes a little after the trunk, and is the last thing to come to rest

@@ -2181,6 +2181,81 @@ describe('things kept on the body', () => {
     }
   });
 
+  it('holds the front of an open coat back off the pocket or the holster under it, and lets it fall again', () => {
+    const skirts = ['LeftSkirt', 'RightSkirt'] as const;
+    /** How much of a slot's cloth each of the two bones under a coat's fronts carries, and on which side of the body. */
+    const onSkirts = (f: Flexoid) => {
+      const out = { LeftSkirt: 0, RightSkirt: 0, wrong: 0 };
+      for (const m of f.getMeshes('top')) {
+        const si = m.geometry.getAttribute('skinIndex'), sw = m.geometry.getAttribute('skinWeight'), pos = m.geometry.getAttribute('position');
+        for (let i = 0; i < si.count; i++) for (let k = 0; k < 4; k++) for (const b of skirts) {
+          if (si.getComponent(i, k) !== BONE_NAMES.indexOf(b) || sw.getComponent(i, k) < 1e-4) continue;
+          out[b] += sw.getComponent(i, k);
+          if (pos.getX(i) * (b === 'LeftSkirt' ? 1 : -1) < 0) out.wrong++;
+        }
+      }
+      return out;
+    };
+    const turn = (f: Flexoid, b: (typeof skirts)[number]) => angle(new Quaternion(), f.bones[b].quaternion);
+    // the two bones hang on the thighs: cloth on them goes with the leg until a hand moves it
+    for (const side of ['Left', 'Right'] as const) expect(new Flexoid().bones[`${side}Skirt`].parent!.name).toBe(`${side}UpperLeg`);
+    for (const top of ['tee', 'tunic', 'robe', 'parka']) {
+      const f = new Flexoid({ parts: { top, bottom: 'jeans' } }, { faceResolution: 64 });
+      const on = onSkirts(f);
+      expect(on.LeftSkirt + on.RightSkirt, `${top}: nothing of it is on those bones`).toBe(0);
+      at(f, 'PocketTake', markAt('PocketTake', 'take'));
+      for (const b of skirts) expect(turn(f, b), `${top}: ${b} stays`).toBeLessThan(0.01);
+      f.dispose();
+    }
+    for (const top of ['labcoat', 'coat']) for (const who of [{}, { age: 'child' }, { build: 'heavy' }] as FlexoidConfig[]) {
+      const f = new Flexoid({ ...who, parts: { top, bottom: 'jeans', belt: 'gunbelt' } }, { faceResolution: 64 });
+      const what = `${top} ${JSON.stringify(who)}`;
+      const on = onSkirts(f);
+      for (const b of skirts) expect(on[b], `${what}: its front is on ${b}`).toBeGreaterThan(20);
+      expect(on.wrong, `${what}: each front on the bone of its own side`).toBe(0);
+      // past the side for the holster on the thigh, to the side for the trouser pocket, part of the way for the seat
+      for (const [name, least, most] of [['PocketTake', 100, 120], ['PocketPut', 100, 120], ['BackPocketTake', 50, 70], ['DrawPistol', 140, 160], ['HolsterPistol', 140, 160]] as const) {
+        let far = 0;
+        for (let t = 0; t < CLIP_INFO[name].duration; t += 1 / 30) {
+          at(f, name, t);
+          far = Math.max(far, turn(f, 'RightSkirt'));
+          expect(turn(f, 'LeftSkirt'), `${what} ${name}: the other front hangs`).toBeLessThan(0.01);
+        }
+        expect(far, `${what} ${name}: the front goes back`).toBeGreaterThan(least);
+        expect(far, `${what} ${name}: and no further`).toBeLessThan(most);
+        for (const t of [0, CLIP_INFO[name].duration - 1e-4]) {
+          at(f, name, t);
+          expect(turn(f, 'RightSkirt'), `${what} ${name}: it hangs at ${t.toFixed(1)}`).toBeLessThan(0.5);
+        }
+      }
+      // it is back before the hand is at the pocket, and stays back until the hand is out
+      at(f, 'PocketTake', markAt('PocketTake', 'reach'));
+      expect(turn(f, 'RightSkirt'), `${what}: clear as the hand comes`).toBeGreaterThan(95);
+      at(f, 'PocketTake', markAt('PocketTake', 'take'));
+      expect(turn(f, 'RightSkirt'), `${what}: clear as it takes`).toBeGreaterThan(95);
+      // nothing else moves them: a walk, a wave, a take from a place that is not under the front
+      for (const name of ['Walk', 'Sit', 'Wave', 'BreastPocketTake'] as const) for (const t of [0.2, 0.6]) {
+        at(f, name, t);
+        for (const b of skirts) expect(turn(f, b), `${what} ${name}: ${b} at rest`).toBeLessThan(0.01);
+      }
+      f.dispose();
+    }
+    // the other hand's coat front for a left-hander, and a body with no pocket there still clears the place the hand goes to
+    const left = new Flexoid({ leftHanded: true, parts: { top: 'labcoat', bottom: 'jeans' } }, { faceResolution: 64 });
+    at(left, 'PocketTake', markAt('PocketTake', 'take'));
+    expect(turn(left, 'LeftSkirt')).toBeGreaterThan(95);
+    expect(turn(left, 'RightSkirt')).toBeLessThan(0.01);
+    left.setPart('bottom', 'kilt');
+    expect(left.carry.pocketL).toBeUndefined();
+    at(left, 'PocketTake', markAt('PocketTake', 'take'));
+    expect(turn(left, 'LeftSkirt')).toBeGreaterThan(95);
+    // the coat off, the same clip leaves the bones alone
+    left.setPart('top', 'tee');
+    at(left, 'PocketTake', markAt('PocketTake', 'take'));
+    expect(turn(left, 'LeftSkirt')).toBeLessThan(0.01);
+    left.dispose();
+  });
+
   it('draws over a walk and a run with the trunk going with the arm, so the hand still finds the hilt', () => {
     for (const [draw, away] of DRAWS) for (const name of [draw, away]) expect(CLIP_INFO[name].gesture, name).toBe('upper');
     expect(gestureBones('upper').sort()).toEqual([...gestureBones('both'), 'Spine', 'Chest', ...HELPER_BONES].sort());

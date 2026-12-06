@@ -144,6 +144,7 @@ Parts never test each other's ids. They read tags:
 | top | `lowneck` | neckline below the collarbone | neckwear |
 | top | `skintight`, `fitted` | a second skin; cut close (a tank, a crop top, a dress bodice) | `bustSpan`: how closely the cloth follows a bust |
 | top | `skirted` | has skirts or tails below the waist | bottoms, belts, capes, mending patches |
+| top | `swept` | open below the waist, with fronts a hand can hold back (`sweep` on its skirt) | the clips that go to a pocket or a holster under them |
 | top, bottom | `armor` | plate thickness (`LAYER.armor`) | everything strapped over it, gloves, mending patches |
 | bottom | `trousers`, `bulky`, `short` | leg coverage and thickness | leg gear, boots, skirts and tails worn over them |
 | bottom | `full` | full in the thigh though not thick all over (knee breeches) | skirts and tails worn over them, which give it the room of `bulky` |
@@ -209,7 +210,8 @@ The quickest way in is to read the two or three stock parts closest to what you 
 - In between: `skinAt(tube, t)` (the body's weights at a height), `mixSkin(['Hips', 0.6], ['Spine', 0.4])`, `skinMix`, or a function from position to `Skin` for a shape that spans a joint (a long holster, a scabbard).
 - Capes and anything that should swing use the four cape bones (`capeSkin`); their motion is solved when clips are baked.
 - Things carried at the hip are rigid on `Hips`. They do not swing, and a hanging hand can pass through them; keep them compact and outside the hand's arc.
-- What a hand moves on its way to something else hangs on a helper bone (`HELPER_BONES` in `src/core/bones.ts`): the hip scabbard is rigid on `LeftHipGear` and its carry point is on that bone too (`bone` in `c.keep`), with the hangers blended from `Hips` to it, so the draw can lay it level. `RightHipGear`, `BackGear`, `LeftSkirt` / `RightSkirt` and `LeftLapel` / `RightLapel` are there for the same use and at rest in every clip until a part hangs something on them and a clip turns it (`tilt` in `draw`, `docs/ANIMATION.md`). Write for the left bone; a part worn the other way round is mirrored to the right one.
+- What a hand moves on its way to something else hangs on a helper bone (`HELPER_BONES` in `src/core/bones.ts`): the hip scabbard is rigid on `LeftHipGear` and its carry point is on that bone too (`bone` in `c.keep`), with the hangers blended from `Hips` to it, so the draw can lay it level. `RightHipGear`, `BackGear` and `LeftLapel` / `RightLapel` are there for the same use and at rest in every clip until a part hangs something on them and a clip turns it (`tilt` in `draw`, `docs/ANIMATION.md`). Write for the left bone; a part worn the other way round is mirrored to the right one.
+- A top that is open below the waist can have its fronts held back off what is under them. `sweep: 1` on its `skirt()` gives each front's share of the legs to that side's `LeftSkirt` / `RightSkirt`, a bone on the thigh with its pivot on the thigh's own axis: at rest the cloth goes with the leg exactly as without it, and turned about that axis it slides round the thigh to the back instead of standing out like a door. The cloth from a little behind the side seam forward goes whole, and the strip behind that stretches through the leg, out of sight under what has come round. Lines and patches drawn on the skirt take its weights and go with it. The tag `swept` on the part is what makes a clip do it (`underTails` in `src/carry.ts` says for which places and how far). A skirt that is closed in front has nowhere to go: leave it.
 
 ## Budget
 

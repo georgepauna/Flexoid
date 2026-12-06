@@ -174,13 +174,14 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   set('Cape2', 0, shoulderY - 0.2, -0.12);
   set('Cape3', 0, shoulderY - 0.42, -0.12);
   set('Cape4', 0, shoulderY - 0.64, -0.12);
-  // the joints of what a hand moves on the body (HELPER_BONES): where a scabbard hangs from the belt, the side seam
-  // at the waist a coat's front swings back about, the side of the chest its front opens about, and the middle of
-  // the back a blade carried there turns on
+  // the joints of what a hand moves on the body (HELPER_BONES): where a scabbard hangs from the belt, the thigh's own
+  // axis, which a coat's front goes round to the back (a hinge on the side seam stands it out like a door; 4 mm off
+  // the axis lands it that much proud of the coat's back), the side of the chest its front opens about, and the
+  // middle of the back a blade carried there turns on
   for (const side of [1, -1]) {
     const L = (n: string) => ((side > 0 ? 'Left' : 'Right') + n) as BoneName;
     set(L('HipGear'), (0.172 * hi + 0.02) * side, hipY - 0.01, 0.045);
-    set(L('Skirt'), 0.17 * mix(hi, wa, 0.45) * side, hipY + 0.09, 0);
+    set(L('Skirt'), (hipX + 0.004) * side, hipY, -0.004);
     set(L('Lapel'), shX * 0.95 * side, shoulderY - 0.16, 0.02);
   }
   set('BackGear', 0, shoulderY - 0.1, -0.11);

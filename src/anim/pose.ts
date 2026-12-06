@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import { BONE_DEFS, BONE_NAMES, BONE_PARENT, BoneName, FINGERS } from '../core/bones';
-import type { Kept } from '../carry';
+import type { Aside, Kept } from '../carry';
 import { Rig } from '../core/rig';
 import { clamp, DEG, smoothstep } from '../core/math';
 
@@ -146,6 +146,8 @@ export class Pose {
    * from it is not to follow.
    */
   carryTurn: { bone: BoneName; q: Quaternion } | null = null;
+  /** In a clip that draws or puts away: 0..1, how far whatever the outfit lays over the place is held out of the hand's way (`underTails`). Nothing happens where nothing lies over it. */
+  aside = 0;
 
   constructor() {
     for (const n of BONE_NAMES) this.q[n] = new Quaternion();
@@ -164,6 +166,7 @@ export class Pose {
     this.index.L = this.index.R = null;
     this.thumb.L = this.thumb.R = null;
     this.carryTurn = null;
+    this.aside = 0;
     return this;
   }
 
@@ -364,7 +367,7 @@ export class Solver {
    * `posture: false` leaves out the body's stoop: the T-pose is the same for everyone. `carry` is the place on the
    * body a clip takes its thing from, with the hands' grip frames (`gripFrame`): what `space: 'carry'` reaches for.
    */
-  constructor(private rig: Rig, posture = true, private carry: { kept: Kept; grips: Record<'L' | 'R', { position: Vector3; quaternion: Quaternion }> } | null = null) {
+  constructor(private rig: Rig, posture = true, private carry: { kept: Kept; grips: Record<'L' | 'R', { position: Vector3; quaternion: Quaternion }>; under?: Aside } | null = null) {
     this.stoop = posture ? clamp(rig.params.stoop ?? 0, 0, 1) : 0;
     this.K = rig.K;
     this.legLen = rig.dims.legU + rig.dims.legL;
@@ -396,6 +399,9 @@ export class Solver {
       p.hipsOffset.y -= 0.03 * st;
       p.hipsOffset.z -= 0.018 * st;
     }
+    // cloth over the place the clip goes to, held back on its own bone
+    const under = this.carry?.under;
+    if (under && p.aside > 0) p.q[under.bone].copy(ypr(under.to[0] * p.aside, under.to[1] * p.aside, under.to[2] * p.aside));
     const hipsP = hipsRest.clone().addScaledVector(p.hipsOffset, this.legLen);
     const hipsQ = p.q.Hips.clone();
 

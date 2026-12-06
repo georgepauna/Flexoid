@@ -433,6 +433,13 @@ export interface SkirtOpts {
   crease?: number;
   /** Keep the hem whole however worn the part is. */
   whole?: boolean;
+  /**
+   * An open skirt whose fronts a hand can sweep back: 0..1, how much of what the legs carry of the cloth, from a little
+   * behind each side seam forward, goes to that side's skirt bone instead (`LeftSkirt`, `RightSkirt`: on the thigh,
+   * turning about its axis). The part says so with the tag `swept`, and a clip that goes to a place under the front
+   * turns the bone (`underTails` in carry.ts).
+   */
+  sweep?: number;
 }
 
 /**
@@ -591,6 +598,19 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
     _s[BONE_INDEX.RightUpperLeg] = w * (1 - left) * (1 - shin);
     _s[BONE_INDEX.LeftLowerLeg] = w * left * shin;
     _s[BONE_INDEX.RightLowerLeg] = w * (1 - left) * shin;
+    if (o.sweep) {
+      // what the legs had of the front goes to the bone on this side's thigh, by the angle round that thigh: all of
+      // it from just behind the side seam forward, so it slides round as one piece, and a narrow strip behind that
+      // to stretch. At rest the bone is the thigh, so the front follows its own leg; near the waist the hips keep
+      // what they had.
+      const front = o.sweep * smoothstep(-0.5, -0.08, Math.atan2(p.z, Math.abs(p.x) - d.hipX));
+      let legs = 0;
+      for (const n of ['LeftUpperLeg', 'RightUpperLeg', 'LeftLowerLeg', 'RightLowerLeg'] as const) {
+        legs += _s[BONE_INDEX[n]];
+        _s[BONE_INDEX[n]] *= 1 - front;
+      }
+      _s[p.x >= 0 ? BONE_INDEX.LeftSkirt : BONE_INDEX.RightSkirt] = front * legs;
+    }
     return _s as Skin;
   };
   // What lies on another skirt moves as the cloth under it does: a point on its lines with the weights of the cloth
