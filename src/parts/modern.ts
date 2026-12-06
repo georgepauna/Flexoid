@@ -9,6 +9,8 @@ import { Ctx, Side, themed } from './types';
 import { BACK, band, creases, finer, FRONT, frontLayer, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, shoulderCaps, skinAt, skirt, skirtLines, spread, strokes, topEase, topLayer, torsoEase, torsoStrokes } from './util';
 import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, openFront, torsoCover } from './tops';
 import { buckle as beltPlate, legLines, Off, outer, tailoring } from './bottoms';
+import { beltPouch, BREAST_POCKET, BREAST_POCKETS, breastPocket, FRONT_POCKETS, INSIDE_POCKETS, insidePocket, keepAt, SEAT_POCKETS } from './pockets';
+import { ITEM } from '../carry';
 import { baldric, onTorso, Pt, ribbon, slung, smooth, torsoSkin } from './back';
 import * as B from './boots';
 import { holster, pistol } from './things';
@@ -215,6 +217,7 @@ function peplumLines(c: Ctx, channel: string, o: Peplum, angles: number[], range
 registerPart({
   id: 'shirt',
   slot: 'top',
+  keeps: BREAST_POCKET,
   label: 'Button-up shirt',
   tags: ['ease', 'sleeved', 'sleeves'],
   channels: {
@@ -246,6 +249,7 @@ registerPart({
     const pk1 = t.m('chest', 0.02);
     patch(c, 'main', 'torso', pk0, pk1, FRONT - 0.66, FRONT - 0.3, (_k, th, tt) => fit(th, tt), 0.003, 4);
     strokes(c, 'ink', 'torso', (th, tt) => fit(th, tt) + 0.003, [[pk1 - 0.012 / L, pk1 - 0.012 / L, FRONT - 0.64, FRONT - 0.32]], { taper: false, width: 0.0013 });
+    breastPocket(c, pk1, FRONT - 0.48, fit(FRONT - 0.48, pk1));
     bodyLines(c, 'ink', fit, t.m('hips', 0.05), { front: 0.07 });
     // the yoke across the shoulders and the box pleat under it
     const yoke = t.m('shoulder', -0.05);
@@ -275,6 +279,7 @@ registerPart({
 registerPart({
   id: 'suit',
   slot: 'top',
+  keeps: { ...BREAST_POCKET, ...INSIDE_POCKETS },
   label: 'Suit jacket',
   tags: ['outer', 'ease', 'sleeved', 'thicksleeves'],
   channels: {
@@ -356,6 +361,8 @@ registerPart({
     const wy = t.m('chest', 0.0);
     piping(c, 'ink', 'torso', (f) => [wy + (0.008 * f) / L, FRONT - 0.42 - 0.26 * f], (th, tt) => fit(th, tt) + 0.0004, 0.0022, 5);
     if (!c.ragged) patch(c, 'tie', 'torso', wy + 0.004 / L, wy + 0.03 / L, FRONT - 0.64, FRONT - 0.46, (_k, th, tt) => fit(th, tt), 0.0025, 3);
+    breastPocket(c, wy, FRONT - 0.55, fit(FRONT - 0.55, wy));
+    for (const s of [1, -1]) insidePocket(c, t.m('chest', -0.02), FRONT + s * 0.2, fit(FRONT + s * 0.2, t.m('chest', -0.02)));
     // set-in sleeves with a line of shirt cuff showing
     const end = arm.m('wrist', -0.02);
     const sl = fitted(c, O - 0.004, { tight: 0.0035, slack: 0.004, folds: 0.0035 });
@@ -572,6 +579,7 @@ registerPart({
 registerPart({
   id: 'labcoat',
   slot: 'top',
+  keeps: BREAST_POCKET,
   label: 'Lab coat',
   tags: ['outer', 'open', 'skirted', 'sleeved', 'thicksleeves'],
   channels: {
@@ -611,6 +619,7 @@ registerPart({
     const a0 = FRONT - 0.78;
     const a1 = FRONT - 0.42;
     patch(c, 'trim', 'torso', pk0, pk1, a0, a1, O, 0.003, 4);
+    breastPocket(c, pk1, (a0 + a1) / 2, O);
     const pens = c.torn ? 0 : c.ragged ? 1 : 3;
     for (let i = 0; i < pens; i++) {
       const a = lerp(a0 + 0.07, a1 - 0.07, i / 2);
@@ -624,6 +633,7 @@ registerPart({
 registerPart({
   id: 'flannel',
   slot: 'top',
+  keeps: BREAST_POCKETS,
   label: 'Plaid overshirt',
   tags: ['outer', 'open', 'ease', 'halfsleeves'],
   channels: {
@@ -668,6 +678,7 @@ registerPart({
       patch(c, 'main', 'torso', t.m('chest', -0.05), t.m('chest', 0.025), FRONT + s * 0.42, FRONT + s * 0.82, (_k, th, tt) => fit(th, tt), 0.0032, 4);
       strokes(c, 'ink', 'torso', (th, tt) => fit(th, tt) + 0.0034, [[t.m('chest', 0.002), t.m('chest', 0.002), FRONT + s * 0.44, FRONT + s * 0.8]], { taper: false, width: 0.0014 });
       button(c, 'buttons', t.m('chest', -0.006), FRONT + s * 0.62, fit(FRONT + s * 0.62, t.m('chest')) + 0.0038, 0.0048);
+      breastPocket(c, t.m('chest', 0.002), FRONT + s * 0.62, fit(FRONT + s * 0.62, t.m('chest', 0.002)));
     }
     // sleeves rolled above the elbow
     const end = arm.m('elbow', -0.035);
@@ -761,6 +772,7 @@ const frayed = (c: Ctx, sgn: number, max: number): number => (c.ragged ? max * c
 registerPart({
   id: 'slacks',
   slot: 'bottom',
+  keeps: FRONT_POCKETS,
   tags: ['trousers'],
   label: 'Suit trousers',
   channels: {
@@ -877,6 +889,7 @@ registerPart({
 registerPart({
   id: 'overalls',
   slot: 'bottom',
+  keeps: { ...FRONT_POCKETS, ...SEAT_POCKETS },
   tags: ['trousers'],
   label: 'Bib overalls',
   channels: {
@@ -2496,6 +2509,7 @@ registerPart({
 registerPart({
   id: 'fannypack',
   slot: 'hip',
+  keeps: { pouchL: ITEM },
   label: 'Belt bag',
   channels: {
     main: { label: 'Bag', color: '#2c6f6a' },
@@ -2523,6 +2537,7 @@ registerPart({
     if (!c.torn) ball(c.m('trim'), L.m.clone().multiply(xf([0, -0.01, front - 0.004], [0, 0, 0], [0.05, 0.024, 0.011])), sk, { rows: 6, cols: 12, warp: (q) => (q.multiplyScalar(1 / Math.max(Math.abs(q.x), Math.abs(q.y), 0.75)), void (q.z -= 0.18 * q.x * q.x)) });
     // zips: one along the top of the bag, one on the pocket
     const zipAt = (x: number) => L.P(x, 0.027, front - bend(x) + 0.0008);
+    beltPouch(c, { p: L.P(0, 0, 0), n: a.n }, 0.09, Dp * 2, { deep: 0.01 });
     sweep(c.m('zip'), spread(-0.056, 0.056, 9).map(zipAt), 0.0022, sk, { cols: 4, caps: true });
     const pull = zipAt(c.ragged ? -0.02 : 0.05);
     box(c.m('zip'), frame({ p: pull.clone().addScaledVector(L.dir(0, -0.97, 0.243), 0.00825), n: a.n }, Y), [0.006, 0.016, 0.003], sk);
@@ -2628,6 +2643,7 @@ registerPart({
 registerPart({
   id: 'messenger',
   slot: 'back',
+  keeps: { sideL: ITEM },
   label: 'Messenger bag',
   channels: {
     main: { label: 'Bag', color: '#3b4b5c' },
@@ -2654,6 +2670,9 @@ registerPart({
     ball(c.m('main'), L.m.clone().multiply(xf([0, 0, dp], [0, 0, 0], [hw, hh, dp])), sk, { rows: 10, cols: 18, warp: shape });
     // the flap comes over the top and most of the way down the front
     ball(c.m('flap'), L.m.clone().multiply(xf([0, 0.024, dp + 0.004], [0, 0, 0], [hw * 1.03, hh * 0.82, dp * 1.05])), sk, { rows: 8, cols: 18, warp: shape });
+    // a hand goes in under the flap at the end of the bag that is nearest the front
+    const fore = L.P(hw, 0, 0).z > L.P(-hw, 0, 0).z ? 1 : -1;
+    keepAt(c, { L: 'sideL', R: 'sideR' }, 'Hips', { p: L.P(fore * hw * 0.5, hh * 0.86, dp), n: a.n }, { deep: 0.05, tilt: 4, lean: [0, -0.25] });
     const face = (x: number, y: number, lift: number) => L.P(x, y, dp + 0.004 + dp * 1.05 * (1 - 0.3 * (x / (hw * 1.03)) ** 2) + lift);
     if (!c.torn) sweep(c.m('trim'), spread(-hw * 0.8, hw * 0.8, 9).map((x) => face(x, -0.012, 0.0008)), (): [number, number] => [0.008, 0.0014], sk, { cols: 6, up: Y, caps: true });
     for (const s of [1, -1]) {
@@ -3107,6 +3126,7 @@ registerPart({
 registerPart({
   id: 'toolbelt',
   slot: 'belt',
+  keeps: { pouchL: ITEM, pouchR: ITEM },
   label: 'Tool belt',
   channels: {
     main: { label: 'Belt', color: '#7a5630', kind: 'leather' },
@@ -3126,6 +3146,7 @@ registerPart({
       // a deep nail bag with a smaller pocket on its face
       plate(c.m('main'), at(th, 0.001, -0.02), Y, 0.1, 0.06, 0.004, sk);
       slab(c.m('pouch'), { p: L.P(0, 0, 0.016), n: a.n }, Y, 0.118, 0.125, 0.03, sk, { square: 0.8, taper: 0.14, rows: 6 });
+      beltPouch(c, { p: L.P(0, 0, 0.016), n: a.n }, 0.125, 0.03, { deep: 0.03 });
       if (!(c.torn && deg > 90)) slab(c.m('pouch'), { p: L.P(0, -0.022, 0.042), n: a.n }, Y, 0.09, 0.072, 0.014, sk, { square: 0.8, taper: 0.1 });
       for (const x of [-0.045, 0.045]) B.stud(c.m('metal'), L.P(x, 0.048, 0.04), a.n, 0.0045, sk);
       // handles standing out of the left bag

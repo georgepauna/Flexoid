@@ -13,11 +13,11 @@ import { grime } from './core/weather';
 import { Condition, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
 import { makeMaterial, weathered } from './materials';
 import { shadeFrom, shadeOcclusion } from './core/occlusion';
-import { bakeClip, CLIP_INFO, ClipContacts, ClipMark, ClipName, isHanded, marksPassed } from './anim/clips';
+import { bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipMark, ClipName, isHanded, itemHand, marksPassed } from './anim/clips';
 import { gestureBones, GestureOptions, Gestures, halvesOf } from './anim/layer';
 import { Stance, stanceOf } from './anim/fit';
-import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, HoldOptions } from './hold';
-import { Carry, CARRY_NAMES, CarryId, CarryInfo, ClipCarried, Kept, KeptData, mirrorBone, mirrorCarry, mirrorKept } from './carry';
+import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, HoldOptions, pinchedHand } from './hold';
+import { Carry, CARRY_NAMES, CarryId, CarryInfo, ClipCarried, ClipCarry, ITEM, Kept, KeptData, mirrorBone, mirrorCarry, mirrorKept, mirrorUse } from './carry';
 import { Expression, shapeFace } from './expression';
 import { bakeGameData, GameBuild, GameData, GameOptions, GamePiece, gameMeshes, gameSettings } from './game/bake';
 import './parts/all';
@@ -361,7 +361,8 @@ export class Flexoid {
 
   /**
    * Baked clip for this character's proportions (cached). `mirror` gives it the other way round, left for right
-   * (`userData.mirrored`); by default a left-handed character's handed clips are (`isHanded`).
+   * (`userData.mirrored`); by default a left-handed character's handed clips are (`isHanded`), and a clip that
+   * goes into a pocket or a bag where the outfit has one only on the other hand's side.
    */
   getClip(name: ClipName, mirror = this.mirrors(name)): AnimationClip {
     const key = this.clipKey(name, mirror);
@@ -376,8 +377,23 @@ export class Flexoid {
   private clipKey(name: ClipName, mirror: boolean): string {
     return name + (mirror ? '~' : '') + '#' + this.rigVersion + (CLIP_INFO[name].carry ? '.' + this.keptVersion : '');
   }
-  private mirrors(name: ClipName, opts?: { mirror?: boolean }): boolean {
-    return opts?.mirror ?? (this.leftHanded && isHanded(name));
+  /** `live`: for what is about to play, which also goes by what the hands have now. */
+  private mirrors(name: ClipName, opts?: { mirror?: boolean }, live = false): boolean {
+    if (opts?.mirror !== undefined) return opts.mirror;
+    const usual = this.leftHanded && isHanded(name);
+    const use = CLIP_INFO[name].carry;
+    // a weapon is drawn by the hand that fights with it, wherever it hangs
+    if (use && !use.holds.includes(ITEM)) return usual;
+    const has = (u: ClipCarry) => u.points.some((id) => this.kept.some((k) => k.id === id && u.holds.includes(k.holds)));
+    const there = (mirror: boolean) => !use || has(mirror ? mirrorUse(use) : use);
+    // a thing in one hand is held, handed over and put away with that hand, if the outfit has the place on its side
+    const own = live ? itemHand(name) : null;
+    if (own && !this.held.L !== !this.held.R) {
+      const other = (this.held.L ? 'L' : 'R') !== own;
+      if (there(other) || !there(!other)) return other;
+    }
+    // a pocket is gone into with the hand on whose side the outfit has it: the usual hand, unless only the other has one
+    return there(usual) || !there(!usual) ? usual : !usual;
   }
 
   /** Left-handed or not (`config.leftHanded`): what plays goes over to the other hand, and what the outfit keeps to the other side. */
@@ -402,7 +418,7 @@ export class Flexoid {
   }
 
   play(name: ClipName, opts: PlayOptions = {}): AnimationAction {
-    const mirror = this.mirrors(name, opts);
+    const mirror = this.mirrors(name, opts, true);
     const clip = this.getClip(name, mirror);
     this.makeReady(name, mirror);
     const next = this.mixer.clipAction(clip);
@@ -438,7 +454,7 @@ export class Flexoid {
       return null;
     }
     this.over = { name, opts };
-    const mirror = this.mirrors(name, opts);
+    const mirror = this.mirrors(name, opts, true);
     this.makeReady(name, mirror);
     return this.layer.play(this.getClip(name, mirror), opts);
   }
@@ -484,7 +500,8 @@ export class Flexoid {
       else if (!this.held[use.hand]) {
         // what is on the point, the outfit's own thing or one put there; from a carrier worn empty, nothing
         const thing = node.children[0] ?? (this.carry[use.point]!.filled ? this.thing(use.point) : null);
-        if (thing) this.hold(thing, use.hand);
+        // a thing out of a pocket lies in the fingers as the clip has them, a small one (`userData.pinch`) between two of them; a handle is closed on
+        if (thing) this.hold(thing, use.hand, { fingers: thing.userData.pinch ? 'pinch' : (clip.userData.hands as ClipInfo['hands'])?.[use.hand]?.grip !== 'item' });
       }
     }
     this.onMark?.(mark, name);
@@ -535,8 +552,13 @@ export class Flexoid {
     for (const h of ['L', 'R'] as const) if (this.held[h]?.object === object || h === hand) this.release(h);
     object.position.set(0, 0, 0);
     object.quaternion.identity();
+    if (object.userData.stowed) {
+      object.visible = true;
+      delete object.userData.stowed;
+    }
     this.grips[hand].add(object);
-    this.held[hand] = { object, fingers: opts.fingers === false ? null : new HandGrip(this.object, hand) };
+    this.held[hand] = { object, fingers: opts.fingers === false ? null : new HandGrip(this.object, hand, opts.fingers === 'pinch' ? 'pinch' : 'closed') };
+    if (opts.fingers === 'pinch') object.position.copy(this.held[hand]!.fingers!.pinchAt);
     this.settleHands();
     return this;
   }
@@ -584,6 +606,26 @@ export class Flexoid {
   }
 
   /**
+   * Every thing the outfit keeps, taken out as objects of their own in one go (as `thing(id)` does for one): for a
+   * file in which a game moves the sword and the pistol itself. `thingsOut(false)` gives them all back to the costume.
+   */
+  thingsOut(own = true): Object3D[] {
+    const ids = (Object.keys(this.carry) as CarryId[]).filter((id) => this.carry[id]!.thing);
+    if (!own) {
+      for (const id of [...this.out]) this.thing(id, false);
+      return [];
+    }
+    const fresh = ids.filter((id) => !this.out.has(id));
+    for (const id of fresh) this.out.add(id);
+    if (fresh.length) {
+      this.rebuild();
+      // a worker's build comes later: the things are here at once all the same
+      if (fresh.some((id) => !this.things.has(id))) this.refreshThings(null);
+    }
+    return ids.map((id) => this.things.get(id)!).filter(Boolean);
+  }
+
+  /**
    * Put a thing on a carry point: what a hand holds (`stow('R', 'hipL')`) or any object made the way a held thing is.
    * It sits there as it is carried, a sword hilt up in the scabbard, a pistol butt back in the holster.
    */
@@ -596,6 +638,11 @@ export class Flexoid {
     object.position.set(0, 0, 0);
     object.quaternion.identity();
     at.node.add(object);
+    // in a pocket or a bag it is out of sight
+    if (at.inside && object.visible) {
+      object.visible = false;
+      object.userData.stowed = true;
+    }
     return this;
   }
 
@@ -772,7 +819,9 @@ export class Flexoid {
       grip.position.copy(at.position);
       grip.quaternion.copy(at.quaternion);
       grip.userData.closed = closedHand(this.rig, hand);
+      grip.userData.pinch = pinchedHand(this.rig, hand);
       this.held[hand]?.fingers?.refresh();
+      if (this.held[hand]?.fingers?.how === 'pinch') this.held[hand]!.object.position.copy(this.held[hand]!.fingers!.pinchAt);
     }
     BONE_NAMES.forEach((n, i) => this.skeleton.boneInverses[i].makeTranslation(-joints[n].x * K, -joints[n].y * K, -joints[n].z * K));
     this.built.clear();
@@ -1093,11 +1142,11 @@ export class Flexoid {
       node.name = CARRY_NAMES[k.id];
       node.position.fromArray(k.at).sub(joints[k.bone]).multiplyScalar(K);
       node.quaternion.fromArray(k.q);
-      const info: CarryInfo = { id: k.id, slot: k.slot, holds: k.holds, pull: [k.pull[0] * K, k.pull[1] * K, k.pull[2] * K], thing: k.thing, filled: k.thing && k.filled };
+      const info: CarryInfo = { id: k.id, slot: k.slot, holds: k.holds, pull: [k.pull[0] * K, k.pull[1] * K, k.pull[2] * K], thing: k.thing, filled: k.thing && k.filled, ...(k.inside ? { inside: true as const } : {}) };
       node.userData.carry = info;
       if (node.parent !== this.bones[k.bone]) this.bones[k.bone].add(node);
       this.carry[k.id] = { ...info, node, bone: k.bone };
-      this.kept.push({ id: k.id, bone: k.bone, at: new Vector3().fromArray(k.at), q: new Quaternion().fromArray(k.q), holds: k.holds, pull: k.pull, thing: k.thing });
+      this.kept.push({ id: k.id, bone: k.bone, at: new Vector3().fromArray(k.at), q: new Quaternion().fromArray(k.q), holds: k.holds, pull: k.pull, thing: k.thing, ...(k.inside ? { inside: true as const } : {}) });
     }
     for (const id of Object.keys(this.carry) as CarryId[]) {
       if (seen.has(id)) continue;
@@ -1112,9 +1161,9 @@ export class Flexoid {
     }
   }
 
-  /** A part that keeps a thing is worn the other way round by a left-hander, or where it says so itself. */
+  /** A part that keeps a weapon or a tool is worn the other way round by a left-hander, or where it says so itself; one that only has pockets is not. */
   private flips(def: PartDef, sel: PartSelection): boolean {
-    return !!def.keeps && (sel.mirror ?? this.leftHanded);
+    return !!def.keeps && (sel.mirror ?? (this.leftHanded && Object.values(def.keeps).some((holds) => holds !== ITEM)));
   }
 
   /** The things that are out as objects follow the outfit: made again when their part was (`fresh`; null: all of them), recoloured, and gone with a part that keeps no such thing. */

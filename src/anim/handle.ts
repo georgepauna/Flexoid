@@ -187,7 +187,7 @@ const back = draw({
 });
 
 /** A draw run backwards for putting away: [seconds, seconds into the draw] keys. The slow part is finding the mouth. */
-const away = (d: (p: Pose, x: number, care: number) => void, keys: [number, number][], care = 1) => {
+export const away = (d: (p: Pose, x: number, care: number) => void, keys: [number, number][], care = 1) => {
   const x = curve(keys);
   return (p: Pose, t: number) => d(p, x(t), care);
 };

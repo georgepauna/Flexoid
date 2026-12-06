@@ -10,6 +10,7 @@ import {
   BUILD_ABOUT,
   BUILDS,
   BuildWorker,
+  CarryId,
   ClipGroup,
   ClipName,
   CLIP_GROUPS,
@@ -28,6 +29,8 @@ import {
   FRAMES,
   getPart,
   HAIR_TONES,
+  ITEM,
+  itemHand,
   listParts,
   localWorker,
   Palette,
@@ -291,6 +294,27 @@ function start(resumed: Saved): void {
   let gestured: ClipName | null = null;
   // what is done to the character is done to its game build as well
   const shown = () => (twin ? [flex, twin] : [flex]);
+  // a test thing for the clips that go into a pocket, which has nothing of its own in it: a slab the size of a phone
+  const slabs = new Map<Flexoid, THREE.Object3D>();
+  function slab(f: Flexoid): THREE.Object3D {
+    if (!slabs.has(f)) slabs.set(f, new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.07, 0.145).translate(0, 0, 0.02), new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.45 })));
+    return slabs.get(f)!;
+  }
+  /** Before a clip plays: the thing in the pocket for a take, in the hand for a put or a hold, and out of the way of everything else. */
+  function ready(f: Flexoid, name: ClipName): void {
+    const thing = slab(f);
+    const hand = (['L', 'R'] as const).find((h) => f.holding(h) === thing);
+    const use = f.getClip(name).userData.carry as { hand: 'L' | 'R'; point: CarryId; holds: string; given: boolean } | undefined;
+    if (use?.holds === ITEM && use.given && f.carry[use.point]) {
+      if (CLIP_INFO[name].into) f.stow(thing, use.point);
+      else if (!hand) f.hold(thing, use.hand, { fingers: false });
+    } else if (itemHand(name) && !CLIP_INFO[name].carry) {
+      if (!hand && name === 'HoldItem') f.hold(thing, f.isLeftHanded ? 'L' : 'R', { fingers: false });
+    } else {
+      if (hand) f.release(hand);
+      thing.removeFromParent();
+    }
+  }
   function play(name: ClipName): void {
     if (over && CLIP_INFO[name].gesture) {
       if (!CLIP_INFO[anim].speed) {
@@ -298,6 +322,7 @@ function start(resumed: Saved): void {
         for (const f of shown()) f.play('Walk');
       }
       gestured = flex.gesturing === name ? null : name;
+      if (gestured) for (const f of shown()) ready(f, gestured);
       for (const f of shown()) f.gesture(gestured);
       paintMotion();
       persist();
@@ -308,19 +333,21 @@ function start(resumed: Saved): void {
     anim = name;
     group = CLIP_INFO[name].group;
     for (const f of shown()) {
+      ready(f, name);
       if (name === 'TPose') f.stop();
       else f.play(name);
     }
     paintMotion();
     persist();
   }
-  // one-shots go back to standing; one that ends in a held pose (Die) stays there a while first
+  // one-shots go back to standing; one that ends in a held pose (Die) stays there a while first, and a take from a pocket goes on into the hold it ends in
   let back = 0;
   flex.mixer.addEventListener('finished', () => {
     const done = anim;
     const info = CLIP_INFO[done];
     window.clearTimeout(back);
-    if (!info.loop) back = window.setTimeout(() => anim === done && play('Idle'), info.holds ? 1800 : 350);
+    const next = info.into === 'HoldItem' ? 'HoldItem' : 'Idle';
+    if (!info.loop) back = window.setTimeout(() => anim === done && play(next), next !== 'Idle' ? 0 : info.holds ? 1800 : 350);
   });
   // the playing clip's moments, as a game would hear them
   const moment = $('moment');

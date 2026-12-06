@@ -11,6 +11,7 @@ import { backScale, baldric, Pt, ribbon, slung, stand as backStand, torsoSkin } 
 import { digit, fingerLame, gloveCovers, GROW, hand as handGlove, handScale, PALM, sideBone } from './gloves';
 import { BootSpec, bootCovers, collar, HEEL_END, heelCounter, lugs, onShaft, onUpper, rimLine, shaft, shaftBand, shaftGap, shell, shoe, sole as bootSole, soleTop, TOE_END, toeCap, treadBars, UNDER, upper } from './boots';
 import { legLines, tailoring } from './bottoms';
+import { BREAST_POCKETS, breastPocket, FRONT_POCKETS, SEAT_POCKETS } from './pockets';
 import { armGap, belt, frame, Gap, hipSkin, legGap, mixSkin, on, shinGap, slab, strap as gearStrap, waistGap, Y } from './gear';
 import { fromFront, hairOffsetAt, noseAt, onHead, smooth, stand } from './hair';
 import { gapOf, hoop, meridian, overTop } from './hats';
@@ -586,6 +587,7 @@ registerPart({
 registerPart({
   id: 'flightsuit',
   slot: 'top',
+  keeps: BREAST_POCKETS,
   label: 'Flight suit',
   tags: ['ease', 'sleeves'],
   channels: {
@@ -633,6 +635,7 @@ registerPart({
     for (const s of [1, -1]) {
       patch(c, 'pocket', 'torso', t.m('chest', -0.085), t.m('chest', -0.005), FRONT + s * 0.3, FRONT + s * 0.86, pf, 0.0022, 5);
       piping(c, 'metal', 'torso', (f) => [t.m('chest', -0.012 - 0.022 * f), FRONT + s * lerp(0.34, 0.82, f)], (th, tt) => fit(th, tt) + 0.0026, 0.002, 6, 4);
+      breastPocket(c, t.m('chest', -0.023), FRONT + s * 0.58, fit(FRONT + s * 0.58, t.m('chest', -0.023)));
     }
     // the harness: webbing from the waist over each shoulder and down the back, a chest strap with a quick release
     const skin = torsoSkin(c);
@@ -887,6 +890,7 @@ registerPart({
 registerPart({
   id: 'techpants',
   slot: 'bottom',
+  keeps: { ...FRONT_POCKETS, ...SEAT_POCKETS },
   label: 'Tech cargo trousers',
   tags: ['bulky'],
   channels: {

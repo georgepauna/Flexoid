@@ -61,7 +61,8 @@ FlexoidConfig ──► age, build, frame ──► body sliders ──► Rig (
 | `src/catalogue.ts` | the catalogue as data for tools and language models: `describeCatalogue`, `catalogueText`, `configSchema`, `validateConfig` |
 | `src/carry.ts` | things kept on the body: the carry points' names and what each says of itself (`CarryInfo`), what a part hands over while it builds (`Kept`), what a clip that draws is for and was baked for (`ClipCarry`, `ClipCarried`), their mirror images, and `carryPoints` for a loaded file |
 | `src/parts/things.ts` | the kept things and what holds them, drawn in the thing's own frame: `pistol`, `holster`, `mouth`, `block`, `bent` |
-| `src/hold.ts` | things in hands: where each hand's grip point sits and how it faces (`gripFrame`), the closed hand (`closedHand`), `HandGrip` (keeps a hand closed on a Flexoid or on a loaded file) |
+| `src/parts/pockets.ts` | pockets, pouches and bags as places a hand goes into: `keepIn` (a carry point turned for the hand that lies in it), `keepAt`, `keepOn`, `breastPocket`, `insidePocket`, `beltPouch`, and what such parts `keep` |
+| `src/hold.ts` | things in hands: where each hand's grip point sits and how it faces (`gripFrame`), the closed hand (`closedHand`) and the hand with a small thing between two fingers (`pinchedHand`), both stored on the grip node, `HandGrip` (keeps a hand closed or pinched on a Flexoid or on a loaded file) |
 | `src/expression.ts` | the moving face: the two shapes over the head grid (`headShapes`), laid on the meshes with what rides the jaw (`shapeFace`), and `Expression`, which talks and blinks on a Flexoid or on a loaded file |
 | `src/export.ts`, `src/node.ts` | GLB/glTF export; shims that make it work in Node |
 | `demo/` | the Workshop (`main.ts`), the contact-sheet page (`sheet.ts`) and the plain props it puts in hands (`props.ts`) |
@@ -115,7 +116,9 @@ A part with `keeps` places its carry points as it builds (`c.keep`), and step 4 
 
 The thing itself is drawn by the part until `thing(id)` is asked: then the place is in `Flexoid.out`, the part is built without it (its `sig` says so), and `makeThing` runs the part's build once more with `c.alone` set, which sends only that thing's `draw` into a builder of its own. Its vertices are moved into the thing's frame and it becomes a `Group` of plain meshes on the carry node, tinted with the part's materials (`refreshThings`, after every build that touched its part). A game build bakes those pieces with the figure's (`thingPieces`, below) and the group holds one mesh, `thing_<holds>`, with the figure's material; a worker is sent which points are out with the config, and until its build arrives the group holds the plain meshes.
 
-A part worn the other way round (`flips`: its own `mirror`, else the character's `leftHanded`) is built as written, with `c.out` mirrored going in, and then mirrored coming out: `MeshBuilder.mirror` negates x, swaps each vertex's bones for their opposites and turns the triangles over, and `mirrorKept` moves the carry points across.
+A pocket is a carry point that keeps `ITEM`: no `draw`, `inside: true`, and a frame made for a hand instead of a thing (`keepIn`). `stow` hides what is put on one and `hold` shows it again; `thing` and `thingsOut` leave them alone.
+
+A part worn the other way round (`flips`: its own `mirror`, else the character's `leftHanded` where it keeps a thing of its own; pockets alone do not follow the hand) is built as written, with `c.out` mirrored going in, and then mirrored coming out: `MeshBuilder.mirror` negates x, swaps each vertex's bones for their opposites and turns the triangles over, and `mirrorKept` moves the carry points across.
 
 ### What is kept between changes
 

@@ -20,10 +20,13 @@ interface Cell {
   label?: string;
   wire?: boolean;
   /** Test props in the hands (see props.ts). */
-  hold?: { L?: string; R?: string; fingers?: boolean };
+  hold?: { L?: string; R?: string; fingers?: boolean | 'pinch' };
   /** The outfit's own kept things: `out` makes them objects left on their carry points, `take` puts one in a hand before the clip plays (`{ "R": "hipL" }`). */
   out?: CarryId[];
   take?: { L?: CarryId; R?: CarryId };
+  /** Test props put where the clip will find them, before it plays: `kept` on carry points (`{ "pocketR": "phone" }`), `has` in the hands with the fingers left to the clip (a small thing, `userData.pinch`, between two of them). */
+  kept?: Partial<Record<CarryId, string>>;
+  has?: { L?: string; R?: string };
   /** Show it the way a game gets it: exported to GLB, loaded back with three's GLTFLoader, and played with a plain mixer; an object passes `ExportOptions`. */
   glb?: boolean | ExportOptions;
   /** A gesture laid over the clip (its arms and head), and how far into it. */
@@ -122,7 +125,7 @@ for (const [i, cell] of spec.cells.entries()) {
       const prop = cell.hold?.[hand] ?? '';
       if (!PROPS[prop]) continue;
       gltf.scene.getObjectByName(hand === 'L' ? 'LeftGrip' : 'RightGrip')!.add(PROPS[prop]());
-      if (cell.hold?.fingers !== false) new HandGrip(gltf.scene, hand).apply();
+      if (cell.hold?.fingers !== false) new HandGrip(gltf.scene, hand, cell.hold?.fingers === 'pinch' ? 'pinch' : 'closed').apply();
     }
   } else {
     scene.add(f.object);
@@ -130,7 +133,10 @@ for (const [i, cell] of spec.cells.entries()) {
     for (const hand of ['L', 'R'] as const) {
       const thing = cell.take?.[hand] && f.thing(cell.take[hand]!);
       if (thing) f.hold(thing, hand);
+      const has = PROPS[cell.has?.[hand] ?? '']?.();
+      if (has) f.hold(has, hand, { fingers: has.userData.pinch ? 'pinch' : false });
     }
+    for (const [id, prop] of Object.entries(cell.kept ?? {})) if (PROPS[prop] && f.carry[id as CarryId]) f.stow(PROPS[prop](), id as CarryId);
     if (cell.anim) {
       f.play(cell.anim, { fade: 0 });
       f.update(cell.time ?? 0);

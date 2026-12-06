@@ -29,8 +29,25 @@ export const CARRY_NAMES = {
   backR: 'RightBackCarry',
   sideL: 'LeftSideCarry',
   sideR: 'RightSideCarry',
+  pocketL: 'LeftPocketCarry',
+  pocketR: 'RightPocketCarry',
+  seatL: 'LeftSeatCarry',
+  seatR: 'RightSeatCarry',
+  breastL: 'LeftBreastCarry',
+  breastR: 'RightBreastCarry',
+  insideL: 'LeftInsideCarry',
+  insideR: 'RightInsideCarry',
+  pouchL: 'LeftPouchCarry',
+  pouchR: 'RightPouchCarry',
+  packL: 'LeftPackCarry',
+  packR: 'RightPackCarry',
 } as const;
-/** The places: on the belt at either hip, in front and in the small of the back; low on a thigh; on the chest; across the back with the handle over either shoulder; slung at either side. */
+/**
+ * The places: on the belt at either hip, in front and in the small of the back; low on a thigh; on the chest; across
+ * the back with the handle over either shoulder; slung at either side (a satchel). And the ones a hand goes into: a
+ * trouser's front pocket and the pocket on its seat, a breast pocket, the pocket inside a coat, a pouch on the belt
+ * and the side pocket of a pack, each on the side of the body it is named for.
+ */
 export type CarryId = keyof typeof CARRY_NAMES;
 export const CARRY_IDS = Object.keys(CARRY_NAMES) as CarryId[];
 
@@ -47,6 +64,8 @@ export interface CarryInfo {
   thing: boolean;
   /** That thing is drawn in its place as part of the costume. False once it is out as an object of its own, or the part is worn with `filled: false`. */
   filled: boolean;
+  /** The place is a pocket, a pouch or a bag: what is put there is out of sight (`flexoid.stow` hides it, a game should too), and the point is where the hand has it, a hand's length inside the mouth. */
+  inside?: true;
 }
 
 /** A carry point of a character: what it says, and the node itself, a child of its bone. */
@@ -64,7 +83,11 @@ export interface Kept {
   holds: string;
   pull: [number, number, number];
   thing: boolean;
+  inside?: true;
 }
+
+/** What a pocket holds, as a carry point says it (`CarryInfo.holds`): a thing small enough for one hand, a coin or a key between the fingers, a phone or a flask in the palm. */
+export const ITEM = 'item';
 
 /** A carry point of a worn part as plain numbers (reference metres): what a game build made on another thread sends with its mesh. */
 export interface KeptData extends Omit<Kept, 'at' | 'q'> {

@@ -190,12 +190,13 @@ export class Ctx {
    * way out, in those axes (`CarryInfo.pull`). `draw` draws the thing where it is kept, stiff on `bone`, with `c.m`
    * as ever, and is handed the matrix that puts the thing's own frame there; leave it out where the thing is lost.
    * It is not called when the part is worn `filled: false`. Returns that matrix, for what is drawn round the thing.
+   * `inside`: the place is a pocket or a bag, and what is kept there is out of sight (`keepIn` in pockets.ts places those).
    */
-  keep(id: CarryId, o: { bone: BoneName; at: Vector3; y: Vector3; z: Vector3; pull?: [number, number, number] }, draw?: ((m: Matrix4) => void) | null): Matrix4 {
+  keep(id: CarryId, o: { bone: BoneName; at: Vector3; y: Vector3; z: Vector3; pull?: [number, number, number]; inside?: boolean }, draw?: ((m: Matrix4) => void) | null): Matrix4 {
     const holds = this.part?.keeps?.[id];
     if (!holds) throw new Error(`Part ${this.part?.id} places a carry point "${id}" that its \`keeps\` does not name`);
     const q = carryTurn(o.y, o.z);
-    this.kept.push({ id, bone: o.bone, at: o.at.clone(), q, holds, pull: o.pull ?? [0, 0, 0], thing: !!draw });
+    this.kept.push({ id, bone: o.bone, at: o.at.clone(), q, holds, pull: o.pull ?? [0, 0, 0], thing: !!draw, ...(o.inside ? { inside: true as const } : {}) });
     const m = new Matrix4().compose(o.at, q, ONE);
     if (!draw) return m;
     if (this.alone === id && this.solo) {

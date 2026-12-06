@@ -6,7 +6,9 @@ import { ball, box, cyl, facing, lathe, sheet, xf } from '../core/prims';
 import { makeRing, Tube } from '../core/tube';
 import type { FlexoidConfig } from '../config';
 import { Ctx, Cover, Side, themed } from './types';
+import { ITEM } from '../carry';
 import type { CarryId } from '../carry';
+import { beltPouch } from './pockets';
 import { BACK, band, creases, finer, FRONT, frontLayer, INK, joint, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skinAt, skirt, skirtLines, SkirtOpts, pleatLines, spread, Stroke, strokes, topEase, topLayer, torsoEase, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bodyLines, buttons, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, torsoCover, vneck } from './tops';
 import { legLines, outer } from './bottoms';
@@ -2006,6 +2008,7 @@ registerPart({
 registerPart({
   id: 'pouches',
   slot: 'hip',
+  keeps: { pouchR: ITEM },
   label: 'Purse & satchel',
   channels: {
     strap: { label: 'Belt & loops', color: '#3b2b1f', kind: 'leather' },
@@ -2023,6 +2026,7 @@ registerPart({
     for (const da of [-0.11, 0.11]) hanger(c, 'strap', at, ts + da, 0.008);
     const a = hung(c, at, ts, -0.062, 0.002);
     pouch(c, 'pouch', 'flap', 'metal', a, Y, 0.092, 0.096, 0.036, hipSkin(c, a.p));
+    beltPouch(c, a, 0.096, 0.036);
     // and a purse on its drawstring in front of it: gone, when a cutpurse has been by
     const tp = right - 58 * DEG;
     const hook = hanger(c, 'strap', at, tp, 0.006);

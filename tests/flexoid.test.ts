@@ -4,7 +4,7 @@ import { ACESFilmicToneMapping, AgXToneMapping, AnimationClip, AnimationMixer, B
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '../src/node';
 import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
-import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, INK_ID, inkRole, inkRoles, isHanded, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
+import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, INK_ID, inkRole, inkRoles, isHanded, ITEM, itemHand, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -1796,17 +1796,22 @@ describe('things kept on the body', () => {
         expect(told.keeps, `${slot} ${def.id}`).toEqual(def.keeps);
         if (!def.keeps) continue;
         carriers++;
+        // a part with pockets alone at the two ends of the sliders, where a place would come off the body: there are many of them
+        const pockets = Object.values(def.keeps).every((holds) => holds === ITEM);
         for (const [bodyName, body] of Object.entries(BODIES)) {
+          if (pockets && bodyName !== 'smallest' && bodyName !== 'largest') continue;
           const what = `${def.id} on ${bodyName}`;
-          const f = new Flexoid({ body, parts: { [slot]: def.id } });
+          const f = new Flexoid({ body, parts: { [slot]: def.id } }, { faceResolution: 64 });
           f.object.updateMatrixWorld(true);
           expect(Object.keys(f.carry).sort(), what).toEqual(Object.keys(def.keeps).sort());
           for (const [id, holds] of Object.entries(def.keeps) as [CarryId, string][]) {
             const c = f.carry[id]!;
-            expect(c, what).toMatchObject({ id, slot, holds, thing: true, filled: true });
+            // a pocket, a pouch or a bag is a place with nothing of its own in it, gone into and not drawn from
+            const own = holds !== ITEM;
+            expect(c, what).toMatchObject({ id, slot, holds, thing: own, filled: own });
             expect(c.node.name, what).toBe(CARRY_NAMES[id]);
             expect(c.node.parent, what).toBe(f.bones[c.bone]);
-            expect(c.node.userData.carry, what).toEqual({ id, slot, holds, pull: c.pull, thing: true, filled: true });
+            expect(c.node.userData.carry, what).toEqual({ id, slot, holds, pull: c.pull, thing: own, filled: own, ...(own ? {} : { inside: true }) });
             // on the body, and on the side its name says (left is +X)
             const p = world(c.node);
             expect(p.distanceTo(world(f.bones[c.bone])) / f.rig.K, `${what}: by its bone`).toBeLessThan(0.6);
@@ -1821,7 +1826,7 @@ describe('things kept on the body', () => {
           f.dispose();
         }
       }
-    expect(carriers).toBeGreaterThanOrEqual(6);
+    expect(carriers).toBeGreaterThanOrEqual(30);
     // the points follow the outfit
     const f = new Flexoid({ parts: { hip: 'scabbard' } });
     const node = f.carry.hipL!.node;
@@ -2204,8 +2209,323 @@ describe('things kept on the body', () => {
     expect(catalogueText()).toMatch(/- scabbard: .*\(keeps sword at hipL\)/);
     const f = new Flexoid(good);
     expect(f.toJSON()).toMatchObject({ leftHanded: true, parts: { hip: { id: 'scabbard', filled: false, mirror: false } } });
-    expect(Object.keys(f.carry)).toEqual(['hipL']);
+    // the scabbard stays where the config has it; the jeans have their pockets
+    expect(Object.keys(f.carry).sort()).toEqual(['hipL', 'pocketL', 'pocketR', 'seatL', 'seatR']);
     f.dispose();
+  });
+
+  /** The clips into a pocket, a pouch or a bag: an outfit that has the place, the place, and the hand that goes into it. */
+  const POCKETS = [
+    ['Pocket', { bottom: 'jeans' }, 'pocketR', 'R'],
+    ['BackPocket', { bottom: 'jeans' }, 'seatR', 'R'],
+    ['BreastPocket', { top: 'shirt' }, 'breastL', 'R'],
+    ['CoatPocket', { top: 'suit' }, 'insideL', 'R'],
+    ['Pouch', { belt: 'utility' }, 'pouchR', 'R'],
+    ['Bag', { back: 'messenger' }, 'sideL', 'L'],
+    ['Pack', { back: 'backpack' }, 'packR', 'R'],
+  ] as const;
+  const pair = (name: string) => [`${name}Take`, `${name}Put`] as [ClipName, ClipName];
+  /** Play on to a moment of the clip, a frame at a time, so that its marks are heard. */
+  const upTo = (f: Flexoid, action: { time: number }, until: number) => {
+    while (action.time < until - 1e-6) f.update(1 / 30);
+  };
+
+  it('has a place for a small thing in a pocket, a pouch or a bag, with nothing of its own in it', () => {
+    const f = new Flexoid({ parts: { top: 'shirt', bottom: 'jeans', back: 'messenger' } });
+    expect(Object.keys(f.carry).sort()).toEqual(['breastL', 'pocketL', 'pocketR', 'seatL', 'seatR', 'sideL']);
+    for (const c of Object.values(f.carry)) {
+      expect(c, c!.id).toMatchObject({ holds: ITEM, inside: true, thing: false, filled: false });
+      expect(c!.node.children, c!.id).toHaveLength(0);
+      expect(f.thing(c!.id), 'the outfit has nothing to hand over').toBeNull();
+    }
+    expect(f.thingsOut()).toEqual([]);
+    expect([f.carry.pocketR!.bone, f.carry.seatL!.bone, f.carry.sideL!.bone, f.carry.breastL!.bone]).toEqual(['Hips', 'Hips', 'Hips', 'Chest']);
+    // what is put in one is out of sight, and seen again in a hand
+    const phone = new Group();
+    f.stow(phone, 'pocketR');
+    expect(phone.parent).toBe(f.carry.pocketR!.node);
+    expect(phone.visible).toBe(false);
+    f.hold(phone, 'R');
+    expect(phone.visible).toBe(true);
+    f.stow('R', 'seatL');
+    expect(phone.parent).toBe(f.carry.seatL!.node);
+    expect(phone.visible).toBe(false);
+    // what the game had hidden itself stays hidden
+    const secret = new Group();
+    secret.visible = false;
+    f.stow(secret, 'breastL');
+    f.hold(secret, 'L');
+    expect(secret.visible).toBe(false);
+    // a left-hander's pockets are where everyone's are; what keeps a weapon goes to the other side as before
+    const left = new Flexoid({ leftHanded: true, parts: { top: 'shirt', back: 'messenger', hip: 'scabbard' } });
+    expect(Object.keys(left.carry).sort()).toEqual(['breastL', 'hipR', 'sideL']);
+    // and a part is worn the other way round where the config says so
+    const cross = new Flexoid({ parts: { top: { id: 'shirt', mirror: true } } });
+    expect(Object.keys(cross.carry)).toEqual(['breastR']);
+    // the catalogue tells them from what a part keeps of its own; only that can be worn empty
+    expect(catalogueText()).toMatch(/- jeans: .*\(a place for a small thing at pocketL, pocketR, seatL, seatR\)/);
+    expect(catalogueText()).toMatch(/- scabbard: .*\(keeps sword at hipL\) /);
+    const { config, changes } = validateConfig({ parts: { bottom: { id: 'jeans', filled: false, mirror: true } } });
+    expect(config).toEqual({ parts: { bottom: { id: 'jeans', mirror: true } } });
+    expect(changes.map((c) => c.path)).toEqual(['parts.bottom.filled']);
+    for (const x of [f, left, cross]) x.dispose();
+  });
+
+  it('puts the hand into the pocket as the pocket lies, and brings it out by the mouth, on every body', () => {
+    for (const [who, person] of Object.entries(PEOPLE))
+      for (const [name, parts, id, hand] of POCKETS) {
+        const [take, put] = pair(name);
+        const what = `${who}: ${name}`;
+        const f = new Flexoid({ ...person, parts: { ...person.parts, ...parts } });
+        f.handling = false;
+        expect(f.getClip(take).userData.carry, what).toEqual({ hand, point: id, holds: ITEM, given: true });
+        expect(f.getClip(put).userData.carry, what).toEqual(f.getClip(take).userData.carry);
+        const place = () => f.carry[id]!.node.getWorldQuaternion(new Quaternion());
+        at(f, take, markAt(take, 'take'));
+        expect(miss(f, hand, id), `${what}: the hand on the thing`).toBeLessThan(0.004);
+        // palm to the body and fingers down the way in, as far as the wrist goes
+        expect(angle(f.grips[hand].getWorldQuaternion(new Quaternion()), place()), `${what}: lying as the pocket lies`).toBeLessThan(22);
+        at(f, put, markAt(put, 'stow'));
+        expect(miss(f, hand, id), `${what}: back in its place`).toBeLessThan(0.004);
+        // out along the hand's own length, so the fingers leave by the mouth and not through the cloth
+        at(f, take, markAt(take, 'take') + 0.25);
+        const out = world(f.grips[hand]).sub(world(f.carry[id]!.node));
+        const way = new Vector3(...f.carry[id]!.pull).normalize().applyQuaternion(place());
+        expect(out.length() / f.rig.K, `${what}: on its way out`).toBeGreaterThan(0.05);
+        expect(out.normalize().dot(way), `${what}: by the mouth`).toBeGreaterThan(0.97);
+        at(f, take, CLIP_INFO[take].duration - 1e-3);
+        expect(miss(f, hand, id), `${what}: out`).toBeGreaterThan(0.25);
+        f.dispose();
+      }
+    // where the outfit has no such place the hand goes where one usually is, and the clip says so
+    const bare = new Flexoid({});
+    expect(bare.getClip('PocketTake').userData.carry).toEqual({ hand: 'R', point: 'pocketR', holds: ITEM, given: false });
+    at(bare, 'PocketTake', markAt('PocketTake', 'take'));
+    const grip = world(bare.grips.R).divideScalar(bare.rig.K), hips = world(bare.bones.Hips).divideScalar(bare.rig.K);
+    expect(grip.x, 'by the right hip').toBeLessThan(-0.08);
+    expect(Math.abs(grip.y - hips.y)).toBeLessThan(0.2);
+    bare.dispose();
+  });
+
+  it('takes a thing out to where it is held before the belly, and puts it away from there', () => {
+    const f = new Flexoid({ parts: { top: 'suit', bottom: 'jeans', belt: 'utility', back: 'backpack' } });
+    f.handling = false;
+    const BODY = BONE_NAMES.filter((b) => !b.startsWith('Cape'));
+    const snap = (clip: ClipName, t: number) => {
+      at(f, clip, t, { mirror: false });
+      return { q: BODY.map((b) => f.bones[b].quaternion.clone()), hips: f.bones.Hips.position.clone() };
+    };
+    const apart = (a: ReturnType<typeof snap>, b: ReturnType<typeof snap>) => Math.max(...a.q.map((q, i) => angle(q, b.q[i])), a.hips.distanceTo(b.hips) * 1000);
+    expect(CLIP_INFO.HoldItem).toMatchObject({ loop: true, gesture: 'R', hands: { R: { grip: 'item' } } });
+    expect(CLIP_INFO.HoldItem.carry).toBeUndefined();
+    const held = snap('HoldItem', 0);
+    for (const [name, , id] of POCKETS) {
+      const [take, put] = pair(name);
+      // drawn for the right hand: the bag on the right hip, which the messenger's is not
+      const point = id === 'sideL' ? 'sideR' : id;
+      expect(CLIP_INFO[take], take).toMatchObject({ loop: false, into: 'HoldItem', gesture: 'upper', carry: { hand: 'R', points: [point], holds: [ITEM] } });
+      expect(CLIP_INFO[put], put).toMatchObject({ loop: false, from: 'HoldItem', gesture: 'upper', carry: CLIP_INFO[take].carry });
+      expect(apart(snap(take, CLIP_INFO[take].duration - 1e-4), held), `${take} ends in HoldItem`).toBeLessThan(0.5);
+      expect(apart(snap(put, 0), held), `${put} starts in HoldItem`).toBeLessThan(0.5);
+      expect(apart(snap(take, 0), snap(put, CLIP_INFO[put].duration - 1e-4)), `${put} ends as ${take} starts`).toBeLessThan(0.5);
+      // the marks: the hand on it, then out with it; home, then let go. The thing is in the fingers between them
+      expect(CLIP_INFO[take].marks!.map((m) => `${m.kind} ${m.bone}`), take).toEqual(['reach RightHand', 'take RightHand']);
+      expect(CLIP_INFO[put].marks!.map((m) => `${m.kind} ${m.bone}`), put).toEqual(['stow RightHand', 'release RightHand']);
+      expect(CLIP_INFO[take].hands, take).toEqual({ R: { thing: expect.any(String), grip: 'item', from: markAt(take, 'take') } });
+      expect(CLIP_INFO[put].hands, put).toEqual({ R: { thing: expect.any(String), grip: 'item', from: 0, to: markAt(put, 'stow') } });
+      expect(CLIP_INFO[put].duration, 'putting away takes longer').toBeGreaterThan(CLIP_INFO[take].duration);
+      expect(isHanded(take) && isHanded(put), name).toBe(true);
+    }
+    // held up where it can be seen: the hand before the belly, open under the thing, and the eyes on it
+    at(f, 'HoldItem', 1);
+    const hand = world(f.bones.RightHand).divideScalar(f.rig.K), chest = world(f.bones.Chest).divideScalar(f.rig.K);
+    expect(hand.z - chest.z, 'out in front').toBeGreaterThan(0.2);
+    expect(Math.abs(hand.x - chest.x), 'before the body').toBeLessThan(0.2);
+    expect(new Vector3(0, 0, 1).applyQuaternion(f.bones.Head.getWorldQuaternion(new Quaternion())).y, 'looking down at it').toBeLessThan(-0.2);
+    f.dispose();
+  });
+
+  it('hands a thing of the game\'s own from the pocket to the hand and back, a small one between two fingers', () => {
+    const f = new Flexoid({ parts: { top: 'tee', bottom: 'jeans' } }, { faceResolution: 64 });
+    const heard: string[] = [];
+    f.onMark = (m, clip) => heard.push(`${clip} ${m.kind}`);
+    const phone = new Group();
+    f.stow(phone, 'pocketR');
+    const take = f.play('PocketTake', { fade: 0 });
+    upTo(f, take, markAt('PocketTake', 'take') - 0.05);
+    expect(f.holding('R'), 'not before the take').toBeNull();
+    expect(phone.visible).toBe(false);
+    upTo(f, take, CLIP_INFO.PocketTake.duration - 0.05);
+    expect(f.holding('R')).toBe(phone);
+    expect(phone.parent).toBe(f.grips.R);
+    expect(phone.visible, 'seen as it comes out').toBe(true);
+    expect(phone.position.length(), 'in the palm').toBe(0);
+    // the fingers are the clip's own: open under a thing that fills the hand
+    const curl = () => angle(new Quaternion(), f.bones.RightMiddleProximal.quaternion);
+    const open = curl();
+    expect(open).toBeLessThan(45);
+    f.play('HoldItem', { fade: 0 });
+    for (let i = 0; i < 20; i++) f.update(1 / 30);
+    expect(f.holding('R')).toBe(phone);
+    const put = f.play('PocketPut', { fade: 0 });
+    upTo(f, put, markAt('PocketPut', 'stow') - 0.05);
+    expect(f.holding('R'), 'not before the stow').toBe(phone);
+    upTo(f, put, CLIP_INFO.PocketPut.duration - 0.05);
+    expect(f.holding('R')).toBeNull();
+    expect(phone.parent).toBe(f.carry.pocketR!.node);
+    expect(phone.visible, 'out of sight again').toBe(false);
+    expect(heard).toEqual(['PocketTake reach', 'PocketTake take', 'PocketPut stow', 'PocketPut release']);
+    // an empty pocket gives nothing
+    f.carry.pocketR!.node.remove(phone);
+    f.stop();
+    upTo(f, f.play('PocketTake', { fade: 0 }), CLIP_INFO.PocketTake.duration - 0.05);
+    expect(f.holding('R')).toBeNull();
+    f.stop();
+    // a coin, a key, a note says it is small: it comes out between thumb and forefinger, at the fingertips
+    const coin = new Group();
+    coin.userData.pinch = true;
+    f.stow(coin, 'pocketR');
+    upTo(f, f.play('PocketTake', { fade: 0 }), CLIP_INFO.PocketTake.duration - 0.05);
+    expect(f.holding('R')).toBe(coin);
+    const pinch = f.grips.R.userData.pinch as { fingers: Record<string, number[]>; at: number[] };
+    expect(Object.keys(pinch.fingers)).toEqual(fingerBones('R'));
+    expect(coin.position.toArray()).toEqual(pinch.at);
+    expect(coin.position.length() / f.rig.K, 'out at the fingertips').toBeGreaterThan(0.04);
+    f.object.updateMatrixWorld(true);
+    const tips = (['Thumb', 'Index'] as const).map((n) => world(f.bones[`Right${n}Distal`]));
+    for (const tip of tips) expect(tip.distanceTo(world(coin)) / f.rig.K, 'between the two fingertips').toBeLessThan(0.045);
+    expect(tips[0].distanceTo(tips[1]) / f.rig.K, 'which are together').toBeLessThan(0.06);
+    expect(curl(), 'the rest of the hand curled out of the way').toBeGreaterThan(open + 15);
+    // by hand too, and on a character loaded from a file
+    f.release('R');
+    f.hold(coin, 'L', { fingers: 'pinch' });
+    expect(coin.position.toArray()).toEqual((f.grips.L.userData.pinch as typeof pinch).at);
+    expect(new HandGrip(f.object, 'L', 'pinch').pinchAt.toArray()).toEqual(coin.position.toArray());
+    f.dispose();
+  });
+
+  it('goes into a place on one side with the hand of that side, and keeps the thing in the hand that took it', () => {
+    // a bag on the left hip is gone into with the left hand, whoever wears it; a breast pocket with the hand across from it
+    const f = new Flexoid({ parts: { top: 'shirt', bottom: 'jeans', back: 'messenger' } }, { faceResolution: 64 });
+    const left = new Flexoid({ leftHanded: true, parts: { top: 'shirt', bottom: 'jeans', back: 'messenger' } }, { faceResolution: 64 });
+    const carried = (clip: AnimationClip) => clip.userData.carry as { hand: string; point: string };
+    const says = (x: Flexoid, name: ClipName) => [carried(x.getClip(name)).hand, carried(x.getClip(name)).point, !!x.getClip(name).userData.mirrored];
+    expect(says(f, 'PocketTake')).toEqual(['R', 'pocketR', false]);
+    expect(says(left, 'PocketTake')).toEqual(['L', 'pocketL', true]);
+    expect(says(f, 'BackPocketPut')).toEqual(['R', 'seatR', false]);
+    expect(says(left, 'BackPocketPut')).toEqual(['L', 'seatL', true]);
+    for (const x of [f, left]) {
+      expect(says(x, 'BagTake'), 'the bag is on the left').toEqual(['L', 'sideL', true]);
+      expect(says(x, 'BagPut')).toEqual(['L', 'sideL', true]);
+      expect(says(x, 'BreastPocketTake'), 'the pocket is on the left breast').toEqual(['R', 'breastL', false]);
+      const marks = x.getClip('BagTake').userData.marks as { kind: string; bone: string }[];
+      expect(marks.map((m) => m.bone)).toEqual(['LeftHand', 'LeftHand']);
+      expect((x.getClip('BagTake').userData.hands as { L?: unknown }).L).toEqual(CLIP_INFO.BagTake.hands!.R);
+    }
+    // a weapon is still drawn by the hand that fights with it
+    expect(isHanded('HoldItem')).toBe(true);
+    expect(f.getClip('HoldItem').userData.mirrored).toBeUndefined();
+    expect(left.getClip('HoldItem').userData.mirrored).toBe(true);
+    // which clips go with the hand that has the thing: one hand's alone, with a loose thing in it from the start
+    expect(Flexoid.animations.filter((n) => itemHand(n)).sort()).toEqual(['HoldItem', 'Phone', 'Give', 'Throw', ...POCKETS.map(([name]) => `${name}Put`)].sort());
+    for (const n of Flexoid.animations) if (itemHand(n)) expect(itemHand(n), n).toBe('R');
+    // out of the bag with the left hand: held in the left, and put in the left trouser pocket
+    const phone = new Group();
+    f.stow(phone, 'sideL');
+    upTo(f, f.play('BagTake', { fade: 0 }), CLIP_INFO.BagTake.duration - 0.05);
+    expect(f.holding('L')).toBe(phone);
+    expect(f.holding('R')).toBeNull();
+    expect(f.play('HoldItem', { fade: 0 }).getClip(), 'held where it is').toBe(f.getClip('HoldItem', true));
+    const put = f.play('PocketPut', { fade: 0 });
+    expect(put.getClip().userData.carry).toMatchObject({ hand: 'L', point: 'pocketL' });
+    upTo(f, put, CLIP_INFO.PocketPut.duration - 0.05);
+    expect(phone.parent).toBe(f.carry.pocketL!.node);
+    expect(f.holding('L')).toBeNull();
+    // with the hands empty again, the usual hand
+    expect(f.play('HoldItem', { fade: 0 }).getClip()).toBe(f.getClip('HoldItem'));
+    expect(carried(f.play('PocketPut', { fade: 0 }).getClip()).hand).toBe('R');
+    // in the left hand, to a place only the right can go into: the clip stays as it is, and a game passes it over first
+    f.stop();
+    f.hold(phone, 'L');
+    expect(f.play('BreastPocketPut', { fade: 0 }).getClip().userData.carry).toMatchObject({ hand: 'R', point: 'breastL' });
+    expect(f.play('Give', { fade: 0 }).getClip().userData.mirrored, 'handed over by the hand that has it').toBe(true);
+    // a thing in each hand, or a say of the game's own: no guessing
+    f.hold(new Group(), 'R');
+    expect(f.play('HoldItem', { fade: 0 }).getClip()).toBe(f.getClip('HoldItem'));
+    expect(f.play('HoldItem', { fade: 0, mirror: true }).getClip()).toBe(f.getClip('HoldItem', true));
+    // a left-hander's right hand took from the breast pocket: held in the right
+    f.stop();
+    left.stow(phone, 'breastL');
+    upTo(left, left.play('BreastPocketTake', { fade: 0 }), CLIP_INFO.BreastPocketTake.duration - 0.05);
+    expect(left.holding('R')).toBe(phone);
+    expect(left.play('HoldItem', { fade: 0 }).getClip().userData.mirrored).toBeUndefined();
+    for (const x of [f, left]) x.dispose();
+  });
+
+  it('goes into a pocket over a walk and a run, and writes the places and the clips into the file', async () => {
+    const f = new Flexoid({ parts: { top: 'shirt', bottom: 'jeans', belt: 'utility', back: 'backpack' } }, { faceResolution: 64 });
+    f.handling = false;
+    for (const gait of ['Walk', 'Run'] as const)
+      for (const phase of [0, 0.3, 0.6])
+        for (const [take, id] of [['PocketTake', 'pocketR'], ['BackPocketTake', 'seatR'], ['BreastPocketTake', 'breastL'], ['PouchTake', 'pouchR'], ['PackTake', 'packR']] as const) {
+          f.stop();
+          f.play(gait, { fade: 0 }).time = phase * CLIP_INFO[gait].duration;
+          f.gesture(take, { fade: 0 })!.time = markAt(take, 'take');
+          f.update(0);
+          f.object.updateMatrixWorld(true);
+          expect(miss(f, 'R', id), `${take} over ${gait} at ${phase}`).toBeLessThan(0.008);
+        }
+    f.stop();
+    f.handling = true;
+    // the game's own thing in a pocket goes into the file where it is, and its place says it is inside
+    const names = ['PocketTake', 'PocketPut', 'HoldItem', 'PackTake'] as const;
+    const glb = await exportGLB(f, { animations: [...names] });
+    const json = read(glb);
+    const index = (name: string) => json.nodes.findIndex((n: { name: string }) => n.name === name);
+    for (const id of Object.keys(f.carry) as CarryId[]) {
+      const node = json.nodes[index(CARRY_NAMES[id])];
+      expect(node.extras.carry, id).toEqual(JSON.parse(JSON.stringify(f.carry[id]!.node.userData.carry)));
+      expect(node.extras.carry, id).toMatchObject({ holds: ITEM, inside: true, thing: false, filled: false });
+      expect(json.nodes[index(f.carry[id]!.bone)].children, `${id} on its bone`).toContain(index(CARRY_NAMES[id]));
+    }
+    const clip = (name: string) => json.animations.find((a: { name: string }) => a.name === name);
+    for (const name of names) {
+      expect(clip(name).extras.hands, name).toEqual(CLIP_INFO[name].hands);
+      expect(clip(name).extras.marks, name).toEqual(CLIP_INFO[name].marks);
+      expect(clip(name).extras.carry, name).toEqual(f.getClip(name).userData.carry);
+    }
+    expect(clip('PocketTake').extras).toMatchObject({ into: 'HoldItem', gesture: 'upper', carry: { hand: 'R', point: 'pocketR', holds: ITEM, given: true } });
+    expect(clip('PocketPut').extras.from).toBe('HoldItem');
+    // both ways of holding a thing loosely are on the grip point: closed round a handle, and a small thing in two fingers
+    expect(Object.keys(json.nodes[index('RightGrip')].extras.pinch.fingers)).toEqual(fingerBones('R'));
+    expect(json.nodes[index('RightGrip')].extras.pinch.at).toHaveLength(3);
+    // loaded by three and played by a plain mixer, the hand is on the place at the take
+    const loaded = await new GLTFLoader().parseAsync(noPictures(glb), '');
+    const found = carryPoints(loaded.scene);
+    expect(Object.keys(found).sort()).toEqual(Object.keys(f.carry).sort());
+    expect(found.pocketR).toMatchObject({ holds: ITEM, inside: true, bone: 'Hips' });
+    const mixer = new AnimationMixer(loaded.scene);
+    for (const [name, id] of [['PocketTake', 'pocketR'], ['PackTake', 'packR']] as const) {
+      mixer.stopAllAction();
+      const taken = loaded.animations.find((a) => a.name === name)!;
+      mixer.clipAction(taken).play();
+      mixer.setTime(markAt(name, 'take'));
+      loaded.scene.updateMatrixWorld(true);
+      expect(world(loaded.scene.getObjectByName('RightGrip')!).distanceTo(world(found[id]!.node)) / f.rig.K, `${name} from the file`).toBeLessThan(0.008);
+      expect(marksPassed(taken, markAt(name, 'take') - 0.02, markAt(name, 'take') + 0.02).map((m) => m.kind)).toEqual(['take']);
+    }
+    // the pinch on a loaded character: the same helper, the same fingers
+    const grip = new HandGrip(loaded.scene, 'R', 'pinch');
+    grip.apply();
+    expect(grip.pinchAt.length()).toBeGreaterThan(0);
+    // the game build has the places too
+    const game = new Flexoid({ parts: { top: 'shirt', bottom: 'jeans' } }, { game: true, faceResolution: 64 });
+    await game.ready;
+    expect(Object.keys(game.carry).sort()).toEqual(['breastL', 'pocketL', 'pocketR', 'seatL', 'seatR']);
+    const packed = read(await exportGLB(game, { animations: ['PocketTake'] }));
+    expect(packed.nodes.find((n: { name: string }) => n.name === CARRY_NAMES.pocketR).extras.carry).toMatchObject({ holds: ITEM, inside: true });
+    expect(packed.animations[0].extras.carry).toEqual({ hand: 'R', point: 'pocketR', holds: ITEM, given: true });
+    for (const x of [f, game]) x.dispose();
   });
 });
 
@@ -2654,7 +2974,7 @@ describe('gestures over a gait', () => {
 
   it('names the clips whose arms and head read over a gait, and which of them', () => {
     const named = Flexoid.animations.filter((n) => CLIP_INFO[n].gesture);
-    expect(named.length).toBe(40);
+    expect(named.length).toBe(55);
     for (const n of named) {
       expect(PARTS, n).toContain(CLIP_INFO[n].gesture);
       expect(CLIP_INFO[n].speed, `${n}: a gait is what is under a gesture, not one`).toBeUndefined();

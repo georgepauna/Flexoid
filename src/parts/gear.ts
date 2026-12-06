@@ -8,6 +8,8 @@ import { buckle as strapBuckle, onTorso, Pt, ribbon, smooth, torsoSkin } from '.
 import { buckle as wireBuckle, stud } from './boots';
 import { shoulderClear, topGap } from './capes';
 import { holster, pistol } from './things';
+import { beltPouch } from './pockets';
+import { ITEM } from '../carry';
 import { Ctx, registerPart, Side } from './types';
 import { BACK, FRONT, INK, LAYER, piping, rivets, skinAt, skirt, spread, topEase, topLayer } from './util';
 
@@ -211,6 +213,7 @@ export function plateBuckle(c: Ctx, channel: string, at: Pt, w: number, h: numbe
 registerPart({
   id: 'utility',
   slot: 'belt',
+  keeps: { pouchL: ITEM, pouchR: ITEM },
   label: 'Utility belt',
   channels: {
     main: { label: 'Belt', color: '#33261c', kind: 'leather' },
@@ -230,6 +233,8 @@ registerPart({
     for (const [deg, w, h, dp] of list) {
       const a = at(deg * DEG, 0, -0.014);
       pouch(c, 'pouch', 'main', 'buckle', a, Y, w, h, dp, hipSkin(c, a.p));
+      // a hand goes to the one at each side
+      if (deg === 10 || deg === 150) beltPouch(c, a, h, dp);
     }
     for (const deg of [72, 108, 126, 190, 212, 262, 290, 320]) {
       const a = at(deg * DEG);
@@ -297,6 +302,7 @@ registerPart({
 registerPart({
   id: 'wrap',
   slot: 'belt',
+  keeps: { pouchR: ITEM },
   label: 'Hip wrap',
   channels: {
     main: { label: 'Belt', color: '#2e2620', kind: 'leather' },
@@ -318,6 +324,7 @@ registerPart({
     stud(c.m('buckle'), b.p.clone().addScaledVector(b.n, 0.002), b.n, 0.008, hipSkin(c, b.p));
     const a = at(146 * DEG, 0, -0.012);
     pouch(c, 'pouch', 'main', 'buckle', a, Y, 0.062, 0.07, 0.03, hipSkin(c, a.p));
+    beltPouch(c, a, 0.07, 0.03);
   },
 });
 

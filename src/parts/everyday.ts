@@ -7,6 +7,7 @@ import { Ctx, registerPart, Theme, Walk } from './types';
 import { BACK, band, creases, finer, FRONT, frontLayer, INK, LAYER, legCover, near, patch, piping, rivets, seat, seatCover, skinAt, skirt, SkirtOpts, skirtLines, strokes, topEase, torsoEase } from './util';
 import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, torsoCover, vneck } from './tops';
 import { legLines, outer, tailoring } from './bottoms';
+import { BREAST_POCKET, BREAST_POCKETS, breastPocket, FRONT_POCKETS, SEAT_POCKETS } from './pockets';
 import { onTorso, Pt, ribbon, torsoSkin } from './back';
 import { frame, on, pouch, waistGap } from './gear';
 import { topGap } from './capes';
@@ -296,6 +297,7 @@ registerPart({
 registerPart({
   id: 'scrubs',
   slot: 'top',
+  keeps: BREAST_POCKET,
   label: 'Scrub top',
   about: 'A loose V-necked tunic with short sleeves and three pockets; nurses, medics, orderlies, lab hands.',
   walks: ['learned', 'labourer', 'townsfolk'],
@@ -316,6 +318,7 @@ registerPart({
     // a pocket on the left of the chest, two more at the hips
     const pf = (_k: number, th: number, tt: number) => fit(th, tt);
     patch(c, 'trim', 'torso', t.m('chest', -0.085), t.m('chest', -0.005), FRONT - 0.74, FRONT - 0.26, pf, 0.0022, 5);
+    breastPocket(c, t.m('chest', -0.005), FRONT - 0.5, fit(FRONT - 0.5, t.m('chest', -0.005)));
     for (const s of [1, -1]) patch(c, 'trim', 'torso', hem + 0.022 / L, t.m('belt', 0.06), Math.min(FRONT + s * 0.22, FRONT + s * 0.98), Math.max(FRONT + s * 0.22, FRONT + s * 0.98), pf, 0.0022, 6);
     const end = c.t.armL.m('bicep', 0.04);
     const sl = fitted(c, LAYER.top + 0.0005, { tight: 0.0015, slack: 0 });
@@ -387,6 +390,7 @@ registerPart({
 registerPart({
   id: 'jumpsuit',
   slot: 'bottom',
+  keeps: { ...FRONT_POCKETS, ...SEAT_POCKETS },
   label: 'Crew jumpsuit legs',
   about: 'The legs of the crew jumpsuit: slim, with a dark stripe down the outside and a cuff at the ankle.',
   walks: ['labourer', 'townsfolk', 'learned', 'guard', 'traveller'],
@@ -429,6 +433,7 @@ const COVERALL = {
 registerPart({
   id: 'coverall',
   slot: 'top',
+  keeps: BREAST_POCKETS,
   label: 'Work coverall',
   about: 'The top of a roomy boiler suit: an open collar, a zip, flapped chest pockets, reflective bands; mechanics, haulers, dock and maintenance crews. Wear the coverall legs with it.',
   walks: ['labourer'],
@@ -458,6 +463,7 @@ registerPart({
       const a1 = FRONT + s * 0.8;
       patch(c, 'pocket', 'torso', t.m('chest', -0.085), t.m('chest', -0.005), Math.min(a0, a1), Math.max(a0, a1), pf, 0.0026, 5);
       patch(c, 'pocket', 'torso', t.m('chest', -0.022), t.m('chest', 0.008), Math.min(a0, a1) - 0.02, Math.max(a0, a1) + 0.02, (_k, th, tt) => fit(th, tt) + 0.0022, 0.002, 3);
+      breastPocket(c, t.m('chest', -0.005), (a0 + a1) / 2, fit((a0 + a1) / 2, t.m('chest', -0.005)));
       if (!(c.ragged && s < 0)) rivets(c, 'metal', 'torso', t.m('chest', -0.014), [FRONT + s * 0.535], (th, tt) => fit(th, tt) + 0.0046, 0.005);
     }
     // a sewn-in belt, the cloth gathered into it at the back
@@ -487,6 +493,7 @@ registerPart({
 registerPart({
   id: 'coverall',
   slot: 'bottom',
+  keeps: { ...FRONT_POCKETS, ...SEAT_POCKETS },
   label: 'Work coverall legs',
   about: 'The legs of the work coverall: baggy, with thigh pockets, doubled knees and a reflective band on each shin.',
   walks: ['labourer'],
