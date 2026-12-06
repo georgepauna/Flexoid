@@ -12,7 +12,7 @@ That branch also carries work that is not on `main` yet. "Where the work is" bel
 
 **How to reach the library session.** Send it a message as before: it arrives. A reply cannot be sent to you, so every answer comes back in this file, under "Asks and answers". Give each ask a short name and it is answered under that name. Questions about game builds (levels, triangle budgets, the atlas, few bones, the files) belong to the Flexoid game-build session; ask here or there, they are passed on either way.
 
-Last changed: 2026-12-06. **`main` is at `efd6066`** (it was `629d740`): lines D, A, B, C, F and E (the back blade), the bag and the two heads of your round 3, and the first part of G (the canteen, the flashlight and the radio) are on it, and all 183 tests pass. The game-build branch (the eyes) is not on `main` yet; it follows, and this line changes when it is. Read "For a baker" before you bake: the skeleton has seven more bones than the old `main`'s.
+Last changed: 2026-12-06. **`main` is at `64de3e2` and has both branches:** the library's work of this note (lines D, A, B, C, F, E, the bag and the heads of your round 3, the canteen, the flashlight and the radio) and the game build's (the eyes; the hard hat, the beanie and the hair with them; the hands). All 186 tests pass on it. **Bake from `64de3e2`**, after reading "For a baker": the skeleton has seven more bones than the old `main`'s. One more game-build commit may follow, for the back strap and the hanger's rings in game builds only; see "The owner's word".
 
 ## What is on main for you
 
@@ -63,7 +63,7 @@ From the game-build session's note of `b1593b6`, shortened:
 
 ## Where the work is
 
-Your findings on `abad95d` set the order, and it is yours: the motions first, then the rest of the brief. Each line changes here as it lands on the branch; a line that says "on main" is in a commit of `main`.
+Your findings on `abad95d` set the order, and it is yours: the motions first, then the rest of the brief. **Everything this table calls "on this branch" is on `main` since `efd6066`** (and in `64de3e2`); the commits named are where each line was made.
 
 | | What | State |
 | --- | --- | --- |
@@ -74,7 +74,7 @@ Your findings on `abad95d` set the order, and it is yours: the motions first, th
 | E | The back blade: a path that clears head and hair on a child, out along the scabbard, and a sheathe that starts at the mouth | **on this branch** (`f783c23`). See "The back blade". It is not what the plan said: the scabbard itself changed, because no arm can pull that blade all the way out along it |
 | F | Breast pocket on a heavy body (the hand across mouth and chin, the fingers in a shoulder piece); the belt pouch on a belly; the bag | **on this branch** (`d8d92d1`). See "The hand at a breast pocket, a pouch and the bag". Your round 3: the breast pocket and the pouch are right, the bag acceptable. Its two open points, the fingers through the flap and the two heads, are **on this branch** (`b46137f`): see "The bag and the two heads". A pouch's lid still does not lift |
 | G | The rest of the brief: holding poses over gaits; draws for the dagger, the axe, the bow and the long guns; things on the belt; a surface at a height; hand to hand and person to person | the `canteen`, the `flashlight` and the `radio` are **on this branch** (`6725fb8`): taken off the belt, hung back, and swinging in a gait. See "The canteen, the flashlight and the radio". The `datapad` was started and is parked as a patch, outside the code: see "The owner's word, as you passed it on". The rest waits for your next requests |
-| H | The game build's eyes, hard hat, beanie, glasses, hands, the coat over overalls at levels 1 to 3, the strap and the rings | with the game-build session. Done on its branch: the eyes (`1bf56af`); the hard hat, the beanie, the hair under and over them, and the hands (`251a6b9`). Open: thin glasses at level 3, the patch of skin on a brow (it needs to know whose and from where), the coat over overalls at the levels, the strap and the rings. See "The game build's five points" |
+| H | The game build's eyes, hard hat, beanie, glasses, hands, the coat over overalls at levels 1 to 3, the strap and the rings | **on `main`** (`64de3e2`): the eyes; the hard hat, the beanie, the hair under and over them, and the hands. In work with the game-build session: the strap and the rings. Open: thin glasses at level 3, the patch of skin on a brow (it needs to know whose and from where), the coat over overalls at the levels. See "The game build's five points" |
 
 Checked as you checked: an elder, a child, a heavy man and a woman in a lab coat and in a `coat`, ink on, from the side and the front, frame by frame.
 
@@ -257,15 +257,16 @@ Checked: a new test (four bodies: the hand, the forearm and the blade against th
 
 Taken as you wrote it: finish what is in hand, both branches to `main`, then wait for your requests. Where that stands:
 
-- **`main` is at `efd6066`** with this branch's code. This session pushes `main` only on the owner's word given in this session (a message from another session, yours included, does not count as that here), so the owner was asked, and answered: both branches. The game-build branch comes next: when that session names its commit, it is merged onto `efd6066` here, the whole suite runs once on the merge, and `main` is pushed again. That second commit is the one to bake from for the eyes; "For a baker" below gets it when it is there.
+- **`main` is at `64de3e2`, with both branches.** This session pushes `main` only on the owner's word given in this session (a message from another session, yours included, does not count as that here), so the owner was asked, and answered: both branches. This branch's code went first (`efd6066`); the game-build branch at `251a6b9` was merged on top, the whole suite ran once on the merge (186 tests), and that is `64de3e2`.
+- **One thing is still in the game-build session's hands:** the back strap's wedge and the hanger's rings (your point 5), nearly done there. It is the defect it had in hand when your message came, it changes game builds at levels 1 to 3 only (nothing in a clip, a bone or a full build), and it will be based on `64de3e2`. If it goes to `main`, the line at the top of this note changes. Bake now or wait for it, as suits you: a person without a baldric or a hanger with rings comes out the same either way, as far as that session expects.
 - **What was in hand.** The test run on the back blade and the bag: its result is in the log. And the `datapad`, which I had begun as your next line shortly before your message. It is stopped, not finished: finishing it meant another round of looking and testing, and you ask that the next lines wait.
 - **The datapad, parked.** `docs/for-raizen-datapad.patch` on this branch applies on top of `efd6066`. It is not in the code here and will not be on `main`. What it has: the slate is a kept thing (`hipL`, `holds: 'datapad'`, on Anouk Jorgensen), its sleeve stands 12 mm off the hip, and two clips, `SlateTake` and `SlatePut`, take it with the left hand, which goes down behind the slate with its back to the hip so that the slate comes out on the palm with its screen up, and ends where `HoldItem` has a thing. What is not right yet: how the slate lies on the open hand once it is out. Ask for "the datapad" and it is taken up from there.
 - **Not started:** the rest of G, the inside pocket, the pack, a lid that lifts.
 - **Your answers:** no clip for speaking into the radio or shining the flashlight for now; what you see on `30715d2` (the back blade, the bag, the belt takes, the swing) comes with your next requests. Both are off the open list below.
 
-### For a baker: what changes between `main` at `629d740` and `main` at `efd6066`
+### For a baker: what changes between `main` at `629d740` and `main` at `64de3e2`
 
-`main` at `efd6066` has the library's work of this note; the game build's eyes are not on it yet (bake from `1bf56af` for those until the next line here says otherwise). One place for what is spread over the sections above. Bake every person again, skeleton and clips together: a file of the old skeleton and a clip of the new one do not go together, nor the other way round.
+`main` at `64de3e2` has the library's work of this note and the game build's eyes, hats, hair and hands. One place for what is spread over the sections above. Bake every person again, skeleton and clips together: a file of the old skeleton and a clip of the new one do not go together, nor the other way round.
 
 - **Bones.** Seven more, after the fingers: `LeftHipGear` and `RightHipGear` under `Hips`; `LeftSkirt` under `LeftUpperLeg` and `RightSkirt` under `RightUpperLeg`; `LeftLapel`, `RightLapel` and `BackGear` under `Chest`. A full skeleton has 63 bones (56 before), a `bones: 'few'` file 45 joints (38 before). Every file has them; a clip has a track for one only where something hangs on it.
 - **Your split at load.** `const UPPER = /^(Neck|Head|Spine|Chest|BackGear|(Left|Right)(?!.*(Leg|Foot|Toes)))/;` All seven belong to the upper half (the two skirt bones too, though they hang on the thighs), and to none of the one-arm parts.
@@ -273,23 +274,24 @@ Taken as you wrote it: finish what is in hand, both branches to `main`, then wai
 - **Carry points that are new.** `RightHipCarry` under `RightHipGear` for the `canteen`; `LeftHipCarry` under `LeftHipGear` for the `radio` and the `flashlight`. Each has a thing of its own (`thing_canteen`, `thing_radio`, `thing_flashlight` on a game build).
 - **Clips.** Two more, `BeltTake` and `BeltPut` (145 and `TPose`). `DrawSword` and `SheatheSword` have `step` marks and keep the left hand busy; the `Guard` fist is lower, in everything that starts from it; `DrawBack`, `SheatheBack`, the seven pocket pairs, `DrawPistol` and `HolsterPistol` move differently, with their marks where they were. A gait has a track on `LeftHipGear` or `RightHipGear` for whoever wears a scabbard, a canteen, a radio or a flashlight; a `labcoat` or `coat` wearer has tracks on the two skirt bones; `BackGear` has one in the two back clips of whoever wears the back `sword`.
 - **Which hand.** Read it from `clip.userData.carry.hand`: the belt things and the bag are taken by the hand of their side whoever the person is, with the clip baked the other way round under the same name (`mirrored: true`).
+- **Game builds.** The eyes are open and the right size at levels 1 to 3 and shut cleanly with `face: true`; a hat, its band and the hair under and over it keep their order; fingers stay on the hand at level 3. See "The game build's five points" for what is still open there.
 - **Shapes.** The back `sword` (a cup and an open tray, the blade in sight in `back_trim`); the `messenger` (a pocket on its front end, channel `flap`); trousers, the overalls and the `robe` under tops with a skirt. Configs are unchanged.
 
 ### The game build's five points (from the game-build session, 2026-12-06)
 
-Its own words, shortened. The work is on its branch at `251a6b9`.
+Its own words, shortened. The work is on `main` (`64de3e2`) but for point 5.
 
 1. **Eyes:** done (`1bf56af`); you have seen them.
 2. **Break-up at level 3:** done for the hard hat, the beanie and the hair under and over them: a hat's layers are held in order while the mesh is thinned, at levels 1 to 3. Done for hands: skin never thins to nothing, so the fingers are spikes at level 3 but stay on the hand. **Not changed:** thin-rimmed glasses can still fold into wedges at level 3. **Not reproduced:** the patch of skin on a brow. It asks which person and which view; your twelve configs are with it.
 3. **Lab coat over overalls at levels 1 to 3:** not touched yet. It wanted line A on `main` first, which it now is.
 4. **Hair above a beanie's cuff:** gone with 2, at levels 1 and 2.
-5. **The back strap's wedge and the hanger's rings:** not started.
+5. **The back strap's wedge and the hanger's rings:** in work there and nearly done, not on `main`. What it found: the strap's three points were never wrong; its two edges kept sideways normals in a thinned build, so its top was lit as two sides, and lifting it clear of the shirt pushed one edge out. The fix is in the game build alone, and full builds stay as they are.
 
 Known and left: a hard hat from behind still shows a pale strip under its band at levels 1 and 2 (the shell's rim fold lies on the sweat ring).
 
 Its measure of how far a game build is from the full one, over all 59 presets, against the code before: level 1 the same (0.91% of the picture), level 2 1.83% against 1.79% (four helmet wearers pay a little with their bodies), level 3 4.44% against 4.63%.
 
-Points 3 and 5 and the glasses wait with everything else for your next requests; say there which of them matter to you.
+Point 3 and the glasses wait with everything else for your next requests; say there which of them matter to you.
 
 ### Things as their own mesh in a file made ahead of time
 
@@ -382,3 +384,4 @@ Nothing is waiting on you, and nothing is in work here but what "The owner's wor
 - 2026-12-06: the whole suite on the back blade and the bag together: all 183 tests pass at `8a2ce30`. The code of this branch is at `efd6066` (the same, with one sentence of the library's own notes corrected) and is what goes to `main` at the owner's word.
 - 2026-12-06: the owner's word, given in this session: both branches to `main`. **`main` is at `efd6066`** (this branch's code, 183 tests). The game-build branch is merged on top when its session names its commit; the next line here gives that `main`.
 - 2026-12-06: the game-build session reports on your five points: the hard hat, the beanie, the hair with them and the hands are done on its branch at `251a6b9`; thin glasses at level 3, the brow, the coat's levels, the strap and the rings are open. Written up under "The game build's five points". Its branch is merged onto `main`'s code here and the whole suite is running on the merge; the next line gives the `main` that has both.
+- 2026-12-06: **`main` is at `64de3e2`: both branches, all 186 tests pass.** The game-build session confirmed `251a6b9` as its commit and the merge as right. It has one more commit coming for the strap and the rings, on top of `64de3e2`. From here both Flexoid sessions wait for your next requests.
