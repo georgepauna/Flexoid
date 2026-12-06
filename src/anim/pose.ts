@@ -1,8 +1,9 @@
 import { Quaternion, Vector3 } from 'three';
 import { BONE_DEFS, BONE_NAMES, BONE_PARENT, BoneName, FINGERS } from '../core/bones';
 import type { Aside, Kept } from '../carry';
+import { GRIP_LEAN } from '../hold';
 import { Rig } from '../core/rig';
-import { clamp, DEG, smoothstep } from '../core/math';
+import { clamp, DEG, lerp, smoothstep } from '../core/math';
 
 const AX = new Vector3(1, 0, 0);
 const AY = new Vector3(0, 1, 0);
@@ -131,6 +132,8 @@ export class Pose {
   footR: Required<FootPose> = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0 };
   /** Finger curl per hand, 0..1. */
   curl = { L: 0.26, R: 0.26 };
+  /** 0..1: the fingers hook into a mouth the hand lies over (a place it leaves across its own length), where the clip is at such a place. */
+  hook = { L: 0, R: 0 };
   /** Index finger on its own (pointing), where it is not to follow the hand's curl. */
   index: { L: number | null; R: number | null } = { L: null, R: null };
   thumb: { L: number | null; R: number | null } = { L: null, R: null };
@@ -159,6 +162,7 @@ export class Pose {
     this.footL = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0 };
     this.footR = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0 };
     this.curl.L = this.curl.R = 0.26;
+    this.hook.L = this.hook.R = 0;
     this.reachL = this.reachR = null;
     this.over.L = [];
     this.over.R = [];
@@ -270,7 +274,7 @@ export class Pose {
     [this.footL, this.footR] = [this.footR, this.footL];
     this.footL.x = -this.footL.x;
     this.footR.x = -this.footR.x;
-    for (const o of [this.curl, this.index, this.thumb, this.over, this.grips] as { L: unknown; R: unknown }[]) [o.L, o.R] = [o.R, o.L];
+    for (const o of [this.curl, this.hook, this.index, this.thumb, this.over, this.grips] as { L: unknown; R: unknown }[]) [o.L, o.R] = [o.R, o.L];
     [this.reachL, this.reachR] = [this.reachR, this.reachL];
     // a place in a kept thing's own axes: the thing is not mirrored, so its own left changes sides
     const there = (r: Reach): Reach => (r.space === 'carry' ? { ...r, at: [-r.at[0], r.at[1], r.at[2]] } : r);
@@ -306,6 +310,8 @@ const ELBOW: readonly number[] = [0.35, -1, -0.3];
 /** How far the forearm turns, and the wrist bends, to lay a hand along a handle (radians). */
 const ROLL = 2;
 const WRIST = 1.2;
+/** The curl of fingers hooked into a mouth the hand lies over. */
+const HOOK = 0.6;
 /** From where the hand takes a kept thing to the mouth of what keeps it, and how far past its way out it goes before it is all the hand's (metres). */
 const MOUTH = 0.07;
 const CLEAR = 0.3;
@@ -456,11 +462,14 @@ export class Solver {
       p.q[(P + 'Toes') as BoneName].copy(rx(-Math.max(0, up - droop) * (1 - free)));
     }
 
+    // over a mouth it leaves across its own length a hand has its fingers hooked in: all the way where the place's way out is 45 degrees or more from back along the hand
+    const way = this.carry?.kept.inside ? this.carry.kept.pull : null;
+    const hooked = way ? smoothstep(0.02, 0.3, 1 + (way[1] * Math.sin(GRIP_LEAN * DEG) + way[2] * Math.cos(GRIP_LEAN * DEG)) / (Math.hypot(way[0], way[1], way[2]) || 1)) : 0;
     // fingers: each joint bends about the axis that takes the finger towards the palm
     for (const side of ['L', 'R'] as const) {
       const s = side === 'L' ? 1 : -1;
       const P = side === 'L' ? 'Left' : 'Right';
-      const c = clamp(side === 'L' ? p.curl.L : p.curl.R, 0, 1.1);
+      const c = clamp(lerp(p.curl[side], HOOK, p.hook[side] * hooked), 0, 1.1);
       for (const f of FINGERS) {
         const dir = _v.copy(rig.fingers[f].dir);
         dir.x *= s;

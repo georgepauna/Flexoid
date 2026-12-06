@@ -2438,7 +2438,8 @@ describe('things kept on the body', () => {
         at(f, take, markAt(take, 'take') + 0.25);
         const out = world(f.grips[hand]).sub(world(f.carry[id]!.node));
         const way = new Vector3(...f.carry[id]!.pull).normalize().applyQuaternion(place());
-        expect(out.length() / f.rig.K, `${what}: on its way out`).toBeGreaterThan(0.05);
+        // a breast pocket takes the fingers only, so its way out is shorter than 5 cm
+        expect(out.length() / f.rig.K, `${what}: on its way out`).toBeGreaterThan(Math.min(0.05, 0.9 * new Vector3(...f.carry[id]!.pull).length()));
         expect(out.normalize().dot(way), `${what}: by the mouth`).toBeGreaterThan(0.97);
         at(f, take, CLIP_INFO[take].duration - 1e-3);
         expect(miss(f, hand, id), `${what}: out`).toBeGreaterThan(0.25);
@@ -2550,6 +2551,45 @@ describe('things kept on the body', () => {
     expect(coin.position.toArray()).toEqual((f.grips.L.userData.pinch as typeof pinch).at);
     expect(new HandGrip(f.object, 'L', 'pinch').pinchAt.toArray()).toEqual(coin.position.toArray());
     f.dispose();
+  });
+
+  it('lies over a mouth no hand goes into flat, hooks its fingers in, and looks at a place low at the hip', () => {
+    // how far a hand's fingers are bent at the knuckle, and how far its head looks down
+    const bent = (f: Flexoid, hand: 'L' | 'R') => angle(f.bones[`${hand === 'L' ? 'Left' : 'Right'}MiddleProximal`].quaternion, new Quaternion());
+    const down = (f: Flexoid) => -new Vector3(0, 0, 1).applyQuaternion(f.bones.Head.getWorldQuaternion(new Quaternion())).y;
+    // the way a hand's fingers point in its grip frame, which leans 18 degrees across the palm
+    const along = new Vector3(0, Math.sin(Math.PI / 10), Math.cos(Math.PI / 10));
+    for (const [who, person] of Object.entries(PEOPLE)) {
+      const f = new Flexoid({ ...person, parts: { ...person.parts, top: 'shirt', bottom: 'jeans', belt: 'utility', back: 'messenger' } }, { faceResolution: 64 });
+      f.handling = false;
+      // a pocket on the breast, a small pouch on the front of the belt and the corner of the bag; a trouser pocket takes the hand flat
+      for (const [name, id, hand, over] of [['BreastPocket', 'breastL', 'R', true], ['Pouch', 'pouchR', 'R', true], ['Bag', 'sideL', 'L', true], ['Pocket', 'pocketR', 'R', false]] as const) {
+        const [take] = pair(name);
+        const what = `${who}: ${name}`;
+        const place = f.carry[id]!;
+        const way = new Vector3(...place.pull).normalize();
+        at(f, take, markAt(take, 'reach') - 0.06);
+        const q = place.node.getWorldQuaternion(new Quaternion());
+        // the way out against the hand's own length: across it over a mouth, back along it out of a pocket
+        expect(way.dot(along), `${what}: the way out`)[over ? 'toBeGreaterThan' : 'toBeLessThan'](over ? -0.75 : -0.99);
+        expect(bent(f, hand), `${what}: the fingers`)[over ? 'toBeGreaterThan' : 'toBeLessThan'](over ? 30 : 15);
+        if (over) {
+          // the knuckles stay over the mouth, and what is taken comes up
+          expect(way.clone().applyQuaternion(q).y, `${what}: up out of it`).toBeGreaterThan(0.7);
+          expect(world(f.bones[`${hand === 'L' ? 'Left' : 'Right'}MiddleProximal`]).y, `${what}: the knuckles over it`).toBeGreaterThan(world(place.node).y);
+        }
+        // the eyes are on a place at the hip before the hand has the thing
+        if (name !== 'BreastPocket') expect(down(f), `${what}: looking down at it`).toBeGreaterThan(0.2);
+      }
+      f.dispose();
+    }
+    // a pouch at the side of the hip is gone down into as a pocket is, and so is one big enough for the hand
+    for (const parts of [{ hip: 'pouches' }, { belt: 'toolbelt' }] as const) {
+      const f = new Flexoid({ parts }, { faceResolution: 64 });
+      const k = f.carry.pouchR ?? f.carry.pouchL!;
+      expect(new Vector3(...k.pull).normalize().dot(along), Object.values(parts)[0]).toBeLessThan(-0.99);
+      f.dispose();
+    }
   });
 
   it('goes into a place on one side with the hand of that side, and keeps the thing in the hand that took it', () => {
