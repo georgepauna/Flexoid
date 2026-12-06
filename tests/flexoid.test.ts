@@ -2151,6 +2151,36 @@ describe('things kept on the body', () => {
     }
   });
 
+  it('makes room with the body: the weight goes onto the other foot, the feet stay, and the other arm does its part', () => {
+    for (const who of [{}, { age: 'child' }, { build: 'heavy' }] as FlexoidConfig[]) {
+      const f = new Flexoid({ ...who, parts: { top: 'tee', bottom: 'jeans', belt: 'gunbelt' } }, { faceResolution: 64 });
+      const what = JSON.stringify(who);
+      const K = f.rig.K;
+      const pose = () => ({ hips: world(f.bones.Hips), left: world(f.bones.LeftHand), feet: [world(f.bones.LeftFoot), world(f.bones.RightFoot)] });
+      for (const name of ['PocketTake', 'BackPocketTake', 'DrawPistol'] as const) {
+        at(f, name, 0);
+        const rest = pose();
+        at(f, name, markAt(name, 'reach'));
+        const there = pose();
+        // onto the left foot, which frees the hip the right hand goes to
+        expect((there.hips.x - rest.hips.x) / K, `${what} ${name}: the hips go across`).toBeGreaterThan(0.012);
+        expect(there.left.distanceTo(rest.left) / K, `${what} ${name}: the other arm moves`).toBeGreaterThan(0.03);
+        if (name !== 'DrawPistol') for (const i of [0, 1]) expect(there.feet[i].distanceTo(rest.feet[i]) / K, `${what} ${name}: the feet stay`).toBeLessThan(0.004);
+      }
+      // a take ends as the thing is held, squarely on both feet again
+      at(f, 'PocketTake', CLIP_INFO.PocketTake.duration - 1e-4);
+      const end = world(f.bones.Hips);
+      at(f, 'HoldItem', 0);
+      expect(end.distanceTo(world(f.bones.Hips)) / K, `${what}: the take ends where HoldItem begins`).toBeLessThan(0.003);
+      // the hand that takes the pistol's other side is up before the chest while the first is still at the holster
+      at(f, 'DrawPistol', markAt('DrawPistol', 'take'));
+      const chest = world(f.bones.Chest), left = world(f.bones.LeftHand);
+      expect((left.z - chest.z) / K, `${what}: the other hand waits before the body`).toBeGreaterThan(0.1);
+      expect(Math.abs(left.y - chest.y) / K, `${what}: at the height of the chest`).toBeLessThan(0.2);
+      f.dispose();
+    }
+  });
+
   it('draws over a walk and a run with the trunk going with the arm, so the hand still finds the hilt', () => {
     for (const [draw, away] of DRAWS) for (const name of [draw, away]) expect(CLIP_INFO[name].gesture, name).toBe('upper');
     expect(gestureBones('upper').sort()).toEqual([...gestureBones('both'), 'Spine', 'Chest', ...HELPER_BONES].sort());
@@ -2344,7 +2374,8 @@ describe('things kept on the body', () => {
     expect(bare.getClip('PocketTake').userData.carry).toEqual({ hand: 'R', point: 'pocketR', holds: ITEM, given: false });
     at(bare, 'PocketTake', markAt('PocketTake', 'take'));
     const grip = world(bare.grips.R).divideScalar(bare.rig.K), hips = world(bare.bones.Hips).divideScalar(bare.rig.K);
-    expect(grip.x, 'by the right hip').toBeLessThan(-0.08);
+    // by the hip wherever the hips are: the weight is on the other foot while the hand is in
+    expect(grip.x - hips.x, 'by the right hip').toBeLessThan(-0.08);
     expect(Math.abs(grip.y - hips.y)).toBeLessThan(0.2);
     bare.dispose();
   });

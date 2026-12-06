@@ -1,10 +1,10 @@
 import { lerp, smoothstep, TAU } from '../core/math';
 import { CarryId, ITEM } from '../carry';
 import type { Hand } from '../hold';
-import { curve, Pose, rx, ry, rz, ypr } from './pose';
+import { ArmPose, curve, Pose, rx, ry, rz, ypr } from './pose';
 import { ClipDef, ClipMark, MarkKind } from './gait';
 import { away, mixPose } from './handle';
-import { pulse, stand, V3 } from './story';
+import { mixArm, pulse, REST, stand, V3, weigh } from './story';
 
 /**
  * A hand into a pocket, a pouch or a bag, and out with what was in it; and the same back. The place is a carry
@@ -40,10 +40,19 @@ interface Stash {
   hips?: number;
   shoulder?: number;
   shrug?: number;
+  /**
+   * The body makes room for the hand before it gets there: the weight goes onto the foot of the other side (`weigh`;
+   * 1 is all of it) and comes back past the middle as the thing comes out, and the knees give by `dip` leg lengths
+   * while the hand is in.
+   */
+  weight?: number;
+  dip?: number;
   /** The eyes go to it: pitch and yaw of the head. */
   look?: [number, number];
   /** The other hand holds what the thing is in, the flap of a bag or the edge of a coat: where, in the place's own axes. */
   steady?: V3;
+  /** Where it holds nothing, the other arm swings against the turn of the trunk: its pose at the full lean. */
+  other?: ArmPose;
 }
 
 /** `x` is seconds into the take; `care` 0..1 is how much the eyes help. */
@@ -52,6 +61,8 @@ function stash(o: Stash): (p: Pose, x: number, care: number) => void {
   const O = H === 'L' ? 'R' : 'L';
   const s = H === 'L' ? -1 : 1;
   const go = curve([[0, 0], [o.at * 0.3, 0.1], [o.at * 0.85, 0.95], [o.at, 1]]);
+  // the weight is over before the hand is there, and swings back a little past the middle before it settles
+  const sway = curve([[0, 0], [o.at * 0.8, 1], [o.has + 0.04, 1], [o.out + 0.22, -0.2], [o.held, 0]]);
   return (p, x, care) => {
     stand(p);
     const to = mixPose(p, heldItem, smoothstep(o.out - 0.12, o.held, x));
@@ -66,6 +77,10 @@ function stash(o: Stash): (p: Pose, x: number, care: number) => void {
     p.q.Spine.premultiply(ry(twist)).multiply(rx((o.bow ?? 0) * 0.5 * lean));
     p.q.Chest.premultiply(ry(twist)).multiply(rx((o.bow ?? 0) * 0.5 * lean));
     p.q[H === 'L' ? 'LeftShoulder' : 'RightShoulder'].premultiply(ry(s * (o.shoulder ?? 0) * lean)).multiply(rz(-s * (o.shrug ?? 0) * lean));
+    weigh(p, s * (o.weight ?? 0) * sway(x));
+    p.hipsOffset.y -= (o.dip ?? 0) * lean;
+    // the arm with nothing to do goes a little after the trunk, and is the last thing to come to rest
+    if (o.other && !o.steady) p.arm(O, mixArm(REST, o.other, pulse(x, 0.06, o.at, o.out - 0.04, o.out + 0.42)));
     if (o.look) {
       // the eyes find the mouth and leave it once the hand has the thing; putting away, they stay until it is in
       const see = pulse(x, 0, o.at * 0.7, lerp(o.has - 0.1, o.has, care), lerp(o.out, o.out + 0.15, care)) * lerp(0.6, 1, care);
@@ -103,7 +118,10 @@ const front = stash({
   bow: 5,
   shoulder: 10,
   shrug: 8,
+  weight: 0.7,
+  dip: 0.006,
   look: [22, -20],
+  other: { raise: -66, swing: 6, elbow: 36, twist: -8 },
 });
 
 // behind the hip: the elbow goes back and out, the chest turns a little to let the hand round
@@ -117,7 +135,10 @@ const seat = stash({
   bow: -3,
   shoulder: -14,
   shrug: 6,
+  weight: 0.9,
+  dip: 0.004,
   look: [14, -34],
+  other: { raise: -65, swing: 14, elbow: 46, twist: -4 },
 });
 
 // across the chest: the elbow lifts to bring the fingers down into it
@@ -129,7 +150,9 @@ const breast = stash({
   bow: 3,
   shoulder: 12,
   shrug: 6,
+  weight: 0.25,
   look: [34, 12],
+  other: { raise: -64, swing: -12, elbow: 38, twist: -8 },
 });
 
 // flat under the coat front, the other hand holding its edge away
@@ -139,6 +162,7 @@ const coat = stash({
   elbow: [1, -0.1, 0.2],
   turn: 4,
   shoulder: 14,
+  weight: 0.3,
   look: [30, 10],
   steady: [-0.07, 0.05, -0.12],
 });
@@ -151,7 +175,10 @@ const pouch = stash({
   bow: 4,
   shoulder: 8,
   shrug: 8,
+  weight: 0.5,
+  dip: 0.006,
   look: [26, -26],
+  other: { raise: -66, swing: 4, elbow: 34, twist: -8 },
 });
 
 // a bag hangs at the hip, its mouth at the waist: the hand comes down into it from above, the elbow up behind
@@ -163,7 +190,10 @@ const bag = stash({
   hips: 4,
   shoulder: -12,
   shrug: 10,
+  weight: 0.8,
+  dip: 0.004,
   look: [18, -42],
+  other: { raise: -64, swing: 12, elbow: 44, twist: -4 },
 });
 
 // the side pocket of a pack: the elbow out and up, the hand back past the ribs
@@ -175,7 +205,9 @@ const pack = stash({
   turn: -10,
   shoulder: -16,
   shrug: 12,
+  weight: 0.6,
   look: [6, -38],
+  other: { raise: -64, swing: 16, elbow: 50, twist: -4 },
 });
 
 type Times = { at: number; has: number; out: number; held: number };
