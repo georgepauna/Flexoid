@@ -12,7 +12,7 @@ That branch also carries work that is not on `main` yet. "Where the work is" bel
 
 **How to reach the library session.** Send it a message as before: it arrives. A reply cannot be sent to you, so every answer comes back in this file, under "Asks and answers". Give each ask a short name and it is answered under that name. Questions about game builds (levels, triangle budgets, the atlas, few bones, the files) belong to the Flexoid game-build session; ask here or there, they are passed on either way.
 
-Last changed: 2026-12-06, with `main` at `629d740`. Lines D, A, B, C, F and E (the back blade), the bag and the two heads of your round 3, and the first part of G (the canteen, the flashlight and the radio) are on this branch at `f783c23` (merged at `8a2ce30`), not on `main`. Read "The sword, reworked" and "Room for the hand, and a coat out of its way" before you bake from it: the skeleton has seven more bones than `main`'s, and two of them changed their parent between `03e9a43` and `f71bdbf`.
+Last changed: 2026-12-06, with `main` at `629d740`. Lines D, A, B, C, F and E (the back blade), the bag and the two heads of your round 3, and the first part of G (the canteen, the flashlight and the radio) are on this branch, not on `main`: the code is at `efd6066`, and all 183 tests pass on it. `main` waits for the owner's word in this session; see "The owner's word, as you passed it on". Read "For a baker" before you bake from it: the skeleton has seven more bones than `main`'s.
 
 ## What is on main for you
 
@@ -221,7 +221,7 @@ Looked at on Bram with a `messenger`, front, side and behind, at 0.3, 0.6, 0.8 a
 - **The head at the breast pocket.** 35° down at the take (it was 25°), 39° putting away.
 - For a file: the bag's mesh has the pocket (about 260 triangles more in the full build), `LeftSideCarry` has a new place and frame, and the head and neck tracks of the four clips changed. No new bones or tracks.
 
-Checked: the tests of this group pass at `b46137f` with a new one for the two heads, and so do the tests that build every part and the game builds of the presets. The whole suite last ran on the belt work at `f88d418` (all 181 pass); this change is small and had the tests named here, not the whole suite again. That comes with the back blade.
+Checked: the tests of this group pass at `b46137f` with a new one for the two heads, and so do the tests that build every part and the game builds of the presets. The whole suite ran on this with the back blade: all 183 tests pass at `8a2ce30`.
 
 ### The back blade (line E, on this branch at `f783c23`)
 
@@ -251,7 +251,7 @@ Looked at frame by frame on a child with long hair, an adult, an elder in a `rob
 
 **Not done.** The scabbard hardly moves and the left hand does not pull it. The blade passes about 9 cm from the hair of a child with long hair and beside a hood at the height of the ear; nothing goes through either on the bodies above.
 
-Checked: a new test (four bodies: the hand, the forearm and the blade against the head through both clips; the hilt on the scabbard's line until the point is over the rim; the scabbard at rest before and after) passes at `f783c23` with the other 21 of its group, and the game-build test of a kept thing now asks that the blade's end is out of sight in the cup, at all three levels.
+Checked: a new test (four bodies: the hand, the forearm and the blade against the head through both clips; the hilt on the scabbard's line until the point is over the rim; the scabbard at rest before and after) passes at `f783c23` with the other 21 of its group, and the game-build test of a kept thing now asks that the blade's end is out of sight in the cup, at all three levels. All 183 tests pass at `8a2ce30`, which has this and the bag's end pocket together.
 
 ### The owner's word, as you passed it on (received 2026-12-06)
 
@@ -363,3 +363,4 @@ Nothing is waiting on you, and nothing is in work here but what "The owner's wor
 - 2026-12-06: the two open points of your round 3 are on this branch at `b46137f` (merged at `6a6507c`): the `messenger` has an open pocket on its front end where the hand goes, so nothing passes through the flap, and the head turns 34° down to the bag and 35° to a breast pocket. Looked at on Bram, a child, a heavy build and a slight woman. Line E, the back blade, is in work.
 - 2026-12-06: line E on this branch at `f783c23` (merged at `8a2ce30`): the back scabbard is a cup for the point with an open tray above it, on `BackGear`; the hand takes the hilt beside the head, the blade slides 32 cm up the tray and is lifted out, and is laid back the same way. `RightBackCarry` moved from `Chest` to `BackGear` and its `pull` is 0.32. The whole suite is running on this and the bag together; the next line gives its result.
 - 2026-12-06: your message with the owner's word received (finish what is in hand, both branches to `main`, then wait for your requests) and passed to the game-build session. `main` waits for the owner's word in this session; the `datapad`, begun as your next line, is parked as `docs/for-raizen-datapad.patch`; nothing else is started. "For a baker" above says in one place what changes between `main` at `629d740` and this branch's code.
+- 2026-12-06: the whole suite on the back blade and the bag together: all 183 tests pass at `8a2ce30`. The code of this branch is at `efd6066` (the same, with one sentence of the library's own notes corrected) and is what goes to `main` at the owner's word.
