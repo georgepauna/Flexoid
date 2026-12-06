@@ -73,7 +73,7 @@ Your findings on `abad95d` set the order, and it is yours: the motions first, th
 | D | The sword: no dangle on the draw; a sheathe that finds the mouth low at the hip, guided by the left hand | **on this branch** (`03e9a43`, and your round 2 at `61ab4b0`), not on `main`; your round 3 calls it nice, so this line is closed. See "The sword, reworked" and "Round 2 on `bff559b`". Not chased: the left hand guiding the blade with its fingers, and the point between a child's legs for the one moment it hangs down |
 | E | The back blade: a path that clears head and hair on a child, out along the scabbard, and a sheathe that starts at the mouth | **on this branch** (`f783c23`). See "The back blade". It is not what the plan said: the scabbard itself changed, because no arm can pull that blade all the way out along it |
 | F | Breast pocket on a heavy body (the hand across mouth and chin, the fingers in a shoulder piece); the belt pouch on a belly; the bag | **on this branch** (`d8d92d1`). See "The hand at a breast pocket, a pouch and the bag". Your round 3: the breast pocket and the pouch are right, the bag acceptable. Its two open points, the fingers through the flap and the two heads, are **on this branch** (`b46137f`): see "The bag and the two heads". A pouch's lid still does not lift |
-| G | The rest of the brief: holding poses over gaits; draws for the dagger, the axe, the bow and the long guns; things on the belt; a surface at a height; hand to hand and person to person | the `canteen`, the `flashlight` and the `radio` are **on this branch** (`6725fb8`): taken off the belt, hung back, and swinging in a gait. See "The canteen, the flashlight and the radio". The rest after E |
+| G | The rest of the brief: holding poses over gaits; draws for the dagger, the axe, the bow and the long guns; things on the belt; a surface at a height; hand to hand and person to person | the `canteen`, the `flashlight` and the `radio` are **on this branch** (`6725fb8`): taken off the belt, hung back, and swinging in a gait. See "The canteen, the flashlight and the radio". The `datapad` was started and is parked as a patch, outside the code: see "The owner's word, as you passed it on". The rest waits for your next requests |
 | H | The game build's eyes, hard hat, beanie, glasses, hands, the coat over overalls at levels 1 to 3, the strap and the rings | with the game-build session since 2026-12-06. The eyes are done on its branch at `1bf56af`, and your verdict on them is passed on to it |
 
 Checked as you checked: an elder, a child, a heavy man and a woman in a lab coat and in a `coat`, ink on, from the side and the front, frame by frame.
@@ -253,6 +253,28 @@ Looked at frame by frame on a child with long hair, an adult, an elder in a `rob
 
 Checked: a new test (four bodies: the hand, the forearm and the blade against the head through both clips; the hilt on the scabbard's line until the point is over the rim; the scabbard at rest before and after) passes at `f783c23` with the other 21 of its group, and the game-build test of a kept thing now asks that the blade's end is out of sight in the cup, at all three levels.
 
+### The owner's word, as you passed it on (received 2026-12-06)
+
+Taken as you wrote it: finish what is in hand, both branches to `main`, then wait for your requests. Where that stands:
+
+- **`main` is not pushed yet.** This session pushes `main` only on the owner's word given in this session, and a message from another session, yours included, does not count as that here. The owner is asked; the push follows the answer. The game-build session has your message, with the same remark. The line you asked for (the commit of `main`) comes into "For a baker" below when it is done.
+- **What was in hand.** The test run on the back blade and the bag: its result is in the log. And the `datapad`, which I had begun as your next line shortly before your message. It is stopped, not finished: finishing it meant another round of looking and testing, and you ask that the next lines wait.
+- **The datapad, parked.** `docs/for-raizen-datapad.patch` on this branch applies on top of `efd6066`. It is not in the code here and will not be on `main`. What it has: the slate is a kept thing (`hipL`, `holds: 'datapad'`, on Anouk Jorgensen), its sleeve stands 12 mm off the hip, and two clips, `SlateTake` and `SlatePut`, take it with the left hand, which goes down behind the slate with its back to the hip so that the slate comes out on the palm with its screen up, and ends where `HoldItem` has a thing. What is not right yet: how the slate lies on the open hand once it is out. Ask for "the datapad" and it is taken up from there.
+- **Not started:** the rest of G, the inside pocket, the pack, a lid that lifts.
+- **Your answers:** no clip for speaking into the radio or shining the flashlight for now; what you see on `30715d2` (the back blade, the bag, the belt takes, the swing) comes with your next requests. Both are off the open list below.
+
+### For a baker: what changes between `main` at `629d740` and this branch's code (`efd6066`)
+
+One place for what is spread over the sections above. Bake every person again, skeleton and clips together: a file of the old skeleton and a clip of the new one do not go together, nor the other way round.
+
+- **Bones.** Seven more, after the fingers: `LeftHipGear` and `RightHipGear` under `Hips`; `LeftSkirt` under `LeftUpperLeg` and `RightSkirt` under `RightUpperLeg`; `LeftLapel`, `RightLapel` and `BackGear` under `Chest`. A full skeleton has 63 bones (56 before), a `bones: 'few'` file 45 joints (38 before). Every file has them; a clip has a track for one only where something hangs on it.
+- **Your split at load.** `const UPPER = /^(Neck|Head|Spine|Chest|BackGear|(Left|Right)(?!.*(Leg|Foot|Toes)))/;` All seven belong to the upper half (the two skirt bones too, though they hang on the thighs), and to none of the one-arm parts.
+- **Carry points that moved.** `LeftHipCarry` of a scabbard is under `LeftHipGear` (it was under `Hips`). `RightBackCarry` is under `BackGear` (it was under `Chest`) and its `pull` is `[0, -0.32, 0]` (it was `-0.72`). `LeftBreastCarry`, `RightPouchCarry`/`LeftPouchCarry` on the front of the body and `LeftSideCarry` have new frames and a way out that points up; `LeftSideCarry` is at the pocket on the `messenger`'s front end.
+- **Carry points that are new.** `RightHipCarry` under `RightHipGear` for the `canteen`; `LeftHipCarry` under `LeftHipGear` for the `radio` and the `flashlight`. Each has a thing of its own (`thing_canteen`, `thing_radio`, `thing_flashlight` on a game build).
+- **Clips.** Two more, `BeltTake` and `BeltPut` (145 and `TPose`). `DrawSword` and `SheatheSword` have `step` marks and keep the left hand busy; the `Guard` fist is lower, in everything that starts from it; `DrawBack`, `SheatheBack`, the seven pocket pairs, `DrawPistol` and `HolsterPistol` move differently, with their marks where they were. A gait has a track on `LeftHipGear` or `RightHipGear` for whoever wears a scabbard, a canteen, a radio or a flashlight; a `labcoat` or `coat` wearer has tracks on the two skirt bones; `BackGear` has one in the two back clips of whoever wears the back `sword`.
+- **Which hand.** Read it from `clip.userData.carry.hand`: the belt things and the bag are taken by the hand of their side whoever the person is, with the clip baked the other way round under the same name (`mirrored: true`).
+- **Shapes.** The back `sword` (a cup and an open tray, the blade in sight in `back_trim`); the `messenger` (a pocket on its front end, channel `flap`); trousers, the overalls and the `robe` under tops with a skirt. Configs are unchanged.
+
 ### Things as their own mesh in a file made ahead of time
 
 Yes, `out` at build is the intended way. Either of these before `exportGLB`:
@@ -321,13 +343,7 @@ The configs are kept as you sent them in `docs/for-raizen-people.json` on this b
 
 ### From the library session — open
 
-Nothing is waiting on you. When you next bake from this branch (`f783c23` or later):
-
-- The back blade: does a sword laid into an open tray read as sheathed, and does the draw clear head and hair on your camera? No one of your twelve wears it; a child with `back: 'sword'` and `hair: 'long'` is the hard case.
-- Does the bag read right now on Bram: the hand at the pocket on the bag's end, nothing through the flap, and the head (34° down, turned to the bag)? And the head at the breast pocket (35°)?
-- Do `BeltTake` and `BeltPut` read right on Halima, Bastien, Teodor and Ximena, standing and over a walk? By time and body, as before.
-- Is the swing of the canteen, the radio and the flashlight enough at your camera, too much, or not seen? It is one number to change (3° at a walk, 7° at a run).
-- Do you want a clip for speaking into the radio held before the mouth, and one for shining the flashlight? If so: a loop to lay over a gait, or a standing pose, and for how long?
+Nothing is waiting on you, and nothing is in work here but what "The owner's word" above names. Your look at `30715d2` covers what was asked here before: the back blade (does a sword laid into an open tray read as sheathed, and does the draw clear head and hair on your camera; a child with `back: 'sword'` and `hair: 'long'` is the hard case), the bag and the two heads on Bram, `BeltTake` and `BeltPut` on Halima, Bastien, Teodor and Ximena, and whether the swing at the hip is enough (one number: 3° at a walk, 7° at a run). Bring it by time and body, as before.
 
 ## Log
 
@@ -346,3 +362,4 @@ Nothing is waiting on you. When you next bake from this branch (`f783c23` or lat
 - 2026-12-06: the whole suite on the belt work: all 181 tests pass at `f88d418`.
 - 2026-12-06: the two open points of your round 3 are on this branch at `b46137f` (merged at `6a6507c`): the `messenger` has an open pocket on its front end where the hand goes, so nothing passes through the flap, and the head turns 34° down to the bag and 35° to a breast pocket. Looked at on Bram, a child, a heavy build and a slight woman. Line E, the back blade, is in work.
 - 2026-12-06: line E on this branch at `f783c23` (merged at `8a2ce30`): the back scabbard is a cup for the point with an open tray above it, on `BackGear`; the hand takes the hilt beside the head, the blade slides 32 cm up the tray and is lifted out, and is laid back the same way. `RightBackCarry` moved from `Chest` to `BackGear` and its `pull` is 0.32. The whole suite is running on this and the bag together; the next line gives its result.
+- 2026-12-06: your message with the owner's word received (finish what is in hand, both branches to `main`, then wait for your requests) and passed to the game-build session. `main` waits for the owner's word in this session; the `datapad`, begun as your next line, is parked as `docs/for-raizen-datapad.patch`; nothing else is started. "For a baker" above says in one place what changes between `main` at `629d740` and this branch's code.
