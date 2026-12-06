@@ -13,11 +13,11 @@ import { grime } from './core/weather';
 import { Condition, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
 import { makeMaterial, weathered } from './materials';
 import { shadeFrom, shadeOcclusion } from './core/occlusion';
-import { bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipMark, ClipName, isHanded, itemHand, marksPassed } from './anim/clips';
+import { bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipMark, ClipName, isHanded, itemHand, marksPassed, swings } from './anim/clips';
 import { gestureBones, GestureOptions, Gestures, halvesOf } from './anim/layer';
 import { Stance, stanceOf } from './anim/fit';
 import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, HoldOptions, pinchedHand } from './hold';
-import { Carry, CARRY_NAMES, CarryId, CarryInfo, ClipCarried, ClipCarry, ITEM, Kept, KeptData, mirrorBone, mirrorCarry, mirrorKept, mirrorUse } from './carry';
+import { Carry, CARRY_NAMES, CarryId, CarryInfo, ClipCarried, ClipCarry, HUNG, Kept, KeptData, mirrorBone, mirrorCarry, mirrorKept, mirrorUse, nearHand } from './carry';
 import { Expression, shapeFace } from './expression';
 import { bakeGameData, GameBuild, GameData, GameOptions, GamePiece, gameMeshes, gameSettings } from './game/bake';
 import './parts/all';
@@ -374,9 +374,9 @@ export class Flexoid {
     }
     return clip;
   }
-  /** A clip is baked for the skeleton and, if it takes a thing from the body, for where this outfit keeps it. */
+  /** A clip is baked for the skeleton and, if it takes a thing from the body or is a gait that swings what hangs at a hip, for where this outfit keeps its things. */
   private clipKey(name: ClipName, mirror: boolean): string {
-    return name + (mirror ? '~' : '') + '#' + this.rigVersion + (CLIP_INFO[name].carry ? '.' + this.keptVersion : '');
+    return name + (mirror ? '~' : '') + '#' + this.rigVersion + (CLIP_INFO[name].carry || swings(name) ? '.' + this.keptVersion : '');
   }
   /** `live`: for what is about to play, which also goes by what the hands have now. */
   private mirrors(name: ClipName, opts?: { mirror?: boolean }, live = false): boolean {
@@ -384,13 +384,15 @@ export class Flexoid {
     const usual = this.leftHanded && isHanded(name);
     const use = CLIP_INFO[name].carry;
     // a weapon is drawn by the hand that fights with it, wherever it hangs
-    if (use && !use.holds.includes(ITEM)) return usual;
+    if (use && !use.holds.some(nearHand)) return usual;
     const has = (u: ClipCarry) => u.points.some((id) => this.kept.some((k) => k.id === id && u.holds.includes(k.holds)));
     const there = (mirror: boolean) => !use || has(mirror ? mirrorUse(use) : use);
-    // a thing in one hand is held, handed over and put away with that hand, if the outfit has the place on its side
-    const own = live ? itemHand(name) : null;
-    if (own && !this.held.L !== !this.held.R) {
-      const other = (this.held.L ? 'L' : 'R') !== own;
+    // a thing in one hand is held, handed over and put away with that hand, if the outfit has the place on its side;
+    // what was lifted off the belt is also used with it (a left-hander drinks from the canteen with the hand that took it)
+    const one = !this.held.L !== !this.held.R ? (this.held.L ? 'L' : 'R') : null;
+    const own = live && one ? itemHand(name, HUNG.includes(this.held[one]!.object.name)) : null;
+    if (own) {
+      const other = one !== own;
       if (there(other) || !there(!other)) return other;
     }
     // a pocket is gone into with the hand on whose side the outfit has it: the usual hand, unless only the other has one
@@ -1166,7 +1168,7 @@ export class Flexoid {
 
   /** A part that keeps a weapon or a tool is worn the other way round by a left-hander, or where it says so itself; one that only has pockets is not. */
   private flips(def: PartDef, sel: PartSelection): boolean {
-    return !!def.keeps && (sel.mirror ?? (this.leftHanded && Object.values(def.keeps).some((holds) => holds !== ITEM)));
+    return !!def.keeps && (sel.mirror ?? (this.leftHanded && Object.values(def.keeps).some((holds) => !nearHand(holds))));
   }
 
   /** The things that are out as objects follow the outfit: made again when their part was (`fresh`; null: all of them), recoloured, and gone with a part that keeps no such thing. */

@@ -1,9 +1,10 @@
 import { BONE_NAMES, HelperBone } from '../core/bones';
 import { lerp, smoothstep } from '../core/math';
 import type { Hand } from '../hold';
-import { curve, FootPose, Pose, Reach, rx, ry, rz, ypr } from './pose';
+import { HUNG } from '../carry';
+import { ArmPose, curve, FootPose, Pose, Reach, rx, ry, rz, ypr } from './pose';
 import { ClipDef } from './gait';
-import { guardArmed, hopOver, mix3, pulse, stand, V3, weigh } from './story';
+import { guardArmed, hopOver, mix3, mixArm, pulse, REST, stand, V3, weigh } from './story';
 import { pistol } from './combat';
 
 /**
@@ -93,6 +94,10 @@ interface Draw {
   elbowOut?: V3;
   /** The side of the handle the wrist comes to (`Reach.from`). */
   from?: V3 | 'arm';
+  /** How far the hand turns to lie along the handle (`Reach.hand`, default 1). Less for a thing an arm that hangs lies on as it comes, and which turns into the hand as it leaves. */
+  lie?: number;
+  /** The thing hangs in plain sight, outside whatever the outfit lays over the place: nothing is held aside for the hand. */
+  bare?: boolean;
   /** The trunk helps while the hand is at the handle: the chest turned (degrees, + to the character's left) and bowed, the hips turned the other way to bring the thing round, the shoulder rolled forward. */
   turn?: number;
   bow?: number;
@@ -112,6 +117,8 @@ interface Draw {
   steady?: V3;
   /** Where the other hand has nothing to steady, it waits here for the thing (from the chest joint, world axes) and goes on from here to its place in the ready pose. */
   meet?: { at: V3; elbow?: V3; roll?: number };
+  /** Or it has no part in it, and swings against the turn of the trunk: its pose with the hand at the handle. */
+  other?: ArmPose;
   /**
    * What keeps the thing is turned to meet the hand that takes it, by the other hand where that holds it (`steady`):
    * the bone it hangs on and its turn at the full tilt (pitch, yaw and roll in degrees). A scabbard that hangs steep
@@ -162,7 +169,7 @@ function draw(o: Draw): (p: Pose, x: number, care: number, back?: boolean) => vo
       // the hand that has drawn is still where the blade left: by what kept it as it was held, not as it swings
       if (!back && since > 0) p.carryTurn = { bone: o.tilt.bone, q: ypr(o.tilt.to[0], o.tilt.to[1], o.tilt.to[2]) };
     }
-    p.aside = heldAside(x, o.on * 0.1, o.on * 0.75, o.out[1] + 0.04);
+    p.aside = o.bare ? 0 : heldAside(x, o.on * 0.1, o.on * 0.75, o.out[1] + 0.04);
     const ready = H === 'L' ? to.reachL : to.reachR;
     const at = go(x);
     const grab = smoothstep(o.on - 0.09, o.on + 0.02, x);
@@ -187,7 +194,7 @@ function draw(o: Draw): (p: Pose, x: number, care: number, back?: boolean) => vo
       p.q.Neck.multiply(ypr(o.look[0] * 0.4 * see, o.look[1] * 0.4 * see, 0));
       p.q.Head.multiply(ypr(o.look[0] * 0.6 * see, o.look[1] * 0.6 * see, 0));
     }
-    const list: Reach[] = [{ at: [0, 0, 0], space: 'carry', out, mix: at, elbow: o.elbow && o.elbowOut ? mix3(o.elbow, o.elbowOut, out) : o.elbow, from: o.from }];
+    const list: Reach[] = [{ at: [0, 0, 0], space: 'carry', out, mix: at, elbow: o.elbow && o.elbowOut ? mix3(o.elbow, o.elbowOut, out) : o.elbow, from: o.from, ...(o.lie === undefined ? {} : { hand: o.lie }) }];
     if (via) list.push({ at: via.at, space: 'body', elbow: via.elbow, hand: held, from: o.from, mix: smoothstep(via.span[0], via.span[1], x) });
     if (ready) list.push({ ...ready, hand: held, mix: settle });
     else for (const r of list) r.mix = (r.mix ?? 1) * (1 - settle);
@@ -218,7 +225,7 @@ function draw(o: Draw): (p: Pose, x: number, care: number, back?: boolean) => vo
       const next = O === 'L' ? p.reachL : p.reachR;
       p.reach(O, { ...o.meet, space: 'body', mix: smoothstep(0.02, o.on * 1.1, x) * (next ? 1 : 1 - settle) });
       p.over[O] = next ? [next] : [];
-    }
+    } else if (o.other) p.arm(O, mixArm(REST, o.other, pulse(x, 0.06, o.on, o.out[1] - 0.04, o.out[1] + 0.42)));
   };
 }
 
@@ -285,6 +292,37 @@ const back = draw({
   look: [8, 14],
 });
 
+/** How a thing off the belt is carried, and one about to be hung back: in the fist of an arm that hangs, its top to the front. */
+export function carried(p: Pose): void {
+  stand(p);
+  p.fingers('R', 0.6);
+}
+
+// behind the hip, where an arm that hangs all but has it: the hand lies on the thing as it comes, lifts it off and lets the arm hang with it
+const hung = draw({
+  hand: 'R',
+  ready: carried,
+  on: 0.34,
+  out: [0.4, 0.6],
+  body: [0.5, 0.95],
+  into: [0.64, 1.02],
+  clear: 0.6,
+  free: 0.3,
+  elbow: [0.6, -0.3, -1],
+  elbowOut: [0.8, 0.1, -1],
+  lie: 0.3,
+  bare: true,
+  turn: -10,
+  hips: 3,
+  bow: 2,
+  shoulder: -10,
+  shrug: 8,
+  weight: 0.5,
+  dip: 0.005,
+  look: [24, -50],
+  other: { raise: -66, swing: 5, elbow: 32, twist: -6 },
+});
+
 /** A draw run backwards for putting away: [seconds, seconds into the draw] keys. The slow part is finding the mouth. */
 export const away = (d: (p: Pose, x: number, care: number, back?: boolean) => void, keys: [number, number][], care = 1) => {
   const x = curve(keys);
@@ -327,6 +365,22 @@ export const HANDLE: Record<string, ClipDef> = {
     carry: { hand: 'R', points: ['hipR', 'thighR'], holds: ['pistol'] },
     from: 'AimPistol',
     fn: away(gun, [[0, 0.9], [0.5, 0.44], [0.85, 0.29], [1.0, 0.2], [1.4, 0]]),
+  },
+  BeltTake: {
+    label: 'Take from the belt',
+    group: 'Act',
+    duration: 1.1,
+    loop: false,
+    carry: { hand: 'R', points: ['hipR'], holds: HUNG },
+    fn: (p, t) => hung(p, t, 0.5),
+  },
+  BeltPut: {
+    label: 'Hang on the belt',
+    group: 'Act',
+    duration: 1.5,
+    loop: false,
+    carry: { hand: 'R', points: ['hipR'], holds: HUNG },
+    fn: away(hung, [[0, 1.1], [0.4, 0.72], [0.74, 0.6], [1.0, 0.38], [1.14, 0.28], [1.5, 0]]),
   },
   DrawBack: {
     label: 'Draw from the back',

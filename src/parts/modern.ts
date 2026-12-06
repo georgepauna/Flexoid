@@ -2298,6 +2298,15 @@ const local = (a: Pt, lift = 0) => {
   const m = frame(a, Y, lift);
   return { m, P: (x: number, y: number, z: number) => new Vector3(x, y, z).applyMatrix4(m), dir: (x: number, y: number, z: number) => new Vector3(x, y, z).transformDirection(m) };
 };
+/**
+ * Which way a thing that hangs at the hip faces as a carry point has it (`z`): forward along the hip. The hand of
+ * that side then lies on its outer face with the thumb to the front, as an arm that hangs brings it, and the thing
+ * tips forward into the hand as it comes away.
+ */
+const ahead = (L: ReturnType<typeof local>): Vector3 => {
+  const x = L.dir(1, 0, 0);
+  return x.z > 0 ? x : x.negate();
+};
 
 registerPart({
   id: 'holster',
@@ -2341,6 +2350,7 @@ registerPart({
   id: 'radio',
   slot: 'hip',
   label: 'Handheld radio',
+  keeps: { hipL: 'radio' },
   channels: {
     main: { label: 'Body', color: '#2a2c30', kind: 'plastic' },
     trim: { label: 'Grille & keys', color: '#14151a', kind: 'plastic' },
@@ -2351,27 +2361,31 @@ registerPart({
   build(c) {
     const h = hipLine(c);
     const th = 322 * DEG;
-    const sk = hung(c, h.at(th).p);
-    hanger(c, 'clip', h, th, 0.022, sk);
+    // the clip stays on the belt; the radio is on the bone what hangs at this hip swings on
+    hanger(c, 'clip', h, th, 0.022, hung(c, h.at(th).p));
+    const sk = c.rigid('LeftHipGear');
     const a = h.at(th, 0.003, -0.012);
     const L = local(a);
     const D = 0.03;
-    slab(c.m('main'), { p: L.P(0, 0, D * 0.5), n: a.n }, Y, 0.054, 0.108, D * 0.58, sk, { square: 0.86, rows: 6 });
-    const face = D * 0.5 + D * 0.58 * 0.86;
-    // speaker grille, a row of keys, the lamp
-    for (const y of [0.03, 0.021, 0.012, 0.003]) box(c.m('trim'), frame({ p: L.P(0, y, face), n: a.n }, Y), [0.032, 0.0036, 0.003], sk);
-    for (const x of [-0.012, 0, 0.012]) box(c.m('trim'), frame({ p: L.P(x, -0.022, face), n: a.n }, Y), [0.008, 0.008, 0.003], sk);
-    ball(c.m('light'), xf(L.P(0.016, 0.044, face - 0.001).toArray(), [0, 0, 0], 0.0034), sk, { rows: 3, cols: 6 });
-    // push-to-talk on the side
-    box(c.m('trim'), frame({ p: L.P(-0.0265, 0.012, D * 0.5), n: a.n }, Y), [0.005, 0.03, 0.012], sk);
-    // a stubby antenna and the channel knob; a torn one has snapped off short
-    const a0 = L.P(-0.014, 0.052, D * 0.5);
-    const len = c.torn ? 0.02 : 0.082;
-    const upv = L.dir(-0.06, 1, 0.1);
-    sweep(c.m('antenna'), [a0, a0.clone().addScaledVector(upv, len * 0.5), a0.clone().addScaledVector(upv, len)], (f) => 0.0056 - 0.0018 * f, sk, { cols: 6, caps: true });
-    lathe(c.m('antenna'), [[1, 0], [1, 0.8], [0.8, 1], [0, 1]], stand(L.P(0.014, 0.052, D * 0.5), Y, [0.0075, 0.013, 0.0075]), sk, { cols: 8 });
-    // taped up where the case has split
-    if (c.ragged) slab(c.m('clip'), { p: L.P(0, -0.036, D * 0.5), n: a.n }, Y, 0.057, 0.016, D * 0.6, sk, { square: 0.88 });
+    // slid up off its clip by the hand of this side, the palm on its face
+    c.keep('hipL', { bone: 'LeftHipGear', at: L.P(0, -0.006, D * 0.5), y: L.dir(0, 1, 0), z: ahead(L), pull: [0, 0.05, 0] }, () => {
+      slab(c.m('main'), { p: L.P(0, 0, D * 0.5), n: a.n }, Y, 0.054, 0.108, D * 0.58, sk, { square: 0.86, rows: 6 });
+      const face = D * 0.5 + D * 0.58 * 0.86;
+      // speaker grille, a row of keys, the lamp
+      for (const y of [0.03, 0.021, 0.012, 0.003]) box(c.m('trim'), frame({ p: L.P(0, y, face), n: a.n }, Y), [0.032, 0.0036, 0.003], sk);
+      for (const x of [-0.012, 0, 0.012]) box(c.m('trim'), frame({ p: L.P(x, -0.022, face), n: a.n }, Y), [0.008, 0.008, 0.003], sk);
+      ball(c.m('light'), xf(L.P(0.016, 0.044, face - 0.001).toArray(), [0, 0, 0], 0.0034), sk, { rows: 3, cols: 6 });
+      // push-to-talk on the side
+      box(c.m('trim'), frame({ p: L.P(-0.0265, 0.012, D * 0.5), n: a.n }, Y), [0.005, 0.03, 0.012], sk);
+      // a stubby antenna and the channel knob; a torn one has snapped off short
+      const a0 = L.P(-0.014, 0.052, D * 0.5);
+      const len = c.torn ? 0.02 : 0.082;
+      const upv = L.dir(-0.06, 1, 0.1);
+      sweep(c.m('antenna'), [a0, a0.clone().addScaledVector(upv, len * 0.5), a0.clone().addScaledVector(upv, len)], (f) => 0.0056 - 0.0018 * f, sk, { cols: 6, caps: true });
+      lathe(c.m('antenna'), [[1, 0], [1, 0.8], [0.8, 1], [0, 1]], stand(L.P(0.014, 0.052, D * 0.5), Y, [0.0075, 0.013, 0.0075]), sk, { cols: 8 });
+      // taped up where the case has split
+      if (c.ragged) slab(c.m('clip'), { p: L.P(0, -0.036, D * 0.5), n: a.n }, Y, 0.057, 0.016, D * 0.6, sk, { square: 0.88 });
+    });
   },
 });
 
@@ -2379,6 +2393,7 @@ registerPart({
   id: 'canteen',
   slot: 'hip',
   label: 'Canteen',
+  keeps: { hipR: 'canteen' },
   channels: {
     main: { label: 'Cover', color: '#6d7350' },
     flask: { label: 'Flask', color: '#9da09b', kind: 'metal' },
@@ -2388,38 +2403,45 @@ registerPart({
   build(c) {
     const h = hipLine(c);
     const th = 214 * DEG;
-    const sk = hung(c, h.at(th).p);
-    hanger(c, 'strap', h, th, 0.03, sk);
+    // its loop and the webbing behind it stay on the belt; the canteen is on the bone what hangs at this hip swings on
+    const held = hung(c, h.at(th).p);
+    hanger(c, 'strap', h, th, 0.03, held);
+    const sk = c.rigid('RightHipGear');
     const a = h.at(th, 0.004, -0.085);
     const L = local(a);
     const Dp = 0.027;
-    const body = L.m.clone().multiply(xf([0, 0, Dp], [0, 0, 0], [0.05, 0.062, Dp]));
-    const shape = (q: Vector3) => {
-      // flat-bottomed, with shoulders; a torn one has taken a dent
-      if (q.y < 0) q.y = -Math.pow(-q.y, 1.5) * 0.92;
-      q.x *= 1 + 0.12 * Math.max(0, -q.y);
-      if (c.torn) q.z -= 0.45 * Math.max(0, q.z) * Math.exp(-((q.x - 0.3) ** 2 + (q.y + 0.2) ** 2) / 0.12);
-    };
-    // the cover leaves the shoulders of the flask bare
-    ball(c.m('flask'), body, sk, { rows: 10, cols: 14, warp: shape });
-    ball(c.m('main'), body.clone().multiply(xf([0, -0.05, 0], [0, 0, 0], [1.06, 1, 1.08])), sk, {
-      rows: 10,
-      cols: 14,
-      warp: (q) => {
-        shape(q);
-        // cut level below the shoulders (lower where the cover has worn away)
-        const cut = c.ragged ? 0.18 + 0.2 * Math.sin(q.x * 9) : 0.5;
-        if (q.y > cut) q.y = cut;
-      },
+    // lifted out of its strap by the hand of this side, the palm on its face
+    c.keep('hipR', { bone: 'RightHipGear', at: L.P(0, 0.004, Dp), y: L.dir(0, 1, 0), z: ahead(L), pull: [0, 0.06, 0] }, () => {
+      const body = L.m.clone().multiply(xf([0, 0, Dp], [0, 0, 0], [0.05, 0.062, Dp]));
+      const shape = (q: Vector3) => {
+        // flat-bottomed, with shoulders; a torn one has taken a dent
+        if (q.y < 0) q.y = -Math.pow(-q.y, 1.5) * 0.92;
+        q.x *= 1 + 0.12 * Math.max(0, -q.y);
+        if (c.torn) q.z -= 0.45 * Math.max(0, q.z) * Math.exp(-((q.x - 0.3) ** 2 + (q.y + 0.2) ** 2) / 0.12);
+      };
+      // the cover leaves the shoulders of the flask bare
+      ball(c.m('flask'), body, sk, { rows: 10, cols: 14, warp: shape });
+      ball(c.m('main'), body.clone().multiply(xf([0, -0.05, 0], [0, 0, 0], [1.06, 1, 1.08])), sk, {
+        rows: 10,
+        cols: 14,
+        warp: (q) => {
+          shape(q);
+          // cut level below the shoulders (lower where the cover has worn away)
+          const cut = c.ragged ? 0.18 + 0.2 * Math.sin(q.x * 9) : 0.5;
+          if (q.y > cut) q.y = cut;
+        },
+      });
+      // neck, cap and its keeper chain
+      lathe(c.m('flask'), [[1.5, 0], [1, 0.4], [1, 1], [0, 1]], stand(L.P(0, 0.056, Dp), Y, [0.011, 0.018, 0.011]), sk, { cols: 10 });
+      lathe(c.m('cap'), [[1.2, 0], [1.25, 0.2], [1.25, 0.8], [1.05, 1], [0, 1]], stand(L.P(0, 0.07, Dp), Y, [0.012, 0.014, 0.012]), sk, { cols: 10 });
+      sweep(c.m('flask'), [L.P(0.012, 0.078, Dp), L.P(0.03, 0.064, Dp + 0.004), L.P(0.026, 0.046, Dp + 0.016)], 0.0014, sk, { cols: 4 });
     });
-    // neck, cap and its keeper chain
-    lathe(c.m('flask'), [[1.5, 0], [1, 0.4], [1, 1], [0, 1]], stand(L.P(0, 0.056, Dp), Y, [0.011, 0.018, 0.011]), sk, { cols: 10 });
-    lathe(c.m('cap'), [[1.2, 0], [1.25, 0.2], [1.25, 0.8], [1.05, 1], [0, 1]], stand(L.P(0, 0.07, Dp), Y, [0.012, 0.014, 0.012]), sk, { cols: 10 });
-    sweep(c.m('flask'), [L.P(0.012, 0.078, Dp), L.P(0.03, 0.064, Dp + 0.004), L.P(0.026, 0.046, Dp + 0.016)], 0.0014, sk, { cols: 4 });
-    // webbing: up to the belt, and across the front on a snap
-    sweep(c.m('strap'), [h.at(th, 0.003, -0.01).p, L.P(0, 0.045, 0.004), L.P(0, 0.02, -0.004)], (): [number, number] => [0.002, 0.014], sk, { cols: 6, up: L.dir(1, 0, 0), caps: true });
-    sweep(c.m('strap'), [L.P(-0.05, 0.012, Dp * 0.6), L.P(-0.03, 0.014, Dp * 1.95), L.P(0.03, 0.014, Dp * 1.95), L.P(0.05, 0.012, Dp * 0.6)], (): [number, number] => [0.011, 0.002], sk, { cols: 6, up: Y, caps: true });
-    B.stud(c.m('flask'), L.P(0, 0.014, Dp * 2.06), a.n, 0.0048, sk);
+    // webbing: up to the belt, and across the front on a snap; with the canteen out it is snapped shut on itself
+    sweep(c.m('strap'), [h.at(th, 0.003, -0.01).p, L.P(0, 0.045, 0.004), L.P(0, 0.02, -0.004)], (): [number, number] => [0.002, 0.014], held, { cols: 6, up: L.dir(1, 0, 0), caps: true });
+    const round = c.home('hipR') ? Dp * 1.95 : 0.007;
+    const band = c.home('hipR') ? sk : held;
+    sweep(c.m('strap'), [L.P(-0.05, 0.012, Math.min(Dp * 0.6, round)), L.P(-0.03, 0.014, round), L.P(0.03, 0.014, round), L.P(0.05, 0.012, Math.min(Dp * 0.6, round))], (): [number, number] => [0.011, 0.002], band, { cols: 6, up: Y, caps: true });
+    B.stud(c.m('flask'), L.P(0, 0.014, round + Dp * 0.11), a.n, 0.0048, band);
   },
 });
 
@@ -2481,6 +2503,7 @@ registerPart({
   id: 'flashlight',
   slot: 'hip',
   label: 'Flashlight',
+  keeps: { hipL: 'flashlight' },
   channels: {
     main: { label: 'Barrel', color: '#23252b', kind: 'metal' },
     grip: { label: 'Grip & switch', color: '#3b3e46', kind: 'rubber' },
@@ -2491,27 +2514,34 @@ registerPart({
   build(c) {
     const h = hipLine(c);
     const th = 338 * DEG;
-    const sk = hung(c, h.at(th).p);
-    hanger(c, 'holder', h, th, 0.034, sk);
+    // the holder stays on the belt; the torch is on the bone what hangs at this hip swings on
+    const held = hung(c, h.at(th).p);
+    hanger(c, 'holder', h, th, 0.034, held);
+    const sk = c.rigid('LeftHipGear');
     const a = h.at(th, 0.003, -0.036);
     const L = local(a);
     const out = 0.024;
-    // a leather tab with a ring: the torch hangs through it by its head
-    slab(c.m('holder'), { p: L.P(0, 0.006, 0.003), n: a.n }, Y, 0.036, 0.05, 0.006, sk, { square: 0.85 });
+    // a leather tab with a spring ring, open to the outside: the torch hangs in it by its head and is pulled out sideways
+    slab(c.m('holder'), { p: L.P(0, 0.006, 0.003), n: a.n }, Y, 0.036, 0.05, 0.006, held, { square: 0.85 });
     const ring: Vector3[] = [];
-    for (let i = 0; i < 12; i++) ring.push(L.P(Math.cos((i / 12) * TAU) * 0.0185, -0.012, out + Math.sin((i / 12) * TAU) * 0.0185));
-    sweep(c.m('ring'), ring, 0.0026, sk, { closed: true, cols: 5 });
+    for (let i = 0; i <= 10; i++) ring.push(L.P(Math.cos((0.36 + (i / 10) * 0.78) * TAU) * 0.0185, -0.012, out + Math.sin((0.36 + (i / 10) * 0.78) * TAU) * 0.0185));
+    sweep(c.m('ring'), ring, 0.0026, held, { cols: 5, caps: true });
     const axis = L.dir(0.05, 1, 0);
     const top = L.P(0, 0.04, out);
-    const m = (len: number, r: number, y: number) => stand(top.clone().addScaledVector(axis, y), axis, [r, len, r]);
-    lathe(c.m('main'), [[0, 0], [0.92, 0], [1, 0.08], [1, 1]], m(0.2, 0.0135, -0.24), sk, { cols: 10 });
-    lathe(c.m('grip'), [[1.08, 0], [1.1, 0.1], [1.1, 0.9], [1.08, 1]], m(0.085, 0.0135, -0.19), sk, { cols: 10 });
-    lathe(c.m('main'), [[0.62, 0], [0.7, 0.2], [1, 0.6], [1, 0.95], [0.9, 1], [0.84, 1]], m(0.05, 0.0225, -0.05), sk, { cols: 12 });
-    // a torn one has a dead lamp behind broken glass
-    ball(c.m(c.torn ? 'grip' : 'lens'), m(0.004, 0.0195, -0.004), sk, { rows: 3, cols: 12 });
-    ball(c.m('grip'), stand(top.clone().addScaledVector(axis, -0.075).addScaledVector(L.dir(0, 0, 1), 0.0135), L.dir(0, 0, 1), [0.005, 0.003, 0.007]), sk, { rows: 3, cols: 6 });
-    // taped where the barrel has split
-    if (c.ragged) lathe(c.m('ring'), [[1.12, 0], [1.14, 0.5], [1.12, 1]], m(0.022, 0.0135, -0.225), sk, { cols: 10 });
+    // taken by its grip, under the ring, the palm on it from outside; out of the ring away from the hip, and a little up
+    const z = ahead(L);
+    const off = new Vector3().crossVectors(axis, z).dot(a.n) > 0 ? 1 : -1;
+    c.keep('hipL', { bone: 'LeftHipGear', at: top.clone().addScaledVector(axis, -0.148), y: axis, z, pull: [0.045 * off, 0.012, 0] }, () => {
+      const m = (len: number, r: number, y: number) => stand(top.clone().addScaledVector(axis, y), axis, [r, len, r]);
+      lathe(c.m('main'), [[0, 0], [0.92, 0], [1, 0.08], [1, 1]], m(0.2, 0.0135, -0.24), sk, { cols: 10 });
+      lathe(c.m('grip'), [[1.08, 0], [1.1, 0.1], [1.1, 0.9], [1.08, 1]], m(0.085, 0.0135, -0.19), sk, { cols: 10 });
+      lathe(c.m('main'), [[0.62, 0], [0.7, 0.2], [1, 0.6], [1, 0.95], [0.9, 1], [0.84, 1]], m(0.05, 0.0225, -0.05), sk, { cols: 12 });
+      // a torn one has a dead lamp behind broken glass
+      ball(c.m(c.torn ? 'grip' : 'lens'), m(0.004, 0.0195, -0.004), sk, { rows: 3, cols: 12 });
+      ball(c.m('grip'), stand(top.clone().addScaledVector(axis, -0.075).addScaledVector(L.dir(0, 0, 1), 0.0135), L.dir(0, 0, 1), [0.005, 0.003, 0.007]), sk, { rows: 3, cols: 6 });
+      // taped where the barrel has split
+      if (c.ragged) lathe(c.m('ring'), [[1.12, 0], [1.14, 0.5], [1.12, 1]], m(0.022, 0.0135, -0.225), sk, { cols: 10 });
+    });
   },
 });
 
