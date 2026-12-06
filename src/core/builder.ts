@@ -17,6 +17,14 @@ export class Sink {
   grids: number[] = [];
   /** Vertex ranges (start, end) of cloth that hangs free of the body and so hides nothing for good: skirts, cloaks. */
   loose: number[] = [];
+  /**
+   * For a build that thins its grids (the game build): lines that hold a feature together and never go, as
+   * (grid, axis, line) triples with the grid's place in `grids`, axis 0 for a row and 1 for a column; and
+   * `pockets`, (grid, axis, first, last) for two lines between which one at least stays, or the hollow
+   * between them closes (the one an eyeball sits in).
+   */
+  frame: number[] = [];
+  pockets: number[] = [];
 
   get count(): number {
     return this.pos.length / 3;
