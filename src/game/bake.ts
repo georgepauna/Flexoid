@@ -398,9 +398,11 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     // What lies on what, for layers that are thinned to a budget: each vertex's place on the grid under it and the one over it.
     // Only where one of the two is a hat's. Order held costs triangles, and held everywhere it takes a tenth of level 3
     // from what is not held: a cloak halves and its lining comes through. A body's layers are lifted clear afterwards
-    // (`settle`), which did not keep a band on its shell or a cap's cuff over hair.
+    // (`settle`), which did not keep a band on its shell or a cap's cuff over hair. And `sheet`: where the two are the
+    // faces of one hanging sheet, which is all that is found under cloth that hangs. A cloak and its lining are a finger
+    // apart and nothing lifts them clear: one that loses a fold the other keeps cuts straight through it.
     const hat = used.map((p) => /^hat_/.test(p.key));
-    const lie = (touch: Touch, i: number): Lie => {
+    const lie = (touch: Touch, i: number, sheet = false): Lie => {
       const n = touch.tri.length;
       const out = { per: TOUCH, mesh: new Int32Array(n).fill(-1), grid: new Int32Array(n), row: new Float32Array(n), col: new Float32Array(n), gap: new Float32Array(n) };
       for (let v = 0, o = 0; v < n; v++) {
@@ -410,7 +412,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
         if (t < 0) continue;
         const j = field.tri[t], a = field.tri[t + 1], b = field.tri[t + 2], c = field.tri[t + 3];
         const id = cover[j].piece[a], k = gridOf[id * 2 + 1];
-        if (k < 0 || cover[j].piece[b] !== id || cover[j].piece[c] !== id || !(hat[i] || hat[j])) continue;
+        if (k < 0 || cover[j].piece[b] !== id || cover[j].piece[c] !== id || !(hat[i] || hat[j] || (sheet && cover[i].loose?.[(v / TOUCH) | 0]))) continue;
         const g = used[j].sink.grids, base = g[k * 3], C = g[k * 3 + 2], u = touch.at[v * 3], w = touch.at[v * 3 + 1];
         const ra = ((a - base) / C) | 0, rb = ((b - base) / C) | 0, rc = ((c - base) / C) | 0, ca = (a - base) % C, cb = (b - base) % C, cc = (c - base) % C;
         out.mesh[o] = j;
@@ -421,7 +423,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
       }
       return out;
     };
-    const mesh = used.map((p, i) => ({ pos: arr(p, 'position'), si: arr(p, 'skinIndex'), sw: arr(p, 'skinWeight'), idx: cover[i].idx, grids: p.sink.grids, hidden: covered.hidden[i], care: p.key === 'body_head' ? 2.5 : p.key === 'body_eye' ? 4 : target && FACE_WEAR.test(p.key) ? 3 : 1, cares: cares[i], sides: cares[i].map((c) => (c > 1 ? 6 : 3)), col: painted(p), moves: moves(p).map((m) => m.array as ArrayLike<number>), paint: picture(p), frame: p.sink.frame, pockets: p.sink.pockets, whole: p.key === 'body_skin', id: i, nor: cover[i].nor, under: target ? lie(covered.under[i], i) : null, over: target ? lie(covered.above[i], i) : null }));
+    const mesh = used.map((p, i) => ({ pos: arr(p, 'position'), si: arr(p, 'skinIndex'), sw: arr(p, 'skinWeight'), idx: cover[i].idx, grids: p.sink.grids, hidden: covered.hidden[i], care: p.key === 'body_head' ? 2.5 : p.key === 'body_eye' ? 4 : target && FACE_WEAR.test(p.key) ? 3 : 1, cares: cares[i], sides: cares[i].map((c) => (c > 1 ? 6 : 3)), col: painted(p), moves: moves(p).map((m) => m.array as ArrayLike<number>), paint: picture(p), frame: p.sink.frame, pockets: p.sink.pockets, whole: p.key === 'body_skin', id: i, nor: cover[i].nor, under: target ? lie(covered.under[i], i, true) : null, over: target ? lie(covered.above[i], i) : null }));
     // a thing at home is thinned by itself, to the budget of a thing, and the figure to what that leaves
     const sets = new Map<string, number[]>([['', []]]);
     used.forEach((p, i) => {
@@ -537,6 +539,28 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
         }
       }
     });
+
+    // The two faces of a sheet that hangs meet along its edge, where the cloth turns in to the lining. Thinned, the turn
+    // is all there is to some of the cloth's triangles, which then lie corner for corner on the lining's, and the one
+    // drawn last is the one seen: where the two meet, each goes a millimetre its own way.
+    if (coarse) {
+      const met = new Map<string, number[]>();
+      cover.forEach((c, i) => {
+        for (let v = 0; c.loose && v < c.loose.length; v++) {
+          if (!c.loose[v] || !marks[i].kept[v]) continue;
+          const key = `${Math.round(c.pos[v * 3] * 1e5)} ${Math.round(c.pos[v * 3 + 1] * 1e5)} ${Math.round(c.pos[v * 3 + 2] * 1e5)}`;
+          const at = met.get(key);
+          if (at) at.push(i, v);
+          else met.set(key, [i, v]);
+        }
+      });
+      for (const at of met.values())
+        for (let a = 0; a < at.length; a += 2)
+          for (let b = 0; b < at.length; b += 2) {
+            const n = look[at[a]].nor, m = look[at[b]].nor, v = at[a + 1] * 3, u = at[b + 1] * 3;
+            if (at[a] !== at[b] && n[v] * m[u] + n[v + 1] * m[u + 1] + n[v + 2] * m[u + 2] < 0) lift[at[a]][at[a + 1]] = Math.max(lift[at[a]][at[a + 1]], 0.001 * K);
+          }
+    }
 
     return { idx: thinned.idx, lift, look, hidden: hiddenCount, worst: thinned.worst };
   };

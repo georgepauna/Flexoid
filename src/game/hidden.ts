@@ -181,6 +181,8 @@ export interface CoverResult {
    * run through each other as they are made. Not a surface drawn in the same place (two garments that each
    * bring the same briefs). And nothing has cloth that hangs free over it, nor has that anything under it: a
    * skirt over a skirt keeps its order by both thinning alike, and a price on one of them only sets them apart.
+   * But for the other face of its own sheet (a cloak's lining, which is not made alike: half the rows): each of
+   * the two is under the other.
    */
   under: Touch[];
   above: Touch[];
@@ -314,8 +316,9 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
       const hangs = !!m.loose && !!m.loose[v];
       field.cast(x, y, z, -n[v * 3], -n[v * 3 + 1], -n[v * 3 + 2], reach, me, (piece, t, behind, tri, u, w) => {
         if (skip.has(piece)) return;
-        // the other face of a wall (a lining inside a shell) is under this one as well: thinned, neither may come through the other
-        if (!hangs && t >= same) note(piece, t, tri, u, w);
+        // the other face of a wall (a lining inside a shell) is under this one as well: thinned, neither may come through the other.
+        // Under cloth that hangs free that is all there is: the other face of its own sheet, half of `reach` off or less
+        if (t >= same && (!hangs || (behind && t < reach / 2 && !!field.free[tri / 4]))) note(piece, t, tri, u, w);
         if (!behind && !above.includes(piece)) above.push(piece);
       });
       touch(below, v);

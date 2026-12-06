@@ -4026,6 +4026,42 @@ describe('game build', () => {
     for (const f of kept) f.dispose();
   });
 
+  it('keeps a cloak and its lining each on its own side when both are thinned', () => {
+    // The two faces are thinned each for itself and are 7 mm apart: where the lining lost a fold the cloth kept, a third
+    // of the Knight's cloak was lining from behind. And the cloth turns in to the lining at its edge: with the hem's
+    // last row gone, a triangle of each lay on the other at a corner.
+    for (const [name, lod] of [['Knight', 3], ['Knight', 2], ['Wizard', 3], ['Royal', 3]] as const) {
+      const f = new Flexoid(PRESETS[name], { game: { lod } });
+      const g = f.getMeshes('game' as any)[0].geometry, ix = g.index!, p = g.getAttribute('position'), n = g.getAttribute('normal'), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight');
+      const hangs = (v: number) => [0, 1, 2, 3].reduce((w, k) => w + (/^Cape/.test(BONE_NAMES[si.getComponent(v, k)]) ? sw.getComponent(v, k) : 0), 0) > 0.4;
+      // the cloth faces back and the lining forward; what has a corner that faces neither is the turn of an edge, where the two meet
+      const faces: number[][][] = [[], []];
+      for (let t = 0; t < ix.count; t += 3) {
+        const v = [ix.getX(t), ix.getX(t + 1), ix.getX(t + 2)], z = v.map((q) => n.getZ(q));
+        if (v.every(hangs) && (z.every((x) => x < -0.5) || z.every((x) => x > 0.5))) faces[z[0] < 0 ? 0 : 1].push(v);
+      }
+      expect(Math.min(faces[0].length, faces[1].length), `${name}, level ${lod}: a cloak of two faces`).toBeGreaterThan(5);
+      // every corner of the one, looked at from behind: clear of the other where it is over or under one of its triangles
+      let nearest = Infinity, looked = 0;
+      for (const side of [0, 1])
+        for (const v of new Set(faces[side].flat())) {
+          const x = p.getX(v), y = p.getY(v);
+          for (const [a, b, c] of faces[1 - side]) {
+            const ax = p.getX(a), ay = p.getY(a), bx = p.getX(b) - ax, by = p.getY(b) - ay, cx = p.getX(c) - ax, cy = p.getY(c) - ay, det = bx * cy - by * cx;
+            if (Math.abs(det) < 1e-9) continue;
+            const u = ((x - ax) * cy - (y - ay) * cx) / det, w = (bx * (y - ay) - by * (x - ax)) / det;
+            if (u < -1e-4 || w < -1e-4 || u + w > 1.0001) continue;
+            const off = p.getZ(a) + u * (p.getZ(b) - p.getZ(a)) + w * (p.getZ(c) - p.getZ(a)) - p.getZ(v);
+            nearest = Math.min(nearest, side ? -off : off);
+            looked++;
+          }
+        }
+      expect(looked, `${name}, level ${lod}`).toBeGreaterThan(8);
+      expect(nearest, `${name}, level ${lod}: the lining is in front of the cloth everywhere`).toBeGreaterThan(0.0005);
+      f.dispose();
+    }
+  });
+
   it('builds the same character every time, on every body, at every wear level', () => {
     const a = new Flexoid(PRESETS.Salvager, { game: true });
     const b = new Flexoid(PRESETS.Salvager, { game: true });
@@ -4358,6 +4394,12 @@ describe('game build', () => {
     // cloth that hangs free keeps its place over what is under it by thinning as that does, not by a link
     const skirt = links([quad(1, 0), quad(2, 0.001, { loose: true })]);
     expect([skirt.above, skirt.under]).toEqual([[false, false], [false, false]]);
+    // but the two faces of one hanging sheet are under each other: a cloak 7 mm in front of its lining
+    const cloak = links([quad(1, 0.007, { loose: true }), quad(2, 0, { down: true, loose: true })]);
+    expect([cloak.above, cloak.under]).toEqual([[false, false], [true, true]]);
+    // not a cloak hanging in front of a skirt (two sheets, facing the same way), nor one against a wall that does not hang
+    expect(links([quad(1, 0.007, { loose: true }), quad(2, 0, { loose: true })]).under).toEqual([false, false]);
+    expect(links([quad(1, 0.007, { loose: true }), quad(2, 0, { down: true })]).under[0]).toBe(false);
     // a lining inside a shell faces the other way: it is under the shell all the same
     const lined = links([quad(1, -0.002, { down: true }), quad(2, 0)]);
     expect(lined.under[1], 'the shell has its lining under it').toBe(true);
