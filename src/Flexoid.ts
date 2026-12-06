@@ -917,7 +917,10 @@ export class Flexoid {
   /** A context for building the parts of the current outfit: what is worn, and what a hat or a hood does to the hair. */
   private context(): { c: Ctx; worn: [SlotId, PartDef, PartSelection][] } {
     const c = new Ctx(this.rig);
-    c.detail = this.game ? gameSettings(this.game, this.detail).detail : this.detail;
+    const set = this.game ? gameSettings(this.game, this.detail) : null;
+    c.detail = set ? set.detail : this.detail;
+    // a head that is thinned to a budget starts as the full build's: its face is painted along its own rows, and thinning takes the ones it can spare
+    c.headDetail = set && set.triangles > 0 ? Math.max(c.detail, this.detail) : null;
     const worn: [SlotId, PartDef, PartSelection][] = [];
     for (const slot of SLOTS) {
       const sel = this.parts[slot];
@@ -1061,7 +1064,7 @@ export class Flexoid {
     }
     for (const slot of this.built.keys()) if (!stays.has(slot)) this.built.delete(slot);
     // the body, less what the clothes cover
-    const bodySig = JSON.stringify([this.face, covers, c.detail]);
+    const bodySig = JSON.stringify([this.face, covers, c.detail, c.headDetail]);
     const keptBody = this.built.get('body');
     if (keptBody && keptBody.sig === bodySig && c.same(keptBody.reads)) {
       for (const key of keptBody.keys) {

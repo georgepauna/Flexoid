@@ -131,6 +131,8 @@ export class Ctx {
   t: Record<TubeName, Tube>;
   /** Mesh density multiplier. */
   detail = 1;
+  /** A build that is thinned afterwards (a game build with a budget) has its head as fine as the full build's, and thins it from there: the face is painted along the head's own rows. */
+  headDetail: number | null = null;
   /** The part being built, and how worn it is: 0 pristine, 1 worn, 2 ragged, 3 torn. */
   part: PartDef | null = null;
   condition = 0;

@@ -3331,6 +3331,40 @@ describe('a face that moves', () => {
       }
   });
 
+  it('keeps the eyes of a game build open at every level, with nothing across them, and shuts them', () => {
+    const people: FlexoidConfig[] = [{}, { features: 'heavy', frame: 'masculine' }, { features: 'fine', frame: 'feminine', build: 'slight' }, { features: 'hawk', face: { eyes: 'narrow' } }, { body: { eyeSize: 1.5 } }];
+    for (const [n, person] of people.entries()) {
+      const config = { ...person, parts: { hair: 'short', top: 'tee', bottom: 'jeans' } };
+      const full = new Flexoid(config, { faceResolution: 64 });
+      const u = mm(full), R = 16.6 * u, size = full.getBody().eyeSize;
+      const ball = full.getMeshes('body').find((m) => m.name === 'body_eye')!.geometry.getAttribute('position');
+      for (const lod of [1, 2, 3] as const) {
+        const f = new Flexoid(config, { game: { lod, face: true }, faceResolution: 64 });
+        const mesh = f.getMeshes('game' as any)[0];
+        const what = `person ${n}, level ${lod}`;
+        // the head is thinned from the full build's own: its face is painted along its rows
+        expect((f as any).headGrid.rows, `${what}: rows of the head`).toBe((full as any).headGrid.rows);
+        for (const side of [1, -1]) {
+          const C = new Vector3(0, 0, -Infinity);
+          for (let i = 0; i < ball.count; i++) if (ball.getX(i) * side > 0 && ball.getZ(i) > C.z) C.fromBufferAttribute(ball, i);
+          C.z -= R;
+          for (const [dx, dy] of [[0, 0], [5, 0.5], [-5, -0.5], [0, 2], [0, -1.5]]) {
+            const x = C.x + dx * size * u, y = C.y + dy * size * u;
+            const surface = C.z + Math.sqrt(R * R - (x - C.x) ** 2 - (y - C.y) ** 2);
+            // the eyeball shows where the full build's does: no lid or wall of its hollow lies across it, and it has not come forward
+            const open = frontZ(mesh, x, y);
+            expect((open - surface) / u, `${what}: nothing across the eye at ${dx}, ${dy}, mm`).toBeLessThan(0.3);
+            expect((open - surface) / u, `${what}: the eyeball is there at ${dx}, ${dy}, mm`).toBeGreaterThan(-3);
+            // shut, a lid of a few triangles sags towards the ball, which draws back 2.2 mm as it does: the lid is what shows
+            expect((frontZ(mesh, x, y, { blink: 1 }) - surface) / u + (2.2 * f.rig.K * 0.001) / u, `${what}: the lid covers it at ${dx}, ${dy}, mm`).toBeGreaterThan(0.5);
+          }
+        }
+        f.dispose();
+      }
+      full.dispose();
+    }
+  });
+
   it('takes along what is worn on the jaw, and leaves a helmet as it is', () => {
     const shaped = (f: Flexoid, slot: SlotId) => f.getMeshes(slot).filter((m) => m.geometry.morphAttributes.position).map((m) => m.name);
     const bare = new Flexoid({}, { faceResolution: 64 });

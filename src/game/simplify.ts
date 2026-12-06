@@ -32,6 +32,15 @@ export interface ThinMesh {
   col?: ArrayLike<number> | null;
   /** Shapes laid over the mesh (a mouth that opens), three per vertex each: a line that a shape bends at is as dear as one the surface bends at. */
   moves?: ArrayLike<number>[];
+  /**
+   * A picture painted on the mesh (a face), where its vertices are on it, and its pixels (RGBA, `size` square).
+   * Taking a line out slides what is painted between its neighbours over the surface: that costs as far as it
+   * slides, where the picture changes along the way (a lash line, a lip) and nothing where it is plain skin.
+   */
+  paint?: { uv: ArrayLike<number>; data: ArrayLike<number>; size: number } | null;
+  /** Lines that never go, as (grid, axis, line) with the grid's place in `grids`; and (grid, axis, first, last) for two lines that never come to lie next to each other. As `Sink` records them. */
+  frame?: number[];
+  pockets?: number[];
 }
 
 interface Grid {
@@ -50,6 +59,9 @@ interface Grid {
   closed: boolean;
   care: number;
   sides: number;
+  /** Rows and columns that stay whatever they cost, and pairs of them (first * 65536 + last) that keep a line between them. */
+  fixed: [Set<number>, Set<number>];
+  apart: [Set<number>, Set<number>];
 }
 interface Cand {
   err: number;
@@ -87,8 +99,10 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
     for (let k = 0; k < mesh.grids.length; k += 3) {
       const base = mesh.grids[k], R = mesh.grids[k + 1], C = mesh.grids[k + 2];
       for (let v = base; v < base + R * C; v++) owner[v] = grids.length;
-      grids.push({ m, base, R, C, rows: Array.from({ length: R }, (_, i) => i), cols: Array.from({ length: C }, (_, i) => i), flip: false, sum: new Int32Array(R * C), gone: new Int32Array(R * C), tris: 0, ver: 0, closed: false, care: (mesh.care ?? 1) * (mesh.cares?.[k / 3] ?? 1), sides: Math.max(3, mesh.sides?.[k / 3] ?? 3) });
+      grids.push({ m, base, R, C, rows: Array.from({ length: R }, (_, i) => i), cols: Array.from({ length: C }, (_, i) => i), flip: false, sum: new Int32Array(R * C), gone: new Int32Array(R * C), tris: 0, ver: 0, closed: false, care: (mesh.care ?? 1) * (mesh.cares?.[k / 3] ?? 1), sides: Math.max(3, mesh.sides?.[k / 3] ?? 3), fixed: [new Set(), new Set()], apart: [new Set(), new Set()] });
     }
+    for (let k = 0; k < (mesh.frame?.length ?? 0); k += 3) grids[first + mesh.frame![k]]?.fixed[mesh.frame![k + 1]].add(mesh.frame![k + 2]);
+    for (let k = 0; k < (mesh.pockets?.length ?? 0); k += 4) grids[first + mesh.pockets![k]]?.apart[mesh.pockets![k + 1]].add(mesh.pockets![k + 2] * 65536 + mesh.pockets![k + 3]);
     const decided = new Uint8Array(grids.length - first);
     const ix = mesh.idx;
     for (let t = 0; t < ix.length; t += 3) {
@@ -200,6 +214,24 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
         _acc[bone] = 0;
       }
     let e = Math.max(d, 0.5 * w * lever);
+    const paint = mesh.paint;
+    if (paint && uu > 1e-14) {
+      const uv = paint.uv, au = uv[a * 2], av = uv[a * 2 + 1], du = uv[b * 2] - au, dv = uv[b * 2 + 1] - av, qu = uv[q * 2], qv = uv[q * 2 + 1];
+      const dd = du * du + dv * dv;
+      const slide = dd > 1e-12 ? Math.hypot(qu - au - t * du, qv - av - t * dv) * Math.sqrt(uu / dd) : 0;
+      if (slide > e * 0.25) {
+        // how much the picture changes on the way from one neighbour over this point to the other
+        let lo = 255, hi = 0;
+        for (let k = 0; k <= 12; k++) {
+          const f = k / 6, x = f < 1 ? au + (qu - au) * f : qu + (au + du - qu) * (f - 1), y = f < 1 ? av + (qv - av) * f : qv + (av + dv - qv) * (f - 1);
+          const o = (Math.min(paint.size - 1, Math.max(0, (y * paint.size) | 0)) * paint.size + Math.min(paint.size - 1, Math.max(0, (x * paint.size) | 0))) * 4;
+          const l = 0.3 * paint.data[o] + 0.6 * paint.data[o + 1] + 0.1 * paint.data[o + 2];
+          if (l < lo) lo = l;
+          if (l > hi) hi = l;
+        }
+        e = Math.max(e, slide * Math.min(1, (hi - lo) / 64));
+      }
+    }
     for (const m of mesh.moves ?? []) e = Math.max(e, Math.hypot(m[q * 3] - (1 - t) * m[a * 3] - t * m[b * 3], m[q * 3 + 1] - (1 - t) * m[a * 3 + 1] - t * m[b * 3 + 1], m[q * 3 + 2] - (1 - t) * m[a * 3 + 2] - t * m[b * 3 + 2]));
     const col = shade ? mesh.col : null;
     if (col) for (let k = 0; k < 3; k++) e = Math.max(e, shade * Math.abs(col[q * 3 + k] - (1 - t) * col[a * 3 + k] - t * col[b * 3 + k]));
@@ -214,6 +246,7 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
     // a ring keeps three sides, a strip two lines
     if (line.length <= (axis && g.closed ? g.sides + 1 : 2)) return Infinity;
     const lo = line[k - 1], hi = line[k + 1];
+    if (g.fixed[axis].has(id) || g.apart[axis].has(lo * 65536 + hi)) return Infinity;
     let worst = 0;
     // a block that would join cloth to a hole or to a torn edge closes it: that costs the size of what is closed
     const p = mesh.pos;
