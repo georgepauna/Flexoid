@@ -231,13 +231,13 @@ Looked at frame by frame on a child with long hair, an adult, an elder in a `rob
 
 | | Before | Now |
 | --- | --- | --- |
-| The hand at the hilt (`take`), child | 0.26: in her hair | 0.33 |
-| The forearm at its nearest, child | 0.20: across the side of the head at 1.05 s | 0.32 |
+| The blade at its nearest to the head | 0.11 on a child, 0.09 on an adult, 0.07 on an elder: through the head, at 0.93 s of the draw and 0.65 s of the sheathe | 0.26, 0.26, 0.23 |
+| The hand at the hilt (`take`), child | 0.26: in her hair | 0.35 |
+| The forearm at its nearest, child | 0.20, at 1.05 s | 0.32 |
 | The forearm at its nearest, elder | 0.16 | 0.25 (in the guard, at the end) |
-| The blade at its nearest, any of five bodies | 0.12 on the adult at 1.03 s, in one of the tries | 0.23 |
-| How far the hilt goes along the scabbard's line before the blade turns off it | 0.35 to 0.48 of the 0.72 the blade is long | all of what it has to: 0.32 |
+| How far the hilt goes along the scabbard's line before the blade turns off it | 0.35 to 0.40 of the 0.72 it had to | 0.32 of 0.32 |
 
-**Why it could not simply go out along the scabbard.** The blade is 72 cm. With the scabbard tipped any way I tried (a sweep of pitch and roll, on a child and an adult), an arm follows 40 to 48 cm of that behind a shoulder and is then at its full length. The rest left through the leather. A scabbard that slid down off the blade would do it, but a bone here has one track, its turn, in every file and build.
+**Why it could not simply go out along the scabbard.** The blade is 72 cm. With the scabbard tipped any way I tried (a sweep of pitch and roll, on a child and an adult), an arm follows 40 to 48 cm of that behind a shoulder at the most and is then at its full length. The rest left through the leather. A scabbard that slid down off the blade would do it, but a bone here has one track, its turn, in every file and build.
 
 **What it is now.**
 
