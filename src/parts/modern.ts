@@ -2681,7 +2681,11 @@ registerPart({
     ball(c.m('flap'), L.m.clone().multiply(xf([0, 0.024, dp + 0.004], [0, 0, 0], [hw * 1.03, hh * 0.82, dp * 1.05])), sk, { rows: 8, cols: 18, warp: shape });
     // a hand goes in under the flap at the end of the bag that is nearest the front
     const fore = L.P(hw, 0, 0).z > L.P(-hw, 0, 0).z ? 1 : -1;
-    keepAt(c, { L: 'sideL', R: 'sideR' }, 'Hips', { p: L.P(fore * hw * 0.5, hh * 0.86, dp), n: a.n }, { deep: 0.05, tilt: 4, lean: [0, -0.25] });
+    // the flap does not lift, so the hand comes over the corner of the bag that is nearest the front and hooks its fingers in under it
+    const mouth = L.P(fore * hw * 0.8, hh * 0.7, dp);
+    const m = new Vector3();
+    c.t.torso.surf(c.t.torso.tOf(mouth.y), Math.atan2(mouth.z, mouth.x), new Vector3(), m);
+    keepAt(c, { L: 'sideL', R: 'sideR' }, 'Hips', { p: mouth, n: m }, { deep: -0.03, tilt: 6, over: 1, down: new Vector3(0, -0.5, 0.6) });
     const face = (x: number, y: number, lift: number) => L.P(x, y, dp + 0.004 + dp * 1.05 * (1 - 0.3 * (x / (hw * 1.03)) ** 2) + lift);
     if (!c.torn) sweep(c.m('trim'), spread(-hw * 0.8, hw * 0.8, 9).map((x) => face(x, -0.012, 0.0008)), (): [number, number] => [0.008, 0.0014], sk, { cols: 6, up: Y, caps: true });
     for (const s of [1, -1]) {

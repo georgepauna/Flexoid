@@ -37,6 +37,8 @@ interface Stash {
   /** The trunk helps while the hand is in: the chest turned (degrees, + to the character's left) and bowed, the hips turned, the shoulder rolled forward and lifted. */
   turn?: number;
   bow?: number;
+  /** And bent sideways (degrees): to the side of the hand, to let the shoulder down to a place low at the hip, or with a minus away from it, to give the elbow its room over one at the waist. */
+  lean?: number;
   hips?: number;
   shoulder?: number;
   shrug?: number;
@@ -74,8 +76,9 @@ function stash(o: Stash): (p: Pose, x: number, care: number) => void {
     const lean = pulse(x, 0, o.at * 0.8, o.out - 0.12, o.out + 0.3);
     const twist = ((o.turn ?? 0) - (o.hips ?? 0)) * 0.5 * lean;
     p.q.Hips.premultiply(ry((o.hips ?? 0) * lean));
-    p.q.Spine.premultiply(ry(twist)).multiply(rx((o.bow ?? 0) * 0.5 * lean));
-    p.q.Chest.premultiply(ry(twist)).multiply(rx((o.bow ?? 0) * 0.5 * lean));
+    const bend = rx((o.bow ?? 0) * 0.5 * lean).multiply(rz(s * (o.lean ?? 0) * 0.5 * lean));
+    p.q.Spine.premultiply(ry(twist)).multiply(bend);
+    p.q.Chest.premultiply(ry(twist)).multiply(bend);
     p.q[H === 'L' ? 'LeftShoulder' : 'RightShoulder'].premultiply(ry(s * (o.shoulder ?? 0) * lean)).multiply(rz(-s * (o.shrug ?? 0) * lean));
     p.aside = heldAside(x, o.at * 0.15, o.at * 0.8, o.out - 0.02);
     weigh(p, s * (o.weight ?? 0) * sway(x));
@@ -83,8 +86,8 @@ function stash(o: Stash): (p: Pose, x: number, care: number) => void {
     // the arm with nothing to do goes a little after the trunk, and is the last thing to come to rest
     if (o.other && !o.steady) p.arm(O, mixArm(REST, o.other, pulse(x, 0.06, o.at, o.out - 0.04, o.out + 0.42)));
     if (o.look) {
-      // the eyes find the mouth and leave it once the hand has the thing; putting away, they stay until it is in
-      const see = pulse(x, 0, o.at * 0.7, lerp(o.has - 0.1, o.has, care), lerp(o.out, o.out + 0.15, care)) * lerp(0.6, 1, care);
+      // the eyes are on the mouth before the hand is half way there, and leave it once the hand has the thing; putting away, they stay until it is in
+      const see = pulse(x, 0, o.at * 0.5, lerp(o.has - 0.1, o.has, care), lerp(o.out, o.out + 0.15, care)) * lerp(0.6, 1, care);
       p.q.Neck.multiply(ypr(o.look[0] * 0.4 * see, o.look[1] * 0.4 * see, 0));
       p.q.Head.multiply(ypr(o.look[0] * 0.6 * see, o.look[1] * 0.6 * see, 0));
     }
@@ -92,10 +95,11 @@ function stash(o: Stash): (p: Pose, x: number, care: number) => void {
     p.over[H] = [];
     if (o.via) p.reachOver(H, { at: o.via.at, space: 'body', elbow: o.via.elbow, hand: 0, mix: smoothstep(o.out + (o.via.span?.[0] ?? -0.08), o.out + (o.via.span?.[1] ?? 0.2), x) });
     if (ready) p.reachOver(H, { ...ready, hand: 0, mix: settle });
-    // flat to go in, closed on the thing from then on
+    // flat to go in, or hooked where the hand lies over the mouth (`Pose.hook`), and closed on the thing from then on
     const flat = pulse(x, 0.04, o.at * 0.7, o.has - 0.1, o.has);
     const grab = smoothstep(o.has - 0.08, o.has + 0.02, x);
     p.fingers(H, lerp(lerp(0.45, 0.1, flat), to.curl[H], grab), null, lerp(lerp(0.4, 0.15, flat), to.thumb[H] ?? ITEM_CURL, grab));
+    p.hook[H] = flat * (1 - grab);
     if (o.steady) {
       const there = pulse(x, 0.02, o.at * 0.9, o.out - 0.1, o.out + 0.25);
       p.reach(O, { at: o.steady, space: 'carry', hand: 0, mix: there });
@@ -116,12 +120,13 @@ const front = stash({
   ...FRONT,
   elbow: [1, 0, -0.35],
   turn: -6,
-  bow: 5,
+  bow: 8,
+  lean: 5,
   shoulder: 10,
   shrug: 8,
   weight: 0.7,
   dip: 0.006,
-  look: [22, -20],
+  look: [34, -24],
   other: { raise: -66, swing: 6, elbow: 36, twist: -8 },
 });
 
@@ -142,17 +147,17 @@ const seat = stash({
   other: { raise: -65, swing: 14, elbow: 46, twist: -4 },
 });
 
-// across the chest: the elbow lifts to bring the fingers down into it
+// across the chest: the elbow stays low, the hand turns palm down over the mouth and its fingers hook in
 const breast = stash({
   hand: 'R',
   ...BREAST,
-  elbow: [0.7, -0.5, 0.6],
+  elbow: [0.8, -1, 0.3],
   turn: 5,
   bow: 3,
   shoulder: 12,
-  shrug: 6,
+  shrug: 2,
   weight: 0.25,
-  look: [34, 12],
+  look: [26, 14],
   other: { raise: -64, swing: -12, elbow: 38, twist: -8 },
 });
 
@@ -173,27 +178,30 @@ const pouch = stash({
   ...FRONT,
   elbow: [1, 0, -0.4],
   turn: -5,
-  bow: 4,
+  bow: 8,
+  lean: 3,
   shoulder: 8,
   shrug: 8,
   weight: 0.5,
   dip: 0.006,
-  look: [26, -26],
+  look: [36, -28],
   other: { raise: -66, swing: 4, elbow: 34, twist: -8 },
 });
 
-// a bag hangs at the hip, its mouth at the waist: the hand comes down into it from above, the elbow up behind
+// a bag hangs at the hip, its mouth at the waist: the elbow goes back and out to bring the hand over it, and the trunk leans away to give the arm its room
 const bag = stash({
   hand: 'R',
   ...SEAT,
-  elbow: [0.9, 0.2, -1],
+  elbow: [0.8, -0.5, -0.6],
   turn: -14,
   hips: 4,
-  shoulder: -12,
-  shrug: 10,
+  bow: 3,
+  lean: -7,
+  shoulder: -10,
+  shrug: 12,
   weight: 0.8,
   dip: 0.004,
-  look: [18, -42],
+  look: [30, -48],
   other: { raise: -64, swing: 12, elbow: 44, twist: -4 },
 });
 

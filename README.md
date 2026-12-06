@@ -267,16 +267,16 @@ A pocket is a carry point too: a place with nothing of its own in it, for a smal
 | `sideL` (`LeftSideCarry`) | `Hips` | a bag at the hip | back `messenger` |
 | `packL` `packR` (`…PackCarry`) | `Chest` | the side pocket of a pack on the back | back `backpack` |
 
-Seven pairs of clips go into them, each for a way the arm has to go. The body makes room first: the weight goes onto the other foot and the knees give a little, the eyes find the place, and the arm that has nothing to do swings against the turn of the trunk; the feet stay where they are.
+Seven pairs of clips go into them, each for a way the arm has to go. The body makes room first: the weight goes onto the other foot and the knees give a little, the eyes find the place before the hand is half way there, the trunk bows and leans for a place low at the hip, and the arm that has nothing to do swings against the turn of the trunk; the feet stay where they are.
 
 | Clips | Into | The move |
 | --- | --- | --- |
 | `PocketTake` `PocketPut` | `pocketR` | the hand slides in at the hip, the shoulder dipping after it |
 | `BackPocketTake` `BackPocketPut` | `seatR` | behind the hip, the elbow out, and round the hip to the front |
-| `BreastPocketTake` `BreastPocketPut` | `breastL` | across the chest, the fingers down into it |
+| `BreastPocketTake` `BreastPocketPut` | `breastL` | up across the chest, the hand over the pocket palm down and its fingers hooked in; the thing comes up and forward |
 | `CoatPocketTake` `CoatPocketPut` | `insideL` | flat under the coat front, the other hand at its edge |
-| `PouchTake` `PouchPut` | `pouchR` | down into the pouch, the eyes on it |
-| `BagTake` `BagPut` | `sideR` | into the bag from above, the elbow up behind |
+| `PouchTake` `PouchPut` | `pouchR` | the hand over a small pouch on the front of the belt, its fingers hooked in; down into one at the side of the hip, or one big enough to take it |
+| `BagTake` `BagPut` | `sideR` | the elbow back, the hand over the corner of the bag nearest the front and its fingers in under the flap, the trunk leaning away |
 | `PackTake` `PackPut` | `packR` | the elbow out and up, the hand back past the ribs to the pack's side |
 
 ```ts
