@@ -2162,6 +2162,59 @@ describe('things kept on the body', () => {
     }
   });
 
+  it('draws the back blade up its tray and lifts it out beside the head, and lays it back the same way', () => {
+    const near = (p: Vector3, a: Vector3, b: Vector3) => {
+      const ab = b.clone().sub(a);
+      return a.clone().addScaledVector(ab, Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / ab.lengthSq()))).distanceTo(p);
+    };
+    for (const who of [{}, { age: 'child' }, { age: 'elder' }, { build: 'heavy' }] as FlexoidConfig[]) {
+      const f = new Flexoid({ ...who, parts: { back: 'sword', hair: 'long' } }, { faceResolution: 64 });
+      const what = JSON.stringify(who);
+      const K = f.rig.K, d = f.rig.dims;
+      const carry = f.carry.backR!;
+      expect(carry.bone, what).toBe('BackGear');
+      // free once the point is over the rim of the cup: no arm is long enough to pull the whole blade out behind a shoulder
+      const pull = -carry.pull[1] / K;
+      expect(pull, what).toBeGreaterThan(0.25);
+      expect(pull, what).toBeLessThan(0.36);
+      const head = () => f.bones.Head.localToWorld(new Vector3(0, (d.crownY + d.chinY) / 2 - d.headY, d.headZ * 0.5).multiplyScalar(K));
+      for (const name of ['DrawBack', 'SheatheBack'] as const) {
+        const inHand = (t: number) => (name === 'DrawBack' ? t >= markAt(name, 'take') : t < markAt(name, 'stow'));
+        const times: number[] = [];
+        for (let t = 0; t < CLIP_INFO[name].duration; t += 1 / 60) times.push(t);
+        let free = false, tilt = 0;
+        // put away, the same is asked from the stow backwards
+        for (const t of name === 'DrawBack' ? times : times.reverse()) {
+          at(f, name, t);
+          const when = `${what} ${name} at ${t.toFixed(2)}`;
+          const h = head();
+          const node = inHand(t) ? f.grips.R : carry.node;
+          const o = world(node), up = new Vector3(0, 1, 0).applyQuaternion(node.getWorldQuaternion(new Quaternion()));
+          // beside the head and never through it: the hand, the forearm, and the blade from the guard to the point
+          expect(world(f.bones.RightHand).distanceTo(h) / K, `${when}: the hand and the head`).toBeGreaterThan(0.24);
+          expect(near(h, world(f.bones.RightLowerArm), world(f.bones.RightHand)) / K, `${when}: the forearm and the head`).toBeGreaterThan(0.24);
+          expect(near(h, o.clone().addScaledVector(up, 0.07 * K), o.clone().addScaledVector(up, 0.78 * K)) / K, `${when}: the blade and the head`).toBeGreaterThan(0.2);
+          tilt = Math.max(tilt, angle(new Quaternion(), f.bones.BackGear.quaternion));
+          if (!inHand(t) || free) continue;
+          // in the hand with its point still in the cup: the hilt is on the scabbard's line and the blade lies along it
+          const c = world(carry.node), cy = new Vector3(0, 1, 0).applyQuaternion(carry.node.getWorldQuaternion(new Quaternion()));
+          const along = -o.clone().sub(c).dot(cy) / K;
+          expect(o.clone().sub(c).addScaledVector(cy, along * K).length() / K, `${when}: the hilt is on the scabbard's line`).toBeLessThan(0.012);
+          expect((Math.acos(Math.min(1, up.dot(cy))) * 180) / Math.PI, `${when}: the blade lies along it`).toBeLessThan(6);
+          if (along > pull - 0.012) free = true;
+        }
+        expect(free, `${what} ${name}: the point comes over the rim of the cup on that line`).toBe(true);
+        // the scabbard is tugged over the shoulder for the hand, and hangs as it did before and after
+        expect(tilt, `${what} ${name}`).toBeGreaterThan(12);
+        for (const t of [0, CLIP_INFO[name].duration - 1e-4]) {
+          at(f, name, t);
+          expect(angle(new Quaternion(), f.bones.BackGear.quaternion), `${what} ${name}: it hangs as it did at ${t.toFixed(1)}`).toBeLessThan(0.5);
+        }
+      }
+      f.dispose();
+    }
+  });
+
   it('takes what hangs on the belt with the hand of its side, lifts it off and hangs it back, and lets it swing in a gait', () => {
     expect(CLIP_INFO.BeltTake).toMatchObject({ loop: false, gesture: 'upper', carry: { hand: 'R', points: ['hipR'], holds: HUNG } });
     expect(CLIP_INFO.BeltPut).toMatchObject({ loop: false, gesture: 'upper', carry: { hand: 'R', points: ['hipR'], holds: HUNG } });
@@ -4043,7 +4096,7 @@ describe('game build', () => {
   it('gives a kept thing triangles of its own: in the one mesh at home, one stiff mesh on the same picture when it is out', async () => {
     const config = { parts: { hair: 'short', top: 'tee', bottom: 'jeans', boots: 'combat', back: 'sword' } };
     const ray = new Raycaster(), v = new Vector3(), d = new Vector3(), across = new Vector3(), up = new Vector3();
-    // how much of the blade is out of sight from all round, as it sits in the scabbard
+    // how much of the blade's end is out of sight from all round, as it sits in the cup of the scabbard (above the cup the blade lies in an open tray)
     const sheathed = (f: Flexoid, thing: Mesh): number => {
       f.object.updateMatrixWorld(true);
       const [figure] = f.getMeshes('game' as any);
@@ -4054,7 +4107,7 @@ describe('game build', () => {
       across.set(1, 0, 0).transformDirection(thing.matrixWorld);
       let seen = 0, all = 0;
       for (let i = 0; i < pos.count; i++) {
-        if (pos.getY(i) < box.min.y + 0.35 * (box.max.y - box.min.y)) continue;
+        if (pos.getY(i) < box.min.y + 0.7 * (box.max.y - box.min.y)) continue;
         v.fromBufferAttribute(pos, i).applyMatrix4(thing.matrixWorld);
         for (let k = 0; k < 8; k++) {
           d.copy(across).applyAxisAngle(up, (k * Math.PI) / 4);
@@ -4064,7 +4117,7 @@ describe('game build', () => {
           if (!ray.intersectObject(figure, false).length) seen++;
         }
       }
-      expect(all, 'the blade has corners in the scabbard').toBeGreaterThan(40);
+      expect(all, 'the blade has corners in the cup').toBeGreaterThan(40);
       return 1 - seen / all;
     };
     for (const lod of [1, 2, 3] as const) {
@@ -4092,11 +4145,11 @@ describe('game build', () => {
       expect(thing.geometry.getAttribute(INK_ID).count, what).toBe(thing.geometry.getAttribute('position').count);
       const uv = thing.geometry.getAttribute('uv');
       for (let i = 0; i < uv.count; i++) if (!(uv.getX(i) >= 0 && uv.getX(i) <= 1 && uv.getY(i) >= 0 && uv.getY(i) <= 1)) throw new Error(`${what}: corner ${i} of the sword is off the picture`);
-      // whole from pommel to point, and the scabbard still goes round the blade
+      // whole from pommel to point, and the cup still goes round the end of the blade
       const size = new Box3().setFromBufferAttribute(thing.geometry.getAttribute('position') as any).getSize(new Vector3());
       expect(size.y, what).toBeGreaterThan(0.9 * f.rig.K);
       expect(size.z, `${what}: the guard`).toBeGreaterThan(0.2 * f.rig.K);
-      expect(sheathed(f, thing), `${what}: the blade stays in its scabbard`).toBeGreaterThan(0.97);
+      expect(sheathed(f, thing), `${what}: the point stays in its cup`).toBeGreaterThan(0.97);
       if (lod === 2) {
         // in a file: one mesh more, stiff, under the carry point, on the figure's material
         const glb = await exportGLB(f, { animations: ['DrawBack'] });

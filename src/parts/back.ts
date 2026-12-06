@@ -135,6 +135,9 @@ export function baldric(c: Ctx, channel: string, metal: string, halfW = 0.015): 
 }
 
 /** Local frame of something lying diagonally across the back: +Y runs up towards the right shoulder. */
+/** How far up the back scabbard is closed, in its own frame (its tip is at -0.49, its mouth at 0.28): the rim of the cup the point sits in. */
+const BACK_CUP = -0.14;
+
 export function slung(c: Ctx, depth: number, lift: number, angle: number, x = 0): Matrix4 {
   return xf([x, c.d.chestY + lift, -(stand(c) + depth)], [0, 0, angle]);
 }
@@ -444,17 +447,26 @@ registerPart({
     strap: { label: 'Strap', color: '#3d2716', kind: 'leather' },
   },
   build(c) {
-    const chest = c.rigid('Chest');
+    // the scabbard and its sword are on a bone of their own, which a draw tips over the shoulder; the baldric stays on the body
+    const chest = c.rigid('BackGear');
     baldric(c, 'strap', 'trim');
     const M = slung(c, 0.02, 0.05, 36 * DEG, 0.01);
     const blade = M.clone().multiply(xf([0, 0, 0], [0, 0, 0], [1, 1, 0.38]));
-    // scabbard, with a raised seam, throat (locket) and tip (chape); with the sword out the throat is turned in over its rim, and the leather ends a little way down as the floor one looks in at
-    const open = !c.home('backR');
-    lathe(c.m('main'), [[0, -0.47], [0.012, -0.466], [0.019, -0.44], [0.025, -0.3], [0.028, 0.0], [0.029, open ? 0.24 : 0.275], [0, open ? 0.24 : 0.275]], blade, chest, { cols: 12 });
-    sweep(c.m('main'), [-0.4, -0.2, 0, 0.2].map((y) => new Vector3(0, y, -0.0105).applyMatrix4(M)), 0.002, chest, { cols: 4 });
-    lathe(c.m('trim'), [[0.03, 0.2], [0.0325, 0.204], [0.0325, 0.276], [0.031, 0.282], ...((open ? [[0.0285, 0.282], [0.027, 0.277], [0.0265, 0.24]] : [[0, 0.282]]) as [number, number][])], blade, chest, { cols: 12 });
+    // No arm is long enough to pull a blade this long all the way out behind the shoulder. So only the lower part is a
+    // closed scabbard, a cup for the point; above its rim the face away from the back is open, a tray the blade lies in,
+    // slides up along and is lifted out of.
+    const cup = BACK_CUP, face: [number, number] = [-35 * DEG, 215 * DEG];
+    // the cup is as wide where the blade is widest as at its rim, and its tip is one ring: thinned for a game build its wall is a straight line from rim to tip, which must not cut the blade's edge
+    lathe(c.m('main'), [[0, -0.47], [0.019, -0.44], [0.0262, -0.3], [0.027, cup], [0.0248, cup], [0, cup - 0.006]], blade, chest, { cols: 12 });
+    lathe(c.m('main'), [[0.027, cup], [0.029, 0.275], [0.0265, 0.275], [0.0248, cup]], blade, chest, { cols: 10, arc: face });
+    // the tray's two edges, rolled
+    for (const a of face) sweep(c.m('main'), [[cup, 0.026], [0.275, 0.0278]].map(([y, r]) => new Vector3(Math.cos(a) * r, y, Math.sin(a) * r).applyMatrix4(blade)), 0.0026, chest, { cols: 4, caps: true });
+    sweep(c.m('main'), [-0.4, -0.3, cup - 0.04].map((y) => new Vector3(0, y, -0.0105).applyMatrix4(M)), 0.002, chest, { cols: 4 });
+    // fittings: a band round the cup's rim, and two that clasp the tray from behind (the throat and the one below it), open where the blade leaves; the tip (chape)
+    lathe(c.m('trim'), [[0.0266, cup - 0.036], [0.0292, cup - 0.033], [0.0292, cup - 0.004], [0.0276, cup]], blade, chest, { cols: 12 });
+    lathe(c.m('trim'), [[0.03, 0.2], [0.0325, 0.204], [0.0325, 0.276], [0.031, 0.282], [0.0285, 0.282], [0.027, 0.277], [0.0265, 0.24]], blade, chest, { cols: 10, arc: face });
     lathe(c.m('trim'), [[0, -0.492], [0.006, -0.49], [0.008, -0.482], [0.0125, -0.474], [0.0215, -0.44], [0.0255, -0.37], [0.0235, -0.366]], blade, chest, { cols: 12 });
-    lathe(c.m('trim'), [[0.0285, 0.04], [0.0305, 0.043], [0.0305, 0.067], [0.0285, 0.07]], blade, chest, { cols: 12 });
+    lathe(c.m('trim'), [[0.0285, 0.04], [0.0305, 0.043], [0.0305, 0.067], [0.0285, 0.07]], blade, chest, { cols: 10, arc: face });
     // the baldric's hanger rings
     for (const y of [0.24, 0.055]) {
       const ring: Vector3[] = [];
@@ -463,7 +475,8 @@ registerPart({
     }
     // the sword is the thing kept here, its hilt over the right shoulder for the right hand
     const dir = (x: number, y: number) => new Vector3(x, y, 0).transformDirection(M);
-    c.keep('backR', { bone: 'Chest', at: new Vector3(0, 0.3625, 0).applyMatrix4(M), y: dir(0, -1), z: dir(-1, 0), pull: [0, -0.72, 0] }, () => {
+    // free once the point is over the cup's rim: from there it is lifted out of the tray
+    c.keep('backR', { bone: 'BackGear', at: new Vector3(0, 0.3625, 0).applyMatrix4(M), y: dir(0, -1), z: dir(-1, 0), pull: [0, -(cup + 0.445 + 0.015), 0] }, () => {
       // crossguard: a bar that swells at the centre and droops at the tips
       const guard: Vector3[] = [];
       for (let i = 0; i <= 10; i++) {
@@ -490,9 +503,9 @@ registerPart({
         { cols: 14 },
       );
       ball(c.m('trim'), M.clone().multiply(xf([0, 0.474, 0], [0, 0, 0], [0.005, 0.005, 0.005])), chest, { rows: 4, cols: 6 });
-      // the blade is only ever seen out of its scabbard: a diamond section, slim enough to go back in
+      // the blade lies in the open tray, so it is there whether the sword is worn or in a hand: a diamond section
       const taper = [1, 0.96, 0.86, 0.08];
-      if (c.alone) sweep(c.m('trim'), [0.292, 0.05, -0.3, -0.445].map((y) => new Vector3(0, y, 0).applyMatrix4(M)), (f): [number, number] => [0.0235 * taper[Math.round(f * 3)], 0.0052 - 0.002 * f], chest, { caps: true, cols: 4, up: dir(1, 0) });
+      sweep(c.m('trim'), [0.292, 0.05, -0.3, -0.445].map((y) => new Vector3(0, y, 0).applyMatrix4(M)), (f): [number, number] => [0.0235 * taper[Math.round(f * 3)], 0.0052 - 0.002 * f], chest, { caps: true, cols: 4, up: dir(1, 0) });
     });
   },
 });

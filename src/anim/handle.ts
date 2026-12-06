@@ -275,21 +275,29 @@ const gun = draw({
   meet: { at: [0.02, 0.0, 0.2], elbow: [0.7, -1, -0.2], roll: 40 },
 });
 
+// The scabbard on the back is a cup for the point with an open tray above it (parts/back.ts): the hilt is pulled up
+// along the tray as far as an arm goes, which clears the cup, the blade is lifted out of the tray with its point
+// let down behind the shoulder, and brought forward past the ear into the guard. Putting away it is laid in the tray
+// and slid home.
 const back = draw({
   hand: 'R',
   ready: (p) => guardArmed(p),
   on: 0.42,
-  out: [0.48, 0.76],
-  via: { at: [0.2, 0.42, 0.42], elbow: [0.7, 0.2, -0.3], span: [0.66, 1.0] },
-  swing: [[-0.2, -0.5, -0.85], [-0.3, 0.5, -0.85], [-0.3, 1, 0]],
+  out: [0.48, 0.7],
+  via: { at: [0.3, 0.3, 0.38], elbow: [0.8, 0, -0.3], span: [0.68, 1.0] },
+  swing: [[-0.5, -0.55, -0.65], [0.1, 0.5, -0.85], [0.12, 1, 0.1]],
   body: [0.56, 1.26],
   into: [1.02, 1.38],
-  clear: 0.9,
+  clear: 0.7,
   elbow: [0.8, 0.6, 0.2],
   from: [0.2, 0.4, 1],
   turn: -8,
   bow: 10,
   look: [8, 14],
+  // tugged a little forward and out over the shoulder, so the hilt is beside the head and not behind it
+  tilt: { bone: 'BackGear', to: [14, 0, 10] },
+  // the other hand at the baldric where it crosses the body
+  meet: { at: [0.05, -0.1, 0.15], elbow: [0.7, -1, -0.2], roll: 30 },
 });
 
 /** How a thing off the belt is carried, and one about to be hung back: in the fist of an arm that hangs, its top to the front. */
@@ -398,6 +406,6 @@ export const HANDLE: Record<string, ClipDef> = {
     loop: false,
     carry: { hand: 'R', points: ['backR'], holds: ['sword'] },
     from: 'Guard',
-    fn: away(back, [[0, 1.45], [0.55, 0.98], [1.15, 0.76], [1.55, 0.47], [1.72, 0.34], [2.2, 0]], 0.5),
+    fn: away(back, [[0, 1.45], [0.55, 0.98], [1.15, 0.7], [1.55, 0.47], [1.72, 0.34], [2.2, 0]], 0.5),
   },
 };

@@ -58,7 +58,7 @@ export interface CarryInfo {
   slot: SlotId;
   /** What is kept there, in a word: 'sword', 'dagger', 'pistol', a 'canteen', 'flashlight' or 'radio' on the belt, 'item' in a pocket. A clip that draws says which kinds it is for. */
   holds: string;
-  /** The way out: which way and how far the thing travels before it is free, in its own axes and in metres. A blade leaves its scabbard hilt first, [0, -length, 0]; a pistol its holster butt first, [0, 0, -depth]. Zeros where it only has to be lifted off. */
+  /** The way out: which way and how far the thing travels before it is free, in its own axes and in metres. A blade leaves its scabbard hilt first, [0, -length, 0] (on the back only until its point is over the rim of the cup, from where it is lifted out of the tray); a pistol its holster butt first, [0, 0, -depth]. Zeros where it only has to be lifted off. */
   pull: [number, number, number];
   /** The part has a thing of its own to keep there (`flexoid.thing(id)` is that thing as an object); false where it is lost (a torn scabbard) or there never was one. */
   thing: boolean;
