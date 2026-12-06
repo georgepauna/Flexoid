@@ -506,9 +506,13 @@ export interface FaceTextures {
 const FACE_SIZE = 1024;
 let faceCache: { key: string; size: number; tex: FaceTextures }[] = [];
 
-/** Paint the face for a head grid: skin tones, lips, brows, lashes; plus a matching normal map. */
-export function faceTextures(g: HeadGrid, colors: FaceColors, face: FaceOptions, size = FACE_SIZE): FaceTextures {
-  const hit = cachedFace(g, colors, size);
+/**
+ * Paint the face for a head grid: skin tones, lips, brows, lashes; plus a matching normal map. One painted finer
+ * before is given instead, unless `exact`: a game build lays its face out by its size, and has to be the same
+ * build whatever was made before it.
+ */
+export function faceTextures(g: HeadGrid, colors: FaceColors, face: FaceOptions, size = FACE_SIZE, exact = false): FaceTextures {
+  const hit = cachedFace(g, colors, size, exact);
   if (hit) return hit;
   const p = facePainter(g, colors, face, size);
   p.rows(0, size);
@@ -516,11 +520,11 @@ export function faceTextures(g: HeadGrid, colors: FaceColors, face: FaceOptions,
 }
 
 const faceKey = (g: HeadGrid, colors: FaceColors) => `${g.key}|${colors.skin}|${colors.brows}|${colors.mouth}`;
-/** A face already painted for this head at `size` or finer, if there is one. */
-function cachedFace(g: HeadGrid, colors: FaceColors, size: number): FaceTextures | null {
+/** A face already painted for this head at `size` or finer (`exact`: at `size`), if there is one. */
+function cachedFace(g: HeadGrid, colors: FaceColors, size: number, exact = false): FaceTextures | null {
   const key = faceKey(g, colors);
   let best: { key: string; size: number; tex: FaceTextures } | null = null;
-  for (const e of faceCache) if (e.key === key && e.size >= size && (!best || e.size > best.size)) best = e;
+  for (const e of faceCache) if (e.key === key && (exact ? e.size === size : e.size >= size) && (!best || e.size > best.size)) best = e;
   return best ? best.tex : null;
 }
 

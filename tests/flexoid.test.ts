@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ACESFilmicToneMapping, AgXToneMapping, AnimationClip, AnimationMixer, Box3, BufferGeometry, DataTexture, DirectionalLight, Group, Line, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, NoToneMapping, Object3D, Points, Quaternion, Raycaster, ReinhardToneMapping, Scene, ShaderChunk, ShaderLib, SkinnedMesh, Sprite, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '../src/node';
+import { spread } from '../src/game/bake';
 import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
 import { Lie, thin, ThinMesh } from '../src/game/simplify';
 import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, HELPER_BONES, HUNG, INK_ID, inkRole, inkRoles, isHanded, ITEM, itemHand, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
@@ -4007,6 +4008,60 @@ describe('game build', () => {
     }
   });
 
+  it('is the same build whatever was built before it', () => {
+    // a face painted finer for a full build or for level 0 is still there: taken for the level 3 build as well, it is a
+    // quarter of that atlas where the build's own is a tenth, and the triangles are shared out by what is in the atlas
+    const config = { colors: { skin: '#b98a6b' }, parts: { top: 'tee', bottom: 'jeans' } };
+    const all = (f: Flexoid) => {
+      const m = f.getMeshes('game' as any)[0], g = m.geometry;
+      return [Array.from(g.index!.array), Array.from(g.getAttribute('position').array), Array.from(g.getAttribute('uv').array), Array.from(((m.material as MeshStandardMaterial).map!.image as { data: Uint8Array }).data)];
+    };
+    const first = new Flexoid(config, { game: { lod: 3 } });
+    // painted for its square, which is half of this atlas: 80 px blown up to 128 is what a finer face before it hid
+    expect((first as any).faceSize).toBe(128);
+    const fresh = all(first);
+    const kept = [new Flexoid(config), new Flexoid(config, { game: { lod: 0 } })];
+    const after = all(new Flexoid(config, { game: { lod: 3 } }));
+    for (let k = 0; k < fresh.length; k++) expect(after[k]).toEqual(fresh[k]);
+    for (const f of kept) f.dispose();
+  });
+
+  it('keeps a cloak and its lining each on its own side when both are thinned', () => {
+    // The two faces are thinned each for itself and are 7 mm apart: where the lining lost a fold the cloth kept, a third
+    // of the Knight's cloak was lining from behind. And the cloth turns in to the lining at its edge: with the hem's
+    // last row gone, a triangle of each lay on the other at a corner.
+    for (const [name, lod] of [['Knight', 3], ['Knight', 2], ['Wizard', 3], ['Royal', 3]] as const) {
+      const f = new Flexoid(PRESETS[name], { game: { lod } });
+      const g = f.getMeshes('game' as any)[0].geometry, ix = g.index!, p = g.getAttribute('position'), n = g.getAttribute('normal'), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight');
+      const hangs = (v: number) => [0, 1, 2, 3].reduce((w, k) => w + (/^Cape/.test(BONE_NAMES[si.getComponent(v, k)]) ? sw.getComponent(v, k) : 0), 0) > 0.4;
+      // the cloth faces back and the lining forward; what has a corner that faces neither is the turn of an edge, where the two meet
+      const faces: number[][][] = [[], []];
+      for (let t = 0; t < ix.count; t += 3) {
+        const v = [ix.getX(t), ix.getX(t + 1), ix.getX(t + 2)], z = v.map((q) => n.getZ(q));
+        if (v.every(hangs) && (z.every((x) => x < -0.5) || z.every((x) => x > 0.5))) faces[z[0] < 0 ? 0 : 1].push(v);
+      }
+      expect(Math.min(faces[0].length, faces[1].length), `${name}, level ${lod}: a cloak of two faces`).toBeGreaterThan(5);
+      // every corner of the one, looked at from behind: clear of the other where it is over or under one of its triangles
+      let nearest = Infinity, looked = 0;
+      for (const side of [0, 1])
+        for (const v of new Set(faces[side].flat())) {
+          const x = p.getX(v), y = p.getY(v);
+          for (const [a, b, c] of faces[1 - side]) {
+            const ax = p.getX(a), ay = p.getY(a), bx = p.getX(b) - ax, by = p.getY(b) - ay, cx = p.getX(c) - ax, cy = p.getY(c) - ay, det = bx * cy - by * cx;
+            if (Math.abs(det) < 1e-9) continue;
+            const u = ((x - ax) * cy - (y - ay) * cx) / det, w = (bx * (y - ay) - by * (x - ax)) / det;
+            if (u < -1e-4 || w < -1e-4 || u + w > 1.0001) continue;
+            const off = p.getZ(a) + u * (p.getZ(b) - p.getZ(a)) + w * (p.getZ(c) - p.getZ(a)) - p.getZ(v);
+            nearest = Math.min(nearest, side ? -off : off);
+            looked++;
+          }
+        }
+      expect(looked, `${name}, level ${lod}`).toBeGreaterThan(8);
+      expect(nearest, `${name}, level ${lod}: the lining is in front of the cloth everywhere`).toBeGreaterThan(0.0005);
+      f.dispose();
+    }
+  });
+
   it('builds the same character every time, on every body, at every wear level', () => {
     const a = new Flexoid(PRESETS.Salvager, { game: true });
     const b = new Flexoid(PRESETS.Salvager, { game: true });
@@ -4339,10 +4394,47 @@ describe('game build', () => {
     // cloth that hangs free keeps its place over what is under it by thinning as that does, not by a link
     const skirt = links([quad(1, 0), quad(2, 0.001, { loose: true })]);
     expect([skirt.above, skirt.under]).toEqual([[false, false], [false, false]]);
+    // but the two faces of one hanging sheet are under each other: a cloak 7 mm in front of its lining
+    const cloak = links([quad(1, 0.007, { loose: true }), quad(2, 0, { down: true, loose: true })]);
+    expect([cloak.above, cloak.under]).toEqual([[false, false], [true, true]]);
+    // not a cloak hanging in front of a skirt (two sheets, facing the same way), nor one against a wall that does not hang
+    expect(links([quad(1, 0.007, { loose: true }), quad(2, 0, { loose: true })]).under).toEqual([false, false]);
+    expect(links([quad(1, 0.007, { loose: true }), quad(2, 0, { down: true })]).under[0]).toBe(false);
     // a lining inside a shell faces the other way: it is under the shell all the same
     const lined = links([quad(1, -0.002, { down: true }), quad(2, 0)]);
     expect(lined.under[1], 'the shell has its lining under it').toBe(true);
     expect([...lined.c.hidden[0], ...lined.c.hidden[1]], 'and neither hides the other').toEqual([0, 0, 0, 0]);
+    // the underside of a strap 3 mm off a shirt and the shirt under it face each other: nothing covers them, and nobody sees them
+    const strap = links([quad(1, 0), quad(2, 0.003, { down: true })]);
+    expect([...strap.c.down[0], ...strap.c.down[1]]).toEqual(new Array(8).fill(1));
+    expect([...strap.c.hidden[0], ...strap.c.hidden[1]]).toEqual([0, 0, 0, 0]);
+    // two centimetres off they are two things; and a layer over another faces away from it
+    const off = links([quad(1, 0), quad(2, 0.02, { down: true })]);
+    expect([...off.c.down[0], ...off.c.down[1], ...two.c.down[0], ...two.c.down[1]]).toEqual(new Array(16).fill(0));
+  });
+
+  it('lights a flat strap thinned to its two edges from above', () => {
+    // a strap as `ribbon` makes it: six points round, the first on an edge, the last two under it
+    const w = 0.015, t = 0.004, C = 7, R = 3;
+    const pos: number[] = [], nor: number[] = [];
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      const a = (c / (C - 1)) * Math.PI * 2, l = Math.hypot(Math.cos(a), Math.sin(a) * 2.5);
+      pos.push(Math.cos(a) * w, r * 0.05, (Math.sin(a) * 0.5 + 0.5) * t);
+      nor.push(Math.cos(a) / l, 0, (Math.sin(a) * 2.5) / l);
+    }
+    const marks = (cols: number[]) => Uint8Array.from({ length: R * C }, (_, v) => +cols.includes(v % C));
+    const all = [0, 1, 2, 3, 4, 5, 6], seen = marks(all);
+    const up = (n: Float32Array, c: number) => [n[(C + c) * 3], n[(C + c) * 3 + 2]];
+    // thinned to the two edges and a point under it: the edges face sideways, and stand for the top beside them
+    const thinned = spread(undefined, nor, pos, [0, R, C], marks([0, 3, 5, 6]), seen, marks([4, 5])).nor;
+    expect(up(thinned, 0)[1], 'one edge').toBeGreaterThan(0.9);
+    expect(up(thinned, 3)[1], 'the other').toBeGreaterThan(0.9);
+    expect(up(thinned, 6), 'the seam is one line').toEqual(up(thinned, 0));
+    expect(up(thinned, 0)[0]).toBeCloseTo(-up(thinned, 3)[0], 5);
+    // not knowing what lies face down, an edge stands for top and underside alike, and faces neither
+    expect(up(spread(undefined, nor, pos, [0, R, C], marks([0, 3, 5, 6]), seen, marks([])).nor, 3)[1]).toBeLessThan(0.3);
+    // with every point there, each keeps its own
+    expect([...spread(undefined, nor, pos, [0, R, C], marks(all), seen, marks([4, 5])).nor]).toEqual([...new Float32Array(nor)]);
   });
 
   it('holds the fold of a layer that would go under the one it lies on, and never thins skin to nothing', () => {
@@ -4388,6 +4480,22 @@ describe('game build', () => {
     const gone = pod(false), stays = pod(true);
     expect(area(gone, thin([gone], 1, 0.1).idx[0]), 'a button is thinned away').toBeLessThan(1e-9);
     expect(area(stays, thin([stays], 1, 0.1).idx[0]), 'a hand is not').toBeGreaterThan(1e-4);
+
+    // a ring a strap hangs by: a tube whose last row lies on its first. Three sides of it are a ring still; two are a bar, there and back
+    const hoop = (budget: number) => {
+      const pos: number[] = [], idx: number[] = [], R = 9, N = 5;
+      for (let r = 0; r < R; r++) for (let c = 0; c < N; c++) {
+        const a = ((r % (R - 1)) / (R - 1)) * Math.PI * 2, b = ((c % (N - 1)) / (N - 1)) * Math.PI * 2, d = 0.008 + 0.0022 * Math.cos(b);
+        pos.push(Math.cos(a) * d, Math.sin(a) * d, 0.0022 * Math.sin(b));
+      }
+      for (let r = 0; r + 1 < R; r++) for (let c = 0; c + 1 < N; c++) idx.push(r * N + c, r * N + c + 1, (r + 1) * N + c + 1, r * N + c, (r + 1) * N + c + 1, (r + 1) * N + c);
+      const n = R * N, sw = new Float32Array(n * 4);
+      for (let v = 0; v < n; v++) sw[v * 4] = 1;
+      const t = thin([{ pos, si: new Uint16Array(n * 4), sw, idx, grids: [0, R, N] }], budget, 0.1);
+      return [t.triangles, new Set([...t.idx[0]].map((v) => Math.floor(v / N) % (R - 1))).size];
+    };
+    expect(hoop(20), 'a ring of three sides').toEqual([18, 3]);
+    expect(hoop(12), 'or none of it').toEqual([0, 0]);
   });
 
   it('keeps a thinned layer clear of the one under it, and takes it down with a layer that goes down', () => {

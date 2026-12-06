@@ -84,6 +84,9 @@ export interface GameOptions {
   thing?: number;
 }
 
+/** Side of the face's square in an atlas with bands: 0.31 of the atlas, and half of one of 256 px, where 80 px is too few for eyes and a mouth. */
+export const faceSquare = (atlas: number) => Math.round(atlas * (atlas <= 256 ? 0.5 : 0.3125));
+
 /** Every option filled in: the level's set, then what was given. `detail` is the character's own. */
 export function gameSettings(o: GameOptions, detail = 1): Required<GameOptions> {
   const lod = o.lod ?? 1;
@@ -200,14 +203,18 @@ interface Strip {
  * thinned to two rings of vertices, one in the shadow of each cuff, is dark
  * from end to end: it takes the shade most of that cloth had where it could
  * be seen (the median; the mean makes it grey). Left with its own normal, the
- * same sleeve is lit as the two rims that turn in under the cuffs: it takes
- * the mean normal of the rows it stands for, along its own column, so a tube
- * stays round and its seam stays closed. Both count each row by the cloth it
+ * same sleeve is lit as the two rims that turn in under the cuffs, and a flat
+ * strap down to its two edges as two sides with no top: it takes the mean
+ * normal of what it stands for where that could be seen, which is not where
+ * it lies face down on something (`down`: the underside of the strap). Round
+ * a ring that is counted round the seam, so a tube stays round and the two
+ * vertices of the seam get the same, as do the two ends of a loop where they
+ * meet. Both count each row by the cloth it
  * stands for and not as one row among others: the rows of a rolled hem are
  * many, dark and turned under, and a finger wide together, and a coat whose
  * last vertices took after them would end in a dark band facing the floor.
  */
-function spread(col: ArrayLike<number> | undefined, nor: ArrayLike<number>, pos: ArrayLike<number>, grids: number[], kept: Uint8Array, seen: Uint8Array): { col: Float32Array | null; nor: Float32Array } {
+export function spread(col: ArrayLike<number> | undefined, nor: ArrayLike<number>, pos: ArrayLike<number>, grids: number[], kept: Uint8Array, seen: Uint8Array, down: Uint8Array): { col: Float32Array | null; nor: Float32Array } {
   const out = { col: col ? Float32Array.from(col) : null, nor: Float32Array.from(nor) };
   const box: number[] = [], tall: number[] = [], weight = new Map<number, number>();
   const light = (u: number) => col![u * 3] + col![u * 3 + 1] + col![u * 3 + 2];
@@ -223,43 +230,66 @@ function spread(col: ArrayLike<number> | undefined, nor: ArrayLike<number>, pos:
     const rows = spans(R, (r) => { for (let c = 0; c < C; c++) if (kept[base + r * C + c]) return true; return false; });
     const cols = spans(C, (c) => { for (let r = 0; r < R; r++) if (kept[base + r * C + c]) return true; return false; });
     if (rows.length === R && cols.length === C) continue;
+    // a ring's last column lies on its first: the two are one line, and stand for what is either side of it
+    let ring = C > 3 && cols.length > 2 && cols.length < C;
+    for (let r = 0; r < R && ring; r++) if (apart(base + r * C, base + r * C + C - 1) > 1e-6) ring = false;
+    const round = ring ? cols.map((s, k) => (k === 0 ? [s[0], cols[cols.length - 1][1] - (C - 1), s[2]] : k === cols.length - 1 ? [s[0], s[1], cols[0][2] + C - 1] : s)) : cols;
+    const turn = (j: number) => (ring ? (((j % (C - 1)) + C - 1) % (C - 1)) : j);
+    // nor does the line beside what lies face down: there the surface turns under, and faces neither way
+    const under = (i: number, q: number) => down[base + i * C + q] || down[base + i * C + (q ? q - 1 : ring ? C - 2 : 0)] || down[base + i * C + (q < C - 1 ? q + 1 : ring ? 1 : q)];
     for (const [r, r0, r1] of rows)
-      for (const [c, c0, c1] of cols) {
+      for (let k = 0; k < cols.length; k++) {
+        const [c, c0, c1] = cols[k], [, n0, n1] = round[k];
         const v = base + r * C + c;
         if (!kept[v]) continue;
-        let x = 0, y = 0, z = 0;
+        let x = 0, y = 0, z = 0, all = 0, count = 0;
         tall.length = 0;
         for (let i = r0; i <= r1; i++) {
-          const u = base + i * C + c, t = apart(base + Math.max(0, i - 1) * C + c, base + Math.min(R - 1, i + 1) * C + c) + 1e-9;
+          const t = apart(base + Math.max(0, i - 1) * C + c, base + Math.min(R - 1, i + 1) * C + c) + 1e-9;
           tall.push(t);
-          if (!seen[u]) continue;
-          x += nor[u * 3] * t;
-          y += nor[u * 3 + 1] * t;
-          z += nor[u * 3 + 2] * t;
+          for (let j = n0; j <= n1; j++) {
+            const q = turn(j), u = base + i * C + q;
+            // each by the cloth it stands for: as wide as from the column before it to the one after
+            const w = n0 === n1 ? t : t * (apart(base + i * C + (q ? q - 1 : ring ? C - 2 : 0), base + i * C + (q < C - 1 ? q + 1 : ring ? 1 : q)) + 1e-9);
+            all += w;
+            count++;
+            if (!seen[u] || (n0 < n1 && under(i, q))) continue;
+            x += nor[u * 3] * w;
+            y += nor[u * 3 + 1] * w;
+            z += nor[u * 3 + 2] * w;
+          }
         }
-        const l = Math.hypot(x, y, z), mid = tall.reduce((a, b) => a + b, 0) / tall.length;
-        if (l > 0.2 * mid) out.nor.set([x / l, y / l, z / l], v * 3);
+        const l = Math.hypot(x, y, z);
+        if (l > (0.2 * all) / count) out.nor.set([x / l, y / l, z / l], v * 3);
         if (!col) continue;
         box.length = 0;
         weight.clear();
-        let all = 0;
+        let whole = 0;
         for (let i = r0; i <= r1; i++) for (let j = c0; j <= c1; j++) {
           const u = base + i * C + j;
           if (!seen[u]) continue;
           const w = tall[i - r0] * (apart(base + r * C + Math.max(0, j - 1), base + r * C + Math.min(C - 1, j + 1)) + 1e-9);
           box.push(u);
           weight.set(u, w);
-          all += w;
+          whole += w;
         }
         if (box.length < 3) continue;
         box.sort((p, q) => light(p) - light(q));
         let u = box[0], sum = 0;
         for (const b of box) {
           u = b;
-          if ((sum += weight.get(b)!) >= all / 2) break;
+          if ((sum += weight.get(b)!) >= whole / 2) break;
         }
         out.col!.set([col[u * 3], col[u * 3 + 1], col[u * 3 + 2]], v * 3);
       }
+    // a loop's last row lies on its first: one line as well, and with two facings it comes open when it is moved along them
+    let loop = R > 3 && rows.length < R;
+    for (let c = 0; c < C && loop; c++) if (apart(base + c, base + (R - 1) * C + c) > 1e-6) loop = false;
+    for (let c = 0; c < C && loop; c++) {
+      const a = (base + c) * 3, b = (base + (R - 1) * C + c) * 3;
+      const x = out.nor[a] + out.nor[b], y = out.nor[a + 1] + out.nor[b + 1], z = out.nor[a + 2] + out.nor[b + 2], l = Math.hypot(x, y, z);
+      if (l > 0.2) for (const o of [a, b]) out.nor.set([x / l, y / l, z / l], o);
+    }
   }
   return out;
 }
@@ -368,9 +398,11 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     // What lies on what, for layers that are thinned to a budget: each vertex's place on the grid under it and the one over it.
     // Only where one of the two is a hat's. Order held costs triangles, and held everywhere it takes a tenth of level 3
     // from what is not held: a cloak halves and its lining comes through. A body's layers are lifted clear afterwards
-    // (`settle`), which did not keep a band on its shell or a cap's cuff over hair.
+    // (`settle`), which did not keep a band on its shell or a cap's cuff over hair. And `sheet`: where the two are the
+    // faces of one hanging sheet, which is all that is found under cloth that hangs. A cloak and its lining are a finger
+    // apart and nothing lifts them clear: one that loses a fold the other keeps cuts straight through it.
     const hat = used.map((p) => /^hat_/.test(p.key));
-    const lie = (touch: Touch, i: number): Lie => {
+    const lie = (touch: Touch, i: number, sheet = false): Lie => {
       const n = touch.tri.length;
       const out = { per: TOUCH, mesh: new Int32Array(n).fill(-1), grid: new Int32Array(n), row: new Float32Array(n), col: new Float32Array(n), gap: new Float32Array(n) };
       for (let v = 0, o = 0; v < n; v++) {
@@ -380,7 +412,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
         if (t < 0) continue;
         const j = field.tri[t], a = field.tri[t + 1], b = field.tri[t + 2], c = field.tri[t + 3];
         const id = cover[j].piece[a], k = gridOf[id * 2 + 1];
-        if (k < 0 || cover[j].piece[b] !== id || cover[j].piece[c] !== id || !(hat[i] || hat[j])) continue;
+        if (k < 0 || cover[j].piece[b] !== id || cover[j].piece[c] !== id || !(hat[i] || hat[j] || (sheet && cover[i].loose?.[(v / TOUCH) | 0]))) continue;
         const g = used[j].sink.grids, base = g[k * 3], C = g[k * 3 + 2], u = touch.at[v * 3], w = touch.at[v * 3 + 1];
         const ra = ((a - base) / C) | 0, rb = ((b - base) / C) | 0, rc = ((c - base) / C) | 0, ca = (a - base) % C, cb = (b - base) % C, cc = (c - base) % C;
         out.mesh[o] = j;
@@ -391,7 +423,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
       }
       return out;
     };
-    const mesh = used.map((p, i) => ({ pos: arr(p, 'position'), si: arr(p, 'skinIndex'), sw: arr(p, 'skinWeight'), idx: cover[i].idx, grids: p.sink.grids, hidden: covered.hidden[i], care: p.key === 'body_head' ? 2.5 : p.key === 'body_eye' ? 4 : target && FACE_WEAR.test(p.key) ? 3 : 1, cares: cares[i], sides: cares[i].map((c) => (c > 1 ? 6 : 3)), col: painted(p), moves: moves(p).map((m) => m.array as ArrayLike<number>), paint: picture(p), frame: p.sink.frame, pockets: p.sink.pockets, whole: p.key === 'body_skin', id: i, nor: cover[i].nor, under: target ? lie(covered.under[i], i) : null, over: target ? lie(covered.above[i], i) : null }));
+    const mesh = used.map((p, i) => ({ pos: arr(p, 'position'), si: arr(p, 'skinIndex'), sw: arr(p, 'skinWeight'), idx: cover[i].idx, grids: p.sink.grids, hidden: covered.hidden[i], care: p.key === 'body_head' ? 2.5 : p.key === 'body_eye' ? 4 : target && FACE_WEAR.test(p.key) ? 3 : 1, cares: cares[i], sides: cares[i].map((c) => (c > 1 ? 6 : 3)), col: painted(p), moves: moves(p).map((m) => m.array as ArrayLike<number>), paint: picture(p), frame: p.sink.frame, pockets: p.sink.pockets, whole: p.key === 'body_skin', id: i, nor: cover[i].nor, under: target ? lie(covered.under[i], i, true) : null, over: target ? lie(covered.above[i], i) : null }));
     // a thing at home is thinned by itself, to the budget of a thing, and the figure to what that leaves
     const sets = new Map<string, number[]>([['', []]]);
     used.forEach((p, i) => {
@@ -422,6 +454,9 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     // and the lower one comes through. Where nothing moved by as much as the lines drawn on a surface
     // stand off it (level 0), every layer is where the full build has it. Otherwise two things are done.
     const coarse = thinned.worst > 0.0006 * K;
+    // What is left of each piece carries the shade and the facing of what went. Along that facing it is moved, too:
+    // the edge of a strap faces sideways, and lifted clear of the shirt that way the strap gets wider and no higher.
+    const look = used.map((p, i) => spread(painted(p), cover[i].nor, cover[i].pos, p.sink.grids, marks[i].kept, marks[i].seen, covered.down[i]));
     // How far thinning moved the surface, block by block: the furthest a point that went stood off the
     // straight run between the corners that stayed. Not the worst of the figure, nor of a garment: a face
     // that keeps its shape longest and a helmet down to eleven corners are a long way apart, and a
@@ -461,7 +496,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     const tuck = cover.map((c, i) => {
       const down = new Float32Array(c.pos.length / 3), far = covered.gap[i], by = covered.by[i], at = covered.at[i], { kept, seen, rim } = marks[i];
       if (!coarse || !c.solid) return down;
-      const p = c.pos, n = c.nor;
+      const p = c.pos, n = look[i].nor;
       for (let v = 0; v < down.length; v++) {
         if (!kept[v] || by[v] < 0 || (seen[v] && !rim[v])) continue;
         // what sheathes a thing has the thing in it: the leather under a scabbard's throat stays as wide as the blade
@@ -482,7 +517,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     });
     // Then every piece is kept clear of what lay under it in the full build, from the skin outwards:
     // it goes down no further than that, and up where that is not enough
-    const lift = coarse ? settle(cover.map((c, i) => ({ ...c, idx: thinned.idx[i], solid: c.solid && !still(i) })), field, covered.over, CELL, 0.002 * K, 0.012 * K, tuck) : tuck;
+    const lift = coarse ? settle(cover.map((c, i) => ({ ...c, nor: look[i].nor, idx: thinned.idx[i], solid: c.solid && !still(i) })), field, covered.over, CELL, 0.002 * K, 0.012 * K, tuck) : tuck;
 
     // the two ends of a ring are one line and the middle of a cap one point: what is there twice moves as one
     if (coarse) used.forEach((p, i) => {
@@ -505,8 +540,28 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
       }
     });
 
-    // what is left of each piece carries the shade and the facing of what went
-    const look = used.map((p, i) => spread(painted(p), cover[i].nor, cover[i].pos, p.sink.grids, marks[i].kept, marks[i].seen));
+    // The two faces of a sheet that hangs meet along its edge, where the cloth turns in to the lining. Thinned, the turn
+    // is all there is to some of the cloth's triangles, which then lie corner for corner on the lining's, and the one
+    // drawn last is the one seen: where the two meet, each goes a millimetre its own way.
+    if (coarse) {
+      const met = new Map<string, number[]>();
+      cover.forEach((c, i) => {
+        for (let v = 0; c.loose && v < c.loose.length; v++) {
+          if (!c.loose[v] || !marks[i].kept[v]) continue;
+          const key = `${Math.round(c.pos[v * 3] * 1e5)} ${Math.round(c.pos[v * 3 + 1] * 1e5)} ${Math.round(c.pos[v * 3 + 2] * 1e5)}`;
+          const at = met.get(key);
+          if (at) at.push(i, v);
+          else met.set(key, [i, v]);
+        }
+      });
+      for (const at of met.values())
+        for (let a = 0; a < at.length; a += 2)
+          for (let b = 0; b < at.length; b += 2) {
+            const n = look[at[a]].nor, m = look[at[b]].nor, v = at[a + 1] * 3, u = at[b + 1] * 3;
+            if (at[a] !== at[b] && n[v] * m[u] + n[v + 1] * m[u + 1] + n[v + 2] * m[u + 2] < 0) lift[at[a]][at[a + 1]] = Math.max(lift[at[a]][at[a + 1]], 0.001 * K);
+          }
+    }
+
     return { idx: thinned.idx, lift, look, hidden: hiddenCount, worst: thinned.worst };
   };
   // the figure first, then each thing by its carry point: a thing is laid out by itself, to its own budget
@@ -575,7 +630,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
 
   // Otherwise: bands of tiles shrunk to fit, then the face, the eye and a white patch
   const G = A >= 1024 ? 4 : 2;
-  const F = Math.round(A * (A <= 256 ? 0.5 : 0.3125));
+  const F = faceSquare(A);
   const E = Math.round(A / 16);
   const MAG = 1;
   const tiles = new Map<string, { data: Uint8Array; size: number; ext: number; area: number }>();
@@ -714,7 +769,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
   used.forEach((p, i) => {
     const ix = thinned.idx[i];
     if (!ix.length) return;
-    const pos = arr(p, 'position'), nor = arr(p, 'normal'), uv = arr(p, 'uv'), si = arr(p, 'skinIndex'), sw = arr(p, 'skinWeight');
+    const pos = arr(p, 'position'), uv = arr(p, 'uv'), si = arr(p, 'skinIndex'), sw = arr(p, 'skinWeight');
     const col = look[i].col, facing = look[i].nor;
     const own = shapeNames.map((name) => moves(p).find((m) => m.name === name)?.array ?? null);
     // a lid of a few triangles sags onto the ball where it shuts: the eyeball of a thinned build draws back as it does
@@ -747,7 +802,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
           n = o.pos.length / 3;
           at.set(key, n);
           const up = lift[i][v];
-          o.pos.push(pos[v * 3] + nor[v * 3] * up, pos[v * 3 + 1] + nor[v * 3 + 1] * up, pos[v * 3 + 2] + nor[v * 3 + 2] * up);
+          o.pos.push(pos[v * 3] + facing[v * 3] * up, pos[v * 3 + 1] + facing[v * 3 + 1] * up, pos[v * 3 + 2] + facing[v * 3 + 2] * up);
           o.nor.push(facing[v * 3], facing[v * 3 + 1], facing[v * 3 + 2]);
           if (!mine) own.forEach((m, k) => (m ? (o as typeof glass).moved[k].push(m[v * 3], m[v * 3 + 1], m[v * 3 + 2]) : (o as typeof glass).moved[k].push(0, 0, k === back ? -0.0022 * K : 0)));
           const r0 = col ? col[v * 3] : 1, g0 = col ? col[v * 3 + 1] : 1, b0 = col ? col[v * 3 + 2] : 1;
