@@ -745,7 +745,8 @@ registerPart({
     const yoke = t.m('shoulder', -0.045);
     strokes(c, 'ink', 'torso', fit, [[yoke, yoke, BACK - 1.05, BACK + 1.05]], { taper: false, width: 0.002, n: 12 });
     // the skirt hangs in a few heavy knife folds
-    const shape = { top: t.sOf(waist), hem: 0.06, offset: O, flare: 0.3, pleats: 6, pleatDepth: 0.04, sharp: true, cols: 48, clear: 0.034 };
+    // the back stays with the hips over the seat: passed to the legs at the hip joint, a stride brought the trousers' seat through it
+    const shape = { top: t.sOf(waist), hem: 0.06, offset: O, flare: 0.3, pleats: 6, pleatDepth: 0.04, sharp: true, cols: 48, clear: 0.034, seat: 0.09, bloom: 0.005 };
     skirt(c, 'main', shape);
     skirt(c, 'trim', { ...shape, range: [0.945, 1], extra: 0.003 });
     skirt(c, 'trim', { ...shape, range: [0.9, 0.918], extra: 0.002, lip: 0 });
