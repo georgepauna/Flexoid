@@ -233,7 +233,7 @@ Six clips take a thing from the body and put it back. Each draw starts standing 
 | Clips | The thing | Taken from | Ends in, starts from |
 | --- | --- | --- | --- |
 | `DrawSword` `SheatheSword` | a sword | `hipL`, across the body, the other hand laying the scabbard level and holding it | `Guard` |
-| `DrawPistol` `HolsterPistol` | a pistol | `hipR`, else `thighR` | `AimPistol` |
+| `DrawPistol` `HolsterPistol` | a pistol | `hipR`, else `thighR`, the shoulder lifting the elbow up behind it and the other hand waiting before the chest | `AimPistol` |
 | `DrawBack` `SheatheBack` | a long blade | `backR`, up over the shoulder | `Guard` |
 
 ```ts
@@ -267,7 +267,7 @@ A pocket is a carry point too: a place with nothing of its own in it, for a smal
 | `sideL` (`LeftSideCarry`) | `Hips` | a bag at the hip | back `messenger` |
 | `packL` `packR` (`…PackCarry`) | `Chest` | the side pocket of a pack on the back | back `backpack` |
 
-Seven pairs of clips go into them, each for a way the arm has to go:
+Seven pairs of clips go into them, each for a way the arm has to go. The body makes room first: the weight goes onto the other foot and the knees give a little, the eyes find the place, and the arm that has nothing to do swings against the turn of the trunk; the feet stay where they are.
 
 | Clips | Into | The move |
 | --- | --- | --- |

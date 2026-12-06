@@ -1,5 +1,5 @@
 import { clamp, lerp, smoothstep, TAU } from '../core/math';
-import { ArmPose, curve, GripAim, Pose } from './pose';
+import { ArmPose, curve, GripAim, Pose, rz } from './pose';
 import { ClipDef, stride } from './gait';
 
 /**
@@ -51,6 +51,20 @@ export function stand(p: Pose): void {
   p.fingers('both', 0.45);
   p.foot('L', { x: 0.06, z: 0.02, yaw: 18 });
   p.foot('R', { x: -0.06, z: -0.02, yaw: 14 });
+}
+
+/**
+ * The weight over one foot, added to what the pose has: `k` + is onto the left foot, − onto the right, and 1 an easy
+ * stand with all of it there. The hips go across and a little down, the pelvis drops on the side that is let go, and
+ * the spine curves back over it: the shoulders tip the other way and the head stays upright.
+ */
+export function weigh(p: Pose, k: number): void {
+  p.hipsOffset.x += 0.05 * k;
+  p.hipsOffset.y -= 0.008 * Math.abs(k);
+  p.q.Hips.premultiply(rz(5 * k));
+  p.q.Spine.multiply(rz(-3.5 * k));
+  p.q.Chest.multiply(rz(-3.5 * k));
+  p.q.Neck.multiply(rz(2 * k));
 }
 
 export const STORY: Record<string, ClipDef> = {

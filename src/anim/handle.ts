@@ -1,9 +1,9 @@
 import { BONE_NAMES, HelperBone } from '../core/bones';
 import { lerp, smoothstep } from '../core/math';
 import type { Hand } from '../hold';
-import { curve, FootPose, Pose, Reach, rx, ry, ypr } from './pose';
+import { curve, FootPose, Pose, Reach, rx, ry, rz, ypr } from './pose';
 import { ClipDef } from './gait';
-import { guardArmed, hopOver, mix3, pulse, stand, V3 } from './story';
+import { guardArmed, hopOver, mix3, pulse, stand, V3, weigh } from './story';
 import { pistol } from './combat';
 
 /**
@@ -86,10 +86,20 @@ interface Draw {
   bow?: number;
   hips?: number;
   shoulder?: number;
+  /**
+   * The body makes room for the hand as it goes for the handle: the shoulder lifted to bring the elbow up behind the
+   * thing (`shrug`, degrees), the weight onto the foot of the other side (`weigh`; 1 is all of it), the knees giving
+   * by `dip` leg lengths.
+   */
+  shrug?: number;
+  weight?: number;
+  dip?: number;
   /** The eyes go to it: pitch and yaw of the head. */
   look?: [number, number];
   /** The other hand steadies what keeps the thing: where it holds, in the thing's own axes. */
   steady?: V3;
+  /** Where the other hand has nothing to steady, it waits here for the thing (from the chest joint, world axes) and goes on from here to its place in the ready pose. */
+  meet?: { at: V3; elbow?: V3; roll?: number };
   /**
    * What keeps the thing is turned to meet the hand that takes it, by the other hand where that holds it (`steady`):
    * the bone it hangs on and its turn at the full tilt (pitch, yaw and roll in degrees). A scabbard that hangs steep
@@ -149,7 +159,10 @@ function draw(o: Draw): (p: Pose, x: number, care: number, back?: boolean) => vo
     p.q.Hips.premultiply(ry((o.hips ?? 0) * lean));
     p.q.Spine.premultiply(ry(twist)).multiply(rx((o.bow ?? 0) * 0.5 * lean));
     p.q.Chest.premultiply(ry(twist)).multiply(rx((o.bow ?? 0) * 0.5 * lean));
-    p.q[H === 'L' ? 'LeftShoulder' : 'RightShoulder'].premultiply(ry((H === 'L' ? -1 : 1) * (o.shoulder ?? 0) * lean));
+    const s = H === 'L' ? -1 : 1;
+    p.q[H === 'L' ? 'LeftShoulder' : 'RightShoulder'].premultiply(ry(s * (o.shoulder ?? 0) * lean)).multiply(rz(-s * (o.shrug ?? 0) * lean));
+    weigh(p, s * (o.weight ?? 0) * lean);
+    p.hipsOffset.y -= (o.dip ?? 0) * lean;
     if (o.look) {
       // a glance at it on the way out; putting it away, the eyes stay on the mouth until the point is in
       const last = o.via ? o.via.span[1] : o.out[1];
@@ -183,6 +196,11 @@ function draw(o: Draw): (p: Pose, x: number, care: number, back?: boolean) => vo
       p.reach(O, { at: o.steady, space: 'carry', hand: -1, mix: hold });
       p.over[O] = next ? [{ ...next, mix: (next.mix ?? 1) * (1 - hold) }] : [];
       p.curl[O] = lerp(p.curl[O], 0.85, hold);
+    } else if (o.meet) {
+      // up before the body while the other hand is still at the handle, and on to the thing as it comes
+      const next = O === 'L' ? p.reachL : p.reachR;
+      p.reach(O, { ...o.meet, space: 'body', mix: smoothstep(0.02, o.on * 1.1, x) * (next ? 1 : 1 - settle) });
+      p.over[O] = next ? [next] : [];
     }
   };
 }
@@ -225,7 +243,11 @@ const gun = draw({
   from: [0.1, 1, -0.3],
   turn: -5,
   shoulder: -8,
+  shrug: 10,
+  weight: 0.45,
+  dip: 0.012,
   look: [12, -16],
+  meet: { at: [0.02, 0.0, 0.2], elbow: [0.7, -1, -0.2], roll: 40 },
 });
 
 const back = draw({
