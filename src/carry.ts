@@ -56,7 +56,7 @@ export interface CarryInfo {
   id: CarryId;
   /** The slot of the part that gives it. */
   slot: SlotId;
-  /** What is kept there, in a word: 'sword', 'dagger', 'pistol', 'rifle', 'axe', 'bow'. A clip that draws says which kinds it is for. */
+  /** What is kept there, in a word: 'sword', 'dagger', 'pistol', a 'canteen', 'flashlight' or 'radio' on the belt, 'item' in a pocket. A clip that draws says which kinds it is for. */
   holds: string;
   /** The way out: which way and how far the thing travels before it is free, in its own axes and in metres. A blade leaves its scabbard hilt first, [0, -length, 0]; a pistol its holster butt first, [0, 0, -depth]. Zeros where it only has to be lifted off. */
   pull: [number, number, number];
@@ -107,6 +107,15 @@ export function underTails(id: CarryId): Aside | undefined {
 
 /** What a pocket holds, as a carry point says it (`CarryInfo.holds`): a thing small enough for one hand, a coin or a key between the fingers, a phone or a flask in the palm. */
 export const ITEM = 'item';
+
+/** What hangs on the belt in plain sight and is lifted off it (`CarryInfo.holds` of each): a hand takes these as it takes what is in a pocket. */
+export const HUNG = ['canteen', 'flashlight', 'radio'];
+/**
+ * A thing the hand of its own side takes, whichever hand the character is better with: what is in a pocket, what
+ * hangs on the belt. Anything else is a weapon, drawn by the hand that fights with it wherever it hangs, and worn on
+ * the other side by a left-hander.
+ */
+export const nearHand = (holds: string): boolean => holds === ITEM || HUNG.includes(holds);
 
 /** A carry point of a worn part as plain numbers (reference metres): what a game build made on another thread sends with its mesh. */
 export interface KeptData extends Omit<Kept, 'at' | 'q'> {

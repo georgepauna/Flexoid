@@ -34,7 +34,7 @@ export { fitClip } from './anim/fit';
 export type { Stance } from './anim/fit';
 export { closedHand, fingerBones, GRIP_CURL, GRIP_NAMES, gripFrame, HandGrip, PINCH, pinchedHand } from './hold';
 export type { Hand, HoldOptions } from './hold';
-export { CARRY_IDS, CARRY_NAMES, carryPoints, carryTurn, ITEM, mirrorCarry, mirrorKept } from './carry';
+export { CARRY_IDS, CARRY_NAMES, carryPoints, carryTurn, HUNG, ITEM, mirrorCarry, mirrorKept, nearHand } from './carry';
 export type { Carry, CarryId, CarryInfo, ClipCarried, ClipCarry, Kept } from './carry';
 export { usualCarry } from './anim/carry';
 export { Expression, FACE_SHAPES, headShapes, shapeFace } from './expression';
