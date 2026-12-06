@@ -232,7 +232,7 @@ Looked at frame by frame on a child with long hair, an adult, an elder in a `rob
 | | Before | Now |
 | --- | --- | --- |
 | The blade at its nearest to the head | 0.11 on a child, 0.09 on an adult, 0.07 on an elder: through the head, at 0.93 s of the draw and 0.65 s of the sheathe | 0.26, 0.26, 0.23 |
-| The hand at the hilt (`take`), child | 0.26: in her hair | 0.35 |
+| The hand at the hilt (`take`), child | 0.26: at her hair | 0.35 |
 | The forearm at its nearest, child | 0.20, at 1.05 s | 0.32 |
 | The forearm at its nearest, elder | 0.16 | 0.25 (in the guard, at the end) |
 | How far the hilt goes along the scabbard's line before the blade turns off it | 0.35 to 0.40 of the 0.72 it had to | 0.32 of 0.32 |
