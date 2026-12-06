@@ -22,7 +22,7 @@ hero.update(deltaSeconds);
 ## What you get
 
 - **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, with 30 sliders for build, proportions, posture and face on top. Four words make ordinary people of it instead: an `age` (child, adult, elder), a `build` (slight, average, athletic, heavy, heroic), a `frame` (masculine, feminine) and `features` (ten kinds of face, from square to fine) set the sliders, the lines of the face, an elder's grey hair and bent back (see [Ordinary people](#ordinary-people)). Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. Arms, legs and bare feet grow out of the body as one continuous skin: each limb starts exactly where it comes out of the torso and its edge is held by the torso's bones, so shoulders, hips and ankles stay closed and smooth in every pose.
-- **Skeleton** – 56 bones with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes, and a grip point in each hand (`LeftGrip`, `RightGrip`) takes whatever the character holds.
+- **Skeleton** – 63 bones, 52 of them with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes, seven helper bones carry what a hand moves on the body (a scabbard laid level for the draw), and a grip point in each hand (`LeftGrip`, `RightGrip`) takes whatever the character holds.
 - **Parts** – 19 slots and 271 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers four kinds of world: historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
 
   | Slot | Core | Historic & fantasy | Present day | Sci-fi | Everyday |
@@ -206,14 +206,14 @@ A sword hangs in its scabbard and a pistol sits in its holster until a hand take
 
 | Part | Carry point | On | Keeps |
 | --- | --- | --- | --- |
-| hip `scabbard` | `hipL` (`LeftHipCarry`) | `Hips` | a sword, hilt up and forward of the left hip |
+| hip `scabbard` | `hipL` (`LeftHipCarry`) | `LeftHipGear` | a sword, hilt up and forward of the left hip |
 | hip `dagger` | `hipR` (`RightHipCarry`) | `Hips` | a dagger |
 | hip `holster`, `blaster` | `hipR` | `Hips` | a pistol, butt to the rear |
 | belt `gunbelt` | `thighR` (`RightThighCarry`) | `RightUpperLeg` | a pistol, low on the thigh |
 | back `sword` | `backR` (`RightBackCarry`) | `Chest` | a long blade across the back, hilt over the right shoulder |
 
 ```ts
-f.carry.hipL;                        // { id: 'hipL', slot: 'hip', holds: 'sword', pull: [0, -0.6, 0], thing: true, filled: true, node, bone: 'Hips' }
+f.carry.hipL;                        // { id: 'hipL', slot: 'hip', holds: 'sword', pull: [0, -0.6, 0], thing: true, filled: true, node, bone: 'LeftHipGear' }
 getPart('hip', 'scabbard').keeps;    // { hipL: 'sword' }; describeCatalogue() says the same of every part
 
 const sword = f.thing('hipL');       // the outfit's own sword as an object, on its carry point; the scabbard is drawn empty behind it
@@ -232,7 +232,7 @@ Six clips take a thing from the body and put it back. Each draw starts standing 
 
 | Clips | The thing | Taken from | Ends in, starts from |
 | --- | --- | --- | --- |
-| `DrawSword` `SheatheSword` | a sword | `hipL`, across the body, the other hand steadying the scabbard | `Guard` |
+| `DrawSword` `SheatheSword` | a sword | `hipL`, across the body, the other hand laying the scabbard level and holding it | `Guard` |
 | `DrawPistol` `HolsterPistol` | a pistol | `hipR`, else `thighR` | `AimPistol` |
 | `DrawBack` `SheatheBack` | a long blade | `backR`, up over the shoulder | `Guard` |
 
@@ -248,6 +248,8 @@ f.getClip('DrawPistol').userData.carry;  // { hand: 'R', point: 'thighR', holds:
 A clip like these is baked for the character that plays it: the hand is sent to the carry point itself, so it closes on the hilt of a child, a heavy build, a stooped elder and whatever the outfit, and the first of the clip's places that the outfit has is the one it goes to. Where the outfit has none (`given: false`) the hand goes where such a thing usually hangs, and nothing changes hands. The moments are `reach` (the hand closes on the handle), `take` (the thing leaves its place in that hand), and on the way back `stow` (it is home, the hand still on it) and `release`; `hands` has the same times. `f.update` moves the thing at `take` and `stow`: the outfit's own, or whatever sits on the carry point; `f.handling = false` leaves it to you, and `onMark` hears the moments either way. Between `reach` and the thing coming clear, and again on the way in, the clip turns the grip point so that a blade stays threaded through the mouth of its scabbard.
 
 They are gestures too (`gesture: 'upper'`, see [A gesture over a gait](#a-gesture-over-a-gait)): `f.gesture('DrawSword')` over a walk or a run draws without breaking stride.
+
+**What a hand moves on the body.** A scabbard hangs steep, and a blade that left it along that line would bring the hilt up past the chin. So the scabbard hangs on a bone of its own, `LeftHipGear`: the other hand lays it level as the sword hand comes for the hilt, the blade leaves forward at the height of the hip, and putting it away the scabbard is held level until the point is home. Seven such helper bones end the skeleton (`HELPER_BONES`): `LeftHipGear` and `RightHipGear` for what hangs at a hip, `BackGear` for what lies across the back, `LeftSkirt` / `RightSkirt` and `LeftLapel` / `RightLapel` for the front of a coat below the waist and over the chest. A clip turns one only for what the outfit hangs on it, and so far that is the hip scabbard; the others are at rest in every clip. In a file with `bones: 'used'` they are always in the skeleton and have tracks only where something hangs on them. A game that splits a clip into halves by bone names itself counts them to the upper half, as `upperBody(clip, 'upper')` does.
 
 **The left hand.** `leftHanded: true` in the config (or `f.setLeftHanded(true)`) wears what the outfit keeps on the other side, the sword on the right hip, the holster on the left, and plays every clip with something in a hand, every draw and the whole fight the other way round: `isHanded(name)` says which. The clip keeps its name; its `userData` has `mirrored: true` and the hands, moments and carry point of the other side. `f.play(name, { mirror: true })` does it for one clip, and a part alone can be worn the other way round with `{ id: 'scabbard', mirror: true }`.
 
@@ -295,7 +297,7 @@ In an exported file the carry points are nodes under their bones, named as in th
 ```ts
 import { carryPoints, marksPassed } from 'flexoid';
 
-const carry = carryPoints(gltf.scene);        // { hipL: { node, bone: 'Hips', holds: 'sword', pull, thing, filled }, … }
+const carry = carryPoints(gltf.scene);        // { hipL: { node, bone: 'LeftHipGear', holds: 'sword', pull, thing, filled }, … }
 carry.hipL.node.add(sword);                   // made like a held thing: it hangs hilt up in the scabbard
 
 const use = clip.userData.carry;              // of DrawSword: { hand: 'R', point: 'hipL', holds: 'sword', given: true }
@@ -694,10 +696,10 @@ scene.add(person.object);                                   // every level plays
 
 | Level | For | Triangles | Texture | Bones | Differs from the full build in |
 |---|---|---|---|---|---|
-| 0 | close-ups, portraits, a character screen | no budget: 44,000–80,000 | 2048 px, and two of 256 px | 56 | 0.00% of the picture (0.05%) |
-| 1, the default | the distance a game shows people at | 8,000 | 1024 px | 56 | 0.8% (2.6%) |
-| 2 | further off, small screens | 5,000 | 512 px | 38 | 1.7% (4.7%) |
-| 3 | a crowd | 2,500 | 256 px | 38 | 4.4% (10.2%) |
+| 0 | close-ups, portraits, a character screen | no budget: 44,000–80,000 | 2048 px, and two of 256 px | 63 | 0.00% of the picture (0.05%) |
+| 1, the default | the distance a game shows people at | 8,000 | 1024 px | 63 | 0.8% (2.6%) |
+| 2 | further off, small screens | 5,000 | 512 px | 45 | 1.7% (4.7%) |
+| 3 | a crowd | 2,500 | 256 px | 45 | 4.4% (10.2%) |
 
 The last column is how the levels are graded: by what is lost, not by a count. Every preset is drawn from three sides as the full build and as the game build, ink lines on, the figure about 500 px tall, and the pixels whose colour is off by more than a quarter of its range are counted: the median of the 177 views, the worst of them in brackets. Levels 2 and 3 are judged closer up here than they are meant to be seen.
 
@@ -715,7 +717,7 @@ At every level the result is one mesh, `game_opaque`, and a second, `game_glass`
 | `triangles` | 8000 | the budget for the whole figure; `0` for none (level 0) |
 | `tolerance` | none | thin by what is lost instead of to a count: a row goes only while the surface moves less than this, in metres on a 1.75 m figure. Level 0 uses 0.0002; with 0.001 it has another 10–25% fewer triangles |
 | `atlas` | 1024 | side of the texture in pixels: 256, 512, 1024 or 2048 |
-| `bones` | `'all'` | `'few'` hangs ring and little fingers on the middle finger's bones and fingertips on the joint before: 38 bones to export instead of 56 |
+| `bones` | `'all'` | `'few'` hangs ring and little fingers on the middle finger's bones and fingertips on the joint before: 45 bones to export instead of 63 |
 | `detail` | 0.5 | the detail the character is built at before thinning; level 0 takes the character's own |
 | `lines` | `false` | `true` keeps drawn lines (seams, a plaid, stitches) as geometry, `'ink'` the ink channel as well (level 0) |
 | `sharp` | `false` | the atlas of level 0: tiles at full size, with the roughness, metalness and glow textures |

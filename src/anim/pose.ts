@@ -66,8 +66,10 @@ export interface Reach {
    * With a hand turned to a handle (`hand`): the side of the handle the wrist is on, in the chest's frame as `elbow`
    * is. The hand that goes to a hilt at the far hip comes to it from the front. Left out, whichever side is the least
    * turn; in a pocket or a bag (`CarryInfo.inside`), the side the place itself has it, palm the way it faces there.
+   * 'arm': the side the forearm comes from, wherever the handle and the arm have got to. A fixed side fails where the
+   * handle comes to point that way itself, as a hilt does on its way out of a scabbard that was laid level.
    */
-  from?: [number, number, number];
+  from?: [number, number, number] | 'arm';
   /** Which way the elbow points, in the chest's frame: default down, a little out and back. */
   elbow?: [number, number, number];
   /**
@@ -138,6 +140,12 @@ export class Pose {
   over: { L: Reach[]; R: Reach[] } = { L: [], R: [] };
   /** Which way the thing in each hand points, where the clip says (see `grip`). */
   grips: { L: GripAim | null; R: GripAim | null } = { L: null, R: null };
+  /**
+   * In a clip that draws or puts away: the turn of the bone its place hangs on as the hands are to take it, where
+   * that is not the turn the bone has. A scabbard let go of swings back by itself, and the hand that has just drawn
+   * from it is not to follow.
+   */
+  carryTurn: { bone: BoneName; q: Quaternion } | null = null;
 
   constructor() {
     for (const n of BONE_NAMES) this.q[n] = new Quaternion();
@@ -155,6 +163,7 @@ export class Pose {
     this.grips.L = this.grips.R = null;
     this.index.L = this.index.R = null;
     this.thumb.L = this.thumb.R = null;
+    this.carryTurn = null;
     return this;
   }
 
@@ -266,6 +275,10 @@ export class Pose {
     if (this.reachR) this.reachR = there(this.reachR);
     this.over.L = this.over.L.map(there);
     this.over.R = this.over.R.map(there);
+    if (this.carryTurn) {
+      const b = this.carryTurn.bone;
+      this.carryTurn = { bone: (b.startsWith('Left') ? 'Right' + b.slice(4) : b.startsWith('Right') ? 'Left' + b.slice(5) : b) as BoneName, q: flip(this.carryTurn.q.clone()) };
+    }
     const way = <T>(v: T): T => (Array.isArray(v) ? ([-v[0], v[1], v[2]] as T) : v);
     for (const side of ['L', 'R'] as const) {
       const g = this.grips[side];
@@ -482,7 +495,7 @@ export class Solver {
       const q = hipsQ.clone();
       for (const bone of chain) {
         at.add(_v.copy(this.off[bone]).applyQuaternion(q));
-        q.multiply(p.q[bone]);
+        q.multiply(p.carryTurn?.bone === bone ? p.carryTurn.q : p.q[bone]);
       }
       kept = { at: at.add(_v.copy(k.at).sub(rig.joints[k.bone]).applyQuaternion(q)), q: q.multiply(k.q) };
     }
@@ -564,7 +577,7 @@ export class Solver {
           const all = new Quaternion().setFromUnitVectors(_y.set(0, 1, 0).applyQuaternion(_q.copy(handW).multiply(g.quaternion)), want);
           if (r.from || inside) {
             // in a pocket the place says which way the palm faces too: the wrist is where a hand lying in it has it
-            const from = r.from ? new Vector3(r.from[0] * s, r.from[1], r.from[2]).applyQuaternion(chestQ) : new Vector3().copy(g.position).negate().applyQuaternion(_q.copy(g.quaternion).invert().premultiply(lie.q));
+            const from = r.from === 'arm' ? new Vector3(-s, 0, 0).applyQuaternion(lowerW) : r.from ? new Vector3(r.from[0] * s, r.from[1], r.from[2]).applyQuaternion(chestQ) : new Vector3().copy(g.position).negate().applyQuaternion(_q.copy(g.quaternion).invert().premultiply(lie.q));
             from.addScaledVector(want, -from.dot(want));
             const has = _y.copy(g.position).negate().applyQuaternion(_q.copy(all).multiply(handW));
             has.addScaledVector(want, -has.dot(want));

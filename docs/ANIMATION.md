@@ -88,17 +88,19 @@ In such a clip a reach can be made in the carry point's own frame:
 | `space: 'carry'` | `at` is in the axes of the thing kept there, not mirrored, and it is the hand's **grip point** that goes to it, not the wrist: `[0, 0, 0]` is the hand closed on the hilt |
 | `out` 0..1 | how far along the way out (`CarryInfo.pull`) the thing has come. The hand goes no further than the arm can follow: past that, it stays where the way leaves its reach |
 | `hand` −1..1 | how far the hand is turned to lie along the handle. 1 by default with `'carry'`, 0 elsewhere; give it to a later reach while the blade is still coming out. Below 0 the hand lies the other way round, thumb to the mouth (the hand that steadies a scabbard) |
-| `from: [x, y, z]` | the side of the handle the wrist is on, in the chest's frame as `elbow` is. A hand that crosses to the far hip must come to the hilt from the front, or the forearm goes through the belly |
+| `from: [x, y, z]` | the side of the handle the wrist is on, in the chest's frame as `elbow` is. A hand that crosses to the far hip must come to the hilt from the front, or the forearm goes through the belly. `'arm'`: the side the forearm is on, wherever arm and handle have got to. Use it where the handle turns on the way (a scabbard that is laid level): with a fixed side the hand flips over at the moment the handle comes to point that way itself, which shows as a blade that dangles for a few frames |
 
 The hand's turn is split the way an arm does it: the forearm takes what is twist about itself (up to 2 rad), the wrist the rest (up to 1.2 rad). `p.grip(side, { stowed })` (0..1) lays the thing along its way out instead of along the hand: `threaded(at, q, pull, grip, K)` in `pose.ts` turns it about the mouth of what keeps it, 7 cm out from home, so a blade runs through the mouth wherever the hand has got to, and lets go of that by itself (`near`) once the point is 30 cm clear. The solver uses the same function for the hand, which is what keeps hand and thing agreed.
 
 `draw(o)` in `handle.ts` builds a draw from a few numbers, and every put-away is its draw played backwards through a time map (`away(d, keys)`), slower at the mouth:
 
 - `on`: when the hand closes on the handle; `out: [from, to]`: the pull; `clear`: when the thing is free; `into`: the settle into the ready pose (`ready`, a pose function such as `guardArmed`).
-- `via`: a point the hand passes between the pull and the ready pose, where the straight line would cross the body or the face.
-- `swing`: where the thing's +Y points on the way from its place to the ready pose, so a long blade goes round the head and not through it.
+- `via`: a point the hand passes between the pull and the ready pose, where the straight line would cross the body or the face; for the sword it is the follow-through, up and out before the hand comes in to the guard.
+- `swing`: where the thing's +Y points on the way from its place to the ready pose, so a long blade goes round the head and not through it. The first is the way it points as it leaves; `swung` is when it is round, `whip` how far past the last it goes and comes back. `free` is how soon after `clear` the thing is the hand's own.
+- `tilt: { bone, to }`: what keeps the thing is turned to meet the hand, on its helper bone (`HELPER_BONES`), `to` in degrees of pitch, yaw and roll at the full tilt. The hip scabbard hangs 32° off the vertical and is laid level, so the blade leaves forward at the hip. Drawing, it is let go as the point clears and swings back by itself; put away (`back` in the builder) it is held until the point is home. While it swings back the hand keeps to the line it was held on: `Pose.carryTurn` gives the solver that turn of the bone in place of the one it has.
+- `steps`: the feet go to the ready pose in a step each (`stepTo`), the hips over the standing foot and giving as the other lands, instead of sliding there with the body.
 - `turn`, `bow`, `hips`, `shoulder`, `look`: what the trunk, the shoulder and the eyes give to the reach. The arm is short for a cross-body draw (0.27 m and 0.25 m); the trunk makes up the rest, and holds until the pull is over.
-- `elbow`, `from`: as on the reach. `steady`: a place on the carrier for the other hand.
+- `elbow`, `from`: as on the reach; `elbowOut` is where the elbow points at the end of the pull. `steady`: a place on the carrier for the other hand, which is there before the taking hand, holds through the pull and, putting away, until the thing is home.
 
 The body mixes from standing easy to the ready pose with `mixPose(p, to, k)`, which blends whole poses, their reaches included.
 

@@ -1,9 +1,9 @@
-import { BONE_NAMES } from '../core/bones';
+import { BONE_NAMES, HelperBone } from '../core/bones';
 import { lerp, smoothstep } from '../core/math';
 import type { Hand } from '../hold';
-import { curve, Pose, Reach, rx, ry, ypr } from './pose';
+import { curve, FootPose, Pose, Reach, rx, ry, ypr } from './pose';
 import { ClipDef } from './gait';
-import { guardArmed, mix3, pulse, stand, V3 } from './story';
+import { guardArmed, hopOver, mix3, pulse, stand, V3 } from './story';
 import { pistol } from './combat';
 
 /**
@@ -45,6 +45,13 @@ export function mixPose(p: Pose, to: (p: Pose) => void, k: number): Pose {
   return o;
 }
 
+/** A foot taken from one spot to another in a step while k goes 0 → 1: lifted on the way, the toes last off the floor and first on it. */
+export function stepTo(f: Required<FootPose>, a: Required<FootPose>, b: Required<FootPose>, k: number, lift = 0.05): void {
+  for (const key of FOOT) f[key] = lerp(a[key], b[key], k);
+  f.y += hopOver(k, lift);
+  f.pitch += 12 * Math.sin(Math.PI * k);
+}
+
 interface Draw {
   hand: Hand;
   /** The pose it ends in. */
@@ -55,16 +62,25 @@ interface Draw {
   out: [number, number];
   /** Carried clear through a point (from the chest joint, world axes) on the way to the ready pose: where a long blade leaves its scabbard. */
   via?: { at: V3; elbow?: V3; span: [number, number] };
-  /** Once it is clear, the way a blade swings round to where the ready pose has it: where its point goes, in turn. */
+  /**
+   * Once it is clear, the way a blade swings round to where the ready pose has it: where its point goes, in turn,
+   * the first as it leaves what kept it. `swung` is when it is round (default a tenth of a second before the hand
+   * has settled), `whip` how far past the last it goes before it comes back to it, as a share of the last turn.
+   */
   swing?: V3[];
+  swung?: number;
+  whip?: number;
   /** The body goes over into the ready pose, and the hand settles there. */
   body: [number, number];
   into: [number, number];
-  /** By when the thing is the hand's own, to point where the ready pose has it. */
+  /** When the thing is free of what kept it, and how long it then takes to be the hand's own, pointing where the swing or the ready pose has it (default 0.22 s). */
   clear: number;
+  free?: number;
+  /** Where the elbow points with the hand on the handle, and at the end of the pull where that is elsewhere. */
   elbow?: V3;
+  elbowOut?: V3;
   /** The side of the handle the wrist comes to (`Reach.from`). */
-  from?: V3;
+  from?: V3 | 'arm';
   /** The trunk helps while the hand is at the handle: the chest turned (degrees, + to the character's left) and bowed, the hips turned the other way to bring the thing round, the shoulder rolled forward. */
   turn?: number;
   bow?: number;
@@ -74,22 +90,58 @@ interface Draw {
   look?: [number, number];
   /** The other hand steadies what keeps the thing: where it holds, in the thing's own axes. */
   steady?: V3;
+  /**
+   * What keeps the thing is turned to meet the hand that takes it, by the other hand where that holds it (`steady`):
+   * the bone it hangs on and its turn at the full tilt (pitch, yaw and roll in degrees). A scabbard that hangs steep
+   * is laid level, so the blade leaves it forward and not up past the face.
+   */
+  tilt?: { bone: HelperBone; to: V3 };
+  /** The feet go over to the ready pose in a step each: from when to when, left and right. Left out, they go with the body. */
+  steps?: { L: [number, number]; R: [number, number] };
 }
 
-/** `x` is seconds into the draw; `care` 0..1 is how much the eyes help (putting away takes more than taking out). */
-function draw(o: Draw): (p: Pose, x: number, care: number) => void {
+/**
+ * `x` is seconds into the draw; `care` 0..1 is how much the eyes help (putting away takes more than taking out).
+ * `back` says the draw is being run backwards to put the thing away: the other hand is then on what keeps it before
+ * the thing comes, and not only until it has left.
+ */
+function draw(o: Draw): (p: Pose, x: number, care: number, back?: boolean) => void {
   const H = o.hand;
   const O = H === 'L' ? 'R' : 'L';
   const go = curve([[0, 0], [o.on * 0.3, 0.12], [o.on * 0.85, 0.96], [o.on, 1]]);
-  return (p, x, care) => {
+  const _l = { ...new Pose().footL }, _r = { ...new Pose().footR };
+  const swung = o.swung ?? o.into[1] - 0.1;
+  const whip = o.whip ? curve([[o.clear, 0], [swung, 1 + o.whip], [swung + 0.22, 1]]) : (x: number) => smoothstep(o.clear, swung, x);
+  return (p, x, care, back = false) => {
     stand(p);
+    Object.assign(_l, p.footL);
+    Object.assign(_r, p.footR);
     const k = smoothstep(o.body[0], o.body[1], x);
     const to = mixPose(p, o.ready, k);
+    if (o.steps) {
+      // a step with each foot, the hips over the one that stands and giving as the other lands
+      const kl = smoothstep(o.steps.L[0], o.steps.L[1], x), kr = smoothstep(o.steps.R[0], o.steps.R[1], x);
+      stepTo(p.footL, _l, to.footL, kl);
+      stepTo(p.footR, _r, to.footR, kr);
+      p.hipsOffset.x += 0.03 * (Math.sin(Math.PI * kr) - Math.sin(Math.PI * kl));
+      p.hipsOffset.y -= 0.014 * (pulse(x, o.steps.L[1] - 0.06, o.steps.L[1] + 0.02, o.steps.L[1] + 0.04, o.steps.L[1] + 0.2) + pulse(x, o.steps.R[1] - 0.06, o.steps.R[1] + 0.02, o.steps.R[1] + 0.04, o.steps.R[1] + 0.2));
+    }
+    // the other hand on what keeps the thing: there before the hand that takes it, and until the thing has left
+    const hold = o.steady ? smoothstep(0.02, o.on * 0.6, x) * (1 - (back ? smoothstep(o.clear + 0.12, o.into[1], x) : smoothstep(o.out[1] - 0.02, o.out[1] + 0.22, x))) : 0;
+    if (o.tilt) {
+      // laid level as the hand comes for it; let go once the thing is out, it swings back and hangs still
+      const since = x - o.out[1];
+      const up = smoothstep(o.on * 0.35, o.on * 0.9, x);
+      const tilt = back ? up * (1 - smoothstep(o.clear + 0.2, o.into[1] - 0.05, x)) : since < 0 ? up : Math.exp(-6 * since) * Math.cos(9 * since) * (1 - smoothstep(o.into[1] - 0.25, o.into[1], x));
+      p.q[o.tilt.bone].copy(ypr(o.tilt.to[0] * tilt, o.tilt.to[1] * tilt, o.tilt.to[2] * tilt));
+      // the hand that has drawn is still where the blade left: by what kept it as it was held, not as it swings
+      if (!back && since > 0) p.carryTurn = { bone: o.tilt.bone, q: ypr(o.tilt.to[0], o.tilt.to[1], o.tilt.to[2]) };
+    }
     const ready = H === 'L' ? to.reachL : to.reachR;
     const at = go(x);
     const grab = smoothstep(o.on - 0.09, o.on + 0.02, x);
     const out = smoothstep(o.out[0], o.out[1], x);
-    const held = 1 - smoothstep(o.clear, o.clear + 0.22, x);
+    const held = 1 - smoothstep(o.clear, o.clear + (o.free ?? 0.22), x);
     const settle = smoothstep(o.into[0], o.into[1], x);
     // the trunk goes with the hand to the handle and comes away as the thing comes out
     const lean = pulse(x, 0, o.on * 0.75, o.out[1] - 0.12, o.out[1] + 0.25);
@@ -105,8 +157,8 @@ function draw(o: Draw): (p: Pose, x: number, care: number) => void {
       p.q.Neck.multiply(ypr(o.look[0] * 0.4 * see, o.look[1] * 0.4 * see, 0));
       p.q.Head.multiply(ypr(o.look[0] * 0.6 * see, o.look[1] * 0.6 * see, 0));
     }
-    const list: Reach[] = [{ at: [0, 0, 0], space: 'carry', out, mix: at, elbow: o.elbow, from: o.from }];
-    if (o.via) list.push({ at: o.via.at, space: 'body', elbow: o.via.elbow, hand: held, mix: smoothstep(o.via.span[0], o.via.span[1], x) });
+    const list: Reach[] = [{ at: [0, 0, 0], space: 'carry', out, mix: at, elbow: o.elbow && o.elbowOut ? mix3(o.elbow, o.elbowOut, out) : o.elbow, from: o.from }];
+    if (o.via) list.push({ at: o.via.at, space: 'body', elbow: o.via.elbow, hand: held, from: o.from, mix: smoothstep(o.via.span[0], o.via.span[1], x) });
     if (ready) list.push({ ...ready, hand: held, mix: settle });
     else for (const r of list) r.mix = (r.mix ?? 1) * (1 - settle);
     p.reach(H, list[0]);
@@ -120,16 +172,17 @@ function draw(o: Draw): (p: Pose, x: number, care: number) => void {
     const end = to.grips[H];
     if (o.swing) {
       const keys = end?.up && end.up !== 'other' ? [...o.swing, end.up] : o.swing;
-      const f = smoothstep(o.clear, o.into[1] - 0.1, x) * (keys.length - 1);
-      const i = Math.min(keys.length - 2, Math.floor(f));
+      // past the last by a share of the last turn, and back
+      const w = whip(x);
+      const f = Math.min(w, 1) * (keys.length - 1) + Math.max(0, w - 1);
+      const i = Math.max(0, Math.min(keys.length - 2, Math.floor(f)));
       p.grip(H, { up: keys.length > 1 ? mix3(keys[i], keys[i + 1], f - i) : keys[0], mix: end ? 1 : pulse(x, o.clear - 0.1, o.clear, o.into[0] + 0.1, o.into[1]), stowed: held });
     } else p.grip(H, { ...(end ? { ...end, mix: settle } : {}), stowed: held });
     if (o.steady) {
-      const there = pulse(x, 0.02, o.on * 0.8, o.out[1] - 0.1, o.out[1] + 0.2);
       const next = O === 'L' ? p.reachL : p.reachR;
-      p.reach(O, { at: o.steady, space: 'carry', hand: -1, mix: there });
-      p.over[O] = next ? [next] : [];
-      p.curl[O] = lerp(p.curl[O], 0.8, there);
+      p.reach(O, { at: o.steady, space: 'carry', hand: -1, mix: hold });
+      p.over[O] = next ? [{ ...next, mix: (next.mix ?? 1) * (1 - hold) }] : [];
+      p.curl[O] = lerp(p.curl[O], 0.85, hold);
     }
   };
 }
@@ -139,19 +192,25 @@ const sword = draw({
   ready: (p) => guardArmed(p),
   on: 0.36,
   out: [0.42, 0.72],
-  via: { at: [0.34, 0.33, 0.36], elbow: [0.6, -0.6, -0.4], span: [0.6, 0.94] },
-  swing: [[0.5, -0.6, 0.3], [0.2, 0, 1]],
-  body: [0.5, 1.2],
-  into: [0.96, 1.32],
-  clear: 0.84,
+  via: { at: [0.34, 0.2, 0.5], elbow: [0.9, -0.4, -0.3], span: [0.72, 0.96] },
+  swing: [[0.4, -0.35, -0.85], [0.95, -0.15, 0.1], [0.45, 0.15, 0.9], [-0.1, 0.55, 0.85]],
+  swung: 1.12,
+  whip: 0.25,
+  body: [0.3, 1.1],
+  into: [0.74, 1.22],
+  clear: 0.72,
+  free: 0.14,
   elbow: [0.7, -0.3, 0.9],
-  from: [0.5, 0.3, 1],
+  elbowOut: [0.9, -0.5, -0.3],
+  from: 'arm',
   turn: 22,
   bow: 12,
   hips: -8,
   shoulder: 18,
   look: [22, 24],
-  steady: [0, 0.27, 0],
+  steady: [0, 0.17, 0],
+  tilt: { bone: 'LeftHipGear', to: [34, -18, 0] },
+  steps: { L: [0.06, 0.34], R: [0.44, 0.72] },
 });
 
 const gun = draw({
@@ -187,9 +246,9 @@ const back = draw({
 });
 
 /** A draw run backwards for putting away: [seconds, seconds into the draw] keys. The slow part is finding the mouth. */
-export const away = (d: (p: Pose, x: number, care: number) => void, keys: [number, number][], care = 1) => {
+export const away = (d: (p: Pose, x: number, care: number, back?: boolean) => void, keys: [number, number][], care = 1) => {
   const x = curve(keys);
-  return (p: Pose, t: number) => d(p, x(t), care);
+  return (p: Pose, t: number) => d(p, x(t), care, true);
 };
 
 export const HANDLE: Record<string, ClipDef> = {

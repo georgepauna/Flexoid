@@ -209,6 +209,7 @@ The quickest way in is to read the two or three stock parts closest to what you 
 - In between: `skinAt(tube, t)` (the body's weights at a height), `mixSkin(['Hips', 0.6], ['Spine', 0.4])`, `skinMix`, or a function from position to `Skin` for a shape that spans a joint (a long holster, a scabbard).
 - Capes and anything that should swing use the four cape bones (`capeSkin`); their motion is solved when clips are baked.
 - Things carried at the hip are rigid on `Hips`. They do not swing, and a hanging hand can pass through them; keep them compact and outside the hand's arc.
+- What a hand moves on its way to something else hangs on a helper bone (`HELPER_BONES` in `src/core/bones.ts`): the hip scabbard is rigid on `LeftHipGear` and its carry point is on that bone too (`bone` in `c.keep`), with the hangers blended from `Hips` to it, so the draw can lay it level. `RightHipGear`, `BackGear`, `LeftSkirt` / `RightSkirt` and `LeftLapel` / `RightLapel` are there for the same use and at rest in every clip until a part hangs something on them and a clip turns it (`tilt` in `draw`, `docs/ANIMATION.md`). Write for the left bone; a part worn the other way round is mirrored to the right one.
 
 ## Budget
 

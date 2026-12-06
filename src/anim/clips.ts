@@ -463,8 +463,8 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   Angry: [stepR(0.27)],
   Startled: [steps(0.2)],
   PickUp: [reach(0.85)],
-  DrawSword: [reach(0.36), take(0.4)],
-  SheatheSword: [stow(1.46), release(1.6)],
+  DrawSword: [stepL(0.3), reach(0.36), take(0.4), stepR(0.68)], // a step with each foot into the guard, and back out of it
+  SheatheSword: [stepR(1.38), stow(1.46), release(1.6), stepL(1.88)],
   DrawPistol: [reach(0.24), take(0.27), reachL(0.75)], // the other hand comes to the butt as the pistol comes level
   HolsterPistol: [releaseL(0.2), stow(0.86), release(0.98)],
   DrawBack: [reach(0.42), take(0.46)],
