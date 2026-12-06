@@ -3,13 +3,13 @@ import { BONE_COUNT, BONE_INDEX, BoneName, Skin } from '../core/bones';
 import { sweep } from '../core/builder';
 import { angDiff, clamp, DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
 import { ball, box, cyl, facing, lathe, sheet, xf } from '../core/prims';
-import { makeRing, Tube } from '../core/tube';
+import { Tube } from '../core/tube';
 import type { FlexoidConfig } from '../config';
 import { Ctx, Cover, Side, themed } from './types';
 import { ITEM } from '../carry';
 import type { CarryId } from '../carry';
 import { beltPouch } from './pockets';
-import { BACK, band, creases, finer, FRONT, frontLayer, INK, joint, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skinAt, skirt, skirtLines, SkirtOpts, pleatLines, spread, Stroke, strokes, topEase, topLayer, torsoEase, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, creases, finer, FRONT, frontLayer, HIP_LENGTH, INK, joint, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skinAt, outsideThighs, skirt, skirtLines, SkirtOpts, pleatLines, spread, Stroke, strokes, topEase, topLayer, torsoEase, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bodyLines, buttons, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, torsoCover, vneck } from './tops';
 import { legLines, outer } from './bottoms';
 import { backScale, baldric, onTorso, Pt, ribbon, slung, stand as backStand, torsoSkin } from './back';
@@ -158,7 +158,7 @@ registerPart({
     );
     if (!c.ragged) cuffs(c, 'trim', wrist, sl(0, wrist) - 0.001, 0.04, 0.005);
     // the skirt: stiff padded channels, split at the front
-    const shape = { top: t.sOf(waist), hem: c.d.hipY - 0.115, offset: O, flare: 0.13, pleats: 12, pleatDepth: 0.007, stiff: 0.05, cols: 48, clear: 0.046, bloom: 0.009, blend: [0.09, -0.02] as [number, number], rows: 12, theta: [FRONT + 0.07, FRONT + TAU - 0.07] as [number, number] };
+    const shape = { top: t.sOf(waist), hem: c.d.hipY - 0.115, offset: O, flare: 0.04, pleats: 12, pleatDepth: 0.007, stiff: 0.05, cols: 48, ...HIP_LENGTH, bloom: 0.009, rows: 12, theta: [FRONT + 0.07, FRONT + TAU - 0.07] as [number, number] };
     skirt(c, 'main', shape);
     if (!c.ragged) skirt(c, 'trim', { ...shape, range: [10 / 12, 1], extra: 0.003 });
     skirtLines(c, 'ink', shape, spread(FRONT + 0.07 + TAU / 24, FRONT + TAU - 0.07 - TAU / 24, 11), [2 / 12, c.ragged ? 1 : 10 / 12], 0.006);
@@ -315,7 +315,7 @@ registerPart({
     });
     if (!c.ragged) cuffs(c, 'under', wrist, us(0, wrist) - 0.0005, 0.03, 0.0035);
     // the skirt of the mail ends in points
-    const mail = { top: t.sOf(waist), hem: d.hipY - 0.19, offset: O, flare: 0.1, cols: 48, clear: 0.04, bloom: 0.009, stiff: 0.1, blend: [0.09, -0.02] as [number, number], rows: 14, hemFn: (th: number) => 0.03 * Math.abs((((th * 8) / TAU) % 1) * 2 - 1) };
+    const mail = { top: t.sOf(waist), hem: d.hipY - 0.19, offset: O, flare: 0.03, cols: 48, ...HIP_LENGTH, bloom: 0.009, stiff: 0.1, rows: 14, hemFn: (th: number) => 0.03 * Math.abs((((th * 8) / TAU) % 1) * 2 - 1) };
     skirt(c, 'mail', mail);
     for (const v of [0.3, 0.56, 0.8]) skirt(c, 'ink', { ...mail, range: [v, v + 0.012], extra: 0.0012, lip: 0, theta: [BACK - 1.9 + v, BACK - 0.5 + v] });
     for (const v of [0.42, 0.68]) skirt(c, 'ink', { ...mail, range: [v, v + 0.012], extra: 0.0012, lip: 0, theta: [BACK + 0.6 - v, BACK + 1.8 - v] });
@@ -473,7 +473,7 @@ registerPart({
     torsoStrokes(c, 'ink', fit, [[t.m('chest', 0.08), t.m('chest', 0.04), 1.35, 0.7], [t.m('waist', 0.08), t.m('waist', 0.04), 1.3, 0.45]], {}, BACK);
     strokes(c, 'ink', 'torso', fit, [[waist + 0.03 / L, t.m('shoulder', -0.02), BACK, BACK]], { taper: false, width: 0.0018 });
     // the skirt of the jacket, to the top of the thigh
-    const shape = { top: t.sOf(waist), hem: c.d.hipY - 0.14, offset: O, flare: 0.14, cols: 44, clear: 0.04, bloom: 0.012, stiff: 0.12, pleats: 5, pleatDepth: 0.008, blend: [0.09, -0.02] as [number, number], rows: 14 };
+    const shape = { top: t.sOf(waist), hem: c.d.hipY - 0.14, offset: O, flare: 0.05, cols: 44, ...HIP_LENGTH, bloom: 0.012, stiff: 0.12, pleats: 5, pleatDepth: 0.008, rows: 14 };
     skirt(c, 'main', shape);
     if (!c.ragged) skirt(c, 'trim', { ...shape, range: [12 / 14, 1], extra: 0.0028 });
     skirt(c, 'trim', { ...shape, theta: [wrap - 0.05, wrap + 0.05], range: [0, c.ragged ? 1 : 12 / 14], extra: 0.0026, lip: 0, cols: 2 });
@@ -517,13 +517,9 @@ registerPart({
 
 // ---- bottoms ---------------------------------------------------------------------------
 
-const _ring = makeRing();
-
 /** A point on a skirt made with `skirt()`: the same arithmetic, for whatever hangs against the cloth. */
 function onSkirt(c: Ctx, o: SkirtOpts, theta: number, y: number, lift = 0): Pt {
   const torso = c.t.torso;
-  const leg = c.t.legL;
-  const d = c.d;
   const widest = torso.m('hips');
   const hipsY = torso.sOf(widest);
   const hem = o.hem - (o.hemFn ? o.hemFn(theta) : 0);
@@ -538,21 +534,14 @@ function onSkirt(c: Ctx, o: SkirtOpts, theta: number, y: number, lift = 0): Pt {
   }
   let x = _p.x * grow + _n.x * gap;
   let z = _p.z * grow + _n.z * gap;
-  if (y < d.hipY + 0.04) {
-    const room = o.room === false ? 0 : c.has('bottom', 'bulky') ? 0.02 : c.has('bottom', 'trousers') ? 0.01 : 0;
-    const clear = (o.clear ?? Math.max(0.014, o.offset * 0.7)) + room;
-    const r = Math.hypot(x, z) || 1e-6;
-    const cx = x / r;
-    const cz = z / r;
-    leg.ring(leg.tOf(Math.max(0.02, d.hipY - y)), _ring);
-    const rx = _ring.r[0];
-    const rz = cz >= 0 ? _ring.r[2] : _ring.r[3];
-    const fade = smoothstep(d.hipY + 0.04, d.hipY - 0.02, y);
-    const need = (Math.abs(cx) * d.hipX + Math.hypot(rx * cx, rz * cz) + clear) * fade + (o.extra ?? 0) + lift;
-    if (need > r) {
-      x = cx * need;
-      z = cz * need;
-    }
+  const r = Math.hypot(x, z) || 1e-6;
+  const cx = x / r;
+  const cz = z / r;
+  const need = outsideThighs(c, o)(cx, cz, y);
+  const more = (o.extra ?? 0) + lift;
+  if (need && need + more > r) {
+    x = cx * (need + more);
+    z = cz * (need + more);
   }
   return { p: new Vector3(x, y, z), n: new Vector3(_n.x, 0, _n.z).normalize() };
 }
@@ -572,7 +561,7 @@ registerPart({
   id: 'breeches',
   slot: 'bottom',
   label: 'Knee breeches',
-  tags: ['trousers'],
+  tags: ['trousers', 'full'],
   channels: {
     main: { label: 'Cloth', color: '#5b4a3a', kind: 'cloth' },
     band: { label: 'Waistband & knee bands', color: '#2e2622', kind: 'cloth' },

@@ -77,7 +77,11 @@ export function apron(c: Ctx, o: ApronOpts): void {
     panel = { ...under, theta: sweep, extra: (under.extra ?? 0) + 0.0055, cols: 18, on: skirted.lines, over: tails, hemFn: under.hemFn, lip: 0.004 };
     // the skirt may start lower than the apron is tied
     if (under.top < y0 - 0.004) c.loft('main', 'torso', { from: t.tOf(under.top) - 0.004 / L, to: waist, theta: sweep, steps: 3, cols: 14, offset: (_k, th, tt) => Math.max(gap(th, tt) + 0.004, under.offset + 0.0055) });
-  } else panel = { top: y0, hem: hemY, offset: G, flare: short ? 0.14 : 0.03, cols: 18, rows: R, clear: short ? 0.05 : 0.03, bloom: short ? 0.01 : 0, theta: sweep, lip: 0.004, hemFn: (th) => -0.045 * Math.pow(from(th) / w, 4) };
+  } else {
+    // a shorter skirt that keeps room at the crease of the hip has it higher up than the panel would: the panel keeps it too
+    const crease = c.skirts.find((s) => s.slot === 'top')?.shape.crease;
+    panel = { top: y0, hem: hemY, offset: G, flare: short ? 0.14 : 0.03, cols: 18, rows: R, clear: short ? 0.05 : 0.03, crease, bloom: short ? 0.01 : 0, theta: sweep, lip: 0.004, hemFn: (th) => -0.045 * Math.pow(from(th) / w, 4) };
+  }
   // how far out the panel is where the ties cross it
   const face = under ? Math.max(G, under.offset + (panel.extra ?? 0) + 0.002) : G;
   const part = (f0: number, f1: number): [number, number] => [lerp(v0, v1, f0), lerp(v0, v1, f1)];

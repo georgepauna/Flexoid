@@ -419,8 +419,53 @@ export interface SkirtOpts {
   room?: boolean;
   /** How much further down the back stays with the hips before it passes to the legs (metres): coat tails that drape over the seat in a bow. */
   seat?: number;
+  /**
+   * Half the width of the strip between the legs across which the cloth passes from one leg to the other (default
+   * 0.13: a wide skirt swings as one piece and needs its flare or `clear` for the stride). Cloth that hangs close to
+   * the legs wants about 0.06, so that what lies on a thigh goes with that thigh.
+   */
+  split?: number;
+  /**
+   * More room at the top of the thighs, from 4 cm higher up and gone by 13 cm below the hip joint. A thigh that is
+   * lifted or turned out comes through the cloth at the crease of the hip first, and thick trousers sooner; a skirt
+   * that hangs close needs its room there and not at its hem.
+   */
+  crease?: number;
   /** Keep the hem whole however worn the part is. */
   whole?: boolean;
+}
+
+/**
+ * For a skirt that ends between the hips and the knee (a tunic, a gambeson, a hauberk): it hangs straight down from
+ * the hips and the seat, close to the legs. That only holds in a stride if each side goes with its own thigh soon
+ * below the hip, the back stays with the hips over the seat, and there is room at the crease of the hip, so these go
+ * together. Give such a skirt a `flare` of 0.03 to 0.05; with more, or with the wide `clear` of a full skirt, the hem
+ * stands off the thighs like a lampshade.
+ */
+export const HIP_LENGTH = { clear: 0.02, crease: 0.01, split: 0.06, seat: 0.06, blend: [0.04, -0.06] as [number, number] };
+
+/**
+ * How far out a skirt has to be, in a direction from the body's axis and at a height, to stay outside both thighs (0
+ * where the thighs do not come into it): the thigh there, the skirt's `clear`, the room the bottom under it asks for
+ * with a tag, and its `crease`.
+ */
+export function outsideThighs(c: Ctx, o: SkirtOpts): (cx: number, cz: number, y: number) => number {
+  const d = c.d;
+  const leg = c.t.legL;
+  const room = o.room === false ? 0 : c.has('bottom', 'bulky') || c.has('bottom', 'full') ? 0.02 : c.has('bottom', 'trousers') ? 0.01 : 0;
+  const flat = (o.clear ?? Math.max(0.014, o.offset * 0.7)) + room;
+  const crease = o.crease ?? 0;
+  // a thigh that is lifted brings its front up past the hip joint: with a crease, the room for it starts 4 cm higher
+  const from = d.hipY + (crease ? 0.08 : 0.04);
+  const full = d.hipY + (crease ? 0.02 : -0.02);
+  return (cx, cz, y) => {
+    if (y >= from) return 0;
+    leg.ring(leg.tOf(Math.max(0.02, d.hipY - y)), _ring);
+    const rx = _ring.r[0]; // the outer radius, whichever leg is on this side
+    const rz = cz >= 0 ? _ring.r[2] : _ring.r[3];
+    const clear = crease ? flat + crease * smoothstep(d.hipY - 0.13, d.hipY - 0.03, y) : flat;
+    return (Math.abs(cx) * d.hipX + Math.hypot(rx * cx, rz * cz) + clear) * smoothstep(from, full, y);
+  };
 }
 
 const _p = new Vector3();
@@ -481,12 +526,12 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   const ragDepth = rag ? Math.min(rag.depth, (o.top - o.hem) * 0.45) : 0;
   const kneeY = d.hipY - d.legU;
   const stiff = o.stiff ?? 0;
+  const split = o.split ?? 0.13;
   const widest = torso.m('hips');
   const hipsY = torso.sOf(widest);
   const extra = o.extra ?? 0;
   // over trousers the cloth needs more room than over bare legs: bottoms say how much with a tag
-  const room = o.room === false ? 0 : c.has('bottom', 'bulky') ? 0.02 : c.has('bottom', 'trousers') ? 0.01 : 0;
-  const clear = (o.clear ?? Math.max(0.014, o.offset * 0.7)) + room;
+  const thighs = outsideThighs(c, o);
   const bloom = o.bloom ?? 0;
   const sink = c.m(channel);
   const i0 = sink.idx.length;
@@ -517,19 +562,13 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
     let x = _p.x * grow + _n.x * gap;
     let z = _p.z * grow + _n.z * gap;
     // never let a thigh show through: stay outside both legs at this height
-    if (y < d.hipY + 0.04) {
-      const r = Math.hypot(x, z) || 1e-6;
-      const cx = x / r;
-      const cz = z / r;
-      leg.ring(leg.tOf(Math.max(0.02, d.hipY - y)), _ring);
-      const rx = _ring.r[0]; // the outer radius, whichever leg is on this side
-      const rz = cz >= 0 ? _ring.r[2] : _ring.r[3];
-      const fade = smoothstep(d.hipY + 0.04, d.hipY - 0.02, y);
-      const need = (Math.abs(cx) * d.hipX + Math.hypot(rx * cx, rz * cz) + clear) * fade + more;
-      if (need > r) {
-        x = cx * need;
-        z = cz * need;
-      }
+    const r = Math.hypot(x, z) || 1e-6;
+    const cx = x / r;
+    const cz = z / r;
+    const need = thighs(cx, cz, y);
+    if (need && need + more > r) {
+      x = cx * (need + more);
+      z = cz * (need + more);
     }
     return out.set(x, y, z);
   };
@@ -543,7 +582,7 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
     // hips at the waist; further down each side follows its own leg
     const low = (o.seat ?? 0) * smoothstep(0.02, -0.05, p.z);
     const w = smoothstep(d.hipY + (o.blend ? o.blend[0] : 0.05) - low, d.hipY + (o.blend ? o.blend[1] : -0.1) - low * 1.6, p.y) * (0.96 - 0.6 * stiff);
-    const left = smoothstep(-0.13, 0.13, p.x);
+    const left = smoothstep(-split, split, p.x);
     const shin = smoothstep(kneeY + 0.03, kneeY - 0.16, p.y) * 0.8;
     // above the hips the cloth moves exactly like the torso under it
     torso.skin(torso.tOf(p.y), _s);

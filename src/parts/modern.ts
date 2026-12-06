@@ -162,7 +162,7 @@ function peplum(c: Ctx, channel: string, o: Peplum): void {
   const th1 = o.theta ? o.theta[1] : TAU;
   const widest = torso.m('hips');
   const extra = o.extra ?? 0;
-  const clear = (o.clear ?? 0.024) + (c.has('bottom', 'bulky') ? 0.008 : 0);
+  const clear = (o.clear ?? 0.024) + (c.has('bottom', 'bulky') || c.has('bottom', 'full') ? 0.008 : 0);
   sheet(
     c.m(channel),
     total,

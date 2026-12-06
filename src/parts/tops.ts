@@ -4,7 +4,7 @@ import { loft, sweep } from '../core/builder';
 import { DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ball, facing, xf } from '../core/prims';
 import { Ctx, Cover, registerPart } from './types';
-import { BACK, band, creases, finer, FRONT, INK, joint, LAYER, near, patch, piping, pleatLines, ridge, rivets, shoulderCaps, skinAt, skirt, skirtLines, spread, strokes, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, joint, LAYER, near, patch, piping, pleatLines, ridge, rivets, shoulderCaps, skinAt, skirt, skirtLines, spread, strokes, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
 import { buckle } from './bottoms';
 import { INSIDE_POCKETS, insidePocket } from './pockets';
 
@@ -827,8 +827,8 @@ registerPart({
     bustLines(c, 'ink', fit);
     const yoke = t.m('shoulder', -0.045);
     strokes(c, 'ink', 'torso', fit, [[yoke, yoke, BACK - 1.05, BACK + 1.05]], { taper: false, width: 0.002, n: 12 });
-    // the skirt stands off the belt in stiff knife pleats
-    const shape = { top: t.sOf(waist), hem: c.d.hipY - 0.2, offset: O, flare: 0.16, pleats: 8, pleatDepth: 0.018, sharp: true, cols: 40, clear: 0.04, bloom: 0.008 };
+    // the skirt hangs from the belt in stiff knife pleats
+    const shape = { top: t.sOf(waist), hem: c.d.hipY - 0.2, offset: O, flare: 0.05, pleats: 8, pleatDepth: 0.018, sharp: true, cols: 40, ...HIP_LENGTH, bloom: 0.008 };
     skirt(c, 'main', shape);
     skirt(c, 'trim', { ...shape, range: [0.86, 1], extra: 0.003 });
     skirtLines(c, 'ink', shape, pleatLines(shape), [0.25, 0.84]);
