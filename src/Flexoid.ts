@@ -115,6 +115,7 @@ export class Flexoid {
   private kept: Kept[] = [];
   private keptKey = '';
   private keptVersion = 0;
+  private swept = false;
   private keptMoved = false;
   /** The kept things that are out as objects of their own (`thing`), so not drawn with their parts. */
   private out = new Set<CarryId>();
@@ -368,7 +369,7 @@ export class Flexoid {
     const key = this.clipKey(name, mirror);
     let clip = this.clips.get(key);
     if (!clip) {
-      clip = bakeClip(name, this.rig, undefined, this.kept, mirror);
+      clip = bakeClip(name, this.rig, undefined, this.kept, mirror, this.swept);
       this.clips.set(key, clip);
     }
     return clip;
@@ -1146,14 +1147,16 @@ export class Flexoid {
       node.userData.carry = info;
       if (node.parent !== this.bones[k.bone]) this.bones[k.bone].add(node);
       this.carry[k.id] = { ...info, node, bone: k.bone };
-      this.kept.push({ id: k.id, bone: k.bone, at: new Vector3().fromArray(k.at), q: new Quaternion().fromArray(k.q), holds: k.holds, pull: k.pull, thing: k.thing, ...(k.inside ? { inside: true as const } : {}) });
+      this.kept.push({ id: k.id, bone: k.bone, at: new Vector3().fromArray(k.at), q: new Quaternion().fromArray(k.q), holds: k.holds, pull: k.pull, thing: k.thing, ...(k.inside ? { inside: true as const } : {})});
     }
     for (const id of Object.keys(this.carry) as CarryId[]) {
       if (seen.has(id)) continue;
       this.carry[id]!.node.removeFromParent();
       delete this.carry[id];
     }
-    const key = JSON.stringify(this.kept.map((k) => [k.id, k.bone, k.holds, k.at.toArray(), k.q.toArray()]));
+    // a clip that goes under the front of a coat holds it aside, if this coat's front can be
+    this.swept = !!getPart('top', this.parts.top?.id)?.tags?.includes('swept');
+    const key = JSON.stringify([this.swept, this.kept.map((k) => [k.id, k.bone, k.holds, k.at.toArray(), k.q.toArray()])]);
     if (key !== this.keptKey) {
       this.keptKey = key;
       this.keptVersion++;

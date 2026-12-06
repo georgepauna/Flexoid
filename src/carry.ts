@@ -1,5 +1,5 @@
 import { Matrix4, Object3D, Quaternion, Vector3 } from 'three';
-import { BoneName } from './core/bones';
+import { BoneName, HelperBone } from './core/bones';
 import type { SlotId } from './parts/types';
 import type { Hand } from './hold';
 
@@ -74,6 +74,12 @@ export interface Carry extends CarryInfo {
   bone: BoneName;
 }
 
+/** Cloth that lies over a place and is held out of the way of a hand that goes there: the helper bone it is on, and that bone's turn with the cloth all the way back (pitch, yaw and roll in degrees). */
+export interface Aside {
+  bone: HelperBone;
+  to: [number, number, number];
+}
+
 /** A carry point as a part gives it while it is built: on a bone, at a place and a turn in the rest pose, in reference metres. */
 export interface Kept {
   id: CarryId;
@@ -84,6 +90,18 @@ export interface Kept {
   pull: [number, number, number];
   thing: boolean;
   inside?: true;
+}
+
+/**
+ * What a coat whose fronts can be swept back (tag `swept`, `SkirtOpts.sweep`) lays over a place, and how far that
+ * side's front goes round the thigh to the back to be clear of a hand there: past the side for a holster on the
+ * thigh, to the side for a trouser pocket, part of the way for the pocket on the seat, which the arm reaches under it.
+ */
+export function underTails(id: CarryId): Aside | undefined {
+  const m = /^(pocket|thigh|seat)([LR])$/.exec(id);
+  if (!m) return undefined;
+  const by = m[1] === 'thigh' ? 150 : m[1] === 'seat' ? 60 : 110;
+  return { bone: m[2] === 'L' ? 'LeftSkirt' : 'RightSkirt', to: [0, m[2] === 'L' ? by : -by, 0] };
 }
 
 /** What a pocket holds, as a carry point says it (`CarryInfo.holds`): a thing small enough for one hand, a coin or a key between the fingers, a phone or a flask in the palm. */

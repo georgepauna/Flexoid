@@ -1,7 +1,7 @@
 import { AnimationClip, Matrix4, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from 'three';
 import { BONE_INDEX, BONE_NAMES, BoneName } from '../core/bones';
 import { GRIP_NAMES, gripFrame, Hand } from '../hold';
-import { ClipCarried, Kept, mirrorBone, mirrorUse } from '../carry';
+import { ClipCarried, Kept, mirrorBone, mirrorUse, underTails } from '../carry';
 import { Rig } from '../core/rig';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { curve, Frame, GripAim, Pose, Solver, threaded } from './pose';
@@ -799,7 +799,7 @@ function mirrorInfo(info: ClipInfo): ClipInfo {
  * the outfit gave it. `mirror` bakes the clip for the other hand, under the same name
  * (`userData.mirrored`): its hands, marks and carry point are those of the other side.
  */
-export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[] = [], mirror = false): AnimationClip {
+export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[] = [], mirror = false, swept = false): AnimationClip {
   const def = DEFS[name];
   if (!def) throw new Error(`Unknown animation "${name}"`);
   const carry = def.carry && mirror ? mirrorUse(def.carry) : def.carry;
@@ -811,7 +811,7 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
   const rest = { L: gripFrame(rig, 'L'), R: gripFrame(rig, 'R') };
   // a clip that draws or puts away is baked for the place this outfit keeps the thing, or where one is usually kept
   const use = carry ? clipCarry(carry, rig, kept) : null;
-  const solver = new Solver(rig, name !== 'TPose', use ? { kept: use.kept, grips: rest } : null);
+  const solver = new Solver(rig, name !== 'TPose', use ? { kept: use.kept, grips: rest, under: swept ? underTails(use.kept.id) : undefined } : null);
   const grips: Record<'L' | 'R', Quaternion[]> = { L: [], R: [] };
   const hq = { L: new Quaternion(), R: new Quaternion() };
   const at = { L: new Vector3(), R: new Vector3() };

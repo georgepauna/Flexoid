@@ -45,6 +45,12 @@ export function mixPose(p: Pose, to: (p: Pose) => void, k: number): Pose {
   return o;
 }
 
+/**
+ * How far the cloth the outfit lays over a place is held out of the hand's way (`Pose.aside`) at `x` seconds: swept
+ * back between `comes` and `there`, as the hand arrives, and fallen back a third of a second after it `leaves`.
+ */
+export const heldAside = (x: number, comes: number, there: number, leaves: number): number => smoothstep(comes, there, x) * (1 - smoothstep(leaves, leaves + 0.34, x));
+
 /** A foot taken from one spot to another in a step while k goes 0 → 1: lifted on the way, the toes last off the floor and first on it. */
 export function stepTo(f: Required<FootPose>, a: Required<FootPose>, b: Required<FootPose>, k: number, lift = 0.05): void {
   for (const key of FOOT) f[key] = lerp(a[key], b[key], k);
@@ -147,6 +153,7 @@ function draw(o: Draw): (p: Pose, x: number, care: number, back?: boolean) => vo
       // the hand that has drawn is still where the blade left: by what kept it as it was held, not as it swings
       if (!back && since > 0) p.carryTurn = { bone: o.tilt.bone, q: ypr(o.tilt.to[0], o.tilt.to[1], o.tilt.to[2]) };
     }
+    p.aside = heldAside(x, o.on * 0.1, o.on * 0.75, o.out[1] + 0.04);
     const ready = H === 'L' ? to.reachL : to.reachR;
     const at = go(x);
     const grab = smoothstep(o.on - 0.09, o.on + 0.02, x);

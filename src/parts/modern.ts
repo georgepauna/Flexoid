@@ -581,7 +581,7 @@ registerPart({
   slot: 'top',
   keeps: BREAST_POCKET,
   label: 'Lab coat',
-  tags: ['outer', 'open', 'skirted', 'sleeved', 'thicksleeves'],
+  tags: ['outer', 'open', 'skirted', 'swept', 'sleeved', 'thicksleeves'],
   channels: {
     main: { label: 'Coat', color: '#eceee9' },
     trim: { label: 'Collar, belt & pockets', color: '#dfe2dc' },
@@ -599,7 +599,7 @@ registerPart({
     const waistY = t.sOf(t.m('waist', -0.02));
     openFront(c, { hem: t.m('waist', -0.03), gap, offset: O, sleeveTo: c.t.armL.m('wrist', -0.012), sleeveOffset: O - 0.004, collar: 0.04, rows: 18, shirtFront: gap + 0.5, cuffChannel: 'main' });
     // straight tails to the knee
-    const tails = { top: waistY, hem: c.d.hipY - c.d.legU + 0.01, offset: O, flare: 0.2, theta: open, pleats: 4, pleatDepth: 0.008, cols: 36, stiff: 0.05, clear: 0.046, blend: [0.07, -0.03] as [number, number], seat: 0.09 };
+    const tails = { top: waistY, hem: c.d.hipY - c.d.legU + 0.01, offset: O, flare: 0.2, theta: open, pleats: 4, pleatDepth: 0.008, cols: 36, stiff: 0.05, clear: 0.046, blend: [0.07, -0.03] as [number, number], seat: 0.09, sweep: 1 };
     skirt(c, 'main', tails);
     skirtLines(c, 'ink', tails, [BACK], [0.34, 0.98], 0.006);
     skirtLines(c, 'ink', tails, [BACK - 0.7, BACK + 0.7], [0.08, 0.7]);
