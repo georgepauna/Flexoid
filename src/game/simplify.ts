@@ -22,7 +22,7 @@ export interface ThinMesh {
   grids: number[];
   /** Triangles to leave out before counting (hidden under something), one flag each. */
   hidden?: Uint8Array | null;
-  /** Costs are multiplied by this: above 1 for what should keep its shape longest (the face). */
+  /** What a line's shape costs is multiplied by this: above 1 for what should keep its shape longest (the face). */
   care?: number;
   /** The same grid by grid, on top of `care`: where some of a mesh matters more than the rest (what sheathes a thing). */
   cares?: ArrayLike<number>;
@@ -41,6 +41,29 @@ export interface ThinMesh {
   /** Lines that never go, as (grid, axis, line) with the grid's place in `grids`; and (grid, axis, first, last) for two lines that never come to lie next to each other. As `Sink` records them. */
   frame?: number[];
   pockets?: number[];
+  /** None of its grids goes altogether: a hand is thinned to a wedge and never to nothing, which would leave its fingers in the air. */
+  whole?: boolean;
+  /**
+   * For layers that lie on each other, with a `room` to keep between them: a number the others name this mesh
+   * by, its normals, and per vertex the grid straight under it and the one over it.
+   */
+  id?: number;
+  nor?: ArrayLike<number>;
+  under?: Lie | null;
+  over?: Lie | null;
+}
+/**
+ * Per vertex, the grids that lie under it (or over it): each one's mesh by `id` (-1: no more), the grid's place
+ * in that mesh's `grids`, where on the grid as a row and a column with their fractions, and how far off it is.
+ */
+export interface Lie {
+  /** How many of them a vertex has places for; those it has come first. */
+  per: number;
+  mesh: Int32Array;
+  grid: Int32Array;
+  row: Float32Array;
+  col: Float32Array;
+  gap: Float32Array;
 }
 
 interface Grid {
@@ -62,9 +85,19 @@ interface Grid {
   /** Rows and columns that stay whatever they cost, and pairs of them (first * 65536 + last) that keep a line between them. */
   fixed: [Set<number>, Set<number>];
   apart: [Set<number>, Set<number>];
+  /** The grids that lie on this one: a line of theirs that would dive under it is cheaper once this one is thinned there. */
+  on: Set<number>;
+  /** Has something under it or over it that its lines cost by. */
+  layered: boolean;
+  /** Rows and columns that cost more than their shape for what lies under them, with the cost they were last offered at and what their shape costs: cheaper once that is thinned. */
+  held: [Map<number, number[]>, Map<number, number[]>];
 }
 interface Cand {
   err: number;
+  /** How far the surface moves, of `err`: the rest is layers. */
+  shape: number;
+  /** How many lines had gone when this was worked out. */
+  when: number;
   g: number;
   /** 0: a row, 1: a column. */
   axis: number;
@@ -73,6 +106,9 @@ interface Cand {
 }
 
 const _acc = new Float32Array(BONE_COUNT);
+const _p = [0, 0, 0], _new = [0, 0, 0], _was = [0, 0, 0];
+/** An outer layer under the one it lies on shows as a patch of the wrong colour: that is this many times worse than a surface as far out of place. */
+const DIVE = 8;
 
 export interface ThinResult {
   /** New triangle lists, one per mesh. */
@@ -88,18 +124,21 @@ export interface ThinResult {
  * the figure is thinned by what is lost and not by a count. `shade` is the
  * length one whole step of painted colour (black to white) counts as.
  */
-export function thin(meshes: ThinMesh[], target: number, lever: number, tolerance = Infinity, shade = 0): ThinResult {
+export function thin(meshes: ThinMesh[], target: number, lever: number, tolerance = Infinity, shade = 0, room = 0): ThinResult {
   const grids: Grid[] = [];
   const free: number[][] = meshes.map(() => []);
+  const firsts: number[] = [], owners: Int32Array[] = [];
   let total = 0;
   meshes.forEach((mesh, m) => {
     const nv = mesh.pos.length / 3;
     const owner = new Int32Array(nv).fill(-1);
     const first = grids.length;
+    firsts.push(first);
+    owners.push(owner);
     for (let k = 0; k < mesh.grids.length; k += 3) {
       const base = mesh.grids[k], R = mesh.grids[k + 1], C = mesh.grids[k + 2];
       for (let v = base; v < base + R * C; v++) owner[v] = grids.length;
-      grids.push({ m, base, R, C, rows: Array.from({ length: R }, (_, i) => i), cols: Array.from({ length: C }, (_, i) => i), flip: false, sum: new Int32Array(R * C), gone: new Int32Array(R * C), tris: 0, ver: 0, closed: false, care: (mesh.care ?? 1) * (mesh.cares?.[k / 3] ?? 1), sides: Math.max(3, mesh.sides?.[k / 3] ?? 3), fixed: [new Set(), new Set()], apart: [new Set(), new Set()] });
+      grids.push({ m, base, R, C, rows: Array.from({ length: R }, (_, i) => i), cols: Array.from({ length: C }, (_, i) => i), flip: false, sum: new Int32Array(R * C), gone: new Int32Array(R * C), tris: 0, ver: 0, closed: false, care: (mesh.care ?? 1) * (mesh.cares?.[k / 3] ?? 1), sides: Math.max(3, mesh.sides?.[k / 3] ?? 3), fixed: [new Set(), new Set()], apart: [new Set(), new Set()], on: new Set(), layered: false, held: [new Map(), new Map()] });
     }
     for (let k = 0; k < (mesh.frame?.length ?? 0); k += 3) grids[first + mesh.frame![k]]?.fixed[mesh.frame![k + 1]].add(mesh.frame![k + 2]);
     for (let k = 0; k < (mesh.pockets?.length ?? 0); k += 4) grids[first + mesh.pockets![k]]?.apart[mesh.pockets![k + 1]].add(mesh.pockets![k + 2] * 65536 + mesh.pockets![k + 3]);
@@ -190,6 +229,101 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
   };
   for (const g of grids) total += g.tris = walk(g, null);
 
+  // Layers: per mesh and vertex, the grids under it and those over it by their places in `grids`
+  const place = new Map<number, number>();
+  if (room) meshes.forEach((mesh, m) => mesh.id !== undefined && place.set(mesh.id, m));
+  const link = (lie: Lie | null | undefined, m: number, lying: boolean): Int32Array | null => {
+    if (!room || !lie || !meshes[m].nor) return null;
+    const out = new Int32Array(lie.mesh.length).fill(-1), own = owners[m];
+    for (let k = 0; k < out.length; k++) {
+      const v = (k / lie.per) | 0, o = lie.mesh[k] < 0 || own[v] < 0 ? undefined : place.get(lie.mesh[k]);
+      if (o === undefined) continue;
+      out[k] = firsts[o] + lie.grid[k];
+      grids[own[v]].layered = true;
+      if (lying) grids[out[k]].on.add(own[v]);
+    }
+    return out;
+  };
+  const under = meshes.map((mesh, m) => link(mesh.under, m, true)), over = meshes.map((mesh, m) => link(mesh.over, m, false));
+  /** The place of `x` among the lines left: the last of them not after it, short of the last. */
+  const seat = (line: number[], x: number): number => {
+    let lo = 0, hi = line.length - 2;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (line[mid] <= x) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  };
+  /** The point of the block between rows r0, r1 and columns c0, c1, drawn as its two triangles, that stands for row `r` and column `c` of the grid as it was made. */
+  const spot = (g: Grid, r0: number, r1: number, c0: number, c1: number, r: number, c: number, out: number[]) => {
+    const fr = (r - r0) / (r1 - r0), fc = (c - c0) / (c1 - c0);
+    const p = meshes[g.m].pos, a = P(g, r0, c0), b = P(g, r0, c1), e = P(g, r1, c0), d = P(g, r1, c1);
+    if (fr + fc <= 1) for (let k = 0; k < 3; k++) out[k] = p[a + k] + fc * (p[b + k] - p[a + k]) + fr * (p[e + k] - p[a + k]);
+    else for (let k = 0; k < 3; k++) out[k] = p[d + k] + (1 - fc) * (p[e + k] - p[d + k]) + (1 - fr) * (p[b + k] - p[d + k]);
+  };
+  /** Where a grid's surface is now at a row and column of the grid it was made as, into `_p`: false where it draws nothing. */
+  const where = (g: Grid, row: number, col: number): boolean => {
+    if (!g.tris) return false;
+    const i = seat(g.rows, row), j = seat(g.cols, col);
+    const r0 = g.rows[i], r1 = g.rows[i + 1], c0 = g.cols[j], c1 = g.cols[j + 1];
+    if (!count(g.sum, g.C, r0, r1, c0, c1)) return false;
+    spot(g, r0, r1, c0, c1, row, col, _p);
+    return true;
+  };
+  /**
+   * Whether anything is drawn beside line `across[i]` between the lines `l0` and `l1` that cross it; with
+   * `half`, only in the block after it.
+   */
+  const shown = (g: Grid, axis: number, l0: number, l1: number, across: number[], i: number, half: number): boolean => {
+    const n = across.length - 1, ring = g.closed && !axis;
+    for (let s = half; s < 2; s++) {
+      let j = i - 1 + s;
+      if (j < 0 || j >= n) {
+        if (!ring) continue;
+        j = j < 0 ? n - 1 : 0;
+      }
+      if (axis ? count(g.sum, g.C, across[j], across[j + 1], l0, l1) : count(g.sum, g.C, l0, l1, across[j], across[j + 1])) return true;
+    }
+    return false;
+  };
+  // of the line last costed: whether it would be cheaper with what is under it thinned, and how far the surface moves
+  let held = false, shape = 0, low = 0;
+  const slack = 3 * room, through = 60 * room;
+  /**
+   * What a layer costs that is `v` short of its room over the one under it: as far as that up to what lifting it
+   * clear mends unseen, and steeply from there. Once it is through it is through: deeper costs no more than a
+   * surface as far out of place again. Else, at a budget that layers in order cannot meet, what hangs free of
+   * everything pays for them all (a coat's skirt down to three rows, and the seat under it through that).
+   */
+  const price = (v: number) => (v <= 0 ? 0 : v <= slack ? v : Math.min(slack + (v - slack) * DIVE, through + v));
+  /**
+   * What it costs two layers when the surface at vertex q moves from `_was` to `_new`: how much further the
+   * upper one dives under the lower than before, where both are drawn. `end`: q is on a line that stays, and
+   * has not moved; `after` and `drawn`: whether the surface is drawn there once the line is out, and whether
+   * it was. What was out of sight under something and no longer is counts in full.
+   */
+  const dive = (g: Grid, q: number, end: boolean, after: boolean, drawn: boolean): number => {
+    const mesh = meshes[g.m], n = mesh.nor!;
+    let worst = 0;
+    for (let side = 0; side < 2; side++) {
+      // side 0: this is the upper layer, and what is under it may come through; side 1: this is the lower one, where it is drawn
+      const to = (side ? over : under)[g.m];
+      if (!to || (side ? !after || (end && drawn) : end)) continue;
+      const lie = side ? mesh.over! : mesh.under!, up = side ? -1 : 1;
+      for (let k = q * lie.per, e = k + lie.per; k < e && to[k] >= 0; k++) {
+        if (!where(grids[to[k]], lie.row[k], lie.col[k])) continue;
+        const lim = Math.min(lie.gap[k], room);
+        const now = price(lim - up * ((_new[0] - _p[0]) * n[q * 3] + (_new[1] - _p[1]) * n[q * 3 + 1] + (_new[2] - _p[2]) * n[q * 3 + 2]));
+        if (now <= 0) continue;
+        const before = side && !drawn ? 0 : price(lim - up * ((_was[0] - _p[0]) * n[q * 3] + (_was[1] - _p[1]) * n[q * 3 + 1] + (_was[2] - _p[2]) * n[q * 3 + 2]));
+        if (now - before > worst) worst = now - before;
+        if (!side && now - before > low) low = now - before;
+      }
+    }
+    return worst;
+  };
+
   /** How far vertex q is from the run a → b, and how far its weights are from the blend. */
   const off = (mesh: ThinMesh, q: number, a: number, b: number): number => {
     const p = mesh.pos;
@@ -247,6 +381,8 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
     if (line.length <= (axis && g.closed ? g.sides + 1 : 2)) return Infinity;
     const lo = line[k - 1], hi = line[k + 1];
     if (g.fixed[axis].has(id) || g.apart[axis].has(lo * 65536 + hi)) return Infinity;
+    // the last row between two ends that are points: without it there is nothing left to draw
+    if (mesh.whole && !axis && line.length === 3 && [lo, hi].every((r) => g.cols.every((c) => same(mesh.pos, P(g, r, g.cols[0]), P(g, r, c))))) return Infinity;
     let worst = 0;
     // a block that would join cloth to a hole or to a torn edge closes it: that costs the size of what is closed
     const p = mesh.pos;
@@ -260,15 +396,50 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
       const e = Math.sqrt((area * gone) / ((r1 - r0) * (c1 - c0)));
       if (e > worst) worst = e;
     }
-    for (const x of across) {
-      const a = axis ? g.base + x * g.C + lo : g.base + lo * g.C + x;
-      const b = axis ? g.base + x * g.C + hi : g.base + hi * g.C + x;
+    const dn = g.layered ? under[g.m] : null, up = g.layered ? over[g.m] : null, per = (mesh.under ?? mesh.over)?.per ?? 1, ring = !!axis && g.closed, n = line.length;
+    let deep = 0;
+    low = 0;
+    for (let i = 0; i < across.length; i++) {
+      const x = across[i];
+      const at = (q: number) => (axis ? g.base + x * g.C + q : g.base + q * g.C + x);
+      const a = at(lo), b = at(hi);
       for (let q = lo + 1; q < hi; q++) {
-        const e = off(mesh, axis ? g.base + x * g.C + q : g.base + q * g.C + x, a, b);
+        const e = off(mesh, at(q), a, b);
         if (e > worst) worst = e;
       }
+      if (!dn && !up) continue;
+      // Layers. Looked at along this line, and along the middle of the block after it: a tube of three sides has its top there
+      const p0 = k >= 2 ? k - 2 : ring ? n - 2 : -1, p1 = k + 2 < n ? k + 1 : ring ? 0 : -1;
+      for (let half = 0; half < 2; half++) {
+        if (half && (i + 1 >= across.length || across[i + 1] - x < 2)) break;
+        const y = half ? (x + across[i + 1]) >> 1 : x;
+        // the block the line is looked at in: the one after it, or for the last line the one before
+        const j = i + 1 < across.length ? i : i - 1, y0 = across[j], y1 = across[j + 1];
+        // what is drawn there now, either side of the line that goes, and once it is gone
+        const after = shown(g, axis, lo, hi, across, i, half), b0 = shown(g, axis, lo, id, across, i, half), b1 = shown(g, axis, id, hi, across, i, half);
+        for (let q = lo; q <= hi; q++) {
+          const v = axis ? g.base + y * g.C + q : g.base + q * g.C + y;
+          if (!((dn && dn[v * per] >= 0) || (up && up[v * per] >= 0))) continue;
+          const end = q === lo || q === hi;
+          let drawn = q < id ? b0 : q > id ? b1 : b0 || b1;
+          if (end) {
+            // an end stays where it is: it counts where it was out of sight, under something, and no longer is
+            if (!after || !up || drawn) continue;
+            const pj = q === lo ? p0 : p1;
+            if (pj >= 0 && shown(g, axis, line[pj], line[pj + 1], across, i, half)) continue;
+          }
+          const m0 = q <= id ? lo : id, m1 = q <= id ? id : hi;
+          if (axis) { spot(g, y0, y1, lo, hi, y, q, _new); spot(g, y0, y1, m0, m1, y, q, _was); }
+          else { spot(g, lo, hi, y0, y1, q, y, _new); spot(g, m0, m1, y0, y1, q, y, _was); }
+          const e = dive(g, v, end, after, drawn);
+          if (e > deep) deep = e;
+        }
+      }
     }
-    return worst * g.care;
+    shape = worst * g.care;
+    held = low > worst;
+    // a layer that comes through is as bad wherever it is: care is for shape
+    return Math.max(worst * g.care, deep);
   };
 
   // a binary heap of what could come out, cheapest on top; costs are brought up to date when they surface
@@ -307,18 +478,25 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
       const n = axis ? g.C : g.R;
       for (let id = 1; id < n - 1; id++) {
         const err = cost(g, axis, id);
-        if (isFinite(err)) push({ err, g: gi, axis, id, ver: 0 });
+        if (isFinite(err)) push({ err, shape, when: 0, g: gi, axis, id, ver: 0 });
+        if (isFinite(err) && held) g.held[axis].set(id, [err, shape]);
       }
     }
   });
-  let worst = 0;
+  let worst = 0, when = 0;
+  const stale = new Set<number>();
   while (total > target && heap.length) {
     const c = pop();
     const g = grids[c.g];
     if (!g.tris) continue;
-    if (c.ver !== g.ver) {
+    // a line is costed again when its grid has changed, or anything has where it lies on something
+    if (c.ver !== g.ver || (g.layered && c.when !== when)) {
       c.err = cost(g, c.axis, c.id);
+      c.shape = shape;
       c.ver = g.ver;
+      c.when = when;
+      if (isFinite(c.err) && held) g.held[c.axis].set(c.id, [c.err, c.shape]);
+      else g.held[c.axis].delete(c.id);
       if (!isFinite(c.err)) continue;
       if (heap.length && c.err > heap[0].err) {
         push(c);
@@ -331,10 +509,32 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
     if (k <= 0 || k >= line.length - 1) continue;
     line.splice(k, 1);
     g.ver++;
+    when++;
+    g.held[c.axis].delete(c.id);
     const n = walk(g, null);
     total += n - g.tris;
     g.tris = n;
-    if (c.err > worst) worst = c.err;
+    if (c.shape > worst) worst = c.shape;
+    // a line of what lies on this grid that was dear for diving under it may be cheap now, and is offered again:
+    // every so often, not at once (there are many, and most stay dear)
+    for (const d of g.on) if (d !== c.g) stale.add(d);
+    if (when % 32) continue;
+    for (const d of stale) {
+      const o = grids[d];
+      if (!o.tris) continue;
+      for (let axis = 0; axis < 2; axis++)
+        for (const [id, was] of o.held[axis]) {
+          // not one whose shape alone keeps it out of reach for now
+          if (was[1] > 2 * c.err) continue;
+          const err = cost(o, axis, id);
+          if (!isFinite(err) || !held) o.held[axis].delete(id);
+          if (isFinite(err) && err < 0.9 * was[0]) {
+            if (held) o.held[axis].set(id, [err, shape]);
+            push({ err, shape, when, g: d, axis, id, ver: o.ver });
+          }
+        }
+    }
+    stale.clear();
   }
   const out = free.map((f) => f.slice());
   for (const g of grids) if (g.tris) walk(g, (a, b, c) => out[g.m].push(a, b, c));

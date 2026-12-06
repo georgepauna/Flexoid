@@ -172,7 +172,24 @@ export interface CoverResult {
   at: Int32Array[];
   /** How often piece P was found over piece Q, looking out from Q and in from P, keyed by the pair. */
   over: Map<number, number>;
+  /**
+   * Per mesh and vertex: the pieces of other meshes straight under it and those over it, the nearest `TOUCH`
+   * of them, nearest first. Each as the triangle of it the ray met, by its place in the field's `tri` (-1: no
+   * more), and three numbers: the shares of that triangle's second and third corner there, and how far off
+   * it is. Under a vertex so is a surface that faces the other way: the far face of the wall it is a face of.
+   * Not pieces of the vertex's own mesh: one colour through another shows, and the locks of one head of hair
+   * run through each other as they are made. Not a surface drawn in the same place (two garments that each
+   * bring the same briefs). And nothing has cloth that hangs free over it, nor has that anything under it: a
+   * skirt over a skirt keeps its order by both thinning alike, and a price on one of them only sets them apart.
+   */
+  under: Touch[];
+  above: Touch[];
 }
+export interface Touch {
+  tri: Int32Array;
+  at: Float32Array;
+}
+export const TOUCH = 3;
 
 /**
  * `reach`: how far above a point a cover may lie. A covered triangle is hidden
@@ -186,6 +203,30 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
   const hits: number[] = [], above: number[] = [];
   const same = margin[0] * 0.002;
   let slide = 0, near = Infinity, nearest = -1, spot = -1;
+  // every piece of another mesh a ray met, each where it was nearest
+  const met: number[] = [];
+  let mine = -1;
+  const note = (piece: number, t: number, tri: number, u: number, w: number) => {
+    if (field.tri[tri] === mine) return;
+    let k = 0;
+    while (k < met.length && met[k] !== piece) k += 5;
+    if (k === met.length) met.push(piece, t, tri, u, w);
+    else if (t < met[k + 1]) { met[k + 1] = t; met[k + 2] = tri; met[k + 3] = u; met[k + 4] = w; }
+  };
+  const touch = (to: Touch, v: number) => {
+    for (let s = 0; s < TOUCH; s++) {
+      let k = -1;
+      for (let j = 0; j < met.length; j += 5) if (met[j + 1] < (k < 0 ? Infinity : met[k + 1])) k = j;
+      if (k < 0) break;
+      const o = v * TOUCH + s;
+      to.tri[o] = met[k + 2];
+      to.at[o * 3] = met[k + 3];
+      to.at[o * 3 + 1] = met[k + 4];
+      to.at[o * 3 + 2] = met[k + 1];
+      met[k + 1] = Infinity;
+    }
+    met.length = 0;
+  };
   /**
    * How many pieces cover a point for good. Leaves in `above` every piece over it, hanging cloth
    * included, and in `slide` how differently the nearest-moving cover is skinned (0..2).
@@ -196,11 +237,13 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
     slide = 2;
     near = Infinity;
     nearest = spot = -1;
-    field.cast(x, y, z, dx, dy, dz, reach, me, (piece, t, behind, tri) => {
+    met.length = 0;
+    field.cast(x, y, z, dx, dy, dz, reach, me, (piece, t, behind, tri, u, w) => {
       // a surface drawn twice in one place (both faces of a vane) covers nothing: each would hide the other
       if (!behind || t < same || skip.has(piece)) return;
       if (!above.includes(piece)) above.push(piece);
       if (field.free[tri / 4]) return;
+      note(piece, t, tri, u, w);
       if (!hits.includes(piece)) hits.push(piece);
       if (t < near) { near = t; nearest = field.tri[tri]; spot = field.tri[tri + 1]; }
       const c = meshes[field.tri[tri]], q = field.tri[tri + 1];
@@ -217,8 +260,13 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
     return hits.length;
   };
   const layers: Uint8Array[] = [], gap: Float32Array[] = [], by: Int32Array[] = [], at: Int32Array[] = [];
-  const hidden = meshes.map((m) => {
+  const under: Touch[] = [], top: Touch[] = [];
+  const hidden = meshes.map((m, mi) => {
+    mine = mi;
     const p = m.pos, n = m.nor, ix = m.idx, nv = p.length / 3;
+    const below: Touch = { tri: new Int32Array(nv * TOUCH).fill(-1), at: new Float32Array(nv * TOUCH * 3) }, up: Touch = { tri: new Int32Array(nv * TOUCH).fill(-1), at: new Float32Array(nv * TOUCH * 3) };
+    under.push(below);
+    top.push(up);
     const lay = new Uint8Array(nv), far = new Float32Array(nv).fill(Infinity), who = new Int32Array(nv).fill(-1), where = new Int32Array(nv).fill(-1);
     layers.push(lay);
     gap.push(far);
@@ -245,12 +293,18 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
       const x = p[v * 3], y = p[v * 3 + 1], z = p[v * 3 + 2];
       let k = probe(m, v, x, y, z, n[v * 3], n[v * 3 + 1], n[v * 3 + 2], me);
       const close = near, which = nearest, there = spot;
+      touch(up, v);
       for (const q of above) over.set(q * PAIR + me, (over.get(q * PAIR + me) ?? 0) + 1);
       // and downwards: a stripe narrower than the cloth's own grid has none of the cloth's vertices under it
       above.length = 0;
-      field.cast(x, y, z, -n[v * 3], -n[v * 3 + 1], -n[v * 3 + 2], reach, me, (piece, _t, behind) => {
-        if (!behind && !skip.has(piece) && !above.includes(piece)) above.push(piece);
+      const hangs = !!m.loose && !!m.loose[v];
+      field.cast(x, y, z, -n[v * 3], -n[v * 3 + 1], -n[v * 3 + 2], reach, me, (piece, t, behind, tri, u, w) => {
+        if (skip.has(piece)) return;
+        // the other face of a wall (a lining inside a shell) is under this one as well: thinned, neither may come through the other
+        if (!hangs && t >= same) note(piece, t, tri, u, w);
+        if (!behind && !above.includes(piece)) above.push(piece);
       });
+      touch(below, v);
       for (const q of above) over.set(me * PAIR + q, (over.get(me * PAIR + q) ?? 0) + 1);
       if (m.loose && m.loose[v]) k = 0;
       lay[v] = Math.min(3, k);
@@ -301,7 +355,7 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
     for (let t = 0; t < ix.length; t += 3) if (inside[t / 3] && deep[ix[t]] && deep[ix[t + 1]] && deep[ix[t + 2]]) out[t / 3] = 1;
     return out;
   });
-  return { hidden, layers, gap, by, at, over };
+  return { hidden, layers, gap, by, at, over, under, above: top };
 }
 
 /**
@@ -422,10 +476,11 @@ export function settle(meshes: CoverMesh[], full: Field, over: Map<number, numbe
         if (h > stood) found.push(piece, h);
       });
       if (!found.length) continue;
-      // in the full build: this piece's own surface on the ray, and the layers that were under it there
+      // in the full build: this piece's own surface on the ray, and the layers that were under it there.
+      // Looked for well above where the surface is now: a fold that was thinned away stood out from here, and so did the fold under it
       let own = lo;
       was.length = 0;
-      full.cast(x, y, z, dx, dy, dz, lo + most, -1, (piece, d, behind) => {
+      full.cast(x, y, z, dx, dy, dz, lo + 4 * most, -1, (piece, d, behind) => {
         if (!behind) return;
         if (piece === me) { if (d > own) own = d; }
         else if (under.includes(piece)) was.push(piece, d);

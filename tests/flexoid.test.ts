@@ -4,6 +4,7 @@ import { ACESFilmicToneMapping, AgXToneMapping, AnimationClip, AnimationMixer, B
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '../src/node';
 import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
+import { Lie, thin, ThinMesh } from '../src/game/simplify';
 import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, INK_ID, inkRole, inkRoles, isHanded, ITEM, itemHand, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
@@ -3898,6 +3899,81 @@ describe('game build', () => {
     const layered = [quad(1, 0), quad(2, 0.001)];
     const under = findCovered(new Field(layered, 0.0225), layered, 0.03, [0.01, 0.035]);
     expect([...under.hidden[0], ...under.hidden[1]]).toEqual([1, 1, 0, 0]);
+  });
+
+  it('knows which surfaces lie on each other as layers', () => {
+    const quad = (id: number, z: number, o: { down?: boolean; loose?: boolean } = {}): CoverMesh => ({
+      pos: new Float32Array([0, 0, z, 0.1, 0, z, 0.1, 0.1, z, 0, 0.1, z]),
+      nor: new Float32Array(Array.from({ length: 4 }, () => [0, 0, o.down ? -1 : 1]).flat()),
+      idx: o.down ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3],
+      piece: new Int32Array(4).fill(id),
+      solid: true,
+      loose: o.loose ? new Uint8Array(4).fill(1) : null,
+    });
+    const links = (meshes: CoverMesh[]) => {
+      const c = findCovered(new Field(meshes, 0.0225), meshes, 0.03, [0.01, 0.035]);
+      return { under: c.under.map((t) => Math.max(...t.tri) >= 0), above: c.above.map((t) => Math.max(...t.tri) >= 0), c };
+    };
+    // a layer a millimetre over another: each knows the other, and how far off it is
+    const two = links([quad(1, 0), quad(2, 0.001)]);
+    expect([two.above, two.under]).toEqual([[true, false], [false, true]]);
+    const o = two.c.under[1].tri.findIndex((t) => t >= 0);
+    expect(two.c.under[1].at[o * 3 + 2]).toBeCloseTo(0.001, 6);
+    // the same surface twice in one place is not two layers
+    const twice = links([quad(1, 0), quad(2, 0)]);
+    expect([twice.above, twice.under]).toEqual([[false, false], [false, false]]);
+    // cloth that hangs free keeps its place over what is under it by thinning as that does, not by a link
+    const skirt = links([quad(1, 0), quad(2, 0.001, { loose: true })]);
+    expect([skirt.above, skirt.under]).toEqual([[false, false], [false, false]]);
+    // a lining inside a shell faces the other way: it is under the shell all the same
+    const lined = links([quad(1, -0.002, { down: true }), quad(2, 0)]);
+    expect(lined.under[1], 'the shell has its lining under it').toBe(true);
+    expect([...lined.c.hidden[0], ...lined.c.hidden[1]], 'and neither hides the other').toEqual([0, 0, 0, 0]);
+  });
+
+  it('holds the fold of a layer that would go under the one it lies on, and never thins skin to nothing', () => {
+    // two strips 0.3 mm apart with a ridge and a furrow: the ridge is the cheaper to flatten by shape alone
+    const xs = [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3], zs = [0, 0.002, 0, 0, -0.003, 0, 0], C = xs.length;
+    const strip = (id: number, up: number, held: number[], lie: 'under' | 'over'): ThinMesh => {
+      const pos: number[] = [], idx: number[] = [];
+      for (const y of [0, 0.1]) xs.forEach((x, c) => pos.push(x, y, zs[c] + up));
+      for (let c = 0; c + 1 < C; c++) idx.push(c, c + 1, c + 1 + C, c, c + 1 + C, c + C);
+      const n = 2 * C, sw = new Float32Array(n * 4);
+      for (let v = 0; v < n; v++) sw[v * 4] = 1;
+      // each vertex has the other strip's vertex of the same row and column across from it
+      const other: Lie = { per: 1, mesh: new Int32Array(n).fill(1 - id), grid: new Int32Array(n), row: Float32Array.from({ length: n }, (_, v) => Math.floor(v / C)), col: Float32Array.from({ length: n }, (_, v) => v % C), gap: new Float32Array(n).fill(0.0003) };
+      return { pos, si: new Uint16Array(n * 4), sw, idx, grids: [0, 2, C], frame: held.flatMap((c) => [0, 1, c]), id, nor: Array.from({ length: n }, () => [0, 0, 1]).flat(), [lie]: other };
+    };
+    const kept = (room: number) => {
+      const meshes = [strip(0, 0, [1, 2, 3, 4, 5], 'over'), strip(1, 0.0003, [2, 3, 5], 'under')];
+      const t = thin(meshes, 22, 0.1, Infinity, 0, room);
+      expect(t.triangles).toBe(22);
+      return [...new Set([...t.idx[1]].filter((v) => v < C))].sort((a, b) => a - b);
+    };
+    expect(kept(0), 'by shape the ridge goes').toEqual([0, 2, 3, 4, 5, 6]);
+    expect(kept(0.0005), 'over a layer that shows it stays, and the furrow goes').toEqual([0, 1, 2, 3, 5, 6]);
+
+    // a closed shape between two points (a hand): its last ring is what there is to draw
+    const pod = (whole: boolean): ThinMesh => {
+      const pos: number[] = [], idx: number[] = [], R = 3, N = 5;
+      for (let r = 0; r < R; r++) for (let c = 0; c < N; c++) {
+        const a = (c / (N - 1)) * Math.PI * 2, w = r === 1 ? 0.02 : 0;
+        pos.push(Math.cos(a) * w, r * 0.05, Math.sin(a) * w);
+      }
+      for (let r = 0; r + 1 < R; r++) for (let c = 0; c + 1 < N; c++) idx.push(r * N + c, r * N + c + 1, (r + 1) * N + c + 1, r * N + c, (r + 1) * N + c + 1, (r + 1) * N + c);
+      const n = R * N, sw = new Float32Array(n * 4);
+      for (let v = 0; v < n; v++) sw[v * 4] = 1;
+      return { pos, si: new Uint16Array(n * 4), sw, idx, grids: [0, R, N], whole };
+    };
+    const area = (m: ThinMesh, idx: ArrayLike<number>) => {
+      let sum = 0;
+      const A = new Vector3(), B = new Vector3(), D = new Vector3();
+      for (let t = 0; t < idx.length; t += 3) sum += B.fromArray(m.pos as number[], idx[t + 1] * 3).sub(A.fromArray(m.pos as number[], idx[t] * 3)).cross(D.fromArray(m.pos as number[], idx[t + 2] * 3).sub(A)).length() / 2;
+      return sum;
+    };
+    const gone = pod(false), stays = pod(true);
+    expect(area(gone, thin([gone], 1, 0.1).idx[0]), 'a button is thinned away').toBeLessThan(1e-9);
+    expect(area(stays, thin([stays], 1, 0.1).idx[0]), 'a hand is not').toBeGreaterThan(1e-4);
   });
 
   it('keeps a thinned layer clear of the one under it, and takes it down with a layer that goes down', () => {
