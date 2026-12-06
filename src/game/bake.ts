@@ -3,8 +3,8 @@ import type { KeptData } from '../carry';
 import { BONE_COUNT, BONE_INDEX, BONE_NAMES, BoneName } from '../core/bones';
 import { Sink } from '../core/builder';
 import { AtlasInput, Rect, sharpAtlas } from './atlas';
-import { CoverMesh, Field, findCovered, lyingOn, settle } from './hidden';
-import { thin } from './simplify';
+import { CoverMesh, Field, TOUCH, Touch, findCovered, lyingOn, settle } from './hidden';
+import { Lie, thin } from './simplify';
 import { INK_ID } from '../ink';
 
 /**
@@ -179,6 +179,8 @@ const CAPE = [BONE_INDEX.Cape1, BONE_INDEX.Cape2, BONE_INDEX.Cape3, BONE_INDEX.C
 const FACE_WEAR = /^(glasses|beard|mask)_/;
 /** How much dearer a line of what sheathes a thing that is out is than one of anything else. */
 const SHEATH = 4;
+/** Layers that lie on each other keep this much between them while they are thinned (a length for a figure of reference size), or what they had if that was less. */
+const ROOM = 0.0005;
 /** For `bones: 'few'`: the bone that takes over each bone's vertices. */
 const FEWER = BONE_NAMES.map((n) => BONE_INDEX[n.replace(/(Ring|Little)/, 'Middle').replace('Distal', 'Intermediate') as BoneName]);
 
@@ -358,7 +360,38 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
 
     // 2. thin to the budget, or to what may be lost
     const painted = (p: GamePiece) => (p.material.vertexColors ? (p.geometry.getAttribute('color')?.array as ArrayLike<number> | undefined) : undefined);
-    const mesh = used.map((p, i) => ({ pos: arr(p, 'position'), si: arr(p, 'skinIndex'), sw: arr(p, 'skinWeight'), idx: cover[i].idx, grids: p.sink.grids, hidden: covered.hidden[i], care: p.key === 'body_head' ? 2.5 : p.key === 'body_eye' ? 4 : target && FACE_WEAR.test(p.key) ? 3 : 1, cares: cares[i], sides: cares[i].map((c) => (c > 1 ? 6 : 3)), col: painted(p), moves: moves(p).map((m) => m.array as ArrayLike<number>) }));
+    // the painted face: its lines are drawn where the head's rows run, and a row that goes takes them with it
+    const picture = (p: GamePiece) => {
+      const map = (p.key === 'body_head' || p.key === 'body_eye') && p.sink.uniqueUV ? (p.material.map as DataTexture | null) : null;
+      return map?.image?.data ? { uv: arr(p, 'uv'), data: map.image.data as Uint8Array, size: map.image.width as number } : null;
+    };
+    // What lies on what, for layers that are thinned to a budget: each vertex's place on the grid under it and the one over it.
+    // Only where one of the two is a hat's. Order held costs triangles, and held everywhere it takes a tenth of level 3
+    // from what is not held: a cloak halves and its lining comes through. A body's layers are lifted clear afterwards
+    // (`settle`), which did not keep a band on its shell or a cap's cuff over hair.
+    const hat = used.map((p) => /^hat_/.test(p.key));
+    const lie = (touch: Touch, i: number): Lie => {
+      const n = touch.tri.length;
+      const out = { per: TOUCH, mesh: new Int32Array(n).fill(-1), grid: new Int32Array(n), row: new Float32Array(n), col: new Float32Array(n), gap: new Float32Array(n) };
+      for (let v = 0, o = 0; v < n; v++) {
+        // those that are grids, moved up to the front of the vertex's places
+        if (v % TOUCH === 0) o = v;
+        const t = touch.tri[v];
+        if (t < 0) continue;
+        const j = field.tri[t], a = field.tri[t + 1], b = field.tri[t + 2], c = field.tri[t + 3];
+        const id = cover[j].piece[a], k = gridOf[id * 2 + 1];
+        if (k < 0 || cover[j].piece[b] !== id || cover[j].piece[c] !== id || !(hat[i] || hat[j])) continue;
+        const g = used[j].sink.grids, base = g[k * 3], C = g[k * 3 + 2], u = touch.at[v * 3], w = touch.at[v * 3 + 1];
+        const ra = ((a - base) / C) | 0, rb = ((b - base) / C) | 0, rc = ((c - base) / C) | 0, ca = (a - base) % C, cb = (b - base) % C, cc = (c - base) % C;
+        out.mesh[o] = j;
+        out.grid[o] = k;
+        out.row[o] = ra + u * (rb - ra) + w * (rc - ra);
+        out.col[o] = ca + u * (cb - ca) + w * (cc - ca);
+        out.gap[o++] = touch.at[v * 3 + 2];
+      }
+      return out;
+    };
+    const mesh = used.map((p, i) => ({ pos: arr(p, 'position'), si: arr(p, 'skinIndex'), sw: arr(p, 'skinWeight'), idx: cover[i].idx, grids: p.sink.grids, hidden: covered.hidden[i], care: p.key === 'body_head' ? 2.5 : p.key === 'body_eye' ? 4 : target && FACE_WEAR.test(p.key) ? 3 : 1, cares: cares[i], sides: cares[i].map((c) => (c > 1 ? 6 : 3)), col: painted(p), moves: moves(p).map((m) => m.array as ArrayLike<number>), paint: picture(p), frame: p.sink.frame, pockets: p.sink.pockets, whole: p.key === 'body_skin', id: i, nor: cover[i].nor, under: target ? lie(covered.under[i], i) : null, over: target ? lie(covered.above[i], i) : null }));
     // a thing at home is thinned by itself, to the budget of a thing, and the figure to what that leaves
     const sets = new Map<string, number[]>([['', []]]);
     used.forEach((p, i) => {
@@ -369,7 +402,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     const thinned = { idx: [] as Uint32Array[], worst: 0 };
     let left = target;
     for (const [id, list] of [...sets].reverse()) {
-      const t = thin(list.map((i) => mesh[i]), id ? each : target && Math.max(left, target / 2), 0.1 * K, opts.tolerance * K, isFinite(opts.tolerance) ? 0.01 * K : 0);
+      const t = thin(list.map((i) => mesh[i]), id ? each : target && Math.max(left, target / 2), 0.1 * K, opts.tolerance * K, isFinite(opts.tolerance) ? 0.01 * K : 0, ROOM * K);
       list.forEach((i, k) => (thinned.idx[i] = t.idx[k]));
       if (id) left -= t.triangles;
       else thinned.worst = t.worst;
@@ -422,6 +455,9 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     // either of them there: all the way where it was out of sight, less on the rim of that, where it
     // may slide out, and not at all where it only has something over it and shows all the same (the
     // cloth under the bands of a leg wrap).
+    // An eyeball stays where it is: it lies in a hollow of the head made for it, in front of the hollow's floor and behind
+    // the lids, and has no place in the order of layers (lifted clear of the floor it comes out through the lids).
+    const still = (i: number) => used[i].key === 'body_eye';
     const tuck = cover.map((c, i) => {
       const down = new Float32Array(c.pos.length / 3), far = covered.gap[i], by = covered.by[i], at = covered.at[i], { kept, seen, rim } = marks[i];
       if (!coarse || !c.solid) return down;
@@ -446,7 +482,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     });
     // Then every piece is kept clear of what lay under it in the full build, from the skin outwards:
     // it goes down no further than that, and up where that is not enough
-    const lift = coarse ? settle(cover.map((c, i) => ({ ...c, idx: thinned.idx[i] })), field, covered.over, CELL, 0.002 * K, 0.012 * K, tuck) : tuck;
+    const lift = coarse ? settle(cover.map((c, i) => ({ ...c, idx: thinned.idx[i], solid: c.solid && !still(i) })), field, covered.over, CELL, 0.002 * K, 0.012 * K, tuck) : tuck;
 
     // the two ends of a ring are one line and the middle of a cap one point: what is there twice moves as one
     if (coarse) used.forEach((p, i) => {
@@ -681,6 +717,8 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     const pos = arr(p, 'position'), nor = arr(p, 'normal'), uv = arr(p, 'uv'), si = arr(p, 'skinIndex'), sw = arr(p, 'skinWeight');
     const col = look[i].col, facing = look[i].nor;
     const own = shapeNames.map((name) => moves(p).find((m) => m.name === name)?.array ?? null);
+    // a lid of a few triangles sags onto the ball where it shuts: the eyeball of a thinned build draws back as it does
+    const back = opts.triangles > 0 && p.key === 'body_eye' ? shapeNames.indexOf('blink') : -1;
     const tint = p.material.color;
     const mine = p.thing && !p.home ? (things.get(p.thing) ?? things.set(p.thing, { pos: [], nor: [], uv: [], col: [], idx: [], ink: [] }).get(p.thing)!) : null;
     const isGlass = p.material.transparent && !mine;
@@ -711,7 +749,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
           const up = lift[i][v];
           o.pos.push(pos[v * 3] + nor[v * 3] * up, pos[v * 3 + 1] + nor[v * 3 + 1] * up, pos[v * 3 + 2] + nor[v * 3 + 2] * up);
           o.nor.push(facing[v * 3], facing[v * 3 + 1], facing[v * 3 + 2]);
-          if (!mine) own.forEach((m, k) => (m ? (o as typeof glass).moved[k].push(m[v * 3], m[v * 3 + 1], m[v * 3 + 2]) : (o as typeof glass).moved[k].push(0, 0, 0)));
+          if (!mine) own.forEach((m, k) => (m ? (o as typeof glass).moved[k].push(m[v * 3], m[v * 3 + 1], m[v * 3 + 2]) : (o as typeof glass).moved[k].push(0, 0, k === back ? -0.0022 * K : 0)));
           const r0 = col ? col[v * 3] : 1, g0 = col ? col[v * 3 + 1] : 1, b0 = col ? col[v * 3 + 2] : 1;
           o.col.push(r0 * tint.r * grey, g0 * tint.g * grey, b0 * tint.b * grey);
           if (isGlass) o.col.push(p.material.opacity);

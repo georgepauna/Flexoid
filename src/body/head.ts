@@ -58,7 +58,9 @@ export interface HeadGrid {
   headZ: number;
   /** The grid's first vertex in its mesh, once drawn; each row holds cols + 1 of them (the seam column comes twice). */
   base: number;
-  eye: { xc: number; ye: number; w: number; hu: number; hl: number; centreL: Vector3; centreR: Vector3; radius: number; iris: number };
+  /** The columns that frame each eye, from the inner corner out: shut, the last one open, two between, the last one open, shut. */
+  frame: number[][];
+  eye: { xc: number; ye: number; w: number; hu: number; hl: number; lids: (s: number) => [number, number]; centreL: Vector3; centreR: Vector3; radius: number; iris: number };
   mouth: { w: number; open: boolean };
   /** How soft the face is, 0..1, from the jaw and the cheeks: fuller cheeks and lips, a rounder chin, and a lighter hand with the pen. */
   soft: number;
@@ -85,7 +87,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
   const d = c.d;
   const U = d.hh / HH;
   const chinY = d.chinY;
-  const D = clamp(c.detail, 0.5, 2);
+  const D = clamp(c.headDetail ?? c.detail, 0.5, 2);
   const ns = 0.35 + 0.65 * P0.noseSize;
 
   // ---- columns: dense across the face, sparse round the back ---------------------
@@ -202,6 +204,13 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
   const Y = new Float32Array(rows * cols);
   const F = new Float32Array(rows * cols);
   const act = new Float64Array(NOM.length);
+  // the lids across an eye, from -1 at the inner corner to 1 at the outer one, as heights over the eye line.
+  // Almond eyes: the outer corner sits higher than the inner one
+  const lids = (s: number): [number, number] => {
+    const sc = clamp(s, -1, 1), yc = (0.0024 + 0.0042 * P0.eyeTilt) * sc;
+    return [yc - hl * Math.pow(1 - sc * sc, 0.9) * (1 + 0.25 * sc), yc + hu * Math.pow(1 - sc * sc, 0.75) * (1 - 0.15 * sc)];
+  };
+  const eyeS = new Float32Array(cols).fill(9);
   const g2 = (x: number, sx: number, y: number, sy: number) => Math.exp(-(x * x) / (sx * sx) - (y * y) / (sy * sy));
   // a heavy jaw comes with a heavy brow; a slight one with a smooth forehead, full cheeks and lips and a round chin
   // (and so does a face with full cheeks, whatever its jaw: a child's)
@@ -218,12 +227,9 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
       // eyelids
       const xe = baseX(FE, theta);
       sE = (Math.abs(xe) - xc) / w;
+      eyeS[j] = sE;
       const bl = ss(1, 1.7, Math.abs(sE));
-      const sc = clamp(sE, -1, 1);
-      // almond eyes: the outer corner sits higher than the inner one
-      const yc = (0.0024 + 0.0042 * P0.eyeTilt) * sc;
-      const up = yc + hu * Math.pow(1 - sc * sc, 0.75) * (1 - 0.15 * sc);
-      const lo = yc - hl * Math.pow(1 - sc * sc, 0.9) * (1 + 0.25 * sc);
+      const [lo, up] = lids(sE);
       act[A.lidU] = lerp(FE + up / HH, NOM[A.lidU], bl);
       act[A.lidL] = lerp(FE + lo / HH, NOM[A.lidL], bl);
       // lips
@@ -351,7 +357,13 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
     }
   const key = [face.eyes, face.mouth, face.brows, face.stubble, face.lines, face.lashes, P0.headSize, P0.jaw, P0.eyeSize, P0.eyeSpacing, P0.noseSize, P0.faceWidth, P0.cheeks, P0.chin, P0.noseWidth, P0.noseBridge, P0.lips, P0.mouthWidth, P0.eyeTilt, rows, cols].join('|');
   const look = { wide, noseW, nose: ns, cheeks, chin: P0.chin, lips };
-  return { rows, cols, P, X, Y, F, S, ang, uc, vr, row, U, chinY, headZ: d.headZ, base: 0, eye: { xc, ye, w, hu, hl, centreL, centreR, radius: R, iris }, mouth: { w: wm, open }, soft, look, key };
+  // the columns an eye cannot do without: at either corner the first where the lids have met and the last where they are apart, and two between
+  const frame = [-1, 1].map((side) => {
+    const mine = Array.from({ length: cols }, (_, j) => j).filter((j) => ang[j] * side > 0 && eyeS[j] < 8);
+    const near = (to: number, ok: (s: number) => boolean) => mine.filter((j) => ok(eyeS[j])).sort((a, b) => Math.abs(eyeS[a] - to) - Math.abs(eyeS[b] - to))[0];
+    return [...new Set([near(-1, (s) => s <= -1), ...[-1, -0.4, 0.4, 1].map((to) => near(to, (s) => Math.abs(s) < 1)), near(1, (s) => s >= 1)].filter((j) => j !== undefined))];
+  });
+  return { rows, cols, P, X, Y, F, S, ang, uc, vr, row, U, chinY, headZ: d.headZ, base: 0, frame, eye: { xc, ye, w, hu, hl, lids, centreL, centreR, radius: R, iris }, mouth: { w: wm, open }, soft, look, key };
 }
 
 /** Draw the head grid and both eyeballs. */
@@ -375,37 +387,64 @@ export function drawHead(c: Ctx, g: HeadGrid): void {
   const sink = c.m('head');
   sink.uniqueUV = true;
   g.base = sink.count;
+  // thinned (a game build), an eye stays an eye: both lids and the columns that frame it stay, and a row of the hollow
+  // behind the eyeball between the lids, or the hollow closes and its walls lie across the eye. (The hollow is seen: at
+  // the corners one looks past the eyeball into it.)
+  const at = sink.grids.length / 3;
+  sink.frame.push(at, 0, g.row.lidL, at, 0, g.row.lidU, at, 0, g.row.brow, ...g.frame.flat().flatMap((j) => [at, 1, j]));
+  sink.pockets.push(at, 0, g.row.lidL, g.row.lidU);
   addGrid(sink, rows, cols, P, () => hd, { closed: true, hint: H, uvs });
 
   // ---- eyeballs: the front of a sphere, with a radial texture layout ----
+  // In a build that is thinned an eyeball is the piece of the ball that the lids show, with a skirt that falls away into
+  // the head behind them: a whole ball comes through skin that has gone flat over it. Rays run from the middle to the
+  // edge of the opening, the first to the outer corner and one to the inner (the two lie opposite each other).
   const eye = c.m('eye');
   eye.uniqueUV = true;
-  const er = c.detail >= 1 ? 9 : 7;
-  const ec = c.n(18);
+  const patch = c.headDetail !== null;
+  const er = patch ? 5 : c.detail >= 1 ? 9 : 7;
+  const ec = patch ? 16 : c.n(18);
   const amax = 118 * DEG;
+  const R = g.eye.radius, W = g.eye.w * g.U, most = 0.985 * R;
+  const tip = Math.atan2(g.eye.lids(1)[0] * g.U, W);
   for (const C of [g.eye.centreL, g.eye.centreR]) {
+    const side = Math.sign(C.x);
+    const open = (x: number, y: number) => {
+      const s = (side * x) / W, [lo, up] = g.eye.lids(s);
+      return Math.abs(s) < 1 && y < up * g.U && y > lo * g.U;
+    };
     const EP = new Float32Array(er * ec * 3);
     const EH = new Float32Array(er * ec * 3);
     const EUV = new Float32Array(er * (ec + 1) * 2);
-    for (let i = 0; i < er; i++) {
-      const al = (i / (er - 1)) * amax;
-      const rho = Math.pow(i / (er - 1), 0.6) * 0.5;
-      for (let j = 0; j <= ec; j++) {
-        const ph = (j / ec) * TAU;
+    for (let j = 0; j <= ec; j++) {
+      const ph = (patch ? (side > 0 ? tip : Math.PI - tip) : 0) + (j / ec) * TAU;
+      let edge = 0;
+      for (let k = 0, far = most; patch && k < 16; k++) {
+        const m = (edge + far) / 2;
+        if (open(m * Math.cos(ph), m * Math.sin(ph))) edge = m;
+        else far = m;
+      }
+      for (let i = 0; i < er; i++) {
+        const skirt = patch && i === er - 1;
+        const al = patch ? Math.asin(skirt ? Math.min(most, edge + 0.0035 * g.U) / R : ((i / (er - 2)) * edge) / R) : (i / (er - 1)) * amax;
+        const rho = Math.pow(patch ? al / amax : i / (er - 1), 0.6) * 0.5;
         if (j < ec) {
           const o = (i * ec + j) * 3;
           EH[o] = Math.sin(al) * Math.cos(ph);
           EH[o + 1] = Math.sin(al) * Math.sin(ph);
           EH[o + 2] = Math.cos(al);
-          EP[o] = C.x + EH[o] * g.eye.radius;
-          EP[o + 1] = C.y + EH[o + 1] * g.eye.radius;
-          EP[o + 2] = C.z + EH[o + 2] * g.eye.radius;
+          EP[o] = C.x + EH[o] * R;
+          EP[o + 1] = C.y + EH[o + 1] * R;
+          EP[o + 2] = C.z + EH[o + 2] * R - (skirt ? 0.25 * R : 0);
         }
         const u = (i * (ec + 1) + j) * 2;
         EUV[u] = 0.5 + rho * Math.cos(ph);
         EUV[u + 1] = 0.5 + rho * Math.sin(ph);
       }
     }
+    // the ring at the opening's edge stays, and the rays to its corners
+    const at = eye.grids.length / 3;
+    if (patch) eye.frame.push(at, 0, er - 2, at, 1, 0, at, 1, ec / 2);
     addGrid(eye, er, ec, EP, () => hd, { closed: true, hint: EH, uvs: EUV });
   }
 }
