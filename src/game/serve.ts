@@ -10,7 +10,7 @@ interface Reply {
 
 function answer(m: any): Reply {
   try {
-    return { flexoid: 'built', id: m.id, data: Flexoid.gameData(m.config, m.game, m.face) };
+    return { flexoid: 'built', id: m.id, data: Flexoid.gameData(m.config, m.game, m.face, m.out) };
   } catch (e) {
     return { flexoid: 'built', id: m.id, error: e instanceof Error ? e.message : String(e) };
   }

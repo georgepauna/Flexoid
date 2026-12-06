@@ -224,6 +224,8 @@ f.thing('hipL', false);              // given back to the costume
 new Flexoid({ parts: { hip: { id: 'scabbard', filled: false } } });   // worn empty, for a sword of your own: f.stow(mine, 'hipL')
 ```
 
+On a game build (see [For games](#for-games-one-mesh-one-texture)) all of this is the same. A thing at home is part of the one mesh; `f.thing(id)` bakes the figure again with its scabbard empty and hands the thing over as one stiff mesh, `thing_sword` or `thing_pistol`, drawn with the figure's own material, so it costs one draw call and no texture.
+
 Until `thing` is called the sword is part of the costume, a few triangles of the scabbard's meshes. Called, it is a `Group` named for what it is (`sword`, `pistol`, `dagger`), one mesh a colour channel (`sword_metal`, `sword_grip`), made in the frame a held thing has and coloured and worn with its part; the scabbard is drawn with its mouth open. `pull` is the way out, in the thing's own axes and in metres: a blade leaves hilt first, back up its own length; a pistol butt first, as deep as the holster. A `torn` scabbard has lost its sword (`thing: false`): the place is there, nothing is in it.
 
 Six clips take a thing from the body and put it back. Each draw starts standing easy and ends in the first frame of the pose the thing is used from; putting it away starts there and is the slower, more careful of the two, the eyes going down to the mouth of the scabbard:
@@ -288,7 +290,7 @@ Each take starts standing easy and ends in the first frame of `HoldItem`; each p
 
 What is not there: flaps and lapels do not move, and the far hand does not hold a bag open (the hand at a coat's edge is the one exception); a long coat or a shirt worn out hangs over a trouser pocket and the hand goes through it; thigh pockets, the hand pockets of a jacket, the `duffel` and the pouches of a chest rig are not places; and nothing passes a thing from one hand to the other.
 
-In an exported file the carry points are nodes under their bones, named as in the tables, with what `f.carry` says in their extras; a thing that is out as an object is a node of its own under its carry point. A game that plays the file needs no Flexoid object for any of it:
+In an exported file the carry points are nodes under their bones, named as in the tables, with what `f.carry` says in their extras; a thing that is out as an object is a node of its own under its carry point (in a game build's file with one mesh under it, `thing_sword`, on the figure's material). A game that plays the file needs no Flexoid object for any of it:
 
 ```ts
 import { carryPoints, marksPassed } from 'flexoid';
@@ -703,6 +705,8 @@ The last column is how the levels are graded: by what is lost, not by a count. E
 
 **Levels 1 to 3 are made for distance.** They build the character at half detail and without drawn lines; leave out every triangle that lies under another piece (skin under clothes, a shirt under a jacket; loose cloth such as skirts and cloaks hides nothing, since it swings away); thin the rest row by row to the budget, giving up triangles where bones bend the least and keeping them longest on the face and on what is worn on it; give each layer room over the coarser one under it (what a cover hides is tucked in, what lies on top is lifted); and pack the inked tiles, the face and the eyes into one atlas, shrunk to fit. They are one matte material: colours and the painted shading are in the vertex colours.
 
+**A sword or a pistol the outfit keeps has triangles of its own** at levels 1 to 3 (`thing`): thinned with the rest, a thing a few centimetres across is the first to go, a crossguard down to a sliver and a scabbard to a spike. It is thinned by itself to its budget instead, and what sheathes it keeps its shape round it. At home it is still part of the one mesh, and its triangles come out of the figure's budget. Taken out with `f.thing(id)` it is one stiff mesh beside the figure's, with the figure's material, and `f.stats().game.things` counts its triangles; the figure keeps its whole budget then. Level 0 thins a thing as it does everything else, by what is lost.
+
 At every level the result is one mesh, `game_opaque`, and a second, `game_glass`, only when something transparent is worn (a visor, a helmet bubble). Each option of a level can be given on its own:
 
 | Option | Level 1 | |
@@ -716,6 +720,7 @@ At every level the result is one mesh, `game_opaque`, and a second, `game_glass`
 | `lines` | `false` | `true` keeps drawn lines (seams, a plaid, stitches) as geometry, `'ink'` the ink channel as well (level 0) |
 | `sharp` | `false` | the atlas of level 0: tiles at full size, with the roughness, metalness and glow textures |
 | `face` | `false` | `true` gives the mesh the two shapes of [a face that moves](#a-face-that-moves), `mouthOpen` and `blink`; using `expression` turns it on |
+| `thing` | 400 | triangles for each [thing the outfit keeps](#things-kept-on-the-body): 400, 250 and 120 at levels 1 to 3; `0` for no budget of its own (level 0) |
 
 Everything else is as before: the same config builds the same character every time, the bones keep their names, `setPart`, `setColor`, `setBody` and the four wear levels all work (a change bakes the whole character again: about 0.5 s, 0.7–1 s at level 0; with a worker, below, off the page's thread), and `InkRenderer` draws its lines between the pieces of the one mesh as it does between the meshes of the full build. The grip points, `hold`, gestures over a gait, a clip's moments and seat, and `PaintHold` are the same at every level. The levels are skinned to the same bones, so an engine can hang them on one skeleton and switch by distance; Flexoid builds one level per character and does not switch them itself.
 

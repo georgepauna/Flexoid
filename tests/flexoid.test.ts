@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { ACESFilmicToneMapping, AgXToneMapping, AnimationClip, AnimationMixer, Box3, BufferGeometry, DataTexture, DirectionalLight, Group, Line, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, NoToneMapping, Object3D, Points, Quaternion, ReinhardToneMapping, Scene, ShaderChunk, ShaderLib, SkinnedMesh, Sprite, Vector3 } from 'three';
+import { ACESFilmicToneMapping, AgXToneMapping, AnimationClip, AnimationMixer, Box3, BufferGeometry, DataTexture, DirectionalLight, Group, Line, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, NoToneMapping, Object3D, Points, Quaternion, Raycaster, ReinhardToneMapping, Scene, ShaderChunk, ShaderLib, SkinnedMesh, Sprite, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '../src/node';
 import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
@@ -3660,8 +3660,10 @@ describe('game build', () => {
   });
 
   it('has four levels, each a ready set of options that can still be given one by one', () => {
-    expect(gameSettings({})).toEqual({ lod: 1, triangles: 8000, tolerance: Infinity, atlas: 1024, bones: 'all', detail: 0.5, lines: false, sharp: false, face: false });
-    expect(gameSettings({ lod: 0 }, 0.8)).toEqual({ lod: 0, triangles: 0, tolerance: 0.0002, atlas: 2048, bones: 'all', detail: 0.8, lines: 'ink', sharp: true, face: false });
+    expect(gameSettings({})).toEqual({ lod: 1, triangles: 8000, tolerance: Infinity, atlas: 1024, bones: 'all', detail: 0.5, lines: false, sharp: false, face: false, thing: 400 });
+    expect(gameSettings({ lod: 0 }, 0.8)).toEqual({ lod: 0, triangles: 0, tolerance: 0.0002, atlas: 2048, bones: 'all', detail: 0.8, lines: 'ink', sharp: true, face: false, thing: 0 });
+    expect([2, 3].map((lod) => gameSettings({ lod: lod as 2 }).thing)).toEqual([250, 120]);
+    expect(gameSettings({ lod: 2, thing: 90 }).thing).toBe(90);
     expect(gameSettings({ lod: 3, atlas: 512, bones: 'all' })).toMatchObject({ triangles: 2500, atlas: 512, bones: 'all', detail: 0.5 });
     for (const [lod, triangles, atlas] of [[2, 5000, 512], [3, 2500, 256]] as const) {
       const f = new Flexoid(PRESETS.Knight, { game: { lod } });
@@ -3675,6 +3677,99 @@ describe('game build', () => {
       expect(mesh.geometry.getAttribute(INK_ID).count).toBe(mesh.geometry.getAttribute('position').count);
       f.dispose();
     }
+  });
+
+  it('gives a kept thing triangles of its own: in the one mesh at home, one stiff mesh on the same picture when it is out', async () => {
+    const config = { parts: { hair: 'short', top: 'tee', bottom: 'jeans', boots: 'combat', back: 'sword' } };
+    const ray = new Raycaster(), v = new Vector3(), d = new Vector3(), across = new Vector3(), up = new Vector3();
+    // how much of the blade is out of sight from all round, as it sits in the scabbard
+    const sheathed = (f: Flexoid, thing: Mesh): number => {
+      f.object.updateMatrixWorld(true);
+      const [figure] = f.getMeshes('game' as any);
+      figure.skeleton.update();
+      const pos = thing.geometry.getAttribute('position');
+      const box = new Box3().setFromBufferAttribute(pos as any);
+      up.set(0, 1, 0).transformDirection(thing.matrixWorld);
+      across.set(1, 0, 0).transformDirection(thing.matrixWorld);
+      let seen = 0, all = 0;
+      for (let i = 0; i < pos.count; i++) {
+        if (pos.getY(i) < box.min.y + 0.35 * (box.max.y - box.min.y)) continue;
+        v.fromBufferAttribute(pos, i).applyMatrix4(thing.matrixWorld);
+        for (let k = 0; k < 8; k++) {
+          d.copy(across).applyAxisAngle(up, (k * Math.PI) / 4);
+          ray.set(v.clone().addScaledVector(d, 0.5), d.clone().negate());
+          ray.far = 0.49999;
+          all++;
+          if (!ray.intersectObject(figure, false).length) seen++;
+        }
+      }
+      expect(all, 'the blade has corners in the scabbard').toBeGreaterThan(40);
+      return 1 - seen / all;
+    };
+    for (const lod of [1, 2, 3] as const) {
+      const f = new Flexoid(config, { game: { lod } });
+      const what = `level ${lod}`, set = f.gameOptions!;
+      check(f, what);
+      // at home it is in the figure's mesh, and of the figure's budget
+      expect(f.stats().meshes, what).toBe(1);
+      expect(f.stats().game!.things, what).toBeUndefined();
+      expect(f.stats().triangles, what).toBeLessThanOrEqual(set.triangles);
+      expect(f.stats().triangles, what).toBeGreaterThan(set.triangles * 0.95);
+      const sword = f.thing('backR')!;
+      const [figure] = f.getMeshes('game' as any);
+      expect(sword.parent, what).toBe(f.carry.backR!.node);
+      expect(sword.children.map((c) => c.name), what).toEqual(['thing_sword']);
+      const thing = sword.children[0] as Mesh;
+      expect(thing, what).not.toBeInstanceOf(SkinnedMesh);
+      expect(thing.material, `${what}: drawn with the figure's picture`).toBe(figure.material);
+      const n = thing.geometry.index!.count / 3;
+      expect(n, what).toBeLessThanOrEqual(set.thing);
+      expect(n, what).toBeGreaterThan(set.thing * 0.9);
+      expect(f.stats().game!.things, what).toBe(n);
+      expect(f.stats().triangles, `${what}: the figure keeps its own`).toBeLessThanOrEqual(set.triangles);
+      expect(thing.geometry.getAttribute('skinIndex'), what).toBeUndefined();
+      expect(thing.geometry.getAttribute(INK_ID).count, what).toBe(thing.geometry.getAttribute('position').count);
+      const uv = thing.geometry.getAttribute('uv');
+      for (let i = 0; i < uv.count; i++) if (!(uv.getX(i) >= 0 && uv.getX(i) <= 1 && uv.getY(i) >= 0 && uv.getY(i) <= 1)) throw new Error(`${what}: corner ${i} of the sword is off the picture`);
+      // whole from pommel to point, and the scabbard still goes round the blade
+      const size = new Box3().setFromBufferAttribute(thing.geometry.getAttribute('position') as any).getSize(new Vector3());
+      expect(size.y, what).toBeGreaterThan(0.9 * f.rig.K);
+      expect(size.z, `${what}: the guard`).toBeGreaterThan(0.2 * f.rig.K);
+      expect(sheathed(f, thing), `${what}: the blade stays in its scabbard`).toBeGreaterThan(0.97);
+      if (lod === 2) {
+        // in a file: one mesh more, stiff, under the carry point, on the figure's material
+        const glb = await exportGLB(f, { animations: ['DrawBack'] });
+        const json = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, new DataView(glb).getUint32(12, true))));
+        const node = (name: string) => json.nodes.find((x: { name: string }) => x.name === name);
+        const held = json.nodes[node(CARRY_NAMES.backR).children[0]];
+        expect(held.name).toBe('sword');
+        expect(held.children.map((c: number) => json.nodes[c].name)).toEqual(['thing_sword']);
+        const prim = json.meshes[node('thing_sword').mesh].primitives[0], body = json.meshes[node('game_opaque').mesh].primitives[0];
+        expect(prim.material).toBe(body.material);
+        expect(Object.keys(prim.attributes).sort()).toEqual(['COLOR_0', 'NORMAL', 'POSITION', 'TEXCOORD_0', '_INKID']);
+        expect(node('thing_sword').skin).toBeUndefined();
+        expect(json.meshes.length).toBe(2);
+        expect(json.skins[0].joints.length).toBe(38);
+      }
+      // given back, it is the figure's again
+      f.thing('backR', false);
+      expect(f.stats().game!.things, what).toBeUndefined();
+      expect(f.carry.backR!.node.children.length, what).toBe(0);
+      f.dispose();
+    }
+    // level 0 thins by what is lost, things and all
+    const whole = new Flexoid(config, { game: { lod: 0 } });
+    const full = new Flexoid(config);
+    const count = (o: Object3D) => o.children.reduce((sum, c) => sum + (c as Mesh).geometry.index!.count / 3, 0);
+    expect(count(whole.thing('backR')!)).toBeGreaterThan(0.9 * count(full.thing('backR')!));
+    // made elsewhere: asked for with the thing out, it comes with it
+    const far = new Flexoid(config, { game: { lod: 2 }, worker: localWorker(), out: ['backR'] });
+    await far.ready;
+    const thing = far.thing('backR')!.children[0] as Mesh;
+    expect(thing.name).toBe('thing_sword');
+    expect(thing.geometry.index!.count / 3).toBe(far.stats().game!.things);
+    expect(thing.material).toBe(far.getMeshes('game' as any)[0].material);
+    for (const f of [whole, full, far]) f.dispose();
   });
 
   it('bakes the full build whole at level 0: its mesh, its lines, its tiles and its shine', () => {
