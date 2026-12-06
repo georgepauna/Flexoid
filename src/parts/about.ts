@@ -200,7 +200,7 @@ const ABOUT: Partial<Record<SlotId, Record<string, [Walk[] | null, string]>>> = 
     backpack: [[V, L, T, S], 'A canvas rucksack with pockets and a bedroll on top; hikers, students, scavengers.'],
     quiver: [[G, V, R], 'A leather quiver of arrows on a strap; archers, hunters.'],
     wings: [[P], 'A pair of large feathered wings; an angel, a harpy, a costume.'],
-    sword: [[G, V, R], 'A long sword in a scabbard slung across the back; warriors, mercenaries.'],
+    sword: [[G, V, R], 'A long sword slung across the back, its point in a leather cup and the blade in an open tray above it; warriors, mercenaries.'],
     shield: [[G], 'A round painted wooden shield with an iron boss, carried on the back; warriors, guards.'],
     bedroll: [[V, L, G], 'A rolled striped blanket with a tin cup; drovers, pilgrims, soldiers on the march.'],
     bow: [[G, V, R], 'A longbow carried across the back; archers, hunters, rangers.'],
