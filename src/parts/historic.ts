@@ -1949,9 +1949,9 @@ registerPart({
     const top = hung(c, at, 20 * DEG, -0.06, 0.024);
     const dir = new Vector3(0.1, -0.84, -0.53).normalize();
     const out = new Vector3(1, 0.05, 0.1).normalize();
-    // all of it on the hips, as the sword's carry point is: a scabbard that swung with the thigh would leave its sword behind
-    const sk = c.rigid('Hips');
-    const h = sheathed(c, 'scabbard', 'metal', 'grip', { top: top.p, dir, out, len: 0.6 * s, w: 0.026, grip: 0.1, guard: 0.075, skin: sk, empty: c.torn, noChape: c.ragged, keep: 'hipL' });
+    // all of it on the bone a hand tilts it by, as the sword's carry point is: it hangs with the hips, and a scabbard that swung with the thigh would leave its sword behind
+    const sk = c.rigid('LeftHipGear');
+    const h = sheathed(c, 'scabbard', 'metal', 'grip', { top: top.p, dir, out, len: 0.6 * s, w: 0.026, grip: 0.1, guard: 0.075, skin: sk, empty: c.torn, noChape: c.ragged, keep: 'hipL', bone: 'LeftHipGear' });
     // two hangers from the belt, one to the mouth and one to the band
     const a = hanger(c, 'strap', at, 40 * DEG);
     const b = hanger(c, 'strap', at, -14 * DEG);

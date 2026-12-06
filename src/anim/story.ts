@@ -882,10 +882,10 @@ export const STORY: Record<string, ClipDef> = {
   },
 };
 
-/** Where the fists sit in the guard, from the chest joint, world axes. */
+/** Where the fists sit in the guard, from the chest joint, world axes. The rear one under the chin and not at it: a hilt in it is then clear of the face of someone who stoops. */
 export const GUARD_L: V3 = [0.1, 0.11, 0.38];
-export const GUARD_R: V3 = [0.06, 0.1, 0.2];
-const GUARD_BLADE: V3 = [-0.35, 0.75, 0.55];
+export const GUARD_R: V3 = [0.11, 0.05, 0.24];
+const GUARD_BLADE: V3 = [-0.55, 0.72, 0.42];
 
 /** The guard as it is stood in, and as a draw ends: a blade in the rear fist is carried up and forward, clear of the face. The blows from the guard are bare-handed. */
 export function guardArmed(p: Pose, b = 0, bounce = 0): void {
@@ -893,7 +893,7 @@ export function guardArmed(p: Pose, b = 0, bounce = 0): void {
   p.grip('R', { up: GUARD_BLADE });
 }
 
-/** Fighting stance: side-on, lead foot and fist forward, rear fist at the chin, light on the feet. */
+/** Fighting stance: side-on, lead foot and fist forward, rear fist under the chin, light on the feet. */
 export function guard(p: Pose, b: number, bounce: number): void {
   p.hips(0, -0.1 - 0.02 * bounce, 0, 6, -28, 0);
   p.spine(10, -10, 0);

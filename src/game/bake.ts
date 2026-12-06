@@ -46,9 +46,9 @@ export interface GameOptions {
   /**
    * 'few' hangs the ring and little fingers on the middle finger's bones and the
    * last joint of every finger on the joint before it. The figure keeps its
-   * skeleton, but 22 bones (26 with no cape worn) carry no vertex any more, and
-   * `exportGLB` leaves those and their animation tracks out: 34 bones instead of
-   * 56. Default 'all'.
+   * skeleton, but 18 finger bones carry no vertex any more, and `exportGLB`
+   * leaves those and their animation tracks out: 45 bones instead of 63.
+   * Default 'all'.
    */
   bones?: 'all' | 'few';
   /** Mesh density the parts are drawn at before thinning. Default 0.5; level 0 takes the character's own. */

@@ -1,10 +1,11 @@
 import { AnimationAction, AnimationClip, AnimationMixer, LoopOnce, LoopRepeat } from 'three';
-import { BONE_NAMES } from '../core/bones';
+import { BONE_NAMES, HELPER_BONES } from '../core/bones';
 
 /**
  * Which of a clip is laid over another: one arm or both, each with the neck and the head; the neck and the head alone;
- * or everything above the hips ('upper': both arms, the head, the spine and the chest), for a hand that has to find a
- * place on the body itself, a hilt at the hip, whatever the gait does with the trunk.
+ * or everything above the hips ('upper': both arms, the head, the spine and the chest, and what hangs on the body
+ * for a hand to move, `HELPER_BONES`), for a hand that has to find a place on the body itself, a hilt at the hip,
+ * whatever the gait does with the trunk.
  */
 export type GesturePart = 'L' | 'R' | 'both' | 'head' | 'upper';
 
@@ -19,13 +20,15 @@ export interface GestureOptions {
 }
 
 const HEAD = ['Neck', 'Head'];
-const arm = (side: 'Left' | 'Right'): string[] => [...BONE_NAMES.filter((b) => b.startsWith(side) && !/Leg|Foot|Toes/.test(b)), `${side}Grip`];
+const GEAR: readonly string[] = HELPER_BONES;
+const arm = (side: 'Left' | 'Right'): string[] => [...BONE_NAMES.filter((b) => b.startsWith(side) && !/Leg|Foot|Toes/.test(b) && !GEAR.includes(b)), `${side}Grip`];
 const PARTS: Record<GesturePart, Set<string>> = {
   head: new Set(HEAD),
   L: new Set([...HEAD, ...arm('Left')]),
   R: new Set([...HEAD, ...arm('Right')]),
   both: new Set([...HEAD, ...arm('Left'), ...arm('Right')]),
-  upper: new Set([...HEAD, ...arm('Left'), ...arm('Right'), 'Spine', 'Chest']),
+  // what hangs on the body and a hand moves (a scabbard laid level) goes with the hands that find it
+  upper: new Set([...HEAD, ...arm('Left'), ...arm('Right'), 'Spine', 'Chest', ...GEAR]),
 };
 
 /** The bones and grip points a gesture of that part takes over: the hips, the legs and the cape are never among them, and the spine and the chest only for 'upper'. */

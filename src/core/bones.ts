@@ -60,7 +60,25 @@ export const BONE_DEFS = [
   ['RightLittleProximal', 'RightHand'],
   ['RightLittleIntermediate', 'RightLittleProximal'],
   ['RightLittleDistal', 'RightLittleIntermediate'],
+  // what hangs on the body and is moved by a hand: see HELPER_BONES
+  ['LeftHipGear', 'Hips'],
+  ['RightHipGear', 'Hips'],
+  ['LeftSkirt', 'Hips'],
+  ['RightSkirt', 'Hips'],
+  ['LeftLapel', 'Chest'],
+  ['RightLapel', 'Chest'],
+  ['BackGear', 'Chest'],
 ] as const;
+
+/**
+ * Bones no part of the body hangs on: each is there for whatever the outfit gives it, a thing a hand moves on its way
+ * to something else. A scabbard at the hip that is tilted to let its blade out (`HipGear`), one across the back
+ * (`BackGear`), the front of a coat below the waist that is swept back off a holster or a pocket (`Skirt`), and its
+ * front over the chest that is opened to get at the pocket inside (`Lapel`). They stay where they are in every clip
+ * that does not use them.
+ */
+export const HELPER_BONES = ['LeftHipGear', 'RightHipGear', 'LeftSkirt', 'RightSkirt', 'LeftLapel', 'RightLapel', 'BackGear'] as const;
+export type HelperBone = (typeof HELPER_BONES)[number];
 
 export const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'] as const;
 export const PHALANGES = ['Proximal', 'Intermediate', 'Distal'] as const;
