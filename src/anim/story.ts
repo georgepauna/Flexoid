@@ -896,9 +896,9 @@ export const STORY: Record<string, ClipDef> = {
   },
 };
 
-/** Where the fists sit in the guard, from the chest joint, world axes. The rear one under the chin and not at it: a hilt in it is then clear of the face of someone who stoops. */
+/** Where the fists sit in the guard, from the chest joint, world axes. The rear one before the breastbone, well under the chin: a hilt in it is then clear of the face of someone who stoops. */
 export const GUARD_L: V3 = [0.1, 0.11, 0.38];
-export const GUARD_R: V3 = [0.11, 0.05, 0.24];
+export const GUARD_R: V3 = [0.12, -0.02, 0.26];
 const GUARD_BLADE: V3 = [-0.55, 0.72, 0.42];
 
 /** The guard as it is stood in, and as a draw ends: a blade in the rear fist is carried up and forward, clear of the face. The blows from the guard are bare-handed. */
