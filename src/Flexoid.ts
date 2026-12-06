@@ -1,6 +1,6 @@
 import { AnimationAction, AnimationClip, AnimationMixer, Bone, BufferAttribute, BufferGeometry, Color, Group, LoopOnce, LoopRepeat, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Skeleton, SkinnedMesh, Vector3 } from 'three';
 import { BONE_DEFS, BONE_INDEX, BONE_NAMES, BoneName } from './core/bones';
-import { MeshBuilder } from './core/builder';
+import { MeshBuilder, Sink } from './core/builder';
 import { BODY_PARAMS, BodyParams, resolveBody } from './core/params';
 import { Person, personBody, personColors, personFace, personOf } from './person';
 import { buildRig, Rig } from './core/rig';
@@ -119,6 +119,8 @@ export class Flexoid {
   /** The kept things that are out as objects of their own (`thing`), so not drawn with their parts. */
   private out = new Set<CarryId>();
   private things = new Map<CarryId, Group>();
+  /** On a game build: the things that are out as the bake made them, by carry point. */
+  private baked = new Map<string, BufferGeometry>();
   /** The painted shading of each mesh as it was made; the shadows between pieces are laid over it again at every change. */
   private base = new WeakMap<BufferGeometry, Float32Array>();
   private rigKey = '';
@@ -155,8 +157,10 @@ export class Flexoid {
    * until the new build arrives, and `ready` tells when it has. The skeleton
    * and the clips are there from the start; the first mesh is not.
    */
-  constructor(config: FlexoidConfig = {}, opts: { faceResolution?: number; game?: GameOptions | boolean; worker?: BuildWorker } = {}) {
+  constructor(config: FlexoidConfig = {}, opts: { faceResolution?: number; game?: GameOptions | boolean; worker?: BuildWorker; out?: CarryId[] } = {}) {
     if (opts.worker && !opts.game) throw new Error('A worker makes game builds: pass `game` as well (the full build changes in place)');
+    // the kept things that are out from the first build on: what a worker is told of the character it builds for
+    for (const id of opts.out ?? []) this.out.add(id);
     if (opts.game) {
       this.game = opts.game === true ? {} : { ...opts.game };
       // the face is painted at the size of its square in the atlas
@@ -200,8 +204,8 @@ export class Flexoid {
    * A game build of a configuration as plain arrays, with no scene made: what a
    * worker computes (`serveBuilds`) and a character with a `worker` shows.
    */
-  static gameData(config: FlexoidConfig, game: GameOptions | boolean = true, faceResolution?: number): GameData {
-    const f = new Flexoid(config, { game: game || true, faceResolution });
+  static gameData(config: FlexoidConfig, game: GameOptions | boolean = true, faceResolution?: number, out: CarryId[] = []): GameData {
+    const f = new Flexoid(config, { game: game || true, faceResolution, out });
     const data = f.data!;
     f.dispose();
     return data;
@@ -811,14 +815,8 @@ export class Flexoid {
       if (this.sent !== sent) return;
       this.stale = false;
       sent.body = { ...this.body };
-      // a part whose thing is out as an object is built without it there too
-      const config = this.toJSON();
-      for (const id of this.out) {
-        const slot = this.carry[id]?.slot;
-        const sel = slot && this.parts[slot];
-        if (slot && sel) config.parts![slot] = { ...sel, filled: false };
-      }
-      this.worker!.postMessage({ flexoid: 'build', id: sent.id, config, game: this.game, face: this.faceSize });
+      // a thing that is out as an object is out there too: its part built without it, and the thing baked by itself
+      this.worker!.postMessage({ flexoid: 'build', id: sent.id, config: this.toJSON(), game: this.game, face: this.faceSize, out: [...this.out] });
     });
   }
 
@@ -854,6 +852,8 @@ export class Flexoid {
       if (m) this.place(key, m.geometry, m.material);
       else this.drop(key);
     }
+    // the things that are out: `refreshThings`, which every build ends with, hangs them on their groups
+    this.baked = new Map(built.things.map((t) => [t.id, t.geometry]));
     this.live?.refresh();
   }
 
@@ -932,6 +932,8 @@ export class Flexoid {
     const stays = new Set<string>(['body']);
     const carried: KeptData[] = [];
     const fresh = new Set<SlotId>();
+    // a game build with a budget for things thins a thing at home by itself: it is drawn apart from its part
+    const apart = !!pieces && gameSettings(this.game!, this.detail).thing > 0;
     for (const [slot, def, sel] of worn) {
       if (slot === 'hair' && c.hideHair) continue;
       const level = this.level(slot, sel);
@@ -955,6 +957,7 @@ export class Flexoid {
       }
       c.reads = new Map();
       c.b = new MeshBuilder();
+      c.apart = apart ? new Map() : null;
       c.begin(def, level);
       const hung = c.hung.length;
       // how a part lies over a bust is the top's doing, which only what is drawn on the bust has asked about
@@ -972,24 +975,35 @@ export class Flexoid {
         // a skirt hangs from the hem that was torn: build again with that hem whole;
         // a shirt under a jacket has a hem of its own: build again with only the lowest one torn
         c.b = new MeshBuilder();
+        c.apart?.clear();
         c.begin(def, level, c.tears.conflict || !!redo?.keep, redo?.at ?? null);
         def.build(c);
       }
       c.tears.fray(c.b);
       c.tears.clip(c.b);
+      for (const b of c.apart?.values() ?? []) c.tears.clip(b);
       if (flip) {
         c.b.mirror((i) => OTHER_SIDE[i]);
+        for (const b of c.apart?.values() ?? []) b.mirror((i) => OTHER_SIDE[i]);
         c.kept = c.kept.map(mirrorKept);
         c.out = this.out;
       }
       const own = def.covers ? uncover(def.covers(c), c.tears.exposed()) : [];
       covers.push(...own);
-      const keys = this.commit(slot, c.b, K, seen, (ch) => {
+      const material = (ch: string) => {
         const cd = def.channels[ch];
         if (!cd) throw new Error(`Part ${def.id} draws into unknown channel "${ch}"`);
         // skin and hair a part draws (a bare arm in a torn sleeve, a fur-less scalp) stay as they are
         return makeMaterial(`${slot}_${ch}`, cd.kind ?? 'cloth', this.resolveColor(sel.colors?.[ch] ?? cd.color), { opacity: cd.opacity ?? 1, wear: cd.color.startsWith('@') ? 0 : level });
-      }, level, SLOTS.indexOf(slot) * 13 + 1, pieces, (ch) => def.channels[ch] === INK);
+      };
+      const keys = this.commit(slot, c.b, K, seen, material, level, SLOTS.indexOf(slot) * 13 + 1, pieces, (ch) => def.channels[ch] === INK);
+      for (const [id, b] of c.apart ?? []) {
+        // the thing's pieces, where the part has them: named for the thing, as they are when it is out
+        const mine: GamePiece[] = [];
+        this.commit(def.keeps![id]!, b, K, new Set(), material, level, SLOTS.indexOf(slot) * 13 + 1, mine, (ch) => def.channels[ch] === INK);
+        for (const p of mine) pieces!.push({ ...p, thing: flip ? mirrorCarry(id) : id, home: true, kept: { slot, at: new Matrix4().toArray() } });
+      }
+      c.apart = null;
       if (bust?.asked) for (const [k, v] of lying) c.reads.set(k, v);
       const carry = c.kept.map((k): KeptData => ({ ...k, slot, filled: c.home(k.id), at: k.at.toArray(), q: k.q.toArray() as KeptData['q'] }));
       carried.push(...carry);
@@ -1026,6 +1040,14 @@ export class Flexoid {
     if (pieces) {
       // the same painted pieces as ever, then hidden parts out, thinned, and welded into one mesh
       shadeOcclusion(pieces.map((p) => p.geometry), K);
+      // a kept thing that is out is baked beside the figure: its own pieces, in its own frame
+      const away = new Set<CarryId>();
+      for (const k of carried) {
+        if (!k.thing || !this.out.has(k.id) || away.has(k.id)) continue;
+        away.add(k.id);
+        const at = new Matrix4().compose(new Vector3().fromArray(k.at).multiplyScalar(K), new Quaternion().fromArray(k.q), new Vector3(1, 1, 1)).toArray();
+        for (const t of this.thingPieces(k.id, k.slot)) pieces.push({ key: `${k.holds}_${t.channel}`, geometry: t.geometry, material: t.material, sink: t.sink, ink: t.ink, thing: k.id, kept: { slot: k.slot, at } });
+      }
       const set = gameSettings(this.game!, this.detail);
       // the face shapes are laid over the pieces, and the bake carries them along
       if (set.face) this.layFace((prefix) => pieces.filter((p) => p.key.startsWith(prefix)).map((p) => new Mesh(p.geometry, p.material)));
@@ -1118,15 +1140,38 @@ export class Flexoid {
     this.tintThings();
   }
 
-  /** Build the thing kept at a carry point by itself: the part once more, with only that thing drawn, moved into the thing's own frame. */
+  /** The thing kept at a carry point as an object: on a game build what the bake made of it, else its pieces as they are drawn. */
   private makeThing(id: CarryId, g: Group): void {
     this.scrap(g, true);
     const at = this.carry[id]!;
-    const sel = this.parts[at.slot];
-    const def = sel && getPart(at.slot, sel.id);
-    if (!sel || !def) return;
+    // one mesh on the figure's atlas, in its material; until a worker's build has brought it, the pieces as drawn
+    const baked = this.game && this.baked.get(id), figure = this.meshes.get('game_opaque');
+    if (baked && figure) {
+      const mesh = new Mesh(baked, figure.material);
+      mesh.name = `thing_${at.holds}`;
+      mesh.castShadow = mesh.receiveShadow = true;
+      g.add(mesh);
+      return;
+    }
+    for (const { channel, geometry, material } of this.thingPieces(id, at.slot)) {
+      geometry.deleteAttribute('skinIndex');
+      geometry.deleteAttribute('skinWeight');
+      geometry.computeBoundingSphere();
+      const mesh = new Mesh(geometry, material);
+      mesh.name = `${at.holds}_${channel}`;
+      mesh.userData.channel = channel;
+      mesh.castShadow = mesh.receiveShadow = true;
+      g.add(mesh);
+    }
+  }
+
+  /** Draw the thing a part keeps at a carry point by itself: the part once more, with only that thing drawn, moved into the thing's own frame. A geometry and a material a colour channel. */
+  private thingPieces(id: CarryId, slot: SlotId): { channel: string; geometry: BufferGeometry; material: MeshStandardMaterial; sink: Sink; ink: boolean }[] {
+    const sel = this.parts[slot];
+    const def = sel && getPart(slot, sel.id);
+    if (!sel || !def) return [];
     const { c } = this.context();
-    const level = this.level(at.slot, sel);
+    const level = this.level(slot, sel);
     // the thing itself is the same whichever side it is worn on: built as the part has it, unmirrored
     const from = this.flips(def, sel) ? mirrorCarry(id) : id;
     c.b = new MeshBuilder();
@@ -1135,7 +1180,7 @@ export class Flexoid {
     c.begin(def, level);
     def.build(c);
     const k = c.kept.find((k) => k.id === from);
-    if (!k) return;
+    if (!k) return [];
     // into the thing's frame before it is painted, so its shading is that of the thing held upright
     const inv = new Matrix4().compose(k.at, k.q, new Vector3(1, 1, 1)).invert();
     const v = new Vector3();
@@ -1149,19 +1194,10 @@ export class Flexoid {
     const mat = (ch: string) => {
       let m = mats.get(ch);
       const cd = def.channels[ch];
-      if (!m) mats.set(ch, (m = makeMaterial(`${at.holds}_${ch}`, cd.kind ?? 'cloth', this.resolveColor(sel.colors?.[ch] ?? cd.color), { opacity: cd.opacity ?? 1, wear: cd.color.startsWith('@') ? 0 : level })));
+      if (!m) mats.set(ch, (m = makeMaterial(`${k.holds}_${ch}`, cd.kind ?? 'cloth', this.resolveColor(sel.colors?.[ch] ?? cd.color), { opacity: cd.opacity ?? 1, wear: cd.color.startsWith('@') ? 0 : level })));
       return m;
     };
-    for (const { channel, geometry } of c.solo.build(this.rig.K, (ch) => mat(ch).userData.uvRepeat ?? 1, (ch) => mat(ch).userData.paint ?? 0)) {
-      geometry.deleteAttribute('skinIndex');
-      geometry.deleteAttribute('skinWeight');
-      geometry.computeBoundingSphere();
-      const mesh = new Mesh(geometry, mat(channel));
-      mesh.name = `${at.holds}_${channel}`;
-      mesh.userData.channel = channel;
-      mesh.castShadow = mesh.receiveShadow = true;
-      g.add(mesh);
-    }
+    return [...c.solo.build(this.rig.K, (ch) => mat(ch).userData.uvRepeat ?? 1, (ch) => mat(ch).userData.paint ?? 0)].map(({ channel, geometry, sink }) => ({ channel, geometry, material: mat(channel), sink, ink: def.channels[channel] === INK }));
   }
 
   /** Give the things the colours their parts have now. */
@@ -1182,7 +1218,8 @@ export class Flexoid {
   private scrap(g: Group, keep = false): void {
     for (const m of [...g.children] as Mesh[]) {
       m.geometry.dispose();
-      (m.material as MeshStandardMaterial).dispose();
+      // a baked thing is drawn with the figure's material, which goes with the figure
+      if (!m.name.startsWith('thing_')) (m.material as MeshStandardMaterial).dispose();
       g.remove(m);
     }
     if (!keep) g.removeFromParent();

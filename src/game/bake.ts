@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, Sphere, SRGBColorSpace, UnsignedByteType, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, Matrix4, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, Sphere, SRGBColorSpace, UnsignedByteType, Vector3 } from 'three';
 import type { KeptData } from '../carry';
 import { BONE_COUNT, BONE_INDEX, BONE_NAMES, BoneName } from '../core/bones';
 import { Sink } from '../core/builder';
@@ -74,6 +74,14 @@ export interface GameOptions {
    * more numbers for every vertex.
    */
   face?: boolean;
+  /**
+   * Triangle budget for each thing the outfit keeps (a sword, a pistol), so that it is not the first to lose
+   * its shape: thinned by itself to this many. At home in its scabbard it is part of the one mesh, and these
+   * come out of `triangles`; out as an object of its own (`Flexoid.thing`) it is one stiff mesh of this many
+   * beside the figure's, on the same picture. Default 400, 250 and 120 at levels 1 to 3. 0, the default
+   * of level 0: no budget, a thing is thinned by `tolerance` like everything else, or with the figure.
+   */
+  thing?: number;
 }
 
 /** Every option filled in: the level's set, then what was given. `detail` is the character's own. */
@@ -81,8 +89,8 @@ export function gameSettings(o: GameOptions, detail = 1): Required<GameOptions> 
   const lod = o.lod ?? 1;
   const set: Required<GameOptions> =
     lod === 0
-      ? { lod, triangles: 0, tolerance: 0.0002, atlas: 2048, bones: 'all', detail, lines: 'ink', sharp: true, face: false }
-      : { lod, triangles: [8000, 5000, 2500][lod - 1], tolerance: Infinity, atlas: [1024, 512, 256][lod - 1], bones: lod > 1 ? 'few' : 'all', detail: 0.5, lines: false, sharp: false, face: false };
+      ? { lod, triangles: 0, tolerance: 0.0002, atlas: 2048, bones: 'all', detail, lines: 'ink', sharp: true, face: false, thing: 0 }
+      : { lod, triangles: [8000, 5000, 2500][lod - 1], tolerance: Infinity, atlas: [1024, 512, 256][lod - 1], bones: lod > 1 ? 'few' : 'all', detail: 0.5, lines: false, sharp: false, face: false, thing: [400, 250, 120][lod - 1] };
   for (const k of Object.keys(o) as (keyof GameOptions)[]) if (o[k] !== undefined) (set as Record<string, unknown>)[k] = o[k];
   return set;
 }
@@ -95,6 +103,18 @@ export interface GamePiece {
   sink: Sink;
   /** Drawn seams and folds: lines too fine for this build, left out. */
   ink: boolean;
+  /**
+   * A piece of a kept thing that is out as an object of its own, by its carry point: stiff, in the thing's
+   * own frame. Baked beside the figure on its atlas, to a budget of its own, into a mesh of its own.
+   */
+  thing?: string;
+  /** Of such a piece: the slot of the part that keeps the thing, and where it sits in it: a matrix from the thing's frame to the figure's. */
+  kept?: { slot: string; at: number[] };
+  /**
+   * The thing is at home, in what keeps it: the piece is in the figure's frame and skinned like any other, and
+   * is welded into the figure. It is still thinned by itself, to the budget of a thing, taken from the figure's.
+   */
+  home?: boolean;
 }
 
 export interface GameMesh {
@@ -104,15 +124,18 @@ export interface GameMesh {
 export interface GameBuild {
   opaque: GameMesh;
   glass: GameMesh | null;
+  /** The kept things that are out, by carry point: each one stiff mesh in the thing's own frame, drawn with the material of `opaque`. */
+  things: { id: string; geometry: BufferGeometry }[];
   /**
    * Triangles drawn, triangles of the build it was made from, and those left out as hidden; the
    * furthest the thinning moved the surface (metres); and the pixels one repeat of an inked tile
-   * has in the atlas (the full build shows 256).
+   * has in the atlas (the full build shows 256). `things`: the triangles of the kept things that are
+   * out, which count beside the figure's.
    */
-  stats: { triangles: number; from: number; hidden: number; worst: number; tile: number };
+  stats: { triangles: number; from: number; hidden: number; worst: number; tile: number; things?: number };
 }
 
-/** The vertices of one mesh of a game build. Glass has no texture and no surface ids, and its colours have an alpha. */
+/** The vertices of one mesh of a game build. Glass has no texture and no surface ids, and its colours have an alpha; a thing has no skin. */
 export interface GameArrays {
   position: Float32Array;
   normal: Float32Array;
@@ -145,6 +168,8 @@ export interface GameData {
   stats: GameBuild['stats'];
   /** The carry points the outfit gives (`carry.ts`): they are nodes on the skeleton, not part of the mesh. */
   carry?: KeptData[];
+  /** The kept things that are out as objects of their own, by carry point. */
+  things?: { id: string; arrays: GameArrays }[];
 }
 
 /** The brightest a lamp's material is set (`makeMaterial`): the glow texture holds a share of this. */
@@ -152,6 +177,8 @@ const GLOW = 1.4;
 const CAPE = [BONE_INDEX.Cape1, BONE_INDEX.Cape2, BONE_INDEX.Cape3, BONE_INDEX.Cape4];
 /** Small things worn on the face: at a triangle budget they are the first to lose their shape, and the first to be looked at. */
 const FACE_WEAR = /^(glasses|beard|mask)_/;
+/** How much dearer a line of what sheathes a thing that is out is than one of anything else. */
+const SHEATH = 4;
 /** For `bones: 'few'`: the bone that takes over each bone's vertices. */
 const FEWER = BONE_NAMES.map((n) => BONE_INDEX[n.replace(/(Ring|Little)/, 'Middle').replace('Distal', 'Intermediate') as BoneName]);
 
@@ -243,156 +270,221 @@ export function bakeGame(pieces: GamePiece[], K: number, options: GameOptions = 
 export function bakeGameData(pieces: GamePiece[], K: number, options: GameOptions = {}): GameData {
   const opts = gameSettings(options);
   const A = opts.atlas;
-  const target = opts.triangles;
-  const used = pieces.filter((p) => (opts.lines === 'ink' || !p.ink) && p.geometry.index && p.geometry.index.count);
+  const all = pieces.filter((p) => (opts.lines === 'ink' || !p.ink) && p.geometry.index && p.geometry.index.count);
   const arr = (p: GamePiece, name: string) => p.geometry.getAttribute(name).array as ArrayLike<number>;
   // shapes laid over the pieces (`shapeFace`) go with their vertices
   const moves = (p: GamePiece): BufferAttribute[] => (opts.face ? ((p.geometry.morphAttributes.position as BufferAttribute[] | undefined) ?? []) : []);
-  const shapeNames = [...new Set(used.flatMap((p) => moves(p).map((m) => m.name)))];
+  const shapeNames = [...new Set(all.flatMap((p) => moves(p).map((m) => m.name)))];
   let from = 0;
-  for (const p of pieces) from += (p.geometry.index?.count ?? 0) / 3;
+  for (const p of pieces) if (!p.thing || p.home) from += (p.geometry.index?.count ?? 0) / 3;
 
-  // 1. what is covered, and what is line work: grids only millimetres across
-  let pieceId = 1;
-  const lines = new Set<number>();
-  const cover: CoverMesh[] = used.map((p) => {
-    const pos = arr(p, 'position'), nv = pos.length / 3;
-    const piece = new Int32Array(nv).fill(pieceId++);
-    const g = p.sink.grids;
-    for (let k = 0; k < g.length; k += 3) {
-      const id = pieceId++, base = g[k], R = g[k + 1], C = g[k + 2];
-      piece.fill(id, base, base + R * C);
-      let wide = 0;
-      for (let r = 0; r < R && wide < 0.006 * K; r++) {
-        let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
-        for (let v = (base + r * C) * 3, e = v + C * 3; v < e; v += 3) {
-          x0 = Math.min(x0, pos[v]); x1 = Math.max(x1, pos[v]);
-          y0 = Math.min(y0, pos[v + 1]); y1 = Math.max(y1, pos[v + 1]);
-          z0 = Math.min(z0, pos[v + 2]); z1 = Math.max(z1, pos[v + 2]);
+  // with no budget of its own a thing is thinned by what may be lost, like the figure of level 0, or not at all
+  const each = opts.thing || (isFinite(opts.tolerance) ? 0 : Infinity);
+  // Steps 1 and 2 for pieces that are in one place together: the figure, or one thing that is out
+  const lay = (used: GamePiece[], target: number, inside: GamePiece[] = []) => {
+    // 1. what is covered, and what is line work: grids only millimetres across
+    let pieceId = 1;
+    const lines = new Set<number>();
+    const gridOf: number[] = [];
+    const cover: CoverMesh[] = used.map((p, i) => {
+      const pos = arr(p, 'position'), nv = pos.length / 3;
+      gridOf[pieceId * 2] = i; gridOf[pieceId * 2 + 1] = -1;
+      const piece = new Int32Array(nv).fill(pieceId++);
+      const g = p.sink.grids;
+      for (let k = 0; k < g.length; k += 3) {
+        const id = pieceId++, base = g[k], R = g[k + 1], C = g[k + 2];
+        gridOf[id * 2] = i; gridOf[id * 2 + 1] = k / 3;
+        piece.fill(id, base, base + R * C);
+        let wide = 0;
+        for (let r = 0; r < R && wide < 0.006 * K; r++) {
+          let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+          for (let v = (base + r * C) * 3, e = v + C * 3; v < e; v += 3) {
+            x0 = Math.min(x0, pos[v]); x1 = Math.max(x1, pos[v]);
+            y0 = Math.min(y0, pos[v + 1]); y1 = Math.max(y1, pos[v + 1]);
+            z0 = Math.min(z0, pos[v + 2]); z1 = Math.max(z1, pos[v + 2]);
+          }
+          wide = Math.max(wide, Math.hypot(x1 - x0, y1 - y0, z1 - z0));
         }
-        wide = Math.max(wide, Math.hypot(x1 - x0, y1 - y0, z1 - z0));
+        if (wide < 0.006 * K) lines.add(id);
       }
-      if (wide < 0.006 * K) lines.add(id);
-    }
-    const loose = new Uint8Array(nv);
-    for (let k = 0; k < p.sink.loose.length; k += 2) loose.fill(1, p.sink.loose[k], p.sink.loose[k + 1]);
-    // a cloak swings on its own bones
-    const si = arr(p, 'skinIndex'), sw = arr(p, 'skinWeight');
-    for (let v = 0; v < nv; v++) for (let k = 0; k < 4; k++) if (sw[v * 4 + k] > 0.2 && CAPE.includes(si[v * 4 + k])) loose[v] = 1;
-    return { pos, nor: arr(p, 'normal'), idx: p.geometry.index!.array as ArrayLike<number>, piece, solid: !p.material.transparent, loose, si, sw };
-  });
-  const CELL = 0.0225 * K;
-  const field = new Field(cover, CELL);
-  // lines drawn on a surface (seams, a check, stitches) are finer than this build's triangles: they go
-  const fine = opts.lines ? new Set<number>() : lyingOn(field, cover, lines, 0.006 * K);
-  const covered = findCovered(field, cover, 0.03 * K, [0.01 * K, 0.035 * K], fine);
-  let hiddenCount = 0;
-  for (const h of covered.hidden) for (let i = 0; i < h.length; i++) hiddenCount += h[i];
+      const loose = new Uint8Array(nv);
+      for (let k = 0; k < p.sink.loose.length; k += 2) loose.fill(1, p.sink.loose[k], p.sink.loose[k + 1]);
+      // a cloak swings on its own bones
+      const si = arr(p, 'skinIndex'), sw = arr(p, 'skinWeight');
+      for (let v = 0; v < nv; v++) for (let k = 0; k < 4; k++) if (sw[v * 4 + k] > 0.2 && CAPE.includes(si[v * 4 + k])) loose[v] = 1;
+      return { pos, nor: arr(p, 'normal'), idx: p.geometry.index!.array as ArrayLike<number>, piece, solid: !p.material.transparent, loose, si, sw };
+    });
+    const CELL = 0.0225 * K;
+    const field = new Field(cover, CELL);
+    // lines drawn on a surface (seams, a check, stitches) are finer than this build's triangles: they go
+    const fine = opts.lines ? new Set<number>() : lyingOn(field, cover, lines, 0.006 * K);
+    const covered = findCovered(field, cover, 0.03 * K, [0.01 * K, 0.035 * K], fine);
+    let hiddenCount = 0;
+    for (const h of covered.hidden) for (let i = 0; i < h.length; i++) hiddenCount += h[i];
 
-  // 2. thin to the budget, or to what may be lost
-  const painted = (p: GamePiece) => (p.material.vertexColors ? (p.geometry.getAttribute('color')?.array as ArrayLike<number> | undefined) : undefined);
-  const thinned = thin(
-    used.map((p, i) => ({ pos: arr(p, 'position'), si: arr(p, 'skinIndex'), sw: arr(p, 'skinWeight'), idx: cover[i].idx, grids: p.sink.grids, hidden: covered.hidden[i], care: p.key === 'body_head' ? 2.5 : p.key === 'body_eye' ? 4 : target && FACE_WEAR.test(p.key) ? 3 : 1, col: painted(p), moves: moves(p).map((m) => m.array as ArrayLike<number>) })),
-    target,
-    0.1 * K,
-    opts.tolerance * K,
-    isFinite(opts.tolerance) ? 0.01 * K : 0,
-  );
-
-  // which vertices are still drawn, which of them were in sight in the full build, and which of
-  // those stand where a cover begins: on the rim of what it hides
-  const marks = used.map((_, i) => {
-    const nv = cover[i].pos.length / 3, kept = new Uint8Array(nv), seen = new Uint8Array(nv), rim = new Uint8Array(nv);
-    for (const v of thinned.idx[i]) kept[v] = 1;
-    const ix = cover[i].idx, hid = covered.hidden[i];
-    for (let t = 0; t < ix.length; t += 3) if (!hid[t / 3]) seen[ix[t]] = seen[ix[t + 1]] = seen[ix[t + 2]] = 1;
-    for (let t = 0; t < ix.length; t += 3) if (hid[t / 3]) for (let k = 0; k < 3; k++) rim[ix[t + k]] = seen[ix[t + k]];
-    return { kept, seen, rim };
-  });
-  // Layers that lay millimetres apart are coarse polygons now, with their corners in different places,
-  // and the lower one comes through. Where nothing moved by as much as the lines drawn on a surface
-  // stand off it (level 0), every layer is where the full build has it. Otherwise two things are done.
-  const coarse = thinned.worst > 0.0006 * K;
-  // How far thinning moved the surface, block by block: the furthest a point that went stood off the
-  // straight run between the corners that stayed. Not the worst of the figure, nor of a garment: a face
-  // that keeps its shape longest and a helmet down to eleven corners are a long way apart, and a
-  // trouser leg is straight at the knee whatever its seat does.
-  const moved = cover.map((c, i) => {
-    const out = new Float32Array(c.pos.length / 3);
-    if (!coarse) return out;
-    const p = c.pos, n = c.nor, kept = marks[i].kept, g = used[i].sink.grids;
-    for (let k = 0; k < g.length; k += 3) {
-      const base = g[k], R = g[k + 1], C = g[k + 2];
-      const rows: number[] = [], cols: number[] = [];
-      for (let r = 0; r < R; r++) for (let q = 0; q < C; q++) if (kept[base + r * C + q]) { rows.push(r); break; }
-      for (let q = 0; q < C; q++) for (let r = 0; r < R; r++) if (kept[base + r * C + q]) { cols.push(q); break; }
-      for (let a = 0; a + 1 < rows.length; a++) for (let b = 0; b + 1 < cols.length; b++) {
-        const r0 = rows[a], r1 = rows[a + 1], c0 = cols[b], c1 = cols[b + 1];
-        if (r1 - r0 === 1 && c1 - c0 === 1) continue;
-        const v00 = (base + r0 * C + c0) * 3, v01 = (base + r0 * C + c1) * 3, v10 = (base + r1 * C + c0) * 3, v11 = (base + r1 * C + c1) * 3;
-        let worst = 0;
-        for (let r = r0; r <= r1; r++) for (let q = c0; q <= c1; q++) {
-          const v = (base + r * C + q) * 3, s = (r - r0) / (r1 - r0), t = (q - c0) / (c1 - c0);
-          let e = 0;
-          for (let x = 0; x < 3; x++) e += (p[v + x] - (p[v00 + x] * (1 - s) * (1 - t) + p[v01 + x] * (1 - s) * t + p[v10 + x] * s * (1 - t) + p[v11 + x] * s * t)) * n[v + x];
-          if (Math.abs(e) > worst) worst = Math.abs(e);
+    // What sheathes a kept thing keeps its shape longest: thinned like the rest, a scabbard is a three-sided
+    // spike with the blade through its side. Found from inside: the surfaces of the part that keeps the
+    // thing which the thing's own surface faces the back of, the leather and the fittings round it. Their
+    // rings keep six sides: a throat and the leather under it are millimetres apart, and with fewer each
+    // keeps corners of its own.
+    const cares = used.map((p) => new Float32Array(p.sink.grids.length / 3).fill(1));
+    const met = new Map<number, Set<number>>();
+    for (const p of inside) {
+      if (!p.kept) continue;
+      const m = new Matrix4().fromArray(p.kept.at), pos = arr(p, 'position'), ix = p.geometry.index!.array, slot = p.kept.slot + '_';
+      const a = new Vector3(), b = new Vector3(), c = new Vector3(), n = new Vector3(), o = new Vector3();
+      for (let t = 0; t < ix.length; t += 3) {
+        a.fromArray(pos, ix[t] * 3).applyMatrix4(m); b.fromArray(pos, ix[t + 1] * 3).applyMatrix4(m); c.fromArray(pos, ix[t + 2] * 3).applyMatrix4(m);
+        b.sub(a); c.sub(a); n.crossVectors(b, c);
+        if (n.lengthSq() < 1e-16) continue;
+        n.normalize();
+        // from points a centimetre apart: a blade is four rings of corners, none of them inside the band round its middle
+        const steps = Math.min(24, Math.max(1, Math.ceil(Math.max(b.length(), c.length()) / (0.01 * K))));
+        for (let u = 0; u < steps; u++) for (let w = 0; u + w < steps; w++) {
+          o.copy(a).addScaledVector(b, (u + 1 / 3) / steps).addScaledVector(c, (w + 1 / 3) / steps);
+          field.cast(o.x, o.y, o.z, n.x, n.y, n.z, 0.03 * K, 0, (piece, _d, behind, tri) => {
+            if (!behind || gridOf[piece * 2 + 1] < 0 || !used[gridOf[piece * 2]].key.startsWith(slot)) return;
+            if (!met.has(piece)) met.set(piece, new Set());
+            met.get(piece)!.add(tri);
+          });
         }
-        for (let r = r0; r <= r1; r++) for (let q = c0; q <= c1; q++) if (worst > out[base + r * C + q]) out[base + r * C + q] = worst;
       }
     }
-    return out;
-  });
-  // What a cover hides goes down until there is as much room between the two as thinning moved
-  // either of them there: all the way where it was out of sight, less on the rim of that, where it
-  // may slide out, and not at all where it only has something over it and shows all the same (the
-  // cloth under the bands of a leg wrap).
-  const tuck = cover.map((c, i) => {
-    const down = new Float32Array(c.pos.length / 3), far = covered.gap[i], by = covered.by[i], at = covered.at[i], { kept, seen, rim } = marks[i];
-    if (!coarse || !c.solid) return down;
-    const p = c.pos, n = c.nor;
-    for (let v = 0; v < down.length; v++) {
-      if (!kept[v] || by[v] < 0 || (seen[v] && !rim[v])) continue;
-      // the room wanted: as far as this surface may have come up here, or its cover down
-      const room = Math.max(moved[i][v], moved[by[v]][at[v]]);
-      let d = seen[v] ? Math.min(0.012 * K, room - far[v]) : Math.min(0.03 * K, 1.2 * room - far[v]);
-      if (!(d > 0)) continue;
-      // and never near the far side of the thing itself (the two faces of a shield, a strap, a finger),
-      // nor so far that what shows of a thin thing gets thinner (the shaft of a spear on a back)
-      const share = seen[v] ? 0.1 : 0.4;
-      field.cast(p[v * 3], p[v * 3 + 1], p[v * 3 + 2], -n[v * 3], -n[v * 3 + 1], -n[v * 3 + 2], d / share, -1, (_, t, behind) => {
-        if (behind && share * t < d) d = share * t;
-      });
-      down[v] = d;
+    // a sixth of the surface at the least: the strap a scabbard hangs from passes it, and is no part of it
+    for (const [id, tris] of met) {
+      const i = gridOf[id * 2], k = gridOf[id * 2 + 1] * 3, g = used[i].sink.grids;
+      if (tris.size >= Math.max(3, ((g[k + 1] - 1) * (g[k + 2] - 1)) / 3)) cares[i][k / 3] = SHEATH;
     }
-    return down;
-  });
-  // Then every piece is kept clear of what lay under it in the full build, from the skin outwards:
-  // it goes down no further than that, and up where that is not enough
-  const lift = coarse ? settle(cover.map((c, i) => ({ ...c, idx: thinned.idx[i] })), field, covered.over, CELL, 0.002 * K, 0.012 * K, tuck) : tuck;
 
-  // the two ends of a ring are one line and the middle of a cap one point: what is there twice moves as one
-  if (coarse) used.forEach((p, i) => {
-    const pos = cover[i].pos, up = lift[i], g = p.sink.grids;
-    const one = (a: number, b: number) => (pos[a * 3] - pos[b * 3]) ** 2 + (pos[a * 3 + 1] - pos[b * 3 + 1]) ** 2 + (pos[a * 3 + 2] - pos[b * 3 + 2]) ** 2 < 1e-12;
-    for (let k = 0; k < g.length; k += 3) {
-      const base = g[k], R = g[k + 1], C = g[k + 2];
-      for (let r = 0; r < R; r++) {
-        const v = base + r * C;
-        let high = up[v], last = v;
-        for (let c = C - 1; c > 0 && one(v, v + c); c--) {
-          high = Math.max(high, up[v + c]);
-          last = v + c;
-          if (c === C - 1 && !one(v, v + 1)) break;
+    // 2. thin to the budget, or to what may be lost
+    const painted = (p: GamePiece) => (p.material.vertexColors ? (p.geometry.getAttribute('color')?.array as ArrayLike<number> | undefined) : undefined);
+    const mesh = used.map((p, i) => ({ pos: arr(p, 'position'), si: arr(p, 'skinIndex'), sw: arr(p, 'skinWeight'), idx: cover[i].idx, grids: p.sink.grids, hidden: covered.hidden[i], care: p.key === 'body_head' ? 2.5 : p.key === 'body_eye' ? 4 : target && FACE_WEAR.test(p.key) ? 3 : 1, cares: cares[i], sides: cares[i].map((c) => (c > 1 ? 6 : 3)), col: painted(p), moves: moves(p).map((m) => m.array as ArrayLike<number>) }));
+    // a thing at home is thinned by itself, to the budget of a thing, and the figure to what that leaves
+    const sets = new Map<string, number[]>([['', []]]);
+    used.forEach((p, i) => {
+      const id = p.home && p.thing ? `${p.kept?.slot} ${p.thing}` : '';
+      if (!sets.has(id)) sets.set(id, []);
+      sets.get(id)!.push(i);
+    });
+    const thinned = { idx: [] as Uint32Array[], worst: 0 };
+    let left = target;
+    for (const [id, list] of [...sets].reverse()) {
+      const t = thin(list.map((i) => mesh[i]), id ? each : target && Math.max(left, target / 2), 0.1 * K, opts.tolerance * K, isFinite(opts.tolerance) ? 0.01 * K : 0);
+      list.forEach((i, k) => (thinned.idx[i] = t.idx[k]));
+      if (id) left -= t.triangles;
+      else thinned.worst = t.worst;
+    }
+
+    // which vertices are still drawn, which of them were in sight in the full build, and which of
+    // those stand where a cover begins: on the rim of what it hides
+    const marks = used.map((_, i) => {
+      const nv = cover[i].pos.length / 3, kept = new Uint8Array(nv), seen = new Uint8Array(nv), rim = new Uint8Array(nv);
+      for (const v of thinned.idx[i]) kept[v] = 1;
+      const ix = cover[i].idx, hid = covered.hidden[i];
+      for (let t = 0; t < ix.length; t += 3) if (!hid[t / 3]) seen[ix[t]] = seen[ix[t + 1]] = seen[ix[t + 2]] = 1;
+      for (let t = 0; t < ix.length; t += 3) if (hid[t / 3]) for (let k = 0; k < 3; k++) rim[ix[t + k]] = seen[ix[t + k]];
+      return { kept, seen, rim };
+    });
+    // Layers that lay millimetres apart are coarse polygons now, with their corners in different places,
+    // and the lower one comes through. Where nothing moved by as much as the lines drawn on a surface
+    // stand off it (level 0), every layer is where the full build has it. Otherwise two things are done.
+    const coarse = thinned.worst > 0.0006 * K;
+    // How far thinning moved the surface, block by block: the furthest a point that went stood off the
+    // straight run between the corners that stayed. Not the worst of the figure, nor of a garment: a face
+    // that keeps its shape longest and a helmet down to eleven corners are a long way apart, and a
+    // trouser leg is straight at the knee whatever its seat does.
+    const moved = cover.map((c, i) => {
+      const out = new Float32Array(c.pos.length / 3);
+      if (!coarse) return out;
+      const p = c.pos, n = c.nor, kept = marks[i].kept, g = used[i].sink.grids;
+      for (let k = 0; k < g.length; k += 3) {
+        const base = g[k], R = g[k + 1], C = g[k + 2];
+        const rows: number[] = [], cols: number[] = [];
+        for (let r = 0; r < R; r++) for (let q = 0; q < C; q++) if (kept[base + r * C + q]) { rows.push(r); break; }
+        for (let q = 0; q < C; q++) for (let r = 0; r < R; r++) if (kept[base + r * C + q]) { cols.push(q); break; }
+        for (let a = 0; a + 1 < rows.length; a++) for (let b = 0; b + 1 < cols.length; b++) {
+          const r0 = rows[a], r1 = rows[a + 1], c0 = cols[b], c1 = cols[b + 1];
+          if (r1 - r0 === 1 && c1 - c0 === 1) continue;
+          const v00 = (base + r0 * C + c0) * 3, v01 = (base + r0 * C + c1) * 3, v10 = (base + r1 * C + c0) * 3, v11 = (base + r1 * C + c1) * 3;
+          let worst = 0;
+          for (let r = r0; r <= r1; r++) for (let q = c0; q <= c1; q++) {
+            const v = (base + r * C + q) * 3, s = (r - r0) / (r1 - r0), t = (q - c0) / (c1 - c0);
+            let e = 0;
+            for (let x = 0; x < 3; x++) e += (p[v + x] - (p[v00 + x] * (1 - s) * (1 - t) + p[v01 + x] * (1 - s) * t + p[v10 + x] * s * (1 - t) + p[v11 + x] * s * t)) * n[v + x];
+            if (Math.abs(e) > worst) worst = Math.abs(e);
+          }
+          for (let r = r0; r <= r1; r++) for (let q = c0; q <= c1; q++) if (worst > out[base + r * C + q]) out[base + r * C + q] = worst;
         }
-        if (last === v) continue;
-        up[v] = high;
-        for (let u = v + C - 1; u >= last; u--) up[u] = high;
       }
-    }
-  });
+      return out;
+    });
+    // What a cover hides goes down until there is as much room between the two as thinning moved
+    // either of them there: all the way where it was out of sight, less on the rim of that, where it
+    // may slide out, and not at all where it only has something over it and shows all the same (the
+    // cloth under the bands of a leg wrap).
+    const tuck = cover.map((c, i) => {
+      const down = new Float32Array(c.pos.length / 3), far = covered.gap[i], by = covered.by[i], at = covered.at[i], { kept, seen, rim } = marks[i];
+      if (!coarse || !c.solid) return down;
+      const p = c.pos, n = c.nor;
+      for (let v = 0; v < down.length; v++) {
+        if (!kept[v] || by[v] < 0 || (seen[v] && !rim[v])) continue;
+        // what sheathes a thing has the thing in it: the leather under a scabbard's throat stays as wide as the blade
+        if (cares[i][gridOf[c.piece[v] * 2 + 1]] > 1) continue;
+        // the room wanted: as far as this surface may have come up here, or its cover down
+        const room = Math.max(moved[i][v], moved[by[v]][at[v]]);
+        let d = seen[v] ? Math.min(0.012 * K, room - far[v]) : Math.min(0.03 * K, 1.2 * room - far[v]);
+        if (!(d > 0)) continue;
+        // and never near the far side of the thing itself (the two faces of a shield, a strap, a finger),
+        // nor so far that what shows of a thin thing gets thinner (the shaft of a spear on a back)
+        const share = seen[v] ? 0.1 : 0.4;
+        field.cast(p[v * 3], p[v * 3 + 1], p[v * 3 + 2], -n[v * 3], -n[v * 3 + 1], -n[v * 3 + 2], d / share, -1, (_, t, behind) => {
+          if (behind && share * t < d) d = share * t;
+        });
+        down[v] = d;
+      }
+      return down;
+    });
+    // Then every piece is kept clear of what lay under it in the full build, from the skin outwards:
+    // it goes down no further than that, and up where that is not enough
+    const lift = coarse ? settle(cover.map((c, i) => ({ ...c, idx: thinned.idx[i] })), field, covered.over, CELL, 0.002 * K, 0.012 * K, tuck) : tuck;
 
-  // what is left of each piece carries the shade and the facing of what went
-  const look = used.map((p, i) => spread(painted(p), cover[i].nor, cover[i].pos, p.sink.grids, marks[i].kept, marks[i].seen));
+    // the two ends of a ring are one line and the middle of a cap one point: what is there twice moves as one
+    if (coarse) used.forEach((p, i) => {
+      const pos = cover[i].pos, up = lift[i], g = p.sink.grids;
+      const one = (a: number, b: number) => (pos[a * 3] - pos[b * 3]) ** 2 + (pos[a * 3 + 1] - pos[b * 3 + 1]) ** 2 + (pos[a * 3 + 2] - pos[b * 3 + 2]) ** 2 < 1e-12;
+      for (let k = 0; k < g.length; k += 3) {
+        const base = g[k], R = g[k + 1], C = g[k + 2];
+        for (let r = 0; r < R; r++) {
+          const v = base + r * C;
+          let high = up[v], last = v;
+          for (let c = C - 1; c > 0 && one(v, v + c); c--) {
+            high = Math.max(high, up[v + c]);
+            last = v + c;
+            if (c === C - 1 && !one(v, v + 1)) break;
+          }
+          if (last === v) continue;
+          up[v] = high;
+          for (let u = v + C - 1; u >= last; u--) up[u] = high;
+        }
+      }
+    });
+
+    // what is left of each piece carries the shade and the facing of what went
+    const look = used.map((p, i) => spread(painted(p), cover[i].nor, cover[i].pos, p.sink.grids, marks[i].kept, marks[i].seen));
+    return { idx: thinned.idx, lift, look, hidden: hiddenCount, worst: thinned.worst };
+  };
+  // the figure first, then each thing by its carry point: a thing is laid out by itself, to its own budget
+  const sets = new Map<string, GamePiece[]>([['', []]]);
+  for (const p of all) {
+    const id = (!p.home && p.thing) || '';
+    if (!sets.has(id)) sets.set(id, []);
+    sets.get(id)!.push(p);
+  }
+  const laid = [...sets].map(([id, list]) => ({ list, ...lay(list, id ? each : opts.triangles, id ? [] : all.filter((p) => p.kept)) }));
+  const used = laid.flatMap((l) => l.list);
+  const thinned = { idx: laid.flatMap((l) => l.idx), worst: laid[0].worst };
+  const lift = laid.flatMap((l) => l.lift), look = laid.flatMap((l) => l.look);
+  const hiddenCount = laid[0].hidden;
 
   // 3. the atlas. Sharp: every tile in a block of its own at the size the full build shows it,
   // each triangle moved into the block by whole repeats, and what glows or shines told apart
@@ -581,6 +673,8 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     return id + (key === 'body_head' || key === 'body_ear' || key === 'body_earIn' ? 128 : 0);
   };
   const glass = { pos: [] as number[], nor: [] as number[], col: [] as number[], si: [] as number[], sw: [] as number[], idx: [] as number[], moved: shapeNames.map(() => [] as number[]) };
+  // a thing is welded by itself: no skin, and glass on it (there is none yet) would be drawn solid
+  const things = new Map<string, { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[]; ink: number[] }>();
   used.forEach((p, i) => {
     const ix = thinned.idx[i];
     if (!ix.length) return;
@@ -588,9 +682,11 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     const col = look[i].col, facing = look[i].nor;
     const own = shapeNames.map((name) => moves(p).find((m) => m.name === name)?.array ?? null);
     const tint = p.material.color;
-    const isGlass = p.material.transparent;
+    const mine = p.thing && !p.home ? (things.get(p.thing) ?? things.set(p.thing, { pos: [], nor: [], uv: [], col: [], idx: [], ink: [] }).get(p.thing)!) : null;
+    const isGlass = p.material.transparent && !mine;
     const inkId = isGlass ? 0 : surface(p.key);
-    const o = isGlass ? glass : out;
+    const o = mine ?? (isGlass ? glass : out);
+    const tex = mine ?? out;
     const at = new Map<number, number>();
     const at2 = sharp?.where[i] ?? null;
     const block: Rect | null = at2 ? (at2.kind === 'tile' ? sharp!.tile : at2.kind === 'square' ? sharp!.square : sharp!.plain).get(at2.key)! : null;
@@ -615,20 +711,20 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
           const up = lift[i][v];
           o.pos.push(pos[v * 3] + nor[v * 3] * up, pos[v * 3 + 1] + nor[v * 3 + 1] * up, pos[v * 3 + 2] + nor[v * 3 + 2] * up);
           o.nor.push(facing[v * 3], facing[v * 3 + 1], facing[v * 3 + 2]);
-          own.forEach((m, k) => (m ? o.moved[k].push(m[v * 3], m[v * 3 + 1], m[v * 3 + 2]) : o.moved[k].push(0, 0, 0)));
+          if (!mine) own.forEach((m, k) => (m ? (o as typeof glass).moved[k].push(m[v * 3], m[v * 3 + 1], m[v * 3 + 2]) : (o as typeof glass).moved[k].push(0, 0, 0)));
           const r0 = col ? col[v * 3] : 1, g0 = col ? col[v * 3 + 1] : 1, b0 = col ? col[v * 3 + 2] : 1;
           o.col.push(r0 * tint.r * grey, g0 * tint.g * grey, b0 * tint.b * grey);
           if (isGlass) o.col.push(p.material.opacity);
           // weights go out as bytes that add up to 255 exactly
           let sum = 0;
-          for (let b = 0; b < 4; b++) {
+          for (let b = 0; b < 4 && !mine; b++) {
             const bone = fewer ? FEWER[si[v * 4 + b]] : si[v * 4 + b];
             _w[bone] += sw[v * 4 + b];
             sum += sw[v * 4 + b];
             _b[b] = bone;
           }
           let left = 255, most = 0;
-          for (let b = 0; b < 4; b++) {
+          for (let b = 0; b < 4 && !mine; b++) {
             const w = Math.floor((_w[_b[b]] / (sum || 1)) * 255);
             _w[_b[b]] = 0;
             _q[b] = w;
@@ -636,20 +732,20 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
             if (w > _q[most]) most = b;
           }
           _q[most] += left;
-          for (let b = 0; b < 4; b++) {
-            o.si.push(_q[b] ? _b[b] : 0);
-            o.sw.push(_q[b]);
+          for (let b = 0; b < 4 && !mine; b++) {
+            (o as typeof glass).si.push(_q[b] ? _b[b] : 0);
+            (o as typeof glass).sw.push(_q[b]);
           }
           if (!isGlass) {
-            out.ink.push(inkId);
-            if (block && tiled) out.uv.push((block.x + Math.min(block.w - 0.5, (uv[v * 2] - shift) * r)) / A, (block.y + Math.min(block.h - 0.5, (uv[v * 2 + 1] - down) * r)) / A);
-            else if (block && at2!.kind === 'square') out.uv.push((block.x + uv[v * 2] * at2!.side) / A, (block.y + uv[v * 2 + 1] * at2!.side) / A);
-            else if (block) out.uv.push((block.x + block.w / 2) / A, (block.y + block.h / 2) / A);
+            tex.ink.push(inkId);
+            if (block && tiled) tex.uv.push((block.x + Math.min(block.w - 0.5, (uv[v * 2] - shift) * r)) / A, (block.y + Math.min(block.h - 0.5, (uv[v * 2 + 1] - down) * r)) / A);
+            else if (block && at2!.kind === 'square') tex.uv.push((block.x + uv[v * 2] * at2!.side) / A, (block.y + uv[v * 2 + 1] * at2!.side) / A);
+            else if (block) tex.uv.push((block.x + block.w / 2) / A, (block.y + block.h / 2) / A);
             else if (strip) {
               const tu = Math.min(strip.deep - 0.01, uv[v * 2] / MAG - shift);
-              out.uv.push((uv[v * 2 + 1] / MAG) * r / A, (strip.y + tu * r) / A);
-            } else if (sq) out.uv.push((sq.x + uv[v * 2] * sq.side) / A, (sq.y + uv[v * 2 + 1] * sq.side) / A);
-            else out.uv.push(whiteU, whiteV);
+              tex.uv.push((uv[v * 2 + 1] / MAG) * r / A, (strip.y + tu * r) / A);
+            } else if (sq) tex.uv.push((sq.x + uv[v * 2] * sq.side) / A, (sq.y + uv[v * 2 + 1] * sq.side) / A);
+            else tex.uv.push(whiteU, whiteV);
           }
         }
         o.idx.push(n);
@@ -677,17 +773,30 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
       shapes: shapes.length ? Object.fromEntries(shapes) : null,
     };
   };
+  const rigid = (o: { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[]; ink: number[] }): GameArrays => ({
+    position: new Float32Array(o.pos),
+    normal: new Float32Array(o.nor),
+    uv: new Float32Array(o.uv),
+    inkId: new Uint8Array(o.ink),
+    color: Uint16Array.from(o.col, (c) => Math.max(0, Math.min(65535, Math.round(c * 65535)))),
+    skinIndex: new Uint8Array(0),
+    skinWeight: new Uint8Array(0),
+    index: o.pos.length / 3 > 65535 ? new Uint32Array(o.idx) : new Uint16Array(o.idx),
+    shapes: null,
+  });
+  const apart = [...things].filter(([, o]) => o.idx.length).map(([id, o]) => ({ id, arrays: rigid(o) }));
   return {
     K,
     opaque: arrays(out, out.uv, false),
     glass: glass.idx.length ? arrays(glass, null, true) : null,
+    ...(apart.length ? { things: apart } : {}),
     atlas: px,
     side: A,
     sharp: !!sharp,
     made: sharp?.made ?? null,
     glow: sharp?.glow ?? null,
     small: sharp?.side ?? 0,
-    stats: { triangles: (out.idx.length + glass.idx.length) / 3, from, hidden: hiddenCount, worst: thinned.worst, tile: Math.round(r) },
+    stats: { triangles: (out.idx.length + glass.idx.length) / 3, from, hidden: hiddenCount, worst: thinned.worst, tile: Math.round(r), ...(apart.length ? { things: apart.reduce((n, t) => n + t.arrays.index.length / 3, 0) } : {}) },
   };
 }
 
@@ -695,7 +804,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
 export function gameBuffers(d: GameData): ArrayBuffer[] {
   const out = new Set<ArrayBuffer>();
   const of = (a: GameArrays | null) => (a ? [a.position, a.normal, a.uv, a.inkId, a.color, a.skinIndex, a.skinWeight, a.index, ...Object.values(a.shapes ?? {})] : []);
-  for (const a of [d.atlas, d.made, d.glow, ...of(d.opaque), ...of(d.glass)]) if (a) out.add(a.buffer as ArrayBuffer);
+  for (const a of [d.atlas, d.made, d.glow, ...of(d.opaque), ...of(d.glass), ...(d.things ?? []).flatMap((t) => of(t.arrays))]) if (a?.byteLength) out.add(a.buffer as ArrayBuffer);
   return [...out];
 }
 
@@ -719,8 +828,10 @@ export function gameMeshes(d: GameData): GameBuild {
     if (a.uv) g.setAttribute('uv', new BufferAttribute(a.uv, 2));
     if (a.inkId) g.setAttribute(INK_ID, new BufferAttribute(a.inkId, 1));
     g.setAttribute('color', new BufferAttribute(a.color, a.color.length / (a.position.length / 3), true));
-    g.setAttribute('skinIndex', new BufferAttribute(a.skinIndex, 4));
-    g.setAttribute('skinWeight', new BufferAttribute(a.skinWeight, 4, true));
+    if (a.skinIndex.length) {
+      g.setAttribute('skinIndex', new BufferAttribute(a.skinIndex, 4));
+      g.setAttribute('skinWeight', new BufferAttribute(a.skinWeight, 4, true));
+    }
     g.setIndex(new BufferAttribute(a.index, 1));
     if (a.shapes) {
       g.morphAttributes.position = Object.entries(a.shapes).map(([name, moved]) => {
@@ -730,7 +841,9 @@ export function gameMeshes(d: GameData): GameBuild {
       });
       g.morphTargetsRelative = true;
     }
-    g.boundingSphere = new Sphere(new Vector3(0, 1 * d.K, 0), 2.5 * d.K);
+    // a figure moves inside the sphere it is given; a thing is stiff, and has its own
+    if (a.skinIndex.length) g.boundingSphere = new Sphere(new Vector3(0, 1 * d.K, 0), 2.5 * d.K);
+    else g.computeBoundingSphere();
     return g;
   };
   const material = new MeshStandardMaterial({ name: 'flexoid_game', map: atlas, vertexColors: true, roughness: 0.9, metalness: 0, side: DoubleSide });
@@ -757,5 +870,5 @@ export function gameMeshes(d: GameData): GameBuild {
     geometry: geometry(d.glass),
     material: new MeshStandardMaterial({ name: 'flexoid_game_glass', vertexColors: true, transparent: true, depthWrite: false, roughness: 0.12, metalness: 0.1, side: DoubleSide }),
   };
-  return { opaque: { geometry: geometry(d.opaque), material }, glass, stats: d.stats };
+  return { opaque: { geometry: geometry(d.opaque), material }, glass, things: (d.things ?? []).map((t) => ({ id: t.id, geometry: geometry(t.arrays) })), stats: d.stats };
 }

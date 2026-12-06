@@ -24,7 +24,7 @@ A map of what exists, what is known to be weak, and what has not been built. Wri
 - **Shared clips**: `exportClips` writes skeleton and clips without a mesh; `fitClip` carries a clip to a body of other proportions and plants the feet again.
 - **Live changes**: a change to a full build draws again only the pieces it touches (a hat 20–50 ms, a coat 0.3 s, where a whole build is 0.3 s) and leaves the skeleton and the running clip alone. A game build can be made in a worker (`{ game, worker }`, `flexoid/worker`): the page is held for a few milliseconds instead of 0.5–1 s, and the build shown stays until the new one is in.
 - **Workshop**: the customizer in `demo/`, showing the full build or any level of the game build.
-- **Tests**: 169, all passing at the last full run.
+- **Tests**: 170, all passing at the last full run.
 
 ## Known weak spots
 
@@ -165,6 +165,8 @@ None of these break a build; they are things a close look will find.
 - At level 1 the eyeball can come through the thinned lid at the outer corner of an eye (the Adventurer's left, sometimes the Knight's): a pale sliver from close up. The lid's rows are thinned to a chord and the ball under it is not sunk to match.
 - Half detail, which levels 1 to 3 start from, is made for distance. What lies on a skirt shares the skirt's grid and bone weights, and cloth over a bust is kept fine, so layers no longer show through each other there; but where a skirt's cells are twisted (cloth pushed out over a thigh beside cloth that is not) the edge of an apron's pocket can still dip into the apron in a long stride, and below `detail` 0.4 or so layers at the waist cut through each other. `detail` is documented from 0.6.
 - At level 3 the figure is a silhouette with colours: panes, straps and fingers merge, and what lies under a slashed sleeve can show as a patch. A long thin thing carried on the back loses most of its length (the haft of the Reaver's axe).
+- A sword or a pistol the outfit keeps has triangles of its own at levels 1 to 3 and its sheath is kept in shape round it, but only what a part hands over with `c.keep`: a weapon drawn as part of a costume (the Reaver's axe, a quiver's arrows, a shield) is thinned with the rest. The strap a back scabbard hangs from is a ribbon whose six-point section starts at an edge; thinned to three sides it is a twisted wedge from level 1 down, and a fix belongs in `ribbon` (start the section under the strap), which changes the full build of every part that uses it. The small rings a scabbard hangs by close up at level 2.
+- A thing taken out of a game build bakes the figure again (0.2–0.7 s), and its triangles come back to the figure: the body's mesh changes a little at the moment of the draw. With a worker the thing is its full-detail self, on materials of its own, until the build arrives.
 - Holes in torn cloth can close below about 6,000 triangles, and contact shadows flatten: a vertex that stays takes the typical shade of the rows that went.
 - Every change to a game build (part, colour, body) bakes the whole character again: about 0.5 s, 0.7–1 s at level 0. A worker takes that off the page's thread but does not shorten it; the pieces are not kept between bakes as the full build's are, and neither is the bake of what did not change.
 - A worker's first answer includes the browser compiling the library there, and each new build's texture is uploaded on the page's thread when first drawn (a 2048 px atlas at level 0): not measured on a real graphics card here, only with a software renderer.

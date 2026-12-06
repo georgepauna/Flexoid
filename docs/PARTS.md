@@ -87,6 +87,8 @@ holster(c.m('main'), M, sk);   // what is drawn round it, in the same frame
 
 `c.keep` calls `draw` only while the thing is at home. Worn `filled: false`, or once `flexoid.thing(id)` has made the thing an object of its own, it is not drawn, and the part must look right without it: `c.home(id)` says which, for a mouth that is open either way (`mouth` in `things.ts`) and a strap that only closes over a pistol that is there. The object `thing` gives is this same `draw`, run once more by itself and moved into the thing's frame, one mesh a channel, so the thing needs no second definition; give its channels names that read on their own (`metal`, `grip`).
 
+A game build with a budget for things (levels 1 to 3) thins the thing by itself, at home as well: `c.keep` then runs `draw` into a builder of its own with `c.alone` set, so the blade that only shows out of its scabbard is drawn there too. That blade is how the bake finds the sheath (the surfaces of the part that face it from outside keep their shape), so draw everything of the thing inside `draw`, the hidden end under `if (c.alone)`, and nothing of what holds it.
+
 A part with `keeps` is the one kind that can be worn the other way round (`mirror: true`, or a left-handed character): `Flexoid` builds it as written and mirrors the result, carry points and all. Write it for the right-handed side only, and keep it clear of anything on the other side that is not mirrored with it.
 
 ## Layering

@@ -24,6 +24,10 @@ export interface ThinMesh {
   hidden?: Uint8Array | null;
   /** Costs are multiplied by this: above 1 for what should keep its shape longest (the face). */
   care?: number;
+  /** The same grid by grid, on top of `care`: where some of a mesh matters more than the rest (what sheathes a thing). */
+  cares?: ArrayLike<number>;
+  /** The fewest sides a ring of each grid keeps, where it is more than three. */
+  sides?: ArrayLike<number>;
   /** Painted colours, three per vertex: with `shade`, a line whose shade its neighbours cannot stand in for costs as well. */
   col?: ArrayLike<number> | null;
   /** Shapes laid over the mesh (a mouth that opens), three per vertex each: a line that a shape bends at is as dear as one the surface bends at. */
@@ -45,6 +49,7 @@ interface Grid {
   ver: number;
   closed: boolean;
   care: number;
+  sides: number;
 }
 interface Cand {
   err: number;
@@ -82,7 +87,7 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
     for (let k = 0; k < mesh.grids.length; k += 3) {
       const base = mesh.grids[k], R = mesh.grids[k + 1], C = mesh.grids[k + 2];
       for (let v = base; v < base + R * C; v++) owner[v] = grids.length;
-      grids.push({ m, base, R, C, rows: Array.from({ length: R }, (_, i) => i), cols: Array.from({ length: C }, (_, i) => i), flip: false, sum: new Int32Array(R * C), gone: new Int32Array(R * C), tris: 0, ver: 0, closed: false, care: mesh.care ?? 1 });
+      grids.push({ m, base, R, C, rows: Array.from({ length: R }, (_, i) => i), cols: Array.from({ length: C }, (_, i) => i), flip: false, sum: new Int32Array(R * C), gone: new Int32Array(R * C), tris: 0, ver: 0, closed: false, care: (mesh.care ?? 1) * (mesh.cares?.[k / 3] ?? 1), sides: Math.max(3, mesh.sides?.[k / 3] ?? 3) });
     }
     const decided = new Uint8Array(grids.length - first);
     const ix = mesh.idx;
@@ -207,7 +212,7 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
     const k = line.indexOf(id);
     if (k <= 0 || k >= line.length - 1) return Infinity;
     // a ring keeps three sides, a strip two lines
-    if (line.length <= (axis && g.closed ? 4 : 2)) return Infinity;
+    if (line.length <= (axis && g.closed ? g.sides + 1 : 2)) return Infinity;
     const lo = line[k - 1], hi = line[k + 1];
     let worst = 0;
     // a block that would join cloth to a hole or to a torn edge closes it: that costs the size of what is closed

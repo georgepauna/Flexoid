@@ -181,6 +181,8 @@ export class Ctx {
   /** One kept thing is built by itself, into `solo` (`Flexoid.thing`): the rest of the part is drawn as ever, to be thrown away. */
   alone: CarryId | null = null;
   solo: MeshBuilder | null = null;
+  /** Set: a thing at home is drawn into a builder of its own, by its point, and not with the part (a game build thins it by itself). */
+  apart: Map<CarryId, MeshBuilder> | null = null;
   /**
    * A place this part keeps a thing, and the thing in it. `at` is where the hand takes the thing, `y` the way its
    * handle runs out of the fist past the thumb (down a blade, to an axe's head, up a pistol's grip to the slide)
@@ -201,7 +203,14 @@ export class Ctx {
       this.b = this.solo;
       draw(m);
       this.b = all;
-    } else if (this.home(id) && !this.alone) draw(m);
+    } else if (this.home(id) && !this.alone) {
+      // apart, it is drawn whole as it is alone: what its carrier hides of it says what the carrier has to go round
+      const all = this.b;
+      if (this.apart) this.apart.set((this.alone = id), (this.b = new MeshBuilder()));
+      draw(m);
+      this.b = all;
+      if (this.apart) this.alone = null;
+    }
     return m;
   }
   /** The thing kept at a point is in its place, drawn with the part. False: draw what keeps it empty, with its mouth open. */
