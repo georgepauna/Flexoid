@@ -89,6 +89,22 @@ holster(c.m('main'), M, sk);   // what is drawn round it, in the same frame
 
 A part with `keeps` is the one kind that can be worn the other way round (`mirror: true`, or a left-handed character): `Flexoid` builds it as written and mirrors the result, carry points and all. Write it for the right-handed side only, and keep it clear of anything on the other side that is not mirrored with it.
 
+### Pockets, pouches and bags
+
+A place a hand goes into keeps `ITEM` (`'item'`), has no thing of its own, and is placed with the helpers in `src/parts/pockets.ts` instead of `c.keep`:
+
+```ts
+keeps: { ...FRONT_POCKETS, ...SEAT_POCKETS },                     // or BREAST_POCKET, BREAST_POCKETS, INSIDE_POCKETS, { pouchR: ITEM }, { sideL: ITEM }
+// at the mouth of each drawn pocket: `t` along the torso, `theta` round it, `off` above the body's surface
+keepOn(c, { L: 'pocketL', R: 'pocketR' }, 'Hips', c.t.torso, t, theta, off, { lean: [0.12, 0.1] });
+```
+
+- `keepIn(c, id, bone, mouth, o)` is the one underneath: `mouth` is the middle of the opening and the way out of the surface there, and a hand goes in along `down`, leaning into the body by `tilt` degrees so that it passes under the cloth, until the middle of its palm is `deep` past the mouth (0 or less for a pouch that only takes the fingers). It turns the point for the hand of `hand` to lie there palm to the body, with the 18° lean of the grip frame taken out, and sets `pull` back along the hand's length.
+- `keepAt` picks the place from the side of the body the mouth is on (`{ L: 'pocketL', R: 'pocketR' }`), skips a place the part does not keep or has placed already, takes `lean` (how far the way in leans to the middle and to the front) and `across` (the hand of the other side: a breast pocket, the inside of a coat). `keepOn` is the same at a place on a tube. `breastPocket`, `insidePocket` and `beltPouch` are the ready-made ones.
+- Put the mouth where the drawn pocket's opening is, and **below anything that hangs over it**: a tee worn out covers 7 cm below the trouser top, so the trouser pockets sit at the low end of their opening. Skin nothing to it; the point rides on `bone`.
+- A part with pockets alone is not flipped for a left-hander (`Flexoid.flips`); it takes `mirror: true`, and not `filled`.
+- Look at it with a thing in it: `python3 scripts/dev/clip-spec.py /tmp/p.json PocketTake 0.42,0.74,0.9,1.1,1.6 --kept pocketR:phone --yaw -50`, on the six bodies, and the put with `--has R:phone`.
+
 ## Layering
 
 Every garment sits at a fixed distance from the skin, so layers never fight:
@@ -213,7 +229,7 @@ Every part is built at four wear levels. Read `WEAR.md`; the short version:
 5. Tags, themes, covers and 3–6 channels with sensible defaults are in place; the README table is updated.
    If the part looks at the rest of the outfit: put it on, then change what it looks at with `setPart`, and compare with a fresh build of the same configuration.
 6. A sentence and the walks of life, in the definition or in `src/parts/about.ts` (`npx vitest run -t "says of every part"` fails without the sentence), a `frame` if it is mostly worn on one, a line in `WEAPONS` if it is one, and a row in `CLASHES` if a sheet shows it cannot be worn with something. A new hair is picked by `randomPerson` like any other part unless `HAIR_ODDS` in `src/random.ts` says who wears it.
-7. If it keeps a thing: `keeps`, `c.keep`, and a sheet of it full, empty (`"out": ["hipL"]` on the cell) and through the clip that draws from it on a small, a heavy and a stooped body. `npx vitest run -t "things kept on the body"` checks every carrier on every body.
+7. If it keeps a thing: `keeps`, `c.keep`, and a sheet of it full, empty (`"out": ["hipL"]` on the cell) and through the clip that draws from it on a small, a heavy and a stooped body. If it has a pocket, a pouch or a bag: `keeps` with `ITEM`, a helper from `pockets.ts` at its mouth, and a sheet of the take through it. `npx vitest run -t "things kept on the body"` checks every carrier on every body.
 8. For a batch: one or two presets in `src/presets.ts` (or the theme file's `*_PRESETS`) that show it off, filed in `PRESET_GROUPS`.
 
 ## Pitfalls found the hard way

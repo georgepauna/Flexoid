@@ -7,6 +7,8 @@
   --parts '{"hip":"scabbard"}'   what is worn besides a tee, jeans and boots
   --yaw 35                       camera angle in degrees                (default: 30)
   --take R:hipL                  a kept thing put in a hand first, as a put-away needs
+  --kept pocketR:phone           a test prop (demo/props.ts) put on a carry point first, for the clip to take
+  --has R:phone                  a test prop put in a hand first, for the clip to put away
   --over Walk:0.4                lay the clip over this gait at this time, as a gesture
   --left                         left-handed
   --dist 1.9  --y 0.56           camera distance and height, both in character heights
@@ -45,6 +47,12 @@ extra = {}
 if '--take' in a:
     hand, point = opt('--take', '').split(':')
     extra['take'] = {hand: point}
+if '--kept' in a:
+    point, prop = opt('--kept', '').split(':')
+    extra['kept'] = {point: prop}
+if '--has' in a:
+    hand, prop = opt('--has', '').split(':')
+    extra['has'] = {hand: prop}
 over = opt('--over', '').split(':') if '--over' in a else None
 cells = []
 for label, who, more in BODIES:

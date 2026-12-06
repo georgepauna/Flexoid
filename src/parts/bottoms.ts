@@ -4,6 +4,7 @@ import { Vector3 } from 'three';
 import { Ctx, registerPart } from './types';
 import { BACK, band, creases, finer, FRONT, INK, joint, LAYER, legCover, near, patch, piping, pleatLines, ridge, rivets, seat, seatCover, skinAt, skirt, skirtLines, Stroke, strokes, trouserLegs, TRUNK, underBriefs, underBriefsCovers } from './util';
 import { Tube } from '../core/tube';
+import { FRONT_POCKETS, keepOn, SEAT_POCKETS } from './pockets';
 
 /** Leg-tube angle of the outer side of a leg (sgn +1 = left leg). */
 export const outer = (sgn: number) => (sgn > 0 ? 0 : 180 * DEG);
@@ -41,6 +42,11 @@ export function tailoring(c: Ctx, channel: string, top: number, base: number | O
     // curved hip pocket openings and patch pockets on the seat
     if (o.front !== false) piping(c, o.ink ?? channel, 'torso', (f) => [top - 0.034 - 0.085 * f * f, FRONT + s * (0.55 + 0.8 * Math.sin((f * Math.PI) / 2))], (th, t) => off(0, th, t) + 0.0005, o.ink ? 0.0022 : 0.003);
     if (o.back !== false) patch(c, channel, 'torso', top * 0.5, top * 0.8, BACK + s * 0.52 - 0.3, BACK + s * 0.52 + 0.3, off, 0.003);
+    // and the places a hand finds in them, where the part says it keeps things there
+    const torso = c.t.torso;
+    // the front ones at the low end of the opening, clear of a shirt worn out, and on down the front of the thigh
+    if (o.front !== false) keepOn(c, { L: 'pocketL', R: 'pocketR' }, 'Hips', torso, top - 0.09, FRONT + s * 1.25, off(0, FRONT + s * 1.25, top - 0.09), { lean: [0.12, 0.1] });
+    if (o.back !== false) keepOn(c, { L: 'seatL', R: 'seatR' }, 'Hips', torso, top * 0.69, BACK + s * 0.52, off(0, BACK + s * 0.52, top * 0.69), { lean: [0, 0.06] });
   }
   if (o.ink) {
     // the stitched curve of the fly, the seat seam, and the creases that run out of the crotch
@@ -77,6 +83,7 @@ registerPart({
 registerPart({
   id: 'shorts',
   slot: 'bottom',
+  keeps: { ...FRONT_POCKETS, ...SEAT_POCKETS },
   tags: ['trousers', 'short'],
   label: 'Shorts',
   channels: { main: { label: 'Fabric', color: '#5d7a4f' }, band: { label: 'Waistband, stripes & cuffs', color: '#3f5536' }, ink: INK },
@@ -127,6 +134,7 @@ registerPart({
 registerPart({
   id: 'jeans',
   slot: 'bottom',
+  keeps: { ...FRONT_POCKETS, ...SEAT_POCKETS },
   tags: ['trousers'],
   label: 'Jeans',
   channels: {
@@ -186,6 +194,7 @@ export function buckle(c: Ctx, channel: string, t: number, offset: number, size 
 registerPart({
   id: 'cargo',
   slot: 'bottom',
+  keeps: SEAT_POCKETS,
   tags: ['bulky'],
   label: 'Cargo trousers',
   channels: {

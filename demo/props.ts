@@ -60,6 +60,11 @@ export const PROPS: Record<string, () => THREE.Group> = {
     return g.add(rod(DARK, 0.003, -0.66, 0.66, 0, -0.18));
   },
   box: () => group(box(WOOD, 0.4, 0.3, 0.3, 0, 0.02, 0)),
+  // things out of a pocket lie along the fingers (+Z), flat to the palm: one that fills the hand and one between the fingertips
+  phone: () => group(box(DARK, 0.009, 0.07, 0.145, 0, 0, 0.02), box(RED, 0.002, 0.058, 0.12, 0.005, 0, 0.02)),
+  flask: () => group(box(STEEL, 0.03, 0.075, 0.12, 0, 0, 0.02), bar(DARK, 0.012, 0.08, 0.1)),
+  // a small thing: its origin is where the two fingers have it, and it says so (`userData.pinch`)
+  coin: () => Object.assign(group(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.003, 14).rotateZ(Math.PI / 2), RED)), { userData: { pinch: true } }),
 };
 
 /**

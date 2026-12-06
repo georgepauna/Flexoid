@@ -23,9 +23,9 @@ export const GRIP_NAMES: Record<Hand, string> = { L: 'LeftGrip', R: 'RightGrip' 
 export const GRIP_CURL = 0.84;
 
 // the middle of the channel between the palm and the closed fingers, from the wrist, for a life-size left hand
-const GRIP_AT = [0.084, -0.034, 0.002];
+export const GRIP_AT = [0.084, -0.034, 0.002];
 // a handle crosses the palm on a slant: its top leans the way the knuckles face
-const GRIP_LEAN = 18;
+export const GRIP_LEAN = 18;
 
 const side = (hand: Hand) => (hand === 'L' ? 'Left' : 'Right');
 
@@ -51,6 +51,37 @@ export function closedHand(rig: Rig, hand: Hand, curl = GRIP_CURL): Record<strin
   return Object.fromEntries(fingerBones(hand).map((b) => [b, frame.q[BONE_INDEX[b]].toArray().map((v) => +v.toFixed(5))]));
 }
 
+/** The fingers on a small thing, a coin, a key, a folded note: thumb and forefinger together, the rest curled out of the way. */
+export const PINCH = { curl: 0.72, index: 0.5, thumb: 0.62 };
+
+/**
+ * The hand that has a small thing between thumb and forefinger: its finger rotations, as `closedHand` gives them, and
+ * where the thing is, from the grip point in the grip's own axes and the character's units (a thing parented to the
+ * grip point is moved there).
+ */
+export function pinchedHand(rig: Rig, hand: Hand): { fingers: Record<string, number[]>; at: number[] } {
+  const frame = new Solver(rig, false).solve(new Pose().fingers(hand, PINCH.curl, PINCH.index, PINCH.thumb));
+  // the two fingertips, from the hand bone: every bone rests along the world's axes
+  const tip = (finger: 'Thumb' | 'Index') => {
+    const at = new Vector3();
+    const turn = new Quaternion();
+    let from = rig.joints[`${side(hand)}Hand` as BoneName];
+    let step = new Vector3();
+    for (const p of PHALANGES) {
+      const bone = `${side(hand)}${finger}${p}` as BoneName;
+      step = new Vector3().subVectors(rig.joints[bone], from);
+      at.add(step.clone().applyQuaternion(turn));
+      turn.multiply(frame.q[BONE_INDEX[bone]]);
+      from = rig.joints[bone];
+    }
+    // the last bone is about as long as the one before it, and the pad is short of its end
+    return at.add(step.multiplyScalar(0.7).applyQuaternion(turn));
+  };
+  const grip = gripFrame(rig, hand);
+  const at = tip('Thumb').add(tip('Index')).multiplyScalar(0.5 * rig.K).sub(grip.position).applyQuaternion(grip.quaternion.clone().invert());
+  return { fingers: Object.fromEntries(fingerBones(hand).map((b) => [b, frame.q[BONE_INDEX[b]].toArray().map((v) => +v.toFixed(5))])), at: at.toArray().map((v) => +v.toFixed(5)) };
+}
+
 /**
  * Keeps the fingers of one hand closed round what it holds, whatever the clip does with them. It works on a
  * Flexoid and on a character loaded from an exported file alike: the grip point carries the closed hand.
@@ -60,7 +91,8 @@ export class HandGrip {
   readonly grip: Object3D;
   private bones: { bone: Object3D; ours: Quaternion; theirs: Quaternion }[] = [];
 
-  constructor(root: Object3D, readonly hand: Hand) {
+  /** `how`: 'pinch' has a small thing between thumb and forefinger instead (`pinchAt` is where, on the grip point). */
+  constructor(root: Object3D, readonly hand: Hand, readonly how: 'closed' | 'pinch' = 'closed') {
     const grip = root.getObjectByName(GRIP_NAMES[hand]);
     if (!grip) throw new Error(`No ${GRIP_NAMES[hand]} under this object`);
     this.grip = grip;
@@ -69,7 +101,7 @@ export class HandGrip {
 
   /** Read the closed hand again: after the character was rebuilt with other proportions. */
   refresh(): void {
-    const closed = (this.grip.userData.closed ?? {}) as Record<string, number[]>;
+    const closed = ((this.how === 'pinch' ? this.grip.userData.pinch?.fingers : this.grip.userData.closed) ?? {}) as Record<string, number[]>;
     const hand = this.grip.parent!;
     const old = this.bones;
     this.bones = [];
@@ -79,6 +111,11 @@ export class HandGrip {
       const was = old.find((o) => o.bone === bone);
       this.bones.push({ bone, ours: new Quaternion().fromArray(q), theirs: was ? was.theirs : bone.quaternion.clone() });
     }
+  }
+
+  /** Where a pinched thing is, from the grip point. */
+  get pinchAt(): Vector3 {
+    return new Vector3().fromArray((this.grip.userData.pinch?.at as number[] | undefined) ?? [0, 0, 0]);
   }
 
   apply(): void {
@@ -95,6 +132,10 @@ export class HandGrip {
 }
 
 export interface HoldOptions {
-  /** Close the fingers round it whatever the clip does with them (default true). False leaves the hand to the clip: a thing on an open palm. */
-  fingers?: boolean;
+  /**
+   * Close the fingers round it whatever the clip does with them (default true). False leaves the hand to the clip: a
+   * thing on an open palm. 'pinch' has it between thumb and forefinger, moved from the palm to the fingertips: a
+   * coin, a key, a note.
+   */
+  fingers?: boolean | 'pinch';
 }

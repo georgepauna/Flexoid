@@ -1,7 +1,7 @@
 import { BODY_PARAMS, BodyParams } from './core/params';
 import { DEFAULT_FACE, FACE_OPTIONS, FaceOptions } from './body/body';
 import { CONDITION_ABOUT, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, HAIR_TONE_NAMES, HAIR_TONES, Palette, PartSelection, SKIN_TONE_NAMES, SKIN_TONES } from './config';
-import { CarryId } from './carry';
+import { CarryId, ITEM } from './carry';
 import { CLASHES, findClashes } from './parts/clash';
 import { getPart, listParts, MatKind, PartDef, SLOT_ABOUT, SLOT_LABELS, SlotId, SLOTS, Theme, THEME_LABELS, THEMES, Walk, WALK_ABOUT, WALK_LABELS, WALKS } from './parts/types';
 import { AGE_ABOUT, AGES, BUILD_ABOUT, BUILDS, FEATURES, FEATURES_ABOUT, FRAME_ABOUT, FRAMES, Person } from './person';
@@ -22,7 +22,7 @@ export interface CataloguePart {
   /** The frame that mostly wears it, where one does. */
   frame?: 'masculine' | 'feminine';
   tags: string[];
-  /** The carry points it gives, and what kind of thing it keeps at each: `{ hipL: 'sword' }`. Left out: it keeps nothing. */
+  /** The carry points it gives, and what kind of thing it keeps at each: `{ hipL: 'sword' }`; 'item' is a pocket, a pouch or a bag, a place for a small thing with nothing of its own in it. Left out: it keeps nothing. */
   keeps?: Partial<Record<CarryId, string>>;
   /** The colours that can be set, with their defaults ("@skin", "@hair": follows the character). */
   channels: Record<string, { label: string; color: string; kind: MatKind }>;
@@ -116,6 +116,7 @@ export function describeCatalogue(theme?: Theme | null): Catalogue {
       'Colours are six-digit hex strings. A channel left out, or given as "", keeps the default listed here.',
       'condition is how used the whole outfit is.',
       'A part that keeps something (keeps, as { place: thing }) is worn with it in place: a sword in the scabbard. { id, filled: false } wears it empty; leftHanded: true puts what is kept on the other side and the weapon in the left hand.',
+      'A place that keeps "item" is a pocket, a pouch or a bag: empty, for a small thing of the game\'s own (a phone, a purse, a tool) that the pocket clips take out and put back. Such a part stays as it is on a left-hander; { id, mirror: true } wears it the other way round.',
       'validateConfig(config, theme) repairs a config and lists what it changed; configSchema(theme) is a JSON Schema for answers.',
     ],
     themes: THEMES.map((id) => ({ id, label: THEME_LABELS[id] })),
@@ -160,7 +161,8 @@ export function catalogueText(theme?: Theme | null): string {
     out.push('', `### ${slot.id} (${slot.label}): ${slot.about}`);
     for (const p of slot.parts) {
       const who = p.walks.length === WALKS.length ? '' : ` [${p.walks.join(', ') || 'nobody by chance'}]`;
-      const keeps = p.keeps ? ` (keeps ${Object.entries(p.keeps).map(([at, what]) => `${what} at ${at}`).join(', ')})` : '';
+      const own = Object.entries(p.keeps ?? {}).filter(([, what]) => what !== ITEM), places = Object.entries(p.keeps ?? {}).filter(([, what]) => what === ITEM);
+      const keeps = (own.length ? ` (keeps ${own.map(([at, what]) => `${what} at ${at}`).join(', ')})` : '') + (places.length ? ` (a place for a small thing at ${places.map(([at]) => at).join(', ')})` : '');
       out.push(`- ${p.id}: ${p.about}${who}${keeps} {${Object.keys(p.channels).join(', ')}}`);
     }
   }
@@ -403,11 +405,12 @@ export function validateConfig(input: unknown, theme?: Theme | null): { config: 
         if (CONDITIONS.includes(v.condition as never)) sel.condition = v.condition as PartSelection['condition'];
         else note(`${path}.condition`, `not one of ${CONDITIONS.join(', ')}`, v.condition);
       }
-      // only a part that keeps something can be worn empty, or the other way round
+      // only a part that keeps something can be worn the other way round, and only one with a thing of its own empty
       for (const key of ['filled', 'mirror'] as const) {
         if (v[key] == null) continue;
         if (typeof v[key] !== 'boolean') note(`${path}.${key}`, 'not true or false', v[key]);
         else if (!def.keeps) note(`${path}.${key}`, `${def.id} keeps nothing`, v[key]);
+        else if (key === 'filled' && Object.values(def.keeps).every((what) => what === ITEM)) note(`${path}.${key}`, `${def.id} keeps nothing of its own`, v[key]);
         else if (key === 'mirror' || v[key] === false) sel[key] = v[key] as boolean;
       }
     }

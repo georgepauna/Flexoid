@@ -1,6 +1,6 @@
 import { AnimationClip, Matrix4, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from 'three';
 import { BONE_INDEX, BONE_NAMES, BoneName } from '../core/bones';
-import { GRIP_NAMES, gripFrame } from '../hold';
+import { GRIP_NAMES, gripFrame, Hand } from '../hold';
 import { ClipCarried, Kept, mirrorBone, mirrorUse } from '../carry';
 import { Rig } from '../core/rig';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
@@ -13,6 +13,7 @@ import { MOVES } from './moves';
 import { SOCIAL } from './social';
 import { COMBAT } from './combat';
 import { HANDLE } from './handle';
+import { POCKETS } from './pockets';
 import { clipCarry } from './carry';
 
 import type { ClipGroup } from './gait';
@@ -337,7 +338,7 @@ const BASICS: Record<string, ClipDef> = {
   },
 };
 
-const DEFS: Record<string, ClipDef> = { ...BASICS, ...STORY, ...MOVES, ...SOCIAL, ...COMBAT, ...HANDLE };
+const DEFS: Record<string, ClipDef> = { ...BASICS, ...STORY, ...MOVES, ...SOCIAL, ...COMBAT, ...HANDLE, ...POCKETS };
 
 export type ClipName =
   | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'Sleep' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped'
@@ -349,7 +350,9 @@ export type ClipName =
   | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water' | 'Repair'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'Stunned'
   | 'Cast' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'FireRifle' | 'Reload' | 'Channel' | 'Summon'
-  | 'DrawSword' | 'SheatheSword' | 'DrawPistol' | 'HolsterPistol' | 'DrawBack' | 'SheatheBack';
+  | 'DrawSword' | 'SheatheSword' | 'DrawPistol' | 'HolsterPistol' | 'DrawBack' | 'SheatheBack'
+  | 'HoldItem' | 'PocketTake' | 'PocketPut' | 'BackPocketTake' | 'BackPocketPut' | 'BreastPocketTake' | 'BreastPocketPut' | 'CoatPocketTake' | 'CoatPocketPut'
+  | 'PouchTake' | 'PouchPut' | 'BagTake' | 'BagPut' | 'PackTake' | 'PackPut';
 
 export const CLIP_INFO = DEFS as Record<ClipName, ClipInfo>;
 
@@ -360,7 +363,7 @@ const second = (thing: string): HandUse => ({ thing, grip: 'support' });
 const both = (use: HandUse) => ({ L: use, R: use });
 const twoHanded = (thing: string) => ({ R: handle(thing), L: second(thing) });
 
-/** What the hands have hold of, clip by clip. Where a clip is not listed its hands are empty. */
+/** What the hands have hold of, clip by clip. Where a clip is not listed its hands are empty; the pocket clips say theirs, and their marks, where they are made (pockets.ts). */
 const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Attack: { R: handle('one-handed weapon: sword, club, hand axe') },
   Slash: { R: handle('blade') },
@@ -511,9 +514,11 @@ for (const [name, seat] of Object.entries(SEATS)) DEFS[name].seat = seat;
 // (the rifle, Punch, Cast), which points 30 to 40 degrees aside over a body that faces ahead. The pistol keeps its aim.
 const over = (part: GesturePart, ...names: ClipName[]): [ClipName, GesturePart][] => names.map((n) => [n, part]);
 const GESTURES: [ClipName, GesturePart][] = [
-  ...over('R', 'Wave', 'Point', 'Salute', 'ThumbsUp', 'Beckon', 'Halt', 'HighFive', 'Facepalm', 'LookAround', 'Give', 'Drink'),
+  ...over('R', 'Wave', 'Point', 'Salute', 'ThumbsUp', 'Beckon', 'Halt', 'HighFive', 'Facepalm', 'LookAround', 'Give', 'Drink', 'HoldItem'),
   // the trunk goes with the arm that draws: the hand is on the hilt whatever the gait under it does with the body
   ...over('upper', 'DrawSword', 'SheatheSword', 'DrawPistol', 'HolsterPistol', 'DrawBack', 'SheatheBack'),
+  // and with the arm that goes into a pocket or a bag; what was taken out is held up in one hand as the walk goes on
+  ...over('upper', 'PocketTake', 'PocketPut', 'BackPocketTake', 'BackPocketPut', 'BreastPocketTake', 'BreastPocketPut', 'CoatPocketTake', 'CoatPocketPut', 'PouchTake', 'PouchPut', 'BagTake', 'BagPut', 'PackTake', 'PackPut'),
   ...over('both', 'Talk', 'Argue', 'Shrug', 'Clap', 'Phone', 'Cheer', 'Think', 'Angry', 'Yawn', 'Taunt', 'Flex', 'Scared', 'Cry', 'Eat', 'Read', 'Throw', 'Catch', 'Guard', 'Block', 'AimPistol', 'FirePistol'),
   ...over('head', 'Nod', 'ShakeHead'),
 ];
@@ -758,6 +763,17 @@ function aimGrip(aim: GripAim, nat: Quaternion, other: Vector3): Quaternion {
 export function isHanded(name: ClipName): boolean {
   const info = DEFS[name];
   return !!info && (!!info.hands || !!info.carry || info.group === 'Fight' || info.group === 'Ranged');
+}
+
+/**
+ * The hand a clip has a loose thing in from its start, where it is that hand's alone: holding it, handing it over,
+ * putting it away. Played on a character with a thing in one hand only, such a clip goes with the hand that has it.
+ */
+export function itemHand(name: ClipName): Hand | null {
+  const h = DEFS[name]?.hands;
+  if (!h || (h.L && h.R)) return null;
+  const hand = h.L ? 'L' : 'R';
+  return h[hand]!.grip === 'item' && !h[hand]!.from ? hand : null;
 }
 
 /** What a clip says of itself, for the clip baked the other way round. */

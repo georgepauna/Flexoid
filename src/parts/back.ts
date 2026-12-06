@@ -4,6 +4,8 @@ import { Sink, sweep } from '../core/builder';
 import { clamp, DEG, lerp, smoothstep, spow, TAU } from '../core/math';
 import { ball, box, cyl, lathe, sheet, xf } from '../core/prims';
 import { backLine, shoulderClear, topGap } from './capes';
+import { ITEM } from '../carry';
+import { keepAt } from './pockets';
 import { Ctx, registerPart } from './types';
 import { FRONT, topEase } from './util';
 
@@ -142,6 +144,7 @@ export function slung(c: Ctx, depth: number, lift: number, angle: number, x = 0)
 registerPart({
   id: 'backpack',
   slot: 'back',
+  keeps: { packL: ITEM, packR: ITEM },
   label: 'Backpack',
   channels: {
     main: { label: 'Canvas', color: '#5b6b4a' },
@@ -201,6 +204,8 @@ registerPart({
     box(c.m('trim'), xf(pz[10].toArray() as [number, number, number]), [0.005, 0.018, 0.004], chest);
     // bottle pockets on the sides
     for (const sgn of [1, -1]) {
+      // a hand comes to one from above and in front, past the ribs
+      keepAt(c, { L: 'packL', R: 'packR' }, 'Chest', { p: new Vector3(C.x + sgn * hw * 0.93, C.y - hh * 0.5 + 0.07, C.z - hd * 0.25), n: new Vector3(sgn, 0, 0) }, { deep: -0.01, tilt: 10, lean: [0.2, -0.8] });
       ball(c.m('pocket'), xf([C.x + sgn * hw * 0.93, C.y - hh * 0.5, C.z - hd * 0.25], [0, 0, 0], [0.03, 0.075, 0.05]), chest, {
         rows: 6,
         cols: 10,

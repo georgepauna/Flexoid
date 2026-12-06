@@ -64,7 +64,8 @@ export interface Reach {
   hand?: number;
   /**
    * With a hand turned to a handle (`hand`): the side of the handle the wrist is on, in the chest's frame as `elbow`
-   * is. The hand that goes to a hilt at the far hip comes to it from the front. Left out, whichever side is the least turn.
+   * is. The hand that goes to a hilt at the far hip comes to it from the front. Left out, whichever side is the least
+   * turn; in a pocket or a bag (`CarryInfo.inside`), the side the place itself has it, palm the way it faces there.
    */
   from?: [number, number, number];
   /** Which way the elbow points, in the chest's frame: default down, a little out and back. */
@@ -545,6 +546,7 @@ export class Solver {
       const taking = (r: Reach, hand: number, kept: { at: Vector3; q: Quaternion }, carry: NonNullable<Solver['carry']>) => {
         const g = carry.grips[side];
         const pull = carry.kept.pull;
+        const inside = !!carry.kept.inside && hand > 0;
         const turn = Math.abs(hand);
         const base = r.space === 'carry' ? new Vector3(r.at[0], r.at[1], r.at[2]).applyQuaternion(kept.q).add(kept.at) : null;
         const way = new Vector3(...pull).applyQuaternion(kept.q);
@@ -560,8 +562,9 @@ export class Solver {
           const want = new Vector3(0, Math.sign(hand) || 1, 0).applyQuaternion(lie.q);
           // the whole turn wanted of the hand: the handle along the fist, and the wrist on the side it is to come from
           const all = new Quaternion().setFromUnitVectors(_y.set(0, 1, 0).applyQuaternion(_q.copy(handW).multiply(g.quaternion)), want);
-          if (r.from) {
-            const from = new Vector3(r.from[0] * s, r.from[1], r.from[2]).applyQuaternion(chestQ);
+          if (r.from || inside) {
+            // in a pocket the place says which way the palm faces too: the wrist is where a hand lying in it has it
+            const from = r.from ? new Vector3(r.from[0] * s, r.from[1], r.from[2]).applyQuaternion(chestQ) : new Vector3().copy(g.position).negate().applyQuaternion(_q.copy(g.quaternion).invert().premultiply(lie.q));
             from.addScaledVector(want, -from.dot(want));
             const has = _y.copy(g.position).negate().applyQuaternion(_q.copy(all).multiply(handW));
             has.addScaledVector(want, -has.dot(want));

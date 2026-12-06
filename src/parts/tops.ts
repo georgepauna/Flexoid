@@ -6,6 +6,7 @@ import { ball, facing, xf } from '../core/prims';
 import { Ctx, Cover, registerPart } from './types';
 import { BACK, band, creases, finer, FRONT, INK, joint, LAYER, near, patch, piping, pleatLines, ridge, rivets, shoulderCaps, skinAt, skirt, skirtLines, spread, strokes, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
 import { buckle } from './bottoms';
+import { INSIDE_POCKETS, insidePocket } from './pockets';
 
 export type Line = (theta: number) => number;
 export const _p = new Vector3();
@@ -499,6 +500,7 @@ export function openFront(
 registerPart({
   id: 'jacket',
   slot: 'top',
+  keeps: INSIDE_POCKETS,
   label: 'Bomber jacket',
   tags: ['outer', 'open', 'ease', 'thicksleeves'],
   channels: {
@@ -517,6 +519,7 @@ registerPart({
     const ease = torsoEase(c);
     const arm = c.t.armL;
     openFront(c, { hem, gap, offset: O, sleeveTo: arm.m('wrist', -0.012), sleeveOffset: O - 0.004, collar: 0.034, hemBand: true, ease, rows: 22, shirtFront: gap + 0.5, shirtTail: true });
+    for (const s of [1, -1]) insidePocket(c, t.m('chest', -0.03), FRONT + s * (gap + 0.03), O + ease(FRONT + s * (gap + 0.03), t.m('chest', -0.03)));
     // reinforced panels: a pad on each shoulder, a patch on each elbow, a zipped pocket on the left sleeve
     const sl = fitted(c, O - 0.004, { tight: 0.0035, slack: 0.005 });
     c.sides((side, sgn) => {
@@ -565,6 +568,7 @@ registerPart({
 registerPart({
   id: 'coat',
   slot: 'top',
+  keeps: INSIDE_POCKETS,
   label: 'Long coat',
   tags: ['outer', 'open', 'skirted', 'thicksleeves'],
   channels: { main: { label: 'Coat', color: '#3c4350', kind: 'felt' }, trim: { label: 'Collar & cuffs', color: '#2a2f39' }, shirt: { label: 'Shirt', color: '#d8d2c4' }, buttons: { label: 'Buttons', color: '#b9a36a', kind: 'metal' }, ink: INK },
@@ -574,6 +578,7 @@ registerPart({
     const gap = 0.26;
     const waistY = t.sOf(t.m('waist', -0.02));
     openFront(c, { hem: t.m('waist', -0.03), gap, offset: O, sleeveTo: c.t.armL.m('wrist', -0.012), sleeveOffset: O - 0.004, collar: 0.048, rows: 18, shirtFront: gap + 0.5 });
+    for (const s of [1, -1]) insidePocket(c, t.m('chest', -0.03), FRONT + s * (gap + 0.03), O);
     // tails to the knee, open at the front
     const tails = { top: waistY, hem: c.d.hipY - c.d.legU - 0.02, offset: O, flare: 0.34, theta: [FRONT + gap, FRONT + TAU - gap] as [number, number], pleats: 5, pleatDepth: 0.012, cols: 36, stiff: 0.05, clear: 0.046, blend: [0.07, -0.03] as [number, number], seat: 0.09 };
     skirt(c, 'main', tails);
