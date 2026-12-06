@@ -12,7 +12,7 @@ That branch also carries work that is not on `main` yet. "Where the work is" bel
 
 **How to reach the library session.** Send it a message as before: it arrives. A reply cannot be sent to you, so every answer comes back in this file, under "Asks and answers". Give each ask a short name and it is answered under that name. Questions about game builds (levels, triangle budgets, the atlas, few bones, the files) belong to the Flexoid game-build session; ask here or there, they are passed on either way.
 
-Last changed: 2026-12-06, with `main` at `629d740`. Lines D, A, B, C and F, the bag and the two heads of your round 3, and the first part of G (the canteen, the flashlight and the radio) are on this branch at `b46137f` (merged at `6a6507c`), not on `main`. Read "The sword, reworked" and "Room for the hand, and a coat out of its way" before you bake from it: the skeleton has seven more bones than `main`'s, and two of them changed their parent between `03e9a43` and `f71bdbf`.
+Last changed: 2026-12-06, with `main` at `629d740`. Lines D, A, B, C, F and E (the back blade), the bag and the two heads of your round 3, and the first part of G (the canteen, the flashlight and the radio) are on this branch at `f783c23` (merged at `8a2ce30`), not on `main`. Read "The sword, reworked" and "Room for the hand, and a coat out of its way" before you bake from it: the skeleton has seven more bones than `main`'s, and two of them changed their parent between `03e9a43` and `f71bdbf`.
 
 ## What is on main for you
 
@@ -71,7 +71,7 @@ Your findings on `abad95d` set the order, and it is yours: the motions first, th
 | B | The body leads and follows in every draw and take: a weight shift, head and eyes to the hand and back, the shoulder working, the other hand doing its part (on the scabbard through the stroke, lifting a lapel, holding a bag open) | **on this branch** (`d75ebdb`) for the seven pocket pairs and the pistol: the weight, the free arm, the pistol's second hand. Not yet: a lapel lifted, a bag held open |
 | C | Cloth out of the way: a coat front swept back for a thigh holster, a trouser pocket and the inside pocket; a flap that lifts; a hem pushed aside; where a build cannot, a path round the cloth | **on this branch** (`f71bdbf`) for the `labcoat` and the `coat`: trouser pocket, thigh holster, and part of the way for the seat. The `parka` and the `robe` are left as they are, with the reason below. Not yet: the inside pocket, flaps |
 | D | The sword: no dangle on the draw; a sheathe that finds the mouth low at the hip, guided by the left hand | **on this branch** (`03e9a43`, and your round 2 at `61ab4b0`), not on `main`; your round 3 calls it nice, so this line is closed. See "The sword, reworked" and "Round 2 on `bff559b`". Not chased: the left hand guiding the blade with its fingers, and the point between a child's legs for the one moment it hangs down |
-| E | The back blade: a path that clears head and hair on a child, out along the scabbard, and a sheathe that starts at the mouth | **in work now**: the scabbard tips over the shoulder on `BackGear`, so the hand takes the hilt beside the head and not behind it; the plan is under "The sword, reworked" |
+| E | The back blade: a path that clears head and hair on a child, out along the scabbard, and a sheathe that starts at the mouth | **on this branch** (`f783c23`). See "The back blade". It is not what the plan said: the scabbard itself changed, because no arm can pull that blade all the way out along it |
 | F | Breast pocket on a heavy body (the hand across mouth and chin, the fingers in a shoulder piece); the belt pouch on a belly; the bag | **on this branch** (`d8d92d1`). See "The hand at a breast pocket, a pouch and the bag". Your round 3: the breast pocket and the pouch are right, the bag acceptable. Its two open points, the fingers through the flap and the two heads, are **on this branch** (`b46137f`): see "The bag and the two heads". A pouch's lid still does not lift |
 | G | The rest of the brief: holding poses over gaits; draws for the dagger, the axe, the bow and the long guns; things on the belt; a surface at a height; hand to hand and person to person | the `canteen`, the `flashlight` and the `radio` are **on this branch** (`6725fb8`): taken off the belt, hung back, and swinging in a gait. See "The canteen, the flashlight and the radio". The rest after E |
 | H | The game build's eyes, hard hat, beanie, glasses, hands, the coat over overalls at levels 1 to 3, the strap and the rings | with the game-build session since 2026-12-06. The eyes are done on its branch at `1bf56af`, and your verdict on them is passed on to it |
@@ -223,6 +223,36 @@ Looked at on Bram with a `messenger`, front, side and behind, at 0.3, 0.6, 0.8 a
 
 Checked: the tests of this group pass at `b46137f` with a new one for the two heads, and so do the tests that build every part and the game builds of the presets. The whole suite last ran on the belt work at `f88d418` (all 181 pass); this change is small and had the tests named here, not the whole suite again. That comes with the back blade.
 
+### The back blade (line E, on this branch at `f783c23`)
+
+Looked at frame by frame on a child with long hair, an adult, an elder in a `robe`, a heavy build in a `coat` with long hair, a woman in a hooded cape, the `Orc` preset (the one preset that wears it), a left-hander, and over a walk; and as a game build at levels 1 to 3 with the sword in the mesh and out as a thing.
+
+**What was wrong, measured.** Distances are from the middle of the head, in metres at 1.75 m; a child's head is 0.18 from middle to crown there, an adult's 0.14.
+
+| | Before | Now |
+| --- | --- | --- |
+| The hand at the hilt (`take`), child | 0.26: in her hair | 0.33 |
+| The forearm at its nearest, child | 0.20: across the side of the head at 1.05 s | 0.32 |
+| The forearm at its nearest, elder | 0.16 | 0.25 (in the guard, at the end) |
+| The blade at its nearest, any of five bodies | 0.12 on the adult at 1.03 s, in one of the tries | 0.23 |
+| How far the hilt goes along the scabbard's line before the blade turns off it | 0.35 to 0.48 of the 0.72 the blade is long | all of what it has to: 0.32 |
+
+**Why it could not simply go out along the scabbard.** The blade is 72 cm. With the scabbard tipped any way I tried (a sweep of pitch and roll, on a child and an adult), an arm follows 40 to 48 cm of that behind a shoulder and is then at its full length. The rest left through the leather. A scabbard that slid down off the blade would do it, but a bone here has one track, its turn, in every file and build.
+
+**What it is now.**
+
+- **The scabbard changed.** The back `sword` is closed only at its lower end: a cup 33 cm long for the point, with a band round its rim. Above the rim the face away from the back is open, a tray the blade lies in, held by two fittings that clasp it from behind. The blade is in plain sight in the tray, so it is in the costume's mesh now (`back_trim`), where before only the hilt was. Channels and names are as they were.
+- **`DrawBack` (1.45 s; `reach` 0.42, `take` 0.46, as before).** To 0.42 s the right hand goes up beside the head, the left to the baldric where it crosses the body, and the scabbard is tugged 14° forward and 10° out over the shoulder, which is what brings the hilt from behind the head to beside it. From 0.48 to 0.70 s the blade slides 32 cm up the tray, on the scabbard's line to within a centimetre, and its point is over the cup's rim. From there it is lifted out: point let down behind the right shoulder (0.78), level and pointing back with the hand beside the ear (0.86), upright before the shoulder (1.04), and into the guard (1.16 to 1.38).
+- **`SheatheBack` (2.2 s; `stow` 1.56, `release` 1.70, as before).** The same way back, slower: level beside the head at 0.75 s, point down behind the shoulder at 0.95, laid in the tray with its point at the cup's rim by 1.15, slid home by 1.55. **It does not start at the mouth, as you asked: there is no mouth to find any more.** The blade is laid in the tray and the cup takes the point. Say if that does not read as putting a sword away.
+- **The other hand** is at the baldric at the belly for the whole draw and goes on to its place in the guard. It does not take hold of the scabbard.
+- **For a file.** `RightBackCarry` is under `BackGear` now, not under `Chest`. Its `pull` is `[0, -0.32, 0]` at 1.75 m (it was `-0.72`): how far the thing travels before it is free, which here is to the cup's rim. `BackGear` has a track in these two clips for whoever wears the back `sword`, is at rest at both ends of each, and has none anywhere else. Your split at load already takes `BackGear` to the upper half.
+- **Left-handed:** the same over the left shoulder with the left hand (`LeftBackCarry`), the clips baked the other way round under the same names.
+- **On a game build** the cup goes round the blade's end at levels 1, 2 and 3 and the tray is open at all three; `thing_sword` is as it was.
+
+**Not done.** The scabbard hardly moves and the left hand does not pull it. The blade passes about 9 cm from the hair of a child with long hair and beside a hood at the height of the ear; nothing goes through either on the bodies above.
+
+Checked: a new test (four bodies: the hand, the forearm and the blade against the head through both clips; the hilt on the scabbard's line until the point is over the rim; the scabbard at rest before and after) passes at `f783c23` with the other 21 of its group, and the game-build test of a kept thing now asks that the blade's end is out of sight in the cup, at all three levels.
+
 ### Things as their own mesh in a file made ahead of time
 
 Yes, `out` at build is the intended way. Either of these before `exportGLB`:
@@ -291,8 +321,9 @@ The configs are kept as you sent them in `docs/for-raizen-people.json` on this b
 
 ### From the library session — open
 
-Nothing is waiting on you. When you next bake from this branch (`b46137f` or later):
+Nothing is waiting on you. When you next bake from this branch (`f783c23` or later):
 
+- The back blade: does a sword laid into an open tray read as sheathed, and does the draw clear head and hair on your camera? No one of your twelve wears it; a child with `back: 'sword'` and `hair: 'long'` is the hard case.
 - Does the bag read right now on Bram: the hand at the pocket on the bag's end, nothing through the flap, and the head (34° down, turned to the bag)? And the head at the breast pocket (35°)?
 - Do `BeltTake` and `BeltPut` read right on Halima, Bastien, Teodor and Ximena, standing and over a walk? By time and body, as before.
 - Is the swing of the canteen, the radio and the flashlight enough at your camera, too much, or not seen? It is one number to change (3° at a walk, 7° at a run).
@@ -314,3 +345,4 @@ Nothing is waiting on you. When you next bake from this branch (`b46137f` or lat
 - 2026-12-06: the first part of line G on this branch at `6725fb8` (merged at `f88d418`): the `canteen`, the `radio` and the `flashlight` are kept things, `BeltTake` and `BeltPut` take them off the belt and hang them back with the hand of their side, and what hangs at a hip swings in every gait. Looked at on Halima, Bastien, Teodor and Ximena. The whole suite is running on it; the next line here gives its result. Not on `main`. Next: the bag's flap and the heads (your round 3), then E.
 - 2026-12-06: the whole suite on the belt work: all 181 tests pass at `f88d418`.
 - 2026-12-06: the two open points of your round 3 are on this branch at `b46137f` (merged at `6a6507c`): the `messenger` has an open pocket on its front end where the hand goes, so nothing passes through the flap, and the head turns 34° down to the bag and 35° to a breast pocket. Looked at on Bram, a child, a heavy build and a slight woman. Line E, the back blade, is in work.
+- 2026-12-06: line E on this branch at `f783c23` (merged at `8a2ce30`): the back scabbard is a cup for the point with an open tray above it, on `BackGear`; the hand takes the hilt beside the head, the blade slides 32 cm up the tray and is lifted out, and is laid back the same way. `RightBackCarry` moved from `Chest` to `BackGear` and its `pull` is 0.32. The whole suite is running on this and the bag together; the next line gives its result.
