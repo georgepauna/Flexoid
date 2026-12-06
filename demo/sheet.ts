@@ -154,15 +154,17 @@ for (const [i, cell] of spec.cells.entries()) {
     if (cell.clutter === 'marked') things.getObjectByName('wall')!.userData.noInk = true;
     scene.add(things);
   }
-  const paint = cell.paint ?? spec.paint;
-  if (paint) new PaintHold(paint === true ? {} : paint).add(cell.glb ? (window as any).__gltf.scene : f.object);
   if (cell.face) {
+    // a game build is baked again for its face: before the paint is held, and a worker's build waited for
     const face = cell.glb ? new Expression((window as any).__gltf.scene) : f.expression;
+    await f.ready;
     face.blinking = false;
     face.mouth = cell.face.mouth ?? 0;
     face.eyes = cell.face.eyes ?? 0;
     face.update(0);
   }
+  const paint = cell.paint ?? spec.paint;
+  if (paint) new PaintHold(paint === true ? {} : paint).add(cell.glb ? (window as any).__gltf.scene : f.object);
   if ((cell as any).hide) scene.traverse((o: any) => { if (o.isMesh && new RegExp((cell as any).hide).test(o.name)) o.visible = false; });
   if (cell.wire) scene.traverse((o: any) => { if (o.isMesh && !o.userData.noInk) o.material.wireframe = true; });
   const h = f.rig.params.height;

@@ -276,6 +276,8 @@ function prepare(flexoid: Flexoid, meshes: SkinnedMesh[], merge: boolean, quanti
     names.add(name);
     const mesh = new SkinnedMesh(g, material);
     mesh.name = name;
+    // what the ink pass is told about a piece goes into the file with it (merged pieces say it per vertex)
+    if (one) mesh.userData = list[0].userData;
     mesh.bind(skeleton, new Matrix4());
     undo.push(() => g.dispose());
     out.push(mesh);
