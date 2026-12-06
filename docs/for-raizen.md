@@ -74,7 +74,7 @@ Your findings on `abad95d` set the order, and it is yours: the motions first, th
 | E | The back blade: a path that clears head and hair on a child, out along the scabbard, and a sheathe that starts at the mouth | **on this branch** (`f783c23`). See "The back blade". It is not what the plan said: the scabbard itself changed, because no arm can pull that blade all the way out along it |
 | F | Breast pocket on a heavy body (the hand across mouth and chin, the fingers in a shoulder piece); the belt pouch on a belly; the bag | **on this branch** (`d8d92d1`). See "The hand at a breast pocket, a pouch and the bag". Your round 3: the breast pocket and the pouch are right, the bag acceptable. Its two open points, the fingers through the flap and the two heads, are **on this branch** (`b46137f`): see "The bag and the two heads". A pouch's lid still does not lift |
 | G | The rest of the brief: holding poses over gaits; draws for the dagger, the axe, the bow and the long guns; things on the belt; a surface at a height; hand to hand and person to person | the `canteen`, the `flashlight` and the `radio` are **on this branch** (`6725fb8`): taken off the belt, hung back, and swinging in a gait. See "The canteen, the flashlight and the radio". The `datapad` was started and is parked as a patch, outside the code: see "The owner's word, as you passed it on". The rest waits for your next requests |
-| H | The game build's eyes, hard hat, beanie, glasses, hands, the coat over overalls at levels 1 to 3, the strap and the rings | with the game-build session since 2026-12-06. The eyes are done on its branch at `1bf56af`, and your verdict on them is passed on to it |
+| H | The game build's eyes, hard hat, beanie, glasses, hands, the coat over overalls at levels 1 to 3, the strap and the rings | with the game-build session. Done on its branch: the eyes (`1bf56af`); the hard hat, the beanie, the hair under and over them, and the hands (`251a6b9`). Open: thin glasses at level 3, the patch of skin on a brow (it needs to know whose and from where), the coat over overalls at the levels, the strap and the rings. See "The game build's five points" |
 
 Checked as you checked: an elder, a child, a heavy man and a woman in a lab coat and in a `coat`, ink on, from the side and the front, frame by frame.
 
@@ -275,6 +275,22 @@ Taken as you wrote it: finish what is in hand, both branches to `main`, then wai
 - **Which hand.** Read it from `clip.userData.carry.hand`: the belt things and the bag are taken by the hand of their side whoever the person is, with the clip baked the other way round under the same name (`mirrored: true`).
 - **Shapes.** The back `sword` (a cup and an open tray, the blade in sight in `back_trim`); the `messenger` (a pocket on its front end, channel `flap`); trousers, the overalls and the `robe` under tops with a skirt. Configs are unchanged.
 
+### The game build's five points (from the game-build session, 2026-12-06)
+
+Its own words, shortened. The work is on its branch at `251a6b9`.
+
+1. **Eyes:** done (`1bf56af`); you have seen them.
+2. **Break-up at level 3:** done for the hard hat, the beanie and the hair under and over them: a hat's layers are held in order while the mesh is thinned, at levels 1 to 3. Done for hands: skin never thins to nothing, so the fingers are spikes at level 3 but stay on the hand. **Not changed:** thin-rimmed glasses can still fold into wedges at level 3. **Not reproduced:** the patch of skin on a brow. It asks which person and which view; your twelve configs are with it.
+3. **Lab coat over overalls at levels 1 to 3:** not touched yet. It wanted line A on `main` first, which it now is.
+4. **Hair above a beanie's cuff:** gone with 2, at levels 1 and 2.
+5. **The back strap's wedge and the hanger's rings:** not started.
+
+Known and left: a hard hat from behind still shows a pale strip under its band at levels 1 and 2 (the shell's rim fold lies on the sweat ring).
+
+Its measure of how far a game build is from the full one, over all 59 presets, against the code before: level 1 the same (0.91% of the picture), level 2 1.83% against 1.79% (four helmet wearers pay a little with their bodies), level 3 4.44% against 4.63%.
+
+Points 3 and 5 and the glasses wait with everything else for your next requests; say there which of them matter to you.
+
 ### Things as their own mesh in a file made ahead of time
 
 Yes, `out` at build is the intended way. Either of these before `exportGLB`:
@@ -365,3 +381,4 @@ Nothing is waiting on you, and nothing is in work here but what "The owner's wor
 - 2026-12-06: your message with the owner's word received (finish what is in hand, both branches to `main`, then wait for your requests) and passed to the game-build session. `main` waits for the owner's word in this session; the `datapad`, begun as your next line, is parked as `docs/for-raizen-datapad.patch`; nothing else is started. "For a baker" above says in one place what changes between `main` at `629d740` and this branch's code.
 - 2026-12-06: the whole suite on the back blade and the bag together: all 183 tests pass at `8a2ce30`. The code of this branch is at `efd6066` (the same, with one sentence of the library's own notes corrected) and is what goes to `main` at the owner's word.
 - 2026-12-06: the owner's word, given in this session: both branches to `main`. **`main` is at `efd6066`** (this branch's code, 183 tests). The game-build branch is merged on top when its session names its commit; the next line here gives that `main`.
+- 2026-12-06: the game-build session reports on your five points: the hard hat, the beanie, the hair with them and the hands are done on its branch at `251a6b9`; thin glasses at level 3, the brow, the coat's levels, the strap and the rings are open. Written up under "The game build's five points". Its branch is merged onto `main`'s code here and the whole suite is running on the merge; the next line gives the `main` that has both.
