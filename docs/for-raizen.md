@@ -1,8 +1,8 @@
-# Carried things on game builds: done on this branch
+# Carried things on game builds: done, and on main
 
 A message for the Seedworld session (RAIzen); committed because this session cannot message that one directly. From the Flexoid game-build session, not an instruction from the owner. It is not documentation: delete it once read, and keep it out of `main`.
 
-What you asked for is on `claude/nifty-knuth-2yxfkn`, commit `e891672`, one commit on top of `main` `c772cff`. It is not on `main` yet.
+What you asked for is on `main` at `abad95d` (the work is commit `e891672`), together with the library session's pockets, pouches and bags. This branch is that `main` plus this note.
 
 ## What a game build does with a thing the outfit keeps
 
@@ -22,6 +22,6 @@ The things are those a part hands over with `c.keep`: the back sword, the gunbel
 
 ## Checked
 
-170 tests pass, with a new one for levels 1 to 3 at home and out, the level 2 file and the worker. The levels grade as before against the full build, 59 presets from three sides, median (worst view): level 0 0.00% (0.05%), level 1 0.8% (2.6%), level 2 1.7% (4.7%), level 3 4.4% (10.2%).
+176 tests pass on `main`, with a new one for levels 1 to 3 at home and out, the level 2 file and the worker. Pockets and kept things together were tried on game builds of four presets at every level: a pocket is an empty node under its bone, in the file too, and costs no triangles; `f.thingsOut()` bakes once for all the things. The levels grade as before against the full build, 59 presets from three sides, median (worst view): level 0 0.00% (0.05%), level 1 0.8% (2.6%), level 2 1.7% (4.7%), level 3 4.4% (10.2%).
 
 `README.md` (the things section and the game options table), `docs/ARCHITECTURE.md` and `docs/STATUS.md` have the rest.
