@@ -2808,6 +2808,21 @@ describe('things kept on the body', () => {
     for (const x of [f, left]) x.dispose();
   });
 
+  it('turns the head down to the bag at the hip and to a breast pocket while the hand is there', () => {
+    const f = new Flexoid({ parts: { top: 'shirt', bottom: 'jeans', back: 'messenger' } }, { faceResolution: 64 });
+    const face = () => new Vector3(0, 0, 1).applyQuaternion(f.bones.Head.getWorldQuaternion(new Quaternion()));
+    for (const [name, mark, least] of [['BagTake', 'reach', 30], ['BagPut', 'stow', 34], ['BreastPocketTake', 'reach', 28], ['BreastPocketPut', 'stow', 32]] as const) {
+      at(f, name, markAt(name, mark) - 0.06);
+      const d = face();
+      expect((Math.asin(-d.y) * 180) / Math.PI, `${name}: the face is turned down`).toBeGreaterThan(least);
+      // the bag hangs at the left hip, round to the back: the face is turned to that side as well
+      if (name.startsWith('Bag')) expect(d.x, `${name}: and to the bag`).toBeGreaterThan(0.45);
+      at(f, name, CLIP_INFO[name].duration - 0.02);
+      expect(Math.abs(face().x), `${name}: ahead again at the end`).toBeLessThan(0.2);
+    }
+    f.dispose();
+  });
+
   it('goes into a pocket over a walk and a run, and writes the places and the clips into the file', async () => {
     const f = new Flexoid({ parts: { top: 'shirt', bottom: 'jeans', belt: 'utility', back: 'backpack' } }, { faceResolution: 64 });
     f.handling = false;

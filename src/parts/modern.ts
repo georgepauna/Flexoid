@@ -13,7 +13,7 @@ import { beltPouch, BREAST_POCKET, BREAST_POCKETS, breastPocket, FRONT_POCKETS, 
 import { ITEM } from '../carry';
 import { baldric, onTorso, Pt, ribbon, slung, smooth, torsoSkin } from './back';
 import * as B from './boots';
-import { holster, pistol } from './things';
+import { holster, mouth as pouchMouth, pistol, pocket } from './things';
 import * as H from './hats';
 import * as G from './glasses';
 import * as GL from './gloves';
@@ -2709,10 +2709,13 @@ registerPart({
     ball(c.m('main'), L.m.clone().multiply(xf([0, 0, dp], [0, 0, 0], [hw, hh, dp])), sk, { rows: 10, cols: 18, warp: shape });
     // the flap comes over the top and most of the way down the front
     ball(c.m('flap'), L.m.clone().multiply(xf([0, 0.024, dp + 0.004], [0, 0, 0], [hw * 1.03, hh * 0.82, dp * 1.05])), sk, { rows: 8, cols: 18, warp: shape });
-    // a hand goes in under the flap at the end of the bag that is nearest the front
+    // the flap does not lift, so the bag has an open pocket on the end that is nearest the front, and that is where a hand goes: over its mouth, the fingers hooked in
     const fore = L.P(hw, 0, 0).z > L.P(-hw, 0, 0).z ? 1 : -1;
-    // the flap does not lift, so the hand comes over the corner of the bag that is nearest the front and hooks its fingers in under it
-    const mouth = L.P(fore * hw * 0.8, hh * 0.7, dp);
+    // the pocket's frame: x across it, y up out of its mouth, z out from the end of the bag
+    const E = L.m.clone().multiply(xf([fore * (hw + 0.004), 0, dp * 0.8], [0, fore * 90 * DEG, 0]));
+    pocket(c.m('flap'), E, [0, -0.02, 0.008], [0.031, 0.05, 0.016], sk, { taper: 0.1, k: 0.84, rows: 6, cols: 10 });
+    pouchMouth(c.m('flap'), E.clone().multiply(xf([0, 0.042, 0.008])), 0.034, 0.0175, sk);
+    const mouth = new Vector3(0, 0.042, 0.008).applyMatrix4(E);
     const m = new Vector3();
     c.t.torso.surf(c.t.torso.tOf(mouth.y), Math.atan2(mouth.z, mouth.x), new Vector3(), m);
     keepAt(c, { L: 'sideL', R: 'sideR' }, 'Hips', { p: mouth, n: m }, { deep: -0.03, tilt: 6, over: 1, down: new Vector3(0, -0.5, 0.6) });

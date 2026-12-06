@@ -157,7 +157,7 @@ const breast = stash({
   shoulder: 12,
   shrug: 2,
   weight: 0.25,
-  look: [26, 14],
+  look: [38, 16],
   other: { raise: -64, swing: -12, elbow: 38, twist: -8 },
 });
 
@@ -201,7 +201,7 @@ const bag = stash({
   shrug: 12,
   weight: 0.8,
   dip: 0.004,
-  look: [30, -48],
+  look: [46, -56],
   other: { raise: -64, swing: 12, elbow: 44, twist: -4 },
 });
 
@@ -279,6 +279,6 @@ export const POCKETS: Record<string, ClipDef> = {
   ...pair('BreastPocket', 'breast pocket', ['Take from breast pocket', 'Put in breast pocket'], 'breastL', breast, BREAST, [0.6, 1], [1.45, 1.7]),
   ...pair('CoatPocket', 'pocket inside the coat', ['Take from inside coat', 'Put inside coat'], 'insideL', coat, COAT, [0.5, 1], [1.6, 1.9]),
   ...pair('Pouch', 'belt pouch', ['Take from belt pouch', 'Put in belt pouch'], 'pouchR', pouch, FRONT, [0.6, 1], [1.6, 1.8]),
-  ...pair('Bag', 'bag at the side', ['Take from bag', 'Put in bag'], 'sideR', bag, SEAT, [0.4, 0.7], [1.75, 1.95]),
+  ...pair('Bag', 'bag at the side', ['Take from bag', 'Put in bag'], 'sideR', bag, SEAT, [0.7, 1], [1.75, 1.95]),
   ...pair('Pack', 'side pocket of the pack', ['Take from pack pocket', 'Put in pack pocket'], 'packR', pack, PACK, [0.1, 0.3], [1.85, 2.05]),
 };
