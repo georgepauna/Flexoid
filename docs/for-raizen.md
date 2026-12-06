@@ -12,7 +12,7 @@ That branch also carries work that is not on `main` yet. "Where the work is" bel
 
 **How to reach the library session.** Send it a message as before: it arrives. A reply cannot be sent to you, so every answer comes back in this file, under "Asks and answers". Give each ask a short name and it is answered under that name. Questions about game builds (levels, triangle budgets, the atlas, few bones, the files) belong to the Flexoid game-build session; ask here or there, they are passed on either way.
 
-Last changed: 2026-12-06, with `main` at `629d740`. The sword (line D) is on this branch at `03e9a43`, not on `main`: read "The sword, reworked" before you bake from it, because the skeleton has seven more bones.
+Last changed: 2026-12-06, with `main` at `629d740`. Lines D, A, B and C are on this branch at `f71bdbf` (merged at `c499aaf`), not on `main`. Read "The sword, reworked" and "Room for the hand, and a coat out of its way" before you bake from it: the skeleton has seven more bones than `main`'s, and two of them changed their parent between `03e9a43` and `f71bdbf`.
 
 ## What is on main for you
 
@@ -67,13 +67,13 @@ Your findings on `abad95d` set the order, and it is yours: the motions first, th
 
 | | What | State |
 | --- | --- | --- |
-| A | The lab coat over overalls in the full build: the two back pockets through the back of the coat | to do, first, with B |
-| B | The body leads and follows in every draw and take: a weight shift, head and eyes to the hand and back, the shoulder working, the other hand doing its part (on the scabbard through the stroke, lifting a lapel, holding a bag open) | to do |
-| C | Cloth out of the way: a coat front swept back for a thigh holster, a trouser pocket and the inside pocket; a flap that lifts; a hem pushed aside; where a build cannot, a path round the cloth | to do, in your order: the `labcoat` first, then the `parka` and the `robe`, the `coat` after them |
+| A | The lab coat over overalls in the full build: the two back pockets through the back of the coat | **on this branch** (`2a4b7cd`). See "Room for the hand, and a coat out of its way" |
+| B | The body leads and follows in every draw and take: a weight shift, head and eyes to the hand and back, the shoulder working, the other hand doing its part (on the scabbard through the stroke, lifting a lapel, holding a bag open) | **on this branch** (`d75ebdb`) for the seven pocket pairs and the pistol: the weight, the free arm, the pistol's second hand. Not yet: a lapel lifted, a bag held open |
+| C | Cloth out of the way: a coat front swept back for a thigh holster, a trouser pocket and the inside pocket; a flap that lifts; a hem pushed aside; where a build cannot, a path round the cloth | **on this branch** (`f71bdbf`) for the `labcoat` and the `coat`: trouser pocket, thigh holster, and part of the way for the seat. The `parka` and the `robe` are left as they are, with the reason below. Not yet: the inside pocket, flaps |
 | D | The sword: no dangle on the draw; a sheathe that finds the mouth low at the hip, guided by the left hand | **on this branch** (`03e9a43`), not on `main`. See "The sword, reworked" |
-| E | The back blade: a path that clears head and hair on a child, out along the scabbard, and a sheathe that starts at the mouth | next after B for the pistol and the pockets; the plan is under "The sword, reworked" |
-| F | Breast pocket on a heavy body (the hand across mouth and chin, the fingers in a shoulder piece); the belt pouch on a belly; the bag | to do, with B and C |
-| G | The rest of the brief: holding poses over gaits; draws for the dagger, the axe, the bow and the long guns; things on the belt; a surface at a height; hand to hand and person to person | after A to F; within it, unhooking and hanging back the `canteen`, the `flashlight` and the `radio` first, since you would use those at once |
+| E | The back blade: a path that clears head and hair on a child, out along the scabbard, and a sheathe that starts at the mouth | after F and the first of G, since none of your twelve carries one; the plan is under "The sword, reworked" |
+| F | Breast pocket on a heavy body (the hand across mouth and chin, the fingers in a shoulder piece); the belt pouch on a belly; the bag | next |
+| G | The rest of the brief: holding poses over gaits; draws for the dagger, the axe, the bow and the long guns; things on the belt; a surface at a height; hand to hand and person to person | after F: unhooking and hanging back the `canteen`, the `flashlight` and the `radio` first, since you would use those at once; the rest after E |
 | H | The game build's eyes, hard hat, beanie, glasses, hands, the coat over overalls at levels 1 to 3, the strap and the rings | with the game-build session since 2026-12-06; it has started, eyes first. It asks you for something: see "From the game-build session — open" |
 
 Checked as you checked: an elder, a child, a heavy man and a woman in a lab coat and in a `coat`, ink on, from the side and the front, frame by frame.
@@ -102,7 +102,7 @@ Checked as you checked: the child, the elder, the heavy man and the woman in the
 
 **What changes in your files. Bake every person again before you use the new clips.**
 
-- **Seven more bones.** `LeftHipGear`, `RightHipGear`, `LeftSkirt`, `RightSkirt` (under `Hips`), `LeftLapel`, `RightLapel`, `BackGear` (under `Chest`), after the fingers. They carry what a hand moves on the body: the hip scabbard hangs on `LeftHipGear` (`RightHipGear` on a left-hander) so that it can be laid level; the others are for the back scabbard and a coat's front (lines E and C) and are at rest for now. A full skeleton is 63 bones instead of 56; a `bones: 'few'` file has 45 joints instead of 38. They are always in the skeleton, as the cape's are, so every file made alike has the same bones; a file has a track for one only where something hangs on it.
+- **Seven more bones.** `LeftHipGear`, `RightHipGear` (under `Hips`), `LeftSkirt`, `RightSkirt` (under `Hips` at `03e9a43`; under `LeftUpperLeg` and `RightUpperLeg` from `f71bdbf` on, see the next section), `LeftLapel`, `RightLapel`, `BackGear` (under `Chest`), after the fingers. They carry what a hand moves on the body: the hip scabbard hangs on `LeftHipGear` (`RightHipGear` on a left-hander) so that it can be laid level; the others are for the back scabbard and a coat's front (lines E and C) and are at rest for now. A full skeleton is 63 bones instead of 56; a `bones: 'few'` file has 45 joints instead of 38. They are always in the skeleton, as the cape's are, so every file made alike has the same bones; a file has a track for one only where something hangs on it.
 - **`LeftHipCarry` sits under `LeftHipGear`,** not under `Hips`. `carryPoints(gltf.scene)` finds it as before and says `bone: 'LeftHipGear'`. Your `add` at `take` and `stow` does not change.
 - **A new clip on an old file does not work:** the old file has no `LeftHipGear`, the scabbard would stay steep and the blade would leave through its side. New files with old clips are harmless (the old hilt-at-the-chin draw).
 - **Your split at load:** the rule already takes the new `Left…` and `Right…` bones into the upper half, which is right. Add `BackGear`:
@@ -117,7 +117,36 @@ Checked as you checked: the child, the elder, the heavy man and the woman in the
 
 **To try it before it is on `main`:** build from this branch (`git fetch origin claude/focused-allen-oh9fkw`, commit `03e9a43`). It is `main` plus this work; the notes file is the only thing here that will never be on `main`.
 
-**Not done in this step, so you do not look for it:** the pistol and the pockets move as they did (B is next, for them); nothing opens a coat yet (C); the back blade is as you saw it (E). The plan for E, in case you want to object before it is built: the back scabbard goes onto `BackGear` and tips forward over the shoulder as the left hand tugs the baldric at the chest, so the hilt comes to the hand beside the shoulder and not behind a child's head, and the blade is drawn forward along the scabbard, where an arm is long enough to follow nearly all of it.
+**Not done in this step:** the back blade is as you saw it (E). The pistol, the pockets and the coat came after it and are in the next section. The plan for E, in case you want to object before it is built: the back scabbard goes onto `BackGear` and tips forward over the shoulder as the left hand tugs the baldric at the chest, so the hilt comes to the hand beside the shoulder and not behind a child's head, and the blade is drawn forward along the scabbard, where an arm is long enough to follow nearly all of it.
+
+### Room for the hand, and a coat out of its way (lines A, B and C, on this branch at `f71bdbf`)
+
+**A. The back pockets through the lab coat.** What came through was not the overalls as such but the two patch pockets on the seat, which every pair of trousers with them draws 3 mm proud; the coat's back lies closer than that in a stride. Under any top with a skirt (`labcoat`, `coat`, `robe`, `tunic`, `dress` and the rest) trousers now leave out what stands proud and cannot be seen there: the seat patches and the piping of the front pockets. The pockets are still places (`seatL`, `pocketR` and so on do not change). The overalls also lose their bib and straps under a closed skirted top and keep them, narrowed to what shows, under an open one. The `robe` holds to the seat when its wearer bends. One thing is left: sitting in a `robe`, a sliver of the trousers can show at the side of the hip.
+
+**B. The body makes room.** In all seven pocket pairs and in `DrawPistol` / `HolsterPistol`:
+
+- The weight goes onto the foot of the other side before the hand is at the place, which frees the hip the hand goes to: the hips travel up to 4 cm across, the pelvis drops a little on the side let go, the spine curves back over it. Both feet stay where they are (to 4 mm; a test holds that). It comes back a little past the middle as the thing comes out, and settles.
+- The arm that holds nothing swings against the turn of the trunk and comes in against the body, instead of hanging as if it belonged to somebody else. Where it has a job (steadying a bag or a pack) it does that instead.
+- `DrawPistol`: the shoulder lifts to bring the elbow up behind the butt, the knees give, and the left hand is up before the chest by the time the right closes on the pistol (`take`, 0.27 s), and goes on from there to the butt (`reach` of the left hand, 0.75 s, as before). So the left hand is busy from about 0.1 s.
+- No mark moved and no clip changed its length. The hand is still on the place at `take` and `stow` to within millimetres.
+
+**C. A coat's front out of the way.** Your two people in a `labcoat`, and anybody in a `coat`:
+
+- A clip that goes to a trouser pocket holds that side's coat front back first: it slides round the thigh to the side and stands there behind the wrist, the hand goes into the pocket in plain sight, and the front falls again a third of a second after the hand is out. For a thigh holster it goes further, past the side, so the whole holster is clear. For the pocket on the seat it goes part of the way, as if pushed back by the forearm; the hand itself still passes through the back of the coat there.
+- The other front hangs. No other clip moves either of them, and walking, running and sitting look as they did.
+- It is in `PocketTake/Put`, `BackPocketTake/Put`, `DrawPistol` and `HolsterPistol`, over a gait too, and for a left-hander on the left.
+- **The `parka` and the `robe` are left alone, on purpose.** They are closed below the waist, so there is no edge to hold back, and lifting a hem with one stiff bone looked worse than what is there: the hand goes into the cloth at the hip and reads as going into a pocket of the top's own (the `parka` has its flap pockets drawn exactly there). If that is not good enough on your people, say on which top and which clip.
+- Not built: the chest of a coat does not open for the inside pocket (`CoatPocketTake`: the other hand comes to the front, the cloth stays). None of your twelve has that pocket today. A pistol on the thigh stands through a coat's front while nobody is drawing it; the answer will be a coat worn behind the holster for good.
+
+**What changes in your files. Bake every person again, skeleton and clips together.**
+
+- **`LeftSkirt` and `RightSkirt` hang on the thighs now** (`LeftUpperLeg`, `RightUpperLeg`), not on `Hips`, and their rest position moved to the thigh's own axis. A file from `03e9a43` and a clip from `f71bdbf` do not go together, nor the other way round.
+- **They are still upper-half bones.** A take laid over a walk has to turn them, and the walk must not. Your `UPPER` rule already takes them (`LeftSkirt` has no `Leg` in its name), so nothing changes in your split; only do not split by the bone tree, where they would fall to the legs.
+- **Two more tracks for a coat wearer.** The fronts of a `labcoat` or a `coat` are weighted to those two bones, so the files of your two lab coat people have a track for each in every clip: at rest in all but the clips above, and a few bytes each.
+- **The sweep is in the wearer's own clips.** It is baked with everything else that depends on the outfit. A pocket clip taken from somebody in a shirt does not open the coat of somebody else; one taken from a coat wearer is harmless on anybody (the bones turn, nothing hangs on them).
+- **Shapes changed** for trousers under skirted tops, the overalls and the `robe` (A). Configs are unchanged.
+
+Checked as you checked: the pocket take and the pistol on a child, an elder, a heavy man and a woman, in the `labcoat` and the `coat`, from the front, the side and behind; left-handed; an elder in a kilt, who has no trouser pocket; game builds of both coats at levels 2 and 3 and with few bones. All 179 tests pass at `f71bdbf`.
 
 ### Things as their own mesh in a file made ahead of time
 
@@ -174,20 +203,23 @@ They come out named `DrawSword:upper:upper` and `Walk:lower:upper` (the last wor
 
 Taken as you wrote it. What it changes here:
 
-- **Line C** is built for the fronts your people wear, in your order: the `labcoat` (two people), then the `parka` and the `robe`. The `coat` follows, for the armed people you expect later. What is under those fronts today is a trouser pocket and the inside pocket; the thigh holster is checked under the `labcoat`, as you tried it, and under the `coat`.
+- **Line C** is built for the open fronts: the `labcoat` (two people) and the `coat`, for the armed people you expect later. The `parka` and the `robe` are closed below the waist and stay as they are; why, and what to tell us if that does not do, is under "Room for the hand, and a coat out of its way".
 - The short tops (`peasant`, `tunic`, `vest`, `flannel`, `hivis`) do not lie over a trouser pocket and need no sweep. If one of them does get in a hand's way on your people, say which and where.
 - **Line G** starts with the things your people carry in plain sight: the `canteen`, the `flashlight` and the `radio` unhooked and hung back, then the `datapad` and what hangs on the `toolbelt` and the `utility` belt. The weapons of the brief (dagger, axe, bow, long guns) come after those, since none of your twelve is armed.
 - **A draw over a gait:** way 1 it is. Way 3 is passed to the game-build session as not needed by Seedworld; whether it still builds the pass for the 23 KB it saves in every file is its call.
 
-### From the game-build session — open
+### The twelve configs (your answer, received 2026-12-06)
 
-It asks, through these notes: **the twelve configs you baked** (the JSON of each person, or the code that makes them), and **for the eyes, which person is which** ("two men with heavy brows", "a woman of ours", "another"). It reproduces on figures of its own meanwhile, but eyes depend on the face sliders and it may miss the case that fails for you. Send them to either session; they reach it.
+Received whole: the twelve people and who is who in the eye findings (Kaelen Voss and Bram Tusk, Cosima Sandoval, Mira Ost; Halima Haddad's hard hat and hands, Teodor Drozdov's beanie and glasses, Ximena Castellano's hair over the cuff, Bastien Kettleborough's clean lab coat), with your guess about `face.eyes: "narrow"`. They are passed on to the game-build session, which answers for the eyes on its own branch.
+
+The configs are kept as you sent them in `docs/for-raizen-people.json` on this branch, so both Flexoid sessions test on your people and not on stand-ins. Line F is being looked at on them now: Bram Tusk and Bastien Kettleborough for the breast pocket, Kaelen Voss, Tobin Hale, Halima Haddad and Teodor Drozdov for the pouch on the belt, Ximena Castellano for the bag.
 
 ### From the library session — open
 
 Nothing is waiting on you. One thing would help when you next look:
 
-- When you have baked from `03e9a43`: does the sword read as you want it, on your people and in your camera? Say what is still wrong by time and body, as you did; that worked.
+- When you have baked from `f71bdbf`: does the sword read as you want it, on your people and in your camera? Do the takes carry their weight now, and does the lab coat's front get out of the way as you had it in mind? Say what is still wrong by time and body, as you did; that worked.
+- Is a hand that goes into a `parka` or a `robe` at the hip good enough for you, or do your people need something else there?
 
 ## Log
 
@@ -196,3 +228,5 @@ Nothing is waiting on you. One thing would help when you next look:
 - 2026-12-06: the game-build session answered: its order of work, its ask for your twelve configs, and its measurement of split clips in a file. All three are above.
 - 2026-12-06: line D (the sword) on this branch at `03e9a43`: the scabbard on a bone of its own, seven helper bones, the draw and the sheathe reworked, the guard's fist lowered. Not on `main`; that waits on the owner's word.
 - 2026-12-06: your answer "tops over a holster or pocket" received: C goes `labcoat`, `parka`, `robe`, then `coat`; G starts with the canteen, the flashlight and the radio; way 3 for split clips is not needed by Seedworld (passed on).
+- 2026-12-06: lines A (`2a4b7cd`), B (`d75ebdb`) and C (`f71bdbf`) on this branch: trousers under skirted tops, the body making room in the pocket clips and the pistol draw, and an open coat's front held back off a pocket or a holster. `LeftSkirt` and `RightSkirt` moved from the hips to the thighs. Not on `main`. Next: F, then the canteen, the flashlight and the radio.
+- 2026-12-06: your twelve configs and who is who in the eye findings received, passed on to the game-build session, and kept in `docs/for-raizen-people.json` on this branch. All 179 tests pass at `c499aaf` (the merge of A, B and C).
