@@ -715,9 +715,9 @@ scene.add(person.object);                                   // every level plays
 | Level | For | Triangles | Texture | Bones | Differs from the full build in |
 |---|---|---|---|---|---|
 | 0 | close-ups, portraits, a character screen | no budget: 44,000–80,000 | 2048 px, and two of 256 px | 63 | 0.00% of the picture (0.05%) |
-| 1, the default | the distance a game shows people at | 8,000 | 1024 px | 63 | 0.9% (2.8%) |
-| 2 | further off, small screens | 5,000 | 512 px | 45 | 1.8% (4.6%) |
-| 3 | a crowd | 2,500 | 256 px | 45 | 4.4% (10.0%) |
+| 1, the default | the distance a game shows people at | 8,000 | 1024 px | 63 | 0.9% (2.7%) |
+| 2 | further off, small screens | 5,000 | 512 px | 45 | 1.7% (4.7%) |
+| 3 | a crowd | 2,500 | 256 px | 45 | 4.3% (10.0%) |
 
 The last column is how the levels are graded: by what is lost, not by a count. Every preset is drawn from three sides as the full build and as the game build, ink lines on, the figure about 500 px tall, and the pixels whose colour is off by more than a quarter of its range are counted: the median of the 177 views, the worst of them in brackets. Levels 2 and 3 are judged closer up here than they are meant to be seen.
 
@@ -748,21 +748,21 @@ Level 0 against the full build at its default detail, files without clips:
 
 | | full: meshes | triangles | .glb | level 0: meshes | triangles | .glb | quantized |
 |---|---|---|---|---|---|---|---|
-| Astronaut | 42 | 57,672 | 3,908 KB | 2 | 48,954 | 2,467 KB | 2,201 KB |
-| Salvager | 54 | 82,478 | 5,248 KB | 2 | 70,078 | 3,657 KB | 3,271 KB |
-| Farmhand | 40 | 99,074 | 6,276 KB | 1 | 79,475 | 4,513 KB | 4,083 KB |
-| Woodsman | 48 | 86,914 | 5,692 KB | 1 | 57,880 | 3,536 KB | 3,221 KB |
+| Astronaut | 42 | 57,672 | 3,929 KB | 2 | 48,954 | 2,470 KB | 2,205 KB |
+| Salvager | 54 | 82,478 | 5,276 KB | 2 | 70,078 | 3,661 KB | 3,275 KB |
+| Farmhand | 40 | 99,064 | 6,299 KB | 1 | 79,465 | 4,518 KB | 4,088 KB |
+| Woodsman | 48 | 86,914 | 5,716 KB | 1 | 57,880 | 3,539 KB | 3,224 KB |
 
 Level 1 against the full build at detail 0.6:
 
 | | full: meshes | triangles | .glb | level 1: meshes | triangles | .glb | quantized |
 |---|---|---|---|---|---|---|---|
-| Astronaut | 42 | 32,705 | 2,938 KB | 2 | 7,994 | 556 KB | 497 KB |
-| Salvager | 54 | 55,886 | 4,224 KB | 2 | 8,000 | 611 KB | 548 KB |
-| Farmhand | 40 | 54,096 | 4,588 KB | 1 | 7,993 | 614 KB | 553 KB |
-| Woodsman | 48 | 46,392 | 4,161 KB | 1 | 7,995 | 546 KB | 493 KB |
+| Astronaut | 42 | 32,705 | 2,959 KB | 2 | 7,990 | 555 KB | 497 KB |
+| Salvager | 54 | 55,886 | 4,252 KB | 2 | 7,975 | 609 KB | 547 KB |
+| Farmhand | 40 | 54,086 | 4,610 KB | 1 | 7,996 | 615 KB | 554 KB |
+| Woodsman | 48 | 46,392 | 4,185 KB | 1 | 7,995 | 542 KB | 490 KB |
 
-Quantized, the same four are 283–349 KB at level 2 and 146–198 KB at level 3. (The Salvager is the one of the four with a bust: the cloth over it is kept as fine at low detail as at full, or one layer shows through the next, so her full build loses less to a lower `detail` than the others.) Twenty clips add about 0.8 MB to a file (0.5 MB with `bones: 'few'`), unless they are shared (below). `npx tsx scripts/dev/game-report.ts --lod 0` prints these tables for any presets and level.
+Quantized, the same four are 278–345 KB at level 2 and 157–207 KB at level 3. (The Salvager is the one of the four with a bust: the cloth over it is kept as fine at low detail as at full, or one layer shows through the next, so her full build loses less to a lower `detail` than the others.) Twenty clips add about 0.8 MB to a file (0.5 MB with `bones: 'few'`), unless they are shared (below). `npx tsx scripts/dev/game-report.ts --lod 0` prints these tables for any presets and level.
 
 What levels 1 to 3 give up: drawn lines and anything finer than their triangles; metal's shine, a lamp's glow and the face's normal map; and at low budgets the holes of torn cloth can close and a contact shadow becomes a flat tone. What level 0 costs: as many triangles as a full build nearly, and a 2048 px texture for each character (22 MB on a graphics card with its mipmaps, uncompressed).
 
