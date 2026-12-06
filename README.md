@@ -280,7 +280,7 @@ A pocket is a carry point too: a place with nothing of its own in it, for a smal
 | `breastL` `breastR` (`…BreastCarry`) | `Chest` | a breast pocket, for the hand across from it | tops `shirt` `suit` `labcoat` `scrubs` on the left; `flannel` `flightsuit` `coverall` on both sides |
 | `insideL` `insideR` (`…InsideCarry`) | `Chest` | the pocket inside the front of a coat, for the hand across from it | tops `jacket` `coat` `suit` |
 | `pouchL` `pouchR` (`…PouchCarry`) | `Hips` | a pouch on the belt, gone into from above | belts `utility` `toolbelt` (both), `wrap` (right); hip `pouches` (right), `fannypack` (left) |
-| `sideL` (`LeftSideCarry`) | `Hips` | a bag at the hip | back `messenger` |
+| `sideL` (`LeftSideCarry`) | `Hips` | the open pocket on the front end of a bag at the hip | back `messenger` |
 | `packL` `packR` (`…PackCarry`) | `Chest` | the side pocket of a pack on the back | back `backpack` |
 
 Seven pairs of clips go into them, each for a way the arm has to go. The body makes room first: the weight goes onto the other foot and the knees give a little, the eyes find the place before the hand is half way there, the trunk bows and leans for a place low at the hip, and the arm that has nothing to do swings against the turn of the trunk; the feet stay where they are.
@@ -292,7 +292,7 @@ Seven pairs of clips go into them, each for a way the arm has to go. The body ma
 | `BreastPocketTake` `BreastPocketPut` | `breastL` | up across the chest, the hand over the pocket palm down and its fingers hooked in; the thing comes up and forward |
 | `CoatPocketTake` `CoatPocketPut` | `insideL` | flat under the coat front, the other hand at its edge |
 | `PouchTake` `PouchPut` | `pouchR` | the hand over a small pouch on the front of the belt, its fingers hooked in; down into one at the side of the hip, or one big enough to take it |
-| `BagTake` `BagPut` | `sideR` | the elbow back, the hand over the corner of the bag nearest the front and its fingers in under the flap, the trunk leaning away |
+| `BagTake` `BagPut` | `sideR` | the elbow back, the hand over the open pocket on the bag's front end and its fingers hooked in, the trunk leaning away and the head turned down to it |
 | `PackTake` `PackPut` | `packR` | the elbow out and up, the hand back past the ribs to the pack's side |
 
 ```ts
@@ -308,7 +308,7 @@ Each take starts standing easy and ends in the first frame of `HoldItem`; each p
 
 **Which hand.** A pocket is gone into with the hand that can reach it. That is the character's own hand wherever the outfit has the place on that side: a left-hander takes from `pocketL` with the left. Where it has it on the other side only, the clip is played the other way round by itself: the `messenger` hangs at the left hip, so `BagTake` uses the left hand whoever wears it, and a left-hander takes from a shirt's breast pocket with the right. `f.getClip(name).userData.carry` says which hand and which place (`{ hand: 'L', point: 'sideL', holds: 'item', given: true }`), and `mirrored` that the clip is the other way round. Parts with pockets alone stay as they are on a left-hander; `{ id: 'shirt', mirror: true }` wears one the other way round. What comes next goes with the hand that has the thing: with a thing in one hand only, `f.play` gives `HoldItem`, `Phone`, `Give`, `Throw` and every put to that hand (a put only where the outfit has its place on that side), so what the left hand took from the bag is held in the left and goes into the left trouser pocket. `{ mirror }` says it outright.
 
-What is not there: flaps and lapels do not move, and the far hand does not hold a bag open (the hand at a coat's edge is the one exception); a long coat or a shirt worn out hangs over a trouser pocket and the hand goes through it; thigh pockets, the hand pockets of a jacket, the `duffel` and the pouches of a chest rig are not places; and nothing passes a thing from one hand to the other.
+What is not there: flaps and lapels do not move (the bag's flap stays shut, which is why the hand goes to the pocket on its end), and the far hand does not hold a bag open (the hand at a coat's edge is the one exception); a long coat or a shirt worn out hangs over a trouser pocket and the hand goes through it; thigh pockets, the hand pockets of a jacket, the `duffel` and the pouches of a chest rig are not places; and nothing passes a thing from one hand to the other.
 
 In an exported file the carry points are nodes under their bones, named as in the tables, with what `f.carry` says in their extras; a thing that is out as an object is a node of its own under its carry point (in a game build's file with one mesh under it, `thing_sword`, on the figure's material). A game that plays the file needs no Flexoid object for any of it:
 
