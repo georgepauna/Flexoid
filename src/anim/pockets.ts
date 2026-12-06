@@ -1,10 +1,10 @@
 import { lerp, smoothstep, TAU } from '../core/math';
 import { CarryId, ITEM } from '../carry';
 import type { Hand } from '../hold';
-import { curve, Pose, rx, ry, rz, ypr } from './pose';
+import { ArmPose, curve, Pose, rx, ry, rz, ypr } from './pose';
 import { ClipDef, ClipMark, MarkKind } from './gait';
-import { away, mixPose } from './handle';
-import { pulse, stand, V3 } from './story';
+import { away, heldAside, mixPose } from './handle';
+import { mixArm, pulse, REST, stand, V3, weigh } from './story';
 
 /**
  * A hand into a pocket, a pouch or a bag, and out with what was in it; and the same back. The place is a carry
@@ -37,13 +37,24 @@ interface Stash {
   /** The trunk helps while the hand is in: the chest turned (degrees, + to the character's left) and bowed, the hips turned, the shoulder rolled forward and lifted. */
   turn?: number;
   bow?: number;
+  /** And bent sideways (degrees): to the side of the hand, to let the shoulder down to a place low at the hip, or with a minus away from it, to give the elbow its room over one at the waist. */
+  lean?: number;
   hips?: number;
   shoulder?: number;
   shrug?: number;
+  /**
+   * The body makes room for the hand before it gets there: the weight goes onto the foot of the other side (`weigh`;
+   * 1 is all of it) and comes back past the middle as the thing comes out, and the knees give by `dip` leg lengths
+   * while the hand is in.
+   */
+  weight?: number;
+  dip?: number;
   /** The eyes go to it: pitch and yaw of the head. */
   look?: [number, number];
   /** The other hand holds what the thing is in, the flap of a bag or the edge of a coat: where, in the place's own axes. */
   steady?: V3;
+  /** Where it holds nothing, the other arm swings against the turn of the trunk: its pose at the full lean. */
+  other?: ArmPose;
 }
 
 /** `x` is seconds into the take; `care` 0..1 is how much the eyes help. */
@@ -52,6 +63,8 @@ function stash(o: Stash): (p: Pose, x: number, care: number) => void {
   const O = H === 'L' ? 'R' : 'L';
   const s = H === 'L' ? -1 : 1;
   const go = curve([[0, 0], [o.at * 0.3, 0.1], [o.at * 0.85, 0.95], [o.at, 1]]);
+  // the weight is over before the hand is there, and swings back a little past the middle before it settles
+  const sway = curve([[0, 0], [o.at * 0.8, 1], [o.has + 0.04, 1], [o.out + 0.22, -0.2], [o.held, 0]]);
   return (p, x, care) => {
     stand(p);
     const to = mixPose(p, heldItem, smoothstep(o.out - 0.12, o.held, x));
@@ -63,12 +76,18 @@ function stash(o: Stash): (p: Pose, x: number, care: number) => void {
     const lean = pulse(x, 0, o.at * 0.8, o.out - 0.12, o.out + 0.3);
     const twist = ((o.turn ?? 0) - (o.hips ?? 0)) * 0.5 * lean;
     p.q.Hips.premultiply(ry((o.hips ?? 0) * lean));
-    p.q.Spine.premultiply(ry(twist)).multiply(rx((o.bow ?? 0) * 0.5 * lean));
-    p.q.Chest.premultiply(ry(twist)).multiply(rx((o.bow ?? 0) * 0.5 * lean));
+    const bend = rx((o.bow ?? 0) * 0.5 * lean).multiply(rz(s * (o.lean ?? 0) * 0.5 * lean));
+    p.q.Spine.premultiply(ry(twist)).multiply(bend);
+    p.q.Chest.premultiply(ry(twist)).multiply(bend);
     p.q[H === 'L' ? 'LeftShoulder' : 'RightShoulder'].premultiply(ry(s * (o.shoulder ?? 0) * lean)).multiply(rz(-s * (o.shrug ?? 0) * lean));
+    p.aside = heldAside(x, o.at * 0.15, o.at * 0.8, o.out - 0.02);
+    weigh(p, s * (o.weight ?? 0) * sway(x));
+    p.hipsOffset.y -= (o.dip ?? 0) * lean;
+    // the arm with nothing to do goes a little after the trunk, and is the last thing to come to rest
+    if (o.other && !o.steady) p.arm(O, mixArm(REST, o.other, pulse(x, 0.06, o.at, o.out - 0.04, o.out + 0.42)));
     if (o.look) {
-      // the eyes find the mouth and leave it once the hand has the thing; putting away, they stay until it is in
-      const see = pulse(x, 0, o.at * 0.7, lerp(o.has - 0.1, o.has, care), lerp(o.out, o.out + 0.15, care)) * lerp(0.6, 1, care);
+      // the eyes are on the mouth before the hand is half way there, and leave it once the hand has the thing; putting away, they stay until it is in
+      const see = pulse(x, 0, o.at * 0.5, lerp(o.has - 0.1, o.has, care), lerp(o.out, o.out + 0.15, care)) * lerp(0.6, 1, care);
       p.q.Neck.multiply(ypr(o.look[0] * 0.4 * see, o.look[1] * 0.4 * see, 0));
       p.q.Head.multiply(ypr(o.look[0] * 0.6 * see, o.look[1] * 0.6 * see, 0));
     }
@@ -76,10 +95,11 @@ function stash(o: Stash): (p: Pose, x: number, care: number) => void {
     p.over[H] = [];
     if (o.via) p.reachOver(H, { at: o.via.at, space: 'body', elbow: o.via.elbow, hand: 0, mix: smoothstep(o.out + (o.via.span?.[0] ?? -0.08), o.out + (o.via.span?.[1] ?? 0.2), x) });
     if (ready) p.reachOver(H, { ...ready, hand: 0, mix: settle });
-    // flat to go in, closed on the thing from then on
+    // flat to go in, or hooked where the hand lies over the mouth (`Pose.hook`), and closed on the thing from then on
     const flat = pulse(x, 0.04, o.at * 0.7, o.has - 0.1, o.has);
     const grab = smoothstep(o.has - 0.08, o.has + 0.02, x);
     p.fingers(H, lerp(lerp(0.45, 0.1, flat), to.curl[H], grab), null, lerp(lerp(0.4, 0.15, flat), to.thumb[H] ?? ITEM_CURL, grab));
+    p.hook[H] = flat * (1 - grab);
     if (o.steady) {
       const there = pulse(x, 0.02, o.at * 0.9, o.out - 0.1, o.out + 0.25);
       p.reach(O, { at: o.steady, space: 'carry', hand: 0, mix: there });
@@ -100,10 +120,14 @@ const front = stash({
   ...FRONT,
   elbow: [1, 0, -0.35],
   turn: -6,
-  bow: 5,
+  bow: 8,
+  lean: 5,
   shoulder: 10,
   shrug: 8,
-  look: [22, -20],
+  weight: 0.7,
+  dip: 0.006,
+  look: [34, -24],
+  other: { raise: -66, swing: 6, elbow: 36, twist: -8 },
 });
 
 // behind the hip: the elbow goes back and out, the chest turns a little to let the hand round
@@ -117,19 +141,24 @@ const seat = stash({
   bow: -3,
   shoulder: -14,
   shrug: 6,
+  weight: 0.9,
+  dip: 0.004,
   look: [14, -34],
+  other: { raise: -65, swing: 14, elbow: 46, twist: -4 },
 });
 
-// across the chest: the elbow lifts to bring the fingers down into it
+// across the chest: the elbow stays low, the hand turns palm down over the mouth and its fingers hook in
 const breast = stash({
   hand: 'R',
   ...BREAST,
-  elbow: [0.7, -0.5, 0.6],
+  elbow: [0.8, -1, 0.3],
   turn: 5,
   bow: 3,
   shoulder: 12,
-  shrug: 6,
-  look: [34, 12],
+  shrug: 2,
+  weight: 0.25,
+  look: [38, 16],
+  other: { raise: -64, swing: -12, elbow: 38, twist: -8 },
 });
 
 // flat under the coat front, the other hand holding its edge away
@@ -139,6 +168,7 @@ const coat = stash({
   elbow: [1, -0.1, 0.2],
   turn: 4,
   shoulder: 14,
+  weight: 0.3,
   look: [30, 10],
   steady: [-0.07, 0.05, -0.12],
 });
@@ -148,22 +178,31 @@ const pouch = stash({
   ...FRONT,
   elbow: [1, 0, -0.4],
   turn: -5,
-  bow: 4,
+  bow: 8,
+  lean: 3,
   shoulder: 8,
   shrug: 8,
-  look: [26, -26],
+  weight: 0.5,
+  dip: 0.006,
+  look: [36, -28],
+  other: { raise: -66, swing: 4, elbow: 34, twist: -8 },
 });
 
-// a bag hangs at the hip, its mouth at the waist: the hand comes down into it from above, the elbow up behind
+// a bag hangs at the hip, its mouth at the waist: the elbow goes back and out to bring the hand over it, and the trunk leans away to give the arm its room
 const bag = stash({
   hand: 'R',
   ...SEAT,
-  elbow: [0.9, 0.2, -1],
+  elbow: [0.8, -0.5, -0.6],
   turn: -14,
   hips: 4,
-  shoulder: -12,
-  shrug: 10,
-  look: [18, -42],
+  bow: 3,
+  lean: -7,
+  shoulder: -10,
+  shrug: 12,
+  weight: 0.8,
+  dip: 0.004,
+  look: [46, -56],
+  other: { raise: -64, swing: 12, elbow: 44, twist: -4 },
 });
 
 // the side pocket of a pack: the elbow out and up, the hand back past the ribs
@@ -175,7 +214,9 @@ const pack = stash({
   turn: -10,
   shoulder: -16,
   shrug: 12,
+  weight: 0.6,
   look: [6, -38],
+  other: { raise: -64, swing: 16, elbow: 50, twist: -4 },
 });
 
 type Times = { at: number; has: number; out: number; held: number };
@@ -238,6 +279,6 @@ export const POCKETS: Record<string, ClipDef> = {
   ...pair('BreastPocket', 'breast pocket', ['Take from breast pocket', 'Put in breast pocket'], 'breastL', breast, BREAST, [0.6, 1], [1.45, 1.7]),
   ...pair('CoatPocket', 'pocket inside the coat', ['Take from inside coat', 'Put inside coat'], 'insideL', coat, COAT, [0.5, 1], [1.6, 1.9]),
   ...pair('Pouch', 'belt pouch', ['Take from belt pouch', 'Put in belt pouch'], 'pouchR', pouch, FRONT, [0.6, 1], [1.6, 1.8]),
-  ...pair('Bag', 'bag at the side', ['Take from bag', 'Put in bag'], 'sideR', bag, SEAT, [0.4, 0.7], [1.75, 1.95]),
+  ...pair('Bag', 'bag at the side', ['Take from bag', 'Put in bag'], 'sideR', bag, SEAT, [0.7, 1], [1.75, 1.95]),
   ...pair('Pack', 'side pocket of the pack', ['Take from pack pocket', 'Put in pack pocket'], 'packR', pack, PACK, [0.1, 0.3], [1.85, 2.05]),
 };

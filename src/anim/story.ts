@@ -1,5 +1,5 @@
 import { clamp, lerp, smoothstep, TAU } from '../core/math';
-import { ArmPose, curve, GripAim, Pose } from './pose';
+import { ArmPose, curve, GripAim, Pose, rz } from './pose';
 import { ClipDef, stride } from './gait';
 
 /**
@@ -51,6 +51,20 @@ export function stand(p: Pose): void {
   p.fingers('both', 0.45);
   p.foot('L', { x: 0.06, z: 0.02, yaw: 18 });
   p.foot('R', { x: -0.06, z: -0.02, yaw: 14 });
+}
+
+/**
+ * The weight over one foot, added to what the pose has: `k` + is onto the left foot, − onto the right, and 1 an easy
+ * stand with all of it there. The hips go across and a little down, the pelvis drops on the side that is let go, and
+ * the spine curves back over it: the shoulders tip the other way and the head stays upright.
+ */
+export function weigh(p: Pose, k: number): void {
+  p.hipsOffset.x += 0.05 * k;
+  p.hipsOffset.y -= 0.008 * Math.abs(k);
+  p.q.Hips.premultiply(rz(5 * k));
+  p.q.Spine.multiply(rz(-3.5 * k));
+  p.q.Chest.multiply(rz(-3.5 * k));
+  p.q.Neck.multiply(rz(2 * k));
 }
 
 export const STORY: Record<string, ClipDef> = {
@@ -882,10 +896,10 @@ export const STORY: Record<string, ClipDef> = {
   },
 };
 
-/** Where the fists sit in the guard, from the chest joint, world axes. */
+/** Where the fists sit in the guard, from the chest joint, world axes. The rear one before the breastbone, well under the chin: a hilt in it is then clear of the face of someone who stoops. */
 export const GUARD_L: V3 = [0.1, 0.11, 0.38];
-export const GUARD_R: V3 = [0.06, 0.1, 0.2];
-const GUARD_BLADE: V3 = [-0.35, 0.75, 0.55];
+export const GUARD_R: V3 = [0.12, -0.02, 0.26];
+const GUARD_BLADE: V3 = [-0.55, 0.72, 0.42];
 
 /** The guard as it is stood in, and as a draw ends: a blade in the rear fist is carried up and forward, clear of the face. The blows from the guard are bare-handed. */
 export function guardArmed(p: Pose, b = 0, bounce = 0): void {
@@ -893,7 +907,7 @@ export function guardArmed(p: Pose, b = 0, bounce = 0): void {
   p.grip('R', { up: GUARD_BLADE });
 }
 
-/** Fighting stance: side-on, lead foot and fist forward, rear fist at the chin, light on the feet. */
+/** Fighting stance: side-on, lead foot and fist forward, rear fist under the chin, light on the feet. */
 export function guard(p: Pose, b: number, bounce: number): void {
   p.hips(0, -0.1 - 0.02 * bounce, 0, 6, -28, 0);
   p.spine(10, -10, 0);

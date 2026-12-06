@@ -13,7 +13,7 @@ import { beltPouch, BREAST_POCKET, BREAST_POCKETS, breastPocket, FRONT_POCKETS, 
 import { ITEM } from '../carry';
 import { baldric, onTorso, Pt, ribbon, slung, smooth, torsoSkin } from './back';
 import * as B from './boots';
-import { holster, pistol } from './things';
+import { holster, mouth as pouchMouth, pistol, pocket } from './things';
 import * as H from './hats';
 import * as G from './glasses';
 import * as GL from './gloves';
@@ -581,7 +581,7 @@ registerPart({
   slot: 'top',
   keeps: BREAST_POCKET,
   label: 'Lab coat',
-  tags: ['outer', 'open', 'skirted', 'sleeved', 'thicksleeves'],
+  tags: ['outer', 'open', 'skirted', 'swept', 'sleeved', 'thicksleeves'],
   channels: {
     main: { label: 'Coat', color: '#eceee9' },
     trim: { label: 'Collar, belt & pockets', color: '#dfe2dc' },
@@ -599,7 +599,7 @@ registerPart({
     const waistY = t.sOf(t.m('waist', -0.02));
     openFront(c, { hem: t.m('waist', -0.03), gap, offset: O, sleeveTo: c.t.armL.m('wrist', -0.012), sleeveOffset: O - 0.004, collar: 0.04, rows: 18, shirtFront: gap + 0.5, cuffChannel: 'main' });
     // straight tails to the knee
-    const tails = { top: waistY, hem: c.d.hipY - c.d.legU + 0.01, offset: O, flare: 0.2, theta: open, pleats: 4, pleatDepth: 0.008, cols: 36, stiff: 0.05, clear: 0.046, blend: [0.07, -0.03] as [number, number], seat: 0.09 };
+    const tails = { top: waistY, hem: c.d.hipY - c.d.legU + 0.01, offset: O, flare: 0.2, theta: open, pleats: 4, pleatDepth: 0.008, cols: 36, stiff: 0.05, clear: 0.046, blend: [0.07, -0.03] as [number, number], seat: 0.09, sweep: 1 };
     skirt(c, 'main', tails);
     skirtLines(c, 'ink', tails, [BACK], [0.34, 0.98], 0.006);
     skirtLines(c, 'ink', tails, [BACK - 0.7, BACK + 0.7], [0.08, 0.7]);
@@ -905,38 +905,47 @@ registerPart({
     const d = c.d;
     const leg = c.t.legL;
     const L = leg.length;
-    // over whatever top is worn, but inside a long coat
-    const inside = c.has('top', 'skirted') || c.has('top', 'armor');
+    // Over whatever top is worn, but under plate, and under a top with a skirt: there the denim lies on the body, and of
+    // the bib only what an open front shows is made. On the top's own layer its seat came through a coat's tails, and
+    // the bib stood on a tunic without its straps.
+    const under = c.has('top', 'skirted');
+    const open = under && c.has('top', 'open');
+    const bib = !under || open;
+    const inside = under || c.has('top', 'armor');
     const base = !c.worn.top ? LAYER.bottom + 0.002 : inside ? LAYER.top + 0.0015 : topLayer(c) + 0.0025;
     const ease = topEase(c);
     const hips = t.m('hips');
-    const W: Fit = (th, tt) => lerp(LAYER.bottom + 0.002, base + ease(th, tt), smoothstep(hips * 0.6, hips * 1.02, tt));
-    const wOff: Off = (_k, th, tt) => W(th, tt);
-    const waist = t.m('belt', 0.06);
-    const bibTop = t.m('chest', 0.035);
-    const backTop = t.m('chest', 0.0);
     const dist = (th: number, a: number) => {
       let x = Math.abs(th - a) % TAU;
       if (x > Math.PI) x = TAU - x;
       return x;
     };
+    const shown = (th: number) => (!under ? 1 : open ? 1 - smoothstep(0.9, 1.3, dist(th, FRONT)) : 0);
+    const W: Fit = (th, tt) => lerp(LAYER.bottom + 0.002, base + ease(th, tt), shown(th) * smoothstep(hips * 0.6, hips * 1.02, tt));
+    const wOff: Off = (_k, th, tt) => W(th, tt);
+    const waist = t.m('belt', 0.06);
+    const bibTop = t.m('chest', 0.035);
+    const backTop = t.m('chest', 0.0);
     const bibW = 0.5;
-    const line: Line = (th) => waist + (bibTop - waist) * (1 - smoothstep(bibW, bibW + 0.2, dist(th, FRONT))) + (backTop - waist) * (1 - smoothstep(0.12, 0.8, dist(th, BACK)));
+    const line: Line = (th) => waist + (bib ? (bibTop - waist) * (1 - smoothstep(bibW, bibW + 0.2, dist(th, FRONT))) : 0) + (under ? 0 : (backTop - waist) * (1 - smoothstep(0.12, 0.8, dist(th, BACK))));
     c.loft('main', 'torso', { from: 0, to: line, offset: wOff, lipEnd: 0.005, rows: 56, cols: 64 });
     // doubled seams: round the waist, along the top of the bib
     const st: Fit = (th, tt) => W(th, tt) + 0.0006;
     for (const y of [waist - 0.012 / TL, waist - 0.03 / TL]) rings(c, 'stitch', 'torso', [y], st, 0.0013);
-    strokes(c, 'stitch', 'torso', st, [[bibTop - 0.014 / TL, bibTop - 0.014 / TL, FRONT - bibW + 0.03, FRONT + bibW - 0.03]], { taper: false, width: 0.0013, n: 10 });
-    for (const s of [1, -1]) strokes(c, 'stitch', 'torso', st, [[waist, bibTop - 0.014 / TL, FRONT + s * (bibW + 0.13), FRONT + s * (bibW - 0.03)]], { taper: false, width: 0.0013, n: 10 });
+    if (bib) {
+      strokes(c, 'stitch', 'torso', st, [[bibTop - 0.014 / TL, bibTop - 0.014 / TL, FRONT - bibW + 0.03, FRONT + bibW - 0.03]], { taper: false, width: 0.0013, n: 10 });
+      for (const s of [1, -1]) strokes(c, 'stitch', 'torso', st, [[waist, bibTop - 0.014 / TL, FRONT + s * (bibW + 0.13), FRONT + s * (bibW - 0.03)]], { taper: false, width: 0.0013, n: 10 });
+    }
     tailoring(c, 'main', waist, wOff, { ink: 'ink' });
-    // the bib pocket, split for a pencil
-    const p0 = t.m('chest', -0.095);
-    const p1 = t.m('chest', -0.012);
-    patch(c, 'pocket', 'torso', p0, p1, FRONT - 0.3, FRONT + 0.3, wOff, 0.0034, 5);
-    strokes(c, 'stitch', 'torso', (th, tt) => W(th, tt) + 0.0036, [[p0 + 0.01 / TL, p1 - 0.008 / TL, FRONT + 0.14, FRONT + 0.14], [p1 - 0.012 / TL, p1 - 0.012 / TL, FRONT - 0.26, FRONT + 0.26]], { taper: false, width: 0.0012 });
+    if (bib) {
+      // the bib pocket, split for a pencil
+      const p0 = t.m('chest', -0.095);
+      const p1 = t.m('chest', -0.012);
+      patch(c, 'pocket', 'torso', p0, p1, FRONT - 0.3, FRONT + 0.3, wOff, 0.0034, 5);
+      strokes(c, 'stitch', 'torso', (th, tt) => W(th, tt) + 0.0036, [[p0 + 0.01 / TL, p1 - 0.008 / TL, FRONT + 0.14, FRONT + 0.14], [p1 - 0.012 / TL, p1 - 0.012 / TL, FRONT - 0.26, FRONT + 0.26]], { taper: false, width: 0.0012 });
+    }
     // buttons at the side openings
-    for (const s of [0, Math.PI]) rivets(c, 'metal', 'torso', waist - 0.02 / TL, [s], W(s, waist) + 0.0008, 0.0062);
-    for (const s of [0, Math.PI]) rivets(c, 'metal', 'torso', waist - 0.06 / TL, [s], W(s, waist) + 0.0008, 0.0062);
+    if (!under) for (const y of [0.02, 0.06]) for (const s of [0, Math.PI]) rivets(c, 'metal', 'torso', waist - y / TL, [s], W(s, waist) + 0.0008, 0.0062);
     // straps: from the point of the back, over the shoulders, to a buckle on each corner of the bib
     const sY = d.shoulderY;
     const gap = !c.worn.top ? LAYER.under + 0.0055 : inside ? LAYER.under + 0.004 : base + 0.0025;
@@ -946,7 +955,7 @@ registerPart({
     const yf = t.sOf(bibTop) - 0.012 - sY;
     const keys = [[-84, yb], [-76, lerp(yb, 0, 0.5)], [-64, -0.045], [-50, 0.004], [-24, 0.046], [22, 0.05], [52, 0.004], [61, lerp(yf, 0, 0.55)], [64, yf]];
     const path = smooth(keys, 4);
-    for (const sgn of [1, -1]) {
+    for (const sgn of bib ? [1, -1] : []) {
       const pts = path.map(([th, dy]) => onTorso(c, sgn > 0 ? th * DEG : Math.PI - th * DEG, sY + dy, gap, clear));
       const hook = pts[pts.length - 1];
       const sk = skin(hook.p).slice() as Skin;
@@ -2289,6 +2298,15 @@ const local = (a: Pt, lift = 0) => {
   const m = frame(a, Y, lift);
   return { m, P: (x: number, y: number, z: number) => new Vector3(x, y, z).applyMatrix4(m), dir: (x: number, y: number, z: number) => new Vector3(x, y, z).transformDirection(m) };
 };
+/**
+ * Which way a thing that hangs at the hip faces as a carry point has it (`z`): forward along the hip. The hand of
+ * that side then lies on its outer face with the thumb to the front, as an arm that hangs brings it, and the thing
+ * tips forward into the hand as it comes away.
+ */
+const ahead = (L: ReturnType<typeof local>): Vector3 => {
+  const x = L.dir(1, 0, 0);
+  return x.z > 0 ? x : x.negate();
+};
 
 registerPart({
   id: 'holster',
@@ -2332,6 +2350,7 @@ registerPart({
   id: 'radio',
   slot: 'hip',
   label: 'Handheld radio',
+  keeps: { hipL: 'radio' },
   channels: {
     main: { label: 'Body', color: '#2a2c30', kind: 'plastic' },
     trim: { label: 'Grille & keys', color: '#14151a', kind: 'plastic' },
@@ -2342,27 +2361,31 @@ registerPart({
   build(c) {
     const h = hipLine(c);
     const th = 322 * DEG;
-    const sk = hung(c, h.at(th).p);
-    hanger(c, 'clip', h, th, 0.022, sk);
+    // the clip stays on the belt; the radio is on the bone what hangs at this hip swings on
+    hanger(c, 'clip', h, th, 0.022, hung(c, h.at(th).p));
+    const sk = c.rigid('LeftHipGear');
     const a = h.at(th, 0.003, -0.012);
     const L = local(a);
     const D = 0.03;
-    slab(c.m('main'), { p: L.P(0, 0, D * 0.5), n: a.n }, Y, 0.054, 0.108, D * 0.58, sk, { square: 0.86, rows: 6 });
-    const face = D * 0.5 + D * 0.58 * 0.86;
-    // speaker grille, a row of keys, the lamp
-    for (const y of [0.03, 0.021, 0.012, 0.003]) box(c.m('trim'), frame({ p: L.P(0, y, face), n: a.n }, Y), [0.032, 0.0036, 0.003], sk);
-    for (const x of [-0.012, 0, 0.012]) box(c.m('trim'), frame({ p: L.P(x, -0.022, face), n: a.n }, Y), [0.008, 0.008, 0.003], sk);
-    ball(c.m('light'), xf(L.P(0.016, 0.044, face - 0.001).toArray(), [0, 0, 0], 0.0034), sk, { rows: 3, cols: 6 });
-    // push-to-talk on the side
-    box(c.m('trim'), frame({ p: L.P(-0.0265, 0.012, D * 0.5), n: a.n }, Y), [0.005, 0.03, 0.012], sk);
-    // a stubby antenna and the channel knob; a torn one has snapped off short
-    const a0 = L.P(-0.014, 0.052, D * 0.5);
-    const len = c.torn ? 0.02 : 0.082;
-    const upv = L.dir(-0.06, 1, 0.1);
-    sweep(c.m('antenna'), [a0, a0.clone().addScaledVector(upv, len * 0.5), a0.clone().addScaledVector(upv, len)], (f) => 0.0056 - 0.0018 * f, sk, { cols: 6, caps: true });
-    lathe(c.m('antenna'), [[1, 0], [1, 0.8], [0.8, 1], [0, 1]], stand(L.P(0.014, 0.052, D * 0.5), Y, [0.0075, 0.013, 0.0075]), sk, { cols: 8 });
-    // taped up where the case has split
-    if (c.ragged) slab(c.m('clip'), { p: L.P(0, -0.036, D * 0.5), n: a.n }, Y, 0.057, 0.016, D * 0.6, sk, { square: 0.88 });
+    // slid up off its clip by the hand of this side, the palm on its face
+    c.keep('hipL', { bone: 'LeftHipGear', at: L.P(0, -0.006, D * 0.5), y: L.dir(0, 1, 0), z: ahead(L), pull: [0, 0.05, 0] }, () => {
+      slab(c.m('main'), { p: L.P(0, 0, D * 0.5), n: a.n }, Y, 0.054, 0.108, D * 0.58, sk, { square: 0.86, rows: 6 });
+      const face = D * 0.5 + D * 0.58 * 0.86;
+      // speaker grille, a row of keys, the lamp
+      for (const y of [0.03, 0.021, 0.012, 0.003]) box(c.m('trim'), frame({ p: L.P(0, y, face), n: a.n }, Y), [0.032, 0.0036, 0.003], sk);
+      for (const x of [-0.012, 0, 0.012]) box(c.m('trim'), frame({ p: L.P(x, -0.022, face), n: a.n }, Y), [0.008, 0.008, 0.003], sk);
+      ball(c.m('light'), xf(L.P(0.016, 0.044, face - 0.001).toArray(), [0, 0, 0], 0.0034), sk, { rows: 3, cols: 6 });
+      // push-to-talk on the side
+      box(c.m('trim'), frame({ p: L.P(-0.0265, 0.012, D * 0.5), n: a.n }, Y), [0.005, 0.03, 0.012], sk);
+      // a stubby antenna and the channel knob; a torn one has snapped off short
+      const a0 = L.P(-0.014, 0.052, D * 0.5);
+      const len = c.torn ? 0.02 : 0.082;
+      const upv = L.dir(-0.06, 1, 0.1);
+      sweep(c.m('antenna'), [a0, a0.clone().addScaledVector(upv, len * 0.5), a0.clone().addScaledVector(upv, len)], (f) => 0.0056 - 0.0018 * f, sk, { cols: 6, caps: true });
+      lathe(c.m('antenna'), [[1, 0], [1, 0.8], [0.8, 1], [0, 1]], stand(L.P(0.014, 0.052, D * 0.5), Y, [0.0075, 0.013, 0.0075]), sk, { cols: 8 });
+      // taped up where the case has split
+      if (c.ragged) slab(c.m('clip'), { p: L.P(0, -0.036, D * 0.5), n: a.n }, Y, 0.057, 0.016, D * 0.6, sk, { square: 0.88 });
+    });
   },
 });
 
@@ -2370,6 +2393,7 @@ registerPart({
   id: 'canteen',
   slot: 'hip',
   label: 'Canteen',
+  keeps: { hipR: 'canteen' },
   channels: {
     main: { label: 'Cover', color: '#6d7350' },
     flask: { label: 'Flask', color: '#9da09b', kind: 'metal' },
@@ -2379,38 +2403,45 @@ registerPart({
   build(c) {
     const h = hipLine(c);
     const th = 214 * DEG;
-    const sk = hung(c, h.at(th).p);
-    hanger(c, 'strap', h, th, 0.03, sk);
+    // its loop and the webbing behind it stay on the belt; the canteen is on the bone what hangs at this hip swings on
+    const held = hung(c, h.at(th).p);
+    hanger(c, 'strap', h, th, 0.03, held);
+    const sk = c.rigid('RightHipGear');
     const a = h.at(th, 0.004, -0.085);
     const L = local(a);
     const Dp = 0.027;
-    const body = L.m.clone().multiply(xf([0, 0, Dp], [0, 0, 0], [0.05, 0.062, Dp]));
-    const shape = (q: Vector3) => {
-      // flat-bottomed, with shoulders; a torn one has taken a dent
-      if (q.y < 0) q.y = -Math.pow(-q.y, 1.5) * 0.92;
-      q.x *= 1 + 0.12 * Math.max(0, -q.y);
-      if (c.torn) q.z -= 0.45 * Math.max(0, q.z) * Math.exp(-((q.x - 0.3) ** 2 + (q.y + 0.2) ** 2) / 0.12);
-    };
-    // the cover leaves the shoulders of the flask bare
-    ball(c.m('flask'), body, sk, { rows: 10, cols: 14, warp: shape });
-    ball(c.m('main'), body.clone().multiply(xf([0, -0.05, 0], [0, 0, 0], [1.06, 1, 1.08])), sk, {
-      rows: 10,
-      cols: 14,
-      warp: (q) => {
-        shape(q);
-        // cut level below the shoulders (lower where the cover has worn away)
-        const cut = c.ragged ? 0.18 + 0.2 * Math.sin(q.x * 9) : 0.5;
-        if (q.y > cut) q.y = cut;
-      },
+    // lifted out of its strap by the hand of this side, the palm on its face
+    c.keep('hipR', { bone: 'RightHipGear', at: L.P(0, 0.004, Dp), y: L.dir(0, 1, 0), z: ahead(L), pull: [0, 0.06, 0] }, () => {
+      const body = L.m.clone().multiply(xf([0, 0, Dp], [0, 0, 0], [0.05, 0.062, Dp]));
+      const shape = (q: Vector3) => {
+        // flat-bottomed, with shoulders; a torn one has taken a dent
+        if (q.y < 0) q.y = -Math.pow(-q.y, 1.5) * 0.92;
+        q.x *= 1 + 0.12 * Math.max(0, -q.y);
+        if (c.torn) q.z -= 0.45 * Math.max(0, q.z) * Math.exp(-((q.x - 0.3) ** 2 + (q.y + 0.2) ** 2) / 0.12);
+      };
+      // the cover leaves the shoulders of the flask bare
+      ball(c.m('flask'), body, sk, { rows: 10, cols: 14, warp: shape });
+      ball(c.m('main'), body.clone().multiply(xf([0, -0.05, 0], [0, 0, 0], [1.06, 1, 1.08])), sk, {
+        rows: 10,
+        cols: 14,
+        warp: (q) => {
+          shape(q);
+          // cut level below the shoulders (lower where the cover has worn away)
+          const cut = c.ragged ? 0.18 + 0.2 * Math.sin(q.x * 9) : 0.5;
+          if (q.y > cut) q.y = cut;
+        },
+      });
+      // neck, cap and its keeper chain
+      lathe(c.m('flask'), [[1.5, 0], [1, 0.4], [1, 1], [0, 1]], stand(L.P(0, 0.056, Dp), Y, [0.011, 0.018, 0.011]), sk, { cols: 10 });
+      lathe(c.m('cap'), [[1.2, 0], [1.25, 0.2], [1.25, 0.8], [1.05, 1], [0, 1]], stand(L.P(0, 0.07, Dp), Y, [0.012, 0.014, 0.012]), sk, { cols: 10 });
+      sweep(c.m('flask'), [L.P(0.012, 0.078, Dp), L.P(0.03, 0.064, Dp + 0.004), L.P(0.026, 0.046, Dp + 0.016)], 0.0014, sk, { cols: 4 });
     });
-    // neck, cap and its keeper chain
-    lathe(c.m('flask'), [[1.5, 0], [1, 0.4], [1, 1], [0, 1]], stand(L.P(0, 0.056, Dp), Y, [0.011, 0.018, 0.011]), sk, { cols: 10 });
-    lathe(c.m('cap'), [[1.2, 0], [1.25, 0.2], [1.25, 0.8], [1.05, 1], [0, 1]], stand(L.P(0, 0.07, Dp), Y, [0.012, 0.014, 0.012]), sk, { cols: 10 });
-    sweep(c.m('flask'), [L.P(0.012, 0.078, Dp), L.P(0.03, 0.064, Dp + 0.004), L.P(0.026, 0.046, Dp + 0.016)], 0.0014, sk, { cols: 4 });
-    // webbing: up to the belt, and across the front on a snap
-    sweep(c.m('strap'), [h.at(th, 0.003, -0.01).p, L.P(0, 0.045, 0.004), L.P(0, 0.02, -0.004)], (): [number, number] => [0.002, 0.014], sk, { cols: 6, up: L.dir(1, 0, 0), caps: true });
-    sweep(c.m('strap'), [L.P(-0.05, 0.012, Dp * 0.6), L.P(-0.03, 0.014, Dp * 1.95), L.P(0.03, 0.014, Dp * 1.95), L.P(0.05, 0.012, Dp * 0.6)], (): [number, number] => [0.011, 0.002], sk, { cols: 6, up: Y, caps: true });
-    B.stud(c.m('flask'), L.P(0, 0.014, Dp * 2.06), a.n, 0.0048, sk);
+    // webbing: up to the belt, and across the front on a snap; with the canteen out it is snapped shut on itself
+    sweep(c.m('strap'), [h.at(th, 0.003, -0.01).p, L.P(0, 0.045, 0.004), L.P(0, 0.02, -0.004)], (): [number, number] => [0.002, 0.014], held, { cols: 6, up: L.dir(1, 0, 0), caps: true });
+    const round = c.home('hipR') ? Dp * 1.95 : 0.007;
+    const band = c.home('hipR') ? sk : held;
+    sweep(c.m('strap'), [L.P(-0.05, 0.012, Math.min(Dp * 0.6, round)), L.P(-0.03, 0.014, round), L.P(0.03, 0.014, round), L.P(0.05, 0.012, Math.min(Dp * 0.6, round))], (): [number, number] => [0.011, 0.002], band, { cols: 6, up: Y, caps: true });
+    B.stud(c.m('flask'), L.P(0, 0.014, round + Dp * 0.11), a.n, 0.0048, band);
   },
 });
 
@@ -2472,6 +2503,7 @@ registerPart({
   id: 'flashlight',
   slot: 'hip',
   label: 'Flashlight',
+  keeps: { hipL: 'flashlight' },
   channels: {
     main: { label: 'Barrel', color: '#23252b', kind: 'metal' },
     grip: { label: 'Grip & switch', color: '#3b3e46', kind: 'rubber' },
@@ -2482,27 +2514,34 @@ registerPart({
   build(c) {
     const h = hipLine(c);
     const th = 338 * DEG;
-    const sk = hung(c, h.at(th).p);
-    hanger(c, 'holder', h, th, 0.034, sk);
+    // the holder stays on the belt; the torch is on the bone what hangs at this hip swings on
+    const held = hung(c, h.at(th).p);
+    hanger(c, 'holder', h, th, 0.034, held);
+    const sk = c.rigid('LeftHipGear');
     const a = h.at(th, 0.003, -0.036);
     const L = local(a);
     const out = 0.024;
-    // a leather tab with a ring: the torch hangs through it by its head
-    slab(c.m('holder'), { p: L.P(0, 0.006, 0.003), n: a.n }, Y, 0.036, 0.05, 0.006, sk, { square: 0.85 });
+    // a leather tab with a spring ring, open to the outside: the torch hangs in it by its head and is pulled out sideways
+    slab(c.m('holder'), { p: L.P(0, 0.006, 0.003), n: a.n }, Y, 0.036, 0.05, 0.006, held, { square: 0.85 });
     const ring: Vector3[] = [];
-    for (let i = 0; i < 12; i++) ring.push(L.P(Math.cos((i / 12) * TAU) * 0.0185, -0.012, out + Math.sin((i / 12) * TAU) * 0.0185));
-    sweep(c.m('ring'), ring, 0.0026, sk, { closed: true, cols: 5 });
+    for (let i = 0; i <= 10; i++) ring.push(L.P(Math.cos((0.36 + (i / 10) * 0.78) * TAU) * 0.0185, -0.012, out + Math.sin((0.36 + (i / 10) * 0.78) * TAU) * 0.0185));
+    sweep(c.m('ring'), ring, 0.0026, held, { cols: 5, caps: true });
     const axis = L.dir(0.05, 1, 0);
     const top = L.P(0, 0.04, out);
-    const m = (len: number, r: number, y: number) => stand(top.clone().addScaledVector(axis, y), axis, [r, len, r]);
-    lathe(c.m('main'), [[0, 0], [0.92, 0], [1, 0.08], [1, 1]], m(0.2, 0.0135, -0.24), sk, { cols: 10 });
-    lathe(c.m('grip'), [[1.08, 0], [1.1, 0.1], [1.1, 0.9], [1.08, 1]], m(0.085, 0.0135, -0.19), sk, { cols: 10 });
-    lathe(c.m('main'), [[0.62, 0], [0.7, 0.2], [1, 0.6], [1, 0.95], [0.9, 1], [0.84, 1]], m(0.05, 0.0225, -0.05), sk, { cols: 12 });
-    // a torn one has a dead lamp behind broken glass
-    ball(c.m(c.torn ? 'grip' : 'lens'), m(0.004, 0.0195, -0.004), sk, { rows: 3, cols: 12 });
-    ball(c.m('grip'), stand(top.clone().addScaledVector(axis, -0.075).addScaledVector(L.dir(0, 0, 1), 0.0135), L.dir(0, 0, 1), [0.005, 0.003, 0.007]), sk, { rows: 3, cols: 6 });
-    // taped where the barrel has split
-    if (c.ragged) lathe(c.m('ring'), [[1.12, 0], [1.14, 0.5], [1.12, 1]], m(0.022, 0.0135, -0.225), sk, { cols: 10 });
+    // taken by its grip, under the ring, the palm on it from outside; out of the ring away from the hip, and a little up
+    const z = ahead(L);
+    const off = new Vector3().crossVectors(axis, z).dot(a.n) > 0 ? 1 : -1;
+    c.keep('hipL', { bone: 'LeftHipGear', at: top.clone().addScaledVector(axis, -0.148), y: axis, z, pull: [0.045 * off, 0.012, 0] }, () => {
+      const m = (len: number, r: number, y: number) => stand(top.clone().addScaledVector(axis, y), axis, [r, len, r]);
+      lathe(c.m('main'), [[0, 0], [0.92, 0], [1, 0.08], [1, 1]], m(0.2, 0.0135, -0.24), sk, { cols: 10 });
+      lathe(c.m('grip'), [[1.08, 0], [1.1, 0.1], [1.1, 0.9], [1.08, 1]], m(0.085, 0.0135, -0.19), sk, { cols: 10 });
+      lathe(c.m('main'), [[0.62, 0], [0.7, 0.2], [1, 0.6], [1, 0.95], [0.9, 1], [0.84, 1]], m(0.05, 0.0225, -0.05), sk, { cols: 12 });
+      // a torn one has a dead lamp behind broken glass
+      ball(c.m(c.torn ? 'grip' : 'lens'), m(0.004, 0.0195, -0.004), sk, { rows: 3, cols: 12 });
+      ball(c.m('grip'), stand(top.clone().addScaledVector(axis, -0.075).addScaledVector(L.dir(0, 0, 1), 0.0135), L.dir(0, 0, 1), [0.005, 0.003, 0.007]), sk, { rows: 3, cols: 6 });
+      // taped where the barrel has split
+      if (c.ragged) lathe(c.m('ring'), [[1.12, 0], [1.14, 0.5], [1.12, 1]], m(0.022, 0.0135, -0.225), sk, { cols: 10 });
+    });
   },
 });
 
@@ -2670,9 +2709,16 @@ registerPart({
     ball(c.m('main'), L.m.clone().multiply(xf([0, 0, dp], [0, 0, 0], [hw, hh, dp])), sk, { rows: 10, cols: 18, warp: shape });
     // the flap comes over the top and most of the way down the front
     ball(c.m('flap'), L.m.clone().multiply(xf([0, 0.024, dp + 0.004], [0, 0, 0], [hw * 1.03, hh * 0.82, dp * 1.05])), sk, { rows: 8, cols: 18, warp: shape });
-    // a hand goes in under the flap at the end of the bag that is nearest the front
+    // the flap does not lift, so the bag has an open pocket on the end that is nearest the front, and that is where a hand goes: over its mouth, the fingers hooked in
     const fore = L.P(hw, 0, 0).z > L.P(-hw, 0, 0).z ? 1 : -1;
-    keepAt(c, { L: 'sideL', R: 'sideR' }, 'Hips', { p: L.P(fore * hw * 0.5, hh * 0.86, dp), n: a.n }, { deep: 0.05, tilt: 4, lean: [0, -0.25] });
+    // the pocket's frame: x across it, y up out of its mouth, z out from the end of the bag
+    const E = L.m.clone().multiply(xf([fore * (hw + 0.004), 0, dp * 0.8], [0, fore * 90 * DEG, 0]));
+    pocket(c.m('flap'), E, [0, -0.02, 0.008], [0.031, 0.05, 0.016], sk, { taper: 0.1, k: 0.84, rows: 6, cols: 10 });
+    pouchMouth(c.m('flap'), E.clone().multiply(xf([0, 0.042, 0.008])), 0.034, 0.0175, sk);
+    const mouth = new Vector3(0, 0.042, 0.008).applyMatrix4(E);
+    const m = new Vector3();
+    c.t.torso.surf(c.t.torso.tOf(mouth.y), Math.atan2(mouth.z, mouth.x), new Vector3(), m);
+    keepAt(c, { L: 'sideL', R: 'sideR' }, 'Hips', { p: mouth, n: m }, { deep: -0.03, tilt: 6, over: 1, down: new Vector3(0, -0.5, 0.6) });
     const face = (x: number, y: number, lift: number) => L.P(x, y, dp + 0.004 + dp * 1.05 * (1 - 0.3 * (x / (hw * 1.03)) ** 2) + lift);
     if (!c.torn) sweep(c.m('trim'), spread(-hw * 0.8, hw * 0.8, 9).map((x) => face(x, -0.012, 0.0008)), (): [number, number] => [0.008, 0.0014], sk, { cols: 6, up: Y, caps: true });
     for (const s of [1, -1]) {

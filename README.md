@@ -22,7 +22,7 @@ hero.update(deltaSeconds);
 ## What you get
 
 - **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, with 30 sliders for build, proportions, posture and face on top. Four words make ordinary people of it instead: an `age` (child, adult, elder), a `build` (slight, average, athletic, heavy, heroic), a `frame` (masculine, feminine) and `features` (ten kinds of face, from square to fine) set the sliders, the lines of the face, an elder's grey hair and bent back (see [Ordinary people](#ordinary-people)). Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. Arms, legs and bare feet grow out of the body as one continuous skin: each limb starts exactly where it comes out of the torso and its edge is held by the torso's bones, so shoulders, hips and ankles stay closed and smooth in every pose.
-- **Skeleton** – 56 bones with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes, and a grip point in each hand (`LeftGrip`, `RightGrip`) takes whatever the character holds.
+- **Skeleton** – 63 bones, 52 of them with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes, seven helper bones carry what a hand moves on the body (a scabbard laid level for the draw), and a grip point in each hand (`LeftGrip`, `RightGrip`) takes whatever the character holds.
 - **Parts** – 19 slots and 271 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers four kinds of world: historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
 
   | Slot | Core | Historic & fantasy | Present day | Sci-fi | Everyday |
@@ -63,7 +63,7 @@ hero.update(deltaSeconds);
   Seventeen of them are the people who keep a place running (`EVERYDAY_PRESETS`, each with its world, walk of life and a line about it; `PRESET_GROUPS[i].everyday`): `Miller`, `Farmer`, `Smith`, `Innkeeper`, `Carter`; `Technician`, `Tender`, `Medic`, `Clerk`, `Hauler`; `Shopkeeper`, `Nurse`, `Driver`, `Schoolkid`, `Pensioner`; `Trader`, `Grower`.
 
   `randomConfig(seed)` makes more.
-- **Animations** – 143 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, a hand into a pocket, a pouch or a bag and out with what was in it, tool work, melee from guard to knockdown and back up, drawing a sword or a pistol and putting it away, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). A wave, a phone call or a nod can be laid over a walk or a run (see [A gesture over a gait](#a-gesture-over-a-gait)). Capes swing with the motion; fingers relax, point and make fists.
+- **Animations** – 145 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, a hand into a pocket, a pouch or a bag and out with what was in it, tool work, melee from guard to knockdown and back up, drawing a sword or a pistol and putting it away, a canteen, a flashlight or a radio lifted off the belt and hung back, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). A wave, a phone call or a nod can be laid over a walk or a run (see [A gesture over a gait](#a-gesture-over-a-gait)). Capes swing with the motion; fingers relax, point and make fists.
 - **A face that moves** – the mouth opens and the eyes shut at run time, by two shapes on the head (`mouthOpen`, `blink`): `f.expression.talking = true` and the character speaks and blinks, in the Workshop under **Talk** and in an exported file all the same (see [A face that moves](#a-face-that-moves)).
 - **Export** – `.glb` with meshes, skeleton, textures, tangents, the animation clips you pick (all of them by default) and, if you ask, the face shapes.
 - **A build for games** – the same character as one mesh with one texture, at four levels of detail: from the full build baked whole for close-ups down to 2,500 triangles for a crowd, what clothes cover left out, and clips that can be shared between bodies: see [For games](#for-games-one-mesh-one-texture).
@@ -109,7 +109,7 @@ Changes are live. A change draws again only the pieces it touches: the rest of t
 | Traverse | `Jump` `Fall` `Land` `Dodge` `Roll` `Slide` `Vault` `Flip` `Crawl` `Climb` `Hang` `Mantle` `Swim` `Tread` `Fly` |
 | Talk | `Wave` `Bow` `Talk` `Nod` `ShakeHead` `Shrug` `Point` `Clap` `Salute` `ThumbsUp` `Beckon` `Halt` `Handshake` `HighFive` `Phone` `Argue` |
 | Feel | `Dance` `Cheer` `Think` `LookAround` `Laugh` `Sad` `Angry` `Startled` `Cry` `Facepalm` `Yawn` `Scared` `Shiver` `Tired` `Flex` `Taunt` `Defeat` |
-| Act | `PickUp` `Interact` `Give` `Drink` `Throw` `Eat` `Read` `Type` `Catch` `Search` `Drive` `Ride` `HoldItem` `PocketTake` `PocketPut` `BackPocketTake` `BackPocketPut` `BreastPocketTake` `BreastPocketPut` `CoatPocketTake` `CoatPocketPut` `PouchTake` `PouchPut` `BagTake` `BagPut` `PackTake` `PackPut` |
+| Act | `PickUp` `Interact` `Give` `Drink` `Throw` `Eat` `Read` `Type` `Catch` `Search` `Drive` `Ride` `HoldItem` `PocketTake` `PocketPut` `BackPocketTake` `BackPocketPut` `BreastPocketTake` `BreastPocketPut` `CoatPocketTake` `CoatPocketPut` `PouchTake` `PouchPut` `BagTake` `BagPut` `PackTake` `PackPut` `BeltTake` `BeltPut` |
 | Work | `Chop` `Mine` `Dig` `Hammer` `Fish` `Gather` `Water` `Repair` |
 | Fight | `Attack` `Guard` `Punch` `Kick` `Uppercut` `Roundhouse` `Slash` `Stab` `Smash` `Block` `Parry` `Hit` `Stunned` `Knockdown` `GetUp` `Die` `DrawSword` `SheatheSword` `DrawBack` `SheatheBack` |
 | Ranged | `Cast` `Channel` `Summon` `Shoot` `AimPistol` `FirePistol` `AimRifle` `FireRifle` `Reload` `DrawPistol` `HolsterPistol` |
@@ -206,14 +206,17 @@ A sword hangs in its scabbard and a pistol sits in its holster until a hand take
 
 | Part | Carry point | On | Keeps |
 | --- | --- | --- | --- |
-| hip `scabbard` | `hipL` (`LeftHipCarry`) | `Hips` | a sword, hilt up and forward of the left hip |
+| hip `scabbard` | `hipL` (`LeftHipCarry`) | `LeftHipGear` | a sword, hilt up and forward of the left hip |
 | hip `dagger` | `hipR` (`RightHipCarry`) | `Hips` | a dagger |
 | hip `holster`, `blaster` | `hipR` | `Hips` | a pistol, butt to the rear |
 | belt `gunbelt` | `thighR` (`RightThighCarry`) | `RightUpperLeg` | a pistol, low on the thigh |
-| back `sword` | `backR` (`RightBackCarry`) | `Chest` | a long blade across the back, hilt over the right shoulder |
+| back `sword` | `backR` (`RightBackCarry`) | `BackGear` | a long blade across the back, hilt over the right shoulder, its point in a cup and the rest of it in an open tray |
+| hip `canteen` | `hipR` | `RightHipGear` | a canteen in its cover, cap up, a strap round it |
+| hip `radio` | `hipL` | `LeftHipGear` | a radio on its clip, antenna up |
+| hip `flashlight` | `hipL` | `LeftHipGear` | a flashlight hanging by its head in a spring ring, lens up |
 
 ```ts
-f.carry.hipL;                        // { id: 'hipL', slot: 'hip', holds: 'sword', pull: [0, -0.6, 0], thing: true, filled: true, node, bone: 'Hips' }
+f.carry.hipL;                        // { id: 'hipL', slot: 'hip', holds: 'sword', pull: [0, -0.6, 0], thing: true, filled: true, node, bone: 'LeftHipGear' }
 getPart('hip', 'scabbard').keeps;    // { hipL: 'sword' }; describeCatalogue() says the same of every part
 
 const sword = f.thing('hipL');       // the outfit's own sword as an object, on its carry point; the scabbard is drawn empty behind it
@@ -224,17 +227,17 @@ f.thing('hipL', false);              // given back to the costume
 new Flexoid({ parts: { hip: { id: 'scabbard', filled: false } } });   // worn empty, for a sword of your own: f.stow(mine, 'hipL')
 ```
 
-On a game build (see [For games](#for-games-one-mesh-one-texture)) all of this is the same. A thing at home is part of the one mesh; `f.thing(id)` bakes the figure again with its scabbard empty and hands the thing over as one stiff mesh, `thing_sword` or `thing_pistol`, drawn with the figure's own material, so it costs one draw call and no texture.
+On a game build (see [For games](#for-games-one-mesh-one-texture)) all of this is the same. A thing at home is part of the one mesh; `f.thing(id)` bakes the figure again with its scabbard empty and hands the thing over as one stiff mesh named for it, `thing_sword`, `thing_pistol`, `thing_canteen`, drawn with the figure's own material, so it costs one draw call and no texture.
 
-Until `thing` is called the sword is part of the costume, a few triangles of the scabbard's meshes. Called, it is a `Group` named for what it is (`sword`, `pistol`, `dagger`), one mesh a colour channel (`sword_metal`, `sword_grip`), made in the frame a held thing has and coloured and worn with its part; the scabbard is drawn with its mouth open. `pull` is the way out, in the thing's own axes and in metres: a blade leaves hilt first, back up its own length; a pistol butt first, as deep as the holster. A `torn` scabbard has lost its sword (`thing: false`): the place is there, nothing is in it.
+Until `thing` is called the sword is part of the costume, a few triangles of the scabbard's meshes. Called, it is a `Group` named for what it is (`sword`, `pistol`, `dagger`, `canteen`, `radio`, `flashlight`), one mesh a colour channel (`sword_metal`, `sword_grip`), made in the frame a held thing has and coloured and worn with its part; the scabbard is drawn with its mouth open. `pull` is the way out, in the thing's own axes and in metres: a blade leaves hilt first, back up its own length; a pistol butt first, as deep as the holster; what hangs on the belt is only lifted off, a few centimetres up or to the side. A `torn` scabbard has lost its sword (`thing: false`): the place is there, nothing is in it.
 
 Six clips take a thing from the body and put it back. Each draw starts standing easy and ends in the first frame of the pose the thing is used from; putting it away starts there and is the slower, more careful of the two, the eyes going down to the mouth of the scabbard:
 
 | Clips | The thing | Taken from | Ends in, starts from |
 | --- | --- | --- | --- |
-| `DrawSword` `SheatheSword` | a sword | `hipL`, across the body, the other hand steadying the scabbard | `Guard` |
-| `DrawPistol` `HolsterPistol` | a pistol | `hipR`, else `thighR` | `AimPistol` |
-| `DrawBack` `SheatheBack` | a long blade | `backR`, up over the shoulder | `Guard` |
+| `DrawSword` `SheatheSword` | a sword | `hipL`, across the body, the other hand laying the scabbard level and holding it | `Guard` |
+| `DrawPistol` `HolsterPistol` | a pistol | `hipR`, else `thighR`, the shoulder lifting the elbow up behind it and the other hand waiting before the chest | `AimPistol` |
+| `DrawBack` `SheatheBack` | a long blade | `backR`, up its tray and out beside the head | `Guard` |
 
 ```ts
 f.play('DrawSword');          // at its `take` the sword is in the hand, by itself
@@ -249,7 +252,22 @@ A clip like these is baked for the character that plays it: the hand is sent to 
 
 They are gestures too (`gesture: 'upper'`, see [A gesture over a gait](#a-gesture-over-a-gait)): `f.gesture('DrawSword')` over a walk or a run draws without breaking stride.
 
-**The left hand.** `leftHanded: true` in the config (or `f.setLeftHanded(true)`) wears what the outfit keeps on the other side, the sword on the right hip, the holster on the left, and plays every clip with something in a hand, every draw and the whole fight the other way round: `isHanded(name)` says which. The clip keeps its name; its `userData` has `mirrored: true` and the hands, moments and carry point of the other side. `f.play(name, { mirror: true })` does it for one clip, and a part alone can be worn the other way round with `{ id: 'scabbard', mirror: true }`.
+**What hangs on the belt.** A canteen, a flashlight and a radio hang at the hip in plain sight, and one pair of clips serves all three (`HUNG` lists the kinds): `BeltTake` lifts the thing off its hanger and `BeltPut` hangs it back, with the same four moments. The hand comes to it from outside, the hip pushed out to meet it and the eyes going down to it; the thing leaves as it hangs (the canteen up out of its strap, the radio up off its clip, the flashlight sideways out of its ring), and the take ends with the arm hanging and the thing in the fist, its top to the front. What comes next is the game's: `Drink` for the canteen, a clip of its own for the others. The strap, the clip and the ring stay on the belt.
+
+```ts
+const f = new Flexoid({ parts: { hip: 'canteen' } });
+f.play('BeltTake');           // reach 0.34, take 0.38: the canteen is in the right hand; 1.1 s
+f.play('Drink');
+f.play('BeltPut');            // stow 1.00, release 1.14: it hangs again; 1.5 s
+```
+
+The hand is the one on the thing's own side, as with a pocket: the canteen hangs at the right hip and the right hand takes it, the radio and the flashlight hang at the left and the clip is played the other way round by itself (`userData.carry.hand` is `'L'`, `mirrored: true`), whichever hand the character is better with. `nearHand(holds)` says which kinds are taken this way; a weapon is drawn by the hand that fights with it. What is done with the thing next goes with the hand that has it: a left-hander who took the canteen with the right hand plays `Drink` with the right, and `Phone` is played with the hand the radio is in.
+
+What hangs at a hip swings a little in a gait, the faster the gait the more: the canteen, the radio and the flashlight bounce outward off the hip after each footfall and fall back, 3° at a walk and 7° at a run, never into the leg, their hangers staying where the belt has them; a scabbard swings to and fro with the leg of its side, 4° at a walk and up to 9°. This is baked into the gaits of whoever wears such a thing and of nobody else, a fixed swing in step with the feet and not a simulation.
+
+**What a hand moves on the body.** A scabbard hangs steep, and a blade that left it along that line would bring the hilt up past the chin. So the scabbard hangs on a bone of its own, `LeftHipGear`: the other hand lays it level as the sword hand comes for the hilt, the blade leaves forward at the height of the hip, and putting it away the scabbard is held level until the point is home. The way home is not the way out played backwards: from the guard the point is lowered in front and brought back to the mouth with the trunk bowed over it, the hilt under the chest and the elbow under the shoulder all the way. In the guard the sword hand is before the breastbone, so the hilt is clear of the face of someone who stoops. A blade on the back is longer than an arm can pull out behind a shoulder, so its scabbard is closed only at the lower end, a cup for the point, with an open tray above it, and hangs on `BackGear`: the other hand goes to the baldric, the scabbard is tugged a little forward and out over the shoulder so that the hand takes the hilt beside the head and not behind it, the blade slides up the tray until its point is over the cup's rim (`pull` of `backR`, 32 cm at 1.75 m), is lifted out with the point let down behind the shoulder, and comes forward past the ear into the guard. Put away it is laid in the tray and slid home. Seven such helper bones end the skeleton (`HELPER_BONES`): `LeftHipGear` and `RightHipGear` for what hangs at a hip, `BackGear` for what lies across the back, `LeftSkirt` / `RightSkirt` and `LeftLapel` / `RightLapel` for the front of a coat below the waist and over the chest. A clip turns one only for what the outfit hangs on it: the hip scabbard and the back scabbard in their draws, whatever hangs at a hip in a gait (above), and the fronts of an open coat (below). The others are at rest in every clip. In a file with `bones: 'used'` they are always in the skeleton and have tracks only where something hangs on them or cloth is weighted to them. A game that splits a clip into halves by bone names itself counts them to the upper half, as `upperBody(clip, 'upper')` does: the two skirt bones as well, though they hang on the thighs.
+
+**The left hand.** `leftHanded: true` in the config (or `f.setLeftHanded(true)`) wears what the outfit keeps on the other side, the sword on the right hip, the holster on the left, and plays every clip with something in a hand, every draw and the whole fight the other way round: `isHanded(name)` says which. The clip keeps its name; its `userData` has `mirrored: true` and the hands, moments and carry point of the other side. `f.play(name, { mirror: true })` does it for one clip, and a part alone can be worn the other way round with `{ id: 'scabbard', mirror: true }`. A canteen, a radio and a flashlight stay on their own sides, as pockets do: the hand of that side takes them.
 
 #### Pockets, pouches and bags
 
@@ -262,19 +280,19 @@ A pocket is a carry point too: a place with nothing of its own in it, for a smal
 | `breastL` `breastR` (`…BreastCarry`) | `Chest` | a breast pocket, for the hand across from it | tops `shirt` `suit` `labcoat` `scrubs` on the left; `flannel` `flightsuit` `coverall` on both sides |
 | `insideL` `insideR` (`…InsideCarry`) | `Chest` | the pocket inside the front of a coat, for the hand across from it | tops `jacket` `coat` `suit` |
 | `pouchL` `pouchR` (`…PouchCarry`) | `Hips` | a pouch on the belt, gone into from above | belts `utility` `toolbelt` (both), `wrap` (right); hip `pouches` (right), `fannypack` (left) |
-| `sideL` (`LeftSideCarry`) | `Hips` | a bag at the hip | back `messenger` |
+| `sideL` (`LeftSideCarry`) | `Hips` | the open pocket on the front end of a bag at the hip | back `messenger` |
 | `packL` `packR` (`…PackCarry`) | `Chest` | the side pocket of a pack on the back | back `backpack` |
 
-Seven pairs of clips go into them, each for a way the arm has to go:
+Seven pairs of clips go into them, each for a way the arm has to go. The body makes room first: the weight goes onto the other foot and the knees give a little, the eyes find the place before the hand is half way there, the trunk bows and leans for a place low at the hip, and the arm that has nothing to do swings against the turn of the trunk; the feet stay where they are.
 
 | Clips | Into | The move |
 | --- | --- | --- |
 | `PocketTake` `PocketPut` | `pocketR` | the hand slides in at the hip, the shoulder dipping after it |
 | `BackPocketTake` `BackPocketPut` | `seatR` | behind the hip, the elbow out, and round the hip to the front |
-| `BreastPocketTake` `BreastPocketPut` | `breastL` | across the chest, the fingers down into it |
+| `BreastPocketTake` `BreastPocketPut` | `breastL` | up across the chest, the hand over the pocket palm down and its fingers hooked in; the thing comes up and forward |
 | `CoatPocketTake` `CoatPocketPut` | `insideL` | flat under the coat front, the other hand at its edge |
-| `PouchTake` `PouchPut` | `pouchR` | down into the pouch, the eyes on it |
-| `BagTake` `BagPut` | `sideR` | into the bag from above, the elbow up behind |
+| `PouchTake` `PouchPut` | `pouchR` | the hand over a small pouch on the front of the belt, its fingers hooked in; down into one at the side of the hip, or one big enough to take it |
+| `BagTake` `BagPut` | `sideR` | the elbow back, the hand over the open pocket on the bag's front end and its fingers hooked in, the trunk leaning away and the head turned down to it |
 | `PackTake` `PackPut` | `packR` | the elbow out and up, the hand back past the ribs to the pack's side |
 
 ```ts
@@ -286,16 +304,18 @@ f.play('PocketPut');          // stow 0.89: back in the pocket and out of sight;
 
 Each take starts standing easy and ends in the first frame of `HoldItem`; each put starts there and is the slower of the two. The hand is on the place at `take` and at `stow` to within a millimetre on every body tried, lies in it as the pocket lies, and leaves along its own length, so the fingers come out by the mouth. Until the `take` the fingers are flat, to go in; from then on they are open under a thing that fills the hand and lies along them, flat to the palm (`grip: 'item'`: +Z along the fingers, +X the way the palm faces in the right hand). A thing that says it is small (`thing.userData.pinch = true`) comes out between thumb and forefinger instead, as `hold(thing, hand, { fingers: 'pinch' })` has it. All of them are gestures (`'upper'`; `HoldItem` is `'R'`): a hand goes into a pocket over a walk or a run.
 
+**A coat in the way.** The fronts of an open coat below the waist (`labcoat`, `coat`: the tag `swept`) hang on `LeftSkirt` and `RightSkirt`, two helper bones on the thighs, so they go with the legs as before. A clip that goes to a place under one holds that front back first and lets it fall when the hand is out: round the thigh to the side for a trouser pocket and for what hangs at the hip (the scabbard that is laid level, a hip holster), past the side for a holster on the thigh, part of the way for the pocket on the seat, which the arm reaches under it. The other front hangs. This is baked into the character's own clips with everything else that depends on the outfit, so those two bones have tracks in the file of anybody who wears such a coat, and a clip taken from somebody in a shirt does not move the coat of somebody else. Under a top that is closed below the waist (`parka`, `robe`, `tunic`) nothing moves: the hand goes into the cloth at the hip as into a pocket of the top's own.
+
 **Which hand.** A pocket is gone into with the hand that can reach it. That is the character's own hand wherever the outfit has the place on that side: a left-hander takes from `pocketL` with the left. Where it has it on the other side only, the clip is played the other way round by itself: the `messenger` hangs at the left hip, so `BagTake` uses the left hand whoever wears it, and a left-hander takes from a shirt's breast pocket with the right. `f.getClip(name).userData.carry` says which hand and which place (`{ hand: 'L', point: 'sideL', holds: 'item', given: true }`), and `mirrored` that the clip is the other way round. Parts with pockets alone stay as they are on a left-hander; `{ id: 'shirt', mirror: true }` wears one the other way round. What comes next goes with the hand that has the thing: with a thing in one hand only, `f.play` gives `HoldItem`, `Phone`, `Give`, `Throw` and every put to that hand (a put only where the outfit has its place on that side), so what the left hand took from the bag is held in the left and goes into the left trouser pocket. `{ mirror }` says it outright.
 
-What is not there: flaps and lapels do not move, and the far hand does not hold a bag open (the hand at a coat's edge is the one exception); a long coat or a shirt worn out hangs over a trouser pocket and the hand goes through it; thigh pockets, the hand pockets of a jacket, the `duffel` and the pouches of a chest rig are not places; and nothing passes a thing from one hand to the other.
+What is not there: flaps and lapels do not move (the bag's flap stays shut, which is why the hand goes to the pocket on its end), and the far hand does not hold a bag open (the hand at a coat's edge is the one exception); a long coat or a shirt worn out hangs over a trouser pocket and the hand goes through it; thigh pockets, the hand pockets of a jacket, the `duffel` and the pouches of a chest rig are not places; and nothing passes a thing from one hand to the other.
 
 In an exported file the carry points are nodes under their bones, named as in the tables, with what `f.carry` says in their extras; a thing that is out as an object is a node of its own under its carry point (in a game build's file with one mesh under it, `thing_sword`, on the figure's material). A game that plays the file needs no Flexoid object for any of it:
 
 ```ts
 import { carryPoints, marksPassed } from 'flexoid';
 
-const carry = carryPoints(gltf.scene);        // { hipL: { node, bone: 'Hips', holds: 'sword', pull, thing, filled }, … }
+const carry = carryPoints(gltf.scene);        // { hipL: { node, bone: 'LeftHipGear', holds: 'sword', pull, thing, filled }, … }
 carry.hipL.node.add(sword);                   // made like a held thing: it hangs hilt up in the scabbard
 
 const use = clip.userData.carry;              // of DrawSword: { hand: 'R', point: 'hipL', holds: 'sword', given: true }
@@ -311,7 +331,7 @@ A left-hander's file has the clips for the left hand under the usual names. A fi
 
 ### Moments in a clip
 
-A game hangs things on moments: the footstep on the footfall, the damage on the blow, the item changing hands as the hand closes on it. `CLIP_INFO[name].marks` lists them, in order and in seconds, for the 80 clips that have any:
+A game hangs things on moments: the footstep on the footfall, the damage on the blow, the item changing hands as the hand closes on it. `CLIP_INFO[name].marks` lists them, in order and in seconds, for the 82 clips that have any:
 
 ```ts
 CLIP_INFO.Walk.marks;     // [{ t: 0, kind: 'step', bone: 'LeftFoot' }, { t: 0.52, kind: 'step', bone: 'RightFoot' }]
@@ -330,10 +350,10 @@ f.onMark = (mark, clip) => {                // called from f.update(dt) as the p
 | `strike` | The blow or the tool lands: do the damage, split the log. | `Attack` `Slash` `Stab` `Smash` `Punch` `Uppercut` `Kick` `Roundhouse` `Chop` `Mine` `Dig` `Hammer` |
 | `launch` | Something is sent on its way: the stone leaves the hand, the arrow the string, the shot the barrel, the spell the fingers, the earth the spade. Start it flying here. | `Throw` `Shoot` `FirePistol` `FireRifle` `Cast` `Summon` `Dig` |
 | `struck` | The blow this clip is the answer to arrives. | `Hit` `Knockdown` `Die` (at 0: they begin with it), `Parry` (0.14: the forearm is up to meet it) |
-| `reach` | The hand is on the thing: picked up, caught, taken hold of; two hands meet. | `PickUp` `Catch` `Gather` `Interact` `Handshake` `HighFive` `Clap` `Shoot` (the arrow) `Reload` (the magazine) `Vault` `Climb`, the three draws (the hand on the hilt or the butt; in `DrawPistol` the other hand coming to it as well), the seven takes from a pocket (the hand closed on the thing) |
+| `reach` | The hand is on the thing: picked up, caught, taken hold of; two hands meet. | `PickUp` `Catch` `Gather` `Interact` `Handshake` `HighFive` `Clap` `Shoot` (the arrow) `Reload` (the magazine) `Vault` `Climb`, the three draws (the hand on the hilt or the butt; in `DrawPistol` the other hand coming to it as well), the seven takes from a pocket (the hand closed on the thing), `BeltTake` |
 | `release` | The hand lets go of what it had. | `Give` `Gather` `Interact` `Handshake` `Reload`, and the hand leaving a thing it has put away |
-| `take` | A thing kept on the body leaves its place, in the hand that reached for it: move it from the carry point to that hand's grip point; out of a pocket, show it. | `DrawSword` `DrawPistol` `DrawBack`, `PocketTake` and the six other takes |
-| `stow` | It is back in its place, the hand still on it: move it from the grip point to the carry point; in a pocket, hide it. | `SheatheSword` `HolsterPistol` `SheatheBack`, `PocketPut` and the six other puts |
+| `take` | A thing kept on the body leaves its place, in the hand that reached for it: move it from the carry point to that hand's grip point; out of a pocket, show it. | `DrawSword` `DrawPistol` `DrawBack`, `PocketTake` and the six other takes, `BeltTake` |
+| `stow` | It is back in its place, the hand still on it: move it from the grip point to the carry point; in a pocket, hide it. | `SheatheSword` `HolsterPistol` `SheatheBack`, `PocketPut` and the six other puts, `BeltPut` |
 
 `bone` is the bone that does it or takes it: a foot, a hand (for a weapon or a tool the hand that holds it, so the blow itself is at the thing's business end), `Hips` for the whole body in a leap or a fall. Where that bone is in the world is where the moment happens. A hand that takes a thing up or lets it go has the same times in `hands` (`from`, `to`).
 
@@ -398,14 +418,14 @@ f.play('Run');                        // through a change of gait,
 f.gesture(null);                      // until it is told to end
 ```
 
-`CLIP_INFO[name].gesture` marks the 55 clips that read well this way, each looked at over `Walk` and `Run`, and says which of the clip is laid over:
+`CLIP_INFO[name].gesture` marks the 57 clips that read well this way, each looked at over `Walk` and `Run`, and says which of the clip is laid over:
 
 | `gesture` | Laid over | Clips |
 | --- | --- | --- |
 | `'R'` | the right arm, the neck and the head; the left arm goes on swinging | `Wave` `Point` `Salute` `ThumbsUp` `Beckon` `Halt` `HighFive` `Facepalm` `LookAround` `Give` `Drink` `HoldItem` |
 | `'both'` | both arms, the neck and the head | `Talk` `Argue` `Shrug` `Clap` `Phone` `Cheer` `Think` `Angry` `Yawn` `Taunt` `Flex` `Scared` `Cry` `Eat` `Read` `Throw` `Catch` `Guard` `Block` `AimPistol` `FirePistol` |
 | `'head'` | the neck and the head | `Nod` `ShakeHead` |
-| `'upper'` | both arms, the neck and the head, and the spine and the chest with them | `DrawSword` `SheatheSword` `DrawPistol` `HolsterPistol` `DrawBack` `SheatheBack`, and the fourteen clips into a pocket, a pouch or a bag |
+| `'upper'` | both arms, the neck and the head, and the spine and the chest with them | `DrawSword` `SheatheSword` `DrawPistol` `HolsterPistol` `DrawBack` `SheatheBack`, `BeltTake` `BeltPut`, and the fourteen clips into a pocket, a pouch or a bag |
 
 The options are `fade` (seconds to come in and to go out, 0.25), `loop`, `speed` and `part` (`'L'`, `'R'`, `'both'`, `'head'` or `'upper'`, to lay any clip over, or another part of these). A gesture that does not loop starts to let go a fade before its end and is gone as it ends; `f.gesturing` names the one in place. Its moments on the arms reach `onMark` (the `launch` of a `Throw`); the footfalls are the gait's. The Workshop has it under **Layer**.
 
@@ -424,7 +444,7 @@ mixer.update(dt);
 
 `Gestures` plays the gesture's own bones as one more action, so much heavier than what is under it that it takes them over. Nothing about the actions under it changes, and they may cross-fade as they like meanwhile. For an engine that masks by clip instead, `upperBody(clip, part)` and `lowerBody(clip, part)` give the two halves as clips of their own, and `gestureBones(part)` the bone names.
 
-The arms are laid over as they hang from the chest, so a hand that goes to the head arrives (a phone at the ear, a salute, a palm on the face), and a hand that went to the hip does not: the hips are the gait's, which is why `Wave` gives only its right arm. A draw has to find a hilt on the belt, so it takes the trunk above the hips along (`'upper'`): the hand is on a sword at the hip or across the back whatever the gait, and within a few centimetres of a pistol on the thigh, which swings with the leg. The pistol keeps its aim over a walk, a run or a strafe, pointing where the body faces. The same goes for a pocket: the hand is in it over any gait. The rifle clips, `Punch` and `Cast` are not among the 55: they are drawn out of a turned stance, and over a body that faces ahead they point 30° to 40° to one side.
+The arms are laid over as they hang from the chest, so a hand that goes to the head arrives (a phone at the ear, a salute, a palm on the face), and a hand that went to the hip does not: the hips are the gait's, which is why `Wave` gives only its right arm. A draw has to find a hilt on the belt, so it takes the trunk above the hips along (`'upper'`): the hand is on a sword at the hip or across the back whatever the gait, and within a few centimetres of a pistol on the thigh, which swings with the leg. The pistol keeps its aim over a walk, a run or a strafe, pointing where the body faces. The same goes for a pocket: the hand is in it over any gait. What hangs on the belt hangs still while a hand is at it: under `BeltTake` and `BeltPut` the gait's swing of it is the gesture's to hold. The rifle clips, `Punch` and `Cast` are not among the 57: they are drawn out of a turned stance, and over a body that faces ahead they point 30° to 40° to one side.
 
 ### A face that moves
 
@@ -694,10 +714,10 @@ scene.add(person.object);                                   // every level plays
 
 | Level | For | Triangles | Texture | Bones | Differs from the full build in |
 |---|---|---|---|---|---|
-| 0 | close-ups, portraits, a character screen | no budget: 44,000–80,000 | 2048 px, and two of 256 px | 56 | 0.00% of the picture (0.05%) |
-| 1, the default | the distance a game shows people at | 8,000 | 1024 px | 56 | 0.9% (2.8%) |
-| 2 | further off, small screens | 5,000 | 512 px | 38 | 1.8% (4.6%) |
-| 3 | a crowd | 2,500 | 256 px | 38 | 4.4% (10.0%) |
+| 0 | close-ups, portraits, a character screen | no budget: 44,000–80,000 | 2048 px, and two of 256 px | 63 | 0.00% of the picture (0.05%) |
+| 1, the default | the distance a game shows people at | 8,000 | 1024 px | 63 | 0.9% (2.8%) |
+| 2 | further off, small screens | 5,000 | 512 px | 45 | 1.8% (4.6%) |
+| 3 | a crowd | 2,500 | 256 px | 45 | 4.4% (10.0%) |
 
 The last column is how the levels are graded: by what is lost, not by a count. Every preset is drawn from three sides as the full build and as the game build, ink lines on, the figure about 500 px tall, and the pixels whose colour is off by more than a quarter of its range are counted: the median of the 177 views, the worst of them in brackets. Levels 2 and 3 are judged closer up here than they are meant to be seen.
 
@@ -715,7 +735,7 @@ At every level the result is one mesh, `game_opaque`, and a second, `game_glass`
 | `triangles` | 8000 | the budget for the whole figure; `0` for none (level 0) |
 | `tolerance` | none | thin by what is lost instead of to a count: a row goes only while the surface moves less than this, in metres on a 1.75 m figure. Level 0 uses 0.0002; with 0.001 it has another 10–25% fewer triangles |
 | `atlas` | 1024 | side of the texture in pixels: 256, 512, 1024 or 2048 |
-| `bones` | `'all'` | `'few'` hangs ring and little fingers on the middle finger's bones and fingertips on the joint before: 38 bones to export instead of 56 |
+| `bones` | `'all'` | `'few'` hangs ring and little fingers on the middle finger's bones and fingertips on the joint before: 45 bones to export instead of 63 |
 | `detail` | 0.5 | the detail the character is built at before thinning; level 0 takes the character's own |
 | `lines` | `false` | `true` keeps drawn lines (seams, a plaid, stitches) as geometry, `'ink'` the ink channel as well (level 0) |
 | `sharp` | `false` | the atlas of level 0: tiles at full size, with the roughness, metalness and glow textures |

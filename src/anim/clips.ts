@@ -1,7 +1,7 @@
 import { AnimationClip, Matrix4, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from 'three';
 import { BONE_INDEX, BONE_NAMES, BoneName } from '../core/bones';
 import { GRIP_NAMES, gripFrame, Hand } from '../hold';
-import { ClipCarried, Kept, mirrorBone, mirrorUse } from '../carry';
+import { ClipCarried, Kept, mirrorBone, mirrorUse, underTails } from '../carry';
 import { Rig } from '../core/rig';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { curve, Frame, GripAim, Pose, Solver, threaded } from './pose';
@@ -350,7 +350,7 @@ export type ClipName =
   | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water' | 'Repair'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'Stunned'
   | 'Cast' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'FireRifle' | 'Reload' | 'Channel' | 'Summon'
-  | 'DrawSword' | 'SheatheSword' | 'DrawPistol' | 'HolsterPistol' | 'DrawBack' | 'SheatheBack'
+  | 'DrawSword' | 'SheatheSword' | 'DrawPistol' | 'HolsterPistol' | 'DrawBack' | 'SheatheBack' | 'BeltTake' | 'BeltPut'
   | 'HoldItem' | 'PocketTake' | 'PocketPut' | 'BackPocketTake' | 'BackPocketPut' | 'BreastPocketTake' | 'BreastPocketPut' | 'CoatPocketTake' | 'CoatPocketPut'
   | 'PouchTake' | 'PouchPut' | 'BagTake' | 'BagPut' | 'PackTake' | 'PackPut';
 
@@ -390,6 +390,8 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   HolsterPistol: { R: { ...handle('pistol, to its holster'), to: 0.86 }, L: { ...second('pistol'), to: 0.2 } },
   DrawBack: { R: { ...handle('long blade, from across the back'), from: 0.46 } },
   SheatheBack: { R: { ...handle('long blade, to its place across the back'), to: 1.56 } },
+  BeltTake: { R: { ...handle('what hangs on the belt: canteen, flashlight, radio'), from: 0.38 } },
+  BeltPut: { R: { ...handle('what goes back on the belt'), to: 1.0 } },
   Give: { R: item('what is handed over, on the open hand', 0, 1.1) },
   Throw: { R: item('what is thrown', 0, 0.58) },
   Catch: { R: item('what is caught', 0.5), L: second('what is caught') },
@@ -463,12 +465,14 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   Angry: [stepR(0.27)],
   Startled: [steps(0.2)],
   PickUp: [reach(0.85)],
-  DrawSword: [reach(0.36), take(0.4)],
-  SheatheSword: [stow(1.46), release(1.6)],
+  DrawSword: [stepL(0.3), reach(0.36), take(0.4), stepR(0.68)], // a step with each foot into the guard, and back out of it
+  SheatheSword: [stepR(1.38), stow(1.46), release(1.6), stepL(1.88)],
   DrawPistol: [reach(0.24), take(0.27), reachL(0.75)], // the other hand comes to the butt as the pistol comes level
   HolsterPistol: [releaseL(0.2), stow(0.86), release(0.98)],
   DrawBack: [reach(0.42), take(0.46)],
   SheatheBack: [stow(1.56), release(1.7)],
+  BeltTake: [reach(0.34), take(0.38)],
+  BeltPut: [stow(1.0), release(1.14)],
   Interact: [reach(0.35), release(1.05)],
   Give: [release(1.1)],
   Throw: [stepL(0.57), launch(0.58), stepL(1.23)],
@@ -516,7 +520,7 @@ const over = (part: GesturePart, ...names: ClipName[]): [ClipName, GesturePart][
 const GESTURES: [ClipName, GesturePart][] = [
   ...over('R', 'Wave', 'Point', 'Salute', 'ThumbsUp', 'Beckon', 'Halt', 'HighFive', 'Facepalm', 'LookAround', 'Give', 'Drink', 'HoldItem'),
   // the trunk goes with the arm that draws: the hand is on the hilt whatever the gait under it does with the body
-  ...over('upper', 'DrawSword', 'SheatheSword', 'DrawPistol', 'HolsterPistol', 'DrawBack', 'SheatheBack'),
+  ...over('upper', 'DrawSword', 'SheatheSword', 'DrawPistol', 'HolsterPistol', 'DrawBack', 'SheatheBack', 'BeltTake', 'BeltPut'),
   // and with the arm that goes into a pocket or a bag; what was taken out is held up in one hand as the walk goes on
   ...over('upper', 'PocketTake', 'PocketPut', 'BackPocketTake', 'BackPocketPut', 'BreastPocketTake', 'BreastPocketPut', 'CoatPocketTake', 'CoatPocketPut', 'PouchTake', 'PouchPut', 'BagTake', 'BagPut', 'PackTake', 'PackPut'),
   ...over('both', 'Talk', 'Argue', 'Shrug', 'Clap', 'Phone', 'Cheer', 'Think', 'Angry', 'Yawn', 'Taunt', 'Flex', 'Scared', 'Cry', 'Eat', 'Read', 'Throw', 'Catch', 'Guard', 'Block', 'AimPistol', 'FirePistol'),
@@ -768,12 +772,14 @@ export function isHanded(name: ClipName): boolean {
 /**
  * The hand a clip has a loose thing in from its start, where it is that hand's alone: holding it, handing it over,
  * putting it away. Played on a character with a thing in one hand only, such a clip goes with the hand that has it.
+ * `handled` counts a thing held by a handle as well (a bottle drunk from): what was lifted off the belt is used by
+ * the hand that took it.
  */
-export function itemHand(name: ClipName): Hand | null {
+export function itemHand(name: ClipName, handled = false): Hand | null {
   const h = DEFS[name]?.hands;
   if (!h || (h.L && h.R)) return null;
   const hand = h.L ? 'L' : 'R';
-  return h[hand]!.grip === 'item' && !h[hand]!.from ? hand : null;
+  return (h[hand]!.grip === 'item' || (handled && h[hand]!.grip === 'handle')) && !h[hand]!.from ? hand : null;
 }
 
 /** What a clip says of itself, for the clip baked the other way round. */
@@ -785,6 +791,42 @@ function mirrorInfo(info: ClipInfo): ClipInfo {
   if (info.carry) out.carry = mirrorUse(info.carry);
   return out;
 }
+
+const GEAR = ['LeftHipGear', 'RightHipGear'] as const;
+const _down = new Vector3(0, -1, 0);
+
+/** A clip on foot that goes somewhere: what hangs at a hip swings in it (`hipSwing`), so it is baked for what the outfit hangs there. */
+export const swings = (name: ClipName): boolean => !!DEFS[name]?.loop && !!DEFS[name].speed;
+
+/**
+ * What the outfit hangs at a hip swings a little with each step of a gait: the turn of its helper bone at `u` of
+ * the cycle, for each thing kept on one. A thing that hangs where the bone is (a scabbard) swings to and fro with
+ * the leg of its side. One that hangs further round the belt bounces off the hip after each footfall, about the
+ * line from the bone to where it hangs, so that its hanger stays where the belt has it.
+ */
+function hipSwing(def: ClipDef, rig: Rig, kept: Kept[]): ((p: Pose, u: number) => void) | null {
+  if (!def.loop || !def.speed) return null;
+  const by = clamp(1.5 + 2.2 * def.speed, 0, 9) * DEG;
+  const turns: ((p: Pose, u: number) => void)[] = [];
+  for (const bone of GEAR) {
+    const k = kept.find((q) => q.bone === bone && !q.inside);
+    if (!k) continue;
+    const r = k.at.clone().sub(rig.joints[bone]).setY(0);
+    const q = new Quaternion();
+    if (r.length() < 0.06) {
+      // back as the leg of its side goes back under the body, a little late
+      const lag = bone === 'LeftHipGear' ? 0.1 : 0.6;
+      turns.push((p, u) => p.q[bone].multiply(q.setFromAxisAngle(_x, by * Math.sin(TAU * (u - lag)))));
+    } else {
+      const axis = r.normalize();
+      const out = new Vector3(k.at.x, 0, k.at.z).normalize();
+      const s = Math.sign(new Vector3().crossVectors(axis, _down).dot(out)) || 1;
+      turns.push((p, u) => p.q[bone].multiply(q.setFromAxisAngle(axis, s * by * 0.8 * (0.5 - 0.5 * Math.cos(TAU * (2 * u + 0.26))))));
+    }
+  }
+  return turns.length ? (p, u) => turns.forEach((f) => f(p, u)) : null;
+}
+const _x = new Vector3(1, 0, 0);
 
 /**
  * Bake a named animation for one skeleton, sampled at 30 frames a second.
@@ -799,7 +841,7 @@ function mirrorInfo(info: ClipInfo): ClipInfo {
  * the outfit gave it. `mirror` bakes the clip for the other hand, under the same name
  * (`userData.mirrored`): its hands, marks and carry point are those of the other side.
  */
-export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[] = [], mirror = false): AnimationClip {
+export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[] = [], mirror = false, swept = false): AnimationClip {
   const def = DEFS[name];
   if (!def) throw new Error(`Unknown animation "${name}"`);
   const carry = def.carry && mirror ? mirrorUse(def.carry) : def.carry;
@@ -811,7 +853,8 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
   const rest = { L: gripFrame(rig, 'L'), R: gripFrame(rig, 'R') };
   // a clip that draws or puts away is baked for the place this outfit keeps the thing, or where one is usually kept
   const use = carry ? clipCarry(carry, rig, kept) : null;
-  const solver = new Solver(rig, name !== 'TPose', use ? { kept: use.kept, grips: rest } : null);
+  const solver = new Solver(rig, name !== 'TPose', use ? { kept: use.kept, grips: rest, under: swept ? underTails(use.kept.id) : undefined } : null);
+  const swing = hipSwing(def, rig, kept);
   const grips: Record<'L' | 'R', Quaternion[]> = { L: [], R: [] };
   const hq = { L: new Quaternion(), R: new Quaternion() };
   const at = { L: new Vector3(), R: new Vector3() };
@@ -823,6 +866,7 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
     if (hands) pose.fingers('L', hands[0]).fingers('R', hands[1]);
     def.fn(pose, def.loop && i === n - 1 ? 0 : t, u);
     if (mirror) pose.mirror();
+    swing?.(pose, u);
     const frame = solver.solve(pose);
     frames.push(frame);
     if (!pose.grips.L && !pose.grips.R) continue;

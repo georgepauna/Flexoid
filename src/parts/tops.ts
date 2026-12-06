@@ -570,7 +570,7 @@ registerPart({
   slot: 'top',
   keeps: INSIDE_POCKETS,
   label: 'Long coat',
-  tags: ['outer', 'open', 'skirted', 'thicksleeves'],
+  tags: ['outer', 'open', 'skirted', 'swept', 'thicksleeves'],
   channels: { main: { label: 'Coat', color: '#3c4350', kind: 'felt' }, trim: { label: 'Collar & cuffs', color: '#2a2f39' }, shirt: { label: 'Shirt', color: '#d8d2c4' }, buttons: { label: 'Buttons', color: '#b9a36a', kind: 'metal' }, ink: INK },
   build(c) {
     const t = c.t.torso;
@@ -580,7 +580,7 @@ registerPart({
     openFront(c, { hem: t.m('waist', -0.03), gap, offset: O, sleeveTo: c.t.armL.m('wrist', -0.012), sleeveOffset: O - 0.004, collar: 0.048, rows: 18, shirtFront: gap + 0.5 });
     for (const s of [1, -1]) insidePocket(c, t.m('chest', -0.03), FRONT + s * (gap + 0.03), O);
     // tails to the knee, open at the front
-    const tails = { top: waistY, hem: c.d.hipY - c.d.legU - 0.02, offset: O, flare: 0.34, theta: [FRONT + gap, FRONT + TAU - gap] as [number, number], pleats: 5, pleatDepth: 0.012, cols: 36, stiff: 0.05, clear: 0.046, blend: [0.07, -0.03] as [number, number], seat: 0.09 };
+    const tails = { top: waistY, hem: c.d.hipY - c.d.legU - 0.02, offset: O, flare: 0.34, theta: [FRONT + gap, FRONT + TAU - gap] as [number, number], pleats: 5, pleatDepth: 0.012, cols: 36, stiff: 0.05, clear: 0.046, blend: [0.07, -0.03] as [number, number], seat: 0.09, sweep: 1 };
     skirt(c, 'main', tails);
     // the back vent and the folds that hang from the belt
     skirtLines(c, 'ink', tails, [BACK], [0.3, 0.98], 0.006);
@@ -745,7 +745,8 @@ registerPart({
     const yoke = t.m('shoulder', -0.045);
     strokes(c, 'ink', 'torso', fit, [[yoke, yoke, BACK - 1.05, BACK + 1.05]], { taper: false, width: 0.002, n: 12 });
     // the skirt hangs in a few heavy knife folds
-    const shape = { top: t.sOf(waist), hem: 0.06, offset: O, flare: 0.3, pleats: 6, pleatDepth: 0.04, sharp: true, cols: 48, clear: 0.034 };
+    // the back stays with the hips over the seat: passed to the legs at the hip joint, a stride brought the trousers' seat through it
+    const shape = { top: t.sOf(waist), hem: 0.06, offset: O, flare: 0.3, pleats: 6, pleatDepth: 0.04, sharp: true, cols: 48, clear: 0.034, seat: 0.09, bloom: 0.005 };
     skirt(c, 'main', shape);
     skirt(c, 'trim', { ...shape, range: [0.945, 1], extra: 0.003 });
     skirt(c, 'trim', { ...shape, range: [0.9, 0.918], extra: 0.002, lip: 0 });
