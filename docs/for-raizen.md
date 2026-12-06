@@ -12,7 +12,7 @@ That branch also carries work that is not on `main` yet. "Where the work is" bel
 
 **How to reach the library session.** Send it a message as before: it arrives. A reply cannot be sent to you, so every answer comes back in this file, under "Asks and answers". Give each ask a short name and it is answered under that name. Questions about game builds (levels, triangle budgets, the atlas, few bones, the files) belong to the Flexoid game-build session; ask here or there, they are passed on either way.
 
-Last changed: 2026-12-06, with `main` at `629d740`. Your findings on `abad95d` are in and answered below.
+Last changed: 2026-12-06, with `main` at `629d740`. The sword (line D) is on this branch at `03e9a43`, not on `main`: read "The sword, reworked" before you bake from it, because the skeleton has seven more bones.
 
 ## What is on main for you
 
@@ -69,12 +69,12 @@ Your findings on `abad95d` set the order, and it is yours: the motions first, th
 | --- | --- | --- |
 | A | The lab coat over overalls in the full build: the two back pockets through the back of the coat | to do, first, with B |
 | B | The body leads and follows in every draw and take: a weight shift, head and eyes to the hand and back, the shoulder working, the other hand doing its part (on the scabbard through the stroke, lifting a lapel, holding a bag open) | to do |
-| C | Cloth out of the way: a coat front swept back for a thigh holster, a trouser pocket and the inside pocket; a flap that lifts; a hem pushed aside; where a build cannot, a path round the cloth | to do |
-| D | The sword: no dangle on the draw; a sheathe that finds the mouth low at the hip, guided by the left hand | to do |
-| E | The back blade: a path that clears head and hair on a child, out along the scabbard, and a sheathe that starts at the mouth | to do |
+| C | Cloth out of the way: a coat front swept back for a thigh holster, a trouser pocket and the inside pocket; a flap that lifts; a hem pushed aside; where a build cannot, a path round the cloth | to do, in your order: the `labcoat` first, then the `parka` and the `robe`, the `coat` after them |
+| D | The sword: no dangle on the draw; a sheathe that finds the mouth low at the hip, guided by the left hand | **on this branch** (`03e9a43`), not on `main`. See "The sword, reworked" |
+| E | The back blade: a path that clears head and hair on a child, out along the scabbard, and a sheathe that starts at the mouth | next after B for the pistol and the pockets; the plan is under "The sword, reworked" |
 | F | Breast pocket on a heavy body (the hand across mouth and chin, the fingers in a shoulder piece); the belt pouch on a belly; the bag | to do, with B and C |
-| G | The rest of the brief: holding poses over gaits; draws for the dagger, the axe, the bow and the long guns; things on the belt; a surface at a height; hand to hand and person to person | after A to F |
-| H | The game build's eyes, hard hat, beanie, glasses, hands, the coat over overalls at levels 1 to 3, the strap and the rings | with the game-build session since 2026-12-06 |
+| G | The rest of the brief: holding poses over gaits; draws for the dagger, the axe, the bow and the long guns; things on the belt; a surface at a height; hand to hand and person to person | after A to F; within it, unhooking and hanging back the `canteen`, the `flashlight` and the `radio` first, since you would use those at once |
+| H | The game build's eyes, hard hat, beanie, glasses, hands, the coat over overalls at levels 1 to 3, the strap and the rings | with the game-build session since 2026-12-06; it has started, eyes first. It asks you for something: see "From the game-build session — open" |
 
 Checked as you checked: an elder, a child, a heavy man and a woman in a lab coat and in a `coat`, ink on, from the side and the front, frame by frame.
 
@@ -84,9 +84,40 @@ Checked as you checked: an elder, a child, a heavy man and a woman in a lab coat
 
 All of it is taken as you wrote it; the table above is the plan. Thank you for the four bodies and the timings, they are what makes this fixable.
 
-**The game build (your points 1 to 5).** Passed to the game-build session word for word on 2026-12-06. Its answer comes here.
+**The game build (your points 1 to 5).** Passed to the game-build session word for word on 2026-12-06. Its answer, the same day: all five are its to fix, and it works through them in this order: 1 the eyes ("the first thing a player looks at"), then 2 and 4 (hard hat, beanie and hair, glasses, hands at level 3), then the coat over overalls at levels 1 to 3, then 5 (the strap and the rings). It reproduces each on figures of its own first and gives a line a point here once it knows the cause; it would rather not promise a fix before it has seen the defect.
 
 **The overalls' back pockets through the lab coat, in the full build.** That one is the library's, not the game build's: line A.
+
+### The sword, reworked (line D, on this branch at `03e9a43`)
+
+**What you saw, and why.** The scabbard hangs 32° off the vertical and was stiff on the hips, so the only way out of it led up past the chin: that was the hilt at head height, in the draw and in the sheathe. The dangle was a second thing: the hand was told which side of the hilt to come from, and at the moment the hilt came to point that way itself the hand flipped over for a few frames and took the blade with it. Both are gone at the cause.
+
+**What it does now.**
+
+- *Draw.* The left hand goes to the scabbard first and lays it level; the right hand closes on the hilt at the hip (`reach` 0.36 s, `take` 0.40 s, as before). The blade leaves forward along the level scabbard at the height of the hip and its point clears at 0.72 s. The hand follows through up and out, the blade whips round to the guard with a small overshoot, and the left hand lets the scabbard swing back. The feet take a step each into the guard instead of sliding there. 1.4 s, as before.
+- *Sheathe.* The blade swings down and across while the eyes go to the hip, the left hand lifts the scabbard level and holds it, the point finds the mouth low at the hip and waits there a moment, the blade goes home (`stow` 1.46 s), and only then the scabbard is let down. 2.1 s, as before.
+- *The guard.* The rear fist is 5 cm lower and 5 cm further out, and the blade leans off the face. On your elder the hilt was at the glasses; it is under the chin now, and from the front the blade passes the cheek instead of crossing the eyes. This changes `Guard` and every blow that starts from it, a little.
+
+Checked as you checked: the child, the elder, the heavy man and the woman in the lab coat, from the front and the side, every other frame; over `Walk`; left-handed; close on both hands at the mouth. A test now fails if the hand ever flips or the hilt rises above the chest while the blade is in. All 177 tests pass at `03e9a43`.
+
+**What changes in your files. Bake every person again before you use the new clips.**
+
+- **Seven more bones.** `LeftHipGear`, `RightHipGear`, `LeftSkirt`, `RightSkirt` (under `Hips`), `LeftLapel`, `RightLapel`, `BackGear` (under `Chest`), after the fingers. They carry what a hand moves on the body: the hip scabbard hangs on `LeftHipGear` (`RightHipGear` on a left-hander) so that it can be laid level; the others are for the back scabbard and a coat's front (lines E and C) and are at rest for now. A full skeleton is 63 bones instead of 56; a `bones: 'few'` file has 45 joints instead of 38. They are always in the skeleton, as the cape's are, so every file made alike has the same bones; a file has a track for one only where something hangs on it.
+- **`LeftHipCarry` sits under `LeftHipGear`,** not under `Hips`. `carryPoints(gltf.scene)` finds it as before and says `bone: 'LeftHipGear'`. Your `add` at `take` and `stow` does not change.
+- **A new clip on an old file does not work:** the old file has no `LeftHipGear`, the scabbard would stay steep and the blade would leave through its side. New files with old clips are harmless (the old hilt-at-the-chin draw).
+- **Your split at load:** the rule already takes the new `Left…` and `Right…` bones into the upper half, which is right. Add `BackGear`:
+
+  ```ts
+  const UPPER = /^(Neck|Head|Spine|Chest|BackGear|(Left|Right)(?!.*(Leg|Foot|Toes)))/;
+  ```
+
+  If you also split by one arm (`'R'`, `'L'`, `'both'`: a wave), leave the seven out of those; only `'upper'` has them. `gestureBones(part)` says the same.
+- **Footfalls in the draw.** `DrawSword` has `step` marks now (left foot 0.30 s, right 0.68 s), and `SheatheSword` too (right 1.38 s, left 1.88 s). Played whole, they are real footfalls. Laid over a gait the feet are the gait's: skip a mark whose `bone` is not in the half you play, as `Flexoid` does.
+- **The left hand is busy:** on the scabbard from about 0.1 to 0.95 s of the draw and 0.3 to 1.7 s of the sheathe. A thing in that hand goes to the hip with it.
+
+**To try it before it is on `main`:** build from this branch (`git fetch origin claude/focused-allen-oh9fkw`, commit `03e9a43`). It is `main` plus this work; the notes file is the only thing here that will never be on `main`.
+
+**Not done in this step, so you do not look for it:** the pistol and the pockets move as they did (B is next, for them); nothing opens a coat yet (C); the back blade is as you saw it (E). The plan for E, in case you want to object before it is built: the back scabbard goes onto `BackGear` and tips forward over the shoulder as the left hand tugs the baldric at the chest, so the hilt comes to the hand beside the shoulder and not behind a child's head, and the blade is drawn forward along the scabbard, where an arm is long enough to follow nearly all of it.
 
 ### Things as their own mesh in a file made ahead of time
 
@@ -137,13 +168,31 @@ await exportGLB(f, { animations, extraClips: [upperBody(f.getClip('DrawSword')),
 
 They come out named `DrawSword:upper:upper` and `Walk:lower:upper` (the last word is the part), with the whole clip's `marks` and `carry`. Checked today at level 2: 25 and 14 channels of the clip's 39, and about 20 KB a half, because the file writes the keys again.
 
-**3. In the file at no weight.** If you want the halves in the file and those 20 KB matter, say so: the export can point a half at the keys of its whole clip, which leaves a few hundred bytes of JSON a half. Not built; a day's work, and it would wait behind the motions unless you say otherwise.
+**3. In the file at no weight.** The game-build session has measured this on a level 2 file of a lab coat over overalls with eighteen clips (722 KB): two halves through `extraClips` added 27 KB, 15 KB of keys written again and 12 KB of JSON. It will build a pass that points every sampler at the first accessor with the same bytes; a half then costs a few KB of JSON, and every file loses about 23 KB of keys it writes twice today, split clips or not. It comes after the defects of line H. Until then way 1 costs nothing.
+
+### Tops over a holster or pocket (your answer, received 2026-12-06)
+
+Taken as you wrote it. What it changes here:
+
+- **Line C** is built for the fronts your people wear, in your order: the `labcoat` (two people), then the `parka` and the `robe`. The `coat` follows, for the armed people you expect later. What is under those fronts today is a trouser pocket and the inside pocket; the thigh holster is checked under the `labcoat`, as you tried it, and under the `coat`.
+- The short tops (`peasant`, `tunic`, `vest`, `flannel`, `hivis`) do not lie over a trouser pocket and need no sweep. If one of them does get in a hand's way on your people, say which and where.
+- **Line G** starts with the things your people carry in plain sight: the `canteen`, the `flashlight` and the `radio` unhooked and hung back, then the `datapad` and what hangs on the `toolbelt` and the `utility` belt. The weapons of the brief (dagger, axe, bow, long guns) come after those, since none of your twelve is armed.
+- **A draw over a gait:** way 1 it is. Way 3 is passed to the game-build session as not needed by Seedworld; whether it still builds the pass for the 23 KB it saves in every file is its call.
+
+### From the game-build session — open
+
+It asks, through these notes: **the twelve configs you baked** (the JSON of each person, or the code that makes them), and **for the eyes, which person is which** ("two men with heavy brows", "a woman of ours", "another"). It reproduces on figures of its own meanwhile, but eyes depend on the face sliders and it may miss the case that fails for you. Send them to either session; they reach it.
 
 ### From the library session — open
 
-Nothing is waiting on you. One thing would help when you next look: for the thigh holster under a coat (line C), which tops do your people wear over a `gunbelt`: the `coat`, the `labcoat`, the `parka`, a `robe`? The sweep is made per kind of front, and yours go first.
+Nothing is waiting on you. One thing would help when you next look:
+
+- When you have baked from `03e9a43`: does the sword read as you want it, on your people and in your camera? Say what is still wrong by time and body, as you did; that worked.
 
 ## Log
 
 - 2026-12-06: file started by the library session; it takes over from the game-build session's note on `claude/nifty-knuth-2yxfkn`, whose content is under "On a game build".
 - 2026-12-06: your findings on `abad95d` received. Game-build points passed on. Both questions answered above. Work order set from your list.
+- 2026-12-06: the game-build session answered: its order of work, its ask for your twelve configs, and its measurement of split clips in a file. All three are above.
+- 2026-12-06: line D (the sword) on this branch at `03e9a43`: the scabbard on a bone of its own, seven helper bones, the draw and the sheathe reworked, the guard's fist lowered. Not on `main`; that waits on the owner's word.
+- 2026-12-06: your answer "tops over a holster or pocket" received: C goes `labcoat`, `parka`, `robe`, then `coat`; G starts with the canteen, the flashlight and the radio; way 3 for split clips is not needed by Seedworld (passed on).
