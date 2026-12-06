@@ -19,7 +19,7 @@ import { Stance, stanceOf } from './anim/fit';
 import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, HoldOptions, pinchedHand } from './hold';
 import { Carry, CARRY_NAMES, CarryId, CarryInfo, ClipCarried, ClipCarry, ITEM, Kept, KeptData, mirrorBone, mirrorCarry, mirrorKept, mirrorUse } from './carry';
 import { Expression, shapeFace } from './expression';
-import { bakeGameData, GameBuild, GameData, GameOptions, GamePiece, gameMeshes, gameSettings } from './game/bake';
+import { bakeGameData, faceSquare, GameBuild, GameData, GameOptions, GamePiece, gameMeshes, gameSettings } from './game/bake';
 import './parts/all';
 
 const BODY_CHANNELS = {
@@ -165,7 +165,7 @@ export class Flexoid {
       this.game = opts.game === true ? {} : { ...opts.game };
       // the face is painted at the size of its square in the atlas
       const set = gameSettings(this.game);
-      this.faceSize = set.sharp ? Math.min(1024, set.atlas / 2) : Math.round(set.atlas * 0.3125);
+      this.faceSize = set.sharp ? Math.min(1024, set.atlas / 2) : faceSquare(set.atlas);
     }
     if (opts.faceResolution) this.faceSize = opts.faceResolution;
     this.object.name = 'Flexoid';
@@ -705,8 +705,9 @@ export class Flexoid {
     if (channel === 'eye') {
       m.map = eyeTexture(this.resolveColor('@eyes'), this.headGrid?.eye.iris);
     } else if (this.headGrid) {
-      // a face painted finer since (`refineFace`) is what this gives back, for as long as it is the same face
-      const tex = faceTextures(this.headGrid, this.faceColors(), this.face, this.faceSize);
+      // a face painted finer since (`refineFace`) is what this gives back, for as long as it is the same face;
+      // not to a game build, which is laid out by the size of its face
+      const tex = faceTextures(this.headGrid, this.faceColors(), this.face, this.faceSize, !!this.game);
       m.map = tex.map;
       m.normalMap = tex.normalMap;
       m.normalScale.set(0.5, -0.5);

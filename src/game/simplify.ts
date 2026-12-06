@@ -80,6 +80,8 @@ interface Grid {
   tris: number;
   ver: number;
   closed: boolean;
+  /** Its last row lies on its first: a loop (the ring a strap hangs by, the frame of a buckle, the rim of a lens). */
+  loop: boolean;
   care: number;
   sides: number;
   /** Rows and columns that stay whatever they cost, and pairs of them (first * 65536 + last) that keep a line between them. */
@@ -138,7 +140,7 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
     for (let k = 0; k < mesh.grids.length; k += 3) {
       const base = mesh.grids[k], R = mesh.grids[k + 1], C = mesh.grids[k + 2];
       for (let v = base; v < base + R * C; v++) owner[v] = grids.length;
-      grids.push({ m, base, R, C, rows: Array.from({ length: R }, (_, i) => i), cols: Array.from({ length: C }, (_, i) => i), flip: false, sum: new Int32Array(R * C), gone: new Int32Array(R * C), tris: 0, ver: 0, closed: false, care: (mesh.care ?? 1) * (mesh.cares?.[k / 3] ?? 1), sides: Math.max(3, mesh.sides?.[k / 3] ?? 3), fixed: [new Set(), new Set()], apart: [new Set(), new Set()], on: new Set(), layered: false, held: [new Map(), new Map()] });
+      grids.push({ m, base, R, C, rows: Array.from({ length: R }, (_, i) => i), cols: Array.from({ length: C }, (_, i) => i), flip: false, sum: new Int32Array(R * C), gone: new Int32Array(R * C), tris: 0, ver: 0, closed: false, loop: false, care: (mesh.care ?? 1) * (mesh.cares?.[k / 3] ?? 1), sides: Math.max(3, mesh.sides?.[k / 3] ?? 3), fixed: [new Set(), new Set()], apart: [new Set(), new Set()], on: new Set(), layered: false, held: [new Map(), new Map()] });
     }
     for (let k = 0; k < (mesh.frame?.length ?? 0); k += 3) grids[first + mesh.frame![k]]?.fixed[mesh.frame![k + 1]].add(mesh.frame![k + 2]);
     for (let k = 0; k < (mesh.pockets?.length ?? 0); k += 4) grids[first + mesh.pockets![k]]?.apart[mesh.pockets![k + 1]].add(mesh.pockets![k + 2] * 65536 + mesh.pockets![k + 3]);
@@ -193,6 +195,8 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
     // a closed grid carries its seam twice: the last column lies on the first
     g.closed = g.C > 3;
     for (let r = 0; r < g.R && g.closed; r++) if (!same(p, P(g, r, 0), P(g, r, g.C - 1))) g.closed = false;
+    g.loop = g.R > 3;
+    for (let c = 0; c < g.C && g.loop; c++) if (!same(p, P(g, 0, c), P(g, g.R - 1, c))) g.loop = false;
     // quads there → prefix sums, so any block of them is counted in one step
     const s = g.sum, e = g.gone, C = g.C;
     const q = s.slice();
@@ -379,8 +383,10 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
     if (k <= 0 || k >= line.length - 1) return Infinity;
     // a ring keeps three sides, a strip two lines
     if (line.length <= (axis && g.closed ? g.sides + 1 : 2)) return Infinity;
-    const lo = line[k - 1], hi = line[k + 1];
-    if (g.fixed[axis].has(id) || g.apart[axis].has(lo * 65536 + hi)) return Infinity;
+    // a loop keeps three sides too, or goes whole: with two it is one bar, there and back (a ring closed up, a rim folded flat)
+    const whole = !axis && g.loop && line.length === 4;
+    const lo = whole ? line[0] : line[k - 1], hi = whole ? line[3] : line[k + 1];
+    if (g.fixed[axis].has(id) || g.apart[axis].has(lo * 65536 + hi) || (whole && (g.fixed[0].has(line[1]) || g.fixed[0].has(line[2])))) return Infinity;
     // the last row between two ends that are points: without it there is nothing left to draw
     if (mesh.whole && !axis && line.length === 3 && [lo, hi].every((r) => g.cols.every((c) => same(mesh.pos, P(g, r, g.cols[0]), P(g, r, c))))) return Infinity;
     let worst = 0;
@@ -507,7 +513,8 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
     const line = c.axis ? g.cols : g.rows;
     const k = line.indexOf(c.id);
     if (k <= 0 || k >= line.length - 1) continue;
-    line.splice(k, 1);
+    if (!c.axis && g.loop && line.length === 4) line.splice(1, 2);
+    else line.splice(k, 1);
     g.ver++;
     when++;
     g.held[c.axis].delete(c.id);
