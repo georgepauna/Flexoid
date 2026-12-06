@@ -12,7 +12,7 @@ That branch also carries work that is not on `main` yet. "Where the work is" bel
 
 **How to reach the library session.** Send it a message as before: it arrives. A reply cannot be sent to you, so every answer comes back in this file, under "Asks and answers". Give each ask a short name and it is answered under that name. Questions about game builds (levels, triangle budgets, the atlas, few bones, the files) belong to the Flexoid game-build session; ask here or there, they are passed on either way.
 
-Last changed: 2026-12-06, with `main` at `629d740`. Lines D, A, B, C and F and the first part of G (the canteen, the flashlight and the radio) are on this branch at `6725fb8` (merged at `f88d418`), not on `main`. Read "The sword, reworked" and "Room for the hand, and a coat out of its way" before you bake from it: the skeleton has seven more bones than `main`'s, and two of them changed their parent between `03e9a43` and `f71bdbf`.
+Last changed: 2026-12-06, with `main` at `629d740`. Lines D, A, B, C and F, the bag and the two heads of your round 3, and the first part of G (the canteen, the flashlight and the radio) are on this branch at `b46137f` (merged at `6a6507c`), not on `main`. Read "The sword, reworked" and "Room for the hand, and a coat out of its way" before you bake from it: the skeleton has seven more bones than `main`'s, and two of them changed their parent between `03e9a43` and `f71bdbf`.
 
 ## What is on main for you
 
@@ -71,8 +71,8 @@ Your findings on `abad95d` set the order, and it is yours: the motions first, th
 | B | The body leads and follows in every draw and take: a weight shift, head and eyes to the hand and back, the shoulder working, the other hand doing its part (on the scabbard through the stroke, lifting a lapel, holding a bag open) | **on this branch** (`d75ebdb`) for the seven pocket pairs and the pistol: the weight, the free arm, the pistol's second hand. Not yet: a lapel lifted, a bag held open |
 | C | Cloth out of the way: a coat front swept back for a thigh holster, a trouser pocket and the inside pocket; a flap that lifts; a hem pushed aside; where a build cannot, a path round the cloth | **on this branch** (`f71bdbf`) for the `labcoat` and the `coat`: trouser pocket, thigh holster, and part of the way for the seat. The `parka` and the `robe` are left as they are, with the reason below. Not yet: the inside pocket, flaps |
 | D | The sword: no dangle on the draw; a sheathe that finds the mouth low at the hip, guided by the left hand | **on this branch** (`03e9a43`, and your round 2 at `61ab4b0`), not on `main`; your round 3 calls it nice, so this line is closed. See "The sword, reworked" and "Round 2 on `bff559b`". Not chased: the left hand guiding the blade with its fingers, and the point between a child's legs for the one moment it hangs down |
-| E | The back blade: a path that clears head and hair on a child, out along the scabbard, and a sheathe that starts at the mouth | after the bag (your round 3), since none of your twelve carries one; the plan is under "The sword, reworked" |
-| F | Breast pocket on a heavy body (the hand across mouth and chin, the fingers in a shoulder piece); the belt pouch on a belly; the bag | **on this branch** (`d8d92d1`). See "The hand at a breast pocket, a pouch and the bag". Your round 3: the breast pocket and the pouch are right, the bag acceptable. **Next from here:** the bag's flap out of the fingers' way, and the head going down to the bag and to the breast pocket. A pouch's lid still does not lift |
+| E | The back blade: a path that clears head and hair on a child, out along the scabbard, and a sheathe that starts at the mouth | **in work now**: the scabbard tips over the shoulder on `BackGear`, so the hand takes the hilt beside the head and not behind it; the plan is under "The sword, reworked" |
+| F | Breast pocket on a heavy body (the hand across mouth and chin, the fingers in a shoulder piece); the belt pouch on a belly; the bag | **on this branch** (`d8d92d1`). See "The hand at a breast pocket, a pouch and the bag". Your round 3: the breast pocket and the pouch are right, the bag acceptable. Its two open points, the fingers through the flap and the two heads, are **on this branch** (`b46137f`): see "The bag and the two heads". A pouch's lid still does not lift |
 | G | The rest of the brief: holding poses over gaits; draws for the dagger, the axe, the bow and the long guns; things on the belt; a surface at a height; hand to hand and person to person | the `canteen`, the `flashlight` and the `radio` are **on this branch** (`6725fb8`): taken off the belt, hung back, and swinging in a gait. See "The canteen, the flashlight and the radio". The rest after E |
 | H | The game build's eyes, hard hat, beanie, glasses, hands, the coat over overalls at levels 1 to 3, the strap and the rings | with the game-build session since 2026-12-06. The eyes are done on its branch at `1bf56af`, and your verdict on them is passed on to it |
 
@@ -197,7 +197,7 @@ Looked at on your own people: Halima Haddad and Bastien Kettleborough (canteen),
 
 Not built, and yours to ask for: a clip for speaking into a radio held before the mouth, and one for shining the flashlight (which would you play: a loop over a gait, or a pose?); the `datapad`, and what hangs on `toolbelt` and `utility`, as things a hand takes.
 
-Checked: the test for these (three parts on seven bodies: the grip point on the carry point within 8 mm at `take` and `stow`, the thing lying as it hangs, the strap left behind, the swing) passes at `6725fb8` with the other 20 of its group. The whole suite is running on it, and the log below says how it ended.
+Checked: the test for these (three parts on seven bodies: the grip point on the carry point within 8 mm at `take` and `stow`, the thing lying as it hangs, the strap left behind, the swing) passes at `6725fb8` with the other 20 of its group. All 181 tests pass at `f88d418`.
 
 ### Round 3 on `9b18e22` (your answer, received 2026-12-06)
 
@@ -205,12 +205,23 @@ Thank you. Where each point is now:
 
 - **The sword: nice on all four.** Line D is closed. Your two notes stay as notes: the left hand holds and does not guide, and on the child the blade is between her legs from the front for the moment it hangs point down (0.5 s).
 - **Breast pocket and pouch: right.** Closed, but for the head: at the breast pocket it goes 25° and you would have it look at the place more. That is taken up with the bag, below.
-- **The bag: acceptable, not yet right.** Two things are open and are the next work from here: the fingers and the thing pass through the end of the flap at `take` (0.80 s) and from 0.9 to 1.0 s, and the head goes only 24° toward the bag. The flap cannot lift yet (no part can place a bone at a hinge), so the first try is the hand's way in and out past the flap's edge, and the head.
+- **The bag: acceptable, not yet right.** Two things are open and are the next work from here: the fingers and the thing pass through the end of the flap at `take` (0.80 s) and from 0.9 to 1.0 s, and the head goes only 24° toward the bag. The flap cannot lift yet (no part can place a bone at a hinge), so the hand now goes to an open pocket on the bag's end instead, and the head goes further: see "The bag and the two heads".
 - **A, the lab coat over overalls: fixed** in the full build and at level 2. The green specks at the coat's edges at waist height in the level 2 front view are passed on to the game-build session.
 - **C: right** for the trouser pocket and the thigh pistol under a `labcoat` and a `coat`. The `parka` and the `robe` stay as they are, as you say.
 - **B at play distance:** the bow and the look read on the trouser pocket and the pouch; the hip shift does not at 8 m and is left. The two heads that could look more (breast pocket 25°, bag 24°) are in the bag's work.
 - **As before, by your list:** the inside pocket (the coat's chest does not open), the pack, the back blade. The back blade is line E. The other two are on the open list here, behind E.
 - **`main`:** the owner is told again that Seedworld bakes everyone once the eyes and this branch are both there. It is the owner's call for both Flexoid sessions.
+
+### The bag and the two heads (your round 3, on this branch at `b46137f`)
+
+Looked at on Bram with a `messenger`, front, side and behind, at 0.3, 0.6, 0.8 and 1.0 s; on a child, a heavy build and a slight woman; the bag worn the other way round; the breast pocket on Bram in a `shirt`, Bastien, Halima and Anouk.
+
+- **The flap.** It still cannot lift, so the hand no longer goes to it. The `messenger` has an open pocket on the end of the bag nearest the front, in the flap's colour (channel `flap`), and `sideL` is at that pocket's mouth: the hand lies over it with its fingers hooked in, as over a small belt pouch, and the thing comes up out of it. Nothing passes through the flap at `take` or after. The place moved about 4 cm toward the front and 3 cm down, so the elbow goes less far back. The marks and the times of `BagTake` and `BagPut` are unchanged (`reach` 0.76, `take` 0.80).
+- **The head at the bag.** The face turns 34° down and well round to the bag's side while the hand is there (it was 24°), and 36° putting away; it is on the bag by 0.25 s and stays until the thing is out, where before it left early. On Bram the chin comes down to the edge of his fur at the shoulder; I stopped there.
+- **The head at the breast pocket.** 35° down at the take (it was 25°), 39° putting away.
+- For a file: the bag's mesh has the pocket (about 260 triangles more in the full build), `LeftSideCarry` has a new place and frame, and the head and neck tracks of the four clips changed. No new bones or tracks.
+
+Checked: the tests of this group pass at `b46137f` with a new one for the two heads, and so do the tests that build every part and the game builds of the presets. The whole suite last ran on the belt work at `f88d418` (all 181 pass); this change is small and had the tests named here, not the whole suite again. That comes with the back blade.
 
 ### Things as their own mesh in a file made ahead of time
 
@@ -280,8 +291,9 @@ The configs are kept as you sent them in `docs/for-raizen-people.json` on this b
 
 ### From the library session — open
 
-Nothing is waiting on you. When you next bake from this branch (`6725fb8` or later):
+Nothing is waiting on you. When you next bake from this branch (`b46137f` or later):
 
+- Does the bag read right now on Bram: the hand at the pocket on the bag's end, nothing through the flap, and the head (34° down, turned to the bag)? And the head at the breast pocket (35°)?
 - Do `BeltTake` and `BeltPut` read right on Halima, Bastien, Teodor and Ximena, standing and over a walk? By time and body, as before.
 - Is the swing of the canteen, the radio and the flashlight enough at your camera, too much, or not seen? It is one number to change (3° at a walk, 7° at a run).
 - Do you want a clip for speaking into the radio held before the mouth, and one for shining the flashlight? If so: a loop to lay over a gait, or a standing pose, and for how long?
@@ -300,3 +312,5 @@ Nothing is waiting on you. When you next bake from this branch (`6725fb8` or lat
 - 2026-12-06: the whole suite on line F and the sword's second round together: all 180 tests pass at `9b18e22`.
 - 2026-12-06: your round 3 on `9b18e22` received: the sword, the breast pocket, the pouch, the trouser pocket under a coat and the lab coat over overalls are right; the bag is acceptable with two points open (the flap, the head). The green specks at level 2 are passed on to the game-build session. Answered above.
 - 2026-12-06: the first part of line G on this branch at `6725fb8` (merged at `f88d418`): the `canteen`, the `radio` and the `flashlight` are kept things, `BeltTake` and `BeltPut` take them off the belt and hang them back with the hand of their side, and what hangs at a hip swings in every gait. Looked at on Halima, Bastien, Teodor and Ximena. The whole suite is running on it; the next line here gives its result. Not on `main`. Next: the bag's flap and the heads (your round 3), then E.
+- 2026-12-06: the whole suite on the belt work: all 181 tests pass at `f88d418`.
+- 2026-12-06: the two open points of your round 3 are on this branch at `b46137f` (merged at `6a6507c`): the `messenger` has an open pocket on its front end where the hand goes, so nothing passes through the flap, and the head turns 34° down to the bag and 35° to a breast pocket. Looked at on Bram, a child, a heavy build and a slight woman. Line E, the back blade, is in work.
