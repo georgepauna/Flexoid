@@ -95,10 +95,11 @@ export interface Kept {
 /**
  * What a coat whose fronts can be swept back (tag `swept`, `SkirtOpts.sweep`) lays over a place, and how far that
  * side's front goes round the thigh to the back to be clear of a hand there: past the side for a holster on the
- * thigh, to the side for a trouser pocket, part of the way for the pocket on the seat, which the arm reaches under it.
+ * thigh, to the side for a trouser pocket and for what hangs at the hip (a scabbard that is laid level, a holster),
+ * part of the way for the pocket on the seat, which the arm reaches under it.
  */
 export function underTails(id: CarryId): Aside | undefined {
-  const m = /^(pocket|thigh|seat)([LR])$/.exec(id);
+  const m = /^(pocket|thigh|seat|hip)([LR])$/.exec(id);
   if (!m) return undefined;
   const by = m[1] === 'thigh' ? 150 : m[1] === 'seat' ? 60 : 110;
   return { bone: m[2] === 'L' ? 'LeftSkirt' : 'RightSkirt', to: [0, m[2] === 'L' ? by : -by, 0] };

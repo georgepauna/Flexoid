@@ -2119,7 +2119,8 @@ describe('things kept on the body', () => {
       const low = (why: string) => expect((world(f.grips.R).y - world(f.bones.Chest).y) / K, `${what}: ${why}`).toBeLessThan(0.05);
       for (const name of ['DrawSword', 'SheatheSword'] as const) {
         let last: Quaternion[] | null = null, most = 0, tilt = 0;
-        const [from, to] = name === 'DrawSword' ? [markAt(name, 'reach'), CLIP_INFO[name].duration] : [0.6, markAt(name, 'stow')];
+        // putting away, from when the point is at the mouth: on the way there it is lowered in front, point down
+        const [from, to] = name === 'DrawSword' ? [markAt(name, 'reach'), CLIP_INFO[name].duration] : [markAt(name, 'stow') - 0.5, markAt(name, 'stow')];
         for (let t = 0; t < CLIP_INFO[name].duration; t += 1 / 30) {
           at(f, name, t);
           // a hand that flips over from one frame to the next, on a forearm that does not, is what shows as a blade that dangles
@@ -2129,6 +2130,12 @@ describe('things kept on the body', () => {
           tilt = Math.max(tilt, angle(new Quaternion(), f.bones.LeftHipGear.quaternion));
           // steep in a scabbard that hangs is -0.84; level, and swung round to the guard, it never points down
           if (t >= from && t <= to) expect(blade().y, `${what} ${name} at ${t.toFixed(2)}: the blade does not hang`).toBeGreaterThan(-0.6);
+          if (name === 'SheatheSword' && t <= to) {
+            // home from the guard the hilt stays low and the elbow under its shoulder, and once the point is down it is not brought across the chest
+            expect((world(f.grips.R).y - world(f.bones.Chest).y) / K, `${what} at ${t.toFixed(2)}: the hilt on the way home`).toBeLessThan(0.05);
+            expect((world(f.bones.RightLowerArm).y - world(f.bones.RightUpperArm).y) / K, `${what} at ${t.toFixed(2)}: the elbow on the way home`).toBeLessThan(-0.08);
+            if (t >= 0.45) expect(blade().y, `${what} at ${t.toFixed(2)}: the point is down`).toBeLessThan(-0.25);
+          }
         }
         expect(most, `${what} ${name}: the hand turns with its arm`).toBeLessThan(20);
         expect(tilt, `${what} ${name}: the scabbard is laid level`).toBeGreaterThan(25);
@@ -2144,6 +2151,10 @@ describe('things kept on the body', () => {
       low('clear');
       at(f, 'SheatheSword', markAt('SheatheSword', 'stow') - 0.4);
       low('at the mouth');
+      // and in the guard it is before the breastbone, clear of the face of someone who stoops
+      at(f, 'DrawSword', CLIP_INFO.DrawSword.duration - 1e-4);
+      low('in the guard');
+      expect((world(f.bones.Head).y - world(f.grips.R).y) / K, `${what}: the hilt under the chin`).toBeGreaterThan(0.14);
       // the other hand is on the scabbard while it is level
       at(f, 'SheatheSword', markAt('SheatheSword', 'stow') - 0.2);
       expect(world(f.bones.LeftHand).distanceTo(world(f.carry.hipL!.node)) / K, `${what}: the left hand holds it`).toBeLessThan(0.3);
@@ -2237,6 +2248,30 @@ describe('things kept on the body', () => {
       for (const name of ['Walk', 'Sit', 'Wave', 'BreastPocketTake'] as const) for (const t of [0.2, 0.6]) {
         at(f, name, t);
         for (const b of skirts) expect(turn(f, b), `${what} ${name}: ${b} at rest`).toBeLessThan(0.01);
+      }
+      f.dispose();
+    }
+    // what hangs at the hip is under the front as a pocket is: the scabbard's side for the sword, the holster's for the pistol
+    for (const [hip, b, o, names] of [['scabbard', 'LeftSkirt', 'RightSkirt', ['DrawSword', 'SheatheSword']], ['holster', 'RightSkirt', 'LeftSkirt', ['DrawPistol', 'HolsterPistol']]] as const) {
+      const f = new Flexoid({ parts: { top: 'labcoat', bottom: 'jeans', hip } }, { faceResolution: 64 });
+      for (const name of names) {
+        let far = 0;
+        for (let t = 0; t < CLIP_INFO[name].duration; t += 1 / 30) {
+          at(f, name, t);
+          far = Math.max(far, turn(f, b));
+          expect(turn(f, o), `${hip} ${name}: the other front hangs`).toBeLessThan(0.01);
+        }
+        expect(far, `${hip} ${name}: the front goes back`).toBeGreaterThan(100);
+        expect(far, `${hip} ${name}: and no further`).toBeLessThan(120);
+        for (const t of [0, CLIP_INFO[name].duration - 1e-4]) {
+          at(f, name, t);
+          expect(turn(f, b), `${hip} ${name}: it hangs at ${t.toFixed(1)}`).toBeLessThan(0.5);
+        }
+      }
+      // back before the blade's point comes to the mouth
+      if (hip === 'scabbard') {
+        at(f, 'SheatheSword', markAt('SheatheSword', 'stow') - 0.5);
+        expect(turn(f, b), 'clear as the point comes').toBeGreaterThan(95);
       }
       f.dispose();
     }

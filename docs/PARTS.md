@@ -144,7 +144,7 @@ Parts never test each other's ids. They read tags:
 | top | `lowneck` | neckline below the collarbone | neckwear |
 | top | `skintight`, `fitted` | a second skin; cut close (a tank, a crop top, a dress bodice) | `bustSpan`: how closely the cloth follows a bust |
 | top | `skirted` | has skirts or tails below the waist | bottoms, belts, capes, mending patches |
-| top | `swept` | open below the waist, with fronts a hand can hold back (`sweep` on its skirt) | the clips that go to a pocket or a holster under them |
+| top | `swept` | open below the waist, with fronts a hand can hold back (`sweep` on its skirt) | the clips that go to a pocket, a holster or a scabbard under them |
 | top, bottom | `armor` | plate thickness (`LAYER.armor`) | everything strapped over it, gloves, mending patches |
 | bottom | `trousers`, `bulky`, `short` | leg coverage and thickness | leg gear, boots, skirts and tails worn over them |
 | bottom | `full` | full in the thigh though not thick all over (knee breeches) | skirts and tails worn over them, which give it the room of `bulky` |

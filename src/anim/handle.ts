@@ -76,6 +76,12 @@ interface Draw {
   swing?: V3[];
   swung?: number;
   whip?: number;
+  /**
+   * Putting it away, the way home where that is not the way out backwards: a point to go through and a swing of its
+   * own, both written as `via` and `swing` are (in the order of the draw), and when the blade is round. A draw that
+   * cuts out and round at shoulder height comes home low, the point dropping past the knee to the mouth.
+   */
+  home?: { via?: Draw['via']; swing?: V3[]; swung?: number };
   /** The body goes over into the ready pose, and the hand settles there. */
   body: [number, number];
   into: [number, number];
@@ -134,6 +140,9 @@ function draw(o: Draw): (p: Pose, x: number, care: number, back?: boolean) => vo
     Object.assign(_r, p.footR);
     const k = smoothstep(o.body[0], o.body[1], x);
     const to = mixPose(p, o.ready, k);
+    const home = back ? o.home : undefined;
+    const via = home?.via ?? o.via;
+    const swing = home?.swing ?? o.swing;
     if (o.steps) {
       // a step with each foot, the hips over the one that stands and giving as the other lands
       const kl = smoothstep(o.steps.L[0], o.steps.L[1], x), kr = smoothstep(o.steps.R[0], o.steps.R[1], x);
@@ -161,7 +170,8 @@ function draw(o: Draw): (p: Pose, x: number, care: number, back?: boolean) => vo
     const held = 1 - smoothstep(o.clear, o.clear + (o.free ?? 0.22), x);
     const settle = smoothstep(o.into[0], o.into[1], x);
     // the trunk goes with the hand to the handle and comes away as the thing comes out
-    const lean = pulse(x, 0, o.on * 0.75, o.out[1] - 0.12, o.out[1] + 0.25);
+    // putting it away the trunk is over the mouth before the point comes to it
+    const lean = back && o.home ? pulse(x, 0, o.on * 0.75, o.out[1] + 0.08, o.out[1] + 0.42) : pulse(x, 0, o.on * 0.75, o.out[1] - 0.12, o.out[1] + 0.25);
     const twist = ((o.turn ?? 0) - (o.hips ?? 0)) * 0.5 * lean;
     p.q.Hips.premultiply(ry((o.hips ?? 0) * lean));
     p.q.Spine.premultiply(ry(twist)).multiply(rx((o.bow ?? 0) * 0.5 * lean));
@@ -172,13 +182,13 @@ function draw(o: Draw): (p: Pose, x: number, care: number, back?: boolean) => vo
     p.hipsOffset.y -= (o.dip ?? 0) * lean;
     if (o.look) {
       // a glance at it on the way out; putting it away, the eyes stay on the mouth until the point is in
-      const last = o.via ? o.via.span[1] : o.out[1];
+      const last = via ? via.span[1] : o.out[1];
       const see = pulse(x, 0, o.on * 0.6, lerp(o.out[0], last - 0.1, care), lerp(o.out[1], last + 0.15, care)) * lerp(0.4, 1, care);
       p.q.Neck.multiply(ypr(o.look[0] * 0.4 * see, o.look[1] * 0.4 * see, 0));
       p.q.Head.multiply(ypr(o.look[0] * 0.6 * see, o.look[1] * 0.6 * see, 0));
     }
     const list: Reach[] = [{ at: [0, 0, 0], space: 'carry', out, mix: at, elbow: o.elbow && o.elbowOut ? mix3(o.elbow, o.elbowOut, out) : o.elbow, from: o.from }];
-    if (o.via) list.push({ at: o.via.at, space: 'body', elbow: o.via.elbow, hand: held, from: o.from, mix: smoothstep(o.via.span[0], o.via.span[1], x) });
+    if (via) list.push({ at: via.at, space: 'body', elbow: via.elbow, hand: held, from: o.from, mix: smoothstep(via.span[0], via.span[1], x) });
     if (ready) list.push({ ...ready, hand: held, mix: settle });
     else for (const r of list) r.mix = (r.mix ?? 1) * (1 - settle);
     p.reach(H, list[0]);
@@ -190,10 +200,10 @@ function draw(o: Draw): (p: Pose, x: number, care: number, back?: boolean) => vo
     p.fingers(H, lerp(lerp(0.45, 0.14, open), shut, grab), index === null ? null : lerp(shut, index, settle), null);
     // in line with what keeps it until it is clear, then round to where the ready pose points it
     const end = to.grips[H];
-    if (o.swing) {
-      const keys = end?.up && end.up !== 'other' ? [...o.swing, end.up] : o.swing;
-      // past the last by a share of the last turn, and back
-      const w = whip(x);
+    if (swing) {
+      const keys = end?.up && end.up !== 'other' ? [...swing, end.up] : swing;
+      // past the last by a share of the last turn, and back; home in one even turn
+      const w = home?.swing ? smoothstep(o.clear, home.swung ?? swung, x) : whip(x);
       const f = Math.min(w, 1) * (keys.length - 1) + Math.max(0, w - 1);
       const i = Math.max(0, Math.min(keys.length - 2, Math.floor(f)));
       p.grip(H, { up: keys.length > 1 ? mix3(keys[i], keys[i + 1], f - i) : keys[0], mix: end ? 1 : pulse(x, o.clear - 0.1, o.clear, o.into[0] + 0.1, o.into[1]), stowed: held });
@@ -221,6 +231,7 @@ const sword = draw({
   swing: [[0.4, -0.35, -0.85], [0.95, -0.15, 0.1], [0.45, 0.15, 0.9], [-0.1, 0.55, 0.85]],
   swung: 1.12,
   whip: 0.25,
+  home: { via: { at: [0.12, -0.06, 0.4], elbow: [0.6, -1, -0.2], span: [0.72, 0.94] }, swing: [[0.4, -0.35, -0.85], [0.3, -0.9, -0.25], [0.1, -0.62, 0.78]], swung: 1.16 },
   body: [0.3, 1.1],
   into: [0.74, 1.22],
   clear: 0.72,
