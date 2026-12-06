@@ -905,38 +905,47 @@ registerPart({
     const d = c.d;
     const leg = c.t.legL;
     const L = leg.length;
-    // over whatever top is worn, but inside a long coat
-    const inside = c.has('top', 'skirted') || c.has('top', 'armor');
+    // Over whatever top is worn, but under plate, and under a top with a skirt: there the denim lies on the body, and of
+    // the bib only what an open front shows is made. On the top's own layer its seat came through a coat's tails, and
+    // the bib stood on a tunic without its straps.
+    const under = c.has('top', 'skirted');
+    const open = under && c.has('top', 'open');
+    const bib = !under || open;
+    const inside = under || c.has('top', 'armor');
     const base = !c.worn.top ? LAYER.bottom + 0.002 : inside ? LAYER.top + 0.0015 : topLayer(c) + 0.0025;
     const ease = topEase(c);
     const hips = t.m('hips');
-    const W: Fit = (th, tt) => lerp(LAYER.bottom + 0.002, base + ease(th, tt), smoothstep(hips * 0.6, hips * 1.02, tt));
-    const wOff: Off = (_k, th, tt) => W(th, tt);
-    const waist = t.m('belt', 0.06);
-    const bibTop = t.m('chest', 0.035);
-    const backTop = t.m('chest', 0.0);
     const dist = (th: number, a: number) => {
       let x = Math.abs(th - a) % TAU;
       if (x > Math.PI) x = TAU - x;
       return x;
     };
+    const shown = (th: number) => (!under ? 1 : open ? 1 - smoothstep(0.9, 1.3, dist(th, FRONT)) : 0);
+    const W: Fit = (th, tt) => lerp(LAYER.bottom + 0.002, base + ease(th, tt), shown(th) * smoothstep(hips * 0.6, hips * 1.02, tt));
+    const wOff: Off = (_k, th, tt) => W(th, tt);
+    const waist = t.m('belt', 0.06);
+    const bibTop = t.m('chest', 0.035);
+    const backTop = t.m('chest', 0.0);
     const bibW = 0.5;
-    const line: Line = (th) => waist + (bibTop - waist) * (1 - smoothstep(bibW, bibW + 0.2, dist(th, FRONT))) + (backTop - waist) * (1 - smoothstep(0.12, 0.8, dist(th, BACK)));
+    const line: Line = (th) => waist + (bib ? (bibTop - waist) * (1 - smoothstep(bibW, bibW + 0.2, dist(th, FRONT))) : 0) + (under ? 0 : (backTop - waist) * (1 - smoothstep(0.12, 0.8, dist(th, BACK))));
     c.loft('main', 'torso', { from: 0, to: line, offset: wOff, lipEnd: 0.005, rows: 56, cols: 64 });
     // doubled seams: round the waist, along the top of the bib
     const st: Fit = (th, tt) => W(th, tt) + 0.0006;
     for (const y of [waist - 0.012 / TL, waist - 0.03 / TL]) rings(c, 'stitch', 'torso', [y], st, 0.0013);
-    strokes(c, 'stitch', 'torso', st, [[bibTop - 0.014 / TL, bibTop - 0.014 / TL, FRONT - bibW + 0.03, FRONT + bibW - 0.03]], { taper: false, width: 0.0013, n: 10 });
-    for (const s of [1, -1]) strokes(c, 'stitch', 'torso', st, [[waist, bibTop - 0.014 / TL, FRONT + s * (bibW + 0.13), FRONT + s * (bibW - 0.03)]], { taper: false, width: 0.0013, n: 10 });
+    if (bib) {
+      strokes(c, 'stitch', 'torso', st, [[bibTop - 0.014 / TL, bibTop - 0.014 / TL, FRONT - bibW + 0.03, FRONT + bibW - 0.03]], { taper: false, width: 0.0013, n: 10 });
+      for (const s of [1, -1]) strokes(c, 'stitch', 'torso', st, [[waist, bibTop - 0.014 / TL, FRONT + s * (bibW + 0.13), FRONT + s * (bibW - 0.03)]], { taper: false, width: 0.0013, n: 10 });
+    }
     tailoring(c, 'main', waist, wOff, { ink: 'ink' });
-    // the bib pocket, split for a pencil
-    const p0 = t.m('chest', -0.095);
-    const p1 = t.m('chest', -0.012);
-    patch(c, 'pocket', 'torso', p0, p1, FRONT - 0.3, FRONT + 0.3, wOff, 0.0034, 5);
-    strokes(c, 'stitch', 'torso', (th, tt) => W(th, tt) + 0.0036, [[p0 + 0.01 / TL, p1 - 0.008 / TL, FRONT + 0.14, FRONT + 0.14], [p1 - 0.012 / TL, p1 - 0.012 / TL, FRONT - 0.26, FRONT + 0.26]], { taper: false, width: 0.0012 });
+    if (bib) {
+      // the bib pocket, split for a pencil
+      const p0 = t.m('chest', -0.095);
+      const p1 = t.m('chest', -0.012);
+      patch(c, 'pocket', 'torso', p0, p1, FRONT - 0.3, FRONT + 0.3, wOff, 0.0034, 5);
+      strokes(c, 'stitch', 'torso', (th, tt) => W(th, tt) + 0.0036, [[p0 + 0.01 / TL, p1 - 0.008 / TL, FRONT + 0.14, FRONT + 0.14], [p1 - 0.012 / TL, p1 - 0.012 / TL, FRONT - 0.26, FRONT + 0.26]], { taper: false, width: 0.0012 });
+    }
     // buttons at the side openings
-    for (const s of [0, Math.PI]) rivets(c, 'metal', 'torso', waist - 0.02 / TL, [s], W(s, waist) + 0.0008, 0.0062);
-    for (const s of [0, Math.PI]) rivets(c, 'metal', 'torso', waist - 0.06 / TL, [s], W(s, waist) + 0.0008, 0.0062);
+    if (!under) for (const y of [0.02, 0.06]) for (const s of [0, Math.PI]) rivets(c, 'metal', 'torso', waist - y / TL, [s], W(s, waist) + 0.0008, 0.0062);
     // straps: from the point of the back, over the shoulders, to a buckle on each corner of the bib
     const sY = d.shoulderY;
     const gap = !c.worn.top ? LAYER.under + 0.0055 : inside ? LAYER.under + 0.004 : base + 0.0025;
@@ -946,7 +955,7 @@ registerPart({
     const yf = t.sOf(bibTop) - 0.012 - sY;
     const keys = [[-84, yb], [-76, lerp(yb, 0, 0.5)], [-64, -0.045], [-50, 0.004], [-24, 0.046], [22, 0.05], [52, 0.004], [61, lerp(yf, 0, 0.55)], [64, yf]];
     const path = smooth(keys, 4);
-    for (const sgn of [1, -1]) {
+    for (const sgn of bib ? [1, -1] : []) {
       const pts = path.map(([th, dy]) => onTorso(c, sgn > 0 ? th * DEG : Math.PI - th * DEG, sY + dy, gap, clear));
       const hook = pts[pts.length - 1];
       const sk = skin(hook.p).slice() as Skin;

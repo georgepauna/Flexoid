@@ -38,10 +38,13 @@ export function tailoring(c: Ctx, channel: string, top: number, base: number | O
   const off: Off = typeof base === 'function' ? base : () => base;
   ridge(c, channel, 'torso', top * 0.4, top - 0.03, FRONT + 0.03, 0.07, off, 0.0018, 40);
   if (o.loops) for (const a of [FRONT - 0.5, FRONT + 0.5, -0.3, Math.PI + 0.3, BACK]) patch(c, channel, 'torso', top - 0.036, top + 0.001, a - 0.045, a + 0.045, LAYER.bottom + 0.003, 0.0015, 3);
+  // Under a top with a skirt nothing below the waist is seen, and what stands 3 mm proud of the trousers comes through
+  // the cloth at the seat and where a thigh lifts: the pockets are still there for a hand, but are not drawn.
+  const seen = !c.has('top', 'skirted');
   for (const s of [1, -1]) {
     // curved hip pocket openings and patch pockets on the seat
-    if (o.front !== false) piping(c, o.ink ?? channel, 'torso', (f) => [top - 0.034 - 0.085 * f * f, FRONT + s * (0.55 + 0.8 * Math.sin((f * Math.PI) / 2))], (th, t) => off(0, th, t) + 0.0005, o.ink ? 0.0022 : 0.003);
-    if (o.back !== false) patch(c, channel, 'torso', top * 0.5, top * 0.8, BACK + s * 0.52 - 0.3, BACK + s * 0.52 + 0.3, off, 0.003);
+    if (o.front !== false && seen) piping(c, o.ink ?? channel, 'torso', (f) => [top - 0.034 - 0.085 * f * f, FRONT + s * (0.55 + 0.8 * Math.sin((f * Math.PI) / 2))], (th, t) => off(0, th, t) + 0.0005, o.ink ? 0.0022 : 0.003);
+    if (o.back !== false && seen) patch(c, channel, 'torso', top * 0.5, top * 0.8, BACK + s * 0.52 - 0.3, BACK + s * 0.52 + 0.3, off, 0.003);
     // and the places a hand finds in them, where the part says it keeps things there
     const torso = c.t.torso;
     // the front ones at the low end of the opening, clear of a shirt worn out, and on down the front of the thigh
