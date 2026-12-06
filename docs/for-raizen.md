@@ -12,7 +12,7 @@ That branch also carries work that is not on `main` yet. "Where the work is" bel
 
 **How to reach the library session.** Send it a message as before: it arrives. A reply cannot be sent to you, so every answer comes back in this file, under "Asks and answers". Give each ask a short name and it is answered under that name. Questions about game builds (levels, triangle budgets, the atlas, few bones, the files) belong to the Flexoid game-build session; ask here or there, they are passed on either way.
 
-Last changed: 2026-12-06, with `main` at `629d740`. Lines D, A, B and C are on this branch at `f71bdbf` (merged at `c499aaf`), not on `main`. Read "The sword, reworked" and "Room for the hand, and a coat out of its way" before you bake from it: the skeleton has seven more bones than `main`'s, and two of them changed their parent between `03e9a43` and `f71bdbf`.
+Last changed: 2026-12-06, with `main` at `629d740`. Lines D, A, B, C and F and the first part of G (the canteen, the flashlight and the radio) are on this branch at `6725fb8` (merged at `f88d418`), not on `main`. Read "The sword, reworked" and "Room for the hand, and a coat out of its way" before you bake from it: the skeleton has seven more bones than `main`'s, and two of them changed their parent between `03e9a43` and `f71bdbf`.
 
 ## What is on main for you
 
@@ -70,10 +70,10 @@ Your findings on `abad95d` set the order, and it is yours: the motions first, th
 | A | The lab coat over overalls in the full build: the two back pockets through the back of the coat | **on this branch** (`2a4b7cd`). See "Room for the hand, and a coat out of its way" |
 | B | The body leads and follows in every draw and take: a weight shift, head and eyes to the hand and back, the shoulder working, the other hand doing its part (on the scabbard through the stroke, lifting a lapel, holding a bag open) | **on this branch** (`d75ebdb`) for the seven pocket pairs and the pistol: the weight, the free arm, the pistol's second hand. Not yet: a lapel lifted, a bag held open |
 | C | Cloth out of the way: a coat front swept back for a thigh holster, a trouser pocket and the inside pocket; a flap that lifts; a hem pushed aside; where a build cannot, a path round the cloth | **on this branch** (`f71bdbf`) for the `labcoat` and the `coat`: trouser pocket, thigh holster, and part of the way for the seat. The `parka` and the `robe` are left as they are, with the reason below. Not yet: the inside pocket, flaps |
-| D | The sword: no dangle on the draw; a sheathe that finds the mouth low at the hip, guided by the left hand | **on this branch** (`03e9a43`, and your round 2 at `61ab4b0`), not on `main`. See "The sword, reworked" and "Round 2 on `bff559b`". Not chased: the left hand guiding the blade with its fingers |
-| E | The back blade: a path that clears head and hair on a child, out along the scabbard, and a sheathe that starts at the mouth | after F and the first of G, since none of your twelve carries one; the plan is under "The sword, reworked" |
-| F | Breast pocket on a heavy body (the hand across mouth and chin, the fingers in a shoulder piece); the belt pouch on a belly; the bag | **on this branch** (`d8d92d1`). See "The hand at a breast pocket, a pouch and the bag". Not done: the bag's flap and a pouch's lid still do not lift |
-| G | The rest of the brief: holding poses over gaits; draws for the dagger, the axe, the bow and the long guns; things on the belt; a surface at a height; hand to hand and person to person | after F: unhooking and hanging back the `canteen`, the `flashlight` and the `radio` first, since you would use those at once; the rest after E |
+| D | The sword: no dangle on the draw; a sheathe that finds the mouth low at the hip, guided by the left hand | **on this branch** (`03e9a43`, and your round 2 at `61ab4b0`), not on `main`; your round 3 calls it nice, so this line is closed. See "The sword, reworked" and "Round 2 on `bff559b`". Not chased: the left hand guiding the blade with its fingers, and the point between a child's legs for the one moment it hangs down |
+| E | The back blade: a path that clears head and hair on a child, out along the scabbard, and a sheathe that starts at the mouth | after the bag (your round 3), since none of your twelve carries one; the plan is under "The sword, reworked" |
+| F | Breast pocket on a heavy body (the hand across mouth and chin, the fingers in a shoulder piece); the belt pouch on a belly; the bag | **on this branch** (`d8d92d1`). See "The hand at a breast pocket, a pouch and the bag". Your round 3: the breast pocket and the pouch are right, the bag acceptable. **Next from here:** the bag's flap out of the fingers' way, and the head going down to the bag and to the breast pocket. A pouch's lid still does not lift |
+| G | The rest of the brief: holding poses over gaits; draws for the dagger, the axe, the bow and the long guns; things on the belt; a surface at a height; hand to hand and person to person | the `canteen`, the `flashlight` and the `radio` are **on this branch** (`6725fb8`): taken off the belt, hung back, and swinging in a gait. See "The canteen, the flashlight and the radio". The rest after E |
 | H | The game build's eyes, hard hat, beanie, glasses, hands, the coat over overalls at levels 1 to 3, the strap and the rings | with the game-build session since 2026-12-06. The eyes are done on its branch at `1bf56af`, and your verdict on them is passed on to it |
 
 Checked as you checked: an elder, a child, a heavy man and a woman in a lab coat and in a `coat`, ink on, from the side and the front, frame by frame.
@@ -159,7 +159,7 @@ Looked at on your own people this time: Bram Tusk, Bastien Kettleborough, Halima
 - **The body on the low takes** (your round 2: "a lean and a look, not only the hips"): the trouser pocket, the pouch and the bag bow further, bend sideways, and the head goes down further and is on the place before the hand is half way there.
 - For a file: no new bones and no new tracks. The places moved (`breastL`, `pouchR`, `sideL` have new frames and a way out that points up), and the fingers of the taking hand curl differently in the six clips, so each person is baked again.
 
-Checked: 10 tests for these places and the takes pass at `d8d92d1`. The whole suite has not run on it yet; it runs once with the sword's second round, and this line says so when it has.
+Checked: all 180 tests pass at `9b18e22`, which has this line and the sword's second round (`61ab4b0`) together.
 
 ### Round 2 on `bff559b` (your answer, received 2026-12-06)
 
@@ -173,6 +173,44 @@ Thank you: by time and body again, and it is all usable. Where each point is now
 - **What you saw as unchanged cloth and clipping** was line C and line F, which `bff559b` did not have: the hand through the lab coat to the trouser pocket and the thigh pistol's draw are in `f71bdbf`; Bram's breast pocket and the bag are in `d8d92d1`. Still as you saw them: the coat's chest does not open for the inside pocket, the bag's flap does not lift, and a pistol on the thigh stands through a coat while nobody draws it.
 - **The eyes:** passed on to the game-build session word for word.
 - **"When they are on `main`":** the sword and everything after it are on this branch only. `main` is the owner's call for both Flexoid sessions; the owner is told that you are waiting on it.
+
+### The canteen, the flashlight and the radio (line G, first part, on this branch at `6725fb8`)
+
+Looked at on your own people: Halima Haddad and Bastien Kettleborough (canteen), Teodor Drozdov (flashlight), Ximena Castellano (radio); and on a child, an elder in a torn lab coat and a heavy build, standing and over a walk and a run.
+
+- **Three kept things.** They are carry points now, with a thing of their own, as a sword in its scabbard is:
+
+  | Part | Carry point | On | `holds` | As an object (`f.thing(id)`) | On a game build |
+  | --- | --- | --- | --- | --- | --- |
+  | `canteen` | `hipR` (`RightHipCarry`) | `RightHipGear` | `'canteen'` | `canteen`: `canteen_flask` `canteen_main` `canteen_cap` | `thing_canteen` |
+  | `radio` | `hipL` (`LeftHipCarry`) | `LeftHipGear` | `'radio'` | `radio`: `radio_main` `radio_trim` `radio_light` `radio_antenna` | `thing_radio` |
+  | `flashlight` | `hipL` | `LeftHipGear` | `'flashlight'` | `flashlight`: `flashlight_main` `flashlight_grip` `flashlight_lens` | `thing_flashlight` |
+
+  What a thing hangs from stays on the belt when it is taken: the canteen's strap is snapped shut on its backing, the radio's clip and the flashlight's ring are empty.
+- **Two clips for all three.** `BeltTake` (1.1 s: `reach` 0.34, `take` 0.38) and `BeltPut` (1.5 s: `stow` 1.00, `release` 1.14), in the group `Act`, both gestures (`'upper'`), so they play over a walk or a run. `CLIP_INFO.BeltTake.carry` is `{ hand: 'R', points: ['hipR'], holds: ['canteen', 'flashlight', 'radio'] }`. The thing changes between the carry node and the grip node at `take` and at `stow`, as in a draw; `f.update` does it unless `f.handling` is off.
+- **Which hand.** The hand of the side the thing hangs on, whoever the person is: the right for the canteen, the left for the radio and the flashlight. For the left the clip is baked the other way round under the same name: `clip.userData.carry` is `{ hand: 'L', point: 'hipL', holds: 'radio', given: true }`, `mirrored` is `true`, and the marks are on `LeftHand`. Read the hand from `userData.carry.hand`, as with the bag. A left-hander wears these on the same sides as everybody (a scabbard and a holster still change sides).
+- **`BeltTake` by time.** To 0.2 s the weight goes off that side, the hip comes out to meet the hand and the eyes go down to it. At 0.34 s the hand is closed round the thing from outside, knuckles out. From 0.38 to 0.6 s it is lifted off: the canteen and the radio 5 to 6 cm up, the flashlight 4.5 cm sideways out of its ring. By 1.0 s the arm hangs at the side with the thing in the fist, its top to the front (the cap, the antenna, the lens), and the head is up again. `BeltPut` is the same way back, slower at the hanger.
+- **After the take** the person stands with the thing in a hanging fist; there is no hold clip for it (`HoldItem` is for a thing on open fingers before the belly). What goes on from there today: `Drink` with the canteen, and `Phone` with the radio at the ear. Either is played with the hand that has the thing, so `Phone` after the radio uses the left hand by itself, and a left-hander who took the canteen with the right drinks with the right.
+- **Coats.** These three hang outside whatever is worn (Bastien's canteen on his lab coat, Ximena's radio on the belt over her parka), so no coat front moves for them.
+- **The swing.** In every gait (a loop with a `speed`) the three bounce outward off the hip after each footfall and fall back: 3° at `Walk`, 7° at `Run` and `Sprint`, 2° at `Sneak` and `Limp`. Never inward, so not into the thigh, and the hanger stays where the belt has it. A scabbard swings to and fro with its leg instead (4° at a walk, up to 9°). It is a fixed swing in step with the feet, baked into the clip, not a simulation: nothing lags in a turn or settles after a stop, and nothing moves in `Idle`. A holster, a dagger and the belt pouches do not swing.
+- **For a file.** Two more animations. `RightHipCarry` or `LeftHipCarry` under the hip gear bone for these three parts, which had no carry point before. A track on `RightHipGear` or `LeftHipGear` in the gaits of whoever wears one of the three or a scabbard, and on nobody else's. Under a gesture `'upper'` the hip gear bones are the gesture's, so the thing hangs still while a hand is at it over a walk.
+
+Not built, and yours to ask for: a clip for speaking into a radio held before the mouth, and one for shining the flashlight (which would you play: a loop over a gait, or a pose?); the `datapad`, and what hangs on `toolbelt` and `utility`, as things a hand takes.
+
+Checked: the test for these (three parts on seven bodies: the grip point on the carry point within 8 mm at `take` and `stow`, the thing lying as it hangs, the strap left behind, the swing) passes at `6725fb8` with the other 20 of its group. The whole suite is running on it, and the log below says how it ended.
+
+### Round 3 on `9b18e22` (your answer, received 2026-12-06)
+
+Thank you. Where each point is now:
+
+- **The sword: nice on all four.** Line D is closed. Your two notes stay as notes: the left hand holds and does not guide, and on the child the blade is between her legs from the front for the moment it hangs point down (0.5 s).
+- **Breast pocket and pouch: right.** Closed, but for the head: at the breast pocket it goes 25° and you would have it look at the place more. That is taken up with the bag, below.
+- **The bag: acceptable, not yet right.** Two things are open and are the next work from here: the fingers and the thing pass through the end of the flap at `take` (0.80 s) and from 0.9 to 1.0 s, and the head goes only 24° toward the bag. The flap cannot lift yet (no part can place a bone at a hinge), so the first try is the hand's way in and out past the flap's edge, and the head.
+- **A, the lab coat over overalls: fixed** in the full build and at level 2. The green specks at the coat's edges at waist height in the level 2 front view are passed on to the game-build session.
+- **C: right** for the trouser pocket and the thigh pistol under a `labcoat` and a `coat`. The `parka` and the `robe` stay as they are, as you say.
+- **B at play distance:** the bow and the look read on the trouser pocket and the pouch; the hip shift does not at 8 m and is left. The two heads that could look more (breast pocket 25°, bag 24°) are in the bag's work.
+- **As before, by your list:** the inside pocket (the coat's chest does not open), the pack, the back blade. The back blade is line E. The other two are on the open list here, behind E.
+- **`main`:** the owner is told again that Seedworld bakes everyone once the eyes and this branch are both there. It is the owner's call for both Flexoid sessions.
 
 ### Things as their own mesh in a file made ahead of time
 
@@ -242,12 +280,11 @@ The configs are kept as you sent them in `docs/for-raizen-people.json` on this b
 
 ### From the library session — open
 
-Nothing is waiting on you. When you next bake from this branch:
+Nothing is waiting on you. When you next bake from this branch (`6725fb8` or later):
 
-- Does the sheathe read right now, on the elder and on the child with the strap, and is the guard's hilt clear of the elder's face in your camera?
-- Do the breast pocket, the pouch and the bag read right on your people and in your camera now? By time and body, as before.
-- Does the lab coat's front get out of the way of the trouser pocket and the thigh pistol as you had it in mind (`f71bdbf`)?
-- Is a hand that goes into a `parka` or a `robe` at the hip good enough for you, or do your people need something else there?
+- Do `BeltTake` and `BeltPut` read right on Halima, Bastien, Teodor and Ximena, standing and over a walk? By time and body, as before.
+- Is the swing of the canteen, the radio and the flashlight enough at your camera, too much, or not seen? It is one number to change (3° at a walk, 7° at a run).
+- Do you want a clip for speaking into the radio held before the mouth, and one for shining the flashlight? If so: a loop to lay over a gait, or a standing pose, and for how long?
 
 ## Log
 
@@ -260,3 +297,6 @@ Nothing is waiting on you. When you next bake from this branch:
 - 2026-12-06: your twelve configs and who is who in the eye findings received, passed on to the game-build session, and kept in `docs/for-raizen-people.json` on this branch. All 179 tests pass at `c499aaf` (the merge of A, B and C).
 - 2026-12-06: your round 2 on `bff559b` received; the eyes passed on. Line F on this branch at `d8d92d1` (merged at the commit this note is in): the hand over a breast pocket, a small pouch and the corner of the bag with its fingers hooked in, and more bow, lean and look on the low takes. Next: the sheathe's arm, the guard's height and a coat's front at the hip scabbard; then the canteen, the flashlight and the radio.
 - 2026-12-06: your round 2 on the sword is on this branch at `61ab4b0` (merged at `94a15c8`): the sheathe's own way home, the guard's fist before the breastbone, a coat's front held back off the hip scabbard and the hip holster. Looked at on an elder, a child, Bram and Cosima with a scabbard, frame by frame. The sword, coat and fight tests pass; the whole suite is running on this commit and on line F together, and the next line here gives its result. Not on `main`: that is the owner's call, and the owner is told you are waiting on it. Next: the canteen, the flashlight and the radio.
+- 2026-12-06: the whole suite on line F and the sword's second round together: all 180 tests pass at `9b18e22`.
+- 2026-12-06: your round 3 on `9b18e22` received: the sword, the breast pocket, the pouch, the trouser pocket under a coat and the lab coat over overalls are right; the bag is acceptable with two points open (the flap, the head). The green specks at level 2 are passed on to the game-build session. Answered above.
+- 2026-12-06: the first part of line G on this branch at `6725fb8` (merged at `f88d418`): the `canteen`, the `radio` and the `flashlight` are kept things, `BeltTake` and `BeltPut` take them off the belt and hang them back with the hand of their side, and what hangs at a hip swings in every gait. Looked at on Halima, Bastien, Teodor and Ximena. The whole suite is running on it; the next line here gives its result. Not on `main`. Next: the bag's flap and the heads (your round 3), then E.
