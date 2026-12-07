@@ -9,6 +9,8 @@ interface Cell {
   config?: FlexoidConfig | string;
   /** Seed of another colourway of the same outfit. */
   recolor?: number;
+  /** Colours for the parts worn in these slots, over what the config (or its colourway) gives them: `{ top: { main: '#7a2f2f' } }`. */
+  dye?: Record<string, Record<string, string>>;
   /** Overrides the config's condition. */
   condition?: Condition;
   anim?: ClipName;
@@ -104,6 +106,14 @@ for (const [i, cell] of spec.cells.entries()) {
   scene.add(ground);
   let cfg: FlexoidConfig = typeof cell.config === 'string' ? PRESETS[cell.config] : (cell.config ?? {});
   if (cell.recolor !== undefined) cfg = recolor(cfg, cell.recolor);
+  if (cell.dye) {
+    const parts: Record<string, unknown> = { ...cfg.parts };
+    for (const [slot, colors] of Object.entries(cell.dye)) {
+      const part = parts[slot] as string | { id: string; colors?: Record<string, string> } | undefined;
+      if (part) parts[slot] = typeof part === 'string' ? { id: part, colors } : { ...part, colors: { ...part.colors, ...colors } };
+    }
+    cfg = { ...cfg, parts: parts as FlexoidConfig['parts'] };
+  }
   if (cell.condition) cfg = { ...cfg, condition: cell.condition };
   if (cell.detail !== undefined) cfg = { ...cfg, detail: cell.detail };
   const f = new Flexoid(cfg, cell.game ? { game: cell.game, worker: cell.worker ? (builder ??= new Worker(new URL('../src/worker.ts', import.meta.url), { type: 'module' })) : undefined } : {});

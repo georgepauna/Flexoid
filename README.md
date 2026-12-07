@@ -2,6 +2,10 @@
 
 A flexible humanoid for your projects: one rigged, animated character in a hand-inked, comic-book style — heroic proportions, heavy outlines, hatched textures — whose body, face, clothes and gear are all generated from a small JSON description. Parts are real geometry, not texture swaps — boots, gloves, capes, hats, glasses, hair, tops and bottoms all have their own shapes, and all of them re-fit themselves to any body you dial in.
 
+![Five presets, each three ways: Grower, Netrunner, Wizard, Trooper and Hauler, in three colourways, pristine, worn and torn, with a tool or a weapon in hand](docs/presets.png)
+
+*Five of the presets, each three ways: another colourway, another wear level, another clip, something else in the hand. The sheet is `docs/presets.json`, rendered with `node scripts/shot.cjs docs/presets.json docs/presets.png`; the things held are the test props of `demo/props.ts`, not part of the library.*
+
 It runs in three.js and exports standard **glTF / GLB** (skinned meshes, one skeleton, materials with inked textures, baked animations), so the same character works in Blender, Unity, Godot, Unreal, Babylon and the web.
 
 ```ts
