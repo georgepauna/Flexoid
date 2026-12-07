@@ -188,7 +188,7 @@ npx vitest run -t "every top"
 npx vitest run -t "builds worn out"
 ```
 
-The whole suite takes **about 4 minutes** (ten files side by side). Run it in the background and read the log, rather than waiting on it in a terminal with a short timeout:
+The whole suite takes **about 4 minutes** (thirteen files side by side). Run it in the background and read the log, rather than waiting on it in a terminal with a short timeout:
 
 ```bash
 npx vitest run > /tmp/vitest.log 2>&1 &

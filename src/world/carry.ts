@@ -47,6 +47,8 @@ export class Carrier {
   busy = false;
   /** Degrees the trunk leans back for some other reason (forward, under 0: going up stairs): added to what the load asks. */
   lean = 0;
+  /** And to its left, the same way (a shove taken standing). */
+  aside = 0;
   private leant = false;
   private what: Carryable | null = null;
   private action: AnimationAction | null = null;
@@ -170,8 +172,8 @@ export class Carrier {
   pose(): void {
     const f = this.f, thing = this.thing, what = this.what;
     if (!thing || !what) {
-      if (this.lean || this.leant) (f.object.updateWorldMatrix(true, false), leanTrunk(f, f.object, this.lean, 0));
-      this.leant = !!this.lean;
+      if (this.lean || this.aside || this.leant) (f.object.updateWorldMatrix(true, false), leanTrunk(f, f.object, this.lean, this.aside));
+      this.leant = !!(this.lean || this.aside);
       return;
     }
     const K = f.rig.K, root = f.object;
@@ -181,7 +183,7 @@ export class Carrier {
     left.set(m[0], 0, m[2]).normalize();
     if (this.way === 'hand') {
       // a weight in one hand pulls that shoulder down: the trunk leans the other way
-      leanTrunk(f, root, this.lean, this.held ? 2 + 7 * this.load : 0);
+      leanTrunk(f, root, this.lean, this.aside + (this.held ? 2 + 7 * this.load : 0));
       const t = this.action && this.stage !== 'held' ? this.action.time : 9, top = what.size.y / 2 + (what.handle ? 0.08 * K : 0);
       // the hand to its top while it is on the floor; then it hangs under the hand, and no lower than the floor
       if (!this.held) {

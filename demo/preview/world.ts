@@ -7,6 +7,8 @@ import { presetItem, randomise, stepPreset } from './lists';
 import { floorLabel, gridFloor, SKY } from './stage';
 import { Ledges, Load, Tower } from './climb';
 import { Doing } from './doing';
+import { Footing } from './footing';
+import { Others } from './others';
 import { Body, Crate, Deck, Effects, Fan, Impact, noEffects, Pad, Pendulum, Platform, Sweeper, Thing, Treadmill, Turntable } from './things';
 import type { Action, Menu } from './ui';
 
@@ -42,6 +44,7 @@ export class World implements View {
   private ledges = new Ledges(8, -12);
   private loads = [new Load('tin', 1.6, -2.4, 0.22, 0.26, 0.22, 3, 'tin'), new Load('pail', 2.4, -2.4, 0.3, 0.32, 0.3, 9, 'pail'), new Load('box', 3.4, -2.4, 0.46, 0.36, 0.36, 12), new Load('big box', 4.6, -2.4, 0.75, 0.62, 0.5, 9), new Load('sack', 5.8, -2.4, 0.5, 0.3, 0.34, 28, 'sack'), new Load('heavy crate', 7, -2.4, 0.52, 0.48, 0.44, 40)];
   /** What it does with the ground, the stairs, the ladder, the ledges and the loads. */
+  private others: Others;
   private does = new Doing(() => this.actor, () => this.things, (x, z) => this.floorAt(x, z), (text) => this.app.hud.tick(text, 'note'));
   /** For a look at it without a pad: the stick held where this says. */
   auto: { lx: number; ly: number } | null = null;
@@ -54,6 +57,8 @@ export class World implements View {
   private vy = 0;
   private air = 0;
   private fellFrom = 0;
+  /** Its balance, and the rag doll it is when that is lost. */
+  private foot = new Footing(() => this.actor, { ground: (x, z, from) => this.under(x, z, from) });
   /** What the wind and the blows have added to the walk, dying away. */
   private drift = new THREE.Vector3();
   private state: State = 'free';
@@ -61,7 +66,6 @@ export class World implements View {
   private leapt = false;
   /** The legs: every speed from a stroll to a sprint in step, and the jumps and rolls taken out of them. */
   private go: Locomotion | null = null;
-  private wait = 0;
   private crouch = false;
   private sprint = false;
   private pushing = 0;
@@ -75,6 +79,7 @@ export class World implements View {
   private blows: { arrow: THREE.ArrowHelper; left: number }[] = [];
 
   constructor(private app: App) {
+    this.others = new Others(app, () => this.things, (x, z) => this.floorAt(x, z), () => this.crate.pos);
     const pads = [
       new Pad(3.2, 2.2, 'fan', () => this.fan.on, () => this.flip(this.fan)),
       new Pad(-3.4, 3.4, 'belt speed', () => this.mill.on, () => this.beltSpeed()),
@@ -126,6 +131,7 @@ export class World implements View {
     Object.assign(stage.key.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11 });
     stage.key.shadow.camera.updateProjectionMatrix();
     this.root.add(a.root);
+    this.others.enter(this.root);
     a.rest = null;
     a.gesture(null);
     this.state = 'free';
@@ -143,6 +149,7 @@ export class World implements View {
     Object.assign(stage.key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 });
     stage.key.shadow.camera.updateProjectionMatrix();
     this.root.remove(a.root);
+    this.others.leave();
     a.root.position.set(0, 0, 0);
     a.root.rotation.set(0, 0, 0);
     a.gesture(null);
@@ -157,6 +164,7 @@ export class World implements View {
     this.drift.set(0, 0, 0);
     this.does.struck();
     this.does.reset();
+    this.foot.reset();
     this.free();
   }
   private free(): void {
@@ -171,6 +179,11 @@ export class World implements View {
   }
   private goFor: unknown = null;
 
+  /** The ground for a body that lies: what stands more than a step above it is a wall to it. */
+  private under(x: number, z: number, from?: number): number {
+    const h = this.floorAt(x, z);
+    return from !== undefined && h > from + STEP ? 0 : h;
+  }
   private floorAt(x: number, z: number): number {
     let h = 0;
     for (const t of this.things) if (t.floor) h = Math.max(h, t.floor(x, z));
@@ -219,8 +232,8 @@ export class World implements View {
   }
   onMark(_mark: ClipMark): void {}
 
-  /** A blow: it is noted, shown, and answered with the one clip there is for it. */
-  private struck(imp: Impact): void {
+  /** A blow: it is noted, shown, and taken as its weight and the place it lands make of it. `mass`: of what struck, the world's own if left out. */
+  private struck(imp: Impact, mass = Infinity): void {
     const { hud } = this.app, a = this.actor;
     hud.tick(`${imp.by} → ${imp.probe.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()}  ${imp.speed.toFixed(1)} m/s`, 'hit');
     const arrow = new THREE.ArrowHelper(imp.dir, imp.at.clone().addScaledVector(imp.dir, -0.25 * imp.speed), 0.25 * imp.speed, '#ff3a2a', 0.18, 0.12);
@@ -228,32 +241,22 @@ export class World implements View {
     this.root.add(arrow);
     this.blows.push({ arrow, left: 1.6 });
     if (this.state === 'down' || this.state === 'up') return;
-    const flat = imp.dir.clone().setY(0);
-    const legs = /Leg|Foot/.test(imp.probe);
-    const hard = imp.speed > 3.2 || (legs && imp.speed > 1.4);
-    if (flat.lengthSq() > 1e-4) this.drift.addScaledVector(flat.normalize(), Math.min(imp.speed, 7) * (hard ? 0.75 : 0.4));
+    // set for it standing still, less so in its stride, not at all in the air
+    const up = this.foot.hit({ bone: imp.probe as BoneName, at: imp.at, blow: { dir: imp.dir, speed: imp.speed, mass } }, this.air > 0 ? 0 : this.speed > 0.5 ? 0.4 : 1);
+    // taken standing: the trunk gives and comes back, nothing else changes
+    if (!up || up.kind === 'lean') return;
     this.speed = 0;
     this.armed = null;
     this.does.struck();
     a.gesture(null);
-    if (hard) {
-      // the clip is thrown back from a blow in front: the body is turned to face what hit it
-      if (flat.lengthSq() > 1e-4) this.yaw = Math.atan2(-flat.x, -flat.z);
-      this.state = 'down';
-      this.gait = 'Knockdown';
-      a.play('Knockdown', { fade: 0.06 });
-    } else {
-      // answered by where it lands: the head goes back, the body folds, anything else staggers
-      const clip: ClipName = imp.probe === 'Head' ? 'HitHead' : imp.probe === 'Hips' ? 'HitGut' : 'Hit';
-      this.state = 'hit';
-      this.gait = clip;
-      a.play(clip, { fade: 0.06 });
-    }
+    this.go?.reset();
+    this.state = up.kind === 'fall' ? 'down' : 'hit';
+    this.gait = up.kind === 'step' ? up.clip : '';
   }
 
   private ended(clip: ClipName): void {
-    if (clip === 'Knockdown' && this.state === 'down') this.wait = 0.7;
-    else if (clip === 'GetUp' || clip === 'Hit' || clip === 'HitHead' || clip === 'HitGut' || clip === 'Land') this.free();
+    if (clip === 'GetUp' || clip === 'GetUpFront') (this.foot.up(), this.free());
+    else if (clip === 'Hit' || clip === 'HitHead' || clip === 'HitGut' || clip === 'Stagger' || clip === 'Land') this.free();
   }
 
   // ---- the frame ---------------------------------------------------------------------
@@ -279,6 +282,16 @@ export class World implements View {
       for (const t of this.things) if (t.floor && t !== this.crate) c.pos.y = Math.max(c.pos.y, t.floor(c.pos.x, c.pos.z));
     }
     for (const imp of fx.impacts) this.struck(imp);
+    // a wind is leaned into (it is the drift that moves the body); what a blow gave and has not been caught carries it along
+    this.foot.balance.shove(fx.push, -0.3 * sim);
+    const { carry, stepped } = this.foot.update(sim);
+    if (stepped && this.state === 'free' && !this.does.busy) {
+      this.state = 'hit';
+      this.gait = 'Stagger';
+      this.speed = 0;
+      this.go?.reset();
+      a.play('Stagger', { fade: 0.1 });
+    }
 
     // what the stick asks, in the camera's frame
     const cy = stage.now.yaw, lx = this.auto?.lx ?? input.lx, ly = this.auto?.ly ?? input.ly;
@@ -314,27 +327,31 @@ export class World implements View {
       } else {
         // the stick is the speed: a stroll at a touch, the top of the run (or the sprint) at the rim
         // (picking a thing up or putting it down, the legs are that clip's)
-        want = this.does.busy ? (go.reset(), 0) : go.update(sim, this.does.asks(go, mag > 0.1 ? Math.max(go.speedOf('Walk') * 0.5, top * mag ** 1.5) : 0, b.pos));
+        want = this.does.busy ? (go.reset(), 0) : go.update(sim, this.does.asks(go, this.others.ask(mag > 0.1 ? Math.max(go.speedOf('Walk') * 0.5, top * mag ** 1.5) : 0), b.pos));
         this.gait = go.clip;
         this.leapt = go.airborne;
         quick = true;
       }
       if (mag > 0.1 && !(go.busy && go.speed === 0) && !this.does.busy) this.yaw = turnTo(this.yaw, Math.atan2(wx, wz), (go.airborne ? 2 : 9) * sim);
     }
-    else if (this.state === 'down' && this.wait > 0 && (this.wait -= sim) <= 0) {
-      this.state = 'up';
-      this.gait = 'GetUp';
-      a.play('GetUp', { fade: 0.15 });
-    }
     // the legs' own speed is what the feet are drawn for: the body is held to it closely, or they would slide
     this.speed += (want - this.speed) * (1 - Math.exp(-sim * (quick ? 30 : want > this.speed ? 7 : 11)));
     this.pushing = Math.max(0, this.pushing - sim);
 
-    // the way: its own legs, the ground's motion, the wind and the blows
+    // the way: its own legs, the ground's motion, the wind, and what a blow has given it
     this.drift.addScaledVector(fx.push, sim).multiplyScalar(Math.exp(-2.6 * sim));
     this.yaw += fx.spin * sim;
     const from = b.pos.clone();
-    this.move((Math.sin(this.yaw) * this.speed + fx.carry.x + this.drift.x) * sim, (Math.cos(this.yaw) * this.speed + fx.carry.z + this.drift.z) * sim);
+    // the others: kept out of each other and of this one, and a bump at a run is a blow like any
+    const met = this.others.meet(sim, b, this.yaw, this.speed);
+    for (const e of this.others.told) {
+      if (e.kind !== 'bump' || this.state === 'down' || this.state === 'up') continue;
+      const blow = e.contact.blow!;
+      if (blow.speed > 1.6) this.struck({ at: e.at, dir: blow.dir, speed: blow.speed, probe: e.contact.bone, by: String(e.with.who) }, blow.mass);
+      // walked into: given to and no more
+      else this.foot.balance.hit({ ...e.contact, blow: { ...blow, speed: blow.speed * 0.5 } }, 1);
+    }
+    this.move((Math.sin(this.yaw) * this.speed + fx.carry.x + this.drift.x + carry.x) * sim + met.x, (Math.cos(this.yaw) * this.speed + fx.carry.z + this.drift.z + carry.z) * sim + met.z);
     if (sim > 0) this.went += (b.pos.distanceTo(from) / sim - this.went) * 0.2;
 
     // up and down: the ground is followed over a step's height, past that it is a fall
@@ -351,15 +368,21 @@ export class World implements View {
       }
     } else {
       if (this.air > 0 && this.state === 'fall') {
-        if (this.fellFrom - ground > 0.6) {
-          // come down at a run, the fall is rolled out of; standing, it is taken in the knees
-          if (this.speed > 2.2 * K) (this.free(), this.legs().roll());
-          else {
-            this.state = 'land';
-            this.gait = 'Land';
-            this.speed = 0;
-            a.play('Land', { fade: 0.06 });
-          }
+        // come down at a run, a fall is rolled out of; standing, it is taken in the knees; from too high it is neither
+        const how = this.foot.land(this.fellFrom - ground, this.speed, new THREE.Vector3(Math.sin(this.yaw) * this.speed, this.vy * 0.35, Math.cos(this.yaw) * this.speed));
+        if (how === 'roll') (this.free(), this.legs().roll());
+        else if (how === 'knees') {
+          this.state = 'land';
+          this.gait = 'Land';
+          this.speed = 0;
+          a.play('Land', { fade: 0.06 });
+        } else if (how === 'down') {
+          this.state = 'down';
+          this.gait = '';
+          this.speed = 0;
+          this.does.struck();
+          this.go?.reset();
+          this.app.hud.tick(`fell ${(this.fellFrom - ground).toFixed(1)} m`, 'hit');
         } else this.free();
       }
       this.air = this.vy = 0;
@@ -372,11 +395,17 @@ export class World implements View {
   /** The character where the frame has put it, its feet and hands onto what they are on, and what follows from where it is. */
   private after(sim: number): void {
     const { stage } = this.app, a = this.actor, b = this.body, K = a.height / 1.75;
-    a.root.position.copy(b.pos);
-    a.root.rotation.y = this.yaw;
+    // (lying, it is where the doll has it)
+    if (!this.foot.limp) (a.root.position.copy(b.pos), (a.root.rotation.y = this.yaw));
     a.update(sim);
+    this.does.tilt = this.foot.tilt(this.yaw);
     // a climb that is over leaves it standing where it ends
     if (this.does.after(sim)) (b.pos.copy(this.does.at), a.root.position.copy(b.pos), this.free());
+    // down: the doll has the body until it has lain long enough, and it gets up from how it lies
+    const rise = this.foot.after(sim);
+    if (rise) (b.pos.copy(rise.at), (this.yaw = rise.yaw), (this.state = 'up'), (this.gait = rise.clip));
+    else if (this.foot.limp) (this.foot.hips(_shin), b.pos.set(_shin.x, this.floorAt(_shin.x, _shin.z), _shin.z));
+    this.others.after(sim, a, b, this.yaw, this.show);
     a.root.updateMatrixWorld(true);
     PROBES.forEach(([name, r], i) => {
       a.bone(name, b.probes[i].p);
@@ -474,6 +503,8 @@ export class World implements View {
         presetItem(a),
         { kind: 'do', label: 'Random outfit', run: () => randomise(a) },
         { kind: 'toggle', label: 'Show forces', on: this.show, flip: () => ((this.show = !this.show), app.changed()) },
+        { kind: 'toggle', label: 'Other flexoids', on: this.others.on, flip: () => (this.others.set(!this.others.on), app.changed()) },
+        { kind: 'toggle', label: 'Show room', on: this.others.room, flip: () => ((this.others.room = !this.others.room), app.changed()) },
         { kind: 'toggle', label: 'Feet held to the ground', on: this.does.planted, flip: () => ((this.does.planted = !this.does.planted), app.changed()) },
         { kind: 'do', label: 'Back to the start', run: () => this.home() },
         { kind: 'do', label: 'Bring the crate back', run: () => this.crate.pos.set(-2, 0, 2.5) },

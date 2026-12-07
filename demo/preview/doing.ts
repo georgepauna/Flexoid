@@ -22,6 +22,9 @@ export class Doing {
   stairs: Stairs | null = null;
   private feet: Planter | null = null;
   private arms: Carrier | null = null;
+  private lent = 0;
+  /** What the trunk gives to a shove it takes standing, degrees: the game's to set each frame. */
+  tilt = { back: 0, aside: 0 };
   private madeFor: unknown = null;
   private load: Load | null = null;
   private probe: Body = { pos: new THREE.Vector3(), radius: 0.05, height: 0.1, grounded: true, probes: [] };
@@ -186,8 +189,10 @@ export class Doing {
     // up a flight the trunk leans into it, down it a little back
     const a = this.actor(), up = this.stairs ? this.stairs.dir.x * Math.sin(a.root.rotation.y) + this.stairs.dir.z * Math.cos(a.root.rotation.y) : 0;
     const lean = this.stairs && !c ? (up > 0.3 ? -8 : up < -0.3 ? 3 : 0) : 0;
-    this.arms!.lean += (lean - this.arms!.lean) * Math.min(1, 6 * sim);
-    if (Math.abs(this.arms!.lean) < 0.05 && !lean) this.arms!.lean = 0;
+    this.lent += (lean - this.lent) * Math.min(1, 6 * sim);
+    if (Math.abs(this.lent) < 0.05 && !lean) this.lent = 0;
+    this.arms!.lean = this.lent + this.tilt.back;
+    this.arms!.aside = this.tilt.aside;
     this.arms!.pose();
     if (!c) return false;
     c.pose();

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { CarryId, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, PRESETS, InkRenderer, recolor } from '../src';
+import { BoneName, CarryId, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, PRESETS, InkRenderer, Ragdoll, recolor } from '../src';
 import { clutter, furniture, PROPS } from './props';
 
 interface Cell {
@@ -50,6 +50,8 @@ interface Cell {
   worker?: boolean;
   /** Overrides the config's detail. */
   detail?: number;
+  /** Gone limp at `time` of the clip and shown `after` seconds on: `blow` is the bone struck, the way and the speed (m/s), `velocity` the whole body's. */
+  doll?: { after: number; blow?: [BoneName, number, number, number, number]; velocity?: [number, number, number]; up?: number };
 }
 interface Spec {
   cols: number;
@@ -153,6 +155,20 @@ for (const [i, cell] of spec.cells.entries()) {
       if (cell.over) {
         f.gesture(cell.over, { fade: 0 })!.time = cell.overTime ?? 0;
         f.update(0);
+      }
+    }
+    if (cell.doll) {
+      const doll = new Ragdoll(f), { blow, velocity, after, up } = cell.doll;
+      doll.start({ velocity: velocity && new THREE.Vector3(...velocity), blow: blow && { bone: blow[0], dir: new THREE.Vector3(blow[1], blow[2], blow[3]), speed: blow[4] } });
+      for (let t = 0; t < after; t += 1 / 60) doll.update(1 / 60);
+      // and getting up again: `up` seconds into the clip `lies()` names, the first 0.35 s of it faded out of the doll
+      if (up !== undefined) {
+        const lies = doll.lies();
+        f.object.position.copy(lies.at);
+        f.object.rotation.set(0, lies.yaw, 0);
+        f.play(lies.clip, { fade: 0 });
+        doll.release(0.35);
+        for (let t = 0; t <= up; t += 1 / 60) (f.update(t ? 1 / 60 : 0), doll.update(t ? 1 / 60 : 0));
       }
     }
     for (const hand of ['L', 'R'] as const) {

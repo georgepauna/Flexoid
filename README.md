@@ -70,7 +70,7 @@ hero.update(deltaSeconds);
   Seventeen of them are the people who keep a place running (`EVERYDAY_PRESETS`, each with its world, walk of life and a line about it; `PRESET_GROUPS[i].everyday`): `Miller`, `Farmer`, `Smith`, `Innkeeper`, `Carter`; `Technician`, `Tender`, `Medic`, `Clerk`, `Hauler`; `Shopkeeper`, `Nurse`, `Driver`, `Schoolkid`, `Pensioner`; `Trader`, `Grower`.
 
   `randomConfig(seed)` makes more.
-- **Animations** – 160 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, a hand into a pocket, a pouch or a bag and out with what was in it, tool work, melee from guard to knockdown and back up, drawing a sword or a pistol and putting it away, a canteen, a flashlight or a radio lifted off the belt and hung back, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). A wave, a phone call or a nod can be laid over a walk or a run (see [A gesture over a gait](#a-gesture-over-a-gait)). Capes swing with the motion; fingers relax, point and make fists.
+- **Animations** – 161 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, a hand into a pocket, a pouch or a bag and out with what was in it, tool work, melee from guard to knockdown and back up, drawing a sword or a pistol and putting it away, a canteen, a flashlight or a radio lifted off the belt and hung back, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). A wave, a phone call or a nod can be laid over a walk or a run (see [A gesture over a gait](#a-gesture-over-a-gait)). Capes swing with the motion; fingers relax, point and make fists.
 - **A face that moves** – the mouth opens and the eyes shut at run time, by two shapes on the head (`mouthOpen`, `blink`): `f.expression.talking = true` and the character speaks and blinks, in the Workshop under **Talk** and in an exported file all the same (see [A face that moves](#a-face-that-moves)).
 - **Export** – `.glb` with meshes, skeleton, textures, tangents, the animation clips you pick (all of them by default) and, if you ask, the face shapes.
 - **A build for games** – the same character as one mesh with one texture, at four levels of detail: from the full build baked whole for close-ups down to 2,500 triangles for a crowd, what clothes cover left out, and clips that can be shared between bodies: see [For games](#for-games-one-mesh-one-texture).
@@ -87,7 +87,7 @@ npm run dev
 
 Opens the **Flexoid Workshop**: pick parts, drag sliders, recolour, preview the animations, switch the ink lines on and off, look at the character as the full build or as any level of the game build (*Build*), then download a GLB of what is shown or copy the character's JSON.
 
-`/preview.html` on the same server is **Flexoid Preview**, a page for a handheld with a pad and a touch screen: a wardrobe, a test world to walk the character through (a treadmill, a fan, a swinging ball, stairs, a crate to push), and two characters face to face with their clips on one clock and the distance between their hands measured. `android/` wraps it as an app that fetches the latest build when it starts: see [development](docs/DEVELOPMENT.md#the-preview-app).
+`/preview.html` on the same server is **Flexoid Preview**, a page for a handheld with a pad and a touch screen: a wardrobe, a test world to walk the character through (a treadmill, a fan, a swinging ball and bars that knock it down, stairs, a ladder, ledges, a crate to push, and two others to walk into), and two characters face to face with their clips on one clock and the distance between their hands measured. `android/` wraps it as an app that fetches the latest build when it starts: see [development](docs/DEVELOPMENT.md#the-preview-app).
 
 ## Use it in three.js
 
@@ -120,7 +120,7 @@ Changes are live. A change draws again only the pieces it touches: the rest of t
 | Feel | `Dance` `Cheer` `Think` `LookAround` `Laugh` `Sad` `Angry` `Startled` `Cry` `Facepalm` `Yawn` `Scared` `Shiver` `Tired` `Flex` `Taunt` `Defeat` `HandsUp` |
 | Act | `PickUp` `Lift` `Interact` `Give` `Take` `Drink` `Throw` `Eat` `Read` `Type` `Catch` `Search` `Drive` `Ride` `HoldItem` `PocketTake` `PocketPut` `BackPocketTake` `BackPocketPut` `BreastPocketTake` `BreastPocketPut` `CoatPocketTake` `CoatPocketPut` `PouchTake` `PouchPut` `BagTake` `BagPut` `PackTake` `PackPut` `BeltTake` `BeltPut` |
 | Work | `Chop` `Mine` `Dig` `Hammer` `Fish` `Gather` `Water` `Repair` |
-| Fight | `Attack` `Guard` `Punch` `Kick` `Uppercut` `Roundhouse` `Slash` `Stab` `Smash` `Block` `Parry` `Duck` `Shove` `Hit` `HitHead` `HitGut` `Stagger` `Stunned` `Knockdown` `GetUp` `Die` `DrawSword` `SheatheSword` `DrawBack` `SheatheBack` |
+| Fight | `Attack` `Guard` `Punch` `Kick` `Uppercut` `Roundhouse` `Slash` `Stab` `Smash` `Block` `Parry` `Duck` `Shove` `Hit` `HitHead` `HitGut` `Stagger` `Stunned` `Knockdown` `GetUp` `GetUpFront` `Die` `DrawSword` `SheatheSword` `DrawBack` `SheatheBack` |
 | Ranged | `Cast` `Channel` `Summon` `Shoot` `AimPistol` `FirePistol` `AimRifle` `FireRifle` `Reload` `DrawPistol` `HolsterPistol` |
 
 ```ts
@@ -143,7 +143,7 @@ Every clip plays on the spot, and `CLIP_INFO` says how the character should trav
 | `ends` | Where the clip leaves the body, `[left, up, forward]` in metres: move the character there when it finishes. | `Mantle` |
 | `holds` | A one-shot that does not come back to standing; it stays in its last pose. | `Die` `Knockdown` `Defeat` |
 
-Looping clips loop cleanly. One-shots start and end standing, with three kinds of exception: the ones that `holds`, `GetUp` (which starts flat on the back, exactly where `Knockdown` and `Die` end), and the pieces of a longer move: `Fall` is an airborne loop to play between `Jump` and `Land`, `Hang` a loop on a ledge that `Mantle` climbs up from, `Punch`, `Uppercut` and `Parry` start and end in `Guard`, the `Aim…` loops are what `Fire…` and `Reload` start and end in, and a draw ends in the pose its weapon is used from, where putting it away starts (`CLIP_INFO.DrawSword.into` and `CLIP_INFO.SheatheSword.from` are both `'Guard'`; see [Things kept on the body](#things-kept-on-the-body)). In the same way every take from a pocket ends in `HoldItem`, the thing held before the belly with the eyes on it, and every put starts there. `Climb` is a ladder climb in place. `FireRifle` is one round and loops, so hold it for a burst.
+Looping clips loop cleanly. One-shots start and end standing, with three kinds of exception: the ones that `holds`, `GetUp` and `GetUpFront` (which start flat on the back, exactly where `Knockdown` and `Die` end, and flat on the front), and the pieces of a longer move: `Fall` is an airborne loop to play between `Jump` and `Land`, `Hang` a loop on a ledge that `Mantle` climbs up from, `Punch`, `Uppercut` and `Parry` start and end in `Guard`, the `Aim…` loops are what `Fire…` and `Reload` start and end in, and a draw ends in the pose its weapon is used from, where putting it away starts (`CLIP_INFO.DrawSword.into` and `CLIP_INFO.SheatheSword.from` are both `'Guard'`; see [Things kept on the body](#things-kept-on-the-body)). In the same way every take from a pocket ends in `HoldItem`, the thing held before the belly with the eyes on it, and every put starts there. `Climb` is a ladder climb in place. `FireRifle` is one round and loops, so hold it for a burst.
 
 `Idle` is a hero's stance: one hip out, arms held off the body. A town full of it looks like a casting call, so people who only stand about have three quieter ways to do it: `Stand` (both feet under the hips, arms hanging), `StandEasy` (the weight on the left leg, where `Idle` has it on the right) and `HandsClasped` (one hand over the other, low in front). They breathe and look about and move nothing else, and beside them there are `ArmsCrossed`, `HandsOnHips`, `Wait` and `Lean`. Give a crowd a mix of them, and start each person somewhere else in the loop so that they do not breathe in step:
 
@@ -541,6 +541,23 @@ arms.put();
 ```
 
 `feet.stairs = flight` puts every step on a tread. `new LadderClimb(f, ladder)` and `new LedgeClimb(f)` give the place and the turn of the character while they run (`at`, `yaw`, `done`) and put hands and feet on the thing in `pose()`. A ledge under a fifth of the body's height is stepped onto, to about 0.6 hopped onto off the hands, to about 1.5 pulled up onto, the highest of them after a jump (`ledgeWay`). `docs/INTERACTION.md` has the order of calls and what each piece owns; the preview's World view has a ladder, five ledges and six things to carry.
+
+What the world does back goes through two more pieces. A `Balancer` says what a blow, a wind or a drop does to a body, and a `Ragdoll` is the body when it has lost its feet:
+
+```ts
+import { Balancer, Ragdoll } from 'flexoid';
+
+const balance = new Balancer({ height: f.rig.params.height });
+const doll = new Ragdoll(f, terrain);
+
+const upset = balance.hit({ bone: 'Chest', at, blow: { dir, speed, mass } });   // what struck it: which way, how fast, how heavy
+if (upset?.kind === 'step') f.play(upset.clip);                                 // Hit, HitHead, HitGut or Stagger; balance.update(dt).carry moves it meanwhile
+if (upset?.kind === 'fall') doll.start({ velocity: upset.velocity, blow: { bone: 'Chest', dir, speed } });
+// each frame, after f.update(dt): doll.update(dt). When doll.atRest: balance.down(), and once balance.canRise
+// put the character where doll.lies() says, play its clip (GetUp from the back, GetUpFront from the front) and doll.release()
+```
+
+A light blow is taken standing (`balance.tilt(yaw)` is how far the trunk gives), a harder one in steps, and one that is too much, or takes the legs, or lands hard on the head, puts it down. `balance.land(drop, speed)` says the same of a fall: nothing, taken in the knees, rolled out of, or down. `Rooms` keeps several flexoids out of each other and tells who brushed, slid past or ran into whom. [A flexoid and the world](docs/INTERACTION.md) has all of it.
 
 ### A face that moves
 
