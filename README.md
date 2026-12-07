@@ -63,7 +63,7 @@ hero.update(deltaSeconds);
   Seventeen of them are the people who keep a place running (`EVERYDAY_PRESETS`, each with its world, walk of life and a line about it; `PRESET_GROUPS[i].everyday`): `Miller`, `Farmer`, `Smith`, `Innkeeper`, `Carter`; `Technician`, `Tender`, `Medic`, `Clerk`, `Hauler`; `Shopkeeper`, `Nurse`, `Driver`, `Schoolkid`, `Pensioner`; `Trader`, `Grower`.
 
   `randomConfig(seed)` makes more.
-- **Animations** – 145 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, a hand into a pocket, a pouch or a bag and out with what was in it, tool work, melee from guard to knockdown and back up, drawing a sword or a pistol and putting it away, a canteen, a flashlight or a radio lifted off the belt and hung back, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). A wave, a phone call or a nod can be laid over a walk or a run (see [A gesture over a gait](#a-gesture-over-a-gait)). Capes swing with the motion; fingers relax, point and make fists.
+- **Animations** – 154 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, a hand into a pocket, a pouch or a bag and out with what was in it, tool work, melee from guard to knockdown and back up, drawing a sword or a pistol and putting it away, a canteen, a flashlight or a radio lifted off the belt and hung back, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). A wave, a phone call or a nod can be laid over a walk or a run (see [A gesture over a gait](#a-gesture-over-a-gait)). Capes swing with the motion; fingers relax, point and make fists.
 - **A face that moves** – the mouth opens and the eyes shut at run time, by two shapes on the head (`mouthOpen`, `blink`): `f.expression.talking = true` and the character speaks and blinks, in the Workshop under **Talk** and in an exported file all the same (see [A face that moves](#a-face-that-moves)).
 - **Export** – `.glb` with meshes, skeleton, textures, tangents, the animation clips you pick (all of them by default) and, if you ask, the face shapes.
 - **A build for games** – the same character as one mesh with one texture, at four levels of detail: from the full build baked whole for close-ups down to 2,500 triangles for a crowd, what clothes cover left out, and clips that can be shared between bodies: see [For games](#for-games-one-mesh-one-texture).
@@ -109,11 +109,11 @@ Changes are live. A change draws again only the pieces it touches: the rest of t
 | Basics | `Idle` `Sit` `Crouch` `Kneel` `Sleep` `SitGround` `Lean` `ArmsCrossed` `HandsOnHips` `Wait` `Stand` `StandEasy` `HandsClasped` `Stretch` `Meditate` (and `TPose`) |
 | Move | `Walk` `Run` `Sprint` `Sneak` `WalkBack` `StrafeLeft` `StrafeRight` `TurnLeft` `TurnRight` `Push` `Pull` `Carry` `Limp` `Shamble` |
 | Traverse | `Jump` `Fall` `Land` `Dodge` `Roll` `Slide` `Vault` `Flip` `Crawl` `Climb` `Hang` `Mantle` `Swim` `Tread` `Fly` |
-| Talk | `Wave` `Bow` `Talk` `Nod` `ShakeHead` `Shrug` `Point` `Clap` `Salute` `ThumbsUp` `Beckon` `Halt` `Handshake` `HighFive` `Phone` `Argue` |
-| Feel | `Dance` `Cheer` `Think` `LookAround` `Laugh` `Sad` `Angry` `Startled` `Cry` `Facepalm` `Yawn` `Scared` `Shiver` `Tired` `Flex` `Taunt` `Defeat` |
-| Act | `PickUp` `Interact` `Give` `Drink` `Throw` `Eat` `Read` `Type` `Catch` `Search` `Drive` `Ride` `HoldItem` `PocketTake` `PocketPut` `BackPocketTake` `BackPocketPut` `BreastPocketTake` `BreastPocketPut` `CoatPocketTake` `CoatPocketPut` `PouchTake` `PouchPut` `BagTake` `BagPut` `PackTake` `PackPut` `BeltTake` `BeltPut` |
+| Talk | `Wave` `Bow` `Talk` `Nod` `ShakeHead` `Shrug` `Point` `Clap` `Salute` `ThumbsUp` `Beckon` `Halt` `Handshake` `HighFive` `Phone` `Argue` `Comfort` `Hug` |
+| Feel | `Dance` `Cheer` `Think` `LookAround` `Laugh` `Sad` `Angry` `Startled` `Cry` `Facepalm` `Yawn` `Scared` `Shiver` `Tired` `Flex` `Taunt` `Defeat` `HandsUp` |
+| Act | `PickUp` `Interact` `Give` `Take` `Drink` `Throw` `Eat` `Read` `Type` `Catch` `Search` `Drive` `Ride` `HoldItem` `PocketTake` `PocketPut` `BackPocketTake` `BackPocketPut` `BreastPocketTake` `BreastPocketPut` `CoatPocketTake` `CoatPocketPut` `PouchTake` `PouchPut` `BagTake` `BagPut` `PackTake` `PackPut` `BeltTake` `BeltPut` |
 | Work | `Chop` `Mine` `Dig` `Hammer` `Fish` `Gather` `Water` `Repair` |
-| Fight | `Attack` `Guard` `Punch` `Kick` `Uppercut` `Roundhouse` `Slash` `Stab` `Smash` `Block` `Parry` `Hit` `Stunned` `Knockdown` `GetUp` `Die` `DrawSword` `SheatheSword` `DrawBack` `SheatheBack` |
+| Fight | `Attack` `Guard` `Punch` `Kick` `Uppercut` `Roundhouse` `Slash` `Stab` `Smash` `Block` `Parry` `Duck` `Shove` `Hit` `HitHead` `HitGut` `Stagger` `Stunned` `Knockdown` `GetUp` `Die` `DrawSword` `SheatheSword` `DrawBack` `SheatheBack` |
 | Ranged | `Cast` `Channel` `Summon` `Shoot` `AimPistol` `FirePistol` `AimRifle` `FireRifle` `Reload` `DrawPistol` `HolsterPistol` |
 
 ```ts
@@ -333,7 +333,7 @@ A left-hander's file has the clips for the left hand under the usual names. A fi
 
 ### Moments in a clip
 
-A game hangs things on moments: the footstep on the footfall, the damage on the blow, the item changing hands as the hand closes on it. `CLIP_INFO[name].marks` lists them, in order and in seconds, for the 82 clips that have any:
+A game hangs things on moments: the footstep on the footfall, the damage on the blow, the item changing hands as the hand closes on it. `CLIP_INFO[name].marks` lists them, in order and in seconds, for the 89 clips that have any:
 
 ```ts
 CLIP_INFO.Walk.marks;     // [{ t: 0, kind: 'step', bone: 'LeftFoot' }, { t: 0.52, kind: 'step', bone: 'RightFoot' }]
@@ -349,10 +349,10 @@ f.onMark = (mark, clip) => {                // called from f.update(dt) as the p
 | --- | --- | --- |
 | `step` | A foot comes down and takes weight. | every gait (the left foot at the start of the loop; `Shamble` drags the right), `TurnLeft` `TurnRight`, and each step, stamp and lunge elsewhere: `Attack` `Slash` `Stab` `Smash` `Kick` `Roundhouse` `Hit` `Throw` `Cast` `Shoot` `Catch` `Dodge` `Roll` `Slide` `Bow` `Salute` `Dance` `Angry` `Startled`, the rungs of `Climb`, the ledge of `Mantle` |
 | `leap` `land` | The feet leave the ground; the body comes down on it, on its feet after a leap or on its back in a fall. | `Jump` `Flip` `Vault` `Cheer`; `Land`; `Knockdown` `Die` |
-| `strike` | The blow or the tool lands: do the damage, split the log. | `Attack` `Slash` `Stab` `Smash` `Punch` `Uppercut` `Kick` `Roundhouse` `Chop` `Mine` `Dig` `Hammer` |
+| `strike` | The blow or the tool lands: do the damage, split the log. | `Attack` `Slash` `Stab` `Smash` `Punch` `Uppercut` `Kick` `Roundhouse` `Shove` (both hands) `Chop` `Mine` `Dig` `Hammer` |
 | `launch` | Something is sent on its way: the stone leaves the hand, the arrow the string, the shot the barrel, the spell the fingers, the earth the spade. Start it flying here. | `Throw` `Shoot` `FirePistol` `FireRifle` `Cast` `Summon` `Dig` |
-| `struck` | The blow this clip is the answer to arrives. | `Hit` `Knockdown` `Die` (at 0: they begin with it), `Parry` (0.14: the forearm is up to meet it) |
-| `reach` | The hand is on the thing: picked up, caught, taken hold of; two hands meet. | `PickUp` `Catch` `Gather` `Interact` `Handshake` `HighFive` `Clap` `Shoot` (the arrow) `Reload` (the magazine) `Vault` `Climb`, the three draws (the hand on the hilt or the butt; in `DrawPistol` the other hand coming to it as well), the seven takes from a pocket (the hand closed on the thing), `BeltTake` |
+| `struck` | The blow this clip is the answer to arrives. | `Hit` `HitHead` `HitGut` `Stagger` `Knockdown` `Die` (at 0: they begin with it, and the mark's bone says where it lands: the chest, the head, the hips), `Parry` (0.14: the forearm is up to meet it) |
+| `reach` | The hand is on the thing: picked up, caught, taken hold of; two hands meet. | `PickUp` `Catch` `Take` `Gather` `Interact` `Comfort` `Hug` `Handshake` `HighFive` `Clap` `Shoot` (the arrow) `Reload` (the magazine) `Vault` `Climb`, the three draws (the hand on the hilt or the butt; in `DrawPistol` the other hand coming to it as well), the seven takes from a pocket (the hand closed on the thing), `BeltTake` |
 | `release` | The hand lets go of what it had. | `Give` `Gather` `Interact` `Handshake` `Reload`, and the hand leaving a thing it has put away |
 | `take` | A thing kept on the body leaves its place, in the hand that reached for it: move it from the carry point to that hand's grip point; out of a pocket, show it. | `DrawSword` `DrawPistol` `DrawBack`, `PocketTake` and the six other takes, `BeltTake` |
 | `stow` | It is back in its place, the hand still on it: move it from the grip point to the carry point; in a pocket, hide it. | `SheatheSword` `HolsterPistol` `SheatheBack`, `PocketPut` and the six other puts, `BeltPut` |
@@ -420,11 +420,11 @@ f.play('Run');                        // through a change of gait,
 f.gesture(null);                      // until it is told to end
 ```
 
-`CLIP_INFO[name].gesture` marks the 57 clips that read well this way, each looked at over `Walk` and `Run`, and says which of the clip is laid over:
+`CLIP_INFO[name].gesture` marks the 58 clips that read well this way, each looked at over `Walk` and `Run`, and says which of the clip is laid over:
 
 | `gesture` | Laid over | Clips |
 | --- | --- | --- |
-| `'R'` | the right arm, the neck and the head; the left arm goes on swinging | `Wave` `Point` `Salute` `ThumbsUp` `Beckon` `Halt` `HighFive` `Facepalm` `LookAround` `Give` `Drink` `HoldItem` |
+| `'R'` | the right arm, the neck and the head; the left arm goes on swinging | `Wave` `Point` `Salute` `ThumbsUp` `Beckon` `Halt` `HighFive` `Facepalm` `LookAround` `Give` `Take` `Drink` `HoldItem` |
 | `'both'` | both arms, the neck and the head | `Talk` `Argue` `Shrug` `Clap` `Phone` `Cheer` `Think` `Angry` `Yawn` `Taunt` `Flex` `Scared` `Cry` `Eat` `Read` `Throw` `Catch` `Guard` `Block` `AimPistol` `FirePistol` |
 | `'head'` | the neck and the head | `Nod` `ShakeHead` |
 | `'upper'` | both arms, the neck and the head, and the spine and the chest with them | `DrawSword` `SheatheSword` `DrawPistol` `HolsterPistol` `DrawBack` `SheatheBack`, `BeltTake` `BeltPut`, and the fourteen clips into a pocket, a pouch or a bag |
@@ -461,7 +461,20 @@ reachTo(flexoid, 'R', handle.getWorldPosition(v), weight); // every frame the ha
 reachEnd(flexoid, 'R'); // after the last one
 ```
 
-The grip point goes to the point, the hand keeps the turn the clip gave it and the elbow the side it was on; `weight` from 0 to 1 eases the reach in and out, and past the arm's length the arm is straight toward the point. The clip's marks say when (`reach`, `release`, `strike`). Arms only.
+The grip point goes to the point, the hand keeps the turn the clip gave it and the elbow the side it was on; `weight` from 0 to 1 eases the reach in and out, and past the arm's length the arm is straight toward the point. The clip's marks say when (`reach`, `release`, `strike`). Arms only. `Give` and `Take` are made for each other: start the `Take` 0.6 s after the `Give`, take both hands to the point between them, and move the thing from one hand to the other at the `Give`'s `release`.
+
+### Two together
+
+What one flexoid does at another has its answers written down. `RESPONSES[name]` lists what a second one can do when the first plays `name`, and `LEADS` are the clips that have any:
+
+```ts
+import { RESPONSES } from 'flexoid';
+
+RESPONSES.Punch; // [{ clip: 'Hit', as: 'struck', at: 'Chest', apart: 0.8, after: 0.24 }, { clip: 'HitHead', … at: 'Head' }, … { clip: 'Block', as: 'guard', … }, { clip: 'Dodge', as: 'evade', … }]
+RESPONSES.Give;  // [{ clip: 'Take', as: 'join', apart: 0.95, after: 0.6 }, { clip: 'ShakeHead', as: 'answer', … }]
+```
+
+`as` is what the response is: `struck` (the blow lands, on `at`), `guard` (kept off), `evade` (it meets nothing), `join` (the other half: hands meet) or `answer` (a reply, nothing touching). `touch` says that the hand goes onto the other one and where (a `shoulder`, round onto the `back`), `comes` that the one who responds walks up and how near. `apart` is the distance between the two, facing each other, in metres for figures of 1.75 m (scale it by their heights); `after` is how many seconds after the clip the response starts, worked out from the marks of both, and under 0 where the response has to start first. Put the two there, start them so, and use `reachTo` for the last centimetres.
 
 ### A face that moves
 

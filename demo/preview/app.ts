@@ -17,6 +17,8 @@ export interface View {
   update(dt: number, sim: number): void;
   menu(): Menu;
   actions(): Action[];
+  /** A flexoid was changed: its outfit, its body, anything of it. */
+  remade?(actor: Actor): void;
   /** One line for the bar. */
   who(): string;
   onMark?(mark: ClipMark, clip: ClipName, actor: Actor): void;
@@ -34,7 +36,9 @@ interface Saved {
 const STORE = 'flexoid-preview-1';
 export const SPEEDS = [1, 0.5, 0.25, 0.1];
 const LEVELS: [Level, string][] = [[null, 'Full'], [0, 'Game 0'], [1, 'Game 1'], [2, 'Game 2'], [3, 'Game 3']];
-const START = ['Outlaw', 'Boxer'];
+const START = ['Outlaw', 'Scrapper'];
+/** Seconds a button is down before it is held and no longer a tap. */
+const HOLD = 0.3;
 
 /** What the Android shell offers the page (android/…/MainActivity.kt); absent in a browser. */
 interface Host {
@@ -62,6 +66,7 @@ export class App {
   readonly version = typeof __VERSION__ === 'string' ? __VERSION__ : 'dev';
   private saved: Saved;
   private dirty = true;
+  private holding: Button | null = null;
   private saveTimer = 0;
   private frames = 0;
   private last = performance.now();
@@ -78,6 +83,7 @@ export class App {
     this.stage.resize();
     this.input = new Input(this.stage.canvas);
     this.hud = new Hud(() => this.menu.toggle());
+    this.hud.choose = (act) => act.hold && this.menu.choose(act.hold().title, act.hold().list);
     this.menu.onChange = () => (this.dirty = true);
     const where = host ? JSON.parse(host.info()) : { source: 'browser' };
     this.hud.ver.textContent = `${this.version} · ${where.source}`;
@@ -96,7 +102,7 @@ export class App {
       a.preset = preset;
       const clip = this.saved.clips?.[i];
       if (clip && CLIP_INFO[clip]) a.play(clip);
-      a.onChange = () => this.changed();
+      a.onChange = () => (this.changed(), this.view.remade?.(a));
       a.onMark = (mark, clip, who) => {
         if (this.view.hears?.(mark) !== false) this.hud.tick(`${who.tag}  ${mark.kind} · ${mark.bone.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()}  ${mark.t.toFixed(2)}s`, mark.kind);
         this.view.onMark?.(mark, clip, who);
@@ -224,6 +230,21 @@ export class App {
     const actions = view.actions();
     for (const a of actions) {
       if (!a.run || !a.keys) continue;
+      if (a.hold) {
+        // a tap is the action; held, its list is up for as long as it is held, and letting go picks
+        const k = a.keys[0];
+        if (this.holding === k) {
+          if (!input.down(k)) {
+            if (this.menu.choosing) this.menu.handle({ act: 'go' });
+            this.holding = null;
+          }
+        } else if (input.heldFor(k) >= HOLD && !this.menu.choosing) {
+          const h = a.hold();
+          this.menu.choose(h.title, h.list);
+          this.holding = k;
+        } else if (input.tapped(k, HOLD)) a.run(1);
+        continue;
+      }
       a.keys.forEach((k: Button, i) => {
         if (a.repeat ? input.stepped(k) : input.pressed(k)) a.run!(a.keys!.length === 2 && i === 0 ? -1 : 1);
       });
@@ -241,7 +262,9 @@ export class App {
       this.dirty = false;
       const snap = this.menu.snapshot();
       document.body.classList.toggle('menu', this.menu.focused);
-      renderMenu(this.hud.drawer, this.menu.focused && !this.paneled ? snap : null, (a) => this.menu.handle(a));
+      document.body.classList.toggle('choosing', !!this.menu.choosing);
+      // a list held up by a button is shown where the eyes are, second screen or not
+      renderMenu(this.hud.drawer, this.menu.focused && (!this.paneled || this.menu.choosing) ? snap : null, (a) => this.menu.handle(a));
       if (this.paneled) this.channel.postMessage({ type: 'menu', snap, view: view.name, views: this.views.map((v) => ({ name: v.name, label: v.label })) });
     }
     if (this.frames % 6 === 0) {

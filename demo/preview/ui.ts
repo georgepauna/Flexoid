@@ -62,6 +62,25 @@ export class MenuHost {
   /** Shown somewhere all the time (a second screen): it is never without a menu. */
   pinned = false;
   onChange: (() => void) | null = null;
+  /** A list is up to pick one thing from (`choose`): this puts the menu back as it was. */
+  choosing: (() => void) | null = null;
+
+  /** Shows a list to pick one thing from, at once and whatever the menu was doing; picking or going back puts the menu back as it was. */
+  choose(title: string, list: () => Option[]): void {
+    this.choosing?.();
+    const depth = this.stack.length, was = this.focused;
+    const done = () => {
+      this.stack.length = depth;
+      this.focused = was;
+      this.choosing = null;
+      this.onChange?.();
+    };
+    this.choosing = done;
+    const make = (): Menu => ({ title, items: list().map((o): Item => (o.head ? { kind: 'head', label: o.label } : { kind: 'do', label: o.label, value: o.current ? '●' : '', swatch: o.swatch, run: () => (done(), o.pick?.()) })) });
+    this.push(make, Math.max(0, list().findIndex((o) => o.current)));
+    this.focused = true;
+    this.onChange?.();
+  }
 
   setRoot(make: () => Menu): void {
     this.root = make;
@@ -73,6 +92,7 @@ export class MenuHost {
     return this.focused;
   }
   toggle(on = !this.focused): void {
+    if (this.choosing) return this.choosing();
     this.focused = on;
     if (!on && this.root) this.stack = [{ make: this.root, cursor: this.stack[0]?.cursor ?? 0 }];
     this.onChange?.();
@@ -103,6 +123,7 @@ export class MenuHost {
     }
   }
   private back(): void {
+    if (this.choosing) return this.choosing();
     if (this.stack.length > 1) this.stack.pop();
     else this.focused = false;
   }
@@ -293,6 +314,8 @@ export interface Action {
   repeat?: boolean;
   /** Lit: the thing is on. */
   on?: boolean;
+  /** Held down, the button shows this list to pick from (let go on the one wanted); a tap is `run`. One key only. */
+  hold?: () => { title: string; list: () => Option[] };
 }
 const GLYPH: Record<Button, string> = { a: 'A', b: 'B', x: 'X', y: 'Y', l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2', l3: 'L3', r3: 'R3', start: 'Start', select: 'Select', up: '▲', down: '▼', left: '◀', right: '▶' };
 
@@ -328,6 +351,9 @@ export class Hud {
   }
 
   /** The list of what the pad does, each line a button for a finger as well. */
+  /** Asked to show the list of an action that has one (a finger on its button). */
+  choose: ((a: Action) => void) | null = null;
+
   setActions(list: Action[], mode: 'pad' | 'touch'): void {
     const key = mode + list.map((a) => `${a.keys}:${a.label}:${a.on ? 1 : 0}`).join('|');
     if (key === this.actionsKey) return;
@@ -336,13 +362,13 @@ export class Hud {
       ...list
         .filter((a) => a.run || mode === 'pad')
         .map((a) => {
-          const pair = a.run && a.keys?.length === 2;
+          const pair = a.run && (a.keys?.length === 2 || !!a.hold);
           const b = el(a.run && !pair ? 'button' : 'div', `act${a.on ? ' on' : ''}${a.run ? '' : ' info'}${pair ? ' pair' : ''}`);
           if (mode === 'pad') b.append(el('kbd', '', a.pad ?? (a.keys ?? []).map((k) => GLYPH[k]).join(' ')));
           const run = a.run;
           if (pair && run) {
-            const l = el('button', '', '‹'), r = el('button', '', '›');
-            l.onclick = () => run(-1);
+            const l = el('button', '', a.hold ? '☰' : '‹'), r = el('button', '', '›');
+            l.onclick = () => (a.hold ? this.choose?.(a) : run(-1));
             r.onclick = () => run(1);
             b.append(l, el('span', '', a.label), r);
           } else {

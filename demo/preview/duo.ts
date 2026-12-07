@@ -1,13 +1,13 @@
 // Two characters on one clock, placed against each other, with the distance between chosen points of them read out:
 // the bench for what two people do together.
 import * as THREE from 'three';
-import { BoneName, ClipMark, ClipName, CLIP_INFO, reachEnd, reachTo } from '../../src';
+import { BoneName, ClipMark, ClipName, CLIP_GROUPS, CLIP_INFO, LEADS, reachEnd, reachTo, Response, RESPONSES } from '../../src';
 import { PROPS } from '../props';
 import type { Actor } from './actor';
 import type { App, View } from './app';
-import { choice, clipItem, presetItem, randomise, stepClip, stepPreset } from './lists';
+import { choice, presetItem, randomise, stepPreset } from './lists';
 import { gridFloor } from './stage';
-import { Action, el, Item, Menu } from './ui';
+import { Action, el, Item, Menu, Option } from './ui';
 
 /** A point of a figure to measure from or to: a hand is its grip point, the middle of the fist. */
 type Point = 'handR' | 'handL' | BoneName;
@@ -26,16 +26,7 @@ const MEASURES: { label: string; from: 0 | 1; a: Point; b: Point }[] = [
   { label: 'B right fist → A head', from: 1, a: 'handR', b: 'Head' },
   { label: 'Chest ↔ chest', from: 0, a: 'Chest', b: 'Chest' },
 ];
-/** Clips to put against each other, how far apart, and how long B waits. */
-const PAIRS: [string, ClipName, ClipName, number, number][] = [
-  ['Handshake', 'Handshake', 'Handshake', 0.75, 0],
-  ['High five', 'HighFive', 'HighFive', 0.85, 0],
-  ['Punch and hit', 'Punch', 'Hit', 0.8, 0.3],
-  ['Kick and knockdown', 'Kick', 'Knockdown', 1.05, 0.4],
-  ['Give and catch', 'Give', 'Catch', 0.95, 0.6],
-  ['Attack and block', 'Attack', 'Block', 1.1, 0],
-  ['Talk and nod', 'Talk', 'Nod', 1.1, 1],
-];
+const AS: Record<Response['as'], string> = { struck: 'struck', guard: 'keeps it off', evade: 'gets away', join: 'joins in', answer: 'answers' };
 type Hand = 'L' | 'R';
 const HANDS: Hand[] = ['L', 'R'];
 const smooth = THREE.MathUtils.smoothstep;
@@ -89,6 +80,9 @@ export class Duo implements View {
   /** Marks of this frame, answered once the arms are where they end up. */
   private marked: { mark: ClipMark; who: Actor }[] = [];
   private handed: { to: Actor; hand: Hand } | null = null;
+  /** What A does, and which of the things it can bring about B does: A leads, B responds. */
+  private lead: ClipName = 'Handshake';
+  private pick = 0;
 
   constructor(private app: App) {
     this.ring.position.y = 0.008;
@@ -128,7 +122,7 @@ export class Duo implements View {
     hud.overlay.append(this.tag);
     stage.minDist = 0.6;
     stage.maxDist = 16;
-    this.restart();
+    this.set(this.lead, this.pick);
     this.frame(true);
   }
   leave(): void {
@@ -154,11 +148,17 @@ export class Duo implements View {
 
   /** Both from the start of their clips, B after its wait. */
   private restart(): void {
-    const [a, b] = this.actors;
+    const [a, b] = this.actors, r = this.response;
     this.giveBack();
+    // one who walked up is back where the walk began
+    if (r.comes) {
+      b.clip = r.clip;
+      this.setGap((r.apart * (a.height + b.height)) / 3.5);
+    }
     a.replay();
     b.replay();
-    this.hold = [0, this.delay];
+    // under 0 it is A that waits
+    this.hold = [Math.max(0, -this.delay), Math.max(0, this.delay)];
     this.done = [false, false];
     this.again = 0;
     this.clock = 0;
@@ -173,14 +173,39 @@ export class Duo implements View {
     to.flex.release(hand);
     from.setProps(from.props);
   }
-  private pair(i: number): void {
-    const [, ca, cb, gap, delay] = PAIRS[i], [a, b] = this.actors;
-    a.clip = ca;
-    b.clip = cb;
-    this.delay = delay;
-    this.setGap((gap * (a.height + b.height)) / 3.5);
+  private get response(): Response {
+    const list = RESPONSES[this.lead];
+    return list[Math.min(this.pick, list.length - 1)];
+  }
+  /** A's clip and B's response to it, at the distance and the moment the response is made for, from the start. */
+  private set(lead: ClipName, pick = 0): void {
+    const [a, b] = this.actors;
+    this.lead = LEADS.includes(lead) ? lead : 'Handshake';
+    this.pick = Math.max(0, Math.min(pick, RESPONSES[this.lead].length - 1));
+    const r = this.response;
+    a.gesture(null);
+    b.gesture(null);
+    a.clip = this.lead;
+    b.clip = r.clip;
+    this.delay = r.after;
+    this.setGap((r.apart * (a.height + b.height)) / 3.5);
     this.restart();
-    this.frame();
+    this.app.changed();
+  }
+  private leads(): Option[] {
+    const out: Option[] = [];
+    for (const g of CLIP_GROUPS) {
+      const of = LEADS.filter((c) => CLIP_INFO[c].group === g);
+      if (of.length) out.push({ label: g, head: true }, ...of.map((c) => ({ label: CLIP_INFO[c].label, current: c === this.lead, pick: () => this.set(c) })));
+    }
+    return out;
+  }
+  private responses(): Option[] {
+    return RESPONSES[this.lead].map((r, i) => ({ label: `${CLIP_INFO[r.clip].label} · ${AS[r.as]}${r.at && r.as === 'struck' ? `, ${NAMES[r.at]}` : ''}`, current: i === this.pick, pick: () => this.set(this.lead, i) }));
+  }
+  /** A flexoid was changed: the two go again from the start, at the distance their new sizes ask for. */
+  remade(): void {
+    if (this.app.view === this) this.set(this.lead, this.pick);
   }
 
   private stepFrame(d: number): void {
@@ -213,7 +238,32 @@ export class Duo implements View {
         if (!best || d < best.d) best = { ha: ma.hand, hb: mb.hand, wa: ma.w, wb: mb.w, d };
       }
     const near = (d: number) => 1 - smooth(d, 0.4 * K, 0.7 * K);
-    if (best && near(best.d) > 0) {
+    const touch = this.response.touch;
+    if (touch) {
+      // a hand laid on the other one: the one who responds does it, and in something done together both do
+      const to = new THREE.Vector3();
+      plans.forEach((plan, k) => {
+        if (k === 0 && this.response.as !== 'join') return;
+        const me = [a, b][k], other = [a, b][1 - k], s = other.height / 1.75, yaw = this.place[k].yaw, theirs = this.place[1 - k].yaw;
+        for (const m of plan) {
+          if (m.strike) continue;
+          me.grip(m.hand, p);
+          if (touch === 'shoulder') {
+            // the nearer shoulder, from above
+            const l = other.bone('LeftUpperArm'), r = other.bone('RightUpperArm');
+            to.copy(l.distanceTo(p) < r.distanceTo(p) ? l : r).y += 0.06 * s;
+          } else {
+            // round the side this arm is on to the back, the right arm above the left
+            const side = m.hand === 'R' ? 1 : -1;
+            other.bone('Chest', to);
+            to.x += -Math.sin(theirs) * 0.1 * s - Math.cos(yaw) * side * 0.15 * s;
+            to.z += -Math.cos(theirs) * 0.1 * s + Math.sin(yaw) * side * 0.15 * s;
+            to.y += (side > 0 ? 0.06 : -0.08) * s;
+          }
+          reach(k, m.hand, to, m.w);
+        }
+      });
+    } else if (best && near(best.d) > 0) {
       const n = near(best.d), wa = best.wa * n, wb = best.wb * n;
       a.grip(best.ha, p);
       b.grip(best.hb, q);
@@ -224,16 +274,22 @@ export class Duo implements View {
     // an empty fist goes to the nearest place a blow can land
     plans.forEach((plan, k) => {
       const me = [a, b][k], other = [a, b][1 - k];
+      // A's fist goes where the response takes it: the place that is struck, the arm that keeps it off, nowhere if B gets away
+      const r = k === 0 ? this.response : null;
       for (const m of plan) {
-        if (!m.strike || me.flex.holding(m.hand)) continue;
+        if (!m.strike || me.flex.holding(m.hand) || r?.as === 'evade') continue;
         me.grip(m.hand, p);
         let least = Infinity;
         const c = new THREE.Vector3(), to = new THREE.Vector3();
-        for (const [point, r] of TARGETS) {
-          at(other, point, c);
-          const R = (r * other.height) / 1.75, d = c.distanceTo(p) - R;
-          if (d < least) (least = d), to.copy(p).sub(c).setLength(R * 0.85).add(c);
-        }
+        if (r?.as === 'guard') {
+          for (const hand of HANDS) if (other.grip(hand, c).distanceTo(p) < least) (least = c.distanceTo(p)), to.copy(c);
+        } else
+          for (const [point, rad] of TARGETS) {
+            if (r?.as === 'struck' && r.at && point !== r.at) continue;
+            at(other, point, c);
+            const R = (rad * other.height) / 1.75, d = c.distanceTo(p) - R;
+            if (d < least) (least = d), to.copy(p).sub(c).setLength(R * 0.85).add(c);
+          }
         if (near(Math.max(least, 0)) > 0) reach(k, m.hand, to, m.w * near(Math.max(least, 0)));
       }
     });
@@ -246,14 +302,19 @@ export class Duo implements View {
     const hand: Hand | null = /Hand|Arm/.test(mark.bone) ? (mark.bone.startsWith('Left') ? 'L' : 'R') : null;
     if (mark.kind === 'strike') {
       const from = at(who, hand ? (hand === 'L' ? 'handL' : 'handR') : mark.bone, new THREE.Vector3());
-      let best = '', least = Infinity;
+      let best: Point = 'Chest', least = Infinity;
       const p = new THREE.Vector3();
       for (const [point, r] of TARGETS) {
         const d = at(other, point, p).distanceTo(from) - (r * other.height) / 1.75;
-        if (d < least) (least = d), (best = NAMES[point] ?? point);
+        if (d < least) (least = d), (best = point);
       }
-      const lands = least <= 0.04;
-      hud.tick(`${who.tag} → ${other.tag} ${best}: ${lands ? 'lands' : cm(least) + ' short'}`, lands ? 'hit' : 'note');
+      // a foot is measured at the ankle, and strikes with what is a hand's length ahead of it
+      if (!hand) least -= (0.2 * who.height) / 1.75;
+      // and what a hand holds strikes with its far end: taken for a blade's length
+      else if (who.flex.holding(hand)) least -= 0.6;
+      const lands = least <= 0.04, as = k === 0 ? this.response.as : 'struck';
+      const said = as === 'guard' ? 'kept off' : as === 'evade' ? (lands ? 'lands all the same' : `misses by ${cm(least)}`) : lands ? 'lands' : `${cm(least)} short`;
+      hud.tick(`${who.tag} → ${other.tag} ${NAMES[best]}: ${said}`, lands && as === 'struck' ? 'hit' : 'note');
     } else if (hand && hand === this.clasp[k] && (mark.kind === 'reach' || mark.kind === 'release')) {
       const theirs = this.clasp[1 - k]!, d = who.grip(hand).distanceTo(other.grip(theirs));
       const thing = mark.kind === 'release' || !CLIP_INFO[who.clip].marks?.some((m) => m.kind === 'release') ? who.flex.holding(hand) : null;
@@ -282,6 +343,13 @@ export class Duo implements View {
       const near = [a, b].map((x) => stage.project(x.bone('Chest'))).map((s) => (s ? Math.hypot(s.x - t.x, s.y - t.y) : Infinity));
       const k = near[0] < near[1] ? 0 : 1;
       if (near[k] < 110 && k !== i) (this.app.active = k), this.app.changed();
+    }
+    // one who is called over walks up, at the pace of the walk, and stands once there
+    const comes = this.response.comes;
+    if (comes && sim > 0 && this.hold[1] <= 0 && b.clip === this.response.clip) {
+      const want = (comes * (a.height + b.height)) / 3.5, step = (CLIP_INFO[b.clip].speed ?? 1.3) * (b.height / 1.75) * sim;
+      if (this.gap - step > want) this.place[1].pos.addScaledVector(this.place[0].pos.clone().sub(this.place[1].pos).normalize(), step);
+      else b.play('Idle', { fade: 0.25 });
     }
     [a, b].forEach((x, k) => {
       x.root.position.copy(this.place[k].pos);
@@ -347,8 +415,9 @@ export class Duo implements View {
       { keys: ['b'], label: `Has the pad: ${me.tag}`, run: () => ((app.active = 1 - app.active), app.changed()) },
       { keys: ['y'], label: 'Both from the start', run: () => this.restart() },
       { keys: ['x'], label: 'Random', run: () => randomise(me) },
-      app.paused ? { keys: ['l1', 'r1'], label: 'Frame', repeat: true, run: (d) => this.stepFrame(d) } : { keys: ['l1', 'r1'], label: `Clip of ${me.tag}`, repeat: true, run: (d) => (stepClip(me, d), this.restart()) },
-      { keys: ['left', 'right'], label: `Preset of ${me.tag}`, repeat: true, run: (d) => stepPreset(me, d) },
+      { keys: ['l1'], label: `A: ${CLIP_INFO[this.lead].label}`, run: () => this.set(LEADS[(LEADS.indexOf(this.lead) + 1) % LEADS.length]), hold: () => ({ title: 'A does', list: () => this.leads() }) },
+      { keys: ['r1'], label: `B: ${CLIP_INFO[this.response.clip].label}`, run: () => this.set(this.lead, (this.pick + 1) % RESPONSES[this.lead].length), hold: () => ({ title: `B, to ${CLIP_INFO[this.lead].label}`, list: () => this.responses() }) },
+      app.paused ? { keys: ['left', 'right'], label: 'Frame', repeat: true, run: (d) => this.stepFrame(d) } : { keys: ['left', 'right'], label: `Preset of ${me.tag}`, repeat: true, run: (d) => stepPreset(me, d) },
       { keys: ['down', 'up'], label: `Apart ${cm(this.gap)}`, repeat: true, run: (d) => this.setGap(this.gap + d * 0.02) },
       { keys: ['l3'], label: `Speed ${app.speed}×`, run: () => app.slower(), on: app.speed !== 1 },
       { keys: ['r3'], label: 'Frame both', run: () => this.frame() },
@@ -363,13 +432,13 @@ export class Duo implements View {
     const items: Item[] = [
       choice('Has the pad', [0, 1], app.active, (i) => ((app.active = i), app.changed()), (i) => 'AB'[i]),
       presetItem(me, `Preset of ${me.tag}`),
-      clipItem(me, `Clip of ${me.tag}`),
-      choice(`Right hand of ${me.tag}`, props, me.props.R ?? '', (p) => (me.setProps({ ...me.props, R: p || undefined }), app.changed()), (p) => p || 'Empty'),
+      { kind: 'pick', label: 'A does', value: CLIP_INFO[this.lead].label, step: (d) => this.set(LEADS[(LEADS.indexOf(this.lead) + d + LEADS.length) % LEADS.length]), list: () => this.leads() },
+      { kind: 'pick', label: 'B responds', value: `${CLIP_INFO[this.response.clip].label} · ${AS[this.response.as]}`, step: (d) => this.set(this.lead, (this.pick + d + RESPONSES[this.lead].length) % RESPONSES[this.lead].length), list: () => this.responses() },
+      choice(`Right hand of ${me.tag}`, props, me.props.R ?? '', (p) => (me.setProps({ ...me.props, R: p || undefined }), this.restart(), app.changed()), (p) => p || 'Empty'),
       { kind: 'do', label: 'Both from the start', run: () => this.restart() },
-      { kind: 'pick', label: 'Try a pair', value: '', step: () => {}, list: () => PAIRS.map(([label], i) => ({ label, pick: () => this.pair(i) })) },
       { kind: 'head', label: 'Placing' },
       { kind: 'range', label: 'Apart', value: +this.gap.toFixed(2), min: 0.15, max: 4, step: 0.05, set: (v) => this.setGap(v), show: (v) => cm(v) },
-      { kind: 'range', label: 'B waits', value: this.delay, min: 0, max: 2, step: 0.05, set: (v) => ((this.delay = v), app.changed()), show: (v) => `${v.toFixed(2)} s` },
+      { kind: 'range', label: 'B waits', value: +this.delay.toFixed(2), min: -1, max: 2.5, step: 0.05, set: (v) => ((this.delay = v), app.changed()), show: (v) => `${v.toFixed(2)} s` },
       { kind: 'toggle', label: 'Face each other', on: this.facing, flip: () => ((this.facing = !this.facing), app.changed()) },
       ...(this.facing ? [] : [{ kind: 'range', label: `Turn ${me.tag}`, value: Math.round(THREE.MathUtils.radToDeg(spot.yaw)), min: -180, max: 180, step: 5, set: (v: number) => ((spot.yaw = THREE.MathUtils.degToRad(v)), app.changed()), show: (v: number) => `${v}°` } as Item]),
       { kind: 'toggle', label: 'Hands meet, blows land', on: this.reaching, flip: () => ((this.reaching = !this.reaching), app.changed()) },

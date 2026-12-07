@@ -223,15 +223,17 @@ export class World implements View {
       this.gait = 'Knockdown';
       a.play('Knockdown', { fade: 0.06 });
     } else {
+      // answered by where it lands: the head goes back, the body folds, anything else staggers
+      const clip: ClipName = imp.probe === 'Head' ? 'HitHead' : imp.probe === 'Hips' ? 'HitGut' : 'Hit';
       this.state = 'hit';
-      this.gait = 'Hit';
-      a.play('Hit', { fade: 0.06 });
+      this.gait = clip;
+      a.play(clip, { fade: 0.06 });
     }
   }
 
   private ended(clip: ClipName): void {
     if (clip === 'Knockdown' && this.state === 'down') this.wait = 0.7;
-    else if (clip === 'GetUp' || clip === 'Hit' || clip === 'Land' || clip === 'Jump') this.free();
+    else if (clip === 'GetUp' || clip === 'Hit' || clip === 'HitHead' || clip === 'HitGut' || clip === 'Land' || clip === 'Jump') this.free();
   }
 
   // ---- the frame ---------------------------------------------------------------------

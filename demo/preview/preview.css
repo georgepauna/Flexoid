@@ -29,7 +29,7 @@ body.menu .menu-btn { background: var(--hot); color: var(--ink); }
 .mark.old { opacity: 0.45; }
 .mark.strike, .mark.struck, .mark.hit { background: #c23b2b; color: #fff; }
 .mark.note { background: #2b4a8a; color: #fff; }
-body.menu:not(.paneled) .stats, body.menu:not(.paneled) .ticker { right: 348px; }
+body.menu:not(.paneled) .stats, body.menu:not(.paneled) .ticker, body.choosing .stats, body.choosing .ticker { right: 348px; }
 
 /* what the buttons do */
 .actions { left: 8px; top: 48px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
@@ -46,7 +46,7 @@ body[data-mode='touch'] .act.pair button { width: 32px; height: 30px; font-size:
 
 /* strips */
 .dock { left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 4px; padding: 4px 0 6px; background: linear-gradient(#15181c00, #15181ccc 40%); }
-body.menu:not(.paneled) .dock { right: 340px; }
+body.menu:not(.paneled) .dock, body.choosing .dock { right: 340px; }
 .strip { display: flex; align-items: center; gap: 4px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
 .strip::-webkit-scrollbar { display: none; }
 .strip .head { flex: none; padding: 0 6px 0 10px; color: var(--hot); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; white-space: nowrap; }
@@ -59,7 +59,7 @@ body.menu:not(.paneled) .dock { right: 340px; }
 
 /* the menu */
 .drawer { right: 0; top: 40px; bottom: 0; width: 340px; display: none; flex-direction: column; background: var(--panel); border-left: 2px solid var(--ink); }
-body.menu:not(.paneled) .drawer, body.panel .drawer { display: flex; }
+body.menu:not(.paneled) .drawer, body.panel .drawer, body.choosing .drawer { display: flex; }
 .title { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px; background: var(--ink); color: var(--hot); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 800; }
 .title .back { width: 36px; height: 32px; border-radius: 6px; background: #2b3138; font-size: 20px; line-height: 1; }
 .rows { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 4px; }

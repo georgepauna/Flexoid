@@ -6,7 +6,7 @@ import '../src/node';
 import { spread } from '../src/game/bake';
 import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
 import { Lie, thin, ThinMesh } from '../src/game/simplify';
-import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, HELPER_BONES, HUNG, INK_ID, inkRole, inkRoles, isHanded, ITEM, itemHand, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, reachEnd, reachTo, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
+import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, HELPER_BONES, HUNG, INK_ID, inkRole, inkRoles, isHanded, ITEM, itemHand, LEADS, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, reachEnd, reachTo, RESPONSES, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -3009,7 +3009,7 @@ describe('the moments of a clip', () => {
     }
     for (const name of ['Attack', 'Punch', 'Kick', 'Slash', 'Stab', 'Smash', 'Uppercut', 'Roundhouse', 'Chop', 'Mine', 'Hammer'] as const) expect(marks(name, 'strike').length, `${name}: one blow`).toBe(1);
     for (const name of ['Throw', 'Cast', 'Shoot', 'FirePistol', 'FireRifle', 'Summon'] as const) expect(marks(name, 'launch').length, `${name}: one shot`).toBe(1);
-    for (const name of ['Hit', 'Knockdown', 'Die', 'Parry'] as const) expect(marks(name, 'struck').length, `${name}: the blow it answers`).toBe(1);
+    for (const name of ['Hit', 'HitHead', 'HitGut', 'Knockdown', 'Die', 'Parry'] as const) expect(marks(name, 'struck').length, `${name}: the blow it answers`).toBe(1);
     // what a game measured off the motion by hand before the marks were there
     expect(marks('Punch', 'strike')[0].t).toBeCloseTo(0.24, 1);
     expect(marks('Smash', 'strike')[0].t).toBeCloseTo(0.65, 1);
@@ -3390,7 +3390,7 @@ describe('gestures over a gait', () => {
 
   it('names the clips whose arms and head read over a gait, and which of them', () => {
     const named = Flexoid.animations.filter((n) => CLIP_INFO[n].gesture);
-    expect(named.length).toBe(57);
+    expect(named.length).toBe(58);
     for (const n of named) {
       expect(PARTS, n).toContain(CLIP_INFO[n].gesture);
       expect(CLIP_INFO[n].speed, `${n}: a gait is what is under a gesture, not one`).toBeUndefined();
@@ -5119,5 +5119,37 @@ describe('a hand taken to a point', () => {
     g.update(0.2);
     const plain = (['RightUpperArm', 'RightLowerArm', 'RightHand'] as const).map((n) => g.getBone(n).quaternion);
     local().forEach((q, i) => expect(q.angleTo(plain[i])).toBeLessThan(1e-6));
+  });
+});
+
+describe('what a clip brings about in someone else', () => {
+  it('says for every clip what a second flexoid can do to it, timed to the moments of both', () => {
+    const when = (name: ClipName, ...kinds: string[]) => CLIP_INFO[name].marks?.find((m) => kinds.includes(m.kind))?.t;
+    for (const name of Flexoid.animations) expect(RESPONSES[name], `${name}: looked at, even if it takes nobody else`).toBeInstanceOf(Array);
+    expect(LEADS.length).toBeGreaterThan(30);
+    for (const lead of LEADS)
+      for (const r of RESPONSES[lead]) {
+        const what = `${lead} → ${r.clip}`;
+        expect(Flexoid.animations, what).toContain(r.clip);
+        expect(r.clip, what).not.toBe('TPose');
+        expect(r.apart, what).toBeGreaterThan(0.4);
+        expect(Number.isFinite(r.after), what).toBe(true);
+        if (r.as !== 'struck') continue;
+        // the blow and the blow taken are the same moment
+        expect(when(lead, 'strike', 'launch'), `${what}: a blow`).toBeDefined();
+        expect(when(r.clip, 'struck'), `${what}: a blow taken`).toBeDefined();
+        expect(r.after + when(r.clip, 'struck')!, what).toBeCloseTo(when(lead, 'strike', 'launch')!, 6);
+      }
+    // every blow of a fight can land, and can come to nothing
+    for (const name of Flexoid.animations) {
+      if (CLIP_INFO[name].group !== 'Fight' || when(name, 'strike') === undefined) continue;
+      expect(RESPONSES[name].some((r) => r.as === 'struck'), `${name}: lands`).toBe(true);
+      expect(RESPONSES[name].some((r) => r.as === 'guard' || r.as === 'evade'), `${name}: kept off or got away from`).toBe(true);
+    }
+    expect(RESPONSES.Punch.filter((r) => r.as === 'struck').map((r) => r.at).sort()).toEqual(['Chest', 'Chest', 'Head', 'Head', 'Hips']);
+    // the hand that takes is there when the hand that gives lets go
+    expect(RESPONSES.Give.find((r) => r.clip === 'Take')!.after).toBeCloseTo(0.6, 6);
+    expect(RESPONSES.Handshake[0]).toMatchObject({ clip: 'Handshake', as: 'join', after: 0 });
+    expect(RESPONSES.Idle).toEqual([]);
   });
 });

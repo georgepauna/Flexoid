@@ -646,6 +646,30 @@ export const STORY: Record<string, ClipDef> = {
     })(),
   },
 
+  Take: {
+    label: 'Take',
+    group: 'Act',
+    duration: 2.0,
+    loop: false,
+    fn: (() => {
+      const k = curve([[0, 0], [0.5, 1], [0.74, 1], [1.3, 0.25], [2.0, 0]]);
+      const shut = curve([[0, 0.45], [0.36, 0.14], [0.54, 0.14], [0.72, 0.6], [1.5, 0.6], [2.0, 0.5]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const c = clamp(k(t), 0, 1);
+        // a hand held out under what is handed over, closed on it and brought back: the other half of Give
+        p.hips(0, -0.03, 0.04 * c, 4 * c, 0, 0);
+        p.spine(6 * c, 5 * c, 0);
+        p.head(6 * c, -4 * c, 0);
+        p.arm('R', { ...REST, wrist: [-6 * c, 0, 0] });
+        p.reach('R', { at: [0.06, -0.06, 0.44], elbow: [0.4, -1, 0], roll: 60, mix: c });
+        p.fingers('R', shut(t));
+        p.foot('L', { x: 0.06, z: 0.06, yaw: 16 });
+        p.foot('R', { x: -0.06, z: -0.04, yaw: 14 });
+      };
+    })(),
+  },
+
   Drink: {
     label: 'Drink',
     group: 'Act',
@@ -803,6 +827,189 @@ export const STORY: Record<string, ClipDef> = {
         p.arm('R', mixArm(REST, { raise: -44, swing: -30, elbow: 70, twist: 0 }, c));
         p.fingers('both', lerp(0.45, 0.15, c));
         p.foot('R', { x: -0.07, z: -0.02 - 0.22 * c, y: hopOver(t / 0.14, 0.06) + hopOver((t - 0.42) / 0.24, 0.05), yaw: 24 });
+      };
+    })(),
+  },
+
+  HitHead: {
+    label: 'Hit: head',
+    group: 'Fight',
+    duration: 0.75,
+    loop: false,
+    fn: (() => {
+      const k = curve([[0, 0], [0.07, 1.2], [0.16, 1], [0.32, 0.7], [0.75, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = k(t);
+        const c = clamp(v, 0, 1);
+        // the head thrown back and round by a blow to the jaw, the trunk after it and a foot back to stay up
+        p.hips(-0.02 * v, -0.03 - 0.03 * c, -0.07 * v, -5 * v, -8 * v, -3 * v);
+        p.spine(-12 * v, -10 * v, -4 * v);
+        p.head(-26 * v, -30 * v, -12 * v);
+        p.arm('L', mixArm(REST, { raise: -50, swing: -16, elbow: 38, twist: 0 }, c));
+        p.arm('R', mixArm(REST, { raise: -44, swing: -28, elbow: 52, twist: 0 }, c));
+        p.fingers('both', lerp(0.45, 0.2, c));
+        p.foot('L', { x: 0.07, z: 0.02 - 0.18 * c, y: hopOver(t / 0.16, 0.05) + hopOver((t - 0.45) / 0.24, 0.04), yaw: 22 });
+      };
+    })(),
+  },
+
+  HitGut: {
+    label: 'Hit: body',
+    group: 'Fight',
+    duration: 0.95,
+    loop: false,
+    fn: (() => {
+      const k = curve([[0, 0], [0.1, 1.15], [0.22, 1], [0.5, 0.85], [0.95, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = k(t);
+        const c = clamp(v, 0, 1);
+        // folded over a blow to the belly: the hips go back, the knees give, the trunk and both hands come down over it
+        p.hips(0, -0.03 - 0.08 * c, -0.1 * v, 12 * v, 0, 0);
+        p.spine(30 * v, 0, 0);
+        p.head(12 * v, 0, 0);
+        for (const side of ['L', 'R'] as const) p.reach(side, { at: [0.05, 0.1, 0.17], space: 'hips', elbow: [1, -0.5, -0.2], mix: c });
+        p.fingers('both', lerp(0.45, 0.3, c));
+      };
+    })(),
+  },
+
+  Stagger: {
+    label: 'Stagger',
+    group: 'Fight',
+    duration: 1.4,
+    loop: false,
+    fn: (() => {
+      const k = curve([[0, 0], [0.1, 1.15], [0.25, 1], [0.7, 0.7], [1.4, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = k(t);
+        const c = clamp(v, 0, 1);
+        // shoved in the chest: thrown back onto the heels, the arms out in front for balance, two steps to catch it
+        p.hips(0, -0.03 - 0.06 * c, -0.16 * v, -12 * v, 0, 0);
+        p.spine(-16 * v, 0, 0);
+        p.head(-8 * v, 0, 0);
+        p.arm('L', mixArm(REST, { raise: -26, swing: 34, elbow: 44, twist: 0 }, c));
+        p.arm('R', mixArm(REST, { raise: -32, swing: 28, elbow: 52, twist: 0 }, c));
+        p.fingers('both', lerp(0.45, 0.1, c));
+        p.foot('R', { x: -0.07, z: -0.02 - 0.24 * c, y: hopOver(t / 0.14, 0.06) + hopOver((t - 0.9) / 0.3, 0.05), yaw: 24 });
+        p.foot('L', { x: 0.07, z: 0.02 - 0.12 * c, y: hopOver((t - 0.2) / 0.18, 0.05) + hopOver((t - 0.6) / 0.3, 0.04), yaw: 18 });
+      };
+    })(),
+  },
+
+  Shove: {
+    label: 'Shove',
+    group: 'Fight',
+    duration: 1.0,
+    loop: false,
+    fn: (() => {
+      const k = curve([[0, 0], [0.14, -0.3], [0.3, 1.06], [0.42, 1], [1.0, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = k(t);
+        const c = clamp(v, 0, 1);
+        const on = pulse(t, 0.02, 0.16, 0.6, 0.95);
+        // both palms drawn back to the chest and thrown out, the weight behind them
+        p.hips(0, -0.05, 0.1 * v, 8 * v, 0, 0);
+        p.spine(10 * v, 0, 0);
+        p.head(-4 * c, 0, 0);
+        for (const side of ['L', 'R'] as const) {
+          p.arm(side, { ...REST, wrist: [-50 * on, 0, 0], shrug: 6 * on });
+          p.reach(side, { at: [0.1, 0.06, 0.22 + 0.3 * v], space: 'body', elbow: [0.6, -1, 0], roll: -85, mix: on });
+        }
+        p.fingers('both', lerp(0.45, 0.05, on));
+      };
+    })(),
+  },
+
+  Duck: {
+    label: 'Duck',
+    group: 'Fight',
+    duration: 0.9,
+    loop: false,
+    fn: (() => {
+      const k = curve([[0, 0], [0.22, 1.05], [0.32, 1], [0.5, 1], [0.9, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const c = clamp(k(t), 0, 1);
+        // dropped under a high blow, fists up, eyes still on whoever threw it
+        p.hips(0, -0.03 - 0.5 * c, -0.1 * c, 20 * c, 0, 0);
+        p.spine(38 * c, 0, 0);
+        p.head(-26 * c, 0, 0);
+        p.reach('L', { at: [0.02, 0.2, 0.22], space: 'body', elbow: [0.5, -1, 0.1], mix: c });
+        p.reach('R', { at: [0.02, 0.16, 0.26], space: 'body', elbow: [0.5, -1, 0.1], mix: c });
+        p.fingers('both', lerp(0.45, 0.9, c));
+      };
+    })(),
+  },
+
+  HandsUp: {
+    label: 'Hands up',
+    group: 'Feel',
+    duration: 3.2,
+    loop: false,
+    fn: (() => {
+      const k = curve([[0, 0], [0.35, 1.08], [0.5, 1], [2.6, 1], [3.2, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = k(t);
+        const c = clamp(v, 0, 1);
+        // both open hands up beside the head, a little back from whatever is pointed this way
+        p.hips(0, -0.03, -0.03 * c, -3 * c, 0, 0);
+        p.spine(-5 * v, 0, 0);
+        p.head(-4 * c, 0, 0);
+        for (const side of ['L', 'R'] as const) {
+          p.arm(side, { ...REST, shrug: 12 * c });
+          p.reach(side, { at: [0.25, 0.34 + 0.006 * sin(t * TAU * 3), 0.08], space: 'body', elbow: [0.4, -1, 0], roll: -85, mix: c });
+        }
+        p.fingers('both', lerp(0.45, 0.05, c));
+      };
+    })(),
+  },
+
+  Comfort: {
+    label: 'Comfort',
+    group: 'Talk',
+    duration: 3.0,
+    loop: false,
+    fn: (() => {
+      const k = curve([[0, 0], [0.7, 1], [2.3, 1], [3.0, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const c = clamp(k(t), 0, 1);
+        const pat = sin((t - 0.9) * TAU * 1.5) * pulse(t, 0.9, 1.0, 2.0, 2.2);
+        // a hand laid on the other one's shoulder, and left there: leaning in, the head on one side
+        p.hips(0, -0.03, 0.05 * c, 4 * c, 0, 0);
+        p.spine(6 * c, 8 * c, 0);
+        p.head(8 * c, -6 * c, 6 * c);
+        p.arm('R', { ...REST, wrist: [-20 * c, 0, 0] });
+        p.reach('R', { at: [0.1, 0.14 + 0.012 * pat, 0.5], space: 'body', elbow: [0.6, -1, 0], roll: -30, mix: c });
+        p.fingers('R', lerp(0.45, 0.2, c));
+        p.foot('L', { x: 0.06, z: 0.06, yaw: 16 });
+        p.foot('R', { x: -0.06, z: -0.04, yaw: 14 });
+      };
+    })(),
+  },
+
+  Hug: {
+    label: 'Hug',
+    group: 'Talk',
+    duration: 3.2,
+    loop: false,
+    fn: (() => {
+      const k = curve([[0, 0], [0.8, 1], [2.4, 1], [3.2, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const c = clamp(k(t), 0, 1);
+        // leaning in with both arms round the other one, the right over and the left under, the head past theirs
+        p.hips(0, -0.03, 0.08 * c, 6 * c, 0, 0);
+        p.spine(10 * c, 0, 0);
+        p.head(4 * c, 26 * c, 10 * c);
+        p.reach('R', { at: [-0.1, 0.1, 0.42], space: 'body', elbow: [1, -0.4, 0], mix: c });
+        p.reach('L', { at: [-0.1, -0.06, 0.42], space: 'body', elbow: [1, -0.6, 0], mix: c });
+        p.fingers('both', lerp(0.45, 0.25, c));
       };
     })(),
   },

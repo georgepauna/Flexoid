@@ -30,6 +30,7 @@ npm run build:preview                      # the preview page (demo/preview, /pr
 - **`tsx` scripts must live inside the repository** (they import `three` from its `node_modules`). Scripts that build a character in Node start with `import '../../src/node'` (canvas and FileReader shims).
 - **If the dev server serves stale code** (errors about missing exports after an edit), restart it; the file watcher goes stale now and then.
 - Coordinates: +Y up, the character faces +Z, the character's **left is +X**. Lengths are reference metres for a 1.75 m figure; the rig's `K` scales them to the character.
+- **Every clip says what it brings about in a second flexoid** (`RESPONSES` in `src/anim/respond.ts`, an empty list if nothing; the type checker insists). A new clip gets its entry, and the response clips it needs that do not exist yet get made or named there. A character is a *flexoid*.
 - Parts react to each other through **tags**, never through ids (`c.has('top', 'thicksleeves')`). A new garment that should be treated like a jacket only needs the tag.
 - One mesh per colour channel, named `<slot>_<channel>`. Every channel is user-recolourable.
 - Code style: compact, a short comment where the *why* is not obvious, no banners. Helpers in part files are exported so the next part can reuse them.

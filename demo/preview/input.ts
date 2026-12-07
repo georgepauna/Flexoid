@@ -37,6 +37,8 @@ export class Input {
   private before = 0;
   private held = new Float32Array(BUTTONS.length);
   private again = 0;
+  /** How long each button was down when it was last let go. */
+  private was = new Float32Array(BUTTONS.length);
   private native: { axes: number[]; bits: number } | null = null;
   /** Buttons that went down and perhaps up again between two frames: each still counts as pressed for one. */
   private hits = 0;
@@ -153,7 +155,10 @@ export class Input {
     this.now = bits;
     this.again = 0;
     BUTTONS.forEach((b, i) => {
-      if (!(bits & (1 << i))) return void (this.held[i] = 0);
+      if (!(bits & (1 << i))) {
+        if (this.held[i] > 0) this.was[i] = this.held[i];
+        return void (this.held[i] = 0);
+      }
       const was = this.held[i];
       this.held[i] = was + dt;
       // held down, a button counts again and again: for walking a list
@@ -178,6 +183,14 @@ export class Input {
   /** Went down this frame, or has been down long enough to count once more. */
   stepped(b: Button): boolean {
     return this.pressed(b) || !!(this.again & BIT[b]);
+  }
+  /** Seconds a button has been down. */
+  heldFor(b: Button): number {
+    return this.held[BUTTONS.indexOf(b)];
+  }
+  /** Let go this frame, after no longer than `within` seconds: a tap. */
+  tapped(b: Button, within: number): boolean {
+    return !!(this.before & ~this.now & BIT[b]) && this.was[BUTTONS.indexOf(b)] < within;
   }
   /** Takes a press away, so that what is asked next does not act on it as well. */
   eat(b: Button): void {
