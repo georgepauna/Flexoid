@@ -339,8 +339,9 @@ export const SOCIAL: Record<string, ClipDef> = {
       p.head(12, 2 * tr, sway);
       p.arm('L', { ...REST, shrug: 16 + tr });
       p.arm('R', { ...REST, shrug: 16 + tr });
-      p.reach('L', { at: [-0.2, 0.06, 0.12], elbow: [0.4, -1, 0.4] });
-      p.reach('R', { at: [-0.2, 0.0, 0.14], elbow: [0.4, -1, 0.4] });
+      // each hand on the other arm, not past it
+      p.reach('L', { at: [-0.1, 0.04, 0.22], elbow: [0.4, -1, 0.4] });
+      p.reach('R', { at: [-0.1, -0.05, 0.18], elbow: [0.4, -1, 0.4] });
       p.fingers('both', 0.5);
       p.foot('L', { x: 0.01, z: 0.01, yaw: 2 });
       p.foot('R', { x: -0.02, z: -0.01, yaw: 0 });

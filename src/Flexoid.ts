@@ -20,6 +20,7 @@ import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, HoldOptions, pinched
 import { Carry, CARRY_NAMES, CarryId, CarryInfo, ClipCarried, ClipCarry, HUNG, Kept, KeptData, mirrorBone, mirrorCarry, mirrorKept, mirrorUse, nearHand } from './carry';
 import { Expression, shapeFace } from './expression';
 import { bakeGameData, faceSquare, GameBuild, GameData, GameOptions, GamePiece, gameMeshes, gameSettings } from './game/bake';
+import { aidHand, amputate, cleanMissing, LIMB_SLOTS, Missing, stumpCovers, stumpsOf } from './limbs';
 import './parts/all';
 
 const BODY_CHANNELS = {
@@ -51,6 +52,8 @@ export interface PlayOptions {
   speed?: number;
   /** The clip the other way round, left for right. Default: as the character is (a left-hander's handed clips are). */
   mirror?: boolean;
+  /** Seconds into the clip at which it begins: a gait joined in step, a leap joined at the moment of the stride it is taken from. */
+  at?: number;
 }
 
 /** The bone on the other side, by index: for a part worn the other way round. */
@@ -101,6 +104,13 @@ export class Flexoid {
   private action: AnimationAction | null = null;
   private current: { name: ClipName; opts: PlayOptions } | null = null;
   private leftHanded = false;
+  private missing: Missing | null = null;
+  /** The hand a walking aid is in, kept closed on it while it holds nothing else. */
+  private aidGrip: HandGrip | null = null;
+  /** The arm that has the aid, as it hangs in `Idle`: held so while a gait plays, or the aid would swing with the arm. */
+  private aidArm: { bone: Bone; ours: Quaternion; theirs: Quaternion }[] = [];
+  private aidArmKey = '';
+  private aidArmOn = false;
   private rigVersion = 0;
   private headGrid: HeadGrid | null = null;
   private held: Partial<Record<Hand, { object: Object3D; fingers: HandGrip | null }>> = {};
@@ -193,6 +203,7 @@ export class Flexoid {
     this.detail = config.detail ?? 1;
     this.condition = config.condition ?? 'pristine';
     this.leftHanded = config.leftHanded === true;
+    this.missing = cleanMissing(config.missing);
     this.applyParts(config.parts ?? {});
     if (opts.worker) {
       this.worker = opts.worker;
@@ -232,6 +243,7 @@ export class Flexoid {
     this.detail = config.detail ?? 1;
     this.condition = config.condition ?? 'pristine';
     this.leftHanded = config.leftHanded === true;
+    this.missing = cleanMissing(config.missing);
     this.parts = {};
     this.applyParts(config.parts ?? {});
     return this.rebuild();
@@ -330,6 +342,20 @@ export class Flexoid {
     return { ...this.face };
   }
 
+  /**
+   * A leg or a hand that is missing, or null for none (`config.missing`): `{ leg: 'L' }`, `{ hand: 'R', handAt: 'forearm' }`.
+   * The body and what is worn end at the stump; the slots `falseleg` and `falsehand` are drawn on it. Every bone stays
+   * and every clip plays. A hand that is gone holds nothing (`hold` does nothing there) unless a false hand is worn.
+   */
+  setMissing(missing: Missing | null): this {
+    this.missing = cleanMissing(missing);
+    if (this.missing?.hand && !this.parts.falsehand) this.release(this.missing.hand);
+    return this.rebuild();
+  }
+  getMissing(): Missing | null {
+    return this.missing ? { ...this.missing } : null;
+  }
+
   /** The current look as plain JSON. Feed it back to `new Flexoid(json)`. */
   toJSON(): FlexoidConfig {
     const parts: FlexoidConfig['parts'] = {};
@@ -345,7 +371,7 @@ export class Flexoid {
         parts[s] = out;
       } else parts[s] = sel.id;
     }
-    return { ...this.person, body: { ...this.body }, colors: { ...this.palette }, face: { ...this.face }, parts, condition: this.condition, detail: this.detail, ...(this.leftHanded ? { leftHanded: true } : {}) };
+    return { ...this.person, body: { ...this.body }, colors: { ...this.palette }, face: { ...this.face }, parts, condition: this.condition, detail: this.detail, ...(this.leftHanded ? { leftHanded: true } : {}), ...(this.missing ? { missing: { ...this.missing } } : {}) };
   }
 
   /** A bone to parent props to (weapons in a hand, a pet on a shoulder…). */
@@ -430,6 +456,7 @@ export class Flexoid {
     next.setLoop(loop ? LoopRepeat : LoopOnce, Infinity);
     next.clampWhenFinished = !loop;
     next.timeScale = opts.speed ?? 1;
+    if (opts.at) next.time = Math.min(opts.at, clip.duration);
     const fade = opts.fade ?? 0.25;
     if (this.action && this.action !== next && fade > 0) {
       next.play();
@@ -552,6 +579,8 @@ export class Flexoid {
    * point themselves, so the thing points where the work is.
    */
   hold(object: Object3D, hand: Hand = 'R', opts: HoldOptions = {}): this {
+    // a hand that is not there takes nothing; a false hand or a hook has it at the grip point as ever
+    if (this.missing?.hand === hand && !getPart('falsehand', this.parts.falsehand?.id)) return this;
     for (const h of ['L', 'R'] as const) if (this.held[h]?.object === object || h === hand) this.release(h);
     object.position.set(0, 0, 0);
     object.quaternion.identity();
@@ -655,7 +684,40 @@ export class Flexoid {
   }
 
   private settleHands(): void {
-    for (const hand of ['L', 'R'] as const) this.held[hand]?.fingers?.apply();
+    const aid = this.aidGrip && !this.held[this.aidGrip.hand] ? this.aidGrip : null;
+    const still = !!aid && !!this.current && swings(this.current.name);
+    for (const b of this.aidArm) {
+      // as `HandGrip` does: what the mixer last wrote is kept, and put back when the arm is let go
+      if (still) {
+        if (!b.bone.quaternion.equals(b.ours)) b.theirs.copy(b.bone.quaternion);
+        b.bone.quaternion.copy(b.ours);
+      } else if (this.aidArmOn) b.bone.quaternion.copy(b.theirs);
+    }
+    this.aidArmOn = still;
+    for (const hand of ['L', 'R'] as const) (this.held[hand] ? this.held[hand]!.fingers : aid?.hand === hand ? aid : null)?.apply();
+  }
+
+  /** The hand a walking aid is in closes on its handle. */
+  private takeAid(): void {
+    const def = getPart('aid', this.parts.aid?.id);
+    const hand = def ? aidHand(this.missing, def.tags ?? [], !!this.parts.aid!.mirror) : null;
+    const key = `${hand} ${this.rigVersion}`;
+    if (key !== this.aidArmKey) {
+      this.aidArmKey = key;
+      if (this.aidArmOn) for (const b of this.aidArm) b.bone.quaternion.copy(b.theirs);
+      this.aidArmOn = false;
+      this.aidArm = [];
+      const idle = hand ? this.getClip('Idle', false) : null;
+      for (const n of ['UpperArm', 'LowerArm', 'Hand']) {
+        const bone = this.bones[((hand === 'L' ? 'Left' : 'Right') + n) as BoneName];
+        const track = idle?.tracks.find((t) => t.name === bone.name + '.quaternion');
+        if (track) this.aidArm.push({ bone, ours: new Quaternion().fromArray(track.values), theirs: bone.quaternion.clone() });
+      }
+    }
+    if (hand === (this.aidGrip?.hand ?? null)) return this.aidGrip?.refresh();
+    this.aidGrip?.release();
+    this.aidGrip = hand ? new HandGrip(this.object, hand) : null;
+    this.settleHands();
   }
 
   /** Back to the T-pose. */
@@ -825,6 +887,7 @@ export class Flexoid {
       grip.userData.closed = closedHand(this.rig, hand);
       grip.userData.pinch = pinchedHand(this.rig, hand);
       this.held[hand]?.fingers?.refresh();
+      if (this.aidGrip?.hand === hand) this.aidGrip.refresh();
       if (this.held[hand]?.fingers?.how === 'pinch') this.held[hand]!.object.position.copy(this.held[hand]!.fingers!.pinchAt);
     }
     BONE_NAMES.forEach((n, i) => this.skeleton.boneInverses[i].makeTranslation(-joints[n].x * K, -joints[n].y * K, -joints[n].z * K));
@@ -956,6 +1019,7 @@ export class Flexoid {
       if (!c.hideHair && c.hatLine === null) c.hatLine = this.rig.tubes.head.m('ears', -0.02);
     }
     c.out = this.out;
+    c.stumps = stumpsOf(this.rig, this.missing);
     return { c, worn };
   }
 
@@ -971,10 +1035,12 @@ export class Flexoid {
     if (this.worker) {
       // the first skeleton at once, so clips can be played while the first meshes are on their way
       if (!this.rigKey) this.fit(this.body);
+      this.takeAid();
       this.ask();
       return this;
     }
     const newRig = this.fit(this.body);
+    this.takeAid();
     const K = this.rig.K;
 
     const { c, worn } = this.context();
@@ -999,7 +1065,9 @@ export class Flexoid {
       const flip = this.flips(def, sel);
       c.out = flip ? new Set([...this.out].map(mirrorCarry)) : this.out;
       // a part that keeps things is drawn again when one of them comes or goes
-      const sig = `${def.id} ${level} ${c.detail}` + (def.keeps ? ` ${c.filled} ${flip} ${Object.keys(def.keeps).filter((id) => c.out.has(id as CarryId))}` : '');
+      c.mirrored = !!sel.mirror;
+      const limbs = c.stumps.length || LIMB_SLOTS.includes(slot as (typeof LIMB_SLOTS)[number]) ? ` ${JSON.stringify(this.missing)} ${c.mirrored}` : '';
+      const sig = `${def.id} ${level} ${c.detail}${limbs}` + (def.keeps ? ` ${c.filled} ${flip} ${Object.keys(def.keeps).filter((id) => c.out.has(id as CarryId))}` : '');
       const kept = this.built.get(slot);
       if (kept && kept.def === def && kept.sig === sig && c.same(kept.reads)) {
         covers.push(...kept.covers);
@@ -1038,6 +1106,7 @@ export class Flexoid {
       c.tears.fray(c.b);
       c.tears.clip(c.b);
       for (const b of c.apart?.values() ?? []) c.tears.clip(b);
+      if (c.stumps.length && !LIMB_SLOTS.includes(slot as (typeof LIMB_SLOTS)[number])) for (const b of [c.b, ...(c.apart?.values() ?? [])]) amputate(c.stumps, slot, b, c.capped);
       if (flip) {
         c.b.mirror((i) => OTHER_SIDE[i]);
         for (const b of c.apart?.values() ?? []) b.mirror((i) => OTHER_SIDE[i]);
@@ -1067,7 +1136,8 @@ export class Flexoid {
       if (keep) this.built.set(slot, { def, sig, reads: [...c.reads], covers: own, keys, skirts: c.hung.slice(hung), carry });
     }
     for (const slot of this.built.keys()) if (!stays.has(slot)) this.built.delete(slot);
-    // the body, less what the clothes cover
+    // the body, less what the clothes cover and what is missing
+    covers.push(...stumpCovers(c.stumps));
     const bodySig = JSON.stringify([this.face, covers, c.detail, c.headDetail]);
     const keptBody = this.built.get('body');
     if (keptBody && keptBody.sig === bodySig && c.same(keptBody.reads)) {

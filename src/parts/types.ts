@@ -7,10 +7,11 @@ import { Tube } from '../core/tube';
 import { TAU } from '../core/math';
 import { shoulderSkin, ShoulderSkin } from '../body/shoulder';
 import { Limb, Tears } from './tear';
+import { LIMB_SLOTS, stumpCap, Stump, trimLoft } from '../limbs';
 
 const ONE = new Vector3(1, 1, 1);
 
-export const SLOTS = ['hair', 'beard', 'hat', 'glasses', 'top', 'bottom', 'boots', 'gloves', 'cape', 'neck', 'back', 'belt', 'harness', 'arms', 'legs', 'mask', 'shoulders', 'hip', 'wear'] as const;
+export const SLOTS = ['hair', 'beard', 'hat', 'glasses', 'top', 'bottom', 'boots', 'gloves', 'cape', 'neck', 'back', 'belt', 'harness', 'arms', 'legs', 'mask', 'shoulders', 'hip', 'wear', 'falseleg', 'falsehand', 'aid'] as const;
 export type SlotId = (typeof SLOTS)[number];
 
 export const SLOT_LABELS: Record<SlotId, string> = {
@@ -33,6 +34,9 @@ export const SLOT_LABELS: Record<SlotId, string> = {
   shoulders: 'Shoulders',
   hip: 'Hip',
   wear: 'Wear & tear',
+  falseleg: 'False leg',
+  falsehand: 'False hand',
+  aid: 'Walking aid',
 };
 
 /** What each slot is for, in a sentence. */
@@ -56,6 +60,9 @@ export const SLOT_ABOUT: Record<SlotId, string> = {
   shoulders: 'Something on the shoulders, over the top.',
   hip: 'One thing hanging at the hip, from the belt or a strap of its own.',
   wear: 'The mending a hard life leaves: patches, stitches, tape.',
+  falseleg: 'What stands in for a missing leg (`missing.leg`): a peg, a pylon, a blade, a machine. Drawn only where a leg is missing.',
+  falsehand: 'What stands in for a missing hand (`missing.hand`): a hook, a carved or an iron hand, a machine. Drawn only where a hand is missing.',
+  aid: 'Something to lean on, in one hand: a crutch, a cane. For anyone, with a leg missing or not.',
 };
 
 /** The kinds of world a part belongs in. A part with no theme goes anywhere. */
@@ -145,6 +152,7 @@ export class Ctx {
     this.tears = new Tears(this);
     this.cut = [];
     this.kept = [];
+    this.capped = new Map();
     if (keepHem) this.tears.keep('torso');
     this.tears.hemAt = hemAt;
   }
@@ -174,6 +182,16 @@ export class Ctx {
     return (h >>> 0) / 4294967296;
   }
   b!: MeshBuilder;
+  /** Where limbs end that are missing (`config.missing`); none, usually. Set before anything is built. */
+  stumps: Stump[] = [];
+  /** The stump of the missing leg or hand, if one is missing: what a false leg or hand is built on. */
+  stump(limb: 'leg' | 'hand'): Stump | null {
+    return this.stumps.find((s) => s.limb === limb) ?? null;
+  }
+  /** The part being built is worn the other way round (`mirror` on its selection): the hand a walking aid is in. */
+  mirrored = false;
+  /** The closed ends drawn over stumps by the part being built, as vertex ranges per sink: `amputate` leaves them be. */
+  capped = new Map<Sink, number[]>();
   /** The carry points the part being built has placed so far (`keep`). */
   kept: Kept[] = [];
   /** False: the part is built without the things it keeps. They are out, in a hand or as objects of their own. */
@@ -384,7 +402,14 @@ export class Ctx {
         const b = typeof opts.to === 'function' ? opts.to((th0 + th1) / 2) : (opts.to ?? 1);
         if ((b - a) * tb.length > 0.2) this.facets = { from: th0, step: (th1 - th0) / opts.cols };
       }
-      loft(sink, tb, opts);
+      // on a limb that is missing the piece ends at the stump, and cloth is closed over it
+      const cut = this.part && this.stumps.length && !LIMB_SLOTS.includes(this.part.slot as (typeof LIMB_SLOTS)[number]) ? trimLoft(this.stumps, this.part.slot, tb, opts) : { o: opts, cap: null };
+      if (!cut) return;
+      loft(sink, tb, cut.o);
+      if (cut.cap && (this.part!.slot === 'top' || this.part!.slot === 'bottom')) {
+        const from = sink.count;
+        if (stumpCap(sink, cut.cap, opts, opts.cols ?? 16)) this.capped.set(sink, [...(this.capped.get(sink) ?? []), from, sink.count]);
+      }
     });
   }
   /** The columns of the last long piece lofted on the torso: where its flat faces begin, and how wide they are (see piping). */

@@ -1,3 +1,4 @@
+import { stumpCap } from '../limbs';
 import { Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import { clamp, DEG } from '../core/math';
@@ -208,6 +209,16 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
       });
     }
   };
+  // a limb that is missing ends in a closed stump; an arm's shows in the cuff of a sleeve, a leg's is under the cloth closed over it
+  const closeStump = (name: TubeName, warp: Warp, cols: number) => {
+    const st = c.stumps.find((x) => x.tube === t[name]);
+    if (!st) return;
+    if (!visible(covers, name).some(([a, b]) => a < st.t - 1e-3 && b > st.t - 2e-3)) {
+      if (st.limb === 'leg') return;
+      c.loft(skin, name, { from: st.t - 0.07 / Math.abs(st.tube.length), to: st.t, rows: 84, warp, cols });
+    }
+    stumpCap(c.m(skin), st, { warp }, c.n(cols));
+  };
   const floor = (p: Vector3) => {
     if (p.y < 0) p.y = 0;
   };
@@ -224,6 +235,7 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
         ? { t: entry(t[`arm${s}`], armWarp, t[`arm${s}`].m('wrist', -0.05), 1, 8, c.n(32), t[`hand${s}`], undefined, t[`hand${s}`].stations(0, 1, 150 * c.detail), c.n(28)), bone: `${side}Hand` as BoneName }
         : undefined;
     drawLimb(`arm${s}`, 0.24, torsoGrid(d.shoulderY - 0.09, d.shoulderY + 0.07), 0, armWarp, 32, armRoot, wrist);
+    closeStump(`arm${s}`, armWarp, 32);
     draw(`hand${s}`, 150, undefined, 28);
     const bare = visible(covers, `foot${s}`);
     const whole = bare.length === 1 && bare[0][0] < 1e-3 && bare[0][1] > 1 - 1e-3;
@@ -236,6 +248,7 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
       ? { t: entry(t[`leg${s}`], legWarp, t[`leg${s}`].m('ankle', -0.1), 1, 8, c.n(36), t[`foot${s}`], footWarp, footRows, c.n(40)), bone: `${side}Foot` as BoneName }
       : undefined;
     drawLimb(`leg${s}`, 0.19, torsoGrid(t.torso.sOf(0), d.hipY + 0.02), 0.05, legWarp, 36, legRoot, end);
+    closeStump(`leg${s}`, legWarp, 36);
     if (whole) {
       // a whole bare foot gets toes and a slimmer ankle
       c.loft(skin, `foot${s}`, { from: 0, to: 1, rows: (tt) => (tt < 0.36 ? 90 : 26), cols: 40, warp: footWarp });

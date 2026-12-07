@@ -27,7 +27,7 @@ hero.update(deltaSeconds);
 
 - **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, with 30 sliders for build, proportions, posture and face on top. Four words make ordinary people of it instead: an `age` (child, adult, elder), a `build` (slight, average, athletic, heavy, heroic), a `frame` (masculine, feminine) and `features` (ten kinds of face, from square to fine) set the sliders, the lines of the face, an elder's grey hair and bent back (see [Ordinary people](#ordinary-people)). Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. Arms, legs and bare feet grow out of the body as one continuous skin: each limb starts exactly where it comes out of the torso and its edge is held by the torso's bones, so shoulders, hips and ankles stay closed and smooth in every pose.
 - **Skeleton** – 63 bones, 52 of them with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes, seven helper bones carry what a hand moves on the body (a scabbard laid level for the draw), and a grip point in each hand (`LeftGrip`, `RightGrip`) takes whatever the character holds.
-- **Parts** – 19 slots and 271 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers four kinds of world: historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
+- **Parts** – 22 slots and 285 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers four kinds of world: historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
 
   | Slot | Core | Historic & fantasy | Present day | Sci-fi | Everyday |
   |---|---|---|---|---|---|
@@ -50,8 +50,11 @@ hero.update(deltaSeconds);
   | `arms` | wraps, bracer, spiked, pads, rig | vambraces | watch, smartband, elbowpads | wristcomp, exoarms, shieldgen | – |
   | `legs` | kneepads, shinguards, thighrig, wraps, scavenger | greaves | kneebraces | exostruts, thrusters | – |
   | `wear` | patched, stitched, taped, battered | – | – | – | – |
+  | `falseleg` | pegleg, scrapleg, pylon, blade, cyberleg | – | – | – | – |
+  | `falsehand` | hook, splithook, woodhand, ironhand, prosthand, cyberhand | – | – | – | – |
+  | `aid` | cane, crutch, elbowcrutch | – | – | – | – |
 
-  `mask` goes on the face, `shoulders` over the top, `hip` hangs from the belt (or brings a strap of its own). Gear (`belt`, `harness`, `arms`, `legs`, `shoulders`, `hip`) is strapped on over the clothes and measures what is worn under it, so any piece goes with any outfit; `wear` is the mending a hard life leaves behind (patches, stitches, tape), and where there is no cloth the same mends go on the skin.
+  `mask` goes on the face, `shoulders` over the top, `hip` hangs from the belt (or brings a strap of its own). Gear (`belt`, `harness`, `arms`, `legs`, `shoulders`, `hip`) is strapped on over the clothes and measures what is worn under it, so any piece goes with any outfit; `wear` is the mending a hard life leaves behind (patches, stitches, tape), and where there is no cloth the same mends go on the skin. `falseleg`, `falsehand` and `aid` are for a limb that is missing and for leaning on: see *A limb missing*.
 
   The last column is everyday working dress: aprons, a flat cap and a utility cap, scrubs, a crew jumpsuit and a work coverall (each a top with legs to match), a vest of pockets.
 
@@ -67,7 +70,7 @@ hero.update(deltaSeconds);
   Seventeen of them are the people who keep a place running (`EVERYDAY_PRESETS`, each with its world, walk of life and a line about it; `PRESET_GROUPS[i].everyday`): `Miller`, `Farmer`, `Smith`, `Innkeeper`, `Carter`; `Technician`, `Tender`, `Medic`, `Clerk`, `Hauler`; `Shopkeeper`, `Nurse`, `Driver`, `Schoolkid`, `Pensioner`; `Trader`, `Grower`.
 
   `randomConfig(seed)` makes more.
-- **Animations** – 154 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, a hand into a pocket, a pouch or a bag and out with what was in it, tool work, melee from guard to knockdown and back up, drawing a sword or a pistol and putting it away, a canteen, a flashlight or a radio lifted off the belt and hung back, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). A wave, a phone call or a nod can be laid over a walk or a run (see [A gesture over a gait](#a-gesture-over-a-gait)). Capes swing with the motion; fingers relax, point and make fists.
+- **Animations** – 160 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, a hand into a pocket, a pouch or a bag and out with what was in it, tool work, melee from guard to knockdown and back up, drawing a sword or a pistol and putting it away, a canteen, a flashlight or a radio lifted off the belt and hung back, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). A wave, a phone call or a nod can be laid over a walk or a run (see [A gesture over a gait](#a-gesture-over-a-gait)). Capes swing with the motion; fingers relax, point and make fists.
 - **A face that moves** – the mouth opens and the eyes shut at run time, by two shapes on the head (`mouthOpen`, `blink`): `f.expression.talking = true` and the character speaks and blinks, in the Workshop under **Talk** and in an exported file all the same (see [A face that moves](#a-face-that-moves)).
 - **Export** – `.glb` with meshes, skeleton, textures, tangents, the animation clips you pick (all of them by default) and, if you ask, the face shapes.
 - **A build for games** – the same character as one mesh with one texture, at four levels of detail: from the full build baked whole for close-ups down to 2,500 triangles for a crowd, what clothes cover left out, and clips that can be shared between bodies: see [For games](#for-games-one-mesh-one-texture).
@@ -111,11 +114,11 @@ Changes are live. A change draws again only the pieces it touches: the rest of t
 | Group | Clips |
 | --- | --- |
 | Basics | `Idle` `Sit` `Crouch` `Kneel` `Sleep` `SitGround` `Lean` `ArmsCrossed` `HandsOnHips` `Wait` `Stand` `StandEasy` `HandsClasped` `Stretch` `Meditate` (and `TPose`) |
-| Move | `Walk` `Run` `Sprint` `Sneak` `WalkBack` `StrafeLeft` `StrafeRight` `TurnLeft` `TurnRight` `Push` `Pull` `Carry` `Limp` `Shamble` |
-| Traverse | `Jump` `Fall` `Land` `Dodge` `Roll` `Slide` `Vault` `Flip` `Crawl` `Climb` `Hang` `Mantle` `Swim` `Tread` `Fly` |
+| Move | `Walk` `Jog` `Run` `Sprint` `Sneak` `WalkBack` `StrafeLeft` `StrafeRight` `TurnLeft` `TurnRight` `Push` `Pull` `Carry` `Limp` `Shamble` |
+| Traverse | `Jump` `Hop` `Leap` `Bound` `Fall` `Land` `Dodge` `Roll` `Slide` `Vault` `Flip` `Crawl` `Climb` `Hang` `Mantle` `ClimbUp` `Swim` `Tread` `Fly` |
 | Talk | `Wave` `Bow` `Talk` `Nod` `ShakeHead` `Shrug` `Point` `Clap` `Salute` `ThumbsUp` `Beckon` `Halt` `Handshake` `HighFive` `Phone` `Argue` `Comfort` `Hug` |
 | Feel | `Dance` `Cheer` `Think` `LookAround` `Laugh` `Sad` `Angry` `Startled` `Cry` `Facepalm` `Yawn` `Scared` `Shiver` `Tired` `Flex` `Taunt` `Defeat` `HandsUp` |
-| Act | `PickUp` `Interact` `Give` `Take` `Drink` `Throw` `Eat` `Read` `Type` `Catch` `Search` `Drive` `Ride` `HoldItem` `PocketTake` `PocketPut` `BackPocketTake` `BackPocketPut` `BreastPocketTake` `BreastPocketPut` `CoatPocketTake` `CoatPocketPut` `PouchTake` `PouchPut` `BagTake` `BagPut` `PackTake` `PackPut` `BeltTake` `BeltPut` |
+| Act | `PickUp` `Lift` `Interact` `Give` `Take` `Drink` `Throw` `Eat` `Read` `Type` `Catch` `Search` `Drive` `Ride` `HoldItem` `PocketTake` `PocketPut` `BackPocketTake` `BackPocketPut` `BreastPocketTake` `BreastPocketPut` `CoatPocketTake` `CoatPocketPut` `PouchTake` `PouchPut` `BagTake` `BagPut` `PackTake` `PackPut` `BeltTake` `BeltPut` |
 | Work | `Chop` `Mine` `Dig` `Hammer` `Fish` `Gather` `Water` `Repair` |
 | Fight | `Attack` `Guard` `Punch` `Kick` `Uppercut` `Roundhouse` `Slash` `Stab` `Smash` `Block` `Parry` `Duck` `Shove` `Hit` `HitHead` `HitGut` `Stagger` `Stunned` `Knockdown` `GetUp` `Die` `DrawSword` `SheatheSword` `DrawBack` `SheatheBack` |
 | Ranged | `Cast` `Channel` `Summon` `Shoot` `AimPistol` `FirePistol` `AimRifle` `FireRifle` `Reload` `DrawPistol` `HolsterPistol` |
@@ -337,7 +340,7 @@ A left-hander's file has the clips for the left hand under the usual names. A fi
 
 ### Moments in a clip
 
-A game hangs things on moments: the footstep on the footfall, the damage on the blow, the item changing hands as the hand closes on it. `CLIP_INFO[name].marks` lists them, in order and in seconds, for the 89 clips that have any:
+A game hangs things on moments: the footstep on the footfall, the damage on the blow, the item changing hands as the hand closes on it. `CLIP_INFO[name].marks` lists them, in order and in seconds, for the 95 clips that have any:
 
 ```ts
 CLIP_INFO.Walk.marks;     // [{ t: 0, kind: 'step', bone: 'LeftFoot' }, { t: 0.52, kind: 'step', bone: 'RightFoot' }]
@@ -495,6 +498,50 @@ weightFaults(f, 'Jump');           // [] for a clip that moves as a body can
 
 `docs/ANIMATION.md` ("A body with weight") is the list a clip is written to, and `npx tsx scripts/dev/body.ts` prints it for every clip.
 
+### Getting about
+
+`Walk`, `Jog`, `Run` and `Sprint` are one body going at 1.3, 2.4, 3.5 and 5.3 m/s, and `Locomotion` takes it through all of them without a break in the step: give it the speed you want each frame and move the character at the speed it gives back.
+
+```ts
+import { Locomotion } from 'flexoid';
+
+const go = new Locomotion(f);
+// each frame, before f.update(dt)
+const speed = go.update(dt, wanted);          // picks the gait, fits its pace, changes gait at the same moment of the stride
+character.position.addScaledVector(forward, speed * dt);
+
+go.leap();   // a jump without stopping: Hop out of a walk, Leap out of a run, Bound out of a sprint; standing, Jump
+go.roll();   // over the shoulders and up into the gait again
+go.airborne; // both feet off the ground in a leap
+```
+
+A leap is taken off whichever foot is on the ground (within a fifth of a second of the call) and comes back into the gait in step, so the feet are on the ground only where the gait itself has them there. `f.play(name, { at })` starts any clip part-way in, which is how a gait is joined in step by hand.
+
+The gaits follow the body. A bent back (`stoop`), a wide waist and a belly, a child's proportions change the stride, the roll of the hips, how high the feet come up and what the arms do: an old body steps short and keeps its arms in, a heavy one sets its feet wide and rolls from one to the other. The old and the heavy also cover less ground: the speed a body makes of a gait is in its baked clip (`f.getClip('Run').userData.speed`), and `Locomotion` uses that. `mannerOf(f.rig.params)` gives the three numbers; `runner({...})` builds a running gait from its own (stride time, share of it on the ground, reach of the foot) and `leapFrom({...})` a leap out of any gait.
+
+### In a world
+
+The clips are drawn on the spot, on level ground. What takes them the rest of the way to a real place is laid over them each frame, after `f.update(dt)`: feet held where they come down, hands and feet on a ladder's rungs, a ledge climbed by its height, a thing picked up and carried. The game says what is there (`Terrain`: the ground's height, what can be used nearby) and owns where the character is; the pieces say where it should be.
+
+```ts
+import { Planter, Carrier, LadderClimb, LedgeClimb, ledgeWay, carryWay } from 'flexoid';
+
+const feet = new Planter(f, { ground: (x, z) => heightAt(x, z) });
+const arms = new Carrier(f);
+
+// each frame
+const speed = go.update(dt, wanted);     // Locomotion, as above; go.stride = arms.stride shortens the step under a load
+character.position.addScaledVector(forward, speed * dt);
+f.update(dt);
+feet.update(dt);                         // a foot that is down stays where it came down, on the heel, then on the ball
+arms.pose();                             // the hands on the thing, the trunk leant back by its weight
+
+arms.take(crate, { kind: 'carry', size: new Vector3(0.5, 0.4, 0.4), mass: 25, at: crate.position, yaw: 0 });   // one hand, both arms or hugged, by size and weight
+arms.put();
+```
+
+`feet.stairs = flight` puts every step on a tread. `new LadderClimb(f, ladder)` and `new LedgeClimb(f)` give the place and the turn of the character while they run (`at`, `yaw`, `done`) and put hands and feet on the thing in `pose()`. A ledge under a fifth of the body's height is stepped onto, to about 0.6 hopped onto off the hands, to about 1.5 pulled up onto, the highest of them after a jump (`ledgeWay`). `docs/INTERACTION.md` has the order of calls and what each piece owns; the preview's World view has a ladder, five ledges and six things to carry.
+
 ### A face that moves
 
 The cut of a face is chosen when it is built (`face: { mouth, brows, eyes … }`). On top of that the mouth opens and the eyes shut while the game runs, with nothing rebuilt and no clip involved:
@@ -635,6 +682,8 @@ interface FlexoidConfig {
   condition?: 'pristine' | 'worn' | 'ragged' | 'torn';   // how used the outfit is; a part can override it
   detail?: number;              // mesh density, 0.6 (low) … 1 … 1.6 (close-ups)
   leftHanded?: boolean;         // the sword on the right hip, and the clips for the left hand
+  missing?: { leg?: 'L' | 'R', legAt?: 'shin' | 'thigh',        // a limb that is not there: see "A limb missing"
+              hand?: 'L' | 'R', handAt?: 'wrist' | 'forearm' };
 }
 ```
 
@@ -679,7 +728,7 @@ const person = new Flexoid(config);
 
 - **`describeCatalogue(theme?)`** returns every slot with its parts (for one world, or all of them): id, label, themes, tags, colour channels with their defaults, the walks of life a part suits (`labourer`, `townsfolk`, `learned`, `gentry`, `guard`, `rogue`, `traveller`, `performer`; `WALKS`), the frame that mostly wears it where one does, and one sentence saying what it looks like and who would wear it. With them come the ages, builds and frames (`person`), the body sliders (range, default and what each does), the face options, the palette with its skin and hair tones, the four conditions, the parts that cannot be worn together, and the names of the presets as worked examples, the everyday ones with their walk of life and a line about who they are.
 - **`catalogueText(theme?)`** is that catalogue as a block of text, one line per part: 14–23 KB for one world against 37–68 KB of JSON.
-- **`configSchema(theme?, { colors, sliders })`** is a JSON Schema for a `FlexoidConfig` limited to that world's parts, built to be accepted as a strict response format: no optional keys, no unions, no numeric bounds. Every key is therefore required, `"none"` is the id for an empty slot, `""` the colour for "keep the default" and `-1` the slider for "the usual value"; slider ranges are in the descriptions. An answer always gives `age`, `build`, `frame` and `features`, which is enough to get a town of different bodies and faces; `sliders: ['height', 'belly']` asks for those sliders as well (none by default). `colors: 'none'` asks for part ids only, `'main'` (the default) for the main colour of each piece, `'all'` for every channel.
+- **`configSchema(theme?, { colors, sliders, limbs })`** is a JSON Schema for a `FlexoidConfig` limited to that world's parts, built to be accepted as a strict response format: no optional keys, no unions, no numeric bounds. Every key is therefore required, `"none"` is the id for an empty slot, `""` the colour for "keep the default" and `-1` the slider for "the usual value"; slider ranges are in the descriptions. An answer always gives `age`, `build`, `frame` and `features`, which is enough to get a town of different bodies and faces; `sliders: ['height', 'belly']` asks for those sliders as well (none by default). `colors: 'none'` asks for part ids only, `'main'` (the default) for the main colour of each piece, `'all'` for every channel.
 - **`validateConfig(config, theme?)`** takes anything and returns a config that builds what it says, with the list of what was changed (`{ path, problem, was, now }`): an age, build or frame that is not one of the choices, unknown keys, slots and part ids (an id that only differs in spelling, or is the part's label, is repaired), parts from another world, sliders out of range, colours that are not colours, an empty `bottom`, and parts that cannot be worn together (`CLASHES`: a rigid mask under a closed helmet, glasses over a mask with eye pieces, a beard under a wrapped cloth mask, a shoulder guard on a shoulder that already carries a piece). A config that needs nothing comes back with no changes. `new Flexoid(config)` itself stays forgiving, as before: it silently skips what it does not know.
 
 `npx tsx scripts/dev/catalogue.ts historic text` (or `json`, or `schema`) prints them.
@@ -696,6 +745,28 @@ Every piece comes in four conditions, set for the whole outfit (`condition`, `he
 | `torn` | dull and filthy; rust, dead-looking lights, cloudy glass | a sleeve and a trouser leg torn off short, deep rips in every hem, holes at knees, elbows and across the body, skirts and cloaks in tatters |
 
 The fading is a change of the material colour, so a worn piece still recolours instantly; scuffs, stains and rust come from a second set of the shared textures (one per kind and level), and dirt is painted into the vertex colours on top of the shading. Tears are real geometry: the cloth ends at the torn line, every layer of the garment is cut along it, the seams, pockets, cuffs and buttons that sat on the missing cloth go with it, and the body underneath is drawn so skin shows through. What tears is cloth, denim, knit, felt and (less) leather on tops, bottoms and capes. Armour, boots, gloves, hats and gear keep their shape and only weather, and many of the themed parts add touches of their own: a cracked visor, a missing pauldron, lights gone dark. Which sleeve goes and where the holes are is fixed per part, so a character looks the same every time it is built.
+
+### A limb missing
+
+A leg or a hand can be gone, with a peg, a blade or a machine in its place, and a crutch or a cane to lean on. Nobody is missing anything unless the config says so: no preset is, and `randomConfig` and `randomPerson` only with `{ missing: true }` (one drawn by chance, with what that world wears in its place) or `{ missing: { leg: 'L' } }`.
+
+```ts
+new Flexoid({ missing: { leg: 'L' }, parts: { falseleg: 'pegleg', aid: 'crutch', bottom: 'jeans', boots: 'combat' } });
+new Flexoid({ missing: { hand: 'R', handAt: 'forearm' }, parts: { falsehand: 'hook', top: 'coat' } });
+f.setMissing({ leg: 'R', legAt: 'thigh' });   // and f.setMissing(null), f.getMissing()
+```
+
+| | Historic & fantasy | Present day | Sci-fi | Wasteland |
+|---|---|---|---|---|
+| `falseleg` | `pegleg` | `pylon` (a socket, a pylon and a foot), `blade` | `cyberleg`, `blade` | `scrapleg`, `pegleg` |
+| `falsehand` | `hook`, `woodhand` (carved, stiff), `ironhand` | `splithook`, `prosthand` | `cyberhand`, `splithook` | `hook`, `ironhand` |
+| `aid` | `crutch`, `cane` | `elbowcrutch`, `cane` | `elbowcrutch`, `cane` | `crutch`, `cane` |
+
+- **The leg** ends below the knee (`legAt: 'shin'`, the default) or above it (`'thigh'`), the arm at the `wrist` or half way up the `forearm`. The body ends in a closed stump; the trouser leg (and with `forearm` the sleeve) is cut there and closed over it, and no boot or glove is worn on that side. Skirts, coat tails and capes hang as they did.
+- **The skeleton is the same** and every clip plays. A false leg hangs on the leg's own bones: a peg, a pipe or a blade stands where the sole was, under the ankle; `pylon` and `cyberleg` have a foot on the foot's bones that rolls from heel to toe; above the knee there is a hinge where the knee was. The gaits are not rewritten for one leg: `Limp` is the walk that suits, and with no false leg the stump walks on air.
+- **A hand that is gone holds nothing**: `hold` on that side does nothing while the stump is bare. A `hook` or a `splithook` has the thing at the grip point, in its bend; `ironhand`, `prosthand` and `cyberhand` have fingers on the finger bones that close on it like any hand; `woodhand` is carved in one piece.
+- **A crutch or a cane** is for anyone, with a leg missing or not. A crutch goes in the hand on the side of the missing leg, a cane in the other, the right where no leg is missing, and never in a hand that is gone; `{ id: 'cane', mirror: true }` changes hands. It is stiff in the hand, which closes on it, and stands upright with its tip on the floor in `Idle`; while a gait plays `Flexoid` holds that arm as it hangs in `Idle`, so the aid goes along beside the body and is not swung. That is done on the live character, not in the clips: in an exported file the arm swings as the clip has it.
+- In a config from a language model, `configSchema(theme, { limbs: true })` asks for `missing` and the three slots as well, and `validateConfig` takes a false limb off where none is missing.
 
 ### Colourways
 

@@ -46,6 +46,7 @@ FlexoidConfig ──► age, build, frame ──► body sliders ──► Rig (
 | `src/parts/*.ts` | the catalogue: one file per slot family, plus `historic.ts`, `modern.ts`, `scifi.ts` and `everyday.ts` (working dress and the everyday presets); `themes.ts` files the core parts under worlds, and everyday things under every world they turn up in; `all.ts` imports everything |
 | `src/parts/about.ts`, `clash.ts` | what each part is and who wears it, in words (and the `frame` and `weapon` tables); which parts cannot be worn together |
 | `src/parts/tear.ts` | wear and tear (see `WEAR.md`) |
+| `src/limbs.ts`, `src/parts/limbs.ts` | a leg or a hand that is missing: where the stump is, cutting and closing what is worn there (`trimLoft`, `stumpCap`, `amputate`); the false legs and hands and the walking aids (see `PARTS.md`) |
 | `src/materials.ts` | one `MeshStandardMaterial` per channel: look per `MatKind`, `weathered` colours |
 | `src/textures.ts` | the small tiling inked texture per material kind, at four wear levels |
 | `src/ink.ts` | `InkRenderer`: the outline pass |
@@ -62,6 +63,7 @@ FlexoidConfig ──► age, build, frame ──► body sliders ──► Rig (
 | `src/carry.ts` | things kept on the body: the carry points' names and what each says of itself (`CarryInfo`), what a part hands over while it builds (`Kept`), what a clip that draws is for and was baked for (`ClipCarry`, `ClipCarried`), their mirror images, and `carryPoints` for a loaded file |
 | `src/parts/things.ts` | the kept things and what holds them, drawn in the thing's own frame: `pistol`, `holster`, `mouth`, `block`, `bent` |
 | `src/parts/pockets.ts` | pockets, pouches and bags as places a hand goes into: `keepIn` (a carry point turned for the hand that lies in it), `keepAt`, `keepOn`, `breastPocket`, `insidePocket`, `beltPouch`, and what such parts `keep` |
+| `src/world/*` | the character in a place, laid over the clips at run time: `contact.ts` (the `Contact` record, `Terrain`, stairs, ladders, ledges, things to carry, as data), `legs.ts` (a foot to a point), `plant.ts` (`Planter`: feet held to the ground), `climb.ts` (`LadderClimb`, `LedgeClimb`), `carry.ts` (`Carrier`); see `INTERACTION.md` |
 | `src/hold.ts` | things in hands: where each hand's grip point sits and how it faces (`gripFrame`), the closed hand (`closedHand`) and the hand with a small thing between two fingers (`pinchedHand`), both stored on the grip node, `HandGrip` (keeps a hand closed or pinched on a Flexoid or on a loaded file) |
 | `src/expression.ts` | the moving face: the two shapes over the head grid (`headShapes`), laid on the meshes with what rides the jaw (`shapeFace`), and `Expression`, which talks and blinks on a Flexoid or on a loaded file |
 | `src/export.ts`, `src/node.ts` | GLB/glTF export; shims that make it work in Node |

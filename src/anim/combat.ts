@@ -46,8 +46,9 @@ export function pistol(p: Pose, b: number, kick: number): void {
   p.arm('R', { ...REST, shrug: 8 + 4 * kick, wrist: [-20 * kick, 0, 0] });
   const lift = 0.07 * kick + 0.004 * b;
   p.reach('R', { at: [0.025, 0.2 + lift, 0.6 - 0.07 * kick], space: 'body', elbow: [0.5, -1, 0] });
-  p.reach('L', { at: [-0.005, 0.185 + lift, 0.59 - 0.07 * kick], space: 'body', elbow: [0.5, -1, 0], roll: 30 });
-  p.fingers('R', 0.9, 0.5).fingers('L', 0.8);
+  // the other hand beside it, not in it: its palm against the side of the grip, its fingers round the front of the first hand's
+  p.reach('L', { at: [0.04, 0.168 + lift, 0.595 - 0.07 * kick], space: 'body', elbow: [0.5, -1, 0], roll: 4 });
+  p.fingers('R', 0.9, 0.5).fingers('L', 0.62);
   p.grip('R', { fwd: [0, 0.3 * kick, 1], up: [0, 1, 0], lead: 'fwd' }); // level and straight ahead, the muzzle thrown up by the shot
   p.foot('L', { x: 0.1, z: 0.06, yaw: 8 });
   p.foot('R', { x: -0.1, z: -0.06, yaw: 14 });

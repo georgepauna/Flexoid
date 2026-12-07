@@ -136,6 +136,8 @@ npx tsx scripts/dev/walks.ts wasteland townsfolk
 
 ### The Workshop itself
 
+`scripts/dev/world-shot.cjs` drives the preview's World view and takes pictures on the way (`node scripts/dev/world-shot.cjs /tmp/w- "at -11,8.6,180; stick 0,-1; wait 2500; use; wait 6000; cam 200,12,5; shot ladder"`): steps are `at x,z,yaw`, `stick lx,ly`, `use`, `wait ms`, `cam yaw,pitch,dist`, `shot name` and `js <code>`. The world runs slower than the clock in the software renderer, so wait longer than the thing takes. `scripts/dev/plant.ts` measures how far a foot that is down slides, as baked and with `Planter` (`npx tsx scripts/dev/plant.ts 2.5 60`: a speed, and degrees a second of turning), and `scripts/dev/feet.ts` prints the heights of ankle and ball over a clip (see `docs/INTERACTION.md`).
+
 `scripts/dev/workshop-shot.cjs` screenshots the customizer (UI and all), optionally after running some JavaScript in the page. The page exposes the live character as `window.flexoid`.
 
 ```bash
@@ -152,7 +154,7 @@ node scripts/dev/workshop-shot.cjs /tmp/workshop.png 1380 900 dark
 
 ## Tests
 
-`tests/flexoid.test.ts`, vitest, Node environment (`src/node.ts` supplies the browser bits). Each test has 60 seconds (`vitest.config.ts`).
+`tests/*.test.ts` (one file per subject, run side by side), vitest, Node environment (`src/node.ts` supplies the browser bits). Each test has 60 seconds (`vitest.config.ts`).
 
 | Group | Checks |
 |---|---|
@@ -186,7 +188,7 @@ npx vitest run -t "every top"
 npx vitest run -t "builds worn out"
 ```
 
-The whole suite takes **about 14 minutes** on a small machine. Run it in the background and read the log, rather than waiting on it in a terminal with a short timeout:
+The whole suite takes **about 4 minutes** (ten files side by side). Run it in the background and read the log, rather than waiting on it in a terminal with a short timeout:
 
 ```bash
 npx vitest run > /tmp/vitest.log 2>&1 &

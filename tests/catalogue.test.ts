@@ -1,0 +1,490 @@
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { ACESFilmicToneMapping, AgXToneMapping, AnimationClip, AnimationMixer, Box3, BufferGeometry, DataTexture, DirectionalLight, Group, Line, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, NoToneMapping, Object3D, Points, Quaternion, Raycaster, ReinhardToneMapping, Scene, ShaderChunk, ShaderLib, SkinnedMesh, Sprite, Vector3 } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import '../src/node';
+import * as FLEXOID from '../src/index';
+import { spread } from '../src/game/bake';
+import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
+import { Lie, thin, ThinMesh } from '../src/game/simplify';
+import { AGES, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, HELPER_BONES, HUNG, INK_ID, inkRole, inkRoles, isHanded, ITEM, itemHand, LEADS, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, reachEnd, reachTo, RESPONSES, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
+
+const BODIES: Record<string, Partial<BodyParams>> = {
+  default: {},
+  smallest: Object.fromEntries(BODY_PARAMS.map((p) => [p.key, p.min])),
+  largest: Object.fromEntries(BODY_PARAMS.map((p) => [p.key, p.max])),
+  chibi: { height: 1.2, headSize: 1.6, legLength: 0.8, belly: 0.6 },
+};
+
+function check(f: Flexoid, what: string): void {
+  let meshes = 0;
+  f.object.traverse((o) => {
+    if (!(o instanceof SkinnedMesh)) return;
+    meshes++;
+    const g = o.geometry;
+    const pos = g.getAttribute('position');
+    const nor = g.getAttribute('normal');
+    const sw = g.getAttribute('skinWeight');
+    const si = g.getAttribute('skinIndex');
+    expect(pos.count, `${what}: ${o.name} has vertices`).toBeGreaterThan(0);
+    for (let i = 0; i < pos.count; i++) {
+      const ok = isFinite(pos.getX(i)) && isFinite(pos.getY(i)) && isFinite(pos.getZ(i)) && isFinite(nor.getX(i)) && isFinite(nor.getY(i)) && isFinite(nor.getZ(i));
+      if (!ok) throw new Error(`${what}: ${o.name} vertex ${i} is not finite`);
+      const n = Math.hypot(nor.getX(i), nor.getY(i), nor.getZ(i));
+      if (Math.abs(n - 1) > 1e-3) throw new Error(`${what}: ${o.name} normal ${i} has length ${n}`);
+      const w = sw.getX(i) + sw.getY(i) + sw.getZ(i) + sw.getW(i);
+      if (Math.abs(w - 1) > 1e-4) throw new Error(`${what}: ${o.name} weights of vertex ${i} sum to ${w}`);
+      if (Math.max(si.getX(i), si.getY(i), si.getZ(i), si.getW(i)) >= f.skeleton.bones.length) throw new Error(`${what}: ${o.name} bone index out of range`);
+    }
+    const idx = g.index!;
+    expect(idx.count % 3, `${what}: ${o.name} index count`).toBe(0);
+    for (let i = 0; i < idx.count; i++) if (idx.getX(i) >= pos.count) throw new Error(`${what}: ${o.name} index out of range`);
+    expect(Array.isArray(o.material), `${what}: ${o.name} has one material`).toBe(false);
+  });
+  expect(meshes).toBeGreaterThan(0);
+}
+
+/** Side of a material's colour texture, pixels. */
+const side = (m: MeshStandardMaterial) => (m.map!.image as { width: number }).width;
+
+describe('look', () => {
+  it('bakes painted shading into vertex colours, as bytes', () => {
+    const f = new Flexoid(PRESETS.Outlaw);
+    const top = f.getMeshes('top').find((m) => m.name === 'top_main')!;
+    const col = top.geometry.getAttribute('color');
+    expect(col, 'cloth carries vertex colours').toBeTruthy();
+    expect(col.normalized && col.array instanceof Uint8Array).toBe(true);
+    let lo = 255, hi = 0;
+    for (let i = 0; i < col.array.length; i++) {
+      lo = Math.min(lo, col.array[i]);
+      hi = Math.max(hi, col.array[i]);
+    }
+    // some of it in shadow, some of it lit, none of it black
+    expect(hi).toBeGreaterThan(215);
+    expect(lo).toBeLessThan(170);
+    expect(lo).toBeGreaterThan(30);
+    expect((top.material as any).vertexColors).toBe(true);
+    // lenses are not painted
+    const lens = f.getMeshes('glasses').find((m) => m.name === 'glasses_lens')!;
+    expect(lens.geometry.getAttribute('color')).toBeUndefined();
+    f.dispose();
+  });
+
+  it('paints the face coarse on request and refines it later', async () => {
+    const f = new Flexoid({ colors: { skin: '#c08a64' }, face: { brows: 'thin' } }, { faceResolution: 128 });
+    const head = () => f.getMeshes('body').find((m) => m.name === 'body_head')!.material as any;
+    expect(head().map.image.width).toBe(128);
+    expect(await f.refineFace(256, 50)).toBe(true);
+    expect(head().map.image.width).toBe(256);
+    // the fine face stays through a change that leaves the head alone
+    f.setPart('hat', 'wizard').setPartColor('hat', 'main', '#223344');
+    expect(head().map.image.width).toBe(256);
+    // a refinement overtaken by a change is dropped, and the new face starts coarse again
+    const late = f.refineFace(512, 1);
+    f.setColor('skin', '#70442b');
+    expect(await late).toBe(false);
+    expect(head().map.image.width).toBe(128);
+    f.dispose();
+  });
+
+  it('straps gear outside whatever is worn under it', () => {
+    const r = (f: Flexoid, name: string) => {
+      const m = f.getMeshes(name.split('_')[0] as any).find((x) => x.name === name)!;
+      const p = m.geometry.getAttribute('position');
+      let far = 0;
+      for (let i = 0; i < p.count; i++) far = Math.max(far, Math.hypot(p.getX(i), p.getZ(i)));
+      return far;
+    };
+    const bare = new Flexoid({ parts: { bottom: 'jeans', belt: 'heavy' } });
+    const coat = new Flexoid({ parts: { bottom: 'jeans', top: 'coat', belt: 'heavy' } });
+    expect(r(coat, 'belt_main')).toBeGreaterThan(r(bare, 'belt_main') + 0.008);
+    bare.dispose();
+    coat.dispose();
+  });
+
+  it('mends cloth, mends skin where there is no cloth, and leaves plate alone', () => {
+    const names = (cfg: FlexoidConfig) => {
+      const f = new Flexoid(cfg);
+      const n = f.getMeshes('wear').map((m) => m.name);
+      f.dispose();
+      return n;
+    };
+    expect(names({ parts: { top: 'longsleeve', bottom: 'jeans', wear: 'patched' } })).toContain('wear_main');
+    expect(names({ parts: { wear: 'stitched' } })).toContain('wear_thread');
+    expect(names({ parts: { top: 'plate', bottom: 'plate', wear: 'patched' } })).toEqual([]);
+  });
+
+  it('lets clothes share the shoulder with the arm, as the skin does', () => {
+    const f = new Flexoid({ parts: { top: 'longsleeve' } });
+    const arm = BONE_NAMES.indexOf('LeftUpperArm');
+    const chest = BONE_NAMES.indexOf('Chest');
+    let shared = 0;
+    for (const m of f.getMeshes('top')) {
+      const si = m.geometry.getAttribute('skinIndex');
+      const sw = m.geometry.getAttribute('skinWeight');
+      for (let i = 0; i < si.count; i++) {
+        let a = 0, c = 0;
+        for (let k = 0; k < 4; k++) {
+          const b = si.getComponent(i, k), w = sw.getComponent(i, k);
+          if (b === arm) a += w;
+          if (b === chest) c += w;
+        }
+        if (a > 0.2 && c > 0.2) shared++;
+      }
+    }
+    expect(shared).toBeGreaterThan(20);
+    f.dispose();
+  });
+});
+
+describe('ink in a game scene', () => {
+  const geo = new BufferGeometry();
+  const solid = () => new Mesh(geo, new MeshStandardMaterial());
+  const sheer = (opts: ConstructorParameters<typeof MeshBasicMaterial>[0] = { transparent: true, opacity: 0.4 }) => new Mesh(geo, new MeshBasicMaterial(opts));
+
+  it('inks what is solid, and leaves out what is see-through or no mesh at all', () => {
+    expect(inkRole(solid())).toBe('ink');
+    // blended, or drawn without writing depth: a blob shadow, glass, a beam, a decal
+    expect(inkRole(sheer())).toBe('skip');
+    expect(inkRole(sheer({ transparent: true }))).toBe('skip');
+    expect(inkRole(sheer({ depthWrite: false, polygonOffset: true }))).toBe('skip');
+    // a label, sparks, a wire
+    for (const o of [new Sprite(), new Points(geo), new Line(geo)]) expect(inkRole(o), o.type).toBe('skip');
+    // a mesh of several materials is see-through only if all of them are
+    expect(inkRole(new Mesh(geo, [new MeshStandardMaterial(), new MeshBasicMaterial({ transparent: true })]))).toBe('ink');
+    expect(inkRole(new Mesh(geo, [new MeshBasicMaterial({ depthWrite: false }), new MeshBasicMaterial({ transparent: true })]))).toBe('skip');
+    // cut out by its texture is still solid
+    expect(inkRole(new Mesh(geo, new MeshStandardMaterial({ alphaTest: 0.5 })))).toBe('ink');
+  });
+
+  it('does as an object says: no ink, ink after all, one surface with another', () => {
+    // a solid thing without ink still hides the lines behind it; a see-through one is simply not there
+    const floor = solid();
+    floor.userData.noInk = true;
+    expect(inkRole(floor)).toBe('mask');
+    const pane = sheer();
+    pane.userData.noInk = true;
+    expect(inkRole(pane)).toBe('skip');
+    // a see-through thing that asks for its lines gets them
+    const bottle = sheer();
+    bottle.userData.noInk = false;
+    expect(inkRole(bottle)).toBe('ink');
+    const visor = sheer();
+    visor.userData.ink = 'helmet';
+    expect(inkRole(visor)).toBe('ink');
+  });
+
+  it('keeps every part of a figure inked, glass and all, live and in a file', async () => {
+    let glass = 0;
+    for (const name of ['Mechanic', 'Wizard', 'Biker', 'Detective']) {
+      const f = new Flexoid(PRESETS[name], { faceResolution: 64 });
+      const scene = new Scene().add(f.object);
+      const roles = inkRoles(scene);
+      let meshes = 0;
+      f.object.traverse((o) => void (o instanceof SkinnedMesh && meshes++));
+      expect(roles.size, name).toBe(meshes);
+      for (const [o, role] of roles) {
+        expect(role, `${name} ${o.name}`).toBe('ink');
+        if (((o as Mesh).material as MeshStandardMaterial).transparent) glass++;
+      }
+      if (name === 'Mechanic') {
+        // in a file the lens is a blended material on a node with a skin: a loader makes a skinned mesh of it, which is what keeps it inked
+        const glb = await exportGLB(f, { animations: 'none' });
+        const json = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, new DataView(glb).getUint32(12, true))));
+        const blended = new Set<number>(json.materials.flatMap((m: { alphaMode?: string }, i: number) => (m.alphaMode === 'BLEND' ? [i] : [])));
+        const lenses = json.nodes.filter((n: { mesh?: number }) => n.mesh !== undefined && json.meshes[n.mesh].primitives.some((p: { material: number }) => blended.has(p.material)));
+        expect(lenses.length).toBeGreaterThan(0);
+        for (const n of lenses) expect(n.skin, n.name).toBeDefined();
+      }
+      f.dispose();
+    }
+    expect(glass, 'a lens among them').toBeGreaterThan(0);
+  });
+
+  it('reads a whole scene: no ink on a group covers what is in it, and what is hidden is not there', () => {
+    const scene = new Scene();
+    const level = new Group();
+    level.userData.noInk = true;
+    const wall = solid();
+    const window = sheer();
+    const sign = solid();
+    sign.userData.noInk = false;
+    const room = new Group().add(wall, window, sign);
+    level.add(room);
+    const crate = solid();
+    const beam = sheer({ transparent: true, depthWrite: false });
+    const gone = solid();
+    gone.visible = false;
+    const inside = solid();
+    gone.add(inside);
+    const label = new Sprite();
+    crate.add(label);
+    scene.add(level, crate, beam, gone, new DirectionalLight());
+    const roles = inkRoles(scene);
+    expect(roles.get(wall)).toBe('mask');
+    expect(roles.get(window)).toBe('skip');
+    expect(roles.get(sign)).toBe('ink');
+    expect(roles.get(crate)).toBe('ink');
+    expect(roles.get(beam)).toBe('skip');
+    expect(roles.get(label)).toBe('skip');
+    // only what is drawn is listed
+    expect(roles.size).toBe(6);
+    expect(roles.has(gone) || roles.has(inside)).toBe(false);
+  });
+});
+
+describe("paint under a game's light", () => {
+  const fragment = ShaderLib.physical.fragmentShader;
+  const NAMES = ['uPaintExposure', 'uPaintHold', 'uPaintLevel', 'uPaintShade', 'uPaintShine', 'uPaintTone'];
+  // what a renderer does with a material: hand it its shader as it compiles, and tell it that it is about to be drawn
+  const compile = (m: Material) => {
+    const shader = { uniforms: {} as Record<string, { value: number }>, vertexShader: '', fragmentShader: fragment };
+    m.onBeforeCompile(shader as never, null as never);
+    return shader;
+  };
+  const draw = (m: Material, renderer: { toneMapping: number; toneMappingExposure: number }) => (m.onBeforeRender as (...a: unknown[]) => void)(renderer);
+  const materials = (root: Object3D): Material[] => {
+    const all = new Set<Material>();
+    root.traverse((o) => void [(o as Mesh).material ?? []].flat().forEach((m) => all.add(m)));
+    return [...all];
+  };
+
+  it('leaves a character alone until it is asked, and lets go of it again', () => {
+    const f = new Flexoid(PRESETS.Mechanic);
+    const mats = materials(f.object);
+    expect(mats.length).toBeGreaterThan(8);
+    const plain = new MeshStandardMaterial().customProgramCacheKey();
+    for (const m of mats) {
+      expect(m.onBeforeCompile, m.name).toBe(Material.prototype.onBeforeCompile);
+      expect(m.onBeforeRender, m.name).toBe(Material.prototype.onBeforeRender);
+      expect(compile(m).fragmentShader, m.name).toBe(fragment);
+    }
+    const versions = mats.map((m) => m.version);
+    const paint = new PaintHold().add(f.object);
+    expect(new Set(paint.materials)).toEqual(new Set(mats));
+    mats.forEach((m, i) => {
+      // compiled anew, and never with the program of a material that is not held
+      expect(m.version, m.name).toBe(versions[i] + 1);
+      expect(m.customProgramCacheKey(), m.name).not.toBe(plain);
+      expect(m.customProgramCacheKey(), m.name).toBe(mats[0].customProgramCacheKey());
+      expect(Object.keys(compile(m).uniforms).sort(), m.name).toEqual(NAMES);
+    });
+    // asked again, as after a rebuild, it does nothing to what it holds already
+    paint.add(f.object);
+    expect(mats.map((m) => m.version)).toEqual(versions.map((v) => v + 1));
+    expect(paint.materials.length).toBe(mats.length);
+
+    // a change draws again only what it touches: what is kept stays held, what is thrown away is let go of and given back
+    // as it was, and the new materials are held when the character is added again
+    f.setPart('hat', 'beanie');
+    const changed = materials(f.object);
+    const kept = mats.filter((m) => changed.includes(m));
+    const gone = mats.filter((m) => !changed.includes(m));
+    expect(kept.length).toBeGreaterThan(8);
+    expect(gone.length).toBeGreaterThan(0);
+    expect(changed.length).toBeGreaterThan(kept.length);
+    expect(new Set(paint.materials)).toEqual(new Set(kept));
+    for (const m of gone) expect(m.onBeforeCompile, m.name).toBe(Material.prototype.onBeforeCompile);
+    for (const m of changed) if (!kept.includes(m)) expect(m.customProgramCacheKey(), m.name).toBe(plain);
+    const held = kept.map((m) => m.version);
+    expect(new Set(paint.add(f.object).materials)).toEqual(new Set(changed));
+    expect(kept.map((m) => m.version)).toEqual(held);
+
+    // a new body draws everything again: all of it is let go of
+    f.setBody({ height: 0.7 });
+    expect(paint.materials).toEqual([]);
+    const rebuilt = materials(f.object);
+    expect(rebuilt.some((m) => changed.includes(m))).toBe(false);
+    expect(new Set(paint.add(f.object).materials)).toEqual(new Set(rebuilt));
+    for (const m of changed) expect(m.onBeforeCompile, m.name).toBe(Material.prototype.onBeforeCompile);
+
+    paint.remove(f.object);
+    expect(paint.materials).toEqual([]);
+    rebuilt.forEach((m) => {
+      expect(m.onBeforeCompile, m.name).toBe(Material.prototype.onBeforeCompile);
+      expect(m.onBeforeRender, m.name).toBe(Material.prototype.onBeforeRender);
+      expect(m.customProgramCacheKey(), m.name).toBe(plain);
+    });
+    // let go of by hand, a material is compiled anew as well
+    const one = new MeshStandardMaterial();
+    const v = one.version;
+    paint.add(one).remove(one);
+    expect(one.version).toBe(v + 2);
+  });
+
+  it("holds the paint in three's own standard shader, and leaves one it does not know as it is", () => {
+    // what the added lines go by is still where three had it
+    expect(fragment).toContain('vec4 diffuseColor');
+    expect(fragment).toContain('ReflectedLight reflectedLight');
+    expect(ShaderChunk.metalnessmap_fragment).toContain('float metalnessFactor');
+    expect(ShaderChunk.roughnessmap_fragment).toContain('float roughnessFactor');
+    for (const anchor of ['#include <lights_fragment_end>', '#include <aomap_fragment>', '#include <opaque_fragment>', '#include <tonemapping_fragment>']) expect(fragment.split(anchor).length, anchor).toBe(2);
+
+    const held = heldShader(fragment);
+    const at = (text: string) => {
+      expect(held.split(text).length, text).toBe(2);
+      return held.indexOf(text);
+    };
+    // the light is pulled in where it has all been added up, before anything is made of it
+    expect(at('lit > 1.0 ? uPaintHold : uPaintShade')).toBeGreaterThan(at('#include <lights_fragment_end>'));
+    expect(at('lit > 1.0 ? uPaintHold : uPaintShade')).toBeLessThan(at('#include <aomap_fragment>'));
+    // and the tone mapping is made up for where the colour is written out, before it is mapped
+    expect(at('paintUnAces(paintNeutral(gl_FragColor.rgb')).toBeGreaterThan(at('#include <opaque_fragment>'));
+    expect(at('paintUnAces(paintNeutral(gl_FragColor.rgb')).toBeLessThan(at('#include <tonemapping_fragment>'));
+    for (const name of NAMES) expect(held, name).toContain(`uniform float ${name};`);
+    expect(held.replace(/^[\s\S]*?#define STANDARD/, '#define STANDARD').length).toBeGreaterThan(fragment.length);
+    expect(heldShader(held)).toBe(held);
+    const other = 'void main() { gl_FragColor = vec4(1.0); }';
+    expect(heldShader(other)).toBe(other);
+
+    // a material with a hook of its own keeps it
+    const m = new MeshStandardMaterial();
+    let own = 0;
+    m.onBeforeCompile = (shader) => {
+      own++;
+      shader.fragmentShader = '// mine\n' + shader.fragmentShader;
+    };
+    const paint = new PaintHold().add(m);
+    const shader = compile(m);
+    expect(own).toBe(1);
+    expect(shader.fragmentShader).toContain('// mine');
+    expect(shader.fragmentShader).toContain('uPaintHold');
+    // only three's standard materials are held, and each by one holder at a time
+    const basic = new MeshBasicMaterial();
+    const standard = new MeshStandardMaterial();
+    paint.add(new Group().add(new Mesh(new BufferGeometry(), [basic, standard]), new Sprite()));
+    expect(paint.materials).toEqual([m, standard]);
+    expect(basic.onBeforeCompile).toBe(Material.prototype.onBeforeCompile);
+    const second = new PaintHold({ hold: 0.2 }).add(m);
+    expect(paint.materials).toEqual([standard]);
+    expect(second.materials).toEqual([m]);
+    expect(compile(m).fragmentShader.split('uniform float uPaintHold;').length).toBe(2);
+    expect(own).toBe(2);
+  });
+
+  it('follows its fields, and the renderer it is drawn by', () => {
+    const m = new MeshStandardMaterial();
+    const paint = new PaintHold().add(m);
+    const u = compile(m).uniforms;
+    draw(m, { toneMapping: ACESFilmicToneMapping, toneMappingExposure: 0.7 });
+    expect([u.uPaintHold.value, u.uPaintShade.value, u.uPaintLevel.value, u.uPaintShine.value]).toEqual([0.6, 0.5, 2, 0.3]);
+    expect([u.uPaintTone.value, u.uPaintExposure.value]).toEqual([1, 0.7]);
+    // a tone mapping it cannot undo is left to do its work
+    for (const toneMapping of [NoToneMapping, NeutralToneMapping, AgXToneMapping, ReinhardToneMapping]) {
+      draw(m, { toneMapping, toneMappingExposure: 1 });
+      expect(u.uPaintTone.value, String(toneMapping)).toBe(0);
+    }
+    // a game that maps its tones in a pass of its own says so
+    paint.tone = 'aces';
+    paint.exposure = 1.3;
+    draw(m, { toneMapping: NoToneMapping, toneMappingExposure: 1 });
+    expect([u.uPaintTone.value, u.uPaintExposure.value]).toEqual([1, 1.3]);
+    paint.tone = false;
+    paint.level = 0.4;
+    paint.shine = 1;
+    draw(m, { toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1 });
+    expect([u.uPaintTone.value, u.uPaintLevel.value, u.uPaintShine.value]).toEqual([0, 0.4, 1]);
+    // let go of, it hears no more
+    paint.remove();
+    paint.level = 3;
+    draw(m, { toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1 });
+    expect(u.uPaintLevel.value).toBe(0.4);
+  });
+
+  it('pulls the light towards its level: less of a hard sun, more of the shade', () => {
+    const paint = new PaintHold();
+    expect(paint.shown(paint.level)).toBeCloseTo(paint.level);
+    const lights = [0.02, 0.1, 0.25, 0.7, 1.3, 2, 3, 5, 9];
+    lights.forEach((light, i) => {
+      const shown = paint.shown(light);
+      // nearer the level than the light was, on the same side of it, and in the same order
+      expect(Math.abs(Math.log(shown / paint.level)), String(light)).toBeLessThanOrEqual(Math.abs(Math.log(light / paint.level)) * 0.61);
+      expect(Math.sign(shown - paint.level), String(light)).toBe(Math.sign(light - paint.level));
+      if (i) expect(shown, String(light)).toBeGreaterThan(paint.shown(lights[i - 1]));
+    });
+    // a sun side five times as bright as the shade comes out a little over twice as bright
+    expect(paint.shown(1.3) / paint.shown(0.25)).toBeLessThan(2.4);
+    // holding nothing changes nothing, and holding everything leaves the level whatever the light
+    const none = new PaintHold({ hold: 0, shade: 0 });
+    const all = new PaintHold({ hold: 1, shade: 1, level: 1.5 });
+    for (const light of lights) {
+      expect(none.shown(light), String(light)).toBeCloseTo(light);
+      expect(all.shown(light), String(light)).toBeCloseTo(1.5);
+    }
+    // at night the paint stays lit unless the level comes down with the light
+    expect(paint.shown(0.1)).toBeGreaterThan(0.4);
+    paint.level = 0.2;
+    expect(paint.shown(0.1)).toBeLessThan(0.15);
+  });
+
+  it("gives three's ACES tone mapping what it takes to show a colour as it is", () => {
+    // three's own numbers, read out of its shader: a change there shows here
+    const src = ShaderChunk.tonemapping_pars_fragment;
+    const numbers = (from: string, to: string): number[] => {
+      const start = src.indexOf(from);
+      expect(start, from).toBeGreaterThan(-1);
+      return src.slice(start, src.indexOf(to, start)).replace(/\/\/.*$/gm, '').match(/-?\d*\.\d+/g)!.map(Number);
+    };
+    const IN = numbers('ACESInputMat = mat3(', ');');
+    const OUT = numbers('ACESOutputMat = mat3(', ');');
+    const FIT = numbers('vec3 RRTAndODTFit', 'return a / b');
+    expect([IN.length, OUT.length, FIT.length]).toEqual([9, 9, 5]);
+    expect(src).toContain('color *= toneMappingExposure / 0.6;');
+    // a GLSL mat3 is written in columns
+    const mul = (m: number[], v: number[]) => [0, 1, 2].map((i) => m[i] * v[0] + m[3 + i] * v[1] + m[6 + i] * v[2]);
+    const fit = (v: number) => (v * (v + FIT[0]) - FIT[1]) / (v * (FIT[2] * v + FIT[3]) + FIT[4]);
+    const aces = (c: number[]) => mul(OUT, mul(IN, c.map((x) => x / 0.6)).map(fit));
+    // what it does to a colour, left to itself: a skin tone comes out greyer than it went in
+    const spread = (c: number[]) => Math.max(...c) - Math.min(...c);
+    expect(spread(aces([0.8, 0.45, 0.3]))).toBeLessThan(spread([0.8, 0.45, 0.3]) * 0.75);
+    for (const c of [[0, 0, 0], [0.02, 0.02, 0.02], [0.5, 0.5, 0.5], [0.8, 0.45, 0.3], [0.9, 0.2, 0.1], [0.05, 0.3, 0.6], [0.2, 0.6, 0.1], [0, 0.8, 0], [0.95, 0.9, 0.8]] as [number, number, number][]) {
+      const back = aces(unAces(c));
+      c.forEach((x, i) => expect(back[i], `${c} [${i}]`).toBeCloseTo(x, 3));
+    }
+    // paint asks for nothing a target cannot hold; only a pure colour takes less than nothing of the others, which a float target keeps
+    expect(Math.min(...unAces([0.9, 0.2, 0.1]))).toBeGreaterThan(0);
+    expect(Math.min(...unAces([0, 0.8, 0]))).toBeLessThan(0);
+  });
+
+  it('is no part of what is exported', async () => {
+    const f = new Flexoid(PRESETS.Farmer);
+    const file = async () => {
+      const glb = await exportGLB(f, { animations: 'none' });
+      return JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, new DataView(glb).getUint32(12, true))));
+    };
+    const before = await file();
+    new PaintHold().add(f.object);
+    expect(await file()).toEqual(before);
+  });
+});
+
+describe('catalogue', () => {
+  it('has parts in every slot', () => {
+    for (const slot of SLOTS) expect(listParts(slot).length, slot).toBeGreaterThan(1);
+  });
+
+  for (const slot of SLOTS) {
+    it(`every ${slot} builds a valid mesh, on the usual body and on an extreme one`, () => {
+      // every part on the default body, and on one of the others in turn: between them the parts of a slot see every body
+      const others = Object.keys(BODIES).filter((b) => b !== 'default');
+      for (const [i, part] of listParts(slot).entries()) {
+        for (const [bodyName, body] of [['default', BODIES.default], [others[i % others.length], BODIES[others[i % others.length]]]] as const) {
+          // a false limb is worn where a limb is gone
+          const missing = slot === 'falseleg' ? { leg: 'L' as const } : slot === 'falsehand' ? { hand: 'R' as const } : undefined;
+          const f = new Flexoid({ body, parts: { [slot]: part.id }, missing });
+          check(f, `${slot}/${part.id} on ${bodyName}`);
+          expect(f.getMeshes(slot).length, `${slot}/${part.id} on ${bodyName} produced geometry`).toBeGreaterThan(0);
+          f.dispose();
+        }
+      }
+    });
+  }
+
+  it('builds at low and high detail', () => {
+    for (const detail of [0.6, 1.6]) {
+      const f = new Flexoid({ ...PRESETS.Knight, detail });
+      check(f, `detail ${detail}`);
+      f.dispose();
+    }
+  });
+});

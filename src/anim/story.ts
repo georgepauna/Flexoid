@@ -643,6 +643,37 @@ export const STORY: Record<string, ClipDef> = {
 
   // ---- handling things -----------------------------------------------------------
 
+  Lift: {
+    label: 'Lift',
+    group: 'Act',
+    duration: 1.5,
+    loop: false,
+    into: 'Carry',
+    fn: (() => {
+      const down = curve([[0, 0], [0.5, 1], [0.66, 1.03], [0.8, 1], [1.3, 0.06], [1.5, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const d = down(t), c = clamp(d, 0, 1);
+        // down on the knees with the back kept long, a hand to either side of the thing, and up with the legs: the load
+        // is against the belly before the back comes upright, and the body ends leaning back from it as it will walk
+        const up = smoothstep(0.8, 1.4, t), back = smoothstep(0.95, 1.5, t);
+        p.hips(0, lerp(-0.03, -0.05, back) - 0.56 * d, -0.12 * c, 30 * d - 2 * back, 0, 0);
+        p.spine(26 * d - 9 * back, 0, 0);
+        p.head(-16 * d + 12 * pulse(t, 0, 0.2, 0.5, 0.8) + 5 * back, 0, 0);
+        const go = smoothstep(0.15, 0.55, t);
+        for (const side of ['L', 'R'] as const) {
+          p.arm(side, mixArm(REST, { ...REST, wrist: [18, 0, 0], shrug: 5 }, go));
+          // on the floor ahead of the feet, then held as `Carry` holds it
+          p.reach(side, { at: [0.2, 0.2, 0.4], space: 'world', elbow: [0.8, -1, -0.1], roll: 35, mix: go * (1 - up) });
+          if (up > 0) p.reach(side, { at: [0.15, -0.13, 0.31], elbow: [0.8, -1, -0.1], roll: 35, mix: up });
+        }
+        p.fingers('both', lerp(0.3, 0.6, smoothstep(0.5, 0.7, t)));
+        p.foot('L', { x: 0.1, z: 0.02, yaw: 18, pitch: 16 * c });
+        p.foot('R', { x: -0.1, z: -0.02, yaw: 18, pitch: 16 * c });
+      };
+    })(),
+  },
+
   PickUp: {
     label: 'Pick up',
     group: 'Act',

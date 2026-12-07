@@ -33,6 +33,7 @@ import {
   itemHand,
   listParts,
   localWorker,
+  Missing,
   Palette,
   Person,
   personBody,
@@ -549,6 +550,7 @@ function start(resumed: Saved): void {
     { id: 'outfit', label: 'Outfit', build: () => [themeCard(), walkCard(), conditionCard(), colourwayCard(), ...(['top', 'bottom', 'boots', 'gloves'] as SlotId[]).map(slotCard)] },
     { id: 'extras', label: 'Extras', build: () => [themeCard(), ...(['hat', 'glasses', 'mask', 'cape', 'neck', 'back'] as SlotId[]).map(slotCard)] },
     { id: 'gear', label: 'Gear', build: () => [themeCard(), ...(['belt', 'hip', 'harness', 'shoulders', 'arms', 'legs', 'wear'] as SlotId[]).map(slotCard)] },
+    { id: 'limbs', label: 'Limbs', build: () => [themeCard(), missingCard(), ...(['falseleg', 'falsehand'] as SlotId[]).map(slotCard), slotCard('aid'), aidHandCard()].filter((n): n is HTMLElement => !!n) },
   ];
   if (!TABS.some((t) => t.id === tab)) tab = 'outfit';
   function paintTabs(): void {
@@ -650,6 +652,43 @@ function start(resumed: Saved): void {
       CONDITION_LABELS[now],
       el('div', { class: 'chips' }, ...CONDITIONS.map((c) => el('button', { class: 'chip', type: 'button', ariaPressed: String(now === c), onclick: () => set(c) }, CONDITION_LABELS[c]))),
       el('p', { class: 'hint' }, CONDITION_ABOUT[now] + ' Applies to everything worn; any piece can be set apart on its own card.'),
+    );
+  }
+  /** A leg or a hand that is not there, and where it ends. */
+  function missingCard(): HTMLElement {
+    const now = flex.getMissing() ?? {};
+    const set = (m: Missing) => {
+      flex.setMissing({ ...now, ...m });
+      paintPanel();
+      changed();
+    };
+    const chip = (label: string, on: boolean, m: Missing) => el('button', { class: 'chip', type: 'button', ariaPressed: String(on), onclick: () => set(m) }, label);
+    const side = (s?: 'L' | 'R') => (s === 'L' ? 'left' : s === 'R' ? 'right' : '');
+    return card(
+      'Missing',
+      [now.leg && `${side(now.leg)} leg`, now.hand && `${side(now.hand)} hand`].filter(Boolean).join(', ') || 'Nothing',
+      el('div', { class: 'color-row' }, el('span', {}, 'Leg'), el('div', { class: 'chips mini' }, chip('Both there', !now.leg, { leg: undefined }), chip('Left gone', now.leg === 'L', { leg: 'L' }), chip('Right gone', now.leg === 'R', { leg: 'R' }))),
+      ...(now.leg ? [el('div', { class: 'color-row' }, el('span', {}, 'Ends'), el('div', { class: 'chips mini' }, chip('Below the knee', now.legAt !== 'thigh', { legAt: 'shin' }), chip('Above the knee', now.legAt === 'thigh', { legAt: 'thigh' })))] : []),
+      el('div', { class: 'color-row' }, el('span', {}, 'Hand'), el('div', { class: 'chips mini' }, chip('Both there', !now.hand, { hand: undefined }), chip('Left gone', now.hand === 'L', { hand: 'L' }), chip('Right gone', now.hand === 'R', { hand: 'R' }))),
+      ...(now.hand ? [el('div', { class: 'color-row' }, el('span', {}, 'Ends'), el('div', { class: 'chips mini' }, chip('At the wrist', now.handAt !== 'forearm', { handAt: 'wrist' }), chip('On the forearm', now.handAt === 'forearm', { handAt: 'forearm' })))] : []),
+      el('p', { class: 'hint' }, 'The body and the clothes end at a closed stump; every clip still plays. A false leg or hand is drawn only where one is missing. Limp is the walk that suits a false leg.'),
+    );
+  }
+  /** Which hand has the walking aid: by itself the one that suits the missing leg. */
+  function aidHandCard(): HTMLElement | null {
+    const sel = flex.getPart('aid');
+    if (!sel) return null;
+    const set = (mirror: boolean) => {
+      const { mirror: _was, ...rest } = sel;
+      flex.setPart('aid', mirror ? { ...rest, mirror: true } : rest);
+      paintPanel();
+      changed();
+    };
+    return card(
+      'Aid in',
+      sel.mirror ? 'The other hand' : 'The usual hand',
+      el('div', { class: 'chips' }, el('button', { class: 'chip', type: 'button', ariaPressed: String(!sel.mirror), onclick: () => set(false) }, 'The usual hand'), el('button', { class: 'chip', type: 'button', ariaPressed: String(!!sel.mirror), onclick: () => set(true) }, 'The other hand')),
+      el('p', { class: 'hint' }, 'A crutch goes on the side of a missing leg, a cane on the other, the right hand otherwise; never in a hand that is missing.'),
     );
   }
   /** The same outfit in other colours, for telling a crowd of the same character apart. */

@@ -224,6 +224,20 @@ The quickest way in is to read the two or three stock parts closest to what you 
 
 A garment is roughly 3–8k triangles, an accessory 0.3–2.5k; the heaviest tops in the themed batches reach 12–20k and that is too many to repeat. Use `c.n(cols)` for column counts and densities for rows, so the detail setting works.
 
+## A limb missing
+
+`config.missing` takes a leg or a hand away (`src/limbs.ts`). No part has to know: the cutting is done for it.
+
+- `c.stumps` lists where the limbs end (`Stump`: the tube, `t` along it, the centre, direction and radius of the cut, the bone it is on). `c.stump('leg' | 'hand')` gives one or null.
+- **Lofts are cut for you.** `Ctx.loft` passes every loft of a part through `trimLoft`: on the cut limb's tube it ends at the stump (as a tear does: the rows past it are gathered at the cut, so `offset(k)` and `warp` keep their shape), nothing is drawn on the foot or the hand tube of that side, and in `top` and `bottom` the cut end is closed with `stumpCap`, the loft's own ring drawn in over the stump as a low dome, so every layer stays inside the next. A hand gone at the `wrist` leaves sleeves alone: only the hand tube goes.
+- **Everything else is clipped.** After the tears, `amputate` drops every triangle with a corner on the bones past the cut, or on the limb and more than 8 mm past the cut plane. `boots` lose the whole leg's side and `gloves` the whole arm's, however far up they reach. Cloth that hangs free (`sink.loose`: skirts, tails, cloaks) is left alone, and so are the closed ends (`c.capped`).
+- The body leaves the limb out through the same `covers` the clothes use (`stumpCovers`) and closes its own stump in `buildBody`.
+- So a part needs to do nothing, as long as what it puts on a limb is **skinned to that limb's bones**. A thing drawn at a shin but weighted to the hips stays in the air.
+
+The slots `falseleg`, `falsehand` and `aid` (`LIMB_SLOTS`, `src/parts/limbs.ts`) are not cut. A false limb starts with `legSite` / `handSite`: the cup over the stump (`socket`, clear of what is worn by `legGap` / `armGap`), with a leg gone above the knee a strut and a hinge at the knee, and the points to build from: `top` under the cup, the `ankle`, the `floor` under it where the sole was. What stands on the floor is stiff on the lower leg and ends at `floor`, close under the ankle, so a leaning shin does not dig it in; a foot (`footShell`) or a hand with fingers (`handShell`) is lofted on the foot's or the hand's own tube and bones. It returns early where nothing is missing, registers with `walks: []`, and calls `c.whole()` (the helpers do).
+
+A walking aid starts with `aidSite`: the hand it is in (`aidHand`: tag `crutch` goes to the side of the missing leg, anything else to the other; `c.mirrored` is the selection's `mirror`) and a frame in which `at(down, in, fwd)` is upright **as that hand hangs in `Idle`** (`IDLE_HAND`, measured by `scripts/dev/aid-frame.ts`: measure again if `Idle`'s arms change), with `reach` the way down to the floor. It is stiff on the hand bone. Thin bars are drawn with `turned` and `curved`, which mark rows the game build keeps (`sink.frame`): without them level 3 thins a pylon away and leaves its foot in the air.
+
 ## Wear
 
 Every part is built at four wear levels. Read `WEAR.md`; the short version:

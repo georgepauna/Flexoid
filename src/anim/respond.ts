@@ -58,8 +58,8 @@ const shot = (apart: number) => at(apart, struck('Hit'), struck('Knockdown'), st
 const ROWS: Record<ClipName, Row[]> = {
   // standing about, getting about: nobody else is needed
   TPose: [], Idle: [], Sit: [], Crouch: [], Kneel: [], Sleep: [], SitGround: [], Lean: [], ArmsCrossed: [], HandsOnHips: [], Wait: [], Stretch: [], Meditate: [], Stand: [], StandEasy: [], HandsClasped: [],
-  Walk: [], Run: [], Sneak: [], Push: [], Carry: [], WalkBack: [], StrafeLeft: [], StrafeRight: [], Sprint: [], TurnLeft: [], TurnRight: [], Limp: [], Pull: [], Shamble: [],
-  Jump: [], Climb: [], Fall: [], Dodge: [], Land: [], Roll: [], Slide: [], Crawl: [], Swim: [], Tread: [], Hang: [], Mantle: [], Vault: [], Flip: [], Fly: [],
+  Walk: [], Jog: [], Run: [], Sneak: [], Push: [], Carry: [], WalkBack: [], StrafeLeft: [], StrafeRight: [], Sprint: [], TurnLeft: [], TurnRight: [], Limp: [], Pull: [], Shamble: [],
+  Jump: [], Hop: [], Leap: [], Bound: [], Climb: [], Fall: [], Dodge: [], Land: [], Roll: [], Slide: [], Crawl: [], Swim: [], Tread: [], Hang: [], Mantle: [], ClimbUp: [], Vault: [], Flip: [], Fly: [],
 
   // talk
   Wave: at(2.5, answer('Wave'), answer('Nod', 0.8)),
@@ -102,7 +102,7 @@ const ROWS: Record<ClipName, Row[]> = {
   HandsUp: [],
 
   // things handled
-  PickUp: [], Interact: [], Drink: [], Eat: [], Read: [], Type: [], Catch: [], Take: [], Search: [], Drive: [], Ride: [],
+  PickUp: [], Lift: [], Interact: [], Drink: [], Eat: [], Read: [], Type: [], Catch: [], Take: [], Search: [], Drive: [], Ride: [],
   Give: at(0.95, join('Take'), answer('ShakeHead', 0.6)),
   // the thing is a quarter of a second in the air
   Throw: at(3, join('Catch', (when('Throw', 'launch') ?? 0) + 0.25 - (when('Catch', 'reach') ?? 0)), evade('Dodge', 0), struck('Hit')),

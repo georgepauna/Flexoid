@@ -61,7 +61,7 @@ const SLOW = 0.3;
 
 /** Clips whose body is held by something besides its own feet on flat ground: the weight need not be over the feet. */
 export const HELD_UP: Partial<Record<ClipName, string>> = {
-  Sleep: 'lies', Crawl: 'on hands and knees', Swim: 'in water', Tread: 'in water', Hang: 'hangs by the hands', Climb: 'on a ladder', Mantle: 'on a ledge', Vault: 'a hand on the thing vaulted',
+  Sleep: 'lies', Crawl: 'on hands and knees', Swim: 'in water', Tread: 'in water', Hang: 'hangs by the hands', Climb: 'on a ladder', Mantle: 'on a ledge', ClimbUp: 'hands on what is climbed', Vault: 'a hand on the thing vaulted',
   Fly: 'flies', Lean: 'against a wall', Push: 'leans on what it pushes', Pull: 'hangs back on what it pulls', Meditate: 'sits', Roll: 'over the ground', Slide: 'on the ground',
   Die: 'ends lying', Knockdown: 'ends lying', GetUp: 'starts lying', Kneel: 'a knee down', Fall: 'falls',
 };

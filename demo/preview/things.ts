@@ -2,6 +2,7 @@
 // (no physics engine: paused, slowed or stepped, it is where its formula says), and says what it does to a body
 // in four ways: the ground it gives, the ground's motion, a push, and a blow.
 import * as THREE from 'three';
+import type { Affordance } from '../../src';
 import { drawn, floorLabel } from './stage';
 
 /** A point of a body that can be hit: a bone, with the room it takes up. */
@@ -50,6 +51,8 @@ export interface Thing {
   /** How high its top is at a place; -Infinity where it is not. */
   floor?(x: number, z: number): number;
   affect?(b: Body, fx: Effects, dt: number): void;
+  /** What of it can be climbed, got onto or picked up. */
+  afford?(): Affordance[];
 }
 
 const mat = (color: string, rough = 0.85, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
@@ -394,6 +397,9 @@ export class Deck implements Thing {
     this.object.position.set(x, 0, z);
   }
   update(): void {}
+  afford(): Affordance[] {
+    return [{ kind: 'stairs', origin: new THREE.Vector3(this.x + this.size / 2 + this.steps * 0.3, 0, this.z), dir: new THREE.Vector3(-1, 0, 0), rise: this.h / this.steps, run: 0.3, count: this.steps, width: 1.6 }];
+  }
   floor(x: number, z: number): number {
     const lx = x - this.x, lz = z - this.z, s = this.size / 2;
     if (Math.abs(lx) <= s && Math.abs(lz) <= s) return this.h;

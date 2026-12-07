@@ -3,6 +3,7 @@ import { BONE_DEFS, BONE_NAMES, BONE_PARENT, BoneName, FINGERS } from '../core/b
 import type { Aside, Kept } from '../carry';
 import { GRIP_LEAN } from '../hold';
 import { Rig } from '../core/rig';
+import { Manner, NO_MANNER } from './manner';
 import { clamp, DEG, lerp, smoothstep } from '../core/math';
 
 const AX = new Vector3(1, 0, 0);
@@ -151,6 +152,8 @@ export class Pose {
   carryTurn: { bone: BoneName; q: Quaternion } | null = null;
   /** In a clip that draws or puts away: 0..1, how far whatever the outfit lays over the place is held out of the hand's way (`underTails`). Nothing happens where nothing lies over it. */
   aside = 0;
+  /** What of the body shows in how it goes (`mannerOf`): set once by whoever bakes, and left alone by `reset`. */
+  manner: Manner = NO_MANNER;
 
   constructor() {
     for (const n of BONE_NAMES) this.q[n] = new Quaternion();
@@ -678,6 +681,7 @@ export class Solver {
       const ql = new Quaternion().setFromAxisAngle(AY, -s * got.flex).multiply(_q.setFromAxisAngle(AX, roll / 2));
       set(got.upperW, ql, got.upperW.clone().multiply(ql).invert().multiply(handW), weight);
     }
+    this.apart(p, chestQ, chestP);
     return {
       q: BONE_NAMES.map((n) => p.q[n].clone()),
       hips: hipsP.multiplyScalar(this.K),
@@ -686,6 +690,111 @@ export class Solver {
       ...(kept ? { carry: { at: kept.at.multiplyScalar(this.K), q: kept.q } } : {}),
     };
   }
+
+  /**
+   * One arm kept out of the other and out of the chest, whatever the clip asked: where a forearm is inside the other
+   * arm, both are turned at the shoulder, a little each, until they only touch, and a forearm or a hand inside the ribs
+   * is turned out onto them. It makes room and no more: an arm is turned a few degrees at most, and where the hands
+   * are in relation to each other is left to the clip.
+   */
+  private apart(p: Pose, chestQ: Quaternion, chestP: Vector3): void {
+    type At = { q: Quaternion; p: Vector3 };
+    const off = this.off;
+    // a hand taken to where a thing is kept stays there to the millimetre: the other arm makes all the room
+    const held = (first: Reach | null, over: Reach[]) => [first, ...over].some((r) => r && r.space === 'carry' && (r.mix ?? 1) > 0.5);
+    const fixed = { Left: held(p.reachL, p.over.L), Right: held(p.reachR, p.over.R) };
+    // and no arm is turned far: this makes room, it does not make the pose
+    const turned = { Left: 0, Right: 0 };
+    const give = (P: 'Left' | 'Right', angle: number) => {
+      const a = Math.min(angle, 0.12 - turned[P]);
+      turned[P] += a;
+      return a;
+    };
+    for (let turn = 0; turn < 8; turn++) {
+      const seen = new Map<BoneName, At>();
+      const at = (bone: BoneName): At => {
+        if (bone === 'Chest') return { q: chestQ, p: chestP };
+        let w = seen.get(bone);
+        if (!w) {
+          const up = at(BONE_PARENT[bone]!);
+          seen.set(bone, (w = { q: up.q.clone().multiply(p.q[bone]), p: off[bone].clone().applyQuaternion(up.q).add(up.p) }));
+        }
+        return w;
+      };
+      const arm = (P: 'Left' | 'Right') => {
+        const hand = at(`${P}Hand`).p, knuckle = at(`${P}MiddleProximal`).p;
+        // [from, to, half its thickness, which piece]. The fingers are left out: they lie between fingers and round things,
+        // and hands whose fingers cross are parted by turning the hands, which is the clip's to do
+        return { root: at(`${P}UpperArm`).p, pieces: [[at(`${P}UpperArm`).p, at(`${P}LowerArm`).p, 0.042, 0], [at(`${P}LowerArm`).p, hand, 0.034, 1], [hand, knuckle, 0.016, 2]] as [Vector3, Vector3, number, number][] };
+      };
+      const L = arm('Left'), R = arm('Right');
+      // and out of the chest: a forearm or a hand laid across it lies on it. The ribs as a barrel in the chest's own
+      // frame, from the waist to the shoulders; a hand may press a finger's depth into what is worn there.
+      const wide = this.rig.dims.shX * 0.86, thick = 0.105 * (this.rig.params.chest ?? 1) + 0.03 * (this.rig.params.bust ?? 0);
+      const back = chestQ.clone().invert();
+      let pressed = false;
+      for (const [P, a] of [['Left', L], ['Right', R]] as const) {
+        if (fixed[P]) continue;
+        let deep = 0, where: Vector3 | null = null, out: Vector3 | null = null;
+        for (const [from, to, r, i] of a.pieces) {
+          if (i === 0) continue;
+          for (const k of [0, 0.5, 1]) {
+            const c = from.clone().lerp(to, k), q = c.clone().sub(chestP).applyQuaternion(back);
+            if (q.y < -0.2 || q.y > 0.16 || q.z < 0) continue;
+            const ex = q.x / (wide + r), ez = q.z / (thick + r), e = Math.hypot(ex, ez);
+            const into = (1 - e) * (thick + r) - 0.012;
+            if (e < 1 && into > deep) (deep = into), (where = c), (out = new Vector3(ex / (wide + r), 0, ez / (thick + r)).normalize().applyQuaternion(chestQ));
+          }
+        }
+        if (!where || !out || deep < 0.001) continue;
+        const lever = where.clone().sub(a.root), axis = lever.clone().cross(out), len = axis.length();
+        if (len < 1e-5) continue;
+        const up = at(BONE_PARENT[`${P}UpperArm`]!).q;
+        p.q[`${P}UpperArm`].premultiply(up.clone().invert().multiply(_q.setFromAxisAngle(axis.divideScalar(len), give(P, deep / Math.max(lever.length(), 0.08)))).multiply(up));
+        pressed = true;
+      }
+      // the arms are somewhere else now: look again before they are set against each other
+      if (pressed) continue;
+      let deep = 0, cl: Vector3 | null = null, cr: Vector3 | null = null;
+      for (const [a0, a1, ra, ia] of L.pieces) {
+        for (const [b0, b1, rb, ib] of R.pieces) {
+          // arm against arm; hands are the clip's own business (a clap, a grip, fingers laced)
+          if ((ia === 0 && ib === 0) || ia === 2 || ib === 2) continue;
+          const [x, y] = nearest(a0, a1, b0, b1);
+          // a touch is let be
+          const into = ra + rb - x.distanceTo(y) - 0.005;
+          if (into > deep) (deep = into), (cl = x), (cr = y);
+        }
+      }
+      if (!cl || !cr || deep < 0.001) return;
+      const n = cl.clone().sub(cr);
+      // gone right through, the nearest points say nothing of the way out: each to its own side
+      if (n.lengthSq() < 0.008 ** 2) n.set(1, 0, 0).applyQuaternion(chestQ);
+      n.normalize();
+      if (fixed.Left && fixed.Right) return;
+      const share = fixed.Left || fixed.Right ? 1.05 : 0.55;
+      for (const [P, a, c, way] of [['Left', L, cl, 1], ['Right', R, cr, -1]] as const) {
+        if (fixed[P]) continue;
+        const lever = c.clone().sub(a.root), axis = lever.clone().cross(n).multiplyScalar(way), len = axis.length();
+        if (len < 1e-5) continue;
+        const angle = give(P, (deep * share) / Math.max(lever.length(), 0.08));
+        // a turn about the shoulder in the room the chest is in, written into the upper arm's own
+        const up = at(BONE_PARENT[`${P}UpperArm`]!).q;
+        p.q[`${P}UpperArm`].premultiply(up.clone().invert().multiply(_q.setFromAxisAngle(axis.divideScalar(len), angle)).multiply(up));
+      }
+    }
+  }
+}
+
+/** The two points at which two segments are nearest each other. */
+function nearest(p1: Vector3, q1: Vector3, p2: Vector3, q2: Vector3): [Vector3, Vector3] {
+  const d1 = q1.clone().sub(p1), d2 = q2.clone().sub(p2), r = p1.clone().sub(p2);
+  const a = d1.lengthSq(), e = d2.lengthSq(), f = d2.dot(r), c = d1.dot(r), b = d1.dot(d2), den = a * e - b * b;
+  let s = den > 1e-12 && a > 1e-12 ? clamp((b * f - c * e) / den, 0, 1) : 0;
+  let t = e > 1e-12 ? (b * s + f) / e : 0;
+  if (t < 0) (t = 0), (s = a > 1e-12 ? clamp(-c / a, 0, 1) : 0);
+  else if (t > 1) (t = 1), (s = a > 1e-12 ? clamp((b - c) / a, 0, 1) : 0);
+  return [d1.multiplyScalar(s).add(p1), d2.multiplyScalar(t).add(p2)];
 }
 
 /** Smooth interpolation through [time, value] keys; periodic keys live in [0,1). */

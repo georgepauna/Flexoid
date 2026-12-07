@@ -69,6 +69,8 @@ export class Duo implements View {
   private done = [false, false];
   /** Which measure; -1: whichever limb of one is nearest to the other. */
   private measure = -1;
+  /** The distance drawn between the two and told in the bar: off unless asked for. */
+  private measuring = false;
   private least = { d: Infinity, t: 0 };
   private said = '';
   private clock = 0;
@@ -313,7 +315,7 @@ export class Duo implements View {
       // and what a hand holds strikes with its far end: taken for a blade's length
       else if (who.flex.holding(hand)) least -= 0.6;
       const lands = least <= 0.04, as = k === 0 ? this.response.as : 'struck';
-      const said = as === 'guard' ? 'kept off' : as === 'evade' ? (lands ? 'lands all the same' : `misses by ${cm(least)}`) : lands ? 'lands' : `${cm(least)} short`;
+      const said = as === 'guard' ? 'kept off' : as === 'evade' ? (lands ? 'lands all the same' : 'misses') : lands ? 'lands' : 'falls short';
       hud.tick(`${who.tag} → ${other.tag} ${NAMES[best]}: ${said}`, lands && as === 'struck' ? 'hit' : 'note');
     } else if (hand && hand === this.clasp[k] && (mark.kind === 'reach' || mark.kind === 'release')) {
       const theirs = this.clasp[1 - k]!, d = who.grip(hand).distanceTo(other.grip(theirs));
@@ -323,7 +325,7 @@ export class Duo implements View {
         other.flex.hold(thing, theirs);
         this.handed = { to: other, hand: theirs };
         hud.tick(`${who.tag} hands it to ${other.tag}`, 'hit');
-      } else if (mark.kind === 'reach' && k === 0) hud.tick(d < 0.04 ? 'hands meet' : `hands ${cm(d)} apart`, d < 0.04 ? 'hit' : 'note');
+      } else if (mark.kind === 'reach' && k === 0) hud.tick(d < 0.04 ? 'hands meet' : 'hands do not meet', d < 0.04 ? 'hit' : 'note');
     }
   }
 
@@ -391,21 +393,22 @@ export class Duo implements View {
     const d = p.distanceTo(q);
     if (d < this.least.d && sim > 0) this.least = { d, t: this.clock };
     (this.line.geometry.attributes.position as THREE.BufferAttribute).setXYZ(0, p.x, p.y, p.z).setXYZ(1, q.x, q.y, q.z).needsUpdate = true;
-    const s = stage.project(p.add(q).multiplyScalar(0.5));
+    this.line.visible = this.measuring;
+    const s = this.measuring && stage.project(p.add(q).multiplyScalar(0.5));
     this.tag.hidden = !s;
     if (s) {
       this.tag.style.left = `${s.x}px`;
       this.tag.style.top = `${s.y - 16}px`;
       this.tag.textContent = cm(d);
     }
-    this.said = `${label} ${cm(d)}  ·  least ${cm(this.least.d)} at ${this.least.t.toFixed(2)} s`;
+    this.said = this.measuring ? `   ·   ${label} ${cm(d)}  ·  least ${cm(this.least.d)} at ${this.least.t.toFixed(2)} s` : '';
     void hud;
   }
 
   who(): string {
     const [a, b] = this.actors;
     const one = (x: Actor) => `${x.tag} ${x.preset ?? 'custom'} · ${CLIP_INFO[x.clip].label} ${x.time.toFixed(2)}`;
-    return `${one(a)}   |   ${one(b)}   ·   ${this.said}`;
+    return `${one(a)}   |   ${one(b)}${this.said}`;
   }
 
   actions(): Action[] {
@@ -418,7 +421,7 @@ export class Duo implements View {
       { keys: ['l1'], label: `A: ${CLIP_INFO[this.lead].label}`, run: () => this.set(LEADS[(LEADS.indexOf(this.lead) + 1) % LEADS.length]), hold: () => ({ title: 'A does', list: () => this.leads() }) },
       { keys: ['r1'], label: `B: ${CLIP_INFO[this.response.clip].label}`, run: () => this.set(this.lead, (this.pick + 1) % RESPONSES[this.lead].length), hold: () => ({ title: `B, to ${CLIP_INFO[this.lead].label}`, list: () => this.responses() }) },
       app.paused ? { keys: ['left', 'right'], label: 'Frame', repeat: true, run: (d) => this.stepFrame(d) } : { keys: ['left', 'right'], label: `Preset of ${me.tag}`, repeat: true, run: (d) => stepPreset(me, d) },
-      { keys: ['down', 'up'], label: `Apart ${cm(this.gap)}`, repeat: true, run: (d) => this.setGap(this.gap + d * 0.02) },
+      { keys: ['down', 'up'], label: 'Nearer, further', repeat: true, run: (d) => this.setGap(this.gap + d * 0.02) },
       { keys: ['l3'], label: `Speed ${app.speed}×`, run: () => app.slower(), on: app.speed !== 1 },
       { keys: ['r3'], label: 'Frame both', run: () => this.frame() },
       { pad: 'L stick', label: `Move ${me.tag}` },
@@ -443,7 +446,8 @@ export class Duo implements View {
       ...(this.facing ? [] : [{ kind: 'range', label: `Turn ${me.tag}`, value: Math.round(THREE.MathUtils.radToDeg(spot.yaw)), min: -180, max: 180, step: 5, set: (v: number) => ((spot.yaw = THREE.MathUtils.degToRad(v)), app.changed()), show: (v: number) => `${v}°` } as Item]),
       { kind: 'toggle', label: 'Hands meet, blows land', on: this.reaching, flip: () => ((this.reaching = !this.reaching), app.changed()) },
       { kind: 'toggle', label: 'Go round together', on: this.loop, flip: () => ((this.loop = !this.loop), app.changed()) },
-      choice('Measure', [-1, ...MEASURES.map((_, i) => i)], this.measure, (i) => ((this.measure = i), (this.least = { d: Infinity, t: 0 }), app.changed()), (i) => (i < 0 ? 'Whatever is nearest' : MEASURES[i].label)),
+      { kind: 'toggle', label: 'Show a distance', on: this.measuring, flip: () => ((this.measuring = !this.measuring), app.changed()) },
+      ...(this.measuring ? [choice('Measure', [-1, ...MEASURES.map((_, i) => i)], this.measure, (i) => ((this.measure = i), (this.least = { d: Infinity, t: 0 }), app.changed()), (i) => (i < 0 ? 'Whatever is nearest' : MEASURES[i].label))] : []),
       { kind: 'do', label: `Dress ${me.tag} in the wardrobe`, run: () => app.show('wardrobe') },
       app.displayMenu(),
     ];

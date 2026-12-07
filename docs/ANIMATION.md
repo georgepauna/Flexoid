@@ -24,7 +24,7 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 | `src/anim/motion.ts` | and for judging them: `clipMotion` (what a clip does with the weight), `LIMITS`, `HELD_UP`, `weightFaults` |
 | `src/carry.ts`, `src/anim/carry.ts` | the carry points (names, what they say of themselves, their mirror images); where a clip takes its thing from on one body (`clipCarry`, `usualCarry`) |
 
-All sets are merged into one table in `clips.ts` (`DEFS`); 154 clips and the T-pose, in nine groups: `Basics`, `Move`, `Traverse`, `Talk`, `Feel`, `Act`, `Work`, `Fight`, `Ranged`.
+All sets are merged into one table in `clips.ts` (`DEFS`); 160 clips and the T-pose, in nine groups: `Basics`, `Move`, `Traverse`, `Talk`, `Feel`, `Act`, `Work`, `Fight`, `Ranged`.
 
 ## A clip
 
@@ -160,11 +160,24 @@ Every clip is held to this, the exaggerated ones too. What reads as natural is m
 - The two sides are never twins. Offset the arms by a frame or two, give one a little more; a mirror-perfect move reads as a machine.
 
 **Gaits.** A walk is a fall caught at every step, a run a row of leaps.
-- The foot lands ahead of the hips and is carried back at the speed of the ground (`stride`, with `front + back = speed � stance � duration / 0.88`, so nothing slides); it leaves heel first and toes last, far behind.
+- The foot lands ahead of the hips and is carried back at the speed of the ground (`stride`, with `front + back = speed × stance × duration / 0.88`, so nothing slides); it leaves heel first and toes last, far behind.
 - In the swing the knee leads the foot: the heel comes up behind, the thigh brings the knee through, and the shin swings out only at the end, the foot drawn back as it comes down. A foot that travels forward low and straight-legged is a march.
 - The hips are lowest just after each foot takes the weight and highest between (a walk: over the standing leg; a run: in the air, by `flight`). The pelvis drops a few degrees on the side of the leg that swings and turns about 8 degrees with it; the chest turns the other way by no more than twice that, and the head stays on the road.
 - The arm goes with the other leg, the elbow opens on the way back and closes coming forward, and the forearm is a moment behind the upper arm. A runner's elbows are near a right angle and go back past the ribs.
 - Faster means a longer stride, a shorter stance, more lean and more air; not the same walk played quicker.
+
+## Arms that keep out of each other
+
+The solver ends every frame with `apart` (`pose.ts`): where a forearm, a palm, the fingers or the thumb of one arm are inside those of the other, both arms are turned at the shoulder, a little each, until they only touch; and a forearm or a hand that is inside the chest is turned out of it the same way. Fingers may lie between fingers, and round a hand or an arm they may sink in a little: that is what a grip and a fold look like. So a clip cannot put one hand through the other, but the pass only makes room, it does not make the pose: two wrists asked to the same place come out side by side, not as a two-handed grip. Say where each hand really is (the pistol's second hand beside the first with its fingers round the front, the folded arm that lies over the other one further forward and higher).
+
+`npx tsx scripts/dev/hands.ts` lists, for every clip, how deep one arm is in the other and when; a new clip with both hands near each other should be under about 2 cm there, and is looked at close up: a sheet cell takes `"z": 0.36` (and `"x"`, `"y"`, in body heights) to put the camera on hands held out in front.
+
+## Gaits, and what is taken out of them
+
+- `Jog`, `Run` and `Sprint` are `runner({...})` in `gait.ts`: one pose function from a handful of numbers (stride time, the share of it a foot is down, where the foot lands and leaves, how high things are thrown). A new running gait is a new set of numbers; `front + back` must be `speed × stance × duration / 0.88` or the feet slide.
+- **The body shows in the gait.** `bakeClip` sets `pose.manner` (`manner.ts`: `old` from `stoop`, `heavy` from waist and belly, `young` from a child's proportions, each 0..1) before the clip's function runs, and `reset()` leaves it. `Walk` and the runners read it. A clip marked `paced: true` scales its stride by `paceOf(manner)`, and its baked `userData.speed` is this body's, not `CLIP_INFO`'s: anything that moves a character must read the speed from the baked clip. A stride function that depends on the pace is wrapped in `paced(...)` so it is built once per pace.
+- **A jump without stopping** is `leapFrom({ gait, stride, off, down, air })`: the gait as it is up to the moment its left foot pushes off, the same gait hanging at that moment of its stride while the body is in the air, and the gait again from where the right foot comes down. It takes charge of the hips from the push to the end of the landing step (a flight between, coming down a little higher than it left, on a leg that reaches), and lifts the feet with the body. `Hop`, `Leap` and `Bound` are that out of `Walk`, `Run` and `Sprint`. The clip begins as the gait does, so it can be started part-way in (`play(name, { at })`) at whatever moment of the stride the gait has reached, mirrored if it is the right foot that is down.
+- `Locomotion` (`src/locomotion.ts`) does that bookkeeping: gait by speed with a little hysteresis, the pace of the clip fitted to the speed, a change of gait at the same phase, leaps and rolls started at the right moment and handed back in step. The preview's World view walks on it.
 
 ## Adding a clip
 

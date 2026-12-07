@@ -133,7 +133,7 @@ export class Actor {
     }
   }
 
-  play(name: ClipName, opts: { fade?: number; speed?: number; loop?: boolean } = {}): THREE.AnimationAction | null {
+  play(name: ClipName, opts: { fade?: number; speed?: number; loop?: boolean; mirror?: boolean; at?: number } = {}): THREE.AnimationAction | null {
     this.wait = null;
     this.clip = name;
     if (name === 'TPose') {
