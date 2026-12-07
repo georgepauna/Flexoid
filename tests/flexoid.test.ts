@@ -6,7 +6,7 @@ import '../src/node';
 import { spread } from '../src/game/bake';
 import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
 import { Lie, thin, ThinMesh } from '../src/game/simplify';
-import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, HELPER_BONES, HUNG, INK_ID, inkRole, inkRoles, isHanded, ITEM, itemHand, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
+import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, HELPER_BONES, HUNG, INK_ID, inkRole, inkRoles, isHanded, ITEM, itemHand, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, reachEnd, reachTo, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -5080,5 +5080,44 @@ describe('export', () => {
     const from = file.scene.getObjectByName('Root')!.userData.flexoid;
     expect(from).toEqual(ref.stance);
     expect(off(odd, fitClip(file.animations[0], from, odd.stance), odd.getClip('Walk')), 'Walk from a file, fitted').toBeLessThan(0.005);
+  });
+});
+
+describe('a hand taken to a point', () => {
+  it('puts the grip point there over a clip, keeps the turn of the hand and the side of the elbow, and gives the arm back', () => {
+    const f = new Flexoid(PRESETS.Outlaw);
+    f.play('Handshake');
+    f.update(1);
+    f.object.updateMatrixWorld(true);
+    const grip = () => f.grips.R.getWorldPosition(new Vector3());
+    const local = () => (['RightUpperArm', 'RightLowerArm', 'RightHand'] as const).map((n) => f.getBone(n).quaternion.clone());
+    const clip = local(), was = grip(), turn = f.getBone('RightHand').getWorldQuaternion(new Quaternion());
+    const elbow = f.getBone('RightLowerArm').getWorldPosition(new Vector3());
+    const to = was.clone().add(new Vector3(0.06, 0.1, -0.08));
+    expect(reachTo(f, 'R', to)).toBeLessThan(1e-4);
+    expect(grip().distanceTo(to)).toBeLessThan(1e-4);
+    expect(f.getBone('RightHand').getWorldQuaternion(new Quaternion()).angleTo(turn)).toBeLessThan(1e-4);
+    expect(f.getBone('RightLowerArm').getWorldPosition(new Vector3()).distanceTo(elbow), 'the elbow goes along, not round').toBeLessThan(0.12);
+    // on a clip that stands still the mixer writes nothing: part of the way stays part of the way, frame after frame
+    for (let i = 0; i < 4; i++) {
+      f.update(0);
+      reachTo(f, 'R', to, 0.5);
+      expect(grip().distanceTo(was.clone().lerp(to, 0.5))).toBeLessThan(1e-4);
+    }
+    // out of reach: a straight arm toward it, and the distance left told
+    const far = was.clone().add(new Vector3(0, 0, 3).applyQuaternion(f.object.quaternion));
+    expect(reachTo(f, 'R', far)).toBeGreaterThan(2);
+    reachEnd(f, 'R');
+    local().forEach((q, i) => expect(q.angleTo(clip[i])).toBeLessThan(1e-6));
+    // once the clip moves on, the arm is the clip's again: as on a figure that never reached
+    reachTo(f, 'R', to);
+    f.update(0.2);
+    reachEnd(f, 'R');
+    const g = new Flexoid(PRESETS.Outlaw);
+    g.play('Handshake');
+    g.update(1);
+    g.update(0.2);
+    const plain = (['RightUpperArm', 'RightLowerArm', 'RightHand'] as const).map((n) => g.getBone(n).quaternion);
+    local().forEach((q, i) => expect(q.angleTo(plain[i])).toBeLessThan(1e-6));
   });
 });

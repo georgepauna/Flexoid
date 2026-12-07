@@ -31,6 +31,8 @@ export { Pose, Solver, curve, threaded } from './anim/pose';
 export type { ArmPose, FootPose, GripAim, Reach } from './anim/pose';
 export { exportGLB, exportGLTF, exportClips } from './export';
 export { fitClip } from './anim/fit';
+export { reachTo, reachEnd } from './anim/reach';
+export type { Reacher } from './anim/reach';
 export type { Stance } from './anim/fit';
 export { closedHand, fingerBones, GRIP_CURL, GRIP_NAMES, gripFrame, HandGrip, PINCH, pinchedHand } from './hold';
 export type { Hand, HoldOptions } from './hold';

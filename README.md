@@ -448,6 +448,21 @@ mixer.update(dt);
 
 The arms are laid over as they hang from the chest, so a hand that goes to the head arrives (a phone at the ear, a salute, a palm on the face), and a hand that went to the hip does not: the hips are the gait's, which is why `Wave` gives only its right arm. A draw has to find a hilt on the belt, so it takes the trunk above the hips along (`'upper'`): the hand is on a sword at the hip or across the back whatever the gait, and within a few centimetres of a pistol on the thigh, which swings with the leg. The pistol keeps its aim over a walk, a run or a strafe, pointing where the body faces. The same goes for a pocket: the hand is in it over any gait. What hangs on the belt hangs still while a hand is at it: under `BeltTake` and `BeltPut` the gait's swing of it is the gesture's to hold. The rifle clips, `Punch` and `Cast` are not among the 57: they are drawn out of a turned stance, and over a body that faces ahead they point 30° to 40° to one side.
 
+### A hand to a point
+
+A clip puts a hand where its author put it; `reachTo` takes it the rest of the way to where something is, a door handle, a rung, or the hand of someone else:
+
+```ts
+import { reachEnd, reachTo } from 'flexoid';
+
+flexoid.update(dt);
+reachTo(flexoid, 'R', handle.getWorldPosition(v), weight); // every frame the hand should be there
+// …
+reachEnd(flexoid, 'R'); // after the last one
+```
+
+The grip point goes to the point, the hand keeps the turn the clip gave it and the elbow the side it was on; `weight` from 0 to 1 eases the reach in and out, and past the arm's length the arm is straight toward the point. The clip's marks say when (`reach`, `release`, `strike`). Arms only.
+
 ### A face that moves
 
 The cut of a face is chosen when it is built (`face: { mouth, brows, eyes … }`). On top of that the mouth opens and the eyes shut while the game runs, with nothing rebuilt and no clip involved:

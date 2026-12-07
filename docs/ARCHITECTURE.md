@@ -50,7 +50,7 @@ FlexoidConfig ──► age, build, frame ──► body sliders ──► Rig (
 | `src/textures.ts` | the small tiling inked texture per material kind, at four wear levels |
 | `src/ink.ts` | `InkRenderer`: the outline pass |
 | `src/paint.ts` | `PaintHold`: the figures' materials under a game's hard light and filmic tone mapping |
-| `src/anim/*` | pose language, IK solver, clips, baking, cape solver, where a body touches what it sits on, gestures laid over a gait (see `ANIMATION.md`); `fit.ts` carries a clip to another body (`Stance`, `fitClip`) |
+| `src/anim/*` | pose language, IK solver, clips, baking, cape solver, where a body touches what it sits on, gestures laid over a gait (see `ANIMATION.md`); `fit.ts` carries a clip to another body (`Stance`, `fitClip`); `reach.ts` takes a hand to a point in the scene over a playing clip (`reachTo`, `reachEnd`) |
 | `src/game/bake.ts` | the game build: pieces in, one welded mesh and its atlas out, as plain arrays (`bakeGameData`, `GameData`) and as meshes (`gameMeshes`); `GameOptions`, the four levels in `gameSettings` |
 | `src/game/hidden.ts` | which triangles lie under another piece (`findCovered`), which thin pieces lie on a surface (`lyingOn`), lifting layers apart (`settle`) |
 | `src/game/simplify.ts` | `thin`: rows and columns out of every grid until the figure is on budget, or until the next one would lose more than the tolerance |
