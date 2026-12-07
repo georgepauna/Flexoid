@@ -7,7 +7,7 @@ Flexoid is a procedural, rigged, animated humanoid in TypeScript + three.js. The
 | `docs/ARCHITECTURE.md` | how a character is built, from sliders to skinned meshes; module map |
 | `docs/PARTS.md` | writing clothes and accessories: conventions, layering, tags, helpers, checklist |
 | `docs/WEAR.md` | wear levels: fading, grime, tearing, and how a part cooperates |
-| `docs/ANIMATION.md` | the pose language, adding a clip, baking, the cape |
+| `docs/ANIMATION.md` | the pose language, how a body with weight moves, adding a clip, baking, the cape |
 | `docs/DEVELOPMENT.md` | commands, looking at renders, tests, export, building the Workshop |
 | `docs/STATUS.md` | what exists, known weak spots, ideas not built |
 
@@ -31,6 +31,7 @@ npm run build:preview                      # the preview page (demo/preview, /pr
 - **If the dev server serves stale code** (errors about missing exports after an edit), restart it; the file watcher goes stale now and then.
 - Coordinates: +Y up, the character faces +Z, the character's **left is +X**. Lengths are reference metres for a 1.75 m figure; the rig's `K` scales them to the character.
 - **Every clip says what it brings about in a second flexoid** (`RESPONSES` in `src/anim/respond.ts`, an empty list if nothing; the type checker insists). A new clip gets its entry, and the response clips it needs that do not exist yet get made or named there. A character is a *flexoid*.
+- **Every clip moves as a body with weight does** (`docs/ANIMATION.md`, "A body with weight"): nothing falls faster than 1 g, a leap is as high as its time in the air allows (`flight`, `rise`), the weight is over the feet where the figure stands and goes onto the other foot before one lifts, a move starts in the hips and arrives in the hand (`late`), and nothing stops dead (`settle`). Exaggerate pose and timing, never the physics. `npx tsx scripts/dev/body.ts MyClip` must print no fault under a new or changed clip, and it must be looked at on a strip from the side and the front (`scripts/dev/strip.ts` writes the sheet spec).
 - Parts react to each other through **tags**, never through ids (`c.has('top', 'thicksleeves')`). A new garment that should be treated like a jacket only needs the tag.
 - One mesh per colour channel, named `<slot>_<channel>`. Every channel is user-recolourable.
 - Code style: compact, a short comment where the *why* is not obvious, no banners. Helpers in part files are exported so the next part can reuse them.

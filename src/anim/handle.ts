@@ -155,7 +155,11 @@ function draw(o: Draw): (p: Pose, x: number, care: number, back?: boolean) => vo
       const kl = smoothstep(o.steps.L[0], o.steps.L[1], x), kr = smoothstep(o.steps.R[0], o.steps.R[1], x);
       stepTo(p.footL, _l, to.footL, kl);
       stepTo(p.footR, _r, to.footR, kr);
-      p.hipsOffset.x += 0.03 * (Math.sin(Math.PI * kr) - Math.sin(Math.PI * kl));
+      // the weight is on the other foot before one leaves the ground, and comes back as it lands
+      const [l0, l1] = o.steps.L, [r0, r1] = o.steps.R;
+      const onL = pulse(x, Math.max(0, r0 - 0.14), r0 + 0.04, r1 - 0.08, r1 + 0.08), onR = pulse(x, Math.max(0, l0 - 0.14), l0 + 0.04, l1 - 0.08, l1 + 0.08);
+      p.hipsOffset.x += 0.085 * (onL - onR);
+      p.hipsOffset.z += (to.footL.z - _l.z) * 0.3 * onL * kl + (to.footR.z - _r.z) * 0.3 * onR * kr;
       p.hipsOffset.y -= 0.014 * (pulse(x, o.steps.L[1] - 0.06, o.steps.L[1] + 0.02, o.steps.L[1] + 0.04, o.steps.L[1] + 0.2) + pulse(x, o.steps.R[1] - 0.06, o.steps.R[1] + 0.02, o.steps.R[1] + 0.04, o.steps.R[1] + 0.2));
     }
     // the other hand on what keeps the thing: there before the hand that takes it, and until the thing has left
@@ -217,7 +221,7 @@ function draw(o: Draw): (p: Pose, x: number, care: number, back?: boolean) => vo
     } else p.grip(H, { ...(end ? { ...end, mix: settle } : {}), stowed: held });
     if (o.steady) {
       const next = O === 'L' ? p.reachL : p.reachR;
-      p.reach(O, { at: o.steady, space: 'carry', hand: -1, mix: hold });
+      p.reach(O, { at: o.steady, space: 'carry', hand: -smoothstep(0.5, 1, hold), mix: hold });
       p.over[O] = next ? [{ ...next, mix: (next.mix ?? 1) * (1 - hold) }] : [];
       p.curl[O] = lerp(p.curl[O], 0.85, hold);
     } else if (o.meet) {

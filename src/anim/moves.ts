@@ -2,6 +2,7 @@ import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ArmPose, curve, FootPose, Pose } from './pose';
 import { ClipDef, PoseFn, stride } from './gait';
 import { hopOver, mix3, mixArm, pulse, REST, stand } from './story';
+import { flight, late, settle } from './weight';
 
 /**
  * More ways of standing about and of getting from here to there: the idles a
@@ -79,24 +80,39 @@ function strafe(dir: 1 | -1): PoseFn {
 /** A quarter turn on the spot: `dir` +1 to the left. The character is turned by the game; the feet hold their ground, then step round ahead of it. */
 function turn(dir: 1 | -1, D: number): PoseFn {
   const HX = 0.1; // hip joint from the middle, in leg lengths
+  const T0 = [0.2 * D, 0.58 * D], T1 = [0.5 * D, 0.9 * D]; // the leading foot's step, then the other's
   return (p, t) => {
     stand(p);
     const th = (90 * t) / D;
     const lean = sin((Math.PI * t) / D);
-    p.hips(0, -0.03 - 0.025 * lean, 0, 2 * lean, 0, 0);
-    p.spine(2 * lean, dir * 9 * pulse(t, 0, 0.2, 0.45, D), 0);
-    p.head(0, dir * 26 * pulse(t, 0, 0.18, 0.4, D), 0);
+    // the weight goes onto the foot that stays before the other is lifted, and across as that one lands
+    const on = [pulse(t, -0.04, T0[0] + 0.03, T1[0] - 0.1, T0[1] + 0.03), pulse(t, T1[0] - 0.1, T0[1] + 0.03, T1[1] - 0.08, D + 0.04)];
+    let hx = 0, hz = 0;
     for (const side of SIDES) {
       const s = side === 'L' ? 1 : -1;
-      const lead = s === dir;
-      const t0 = (lead ? 0.1 : 0.52) * D;
-      const t1 = (lead ? 0.48 : 0.9) * D;
-      const phi = -th + 90 * smoothstep(t0, t1, t);
+      const i = s === dir ? 0 : 1;
+      const phi = -th + 90 * smoothstep(T0[i], T1[i], t);
       const ang = dir * phi * DEG;
       const x0 = s * (HX + 0.06);
-      p.foot(side, { x: x0 * cos(ang) - s * HX, z: -x0 * sin(ang), y: hopOver((t - t0) / (t1 - t0), 0.07), yaw: 16 + s * dir * phi });
+      p.foot(side, { x: x0 * cos(ang) - s * HX, z: -x0 * sin(ang), y: hopOver((t - T0[i]) / (T1[i] - T0[i]), 0.07), yaw: 16 + s * dir * phi });
+      // this foot carries while the other one steps
+      hx += 0.6 * on[1 - i] * x0 * cos(ang);
+      hz -= 0.6 * on[1 - i] * x0 * sin(ang);
     }
+    p.hips(hx, -0.03 - 0.025 * lean, hz, 2 * lean, 0, dir * 3 * (on[0] - on[1]));
+    p.spine(2 * lean, dir * 9 * pulse(t, 0, 0.2, 0.45, D), -dir * 3 * (on[0] - on[1]));
+    p.head(0, dir * 26 * pulse(t, 0, 0.18, 0.4, D), 0);
   };
+}
+
+/**
+ * Where the hips are on a body that turns head over heels. It turns about the middle of its weight, not about its
+ * hips: that middle is above the hip joints, further up and forward in a ball (`tuck` 0..1), so the hips go round it.
+ * `c` is how high the weight is from where it is standing (leg lengths), `pitch` the turn.
+ */
+export function turned(c: number, pitch: number, tuck: number): Trunk {
+  const a = pitch * DEG, up = lerp(0.06, 0.14, tuck), fwd = lerp(0.02, 0.195, tuck);
+  return { y: c + 0.06 - (up * cos(a) - fwd * sin(a)), z: 0.02 - (up * sin(a) + fwd * cos(a)), pitch };
 }
 
 const FALLING: ArmPose = { raise: 12, fwd: 14, elbow: 52, twist: 40, shrug: 8 };
@@ -283,8 +299,9 @@ export const MOVES: Record<string, ClipDef> = {
         p.hips(0, -0.03 + 0.07 * c, 0, -3 * v, 0, 0);
         p.spine(-14 * v, 0, 5 * sin(t * 2.2) * c);
         p.head(-16 * v, 0, 0);
+        // one arm is a moment behind the other, up and down
         p.arm('L', mixArm(REST, UP, v));
-        p.arm('R', mixArm(REST, UP, v));
+        p.arm('R', mixArm(REST, { ...UP, raise: 70, elbow: 22 }, k(t - 0.09 * pulse(t, 0, 0.3, 3, 3.4))));
         p.fingers('both', lerp(0.45, 0.02, c));
         p.foot('L', { x: 0.06, z: 0.02, yaw: 18, pitch: 26 * c });
         p.foot('R', { x: -0.06, z: -0.02, yaw: 14, pitch: 26 * c });
@@ -354,23 +371,31 @@ export const MOVES: Record<string, ClipDef> = {
     loop: true,
     speed: 5.3,
     fn: (() => {
-      const ST = 0.28;
-      // the run with everything turned up: longer in the air, further over, arms pumping to the chin
-      const z = stride(ST, 0.26, 0.6, [[0.45, -0.5], [0.62, 0.0], [0.8, 0.42], [0.93, 0.46]]);
-      const y = curve([[0, 0], [ST, 0], [0.45, 0.4], [0.6, 0.5], [0.75, 0.36], [0.9, 0.14]], true);
-      const pitch = curve([[0, -6], [0.05, 0], [0.14, 0], [ST, 62], [0.45, 108], [0.62, 54], [0.8, 6], [0.93, -8]], true);
-      const hop = curve([[0, -0.05], [0.24, -0.085], [0.6, 0.01], [0.8, 0.04]], true);
+      const ST = 0.26;
+      // the run with everything turned up: longer in the air, further over, the heel up to the seat, arms pumping to the chin
+      const z = stride(ST, 0.24, 0.543, [[0.38, -0.54], [0.54, -0.22], [0.68, 0.2], [0.82, 0.38], [0.92, 0.38]]);
+      const y = curve([[0, 0], [ST, 0], [0.36, 0.14], [0.46, 0.38], [0.56, 0.52], [0.7, 0.5], [0.82, 0.36], [0.92, 0.15], [0.985, 0.015]], true);
+      const pitch = curve([[0, -4], [0.04, 0], [0.12, 0], [0.2, 24], [ST, 64], [0.4, 96], [0.56, 108], [0.7, 54], [0.85, 12], [0.95, -6]], true);
+      // the hips, per step: a short hard spring over the foot, then thrown, as in the run
+      const DOWN = 2 * ST, DEEP = 0.045;
+      const hop = (s: number) => {
+        s -= Math.floor(s);
+        if (s < DOWN) return -0.04 - DEEP * sin((s / DOWN) * Math.PI);
+        const k = (s - DOWN) / (1 - DOWN);
+        return -0.04 + ((DEEP * Math.PI) / DOWN) * (1 - DOWN) * k * (1 - k);
+      };
       return (p: Pose, _t: number, u: number) => {
         const a = u * TAU;
-        p.hips(0.014 * sin(a - 0.5), hop(u * 2), 0, 24, -17 * cos(a), 4 * sin(a));
-        p.spine(20, 34 * cos(a), -6 * sin(a));
-        p.head(-30, -17 * cos(a), 0);
-        const sw = 72 * cos(a);
-        p.arm('L', { raise: -72, swing: -sw + 10, elbow: 96 - 26 * cos(a), twist: 4, shrug: 5 });
-        p.arm('R', { raise: -72, swing: sw + 10, elbow: 96 + 26 * cos(a), twist: 4, shrug: 5 });
+        p.hips(0.012 * sin(a + 0.5), hop(u * 2), 0, 17, -10 * cos(a), 4.5 * sin(a + 0.5));
+        p.spine(15, 26 * cos(a), -6 * sin(a + 0.5));
+        p.head(-24 + 1.5 * cos(2 * a + 0.6), -15 * cos(a), 0);
+        // open hands cutting the air, from behind the hip to the chin; the forearm a moment behind the upper arm
+        const sw = cos(a - 0.15), lag = cos(a - 0.55);
+        p.arm('L', { raise: -75, swing: -6 - 56 * sw, elbow: 92 - 24 * lag, twist: 12 - 10 * sw, shrug: 5 - 4 * sw, wrist: [0, 0, -8 * lag] });
+        p.arm('R', { raise: -75, swing: -6 + 56 * sw, elbow: 92 + 24 * lag, twist: 12 + 10 * sw, shrug: 5 + 4 * sw, wrist: [0, 0, 8 * lag] });
         p.fingers('both', 0.1);
-        p.foot('L', { x: 0.02, z: z(u), y: y(u), pitch: pitch(u), yaw: 2 });
-        p.foot('R', { x: -0.02, z: z(u + 0.5), y: y(u + 0.5), pitch: pitch(u + 0.5), yaw: 2 });
+        p.foot('L', { x: 0.01, z: z(u), y: y(u), pitch: pitch(u), yaw: 3 });
+        p.foot('R', { x: -0.01, z: z(u + 0.5), y: y(u + 0.5), pitch: pitch(u + 0.5), yaw: 3 });
       };
     })(),
   },
@@ -474,18 +499,20 @@ export const MOVES: Record<string, ClipDef> = {
     duration: 0.8,
     loop: false,
     fn: (() => {
-      const drop = curve([[0, 0], [0.1, -0.12], [0.26, -0.52], [0.42, -0.46], [0.8, -0.03]]);
+      // the fall is still in the body when the feet touch: it goes on down, slower and slower, and a little back up before it stands
+      const drop = curve([[0, 0], [0.08, -0.04], [0.16, -0.17], [0.26, -0.36], [0.38, -0.48], [0.48, -0.45], [0.8, -0.03]]);
       return (p: Pose, t: number) => {
         // from the falling pose: feet find the ground, the legs take it all the way down, and up
         const air = 1 - smoothstep(0, 0.1, t);
         const d = drop(t);
-        const deep = clamp((-d - 0.03) / 0.49, 0, 1);
+        const give = late(drop, 0.05)(t) / -0.45; // the arms and the head come down after the hips
+        const deep = clamp((-d - 0.03) / 0.45, 0, 1);
         p.hips(0, d, -0.08 * deep, 30 * deep, 0, 0);
         p.spine(22 * deep - 10 * air, 0, 0);
-        p.head(-18 * deep + 18 * air, 0, 0);
-        const arm = mixArm(mixArm(REST, FALLING, air), { raise: -50, swing: 46, elbow: 40, twist: 0 }, deep);
+        p.head(-18 * clamp(give, 0, 1) + 18 * air, 0, 0);
+        const arm = mixArm(mixArm(REST, FALLING, air), { raise: -50, swing: 46, elbow: 40, twist: 0 }, clamp(give, 0, 1));
         p.arm('L', arm);
-        p.arm('R', arm);
+        p.arm('R', { ...arm, swing: (arm.swing ?? 0) - 6 * deep, elbow: (arm.elbow ?? 0) + 8 * deep });
         p.fingers('both', lerp(0.45, 0.1, Math.max(air, deep)));
         p.foot('L', { x: 0.1, y: 0.28 * air, z: 0.02, pitch: 42 * air, yaw: 14 });
         p.foot('R', { x: -0.1, y: 0.3 * air, z: -0.02, pitch: 42 * air, yaw: 14 });
@@ -496,30 +523,35 @@ export const MOVES: Record<string, ClipDef> = {
   Roll: {
     label: 'Roll',
     group: 'Traverse',
-    duration: 0.9,
+    duration: 1.1,
     loop: false,
     speed: 3.2,
     fn: (() => {
-      const pitch = curve([[0, 0], [0.14, 58], [0.3, 150], [0.5, 255], [0.66, 330], [0.9, 360]]);
-      const hy = curve([[0, -0.03], [0.14, -0.42], [0.3, -0.72], [0.5, -0.74], [0.66, -0.5], [0.9, -0.03]]);
+      const pitch = curve([[0, 0], [0.22, 50], [0.4, 140], [0.58, 250], [0.74, 325], [1.1, 360]]);
+      // the middle of the ball: let fall, along the floor, and up off the feet
+      const up = curve([[0, 1], [0.6, 1], [0.76, 0.68], [1.1, 0]]);
       const REACH: ArmPose = { raise: -60, swing: 76, elbow: 26, twist: 0 };
       const HUG: ArmPose = { raise: -55, swing: 62, elbow: 112, twist: 10 };
       return (p: Pose, t: number) => {
         // down onto the hands, over the shoulders in a ball, and out onto the feet
         const th = pitch(t);
-        const tuck = smoothstep(0.1, 0.24, t) * (1 - smoothstep(0.6, 0.72, t));
-        const hips = { y: hy(t), z: 0, pitch: th };
-        p.hips(0, hips.y, 0, th, 0, 0);
-        p.spine(46 * tuck + 14 * (1 - tuck) * pulse(t, 0, 0.12, 0.7, 0.9), 0, 0);
-        p.head(40 * tuck, 0, 0);
-        const arm = mixArm(REST, mixArm(REACH, HUG, tuck), pulse(t, 0, 0.12, 0.74, 0.9));
+        const tuck = smoothstep(0.16, 0.42, t) * (1 - smoothstep(0.7, 0.84, t));
+        // the weight is forward of the hips as soon as the trunk folds, before the legs are drawn in
+        const hips = turned(-0.72 * Math.min(clamp(t / 0.56, 0, 1) ** 2, up(t)), th, pulse(t, 0, 0.2, 0.74, 1));
+        p.hips(0, hips.y, hips.z, th, 0, 0);
+        p.spine(46 * tuck + 14 * (1 - tuck) * pulse(t, 0, 0.16, 0.82, 1.1), 0, 0);
+        p.head(40 * late((x) => smoothstep(0.16, 0.34, x) * (1 - smoothstep(0.7, 0.84, x)), -0.04)(t), 0, 0);
+        const arm = mixArm(REST, mixArm(REACH, HUG, tuck), pulse(t, 0, 0.16, 0.84, 1.1));
         p.arm('L', arm);
-        p.arm('R', arm);
+        p.arm('R', { ...arm, swing: (arm.swing ?? 0) - 8 * tuck, elbow: (arm.elbow ?? 0) - 10 * tuck });
         p.fingers('both', 0.6);
+        // past the top the feet are counted from the turn they are coming up to, so they never go the long way round
+        const round = t < 0.5 ? 0 : 360;
         for (const side of SIDES) {
           const s = side === 'L' ? 1 : -1;
-          const ground = { x: s * 0.07, y: 0, z: s * 0.03, pitch: t < 0.4 ? 0 : 360, yaw: 12 };
-          p.foot(side, footMix(ground, legFrom(side, hips, { down: 0.55, fwd: 0.25, out: 0.07, pitch: 10 }), tuck));
+          const ground = { x: s * 0.07, y: 0, z: s * 0.03, pitch: 0, yaw: 12 };
+          const leg = legFrom(side, hips, { down: 0.55, fwd: 0.25, out: 0.07, pitch: 10 });
+          p.foot(side, footMix(ground, { ...leg, pitch: leg.pitch - round }, tuck));
         }
       };
     })(),
@@ -528,18 +560,20 @@ export const MOVES: Record<string, ClipDef> = {
   Slide: {
     label: 'Slide',
     group: 'Traverse',
-    duration: 1.1,
+    duration: 1.3,
     loop: false,
     speed: 4,
     fn: (() => {
-      const k = curve([[0, 0], [0.22, 1], [0.7, 1], [1.1, 0]]);
+      const up = curve([[0, 1], [0.74, 1], [1.3, 0]]);
       return (p: Pose, t: number) => {
         stand(p);
-        const c = clamp(k(t), 0, 1);
+        // let go of: the body drops as fast as it falls and no faster, and is on the ground a third of a second in
+        const c = Math.min(clamp(t / 0.36, 0, 1) ** 2, up(t));
         // feet first under whatever is in the way: a leg out straight, a hand trailing on the floor
         p.hips(-0.03 * c, -0.03 - 0.8 * c, -0.1 * c, -46 * c, 10 * c, -6 * c);
-        p.spine(20 * c, -8 * c, 0);
-        p.head(18 * c, 0, 0);
+        const bump = settle(t - 0.36, 3, 7);
+        p.spine(20 * c + 6 * bump, -8 * c, 0);
+        p.head(18 * c + 8 * settle(t - 0.4, 3, 7), 0, 0);
         p.arm('L', { ...REST, wrist: [-60 * c, 0, 0] });
         p.reach('L', { at: [0.3, 0.05, -0.42], space: 'world', elbow: [0.5, -0.3, -1], mix: c });
         p.arm('R', mixArm(REST, { raise: -10, fwd: 30, elbow: 40, twist: 30 }, c));
@@ -614,7 +648,7 @@ export const MOVES: Record<string, ClipDef> = {
       p.head(-10, 0, 0);
       const scull = 24 * sin(2 * a);
       p.arm('L', { raise: -34, fwd: scull, swing: 20, elbow: 38, twist: -30 });
-      p.arm('R', { raise: -34, fwd: scull, swing: 20, elbow: 38, twist: -30 });
+      p.arm('R', { raise: -34, fwd: 24 * sin(2 * a - 0.5), swing: 20, elbow: 38, twist: -30 });
       p.fingers('both', 0.05);
       for (const side of SIDES) {
         const g = side === 'L' ? 1 : -1;
@@ -653,12 +687,12 @@ export const MOVES: Record<string, ClipDef> = {
     ends: [0, 2.2, 0.32],
     fn: (() => {
       const TOP = 2.2 / 0.865; // the ledge, in leg lengths
-      const hipY = curve([[0, 0.3], [0.2, 0.25], [0.6, 1.5], [0.95, 1.95], [1.3, 2.2], [1.7, TOP - 0.03]]);
-      const hipZ = curve([[0, -0.04], [0.6, -0.08], [0.95, 0.1], [1.3, 0.3], [1.7, 0.37]]);
-      const lean = curve([[0, 4], [0.6, 18], [0.95, 48], [1.3, 36], [1.7, 0]]);
-      const ry = curve([[0, 0.36], [0.6, 1.4], [0.95, TOP], [1.7, TOP]]);
-      const rz = curve([[0, -0.1], [0.6, -0.1], [0.8, -0.02], [0.95, 0.35], [1.7, 0.35]]);
-      const ly = curve([[0, 0.3], [0.6, 1.45], [1.0, 1.85], [1.3, TOP], [1.7, TOP]]);
+      const hipY = curve([[0, 0.3], [0.22, 0.24], [0.68, 1.5], [0.95, 1.95], [1.3, 2.2], [1.7, TOP - 0.03]]);
+      const hipZ = curve([[0, -0.04], [0.68, -0.08], [0.95, 0.1], [1.3, 0.3], [1.7, 0.37]]);
+      const lean = curve([[0, 4], [0.68, 18], [0.95, 48], [1.3, 36], [1.7, 0]]);
+      const ry = curve([[0, 0.36], [0.68, 1.4], [0.95, TOP], [1.7, TOP]]);
+      const rz = curve([[0, -0.1], [0.68, -0.1], [0.82, -0.02], [0.95, 0.35], [1.7, 0.35]]);
+      const ly = curve([[0, 0.3], [0.68, 1.45], [1.0, 1.85], [1.3, TOP], [1.7, TOP]]);
       const lz = curve([[0, -0.02], [1.0, -0.1], [1.3, 0.39], [1.7, 0.39]]);
       return (p: Pose, t: number) => {
         // from the hang: hauled up until the waist is at the edge, a knee over, and onto the feet on top
@@ -666,7 +700,7 @@ export const MOVES: Record<string, ClipDef> = {
         p.hips(0, hipY(t), hipZ(t), l, 0, 0);
         p.spine(l * 0.3, 0, 0);
         p.head(-22 + 22 * smoothstep(0.5, 1.4, t) - l * 0.3, 0, 0);
-        const over = smoothstep(0.35, 0.6, t); // hands go from hanging off the edge to pressing down on it
+        const over = smoothstep(0.42, 0.68, t); // hands go from hanging off the edge to pressing down on it
         const off = smoothstep(1.05, 1.3, t);
         for (const side of SIDES) {
           p.arm(side, { ...REST, shrug: 16 * (1 - off), wrist: [-60 * over * (1 - off), 0, 0] });
@@ -684,26 +718,34 @@ export const MOVES: Record<string, ClipDef> = {
   Vault: {
     label: 'Vault',
     group: 'Traverse',
-    duration: 0.9,
+    duration: 1,
     loop: false,
     speed: 3.2,
     fn: (() => {
-      const k = curve([[0, 0], [0.25, 1], [0.55, 1], [0.8, 0], [0.9, 0]]);
+      const k = curve([[0, 0], [0.32, 1], [0.58, 1], [0.86, 0], [1, 0]]);
+      const UP = 0.14, DOWN = 0.84; // off the ground, and back on it
       return (p: Pose, t: number) => {
         stand(p);
         const v = clamp(k(t), 0, 1);
-        const dip = pulse(t, 0, 0.1, 0.14, 0.26);
-        const land = pulse(t, 0.62, 0.76, 0.78, 0.9);
+        const dip = pulse(t, 0, 0.1, 0.11, 0.34);
+        const land = pulse(t, DOWN - 0.02, DOWN + 0.07, DOWN + 0.08, 1);
+        // how high the body is: thrown up off the legs and the hand, over, and down again as a thrown thing comes down
+        const h = flight(t, UP, DOWN, 0, 0) / flight((UP + DOWN) / 2, UP, DOWN, 0, 0);
+        // the legs are swung up after the hips and let fall ahead of them
+        const legs = (d: number) => Math.min(smoothstep(UP, UP + 0.3, t - d), 1 - clamp((t - d - 0.5) / (DOWN - 0.5), 0, 1) ** 2);
+        const air = smoothstep(UP - 0.03, UP + 0.1, t) * (1 - smoothstep(DOWN - 0.12, DOWN, t));
         // a hand on top of something waist-high and both legs swung over to the side of it
-        p.hips(-0.1 * v, -0.03 - 0.12 * dip - 0.14 * land + 0.3 * v, 0, 14 * v + 10 * dip + 12 * land, 24 * v, -26 * v);
+        p.hips(-0.1 * v, -0.03 - 0.12 * dip - 0.13 * land + 0.3 * h, 0, 14 * v + 10 * dip + 12 * land, 24 * v, -26 * v);
         p.spine(10 * v + 8 * land, -10 * v, 8 * v);
         p.head(-6 * v, -14 * v, 10 * v);
         p.arm('L', { ...REST, wrist: [-70 * v, 0, 0], shrug: 8 * v });
         p.reach('L', { at: [0.24, 0.97, 0.22], space: 'world', elbow: [1, -0.2, -0.4], roll: -80, mix: v });
-        p.arm('R', mixArm(REST, { raise: 6, fwd: 20, elbow: 44, twist: 20 }, v));
+        p.arm('R', mixArm(REST, { raise: 6, fwd: 20, elbow: 44, twist: 20 }, late(k, 0.04)(t)));
         p.fingers('both', lerp(0.45, 0.15, v));
-        p.foot('L', { x: 0.06 - 0.34 * v, y: 1.12 * v, z: 0.02 + 0.2 * v, pitch: 30 * v, yaw: 18, free: v });
-        p.foot('R', { x: -0.06 - 0.5 * v, y: 1.2 * v, z: -0.02 + 0.05 * v, pitch: 30 * v, yaw: 14, free: v });
+        // the trailing leg comes over a moment after the leading one
+        const hl = legs(0), hr = legs(0.02);
+        p.foot('L', { x: 0.06 - 0.34 * v, y: 1.12 * hl, z: 0.02 + 0.2 * v, pitch: 30 * air, yaw: 18, free: air });
+        p.foot('R', { x: -0.06 - 0.5 * v, y: 1.2 * hr, z: -0.02 + 0.05 * v, pitch: 30 * air, yaw: 14, free: air });
       };
     })(),
   },
@@ -711,30 +753,33 @@ export const MOVES: Record<string, ClipDef> = {
   Flip: {
     label: 'Flip',
     group: 'Traverse',
-    duration: 1,
+    duration: 1.6,
     loop: false,
     fn: (() => {
-      const hy = curve([[0, -0.03], [0.16, -0.4], [0.28, 0.1], [0.5, 0.85], [0.72, 0.1], [0.82, -0.38], [1, -0.03]]);
-      const th = curve([[0, 0], [0.16, 28], [0.26, 14], [0.5, 185], [0.7, 345], [0.8, 384], [1, 360]]);
-      const swing = curve([[0, -5], [0.16, -60], [0.28, 150], [0.4, 60], [0.66, 60], [0.8, 20], [1, -5]]);
-      const elbow = curve([[0, 30], [0.16, 30], [0.28, 20], [0.4, 105], [0.66, 100], [0.8, 50], [1, 30]]);
-      const toe = curve([[0, 0], [0.2, 0], [0.27, 50], [0.34, 0], [1, 0]]);
+      const OFF = 0.5, ON = 1.06; // off the ground and back on it: how high it goes follows from that
+      const pre = curve([[0, -0.03], [0.34, -0.42], [OFF, 0.04], [0.6, 0.33]]);
+      const post = curve([[0.96, 0.3], [ON, -0.04], [1.24, -0.42], [1.6, -0.03]]);
+      const th = curve([[0, 0], [0.34, 24], [0.5, 20], [0.6, 62], [0.78, 190], [0.96, 322], [ON, 362], [1.2, 372], [1.6, 360]]);
+      const swing = curve([[0, -5], [0.34, -64], [0.56, 140], [0.76, 60], [0.94, 60], [1.1, 20], [1.6, -5]]);
+      const elbow = curve([[0, 30], [0.34, 30], [0.56, 20], [0.76, 105], [0.94, 100], [1.1, 50], [1.6, 30]]);
+      const toe = curve([[0, 0], [0.4, 0], [0.49, 50], [0.57, 0], [1.6, 0]]);
       return (p: Pose, t: number) => {
         // a forward somersault off both feet: crouch, throw the arms up, ball up at the top, open out to land
         const a = th(t);
-        const air = smoothstep(0.24, 0.32, t) * (1 - smoothstep(0.68, 0.76, t));
-        const hips = { y: hy(t), z: 0, pitch: a };
-        p.hips(0, hips.y, 0, a, 0, 0);
-        p.spine(18 * pulse(t, 0, 0.16, 0.2, 0.28) + 46 * air + 16 * pulse(t, 0.72, 0.82, 0.84, 1), 0, 0);
-        p.head(30 * air, 0, 0);
-        const arm = { raise: -62, swing: swing(t), elbow: elbow(t), twist: 6 };
-        p.arm('L', arm);
-        p.arm('R', arm);
+        const air = smoothstep(OFF, OFF + 0.1, t) * (1 - smoothstep(ON - 0.14, ON - 0.02, t));
+        const hips = turned((t < OFF ? pre(t) : t < ON ? flight(t, OFF, ON, 0.04, -0.04, 1.06) : post(t)), a, air);
+        p.hips(0, hips.y, hips.z, a, 0, 0);
+        p.spine(18 * pulse(t, 0, 0.34, 0.38, 0.6) + 46 * air + 16 * pulse(t, ON - 0.02, 1.22, 1.26, 1.6), 0, 0);
+        p.head(30 * air + 10 * pulse(t, 0.4, 0.5, 0.52, 0.6), 0, 0);
+        p.arm('L', { raise: -62, swing: swing(t), elbow: elbow(t), twist: 6 });
+        p.arm('R', { raise: -62, swing: swing(t - 0.02), elbow: elbow(t - 0.02) - 6 * air, twist: 6 });
         p.fingers('both', 0.7);
+        const round = t < 0.78 ? 0 : 360;
         for (const side of SIDES) {
           const s = side === 'L' ? 1 : -1;
-          const ground = { x: s * 0.07, y: 0, z: 0, pitch: (t < 0.5 ? 0 : 360) + toe(t), yaw: 12 };
-          p.foot(side, footMix(ground, legFrom(side, hips, { down: 0.5, fwd: 0.28, out: 0.07, pitch: 15 }), air));
+          const ground = { x: s * 0.07, y: 0, z: 0, pitch: toe(t), yaw: 12 };
+          const leg = legFrom(side, hips, { down: 0.5, fwd: 0.28, out: 0.07, pitch: 15 });
+          p.foot(side, footMix(ground, { ...leg, pitch: leg.pitch - round }, air));
         }
       };
     })(),

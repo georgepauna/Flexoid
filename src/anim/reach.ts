@@ -1,4 +1,4 @@
-import { Bone, Object3D, Quaternion, Vector3 } from 'three';
+import { Bone, Matrix4, Object3D, Quaternion, Vector3 } from 'three';
 import type { Hand } from '../hold';
 import type { BoneName } from '../core/bones';
 
@@ -10,6 +10,9 @@ export interface Reacher {
 
 const S = new Vector3(), E = new Vector3(), W = new Vector3(), G = new Vector3(), goal = new Vector3();
 const n = new Vector3(), pole = new Vector3(), e1 = new Vector3(), w1 = new Vector3(), u = new Vector3(), v = new Vector3();
+const bx = new Vector3(), by = new Vector3(), bz = new Vector3(), Y = new Vector3(0, 1, 0), basis = new Matrix4();
+/** How much the place an elbow hangs by itself counts against the side the clip has it on, in upper arm lengths: the clip's side wins once its elbow is a hand's breadth off the line from shoulder to wrist. */
+const HINGE = 0.25;
 const from = [new Quaternion(), new Quaternion(), new Quaternion()];
 const q = new Quaternion(), world = new Quaternion(), parent = new Quaternion(), handWas = new Quaternion();
 
@@ -73,21 +76,38 @@ export function reachTo(f: Reacher, hand: Hand, target: Vector3, weight = 1): nu
   w1.copy(goal).sub(G).add(W);
   const a = S.distanceTo(E), b = E.distanceTo(W);
   n.copy(w1).sub(S);
-  const d = Math.min(Math.max(n.length(), Math.abs(a - b) + 1e-4), (a + b) * 0.999);
+  // no nearer than an elbow folds (150 degrees)
+  const d = Math.min(Math.max(n.length(), Math.sqrt(a * a + b * b - 2 * a * b * Math.cos(Math.PI / 6))), (a + b) * 0.999);
   n.normalize();
-  // the elbow: in the plane it is in now, at the bend the new distance asks for
+  // the elbow: on the side the clip has it, and where the clip's arm is all but straight (so that it has no side to
+  // speak of) where an elbow hangs: down, a little out and back. Without that a straight arm sent to a nearer point folds any way at all.
+  const side = hand === 'L' ? 1 : -1;
+  f.getBone('Chest').getWorldQuaternion(world);
+  // its side in the clip is its side of the clip's own line from shoulder to wrist, carried round to the new line
   e1.copy(E).sub(S);
-  pole.copy(e1).addScaledVector(n, -e1.dot(n));
+  v.copy(W).sub(S).normalize();
+  pole.copy(e1).addScaledVector(v, -e1.dot(v)).applyQuaternion(q.setFromUnitVectors(v, n));
+  u.set(0.35 * side, -1, -0.3).normalize().applyQuaternion(world);
+  pole.addScaledVector(u.addScaledVector(n, -u.dot(n)), HINGE * a);
   if (pole.lengthSq() < 1e-8) pole.set(0, -1, 0).addScaledVector(n, n.y);
   if (pole.lengthSq() < 1e-8) pole.set(0, 0, -1);
   pole.normalize();
   const x = (a * a - b * b + d * d) / (2 * d);
   e1.copy(S).addScaledVector(n, x).addScaledVector(pole, Math.sqrt(Math.max(0, a * a - x * x)));
   w1.copy(S).addScaledVector(n, d);
-  turn(upper, q.setFromUnitVectors(u.copy(E).sub(S).normalize(), v.copy(e1).sub(S).normalize()));
-  lower.getWorldPosition(E);
-  wrist.getWorldPosition(W);
-  turn(lower, q.setFromUnitVectors(u.copy(W).sub(E).normalize(), v.copy(w1).sub(E).normalize()));
+  // the arm runs along its own x and the elbow folds the forearm towards z, about y alone: a hinge
+  u.copy(e1).sub(S).normalize();
+  v.copy(w1).sub(e1).normalize();
+  const flex = Math.acos(Math.min(Math.max(u.dot(v), -1), 1));
+  bx.copy(u).multiplyScalar(side);
+  bz.copy(v).addScaledVector(u, -v.dot(u));
+  if (bz.lengthSq() < 1e-10) bz.copy(pole).negate();
+  bz.normalize();
+  by.crossVectors(bz, bx).normalize();
+  upper.parent!.getWorldQuaternion(parent).invert();
+  upper.quaternion.copy(parent.multiply(q.setFromRotationMatrix(basis.makeBasis(bx, by, bz))));
+  lower.quaternion.setFromAxisAngle(Y, -side * flex);
+  upper.updateWorldMatrix(false, true);
   lower.getWorldQuaternion(parent).invert();
   wrist.quaternion.copy(parent.multiply(handWas));
   wrist.updateWorldMatrix(false, true);

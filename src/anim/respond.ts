@@ -48,8 +48,8 @@ const at = (apart: number, ...rows: Row[]): Row[] => rows.map((row) => (of) => (
 const TALK = 1.1;
 /** What a blade or a club is answered with. */
 const armed = (apart: number, ...more: Row[]) => at(apart, struck('Hit'), struck('Knockdown'), struck('Die'), guard('Parry'), guard('Block'), evade('Dodge'), ...more);
-/** Under a blow that comes in high: down a third of a second before it. */
-const duck = evade('Duck', 0.3);
+/** Under a blow that comes in high: down a good third of a second before it. */
+const duck = evade('Duck', 0.35);
 /** A hand on the shoulder of someone who is low. */
 const comfort = at(0.8, answer('Comfort', 0.6, { touch: 'shoulder' }));
 /** What a shot or a spell is answered with, from across a room. */

@@ -476,6 +476,21 @@ RESPONSES.Give;  // [{ clip: 'Take', as: 'join', apart: 0.95, after: 0.6 }, { cl
 
 `as` is what the response is: `struck` (the blow lands, on `at`), `guard` (kept off), `evade` (it meets nothing), `join` (the other half: hands meet) or `answer` (a reply, nothing touching). `touch` says that the hand goes onto the other one and where (a `shoulder`, round onto the `back`), `comes` that the one who responds walks up and how near. `apart` is the distance between the two, facing each other, in metres for figures of 1.75 m (scale it by their heights); `after` is how many seconds after the clip the response starts, worked out from the marks of both, and under 0 where the response has to start first. Put the two there, start them so, and use `reachTo` for the last centimetres.
 
+### A body with weight
+
+Every clip is held to what a body can do on a floor: its weight falls no faster than a dropped stone and flies in an arc while no foot is down, it is pushed up and sideways only as hard as legs and friction allow, it is over the feet wherever the figure stands still, and no joint turns faster than a joint can. The poses and the timing are a comic's; the physics is not. The same tools are there for a game that wants to know:
+
+```ts
+import { clipMotion, massCentre, weightFaults, GRAVITY } from 'flexoid';
+
+massCentre((bone) => f.bones[bone].getWorldPosition(new Vector3()));   // where the weight is, now
+const m = clipMotion(f, 'Jump');   // frame by frame: the weight's place, speed and acceleration, which foot is down
+m.worst.air;                       // seconds with both feet off the ground: the leap a level has to leave room for
+weightFaults(f, 'Jump');           // [] for a clip that moves as a body can
+```
+
+`docs/ANIMATION.md` ("A body with weight") is the list a clip is written to, and `npx tsx scripts/dev/body.ts` prints it for every clip.
+
 ### A face that moves
 
 The cut of a face is chosen when it is built (`face: { mouth, brows, eyes … }`). On top of that the mouth opens and the eyes shut while the game runs, with nothing rebuilt and no clip involved:

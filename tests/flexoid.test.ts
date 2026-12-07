@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { ACESFilmicToneMapping, AgXToneMapping, AnimationClip, AnimationMixer, Box3, BufferGeometry, DataTexture, DirectionalLight, Group, Line, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, NoToneMapping, Object3D, Points, Quaternion, Raycaster, ReinhardToneMapping, Scene, ShaderChunk, ShaderLib, SkinnedMesh, Sprite, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '../src/node';
+import * as FLEXOID from '../src/index';
 import { spread } from '../src/game/bake';
 import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
 import { Lie, thin, ThinMesh } from '../src/game/simplify';
-import { AGES, bakeClip, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, HELPER_BONES, HUNG, INK_ID, inkRole, inkRoles, isHanded, ITEM, itemHand, LEADS, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, reachEnd, reachTo, RESPONSES, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
+import { AGES, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, HELPER_BONES, HUNG, INK_ID, inkRole, inkRoles, isHanded, ITEM, itemHand, LEADS, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, reachEnd, reachTo, RESPONSES, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -1681,7 +1682,7 @@ describe('things in hands', () => {
       expect(down.y.z, what('Mine, struck')).toBeGreaterThan(0.8);
       expect(down.y.y, what('Mine, struck')).toBeLessThan(0);
       // a maul ends in the ground ahead, a spade starts with its blade there, a cup stays upright until it is tipped
-      const smash = gripAt(f, 'R', 'Smash', 0.76);
+      const smash = gripAt(f, 'R', 'Smash', 1.0);
       expect(smash.at.y + smash.y.y * 0.8 * f.rig.K, what('Smash')).toBeLessThan(0.25 * f.rig.K);
       expect(gripAt(f, 'R', 'Dig', 0).y.y, what('Dig')).toBeGreaterThan(0.9);
       expect(gripAt(f, 'R', 'Drink', 0).y.y, what('Drink')).toBeGreaterThan(0.99);
@@ -3012,7 +3013,7 @@ describe('the moments of a clip', () => {
     for (const name of ['Hit', 'HitHead', 'HitGut', 'Knockdown', 'Die', 'Parry'] as const) expect(marks(name, 'struck').length, `${name}: the blow it answers`).toBe(1);
     // what a game measured off the motion by hand before the marks were there
     expect(marks('Punch', 'strike')[0].t).toBeCloseTo(0.24, 1);
-    expect(marks('Smash', 'strike')[0].t).toBeCloseTo(0.65, 1);
+    expect(marks('Smash', 'strike')[0].t).toBeCloseTo(0.92, 1);
     expect(marks('Hit', 'struck')[0].t).toBe(0);
     expect(marks('Knockdown', 'struck')[0].t).toBe(0);
     expect(body.getClip('Walk').userData.marks).toEqual(CLIP_INFO.Walk.marks);
@@ -5098,6 +5099,15 @@ describe('a hand taken to a point', () => {
     expect(grip().distanceTo(to)).toBeLessThan(1e-4);
     expect(f.getBone('RightHand').getWorldQuaternion(new Quaternion()).angleTo(turn)).toBeLessThan(1e-4);
     expect(f.getBone('RightLowerArm').getWorldPosition(new Vector3()).distanceTo(elbow), 'the elbow goes along, not round').toBeLessThan(0.12);
+    // drawn in close, the elbow folds as an elbow does: about its hinge, and down and back, not up in front of the hand
+    const near = was.clone().add(new Vector3(0, 0, -0.3).applyQuaternion(f.object.quaternion));
+    expect(reachTo(f, 'R', near)).toBeLessThan(1e-4);
+    const fold = f.getBone('RightLowerArm').quaternion;
+    expect(Math.hypot(fold.x, fold.z), 'a hinge').toBeLessThan(1e-6);
+    expect(Math.abs(fold.y)).toBeGreaterThan(0.3);
+    const at = f.getBone('RightLowerArm').getWorldPosition(new Vector3());
+    expect(at.z, 'behind the hand').toBeLessThan(f.getBone('RightHand').getWorldPosition(new Vector3()).z);
+    expect(at.y, 'under the shoulder').toBeLessThan(f.getBone('RightUpperArm').getWorldPosition(new Vector3()).y - 0.1 * f.rig.K);
     // on a clip that stands still the mixer writes nothing: part of the way stays part of the way, frame after frame
     for (let i = 0; i < 4; i++) {
       f.update(0);
@@ -5108,7 +5118,9 @@ describe('a hand taken to a point', () => {
     const far = was.clone().add(new Vector3(0, 0, 3).applyQuaternion(f.object.quaternion));
     expect(reachTo(f, 'R', far)).toBeGreaterThan(2);
     reachEnd(f, 'R');
-    local().forEach((q, i) => expect(q.angleTo(clip[i])).toBeLessThan(1e-6));
+    // (the same numbers, not the same turn: `angleTo` of a quaternion a hair off unit length with itself is not 0)
+    const off = (q: Quaternion, r: Quaternion) => Math.hypot(q.x - r.x, q.y - r.y, q.z - r.z, q.w - r.w);
+    local().forEach((q, i) => expect(off(q, clip[i])).toBeLessThan(1e-6));
     // once the clip moves on, the arm is the clip's again: as on a figure that never reached
     reachTo(f, 'R', to);
     f.update(0.2);
@@ -5118,7 +5130,7 @@ describe('a hand taken to a point', () => {
     g.update(1);
     g.update(0.2);
     const plain = (['RightUpperArm', 'RightLowerArm', 'RightHand'] as const).map((n) => g.getBone(n).quaternion);
-    local().forEach((q, i) => expect(q.angleTo(plain[i])).toBeLessThan(1e-6));
+    local().forEach((q, i) => expect(off(q, plain[i])).toBeLessThan(1e-6));
   });
 });
 
@@ -5151,5 +5163,57 @@ describe('what a clip brings about in someone else', () => {
     expect(RESPONSES.Give.find((r) => r.clip === 'Take')!.after).toBeCloseTo(0.6, 6);
     expect(RESPONSES.Handshake[0]).toMatchObject({ clip: 'Handshake', as: 'join', after: 0 });
     expect(RESPONSES.Idle).toEqual([]);
+  });
+});
+
+describe('a body with weight', () => {
+  it('knows where the weight is, how a thrown body flies and how a stopped limb settles', () => {
+    const f = new Flexoid();
+    f.object.updateMatrixWorld(true);
+    const at = new Vector3();
+    const c = massCentre((b) => f.bones[b].getWorldPosition(at).clone());
+    // standing in the T-pose: on the midline, over the feet, a little above the hip joints
+    expect(Math.abs(c.x)).toBeLessThan(0.005);
+    expect(Math.abs(c.z)).toBeLessThan(0.06);
+    expect(c.y / f.rig.K).toBeGreaterThan(0.95);
+    expect(c.y / f.rig.K).toBeLessThan(1.15);
+    // half a second in the air is 31 cm up, whatever the clip would like
+    expect(rise(0.5) * LEG).toBeCloseTo((GRAVITY * 0.25) / 8, 6);
+    expect(flight(0.25, 0, 0.5, 0, 0)).toBeCloseTo(rise(0.5), 6);
+    expect(flight(0, 0, 0.5, 0.1, 0.3)).toBeCloseTo(0.1, 6);
+    expect(flight(0.5, 0, 0.5, 0.1, 0.3)).toBeCloseTo(0.3, 6);
+    // falling all the way, at 1 g
+    const h = 1e-3;
+    expect(((flight(0.3 + h, 0, 0.5, 0, 0) + flight(0.3 - h, 0, 0.5, 0, 0) - 2 * flight(0.3, 0, 0.5, 0, 0)) / (h * h)) * LEG).toBeCloseTo(-GRAVITY, 3);
+    const stops = (t: number) => FLEXOID.settle(t);
+    expect(stops(0)).toBe(0);
+    expect(Math.abs(stops(0.1))).toBeGreaterThan(0.3);
+    expect(Math.abs(stops(1.5))).toBeLessThan(0.01);
+    expect(late((t) => t * 2, 0.1)(0.5)).toBeCloseTo(0.8, 6);
+    f.dispose();
+  });
+
+  // every clip is held to what a body can do: the list of faults says in words what it could not
+  for (const group of CLIP_GROUPS)
+    it(`moves as a body with weight can: ${group}`, () => {
+      const f = new Flexoid();
+      for (const name of Flexoid.animations) if (name !== 'TPose' && CLIP_INFO[name].group === group) expect(weightFaults(f, name), name).toEqual([]);
+      f.dispose();
+    });
+
+  it('excuses only clips that something else holds up, and says what', () => {
+    for (const [name, why] of Object.entries(HELD_UP)) {
+      expect(Flexoid.animations, name).toContain(name);
+      expect(why.length, name).toBeGreaterThan(3);
+    }
+    expect(HELD_UP.Idle).toBeUndefined();
+    expect(HELD_UP.Run).toBeUndefined();
+    // a run is a row of leaps: both feet are off the ground in every step, and it comes down no faster than it may
+    const f = new Flexoid();
+    const run = clipMotion(f, 'Run');
+    expect(run.worst.air).toBeGreaterThan(0.05);
+    expect(run.worst.fall).toBeLessThan(LIMITS.fall * GRAVITY);
+    expect(clipMotion(f, 'Walk').worst.air).toBe(0);
+    f.dispose();
   });
 });

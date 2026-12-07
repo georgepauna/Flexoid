@@ -20,6 +20,8 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 | `src/anim/combat.ts` | melee and ranged: slash, stab, parry, knockdown, get up, aim, fire, reload, cast, channel |
 | `src/anim/handle.ts` | a thing taken from the body and put back: `draw` (the builder), `away` (a draw backwards), `mixPose`, the six draws, and `BeltTake` / `BeltPut` for what hangs on the belt |
 | `src/anim/pockets.ts` | a hand into a pocket, a pouch or a bag: `stash` (the builder), `pair` (a take and its put, with their marks and hands), `heldItem` and `HoldItem`, and the fourteen clips |
+| `src/anim/weight.ts` | a body with weight, for writing clips: `massCentre`, `flight` and `rise` (what is in the air), `settle` and `late` (what stops, and what follows) |
+| `src/anim/motion.ts` | and for judging them: `clipMotion` (what a clip does with the weight), `LIMITS`, `HELD_UP`, `weightFaults` |
 | `src/carry.ts`, `src/anim/carry.ts` | the carry points (names, what they say of themselves, their mirror images); where a clip takes its thing from on one body (`clipCarry`, `usualCarry`) |
 
 All sets are merged into one table in `clips.ts` (`DEFS`); 154 clips and the T-pose, in nine groups: `Basics`, `Move`, `Traverse`, `Talk`, `Feel`, `Act`, `Work`, `Fight`, `Ranged`.
@@ -130,6 +132,40 @@ The reference is a comic: exaggerated, readable, never floaty.
 - **Loops are written in `u`** and must return exactly to where they started.
 - **Feet are planted on purpose.** Give a walking foot `stride`; give a standing foot a fixed target and let the hips move over it.
 
+## A body with weight
+
+Every clip is held to this, the exaggerated ones too. What reads as natural is mostly what a body of 70 kg can do on a floor; what reads as *good* is that, timed as a film would time it: the wind-up a little longer, the blow a little shorter, the hold after it longer than life. Exaggerate the timing and the pose, never the physics.
+
+`src/anim/motion.ts` measures the part of it that can be measured: `clipMotion` (what a clip does with the body's weight, found by `massCentre`), `LIMITS` and `weightFaults` (where a clip asks for more than a body has). `src/anim/weight.ts` has what a clip is written with (`flight`, `rise`, `settle`, `late`) and imports nothing from the clips, so the clip files can use it. `npx tsx scripts/dev/body.ts` prints every clip with its faults under it, `npx tsx scripts/dev/body.ts Jump` one clip over time, and the test `moves as a body with weight can` fails a clip with a fault. The rest is for the eye, on a contact sheet.
+
+**Weight.**
+- Nothing falls faster than a dropped stone, and what is in the air flies in an arc: how high a leap goes follows from how long it is up (`rise(0.4)` is 0.22 leg lengths, no more). Write the hips of anything airborne with `flight(t, t0, t1, y0, y1)`, and let the legs tuck to make it look higher. A drop into a crouch is a fall too: 0.3 leg lengths down take a quarter of a second.
+- The ground only pushes so hard. A body cannot be at speed in two frames nor stopped in one: it leans into a start, and a stop takes a step or a deep give in the knees. A landing goes on down after the feet touch, for as long as the fall was fast.
+- The legs are springs. Over a foot that takes weight the hips sink and come up again, in a walk, a run, a landing, a heavy blow. The lowest moment is just after the foot has the weight, never at the touch.
+- Where a body stands still its weight is over its feet (`off` in the table). So a hand that reaches forward sends the hips back, an arm or a leg held out to one side sends the hips to the other, a bow goes back with the seat as far as it goes forward with the head, and a weight carried in front is leaned away from.
+- Before a foot leaves the ground the weight goes onto the other one (`weigh`, or the hips across by 0.04 to 0.06 a quarter of a second earlier). A foot that lifts from under a body resting on both is the commonest thing that looks wrong.
+
+**Where a move starts, and how it ends.**
+- A move starts in the hips and the trunk and travels outward: hips, chest, shoulder, elbow, wrist, fingers, each a frame or three after the one before (`late(move, 0.05)`). A punch whose fist starts first has no body behind it. The eyes and the head go first in a turn and in a reach: one looks, then does.
+- It is wound up the other way first, because that is how muscle is loaded: down before a jump, back before a throw, away before a blow. Heavier moves, longer wind-up.
+- Nothing stops dead. What is heavy goes on past its mark and comes back (`settle(t - stop)` times a few degrees); what hangs from it (a forearm, a hand, the head on its neck) arrives later and swings on a little longer. A held pose is never frozen: breath stays in it, and the weight shifts.
+- Fast in the middle, slow at the ends, and a blow has almost nothing in the middle: two or three frames from the wind-up to the hit. But the joint that does it still turns no faster than `LIMITS.turn`; where a table shows more, the keys are too close or an arm is flipping over.
+- Hands and feet go in arcs, not lines, and not through the body: give a reach an `elbow` and a point on the way (`reachOver`) rather than a straight path.
+
+**Helpers that hold to it.** `flight`, `rise`, `settle`, `late` (`weight.ts`); `weigh` (the weight onto one foot), `stepped` (a foot that moves only while it is up) and `dropped` (a fall into the knees that is caught) in `story.ts`; `track` in `combat.ts` (a path through keys at given speeds, to join a crouch to a `flight` without a jolt); `turned` in `moves.ts` (a body that turns about its weight, not its hips: a roll, a flip); `alive` in `social.ts` (the weight onto a foot and breath in the hold, for the body under a gesture).
+
+**Muscle and bone.**
+- A shoulder lifts with an arm raised above it (`shrug` 6 to 12), and the trunk leans away from a weight held out. A fist closes before a blow and opens after.
+- Joints have ends. An elbow bends 0 to 150 and no further back than straight; a head turns 80 on its chest and then the chest goes with it; a wrist bends 70. A standing knee is a little bent, more under load, and locks only in a held pose that rests on it.
+- The two sides are never twins. Offset the arms by a frame or two, give one a little more; a mirror-perfect move reads as a machine.
+
+**Gaits.** A walk is a fall caught at every step, a run a row of leaps.
+- The foot lands ahead of the hips and is carried back at the speed of the ground (`stride`, with `front + back = speed × stance × duration / 0.88`, so nothing slides); it leaves heel first and toes last, far behind.
+- In the swing the knee leads the foot: the heel comes up behind, the thigh brings the knee through, and the shin swings out only at the end, the foot drawn back as it comes down. A foot that travels forward low and straight-legged is a march.
+- The hips are lowest just after each foot takes the weight and highest between (a walk: over the standing leg; a run: in the air, by `flight`). The pelvis drops a few degrees on the side of the leg that swings and turns about 8 degrees with it; the chest turns the other way by no more than twice that, and the head stays on the road.
+- The arm goes with the other leg, the elbow opens on the way back and closes coming forward, and the forearm is a moment behind the upper arm. A runner's elbows are near a right angle and go back past the ribs.
+- Faster means a longer stride, a shorter stance, more lean and more air; not the same walk played quicker.
+
 ## Adding a clip
 
 1. Add the definition to the fitting set (`story.ts`, `moves.ts`, `social.ts`, `combat.ts`).
@@ -139,8 +175,9 @@ The reference is a comic: exaggerated, readable, never floaty.
 5. If it sits on something the game brings, give it an entry in `SEATS` (`on`: chair, ground or saddle). The contacts then come by themselves for every body; `npx tsx scripts/dev/seats.ts` prints them, and a sheet cell with `"seat": true` draws a chair, a wheel or a mount from them to see whether the figure sits on it.
 6. If its arms and head would read over a walk (a greeting, a thing done with the hands at chest height or at the head), look at it there: a sheet cell with `"anim": "Walk", "over": "MyClip", "overTime": 1.2`, from the front and the side, and over `Run`. If it does, add it to `GESTURES` with the part it gives: one arm when the other only rests or goes to the hip, the head alone when the arms do nothing, `'upper'` (the spine and the chest as well) when a hand has to find a place on the body itself.
 7. Decide what it brings about in someone else, and write it down in `RESPONSES` (`respond.ts`): the type checker refuses a clip without an entry there. A clip done at a second flexoid (a blow, a greeting, a thing held out, a threat) lists the clips that one can answer with, each as what it is (`struck`, `guard`, `evade`, `join`, `answer`), where a blow lands, and how far apart the two stand; the start of the response is worked out from the marks of both (a `struck` on the `strike`, a `reach` on the `reach` or the `release`). A clip that takes nobody else gets an empty list. Where the right answer is a clip that does not exist, make it, or leave a comment on the entry saying which is missing. Then look at the two together in the preview's Duo view, which offers exactly the clips that have responses.
-8. Look at it: a contact sheet of the clip at six or eight times across its duration, from the front and the side, on the default body and on `Bruiser` or a small body, and one cell at each mark's time. Hands inside the torso and knees bending backwards only show in pictures.
-9. `npx vitest run -t "bakes every clip"` (finite, loopable keys on every body), `-t "says how the character moves"`, `-t "plays and keeps feet on the floor"`, `-t "the moments of a clip"` (a footfall the clip does not mark fails here, and so does a mark where no foot comes down), `-t "what a second flexoid can do"`.
+8. Look at it: a contact sheet of the clip at six or eight times across its duration, from the front and the side (`npx tsx scripts/dev/strip.ts strip.json MyClip` writes that spec, a row for each angle), on the default body and on `Bruiser` or a small body, and one cell at each mark's time. Hands inside the torso and knees bending backwards only show in pictures.
+9. `npx tsx scripts/dev/body.ts MyClip`: what the clip asks of a body with weight (see above), with nothing under its line when it asks nothing a body cannot do.
+10. `npx vitest run -t "bakes every clip"` (finite, loopable keys on every body), `-t "moves as a body with weight can"`, `-t "says how the character moves"`, `-t "plays and keeps feet on the floor"`, `-t "the moments of a clip"` (a footfall the clip does not mark fails here, and so does a mark where no foot comes down), `-t "what a second flexoid can do"`.
 
 A sheet of one clip over time:
 
