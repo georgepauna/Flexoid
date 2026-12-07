@@ -20,6 +20,7 @@ npm run typecheck                          # must stay clean
 npx vitest run -t "every top"              # one test by name; see below before running the whole suite
 npm run export -- Knight out.glb           # GLB from a preset or a saved config
 npm run build:demo                         # the Workshop as static files in dist-demo/
+npm run build:preview                      # the preview page (demo/preview, /preview.html in dev) in dist-preview/; android/ wraps it
 ```
 
 ## Things that will save you time

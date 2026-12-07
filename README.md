@@ -80,6 +80,8 @@ npm run dev
 
 Opens the **Flexoid Workshop**: pick parts, drag sliders, recolour, preview the animations, switch the ink lines on and off, look at the character as the full build or as any level of the game build (*Build*), then download a GLB of what is shown or copy the character's JSON.
 
+`/preview.html` on the same server is **Flexoid Preview**, a page for a handheld with a pad and a touch screen: a wardrobe, a test world to walk the character through (a treadmill, a fan, a swinging ball, stairs, a crate to push), and two characters face to face with their clips on one clock and the distance between their hands measured. `android/` wraps it as an app that fetches the latest build when it starts: see [development](docs/DEVELOPMENT.md#the-preview-app).
+
 ## Use it in three.js
 
 ```ts
@@ -889,7 +891,8 @@ src/parts     the part catalogue (one file per slot family, plus historic.ts, mo
 src/anim      pose controls, leg and arm IK, the clips (clips.ts, story.ts, moves.ts, social.ts, combat.ts), cape solver, fitting a clip to another body (fit.ts)
 src/game      the game build: what is hidden (hidden.ts), thinning to a budget (simplify.ts), atlas and welding (bake.ts), builds for another thread (serve.ts)
 src/          Flexoid class, materials, inked textures, ink renderer, the paint under a game's light (paint.ts), export, presets, random, ages and builds (person.ts), the catalogue as data (catalogue.ts), things in hands (hold.ts), the moving face (expression.ts), the build worker's script (worker.ts)
-demo/         the Flexoid Workshop customizer, the contact-sheet page and its test props
+demo/         the Flexoid Workshop customizer, the contact-sheet page and its test props, the preview page for handhelds (demo/preview)
+android/      the app round the preview page: a WebView, the pad, and fetching the latest build
 scripts/      command-line export, contact sheets (shot.cjs), dev helpers (scripts/dev)
 tests/        catalogue, animation, live changes, game build, worker and export checks
 docs/         notes for working on the code

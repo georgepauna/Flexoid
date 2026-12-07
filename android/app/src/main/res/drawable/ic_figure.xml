@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A plain standing figure, inked: head, trunk, arms akimbo, legs apart. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#15181c" android:pathData="M54,26m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0" />
+    <path android:fillColor="#15181c" android:pathData="M41,37h26l9,19l-6,3l-6,-11v12l5,24h-8l-7,-20l-7,20h-8l5,-24v-12l-6,11l-6,-3z" />
+</vector>

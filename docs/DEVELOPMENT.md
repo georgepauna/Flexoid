@@ -248,6 +248,30 @@ The character edited is always the full build (`window.flexoid`). *Build* shows 
 
 `npm run build:demo` writes it to `dist-demo/` as an `index.html` and three hashed assets with relative paths (script, styles and the worker's script, which is the library once more), so the folder can be served from anywhere.
 
+## The preview app
+
+`demo/preview/` is a second page, made for a handheld with a pad and a touch screen (it is also at `/preview.html` on the dev server, where the keyboard stands in for the pad: WASD and IJKL the sticks, the arrows the cross, Space A, Esc B, X, Y, Q and E the shoulders, F and R the stick clicks, Enter the menu, Tab the next view). It has three views, each a class with the `View` interface of `app.ts`:
+
+- **Wardrobe** (`wardrobe.ts`): one figure on a turntable, the presets as a strip of pictures and the clips as a strip of names, a bar to scrub the clip, and menus for every slot, colour channel, body slider and the face.
+- **World** (`world.ts`, `things.ts`): the figure walks a test ground by the left stick. What stands there says what it does to a body through one small interface (`Thing.floor` for the ground it gives, `Thing.affect` filling an `Effects` with the ground's motion, a push, and blows on the body's probes), and moves by the world's clock alone, so it can be slowed, paused and stepped: a treadmill, a fan, a swinging ball, a post with a low and a high bar, a sliding platform, a turntable, a deck with a ramp and stairs, a crate to push, and pads on the floor that switch them. *Forces* draws the body's room, its probes and what moves it.
+- **Duo** (`duo.ts`): two figures face to face on one clock, each with its own clip, a delay for the second, the distance between any two bones measured and drawn, and every strike mark answered with whether it landed and by how much it missed. `PAIRS` are pairs of clips worth starting from.
+
+Everything is on the pad, on the glass and in the menu at once. A view lists its actions (`actions()`: buttons, a label, what to do), and the same list is the hints beside the picture for a pad and the buttons to tap without one; a view's menu is data (`menu()`), drawn as a drawer over the picture, or on a second screen where the device has one (the same page with `#panel`, told what to draw over a `BroadcastChannel`). Nothing is only on the second screen. Start opens the menu and Select goes to the next view, in every view.
+
+```bash
+npm run build:preview        # dist-preview/: the page, its worker, and version.json (version, time, files with sizes)
+```
+
+`android/` is the app round it: one activity with a WebView that serves the page from `https://flexoid.preview/`, out of the build inside the APK or a newer one it has fetched. At every start it asks `BuildConfig.SITE` for `version.json`, and if that build is newer fetches every file into a folder of its own, checks the sizes and only then makes it the current one; with no network it shows what it has. The pad's keys and axes are read natively and handed to the page once a frame (`window.__pad`), because a WebView's own Gamepad API loses a press that goes down and up within a frame and gives the B button to *back*. `.github/workflows/preview.yml` builds the page on every push to `main` that touches `src/` or `demo/` and puts it on GitHub Pages under `/preview/`, which is the address in `SITE`.
+
+```bash
+npm run build:preview                      # first: the APK carries dist-preview as its bundled build
+cd android && ./gradlew assembleDebug      # JDK 17 and the Android SDK (android/local.properties: sdk.dir=…)
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+With a device on adb, `. scripts/dev/thor.sh` gives `dev` (the app shows the page from `npm run dev` on this machine, through `adb reverse`), `shot NAME` (a screenshot and the page's console) and `pad BUTTON…` (a press, as `adb shell input gamepad -d 0 keyevent`; without `-d 0` a second screen takes it). `node scripts/dev/thor-eval.mjs '<js>'` runs JavaScript in the app's page (`window.app` is the `App`), over `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`. In a debug build `--es site http://localhost:8765/` on the start intent fetches builds from another place, which is how the update is tried without publishing one. The device's WebView is as old as its system image (Chromium 109 on the handheld this was made on), so the page is built for `chrome109`.
+
 ## Traps
 
 - **Stale dev server.** After editing shared files the Vite watcher sometimes keeps serving old modules: errors about missing exports that plainly exist. Restart `npm run dev`.

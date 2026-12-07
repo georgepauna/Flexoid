@@ -25,6 +25,7 @@ A map of what exists, what is known to be weak, and what has not been built. Wri
 - **Shared clips**: `exportClips` writes skeleton and clips without a mesh; `fitClip` carries a clip to a body of other proportions and plants the feet again.
 - **Live changes**: a change to a full build draws again only the pieces it touches (a hat 20–50 ms, a coat 0.3 s, where a whole build is 0.3 s) and leaves the skeleton and the running clip alone. A game build can be made in a worker (`{ game, worker }`, `flexoid/worker`): the page is held for a few milliseconds instead of 0.5–1 s, and the build shown stays until the new one is in.
 - **Workshop**: the customizer in `demo/`, showing the full build or any level of the game build.
+- **Preview app**: `demo/preview/` and `android/`, for a handheld with a pad: a wardrobe, a test world whose things act on the walking figure (ground, moving ground, wind, blows), and two figures on one clock with distances and strikes measured. Seen working on an AYN Thor (Android 13, WebView 109) at 60 fps with ink; the walker has no physics and answers a blow with `Hit` or `Knockdown` whatever its direction, it cannot yet pick things up, climb or hang, and the two figures of Duo do not yet reach for each other (no clip is fitted to the other body: a handshake meets only at the right distance and height).
 - **Tests**: 176, all passing at the last full run.
 
 ## Known weak spots

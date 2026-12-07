@@ -1,0 +1,39 @@
+# The preview page (demo/preview), built from main and put on GitHub Pages under /preview/.
+# The Android shell (android/) asks that address for version.json at every start and fetches a newer build.
+name: preview
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'demo/**', 'vite.preview.config.ts', 'package.json', 'package-lock.json', '.github/workflows/preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}preview/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build:preview
+      - run: |
+          mkdir -p _site
+          cp -r dist-preview _site/preview
+          printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=preview/"><a href="preview/">Flexoid Preview</a>\n' > _site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

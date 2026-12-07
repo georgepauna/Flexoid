@@ -9,7 +9,8 @@
     "build:demo": "vite build",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run",
-    "export": "tsx scripts/export.ts"
+    "export": "tsx scripts/export.ts",
+    "build:preview": "vite build -c vite.preview.config.ts"
   },
   "repository": {
     "type": "git",
