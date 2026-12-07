@@ -169,7 +169,7 @@ the game does it.
 const balance = new Balancer({ height: flexoid.rig.params.height });
 const upset = balance.hit({ bone: 'Chest', at, blow: { dir, speed, mass } }, braced);   // a Contact with a blow
 // 'lean': nothing to play, show balance.tilt(yaw) with leanTrunk
-// 'step': play upset.clip (Hit, HitHead, HitGut, Stagger); balance.update(dt).carry moves the root meanwhile
+// 'step': play upset.clip (mirrored if upset.mirror); balance.update(dt).carry moves the root meanwhile
 // 'fall': ragdoll.start({ velocity: upset.velocity, blow }); when it lies: balance.down(), and once balance.canRise:
 //         lies(), put the flexoid there, play its clip, ragdoll.release(), balance.rise(); balance.up() when the clip ends
 ```
@@ -189,8 +189,12 @@ const upset = balance.hit({ bone: 'Chest', at, blow: { dir, speed, mass } }, bra
 - **The preview** keeps a balance and a doll per body in `demo/preview/footing.ts` (`Footing`), for the player and for
   the two others alike: the bars, the ball, a run into each other and a fall off the tower all go through it.
 
-What it does not do: there is no catch step of its own (the flinch clips stand in for it, and the root is slid under
-them, so the feet slide for a third of a second); a blow has no height in it but the bone's; the limits are one set of
+- **Steps.** A push near the standing limit is a flinch where it landed (`Hit`, `HitHead`, `HitGut`). More, and with
+  the body's `facing` given to `hit`, it is steps the way it is thrown: `Stagger` back, `Stumble` forward,
+  `StaggerSide` to its left (`mirror` for its right). Each takes two steps out and two home; with a `Planter` running
+  the feet stay where they come down while `carry` moves the body over them.
+
+What it does not do: the catch steps are clips, the same two out and two home whatever the push; a blow has no height in it but the bone's; the limits are one set of
 numbers for every build but for height; a body that is carrying only drops the thing.
 
 ### Rag doll (`Ragdoll`, `src/world/ragdoll.ts`)
@@ -239,16 +243,31 @@ doll.release(0.35);                                // go on calling update; `act
   lowest ball, fastest point, when it rests, how it lies) and writes a sheet spec of the fall and the getting up; a
   sheet cell takes `doll: { after, blow: [bone, x, y, z, speed], velocity, up }` (`demo/sheet.ts`).
 
-What it does not do: it knows the ground only (no walls, no other flexoid, no steps' edges: `Terrain.ground` is a
-height); a body on its side is read as back or front and the fade covers the difference, which shows as a limb swung
-round in the first third of a second; a heap can still throw a leg up once before it settles; a missing leg still has
-its points; and nothing takes the feet when the clip stands up on a slope.
+- **What is solid.** The terrain is a wall as well as a floor: where its ground stands more than a step (0.36 m) above
+  a point's ball, the point is put back beside it, to the last place it was clear, along the one way that does it, so
+  it slides along a wall; what is lower than a step it lands on. (The ground is a height and no more, so an overhang is
+  a wall to the doll.) And `doll.solids` is a list the game sets and keeps up to date: boxes
+  `{ at, size, yaw? }` and upright cylinders `{ at, radius, height }` (`at` the middle of the base, the type is
+  `Solid`): a crate, a post, the room of someone standing by. A point is put out of one by the shortest way, the top
+  included, and is rubbed on it as on the ground. A solid that moves pushes the doll until the doll is `atRest`.
+- **On its side.** A body that lies low and all but still with its chest facing sideways is tipped over (a push on the
+  upper shoulder and hip, for 1.5 s at most) onto the nearer of its back and its front, and is not `atRest` while that
+  goes on: `lies()` reads a body that is flat. In 252 falls of three bodies none ended on its side (11 did before).
+- **Stumps.** A leg or a hand that is missing (`config.missing`) and has no false one on it ends in the doll where it
+  does on the body: the point past the cut is drawn in to the stump's end and weighs little, and the foot's points are
+  held on it.
+
+What it does not do: other flexoids and things are only there if the game puts them in `solids`, and a doll does
+not push them back; a wall is felt at five places round each ball, so a thin post that is only in the terrain can pass
+between them; a body that has lain three seconds is let rest with a little motion left in it (a heap can creep), and
+some still take five seconds; a heap can still throw a leg up once before it settles; and nothing takes the feet when
+the clip stands up on a slope.
 
 ## What is designed for, not built
 
 - **More of the rag doll.** The doll and getting up from the back and the front are built (above). Still to come:
-  a clip for getting up from the side, the planter taking the feet as they come under the body, walls and other
-  flexoids for the doll to lie against, and a doll that is only partly limp (an arm, or a body that still tries to stand).
+  the planter taking the feet as they come under the body, a doll that pushes what it falls against, and a doll that
+  is only partly limp (an arm, or a body that still tries to stand).
 - **Aids and prosthetics.** A cane, a crutch or a peg is a ground contact like a foot (`part: 'tip'`): the planter's
   loop is per support, not per leg, and wants a third entry with its own down test.
 

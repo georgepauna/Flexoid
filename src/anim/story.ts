@@ -1051,6 +1051,65 @@ export const STORY: Record<string, ClipDef> = {
     })(),
   },
 
+  Stumble: {
+    label: 'Stumble',
+    group: 'Fight',
+    duration: 1.4,
+    loop: false,
+    fn: (() => {
+      // struck from behind: the chest is thrown forward, the hips are carried after it over two steps and brought back over two more
+      const k = curve([[0, 0], [0.09, 1.15], [0.24, 1], [0.7, 0.6], [1.4, 0]]);
+      const hip = curve([[0, 0], [0.2, 0.62], [0.42, 1.05], [0.56, 1], [0.76, 0.86], [1.02, 0.34], [1.3, 0], [1.4, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = k(t), h = hip(t);
+        const c = clamp(v, 0, 1);
+        // each foot moves only while it is up: right forward, left forward, then left home and right home, the weight on the other each time
+        const [r1, ry1] = stepped(t, 0.02, 0.2, 0.06), [l1, ly1] = stepped(t, 0.24, 0.44, 0.05);
+        const [l2, ly2] = stepped(t, 0.72, 0.96, 0.04), [r2, ry2] = stepped(t, 1.04, 1.28, 0.05);
+        p.hips(-0.11 * pulse(t, 0.12, 0.25, 0.4, 0.5) - 0.07 * pulse(t, 0.58, 0.72, 0.92, 1.02) + 0.07 * pulse(t, 0.96, 1.05, 1.24, 1.36), -0.03 - 0.06 * clamp(h, 0, 1), 0.22 * h, 13 * v, 0, 0);
+        p.spine(20 * v - 9 * pulse(t, 0.3, 0.55, 0.7, 1.0), 0, 0);
+        // the head is left behind for a moment, then looks at the ground coming up
+        p.head(10 * k(t - 0.05) - 14 * pulse(t, 0, 0.05, 0.07, 0.2), 0, 0);
+        // the arms go out in front and wide, for whatever is there to fall on
+        p.arm('L', mixArm(REST, { raise: -34, swing: 20, elbow: 30, twist: 0 }, clamp(k(t - 0.05), 0, 1)));
+        p.arm('R', mixArm(REST, { raise: -42, swing: 14, elbow: 22, twist: 0 }, clamp(k(t - 0.08), 0, 1)));
+        p.fingers('both', lerp(0.45, 0.05, c));
+        p.foot('R', { x: -0.07, z: -0.02 + 0.34 * (r1 - r2), y: ry1 + ry2, yaw: 24 });
+        p.foot('L', { x: 0.07, z: 0.02 + 0.22 * (l1 - l2), y: ly1 + ly2, yaw: 18 });
+      };
+    })(),
+  },
+
+  StaggerSide: {
+    label: 'Stagger aside',
+    group: 'Fight',
+    duration: 1.4,
+    loop: false,
+    fn: (() => {
+      // struck on its right side: thrown to its left (mirrored for the other side), caught with the left foot out wide and the right brought after it
+      const k = curve([[0, 0], [0.09, 1.15], [0.24, 1], [0.7, 0.6], [1.4, 0]]);
+      const hip = curve([[0, 0], [0.2, 0.62], [0.42, 1.05], [0.56, 1], [0.76, 0.86], [1.02, 0.34], [1.3, 0], [1.4, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = k(t), h = hip(t);
+        const c = clamp(v, 0, 1);
+        // left out, right after it, then right home and left home: a foot moves only while it is up
+        const [l1, ly1] = stepped(t, 0.02, 0.2, 0.06), [r1, ry1] = stepped(t, 0.24, 0.44, 0.05);
+        const [r2, ry2] = stepped(t, 0.72, 0.96, 0.04), [l2, ly2] = stepped(t, 1.04, 1.28, 0.05);
+        p.hips(0.2 * h + 0.17 * pulse(t, 0.14, 0.25, 0.4, 0.5) + 0.06 * pulse(t, 0.58, 0.72, 0.92, 1.02) - 0.15 * pulse(t, 0.96, 1.05, 1.24, 1.36), -0.03 - 0.05 * clamp(h, 0, 1), 0, 2 * v, 0, -9 * v);
+        p.spine(4 * v, 0, -14 * v + 9 * pulse(t, 0.3, 0.55, 0.7, 1.0));
+        p.head(0, 0, 9 * k(t - 0.05) - 12 * pulse(t, 0, 0.05, 0.07, 0.2));
+        // the arm on the side it is going to is flung out over the ground, the other comes up across
+        p.arm('L', mixArm(REST, { raise: 36, swing: 8, elbow: 26, twist: 0 }, clamp(k(t - 0.05), 0, 1)));
+        p.arm('R', mixArm(REST, { raise: 22, swing: 12, elbow: 48, twist: 0 }, clamp(k(t - 0.08), 0, 1)));
+        p.fingers('both', lerp(0.45, 0.1, c));
+        p.foot('L', { x: 0.07 + 0.32 * (l1 - l2), z: 0.02, y: ly1 + ly2, yaw: 22 });
+        p.foot('R', { x: -0.07 + 0.2 * (r1 - r2), z: -0.02, y: ry1 + ry2, yaw: 20 });
+      };
+    })(),
+  },
+
   Shove: {
     label: 'Shove',
     group: 'Fight',

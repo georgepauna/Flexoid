@@ -85,4 +85,13 @@ describe('keeping its feet', () => {
     b.up();
     expect(b.state).toBe('steady');
   });
+
+  it('steps the way it is thrown: back, forward, or to either side', () => {
+    // facing +Z: struck from in front, from behind, on its right side, on its left
+    const step = (x: number, z: number) => new Balancer({ height: 1.75 }).hit(blow('Chest', 1.8, Infinity, new Vector3(x, 0, z)), 0.5, 0);
+    expect(step(0, -1)).toMatchObject({ kind: 'step', clip: 'Stagger' });
+    expect(step(0, 1)).toMatchObject({ kind: 'step', clip: 'Stumble' });
+    expect(step(1, 0)).toMatchObject({ kind: 'step', clip: 'StaggerSide', mirror: false });
+    expect(step(-1, 0)).toMatchObject({ kind: 'step', clip: 'StaggerSide', mirror: true });
+  });
 });

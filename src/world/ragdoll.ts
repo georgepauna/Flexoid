@@ -2,6 +2,7 @@ import { Bone, Matrix4, Quaternion, Vector3 } from 'three';
 import type { ClipName } from '../anim/clips';
 import { BONE_PARENT, BoneName } from '../core/bones';
 import type { Flexoid } from '../Flexoid';
+import { stumpsOf } from '../limbs';
 import { FLAT, Terrain } from './contact';
 import { clipsOwn, forget, madeOf } from './legs';
 
@@ -44,6 +45,16 @@ const STEP = 1 / 120, ROUNDS = 10, GRAVITY = 9.81;
 /** A blow is taken up to this (m/s, reference), a point goes no faster than `FASTEST`, and what a clip was doing counts up to `CARRIED`. */
 const HARDEST = 8, FASTEST = 14, CARRIED = 6;
 const STILL = 0.15, STILL_FOR = 0.4, GRIP = 0.9;
+/** What is more than this above a point is a wall to it, not ground (reference metres). */
+const WALL = 0.36;
+/** A body on its side is tipped onto its back or its front: this hard (m/s², at the upper shoulder), for this long at most. */
+const TIP = 9, TIP_FOR = 1.5, FLAT_ENOUGH = 0.6;
+
+/**
+ * A thing the doll lies against and on: a box (`size`, turned `yaw` about Y) or an upright cylinder (another flexoid's
+ * room, a post). `at` is the middle of its base, in the scene.
+ */
+export type Solid = { at: Vector3; size: Vector3; yaw?: number } | { at: Vector3; radius: number; height: number };
 
 const a = new Vector3(), b = new Vector3(), c = new Vector3(), d = new Vector3(), e = new Vector3(), n = new Vector3();
 const X = new Vector3(), Y = new Vector3(), Z = new Vector3();
@@ -84,6 +95,19 @@ function frame(x: Vector3, up: Vector3, out: Quaternion): Quaternion {
 export class Ragdoll {
   /** Where the points are, in the scene (for a debug view, or to hit the doll again); `radius` is the ball's, in the scene's metres. */
   readonly points: { bone: BoneName; at: Vector3; radius: number }[];
+  /**
+   * What else is solid, besides the terrain: the game's to set, and to keep where the things are (a crate that is
+   * pushed, someone who walks). Points are put out of them by the shortest way and rubbed on them as on the ground.
+   */
+  solids: Solid[] = [];
+  /** Points that are no longer there (past a stump), each held on the point that is the stump's end. */
+  private pins: [number, number][] = [];
+  /** Per leg: 0 whole, 1 cut below the knee, 2 above it. */
+  private cut = [0, 0];
+  private speed = 0;
+  /** Per point: where it was last clear of every wall (x and z; y is 1 once there is such a place). */
+  private free: Vector3[] = POINTS.map(() => new Vector3());
+  private tipped = 0;
   private prev: Vector3[];
   private was: Vector3[];
   private seen: Vector3[];
@@ -164,6 +188,7 @@ export class Ragdoll {
       if (opts.velocity) a.add(opts.velocity);
       this.was[i].copy(a);
     });
+    this.stumps();
     if (opts.blow) {
       let bone: BoneName | null = opts.blow.bone, at = -1;
       for (; bone && at < 0; bone = BONE_PARENT[bone] as BoneName | null) at = POINTS.findIndex(([name]) => name === bone);
@@ -174,7 +199,8 @@ export class Ragdoll {
       this.prev[i].copy(p.at).addScaledVector(this.was[i].clampLength(0, FASTEST * s), -STEP);
       // a ball no bigger than the room the pose gave it: a foot that stands is on the ground, not in it
       const room = p.at.y - this.terrain.ground(p.at.x, p.at.z, p.at.y);
-      p.radius = Math.min(Math.max(room, 0.012 * s), POINTS[i][1] * s);
+      p.radius = Math.min(Math.max(room, 0.012 * s), this.size[i] * s);
+      this.free[i].set(0, 0, 0);
     });
     this.rest = STICKS.map(([i, j]) => P[i].at.distanceTo(P[j].at));
     const len = (i: number, j: number) => P[i].at.distanceTo(P[j].at);
@@ -204,8 +230,67 @@ export class Ragdoll {
     });
     this.state = 'on';
     this.frozen = false;
-    this.left = this.age = this.still = this.faded = 0;
+    this.left = this.age = this.still = this.faded = this.tipped = this.speed = 0;
     this.pose();
+  }
+
+  /**
+   * A limb that ends in a stump: the doll's ends there too. The point past the cut is drawn in to the stump's end and
+   * weighs little, and what was beyond it is held on it. A false leg or hand that is worn is a limb like any.
+   */
+  private stumps(): void {
+    const P = this.points, f = this.flex, J = f.rig.joints;
+    this.w = POINTS.map(([, , mass]) => 1 / mass);
+    this.size = POINTS.map(([, radius]) => radius);
+    this.pins = [];
+    this.cut = [0, 0];
+    for (const st of stumpsOf(f.rig, f.getMissing())) {
+      if (f.getPart(st.limb === 'leg' ? 'falseleg' : 'falsehand')) continue;
+      const k = st.side === 'L' ? 0 : 1, thigh = st.at === 'thigh';
+      // the stick the cut is on, and how far along it
+      const [from, end] = st.limb === 'hand' ? [EL[k], WR[k]] : thigh ? [HJ[k], KN[k]] : [KN[k], AN[k]];
+      const along = Math.min(Math.max(st.centre.distanceTo(J[POINTS[from][0]]) / J[POINTS[end][0]].distanceTo(J[POINTS[from][0]]), 0.15), 1);
+      P[end].at.lerpVectors(P[from].at, P[end].at, along);
+      this.was[end].lerpVectors(this.was[from], this.was[end], along);
+      this.w[end] = 1 / (POINTS[end][2] * 0.3);
+      this.size[end] = POINTS[from][1];
+      if (st.limb === 'leg') {
+        this.cut[k] = thigh ? 2 : 1;
+        for (const i of thigh ? [AN[k], TOE[k]] : [TOE[k]]) {
+          this.pins.push([i, end]);
+          P[i].at.copy(P[end].at);
+          this.was[i].copy(this.was[end]);
+          this.w[i] = 100;
+          this.size[i] = 0.012;
+        }
+      }
+    }
+  }
+  private size: number[] = [];
+  private pinned(): void {
+    for (const [i, to] of this.pins) (this.points[i].at.copy(this.points[to].at), this.prev[i].copy(this.prev[to]));
+  }
+
+  /**
+   * On its side, low and all but still: tipped over onto the nearer of its back and its front, so that it gets up
+   * from a way of lying there is a clip for. Gives true while it is at it.
+   */
+  private tip(): boolean {
+    const P = this.points, s = this.s, g = this.terrain;
+    if (this.tipped >= TIP_FOR || this.age < 0.3 || this.speed > 0.9 * s) return false;
+    for (const i of [CHEST, HIPS]) if (P[i].at.y - g.ground(P[i].at.x, P[i].at.z, P[i].at.y) > 0.45 * s) return false;
+    a.copy(P[SH[0]].at).sub(P[SH[1]].at);
+    n.crossVectors(a, b.copy(P[NECK].at).sub(P[CHEST].at)).normalize();
+    const flat = Math.abs(n.y);
+    if (flat >= FLAT_ENOUGH) return false;
+    this.tipped += STEP;
+    // the upper shoulder and hip go over backwards for the back, forwards for the front; the middle goes half as far
+    d.copy(n).setY(0).normalize().multiplyScalar((n.y >= 0 ? -1 : 1) * TIP * s * STEP * STEP * (1 - flat / FLAT_ENOUGH));
+    const sh = a.y > 0 ? 0 : 1, hj = P[HJ[0]].at.y > P[HJ[1]].at.y ? 0 : 1;
+    P[SH[sh]].at.add(d);
+    P[HJ[hj]].at.add(d);
+    for (const i of [CHEST, NECK, HEAD, HIPS]) P[i].at.addScaledVector(d, 0.5);
+    return true;
   }
 
   /** The turn of the pelvis and of the chest, from the points. */
@@ -247,6 +332,7 @@ export class Ragdoll {
   private step(): void {
     const P = this.points, s = this.s, ground = this.terrain;
     this.age += STEP;
+    const tipping = this.tip();
     // the air takes a little; what lies on the ground is soft, and what is left of its motion goes into it
     const soft = 0.985 - 0.1 * smooth(0.6, 2.4, this.age);
     let had = 0;
@@ -257,6 +343,7 @@ export class Ragdoll {
       this.prev[i].copy(p.at);
       p.at.add(a).y -= GRAVITY * STEP * STEP;
     });
+    this.pinned();
     const energy = () => P.reduce((sum, p, i) => sum + p.at.distanceToSquared(this.prev[i]) / this.w[i], 0);
     this.frames(q, q2);
     const [hx, hy, hz, cx, cz] = this.axes;
@@ -279,6 +366,9 @@ export class Ragdoll {
         for (const i of [EL[k], WR[k]]) this.outOf(i, HIPS, CHEST, 0.11 * s + P[i].radius);
       }
       P.forEach((p, i) => {
+        // (the walls every third round: the ground is asked five times a point for them)
+        if (round % 3 === 0) this.wall(i);
+        for (const solid of this.solids) this.keepOut(i, solid);
         const y = ground.ground(p.at.x, p.at.z, p.at.y) + p.radius;
         if (p.at.y >= y) return;
         // it is rubbed to a stop as hard as it is pressed down, and does not spring back up
@@ -289,6 +379,7 @@ export class Ragdoll {
         p.at.y = y;
         if (prev.y < y) prev.y = y;
       });
+      this.pinned();
     }
     // sticks and limits pressed against each other would keep the body churning: it may not end a step with more
     // motion than it came with and its weight gave it by coming down
@@ -301,11 +392,56 @@ export class Ragdoll {
     // still: by the motion of its weight, so that a hand that twitches does not keep a body awake
     let weight = 0;
     for (const k of this.w) weight += 1 / k;
-    this.still = Math.sqrt(energy() / weight) / STEP < STILL * s ? this.still + STEP : 0;
+    this.speed = Math.sqrt(energy() / weight) / STEP;
+    // (not while it is being tipped off its side: it is not lying yet)
+    // and one that has lain a good while is let be with a little more motion left in it: a heap can go on creeping
+    this.still = this.speed < STILL * s * (1 + 3 * smooth(3, 5, this.age)) && !tipping ? this.still + STEP : 0;
     if (this.still >= STILL_FOR) {
       this.frozen = true;
       P.forEach((p, i) => this.prev[i].copy(p.at));
     }
+  }
+
+  /**
+   * The terrain as a wall: where the ground stands more than a step above a point's ball, the point has come up
+   * against something (an overhang counts: the ground is a height and no more). It is put back beside it, to the last
+   * place it was clear, along the one way that does it: so it slides along a wall and is not stuck to it. What is lower
+   * than a step it lands on; a point that started inside is left until it is out.
+   */
+  private wall(i: number): void {
+    const p = this.points[i], at = p.at, free = this.free[i], g = this.terrain, r = p.radius, top = at.y + WALL * this.s - r;
+    const clear = (x: number, z: number) => g.ground(x, z) <= top && g.ground(x + r, z) <= top && g.ground(x - r, z) <= top && g.ground(x, z + r) <= top && g.ground(x, z - r) <= top;
+    if (clear(at.x, at.z)) return void free.set(at.x, 1, at.z);
+    if (!free.y) return;
+    if (clear(free.x, at.z)) at.x = free.x;
+    else if (clear(at.x, free.z)) at.z = free.z;
+    else (at.x = free.x), (at.z = free.z);
+  }
+
+  /** A point put out of a solid by the shortest way, rubbed on it as on the ground, and not sprung back off it. */
+  private keepOut(i: number, solid: Solid): void {
+    const p = this.points[i], at = p.at, r = p.radius, o = solid.at;
+    const box = 'size' in solid, h = box ? solid.size.y : solid.height, y = at.y - o.y;
+    if (y <= -r || y >= h + r) return;
+    const dx = at.x - o.x, dz = at.z - o.z, top = h + r - y;
+    let depth: number;
+    if (box) {
+      const yaw = solid.yaw ?? 0, cs = Math.cos(yaw), sn = Math.sin(yaw);
+      const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs, ex = solid.size.x / 2 + r - Math.abs(lx), ez = solid.size.z / 2 + r - Math.abs(lz);
+      if (ex <= 0 || ez <= 0) return;
+      if (top <= ex && top <= ez) (n.set(0, 1, 0), (depth = top));
+      else if (ex < ez) (n.set(cs, 0, -sn).multiplyScalar(lx < 0 ? -1 : 1), (depth = ex));
+      else (n.set(sn, 0, cs).multiplyScalar(lz < 0 ? -1 : 1), (depth = ez));
+    } else {
+      const far = Math.hypot(dx, dz), side = solid.radius + r - far;
+      if (side <= 0) return;
+      if (top <= side) (n.set(0, 1, 0), (depth = top));
+      else (far > 1e-6 ? n.set(dx / far, 0, dz / far) : n.set(1, 0, 0), (depth = side));
+    }
+    at.addScaledVector(n, depth);
+    const prev = this.prev[i], off = c.copy(at).sub(prev).dot(n), slid = c.addScaledVector(n, -off).length();
+    if (slid > 1e-9) at.addScaledVector(c, -Math.min((GRIP * depth) / slid, 1));
+    if (off > 0) prev.addScaledVector(n, off);
   }
 
   /** Two points held `len` apart, or (`least`) no nearer than it; each gives way as it is light. */
@@ -430,8 +566,15 @@ export class Ragdoll {
       W.get(hand)!.copy(W.get(lower)!).multiply(this.local.get(hand)!);
       this.put(hand);
       const [thigh, shin, foot, toes] = [B(`${side}UpperLeg`), B(`${side}LowerLeg`), B(`${side}Foot`), B(`${side}Toes`)];
-      this.limb(thigh, shin, foot, P[KN[k]].at, P[AN[k]].at, this.hinge[2 + k]);
-      this.aim(foot, toes.position, P[TOE[k]].at);
+      // (what is past a stump goes on as its bone had it: there is nothing of it to see)
+      if (this.cut[k] === 2) {
+        this.aim(thigh, shin.position, P[KN[k]].at);
+        this.put(thigh);
+        W.get(shin)!.copy(W.get(thigh)!).multiply(this.local.get(shin)!);
+        this.put(shin);
+      } else this.limb(thigh, shin, foot, P[KN[k]].at, P[AN[k]].at, this.hinge[2 + k]);
+      if (this.cut[k]) W.get(foot)!.copy(W.get(shin)!).multiply(this.local.get(foot)!);
+      else this.aim(foot, toes.position, P[TOE[k]].at);
       this.put(foot);
       W.get(toes)!.copy(W.get(foot)!).multiply(this.local.get(toes)!);
       this.put(toes);

@@ -1,6 +1,6 @@
 // One body kept on its feet, or not: its balance and its rag doll, for the player and for the others alike.
 import * as THREE from 'three';
-import { Balancer, BoneName, ClipName, Contact, Flexoid, Landing, Ragdoll, Terrain, Upset } from '../../src';
+import { Balancer, BoneName, ClipName, Contact, Flexoid, Landing, Ragdoll, Solid, Terrain, Upset } from '../../src';
 import type { Actor } from './actor';
 
 const _hips = new THREE.Vector3();
@@ -12,7 +12,8 @@ export class Footing {
   private doll: Ragdoll | null = null;
   private made: Flexoid | null = null;
 
-  constructor(private actor: () => Actor, private terrain: Terrain) {}
+  /** `solids`: what the body can lie against when it is down, asked for while it is. */
+  constructor(private actor: () => Actor, private terrain: Terrain, private solids: () => Solid[] = () => []) {}
 
   /** A character rebuilt is another body: it stands again with a balance and a doll of its own. */
   private make(): void {
@@ -32,9 +33,9 @@ export class Footing {
   }
 
   /** A blow. A step's flinch is played and a fall is begun here; what came of it is for the game's own state. */
-  hit(c: Contact, braced: number): Upset | null {
-    const up = this.balance.hit(c, braced), a = this.actor();
-    if (up?.kind === 'step') a.play(up.clip, { fade: 0.06 });
+  hit(c: Contact, braced: number, yaw: number): Upset | null {
+    const up = this.balance.hit(c, braced, yaw), a = this.actor();
+    if (up?.kind === 'step') a.play(up.clip, { fade: 0.06, mirror: up.mirror });
     else if (up?.kind === 'fall') this.fall(up.velocity, { bone: c.bone, dir: c.blow!.dir, speed: c.blow!.speed });
     return up;
   }
@@ -69,6 +70,7 @@ export class Footing {
     this.make();
     const doll = this.doll!, bal = this.bal!, a = this.actor();
     // (every frame, standing too: it is how the doll knows what motion a fall starts with)
+    if (doll.active && !doll.atRest) doll.solids = this.solids();
     doll.update(sim);
     if (!doll.active || !doll.atRest || bal.state === 'rising') return null;
     if (bal.state !== 'limp') bal.down();

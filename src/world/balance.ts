@@ -7,8 +7,8 @@ import type { Balance, Contact } from './contact';
 export type Upset =
   /** Taken standing: nothing to play, the trunk gives and comes back (`tilt`). */
   | { kind: 'lean' }
-  /** A step or two to catch it: `clip` is the flinch that suits where it landed; the body is carried along by `push` meanwhile. */
-  | { kind: 'step'; clip: ClipName; dir: Vector3 }
+  /** A step or two to catch it: `clip` is the flinch that suits where it landed and where it came from (`mirror`: played the other way round); the body is carried along by `push` meanwhile. */
+  | { kind: 'step'; clip: ClipName; mirror?: boolean; dir: Vector3 }
   /** Off its feet: hand the body to a rag doll with this speed. `out`: seconds it lies before it tries to rise. */
   | { kind: 'fall'; velocity: Vector3; bone: BoneName; out: number };
 
@@ -57,9 +57,10 @@ export class Balancer implements Balance {
 
   /**
    * A blow. `braced`: 0..1, how set the body was for it (standing square and still 1; in the air or mid-stride 0),
-   * which is worth a third on both limits. Null while it is already down.
+   * which is worth a third on both limits. `facing`: the body's turn about Y (radians, +Z at 0), so that the steps go
+   * the way it is thrown: back (`Stagger`), forward (`Stumble`) or aside (`StaggerSide`). Null while it is already down.
    */
-  hit(c: Contact, braced = 0.5): Upset | null {
+  hit(c: Contact, braced = 0.5, facing?: number): Upset | null {
     const b = c.blow;
     if (!b || this.state === 'limp' || this.state === 'falling') return null;
     const dir = new Vector3(b.dir.x, 0, b.dir.z);
@@ -80,7 +81,13 @@ export class Balancer implements Balance {
     }
     if (p > stand * set) {
       this.state = 'stepping';
-      const clip: ClipName = p > 1.3 * this.k ? 'Stagger' : head ? 'HitHead' : c.bone === 'Hips' || c.bone === 'Spine' ? 'HitGut' : 'Hit';
+      if (p > 1.3 * this.k || (facing !== undefined && p > 0.9 * this.k)) {
+        // thrown which way, as the body sees it: ahead of it, or to its left
+        const to = this.push, ahead = facing === undefined ? -1 : (to.x * Math.sin(facing) + to.z * Math.cos(facing)) / p, aside = facing === undefined ? 0 : (to.x * Math.cos(facing) - to.z * Math.sin(facing)) / p;
+        if (Math.abs(aside) > 0.7) return { kind: 'step', clip: 'StaggerSide', mirror: aside < 0, dir };
+        return { kind: 'step', clip: ahead > 0 ? 'Stumble' : 'Stagger', dir };
+      }
+      const clip: ClipName = head ? 'HitHead' : c.bone === 'Hips' || c.bone === 'Spine' ? 'HitGut' : 'Hit';
       return { kind: 'step', clip, dir };
     }
     return { kind: 'lean' };

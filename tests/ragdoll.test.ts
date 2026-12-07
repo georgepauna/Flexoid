@@ -126,4 +126,43 @@ describe('rag doll', () => {
     expect(at(f, 'Hips').y).toBeLessThan(0.35);
     expect(at(f, 'Hips').x).toBeGreaterThan(0.3);
   });
+  it('lies against what is solid, flat on its back or its front, and ends where a stump does', () => {
+    const facing = (doll: Ragdoll) => {
+      const at = (bone: BoneName) => doll.points.find((p) => p.bone === bone)!.at;
+      return at('LeftUpperArm').clone().sub(at('RightUpperArm')).cross(at('Neck').clone().sub(at('Chest'))).normalize().y;
+    };
+    const run = (f: Flexoid, doll: Ragdoll, blow: [BoneName, number, number, number, number], each?: () => void) => {
+      for (let i = 0; i < 6; i++) (f.update(DT), doll.update(DT));
+      doll.start({ blow: { bone: blow[0], dir: new Vector3(blow[1], blow[2], blow[3]), speed: blow[4] } });
+      for (let i = 0; i < 360 && !doll.atRest; i++) (f.update(DT), doll.update(DT), each?.());
+      expect(doll.atRest).toBe(true);
+    };
+    // shoved back into a box, a post beside it, and a wall that is only the terrain's height
+    const f = new Flexoid(PRESETS.Scrapper);
+    const box = { at: new Vector3(0, 0, -1), size: new Vector3(1.2, 0.6, 0.6) }, post = { at: new Vector3(0.5, 0, 0.4), radius: 0.2, height: 2 };
+    const doll = new Ragdoll(f, { ground: (x, _z, from) => ((h) => (from !== undefined && h > from + 0.36 ? 0 : h))(x < -0.7 ? 2 : 0) });
+    doll.solids = [box, post];
+    f.play('Idle', { fade: 0 });
+    let deepest = 0;
+    run(f, doll, ['Chest', -0.6, 0, -1, 4], () => {
+      for (const p of doll.points) {
+        const dx = Math.abs(p.at.x - box.at.x) - box.size.x / 2, dz = Math.abs(p.at.z - box.at.z) - box.size.z / 2, dy = p.at.y - box.size.y;
+        deepest = Math.max(deepest, Math.min(-dx, -dz, -dy) + p.radius, post.radius + p.radius - Math.hypot(p.at.x - post.at.x, p.at.z - post.at.z), -0.7 + p.radius - p.at.x);
+      }
+    });
+    expect(deepest).toBeLessThan(0.02);
+    // a fall that used to end on its side
+    const g = new Flexoid(PRESETS.Knight), side = new Ragdoll(g);
+    g.play('Idle', { fade: 0, at: 0.78 });
+    run(g, side, ['Hips', 1, 0, 0, 5]);
+    expect(Math.abs(facing(side))).toBeGreaterThan(0.6);
+    // a leg that ends below the knee: nothing of the doll goes on past the stump
+    const h = new Flexoid({ ...PRESETS.Scrapper, missing: { leg: 'L', legAt: 'shin' } }), cut = new Ragdoll(h);
+    h.play('Idle', { fade: 0 });
+    const far = (doll: Ragdoll, a: BoneName, b: BoneName) => doll.points.find((p) => p.bone === a)!.at.distanceTo(doll.points.find((p) => p.bone === b)!.at);
+    run(h, cut, ['Chest', 0, 0, -1, 4], () => {
+      expect(far(cut, 'LeftLowerLeg', 'LeftFoot')).toBeLessThan(0.5 * far(cut, 'RightLowerLeg', 'RightFoot'));
+      expect(far(cut, 'LeftFoot', 'LeftToes')).toBeLessThan(1e-6);
+    });
+  });
 });

@@ -1,6 +1,6 @@
 // The others in the World view: one who stands about, one who walks a round, and the room each of the three takes.
 import * as THREE from 'three';
-import { BoneName, ClipName, Contact, leanTrunk, Locomotion, MeetEvent, Met, PRESETS, Room, Rooms, steer, Terrain, turnChest, turnHead } from '../../src';
+import { BoneName, ClipName, Contact, Solid, leanTrunk, Locomotion, MeetEvent, Met, Planter, PRESETS, Room, Rooms, steer, Terrain, turnChest, turnHead } from '../../src';
 import { Actor } from './actor';
 import { Footing } from './footing';
 import type { App } from './app';
@@ -23,6 +23,8 @@ class Other {
   readonly room: Room = { at: this.body.pos, radius: 0.28, height: 1.75, going: new THREE.Vector3(), mass: 70 };
   readonly drift = new THREE.Vector3();
   readonly foot: Footing;
+  /** Its feet held where they come down, as the player's are. */
+  readonly feet: Planter;
   met!: Met;
   yaw: number;
   state: 'free' | 'hit' | 'down' | 'up' = 'free';
@@ -36,34 +38,41 @@ class Other {
   /** Held up by someone it did not look out for: until the next mark of its round it does. */
   stuck = 0;
   wary = false;
-  go: Locomotion | null = null;
+  readonly go: Locomotion;
+  /** The stander's spot, and whether it is on its way back there. */
+  readonly home = new THREE.Vector3();
+  homeYaw = 0;
+  homing = false;
   readonly tube = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.CylinderGeometry(1, 1, 1, 16).translate(0, 0.5, 0)), new THREE.LineBasicMaterial({ color: '#f2c230' }));
 
-  constructor(readonly name: string, preset: string, readonly walks: boolean, x: number, z: number, yaw: number, terrain: Terrain) {
+  constructor(readonly name: string, preset: string, readonly walks: boolean, x: number, z: number, yaw: number, terrain: Terrain, solids: (but: Body) => Solid[]) {
     const a = (this.actor = new Actor(PRESETS[preset], 2, name));
-    this.foot = new Footing(() => a, terrain);
+    this.foot = new Footing(() => a, terrain, () => solids(this.body));
+    this.feet = new Planter(a.flex, terrain);
     a.preset = preset;
     a.rest = null;
     this.body.pos.set(x, 0, z);
-    this.yaw = yaw;
+    this.home.set(x, 0, z);
+    this.yaw = this.homeYaw = yaw;
     a.onEnd = (clip) => {
       if (clip === 'GetUp' || clip === 'GetUpFront') (this.foot.up(), this.free());
-      else if (clip === 'Hit' || clip === 'HitHead' || clip === 'HitGut' || clip === 'Stagger') this.free();
+      else if (clip === 'Hit' || clip === 'HitHead' || clip === 'HitGut' || clip === 'Stagger' || clip === 'Stumble' || clip === 'StaggerSide') this.free();
     };
-    if (walks) this.go = new Locomotion(a.flex, { play: (clip, opts) => a.play(clip, opts) });
-    else a.play(QUIET[0]);
+    this.go = new Locomotion(a.flex, { play: (clip, opts) => a.play(clip, opts) });
+    if (!walks) a.play(QUIET[0]);
   }
 
   free(): void {
     this.state = 'free';
-    this.go?.reset();
+    this.go.reset();
+    this.homing = false;
     if (!this.walks) this.actor.play(QUIET[this.quiet], { fade: 0.3 });
   }
 
   /** Knocked: taken standing, staggered, or down, as its balance has it. */
   struck(c: Contact): void {
     if (this.state === 'down' || this.state === 'up') return;
-    const up = this.foot.hit(c, this.walks && this.state === 'free' ? 0.4 : 1);
+    const up = this.foot.hit(c, this.walks && this.state === 'free' ? 0.4 : 1, this.yaw);
     if (!up || up.kind === 'lean') return;
     this.go?.reset();
     this.state = up.kind === 'fall' ? 'down' : 'hit';
@@ -74,6 +83,16 @@ class Other {
     out.set(0, 0, 0);
     if (this.state !== 'free') return 0;
     if (!this.walks) {
+      // moved off its spot (shoved, knocked down, carried by the belt): it walks back, and turns the way it stood
+      const p = this.body.pos;
+      _v.set(this.home.x - p.x, 0, this.home.z - p.z);
+      const far = _v.length();
+      if (far > (this.homing ? 0.12 : 0.45)) {
+        this.homing = true;
+        steer(this.room, seen, _v.multiplyScalar(this.go.speedOf('Walk') / far), 1, 1.6, out);
+        return out.length();
+      }
+      if (this.homing) (this.homing = false), this.go.reset(), this.actor.play(QUIET[this.quiet], { fade: 0.3 });
       // a way of standing is held a while, then another
       if ((this.held += sim) > 7) (this.held = 0), this.actor.play(QUIET[(this.quiet = (this.quiet + 1) % QUIET.length)], { fade: 0.5 });
       return 0;
@@ -90,7 +109,7 @@ class Other {
       return 0;
     }
     // every third lap at a jog
-    const pace = this.go!.speedOf(this.lap % 3 === 2 ? 'Jog' : 'Walk');
+    const pace = this.go.speedOf(this.lap % 3 === 2 ? 'Jog' : 'Walk');
     if (this.met.slow < 0.5 ? (this.stuck += sim) > 0.5 : ((this.stuck = 0), false)) this.wary = true;
     steer(this.room, seen, _v.multiplyScalar(pace / left), this.wary ? 1 : CARE[this.lap % CARE.length], 1.6, out);
     return out.length();
@@ -118,7 +137,7 @@ export class Others {
   private root: THREE.Object3D | null = null;
   private crate: Room = { at: new THREE.Vector3(), radius: 0.62, height: 0.8, going: new THREE.Vector3(), mass: Infinity };
 
-  constructor(private app: App, private things: () => Thing[], private floorAt: (x: number, z: number) => number, private crateAt: () => THREE.Vector3) {
+  constructor(private app: App, private things: () => Thing[], private floorAt: (x: number, z: number) => number, private crateAt: () => THREE.Vector3, private solids: (but: Body) => Solid[]) {
     this.me = this.rooms.add(this.mine, 'you');
     this.marks.userData.noInk = true;
     this.marks.add(this.tube);
@@ -126,7 +145,7 @@ export class Others {
 
   private terrain: Terrain = { ground: (x, z, from) => ((h) => (from !== undefined && h > from + 0.36 ? 0 : h))(this.floorAt(x, z)) };
   private make(): void {
-    this.list = [new Other('stander', 'Mechanic', false, 0.6, 3.5, Math.PI, this.terrain), new Other('walker', 'Hiker', true, ROUND[4][0], ROUND[4][1], 0, this.terrain)];
+    this.list = [new Other('stander', 'Mechanic', false, 0.6, 3.5, Math.PI, this.terrain, this.solids), new Other('walker', 'Hiker', true, ROUND[4][0], ROUND[4][1], 0, this.terrain, this.solids)];
     for (const o of this.list) this.marks.add(o.tube);
   }
 
@@ -162,12 +181,14 @@ export class Others {
    * Once a frame, before the player moves: everyone means to go somewhere, the others go, and the three are kept out
    * of each other. Gives how far the player is to be moved by it, metres; `slow`, `told` and the chest's turn (`after`) follow.
    */
-  meet(sim: number, body: Body, yaw: number, speed: number): THREE.Vector3 {
+  meet(sim: number, body: Body, yaw: number, speed: number, down = false): THREE.Vector3 {
     this.met = true;
     this.told = [];
     const r = this.mine, K = body.height / 1.75;
     r.at.copy(body.pos);
-    r.radius = body.radius;
+    // lying, it is not walked into but walked round: nobody is pushed by it, and it takes more room in whoever steers
+    r.radius = down ? 0.65 * K : body.radius;
+    this.me.away = down;
     r.height = body.height;
     r.mass = weight(body.height);
     // held against someone it still means to go: that is what keeps it held
@@ -182,7 +203,8 @@ export class Others {
     for (const o of this.list) {
       const a = o.actor, b = o.body, k = a.height / 1.75;
       b.height = o.room.height = a.height;
-      b.radius = o.room.radius = 0.28 * k;
+      b.radius = 0.28 * k;
+      o.room.radius = (o.state === 'down' ? 0.65 : 0.28) * k;
       o.room.mass = weight(a.height);
       // the world does to them what it does to anyone: wind, a belt, a bar
       const fx = noEffects();
@@ -191,24 +213,23 @@ export class Others {
       const want = o.think(sim, [r, this.crate, ...this.list.filter((x) => x !== o).map((x) => x.room)], _v);
       const asks = want * o.met.slow;
       if (want > 0.1) o.yaw = turnTo(o.yaw, Math.atan2(_v.x, _v.z), 5 * sim);
+      else if (!o.walks && o.state === 'free') o.yaw = turnTo(o.yaw, o.homeYaw, 1.2 * sim);
       o.yaw += fx.spin * sim + o.met.pivot;
-      const pace = o.go && o.state === 'free' ? o.go.update(sim, asks) : 0;
+      const pace = o.state === 'free' && (o.walks || o.homing) ? o.go.update(sim, asks) : 0;
       const go = Math.max(pace, Math.min(want, 0.3 * k));
       o.room.going.set(Math.sin(o.yaw) * go, 0, Math.cos(o.yaw) * go);
       o.met.yaw = o.yaw;
-      o.met.planted = !o.walks && o.state === 'free';
+      o.met.planted = !o.walks && o.state === 'free' && !o.homing;
       o.met.away = o.state === 'down';
       o.drift.addScaledVector(fx.push, sim).multiplyScalar(Math.exp(-2.6 * sim));
       o.foot.balance.shove(fx.push, -0.3 * sim);
       const { carry, stepped } = o.foot.update(sim);
       if (stepped && o.state === 'free') ((o.state = 'hit'), o.go?.reset(), a.play('Stagger', { fade: 0.1 }));
-      b.pos.x += (Math.sin(o.yaw) * pace + fx.carry.x + o.drift.x + carry.x) * sim;
-      b.pos.z += (Math.cos(o.yaw) * pace + fx.carry.z + o.drift.z + carry.z) * sim;
-      b.pos.y = Math.max(0, this.floorAt(b.pos.x, b.pos.z));
+      this.move(b, (Math.sin(o.yaw) * pace + fx.carry.x + o.drift.x + carry.x) * sim, (Math.cos(o.yaw) * pace + fx.carry.z + o.drift.z + carry.z) * sim);
     }
     this.rooms.update(sim);
     for (const o of this.list) {
-      o.body.pos.add(o.met.push);
+      this.move(o.body, o.met.push.x, o.met.push.z);
       o.drift.addScaledVector(o.met.shove, 0.5);
       // run into, it is a blow like any; walked into, it gives to it and no more
       for (const e of o.met.events) if (e.kind === 'bump') o.struck(e.contact.blow!.speed > 1.6 ? e.contact : { ...e.contact, blow: { ...e.contact.blow!, speed: e.contact.blow!.speed * 0.5 } });
@@ -220,6 +241,21 @@ export class Others {
     return this.nudge.copy(this.me.push).addScaledVector(this.shove, sim);
   }
 
+  /** A step over the ground, as the player's: stopped by what is too high to step onto and by the world's edge, each way by itself so that it slides along. */
+  private move(b: Body, dx: number, dz: number): void {
+    const p = b.pos, ok = (x: number, z: number) => this.floorAt(x, z) <= p.y + 0.36 && Math.abs(x) < 34 && Math.abs(z) < 34;
+    if (ok(p.x + dx, p.z)) p.x += dx;
+    if (ok(p.x, p.z + dz)) p.z += dz;
+    p.y = Math.max(0, this.floorAt(p.x, p.z));
+  }
+  /** The others who stand, as posts for a body that falls against them. */
+  standing(but: Body): Solid[] {
+    return this.on ? this.list.filter((o) => o.body !== but && !o.foot.limp).map((o) => ({ at: o.body.pos, radius: o.body.radius * 0.8, height: o.body.height })) : [];
+  }
+  /** How far the player is turned by who it ran into this frame, radians. */
+  get pivot(): number {
+    return this.on ? this.me.pivot : 0;
+  }
   private struck(o: Other, imp: Impact): void {
     this.app.hud.tick(`${imp.by} → ${o.name}  ${imp.speed.toFixed(1)} m/s`, 'hit');
     o.struck({ bone: imp.probe as BoneName, at: imp.at, blow: { dir: imp.dir, speed: imp.speed, mass: Infinity } });
@@ -228,7 +264,7 @@ export class Others {
   /** After the player's own frame: the others are drawn where they are, and everyone shows what a meeting made of them. */
   after(sim: number, player: Actor, body: Body, yaw: number, show: boolean): void {
     // a frame the player was not moved in (on a ladder): the others have theirs all the same
-    if (!this.met) this.meet(sim, body, yaw, 0);
+    if (!this.met) this.meet(sim, body, yaw, 0, false);
     this.met = false;
     player.root.updateWorldMatrix(true, false);
     turnChest(player.flex, player.root, this.on ? this.me.turn : 0, this.on ? this.me.lean : 0);
@@ -238,13 +274,15 @@ export class Others {
       const a = o.actor, b = o.body;
       if (!o.foot.limp) (a.root.position.copy(b.pos), (a.root.rotation.y = o.yaw));
       a.update(sim);
+      o.feet.on = !o.foot.limp && o.state !== 'up';
+      o.feet.update(sim);
       a.root.updateWorldMatrix(true, false);
       const tilt = o.foot.tilt(o.yaw);
       leanTrunk(a.flex, a.root, tilt.back, tilt.aside);
       turnChest(a.flex, a.root, o.met.turn, o.met.lean);
       // down: the doll has it, and it gets up from how it lies
       const rise = o.foot.after(sim);
-      if (rise) (b.pos.copy(rise.at), (o.yaw = rise.yaw), (o.state = 'up'));
+      if (rise) (b.pos.copy(rise.at), (o.yaw = rise.yaw), (o.state = 'up'), o.feet.reset());
       else if (o.foot.limp) (o.foot.hips(_w), b.pos.set(_w.x, Math.max(0, this.floorAt(_w.x, _w.z)), _w.z));
       // the one who stands looks at whoever is near, as far as a neck goes
       let look = 0;

@@ -1,6 +1,6 @@
 // The test ground: one character walked about with the stick, among things that move it, push it and hit it.
 import * as THREE from 'three';
-import { BoneName, ClipMark, ClipName, CLIP_INFO, Locomotion } from '../../src';
+import { BoneName, ClipMark, ClipName, CLIP_INFO, Locomotion, Solid } from '../../src';
 import type { Actor } from './actor';
 import type { App, View } from './app';
 import { presetItem, randomise, stepPreset } from './lists';
@@ -58,7 +58,7 @@ export class World implements View {
   private air = 0;
   private fellFrom = 0;
   /** Its balance, and the rag doll it is when that is lost. */
-  private foot = new Footing(() => this.actor, { ground: (x, z, from) => this.under(x, z, from) });
+  private foot = new Footing(() => this.actor, { ground: (x, z, from) => this.under(x, z, from) }, () => this.solids(this.body));
   /** What the wind and the blows have added to the walk, dying away. */
   private drift = new THREE.Vector3();
   private state: State = 'free';
@@ -79,7 +79,7 @@ export class World implements View {
   private blows: { arrow: THREE.ArrowHelper; left: number }[] = [];
 
   constructor(private app: App) {
-    this.others = new Others(app, () => this.things, (x, z) => this.floorAt(x, z), () => this.crate.pos);
+    this.others = new Others(app, () => this.things, (x, z) => this.floorAt(x, z), () => this.crate.pos, (but) => this.solids(but));
     const pads = [
       new Pad(3.2, 2.2, 'fan', () => this.fan.on, () => this.flip(this.fan)),
       new Pad(-3.4, 3.4, 'belt speed', () => this.mill.on, () => this.beltSpeed()),
@@ -179,6 +179,12 @@ export class World implements View {
   }
   private goFor: unknown = null;
 
+  /** What a body that is down can lie against: the loads on the ground, and whoever stands. */
+  private solids(but: Body): Solid[] {
+    const out: Solid[] = this.loads.filter((l) => !l.carried).map((l) => ({ at: l.object.position.clone().setY(l.object.position.y - l.size.y / 2), size: l.size, yaw: l.object.rotation.y }));
+    if (but !== this.body && !this.foot.limp) out.push({ at: this.body.pos, radius: this.body.radius * 0.8, height: this.body.height });
+    return out.concat(this.others.standing(but));
+  }
   /** The ground for a body that lies: what stands more than a step above it is a wall to it. */
   private under(x: number, z: number, from?: number): number {
     const h = this.floorAt(x, z);
@@ -242,7 +248,7 @@ export class World implements View {
     this.blows.push({ arrow, left: 1.6 });
     if (this.state === 'down' || this.state === 'up') return;
     // set for it standing still, less so in its stride, not at all in the air
-    const up = this.foot.hit({ bone: imp.probe as BoneName, at: imp.at, blow: { dir: imp.dir, speed: imp.speed, mass } }, this.air > 0 ? 0 : this.speed > 0.5 ? 0.4 : 1);
+    const up = this.foot.hit({ bone: imp.probe as BoneName, at: imp.at, blow: { dir: imp.dir, speed: imp.speed, mass } }, this.air > 0 ? 0 : this.speed > 0.5 ? 0.4 : 1, this.yaw);
     // taken standing: the trunk gives and comes back, nothing else changes
     if (!up || up.kind === 'lean') return;
     this.speed = 0;
@@ -256,7 +262,7 @@ export class World implements View {
 
   private ended(clip: ClipName): void {
     if (clip === 'GetUp' || clip === 'GetUpFront') (this.foot.up(), this.free());
-    else if (clip === 'Hit' || clip === 'HitHead' || clip === 'HitGut' || clip === 'Stagger' || clip === 'Land') this.free();
+    else if (clip === 'Hit' || clip === 'HitHead' || clip === 'HitGut' || clip === 'Stagger' || clip === 'Stumble' || clip === 'StaggerSide' || clip === 'Land') this.free();
   }
 
   // ---- the frame ---------------------------------------------------------------------
@@ -343,7 +349,8 @@ export class World implements View {
     this.yaw += fx.spin * sim;
     const from = b.pos.clone();
     // the others: kept out of each other and of this one, and a bump at a run is a blow like any
-    const met = this.others.meet(sim, b, this.yaw, this.speed);
+    const met = this.others.meet(sim, b, this.yaw, this.speed, this.state === 'down');
+    this.yaw += this.others.pivot;
     for (const e of this.others.told) {
       if (e.kind !== 'bump' || this.state === 'down' || this.state === 'up') continue;
       const blow = e.contact.blow!;

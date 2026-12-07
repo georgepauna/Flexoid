@@ -79,4 +79,5 @@ export { Carrier } from './world/carry';
 export { Planter } from './world/plant';
 export { Balancer } from './world/balance';
 export { Ragdoll } from './world/ragdoll';
+export type { Solid } from './world/ragdoll';
 export type { BalancerOptions, Landing, Upset } from './world/balance';
