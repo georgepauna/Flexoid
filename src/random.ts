@@ -100,8 +100,10 @@ function drawConfig(seed: number, opts: RandomOptions): FlexoidConfig {
     if (LATER_PARAMS.includes(p.key)) continue;
     // cluster around the default with the occasional outlier
     const spread = r() < 0.2 ? 1 : 0.45;
-    const v = p.def + (r() + r() - 1) * spread * (r() < 0.5 ? p.def - p.min : p.max - p.def);
-    body[p.key] = Math.round(Math.min(p.max, Math.max(p.min, v)) * 100) / 100;
+    // (the top of the bust slider is for whoever asks for it: a figure drawn at random has the bust it had when the slider ended at 1)
+    const max = p.key === 'bust' ? Math.min(1, p.max) : p.max;
+    const v = p.def + (r() + r() - 1) * spread * (r() < 0.5 ? p.def - p.min : max - p.def);
+    body[p.key] = Math.round(Math.min(max, Math.max(p.min, v)) * 100) / 100;
   }
   if (r() < 0.5) body.bust = 0;
   if (r() < 0.7) body.belly = 0;

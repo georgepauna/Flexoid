@@ -2,6 +2,7 @@ import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpac
 import { addGrid } from '../core/builder';
 import { DEG, TAU, clamp, lerp, smoothstep as ss } from '../core/math';
 import { normalsFromHeight } from '../textures';
+import type { BodyParams } from '../core/params';
 import type { Ctx } from '../parts/types';
 import type { FaceOptions } from './body';
 
@@ -99,6 +100,20 @@ const EYE_SHAPE: Record<FaceOptions['eyes'], [number, number, number]> = {
   sleepy: [0.0148, 0.0062, 0.0054],
   narrow: [0.0146, 0.0066, 0.0047],
 };
+/** An eye is this much bigger than its shape says, at a slider of 1. */
+const EYE_SCALE = 1.1;
+
+/**
+ * Where an eye lies on a face 0.235 m high: its middle from the middle of the face, half its width (`w0`: the half
+ * width of its shape) and its size against that shape. The sliders say how big the eyes are and how far apart, and a
+ * broad face has them further apart; but their inner corners are never in the nose, nor their outer ones round the
+ * side of the head: on a narrow face the biggest eyes are as big as there is room for.
+ */
+export function eyePlace(P: BodyParams, w0 = EYE_SHAPE.round[0]): { xc: number; w: number; es: number } {
+  const IN = 0.0115, out = 0.055 * lerp(1, P.faceWidth, 0.8), k = w0 * (1 - 0.1 * ss(1.12, 1.4, P.cheeks));
+  const es = Math.min(EYE_SCALE * P.eyeSize, (out - IN) / (2 * k)), w = k * es;
+  return { xc: Math.max(Math.min(0.0326 * P.eyeSpacing * lerp(1, P.faceWidth, 0.6), out - w), w + IN), w, es };
+}
 
 /**
  * The tip of the nose in reference space, for what is worn over a nose and is made before the face is. (Of the broad
@@ -177,18 +192,16 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
   for (let i = 1; i < rows; i++) vr[i] /= vr[rows - 1];
 
   // ---- feature layout ---------------------------------------------------------------
-  const es = P0.eyeSize;
   const [w0, hu0, hl0] = EYE_SHAPE[face.eyes];
   // a round, young face has round eyes: less wide, more open, and more iris than white
   const round = ss(1.12, 1.4, P0.cheeks);
   // how deep the eyes are set: deeper on a hard face, hardly at all on a round one
   const set = (1 - 0.5 * round) * lerp(0.6, 1.6, ss(0.85, 1.15, P0.jaw));
-  const w = w0 * es * (1 - 0.1 * round), hu = hu0 * es * (1 + 0.2 * round), hl = hl0 * es * (1 + 0.1 * round);
+  const { xc, w, es } = eyePlace(P0, w0), hu = hu0 * es * (1 + 0.2 * round), hl = hl0 * es * (1 + 0.1 * round);
   // (and so has any wide-open eye, or it is all white and stares)
   const iris = 1 + Math.min(0.3, 0.25 * Math.max(0, es - 1) + 0.1 * round);
   // (a broad face has its eyes and cheekbones further apart)
   const wide = lerp(1, P0.faceWidth, 0.8);
-  const xc = 0.0362 * P0.eyeSpacing * lerp(1, P0.faceWidth, 0.6);
   const ye = FE * HH;
   const ym = FM * HH;
   // a narrow jaw carries a smaller mouth
@@ -252,6 +265,8 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
   const Y = new Float32Array(rows * cols);
   const F = new Float32Array(rows * cols);
   const under = new Float32Array(rows * cols), hole = new Float32Array(rows * cols);
+  // (how much a place is an eye's: all of it between the lids and on them, none a little way off)
+  const inEye = new Float32Array(rows * cols);
   const act = new Float64Array(NOM.length);
   // The lids across an eye, from -1 at the inner corner to 1 at the outer one, as heights over the eye line. The
   // corners lie on a slant, the inner one low, and the opening is a leaf between them: the upper lid climbs quickly out
@@ -534,14 +549,18 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
             // Between the lids. A lid has a thickness: its edge turns in onto the ball, and only behind that is the dark
             // of the opening, which the ball fills.
             const n = row.lidU - row.lidL, at = i - row.lidL;
+            inEye[vi] = 1;
             if (n >= 3 && (at === 1 || at === n - 1)) {
               const lip = Math.min(at === 1 ? 0.0003 : 0.0006, 0.3 * (up - lo));
               _p.y = cy + (at === 1 ? lo + lip : up - lip) * U;
               _p.z = C.z + Math.sqrt(Math.max(0, R * R - (_p.x - C.x) * (_p.x - C.x) - (_p.y - C.y) * (_p.y - C.y))) + 0.0001 * U;
             } else {
-              // (the hollow behind the ball: none at the corners, or its mouth is a wall of skin across the end of the eye)
+              // (the hollow behind the ball: as deep as the eye is open there, so none at the corners, or its mouth is a
+              // wall of skin across the end of the eye. No shallower: the skin goes in through the ball's surface on its
+              // way from a lid's edge, and where it does so at a slant, the line it draws on the ball follows every
+              // facet of the two.)
               const zb = C.z + Math.sqrt(Math.max(0, R * R - (_p.x - C.x) * (_p.x - C.x) - (_p.y - C.y) * (_p.y - C.y)));
-              _p.z = lerp(zb - 0.0005 * U, C.z + 0.55 * R, 1 - ss(0.55, 0.9, Math.abs(sE)));
+              _p.z = Math.max(C.z + 0.55 * R, zb - Math.max(0.0005, up - lo) * U);
             }
           } else {
             // The lids are the sphere, as far as the fold of the upper one. Round them the face comes to the depth the
@@ -559,6 +578,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
             const fx = ex < 0 ? Math.max(0, -ex - w) / Math.max(0.0105, xc - w - 0.001) : Math.max(0, ex - w) / 0.01;
             const fy = ey > up ? Math.max(0, ey - top) / (0.0145 + 0.5 * browUp) : Math.max(0, lo - 0.0015 - ey) / 0.016;
             const t = Math.min(1, Math.hypot(fx, fy));
+            inEye[vi] = 1 - ss(0.04, 0.45, t);
             // (over the lid the skin comes forward at once, as a fold that lies on it, and from there goes up to the brow
             // more and more upright: a full lid, with no ledge of brow over it; beside the eye and under it the lids run out evenly)
             const slant = ey > up && t > 1e-6 ? fy / t : 0;
@@ -570,6 +590,10 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
             const fo = (1 - ss(0.5, 0.95, -sE)) * (1 - ss(0.8, 1.15, sE)) * U * fw;
             if (i === row.crease) _p.z -= 0.0005 * fo;
             else if (ey > top) _p.z += 0.0018 * fo * ss(0, 0.0003, ey - top) * (1 - t) * (1 - t);
+            // (and nowhere is the face behind the ball: small eyes set close and tilted up have the cheek under their
+            // outer corners as deep as the ball is there, and a facet of it comes through)
+            const r2 = R * R - (_p.x - C.x) * (_p.x - C.x) - (_p.y - C.y) * (_p.y - C.y);
+            if (r2 > 0) _p.z = Math.max(_p.z, C.z + Math.sqrt(r2) + 0.00025 * U);
           }
         }
       }
@@ -596,7 +620,9 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
         const p = (i * cols + j) * 3, x = P[p] / U, y = (P[p + 1] - chinY) / U, z = P[p + 2] / U;
         if (y > yNas + 0.012) break;
         const t = y < yS + 0.017 ? reach(y, z - 0.001, 0, 1) - 0.001 : smax(z, upper(x, y) / U, kJ(y)) - z;
-        if (t > 0) P[p + 2] += t * U * F[i * cols + j] * edge;
+        // (an eye set near the nose has its inner corner in the nose's side: there the side gives way to the eye,
+        // whose lids lie on the eyeball, and comes up out of the corner)
+        if (t > 0) P[p + 2] += t * U * F[i * cols + j] * edge * (1 - inEye[i * cols + j]);
       }
       // Under it they are a fan, from a place inside the nose and over its nostrils: from the row on the lip round to
       // the one through the tip, each to where the solid ends that way.

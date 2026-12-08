@@ -4,7 +4,7 @@ import { CarryId, carryTurn, Kept } from '../carry';
 import { loft, LoftOpts, MeshBuilder, rigid, Sink } from '../core/builder';
 import { Dims, Rig, TubeName } from '../core/rig';
 import { Tube } from '../core/tube';
-import { TAU } from '../core/math';
+import { smoothstep, TAU } from '../core/math';
 import { shoulderSkin, ShoulderSkin } from '../body/shoulder';
 import { Limb, Tears } from './tear';
 import { LIMB_SLOTS, stumpCap, Stump, trimLoft } from '../limbs';
@@ -378,8 +378,10 @@ export class Ctx {
     const bust = this.rig.bust;
     if (tb === this.t.torso && bust) {
       // two forms and a hollow to show: what covers a bust is finer than a torso needs otherwise, with a column down the middle
-      const sweep = o.theta ? o.theta[1] - o.theta[0] : TAU;
-      cols = Math.max(cols, o.theta ? Math.ceil(sweep / 0.158) : 40);
+      // (and finer again over a very full one: its forms turn more sharply into the hollow, and two layers cut by
+      // different lines, a shirt and the waistcoat over it, go through each other where their flat faces are wide)
+      const sweep = o.theta ? o.theta[1] - o.theta[0] : TAU, fine = 1 + 0.5 * smoothstep(0.044, 0.066, bust.depth);
+      cols = Math.max(Math.round(cols * fine), o.theta ? Math.ceil((sweep * fine) / 0.158) : 2 * Math.round(20 * fine));
       const mid = o.theta ? (o.theta[0] + o.theta[1]) / 2 : Math.PI / 2;
       const a = typeof o.from === 'function' ? o.from(mid) : (o.from ?? 0);
       const b = typeof o.to === 'function' ? o.to(mid) : (o.to ?? 1);
@@ -389,10 +391,11 @@ export class Ctx {
       // cloth stays as fine at low detail as it is at full
       whole = across && this.detail < 1;
       if (across && (b - a) * tb.length > 0.1 && !o.steps && !o.ks) {
-        if (!whole) dense = typeof rows === 'function' ? (t: number) => rows(t) * 1.35 : rows * 1.35;
+        const more = 1.35 * fine;
+        if (!whole) dense = typeof rows === 'function' ? (t: number) => rows(t) * more : rows * more;
         // an edge that is a line of its own takes rows as a count, evenly spaced: all of them stay
-        else if (typeof o.from === 'function' || typeof o.to === 'function') dense = typeof r === 'function' ? rows : r * 1.35;
-        else dense = (t: number) => (typeof r === 'function' ? r(t) : r) * 1.35 * (t > t0 && t < t1 ? 1 : this.detail);
+        else if (typeof o.from === 'function' || typeof o.to === 'function') dense = typeof r === 'function' ? rows : r * more;
+        else dense = (t: number) => (typeof r === 'function' ? r(t) : r) * more * (t > t0 && t < t1 ? 1 : this.detail);
       }
     }
     this.tears.draw(channel, tb, { ...o, skin, cols: whole ? Math.max(6, Math.round(cols)) : this.n(cols), rows: dense }, sink, (opts) => {

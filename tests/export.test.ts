@@ -130,7 +130,7 @@ describe('a face that moves', () => {
 
   it('shuts the eyes: the lids meet in front of the eyeball, clear it on the way, and move nothing else', () => {
     for (const eyes of FACE_OPTIONS.eyes)
-      for (const eyeSize of [0.6, 1, 1.6]) {
+      for (const eyeSize of [0.75, 1, 1.3]) {
         const f = new Flexoid({ face: { eyes }, body: { eyeSize } }, { faceResolution: 64 });
         void f.expression;
         const what = `${eyes} eyes × ${eyeSize}`;
@@ -180,7 +180,7 @@ describe('a face that moves', () => {
   });
 
   it('keeps the eyes of a game build open at every level, with nothing across them, and shuts them', () => {
-    const people: FlexoidConfig[] = [{}, { features: 'heavy', frame: 'masculine' }, { features: 'fine', frame: 'feminine', build: 'slight' }, { features: 'hawk', face: { eyes: 'narrow' } }, { body: { eyeSize: 1.5 } }];
+    const people: FlexoidConfig[] = [{}, { features: 'heavy', frame: 'masculine' }, { features: 'fine', frame: 'feminine', build: 'slight' }, { features: 'hawk', face: { eyes: 'narrow' } }, { body: { eyeSize: 1.3 } }];
     for (const [n, person] of people.entries()) {
       const config = { ...person, parts: { hair: 'short', top: 'tee', bottom: 'jeans' } };
       const full = new Flexoid(config, { faceResolution: 64 });

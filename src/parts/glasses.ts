@@ -71,7 +71,8 @@ export function fit(c: Ctx, o: { wrap?: number; tilt?: number; out?: number; sea
   const ex = f.eyeL.x;
   const cx = ex * 1.07;
   const W = Math.min(Math.max(0.74 * ex, 1.15 * f.eyeR0), cx - 0.0085 * hs);
-  const cy = f.eyeL.y - 0.0015 * hs;
+  // (a lens is centred a little under the pupil, as glasses are worn)
+  const cy = f.eyeL.y - 0.0025 * hs;
   const wrap = (o.wrap ?? 6) * DEG;
   const tilt = (o.tilt ?? 7) * DEG;
   // the lens plane: a lash's length in front of the cornea, clear of the brow

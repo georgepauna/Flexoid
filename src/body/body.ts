@@ -7,7 +7,7 @@ import { BONE_COUNT, BONE_INDEX, BoneName, FINGERS, FingerName, Skin } from '../
 import { smoothstep } from '../core/math';
 import { TubeName } from '../core/rig';
 import { makeRing, Tube } from '../core/tube';
-import { buildHeadGrid, drawEar, drawHead, HeadGrid, noseTip } from './head';
+import { buildHeadGrid, drawEar, drawHead, eyePlace, FE, HeadGrid, noseTip } from './head';
 import { shoulderSkin, shoulderBlend, SINK } from './shoulder';
 
 export interface FaceOptions {
@@ -52,9 +52,10 @@ export function faceInfo(c: Ctx): FaceInfo {
   const P = c.rig.params;
   // life-size scale: the eyes sit in their sockets, the nose stands proud of the face
   const U = c.d.hh / 0.235;
-  const x = 0.0315 * P.eyeSpacing * U;
+  const x = eyePlace(P).xc * U;
   head.surf(head.m('eyes'), Math.acos(Math.min(1, x / (0.074 * U))), _p, _n);
-  const eyeL = new Vector3(x, c.d.chinY + 0.5 * c.d.hh, _p.z - 0.0043 * U);
+  // (at the height of the eye line itself, where the pupils are: what is worn on the eyes is centred on them, not on the brow)
+  const eyeL = new Vector3(x, c.d.chinY + FE * c.d.hh, _p.z - 0.0043 * U);
   const eyeR = new Vector3(-x, eyeL.y, eyeL.z);
   head.surf(head.m('ears'), 0, _p, _n);
   const earL = _p.clone().add(new Vector3(0.002 * U, 0.02 * U, -0.012 * U));

@@ -290,10 +290,12 @@ describe('people', () => {
     expect(ink(dressed)).toBeGreaterThan(ink(flatTee) + 200);
     expect(ink(h1)).toBe(ink(h0));
     for (const f of [plated, flatTee, h0, h1]) f.dispose();
-    // a fuller bust stands further off the chest and sits lower
-    const full = new Flexoid({ frame: 'feminine', body: { bust: 1 } });
+    // a fuller bust stands further off the chest and sits lower; the fullest is still two forms, apart on bare skin
+    const full = new Flexoid({ frame: 'feminine', body: { bust: 1.5 } });
     expect(full.rig.bust!.depth).toBeGreaterThan(bust.depth * 1.3);
     expect(full.rig.bust!.apexY).toBeLessThan(bust.apexY);
+    expect(full.rig.bust!.height(0, full.rig.bust!.apexY, 0)).toBe(0);
+    expect(full.getBody().bust).toBe(1.5);
     for (const f of [she, flat, dressed, full]) f.dispose();
   });
 
