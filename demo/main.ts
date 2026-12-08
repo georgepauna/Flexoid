@@ -848,9 +848,10 @@ function start(resumed: Saved): void {
     return card(SLOT_LABELS[slot], def?.label ?? 'None', ...kids);
   }
 
-  function paletteRow(label: string, keyName: keyof Palette, tones: string[]): HTMLElement {
-    const current = (flex.getPalette()[keyName] ?? flex.getPalette().hair).toLowerCase();
-    const set = (v: string, repaint: boolean) => {
+  // (`bare`: a first swatch that takes the colour off again, for what the palette may leave out)
+  function paletteRow(label: string, keyName: keyof Palette, tones: string[], bare?: string): HTMLElement {
+    const current = flex.getColor(keyName).toLowerCase(), unset = flex.getPalette()[keyName] === undefined;
+    const set = (v: string | null, repaint: boolean) => {
       flex.setColor(keyName, v);
       if (repaint) paintPanel();
       persist();
@@ -864,10 +865,11 @@ function start(resumed: Saved): void {
       el(
         'div',
         { class: 'swatches' },
-        ...tones.map((t) => {
-          const b = el('button', { class: 'swatch', type: 'button', title: t, ariaPressed: String(t.toLowerCase() === current), onclick: () => set(t, true) });
-          b.style.setProperty('--c', t);
-          b.setAttribute('aria-label', `${label} ${t}`);
+        ...(bare ? [null, ...tones] : tones).map((t) => {
+          const b = el('button', { class: 'swatch', type: 'button', title: t ?? bare!, ariaPressed: String(t ? !unset && t.toLowerCase() === current : unset), onclick: () => set(t, true) });
+          b.style.setProperty('--c', t ?? '#f3ddd3');
+          if (!t) b.textContent = '×';
+          b.setAttribute('aria-label', `${label} ${t ?? bare}`);
           return b;
         }),
         input,
@@ -957,6 +959,8 @@ function start(resumed: Saved): void {
     return [
       whoCard(),
       card('Skin', '', el('div', { class: 'colors' }, paletteRow('Tone', 'skin', SKIN_TONES))),
+      // (how long they are is a slider under Proportions)
+      card('Nails', '', el('div', { class: 'colors' }, paletteRow('Polish', 'nails', ['#b3122b', '#e0457b', '#f2a4b8', '#7a1f3d', '#3a1d5c', '#2f6f8f', '#1c1c20', '#f1e9dc'], 'Unpainted'))),
       el('section', { class: 'card' }, el('header', {}, el('h2', {}, 'Build'), resetLink('Build')), ...sliders('Build')),
       el('section', { class: 'card' }, el('header', {}, el('h2', {}, 'Proportions'), resetLink('Proportions')), ...sliders('Proportions')),
     ];

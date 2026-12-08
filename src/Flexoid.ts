@@ -11,7 +11,7 @@ import { uncover } from './parts/tear';
 import { bustSpan, INK } from './parts/util';
 import { grime } from './core/weather';
 import { Condition, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
-import { makeMaterial, weathered } from './materials';
+import { bareNails, makeMaterial, weathered } from './materials';
 import { shadeFrom, shadeOcclusion } from './core/occlusion';
 import { bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipMark, ClipName, isHanded, itemHand, marksPassed, mouthHand, swings } from './anim/clips';
 import { gestureBones, GestureOptions, Gestures, halvesOf } from './anim/layer';
@@ -33,6 +33,8 @@ const BODY_CHANNELS = {
   // the bowl of the ear, in shadow
   earIn: { kind: 'skin', color: '@skin', shade: 0.6 },
   eye: { kind: 'eye', color: '#ffffff' },
+  // fingernails: a mesh of their own, so that they can be painted
+  nail: { kind: 'plastic', color: '@nails' },
 } as const;
 
 /**
@@ -323,10 +325,16 @@ export class Flexoid {
     return this;
   }
 
-  /** Change skin / hair / eyes / brows / mouth colour. */
-  setColor(key: keyof Palette, color: string): this {
-    this.palette[key] = color;
+  /** Change skin / hair / eyes / brows / mouth / nails colour. `null` for brows or nails: back to following the hair, to unpainted. */
+  setColor(key: keyof Palette, color: string | null): this {
+    if (color === null) {
+      if (key === 'brows' || key === 'nails') delete this.palette[key];
+    } else this.palette[key] = color;
     return this.refreshColors();
+  }
+  /** A colour of the person as it is drawn: what the palette says, or what it follows where the palette leaves it out. */
+  getColor(key: keyof Palette): string {
+    return this.resolveColor(`@${key}`);
   }
 
   setFace(face: Partial<FaceOptions>): this {
@@ -886,7 +894,8 @@ export class Flexoid {
   private resolveColor(spec: string): string {
     if (!spec.startsWith('@')) return spec;
     const k = spec.slice(1) as keyof Palette;
-    return this.palette[k] ?? (k === 'brows' ? this.palette.hair : '#ff00ff');
+    // (unpainted nails are the skin's own tone, paler and pinker)
+    return this.palette[k] ?? (k === 'brows' ? this.palette.hair : k === 'nails' ? bareNails(this.palette.skin) : '#ff00ff');
   }
 
   private bodyColor(channel: keyof typeof BODY_CHANNELS): string {

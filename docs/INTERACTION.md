@@ -412,7 +412,10 @@ moves (a door's handle while the door swings) is a plain `reach` on the handle's
 handling is met by the hand instead:
 
 - **The grasp.** A `SpotGrasp` is a spot for the pad of the thumb and one for the pads of the fingers (and the side
-  the palm is on); a `HandleGrasp` is the middle of a fist on a haft, the way it runs and how thick it is. `gripOn`
+  the palm is on): the fingers curl round the thing and the thumb stands opposite them (a cup), or with `flat` the
+  fingers are laid along its top and the thumb comes up from underneath, the thing in the web between them (a
+  burger, a book). A `HandleGrasp` is the middle of a fist on a haft, the way it runs and how thick it is; one that
+  goes `either` way round is taken palm down or thumb inwards, never palm up from underneath. `gripOn`
   works out where the hand bone has to be for the pads to lie on the spots, with the hand opened as wide as they are
   apart (`handOpen`, from the pads of this rig's own fingers: `handPads`), and `bestGrip` picks, of the grasps the
   thing allows and the turns a `round` one may be taken at, the one the arm comes at most easily. The hand goes to
@@ -481,9 +484,10 @@ both heads at the picture's `aspect`. `clearView` moves a camera out of bodies a
 from: which shot, the cut and the move between are the game's.
 
 **What it does not do.** Without a `Performer` a handled thing sits in the hand by its grasp, but nothing keeps it
-level or takes it to the mouth: that is laid over the clip by the acting layer. The hand is one clamp: the thumb does
-not oppose under the palm, the fingers do not each find their own place, and a thing too wide for it is held by its
-edge. Two hands on one thing (a tray, a box) are the `Carrier`'s, not this. A chair is drawn in after sitting and
+level or takes it to the mouth: that is laid over the clip by the acting layer. The thumb comes round to the fingers
+(`Pose.hand`) and a hand has three shapes for a thing (round it, laid on it, in the fist), but the four fingers move
+as one: they do not each find their own place, a thing too wide for the hand is held by its edge, and nothing is
+changed from one grasp to another in the hand. Two hands on one thing (a tray, a box) are the `Carrier`'s, not this. A chair is drawn in after sitting and
 pushed back before rising; nobody pulls one out from under a table to sit on it, so it still has to stand pulled out
 to begin with. Nothing opens a door by itself: the scene swings it, with a hand on the handle if it likes. While a
 gesture plays the face is the gesture's own unless `expression.face` is set. A watched thing in the watcher's own

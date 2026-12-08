@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { BoneName, CarryId, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, PRESETS, InkRenderer, Ragdoll, recolor, Cloth } from '../src';
+import { BoneName, CarryId, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth } from '../src';
 import { clutter, furniture, PROPS } from './props';
 
 interface Cell {
@@ -46,6 +46,11 @@ interface Cell {
   faceOn?: boolean;
   /** Aim at the face wherever the pose has put the head, from this many head heights away, instead of `y` and `dist`. */
   head?: number;
+  /** Aim at a hand wherever the pose has put it, from this many hand lengths away (`handDist`, default 4), instead of `y` and `dist`; `yaw` and `pitch` are the figure's. */
+  hand?: 'L' | 'R';
+  handDist?: number;
+  /** Both hands shaped so, over whatever the clip does with the fingers (`HandShape` in `src/handling.ts`: `curl`, `thumb`, `oppose`, `flat`, `span`). */
+  fingers?: HandShape;
   /** What a game puts round its people (props.ts), to see what the ink pass makes of it; 'marked' is the same with the wall marked `noInk`. */
   clutter?: boolean | 'marked';
   /** Hold the paint against the light (PaintHold), to see what it does under a hard sun; the sheet's own `paint` is for every cell that does not say. */
@@ -237,6 +242,7 @@ for (const [i, cell] of spec.cells.entries()) {
     if (cell.face.act !== undefined && cell.face.act !== false && cell.anim) face.act(cell.glb ? (window as any).__gltf.animations[0] : f.getClip(cell.anim), cell.time ?? 0, CLIP_INFO[cell.anim].loop, cell.face.act === true ? 0 : cell.face.act);
     face.settle();
   }
+  if (cell.fingers) for (const hand of ['L', 'R'] as const) for (const [name, q] of Object.entries(handPads(f.rig, hand, cell.fingers).q)) f.getBone(name as BoneName).quaternion.fromArray(q);
   const cam0 = { x: Math.sin(((cell.yaw ?? 20) * Math.PI) / 180), z: Math.cos(((cell.yaw ?? 20) * Math.PI) / 180) };
   const paint = cell.paint ?? spec.paint;
   if (paint) new PaintHold(paint === true ? {} : paint).add(cell.glb ? (window as any).__gltf.scene : f.object);
@@ -250,6 +256,18 @@ for (const [i, cell] of spec.cells.entries()) {
   let ty = (cell.y ?? 0.52) * h;
   let tx = ((cell as any).x ?? 0) * h;
   let tz = ((cell as any).z ?? 0) * h;
+  if (cell.hand) {
+    const len = f.rig.dims.handLen * f.rig.K, bone = f.getBone(cell.hand === 'L' ? 'LeftHand' : 'RightHand');
+    bone.updateWorldMatrix(true, false);
+    const at = bone.localToWorld(new THREE.Vector3((cell.hand === 'L' ? 0.55 : -0.55) * len, -0.15 * len, 0));
+    [tx, ty, tz, dist] = [at.x, at.y, at.z, (cell.handDist ?? 4) * len];
+    key.target.position.copy(at);
+    key.position.copy(at).add(new THREE.Vector3(...(spec.keyPos ?? [3.5, 4.2, 2.5])));
+    const sc = key.shadow.camera;
+    sc.left = sc.bottom = -0.45; sc.right = sc.top = 0.45; sc.near = 1; sc.far = 12;
+    sc.updateProjectionMatrix();
+    scene.add(key.target);
+  }
   if (cell.head) {
     const hh = f.rig.dims.hh * f.rig.K;
     const bone = (cell.glb ? (window as any).__gltf.scene : f.object).getObjectByName('Head') as THREE.Object3D;

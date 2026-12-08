@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Object3D, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import '../src/node';
-import { Cast, clearView, closeUp, Flexoid, Framing, graspsFor, gripOn, handled, handOpen, handPads, keepOut, overShoulder, Performer, PRESETS, Seat, Solid, SpotGrasp, twoShot, wayRound } from '../src';
+import { bestGrip, BONE_NAMES, Cast, clearView, closeUp, Flexoid, Framing, graspsFor, gripOn, handled, handOpen, handPads, keepOut, Pose, Solver, overShoulder, Performer, PRESETS, Seat, Solid, SpotGrasp, twoShot, wayRound } from '../src';
 
 const DT = 1 / 60, DEG = Math.PI / 180;
 const TABLE: Solid = { at: new Vector3(0, 0, 1.5), size: new Vector3(1.4, 0.75, 0.8) };
@@ -414,7 +414,59 @@ describe('things that say how they are handled', () => {
     }
     // a wider thing has the hand opened wider, and a hand opens no wider than it can
     expect(handOpen(f.rig, 'R', 0.09).thumb.distanceTo(handOpen(f.rig, 'R', 0.09).fingers)).toBeGreaterThan(handOpen(f.rig, 'R', 0.05).thumb.distanceTo(handOpen(f.rig, 'R', 0.05).fingers) + 0.03);
-    expect(handOpen(f.rig, 'R', 0.5)).toBe(handPads(f.rig, 'R', 0));
+    expect(handOpen(f.rig, 'R', 0.5)).toBe(handOpen(f.rig, 'R', 0.4));
+    expect(handOpen(f.rig, 'R', 0.5).thumb.distanceTo(handOpen(f.rig, 'R', 0.5).fingers)).toBeLessThan(0.2);
+    f.dispose();
+  });
+
+  it('a thumb comes round to face the fingers: across the palm for a thing gripped, by itself in a fist', () => {
+    const f = new Flexoid(PRESETS.Scrapper), across = (p: ReturnType<typeof handPads>) => p.fingers.clone().sub(p.thumb).normalize();
+    // left alone it lies beside the hand; brought round it stands out under the palm, and its pad faces the fingers'
+    const beside = handPads(f.rig, 'L', { curl: 0.5, thumb: 0 }), round = handPads(f.rig, 'L', { curl: 0.5, thumb: 0, oppose: 1, flat: 1, span: 1 });
+    expect(round.thumbFaces.dot(across(round))).toBeGreaterThan(0.85);
+    expect(round.fingersFace.dot(across(round))).toBeLessThan(-0.85);
+    expect(round.thumb.y).toBeLessThan(beside.thumb.y - 0.03 * f.rig.K);
+    expect(Math.abs(round.thumb.z)).toBeLessThan(Math.abs(beside.thumb.z));
+    // (and the same for the other hand, mirrored)
+    const right = handPads(f.rig, 'R', { curl: 0.5, thumb: 0, oppose: 1, flat: 1, span: 1 });
+    expect(right.thumb.distanceTo(round.thumb.clone().multiply(new Vector3(-1, 1, 1)))).toBeLessThan(1e-4);
+    // a fist has the thumb over the fingers without being told
+    const solver = new Solver(f.rig, false), q = (pose: Pose) => solver.solve(pose).q[BONE_NAMES.indexOf('LeftThumbProximal')].clone();
+    const fist = q(new Pose().fingers('L', 1)), open = q(new Pose().fingers('L', 0.2));
+    expect(fist.angleTo(q(new Pose().fingers('L', 1).hand('L', 1)))).toBeLessThan(0.02);
+    expect(open.angleTo(q(new Pose().fingers('L', 0.2).hand('L', 0)))).toBeLessThan(1e-6);
+    expect(fist.angleTo(open)).toBeGreaterThan(0.6);
+    f.dispose();
+  });
+
+  it('fingers laid on a thing have the thumb under it and the hand level over it; a handle is taken from the side the arm is on', () => {
+    const f = new Flexoid(PRESETS.Scrapper), K = f.rig.K;
+    const burger = handled(new Object3D(), { grasps: [{ thumb: [-0.052, -0.03, 0], fingers: [-0.012, 0.041, 0], palm: [-1, 0, 0], round: true, flat: true }] });
+    const grasp = graspsFor(burger, 'R')[0] as SpotGrasp, grip = gripOn(f.rig, 'R', burger, grasp), wide = new Vector3(...grasp.thumb).distanceTo(new Vector3(...grasp.fingers));
+    const pads = handOpen(f.rig, 'R', wide, true), on = (p: Vector3) => p.clone().applyQuaternion(grip.quaternion).add(grip.position), turned = (x: number, y: number, z: number) => new Vector3(x, y, z).applyQuaternion(grip.quaternion);
+    expect(grip.fingers).toBe(pads.q);
+    expect(on(pads.thumb).distanceTo(new Vector3(...grasp.thumb))).toBeLessThan(0.008);
+    expect(on(pads.fingers).distanceTo(new Vector3(...grasp.fingers))).toBeLessThan(0.008);
+    // the back of the hand is up, the hand lies level along the top (a right hand's length is its own -X), the thumb's pad faces up from below
+    expect(turned(0, 1, 0).y).toBeGreaterThan(0.8);
+    expect(Math.abs(turned(-1, 0, 0).y)).toBeLessThan(0.45);
+    expect(pads.thumbFaces.clone().applyQuaternion(grip.quaternion).y).toBeGreaterThan(0.3);
+    // and the wrist is above what the thing stands on
+    expect(grip.position.y).toBeGreaterThan(0);
+    // a thinner thing has the thumb curled up under the same fingers, a thick one has it standing out
+    const gap = (w: number) => ((p) => p.thumb.distanceTo(p.fingers))(handOpen(f.rig, 'R', w * K, true));
+    expect(gap(0.03)).toBeLessThan(0.04 * K);
+    expect(gap(0.11)).toBeGreaterThan(0.1 * K);
+    // a bar across in front of the body, taken either way round: palm down or palm up, and a hand takes it palm down
+    const bar = handled(new Object3D(), { grasps: [{ handle: [0, 0, 0], along: [1, 0, 0], thick: 0.022, either: true }] });
+    bar.position.set(0, 1, 0.4);
+    bar.updateWorldMatrix(true, false);
+    const palm = (g: ReturnType<typeof gripOn>) => new Vector3(0, -1, 0).applyQuaternion(g.quaternion).y;
+    for (const hand of ['L', 'R'] as const) {
+      const g = graspsFor(bar, hand)[0];
+      expect(palm(gripOn(f.rig, hand, bar, g, 0, 0)) * palm(gripOn(f.rig, hand, bar, g, 0, Math.PI)), hand).toBeLessThan(-0.5);
+      expect(palm(bestGrip(f.rig, hand, bar, new Vector3(hand === 'L' ? 0.2 : -0.2, 1.4, 0), new Vector3(1, 0, 0))), hand).toBeLessThan(-0.7);
+    }
     f.dispose();
   });
 

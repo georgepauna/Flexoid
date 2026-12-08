@@ -34,7 +34,8 @@ import type { BoneName } from '../core/bones';
  * | | `turn`: the foot about the shin (what a bent knee lets the shin turn is counted here) | -48 | 48 | 40 |
  * | toes | `curl`: down + / up - | -95 | 45 | 90 up as the heel lifts |
  *
- * A finger only ever curls towards the palm (`Pose.fingers`), so it has no entry.
+ * A finger only ever curls towards the palm (`Pose.fingers`), and a thumb comes round no further than `OPPOSE` in
+ * `pose.ts` takes it (`Pose.hand`), so neither has an entry.
  */
 export interface Range {
   /** Which joint, without its side: `neck`, `spine`, `collar`, `shoulder`, `elbow`, `forearm`, `wrist`, `hip`, `knee`, `ankle`, `toes`. */

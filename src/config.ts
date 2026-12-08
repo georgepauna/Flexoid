@@ -39,6 +39,8 @@ export interface Palette {
   /** Defaults to the hair colour. */
   brows?: string;
   mouth: string;
+  /** Painted fingernails. Left out: unpainted, a paler tone of the skin. */
+  nails?: string;
 }
 
 /** A complete, JSON-serialisable character description. */

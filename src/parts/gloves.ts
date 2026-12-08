@@ -412,6 +412,8 @@ registerPart({
   id: 'fingerless',
   slot: 'gloves',
   label: 'Fingerless gloves',
+  // (it lies on the bare hand, which is drawn without what would come through it)
+  tags: ['onhand'],
   channels: {
     main: { label: 'Leather', color: '#29292c', kind: 'leather' },
     pad: { label: 'Knuckle guard', color: '#46484d', kind: 'rubber' },

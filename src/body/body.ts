@@ -9,6 +9,7 @@ import { TubeName } from '../core/rig';
 import { makeRing, Tube } from '../core/tube';
 import { buildHeadGrid, drawEar, drawHead, eyePlace, FE, HeadGrid, noseTip } from './head';
 import { shoulderSkin, shoulderBlend, SINK } from './shoulder';
+import { bareHand, HAND_FINE } from './hand';
 
 export interface FaceOptions {
   mouth: 'smile' | 'neutral' | 'frown' | 'open';
@@ -221,6 +222,7 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
   const floor = (p: Vector3) => {
     if (p.y < 0) p.y = 0;
   };
+  const allHand = (s: 'L' | 'R') => ((v) => v.length === 1 && v[0][0] < 1e-3 && v[0][1] > 1 - 1e-3)(visible(covers, `hand${s}`));
   for (const s of ['L', 'R'] as const) {
     const sgn = s === 'L' ? 1 : -1;
     // arms and legs grow out of the torso: dense rows where they leave it
@@ -235,7 +237,9 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
         : undefined;
     drawLimb(`arm${s}`, 0.24, torsoGrid(d.shoulderY - 0.09, d.shoulderY + 0.07), 0, armWarp, 32, armRoot, wrist);
     closeStump(`arm${s}`, armWarp, 32);
-    draw(`hand${s}`, 150, undefined, 28);
+    // a hand bare from wrist to fingertips is one skin of its own; under a glove or a stump it is the tube as far as it shows
+    if (allHand(s)) bareHand(c, skin, 'nail', s, c.has('gloves', 'onhand'));
+    if (!allHand(s) || c.detail < HAND_FINE) draw(`hand${s}`, 150, undefined, 28);
     const bare = visible(covers, `foot${s}`);
     const whole = bare.length === 1 && bare[0][0] < 1e-3 && bare[0][1] > 1 - 1e-3;
     const legRoot = limbRoot(c, 'leg', sgn);
@@ -259,6 +263,7 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
   c.sides((side, sgn, bone) => {
     const vis = visible(covers, `hand${side}` as TubeName);
     if (!vis.length || vis[0][0] > 0.2) return;
+    if (allHand(side)) return;
     thumb(c, skin, sgn, 0);
     fingers(c, skin, sgn, 0);
   });
@@ -280,7 +285,7 @@ export function fingers(c: Ctx, channel: string, sgn: number, grow: number): voi
 }
 
 /**
- * One jointed finger (or the thumb): a tapered sweep with a little swell at
+ * One jointed finger (or the thumb) as a glove or a made hand has it: a tapered sweep with a little swell at
  * each knuckle, weighted to its three bones. `grow` puffs it out for gloves.
  */
 export function finger(c: Ctx, channel: string, sgn: number, name: FingerName, grow = 0): void {

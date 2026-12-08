@@ -2,6 +2,10 @@ import { Color, DoubleSide, FrontSide, MeshStandardMaterial } from 'three';
 import { MatKind } from './parts/types';
 import { getTextures, uvRepeat } from './textures';
 
+const NAIL_BARE = new Color('#f4d3c8');
+/** The colour of fingernails that are not painted: the skin's own tone, paler and pinker. */
+export const bareNails = (skin: string): string => '#' + new Color(skin).lerp(NAIL_BARE, 0.42).getHexString();
+
 // Painted, matte surfaces: the comic look comes from the inked textures and the
 // outlines, so the lighting model stays simple and exports as plain glTF PBR.
 const LOOK: Record<MatKind, { roughness: number; metalness: number }> = {

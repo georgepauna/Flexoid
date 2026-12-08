@@ -139,6 +139,12 @@ export class Pose {
   /** Index finger on its own (pointing), where it is not to follow the hand's curl. */
   index: { L: number | null; R: number | null } = { L: null, R: null };
   thumb: { L: number | null; R: number | null } = { L: null, R: null };
+  /** 0..1: the thumb brought round under the palm, its pad turned to the fingers' (see `hand`). */
+  oppose = { L: 0, R: 0 };
+  /** 0..1: the fingers bent at the knuckles alone and straight beyond them (see `hand`). */
+  flat = { L: 0, R: 0 };
+  /** 0..1: the opposed thumb stood out from the palm, for a thing as thick as a hand spans (see `hand`). */
+  span = { L: 0, R: 0 };
   reachL: Reach | null = null;
   reachR: Reach | null = null;
   /** Reaches laid over the first, in order (see `reachOver`). */
@@ -173,6 +179,7 @@ export class Pose {
     this.grips.L = this.grips.R = null;
     this.index.L = this.index.R = null;
     this.thumb.L = this.thumb.R = null;
+    this.oppose.L = this.oppose.R = this.flat.L = this.flat.R = this.span.L = this.span.R = 0;
     this.carryTurn = null;
     this.aside = 0;
     return this;
@@ -194,6 +201,19 @@ export class Pose {
       this.index.R = index;
       this.thumb.R = thumb;
     }
+    return this;
+  }
+
+  /**
+   * How a hand closes on something, on top of `fingers`. `oppose` (0..1) swings the thumb from beside the palm round
+   * under it, its pad turned to face the fingers': what a hand does to have a thing between thumb and fingers, and a
+   * fist to lay its thumb over them. `flat` (0..1) takes the curl to the knuckles and leaves the fingers straight
+   * beyond: fingers laid flat on a thing (a burger, a book, a plate's edge), a hand like a bird's bill. `span` (0..1)
+   * stands the opposed thumb out from the palm, square to it at 1: the hand open for something as thick as it spans.
+   */
+  hand(side: 'L' | 'R' | 'both', oppose: number, flat = 0, span = 0): this {
+    if (side !== 'R') (this.oppose.L = oppose), (this.flat.L = flat), (this.span.L = span);
+    if (side !== 'L') (this.oppose.R = oppose), (this.flat.R = flat), (this.span.R = span);
     return this;
   }
 
@@ -278,7 +298,7 @@ export class Pose {
     [this.footL, this.footR] = [this.footR, this.footL];
     this.footL.x = -this.footL.x;
     this.footR.x = -this.footR.x;
-    for (const o of [this.curl, this.hook, this.index, this.thumb, this.over, this.grips] as { L: unknown; R: unknown }[]) [o.L, o.R] = [o.R, o.L];
+    for (const o of [this.curl, this.hook, this.index, this.thumb, this.oppose, this.flat, this.span, this.over, this.grips] as { L: unknown; R: unknown }[]) [o.L, o.R] = [o.R, o.L];
     [this.reachL, this.reachR] = [this.reachR, this.reachL];
     // a place in a kept thing's own axes: the thing is not mirrored, so its own left changes sides
     const there = (r: Reach): Reach => (r.space === 'carry' ? { ...r, at: [-r.at[0], r.at[1], r.at[2]] } : r);
@@ -314,6 +334,12 @@ const ELBOW: readonly number[] = [0.35, -1, -0.3];
 /** How far the forearm turns, and the wrist bends, to lay a hand along a handle (radians). */
 const ROLL = 2;
 const WRIST = 1.2;
+/** A thumb opposed all the way: degrees its first bone swings under the palm, stands out from it at a span of 1 and turns about itself, and how much less of its own curl that bone then has. */
+export const OPPOSE = { swing: 60, out: 48, turn: 55, less: 0.5 };
+/** How far the thumb of a fist is itself curled, lying over the fingers. */
+export const FIST_THUMB = 0.6;
+/** Fingers laid flat: degrees of bend at the knuckle for a curl of 1 (and the most), and what is left for the two joints beyond. */
+export const FLAT = { knuckle: 150, most: 92, mid: 24, tip: 12 };
 /** The curl of fingers hooked into a mouth the hand lies over. */
 const HOOK = 0.6;
 /** From where the hand takes a kept thing to the mouth of what keeps it, and how far past its way out it goes before it is all the hand's (metres). */
@@ -342,6 +368,7 @@ export function threaded(at: Vector3, q: Quaternion, pull: readonly number[], g:
 const _v = new Vector3();
 const _x = new Vector3();
 const _y = new Vector3();
+const _q2 = new Quaternion();
 const _z = new Vector3();
 
 export function basisQuat(x: Vector3, y: Vector3, z: Vector3): Quaternion {
@@ -502,18 +529,25 @@ export class Solver {
         };
         if (f === 'Thumb') {
           const own = side === 'L' ? p.thumb.L : p.thumb.R;
-          const ct = own === null ? c : clamp(own, 0, 1.1);
-          set('Proximal', _y.set(0.5 * s, -0.85, 0), 26 * ct).premultiply(ry(s * 22 * ct));
+          // a fist lays its thumb over the fingers: left to the hand's own curl, the thumb comes round as the hand closes
+          const fist = own === null ? smoothstep(0.62, 0.95, c) : 0, o = clamp(Math.max(p.oppose[side], fist), 0, 1);
+          const ct = own === null ? lerp(c, Math.min(c, FIST_THUMB), fist) : clamp(own, 0, 1.1);
+          const q = set('Proximal', _y.set(0.5 * s, -0.85, 0), 26 * ct * (1 - OPPOSE.less * o)).premultiply(ry(s * 22 * ct * (1 - o)));
+          // opposed: its first bone swings round under the palm, about the hand's own length and a little forward, and turns about itself until the pad faces the fingers'
+          if (o > 0)
+            q.premultiply(_q2.setFromAxisAngle(_x.set(1, 0, 0), OPPOSE.swing * o * DEG))
+              .premultiply(_q2.setFromAxisAngle(_x.set(0, 0, 1), -s * OPPOSE.out * o * clamp(p.span[side], 0, 1) * DEG))
+              .multiply(_q2.setFromAxisAngle(dir, s * OPPOSE.turn * o * DEG));
           set('Intermediate', _y.set(0.3 * s, -0.6, -0.74), 34 * ct);
           set('Distal', _y.set(0.3 * s, -0.6, -0.74), 46 * ct);
         } else {
           const k = f === 'Index' ? 0.92 : f === 'Little' ? 1.1 : f === 'Ring' ? 1.05 : 1;
           const own = f === 'Index' ? (side === 'L' ? p.index.L : p.index.R) : null;
-          const cf = own === null ? c : clamp(own, 0, 1.1);
+          const cf = own === null ? c : clamp(own, 0, 1.1), fl = clamp(p.flat[side], 0, 1);
           const down = _y.set(0, -1, 0);
-          set('Proximal', down, 76 * cf * k);
-          set('Intermediate', down, 100 * Math.pow(cf, 0.9) * k);
-          set('Distal', down, 62 * cf * k);
+          set('Proximal', down, lerp(76 * cf, Math.min(FLAT.most, FLAT.knuckle * cf), fl) * k);
+          set('Intermediate', down, lerp(100 * Math.pow(cf, 0.9), FLAT.mid * cf, fl) * k);
+          set('Distal', down, lerp(62 * cf, FLAT.tip * cf, fl) * k);
         }
       }
     }

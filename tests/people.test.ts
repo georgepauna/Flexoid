@@ -532,3 +532,76 @@ describe('people', () => {
     expect(count((c) => JSON.stringify(c.parts)).size).toBeGreaterThan(220);
   });
 });
+
+describe('a bare hand', () => {
+  const mesh = (f: FLEXOID.Flexoid, name: string) => f.getMeshes('body').find((m) => m.name === name);
+  const reach = (f: FLEXOID.Flexoid, name: string) => new Box3().setFromBufferAttribute(mesh(f, name)!.geometry.getAttribute('position') as never).max.x;
+
+  it('is one closed skin from the wrist to the fingertips, the same on both sides', () => {
+    const f = new FLEXOID.Flexoid({}), g = mesh(f, 'body_skin')!.geometry, pos = g.getAttribute('position'), idx = g.getIndex()!, K = f.rig.K;
+    const cut = f.rig.dims.wristX * K + 0.012 * K, counts: number[] = [];
+    for (const s of [1, -1]) {
+      // welded by place: the triangles wholly past the wrist, and how many of them meet at every edge
+      const ids = new Map<string, number>(), at: number[] = [], edges = new Map<string, number>();
+      const id = (i: number) => {
+        const key = [pos.getX(i), pos.getY(i), pos.getZ(i)].map((v) => Math.round(v * 1e5)).join(',');
+        if (!ids.has(key)) ids.set(key, at.push(s * pos.getX(i)) - 1);
+        return ids.get(key)!;
+      };
+      let tris = 0;
+      for (let t = 0; t < idx.count; t += 3) {
+        const v = [idx.getX(t), idx.getX(t + 1), idx.getX(t + 2)];
+        if (!v.every((i) => s * pos.getX(i) > cut)) continue;
+        tris++;
+        v.forEach((a, k) => ((x, y) => edges.set(x < y ? `${x} ${y}` : `${y} ${x}`, (edges.get(x < y ? `${x} ${y}` : `${y} ${x}`) ?? 0) + 1))(id(a), id(v[(k + 1) % 3])));
+      }
+      counts.push(tris);
+      expect(tris, 'a palm, four fingers and a thumb').toBeGreaterThan(1500);
+      // no edge with a third triangle on it; an open one only where this test cut the hand off the arm
+      const open = [...edges].filter(([, n]) => n !== 2);
+      expect(open.every(([, n]) => n === 1)).toBe(true);
+      expect(Math.max(...open.flatMap(([e]) => e.split(' ').map((i) => at[+i]))) - cut).toBeLessThan(0.03 * K);
+      expect(open.length).toBeLessThan(80);
+    }
+    expect(counts[0]).toBe(counts[1]);
+    // every finger bone has skin of its own
+    const bones = g.getAttribute('skinIndex'), weights = g.getAttribute('skinWeight'), most = new Map<number, number>();
+    for (let i = 0; i < bones.count; i++) for (let k = 0; k < 4; k++) most.set(bones.getComponent(i, k), Math.max(most.get(bones.getComponent(i, k)) ?? 0, weights.getComponent(i, k)));
+    for (const b of BONE_NAMES.filter((n) => /Thumb|Index|Middle|Ring|Little/.test(n))) expect(most.get(f.skeleton.bones.findIndex((x) => x.name === b)) ?? 0, b).toBeGreaterThan(0.8);
+    // a coarser build has the fingers as grids of their own, which a game build can thin, and its nails still
+    const coarse = new FLEXOID.Flexoid({ detail: 0.8 });
+    expect(mesh(coarse, 'body_skin')!.geometry.getIndex()!.count).toBeLessThan(idx.count);
+    expect(mesh(coarse, 'body_nail')!.geometry.getIndex()!.count).toBeGreaterThan(0);
+    coarse.dispose();
+    f.dispose();
+  });
+
+  it('has nails that are as long as asked, painted or of the skin’s own tone, and gone under a glove that covers them', () => {
+    const f = new FLEXOID.Flexoid({}), nail = () => mesh(f, 'body_nail')!.material as MeshStandardMaterial;
+    expect(f.getColor('nails')).toBe(FLEXOID.bareNails(f.getPalette().skin));
+    const bare = nail().color.getHex();
+    // cut short they end before the fingertip does; long, well past it
+    expect(reach(f, 'body_nail')).toBeLessThan(reach(f, 'body_skin'));
+    const long = new FLEXOID.Flexoid({ body: { nails: 1 }, colors: { nails: '#b3122b' } });
+    expect(reach(long, 'body_nail') - reach(long, 'body_skin')).toBeGreaterThan(0.012 * long.rig.K);
+    expect(long.getColor('nails')).toBe('#b3122b');
+    expect((mesh(long, 'body_nail')!.material as MeshStandardMaterial).color.getHex()).not.toBe(bare);
+    long.dispose();
+    // painted and unpainted again without a rebuild
+    f.setColor('nails', '#2f6f8f');
+    expect(nail().color.getHex()).not.toBe(bare);
+    f.setColor('nails', null);
+    expect(f.getPalette().nails).toBeUndefined();
+    expect(nail().color.getHex()).toBe(bare);
+    // the skin's tone goes into nails that are not painted
+    f.setColor('skin', '#6b4a35');
+    expect(nail().color.getHex()).not.toBe(bare);
+    f.dispose();
+    // a glove with fingers has no nails under it; one without has them
+    const gloved = new FLEXOID.Flexoid({ parts: { gloves: 'short' } }), half = new FLEXOID.Flexoid({ parts: { gloves: 'fingerless' } });
+    expect(mesh(gloved, 'body_nail')).toBeUndefined();
+    expect(mesh(half, 'body_nail')).toBeDefined();
+    gloved.dispose();
+    half.dispose();
+  });
+});

@@ -37,6 +37,8 @@ export interface BodyParams {
   mouthWidth: number;
   /** -1..1: the outer corners of the eyes turned down, level with the stylised default (0), or turned up. */
   eyeTilt: number;
+  /** 0..1: how far the fingernails run out past the fingertips. */
+  nails: number;
 }
 
 export interface ParamSpec {
@@ -81,10 +83,11 @@ export const BODY_PARAMS: ParamSpec[] = [
   { key: 'lips', label: 'Lips', min: 0.5, max: 1.6, def: 1, group: 'Face', about: 'Fullness of the lips: 0.6 thin and pale, 1.4 full.' },
   { key: 'mouthWidth', label: 'Mouth width', min: 0.8, max: 1.3, def: 1, group: 'Face', about: 'Width of the mouth.' },
   { key: 'eyeTilt', label: 'Eye tilt', min: -1, max: 1, def: 0, group: 'Face', about: 'Slant of the eyes: -1 the outer corners turned down, 1 turned up.' },
+  { key: 'nails', label: 'Nail length', min: 0, max: 1, def: 0, group: 'Proportions', about: 'Fingernails: 0 cut short, 0.4 long, 1 very long. Their colour is `colors.nails`; left out, they are unpainted.' },
 ];
 
 /** Sliders added after the first release come last, and `randomConfig`'s first generator leaves them alone. */
-export const LATER_PARAMS: (keyof BodyParams)[] = ['stoop', 'faceWidth', 'cheeks', 'chin', 'noseWidth', 'noseBridge', 'lips', 'mouthWidth', 'eyeTilt'];
+export const LATER_PARAMS: (keyof BodyParams)[] = ['stoop', 'faceWidth', 'cheeks', 'chin', 'noseWidth', 'noseBridge', 'lips', 'mouthWidth', 'eyeTilt', 'nails'];
 
 export const DEFAULT_BODY: BodyParams = Object.fromEntries(BODY_PARAMS.map((p) => [p.key, p.def])) as unknown as BodyParams;
 

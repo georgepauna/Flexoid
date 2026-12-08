@@ -1,6 +1,6 @@
 import { Matrix4, Object3D, Quaternion, Vector3 } from 'three';
 import { BONE_INDEX, BoneName, FINGERS, PHALANGES } from './core/bones';
-import { DEG } from './core/math';
+import { DEG, smoothstep } from './core/math';
 import { Rig } from './core/rig';
 import { Pose, Solver } from './anim/pose';
 
@@ -21,6 +21,8 @@ export type Hand = 'L' | 'R';
 export const GRIP_NAMES: Record<Hand, string> = { L: 'LeftGrip', R: 'RightGrip' };
 /** The finger curl that closes a hand round a handle about 3 cm thick (1 is an empty fist). */
 export const GRIP_CURL = 0.84;
+/** The thumb's own curl in a hand closed on a handle, laid round it from the other side. */
+export const GRIP_THUMB = 0.55;
 
 // the middle of the channel between the palm and the closed fingers, from the wrist, for a life-size left hand
 export const GRIP_AT = [0.084, -0.034, 0.002];
@@ -47,7 +49,8 @@ export function gripFrame(rig: Rig, hand: Hand): { position: Vector3; quaternion
 
 /** The finger rotations of a hand closed that far (0 flat, 1 a fist), as [x, y, z, w] per finger bone. */
 export function closedHand(rig: Rig, hand: Hand, curl = GRIP_CURL): Record<string, number[]> {
-  const frame = new Solver(rig, false).solve(new Pose().fingers(hand, curl, null, Math.min(1.1, curl + 0.2)));
+  // (the thumb round the other way, over the fingers: a closed hand has what it holds between the two)
+  const frame = new Solver(rig, false).solve(new Pose().fingers(hand, curl, null, GRIP_THUMB).hand(hand, smoothstep(0.3, 0.7, curl)));
   return Object.fromEntries(fingerBones(hand).map((b) => [b, frame.q[BONE_INDEX[b]].toArray().map((v) => +v.toFixed(5))]));
 }
 

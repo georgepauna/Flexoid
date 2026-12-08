@@ -3,6 +3,7 @@ import { BODY_PARAMS, BodyParams } from './core/params';
 import { DEFAULT_FACE, FACE_OPTIONS, FaceOptions } from './body/body';
 import { CONDITION_ABOUT, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, HAIR_TONE_NAMES, HAIR_TONES, Palette, PartSelection, SKIN_TONE_NAMES, SKIN_TONES } from './config';
 import { CarryId, ITEM } from './carry';
+import { bareNails } from './materials';
 import { CLASHES, findClashes } from './parts/clash';
 import { getPart, listParts, MatKind, PartDef, SLOT_ABOUT, SLOT_LABELS, SlotId, SLOTS, Theme, THEME_LABELS, THEMES, Walk, WALK_ABOUT, WALK_LABELS, WALKS } from './parts/types';
 import { AGE_ABOUT, AGES, BUILD_ABOUT, BUILDS, FEATURES, FEATURES_ABOUT, FRAME_ABOUT, FRAMES, Person } from './person';
@@ -89,6 +90,7 @@ const COLOR_ABOUT: Record<keyof Palette, string> = {
   eyes: 'Iris colour.',
   brows: 'Eyebrow colour; leave out to follow the hair.',
   mouth: 'Lip colour.',
+  nails: 'Fingernail colour, for painted nails; leave out for unpainted ones. `body.nails` is their length.',
 };
 
 const describePart = (p: PartDef): CataloguePart => ({
@@ -142,6 +144,7 @@ export function describeCatalogue(theme?: Theme | null): Catalogue {
       { key: 'eyes', default: DEFAULT_PALETTE.eyes, about: COLOR_ABOUT.eyes },
       { key: 'brows', default: DEFAULT_PALETTE.hair, about: COLOR_ABOUT.brows },
       { key: 'mouth', default: DEFAULT_PALETTE.mouth, about: COLOR_ABOUT.mouth },
+      { key: 'nails', default: bareNails(DEFAULT_PALETTE.skin), about: COLOR_ABOUT.nails },
     ],
     conditions: CONDITIONS.map((id) => ({ id, about: CONDITION_ABOUT[id] })),
     missing: MISSING_ABOUT,
@@ -244,7 +247,7 @@ export function configSchema(theme?: Theme | null, opts: SchemaOptions = {}): Sc
     {
       ...Object.fromEntries(PERSON.map((w) => [w.key, choice(w.options, `${w.about} ${w.options.map((id) => `${id}: ${w.each[id]}`).join(' ')}`)])),
       ...(sliders.length ? { body: obj(Object.fromEntries(sliders.map((p) => [p.key, { type: 'number', description: `${p.about} ${p.min} to ${p.max}, or -1 for the usual value of the age, build, frame and features.` }])), 'Body sliders, on top of age, build, frame and features.') } : {}),
-      colors: obj(Object.fromEntries((['skin', 'hair', 'eyes', 'mouth'] as const).map((k) => [k, hex(COLOR_ABOUT[k])])), 'The colours of the person.'),
+      colors: obj(Object.fromEntries((['skin', 'hair', 'eyes', 'mouth', 'nails'] as const).map((k) => [k, hex(COLOR_ABOUT[k])])), 'The colours of the person.'),
       face: obj(Object.fromEntries((Object.keys(FACE_OPTIONS) as (keyof FaceOptions)[]).map((k) => [k, choice(FACE_OPTIONS[k], `${FACE_ABOUT[k]} Default ${DEFAULT_FACE[k]}.`)]))),
       // a slot the theme has nothing for is left out
       parts: obj(Object.fromEntries(SLOTS.filter((s) => listParts(s, theme).length && (opts.limbs || !(LIMB_SLOTS as readonly string[]).includes(s))).map((s) => [s, slot(s)])), 'What is worn, one part per slot; "none" leaves a slot empty.'),

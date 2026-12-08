@@ -157,6 +157,7 @@ Parts never test each other's ids. They read tags:
 | bottom | `full` | full in the thigh though not thick all over (knee breeches) | skirts and tails worn over them, which give it the room of `bulky` |
 | boots | `tall` | shaft reaches the shin | shin gear, trouser tuck |
 | gloves | `cuffed` | cuff over the forearm | bracers, wear |
+| gloves | `onhand` | lies on the bare hand and leaves the fingers out (fingerless gloves) | the body: the hand is drawn without the pads, cords and knuckles that would come through it |
 | cape | `hood-up` | a raised hood | hair, hats |
 | hat | `closed` | covers the whole face | `CLASHES`: no rigid mask under it |
 | hat | `sealed` | closed and tight at the neck | `CLASHES`: no long beard |

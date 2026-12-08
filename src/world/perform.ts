@@ -977,7 +977,7 @@ export class Performer {
     const f = this.flexoid, arm = this.arms[hand], g = arm.grab!, fresh = !g.grip;
     g.thing.updateWorldMatrix(true, false);
     // the grasp that suits the arm as the body is now, until the hand is nearly there; and the hand comes round to it
-    if (fresh || (arm.on && arm.weight < 0.6)) g.grip = bestGrip(f.rig, hand, g.thing, f.getBone(hand === 'L' ? 'LeftUpperArm' : 'RightUpperArm').getWorldPosition(_a));
+    if (fresh || (arm.on && arm.weight < 0.6)) g.grip = bestGrip(f.rig, hand, g.thing, f.getBone(hand === 'L' ? 'LeftUpperArm' : 'RightUpperArm').getWorldPosition(_a), _b.set(1, 0, 0).applyQuaternion(this.root.quaternion));
     const grip = g.grip!, k = fresh ? 1 : dt > 0 ? 1 - Math.exp(-dt / 0.09) : 0;
     g.at.lerp(grip.position, k);
     g.turn.slerp(grip.quaternion, k);

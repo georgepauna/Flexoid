@@ -136,9 +136,9 @@ export class Flat {
     handled(this.handle, { grasps: [{ handle: [0, 0, 0], front: [0, 0, -1], thick: 0.02 }] });
     root.add(this.cupboard);
     // ---- what is handled ----
-    // a burger: taken by its side, the thumb on the near edge and the fingers round the far one, bitten at the edge
-    // away from the palm, carried level and put down on its bottom
-    handled(this.burger, { grasps: [{ thumb: [-0.039, 0.012, -0.041], fingers: [-0.039, -0.012, 0.039], palm: [-1, 0, 0], round: true }], mouth: [0.056, 0.004, 0], tip: 5, base: [0, -0.039, 0], level: true });
+    // a burger: the fingers laid on top of it and the thumb under its near edge, bitten at the edge away from the
+    // palm, carried level and put down on its bottom
+    handled(this.burger, { grasps: [{ thumb: [-0.052, -0.03, 0], fingers: [-0.012, 0.041, 0], palm: [-1, 0, 0], round: true, flat: true }], mouth: [0.056, 0.004, 0], tip: 5, base: [0, -0.039, 0], level: true });
     this.burger.add(cyl(BUN, 0.05, 0.056, 0.03, 0, 0.026, 0), cyl(GREEN, 0.06, 0.06, 0.008, 0, 0.008, 0, 12), cyl(MEAT, 0.056, 0.056, 0.02, 0, -0.006, 0), cyl(BUN, 0.056, 0.05, 0.022, 0, -0.028, 0));
     // a paper cup with a straw: taken round its side from wherever the arm is, drunk from at the end of the straw
     handled(this.cup, { grasps: [{ thumb: [0, 0.028, -0.04], fingers: [0, 0.002, 0.038], palm: [-1, 0, 0], round: true }], mouth: [0, 0.188, 0], tip: 14, base: [0, -0.065, 0], level: true });
@@ -147,7 +147,7 @@ export class Flat {
     this.phone.add(box(BLACK, 0.009, 0.07, 0.145, 0, 0, 0.02), box(mat('#7fb7d9', 0.3), 0.002, 0.06, 0.125, 0.005, 0, 0.02));
     // a case carried by its handle: the handle lies in the fist, the case hangs the way the knuckles face
     // (the lid is hung at the edge away from the handle)
-    handled(this.bag, { grasps: [{ handle: [0, 0, 0], thick: 0.022 }] });
+    handled(this.bag, { grasps: [{ handle: [0, 0, 0], thick: 0.022, either: true }] });
     handled(this.bat, { grasps: [{ handle: [0, 0, 0], thick: 0.038, round: true }] });
     this.lid.position.set(0, 0, 0.35);
     this.lid.add(box(CASE, 0.045, 0.44, 0.3, 0.0225, 0, -0.15), box(BRASS, 0.01, 0.05, 0.03, 0.046, 0.12, -0.28), box(BRASS, 0.01, 0.05, 0.03, 0.046, -0.12, -0.28));

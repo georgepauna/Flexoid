@@ -2206,6 +2206,7 @@ registerPart({
   id: 'datagloves',
   slot: 'gloves',
   label: 'Data gloves',
+  tags: ['onhand'],
   channels: {
     main: { label: 'Glove', color: '#23262d', kind: 'cloth' },
     trim: { label: 'Circuit pads', color: '#8e969f', kind: 'metal' },
