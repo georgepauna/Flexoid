@@ -56,6 +56,8 @@ const ROWS: Record<ClipName, Rows> = {
   // ---- standing about ----
   TPose: [[0, 'neutral', FIXED]],
   Idle: over(3, [0, 'calm'], [0.42, 'curious', { look: [0.7, 0.1], amount: 0.6 }], [0.62, 'calm'], [1.3, 'smile', { amount: 0.55 }], [1.75, 'calm'], [2.2, 'curious', { look: [-0.6, 0.3], amount: 0.5 }], [2.42, 'calm'], [2.8, 'bored', { amount: 0.5 }]),
+  SitDown: [[0, 'calm', { look: [-0.8, -0.4] }], [0.6, 'focus', { amount: 0.4, look: DOWN }], [1.15, 'breath', { ease: 0.15 }], [1.5, 'calm']],
+  StandUp: [[0, 'calm'], [0.25, 'focus', { amount: 0.5, look: DOWN }], [0.6, 'effort', { amount: 0.4 }], [1.2, 'breath'], [1.5, 'calm']],
   Sit: over(3, [0, 'calm'], [0.5, 'curious', { look: [-0.7, 0.1], amount: 0.6 }], [0.75, 'calm'], [1.4, 'smile', { amount: 0.5 }], [2, 'bored', { amount: 0.7 }], [2.6, 'calm', { look: [0.5, -0.3] }]),
   Crouch: over(2, [0, 'wary', { dart: 2 }], [0.5, 'focus', { look: [0.7, 0.1] }], [0.9, 'wary'], [1.4, 'focus', { look: [-0.7, 0.1] }]),
   Kneel: over(2, [0, 'calm', { look: DOWN }], [0.6, 'peace', { ease: 0.5 }], [1.3, 'calm', { look: [0, -0.4], ease: 0.3 }], [1.7, 'kind', { amount: 0.6, look: DOWN }]),

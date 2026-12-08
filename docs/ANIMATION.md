@@ -25,7 +25,7 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 | `src/anim/motion.ts` | and for judging them: `clipMotion` (what a clip does with the weight), `LIMITS`, `HELD_UP`, `weightFaults` |
 | `src/carry.ts`, `src/anim/carry.ts` | the carry points (names, what they say of themselves, their mirror images); where a clip takes its thing from on one body (`clipCarry`, `usualCarry`) |
 
-All sets are merged into one table in `clips.ts` (`DEFS`); 163 clips and the T-pose, in nine groups: `Basics`, `Move`, `Traverse`, `Talk`, `Feel`, `Act`, `Work`, `Fight`, `Ranged`.
+All sets are merged into one table in `clips.ts` (`DEFS`); 165 clips and the T-pose, in nine groups: `Basics`, `Move`, `Traverse`, `Talk`, `Feel`, `Act`, `Work`, `Fight`, `Ranged`.
 
 ## A clip
 
@@ -293,5 +293,5 @@ A gait (a loop with a `speed`) swings what hangs at a hip: `hipSwing` in `clips.
 - Clips are in place; root motion is the game's job, using `speed`, `heading`, `turn` and `ends`.
 - No props are animated, only the grip points they go on and, in a draw, the turn that keeps a blade in its scabbard on the way out. The second hand of a two-handed tool is near the haft, not solved onto it.
 - A clip's face is a list of named expressions with times, worn by `Expression` beside the mixer; it is not keyed shape by shape, and it does not cross-fade with another clip's as bones do: the face eases from whatever it was to what the new clip asks. No clip has visemes: `talk` in a row is a mouth that works at words, not at these words.
-- No blending between two clips beyond three's cross-fade, and no additive layers (an upper-body wave over a walk).
+- No blending between two clips beyond a cross-fade, and no additive layers. `Flexoid.play` keeps the fades itself (`blend`): everything that still has some of the body goes out, from as much as it has, in the time the new clip comes in, so clips asked for one right after the other neither leap in nor leave a third to go out in a time of its own.
 - The cape solver knows only wind from ahead and the body's own motion.

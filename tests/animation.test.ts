@@ -1161,7 +1161,9 @@ describe('gestures over a gait', () => {
     const action = gestures.play(wave, { fade: 0 });
     action.time = 1.0;
     expect(gestures.current).toMatchObject({ clip: wave, part: 'R' });
-    expect(action.getClip()).toBe(upperBody(wave, 'R'));
+    // (what is handed back is the arm's own action: the head has one of its own, kept in time with it)
+    expect(action.getClip().userData).toMatchObject({ of: 'Wave', part: 'R' });
+    expect(action.getClip().tracks.length).toBeLessThan(upperBody(wave, 'R').tracks.length);
     gestures.update(0);
     mixer.update(0);
     const both = snap(f);
@@ -1376,5 +1378,116 @@ describe('getting about', () => {
     step(0, 0.1);
     expect(go.clip).toBe('Jump');
     expect(go.speed).toBe(0);
+  });
+});
+
+describe('several gestures at once', () => {
+  it('each has an arm of its own, the head goes with the last, and one that wants a taken arm sends the other away', async () => {
+    const { gesturesClash } = await import('../src');
+    const f = new Flexoid(PRESETS.Scrapper);
+    const angle = (a: Quaternion, b: Quaternion) => ((d) => (2 * Math.atan2(Math.hypot(d.x, d.y, d.z), Math.abs(d.w)) * 180) / Math.PI)(a.clone().invert().multiply(b));
+    const q = (b: 'LeftLowerArm' | 'RightLowerArm' | 'Head') => f.bones[b].quaternion.clone();
+    const under = () => (f.stop(), (f.play('Walk', { fade: 0 }).time = 0.3));
+    const alone = (name: ClipName, part: 'L' | 'R' | 'head', bone: Parameters<typeof q>[0]) => {
+      under();
+      f.gesture(name, { part, fade: 0, loop: true })!.time = 1;
+      f.update(0);
+      return q(bone);
+    };
+    const phone = alone('Phone', 'L', 'LeftLowerArm'), phoneHead = alone('Phone', 'L', 'Head'), wave = alone('Wave', 'R', 'RightLowerArm'), waveHead = alone('Wave', 'R', 'Head');
+    const point = alone('Point', 'R', 'RightLowerArm'), nod = alone('Nod', 'head', 'Head');
+    expect(angle(phoneHead, waveHead)).toBeGreaterThan(1);
+    expect(angle(wave, point)).toBeGreaterThan(5);
+
+    under();
+    f.gesture('Phone', { part: 'L', fade: 0, loop: true })!.time = 1;
+    f.gesture('Wave', { part: 'R', fade: 0, loop: true })!.time = 1;
+    f.update(0);
+    expect(f.gestures).toEqual(['Phone', 'Wave']);
+    expect(f.gesturing).toBe('Wave');
+    expect(angle(q('LeftLowerArm'), phone)).toBeLessThan(0.2);
+    expect(angle(q('RightLowerArm'), wave)).toBeLessThan(0.2);
+    expect(angle(q('Head'), waveHead)).toBeLessThan(0.2);
+    // a nod over both: the arms stay, the head is the nod's
+    f.gesture('Nod', { fade: 0, loop: true })!.time = 1;
+    f.update(0);
+    expect(f.gestures).toEqual(['Phone', 'Wave', 'Nod']);
+    expect(angle(q('Head'), nod)).toBeLessThan(0.2);
+    expect(angle(q('RightLowerArm'), wave)).toBeLessThan(0.2);
+    // the nod ended: the head goes back to the wave
+    f.gesture(null, { part: 'head', fade: 0 });
+    f.update(0);
+    expect(f.gestures).toEqual(['Phone', 'Wave']);
+    expect(angle(q('Head'), waveHead)).toBeLessThan(0.2);
+    // one that wants the right arm sends the wave away and leaves the phone
+    f.gesture('Point', { part: 'R', fade: 0, loop: true })!.time = 1;
+    f.update(0);
+    expect(f.gestures).toEqual(['Phone', 'Point']);
+    expect(angle(q('RightLowerArm'), point)).toBeLessThan(0.2);
+    expect(angle(q('LeftLowerArm'), phone)).toBeLessThan(0.2);
+    // let go by part, and of everything
+    f.gesture(null, { part: 'R', fade: 0 });
+    f.update(0);
+    expect(f.gestures).toEqual(['Phone']);
+    expect(angle(q('Head'), phoneHead)).toBeLessThan(0.2);
+    f.gesture(null, { fade: 0 });
+    expect(f.gestures).toEqual([]);
+    expect(f.gesturing).toBeNull();
+
+    expect(gesturesClash('L', 'R')).toBe(false);
+    expect(gesturesClash('L', 'head')).toBe(false);
+    expect(gesturesClash('L', 'both')).toBe(true);
+    expect(gesturesClash('head', 'head')).toBe(true);
+    expect(gesturesClash('upper', 'head')).toBe(true);
+    f.dispose();
+  });
+
+  it('one comes in over another without the first one jumping', () => {
+    const f = new Flexoid(PRESETS.Scrapper);
+    f.play('Idle', { fade: 0 });
+    f.gesture('Phone', { part: 'L', fade: 0, loop: true });
+    for (let i = 0; i < 30; i++) f.update(1 / 60);
+    const was = f.bones.LeftLowerArm.quaternion.clone(), head = f.bones.Head.quaternion.clone();
+    f.gesture('Wave', { part: 'R', loop: true });
+    f.update(1 / 60);
+    // the left arm goes on as it was, and the head has only begun to go over to the wave
+    expect(was.angleTo(f.bones.LeftLowerArm.quaternion)).toBeLessThan(0.03);
+    expect(head.angleTo(f.bones.Head.quaternion)).toBeLessThan(0.05);
+    f.dispose();
+  });
+});
+
+describe('clips asked for one right after the other', () => {
+  it('none leaps in, and all that went before are out when the last one is in', () => {
+    const f = new Flexoid(PRESETS.Scrapper), hips = () => f.bones.Hips.position.clone();
+    f.play('Idle', { fade: 0 });
+    for (let i = 0; i < 20; i++) f.update(1 / 60);
+    const idle = f.mixer.existingAction(f.getClip('Idle'))!;
+    // a turn, a stance and a crouch in the same frame: the body is still where the first had it
+    const was = hips();
+    const a = f.play('TurnLeft', { fade: 0.25 }), b = f.play('Stand', { fade: 0.25 }), c = f.play('Crouch', { fade: 0.2 });
+    f.update(0);
+    expect(hips().distanceTo(was)).toBeLessThan(1e-4);
+    let last = was, most = 0;
+    for (let i = 0; i < 12; i++) {
+      f.update(1 / 60);
+      most = Math.max(most, hips().distanceTo(last));
+      last = hips();
+      // they have the whole of the body between them, no more and no less
+      const sum = [idle, a, b, c].reduce((s, x) => s + (x.isRunning() ? x.getEffectiveWeight() : 0), 0);
+      expect(sum).toBeCloseTo(1, 5);
+    }
+    // in the time the last one asked for, it is all there is
+    expect(c.getEffectiveWeight()).toBe(1);
+    for (const x of [idle, a, b]) expect(x.isRunning()).toBe(false);
+    // (the hips go down into the crouch a little a frame, not at a stroke)
+    expect(most).toBeLessThan(0.06);
+    // one asked for again while it is going out comes back from as much as it still has
+    f.play('Stand', { fade: 0.2 });
+    for (let i = 0; i < 6; i++) f.update(1 / 60);
+    const again = f.play('Crouch', { fade: 0.2 });
+    f.update(0);
+    expect(again.getEffectiveWeight()).toBeCloseTo(0.5, 1);
+    f.dispose();
   });
 });

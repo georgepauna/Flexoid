@@ -1,9 +1,12 @@
 // An example of a cue sheet: what a game writes for itself to stage a scene with flexoids. None of this is the
 // library's. It is a clock, a list of what to tell the cast and the camera at set times, the lines that are said, and
 // a few things that take time (a door swinging). The library's part is what the cues call: `Cast`, `Performer`,
-// `Flexoid` and its `expression`.
+// `Flexoid` and its `expression`, and the framings of `closeUp`, `overShoulder` and `twoShot`.
+// A cue says when a thing begins; what follows from it (the hand has the cup, so now it is drunk from) is the
+// `then` of the call itself, not a second cue at a guessed time.
 import * as THREE from 'three';
-import type { Cast, Performer } from '../../src';
+import type { Cast, Framing, Performer } from '../../src';
+import { SPEECH_PACE, speechOf } from '../../src';
 import type { Actor } from './actor';
 
 /** One of the cast: its name in the sheet, the character and its body in the place. */
@@ -22,8 +25,10 @@ export interface Camera {
   /** How wide it sees, degrees top to bottom. Default 30. */
   fov?: number;
 }
-export interface Shot extends Camera {
+export interface Shot extends Partial<Camera> {
   name?: string;
+  /** In place of `from` and `at`: a framing worked out every frame from where the cast is, so that it holds one who sits down, gets up or leans. */
+  frame?: (show: Show, out: Framing) => Framing;
   /** Where the camera has got to by the end of the move: a push in, a pan, a track. */
   to?: Partial<Camera>;
   /** Seconds the move takes. Default: the whole shot. */
@@ -31,14 +36,14 @@ export interface Shot extends Camera {
   /** A thing looked at that moves is followed this far behind, seconds (default 0.15). 0 pins it. */
   lag?: number;
 }
-export type Cue = { t: number; shot: Shot } | { t: number; run: (show: Show) => void } | { t: number; say: { who: string; text: string; for: number } };
+export type Cue = { t: number; shot: Shot } | { t: number; run: (show: Show) => void } | { t: number; say: { who: string; text: string; for?: number } };
 
 /** A cut to a shot. */
 export const shot = (t: number, s: Shot): Cue => ({ t, shot: s });
 /** Something told to the cast or done to the set. */
 export const at = (t: number, run: (show: Show) => void): Cue => ({ t, run });
-/** A line: on the screen, and the mouth of whoever says it at work for as long. */
-export const say = (t: number, who: string, text: string, seconds?: number): Cue => ({ t, say: { who, text, for: seconds ?? Math.max(1.1, 0.45 + text.length * 0.058) } });
+/** A line: on the screen, and said by the mouth of whoever has it, as long as its words take (or the `seconds` given). */
+export const say = (t: number, who: string, text: string, seconds?: number): Cue => ({ t, say: { who, text, for: seconds } });
 
 const smooth = (u: number) => u * u * (3 - 2 * u);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
@@ -53,9 +58,9 @@ export class Show {
   readonly shots: { t: number; shot: Shot }[];
   private sheet: Cue[];
   private next = 0;
-  private talking = new Map<Player, number>();
   private lineLeft = 0;
-  private moves: { t: number; len: number; fn: (u: number) => void }[] = [];
+  private moves: { t: number; len: number; fn: (u: number) => void; then?: () => void }[] = [];
+  private framed: Framing = { from: new THREE.Vector3(), at: new THREE.Vector3(), fov: 30 };
 
   /** `begin` puts everyone and everything where the scene finds them; it is called again at every restart. */
   constructor(readonly cast: Cast, players: Player[], sheet: Cue[], readonly length: number, private begin: (show: Show) => void) {
@@ -71,8 +76,7 @@ export class Show {
     this.line = null;
     this.lineLeft = 0;
     this.moves = [];
-    for (const p of this.talking.keys()) p.actor.flex.expression.talking = false;
-    this.talking.clear();
+    for (const p of Object.values(this.who)) p.actor.flex.expression.say('');
     this.view.shot = -1;
     this.begin(this);
     this.update(0);
@@ -85,17 +89,21 @@ export class Show {
     while (this.time < t - 1e-6) this.update(Math.min(1 / 30, t - this.time));
   }
 
-  /** Something that takes time: `fn` is called with 0..1, eased, until it is done. */
-  move(seconds: number, fn: (u: number) => void): void {
-    this.moves.push({ t: 0, len: seconds, fn });
+  /** Something that takes time: `fn` is called with 0..1, eased, until it is done, and `then` once it is. */
+  move(seconds: number, fn: (u: number) => void, then?: () => void): void {
+    this.moves.push({ t: 0, len: seconds, fn, then });
   }
-  /** The mouth of one of the cast at work for a while. */
-  speak(who: string, seconds: number): void {
-    const p = this.who[who];
+  /** Something done a moment later. */
+  wait(seconds: number, then: () => void): void {
+    this.move(seconds, () => {}, then);
+  }
+  /** A line said: the mouth makes its words, and it is on the screen a little longer than they take. Returns the seconds. */
+  speak(who: string, text: string, seconds?: number): number {
     // (a line nobody of the cast says is words on the screen and no more)
-    if (!p) return;
-    p.actor.flex.expression.talking = true;
-    this.talking.set(p, seconds);
+    const len = this.who[who]?.actor.flex.expression.say(text, seconds) ?? seconds ?? speechOf(text).length * SPEECH_PACE;
+    this.line = { who, text };
+    this.lineLeft = Math.max(1.2, len + 0.45);
+    return len;
   }
 
   update(dt: number): void {
@@ -103,19 +111,13 @@ export class Show {
       while (this.next < this.sheet.length && this.sheet[this.next].t <= this.time + 1e-6) {
         const cue = this.sheet[this.next++];
         if ('run' in cue) cue.run(this);
-        else if ('say' in cue) {
-          this.line = { who: cue.say.who, text: cue.say.text };
-          this.lineLeft = cue.say.for + 0.35;
-          this.speak(cue.say.who, cue.say.for);
-        }
-      }
-      for (const [p, left] of this.talking) {
-        if (left - dt > 0) this.talking.set(p, left - dt);
-        else (p.actor.flex.expression.talking = false), this.talking.delete(p);
+        else if ('say' in cue) this.speak(cue.say.who, cue.say.text, cue.say.for);
       }
       if (this.line && (this.lineLeft -= dt) <= 0) this.line = null;
       for (const m of this.moves) m.fn(smooth(Math.min(1, (m.t += dt) / m.len)));
+      const done = this.moves.filter((m) => m.t >= m.len);
       this.moves = this.moves.filter((m) => m.t < m.len);
+      for (const m of done) m.then?.();
     }
     this.cast.update(dt);
     this.time += dt;
@@ -133,16 +135,23 @@ export class Show {
     const cue = shots[i];
     if (!cue) return;
     const s = cue.shot, over = s.over ?? (shots[i + 1]?.t ?? this.length) - cue.t, u = smooth(THREE.MathUtils.clamp((this.time - cue.t) / Math.max(over, 1e-3), 0, 1));
-    this.place(s.from, _a);
-    if (s.to?.from) _a.lerp(this.place(s.to.from, _b), u);
-    v.from.copy(_a);
-    this.place(s.at, _a);
-    if (s.to?.at) _a.lerp(this.place(s.to.at, _b), u);
     // a cut is there at once; within a shot what moves is followed a little behind, as an operator does
-    const lag = s.lag ?? 0.15;
-    if (i !== v.shot || lag <= 0 || dt <= 0) v.at.copy(_a);
-    else v.at.lerp(_a, 1 - Math.exp(-dt / lag));
-    v.fov = THREE.MathUtils.lerp(s.fov ?? 30, s.to?.fov ?? s.fov ?? 30, u);
+    const lag = s.lag ?? 0.15, k = i !== v.shot || lag <= 0 || dt <= 0 ? 1 : 1 - Math.exp(-dt / lag);
+    if (i !== v.shot) this.framed.side = undefined;
+    const f = s.frame?.(this, this.framed), fov = f ? f.fov : s.fov ?? 30;
+    if (f) v.from.lerp(f.from, k);
+    else {
+      this.place(s.from!, _a);
+      if (s.to?.from) _a.lerp(this.place(s.to.from, _b), u);
+      v.from.copy(_a);
+    }
+    if (f) _a.copy(f.at);
+    else {
+      this.place(s.at!, _a);
+      if (s.to?.at) _a.lerp(this.place(s.to.at, _b), u);
+    }
+    v.at.lerp(_a, k);
+    v.fov = THREE.MathUtils.lerp(fov, s.to?.fov ?? fov, u);
     v.shot = i;
     v.name = s.name ?? `shot ${i + 1}`;
   }

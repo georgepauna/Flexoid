@@ -68,8 +68,70 @@ export function weigh(p: Pose, k: number): void {
   p.q.Neck.multiply(rz(2 * k));
 }
 
+// ---- onto a seat and off it ------------------------------------------------------
+
+/** `Sit` as its loop begins: what sitting down ends in and getting up starts from. */
+const SEATED = {
+  thigh: 0.512,
+  L: { raise: -76, swing: 15.5, elbow: 70, twist: -40, wrist: [-58, -15, 0], shrug: 3 } as ArmPose,
+  R: { raise: -84, swing: 27, elbow: 47, twist: -41, wrist: [-46, -8, 0], shrug: 3 } as ArmPose,
+};
+/**
+ * Where the feet are under a body that sits down or gets up, in leg lengths ahead of the spot it sits over: under the
+ * knees of the seated, where `Sit` has its left foot. The body stands over them before `SitDown` and after `StandUp`,
+ * so a character is that far in front of its seat when the one begins and the other ends.
+ */
+export const SEAT_FEET = SEATED.thigh - 0.1;
+
+/**
+ * A body between standing before a seat and sitting on it. `down`: the hips on their way back and down. `lean`: the
+ * trunk forward over the feet, for as long as the legs have the weight. `slouch`: let go into the seat. `arms`: the
+ * hands on the thighs. `feet`: out from under the knees to where the seated have them. `glance`: a look back at the seat.
+ */
+function overSeat(p: Pose, o: { down: number; lean: number; slouch: number; arms: number; feet: number; glance: number }): void {
+  const d = SEATED.thigh;
+  p.hips(0, lerp(-0.03, -d + 0.03, o.down), lerp(SEAT_FEET - 0.04, -0.07, o.down), lerp(2 + 16 * o.lean, -14, o.slouch), 0, 0);
+  p.spine(lerp(-2 + 40 * o.lean, 24, o.slouch), 0, -3 * o.slouch);
+  p.head(lerp(6 * o.glance - 22 * o.lean, -8, o.slouch), lerp(-34 * o.glance, 10 * sin(1), o.slouch), 5 * o.slouch);
+  // the arms go forward with the trunk, for the balance, and come to rest on the thighs
+  const out = (rest: ArmPose): ArmPose => ({ ...rest, swing: (rest.swing ?? 0) + 34 * o.lean, elbow: (rest.elbow ?? 0) + 18 * o.lean });
+  p.arm('L', mixArm(out(REST), SEATED.L, o.arms));
+  p.arm('R', mixArm(out({ ...REST, raise: -71, swing: -3 }), SEATED.R, clamp(o.arms * 1.1 - 0.1, 0, 1)));
+  // (a foot with no weight on it is slid, not lifted: the right goes out on its heel)
+  p.foot('L', { x: lerp(0.09, 0.14, o.feet), z: SEAT_FEET, yaw: lerp(14, 32, o.feet) });
+  p.foot('R', { x: lerp(-0.09, -0.12, o.feet), z: lerp(SEAT_FEET, d + 0.2, o.feet), yaw: lerp(12, 22, o.feet), pitch: -24 * o.feet });
+}
+
 export const STORY: Record<string, ClipDef> = {
   // ---- standing about ------------------------------------------------------------
+
+  SitDown: {
+    label: 'Sit down',
+    group: 'Basics',
+    duration: 1.8,
+    loop: false,
+    into: 'Sit',
+    fn: (() => {
+      const lean = curve([[0, 0], [0.25, 0.35], [0.65, 1], [0.95, 1], [1.4, 0.12], [1.8, 0]]);
+      return (p, t) =>
+        // a look back for the seat, the seat goes back and the chest forward, down onto it, and only then let go
+        overSeat(p, { down: smoothstep(0.25, 1.15, t), lean: lean(t), slouch: smoothstep(1.05, 1.6, t), arms: smoothstep(0.7, 1.5, t), feet: smoothstep(1.2, 1.65, t), glance: smoothstep(0, 0.3, t) * (1 - smoothstep(0.55, 0.95, t)) });
+    })(),
+  },
+
+  StandUp: {
+    label: 'Stand up',
+    group: 'Basics',
+    duration: 1.7,
+    loop: false,
+    from: 'Sit',
+    fn: (() => {
+      const lean = curve([[0, 0], [0.45, 0.8], [0.75, 1], [1.0, 0.9], [1.4, 0.12], [1.7, 0]]);
+      return (p, t) =>
+        // the feet come back under the knees and the chest over them first: then the legs can take the weight, and the hands push off the thighs
+        overSeat(p, { down: 1 - smoothstep(0.5, 1.3, t), lean: lean(t), slouch: 1 - smoothstep(0.1, 0.55, t), arms: 1 - smoothstep(0.75, 1.5, t), feet: 1 - smoothstep(0.05, 0.45, t), glance: 0 });
+    })(),
+  },
 
   Crouch: {
     label: 'Crouch',

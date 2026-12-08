@@ -24,7 +24,7 @@ export type { Catalogue, CataloguePart, ClashSide, SchemaOptions, ConfigChange }
 export { FACE_OPTIONS, DEFAULT_FACE, faceInfo } from './body/body';
 export type { FaceOptions } from './body/body';
 export { CLIP_INFO, CLIP_GROUPS, bakeClip, isHanded, itemHand, marksPassed } from './anim/clips';
-export { gestureBones, Gestures, lowerBody, upperBody } from './anim/layer';
+export { gestureBones, Gestures, gesturesClash, lowerBody, upperBody } from './anim/layer';
 export type { GestureOptions, GesturePart } from './anim/layer';
 export type { ClipName, ClipInfo, ClipGroup, ClipMark, ClipContacts, HandUse, MarkKind, SeatInfo } from './anim/clips';
 export { Pose, Solver, curve, threaded } from './anim/pose';
@@ -51,7 +51,8 @@ export type { Hand, HoldOptions } from './hold';
 export { CARRY_IDS, CARRY_NAMES, carryPoints, carryTurn, HUNG, ITEM, mirrorCarry, mirrorKept, nearHand } from './carry';
 export type { Carry, CarryId, CarryInfo, ClipCarried, ClipCarry, Kept } from './carry';
 export { usualCarry } from './anim/carry';
-export { Expression, EXPRESSIONS, EYE_SHAPES, FACE_NAMES, FACE_SHAPES, GAZE, HEAD_SHAPES, eyeShapes, faceAt, headShapes, shapeFace } from './expression';
+export { Expression, EXPRESSIONS, EYE_SHAPES, FACE_NAMES, FACE_SHAPES, GAZE, HEAD_SHAPES, SPEECH_PACE, eyeShapes, faceAt, headShapes, shapeFace, speechOf } from './expression';
+export type { Sound } from './expression';
 export type { EyeShape, FaceKey, FaceName, FaceShape, FaceMeshes, FaceTrack, HeadShape } from './expression';
 export type { ExportOptions } from './export';
 export { PRESETS, PRESET_NAMES, PRESET_GROUPS } from './presets';
@@ -86,4 +87,6 @@ export { JOINT_LIMITS, clampArm, clampFoot, clampForearm, clampNeck, clampShould
 export type { Range, Strain, Turn } from './anim/limits';
 export { Cloth } from './world/cloth';
 export { Cast, Performer, keepOut, wayRound } from './world/perform';
-export type { GoOptions, PerformerOptions, ReachOptions, Sight, WatchOptions } from './world/perform';
+export { clearView, closeUp, overShoulder, twoShot } from './world/shots';
+export type { Framing, ShotSize } from './world/shots';
+export type { GoOptions, HandOptions, PerformerOptions, ReachOptions, Seat, Sight, SitOptions, WatchOptions } from './world/perform';

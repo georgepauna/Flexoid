@@ -48,6 +48,46 @@ const STIFF = new Set(['metal', 'plastic', 'glass', 'glow']);
 const JAW_DROP = 0.016;
 /** How far of that the mouth opens at the loudest syllable of `talking`. */
 const SPEECH = 0.56;
+
+/** The mouth for one sound of a line: how far open, how round and how wide (each 0 to 1), and how long it takes beside the others. */
+export interface Sound {
+  open: number;
+  round: number;
+  wide: number;
+  len: number;
+}
+const sound = (open: number, round: number, wide: number, len: number): Sound => ({ open, round, wide, len });
+const SHUT = sound(0, 0.1, 0, 0.6), TONGUE = sound(0.2, 0, 0.2, 0.5), HISS = sound(0.14, 0, 0.35, 0.55);
+// (by letter, not by phoneme: a spelling is near enough for a mouth seen from across a room, in most languages written in Latin letters)
+const SOUNDS: Record<string, Sound> = {
+  a: sound(0.85, 0, 0.15, 1), e: sound(0.48, 0, 0.5, 0.9), i: sound(0.26, 0, 0.7, 0.8), y: sound(0.26, 0, 0.7, 0.8), o: sound(0.62, 0.7, 0, 1), u: sound(0.3, 0.95, 0, 0.9),
+  w: sound(0.2, 1, 0, 0.5), r: sound(0.22, 0.35, 0, 0.5), m: SHUT, b: SHUT, p: SHUT, f: sound(0.08, 0, 0.25, 0.6), v: sound(0.08, 0, 0.25, 0.6), s: HISS, z: HISS, t: HISS, c: HISS, j: HISS, x: HISS,
+  l: TONGUE, n: TONGUE, d: TONGUE, k: TONGUE, g: TONGUE, h: sound(0.3, 0, 0.1, 0.4), q: TONGUE,
+};
+const REST = (len: number) => sound(0, 0, 0, len);
+/**
+ * What a mouth does to say a line: one `Sound` for each letter that is heard, and the lips at rest for the spaces and
+ * the stops (a comma is a breath, a full stop a longer one). `length` is the sum of the sounds' lengths: about twelve
+ * to a second of ordinary speech. What stands in brackets is not said.
+ */
+export function speechOf(text: string): { sounds: Sound[]; length: number } {
+  const sounds: Sound[] = [];
+  let was = '';
+  for (const ch of text.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').normalize('NFD').toLowerCase()) {
+    const s = SOUNDS[ch] ?? (/[0-9]/.test(ch) ? SOUNDS.e : /\s/.test(ch) ? REST(0.35) : /[,;:–—-]/.test(ch) ? REST(1.6) : /[.!?…]/.test(ch) ? REST(2.6) : null);
+    // (a letter written twice is said once, and a rest after a rest is the longer of the two)
+    if (!s || ch === was) continue;
+    const last = sounds[sounds.length - 1];
+    if (last && !s.open && !last.open && s !== SHUT && last !== SHUT) last.len = Math.max(last.len, s.len);
+    else sounds.push({ ...s });
+    was = ch;
+  }
+  while (sounds.length && !sounds[sounds.length - 1].open && sounds[sounds.length - 1].round === 0) sounds.pop();
+  while (sounds.length && !sounds[0].open && sounds[0].round === 0) sounds.shift();
+  return { sounds, length: sounds.reduce((sum, s) => sum + s.len, 0) };
+}
+/** Seconds one unit of a `Sound`'s length takes at an ordinary pace of speech. */
+export const SPEECH_PACE = 0.11;
 // the jaw hangs from a hinge in front of the ear, this high above the chin
 const JAW_HINGE = FE * HH - 0.012;
 // a covered mouth moves this much of the way: enough to see someone speak behind a mask
@@ -577,6 +617,8 @@ export class Expression {
   private targets: { mesh: Mesh; at: number[] }[] = [];
   private rand: () => number;
   private said = 0; // the mouth as the talking has it now
+  private line: { sounds: Sound[]; t: number; pace: number } | null = null;
+  private lips = { round: 0, wide: 0 }; // what a line makes of the lips besides opening them
   private syllable = { t: 0, len: 0, peak: 0, left: 0 };
   private lid = { wait: 0, t: -1 };
   private worn = new Float32Array(MIX.length); // the expression as it is on the face now
@@ -636,6 +678,24 @@ export class Expression {
    * `null` lets go. The head is the clip's business; this is the eyes alone. Where the playing clip sends the eyes
    * somewhere itself (down to a pocket, along a line of print) the clip has them, unless `firm`.
    */
+  /**
+   * Say a line without a voice: the mouth makes the shape of each sound of the text in turn (open for an a, round for
+   * an o, shut for an m, at rest at a comma), over `seconds`, or at an ordinary pace. Gives back how long that takes,
+   * for whoever times the scene by it. `say('')` breaks off. It is the mouth alone: an expression stays on the face
+   * round it, and `talking` is for speech with no words to go by.
+   */
+  say(text: string, seconds?: number): number {
+    const { sounds, length } = speechOf(text);
+    if (!sounds.length) return (this.line = null), 0;
+    const len = seconds ?? length * SPEECH_PACE;
+    this.line = { sounds, t: 0, pace: len / length };
+    return len;
+  }
+  /** A line is being said (`say`). */
+  get speaking(): boolean {
+    return !!this.line;
+  }
+
   lookAt(point: Vector3 | null, firm = false): void {
     this.target = point ? (this.target ?? new Vector3()).copy(point) : null;
     this.firm = firm;
@@ -678,8 +738,17 @@ export class Expression {
     const worn = (n: keyof Mix) => this.worn[MIX.indexOf(n)] + (this.shapes[n] ?? 0);
 
     // ---- words: a syllable is one opening of the mouth; a few of them, then the lips rest ----
-    let say = 0;
-    if (this.talking || cue?.talk) {
+    let say = 0, round = 0, wide = 0;
+    const line = this.line;
+    if (line) {
+      line.t += dt;
+      let t = line.t / line.pace, i = 0;
+      while (i < line.sounds.length && t >= line.sounds[i].len) t -= line.sounds[i++].len;
+      const s = line.sounds[i];
+      if (!s) this.line = null;
+      else (say = SPEECH * 1.25 * s.open), (round = s.round), (wide = s.wide);
+      this.syllable.t = this.syllable.len = this.syllable.left = 0;
+    } else if (this.talking || cue?.talk) {
       const s = this.syllable;
       s.t += dt;
       while (s.t >= s.len) {
@@ -697,7 +766,10 @@ export class Expression {
       const e = Math.sin((Math.PI * s.t) / s.len);
       say = s.peak * e * e;
     } else this.syllable.t = this.syllable.len = this.syllable.left = 0;
-    this.said += (say - this.said) * (1 - Math.exp(-dt / 0.035));
+    const quickly = dt > 0 ? 1 - Math.exp(-dt / 0.035) : 0;
+    this.said += (say - this.said) * quickly;
+    this.lips.round += (round - this.lips.round) * quickly;
+    this.lips.wide += (wide - this.lips.wide) * quickly;
 
     // ---- lids: shut fast, open slower ----
     let lids = 0;
@@ -765,6 +837,9 @@ export class Expression {
     o.squint = clamp(worn('squint'), 0, 1) * (1 - shut);
     o.wide = clamp(worn('wide') + 0.35 * Math.max(0, z.y), 0, 1) * (1 - shut);
     for (const n of ['smile', 'frown', 'stretch', 'pucker', 'sneer', 'browUp', 'browDown', 'browSad', 'irisSmall'] as const) o[n] = clamp(worn(n), 0, 1);
+    // (a line's own lips over the expression's: round for an o, wide for an e)
+    o.pucker = clamp(o.pucker + 0.75 * this.lips.round, 0, 1);
+    o.stretch = clamp(o.stretch + 0.5 * this.lips.wide, 0, 1);
     o.lookLeft = Math.max(0, z.x) + (this.shapes.lookLeft ?? 0);
     o.lookRight = Math.max(0, -z.x) + (this.shapes.lookRight ?? 0);
     o.lookUp = Math.max(0, z.y) + (this.shapes.lookUp ?? 0);

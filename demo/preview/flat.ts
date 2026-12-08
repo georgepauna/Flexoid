@@ -150,7 +150,7 @@ export class Flat {
     root.add(plate, cyl(WHITE, 0.1, 0.07, 0.012, T.x - 0.3, T.h + 0.006, T.z + 0.1, 20), box(mat('#d8d2c2'), 0.2, 0.004, 0.14, T.x - 0.05, T.h + 0.002, T.z + 0.18));
     // where each lies when nobody has it (the burger and the cup stand up on the table, the case stands in the cupboard)
     this.home(this.burger, root, new THREE.Vector3(T.x + 0.4, T.h + 0.055, T.z - 0.14), new THREE.Euler());
-    this.home(this.cup, root, new THREE.Vector3(T.x + 0.05, T.h + 0.065, T.z - 0.2), new THREE.Euler());
+    this.home(this.cup, root, new THREE.Vector3(T.x + 0.3, T.h + 0.065, T.z + 0.14), new THREE.Euler());
     this.home(this.bag, root, new THREE.Vector3(cab.x - 0.3, cab.y + 0.4, -R.z + 0.18), new THREE.Euler(Math.PI / 2, Math.PI / 2, 0, 'YXZ'));
     this.reset();
   }

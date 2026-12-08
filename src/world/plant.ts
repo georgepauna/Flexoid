@@ -147,10 +147,8 @@ export class Planter {
       for (const foot of this.feet) for (const bone of foot.bones) clipsOwn(bone);
     }
     this.contacts.length = 0;
-    if (!this.on) {
-      if (this.touched) this.reset();
-      return;
-    }
+    // switched off, the feet are let go of over a moment, not at a stroke: they go to where the clip has them
+    if (!this.on && !this.touched) return;
     root.updateWorldMatrix(true, false);
     this.hips.updateWorldMatrix(true, false);
     const floor = root.getWorldPosition(P).y, rx = P.x, rz = P.z;
@@ -167,7 +165,7 @@ export class Planter {
       // down, by where the clip has it: the ball on the floor, or the heel on it with the toes still up
       const give = foot.down ? 0.022 : 0.012;
       const ball = T.y - floor < ball0 + give * K, heel = A.y - floor < ankle0 + (give + 0.012) * K;
-      let down = (ball || heel) && foot.shuffle <= 0;
+      let down = this.on && (ball || heel) && foot.shuffle <= 0;
       const pivot = ball && A.y - floor > ankle0 + 0.01 * K ? 'ball' : heel ? 'heel' : 'ball';
       // the heel itself: behind and below the ankle, as the foot is turned
       const point = pivot === 'ball' ? T : this.heel(A, T, H);
@@ -231,8 +229,8 @@ export class Planter {
       foot.down = down;
       // the ground under it, and under where it is going, above the floor the clip stands on
       const x = A.x + foot.off.x, z = A.z + foot.off.z;
-      let g = this.terrain.ground(x, z, floor + 0.5 * K) - floor;
-      if (!down) g = Math.max(g, this.terrain.ground(T.x + foot.off.x + (T.x - A.x) * 0.6, T.z + foot.off.z + (T.z - A.z) * 0.6, floor + 0.5 * K) - floor);
+      let g = this.on ? this.terrain.ground(x, z, floor + 0.5 * K) - floor : 0;
+      if (this.on && !down) g = Math.max(g, this.terrain.ground(T.x + foot.off.x + (T.x - A.x) * 0.6, T.z + foot.off.z + (T.z - A.z) * 0.6, floor + 0.5 * K) - floor);
       if (!isFinite(g)) g = 0;
       foot.lift += (g - foot.lift) * (dt > 0 ? 1 - Math.exp(-dt / (g > foot.lift ? 0.04 : 0.09)) : 1);
       if (down) foot.lift = g;

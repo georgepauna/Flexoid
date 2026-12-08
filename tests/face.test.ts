@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SkinnedMesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '../src/node';
+import { PRESETS, SPEECH_PACE, speechOf } from '../src/index';
 import { CLIP_INFO, ClipName, exportGLB, Expression, EXPRESSIONS, EYE_SHAPES, FACE_NAMES, FACE_SHAPES, FACES, faceAt, FaceTrack, Flexoid, GAZE } from '../src/index';
 
 /** The same file with its pictures left out of the JSON: Node decodes none, and three's loader would stop at the first. */
@@ -325,6 +326,54 @@ describe('eyes that look', () => {
     const theirs: number[] = [];
     for (let i = 0; i < 10 * 60; i++) other.update(1 / 60), theirs.push(other.shown.look.x);
     expect(theirs).not.toEqual(xs.slice(0, 600));
+    f.dispose();
+  });
+});
+
+describe('a line said', () => {
+  it('a text is the sounds that are heard, with rests where it stops', () => {
+    const { sounds, length } = speechOf('Oh no, Bob.');
+    // o (the h after it is breath), a rest, n o, a longer rest, b o b
+    expect(sounds.map((s) => (s.open > 0.5 && s.round > 0.5 ? 'o' : s.open ? 'c' : s.round ? 'm' : '_')).join('')).toBe('oc_co_mom');
+    expect(length).toBeCloseTo(sounds.reduce((sum, s) => sum + s.len, 0), 9);
+    expect(sounds[5].len).toBeGreaterThan(sounds[2].len);
+    expect(speechOf('(sighs) [aside]').sounds).toEqual([]);
+    expect(speechOf('…').sounds).toEqual([]);
+    expect(speechOf('Mm').sounds).toHaveLength(1);
+    expect(speechOf('Élan').sounds[0]).toMatchObject(speechOf('e').sounds[0]);
+  });
+
+  it('the mouth makes the shapes of the words for as long as they take, and rests', () => {
+    const f = new Flexoid(PRESETS.Scrapper), e = f.expression;
+    e.wandering = e.blinking = e.acting = false;
+    const run = (seconds: number) => {
+      const rows: { t: number; open: number; round: number; wide: number }[] = [];
+      for (let t = 0; t < seconds; t += 1 / 60) (e.update(1 / 60), rows.push({ t, open: e.shown.shapes.mouthOpen, round: e.shown.shapes.pucker, wide: e.shown.shapes.stretch }));
+      return rows;
+    };
+    const most = (rows: ReturnType<typeof run>, k: 'open' | 'round' | 'wide') => Math.max(...rows.map((r) => r[k]));
+    const text = 'Oh no, you too.', len = e.say(text);
+    expect(len).toBeCloseTo(speechOf(text).length * SPEECH_PACE, 9);
+    expect(e.speaking).toBe(true);
+    const said = run(len);
+    expect(most(said, 'open')).toBeGreaterThan(0.3);
+    expect(most(said, 'round')).toBeGreaterThan(0.5);
+    // shut at the comma, between two openings
+    const comma = said.filter((r) => r.t > 0.35 * len && r.t < 0.6 * len);
+    expect(Math.min(...comma.map((r) => r.open))).toBeLessThan(0.05);
+    const after = run(0.4);
+    expect(e.speaking).toBe(false);
+    expect(after[after.length - 1].open).toBeLessThan(0.01);
+    expect(after[after.length - 1].round).toBeLessThan(0.01);
+    // a line with no round sound in it rounds nothing, and is wide where an e is
+    e.say('He said, eh.');
+    const flat = run(1.2);
+    expect(most(flat, 'round')).toBeLessThan(0.1);
+    expect(most(flat, 'wide')).toBeGreaterThan(0.15);
+    // the time can be given, and a line broken off
+    expect(e.say('Hello there', 3)).toBe(3);
+    expect(e.say('')).toBe(0);
+    expect(e.speaking).toBe(false);
     f.dispose();
   });
 });

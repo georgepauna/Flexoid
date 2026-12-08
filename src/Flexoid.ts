@@ -102,6 +102,8 @@ export class Flexoid {
   private meshes = new Map<string, SkinnedMesh>();
   private clips = new Map<string, AnimationClip>();
   private action: AnimationAction | null = null;
+  /** The clips on their way in and out: how much of the body each has, and what it takes to get where it is going. */
+  private blend = new Map<AnimationAction, { w: number; to: 0 | 1; rate: number }>();
   private current: { name: ClipName; opts: PlayOptions } | null = null;
   private leftHanded = false;
   private missing: Missing | null = null;
@@ -116,7 +118,8 @@ export class Flexoid {
   private held: Partial<Record<Hand, { object: Object3D; fingers: HandGrip | null }>> = {};
   private live: Expression | null = null;
   private layer: Gestures | null = null;
-  private over: { name: ClipName; opts: GestureOptions } | null = null;
+  /** What each gesture laid over was asked with, by its clip. */
+  private laid = new Map<AnimationClip, { name: ClipName; opts: GestureOptions & { mirror?: boolean } }>();
   private game: GameOptions | null = null;
   private gameStats: GameBuild['stats'] | null = null;
   /** What each slot, and the body, was last built from: its meshes are kept for as long as none of it changes. */
@@ -459,12 +462,20 @@ export class Flexoid {
     if (opts.at) next.time = Math.min(opts.at, clip.duration);
     const fade = opts.fade ?? 0.25;
     if (this.action && this.action !== next && fade > 0) {
-      next.play();
-      this.action.crossFadeTo(next, fade, false);
-    } else {
+      // everything that still has some of the body goes out, from as much as it has, in the time the new one comes in:
+      // of clips asked for one right after the other none leaps in, and none is left to go out in a time of its own
+      if (!this.blend.has(this.action)) this.blend.set(this.action, { w: 1, to: 0, rate: 0 });
+      const was = this.blend.get(next)?.w ?? 0;
+      for (const b of this.blend.values()) (b.to = 0), (b.rate = b.w / fade);
+      this.blend.set(next, { w: was, to: 1, rate: (1 - was) / fade });
+      next.setEffectiveWeight(was);
+    } else if (this.action !== next || !this.blend.has(next)) {
+      for (const a of this.blend.keys()) if (a !== next) a.stop();
       if (this.action && this.action !== next) this.action.stop();
-      next.play();
+      this.blend.clear();
+      next.setEffectiveWeight(1);
     }
+    next.play();
     this.action = next;
     this.current = { name, opts };
     return next;
@@ -474,19 +485,20 @@ export class Flexoid {
    * Lay a clip's arms and head over whatever plays, the trunk and the legs going on as they were: `gesture('Wave')` while
    * `Walk` plays. Which of it is laid over is the clip's own `gesture` in `CLIP_INFO` (one arm, both, or the head alone; the
    * neck and the head come with an arm; 'upper' takes the spine and the chest too), or `opts.part`. A gesture that does not loop hands the arms back as it ends;
-   * `gesture(null)` ends one that does. `play` leaves a gesture alone, `stop` ends it.
+   * `gesture(null)` ends those that do, `gesture(null, { part })` only what has something of that part. `play` leaves a gesture alone, `stop` ends it.
+   * Several go together where each has an arm of its own (a phone in one hand and a wave with the other, a nod over either): one that wants an arm
+   * that is taken sends the gesture that has it away, and the head goes with the one that came last (`Gestures`).
    */
   gesture(name: ClipName | null, opts: GestureOptions & { mirror?: boolean } = {}): AnimationAction | null {
     this.layer ??= new Gestures(this.mixer);
     if (!name) {
-      this.layer.stop(opts.fade);
-      this.over = null;
+      this.layer.stop(opts.fade, opts.part);
       return null;
     }
-    this.over = { name, opts };
-    const mirror = this.mirrors(name, opts, true);
+    const mirror = this.mirrors(name, opts, true), clip = this.getClip(name, mirror);
     this.makeReady(name, mirror);
-    return this.layer.play(this.getClip(name, mirror), opts);
+    this.laid.set(clip, { name, opts });
+    return this.layer.play(clip, opts);
   }
 
   /** The clip the whole body plays (a one-shot that has run out is still it, held at its end). */
@@ -494,15 +506,21 @@ export class Flexoid {
     return this.current?.name ?? null;
   }
 
-  /** The gesture laid over what plays, while it has not begun to let go. */
+  /** The gesture laid over what plays, while it has not begun to let go: of several, the one that came last. */
   get gesturing(): ClipName | null {
-    return this.layer?.current && this.over ? this.over.name : null;
+    const over = this.layer?.current;
+    return (over && this.laid.get(over.clip)?.name) ?? null;
+  }
+  /** Every gesture laid over what plays and not yet letting go, the oldest first. */
+  get gestures(): ClipName[] {
+    return (this.layer?.all ?? []).flatMap((l) => this.laid.get(l.clip)?.name ?? []);
   }
 
   stop(): void {
     this.layer?.stop(0);
-    this.over = null;
+    this.laid.clear();
     this.mixer.stopAllAction();
+    this.blend.clear();
     this.action = null;
     this.current = null;
     this.resetPose();
@@ -512,22 +530,27 @@ export class Flexoid {
   update(dt: number): void {
     const action = this.action;
     const from = action ? action.time : 0;
-    const over = this.layer?.current;
-    const overFrom = over ? over.action.time : 0;
+    const overs = (this.layer?.all ?? []).map((l) => ({ ...l, from: l.action.time })), over = overs[overs.length - 1];
     this.layer?.update(dt);
+    for (const [a, b] of this.blend) {
+      b.w = b.to ? Math.min(1, b.w + b.rate * dt) : Math.max(0, b.w - b.rate * dt);
+      a.setEffectiveWeight(b.w);
+      if (b.w === b.to) b.to || a.stop(), this.blend.delete(a);
+    }
     this.mixer.update(dt);
     this.settleHands();
     if (this.live) {
       // the face is the gesture's while one is laid over, else the clip's
-      const lead = over && this.over ? over.action : action;
+      const lead = over ? over.action : action;
       this.live.act(lead ? lead.getClip() : null, lead ? lead.time : 0, lead ? lead.loop !== LoopOnce : true);
       this.live.update(dt);
     }
     // the marks are the baked clip's own: those of a clip played the other way round are on the other side
     if (action && this.current) for (const mark of marksPassed(action.getClip(), from, action.time)) this.atMark(mark, this.current.name, action.getClip());
     // of a gesture, the moments of the arms it plays
-    if (over && this.over) {
-      for (const mark of marksPassed(over.clip, overFrom, over.action.time)) if (gestureBones(over.part).includes(mark.bone)) this.atMark(mark, this.over.name, over.clip);
+    for (const o of overs) {
+      const name = this.laid.get(o.clip)?.name;
+      if (name) for (const mark of marksPassed(o.clip, o.from, o.action.time)) if (gestureBones(o.part).includes(mark.bone)) this.atMark(mark, name, o.clip);
     }
   }
 
@@ -911,12 +934,13 @@ export class Flexoid {
 
   /** Proportions changed: what plays, and a gesture laid over it, is baked again for the new skeleton and goes on from where it was. */
   private rebake(): void {
-    const over = this.layer?.current && this.over ? { ...this.over, time: this.layer.current.action.time } : null;
+    const overs = (this.layer?.all ?? []).flatMap((l) => ((o) => (o ? [{ ...o, time: l.action.time }] : []))(this.laid.get(l.clip)));
     const base = this.current;
-    if (!base && !over) return;
+    if (!base && !overs.length) return;
     const t = this.action ? this.action.time : 0;
     this.layer?.stop(0);
     this.mixer.stopAllAction();
+    this.blend.clear();
     for (const [key, clip] of this.clips) {
       if (key !== this.clipKey(clip.name as ClipName, !!clip.userData.mirrored)) {
         for (const half of halvesOf(clip)) this.mixer.uncacheClip(half);
@@ -929,7 +953,8 @@ export class Flexoid {
       const a = this.play(base.name, { ...base.opts, fade: 0 });
       a.time = Math.min(t, a.getClip().duration);
     }
-    if (over) this.gesture(over.name, { ...over.opts, fade: 0 })!.time = over.time;
+    this.laid.clear();
+    for (const over of overs) this.gesture(over.name, { ...over.opts, fade: 0 })!.time = over.time;
   }
 
   /** Have the worker build the current configuration; one build at a time, the newest configuration next. */
@@ -1215,7 +1240,7 @@ export class Flexoid {
 
   /** A new skeleton, or a thing kept elsewhere: what plays is baked again for it. */
   private settle(newRig: boolean): void {
-    const moved = this.keptMoved && [this.current, this.layer?.current ? this.over : null].some((p) => p && CLIP_INFO[p.name].carry);
+    const moved = this.keptMoved && [this.current?.name, ...this.gestures].some((name) => name && CLIP_INFO[name].carry);
     this.keptMoved = false;
     if (newRig || moved) this.rebake();
   }

@@ -70,7 +70,7 @@ hero.update(deltaSeconds);
   Seventeen of them are the people who keep a place running (`EVERYDAY_PRESETS`, each with its world, walk of life and a line about it; `PRESET_GROUPS[i].everyday`): `Miller`, `Farmer`, `Smith`, `Innkeeper`, `Carter`; `Technician`, `Tender`, `Medic`, `Clerk`, `Hauler`; `Shopkeeper`, `Nurse`, `Driver`, `Schoolkid`, `Pensioner`; `Trader`, `Grower`.
 
   `randomConfig(seed)` makes more.
-- **Animations** – 163 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, a hand into a pocket, a pouch or a bag and out with what was in it, tool work, melee from guard to knockdown and back up, drawing a sword or a pistol and putting it away, a canteen, a flashlight or a radio lifted off the belt and hung back, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). A wave, a phone call or a nod can be laid over a walk or a run (see [A gesture over a gait](#a-gesture-over-a-gait)). Capes swing with the motion; fingers relax, point and make fists.
+- **Animations** – 165 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, a hand into a pocket, a pouch or a bag and out with what was in it, tool work, melee from guard to knockdown and back up, drawing a sword or a pistol and putting it away, a canteen, a flashlight or a radio lifted off the belt and hung back, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). A wave, a phone call or a nod can be laid over a walk or a run (see [A gesture over a gait](#a-gesture-over-a-gait)). Capes swing with the motion; fingers relax, point and make fists.
 - **A face that moves** – 43 expressions by name (`grin`, `rage`, `wince`, `fear` …), eyes that glance about and can be kept on a point, blinks, and a mouth that talks, by twelve shapes on the head and irises that turn. Every clip says what its face does while it plays: a punch grits its teeth as it lands, a walk looks about and whistles, a sleeper's mouth falls open. Touch `f.expression` once and the character acts; in the Workshop under **Face**, **Talk** and **Eyes**, and in an exported file all the same (see [A face that moves](#a-face-that-moves)).
 - **Export** – `.glb` with meshes, skeleton, textures, tangents, the animation clips you pick (all of them by default) and, if you ask, the face shapes.
 - **A build for games** – the same character as one mesh with one texture, at four levels of detail: from the full build baked whole for close-ups down to 2,500 triangles for a crowd, what clothes cover left out, and clips that can be shared between bodies: see [For games](#for-games-one-mesh-one-texture).
@@ -113,7 +113,7 @@ Changes are live. A change draws again only the pieces it touches: the rest of t
 
 | Group | Clips |
 | --- | --- |
-| Basics | `Idle` `Sit` `Crouch` `Kneel` `Sleep` `SitGround` `Lean` `ArmsCrossed` `HandsOnHips` `Wait` `Stand` `StandEasy` `HandsClasped` `Stretch` `Meditate` (and `TPose`) |
+| Basics | `Idle` `Sit` `SitDown` `StandUp` `Crouch` `Kneel` `Sleep` `SitGround` `Lean` `ArmsCrossed` `HandsOnHips` `Wait` `Stand` `StandEasy` `HandsClasped` `Stretch` `Meditate` (and `TPose`) |
 | Move | `Walk` `Jog` `Run` `Sprint` `Sneak` `WalkBack` `StrafeLeft` `StrafeRight` `TurnLeft` `TurnRight` `Push` `Pull` `Carry` `Limp` `Shamble` |
 | Traverse | `Jump` `Hop` `Leap` `Bound` `Fall` `Land` `Dodge` `Roll` `Slide` `Vault` `Flip` `Crawl` `Climb` `Hang` `Mantle` `ClimbUp` `Swim` `Tread` `Fly` |
 | Talk | `Wave` `Bow` `Talk` `Nod` `ShakeHead` `Shrug` `Point` `Clap` `Salute` `ThumbsUp` `Beckon` `Halt` `Handshake` `HighFive` `Phone` `Argue` `Comfort` `Hug` |
@@ -382,7 +382,7 @@ The Workshop shows each moment under its title as the clip goes through it. `mar
 
 ### Somewhere to sit
 
-`Sit`, `Drive`, `Ride` and `SitGround` put the body on something the game brings: a chair, a driving seat, a mount, the floor. `CLIP_INFO[name].seat` says what each was drawn for, and `f.contacts(name)` where this body touches it, in metres in the character's own space (x to its left, y up, z ahead, from the spot of floor it stands on):
+`Sit`, `Drive`, `Ride` and `SitGround` put the body on something the game brings: a chair, a driving seat, a mount, the floor. `SitDown` and `StandUp` are the way onto a chair and off it: the first begins and the second ends standing over the feet, a step ahead of where `Sit` has the body (`performer.sit(seat)` and `rise()` under [Acting in a scene](#acting-in-a-scene) do the walking up to it, the turn and that step). `CLIP_INFO[name].seat` says what each was drawn for, and `f.contacts(name)` where this body touches it, in metres in the character's own space (x to its left, y up, z ahead, from the spot of floor it stands on):
 
 ```ts
 CLIP_INFO.Drive.seat;            // { on: 'chair', thing: 'driving seat, with an upright wheel before the chest and a pedal under the right foot', wheel: true }
@@ -436,7 +436,16 @@ f.gesture(null);                      // until it is told to end
 | `'head'` | the neck and the head | `Nod` `ShakeHead` |
 | `'upper'` | both arms, the neck and the head, and the spine and the chest with them | `DrawSword` `SheatheSword` `DrawPistol` `HolsterPistol` `DrawBack` `SheatheBack`, `BeltTake` `BeltPut`, and the fourteen clips into a pocket, a pouch or a bag |
 
-The options are `fade` (seconds to come in and to go out, 0.25), `loop`, `speed` and `part` (`'L'`, `'R'`, `'both'`, `'head'` or `'upper'`, to lay any clip over, or another part of these). A gesture that does not loop starts to let go a fade before its end and is gone as it ends; `f.gesturing` names the one in place. Its moments on the arms reach `onMark` (the `launch` of a `Throw`); the footfalls are the gait's. The Workshop has it under **Layer**.
+The options are `fade` (seconds to come in and to go out, 0.25), `loop`, `speed` and `part` (`'L'`, `'R'`, `'both'`, `'head'` or `'upper'`, to lay any clip over, or another part of these). A gesture that does not loop starts to let go a fade before its end and is gone as it ends; `f.gesturing` names the one in place (the newest), `f.gestures` all of them.
+
+Several go together where each has an arm of its own: a phone in one hand and a wave with the other, a nod or a shake of the head over either. One that wants an arm that is taken sends the gesture that has it away (`gesturesClash(a, b)` says which parts do), and the head goes with the one that came last and back to the one before when that ends. `f.gesture(null, { part: 'R' })` ends only what has the right arm.
+
+```ts
+f.gesture('Phone', { part: 'L' });    // the left hand to the ear
+f.gesture('Halt');                    // the right hand up, the phone staying where it is
+f.gesture('ShakeHead');               // and the head shaken over both
+```
+ Its moments on the arms reach `onMark` (the `launch` of a `Throw`); the footfalls are the gait's. The Workshop has it under **Layer**.
 
 A game that plays a loaded file through its own mixer uses the same thing by itself. The file says which clips are gestures (`clip.userData.gesture`):
 
@@ -568,18 +577,21 @@ import { Cast } from 'flexoid';
 import { Vector3 } from 'three';
 
 const cast = new Cast({ solids: [{ at: new Vector3(0, 0, 1), size: new Vector3(1.3, 0.74, 0.8) }] });   // a table: nobody walks through it
-const ann = cast.add(annFlexoid), ben = cast.add(benFlexoid, { stance: 'Sit' });
-ben.fixed = true;                              // sits where he is put: nothing pushes him
-ben.place(1.5, 1, -Math.PI / 2);
+const ann = cast.add(annFlexoid), ben = cast.add(benFlexoid);
+const chair = { at: new Vector3(1.5, 0.45, 1), yaw: -Math.PI / 2 };   // the top of a seat, and the way its sitter faces
+ben.sit(chair, { now: true });                 // found seated; nothing pushes one who sits
 ann.place(-2, -3, 0);
 
-ann.goTo(0.9, 0.3, { face: ben });             // round the table, slowing into the last steps, then turned to Ben
+ann.goTo(0.9, 0.3, { face: ben, then: () => ann.take('R', cup) });   // round the table, slowing into the last steps, then turned to Ben
 ann.watch(ben);                                // eyes first, then the head, then the chest, each as far as it goes
 ben.watch(ann, { firm: true });                // the eyes stay on her whatever his clip does with them
-ann.reach('R', cup);                           // a hand to a thing, the trunk leaning where the arm is short
-annFlexoid.hold(cup, 'R'); ann.reach('R', null);
-annFlexoid.gesture('Drink', { part: 'R' });    // arms over whatever the legs do, as ever
-annFlexoid.expression.face = 'smug';           // a face of its own in place of the clip's; .talking = true while a line is said
+ann.take('R', cup, { then: () => annFlexoid.gesture('Drink') });     // the hand goes to it, has it, and then it is drunk from
+ann.give('R', ben);                            // both reach, and it changes hands where they meet
+ben.put('L', new Vector3(0.6, 0.8, 1));        // put down there, and left in the scene
+ann.reach('L', handle);                        // a hand on a thing for as long as it is told: it goes along if the thing moves
+annFlexoid.expression.say('Good morning.');    // the mouth makes the words; returns the seconds they take
+annFlexoid.expression.face = 'smug';           // a face of its own in place of the clip's
+ann.sit(stool, { then: () => ann.rise() });    // walks to it, turns its back to it and sits down; and gets up again
 ann.play('Bow');                               // a clip played out with the whole body, then back to how it stands
 ann.turnTo(door);                              // on the spot, with the feet
 
@@ -587,9 +599,23 @@ ann.turnTo(door);                              // on the spot, with the feet
 cast.update(dt);
 ```
 
+Whatever takes time says when it is done: `then` on `goTo`, `turnTo`, `play`, `sit`, `rise`, `reach`, `take`, `put` and `give`. A scene chains what follows from what (he turns to the counter, and when he has turned takes the case, and when he has it goes) and does not guess at seconds. A command that is overtaken by another says nothing.
+
+A camera that films them stands where their heads are at that moment, not at numbers written for one height:
+
+```ts
+import { clearView, closeUp, overShoulder, twoShot } from 'flexoid';
+
+const shot = closeUp(ann, { size: 'bust' });   // 'face' | 'bust' | 'waist' | 'full', from a little to one side of the face
+overShoulder(ben, ann, {}, shot);              // past Ben's shoulder at her, seated or standing; filled again each frame it stays on its side
+twoShot(ann, ben, {}, shot);                   // both, from the side of the line between them
+clearView(cast, shot);                         // and out of anybody's body and anything solid
+camera.position.copy(shot.from); camera.lookAt(shot.at); camera.fov = shot.fov; camera.updateProjectionMatrix();
+```
+
 A `Sight` (what is watched, reached for or faced) is a point, an `Object3D`, another performer (its eyes) or a function that gives a point each frame. `performer.busy` says whether it is still on its way, turning or playing a clip out, and `performer.state` which; `flexoid.playing` is the clip the body plays. `stand(name)` changes how it stands, sits or lies when it has nothing else to do, and a clip that ends in another (`DrawPistol` into `AimPistol`) stays in that until told otherwise. `cast.solids` is a list of boxes and posts as they stand now (a table, a counter, a wall with a gap for the door): the way to a place goes round their corners (`wayRound`), a place right up against one is still gone to, and nobody is ever left standing in one (`keepOut`). The performers keep out of each other through `Rooms`, as above.
 
-What happens when is the game's own: a cue sheet, a state machine, a dialogue system. The library has no timeline. `demo/preview/cues.ts` is an example of one in 150 lines (a clock, cues at times, lines with the mouth at work, camera shots that cut, move and follow, and a `seek` that plays the scene from the top without drawing it), and `demo/preview/breakfast.ts` a scene written for it: two collectors call on three flatmates at breakfast, 69 seconds, five flexoids, twenty-one shots. It is the preview's **Scene** view. [A flexoid and the world](docs/INTERACTION.md#acting-cast-performer-srcworldperformts) says what each call does and what is not there yet (no clip for sitting down or getting up, no lip-sync, one gesture at a time).
+What happens when is the game's own: a cue sheet, a state machine, a dialogue system. The library has no timeline. `demo/preview/cues.ts` is an example of one in 150 lines (a clock, cues at times, lines said, camera shots that cut, move, follow and frame whoever is in them, and a `seek` that plays the scene from the top without drawing it), and `demo/preview/breakfast.ts` a scene written for it: two collectors call on three flatmates at breakfast, 77 seconds, five flexoids, twenty-one shots, with people who sit down and get up, a cup handed across a table and a case taken out of a cupboard. It is the preview's **Scene** view. [A flexoid and the world](docs/INTERACTION.md#acting-cast-performer-srcworldperformts) says what each call does and what is not there yet.
 
 ### A face that moves
 
@@ -601,7 +627,8 @@ const face = f.expression;      // first use lays the shapes over the head and t
 
 face.mood = 'stern';            // this person's own resting face, under everything else
 face.face = 'grin';             // hold one expression whatever plays (face.amount = 0.5 for half of it); null gives the clips theirs back
-face.talking = true;            // the mouth works at words, with rests between them, until you set it false
+face.say('We weren’t expecting anybody.');   // the mouth makes these words: open for a vowel, shut on m, b and p, round for o and w; returns the seconds
+face.talking = true;            // or, with no words to go by: the mouth works at syllables, with rests, until you set it false
 face.mouth = loudness;          // or drive it yourself, 0 to 1: the level of a voice
 face.eyes = 1;                  // lids shut, 0 to 1: asleep, or 0.3 for narrowed eyes
 face.blink();                   // now; it also blinks by itself every few seconds (face.blinking = false stops that)
