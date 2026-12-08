@@ -15,6 +15,8 @@ export class Stage {
   /** Where the camera is going: it follows smoothly. Yaw 0 looks at the figure's front, as on a contact sheet. */
   readonly goal = { yaw: 0.45, pitch: 0.14, dist: 5, target: new THREE.Vector3(0, 0.9, 0) };
   readonly now = { yaw: 0.45, pitch: 0.14, dist: 5, target: new THREE.Vector3(0, 0.9, 0) };
+  /** A camera that is told where it stands and what it looks at (a shot of a scene), in place of the one that goes round `goal`: set anew each frame it holds. */
+  shot: { from: THREE.Vector3; at: THREE.Vector3; fov: number } | null = null;
   minDist = 0.6;
   maxDist = 12;
   /** CSS pixels at the top and the bottom of the picture that lie under the bar and the strips: the camera aims at the middle of what is left. */
@@ -103,12 +105,14 @@ export class Stage {
     n.pitch += (g.pitch - n.pitch) * k;
     n.dist += (g.dist - n.dist) * k;
     n.target.lerp(g.target, k);
-    const c = Math.cos(n.pitch);
-    this.camera.position.set(n.target.x + Math.sin(n.yaw) * c * n.dist, n.target.y + Math.sin(n.pitch) * n.dist, n.target.z + Math.cos(n.yaw) * c * n.dist);
-    this.camera.lookAt(n.target);
+    const c = Math.cos(n.pitch), shot = this.shot, at = shot ? shot.at : n.target, fov = shot ? shot.fov : 30;
+    if (shot) this.camera.position.copy(shot.from);
+    else this.camera.position.set(n.target.x + Math.sin(n.yaw) * c * n.dist, n.target.y + Math.sin(n.pitch) * n.dist, n.target.z + Math.cos(n.yaw) * c * n.dist);
+    this.camera.lookAt(at);
+    if (this.camera.fov !== fov) (this.camera.fov = fov), this.camera.updateProjectionMatrix();
     // the lamp goes with what is looked at, so the shadow map stays on it
-    this.key.position.set(n.target.x + 3.5, 6, n.target.z + 2.5);
-    this.key.target.position.set(n.target.x, 0, n.target.z);
+    this.key.position.set(at.x + 3.5, 6, at.z + 2.5);
+    this.key.target.position.set(at.x, 0, at.z);
     this.renderer.info.reset();
     this.ink.render(this.scene, this.camera);
     this.triangles = this.renderer.info.render.triangles;

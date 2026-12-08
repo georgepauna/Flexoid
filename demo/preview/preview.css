@@ -98,6 +98,8 @@ body.menu:not(.paneled) .drawer, body.panel .drawer, body.choosing .drawer { dis
 .toast.on { opacity: 1; }
 .tag { padding: 1px 7px; border-radius: 4px; background: var(--ink); color: var(--hot); font: 800 11px ui-monospace, Consolas, monospace; }
 .tag.far { background: #20252bcc; color: var(--text); }
+/* a line of the scene, under the picture as in a film */
+.line { left: 50%; top: auto; bottom: 13%; max-width: 86%; white-space: normal; text-align: center; transform: translateX(-50%); padding: 5px 14px; border-radius: 6px; background: #0e1013c8; color: #fff6dc; font: 700 clamp(15px, 2.6vw, 24px) system-ui, sans-serif; }
 
 /* a stick under the thumb, where there is no pad */
 .thumb { position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; border: 2px solid #15181c88; background: #15181c22; pointer-events: none; }

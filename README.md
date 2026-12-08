@@ -87,7 +87,7 @@ npm run dev
 
 Opens the **Flexoid Workshop**: pick parts, drag sliders, recolour, preview the animations with the faces they wear (or hold any expression, have the character talk, and keep its eyes on you), switch the ink lines on and off, look at the character as the full build or as any level of the game build (*Build*), then download a GLB of what is shown or copy the character's JSON.
 
-`/preview.html` on the same server is **Flexoid Preview**, a page for a handheld with a pad and a touch screen: a wardrobe, a test world to walk the character through (a treadmill, a fan, a swinging ball and bars that knock it down, stairs, a ladder, ledges, a crate to push, and two others to walk into), and two characters face to face with their clips on one clock and the distance between their hands measured. `android/` wraps it as an app that fetches the latest build when it starts: see [development](docs/DEVELOPMENT.md#the-preview-app).
+`/preview.html` on the same server is **Flexoid Preview**, a page for a handheld with a pad and a touch screen: a wardrobe, a test world to walk the character through (a treadmill, a fan, a swinging ball and bars that knock it down, stairs, a ladder, ledges, a crate to push, and two others to walk into), two characters face to face with their clips on one clock and the distance between their hands measured, and a scene played by a cast of five and filmed shot by shot. `android/` wraps it as an app that fetches the latest build when it starts: see [development](docs/DEVELOPMENT.md#the-preview-app).
 
 ## Use it in three.js
 
@@ -558,6 +558,38 @@ if (upset?.kind === 'fall') doll.start({ velocity: upset.velocity, blow: { bone:
 ```
 
 A light blow is taken standing (`balance.tilt(yaw)` is how far the trunk gives), a harder one in steps, and one that is too much, or takes the legs, or lands hard on the head, puts it down. `balance.land(drop, speed)` says the same of a fall: nothing, taken in the knees, rolled out of, or down. `new Cloth(f, terrain)` and `cloth.update(dt)` last in the frame hang a cape and a long hem as cloth: they trail by how the character really moves, take `cloth.wind`, and lie down with a body that lies. `Rooms` keeps several flexoids out of each other and tells who brushed, slid past or ran into whom. [A flexoid and the world](docs/INTERACTION.md) has all of it.
+
+### Acting in a scene
+
+For flexoids that play a scene (walk to a mark, turn to someone, look at them, lay a hand on a thing, say a line) there is a `Cast`: everyone in one place, and what stands in that place. Each flexoid in it is a `Performer` that is told what to do and does it with its own legs, neck and eyes.
+
+```ts
+import { Cast } from 'flexoid';
+import { Vector3 } from 'three';
+
+const cast = new Cast({ solids: [{ at: new Vector3(0, 0, 1), size: new Vector3(1.3, 0.74, 0.8) }] });   // a table: nobody walks through it
+const ann = cast.add(annFlexoid), ben = cast.add(benFlexoid, { stance: 'Sit' });
+ben.fixed = true;                              // sits where he is put: nothing pushes him
+ben.place(1.5, 1, -Math.PI / 2);
+ann.place(-2, -3, 0);
+
+ann.goTo(0.9, 0.3, { face: ben });             // round the table, slowing into the last steps, then turned to Ben
+ann.watch(ben);                                // eyes first, then the head, then the chest, each as far as it goes
+ben.watch(ann, { firm: true });                // the eyes stay on her whatever his clip does with them
+ann.reach('R', cup);                           // a hand to a thing, the trunk leaning where the arm is short
+annFlexoid.hold(cup, 'R'); ann.reach('R', null);
+annFlexoid.gesture('Drink', { part: 'R' });    // arms over whatever the legs do, as ever
+annFlexoid.expression.face = 'smug';           // a face of its own in place of the clip's; .talking = true while a line is said
+ann.play('Bow');                               // a clip played out with the whole body, then back to how it stands
+ann.turnTo(door);                              // on the spot, with the feet
+
+// each frame, in place of every flexoid's own update
+cast.update(dt);
+```
+
+A `Sight` (what is watched, reached for or faced) is a point, an `Object3D`, another performer (its eyes) or a function that gives a point each frame. `performer.busy` says whether it is still on its way, turning or playing a clip out, and `performer.state` which; `flexoid.playing` is the clip the body plays. `stand(name)` changes how it stands, sits or lies when it has nothing else to do, and a clip that ends in another (`DrawPistol` into `AimPistol`) stays in that until told otherwise. `cast.solids` is a list of boxes and posts as they stand now (a table, a counter, a wall with a gap for the door): the way to a place goes round their corners (`wayRound`), a place right up against one is still gone to, and nobody is ever left standing in one (`keepOut`). The performers keep out of each other through `Rooms`, as above.
+
+What happens when is the game's own: a cue sheet, a state machine, a dialogue system. The library has no timeline. `demo/preview/cues.ts` is an example of one in 150 lines (a clock, cues at times, lines with the mouth at work, camera shots that cut, move and follow, and a `seek` that plays the scene from the top without drawing it), and `demo/preview/breakfast.ts` a scene written for it: two collectors call on three flatmates at breakfast, 69 seconds, five flexoids, twenty-one shots. It is the preview's **Scene** view. [A flexoid and the world](docs/INTERACTION.md#acting-cast-performer-srcworldperformts) says what each call does and what is not there yet (no clip for sitting down or getting up, no lip-sync, one gesture at a time).
 
 ### A face that moves
 

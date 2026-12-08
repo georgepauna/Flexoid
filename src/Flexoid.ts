@@ -489,6 +489,11 @@ export class Flexoid {
     return this.layer.play(this.getClip(name, mirror), opts);
   }
 
+  /** The clip the whole body plays (a one-shot that has run out is still it, held at its end). */
+  get playing(): ClipName | null {
+    return this.current?.name ?? null;
+  }
+
   /** The gesture laid over what plays, while it has not begun to let go. */
   get gesturing(): ClipName | null {
     return this.layer?.current && this.over ? this.over.name : null;

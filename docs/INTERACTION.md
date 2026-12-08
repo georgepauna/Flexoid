@@ -344,6 +344,63 @@ a shield or a chair, and no other flexoid); the cloth of a skirt above the knee 
 carries it up as a sheet between the knees), so a short skirt or a kilt has no motion of its own; the two hems know
 nothing of each other; nothing here is in an exported file, which has the baked cape and the hem on the shin.
 
+### Acting (`Cast`, `Performer`, `src/world/perform.ts`)
+
+The pieces above are each one thing laid over a clip. A flexoid that plays a scene needs several of them at once and
+in the right order, and it needs to be told things at the height a scene is written at: go there, face her, look at
+that, take this. `Cast` is everyone who acts in one place together with the place (`terrain`, `solids`); `cast.add(f)`
+gives a `Performer`, and `cast.update(dt)` each frame stands in for every flexoid's own `update`:
+
+1. every performer **thinks**: a turn goes on, a walk takes its next step towards the next mark of its way (the speed
+   through `Locomotion`, bent round the others by `steer`), a clip that has run out hands back to the stance;
+2. `Rooms` keeps the bodies out of each other;
+3. every performer **settles**: the push from the others, the last hand's breadth to its place, `keepOut` of what is
+   solid, the ground; then the eyes are told where to look, `f.update(dt)` moves the clip and the face on, the
+   `Planter` holds the feet, and last `leanTrunk`, `turnChest`, `turnHead` and `reachTo` are laid over the clip.
+
+| call | what it does |
+|---|---|
+| `place(x, z, yaw)` | there at a stroke |
+| `stand(name)` | how it stands, sits or lies from now on when it has nothing else to do (a looping clip; default `Idle`) |
+| `play(name, { hold })` | a one-shot with the whole body, then the stance again; a clip with `CLIP_INFO.into` goes on into that and stays (the stance is kept for later); a looping clip is `stand` |
+| `goTo(x, z, { pace, face, care, straight })` | walks there round `cast.solids`, then turns to `face` (radians, or a `Sight`) |
+| `turnTo(face)` | on the spot: under 14° a shuffle with no clip, more with `TurnLeft`/`TurnRight` once or several times, the yaw spread evenly over them |
+| `halt()` | stops and stands |
+| `watch(sight, { head, chest, firm })` | eyes, head and chest on it until `watch(null)` |
+| `reach(hand, sight, { ease, turn, pole, wrist })` | the hand goes there and stays until `reach(hand, null)` |
+
+`fixed = true` is for one who sits or lies on something: it is not pushed, not kept out of solids (its chair is one)
+and its feet are left to the clip.
+
+**The way.** `wayRound(from, to, solids, room)` is the shortest way by the corners of the solids, each grown by the
+room a body takes (a visibility graph; a set has a handful of solids, so nothing is cached). A solid that the start
+or the goal lies nearer to than that room is grown by next to nothing instead, so that a mark right at a table or in
+a doorway can be gone to. What is overhead or under 12 cm high is not in the way. Where there is no way, it goes
+straight, and `keepOut` holds it at the edge. On the way a mark is passed at 0.3 m and the last one gone to: the
+speed comes down over the last steps (never under half the slowest gait's, or the legs would stand still short of the
+place), it has arrived within 0.1 m or when it has walked past, and what is left is slid away in a tenth of a second
+as the clip comes to a stand. From a standstill it turns first when the way lies more than 75° to a side.
+
+**The look.** The eyes go to the thing (`expression.lookAt`), so they are there first and make up whatever the rest
+falls short by, including the head's own sway in the clip. Of the angle to it, the first 38° are the head's alone;
+past that the chest takes half of the rest up to 28°, and the head up to 66°. Past 128° it is behind: the look is let
+go, and taken up again only under 110° so that it does not flicker at the edge. Head and chest ease in over about a
+sixth and a quarter of a second. `looks` has the degrees for whoever wants to see them.
+
+**The reach.** `reachTo` with a weight that eases in and out (`ease` seconds). Where the thing is further from the
+shoulder than nine tenths of the arm, the trunk bows to it by what is missing over the shoulder's height above the
+waist, to 35° at most: a burger across a table, a case on a counter. Taking the thing is the game's (`f.hold`), and so
+is the moment for it.
+
+**What it does not do.** There is no clip for sitting down or getting up, so a scene finds people seated. A gesture
+is one at a time, and while one plays the face is the gesture's own unless `expression.face` is set. Talking is the
+mouth at work with no regard to the words (`expression.talking`). Nothing opens a door or carries a thing about by
+itself: the scene moves the door and says when the hand has the thing. A watched thing in the watcher's own hand turns
+the head down to the hand, which is seldom meant. Two who are sent to the same mark push each other off it.
+
+`demo/preview/cues.ts`, `flat.ts` and `breakfast.ts` are a cue sheet, a set and a scene written against this, and the
+place to look for how it reads in use (`docs/DEVELOPMENT.md`, "The preview app").
+
 ## What is designed for, not built
 
 - **More of the rag doll.** The doll and getting up from the back and the front are built (above). Still to come:
