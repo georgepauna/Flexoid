@@ -273,7 +273,7 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   // skull and jaw at life size: [height fraction, front z, back z, half width, widest plane z, exponent]
   const UH = hh / 0.235;
   // a narrow jaw also comes to more of a point, a wide one is squarer at the chin
-  const jf = (f: number) => lerp(Math.pow(jw, 1.5), 1, smoothstep(0.02, 0.36, f));
+  const jf = (f: number) => lerp(Math.pow(jw, jw < 1 ? 1.6 : 1.1), 1, smoothstep(0.02, 0.36, f));
   const SKULL: [number, number, number, number, number, number][] = [
     // The cranium is a dome, a little squarer than an egg. Below the ears the rings are the jaw alone: each ends
     // bluntly a finger's breadth behind its widest plane, and that plane goes back as it goes up, so the widest
@@ -281,11 +281,11 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     // under it, and the neck comes out from under the jaw instead of the head hanging down round it.
     // (flat under the chin back to the throat: the first ring is nearly as big as the next, a finger's breadth up)
     [0.012, 0.079, 0.026, 0.0215, 0.052, 2.3],
-    [0.04, 0.0862, 0.016, 0.0285, 0.05, 2.35],
-    [0.085, 0.089, 0.006, 0.0385, 0.04, 2.35],
+    [0.04, 0.0862, 0.016, 0.027, 0.05, 2.35],
+    [0.085, 0.089, 0.006, 0.0372, 0.04, 2.35],
     [0.14, 0.0905, -0.012, 0.0485, 0.02, 2.3],
     [0.2, 0.0915, -0.03, 0.0558, 0.002, 2.3],
-    [0.27, 0.092, -0.047, 0.0592, 0.0, 2.25],
+    [0.27, 0.092, -0.054, 0.0592, 0.0, 2.25],
     [0.36, 0.091, -0.0785, 0.064, 0.001, 2.12],
     [0.46, 0.089, -0.089, 0.0675, 0.001, 2.03],
     [0.56, 0.0925, -0.096, 0.0705, -0.004, 2.05],
@@ -301,12 +301,13 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   const jut = P.chin - 1;
   const bell = (f: number, at: number, w: number) => Math.exp(-((f - at) * (f - at)) / (w * w));
   // (smooth in height, or the rings show as rolls)
-  const cheek = (f: number) => 0.47 * bell(f, 0.25, f < 0.25 ? 0.13 : 0.15);
+  const cheek = (f: number) => 0.36 * bell(f, 0.3, f < 0.3 ? 0.13 : 0.16);
   const low = (f: number) => 1 - smoothstep(0.03, 0.17, f);
   const wide = (f: number) => P.faceWidth * (1 + full * (full > 0 ? 1 : 0.6) * cheek(f)) * (1 + 0.45 * jut * low(f));
-  const fore = (f: number) => 0.012 * jut * (1 - smoothstep(0.03, 0.2, f));
+  // (a small chin is small, not set far back: that is a weak one)
+  const fore = (f: number) => (jut > 0 ? 0.012 : 0.005) * jut * (1 - smoothstep(0.03, 0.2, f));
   // a heavy jaw is square at its corner and across the chin, full cheeks round the whole lower face out
-  const square = (f: number) => 0.5 * Math.max(0, jw - 1) * (1 - smoothstep(0.2, 0.34, f)) + 0.25 * Math.max(0, full) * bell(f, 0.22, 0.12);
+  const square = (f: number) => 0.5 * Math.max(0, jw - 1) * (1 - smoothstep(0.2, 0.34, f)) + 0.25 * Math.max(0, full) * bell(f, 0.26, 0.13);
   const skull: TubeKeyDef[] = [
     k(chinY, [0, chinY, headZ + (0.052 + 0.5 * fore(0)) * UH], 0),
     ...SKULL.map(([f, zF, zB, rx, zc, e]) => k(chinY + f * hh, [0, chinY + f * hh, headZ + zc * UH], sym(rx * jf(f) * wide(f) * UH, (zF + fore(f) - zc) * UH, (zc - zB) * UH), e + square(f))),

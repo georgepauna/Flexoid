@@ -77,7 +77,7 @@ const FEMININE: Sliders = { height: 0.94, shoulders: 0.9, chest: 0.94, waist: 0.
 const FEMININE_ADD: Sliders = { eyeTilt: 0.25 };
 const BUST: Record<Build, number> = { slight: 0.35, average: 0.5, athletic: 0.42, heavy: 0.72, heroic: 0.55 };
 // a child's face is round where an adult's is long: full cheeks down to a small chin, a short nose turned up, a small mouth
-const CHILD: Sliders = { headSize: 1.32, legLength: 0.86, armLength: 0.96, shoulders: 0.84, chest: 0.88, hips: 0.95, arms: 0.88, legs: 0.9, neckLength: 0.78, jaw: 0.96, eyeSize: 1.16, noseSize: 0.5, earSize: 1.06, faceWidth: 1.05, cheeks: 1.4, chin: 0.68, noseWidth: 0.92, lips: 0.74, mouthWidth: 0.86 };
+const CHILD: Sliders = { headSize: 1.32, legLength: 0.86, armLength: 0.96, shoulders: 0.84, chest: 0.88, hips: 0.95, arms: 0.88, legs: 0.9, neckLength: 0.78, jaw: 0.86, eyeSize: 1.16, noseSize: 0.5, earSize: 1.06, faceWidth: 1.05, cheeks: 1.4, chin: 0.68, noseWidth: 0.92, lips: 0.74, mouthWidth: 0.86 };
 const CHILD_ADD: Sliders = { noseBridge: -0.75 };
 const ELDER: Sliders = { height: 0.97, shoulders: 0.95, chest: 0.97, waist: 1.05, arms: 0.9, legs: 0.92, neckLength: 0.94, earSize: 1.1, noseSize: 1.1, cheeks: 0.86, lips: 0.8 };
 const ELDER_ADD: Sliders = { noseBridge: 0.2 };
