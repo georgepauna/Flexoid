@@ -20,6 +20,7 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 | `src/anim/combat.ts` | melee and ranged: slash, stab, parry, knockdown, get up, aim, fire, reload, cast, channel |
 | `src/anim/handle.ts` | a thing taken from the body and put back: `draw` (the builder), `away` (a draw backwards), `mixPose`, the six draws, and `BeltTake` / `BeltPut` for what hangs on the belt |
 | `src/anim/pockets.ts` | a hand into a pocket, a pouch or a bag: `stash` (the builder), `pair` (a take and its put, with their marks and hands), `heldItem` and `HoldItem`, and the fourteen clips |
+| `src/anim/face.ts` | what each clip asks of the face while it plays: `FACES` (rows for every clip), the helpers its rows are written with (`over`, `blow`, `stroke`, `fetch`, `lines`), `clipFace` (the rows in the clip's own seconds), `mirrorFace` |
 | `src/anim/weight.ts` | a body with weight, for writing clips: `massCentre`, `flight` and `rise` (what is in the air), `settle` and `late` (what stops, and what follows) |
 | `src/anim/motion.ts` | and for judging them: `clipMotion` (what a clip does with the weight), `LIMITS`, `HELD_UP`, `weightFaults` |
 | `src/carry.ts`, `src/anim/carry.ts` | the carry points (names, what they say of themselves, their mirror images); where a clip takes its thing from on one body (`clipCarry`, `usualCarry`) |
@@ -219,7 +220,36 @@ The solver ends every frame with `apart` (`pose.ts`): where a forearm, a palm, t
 - **A jump without stopping** is `leapFrom({ gait, stride, off, down, air })`: the gait as it is up to the moment its left foot pushes off, the same gait hanging at that moment of its stride while the body is in the air, and the gait again from where the right foot comes down. It takes charge of the hips from the push to the end of the landing step (a flight between, coming down a little higher than it left, on a leg that reaches), and lifts the feet with the body. `Hop`, `Leap` and `Bound` are that out of `Walk`, `Run` and `Sprint`. The clip begins as the gait does, so it can be started part-way in (`play(name, { at })`) at whatever moment of the stride the gait has reached, mirrored if it is the right foot that is down.
 - `Locomotion` (`src/locomotion.ts`) does that bookkeeping: gait by speed with a little hysteresis, the pace of the clip fitted to the speed, a change of gait at the same phase, leaps and rolls started at the right moment and handed back in step. The preview's World view walks on it.
 
+## The face of a clip
+
+A clip says what the face does while it plays, as it says its moments: rows in `FACES` (`src/anim/face.ts`), a list for every clip, and the type checker refuses a clip without one. `Expression` wears them beside the mixer (`src/expression.ts`; "The moving face" in `ARCHITECTURE.md`); no bone track is involved, and a game that would sooner drive the face itself sets `expression.acting = false`.
+
+```ts
+Punch: blow('effort'),
+Hit: [[0, 'wince', { ease: 0.02 }], [0.3, 'pain', { amount: 0.7, ease: 0.1 }], [0.55, 'angry', { amount: 0.6 }]],
+Jump: [[0, 'focus', { look: [0, 0.3] }], [['leap', -0.16], 'effort', { ease: 0.05 }], [['leap', 0.08], 'ooh', { amount: 0.7 }], [['land', -0.03], 'wince', { amount: 0.6, ease: 0.03, look: DOWN }], [['land', 0.28], 'breath'], [1.6, 'calm']],
+Walk: over(10, [0, 'calm'], [2.5, 'curious', { look: [0.8, 0.1], amount: 0.6 }], [3.6, 'calm'], [5, 'smile', { amount: 0.6 }], …),
+```
+
+A row is `[when, expression, more]`, and holds until the next:
+
+- **when**: seconds into the clip, or one of the clip's marks and seconds from it (`['strike', -0.13]`; a third number takes a later mark of that kind). A face that hangs on a mark stays right when the clip is re-timed, and `clipFace` throws at load for a mark the clip does not have. In a loop the last row runs on into the first, so its rows need not begin at 0, and a row that repeats the one before it across the wrap is one row too many.
+- **expression**: a name from `EXPRESSIONS` (`src/expression.ts`). Where the fitting one does not exist, add it there: a mix of the head shapes, looked at on a sheet (`"face": { "as": "name" }`) on a broad face and a narrow one.
+- **more**: `amount` (0 to 1: most everyday looks are 0.5 to 0.7 of the named one, which is drawn at full strength), `look` (`[to the character's left, up]`, each -1 to 1: where the eyes go, for a clip whose hands or feet are somewhere to look at), `dart` (how restless the eyes are: 0 a stare, 3 a fright), `talk` (the mouth works at words), `blink` (the eyes blink as it begins), `ease` (seconds to get there, 0.08 unless said: 0.02 to 0.05 for a blow, 0.3 and more for a mood).
+
+`over(rounds, …)` is for a short loop: its face goes round once in so many rounds of the clip, and its times are in rounds (`Walk` is a second long and wears a face that changes over ten; `Idle` over three). Without it a walk would glance to the same side once a second. `blow` is a blow given (set, the face of it from just before the mark, what is left after), `stroke` a stroke of work that repeats, `fetch` a hand going to a pocket and the eyes with it (or away, where the place is behind the back), `lines` eyes along lines of print.
+
+What makes a face read:
+
+- **It changes.** One look held for the length of a clip is a mask. Every clip but the T-pose has more than one row, and the test insists.
+- **It leads the body.** The eyes go to a place before the hand does, the face sets before the blow (`blow` puts it 0.13 s ahead of the `strike`) and lets go after, and a landing is winced at a moment before the feet are down.
+- **The eyes are half of it.** Give a clip that handles a thing a `look` at the thing, a clip that waits a glance aside now and then, and a stare (`dart: 0`) where someone aims. A look in a row beats `lookAt` from the game, so do not pin the eyes where nothing needs them.
+- **Exaggerate.** This is a comic: `rage`, `shock` and `strain` at full strength in the clips that earn them.
+
+`npx tsx scripts/dev/faces.ts out.json MyClip OtherClip` writes a sheet of eight moments of each clip's face, close up and from in front of the head wherever the clip has turned it (`--yaw 30` for three-quarters, `--config` for another person); look at it for every clip written or changed. A cell of your own can ask for the same with `"face": { "act": true }`, or `"act": 3` for the fourth round of a loop.
+
 ## Adding a clip
+
 
 1. Add the definition to the fitting set (`story.ts`, `moves.ts`, `social.ts`, `combat.ts`).
 2. Add its name to the `ClipName` union in `clips.ts`, on the line of its group.
@@ -227,10 +257,11 @@ The solver ends every frame with `apart` (`pose.ts`): where a forearm, a palm, t
 4. Give it its moments in `MARKS`: a `step` for every foot that comes down, the `strike` or `launch` of an attack, `reach` and `release` where a hand takes a thing and lets it go (the same times as `from` and `to` in `HELD`), `take` and `stow` where a thing leaves its place on the body and comes back to it. `npx tsx scripts/dev/marks.ts MyClip` prints what the feet and the hands do: when each foot is asked to plant and is seen to, when each hand and foot is fastest and furthest out, and a table over time. A blow is marked where it would meet something, a frame or two after the limb is fastest, not at the end of the follow-through.
 5. If it sits on something the game brings, give it an entry in `SEATS` (`on`: chair, ground or saddle). The contacts then come by themselves for every body; `npx tsx scripts/dev/seats.ts` prints them, and a sheet cell with `"seat": true` draws a chair, a wheel or a mount from them to see whether the figure sits on it.
 6. If its arms and head would read over a walk (a greeting, a thing done with the hands at chest height or at the head), look at it there: a sheet cell with `"anim": "Walk", "over": "MyClip", "overTime": 1.2`, from the front and the side, and over `Run`. If it does, add it to `GESTURES` with the part it gives: one arm when the other only rests or goes to the hip, the head alone when the arms do nothing, `'upper'` (the spine and the chest as well) when a hand has to find a place on the body itself.
-7. Decide what it brings about in someone else, and write it down in `RESPONSES` (`respond.ts`): the type checker refuses a clip without an entry there. A clip done at a second flexoid (a blow, a greeting, a thing held out, a threat) lists the clips that one can answer with, each as what it is (`struck`, `guard`, `evade`, `join`, `answer`), where a blow lands, and how far apart the two stand; the start of the response is worked out from the marks of both (a `struck` on the `strike`, a `reach` on the `reach` or the `release`). A clip that takes nobody else gets an empty list. Where the right answer is a clip that does not exist, make it, or leave a comment on the entry saying which is missing. Then look at the two together in the preview's Duo view, which offers exactly the clips that have responses.
-8. Look at it: a contact sheet of the clip at six or eight times across its duration, from the front and the side (`npx tsx scripts/dev/strip.ts strip.json MyClip` writes that spec, a row for each angle), on the default body and on `Bruiser` or a small body, and one cell at each mark's time. Hands inside the torso and knees bending backwards only show in pictures.
-9. `npx tsx scripts/dev/body.ts MyClip`: what the clip asks of a body with weight (see above), with nothing under its line when it asks nothing a body cannot do.
-10. `npx vitest run -t "bakes every clip"` (finite, loopable keys on every body), `-t "moves as a body with weight can"`, `-t "says how the character moves"`, `-t "plays and keeps feet on the floor"`, `-t "the moments of a clip"` (a footfall the clip does not mark fails here, and so does a mark where no foot comes down), `-t "what a second flexoid can do"`.
+7. Say what its face does while it plays, in `FACES` (`face.ts`, and "The face of a clip" above): the type checker refuses a clip without an entry there too. Look at it with `scripts/dev/faces.ts`.
+8. Decide what it brings about in someone else, and write it down in `RESPONSES` (`respond.ts`): the type checker refuses a clip without an entry there. A clip done at a second flexoid (a blow, a greeting, a thing held out, a threat) lists the clips that one can answer with, each as what it is (`struck`, `guard`, `evade`, `join`, `answer`), where a blow lands, and how far apart the two stand; the start of the response is worked out from the marks of both (a `struck` on the `strike`, a `reach` on the `reach` or the `release`). A clip that takes nobody else gets an empty list. Where the right answer is a clip that does not exist, make it, or leave a comment on the entry saying which is missing. Then look at the two together in the preview's Duo view, which offers exactly the clips that have responses.
+9. Look at it: a contact sheet of the clip at six or eight times across its duration, from the front and the side (`npx tsx scripts/dev/strip.ts strip.json MyClip` writes that spec, a row for each angle), on the default body and on `Bruiser` or a small body, and one cell at each mark's time. Hands inside the torso and knees bending backwards only show in pictures.
+10. `npx tsx scripts/dev/body.ts MyClip`: what the clip asks of a body with weight (see above), with nothing under its line when it asks nothing a body cannot do.
+11. `npx vitest run -t "bakes every clip"` (finite, loopable keys on every body), `-t "moves as a body with weight can"`, `-t "says how the character moves"`, `-t "plays and keeps feet on the floor"`, `-t "the moments of a clip"` (a footfall the clip does not mark fails here, and so does a mark where no foot comes down), `-t "what a second flexoid can do"`, `-t "the face a clip asks for"`.
 
 A sheet of one clip over time:
 
@@ -261,6 +292,6 @@ A gait (a loop with a `speed`) swings what hangs at a hip: `hipSwing` in `clips.
 
 - Clips are in place; root motion is the game's job, using `speed`, `heading`, `turn` and `ends`.
 - No props are animated, only the grip points they go on and, in a draw, the turn that keeps a blade in its scabbard on the way out. The second hand of a two-handed tool is near the haft, not solved onto it.
-- No clip moves the face. The mouth and the eyelids are two shapes driven at run time by `Expression` (`src/expression.ts`), beside the mixer and not through it: `Talk`, `Laugh` or `Sleep` play with a still face unless the game sets `talking`, `mouth` or `eyes`.
+- A clip's face is a list of named expressions with times, worn by `Expression` beside the mixer; it is not keyed shape by shape, and it does not cross-fade with another clip's as bones do: the face eases from whatever it was to what the new clip asks. No clip has visemes: `talk` in a row is a mouth that works at words, not at these words.
 - No blending between two clips beyond three's cross-fade, and no additive layers (an upper-body wave over a walk).
 - The cape solver knows only wind from ahead and the body's own motion.

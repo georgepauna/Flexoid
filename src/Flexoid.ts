@@ -512,7 +512,12 @@ export class Flexoid {
     this.layer?.update(dt);
     this.mixer.update(dt);
     this.settleHands();
-    this.live?.update(dt);
+    if (this.live) {
+      // the face is the gesture's while one is laid over, else the clip's
+      const lead = over && this.over ? over.action : action;
+      this.live.act(lead ? lead.getClip() : null, lead ? lead.time : 0, lead ? lead.loop !== LoopOnce : true);
+      this.live.update(dt);
+    }
     // the marks are the baked clip's own: those of a clip played the other way round are on the other side
     if (action && this.current) for (const mark of marksPassed(action.getClip(), from, action.time)) this.atMark(mark, this.current.name, action.getClip());
     // of a gesture, the moments of the arms it plays
@@ -546,9 +551,10 @@ export class Flexoid {
   // ---- the face at run time ------------------------------------------------------
 
   /**
-   * The moving face: `expression.talking = true`, `expression.mouth = 0.6`, `expression.eyes = 1`, and it
-   * blinks by itself. The first use lays two shapes over the head, `mouthOpen` and `blink` (see
-   * `expression.ts`); a character that never asks for it is built without them.
+   * The moving face: it wears what the playing clip asks for, looks about and blinks by itself, and does as it is
+   * told (`expression.face = 'angry'`, `expression.talking = true`, `expression.lookAt(point)`). The first use lays
+   * the face shapes over the head and the eyes (see `expression.ts`); a character that never asks for it is built
+   * without them.
    */
   get expression(): Expression {
     if (!this.live) {
@@ -568,7 +574,10 @@ export class Flexoid {
   private layFace(of = (prefix: string): Mesh[] => [...this.meshes].filter(([key]) => key.startsWith(prefix)).map(([, mesh]) => mesh)): void {
     const head = of('body_head')[0];
     if (!this.headGrid || !head) return;
-    shapeFace(this.headGrid, this.rig.K, { head, beard: of('beard_'), worn: [...of('hat_'), ...of('mask_')] });
+    shapeFace(this.headGrid, this.rig.K, { head, eye: of('body_eye')[0], beard: of('beard_'), worn: [...of('hat_'), ...of('mask_')] });
+    // where the eyes are, for a look at something: between the two, as the head bone has them
+    const { centreL: e } = this.headGrid.eye, at = this.rig.joints.Head;
+    this.live?.eyeAt.set(0, (e.y - at.y) * this.rig.K, (e.z + this.headGrid.eye.radius - at.z) * this.rig.K);
   }
 
   // ---- things in hands ---------------------------------------------------------
@@ -964,7 +973,7 @@ export class Flexoid {
     this.data = data;
     this.gameStats = built.stats;
     this.setCarry(data.carry ?? []);
-    for (const [key, m] of [['game_opaque', built.opaque], ['game_glass', built.glass]] as const) {
+    for (const [key, m] of [['game_opaque', built.opaque], ['game_glass', built.glass], ['game_face', built.face]] as const) {
       if (m) this.place(key, m.geometry, m.material);
       else this.drop(key);
     }

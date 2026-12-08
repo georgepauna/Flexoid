@@ -5,6 +5,7 @@ import { paced, paceOf } from './manner';
 import type { SeatInfo } from './contact';
 import type { GesturePart } from './layer';
 import type { ClipCarry } from '../carry';
+import type { FaceTrack } from '../expression';
 
 export type ClipGroup = 'Basics' | 'Move' | 'Traverse' | 'Talk' | 'Feel' | 'Act' | 'Work' | 'Fight' | 'Ranged';
 
@@ -83,6 +84,8 @@ export interface ClipInfo {
   paced?: boolean;
   /** On a baked clip: it was baked the other way round, left for right, as a left-hander does it. Hands, marks and carry are those of the mirrored clip. */
   mirrored?: boolean;
+  /** What the clip asks of the face while it plays: expressions, where the eyes go, a mouth at words (face.ts). `Expression.act` wears it. */
+  face?: FaceTrack;
 }
 
 /**

@@ -19,6 +19,8 @@ import {
   CONDITION_ABOUT,
   CONDITIONS,
   exportGLB,
+  FACE_NAMES,
+  FaceName,
   FACE_OPTIONS,
   FaceOptions,
   FEATURES,
@@ -78,6 +80,8 @@ interface Saved {
   walk?: Walk | null;
   /** The level of the game build shown; null or missing: the full build. */
   build?: number | null;
+  /** The face acts what the clips ask, blinks and looks about. */
+  face?: boolean;
 }
 function load(): Saved {
   try {
@@ -103,6 +107,18 @@ function start(resumed: Saved): void {
   let spin = saved.spin ?? !calm;
   let inked = saved.ink ?? true;
   let talk = false;
+  // the face: wearing what the clip asks, blinking, the eyes about; or one expression held; and the eyes kept on whoever looks
+  let alive = saved.face ?? true;
+  let held: FaceName | null = null;
+  let watch = false;
+  const setFace = (f: Flexoid): void => {
+    const e = f.expression;
+    e.acting = e.blinking = e.wandering = alive;
+    e.talking = talk;
+    e.face = held;
+    if (!watch) e.lookAt(null);
+  };
+  setFace(flex);
   // which world the wardrobe is narrowed to (null: everything)
   let theme: Theme | null = saved.theme && THEMES.includes(saved.theme) ? saved.theme : null;
   // whose clothes Random picks (null: anything on anybody)
@@ -118,13 +134,13 @@ function start(resumed: Saved): void {
     clearTimeout(saveTimer);
     saveTimer = window.setTimeout(() => {
       try {
-        localStorage.setItem(STORE, JSON.stringify({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme, walk, build: level }));
+        localStorage.setItem(STORE, JSON.stringify({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme, walk, build: level, face: alive }));
       } catch {
         /* storage is a convenience only */
       }
     }, 300);
   };
-  hot?.snapshot?.(() => ({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme, walk, build: level }));
+  hot?.snapshot?.(() => ({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme, walk, build: level, face: alive }));
 
   // ---- stage -------------------------------------------------------------------
   const stage = $('stage');
@@ -440,15 +456,62 @@ function start(resumed: Saved): void {
           {
             class: 'chip',
             type: 'button',
+            ariaPressed: String(alive),
+            title: 'The face wears what each clip asks for, blinks, and the eyes move about',
+            onclick: () => {
+              alive = !alive;
+              shown().forEach(setFace);
+              paintMotion();
+              persist();
+            },
+          },
+          'Face',
+        ),
+        el(
+          'button',
+          {
+            class: 'chip',
+            type: 'button',
             ariaPressed: String(talk),
-            title: 'Talk and blink: the face shapes a game drives',
+            title: 'The mouth works at words',
             onclick: () => {
               talk = !talk;
-              for (const f of shown()) f.expression.talking = talk;
+              shown().forEach(setFace);
               paintMotion();
             },
           },
           'Talk',
+        ),
+        el(
+          'button',
+          {
+            class: 'chip',
+            type: 'button',
+            ariaPressed: String(watch),
+            title: 'The eyes stay on you, as far as they turn',
+            onclick: () => {
+              watch = !watch;
+              shown().forEach(setFace);
+              paintMotion();
+            },
+          },
+          'Eyes',
+        ),
+        el(
+          'label',
+          { class: 'select face-pick', title: 'Hold one expression, whatever plays' },
+          el(
+            'select',
+            {
+              ariaLabel: 'Expression',
+              onchange: (e: Event) => {
+                held = ((e.target as HTMLSelectElement).value || null) as FaceName | null;
+                shown().forEach(setFace);
+              },
+            },
+            el('option', { value: '', selected: held === null }, 'Clip’s face'),
+            ...FACE_NAMES.map((n) => el('option', { value: n, selected: held === n }, n)),
+          ),
         ),
       ),
     );
@@ -507,8 +570,8 @@ function start(resumed: Saved): void {
     // the full build stands in until the game build is there
     turntable.add(flex.object);
     if (level !== null) {
-      const t = (twin = new Flexoid(flex.toJSON(), { game: { lod: level as 0 | 1 | 2 | 3, face: talk }, worker: (builder ??= makeBuilder()) }));
-      if (talk) t.expression.talking = true;
+      const t = (twin = new Flexoid(flex.toJSON(), { game: { lod: level as 0 | 1 | 2 | 3, face: true }, worker: (builder ??= makeBuilder()) }));
+      setFace(t);
       twinConfig = JSON.stringify(flex.toJSON());
       turntable.add(t.object);
       t.ready.then(() => {
@@ -1081,6 +1144,7 @@ function start(resumed: Saved): void {
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.1);
     if (spin) turntable.rotation.y += dt * 0.35;
+    if (watch) for (const f of shown()) f.expression.lookAt(camera.position);
     flex.update(dt);
     // a gesture that ended by itself lets its chip go
     if (gestured && !flex.gesturing) {

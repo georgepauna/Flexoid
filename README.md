@@ -71,7 +71,7 @@ hero.update(deltaSeconds);
 
   `randomConfig(seed)` makes more.
 - **Animations** – 163 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, a hand into a pocket, a pouch or a bag and out with what was in it, tool work, melee from guard to knockdown and back up, drawing a sword or a pistol and putting it away, a canteen, a flashlight or a radio lifted off the belt and hung back, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). A wave, a phone call or a nod can be laid over a walk or a run (see [A gesture over a gait](#a-gesture-over-a-gait)). Capes swing with the motion; fingers relax, point and make fists.
-- **A face that moves** – the mouth opens and the eyes shut at run time, by two shapes on the head (`mouthOpen`, `blink`): `f.expression.talking = true` and the character speaks and blinks, in the Workshop under **Talk** and in an exported file all the same (see [A face that moves](#a-face-that-moves)).
+- **A face that moves** – 43 expressions by name (`grin`, `rage`, `wince`, `fear` …), eyes that glance about and can be kept on a point, blinks, and a mouth that talks, by twelve shapes on the head and irises that turn. Every clip says what its face does while it plays: a punch grits its teeth as it lands, a walk looks about and whistles, a sleeper's mouth falls open. Touch `f.expression` once and the character acts; in the Workshop under **Face**, **Talk** and **Eyes**, and in an exported file all the same (see [A face that moves](#a-face-that-moves)).
 - **Export** – `.glb` with meshes, skeleton, textures, tangents, the animation clips you pick (all of them by default) and, if you ask, the face shapes.
 - **A build for games** – the same character as one mesh with one texture, at four levels of detail: from the full build baked whole for close-ups down to 2,500 triangles for a crowd, what clothes cover left out, and clips that can be shared between bodies: see [For games](#for-games-one-mesh-one-texture).
 
@@ -85,7 +85,7 @@ npm install
 npm run dev
 ```
 
-Opens the **Flexoid Workshop**: pick parts, drag sliders, recolour, preview the animations, switch the ink lines on and off, look at the character as the full build or as any level of the game build (*Build*), then download a GLB of what is shown or copy the character's JSON.
+Opens the **Flexoid Workshop**: pick parts, drag sliders, recolour, preview the animations with the faces they wear (or hold any expression, have the character talk, and keep its eyes on you), switch the ink lines on and off, look at the character as the full build or as any level of the game build (*Build*), then download a GLB of what is shown or copy the character's JSON.
 
 `/preview.html` on the same server is **Flexoid Preview**, a page for a handheld with a pad and a touch screen: a wardrobe, a test world to walk the character through (a treadmill, a fan, a swinging ball and bars that knock it down, stairs, a ladder, ledges, a crate to push, and two others to walk into), and two characters face to face with their clips on one clock and the distance between their hands measured. `android/` wraps it as an app that fetches the latest build when it starts: see [development](docs/DEVELOPMENT.md#the-preview-app).
 
@@ -561,38 +561,83 @@ A light blow is taken standing (`balance.tilt(yaw)` is how far the trunk gives),
 
 ### A face that moves
 
-The cut of a face is chosen when it is built (`face: { mouth, brows, eyes … }`). On top of that the mouth opens and the eyes shut while the game runs, with nothing rebuilt and no clip involved:
+The cut of a face is chosen when it is built (`face: { mouth, brows, eyes … }`). On top of that the face moves while the game runs, with nothing rebuilt: it takes on expressions, the eyes look about and blink, the mouth talks.
 
 ```ts
-const face = f.expression;      // first use lays two shapes over the head: mouthOpen and blink
+const face = f.expression;      // first use lays the shapes over the head and the eyes
+// from here on f.update(dt) does it all: the face of whatever clip plays, eyes that wander, blinks
+
+face.mood = 'stern';            // this person's own resting face, under everything else
+face.face = 'grin';             // hold one expression whatever plays (face.amount = 0.5 for half of it); null gives the clips theirs back
 face.talking = true;            // the mouth works at words, with rests between them, until you set it false
-face.mouth = loudness;          // or drive it yourself, 0 to 1: the level of a voice, a yawn, a gasp
-face.eyes = 1;                  // 0 to 1: asleep, or 0.3 for narrowed eyes
+face.mouth = loudness;          // or drive it yourself, 0 to 1: the level of a voice
+face.eyes = 1;                  // lids shut, 0 to 1: asleep, or 0.3 for narrowed eyes
 face.blink();                   // now; it also blinks by itself every few seconds (face.blinking = false stops that)
-// each frame: f.update(dt) advances the face with the animation
+face.lookAt(camera.position);   // the eyes keep to a point of the scene, as far as eyes turn; null lets go
+face.look.x = 0.6;              // or say where: x to the character's own left, y up, each -1 to 1
+face.shapes.browUp = 1;         // any single shape by hand, on top of the rest
+face.acting = false;            // leave the clips' faces out; face.wandering = false keeps the eyes still
 ```
 
-The two shapes are morph targets on `body_head`, named `mouthOpen` and `blink`. `mouthOpen` swings the jaw: the chin drops about a centimetre, the lips part on a dark mouth, and what lies on the jaw goes with it: a beard, a chin strap, a cloth mask. `blink` brings the upper lid down round the eyeball to meet the lower one. A character that never touches `expression` is built without them, exactly as before.
+**Expressions.** `EXPRESSIONS` (and `FACE_NAMES`) has 43, each a mix of the shapes, drawn at full strength as a comic draws them; `amount` tones one down.
 
-A game that plays the exported file asks for them at export, and drives them with the same class, which needs no Flexoid: only the loaded scene.
+| | |
+|---|---|
+| at ease | `neutral`, `calm`, `smile`, `grin`, `laugh`, `cheer`, `smug`, `proud`, `kind`, `curious`, `doubt` |
+| low | `sad`, `cry`, `worried`, `tired`, `bored` |
+| eyes shut | `asleep`, `peace`, `out`, `yawn` |
+| hard | `stern`, `focus`, `angry`, `rage`, `shout`, `disgust` |
+| at work | `effort`, `strain`, `puff`, `breath`, `cold` |
+| hurt | `wince`, `pain`, `dazed` |
+| startled | `surprise`, `shock`, `fear`, `wary` |
+| the mouth at something | `whistle`, `ooh`, `sip`, `chew`, `bite` |
+
+**The face of a clip.** Each of the 164 clips carries what its face does while it plays: which expression from when, where the eyes go, when the mouth talks (`CLIP_INFO[name].face`, a list of keys in seconds). They hang on the clip's own moments where it has them: `Punch` sets its face, grits its teeth 0.13 s before the `strike` and eases off after; `Jump` winces at the `land`; a hand that goes to a pocket takes the eyes there first; `Read` runs the eyes along the lines. A short loop's face takes several rounds of the clip (`rounds`), so `Walk`, a second long, glances aside every few seconds and not at every other step. `f.update(dt)` wears the face of the clip that plays, or of a gesture laid over it. What you set yourself goes first: `face` over the clip's expression, and `mouth`, `eyes` and `shapes` on top of either. A look the clip gives the eyes (down at the pocket) goes before `lookAt`, unless you say `lookAt(point, true)`.
+
+**Eyes.** Left alone they rest on a point ahead and move in small jumps, as anyone's do, with a blink on a long one. `lookAt` gives them a point in the scene: they follow it as far as they turn (21° to a side, 11° up, 15° down), let it go when it is out of reach and take it up again when it comes back. It moves the eyes only; turning the head is the clip's business or yours. The upper lids go down with a look down and up with a look up.
+
+**The shapes** are morph targets, under the same names in the built character and in a file:
+
+| On `body_head` | |
+|---|---|
+| `mouthOpen` | the jaw swings: the chin drops 16 mm at 1 (talking goes about half-way), the lips part on a dark mouth |
+| `blink` | the upper lids come down round the eyeballs to meet the lower |
+| `smile`, `frown` | the corners of the mouth up and out, the cheeks rising; the corners down, the lower lip pushed up |
+| `stretch`, `pucker` | the mouth pulled wide and thin (gritted teeth); the lips drawn together and forward |
+| `sneer` | the upper lip off the lower, the wings of the nose up |
+| `browUp`, `browDown`, `browSad` | the brows up; down and together; their inner ends up |
+| `squint`, `wide` | the lower lids up and the cheeks under them; the upper lids drawn back |
+
+| On `body_eye` | |
+|---|---|
+| `lookLeft`, `lookRight`, `lookUp`, `lookDown` | the irises turn on their eyeballs (left is the character's own left) |
+| `irisSmall` | the irises shrink: a fright |
+| `irisSmallLeft`, `…Right`, `…Up`, `…Down` | set a small iris right on a turned eye: each is `irisSmall` × the look it is named for |
+
+What lies on the jaw and the lips goes with them: a beard and a moustache, a chin strap, a cloth mask. A character that never touches `expression` is built without any of this, exactly as before.
+
+A game that plays the exported file asks for the shapes at export, and drives them with the same class, which needs no Flexoid: only the loaded scene.
 
 ```ts
 const glb = await exportGLB(f, { face: true });          // npm run export -- Knight --face
 
 import { Expression } from 'flexoid';
 const face = new Expression(gltf.scene);
-face.talking = true;
-face.update(dt);                                          // every frame
+// every frame, after the mixer:
+face.act(action.getClip(), action.time, action.loop !== THREE.LoopOnce);   // the clip's own face: it is in the animation's extras
+face.update(dt);
 ```
 
-A game build (see [For games](#for-games-one-mesh-one-texture)) has them on its one mesh, at every level: ask for them when it is made (`game: { lod: 1, face: true }`), or use `expression`, which makes the build again with them. The budget stays the same: the lines that part the lips and edge the lids are then the last to be thinned, and the rows they keep are taken somewhere else.
+A game build (see [For games](#for-games-one-mesh-one-texture)) has them at every level: ask when it is made (`game: { lod: 1, face: true }`), or use `expression`, which makes the build again with them. The face (head, eyes, beard, what rides the jaw) is then a second mesh, `game_face`, with the same material and texture as `game_opaque`: a shape costs memory for every vertex of the mesh it is on, moved or not, and 21 of them on a whole figure would be 12 MB at level 0 and 2 MB at level 1, where on the face alone they are 3 MB and 0.3 MB. The triangle budget stays the same: the lines that part the lips and edge the lids are the last to be thinned, and the rows they keep are taken somewhere else.
 
-In any other engine they are two ordinary blend shapes: set `mouthOpen` from the loudness of the voice and pulse `blink` for a fifth of a second every few seconds. A `.glb` lists only the vertices they move (sparse accessors, which are part of glTF 2.0; three's loader reads them and the Khronos validator passes the files): about 20 KB on a full build or level 0, 1–2 KB at levels 1 to 3. `exportGLB(f, { face: true, sparse: false })`, or `--no-sparse`, writes every vertex for a loader that cannot read that, at 75 KB (level 3) to 0.9 MB (level 0). Four things to know:
+In any other engine they are ordinary blend shapes, and the table above and `EXPRESSIONS` (plain numbers per shape) are all there is to know: set `mouthOpen` from the loudness of the voice, pulse `blink` for a fifth of a second every few seconds, turn the eyes with the four looks. Each animation's extras say what its face does (`face.keys`: `t`, `face`, and where given `amount`, `look`, `dart`, `talk`, `blink`, `ease`; `face.rounds` for a loop's face that takes several rounds). A `.glb` lists only the vertices a shape moves (sparse accessors, which are part of glTF 2.0; three's loader reads them and the Khronos validator passes the files): about 0.7 MB on a full build or level 0, whose heads are finely made, 50 KB at level 1, 37 KB at level 2 and 25 KB at level 3. `exportGLB(f, { face: true, sparse: false })`, or `--no-sparse`, writes every vertex for a loader that cannot read that, at 0.1 MB (level 3) to 3 MB (level 0). Things to know:
 
 - Behind a mask or a helmet's chin bar the mouth only stirs (40% of the way), enough to tell who is speaking; glass and a microphone hide nothing.
-- Whatever a hat or a mask puts within a finger's breadth of the jaw rides on it, so the chin never comes through a strap. Make your own straps close to the skin and your own shells well clear of it.
-- There is one mouth shape, not a set of visemes, and no teeth: the open mouth is a dark shape, as in a comic panel. The eyes do not turn.
-- At levels 2 and 3 of the game build an eyelid is a few triangles: from close up a shut eye shows the eyeball at its corners. Those levels are made to be seen from further off.
+- Whatever a hat or a mask puts within a finger's breadth of the jaw rides on it, so the chin never comes through a strap, and cloth and leather there go with the lips as well; steel and plastic take the jaw alone. Make your own straps close to the skin and your own shells well clear of it.
+- The two sides of a face move together: there is no wink and no single raised brow. Talking is the jaw at work over the expression's mouth, not a set of visemes, and there are no teeth: the open mouth is a dark shape, as in a comic panel.
+- The eyes turn by shapes, which is exact at a full look and at none and within half a millimetre between; they do not turn the head.
+- At levels 2 and 3 of the game build a face is a few hundred vertices: an expression reads at the distance those levels are made for, and from close up a shut eye shows the eyeball at its corners.
+
 
 ### Ink outlines
 
@@ -821,7 +866,7 @@ npm run export -- Knight --groups Basics,Move,Fight
 npm run export -- Knight --clips Idle,Walk,Run,Jump
 ```
 
-Add `--face` for a mouth and eyelids that move in the engine (see [A face that moves](#a-face-that-moves)):
+Add `--face` for a face that moves in the engine: expressions, eyes that look, lids and a mouth (see [A face that moves](#a-face-that-moves)):
 
 ```bash
 npm run export -- Knight --face
@@ -835,7 +880,7 @@ import { Flexoid, exportGLB } from 'flexoid';
 const glb = await exportGLB(new Flexoid({ parts: { top: 'hoodie' } }));
 ```
 
-The file contains the T-pose mesh, the skeleton with a grip point in each hand and a carry point wherever the outfit keeps a thing, the clips as named animations (each with its `CLIP_INFO` entry as extras: how it travels, what the hands hold, its moments, what it sits on and where this body touches that, whether it reads over a gait, where it takes a thing from), the textures and, with `face: true`, the two face shapes as morph targets. A fully geared character is 4–7 MB of mesh and textures (60k–120k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all the clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
+The file contains the T-pose mesh, the skeleton with a grip point in each hand and a carry point wherever the outfit keeps a thing, the clips as named animations (each with its `CLIP_INFO` entry as extras: how it travels, what the hands hold, its moments, what it sits on and where this body touches that, whether it reads over a gait, where it takes a thing from), the textures and, with `face: true`, the face shapes as morph targets. A fully geared character is 4–7 MB of mesh and textures (60k–120k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all the clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
 
 ## For games: one mesh, one texture
 
@@ -864,7 +909,7 @@ The last column is how the levels are graded: by what is lost, not by a count. E
 
 **A sword or a pistol the outfit keeps has triangles of its own** at levels 1 to 3 (`thing`): thinned with the rest, a thing a few centimetres across is the first to go, a crossguard down to a sliver and a scabbard to a spike. It is thinned by itself to its budget instead, and what sheathes it keeps its shape round it. At home it is still part of the one mesh, and its triangles come out of the figure's budget. Taken out with `f.thing(id)` it is one stiff mesh beside the figure's, with the figure's material, and `f.stats().game.things` counts its triangles; the figure keeps its whole budget then. Level 0 thins a thing as it does everything else, by what is lost.
 
-At every level the result is one mesh, `game_opaque`, and a second, `game_glass`, only when something transparent is worn (a visor, a helmet bubble). Each option of a level can be given on its own:
+At every level the result is one mesh, `game_opaque`, and a second, `game_glass`, only when something transparent is worn (a visor, a helmet bubble); with `face`, a third, `game_face`, is the face that moves, in the same material and texture. Each option of a level can be given on its own:
 
 | Option | Level 1 | |
 |---|---|---|
@@ -876,7 +921,7 @@ At every level the result is one mesh, `game_opaque`, and a second, `game_glass`
 | `detail` | 0.5 | the detail the character is built at before thinning; level 0 takes the character's own |
 | `lines` | `false` | `true` keeps drawn lines (seams, a plaid, stitches) as geometry, `'ink'` the ink channel as well (level 0) |
 | `sharp` | `false` | the atlas of level 0: tiles at full size, with the roughness, metalness and glow textures |
-| `face` | `false` | `true` gives the mesh the two shapes of [a face that moves](#a-face-that-moves), `mouthOpen` and `blink`; using `expression` turns it on |
+| `face` | `false` | `true` gives the build the shapes of [a face that moves](#a-face-that-moves), on a second mesh, `game_face`, that is the face alone; using `expression` turns it on |
 | `thing` | 400 | triangles for each [thing the outfit keeps](#things-kept-on-the-body): 400, 250 and 120 at levels 1 to 3; `0` for no budget of its own (level 0) |
 
 Everything else is as before: the same config builds the same character every time, the bones keep their names, `setPart`, `setColor`, `setBody` and the four wear levels all work (a change bakes the whole character again: about 0.5 s, 0.7–1 s at level 0; with a worker, below, off the page's thread), and `InkRenderer` draws its lines between the pieces of the one mesh as it does between the meshes of the full build. The grip points, `hold`, gestures over a gait, a clip's moments and seat, and `PaintHold` are the same at every level. The levels are skinned to the same bones, so an engine can hang them on one skeleton and switch by distance; Flexoid builds one level per character and does not switch them itself.
@@ -1025,7 +1070,7 @@ src/body      body, sculpted head, face and eye textures
 src/parts     the part catalogue (one file per slot family, plus historic.ts, modern.ts, scifi.ts, everyday.ts), wear and tear (tear.ts)
 src/anim      pose controls, leg and arm IK, the clips (clips.ts, story.ts, moves.ts, social.ts, combat.ts), cape solver, fitting a clip to another body (fit.ts)
 src/game      the game build: what is hidden (hidden.ts), thinning to a budget (simplify.ts), atlas and welding (bake.ts), builds for another thread (serve.ts)
-src/          Flexoid class, materials, inked textures, ink renderer, the paint under a game's light (paint.ts), export, presets, random, ages and builds (person.ts), the catalogue as data (catalogue.ts), things in hands (hold.ts), the moving face (expression.ts), the build worker's script (worker.ts)
+src/          Flexoid class, materials, inked textures, ink renderer, the paint under a game's light (paint.ts), export, presets, random, ages and builds (person.ts), the catalogue as data (catalogue.ts), things in hands (hold.ts), the moving face (expression.ts) and what each clip asks of it (anim/face.ts), the build worker's script (worker.ts)
 demo/         the Flexoid Workshop customizer, the contact-sheet page and its test props, the preview page for handhelds (demo/preview)
 android/      the app round the preview page: a WebView, the pad, and fetching the latest build
 scripts/      command-line export, contact sheets (shot.cjs), dev helpers (scripts/dev)
@@ -1051,6 +1096,6 @@ npm run typecheck
 - Wear is built in, not a slider: changing a piece's condition draws it again. Torn cloth is cut along the mesh, so a rip is as fine as the mesh is (raise `detail` for close-ups), holes sit in fixed places per garment, and skirts and cloaks fray at the hem but get no holes.
 - Ink outlines are drawn by `InkRenderer` at render time and do not travel inside the GLB.
 - The colours are painted for flat, strong light and Neutral tone mapping. Under a hard sun and a filmic tone mapping they wash out and go grey unless the figures are given to a `PaintHold`, which is three.js only (see [In a game's own light](#in-a-games-own-light)).
-- The face moves in two ways only: the mouth opens and the eyes shut (`expression`). The cut of the mouth and the brows is chosen at build time (`face`); there are no visemes, no teeth and no moving eyes, and the shapes move the surface without re-aiming its normals, which flat light forgives.
+- The face moves by 21 shapes (`expression`), the same on both sides: no wink, no visemes, no teeth, and the head does not follow the eyes. The cut of the mouth and the brows is still chosen at build time (`face`). The shapes move the surface without re-aiming its normals, which flat light forgives.
 - Levels 1 to 3 of the game build are for the distance games show people at: no drawn lines, one matte material, and coarser shapes the lower the level. A close-up wants level 0 or the full build, and level 0 is nearly as heavy as the full build in everything but draw calls.
 - Capes are driven by baked bone motion, not live cloth simulation; in an engine you can replace the four `Cape` bones' animation with physics.

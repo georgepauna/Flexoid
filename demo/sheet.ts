@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { BoneName, CarryId, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, PRESETS, InkRenderer, Ragdoll, recolor, Cloth } from '../src';
+import { BoneName, CarryId, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, PRESETS, InkRenderer, Ragdoll, recolor, Cloth } from '../src';
 import { clutter, furniture, PROPS } from './props';
 
 interface Cell {
@@ -36,8 +36,14 @@ interface Cell {
   overTime?: number;
   /** With a clip that sits: the chair, the wheel, the mount it sits on, built from its contacts. */
   seat?: boolean;
-  /** The face shapes, each 0..1. */
-  face?: { mouth?: number; eyes?: number };
+  /**
+   * The moving face, held still: `mouth` and `eyes` 0..1, an expression by name (`as`, and how much of it), where the
+   * eyes look (`look`, each -1..1: to the character's left, up), single shapes by hand (`shapes`), or the face the
+   * cell's clip asks for at the cell's time (`act`).
+   */
+  face?: { mouth?: number; eyes?: number; as?: FaceName; amount?: number; look?: [number, number]; shapes?: Partial<Record<FaceShape, number>>; mood?: FaceName; act?: boolean | number };
+  /** With `head`: `yaw` and `pitch` are counted from where the head faces, not from the figure's front. */
+  faceOn?: boolean;
   /** Aim at the face wherever the pose has put the head, from this many head heights away, instead of `y` and `dist`. */
   head?: number;
   /** What a game puts round its people (props.ts), to see what the ink pass makes of it; 'marked' is the same with the wall marked `noInk`. */
@@ -219,10 +225,17 @@ for (const [i, cell] of spec.cells.entries()) {
     // a game build is baked again for its face: before the paint is held, and a worker's build waited for
     const face = cell.glb ? new Expression((window as any).__gltf.scene) : f.expression;
     await f.ready;
-    face.blinking = false;
+    face.blinking = face.wandering = false;
     face.mouth = cell.face.mouth ?? 0;
     face.eyes = cell.face.eyes ?? 0;
-    face.update(0);
+    face.face = cell.face.as ?? null;
+    face.amount = cell.face.amount ?? 1;
+    face.mood = cell.face.mood ?? 'neutral';
+    if (cell.face.look) [face.look.x, face.look.y] = cell.face.look;
+    Object.assign(face.shapes, cell.face.shapes ?? {});
+    face.acting = cell.face.act !== undefined && cell.face.act !== false;
+    if (cell.face.act !== undefined && cell.face.act !== false && cell.anim) face.act(cell.glb ? (window as any).__gltf.animations[0] : f.getClip(cell.anim), cell.time ?? 0, CLIP_INFO[cell.anim].loop, cell.face.act === true ? 0 : cell.face.act);
+    face.settle();
   }
   const cam0 = { x: Math.sin(((cell.yaw ?? 20) * Math.PI) / 180), z: Math.cos(((cell.yaw ?? 20) * Math.PI) / 180) };
   const paint = cell.paint ?? spec.paint;
@@ -231,8 +244,8 @@ for (const [i, cell] of spec.cells.entries()) {
   if (cell.wire) scene.traverse((o: any) => { if (o.isMesh && !o.userData.noInk) o.material.wireframe = true; });
   const h = f.rig.params.height;
   const cam = new THREE.PerspectiveCamera(cell.fov ?? 30, spec.w / spec.h, 0.05, 50);
-  const yaw = ((cell.yaw ?? 20) * Math.PI) / 180;
-  const pitch = ((cell.pitch ?? 8) * Math.PI) / 180;
+  let yaw = ((cell.yaw ?? 20) * Math.PI) / 180;
+  let pitch = ((cell.pitch ?? 8) * Math.PI) / 180;
   let dist = (cell.dist ?? 2.4) * h;
   let ty = (cell.y ?? 0.52) * h;
   let tx = ((cell as any).x ?? 0) * h;
@@ -243,6 +256,12 @@ for (const [i, cell] of spec.cells.entries()) {
     bone.updateWorldMatrix(true, false);
     const at = bone.localToWorld(new THREE.Vector3(0, 0.36 * hh, 0.1 * hh));
     [tx, ty, tz, dist] = [at.x, at.y, at.z, cell.head * hh];
+    if (cell.faceOn) {
+      // from in front of the face wherever the clip has turned it
+      const fw = new THREE.Vector3(0, 0, 1).transformDirection(bone.matrixWorld);
+      yaw += Math.atan2(fw.x, fw.z);
+      pitch += Math.asin(Math.max(-1, Math.min(1, fw.y)));
+    }
     // (the lamp's shadow map fitted to the head: spread over the whole figure its texels are streaks along a neck this close)
     key.target.position.copy(at);
     key.position.copy(at).add(new THREE.Vector3(...(spec.keyPos ?? [3.5, 4.2, 2.5])));

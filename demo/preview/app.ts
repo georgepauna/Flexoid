@@ -251,6 +251,8 @@ export class App {
       });
     }
     this.stage.steer(input, dt);
+    // eyes on whoever is looking, unless a view gives them something else to look at
+    for (const a of this.actors) if (a) a.eyesOn = this.stage.camera.position;
     view.update(dt, this.paused ? 0 : dt * this.speed);
     this.stage.render(dt);
     input.done();

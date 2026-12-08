@@ -19,7 +19,7 @@ export const HH = 0.229; // chin to crown at U = 1
 // lower face is short, which leaves a big cranium and makes room for big eyes.
 export const FE = 0.461; // eye line, as a fraction of the head height
 export const FM = 0.184; // mouth line
-const FN = 0.269; // base of the nose
+export const FN = 0.269; // base of the nose
 /** The eyeball is drawn as a piece of a ball this many times as wide as half the eye: a big, flattish one, so that the lids lie on it from corner to corner. */
 const EYE_BALL = 1.6;
 /** The eyelids lie this far off the eyeball. */
@@ -28,6 +28,19 @@ export const LID_GAP = 0.0015;
 const LIP_REACH = 0.92;
 /** The iris, against half the width of the eye; and how far out it lies in the eye's texture, as a share of the angle the texture spans. */
 const IRIS = 0.53, IRIS_AT = 0.247;
+/**
+ * The iris is a disc of its own that lies on the white, so that it can go where the eye looks and the white, with the
+ * shade the lids leave on it, stays where it is. The disc is on the ball; the white lies under it: by `WHITE_UNDER` at
+ * the corners of the eye (enough for a depth buffer to tell the two apart from across a room) and by `WHITE_DEEP`, a
+ * share of the ball's radius, where the iris goes about, since a shape moves in a straight line and half-way round an
+ * arc that is the chord: the disc of an eye half turned both sideways and down is a fortieth of the radius inside the
+ * ball. The disc ends so far out, as a share of the iris: in the dark of its rim.
+ */
+export const WHITE_UNDER = 0.0003, WHITE_DEEP = 0.042, IRIS_EDGE = 1.03;
+/** The iris in the eye's texture, as a radius (the texture's own is 0.5), for an iris so much bigger than usual. */
+const irisRho = (size: number) => Math.pow(IRIS_AT * (1 + Math.round(clamp(size - 1, 0, 0.3) * 10) / 10), 0.6) * 0.5;
+/** How far under the ball the white lies, `al` off the eye's line of sight: deep as far as an iris with its rim `rim` off that line gets when the eye turns, shallow past that. */
+const whiteUnder = (al: number, R: number, rim: number, U: number) => lerp(WHITE_DEEP * R, WHITE_UNDER * U, ss(rim + 20 * DEG, rim + 30 * DEG, al));
 /** How far the tip of a nose of the usual size stands out of the face, and the foot of a nose on the lip, as a height over the chin. */
 const NOSE = 0.0215, NOSE_FOOT = FN * HH - 0.0025;
 /** The height of a nose's tip over the chin: turned up, or hooked and hanging. */
@@ -53,6 +66,8 @@ export interface HeadGrid {
   Y: Float32Array;
   /** 1 on the face, 0 on the back of the head. */
   F: Float32Array;
+  /** The skull's own normal under each vertex, rows × cols × 3: what skin slides along when a face moves. */
+  N: Float32Array;
   /** Under the nose: how far a place faces down, and so lies in the nose's own shadow, and how far inside a nostril's outline it is (they are painted); both 0..1. */
   under: Float32Array;
   hole: Float32Array;
@@ -80,7 +95,11 @@ export interface HeadGrid {
    * ahead, radians (the ball's middle lies nearer the nose than the eye's). `cap`: the angle from the gaze that the eye's
    * texture spans.
    */
-  eye: { xc: number; ye: number; w: number; hu: number; hl: number; /** How far the brow has gone up to make room for the eye. */ browUp: number; lids: (s: number) => [number, number]; centreL: Vector3; centreR: Vector3; radius: number; turn: number; cap: number; iris: number };
+  eye: {
+    xc: number; ye: number; w: number; hu: number; hl: number; /** How far the brow has gone up to make room for the eye. */ browUp: number; lids: (s: number) => [number, number]; centreL: Vector3; centreR: Vector3; radius: number; turn: number; cap: number; iris: number;
+    /** The irises, once drawn: the first vertex of each one's grid in the eye mesh (left, right), its rings and its columns (each ring holds one more: the seam comes twice). */
+    discs: { at: number; rows: number; cols: number }[];
+  };
   mouth: { w: number; open: boolean };
   /** How soft the face is, 0..1, from the jaw and the cheeks: fuller cheeks and lips, a rounder chin, and a lighter hand with the pen. */
   soft: number;
@@ -247,6 +266,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
   const turnX = (-((zOut - zIn) / 2) / chord) * behind;
   const cz = (zIn + zOut) / 2 - ((w * U) / chord) * behind;
   const centreL = new Vector3(xc * U - turnX, cy, cz);
+  const eyeCap = Math.asin(IRIS / EYE_BALL) / IRIS_AT, irisRim = eyeCap * Math.pow(2 * irisRho(iris) * IRIS_EDGE, 1 / 0.6);
   const centreR = new Vector3(-(xc * U - turnX), cy, cz);
   // how steeply the skull itself goes back past the outer corner
   const slopeOut = (skullZ(FE, xc + w) - skullZ(FE, xc + w + 0.012)) / (0.012 * U);
@@ -267,6 +287,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
   const under = new Float32Array(rows * cols), hole = new Float32Array(rows * cols);
   // (how much a place is an eye's: all of it between the lids and on them, none a little way off)
   const inEye = new Float32Array(rows * cols);
+  const N = new Float32Array(rows * cols * 3);
   const act = new Float64Array(NOM.length);
   // The lids across an eye, from -1 at the inner corner to 1 at the outer one, as heights over the eye line. The
   // corners lie on a slant, the inner one low, and the opening is a leaf between them: the upper lid climbs quickly out
@@ -493,6 +514,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
       const qf = k === A.eyeLo ? lerp(1 - Math.pow(1 - q, 1.7), q, away) : k === A.lidU ? lerp(Math.pow(q, 1.7), q, away) : k === A.tip ? lerp(q, Math.pow(q, 1.3), nb) : k === A.lipT ? lerp(q, q - (0.6 * Math.sin(TAU * q)) / TAU, mb) : k === A.lineU ? lerp(q, Math.pow(q, 1.25), mb) : k === A.lipB ? lerp(q, 1 - Math.pow(1 - q, 1.25), mb) : k === A.crease ? lerp(Math.pow(q, 2.6), q, away) : q;
       const f = i === 0 ? 0 : lerp(act[k], act[k + 1], qf);
       head.surf(tOf(f), theta, _p, _n);
+      N.set([_n.x, _n.y, _n.z], (i * cols + j) * 3);
       const x = _p.x / U;
       const y = (_p.y - chinY) / U;
       const ax = Math.abs(x);
@@ -560,7 +582,9 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
               // way from a lid's edge, and where it does so at a slant, the line it draws on the ball follows every
               // facet of the two.)
               const zb = C.z + Math.sqrt(Math.max(0, R * R - (_p.x - C.x) * (_p.x - C.x) - (_p.y - C.y) * (_p.y - C.y)));
-              _p.z = Math.max(C.z + 0.55 * R, zb - Math.max(0.0005, up - lo) * U);
+              // (the white of the eye lies under the ball's surface, deeper where the iris turns: the hollow is behind that too)
+              const off = Math.acos(clamp((sgn * (_p.x - C.x) * turnX + (zb - C.z) * Math.sqrt(R * R - turnX * turnX)) / (R * R), -1, 1));
+              _p.z = Math.max(C.z + 0.55 * R, zb - Math.max(0.0005 * U + whiteUnder(off, R, irisRim, U), (up - lo) * U));
             }
           } else {
             // The lids are the sphere, as far as the fold of the upper one. Round them the face comes to the depth the
@@ -669,7 +693,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
     const near = (to: number, ok: (s: number) => boolean) => mine.filter((j) => ok(eyeS[j])).sort((a, b) => Math.abs(eyeS[a] - to) - Math.abs(eyeS[b] - to))[0];
     return [...new Set([near(-1, (s) => s <= -1), ...[-1, -0.4, 0.4, 1].map((to) => near(to, (s) => Math.abs(s) < 1)), near(1, (s) => s >= 1)].filter((j) => j !== undefined))];
   });
-  return { rows, cols, P, X, Y, F, under, hole, S, ang, uc, vr, row, U, chinY, headZ: d.headZ, base: 0, frame, eye: { xc, ye, w, hu, hl, browUp, lids, centreL, centreR, radius: R, turn: Math.asin(turnX / R), cap: Math.asin(IRIS / EYE_BALL) / IRIS_AT, iris }, mouth: { w: wm, open }, soft, look, key };
+  return { rows, cols, P, X, Y, F, N, under, hole, S, ang, uc, vr, row, U, chinY, headZ: d.headZ, base: 0, frame, eye: { xc, ye, w, hu, hl, browUp, lids, centreL, centreR, radius: R, turn: Math.asin(turnX / R), cap: eyeCap, iris, discs: [] }, mouth: { w: wm, open }, soft, look, key };
 }
 
 /** Draw the head grid and both eyeballs. */
@@ -711,10 +735,15 @@ export function drawHead(c: Ctx, g: HeadGrid): void {
   // edge of the opening, the first to the outer corner and one to the inner (the two lie opposite each other).
   const eye = c.m('eye');
   eye.uniqueUV = true;
+  g.eye.discs = [];
   const patch = c.headDetail !== null;
   const er = patch ? 5 : c.detail >= 1 ? 9 : 7;
   const ec = patch ? 16 : c.n(18);
   const R = g.eye.radius, W = g.eye.w * g.U, amax = g.eye.cap;
+  // under the iris the white is white: it is drawn with the texture as it is just outside the iris
+  const rho0 = 1.08 * irisRho(g.eye.iris), aIris = amax * Math.pow(2 * irisRho(g.eye.iris) * IRIS_EDGE, 1 / 0.6);
+  const white = (al: number) => R - whiteUnder(al, R, aIris, g.U);
+  const dr = patch ? 3 : 5, dc = patch ? 12 : c.n(24);
   // as much of the ball as the opening can show, and a little under the lids
   const acut = Math.asin(Math.min(0.97, (W + 0.004 * g.U) / R));
   const tip = Math.atan2(g.eye.lids(1)[0] * g.U, W);
@@ -747,13 +776,13 @@ export function drawHead(c: Ctx, g: HeadGrid): void {
       for (let i = 0; i < er; i++) {
         const skirt = patch && i === er - 1;
         const al = patch ? (skirt ? Math.min(acut, edge + (0.0035 * g.U) / R) : (i / (er - 2)) * edge) : (i / (er - 1)) * acut;
-        const rho = Math.pow(al / amax, 0.6) * 0.5;
+        const rho = Math.max(rho0, Math.pow(al / amax, 0.6) * 0.5);
         if (j < ec) {
           const o = (i * ec + j) * 3;
           dir(al, ph, EH, o);
-          EP[o] = C.x + EH[o] * R;
-          EP[o + 1] = C.y + EH[o + 1] * R;
-          EP[o + 2] = C.z + EH[o + 2] * R - (skirt ? 0.25 * R : 0);
+          EP[o] = C.x + EH[o] * white(al);
+          EP[o + 1] = C.y + EH[o + 1] * white(al);
+          EP[o + 2] = C.z + EH[o + 2] * white(al) - (skirt ? 0.25 * R : 0);
         }
         const u = (i * (ec + 1) + j) * 2;
         EUV[u] = 0.5 + rho * Math.cos(ph);
@@ -764,6 +793,26 @@ export function drawHead(c: Ctx, g: HeadGrid): void {
     const at = eye.grids.length / 3;
     if (patch) eye.frame.push(at, 0, er - 2, at, 1, 0, at, 1, ec / 2);
     addGrid(eye, er, ec, EP, () => hd, { closed: true, hint: EH, uvs: EUV });
+    // the iris: rings from its middle out to its rim
+    const DP = new Float32Array(dr * dc * 3), DH = new Float32Array(dr * dc * 3), DUV = new Float32Array(dr * (dc + 1) * 2);
+    for (let i = 0; i < dr; i++)
+      for (let j = 0; j <= dc; j++) {
+        const al = (i / (dr - 1)) * aIris, ph = (j / dc) * TAU, rho = Math.pow(al / amax, 0.6) * 0.5;
+        if (j < dc) {
+          const o = (i * dc + j) * 3;
+          dir(al, ph, DH, o);
+          DP[o] = C.x + DH[o] * R;
+          DP[o + 1] = C.y + DH[o + 1] * R;
+          DP[o + 2] = C.z + DH[o + 2] * R;
+        }
+        DUV[(i * (dc + 1) + j) * 2] = 0.5 + rho * Math.cos(ph);
+        DUV[(i * (dc + 1) + j) * 2 + 1] = 0.5 + rho * Math.sin(ph);
+      }
+    // (thinned, it keeps its rim and every ray to it: fewer sides than that is no round)
+    const di = eye.grids.length / 3;
+    if (patch) eye.frame.push(di, 0, dr - 1, ...Array.from({ length: dc }, (_, j) => [di, 1, j]).flat());
+    g.eye.discs.push({ at: eye.count, rows: dr, cols: dc });
+    addGrid(eye, dr, dc, DP, () => hd, { closed: true, hint: DH, uvs: DUV });
   }
 }
 

@@ -17,6 +17,7 @@ import { flight, GRAVITY, LEG, settle } from './weight';
 import { HANDLE } from './handle';
 import { POCKETS } from './pockets';
 import { clipCarry } from './carry';
+import { clipFace, mirrorFace } from './face';
 
 import type { ClipGroup } from './gait';
 export type { ClipInfo, ClipGroup, ClipMark, HandUse, MarkKind } from './gait';
@@ -553,6 +554,8 @@ const GESTURES: [ClipName, GesturePart][] = [
   ...over('head', 'Nod', 'ShakeHead'),
 ];
 for (const [name, part] of GESTURES) DEFS[name].gesture = part;
+// and what each asks of the face (face.ts), at the clip's own moments
+for (const name of Object.keys(DEFS)) DEFS[name].face = clipFace(name as ClipName, DEFS[name]);
 
 /** The groups the clips are sorted into, in display order. */
 export const CLIP_GROUPS: ClipGroup[] = ['Basics', 'Move', 'Traverse', 'Talk', 'Feel', 'Act', 'Work', 'Fight', 'Ranged'];
@@ -815,6 +818,7 @@ function mirrorInfo(info: ClipInfo): ClipInfo {
   if (info.marks) out.marks = info.marks.map((m) => ({ ...m, bone: mirrorBone(m.bone) }));
   if (info.gesture === 'L' || info.gesture === 'R') out.gesture = info.gesture === 'L' ? 'R' : 'L';
   if (info.carry) out.carry = mirrorUse(info.carry);
+  if (info.face) out.face = mirrorFace(info.face);
   return out;
 }
 

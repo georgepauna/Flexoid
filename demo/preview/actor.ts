@@ -1,6 +1,6 @@
 // One character on the stage: a Flexoid, where it stands, what it plays, and what goes into its hands.
 import * as THREE from 'three';
-import { BoneName, BuildWorker, CarryId, ClipMark, ClipName, CLIP_INFO, Flexoid, FlexoidConfig, ITEM, itemHand, localWorker } from '../../src';
+import { BoneName, BuildWorker, CarryId, ClipMark, ClipName, CLIP_INFO, FaceName, Flexoid, FlexoidConfig, ITEM, itemHand, localWorker } from '../../src';
 import { PROPS } from '../props';
 
 let builder: BuildWorker | null = null;
@@ -28,6 +28,10 @@ export class Actor {
   clip: ClipName = 'Idle';
   /** A clip whose arms are laid over the one that plays. */
   over: ClipName | null = null;
+  /** The face: it wears what the clips ask for, blinks, and the eyes move about (`alive`); the mouth at words; one expression held whatever plays. */
+  readonly face = { alive: true, talking: false, held: null as FaceName | null };
+  /** What the eyes keep to where the clip leaves them free: a point of the scene. */
+  eyesOn: THREE.Vector3 | null = null;
   props: { L?: string; R?: string } = {};
   /** What is played when a one-shot has ended; null: it stays in its last pose. */
   rest: ClipName | null = 'Idle';
@@ -58,7 +62,8 @@ export class Actor {
   private make(config: FlexoidConfig): void {
     const old = this.flex as Flexoid | undefined;
     const t0 = performance.now();
-    const f = (this.flex = this.level === null ? new Flexoid(config, { faceResolution: 384 }) : new Flexoid(config, { game: { lod: this.level }, worker: shared() }));
+    const f = (this.flex = this.level === null ? new Flexoid(config, { faceResolution: 384 }) : new Flexoid(config, { game: { lod: this.level, face: true }, worker: shared() }));
+    this.setFace();
     f.onMark = (mark, clip) => this.onMark?.(mark, clip, this);
     f.mixer.addEventListener('finished', this.finished as any);
     // the old build stands until the new one is in
@@ -183,7 +188,21 @@ export class Actor {
     this.flex.update(0);
   }
 
+  /** Change what the face does, and tell the character. */
+  setFace(change: Partial<Actor['face']> = {}): void {
+    Object.assign(this.face, change);
+    const e = this.flex.expression;
+    e.acting = e.blinking = e.wandering = this.face.alive;
+    e.talking = this.face.talking;
+    e.face = this.face.held;
+  }
+  /** Where its eyes are, in the scene. */
+  eyes(out = new THREE.Vector3()): THREE.Vector3 {
+    return this.flex.getBone('Head').localToWorld(out.copy(this.flex.expression.eyeAt));
+  }
+
   update(dt: number): void {
+    this.flex.expression.lookAt(this.eyesOn);
     this.flex.update(dt);
     if (this.wait && dt > 0 && (this.wait.left -= dt) <= 0) this.goOn(this.wait.next);
   }

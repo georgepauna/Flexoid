@@ -7,7 +7,7 @@ import * as FLEXOID from '../src/index';
 import { spread } from '../src/game/bake';
 import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
 import { Lie, thin, ThinMesh } from '../src/game/simplify';
-import { AGES, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, HELPER_BONES, HUNG, INK_ID, inkRole, inkRoles, isHanded, ITEM, itemHand, LEADS, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, reachEnd, reachTo, RESPONSES, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
+import { AGES, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, EXPRESSIONS, EYE_SHAPES, FACE_NAMES, FACE_OPTIONS, FACE_SHAPES, FACES, HEAD_SHAPES, faceAt, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, HELPER_BONES, HUNG, INK_ID, inkRole, inkRoles, isHanded, ITEM, itemHand, LEADS, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, reachEnd, reachTo, RESPONSES, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -47,6 +47,9 @@ function check(f: Flexoid, what: string): void {
 /** Side of a material's colour texture, pixels. */
 const side = (m: MeshStandardMaterial) => (m.map!.image as { width: number }).width;
 
+/** The mesh of a game build that carries the face. */
+const faceMesh = (f: Flexoid) => f.getMeshes('game' as any).find((m) => m.name === 'game_face')!;
+
 describe('a face that moves', () => {
   const head = (f: Flexoid) => f.getMeshes('body').find((m) => m.name === 'body_head')!;
   const shape = (m: SkinnedMesh, name: string) => m.geometry.morphAttributes.position![m.morphTargetDictionary![name]].array as Float32Array;
@@ -75,27 +78,48 @@ describe('a face that moves', () => {
     }
     return best;
   }
-  const drop = (m: SkinnedMesh) => (m.morphTargetDictionary ? -shape(m, 'mouthOpen').reduce((lo, v, i) => (i % 3 === 1 ? Math.min(lo, v) : lo), 0) : 0);
+  const drop = (m: SkinnedMesh) => (m.morphTargetDictionary && 'mouthOpen' in m.morphTargetDictionary ? -shape(m, 'mouthOpen').reduce((lo, v, i) => (i % 3 === 1 ? Math.min(lo, v) : lo), 0) : 0);
 
-  it('builds no shapes until they are asked for, then two on the head, and keeps them through a rebuild', () => {
+  const SHAPES_OF_HEAD = Object.fromEntries(HEAD_SHAPES.map((n, i) => [n, i]));
+  const MOUTH = ['mouthOpen', 'smile', 'frown', 'stretch', 'pucker', 'sneer'];
+
+  it('builds no shapes until they are asked for, then those of the head on the head and of the eyes on the eyes, and keeps them through a rebuild', () => {
     const f = new Flexoid(PRESETS.Farmer, { faceResolution: 64 });
     f.object.traverse((o) => o instanceof SkinnedMesh && expect(o.geometry.morphAttributes.position, o.name).toBeUndefined());
     expect(head(f).morphTargetInfluences).toBeUndefined();
     const before = Array.from(head(f).geometry.getAttribute('position').array);
     const face = f.expression;
     expect(f.expression, 'one face per character').toBe(face);
-    expect(head(f).morphTargetDictionary).toEqual({ mouthOpen: 0, blink: 1 });
-    expect(Object.keys(head(f).morphTargetDictionary!)).toEqual([...FACE_SHAPES]);
+    expect(head(f).morphTargetDictionary).toEqual(SHAPES_OF_HEAD);
+    expect([...HEAD_SHAPES, ...EYE_SHAPES]).toEqual([...FACE_SHAPES]);
     expect(head(f).geometry.morphTargetsRelative).toBe(true);
     expect(Array.from(head(f).geometry.getAttribute('position').array), 'the head itself is as it was').toEqual(before);
-    for (const name of FACE_SHAPES) {
-      expect(shape(head(f), name).length).toBe(before.length);
-      expect(shape(head(f), name).every(isFinite), name).toBe(true);
+    const u = mm(f);
+    for (const name of HEAD_SHAPES) {
+      const s = shape(head(f), name);
+      expect(s.length).toBe(before.length);
+      expect(s.every(isFinite), name).toBe(true);
+      // each moves the face by millimetres: something to see, and nothing torn away
+      let far = 0;
+      for (let i = 0; i < s.length; i += 3) far = Math.max(far, Math.hypot(s[i], s[i + 1], s[i + 2]));
+      expect(far / u, `${name}: the furthest a point goes, mm`).toBeGreaterThan(1.5);
+      expect(far / u, `${name}: the furthest a point goes, mm`).toBeLessThan(22);
+    }
+    // the eyes turn on their own mesh, and only the iris goes: the white stays where it is
+    const eye = f.getMeshes('body').find((m) => m.name === 'body_eye')!;
+    expect(Object.keys(eye.morphTargetDictionary!)).toEqual([...EYE_SHAPES]);
+    for (const name of EYE_SHAPES) {
+      const s = shape(eye, name);
+      expect(s.every(isFinite), name).toBe(true);
+      let moved = 0;
+      for (let i = 0; i < s.length; i += 3) if (s[i] || s[i + 1] || s[i + 2]) moved++;
+      expect(moved, `${name}: points of the eye that move`).toBeGreaterThan(20);
+      expect(moved / (s.length / 3), `${name}: the share of the eye that moves`).toBeLessThan(0.6);
     }
     face.mouth = 0.5;
     f.setBody({ height: 1.95, headSize: 1.2 });
     f.update(0);
-    expect(head(f).morphTargetDictionary).toEqual({ mouthOpen: 0, blink: 1 });
+    expect(head(f).morphTargetDictionary).toEqual(SHAPES_OF_HEAD);
     expect(head(f).morphTargetInfluences![0], 'the new head wears the same face').toBe(0.5);
     check(f, 'with a face');
   });
@@ -109,8 +133,8 @@ describe('a face that moves', () => {
       const open = shape(head(f), 'mouthOpen');
       // (the line of the mouth, down the middle: lower on a mouth that curves up to its corners)
       const g = (f as any).headGrid, line = g.P[(g.row.lineM * g.cols + g.cols / 2) * 3 + 1];
-      expect(drop(head(f)) / u, `${name}: how far the chin drops, mm`).toBeGreaterThan(7.5);
-      expect(drop(head(f)) / u, `${name}: how far the chin drops, mm`).toBeLessThan(11.5);
+      expect(drop(head(f)) / u, `${name}: how far the chin drops, mm`).toBeGreaterThan(14);
+      expect(drop(head(f)) / u, `${name}: how far the chin drops, mm`).toBeLessThan(21);
       const lips: [number, number][] = [];
       for (let i = 0; i < pos.count; i++) {
         const y = pos.getY(i), z = pos.getZ(i), dy = open[i * 3 + 1], dz = open[i * 3 + 2];
@@ -123,7 +147,7 @@ describe('a face that moves', () => {
       // down the middle of the face: lips that touched stand apart
       let gap = 0;
       for (const [ya, da] of lips) for (const [yb, db] of lips) if (ya > yb && ya - yb < 1.2 * u) gap = Math.max(gap, ya + da - (yb + db));
-      expect(gap / u, `${name}: between the lips, mm`).toBeGreaterThan(7);
+      expect(gap / u, `${name}: between the lips, mm`).toBeGreaterThan(12);
       f.dispose();
     }
   });
@@ -141,11 +165,16 @@ describe('a face that moves', () => {
         const pos = head(f).geometry.getAttribute('position');
         const lids = shape(head(f), 'blink');
         expect(lids.every(isFinite), `${what}: finite`).toBe(true);
-        // the eyeball that is drawn is a piece of the ball the lids go round
+        // the eyeball that is drawn is a piece of the ball the lids go round: the iris on it, the white a little under it
+        // (so an iris that turns, along a straight line, stays in front of the white)
+        let on = 0;
         for (let i = 0; i < ball.count; i++) {
-          const at = new Vector3().fromBufferAttribute(ball, i);
-          expect(Math.abs(at.distanceTo(eyeball(f, at.x).C) - R) / u, `${what}: the eyeball lies on its ball, mm`).toBeLessThan(0.02);
+          const at = new Vector3().fromBufferAttribute(ball, i), off = (at.distanceTo(eyeball(f, at.x).C) - R) / u;
+          expect(off, `${what}: nothing of the eye stands off its ball, mm`).toBeLessThan(0.02);
+          expect(off, `${what}: the white lies just under the ball, mm`).toBeGreaterThan(-1.3 * Math.max(1, eyeSize));
+          if (Math.abs(off) < 0.02) on++;
         }
+        expect(on, `${what}: the iris lies on the ball`).toBeGreaterThan(30);
         for (const side of [1, -1]) {
           const { C, x: xm } = eyeball(f, side);
           for (const [dx, dy] of [[0, 0], [5, 0.5], [-5, -0.5], [0, 2], [0, -1.5]]) {
@@ -187,7 +216,7 @@ describe('a face that moves', () => {
       const u = mm(full), R = (full as any).headGrid.eye.radius * full.rig.K, size = full.getBody().eyeSize;
       for (const lod of [1, 2, 3] as const) {
         const f = new Flexoid(config, { game: { lod, face: true }, faceResolution: 64 });
-        const mesh = f.getMeshes('game' as any)[0];
+        const mesh = faceMesh(f);
         const what = `person ${n}, level ${lod}`;
         // the head is thinned from the full build's own: its face is painted along its rows
         expect((f as any).headGrid.rows, `${what}: rows of the head`).toBe((full as any).headGrid.rows);
@@ -219,13 +248,17 @@ describe('a face that moves', () => {
     const bearded = new Flexoid({ parts: { beard: 'full' } }, { faceResolution: 64 });
     void bearded.expression;
     const beard = bearded.getMeshes('beard')[0];
-    expect(beard.morphTargetDictionary, 'a beard has no eyelids').toEqual({ mouthOpen: 0 });
+    // a beard goes with the jaw and the lips: it has no eyelids and no brows
+    expect(Object.keys(beard.morphTargetDictionary!)).toEqual(MOUTH);
     expect(drop(beard) / full).toBeGreaterThan(0.85);
     expect(drop(beard) / full).toBeLessThan(1.2);
     // the moustache sits on the upper lip, which does not move
     const tache = new Flexoid({ parts: { beard: 'moustache' } }, { faceResolution: 64 });
     void tache.expression;
     expect(drop(tache.getMeshes('beard')[0]) / full).toBeLessThan(0.25);
+    // but it goes up with a lip that curls
+    const curl = shape(tache.getMeshes('beard')[0], 'sneer');
+    expect(Math.max(...curl.filter((_, i) => i % 3 === 1)) / mm(tache), 'a moustache on a sneer, mm up').toBeGreaterThan(1.5);
 
     // a chin strap rides on the chin; the steel above it does not bend
     const strapped = new Flexoid({ parts: { hat: 'kettle' } }, { faceResolution: 64 });
@@ -254,13 +287,18 @@ describe('a face that moves', () => {
     expect(drop(head(bearded)) / full).toBeCloseTo(0.4, 5);
     bearded.setPart('mask', null);
     expect(drop(head(bearded)) / full).toBeCloseTo(1, 5);
-    expect(bearded.getMeshes('beard')[0].morphTargetDictionary).toEqual({ mouthOpen: 0 });
+    expect(Object.keys(bearded.getMeshes('beard')[0].morphTargetDictionary!)).toEqual(MOUTH);
+    // steel does not smile: a helmet's cheek plates stay as they are when the cheeks under them move
+    const knight = new Flexoid(PRESETS.Knight, { faceResolution: 64 });
+    void knight.expression;
+    for (const m of knight.getMeshes('hat')) if ((m.material as MeshStandardMaterial).userData.kind === 'metal') expect(Object.keys(m.morphTargetDictionary ?? {}).filter((n) => n !== 'mouthOpen'), m.name).toEqual([]);
   });
 
   it('talks and blinks by itself, and does as it is told', () => {
     const f = new Flexoid({}, { faceResolution: 64 });
     void f.expression;
-    const shown = () => head(f).morphTargetInfluences!;
+    // (the jaw and the lids are the first two shapes of the head)
+    const shown = () => head(f).morphTargetInfluences!.slice(0, 2).map((v) => Math.round(v * 1e6) / 1e6);
     const run = (face: Expression, seconds: number) => {
       const out: { mouth: number; eyes: number }[] = [];
       for (let i = 0; i < seconds * 60; i++) {
@@ -293,19 +331,22 @@ describe('a face that moves', () => {
     face.talking = true;
     const speech = run(face, 20);
     const mouths = speech.map((s) => s.mouth);
-    expect(Math.max(...mouths)).toBeGreaterThan(0.7);
-    expect(Math.max(...mouths)).toBeLessThanOrEqual(1);
-    expect(mouths.filter((m) => m < 0.05).length / mouths.length, 'rests').toBeGreaterThan(0.15);
-    expect(mouths.filter((m) => m > 0.25).length / mouths.length, 'open').toBeGreaterThan(0.2);
-    const syllables = mouths.filter((m, i) => i > 0 && i < mouths.length - 1 && m > 0.15 && m >= mouths[i - 1] && m > mouths[i + 1]).length;
+    // (words open the mouth a good half of what a yawn does)
+    expect(Math.max(...mouths)).toBeGreaterThan(0.4);
+    expect(Math.max(...mouths)).toBeLessThanOrEqual(0.6);
+    expect(mouths.filter((m) => m < 0.03).length / mouths.length, 'rests').toBeGreaterThan(0.15);
+    expect(mouths.filter((m) => m > 0.14).length / mouths.length, 'open').toBeGreaterThan(0.2);
+    const syllables = mouths.filter((m, i) => i > 0 && i < mouths.length - 1 && m > 0.085 && m >= mouths[i - 1] && m > mouths[i + 1]).length;
     expect(syllables / 20, 'syllables a second').toBeGreaterThan(2);
     expect(syllables / 20, 'syllables a second').toBeLessThan(7);
-    expect(Math.max(...mouths.map((m, i) => (i ? Math.abs(m - mouths[i - 1]) : 0))), 'no snapping').toBeLessThan(0.35);
+    expect(Math.max(...mouths.map((m, i) => (i ? Math.abs(m - mouths[i - 1]) : 0))), 'no snapping').toBeLessThan(0.2);
     face.talking = false;
     run(face, 0.35);
     expect(face.shown.mouth).toBeLessThan(0.01);
 
     // by hand: a voice's loudness, a sleeper's eyes
+    face.wandering = false;
+    run(face, 0.5);
     face.mouth = 0.7;
     face.eyes = 1;
     face.update(0);
@@ -318,7 +359,7 @@ describe('a face that moves', () => {
     face.update(0);
 
     // the character's own face is advanced with the character
-    f.expression.blinking = false;
+    f.expression.blinking = f.expression.wandering = f.expression.acting = false;
     f.expression.mouth = 0.25;
     f.play('Walk', { fade: 0 });
     f.update(1 / 30);
@@ -338,19 +379,22 @@ describe('a face that moves', () => {
     expect(glb.byteLength).toBeGreaterThan(plain.byteLength);
     const json = read(glb);
     const mesh = (name: string) => json.meshes[json.nodes.find((n: { name: string }) => n.name === name).mesh];
-    expect(mesh('body_head').extras.targetNames).toEqual(['mouthOpen', 'blink']);
-    expect(mesh('body_head').weights).toEqual([0, 0]);
-    expect(mesh('body_head').primitives[0].targets.map((t: object) => Object.keys(t))).toEqual([['POSITION'], ['POSITION']]);
-    expect(mesh('beard_main').extras.targetNames).toEqual(['mouthOpen']);
+    expect(mesh('body_head').extras.targetNames).toEqual([...HEAD_SHAPES]);
+    expect(mesh('body_head').weights).toEqual(HEAD_SHAPES.map(() => 0));
+    expect(mesh('body_head').primitives[0].targets.map((t: object) => Object.keys(t))).toEqual(HEAD_SHAPES.map(() => ['POSITION']));
+    expect(mesh('body_eye').extras.targetNames).toEqual([...EYE_SHAPES]);
+    expect(mesh('beard_main').extras.targetNames).toEqual(MOUTH);
     expect(mesh('body_skin').primitives[0].targets, 'only the face has shapes').toBeUndefined();
+    // a clip does not drive the shapes: it says what face it asks for, and `Expression.act` wears it
     for (const a of json.animations) for (const ch of a.channels) expect(ch.target.path, 'no clip drives the face').not.toBe('weights');
+    expect(json.animations[0].extras.face).toEqual(CLIP_INFO.Talk.face);
 
     // a face in mid-word is written shut, and is still in mid-word afterwards
-    f.expression.blinking = false;
+    f.expression.blinking = f.expression.wandering = f.expression.acting = false;
     f.expression.mouth = 0.8;
     f.update(0);
-    expect(read(await exportGLB(f, { animations: 'none' })).meshes.find((m: { extras?: { targetNames?: string[] } }) => m.extras?.targetNames?.length === 2).weights).toEqual([0, 0]);
-    expect(head(f).morphTargetInfluences).toEqual([0.8, 0]);
+    expect(read(await exportGLB(f, { animations: 'none' })).meshes.find((m: { extras?: { targetNames?: string[] } }) => m.extras?.targetNames?.length === HEAD_SHAPES.length).weights).toEqual(HEAD_SHAPES.map(() => 0));
+    expect(head(f).morphTargetInfluences).toEqual([0.8, ...HEAD_SHAPES.slice(1).map(() => 0)]);
 
     // loaded back, a mesh carries its shapes by name: the same driver works them
     const loaded = new Group();
@@ -364,7 +408,7 @@ describe('a face that moves', () => {
     face.mouth = 0.6;
     face.eyes = 0.3;
     face.update(1 / 60);
-    expect(part.morphTargetInfluences).toEqual([0.6, 0.3]);
+    expect(part.morphTargetInfluences.slice(0, 2)).toEqual([0.6, 0.3]);
   });
 });
 
@@ -523,9 +567,13 @@ describe('export', () => {
       expect(clip('Chop').extras.marks).toEqual(CLIP_INFO.Chop.marks);
       expect(clip('Chop').extras.hands).toEqual(CLIP_INFO.Chop.hands);
       expect(clip('Sit').extras.contacts).toEqual(f.contacts('Sit'));
-      expect(json.meshes).toHaveLength(1);
-      expect(json.meshes[0].extras.targetNames, what).toEqual([...FACE_SHAPES]);
-      expect(json.meshes[0].primitives[0].targets).toHaveLength(2);
+      // the figure, and the face in a mesh of its own: the shapes are paid for by its vertices alone
+      expect(json.meshes).toHaveLength(2);
+      const faced = json.meshes[json.nodes.find((n: { name: string }) => n.name === 'game_face').mesh];
+      expect(json.meshes[json.nodes.find((n: { name: string }) => n.name === 'game_opaque').mesh].primitives[0].targets, what).toBeUndefined();
+      expect(faced.extras.targetNames, what).toEqual([...FACE_SHAPES]);
+      expect(faced.primitives[0].targets).toHaveLength(FACE_SHAPES.length);
+      expect(json.accessors[faced.primitives[0].attributes.POSITION].count, `${what}: vertices of the face`).toBeLessThan(json.accessors[json.meshes[json.nodes.find((n: { name: string }) => n.name === 'game_opaque').mesh].primitives[0].attributes.POSITION].count / 3);
       // the mouth opens as far in the file as on the character: packed positions are fractions of a box
       // that the bind matrices undo, and the shapes are in the same units
       const floats = (index: number, file = glb, doc = json): Float32Array => {
@@ -554,17 +602,18 @@ describe('export', () => {
         for (let v = 0; v < a.length; v += 3) d = Math.max(d, Math.hypot(a[v], a[v + 1], a[v + 2]));
         return d;
       };
-      const own = f.getMeshes('game' as any)[0].geometry.morphAttributes.position!;
+      const own = faceMesh(f).geometry.morphAttributes.position!;
       // written as lists of what moves, they are the same shapes as written out in full, at a fraction of the size
       const whole = await exportGLB(f, { animations: ['Idle', 'Chop', 'Sit'], face: true, quantize, sparse: false });
       const full = read(whole);
-      json.meshes[0].primitives[0].targets.forEach((t: { POSITION: number }, k: number) => {
+      const facedFull = full.meshes[full.nodes.find((n: { name: string }) => n.name === 'game_face').mesh];
+      faced.primitives[0].targets.forEach((t: { POSITION: number }, k: number) => {
         expect(reach(floats(t.POSITION)) * unit, `${what}: ${own[k].name}`).toBeCloseTo(reach(own[k].array), 5);
-        expect(json.accessors[t.POSITION].sparse.count, `${what}: ${own[k].name}`).toBeLessThan(json.accessors[t.POSITION].count / 8);
-        expect(full.accessors[full.meshes[0].primitives[0].targets[k].POSITION].sparse).toBeUndefined();
-        expect(floats(t.POSITION)).toEqual(floats(full.meshes[0].primitives[0].targets[k].POSITION, whole, full));
+        expect(json.accessors[t.POSITION].sparse.count, `${what}: ${own[k].name}`).toBeLessThan(json.accessors[t.POSITION].count * 0.6);
+        expect(full.accessors[facedFull.primitives[0].targets[k].POSITION].sparse).toBeUndefined();
+        expect(floats(t.POSITION)).toEqual(floats(facedFull.primitives[0].targets[k].POSITION, whole, full));
       });
-      expect(whole.byteLength - glb.byteLength, what).toBeGreaterThan(own[0].count * 20);
+      expect(whole.byteLength - glb.byteLength, what).toBeGreaterThan(own[0].count * 60);
       expect(json.buffers[0].byteLength).toBe(new DataView(glb).getUint32(20 + new DataView(glb).getUint32(12, true), true));
       expect(new DataView(glb).getUint32(8, true)).toBe(glb.byteLength);
       // nothing else in the file has moved: the positions and a texture read the same

@@ -329,6 +329,7 @@ export class Duo implements View {
     }
   }
 
+  private eyed = [new THREE.Vector3(), new THREE.Vector3()];
   update(dt: number, sim: number): void {
     const { input, stage, hud } = this.app, [a, b] = this.actors, i = this.app.active, me = this.place[i];
     // the stick moves the one that has the pad, over the floor as the camera sees it
@@ -356,6 +357,8 @@ export class Duo implements View {
     [a, b].forEach((x, k) => {
       x.root.position.copy(this.place[k].pos);
       x.root.rotation.y = this.place[k].yaw;
+      // each has its eyes on the other's
+      x.eyesOn = [b, a][k].eyes(this.eyed[k]);
       const wait = Math.min(this.hold[k], sim);
       this.hold[k] -= wait;
       x.update(sim - wait);

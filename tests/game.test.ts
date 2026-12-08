@@ -7,7 +7,7 @@ import * as FLEXOID from '../src/index';
 import { spread } from '../src/game/bake';
 import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
 import { Lie, thin, ThinMesh } from '../src/game/simplify';
-import { AGES, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, HELPER_BONES, HUNG, INK_ID, inkRole, inkRoles, isHanded, ITEM, itemHand, LEADS, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, reachEnd, reachTo, RESPONSES, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
+import { AGES, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, EYE_SHAPES, FACE_OPTIONS, FACE_SHAPES, HEAD_SHAPES, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, HELPER_BONES, HUNG, INK_ID, inkRole, inkRoles, isHanded, ITEM, itemHand, LEADS, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, reachEnd, reachTo, RESPONSES, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -202,21 +202,29 @@ describe('game build', () => {
     check(f, 'Farmhand, game, changed');
   });
 
-  it('carries the face that moves through the thinning into the one mesh', () => {
+  it('carries the face that moves through the thinning, in a mesh of its own', () => {
+    const named = (f: Flexoid, name: string) => f.getMeshes('game' as any).find((m) => m.name === name)!;
     for (const [lod, budget] of [[1, 8000], [3, 2500]] as const) {
       const f = new Flexoid(PRESETS.Adventurer, { game: { lod } });
-      const mesh = () => f.getMeshes('game' as any)[0];
+      const mesh = () => named(f, 'game_face');
       const what = (s: string) => `level ${lod}: ${s}`;
-      expect(mesh().geometry.morphAttributes.position, what('not asked for')).toBeUndefined();
+      expect(mesh(), what('not asked for')).toBeUndefined();
+      expect(named(f, 'game_opaque').geometry.morphAttributes.position, what('not asked for')).toBeUndefined();
       expect(f.gameOptions!.face).toBe(false);
+      const whole = named(f, 'game_opaque').geometry.getAttribute('position').count;
       // asking for the expression makes the build again, with the shapes
       const face = f.expression;
       expect(f.gameOptions!.face).toBe(true);
       const shapes = mesh().geometry.morphAttributes.position!;
       expect(shapes.map((a) => a.name), what('shapes')).toEqual([...FACE_SHAPES]);
       expect(mesh().geometry.morphTargetsRelative).toBe(true);
-      expect(mesh().morphTargetDictionary).toEqual({ mouthOpen: 0, blink: 1 });
+      expect(mesh().morphTargetDictionary).toEqual(Object.fromEntries(FACE_SHAPES.map((n, i) => [n, i])));
       expect(f.stats().triangles, what('budget')).toBeLessThanOrEqual(budget);
+      // the shapes are on the face alone: the rest of the figure pays nothing for them, and no vertex is there twice
+      expect(named(f, 'game_opaque').geometry.morphAttributes.position, what('the figure has no shapes')).toBeUndefined();
+      expect(mesh().material, what('one material')).toBe(named(f, 'game_opaque').material);
+      expect(mesh().geometry.getAttribute('position').count, what('vertices of the face')).toBeLessThan(whole / 4);
+      expect(mesh().geometry.getAttribute('position').count + named(f, 'game_opaque').geometry.getAttribute('position').count, what('vertices in all')).toBeLessThan(whole * 1.2);
       // each moves a little of the head and nothing below the neck
       const pos = mesh().geometry.getAttribute('position'), K = f.rig.K;
       const chin = f.rig.dims.chinY * K;
@@ -230,27 +238,29 @@ describe('game build', () => {
           expect(pos.getY(v), what(`${a.name} moves the head only`)).toBeGreaterThan(chin - 0.03 * K);
         }
         expect(moved, what(`${a.name} moves something`)).toBeGreaterThan(lod === 1 ? 20 : 6);
-        expect(moved, what(`${a.name} moves little`)).toBeLessThan(a.count / 10);
-        expect(far, what(`${a.name} goes somewhere`)).toBeGreaterThan(0.006 * K);
+        expect(moved, what(`${a.name} leaves most of the face where it is`)).toBeLessThan(a.count * 0.7);
+        // (what sets a small iris right on a turned eye is a fraction of a millimetre)
+        expect(far, what(`${a.name} goes somewhere`)).toBeGreaterThan((/^irisSmall./.test(a.name) ? 0.0001 : 0.0008) * K);
         expect(far).toBeLessThan(0.03 * K);
       }
-      face.blinking = false;
+      face.blinking = face.wandering = face.acting = false;
       face.mouth = 0.6;
       face.eyes = 0.3;
       face.update(1 / 60);
-      expect(mesh().morphTargetInfluences).toEqual([0.6, 0.3]);
+      const zeros = FACE_SHAPES.slice(2).map(() => 0);
+      expect(mesh().morphTargetInfluences).toEqual([0.6, 0.3, ...zeros]);
       // a change of clothes makes a new mesh: the face stays as it was set
       const was = mesh().geometry;
       f.setPart('hat', 'wizard');
       expect(mesh().geometry).not.toBe(was);
       expect(mesh().geometry.morphAttributes.position!.map((a) => a.name)).toEqual([...FACE_SHAPES]);
-      expect(mesh().morphTargetInfluences).toEqual([0.6, 0.3]);
+      expect(mesh().morphTargetInfluences).toEqual([0.6, 0.3, ...zeros]);
       check(f, what('with a face'));
       f.dispose();
     }
     // asked for from the start; a beard rides on the jaw, and the lips the thinning leaves still part
     const g = new Flexoid(PRESETS.Farmhand, { game: { face: true } });
-    const mouth = g.getMeshes('game' as any)[0].geometry.morphAttributes.position!.find((a) => a.name === 'mouthOpen')!;
+    const mouth = named(g, 'game_face').geometry.morphAttributes.position!.find((a) => a.name === 'mouthOpen')!;
     let down = 0;
     for (let v = 0; v < mouth.count; v++) down = Math.max(down, -mouth.getY(v));
     expect(down).toBeGreaterThan(0.006 * g.rig.K);
@@ -265,8 +275,10 @@ describe('game build', () => {
       return far;
     };
     const head = full.getMeshes('body').find((m) => m.name === 'body_head')!.geometry.morphAttributes.position!;
-    const one = baked.getMeshes('game' as any)[0].geometry.morphAttributes.position!;
-    for (const name of FACE_SHAPES) expect(reach(one.find((a) => a.name === name)!), name).toBeCloseTo(reach(head.find((a) => a.name === name)!), 6);
+    const eye = full.getMeshes('body').find((m) => m.name === 'body_eye')!.geometry.morphAttributes.position!;
+    const one = named(baked, 'game_face').geometry.morphAttributes.position!;
+    for (const name of HEAD_SHAPES) expect(reach(one.find((a) => a.name === name)!), name).toBeCloseTo(reach(head.find((a) => a.name === name)!), 6);
+    for (const name of EYE_SHAPES) expect(reach(one.find((a) => a.name === name)!), name).toBeCloseTo(reach(eye.find((a) => a.name === name)!), 6);
     full.dispose();
     baked.dispose();
   });
@@ -856,20 +868,20 @@ describe('worker', () => {
   it('has the moving face made elsewhere too, once the expression is asked for', async () => {
     const f = new Flexoid(PRESETS.Adventurer, { game: true, worker: localWorker() });
     await f.ready;
-    const mesh = () => f.getMeshes('game' as any)[0];
-    expect(mesh().morphTargetDictionary).toBeUndefined();
+    const mesh = () => f.getMeshes('game' as any).find((m) => m.name === 'game_face');
+    expect(mesh()).toBeUndefined();
     const face = f.expression;
-    face.blinking = false;
+    face.blinking = face.wandering = face.acting = false;
     face.mouth = 1;
     face.update(0);
     // nothing to move yet: the build with the shapes is on its way
-    expect(mesh().morphTargetDictionary).toBeUndefined();
+    expect(mesh()).toBeUndefined();
     await f.ready;
-    expect(mesh().morphTargetDictionary).toEqual({ mouthOpen: 0, blink: 1 });
-    expect(mesh().morphTargetInfluences, 'what was set shows when the build arrives').toEqual([1, 0]);
+    expect(Object.keys(mesh()!.morphTargetDictionary!)).toEqual([...FACE_SHAPES]);
+    expect(mesh()!.morphTargetInfluences!.slice(0, 2), 'what was set shows when the build arrives').toEqual([1, 0]);
     // and it holds through the next change
     await f.setPart('hat', 'wizard').ready;
-    expect(mesh().morphTargetInfluences).toEqual([1, 0]);
+    expect(mesh()!.morphTargetInfluences!.slice(0, 2)).toEqual([1, 0]);
     f.dispose();
   });
 

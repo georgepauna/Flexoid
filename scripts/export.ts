@@ -12,7 +12,8 @@
  *   npm run export -- Knight --clips Idle,Walk,Run,Jump
  *   npm run export -- Knight --clips none
  *
- * and, with --face, the shapes of a face that moves (mouthOpen, blink), in a game build as well
+ * and, with --face, the shapes of a face that moves (expressions, eyes that look, blinks, a mouth that talks),
+ * in a game build as well; each clip's own face is in its extras either way
  * (--no-sparse writes them out for every vertex, for a loader that cannot read sparse accessors):
  *
  *   npm run export -- Knight --face

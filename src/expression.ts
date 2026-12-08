@@ -1,26 +1,61 @@
-import { BufferAttribute, Material, Mesh, Object3D } from 'three';
+import { BufferAttribute, Material, Matrix4, Mesh, Object3D, Vector3 } from 'three';
 import { DEG, clamp, lerp, smoothstep as ss } from './core/math';
-import { FE, FM, HH, LID_GAP, HeadGrid } from './body/head';
+import { FE, FM, FN, HH, LID_GAP, HeadGrid } from './body/head';
 
 /**
- * A face that moves. Two shapes lie over the head as morph targets, in the
- * built character and in the exported file under the same names:
+ * A face that moves. Shapes lie over the head and the eyes as morph targets, in the
+ * built character and in the exported file under the same names.
+ *
+ * On the head:
  *
  *   mouthOpen  the jaw swings down and the lips part
  *   blink      the eyelids close over the eyes
+ *   smile      the corners of the mouth go up and out, and the cheeks rise
+ *   frown      the corners go down, the lower lip pushes up
+ *   stretch    the mouth is pulled wide and thin: a grimace, gritted teeth
+ *   pucker     the lips draw together and push forward: "oo", a whistle
+ *   sneer      the upper lip lifts off the lower and the nose wrinkles
+ *   browUp     the brows rise
+ *   browDown   the brows come down and together
+ *   browSad    their inner ends rise, the outer ones sink
+ *   squint     the lower lids come up, the upper ones a little down
+ *   wide       the upper lids draw back
  *
- * `Expression` drives them: set `mouth` and `eyes` yourself, or let `talking`
- * and `blinking` do it. Nothing is rebuilt and no clip is touched.
+ * On the eyes, whose irises are discs of their own on the white:
+ *
+ *   lookLeft, lookRight, lookUp, lookDown   the irises go that way (left is the character's own left)
+ *   irisSmall                               the irises shrink: a fright
+ *
+ * `Expression` drives them: a named expression (`EXPRESSIONS`), the playing clip's own (`act`), eyes that look
+ * about and at things, blinks, and a mouth that talks. Nothing is rebuilt and no clip is touched.
  */
-export const FACE_SHAPES = ['mouthOpen', 'blink'] as const;
+export const HEAD_SHAPES = ['mouthOpen', 'blink', 'smile', 'frown', 'stretch', 'pucker', 'sneer', 'browUp', 'browDown', 'browSad', 'squint', 'wide'] as const;
+/**
+ * The shapes of the eyes: where they look (left is the character's own), and an iris drawn small. The last four set
+ * a small iris right on an eye that is turned: each is worn as much as `irisSmall` times the look it is named for.
+ */
+export const EYE_SHAPES = ['lookLeft', 'lookRight', 'lookUp', 'lookDown', 'irisSmall', 'irisSmallLeft', 'irisSmallRight', 'irisSmallUp', 'irisSmallDown'] as const;
+export const FACE_SHAPES = [...HEAD_SHAPES, ...EYE_SHAPES] as const;
+export type HeadShape = (typeof HEAD_SHAPES)[number];
+export type EyeShape = (typeof EYE_SHAPES)[number];
 export type FaceShape = (typeof FACE_SHAPES)[number];
+/** The shapes of the mouth: what a covered mouth does less of, and what lies on the lips goes along with. */
+const MOUTH_SHAPES: HeadShape[] = ['smile', 'frown', 'stretch', 'pucker', 'sneer'];
+const STIFF = new Set(['metal', 'plastic', 'glass', 'glow']);
 
-// the chin drops this far with the mouth wide open, on a life-size head
-const JAW_DROP = 0.009;
+// the chin drops this far with the mouth wide open, on a life-size head: a shout, a yawn, a laugh from the belly
+// (speech is half of it at most)
+const JAW_DROP = 0.016;
+/** How far of that the mouth opens at the loudest syllable of `talking`. */
+const SPEECH = 0.56;
 // the jaw hangs from a hinge in front of the ear, this high above the chin
 const JAW_HINGE = FE * HH - 0.012;
 // a covered mouth moves this much of the way: enough to see someone speak behind a mask
 const QUIET = 0.4;
+/** How far the eyes turn at a look of 1, radians: sideways until the iris is in the corner of the eye, less far up and down. */
+export const GAZE = { side: 21 * DEG, up: 11 * DEG, down: 15 * DEG };
+/** How much smaller the irises are at `irisSmall` 1. */
+const IRIS_SMALL = 0.2;
 
 /** How much of the jaw's swing a point takes. `line` is the height of the mouth line over it, `lens` how far the lips part there. */
 function jawWeight(g: HeadGrid, x: number, y: number, z: number, line: number, lens: number): number {
@@ -44,11 +79,13 @@ function jawMove(g: HeadGrid, y: number, z: number, w: number, out: Float32Array
   out[o + 2] = -0.3 * JAW_DROP * U * w * hang * Math.min(1, arm * 1.5);
 }
 
+const g2 = (dx: number, sx: number, dy: number, sy: number) => Math.exp(-(dx * dx) / (sx * sx) - (dy * dy) / (sy * sy));
+
 /** Where every vertex of the head grid goes for each shape at full strength: offsets in reference space, rows × cols. */
-export function headShapes(g: HeadGrid): Record<FaceShape, Float32Array> {
-  const { rows, cols, P, X, row, U } = g;
-  const mouthOpen = new Float32Array(rows * cols * 3);
-  const blink = new Float32Array(rows * cols * 3);
+export function headShapes(g: HeadGrid): Record<HeadShape, Float32Array> {
+  const { rows, cols, P, X, Y, F, N, row, U } = g;
+  const S = Object.fromEntries(HEAD_SHAPES.map((n) => [n, new Float32Array(rows * cols * 3)])) as Record<HeadShape, Float32Array>;
+  const { mouthOpen, blink } = S;
   const at = (i: number, j: number) => (i * cols + j) * 3;
 
   for (let j = 0; j < cols; j++) {
@@ -61,60 +98,185 @@ export function headShapes(g: HeadGrid): Record<FaceShape, Float32Array> {
       // the row between the lips is the inside of the mouth: it goes half the way, and back into the dark
       const w = i === row.lineM ? (weigh(row.lineL, true) + weigh(row.lineU, false)) / 2 : weigh(i, i <= row.lineL);
       if (w > 0) jawMove(g, P[o + 1], P[o + 2], w, mouthOpen, o);
-      if (i === row.lineM) mouthOpen[o + 2] -= 0.008 * U * lens;
+      if (i === row.lineM) mouthOpen[o + 2] -= 0.012 * U * lens;
     }
   }
 
-  // ---- eyelids: the upper one comes down round the eyeball to meet the lower, which rises a little ----
+  // ---- eyelids: each edge goes round the eyeball to where it is sent, and the skin of the lid unfolds after it ----
   const R = g.eye.radius;
   const RL = R + LID_GAP * U;
+  /** `to`: where the lower and the upper edge go, given where they are (heights) and the fold over the upper one. `shut`: they meet, and the dark between them folds away. */
+  const lids = (out: Float32Array, to: (yL: number, yU: number, yFold: number) => [number, number], shut: boolean) => {
+    for (let j = 0; j < cols; j++) {
+      if (Math.abs(g.ang[j]) >= 90) continue;
+      const xe = X[row.lidU * cols + j];
+      if (Math.abs((Math.abs(xe) - g.eye.xc) / g.eye.w) >= 1) continue;
+      const C = xe >= 0 ? g.eye.centreL : g.eye.centreR;
+      const ball = (x: number, y: number, r: number) => {
+        const rr = r * r - (x - C.x) * (x - C.x) - (y - C.y) * (y - C.y);
+        return rr > 0 ? C.z + Math.sqrt(rr) : -Infinity;
+      };
+      const yU = P[at(row.lidU, j) + 1], yL = P[at(row.lidL, j) + 1];
+      const [tL, tU] = to(yL, yU, P[at(row.crease, j) + 1]);
+      // where a point of a lid ends up in depth: on the lid's own sphere where the eyeball is behind it, and far enough
+      // out that it clears the ball on the way there (a shape moves in a straight line, and an eyeball is round)
+      const clear = (x: number, y: number, z: number, y1: number, z1: number) => {
+        for (const t of [0.25, 0.5, 0.75]) z1 = Math.max(z1, z + (ball(x, y + (y1 - y) * t, R) + 0.0003 * U - z) / t);
+        return z1;
+      };
+      const settle = (x: number, y: number, z: number, y1: number) => clear(x, y, z, y1, Math.max(z, ball(x, y1, RL)));
+      const zU = settle(P[at(row.lidU, j)], yU, P[at(row.lidU, j) + 2], tU), zL = settle(P[at(row.lidL, j)], yL, P[at(row.lidL, j) + 2], tL);
+      const n = row.lidU - row.lidL;
+      for (let i = row.eyeLo + 1; i < row.eyeHi; i++) {
+        const o = at(i, j);
+        const x = P[o], y = P[o + 1], z = P[o + 2];
+        let y1: number, z1: number;
+        if (i > row.lidL && i < row.lidU) {
+          if (shut) {
+            // the dark of the open eye folds away between the two edges
+            y1 = tL;
+            z1 = lerp(zL, zU, (i - row.lidL) / n) - 0.0003 * U;
+            // (the under side of a lid's edge lies on the ball, in front of it: that goes round the ball as the edge does)
+            if (z > ball(x, y, R)) z1 = clear(x, y, z, y1, z1);
+          } else {
+            // between edges that stay apart each keeps its place: the turn of an edge on the ball, the dark behind it
+            y1 = tL + ((y - yL) / Math.max(1e-9, yU - yL)) * (tU - tL);
+            const turn = n >= 3 && (i === row.lidL + 1 || i === row.lidU - 1), was = ball(x, y, R), now = ball(x, y1, R);
+            // (at a corner of the eye there is no dark: the skin between the ends of the lids is in front of the ball, and stays there)
+            z1 = !isFinite(was) || !isFinite(now) ? z : turn ? now + 0.0001 * U : z > was ? now + (z - was) : Math.min(z, now - 0.0006 * U);
+          }
+        } else {
+          // the edge of a lid travels whole, lashes and all; the skin unfolds from under the brow
+          if (i >= row.lidU) y1 = y + (tU - yU) * (1 - Math.pow((i - row.lidU) / (row.eyeHi - row.lidU), 1.7));
+          else y1 = y + (tL - yL) * (1 - Math.pow((row.lidL - i) / (row.lidL - row.eyeLo), 1.7));
+          z1 = settle(x, y, z, y1);
+        }
+        out[o + 1] = y1 - y;
+        out[o + 2] = z1 - z;
+      }
+    }
+  };
+  // the upper lid comes down to meet the lower, which rises a little
+  lids(blink, (yL, yU) => [lerp(yL, yU, 0.18), lerp(yL, yU, 0.18)], true);
+  lids(S.squint, (yL, yU) => [lerp(yL, yU, 0.4), lerp(yL, yU, 0.9)], false);
+  // (the upper lid goes up under its own fold, most of the way to it)
+  lids(S.wide, (yL, yU, yFold) => [yL - 0.06 * (yU - yL), yU + 0.85 * Math.max(0, yFold - yU)], false);
+
+  // ---- skin: the features slide over the skull, each by so much to the side, up and out ----
+  const wm = g.mouth.w, ym = FM * HH, yN = FN * HH, ye = g.eye.ye, xc = g.eye.xc;
+  const { wide, noseW } = g.look;
+  const sm = (a: number, b: number, v: number) => (a === b ? (v >= a ? 1 : 0) : ss(a, b, v));
   for (let j = 0; j < cols; j++) {
     if (Math.abs(g.ang[j]) >= 90) continue;
-    const xe = X[row.lidU * cols + j];
-    if (Math.abs((Math.abs(xe) - g.eye.xc) / g.eye.w) >= 1) continue;
-    const C = xe >= 0 ? g.eye.centreL : g.eye.centreR;
-    const ball = (x: number, y: number, r: number) => {
-      const rr = r * r - (x - C.x) * (x - C.x) - (y - C.y) * (y - C.y);
-      return rr > 0 ? C.z + Math.sqrt(rr) : -Infinity;
-    };
-    const yU = P[at(row.lidU, j) + 1], yL = P[at(row.lidL, j) + 1];
-    const yM = lerp(yL, yU, 0.18);
-    // where a point of a lid ends up in depth: on the lid's own sphere where the eyeball is behind it, and far enough
-    // out that it clears the ball on the way there (a shape moves in a straight line, and an eyeball is round)
-    const clear = (x: number, y: number, z: number, y1: number, z1: number) => {
-      for (const t of [0.25, 0.5, 0.75]) z1 = Math.max(z1, z + (ball(x, y + (y1 - y) * t, R) + 0.0003 * U - z) / t);
-      return z1;
-    };
-    const settle = (x: number, y: number, z: number, y1: number) => clear(x, y, z, y1, Math.max(z, ball(x, y1, RL)));
-    const edge = (i: number) => settle(P[at(i, j)], P[at(i, j) + 1], P[at(i, j) + 2], yM);
-    const zU = edge(row.lidU), zL = edge(row.lidL);
-    for (let i = row.eyeLo + 1; i < row.eyeHi; i++) {
-      const o = at(i, j);
-      const x = P[o], y = P[o + 1], z = P[o + 2];
-      let y1 = yM, z1: number;
-      if (i > row.lidL && i < row.lidU) {
-        // the dark of the open eye folds away between the two edges
-        z1 = lerp(zL, zU, (i - row.lidL) / (row.lidU - row.lidL)) - 0.0003 * U;
-        // (the under side of a lid's edge lies on the ball, in front of it: that goes round the ball as the edge does)
-        if (z > ball(x, y, R)) z1 = clear(x, y, z, y1, z1);
-      } else {
-        // the edge of a lid travels whole, lashes and all; the skin unfolds from under the brow
-        if (i >= row.lidU) y1 = y + (yM - yU) * (1 - Math.pow((i - row.lidU) / (row.eyeHi - row.lidU), 1.7));
-        else y1 = y + (yM - yL) * (1 - Math.pow((row.lidL - i) / (row.lidL - row.eyeLo), 1.7));
-        z1 = settle(x, y, z, y1);
+    // (how much of this column is an eye's: there the lids are moved by their own rules, and nothing else moves them)
+    const eyed = 1 - ss(1, 1.7, Math.abs((Math.abs(X[row.lidU * cols + j]) - xc) / g.eye.w));
+    const yLine = Y[row.lineM * cols + j];
+    // how far round the head a brow reaches, and how far down it can come: not onto the fold of the lid under it
+    const bx = 1 - ss(50, 78, Math.abs(g.ang[j])), room = (0.9 * (P[at(row.eyeHi, j) + 1] - P[at(row.crease, j) + 1])) / U;
+    for (let i = 1; i < rows; i++) {
+      const v = i * cols + j, fw = F[v];
+      if (fw <= 0) continue;
+      const o = v * 3, x = X[v], y = Y[v], ax = Math.abs(x), sgn = x >= 0 ? 1 : -1;
+      const nx = N[o], ny = N[o + 1], nz = N[o + 2];
+      const lx = Math.hypot(1 - nx * nx, nx * ny, nx * nz), ly = Math.hypot(nx * ny, 1 - ny * ny, ny * nz);
+      if (lx < 0.2 || ly < 0.2) continue;
+      // (the rows of an eye: free below it and from the brow up, the lids' own between)
+      const lidded = i <= row.eyeLo ? 1 : i < row.lidL ? sm(row.lidL, row.eyeLo, i) : i <= row.crease ? 0 : i < row.eyeHi ? sm(row.crease, row.eyeHi, i) : 1;
+      const free = (1 - eyed * (1 - lidded)) * fw;
+      const move = (out: Float32Array, dx: number, dy: number, dn: number) => {
+        out[o] += ((dx * (1 - nx * nx)) / lx - (dy * nx * ny) / ly + dn * nx) * U * free;
+        out[o + 1] += ((-dx * nx * ny) / lx + (dy * (1 - ny * ny)) / ly + dn * ny) * U * free;
+        out[o + 2] += ((-dx * nx * nz) / lx - (dy * ny * nz) / ly + dn * nz) * U * free;
+      };
+
+      // ---- brows: the skin from the fold of the lid up to the hairline, most of it at the brow itself ----
+      const br = bx * (i <= row.crease ? 0 : i < row.eyeHi ? 0.9 * sm(row.crease, row.eyeHi, i) : i <= row.brow ? lerp(0.9, 1, (i - row.eyeHi) / Math.max(1, row.brow - row.eyeHi)) : Math.pow(Math.max(0, 1 - (i - row.brow) / Math.max(1, row.top - row.brow)), 1.3));
+      if (br > 0) {
+        // along a brow: 0 at its inner end, 1 at its tail
+        const t = clamp((ax - 0.0075) / 0.045, 0, 1);
+        const inner = 1 - ss(0.05, 0.85, t), tail = ss(0.5, 1, t);
+        move(S.browUp, 0, 0.0075 * br * (0.85 + 0.15 * ss(0.008, 0.03, ax)), 0);
+        // (knit: down hard at the inner ends, which come together and stand out, and the tails a little up: a slant)
+        move(S.browDown, -sgn * 0.0026 * inner * ss(0.0015, 0.008, ax) * br, (0.0012 * tail - Math.min(room, 0.001 + 0.0068 * inner)) * br, 0.0008 * inner * br);
+        move(S.browSad, -sgn * 0.0012 * (1 - ss(0, 0.6, t)) * ss(0.0015, 0.008, ax) * br, (0.0075 * (1 - ss(0, 0.62, t)) - Math.min(room, 0.0028 * tail)) * br, 0);
       }
-      blink[o + 1] = y1 - y;
-      blink[o + 2] = z1 - z;
+
+      // ---- mouth: what the corners do, the lips between them follow by how far along they are ----
+      const dy = y - yLine, k = ax / wm;
+      if (y < yN + 0.03 && ax < wm + 0.06) {
+        const out1 = k < 1 ? Math.pow(k, 1.7) : Math.exp(-Math.pow((ax - wm) / 0.022, 2)), out2 = k < 1 ? Math.pow(k, 1.2) : Math.exp(-Math.pow((ax - wm) / 0.02, 2)), out3 = k < 1 ? k : Math.exp(-Math.pow((ax - wm) / 0.02, 2));
+        const corner = g2(ax - wm - 0.002, 0.0075, dy, 0.0085);
+        // a smile: up and out and back into the cheeks, which rise as balls under the eyes
+        const vs = Math.exp(-Math.pow(dy / (dy > 0 ? 0.022 : 0.016), 2)), apple = g2(ax - 0.036 * wide, 0.016, y - 0.067, 0.015);
+        move(S.smile, sgn * 0.005 * out2 * vs, 0.0072 * out1 * vs + 0.0026 * g2(ax - 0.036 * wide, 0.02, y - 0.07, 0.018), -0.0016 * corner + 0.0028 * apple);
+        // a frown: the corners down, the middle of the lower lip up against the upper, the chin bunched under it
+        const vf = Math.exp(-Math.pow(dy / (dy > 0 ? 0.013 : 0.02), 2));
+        move(S.frown, sgn * 0.0008 * out2 * vf, -0.0064 * out1 * vf + 0.0016 * g2(x, 0.012, dy + 0.006, 0.009), 0.0012 * g2(x, 0.014, y - 0.02, 0.01));
+        // stretched: wide along the teeth and thin
+        const vt = Math.exp(-Math.pow(dy / 0.017, 2));
+        move(S.stretch, sgn * 0.006 * out3 * vt, -0.0008 * out1 * vt - 0.2 * dy * g2(x, 0.8 * wm, dy, 0.011), -0.0012 * corner);
+        // drawn together: narrow, full and forward, the cheeks sucked in beside it
+        const vp = Math.exp(-Math.pow(dy / 0.015, 2));
+        move(S.pucker, -sgn * 0.0085 * (k < 1 ? k : Math.exp(-Math.pow((ax - wm) / 0.016, 2))) * vp, 0.22 * dy * g2(x, 0.016, dy, 0.011), 0.0042 * g2(x, 0.013, dy, 0.0085) - 0.0012 * g2(ax - 0.03, 0.012, dy - 0.004, 0.014));
+        // a sneer: the upper lip off the lower, most over the eye teeth; the wings of the nose and the cheeks beside it go up
+        const lip = i >= row.lineU ? 1 : i === row.lineM ? 0.5 : 0, bare = (0.5 + 0.5 * Math.exp(-Math.pow((ax - 0.5 * wm) / (0.38 * wm), 2))) * (1 - ss(0.8, 1.1, k));
+        move(S.sneer, 0, 0.0036 * lip * bare * Math.exp(-Math.pow(Math.max(0, dy) / 0.015, 2)) + 0.0026 * g2(ax - 0.0125 * noseW, 0.007, y - yN - 0.005, 0.008) + 0.0018 * g2(ax - 0.024, 0.011, y - yN - 0.014, 0.012), 0.0009 * g2(ax - 0.013 * noseW, 0.006, y - ye + 0.014, 0.008));
+        // (and the row between the lips is the dark between them)
+        if (i === row.lineM) S.sneer[o + 2] -= 0.004 * U * bare * fw;
+      }
+      // narrowed eyes push the cheeks up under them
+      move(S.squint, 0, 0.0016 * g2(ax - xc, 0.02, y - ye + 0.024, 0.011), 0.0008 * g2(ax - xc, 0.018, y - ye + 0.022, 0.009));
     }
   }
-  return { mouthOpen, blink };
+  return S;
+}
+
+/**
+ * Where the vertices of the eye mesh go for each of the eyes' shapes: the irises (`g.eye.discs`) turn about the middle
+ * of their eyeballs, as far as `GAZE` says, or draw in to their own middles. Offsets for every vertex of the mesh, at
+ * the character's scale `K`; the white stays where it is.
+ */
+export function eyeShapes(g: HeadGrid, K: number, count: number, pos: (i: number, out: Vector3) => Vector3): Record<EyeShape, Float32Array> {
+  const S = Object.fromEntries(EYE_SHAPES.map((n) => [n, new Float32Array(count * 3)])) as Record<EyeShape, Float32Array>;
+  const p = new Vector3(), q = new Vector3(), axis = new Vector3();
+  const off = new Vector3();
+  // how far turning the eye takes `v`: a point of the iris from the ball's middle, or what a small iris adds to one
+  const turned = (out: Float32Array, i: number, about: 'x' | 'y', by: number, v = p) => {
+    const c = Math.cos(by), s = Math.sin(by);
+    if (about === 'y') q.set(v.x * c + v.z * s, v.y, v.z * c - v.x * s);
+    else q.set(v.x, v.y * c + v.z * s, v.z * c - v.y * s);
+    q.sub(v).multiplyScalar(K).toArray(out, i * 3);
+  };
+  g.eye.discs.forEach((d, n) => {
+    const C = n === 0 ? g.eye.centreL : g.eye.centreR;
+    axis.set(Math.sign(C.x) * Math.sin(g.eye.turn), 0, Math.cos(g.eye.turn));
+    for (let i = d.at; i < d.at + d.rows * (d.cols + 1) && i < count; i++) {
+      pos(i, p).multiplyScalar(1 / K).sub(C);
+      turned(S.lookLeft, i, 'y', GAZE.side);
+      turned(S.lookRight, i, 'y', -GAZE.side);
+      turned(S.lookUp, i, 'x', GAZE.up);
+      turned(S.lookDown, i, 'x', -GAZE.down);
+      // smaller: every point nearer to the line the eye looks along, and still on the ball
+      const along = p.dot(axis), r = p.length();
+      off.copy(p).addScaledVector(axis, -along).multiplyScalar(1 - IRIS_SMALL).addScaledVector(axis, along).setLength(r).sub(p);
+      q.copy(off).multiplyScalar(K).toArray(S.irisSmall, i * 3);
+      // (a shape is added as it lies: on an eye that has turned, what makes the iris small has to turn with it)
+      turned(S.irisSmallLeft, i, 'y', GAZE.side, off);
+      turned(S.irisSmallRight, i, 'y', -GAZE.side, off);
+      turned(S.irisSmallUp, i, 'x', GAZE.up, off);
+      turned(S.irisSmallDown, i, 'x', -GAZE.down, off);
+    }
+  });
+  return S;
 }
 
 /** The meshes of a character that carry face shapes, by slot: what the shapes are laid over. */
 export interface FaceMeshes {
   /** The head: "body_head". */
   head: Mesh;
-  /** Hair on the jaw, which goes where the jaw goes. */
+  /** The eyes: "body_eye". */
+  eye?: Mesh;
+  /** Hair on the jaw and the lips, which goes where they go. */
   beard: Mesh[];
   /** Hats and masks: what lies close on the jaw rides on it (a chin strap, a cloth mask); a shell that stands clear stays as it is. */
   worn: Mesh[];
@@ -187,13 +349,14 @@ export function shapeFace(g: HeadGrid, K: number, meshes: FaceMeshes): number {
   }
   // then it only stirs
   const open = hidden.filter(Boolean).length >= 4 ? QUIET : 1;
+  const scale = (name: HeadShape) => (name === 'mouthOpen' || MOUTH_SHAPES.includes(name) ? K * open : K);
 
   // ---- the head ----
   const count = meshes.head.geometry.getAttribute('position').count;
-  const own = {} as Record<FaceShape, Float32Array>;
-  for (const name of FACE_SHAPES) {
+  const own = {} as Record<HeadShape, Float32Array>;
+  for (const name of HEAD_SHAPES) {
     const out = (own[name] = new Float32Array(count * 3));
-    const k = name === 'mouthOpen' ? K * open : K;
+    const k = scale(name);
     for (let i = 0; i < rows; i++)
       for (let j = 0; j < vc; j++) {
         const from = (i * cols + (j % cols)) * 3, to = (g.base + i * vc + j) * 3;
@@ -204,28 +367,167 @@ export function shapeFace(g: HeadGrid, K: number, meshes: FaceMeshes): number {
   }
   setShapes(meshes.head, own);
 
-  // ---- what rides on the jaw ----
+  // ---- the eyes ----
+  if (meshes.eye && g.eye.discs.length) {
+    const at = meshes.eye.geometry.getAttribute('position');
+    setShapes(meshes.eye, eyeShapes(g, K, at.count, (i, out) => out.fromBufferAttribute(at, i)));
+  }
+
+  // ---- what rides on the jaw and the lips ----
   const line = g.chinY + FM * HH * U;
+  // the place on the lower face nearest a point: its column by the way round the head, then along that and its neighbours
+  const nearest = (x: number, y: number, z: number): number => {
+    const a = Math.atan2(x, z - g.headZ) / DEG;
+    let lo = 0, hi = cols - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (g.ang[mid] < a) lo = mid + 1;
+      else hi = mid;
+    }
+    let best = -1, bd = Infinity;
+    for (let j = lo - 3; j <= lo + 2; j++)
+      for (let i = 1; i <= row.eyeLo; i++) {
+        const v = i * cols + ((j + cols) % cols), o = v * 3, d = (P[o] - x) * (P[o] - x) + (P[o + 1] - y) * (P[o + 1] - y) + (P[o + 2] - z) * (P[o + 2] - z);
+        if (d < bd) (bd = d), (best = v);
+      }
+    return best;
+  };
   const ride = (mesh: Mesh, hair: boolean) => {
     const pos = mesh.geometry.getAttribute('position');
-    const out = new Float32Array(pos.count * 3);
-    let far = 0;
+    // steel does not smile: what is stiff goes with the jaw it is strapped to, not with the lips and the cheeks
+    const stiff = !hair && STIFF.has((mesh.material as Material).userData?.kind);
+    const shapes: Partial<Record<FaceShape, Float32Array>> = {}, far: Partial<Record<FaceShape, number>> = {};
+    const out = (name: HeadShape) => (shapes[name] ??= new Float32Array(pos.count * 3));
     for (let v = 0; v < pos.count; v++) {
       const x = pos.getX(v) / K, y = pos.getY(v) / K, z = pos.getZ(v) / K;
-      let w = jawWeight(g, x, y, z, line, 0);
-      if (w <= 0) continue;
       // within a finger's breadth of the skin it goes all the way; a helmet's chin bar does not go at all
-      if (!hair) w *= 1 - ss(0.012, 0.03, off(x, y, z));
-      if (w <= 1e-4) continue;
-      jawMove(g, y, z, w * K * open, out, v * 3);
-      far = Math.max(far, -out[v * 3 + 1]);
+      let lies = hair ? 1 : -1;
+      const on = () => (lies < 0 ? (lies = 1 - ss(0.012, 0.03, off(x, y, z))) : lies);
+      const jaw = jawWeight(g, x, y, z, line, 0), w = jaw > 0 ? jaw * on() : 0;
+      if (w > 1e-4) {
+        jawMove(g, y, z, w * K * open, out('mouthOpen'), v * 3);
+        far.mouthOpen = Math.max(far.mouthOpen ?? 0, -shapes.mouthOpen![v * 3 + 1]);
+      }
+      // and with the skin under it where the lips and the cheeks move
+      if (stiff || z <= g.headZ || y > g.chinY + (FE - 0.07) * HH * U || y < g.chinY - 0.03 * U || on() <= 1e-4) continue;
+      const from = nearest(x, y, z) * 3;
+      for (const name of MOUTH_SHAPES) {
+        const k = K * open * on(), dx = ref[name][from] * k, dy = ref[name][from + 1] * k, dz = ref[name][from + 2] * k, d = Math.hypot(dx, dy, dz);
+        if (d < 1e-5 * U * K) continue;
+        out(name).set([dx, dy, dz], v * 3);
+        far[name] = Math.max(far[name] ?? 0, d);
+      }
     }
     // what moves less than a millimetre is left as it is: a shape costs memory in every copy of the mesh
-    setShapes(mesh, far > 0.001 * U * K ? { mouthOpen: out } : {});
+    for (const name of HEAD_SHAPES) if ((far[name] ?? 0) <= 0.001 * U * K) delete shapes[name];
+    setShapes(mesh, shapes);
   };
   for (const mesh of meshes.beard) ride(mesh, true);
   for (const mesh of meshes.worn) ride(mesh, false);
   return open;
+}
+
+// ---- expressions ---------------------------------------------------------------------------------------------------
+
+type Mix = Partial<Record<HeadShape | 'irisSmall', number>>;
+/**
+ * The expressions a face can be asked for by name, each a mix of the shapes. `blink` in a mix is how far the eyes
+ * are shut while it lasts (blinks come on top), `mouthOpen` how far the mouth hangs open (talking comes on top).
+ */
+export const EXPRESSIONS = {
+  neutral: {},
+  // ---- at ease ----
+  calm: { smile: 0.12, blink: 0.06 },
+  smile: { smile: 0.7, squint: 0.25 },
+  grin: { smile: 1, mouthOpen: 0.2, squint: 0.4, browUp: 0.15 },
+  laugh: { smile: 1, mouthOpen: 0.75, squint: 0.6, blink: 0.55, browUp: 0.3 },
+  smug: { smile: 0.5, squint: 0.3, blink: 0.22, browDown: 0.3 },
+  proud: { smile: 0.4, browUp: 0.3, blink: 0.18 },
+  curious: { browUp: 0.55, wide: 0.25 },
+  kind: { browSad: 0.6, smile: 0.4, blink: 0.12 },
+  cheer: { smile: 0.8, mouthOpen: 0.85, browUp: 0.6, wide: 0.2 },
+  doubt: { browUp: 0.7, frown: 0.6, pucker: 0.25 },
+  // ---- low ----
+  sad: { browSad: 0.9, frown: 0.8, blink: 0.18 },
+  cry: { browSad: 1, frown: 0.8, stretch: 0.6, mouthOpen: 0.3, squint: 0.7, blink: 0.6 },
+  worried: { browSad: 0.75, frown: 0.3, wide: 0.15 },
+  tired: { blink: 0.5, browSad: 0.3, frown: 0.2 },
+  bored: { blink: 0.38, frown: 0.25, browDown: 0.1 },
+  // ---- eyes shut ----
+  asleep: { blink: 1, mouthOpen: 0.07, browSad: 0.1 },
+  peace: { blink: 1, smile: 0.2 },
+  out: { blink: 1, mouthOpen: 0.18, browSad: 0.25 },
+  yawn: { mouthOpen: 1, blink: 0.9, squint: 0.5, browUp: 0.35, pucker: 0.25 },
+  // ---- hot ----
+  stern: { browDown: 0.5, frown: 0.2 },
+  focus: { browDown: 0.45, squint: 0.3, frown: 0.12 },
+  angry: { browDown: 1, squint: 0.4, frown: 0.5, sneer: 0.35 },
+  rage: { browDown: 1, sneer: 0.8, stretch: 0.6, mouthOpen: 0.65, squint: 0.3, irisSmall: 0.4 },
+  shout: { browDown: 0.7, mouthOpen: 0.9, stretch: 0.3, sneer: 0.3, squint: 0.2 },
+  disgust: { sneer: 1, browDown: 0.55, squint: 0.45, frown: 0.5 },
+  // ---- the body at work ----
+  effort: { browDown: 0.75, squint: 0.6, stretch: 0.85, sneer: 0.4, mouthOpen: 0.08 },
+  strain: { browDown: 1, squint: 0.85, blink: 0.35, stretch: 1, sneer: 0.6, mouthOpen: 0.14 },
+  puff: { pucker: 0.75, mouthOpen: 0.15, browSad: 0.35, blink: 0.12 },
+  breath: { mouthOpen: 0.22, browSad: 0.15 },
+  cold: { stretch: 0.65, browSad: 0.6, squint: 0.35, mouthOpen: 0.1 },
+  // ---- struck ----
+  wince: { browDown: 0.8, browSad: 0.4, squint: 1, blink: 0.75, stretch: 0.9, sneer: 0.5, mouthOpen: 0.1 },
+  pain: { browSad: 0.8, browDown: 0.5, squint: 0.8, blink: 0.45, stretch: 0.7, mouthOpen: 0.55, sneer: 0.3 },
+  dazed: { blink: 0.45, mouthOpen: 0.18, browSad: 0.5, browUp: 0.2 },
+  // ---- taken aback ----
+  surprise: { browUp: 1, wide: 1, mouthOpen: 0.32, pucker: 0.4, irisSmall: 0.45 },
+  shock: { browUp: 1, browSad: 0.3, wide: 1, mouthOpen: 0.8, pucker: 0.2, irisSmall: 1 },
+  fear: { browUp: 0.7, browSad: 0.9, wide: 1, stretch: 0.7, mouthOpen: 0.25, irisSmall: 0.8 },
+  wary: { browDown: 0.3, browSad: 0.3, wide: 0.35, frown: 0.15 },
+  // ---- the mouth at something ----
+  whistle: { pucker: 1, browUp: 0.3 },
+  ooh: { pucker: 0.7, mouthOpen: 0.25, browUp: 0.6, wide: 0.3 },
+  sip: { pucker: 0.8, blink: 0.3 },
+  chew: { pucker: 0.35, mouthOpen: 0.12, squint: 0.1 },
+  bite: { mouthOpen: 0.6, browUp: 0.2 },
+} satisfies Record<string, Mix>;
+export type FaceName = keyof typeof EXPRESSIONS;
+export const FACE_NAMES = Object.keys(EXPRESSIONS) as FaceName[];
+
+/** One moment of what a clip asks of the face: from `t` seconds into the clip until the next. */
+export interface FaceKey {
+  t: number;
+  face: FaceName;
+  /** How much of it, 0 to 1 (default 1). */
+  amount?: number;
+  /** Where the eyes look, each -1 to 1: to the character's left, and up. Default straight ahead. */
+  look?: [number, number];
+  /** How restless the eyes are: 0 a fixed stare, 1 as anyone's (the default), 3 darting about. */
+  dart?: number;
+  /** The mouth works at words. */
+  talk?: boolean;
+  /** The eyes blink as it begins. */
+  blink?: boolean;
+  /** How quickly the face gets there, seconds (default 0.08): a blow lands faster, a mood comes on slower. */
+  ease?: number;
+}
+/** What a clip asks of the face while it plays: `clip.userData.face`, and `CLIP_INFO[name].face`. */
+export interface FaceTrack {
+  /** In order of time. */
+  keys: FaceKey[];
+  /**
+   * A loop's face goes round once in so many rounds of the clip (default 1): a walk of one second wears a face that
+   * changes over ten. The keys' `t` then runs on past the clip's length, up to `rounds` times it.
+   */
+  rounds?: number;
+}
+
+/**
+ * The key of a track that is in force at a time: the last one begun; in a loop, before the first, the last.
+ * For a face that takes several rounds, `time` counts on through them (`round * duration + time`).
+ */
+export function faceAt(track: FaceTrack | null | undefined, time: number, loop = true): FaceKey | null {
+  const keys = track?.keys;
+  if (!keys?.length) return null;
+  let at = loop ? keys[keys.length - 1] : keys[0];
+  for (const key of keys) if (key.t <= time + 1e-6) at = key;
+  return at;
 }
 
 // a small repeatable source of chance, so two people do not blink together and a test can
@@ -238,6 +540,9 @@ function chance(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+const MIX: (keyof Mix)[] = [...HEAD_SHAPES, 'irisSmall'];
+const _m = new Matrix4(), _v = new Vector3();
 
 /**
  * Drives the face shapes of one character: a Flexoid (`flexoid.expression`) or a file exported with its face
@@ -252,12 +557,35 @@ export class Expression {
   talking = false;
   /** Blink every few seconds. */
   blinking = true;
+  /** The expression worn whatever plays, or null: then the face is the playing clip's (`acting`), and at rest the `mood`. */
+  face: FaceName | null = null;
+  /** How much of `face`, 0 to 1. */
+  amount = 1;
+  /** A person's own resting face: what shows where nothing else is asked, and under what is asked in part. */
+  mood: FaceName = 'neutral';
+  /** Wear what the playing clip asks for (`act`). Off, a clip plays with the face it finds. */
+  acting = true;
+  /** The eyes move about by themselves, in small jumps, as anyone's do. */
+  wandering = true;
+  /** Where the eyes are told to look, each -1 to 1: `x` to the character's left, `y` up. A clip's own look and `lookAt` go before it. */
+  readonly look = { x: 0, y: 0 };
+  /** Where the eyes are in the head bone's own space, metres at the character's size: what `lookAt` measures from. A Flexoid sets it. */
+  readonly eyeAt = new Vector3(0, 0.085, 0.075);
+  /** Shapes set by hand, each 0 to 1, on top of everything else: `shapes.browUp = 1`. */
+  readonly shapes: Partial<Record<FaceShape, number>> = {};
 
-  private targets: { mesh: Mesh; mouth: number; blink: number }[] = [];
+  private targets: { mesh: Mesh; at: number[] }[] = [];
   private rand: () => number;
   private said = 0; // the mouth as the talking has it now
   private syllable = { t: 0, len: 0, peak: 0, left: 0 };
   private lid = { wait: 0, t: -1 };
+  private worn = new Float32Array(MIX.length); // the expression as it is on the face now
+  private cue: FaceKey | null = null;
+  private playing: { clip: object | null; time: number; round: number } = { clip: null, time: 0, round: 0 };
+  private gaze = { x: 0, y: 0, ox: 0, oy: 0, wait: 0.5, lost: 0 };
+  private target: Vector3 | null = null;
+  private firm = false;
+  private head: Object3D | null = null;
 
   constructor(
     private root: Object3D,
@@ -283,28 +611,75 @@ export class Expression {
   /** Find the meshes again: after the character was rebuilt, or the loaded tree changed. */
   refresh(): void {
     this.targets = [];
+    this.head = null;
     this.root.traverse((o) => {
+      if (o.name === 'Head' && !this.head) this.head = o;
       const mesh = o as Mesh;
       const d = mesh.morphTargetDictionary;
       if (!mesh.isMesh || !d || !mesh.morphTargetInfluences) return;
-      const mouth = d.mouthOpen ?? -1, blink = d.blink ?? -1;
-      if (mouth >= 0 || blink >= 0) this.targets.push({ mesh, mouth, blink });
+      const at = FACE_SHAPES.map((n) => d[n] ?? -1);
+      if (at.some((i) => i >= 0)) this.targets.push({ mesh, at });
     });
-    this.show(this.shown.mouth, this.shown.eyes);
+    this.show();
   }
 
-  /** What is on the face now. */
-  readonly shown = { mouth: 0, eyes: 0 };
+  /** What is on the face now: the mouth and the lids as `mouth`, `eyes` and blinks have them, every shape as it is shown, and where the eyes look. */
+  readonly shown = { mouth: 0, eyes: 0, look: { x: 0, y: 0 }, shapes: Object.fromEntries(FACE_SHAPES.map((n) => [n, 0])) as Record<FaceShape, number> };
 
   /** Blink now. */
   blink(): void {
     if (this.lid.t < 0) this.lid.t = 0;
   }
 
-  update(dt: number): void {
+  /**
+   * Keep the eyes on a point of the scene (world space), as far as they turn: past that they give up and look ahead.
+   * `null` lets go. The head is the clip's business; this is the eyes alone. Where the playing clip sends the eyes
+   * somewhere itself (down to a pocket, along a line of print) the clip has them, unless `firm`.
+   */
+  lookAt(point: Vector3 | null, firm = false): void {
+    this.target = point ? (this.target ?? new Vector3()).copy(point) : null;
+    this.firm = firm;
+  }
+
+  /**
+   * What the playing clip asks of the face at this moment: hand over the clip (a baked one, or one loaded from a file:
+   * its `userData.face` is read) and the time it is at. `Flexoid.update` does this for the clip it plays.
+   * A loop's face may take several rounds of the clip (`FaceTrack.rounds`): they are counted here as the time comes
+   * round, or say which `round` it is where that has to be the same for everyone.
+   */
+  act(clip: { userData?: Record<string, unknown>; duration?: number } | null, time = 0, loop = true, round?: number): void {
+    const track = this.acting && clip ? (clip.userData?.face as FaceTrack | undefined) : undefined, p = this.playing;
+    if (clip !== p.clip) (p.clip = clip), (p.round = 0);
+    else if (time < p.time - 1e-4) p.round++;
+    if (round !== undefined) p.round = Math.max(0, Math.floor(round));
+    p.time = time;
+    const rounds = (loop && track?.rounds) || 1;
+    const key = faceAt(track, (p.round % rounds) * (clip?.duration ?? 0) + time, loop);
+    // a new look on the face is often begun with a blink
+    if (key && key !== this.cue && (key.blink || (this.cue && key.face !== this.cue.face && this.rand() < 0.35))) this.blink();
+    this.cue = key;
+  }
+
+  /** Be at once what `update` would come to in time: for a still picture. */
+  settle(): void {
+    this.update(0, true);
+  }
+
+  update(dt: number, now = false): void {
+    // ---- the expression: the one held, else the clip's, over the mood ----
+    const cue = this.cue, name = this.face ?? cue?.face ?? 'neutral', much = clamp(this.face ? this.amount : (cue?.amount ?? 1), 0, 1);
+    const ask = EXPRESSIONS[name] as Mix, rest = EXPRESSIONS[this.mood] as Mix, held = name === 'neutral' ? 0 : much;
+    const tau = this.face ? 0.08 : (cue?.ease ?? 0.08);
+    for (let k = 0; k < MIX.length; k++) {
+      const goal = (ask[MIX[k]] ?? 0) * held + (rest[MIX[k]] ?? 0) * (1 - held);
+      // (a face lets go more slowly than it takes hold)
+      this.worn[k] = now ? goal : this.worn[k] + (goal - this.worn[k]) * (1 - Math.exp(-dt / (goal > this.worn[k] ? tau : 1.8 * tau + 0.05)));
+    }
+    const worn = (n: keyof Mix) => this.worn[MIX.indexOf(n)] + (this.shapes[n] ?? 0);
+
     // ---- words: a syllable is one opening of the mouth; a few of them, then the lips rest ----
     let say = 0;
-    if (this.talking) {
+    if (this.talking || cue?.talk) {
       const s = this.syllable;
       s.t += dt;
       while (s.t >= s.len) {
@@ -312,7 +687,7 @@ export class Expression {
         if (s.left > 0) {
           s.left--;
           s.len = 0.12 + 0.12 * this.rand();
-          s.peak = 0.3 + 0.7 * this.rand();
+          s.peak = SPEECH * (0.3 + 0.7 * this.rand());
         } else {
           s.left = 2 + Math.floor(5 * this.rand());
           s.len = 0.12 + 0.3 * this.rand();
@@ -342,16 +717,70 @@ export class Expression {
         l.wait = this.rand() < 0.15 ? 0.12 : 1.8 + 4 * this.rand();
       }
     }
-    this.show(Math.max(clamp(this.mouth, 0, 1), this.said), Math.max(clamp(this.eyes, 0, 1), lids));
+
+    // ---- eyes: where they are told to look, or the point they hold; and about that, small jumps of their own ----
+    const z = this.gaze;
+    let tx = cue?.look?.[0] ?? this.look.x, ty = cue?.look?.[1] ?? this.look.y, hold = false;
+    if (this.target && this.head && (this.firm || !cue?.look)) {
+      // the point as the head sees it: so far to its left, so far up
+      _v.copy(this.target).applyMatrix4(_m.copy(this.head.matrixWorld).invert()).sub(this.eyeAt);
+      const yaw = Math.atan2(_v.x, _v.z), pitch = Math.atan2(_v.y, Math.hypot(_v.x, _v.z));
+      const x = yaw / GAZE.side, y = pitch / (pitch > 0 ? GAZE.up : GAZE.down);
+      // (a point they cannot reach is let go, and taken up again once it is well within reach)
+      z.lost = Math.max(Math.abs(x), Math.abs(y)) > (z.lost ? 1.15 : 1.6) ? 1 : 0;
+      if (!z.lost) (tx = x), (ty = y), (hold = true);
+    }
+    const dart = cue?.dart ?? 1;
+    if (this.wandering && dart > 0) {
+      z.wait -= dt * (hold ? 0.6 : 1) * Math.max(0.5, dart);
+      if (z.wait <= 0) {
+        // mostly back to where they were looking, or near it; now and then well aside
+        const r = this.rand(), far = (hold ? 0.12 : r < 0.4 ? 0 : r < 0.85 ? 0.3 : 0.7) * Math.min(1.5, dart), a = this.rand() * 2 * Math.PI;
+        z.ox = far * Math.cos(a);
+        z.oy = 0.5 * far * Math.sin(a);
+        z.wait = 0.5 + 2.6 * this.rand() * this.rand() + (far === 0 ? 0.8 : 0);
+        // a long jump takes a blink with it
+        if (far > 0.5 && this.rand() < 0.5) this.blink();
+      }
+    } else z.ox = z.oy = 0;
+    let gx = clamp(tx + z.ox, -1, 1), gy = clamp(ty + z.oy, -1, 1);
+    // (as far to the side as they go, eyes do not also go as far up as they go)
+    const far = Math.hypot(gx, gy) / 1.15, quick = now ? 1 : 1 - Math.exp(-dt / 0.028);
+    if (far > 1) (gx /= far), (gy /= far);
+    z.x += (gx - z.x) * quick;
+    z.y += (gy - z.y) * quick;
+
+    // ---- together ----
+    const o = this.shown.shapes;
+    this.shown.mouth = Math.max(clamp(this.mouth, 0, 1), this.said);
+    this.shown.eyes = Math.max(clamp(this.eyes, 0, 1), lids);
+    this.shown.look.x = z.x;
+    this.shown.look.y = z.y;
+    // (the mouth of an expression is the least it is open: words open it further)
+    o.mouthOpen = clamp(Math.max(worn('mouthOpen'), this.shown.mouth, worn('mouthOpen') + 0.6 * this.said), 0, 1);
+    // the upper lid goes down with eyes that look down, and up with eyes that look up
+    const shut = clamp(Math.max(worn('blink') + 0.3 * Math.max(0, -z.y), this.shown.eyes), 0, 1);
+    o.blink = shut;
+    // (lids that shut, shut: what holds them apart or narrows them lets go as they do)
+    o.squint = clamp(worn('squint'), 0, 1) * (1 - shut);
+    o.wide = clamp(worn('wide') + 0.35 * Math.max(0, z.y), 0, 1) * (1 - shut);
+    for (const n of ['smile', 'frown', 'stretch', 'pucker', 'sneer', 'browUp', 'browDown', 'browSad', 'irisSmall'] as const) o[n] = clamp(worn(n), 0, 1);
+    o.lookLeft = Math.max(0, z.x) + (this.shapes.lookLeft ?? 0);
+    o.lookRight = Math.max(0, -z.x) + (this.shapes.lookRight ?? 0);
+    o.lookUp = Math.max(0, z.y) + (this.shapes.lookUp ?? 0);
+    o.lookDown = Math.max(0, -z.y) + (this.shapes.lookDown ?? 0);
+    // a small iris turns with the eye
+    o.irisSmallLeft = o.irisSmall * o.lookLeft;
+    o.irisSmallRight = o.irisSmall * o.lookRight;
+    o.irisSmallUp = o.irisSmall * o.lookUp;
+    o.irisSmallDown = o.irisSmall * o.lookDown;
+    this.show();
   }
 
-  private show(mouth: number, eyes: number): void {
-    this.shown.mouth = mouth;
-    this.shown.eyes = eyes;
+  private show(): void {
     for (const t of this.targets) {
       const inf = t.mesh.morphTargetInfluences!;
-      if (t.mouth >= 0) inf[t.mouth] = mouth;
-      if (t.blink >= 0) inf[t.blink] = eyes;
+      for (let k = 0; k < FACE_SHAPES.length; k++) if (t.at[k] >= 0) inf[t.at[k]] = this.shown.shapes[FACE_SHAPES[k]];
     }
   }
 }

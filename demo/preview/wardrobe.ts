@@ -1,7 +1,7 @@
 // The fitting room: one character on a turntable, dressed and played through its clips.
 import * as THREE from 'three';
 import {
-  AGES, BODY_PARAMS, BodyParams, BUILDS, ClipName, CLIP_INFO, CONDITIONS, FACE_OPTIONS, FaceOptions, FEATURES, Flexoid, FRAMES, getPart, HAIR_TONE_NAMES, HAIR_TONES, listParts,
+  AGES, BODY_PARAMS, BodyParams, BUILDS, ClipName, CLIP_INFO, CONDITIONS, FACE_NAMES, FACE_OPTIONS, FaceName, FaceOptions, FEATURES, Flexoid, FRAMES, getPart, HAIR_TONE_NAMES, HAIR_TONES, listParts,
   PRESETS, randomPerson, recolor, SKIN_TONE_NAMES, SKIN_TONES, SLOT_LABELS, SLOTS, SlotId, Theme, THEME_LABELS, THEMES,
 } from '../../src';
 import { PROPS } from '../props';
@@ -311,22 +311,12 @@ export class Wardrobe implements View {
         { kind: 'do', label: 'From the start', run: () => (a.replay(), app.pause(false)) },
         choice('Right hand', props, a.props.R ?? '', (p) => (a.setProps({ ...a.props, R: p || undefined }), app.changed()), (p) => p || 'Empty'),
         choice('Left hand', props, a.props.L ?? '', (p) => (a.setProps({ ...a.props, L: p || undefined }), app.changed()), (p) => p || 'Empty'),
-        { kind: 'toggle', label: 'Talking', on: this.talking(a.flex), flip: () => this.talk(a.flex) },
+        { kind: 'toggle', label: 'Face acts', on: a.face.alive, flip: () => (a.setFace({ alive: !a.face.alive }), app.changed()) },
+        choice<FaceName | null>('Expression', [null, ...FACE_NAMES], a.face.held, (held) => (a.setFace({ held }), app.changed()), (n) => n ?? 'The clip’s'),
+        { kind: 'toggle', label: 'Talking', on: a.face.talking, flip: () => (a.setFace({ talking: !a.face.talking }), app.changed()) },
         { kind: 'toggle', label: 'Turntable spins', on: this.spin, flip: () => ((this.spin = !this.spin), app.changed()) },
       ],
     };
-  }
-  private talked = new WeakSet<Flexoid>();
-  /** Asked without making the face shapes: only a character that was told to talk has them. */
-  private talking(f: Flexoid): boolean {
-    if (!this.talked.has(f)) return false;
-    return f.expression.talking;
-  }
-  private talk(f: Flexoid): void {
-    const on = !this.talking(f);
-    this.talked.add(f);
-    f.expression.talking = on;
-    this.app.changed();
   }
 
   // ---- thumbnails ---------------------------------------------------------------------
