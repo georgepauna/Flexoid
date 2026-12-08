@@ -65,22 +65,32 @@ const SOUNDS: Record<string, Sound> = {
   l: TONGUE, n: TONGUE, d: TONGUE, k: TONGUE, g: TONGUE, h: sound(0.3, 0, 0.1, 0.4), q: TONGUE,
 };
 const REST = (len: number) => sound(0, 0, 0, len);
+// letters that are one sound together, where a mouth shows the difference: the lips pushed out for sh, the tongue at
+// the teeth for th, one long vowel for two letters (as English spells them, and near enough where others do)
+const HUSH = sound(0.16, 0.55, 0, 0.6), TEETH = sound(0.16, 0, 0.3, 0.55), LONG_U = sound(0.3, 0.95, 0, 1.1), LONG_I = sound(0.26, 0, 0.75, 1);
+const GROUPS: [string, Sound[]][] = [['tion', [HUSH, SOUNDS.u, TONGUE]], ['sch', [HUSH]], ['sh', [HUSH]], ['ch', [HUSH]], ['th', [TEETH]], ['ph', [SOUNDS.f]], ['wh', [SOUNDS.w]], ['ck', [TONGUE]], ['ng', [TONGUE]], ['oo', [LONG_U]], ['ee', [LONG_I]], ['ea', [LONG_I]]];
 /**
- * What a mouth does to say a line: one `Sound` for each letter that is heard, and the lips at rest for the spaces and
- * the stops (a comma is a breath, a full stop a longer one). `length` is the sum of the sounds' lengths: about twelve
- * to a second of ordinary speech. What stands in brackets is not said.
+ * What a mouth does to say a line: one `Sound` for each letter that is heard (or for a few letters that are one sound:
+ * sh, ch, th, ph, ng, oo, ee), and the lips at rest for the spaces and the stops (a comma is a breath, a full stop a
+ * longer one). `length` is the sum of the sounds' lengths: about twelve to a second of ordinary speech. What stands in
+ * brackets is not said.
  */
 export function speechOf(text: string): { sounds: Sound[]; length: number } {
-  const sounds: Sound[] = [];
+  const sounds: Sound[] = [], said = text.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').normalize('NFD').toLowerCase();
   let was = '';
-  for (const ch of text.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').normalize('NFD').toLowerCase()) {
-    const s = SOUNDS[ch] ?? (/[0-9]/.test(ch) ? SOUNDS.e : /\s/.test(ch) ? REST(0.35) : /[,;:–—-]/.test(ch) ? REST(1.6) : /[.!?…]/.test(ch) ? REST(2.6) : null);
+  for (let i = 0; i < said.length; ) {
+    const group = GROUPS.find(([g]) => said.startsWith(g, i)), ch = group ? group[0] : said[i];
+    i += ch.length;
+    const of = group ? group[1] : [SOUNDS[ch] ?? (/[0-9]/.test(ch) ? SOUNDS.e : /\s/.test(ch) ? REST(0.35) : /[,;:–—-]/.test(ch) ? REST(1.6) : /[.!?…]/.test(ch) ? REST(2.6) : null)];
     // (a letter written twice is said once, and a rest after a rest is the longer of the two)
-    if (!s || ch === was) continue;
-    const last = sounds[sounds.length - 1];
-    if (last && !s.open && !last.open && s !== SHUT && last !== SHUT) last.len = Math.max(last.len, s.len);
-    else sounds.push({ ...s });
-    was = ch;
+    if (ch === was) continue;
+    for (const s of of) {
+      if (!s) continue;
+      const last = sounds[sounds.length - 1];
+      if (last && !s.open && !last.open && s !== SHUT && last !== SHUT) last.len = Math.max(last.len, s.len);
+      else sounds.push({ ...s });
+      was = ch;
+    }
   }
   while (sounds.length && !sounds[sounds.length - 1].open && sounds[sounds.length - 1].round === 0) sounds.pop();
   while (sounds.length && !sounds[0].open && sounds[0].round === 0) sounds.shift();

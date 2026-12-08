@@ -23,6 +23,8 @@ export interface HandUse {
   /** Seconds into the clip at which the hand takes the thing up, and lets it go. Left out: it has it from the start, and to the end. */
   from?: number;
   to?: number;
+  /** The thing is brought to the mouth: eaten or drunk from. */
+  mouth?: true;
 }
 
 /**

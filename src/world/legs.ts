@@ -2,7 +2,7 @@ import { Bone, Quaternion, Vector3 } from 'three';
 import type { BoneName } from '../core/bones';
 import type { Hand } from '../hold';
 import { clampFoot, clampForearm, clampNeck, clampSpine, eased, HIP_STRAIGHT, limiting, rangeOf, STRAIGHT, wristStrain } from '../anim/limits';
-import { Reacher, reachEnd, reachTo } from '../anim/reach';
+import { Reacher, reachClear, reachEnd, reachTo } from '../anim/reach';
 
 /** What the run-time posing here needs of a character: a `Flexoid` is one. */
 export interface Legged {
@@ -251,6 +251,12 @@ export function handTo(f: Reacher, hand: Hand, target: Vector3, weight = 1, how?
     fitted.set(bone, k);
   });
   return left;
+}
+/** The arm as its clip has it, between one `handTo` and the next: to see where the clip alone has the hand. */
+export function handClear(f: Reacher, hand: Hand): void {
+  const side = hand === 'L' ? 'Left' : 'Right';
+  unfit(f.getBone(`${side}LowerArm`)), unfit(f.getBone(`${side}Hand`));
+  reachClear(f, hand);
 }
 /** Gives an arm `handTo` had back to its clip. */
 export function handEnd(f: Reacher, hand: Hand): void {

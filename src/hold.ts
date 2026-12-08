@@ -89,10 +89,14 @@ export function pinchedHand(rig: Rig, hand: Hand): { fingers: Record<string, num
  */
 export class HandGrip {
   readonly grip: Object3D;
-  private bones: { bone: Object3D; ours: Quaternion; theirs: Quaternion }[] = [];
+  private bones: { bone: Object3D; ours: Quaternion; theirs: Quaternion; last: Quaternion; from: Quaternion | null }[] = [];
 
-  /** `how`: 'pinch' has a small thing between thumb and forefinger instead (`pinchAt` is where, on the grip point). */
-  constructor(root: Object3D, readonly hand: Hand, readonly how: 'closed' | 'pinch' = 'closed') {
+  /**
+   * `how`: 'pinch' has a small thing between thumb and forefinger instead (`pinchAt` is where, on the grip point).
+   * `fingers`: finger rotations of its own in place of the closed hand's, for a hand open as wide as what it has
+   * (`handOpen` in `handling.ts`); set it again and `refresh()` after a rebuild.
+   */
+  constructor(root: Object3D, readonly hand: Hand, readonly how: 'closed' | 'pinch' = 'closed', public fingers: Record<string, number[]> | null = null) {
     const grip = root.getObjectByName(GRIP_NAMES[hand]);
     if (!grip) throw new Error(`No ${GRIP_NAMES[hand]} under this object`);
     this.grip = grip;
@@ -101,7 +105,7 @@ export class HandGrip {
 
   /** Read the closed hand again: after the character was rebuilt with other proportions. */
   refresh(): void {
-    const closed = ((this.how === 'pinch' ? this.grip.userData.pinch?.fingers : this.grip.userData.closed) ?? {}) as Record<string, number[]>;
+    const closed = (this.fingers ?? (this.how === 'pinch' ? this.grip.userData.pinch?.fingers : this.grip.userData.closed) ?? {}) as Record<string, number[]>;
     const hand = this.grip.parent!;
     const old = this.bones;
     this.bones = [];
@@ -109,8 +113,17 @@ export class HandGrip {
       const bone = hand.getObjectByName(name);
       if (!bone) continue;
       const was = old.find((o) => o.bone === bone);
-      this.bones.push({ bone, ours: new Quaternion().fromArray(q), theirs: was ? was.theirs : bone.quaternion.clone() });
+      this.bones.push({ bone, ours: new Quaternion().fromArray(q), theirs: was ? was.theirs : bone.quaternion.clone(), last: was ? was.last : new Quaternion().fromArray(q), from: was ? was.from : null });
     }
+  }
+
+  /** Takes the hand over from a grip that had it shaped otherwise: the fingers close from how that one left them. */
+  after(was: HandGrip): this {
+    for (const b of this.bones) {
+      const o = was.bones.find((w) => w.bone === b.bone);
+      if (o) b.theirs.copy(o.theirs), b.last.copy(o.last), (b.from = o.last.clone());
+    }
+    return this;
   }
 
   /** Where a pinched thing is, from the grip point. */
@@ -118,11 +131,13 @@ export class HandGrip {
     return new Vector3().fromArray((this.grip.userData.pinch?.at as number[] | undefined) ?? [0, 0, 0]);
   }
 
-  apply(): void {
+  /** `shut`: how far of the way from the clip's fingers to the closed ones, for a hand that closes on a thing over a moment. */
+  apply(shut = 1): void {
     for (const b of this.bones) {
       // a mixer only writes a bone when its value changes: what it last wrote is kept, to be put back on release
-      if (!b.bone.quaternion.equals(b.ours)) b.theirs.copy(b.bone.quaternion);
-      b.bone.quaternion.copy(b.ours);
+      if (!b.bone.quaternion.equals(b.last)) b.theirs.copy(b.bone.quaternion);
+      if (shut >= 1) b.from = null;
+      b.bone.quaternion.copy(shut >= 1 ? b.last.copy(b.ours) : b.last.copy(b.from ?? b.theirs).slerp(b.ours, Math.max(0, shut)));
     }
   }
 
@@ -138,4 +153,14 @@ export interface HoldOptions {
    * coin, a key, a note.
    */
   fingers?: boolean | 'pinch';
+  /**
+   * The hand on the thing, for a thing that says how it is taken (`handling.ts`): which grasp, and how it is turned.
+   * Left out, a thing with grasps is held by the first of them this hand may use, and any other by its origin.
+   */
+  grip?: import('./handling').Grip;
+  /**
+   * Seconds over which the thing goes from where it is to where the hand has it, the fingers closing on it meanwhile
+   * (default 0: at once). For a thing taken where it lies, by a hand that did not quite get round to it.
+   */
+  ease?: number;
 }

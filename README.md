@@ -172,7 +172,27 @@ f.release('R');                            // gives the hammer back
 CLIP_INFO.Chop.hands;                      // { R: { thing: 'felling axe, …', grip: 'handle' }, L: { thing: …, grip: 'support' } }
 ```
 
-Make the thing the way the character is made, in metres, with its origin where the hand takes it:
+A thing can also say how it is handled, and the hand goes to it instead of the thing to the hand:
+
+```ts
+import { handled } from 'flexoid';
+
+handled(cup, {
+  grasps: [{ thumb: [0, 0.03, -0.04], fingers: [0, 0, 0.04], palm: [-1, 0, 0], round: true }],   // where the pad of the thumb and the pads of the fingers lie, and the side the palm is on; the same all round
+  mouth: [0, 0.19, 0],      // where it is drunk from: the end of the straw
+  tip: 14,                  // degrees it is tipped at the mouth
+  base: [0, -0.065, 0],     // what it stands on
+  level: true,              // carried the right way up
+});
+handled(bat, { grasps: [{ handle: [0, 0, 0], thick: 0.038, round: true }] });   // or a handle the fist closes round
+
+f.hold(cup, 'L');           // in the hand by its grasp, the fingers opened to the spots
+f.hold(cup, 'L', { ease: 0.2 });   // from where it lies into the hand over that long, with no jump
+```
+
+Points are in the thing's own space, metres: +Y up, +X its left, +Z away from whoever holds it. The spots are for a right hand and mirrored for a left. A flexoid in a `Cast` (below) does the rest with them: the hand opens on its way to the spots and closes there, a `level` thing is carried upright whatever the body does, `Drink` and `Eat` go with the hand that holds it and bring its `mouth` to the lips wherever the head is turned, and `put` stands it on its `base`. The hand is a clamp along its own length, the thumb nearer the wrist: spots up to 8 or 9 cm apart across a thing's side suit it (a cup round its side, a burger by a chord near its rim), fingers on top with the thumb underneath do not.
+
+A thing that says nothing is made the way the character is made, in metres, with its origin where the hand takes it:
 
 | Axis | Goes | For example |
 | --- | --- | --- |
@@ -579,16 +599,17 @@ import { Vector3 } from 'three';
 const cast = new Cast({ solids: [{ at: new Vector3(0, 0, 1), size: new Vector3(1.3, 0.74, 0.8) }] });   // a table: nobody walks through it
 const ann = cast.add(annFlexoid), ben = cast.add(benFlexoid);
 const chair = { at: new Vector3(1.5, 0.45, 1), yaw: -Math.PI / 2 };   // the top of a seat, and the way its sitter faces
+// (with tuck: 0.2, chair: mesh, solid: itsBox, whoever sits down on it draws it 20 cm in under the table, and pushes it back before getting up)
 ben.sit(chair, { now: true });                 // found seated; nothing pushes one who sits
 ann.place(-2, -3, 0);
 
 ann.goTo(0.9, 0.3, { face: ben, then: () => ann.take('R', cup) });   // round the table, slowing into the last steps, then turned to Ben
 ann.watch(ben);                                // eyes first, then the head, then the chest, each as far as it goes
 ben.watch(ann, { firm: true });                // the eyes stay on her whatever his clip does with them
-ann.take('R', cup, { then: () => annFlexoid.gesture('Drink') });     // the hand goes to it, has it, and then it is drunk from
-ann.give('R', ben);                            // both reach, and it changes hands where they meet
-ben.put('L', new Vector3(0.6, 0.8, 1));        // put down there, and left in the scene
-ann.reach('L', handle);                        // a hand on a thing for as long as it is told: it goes along if the thing moves
+ann.take('R', cup, { then: () => annFlexoid.gesture('Drink') });     // the hand goes to it, has it, and then it is drunk from: by the hand that has it, the straw to the lips
+ann.give('R', ben);                            // both reach, and it changes hands where they meet, the right way up
+ben.put('L', new Vector3(0.6, 0.8, 1));        // put down there on its base, and left in the scene
+ann.reach('L', handle);                        // a hand on a thing for as long as it is told: it goes along if the thing moves, and closes on one that says where it is held
 annFlexoid.expression.say('Good morning.');    // the mouth makes the words; returns the seconds they take
 annFlexoid.expression.face = 'smug';           // a face of its own in place of the clip's
 ann.sit(stool, { then: () => ann.rise() });    // walks to it, turns its back to it and sits down; and gets up again

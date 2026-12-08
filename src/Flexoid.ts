@@ -5,7 +5,7 @@ import { BODY_PARAMS, BodyParams, resolveBody } from './core/params';
 import { Person, personBody, personColors, personFace, personOf } from './person';
 import { buildRig, Rig } from './core/rig';
 import { buildBody, DEFAULT_FACE, FaceOptions } from './body/body';
-import { eyeTexture, faceTextures, faceTexturesSliced, HeadGrid } from './body/head';
+import { eyeTexture, faceTextures, faceTexturesSliced, FM, HeadGrid } from './body/head';
 import { Cover, Ctx, getPart, PartDef, SlotId, SLOTS } from './parts/types';
 import { uncover } from './parts/tear';
 import { bustSpan, INK } from './parts/util';
@@ -13,10 +13,12 @@ import { grime } from './core/weather';
 import { Condition, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
 import { makeMaterial, weathered } from './materials';
 import { shadeFrom, shadeOcclusion } from './core/occlusion';
-import { bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipMark, ClipName, isHanded, itemHand, marksPassed, swings } from './anim/clips';
+import { bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipMark, ClipName, isHanded, itemHand, marksPassed, mouthHand, swings } from './anim/clips';
 import { gestureBones, GestureOptions, Gestures, halvesOf } from './anim/layer';
 import { Stance, stanceOf } from './anim/fit';
 import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, HoldOptions, pinchedHand } from './hold';
+import { graspsFor, Grip, gripOn } from './handling';
+import { smoothstep } from './core/math';
 import { Carry, CARRY_NAMES, CarryId, CarryInfo, ClipCarried, ClipCarry, HUNG, Kept, KeptData, mirrorBone, mirrorCarry, mirrorKept, mirrorUse, nearHand } from './carry';
 import { Expression, shapeFace } from './expression';
 import { bakeGameData, faceSquare, GameBuild, GameData, GameOptions, GamePiece, gameMeshes, gameSettings } from './game/bake';
@@ -44,6 +46,16 @@ export interface BuildWorker {
 }
 /** Requests are told apart by number, so characters can share a worker. */
 let asked = 0;
+
+/** A thing in a hand: where the hand has it (from the grip point), and where it was, while it is still on its way in. */
+interface Held {
+  object: Object3D;
+  fingers: HandGrip | null;
+  grip: Grip | null;
+  at: Vector3;
+  turn: Quaternion;
+  into: { t: number; len: number; at: Vector3; turn: Quaternion } | null;
+}
 
 export interface PlayOptions {
   /** Cross-fade time in seconds. */
@@ -115,7 +127,17 @@ export class Flexoid {
   private aidArmOn = false;
   private rigVersion = 0;
   private headGrid: HeadGrid | null = null;
-  private held: Partial<Record<Hand, { object: Object3D; fingers: HandGrip | null }>> = {};
+  private held: Partial<Record<Hand, Held>> = {};
+  /** A hand that has nothing but is shaped for something: opened for what it is about to take, or opening after it let go. */
+  private loose: Partial<Record<Hand, { fingers: HandGrip; w: number; rate: number }>> = {};
+  /** Where the lips are, from the head bone: what is eaten or drunk from goes there. */
+  readonly mouthAt = new Vector3();
+  /**
+   * A thing held by a grasp stays in the hand as the grasp has it, whatever a clip does with the grip point (a clip
+   * drawn for a tool turns it, to point the tool: `Drink` keeps a cup upright so). For whoever turns the hand itself
+   * to where the thing is to be, as the acting layer does; left off, the thing goes with the clip.
+   */
+  readonly firmly: Record<Hand, boolean> = { L: false, R: false };
   private live: Expression | null = null;
   private layer: Gestures | null = null;
   /** What each gesture laid over was asked with, by its clip. */
@@ -417,9 +439,9 @@ export class Flexoid {
     const has = (u: ClipCarry) => u.points.some((id) => this.kept.some((k) => k.id === id && u.holds.includes(k.holds)));
     const there = (mirror: boolean) => !use || has(mirror ? mirrorUse(use) : use);
     // a thing in one hand is held, handed over and put away with that hand, if the outfit has the place on its side;
-    // what was lifted off the belt is also used with it (a left-hander drinks from the canteen with the hand that took it)
+    // what was lifted off the belt is also used with it, and what is in a hand is eaten or drunk from with that hand
     const one = !this.held.L !== !this.held.R ? (this.held.L ? 'L' : 'R') : null;
-    const own = live && one ? itemHand(name, HUNG.includes(this.held[one]!.object.name)) : null;
+    const own = live && one ? mouthHand(name) ?? itemHand(name, HUNG.includes(this.held[one]!.object.name)) : null;
     if (own) {
       const other = one !== own;
       if (there(other) || !there(!other)) return other;
@@ -538,6 +560,12 @@ export class Flexoid {
       if (b.w === b.to) b.to || a.stop(), this.blend.delete(a);
     }
     this.mixer.update(dt);
+    for (const hand of ['L', 'R'] as const) {
+      // a thing on its way into the hand, and fingers on their way open
+      const into = this.held[hand]?.into, l = this.loose[hand];
+      if (into && (into.t += dt) >= into.len) this.held[hand]!.into = null, this.lay(hand);
+      if (l?.rate && (l.w -= l.rate * dt) <= 0) l.fingers.release(), delete this.loose[hand];
+    }
     this.settleHands();
     if (this.live) {
       // the face is the gesture's while one is laid over, else the clip's
@@ -618,28 +646,94 @@ export class Flexoid {
   hold(object: Object3D, hand: Hand = 'R', opts: HoldOptions = {}): this {
     // a hand that is not there takes nothing; a false hand or a hook has it at the grip point as ever
     if (this.missing?.hand === hand && !getPart('falsehand', this.parts.falsehand?.id)) return this;
+    // (where it is now, for one that goes into the hand over a moment)
+    const node = this.grips[hand], was = (opts.ease ?? 0) > 0 && object.parent ? (object.updateWorldMatrix(true, false), object.matrixWorld.clone()) : null;
     for (const h of ['L', 'R'] as const) if (this.held[h]?.object === object || h === hand) this.release(h);
-    object.position.set(0, 0, 0);
-    object.quaternion.identity();
     if (object.userData.stowed) {
       object.visible = true;
       delete object.userData.stowed;
     }
-    this.grips[hand].add(object);
-    this.held[hand] = { object, fingers: opts.fingers === false ? null : new HandGrip(this.object, hand, opts.fingers === 'pinch' ? 'pinch' : 'closed') };
-    if (opts.fingers === 'pinch') object.position.copy(this.held[hand]!.fingers!.pinchAt);
+    node.add(object);
+    // a thing that says how it is taken is held so: as asked, or by the first of its grasps this hand may use
+    const usual = opts.fingers === undefined || opts.fingers === true, grasp = usual && !opts.grip ? graspsFor(object, hand)[0] : null;
+    const grip = usual ? (opts.grip ?? (grasp ? gripOn(this.rig, hand, object, grasp) : null)) : null;
+    const fingers = opts.fingers === false ? null : new HandGrip(this.object, hand, opts.fingers === 'pinch' ? 'pinch' : 'closed', grip?.fingers ?? null);
+    const loose = this.loose[hand];
+    if (loose) fingers ? fingers.after(loose.fingers) : loose.fingers.release(), delete this.loose[hand];
+    const h: Held = (this.held[hand] = { object, fingers, grip, at: new Vector3(), turn: new Quaternion(), into: null });
+    if (was) {
+      node.updateWorldMatrix(true, false);
+      h.into = { t: 0, len: opts.ease!, at: new Vector3(), turn: new Quaternion() };
+      was.premultiply(new Matrix4().copy(node.matrixWorld).invert()).decompose(h.into.at, h.into.turn, new Vector3());
+    }
+    this.lay(hand);
     this.settleHands();
     return this;
   }
 
-  /** Let go of what a hand holds; it is returned, taken off the character. */
-  release(hand: Hand): Object3D | null {
+  /** A held thing where its hand has it: at the grip point, or as its grasp says; on its way there, as far as it has got. */
+  private lay(hand: Hand): void {
+    const h = this.held[hand]!, node = this.grips[hand];
+    h.at.set(0, 0, 0);
+    h.turn.identity();
+    if (h.fingers?.how === 'pinch') h.at.copy(h.fingers.pinchAt);
+    else if (h.grip) {
+      // the hand on the thing, turned round: the thing from the hand, and from the grip point on that
+      const back = node.quaternion.clone().invert();
+      h.turn.copy(h.grip.quaternion).invert();
+      h.at.copy(h.grip.position).applyQuaternion(h.turn).negate().sub(node.position).applyQuaternion(back);
+      h.turn.premultiply(back);
+    }
+    const k = h.into ? smoothstep(0, 1, h.into.t / h.into.len) : 1;
+    if (h.into) h.object.position.lerpVectors(h.into.at, h.at, k), h.object.quaternion.slerpQuaternions(h.into.turn, h.turn, k);
+    else h.object.position.copy(h.at), h.object.quaternion.copy(h.turn);
+  }
+
+  /**
+   * Let go of what a hand holds; it is returned, taken off the character. `ease`: seconds over which the fingers open
+   * again (default 0: at once).
+   */
+  release(hand: Hand, ease = 0): Object3D | null {
     const h = this.held[hand];
     if (!h) return null;
-    h.fingers?.release();
+    if (ease > 0 && h.fingers) this.loose[hand] = { fingers: h.fingers, w: 1, rate: 1 / ease };
+    else h.fingers?.release();
     h.object.removeFromParent();
     delete this.held[hand];
     return h.object;
+  }
+
+  /** The grip a hand has its thing by, for a thing that says how it is taken (`handling.ts`). */
+  gripOf(hand: Hand): Grip | null {
+    return this.held[hand]?.grip ?? null;
+  }
+
+  /**
+   * Shape the fingers of a hand that holds nothing, `weight` of the way from what the clip has them doing: a hand
+   * opened for the thing it is going to (`grip.open`), or closed on something it does not take (`grip.fingers`). A
+   * `hold` that follows closes from there. `null` or no weight gives the fingers back to the clip.
+   */
+  shape(hand: Hand, fingers: Record<string, number[]> | null, weight = 1): this {
+    if (this.held[hand]) return this;
+    let l = this.loose[hand];
+    if (!fingers || weight <= 0) {
+      if (l) l.fingers.release(), delete this.loose[hand];
+      return this;
+    }
+    if (!l || l.fingers.fingers !== fingers) {
+      const next = new HandGrip(this.object, hand, 'closed', fingers);
+      if (l) next.after(l.fingers);
+      l = this.loose[hand] = { fingers: next, w: 0, rate: 0 };
+    }
+    l.w = weight;
+    l.rate = 0;
+    return this;
+  }
+
+  /** Whether what plays brings what this hand holds to the mouth: a clip, or a gesture, that eats or drinks with it. */
+  feeds(hand: Hand): boolean {
+    const use = (clip: AnimationClip | undefined) => !!(clip?.userData.hands as ClipInfo['hands'])?.[hand]?.mouth;
+    return use(this.action?.getClip()) || (this.layer?.all ?? []).some((l) => l.part !== (hand === 'L' ? 'R' : 'L') && use(l.clip));
   }
 
   /**
@@ -731,7 +825,12 @@ export class Flexoid {
       } else if (this.aidArmOn) b.bone.quaternion.copy(b.theirs);
     }
     this.aidArmOn = still;
-    for (const hand of ['L', 'R'] as const) (this.held[hand] ? this.held[hand]!.fingers : aid?.hand === hand ? aid : null)?.apply();
+    for (const hand of ['L', 'R'] as const) {
+      const h = this.held[hand], l = this.loose[hand];
+      if (h) (h.into || (h.grip && this.firmly[hand])) && this.lay(hand), h.fingers?.apply(h.into ? smoothstep(0, 1, h.into.t / h.into.len) : 1);
+      else if (l) l.fingers.apply(smoothstep(0, 1, l.w));
+      else if (aid?.hand === hand) aid.apply();
+    }
   }
 
   /** The hand a walking aid is in closes on its handle. */
@@ -923,10 +1022,17 @@ export class Flexoid {
       grip.quaternion.copy(at.quaternion);
       grip.userData.closed = closedHand(this.rig, hand);
       grip.userData.pinch = pinchedHand(this.rig, hand);
-      this.held[hand]?.fingers?.refresh();
+      // a thing held by a grasp is held by it again, with the hand this body has
+      const h = this.held[hand];
+      if (h?.grip) (h.grip = gripOn(this.rig, hand, h.object, h.grip.grasp, h.grip.spin, h.grip.roll)), h.fingers && (h.fingers.fingers = h.grip.fingers);
+      h?.fingers?.refresh();
       if (this.aidGrip?.hand === hand) this.aidGrip.refresh();
-      if (this.held[hand]?.fingers?.how === 'pinch') this.held[hand]!.object.position.copy(this.held[hand]!.fingers!.pinchAt);
+      if (h) this.lay(hand);
+      if (this.loose[hand]) this.loose[hand]!.fingers.release(), delete this.loose[hand];
     }
+    const skull = this.rig.tubes.head, lips = new Vector3();
+    skull.surf(skull.tOf(this.rig.dims.chinY + FM * this.rig.dims.hh), Math.PI / 2, lips, new Vector3());
+    this.mouthAt.set(0, (lips.y - joints.Head.y) * K, (lips.z + 0.004 - joints.Head.z) * K);
     BONE_NAMES.forEach((n, i) => this.skeleton.boneInverses[i].makeTranslation(-joints[n].x * K, -joints[n].y * K, -joints[n].z * K));
     this.built.clear();
     return true;

@@ -341,6 +341,14 @@ describe('a line said', () => {
     expect(speechOf('…').sounds).toEqual([]);
     expect(speechOf('Mm').sounds).toHaveLength(1);
     expect(speechOf('Élan').sounds[0]).toMatchObject(speechOf('e').sounds[0]);
+    // letters that are written together for one sound are said as one: a hush with the lips forward, the tongue at the teeth, a long vowel
+    for (const [two, one] of [['sh', 's'], ['th', 't'], ['oo', 'o'], ['ee', 'e']]) {
+      expect(speechOf(two).sounds, two).toHaveLength(1);
+      expect(speechOf(two).sounds[0], two).not.toMatchObject(speechOf(one).sounds[0]);
+    }
+    expect(speechOf('sh').sounds[0].round).toBeGreaterThan(0.4);
+    expect(speechOf('oo').sounds[0].len).toBeGreaterThan(speechOf('o').sounds[0].len);
+    expect(speechOf('station').sounds).toHaveLength(speechOf('stasun').sounds.length);
   });
 
   it('the mouth makes the shapes of the words for as long as they take, and rests', () => {

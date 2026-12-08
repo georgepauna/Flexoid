@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Object3D, PerspectiveCamera, Vector3 } from 'three';
+import { Object3D, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import '../src/node';
-import { Cast, clearView, closeUp, Flexoid, Framing, keepOut, overShoulder, Performer, PRESETS, Seat, Solid, twoShot, wayRound } from '../src';
+import { Cast, clearView, closeUp, Flexoid, Framing, graspsFor, gripOn, handled, handOpen, handPads, keepOut, overShoulder, Performer, PRESETS, Seat, Solid, SpotGrasp, twoShot, wayRound } from '../src';
 
 const DT = 1 / 60, DEG = Math.PI / 180;
 const TABLE: Solid = { at: new Vector3(0, 0, 1.5), size: new Vector3(1.4, 0.75, 0.8) };
@@ -381,5 +381,180 @@ describe('flexoids that sit, handle things and say when they are done', () => {
     clearView(cast, inside);
     expect(Math.hypot(inside.from.x, inside.from.z)).toBeGreaterThan(ann.room.radius + 0.19);
     expect(inside.from.y).toBe(1.2);
+  });
+});
+
+describe('things that say how they are handled', () => {
+  const UP = new Vector3(0, 1, 0);
+  const aCup = () => handled(new Object3D(), { grasps: [{ thumb: [0, 0.028, -0.04], fingers: [0, 0.002, 0.038], palm: [-1, 0, 0], round: true }], mouth: [0, 0.188, 0], tip: 14, base: [0, -0.065, 0], level: true });
+  const upOf = (o: Object3D) => UP.clone().applyQuaternion(o.getWorldQuaternion(new Quaternion())).y;
+  const at = (o: Object3D) => o.getWorldPosition(new Vector3());
+
+  it('a grip has the pads of the thumb and the fingers on the spots, the hand opened that wide and its palm to the thing', () => {
+    const f = new Flexoid(PRESETS.Scrapper), cup = aCup(), grasp = graspsFor(cup, 'R')[0] as SpotGrasp;
+    for (const hand of ['L', 'R'] as const) {
+      const grip = gripOn(f.rig, hand, cup, grasp), wide = new Vector3(...grasp.thumb).distanceTo(new Vector3(...grasp.fingers)), pads = handOpen(f.rig, hand, wide), mx = hand === 'L' ? -1 : 1;
+      const on = (pad: Vector3) => pad.clone().applyQuaternion(grip.quaternion).add(grip.position);
+      // (a left hand takes the spots mirrored)
+      expect(on(pads.thumb).distanceTo(new Vector3(grasp.thumb[0] * mx, grasp.thumb[1], grasp.thumb[2])), hand).toBeLessThan(0.006);
+      expect(on(pads.fingers).distanceTo(new Vector3(grasp.fingers[0] * mx, grasp.fingers[1], grasp.fingers[2])), hand).toBeLessThan(0.006);
+      expect(grip.fingers).toBe(pads.q);
+      expect(new Vector3(0, -1, 0).applyQuaternion(grip.quaternion).x * mx, 'the palm faces the cup').toBeGreaterThan(0.9);
+      // held, it sits in the hand so; and a thing that says nothing sits on the grip point as ever
+      f.hold(cup, hand);
+      f.object.updateWorldMatrix(true, true);
+      const bone = f.getBone(hand === 'L' ? 'LeftHand' : 'RightHand');
+      expect(cup.worldToLocal(bone.getWorldPosition(new Vector3())).distanceTo(grip.position)).toBeLessThan(1e-4);
+      expect(f.gripOf(hand)).toBe(grip);
+      const plain = new Object3D();
+      f.hold(plain, hand);
+      expect(plain.position.length()).toBe(0);
+      expect(f.gripOf(hand)).toBeNull();
+      f.release(hand);
+    }
+    // a wider thing has the hand opened wider, and a hand opens no wider than it can
+    expect(handOpen(f.rig, 'R', 0.09).thumb.distanceTo(handOpen(f.rig, 'R', 0.09).fingers)).toBeGreaterThan(handOpen(f.rig, 'R', 0.05).thumb.distanceTo(handOpen(f.rig, 'R', 0.05).fingers) + 0.03);
+    expect(handOpen(f.rig, 'R', 0.5)).toBe(handPads(f.rig, 'R', 0));
+    f.dispose();
+  });
+
+  it('is taken by its grasp without a jump, carried level standing, walking and seated, and stood on its base', () => {
+    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), f = ann.flexoid, scene = new Object3D(), cup = aCup();
+    scene.add(ann.root, cup);
+    cup.position.set(-0.2, 1.0, 0.45);
+    ann.place(0, 0, 0);
+    run(cast, 0.3, undefined, true);
+    let was = at(cup), leap = 0, low = 1, took = 0;
+    const each = () => (scene.updateWorldMatrix(true, true), (leap = Math.max(leap, at(cup).distanceTo(was))), (was = at(cup)), (low = Math.min(low, upOf(cup))));
+    ann.take('R', cup, { then: () => took++ });
+    run(cast, 2, each, true);
+    expect(took).toBe(1);
+    expect(f.holding('R')).toBe(cup);
+    expect(f.gripOf('R')?.grasp).toBe(graspsFor(cup, 'R')[0]);
+    // (it goes into the hand and to where it is carried a little at a time: 3 cm a frame is 1.8 m/s)
+    expect(leap).toBeLessThan(0.03);
+    expect(low).toBeGreaterThan(0.97);
+    expect(upOf(cup), 'carried upright').toBeGreaterThan(0.995);
+    // before the body, the forearm out: not at the end of a hanging arm
+    expect(at(cup).y).toBeGreaterThan(bone(ann, 'RightLowerArm').y - 0.1);
+    expect(at(cup).z).toBeGreaterThan(0.2);
+    low = 1;
+    ann.goTo(0, 2.5);
+    run(cast, 20, each);
+    expect(low, 'walking').toBeGreaterThan(0.97);
+    const seat: Seat = { at: new Vector3(1, f.contacts('Sit')!.seat[1], 2.5), yaw: 0 };
+    ann.sit(seat);
+    run(cast, 20, each);
+    run(cast, 1, each, true);
+    expect(low, 'sitting down').toBeGreaterThan(0.95);
+    // seated it is over the lap and not in it
+    scene.updateWorldMatrix(true, true);
+    expect(cup.localToWorld(new Vector3(0, -0.065, 0)).y).toBeGreaterThan(bone(ann, 'RightUpperLeg').y + 0.06);
+    // put down: on its base, upright, where it was told, and the hand comes away
+    const where = new Vector3(ann.at.x - 0.2, 0.8, ann.at.z + 0.42);
+    (leap = 0), (was = at(cup));
+    ann.put('R', where, { then: () => took++ });
+    run(cast, 3, each, true);
+    expect(took).toBe(2);
+    expect(cup.parent).toBe(scene);
+    expect(cup.localToWorld(new Vector3(0, -0.065, 0)).distanceTo(where)).toBeLessThan(1e-4);
+    expect(upOf(cup)).toBeGreaterThan(0.9999);
+    expect(leap).toBeLessThan(0.03);
+    expect(f.holding('R')).toBeNull();
+    expect(f.grips.R.getWorldPosition(new Vector3()).distanceTo(where)).toBeGreaterThan(0.2);
+    f.dispose();
+  });
+
+  it('is drunk from with the hand that has it, at the lips wherever the head is turned, and handed over from the other side', () => {
+    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), ben = cast.add(new Flexoid(PRESETS.Knight)), f = ann.flexoid, scene = new Object3D(), cup = aCup();
+    scene.add(ann.root, ben.root, cup);
+    ann.place(0, 0, 0);
+    ben.place(0, 1.15, Math.PI);
+    f.hold(cup, 'L');
+    // (a right-hander with the cup in the left hand drinks with the left)
+    ann.watch(new Vector3(-2, ann.eyes().y, 1.5));
+    run(cast, 1, undefined, true);
+    expect(f.gesture('Drink')!.getClip().userData.mirrored).toBe(true);
+    let near = 1, tip = 0;
+    run(cast, 1.6, () => {
+      scene.updateWorldMatrix(true, true);
+      const far = cup.localToWorld(new Vector3(0, 0.188, 0)).distanceTo(f.getBone('Head').localToWorld(f.mouthAt.clone()));
+      if (far < near) (near = far), (tip = Math.acos(upOf(cup)) / DEG);
+    }, true);
+    expect(Math.abs(ann.looks.head), 'the head is turned').toBeGreaterThan(25);
+    expect(near, 'the straw is at the lips').toBeLessThan(0.03);
+    expect(tip).toBeGreaterThan(6);
+    expect(tip).toBeLessThan(25);
+    run(cast, 2.5, undefined, true);
+    ann.watch(null);
+    // handed over: the other takes it by a grasp of its own, and it stays upright between them
+    let low = 1, given = 0;
+    ann.give('L', ben, { hand: 'R', then: () => given++ });
+    run(cast, 3, () => (low = Math.min(low, upOf(cup))), true);
+    expect(given).toBe(1);
+    expect(f.holding('L')).toBeNull();
+    expect(ben.flexoid.holding('R')).toBe(cup);
+    expect(ben.flexoid.gripOf('R')?.grasp).toBe(graspsFor(cup, 'R')[0]);
+    expect(low).toBeGreaterThan(0.9);
+    f.dispose();
+    ben.flexoid.dispose();
+  });
+
+  it('a hand laid on a handle closes on it, a held thing goes into the hand over a moment, and a chair is drawn in under a table', () => {
+    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), f = ann.flexoid, scene = new Object3D();
+    const bar = handled(new Object3D(), { grasps: [{ handle: [0, 0, 0], front: [0, 0, 1], thick: 0.02 }] });
+    scene.add(ann.root, bar);
+    bar.position.set(-0.2, 1.15, 0.5);
+    ann.place(0, 0, 0);
+    run(cast, 0.3, undefined, true);
+    const finger = f.getBone('RightMiddleProximal'), open = finger.quaternion.clone();
+    ann.reach('R', bar);
+    run(cast, 1, undefined, true);
+    expect(f.holding('R')).toBeNull();
+    expect(finger.quaternion.angleTo(open), 'the fingers have closed on it').toBeGreaterThan(0.3);
+    // the fist is round the bar: the grip point on it, the bar along the fist
+    scene.updateWorldMatrix(true, true);
+    expect(f.grips.R.getWorldPosition(new Vector3()).distanceTo(at(bar))).toBeLessThan(0.02);
+    expect(UP.clone().applyQuaternion(f.grips.R.getWorldQuaternion(new Quaternion())).y).toBeGreaterThan(0.9);
+    ann.reach('R', null);
+    run(cast, 1, undefined, true);
+    expect(finger.quaternion.angleTo(open)).toBeLessThan(0.02);
+    // a thing taken where it lies stays there at the moment it is taken, and is in the hand a moment later
+    const box = new Object3D();
+    scene.add(box);
+    box.position.set(0.4, 1.2, 0.3);
+    scene.updateWorldMatrix(true, true);
+    f.hold(box, 'L', { ease: 0.2 });
+    scene.updateWorldMatrix(true, true);
+    expect(at(box).distanceTo(new Vector3(0.4, 1.2, 0.3))).toBeLessThan(1e-4);
+    run(cast, 0.3, undefined, true);
+    expect(box.position.length()).toBeLessThan(1e-6);
+    f.release('L');
+    // a chair that stands pulled out is drawn in by whoever sits on it, and pushed back before that one gets up
+    const chair = new Object3D(), c = f.contacts('Sit')!, solid: Solid = { at: new Vector3(2, 0, 0.1), size: new Vector3(0.46, c.seat[1], 0.4) };
+    scene.add(chair);
+    chair.position.set(2, 0, 0);
+    cast.solids.push(solid);
+    const seat: Seat = { at: new Vector3(2, c.seat[1], c.seat[2]), yaw: 0, tuck: 0.2, chair, solid };
+    ann.sit(seat);
+    run(cast, 20);
+    expect(ann.busy).toBe(false);
+    expect(ann.at.z).toBeCloseTo(0.2, 3);
+    expect(chair.position.z).toBeCloseTo(0.2, 3);
+    expect(solid.at.z).toBeCloseTo(0.3, 3);
+    let up = 0;
+    ann.rise({ then: () => up++ });
+    run(cast, 20);
+    run(cast, 1, undefined, true);
+    expect(up).toBe(1);
+    expect(chair.position.z).toBeCloseTo(0, 3);
+    expect(solid.at.z).toBeCloseTo(0.1, 3);
+    // (and a sitter taken off it at a stroke leaves it where it stood)
+    ann.sit(seat);
+    run(cast, 20);
+    ann.place(0, 0, 0);
+    expect(chair.position.z).toBeCloseTo(0, 3);
+    expect(seat.at.z).toBeCloseTo(c.seat[2], 3);
+    f.dispose();
   });
 });

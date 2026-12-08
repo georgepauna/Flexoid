@@ -74,8 +74,7 @@ const MARK = {
   sam: [2.75, 1.25, -HALF],
 } as const;
 /** Where the cup is put down by the one it was handed to. */
-const CUP_DOWN = new THREE.Vector3(TABLE.x + 0.16, TABLE.h + 0.065, TABLE.z - 0.25);
-const UPRIGHT = new THREE.Euler();
+const CUP_DOWN = new THREE.Vector3(TABLE.x + 0.16, TABLE.h, TABLE.z - 0.25);
 
 // ---- places for the camera and for eyes ----
 const vec = () => new THREE.Vector3();
@@ -129,9 +128,12 @@ export function breakfast(flat: Flat): { length: number; sheet: Cue[]; begin: (s
     flat.bat.position.set(0.36, seat.seat[1] + 0.036, seat.seat[2] + 0.2);
     flat.bat.rotation.set(0, 0, -HALF);
     const couchFront = MARK.ollie[0] + seat.seat[2] + (seat.depth ?? 0.35) + 0.04;
+    // (it stands pulled out, for him to step in before it: once he sits he draws it in under the table)
+    const solid = { at: new THREE.Vector3(cx, 0, cz + (back + front) / 2), size: new THREE.Vector3(0.46, c.seat[1], front - back) };
+    Object.assign(seats.marlow, { tuck: 0.2, chair, solid });
     flat.solids.push(
       { at: new THREE.Vector3(MARK.dex[0] + 0.1, 0, MARK.dex[1]), size: new THREE.Vector3(0.6, 0.9, 0.5) },
-      { at: new THREE.Vector3(cx, 0, cz + (back + front) / 2), size: new THREE.Vector3(0.46, c.seat[1], front - back) },
+      solid,
       { at: new THREE.Vector3((couchFront - ROOM.x) / 2, 0, 0.4), size: new THREE.Vector3(couchFront + ROOM.x, seat.seat[1], 2.4) },
     );
   };
@@ -176,7 +178,7 @@ export function breakfast(flat: Flat): { length: number; sheet: Cue[]; begin: (s
       face(s, 'sam', 'worried');
       face(s, 'ollie', 'curious', 0.7);
       gesture(s, 'dex', null);
-      B(s, 'dex').put('R', flat.homeOf(flat.burger), { ease: 0.55, turn: UPRIGHT, look: false });
+      B(s, 'dex').put('R', flat.standOf(flat.burger), { ease: 0.55, look: false });
     }),
     at(2.3, (s) => gesture(s, 'ollie', null)),
     // ---- 2. they come in ----
@@ -213,15 +215,15 @@ export function breakfast(flat: Flat): { length: number; sheet: Cue[]; begin: (s
     // ---- 4. the other one goes to the cupboard ----
     at(21.2, (s) => (B(s, 'fenn').goTo(MARK.fennCounter[0], MARK.fennCounter[1], { face: Math.PI }), watch(s, 'fenn', 'sam'), watch(s, 'sam', 'fenn'), face(s, 'sam', 'fear', 0.6))),
     shot(21.8, { name: 'Fenn crosses', from: [1.5, 1.35, 2.9], at: eyes('fenn', -0.3), fov: 36, lag: 0.25 }),
-    at(23.1, (s) => (B(s, 'marlow').put('R', flat.homeOf(flat.burger), { ease: 0.6, turn: UPRIGHT }), watch(s, 'fenn', null))),
+    at(23.1, (s) => (B(s, 'marlow').put('R', flat.standOf(flat.burger), { ease: 0.6 }), watch(s, 'fenn', null))),
     shot(24.8, { name: 'something to drink', frame: both('marlow', 'dex', { fov: 34 }) }),
     say(24.9, 'marlow', 'And something to wash it down.'),
     at(25.0, (s) => watch(s, 'marlow', flat.cup)),
     at(26.2, (s) => (watch(s, 'marlow', 'dex', true), face(s, 'dex', 'fear', 0.5))),
     // (Dex takes the cup and hands it across: it changes hands when both hands are there, and then it is drunk from)
-    at(26.7, (s) => B(s, 'dex').take('R', flat.cup, { then: () => B(s, 'dex').give('R', B(s, 'marlow'), { hand: 'L', then: () => s.wait(0.5, () => gesture(s, 'marlow', 'Drink', { mirror: true })) }) })),
+    at(26.7, (s) => B(s, 'dex').take('R', flat.cup, { then: () => B(s, 'dex').give('R', B(s, 'marlow'), { hand: 'L', then: () => s.wait(0.5, () => gesture(s, 'marlow', 'Drink')) }) })),
     shot(28.6, { name: 'Dex watches', frame: close('dex', { size: 'face', side: 18 }), to: { fov: 20 } }),
-    at(31.0, (s) => B(s, 'marlow').put('L', CUP_DOWN, { ease: 0.6, turn: UPRIGHT })),
+    at(31.0, (s) => B(s, 'marlow').put('L', CUP_DOWN, { ease: 0.6 })),
     // ---- 5. the case ----
     shot(30.6, { name: 'the cupboard', from: [3.08, 1.62, -0.9], at: [2.0, 1.45, -2.35], fov: 44 }),
     at(30.7, (s) => {
@@ -256,7 +258,7 @@ export function breakfast(flat: Flat): { length: number; sheet: Cue[]; begin: (s
     say(44.9, 'marlow', 'Did I ask you to explain?'),
     // ---- 7. the one on the couch ----
     shot(46.8, { name: 'Ollie', from: [-0.7, 1.25, 1.7], at: mid(eyes('ollie', -0.12), bat, 0.3), fov: 36, to: { from: [-0.9, 1.2, 1.5] } }),
-    at(46.9, (s) => (B(s, 'ollie').reach('L', () => flat.bat.getWorldPosition(new THREE.Vector3()), { ease: 1.1 }), watch(s, 'ollie', 'marlow'), face(s, 'ollie', 'wary'))),
+    at(46.9, (s) => (B(s, 'ollie').reach('L', flat.bat, { ease: 1.1 }), watch(s, 'ollie', 'marlow'), face(s, 'ollie', 'wary'))),
     at(47.7, (s) => B(s, 'fenn').turnTo(B(s, 'ollie'), () => (B(s, 'fenn').play('DrawPistol'), watch(s, 'fenn', 'ollie', true), face(s, 'fenn', 'stern')))),
     shot(48.7, { name: 'Fenn', frame: past('ollie', 'fenn', { size: 'waist' }) }),
     say(49.6, 'fenn', 'Don’t.'),

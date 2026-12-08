@@ -407,8 +407,8 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Take: { R: item('what is handed over, taken from under', 0.5) },
   Throw: { R: item('what is thrown', 0, 0.58) },
   Catch: { R: item('what is caught', 0.5), L: second('what is caught') },
-  Drink: { R: handle('cup, mug or bottle') },
-  Eat: { L: item('bowl or plate'), R: item('spoon, or a bite of food') },
+  Drink: { R: { ...handle('cup, mug or bottle'), mouth: true } },
+  Eat: { L: item('bowl or plate'), R: { ...item('spoon, or a bite of food'), mouth: true } },
   Read: { L: item('book, open'), R: second('book: this hand turns the page') },
   Phone: { R: item('phone or handset') },
   Interact: { R: fixed('switch, door handle, lid') },
@@ -811,6 +811,12 @@ export function itemHand(name: ClipName, handled = false): Hand | null {
   if (!h || (h.L && h.R)) return null;
   const hand = h.L ? 'L' : 'R';
   return (h[hand]!.grip === 'item' || (handled && h[hand]!.grip === 'handle')) && !h[hand]!.from ? hand : null;
+}
+
+/** The hand that eats or drinks in a clip: played on a character with a thing in one hand only, it is that hand that does. */
+export function mouthHand(name: ClipName): Hand | null {
+  const h = DEFS[name]?.hands;
+  return h?.R?.mouth ? 'R' : h?.L?.mouth ? 'L' : null;
 }
 
 /** What a clip says of itself, for the clip baked the other way round. */

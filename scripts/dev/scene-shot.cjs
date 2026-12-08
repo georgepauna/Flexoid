@@ -2,6 +2,8 @@
 //   node scripts/dev/scene-shot.cjs out.png "0.5 3.6 8.5 17.8" [cols] [width]     (needs `npm run dev` on 5173; PORT for another)
 // A time may carry a camera of its own, to look at a moment from somewhere the scene's shot does not:
 //   "17.8@1.2,1.4,2.5>0.8,1.1,-0.4"   (from x,y,z > at x,y,z, and `>30` after it for how wide it sees)
+// or be on a hand of one of the cast, from so far off it:
+//   "17.8@marlow:R"   "17.8@marlow:R:0.3,0.2,-0.4:28"   (who : hand : the camera from the hand : how wide)
 // SCENE_JS runs in the page before each picture with `v` the view and `s` its show, and its value is printed.
 const { chromium } = require('playwright');
 (async () => {
@@ -24,8 +26,14 @@ const { chromium } = require('playwright');
       const v = window.app.view, s = v.show;
       v.seek(+t);
       v.free = false;
-      const [from, at, fov] = (cam || '').split('>').map((p) => p.split(',').map(Number));
-      v.look = cam ? { from: s.view.from.clone().set(...from), at: s.view.at.clone().set(...at), fov: fov ? fov[0] : 40 } : null;
+      if (/^[a-z]/.test(cam || '')) {
+        // a hand close up: who, which, and where the camera is from it
+        const [who, hand, off = '0.25,0.15,0.4', fov = '30'] = cam.split(':'), at = s.who[who].actor.flex.grips[hand].getWorldPosition(s.view.at.clone());
+        v.look = { from: at.clone().add(at.clone().set(...off.split(',').map(Number))), at, fov: +fov };
+      } else {
+        const [from, at, fov] = (cam || '').split('>').map((p) => p.split(',').map(Number));
+        v.look = cam ? { from: s.view.from.clone().set(...from), at: s.view.at.clone().set(...at), fov: fov ? fov[0] : 40 } : null;
+      }
       return (s.view.name + (s.line ? '  "' + s.line.text + '"' : '')) + (js ? '  ' + String(new Function('v', 's', 'app', `return (${js})`)(v, s, window.app)) : '');
     }, [t, cam, process.env.SCENE_JS || '']);
     await page.waitForTimeout(250);

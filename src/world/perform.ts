@@ -1,11 +1,11 @@
-import { AnimationAction, Euler, Object3D, Quaternion, Vector3 } from 'three';
+import { AnimationAction, Euler, Matrix4, Object3D, Quaternion, Vector3 } from 'three';
 import { CLIP_INFO, ClipName } from '../anim/clips';
-import { reachEnd, reachTo } from '../anim/reach';
 import type { Flexoid, PlayOptions } from '../Flexoid';
+import { bestGrip, graspsFor, Grip, gripOn, handlingOf, handOn, pointFor, thingTurn } from '../handling';
 import type { Hand, HoldOptions } from '../hold';
 import { Locomotion } from '../locomotion';
 import { FLAT, Room, Terrain } from './contact';
-import { leanTrunk, turnChest, turnHead } from './legs';
+import { handClear, handEnd, handTo, leanTrunk, turnChest, turnHead } from './legs';
 import { Planter } from './plant';
 import type { Solid } from './ragdoll';
 import { Met, Rooms, steer } from './room';
@@ -24,6 +24,11 @@ import { Met, Rooms, steer } from './room';
  *
  *     ann.take('R', cup, { then: () => ann.flexoid.gesture('Drink', { part: 'R' }) });   // the hand goes to it, has it, and then
  *     ann.sit({ at: chairSeatTop, yaw: 0 });                                             // walks up to it, turns, sits down
+ *
+ * A thing that says how it is handled (`handled` in `handling.ts`: where the thumb and the fingers take it, where it
+ * is drunk from, what it stands on) is handled so: the hand comes to those spots turned for them and opened as wide,
+ * closes on the thing, carries it level in front of the body, brings the part that is drunk from to the mouth as the
+ * head is turned just then, and puts it down on its base.
  *
  * What to do when is the game's: a `Performer` says whether it is still at it (`busy`) and, to whoever asked with a
  * `then`, the moment it is done; a command that is overtaken by another never says so. `cast.update` keeps the
@@ -50,6 +55,15 @@ export interface GoOptions {
 export interface Seat {
   at: Vector3;
   yaw: number;
+  /**
+   * Metres the one who has sat down draws the seat in, the way it faces: a chair that stands pulled out from a table,
+   * as it must for somebody to step in before it, ends up under the table with its sitter, and is pushed back again
+   * before that one gets up. `at` is where it stands pulled out.
+   */
+  tuck?: number;
+  /** What goes with the sitter then: the chair, and what of it is solid (one of `cast.solids`). */
+  chair?: Object3D;
+  solid?: Solid;
 }
 export interface SitOptions {
   pace?: ClipName | number;
@@ -74,6 +88,8 @@ export interface ReachOptions {
   turn?: Quaternion;
   pole?: Vector3;
   wrist?: boolean;
+  /** False: to the thing's own place with the hand as it is, though the thing says where it is taken hold of (`handling.ts`). */
+  grasp?: boolean;
   /** Called once the hand is there. */
   then?: () => void;
 }
@@ -94,12 +110,45 @@ export interface PerformerOptions {
   play?: (name: ClipName, opts: PlayOptions) => AnimationAction | null;
 }
 
+/** What an arm is at. */
+interface Arm {
+  on: Sight | null;
+  weight: number;
+  ease: number;
+  at: Vector3;
+  how?: ReachOptions;
+  then?: (() => void) | null;
+  /** A thing the hand goes to by one of its grasps, to take it or to lie on it: the grasp, and the hand on the thing as it comes round to that. */
+  grab: { thing: Object3D; take: boolean; grip: Grip | null; at: Vector3; turn: Quaternion } | null;
+  /** What it holds is being put down: the turn it is to have there, in the scene (left out: as it is carried), and the one it has. */
+  set: { turn: Quaternion | null; now: Quaternion } | null;
+  /** The hand stays as it got there: it has closed on a thing, or let one go. */
+  stay: { at: Vector3; turn: Quaternion | null } | null;
+  wait: { t: number; then: () => void } | null;
+  /** It has just let a thing go: the fingers as they open off it, and for how long they have. */
+  let: { open: Record<string, number[]>; t: number } | null;
+  /** Where the reach last sent the grip point, and the hand's turn there if it had one. */
+  sent: Vector3;
+  turn: Quaternion | null;
+  q: Quaternion;
+  /** How far a thing that is carried level has come to be, and whether the arm is this one's just now. */
+  carry: number;
+  live: boolean;
+}
+const arm = (): Arm => ({ on: null, weight: 0, ease: 0.35, at: new Vector3(), grab: null, set: null, stay: null, wait: null, let: null, sent: new Vector3(), turn: null, q: new Quaternion(), carry: 0, live: false });
+const HANDS = ['L', 'R'] as const;
+/** Seconds the fingers take to close on a thing, and to open off one. */
+const CLOSE = 0.16, OPEN = 0.14;
+const UP = new Vector3(0, 1, 0);
+
 const TAU = Math.PI * 2, DEG = Math.PI / 180;
 /** A turn on the spot smaller than this is a shuffle of the feet, with no clip of its own. */
 const SHUFFLE = 14 * DEG;
 const wrap = (a: number) => a - TAU * Math.round(a / TAU);
 const ease = (u: number) => u * u * (3 - 2 * u);
 const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _d = new Vector3(), _e = new Vector3();
+const _fwd = new Vector3(), _left = new Vector3(), _v = new Vector3(), _w = new Vector3(), _o = new Vector3();
+const _pa = new Vector3(), _pm = new Vector3(), _pr = new Vector3(), _qa = new Quaternion(), _qc = new Quaternion(), _qm = new Quaternion(), _qr = new Quaternion(), _t = new Quaternion(), _m4 = new Matrix4(), _s3 = new Vector3();
 
 // ---- what is solid -------------------------------------------------------------------------------------------------
 
@@ -233,6 +282,35 @@ export class Cast {
     for (const p of this.all) p.think(dt);
     this.rooms.update(dt);
     for (const p of this.all) p.settle(dt);
+    // what was put down comes to lie as it is to (unless somebody has taken it up again)
+    this.laid = this.laid.filter((l) => {
+      if (l.thing.parent !== l.onto) return false;
+      const k = ease(Math.min(1, (l.t += dt) / l.len));
+      l.thing.position.lerpVectors(l.from, l.at, k);
+      l.thing.quaternion.slerpQuaternions(l.was, l.turn, k);
+      return k < 1;
+    });
+  }
+
+  private laid: { thing: Object3D; onto: Object3D; from: Vector3; was: Quaternion; at: Vector3; turn: Quaternion; t: number; len: number }[] = [];
+  /** @internal a thing let go of comes to lie somewhere in what it is in, over a moment. */
+  lay(thing: Object3D, at: Vector3, turn: Quaternion, len: number): void {
+    if (thing.parent) this.laid.push({ thing, onto: thing.parent, from: thing.position.clone(), was: thing.quaternion.clone(), at, turn, t: 0, len });
+  }
+
+  /** Takes a thing out of whoever's hand has it, to stay where it is (in what that one stands in) until it is taken up. */
+  free(thing: Object3D): void {
+    for (const p of this.all)
+      for (const hand of HANDS) {
+        if (p.flexoid.holding(hand) !== thing) continue;
+        thing.updateWorldMatrix(true, false);
+        const was = thing.matrixWorld.clone(), into = p.root.parent;
+        p.flexoid.release(hand, OPEN);
+        if (!into) continue;
+        into.updateWorldMatrix(true, false);
+        into.add(thing);
+        was.premultiply(_m4.copy(into.matrixWorld).invert()).decompose(thing.position, thing.quaternion, _s3);
+      }
   }
 }
 
@@ -263,11 +341,17 @@ export class Performer {
   private part: { action: AnimationAction; name: ClipName; hold: boolean } | null = null;
   private slide = new Vector3();
   private gaze: { on: Sight; head: number; chest: number; firm: boolean } | null = null;
-  private arms: Record<Hand, { on: Sight | null; weight: number; ease: number; at: Vector3; how?: ReachOptions; then?: (() => void) | null }> = { L: { on: null, weight: 0, ease: 0.35, at: new Vector3() }, R: { on: null, weight: 0, ease: 0.35, at: new Vector3() } };
+  private arms: Record<Hand, Arm> = { L: arm(), R: arm() };
   /** Where it sits, while it does. */
   seat: Seat | null = null;
   private upright: ClipName = 'Idle';
   private shift: { from: Vector3; to: Vector3; t: number; len: number; then: (() => void) | null } | null = null;
+  /** The seat being drawn in or pushed back with its sitter on it, and whether it is drawn in now. */
+  private hitch: { by: Vector3; done: number; t: number; len: number; then: (() => void) | null } | null = null;
+  private tucked = false;
+  /** How far the seat stands from where it stood when its sitter came to it, and the hands laid on it to move it. */
+  private drawn = new Vector3();
+  private steady: Hand[] = [];
   private after: (() => void) | null = null;
   /** The solids it is let into: those the place it was last sent to lies right up against. */
   private free: Solid[] = [];
@@ -276,6 +360,7 @@ export class Performer {
   private walked = 0;
   private lost = false;
   private eyed = false;
+  private fed: Record<Hand, number> = { L: 0, R: 0 };
   private bent = false;
 
   /** Made by `Cast.add`. */
@@ -284,6 +369,8 @@ export class Performer {
     this.stance = opts.stance ?? 'Idle';
     this.clip = opts.play ?? ((name, o) => flexoid.play(name, o));
     this.feet = new Planter(flexoid, cast.terrain);
+    // (the hands are turned here to where a thing is to be: it stays in them as it was taken)
+    flexoid.firmly.L = flexoid.firmly.R = true;
     // (the legs come to a stand in this one's own stance)
     this.legs = new Locomotion(flexoid, { play: (name, o) => this.clip(name === 'Idle' ? this.stance : name, o) });
     this.room = { at: this.root.position, radius: 0.28, height: 1.75, going: new Vector3(), mass: 70 };
@@ -305,7 +392,7 @@ export class Performer {
   }
   /** Still at what it was last told: on its way, turning, or playing a clip out. */
   get busy(): boolean {
-    return this.state !== 'still' || !!this.shift || this.slide.lengthSq() > 1e-6;
+    return this.state !== 'still' || !!this.shift || !!this.hitch || this.slide.lengthSq() > 1e-6;
   }
   /** Where its eyes are, in the scene. */
   eyes(out = new Vector3()): Vector3 {
@@ -316,7 +403,11 @@ export class Performer {
   place(x: number, z: number, yaw = this.yaw, y = this.cast.terrain.ground(x, z)): this {
     this.root.position.set(x, y, z);
     this.yaw = yaw;
+    // (a seat it had drawn in is left where it stood before)
+    if (this.seat && this.drawn.lengthSq() > 0) this.move(this.seat, this.drawn.negate());
+    this.drawn.set(0, 0, 0);
     if (this.seat) (this.seat = null), (this.fixed = false), (this.stance = this.upright);
+    this.tucked = false;
     this.free = [];
     this.halt();
     this.feet.reset();
@@ -404,7 +495,7 @@ export class Performer {
         const action = this.clip('SitDown', { fade: 0.2 });
         if (action) (this.part = { action, name: 'SitDown', hold: false }), (this.state = 'acting');
         this.shift = { from: this.at.clone(), to: root, t: 0, len: 0.2, then: null };
-        this.after = opts.then ?? null;
+        this.after = () => this.draw(1, opts.then);
       },
     });
     return this;
@@ -413,6 +504,7 @@ export class Performer {
   /** Get up from where it sits (`StandUp`), to stand before the seat as it stood before it sat down. */
   rise(opts: { then?: () => void } = {}): this {
     if (!this.seat) return this;
+    if (this.tucked) return this.draw(-1, () => this.rise(opts)), this;
     this.halt(false);
     const action = this.clip('StandUp', { fade: 0.2 });
     if (action) (this.part = { action, name: 'StandUp', hold: true }), (this.state = 'acting');
@@ -428,6 +520,26 @@ export class Performer {
     };
     return this;
   }
+  /**
+   * The seat drawn in under its sitter (`way` 1) or pushed back (-1), by the seat's `tuck`: in two hitches, a hand
+   * on each side of it where the hand is free. The chair and its solid go along.
+   */
+  private draw(way: 1 | -1, then?: () => void): void {
+    const seat = this.seat, f = this.flexoid;
+    if (!seat?.tuck || this.tucked === way > 0) return void then?.();
+    this.tucked = way > 0;
+    const c = f.contacts('Sit')!, K = f.rig.params.height / 1.75;
+    this.hitch = { by: new Vector3(Math.sin(seat.yaw), 0, Math.cos(seat.yaw)).multiplyScalar(seat.tuck * way), done: 0, t: 0, len: 0.5 + 1.6 * seat.tuck, then: then ?? null };
+    this.steady = HANDS.filter((hand) => !f.holding(hand) && !this.arms[hand].on);
+    for (const hand of this.steady) this.reach(hand, () => this.root.localToWorld(new Vector3((hand === 'L' ? 0.2 : -0.2) * K, c.seat[1] - 0.02 * K, c.seat[2] + 0.04 * K)), { ease: 0.25 });
+  }
+  /** A seat moved, with its chair and what of it is solid. */
+  private move(seat: Seat, by: Vector3): void {
+    seat.at.add(by);
+    seat.solid?.at.add(by);
+    if (seat.chair?.parent) seat.chair.position.copy(seat.chair.parent.worldToLocal(seat.chair.getWorldPosition(_b).add(by)));
+  }
+
   /** How far ahead of the spot it sits over a body stands to sit down, and stands once it is up: where `Sit` has its left heel. */
   private seatStep(): number {
     const f = this.flexoid;
@@ -448,7 +560,7 @@ export class Performer {
   halt(stand = true): this {
     const was = this.state;
     this.way = [];
-    this.bound = this.spin = this.then = this.part = this.after = this.shift = null;
+    this.bound = this.spin = this.then = this.part = this.after = this.shift = this.hitch = null;
     this.slide.set(0, 0, 0);
     this.state = 'still';
     this.legs.reset();
@@ -467,34 +579,71 @@ export class Performer {
 
   /**
    * Take a hand to something and keep it there, over whatever the clip has made of the arm; `null` gives the arm back.
-   * Where the thing is further off than the arm is long (on a table, low down), the trunk leans to it.
+   * Where the thing is further off than the arm is long (on a table, low down), the trunk leans to it. A free hand
+   * sent to a thing that says where it is taken hold of (a handle, a rail: `handled`) closes on it there.
    */
   reach(hand: Hand, on: Sight | null, opts: ReachOptions = {}): this {
-    const arm = this.arms[hand];
+    const arm = this.arms[hand], thing = on && (on as Object3D).isObject3D ? (on as Object3D) : null;
     arm.on = on;
     arm.ease = opts.ease ?? 0.35;
     arm.then = (on && opts.then) || null;
-    if (on) arm.how = opts;
+    arm.set = arm.stay = arm.wait = null;
+    if (on) {
+      arm.how = opts;
+      arm.let = null;
+      arm.grab = thing && opts.grasp !== false && !this.flexoid.holding(hand) && graspsFor(thing, hand).length ? { thing, take: false, grip: null, at: new Vector3(), turn: new Quaternion() } : null;
+    }
     // (at once: there, or gone, before the next frame)
-    if (arm.ease <= 0) (arm.weight = on ? 1 : 0), on || reachEnd(this.flexoid, hand);
+    if (arm.ease <= 0) (arm.weight = on ? 1 : 0), on || (this.drop(hand), handEnd(this.flexoid, hand), (arm.live = false));
     if (this.glance?.hand === hand) this.glance = null;
     return this;
+  }
+  /** The arm is the clip's again. */
+  private drop(hand: Hand): void {
+    const arm = this.arms[hand];
+    arm.grab = arm.set = arm.stay = arm.turn = arm.let = null;
+    this.flexoid.shape(hand, null);
+  }
+  /** The hand comes back from where it was sent, as it is. */
+  private back(hand: Hand, ease: number): void {
+    const arm = this.arms[hand];
+    arm.on = arm.then = null;
+    arm.ease = ease;
+    if (this.glance?.hand === hand) this.glance = null;
+  }
+  /** The hand stays as it has got to be, until it is called back: while the fingers close, or open. */
+  private stay(hand: Hand): void {
+    const arm = this.arms[hand];
+    arm.stay = { at: arm.sent.clone(), turn: arm.turn ? arm.turn.clone() : null };
+    arm.on = arm.stay.at;
+    arm.grab = arm.set = arm.then = null;
+  }
+  /** The hand has got to a thing and takes it, out of whoever's hand it is in: by the grasp it came to it with. Gives the seconds the fingers take over it. */
+  private close(hand: Hand, thing: Object3D, hold: HoldOptions = {}): number {
+    const g = this.arms[hand].grab, grip = g?.thing === thing && hold.fingers === undefined ? g.grip : null;
+    this.cast.free(thing);
+    this.flexoid.hold(thing, hand, grip ? { grip, ease: CLOSE, ...hold } : hold);
+    if (!grip) return 0;
+    this.stay(hand);
+    return CLOSE;
   }
 
   /**
    * Take a thing in a hand: the hand goes to it, closes on it (`flexoid.hold`) and comes back with it. The eyes go
    * with the hand. Stand within reach of it first: an arm and a bow of the trunk, about 0.9 m from the shoulder.
+   * A thing that says how it is taken (`handled`) is taken so, from the side the arm comes from.
    */
   take(hand: Hand, thing: Object3D, opts: HandOptions & { hold?: HoldOptions } = {}): this {
     const ease = opts.ease ?? 0.5;
     this.reach(hand, thing, {
       ease,
       then: () => {
-        this.flexoid.hold(thing, hand, opts.hold);
-        this.reach(hand, null, { ease });
-        opts.then?.();
+        const wait = this.close(hand, thing, opts.hold), done = () => (this.back(hand, ease), opts.then?.());
+        if (wait > 0) this.arms[hand].wait = { t: wait, then: done };
+        else done();
       },
     });
+    if (this.arms[hand].grab) this.arms[hand].grab!.take = true;
     if (opts.look !== false) this.glance = { on: thing, hand };
     return this;
   }
@@ -502,25 +651,45 @@ export class Performer {
   /**
    * Put down what a hand holds: the hand takes it to the place, lets go and comes back. The thing is left there, a
    * child of `onto` (default: whatever the performer itself stands in), with the `turn` given in that one's frame, or
-   * turned as it was in the hand.
+   * turned as it was in the hand. A thing that says how it is handled is stood on its base there, the way up it
+   * stands, the hand turning it so on the way.
    */
   put(hand: Hand, at: Sight, opts: HandOptions & { onto?: Object3D; turn?: Euler | Quaternion } = {}): this {
-    const ease = opts.ease ?? 0.5;
+    const ease = opts.ease ?? 0.5, f = this.flexoid, into = () => opts.onto ?? this.root.parent;
+    const asked = () => (opts.turn instanceof Euler ? new Quaternion().setFromEuler(opts.turn) : opts.turn ? opts.turn.clone() : null);
     this.reach(hand, at, {
       ease,
       then: () => {
-        const held = this.flexoid.grips[hand].children[0], turn = held?.getWorldQuaternion(new Quaternion()), thing = this.flexoid.release(hand), onto = opts.onto ?? this.root.parent;
-        if (thing && onto) {
-          onto.updateWorldMatrix(true, false);
-          onto.add(thing);
-          thing.position.copy(onto.worldToLocal(spot(at, new Vector3())));
-          if (opts.turn instanceof Euler) thing.rotation.copy(opts.turn);
-          else thing.quaternion.copy(opts.turn ?? onto.getWorldQuaternion(new Quaternion()).invert().multiply(turn!));
+        const arm = this.arms[hand], thing = f.holding(hand), how = handlingOf(thing), onto = into(), done = () => (this.back(hand, ease), opts.then?.());
+        if (how && f.gripOf(hand)) arm.let = { open: f.gripOf(hand)!.open, t: 0 };
+        if (thing) {
+          thing.updateWorldMatrix(true, false);
+          const was = thing.matrixWorld.clone(), turn = thing.getWorldQuaternion(new Quaternion());
+          f.release(hand, how ? OPEN : 0);
+          if (onto) {
+            onto.updateWorldMatrix(true, false);
+            onto.add(thing);
+            // how it is to lie: as asked, or as it was brought
+            const frame = onto.getWorldQuaternion(new Quaternion()), lie = asked() ?? frame.clone().invert().multiply(arm.set?.now ?? turn);
+            const place = onto.worldToLocal(spot(at, new Vector3()).sub(new Vector3(...(how?.base ?? [0, 0, 0])).applyQuaternion(frame.multiply(lie))));
+            thing.position.copy(place);
+            thing.quaternion.copy(lie);
+            if (how) {
+              // from where the hand had it, over the moment the fingers take to open
+              was.premultiply(_m4.copy(onto.matrixWorld).invert()).decompose(thing.position, thing.quaternion, _s3);
+              this.cast.lay(thing, place, lie, OPEN);
+            }
+          }
         }
-        this.reach(hand, null, { ease });
-        opts.then?.();
+        if (!how) return void done();
+        this.stay(hand);
+        arm.wait = { t: OPEN * 0.8, then: done };
       },
     });
+    if (handlingOf(f.holding(hand))) {
+      const onto = into(), turn = asked();
+      this.arms[hand].set = { turn: turn && onto ? onto.getWorldQuaternion(new Quaternion()).multiply(turn) : turn, now: new Quaternion() };
+    }
     if (opts.look !== false) this.glance = { on: at, hand };
     return this;
   }
@@ -543,17 +712,21 @@ export class Performer {
       to.flexoid.getBone(side(other)).getWorldPosition(b);
       return a.set((a.x + b.x) / 2, Math.min(a.y, b.y) - 0.16 + Math.abs(a.y - b.y) * 0.35, (a.z + b.z) / 2);
     };
+    // a thing that says how it is taken is taken so, by the other where the giver holds it out
+    const thing = this.flexoid.holding(hand), grasped = !!thing && !to.flexoid.holding(other) && graspsFor(thing, other).length > 0;
     let there = 0;
     const met = () => {
       if (++there < 2) return;
-      const thing = this.flexoid.release(hand);
-      if (thing) to.flexoid.hold(thing, other);
-      this.reach(hand, null, { ease });
-      to.reach(other, null, { ease });
-      opts.then?.();
+      const done = () => (this.back(hand, ease), to.back(other, ease), opts.then?.()), mine = this.flexoid.gripOf(hand);
+      const wait = thing ? to.close(other, thing) : 0;
+      if (wait <= 0) return void done();
+      if (mine) this.arms[hand].let = { open: mine.open, t: 0 };
+      this.stay(hand);
+      to.arms[other].wait = { t: wait, then: done };
     };
     this.reach(hand, meet, { ease, then: met });
-    to.reach(other, meet, { ease, then: met });
+    to.reach(other, grasped ? thing! : meet, { ease, then: met });
+    if (to.arms[other].grab) to.arms[other].grab!.take = true;
     if (opts.look !== false) (this.glance = { on: meet, hand }), (to.glance = { on: meet, hand: other });
     return this;
   }
@@ -600,6 +773,20 @@ export class Performer {
     met.away = this.fixed;
     if (dt <= 0) return;
     this.act(dt);
+    if (this.hitch && this.seat) {
+      // two hitches, each a quick pull and a rest
+      const h = this.hitch, u = Math.min(1, (h.t += dt) / h.len), k = 0.5 * (ease(Math.min(1, u / 0.36)) + ease(Math.max(0, Math.min(1, (u - 0.52) / 0.36)))), step = _a.copy(h.by).multiplyScalar(k - h.done), seat = this.seat;
+      h.done = k;
+      at.add(step);
+      this.drawn.add(step);
+      this.move(seat, step);
+      if (u >= 1) {
+        this.hitch = null;
+        for (const hand of this.steady) this.reach(hand, null, { ease: 0.3 });
+        this.steady = [];
+        h.then?.();
+      }
+    }
     // (after the rest: a shift begun this frame goes with the fade of the clip that began with it)
     if (this.shift) {
       const s = this.shift;
@@ -705,6 +892,7 @@ export class Performer {
     if (g || this.eyed) f.expression.lookAt(seen, g?.firm);
     this.eyed = !!g;
     f.update(dt);
+    const fed = this.feeding(dt);
     this.feet.terrain = this.cast.terrain;
     this.feet.on = !this.fixed;
     this.feet.update(dt);
@@ -718,15 +906,20 @@ export class Performer {
     // ---- the reach: what the arm has not the length for, the trunk leans to ----
     let back = 0, aside = 0;
     const there: (() => void)[] = [];
-    const reaching = (['L', 'R'] as const).filter((hand) => {
+    const reaching = HANDS.filter((hand) => {
       const arm = this.arms[hand];
+      if (arm.wait && dt > 0 && (arm.wait.t -= dt) <= 0) there.push(arm.wait.then), (arm.wait = null);
       if (!arm.on && arm.weight <= 0) return false;
-      if (arm.on) spot(arm.on, arm.at);
       const step = dt > 0 ? dt / Math.max(arm.ease, 1e-3) : 0;
       arm.weight = Math.max(0, Math.min(1, arm.weight + (arm.on ? step : -step)));
+      if (arm.weight <= 0) return this.drop(hand), false;
+      // (fingers that have let go open off the thing, and are the clip's again as the hand comes away)
+      if (arm.let && !f.holding(hand)) f.shape(hand, arm.let.open, Math.max(1e-3, (arm.let.t += Math.max(dt, 0)) < OPEN ? arm.let.t / OPEN : ease(arm.weight)));
+      if (arm.stay) arm.at.copy(arm.stay.at);
+      else if (arm.grab && !f.holding(hand)) this.comeTo(hand, dt);
+      else if (arm.on) spot(arm.on, arm.at);
       if (arm.on && arm.weight >= 1 && arm.then) there.push(arm.then), (arm.then = null);
-      if (arm.weight <= 0) reachEnd(f, hand);
-      return arm.weight > 0;
+      return true;
     });
     if (reaching.length || this.bent) {
       // (measured on the trunk as the clip has it)
@@ -751,12 +944,140 @@ export class Performer {
     turnChest(f, this.root, small(met.turn + l.chest), small(met.lean));
     // (a trunk that bows to a thing has already taken the head that far down: the look is at the thing, not at the floor under it)
     turnHead(f, this.root, small(l.head), small(l.down + back * Math.cos(l.head * DEG)));
-    // (eased in and out: slow off the mark and slow onto it)
-    for (const hand of reaching) reachTo(f, hand, this.arms[hand].at, ease(this.arms[hand].weight), this.arms[hand].how);
+    for (const hand of HANDS) this.hand(hand, dt, fed[hand]);
     // (told last, when the frame is whole: what they ask for begins with the next one)
     for (const then of there) then();
   }
+
+  /**
+   * How far the clip has each hand at the mouth with something to eat or drink in it, 0 to 1: read off the clip alone,
+   * before the look turns the head away from where the clip has it.
+   */
+  private feeding(dt: number): Record<Hand, number> {
+    const f = this.flexoid, out = this.fed, K = f.rig.params.height / 1.75, k = dt > 0 ? 1 - Math.exp(-dt / 0.07) : 0;
+    let clear = false;
+    for (const hand of HANDS) {
+      if (!handlingOf(f.holding(hand))?.mouth || !f.feeds(hand)) {
+        out[hand] = out[hand] < 0.01 ? 0 : out[hand] * (1 - k);
+        continue;
+      }
+      if (!clear) turnHead(f, this.root, 0, 0), (clear = true);
+      handClear(f, hand);
+      const head = f.getBone('Head');
+      head.updateWorldMatrix(true, false);
+      const far = f.grips[hand].getWorldPosition(_a).distanceTo(head.localToWorld(_b.copy(f.mouthAt))) / K;
+      // (all the way from where an arm hangs: the thing comes up as the clip's hand does, and is at the lips when that is)
+      out[hand] += (1 - Math.max(0, Math.min(1, (far - 0.2) / 0.42)) - out[hand]) * k;
+    }
+    return out;
+  }
+
+  /** A free hand on its way to a thing it takes by a grasp: which grasp, where that has the hand, and the fingers opened for it. */
+  private comeTo(hand: Hand, dt: number): void {
+    const f = this.flexoid, arm = this.arms[hand], g = arm.grab!, fresh = !g.grip;
+    g.thing.updateWorldMatrix(true, false);
+    // the grasp that suits the arm as the body is now, until the hand is nearly there; and the hand comes round to it
+    if (fresh || (arm.on && arm.weight < 0.6)) g.grip = bestGrip(f.rig, hand, g.thing, f.getBone(hand === 'L' ? 'LeftUpperArm' : 'RightUpperArm').getWorldPosition(_a));
+    const grip = g.grip!, k = fresh ? 1 : dt > 0 ? 1 - Math.exp(-dt / 0.09) : 0;
+    g.at.lerp(grip.position, k);
+    g.turn.slerp(grip.quaternion, k);
+    arm.turn = g.thing.getWorldQuaternion(arm.q).multiply(g.turn);
+    arm.at.copy(f.grips[hand].position).applyQuaternion(arm.q).add(g.thing.localToWorld(_a.copy(g.at)));
+    // the fingers: opened for it on the way and, on a thing that is not taken, shut on it once there
+    const w = ease(arm.weight);
+    if (!arm.on) f.shape(hand, g.take ? grip.open : grip.fingers, w);
+    else if (g.take || w < 0.7) f.shape(hand, grip.open, g.take ? w : w / 0.7);
+    else f.shape(hand, grip.fingers, (w - 0.7) / 0.3);
+  }
+
+  /**
+   * One hand, last in the frame: where the reach sends it, and what the thing in it asks. A thing carried level is
+   * held in front of the body the way up it stands, and one that is eaten or drunk from goes to the mouth by the part
+   * that is, as far as the clip brings the hand there. The wrist turns no further than a wrist does.
+   */
+  private hand(hand: Hand, dt: number, fed: number): void {
+    const f = this.flexoid, arm = this.arms[hand], thing = f.holding(hand), how = handlingOf(thing), K = f.rig.params.height / 1.75;
+    arm.carry = how?.level ? Math.min(1, arm.carry + (dt > 0 ? dt / 0.4 : 0)) : 0;
+    const wr = ease(arm.weight), c = ease(arm.carry), wa = how ? c + (1 - c) * fed : 0;
+    if (wr <= 0 && wa <= 0) {
+      if (arm.live) handEnd(f, hand), (arm.live = false);
+      return;
+    }
+    arm.live = true;
+    const s = hand === 'L' ? 1 : -1, side = hand === 'L' ? 'Left' : 'Right', at = f.grips[hand].position;
+    const grip = thing ? (f.gripOf(hand) ?? gripOn(f.rig, hand, null, null)) : null;
+    const fwd = _fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)), left = _left.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+    // as it is carried: the way up it stands, the side it is drunk from to whoever carries it (and one that has no
+    // such side, the way the hand lies easiest: out before the body and a little across it)
+    if (grip && how) thingTurn(thing, grip, hand, UP, _v.copy(fwd).negate(), _t, _w.copy(fwd).addScaledVector(left, -0.35 * s)), _qc.copy(_qa.copy(_t).multiply(grip.quaternion));
+    if (wa > 0 && grip) {
+      handClear(f, hand);
+      const S = f.getBone(`${side}UpperArm`).getWorldPosition(_a), E = f.getBone(`${side}LowerArm`).getWorldPosition(_b), W = f.getBone(`${side}Hand`).getWorldPosition(_c);
+      f.grips[hand].getWorldPosition(_pa);
+      if (c > 0) {
+        // where the clip has the forearm hanging, or lying another way than this hand needs it, the thing is held in
+        // front: the elbow by the side, the forearm out before the body and as steep as the hand lies (no steeper
+        // than a forearm is held up: the wrist does the rest)
+        const lies = _d.set(s, 0, 0).applyQuaternion(_qa), hangs = _e.copy(W).sub(E).normalize();
+        const rise = Math.max(-0.15, Math.min(0.64, lies.y)), aside = Math.max(-0.4, Math.min(0.4, lies.dot(left))) - 0.12 * s;
+        lies.copy(fwd).addScaledVector(left, aside).normalize().multiplyScalar(Math.sqrt(1 - rise * rise)).setY(rise);
+        const a = Math.max(ease(clamp01((-hangs.y - 0.25) / 0.5)), ease(clamp01((lies.angleTo(hangs) / DEG - 35) / 35)));
+        const upper = S.distanceTo(E), lower = E.distanceTo(W);
+        _w.copy(S).addScaledVector(left, 0.03 * s * K).addScaledVector(fwd, 0.03 * K).addScaledVector(UP, -upper).addScaledVector(lies, lower).add(_o.copy(at).applyQuaternion(_qa));
+        // seated, it is held over the lap and not in it: its base clear of the thighs
+        const hip = f.getBone(`${side}UpperLeg`).getWorldPosition(_o), knee = f.getBone(`${side}LowerLeg`).getWorldPosition(_v), lap = ease(clamp01(((knee.y - hip.y) / (knee.distanceTo(hip) || 1) + 0.75) / 0.5));
+        const top = Math.max(hip.y, knee.y) + 0.1 * K;
+        _pa.lerp(_w, a);
+        const base = _pa.y - _o.copy(at).applyQuaternion(_qa).y + _o.copy(grip.position).negate().add(_v.set(...(how!.base ?? [0, 0, 0]))).applyQuaternion(_t).y;
+        _pa.y += lap * Math.max(0, top - base);
+      }
+      if (fed > 0) {
+        // at the mouth: the part that is drunk from to the lips as the head is now, tipped to them
+        const head = f.getBone('Head');
+        head.updateWorldMatrix(true, false);
+        const lips = head.localToWorld(_d.copy(f.mouthAt)), face = _e.set(0, 0, 1).transformDirection(head.matrixWorld).setY(0);
+        if (face.lengthSq() < 1e-6) face.copy(fwd);
+        face.normalize();
+        const tip = (how!.tip ?? 0) * DEG * ease(clamp01((fed - 0.5) / 0.5)), part = pointFor(thing, grip, hand, how!.mouth!);
+        // (a hand comes to a mouth across the face)
+        thingTurn(thing, grip, hand, _v.copy(UP).multiplyScalar(Math.cos(tip)).addScaledVector(face, -Math.sin(tip)), _w.copy(face).multiplyScalar(-Math.cos(tip)).addScaledVector(UP, -Math.sin(tip)), _t, _o.crossVectors(UP, face).multiplyScalar(-s).addScaledVector(face, 0.3));
+        lips.addScaledVector(face, 0.012 * K);
+        for (let pass = 0; ; pass++) {
+          handOn(grip, _o.copy(part).applyQuaternion(_t).negate().add(lips), _t, at, _pm, _qm);
+          if (pass) break;
+          // what the wrist gives of that turn is what the thing gets: the part still goes to the lips
+          handTo(f, hand, _pm, 1, { turn: _qm });
+          f.getBone(`${side}Hand`).getWorldQuaternion(_t).multiply(_qr.copy(grip.quaternion).invert());
+        }
+        if (c > 0) _pa.lerp(_pm, fed / wa), _qa.slerp(_qm, fed / wa);
+        else _pa.copy(_pm), _qa.copy(_qm);
+      }
+    }
+    // ---- where the reach has it ----
+    let to: Vector3 = arm.at, turn: Quaternion | null = null;
+    const plain = !arm.stay && !arm.grab && !(grip && how);
+    if (wr > 0) {
+      // (a thing that is the same all round is held out, and put down, the way the arm comes: the hand along the reach)
+      const out = () => _w.copy(arm.at).sub(f.getBone(`${side}UpperArm`).getWorldPosition(_a)).setY(0).normalize();
+      if (arm.stay) (to = arm.stay.at), (turn = arm.stay.turn);
+      else if (grip && how && arm.set) {
+        // put down: its base to the place, turned as it is to stand there
+        const lie = arm.set.turn ? arm.set.now.copy(arm.set.turn) : thingTurn(thing, grip, hand, UP, _v.copy(fwd).negate(), arm.set.now, out(), true);
+        handOn(grip, _o.set(...(how.base ?? [0, 0, 0])).applyQuaternion(lie).negate().add(arm.at), lie, at, (to = _pr), (turn = _qr));
+      } else if (grip && how?.level) turn = thingTurn(thing, grip, hand, UP, _v.copy(fwd).negate(), _qr, out(), true).multiply(grip.quaternion);
+      else if (arm.grab && !thing) turn = arm.turn;
+      else turn = arm.how?.turn ?? null;
+      arm.sent.copy(to);
+      arm.turn = turn ? arm.q.copy(turn) : null;
+    }
+    const W = wa + (1 - wa) * wr, k = wr / W;
+    if (wa > 0 && wr > 0) (to = _pa.lerp(to, k)), (turn = turn ? _qa.slerp(turn, k) : _qa);
+    else if (wa > 0) (to = _pa), (turn = _qa);
+    handTo(f, hand, to, W, { turn: turn ?? undefined, pole: plain ? arm.how?.pole : undefined, wrist: plain ? arm.how?.wrist : undefined });
+  }
 }
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 /** Where something that can be looked at is, in the scene. */
 function spot(on: Sight, out: Vector3): Vector3 {

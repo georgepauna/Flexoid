@@ -356,7 +356,8 @@ gives a `Performer`, and `cast.update(dt)` each frame stands in for every flexoi
 2. `Rooms` keeps the bodies out of each other;
 3. every performer **settles**: the push from the others, the last hand's breadth to its place, `keepOut` of what is
    solid, the ground; then the eyes are told where to look, `f.update(dt)` moves the clip and the face on, the
-   `Planter` holds the feet, and last `leanTrunk`, `turnChest`, `turnHead` and `reachTo` are laid over the clip.
+   `Planter` holds the feet, and last `leanTrunk`, `turnChest`, `turnHead` and, for each hand, `handTo` are laid over
+   the clip: a hand that reaches, and a hand that has a thing which says how it is carried.
 
 | call | what it does |
 |---|---|
@@ -365,14 +366,15 @@ gives a `Performer`, and `cast.update(dt)` each frame stands in for every flexoi
 | `play(name, { hold, then })` | a one-shot with the whole body, then the stance again; a clip with `CLIP_INFO.into` goes on into that and stays (the stance is kept for later); a looping clip is `stand` |
 | `goTo(x, z, { pace, face, care, straight, then })` | walks there round `cast.solids`, then turns to `face` (radians, or a `Sight`) |
 | `turnTo(face, then)` | on the spot: under 14° a shuffle with no clip, more with `TurnLeft`/`TurnRight` once or several times, the yaw spread evenly over them |
-| `sit(seat, { pace, care, now, then })` | walks to the front of the seat, turns its back to it and sits down (`SitDown` into `Sit`); `now` seats it at a stroke |
-| `rise({ then })` | gets up (`StandUp`) to stand before the seat |
+| `sit(seat, { pace, care, now, then })` | walks to the front of the seat, turns its back to it and sits down (`SitDown` into `Sit`); `now` seats it at a stroke; a seat with `tuck` is then drawn in |
+| `rise({ then })` | gets up (`StandUp`) to stand before the seat, having pushed a drawn-in one back first |
 | `halt()` | stops and stands |
 | `watch(sight, { head, chest, firm })` | eyes, head and chest on it until `watch(null)` |
-| `reach(hand, sight, { ease, turn, pole, wrist, then })` | the hand goes there and stays until `reach(hand, null)`; `then` when it is there |
+| `reach(hand, sight, { ease, turn, pole, wrist, grasp, then })` | the hand goes there and stays until `reach(hand, null)`; `then` when it is there; on a thing that says where it is taken hold of, the hand goes to those spots and closes (`grasp: false`: to its origin, the hand as it is) |
 | `take(hand, thing, { ease, look, hold, then })` | the hand goes to the thing, closes on it (`f.hold`) and comes back with it |
-| `put(hand, sight, { ease, look, onto, turn, then })` | the hand takes what it holds there, lets go and comes back; the thing is left a child of `onto` |
+| `put(hand, sight, { ease, look, onto, turn, then })` | the hand takes what it holds there, lets go and comes back; the thing is left a child of `onto`, on its `base` and the right way up if it says so |
 | `give(hand, to, { hand, ease, look, then })` | both reach to between their shoulders, the thing changes hands when both are there, both come back |
+| `cast.free(thing)` | out of whoever's hand has it, to stay where it is (a thing knocked away, a hand that lets go in a clip) |
 
 `fixed = true` is for one who sits or lies on something: it is not pushed, not kept out of solids (its chair is one)
 and its feet are left to the clip. `sit` sets it and `rise` clears it.
@@ -391,12 +393,55 @@ no obstacle to this one walk), turns to the seat's `yaw`, and as the clip fades 
 same fifth of a second, so the feet stay where they stood. `rise` is the same backwards. The `Planter` lets go of the
 feet over a moment when it is switched off, not at a stroke, so nothing jumps as the body becomes `fixed`.
 
+A chair at a table stands pulled out, or nobody could step in before it. `tuck` on the `Seat` is how far its sitter
+draws it in once seated (metres, the way it faces), with `chair` (the `Object3D`) and `solid` (its box in
+`cast.solids`) to go along: the hands go down to the sides of the seat, the body, the chair, the solid and the seat's
+own `at` slide in together in two hitches (0.8 s for 20 cm) with the feet let go, and the hands come back. `rise`
+pushes back by as much first, and `place` puts a chair back that its sitter is taken off at a stroke. While it goes
+the performer is `busy`.
+
 **Things in hands.** `take`, `put` and `give` are `reach` with the moment worked out: the thing is the hand's when
 the hand is there, not at a time a scene guessed. While a hand is on its way the eyes go with it (`look: false`
 leaves them where they were), and the head does not go down further for a trunk that bows to the thing. What is put
 down keeps the turn it had in the hand unless `turn` says how it lies. In `give` the other takes it with the empty
 hand that is nearer; the two stand within about 1.2 m of each other first. A hand that is to stay on a thing that
 moves (a door's handle while the door swings) is a plain `reach` on the handle's `Object3D`, let go when the game says.
+
+**A thing that says how it is handled** (`handled(thing, { grasps, mouth, tip, base, up, level })`,
+`src/handling.ts`). A plain `Object3D` is held by its origin in the fist, turned as the fist is. One that declares its
+handling is met by the hand instead:
+
+- **The grasp.** A `SpotGrasp` is a spot for the pad of the thumb and one for the pads of the fingers (and the side
+  the palm is on); a `HandleGrasp` is the middle of a fist on a haft, the way it runs and how thick it is. `gripOn`
+  works out where the hand bone has to be for the pads to lie on the spots, with the hand opened as wide as they are
+  apart (`handOpen`, from the pads of this rig's own fingers: `handPads`), and `bestGrip` picks, of the grasps the
+  thing allows and the turns a `round` one may be taken at, the one the arm comes at most easily. The hand goes to
+  that (`handTo`, so within what a wrist does), the fingers open a little wider than the thing on the way (`f.shape`)
+  and close on the spots as it arrives. A `reach` on a handled thing does all of that without taking it: a hand on a
+  cupboard's handle.
+- **In the hand.** `f.hold(thing, hand, { grip, ease })` sets it in the hand by that grip and not on the grip point,
+  over `ease` seconds from where it lay, so nothing jumps at the moment it is taken. A clip that turns the grip
+  point (`Drink` tips its cup) would turn the thing in the fingers: `f.firmly[hand]`, which a `Performer` sets,
+  keeps a grasped thing fixed to the hand bone whatever the clip does with the grip.
+- **Carried.** A thing that is `level` is kept the right way up as long as it is held: the forearm comes up before
+  the body, elbow at the side, the thing's `up` straight up and its holder's side to the holder, eased in over 0.4 s
+  after it is taken and blended with what the clip does with the arm. Seated, it is kept over the lap. Walking, sitting
+  down, turning: it stays within a degree or two of upright, as far as a wrist turns.
+- **At the mouth.** A clip that brings its hand to the mouth (`CLIP_INFO[name].hands` with `mouth: true`: `Drink`,
+  `Eat`) is read for how near the mouth its hand is, and by that much the thing's own `mouth` point is taken to the
+  lips of this head, wherever the head is turned at that moment (`f.mouthAt`, in the head bone's space), tipped by
+  `tip` degrees. The clip gives the timing and the body; where the thing ends up is the thing's.
+- **Which hand.** Such a clip goes with the hand that holds something when only one does, mirrored if that is not
+  its own (`mouthHand`): nobody says `mirror: true` for a cup in the left hand any more.
+- **Put down.** `put` stands it on its `base` at the spot, its `up` up, turned as it was about that, eases the last
+  of it flat (`cast.lay`), opens the fingers off it and only then takes the hand away.
+- **Handed over.** The one who takes it does so by a grasp of its own, and the giver's fingers open as the other's
+  close; the thing stays the way up it was held between them.
+
+Points are in the thing's own space: +Y up, +X its left, +Z away from the holder. The spots are for a right hand; a
+left hand takes them mirrored. The hand is a clamp along its own length, the thumb's pad nearer the wrist and the
+fingers' beyond: see the head of `src/handling.ts` for what that allows (a cup round its side, a wide thing by a
+chord near its rim) and what it does not (fingers on top and the thumb underneath).
 
 **The way.** `wayRound(from, to, solids, room)` is the shortest way by the corners of the solids, each grown by the
 room a body takes (a visibility graph; a set has a handful of solids, so nothing is cached). A solid that the start
@@ -413,14 +458,16 @@ past that the chest takes half of the rest up to 28°, and the head up to 66°. 
 go, and taken up again only under 110° so that it does not flicker at the edge. Head and chest ease in over about a
 sixth and a quarter of a second. `looks` has the degrees for whoever wants to see them.
 
-**The reach.** `reachTo` with a weight that eases in and out (`ease` seconds; 0 is there at once). Where the thing is
+**The reach.** `handTo` with a weight that eases in and out (`ease` seconds; 0 is there at once). Where the thing is
 further from the shoulder than nine tenths of the arm, the trunk bows to it by what is missing over the shoulder's
 height above the waist, to 35° at most: a burger across a table, a case on a counter.
 
 **Lines.** `f.expression.say(text)` shapes the mouth by the words and returns the seconds they take (`SPEECH_PACE`
 a unit; `speechOf(text)` gives the sounds and the length for a line nobody's mouth says). A scene uses the number to
-keep the line on the screen and to know when the next may begin. It goes by letters, not by a dictionary: good for a
-mouth in a comic, not lip-sync to a recorded voice (drive `expression.mouth` from the sound for that).
+keep the line on the screen and to know when the next may begin. It goes by letters, not by a dictionary, with the
+letters that are written together for one sound taken as one (`sh`, `ch`, `th`, `ph`, `ck`, `ng`, `oo`, `ee`, `ea`,
+`tion`): good for a mouth in a comic in most languages that use these letters, not lip-sync to a recorded voice
+(drive `expression.mouth` from the sound for that).
 
 **The camera** (`src/world/shots.ts`). `closeUp`, `overShoulder` and `twoShot` give a `Framing` (`from`, `at`, `fov`)
 from where heads and shoulders are in that frame, so one shot holds a small body and a tall one, and one who gets up
@@ -433,13 +480,14 @@ and keeps to it while the same `Framing` is filled again. `twoShot` stands off t
 both heads at the picture's `aspect`. `clearView` moves a camera out of bodies and solids. They are places to start
 from: which shot, the cut and the move between are the game's.
 
-**What it does not do.** A thing in a hand is turned as the fist is: a cup carried about is not kept upright.
-Nobody pulls a chair out or pushes it in: the seat is where it is, and a chair at a table has to stand far enough
-from it for a body to step in between. Nothing opens a door by itself: the scene swings it, with a hand on the handle
-if it likes. `Drink`, `Eat` and their like use the clip's own hand unless told (`gesture(name, { mirror: true })` for
-a cup in the left). While a gesture plays the face is the gesture's own unless `expression.face` is set. A watched
-thing in the watcher's own hand turns the head down to the hand, which is seldom meant. Two who are sent to the same
-mark push each other off it.
+**What it does not do.** Without a `Performer` a handled thing sits in the hand by its grasp, but nothing keeps it
+level or takes it to the mouth: that is laid over the clip by the acting layer. The hand is one clamp: the thumb does
+not oppose under the palm, the fingers do not each find their own place, and a thing too wide for it is held by its
+edge. Two hands on one thing (a tray, a box) are the `Carrier`'s, not this. A chair is drawn in after sitting and
+pushed back before rising; nobody pulls one out from under a table to sit on it, so it still has to stand pulled out
+to begin with. Nothing opens a door by itself: the scene swings it, with a hand on the handle if it likes. While a
+gesture plays the face is the gesture's own unless `expression.face` is set. A watched thing in the watcher's own
+hand turns the head down to the hand, which is seldom meant. Two who are sent to the same mark push each other off it.
 
 `demo/preview/cues.ts`, `flat.ts` and `breakfast.ts` are a cue sheet, a set and a scene written against this, and the
 place to look for how it reads in use (`docs/DEVELOPMENT.md`, "The preview app").

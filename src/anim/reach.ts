@@ -44,6 +44,14 @@ export function reachEnd(f: Reacher, hand: Hand): void {
   }
 }
 
+/** The arm as its clip has it, for a look at where the clip alone puts the hand between one `reachTo` and the next (which goes on from there as ever). */
+export function reachClear(f: Reacher, hand: Hand): void {
+  const [upper, lower, wrist] = arm(f, hand);
+  for (const bone of [upper, lower, wrist]) clips(bone);
+  upper.parent!.updateWorldMatrix(true, false);
+  upper.updateWorldMatrix(false, true);
+}
+
 /** Turns a bone in the scene's frame (`by`, which may be `q`), whatever its parents are doing. */
 function turn(bone: Bone, by: Quaternion): void {
   bone.getWorldQuaternion(world).premultiply(by);
