@@ -48,6 +48,8 @@ interface Cell {
   game?: boolean | GameOptions;
   /** Have the game build made in a worker, as a page that must not stall would. */
   worker?: boolean;
+  /** Everything in one grey, lit from the upper left of the view: the sculpt without its paint. */
+  clay?: boolean;
   /** Overrides the config's detail. */
   detail?: number;
   /** Gone limp at `time` of the clip and shown `after` seconds on: `blow` is the bone struck, the way and the speed (m/s), `velocity` the whole body's. */
@@ -216,6 +218,7 @@ for (const [i, cell] of spec.cells.entries()) {
     face.eyes = cell.face.eyes ?? 0;
     face.update(0);
   }
+  const cam0 = { x: Math.sin(((cell.yaw ?? 20) * Math.PI) / 180), z: Math.cos(((cell.yaw ?? 20) * Math.PI) / 180) };
   const paint = cell.paint ?? spec.paint;
   if (paint) new PaintHold(paint === true ? {} : paint).add(cell.glb ? (window as any).__gltf.scene : f.object);
   if ((cell as any).hide) scene.traverse((o: any) => { if (o.isMesh && new RegExp((cell as any).hide).test(o.name)) o.visible = false; });
@@ -234,6 +237,16 @@ for (const [i, cell] of spec.cells.entries()) {
     bone.updateWorldMatrix(true, false);
     const at = bone.localToWorld(new THREE.Vector3(0, 0.36 * hh, 0.1 * hh));
     [tx, ty, tz, dist] = [at.x, at.y, at.z, cell.head * hh];
+  }
+  // the sculpt alone: grey clay under a lamp from the upper left, no paint
+  if (cell.clay) {
+    const clay = new THREE.MeshStandardMaterial({ color: '#c9c9c9', roughness: 0.75 });
+    f.object.traverse((o: any) => { if (o.isMesh) o.material = clay; });
+    scene.environmentIntensity = 0.28;
+    key.intensity = 2.6;
+    key.position.set(1.6 * cam0.x - 1.3 * cam0.z, 1.5 + ty, 1.6 * cam0.z + 1.3 * cam0.x);
+    key.target.position.set(0, ty, 0);
+    scene.add(key.target);
   }
   cam.position.set(tx + Math.sin(yaw) * Math.cos(pitch) * dist, ty + Math.sin(pitch) * dist, tz + Math.cos(yaw) * Math.cos(pitch) * dist);
   cam.lookAt(tx, ty, tz);

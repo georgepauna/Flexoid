@@ -222,8 +222,8 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
       k(shoulderY + 0.084, [0, shoulderY + 0.084, -0.003], sym(0.065, 0.054, 0.065), 2),
       // the torso runs on through the neck, so there is no seam at the collar
       k(nbY, [0, nbY, -0.002], sym(0.06 * nw, 0.054, 0.062), 2),
-      k(nmY, [0, nmY, -0.003], sym(0.055 * nw, 0.048, 0.062), 2),
-      k(neckTop, [0, neckTop, -0.002], sym(0.057 * nk * nw, 0.046 * nk, 0.066 * nk), 2),
+      k(nmY, [0, nmY, -0.003], sym(0.055 * nw, 0.048, 0.06), 2),
+      k(neckTop, [0, neckTop, -0.002], sym(0.057 * nk * nw, 0.046 * nk, 0.059 * nk), 2),
       // carries on up inside the skull, so the nape has no ledge
       k(chinY + 0.46 * hh, [0, chinY + 0.46 * hh, 0.004], sym(0.05 * nk, 0.045 * nk, 0.06 * nk), 2),
     ],
@@ -253,9 +253,9 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     Z,
     [
       k(nbY, [0, nbY, -0.002], sym(0.06 * nw, 0.054, 0.062)),
-      k(nmY, [0, nmY, 0.001], sym(0.053 * nw, 0.05, 0.062)),
-      // the top sits inside the head: narrower than the jaw, and well behind the chin
-      k(neckTop, [0, neckTop, 0.003], sym(0.052 * nk * nw, 0.046 * nk, 0.066 * nk)),
+      k(nmY, [0, nmY, 0.001], sym(0.053 * nw, 0.05, 0.06)),
+      // the top sits inside the head: narrower than the jaw, well behind the chin, and under the back of the skull
+      k(neckTop, [0, neckTop, 0.003], sym(0.052 * nk * nw, 0.046 * nk, 0.059 * nk)),
     ],
     { base: nbY, mid: nmY, top: headY },
     chain3(
@@ -273,36 +273,44 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   // skull and jaw at life size: [height fraction, front z, back z, half width, widest plane z, exponent]
   const UH = hh / 0.235;
   // a narrow jaw also comes to more of a point, a wide one is squarer at the chin
-  const jf = (f: number) => lerp(Math.pow(jw, 1.25), 1, smoothstep(0.02, 0.36, f));
+  const jf = (f: number) => lerp(Math.pow(jw, 1.5), 1, smoothstep(0.02, 0.36, f));
   const SKULL: [number, number, number, number, number, number][] = [
-    // In profile the face is close to upright: the chin sits a little behind the lips and the
-    // forehead rises nearly straight above the brow. From the front the jaw keeps most of the
-    // cheekbones' width down to a clear corner below the ear, then cuts in to a blunt chin.
-    [0.035, 0.084, 0.02, 0.0265, 0.046, 2.45],
-    [0.1, 0.092, -0.022, 0.0405, 0.03, 2.6],
-    [0.19, 0.0915, -0.056, 0.055, 0.0, 2.45],
-    [0.27, 0.0915, -0.067, 0.0605, 0.0, 2.25],
-    [0.36, 0.091, -0.0775, 0.064, 0.001, 2.1],
-    [0.46, 0.0895, -0.0875, 0.067, 0.001, 2.0],
-    [0.56, 0.093, -0.0955, 0.071, -0.005, 2.08],
-    [0.68, 0.0965, -0.1, 0.074, -0.008, 2.1],
-    [0.82, 0.0925, -0.097, 0.0705, -0.012, 2.1],
-    [0.92, 0.072, -0.08, 0.0565, -0.012, 2.05],
-    [0.98, 0.034, -0.046, 0.03, -0.01, 2],
+    // The cranium is a dome, a little squarer than an egg. Below the ears the rings are the jaw alone: each ends
+    // bluntly a finger's breadth behind its widest plane, and that plane goes back as it goes up, so the widest
+    // points make the line of the jaw from the chin to its corner under the ear, the backs behind them the plane
+    // under it, and the neck comes out from under the jaw instead of the head hanging down round it.
+    // (flat under the chin back to the throat: the first ring is nearly as big as the next, a finger's breadth up)
+    [0.012, 0.079, 0.026, 0.0215, 0.052, 2.3],
+    [0.04, 0.0862, 0.016, 0.0285, 0.05, 2.35],
+    [0.085, 0.089, 0.006, 0.0385, 0.04, 2.35],
+    [0.14, 0.0905, -0.012, 0.0485, 0.02, 2.3],
+    [0.2, 0.0915, -0.03, 0.0558, 0.002, 2.3],
+    [0.27, 0.092, -0.047, 0.0592, 0.0, 2.25],
+    [0.36, 0.091, -0.0785, 0.064, 0.001, 2.12],
+    [0.46, 0.089, -0.089, 0.0675, 0.001, 2.03],
+    [0.56, 0.0925, -0.096, 0.0705, -0.004, 2.05],
+    [0.68, 0.09, -0.1, 0.073, -0.009, 2.08],
+    [0.8, 0.0795, -0.097, 0.069, -0.013, 2.08],
+    [0.89, 0.063, -0.085, 0.058, -0.015, 2.05],
+    [0.95, 0.044, -0.065, 0.042, -0.015, 2.02],
+    [0.985, 0.024, -0.04, 0.023, -0.013, 2],
   ];
 
   // faces differ: long or broad, the lower face hollow or full (where a child's is round), the chin small and set back or jutting
   const full = P.cheeks - 1;
   const jut = P.chin - 1;
-  const lower = (f: number, at: number[]) => (f < 0.07 ? at[0] : f < 0.15 ? at[1] : f < 0.23 ? at[2] : f < 0.32 ? at[3] : f < 0.4 ? at[4] : f < 0.5 ? (at[5] ?? 0) : 0);
-  const wide = (f: number) => P.faceWidth * (1 + full * (full > 0 ? 1 : 0.6) * lower(f, [0.05, 0.22, 0.42, 0.48, 0.32, 0.12])) * (1 + jut * lower(f, [0.3, 0.06, 0, 0, 0]));
-  const fore = (f: number) => jut * lower(f, [0.012, 0.008, 0.002, 0, 0]);
+  const bell = (f: number, at: number, w: number) => Math.exp(-((f - at) * (f - at)) / (w * w));
+  // (smooth in height, or the rings show as rolls)
+  const cheek = (f: number) => 0.47 * bell(f, 0.25, f < 0.25 ? 0.13 : 0.15);
+  const low = (f: number) => 1 - smoothstep(0.03, 0.17, f);
+  const wide = (f: number) => P.faceWidth * (1 + full * (full > 0 ? 1 : 0.6) * cheek(f)) * (1 + 0.45 * jut * low(f));
+  const fore = (f: number) => 0.012 * jut * (1 - smoothstep(0.03, 0.2, f));
+  // a heavy jaw is square at its corner and across the chin, full cheeks round the whole lower face out
+  const square = (f: number) => 0.5 * Math.max(0, jw - 1) * (1 - smoothstep(0.2, 0.34, f)) + 0.25 * Math.max(0, full) * bell(f, 0.22, 0.12);
   const skull: TubeKeyDef[] = [
-    k(chinY, [0, chinY, headZ + (0.046 + 0.5 * fore(0)) * UH], 0),
-    ...SKULL.map(([f, zF, zB, rx, zc, e]) =>
-      k(chinY + f * hh, [0, chinY + f * hh, headZ + zc * UH], sym(rx * jf(f) * wide(f) * UH, (zF + fore(f) - zc) * UH, (zc - zB) * UH), e + 0.25 * Math.max(0, full) * lower(f, [0, 0.3, 0.6, 0.4, 0])),
-    ),
-    k(crownY, [0, crownY, headZ - 0.008 * UH], 0),
+    k(chinY, [0, chinY, headZ + (0.052 + 0.5 * fore(0)) * UH], 0),
+    ...SKULL.map(([f, zF, zB, rx, zc, e]) => k(chinY + f * hh, [0, chinY + f * hh, headZ + zc * UH], sym(rx * jf(f) * wide(f) * UH, (zF + fore(f) - zc) * UH, (zc - zB) * UH), e + square(f))),
+    k(crownY, [0, crownY, headZ - 0.013 * UH], 0),
   ];
   const head = new Tube(
     'head',
