@@ -7,7 +7,7 @@ import { presetItem, randomise, stepPreset } from './lists';
 import { floorLabel, gridFloor, SKY } from './stage';
 import { Ledges, Load, Tower } from './climb';
 import { Doing } from './doing';
-import { Footing } from './footing';
+import { Footing, outOfBoxes } from './footing';
 import { Others } from './others';
 import { Body, Crate, Deck, Effects, Fan, Impact, noEffects, Pad, Pendulum, Platform, Sweeper, Thing, Treadmill, Turntable } from './things';
 import type { Action, Menu } from './ui';
@@ -165,6 +165,7 @@ export class World implements View {
     this.does.struck();
     this.does.reset();
     this.foot.reset();
+    this.foot.moved();
     this.free();
   }
   private free(): void {
@@ -412,6 +413,7 @@ export class World implements View {
     const rise = this.foot.after(sim);
     if (rise) (b.pos.copy(rise.at), (this.yaw = rise.yaw), (this.state = 'up'), (this.gait = rise.clip));
     else if (this.foot.limp) (this.foot.hips(_shin), b.pos.set(_shin.x, this.floorAt(_shin.x, _shin.z), _shin.z));
+    this.foot.drape(sim, this.fx.push);
     this.others.after(sim, a, b, this.yaw, this.show);
     a.root.updateMatrixWorld(true);
     PROBES.forEach(([name, r], i) => {
@@ -431,6 +433,7 @@ export class World implements View {
     if (ok(p.x + dx, p.z + dz)) (p.x += dx), (p.z += dz);
     else if (ok(p.x + dx, p.z)) p.x += dx;
     else if (ok(p.x, p.z + dz)) p.z += dz;
+    if (this.state !== 'down' && !this.does.busy) outOfBoxes(p, this.solids(this.body), 0.03);
     const c = this.crate, h = c.size / 2;
     if (p.y > c.pos.y + c.size - 0.1) return;
     const nx = THREE.MathUtils.clamp(p.x, c.pos.x - h, c.pos.x + h), nz = THREE.MathUtils.clamp(p.z, c.pos.z - h, c.pos.z + h);

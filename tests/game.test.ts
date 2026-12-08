@@ -361,7 +361,7 @@ describe('game build', () => {
         expect(Object.keys(prim.attributes).sort()).toEqual(['COLOR_0', 'NORMAL', 'POSITION', 'TEXCOORD_0', '_INKID']);
         expect(node('thing_sword').skin).toBeUndefined();
         expect(json.meshes.length).toBe(2);
-        expect(json.skins[0].joints.length).toBe(45);
+        expect(json.skins[0].joints.length).toBe(47);
       }
       // given back, it is the figure's again
       f.thing('backR', false);

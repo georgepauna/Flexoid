@@ -130,6 +130,7 @@ export class App {
     this.view?.leave();
     this.view = next;
     this.hud.dock.replaceChildren();
+    this.hud.side.replaceChildren();
     this.hud.overlay.replaceChildren();
     next.enter();
     this.menu.setRoot(() => next.menu());

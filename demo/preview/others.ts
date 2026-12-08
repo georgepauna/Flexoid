@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { BoneName, ClipName, Contact, Solid, leanTrunk, Locomotion, MeetEvent, Met, Planter, PRESETS, Room, Rooms, steer, Terrain, turnChest, turnHead } from '../../src';
 import { Actor } from './actor';
-import { Footing } from './footing';
+import { Footing, outOfBoxes } from './footing';
 import type { App } from './app';
 import { Body, Impact, noEffects, Pad, Thing } from './things';
 
@@ -22,6 +22,8 @@ class Other {
   readonly body: Body = { pos: new THREE.Vector3(), radius: 0.28, height: 1.75, grounded: true, probes: PROBES.map(([name, r]) => ({ name, p: new THREE.Vector3(), r })) };
   readonly room: Room = { at: this.body.pos, radius: 0.28, height: 1.75, going: new THREE.Vector3(), mass: 70 };
   readonly drift = new THREE.Vector3();
+  /** The wind where it stands, for what it wears. */
+  readonly wind = new THREE.Vector3();
   readonly foot: Footing;
   /** Its feet held where they come down, as the player's are. */
   readonly feet: Planter;
@@ -210,6 +212,7 @@ export class Others {
       const fx = noEffects();
       for (const t of things) if (!(t instanceof Pad)) t.affect?.(b, fx, sim);
       for (const imp of fx.impacts) this.struck(o, imp);
+      o.wind.copy(fx.push);
       const want = o.think(sim, [r, this.crate, ...this.list.filter((x) => x !== o).map((x) => x.room)], _v);
       const asks = want * o.met.slow;
       if (want > 0.1) o.yaw = turnTo(o.yaw, Math.atan2(_v.x, _v.z), 5 * sim);
@@ -246,6 +249,7 @@ export class Others {
     const p = b.pos, ok = (x: number, z: number) => this.floorAt(x, z) <= p.y + 0.36 && Math.abs(x) < 34 && Math.abs(z) < 34;
     if (ok(p.x + dx, p.z)) p.x += dx;
     if (ok(p.x, p.z + dz)) p.z += dz;
+    outOfBoxes(p, this.solids(b), 0.03);
     p.y = Math.max(0, this.floorAt(p.x, p.z));
   }
   /** The others who stand, as posts for a body that falls against them. */
@@ -284,6 +288,7 @@ export class Others {
       const rise = o.foot.after(sim);
       if (rise) (b.pos.copy(rise.at), (o.yaw = rise.yaw), (o.state = 'up'), o.feet.reset());
       else if (o.foot.limp) (o.foot.hips(_w), b.pos.set(_w.x, Math.max(0, this.floorAt(_w.x, _w.z)), _w.z));
+      o.foot.drape(sim, o.wind);
       // the one who stands looks at whoever is near, as far as a neck goes
       let look = 0;
       if (!o.walks && o.state === 'free') {

@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
+import { wristStrain, anklePoint, forearmTurn, hipRoll, shoulderWrung, clampFoot, clampForearm, clampNeck, clampShoulder, clampSpine, eased, leastReach, limiting, rangeOf } from './limits';
 import { BONE_DEFS, BONE_NAMES, BONE_PARENT, BoneName, FINGERS } from '../core/bones';
 import type { Aside, Kept } from '../carry';
 import { GRIP_LEAN } from '../hold';
@@ -408,6 +409,8 @@ export class Solver {
       p.hipsOffset.y -= 0.03 * st;
       p.hipsOffset.z -= 0.018 * st;
     }
+    // no back and no neck bends further than they do, whatever the clip and the stoop add up to (before anything hangs on where the chest is)
+    if (limiting.on) (clampSpine(p.q.Spine, p.q.Chest), clampNeck(p.q.Neck, p.q.Head));
     // cloth over the place the clip goes to, held back on its own bone
     const under = this.carry?.under;
     if (under && p.aside > 0) p.q[under.bone].copy(ypr(under.to[0] * p.aside, under.to[1] * p.aside, under.to[2] * p.aside));
@@ -423,46 +426,63 @@ export class Solver {
       // flat on the floor) or on the heel (toes up)
       const ground = new Vector3(d.hipX * s + f.x * this.legLen, f.y * this.legLen, f.z * this.legLen);
       const yawQ = ry(s * f.yaw);
-      const footQ = yawQ.clone().multiply(rx(f.pitch));
-      const ft = d.footLen / 0.272;
-      // the heel's edge, where a foot with its toes up meets the floor
-      const heelZ = 0.06 * ft;
-      const pivot = f.pitch >= 0 ? new Vector3(0, this.toesY, d.toesZ) : new Vector3(0, 0, -heelZ);
-      const ankle = ground
-        .clone()
-        .add(pivot.clone().applyQuaternion(yawQ))
-        .add(new Vector3(0, d.ankleY, 0).sub(pivot).applyQuaternion(footQ));
-      const free = clamp(f.free, 0, 1);
-      if (free > 0) ankle.lerp(_v.copy(ground).setY(ground.y + d.ankleY), free);
-      // two-bone IK, knee pointing forward (following the foot's yaw a little)
-      const L1 = d.legU;
-      const L2 = d.legL;
-      const to = ankle.clone().sub(hip);
-      const dist = clamp(to.length(), 0.05, (L1 + L2) * 0.9995);
-      const dir = to.normalize();
-      const pole = new Vector3(0, 0, 1).applyQuaternion(ry(s * f.yaw * 0.6)).applyQuaternion(_q.copy(hipsQ));
-      pole.addScaledVector(dir, -pole.dot(dir));
-      if (pole.lengthSq() < 1e-6) pole.set(0, 0, 1);
-      pole.normalize();
-      const cosHip = clamp((L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist), -1, 1);
-      const cosKnee = clamp((L1 * L1 + L2 * L2 - dist * dist) / (2 * L1 * L2), -1, 1);
-      const aHip = Math.acos(cosHip);
-      const flex = Math.PI - Math.acos(cosKnee);
-      const thigh = dir.clone().multiplyScalar(Math.cos(aHip)).addScaledVector(pole, Math.sin(aHip));
-      _y.copy(thigh).negate();
-      _z.copy(pole).addScaledVector(_y, -pole.dot(_y)).normalize();
-      _x.crossVectors(_y, _z).normalize();
-      const upperW = basisQuat(_x, _y, _z);
-      const lowerLocal = new Quaternion().setFromAxisAngle(AX, flex);
-      const lowerW = upperW.clone().multiply(lowerLocal);
-      p.q[(P + 'UpperLeg') as BoneName].copy(hipsQ.clone().invert().multiply(upperW));
-      p.q[(P + 'LowerLeg') as BoneName].copy(lowerLocal);
-      p.q[(P + 'Foot') as BoneName].copy(lowerW.clone().invert().multiply(footQ));
-      // toes stay flat while the heel peels off the ground, and straighten only as far as
-      // the height of the ball lets them: their tips never dip into the floor
-      const up = Math.max(0, f.pitch);
-      const droop = Math.asin(clamp((f.y * this.legLen) / (0.17 * ft), 0, 1)) / DEG; // long enough for a pointed boot
-      p.q[(P + 'Toes') as BoneName].copy(rx(-Math.max(0, up - droop) * (1 - free)));
+      // an ankle folds no further than it does: where the shin comes too far over the foot the heel is let up (and
+      // a foot pointed past what it points is let back), about the same point of the sole, and the leg is solved again
+      let lift = 0, swivel = 0;
+      for (let pass = 0; ; pass++) {
+        const pitch = f.pitch + lift;
+        const footQ = yawQ.clone().multiply(rx(pitch));
+        const ft = d.footLen / 0.272;
+        // the heel's edge, where a foot with its toes up meets the floor
+        const heelZ = 0.06 * ft;
+        const pivot = pitch >= 0 ? new Vector3(0, this.toesY, d.toesZ) : new Vector3(0, 0, -heelZ);
+        const ankle = ground
+          .clone()
+          .add(pivot.clone().applyQuaternion(yawQ))
+          .add(new Vector3(0, d.ankleY, 0).sub(pivot).applyQuaternion(footQ));
+        const free = clamp(f.free, 0, 1);
+        if (free > 0) ankle.lerp(_v.copy(ground).setY(ground.y + d.ankleY), free);
+        // two-bone IK, knee pointing forward (following the foot's yaw a little)
+        const L1 = d.legU;
+        const L2 = d.legL;
+        const to = ankle.clone().sub(hip);
+        // (nor a knee: 160 degrees is sat on the heels)
+        const dist = clamp(to.length(), limiting.on ? leastReach(L1, L2, 160) : 0.05, (L1 + L2) * 0.9995);
+        const dir = to.normalize();
+        const pole = new Vector3(0, 0, 1).applyQuaternion(ry(s * f.yaw * 0.6)).applyQuaternion(_q.copy(hipsQ));
+        pole.addScaledVector(dir, -pole.dot(dir));
+        if (pole.lengthSq() < 1e-6) pole.set(0, 0, 1);
+        pole.normalize();
+        // (the knee swung round the line from hip to ankle, as far as the thigh would otherwise be wrung in its socket)
+        if (swivel) pole.applyAxisAngle(dir, -swivel);
+        const cosHip = clamp((L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist), -1, 1);
+        const cosKnee = clamp((L1 * L1 + L2 * L2 - dist * dist) / (2 * L1 * L2), -1, 1);
+        const aHip = Math.acos(cosHip);
+        const flex = Math.PI - Math.acos(cosKnee);
+        const thigh = dir.clone().multiplyScalar(Math.cos(aHip)).addScaledVector(pole, Math.sin(aHip));
+        _y.copy(thigh).negate();
+        _z.copy(pole).addScaledVector(_y, -pole.dot(_y)).normalize();
+        _x.crossVectors(_y, _z).normalize();
+        const upperW = basisQuat(_x, _y, _z);
+        const lowerLocal = new Quaternion().setFromAxisAngle(AX, flex);
+        const lowerW = upperW.clone().multiply(lowerLocal);
+        p.q[(P + 'UpperLeg') as BoneName].copy(hipsQ.clone().invert().multiply(upperW));
+        p.q[(P + 'LowerLeg') as BoneName].copy(lowerLocal);
+        p.q[(P + 'Foot') as BoneName].copy(lowerW.clone().invert().multiply(footQ));
+        // toes stay flat while the heel peels off the ground, and straighten only as far as
+        // the height of the ball lets them: their tips never dip into the floor
+        const up = Math.max(0, pitch);
+        const droop = Math.asin(clamp((f.y * this.legLen) / (0.17 * ft), 0, 1)) / DEG; // long enough for a pointed boot
+        p.q[(P + 'Toes') as BoneName].copy(rx(-Math.max(0, up - droop) * (1 - free)));
+        if (!limiting.on || pass === 3) break;
+        const point = anklePoint(p.q[(P + 'Foot') as BoneName]), range = rangeOf('ankle', 'point'), want = eased(point, range.min, range.max);
+        const roll = hipRoll(p.q[(P + 'UpperLeg') as BoneName], side === 'R'), turn = rangeOf('hip', 'roll'), back = eased(roll, turn.min, turn.max) - roll;
+        if (Math.abs(want - point) < 0.05 && Math.abs(back) < 0.05) break;
+        lift += want - point;
+        swivel += s * back * DEG;
+      }
+      // and what is left (a foot rolled or turned on its shin as no ankle goes) is taken off the foot itself
+      if (limiting.on) clampFoot(p.q[(P + 'Foot') as BoneName], p.q[(P + 'Toes') as BoneName]);
     }
 
     // over a mouth it leaves across its own length a hand has its fingers hooked in: all the way where the place's way out is 45 degrees or more from back along the hand
@@ -519,6 +539,7 @@ export class Solver {
     }
 
     // arms sent to a point: two-bone IK from the shoulder to the wrist
+    const took = { L: false, R: false };
     for (const side of ['L', 'R'] as const) {
       const first = side === 'L' ? p.reachL : p.reachR;
       const list = (first ? [first, ...p.over[side]] : p.over[side]).filter((r) => (r.mix ?? 1) > 0);
@@ -550,22 +571,34 @@ export class Solver {
       // the turn of the upper arm and the bend of the elbow that put the wrist at a point (which is used up)
       const bend = (goal: Vector3, e: readonly number[] = ELBOW) => {
         const to = goal.sub(root);
-        const dist = clamp(to.length(), Math.abs(L1 - L2) + 0.02, (L1 + L2) * 0.999);
+        // (an elbow folds so far and no further)
+        const dist = clamp(to.length(), limiting.on ? leastReach(L1, L2, rangeOf('elbow', 'flex').max) : Math.abs(L1 - L2) + 0.02, (L1 + L2) * 0.999);
         const dir = to.normalize();
-        const pole = new Vector3(e[0] * s, e[1], e[2]).applyQuaternion(chestQ);
-        pole.addScaledVector(dir, -pole.dot(dir));
-        if (pole.lengthSq() < 1e-6) pole.set(0, -1, 0).addScaledVector(dir, dir.y);
-        pole.normalize();
-        const cosA = clamp((L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist), -1, 1);
-        const upper = dir.clone().multiplyScalar(cosA).addScaledVector(pole, Math.sqrt(1 - cosA * cosA));
-        const fore = dir.clone().multiplyScalar(dist).addScaledVector(upper, -L1).normalize();
-        // the arm runs along its own x; the elbow folds the forearm towards z
-        _x.copy(upper).multiplyScalar(s);
-        _z.copy(fore).addScaledVector(upper, -fore.dot(upper));
-        if (_z.lengthSq() < 1e-8) _z.copy(pole).negate();
-        _z.normalize();
-        _y.crossVectors(_z, _x).normalize();
-        return { upperW: basisQuat(_x, _y, _z), flex: Math.acos(clamp(upper.dot(fore), -1, 1)), wrist: root.clone().addScaledVector(upper, L1).addScaledVector(fore, L2) };
+        const chestInv = chestQ.clone().invert();
+        // the elbow is where the reach says, swung round the line from shoulder to wrist as far as the upper arm would otherwise be wrung in its socket
+        for (let pass = 0, swivel = 0; ; pass++) {
+          const pole = new Vector3(e[0] * s, e[1], e[2]).applyQuaternion(chestQ);
+          pole.addScaledVector(dir, -pole.dot(dir));
+          if (pole.lengthSq() < 1e-6) pole.set(0, -1, 0).addScaledVector(dir, dir.y);
+          pole.normalize();
+          if (swivel) pole.applyAxisAngle(dir, swivel);
+          const cosA = clamp((L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist), -1, 1);
+          const upper = dir.clone().multiplyScalar(cosA).addScaledVector(pole, Math.sqrt(1 - cosA * cosA));
+          const fore = dir.clone().multiplyScalar(dist).addScaledVector(upper, -L1).normalize();
+          // the arm runs along its own x; the elbow folds the forearm towards z
+          _x.copy(upper).multiplyScalar(s);
+          _z.copy(fore).addScaledVector(upper, -fore.dot(upper));
+          if (_z.lengthSq() < 1e-8) _z.copy(pole).negate();
+          _z.normalize();
+          _y.crossVectors(_z, _x).normalize();
+          const upperW = basisQuat(_x, _y, _z);
+          const wrung = limiting.on && pass < 3 ? shoulderWrung(_q.copy(chestInv).multiply(upperW), side === 'R') : 0;
+          if (Math.abs(wrung) > 0.05) {
+            swivel += s * wrung * DEG;
+            continue;
+          }
+          return { upperW, flex: Math.acos(clamp(upper.dot(fore), -1, 1)), wrist: root.clone().addScaledVector(upper, L1).addScaledVector(fore, L2) };
+        }
       };
       // how far a reach turns the hand to the handle of the clip's thing
       const turnOf = (r: Reach) => (kept && this.carry ? clamp(r.hand ?? (r.space === 'carry' ? 1 : 0), -1, 1) : 0);
@@ -575,6 +608,7 @@ export class Solver {
        * by what the grip point is off.
        */
       const taking = (r: Reach, hand: number, kept: { at: Vector3; q: Quaternion }, carry: NonNullable<Solver['carry']>) => {
+        took[side] = true;
         const g = carry.grips[side];
         const pull = carry.kept.pull;
         const inside = !!carry.kept.inside && hand > 0;
@@ -611,6 +645,15 @@ export class Solver {
           const angle = 2 * Math.acos(clamp(Math.abs(rest.w), 0, 1));
           if (angle > WRIST) rest.slerp(_q.identity(), 1 - WRIST / angle);
           handW.premultiply(turned).premultiply(rest);
+          if (limiting.on) {
+            // no further than a forearm turns and a wrist bends: the hand is then not quite along the handle, and the wrist is solved for where that leaves the grip
+            const ql = new Quaternion().setFromAxisAngle(AY, -s * got.flex).multiply(_q.setFromAxisAngle(AX, roll / 2));
+            const local = got.upperW.clone().multiply(ql).invert().multiply(handW);
+            if (clampForearm(side === 'R', ql, local)) {
+              roll = 2 * forearmTurn(ql) * DEG;
+              handW.copy(got.upperW).multiply(ql).multiply(local);
+            }
+          }
           off.copy(g.position).multiplyScalar(1 / this.K).applyQuaternion(handW);
           if (!base) continue;
           // no further out than the arm can follow
@@ -627,6 +670,25 @@ export class Solver {
         }
         return { got, handW, roll };
       };
+      /**
+       * A hand that is turned as it is in the world, on an arm that is bent as it is: how much of the forearm's turn
+       * the elbow's bone has and how much the wrist's. The hand is the same for any share, the wrist is not: the
+       * forearm under it is turned, from the turn it would have had, as far as leaves the wrist a bend a wrist has.
+       */
+      const shared = (got: { upperW: Quaternion; flex: number }, handW: Quaternion, roll: number) => {
+        const ql = new Quaternion(), qh = new Quaternion();
+        const split = (r: number) => (ql.setFromAxisAngle(AY, -s * got.flex).multiply(_q.setFromAxisAngle(AX, r / 2)), qh.copy(got.upperW).multiply(ql).invert().multiply(handW));
+        split(roll);
+        let strain = limiting.on ? wristStrain(side === 'R', ql, qh) : 0;
+        // (a hundredth of a degree is none: a wrist that has been eased to the end of its range is at it, not past it)
+        for (let step = 0.4; strain > 0.01 && step > 0.0005; ) {
+          const best = [roll - step, roll + step].filter((r) => Math.abs(r) <= ROLL).map((r) => (split(r), [wristStrain(side === 'R', ql, qh), r])).sort((a, b) => a[0] - b[0] || Math.abs(a[1]) - Math.abs(b[1]))[0];
+          if (best && best[0] < strain - 0.01) [strain, roll] = best;
+          else step /= 2;
+        }
+        split(roll);
+        return { ql, qh, strain: strain > 0.01 ? strain : 0 };
+      };
       const set = (upperW: Quaternion, ql: Quaternion, qh: Quaternion, mix: number) => {
         p.q[(P + 'UpperArm') as BoneName].slerp(shoulderW.clone().invert().multiply(upperW), mix);
         p.q[(P + 'LowerArm') as BoneName].slerp(ql, mix);
@@ -639,8 +701,8 @@ export class Solver {
         if (r.space === 'carry' || hand !== 0) {
           if (!kept || !this.carry) continue;
           const { got, handW, roll } = taking(r, hand, kept, this.carry);
-          const ql = new Quaternion().setFromAxisAngle(AY, -s * got.flex).multiply(_q.setFromAxisAngle(AX, roll / 2));
-          set(got.upperW, ql, got.upperW.clone().multiply(ql).invert().multiply(handW), mix);
+          const { ql, qh } = shared(got, handW, roll);
+          set(got.upperW, ql, qh, mix);
           continue;
         }
         const { upperW, flex } = bend(point(r), r.elbow);
@@ -677,11 +739,21 @@ export class Solver {
       const handW = new Quaternion();
       for (const h of hands) handW.slerp(h.handW ?? lowerW.clone().multiply(rx(-h.roll)).multiply(posed), h.t);
       const rel = lowerW.clone().invert().multiply(handW).multiply(_q.copy(posed).invert());
-      const roll = clamp(2 * Math.atan2(rel.x * Math.sign(rel.w || 1), Math.abs(rel.w)), -ROLL, ROLL);
-      const ql = new Quaternion().setFromAxisAngle(AY, -s * got.flex).multiply(_q.setFromAxisAngle(AX, roll / 2));
-      set(got.upperW, ql, got.upperW.clone().multiply(ql).invert().multiply(handW), weight);
+      const { ql, qh, strain } = shared(got, handW, clamp(2 * Math.atan2(rel.x * Math.sign(rel.w || 1), Math.abs(rel.w)), -ROLL, ROLL));
+      // what is left is taken off the wrist: the hand is then not quite as the places had it (it is between them, on nothing)
+      if (strain > 0) clampForearm(side === 'R', ql, qh);
+      set(got.upperW, ql, qh, weight);
     }
     this.apart(p, chestQ, chestP);
+    if (limiting.on)
+      for (const [P, side, right] of [['Left', 'L', false], ['Right', 'R', true]] as const) {
+        const q = (bone: string) => p.q[(P + bone) as BoneName];
+        // an arm posed by its angles is brought into what a shoulder does; one sent to a point keeps its wrist there, and only its elbow and wrist are seen to
+        const sent = [side === 'L' ? p.reachL : p.reachR, ...p.over[side]].some((r) => r && (r.mix ?? 1) > 0);
+        if (!sent) clampShoulder(right, q('Shoulder'), q('UpperArm'));
+        // (a hand solved onto a handle has had its wrist seen to there: turned now, its grip would come off the thing)
+        clampForearm(right, q('LowerArm'), q('Hand'), !took[side]);
+      }
     return {
       q: BONE_NAMES.map((n) => p.q[n].clone()),
       hips: hipsP.multiplyScalar(this.K),

@@ -86,6 +86,9 @@ export class Load implements Thing {
   }
   update(): void {}
   afford(): Affordance[] {
+    // (it lies as it was last put down)
+    const q = this.object.quaternion;
+    this.what.yaw = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x));
     return this.carried ? [] : [this.what];
   }
 }

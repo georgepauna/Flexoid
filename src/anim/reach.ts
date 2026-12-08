@@ -59,8 +59,12 @@ function turn(bone: Bone, by: Quaternion): void {
  * keeps the turn the clip gave it, so a palm held out stays held out. `weight` is how far of the way it goes (0: the
  * arm is left alone), which is how a reach is eased in and out. Past the arm's length the arm is straight toward the
  * point. Gives back how far the grip point still is from where it was sent.
+ *
+ * `how` is for a hand laid on something: `turn` is the turn the hand is to have in the scene (reached by `weight` as
+ * the place is), `pole` the side the elbow is to be on (a direction in the scene, off the line from shoulder to
+ * wrist), and with `wrist` it is the wrist that goes to the point, not the grip.
  */
-export function reachTo(f: Reacher, hand: Hand, target: Vector3, weight = 1): number {
+export function reachTo(f: Reacher, hand: Hand, target: Vector3, weight = 1, how?: { turn?: Quaternion; pole?: Vector3; wrist?: boolean }): number {
   const [upper, lower, wrist] = arm(f, hand), grip = f.grips[hand];
   for (const bone of [upper, lower, wrist]) clips(bone);
   const was = [upper, lower, wrist].map((bone, i) => from[i].copy(bone.quaternion));
@@ -71,7 +75,13 @@ export function reachTo(f: Reacher, hand: Hand, target: Vector3, weight = 1): nu
   wrist.getWorldPosition(W);
   grip.getWorldPosition(G);
   wrist.getWorldQuaternion(handWas);
-  goal.copy(G).lerp(target, Math.min(Math.max(weight, 0), 1));
+  const k = Math.min(Math.max(weight, 0), 1);
+  if (how?.turn) {
+    // the hand turned as asked: the grip point goes round the wrist with it
+    G.sub(W).applyQuaternion(q.copy(handWas).invert()).applyQuaternion(handWas.slerp(how.turn, k)).add(W);
+  }
+  if (how?.wrist) G.copy(W);
+  goal.copy(G).lerp(target, k);
   // where the wrist has to be for the grip point to be there: the hand does not turn
   w1.copy(goal).sub(G).add(W);
   const a = S.distanceTo(E), b = E.distanceTo(W);
@@ -89,6 +99,7 @@ export function reachTo(f: Reacher, hand: Hand, target: Vector3, weight = 1): nu
   pole.copy(e1).addScaledVector(v, -e1.dot(v)).applyQuaternion(q.setFromUnitVectors(v, n));
   u.set(0.35 * side, -1, -0.3).normalize().applyQuaternion(world);
   pole.addScaledVector(u.addScaledVector(n, -u.dot(n)), HINGE * a);
+  if (how?.pole) pole.normalize().lerp(u.copy(how.pole).addScaledVector(n, -how.pole.dot(n)).normalize(), k);
   if (pole.lengthSq() < 1e-8) pole.set(0, -1, 0).addScaledVector(n, n.y);
   if (pole.lengthSq() < 1e-8) pole.set(0, 0, -1);
   pole.normalize();
@@ -112,5 +123,5 @@ export function reachTo(f: Reacher, hand: Hand, target: Vector3, weight = 1): nu
   wrist.quaternion.copy(parent.multiply(handWas));
   wrist.updateWorldMatrix(false, true);
   [upper, lower, wrist].forEach((bone, i) => keep(bone, was[i]));
-  return grip.getWorldPosition(G).distanceTo(goal);
+  return (how?.wrist ? wrist : grip).getWorldPosition(G).distanceTo(goal);
 }

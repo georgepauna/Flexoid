@@ -127,6 +127,32 @@ export function stride(stance: number, front: number, back: number, swing: [numb
 }
 
 
+/**
+ * `stride` with the swing as one throw of the leg and nothing in it that jerks. Off the ground the foot is still going
+ * back as fast as the ground was (it lifts before it comes forward, and trails behind the body: `carry`, the share of
+ * the swing over which that dies away), is thrown through, and is out ahead and already being drawn back at the
+ * ground's speed as it comes down (`reach`, the same at that end: how far it is out before it lands). Its speed and
+ * its change of speed have no step in them at either end. `open` holds the foot back longer and has it ahead sooner:
+ * the legs are apart for more of the stride and pass each other quickly, as in a run.
+ */
+export function strideThrown(stance: number, front: number, back: number, carry = 0.2, reach = carry, open = 0): (u: number) => number {
+  const v = -(front + back) / stance, T = 1 - stance, W = v * T, D = front + back;
+  // going at the ground's speed and easing off it over `over`: how far that takes it
+  const coast = (k: number, over: number) => {
+    if (over <= 0) return 0;
+    const x = Math.min(k / over, 1);
+    return over * (x - x * x * x + (x * x * x * x) / 2);
+  };
+  const thrown = D - W * (carry + reach) / 2;
+  return (u: number) => {
+    u -= Math.floor(u);
+    if (u < stance) return front + v * u;
+    const k = (u - stance) / T, sin = Math.sin(Math.PI * k);
+    const w = k - open * Math.sin(2 * Math.PI * k) * sin * sin;
+    return -back + W * (coast(k, carry) - coast(1 - k, reach) + reach / 2) + thrown * w * w * w * (10 - 15 * w + 6 * w * w);
+  };
+}
+
 const TAU = Math.PI * 2;
 const _lean = new Quaternion(), _X = new Vector3(1, 0, 0), _Z = new Vector3(0, 0, 1);
 
@@ -141,7 +167,9 @@ export interface Running {
   /** How high the foot comes up behind and the knee in front (1: a steady run), and how far the foot reaches before it comes down. */
   lift?: number;
   reach?: number;
-  /** How far the hips give over the standing foot, and how low they ride. */
+  /** The share of the swing over which the foot goes on back behind the body after it has left the ground: the leg trails. */
+  trail?: number;
+  /** How far the hips give over the standing foot (left out: as far as the time in the air asks), and how low they ride. */
   deep?: number;
   low?: number;
   /** The lean of the pelvis and of the back, the turn of the pelvis and of the chest against it. */
@@ -164,21 +192,27 @@ export interface Running {
  */
 export function runner(o: Running): PoseFn {
   const ST = o.stance, lift = o.lift ?? 1, reach = o.reach ?? 1;
-  // the moments of the swing, written for a foot that is down for 0.3 of the stride, fitted to this one's
-  const sw = (u: number) => ST + ((u - 0.3) / 0.7) * (1 - ST);
+  // the swing has three parts: in the air behind the body, through under it while the other foot is down, and in the
+  // air again ahead of it. `sw` takes a share of the swing to its moment of the stride; `A` and `B` are where the parts meet
+  const sw = (k: number) => ST + k * (1 - ST), A = (0.5 - ST) / (1 - ST), B = 0.5 / (1 - ST), fore = (k: number) => B + k * (1 - B);
   const st = (u: number) => (u / 0.3) * ST;
+  // thrown off the foot, the leg trails where it pushed from and the other is already out ahead: the stride is open
+  // while the body is in the air, and the legs pass each other only over the foot that is down
   const z = paced((k) =>
-    stride(ST, o.front * k, o.back * k, [[sw(0.42), -(o.back - 0.03) * k], [sw(0.58), -0.2 * k], [sw(0.71), 0.17 * k], [sw(0.84), (o.front + 0.06) * reach * k], [sw(0.93), (o.front + 0.09) * reach * k]]),
+    strideThrown(ST, o.front * k, o.back * k, o.trail ?? 0.09, 0.15 * reach, 0.05),
   );
-  const y = curve([[0, 0], [ST, 0], [sw(0.4), 0.12], [sw(0.5), 0.3 * lift], [sw(0.6), 0.42 * lift], [sw(0.72), 0.42 * lift], [sw(0.84), 0.3 * lift], [sw(0.93), 0.12], [sw(0.985), 0.015]], true);
-  const pitch = curve([[0, -8], [st(0.05), 0], [st(0.14), 0], [st(0.23), 22], [ST, 60], [sw(0.42), 84], [sw(0.58), 80 + 12 * lift], [sw(0.72), 50], [sw(0.86), 12], [sw(0.95), -10]], true);
+  const y = curve([[0, 0], [ST, 0], [sw(A * 0.3), 0.15], [sw(A), 0.3 * lift], [sw((A + B) / 2), 0.4 * lift], [sw(B), 0.3 * lift], [sw(fore(0.55)), 0.15 * lift], [sw(fore(0.85)), 0.06], [sw(fore(0.97)), 0.012]], true);
+  const pitch = curve([[0, -8], [st(0.05), 0], [st(0.14), 0], [st(0.23), 22], [ST, 60], [sw(A * 0.5), 82], [sw(A), 86], [sw((A + B) / 2), 72 + 12 * lift], [sw(B), 34], [sw(fore(0.55)), 2], [sw(fore(0.9)), -12]], true);
   const DOWN = 2 * ST, low = o.low ?? -0.05;
+  // how far the hips give over the foot follows from how long the body is in the air: the spring throws it as fast as
+  // it then falls, so the top of each flight is where a thrown thing's would be
+  const air = ((1 - DOWN) * o.duration) / 2, DEEP = (((9.81 / 0.88) * air * air) / 8) * ((4 * DOWN) / (Math.PI * (1 - DOWN)));
   const [lean, back] = o.lean ?? [10, 10], [turn, chest] = o.turn ?? [8, 22], [bend, opens] = o.elbow ?? [95, 20];
   const arms = o.arms ?? 40;
   return (p: Pose, _t: number, u: number) => {
     const m = p.manner, k = paceOf(m);
     const a = u * TAU, sin = Math.sin, cos = Math.cos;
-    const deep = (o.deep ?? 0.058) * (1 + 0.25 * m.heavy - 0.25 * m.old + 0.15 * m.young);
+    const deep = (o.deep ?? DEEP) * (1 + 0.25 * m.heavy - 0.25 * m.old + 0.15 * m.young);
     // the hips, per step: down and up over the foot, then a flight whose speed at both ends is the spring's
     let s = u * 2;
     s -= Math.floor(s);
@@ -276,9 +310,13 @@ export function leapFrom(o: Leaping): { fn: PoseFn; duration: number; leap: numb
   return { fn, duration: T, leap: off, land };
 }
 
-/** A jog, a run and a sprint: one way of going at 2.4, 3.5 and 5.3 m/s. */
-export const JOG = runner({ duration: 0.72, stance: 0.38, front: 0.24, back: 0.506, lift: 0.62, deep: 0.042, low: -0.045, lean: [6, 6], turn: [6, 16], arms: 28, elbow: [88, 12] });
-export const RUN = runner({ duration: 0.66, stance: 0.3, front: 0.26, back: 0.53 });
-// the run with everything turned up: no quicker in its steps but far longer in them, half of each in the air, the heel
-// up to the seat and the knee driven high (legs that only whirr faster read as a film run too fast); loose hands
-export const SPRINT = runner({ duration: 0.6, stance: 0.25, front: 0.3, back: 0.603, lift: 1.24, reach: 1.1, deep: 0.055, low: -0.04, lean: [14, 11], turn: [10, 26], arms: 56, elbow: [92, 24], fist: 0.5 });
+/**
+ * A jog, a run and a sprint: one way of going at 2.4, 3.5 and 5.3 m/s. Each is a string of leaps: the foot is down
+ * for a fifth of a second or less and the body in the air for nearly as long (a jog 0.13 s, a run and a sprint 0.19),
+ * which is what makes the step long (0.94, 1.33 and 1.7 m) where the leg under the body only covers 0.65 m of it.
+ */
+export const JOG = runner({ duration: 0.78, stance: 0.34, front: 0.26, back: 0.463, lift: 0.66, low: -0.045, lean: [12, 8], turn: [6, 16], arms: 30, elbow: [88, 12] });
+export const RUN = runner({ duration: 0.76, stance: 0.25, front: 0.29, back: 0.466, trail: 0.14, lean: [20, 12], turn: [9, 24], arms: 46, elbow: [92, 22] });
+// the run with everything turned up: no quicker in its steps but longer in them, more of each in the air than on the
+// ground, the heel up to the seat and the knee driven high (legs that only whirr faster read as a film run too fast); loose hands
+export const SPRINT = runner({ duration: 0.64, stance: 0.206, front: 0.28, back: 0.514, lift: 1.15, reach: 0.7, trail: 0.13, low: -0.06, lean: [26, 14], turn: [11, 28], arms: 60, elbow: [92, 26], fist: 0.5 });

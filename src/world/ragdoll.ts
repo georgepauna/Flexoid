@@ -1,10 +1,11 @@
-import { Bone, Matrix4, Quaternion, Vector3 } from 'three';
+import { Bone, Matrix3, Matrix4, Quaternion, Vector3 } from 'three';
 import type { ClipName } from '../anim/clips';
+import { clampFoot, clampForearm, clampNeck, clampShoulder, clampSpine, eased, rangeOf } from '../anim/limits';
 import { BONE_PARENT, BoneName } from '../core/bones';
 import type { Flexoid } from '../Flexoid';
 import { stumpsOf } from '../limbs';
 import { FLAT, Terrain } from './contact';
-import { clipsOwn, forget, madeOf } from './legs';
+import { clampHip, clipsOwn, forget, madeOf } from './legs';
 
 /**
  * The points of the doll: each on a joint of the rig, with the size of the ball that lies on the ground there
@@ -27,7 +28,7 @@ const STICKS: [number, number, number][] = [
   [HIPS, CHEST, 1], [HJ[0], SH[0], 0.12], [HJ[1], SH[1], 0.12], [HJ[0], SH[1], 0.08], [HJ[1], SH[0], 0.08], [HIPS, NECK, 0.12],
   [NECK, HEAD, 1], [HEAD, CHEST, 0.3], [HEAD, SH[0], 0.25], [HEAD, SH[1], 0.25],
   ...[0, 1].flatMap((s): [number, number, number][] => [
-    [SH[s], EL[s], 1], [EL[s], WR[s], 1], [HJ[s], KN[s], 1], [KN[s], AN[s], 1], [AN[s], TOE[s], 1], [KN[s], TOE[s], 0.3],
+    [SH[s], EL[s], 1], [EL[s], WR[s], 1], [HJ[s], KN[s], 1], [KN[s], AN[s], 1], [AN[s], TOE[s], 1],
   ]),
 ];
 /** Pairs kept apart by at least the sum of their balls times this: a limb out of the other limb. */
@@ -48,7 +49,10 @@ const STILL = 0.15, STILL_FOR = 0.4, GRIP = 0.9;
 /** What is more than this above a point is a wall to it, not ground (reference metres). */
 const WALL = 0.36;
 /** A body on its side is tipped onto its back or its front: this hard (m/s², at the upper shoulder), for this long at most. */
-const TIP = 9, TIP_FOR = 1.5, FLAT_ENOUGH = 0.6;
+const TIP = 13, TIP_FOR = 2, FLAT_ENOUGH = 0.6;
+/** A shin or a forearm left standing on its knee or its elbow is tipped over with this, m/s², for no longer than this. */
+const TOPPLE = 4, TOPPLE_FOR = 1.5;
+const LOWER = [[SH[0], EL[0], WR[0]], [SH[1], EL[1], WR[1]], [HJ[0], KN[0], AN[0]], [HJ[1], KN[1], AN[1]]];
 
 /**
  * A thing the doll lies against and on: a box (`size`, turned `yaw` about Y) or an upright cylinder (another flexoid's
@@ -59,7 +63,7 @@ export type Solid = { at: Vector3; size: Vector3; yaw?: number } | { at: Vector3
 const a = new Vector3(), b = new Vector3(), c = new Vector3(), d = new Vector3(), e = new Vector3(), n = new Vector3();
 const X = new Vector3(), Y = new Vector3(), Z = new Vector3();
 const q = new Quaternion(), q2 = new Quaternion(), arc = new Quaternion();
-const m = new Matrix4();
+const m = new Matrix4(), inertia = new Matrix3(), l1 = new Quaternion(), l2 = new Quaternion(), tilted = new Quaternion();
 const smooth = (lo: number, hi: number, x: number): number => {
   const k = Math.min(Math.max((x - lo) / (hi - lo), 0), 1);
   return k * k * (3 - 2 * k);
@@ -73,9 +77,19 @@ function frame(x: Vector3, up: Vector3, out: Quaternion): Quaternion {
   return out.setFromRotationMatrix(m.makeBasis(X, Y, Z));
 }
 
+const TRUNK = [HIPS, CHEST, NECK, HEAD, SH[0], SH[1], HJ[0], HJ[1]];
+const DEG = 180 / Math.PI, AX = new Vector3(1, 0, 0);
+/** A right-hand bone seen as the left one, and back: the same joint, mirrored. */
+const mirrored = (from: Quaternion, out: Quaternion): Quaternion => out.set(from.x, -from.y, -from.z, from.w);
+/** A knee or an elbow folds no further than it folds: `flex` degrees, held to the end of its range. */
+const folded = (flex: number, joint: 'knee' | 'elbow'): number => Math.min(flex, eased(flex, -1e3, rangeOf(joint, 'flex').max));
+
 /**
- * A flexoid gone limp: knocked out, thrown, dropped. A set of points on the joints, held to each other by sticks and
- * to what a body can do by a few limits, falls under gravity onto the terrain, and the bones are turned after them.
+ * A flexoid gone limp: knocked out, thrown, dropped. A set of points on the joints, held to each other by sticks,
+ * falls under gravity onto the terrain, and the bones are turned after them. A limp body still has a skeleton: every
+ * step the bones are laid on the points as far as each joint goes (`JOINT_LIMITS`: a back that bends so far, a hip, a
+ * knee that is a hinge, an ankle), and the points are drawn to where that skeleton has its joints, so that the body
+ * settles into a heap a body can make.
  *
  *   const doll = new Ragdoll(flexoid, terrain);
  *   // each frame, after flexoid.update(dt):
@@ -108,6 +122,7 @@ export class Ragdoll {
   /** Per point: where it was last clear of every wall (x and z; y is 1 once there is such a place). */
   private free: Vector3[] = POINTS.map(() => new Vector3());
   private tipped = 0;
+  private toppled = 0;
   private prev: Vector3[];
   private was: Vector3[];
   private seen: Vector3[];
@@ -120,7 +135,13 @@ export class Ragdoll {
   private local = new Map<Bone, Quaternion>();
   private clip = new Map<Bone, Quaternion>();
   private world = new Map<Bone, Quaternion>();
-  private hinge: Vector3[] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+  /** The axis an elbow or a knee folds on, in its upper bone: the rig's own. */
+  private hinge: Vector3[] = [new Vector3(0, -1, 0), new Vector3(0, 1, 0), new Vector3(1, 0, 0), new Vector3(1, 0, 0)];
+  /** How far each forearm is turned about itself (it has no point to say), as the pose had it, degrees. */
+  private fore = [0, 0];
+  /** Points that are not where their bone's joint is (drawn in to a stump): the skeleton says nothing of them. */
+  private short: boolean[] = POINTS.map(() => false);
+  private joints: Vector3[] = POINTS.map(() => new Vector3());
   private pelvis0 = new Quaternion();
   private chest0 = new Quaternion();
   private headAt = new Vector3();
@@ -219,15 +240,12 @@ export class Ragdoll {
     this.frames(this.pelvis0, this.chest0);
     this.pelvis0.invert().multiply(this.flex.getBone('Hips').getWorldQuaternion(q));
     this.chest0.invert().multiply(this.flex.getBone('Chest').getWorldQuaternion(q));
-    // the axis a knee or an elbow folds on, in its upper bone: the pose's own where the limb is bent, the rig's where it is straight
-    [[SH[0], EL[0], WR[0]], [SH[1], EL[1], WR[1]], [HJ[0], KN[0], AN[0]], [HJ[1], KN[1], AN[1]]].forEach(([i, j, k], limb) => {
-      a.copy(P[j].at).sub(P[i].at).normalize();
-      b.copy(P[k].at).sub(P[j].at).normalize();
-      n.crossVectors(a, b);
-      const h = this.hinge[limb];
-      if (n.length() > 0.35) h.copy(n).normalize().applyQuaternion(this.flex.getBone(POINTS[i][0]).getWorldQuaternion(q).invert());
-      else h.set(limb > 1 ? 1 : 0, limb === 0 ? -1 : limb === 1 ? 1 : 0, 0);
-    });
+    for (const k of [0, 1]) {
+      const lower = this.local.get(this.flex.getBone(k ? 'RightLowerArm' : 'LeftLowerArm'))!;
+      this.fore[k] = 2 * Math.atan2(lower.x, lower.w) * DEG;
+      if (this.fore[k] > 180) this.fore[k] -= 360;
+      else if (this.fore[k] < -180) this.fore[k] += 360;
+    }
     this.state = 'on';
     this.frozen = false;
     this.left = this.age = this.still = this.faded = this.tipped = this.speed = 0;
@@ -244,6 +262,7 @@ export class Ragdoll {
     this.size = POINTS.map(([, radius]) => radius);
     this.pins = [];
     this.cut = [0, 0];
+    this.short.fill(false);
     for (const st of stumpsOf(f.rig, f.getMissing())) {
       if (f.getPart(st.limb === 'leg' ? 'falseleg' : 'falsehand')) continue;
       const k = st.side === 'L' ? 0 : 1, thigh = st.at === 'thigh';
@@ -253,11 +272,13 @@ export class Ragdoll {
       P[end].at.lerpVectors(P[from].at, P[end].at, along);
       this.was[end].lerpVectors(this.was[from], this.was[end], along);
       this.w[end] = 1 / (POINTS[end][2] * 0.3);
+      this.short[end] = true;
       this.size[end] = POINTS[from][1];
       if (st.limb === 'leg') {
         this.cut[k] = thigh ? 2 : 1;
         for (const i of thigh ? [AN[k], TOE[k]] : [TOE[k]]) {
           this.pins.push([i, end]);
+          this.short[i] = true;
           P[i].at.copy(P[end].at);
           this.was[i].copy(this.was[end]);
           this.w[i] = 100;
@@ -309,11 +330,13 @@ export class Ragdoll {
       this.seenDt = dt;
       return;
     }
+    this.keep();
     if (this.state === 'on' && !this.frozen) {
       this.left = Math.min(this.left + dt, 8 * STEP);
       for (; this.left >= STEP; this.left -= STEP) this.step();
     }
-    this.pose();
+    this.turns();
+    this.give();
     if (this.state === 'out') {
       this.faded += dt;
       const k = this.fade > 0 ? smooth(0, 1, this.faded / this.fade) : 1;
@@ -343,6 +366,21 @@ export class Ragdoll {
       this.prev[i].copy(p.at);
       p.at.add(a).y -= GRAVITY * STEP * STEP;
     });
+    // nothing limp is left balanced on end: a shin or a forearm that stands on its knee or its elbow goes over, opening
+    // the joint (the one way a hinge always lets it down), or the way it leans where the bone above it stands too
+    let standing = false;
+    if (this.toppled < TOPPLE_FOR && this.age > 0.3) for (const [root, mid, end] of LOWER) {
+      if (this.short[end]) continue;
+      const up = a.copy(P[end].at).sub(P[mid].at), tall = up.y / up.length();
+      b.copy(P[mid].at).sub(P[root].at);
+      if (Math.hypot(b.x, b.z) > 0.4 * b.length()) up.copy(b);
+      const flat = Math.hypot(up.x, up.z);
+      if (tall < 0.75 || flat < 1e-6 || P[mid].at.y - ground.ground(P[mid].at.x, P[mid].at.z, P[mid].at.y) > P[mid].radius + 0.03 * s) continue;
+      standing = true;
+      P[end].at.x += (up.x / flat) * TOPPLE * s * STEP * STEP;
+      P[end].at.z += (up.z / flat) * TOPPLE * s * STEP * STEP;
+    }
+    if (standing) this.toppled += STEP;
     this.pinned();
     const energy = () => P.reduce((sum, p, i) => sum + p.at.distanceToSquared(this.prev[i]) / this.w[i], 0);
     this.frames(q, q2);
@@ -357,30 +395,17 @@ export class Ragdoll {
         // a knee folds forward of the line from the hip to the ankle (up, with the thigh raised), an elbow back and out of its line
         this.fold(HJ[k], KN[k], AN[k], n.copy(hz).addScaledVector(hy, 0.7));
         this.fold(SH[k], EL[k], WR[k], n.copy(cz).multiplyScalar(-1).addScaledVector(cx, 0.6 * out));
-        // a thigh goes a little way back and across, and not into the splits; an upper arm not far behind the back
-        this.side(HJ[k], KN[k], hz, -0.35);
-        this.side(HJ[k], KN[k], n.copy(hx).multiplyScalar(out), -0.3);
-        this.side(HJ[k], KN[k], n.copy(hx).multiplyScalar(-out), -0.75);
-        this.side(SH[k], EL[k], cz, -0.6);
         // an arm out of the trunk
         for (const i of [EL[k], WR[k]]) this.outOf(i, HIPS, CHEST, 0.11 * s + P[i].radius);
       }
-      P.forEach((p, i) => {
-        // (the walls every third round: the ground is asked five times a point for them)
-        if (round % 3 === 0) this.wall(i);
-        for (const solid of this.solids) this.keepOut(i, solid);
-        const y = ground.ground(p.at.x, p.at.z, p.at.y) + p.radius;
-        if (p.at.y >= y) return;
-        // it is rubbed to a stop as hard as it is pressed down, and does not spring back up
-        const prev = this.prev[i], slid = Math.hypot(p.at.x - prev.x, p.at.z - prev.z);
-        const held = slid > 1e-9 ? Math.min((GRIP * (y - p.at.y)) / slid, 1) : 0;
-        p.at.x -= (p.at.x - prev.x) * held;
-        p.at.z -= (p.at.z - prev.z) * held;
-        p.at.y = y;
-        if (prev.y < y) prev.y = y;
-      });
+      this.contacts(round % 3 === 0);
       this.pinned();
     }
+    // the skeleton's say, and then the ground's again: it is the last word
+    // (and it does not rub out what the skeleton asked for: how deep that left a point is not how hard it presses)
+    this.settle();
+    this.contacts(true, false);
+    this.pinned();
     // sticks and limits pressed against each other would keep the body churning: it may not end a step with more
     // motion than it came with and its weight gave it by coming down
     const has = energy();
@@ -395,11 +420,32 @@ export class Ragdoll {
     this.speed = Math.sqrt(energy() / weight) / STEP;
     // (not while it is being tipped off its side: it is not lying yet)
     // and one that has lain a good while is let be with a little more motion left in it: a heap can go on creeping
-    this.still = this.speed < STILL * s * (1 + 3 * smooth(3, 5, this.age)) && !tipping ? this.still + STEP : 0;
+    this.still = this.speed < STILL * s * (1 + 3 * smooth(3, 5, this.age)) && !tipping && !standing ? this.still + STEP : 0;
     if (this.still >= STILL_FOR) {
       this.frozen = true;
+      // and it lies as its skeleton does, out of the ground: what the last steps left between the two is taken up here
+      for (let i = 0; i < 24; i++) (this.settle(), this.contacts(false, false), this.pinned());
       P.forEach((p, i) => this.prev[i].copy(p.at));
     }
+  }
+
+  /** Every point out of the ground and out of what stands on it. */
+  private contacts(walls: boolean, rub = true): void {
+    const ground = this.terrain;
+    this.points.forEach((p, i) => {
+      // (the walls every third round: the ground is asked five times a point for them)
+      if (walls) this.wall(i);
+      for (const solid of this.solids) this.keepOut(i, solid);
+      const y = ground.ground(p.at.x, p.at.z, p.at.y) + p.radius;
+      if (p.at.y >= y) return;
+      // it is rubbed to a stop as hard as it is pressed down, and does not spring back up
+      const prev = this.prev[i], slid = Math.hypot(p.at.x - prev.x, p.at.z - prev.z);
+      const held = rub && slid > 1e-9 ? Math.min((GRIP * (y - p.at.y)) / slid, 1) : 0;
+      p.at.x -= (p.at.x - prev.x) * held;
+      p.at.z -= (p.at.z - prev.z) * held;
+      p.at.y = y;
+      if (prev.y < y) prev.y = y;
+    });
   }
 
   /**
@@ -479,20 +525,6 @@ export class Ragdoll {
    * limb back turns the trunk the other way (the hips and the chest are pushed apart across it): a limit that only
    * pushed the limb would spin the whole body.
    */
-  private side(i: number, j: number, dir: Vector3, least: number): void {
-    const P = this.points, A = P[i].at, B = P[j].at;
-    d.copy(B).sub(A);
-    const off = d.dot(dir) - least * d.length();
-    if (off >= 0) return;
-    const push = -off / (this.w[i] + this.w[j]);
-    B.addScaledVector(dir, push * this.w[j]);
-    A.addScaledVector(dir, -push * this.w[i]);
-    e.copy(P[CHEST].at).sub(P[HIPS].at);
-    c.crossVectors(d, dir).cross(e).multiplyScalar(push / e.lengthSq());
-    P[CHEST].at.addScaledVector(c, -this.w[CHEST]);
-    P[HIPS].at.addScaledVector(c, this.w[HIPS]);
-  }
-
   /** A point pushed out of the trunk: a rod from `i0` to `i1`, `r` thick. */
   private outOf(i: number, i0: number, i1: number, r: number): void {
     const p = this.points[i].at, A = this.points[i0].at, B = this.points[i1].at;
@@ -524,16 +556,111 @@ export class Ragdoll {
     bone.updateWorldMatrix(false, false);
   }
 
-  /** Turns the bones after the points, over whatever the clip has made of them. */
-  private pose(): void {
-    const P = this.points, f = this.flex, W = this.world;
-    const B = (name: BoneName) => f.getBone(name);
-    const hips = B('Hips'), spine = B('Spine'), chest = B('Chest');
+  /** The bones as the clip has them, noted before anything here turns them: once a frame. */
+  private keep(): void {
     for (const bone of this.bones) {
       clipsOwn(bone);
       this.clip.get(bone)!.copy(bone.quaternion);
     }
-    this.hipsClip.copy(hips.position);
+    this.hipsClip.copy(this.bones[0].position);
+  }
+  /** And what was made of them noted, for the next frame's `keep`. */
+  private give(): void {
+    for (const bone of this.bones) madeOf(bone, this.clip.get(bone)!);
+    madeOf(this.bones[0], this.hipsClip);
+    this.flex.object.updateWorldMatrix(false, true);
+  }
+  /** Turns the bones after the points, over whatever the clip has made of them. */
+  private pose(): void {
+    this.keep();
+    this.turns();
+    this.give();
+  }
+
+  /**
+   * The points drawn to where the skeleton has its joints. `turns` lays the bones on the points no further than each
+   * joint goes, so where the points ask for more (a back folded double, a thigh up along the spine, a foot turned
+   * round) the joints are somewhere else, and the points go there: the trunk, then each limb from its root, then each
+   * foot from its ankle. What moves and what gives way is by weight, within each of those: a limit pushes a limb and
+   * the trunk apart and carries neither off.
+   */
+  private settle(): void {
+    const P = this.points, f = this.flex, J = this.joints;
+    this.turns();
+    POINTS.forEach(([bone], i) => {
+      const o = f.getBone(bone);
+      if (i === HEAD) o.localToWorld(J[i].copy(this.headAt));
+      else J[i].setFromMatrixPosition(o.matrixWorld);
+      this.from[i].copy(P[i].at);
+    });
+    this.drawn(TRUNK, 1, HIPS);
+    for (const k of [0, 1]) {
+      this.drawn([CHEST, NECK, SH[0], SH[1], EL[k], WR[k]], 4, SH[k]);
+      // (the toes go with the ankle here: what the foot itself has to say comes after)
+      this.drawn([HIPS, CHEST, HJ[0], HJ[1], KN[k], AN[k], TOE[k]], 4, HJ[k], AN[k]);
+      this.drawn([KN[k], AN[k], TOE[k]], 2, AN[k]);
+    }
+    // a limit stops what was going into it and throws nothing back: the way a point was put is taken from its motion
+    // as far as it was going against it, and adds none to it (it is put right, not sent off)
+    POINTS.forEach((_, i) => {
+      const u = a.copy(P[i].at).sub(this.from[i]), by = u.length();
+      if (this.short[i] || by < 1e-7) return;
+      u.divideScalar(by);
+      const v = b.copy(this.from[i]).sub(this.prev[i]);
+      v.addScaledVector(u, Math.min(by, Math.max(-v.dot(u), 0)));
+      this.prev[i].copy(P[i].at).sub(v);
+    });
+    this.pinned();
+  }
+  private from: Vector3[] = POINTS.map(() => new Vector3());
+  private pull: Vector3[] = POINTS.map(() => new Vector3());
+  /**
+   * The points `ids[from]` and on taken to where their joints are from the joint at `root` (the last of them as the
+   * point `last` is, if given), and the whole set then moved and turned back as one so that its weight has gone nowhere.
+   */
+  private drawn(ids: number[], from: number, root: number, last = -1): void {
+    const P = this.points, J = this.joints, U = this.pull;
+    let mass = 0, any = 0;
+    c.set(0, 0, 0), d.set(0, 0, 0);
+    ids.forEach((i, at) => {
+      if (this.short[i]) return;
+      const as = last >= 0 && at === ids.length - 1 ? last : i, u = U[i];
+      if (at < from) u.set(0, 0, 0);
+      else u.copy(J[as]).sub(J[root]).sub(P[as].at).add(P[root].at);
+      any = Math.max(any, u.lengthSq());
+      const k = 1 / this.w[i];
+      mass += k;
+      c.addScaledVector(P[i].at, k);
+      d.addScaledVector(u, k);
+    });
+    if (any < 1e-10) return;
+    c.divideScalar(mass), d.divideScalar(mass);
+    // the turn the pull would give the set, about the middle of its weight
+    let xx = 0, yy = 0, zz = 0, xy = 0, xz = 0, yz = 0;
+    e.set(0, 0, 0);
+    for (const i of ids) {
+      if (this.short[i]) continue;
+      const k = 1 / this.w[i], r = a.copy(P[i].at).sub(c);
+      xx += k * (r.y * r.y + r.z * r.z), yy += k * (r.x * r.x + r.z * r.z), zz += k * (r.x * r.x + r.y * r.y);
+      xy -= k * r.x * r.y, xz -= k * r.x * r.z, yz -= k * r.y * r.z;
+      e.addScaledVector(b.copy(r).cross(n.copy(U[i]).sub(d)), k);
+    }
+    inertia.set(xx, xy, xz, xy, yy, yz, xz, yz, zz);
+    // (points all but in a line have no turn about it to speak of)
+    if (inertia.determinant() > 1e-6 * ((xx + yy + zz) / 3) ** 3) e.applyMatrix3(inertia.invert());
+    else e.set(0, 0, 0);
+    for (const i of ids) {
+      if (this.short[i]) continue;
+      a.copy(P[i].at).sub(c);
+      P[i].at.add(U[i]).sub(d).sub(b.crossVectors(e, a));
+    }
+  }
+
+  /** The bones laid on the points, each joint no further than it goes. */
+  private turns(): void {
+    const P = this.points, f = this.flex, W = this.world, L = this.local;
+    const B = (name: BoneName) => f.getBone(name);
+    const hips = B('Hips'), spine = B('Spine'), chest = B('Chest');
     this.root.updateWorldMatrix(true, false);
     const { pelvisQ, chestQ } = this;
     this.frames(pelvisQ, chestQ);
@@ -543,65 +670,135 @@ export class Ragdoll {
     chestQ.multiply(this.chest0);
     // the waist: half of the turn between the two, then bent so that the chest is where its point is
     const spineQ = W.get(spine)!;
-    spineQ.copy(W.get(hips)!).multiply(this.local.get(spine)!).slerp(q.copy(this.local.get(chest)!).invert().premultiply(chestQ), 0.5);
-    hips.localToWorld(a.copy(spine.position));
-    b.copy(chest.position).normalize().applyQuaternion(spineQ);
-    c.copy(P[CHEST].at).sub(a).normalize();
-    spineQ.premultiply(arc.setFromUnitVectors(b, c));
+    for (let pass = 0; pass < 2; pass++) {
+      spineQ.copy(W.get(hips)!).multiply(L.get(spine)!).slerp(q.copy(L.get(chest)!).invert().premultiply(chestQ), 0.5);
+      hips.localToWorld(a.copy(spine.position));
+      b.copy(chest.position).normalize().applyQuaternion(spineQ);
+      c.copy(P[CHEST].at).sub(a).normalize();
+      spineQ.premultiply(arc.setFromUnitVectors(b, c));
+      if (pass) break;
+      // and the chest no further bent, leant or wrung against the pelvis than a back is: it is the chest that gives,
+      // about its own joint (the pelvis looks to that joint for its own turn), and the waist is laid between them again
+      l1.copy(W.get(hips)!).invert().multiply(spineQ);
+      l2.copy(spineQ).invert().multiply(chestQ);
+      if (!clampSpine(l1, l2)) break;
+      chestQ.copy(W.get(hips)!).multiply(l1).multiply(l2);
+    }
     this.put(spine);
     W.get(chest)!.copy(chestQ);
     this.put(chest);
     const neck = B('Neck'), head = B('Head');
     // the neck and the head share the way to the head's point
-    this.aim(neck, e.copy(head.position).add(this.headAt), P[HEAD].at);
+    const neckQ = this.aim(neck, e.copy(head.position).add(this.headAt), P[HEAD].at);
     this.put(neck);
-    this.aim(head, this.headAt, P[HEAD].at);
+    const headQ = this.aim(head, this.headAt, P[HEAD].at);
+    l1.copy(chestQ).invert().multiply(neckQ);
+    l2.copy(neckQ).invert().multiply(headQ);
+    if (clampNeck(l1, l2)) (neckQ.copy(chestQ).multiply(l1), headQ.copy(neckQ).multiply(l2), this.put(neck));
     this.put(head);
     for (const k of [0, 1]) {
-      const side = k ? 'Right' : 'Left';
+      const side = k ? 'Right' : 'Left', right = k === 1;
       const [clav, upper, lower, hand] = [B(`${side}Shoulder`), B(`${side}UpperArm`), B(`${side}LowerArm`), B(`${side}Hand`)];
-      W.get(clav)!.copy(chestQ).multiply(this.local.get(clav)!);
+      const clavQ = W.get(clav)!.copy(chestQ).multiply(L.get(clav)!);
       this.put(clav);
-      this.limb(upper, lower, hand, P[EL[k]].at, P[WR[k]].at, this.hinge[k]);
-      W.get(hand)!.copy(W.get(lower)!).multiply(this.local.get(hand)!);
+      // the upper arm along its stick, rolled until the elbow folds on its own axis, and no further round the shoulder than it goes
+      const U = this.rolled(upper, lower.position, P[SH[k]].at, P[EL[k]].at, P[WR[k]].at, this.hinge[k]);
+      // (the collar bone stays as the pose had it: the chest's own turn is read off the shoulders)
+      l1.copy(L.get(clav)!);
+      l2.copy(clavQ).invert().multiply(U);
+      if (clampShoulder(right, l1, l2)) U.copy(chestQ).multiply(l1).multiply(l2);
+      this.put(upper);
+      // the elbow a hinge, the forearm turned as it was, the wrist as it was
+      const tilt = this.hinged(upper, lower, hand.position, P[WR[k]].at, this.hinge[k], 'elbow');
+      l1.multiply(q.setFromAxisAngle(AX, this.fore[k] / DEG));
+      l2.copy(L.get(hand)!);
+      clampForearm(right, l1, l2);
+      W.get(lower)!.copy(U).multiply(tilt).multiply(l1);
+      this.put(lower);
+      W.get(hand)!.copy(W.get(lower)!).multiply(l2);
       this.put(hand);
       const [thigh, shin, foot, toes] = [B(`${side}UpperLeg`), B(`${side}LowerLeg`), B(`${side}Foot`), B(`${side}Toes`)];
       // (what is past a stump goes on as its bone had it: there is nothing of it to see)
-      if (this.cut[k] === 2) {
-        this.aim(thigh, shin.position, P[KN[k]].at);
-        this.put(thigh);
-        W.get(shin)!.copy(W.get(thigh)!).multiply(this.local.get(shin)!);
-        this.put(shin);
-      } else this.limb(thigh, shin, foot, P[KN[k]].at, P[AN[k]].at, this.hinge[2 + k]);
-      if (this.cut[k]) W.get(foot)!.copy(W.get(shin)!).multiply(this.local.get(foot)!);
-      else this.aim(foot, toes.position, P[TOE[k]].at);
+      const T = this.cut[k] === 2 ? this.aim(thigh, shin.position, P[KN[k]].at)
+        : this.rolled(thigh, shin.position, P[HJ[k]].at, P[KN[k]].at, P[AN[k]].at, this.hinge[2 + k], this.cut[k] ? undefined : P[TOE[k]].at);
+      const knee = this.cut[k] === 2 ? 90 : this.bend;
+      l1.copy(W.get(hips)!).invert().multiply(T);
+      if (clampHip(right, l1, knee)) T.copy(W.get(hips)!).multiply(l1);
+      this.put(thigh);
+      // the knee a hinge
+      const S = W.get(shin)!;
+      if (this.cut[k] === 2) S.copy(T).multiply(L.get(shin)!);
+      else S.copy(T).multiply(this.hinged(thigh, shin, foot.position, P[AN[k]].at, this.hinge[2 + k], 'knee')).multiply(l1);
+      this.put(shin);
+      const F = W.get(foot)!;
+      if (this.cut[k]) F.copy(S).multiply(L.get(foot)!);
+      else {
+        this.aim(foot, toes.position, P[TOE[k]].at);
+        l1.copy(S).invert().multiply(F);
+        l2.copy(L.get(toes)!);
+        if (clampFoot(l1, l2)) F.copy(S).multiply(l1);
+      }
       this.put(foot);
-      W.get(toes)!.copy(W.get(foot)!).multiply(this.local.get(toes)!);
+      W.get(toes)!.copy(F).multiply(this.cut[k] ? L.get(toes)! : l2);
       this.put(toes);
     }
-    for (const bone of this.bones) madeOf(bone, this.clip.get(bone)!);
-    madeOf(hips, this.hipsClip);
-    this.flex.object.updateWorldMatrix(false, true);
   }
+  /**
+   * The bone under a hinge laid towards `to`: folded on the hinge's axis (`axis`, in the bone above, which is laid
+   * already) as far as the joint folds, into `l1`, and off that axis by no more than the joint has of play, which is
+   * what is given. A limb all but straight says little of which way its hinge lies; the play is what lets its lower
+   * bone be on its point all the same.
+   */
+  private hinged(upper: Bone, lower: Bone, child: Vector3, to: Vector3, axis: Vector3, joint: 'knee' | 'elbow'): Quaternion {
+    upper.localToWorld(a.copy(lower.position));
+    // where it would point, in the upper bone
+    const v = a.subVectors(to, a).normalize().applyQuaternion(q.copy(this.world.get(upper)!).invert());
+    const along = b.copy(child).normalize(), h = c.copy(axis).addScaledVector(along, -axis.dot(along)).normalize(), t = d.crossVectors(h, along);
+    const flex = Math.min(Math.max(Math.atan2(v.dot(t), v.dot(along)) * DEG, joint === 'knee' ? -2.5 : -7), folded(180, joint) - 0.01);
+    const bent = folded(flex, joint) / DEG, play = rangeOf(joint, 'side').max * 0.85;
+    // (an elbow's play is read as a turn of the whole forearm, which is the more the further it is folded)
+    const most = (joint === 'knee' || Math.abs(bent) < 1e-3 ? play : (play * Math.sin(Math.abs(bent))) / Math.abs(bent)) / DEG;
+    const off = Math.min(Math.max(Math.asin(Math.min(1, Math.max(-1, v.dot(h)))), -most), most);
+    l1.setFromAxisAngle(h, bent);
+    e.copy(along).multiplyScalar(Math.cos(bent)).addScaledVector(t, Math.sin(bent));
+    n.copy(e).multiplyScalar(Math.cos(off)).addScaledVector(h, Math.sin(off));
+    return tilted.setFromUnitVectors(e, n);
+  }
+  /** How far the limb `rolled` last laid is folded at its middle joint, degrees. */
+  private bend = 0;
 
-  /** An upper and a lower bone laid along their sticks, the upper one rolled until the joint folds on its own axis. */
-  private limb(upper: Bone, lower: Bone, end: Bone, mid: Vector3, tip: Vector3, hinge: Vector3): void {
-    const U = this.aim(upper, lower.position, mid);
-    upper.parent!.localToWorld(a.copy(upper.position));
-    d.copy(mid).sub(a).normalize();
+  /**
+   * An upper bone laid along its stick and rolled until the joint under it folds on its own axis (`hinge`, in the
+   * bone): the less the limb is folded, the less the fold says, and the more the bone is left as it lay.
+   */
+  private rolled(upper: Bone, child: Vector3, from: Vector3, mid: Vector3, tip: Vector3, hinge: Vector3, toes?: Vector3): Quaternion {
+    const U = this.aim(upper, child, mid);
+    d.copy(mid).sub(from).normalize();
     e.copy(tip).sub(mid).normalize();
     n.crossVectors(d, e);
-    const bent = n.length();
-    if (bent > 0.05) {
+    const bent = n.length(), by = smooth(0.04, 0.16, bent);
+    this.bend = Math.atan2(bent, d.dot(e)) * DEG;
+    // (about the way the bone itself lies, which is all but the stick's)
+    upper.parent!.localToWorld(a.copy(upper.position));
+    d.copy(mid).sub(a).normalize();
+    let roll = 0;
+    if (bent > 0.03) {
       n.divideScalar(bent);
       b.copy(hinge).applyQuaternion(U);
       b.addScaledVector(d, -b.dot(d)).normalize();
-      const roll = Math.atan2(c.crossVectors(b, n).dot(d), b.dot(n));
-      U.premultiply(arc.setFromAxisAngle(d, roll * smooth(0.08, 0.35, bent)));
+      roll = Math.atan2(c.crossVectors(b, n).dot(d), b.dot(n)) * by;
     }
-    this.put(upper);
-    this.aim(lower, end.position, tip);
-    this.put(lower);
+    // a leg out straight is turned as its foot is: the hip gives most of that
+    if (toes && by < 1) {
+      e.copy(toes).sub(tip);
+      e.addScaledVector(d, -e.dot(d));
+      b.set(0, 0, 1).applyQuaternion(U);
+      b.addScaledVector(d, -b.dot(d));
+      const flat = Math.min(e.length() / (toes.distanceTo(tip) || 1), b.length());
+      if (flat > 0.05) roll += Math.atan2(c.crossVectors(b, e).dot(d), b.dot(e)) * 0.7 * (1 - by) * smooth(0.05, 0.4, flat);
+    }
+    if (roll) U.premultiply(arc.setFromAxisAngle(d, roll));
+    return U;
   }
 
   /**

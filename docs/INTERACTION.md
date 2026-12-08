@@ -53,7 +53,9 @@ toes still up), and on which point. A foot that comes down is held to the place 
 where it actually is, so nothing jumps. It may turn about either point: when the body turns over a planted heel the
 sole stays as it was put (up to about 50 degrees), and on the ball it comes round again. The offset between where the
 clip has the foot and where it is held is what the leg is re-solved for (`stepTo`); once the clip lifts the foot the
-offset fades in 70 ms. This is what removes the slide of a clip played faster or slower than it was drawn, of one gait
+offset fades in 70 ms. A foot leaves the floor before its toes do: as soon as the clip stops taking the ball back
+under the body it is let go and lifted two centimetres clear, and not held until it has been dragged a hand's breadth
+(which was a knee that jumped once a step). This is what removes the slide of a clip played faster or slower than it was drawn, of one gait
 fading into another, and of turning, and it is what lets a stride be **shorter than the clip's**: `Locomotion.stride`
 plays the legs at the cadence of a full stride while the body goes slower, and the planter keeps each foot where it
 lands. Measured (`npx tsx scripts/dev/plant.ts [speed] [turn °/s]`): a ball that is down slides 12 cm/s on average as
@@ -102,8 +104,25 @@ elsewhere, the root goes from the one place to the other in step with the fade: 
 tall for the arms), and a `load` 0..1 from the mass against the body's. One hand: `PickUp`, the hand taken to the top of
 the thing, then the fist closed (`hold` on a stand-in) and the thing hung under the hand. Both arms: `Lift` (down on the
 knees, a hand to either side, up with the legs), then the arms of `Carry` as a gesture over whatever the legs do, the
-hands taken to the thing's own sides (or round onto its far face), the thing set against the belly (or the chest).
-`put()` is the same clip played backwards. The trunk leans back by the load. **What the legs make of a load is laid on
+thing set against the belly (or the chest, and no lower than the thighs let it). `put()` is the same clip played
+backwards. The trunk leans back by the load.
+
+- **From the side one is on.** `Carrier.stand(thing, from, height)` gives the place and the facing to take a thing
+  from where the character is: square to the nearest of its four sides, its near side 0.43 m ahead of the feet (the
+  knees of the squat come that far; 0.3 m for one hand). `take` reads how the thing lies to the body and keeps it so:
+  it is turned by the least that squares it to the body, 45° at most, never round, and put down the same way.
+- **The hands.** A palm flat on either side, low and near its back, the fingers along it and the thumb up. The place
+  on the side and the side the elbow is on are searched together each frame (five places towards the shoulder, nineteen
+  elbows) for the arm that is least in the box and nearest where an arm hangs; `reachTo` takes the wrist there with
+  the hand's turn and the elbow's side given (`how`). The hands come to the sides from outside and close on them.
+- **Too wide for that** (wider than the elbows can get round: 0.75 m for a figure of 1.75 m, less for a child): it
+  lies on the forearms, the palms up under it and the elbows by the sides, its bottom at elbow height. On the floor it
+  is taken by its near bottom edge, and the hands go round the edge and under as it comes up.
+- **Up before in.** The thing rises over the first part of the lift and comes in to the body over the last, so that
+  it passes above the knees and not through them.
+- **Measured:** `npx tsx scripts/dev/carrybox.ts [body|all] [w,h,d,kg|all] [yaw°]` lifts, carries round a bend and
+  puts down, and prints the deepest any arm, hand or leg gets into the box. Six bodies by twelve boxes: 2.3 cm at
+  most (a finger joint, a forearm's skin), 2.8 cm for the Orc's hands as they let go. **What the legs make of a load is laid on
 at run time, not baked**: `carrier.stride` goes to `Locomotion.stride`, `carrier.pace` caps the speed, the planter holds
 the feet. A body's own build is baked into its gaits (`Manner`) because it never changes; a load is picked up and put
 down in a moment, and rebaking four gaits for it would cost more than the frame it happens in.
@@ -204,9 +223,9 @@ neck, the middle of the head, shoulders, elbows, wrists, hip joints, knees, ankl
 the weight. Sticks hold them at the lengths the pose had: the pelvis and the shoulder girdle are stiff pieces, the
 spine a stick with soft braces round it (the trunk bends and wrings a little), the head is braced to the shoulders. A
 knee folds only forward of the line from hip to ankle and an elbow only back and out of its line, neither quite shut;
-a thigh goes a little way back and across and not into the splits; the head stays out of the chest, the arms out of the
-trunk, knees and ankles out of each other. Every ball lies on `Terrain.ground` and is rubbed to a stop as hard as it is
-pressed down. It is stepped at 120 a second whatever the frame time, so the same start gives the same fall.
+the head stays out of the chest, the arms out of the trunk, knees and ankles out of each other. Every ball lies on
+`Terrain.ground` and is rubbed to a stop as hard as it is pressed down. And the points are held to what the skeleton
+can do (below). It is stepped at 120 a second whatever the frame time, so the same start gives the same fall.
 
 ```ts
 const doll = new Ragdoll(flexoid, terrain);
@@ -226,10 +245,30 @@ doll.release(0.35);                                // go on calling update; `act
 - **It is another owner of bones.** The points move, and the bones are turned after them: the pelvis and the chest
   from three points each, the waist half-way between and bent until the chest is on its point, each limb bone turned
   on from where its parent carries it until it lies along its stick (so it keeps the roll the pose gave it), and the
-  thigh and the upper arm rolled until the knee or the elbow folds on its own axis. Hands, toes and collar bones keep
-  what the pose had; fingers, the cape and the gear bones stay with whoever has them. It writes over the clip with
+  thigh and the upper arm rolled until the knee or the elbow folds on its own axis, all of it held to the joints'
+  ranges as above. Hands, toes and collar bones keep what the pose had; fingers, the cape and the gear bones stay with whoever has them. It writes over the clip with
   `clipsOwn` / `madeOf` (`legs.ts`), the same way `stepTo` does, so nothing else that poses bones at run time (a
   `Planter`, a `Balancer`) should run while it is `active`.
+- **A limp body still has a skeleton.** Sticks alone let a back fold double, a thigh lie up along the spine and a foot
+  turn right round. So every step the bones are laid on the points *no further than each joint goes* (`turns`): the
+  chest against the pelvis by the spine's bend, side bend and twist (`clampSpine`: it is the chest that gives, about
+  its own joint, because the pelvis reads its own turn off that joint), the head by the neck's (`clampNeck`), the
+  upper arm by the shoulder's (`clampShoulder`), the thigh by the hip's flexion, spread and turn (`clampHip`, in
+  `legs.ts`; a straight knee stops it sooner), knee and elbow as hinges with the few degrees of play they have and no
+  more fold than they fold (`hinged`), the foot by the ankle's (`clampFoot`), the forearm's turn and the wrist as the
+  pose had them (`clampForearm`). Then the points are drawn to where that skeleton has its joints (`settle`): the
+  trunk, each limb from its root, each foot from its ankle, each of those moved and turned back as one so that its
+  weight goes nowhere (a limit pushes a limb and the trunk apart; it carries neither off). The ground has the last
+  word after it, without rubbing (how deep a correction left a point is not how hard it presses). A point that is put
+  right loses the motion it had against the way it was put and gains none: a limit stops, it does not throw back.
+  The same laying is what poses the body, so what is seen is always inside `JOINT_LIMITS`; and when the heap comes
+  to rest, skeleton and points are brought together once more, so that it lies as its skeleton does and out of the
+  ground. A leg out straight says nothing of how it is turned about itself: it is turned as its foot is (the hip
+  takes most of that). A shin or a forearm left balanced on end on its knee or its elbow is tipped over the way it
+  leans. `npx tsx scripts/dev/limits.ts --doll [n]` runs 252 falls (three bodies, three clips, four bones struck,
+  seven ways; every `n`th) and prints how many leave a range and where, how long they take to lie still, how far
+  the skeleton is from its points and in the ground, and the bones that jump: none of the 252 leaves a range at any
+  frame (all 252 did, in 94 % of the frames), and they lie still after 2.1 s on average (2.0 before).
 - **Nothing it does adds motion.** Sticks and limits that press against each other would keep a heap churning, so a
   step may not end with more motion than it began with and the weight gave it by coming down. What lies on the ground
   is soft (its motion is taken away, more the longer it has lain), and once the weight has been all but still for 0.4 s
@@ -251,8 +290,9 @@ doll.release(0.35);                                // go on calling update; `act
   `Solid`): a crate, a post, the room of someone standing by. A point is put out of one by the shortest way, the top
   included, and is rubbed on it as on the ground. A solid that moves pushes the doll until the doll is `atRest`.
 - **On its side.** A body that lies low and all but still with its chest facing sideways is tipped over (a push on the
-  upper shoulder and hip, for 1.5 s at most) onto the nearer of its back and its front, and is not `atRest` while that
-  goes on: `lies()` reads a body that is flat. In 252 falls of three bodies none ended on its side (11 did before).
+  upper shoulder and hip, for 2 s at most) onto the nearer of its back and its front, and is not `atRest` while that
+  goes on: `lies()` reads a body that is flat. A body with a skeleton lies on its side more willingly than a bag of
+  sticks: in 252 falls of three bodies 5 still end nearer their side than flat (`lies()` takes the nearer of the two).
 - **Stumps.** A leg or a hand that is missing (`config.missing`) and has no false one on it ends in the doll where it
   does on the body: the point past the cut is drawn in to the stump's end and weighs little, and the foot's points are
   held on it.
@@ -262,6 +302,47 @@ not push them back; a wall is felt at five places round each ball, so a thin pos
 between them; a body that has lain three seconds is let rest with a little motion left in it (a heap can creep), and
 some still take five seconds; a heap can still throw a leg up once before it settles; and nothing takes the feet when
 the clip stands up on a slope.
+
+### Cloth (`Cloth`, `src/world/cloth.ts`)
+
+A cape, and the hem of a long skirt, a robe or a coat, as cloth in the scene instead of as baked.
+
+```ts
+const cloth = new Cloth(flexoid, terrain);
+// each frame, after flexoid.update(dt) and whatever else poses the body (a Planter, a Carrier, a Ragdoll):
+cloth.wind.set(wx, wy, wz);        // the air's own motion, m/s in the scene (default: still)
+cloth.going.set(vx, 0, vz);        // only for a body that is played on the spot: the speed it is meant to have
+cloth.update(dt);
+```
+
+- **A cape** is a chain of five points: where `Cape1` is, the three joints below it and the cloth's end (how far that
+  is below `Cape4` is read off the mesh). Each falls under gravity and is held by the air it goes through: so the cape
+  trails by how the body really moves in the scene (hardly at a walk, half out at a run, laid out at a sprint), swings
+  on when the body stops, goes out on a turn, and goes with `wind`. It is kept behind the back and the seat and off
+  the backs of the legs (the same rules the baked cape has), cannot swing aside like a rope (it is sewn on along the
+  shoulders: 3 cm of room at the top joint, 42 at its end), and lies on `Terrain.ground`. On a body that lies it lies
+  too: over the back, or out on the ground beside it. The four bones are turned after the points, each from the one
+  above it by the least turn.
+- **A hem.** A skirt's cloth below the knee hangs on a bone of its own at each knee (`LeftHem`, `RightHem`,
+  `CLOTH_BONES`), a child of the shin that no clip turns: so in every clip, and in every exported file, the hem is the
+  shin as it always was. `Cloth` hangs each from its knee as a pendulum, within the room the cut leaves it: how far
+  the cloth stands off the shin at the bottom is read off the mesh, and is the angle the hem may hang off the shin
+  before the leg takes it along (14° on the Wizard's robe, more on a full skirt). It sways behind the stride and comes
+  to rest after it, hangs to the floor from a knee that is down, and does not go up with a heel as far as the shin does.
+- **What it reads.** `refresh()` (run by `update` whenever the meshes change) finds what is skinned to the cape's and
+  the hems' bones; `has` says what it found, and with neither `update` does nothing. `on = false` gives the bones back.
+  `reset()` after the character is put somewhere else (a jump of over a metre is taken as that anyway).
+- **Order.** Last: after the planter, the carrier and the doll, since it reads the chest, the hips and the legs as
+  they are drawn. It writes the cape's four bones and the two hem bones, and nothing else does at run time.
+- **Look at it:** `npx tsx scripts/dev/cloth.ts [clip] [config] [seconds] [wind] [going]` prints the chain as the
+  chest sees it and how far each hem is off its shin; a sheet cell takes `cloth: true` or
+  `cloth: { over, going, wind, turn }` (`demo/sheet.ts`), with or without a `doll`.
+
+What it does not do: the cape is one chain down the middle, so it has no folds and its two sides cannot differ (a side
+wind turns it as a board); it knows the body as a back, a seat and two legs seen from the side (not the arms, a pack,
+a shield or a chair, and no other flexoid); the cloth of a skirt above the knee is still the thighs' (a leg lifted high
+carries it up as a sheet between the knees), so a short skirt or a kilt has no motion of its own; the two hems know
+nothing of each other; nothing here is in an exported file, which has the baked cape and the hem on the shin.
 
 ## What is designed for, not built
 

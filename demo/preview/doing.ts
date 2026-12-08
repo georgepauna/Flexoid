@@ -104,10 +104,9 @@ export class Doing {
       return {
         label: 'Pick up',
         run: () => {
-          // up to it, facing it, its near side a foot's length ahead
-          const to = _v.copy(load.at).sub(pos).setY(0), d = to.length(), face = d > 0.05 ? Math.atan2(to.x, to.z) : yaw;
-          const way = _w.set(Math.sin(face), 0, Math.cos(face));
-          set(_v.copy(load.at).addScaledVector(way, -(load.size.z / 2 + 0.3 * K)).setY(pos.y), face);
+          // up to it from the side it is on: square to that side, its near side a squat's reach ahead
+          const stand = Carrier.stand(load, pos, a.height);
+          set(_v.copy(stand.at), stand.yaw);
           this.load = load.thing as Load;
           this.load.carried = true;
           const how = arms.take(this.load.object, load);

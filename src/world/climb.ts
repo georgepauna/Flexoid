@@ -3,9 +3,8 @@ import type { BoneName } from '../core/bones';
 import type { Rig } from '../core/rig';
 import type { Hand } from '../hold';
 import { CLIP_INFO, ClipName } from '../anim/clips';
-import { reachEnd, reachTo } from '../anim/reach';
 import { Contact, Ladder, Ledge, ledgeWay, LedgeWay, onRung, rungHeight } from './contact';
-import { Side, stepEnd, stepTo } from './legs';
+import { armWithin, handEnd, handTo, legWithin, Side, stepEnd, stepTo } from './legs';
 
 /** What the climbs need of a character: a `Flexoid` is one. */
 export interface Climber {
@@ -139,7 +138,7 @@ export class LadderClimb {
   private finish(where: 'top' | 'bottom'): void {
     this.done = where;
     this.w = 0;
-    for (const h of ['L', 'R'] as const) (reachEnd(this.f, h), stepEnd(this.f, h));
+    for (const h of ['L', 'R'] as const) (handEnd(this.f, h), stepEnd(this.f, h));
     this.contacts.length = 0;
   }
 
@@ -175,7 +174,7 @@ export class LadderClimb {
       }
       const pin = this.pins[i];
       if (hand) {
-        reachTo(f, hand, A, this.w);
+        handTo(f, hand, A, this.w);
         (pin.at as Vector3).copy(A);
       } else {
         // the ball of the foot on the rung (or on the ground): the ankle goes where that leaves it, the foot turned as the clip has it
@@ -282,16 +281,18 @@ export class LedgeClimb {
   private end(foot: Vector3, up: number, ahead: number): void {
     this.at.copy(foot).addScaledVector(this.in, ahead).y += up;
     this.done = true;
-    reachEnd(this.f, 'L');
-    reachEnd(this.f, 'R');
+    handEnd(this.f, 'L');
+    handEnd(this.f, 'R');
     this.play('Idle', { fade: 0 });
   }
 
   /** After the flexoid's own `update`: on a thing higher or lower than `ClimbUp` was drawn for, the hands onto its real edge. */
   pose(): void {
-    if (this.done || this.way !== 'vault' || !this.action) return;
-    const t = this.action.time, K = this.f.rig.K, w = ease((t - 0.08) / 0.22) * (1 - ease((t - 0.95) / 0.3));
-    if (w <= 0) return;
+    if (this.done || !this.action) return;
+    (legWithin(this.f, 'L'), legWithin(this.f, 'R'));
+    const t = this.action.time, K = this.f.rig.K, w = this.way !== 'vault' ? 0 : ease((t - 0.08) / 0.22) * (1 - ease((t - 0.95) / 0.3));
+    // (the clips are faded into each other, and in from whatever the body was doing: the limbs between two are still limbs)
+    if (w <= 0) return void (armWithin(this.f, 'L'), armWithin(this.f, 'R'));
     this.f.object.updateWorldMatrix(true, true);
     for (const hand of ['L', 'R'] as const) {
       const s = hand === 'L' ? 1 : -1;
@@ -299,7 +300,7 @@ export class LedgeClimb {
       A.x += this.in.z * s * 0.24 * K;
       A.z -= this.in.x * s * 0.24 * K;
       A.y += 0.03 * K;
-      reachTo(this.f, hand, A, w);
+      handTo(this.f, hand, A, w);
     }
   }
 }

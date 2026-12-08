@@ -81,3 +81,6 @@ export { Balancer } from './world/balance';
 export { Ragdoll } from './world/ragdoll';
 export type { Solid } from './world/ragdoll';
 export type { BalancerOptions, Landing, Upset } from './world/balance';
+export { JOINT_LIMITS, clampArm, clampFoot, clampForearm, clampNeck, clampShoulder, clampSpine, limiting, eased, leastReach, measure, rangeOf, strains, withinLimits } from './anim/limits';
+export type { Range, Strain, Turn } from './anim/limits';
+export { Cloth } from './world/cloth';

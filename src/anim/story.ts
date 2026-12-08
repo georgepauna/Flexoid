@@ -255,7 +255,8 @@ export const STORY: Record<string, ClipDef> = {
           // the load comes down on the arms a moment after each foot does
           p.reach(side, { at: [0.15, -0.13 + 0.012 * cos(2 * a - 1.1), 0.31], elbow: [0.8, -1, -0.1], roll: 35 });
         }
-        p.fingers('both', 0.6);
+        // flat on its sides
+        p.fingers('both', 0.12);
         const foot = (v: number, x: number) => ({ x, z: z(v), y: y(v), pitch: pitch(v), yaw: 12 });
         p.foot('L', foot(u, 0.045));
         p.foot('R', foot(u + 0.5, -0.045));
@@ -667,7 +668,7 @@ export const STORY: Record<string, ClipDef> = {
           p.reach(side, { at: [0.2, 0.2, 0.4], space: 'world', elbow: [0.8, -1, -0.1], roll: 35, mix: go * (1 - up) });
           if (up > 0) p.reach(side, { at: [0.15, -0.13, 0.31], elbow: [0.8, -1, -0.1], roll: 35, mix: up });
         }
-        p.fingers('both', lerp(0.3, 0.6, smoothstep(0.5, 0.7, t)));
+        p.fingers('both', lerp(0.3, 0.12, smoothstep(0.3, 0.6, t)));
         p.foot('L', { x: 0.1, z: 0.02, yaw: 18, pitch: 16 * c });
         p.foot('R', { x: -0.1, z: -0.02, yaw: 18, pitch: 16 * c });
       };
@@ -1332,7 +1333,8 @@ export const STORY: Record<string, ClipDef> = {
         p.arm('L', { ...REST, shrug: 4 * k });
         p.reach('L', { at: [0.72, 0.17, 0.05], elbow: [0, -1, -0.3], mix: k });
         p.arm('R', { ...REST, shrug: 6 * k });
-        p.reach('R', { at: mix3([-0.4, 0.14, 0.12], [0.07 + 0.12 * loose, 0.28, 0.03], d), elbow: [0.2, 0.35, -1], mix: k });
+        // (the string hand starts in front of the chest, as far across as a shoulder brings an arm, and the elbow goes round the outside to come up behind)
+        p.reach('R', { at: mix3([-0.2, 0.14, 0.3], [0.07 + 0.12 * loose, 0.28, 0.03], d), elbow: mix3(mix3([0.3, -1, 0.5], [1, -0.1, 0], smoothstep(0, 0.5, d)), [0.2, 0.35, -1], smoothstep(0.5, 1, d)), mix: k });
         p.fingers('L', lerp(0.45, 0.9, k)).fingers('R', lerp(lerp(0.45, 0.8, k), 0.1, loose * k));
         const hop = 1.25 * (up1 + up2);
         p.foot('L', { x: lerp(0.06, 0, kf), z: 0.02 + 0.2 * kf, y: hop, pitch: 300 * hop, yaw: lerp(18, -55, kf) });

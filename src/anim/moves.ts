@@ -369,7 +369,7 @@ export const MOVES: Record<string, ClipDef> = {
   Sprint: {
     label: 'Sprint',
     group: 'Move',
-    duration: 0.6,
+    duration: 0.64,
     loop: true,
     speed: 5.3,
     paced: true,

@@ -37,6 +37,8 @@ export class Actor {
   buildMs = 0;
   private action: THREE.AnimationAction | null = null;
   private wait: { left: number; next: ClipName } | null = null;
+  /** The clip last asked for, as against the one it has gone on to by itself (back to its rest, into what follows): what a list should show as picked. */
+  chosen: ClipName = 'Idle';
   private refine = 0;
   private slab = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.07, 0.145).translate(0, 0, 0.02), new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.45 }));
   private held: { L?: THREE.Object3D; R?: THREE.Object3D } = {};
@@ -45,7 +47,7 @@ export class Actor {
     const done = this.clip, info = CLIP_INFO[done];
     this.onEnd?.(done, this);
     if (info.loop || this.clip !== done || this.action !== e.action) return;
-    if (info.into && CLIP_INFO[info.into as ClipName]) this.play(info.into as ClipName);
+    if (info.into && CLIP_INFO[info.into as ClipName]) this.goOn(info.into as ClipName);
     else if (this.rest) this.wait = { left: info.holds ? 1.8 : 0.3, next: this.rest };
   };
 
@@ -135,13 +137,19 @@ export class Actor {
 
   play(name: ClipName, opts: { fade?: number; speed?: number; loop?: boolean; mirror?: boolean; at?: number } = {}): THREE.AnimationAction | null {
     this.wait = null;
-    this.clip = name;
+    this.clip = this.chosen = name;
     if (name === 'TPose') {
       this.flex.stop();
       return (this.action = null);
     }
     this.ready(name);
     return (this.action = this.flex.play(name, opts));
+  }
+  /** On to a clip by itself: what was chosen stays chosen. */
+  private goOn(name: ClipName): void {
+    const chosen = this.chosen;
+    this.play(name);
+    this.chosen = chosen;
   }
   /** The same clip from its start, and the gesture over it. */
   replay(fade = 0): void {
@@ -177,7 +185,7 @@ export class Actor {
 
   update(dt: number): void {
     this.flex.update(dt);
-    if (this.wait && dt > 0 && (this.wait.left -= dt) <= 0) this.play(this.wait.next);
+    if (this.wait && dt > 0 && (this.wait.left -= dt) <= 0) this.goOn(this.wait.next);
   }
 
   // ---- things --------------------------------------------------------------------

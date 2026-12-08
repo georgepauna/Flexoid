@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { BoneName, CarryId, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, PRESETS, InkRenderer, Ragdoll, recolor } from '../src';
+import { BoneName, CarryId, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, PRESETS, InkRenderer, Ragdoll, recolor, Cloth } from '../src';
 import { clutter, furniture, PROPS } from './props';
 
 interface Cell {
@@ -52,6 +52,12 @@ interface Cell {
   detail?: number;
   /** Gone limp at `time` of the clip and shown `after` seconds on: `blow` is the bone struck, the way and the speed (m/s), `velocity` the whole body's. */
   doll?: { after: number; blow?: [BoneName, number, number, number, number]; velocity?: [number, number, number]; up?: number };
+  /**
+   * Cape and hem as cloth (`Cloth`) instead of as baked: the clip is run up to `time` over `over` seconds (2) with the
+   * cloth going along, as if the body went at the clip's speed (`going: false` for on the spot), in a `wind` (m/s in the
+   * scene), the figure turning `turn` degrees a second about itself meanwhile.
+   */
+  cloth?: boolean | { over?: number; going?: boolean; wind?: [number, number, number]; turn?: number };
 }
 interface Spec {
   cols: number;
@@ -149,7 +155,22 @@ for (const [i, cell] of spec.cells.entries()) {
       if (has) f.hold(has, hand, { fingers: has.userData.pinch ? 'pinch' : false });
     }
     for (const [id, prop] of Object.entries(cell.kept ?? {})) if (PROPS[prop] && f.carry[id as CarryId]) f.stow(PROPS[prop](), id as CarryId);
-    if (cell.anim) {
+    const cloth = cell.cloth ? new Cloth(f) : null, how = typeof cell.cloth === 'object' ? cell.cloth : {};
+    if (cloth && how.wind) cloth.wind.set(...how.wind);
+    if (cell.anim && cloth) {
+      const info = CLIP_INFO[cell.anim], time = cell.time ?? 0, over = how.over ?? 2, n = Math.round(over * 60), dur = f.getClip(cell.anim).duration;
+      f.play(cell.anim, { fade: 0 });
+      // a loop comes round to the moment; a one-shot waits in its first frame and then plays up to it
+      const from = info.loop ? (((time - over) % dur) + dur) % dur : 0, wait = info.loop ? 0 : Math.max(0, n - Math.round(time * 60));
+      f.update(from);
+      for (let i = 0; i < n; i++) {
+        if (how.turn) f.object.rotation.y += (how.turn * Math.PI) / 180 / 60;
+        const yaw = f.object.rotation.y, sp = how.going === false ? 0 : info.speed ?? 0, head = ((info.heading ?? 0) * Math.PI) / 180;
+        cloth.going.set(Math.sin(yaw + head) * sp, 0, Math.cos(yaw + head) * sp);
+        f.update(i < wait ? 0 : info.loop ? 1 / 60 : Math.min(1 / 60, Math.max(0, time - (i - wait) / 60)));
+        cloth.update(1 / 60);
+      }
+    } else if (cell.anim) {
       f.play(cell.anim, { fade: 0 });
       f.update(cell.time ?? 0);
       if (cell.over) {
@@ -160,7 +181,7 @@ for (const [i, cell] of spec.cells.entries()) {
     if (cell.doll) {
       const doll = new Ragdoll(f), { blow, velocity, after, up } = cell.doll;
       doll.start({ velocity: velocity && new THREE.Vector3(...velocity), blow: blow && { bone: blow[0], dir: new THREE.Vector3(blow[1], blow[2], blow[3]), speed: blow[4] } });
-      for (let t = 0; t < after; t += 1 / 60) doll.update(1 / 60);
+      for (let t = 0; t < after; t += 1 / 60) (doll.update(1 / 60), cloth?.update(1 / 60));
       // and getting up again: `up` seconds into the clip `lies()` names, the first 0.35 s of it faded out of the doll
       if (up !== undefined) {
         const lies = doll.lies();
@@ -168,7 +189,7 @@ for (const [i, cell] of spec.cells.entries()) {
         f.object.rotation.set(0, lies.yaw, 0);
         f.play(lies.clip, { fade: 0 });
         doll.release(0.35);
-        for (let t = 0; t <= up; t += 1 / 60) (f.update(t ? 1 / 60 : 0), doll.update(t ? 1 / 60 : 0));
+        for (let t = 0; t <= up; t += 1 / 60) (f.update(t ? 1 / 60 : 0), doll.update(t ? 1 / 60 : 0), cloth?.update(t ? 1 / 60 : 0));
       }
     }
     for (const hand of ['L', 'R'] as const) {

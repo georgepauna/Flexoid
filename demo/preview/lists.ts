@@ -37,7 +37,7 @@ export function stepWorld(actor: Actor, d: number): void {
 }
 export function stepClip(actor: Actor, d: number): void {
   actor.gesture(null);
-  actor.play(CLIP_LIST[wrap(CLIP_LIST.indexOf(actor.clip) + d, CLIP_LIST.length)]);
+  actor.play(CLIP_LIST[wrap(CLIP_LIST.indexOf(actor.chosen) + d, CLIP_LIST.length)]);
 }
 let seed = Math.floor(Math.random() * 1e6);
 export function randomise(actor: Actor, theme?: Theme | null): void {
@@ -68,13 +68,13 @@ export function clipItem(actor: Actor, label = 'Clip', only?: (c: ClipName) => b
   return {
     kind: 'pick',
     label,
-    value: CLIP_INFO[actor.clip].label,
-    step: (d) => (actor.gesture(null), actor.play(list[wrap(list.indexOf(actor.clip) + d, list.length)])),
+    value: CLIP_INFO[actor.chosen].label,
+    step: (d) => (actor.gesture(null), actor.play(list[wrap(list.indexOf(actor.chosen) + d, list.length)])),
     list: () => {
       const out: Option[] = [];
       for (const g of CLIP_GROUPS) {
         out.push({ label: g, head: true });
-        for (const c of list) if (CLIP_INFO[c].group === g) out.push({ label: CLIP_INFO[c].label, current: c === actor.clip, pick: () => (actor.gesture(null), actor.play(c)) });
+        for (const c of list) if (CLIP_INFO[c].group === g) out.push({ label: CLIP_INFO[c].label, current: c === actor.chosen, pick: () => (actor.gesture(null), actor.play(c)) });
       }
       return out;
     },

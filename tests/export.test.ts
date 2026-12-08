@@ -395,13 +395,13 @@ describe('export', () => {
     expect(none.byteLength).toBeLessThan(some.byteLength);
   });
 
-  it('writes a game build as one mesh on a skeleton of 45 bones when it has few', async () => {
+  it('writes a game build as one mesh on a skeleton of 47 bones when it has few', async () => {
     const f = new Flexoid(PRESETS.Woodsman, { game: { bones: 'few' } });
     const json = read(await exportGLB(f, { animations: ['Idle', 'Walk'] }));
     expect(json.meshes.length).toBe(1);
     expect(json.images.length).toBe(1);
-    // the body's 22, 12 of the fingers', the cape's 4 and the 7 that carry what a hand moves on the body
-    expect(json.skins[0].joints.length).toBe(45);
+    // the body's 22, 12 of the fingers', the cape's 4, the 7 that carry what a hand moves on the body and the 2 a long hem hangs on
+    expect(json.skins[0].joints.length).toBe(47);
     expect(json.extensionsRequired ?? []).toEqual([]);
     const names = json.nodes.map((n: { name: string }) => n.name);
     for (const bone of ['Hips', 'LeftMiddleProximal', 'RightThumbIntermediate', 'Cape4', ...HELPER_BONES]) expect(names).toContain(bone);
@@ -413,7 +413,7 @@ describe('export', () => {
     // a scabbard hangs on one of them, and the draw lays it level: that track is in the file, the other helpers' are not
     const armed = new Flexoid({ parts: { hip: 'scabbard' } }, { game: { bones: 'few' } });
     const drawn = read(await exportGLB(armed, { animations: ['DrawSword'] }));
-    expect(drawn.skins[0].joints.length).toBe(45);
+    expect(drawn.skins[0].joints.length).toBe(47);
     const turned = new Set(drawn.animations[0].channels.map((c: any) => drawn.nodes[c.target.node].name));
     expect(HELPER_BONES.filter((b) => turned.has(b))).toEqual(['LeftHipGear']);
     armed.dispose();
@@ -509,7 +509,7 @@ describe('export', () => {
       const json = read(glb);
       const what = quantize ? 'packed' : 'plain';
       // few bones: fingers that carry nothing are gone, the grip points and their tracks are not
-      expect(json.skins[0].joints.length, what).toBe(45);
+      expect(json.skins[0].joints.length, what).toBe(47);
       const names: string[] = json.nodes.map((n: { name: string }) => n.name);
       for (const grip of Object.values(GRIP_NAMES)) expect(names, what).toContain(grip);
       const clip = (name: string) => json.animations.find((a: { name: string }) => a.name === name);

@@ -26,7 +26,7 @@ hero.update(deltaSeconds);
 ## What you get
 
 - **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, with 30 sliders for build, proportions, posture and face on top. Four words make ordinary people of it instead: an `age` (child, adult, elder), a `build` (slight, average, athletic, heavy, heroic), a `frame` (masculine, feminine) and `features` (ten kinds of face, from square to fine) set the sliders, the lines of the face, an elder's grey hair and bent back (see [Ordinary people](#ordinary-people)). Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. Arms, legs and bare feet grow out of the body as one continuous skin: each limb starts exactly where it comes out of the torso and its edge is held by the torso's bones, so shoulders, hips and ankles stay closed and smooth in every pose.
-- **Skeleton** – 63 bones, 52 of them with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes, seven helper bones carry what a hand moves on the body (a scabbard laid level for the draw), and a grip point in each hand (`LeftGrip`, `RightGrip`) takes whatever the character holds.
+- **Skeleton** – 65 bones, 52 of them with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes, two `Hem` bones carry the cloth of a long skirt, robe or coat below the knee, seven helper bones carry what a hand moves on the body (a scabbard laid level for the draw), and a grip point in each hand (`LeftGrip`, `RightGrip`) takes whatever the character holds.
 - **Parts** – 22 slots and 285 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers four kinds of world: historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
 
   | Slot | Core | Historic & fantasy | Present day | Sci-fi | Everyday |
@@ -557,7 +557,7 @@ if (upset?.kind === 'fall') doll.start({ velocity: upset.velocity, blow: { bone:
 // put the character where doll.lies() says, play its clip (GetUp from the back, GetUpFront from the front) and doll.release()
 ```
 
-A light blow is taken standing (`balance.tilt(yaw)` is how far the trunk gives), a harder one in steps, and one that is too much, or takes the legs, or lands hard on the head, puts it down. `balance.land(drop, speed)` says the same of a fall: nothing, taken in the knees, rolled out of, or down. `Rooms` keeps several flexoids out of each other and tells who brushed, slid past or ran into whom. [A flexoid and the world](docs/INTERACTION.md) has all of it.
+A light blow is taken standing (`balance.tilt(yaw)` is how far the trunk gives), a harder one in steps, and one that is too much, or takes the legs, or lands hard on the head, puts it down. `balance.land(drop, speed)` says the same of a fall: nothing, taken in the knees, rolled out of, or down. `new Cloth(f, terrain)` and `cloth.update(dt)` last in the frame hang a cape and a long hem as cloth: they trail by how the character really moves, take `cloth.wind`, and lie down with a body that lies. `Rooms` keeps several flexoids out of each other and tells who brushed, slid past or ran into whom. [A flexoid and the world](docs/INTERACTION.md) has all of it.
 
 ### A face that moves
 
@@ -851,10 +851,10 @@ scene.add(person.object);                                   // every level plays
 
 | Level | For | Triangles | Texture | Bones | Differs from the full build in |
 |---|---|---|---|---|---|
-| 0 | close-ups, portraits, a character screen | no budget: 44,000–80,000 | 2048 px, and two of 256 px | 63 | 0.00% of the picture (0.05%) |
-| 1, the default | the distance a game shows people at | 8,000 | 1024 px | 63 | 0.9% (2.7%) |
-| 2 | further off, small screens | 5,000 | 512 px | 45 | 1.7% (4.7%) |
-| 3 | a crowd | 2,500 | 256 px | 45 | 4.3% (10.0%) |
+| 0 | close-ups, portraits, a character screen | no budget: 44,000–80,000 | 2048 px, and two of 256 px | 65 | 0.00% of the picture (0.05%) |
+| 1, the default | the distance a game shows people at | 8,000 | 1024 px | 65 | 0.9% (2.7%) |
+| 2 | further off, small screens | 5,000 | 512 px | 47 | 1.7% (4.7%) |
+| 3 | a crowd | 2,500 | 256 px | 47 | 4.3% (10.0%) |
 
 The last column is how the levels are graded: by what is lost, not by a count. Every preset is drawn from three sides as the full build and as the game build, ink lines on, the figure about 500 px tall, and the pixels whose colour is off by more than a quarter of its range are counted: the median of the 177 views, the worst of them in brackets. Levels 2 and 3 are judged closer up here than they are meant to be seen.
 
@@ -872,7 +872,7 @@ At every level the result is one mesh, `game_opaque`, and a second, `game_glass`
 | `triangles` | 8000 | the budget for the whole figure; `0` for none (level 0) |
 | `tolerance` | none | thin by what is lost instead of to a count: a row goes only while the surface moves less than this, in metres on a 1.75 m figure. Level 0 uses 0.0002; with 0.001 it has another 10–25% fewer triangles |
 | `atlas` | 1024 | side of the texture in pixels: 256, 512, 1024 or 2048 |
-| `bones` | `'all'` | `'few'` hangs ring and little fingers on the middle finger's bones and fingertips on the joint before: 45 bones to export instead of 63 |
+| `bones` | `'all'` | `'few'` hangs ring and little fingers on the middle finger's bones and fingertips on the joint before: 47 bones to export instead of 65 |
 | `detail` | 0.5 | the detail the character is built at before thinning; level 0 takes the character's own |
 | `lines` | `false` | `true` keeps drawn lines (seams, a plaid, stitches) as geometry, `'ink'` the ink channel as well (level 0) |
 | `sharp` | `false` | the atlas of level 0: tiles at full size, with the roughness, metalness and glow textures |

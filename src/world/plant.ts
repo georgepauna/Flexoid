@@ -36,6 +36,14 @@ interface Foot {
   was: Vector3;
   /** The turn of the body when the foot came down: what it has turned since, the sole has not. */
   yaw: number;
+  /** How the clip moved the point over the floor while it stood on it, in the body's own frame, metres a second. */
+  vel: Vector3;
+  /** The clip has begun to swing it forward though the toes still skim the floor: it is not held. */
+  swing: boolean;
+  /** Which point `was` is of. */
+  point: 'heel' | 'ball';
+  /** How far it is lifted clear of the floor while it is let go with the toes still on it. */
+  rise: number;
   contact: Contact;
 }
 
@@ -97,6 +105,10 @@ export class Planter {
       shuffle: 0,
       was: new Vector3(),
       yaw: 0,
+      vel: new Vector3(),
+      swing: false,
+      point: 'heel',
+      rise: 0,
       contact: { bone: side === 'L' ? 'LeftFoot' : 'RightFoot', part: 'heel', at: new Vector3(), normal: UP, holds: 'pin', weight: 1 },
     }));
   }
@@ -116,9 +128,10 @@ export class Planter {
   /** Lets go of everything: the next frame starts from where the clip has the feet (after the character was put somewhere else). */
   reset(): void {
     for (const foot of this.feet) {
-      foot.down = false;
+      foot.down = foot.swing = false;
+      foot.vel.set(0, 0, 0);
       foot.off.set(0, 0, 0);
-      foot.lift = foot.shuffle = foot.twist = 0;
+      foot.lift = foot.shuffle = foot.twist = foot.rise = 0;
       for (const bone of foot.bones) forget(bone);
     }
     forget(this.hips);
@@ -154,7 +167,7 @@ export class Planter {
       // down, by where the clip has it: the ball on the floor, or the heel on it with the toes still up
       const give = foot.down ? 0.022 : 0.012;
       const ball = T.y - floor < ball0 + give * K, heel = A.y - floor < ankle0 + (give + 0.012) * K;
-      const down = (ball || heel) && foot.shuffle <= 0;
+      let down = (ball || heel) && foot.shuffle <= 0;
       const pivot = ball && A.y - floor > ankle0 + 0.01 * K ? 'ball' : heel ? 'heel' : 'ball';
       // the heel itself: behind and below the ankle, as the foot is turned
       const point = pivot === 'ball' ? T : this.heel(A, T, H);
@@ -162,6 +175,19 @@ export class Planter {
       // is the clip itself moving the foot over the floor, or standing on it?
       local.copy(point).sub(P).applyAxisAngle(UP, -yaw);
       const still = dt > 0 && local.distanceTo(foot.was) < 0.02 * K * dt;
+      // a foot leaves the floor before its toes do: the clip takes it forward while they still skim. It no longer goes
+      // back under the body as it did while it stood, and is let go of then and not once it has been dragged a hand's breadth
+      if (dt > 0 && pivot === foot.point) {
+        const pace = foot.vel.length(), along = pace > 0 ? e.copy(local).sub(foot.was).dot(foot.vel) / (pace * dt) : 0;
+        if (!(ball || heel) || (foot.swing && along > 0.8 * pace)) foot.swing = false;
+        else if (foot.down && pivot === 'ball' && pace > 0.25 * K && along < 0.55 * pace) foot.swing = true;
+        if (down && !foot.swing) {
+          if (!foot.down) foot.vel.set(0, 0, 0);
+          foot.vel.lerp(e.copy(local).sub(foot.was).divideScalar(dt), 1 - Math.exp(-dt / 0.08));
+        }
+      }
+      if (foot.swing) down = false;
+      foot.point = pivot;
       foot.was.copy(local);
       if (down) {
         if (!foot.down || pivot !== foot.pivot) {
@@ -210,7 +236,9 @@ export class Planter {
       if (!isFinite(g)) g = 0;
       foot.lift += (g - foot.lift) * (dt > 0 ? 1 - Math.exp(-dt / (g > foot.lift ? 0.04 : 0.09)) : 1);
       if (down) foot.lift = g;
-      foot.off.y = foot.lift + (foot.shuffle > 0 ? 0.035 * K * Math.sin((Math.PI * foot.shuffle) / 0.22) : 0);
+      // let go with the toes still on the floor, it is taken off it first: a foot does not sweep the ground on its way forward
+      if (dt > 0) foot.rise += ((foot.swing ? 0.02 * K : 0) - foot.rise) * (1 - Math.exp(-dt / (foot.swing ? 0.05 : 0.09)));
+      foot.off.y = foot.lift + foot.rise + (foot.shuffle > 0 ? 0.035 * K * Math.sin((Math.PI * foot.shuffle) / 0.22) : 0);
       if (down) {
         foot.lock.y = floor + foot.lift;
         foot.contact.part = foot.pivot;

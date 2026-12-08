@@ -1,15 +1,34 @@
 // One body kept on its feet, or not: its balance and its rag doll, for the player and for the others alike.
 import * as THREE from 'three';
-import { Balancer, BoneName, ClipName, Contact, Flexoid, Landing, Ragdoll, Solid, Terrain, Upset } from '../../src';
+import { Balancer, BoneName, ClipName, Cloth, Contact, Flexoid, Landing, Ragdoll, Solid, Terrain, Upset } from '../../src';
 import type { Actor } from './actor';
 
 const _hips = new THREE.Vector3();
+
+/**
+ * A standing body's spot kept out of the boxes among `solids`, by the shortest way and no faster than `most` metres:
+ * nobody walks through a box, and one who got up inside one is let out of it. Only the spot itself is kept out, so
+ * that a box can be stood right up against to take it.
+ */
+export function outOfBoxes(p: THREE.Vector3, solids: Solid[], most: number): void {
+  for (const s of solids) {
+    if (!('size' in s) || p.y > s.at.y + s.size.y - 0.05) continue;
+    const yaw = s.yaw ?? 0, c = Math.cos(yaw), n = Math.sin(yaw), dx = p.x - s.at.x, dz = p.z - s.at.z;
+    // in the box's own frame
+    const lx = dx * c - dz * n, lz = dx * n + dz * c, ox = s.size.x / 2 - Math.abs(lx), oz = s.size.z / 2 - Math.abs(lz);
+    if (ox <= 0 || oz <= 0) continue;
+    const along = ox < oz, by = Math.min(along ? ox : oz, most), sx = along ? Math.sign(lx) || 1 : 0, sz = along ? 0 : Math.sign(lz) || 1;
+    p.x += (sx * c + sz * n) * by;
+    p.z += (-sx * n + sz * c) * by;
+  }
+}
 
 export class Footing {
   /** The speed it is carried at by what it has not caught, this frame. */
   readonly carry = new THREE.Vector3();
   private bal: Balancer | null = null;
   private doll: Ragdoll | null = null;
+  private cloth: Cloth | null = null;
   private made: Flexoid | null = null;
 
   /** `solids`: what the body can lie against when it is down, asked for while it is. */
@@ -22,6 +41,7 @@ export class Footing {
     this.made = a.flex;
     this.bal = new Balancer({ height: a.height });
     this.doll = new Ragdoll(a.flex, this.terrain);
+    this.cloth = new Cloth(a.flex, this.terrain);
   }
   get balance(): Balancer {
     this.make();
@@ -84,6 +104,17 @@ export class Footing {
     a.update(0);
     doll.update(0);
     return how;
+  }
+  /** Last in the frame: its cape and the hem of what it wears hung as cloth, in a wind of `wind` metres a second. */
+  drape(sim: number, wind?: THREE.Vector3): void {
+    this.make();
+    if (wind) this.cloth!.wind.copy(wind);
+    else this.cloth!.wind.set(0, 0, 0);
+    this.cloth!.update(sim);
+  }
+  /** Put somewhere else at a stroke: the cloth starts again from there. */
+  moved(): void {
+    this.cloth?.reset();
   }
   /** Where the middle of it is while the doll has it. */
   hips(out: THREE.Vector3): THREE.Vector3 {

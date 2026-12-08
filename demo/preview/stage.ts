@@ -18,7 +18,7 @@ export class Stage {
   minDist = 0.6;
   maxDist = 12;
   /** CSS pixels at the top and the bottom of the picture that lie under the bar and the strips: the camera aims at the middle of what is left. */
-  inset = { top: 0, bottom: 0 };
+  inset: { top: number; bottom: number; right?: number } = { top: 0, bottom: 0 };
   /** Part of the device's own resolution that is drawn. */
   scale = 1;
   fps = 60;
@@ -60,8 +60,8 @@ export class Stage {
   }
   /** The picture's middle moved to the middle of what the insets leave. */
   aim(): void {
-    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, off = (this.inset.bottom - this.inset.top) / 2;
-    if (off) this.camera.setViewOffset(w, h, 0, off, w, h);
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, off = (this.inset.bottom - this.inset.top) / 2, across = (this.inset.right ?? 0) / 2;
+    if (off || across) this.camera.setViewOffset(w, h, across, off, w, h);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
   }

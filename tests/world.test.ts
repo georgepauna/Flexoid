@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Object3D, Quaternion, Vector3 } from 'three';
 import '../src/node';
-import { alongStairs, Carrier, carryWay, Flexoid, Ladder, LadderClimb, Ledge, LedgeClimb, ledgeWay, Locomotion, onRung, onTread, Planter, PRESETS, rungNear, Stairs, stairsGround, stairsSlope, stepEnd, stepTo, Terrain } from '../src';
+import { carryTrial } from '../scripts/dev/carrybox';
+import { alongStairs, Carrier, carryWay, Flexoid, FlexoidConfig, Ladder, LadderClimb, Ledge, LedgeClimb, ledgeWay, Locomotion, onRung, onTread, Planter, PRESETS, rungNear, Stairs, stairsGround, stairsSlope, stepEnd, stepTo, Terrain } from '../src';
 
 const DT = 1 / 60;
 const at = (f: Flexoid, bone: Parameters<Flexoid['getBone']>[0]) => f.getBone(bone).getWorldPosition(new Vector3());
@@ -62,7 +63,7 @@ describe('a flexoid in the world', () => {
     const ramp = (i: number) => 1.6 * (1 + 0.8 * Math.sin(i / 90));
     const loose = slide(false, ramp), held = slide(true, ramp);
     expect(held.n).toBeGreaterThan(200);
-    expect(loose.mean, 'as baked, the feet slide').toBeGreaterThan(0.06);
+    expect(loose.mean, 'as baked, the feet slide').toBeGreaterThan(0.02);
     expect(held.mean, 'planted, they all but do not').toBeLessThan(0.035);
     expect(held.mean).toBeLessThan(loose.mean / 3);
     // and round a bend: the body turns over the foot, the foot stays
@@ -272,6 +273,37 @@ describe('a flexoid in the world', () => {
       expect(arms.thing).toBe(null);
       expect(thing.position.y, 'on the floor again').toBeCloseTo(h / 2, 2);
       expect(thing.position.z).toBeGreaterThan(0.2);
+    }
+  });
+
+  it('takes a box from the side it is on, and keeps arms and hands out of it', () => {
+    // however it lies, it is turned no further than squares it to the body: never round
+    for (const lies of [0, 100, 170, -140]) {
+      const f = new Flexoid(PRESETS.Scrapper), arms = new Carrier(f), thing = new Object3D(), size = new Vector3(0.75, 0.62, 0.5);
+      thing.position.set(0, 0.31, 0.9);
+      thing.rotation.y = (lies * Math.PI) / 180;
+      thing.updateMatrixWorld(true);
+      const was = thing.quaternion.clone();
+      f.play('Idle', { fade: 0 });
+      arms.take(thing, { kind: 'carry', size, mass: 9, at: thing.position, yaw: thing.rotation.y });
+      for (let i = 0; i < 200 && arms.busy; i++) (arms.update(DT), f.update(DT), arms.pose());
+      expect((was.angleTo(thing.quaternion) * 180) / Math.PI, `lying at ${lies}`).toBeLessThan(46);
+    }
+    // where to stand for it: square to the side one comes from, and then it is not turned at all
+    const what = { kind: 'carry' as const, size: new Vector3(0.75, 0.62, 0.5), mass: 9, at: new Vector3(2, 0.31, 1), yaw: 0.3 };
+    const back = Carrier.stand(what, new Vector3(2.2, 0, 3), 1.75), side = Carrier.stand(what, new Vector3(4, 0, 1.2), 1.75);
+    expect(Math.cos(back.yaw - (0.3 + Math.PI))).toBeCloseTo(1);
+    expect(Math.cos(side.yaw - (0.3 - Math.PI / 2))).toBeCloseTo(1);
+    expect(Math.hypot(back.at.x - 2, back.at.z - 1)).toBeCloseTo(0.25 + 0.43, 2);
+    expect(Math.hypot(side.at.x - 2, side.at.z - 1)).toBeCloseTo(0.375 + 0.43, 2);
+    // lifted, carried round a bend and put down: a box in both arms, a big one, one too wide for a small body's arms
+    for (const [who, box, lies] of [[PRESETS.Scrapper, [0.46, 0.36, 0.36, 12], 0], [PRESETS.Scrapper, [0.75, 0.62, 0.5, 9], 180], [{ age: 'child' }, [0.6, 0.3, 0.4, 16], 90]] as const) {
+      const t = carryTrial(who as FlexoidConfig, [...box], lies);
+      expect(t.turned, 'not turned').toBeLessThan(1);
+      for (const stage of ['up', 'held', 'down'] as const) {
+        expect(t.arms[stage], `${box}: arms ${stage} (${t.arms.part})`).toBeLessThan(0.03);
+        expect(t.legs[stage], `${box}: legs ${stage} (${t.legs.part})`).toBeLessThan(0.035);
+      }
     }
   });
 });

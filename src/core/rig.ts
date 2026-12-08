@@ -185,6 +185,8 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     set(L('Lapel'), shX * 0.95 * side, shoulderY - 0.16, 0.02);
   }
   set('BackGear', 0, shoulderY - 0.1, -0.11);
+  // a hem hangs from the knee (CLOTH_BONES)
+  for (const side of [1, -1]) set(side > 0 ? 'LeftHem' : 'RightHem', hipX * side, hipY - legU, 0);
   for (const n of BONE_NAMES) if (!J[n]) throw new Error('missing joint ' + n);
 
   // ---- torso ---------------------------------------------------------------

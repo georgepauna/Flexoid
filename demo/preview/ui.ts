@@ -197,7 +197,8 @@ export class MenuHost {
 
 /** Draws a menu into `root` and reports what is done to it. Drawn again over itself it keeps its scroll and a slider being dragged. */
 export function renderMenu(root: HTMLElement, snap: Snap | null, send: (a: Act) => void): void {
-  if (!snap) return void root.replaceChildren();
+  // (and its key with it: the same menu opened again is built again, not taken for still being there)
+  if (!snap) return void (root.replaceChildren(), delete root.dataset.key, delete root.dataset.at);
   const key = `${snap.depth}|${snap.title}|${snap.rows.map((r) => r.kind[0]).join('')}`;
   if (root.dataset.key !== key) {
     root.dataset.key = key;
@@ -265,8 +266,9 @@ export class Strip {
   readonly el = el('div', 'strip');
   private chips: HTMLElement[] = [];
   private chosen = -1;
+  /** `cls`: its own name, and `tall` for a column down the side instead of a row. */
   constructor(cls: string, private onPick: (i: number) => void) {
-    this.el.classList.add(cls);
+    this.el.classList.add(...cls.split(' '));
   }
   set(items: Chip[]): void {
     this.chips = items.map((it, i) => {
@@ -292,8 +294,8 @@ export class Strip {
     if (!c) return;
     c.classList.add('on');
     // by hand: scrollIntoView would also scroll the page under a strip that is half off it
-    const to = c.offsetLeft - (this.el.clientWidth - c.offsetWidth) / 2;
-    this.el.scrollTo({ left: to, behavior: smooth ? 'smooth' : 'auto' });
+    if (this.el.classList.contains('tall')) this.el.scrollTo({ top: c.offsetTop - (this.el.clientHeight - c.offsetHeight) / 2, behavior: smooth ? 'smooth' : 'auto' });
+    else this.el.scrollTo({ left: c.offsetLeft - (this.el.clientWidth - c.offsetWidth) / 2, behavior: smooth ? 'smooth' : 'auto' });
   }
 }
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
@@ -328,6 +330,8 @@ export class Hud {
   readonly ticker = el('div', 'ticker');
   readonly actions = el('div', 'actions');
   readonly dock = el('div', 'dock');
+  /** Lists down the right-hand side, out of the way of a figure that is taller than it is wide. */
+  readonly side = el('div', 'side');
   readonly drawer = el('aside', 'drawer');
   readonly overlay = el('div', 'overlay');
   private toastEl = el('div', 'toast');
@@ -337,7 +341,7 @@ export class Hud {
 
   constructor(onMenu: () => void) {
     this.menuBtn.onclick = onMenu;
-    this.root.append(this.overlay, el('div', 'bar', this.tabs, this.who, el('div', 'right', this.ver, this.menuBtn)), this.stats, this.ticker, this.actions, this.dock, this.drawer, this.toastEl);
+    this.root.append(this.overlay, el('div', 'bar', this.tabs, this.who, el('div', 'right', this.ver, this.menuBtn)), this.stats, this.ticker, this.actions, this.dock, this.side, this.drawer, this.toastEl);
   }
 
   setTabs(views: { name: string; label: string }[], current: string, pick: (name: string) => void): void {

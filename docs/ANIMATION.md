@@ -120,7 +120,7 @@ Marks: `reach` when the hand closes, `take` two or three frames later when the t
 
 **The other hand.** `pose.mirror()` turns a whole pose left for right, and `bakeClip(name, rig, precision, kept, true)` bakes a clip that way under the same name, with `userData.mirrored` and the hands, marks, gesture arm and carry point of the other side (`mirrorInfo`). `isHanded(name)` is true for a clip with `hands` or `carry` and for the groups Fight and Ranged: those are what a left-handed character plays mirrored. Write clips for the right hand only. `Flexoid.mirrors` decides for a clip that plays: a weapon is drawn by the hand that fights; a pocket is gone into, and what hangs on the belt taken (`nearHand(holds)`), by the usual hand unless the outfit has the place on the other side only; and a clip with a loose thing in one hand from its start (`itemHand(name)`: `HoldItem`, `Phone`, `Give`, `Throw`, the puts) goes with the hand that has a thing, when one hand alone has one. With a thing lifted off the belt in that hand (a kind in `HUNG`) the same holds for a clip that has a thing by its handle from the start (`itemHand(name, true)`: `Drink`).
 
-Helpers: `curve(keys, periodic?)` is a smooth, non-overshooting interpolation through `[time, value]` keys and the main tool for timing; `stride(stance, front, back, swing)` gives a planted foot a steady backward travel so it does not slide when the game moves the character at the clip's `speed`; `REST` is the hanging arm every one-shot starts and ends in, and `mixArm(a, b, k)` blends two arm poses.
+Helpers: `curve(keys, periodic?)` is a smooth, non-overshooting interpolation through `[time, value]` keys and the main tool for timing; `stride(stance, front, back, swing)` gives a planted foot a steady backward travel so it does not slide when the game moves the character at the clip's `speed`, and `strideThrown(stance, front, back, carry, reach, open)` does the same with the swing as one throw that has no jerk in it (the walk and the runs use it); `REST` is the hanging arm every one-shot starts and ends in, and `mixArm(a, b, k)` blends two arm poses.
 
 ## House style
 
@@ -162,19 +162,59 @@ Every clip is held to this, the exaggerated ones too. What reads as natural is m
 **Gaits.** A walk is a fall caught at every step, a run a row of leaps.
 - The foot lands ahead of the hips and is carried back at the speed of the ground (`stride`, with `front + back = speed × stance × duration / 0.88`, so nothing slides); it leaves heel first and toes last, far behind.
 - In the swing the knee leads the foot: the heel comes up behind, the thigh brings the knee through, and the shin swings out only at the end, the foot drawn back as it comes down. A foot that travels forward low and straight-legged is a march.
+- Off the ground the foot is still going back as fast as the ground was: it lifts first and comes forward after (`strideThrown`'s `carry`). A foot that turns round in the frame it leaves the ground drags its toes and snaps the knee: the heel goes on rising through the toe-off (the walk's `pitch` peaks after it), so the leg is already folding as the foot lets go, and no leg is ever quite straight (`npx tsx scripts/dev/reach.ts Walk` prints how near each is; a leg at its full length snaps as it comes off it).
+- A run is open while it is in the air: the leg that pushed trails behind the body and the other is already out ahead, and they pass each other over the foot that is down. With the legs passing in the air and the trunk upright it is a prance on the spot, however right its speed is. The trunk leans with the speed (a run 20 degrees at the pelvis, a sprint 26), which is also what lets the leg trail without the hip being bent back further than a hip goes.
 - The hips are lowest just after each foot takes the weight and highest between (a walk: over the standing leg; a run: in the air, by `flight`). The pelvis drops a few degrees on the side of the leg that swings and turns about 8 degrees with it; the chest turns the other way by no more than twice that, and the head stays on the road.
 - The arm goes with the other leg, the elbow opens on the way back and closes coming forward, and the forearm is a moment behind the upper arm. A runner's elbows are near a right angle and go back past the ribs.
 - Faster means a longer stride, a shorter stance, more lean and more air; not the same walk played quicker.
+
+## A body that bends as a body does
+
+No joint goes further than a supple, trained body takes it, with a tenth or so on top for figures that are athletes
+drawn large. The ranges are a table in `src/anim/limits.ts` (`JOINT_LIMITS`, and the comment over it with what a body
+really does): neck, spine, collar, shoulder, elbow, forearm, wrist, hip, knee, ankle, toes. Every bone rests unturned
+in the T-pose, so a bone's own rotation is the joint's angle: `measure` takes each apart into the turns anatomy names
+(a hip's `flex`, `out` and `roll`; an ankle's `point`, `roll` and `turn`), `strains` gives the ones that are out and
+by how much, `withinLimits(flexoid)` the same of a live skeleton, whatever has been laid over its clip.
+
+The solver holds to them (`Solver.solve`), softly: a turn is untouched until 9 degrees from the end of its range and
+eased over those, so nothing stops with a corner. What it does depends on what the joint is holding:
+
+- **Spine and neck** are brought in before anything hangs on where the chest is, each bone keeping its share.
+- **A leg** is solved to its foot, and the foot stays where it was put. Where the shin comes too far over the foot
+  (a deep squat on flat feet) the heel is let up about the ball, as a body does; where the thigh would be wrung in
+  its socket the knee is swung round the line from hip to ankle; a knee folds to 160 and no further. Only a foot
+  that is rolled or turned on its shin as no ankle goes is itself turned (in the air, lying, kneeling).
+- **An arm posed by its angles** (`p.arm`) is brought in whole: no further behind the body or across it, not wrung,
+  the elbow a hinge, the wrist within its bend.
+- **An arm sent to a point** (`p.reach`) keeps its wrist there: the elbow is swung round the line from shoulder to
+  wrist where the upper arm would be wrung, and folds to 162. Where the upper arm has to point (behind, across) follows
+  from the point and is the clip's to get right. A hand turned to a handle shares the forearm's turn between the
+  elbow's bone and the wrist's so that the wrist keeps a bend a wrist has, and is not turned after that: its grip
+  stays on the thing.
+
+`npx tsx scripts/dev/limits.ts` lists every clip that leaves a range, worst first, on the usual body and a small one
+with a big head; with clip names it lists those, and the turns nearest their ends. `--asked` switches the solver's
+holding off (`limiting.on`) and shows what the clips themselves ask for: a clip high on that list is being held back
+a long way and wants a look on a strip, and where it is a foot on the ground or a hand on something, a new pose
+rather than the solver's. A new or changed clip must print nothing without `--asked`.
+
+What is left to whoever lays something over a clip at run time (a planted foot, a carried thing, a climb, a rag
+doll): `clampSpine`, `clampNeck`, `clampArm` (`clampShoulder`, `clampForearm`) and `clampFoot` take the bones' own
+rotations and bring them in, and `withinLimits` says what is out.
 
 ## Arms that keep out of each other
 
 The solver ends every frame with `apart` (`pose.ts`): where a forearm, a palm, the fingers or the thumb of one arm are inside those of the other, both arms are turned at the shoulder, a little each, until they only touch; and a forearm or a hand that is inside the chest is turned out of it the same way. Fingers may lie between fingers, and round a hand or an arm they may sink in a little: that is what a grip and a fold look like. So a clip cannot put one hand through the other, but the pass only makes room, it does not make the pose: two wrists asked to the same place come out side by side, not as a two-handed grip. Say where each hand really is (the pistol's second hand beside the first with its fingers round the front, the folded arm that lies over the other one further forward and higher).
 
+`npx tsx scripts/dev/glitch.ts Walk` (or `go 1.28` through `Locomotion`, `go+feet` with the `Planter` too) lists the hardest changes of speed of each bone and when: a snap in a loop, a knee that jumps, a foot let go late show as one moment far over the rest.
+
 `npx tsx scripts/dev/hands.ts` lists, for every clip, how deep one arm is in the other and when; a new clip with both hands near each other should be under about 2 cm there, and is looked at close up: a sheet cell takes `"z": 0.36` (and `"x"`, `"y"`, in body heights) to put the camera on hands held out in front.
 
 ## Gaits, and what is taken out of them
 
-- `Jog`, `Run` and `Sprint` are `runner({...})` in `gait.ts`: one pose function from a handful of numbers (stride time, the share of it a foot is down, where the foot lands and leaves, how high things are thrown). A new running gait is a new set of numbers; `front + back` must be `speed × stance × duration / 0.88` or the feet slide.
+- `Jog`, `Run` and `Sprint` are `runner({...})` in `gait.ts`: one pose function from a handful of numbers (stride time, the share of it a foot is down, where the foot lands and leaves, how high things are thrown, how far the leg trails). A new running gait is a new set of numbers; `front + back` must be `speed × stance × duration / 0.88` or the feet slide. Each is a string of leaps: the foot is down 0.27, 0.19 and 0.13 s and the body in the air 0.12, 0.18 and 0.17 s a step, so a step is 0.94, 1.33 and 1.70 m at 2.4, 3.5 and 5.3 m/s where the leg under the body covers only 0.65 m of it. How far the hips give over the foot is not a number to set: it follows from the time in the air, so that the spring throws the body as fast as it then falls (7, 10 and 8 cm up and down).
+- `npx tsx scripts/dev/stance.ts Run [preset]` follows one foot over the ground with the body moved at the clip's own speed: step, time down, time and distance in the air, the hips' rise and fall, and how far the toes travel while they are down (2.6 cm at a walk, 3 at a run, 4 at a sprint: the leg at its longest behind the body). `scripts/dev/glitch.ts` lists the hardest changes of speed bone by bone; a walk's knees and feet are at 9 to 16 there (a clip is baked at 30 frames a second and the tool reads four times what one frame's change comes to), a run's at 25 to 30, a sprint's up to 60 where the folded leg whips through.
 - **The body shows in the gait.** `bakeClip` sets `pose.manner` (`manner.ts`: `old` from `stoop`, `heavy` from waist and belly, `young` from a child's proportions, each 0..1) before the clip's function runs, and `reset()` leaves it. `Walk` and the runners read it. A clip marked `paced: true` scales its stride by `paceOf(manner)`, and its baked `userData.speed` is this body's, not `CLIP_INFO`'s: anything that moves a character must read the speed from the baked clip. A stride function that depends on the pace is wrapped in `paced(...)` so it is built once per pace.
 - **A jump without stopping** is `leapFrom({ gait, stride, off, down, air })`: the gait as it is up to the moment its left foot pushes off, the same gait hanging at that moment of its stride while the body is in the air, and the gait again from where the right foot comes down. It takes charge of the hips from the push to the end of the landing step (a flight between, coming down a little higher than it left, on a leg that reaches), and lifts the feet with the body. `Hop`, `Leap` and `Bound` are that out of `Walk`, `Run` and `Sprint`. The clip begins as the gait does, so it can be started part-way in (`play(name, { at })`) at whatever moment of the stride the gait has reached, mirrored if it is the right foot that is down.
 - `Locomotion` (`src/locomotion.ts`) does that bookkeeping: gait by speed with a little hysteresis, the pace of the clip fitted to the speed, a change of gait at the same phase, leaps and rolls started at the right moment and handed back in step. The preview's World view walks on it.

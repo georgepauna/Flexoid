@@ -5,7 +5,7 @@ import { ClipCarried, Kept, mirrorBone, mirrorUse, underTails } from '../carry';
 import { Rig } from '../core/rig';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { curve, Frame, GripAim, Pose, Solver, threaded } from './pose';
-import { ClipDef, ClipInfo, ClipMark, HandUse, JOG, leapFrom, MarkKind, PoseFn, RUN, SPRINT, stride } from './gait';
+import { ClipDef, ClipInfo, ClipMark, HandUse, JOG, leapFrom, MarkKind, PoseFn, RUN, SPRINT, strideThrown } from './gait';
 import { mannerOf, paced, paceOf } from './manner';
 import { SeatInfo, seatContacts } from './contact';
 import type { GesturePart } from './layer';
@@ -34,9 +34,9 @@ const cos = Math.cos;
 const WALK: PoseFn = (() => {
   const ST = 0.6; // share of the stride each foot spends on the ground
   // heel strike a step ahead of the hips, toe-off far behind them: the weight is always carried forward
-  const z = paced((k) => stride(ST, 0.36 * k, 0.58 * k, [[0.8, 0.06 * k], [0.93, 0.4 * k]]));
-  const y = curve([[0, 0], [ST, 0], [0.72, 0.075], [0.82, 0.06], [0.93, 0.032]], true);
-  const pitch = curve([[0, -15], [0.09, 0], [0.33, 0], [0.5, 20], [ST, 56], [0.72, 34], [0.86, -6], [0.95, -17]], true);
+  const z = paced((k) => strideThrown(ST, 0.36 * k, 0.58 * k, 0.18, 0.25));
+  const y = curve([[0, 0], [ST, 0], [0.65, 0.032], [0.72, 0.08], [0.82, 0.062], [0.93, 0.032]], true);
+  const pitch = curve([[0, -15], [0.09, 0], [0.33, 0], [0.5, 26], [0.56, 46], [ST, 66], [0.65, 76], [0.76, 38], [0.87, -6], [0.95, -17]], true);
   return (p: Pose, _t: number, u: number) => {
     const m = p.manner, zk = z(paceOf(m));
     const a = u * TAU;
@@ -50,7 +50,7 @@ const WALK: PoseFn = (() => {
     // a swagger: the hips roll and swing, the shoulders answer the other way; a heavy body rolls from foot to foot,
     // an old one keeps itself still, a child bobs. The hips ride high over a nearly straight standing leg and dip as the weight changes feet.
     const sway = 1 + 0.9 * m.heavy - 0.3 * m.old, turn = 1 - 0.45 * m.old - 0.2 * m.heavy, bob = 1 + 0.5 * m.young - 0.3 * m.old;
-    p.hips(0.036 * sway * sin(a - 0.3), -0.03 - 0.014 * m.old - 0.011 * bob * cos(2 * a - 0.35), 0, 5 - 3 * m.heavy, -11 * turn * cos(a), 5.5 * sway * sin(a));
+    p.hips(0.036 * sway * sin(a - 0.3), -0.035 - 0.014 * m.old - 0.011 * bob * cos(2 * a - 0.35), 0, 5 - 3 * m.heavy, -11 * turn * cos(a), 5.5 * sway * sin(a));
     p.spine(4 - 3 * m.heavy, 21 * turn * cos(a), -8 * sway * sin(a));
     p.head(-7 + 3 * m.heavy + 1.5 * cos(2 * a), -9 * turn * cos(a), 2.5 * sin(a));
     const sw = 30 * (1 - 0.5 * m.old - 0.15 * m.heavy + 0.25 * m.young) * cos(a);
@@ -64,8 +64,8 @@ const WALK: PoseFn = (() => {
   };
 })();
 const HOP = leapFrom({ gait: WALK, stride: 1.04, off: 0.46, down: 0.6, air: 0.3, load: 0.16, give: 0.08, high: 0 });
-const LEAP = leapFrom({ gait: RUN, stride: 0.66, off: 0.3, down: 0.3, air: 0.44 });
-const BOUND = leapFrom({ gait: SPRINT, stride: 0.6, off: 0.25, down: 0.25, air: 0.44, give: 0.04, high: 0.05 });
+const LEAP = leapFrom({ gait: RUN, stride: 0.76, off: 0.25, down: 0.25, air: 0.44 });
+const BOUND = leapFrom({ gait: SPRINT, stride: 0.64, off: 0.206, down: 0.206, air: 0.44, give: 0.04, high: 0.05 });
 
 const BASICS: Record<string, ClipDef> = {
   TPose: {
@@ -108,8 +108,8 @@ const BASICS: Record<string, ClipDef> = {
     fn: WALK,
   },
 
-  Jog: { label: 'Jog', group: 'Move', duration: 0.72, loop: true, speed: 2.4, paced: true, fn: JOG },
-  Run: { label: 'Run', group: 'Move', duration: 0.66, loop: true, speed: 3.5, paced: true, fn: RUN },
+  Jog: { label: 'Jog', group: 'Move', duration: 0.78, loop: true, speed: 2.4, paced: true, fn: JOG },
+  Run: { label: 'Run', group: 'Move', duration: 0.76, loop: true, speed: 3.5, paced: true, fn: RUN },
 
   Jump: {
     label: 'Jump',
@@ -444,9 +444,9 @@ const stow = mark('stow', 'RightHand');
  */
 const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   Walk: [stepL(0), stepR(0.52)],
-  Jog: [stepL(0), stepR(0.36)],
-  Run: [stepL(0), stepR(0.33)],
-  Sprint: [stepL(0), stepR(0.3)],
+  Jog: [stepL(0), stepR(0.39)],
+  Run: [stepL(0), stepR(0.38)],
+  Sprint: [stepL(0), stepR(0.32)],
   Sneak: [stepL(0), stepR(0.75)],
   Push: [stepL(0), stepR(0.6)],
   Pull: [stepL(0), stepR(0.65)],

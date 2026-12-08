@@ -21,8 +21,8 @@ export class Wardrobe implements View {
   private table = new THREE.Group();
   private presets = presetChips();
   private clips = clipChips();
-  private presetStrip = new Strip('presets', (i) => this.pickPreset(i));
-  private clipStrip = new Strip('clips', (i) => this.pickClip(i));
+  private presetStrip = new Strip('presets tall', (i) => this.pickPreset(i));
+  private clipStrip = new Strip('clips tall', (i) => this.pickClip(i));
   private scrub = Object.assign(el('input', 'scrub'), { type: 'range', min: '0', max: '1000', value: '0' });
   private spin = false;
   private face = false;
@@ -99,7 +99,8 @@ export class Wardrobe implements View {
     a.rest = 'Idle';
     a.root.position.set(0, 0, 0);
     this.table.add(a.root);
-    hud.dock.append(this.scrub, this.clipStrip.el, this.presetStrip.el);
+    hud.dock.append(this.scrub);
+    hud.side.append(this.clipStrip.el, this.presetStrip.el);
     stage.minDist = 0.5;
     stage.maxDist = 12;
     this.lift = 0;
@@ -115,7 +116,7 @@ export class Wardrobe implements View {
   /** The camera on the whole figure, or on the face wherever the pose has it. */
   private frame(snap = false): void {
     const { stage, hud } = this.app, h = this.actor.height;
-    stage.inset = { top: 40, bottom: hud.dock.offsetHeight };
+    stage.inset = { top: 40, bottom: hud.dock.offsetHeight, right: hud.side.offsetWidth };
     stage.aim();
     if (this.face) stage.place(stage.goal.yaw, 0.05, h * 0.5 * stage.room, new THREE.Vector3(0, h * 0.93, 0), snap);
     else stage.place(snap ? 0.45 : stage.goal.yaw, 0.14, h * 2.25 * stage.room, new THREE.Vector3(0, h * 0.5, 0), snap);
@@ -147,6 +148,9 @@ export class Wardrobe implements View {
     const { input, stage } = this.app, a = this.actor;
     for (const fn of this.queue.values()) fn();
     this.queue.clear();
+    // the figure in the middle of what the lists down the side, or the menu in their place, leave of the picture
+    const taken = this.app.hud.side.offsetWidth || this.app.hud.drawer.offsetWidth;
+    if (taken !== stage.inset.right) (stage.inset.right = taken), stage.aim();
     a.root.rotation.y += input.lx * 2.6 * dt + (this.spin ? 0.6 * dt : 0);
     this.lift = THREE.MathUtils.clamp(this.lift - input.ly * 0.9 * dt + input.lift * 0.004, -0.5, 0.6);
     const h = a.height;
@@ -155,7 +159,8 @@ export class Wardrobe implements View {
     a.update(sim);
     if (document.activeElement !== this.scrub || !this.app.paused) this.scrub.value = String(Math.round((a.time / a.duration) * 1000));
     this.presetStrip.select(this.presets.at[PRESET_LIST.findIndex((p) => p.name === a.preset)] ?? -1);
-    this.clipStrip.select(this.clips.at[CLIP_LIST.indexOf(a.clip)] ?? -1);
+    // (the one that was picked: a one-shot goes back to standing by itself, the list does not go back with it)
+    this.clipStrip.select(this.clips.at[CLIP_LIST.indexOf(a.chosen)] ?? -1);
     this.thumbnail();
   }
 
@@ -196,7 +201,7 @@ export class Wardrobe implements View {
       { kind: 'sub', label: 'Colours', menu: () => this.colours() },
       { kind: 'sub', label: 'Body', menu: () => this.body() },
       { kind: 'sub', label: 'Face', menu: () => this.faceMenu() },
-      { kind: 'sub', label: 'Animation', value: CLIP_INFO[a.clip].label, menu: () => this.animation() },
+      { kind: 'sub', label: 'Animation', value: CLIP_INFO[a.chosen].label, menu: () => this.animation() },
       { kind: 'pick', label: 'Character', value: a.tag, step: () => this.other(), list: () => [0, 1].map((i) => ({ label: `${'AB'[i]}  ·  ${app.actors[i]?.preset ?? (app.actors[i] ? 'custom' : 'not made yet')}`, current: i === app.active, pick: () => i !== app.active && this.other() })) },
       app.displayMenu(),
     ];

@@ -68,6 +68,9 @@ export const BONE_DEFS = [
   ['LeftLapel', 'Chest'],
   ['RightLapel', 'Chest'],
   ['BackGear', 'Chest'],
+  // what hangs below the knee of a long skirt, a robe or a coat: see CLOTH_BONES
+  ['LeftHem', 'LeftLowerLeg'],
+  ['RightHem', 'RightLowerLeg'],
 ] as const;
 
 /**
@@ -79,6 +82,13 @@ export const BONE_DEFS = [
  */
 export const HELPER_BONES = ['LeftHipGear', 'RightHipGear', 'LeftSkirt', 'RightSkirt', 'LeftLapel', 'RightLapel', 'BackGear'] as const;
 export type HelperBone = (typeof HELPER_BONES)[number];
+
+/**
+ * The cloth of a long skirt, a robe or a coat below the knee hangs on these instead of on the shin itself. Each sits at
+ * its knee and is its shin in every clip (no clip turns it), so nothing changes for whoever only plays clips; a `Cloth`
+ * (`src/world/cloth.ts`) turns them at run time, so that a hem hangs and swings and is not carried up by a heel.
+ */
+export const CLOTH_BONES = ['LeftHem', 'RightHem'] as const;
 
 export const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'] as const;
 export const PHALANGES = ['Proximal', 'Intermediate', 'Distal'] as const;
