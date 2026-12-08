@@ -52,6 +52,12 @@ describe('a face that moves', () => {
   const shape = (m: SkinnedMesh, name: string) => m.geometry.morphAttributes.position![m.morphTargetDictionary![name]].array as Float32Array;
   // life-size millimetres on this head, in the character's own units
   const mm = (f: Flexoid) => (f.rig.dims.hh / 0.235) * f.rig.K * 0.001;
+  // The ball an eye is a piece of, and the middle of its opening. (From the head's own numbers: the ball looks a little
+  // outward of straight ahead, so the foremost point of its mesh is not its pole, and its middle is nearer the nose than the eye's.)
+  const eyeball = (f: Flexoid, side: number) => {
+    const g = (f as any).headGrid, K = f.rig.K;
+    return { C: (side > 0 ? g.eye.centreL : g.eye.centreR).clone().multiplyScalar(K) as Vector3, x: side * g.eye.xc * g.U * K };
+  };
   /** The frontmost point of a mesh on the line through (x, y) along Z, with its shapes at the given strengths. */
   function frontZ(m: SkinnedMesh, x: number, y: number, shown: Record<string, number> = {}): number {
     const P = Float32Array.from(m.geometry.getAttribute('position').array as Float32Array);
@@ -101,6 +107,8 @@ describe('a face that moves', () => {
       const u = mm(f), K = f.rig.K, d = f.rig.dims;
       const pos = head(f).geometry.getAttribute('position');
       const open = shape(head(f), 'mouthOpen');
+      // (the line of the mouth, down the middle: lower on a mouth that curves up to its corners)
+      const g = (f as any).headGrid, line = g.P[(g.row.lineM * g.cols + g.cols / 2) * 3 + 1];
       expect(drop(head(f)) / u, `${name}: how far the chin drops, mm`).toBeGreaterThan(7.5);
       expect(drop(head(f)) / u, `${name}: how far the chin drops, mm`).toBeLessThan(11.5);
       const lips: [number, number][] = [];
@@ -110,7 +118,7 @@ describe('a face that moves', () => {
         expect(dy, `${name}: nothing goes up`).toBeLessThanOrEqual(0);
         // the skull, the nose and everything behind the ears keep still
         if (y > (d.chinY + 0.45 * d.hh) * K || z < d.headZ * K || (Math.abs(pos.getX(i)) < 12 * u && y > (d.chinY + 0.27 * d.hh) * K)) expect(Math.hypot(dy, dz), `${name}: vertex ${i} at ${((y / K - d.chinY) / d.hh).toFixed(2)} of the head`).toBe(0);
-        if (Math.abs(pos.getX(i)) < 0.3 * u && z > (d.headZ + 0.05 * d.hh) * K && Math.abs(y / K - d.chinY - 0.208 * d.hh) < 0.03 * d.hh) lips.push([y, dy]);
+        if (Math.abs(pos.getX(i)) < 0.3 * u && z > (d.headZ + 0.05 * d.hh) * K && Math.abs(y / K - line) < 0.03 * d.hh) lips.push([y, dy]);
       }
       // down the middle of the face: lips that touched stand apart
       let gap = 0;
@@ -127,25 +135,28 @@ describe('a face that moves', () => {
         void f.expression;
         const what = `${eyes} eyes × ${eyeSize}`;
         const u = mm(f);
-        const R = 16.6 * u;
+        // (the ball grows with a big eye)
+        const R = (f as any).headGrid.eye.radius * f.rig.K;
         const ball = f.getMeshes('body').find((m) => m.name === 'body_eye')!.geometry.getAttribute('position');
         const pos = head(f).geometry.getAttribute('position');
         const lids = shape(head(f), 'blink');
         expect(lids.every(isFinite), `${what}: finite`).toBe(true);
+        // the eyeball that is drawn is a piece of the ball the lids go round
+        for (let i = 0; i < ball.count; i++) {
+          const at = new Vector3().fromBufferAttribute(ball, i);
+          expect(Math.abs(at.distanceTo(eyeball(f, at.x).C) - R) / u, `${what}: the eyeball lies on its ball, mm`).toBeLessThan(0.02);
+        }
         for (const side of [1, -1]) {
-          // the front pole of the eyeball
-          const C = new Vector3(0, 0, -Infinity);
-          for (let i = 0; i < ball.count; i++) if (ball.getX(i) * side > 0 && ball.getZ(i) > C.z) C.fromBufferAttribute(ball, i);
-          C.z -= R;
+          const { C, x: xm } = eyeball(f, side);
           for (const [dx, dy] of [[0, 0], [5, 0.5], [-5, -0.5], [0, 2], [0, -1.5]]) {
-            const x = C.x + dx * eyeSize * u, y = C.y + dy * eyeSize * u;
+            const x = xm + dx * eyeSize * u, y = C.y + dy * eyeSize * u;
             const surface = C.z + Math.sqrt(R * R - (x - C.x) ** 2 - (y - C.y) ** 2);
             expect(frontZ(head(f), x, y), `${what}: the open eye shows`).toBeLessThan(surface);
             const lid = frontZ(head(f), x, y, { blink: 1 });
             expect(lid, `${what}: the lid covers it`).toBeGreaterThan(surface);
             // in the middle of the eye the lid lies on the ball; towards the nose the face stands off it anyway
             // (a big eye's lid has further to come round, and stands a little prouder for it)
-            if (!dx) expect((lid - surface) / u, `${what}: and lies on it, mm`).toBeLessThan(3 + 1.5 * eyeSize);
+            if (!dx) expect((lid - surface) / u, `${what}: and lies on it, mm`).toBeLessThan(2.6 + 2.2 * eyeSize);
           }
         }
         const p = new Vector3(), q = new Vector3(), C = new Vector3();
@@ -156,14 +167,12 @@ describe('a face that moves', () => {
           moved++;
           p.fromBufferAttribute(pos, i);
           // which eye, and where its ball is
-          C.set(0, 0, -Infinity);
-          for (let k = 0; k < ball.count; k++) if (ball.getX(k) * p.x > 0 && ball.getZ(k) > C.z) C.fromBufferAttribute(ball, k);
-          C.z -= R;
+          C.copy(eyeball(f, p.x).C);
           expect(Math.hypot(p.x - C.x, p.y - C.y) / u, `${what}: only round the eye`).toBeLessThan(26 * Math.max(1, eyeSize));
           expect(q.x).toBe(0);
           // the skin of a lid never passes through the eyeball; what starts behind it (the dark of the open eye) may
           if (p.distanceTo(C) < R) continue;
-          for (const t of [0.25, 0.5, 0.75, 1]) expect(p.clone().addScaledVector(q, t).distanceTo(C) / u, `${what}: clear of the eyeball at ${t}`).toBeGreaterThan(16.6 - 0.02);
+          for (const t of [0.25, 0.5, 0.75, 1]) expect(p.clone().addScaledVector(q, t).distanceTo(C) / u, `${what}: clear of the eyeball at ${t}`).toBeGreaterThan(R / u - 0.02);
         }
         expect(moved, what).toBeGreaterThan(40);
         f.dispose();
@@ -175,8 +184,7 @@ describe('a face that moves', () => {
     for (const [n, person] of people.entries()) {
       const config = { ...person, parts: { hair: 'short', top: 'tee', bottom: 'jeans' } };
       const full = new Flexoid(config, { faceResolution: 64 });
-      const u = mm(full), R = 16.6 * u, size = full.getBody().eyeSize;
-      const ball = full.getMeshes('body').find((m) => m.name === 'body_eye')!.geometry.getAttribute('position');
+      const u = mm(full), R = (full as any).headGrid.eye.radius * full.rig.K, size = full.getBody().eyeSize;
       for (const lod of [1, 2, 3] as const) {
         const f = new Flexoid(config, { game: { lod, face: true }, faceResolution: 64 });
         const mesh = f.getMeshes('game' as any)[0];
@@ -184,11 +192,9 @@ describe('a face that moves', () => {
         // the head is thinned from the full build's own: its face is painted along its rows
         expect((f as any).headGrid.rows, `${what}: rows of the head`).toBe((full as any).headGrid.rows);
         for (const side of [1, -1]) {
-          const C = new Vector3(0, 0, -Infinity);
-          for (let i = 0; i < ball.count; i++) if (ball.getX(i) * side > 0 && ball.getZ(i) > C.z) C.fromBufferAttribute(ball, i);
-          C.z -= R;
+          const { C, x: xm } = eyeball(full, side);
           for (const [dx, dy] of [[0, 0], [5, 0.5], [-5, -0.5], [0, 2], [0, -1.5]]) {
-            const x = C.x + dx * size * u, y = C.y + dy * size * u;
+            const x = xm + dx * size * u, y = C.y + dy * size * u;
             const surface = C.z + Math.sqrt(R * R - (x - C.x) ** 2 - (y - C.y) ** 2);
             // the eyeball shows where the full build's does: no lid or wall of its hollow lies across it, and it has not come forward
             const open = frontZ(mesh, x, y);

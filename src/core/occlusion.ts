@@ -69,15 +69,57 @@ type Shade = (g: BufferGeometry, each: (i: number, r: number, g: number, b: numb
 function occlusion(geometries: BufferGeometry[], K: number, amount: number): Shade | null {
   if (amount <= 0) return null;
   const V = 0.011 * K;
+  const all = field(geometries, V);
+  if (!all) return null;
+  // (a mesh that paints its own takes the shadows of the others alone: a nose is not a hat over the lip under it)
+  // (and only what is near it is put in a grid again)
+  const own = geometries.filter((g) => g.userData.ownShade);
+  const box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+  for (const g of own) {
+    const p = g.getAttribute('position').array as ArrayLike<number>;
+    for (let i = 0; i < p.length; i += 3)
+      for (let a = 0; a < 3; a++) {
+        box[a] = Math.min(box[a], p[i + a] - 9 * V);
+        box[a + 3] = Math.max(box[a + 3], p[i + a] + 9 * V);
+      }
+  }
+  const others = own.length ? field(geometries.filter((g) => !g.userData.ownShade), V, box) : null;
+  return (g, each) => {
+    const at = g.userData.ownShade ? others : all;
+    const p = g.getAttribute('position').array as ArrayLike<number>;
+    const n = g.getAttribute('normal').array as ArrayLike<number>;
+    for (let i = 0; i < p.length; i += 3) {
+      if (!at) {
+        each(i, 1, 1, 1);
+        continue;
+      }
+      const x = p[i], y = p[i + 1], z = p[i + 2];
+      const a = n[i], b = n[i + 1], d = n[i + 2];
+      // near, middle and far: something touching, something close by, something looming
+      const near = at(x + a * 2.6 * V, y + b * 2.6 * V, z + d * 2.6 * V);
+      const mid = at(x + a * 4.5 * V, y + b * 4.5 * V, z + d * 4.5 * V);
+      const far = at(x + a * 7.5 * V, y + b * 7.5 * V, z + d * 7.5 * V);
+      let o = (1.5 * near + 1.3 * mid + 1.0 * far - 0.06) * amount;
+      o = o < 0 ? 0 : o > 0.62 ? 0.62 : o;
+      each(i, 1 - o * 1.04, 1 - o * 1.08, 1 - o * 0.96);
+    }
+  };
+}
+
+/** How much surface there is about a place (0..1): the figure in a coarse grid of cells `V` across, softened. */
+function field(geometries: BufferGeometry[], V: number, within?: number[]): ((x: number, y: number, z: number) => number) | null {
+  const inside = (p: ArrayLike<number>, i: number) => !within || (p[i] > within[0] && p[i] < within[3] && p[i + 1] > within[1] && p[i + 1] < within[4] && p[i + 2] > within[2] && p[i + 2] < within[5]);
   const lo = [Infinity, Infinity, Infinity];
   const hi = [-Infinity, -Infinity, -Infinity];
   for (const g of geometries) {
     const p = g.getAttribute('position').array as ArrayLike<number>;
-    for (let i = 0; i < p.length; i += 3)
+    for (let i = 0; i < p.length; i += 3) {
+      if (!inside(p, i)) continue;
       for (let a = 0; a < 3; a++) {
         if (p[i + a] < lo[a]) lo[a] = p[i + a];
         if (p[i + a] > hi[a]) hi[a] = p[i + a];
       }
+    }
   }
   if (!isFinite(lo[0])) return null;
   const PAD = 8;
@@ -100,6 +142,7 @@ function occlusion(geometries: BufferGeometry[], K: number, amount: number): Sha
     const ix = g.index!.array as ArrayLike<number>;
     for (let t = 0; t < ix.length; t += 3) {
       const a = ix[t] * 3, b = ix[t + 1] * 3, c = ix[t + 2] * 3;
+      if (!inside(p, a) || !inside(p, b) || !inside(p, c)) continue;
       const ax = p[a], ay = p[a + 1], az = p[a + 2];
       const ux = p[b] - ax, uy = p[b + 1] - ay, uz = p[b + 2] - az;
       const wx = p[c] - ax, wy = p[c + 1] - ay, wz = p[c + 2] - az;
@@ -166,19 +209,5 @@ function occlusion(geometries: BufferGeometry[], K: number, amount: number): Sha
     const f = c + (d - c) * ty;
     return (e + (f - e) * tz) / 255;
   };
-  return (g, each) => {
-    const p = g.getAttribute('position').array as ArrayLike<number>;
-    const n = g.getAttribute('normal').array as ArrayLike<number>;
-    for (let i = 0; i < p.length; i += 3) {
-      const x = p[i], y = p[i + 1], z = p[i + 2];
-      const a = n[i], b = n[i + 1], d = n[i + 2];
-      // near, middle and far: something touching, something close by, something looming
-      const near = at(x + a * 2.6 * V, y + b * 2.6 * V, z + d * 2.6 * V);
-      const mid = at(x + a * 4.5 * V, y + b * 4.5 * V, z + d * 4.5 * V);
-      const far = at(x + a * 7.5 * V, y + b * 7.5 * V, z + d * 7.5 * V);
-      let o = (1.5 * near + 1.3 * mid + 1.0 * far - 0.06) * amount;
-      o = o < 0 ? 0 : o > 0.62 ? 0.62 : o;
-      each(i, 1 - o * 1.04, 1 - o * 1.08, 1 - o * 0.96);
-    }
-  };
+  return at;
 }

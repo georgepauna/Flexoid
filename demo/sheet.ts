@@ -48,8 +48,12 @@ interface Cell {
   game?: boolean | GameOptions;
   /** Have the game build made in a worker, as a page that must not stall would. */
   worker?: boolean;
-  /** Everything in one grey, lit from the upper left of the view: the sculpt without its paint. */
-  clay?: boolean;
+  /** Everything in one grey, lit from the upper left of the view: the sculpt without its paint. `'parts'`: each mesh in a tint of its own, to see which of two surfaces it is that shows. `'flat'`: every triangle with its own shade, to see the mesh. `'soft'`: more light from all round. `'lamp'`: lit from where the camera stands, so that every form darkens as it turns away, the way modelling programs show a sculpt. */
+  clay?: boolean | 'parts' | 'flat' | 'soft' | 'lamp';
+  /** The camera's angle of view, degrees (30): a small one from as much further off shows a head without the big nose of a close lens. */
+  fov?: number;
+  /** The camera turned about its own line of sight, degrees: a head held to one side, as a reference picture has it. */
+  roll?: number;
   /** Overrides the config's detail. */
   detail?: number;
   /** Gone limp at `time` of the clip and shown `after` seconds on: `blow` is the bone struck, the way and the speed (m/s), `velocity` the whole body's. */
@@ -105,9 +109,11 @@ for (const [i, cell] of spec.cells.entries()) {
   const key = new THREE.DirectionalLight(0xffffff, spec.key ?? 1.15);
   key.position.set(...(spec.keyPos ?? [3.5, 4.2, 2.5]));
   key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
-  key.shadow.camera.left = -2; key.shadow.camera.right = 2; key.shadow.camera.top = 3; key.shadow.camera.bottom = -1;
-  key.shadow.bias = -0.0005;
+  // (the Workshop's own shadows, or a sheet shows a face another light fell on)
+  key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, { left: -2.2, right: 2.2, top: 3.2, bottom: -1, near: 0.5, far: 12 });
+  key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.01;
   scene.add(key);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.MeshStandardMaterial({ color: '#8f99a3', roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
@@ -224,7 +230,7 @@ for (const [i, cell] of spec.cells.entries()) {
   if ((cell as any).hide) scene.traverse((o: any) => { if (o.isMesh && new RegExp((cell as any).hide).test(o.name)) o.visible = false; });
   if (cell.wire) scene.traverse((o: any) => { if (o.isMesh && !o.userData.noInk) o.material.wireframe = true; });
   const h = f.rig.params.height;
-  const cam = new THREE.PerspectiveCamera(30, spec.w / spec.h, 0.05, 50);
+  const cam = new THREE.PerspectiveCamera(cell.fov ?? 30, spec.w / spec.h, 0.05, 50);
   const yaw = ((cell.yaw ?? 20) * Math.PI) / 180;
   const pitch = ((cell.pitch ?? 8) * Math.PI) / 180;
   let dist = (cell.dist ?? 2.4) * h;
@@ -237,19 +243,50 @@ for (const [i, cell] of spec.cells.entries()) {
     bone.updateWorldMatrix(true, false);
     const at = bone.localToWorld(new THREE.Vector3(0, 0.36 * hh, 0.1 * hh));
     [tx, ty, tz, dist] = [at.x, at.y, at.z, cell.head * hh];
+    // (the lamp's shadow map fitted to the head: spread over the whole figure its texels are streaks along a neck this close)
+    key.target.position.copy(at);
+    key.position.copy(at).add(new THREE.Vector3(...(spec.keyPos ?? [3.5, 4.2, 2.5])));
+    const sc = key.shadow.camera;
+    sc.left = sc.bottom = -0.45; sc.right = sc.top = 0.45; sc.near = 1; sc.far = 12;
+    sc.updateProjectionMatrix();
+    scene.add(key.target);
   }
   // the sculpt alone: grey clay under a lamp from the upper left, no paint
   if (cell.clay) {
-    const clay = new THREE.MeshStandardMaterial({ color: '#c9c9c9', roughness: 0.75 });
-    f.object.traverse((o: any) => { if (o.isMesh) o.material = clay; });
-    scene.environmentIntensity = 0.28;
-    key.intensity = 2.6;
+    const clay = new THREE.MeshStandardMaterial({ color: '#c9c9c9', roughness: 0.75, flatShading: cell.clay === 'flat' });
+    const tints = ['#c9c9c9', '#d9a78f', '#8fb4d9', '#a5d08f', '#d6cf86', '#c39ad6'];
+    let nth = 0;
+    f.object.traverse((o: any) => {
+      if (!o.isMesh) return;
+      o.material = cell.clay === 'parts' ? new THREE.MeshStandardMaterial({ color: tints[nth++ % tints.length], roughness: 0.75 }) : clay;
+      if (cell.wire) o.material = new THREE.MeshBasicMaterial({ color: '#30343a', wireframe: true });
+    });
+    // (`soft`: more light from all round and less from the lamp, the way a modeller's reference picture is lit)
+    scene.environmentIntensity = cell.clay === 'soft' ? 0.5 : 0.28;
+    key.intensity = cell.clay === 'soft' ? 1.3 : 2.6;
+    // (no cast shadows: at this size their edges are streaks, and read as faults in the form)
+    key.castShadow = false;
     key.position.set(1.6 * cam0.x - 1.3 * cam0.z, 1.5 + ty, 1.6 * cam0.z + 1.3 * cam0.x);
     key.target.position.set(0, ty, 0);
     scene.add(key.target);
+    if (cell.clay === 'lamp') {
+      scene.environmentIntensity = 0.3;
+      key.intensity = 2.9;
+      key.position.set(3 * cam0.x - 0.35 * cam0.z, ty + 3 * Math.tan(pitch) + 1.2, 3 * cam0.z + 0.35 * cam0.x);
+    }
+    if (cell.clay === 'soft') {
+      // (and some from below, as off a table top, or the underside of a nose or a jaw is black)
+      const fill = new THREE.DirectionalLight('#ffffff', 0.7);
+      fill.position.set(cam0.x, ty - 1.2, cam0.z);
+      fill.target.position.set(0, ty, 0);
+      scene.add(fill, fill.target);
+    }
   }
+  // (a narrower lens stands further off, and shows the same)
+  dist *= Math.tan((15 * Math.PI) / 180) / Math.tan(((cell.fov ?? 30) * Math.PI) / 360);
   cam.position.set(tx + Math.sin(yaw) * Math.cos(pitch) * dist, ty + Math.sin(pitch) * dist, tz + Math.cos(yaw) * Math.cos(pitch) * dist);
   cam.lookAt(tx, ty, tz);
+  if (cell.roll) cam.rotateZ((cell.roll * Math.PI) / 180);
   const cx = (i % spec.cols) * spec.w;
   const cy = (rows - 1 - Math.floor(i / spec.cols)) * spec.h;
   renderer.setViewport(cx, cy, spec.w, spec.h);

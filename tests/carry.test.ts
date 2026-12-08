@@ -99,7 +99,7 @@ describe('things kept on the body', () => {
     ['DrawBack', 'SheatheBack', 'Guard', 'backR'],
   ] as const;
 
-  it('gives a carry point where the outfit keeps a thing, and nowhere else', () => {
+  it('says in the catalogue what a part keeps, keeps nothing on a bare body, and has the points follow the outfit', () => {
     const bare = new Flexoid({});
     expect(bare.carry).toEqual({});
     expect(carryPoints(bare.object)).toEqual({});
@@ -107,43 +107,12 @@ describe('things kept on the body', () => {
     let carriers = 0;
     for (const slot of SLOTS)
       for (const def of listParts(slot)) {
-        // the catalogue says what a part keeps, and says nothing of one that keeps nothing
+        // (and says nothing of one that keeps nothing)
         const told = cat.slots.find((s) => s.id === slot)!.parts.find((p) => p.id === def.id)!;
         expect(told.keeps, `${slot} ${def.id}`).toEqual(def.keeps);
-        if (!def.keeps) continue;
-        carriers++;
-        // a part with pockets alone at the two ends of the sliders, where a place would come off the body: there are many of them
-        const pockets = Object.values(def.keeps).every((holds) => holds === ITEM);
-        for (const [bodyName, body] of Object.entries(BODIES)) {
-          if (pockets && bodyName !== 'smallest' && bodyName !== 'largest') continue;
-          const what = `${def.id} on ${bodyName}`;
-          const f = new Flexoid({ body, parts: { [slot]: def.id } }, { faceResolution: 64 });
-          f.object.updateMatrixWorld(true);
-          expect(Object.keys(f.carry).sort(), what).toEqual(Object.keys(def.keeps).sort());
-          for (const [id, holds] of Object.entries(def.keeps) as [CarryId, string][]) {
-            const c = f.carry[id]!;
-            // a pocket, a pouch or a bag is a place with nothing of its own in it, gone into and not drawn from
-            const own = holds !== ITEM;
-            expect(c, what).toMatchObject({ id, slot, holds, thing: own, filled: own });
-            expect(c.node.name, what).toBe(CARRY_NAMES[id]);
-            expect(c.node.parent, what).toBe(f.bones[c.bone]);
-            expect(c.node.userData.carry, what).toEqual({ id, slot, holds, pull: c.pull, thing: own, filled: own, ...(own ? {} : { inside: true }) });
-            // on the body, and on the side its name says (left is +X)
-            const p = world(c.node);
-            expect(p.distanceTo(world(f.bones[c.bone])) / f.rig.K, `${what}: by its bone`).toBeLessThan(0.6);
-            if (/[LR]$/.test(id)) expect(Math.sign(p.x), `${what}: ${id} on its side`).toBe(id.endsWith('L') ? 1 : -1);
-            // the way out is as long as the thing sits deep; what hangs on the belt is only lifted off
-            expect(Math.hypot(...c.pull) / f.rig.K, `${what}: a way out`).toBeGreaterThan(HUNG.includes(holds) ? 0.03 : 0.05);
-          }
-          // found again from the nodes alone, as on a character loaded from a file
-          const found = carryPoints(f.object);
-          expect(Object.keys(found).sort(), what).toEqual(Object.keys(def.keeps).sort());
-          for (const id of Object.keys(found) as CarryId[]) expect(found[id]!.node, what).toBe(f.carry[id]!.node);
-          f.dispose();
-        }
+        if (def.keeps) carriers++;
       }
     expect(carriers).toBeGreaterThanOrEqual(30);
-    // the points follow the outfit
     const f = new Flexoid({ parts: { hip: 'scabbard' } });
     const node = f.carry.hipL!.node;
     f.setPart('hip', 'holster');
@@ -152,6 +121,42 @@ describe('things kept on the body', () => {
     f.setPart('hip', null);
     expect(f.carry).toEqual({});
     expect(f.object.getObjectByName(CARRY_NAMES.hipR)).toBeUndefined();
+  });
+
+  // (a test to a body: every carrier on all four is more building than one test has time for beside the others)
+  it.each(Object.keys(BODIES))('gives a carry point where the outfit keeps a thing, and nowhere else, on the %s body', (bodyName) => {
+    const body = BODIES[bodyName];
+    for (const slot of SLOTS)
+      for (const def of listParts(slot)) {
+        if (!def.keeps) continue;
+        // a part with pockets alone at the two ends of the sliders, where a place would come off the body: there are many of them
+        const pockets = Object.values(def.keeps).every((holds) => holds === ITEM);
+        if (pockets && bodyName !== 'smallest' && bodyName !== 'largest') continue;
+        const what = `${def.id} on ${bodyName}`;
+        const f = new Flexoid({ body, parts: { [slot]: def.id } }, { faceResolution: 64 });
+        f.object.updateMatrixWorld(true);
+        expect(Object.keys(f.carry).sort(), what).toEqual(Object.keys(def.keeps).sort());
+        for (const [id, holds] of Object.entries(def.keeps) as [CarryId, string][]) {
+          const c = f.carry[id]!;
+          // a pocket, a pouch or a bag is a place with nothing of its own in it, gone into and not drawn from
+          const own = holds !== ITEM;
+          expect(c, what).toMatchObject({ id, slot, holds, thing: own, filled: own });
+          expect(c.node.name, what).toBe(CARRY_NAMES[id]);
+          expect(c.node.parent, what).toBe(f.bones[c.bone]);
+          expect(c.node.userData.carry, what).toEqual({ id, slot, holds, pull: c.pull, thing: own, filled: own, ...(own ? {} : { inside: true }) });
+          // on the body, and on the side its name says (left is +X)
+          const p = world(c.node);
+          expect(p.distanceTo(world(f.bones[c.bone])) / f.rig.K, `${what}: by its bone`).toBeLessThan(0.6);
+          if (/[LR]$/.test(id)) expect(Math.sign(p.x), `${what}: ${id} on its side`).toBe(id.endsWith('L') ? 1 : -1);
+          // the way out is as long as the thing sits deep; what hangs on the belt is only lifted off
+          expect(Math.hypot(...c.pull) / f.rig.K, `${what}: a way out`).toBeGreaterThan(HUNG.includes(holds) ? 0.03 : 0.05);
+        }
+        // found again from the nodes alone, as on a character loaded from a file
+        const found = carryPoints(f.object);
+        expect(Object.keys(found).sort(), what).toEqual(Object.keys(def.keeps).sort());
+        for (const id of Object.keys(found) as CarryId[]) expect(found[id]!.node, what).toBe(f.carry[id]!.node);
+        f.dispose();
+      }
   });
 
   it('wears a scabbard empty, and hands the sword over as a thing of its own', () => {

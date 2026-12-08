@@ -7,7 +7,7 @@ import { BONE_COUNT, BONE_INDEX, BoneName, FINGERS, FingerName, Skin } from '../
 import { smoothstep } from '../core/math';
 import { TubeName } from '../core/rig';
 import { makeRing, Tube } from '../core/tube';
-import { buildHeadGrid, drawEar, drawHead, HeadGrid } from './head';
+import { buildHeadGrid, drawEar, drawHead, HeadGrid, noseTip } from './head';
 import { shoulderSkin, shoulderBlend, SINK } from './shoulder';
 
 export interface FaceOptions {
@@ -58,9 +58,7 @@ export function faceInfo(c: Ctx): FaceInfo {
   const eyeR = new Vector3(-x, eyeL.y, eyeL.z);
   head.surf(head.m('ears'), 0, _p, _n);
   const earL = _p.clone().add(new Vector3(0.002 * U, 0.02 * U, -0.012 * U));
-  head.surf(head.m('nose'), 90 * DEG, _p, _n);
-  const nose = _p.clone();
-  nose.z += (0.35 + 0.65 * P.noseSize) * 0.024 * U;
+  const nose = noseTip(c);
   head.surf(head.m('mouth'), 90 * DEG, _p, _n);
   const mouth = _p.clone();
   return { eyeL, eyeR, eyeDir: new Vector3(0, 0, 1), eyeR0: 0.019 * U, earL, nose, mouth };

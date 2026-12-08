@@ -114,7 +114,7 @@ describe('people', () => {
     const outline = (cfg: FlexoidConfig): number[] => {
       const f = new Flexoid({ parts: {}, detail: 0.6, ...cfg });
       const { head } = f.rig.tubes;
-      const w = ['mouth', 'nose', 'ears'].map((m) => (head.surf(head.m(m), 0, p, n), p.x / f.rig.K / f.rig.params.headSize));
+      const w = ['mouth', 'nose', 'ears', 'brow'].map((m) => (head.surf(head.m(m), 0, p, n), p.x / f.rig.K / f.rig.params.headSize));
       f.dispose();
       return w;
     };
@@ -124,15 +124,16 @@ describe('people', () => {
     expect(long[2]).toBeLessThan(even[2] * 0.95);
     // (a heart: wide at the cheekbones, small at the chin)
     expect(heart[2] / heart[0]).toBeGreaterThan((even[2] / even[0]) * 1.03);
-    // a child's face is round: full cheeks as wide as the head above them, where an adult's tapers from the ears down
+    // a child's face is round: full cheeks nearly as wide as the skull over them, where an adult's tapers from the brow
+    // down, and then a small chin under them
     const kid = personBody({ age: 'child' });
     expect(kid.cheeks).toBeGreaterThan(1.3);
     expect(kid.chin).toBeLessThan(0.8);
     expect(kid.noseBridge).toBeLessThan(-0.5);
     expect(kid.lips).toBeLessThan(0.85);
     const child = outline({ age: 'child' });
-    expect(child[1] / child[2]).toBeGreaterThan(even[1] / even[2] + 0.05);
-    expect(child[0] / child[2]).toBeGreaterThan(even[0] / even[2] + 0.05);
+    expect(child[1] / child[3]).toBeGreaterThan(even[1] / even[3] + 0.03);
+    expect(child[0] / child[1]).toBeLessThan(even[0] / even[1]);
     // at their defaults the new sliders leave the head as it was, and each of them moves it
     const digest = (cfg: FlexoidConfig): number => {
       const f = new Flexoid({ parts: {}, detail: 0.6, ...cfg });

@@ -63,6 +63,9 @@ The spec:
 | `y` | height the camera looks at, **as a fraction of the character's height** (0.9 head, 0.5 middle, 0.12 boots) | 0.52 |
 | `label` | text in the cell's corner | – |
 | `wire` | `true` draws wireframe | – |
+| `clay` | `true` draws everything in one grey under a lamp from the upper left of the view, without paint or textures: the sculpt alone, which is how to judge a face or any other form. `"parts"` gives each mesh a tint of its own, to see which of two surfaces it is that shows; `"flat"` shades every triangle by itself, to see the mesh; `"soft"` has more light from all round; `"lamp"` lights from where the camera stands, so that every form darkens as it turns away, the way a modelling program shows a sculpt (with `"ink": false` and a light `bg` on the sheet) | – |
+| `fov` | the camera's angle of view in degrees; a small one (14) from as much further off shows a head without the big nose of a close lens | 30 |
+| `roll` | the camera turned about its line of sight, degrees: a head held to one side, as a reference picture has it | 0 |
 | `detail` | overrides the config's detail | – |
 | `game` | `true` or a `GameOptions` object: the game build instead of the full one | – |
 | `worker` | with `game`: have it built in a real worker (`src/worker.ts`), as a page that must not stall would | – |
@@ -87,6 +90,8 @@ Beside `cols`, `w`, `h`, `bg` and `cells` a spec may set a game's light in place
 | `ink` | `InkRenderer`'s options, or `false` for a plain `renderer.render` | on |
 | `paint` | as the cell field, for every cell that does not say | – |
 
+The lamp's shadows are the Workshop's own (the same map and bias), so a sheet shows a face as the Workshop does. A sheet is one page load: more than about 30 cells, or a dozen game builds, and it does not finish in the 30 s `shot.cjs` waits; split it.
+
 A hard sun at noon is about `"tone": "aces", "key": 7, "env": 0.8, "keyPos": [3, 6, 2.5]`, a low one with little sky `"key": 4, "env": 0.35`, dusk `"key": 0.5, "env": 0.12, "keyPos": [5, 1.5, 2.5]`. A sheet with a row of figures as they are and a row with `"paint": true` shows what `PaintHold` does there; a file loaded with `glb` casts no shadow, as in a game that has not set `castShadow`.
 
 Keep cells at least 400 × 640 so details survive, and do close-ups of small things (a watch, a buckle, a face).
@@ -98,6 +103,8 @@ python3 scripts/dev/sheet-spec.py /tmp/tops.json top jacket,coat,hoodie --conds 
 ```
 
 `--base '{"hair":"short","bottom":"jeans"}'` sets what else is worn, `--bodyj '{"bust":0.6}'` the body, `--dist`, `--y`, `--anim`, `--cols`, `--w`, `--h` the rest. Run it without arguments for the full help.
+
+`scripts/dev/slots.ts` writes every part of the slots named close on the head, front and side (`npx tsx scripts/dev/slots.ts /tmp/h%.json hair,beard,hat,glasses,mask,neck`): the sheets to look through after a change to the skull or the face.
 
 `scripts/dev/catalogue.ts` prints the catalogue as a tool would get it (`npx tsx scripts/dev/catalogue.ts scifi text`, or `json`, or `schema`).
 

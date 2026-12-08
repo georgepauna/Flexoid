@@ -35,7 +35,7 @@ A map of what exists, what is known to be weak, and what has not been built. Wri
 - **Balance** (`src/world/balance.ts`): `Balancer` says what a blow, a wind or a drop does to a body by where it lands, how fast and how heavy: taken standing with the trunk giving, caught in steps (a flinch clip, the root carried along), or down (handed to the `Ragdoll`, with how long it lies); a drop is nothing, taken in the knees, rolled out of, or a fall. In the World view the player and both others have one (`demo/preview/footing.ts`). The steps go the way the body is thrown (`Stagger` back, `Stumble` forward, `StaggerSide` to either side) and the feet are planted under them. Weak: the catch steps are clips, two out and two home whatever the push; one set of limits for every build but for height. The doll lies against walls, the loads and whoever stands, but does not push them.
 - **Cloth** (`src/world/cloth.ts`): a cape as a chain of points in the scene (gravity, the air it moves through, wind, the back, the legs, the ground) and the hem of a long skirt, robe or coat hung from the knee on its own bone (`LeftHem`, `RightHem`) within the room the cut leaves round the shin. Baked clips and exports are unchanged. Weak: one chain, no folds; cloth above the knee is still the thighs', so a high knee lifts the front of a robe as a sheet; knows no arms, packs or chairs.
 - **Preview app**: `demo/preview/` and `android/`, for a handheld with a pad: a wardrobe, a test world whose things act on the walking figure (ground, moving ground, wind, blows), and two figures on one clock with distances and strikes measured. Seen working on an AYN Thor (Android 13, WebView 109) at 60 fps with ink; a blow is answered by where it lands, how hard and from where (leant with, staggered, or down as a rag doll and up again from the back or the front), a fall from the tower by its height; in Duo only the arms reach for the other body.
-- **Tests**: 253 in fifteen files, all passing at the last full run (about 4 minutes).
+- **Tests**: 259 in fifteen files, all passing at the last full run (about 4 minutes).
 
 ## Known weak spots
 
@@ -43,8 +43,13 @@ None of these break a build; they are things a close look will find.
 
 ### Body and shared code
 
-- A small lump of skin at the nape shows in back views of some bodies.
+- On a bald head the skull overhangs the neck at the nape, and the ink draws that as a line across the back of the neck. Under a lamp the jaw's shadow on the neck breaks into streaks at a low shadow-map resolution.
+- The jaw has no corner of its own under the ear: the columns of the head grid are sparse at the side of the face, so the angle of the jaw is only as sharp as the skull's rings make it.
+- A `heavy` face is a block, and the lines of an `aged` one were placed for the head as it was before the skull got its jaw; they sit well enough, but were not drawn again.
 - The features sit at the same heights on every head (hats, glasses, masks, beards and the face shapes rely on it), so no face has a longer nose, a higher mouth or a lower brow than another, and a child's eyes are not lower in its head. Faces differ in outline, in the size and shape of each feature and in how they are drawn. The softness of a face comes from the `jaw` slider and from full cheeks, so a narrow-jawed man gets the fuller lips and lighter brow too.
+- The nostrils are paint on a smooth underside, not holes: from straight below they are two dark ovals with no depth. From the front a nose is told by its tip, the shade under it and the nostrils; its ridge has little shade of its own, and no line unless the face is a hard one. The upper lip leans forward from the foot of the nose to its border, which gives every face a slight muzzle in profile.
+- Between the eyes the bridge is a soft tent; seen from the front quarter its far side shows as a strip where a drawn face would have only an outline, and the eyes stand wider apart than a pretty face's.
+- At game levels 2 and 3 a nose is a wedge and its nostrils two dots or one smudge.
 - A child's light eyes read pale at a distance: the opening is large and the iris, though drawn larger for it, is a light colour on white.
 - The brow casts a real shadow over the eyes when the character receives shadows. The hollow between the eyes was flattened so that it does not join into a band across the nose, on a snub nose most of all; under a low shadow-map resolution it can still blotch.
 - How closely cloth follows the bust goes by four tags on the top (`bustSpan`), not by the garment: a stiff leather jacket and a soft cardigan are both `outer`. What is worn under or over the top (a vest, a harness, a cape's clasp) takes the top's span. Clips do not know the body's girth, so a guard arm can touch a full bust, as it can a large belly.
@@ -128,6 +133,7 @@ None of these break a build; they are things a close look will find.
 
 ### The moving face
 
+- A shape moves every point in a straight line, and a lid has to clear a round eyeball on the way: on the largest eyes (`eyeSize` 1.6, `tall`) the shut lid stands up to 6 mm off the ball in the middle.
 - One mouth shape: the jaw swings and the lips part on a dark mouth. No visemes, no teeth or tongue, no smile or brow shapes, and the eyes do not turn.
 - The shapes move positions only. Normals stay those of the resting face, so under a strong side light an open mouth and a shut lid are shaded as if they had not moved.
 - A shut lid is the skin under the brow stretched down: its paint (the crease, the socket shadow) stretches with it, and on the largest eyes the lid stands a few millimetres proud of the ball, so that it clears it half-way.

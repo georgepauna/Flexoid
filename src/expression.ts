@@ -81,11 +81,11 @@ export function headShapes(g: HeadGrid): Record<FaceShape, Float32Array> {
     const yM = lerp(yL, yU, 0.18);
     // where a point of a lid ends up in depth: on the lid's own sphere where the eyeball is behind it, and far enough
     // out that it clears the ball on the way there (a shape moves in a straight line, and an eyeball is round)
-    const settle = (x: number, y: number, z: number, y1: number) => {
-      let z1 = Math.max(z, ball(x, y1, RL));
+    const clear = (x: number, y: number, z: number, y1: number, z1: number) => {
       for (const t of [0.25, 0.5, 0.75]) z1 = Math.max(z1, z + (ball(x, y + (y1 - y) * t, R) + 0.0003 * U - z) / t);
       return z1;
     };
+    const settle = (x: number, y: number, z: number, y1: number) => clear(x, y, z, y1, Math.max(z, ball(x, y1, RL)));
     const edge = (i: number) => settle(P[at(i, j)], P[at(i, j) + 1], P[at(i, j) + 2], yM);
     const zU = edge(row.lidU), zL = edge(row.lidL);
     for (let i = row.eyeLo + 1; i < row.eyeHi; i++) {
@@ -95,6 +95,8 @@ export function headShapes(g: HeadGrid): Record<FaceShape, Float32Array> {
       if (i > row.lidL && i < row.lidU) {
         // the dark of the open eye folds away between the two edges
         z1 = lerp(zL, zU, (i - row.lidL) / (row.lidU - row.lidL)) - 0.0003 * U;
+        // (the under side of a lid's edge lies on the ball, in front of it: that goes round the ball as the edge does)
+        if (z > ball(x, y, R)) z1 = clear(x, y, z, y1, z1);
       } else {
         // the edge of a lid travels whole, lashes and all; the skin unfolds from under the brow
         if (i >= row.lidU) y1 = y + (yM - yU) * (1 - Math.pow((i - row.lidU) / (row.eyeHi - row.lidU), 1.7));

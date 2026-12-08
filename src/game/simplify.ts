@@ -74,6 +74,8 @@ interface Grid {
   rows: number[];
   cols: number[];
   flip: boolean;
+  /** Columns whose quads the full build cut along the other diagonal (one half of a face, the other in a mirror), if any. */
+  turn: Uint8Array | null;
   /** Prefix sums over the quads that are there, (R) × (C), and over those that never were (torn away, cut out). */
   sum: Int32Array;
   gone: Int32Array;
@@ -140,7 +142,7 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
     for (let k = 0; k < mesh.grids.length; k += 3) {
       const base = mesh.grids[k], R = mesh.grids[k + 1], C = mesh.grids[k + 2];
       for (let v = base; v < base + R * C; v++) owner[v] = grids.length;
-      grids.push({ m, base, R, C, rows: Array.from({ length: R }, (_, i) => i), cols: Array.from({ length: C }, (_, i) => i), flip: false, sum: new Int32Array(R * C), gone: new Int32Array(R * C), tris: 0, ver: 0, closed: false, loop: false, care: (mesh.care ?? 1) * (mesh.cares?.[k / 3] ?? 1), sides: Math.max(3, mesh.sides?.[k / 3] ?? 3), fixed: [new Set(), new Set()], apart: [new Set(), new Set()], on: new Set(), layered: false, held: [new Map(), new Map()] });
+      grids.push({ m, base, R, C, rows: Array.from({ length: R }, (_, i) => i), cols: Array.from({ length: C }, (_, i) => i), flip: false, turn: null, sum: new Int32Array(R * C), gone: new Int32Array(R * C), tris: 0, ver: 0, closed: false, loop: false, care: (mesh.care ?? 1) * (mesh.cares?.[k / 3] ?? 1), sides: Math.max(3, mesh.sides?.[k / 3] ?? 3), fixed: [new Set(), new Set()], apart: [new Set(), new Set()], on: new Set(), layered: false, held: [new Map(), new Map()] });
     }
     for (let k = 0; k < (mesh.frame?.length ?? 0); k += 3) grids[first + mesh.frame![k]]?.fixed[mesh.frame![k + 1]].add(mesh.frame![k + 2]);
     for (let k = 0; k < (mesh.pockets?.length ?? 0); k += 4) grids[first + mesh.pockets![k]]?.apart[mesh.pockets![k + 1]].add(mesh.pockets![k + 2] * 65536 + mesh.pockets![k + 3]);
@@ -170,18 +172,13 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
       // 1: to be drawn; 2: hidden under something, so it may be drawn or not, whichever is cheaper
       if (out) { if (!g.sum[i * g.C + j]) g.sum[i * g.C + j] = 2; }
       else g.sum[i * g.C + j] = 1;
+      const lo = i * g.C + j, hi = lo + g.C + 1;
+      if ((la === lo || lb === lo || lc === lo) && (la === hi || lb === hi || lc === hi)) (g.turn ??= new Uint8Array(g.C))[j] = 1;
       if (!decided[gi - first]) {
-        // which way round the grid was drawn: the corner after (i, j) or (i, j+1) says
-        const v = [la, lb, lc];
-        const k0 = v.indexOf(i * g.C + j);
-        if (k0 >= 0) {
-          g.flip = v[(k0 + 1) % 3] !== i * g.C + j + 1;
-          decided[gi - first] = 1;
-        } else {
-          const k1 = v.indexOf(i * g.C + j + 1);
-          g.flip = v[(k1 + 1) % 3] !== (i + 1) * g.C + j + 1;
-          decided[gi - first] = 1;
-        }
+        // which way round the grid was drawn: along a row and then down the columns, or the other way (whichever
+        // diagonal its quads are cut by)
+        g.flip = (cb - ca) * (rc - ra) - (rb - ra) * (cc - ca) < 0;
+        decided[gi - first] = 1;
       }
     }
   });
@@ -219,13 +216,15 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
         // a block is drawn if any of it shows: what is seen is never left out
         if (!count(s, C, r0, r1, c0, c1)) continue;
         const a = P(g, r0, c0), b = P(g, r0, c1), c = P(g, r1, c0), d = P(g, r1, c1);
-        if (!same(p, a, b) && !same(p, b, c) && !same(p, a, c)) {
+        // (cut along the diagonal the full build cut it by)
+        const e = g.turn?.[c0] ? d : c, f = g.turn?.[c0] ? a : b;
+        if (!same(p, a, b) && !same(p, b, e) && !same(p, a, e)) {
           n++;
-          if (emit) g.flip ? emit(a / 3, c / 3, b / 3) : emit(a / 3, b / 3, c / 3);
+          if (emit) g.flip ? emit(a / 3, e / 3, b / 3) : emit(a / 3, b / 3, e / 3);
         }
-        if (!same(p, b, d) && !same(p, d, c) && !same(p, b, c)) {
+        if (!same(p, f, d) && !same(p, d, c) && !same(p, f, c)) {
           n++;
-          if (emit) g.flip ? emit(b / 3, c / 3, d / 3) : emit(b / 3, d / 3, c / 3);
+          if (emit) g.flip ? emit(f / 3, c / 3, d / 3) : emit(f / 3, d / 3, c / 3);
         }
       }
     }

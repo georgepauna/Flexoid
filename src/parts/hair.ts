@@ -458,9 +458,10 @@ export function noseAt(c: Ctx, y: number, x = 0): number {
   const U = c.d.hh / 0.235;
   const yTip = f.nose.y;
   const yRoot = head.sOf(lerp(head.m('eyes'), head.m('brow'), 0.5));
-  const yBase = yTip - 0.036 * c.d.hh;
+  // (its foot on the lip; under the tip it is cut off by a surface that rises from there, and is full nearly to the foot)
+  const yBase = yTip - 0.05 * c.d.hh;
   const k = y >= yTip ? clamp((y - yTip) / Math.max(1e-5, yRoot - yTip), 0, 1.3) : clamp((yTip - y) / (yTip - yBase), 0, 1);
-  const out = y >= yTip ? (Math.pow(1 - Math.min(1, k), 1.25) + 0.04) * (1 - smoothstep(1, 1.3, k)) : 1 - Math.pow(k, 1.1);
+  const out = y >= yTip ? (Math.pow(1 - Math.min(1, k), 1.1) + 0.04) * (1 - smoothstep(1, 1.3, k)) : 1 - Math.pow(k, 2.4);
   const wide = (y >= yTip ? lerp(0.0125, 0.008, Math.pow(Math.min(1, k), 0.7)) : 0.0135) * U * clamp(tip / (0.024 * U), 0.6, 1.5);
   return tip * out * Math.exp(-Math.pow(Math.abs(x) / wide, 2.2));
 }

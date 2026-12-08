@@ -49,21 +49,24 @@ const side = (m: MeshStandardMaterial) => (m.map!.image as { width: number }).wi
 
 describe('configuration', () => {
   for (const group of PRESET_GROUPS) {
-    it(`round-trips the ${group.label} presets through JSON`, () => {
-      for (const [i, name] of group.names.filter((n) => !group.everyday.includes(n)).entries()) {
-        const a = new Flexoid(PRESETS[name]);
-        const json = JSON.parse(JSON.stringify(a.toJSON())) as FlexoidConfig;
-        // every preset builds and says what it is; every third is built again from what it said
-        expect(validateConfig(json).changes, name).toEqual([]);
-        if (i % 3 === 0) {
-          const b = new Flexoid(json);
-          expect(b.toJSON(), name).toEqual(a.toJSON());
-          expect(b.stats(), name).toEqual(a.stats());
-          b.dispose();
+    // (nine to a test: the presets of a big world are more building than one test has time for beside the others)
+    const names = group.names.filter((n) => !group.everyday.includes(n));
+    for (let from = 0; from < names.length; from += 9)
+      it(`round-trips the ${group.label} presets through JSON${names.length > 9 ? `, ${from + 1} to ${Math.min(from + 9, names.length)}` : ''}`, () => {
+        for (let i = from; i < Math.min(from + 9, names.length); i++) {
+          const name = names[i], a = new Flexoid(PRESETS[name]);
+          const json = JSON.parse(JSON.stringify(a.toJSON())) as FlexoidConfig;
+          // every preset builds and says what it is; every third is built again from what it said
+          expect(validateConfig(json).changes, name).toEqual([]);
+          if (i % 3 === 0) {
+            const b = new Flexoid(json);
+            expect(b.toJSON(), name).toEqual(a.toJSON());
+            expect(b.stats(), name).toEqual(a.stats());
+            b.dispose();
+          }
+          a.dispose();
         }
-        a.dispose();
-      }
-    });
+      });
   }
 
   it('files every preset under one world', () => {
