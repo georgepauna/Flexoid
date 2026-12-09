@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import { wristStrain, anklePoint, forearmTurn, hipRoll, shoulderWrung, clampFoot, clampForearm, clampNeck, clampShoulder, clampSpine, eased, leastReach, limiting, rangeOf } from './limits';
+import { wristStrain, anklePoint, ankleTurn, ANKLE_TURN, forearmTurn, hipRoll, shoulderWrung, clampFoot, clampForearm, clampNeck, clampShoulder, clampSpine, eased, leastReach, limiting, rangeOf } from './limits';
 import { BONE_DEFS, BONE_NAMES, BONE_PARENT, BoneName, FINGERS } from '../core/bones';
 import type { Aside, Kept } from '../carry';
 import { GRIP_LEAN, gripFrame, pinchedHand } from '../hold';
@@ -523,15 +523,21 @@ export class Solver {
         const up = Math.max(0, pitch);
         const droop = Math.asin(clamp((f.y * this.legLen) / (0.17 * ft), 0, 1)) / DEG; // long enough for a pointed boot
         p.q[(P + 'Toes') as BoneName].copy(rx(-Math.max(0, up - droop) * (1 - free)));
-        if (!limiting.on || pass === 3) break;
+        if (!limiting.on || pass === 5) break;
         const point = anklePoint(p.q[(P + 'Foot') as BoneName]), range = rangeOf('ankle', 'point'), want = eased(point, range.min, range.max);
         const roll = hipRoll(p.q[(P + 'UpperLeg') as BoneName], side === 'R'), turn = rangeOf('hip', 'roll'), back = eased(roll, turn.min, turn.max) - roll;
-        if (Math.abs(want - point) < 0.05 && Math.abs(back) < 0.05) break;
+        // a foot turned further from its knee than an ankle turns: the thigh turns in its socket after it, as far as the hip goes
+        const round = ankleTurn(p.q[(P + 'Foot') as BoneName]);
+        // (no further than where the hip begins to ease to its own end, or the two would take turns)
+        // (a foot turned right over, lying or kneeling, says nothing of where its knee should be)
+        const after = Math.abs(back) < 0.05 ? (1 - smoothstep(45, 75, Math.abs(round))) * (1 - clamp(f.free, 0, 1)) * s * (clamp(roll + s * (round - clamp(round, -ANKLE_TURN, ANKLE_TURN)), Math.min(roll, turn.min + 10), Math.max(roll, turn.max - 10)) - roll) : 0;
+        if (Math.abs(want - point) < 0.05 && Math.abs(back) < 0.05 && Math.abs(after) < 0.05) break;
         lift += want - point;
-        swivel += s * back * DEG;
+        swivel += (s * back + after) * DEG;
       }
       // and what is left (a foot rolled or turned on its shin as no ankle goes) is taken off the foot itself
-      if (limiting.on) clampFoot(p.q[(P + 'Foot') as BoneName], p.q[(P + 'Toes') as BoneName]);
+      // (twice: a foot turned back a long way is rolled a little by it)
+      if (limiting.on && clampFoot(p.q[(P + 'Foot') as BoneName], p.q[(P + 'Toes') as BoneName])) clampFoot(p.q[(P + 'Foot') as BoneName], p.q[(P + 'Toes') as BoneName]);
     }
 
     // over a mouth it leaves across its own length a hand has its fingers hooked in: all the way where the place's way out is 45 degrees or more from back along the hand

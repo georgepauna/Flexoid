@@ -31,7 +31,7 @@ import type { BoneName } from '../core/bones';
  * | | `side`: it is a hinge | -3 | 3 | 0 |
  * | ankle | `point`: toes down + / up - | -42 | 68 | 55 down, 30 up (38 in a deep squat) |
  * | | `roll`: sole in or out | -40 | 40 | 35, 25 |
- * | | `turn`: the foot about the shin (what a bent knee lets the shin turn is counted here) | -48 | 48 | 40 |
+ * | | `turn`: the foot about the shin (what a bent knee lets the shin turn is counted here); of its own will it turns `ANKLE_TURN`, and the thigh turns in its socket for the rest | -48 | 48 | 40 |
  * | toes | `curl`: down + / up - | -95 | 45 | 90 up as the heel lifts |
  *
  * A finger only ever curls towards the palm (`Pose.fingers`), and a thumb comes round no further than `OPPOSE` in
@@ -321,11 +321,22 @@ export const forearmTurn = (lower: Quaternion): number => apartAbout(lower, AX, 
 export const hipRoll = (thigh: Quaternion, right: boolean): number => apartAbout(right ? mirrored(thigh, _b) : thigh, AY, m)[0];
 /** How far a foot is pointed against its shin, degrees: toes down +, up -. */
 export const anklePoint = (foot: Quaternion): number => apartAbout(foot, AY, m)[1];
-/** A foot against its shin brought into what an ankle does (pointed, rolled, turned), and the toes into what toes do. */
-export function clampFoot(foot: Quaternion, toes: Quaternion): boolean {
+/**
+ * How far a foot turns on its shin before the thigh turns in its socket after it, degrees. A leg turns at the hip: the
+ * range of the ankle's `turn` is what a foot can be wrung to (a body lying limp, a kick), not what a standing leg uses.
+ */
+export const ANKLE_TURN = 15;
+/** How far a foot is turned about its shin, degrees. */
+export const ankleTurn = (foot: Quaternion): number => apartAbout(foot, AY, m)[0];
+/**
+ * A foot against its shin brought into what an ankle does (pointed, rolled, turned), and the toes into what toes do.
+ * `firm`: a foot that stands: its turn is stopped at `ANKLE_TURN` and left alone short of it (held frame after frame,
+ * easing would let it creep).
+ */
+export function clampFoot(foot: Quaternion, toes: Quaternion, firm = false): boolean {
   let moved = false;
   apartAbout(foot, AY, m);
-  const point = held('ankle', 'point', m[1]), roll = held('ankle', 'roll', m[3]), turn = held('ankle', 'turn', m[0]);
+  const point = held('ankle', 'point', m[1]), roll = held('ankle', 'roll', m[3]), turn = firm ? Math.min(Math.max(m[0], -ANKLE_TURN), ANKLE_TURN) : held('ankle', 'turn', m[0]);
   if (Math.abs(point - m[1]) + Math.abs(roll - m[3]) + Math.abs(turn - m[0]) > 1e-4) (together(turn, point, m[2], roll, AY, foot), (moved = true));
   apartAbout(toes, AY, m);
   const curl = held('toes', 'curl', m[1]);
