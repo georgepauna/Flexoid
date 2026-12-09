@@ -638,6 +638,16 @@ camera.position.copy(shot.from); camera.lookAt(shot.at); camera.fov = shot.fov; 
 
 A `Sight` (what is watched, reached for or faced) is a point, an `Object3D`, another performer (its eyes) or a function that gives a point each frame. `performer.busy` says whether it is still on its way, turning or playing a clip out, and `performer.state` which; `flexoid.playing` is the clip the body plays. `stand(name)` changes how it stands, sits or lies when it has nothing else to do, and a clip that ends in another (`DrawPistol` into `AimPistol`) stays in that until told otherwise. `cast.solids` is a list of boxes and posts as they stand now (a table, a counter, a wall with a gap for the door): the way to a place goes round their corners (`wayRound`), a place right up against one is still gone to, and nobody is ever left standing in one (`keepOut`). The performers keep out of each other through `Rooms`, as above.
 
+Where something else decides where everybody is (a server that sends each one's place several times a second), a performer is **led**:
+
+```ts
+ann.lead(x, z);            // each time a place comes in: she walks, jogs or runs to keep up with it, feet planted, and stands when it does
+ann.lead(x, z, yaw);       // with the way she faces: she steps backwards and sideways as well, and turns on the spot with her feet
+ann.lead(null);            // her own again (`goTo` and `turnTo` say the same)
+```
+
+`cast.update(dt)` each frame as before. Between two places she moves evenly at the pace they come in, one place behind what was sent (9 cm at ten places a second at a walk, nothing when one comes every frame); the legs take their gait and its rate from the speed she really goes at; a place more than three metres off is taken at a stroke. `watch`, `reach`, `take`, `give`, `put`, `play` and gestures go on as they do for one who walks herself. She is not pushed aside by the others and not kept out of what is solid, since who leads her knows better. `sit(seat)` sits her down from where she stands, so lead her to `seatFront(seat)` first; seated she stays, whatever she is led to, until `rise()`. Calling `place()` every frame is not the way: it stops whatever plays and lets go of the feet each time, so no gait ever starts and no foot is ever planted.
+
 What happens when is the game's own: a cue sheet, a state machine, a dialogue system. The library has no timeline. `demo/preview/cues.ts` is an example of one in 150 lines (a clock, cues at times, lines said, camera shots that cut, move, follow and frame whoever is in them, and a `seek` that plays the scene from the top without drawing it), and `demo/preview/breakfast.ts` a scene written for it: two collectors call on three flatmates at breakfast, 77 seconds, five flexoids, twenty-one shots, with people who sit down and get up, a cup handed across a table and a case taken out of a cupboard. It is the preview's **Scene** view. [A flexoid and the world](docs/INTERACTION.md#acting-cast-performer-srcworldperformts) says what each call does and what is not there yet.
 
 ### A face that moves
@@ -1057,6 +1067,28 @@ The page posts the configuration; the worker answers with the finished arrays, h
 
 The full build takes no worker; it changes in place, piece by piece.
 
+### A character from a build made earlier
+
+A build is plain arrays, so it can be made once (on a server, or the first time a person is seen) and kept:
+
+```ts
+import { Flexoid, packGame, unpackGame } from 'flexoid';
+
+const data = Flexoid.gameData(config, { lod: 2, face: true }, undefined, 'all');   // 'all': every kept thing an object of its own
+const bytes = packGame(data);                            // one Uint8Array to keep or send
+
+// later, anywhere
+const hero = Flexoid.fromGameData(unpackGame(bytes));    // nothing is built
+scene.add(hero.object);
+hero.play('Walk');
+```
+
+It is a whole character: skeleton, clips, face, carry points and its things, and `setPart` and the rest, which build as always from then on (in a worker with `fromGameData(data, { worker })`). The build says what it was made from (`data.source`: the configuration, the options, which things are out); `new Flexoid(config, { game, data })` is the same with the configuration given, and refuses a build of another body. In Node the twelve people of a test village take 1.1 s each to build at level 2 and 2 ms each from their bytes (1.3 s and 2.3 ms at level 1).
+
+- The block is as big as its arrays, nearly all of it texture: 1.4 MB at level 2 with a face, 0.5 MB at level 3, 4.7 MB at level 1. Nothing in it is compressed, so `unpackGame` copies nothing (the arrays are views into the block) and a transport's own gzip takes it to 183 kB, 97 kB and 333 kB.
+- Make the build with `'all'` (or the list of carry points whose things will be drawn): a thing that is taken out of a build made without it builds the character again at that moment.
+- The clips are not in it; they are baked as they are first played, or taken from another (`clipsFrom`, below).
+
 ### Smaller files
 
 `exportGLB(character, options)` writes any build, full or game, and can make the file smaller:
@@ -1117,6 +1149,16 @@ npm run export -- Knight clips.glb --clips-only --few-bones --groups Basics,Move
 ```
 
 Bodies whose `stance.skeleton` is the same share clips as they are; `fitClip` hands the clip back untouched. For any other body it moves the hips track to the new leg length and solves both legs again from where the feet were put down, so feet land on the floor as they do in a clip baked for that body (within 3 mm on every body tried, where the clip as it is leaves them centimetres off, twenty and more on a much shorter or taller body). Height and head size alone change nothing else: those bodies are exact. What is left is in the arms: a hand sent to a spot on the body (on the hips, to the mouth) misses by 1 to 5 cm when shoulders or arm length differ from the body the clips were baked on, more at the ends of the sliders. Characters that need that exact keep their own clips.
+
+Live characters share in the same way. `b.clipsFrom(a)` has `b` take every clip it can from `a`, fitted to its own body: another `Flexoid`, or anything with a `stance` and a `getClip(name, mirror)`, which a loaded clips file is in three lines:
+
+```ts
+const set = new Map(clips.animations.map((c) => [c.name, c]));
+const shared = { stance: clips.scene.getObjectByName('Root')!.userData.flexoid, getClip: (name: string, mirror: boolean) => (mirror ? null : set.get(name)) };
+for (const person of people) person.clipsFrom(shared);   // what the set has not got, each bakes for itself
+```
+
+A fitted clip takes a third of a millisecond where a bake takes 7 ms on average (in Node on a desktop: `Idle` 30, `Walk` 9, `Run` 3; all 166 clips 1.2 s), and its tracks but for the hips and the legs are the very arrays of the one it came from. What only a character's own body and outfit can say it still bakes: the clips that sit (where it sits is measured on its own thighs), the ones that take a thing from where the outfit keeps it, and the gaits of one with something hanging at a hip, which swings. The back, the pace and the arms are the other's, as with a file. `clipsFrom(null)` gives it its own clips again; a clip that plays goes on through either change.
 
 Export every person the same way (all with `bones: 'few'`, or none) so the files have the same bones as the clips. The grip points are in both files, and the tracks that turn a tool in the hand come with the clips. A fitted clip keeps what it says of itself (`userData`: its moments, hands, seat and gesture) except `contacts`, which are measured on one body: take those from `flexoid.contacts(name)` when each person's file is made.
 

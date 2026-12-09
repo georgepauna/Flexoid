@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, Matrix4, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, Sphere, SRGBColorSpace, UnsignedByteType, Vector3 } from 'three';
 import type { KeptData } from '../carry';
+import type { FlexoidConfig } from '../config';
 import { BONE_COUNT, BONE_INDEX, BONE_NAMES, BoneName } from '../core/bones';
 import { Sink } from '../core/builder';
 import { AtlasInput, Rect, sharpAtlas } from './atlas';
@@ -178,6 +179,14 @@ export interface GameData {
   carry?: KeptData[];
   /** The kept things that are out as objects of their own, by carry point. */
   things?: { id: string; arrays: GameArrays }[];
+  /** Where the eyes are, from the head bone: what a look at something starts from (`Expression.eyeAt`). */
+  eye?: [number, number, number];
+  /**
+   * What it was made from, so that it can be shown without being made again (`Flexoid.fromGameData`): the
+   * configuration, the options, the size the face was painted at and the kept things that are out; and the skeleton
+   * it is skinned to (`Stance.skeleton`), by which a build given to another body is told.
+   */
+  source?: { config: FlexoidConfig; game: GameOptions; face: number; out: string[]; skeleton: string };
 }
 
 /** The brightest a lamp's material is set (`makeMaterial`): the glow texture holds a share of this. */

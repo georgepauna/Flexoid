@@ -7,7 +7,7 @@ import * as FLEXOID from '../src/index';
 import { spread } from '../src/game/bake';
 import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
 import { Lie, thin, ThinMesh } from '../src/game/simplify';
-import { AGES, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, EYE_SHAPES, FACE_OPTIONS, FACE_SHAPES, HEAD_SHAPES, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, HELPER_BONES, HUNG, INK_ID, inkRole, inkRoles, isHanded, ITEM, itemHand, LEADS, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, reachEnd, reachTo, RESPONSES, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
+import { AGES, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, EYE_SHAPES, FACE_OPTIONS, FACE_SHAPES, HEAD_SHAPES, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, HELPER_BONES, HUNG, INK_ID, inkRole, inkRoles, isHanded, ITEM, itemHand, LEADS, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, packGame, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, reachEnd, reachTo, RESPONSES, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, unpackGame, upperBody, validateConfig, WALKS } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -828,6 +828,60 @@ describe('worker', () => {
     expect((built.opaque.material.map as DataTexture).image.data).toBe(moved.atlas);
     // and the next build is whole again
     expect(Flexoid.gameData(PRESETS.Astronaut, { lod: 0 }).atlas.length).toBe(2048 * 2048 * 4);
+  });
+
+  it('is a character again from a build kept as bytes, with nothing built', async () => {
+    // an outfit with a sword to draw, a face that moves and a body of its own
+    const config: FlexoidConfig = { ...PRESETS.Footman, body: { ...PRESETS.Footman.body, height: 1.62, legLength: 0.9 } };
+    const data = Flexoid.gameData(config, { lod: 2, face: true }, undefined, 'all');
+    expect(data.things!.map((t) => t.id)).toEqual(data.source!.out);
+    expect(data.things!.length).toBeGreaterThan(0);
+    const bytes = packGame(data);
+    // as a file read in Node comes: somewhere in a buffer of its own
+    const file = new Uint8Array(bytes.length + 5);
+    file.set(bytes, 5);
+    const back = unpackGame(file.subarray(5));
+    expect(back.source).toEqual(data.source);
+    expect(back.stats).toEqual(data.stats);
+    expect(back.opaque.position).toEqual(data.opaque.position);
+    expect(Object.keys(back.face!.shapes!)).toEqual(Object.keys(data.face!.shapes!));
+    expect(Object.keys(back.face!.shapes!).sort()).toEqual([...FACE_SHAPES].sort());
+
+    const posts: unknown[] = [];
+    const inner = localWorker(), worker: BuildWorker = { ...inner, postMessage: (m) => (posts.push(m), inner.postMessage(m)) };
+    const f = Flexoid.fromGameData(unpackGame(bytes.buffer as ArrayBuffer), { worker });
+    // whole at once, and of the arrays it was given
+    expect(await f.ready).toBe(f);
+    expect(posts.length).toBe(0);
+    const direct = new Flexoid(config, { game: { lod: 2, face: true }, out: data.source!.out as CarryId[] });
+    expect(f.stats()).toEqual(direct.stats());
+    expect(print(f)).toBe(print(direct));
+    expect(f.toJSON()).toEqual(direct.toJSON());
+    expect(f.stance).toEqual(direct.stance);
+    expect(Object.keys(f.carry).sort()).toEqual(Object.keys(direct.carry).sort());
+    check(f, "Footman from a kept build");
+    // the face moves without another build, and looks from where this head has its eyes
+    const face = f.expression;
+    expect(posts.length).toBe(0);
+    expect(face.eyeAt.toArray()).toEqual(direct.expression.eyeAt.toArray());
+    expect(face.eyeAt.y).not.toBe(0.085);
+    // its sword is an object of its own from the start: a draw takes it without the character being made again
+    const sword = f.thing('hipL')!;
+    expect(sword.parent).toBe(f.carry.hipL!.node);
+    f.play('DrawSword');
+    for (let i = 0; i < 40; i++) f.update(1 / 30);
+    expect(f.holding('R')).toBe(sword);
+    expect(posts.length).toBe(0);
+    // and from then on it is a character like any other: a change is built, in its worker
+    await f.setPart('hat', 'wizard').ready;
+    expect(posts.length).toBe(1);
+    expect(print(f)).toBe(print(new Flexoid(f.toJSON(), { game: { lod: 2, face: true }, out: data.source!.out as CarryId[] })));
+
+    // a build given to another body is refused, as is one that is no build
+    expect(() => new Flexoid({ ...config, body: { height: 1.9 } }, { game: { lod: 2 }, data: unpackGame(bytes) })).toThrow(/another body/);
+    expect(() => new Flexoid(config, { data: unpackGame(bytes) })).toThrow(/game/);
+    expect(() => unpackGame(new Uint8Array(64))).toThrow(/packed game build/);
+    f.dispose();
   });
 
   it('keeps the character whole while a build is on its way, and builds once for changes made together', async () => {
