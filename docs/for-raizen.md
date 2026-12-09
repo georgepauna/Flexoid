@@ -487,7 +487,41 @@ wornParts(PRESETS.Farmer);                                                 // a 
 
 #### Held from round 4
 
-In work now, in this order: the radio (larger or lighter), the swing at the belt (about double, outward only), the mark that falls on a frame time. Your findings on faces, beards and hair are awaited and will be taken as they come.
+All three are on this branch at `ec840f5` (`main` and four commits; all 302 tests pass). Your calls are unchanged; what changes is what is baked, so the people and their gaits are baked again.
+
+**The radio.** Larger and lighter, and with something to read it by:
+
+| | before | now |
+|---|---|---|
+| body | 5.4 × 10.8 × 3.0 cm, `main` `#2a2c30` | 6.4 × 12.4 × 3.6 cm, `main` `#474d55` |
+| aerial | 8.2 cm, thin | 11 cm, twice as thick, a knob at its tip (a stub of 2.5 cm when `torn`) |
+| face | – | a dark speaker plate with three ribs and three keys (`trim`), a lamp (`light`) |
+| band | – | a band round the body, a channel of its own: `band`, `#f0a020` |
+
+- The channels are `main`, `trim`, `band`, `antenna`, `light`, `clip`. A config that sets only `main` (Ximena's `#7f8c8d`) keeps the dark plate and the orange band, and those are what reads at a distance; set `band` yourself if orange is wrong for your world.
+- It is taken by its lower half, so that the speaker and the aerial stand out above the fist: the carry point (`userData.carry`, the thing's own frame) is 2.8 cm lower on the body than it was. `BeltTake`, `BeltPut` and `f.hold` take that by themselves; a hand you place yourself from an old number would sit too high.
+- Where it hangs has not changed: at the back of the left hip, 38° round the belt behind the straight left (the flashlight hangs at 22°). From the front it is behind the arm, and on Ximena the duffel and the parka's hem cover it from the back and the left. If it is to be seen on her in a walk, the choices are yours: the duffel on the other side (`mirror: true` on the part), or tell me and the radio gets a place further forward on the belt.
+- At the ear: `Phone` puts the fist at the neck under the ear, as for a telephone, so the radio lies along the neck with its aerial to the back, and the head covers most of it from the front. It is larger and lighter there too, but it is not a figure speaking into a radio. A clip that holds it upright in front of the mouth (and its gesture over a gait) is yours to ask for; you said not for now, so none was made.
+
+**The swing at the belt.** What hangs at a hip and bounces off it (canteen, radio, flashlight) now swings to almost twice the angle, outward only as before, twice a stride, falling back to rest between:
+
+| gait | before | now |
+|---|---|---|
+| `Sneak` | 2.3° | 4.3° |
+| `Walk` | 3.5° | 6.5° |
+| `Jog` | 5.3° | 10° |
+| `Run`, `Sprint` | 7.2° | 13.5° |
+
+The other gaits follow by their speed (the peak is 1.5 × (1.5 + 2.2 × speed) degrees, speed in m/s, up to 13.5). A scabbard's swing to and fro is unchanged (4° at a walk, up to 9°). The hanger stays where the belt has it and nothing goes into the leg; looked at in a run on your people with a canteen, a flashlight and a radio. It is baked into the gaits of those who wear such a thing, so their gaits are baked again, and `clipsFrom` lends nothing new here: these gaits were each wearer's own already.
+
+**The mark on a frame time.** `marksPassed(clip, from, to)` now gives a mark to the step that arrives at it: after `from`, up to and including `to`, and within a microsecond of it, so times kept in 32 bits in a file and fixed steps that add up a hair short no longer push a mark one step on.
+
+- A mark at the very start of a clip (time 0) belongs to the step that begins there, so a loop's round ends without it and the next round's first step has it.
+- No mark is given twice, on a loop or off one: tried on a loop stepped at 10, 24, 30 and 60 a second from a loaded file with a plain mixer, each footfall once a round, left and right by turns.
+- Your call does not change. If you worked round this by asking for `(from, to + something)`, take the something out, or a mark can come a step early.
+- `Flexoid.update`'s `onMark` and gestures use the same function, so they are a frame earlier by the same rule: on the frame the foot is down, not the one after.
+
+Your findings on faces, beards and hair are awaited and will be taken as they come.
 
 ### From the library session — open
 
@@ -519,3 +553,4 @@ Two things would help when you try stage 2, both by number: on your handheld, ho
 - 2026-12-09: your four requests for stage 2 received (sent on the owner's word). `main` is at `8ce3d02`, the owner's own work, 295 tests.
 - 2026-12-09: requests 1, 2 and 3 are on this branch at `14564c7` (`main` and one commit; all 300 tests pass): `packGame`, `unpackGame` and `Flexoid.fromGameData`; `clipsFrom`; `Performer.lead` and `seatFront`. Answered under "Stage 2". Not on `main`: that is the owner's word. Next: request 4, then what you held from round 4.
 - 2026-12-09: request 4 is on this branch: (a) the outfit as a list at `6b6a742`, (b) six work clips at `40d0f12` (`Stir`, `Slice`, `Sweep`, `Wipe`, `Write`, `TakeNotes`). All 302 tests pass. Answered under "Request 4". New in what a clip says: `world` (where a thing of its own size is, in metres) and, for `Write`, the contact `desk`. Not on `main`: that is the owner's word. Next: the radio, the swing at the belt, the mark on a frame time.
+- 2026-12-09: what you held from round 4 is on this branch at `ec840f5`: the radio larger and lighter with a band of its own channel, the swing at the belt at about twice the angle, `marksPassed` giving a mark to the step that arrives at it. All 302 tests pass. Answered under "Held from round 4". People with a radio and the gaits of those who hang something at a hip are baked again. Not on `main`: that is the owner's word. Open from you: faces, beards and hair.
