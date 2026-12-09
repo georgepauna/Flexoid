@@ -19,7 +19,7 @@ export { SLOTS, SLOT_LABELS, SLOT_ABOUT, THEMES, THEME_LABELS, WALKS, WALK_LABEL
 export type { SlotId, PartDef, ChannelDef, MatKind, Cover, Theme, Walk } from './parts/types';
 export { CLASHES, findClashes } from './parts/clash';
 export type { Clash } from './parts/clash';
-export { describeCatalogue, catalogueText, configSchema, validateConfig } from './catalogue';
+export { describeCatalogue, catalogueText, configSchema, validateConfig, wornParts } from './catalogue';
 export type { Catalogue, CataloguePart, ClashSide, SchemaOptions, ConfigChange } from './catalogue';
 export { FACE_OPTIONS, DEFAULT_FACE, faceInfo } from './body/body';
 export type { FaceOptions } from './body/body';

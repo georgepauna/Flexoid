@@ -7,7 +7,7 @@ import * as FLEXOID from '../src/index';
 import { spread } from '../src/game/bake';
 import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
 import { Lie, thin, ThinMesh } from '../src/game/simplify';
-import { AGES, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, HELPER_BONES, HUNG, INK_ID, inkRole, inkRoles, isHanded, ITEM, itemHand, LEADS, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, reachEnd, reachTo, RESPONSES, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
+import { AGES, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, HELPER_BONES, HUNG, INK_ID, inkRole, inkRoles, isHanded, ITEM, itemHand, LEADS, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, reachEnd, reachTo, RESPONSES, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS, wornParts } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -129,12 +129,13 @@ describe('configuration', () => {
 });
 
 describe('catalogue as data', () => {
-  type Schema = { type?: unknown; enum?: unknown[]; properties?: Record<string, Schema>; required?: string[]; additionalProperties?: unknown; description?: string };
+  type Schema = { type?: unknown; enum?: unknown[]; properties?: Record<string, Schema>; required?: string[]; additionalProperties?: unknown; description?: string; items?: Schema; anyOf?: Schema[] };
   /** What a strict response format refuses or caps: unions, optional keys, open objects, bounds. */
   function refused(s: Schema, path = '$'): string[] {
     const bad = ['anyOf', 'oneOf', 'allOf', 'not', '$ref', 'minimum', 'maximum', 'pattern', 'minLength', 'maxLength'].filter((k) => k in s).map((k) => `${path}: ${k}`);
     if (typeof s.type !== 'string') bad.push(`${path}: type ${JSON.stringify(s.type)}`);
     if (s.enum && new Set(s.enum.map((e) => String(e).toLowerCase())).size !== s.enum.length) bad.push(`${path}: enum values differ only in case`);
+    if (s.type === 'array') return [...bad, ...(s.items ? refused(s.items, `${path}[]`) : [`${path}: a list of anything`])];
     if (s.type !== 'object') return bad;
     if (s.additionalProperties !== false) bad.push(`${path}: open object`);
     if (JSON.stringify(s.required) !== JSON.stringify(Object.keys(s.properties ?? {}))) bad.push(`${path}: optional keys`);
@@ -143,6 +144,8 @@ describe('catalogue as data', () => {
   }
   /** Some answer the schema allows, sliders out of range included. */
   function answer(s: Schema, r: () => number): unknown {
+    if (s.anyOf) return answer(s.anyOf[Math.floor(r() * s.anyOf.length)], r);
+    if (s.type === 'array') return Array.from({ length: 3 + Math.floor(r() * 6) }, () => answer(s.items!, r));
     if (s.type === 'object') return Object.fromEntries(Object.entries(s.properties!).map(([k, v]) => [k, answer(v, r)]));
     if (s.enum) return s.enum[Math.floor(r() * s.enum.length)];
     if (s.type === 'number') return r() * 3;
@@ -219,6 +222,69 @@ describe('catalogue as data', () => {
         check(f, `${theme} answer`);
         f.dispose();
       }
+    }
+  });
+
+  it('asks for what is worn as a list as well, with nothing said of an empty slot', () => {
+    const limbs = ['falseleg', 'falsehand', 'aid'];
+    for (const theme of [null, ...THEMES]) {
+      const slots = SLOTS.filter((s) => listParts(s, theme).length && !limbs.includes(s));
+      for (const colors of ['none', 'main', 'all'] as const) {
+        const list = (configSchema(theme, { colors, parts: 'list' }) as Schema).properties!.parts;
+        expect(refused(configSchema(theme, { colors, parts: 'list' }) as Schema), `${theme} ${colors}`).toEqual([]);
+        expect(list.type).toBe('array');
+        expect(list.items!.properties!.slot.enum).toEqual(slots);
+        expect(list.items!.properties!.id.enum).toEqual([...new Set(slots.flatMap((s) => listParts(s, theme).map((p) => p.id)))]);
+        expect(Object.keys(list.items!.properties!)).toEqual(colors === 'none' ? ['slot', 'id'] : ['slot', 'id', 'colors']);
+        // the slot's description is where a model reads which ids are whose
+        for (const slot of slots) expect(list.items!.properties!.slot.description, slot).toContain(`): ${listParts(slot, theme).map((p) => p.id).join(', ')}.`);
+        // with unions each entry is of one slot, and nothing else in it is what a strict format refuses
+        const union = (configSchema(theme, { colors, parts: 'union' }) as Schema).properties!.parts.items!.anyOf!;
+        expect(union.map((u) => u.properties!.slot.enum)).toEqual(slots.map((s) => [s]));
+        union.forEach((u, k) => {
+          expect(u.properties!.id.enum, slots[k]).toEqual(listParts(slots[k], theme).map((p) => p.id));
+          expect(refused(u), slots[k]).toEqual([]);
+          if (colors === 'all') expect(Object.keys(u.properties!.colors.properties!), slots[k]).toEqual([...new Set(listParts(slots[k], theme).flatMap((p) => Object.keys(p.channels)))]);
+        });
+      }
+      // an answer comes back by slot and builds: of a list, an id named with a slot that has no such part goes where it belongs
+      for (const form of ['list', 'union'] as const) {
+        if (!theme) continue;
+        const { config, changes } = validateConfig(answer(configSchema(theme, { parts: form, colors: 'all' }) as Schema, rng(theme.length + form.length)), theme);
+        const allowed = form === 'union' ? /^(no such colour|cannot be worn|a second piece|nothing worn below)/ : /^(no such colour|cannot be worn|a second piece|nothing worn below|no such part|\w+ is worn in the slot)/;
+        for (const c of changes) expect(c.problem, `${theme} ${form} ${c.path}`).toMatch(allowed);
+        expect(Array.isArray(config.parts)).toBe(false);
+        expect(validateConfig(config, theme)).toEqual({ config, changes: [] });
+        const f = new Flexoid(config);
+        check(f, `${theme} ${form}`);
+        f.dispose();
+      }
+    }
+    const { config, changes } = validateConfig({
+      parts: [{ slot: 'top', id: 'tunic', colors: { main: '#123' } }, { slot: 'hat', id: 'breeches' }, { slot: 'Boots', id: 'Buckled' }, { slot: 'top', id: 'robe' }, { slot: 'hat', id: 'none' }, { slot: 'nose', id: 'ring' }, { slot: 'hat', id: 'long' }, 'cape'],
+    });
+    expect(config.parts).toEqual({ top: { id: 'tunic', colors: { main: '#112233' } }, bottom: 'breeches', boots: 'buckled', hat: null });
+    expect(changes.map((c) => `${c.path}: ${c.problem}`)).toEqual([
+      'parts[1].slot: breeches is worn in the slot bottom',
+      'parts[2].slot: spelling repaired',
+      'parts[3]: a second piece for the slot top',
+      'parts[5].slot: unknown slot',
+      'parts[7]: not { slot, id }',
+      'parts.top.colors.main: colour rewritten as #rrggbb',
+      'parts.boots: id repaired',
+      'parts.hat: no such part',
+    ]);
+    // a list with nothing below the waist gets what a config by slot gets
+    expect(validateConfig({ parts: [{ slot: 'top', id: 'tee' }] }).config.parts).toEqual({ top: 'tee', bottom: 'briefs' });
+    // and every preset says the same as a list
+    for (const [name, preset] of Object.entries(PRESETS)) {
+      const list = wornParts(preset);
+      expect(list.map((e) => e.slot), name).toEqual(SLOTS.filter((s) => preset.parts?.[s]));
+      const back = validateConfig({ ...preset, parts: list });
+      expect(back.changes, name).toEqual([]);
+      // (but for a slot a preset says is empty, which a list has no word for and needs none)
+      const bySlot = validateConfig(preset).config;
+      expect(back.config, name).toEqual({ ...bySlot, parts: Object.fromEntries(Object.entries(bySlot.parts!).filter(([, sel]) => sel)) });
     }
   });
 
