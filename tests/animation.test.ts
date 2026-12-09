@@ -790,8 +790,28 @@ describe('the moments of a clip', () => {
     expect(kinds(marksPassed(walk, 0, 0.1))).toEqual(['step LeftFoot']);
     expect(marksPassed(walk, 0.1, 0.5)).toEqual([]);
     expect(kinds(marksPassed(walk, 0.5, 0.6))).toEqual(['step RightFoot']);
-    expect(kinds(marksPassed(walk, 0.3, 0.52)), 'up to, not including').toEqual([]);
-    expect(kinds(marksPassed(walk, 0.52, 0.55))).toEqual(['step RightFoot']);
+    // a mark belongs to the step that arrives at it, not to the one after: on the frame that shows it, also when fixed steps add up a hair short
+    expect(kinds(marksPassed(walk, 0.3, 0.52)), 'up to and including').toEqual(['step RightFoot']);
+    expect(marksPassed(walk, 0.52, 0.55)).toEqual([]);
+    expect(kinds(marksPassed(walk, 0.3, 0.52 - 1e-9))).toEqual(['step RightFoot']);
+    expect(marksPassed(walk, 0.52 - 1e-9, 0.55)).toEqual([]);
+    // stepped through at any fixed rate, round and round, each mark is told once a round
+    for (const hz of [10, 24, 30, 60]) {
+      let t = 0;
+      const told: string[] = [];
+      for (let i = 0; i < hz * 6; i++) {
+        let next = t + 1 / hz;
+        if (next >= walk.duration) next -= walk.duration;
+        told.push(...kinds(marksPassed(walk, t, next)));
+        t = next;
+      }
+      const rounds = 6 / walk.duration;
+      for (const k of ['step LeftFoot', 'step RightFoot']) expect(Math.abs(told.filter((x) => x === k).length - rounds), `${k} at ${hz} a second`).toBeLessThan(1.01);
+      told.forEach((k, i) => i && expect(k, `${hz} a second: left and right by turns`).not.toBe(told[i - 1]));
+    }
+    // a loop that lands on its start exactly: the mark there is told once, by the step that begins there
+    const even = { duration: 1, marks: [{ t: 0, kind: 'step' as const, bone: 'LeftFoot' as const }, { t: 0.5, kind: 'step' as const, bone: 'RightFoot' as const }] };
+    expect([marksPassed(even, 0, 0.25), marksPassed(even, 0.25, 0.5), marksPassed(even, 0.5, 0.75), marksPassed(even, 0.75, 0), marksPassed(even, 0, 0.25)].map((m) => m.length)).toEqual([1, 1, 0, 0, 1]);
     expect(kinds(marksPassed(walk, 1.0, 0.02)), 'round the loop').toEqual(['step LeftFoot']);
     expect(kinds(marksPassed(walk, 0.4, 0.1)), 'round the loop').toEqual(['step RightFoot', 'step LeftFoot']);
     expect(marksPassed(walk, 0.3, 0.3)).toEqual([]);

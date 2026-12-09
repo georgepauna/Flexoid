@@ -36,6 +36,8 @@ interface Cell {
   overTime?: number;
   /** With a clip that sits: the chair, the wheel, the mount it sits on, built from its contacts. */
   seat?: boolean;
+  /** The clip the other way round, left for right (a left-hander's). */
+  mirror?: boolean;
   /** What a work clip is done at, from `SETS` in props.ts: 'stove', 'board', 'table', 'desk'. */
   set?: string;
   /**
@@ -186,7 +188,7 @@ for (const [i, cell] of spec.cells.entries()) {
     if (cloth && how.wind) cloth.wind.set(...how.wind);
     if (cell.anim && cloth) {
       const info = CLIP_INFO[cell.anim], time = cell.time ?? 0, over = how.over ?? 2, n = Math.round(over * 60), dur = f.getClip(cell.anim).duration;
-      f.play(cell.anim, { fade: 0 });
+      f.play(cell.anim, { fade: 0, mirror: cell.mirror });
       // a loop comes round to the moment; a one-shot waits in its first frame and then plays up to it
       const from = info.loop ? (((time - over) % dur) + dur) % dur : 0, wait = info.loop ? 0 : Math.max(0, n - Math.round(time * 60));
       f.update(from);
@@ -198,7 +200,7 @@ for (const [i, cell] of spec.cells.entries()) {
         cloth.update(1 / 60);
       }
     } else if (cell.anim) {
-      f.play(cell.anim, { fade: 0 });
+      f.play(cell.anim, { fade: 0, mirror: cell.mirror });
       f.update(cell.time ?? 0);
       if (cell.over) {
         f.gesture(cell.over, { fade: 0 })!.time = cell.overTime ?? 0;

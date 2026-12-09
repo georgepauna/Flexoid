@@ -619,11 +619,13 @@ describe('things kept on the body', () => {
       const low = new Vector3(0, -0.1 * f.rig.K, 0).applyQuaternion(f.bones.RightHipGear.quaternion);
       expect(low.x, 'away from the hip').toBeLessThan(1e-4);
     }
-    expect(most, 'it swings').toBeGreaterThan(2.5);
-    expect(most, 'a little').toBeLessThan(6);
+    expect(most, 'it swings, enough to be seen across a street').toBeGreaterThan(5.5);
+    expect(most, 'and no more').toBeLessThan(7.5);
     expect(least, 'and comes back').toBeLessThan(0.3);
-    at(f, 'Run', 0.2);
-    expect(angle(new Quaternion(), f.bones.RightHipGear.quaternion), 'more at a run').toBeGreaterThan(0);
+    let run = 0;
+    for (let u = 0; u < 1; u += 1 / 24) (at(f, 'Run', u * CLIP_INFO.Run.duration), (run = Math.max(run, angle(new Quaternion(), f.bones.RightHipGear.quaternion))));
+    expect(run, 'twice as far at a run').toBeGreaterThan(12);
+    expect(run).toBeLessThan(14.5);
     for (const name of ['Idle', 'Sit', 'Wave'] as const) {
       at(f, name, 0.4);
       expect(angle(new Quaternion(), f.bones.RightHipGear.quaternion), name).toBeLessThan(0.01);
