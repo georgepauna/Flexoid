@@ -181,6 +181,18 @@ const ROWS: Record<ClipName, Rows> = {
   Dig: [[['strike', -0.1], 'effort', { look: DOWN }], [['strike', 0.3], 'strain', { amount: 0.7, look: DOWN }], [['launch', 0.1], 'puff'], [1.7, 'focus', { look: DOWN }]],
   Hammer: [[['strike', -0.1], 'effort', { amount: 0.6, look: [0, -0.7], ease: 0.04 }], [['strike', 0.01], 'effort', { amount: 0.6, look: [0, -0.7], blink: true }], [['strike', 0.14], 'focus', { look: [0, -0.7], dart: 0 }]],
   Repair: over(2, [0, 'focus', { look: DOWN }], [0.5, 'doubt', { look: [0.3, -0.8] }], [0.9, 'effort', { amount: 0.6, look: DOWN }], [1.3, 'focus', { look: DOWN }], [1.7, 'smile', { amount: 0.5, look: DOWN }]),
+  // the eyes follow the spoon round, go to the rim for the knocks, and shut over the smell of it
+  Stir: [[0, 'calm', { look: [0, -0.8], dart: 0.3 }], [1.2, 'focus', { amount: 0.5, look: DOWN }], [['strike', -0.3], 'focus', { look: [-0.4, -0.7], dart: 0 }], [['strike', 0.02, 1], 'calm', { blink: true, look: [-0.4, -0.7] }], [3.35, 'peace', { amount: 0.8, ease: 0.2 }], [3.8, 'smile', { amount: 0.5, look: DOWN }]],
+  // eyes on the blade and the fingers, a blink as it is pushed aside, a breath, and on
+  Slice: [[0, 'focus', { look: [0.1, -0.85], dart: 0 }], [['strike', 0, 2], 'effort', { amount: 0.35, look: [0.1, -0.85], dart: 0 }], [['strike', 0.2, 4], 'calm', { look: [-0.3, -0.8], blink: true }], [2.5, 'breath', { amount: 0.5, look: [0.2, -0.8] }], [2.9, 'focus', { look: [0.1, -0.85] }]],
+  // nobody's favourite: the eyes on the dust, a puff as the stroke ends, and a look over what is still to do
+  Sweep: over(2, [0, 'bored', { amount: 0.6, look: [0.5, -0.7] }], [0.2, 'effort', { amount: 0.3, look: [0.2, -0.8] }], [0.35, 'puff', { amount: 0.5, look: [-0.1, -0.8] }], [0.75, 'tired', { amount: 0.5, look: [0.5, -0.6] }], [1.2, 'effort', { amount: 0.3, look: [0.2, -0.8] }], [1.4, 'calm', { look: [0.7, -0.3] }], [1.75, 'breath', { amount: 0.5, look: [0.6, -0.5], blink: true }]),
+  // the eyes go with the cloth, narrow at the spot that will not come off, and are pleased when it does
+  Wipe: [[0, 'calm', { look: [-0.2, -0.8] }], [0.9, 'whistle', { amount: 0.6, look: [-0.4, -0.75] }], [1.7, 'doubt', { amount: 0.6, look: [-0.2, -0.85], dart: 0 }], [2.1, 'effort', { amount: 0.5, look: [-0.2, -0.85], dart: 0 }], [3.0, 'smile', { amount: 0.5, look: [-0.2, -0.8], blink: true }]],
+  // eyes along each line; before the last they come up and away for the word, and it is found
+  Write: [...lines(0, 1.8, ['focus', -0.8]), ...lines(1.8, 1.65, ['calm', -0.82]), [3.45, 'doubt', { amount: 0.7, look: [0.5, 0.5], ease: 0.2 }], [3.95, 'curious', { amount: 0.6, look: [0.3, 0.6] }], [4.15, 'smile', { amount: 0.4, look: [0, -0.8], blink: true }], ...lines(4.3, 1.5, ['focus', -0.84])],
+  // up at what is noted and back down to the board, a line, a tick, and up again
+  TakeNotes: [[0, 'curious', { look: [0, 0.1], dart: 0.4, ease: 0.15 }], [0.9, 'doubt', { amount: 0.5, look: [0.2, 0.15] }], [1.6, 'focus', { look: [0.25, -0.75], dart: 0, blink: true }], [2.2, 'focus', { amount: 0.7, look: [0.15, -0.8], dart: 0 }], [3.6, 'calm', { look: [0.05, -0.8] }], [4.5, 'smug', { amount: 0.5, look: [0.1, -0.8] }], [4.9, 'calm', { look: [0, -0.2] }]],
   // nothing; nothing; a bite?
   Fish: over(3, [0, 'bored', { look: [0, -0.3] }], [0.8, 'calm'], [1.4, 'tired'], [2, 'curious', { look: [0, -0.5], dart: 0 }], [2.4, 'focus', { look: [0, -0.5], dart: 0 }], [2.75, 'bored']),
   Gather: [[0, 'calm', { look: [0, -0.6] }], [['reach', -0.15], 'focus', { look: [0, -1] }], [['reach', 0.3], 'smile', { amount: 0.5, look: HAND }], [['release', 0], 'calm']],

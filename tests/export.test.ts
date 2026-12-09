@@ -726,6 +726,9 @@ describe('export', () => {
     const gear = (c: AnimationClip) => c.tracks.find((t) => t.name === 'LeftHipGear.quaternion')!.values.length;
     expect(gear(f.getClip('Walk'))).toBe(gear(own.getClip('Walk')));
     expect(gear(f.getClip('Walk'))).toBeGreaterThan(8);
+    // and what is done at a thing with its own size: the pot is as high for a small cook as for a tall one, so the arms are not the other's
+    expect(spine(f.getClip('Stir'))).not.toBe(spine(ref.getClip('Stir')));
+    expect(f.getClip('Stir').userData.world).toEqual(CLIP_INFO.Stir.world);
     expect(asked).toEqual([]);
     // the other way round is asked for so; what the other has not got is baked here
     f.clipsFrom({ stance: ref.stance, getClip: (name, mirror) => (asked.push(name + (mirror ? '~' : '')), null) });

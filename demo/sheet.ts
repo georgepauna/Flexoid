@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BoneName, CarryId, Cast, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth } from '../src';
-import { clutter, furniture, PROPS } from './props';
+import { clutter, furniture, PROPS, SETS } from './props';
 
 interface Cell {
   config?: FlexoidConfig | string;
@@ -36,6 +36,8 @@ interface Cell {
   overTime?: number;
   /** With a clip that sits: the chair, the wheel, the mount it sits on, built from its contacts. */
   seat?: boolean;
+  /** What a work clip is done at, from `SETS` in props.ts: 'stove', 'board', 'table', 'desk'. */
+  set?: string;
   /**
    * The moving face, held still: `mouth` and `eyes` 0..1, an expression by name (`as`, and how much of it), where the
    * eyes look (`look`, each -1..1: to the character's left, up), single shapes by hand (`shapes`), or the face the
@@ -235,6 +237,11 @@ for (const [i, cell] of spec.cells.entries()) {
     // from the file's own numbers when it is shown as a game gets it
     const contacts = cell.glb ? (window as any).__gltf.animations[0].userData.contacts : f.contacts(cell.anim)!;
     scene.add(furniture(CLIP_INFO[cell.anim].seat!, contacts));
+  }
+  if (cell.set && SETS[cell.set]) {
+    const set = SETS[cell.set]();
+    if (cell.set === 'desk') set.scale.setScalar(f.rig.K); // a desk is as big as its seat, and that as who sits on it; the rest have their own size
+    scene.add(set);
   }
   if (cell.clutter) {
     const things = clutter();

@@ -288,6 +288,103 @@ describe('animation', () => {
     }
   });
 
+  it('cooks, cleans and writes with the hands on their things, on a small body as on a tall one', () => {
+    for (const name of ['Stir', 'Slice', 'Sweep', 'Wipe', 'Write', 'TakeNotes'] as const) expect(CLIP_INFO[name], name).toMatchObject({ group: 'Work', loop: true });
+    expect(CLIP_INFO.Stir.hands).toMatchObject({ R: { grip: 'handle' }, L: { grip: 'fixed' } });
+    expect(CLIP_INFO.Sweep.hands).toMatchObject({ R: { grip: 'handle' }, L: { grip: 'support' } });
+    expect(CLIP_INFO.TakeNotes).toMatchObject({ gesture: 'both', hands: { L: { grip: 'item' }, R: { grip: 'item' } } });
+    // the four done at a thing with its own size say where it is, in metres whoever does them
+    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world)).toEqual(['Stir', 'Slice', 'Sweep', 'Wipe']);
+    const place = (name: ClipName, i: number) => new Vector3(...CLIP_INFO[name].world![i].at);
+    for (const config of [{ body: { height: 1.52 }, frame: 'feminine' }, { body: { height: 1.98 }, build: 'heavy' }] as FlexoidConfig[]) {
+      const f = new Flexoid(config, { faceResolution: 64 });
+      const K = f.rig.K;
+      const who = `${f.getBody().height} m`;
+      const put = (name: ClipName, t: number) => {
+        f.play(name, { fade: 0 }).time = t;
+        f.mixer.update(0);
+        f.object.updateMatrixWorld(true);
+      };
+      const grip = (h: 'L' | 'R') => f.grips[h].getWorldPosition(new Vector3());
+      const turn = (h: 'L' | 'R') => f.grips[h].getWorldQuaternion(new Quaternion());
+      // a point of the thing in a hand, in the grip's own axes
+      const end = (h: 'L' | 'R', x: number, y: number, z: number) => new Vector3(x, y, z).applyQuaternion(turn(h)).add(grip(h));
+      // the point of a pen of 3.5 cm below the two fingertips that have it
+      const pen = () => end('R', 0, -0.035, 0).add(new Vector3().fromArray(f.grips.R.userData.pinch.at as number[]).applyQuaternion(turn('R')));
+      const over = (name: ClipName, from: number, to: number, fn: () => void) => {
+        for (let i = 0; i <= 12; i++) (put(name, from + ((to - from) * i) / 12), fn());
+      };
+      // one hand stays on the pot's handle, and the bowl of a spoon of 23 cm goes round inside a pot of 26
+      const round: Vector3[] = [];
+      over('Stir', 0, 2.2, () => {
+        expect(grip('L').distanceTo(place('Stir', 1)), `${who}: the pot's handle`).toBeLessThan(0.006);
+        const bowl = end('R', 0, 0.23, 0);
+        round.push(bowl);
+        expect(Math.hypot(bowl.x, bowl.z - 0.42), `${who}: the spoon in the pot`).toBeLessThan(0.11);
+        expect(Math.abs(bowl.y - 0.85), `${who}: and under its rim`).toBeLessThan(0.03);
+      });
+      expect(Math.max(...round.map((b) => b.x)) - Math.min(...round.map((b) => b.x)), `${who}: round the pot`).toBeGreaterThan(0.1);
+      // the knife comes down onto the board at each cut and is clear of it between; the other hand has what is cut
+      const edge = (t: number) => (put('Slice', t), end('R', 0, 0.08, 0.032).y);
+      const cuts = CLIP_INFO.Slice.marks!.map((m) => m.t);
+      expect(cuts.length).toBe(5);
+      for (const [i, t] of cuts.entries()) {
+        expect(Math.abs(edge(t) - 0.925), `${who}: cut ${i}`).toBeLessThan(0.012);
+        if (i) expect(edge((t + cuts[i - 1]) / 2), `${who}: lifted before cut ${i}`).toBeGreaterThan(0.95);
+        expect(Math.abs(grip('L').y - 0.98), `${who}: the hand on what is cut`).toBeLessThan(0.006);
+      }
+      // the cloth goes over the table and stays on it; the other hand leans on the table
+      const cloth: Vector3[] = [];
+      over('Wipe', 0, 3.3, () => {
+        cloth.push(grip('R'));
+        expect(Math.abs(grip('R').y - 0.925), `${who}: the cloth on the table`).toBeLessThan(0.012);
+        expect(grip('L').distanceTo(place('Wipe', 1).setY(0.93)), `${who}: the hand leaned on`).toBeLessThan(0.008);
+      });
+      expect(Math.max(...cloth.map((c) => c.x)) - Math.min(...cloth.map((c) => c.x)), `${who}: over the table`).toBeGreaterThan(0.2);
+      // the broom's head is 1.17 m down the stick from the upper fist: on the floor from where a stroke begins to where it ends, and the lower fist on the stick
+      const head = () => end('R', 0, -1.17, 0);
+      const flat = (a: Vector3, b: Vector3) => Math.hypot(a.x - b.x, a.z - b.z);
+      put('Sweep', 0);
+      expect(flat(head(), place('Sweep', 0)), `${who}: a stroke begins`).toBeLessThan(0.03);
+      put('Sweep', 0.62);
+      expect(flat(head(), place('Sweep', 1)), `${who}: and ends`).toBeLessThan(0.03);
+      over('Sweep', 0.2, 0.6, () => expect(Math.abs(head().y - 0.03), `${who}: the bristles on the floor`).toBeLessThan(0.006));
+      over('Sweep', 0, 2.5, () => {
+        const d = end('R', 0, -1, 0).sub(grip('R'));
+        const l = grip('L').sub(grip('R'));
+        expect(l.addScaledVector(d, -l.dot(d)).length(), `${who}: the lower fist on the stick`).toBeLessThan(0.004);
+      });
+      // at a desk as big as its seat: a hand on the paper, the pen's point on it along a line and lifted to come back
+      const c = f.contacts('Write')!;
+      expect(Object.keys(c).sort()).toEqual(['back', 'depth', 'desk', 'feet', 'hands', 'seat']);
+      expect(c.desk![1]).toBeCloseTo(0.74 * K, 3);
+      expect(c.hands.L[1] - c.desk![1], `${who}: the hand on the desk`).toBeCloseTo(0.025 * K, 3);
+      for (const t of [0.3, 0.9, 1.4, 2.4, 3.1]) {
+        put('Write', t);
+        const tip = pen();
+        expect(tip.y - c.desk![1], `${who}: the pen on the paper at ${t}`).toBeGreaterThan(0);
+        expect(tip.y - c.desk![1], `${who}: the pen on the paper at ${t}`).toBeLessThan(0.008);
+        expect(Math.abs(tip.x - c.desk![0]), `${who}: on the sheet`).toBeLessThan(0.105 * K);
+        expect(Math.abs(tip.z - c.desk![2]), `${who}: on the sheet`).toBeLessThan(0.145 * K);
+      }
+      put('Write', 1.72);
+      expect(pen().y - c.desk![1], `${who}: lifted to come back`).toBeGreaterThan(0.012);
+      // standing: the board lies on the left hand with its face 2.2 cm over the grip point, and the pen's point is on that face while it writes
+      for (const t of [2.3, 2.9, 3.5, 3.8]) {
+        put('TakeNotes', t);
+        const on = pen().sub(grip('L')).applyQuaternion(turn('L').invert());
+        expect(Math.abs(on.z - 0.022), `${who}: the pen on the board at ${t}`).toBeLessThan(0.006);
+        expect(Math.abs(on.x - 0.05), `${who}: on its sheet`).toBeLessThan(0.095);
+        expect(Math.abs(on.y - 0.01), `${who}: on its sheet`).toBeLessThan(0.13);
+      }
+      put('TakeNotes', 0.8);
+      expect(pen().sub(grip('L')).applyQuaternion(turn('L').invert()).z, `${who}: the pen off the board for a look up`).toBeGreaterThan(0.035);
+      // and for the other hand, the pot's handle is on the other side
+      if (K > 1) expect((f.getClip('Stir', true).userData.world as { at: number[] }[])[1].at).toEqual([-0.18, 0.945, 0.42]);
+      f.dispose();
+    }
+  });
+
   it('plays and keeps feet on the floor', () => {
     const f = new Flexoid(PRESETS.Adventurer);
     f.play('Walk', { fade: 0 });
@@ -535,11 +632,13 @@ describe('the moments of a clip', () => {
   const clampIndex = (name: ClipName, i: number) => Math.max(0, Math.min(watch(name).length - 1, i));
   /** A foot's height off the floor: its lower end, the ankle, or the ball when the heel is up. */
   const sole = (fr: Record<Tracked, Vector3>, side: 'Left' | 'Right') => Math.min(fr[`${side}Foot`].y - 0.085, fr[`${side}Toes`].y - 0.03);
-  const fastest = (name: ClipName, bone: Tracked) => {
+  /** When a bone is fastest: in the whole clip, or in the `within` seconds either side of `about`. */
+  const fastest = (name: ClipName, bone: Tracked, about = 0, within = Infinity) => {
     const frames = watch(name);
-    let best = 1;
+    const from = Math.max(1, Math.round((about - within) * HZ));
+    let best = from;
     const v = (i: number) => frames[i][bone].distanceTo(frames[i - 1][bone]);
-    for (let i = 2; i < frames.length; i++) if (v(i) > v(best)) best = i;
+    for (let i = from + 1; i < frames.length && i <= (about + within) * HZ; i++) if (v(i) > v(best)) best = i;
     return best / HZ;
   };
   const marks = (name: ClipName, kind?: string) => (CLIP_INFO[name].marks ?? []).filter((m) => !kind || m.kind === kind);
@@ -623,7 +722,10 @@ describe('the moments of a clip', () => {
       for (const m of marks(name)) {
         // a spade is pushed in, not swung; a shot, a spell held overhead and a loosed string are no swing of the hand either
         if (name === 'Dig' || !(m.kind === 'strike' || (m.kind === 'launch' && (name === 'Throw' || name === 'Cast')))) continue;
-        const peak = fastest(name, m.bone as Tracked);
+        // where one bone has several blows in a clip (a knife on a board, a spoon on a rim), each is the fastest moment of its own stroke:
+        // of the time nearer to it than to the next, and a quarter of a second at most
+        const others = marks(name).filter((o) => o !== m && o.kind === m.kind && o.bone === m.bone);
+        const peak = others.length ? fastest(name, m.bone as Tracked, m.t, Math.min(0.25, ...others.map((o) => apart(name, o.t, m.t) / 2))) : fastest(name, m.bone as Tracked);
         expect(m.t - peak, `${name}: ${m.kind} at ${m.t}, ${m.bone} fastest at ${peak.toFixed(2)}`).toBeGreaterThanOrEqual(0);
         expect(m.t - peak, `${name}: ${m.kind} at ${m.t}, ${m.bone} fastest at ${peak.toFixed(2)}`).toBeLessThan(0.1);
       }
@@ -752,7 +854,7 @@ describe('somewhere to sit', () => {
   const bone = (f: Flexoid, name: (typeof BONE_NAMES)[number]) => f.bones[name].getWorldPosition(new Vector3());
 
   it('says which clips sit and on what, and nothing of a clip that stands', () => {
-    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].seat).sort()).toEqual([...SITS].sort());
+    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].seat).sort()).toEqual([...SITS, 'Write'].sort()); // and one at a desk, which has a test of its own
     expect(SITS.map((n) => CLIP_INFO[n].seat!.on)).toEqual(['chair', 'ground', 'chair', 'saddle']);
     for (const n of SITS) expect(CLIP_INFO[n].seat!.thing.length, n).toBeGreaterThan(10);
     expect(SITS.filter((n) => CLIP_INFO[n].seat!.wheel)).toEqual(['Drive']);
@@ -954,7 +1056,7 @@ describe('gestures over a gait', () => {
 
   it('names the clips whose arms and head read over a gait, and which of them', () => {
     const named = Flexoid.animations.filter((n) => CLIP_INFO[n].gesture);
-    expect(named.length).toBe(58);
+    expect(named.length).toBe(59);
     for (const n of named) {
       expect(PARTS, n).toContain(CLIP_INFO[n].gesture);
       expect(CLIP_INFO[n].speed, `${n}: a gait is what is under a gesture, not one`).toBeUndefined();
