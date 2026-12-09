@@ -166,7 +166,7 @@ node scripts/dev/workshop-shot.cjs /tmp/workshop.png 1380 900 dark
 
 ## Tests
 
-`tests/*.test.ts` (one file per subject, run side by side), vitest, Node environment (`src/node.ts` supplies the browser bits). Each test has 60 seconds (`vitest.config.ts`).
+`tests/*.test.ts` (one file per subject, run side by side), vitest, Node environment (`src/node.ts` supplies the browser bits). Each test has 60 seconds (`vitest.config.ts`). `tests/kit.ts` has what the tests that build characters share: the bodies they are built on (`BODIES`) and what a built character must be (`check`).
 
 | Group | Checks |
 |---|---|
@@ -192,8 +192,9 @@ node scripts/dev/workshop-shot.cjs /tmp/workshop.png 1380 900 dark
 | `live changes` | a character changed step by step (parts, condition, colours, face, body, whole configurations) is byte for byte the one a fresh build of the same configuration gives; only the pieces a change touches are drawn again, and the shadows on the ones that stayed are laid again; clothes leave the skeleton and the running clip alone, a body slider re-bakes the clip where it was; what hangs over a skirt and what lies on a bust is drawn again with the part it asked about, and what asked nothing stays; a game build lets go of its textures when it changes |
 | `worker` | a game build made through `localWorker` is the same character as one built directly, at levels 0 and 1; the bake hands its arrays over and keeps none; the old build and its skeleton stay until the new one is in, changes made together are one build, and changes during a build are one more; a failed build rejects `ready`, the next one works, and an answer for a disposed character is dropped; the face shapes are made there too once `expression` is asked for |
 | `export` | a GLB has one skeleton, skinned meshes and the animations asked for; a game build is one mesh on 47 bones, with a track for a helper bone only where something hangs on it; level 0 goes out with its three textures and the surface numbers, which can be left out; merging, quantizing and the face options do what they say and leave the character as it was; shared clips fit other bodies, also read back from a file; a game file keeps the face shapes (as lists of what moves, equal to the shapes written out in full, with the rest of the file untouched), the grip points and what each clip says of itself; a fitted clip keeps that too, but for where it sits |
-| `a way round what is solid` | `wayRound` goes straight where nothing is in the way and by the corners where something is, the body's room clear of it and by the short way; a place right up against a solid is still gone to, what is too low or overhead is not in the way; `keepOut` puts a spot out of a box or a post by the short way |
+| `a way round what is solid` | `wayRound` goes straight where nothing is in the way and by the corners where something is, the body's room clear of it and by the short way; a place right up against a solid is still gone to, what is too low or overhead is not in the way; `keepOut` puts a spot out of a box or a post by the short way; from a start right up against something no leg goes further in, into a gap narrower than a body is held it goes round, and a big body goes on along a gap it just fits |
 | `flexoids that act` | a `Performer` goes to a place round a table and faces the way asked once there, never in the table; turns round first where the way lies behind, turns to face another, shuffles a small turn with no clip; two sent through each other go round and both arrive; the look is shared between eyes, head and chest, the eyes making up what the head is off by, and is let go behind; one who walks by is followed; a hand goes to a point and stays, the trunk leaning only where the arm is short, and both are given back; a clip is played out and the stance comes back, one that ends in another stays there, a looping clip is a stance, and one who sits is not moved |
+| `an arm that reaches as an arm does` | sent to a hundred places round the body, the hand gets there as an arm does or the reach is refused in the frame it is asked and the hand does not set out: no joint past its range, the elbow neither winged nor in the ribs nor jumping, no hand in the trunk or the head; the trunk bows to what is down, leans in to what is level and does not bow to what is overhead; a hand sent on from one place to another goes from where it is |
 | `flexoids that sit, handle things and say when they are done` | `then` is called once for an arrival, a turn and a clip, and not for a command that was overtaken; one walks to a seat, sits on it seat to seat and gets up to where it stood, no foot moving more than 3 cm in a frame; a thing is taken, handed over when both hands are there and put down where asked, each in its turn, the eyes going with the hand; a frame of no time moves nothing on; `closeUp`, `overShoulder` and `twoShot` hold the faces of a tall body and a seated child, the shoulder camera over the shoulder and on its side, and `clearView` moves a camera out of a body |
 | `several gestures at once` | a phone in one hand, a wave with the other and the head going with the newest; one that wants a taken arm sends that gesture away and leaves the other; letting go by part; a second gesture comes in without the first one's arm or the head jumping |
 | `clips asked for one right after the other` | three clips started in one frame leave the body where it was, share the whole of it between them every frame, and all but the last are out when the last is in; one asked for again while it goes out comes back from what it still has |
@@ -211,7 +212,17 @@ npx vitest run -t "every top"
 npx vitest run -t "builds worn out"
 ```
 
-The whole suite takes **about 4 minutes** (seventeen files side by side). Run it in the background and read the log, rather than waiting on it in a terminal with a short timeout:
+### What to run
+
+After a change, run the tests of what it touched and nothing else:
+
+```bash
+npm run test:touched
+```
+
+runs the tests of the files that differ from the last commit (`-- main` adds everything the branch has changed since it left main; `-- --list` says what it would run and why, and runs nothing). `AREAS` at the top of `scripts/dev/touched.mjs` says which tests are of which source file: a test file, one `describe` of it, or the tests of a `describe` whose names begin a certain way (a change to `src/parts/hats.ts` builds every hat, pristine and worn out, and no other slot). It lists the tests that are *about* a file, not every test that would notice a change to it. A source file it does not name runs everything, as do the files under every character (`Flexoid.ts`, the rig, the builder, the bare body): a new source file gets a line there. A `describe` or a test that `AREAS` names and that is no longer there stops the run and says so; `npm run test:touched -- --check` goes through all of `AREAS` for that, and lists the source files it has no line for, without running a test.
+
+That is the run for a commit. The whole suite is for a merge into main and for a release, and after a change to `AREAS`. It takes **about 5 minutes** (seventeen files side by side; half an hour of processor time, nearly all of it in the tests that build every part, every preset and every kind of person). Run it in the background and read the log, rather than waiting on it in a terminal with a short timeout, and one run at a time: two at once make each other time out.
 
 ```bash
 npx vitest run > /tmp/vitest.log 2>&1 &

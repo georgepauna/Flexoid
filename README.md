@@ -1172,8 +1172,16 @@ docs/         notes for working on the code
 To change or extend Flexoid, start with the notes in `docs/`: [architecture](docs/ARCHITECTURE.md), [writing parts](docs/PARTS.md), [wear and tear](docs/WEAR.md), [animation](docs/ANIMATION.md), [development workflow](docs/DEVELOPMENT.md) and [status and known weak spots](docs/STATUS.md).
 
 ```bash
+npm run test:touched
+```
+
+runs the tests of what has changed since the last commit;
+
+```bash
 npm test
 ```
+
+runs all of them (about 5 minutes).
 
 ```bash
 npm run typecheck

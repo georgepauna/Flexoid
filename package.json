@@ -9,6 +9,7 @@
     "build:demo": "vite build",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run",
+    "test:touched": "node scripts/dev/touched.mjs",
     "export": "tsx scripts/export.ts",
     "build:preview": "vite build -c vite.preview.config.ts"
   },
