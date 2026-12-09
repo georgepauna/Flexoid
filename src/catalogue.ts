@@ -208,6 +208,14 @@ export interface SchemaOptions {
   sliders?: (keyof BodyParams)[];
   /** True: an answer also says which limbs are missing (`missing`, with "none" for none) and fills the slots falseleg, falsehand and aid. Default false: nobody is missing anything. */
   limbs?: boolean;
+  /**
+   * How an answer says what is worn. 'slots' (the default): every slot by name, with "none" for an empty one. 'list':
+   * a list of the pieces worn, each with its slot, and nothing said about the slots left empty: for a model that puts
+   * something in every slot it is asked about. In it any id may be named with any slot (a strict format has no
+   * unions to tie them), and `validateConfig` puts a part in the slot it belongs to. 'union': the same list with each
+   * entry tied to its own slot's parts and colours by `anyOf`, for a format that takes unions.
+   */
+  parts?: 'slots' | 'list' | 'union';
 }
 
 type Schema = Record<string, unknown>;
@@ -228,7 +236,8 @@ const choice = (options: readonly string[], description: string): Schema => ({ t
  * such formats cap or refuse. Every key is therefore required; "none" is the part id for an empty slot, ""
  * the colour for "keep the default" and -1 the slider for "the usual value". Slider ranges are in the
  * descriptions. The body comes from age, build, frame and features; name the sliders an answer should set as well.
- * Pass whatever comes back through `validateConfig`, which clamps, clears the "none" and "" and reports.
+ * With `parts: 'list'` what is worn is a list of pieces and an empty slot is one that is not named.
+ * Pass whatever comes back through `validateConfig`, which clamps, clears the "none" and "", takes either form and reports.
  */
 export function configSchema(theme?: Theme | null, opts: SchemaOptions = {}): Schema {
   const colors = opts.colors ?? 'main';
@@ -243,14 +252,34 @@ export function configSchema(theme?: Theme | null, opts: SchemaOptions = {}): Sc
     const what = (ch: string) => (colors === 'main' ? 'The main colour of the piece.' : `The ${ch} colour, where the chosen part has one.`);
     return obj({ id: pick, colors: obj(Object.fromEntries(channels.map((ch) => [ch, hex(what(ch))]))) }, about);
   };
+  // a slot the theme has nothing for is left out
+  const slots = SLOTS.filter((s) => listParts(s, theme).length && (opts.limbs || !(LIMB_SLOTS as readonly string[]).includes(s)));
+  /** One piece of a list: its slot, its id and its colours, for the slots given (all of them, or the one of a union's branch). */
+  const piece = (of: SlotId[]): Schema => {
+    const parts = of.flatMap((s) => listParts(s, theme));
+    const ids = (s: SlotId) => listParts(s, theme).map((p) => p.id).join(', ');
+    const channels = colors === 'main' ? ['main'] : [...new Set(parts.flatMap((p) => Object.keys(p.channels)))];
+    return obj(
+      {
+        slot: choice(of, of.length > 1 ? 'Where the piece is worn. ' + of.map((s) => `${s} (${SLOT_LABELS[s]}. ${SLOT_ABOUT[s]}): ${ids(s)}.`).join(' ') : `${SLOT_LABELS[of[0]]}. ${SLOT_ABOUT[of[0]]}`),
+        id: { type: 'string', enum: [...new Set(parts.map((p) => p.id))], description: of.length > 1 ? 'The piece: one of the parts of its slot.' : 'The piece.' },
+        ...(colors === 'none' ? {} : { colors: obj(Object.fromEntries(channels.map((ch) => [ch, hex(colors === 'main' ? 'The main colour of the piece.' : `The ${ch} colour, where the chosen part has one.`)]))) }),
+      },
+    );
+  };
+  const worn =
+    'What the person has on: one entry for each piece, and none for a slot that stays empty. No slot twice, and always one for "bottom". ' +
+    'List what such a person would wear and no more: hair, a top, a bottom and footwear, and for most people two to four things besides.';
   return obj(
     {
       ...Object.fromEntries(PERSON.map((w) => [w.key, choice(w.options, `${w.about} ${w.options.map((id) => `${id}: ${w.each[id]}`).join(' ')}`)])),
       ...(sliders.length ? { body: obj(Object.fromEntries(sliders.map((p) => [p.key, { type: 'number', description: `${p.about} ${p.min} to ${p.max}, or -1 for the usual value of the age, build, frame and features.` }])), 'Body sliders, on top of age, build, frame and features.') } : {}),
       colors: obj(Object.fromEntries((['skin', 'hair', 'eyes', 'mouth', 'nails'] as const).map((k) => [k, hex(COLOR_ABOUT[k])])), 'The colours of the person.'),
       face: obj(Object.fromEntries((Object.keys(FACE_OPTIONS) as (keyof FaceOptions)[]).map((k) => [k, choice(FACE_OPTIONS[k], `${FACE_ABOUT[k]} Default ${DEFAULT_FACE[k]}.`)]))),
-      // a slot the theme has nothing for is left out
-      parts: obj(Object.fromEntries(SLOTS.filter((s) => listParts(s, theme).length && (opts.limbs || !(LIMB_SLOTS as readonly string[]).includes(s))).map((s) => [s, slot(s)])), 'What is worn, one part per slot; "none" leaves a slot empty.'),
+      parts:
+        opts.parts === 'list' || opts.parts === 'union'
+          ? { type: 'array', description: worn, items: opts.parts === 'list' ? piece(slots) : { anyOf: slots.map((s) => piece([s])) } }
+          : obj(Object.fromEntries(slots.map((s) => [s, slot(s)])), 'What is worn, one part per slot; "none" leaves a slot empty.'),
       ...(opts.limbs ? { missing: obj(Object.fromEntries(MISSING_ABOUT.map((m) => [m.key, choice(m.default ? m.options : ['none', ...m.options], m.about)])), 'A limb that is not there; "none" for a leg or a hand that is.') } : {}),
       condition: choice(CONDITIONS, 'How used the whole outfit is. ' + CONDITIONS.map((c) => `${c}: ${CONDITION_ABOUT[c]}`).join(' ')),
     },
@@ -287,6 +316,8 @@ function hexOf(v: unknown): string | null {
  * was changed: an age, build, frame or features that is none of the choices, unknown keys, slots and part ids (an id that only differs in spelling, or that is the part's
  * label, is repaired), parts from outside the theme, sliders out of range, colours that are not colours,
  * and parts that cannot be worn together. A config that needs no change comes back equal, with no changes.
+ * `parts` may be a list of `{ slot, id, … }` as well (`configSchema`'s 'list' form): what comes back has it by slot, and
+ * an entry whose id is no part of the slot it names goes to the one slot that has such a part.
  */
 export function validateConfig(input: unknown, theme?: Theme | null): { config: FlexoidConfig; changes: ConfigChange[] } {
   const changes: ConfigChange[] = [];
@@ -392,8 +423,32 @@ export function validateConfig(input: unknown, theme?: Theme | null): { config: 
 
   const parts: NonNullable<FlexoidConfig['parts']> = {};
   const worn: Partial<Record<SlotId, PartDef>> = {};
-  const given = input.parts;
-  if (given != null && !isObj(given)) note('parts', 'not an object', given);
+  /** The part of a slot by its id as given, by one that only differs in spelling, or by its label. */
+  const partOf = (slot: SlotId, want: string): PartDef | undefined => {
+    const all = listParts(slot);
+    return getPart(slot, want) ?? all.find((p) => plain(p.id) === plain(want)) ?? all.find((p) => plain(p.label) === plain(want));
+  };
+  let given = input.parts;
+  if (Array.isArray(given)) {
+    // a list of what is worn: by slot from here on, the first entry of a slot staying
+    const bySlot: Record<string, unknown> = {};
+    given.forEach((e: unknown, i: number) => {
+      const path = `parts[${i}]`;
+      if (!isObj(e) || typeof e.id !== 'string') return void note(path, 'not { slot, id }', e);
+      const id = e.id;
+      if (unset(id) || plain(id) === 'none') return;
+      const named = typeof e.slot === 'string' ? SLOTS.find((s) => plain(s) === plain(e.slot as string)) : undefined;
+      // an id that is no part of the slot named, and a part of one other only, is worn there
+      const home = named && partOf(named, id) ? [] : SLOTS.filter((s) => partOf(s, id) && (!theme || !partOf(s, id)!.themes || partOf(s, id)!.themes!.includes(theme)));
+      const slot = home.length === 1 ? home[0] : named;
+      if (!slot) return void note(`${path}.slot`, 'unknown slot', e.slot);
+      if (slot !== e.slot) note(`${path}.slot`, named && slot !== named ? `${id} is worn in the slot ${slot}` : 'spelling repaired', e.slot, slot);
+      if (slot in bySlot) return void note(path, `a second piece for the slot ${slot}`, e);
+      const { slot: _, ...rest } = e;
+      bySlot[slot] = rest;
+    });
+    given = bySlot;
+  } else if (given != null && !isObj(given)) note('parts', 'not an object or a list', given);
   for (const [k, v] of Object.entries(isObj(given) ? given : {})) {
     const path = `parts.${k}`;
     if (!SLOTS.includes(k as SlotId)) {
@@ -415,9 +470,7 @@ export function validateConfig(input: unknown, theme?: Theme | null): { config: 
       parts[slot] = null;
       continue;
     }
-    // the id as given, or one that only differs in spelling, or the part's label
-    const all = listParts(slot);
-    const def = getPart(slot, want) ?? all.find((p) => plain(p.id) === plain(want)) ?? all.find((p) => plain(p.label) === plain(want));
+    const def = partOf(slot, want);
     if (!def) {
       note(path, 'no such part', want, null);
       parts[slot] = null;
@@ -482,4 +535,15 @@ export function validateConfig(input: unknown, theme?: Theme | null): { config: 
   }
   config.parts = parts;
   return { config, changes };
+}
+
+/**
+ * What a config has on as a list, slot by slot in the usual order (`configSchema`'s 'list' form): for showing a model
+ * people dressed the way its answer is wanted.
+ */
+export function wornParts(config: FlexoidConfig): ({ slot: SlotId } & PartSelection)[] {
+  return SLOTS.flatMap((slot) => {
+    const sel = config.parts?.[slot];
+    return sel ? [{ slot, ...(typeof sel === 'string' ? { id: sel } : sel) }] : [];
+  });
 }

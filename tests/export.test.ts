@@ -7,7 +7,7 @@ import * as FLEXOID from '../src/index';
 import { spread } from '../src/game/bake';
 import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
 import { Lie, thin, ThinMesh } from '../src/game/simplify';
-import { AGES, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, EXPRESSIONS, EYE_SHAPES, FACE_NAMES, FACE_OPTIONS, FACE_SHAPES, FACES, HEAD_SHAPES, faceAt, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, HELPER_BONES, HUNG, INK_ID, inkRole, inkRoles, isHanded, ITEM, itemHand, LEADS, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, reachEnd, reachTo, RESPONSES, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS } from '../src';
+import { AGES, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, EXPRESSIONS, EYE_SHAPES, FACE_NAMES, FACE_OPTIONS, FACE_SHAPES, FACES, HEAD_SHAPES, faceAt, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, HELPER_BONES, HUNG, INK_ID, inkRole, inkRoles, isHanded, ITEM, itemHand, LEADS, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, reachEnd, reachTo, RESPONSES, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS, wornParts } from '../src';
 
 const BODIES: Record<string, Partial<BodyParams>> = {
   default: {},
@@ -726,6 +726,9 @@ describe('export', () => {
     const gear = (c: AnimationClip) => c.tracks.find((t) => t.name === 'LeftHipGear.quaternion')!.values.length;
     expect(gear(f.getClip('Walk'))).toBe(gear(own.getClip('Walk')));
     expect(gear(f.getClip('Walk'))).toBeGreaterThan(8);
+    // and what is done at a thing with its own size: the pot is as high for a small cook as for a tall one, so the arms are not the other's
+    expect(spine(f.getClip('Stir'))).not.toBe(spine(ref.getClip('Stir')));
+    expect(f.getClip('Stir').userData.world).toEqual(CLIP_INFO.Stir.world);
     expect(asked).toEqual([]);
     // the other way round is asked for so; what the other has not got is baked here
     f.clipsFrom({ stance: ref.stance, getClip: (name, mirror) => (asked.push(name + (mirror ? '~' : '')), null) });

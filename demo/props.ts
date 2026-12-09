@@ -63,6 +63,15 @@ export const PROPS: Record<string, () => THREE.Group> = {
   // things out of a pocket lie along the fingers (+Z), flat to the palm: one that fills the hand and one between the fingertips
   phone: () => group(box(DARK, 0.009, 0.07, 0.145, 0, 0, 0.02), box(RED, 0.002, 0.058, 0.12, 0.005, 0, 0.02)),
   flask: () => group(box(STEEL, 0.03, 0.075, 0.12, 0, 0, 0.02), bar(DARK, 0.012, 0.08, 0.1)),
+  // the things of the house and the office: a spoon and a pen by their upper ends with the working end at +Y, a knife with its edge to +Z,
+  // a broom by the top of its stick with the head down, a cloth flat under the hand, a board lying on the hand with its paper to +Z, its top at +Y and the hand under its left half
+  spoon: () => group(rod(WOOD, 0.008, -0.07, 0.2), box(WOOD, 0.045, 0.06, 0.012, 0, 0.23, 0)),
+  knife: () => group(rod(DARK, 0.012, -0.07, 0.05), box(STEEL, 0.003, 0.2, 0.04, 0, 0.15, 0.012)),
+  broom: () => group(rod(WOOD, 0.013, -1.06, 0.1), box(WOOD, 0.3, 0.04, 0.05, 0, -1.07, 0), box(DARK, 0.3, 0.1, 0.035, 0, -1.14, 0)),
+  cloth: () => group(box(RED, 0.012, 0.13, 0.17, 0.008, 0, 0.03)),
+  // (in the fingertips, as a coin is: its origin is where they have it, the point 3 cm below and the rest back over the knuckle)
+  pen: () => Object.assign(group(rod(DARK, 0.004, -0.025, 0.11), rod(RED, 0.0045, -0.035, -0.025)), { userData: { pinch: true } }),
+  board: () => group(box(WOOD, 0.22, 0.31, 0.006, 0.05, 0.02, 0.018), box(mat('#e9e4d4'), 0.19, 0.26, 0.002, 0.05, 0.01, 0.021), box(STEEL, 0.08, 0.02, 0.008, 0.05, 0.165, 0.023)),
   // a small thing: its origin is where the two fingers have it, and it says so (`userData.pinch`)
   coin: () => Object.assign(group(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.003, 14).rotateZ(Math.PI / 2), RED)), { userData: { pinch: true } }),
 };
@@ -96,6 +105,22 @@ export function furniture(seat: SeatInfo, c: ClipContacts): THREE.Group {
   }
   return g;
 }
+
+/**
+ * What the work clips are done at, in the character's space at 1.75 m (scale it by the rig's `K`): a pot on a stove with its
+ * handle to the left, a board on a table, a bare table, and a desk before a seat.
+ */
+export const SETS: Record<string, () => THREE.Group> = {
+  stove: () => {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.12, 0.15, 20, 1, true), STEEL);
+    pot.position.set(0, 0.875, 0.42);
+    (pot.material as THREE.Material).side = THREE.DoubleSide;
+    return group(box(DARK, 0.7, 0.8, 0.5, 0, 0.4, 0.5), pot, box(DARK, 0.11, 0.02, 0.03, 0.18, 0.94, 0.42));
+  },
+  board: () => group(box(WOOD, 1, 0.04, 0.5, 0, 0.88, 0.5), box(mat('#c9a878'), 0.42, 0.02, 0.28, 0, 0.91, 0.42), box(RED, 0.16, 0.035, 0.05, 0.03, 0.937, 0.42)),
+  table: () => group(box(WOOD, 1.1, 0.04, 0.55, 0, 0.88, 0.52)),
+  desk: () => group(box(WOOD, 1.1, 0.04, 0.6, 0, 0.72, 0.5), box(mat('#e9e4d4'), 0.21, 0.002, 0.29, -0.03, 0.741, 0.36)),
+};
 
 /**
  * What a game puts round its people, to look at the ink pass with: a blob shadow, a decal on the ground, a beam and a

@@ -50,6 +50,12 @@ export interface ClipMark {
   bone: BoneName;
 }
 
+/** A thing a clip is done at (`ClipInfo.world`). */
+export interface ClipPlace {
+  thing: string;
+  at: [number, number, number];
+}
+
 export interface ClipInfo {
   label: string;
   /** Where the clip is filed: standing about, getting around on foot, getting over and through things, conversation, feeling, handling things, tool work, close combat, combat at range. */
@@ -70,6 +76,12 @@ export interface ClipInfo {
   hands?: { L?: HandUse; R?: HandUse };
   /** What the body is sat on, for the clips that sit. Where the seat, the feet and the hands are depends on the body: see `contacts` on the baked clip. */
   seat?: SeatInfo;
+  /**
+   * The clip is done at things that stand in the world and have their own size, whoever works at them (a pot on a stove,
+   * a table): what each is and where, in metres from the figure's place on the floor (to its left, up, ahead). Such a clip
+   * is baked for the body's own size: a small body reaches up to what a tall one bends to.
+   */
+  world?: ClipPlace[];
   /** Its arms and head read over a gait too (a wave over a walk): which of them to lay over, one arm, both, the head alone, or all above the hips ('upper': a draw, where the trunk goes with the arm). Left out where the whole body is the gesture. */
   gesture?: GesturePart;
   /** The clip's moments, in order: footfalls, the blow landing, the hand on the thing. Left out where it has none. */
@@ -279,6 +291,7 @@ export function leapFrom(o: Leaping): { fn: PoseFn; duration: number; leap: numb
   const own = (p: Pose, u: number): number => {
     probe ??= new Pose();
     probe.manner = p.manner;
+    probe.size = p.size;
     probe.reset();
     o.gait(probe, u * R, u - Math.floor(u));
     return probe.hipsOffset.y;

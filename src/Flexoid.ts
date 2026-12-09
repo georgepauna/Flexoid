@@ -466,11 +466,12 @@ export class Flexoid {
    * or from a set that was loaded (a `ClipSource`). A clip is then the other's fitted to this body (`fitClip`: the
    * hips by the length of the legs, the legs solved again so that the feet land; a third of a millisecond where a
    * bake takes 5 to 30), and the very same clip where the two skeletons are the same. It has what `fitClip` leaves:
-   * the other's back, pace and arms, so a hand sent to a spot on the body misses by what the two differ. Three kinds
+   * the other's back, pace and arms, so a hand sent to a spot on the body misses by what the two differ. Four kinds
    * are still baked for this character itself, because they are made of what only it has: a clip that sits (its
    * `contacts` are measured on the body), one that takes a thing from the body or puts it back (it goes to where this
-   * outfit keeps the thing), and a gait while the outfit hangs something at a hip (it swings there). So is any clip
-   * the other does not have. A clip is taken as the other has it when it is first asked for; `clipsFrom(null)` bakes again.
+   * outfit keeps the thing), a gait while the outfit hangs something at a hip (it swings there), and one done at a
+   * thing with its own size (`ClipInfo.world`: the hands are on a table that is as high for a small body as for a tall
+   * one). So is any clip the other does not have. A clip is taken as the other has it when it is first asked for; `clipsFrom(null)` bakes again.
    */
   clipsFrom(source: ClipSource | null): this {
     const from = source === this ? null : source;
@@ -482,7 +483,7 @@ export class Flexoid {
   }
   private borrowed(name: ClipName, mirror: boolean): AnimationClip | null {
     const info = CLIP_INFO[name];
-    if (!this.lent || info.carry || info.seat || (swings(name) && hangs(this.kept))) return null;
+    if (!this.lent || info.carry || info.seat || info.world || (swings(name) && hangs(this.kept))) return null;
     const clip = this.lent.getClip(name, mirror);
     return clip ? fitClip(clip, this.lent.stance, this.stance) : null;
   }
