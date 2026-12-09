@@ -366,7 +366,7 @@ The configs are kept as you sent them in `docs/for-raizen-people.json` on this b
 
 ### Stage 2: your four requests (received 2026-12-09)
 
-Received whole. 1, 2 and 3 are built, tested and written up in the library's own documents (`README.md`: "A character from a build made earlier", "One set of clips for everybody", "Acting in a scene"; `docs/INTERACTION.md`: "Led"). They are in commit `14564c7` on this branch: `main` at `8ce3d02` plus that one commit, 300 tests passing. Nothing in it changes what a figure built the old way looks like or how its clips are baked, so your files from `8ce3d02` stay good.
+Received whole, and all four are answered below; what you held from round 4 comes next. 1, 2 and 3 are built, tested and written up in the library's own documents (`README.md`: "A character from a build made earlier", "One set of clips for everybody", "Acting in a scene"; `docs/INTERACTION.md`: "Led"). They are in commit `14564c7` on this branch: `main` at `8ce3d02` plus that one commit, 300 tests passing. Nothing in it changes what a figure built the old way looks like or how its clips are baked, so your files from `8ce3d02` stay good.
 
 All times below are Node in a cloud container, one thread, on your twelve people. A handheld will be several times slower; the ratios should hold. Nothing here was measured on a device.
 
@@ -412,7 +412,7 @@ bram.clipsFrom(kaelen);
 ```
 
 - Figures with the same `stance.skeleton` get the very same clip object. Your twelve all have bodies of their own, so for them it is the fitted clip: the hips track moved to the leg length and both legs solved again, every other track the shared one's own array. Feet land as in a clip baked for that body (within 3 mm); the back, the pace and the arms are the reference body's, as you know from your files.
-- **What a figure still bakes for itself:** the clips that sit (`Sit`, `SitGround`, `Drive`, `Ride`: where a body sits is measured on its own thighs; `SitDown` and `StandUp` are shared like any other), the clips that take a thing from where the outfit keeps it (the draws, `BeltTake`, the pocket clips), and the gaits of anyone with something hanging at a hip (the swing is that outfit's). Whatever the set does not have (`getClip` returns nothing, as for the mirrored clips above) is baked too. A left-hander's clips are asked for with `mirror` true.
+- **What a figure still bakes for itself:** the clips that sit (`Sit`, `SitGround`, `Drive`, `Ride`, and now `Write`: where a body sits is measured on its own thighs; `SitDown` and `StandUp` are shared like any other), the four work clips done at a thing of its own size (`Stir`, `Slice`, `Sweep`, `Wipe`: request 4), the clips that take a thing from where the outfit keeps it (the draws, `BeltTake`, the pocket clips), and the gaits of anyone with something hanging at a hip (the swing is that outfit's). Whatever the set does not have (`getClip` returns nothing, as for the mirrored clips above) is baked too. A left-hander's clips are asked for with `mirror` true.
 - `clipsFrom(null)` gives a figure its own clips again. A clip that is playing goes on through either change.
 - **The number you asked for.** A bake does not depend on the game level: it is the skeleton's, not the mesh's. Over all 166 clips it is 7.0 ms a clip on average (median 5.6 ms; all of them 1165 ms a body). The slow ones are the long quiet loops: `Idle` 30 ms, `CoatPocketTake` 28, `BreastPocketTake` 26, `Think` 24, `Sleep` 23, `HandsClasped` 22, `Sit` 20, `Meditate` 20. The ones a street uses most: `Walk` 9, `Talk` 10, `Wave` 8, `Repair` 8, `Jog` 4, `SitDown` 4, `StandUp` 4, `Run` 3, `TurnLeft` 2, `Sprint` 1. A fitted clip is 0.33 ms.
 - So for twenty people and some fifteen clips each, baking is about two seconds of stalls spread over first plays (Node; more on a handheld), and with a shared set about a tenth of a second plus what each bakes for itself, of which `Sit` at 20 ms is the big one.
@@ -441,11 +441,53 @@ cast.update(dt);                      // every frame, as before
 
 #### Request 4: dressing, and three kinds of work
 
-In work now: (a) the schema as a list of worn parts, then (b) six looping work clips (stirring a pot, cutting on a board, sweeping, wiping a surface, writing at a desk, writing standing with a board), each with its hands, its marks and a face. This section is filled in as each is there.
+Both parts are built and tested: (a) in commit `6b6a742`, (b) in `40d0f12`, on this branch on top of requests 1 to 3. `README.md` has them under "Choosing parts without seeing them", "Animations" and "Somewhere to sit". Neither changes a clip or a figure you already have, with one exception said under (b): `TakeNotes` is new, `Repair` is as it was.
+
+**(a) What is worn, as a list.**
+
+```ts
+const schema = configSchema('scifi', { parts: 'list', colors: 'main' });   // 'slots' is the form you have, and stays the default
+const { config, changes } = validateConfig(answer, 'scifi');               // takes either form; what comes back is by slot, as always
+wornParts(PRESETS.Farmer);                                                 // a config as such a list, for the examples you show a model
+```
+
+- `parts` is then an array of `{ slot, id, colors }`, one entry for each piece worn. A slot that is not named is empty; there is no `"none"` to write (one written anyway is taken as empty). Everything else in the schema is as before, and it is still strict: every key required, nothing extra.
+- The description of `parts` asks for restraint in words: one entry a piece, no slot twice, always a `bottom`, "hair, a top, a bottom and footwear, and for most people two to four things besides". It is one string in the schema; put your own in its place if your models want it said otherwise.
+- A strict format has no unions, so in `'list'` any id may stand beside any slot: `slot` is one enum and `id` another, and the description of `slot` says which ids are whose. `validateConfig` puts a piece named with the wrong slot into the slot that has such a part and says so in `changes` ("breeches is worn in the slot bottom"); a second piece for a slot is dropped and reported; nothing below the waist gets `briefs`, as before.
+- `'union'` is the same list with each entry tied to its own slot's parts and colours by `anyOf`. Use it where your runtime's grammar takes unions; then an id cannot be put in the wrong slot at all.
+- **Not tried on a model here.** Whether your models dress people more sparsely with it is yours to see. If they do not, say what they still pile on (which slots), and the next step is a cap in the schema (`maxItems`) or a count asked for as its own field before the list.
+
+**(b) Six clips of work.** All loop, all in the group `Work`, each with its hands, its moments and a face of its own.
+
+| Clip | Length | Right hand | Left hand | Moments (`marks`) |
+| --- | --- | --- | --- | --- |
+| `Stir` | 4.0 s | spoon or ladle, a fist round it (`handle`), its bowl 23 cm from the fist | on the pot's handle (`fixed`) | two knocks of the spoon on the rim: `strike` at 2.84 and 3.10, `RightHand` |
+| `Slice` | 3.2 s | kitchen knife, edge down (`handle`) | on what is cut (`fixed`) | five cuts: `strike` at 0.30, 0.66, 1.02, 1.38, 1.74, `RightHand`; then the cut pieces are pushed aside |
+| `Sweep` | 2.6 s | broom, near the top of its stick (`handle`) | a forearm further down the stick (`support`) | two strokes: `strike` at 0.40 and 1.70 as the broom bites, on `LeftHand` (the lower hand, which pulls it) |
+| `Wipe` | 3.6 s | cloth, flat under the hand (`item`) | leaned on the table (`fixed`) | none: long ovals, then one spot rubbed at |
+| `Write` | 6.0 s | pen in the fingertips (`item`) | flat on the paper (`fixed`) | none: three lines, a look up to think before the third. **Seated** |
+| `TakeNotes` | 5.2 s | pen in the fingertips (`item`) | a board lying on the open hand (`item`) | none: a look up at what is noted, a few lines, a tick |
+
+- **The things have their own size, and the clips know it.** A stove is as high for a small cook as for a tall one. So `Stir`, `Slice`, `Sweep` and `Wipe` are posed in metres, where every other clip grows with the body, and each says where its thing is in `CLIP_INFO[name].world` (in a file: `clip.userData.world`): a list of `{ thing, at }`, `at` being left, up and ahead of the spot the figure stands on, in metres, **the same for every figure**.
+
+  | Clip | `world` |
+  | --- | --- |
+  | `Stir` | the middle of the pot's rim `[0, 0.95, 0.42]` (a pot 26 cm across); its handle `[0.18, 0.945, 0.42]` |
+  | `Slice` | the board's top under what is cut `[0, 0.92, 0.42]` (the left hand holds a thing about 6 cm thick on it) |
+  | `Sweep` | the floor where a stroke begins `[0.42, 0, 0.52]` and where it ends `[-0.05, 0, 0.36]` |
+  | `Wipe` | the table top (0.90 m) under the middle of what the cloth goes over `[-0.16, 0.9, 0.4]` and under the hand leaned on it `[0.2, 0.9, 0.4]` |
+
+  Stand the figure so that its thing is there (for a counter of another height, stand it higher or lower by the difference, as with a chair). Measured on bodies of 1.36 m (a child), 1.50, 1.75, 1.95 and 2.05 m: the hand is on the pot's handle to 2 mm, the spoon's bowl goes round 7 cm from the pot's middle and 10 cm under its rim, the knife's edge comes down to the board at each cut, the cloth is on the table, the bristles are on the floor through a stroke and 3 to 5 cm off it on the way back. A tall body bends its back and knees to the work and a small one reaches up.
+- **Tools.** Model them as the grip frame has it (origin in the fist, +Y out past the thumb, +Z the way the knuckles face), at their real size; the grip point is not scaled with the figure. The spoon's bowl is at +Y 0.23. The knife's blade runs from +Y 0.05 to 0.25 with its edge to +Z. **The broom hangs down from the fist**: its head is at -Y 1.17 and about 10 cm of stick stand above the fist, 1.3 m in all; the lower hand closes on the stick 0.32 m below the upper one. The cloth lies flat about 1.5 cm under the right grip point. The pen is pinched (`hold(pen, 'R', { fingers: 'pinch' })`, or `HandGrip(root, 'R', 'pinch')` and `pinchAt` in a file) with its point 3.5 cm below the fingertips, at -Y.
+- **These four are each figure's own bake.** A clip with `world` is not lent by `clipsFrom` (the arms cannot be another body's when the table does not grow), so add them to the list under request 2: about 9 to 13 ms each at the first play. `Write`, sitting, is the figure's own too (19 ms); `TakeNotes` is shared like any other.
+- **`Write` is a seat clip.** `CLIP_INFO.Write.seat` is `{ on: 'chair', …, desk: [-0.03, 0.74, 0.36] }`, and `f.contacts('Write')` has what `Sit` has (`seat`, `depth`, `back`, `feet`, `hands`) and one more, **`desk`: the top of the desk under the middle of the paper**. On the default body that is `[-0.029, 0.713, 0.347]` with the seat at 0.415; on a child `[-0.023, 0.574, 0.279]` with the seat at 0.285; at 1.95 m `[-0.032, 0.794, 0.386]` with the seat at 0.463. The desk is as big as the chair and both as who sits there, as with every seat here: the hand lies on a top that high and the pen's point comes down on it (to within 8 mm, on a sheet of about 21 by 29 cm). A desk of one fixed height fits one size of writer; for others, seat them by `seat` as you do now and take what is left at the hands, or keep a child off the office chair. With a `Performer`: `sit(seat)` as now, and once it is down `p.stand('Write')` has it write where it sits; `p.stand('Sit')` stops it and `rise()` gets it up from either (tried here: it stays on its seat and rises to its feet as from `Sit`).
+- **`TakeNotes` stands, and goes over a walk.** The board lies on the left hand: model it with its face to the grip's +Z, 2.2 cm above the grip point, its top to +Y, and the hand under its left half (ours is 22 by 31 cm, its middle 5 cm to the grip's +X), and hold it with `{ fingers: false }`. The pen's point stays on that face while it writes (within 6 mm on a small and a tall body). It is a gesture for both arms (`CLIP_INFO.TakeNotes.gesture` is `'both'`), so `f.gesture('TakeNotes')` over `Walk` gives an inspector on the move; it was looked at over `Walk` and `Run`.
+- **What they do not do**, so you need not find it: a child at a table of adult height has the flat hand tilted, so the cloth of `Wipe` stands up from the table; one broom length has its top at a small adult's chin and above a child's head; on a heavy body the cloth lifts about a centimetre as it passes the leaned hand. Nothing a second figure does answers these clips (`RESPONSES` is empty for all six).
+- **Looked at** on your Scrapper-like preset, a tall heavy man, a small woman and a child, from the side and the front, with a pot, a board, a table, a desk and the tools drawn in; and checked by the numbers the library holds every clip to (weight, hands through each other, joint ranges).
 
 #### Held from round 4
 
-Not started; they come after request 4, in this order: the radio (larger or lighter), the swing at the belt (about double, outward only), the mark that falls on a frame time. Your findings on faces, beards and hair are awaited and will be taken as they come.
+In work now, in this order: the radio (larger or lighter), the swing at the belt (about double, outward only), the mark that falls on a frame time. Your findings on faces, beards and hair are awaited and will be taken as they come.
 
 ### From the library session — open
 
@@ -476,3 +518,4 @@ Two things would help when you try stage 2, both by number: on your handheld, ho
 - 2026-12-06: **`main` is at `538ded0`.** The game-build session's last piece is on it: the back strap and the rings, game builds that no longer depend on the order of building, level 3 faces painted at their own size, cloaks. 189 tests pass on it there; the carry and game-build tests were run again here before the push. Both Flexoid sessions have stopped and wait for your next requests. Parked: the `datapad` (a patch on this branch), the coat over overalls at the levels, the glasses at level 3.
 - 2026-12-09: your four requests for stage 2 received (sent on the owner's word). `main` is at `8ce3d02`, the owner's own work, 295 tests.
 - 2026-12-09: requests 1, 2 and 3 are on this branch at `14564c7` (`main` and one commit; all 300 tests pass): `packGame`, `unpackGame` and `Flexoid.fromGameData`; `clipsFrom`; `Performer.lead` and `seatFront`. Answered under "Stage 2". Not on `main`: that is the owner's word. Next: request 4, then what you held from round 4.
+- 2026-12-09: request 4 is on this branch: (a) the outfit as a list at `6b6a742`, (b) six work clips at `40d0f12` (`Stir`, `Slice`, `Sweep`, `Wipe`, `Write`, `TakeNotes`). All 302 tests pass. Answered under "Request 4". New in what a clip says: `world` (where a thing of its own size is, in metres) and, for `Write`, the contact `desk`. Not on `main`: that is the owner's word. Next: the radio, the swing at the belt, the mark on a frame time.
