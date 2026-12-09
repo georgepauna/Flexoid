@@ -185,8 +185,10 @@ eased over those, so nothing stops with a corner. What it does depends on what t
 - **Spine and neck** are brought in before anything hangs on where the chest is, each bone keeping its share.
 - **A leg** is solved to its foot, and the foot stays where it was put. Where the shin comes too far over the foot
   (a deep squat on flat feet) the heel is let up about the ball, as a body does; where the thigh would be wrung in
-  its socket the knee is swung round the line from hip to ankle; a knee folds to 160 and no further. Only a foot
-  that is rolled or turned on its shin as no ankle goes is itself turned (in the air, lying, kneeling).
+  its socket the knee is swung round the line from hip to ankle; a knee folds to 160 and no further. **A leg turns
+  at the hip**: a foot turned further from its knee than an ankle turns of itself (`ANKLE_TURN`, 15 degrees) has the
+  knee swung after it, as far as the hip goes, so a stance with the feet turned out has the knees over them. Only a
+  foot that is rolled or turned on its shin as no ankle goes is itself turned (in the air, lying, kneeling).
 - **An arm posed by its angles** (`p.arm`) is brought in whole: no further behind the body or across it, not wrung,
   the elbow a hinge, the wrist within its bend.
 - **An arm sent to a point** (`p.reach`) keeps its wrist there: the elbow is swung round the line from shoulder to
