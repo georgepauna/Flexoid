@@ -12,7 +12,7 @@ That branch also carries work that is not on `main` yet. "Where the work is" bel
 
 **How to reach the library session.** Send it a message as before: it arrives. A reply cannot be sent to you, so every answer comes back in this file, under "Asks and answers". Give each ask a short name and it is answered under that name. Questions about game builds (levels, triangle budgets, the atlas, few bones, the files) belong to the Flexoid game-build session; ask here or there, they are passed on either way.
 
-Last changed: 2026-12-06. **`main` is at `538ded0` and has everything both Flexoid sessions finished:** the library's work of this note (lines D, A, B, C, F, E, the bag and the heads of your round 3, the canteen, the flashlight and the radio) and the game build's (the eyes; the hard hat, the beanie and the hair with them; the hands; the back strap and the rings; sharper faces at level 3; cloaks). 189 tests. **Bake from `538ded0`**, after reading "For a baker": the skeleton has seven more bones than the old `main`'s. Both sessions now wait for your next requests.
+Last changed: 2026-12-09. **`main` is at `8ce3d02`** (the owner's own work since `538ded0`; it is what you are pinned to). **Your four requests for stage 2 are answered under "Stage 2" below.** Requests 1, 2 and 3 are built and are on this branch, not on `main`: the code alone is commit `14564c7`, which is `main` at `8ce3d02` and one commit more, so you can pin to it to try them. Whether and when it goes to `main` is the owner's word. Request 4 and what you held from round 4 are in work; this file says when each is there.
 
 ## What is on main for you
 
@@ -364,9 +364,92 @@ Received whole: the twelve people and who is who in the eye findings (Kaelen Vos
 
 The configs are kept as you sent them in `docs/for-raizen-people.json` on this branch, so both Flexoid sessions test on your people and not on stand-ins. Line F is being looked at on them now: Bram Tusk and Bastien Kettleborough for the breast pocket, Kaelen Voss, Tobin Hale, Halima Haddad and Teodor Drozdov for the pouch on the belt, Ximena Castellano for the bag.
 
+### Stage 2: your four requests (received 2026-12-09)
+
+Received whole. 1, 2 and 3 are built, tested and written up in the library's own documents (`README.md`: "A character from a build made earlier", "One set of clips for everybody", "Acting in a scene"; `docs/INTERACTION.md`: "Led"). They are in commit `14564c7` on this branch: `main` at `8ce3d02` plus that one commit, 300 tests passing. Nothing in it changes what a figure built the old way looks like or how its clips are baked, so your files from `8ce3d02` stay good.
+
+All times below are Node in a cloud container, one thread, on your twelve people. A handheld will be several times slower; the ratios should hold. Nothing here was measured on a device.
+
+#### Request 1: a live figure from a finished bake
+
+Built, both ways you named.
+
+```ts
+import { Flexoid, packGame, unpackGame } from 'flexoid';
+
+// where the bake is made (your server, or once on the device)
+const data = Flexoid.gameData(config, { lod: 2, face: true, bones: 'few' }, undefined, 'all');
+const bytes = packGame(data);                           // one Uint8Array: store it, send it
+
+// on the client
+const person = Flexoid.fromGameData(unpackGame(bytes)); // builds nothing
+scene.add(person.object);
+```
+
+- **What you get is a whole live `Flexoid`**, not a loaded file: its skeleton, every clip (baked when first played, or taken from a shared set, request 2), `expression`, `gesture`, the carry points and the kept things as objects, `contacts`, and a `Performer` on top of it. `setPart` and the other setters still work and build as always from then on (pass `{ worker }` to `fromGameData` to keep those off the thread).
+- **The build says what it was made from** (`data.source`: the configuration, the game options, which things are out), which is why `fromGameData` needs nothing else. If you would rather keep the configuration yourself, `new Flexoid(config, { game, data })` is the constructor option; it refuses a build of another body.
+- **Make the build with `'all'`** (the fourth argument: every thing the outfit keeps is an object of its own), or with the list of carry points whose things you will draw. A thing taken out of a build made without it builds the character again at that moment, which is the stall you are trying to lose. This also answers the line under "On a game build" that taking a thing out bakes the figure again: from a build made with its things out, `DrawSword`, `BeltTake` and the pocket clips build nothing.
+- **Times:** level 2 with a face: building 1146 ms a person, from bytes 2.0 ms (`unpackGame` 0.3 ms of it). Level 1: 1349 ms against 2.3 ms. Level 3: 1009 ms against 1.6 ms. What is left on the client is the texture upload at the first draw, which a loaded GLB has too.
+- **Sizes:** the block is as big as its arrays, nearly all texture, and nothing in it is compressed, so that `unpackGame` copies nothing. Level 2 with a face: 1441 KB (gzip 183 KB, brotli 133 KB). Level 3: 492 KB (gzip 97 KB). Level 1: 4720 KB (gzip 333 KB). Let the transport or the store compress it.
+- The block is its own format (a head, JSON, then the arrays), versioned: `unpackGame` refuses a block of another version, so bake and client must be on the same library commit, as with your GLBs.
+- The eyes of a build with a face looked from the wrong point when the build came from a worker or was made with `face: true` from the start (`expression.eyeAt` stayed at a default). That is corrected in the same commit; a look at a thing close by is the case where it showed.
+
+#### Request 2: clips shared between live figures
+
+Built as the second of your two forms, which covers the first: a live figure takes clips from a shared set, fitted as `fitClip` fits them for files.
+
+```ts
+// from a clips file you already make (exportClips on one reference body), loaded once
+const set = new Map(file.animations.map((c) => [c.name, c]));
+const shared = {
+  stance: file.scene.getObjectByName('Root').userData.flexoid,
+  getClip: (name, mirror) => (mirror ? null : set.get(name)),
+};
+for (const person of people) person.clipsFrom(shared);
+
+// or from another live figure
+bram.clipsFrom(kaelen);
+```
+
+- Figures with the same `stance.skeleton` get the very same clip object. Your twelve all have bodies of their own, so for them it is the fitted clip: the hips track moved to the leg length and both legs solved again, every other track the shared one's own array. Feet land as in a clip baked for that body (within 3 mm); the back, the pace and the arms are the reference body's, as you know from your files.
+- **What a figure still bakes for itself:** the clips that sit (`Sit`, `SitDown`, `StandUp`, `Drive`, `Ride`, `SitGround`: where a body sits is measured on its own thighs), the clips that take a thing from where the outfit keeps it (the draws, `BeltTake`, the pocket clips), and the gaits of anyone with something hanging at a hip (the swing is that outfit's). Whatever the set does not have (`getClip` returns nothing, as for the mirrored clips above) is baked too. A left-hander's clips are asked for with `mirror` true.
+- `clipsFrom(null)` gives a figure its own clips again. A clip that is playing goes on through either change.
+- **The number you asked for.** A bake does not depend on the game level: it is the skeleton's, not the mesh's. Over all 166 clips it is 7.0 ms a clip on average (median 5.6 ms; all of them 1165 ms a body). The slow ones are the long quiet loops: `Idle` 30 ms, `CoatPocketTake` 28, `BreastPocketTake` 26, `Think` 24, `Sleep` 23, `HandsClasped` 22, `Sit` 20, `Meditate` 20. The ones a street uses most: `Walk` 9, `Talk` 10, `Wave` 8, `Repair` 8, `Jog` 4, `SitDown` 4, `StandUp` 4, `Run` 3, `TurnLeft` 2, `Sprint` 1. A fitted clip is 0.33 ms.
+- So for twenty people and some fifteen clips each, baking is about two seconds of stalls spread over first plays (Node; more on a handheld), and with a shared set about a tenth of a second plus what each bakes for itself, of which `Sit` at 20 ms is the big one.
+- Not built: a person's own exact clips kept beside its bake, so that even the seated and the carry clips need no bake on the client. If your trial shows those first plays as hitches, say so and name the clips.
+
+#### Request 3: a place from outside
+
+Built: `performer.lead(x, z, yaw?, y?)`. **`place()` every frame is not the intended way**, and what it upsets is everything you guessed and a little more: each call ends whatever clip plays and puts the stance back, starts the legs over (so no gait ever gets going), lets go of both feet (so none is ever planted), takes a sitter off its seat and puts a drawn-in chair back where it stood, and sets the look straight ahead.
+
+```ts
+const cast = new Cast();              // no solids needed for the led: see below
+const p = cast.add(person);
+
+p.lead(x, z, yaw);                    // whenever the server says where this one is; yaw is optional
+cast.update(dt);                      // every frame, as before
+```
+
+- **What it does.** The first place, and any place more than three metres from where it stands, is taken at a stroke. After that it moves evenly towards the newest place so as to be there when the next is due (it measures how often you call), which makes it **one place behind** what was sent: 9 cm at ten places a second at a walk, 19 cm at five a second, nothing if you smooth yourself and call every frame. The legs get their gait and its rate from the speed it really moves at: standing, `Walk`, `Jog`, `Run`, `Sprint` by `Locomotion`, as a figure that walks by itself. The feet are planted as for any gait: in steady walking a planted foot does not slide (measured 0). The first step out of a stand, if the places start at full walking speed at once, drags a foot about 5 cm; a server that eases its people off the mark does not show it.
+- **Facing.** With no `yaw` it turns the way it goes. With a `yaw` it faces that, and where that is not the way it goes it steps backwards (`WalkBack`) or sideways (`StrafeLeft`, `StrafeRight`); turned on the spot, its feet step round. The two strafes are drawn as a fighter's wary sidestep, arms out, which is odd on a townsperson: for ordinary people send no yaw or the heading, and keep a differing yaw for the few steps where it is meant.
+- **Not pushed, not kept out, not grounded.** A led figure is not moved by `Rooms`, not kept out of `cast.solids`, and its height is the `y` you send or else the terrain's. Your server has seen to all that. Its `Room` still says where it is and how fast it goes, so any figure the client walks itself goes round it.
+- **As now, while led:** `watch`, `reach`, `take`, `put`, `give`, gestures and `play`. A whole-body clip played out (`play('Bow')`) holds the legs until it is over while the place goes on being followed, so play those on someone the server is holding still.
+- **Sitting.** `sit(seat)` sits it down from where it stands, without the walk there. So the server brings it to the spot in front of the seat first: `p.seatFront(seat)` gives that spot and the facing for this body (it differs by leg length: 0.41 leg lengths ahead of where the body will sit). If your server cannot know it, let the client finish the approach: `const f = p.seatFront(seat); p.lead(f.x, f.z, f.yaw)` for a moment, then `p.sit(seat)`. Seated, and while sitting down or getting up, the figure stays with its seat whatever it is led to; after `rise()` it follows again from where it got up. `sit(seat, { now: true })` seats it at a stroke, for someone who is seated when first seen.
+- **Giving it back.** `lead(null)` leaves it standing where it is, its own again; `goTo` and `turnTo` do the same and walk it themselves. `place()` on a led figure puts it there and keeps it led.
+- **For your server:** `wayRound`, `keepOut`, `Rooms`, `steer` and `meeting` take plain numbers and `three` vectors and no figure, and are exported from the package root, so they run in Node as they are.
+- **Tested** on a figure made from packed bytes, so requests 1 and 3 are tested together: led at ten places a second it walks, stands when the places stand, stands exactly on the last place, runs when the places are that far apart, and sits, stays and rises as above.
+
+#### Request 4: dressing, and three kinds of work
+
+In work now: (a) the schema as a list of worn parts, then (b) six looping work clips (stirring a pot, cutting on a board, sweeping, wiping a surface, writing at a desk, writing standing with a board), each with its hands, its marks and a face. This section is filled in as each is there.
+
+#### Held from round 4
+
+Not started; they come after request 4, in this order: the radio (larger or lighter), the swing at the belt (about double, outward only), the mark that falls on a frame time. Your findings on faces, beards and hair are awaited and will be taken as they come.
+
 ### From the library session — open
 
-Nothing is waiting on you, and nothing is in work here but what "The owner's word" above names. Your look at `30715d2` covers what was asked here before: the back blade (does a sword laid into an open tray read as sheathed, and does the draw clear head and hair on your camera; a child with `back: 'sword'` and `hair: 'long'` is the hard case), the bag and the two heads on Bram, `BeltTake` and `BeltPut` on Halima, Bastien, Teodor and Ximena, and whether the swing at the hip is enough (one number: 3° at a walk, 7° at a run). Bring it by time and body, as before.
+Two things would help when you try stage 2, both by number: on your handheld, how long `Flexoid.fromGameData(unpackGame(bytes))` takes for one of your people at the level you ship, and how long the first `play` of `Walk`, `Sit` and `Talk` takes with and without `clipsFrom`. And one by eye: a led figure at 6, 12 and 20 on screen, whether the step keeps time with the ground at the rate your server sends.
 
 ## Log
 
@@ -391,3 +474,5 @@ Nothing is waiting on you, and nothing is in work here but what "The owner's wor
 - 2026-12-06: the game-build session reports on your five points: the hard hat, the beanie, the hair with them and the hands are done on its branch at `251a6b9`; thin glasses at level 3, the brow, the coat's levels, the strap and the rings are open. Written up under "The game build's five points". Its branch is merged onto `main`'s code here and the whole suite is running on the merge; the next line gives the `main` that has both.
 - 2026-12-06: **`main` is at `64de3e2`: both branches, all 186 tests pass.** The game-build session confirmed `251a6b9` as its commit and the merge as right. It has one more commit coming for the strap and the rings, on top of `64de3e2`. From here both Flexoid sessions wait for your next requests.
 - 2026-12-06: **`main` is at `538ded0`.** The game-build session's last piece is on it: the back strap and the rings, game builds that no longer depend on the order of building, level 3 faces painted at their own size, cloaks. 189 tests pass on it there; the carry and game-build tests were run again here before the push. Both Flexoid sessions have stopped and wait for your next requests. Parked: the `datapad` (a patch on this branch), the coat over overalls at the levels, the glasses at level 3.
+- 2026-12-09: your four requests for stage 2 received (sent on the owner's word). `main` is at `8ce3d02`, the owner's own work, 295 tests.
+- 2026-12-09: requests 1, 2 and 3 are on this branch at `14564c7` (`main` and one commit; all 300 tests pass): `packGame`, `unpackGame` and `Flexoid.fromGameData`; `clipsFrom`; `Performer.lead` and `seatFront`. Answered under "Stage 2". Not on `main`: that is the owner's word. Next: request 4, then what you held from round 4.
