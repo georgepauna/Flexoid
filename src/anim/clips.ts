@@ -835,6 +835,8 @@ const _down = new Vector3(0, -1, 0);
 
 /** A clip on foot that goes somewhere: what hangs at a hip swings in it (`hipSwing`), so it is baked for what the outfit hangs there. */
 export const swings = (name: ClipName): boolean => !!DEFS[name]?.loop && !!DEFS[name].speed;
+/** Does an outfit hang anything at a hip, for such a clip to swing? */
+export const hangs = (kept: Kept[]): boolean => kept.some((k) => (GEAR as readonly string[]).includes(k.bone) && !k.inside);
 
 /**
  * What the outfit hangs at a hip swings a little with each step of a gait: the turn of its helper bone at `u` of

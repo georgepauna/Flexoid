@@ -34,6 +34,9 @@ import { Met, Rooms, steer } from './room';
  * `then`, the moment it is done; a command that is overtaken by another never says so. `cast.update` keeps the
  * order a frame needs: everyone means to go somewhere, the legs give the speed for it, bodies are kept apart, the
  * clips and the faces move on, the feet are held to the ground, and last the look and the reach are laid over the clip.
+ *
+ * Where something else says where everybody is (a server, a player's stick), `lead` gives a performer its place and
+ * it goes there on its own legs without deciding anything: see there.
  */
 
 /** What a performer can be told to look at or reach for: a point, a thing (where it is in the scene), another performer (its eyes), or a point worked out each frame. */
@@ -362,6 +365,8 @@ export class Performer {
   private eyed = false;
   private fed: Record<Hand, number> = { L: 0, R: 0 };
   private bent = false;
+  /** Led from outside (`lead`): the place given last, how long ago and how often places come, how it is moving, and what its legs make of that. */
+  private led: { to: Vector3; yaw: number | null; t: number; every: number; going: Vector3; legs: ClipName | 'gait' | null; action: AnimationAction | null } | null = null;
 
   /** Made by `Cast.add`. */
   constructor(readonly cast: Cast, readonly flexoid: Flexoid, opts: PerformerOptions = {}) {
@@ -412,7 +417,50 @@ export class Performer {
     this.halt();
     this.feet.reset();
     this.looks.head = this.looks.down = this.looks.chest = 0;
+    // (one that is led stays where it was put until it is led on)
+    if (this.led) this.led.to.set(x, y, z), (this.led.yaw = yaw), this.led.going.set(0, 0, 0);
     return this;
+  }
+
+  /**
+   * Moved from outside: for a game in which something else says where everybody is (a server, a player's stick).
+   * Give it its place as often as it is known, every frame or a few times a second: the body goes from where it is
+   * to the place given last in the time the places come at, so places that come evenly make an even walk one place
+   * behind (a game that smooths what it hears itself calls this every frame, and the body is there every frame).
+   * The legs take the gait for the speed it is moved at, the feet stay where they come down, and it faces `yaw`,
+   * or the way it goes where none is given; moved backwards or sideways of the way it faces, it steps back or
+   * aside. A place more than three metres off is gone to at a stroke.
+   *
+   * Whoever leads it has seen to the rest: it is not pushed by the others, not kept out of what is solid and not
+   * put on the ground (`y`, or the terrain's height where none is given). Everything else is as ever: `watch`,
+   * `reach`, `take`, `put`, `give`, `stand`, `play`. `sit` sits it down from where it stands, so lead it to
+   * `seatFront(seat)` first; while it sits, and as it sits down and gets up, where it is led is not taken.
+   * `lead(null)` hands it back to stand where it is; `goTo` and `turnTo` do so too, and walk it themselves.
+   */
+  lead(x: number | null, z = 0, yaw: number | null = null, y?: number): this {
+    if (x === null) {
+      if (this.led) (this.led = null), this.halt();
+      return this;
+    }
+    const first = !this.led, led = (this.led ??= { to: new Vector3(), yaw: null, t: 0, every: 0, going: new Vector3(), legs: null, action: null });
+    // (it walks nowhere of its own while it is led)
+    if (this.bound || this.spin) this.halt(false);
+    led.to.set(x, y ?? this.cast.terrain.ground(x, z, this.at.y), z);
+    led.yaw = yaw;
+    const K = this.flexoid.rig.params.height / 1.75;
+    if (first || Math.hypot(x - this.at.x, z - this.at.z) > 3 * K) {
+      if (!this.fixed) this.at.copy(led.to), yaw !== null && (this.yaw = yaw), this.feet.reset();
+      led.going.set(0, 0, 0);
+      led.every = 0;
+    } else led.every = led.every > 0 ? led.every + (Math.min(led.t, 0.5) - led.every) * 0.5 : Math.min(led.t, 0.5);
+    led.t = 0;
+    return this;
+  }
+
+  /** Where a body stands to sit down on a seat, and the way it faces there: where to `lead` it before `sit`, and where it stands again after `rise`. */
+  seatFront(seat: Seat): { x: number; z: number; yaw: number } {
+    const c = this.flexoid.contacts('Sit')!, s = Math.sin(seat.yaw), co = Math.cos(seat.yaw), step = this.seatStep();
+    return { x: seat.at.x - (c.seat[0] * co + c.seat[2] * s) + s * step, z: seat.at.z - (-c.seat[0] * s + c.seat[2] * co) + co * step, yaw: seat.yaw };
   }
 
   /** How it stands (or sits, or lies) from now on when it has nothing else to do: a clip that loops. */
@@ -446,6 +494,7 @@ export class Performer {
    */
   goTo(x: number, z: number, opts: GoOptions = {}): this {
     const to = new Vector3(x, this.at.y, z), K = this.flexoid.rig.params.height / 1.75;
+    this.led = null;
     this.halt(false);
     this.after = opts.then ?? null;
     this.free = this.against(to);
@@ -460,6 +509,7 @@ export class Performer {
 
   /** Turn on the spot, with the feet: to a way to face (radians), or to face something. */
   turnTo(face: number | Sight, then?: () => void): this {
+    this.led = null;
     this.halt(false);
     this.after = then ?? null;
     this.turnBy(wrap(this.heading(face) - this.yaw), null);
@@ -484,20 +534,18 @@ export class Performer {
       return this;
     }
     const step = this.seatStep();
-    this.goTo(root.x + s * step, root.z + co * step, {
-      pace: opts.pace,
-      care: opts.care,
-      face: seat.yaw,
-      then: () => {
-        // the clip begins standing that step ahead of where it sits: the root goes back under it as the clip comes in
-        down();
-        this.yaw = seat.yaw;
-        const action = this.clip('SitDown', { fade: 0.2 });
-        if (action) (this.part = { action, name: 'SitDown', hold: false }), (this.state = 'acting');
-        this.shift = { from: this.at.clone(), to: root, t: 0, len: 0.2, then: null };
-        this.after = () => this.draw(1, opts.then);
-      },
-    });
+    const sitDown = () => {
+      // the clip begins standing that step ahead of where it sits: the root goes back under it as the clip comes in
+      down();
+      this.yaw = seat.yaw;
+      const action = this.clip('SitDown', { fade: 0.2 });
+      if (action) (this.part = { action, name: 'SitDown', hold: false }), (this.state = 'acting');
+      this.shift = { from: this.at.clone(), to: root, t: 0, len: 0.2, then: null };
+      this.after = () => this.draw(1, opts.then);
+    };
+    // (one that is led was brought before the seat by whoever leads it)
+    if (this.led) return this.halt(false), sitDown(), this;
+    this.goTo(root.x + s * step, root.z + co * step, { pace: opts.pace, care: opts.care, face: seat.yaw, then: sitDown });
     return this;
   }
 
@@ -516,6 +564,8 @@ export class Performer {
       this.stance = this.upright;
       this.free = this.against(to);
       this.clip(this.stance, { fade: 0.25 });
+      // (one that is led stands there until it is led on)
+      if (this.led) this.led.to.copy(to), (this.led.yaw = this.yaw), this.led.going.set(0, 0, 0);
       this.shift = { from: this.at.clone(), to, t: 0, len: 0.25, then: () => ((this.fixed = false), this.feet.reset(), opts.then?.()) };
     };
     return this;
@@ -564,6 +614,7 @@ export class Performer {
     this.slide.set(0, 0, 0);
     this.state = 'still';
     this.legs.reset();
+    if (this.led) this.led.legs = this.led.action = null;
     if (stand && was !== 'still') this.clip(this.stance, { fade: 0.25 });
     return this;
   }
@@ -772,6 +823,7 @@ export class Performer {
     met.planted = this.state !== 'going';
     met.away = this.fixed;
     if (dt <= 0) return;
+    if (this.led) (this.led.t += dt), this.fixed || this.shift || this.hitch || this.follow(dt);
     this.act(dt);
     if (this.hitch && this.seat) {
       // two hitches, each a quick pull and a rest
@@ -795,6 +847,39 @@ export class Performer {
       if (s.t >= s.len) (this.shift = null), s.then?.();
     }
   }
+  /** Led: the step to the place given last, and the legs for the speed that makes. */
+  private follow(dt: number): void {
+    const led = this.led!, at = this.at, x = at.x, z = at.z;
+    // there by the time the next place is due
+    const k = led.every > led.t ? dt / (led.every - led.t + dt) : 1;
+    at.lerp(led.to, k);
+    const e = 1 - Math.exp(-dt / 0.12), go = led.going;
+    go.x += ((at.x - x) / dt - go.x) * e;
+    go.z += ((at.z - z) / dt - go.z) * e;
+    if (go.lengthSq() < 1e-6) go.set(0, 0, 0);
+    this.room.going.copy(go);
+    const speed = go.length(), walk = this.legs.speedOf(this.legs.gaits[0]);
+    if (led.yaw !== null) this.yaw += wrap(led.yaw - this.yaw) * k;
+    else if (speed > 0.2 * walk) this.yaw += Math.max(-4.5 * dt, Math.min(4.5 * dt, wrap(Math.atan2(go.x, go.z) - this.yaw)));
+    if (this.state === 'acting' || this.state === 'turning') return;
+    // which way it is moved, as its own body has it: ahead, back or to a side (it stays with one until the way is clearly another)
+    const off = Math.abs(wrap(Math.atan2(go.x, go.z) - this.yaw)) / DEG, left = go.x * Math.cos(this.yaw) - go.z * Math.sin(this.yaw) > 0, was = led.legs;
+    const keep = (name: ClipName) => (was === name ? 12 : 0);
+    let legs: ClipName | 'gait' | null = null;
+    if (speed > (was ? 0.14 : 0.2) * walk) legs = off < 62 + (was === 'gait' ? 12 : 0) ? 'gait' : off > 118 - keep('WalkBack') ? 'WalkBack' : left ? 'StrafeLeft' : 'StrafeRight';
+    if (legs !== was) {
+      led.legs = legs;
+      led.action = null;
+      // (the legs come to a stand by themselves where they were a gait's, if the gait has not yet)
+      if (!legs && (was !== 'gait' || this.legs.gaits.includes(this.legs.clip as ClipName))) this.clip(this.stance, { fade: 0.25 });
+      if (was === 'gait') this.legs.reset();
+      if (legs && legs !== 'gait') led.action = this.clip(legs, { fade: 0.22 });
+    }
+    if (legs === 'gait') this.legs.update(dt, speed);
+    else if (legs && led.action) led.action.timeScale = Math.max(0.45, Math.min(1.4, speed / Math.max(this.legs.speedOf(legs), 1e-3)));
+    this.state = legs ? 'going' : 'still';
+  }
+
   private act(dt: number): void {
     const K = this.flexoid.rig.params.height / 1.75, room = this.room, met = this.met, at = this.at;
     if (this.state === 'turning' && this.spin) {
@@ -858,7 +943,7 @@ export class Performer {
   /** @internal last in the frame, when everyone has moved: kept apart, the clip and the face, the feet, the look and the reach. */
   settle(dt: number): void {
     const f = this.flexoid, at = this.at, met = this.met, K = f.rig.params.height / 1.75;
-    if (!this.fixed && dt > 0) {
+    if (!this.fixed && !this.led && dt > 0) {
       at.x += met.push.x;
       at.z += met.push.z;
       // the last hand's breadth to the place, as it comes to a stand

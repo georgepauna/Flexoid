@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { BoneName, CarryId, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth } from '../src';
+import { BoneName, CarryId, Cast, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth } from '../src';
 import { clutter, furniture, PROPS } from './props';
 
 interface Cell {
@@ -75,6 +75,12 @@ interface Cell {
    * scene), the figure turning `turn` degrees a second about itself meanwhile.
    */
   cloth?: boolean | { over?: number; going?: boolean; wind?: [number, number, number]; turn?: number };
+  /**
+   * Led as a `Performer` is by a game whose server says where everybody is: given its place `hz` times a second (10)
+   * along a straight way at `speed` m/s (1.3; `heading` degrees off +z), facing `face` degrees if given (else the way
+   * it goes), the way ending dead after `stop` seconds if given; shown `after` seconds on, back in the middle of the cell.
+   */
+  led?: { after: number; speed?: number; hz?: number; heading?: number; face?: number; stop?: number };
 }
 interface Spec {
   cols: number;
@@ -210,6 +216,15 @@ for (const [i, cell] of spec.cells.entries()) {
         doll.release(0.35);
         for (let t = 0; t <= up; t += 1 / 60) (f.update(t ? 1 / 60 : 0), doll.update(t ? 1 / 60 : 0), cloth?.update(t ? 1 / 60 : 0));
       }
+    }
+    if (cell.led) {
+      const { after, speed = 1.3, hz = 10, heading = 0, face, stop = Infinity } = cell.led, cast = new Cast(), p = cast.add(f), every = Math.round(60 / hz), a = (heading * Math.PI) / 180;
+      for (let i = 0; i < Math.round(after * 60); i++) {
+        const far = speed * Math.min(i / 60, stop);
+        if (i % every === 0) p.lead(Math.sin(a) * far, Math.cos(a) * far, face === undefined ? null : (face * Math.PI) / 180);
+        cast.update(1 / 60);
+      }
+      f.object.position.set(0, 0, 0);
     }
     for (const hand of ['L', 'R'] as const) {
       const prop = cell.hold?.[hand] ?? '';
