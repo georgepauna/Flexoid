@@ -1,6 +1,7 @@
 import { clamp, lerp, smoothstep, TAU } from '../core/math';
 import { ArmPose, curve, GripAim, Pose, rz } from './pose';
 import { ClipDef, stride } from './gait';
+import { flight, late, settle } from './weight';
 
 /**
  * The clips an adventure or story game asks for beyond standing, walking and
@@ -67,8 +68,70 @@ export function weigh(p: Pose, k: number): void {
   p.q.Neck.multiply(rz(2 * k));
 }
 
+// ---- onto a seat and off it ------------------------------------------------------
+
+/** `Sit` as its loop begins: what sitting down ends in and getting up starts from. */
+const SEATED = {
+  thigh: 0.512,
+  L: { raise: -76, swing: 15.5, elbow: 70, twist: -40, wrist: [-58, -15, 0], shrug: 3 } as ArmPose,
+  R: { raise: -84, swing: 27, elbow: 47, twist: -41, wrist: [-46, -8, 0], shrug: 3 } as ArmPose,
+};
+/**
+ * Where the feet are under a body that sits down or gets up, in leg lengths ahead of the spot it sits over: under the
+ * knees of the seated, where `Sit` has its left foot. The body stands over them before `SitDown` and after `StandUp`,
+ * so a character is that far in front of its seat when the one begins and the other ends.
+ */
+export const SEAT_FEET = SEATED.thigh - 0.1;
+
+/**
+ * A body between standing before a seat and sitting on it. `down`: the hips on their way back and down. `lean`: the
+ * trunk forward over the feet, for as long as the legs have the weight. `slouch`: let go into the seat. `arms`: the
+ * hands on the thighs. `feet`: out from under the knees to where the seated have them. `glance`: a look back at the seat.
+ */
+function overSeat(p: Pose, o: { down: number; lean: number; slouch: number; arms: number; feet: number; glance: number }): void {
+  const d = SEATED.thigh;
+  p.hips(0, lerp(-0.03, -d + 0.03, o.down), lerp(SEAT_FEET - 0.04, -0.07, o.down), lerp(2 + 16 * o.lean, -14, o.slouch), 0, 0);
+  p.spine(lerp(-2 + 40 * o.lean, 24, o.slouch), 0, -3 * o.slouch);
+  p.head(lerp(6 * o.glance - 22 * o.lean, -8, o.slouch), lerp(-34 * o.glance, 10 * sin(1), o.slouch), 5 * o.slouch);
+  // the arms go forward with the trunk, for the balance, and come to rest on the thighs
+  const out = (rest: ArmPose): ArmPose => ({ ...rest, swing: (rest.swing ?? 0) + 34 * o.lean, elbow: (rest.elbow ?? 0) + 18 * o.lean });
+  p.arm('L', mixArm(out(REST), SEATED.L, o.arms));
+  p.arm('R', mixArm(out({ ...REST, raise: -71, swing: -3 }), SEATED.R, clamp(o.arms * 1.1 - 0.1, 0, 1)));
+  // (a foot with no weight on it is slid, not lifted: the right goes out on its heel)
+  p.foot('L', { x: lerp(0.09, 0.14, o.feet), z: SEAT_FEET, yaw: lerp(14, 32, o.feet) });
+  p.foot('R', { x: lerp(-0.09, -0.12, o.feet), z: lerp(SEAT_FEET, d + 0.2, o.feet), yaw: lerp(12, 22, o.feet), pitch: -24 * o.feet });
+}
+
 export const STORY: Record<string, ClipDef> = {
   // ---- standing about ------------------------------------------------------------
+
+  SitDown: {
+    label: 'Sit down',
+    group: 'Basics',
+    duration: 1.8,
+    loop: false,
+    into: 'Sit',
+    fn: (() => {
+      const lean = curve([[0, 0], [0.25, 0.35], [0.65, 1], [0.95, 1], [1.4, 0.12], [1.8, 0]]);
+      return (p, t) =>
+        // a look back for the seat, the seat goes back and the chest forward, down onto it, and only then let go
+        overSeat(p, { down: smoothstep(0.25, 1.15, t), lean: lean(t), slouch: smoothstep(1.05, 1.6, t), arms: smoothstep(0.7, 1.5, t), feet: smoothstep(1.2, 1.65, t), glance: smoothstep(0, 0.3, t) * (1 - smoothstep(0.55, 0.95, t)) });
+    })(),
+  },
+
+  StandUp: {
+    label: 'Stand up',
+    group: 'Basics',
+    duration: 1.7,
+    loop: false,
+    from: 'Sit',
+    fn: (() => {
+      const lean = curve([[0, 0], [0.45, 0.8], [0.75, 1], [1.0, 0.9], [1.4, 0.12], [1.7, 0]]);
+      return (p, t) =>
+        // the feet come back under the knees and the chest over them first: then the legs can take the weight, and the hands push off the thighs
+        overSeat(p, { down: 1 - smoothstep(0.5, 1.3, t), lean: lean(t), slouch: 1 - smoothstep(0.1, 0.55, t), arms: 1 - smoothstep(0.75, 1.5, t), feet: 1 - smoothstep(0.05, 0.45, t), glance: 0 });
+    })(),
+  },
 
   Crouch: {
     label: 'Crouch',
@@ -79,11 +142,13 @@ export const STORY: Record<string, ClipDef> = {
       const b = sin(u * TAU * 2);
       const look = sin(u * TAU);
       // down on the haunches, back heel off the ground, watching
-      p.hips(0, -0.47 - 0.006 * b, -0.12, 22, 0, 0);
+      // the eyes go first, the chest after them; the weight rocks a little over the front foot as it looks that way
+      const lead = sin(u * TAU + 0.35);
+      p.hips(0.012 * look, -0.47 - 0.006 * b, -0.12 + 0.01 * look, 22, 3 * look, 0);
       p.spine(18 - 1.5 * b, 12 * look, 0);
-      p.head(-32, 30 * look, 0);
-      p.arm('L', { raise: -60, swing: 40, elbow: 58, twist: -16, wrist: [-10, 0, 0] });
-      p.arm('R', { raise: -62, swing: 34, elbow: 66, twist: -16, wrist: [-10, 0, 0] });
+      p.head(-32, 30 * lead, 0);
+      p.arm('L', { raise: -60, swing: 40 + 2 * look, elbow: 58 + 2 * b, twist: -16, wrist: [-10, 0, 0], shrug: 1.5 * b });
+      p.arm('R', { raise: -62, swing: 34 - 2 * look, elbow: 66 + 1.5 * b, twist: -16, wrist: [-10, 0, 0], shrug: 1.5 * b });
       p.fingers('both', 0.4);
       p.foot('L', { x: 0.12, z: 0.08, yaw: 26 });
       p.foot('R', { x: -0.12, z: -0.12, yaw: 20, pitch: 30 });
@@ -146,12 +211,14 @@ export const STORY: Record<string, ClipDef> = {
       const pitch = curve([[0, 12], [0.1, 0], [0.4, 0], [ST, 42], [0.74, 52], [0.9, 30], [0.97, 16]], true);
       return (p: Pose, _t: number, u: number) => {
         const a = u * TAU;
-        p.hips(0.03 * sin(a - 0.3), -0.3 - 0.02 * cos(2 * a), -0.04, 24, -8 * cos(a), 3 * sin(a));
-        p.spine(22, 12 * cos(a), -3 * sin(a));
+        // the weight is let down onto each foot after it has felt the ground: lowest a moment after the touch, and well over that foot
+        p.hips(0.04 * sin(a + 0.3), -0.3 - 0.02 * cos(2 * a - 0.9), -0.04, 24, -8 * cos(a), 3 * sin(a + 0.3));
+        p.spine(22, 12 * cos(a), -3 * sin(a + 0.3));
         p.head(-34, 24 * sin(a + 0.6), 0);
-        // hands held out in front, feeling the way
-        p.arm('L', { raise: -52, swing: 36 - 14 * cos(a), elbow: 84, twist: 10, wrist: [-20, 0, 0], shrug: 5 });
-        p.arm('R', { raise: -52, swing: 36 + 14 * cos(a), elbow: 84, twist: 10, wrist: [-20, 0, 0], shrug: 5 });
+        // hands held out in front, feeling the way: the forearms a moment behind the upper arms, and not quite alike
+        const sw = cos(a), lag = cos(a - 0.5);
+        p.arm('L', { raise: -52, swing: 36 - 14 * sw, elbow: 84 + 7 * lag, twist: 10, wrist: [-20 - 6 * lag, 0, 0], shrug: 5 });
+        p.arm('R', { raise: -54, swing: 33 + 12 * sw, elbow: 88 - 6 * lag, twist: 10, wrist: [-20 + 6 * lag, 0, 0], shrug: 5 });
         p.fingers('both', 0.3);
         p.foot('L', { x: 0.05, z: z(u), y: y(u), pitch: pitch(u), yaw: 10 });
         p.foot('R', { x: -0.05, z: z(u + 0.5), y: y(u + 0.5), pitch: pitch(u + 0.5), yaw: 10 });
@@ -164,23 +231,38 @@ export const STORY: Record<string, ClipDef> = {
     group: 'Traverse',
     duration: 1.2,
     loop: true,
-    fn: (p, _t, u) => {
-      const a = u * TAU;
-      const s = sin(a);
-      // a ladder: opposite hand and foot go up together, the body swings to the side that pulls
-      p.hips(0.035 * s, 0.0 + 0.03 * cos(2 * a), -0.1, 6, 0, 5 * s);
-      p.spine(-4, 0, -7 * s);
-      p.head(-26, 0, 0);
-      const hl = 0.5 + 0.5 * s;
-      const hr = 1 - hl;
-      p.arm('L', { ...REST, shrug: 10 * hl });
-      p.arm('R', { ...REST, shrug: 10 * hr });
-      p.reach('L', { at: [0.13, 0.14 + 0.34 * hl, 0.34], space: 'body', elbow: [0.5, -1, -0.2], roll: -70 });
-      p.reach('R', { at: [0.13, 0.14 + 0.34 * hr, 0.34], space: 'body', elbow: [0.5, -1, -0.2], roll: -70 });
-      p.fingers('both', 0.95);
-      p.foot('L', { x: 0.03, y: 0.04 + 0.34 * hr, z: 0.12, pitch: 10 });
-      p.foot('R', { x: -0.03, y: 0.04 + 0.34 * hl, z: 0.12, pitch: 10 });
-    },
+    fn: (() => {
+      // a hand or a foot on its rung goes down with the ladder at a steady pace (the body climbs past it), then lets go
+      // and is put up to the next in a third of the time: on the rung at 0.25 of the loop, off it at 0.9
+      const HOLD = 0.65;
+      const rung = (u: number) => {
+        u -= 0.25 + Math.floor(u - 0.25);
+        return u < HOLD ? 1 - u / HOLD : smoothstep(0, 1, (u - HOLD) / (1 - HOLD));
+      };
+      const free = (u: number) => {
+        u -= 0.25 + Math.floor(u - 0.25);
+        return u < HOLD ? 0 : sin((Math.PI * (u - HOLD)) / (1 - HOLD));
+      };
+      return (p: Pose, _t: number, u: number) => {
+        const a = u * TAU;
+        const s = sin(a - 0.5);
+        // opposite hand and foot go up together; the body hangs to the side of the hand that has just taken hold and pulls
+        // the seat hangs back from the ladder, the knees turned out past its sides
+        p.hips(0.035 * s, -0.03 + 0.025 * cos(2 * a - 1.2), -0.15, 9, 0, 5 * s);
+        p.spine(-4, 0, -7 * s);
+        p.head(-26, 0, -2 * s);
+        const hl = rung(u), hr = rung(u + 0.5);
+        const fl = free(u), fr = free(u + 0.5);
+        p.arm('L', { ...REST, shrug: 4 + 8 * hl });
+        p.arm('R', { ...REST, shrug: 4 + 8 * hr });
+        // the hand comes off the rung towards the body on its way up, and the foot is drawn back clear of the next one
+        p.reach('L', { at: [0.13, 0.14 + 0.34 * hl, 0.34 - 0.06 * fl], space: 'body', elbow: [0.5, -1, -0.2], roll: -70 });
+        p.reach('R', { at: [0.13, 0.14 + 0.34 * hr, 0.34 - 0.06 * fr], space: 'body', elbow: [0.5, -1, -0.2], roll: -70 });
+        p.fingers('L', 0.95 - 0.5 * fl).fingers('R', 0.95 - 0.5 * fr);
+        p.foot('L', { x: 0.05, y: 0.04 + 0.34 * hr, z: 0.18 - 0.07 * fr, pitch: 10 + 16 * fr, yaw: 14 });
+        p.foot('R', { x: -0.05, y: 0.04 + 0.34 * hl, z: 0.18 - 0.07 * fl, pitch: 10 + 16 * fl, yaw: 14 });
+      };
+    })(),
   },
 
   Push: {
@@ -197,9 +279,11 @@ export const STORY: Record<string, ClipDef> = {
       return (p: Pose, _t: number, u: number) => {
         const a = u * TAU;
         // the whole weight behind two straight arms, driving off the back foot
-        p.hips(0.02 * sin(a), -0.2 - 0.015 * cos(2 * a), -0.16, 32, -5 * cos(a), 0);
-        p.spine(12, 6 * cos(a), 0);
-        p.head(-30, 0, 0);
+        // each step is a shove: the hips sink as the foot takes hold and are driven up and in as the leg behind straightens, the back rounding with it
+        const drive = cos(2 * a - 1.1);
+        p.hips(0.025 * sin(a + 0.3), -0.2 - 0.02 * drive, -0.16 - 0.012 * drive, 32 + 2 * drive, -5 * cos(a), 2.5 * sin(a + 0.3));
+        p.spine(12 + 3 * drive, 6 * cos(a), -2 * sin(a + 0.3));
+        p.head(-30 - 3 * drive, 0, 0);
         for (const side of ['L', 'R'] as const) {
           p.arm(side, { ...REST, wrist: [-70, 0, 0], shrug: 8 });
           p.reach(side, { at: [0.16, -0.02 + 0.01 * cos(2 * a), 0.67], space: 'body', elbow: [1, -0.5, 0], roll: -80 });
@@ -230,9 +314,11 @@ export const STORY: Record<string, ClipDef> = {
         p.head(5, -4 * cos(a), 0);
         for (const side of ['L', 'R'] as const) {
           p.arm(side, { ...REST, wrist: [18, 0, 0], shrug: 5 });
-          p.reach(side, { at: [0.15, -0.13 + 0.008 * cos(2 * a), 0.31], elbow: [0.8, -1, -0.1], roll: 35 });
+          // the load comes down on the arms a moment after each foot does
+          p.reach(side, { at: [0.15, -0.13 + 0.012 * cos(2 * a - 1.1), 0.31], elbow: [0.8, -1, -0.1], roll: 35 });
         }
-        p.fingers('both', 0.6);
+        // flat on its sides
+        p.fingers('both', 0.12);
         const foot = (v: number, x: number) => ({ x, z: z(v), y: y(v), pitch: pitch(v), yaw: 12 });
         p.foot('L', foot(u, 0.045));
         p.foot('R', foot(u + 0.5, -0.045));
@@ -265,19 +351,24 @@ export const STORY: Record<string, ClipDef> = {
     duration: 0.9,
     loop: false,
     fn: (() => {
-      const k = curve([[0, 0], [0.18, 1.08], [0.3, 1], [0.5, 1], [0.9, 0]]);
+      // the head and the chest are out of the way first; the hips are thrown after them off the left foot, and go on a little as the right one catches them
+      const k = curve([[0, 0], [0.06, 0.1], [0.24, 1.06], [0.36, 1], [0.52, 1], [0.9, 0]]);
+      const top = curve([[0, 0], [0.14, 1.1], [0.28, 1], [0.5, 1], [0.86, 0], [0.9, 0]]);
+      const arms = late(top, 0.04);
       return (p: Pose, t: number) => {
         stand(p);
         const v = k(t);
         const c = clamp(v, 0, 1);
+        const w = top(t);
+        const give = 0.03 * settle(t - 0.22, 2.4, 7);
         // a long step out to the side, the body thrown after it and away from the blow
-        p.hips(-0.24 * v, -0.03 - 0.17 * c, -0.1 * v, -8 * v, 14 * v, -10 * v);
-        p.spine(-16 * v, 18 * v, -14 * v);
-        p.head(8 * v, -24 * v, 6 * v);
-        p.arm('L', mixArm(REST, { raise: -20, swing: 24, elbow: 74, twist: 30 }, c));
-        p.arm('R', mixArm(REST, { raise: -36, swing: -32, elbow: 50, twist: 0 }, c));
+        p.hips(-0.24 * v, -0.03 - 0.17 * c - give, -0.1 * v, -8 * v, 14 * v, -10 * v);
+        p.spine(-16 * w, 18 * w, -14 * w);
+        p.head(8 * w, -24 * w, 6 * w);
+        p.arm('L', mixArm(REST, { raise: -20, swing: 24, elbow: 74, twist: 30 }, clamp(arms(t), 0, 1.1)));
+        p.arm('R', mixArm(REST, { raise: -36, swing: -32, elbow: 50, twist: 0 }, clamp(arms(t - 0.03), 0, 1.1)));
         p.foot('L', { x: 0.06, z: 0.02, yaw: 18, pitch: 26 * c });
-        p.foot('R', { x: -0.06 - 0.32 * c, z: -0.02 - 0.06 * c, y: hopOver(t < 0.3 ? t / 0.2 : (t - 0.55) / 0.3, 0.07), yaw: 14 + 16 * c });
+        p.foot('R', { x: -0.06 - 0.32 * c, z: -0.02 - 0.06 * c, y: hopOver(t < 0.4 ? t / 0.24 : (t - 0.55) / 0.3, 0.07), yaw: 14 + 16 * c });
       };
     })(),
   },
@@ -348,13 +439,16 @@ export const STORY: Record<string, ClipDef> = {
         const v = k(t);
         const c = clamp(v, 0, 1);
         p.spine(-3 * v);
-        p.head(-4 * v, 0, 9 * v);
-        // shoulders to the ears, palms turned up and out
+        // the head tips after the shoulders have gone up
+        p.head(-4 * v, 0, 9 * k(t - 0.06));
+        // shoulders to the ears, palms turned up and out: the shoulders first, the hands after them, one side a little ahead of the other
         for (const side of ['L', 'R'] as const) {
-          p.arm(side, { ...REST, shrug: 17 * v, wrist: [-22 * c, 0, 0] });
-          p.reach(side, { at: [0.36, -0.13, 0.2], elbow: [0.2, -1, -0.4], roll: 85, mix: c });
+          const own = side === 'L' ? 0.03 : 0;
+          const hand = clamp(k(t - 0.05 - own), 0, 1);
+          p.arm(side, { ...REST, shrug: (side === 'L' ? 15 : 17) * k(t - own), wrist: [-22 * hand, 0, 0] });
+          p.reach(side, { at: [0.36, side === 'L' ? -0.15 : -0.13, 0.2], elbow: [0.2, -1, -0.4], roll: 85, mix: hand });
         }
-        p.fingers('both', lerp(0.45, 0.05, c));
+        p.fingers('both', lerp(0.45, 0.05, clamp(k(t - 0.08), 0, 1)));
       };
     })(),
   },
@@ -368,15 +462,19 @@ export const STORY: Record<string, ClipDef> = {
       const k = curve([[0, 0], [0.3, 1.08], [0.42, 1], [1.4, 1], [2, 0]]);
       return (p: Pose, t: number) => {
         stand(p);
+        const body = k(t + 0.05);
         const v = k(t);
         const c = clamp(v, 0, 1);
-        // the shoulder goes in behind the finger, the head stays on the target
-        p.hips(0, -0.03, 0.03 * c, 2 * c, 6 * c, 0);
-        p.spine(4 * v, 12 * v, 0);
-        p.head(0, -14 * v, 0);
+        const b = clamp(body, 0, 1);
+        // the shoulder goes in behind the finger a moment before the arm is out, the head stays on the target;
+        // the arm stops on its mark and shakes there once
+        const jab = 0.02 * settle(t - 0.3, 3, 8);
+        p.hips(0, -0.03, 0.03 * b, 2 * b, 6 * b, 0);
+        p.spine(4 * body, 12 * body, 0);
+        p.head(0, -14 * body, 0);
         p.arm('R', { ...REST, shrug: 6 * c });
-        p.reach('R', { at: [0.12, 0.13, 0.4 + 0.18 * v], elbow: [0.6, -1, 0], mix: clamp(v * 1.4, 0, 1) });
-        p.fingers('R', lerp(0.45, 1, c), lerp(0.45, 0, c));
+        p.reach('R', { at: [0.12, 0.13 + jab, 0.4 + 0.18 * v], elbow: [0.6, -1, 0], mix: clamp(v * 1.4, 0, 1) });
+        p.fingers('R', lerp(0.45, 1, c), lerp(0.45, 0, clamp(k(t - 0.04), 0, 1)));
         p.arm('L', mixArm(REST, { raise: -62, swing: -14, elbow: 44, twist: -8 }, c));
       };
     })(),
@@ -410,11 +508,16 @@ export const STORY: Record<string, ClipDef> = {
     duration: 5,
     loop: true,
     fn: (p, _t, u) => {
-      const raw = sin(u * TAU);
-      const look = Math.sign(raw) * Math.pow(Math.abs(raw), 0.5); // lingers at each side
-      p.hips(0, -0.03, 0.01, 4, 10 * look, 0);
-      p.spine(6, 26 * look, 0);
-      p.head(-4, 34 * look, 0);
+      // lingers at each side; the head is round first, the chest follows, the hips last, and the weight goes onto the foot of that side
+      const to = (by: number) => {
+        const raw = sin((u + by) * TAU);
+        return Math.sign(raw) * Math.pow(Math.abs(raw), 0.5);
+      };
+      const look = to(0);
+      const b = sin(u * TAU * 3);
+      p.hips(0.02 * to(-0.03), -0.03 - 0.003 * b, 0.01, 4, 10 * to(-0.03), 1.5 * to(-0.03));
+      p.spine(6 - b, 26 * look, -2 * look);
+      p.head(-4, 34 * to(0.03), 0);
       // a hand shading the eyes, the other on the hip
       p.arm('R', { ...REST, shrug: 6 });
       p.reach('R', { at: [0.17, 0.15, 0.17], space: 'head', elbow: [1, 0, 0.3], roll: -75 });
@@ -476,18 +579,25 @@ export const STORY: Record<string, ClipDef> = {
     loop: true,
     fn: (() => {
       const stomp = curve([[0, 0], [0.1, 0.14], [0.2, 0], [1, 0]], true);
+      // the weight is on the left foot before the right one comes up, and is thrown back onto the right with the stamp
+      const over = curve([[0, 1], [0.14, 1], [0.32, 0.2], [0.78, 0.2], [0.93, 1]], true);
+      const jolt = curve([[0, 0], [0.19, 0], [0.26, 1], [0.42, 0], [1, 0]], true);
       return (p: Pose, _t: number, u: number) => {
         const a = u * TAU;
         const sh = sin(a * 3);
+        const late3 = sin(a * 3 - 0.6);
         const st = stomp(u);
+        const w = over(u);
+        const j = jolt(u);
         // leaning in, a fist shaken at shoulder height, the other clenched at the side, a foot stamped
-        p.hips(0, -0.07 - 0.01 * Math.abs(sh), 0.03, 10, 0, 0);
-        p.spine(12, 8 * sin(a), 0);
-        p.head(-4 + 3 * sh, 0, 0);
-        p.arm('R', { raise: -14 + 6 * sh, fwd: 62, twist: 84, elbow: 104 + 14 * sh, shrug: 8 });
-        p.arm('L', { raise: -58, swing: -22, elbow: 46, twist: -10, shrug: 6 });
+        p.hips(0.12 * w, -0.07 - 0.01 * Math.abs(sh) - 0.02 * j, 0.03, 10 + 2 * j, 0, -4 * w + 2 * j);
+        p.spine(12 + 3 * j, 8 * sin(a), 5 * w);
+        p.head(-4 + 3 * late3 + 3 * j, 0, -2 * w);
+        // the forearm shakes a moment behind the upper arm; the other fist jerks with the stamp
+        p.arm('R', { raise: -14 + 6 * sh, fwd: 62, twist: 84, elbow: 104 + 14 * late3, shrug: 8 + 2 * sh });
+        p.arm('L', { raise: -58 + 3 * j, swing: -22 - 5 * j, elbow: 46 + 8 * j, twist: -10, shrug: 6 + 3 * j });
         p.fingers('both', 1);
-        p.foot('L', { x: 0.13, z: 0.06, yaw: 22 });
+        p.foot('L', { x: 0.09, z: 0.06, yaw: 22 });
         p.foot('R', { x: -0.13, z: -0.03, yaw: 20, y: st, pitch: 200 * st });
       };
     })(),
@@ -499,23 +609,43 @@ export const STORY: Record<string, ClipDef> = {
     duration: 1.3,
     loop: false,
     fn: (() => {
+      // the hands and the head are up at once; the legs need a moment: a flinch down, a hop back that is as high as
+      // a fifth of a second in the air makes it, a landing that gives, and a step each to come back
       const k = curve([[0, 0], [0.12, 1.15], [0.24, 1], [0.7, 0.9], [1.3, 0]]);
-      const hop = curve([[0, 0], [0.1, 0.09], [0.22, 0], [1.3, 0]]);
+      const OFF = 0.15, ON = 0.35, V = 1.11; // leg lengths a second, up at the take-off and down at the landing
+      const after = curve([[ON + 0.14, -0.078], [0.78, -0.05], [1.3, 0]]);
+      const hipY = (t: number) => {
+        if (t < 0.07) return -0.045 * smoothstep(0, 0.07, t);
+        if (t < OFF) return -0.045 + (0.5 * V * (t - 0.07) ** 2) / (OFF - 0.07);
+        if (t < ON) return flight(t, OFF, ON, 0, 0);
+        if (t < ON + 0.14) return -V * (t - ON) + (0.5 * V * (t - ON) ** 2) / 0.14;
+        return after(t);
+      };
+      const back = curve([[0, 0], [0.1, 0], [OFF, 0.2], [ON, 0.9], [ON + 0.14, 1], [0.8, 1], [1.25, 0], [1.3, 0]]);
+      const lean = curve([[0, 0], [0.16, 1.1], [0.3, 1], [0.7, 0.9], [1.3, 0]]);
       return (p: Pose, t: number) => {
         stand(p);
         const v = k(t);
         const c = clamp(v, 0, 1);
-        const h = hop(t);
+        const air = pulse(t, OFF - 0.02, OFF + 0.06, ON - 0.06, ON + 0.01);
+        const out = smoothstep(OFF, ON, t);
+        // the right foot lands well back and steps home at the end, the weight on the left meanwhile
+        const homeR = smoothstep(0.98, 1.2, t);
+        const w = pulse(t, 0.72, 0.96, 1.16, 1.3);
+        const ln = lean(t);
         // a jump back off the ground, hands up and open
-        p.hips(0, -0.03 + h - 0.05 * c, -0.1 * v, -6 * v, 0, 0);
-        p.spine(-14 * v);
+        p.hips(0, -0.03 + hipY(t), -0.08 * back(t), -6 * ln, 0, 0);
+        weigh(p, 1.8 * w);
+        p.spine(-14 * ln);
         p.head(-8 * v, 0, 0);
         const up: ArmPose = { raise: -46, fwd: 30, elbow: 122, twist: 78, shrug: 14 };
-        p.arm('L', mixArm(REST, up, v));
-        p.arm('R', mixArm(REST, up, v));
+        p.arm('L', mixArm(REST, up, k(t - 0.02)));
+        p.arm('R', mixArm({ ...REST, wrist: [0, 0, 0] }, { ...up, raise: -40, elbow: 116 }, v));
         p.fingers('both', lerp(0.45, 0, c));
-        p.foot('L', { x: 0.06 + 0.06 * c, z: 0.02 - 0.04 * c, y: h * 0.8, yaw: 18, pitch: 150 * h });
-        p.foot('R', { x: -0.06 - 0.06 * c, z: -0.02 - 0.14 * c, y: h * 0.8, yaw: 14, pitch: 150 * h });
+        const lift = Math.max(0, hipY(t)) * 1.15 + 0.03 * air;
+        const r = out * (1 - homeR);
+        p.foot('L', { x: 0.06, z: 0.02, y: lift, yaw: 18, pitch: 40 * air });
+        p.foot('R', { x: -0.06 - 0.02 * r, z: -0.02 - 0.14 * r, y: lift + hopOver((t - 0.98) / 0.22, 0.04), yaw: 14, pitch: 40 * air });
       };
     })(),
   },
@@ -554,21 +684,58 @@ export const STORY: Record<string, ClipDef> = {
         const v = k(t);
         const c = clamp(v, 0, 1);
         // drawn up straight, heels together, a flat hand snapped to the brow
-        p.hips(0, -0.03 + 0.018 * c, 0, 0, 0, 0);
+        // the right foot is brought in to the left, which the weight is on and which does not move; it steps out again at the end
+        const in_ = smoothstep(0.04, 0.3, t) * (1 - smoothstep(1.6, 1.95, t));
+        const on = pulse(t, 0, 0.1, 0.24, 0.36) + pulse(t, 1.5, 1.62, 1.88, 2);
+        p.hips(0.045 * in_, -0.03 + 0.018 * c, 0, 0, 0, 0);
+        weigh(p, 0.5 * on * (1 - in_) + 0.3 * on);
         p.spine(-5 * c);
         p.head(-2 * c);
+        // the hand stops at the brow and quivers there once
+        const snap = 0.012 * settle(t - 0.28, 3.5, 9);
         p.arm('R', { ...REST, shrug: 4 * c });
-        p.reach('R', { at: [0.25, 0.01, 0.07], space: 'head', elbow: [1, -0.05, -0.1], roll: -70, mix: c });
-        p.arm('L', mixArm(REST, { raise: -82, swing: 0, elbow: 4, twist: -8 }, c));
+        p.reach('R', { at: [0.25, 0.01 + snap, 0.07], space: 'head', elbow: [1, -0.05, -0.1], roll: -70, mix: c });
+        p.arm('L', mixArm(REST, { raise: -82, swing: 0, elbow: 4, twist: -8 }, clamp(k(t - 0.04), 0, 1)));
         p.fingers('R', lerp(0.45, 0, c)).fingers('L', lerp(0.45, 0.3, c));
-        const step = hopOver(t / 0.3, 0.03) + hopOver((t - 1.6) / 0.35, 0.03);
-        p.foot('L', { x: lerp(0.06, 0.012, c), z: lerp(0.02, 0, c), yaw: lerp(18, 24, c) });
-        p.foot('R', { x: lerp(-0.06, -0.012, c), z: lerp(-0.02, 0, c), yaw: lerp(14, 24, c), y: step });
+        const step = hopOver((t - 0.04) / 0.26, 0.03) + hopOver((t - 1.6) / 0.35, 0.03);
+        p.foot('L', { x: 0.06, z: 0.02, yaw: lerp(18, 24, in_) });
+        p.foot('R', { x: lerp(-0.06, 0.036, in_), z: lerp(-0.02, 0.02, in_), yaw: lerp(14, 24, in_), y: step });
       };
     })(),
   },
 
   // ---- handling things -----------------------------------------------------------
+
+  Lift: {
+    label: 'Lift',
+    group: 'Act',
+    duration: 1.5,
+    loop: false,
+    into: 'Carry',
+    fn: (() => {
+      const down = curve([[0, 0], [0.5, 1], [0.66, 1.03], [0.8, 1], [1.3, 0.06], [1.5, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const d = down(t), c = clamp(d, 0, 1);
+        // down on the knees with the back kept long, a hand to either side of the thing, and up with the legs: the load
+        // is against the belly before the back comes upright, and the body ends leaning back from it as it will walk
+        const up = smoothstep(0.8, 1.4, t), back = smoothstep(0.95, 1.5, t);
+        p.hips(0, lerp(-0.03, -0.05, back) - 0.56 * d, -0.12 * c, 30 * d - 2 * back, 0, 0);
+        p.spine(26 * d - 9 * back, 0, 0);
+        p.head(-16 * d + 12 * pulse(t, 0, 0.2, 0.5, 0.8) + 5 * back, 0, 0);
+        const go = smoothstep(0.15, 0.55, t);
+        for (const side of ['L', 'R'] as const) {
+          p.arm(side, mixArm(REST, { ...REST, wrist: [18, 0, 0], shrug: 5 }, go));
+          // on the floor ahead of the feet, then held as `Carry` holds it
+          p.reach(side, { at: [0.2, 0.2, 0.4], space: 'world', elbow: [0.8, -1, -0.1], roll: 35, mix: go * (1 - up) });
+          if (up > 0) p.reach(side, { at: [0.15, -0.13, 0.31], elbow: [0.8, -1, -0.1], roll: 35, mix: up });
+        }
+        p.fingers('both', lerp(0.3, 0.12, smoothstep(0.3, 0.6, t)));
+        p.foot('L', { x: 0.1, z: 0.02, yaw: 18, pitch: 16 * c });
+        p.foot('R', { x: -0.1, z: -0.02, yaw: 18, pitch: 16 * c });
+      };
+    })(),
+  },
 
   PickUp: {
     label: 'Pick up',
@@ -584,9 +751,11 @@ export const STORY: Record<string, ClipDef> = {
         const grab = smoothstep(0.78, 0.95, t);
         const hold = pulse(t, 1.0, 1.45, 1.7, 2.0);
         // down on bent knees, a hand to the floor, and up again with the find held at the waist
+        // the eyes are on it before the knees give, and on the find as it comes up
+        const seen = pulse(t, 0, 0.22, 0.5, 0.8);
         p.hips(0, -0.03 - 0.58 * d, -0.1 * d, 34 * d, -8 * d, 0);
         p.spine(40 * d, -10 * d, 0);
-        p.head(-22 * d + 10 * hold, 0, 0);
+        p.head(-22 * d + 16 * seen + 10 * hold, -6 * seen, 0);
         p.arm('R', mixArm(REST, { raise: -66, swing: 14, elbow: 84, twist: 24 }, hold));
         p.reach('R', { at: [0.12, 0.09, 0.36], space: 'world', mix: go(t) });
         p.arm('L', mixArm(REST, { raise: -50, swing: -30, elbow: 40, twist: 0 }, clamp(d, 0, 1)));
@@ -609,10 +778,14 @@ export const STORY: Record<string, ClipDef> = {
         stand(p);
         const v = k(t);
         const c = clamp(v, 0, 1);
-        p.hips(0, -0.03, 0.03 * c, 3 * c, 6 * c, 0);
-        p.spine(6 * v, 10 * c, 0);
-        p.head(2 * c, -8 * c, 0);
+        // the weight goes onto the front foot and the shoulder in behind the hand; the other arm goes back a little against it
+        const b = clamp(k(t + 0.06), 0, 1);
+        p.hips(0, -0.03, 0.03 * b, 3 * b, 6 * b, 0);
+        weigh(p, 0.4 * b);
+        p.spine(6 * k(t + 0.06), 10 * b, 0);
+        p.head(2 * c + 6 * pulse(t, 0, 0.18, 0.9, 1.3), -8 * b, 0);
         p.arm('R', { ...REST, wrist: [-30 * c, 0, 0] });
+        p.arm('L', mixArm(REST, { raise: -62, swing: -16, elbow: 42, twist: -8 }, b));
         p.reach('R', { at: [0.1, 0.0, 0.28 + 0.2 * v], elbow: [0.5, -1, 0], mix: clamp(v * 1.5, 0, 1) });
         p.fingers('R', lerp(0.45, 0.2, c));
         p.foot('L', { x: 0.06, z: 0.06, yaw: 16 });
@@ -632,14 +805,47 @@ export const STORY: Record<string, ClipDef> = {
         stand(p);
         const v = k(t);
         const c = clamp(v, 0, 1);
-        // something held out on an open hand, with a small bow over it
-        p.hips(0, -0.03, 0.04 * c, 5 * c, 0, 0);
-        p.spine(8 * v, 6 * c, 0);
-        p.head(5 * c, -4 * c, 0);
+        // something held out on an open hand, with a small bow over it: the eyes go to it, the weight goes onto the
+        // front foot and the trunk in behind the arm a moment before the hand is out
+        const b = clamp(k(t + 0.07), 0, 1);
+        const seen = pulse(t, 0, 0.2, 0.42, 0.7);
+        p.hips(0, -0.03, 0.04 * b, 5 * b, 0, 0);
+        weigh(p, 0.45 * b);
+        p.spine(8 * k(t + 0.07), 6 * b, 0);
+        p.head(5 * c + 9 * seen, -4 * c - 5 * seen, 0);
         p.arm('R', { ...REST, wrist: [-8 * c, 0, 0] });
         p.reach('R', { at: [0.08, -0.04, 0.46], elbow: [0.3, -1, 0], roll: 80, mix: c });
         p.arm('L', mixArm(REST, { raise: -60, swing: -12, elbow: 50, twist: -8 }, c));
         p.fingers('R', lerp(0.45, 0.12, c));
+        p.foot('L', { x: 0.06, z: 0.06, yaw: 16 });
+        p.foot('R', { x: -0.06, z: -0.04, yaw: 14 });
+      };
+    })(),
+  },
+
+  Take: {
+    label: 'Take',
+    group: 'Act',
+    duration: 2.0,
+    loop: false,
+    fn: (() => {
+      const k = curve([[0, 0], [0.5, 1], [0.74, 1], [1.3, 0.25], [2.0, 0]]);
+      const shut = curve([[0, 0.45], [0.34, 0.14], [0.48, 0.14], [0.64, 0.6], [1.5, 0.6], [2.0, 0.5]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const c = clamp(k(t), 0, 1);
+        // a hand held out under what is handed over, closed on it and brought back: the other half of Give
+        // the eyes are on it and the weight on the front foot before the hand is under it; brought back, the eyes follow it down
+        const b = clamp(k(t + 0.07), 0, 1);
+        const seen = pulse(t, 0, 0.2, 1.3, 1.8);
+        p.hips(0, -0.03, 0.04 * b, 4 * b, 0, 0);
+        weigh(p, 0.45 * b);
+        p.spine(6 * b, 5 * b, 0);
+        p.head(4 * c + 8 * seen, -4 * c - 4 * seen, 0);
+        p.arm('R', { ...REST, wrist: [-6 * c, 0, 0] });
+        p.arm('L', mixArm(REST, { raise: -62, swing: -12, elbow: 44, twist: -8 }, b));
+        p.reach('R', { at: [0.06, -0.06, 0.44], elbow: [0.4, -1, 0], roll: 60, mix: c });
+        p.fingers('R', shut(t));
         p.foot('L', { x: 0.06, z: 0.06, yaw: 16 });
         p.foot('R', { x: -0.06, z: -0.04, yaw: 14 });
       };
@@ -657,9 +863,14 @@ export const STORY: Record<string, ClipDef> = {
         stand(p);
         const v = k(t);
         const tip = pulse(t, 0.7, 1.0, 1.6, 1.9);
-        // cup to the lips, head tipped back with it, elbow coming up as it empties
-        p.spine(-5 * tip);
-        p.head(-20 * tip, 0, 0);
+        // cup to the lips, head tipped back with it, elbow coming up as it empties: the eyes on the cup as it comes up,
+        // the weight settled on one foot, the chest lifting into the swallow and a breath let out after it
+        const seen = pulse(t, 0.05, 0.3, 0.55, 0.8);
+        const out = pulse(t, 1.85, 2.1, 2.3, 2.7);
+        weigh(p, -0.5 * v);
+        p.spine(-5 * tip + 3 * out, 0, 0);
+        p.head(-20 * tip + 8 * seen + 4 * out, -5 * seen, 0);
+        p.arm('L', mixArm(REST, { raise: -64, swing: -10, elbow: 40, twist: -8 }, clamp(v, 0, 1)));
         p.arm('R', { ...REST, wrist: [10, 0, 0], shrug: 4 * v });
         p.reach('R', { at: [0.07, -0.11 + 0.05 * tip, 0.19], space: 'head', elbow: [0.8, -1 + 0.3 * tip, 0.1], mix: v });
         p.grip('R', { up: mix3([0, 1, 0], [0.12, 0.42, -0.9], tip), fwd: [0, 0, 1] }); // kept upright, and tipped to the lips
@@ -680,19 +891,22 @@ export const STORY: Record<string, ClipDef> = {
       const elbow = curve([[0, 30], [0.3, 105], [0.46, 112], [0.58, 20], [0.66, 6], [0.9, 24], [1.3, 30]]);
       const twist = curve([[0, -8], [0.3, 92], [0.46, 96], [0.62, 40], [1.3, -8]]);
       const yaw = curve([[0, 0], [0.3, -38], [0.46, -46], [0.58, 34], [0.66, 44], [0.9, 38], [1.3, 0]]);
-      const lunge = curve([[0, 0], [0.3, -0.06], [0.46, -0.08], [0.6, 0.2], [0.9, 0.18], [1.3, 0]]);
-      const drop = curve([[0, -0.03], [0.46, -0.06], [0.6, -0.12], [0.9, -0.1], [1.3, -0.03]]);
-      const step = curve([[0, 0.02], [0.42, 0.02], [0.58, 0.42], [0.9, 0.42], [1.3, 0.02]]);
-      const lift = curve([[0, 0], [0.42, 0], [0.5, 0.08], [0.58, 0], [0.95, 0], [1.1, 0.05], [1.25, 0], [1.3, 0]]);
+      // the weight goes back onto the rear foot, then forward over a step: it starts before the arm does and is still going as the hand lets go
+      const lunge = curve([[0, 0], [0.24, -0.06], [0.34, -0.07], [0.72, 0.18], [0.92, 0.17], [1.3, 0]]);
+      const drop = curve([[0, -0.03], [0.4, -0.06], [0.68, -0.12], [0.92, -0.1], [1.3, -0.03]]);
+      const step = curve([[0, 0.02], [0.38, 0.02], [0.58, 0.42], [1.0, 0.42], [1.22, 0.02], [1.3, 0.02]]);
+      const lift = curve([[0, 0], [0.38, 0], [0.48, 0.08], [0.58, 0], [1.0, 0], [1.11, 0.05], [1.22, 0], [1.3, 0]]);
       return (p: Pose, t: number) => {
         const yw = yaw(t);
         const lg = lunge(t);
         const k = clamp(lg / 0.2, 0, 1);
         const back = clamp(-lg / 0.08, 0, 1);
-        p.hips(0, drop(t), lg, 4 + 0.25 * yw, yw * 0.45, -0.05 * yw);
+        // the hips come round a frame ahead of the chest, and the arm is dragged after both
+        const hy = yaw(t + 0.035);
+        p.hips(0, drop(t), lg, 4 + 0.25 * hy, hy * 0.45, -0.05 * hy);
         p.spine(6 + 0.3 * yw, yw * 0.75, -0.1 * yw);
-        p.head(-4, -yw * 0.95, 0);
-        p.arm('R', { raise: raise(t), fwd: across(t), elbow: elbow(t), twist: twist(t), swing: -5 * (1 - back) * (1 - k), shrug: 8 * back });
+        p.head(-4, -(hy * 0.45 + yw * 0.75) * 0.8, 0);
+        p.arm('R', { raise: raise(t), fwd: across(t), elbow: elbow(t), twist: twist(t), swing: -5 * (1 - back) * (1 - k), shrug: 8 * back + 5 * pulse(t, 0.5, 0.6, 0.7, 0.95), wrist: [-30 * back + 40 * pulse(t, 0.56, 0.64, 0.8, 1.1), 0, 0] });
         // the other arm points the way, then is pulled in as the throw comes through
         p.arm('L', mixArm(mixArm(REST, { raise: -12, fwd: 64, elbow: 12, twist: 0 }, back), { raise: -50, swing: -40, elbow: 60, twist: -10 }, k));
         p.fingers('L', 0.4).fingers('R', lerp(lerp(0.45, 0.95, smoothstep(0, 0.2, t)), lerp(0.05, 0.45, smoothstep(0.9, 1.3, t)), smoothstep(0.55, 0.62, t)));
@@ -710,9 +924,13 @@ export const STORY: Record<string, ClipDef> = {
     duration: 2,
     loop: true,
     fn: (p, _t, u) => {
+      // light on the feet: the knees give and come back without a jolt at either end, the fists ride it, and the weight rocks between the feet
       const b = sin(u * TAU * 2);
-      const bounce = Math.abs(sin(u * TAU * 2));
+      const bounce = 0.5 - 0.5 * cos(u * TAU * 4);
       guardArmed(p, b, bounce);
+      p.hipsOffset.z += 0.012 * sin(u * TAU);
+      p.hipsOffset.x += 0.004 * (1 - cos(u * TAU));
+      p.q.Chest.multiply(rz(1.2 * sin(u * TAU * 2)));
     },
   },
 
@@ -724,13 +942,17 @@ export const STORY: Record<string, ClipDef> = {
     fn: (() => {
       // a dip back, the rear hand driven straight through from the hip and the back foot, held, and back to guard
       const k = curve([[0, 0], [0.14, -0.25], [0.26, 1.1], [0.36, 1], [0.48, 0.9], [0.8, 0]]);
+      // the hips turn first and carry the weight forward, the shoulders a frame after, the fist last
+      const body = curve([[0, 0], [0.1, -0.22], [0.24, 1.04], [0.36, 1], [0.5, 0.88], [0.8, 0]]);
       return (p: Pose, t: number) => {
         const v = k(t);
         const c = clamp(v, 0, 1);
+        const h = body(t), hc = clamp(h, 0, 1), sh = body(t - 0.02);
         guard(p, 0, 0);
-        p.hips(0, -0.1 - 0.03 * c, 0.08 * c, 6 + 4 * c, -28 + 46 * v, 0);
-        p.spine(10, -10 + 30 * v, 0);
-        p.head(4, (38 - 76 * v) * 0.9, 0);
+        p.hips(0, -0.1 - 0.03 * hc, 0.05 * h, 6 + 4 * hc, -28 + 44 * h, 0);
+        p.spine(10, -10 + 30 * sh, 0);
+        p.head(4, 34 - (44 * h + 30 * sh) * 0.9, 0);
+        p.arm('R', { ...REST, shrug: 6 + 6 * c });
         p.reach('R', { at: mix3(GUARD_R, [0.03, 0.14, 0.78], c), space: 'body', elbow: [0.4, -1, 0], roll: -80 * c });
         p.reach('L', { at: mix3(GUARD_L, [0.1, 0.12, 0.16], c), space: 'body', elbow: [0.3, -1, 0] });
         p.foot('R', { x: -0.06, z: -0.24, yaw: 50 - 28 * c, pitch: 16 + 22 * c });
@@ -744,20 +966,22 @@ export const STORY: Record<string, ClipDef> = {
     duration: 1,
     loop: false,
     fn: (() => {
-      const up = curve([[0, 0], [0.22, 1], [0.62, 1], [1, 0]]); // knee brought up
+      const up = curve([[0, 0], [0.07, 0], [0.24, 1], [0.62, 1], [0.86, 0], [1, 0]]); // knee brought up
+      const over = curve([[0, 0], [0.16, 1], [0.7, 1], [1, 0]]); // the weight is on the other leg before the foot leaves, and stays until it is back
       const ext = curve([[0, 0], [0.26, 0], [0.38, 1.05], [0.46, 1], [0.58, 0.15], [1, 0]]); // and the foot snapped out
       return (p: Pose, t: number) => {
         stand(p);
         const k = up(t);
         const e = ext(t);
-        // weight over the standing leg, leaning away from the kick
-        p.hips(0.07 * k, -0.03 - 0.02 * k, -0.07 * e, -9 * e - 2 * k, 6 * k, -4 * k);
-        p.spine(-10 * e + 6 * k * (1 - e), 0, 0);
+        const w = over(t);
+        // weight over the standing leg, leaning away from the kick; the hips go into it and the knee of the standing leg gives as it lands
+        p.hips(0.08 * w, -0.03 - 0.02 * w - 0.02 * e, -0.07 * e, -9 * e - 2 * k, 6 * w + 8 * e, -4 * w);
+        p.spine(-10 * e + 6 * k * (1 - e), -10 * e, 3 * w);
         p.head(9 * e, 0, 0);
-        p.arm('L', mixArm(REST, { raise: -40, swing: 26, elbow: 100, twist: 30 }, k));
-        p.arm('R', mixArm(REST, { raise: -46, swing: -22 * e + 14, elbow: 96, twist: 30 }, k));
-        p.fingers('both', lerp(0.45, 1, k));
-        p.foot('L', { x: lerp(0.06, 0.03, k), z: 0.02, yaw: 18 + 12 * k });
+        p.arm('L', mixArm(REST, { raise: -40, swing: 26 + 10 * e, elbow: 100, twist: 30 }, w));
+        p.arm('R', mixArm(REST, { raise: -46, swing: -30 * e + 14, elbow: 96 - 30 * e, twist: 30 }, over(t - 0.03)));
+        p.fingers('both', lerp(0.45, 1, w));
+        p.foot('L', { x: 0.06, z: 0.02, yaw: 18 });
         p.foot('R', { x: -0.06, z: -0.02 + 0.25 * k + 0.6 * e, y: 0.44 * k + 0.13 * e, pitch: 34 * k * (1 - e) - 8 * e, yaw: 14 });
       };
     })(),
@@ -772,10 +996,10 @@ export const STORY: Record<string, ClipDef> = {
       const b = sin(u * TAU * 2);
       // braced behind crossed forearms, chin tucked
       p.hips(0, -0.14 - 0.006 * b, -0.05, 8, -14, 0);
-      p.spine(14, -6, 0);
-      p.head(12, 20, 0);
-      p.arm('L', { ...REST, shrug: 10 });
-      p.arm('R', { ...REST, shrug: 10 });
+      p.spine(14 + 1.2 * b, -6, 0);
+      p.head(12 - 0.8 * b, 20, 0);
+      p.arm('L', { ...REST, shrug: 10 + 1.5 * b });
+      p.arm('R', { ...REST, shrug: 12 + 1.5 * b });
       p.reach('L', { at: [-0.04, 0.31 + 0.004 * b, 0.27], space: 'body', elbow: [0.5, -1, 0.1] });
       p.reach('R', { at: [-0.04, 0.26 + 0.004 * b, 0.31], space: 'body', elbow: [0.5, -1, 0.1] });
       p.fingers('both', 1);
@@ -790,19 +1014,293 @@ export const STORY: Record<string, ClipDef> = {
     duration: 0.7,
     loop: false,
     fn: (() => {
-      const k = curve([[0, 0], [0.1, 1.15], [0.2, 1], [0.34, 0.8], [0.7, 0]]);
+      // the chest takes it and is gone at once; the hips are dragged after, and are back over the front foot before the other steps in
+      const k = curve([[0, 0], [0.09, 1.15], [0.2, 1], [0.34, 0.75], [0.7, 0]]);
+      const hip = curve([[0, 0], [0.14, 1.08], [0.24, 1], [0.34, 0.7], [0.5, 0.12], [0.7, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = k(t), h = hip(t);
+        const c = clamp(v, 0, 1);
+        const [back, up] = stepped(t, 0, 0.15, 0.06), [home, up2] = stepped(t, 0.46, 0.67, 0.05);
+        // knocked back and round by a blow to the shoulder, a foot thrown out behind to stay up
+        p.hips(0.03 * h + 0.075 * pulse(t, 0.34, 0.47, 0.6, 0.7), -0.03 - 0.05 * clamp(h, 0, 1), -0.12 * h, -10 * h, 16 * h, 4 * h);
+        p.spine(-18 * v, 22 * v, 6 * v);
+        p.head(-16 * k(t - 0.04) + 10 * pulse(t, 0, 0.05, 0.06, 0.16), 20 * k(t - 0.04), 8 * v);
+        // the arms are left behind by the trunk and come after it, the one on the side that was hit first
+        p.arm('L', mixArm(REST, { raise: -42, swing: 4, elbow: 54, twist: 10 }, clamp(k(t - 0.03), 0, 1)));
+        p.arm('R', mixArm(REST, { raise: -44, swing: -30, elbow: 70, twist: 0 }, clamp(k(t - 0.06), 0, 1)));
+        p.fingers('both', lerp(0.45, 0.15, c));
+        p.foot('R', { x: -0.07, z: -0.02 - 0.22 * (back - home), y: up + up2, yaw: 24 });
+      };
+    })(),
+  },
+
+  HitHead: {
+    label: 'Hit: head',
+    group: 'Fight',
+    duration: 0.75,
+    loop: false,
+    fn: (() => {
+      const k = curve([[0, 0], [0.07, 1.2], [0.16, 1], [0.32, 0.7], [0.75, 0]]);
+      // the head goes first, the chest is pulled after it, the hips last; they are back over the front foot before the other steps in
+      const hip = curve([[0, 0], [0.16, 1.06], [0.26, 1], [0.36, 0.7], [0.52, 0.12], [0.75, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = k(t), tr = k(t - 0.04), h = hip(t);
+        const c = clamp(tr, 0, 1);
+        const [back, up] = stepped(t, 0.02, 0.18, 0.05), [home, up2] = stepped(t, 0.5, 0.71, 0.04);
+        // the head thrown back and round by a blow to the jaw, the trunk after it and a foot back to stay up
+        p.hips(-0.02 * h - 0.075 * pulse(t, 0.38, 0.51, 0.64, 0.74), -0.03 - 0.03 * clamp(h, 0, 1), -0.07 * h, -5 * h, -8 * h, -3 * h);
+        p.spine(-12 * tr, -10 * tr, -4 * tr);
+        p.head(-26 * v, -30 * v, -12 * v);
+        p.arm('L', mixArm(REST, { raise: -50, swing: -16, elbow: 38, twist: 0 }, clamp(k(t - 0.07), 0, 1)));
+        p.arm('R', mixArm(REST, { raise: -44, swing: -28, elbow: 52, twist: 0 }, clamp(k(t - 0.1), 0, 1)));
+        p.fingers('both', lerp(0.45, 0.2, c));
+        p.foot('L', { x: 0.07, z: 0.02 - 0.18 * (back - home), y: up + up2, yaw: 22 });
+      };
+    })(),
+  },
+
+  HitGut: {
+    label: 'Hit: body',
+    group: 'Fight',
+    duration: 0.95,
+    loop: false,
+    fn: (() => {
+      const k = curve([[0, 0], [0.1, 1.15], [0.22, 1], [0.5, 0.85], [0.95, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = k(t), sp = k(t - 0.03);
+        const c = clamp(v, 0, 1);
+        // folded over a blow to the belly: the hips go back, the knees give, the trunk comes down over it, the head and the hands a moment after
+        p.hips(0, -0.03 - 0.08 * c, -0.1 * v, 12 * v, 0, 0);
+        p.spine(30 * sp, 3 * sp, 0);
+        p.head(12 * k(t - 0.07) - 8 * pulse(t, 0, 0.05, 0.06, 0.18), 0, 3 * sp);
+        p.arm('L', { ...REST, shrug: 8 * c }).arm('R', { ...REST, shrug: 10 * c });
+        p.reach('R', { at: [0.05, 0.1, 0.17], space: 'hips', elbow: [1, -0.5, -0.2], mix: clamp(k(t - 0.05), 0, 1) });
+        p.reach('L', { at: [0.03, 0.06, 0.18], space: 'hips', elbow: [1, -0.5, -0.2], mix: clamp(k(t - 0.09), 0, 1) });
+        p.fingers('both', lerp(0.45, 0.3, c));
+      };
+    })(),
+  },
+
+  Stagger: {
+    label: 'Stagger',
+    group: 'Fight',
+    duration: 1.4,
+    loop: false,
+    fn: (() => {
+      // the chest is pushed back at once; the hips are carried after it over two steps, and brought back over two more
+      const k = curve([[0, 0], [0.09, 1.15], [0.24, 1], [0.7, 0.6], [1.4, 0]]);
+      const hip = curve([[0, 0], [0.2, 0.62], [0.42, 1.05], [0.56, 1], [0.76, 0.86], [1.02, 0.34], [1.3, 0], [1.4, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = k(t), h = hip(t);
+        const c = clamp(v, 0, 1);
+        // each foot moves only while it is up: right back, left back, then left home and right home, the weight on the other each time
+        const [r1, ry1] = stepped(t, 0.02, 0.2, 0.06), [l1, ly1] = stepped(t, 0.24, 0.44, 0.05);
+        const [l2, ly2] = stepped(t, 0.72, 0.96, 0.04), [r2, ry2] = stepped(t, 1.04, 1.28, 0.05);
+        // shoved in the chest: thrown back onto the heels, the arms out in front for balance, two steps to catch it
+        p.hips(-0.11 * pulse(t, 0.12, 0.25, 0.4, 0.5) - 0.07 * pulse(t, 0.58, 0.72, 0.92, 1.02) + 0.07 * pulse(t, 0.96, 1.05, 1.24, 1.36), -0.03 - 0.06 * clamp(h, 0, 1), -0.2 * h, -12 * v, 0, 0);
+        p.spine(-16 * v + 10 * pulse(t, 0.3, 0.55, 0.7, 1.0), 0, 0);
+        p.head(-8 * k(t - 0.05) + 12 * pulse(t, 0, 0.05, 0.07, 0.2), 0, 0);
+        // the arms are left where they were as the chest goes, and come up in front to keep it from going over
+        p.arm('L', mixArm(REST, { raise: -26, swing: 34, elbow: 44, twist: 0 }, clamp(k(t - 0.05), 0, 1)));
+        p.arm('R', mixArm(REST, { raise: -32, swing: 28, elbow: 52, twist: 0 }, clamp(k(t - 0.08), 0, 1)));
+        p.fingers('both', lerp(0.45, 0.1, c));
+        p.foot('R', { x: -0.07, z: -0.02 - 0.3 * (r1 - r2), y: ry1 + ry2, yaw: 24 });
+        p.foot('L', { x: 0.07, z: 0.02 - 0.2 * (l1 - l2), y: ly1 + ly2, yaw: 18 });
+      };
+    })(),
+  },
+
+  Stumble: {
+    label: 'Stumble',
+    group: 'Fight',
+    duration: 1.4,
+    loop: false,
+    fn: (() => {
+      // struck from behind: the chest is thrown forward, the hips are carried after it over two steps and brought back over two more
+      const k = curve([[0, 0], [0.09, 1.15], [0.24, 1], [0.7, 0.6], [1.4, 0]]);
+      const hip = curve([[0, 0], [0.2, 0.62], [0.42, 1.05], [0.56, 1], [0.76, 0.86], [1.02, 0.34], [1.3, 0], [1.4, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = k(t), h = hip(t);
+        const c = clamp(v, 0, 1);
+        // each foot moves only while it is up: right forward, left forward, then left home and right home, the weight on the other each time
+        const [r1, ry1] = stepped(t, 0.02, 0.2, 0.06), [l1, ly1] = stepped(t, 0.24, 0.44, 0.05);
+        const [l2, ly2] = stepped(t, 0.72, 0.96, 0.04), [r2, ry2] = stepped(t, 1.04, 1.28, 0.05);
+        p.hips(-0.11 * pulse(t, 0.12, 0.25, 0.4, 0.5) - 0.07 * pulse(t, 0.58, 0.72, 0.92, 1.02) + 0.07 * pulse(t, 0.96, 1.05, 1.24, 1.36), -0.03 - 0.06 * clamp(h, 0, 1), 0.22 * h, 13 * v, 0, 0);
+        p.spine(20 * v - 9 * pulse(t, 0.3, 0.55, 0.7, 1.0), 0, 0);
+        // the head is left behind for a moment, then looks at the ground coming up
+        p.head(10 * k(t - 0.05) - 14 * pulse(t, 0, 0.05, 0.07, 0.2), 0, 0);
+        // the arms go out in front and wide, for whatever is there to fall on
+        p.arm('L', mixArm(REST, { raise: -34, swing: 20, elbow: 30, twist: 0 }, clamp(k(t - 0.05), 0, 1)));
+        p.arm('R', mixArm(REST, { raise: -42, swing: 14, elbow: 22, twist: 0 }, clamp(k(t - 0.08), 0, 1)));
+        p.fingers('both', lerp(0.45, 0.05, c));
+        p.foot('R', { x: -0.07, z: -0.02 + 0.34 * (r1 - r2), y: ry1 + ry2, yaw: 24 });
+        p.foot('L', { x: 0.07, z: 0.02 + 0.22 * (l1 - l2), y: ly1 + ly2, yaw: 18 });
+      };
+    })(),
+  },
+
+  StaggerSide: {
+    label: 'Stagger aside',
+    group: 'Fight',
+    duration: 1.4,
+    loop: false,
+    fn: (() => {
+      // struck on its right side: thrown to its left (mirrored for the other side), caught with the left foot out wide and the right brought after it
+      const k = curve([[0, 0], [0.09, 1.15], [0.24, 1], [0.7, 0.6], [1.4, 0]]);
+      const hip = curve([[0, 0], [0.2, 0.62], [0.42, 1.05], [0.56, 1], [0.76, 0.86], [1.02, 0.34], [1.3, 0], [1.4, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = k(t), h = hip(t);
+        const c = clamp(v, 0, 1);
+        // left out, right after it, then right home and left home: a foot moves only while it is up
+        const [l1, ly1] = stepped(t, 0.02, 0.2, 0.06), [r1, ry1] = stepped(t, 0.24, 0.44, 0.05);
+        const [r2, ry2] = stepped(t, 0.72, 0.96, 0.04), [l2, ly2] = stepped(t, 1.04, 1.28, 0.05);
+        p.hips(0.2 * h + 0.17 * pulse(t, 0.14, 0.25, 0.4, 0.5) + 0.06 * pulse(t, 0.58, 0.72, 0.92, 1.02) - 0.15 * pulse(t, 0.96, 1.05, 1.24, 1.36), -0.03 - 0.05 * clamp(h, 0, 1), 0, 2 * v, 0, -9 * v);
+        p.spine(4 * v, 0, -14 * v + 9 * pulse(t, 0.3, 0.55, 0.7, 1.0));
+        p.head(0, 0, 9 * k(t - 0.05) - 12 * pulse(t, 0, 0.05, 0.07, 0.2));
+        // the arm on the side it is going to is flung out over the ground, the other comes up across
+        p.arm('L', mixArm(REST, { raise: 36, swing: 8, elbow: 26, twist: 0 }, clamp(k(t - 0.05), 0, 1)));
+        p.arm('R', mixArm(REST, { raise: 22, swing: 12, elbow: 48, twist: 0 }, clamp(k(t - 0.08), 0, 1)));
+        p.fingers('both', lerp(0.45, 0.1, c));
+        p.foot('L', { x: 0.07 + 0.32 * (l1 - l2), z: 0.02, y: ly1 + ly2, yaw: 22 });
+        p.foot('R', { x: -0.07 + 0.2 * (r1 - r2), z: -0.02, y: ry1 + ry2, yaw: 20 });
+      };
+    })(),
+  },
+
+  Shove: {
+    label: 'Shove',
+    group: 'Fight',
+    duration: 1.0,
+    loop: false,
+    fn: (() => {
+      // the hands come up to the chest unhurried; it is the push that is fast
+      const k = curve([[0, 0], [0.19, -0.3], [0.3, 1.06], [0.42, 1], [1.0, 0]]);
+      // the body starts first and is still going forward as the hands land
+      const body = curve([[0, 0], [0.15, -0.3], [0.36, 1.04], [0.5, 1], [1.0, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = k(t), h = body(t);
+        const c = clamp(v, 0, 1);
+        const on = pulse(t, 0, 0.22, 0.6, 0.95);
+        // both palms drawn back to the chest and thrown out, the weight behind them: off the rear foot, which is left on its toes
+        p.hips(0, -0.05 - 0.09 * clamp(-h, 0, 1) - 0.02 * clamp(h, 0, 1), 0.12 * h, 12 * h, 4 * h, 0);
+        p.spine(14 * h - 5 * pulse(t, 0.26, 0.32, 0.4, 0.6), 0, 0);
+        p.head(-10 * c, -4 * h, 0);
+        p.arm('L', { ...REST, wrist: [-50 * on, 0, 0], shrug: 6 * on + 5 * c });
+        p.arm('R', { ...REST, wrist: [-50 * on, 0, 0], shrug: 6 * on + 7 * c });
+        p.reach('L', { at: [0.1, 0.05, 0.22 + 0.29 * k(t - 0.015)], space: 'body', elbow: [0.6, -1, 0], roll: -85, mix: on });
+        p.reach('R', { at: [0.1, 0.07, 0.22 + 0.3 * v], space: 'body', elbow: [0.7, -1, 0], roll: -85, mix: on });
+        p.foot('R', { x: -0.06, z: -0.02, yaw: 14, pitch: 30 * clamp(h, 0, 1) });
+        p.fingers('both', lerp(0.45, 0.05, on));
+      };
+    })(),
+  },
+
+  Duck: {
+    label: 'Duck',
+    group: 'Fight',
+    duration: 0.9,
+    loop: false,
+    fn: (() => {
+      const up = curve([[0, 1], [0.52, 1], [0.66, 0.8], [0.84, 0.1], [0.9, 0]]);
+      // the head and the shoulders are pulled in at once; the body can only fall after them
+      const tuck = curve([[0, 0], [0.12, 1], [0.5, 1], [0.9, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const c = dropped(t, 0.3) * up(t), tk = tuck(t);
+        // dropped under a high blow, the legs let go and the fall caught low, fists up, eyes still on whoever threw it
+        p.hips(0, -0.03 - 0.46 * c - 0.02 * settle(t - 0.3, 3, 9), -0.1 * c, 20 * c, 0, 0);
+        p.spine(14 * tk + 26 * c, 0, 0);
+        p.head(14 * tk - 48 * c, 0, 0);
+        p.arm('L', { ...REST, shrug: 14 * tk }).arm('R', { ...REST, shrug: 14 * tk });
+        p.reach('L', { at: [0.02, 0.2, 0.22], space: 'body', elbow: [0.5, -1, 0.1], mix: smoothstep(0, 0.2, t) * smoothstep(0.9, 0.6, t) });
+        p.reach('R', { at: [0.02, 0.16, 0.26], space: 'body', elbow: [0.5, -1, 0.1], mix: smoothstep(0.03, 0.24, t) * smoothstep(0.9, 0.6, t) });
+        p.fingers('both', lerp(0.45, 0.9, c));
+      };
+    })(),
+  },
+
+  HandsUp: {
+    label: 'Hands up',
+    group: 'Feel',
+    duration: 3.2,
+    loop: false,
+    fn: (() => {
+      const k = curve([[0, 0], [0.35, 1.08], [0.5, 1], [2.6, 1], [3.2, 0]]);
       return (p: Pose, t: number) => {
         stand(p);
         const v = k(t);
         const c = clamp(v, 0, 1);
-        // knocked back and round by a blow to the shoulder, a foot thrown out behind to stay up
-        p.hips(0.03 * v, -0.03 - 0.05 * c, -0.12 * v, -10 * v, 16 * v, 4 * v);
-        p.spine(-18 * v, 22 * v, 6 * v);
-        p.head(-16 * v, 20 * v, 8 * v);
-        p.arm('L', mixArm(REST, { raise: -30, swing: 20, elbow: 60, twist: 10 }, c));
-        p.arm('R', mixArm(REST, { raise: -44, swing: -30, elbow: 70, twist: 0 }, c));
-        p.fingers('both', lerp(0.45, 0.15, c));
-        p.foot('R', { x: -0.07, z: -0.02 - 0.22 * c, y: hopOver(t / 0.14, 0.06) + hopOver((t - 0.42) / 0.24, 0.05), yaw: 24 });
+        // both open hands up beside the head, a little back from whatever is pointed this way
+        p.hips(0, -0.03, -0.03 * c, -3 * c, 0, 0);
+        const br = sin(t * TAU * 0.6) * c;
+        p.spine(-5 * v + 1.2 * br, 0, 1.5 * c);
+        p.head(-4 * c, 0, -2 * c);
+        // not twins: the left comes up a moment after the right and stops a little lower; both ride the breath, and tremble
+        const cl = clamp(k(t - 0.05), 0, 1);
+        p.arm('R', { ...REST, shrug: 12 * c + 1.5 * br });
+        p.arm('L', { ...REST, shrug: 10 * cl + 1.5 * br });
+        p.reach('R', { at: [0.25, 0.34 + 0.006 * sin(t * TAU * 3) + 0.006 * br, 0.08], space: 'body', elbow: [0.4, -1, 0], roll: -85, mix: c });
+        p.reach('L', { at: [0.27, 0.31 + 0.006 * sin(t * TAU * 3 + 1.3) + 0.006 * br, 0.07], space: 'body', elbow: [0.4, -1, 0], roll: -80, mix: cl });
+        p.fingers('both', lerp(0.45, 0.05, c));
+      };
+    })(),
+  },
+
+  Comfort: {
+    label: 'Comfort',
+    group: 'Talk',
+    duration: 3.0,
+    loop: false,
+    fn: (() => {
+      const k = curve([[0, 0], [0.7, 1], [2.3, 1], [3.0, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const c = clamp(k(t), 0, 1);
+        const pat = sin((t - 0.9) * TAU * 1.5) * pulse(t, 0.9, 1.0, 2.0, 2.2);
+        // a hand laid on the other one's shoulder, and left there: leaning in, the head on one side
+        // the eyes go first, the body leans after them, the hand comes last
+        const see = clamp(k(t + 0.15), 0, 1), br = sin(t * TAU * 0.45) * c;
+        p.hips(0, -0.03, 0.05 * c, 4 * c, 0, 0);
+        p.spine(6 * c + 0.8 * br, 8 * c, 0);
+        p.head(8 * see, -6 * see, 6 * c);
+        p.arm('R', { ...REST, wrist: [-20 * c, 0, 0], shrug: 5 * c });
+        p.arm('L', { ...REST, swing: -5 + 4 * c, elbow: 30 + 6 * c });
+        p.reach('R', { at: [0.1, 0.14 + 0.012 * pat, 0.5], space: 'body', elbow: [0.6, -1, 0], roll: -30, mix: c });
+        p.fingers('R', lerp(0.45, 0.2, c));
+        p.foot('L', { x: 0.06, z: 0.06, yaw: 16 });
+        p.foot('R', { x: -0.06, z: -0.04, yaw: 14 });
+      };
+    })(),
+  },
+
+  Hug: {
+    label: 'Hug',
+    group: 'Talk',
+    duration: 3.2,
+    loop: false,
+    fn: (() => {
+      const k = curve([[0, 0], [0.8, 1], [2.4, 1], [3.2, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const c = clamp(k(t), 0, 1);
+        // leaning in with both arms round the other one, the right over and the left under, the head past theirs
+        p.hips(0, -0.03, 0.08 * c, 6 * c, 0, 0);
+        // held a little tighter once the arms are round, and breathing
+        const hold = pulse(t, 0.8, 1.1, 2.0, 2.4), br = sin(t * TAU * 0.5) * hold;
+        p.spine(10 * c + 3 * hold + 0.8 * br, 0, 2 * c);
+        p.head(4 * c, 26 * c, 10 * c);
+        p.arm('L', { ...REST, shrug: 5 * c }).arm('R', { ...REST, shrug: 8 * c });
+        // the under arm is there a moment before the over arm
+        p.reach('R', { at: [-0.1, 0.1, 0.42 - 0.02 * hold], space: 'body', elbow: [1, -0.4, 0], mix: c });
+        p.reach('L', { at: [-0.1, -0.06, 0.42 - 0.02 * hold], space: 'body', elbow: [1, -0.6, 0], mix: clamp(k(t + 0.06), 0, 1) });
+        p.fingers('both', lerp(0.45, 0.25, c));
       };
     })(),
   },
@@ -825,10 +1323,13 @@ export const STORY: Record<string, ClipDef> = {
         // the knees give, the body goes over backwards and comes to rest on its back
         p.hips(0.02 * bk, -0.03 - 0.97 * k - 0.1 * bk * (1 - k), -0.5 * k, -88 * Math.pow(Math.min(k, 1), 1.3) + 10 * bk * (1 - k), 0, 0);
         p.spine(-12 * bk * (1 - k), 0, 0);
-        p.head(-16 * bk * (1 - k), 28 * lie, 0);
-        const arm = mixArm(mixArm(REST, FLUNG, clamp(bk * 1.4, 0, 1)), LAID, smoothstep(0.6, 1, k));
+        // the head is the last thing down, and rocks once; the arms come to rest after the back does, one after the other
+        p.head(-16 * bk * (1 - k) + 22 * pulse(t, 0.8, 1.0, 1.08, 1.22) + 6 * settle(t - 1.12, 2.5, 6), 28 * lie, 0);
+        const flung = clamp(bk * 1.4, 0, 1);
+        const arm = mixArm(mixArm(REST, FLUNG, flung), LAID, smoothstep(0.6, 1, clamp(fall(t - 0.08), 0, 1)));
+        const armR = mixArm(mixArm(REST, FLUNG, flung), LAID, smoothstep(0.6, 1, clamp(fall(t - 0.16), 0, 1)));
         p.arm('L', arm);
-        p.arm('R', { ...arm, raise: (arm.raise ?? 0) - 12 * lie, elbow: (arm.elbow ?? 0) + 30 * lie });
+        p.arm('R', { ...armR, raise: (armR.raise ?? 0) - 12 * lie, elbow: (armR.elbow ?? 0) + 30 * lie });
         p.fingers('both', 0.3);
         p.foot('L', { x: lerp(0.06, 0.1, lie), z: lerp(0.02, 0.66, lie), pitch: lerp(0, -70, lie), yaw: lerp(18, 34, lie) });
         p.foot('R', { x: lerp(-0.06, -0.13, lie), z: lerp(-0.02, 0.5, lie), pitch: lerp(0, -46, lie), yaw: lerp(14, 42, lie) });
@@ -874,23 +1375,32 @@ export const STORY: Record<string, ClipDef> = {
     fn: (() => {
       const turn = curve([[0, 0], [0.4, 1], [1.95, 1], [2.4, 0]]);
       const draw = curve([[0, 0], [0.5, 0], [1.1, 1], [1.6, 1.02], [2.4, 1]]);
+      // a small jump round to side-on and one back: the knees give, the feet are off the floor for a fifth of a second and turn only then, and the landing is taken up
+      const AIR = 0.2;
+      const jump = (t: number, t0: number): [number, number] => {
+        const up = t > t0 && t < t0 + AIR ? flight(t, t0, t0 + AIR, 0, 0) : 0;
+        return [up, up - 0.04 * pulse(t, t0 - 0.1, t0 - 0.03, t0 - 0.03, t0) - 0.05 * pulse(t, t0 + AIR, t0 + AIR + 0.05, t0 + AIR + 0.05, t0 + AIR + 0.24)];
+      };
       return (p: Pose, t: number) => {
         stand(p);
         const k = turn(t);
+        const [up1, y1] = jump(t, 0.1), [up2, y2] = jump(t, 2.08);
+        const kf = smoothstep(0.1, 0.1 + AIR, t) * (1 - smoothstep(2.08, 2.08 + AIR, t));
         const d = draw(t);
         const loose = smoothstep(1.62, 1.68, t);
         // side-on to the target: bow arm out along the line of the shot, string hand drawn back to the jaw and let fly
-        p.hips(0, -0.03 - 0.03 * k + hopOver(t / 0.36, 0.02) + hopOver((t - 2.0) / 0.36, 0.02), 0, 0, -70 * k, 0);
+        p.hips(0, -0.03 - 0.03 * k + y1 + y2, 0, 0, -70 * k, 0);
         p.spine(-3 * k, -12 * k, -3 * k);
         p.head(0, 78 * k, 0);
         p.arm('L', { ...REST, shrug: 4 * k });
         p.reach('L', { at: [0.72, 0.17, 0.05], elbow: [0, -1, -0.3], mix: k });
         p.arm('R', { ...REST, shrug: 6 * k });
-        p.reach('R', { at: mix3([-0.4, 0.14, 0.12], [0.07 + 0.12 * loose, 0.28, 0.03], d), elbow: [0.2, 0.35, -1], mix: k });
+        // (the string hand starts in front of the chest, as far across as a shoulder brings an arm, and the elbow goes round the outside to come up behind)
+        p.reach('R', { at: mix3([-0.2, 0.14, 0.3], [0.07 + 0.12 * loose, 0.28, 0.03], d), elbow: mix3(mix3([0.3, -1, 0.5], [1, -0.1, 0], smoothstep(0, 0.5, d)), [0.2, 0.35, -1], smoothstep(0.5, 1, d)), mix: k });
         p.fingers('L', lerp(0.45, 0.9, k)).fingers('R', lerp(lerp(0.45, 0.8, k), 0.1, loose * k));
-        const hop = hopOver(t / 0.36, 0.05) + hopOver((t - 2.0) / 0.36, 0.05);
-        p.foot('L', { x: 0, z: 0.02 + 0.2 * k, y: hop, yaw: lerp(18, -55, k) });
-        p.foot('R', { x: 0, z: -0.02 - 0.2 * k, y: hop, yaw: lerp(14, 75, k) });
+        const hop = 1.25 * (up1 + up2);
+        p.foot('L', { x: lerp(0.06, 0, kf), z: 0.02 + 0.2 * kf, y: hop, pitch: 300 * hop, yaw: lerp(18, -55, kf) });
+        p.foot('R', { x: lerp(-0.06, 0, kf), z: -0.02 - 0.2 * kf, y: hop, pitch: 300 * hop, yaw: lerp(14, 75, kf) });
       };
     })(),
   },
@@ -919,4 +1429,15 @@ export function guard(p: Pose, b: number, bounce: number): void {
   p.fingers('both', 1);
   p.foot('L', { x: 0.04, z: 0.22, yaw: 0 });
   p.foot('R', { x: -0.06, z: -0.24, yaw: 50, pitch: 16 });
+}
+
+/** A step taken between two moments: 0 to 1 for where the foot goes, and how high it is on the way (leg lengths). A foot moves only while it is up. */
+export function stepped(t: number, from: number, to: number, high = 0.05): [number, number] {
+  return [smoothstep(from, to, t), hopOver((t - from) / (to - from), high)];
+}
+
+/** A drop that is caught: 0 to 1 over `time`, a fall for most of it and stopped `brake` times as hard at the end, as a body is that lets its legs go. */
+export function dropped(t: number, time: number, brake = 2.5): number {
+  const k = clamp(t / time, 0, 1), k1 = brake / (1 + brake);
+  return k < k1 ? (k * k) / k1 : 1 - ((1 - k) * (1 - k)) / (1 - k1);
 }

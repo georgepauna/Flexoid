@@ -8,7 +8,7 @@ export interface BodyParams {
   chest: number;
   waist: number;
   hips: number;
-  /** 0..1 */
+  /** 0..1.5 */
   bust: number;
   /** 0..1 */
   belly: number;
@@ -37,6 +37,8 @@ export interface BodyParams {
   mouthWidth: number;
   /** -1..1: the outer corners of the eyes turned down, level with the stylised default (0), or turned up. */
   eyeTilt: number;
+  /** 0..1: how far the fingernails run out past the fingertips. */
+  nails: number;
 }
 
 export interface ParamSpec {
@@ -56,7 +58,7 @@ export const BODY_PARAMS: ParamSpec[] = [
   { key: 'chest', label: 'Chest', min: 0.8, max: 1.45, def: 1, group: 'Build', about: 'Depth and width of the rib cage. 1 is a deep, athletic chest.' },
   { key: 'waist', label: 'Waist', min: 0.75, max: 1.6, def: 1, group: 'Build', about: 'Girth at the waist. Under 0.9 is narrow; over 1.15 reads as stout.' },
   { key: 'hips', label: 'Hips', min: 0.8, max: 1.4, def: 1, group: 'Build', about: 'Width of the hips.' },
-  { key: 'bust', label: 'Bust', min: 0, max: 1, def: 0, group: 'Build', about: '0 is a flat chest, 1 a full bust.' },
+  { key: 'bust', label: 'Bust', min: 0, max: 1.5, def: 0, group: 'Build', about: '0 is a flat chest, 1 a full bust, 1.5 a very full one.' },
   { key: 'belly', label: 'Belly', min: 0, max: 1, def: 0, group: 'Build', about: '0 is a flat stomach, 1 a big round belly.' },
   { key: 'arms', label: 'Arm thickness', min: 0.7, max: 1.7, def: 1, group: 'Build', about: 'Thickness of the arms: muscle or bulk. 1 is strong, 0.8 thin, 1.4 a strongman.' },
   { key: 'legs', label: 'Leg thickness', min: 0.7, max: 1.6, def: 1, group: 'Build', about: 'Thickness of the legs.' },
@@ -67,9 +69,9 @@ export const BODY_PARAMS: ParamSpec[] = [
   { key: 'hands', label: 'Hand size', min: 0.8, max: 1.5, def: 1, group: 'Proportions', about: 'Hand size. 1 is the oversized comic-book hand; 0.85 is natural.' },
   { key: 'feet', label: 'Foot size', min: 0.8, max: 1.5, def: 1, group: 'Proportions', about: 'Foot size. 1 is large; 0.85 is natural.' },
   { key: 'jaw', label: 'Jaw width', min: 0.75, max: 1.25, def: 1, group: 'Face', about: 'Jaw width: 0.8 narrow and soft, 1.2 square and heavy.' },
-  { key: 'eyeSize', label: 'Eye size', min: 0.6, max: 1.6, def: 1, group: 'Face', about: 'Eye size. Larger eyes read as younger and softer.' },
-  { key: 'eyeSpacing', label: 'Eye spacing', min: 0.8, max: 1.25, def: 1, group: 'Face', about: 'Distance between the eyes.' },
-  { key: 'noseSize', label: 'Nose size', min: 0, max: 2, def: 1, group: 'Face', about: '0 is a button nose, 1 average, 2 very large.' },
+  { key: 'eyeSize', label: 'Eye size', min: 0.75, max: 1.3, def: 1, group: 'Face', about: 'Eye size. Larger eyes read as younger and softer.' },
+  { key: 'eyeSpacing', label: 'Eye spacing', min: 0.9, max: 1.12, def: 1, group: 'Face', about: 'Distance between the eyes.' },
+  { key: 'noseSize', label: 'Nose size', min: 0.3, max: 1.75, def: 1, group: 'Face', about: '0.3 is a button nose, 1 average, 1.75 very large.' },
   { key: 'earSize', label: 'Ear size', min: 0.6, max: 1.6, def: 1, group: 'Face', about: 'Ear size.' },
   { key: 'earPoint', label: 'Ear point', min: 0, max: 1, def: 0, group: 'Face', about: '0 is a round human ear, 1 a long pointed ear.' },
   { key: 'stoop', label: 'Stoop', min: 0, max: 1, def: 0, group: 'Proportions', about: 'Posture: 0 stands straight, 1 has the bent back, forward head and soft knees of great age.' },
@@ -81,10 +83,11 @@ export const BODY_PARAMS: ParamSpec[] = [
   { key: 'lips', label: 'Lips', min: 0.5, max: 1.6, def: 1, group: 'Face', about: 'Fullness of the lips: 0.6 thin and pale, 1.4 full.' },
   { key: 'mouthWidth', label: 'Mouth width', min: 0.8, max: 1.3, def: 1, group: 'Face', about: 'Width of the mouth.' },
   { key: 'eyeTilt', label: 'Eye tilt', min: -1, max: 1, def: 0, group: 'Face', about: 'Slant of the eyes: -1 the outer corners turned down, 1 turned up.' },
+  { key: 'nails', label: 'Nail length', min: 0, max: 1, def: 0, group: 'Proportions', about: 'Fingernails: 0 cut short, 0.4 long, 1 very long. Their colour is `colors.nails`; left out, they are unpainted.' },
 ];
 
 /** Sliders added after the first release come last, and `randomConfig`'s first generator leaves them alone. */
-export const LATER_PARAMS: (keyof BodyParams)[] = ['stoop', 'faceWidth', 'cheeks', 'chin', 'noseWidth', 'noseBridge', 'lips', 'mouthWidth', 'eyeTilt'];
+export const LATER_PARAMS: (keyof BodyParams)[] = ['stoop', 'faceWidth', 'cheeks', 'chin', 'noseWidth', 'noseBridge', 'lips', 'mouthWidth', 'eyeTilt', 'nails'];
 
 export const DEFAULT_BODY: BodyParams = Object.fromEntries(BODY_PARAMS.map((p) => [p.key, p.def])) as unknown as BodyParams;
 

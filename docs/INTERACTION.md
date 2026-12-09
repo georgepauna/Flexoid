@@ -1,0 +1,516 @@
+# A flexoid and the world
+
+How a character touches what is around it, for whoever changes that code. The clips are drawn on the spot, on level
+ground, for one body speed; everything here is what takes them the last of the way to a real place at run time. It lives
+in `src/world/` and builds on `Locomotion` (`src/locomotion.ts`) and `reachTo` (`src/anim/reach.ts`). The preview's
+World view (`demo/preview/doing.ts`, `climb.ts`) is the worked example and the place to look at it.
+
+## The idea
+
+**Active and reactive are one record.** A `Contact` (`contact.ts`) is one touch between a bone and something else: a
+heel on a tread, a fist round a rung, the tip of a crutch on the floor, a bar in the chest, another flexoid's shoulder.
+What the body does to the world is a contact that `holds` (`pin`: the point stays and the bone may turn about it; `fix`:
+no turning; `slide`: free along a line), what the world does to the body is one with a `blow` (direction, speed, mass),
+and many are both. The controllers below publish the contacts they keep (`planter.contacts`, `climb.contacts`); the
+things that will answer blows read the same record.
+
+**The game owns the world; the library asks.** `Terrain` is three functions a game gives: `ground(x, z, from)`,
+`motion(x, y, z)` (the ground itself moving: a belt, a turning floor) and `near(at, reach)`, which lists what is there
+to use as plain data: `Stairs`, `Ladder`, `Ledge`, `Carryable`. The library keeps no scene of its own and no physics.
+
+**The game owns where the character is; the controllers say where it should be.** Each controller is driven the same
+way, round `flexoid.update`:
+
+```ts
+controller.update(dt, ...);          // decides; may give `at`, `yaw`, a speed
+root.position / rotation set by the game
+flexoid.update(dt);                  // the clips
+feet.update(dt); controller.pose();  // the last of the way: feet onto the ground, hands onto what they hold
+```
+
+Run-time posing is laid over what the mixer wrote and taken off again the next frame (`clipsOwn` / `madeOf` in
+`legs.ts`; `reach.ts` does the same for arms): a mixer writes a bone only when its clip's value changes, so a change
+left in a bone would otherwise be built on. **One owner per bone per frame**: the planter has the hips' height and the
+legs, `reachTo` an arm, `leanTrunk` the `Spine` (the carrier calls it, and takes other people's lean as `carrier.lean`).
+
+## What there is
+
+| Piece | File | Does |
+|---|---|---|
+| `Contact`, `Terrain`, affordances, `stairsGround` `stairsSlope` `onTread` `onRung` `ledgeWay` `carryWay` | `contact.ts` | the records and the arithmetic on them; no three.js objects but vectors |
+| `stepTo` / `stepEnd`, `leanTrunk`, `shiftBone` | `legs.ts` | an ankle to a point (knee in the plane the clip has it, foot turned as the clip has it), the trunk leant, a bone moved |
+| `Planter` | `plant.ts` | feet held where they come down; ground under each foot; treads; hips let down |
+| `LadderClimb`, `LedgeClimb` | `climb.ts` | a ladder with every hand and foot on a rung; onto a ledge by its height |
+| `Balancer` | `balance.ts` | what a blow, a wind or a drop does to a body: taken standing, caught in steps, or down; moves and plays nothing itself |
+| `Ragdoll` | `ragdoll.ts` | gone limp: points and sticks falling on the ground, the bones turned after them, and how it lies for getting up |
+| `Carrier` | `carry.ts` | pick up, carry in one hand, both arms or hugged, put down; lean and stride by load |
+
+### Feet (`Planter`)
+
+Per foot, each frame: is it down (the ball within a centimetre of the floor the clip stands on, or the heel with the
+toes still up), and on which point. A foot that comes down is held to the place in the scene where it came down, by the
+**heel** while that carries it and by the **ball** once the heel is up; going from one to the other it is held from
+where it actually is, so nothing jumps. It may turn about either point: when the body turns over a planted heel the
+sole stays as it was put (up to about 50 degrees), and on the ball it comes round again. The offset between where the
+clip has the foot and where it is held is what the leg is re-solved for (`stepTo`); once the clip lifts the foot the
+offset fades in 70 ms. A foot leaves the floor before its toes do: as soon as the clip stops taking the ball back
+under the body it is let go and lifted two centimetres clear, and not held until it has been dragged a hand's breadth
+(which was a knee that jumped once a step). This is what removes the slide of a clip played faster or slower than it was drawn, of one gait
+fading into another, and of turning, and it is what lets a stride be **shorter than the clip's**: `Locomotion.stride`
+plays the legs at the cadence of a full stride while the body goes slower, and the planter keeps each foot where it
+lands. Measured (`npx tsx scripts/dev/plant.ts [speed] [turn °/s]`): a ball that is down slides 12 cm/s on average as
+baked through changes of gait and 2 cm/s planted; 27 against 2 round a bend at a run.
+
+Limits that keep it a body: a foot is held no further than `leash` from where the clip has it; the hips are let down
+for a foot left behind by `give` at most, and past that the foot is dragged; a foot the clip is *standing* on that has
+been left more than 11 cm behind (the body turned on the spot, a walk faded into a stand) is picked up and put down
+again, one foot at a time. The ground under each foot comes from `Terrain.ground` (the swinging foot looks ahead of its
+toes, so it clears a riser); the hips ride half-way between the two feet's heights and no higher than both legs reach.
+What a foot stands on carries it (`Terrain.motion`). With `planter.stairs` set, a foot that comes down is moved along
+the flight so heel and toes are on one tread (`onTread`), eased over a few frames.
+
+It reads only the pose (no baked contact track: a blend of two clips has no track of its own), costs two ground lookups
+and two leg solves a frame, does nothing while both feet are where the clip has them, and `on = false` hands the legs
+back. The root is taken to be upright with `position.y` at the floor the clip stands on.
+
+### Stairs
+
+No clip of their own. The game finds the flight under the body (`near`), gives it to the planter, sets
+`Locomotion.stride` to a tread a step (`2 * run / (walk speed * walk duration)`), holds the speed to a brisk walk, and
+puts the root on `stairsSlope` (the line through the noses of the treads) so the body rises evenly while the feet go up
+in steps. Up the flight the trunk leans into it (`leanTrunk`). Down is the same thing the other way.
+
+### Ladder (`LadderClimb`)
+
+The `Climb` clip gives the body; the controller turns it by the height climbed (two rungs to a loop for a grown body, one
+for a small one, whatever the spacing) and takes each hand (`reachTo`) and foot (`stepTo`, the ball on the rung) to the
+rung it is on or on its way between two. A foot below the first rung is on the ground; a hand above the last is on the
+rail. On from the ground at the foot; off at the top by a step onto the floor there. `update(dt, -1)` comes down again.
+Not done: getting on from the top.
+
+### Ledges (`LedgeClimb`)
+
+`ledgeWay(height, body)`: under 0.22 of the body's height it is a **step** (walk: the planter puts the feet on it);
+under 0.62 a hop onto it off both hands (`ClimbUp`, drawn for 0.8 m: the root is moved by the difference while the body
+is in the air, and the hands are taken to the real edge); under 0.98 a pull-up (`Mantle`, joined at the moment its feet
+are at the real ground); under 1.52 a jump for it first (`Jump`, then `Mantle` from the hang). Past that, null. The
+clips are drawn for one height: the character is put where the clip's ledge is the real one (`Mantle`'s is 2.2 m above
+and 0.1 m ahead of its root), which is what puts hands and feet on it. While one clip fades into another whose root is
+elsewhere, the root goes from the one place to the other in step with the fade: the two poses then agree in the scene.
+
+### Carrying (`Carrier`)
+
+`carryWay(thing, body)` picks **hand** (small and light, or it has a handle), **arms** (a box) or **hug** (too wide or
+tall for the arms), and a `load` 0..1 from the mass against the body's. One hand: `PickUp`, the hand taken to the top of
+the thing, then the fist closed (`hold` on a stand-in) and the thing hung under the hand. Both arms: `Lift` (down on the
+knees, a hand to either side, up with the legs), then the arms of `Carry` as a gesture over whatever the legs do, the
+thing set against the belly (or the chest, and no lower than the thighs let it). `put()` is the same clip played
+backwards. The trunk leans back by the load.
+
+- **From the side one is on.** `Carrier.stand(thing, from, height)` gives the place and the facing to take a thing
+  from where the character is: square to the nearest of its four sides, its near side 0.43 m ahead of the feet (the
+  knees of the squat come that far; 0.3 m for one hand). `take` reads how the thing lies to the body and keeps it so:
+  it is turned by the least that squares it to the body, 45° at most, never round, and put down the same way.
+- **The hands.** A palm flat on either side, low and near its back, the fingers along it and the thumb up. The place
+  on the side and the side the elbow is on are searched together each frame (five places towards the shoulder, nineteen
+  elbows) for the arm that is least in the box and nearest where an arm hangs; `reachTo` takes the wrist there with
+  the hand's turn and the elbow's side given (`how`). The hands come to the sides from outside and close on them.
+- **Too wide for that** (wider than the elbows can get round: 0.75 m for a figure of 1.75 m, less for a child): it
+  lies on the forearms, the palms up under it and the elbows by the sides, its bottom at elbow height. On the floor it
+  is taken by its near bottom edge, and the hands go round the edge and under as it comes up.
+- **Up before in.** The thing rises over the first part of the lift and comes in to the body over the last, so that
+  it passes above the knees and not through them.
+- **Measured:** `npx tsx scripts/dev/carrybox.ts [body|all] [w,h,d,kg|all] [yaw°]` lifts, carries round a bend and
+  puts down, and prints the deepest any arm, hand or leg gets into the box. Six bodies by twelve boxes: 2.3 cm at
+  most (a finger joint, a forearm's skin), 2.8 cm for the Orc's hands as they let go. **What the legs make of a load is laid on
+at run time, not baked**: `carrier.stride` goes to `Locomotion.stride`, `carrier.pace` caps the speed, the planter holds
+the feet. A body's own build is baked into its gaits (`Manner`) because it never changes; a load is picked up and put
+down in a moment, and rebaking four gaits for it would cost more than the frame it happens in.
+
+### Each other (`Rooms`, `src/world/room.ts`)
+
+A `Room` is the space a body takes: an upright capsule, where it means to go and what it weighs. `meeting(a, b)` says
+how two of them will meet in the next 0.6 s if each goes on as it is going: when they are nearest, how much of the
+room the two need side by side is missing then (`overlap`, 0 none, 1 dead centre) and how fast they close. That makes
+the kind:
+
+| kind | overlap | what happens |
+|---|---|---|
+| `clear` | none, or not closing | nothing |
+| `brush` | under a quarter | neither slows; each takes the near shoulder back and leans away |
+| `slide` | up to 0.7 | each is moved aside before they are level, by its share of the weight (the lighter more), goes a little slower and turns a few degrees round the other |
+| `bump` | past that | what goes at the other is stopped; whoever is not going is shoved back by its share of the closing speed |
+
+`Rooms` holds a `Met` for each body and is run once a frame, after every `room.at` and `room.going` is set:
+
+```ts
+const rooms = new Rooms(), me = rooms.add(room, 'me');   // room: { at, radius, height, going, mass }
+// each frame, after each body has moved as far as `slow` let it:
+room.going.set(...);            // what it MEANS to do, not what the last bump left of it (or the bump lets go)
+me.yaw = yaw;                   // which way it faces: says which shoulder, and whether the other is in front
+rooms.update(dt);
+root.position.add(me.push);     // metres, level: no two capsules overlap after this
+speed *= me.slow;               // 0..1, eased: best handed to Locomotion as what is asked of the legs
+drift.add(me.shove);            // metres a second, the frame of a bump only: the game lets it die away
+yaw += me.pivot;                // radians, for one that does not steer itself
+flexoid.update(dt);
+turnChest(flexoid, root, me.turn, me.lean);   // degrees, eased in and out over a fifth of a second
+for (const e of me.events) ...  // { kind, with, speed, at, normal, contact }: once a meeting
+```
+
+The push is weighted by mass, leaves a hair's overlap alone (two that stand touching are not shuffled about) and takes
+a few rounds, so a third between two finds its room. `planted` makes a body give like one four times its weight (feet
+down, not walking); `away` takes it out altogether (it lies on the ground). A meeting is told once, as they touch or
+come level, and again only after they have been clear of each other for 0.4 s. The event's `contact` is a `Contact`
+with a `blow`: on the chest for a bump from in front, on the near shoulder otherwise, its `speed` the change of speed
+the meeting gives that body (closing speed by the other's share of the weight; a third of that for a slide, nothing for
+a brush) and its `mass` the other's. It is what `Balancer.hit` takes; `Rooms` itself answers no blow.
+
+`turnChest` (in `legs.ts`, as `leanTrunk`) turns and leans the `Chest` over the clip, so it sits on top of the
+`Carrier`'s lean of the `Spine`; `turnHead` does the same for a head that looks at someone.
+
+`steer(me, others, want, care)` is for whoever is not steered by a player: `want` bent round those in the way within
+1.6 s, to the side with more room, held back when there is no time left. `care` is how much room it leaves: 1 passes
+clear, a half brushes, a third slides past, 0 has not looked (and bumps).
+
+In the preview's World view (`demo/preview/others.ts`) a mechanic stands by the start and a hiker walks a round that
+goes straight through where the mechanic stands, with a different `care` each lap; "Show room" in the menu draws the
+three capsules (orange while a shoulder is turned, red while stopped). A bump whose blow is over 1.6 m/s is answered
+with `Hit`, `Stagger` or `Knockdown`. `npx tsx scripts/dev/meet.ts [speed] [other's speed] [mass] [other's mass]`
+prints what a sweep of offsets comes to.
+
+### Balance (`Balancer`, `src/world/balance.ts`)
+
+What a body makes of being struck, blown at or dropped. It moves nothing and plays nothing: it says what happens and
+the game does it.
+
+```ts
+const balance = new Balancer({ height: flexoid.rig.params.height });
+const upset = balance.hit({ bone: 'Chest', at, blow: { dir, speed, mass } }, braced);   // a Contact with a blow
+// 'lean': nothing to play, show balance.tilt(yaw) with leanTrunk
+// 'step': play upset.clip (mirrored if upset.mirror); balance.update(dt).carry moves the root meanwhile
+// 'fall': ragdoll.start({ velocity: upset.velocity, blow }); when it lies: balance.down(), and once balance.canRise:
+//         lies(), put the flexoid there, play its clip, ragdoll.release(), balance.rise(); balance.up() when the clip ends
+```
+
+- **A blow** adds to `push`, the speed the weight has been given and has not yet caught: the thing's speed, times its
+  share by weight (all of it for the world itself, `mass: Infinity`), times how far from the feet it landed (a head or a
+  chest is a long lever, a hand gives). Up to `limits.stand` (0.55 m/s on a figure of 1.75 m) it is taken standing;
+  up to `limits.step` (2.1 m/s) steps catch it; past that, or with the legs taken from under it (0.75 m/s on a leg), or
+  a hard one on the head (3.4 m/s, and it lies longer), it is down. `braced` (0 in the air, 1 standing square) is worth
+  a third on both. A smaller body is put off its feet by less (the limits go with the root of the height).
+- **A wind** is `shove(accel, dt)`: the same push fed steadily, so a gale that goes on turns into steps (`update`
+  gives `stepped` in that frame). The preview feeds it backwards and weakly, so that a body leans *into* the fan while
+  the wind itself moves it.
+- **A drop** is `land(drop, speed)`: under a third of the body's height nothing, up to about its height taken in the
+  knees (`Land`), come down at a run up to 1.75 heights rolled out of (`Roll`), more than that `down` with `out` set by
+  how far it fell.
+- **The preview** keeps a balance and a doll per body in `demo/preview/footing.ts` (`Footing`), for the player and for
+  the two others alike: the bars, the ball, a run into each other and a fall off the tower all go through it.
+
+- **Steps.** A push near the standing limit is a flinch where it landed (`Hit`, `HitHead`, `HitGut`). More, and with
+  the body's `facing` given to `hit`, it is steps the way it is thrown: `Stagger` back, `Stumble` forward,
+  `StaggerSide` to its left (`mirror` for its right). Each takes two steps out and two home; with a `Planter` running
+  the feet stay where they come down while `carry` moves the body over them.
+
+What it does not do: the catch steps are clips, the same two out and two home whatever the push; a blow has no height in it but the bone's; the limits are one set of
+numbers for every build but for height; a body that is carrying only drops the thing.
+
+### Rag doll (`Ragdoll`, `src/world/ragdoll.ts`)
+
+A flexoid that is out is handed to a small physics of its own. Eighteen points sit on the rig's joints (hips, chest,
+neck, the middle of the head, shoulders, elbows, wrists, hip joints, knees, ankles, toes), each a ball with a share of
+the weight. Sticks hold them at the lengths the pose had: the pelvis and the shoulder girdle are stiff pieces, the
+spine a stick with soft braces round it (the trunk bends and wrings a little), the head is braced to the shoulders. A
+knee folds only forward of the line from hip to ankle and an elbow only back and out of its line, neither quite shut;
+the head stays out of the chest, the arms out of the trunk, knees and ankles out of each other. Every ball lies on
+`Terrain.ground` and is rubbed to a stop as hard as it is pressed down. And the points are held to what the skeleton
+can do (below). It is stepped at 120 a second whatever the frame time, so the same start gives the same fall.
+
+```ts
+const doll = new Ragdoll(flexoid, terrain);
+doll.update(dt);                                   // every frame, after flexoid.update(dt), also while it only watches
+doll.start({ blow: { bone: 'Head', dir, speed: 5 }, velocity });
+// ... doll.atRest ...
+const { on, at, yaw, clip } = doll.lies();         // 'back' -> GetUp, 'front' -> GetUpFront
+flexoid.object.position.copy(at); flexoid.object.rotation.set(0, yaw, 0);
+flexoid.play(clip, { fade: 0 });
+doll.release(0.35);                                // go on calling update; `active` is false when the fade is over
+```
+
+- **It starts from the pose and its motion.** While it is not active `update` only notes where the joints are; `start`
+  takes what they did over the last frame as their speed (a punch that was on its way goes on), adds `velocity` (the
+  whole body's: a throw, a fall) and the `blow` (its speed at the point nearest the bone, a third of it everywhere
+  else; cut down at 8 m/s). A ball is no bigger than the room the pose gave it, so a standing foot does not start inside the floor.
+- **It is another owner of bones.** The points move, and the bones are turned after them: the pelvis and the chest
+  from three points each, the waist half-way between and bent until the chest is on its point, each limb bone turned
+  on from where its parent carries it until it lies along its stick (so it keeps the roll the pose gave it), and the
+  thigh and the upper arm rolled until the knee or the elbow folds on its own axis, all of it held to the joints'
+  ranges as above. Hands, toes and collar bones keep what the pose had; fingers, the cape and the gear bones stay with whoever has them. It writes over the clip with
+  `clipsOwn` / `madeOf` (`legs.ts`), the same way `stepTo` does, so nothing else that poses bones at run time (a
+  `Planter`, a `Balancer`) should run while it is `active`.
+- **A limp body still has a skeleton.** Sticks alone let a back fold double, a thigh lie up along the spine and a foot
+  turn right round. So every step the bones are laid on the points *no further than each joint goes* (`turns`): the
+  chest against the pelvis by the spine's bend, side bend and twist (`clampSpine`: it is the chest that gives, about
+  its own joint, because the pelvis reads its own turn off that joint), the head by the neck's (`clampNeck`), the
+  upper arm by the shoulder's (`clampShoulder`), the thigh by the hip's flexion, spread and turn (`clampHip`, in
+  `legs.ts`; a straight knee stops it sooner), knee and elbow as hinges with the few degrees of play they have and no
+  more fold than they fold (`hinged`), the foot by the ankle's (`clampFoot`), the forearm's turn and the wrist as the
+  pose had them (`clampForearm`). Then the points are drawn to where that skeleton has its joints (`settle`): the
+  trunk, each limb from its root, each foot from its ankle, each of those moved and turned back as one so that its
+  weight goes nowhere (a limit pushes a limb and the trunk apart; it carries neither off). The ground has the last
+  word after it, without rubbing (how deep a correction left a point is not how hard it presses). A point that is put
+  right loses the motion it had against the way it was put and gains none: a limit stops, it does not throw back.
+  The same laying is what poses the body, so what is seen is always inside `JOINT_LIMITS`; and when the heap comes
+  to rest, skeleton and points are brought together once more, so that it lies as its skeleton does and out of the
+  ground. A leg out straight says nothing of how it is turned about itself: it is turned as its foot is (the hip
+  takes most of that). A shin or a forearm left balanced on end on its knee or its elbow is tipped over the way it
+  leans. `npx tsx scripts/dev/limits.ts --doll [n]` runs 252 falls (three bodies, three clips, four bones struck,
+  seven ways; every `n`th) and prints how many leave a range and where, how long they take to lie still, how far
+  the skeleton is from its points and in the ground, and the bones that jump: none of the 252 leaves a range at any
+  frame (all 252 did, in 94 % of the frames), and they lie still after 2.1 s on average (2.0 before).
+- **Nothing it does adds motion.** Sticks and limits that press against each other would keep a heap churning, so a
+  step may not end with more motion than it began with and the weight gave it by coming down. What lies on the ground
+  is soft (its motion is taken away, more the longer it has lain), and once the weight has been all but still for 0.4 s
+  the doll is `atRest` and no longer stepped. From standing that is 1.2 to 3.5 s.
+- **Getting up.** `lies()` reads the chest: facing up it is on its `back` and gets up with `GetUp`, otherwise on its
+  `front` with `GetUpFront` (pressed up on the hands, back over the heels into a squat, up). Both clips start with the
+  feet where they will stand, so `lies()` gives the place and the turn for the flexoid's object that put the clip's
+  first frame hips on hips and head the same way. `release(fade)` then leaves the doll where it lay and takes each bone
+  from there to the clip's.
+- **Look at it:** `npx tsx scripts/dev/doll.ts [clip] [bone] [dir] [speed] [out.json]` prints the fall (hips, head,
+  lowest ball, fastest point, when it rests, how it lies) and writes a sheet spec of the fall and the getting up; a
+  sheet cell takes `doll: { after, blow: [bone, x, y, z, speed], velocity, up }` (`demo/sheet.ts`).
+
+- **What is solid.** The terrain is a wall as well as a floor: where its ground stands more than a step (0.36 m) above
+  a point's ball, the point is put back beside it, to the last place it was clear, along the one way that does it, so
+  it slides along a wall; what is lower than a step it lands on. (The ground is a height and no more, so an overhang is
+  a wall to the doll.) And `doll.solids` is a list the game sets and keeps up to date: boxes
+  `{ at, size, yaw? }` and upright cylinders `{ at, radius, height }` (`at` the middle of the base, the type is
+  `Solid`): a crate, a post, the room of someone standing by. A point is put out of one by the shortest way, the top
+  included, and is rubbed on it as on the ground. A solid that moves pushes the doll until the doll is `atRest`.
+- **On its side.** A body that lies low and all but still with its chest facing sideways is tipped over (a push on the
+  upper shoulder and hip, for 2 s at most) onto the nearer of its back and its front, and is not `atRest` while that
+  goes on: `lies()` reads a body that is flat. A body with a skeleton lies on its side more willingly than a bag of
+  sticks: in 252 falls of three bodies 5 still end nearer their side than flat (`lies()` takes the nearer of the two).
+- **Stumps.** A leg or a hand that is missing (`config.missing`) and has no false one on it ends in the doll where it
+  does on the body: the point past the cut is drawn in to the stump's end and weighs little, and the foot's points are
+  held on it.
+
+What it does not do: other flexoids and things are only there if the game puts them in `solids`, and a doll does
+not push them back; a wall is felt at five places round each ball, so a thin post that is only in the terrain can pass
+between them; a body that has lain three seconds is let rest with a little motion left in it (a heap can creep), and
+some still take five seconds; a heap can still throw a leg up once before it settles; and nothing takes the feet when
+the clip stands up on a slope.
+
+### Cloth (`Cloth`, `src/world/cloth.ts`)
+
+A cape, and the hem of a long skirt, a robe or a coat, as cloth in the scene instead of as baked.
+
+```ts
+const cloth = new Cloth(flexoid, terrain);
+// each frame, after flexoid.update(dt) and whatever else poses the body (a Planter, a Carrier, a Ragdoll):
+cloth.wind.set(wx, wy, wz);        // the air's own motion, m/s in the scene (default: still)
+cloth.going.set(vx, 0, vz);        // only for a body that is played on the spot: the speed it is meant to have
+cloth.update(dt);
+```
+
+- **A cape** is a chain of five points: where `Cape1` is, the three joints below it and the cloth's end (how far that
+  is below `Cape4` is read off the mesh). Each falls under gravity and is held by the air it goes through: so the cape
+  trails by how the body really moves in the scene (hardly at a walk, half out at a run, laid out at a sprint), swings
+  on when the body stops, goes out on a turn, and goes with `wind`. It is kept behind the back and the seat and off
+  the backs of the legs (the same rules the baked cape has), cannot swing aside like a rope (it is sewn on along the
+  shoulders: 3 cm of room at the top joint, 42 at its end), and lies on `Terrain.ground`. On a body that lies it lies
+  too: over the back, or out on the ground beside it. The four bones are turned after the points, each from the one
+  above it by the least turn.
+- **A hem.** A skirt's cloth below the knee hangs on a bone of its own at each knee (`LeftHem`, `RightHem`,
+  `CLOTH_BONES`), a child of the shin that no clip turns: so in every clip, and in every exported file, the hem is the
+  shin as it always was. `Cloth` hangs each from its knee as a pendulum, within the room the cut leaves it: how far
+  the cloth stands off the shin at the bottom is read off the mesh, and is the angle the hem may hang off the shin
+  before the leg takes it along (14° on the Wizard's robe, more on a full skirt). It sways behind the stride and comes
+  to rest after it, hangs to the floor from a knee that is down, and does not go up with a heel as far as the shin does.
+- **What it reads.** `refresh()` (run by `update` whenever the meshes change) finds what is skinned to the cape's and
+  the hems' bones; `has` says what it found, and with neither `update` does nothing. `on = false` gives the bones back.
+  `reset()` after the character is put somewhere else (a jump of over a metre is taken as that anyway).
+- **Order.** Last: after the planter, the carrier and the doll, since it reads the chest, the hips and the legs as
+  they are drawn. It writes the cape's four bones and the two hem bones, and nothing else does at run time.
+- **Look at it:** `npx tsx scripts/dev/cloth.ts [clip] [config] [seconds] [wind] [going]` prints the chain as the
+  chest sees it and how far each hem is off its shin; a sheet cell takes `cloth: true` or
+  `cloth: { over, going, wind, turn }` (`demo/sheet.ts`), with or without a `doll`.
+
+What it does not do: the cape is one chain down the middle, so it has no folds and its two sides cannot differ (a side
+wind turns it as a board); it knows the body as a back, a seat and two legs seen from the side (not the arms, a pack,
+a shield or a chair, and no other flexoid); the cloth of a skirt above the knee is still the thighs' (a leg lifted high
+carries it up as a sheet between the knees), so a short skirt or a kilt has no motion of its own; the two hems know
+nothing of each other; nothing here is in an exported file, which has the baked cape and the hem on the shin.
+
+### Acting (`Cast`, `Performer`, `src/world/perform.ts`)
+
+The pieces above are each one thing laid over a clip. A flexoid that plays a scene needs several of them at once and
+in the right order, and it needs to be told things at the height a scene is written at: go there, face her, look at
+that, take this. `Cast` is everyone who acts in one place together with the place (`terrain`, `solids`); `cast.add(f)`
+gives a `Performer`, and `cast.update(dt)` each frame stands in for every flexoid's own `update`:
+
+1. every performer **thinks**: a turn goes on, a walk takes its next step towards the next mark of its way (the speed
+   through `Locomotion`, bent round the others by `steer`), a clip that has run out hands back to the stance;
+2. `Rooms` keeps the bodies out of each other;
+3. every performer **settles**: the push from the others, the last hand's breadth to its place, `keepOut` of what is
+   solid, the ground; then the eyes are told where to look, `f.update(dt)` moves the clip and the face on, the
+   `Planter` holds the feet, and last `leanTrunk`, `turnChest`, `turnHead` and, for each hand, `handTo` are laid over
+   the clip: a hand that reaches, and a hand that has a thing which says how it is carried.
+
+| call | what it does |
+|---|---|
+| `place(x, z, yaw)` | there at a stroke |
+| `stand(name)` | how it stands, sits or lies from now on when it has nothing else to do (a looping clip; default `Idle`) |
+| `play(name, { hold, then })` | a one-shot with the whole body, then the stance again; a clip with `CLIP_INFO.into` goes on into that and stays (the stance is kept for later); a looping clip is `stand` |
+| `goTo(x, z, { pace, face, care, straight, then })` | walks there round `cast.solids`, then turns to `face` (radians, or a `Sight`) |
+| `turnTo(face, then)` | on the spot: under 14° a shuffle with no clip, more with `TurnLeft`/`TurnRight` once or several times, the yaw spread evenly over them |
+| `sit(seat, { pace, care, now, then })` | walks to the front of the seat, turns its back to it and sits down (`SitDown` into `Sit`); `now` seats it at a stroke; a seat with `tuck` is then drawn in |
+| `rise({ then })` | gets up (`StandUp`) to stand before the seat, having pushed a drawn-in one back first |
+| `halt()` | stops and stands |
+| `watch(sight, { head, chest, firm })` | eyes, head and chest on it until `watch(null)` |
+| `reach(hand, sight, { ease, turn, pole, wrist, grasp, then })` | the hand goes there and stays until `reach(hand, null)`; `then` when it is there; on a thing that says where it is taken hold of, the hand goes to those spots and closes (`grasp: false`: to its origin, the hand as it is) |
+| `take(hand, thing, { ease, look, hold, then })` | the hand goes to the thing, closes on it (`f.hold`) and comes back with it |
+| `put(hand, sight, { ease, look, onto, turn, then })` | the hand takes what it holds there, lets go and comes back; the thing is left a child of `onto`, on its `base` and the right way up if it says so |
+| `give(hand, to, { hand, ease, look, then })` | both reach to between their shoulders, the thing changes hands when both are there, both come back |
+| `cast.free(thing)` | out of whoever's hand has it, to stay where it is (a thing knocked away, a hand that lets go in a clip) |
+
+`fixed = true` is for one who sits or lies on something: it is not pushed, not kept out of solids (its chair is one)
+and its feet are left to the clip. `sit` sets it and `rise` clears it.
+
+**What is done, and then.** Everything that takes time takes a `then`, called once when it has happened: arrived and
+turned, the clip played out, seated, up, the hand there, the thing taken, put down or handed over. It is called last
+in the frame, so what it asks for begins with the next one. A command that is overtaken (a `goTo` while another is
+on its way, a `halt`) drops the `then` of the one it replaces. A frame of no time (`cast.update(0)`, a game that is
+paused) moves nothing on and calls nothing.
+
+**Sitting.** A `Seat` is the top of the thing under the hips and the way the sitter faces. The body is set on it seat
+to seat (`f.contacts('Sit').seat`), so a chair of any height takes a body of any size, the feet hanging or the knees
+high by the difference. `SitDown` begins standing over the feet where `Sit` has them, 0.41 leg lengths ahead of the
+seated root: `sit` walks to that spot (the solid of the seat itself, and of a table the spot is right up against, are
+no obstacle to this one walk), turns to the seat's `yaw`, and as the clip fades in the root goes back that step in the
+same fifth of a second, so the feet stay where they stood. `rise` is the same backwards. The `Planter` lets go of the
+feet over a moment when it is switched off, not at a stroke, so nothing jumps as the body becomes `fixed`.
+
+A chair at a table stands pulled out, or nobody could step in before it. `tuck` on the `Seat` is how far its sitter
+draws it in once seated (metres, the way it faces), with `chair` (the `Object3D`) and `solid` (its box in
+`cast.solids`) to go along: the hands go down to the sides of the seat, the body, the chair, the solid and the seat's
+own `at` slide in together in two hitches (0.8 s for 20 cm) with the feet let go, and the hands come back. `rise`
+pushes back by as much first, and `place` puts a chair back that its sitter is taken off at a stroke. While it goes
+the performer is `busy`.
+
+**Things in hands.** `take`, `put` and `give` are `reach` with the moment worked out: the thing is the hand's when
+the hand is there, not at a time a scene guessed. While a hand is on its way the eyes go with it (`look: false`
+leaves them where they were), and the head does not go down further for a trunk that bows to the thing. What is put
+down keeps the turn it had in the hand unless `turn` says how it lies. In `give` the other takes it with the empty
+hand that is nearer; the two stand within about 1.2 m of each other first. A hand that is to stay on a thing that
+moves (a door's handle while the door swings) is a plain `reach` on the handle's `Object3D`, let go when the game says.
+
+**A thing that says how it is handled** (`handled(thing, { grasps, mouth, tip, base, up, level })`,
+`src/handling.ts`). A plain `Object3D` is held by its origin in the fist, turned as the fist is. One that declares its
+handling is met by the hand instead:
+
+- **The grasp.** A `SpotGrasp` is a spot for the pad of the thumb and one for the pads of the fingers (and the side
+  the palm is on): the fingers curl round the thing and the thumb stands opposite them (a cup), or with `flat` the
+  fingers are laid along its top and the thumb comes up from underneath, the thing in the web between them (a
+  burger, a book). A `HandleGrasp` is the middle of a fist on a haft, the way it runs and how thick it is; one that
+  goes `either` way round is taken palm down or thumb inwards, never palm up from underneath. `gripOn`
+  works out where the hand bone has to be for the pads to lie on the spots, with the hand opened as wide as they are
+  apart (`handOpen`, from the pads of this rig's own fingers: `handPads`), and `bestGrip` picks, of the grasps the
+  thing allows and the turns a `round` one may be taken at, the one the arm comes at most easily. The hand goes to
+  that (`handTo`, so within what a wrist does), the fingers open a little wider than the thing on the way (`f.shape`)
+  and close on the spots as it arrives. A `reach` on a handled thing does all of that without taking it: a hand on a
+  cupboard's handle.
+- **In the hand.** `f.hold(thing, hand, { grip, ease })` sets it in the hand by that grip and not on the grip point,
+  over `ease` seconds from where it lay, so nothing jumps at the moment it is taken. A clip that turns the grip
+  point (`Drink` tips its cup) would turn the thing in the fingers: `f.firmly[hand]`, which a `Performer` sets,
+  keeps a grasped thing fixed to the hand bone whatever the clip does with the grip.
+- **Carried.** A thing that is `level` is kept the right way up as long as it is held: the forearm comes up before
+  the body, elbow at the side, the thing's `up` straight up and its holder's side to the holder, eased in over 0.4 s
+  after it is taken and blended with what the clip does with the arm. Seated, it is kept over the lap. Walking, sitting
+  down, turning: it stays within a degree or two of upright, as far as a wrist turns.
+- **At the mouth.** A clip that brings its hand to the mouth (`CLIP_INFO[name].hands` with `mouth: true`: `Drink`,
+  `Eat`) is read for how near the mouth its hand is, and by that much the thing's own `mouth` point is taken to the
+  lips of this head, wherever the head is turned at that moment (`f.mouthAt`, in the head bone's space), tipped by
+  `tip` degrees. The clip gives the timing and the body; where the thing ends up is the thing's.
+- **Which hand.** Such a clip goes with the hand that holds something when only one does, mirrored if that is not
+  its own (`mouthHand`): nobody says `mirror: true` for a cup in the left hand any more.
+- **Put down.** `put` stands it on its `base` at the spot, its `up` up, turned as it was about that, eases the last
+  of it flat (`cast.lay`), opens the fingers off it and only then takes the hand away.
+- **Handed over.** The one who takes it does so by a grasp of its own, and the giver's fingers open as the other's
+  close; the thing stays the way up it was held between them.
+
+Points are in the thing's own space: +Y up, +X its left, +Z away from the holder. The spots are for a right hand; a
+left hand takes them mirrored. The hand is a clamp along its own length, the thumb's pad nearer the wrist and the
+fingers' beyond: see the head of `src/handling.ts` for what that allows (a cup round its side, a wide thing by a
+chord near its rim) and what it does not (fingers on top and the thumb underneath).
+
+**The way.** `wayRound(from, to, solids, room)` is the shortest way by the corners of the solids, each grown by the
+room a body takes (a visibility graph; a set has a handful of solids, so nothing is cached). A solid that the start
+or the goal lies nearer to than that room is grown by next to nothing instead, so that a mark right at a table or in
+a doorway can be gone to. What is overhead or under 12 cm high is not in the way. Where there is no way, it goes
+straight, and `keepOut` holds it at the edge. On the way a mark is passed at 0.3 m and the last one gone to: the
+speed comes down over the last steps (never under half the slowest gait's, or the legs would stand still short of the
+place), it has arrived within 0.1 m or when it has walked past, and what is left is slid away in a tenth of a second
+as the clip comes to a stand. From a standstill it turns first when the way lies more than 75° to a side.
+
+**The look.** The eyes go to the thing (`expression.lookAt`), so they are there first and make up whatever the rest
+falls short by, including the head's own sway in the clip. Of the angle to it, the first 38° are the head's alone;
+past that the chest takes half of the rest up to 28°, and the head up to 66°. Past 128° it is behind: the look is let
+go, and taken up again only under 110° so that it does not flicker at the edge. Head and chest ease in over about a
+sixth and a quarter of a second. `looks` has the degrees for whoever wants to see them.
+
+**The reach.** `handTo` with a weight that eases in and out (`ease` seconds; 0 is there at once). Where the thing is
+further from the shoulder than nine tenths of the arm, the trunk bows to it by what is missing over the shoulder's
+height above the waist, to 35° at most: a burger across a table, a case on a counter.
+
+**Lines.** `f.expression.say(text)` shapes the mouth by the words and returns the seconds they take (`SPEECH_PACE`
+a unit; `speechOf(text)` gives the sounds and the length for a line nobody's mouth says). A scene uses the number to
+keep the line on the screen and to know when the next may begin. It goes by letters, not by a dictionary, with the
+letters that are written together for one sound taken as one (`sh`, `ch`, `th`, `ph`, `ck`, `ng`, `oo`, `ee`, `ea`,
+`tion`): good for a mouth in a comic in most languages that use these letters, not lip-sync to a recorded voice
+(drive `expression.mouth` from the sound for that).
+
+**The camera** (`src/world/shots.ts`). `closeUp`, `overShoulder` and `twoShot` give a `Framing` (`from`, `at`, `fov`)
+from where heads and shoulders are in that frame, so one shot holds a small body and a tall one, and one who gets up
+in the middle of it. `closeUp` stands in front of the head's own direction, turned `side` degrees, at the distance
+that makes the picture as tall as the `size` asks (`face` 0.21 of the body's height, `bust` 0.36, `waist` 0.6, `full`
+1.25). `overShoulder` stands, seen from above, on the line from the other's face through the shoulder and 0.55 m
+behind it, a little over the shoulder's top and only a little of the way the line goes up or down: straight down the
+line it went under a table to look up at one who stood. It picks the shoulder that has the head least in the way
+and keeps to it while the same `Framing` is filled again. `twoShot` stands off the middle of the two, far enough for
+both heads at the picture's `aspect`. `clearView` moves a camera out of bodies and solids. They are places to start
+from: which shot, the cut and the move between are the game's.
+
+**What it does not do.** Without a `Performer` a handled thing sits in the hand by its grasp, but nothing keeps it
+level or takes it to the mouth: that is laid over the clip by the acting layer. The thumb comes round to the fingers
+(`Pose.hand`) and a hand has three shapes for a thing (round it, laid on it, in the fist), but the four fingers move
+as one: they do not each find their own place, a thing too wide for the hand is held by its edge, and nothing is
+changed from one grasp to another in the hand. Two hands on one thing (a tray, a box) are the `Carrier`'s, not this. A chair is drawn in after sitting and
+pushed back before rising; nobody pulls one out from under a table to sit on it, so it still has to stand pulled out
+to begin with. Nothing opens a door by itself: the scene swings it, with a hand on the handle if it likes. While a
+gesture plays the face is the gesture's own unless `expression.face` is set. A watched thing in the watcher's own
+hand turns the head down to the hand, which is seldom meant. Two who are sent to the same mark push each other off it.
+
+`demo/preview/cues.ts`, `flat.ts` and `breakfast.ts` are a cue sheet, a set and a scene written against this, and the
+place to look for how it reads in use (`docs/DEVELOPMENT.md`, "The preview app").
+
+## What is designed for, not built
+
+- **More of the rag doll.** The doll and getting up from the back and the front are built (above). Still to come:
+  the planter taking the feet as they come under the body, a doll that pushes what it falls against, and a doll that
+  is only partly limp (an arm, or a body that still tries to stand).
+- **Aids and prosthetics.** A cane, a crutch or a peg is a ground contact like a foot (`part: 'tip'`): the planter's
+  loop is per support, not per leg, and wants a third entry with its own down test.
+
+## Adding to it
+
+- A new thing to use: an affordance type in `contact.ts`, the arithmetic beside it as plain functions, a controller
+  with `update` / `pose` / `done` and its `contacts`, a test in `tests/world.test.ts` that the hands and feet are where
+  the thing is, and the thing itself in `demo/preview/climb.ts` with a case in `Doing.offer`.
+- A clip that a controller places must say where its world is in its own comment (the ledge `Mantle` hangs from, the
+  spot `PickUp` reaches for): the controller's numbers are those numbers.
+- Look at it: `node scripts/dev/world-shot.cjs <prefix> "<steps>"` drives the World view (`at x,z,yaw; stick lx,ly;
+  use; wait ms; cam yaw,pitch,dist; shot name; js <code>`) and writes pictures. The software renderer runs the world
+  slower than the clock, so wait generously.

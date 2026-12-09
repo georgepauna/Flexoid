@@ -16,18 +16,22 @@ export interface TubeKeyDef {
   c: [number, number, number]; // ring centre
   r: number | [number, number] | [number, number, number, number];
   e?: number; // super-ellipse exponent (2 = ellipse, higher = boxier)
+  eb?: number; // the same for the v- half alone (the back of a head), where it differs
 }
 
 export interface Ring {
   c: Vector3;
   r: Float64Array;
   e: number;
+  /** The exponent of the v- half. */
+  eb: number;
   s: number;
 }
 
-export const makeRing = (): Ring => ({ c: new Vector3(), r: new Float64Array(4), e: 2, s: 0 });
+export const makeRing = (): Ring => ({ c: new Vector3(), r: new Float64Array(4), e: 2, eb: 2, s: 0 });
 
-const CH = 8; // cx cy cz r0² r1² r2² r3² e
+const CH = 9; // cx cy cz r0² r1² r2² r3² e eb
+const _f = new Float64Array(CH);
 const _ring = makeRing();
 const _ringA = makeRing();
 const _ringB = makeRing();
@@ -59,6 +63,8 @@ export class Tube {
     public keys: TubeKeyDef[],
     marksS: Record<string, number>,
     public skinAt: (s: number, out: Skin) => Skin,
+    /** Run the rings together with no jump in how fast the surface turns (a head: any such jump is a line across a face under a light). */
+    public smooth = false,
   ) {
     const n = (this.n = keys.length);
     this.st = new Float64Array(n);
@@ -74,6 +80,7 @@ export class Tube {
       this.data[o + 2] = k.c[2];
       for (let q = 0; q < 4; q++) this.data[o + 3 + q] = r[q] * r[q];
       this.data[o + 7] = k.e ?? 2;
+      this.data[o + 8] = k.eb ?? k.e ?? 2;
     }
     this.s0 = this.st[0];
     this.s1 = this.st[n - 1];
@@ -100,6 +107,25 @@ export class Tube {
           }
         }
         this.tang[i * CH + ch] = m;
+      }
+    }
+    // The same curve as a spline: its bend is continuous as well as its slope. Not at the ends, where a tube closes
+    // over a pole and a spline would swing wide of the rings.
+    if (smooth && n > 6) {
+      const h = (i: number) => this.st[i + 1] - this.st[i];
+      const a = new Float64Array(n), b = new Float64Array(n), M = new Float64Array(n);
+      for (let ch = 0; ch < CH; ch++) {
+        const v = (j: number) => this.data[j * CH + ch];
+        // (second derivatives, none at either end: the usual three-term system, solved down and back up)
+        for (let i = 1; i < n - 1; i++) {
+          const d = 2 * (h(i - 1) + h(i)) - h(i - 1) * (i > 1 ? a[i - 1] : 0);
+          a[i] = h(i) / d;
+          b[i] = (6 * ((v(i + 1) - v(i)) / h(i) - (v(i) - v(i - 1)) / h(i - 1)) - h(i - 1) * (i > 1 ? b[i - 1] : 0)) / d;
+        }
+        M[n - 1] = 0;
+        for (let i = n - 2; i >= 1; i--) M[i] = b[i] - a[i] * M[i + 1];
+        M[0] = 0;
+        for (let i = 3; i < n - 3; i++) this.tang[i * CH + ch] = (v(i + 1) - v(i)) / h(i) - (h(i) * (2 * M[i] + M[i + 1])) / 6;
       }
     }
     for (const k in marksS) this.marks[k] = this.tOf(marksS[k]);
@@ -135,10 +161,13 @@ export class Tube {
     const o1 = o0 + CH;
     const d = this.data;
     const m = this.tang;
-    const f = (ch: number) => h00 * d[o0 + ch] + h10 * m[o0 + ch] + h01 * d[o1 + ch] + h11 * m[o1 + ch];
-    out.c.set(f(0), f(1), f(2));
-    for (let q = 0; q < 4; q++) out.r[q] = Math.sqrt(Math.max(0, f(3 + q)));
-    out.e = f(7);
+    // (asked for every vertex of every shell: no closure here)
+    const f = _f;
+    for (let ch = 0; ch < CH; ch++) f[ch] = h00 * d[o0 + ch] + h10 * m[o0 + ch] + h01 * d[o1 + ch] + h11 * m[o1 + ch];
+    out.c.set(f[0], f[1], f[2]);
+    for (let q = 0; q < 4; q++) out.r[q] = Math.sqrt(Math.max(0, f[3 + q]));
+    out.e = f[7];
+    out.eb = f[8];
     out.s = s;
     return out;
   }
@@ -147,7 +176,7 @@ export class Tube {
   static ringPoint(ring: Ring, u: Vector3, v: Vector3, theta: number, out: Vector3): Vector3 {
     const c = Math.cos(theta);
     const s = Math.sin(theta);
-    const p = 2 / ring.e;
+    const p = 2 / (s >= 0 ? ring.e : ring.eb);
     const a = (c >= 0 ? ring.r[0] : ring.r[1]) * spow(c, p);
     const b = (s >= 0 ? ring.r[2] : ring.r[3]) * spow(s, p);
     return out.copy(ring.c).addScaledVector(u, a).addScaledVector(v, b);
@@ -232,12 +261,12 @@ export class Tube {
       const r = typeof k.r === 'number' ? [k.r, k.r, k.r, k.r] : k.r.length === 2 ? [k.r[0], k.r[0], k.r[1], k.r[1]] : [...k.r];
       if (swapU) [r[0], r[1]] = [r[1], r[0]];
       if (swapV) [r[2], r[3]] = [r[3], r[2]];
-      return { s: k.s, c: [-k.c[0], k.c[1], k.c[2]] as [number, number, number], r: r as [number, number, number, number], e: k.e };
+      return { s: k.s, c: [-k.c[0], k.c[1], k.c[2]] as [number, number, number], r: r as [number, number, number, number], e: swapV ? (k.eb ?? k.e) : k.e, eb: swapV ? k.e : k.eb };
     });
     const axis = this.axis.clone();
     axis.x = -axis.x;
     const src = this.skinAt;
-    const t = new Tube(name, axis, this.u, this.v, keys, {}, (s, out) => skinMirror(out, src(s, out)));
+    const t = new Tube(name, axis, this.u, this.v, keys, {}, (s, out) => skinMirror(out, src(s, out)), this.smooth);
     t.marks = { ...this.marks };
     const relief = this.relief;
     if (relief)

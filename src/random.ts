@@ -1,3 +1,4 @@
+import { cleanMissing, LIMB_SLOTS, Missing } from './limbs';
 import { BODY_PARAMS, BodyParams, DEFAULT_BODY, LATER_PARAMS } from './core/params';
 import { FACE_OPTIONS, FaceOptions } from './body/body';
 import { Condition, FlexoidConfig, HAIR_TONES, SKIN_TONES } from './config';
@@ -30,13 +31,49 @@ function hsl(h: number, s: number, l: number): string {
 }
 
 /** How often each slot is left empty in a random character. */
-const EMPTY_CHANCE: Record<SlotId, number> = { hair: 0.06, beard: 0.72, hat: 0.5, glasses: 0.68, top: 0.03, bottom: 0, boots: 0.08, gloves: 0.6, cape: 0.72, neck: 0.72, back: 0.75, belt: 0.45, harness: 0.7, arms: 0.6, legs: 0.6, mask: 0.85, shoulders: 0.8, hip: 0.6, wear: 0.65 };
+const EMPTY_CHANCE: Record<SlotId, number> = { hair: 0.06, beard: 0.72, hat: 0.5, glasses: 0.68, top: 0.03, bottom: 0, boots: 0.08, gloves: 0.6, cape: 0.72, neck: 0.72, back: 0.75, belt: 0.45, harness: 0.7, arms: 0.6, legs: 0.6, mask: 0.85, shoulders: 0.8, hip: 0.6, wear: 0.65, falseleg: 1, falsehand: 1, aid: 1 };
 
 export interface RandomOptions extends Person {
   /** Dress the character from one kind of world. */
   theme?: Theme | null;
   /** Dress it for a walk of life. With this, or an age, build, frame or features, the result is an ordinary person of that kind. */
   walk?: Walk;
+  /**
+   * A limb is missing: true for one drawn by chance (a leg or a hand, sometimes both, with what that world wears in
+   * its place, or nothing, and a crutch or a cane), or the limbs themselves (`{ leg: 'L' }`). Left out, as usual, nobody is missing anything.
+   */
+  missing?: boolean | Missing;
+}
+
+const isLimbSlot = (slot: SlotId): boolean => (LIMB_SLOTS as readonly string[]).includes(slot);
+
+/** What a random character with a limb missing has: the limbs, and what is worn and carried for them. Drawn from a stream of its own, so the rest of the character is the one its seed always gave. */
+export function randomMissing(seed: number, opts: Pick<RandomOptions, 'theme' | 'missing'> = {}): { missing: Missing; parts: Partial<Record<SlotId, string | null>> } | null {
+  if (!opts.missing) return null;
+  const r = rng(Math.imul(seed + 11, 0x27d4eb2f) ^ 0x165667b1);
+  const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
+  const side = () => (r() < 0.5 ? 'L' : 'R') as 'L' | 'R';
+  const which = r(), high = r(), up = r();
+  const drawn: Missing = which < 0.45 ? { leg: side() } : which < 0.9 ? { hand: side() } : { leg: side(), hand: side() };
+  if (drawn.leg && high < 0.25) drawn.legAt = 'thigh';
+  if (drawn.hand && up < 0.25) drawn.handAt = 'forearm';
+  const missing = cleanMissing(opts.missing === true ? drawn : opts.missing);
+  if (!missing) return null;
+  const of = (slot: SlotId, bare: number) => {
+    const options = listParts(slot, opts.theme);
+    const none = r() < bare, id = options.length ? pick(options).id : null;
+    return none ? null : id;
+  };
+  const leg = of('falseleg', 0.2), hand = of('falsehand', 0.3), aid = of('aid', 0.45);
+  // nobody stands on one leg for long with nothing to lean on
+  const lean = listParts('aid', opts.theme).find((p) => p.tags?.includes('crutch'))?.id ?? null;
+  return { missing, parts: { falseleg: missing.leg ? leg : null, falsehand: missing.hand ? hand : null, aid: missing.leg ? (leg ? aid : (lean ?? aid)) : null } };
+}
+
+/** A character as drawn, with the limbs asked for missing. */
+function less(config: FlexoidConfig, seed: number, opts: RandomOptions): FlexoidConfig {
+  const m = randomMissing(seed, opts);
+  return m ? { ...config, parts: { ...config.parts, ...m.parts }, missing: m.missing } : config;
 }
 
 /**
@@ -46,6 +83,10 @@ export interface RandomOptions extends Person {
  */
 export function randomConfig(seed: number = Math.floor(Math.random() * 2 ** 31), opts: RandomOptions = {}): FlexoidConfig {
   if (opts.walk || opts.age || opts.build || opts.frame || opts.features) return randomPerson(seed, opts);
+  return less(drawConfig(seed, opts), seed, opts);
+}
+
+function drawConfig(seed: number, opts: RandomOptions): FlexoidConfig {
   const r = rng(seed);
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
   // a small palette of related hues keeps the outfit from looking like confetti
@@ -59,8 +100,10 @@ export function randomConfig(seed: number = Math.floor(Math.random() * 2 ** 31),
     if (LATER_PARAMS.includes(p.key)) continue;
     // cluster around the default with the occasional outlier
     const spread = r() < 0.2 ? 1 : 0.45;
-    const v = p.def + (r() + r() - 1) * spread * (r() < 0.5 ? p.def - p.min : p.max - p.def);
-    body[p.key] = Math.round(Math.min(p.max, Math.max(p.min, v)) * 100) / 100;
+    // (the top of the bust slider is for whoever asks for it: a figure drawn at random has the bust it had when the slider ended at 1)
+    const max = p.key === 'bust' ? Math.min(1, p.max) : p.max;
+    const v = p.def + (r() + r() - 1) * spread * (r() < 0.5 ? p.def - p.min : max - p.def);
+    body[p.key] = Math.round(Math.min(max, Math.max(p.min, v)) * 100) / 100;
   }
   if (r() < 0.5) body.bust = 0;
   if (r() < 0.7) body.belly = 0;
@@ -83,6 +126,8 @@ export function randomConfig(seed: number = Math.floor(Math.random() * 2 ** 31),
 
   const parts: FlexoidConfig['parts'] = {};
   for (const slot of SLOTS) {
+    // what is for a missing limb takes no draw: a seed gives the character it always gave
+    if (isLimbSlot(slot)) continue;
     const options = listParts(slot, opts.theme);
     if (!options.length || r() < EMPTY_CHANCE[slot]) {
       parts[slot] = null;
@@ -166,7 +211,7 @@ const AGE_ODDS: Record<Walk, Odds<Age>> = {
   performer: { adult: 0.8, elder: 0.1, child: 0.1 },
 };
 /** How often an ordinary person wears something in a slot, and what each walk of life changes about that. */
-const WORN: Record<SlotId, number> = { hair: 0.96, beard: 0.35, hat: 0.3, glasses: 0.12, top: 1, bottom: 1, boots: 1, gloves: 0.1, cape: 0.04, neck: 0.25, back: 0.1, belt: 0.45, harness: 0.12, arms: 0.15, legs: 0.05, mask: 0.02, shoulders: 0.02, hip: 0.3, wear: 0.1 };
+const WORN: Record<SlotId, number> = { hair: 0.96, beard: 0.35, hat: 0.3, glasses: 0.12, top: 1, bottom: 1, boots: 1, gloves: 0.1, cape: 0.04, neck: 0.25, back: 0.1, belt: 0.45, harness: 0.12, arms: 0.15, legs: 0.05, mask: 0.02, shoulders: 0.02, hip: 0.3, wear: 0.1, falseleg: 0, falsehand: 0, aid: 0 };
 const WORN_BY: Record<Walk, Partial<Record<SlotId, number>>> = {
   labourer: { hat: 0.45, gloves: 0.3, harness: 0.4, belt: 0.5, hip: 0.4, wear: 0.25 },
   townsfolk: { neck: 0.3 },
@@ -287,6 +332,7 @@ export function randomPerson(seed: number = Math.floor(Math.random() * 2 ** 31),
   const worn: Partial<Record<SlotId, PartDef>> = {};
   const parts: FlexoidConfig['parts'] = {};
   for (const slot of SLOTS) {
+    if (isLimbSlot(slot)) continue;
     const wear = r() < chance(slot);
     const all = listParts(slot, theme).filter((p) => (armed || !p.tags?.includes('weapon')) && (slot !== 'bottom' || !p.tags?.includes('onepiece')));
     // everyone is dressed: where a walk of life has nothing of its own in this world, anything that anyone wears will do
@@ -324,7 +370,7 @@ export function randomPerson(seed: number = Math.floor(Math.random() * 2 ** 31),
   if (level < 0) level = 1;
   // nothing stays new for long out there
   if (theme === 'wasteland' && slip < 0.6) level = Math.min(3, level + 1);
-  return { age, build, frame, features, condition: WORSE[level], body, face, parts, colors: { skin: SKIN_TONES[tone], hair, eyes } };
+  return less({ age, build, frame, features, condition: WORSE[level], body, face, parts, colors: { skin: SKIN_TONES[tone], hair, eyes } }, seed, opts);
 }
 
 function toHsl(hex: string): [number, number, number] {

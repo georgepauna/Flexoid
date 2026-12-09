@@ -2,6 +2,10 @@
 
 A flexible humanoid for your projects: one rigged, animated character in a hand-inked, comic-book style — heroic proportions, heavy outlines, hatched textures — whose body, face, clothes and gear are all generated from a small JSON description. Parts are real geometry, not texture swaps — boots, gloves, capes, hats, glasses, hair, tops and bottoms all have their own shapes, and all of them re-fit themselves to any body you dial in.
 
+![Five presets, each three ways: Grower, Netrunner, Wizard, Trooper and Hauler, in three colourways, pristine, worn and torn, with a tool or a weapon in hand](docs/presets.png)
+
+*Five of the presets, each three ways: another colourway, another wear level, another clip, something else in the hand. The sheet is `docs/presets.json`, rendered with `node scripts/shot.cjs docs/presets.json docs/presets.png`; the things held are the test props of `demo/props.ts`, not part of the library.*
+
 It runs in three.js and exports standard **glTF / GLB** (skinned meshes, one skeleton, materials with inked textures, baked animations), so the same character works in Blender, Unity, Godot, Unreal, Babylon and the web.
 
 ```ts
@@ -21,9 +25,9 @@ hero.update(deltaSeconds);
 
 ## What you get
 
-- **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, with 30 sliders for build, proportions, posture and face on top. Four words make ordinary people of it instead: an `age` (child, adult, elder), a `build` (slight, average, athletic, heavy, heroic), a `frame` (masculine, feminine) and `features` (ten kinds of face, from square to fine) set the sliders, the lines of the face, an elder's grey hair and bent back (see [Ordinary people](#ordinary-people)). Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. Arms, legs and bare feet grow out of the body as one continuous skin: each limb starts exactly where it comes out of the torso and its edge is held by the torso's bones, so shoulders, hips and ankles stay closed and smooth in every pose.
-- **Skeleton** – 63 bones, 52 of them with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes, seven helper bones carry what a hand moves on the body (a scabbard laid level for the draw), and a grip point in each hand (`LeftGrip`, `RightGrip`) takes whatever the character holds.
-- **Parts** – 19 slots and 271 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers four kinds of world: historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
+- **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, hands modelled in one piece with knuckles, a ball of the thumb and fingernails that grow and take paint (`body.nails`, `colors.nails`), with 31 sliders for build, proportions, posture and face on top. Four words make ordinary people of it instead: an `age` (child, adult, elder), a `build` (slight, average, athletic, heavy, heroic), a `frame` (masculine, feminine) and `features` (ten kinds of face, from square to fine) set the sliders, the lines of the face, an elder's grey hair and bent back (see [Ordinary people](#ordinary-people)). Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. Arms, legs and bare feet grow out of the body as one continuous skin: each limb starts exactly where it comes out of the torso and its edge is held by the torso's bones, so shoulders, hips and ankles stay closed and smooth in every pose.
+- **Skeleton** – 65 bones, 52 of them with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes, two `Hem` bones carry the cloth of a long skirt, robe or coat below the knee, seven helper bones carry what a hand moves on the body (a scabbard laid level for the draw), and a grip point in each hand (`LeftGrip`, `RightGrip`) takes whatever the character holds.
+- **Parts** – 22 slots and 285 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers four kinds of world: historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
 
   | Slot | Core | Historic & fantasy | Present day | Sci-fi | Everyday |
   |---|---|---|---|---|---|
@@ -46,8 +50,11 @@ hero.update(deltaSeconds);
   | `arms` | wraps, bracer, spiked, pads, rig | vambraces | watch, smartband, elbowpads | wristcomp, exoarms, shieldgen | – |
   | `legs` | kneepads, shinguards, thighrig, wraps, scavenger | greaves | kneebraces | exostruts, thrusters | – |
   | `wear` | patched, stitched, taped, battered | – | – | – | – |
+  | `falseleg` | pegleg, scrapleg, pylon, blade, cyberleg | – | – | – | – |
+  | `falsehand` | hook, splithook, woodhand, ironhand, prosthand, cyberhand | – | – | – | – |
+  | `aid` | cane, crutch, elbowcrutch | – | – | – | – |
 
-  `mask` goes on the face, `shoulders` over the top, `hip` hangs from the belt (or brings a strap of its own). Gear (`belt`, `harness`, `arms`, `legs`, `shoulders`, `hip`) is strapped on over the clothes and measures what is worn under it, so any piece goes with any outfit; `wear` is the mending a hard life leaves behind (patches, stitches, tape), and where there is no cloth the same mends go on the skin.
+  `mask` goes on the face, `shoulders` over the top, `hip` hangs from the belt (or brings a strap of its own). Gear (`belt`, `harness`, `arms`, `legs`, `shoulders`, `hip`) is strapped on over the clothes and measures what is worn under it, so any piece goes with any outfit; `wear` is the mending a hard life leaves behind (patches, stitches, tape), and where there is no cloth the same mends go on the skin. `falseleg`, `falsehand` and `aid` are for a limb that is missing and for leaning on: see *A limb missing*.
 
   The last column is everyday working dress: aprons, a flat cap and a utility cap, scrubs, a crew jumpsuit and a work coverall (each a top with legs to match), a vest of pockets.
 
@@ -63,8 +70,8 @@ hero.update(deltaSeconds);
   Seventeen of them are the people who keep a place running (`EVERYDAY_PRESETS`, each with its world, walk of life and a line about it; `PRESET_GROUPS[i].everyday`): `Miller`, `Farmer`, `Smith`, `Innkeeper`, `Carter`; `Technician`, `Tender`, `Medic`, `Clerk`, `Hauler`; `Shopkeeper`, `Nurse`, `Driver`, `Schoolkid`, `Pensioner`; `Trader`, `Grower`.
 
   `randomConfig(seed)` makes more.
-- **Animations** – 145 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, a hand into a pocket, a pouch or a bag and out with what was in it, tool work, melee from guard to knockdown and back up, drawing a sword or a pistol and putting it away, a canteen, a flashlight or a radio lifted off the belt and hung back, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). A wave, a phone call or a nod can be laid over a walk or a run (see [A gesture over a gait](#a-gesture-over-a-gait)). Capes swing with the motion; fingers relax, point and make fists.
-- **A face that moves** – the mouth opens and the eyes shut at run time, by two shapes on the head (`mouthOpen`, `blink`): `f.expression.talking = true` and the character speaks and blinks, in the Workshop under **Talk** and in an exported file all the same (see [A face that moves](#a-face-that-moves)).
+- **Animations** – 165 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, a hand into a pocket, a pouch or a bag and out with what was in it, tool work, melee from guard to knockdown and back up, drawing a sword or a pistol and putting it away, a canteen, a flashlight or a radio lifted off the belt and hung back, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). A wave, a phone call or a nod can be laid over a walk or a run (see [A gesture over a gait](#a-gesture-over-a-gait)). Capes swing with the motion; fingers relax, point and make fists.
+- **A face that moves** – 43 expressions by name (`grin`, `rage`, `wince`, `fear` …), eyes that glance about and can be kept on a point, blinks, and a mouth that talks, by twelve shapes on the head and irises that turn. Every clip says what its face does while it plays: a punch grits its teeth as it lands, a walk looks about and whistles, a sleeper's mouth falls open. Touch `f.expression` once and the character acts; in the Workshop under **Face**, **Talk** and **Eyes**, and in an exported file all the same (see [A face that moves](#a-face-that-moves)).
 - **Export** – `.glb` with meshes, skeleton, textures, tangents, the animation clips you pick (all of them by default) and, if you ask, the face shapes.
 - **A build for games** – the same character as one mesh with one texture, at four levels of detail: from the full build baked whole for close-ups down to 2,500 triangles for a crowd, what clothes cover left out, and clips that can be shared between bodies: see [For games](#for-games-one-mesh-one-texture).
 
@@ -78,7 +85,9 @@ npm install
 npm run dev
 ```
 
-Opens the **Flexoid Workshop**: pick parts, drag sliders, recolour, preview the animations, switch the ink lines on and off, look at the character as the full build or as any level of the game build (*Build*), then download a GLB of what is shown or copy the character's JSON.
+Opens the **Flexoid Workshop**: pick parts, drag sliders, recolour, preview the animations with the faces they wear (or hold any expression, have the character talk, and keep its eyes on you), switch the ink lines on and off, look at the character as the full build or as any level of the game build (*Build*), then download a GLB of what is shown or copy the character's JSON.
+
+`/preview.html` on the same server is **Flexoid Preview**, a page for a handheld with a pad and a touch screen: a wardrobe, a test world to walk the character through (a treadmill, a fan, a swinging ball and bars that knock it down, stairs, a ladder, ledges, a crate to push, and two others to walk into), two characters face to face with their clips on one clock and the distance between their hands measured, and a scene played by a cast of five and filmed shot by shot. `android/` wraps it as an app that fetches the latest build when it starts: see [development](docs/DEVELOPMENT.md#the-preview-app).
 
 ## Use it in three.js
 
@@ -104,14 +113,14 @@ Changes are live. A change draws again only the pieces it touches: the rest of t
 
 | Group | Clips |
 | --- | --- |
-| Basics | `Idle` `Sit` `Crouch` `Kneel` `Sleep` `SitGround` `Lean` `ArmsCrossed` `HandsOnHips` `Wait` `Stand` `StandEasy` `HandsClasped` `Stretch` `Meditate` (and `TPose`) |
-| Move | `Walk` `Run` `Sprint` `Sneak` `WalkBack` `StrafeLeft` `StrafeRight` `TurnLeft` `TurnRight` `Push` `Pull` `Carry` `Limp` `Shamble` |
-| Traverse | `Jump` `Fall` `Land` `Dodge` `Roll` `Slide` `Vault` `Flip` `Crawl` `Climb` `Hang` `Mantle` `Swim` `Tread` `Fly` |
-| Talk | `Wave` `Bow` `Talk` `Nod` `ShakeHead` `Shrug` `Point` `Clap` `Salute` `ThumbsUp` `Beckon` `Halt` `Handshake` `HighFive` `Phone` `Argue` |
-| Feel | `Dance` `Cheer` `Think` `LookAround` `Laugh` `Sad` `Angry` `Startled` `Cry` `Facepalm` `Yawn` `Scared` `Shiver` `Tired` `Flex` `Taunt` `Defeat` |
-| Act | `PickUp` `Interact` `Give` `Drink` `Throw` `Eat` `Read` `Type` `Catch` `Search` `Drive` `Ride` `HoldItem` `PocketTake` `PocketPut` `BackPocketTake` `BackPocketPut` `BreastPocketTake` `BreastPocketPut` `CoatPocketTake` `CoatPocketPut` `PouchTake` `PouchPut` `BagTake` `BagPut` `PackTake` `PackPut` `BeltTake` `BeltPut` |
+| Basics | `Idle` `Sit` `SitDown` `StandUp` `Crouch` `Kneel` `Sleep` `SitGround` `Lean` `ArmsCrossed` `HandsOnHips` `Wait` `Stand` `StandEasy` `HandsClasped` `Stretch` `Meditate` (and `TPose`) |
+| Move | `Walk` `Jog` `Run` `Sprint` `Sneak` `WalkBack` `StrafeLeft` `StrafeRight` `TurnLeft` `TurnRight` `Push` `Pull` `Carry` `Limp` `Shamble` |
+| Traverse | `Jump` `Hop` `Leap` `Bound` `Fall` `Land` `Dodge` `Roll` `Slide` `Vault` `Flip` `Crawl` `Climb` `Hang` `Mantle` `ClimbUp` `Swim` `Tread` `Fly` |
+| Talk | `Wave` `Bow` `Talk` `Nod` `ShakeHead` `Shrug` `Point` `Clap` `Salute` `ThumbsUp` `Beckon` `Halt` `Handshake` `HighFive` `Phone` `Argue` `Comfort` `Hug` |
+| Feel | `Dance` `Cheer` `Think` `LookAround` `Laugh` `Sad` `Angry` `Startled` `Cry` `Facepalm` `Yawn` `Scared` `Shiver` `Tired` `Flex` `Taunt` `Defeat` `HandsUp` |
+| Act | `PickUp` `Lift` `Interact` `Give` `Take` `Drink` `Throw` `Eat` `Read` `Type` `Catch` `Search` `Drive` `Ride` `HoldItem` `PocketTake` `PocketPut` `BackPocketTake` `BackPocketPut` `BreastPocketTake` `BreastPocketPut` `CoatPocketTake` `CoatPocketPut` `PouchTake` `PouchPut` `BagTake` `BagPut` `PackTake` `PackPut` `BeltTake` `BeltPut` |
 | Work | `Chop` `Mine` `Dig` `Hammer` `Fish` `Gather` `Water` `Repair` |
-| Fight | `Attack` `Guard` `Punch` `Kick` `Uppercut` `Roundhouse` `Slash` `Stab` `Smash` `Block` `Parry` `Hit` `Stunned` `Knockdown` `GetUp` `Die` `DrawSword` `SheatheSword` `DrawBack` `SheatheBack` |
+| Fight | `Attack` `Guard` `Punch` `Kick` `Uppercut` `Roundhouse` `Slash` `Stab` `Smash` `Block` `Parry` `Duck` `Shove` `Hit` `HitHead` `HitGut` `Stagger` `Stumble` `StaggerSide` `Stunned` `Knockdown` `GetUp` `GetUpFront` `Die` `DrawSword` `SheatheSword` `DrawBack` `SheatheBack` |
 | Ranged | `Cast` `Channel` `Summon` `Shoot` `AimPistol` `FirePistol` `AimRifle` `FireRifle` `Reload` `DrawPistol` `HolsterPistol` |
 
 ```ts
@@ -134,7 +143,7 @@ Every clip plays on the spot, and `CLIP_INFO` says how the character should trav
 | `ends` | Where the clip leaves the body, `[left, up, forward]` in metres: move the character there when it finishes. | `Mantle` |
 | `holds` | A one-shot that does not come back to standing; it stays in its last pose. | `Die` `Knockdown` `Defeat` |
 
-Looping clips loop cleanly. One-shots start and end standing, with three kinds of exception: the ones that `holds`, `GetUp` (which starts flat on the back, exactly where `Knockdown` and `Die` end), and the pieces of a longer move: `Fall` is an airborne loop to play between `Jump` and `Land`, `Hang` a loop on a ledge that `Mantle` climbs up from, `Punch`, `Uppercut` and `Parry` start and end in `Guard`, the `Aim…` loops are what `Fire…` and `Reload` start and end in, and a draw ends in the pose its weapon is used from, where putting it away starts (`CLIP_INFO.DrawSword.into` and `CLIP_INFO.SheatheSword.from` are both `'Guard'`; see [Things kept on the body](#things-kept-on-the-body)). In the same way every take from a pocket ends in `HoldItem`, the thing held before the belly with the eyes on it, and every put starts there. `Climb` is a ladder climb in place. `FireRifle` is one round and loops, so hold it for a burst.
+Looping clips loop cleanly. One-shots start and end standing, with three kinds of exception: the ones that `holds`, `GetUp` and `GetUpFront` (which start flat on the back, exactly where `Knockdown` and `Die` end, and flat on the front), and the pieces of a longer move: `Fall` is an airborne loop to play between `Jump` and `Land`, `Hang` a loop on a ledge that `Mantle` climbs up from, `Punch`, `Uppercut` and `Parry` start and end in `Guard`, the `Aim…` loops are what `Fire…` and `Reload` start and end in, and a draw ends in the pose its weapon is used from, where putting it away starts (`CLIP_INFO.DrawSword.into` and `CLIP_INFO.SheatheSword.from` are both `'Guard'`; see [Things kept on the body](#things-kept-on-the-body)). In the same way every take from a pocket ends in `HoldItem`, the thing held before the belly with the eyes on it, and every put starts there. `Climb` is a ladder climb in place. `FireRifle` is one round and loops, so hold it for a burst.
 
 `Idle` is a hero's stance: one hip out, arms held off the body. A town full of it looks like a casting call, so people who only stand about have three quieter ways to do it: `Stand` (both feet under the hips, arms hanging), `StandEasy` (the weight on the left leg, where `Idle` has it on the right) and `HandsClasped` (one hand over the other, low in front). They breathe and look about and move nothing else, and beside them there are `ArmsCrossed`, `HandsOnHips`, `Wait` and `Lean`. Give a crowd a mix of them, and start each person somewhere else in the loop so that they do not breathe in step:
 
@@ -163,7 +172,29 @@ f.release('R');                            // gives the hammer back
 CLIP_INFO.Chop.hands;                      // { R: { thing: 'felling axe, …', grip: 'handle' }, L: { thing: …, grip: 'support' } }
 ```
 
-Make the thing the way the character is made, in metres, with its origin where the hand takes it:
+A thing can also say how it is handled, and the hand goes to it instead of the thing to the hand:
+
+```ts
+import { handled } from 'flexoid';
+
+handled(cup, {
+  grasps: [{ thumb: [0, 0.03, -0.04], fingers: [0, 0, 0.04], palm: [-1, 0, 0], round: true }],   // where the pad of the thumb and the pads of the fingers lie, and the side the palm is on; the same all round
+  mouth: [0, 0.19, 0],      // where it is drunk from: the end of the straw
+  tip: 14,                  // degrees it is tipped at the mouth
+  base: [0, -0.065, 0],     // what it stands on
+  level: true,              // carried the right way up
+});
+handled(bat, { grasps: [{ handle: [0, 0, 0], thick: 0.038, round: true }] });   // or a handle the fist closes round
+handled(burger, { grasps: [{ thumb: [-0.052, -0.03, 0], fingers: [-0.012, 0.041, 0], palm: [-1, 0, 0], round: true, flat: true }], mouth: [0.056, 0, 0], level: true });   // flat: the fingers laid on top, the thumb underneath
+handled(caseHandle, { grasps: [{ handle: [0, 0, 0], thick: 0.022, either: true }] });   // either way round: the hand takes it palm down
+
+f.hold(cup, 'L');           // in the hand by its grasp, the fingers opened to the spots
+f.hold(cup, 'L', { ease: 0.2 });   // from where it lies into the hand over that long, with no jump
+```
+
+Points are in the thing's own space, metres: +Y up, +X its left, +Z away from whoever holds it. The spots are for a right hand and mirrored for a left. A flexoid in a `Cast` (below) does the rest with them: the hand opens on its way to the spots and closes there, a `level` thing is carried upright whatever the body does, `Drink` and `Eat` go with the hand that holds it and bring its `mouth` to the lips wherever the head is turned, and `put` stands it on its `base`. The hand is a clamp along its own length, the thumb nearer the wrist: spots up to 8 or 9 cm apart across a thing's side suit it (a cup round its side, a burger by a chord near its rim), fingers on top with the thumb underneath do not.
+
+A thing that says nothing is made the way the character is made, in metres, with its origin where the hand takes it:
 
 | Axis | Goes | For example |
 | --- | --- | --- |
@@ -331,7 +362,7 @@ A left-hander's file has the clips for the left hand under the usual names. A fi
 
 ### Moments in a clip
 
-A game hangs things on moments: the footstep on the footfall, the damage on the blow, the item changing hands as the hand closes on it. `CLIP_INFO[name].marks` lists them, in order and in seconds, for the 82 clips that have any:
+A game hangs things on moments: the footstep on the footfall, the damage on the blow, the item changing hands as the hand closes on it. `CLIP_INFO[name].marks` lists them, in order and in seconds, for the 95 clips that have any:
 
 ```ts
 CLIP_INFO.Walk.marks;     // [{ t: 0, kind: 'step', bone: 'LeftFoot' }, { t: 0.52, kind: 'step', bone: 'RightFoot' }]
@@ -347,10 +378,10 @@ f.onMark = (mark, clip) => {                // called from f.update(dt) as the p
 | --- | --- | --- |
 | `step` | A foot comes down and takes weight. | every gait (the left foot at the start of the loop; `Shamble` drags the right), `TurnLeft` `TurnRight`, and each step, stamp and lunge elsewhere: `Attack` `Slash` `Stab` `Smash` `Kick` `Roundhouse` `Hit` `Throw` `Cast` `Shoot` `Catch` `Dodge` `Roll` `Slide` `Bow` `Salute` `Dance` `Angry` `Startled`, the rungs of `Climb`, the ledge of `Mantle` |
 | `leap` `land` | The feet leave the ground; the body comes down on it, on its feet after a leap or on its back in a fall. | `Jump` `Flip` `Vault` `Cheer`; `Land`; `Knockdown` `Die` |
-| `strike` | The blow or the tool lands: do the damage, split the log. | `Attack` `Slash` `Stab` `Smash` `Punch` `Uppercut` `Kick` `Roundhouse` `Chop` `Mine` `Dig` `Hammer` |
+| `strike` | The blow or the tool lands: do the damage, split the log. | `Attack` `Slash` `Stab` `Smash` `Punch` `Uppercut` `Kick` `Roundhouse` `Shove` (both hands) `Chop` `Mine` `Dig` `Hammer` |
 | `launch` | Something is sent on its way: the stone leaves the hand, the arrow the string, the shot the barrel, the spell the fingers, the earth the spade. Start it flying here. | `Throw` `Shoot` `FirePistol` `FireRifle` `Cast` `Summon` `Dig` |
-| `struck` | The blow this clip is the answer to arrives. | `Hit` `Knockdown` `Die` (at 0: they begin with it), `Parry` (0.14: the forearm is up to meet it) |
-| `reach` | The hand is on the thing: picked up, caught, taken hold of; two hands meet. | `PickUp` `Catch` `Gather` `Interact` `Handshake` `HighFive` `Clap` `Shoot` (the arrow) `Reload` (the magazine) `Vault` `Climb`, the three draws (the hand on the hilt or the butt; in `DrawPistol` the other hand coming to it as well), the seven takes from a pocket (the hand closed on the thing), `BeltTake` |
+| `struck` | The blow this clip is the answer to arrives. | `Hit` `HitHead` `HitGut` `Stagger` `Stumble` `StaggerSide` `Knockdown` `Die` (at 0: they begin with it, and the mark's bone says where it lands: the chest, the head, the hips), `Parry` (0.14: the forearm is up to meet it) |
+| `reach` | The hand is on the thing: picked up, caught, taken hold of; two hands meet. | `PickUp` `Catch` `Take` `Gather` `Interact` `Comfort` `Hug` `Handshake` `HighFive` `Clap` `Shoot` (the arrow) `Reload` (the magazine) `Vault` `Climb`, the three draws (the hand on the hilt or the butt; in `DrawPistol` the other hand coming to it as well), the seven takes from a pocket (the hand closed on the thing), `BeltTake` |
 | `release` | The hand lets go of what it had. | `Give` `Gather` `Interact` `Handshake` `Reload`, and the hand leaving a thing it has put away |
 | `take` | A thing kept on the body leaves its place, in the hand that reached for it: move it from the carry point to that hand's grip point; out of a pocket, show it. | `DrawSword` `DrawPistol` `DrawBack`, `PocketTake` and the six other takes, `BeltTake` |
 | `stow` | It is back in its place, the hand still on it: move it from the grip point to the carry point; in a pocket, hide it. | `SheatheSword` `HolsterPistol` `SheatheBack`, `PocketPut` and the six other puts, `BeltPut` |
@@ -373,7 +404,7 @@ The Workshop shows each moment under its title as the clip goes through it. `mar
 
 ### Somewhere to sit
 
-`Sit`, `Drive`, `Ride` and `SitGround` put the body on something the game brings: a chair, a driving seat, a mount, the floor. `CLIP_INFO[name].seat` says what each was drawn for, and `f.contacts(name)` where this body touches it, in metres in the character's own space (x to its left, y up, z ahead, from the spot of floor it stands on):
+`Sit`, `Drive`, `Ride` and `SitGround` put the body on something the game brings: a chair, a driving seat, a mount, the floor. `SitDown` and `StandUp` are the way onto a chair and off it: the first begins and the second ends standing over the feet, a step ahead of where `Sit` has the body (`performer.sit(seat)` and `rise()` under [Acting in a scene](#acting-in-a-scene) do the walking up to it, the turn and that step). `CLIP_INFO[name].seat` says what each was drawn for, and `f.contacts(name)` where this body touches it, in metres in the character's own space (x to its left, y up, z ahead, from the spot of floor it stands on):
 
 ```ts
 CLIP_INFO.Drive.seat;            // { on: 'chair', thing: 'driving seat, with an upright wheel before the chest and a pedal under the right foot', wheel: true }
@@ -418,16 +449,25 @@ f.play('Run');                        // through a change of gait,
 f.gesture(null);                      // until it is told to end
 ```
 
-`CLIP_INFO[name].gesture` marks the 57 clips that read well this way, each looked at over `Walk` and `Run`, and says which of the clip is laid over:
+`CLIP_INFO[name].gesture` marks the 58 clips that read well this way, each looked at over `Walk` and `Run`, and says which of the clip is laid over:
 
 | `gesture` | Laid over | Clips |
 | --- | --- | --- |
-| `'R'` | the right arm, the neck and the head; the left arm goes on swinging | `Wave` `Point` `Salute` `ThumbsUp` `Beckon` `Halt` `HighFive` `Facepalm` `LookAround` `Give` `Drink` `HoldItem` |
+| `'R'` | the right arm, the neck and the head; the left arm goes on swinging | `Wave` `Point` `Salute` `ThumbsUp` `Beckon` `Halt` `HighFive` `Facepalm` `LookAround` `Give` `Take` `Drink` `HoldItem` |
 | `'both'` | both arms, the neck and the head | `Talk` `Argue` `Shrug` `Clap` `Phone` `Cheer` `Think` `Angry` `Yawn` `Taunt` `Flex` `Scared` `Cry` `Eat` `Read` `Throw` `Catch` `Guard` `Block` `AimPistol` `FirePistol` |
 | `'head'` | the neck and the head | `Nod` `ShakeHead` |
 | `'upper'` | both arms, the neck and the head, and the spine and the chest with them | `DrawSword` `SheatheSword` `DrawPistol` `HolsterPistol` `DrawBack` `SheatheBack`, `BeltTake` `BeltPut`, and the fourteen clips into a pocket, a pouch or a bag |
 
-The options are `fade` (seconds to come in and to go out, 0.25), `loop`, `speed` and `part` (`'L'`, `'R'`, `'both'`, `'head'` or `'upper'`, to lay any clip over, or another part of these). A gesture that does not loop starts to let go a fade before its end and is gone as it ends; `f.gesturing` names the one in place. Its moments on the arms reach `onMark` (the `launch` of a `Throw`); the footfalls are the gait's. The Workshop has it under **Layer**.
+The options are `fade` (seconds to come in and to go out, 0.25), `loop`, `speed` and `part` (`'L'`, `'R'`, `'both'`, `'head'` or `'upper'`, to lay any clip over, or another part of these). A gesture that does not loop starts to let go a fade before its end and is gone as it ends; `f.gesturing` names the one in place (the newest), `f.gestures` all of them.
+
+Several go together where each has an arm of its own: a phone in one hand and a wave with the other, a nod or a shake of the head over either. One that wants an arm that is taken sends the gesture that has it away (`gesturesClash(a, b)` says which parts do), and the head goes with the one that came last and back to the one before when that ends. `f.gesture(null, { part: 'R' })` ends only what has the right arm.
+
+```ts
+f.gesture('Phone', { part: 'L' });    // the left hand to the ear
+f.gesture('Halt');                    // the right hand up, the phone staying where it is
+f.gesture('ShakeHead');               // and the head shaken over both
+```
+ Its moments on the arms reach `onMark` (the `launch` of a `Throw`); the footfalls are the gait's. The Workshop has it under **Layer**.
 
 A game that plays a loaded file through its own mixer uses the same thing by itself. The file says which clips are gestures (`clip.userData.gesture`):
 
@@ -446,40 +486,240 @@ mixer.update(dt);
 
 The arms are laid over as they hang from the chest, so a hand that goes to the head arrives (a phone at the ear, a salute, a palm on the face), and a hand that went to the hip does not: the hips are the gait's, which is why `Wave` gives only its right arm. A draw has to find a hilt on the belt, so it takes the trunk above the hips along (`'upper'`): the hand is on a sword at the hip or across the back whatever the gait, and within a few centimetres of a pistol on the thigh, which swings with the leg. The pistol keeps its aim over a walk, a run or a strafe, pointing where the body faces. The same goes for a pocket: the hand is in it over any gait. What hangs on the belt hangs still while a hand is at it: under `BeltTake` and `BeltPut` the gait's swing of it is the gesture's to hold. The rifle clips, `Punch` and `Cast` are not among the 57: they are drawn out of a turned stance, and over a body that faces ahead they point 30° to 40° to one side.
 
-### A face that moves
+### A hand to a point
 
-The cut of a face is chosen when it is built (`face: { mouth, brows, eyes … }`). On top of that the mouth opens and the eyes shut while the game runs, with nothing rebuilt and no clip involved:
+A clip puts a hand where its author put it; `reachTo` takes it the rest of the way to where something is, a door handle, a rung, or the hand of someone else:
 
 ```ts
-const face = f.expression;      // first use lays two shapes over the head: mouthOpen and blink
-face.talking = true;            // the mouth works at words, with rests between them, until you set it false
-face.mouth = loudness;          // or drive it yourself, 0 to 1: the level of a voice, a yawn, a gasp
-face.eyes = 1;                  // 0 to 1: asleep, or 0.3 for narrowed eyes
-face.blink();                   // now; it also blinks by itself every few seconds (face.blinking = false stops that)
-// each frame: f.update(dt) advances the face with the animation
+import { reachEnd, reachTo } from 'flexoid';
+
+flexoid.update(dt);
+reachTo(flexoid, 'R', handle.getWorldPosition(v), weight); // every frame the hand should be there
+// …
+reachEnd(flexoid, 'R'); // after the last one
 ```
 
-The two shapes are morph targets on `body_head`, named `mouthOpen` and `blink`. `mouthOpen` swings the jaw: the chin drops about a centimetre, the lips part on a dark mouth, and what lies on the jaw goes with it: a beard, a chin strap, a cloth mask. `blink` brings the upper lid down round the eyeball to meet the lower one. A character that never touches `expression` is built without them, exactly as before.
+The grip point goes to the point, the hand keeps the turn the clip gave it and the elbow the side it was on; `weight` from 0 to 1 eases the reach in and out, and past the arm's length the arm is straight toward the point. The clip's marks say when (`reach`, `release`, `strike`). Arms only. `Give` and `Take` are made for each other: start the `Take` 0.6 s after the `Give`, take both hands to the point between them, and move the thing from one hand to the other at the `Give`'s `release`.
 
-A game that plays the exported file asks for them at export, and drives them with the same class, which needs no Flexoid: only the loaded scene.
+### Two together
+
+What one flexoid does at another has its answers written down. `RESPONSES[name]` lists what a second one can do when the first plays `name`, and `LEADS` are the clips that have any:
+
+```ts
+import { RESPONSES } from 'flexoid';
+
+RESPONSES.Punch; // [{ clip: 'Hit', as: 'struck', at: 'Chest', apart: 0.8, after: 0.24 }, { clip: 'HitHead', … at: 'Head' }, … { clip: 'Block', as: 'guard', … }, { clip: 'Dodge', as: 'evade', … }]
+RESPONSES.Give;  // [{ clip: 'Take', as: 'join', apart: 0.95, after: 0.6 }, { clip: 'ShakeHead', as: 'answer', … }]
+```
+
+`as` is what the response is: `struck` (the blow lands, on `at`), `guard` (kept off), `evade` (it meets nothing), `join` (the other half: hands meet) or `answer` (a reply, nothing touching). `touch` says that the hand goes onto the other one and where (a `shoulder`, round onto the `back`), `comes` that the one who responds walks up and how near. `apart` is the distance between the two, facing each other, in metres for figures of 1.75 m (scale it by their heights); `after` is how many seconds after the clip the response starts, worked out from the marks of both, and under 0 where the response has to start first. Put the two there, start them so, and use `reachTo` for the last centimetres.
+
+### A body with weight
+
+Every clip is held to what a body can do on a floor: its weight falls no faster than a dropped stone and flies in an arc while no foot is down, it is pushed up and sideways only as hard as legs and friction allow, it is over the feet wherever the figure stands still, and no joint turns faster than a joint can. The poses and the timing are a comic's; the physics is not. The same tools are there for a game that wants to know:
+
+```ts
+import { clipMotion, massCentre, weightFaults, GRAVITY } from 'flexoid';
+
+massCentre((bone) => f.bones[bone].getWorldPosition(new Vector3()));   // where the weight is, now
+const m = clipMotion(f, 'Jump');   // frame by frame: the weight's place, speed and acceleration, which foot is down
+m.worst.air;                       // seconds with both feet off the ground: the leap a level has to leave room for
+weightFaults(f, 'Jump');           // [] for a clip that moves as a body can
+```
+
+`docs/ANIMATION.md` ("A body with weight") is the list a clip is written to, and `npx tsx scripts/dev/body.ts` prints it for every clip.
+
+### Getting about
+
+`Walk`, `Jog`, `Run` and `Sprint` are one body going at 1.3, 2.4, 3.5 and 5.3 m/s, and `Locomotion` takes it through all of them without a break in the step: give it the speed you want each frame and move the character at the speed it gives back.
+
+```ts
+import { Locomotion } from 'flexoid';
+
+const go = new Locomotion(f);
+// each frame, before f.update(dt)
+const speed = go.update(dt, wanted);          // picks the gait, fits its pace, changes gait at the same moment of the stride
+character.position.addScaledVector(forward, speed * dt);
+
+go.leap();   // a jump without stopping: Hop out of a walk, Leap out of a run, Bound out of a sprint; standing, Jump
+go.roll();   // over the shoulders and up into the gait again
+go.airborne; // both feet off the ground in a leap
+```
+
+A leap is taken off whichever foot is on the ground (within a fifth of a second of the call) and comes back into the gait in step, so the feet are on the ground only where the gait itself has them there. `f.play(name, { at })` starts any clip part-way in, which is how a gait is joined in step by hand.
+
+The gaits follow the body. A bent back (`stoop`), a wide waist and a belly, a child's proportions change the stride, the roll of the hips, how high the feet come up and what the arms do: an old body steps short and keeps its arms in, a heavy one sets its feet wide and rolls from one to the other. The old and the heavy also cover less ground: the speed a body makes of a gait is in its baked clip (`f.getClip('Run').userData.speed`), and `Locomotion` uses that. `mannerOf(f.rig.params)` gives the three numbers; `runner({...})` builds a running gait from its own (stride time, share of it on the ground, reach of the foot) and `leapFrom({...})` a leap out of any gait.
+
+### In a world
+
+The clips are drawn on the spot, on level ground. What takes them the rest of the way to a real place is laid over them each frame, after `f.update(dt)`: feet held where they come down, hands and feet on a ladder's rungs, a ledge climbed by its height, a thing picked up and carried. The game says what is there (`Terrain`: the ground's height, what can be used nearby) and owns where the character is; the pieces say where it should be.
+
+```ts
+import { Planter, Carrier, LadderClimb, LedgeClimb, ledgeWay, carryWay } from 'flexoid';
+
+const feet = new Planter(f, { ground: (x, z) => heightAt(x, z) });
+const arms = new Carrier(f);
+
+// each frame
+const speed = go.update(dt, wanted);     // Locomotion, as above; go.stride = arms.stride shortens the step under a load
+character.position.addScaledVector(forward, speed * dt);
+f.update(dt);
+feet.update(dt);                         // a foot that is down stays where it came down, on the heel, then on the ball
+arms.pose();                             // the hands on the thing, the trunk leant back by its weight
+
+arms.take(crate, { kind: 'carry', size: new Vector3(0.5, 0.4, 0.4), mass: 25, at: crate.position, yaw: 0 });   // one hand, both arms or hugged, by size and weight
+arms.put();
+```
+
+`feet.stairs = flight` puts every step on a tread. `new LadderClimb(f, ladder)` and `new LedgeClimb(f)` give the place and the turn of the character while they run (`at`, `yaw`, `done`) and put hands and feet on the thing in `pose()`. A ledge under a fifth of the body's height is stepped onto, to about 0.6 hopped onto off the hands, to about 1.5 pulled up onto, the highest of them after a jump (`ledgeWay`). `docs/INTERACTION.md` has the order of calls and what each piece owns; the preview's World view has a ladder, five ledges and six things to carry.
+
+What the world does back goes through two more pieces. A `Balancer` says what a blow, a wind or a drop does to a body, and a `Ragdoll` is the body when it has lost its feet:
+
+```ts
+import { Balancer, Ragdoll } from 'flexoid';
+
+const balance = new Balancer({ height: f.rig.params.height });
+const doll = new Ragdoll(f, terrain);
+
+const upset = balance.hit({ bone: 'Chest', at, blow: { dir, speed, mass } });   // what struck it: which way, how fast, how heavy
+if (upset?.kind === 'step') f.play(upset.clip);                                 // a flinch, or steps the way it is thrown (pass the facing to hit); balance.update(dt).carry moves it meanwhile
+if (upset?.kind === 'fall') doll.start({ velocity: upset.velocity, blow: { bone: 'Chest', dir, speed } });
+// each frame, after f.update(dt): doll.update(dt). When doll.atRest: balance.down(), and once balance.canRise
+// put the character where doll.lies() says, play its clip (GetUp from the back, GetUpFront from the front) and doll.release()
+```
+
+A light blow is taken standing (`balance.tilt(yaw)` is how far the trunk gives), a harder one in steps, and one that is too much, or takes the legs, or lands hard on the head, puts it down. `balance.land(drop, speed)` says the same of a fall: nothing, taken in the knees, rolled out of, or down. `new Cloth(f, terrain)` and `cloth.update(dt)` last in the frame hang a cape and a long hem as cloth: they trail by how the character really moves, take `cloth.wind`, and lie down with a body that lies. `Rooms` keeps several flexoids out of each other and tells who brushed, slid past or ran into whom. [A flexoid and the world](docs/INTERACTION.md) has all of it.
+
+### Acting in a scene
+
+For flexoids that play a scene (walk to a mark, turn to someone, look at them, lay a hand on a thing, say a line) there is a `Cast`: everyone in one place, and what stands in that place. Each flexoid in it is a `Performer` that is told what to do and does it with its own legs, neck and eyes.
+
+```ts
+import { Cast } from 'flexoid';
+import { Vector3 } from 'three';
+
+const cast = new Cast({ solids: [{ at: new Vector3(0, 0, 1), size: new Vector3(1.3, 0.74, 0.8) }] });   // a table: nobody walks through it
+const ann = cast.add(annFlexoid), ben = cast.add(benFlexoid);
+const chair = { at: new Vector3(1.5, 0.45, 1), yaw: -Math.PI / 2 };   // the top of a seat, and the way its sitter faces
+// (with tuck: 0.2, chair: mesh, solid: itsBox, whoever sits down on it draws it 20 cm in under the table, and pushes it back before getting up)
+ben.sit(chair, { now: true });                 // found seated; nothing pushes one who sits
+ann.place(-2, -3, 0);
+
+ann.goTo(0.9, 0.3, { face: ben, then: () => ann.take('R', cup) });   // round the table, slowing into the last steps, then turned to Ben
+ann.watch(ben);                                // eyes first, then the head, then the chest, each as far as it goes
+ben.watch(ann, { firm: true });                // the eyes stay on her whatever his clip does with them
+ann.take('R', cup, { then: () => annFlexoid.gesture('Drink') });     // the hand goes to it, has it, and then it is drunk from: by the hand that has it, the straw to the lips
+ann.give('R', ben);                            // both reach, and it changes hands where they meet, the right way up
+ben.put('L', new Vector3(0.6, 0.8, 1));        // put down there on its base, and left in the scene
+ann.reach('L', handle);                        // a hand on a thing for as long as it is told: it goes along if the thing moves, and closes on one that says where it is held
+annFlexoid.expression.say('Good morning.');    // the mouth makes the words; returns the seconds they take
+annFlexoid.expression.face = 'smug';           // a face of its own in place of the clip's
+ann.sit(stool, { then: () => ann.rise() });    // walks to it, turns its back to it and sits down; and gets up again
+ann.play('Bow');                               // a clip played out with the whole body, then back to how it stands
+ann.turnTo(door);                              // on the spot, with the feet
+
+// each frame, in place of every flexoid's own update
+cast.update(dt);
+```
+
+Whatever takes time says when it is done: `then` on `goTo`, `turnTo`, `play`, `sit`, `rise`, `reach`, `take`, `put` and `give`. A scene chains what follows from what (he turns to the counter, and when he has turned takes the case, and when he has it goes) and does not guess at seconds. A command that is overtaken by another says nothing.
+
+A camera that films them stands where their heads are at that moment, not at numbers written for one height:
+
+```ts
+import { clearView, closeUp, overShoulder, twoShot } from 'flexoid';
+
+const shot = closeUp(ann, { size: 'bust' });   // 'face' | 'bust' | 'waist' | 'full', from a little to one side of the face
+overShoulder(ben, ann, {}, shot);              // past Ben's shoulder at her, seated or standing; filled again each frame it stays on its side
+twoShot(ann, ben, {}, shot);                   // both, from the side of the line between them
+clearView(cast, shot);                         // and out of anybody's body and anything solid
+camera.position.copy(shot.from); camera.lookAt(shot.at); camera.fov = shot.fov; camera.updateProjectionMatrix();
+```
+
+A `Sight` (what is watched, reached for or faced) is a point, an `Object3D`, another performer (its eyes) or a function that gives a point each frame. `performer.busy` says whether it is still on its way, turning or playing a clip out, and `performer.state` which; `flexoid.playing` is the clip the body plays. `stand(name)` changes how it stands, sits or lies when it has nothing else to do, and a clip that ends in another (`DrawPistol` into `AimPistol`) stays in that until told otherwise. `cast.solids` is a list of boxes and posts as they stand now (a table, a counter, a wall with a gap for the door): the way to a place goes round their corners (`wayRound`), a place right up against one is still gone to, and nobody is ever left standing in one (`keepOut`). The performers keep out of each other through `Rooms`, as above.
+
+What happens when is the game's own: a cue sheet, a state machine, a dialogue system. The library has no timeline. `demo/preview/cues.ts` is an example of one in 150 lines (a clock, cues at times, lines said, camera shots that cut, move, follow and frame whoever is in them, and a `seek` that plays the scene from the top without drawing it), and `demo/preview/breakfast.ts` a scene written for it: two collectors call on three flatmates at breakfast, 77 seconds, five flexoids, twenty-one shots, with people who sit down and get up, a cup handed across a table and a case taken out of a cupboard. It is the preview's **Scene** view. [A flexoid and the world](docs/INTERACTION.md#acting-cast-performer-srcworldperformts) says what each call does and what is not there yet.
+
+### A face that moves
+
+The cut of a face is chosen when it is built (`face: { mouth, brows, eyes … }`). On top of that the face moves while the game runs, with nothing rebuilt: it takes on expressions, the eyes look about and blink, the mouth talks.
+
+```ts
+const face = f.expression;      // first use lays the shapes over the head and the eyes
+// from here on f.update(dt) does it all: the face of whatever clip plays, eyes that wander, blinks
+
+face.mood = 'stern';            // this person's own resting face, under everything else
+face.face = 'grin';             // hold one expression whatever plays (face.amount = 0.5 for half of it); null gives the clips theirs back
+face.say('We weren’t expecting anybody.');   // the mouth makes these words: open for a vowel, shut on m, b and p, round for o and w; returns the seconds
+face.talking = true;            // or, with no words to go by: the mouth works at syllables, with rests, until you set it false
+face.mouth = loudness;          // or drive it yourself, 0 to 1: the level of a voice
+face.eyes = 1;                  // lids shut, 0 to 1: asleep, or 0.3 for narrowed eyes
+face.blink();                   // now; it also blinks by itself every few seconds (face.blinking = false stops that)
+face.lookAt(camera.position);   // the eyes keep to a point of the scene, as far as eyes turn; null lets go
+face.look.x = 0.6;              // or say where: x to the character's own left, y up, each -1 to 1
+face.shapes.browUp = 1;         // any single shape by hand, on top of the rest
+face.acting = false;            // leave the clips' faces out; face.wandering = false keeps the eyes still
+```
+
+**Expressions.** `EXPRESSIONS` (and `FACE_NAMES`) has 43, each a mix of the shapes, drawn at full strength as a comic draws them; `amount` tones one down.
+
+| | |
+|---|---|
+| at ease | `neutral`, `calm`, `smile`, `grin`, `laugh`, `cheer`, `smug`, `proud`, `kind`, `curious`, `doubt` |
+| low | `sad`, `cry`, `worried`, `tired`, `bored` |
+| eyes shut | `asleep`, `peace`, `out`, `yawn` |
+| hard | `stern`, `focus`, `angry`, `rage`, `shout`, `disgust` |
+| at work | `effort`, `strain`, `puff`, `breath`, `cold` |
+| hurt | `wince`, `pain`, `dazed` |
+| startled | `surprise`, `shock`, `fear`, `wary` |
+| the mouth at something | `whistle`, `ooh`, `sip`, `chew`, `bite` |
+
+**The face of a clip.** Each of the 164 clips carries what its face does while it plays: which expression from when, where the eyes go, when the mouth talks (`CLIP_INFO[name].face`, a list of keys in seconds). They hang on the clip's own moments where it has them: `Punch` sets its face, grits its teeth 0.13 s before the `strike` and eases off after; `Jump` winces at the `land`; a hand that goes to a pocket takes the eyes there first; `Read` runs the eyes along the lines. A short loop's face takes several rounds of the clip (`rounds`), so `Walk`, a second long, glances aside every few seconds and not at every other step. `f.update(dt)` wears the face of the clip that plays, or of a gesture laid over it. What you set yourself goes first: `face` over the clip's expression, and `mouth`, `eyes` and `shapes` on top of either. A look the clip gives the eyes (down at the pocket) goes before `lookAt`, unless you say `lookAt(point, true)`.
+
+**Eyes.** Left alone they rest on a point ahead and move in small jumps, as anyone's do, with a blink on a long one. `lookAt` gives them a point in the scene: they follow it as far as they turn (21° to a side, 11° up, 15° down), let it go when it is out of reach and take it up again when it comes back. It moves the eyes only; turning the head is the clip's business or yours. The upper lids go down with a look down and up with a look up.
+
+**The shapes** are morph targets, under the same names in the built character and in a file:
+
+| On `body_head` | |
+|---|---|
+| `mouthOpen` | the jaw swings: the chin drops 16 mm at 1 (talking goes about half-way), the lips part on a dark mouth |
+| `blink` | the upper lids come down round the eyeballs to meet the lower |
+| `smile`, `frown` | the corners of the mouth up and out, the cheeks rising; the corners down, the lower lip pushed up |
+| `stretch`, `pucker` | the mouth pulled wide and thin (gritted teeth); the lips drawn together and forward |
+| `sneer` | the upper lip off the lower, the wings of the nose up |
+| `browUp`, `browDown`, `browSad` | the brows up; down and together; their inner ends up |
+| `squint`, `wide` | the lower lids up and the cheeks under them; the upper lids drawn back |
+
+| On `body_eye` | |
+|---|---|
+| `lookLeft`, `lookRight`, `lookUp`, `lookDown` | the irises turn on their eyeballs (left is the character's own left) |
+| `irisSmall` | the irises shrink: a fright |
+| `irisSmallLeft`, `…Right`, `…Up`, `…Down` | set a small iris right on a turned eye: each is `irisSmall` × the look it is named for |
+
+What lies on the jaw and the lips goes with them: a beard and a moustache, a chin strap, a cloth mask. A character that never touches `expression` is built without any of this, exactly as before.
+
+A game that plays the exported file asks for the shapes at export, and drives them with the same class, which needs no Flexoid: only the loaded scene.
 
 ```ts
 const glb = await exportGLB(f, { face: true });          // npm run export -- Knight --face
 
 import { Expression } from 'flexoid';
 const face = new Expression(gltf.scene);
-face.talking = true;
-face.update(dt);                                          // every frame
+// every frame, after the mixer:
+face.act(action.getClip(), action.time, action.loop !== THREE.LoopOnce);   // the clip's own face: it is in the animation's extras
+face.update(dt);
 ```
 
-A game build (see [For games](#for-games-one-mesh-one-texture)) has them on its one mesh, at every level: ask for them when it is made (`game: { lod: 1, face: true }`), or use `expression`, which makes the build again with them. The budget stays the same: the lines that part the lips and edge the lids are then the last to be thinned, and the rows they keep are taken somewhere else.
+A game build (see [For games](#for-games-one-mesh-one-texture)) has them at every level: ask when it is made (`game: { lod: 1, face: true }`), or use `expression`, which makes the build again with them. The face (head, eyes, beard, what rides the jaw) is then a second mesh, `game_face`, with the same material and texture as `game_opaque`: a shape costs memory for every vertex of the mesh it is on, moved or not, and 21 of them on a whole figure would be 12 MB at level 0 and 2 MB at level 1, where on the face alone they are 3 MB and 0.3 MB. The triangle budget stays the same: the lines that part the lips and edge the lids are the last to be thinned, and the rows they keep are taken somewhere else.
 
-In any other engine they are two ordinary blend shapes: set `mouthOpen` from the loudness of the voice and pulse `blink` for a fifth of a second every few seconds. A `.glb` lists only the vertices they move (sparse accessors, which are part of glTF 2.0; three's loader reads them and the Khronos validator passes the files): about 20 KB on a full build or level 0, 1–2 KB at levels 1 to 3. `exportGLB(f, { face: true, sparse: false })`, or `--no-sparse`, writes every vertex for a loader that cannot read that, at 75 KB (level 3) to 0.9 MB (level 0). Four things to know:
+In any other engine they are ordinary blend shapes, and the table above and `EXPRESSIONS` (plain numbers per shape) are all there is to know: set `mouthOpen` from the loudness of the voice, pulse `blink` for a fifth of a second every few seconds, turn the eyes with the four looks. Each animation's extras say what its face does (`face.keys`: `t`, `face`, and where given `amount`, `look`, `dart`, `talk`, `blink`, `ease`; `face.rounds` for a loop's face that takes several rounds). A `.glb` lists only the vertices a shape moves (sparse accessors, which are part of glTF 2.0; three's loader reads them and the Khronos validator passes the files): about 0.7 MB on a full build or level 0, whose heads are finely made, 50 KB at level 1, 37 KB at level 2 and 25 KB at level 3. `exportGLB(f, { face: true, sparse: false })`, or `--no-sparse`, writes every vertex for a loader that cannot read that, at 0.1 MB (level 3) to 3 MB (level 0). Things to know:
 
 - Behind a mask or a helmet's chin bar the mouth only stirs (40% of the way), enough to tell who is speaking; glass and a microphone hide nothing.
-- Whatever a hat or a mask puts within a finger's breadth of the jaw rides on it, so the chin never comes through a strap. Make your own straps close to the skin and your own shells well clear of it.
-- There is one mouth shape, not a set of visemes, and no teeth: the open mouth is a dark shape, as in a comic panel. The eyes do not turn.
-- At levels 2 and 3 of the game build an eyelid is a few triangles: from close up a shut eye shows the eyeball at its corners. Those levels are made to be seen from further off.
+- Whatever a hat or a mask puts within a finger's breadth of the jaw rides on it, so the chin never comes through a strap, and cloth and leather there go with the lips as well; steel and plastic take the jaw alone. Make your own straps close to the skin and your own shells well clear of it.
+- The two sides of a face move together: there is no wink and no single raised brow. Talking is the jaw at work over the expression's mouth, not a set of visemes, and there are no teeth: the open mouth is a dark shape, as in a comic panel.
+- The eyes turn by shapes, which is exact at a full look and at none and within half a millimetre between; they do not turn the head.
+- At levels 2 and 3 of the game build a face is a few hundred vertices: an expression reads at the distance those levels are made for, and from close up a shut eye shows the eyeball at its corners.
+
 
 ### Ink outlines
 
@@ -573,8 +813,9 @@ interface FlexoidConfig {
   body?: Partial<BodyParams>;   // height, shoulders, chest, waist, hips, bust, belly, arms, legs,
                                 // headSize, neckLength, armLength, legLength, hands, feet, stoop,
                                 // jaw, faceWidth, cheeks, chin, eyeSize, eyeSpacing, eyeTilt, noseSize,
-                                // noseWidth, noseBridge, lips, mouthWidth, earSize, earPoint
-  colors?: { skin, hair, eyes, brows, mouth };
+                                // noseWidth, noseBridge, lips, mouthWidth, earSize, earPoint,
+                                // nails (0 cut short .. 1 very long)
+  colors?: { skin, hair, eyes, brows, mouth, nails };   // nails: painted; left out, unpainted
   face?: { mouth: 'neutral' | 'smile' | 'frown' | 'open';
            brows: 'soft' | 'thin' | 'thick' | 'angry' | 'worried' | 'none';
            eyes: 'round' | 'tall' | 'sleepy' | 'narrow';
@@ -586,6 +827,8 @@ interface FlexoidConfig {
   condition?: 'pristine' | 'worn' | 'ragged' | 'torn';   // how used the outfit is; a part can override it
   detail?: number;              // mesh density, 0.6 (low) … 1 … 1.6 (close-ups)
   leftHanded?: boolean;         // the sword on the right hip, and the clips for the left hand
+  missing?: { leg?: 'L' | 'R', legAt?: 'shin' | 'thigh',        // a limb that is not there: see "A limb missing"
+              hand?: 'L' | 'R', handAt?: 'wrist' | 'forearm' };
 }
 ```
 
@@ -630,7 +873,7 @@ const person = new Flexoid(config);
 
 - **`describeCatalogue(theme?)`** returns every slot with its parts (for one world, or all of them): id, label, themes, tags, colour channels with their defaults, the walks of life a part suits (`labourer`, `townsfolk`, `learned`, `gentry`, `guard`, `rogue`, `traveller`, `performer`; `WALKS`), the frame that mostly wears it where one does, and one sentence saying what it looks like and who would wear it. With them come the ages, builds and frames (`person`), the body sliders (range, default and what each does), the face options, the palette with its skin and hair tones, the four conditions, the parts that cannot be worn together, and the names of the presets as worked examples, the everyday ones with their walk of life and a line about who they are.
 - **`catalogueText(theme?)`** is that catalogue as a block of text, one line per part: 14–23 KB for one world against 37–68 KB of JSON.
-- **`configSchema(theme?, { colors, sliders })`** is a JSON Schema for a `FlexoidConfig` limited to that world's parts, built to be accepted as a strict response format: no optional keys, no unions, no numeric bounds. Every key is therefore required, `"none"` is the id for an empty slot, `""` the colour for "keep the default" and `-1` the slider for "the usual value"; slider ranges are in the descriptions. An answer always gives `age`, `build`, `frame` and `features`, which is enough to get a town of different bodies and faces; `sliders: ['height', 'belly']` asks for those sliders as well (none by default). `colors: 'none'` asks for part ids only, `'main'` (the default) for the main colour of each piece, `'all'` for every channel.
+- **`configSchema(theme?, { colors, sliders, limbs })`** is a JSON Schema for a `FlexoidConfig` limited to that world's parts, built to be accepted as a strict response format: no optional keys, no unions, no numeric bounds. Every key is therefore required, `"none"` is the id for an empty slot, `""` the colour for "keep the default" and `-1` the slider for "the usual value"; slider ranges are in the descriptions. An answer always gives `age`, `build`, `frame` and `features`, which is enough to get a town of different bodies and faces; `sliders: ['height', 'belly']` asks for those sliders as well (none by default). `colors: 'none'` asks for part ids only, `'main'` (the default) for the main colour of each piece, `'all'` for every channel.
 - **`validateConfig(config, theme?)`** takes anything and returns a config that builds what it says, with the list of what was changed (`{ path, problem, was, now }`): an age, build or frame that is not one of the choices, unknown keys, slots and part ids (an id that only differs in spelling, or is the part's label, is repaired), parts from another world, sliders out of range, colours that are not colours, an empty `bottom`, and parts that cannot be worn together (`CLASHES`: a rigid mask under a closed helmet, glasses over a mask with eye pieces, a beard under a wrapped cloth mask, a shoulder guard on a shoulder that already carries a piece). A config that needs nothing comes back with no changes. `new Flexoid(config)` itself stays forgiving, as before: it silently skips what it does not know.
 
 `npx tsx scripts/dev/catalogue.ts historic text` (or `json`, or `schema`) prints them.
@@ -647,6 +890,28 @@ Every piece comes in four conditions, set for the whole outfit (`condition`, `he
 | `torn` | dull and filthy; rust, dead-looking lights, cloudy glass | a sleeve and a trouser leg torn off short, deep rips in every hem, holes at knees, elbows and across the body, skirts and cloaks in tatters |
 
 The fading is a change of the material colour, so a worn piece still recolours instantly; scuffs, stains and rust come from a second set of the shared textures (one per kind and level), and dirt is painted into the vertex colours on top of the shading. Tears are real geometry: the cloth ends at the torn line, every layer of the garment is cut along it, the seams, pockets, cuffs and buttons that sat on the missing cloth go with it, and the body underneath is drawn so skin shows through. What tears is cloth, denim, knit, felt and (less) leather on tops, bottoms and capes. Armour, boots, gloves, hats and gear keep their shape and only weather, and many of the themed parts add touches of their own: a cracked visor, a missing pauldron, lights gone dark. Which sleeve goes and where the holes are is fixed per part, so a character looks the same every time it is built.
+
+### A limb missing
+
+A leg or a hand can be gone, with a peg, a blade or a machine in its place, and a crutch or a cane to lean on. Nobody is missing anything unless the config says so: no preset is, and `randomConfig` and `randomPerson` only with `{ missing: true }` (one drawn by chance, with what that world wears in its place) or `{ missing: { leg: 'L' } }`.
+
+```ts
+new Flexoid({ missing: { leg: 'L' }, parts: { falseleg: 'pegleg', aid: 'crutch', bottom: 'jeans', boots: 'combat' } });
+new Flexoid({ missing: { hand: 'R', handAt: 'forearm' }, parts: { falsehand: 'hook', top: 'coat' } });
+f.setMissing({ leg: 'R', legAt: 'thigh' });   // and f.setMissing(null), f.getMissing()
+```
+
+| | Historic & fantasy | Present day | Sci-fi | Wasteland |
+|---|---|---|---|---|
+| `falseleg` | `pegleg` | `pylon` (a socket, a pylon and a foot), `blade` | `cyberleg`, `blade` | `scrapleg`, `pegleg` |
+| `falsehand` | `hook`, `woodhand` (carved, stiff), `ironhand` | `splithook`, `prosthand` | `cyberhand`, `splithook` | `hook`, `ironhand` |
+| `aid` | `crutch`, `cane` | `elbowcrutch`, `cane` | `elbowcrutch`, `cane` | `crutch`, `cane` |
+
+- **The leg** ends below the knee (`legAt: 'shin'`, the default) or above it (`'thigh'`), the arm at the `wrist` or half way up the `forearm`. The body ends in a closed stump; the trouser leg (and with `forearm` the sleeve) is cut there and closed over it, and no boot or glove is worn on that side. Skirts, coat tails and capes hang as they did.
+- **The skeleton is the same** and every clip plays. A false leg hangs on the leg's own bones: a peg, a pipe or a blade stands where the sole was, under the ankle; `pylon` and `cyberleg` have a foot on the foot's bones that rolls from heel to toe; above the knee there is a hinge where the knee was. The gaits are not rewritten for one leg: `Limp` is the walk that suits, and with no false leg the stump walks on air.
+- **A hand that is gone holds nothing**: `hold` on that side does nothing while the stump is bare. A `hook` or a `splithook` has the thing at the grip point, in its bend; `ironhand`, `prosthand` and `cyberhand` have fingers on the finger bones that close on it like any hand; `woodhand` is carved in one piece.
+- **A crutch or a cane** is for anyone, with a leg missing or not. A crutch goes in the hand on the side of the missing leg, a cane in the other, the right where no leg is missing, and never in a hand that is gone; `{ id: 'cane', mirror: true }` changes hands. It is stiff in the hand, which closes on it, and stands upright with its tip on the floor in `Idle`; while a gait plays `Flexoid` holds that arm as it hangs in `Idle`, so the aid goes along beside the body and is not swung. That is done on the live character, not in the clips: in an exported file the arm swings as the clip has it.
+- In a config from a language model, `configSchema(theme, { limbs: true })` asks for `missing` and the three slots as well, and `validateConfig` takes a false limb off where none is missing.
 
 ### Colourways
 
@@ -684,7 +949,7 @@ npm run export -- Knight --groups Basics,Move,Fight
 npm run export -- Knight --clips Idle,Walk,Run,Jump
 ```
 
-Add `--face` for a mouth and eyelids that move in the engine (see [A face that moves](#a-face-that-moves)):
+Add `--face` for a face that moves in the engine: expressions, eyes that look, lids and a mouth (see [A face that moves](#a-face-that-moves)):
 
 ```bash
 npm run export -- Knight --face
@@ -698,7 +963,7 @@ import { Flexoid, exportGLB } from 'flexoid';
 const glb = await exportGLB(new Flexoid({ parts: { top: 'hoodie' } }));
 ```
 
-The file contains the T-pose mesh, the skeleton with a grip point in each hand and a carry point wherever the outfit keeps a thing, the clips as named animations (each with its `CLIP_INFO` entry as extras: how it travels, what the hands hold, its moments, what it sits on and where this body touches that, whether it reads over a gait, where it takes a thing from), the textures and, with `face: true`, the two face shapes as morph targets. A fully geared character is 4–7 MB of mesh and textures (60k–120k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all the clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
+The file contains the T-pose mesh, the skeleton with a grip point in each hand and a carry point wherever the outfit keeps a thing, the clips as named animations (each with its `CLIP_INFO` entry as extras: how it travels, what the hands hold, its moments, what it sits on and where this body touches that, whether it reads over a gait, where it takes a thing from), the textures and, with `face: true`, the face shapes as morph targets. A fully geared character is 4–7 MB of mesh and textures (60k–120k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all the clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
 
 ## For games: one mesh, one texture
 
@@ -714,10 +979,10 @@ scene.add(person.object);                                   // every level plays
 
 | Level | For | Triangles | Texture | Bones | Differs from the full build in |
 |---|---|---|---|---|---|
-| 0 | close-ups, portraits, a character screen | no budget: 44,000–80,000 | 2048 px, and two of 256 px | 63 | 0.00% of the picture (0.05%) |
-| 1, the default | the distance a game shows people at | 8,000 | 1024 px | 63 | 0.9% (2.7%) |
-| 2 | further off, small screens | 5,000 | 512 px | 45 | 1.7% (4.7%) |
-| 3 | a crowd | 2,500 | 256 px | 45 | 4.3% (10.0%) |
+| 0 | close-ups, portraits, a character screen | no budget: 44,000–80,000 | 2048 px, and two of 256 px | 65 | 0.00% of the picture (0.05%) |
+| 1, the default | the distance a game shows people at | 8,000 | 1024 px | 65 | 0.9% (2.7%) |
+| 2 | further off, small screens | 5,000 | 512 px | 47 | 1.7% (4.7%) |
+| 3 | a crowd | 2,500 | 256 px | 47 | 4.3% (10.0%) |
 
 The last column is how the levels are graded: by what is lost, not by a count. Every preset is drawn from three sides as the full build and as the game build, ink lines on, the figure about 500 px tall, and the pixels whose colour is off by more than a quarter of its range are counted: the median of the 177 views, the worst of them in brackets. Levels 2 and 3 are judged closer up here than they are meant to be seen.
 
@@ -727,7 +992,7 @@ The last column is how the levels are graded: by what is lost, not by a count. E
 
 **A sword or a pistol the outfit keeps has triangles of its own** at levels 1 to 3 (`thing`): thinned with the rest, a thing a few centimetres across is the first to go, a crossguard down to a sliver and a scabbard to a spike. It is thinned by itself to its budget instead, and what sheathes it keeps its shape round it. At home it is still part of the one mesh, and its triangles come out of the figure's budget. Taken out with `f.thing(id)` it is one stiff mesh beside the figure's, with the figure's material, and `f.stats().game.things` counts its triangles; the figure keeps its whole budget then. Level 0 thins a thing as it does everything else, by what is lost.
 
-At every level the result is one mesh, `game_opaque`, and a second, `game_glass`, only when something transparent is worn (a visor, a helmet bubble). Each option of a level can be given on its own:
+At every level the result is one mesh, `game_opaque`, and a second, `game_glass`, only when something transparent is worn (a visor, a helmet bubble); with `face`, a third, `game_face`, is the face that moves, in the same material and texture. Each option of a level can be given on its own:
 
 | Option | Level 1 | |
 |---|---|---|
@@ -735,11 +1000,11 @@ At every level the result is one mesh, `game_opaque`, and a second, `game_glass`
 | `triangles` | 8000 | the budget for the whole figure; `0` for none (level 0) |
 | `tolerance` | none | thin by what is lost instead of to a count: a row goes only while the surface moves less than this, in metres on a 1.75 m figure. Level 0 uses 0.0002; with 0.001 it has another 10–25% fewer triangles |
 | `atlas` | 1024 | side of the texture in pixels: 256, 512, 1024 or 2048 |
-| `bones` | `'all'` | `'few'` hangs ring and little fingers on the middle finger's bones and fingertips on the joint before: 45 bones to export instead of 63 |
+| `bones` | `'all'` | `'few'` hangs ring and little fingers on the middle finger's bones and fingertips on the joint before: 47 bones to export instead of 65 |
 | `detail` | 0.5 | the detail the character is built at before thinning; level 0 takes the character's own |
 | `lines` | `false` | `true` keeps drawn lines (seams, a plaid, stitches) as geometry, `'ink'` the ink channel as well (level 0) |
 | `sharp` | `false` | the atlas of level 0: tiles at full size, with the roughness, metalness and glow textures |
-| `face` | `false` | `true` gives the mesh the two shapes of [a face that moves](#a-face-that-moves), `mouthOpen` and `blink`; using `expression` turns it on |
+| `face` | `false` | `true` gives the build the shapes of [a face that moves](#a-face-that-moves), on a second mesh, `game_face`, that is the face alone; using `expression` turns it on |
 | `thing` | 400 | triangles for each [thing the outfit keeps](#things-kept-on-the-body): 400, 250 and 120 at levels 1 to 3; `0` for no budget of its own (level 0) |
 
 Everything else is as before: the same config builds the same character every time, the bones keep their names, `setPart`, `setColor`, `setBody` and the four wear levels all work (a change bakes the whole character again: about 0.5 s, 0.7–1 s at level 0; with a worker, below, off the page's thread), and `InkRenderer` draws its lines between the pieces of the one mesh as it does between the meshes of the full build. The grip points, `hold`, gestures over a gait, a clip's moments and seat, and `PaintHold` are the same at every level. The levels are skinned to the same bones, so an engine can hang them on one skeleton and switch by distance; Flexoid builds one level per character and does not switch them itself.
@@ -888,8 +1153,9 @@ src/body      body, sculpted head, face and eye textures
 src/parts     the part catalogue (one file per slot family, plus historic.ts, modern.ts, scifi.ts, everyday.ts), wear and tear (tear.ts)
 src/anim      pose controls, leg and arm IK, the clips (clips.ts, story.ts, moves.ts, social.ts, combat.ts), cape solver, fitting a clip to another body (fit.ts)
 src/game      the game build: what is hidden (hidden.ts), thinning to a budget (simplify.ts), atlas and welding (bake.ts), builds for another thread (serve.ts)
-src/          Flexoid class, materials, inked textures, ink renderer, the paint under a game's light (paint.ts), export, presets, random, ages and builds (person.ts), the catalogue as data (catalogue.ts), things in hands (hold.ts), the moving face (expression.ts), the build worker's script (worker.ts)
-demo/         the Flexoid Workshop customizer, the contact-sheet page and its test props
+src/          Flexoid class, materials, inked textures, ink renderer, the paint under a game's light (paint.ts), export, presets, random, ages and builds (person.ts), the catalogue as data (catalogue.ts), things in hands (hold.ts), the moving face (expression.ts) and what each clip asks of it (anim/face.ts), the build worker's script (worker.ts)
+demo/         the Flexoid Workshop customizer, the contact-sheet page and its test props, the preview page for handhelds (demo/preview)
+android/      the app round the preview page: a WebView, the pad, and fetching the latest build
 scripts/      command-line export, contact sheets (shot.cjs), dev helpers (scripts/dev)
 tests/        catalogue, animation, live changes, game build, worker and export checks
 docs/         notes for working on the code
@@ -913,6 +1179,6 @@ npm run typecheck
 - Wear is built in, not a slider: changing a piece's condition draws it again. Torn cloth is cut along the mesh, so a rip is as fine as the mesh is (raise `detail` for close-ups), holes sit in fixed places per garment, and skirts and cloaks fray at the hem but get no holes.
 - Ink outlines are drawn by `InkRenderer` at render time and do not travel inside the GLB.
 - The colours are painted for flat, strong light and Neutral tone mapping. Under a hard sun and a filmic tone mapping they wash out and go grey unless the figures are given to a `PaintHold`, which is three.js only (see [In a game's own light](#in-a-games-own-light)).
-- The face moves in two ways only: the mouth opens and the eyes shut (`expression`). The cut of the mouth and the brows is chosen at build time (`face`); there are no visemes, no teeth and no moving eyes, and the shapes move the surface without re-aiming its normals, which flat light forgives.
+- The face moves by 21 shapes (`expression`), the same on both sides: no wink, no visemes, no teeth, and the head does not follow the eyes. The cut of the mouth and the brows is still chosen at build time (`face`). The shapes move the surface without re-aiming its normals, which flat light forgives.
 - Levels 1 to 3 of the game build are for the distance games show people at: no drawn lines, one matte material, and coarser shapes the lower the level. A close-up wants level 0 or the full build, and level 0 is nearly as heavy as the full build in everything but draw calls.
 - Capes are driven by baked bone motion, not live cloth simulation; in an engine you can replace the four `Cape` bones' animation with physics.

@@ -2,6 +2,7 @@ import { BodyParams } from './core/params';
 import { FaceOptions } from './body/body';
 import { SlotId } from './parts/types';
 import type { Age, BodyFrame, Build, Features } from './person';
+import type { Missing } from './limbs';
 
 /** How used a piece is: fresh from the shop, lived in, frayed and stained, or falling apart. */
 export const CONDITIONS = ['pristine', 'worn', 'ragged', 'torn'] as const;
@@ -38,6 +39,8 @@ export interface Palette {
   /** Defaults to the hair colour. */
   brows?: string;
   mouth: string;
+  /** Painted fingernails. Left out: unpainted, a paler tone of the skin. */
+  nails?: string;
 }
 
 /** A complete, JSON-serialisable character description. */
@@ -65,6 +68,12 @@ export interface FlexoidConfig {
    * round (`isHanded` says which), and what the outfit keeps is worn on the other side: the sword on the right hip.
    */
   leftHanded?: boolean;
+  /**
+   * A limb that is not there: `{ leg: 'L' }` (`legAt`: 'shin', the default, or 'thigh'), `{ hand: 'R' }` (`handAt`:
+   * 'wrist' or 'forearm'), or both. The body and what is worn end at the stump, closed. The slots `falseleg` and
+   * `falsehand` are what is worn there instead, and `aid` is a crutch or a cane.
+   */
+  missing?: Missing;
 }
 
 export const DEFAULT_PALETTE: Palette = { skin: '#e8b592', hair: '#4a3222', eyes: '#3d6b8c', mouth: '#8a3b3b' };

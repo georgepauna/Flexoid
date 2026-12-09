@@ -19,6 +19,8 @@ import {
   CONDITION_ABOUT,
   CONDITIONS,
   exportGLB,
+  FACE_NAMES,
+  FaceName,
   FACE_OPTIONS,
   FaceOptions,
   FEATURES,
@@ -33,6 +35,7 @@ import {
   itemHand,
   listParts,
   localWorker,
+  Missing,
   Palette,
   Person,
   personBody,
@@ -77,6 +80,8 @@ interface Saved {
   walk?: Walk | null;
   /** The level of the game build shown; null or missing: the full build. */
   build?: number | null;
+  /** The face acts what the clips ask, blinks and looks about. */
+  face?: boolean;
 }
 function load(): Saved {
   try {
@@ -102,6 +107,18 @@ function start(resumed: Saved): void {
   let spin = saved.spin ?? !calm;
   let inked = saved.ink ?? true;
   let talk = false;
+  // the face: wearing what the clip asks, blinking, the eyes about; or one expression held; and the eyes kept on whoever looks
+  let alive = saved.face ?? true;
+  let held: FaceName | null = null;
+  let watch = false;
+  const setFace = (f: Flexoid): void => {
+    const e = f.expression;
+    e.acting = e.blinking = e.wandering = alive;
+    e.talking = talk;
+    e.face = held;
+    if (!watch) e.lookAt(null);
+  };
+  setFace(flex);
   // which world the wardrobe is narrowed to (null: everything)
   let theme: Theme | null = saved.theme && THEMES.includes(saved.theme) ? saved.theme : null;
   // whose clothes Random picks (null: anything on anybody)
@@ -117,13 +134,13 @@ function start(resumed: Saved): void {
     clearTimeout(saveTimer);
     saveTimer = window.setTimeout(() => {
       try {
-        localStorage.setItem(STORE, JSON.stringify({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme, walk, build: level }));
+        localStorage.setItem(STORE, JSON.stringify({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme, walk, build: level, face: alive }));
       } catch {
         /* storage is a convenience only */
       }
     }, 300);
   };
-  hot?.snapshot?.(() => ({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme, walk, build: level }));
+  hot?.snapshot?.(() => ({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme, walk, build: level, face: alive }));
 
   // ---- stage -------------------------------------------------------------------
   const stage = $('stage');
@@ -439,15 +456,62 @@ function start(resumed: Saved): void {
           {
             class: 'chip',
             type: 'button',
+            ariaPressed: String(alive),
+            title: 'The face wears what each clip asks for, blinks, and the eyes move about',
+            onclick: () => {
+              alive = !alive;
+              shown().forEach(setFace);
+              paintMotion();
+              persist();
+            },
+          },
+          'Face',
+        ),
+        el(
+          'button',
+          {
+            class: 'chip',
+            type: 'button',
             ariaPressed: String(talk),
-            title: 'Talk and blink: the face shapes a game drives',
+            title: 'The mouth works at words',
             onclick: () => {
               talk = !talk;
-              for (const f of shown()) f.expression.talking = talk;
+              shown().forEach(setFace);
               paintMotion();
             },
           },
           'Talk',
+        ),
+        el(
+          'button',
+          {
+            class: 'chip',
+            type: 'button',
+            ariaPressed: String(watch),
+            title: 'The eyes stay on you, as far as they turn',
+            onclick: () => {
+              watch = !watch;
+              shown().forEach(setFace);
+              paintMotion();
+            },
+          },
+          'Eyes',
+        ),
+        el(
+          'label',
+          { class: 'select face-pick', title: 'Hold one expression, whatever plays' },
+          el(
+            'select',
+            {
+              ariaLabel: 'Expression',
+              onchange: (e: Event) => {
+                held = ((e.target as HTMLSelectElement).value || null) as FaceName | null;
+                shown().forEach(setFace);
+              },
+            },
+            el('option', { value: '', selected: held === null }, 'Clip’s face'),
+            ...FACE_NAMES.map((n) => el('option', { value: n, selected: held === n }, n)),
+          ),
         ),
       ),
     );
@@ -506,8 +570,8 @@ function start(resumed: Saved): void {
     // the full build stands in until the game build is there
     turntable.add(flex.object);
     if (level !== null) {
-      const t = (twin = new Flexoid(flex.toJSON(), { game: { lod: level as 0 | 1 | 2 | 3, face: talk }, worker: (builder ??= makeBuilder()) }));
-      if (talk) t.expression.talking = true;
+      const t = (twin = new Flexoid(flex.toJSON(), { game: { lod: level as 0 | 1 | 2 | 3, face: true }, worker: (builder ??= makeBuilder()) }));
+      setFace(t);
       twinConfig = JSON.stringify(flex.toJSON());
       turntable.add(t.object);
       t.ready.then(() => {
@@ -549,6 +613,7 @@ function start(resumed: Saved): void {
     { id: 'outfit', label: 'Outfit', build: () => [themeCard(), walkCard(), conditionCard(), colourwayCard(), ...(['top', 'bottom', 'boots', 'gloves'] as SlotId[]).map(slotCard)] },
     { id: 'extras', label: 'Extras', build: () => [themeCard(), ...(['hat', 'glasses', 'mask', 'cape', 'neck', 'back'] as SlotId[]).map(slotCard)] },
     { id: 'gear', label: 'Gear', build: () => [themeCard(), ...(['belt', 'hip', 'harness', 'shoulders', 'arms', 'legs', 'wear'] as SlotId[]).map(slotCard)] },
+    { id: 'limbs', label: 'Limbs', build: () => [themeCard(), missingCard(), ...(['falseleg', 'falsehand'] as SlotId[]).map(slotCard), slotCard('aid'), aidHandCard()].filter((n): n is HTMLElement => !!n) },
   ];
   if (!TABS.some((t) => t.id === tab)) tab = 'outfit';
   function paintTabs(): void {
@@ -652,6 +717,43 @@ function start(resumed: Saved): void {
       el('p', { class: 'hint' }, CONDITION_ABOUT[now] + ' Applies to everything worn; any piece can be set apart on its own card.'),
     );
   }
+  /** A leg or a hand that is not there, and where it ends. */
+  function missingCard(): HTMLElement {
+    const now = flex.getMissing() ?? {};
+    const set = (m: Missing) => {
+      flex.setMissing({ ...now, ...m });
+      paintPanel();
+      changed();
+    };
+    const chip = (label: string, on: boolean, m: Missing) => el('button', { class: 'chip', type: 'button', ariaPressed: String(on), onclick: () => set(m) }, label);
+    const side = (s?: 'L' | 'R') => (s === 'L' ? 'left' : s === 'R' ? 'right' : '');
+    return card(
+      'Missing',
+      [now.leg && `${side(now.leg)} leg`, now.hand && `${side(now.hand)} hand`].filter(Boolean).join(', ') || 'Nothing',
+      el('div', { class: 'color-row' }, el('span', {}, 'Leg'), el('div', { class: 'chips mini' }, chip('Both there', !now.leg, { leg: undefined }), chip('Left gone', now.leg === 'L', { leg: 'L' }), chip('Right gone', now.leg === 'R', { leg: 'R' }))),
+      ...(now.leg ? [el('div', { class: 'color-row' }, el('span', {}, 'Ends'), el('div', { class: 'chips mini' }, chip('Below the knee', now.legAt !== 'thigh', { legAt: 'shin' }), chip('Above the knee', now.legAt === 'thigh', { legAt: 'thigh' })))] : []),
+      el('div', { class: 'color-row' }, el('span', {}, 'Hand'), el('div', { class: 'chips mini' }, chip('Both there', !now.hand, { hand: undefined }), chip('Left gone', now.hand === 'L', { hand: 'L' }), chip('Right gone', now.hand === 'R', { hand: 'R' }))),
+      ...(now.hand ? [el('div', { class: 'color-row' }, el('span', {}, 'Ends'), el('div', { class: 'chips mini' }, chip('At the wrist', now.handAt !== 'forearm', { handAt: 'wrist' }), chip('On the forearm', now.handAt === 'forearm', { handAt: 'forearm' })))] : []),
+      el('p', { class: 'hint' }, 'The body and the clothes end at a closed stump; every clip still plays. A false leg or hand is drawn only where one is missing. Limp is the walk that suits a false leg.'),
+    );
+  }
+  /** Which hand has the walking aid: by itself the one that suits the missing leg. */
+  function aidHandCard(): HTMLElement | null {
+    const sel = flex.getPart('aid');
+    if (!sel) return null;
+    const set = (mirror: boolean) => {
+      const { mirror: _was, ...rest } = sel;
+      flex.setPart('aid', mirror ? { ...rest, mirror: true } : rest);
+      paintPanel();
+      changed();
+    };
+    return card(
+      'Aid in',
+      sel.mirror ? 'The other hand' : 'The usual hand',
+      el('div', { class: 'chips' }, el('button', { class: 'chip', type: 'button', ariaPressed: String(!sel.mirror), onclick: () => set(false) }, 'The usual hand'), el('button', { class: 'chip', type: 'button', ariaPressed: String(!!sel.mirror), onclick: () => set(true) }, 'The other hand')),
+      el('p', { class: 'hint' }, 'A crutch goes on the side of a missing leg, a cane on the other, the right hand otherwise; never in a hand that is missing.'),
+    );
+  }
   /** The same outfit in other colours, for telling a crowd of the same character apart. */
   function colourwayCard(): HTMLElement {
     const plain = () => {
@@ -746,9 +848,10 @@ function start(resumed: Saved): void {
     return card(SLOT_LABELS[slot], def?.label ?? 'None', ...kids);
   }
 
-  function paletteRow(label: string, keyName: keyof Palette, tones: string[]): HTMLElement {
-    const current = (flex.getPalette()[keyName] ?? flex.getPalette().hair).toLowerCase();
-    const set = (v: string, repaint: boolean) => {
+  // (`bare`: a first swatch that takes the colour off again, for what the palette may leave out)
+  function paletteRow(label: string, keyName: keyof Palette, tones: string[], bare?: string): HTMLElement {
+    const current = flex.getColor(keyName).toLowerCase(), unset = flex.getPalette()[keyName] === undefined;
+    const set = (v: string | null, repaint: boolean) => {
       flex.setColor(keyName, v);
       if (repaint) paintPanel();
       persist();
@@ -762,10 +865,11 @@ function start(resumed: Saved): void {
       el(
         'div',
         { class: 'swatches' },
-        ...tones.map((t) => {
-          const b = el('button', { class: 'swatch', type: 'button', title: t, ariaPressed: String(t.toLowerCase() === current), onclick: () => set(t, true) });
-          b.style.setProperty('--c', t);
-          b.setAttribute('aria-label', `${label} ${t}`);
+        ...(bare ? [null, ...tones] : tones).map((t) => {
+          const b = el('button', { class: 'swatch', type: 'button', title: t ?? bare!, ariaPressed: String(t ? !unset && t.toLowerCase() === current : unset), onclick: () => set(t, true) });
+          b.style.setProperty('--c', t ?? '#f3ddd3');
+          if (!t) b.textContent = '×';
+          b.setAttribute('aria-label', `${label} ${t ?? bare}`);
           return b;
         }),
         input,
@@ -855,6 +959,8 @@ function start(resumed: Saved): void {
     return [
       whoCard(),
       card('Skin', '', el('div', { class: 'colors' }, paletteRow('Tone', 'skin', SKIN_TONES))),
+      // (how long they are is a slider under Proportions)
+      card('Nails', '', el('div', { class: 'colors' }, paletteRow('Polish', 'nails', ['#b3122b', '#e0457b', '#f2a4b8', '#7a1f3d', '#3a1d5c', '#2f6f8f', '#1c1c20', '#f1e9dc'], 'Unpainted'))),
       el('section', { class: 'card' }, el('header', {}, el('h2', {}, 'Build'), resetLink('Build')), ...sliders('Build')),
       el('section', { class: 'card' }, el('header', {}, el('h2', {}, 'Proportions'), resetLink('Proportions')), ...sliders('Proportions')),
     ];
@@ -1042,6 +1148,7 @@ function start(resumed: Saved): void {
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.1);
     if (spin) turntable.rotation.y += dt * 0.35;
+    if (watch) for (const f of shown()) f.expression.lookAt(camera.position);
     flex.update(dt);
     // a gesture that ended by itself lets its chip go
     if (gestured && !flex.gesturing) {

@@ -72,15 +72,43 @@ export function halvesOf(clip: AnimationClip): AnimationClip[] {
   return [...(halves.get(clip)?.values() ?? [])];
 }
 
+/** One side of a gesture as a clip of its own: its arms (and for 'upper' the trunk), or its neck and head. Null where the clip has no such tracks. */
+function piece(clip: AnimationClip, part: GesturePart, which: 'arms' | 'head'): AnimationClip | null {
+  let made = halves.get(clip);
+  if (!made) halves.set(clip, (made = new Map()));
+  const key = `${which}:${part}`;
+  let out = made.get(key);
+  if (!out) {
+    const tracks = clip.tracks.filter((t) => ((b) => PARTS[part].has(b) && HEAD.includes(b) === (which === 'head'))(t.name.slice(0, t.name.lastIndexOf('.'))));
+    out = new AnimationClip(`${clip.name}:${key}`, clip.duration, tracks);
+    out.userData = { ...clip.userData, of: clip.name, part };
+    made.set(key, out);
+  }
+  return out.tracks.length ? out : null;
+}
+
+const ARMS: Record<GesturePart, string> = { L: 'L', R: 'R', both: 'LR', upper: 'LR', head: '' };
+/** Two gestures that cannot be laid over a body together: they want the same arm, or the trunk, or both are of the head alone. */
+export function gesturesClash(a: GesturePart, b: GesturePart): boolean {
+  if (a === 'upper' || b === 'upper') return true;
+  if (!ARMS[a] && !ARMS[b]) return true;
+  return [...ARMS[a]].some((side) => ARMS[b].includes(side));
+}
+
 const FULL = 1e4;
 const ease = (x: number): number => x * x * (3 - 2 * x);
 
 interface Layer {
   clip: AnimationClip;
+  /** What is handed out: the arms' action, or the head's where the gesture is of the head alone. */
   action: AnimationAction;
+  arms: AnimationAction | null;
+  head: AnimationAction | null;
   part: GesturePart;
   fade: number;
+  /** How much of its arms it has, and of the head, 0 to 1. */
   level: number;
+  nod: number;
   out: boolean;
 }
 
@@ -90,45 +118,65 @@ interface Layer {
  *
  *   const gestures = new Gestures(mixer);
  *   gestures.play(clips.Wave);          // over the walk that is playing
+ *   gestures.play(clips.Nod);           // and a nod with it: the two want nothing of each other's
  *   gestures.update(dt);                // every frame, before mixer.update(dt)
  *
- * It works by weight: a gesture's action plays only its own bones, far heavier than what is under it, so nothing
- * about the actions under it has to change, and they may cross-fade as they like meanwhile.
+ * Several go together where each has its own arm: one arm and the other, an arm and the head. One that wants an arm
+ * that is taken (or the trunk, with 'upper') sends the one that has it away (`gesturesClash`). The neck and the head
+ * come with an arm, and there is one head: it goes with the gesture that came last, and back to the one before when
+ * that ends.
+ *
+ * It works by weight: a gesture's actions play only their own bones, far heavier than what is under them, so nothing
+ * about the actions under them has to change, and they may cross-fade as they like meanwhile.
  */
 export class Gestures {
   private layers: Layer[] = [];
 
   constructor(readonly mixer: AnimationMixer) {}
 
-  /** The gesture playing and not yet letting go: its whole clip, its action (of the arms and head alone) and its part. */
+  /** The gesture that came last and is not yet letting go: its whole clip, its action (of the arms, or of the head alone) and its part. */
   get current(): { clip: AnimationClip; action: AnimationAction; part: GesturePart } | null {
-    const layer = this.layers.find((l) => !l.out);
-    return layer ? { clip: layer.clip, action: layer.action, part: layer.part } : null;
+    return this.all[this.all.length - 1] ?? null;
+  }
+  /** Every gesture playing and not yet letting go, the oldest first. */
+  get all(): { clip: AnimationClip; action: AnimationAction; part: GesturePart }[] {
+    return this.layers.filter((l) => !l.out).map((l) => ({ clip: l.clip, action: l.action, part: l.part }));
   }
 
-  /** Lay a clip's arms and head over what plays. Another gesture that was playing lets go as this one comes in. */
+  /** Lay a clip's arms and head over what plays. A gesture that was playing lets go as this one comes in if the two clash, and stays if they do not. */
   play(clip: AnimationClip, opts: GestureOptions = {}): AnimationAction {
     const part = opts.part ?? (clip.userData?.gesture as GesturePart | undefined) ?? 'both';
-    const action = this.mixer.clipAction(upperBody(clip, part));
     const loop = opts.loop ?? !!clip.userData?.loop;
-    for (const l of this.layers) l.out = true;
-    let layer = this.layers.find((l) => l.action === action);
-    if (!layer) this.layers.push((layer = { clip, action, part, fade: 0, level: 0, out: false }));
+    let layer = this.layers.find((l) => l.clip === clip && l.part === part);
+    for (const l of this.layers) if (l !== layer && gesturesClash(l.part, part)) l.out = true;
+    if (layer) this.layers.splice(this.layers.indexOf(layer), 1);
+    else {
+      const a = piece(clip, part, 'arms'), h = piece(clip, part, 'head');
+      const arms = a ? this.mixer.clipAction(a) : null, head = h ? this.mixer.clipAction(h) : null;
+      // (a clip with nothing of the part in it is played whole, as it always was)
+      layer = { clip, action: arms ?? head ?? this.mixer.clipAction(upperBody(clip, part)), arms, head, part, fade: 0, level: 0, nod: 0, out: false };
+      if (!arms && !head) layer.arms = layer.action;
+    }
+    this.layers.push(layer);
     layer.out = false;
     layer.fade = opts.fade ?? 0.25;
-    if (layer.fade <= 0) layer.level = 1;
-    action.reset();
-    action.setLoop(loop ? LoopRepeat : LoopOnce, Infinity);
-    action.clampWhenFinished = true;
-    action.timeScale = opts.speed ?? 1;
-    action.setEffectiveWeight(Gestures.weight(layer.level));
-    action.play();
-    return action;
+    for (const action of [layer.arms, layer.head]) {
+      if (!action) continue;
+      action.reset();
+      action.setLoop(loop ? LoopRepeat : LoopOnce, Infinity);
+      action.clampWhenFinished = true;
+      action.timeScale = opts.speed ?? 1;
+      action.play();
+    }
+    if (layer.fade <= 0) this.update(0);
+    else this.weigh(layer);
+    return layer.action;
   }
 
-  /** Let go: the arms and the head go back to what plays under the gesture. `fade` 0 drops it at once. */
-  stop(fade?: number): void {
+  /** Let go: the arms and the head go back to what plays under the gesture. `fade` 0 drops it at once. With a `part`, only the gestures that have something of it. */
+  stop(fade?: number, part?: GesturePart): void {
     for (const l of this.layers) {
+      if (part && l.part !== part && !gesturesClash(l.part, part)) continue;
       l.out = true;
       if (fade !== undefined) l.fade = fade;
     }
@@ -139,13 +187,27 @@ export class Gestures {
   update(dt: number): void {
     for (const l of this.layers) {
       const a = l.action;
+      // the head keeps time with the arms, wherever a caller has put them
+      if (l.head && l.head !== a) l.head.time = a.time;
       // a gesture that ends starts to let go in time to be gone as it does
       if (!l.out && a.loop === LoopOnce && a.time >= l.clip.duration - l.fade * Math.abs(a.timeScale)) l.out = true;
-      l.level = l.fade > 0 ? Math.max(0, Math.min(1, l.level + ((l.out ? -1 : 1) * dt) / l.fade)) : l.out ? 0 : 1;
-      if (l.out && l.level === 0) a.stop();
-      else a.setEffectiveWeight(Gestures.weight(l.level));
     }
-    this.layers = this.layers.filter((l) => !(l.out && l.level === 0));
+    // one head: the last gesture that has one and is not letting go
+    const heads = this.layers.filter((l) => !l.out && l.head), owner = heads[heads.length - 1];
+    for (const l of this.layers) {
+      const to = (now: number, on: boolean, fade: number) => (fade > 0 ? Math.max(0, Math.min(1, now + ((on ? 1 : -1) * dt) / fade)) : on ? 1 : 0);
+      l.level = to(l.level, !l.out, l.fade);
+      // (a head handed over to a gesture that came after goes in the time that one comes in)
+      l.nod = to(l.nod, l === owner, l === owner || l.out || !owner ? l.fade : owner.fade);
+      this.weigh(l);
+      if (l.out && l.level === 0 && l.nod === 0) (l.arms?.stop(), l.head?.stop());
+    }
+    this.layers = this.layers.filter((l) => !(l.out && l.level === 0 && l.nod === 0));
+  }
+
+  private weigh(l: Layer): void {
+    l.arms?.setEffectiveWeight(Gestures.weight(l.level));
+    l.head?.setEffectiveWeight(Gestures.weight(l.nod));
   }
 
   /** The weight that gives a gesture this share (0..1) of its bones over actions that weigh 1 together. */

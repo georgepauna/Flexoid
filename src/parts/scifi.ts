@@ -652,14 +652,16 @@ registerPart({
       return a;
     };
     const keys = [[-60, low], [-63, -0.2], [-64, -0.08], [-56, -0.008], [-24, 0.046], [22, 0.05], [54, 0.002], [62, -0.075], [62, -0.2], [60, low]];
+    // (over a bust the webbing goes round a form, in shorter pieces: long ones go through it)
+    const per = c.rig.bust ? 8 : 4;
     for (const sgn of [1, -1]) {
       const pts: Pt[] = [];
-      for (let i = 0; i < keys.length - 1; i++) for (let j = 0; j < 4; j++) pts.push(web(lerp(keys[i][0], keys[i + 1][0], j / 4) * DEG, sY + lerp(keys[i][1], keys[i + 1][1], j / 4)));
+      for (let i = 0; i < keys.length - 1; i++) for (let j = 0; j < per; j++) pts.push(web(lerp(keys[i][0], keys[i + 1][0], j / per) * DEG, sY + lerp(keys[i][1], keys[i + 1][1], j / per)));
       pts.push(web(keys[9][0] * DEG, sY + low));
       if (sgn < 0) for (const q of pts) (q.p.x *= -1), (q.n.x *= -1);
       webbing(c.m('strap'), pts, 0.014, 0.0034, skin);
       // an adjuster on each strap, a ring where the chest strap crosses
-      const a = pts[31];
+      const a = pts[7.75 * per];
       box(c.m('metal'), frame(a, Y, 0.004), [0.034, 0.016, 0.005], chest);
     }
     const st: Pt[] = [];
@@ -2204,6 +2206,7 @@ registerPart({
   id: 'datagloves',
   slot: 'gloves',
   label: 'Data gloves',
+  tags: ['onhand'],
   channels: {
     main: { label: 'Glove', color: '#23262d', kind: 'cloth' },
     trim: { label: 'Circuit pads', color: '#8e969f', kind: 'metal' },

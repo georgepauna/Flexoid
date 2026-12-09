@@ -47,7 +47,7 @@ export interface GameOptions {
    * 'few' hangs the ring and little fingers on the middle finger's bones and the
    * last joint of every finger on the joint before it. The figure keeps its
    * skeleton, but 18 finger bones carry no vertex any more, and `exportGLB`
-   * leaves those and their animation tracks out: 45 bones instead of 63.
+   * leaves those and their animation tracks out: 47 bones instead of 65.
    * Default 'all'.
    */
   bones?: 'all' | 'few';
@@ -68,10 +68,11 @@ export interface GameOptions {
    */
   sharp?: boolean;
   /**
-   * Carry the face shapes (`mouthOpen`, `blink`) as morph targets of the one mesh, so the mouth and the
-   * eyelids can move: the lines of the head that part the lips and close the lids are then the last to
-   * be thinned. Asking a character for its `expression` turns this on. Default false: a shape is three
-   * more numbers for every vertex.
+   * Carry the face shapes (`FACE_SHAPES`: the jaw, the lids, the mouth, the brows, where the eyes look) as morph
+   * targets, so the face can move: the lines of the head that part the lips and close the lids are then the last
+   * to be thinned. The head, the eyes and what rides on the lips are welded into a mesh of their own for it
+   * (`face`), so that a shape costs three numbers for each vertex of the face and not of the figure, and the card
+   * works the shapes out for those alone. Asking a character for its `expression` turns this on. Default false.
    */
   face?: boolean;
   /**
@@ -127,6 +128,8 @@ export interface GameMesh {
 export interface GameBuild {
   opaque: GameMesh;
   glass: GameMesh | null;
+  /** With `face`: the head, the eyes and what rides on the jaw and the lips, with the face shapes; drawn with the material of `opaque`. */
+  face: GameMesh | null;
   /** The kept things that are out, by carry point: each one stiff mesh in the thing's own frame, drawn with the material of `opaque`. */
   things: { id: string; geometry: BufferGeometry }[];
   /**
@@ -160,6 +163,8 @@ export interface GameData {
   K: number;
   opaque: GameArrays;
   glass: GameArrays | null;
+  /** With `face`: what the face shapes move, apart from the rest of the figure. */
+  face: GameArrays | null;
   /** The atlas, RGBA, `side` pixels square. `sharp`: laid out in blocks (level 0) rather than strips. */
   atlas: Uint8Array;
   side: number;
@@ -764,6 +769,8 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     return id + (key === 'body_head' || key === 'body_ear' || key === 'body_earIn' ? 128 : 0);
   };
   const glass = { pos: [] as number[], nor: [] as number[], col: [] as number[], si: [] as number[], sw: [] as number[], idx: [] as number[], moved: shapeNames.map(() => [] as number[]) };
+  // what the face shapes move is welded by itself: a shape is paid for by every vertex of the mesh it is on
+  const faced: typeof out | null = shapeNames.length ? { pos: [], nor: [], uv: [], col: [], si: [], sw: [], idx: [], ink: [], moved: shapeNames.map(() => []) } : null;
   // a thing is welded by itself: no skin, and glass on it (there is none yet) would be drawn solid
   const things = new Map<string, { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[]; ink: number[] }>();
   used.forEach((p, i) => {
@@ -778,8 +785,8 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     const mine = p.thing && !p.home ? (things.get(p.thing) ?? things.set(p.thing, { pos: [], nor: [], uv: [], col: [], idx: [], ink: [] }).get(p.thing)!) : null;
     const isGlass = p.material.transparent && !mine;
     const inkId = isGlass ? 0 : surface(p.key);
-    const o = mine ?? (isGlass ? glass : out);
-    const tex = mine ?? out;
+    const o = mine ?? (isGlass ? glass : faced && moves(p).length ? faced : out);
+    const tex = mine ?? (o === faced ? faced! : out);
     const at = new Map<number, number>();
     const at2 = sharp?.where[i] ?? null;
     const block: Rect | null = at2 ? (at2.kind === 'tile' ? sharp!.tile : at2.kind === 'square' ? sharp!.square : sharp!.plain).get(at2.key)! : null;
@@ -804,7 +811,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
           const up = lift[i][v];
           o.pos.push(pos[v * 3] + facing[v * 3] * up, pos[v * 3 + 1] + facing[v * 3 + 1] * up, pos[v * 3 + 2] + facing[v * 3 + 2] * up);
           o.nor.push(facing[v * 3], facing[v * 3 + 1], facing[v * 3 + 2]);
-          if (!mine) own.forEach((m, k) => (m ? (o as typeof glass).moved[k].push(m[v * 3], m[v * 3 + 1], m[v * 3 + 2]) : (o as typeof glass).moved[k].push(0, 0, k === back ? -0.0022 * K : 0)));
+          if (!mine && o !== out) own.forEach((m, k) => (m ? (o as typeof glass).moved[k].push(m[v * 3], m[v * 3 + 1], m[v * 3 + 2]) : (o as typeof glass).moved[k].push(0, 0, k === back ? -0.0022 * K : 0)));
           const r0 = col ? col[v * 3] : 1, g0 = col ? col[v * 3 + 1] : 1, b0 = col ? col[v * 3 + 2] : 1;
           o.col.push(r0 * tint.r * grey, g0 * tint.g * grey, b0 * tint.b * grey);
           if (isGlass) o.col.push(p.material.opacity);
@@ -882,6 +889,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     K,
     opaque: arrays(out, out.uv, false),
     glass: glass.idx.length ? arrays(glass, null, true) : null,
+    face: faced?.idx.length ? arrays(faced, faced.uv, false) : null,
     ...(apart.length ? { things: apart } : {}),
     atlas: px,
     side: A,
@@ -889,7 +897,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     made: sharp?.made ?? null,
     glow: sharp?.glow ?? null,
     small: sharp?.side ?? 0,
-    stats: { triangles: (out.idx.length + glass.idx.length) / 3, from, hidden: hiddenCount, worst: thinned.worst, tile: Math.round(r), ...(apart.length ? { things: apart.reduce((n, t) => n + t.arrays.index.length / 3, 0) } : {}) },
+    stats: { triangles: (out.idx.length + glass.idx.length + (faced?.idx.length ?? 0)) / 3, from, hidden: hiddenCount, worst: thinned.worst, tile: Math.round(r), ...(apart.length ? { things: apart.reduce((n, t) => n + t.arrays.index.length / 3, 0) } : {}) },
   };
 }
 
@@ -897,7 +905,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
 export function gameBuffers(d: GameData): ArrayBuffer[] {
   const out = new Set<ArrayBuffer>();
   const of = (a: GameArrays | null) => (a ? [a.position, a.normal, a.uv, a.inkId, a.color, a.skinIndex, a.skinWeight, a.index, ...Object.values(a.shapes ?? {})] : []);
-  for (const a of [d.atlas, d.made, d.glow, ...of(d.opaque), ...of(d.glass), ...(d.things ?? []).flatMap((t) => of(t.arrays))]) if (a?.byteLength) out.add(a.buffer as ArrayBuffer);
+  for (const a of [d.atlas, d.made, d.glow, ...of(d.opaque), ...of(d.glass), ...of(d.face), ...(d.things ?? []).flatMap((t) => of(t.arrays))]) if (a?.byteLength) out.add(a.buffer as ArrayBuffer);
   return [...out];
 }
 
@@ -963,5 +971,5 @@ export function gameMeshes(d: GameData): GameBuild {
     geometry: geometry(d.glass),
     material: new MeshStandardMaterial({ name: 'flexoid_game_glass', vertexColors: true, transparent: true, depthWrite: false, roughness: 0.12, metalness: 0.1, side: DoubleSide }),
   };
-  return { opaque: { geometry: geometry(d.opaque), material }, glass, things: (d.things ?? []).map((t) => ({ id: t.id, geometry: geometry(t.arrays) })), stats: d.stats };
+  return { opaque: { geometry: geometry(d.opaque), material }, glass, face: d.face ? { geometry: geometry(d.face), material } : null, things: (d.things ?? []).map((t) => ({ id: t.id, geometry: geometry(t.arrays) })), stats: d.stats };
 }

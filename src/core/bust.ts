@@ -28,7 +28,7 @@ export interface Bust {
 
 const _d = new Vector3();
 
-/** `size` is the bust slider (0..1), `half` half the width of the rib cage where it is widest. */
+/** `size` is the bust slider (0..1.5), `half` half the width of the rib cage where it is widest. */
 export function makeBust(size: number, hipY: number, half: number): Bust {
   const depth = 0.066 * Math.pow(size, 0.8);
   const apexX = 0.53 * half;

@@ -596,8 +596,10 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
     for (let i = 0; i < BONE_COUNT; i++) _s[i] *= 1 - w;
     _s[BONE_INDEX.LeftUpperLeg] = w * left * (1 - shin);
     _s[BONE_INDEX.RightUpperLeg] = w * (1 - left) * (1 - shin);
-    _s[BONE_INDEX.LeftLowerLeg] = w * left * shin;
-    _s[BONE_INDEX.RightLowerLeg] = w * (1 - left) * shin;
+    // below the knee on the hem's own bone: the shin in every clip, a hanging cloth where a `Cloth` runs
+    _s[BONE_INDEX.LeftLowerLeg] = _s[BONE_INDEX.RightLowerLeg] = 0;
+    _s[BONE_INDEX.LeftHem] = w * left * shin;
+    _s[BONE_INDEX.RightHem] = w * (1 - left) * shin;
     if (o.sweep) {
       // what the legs had of the front goes to the bone on this side's thigh, by the angle round that thigh: all of
       // it from just behind the side seam forward, so it slides round as one piece, and a narrow strip behind that
@@ -605,7 +607,7 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
       // what they had.
       const front = o.sweep * smoothstep(-0.5, -0.08, Math.atan2(p.z, Math.abs(p.x) - d.hipX));
       let legs = 0;
-      for (const n of ['LeftUpperLeg', 'RightUpperLeg', 'LeftLowerLeg', 'RightLowerLeg'] as const) {
+      for (const n of ['LeftUpperLeg', 'RightUpperLeg', 'LeftHem', 'RightHem'] as const) {
         legs += _s[BONE_INDEX[n]];
         _s[BONE_INDEX[n]] *= 1 - front;
       }

@@ -1,0 +1,118 @@
+:root { --ink: #15181c; --panel: #20252bee; --line: #3a424c; --text: #eef0f2; --dim: #9aa4ae; --hot: #f2c230; color-scheme: dark; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--text); font: 600 13px/1.25 system-ui, 'Segoe UI', Roboto, sans-serif; user-select: none; -webkit-user-select: none; }
+button, input { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; cursor: pointer; }
+[hidden] { display: none !important; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+#ui { position: fixed; inset: 0; pointer-events: none; }
+#ui > * { position: absolute; pointer-events: auto; }
+.overlay { inset: 0; pointer-events: none !important; }
+.overlay > * { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; }
+
+/* the bar */
+.bar { left: 0; right: 0; top: 0; height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 8px; background: linear-gradient(#15181cdd, #15181c00); pointer-events: none !important; }
+.bar > * { pointer-events: auto; }
+.tabs { display: flex; gap: 4px; }
+.tab { height: 30px; padding: 0 14px; border-radius: 6px; background: var(--panel); border: 2px solid var(--ink); color: var(--dim); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 800; }
+.tab.on { background: var(--hot); color: var(--ink); }
+.who { flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-weight: 700; text-shadow: 0 0 6px #fff8; pointer-events: none; }
+.right { display: flex; align-items: center; gap: 8px; }
+.ver { color: var(--ink); opacity: 0.6; font-size: 11px; }
+.menu-btn { width: 40px; height: 30px; border-radius: 6px; background: var(--panel); border: 2px solid var(--ink); font-size: 16px; }
+body.menu .menu-btn { background: var(--hot); color: var(--ink); }
+
+/* readouts */
+.stats { right: 8px; top: 44px; margin: 0; padding: 4px 8px; border-radius: 6px; background: #15181c99; font: 600 11px/1.35 ui-monospace, Consolas, monospace; text-align: right; pointer-events: none !important; }
+.ticker { right: 8px; top: 108px; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; pointer-events: none !important; }
+.mark { padding: 2px 8px; border-radius: 4px; background: var(--ink); color: var(--hot); font: 700 11px ui-monospace, Consolas, monospace; white-space: pre; transition: opacity 0.6s; }
+.mark.old { opacity: 0.45; }
+.mark.strike, .mark.struck, .mark.hit { background: #c23b2b; color: #fff; }
+.mark.note { background: #2b4a8a; color: #fff; }
+/* what is on the right-hand side moves the rest over: the lists down the side, the menu when it is on this screen */
+#ui { --side: 0px; --menu: 0px; }
+#ui:has(.side:not(:empty)) { --side: 214px; }
+/* (on one screen the menu takes the lists' place) */
+body.menu:not(.paneled) #ui, body.choosing #ui { --menu: 340px; --side: 0px; }
+body.menu:not(.paneled) .side, body.choosing .side { display: none; }
+.stats, .ticker { right: calc(8px + var(--side) + var(--menu)) !important; }
+
+/* what the buttons do */
+.actions { left: 8px; top: 48px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.act { display: flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 9px 0 3px; border-radius: 5px; background: var(--panel); border: 2px solid var(--ink); color: var(--text); font-size: 12px; white-space: nowrap; }
+.act.info { background: #15181c66; border-color: transparent; color: #dfe4e8; }
+.act.on { background: var(--hot); color: var(--ink); }
+.act kbd { min-width: 22px; padding: 1px 4px; border-radius: 4px; background: var(--ink); color: var(--hot); font: 800 10px system-ui, sans-serif; text-align: center; }
+.act.on kbd { color: var(--text); }
+.act.pair button { width: 26px; height: 24px; font-size: 16px; }
+body[data-mode='touch'] .actions { display: grid; grid-template-columns: auto auto; justify-items: start; gap: 4px; }
+body[data-mode='touch'] .act { min-height: 32px; padding: 0 12px; font-size: 13px; }
+body[data-mode='touch'] .act.pair { padding: 0 2px; }
+body[data-mode='touch'] .act.pair button { width: 32px; height: 30px; font-size: 20px; }
+
+/* strips */
+.dock { left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 4px; padding: 4px 0 6px; background: linear-gradient(#15181c00, #15181ccc 40%); }
+.dock { right: calc(var(--side) + var(--menu)) !important; }
+.side { right: var(--menu); top: 40px; bottom: 0; width: 214px; display: flex; gap: 4px; padding: 4px 6px 6px 8px; background: linear-gradient(90deg, #15181c00, #15181ccc 30%); }
+.side:empty { display: none; }
+.strip { display: flex; align-items: center; gap: 4px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+.strip::-webkit-scrollbar { display: none; }
+.strip .head { flex: none; padding: 0 6px 0 10px; color: var(--hot); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; white-space: nowrap; }
+.chip { flex: none; display: flex; flex-direction: column; align-items: center; min-height: 30px; justify-content: center; padding: 0 10px; border-radius: 6px; background: var(--panel); border: 2px solid var(--ink); white-space: nowrap; font-size: 12px; }
+.chip.on { background: var(--hot); color: var(--ink); border-color: var(--hot); }
+.presets .chip { padding: 2px 2px 3px; width: 62px; font-size: 10px; overflow: hidden; }
+.presets .chip img { width: 54px; height: 75px; border-radius: 4px; background: #c3cad2; object-fit: cover; }
+.presets .chip span { max-width: 58px; overflow: hidden; text-overflow: ellipsis; }
+.strip.tall { flex-direction: column; align-items: stretch; padding: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.strip.tall .head { padding: 8px 2px 2px; }
+.strip.tall.clips { flex: 1; min-width: 0; }
+.strip.tall.clips .chip { align-items: flex-start; overflow: hidden; }
+.strip.tall.presets { width: 66px; }
+.scrub { width: calc(100% - 16px); margin: 0 8px; height: 18px; accent-color: var(--hot); }
+
+/* the menu */
+.drawer { right: 0; top: 40px; bottom: 0; width: 340px; display: none; flex-direction: column; background: var(--panel); border-left: 2px solid var(--ink); }
+body.menu:not(.paneled) .drawer, body.panel .drawer, body.choosing .drawer { display: flex; }
+.title { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px; background: var(--ink); color: var(--hot); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 800; }
+.title .back { width: 36px; height: 32px; border-radius: 6px; background: #2b3138; font-size: 20px; line-height: 1; }
+.rows { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 4px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 2px 6px 2px 10px; border-radius: 6px; border: 2px solid transparent; }
+.row.head { min-height: 24px; padding-top: 8px; color: var(--hot); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; }
+.row.cur { border-color: var(--hot); background: #f2c23022; }
+.row:not(.head):active { background: #ffffff18; }
+.lab { white-space: nowrap; }
+.val { display: flex; align-items: center; gap: 4px; min-width: 0; color: var(--dim); }
+.val .txt { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arr { flex: none; width: 30px; height: 30px; border-radius: 6px; background: #2b3138; font-size: 18px; line-height: 1; }
+.row.range .txt { gap: 6px; }
+.row.range input { width: 110px; accent-color: var(--hot); }
+.row.range b { width: 36px; text-align: right; font: 700 11px ui-monospace, Consolas, monospace; }
+.sw { flex: none; display: inline-block; width: 16px; height: 16px; border-radius: 4px; border: 2px solid var(--ink); margin-right: 6px; vertical-align: -3px; }
+.tog { display: inline-block; width: 34px; height: 18px; border-radius: 9px; background: #2b3138; position: relative; }
+.tog::after { content: ''; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--dim); transition: left 0.1s; }
+.tog.on { background: var(--hot); }
+.tog.on::after { left: 18px; background: var(--ink); }
+.go { margin-left: 6px; font-style: normal; color: var(--dim); font-size: 16px; }
+
+.toast { left: 50%; bottom: 160px; transform: translateX(-50%); padding: 6px 14px; border-radius: 8px; background: var(--ink); color: var(--hot); opacity: 0; transition: opacity 0.2s; pointer-events: none !important; }
+.toast.on { opacity: 1; }
+.tag { padding: 1px 7px; border-radius: 4px; background: var(--ink); color: var(--hot); font: 800 11px ui-monospace, Consolas, monospace; }
+.tag.far { background: #20252bcc; color: var(--text); }
+/* a line of the scene, under the picture as in a film */
+.line { left: 50%; top: auto; bottom: 13%; max-width: 86%; white-space: normal; text-align: center; transform: translateX(-50%); padding: 5px 14px; border-radius: 6px; background: #0e1013c8; color: #fff6dc; font: 700 clamp(15px, 2.6vw, 24px) system-ui, sans-serif; }
+
+/* a stick under the thumb, where there is no pad */
+.thumb { position: fixed; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; border: 2px solid #15181c88; background: #15181c22; pointer-events: none; }
+.thumb::after { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: #f2c230cc; border: 2px solid var(--ink); transform: translate(var(--x, 0), var(--y, 0)); }
+
+/* the second screen: the menu and nothing else */
+body.panel #view { display: none; }
+body.panel #ui { display: flex; flex-direction: column; }
+body.panel #ui > * { position: static; }
+body.panel .tabs { padding: 8px; background: var(--ink); }
+body.panel .tab { flex: 1; height: 44px; }
+body.panel .drawer { flex: 1; width: auto; min-height: 0; border: 0; }
+body.panel .row { min-height: 48px; font-size: 15px; }
+body.panel .arr { width: 44px; height: 40px; }
+body.panel .row.range input { width: 200px; }
+body.panel .title { height: 48px; }

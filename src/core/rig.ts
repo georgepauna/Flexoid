@@ -185,6 +185,8 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     set(L('Lapel'), shX * 0.95 * side, shoulderY - 0.16, 0.02);
   }
   set('BackGear', 0, shoulderY - 0.1, -0.11);
+  // a hem hangs from the knee (CLOTH_BONES)
+  for (const side of [1, -1]) set(side > 0 ? 'LeftHem' : 'RightHem', hipX * side, hipY - legU, 0);
   for (const n of BONE_NAMES) if (!J[n]) throw new Error('missing joint ' + n);
 
   // ---- torso ---------------------------------------------------------------
@@ -194,7 +196,7 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   const nk = Math.pow(hs, 0.5);
   // a slight jaw and a slight build carry a slimmer neck
   // (a narrow or gaunt face sits on a thinner neck, or the neck would stand out beside the jaw)
-  const nw = 0.95 * lerp(1, Math.min(P.jaw, 1.15), 0.5) * (1 - 0.07 * Math.min(1, bust * 2)) * lerp(1, Math.min(1, P.faceWidth), 0.8) * (1 + 0.2 * Math.min(0, P.cheeks - 1));
+  const nw = 0.9 * lerp(1, Math.min(P.jaw, 1.15), 0.5) * (1 - 0.07 * Math.min(1, bust * 2)) * lerp(1, Math.min(1, P.faceWidth), 0.8) * (1 + 0.2 * Math.min(0, P.cheeks - 1));
   const hipW = 0.172 * hi;
   const k = (s: number, c: [number, number, number], r: TubeKeyDef['r'], e = 2): TubeKeyDef => ({ s, c, r, e });
   const sym = (rx: number, zf: number, zb: number): [number, number, number, number] => [rx, rx, zf, zb];
@@ -217,13 +219,14 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
       k(shoulderY + 0.038, [0, shoulderY + 0.038, 0], sym(0.156 * sh * mix(1, ch, 0.2), 0.075 * Math.pow(ch, 0.4), 0.082), 2.2),
       k(shoulderY + 0.052, [0, shoulderY + 0.052, -0.002], sym(0.118 * mix(1, sh, 0.8), 0.063, 0.077), 2.1),
       k(shoulderY + 0.068, [0, shoulderY + 0.068, -0.003], sym(0.084 * mix(1, sh, 0.5), 0.057, 0.071), 2.05),
-      k(shoulderY + 0.084, [0, shoulderY + 0.084, -0.003], sym(0.065, 0.054, 0.065), 2),
+      k(shoulderY + 0.084, [0, shoulderY + 0.084, -0.004], sym(0.065, 0.0535, 0.068), 2),
       // the torso runs on through the neck, so there is no seam at the collar
-      k(nbY, [0, nbY, -0.002], sym(0.06 * nw, 0.054, 0.062), 2),
-      k(nmY, [0, nmY, -0.003], sym(0.055 * nw, 0.048, 0.062), 2),
-      k(neckTop, [0, neckTop, -0.002], sym(0.057 * nk * nw, 0.046 * nk, 0.066 * nk), 2),
+      // (the slope of the shoulders eases into the column of the neck: a shelf here is a line right round the throat)
+      k(nbY, [0, nbY, -0.005], sym(0.058 * nw, 0.0495, 0.066), 2),
+      k(nmY, [0, nmY, -0.008], sym(0.055 * nw, 0.045, 0.068), 2),
+      k(neckTop, [0, neckTop, -0.011], sym(0.057 * nk * lerp(1, nw, 0.8), 0.04 * nk, 0.07 * nk), 2),
       // carries on up inside the skull, so the nape has no ledge
-      k(chinY + 0.46 * hh, [0, chinY + 0.46 * hh, 0.004], sym(0.05 * nk, 0.045 * nk, 0.06 * nk), 2),
+      k(chinY + 0.46 * hh, [0, chinY + 0.46 * hh, 0], sym(0.062 * nk * lerp(1, nw, 0.5), 0.04 * nk, 0.076 * nk), 2),
     ],
     { crotch: hipY - 0.105, hips: hipY, belt: hipY + 0.075, waist: spineY, ribs: chestY - 0.02, chest: hipY + 0.39, shoulder: shoulderY + 0.002, collar: shoulderY + 0.038, neckBase: nbY, neckMid: nmY, neckTop: headY },
     (y, out) => {
@@ -250,10 +253,10 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     X,
     Z,
     [
-      k(nbY, [0, nbY, -0.002], sym(0.06 * nw, 0.054, 0.062)),
-      k(nmY, [0, nmY, 0.001], sym(0.053 * nw, 0.05, 0.062)),
-      // the top sits inside the head: narrower than the jaw, and well behind the chin
-      k(neckTop, [0, neckTop, 0.003], sym(0.052 * nk * nw, 0.046 * nk, 0.066 * nk)),
+      k(nbY, [0, nbY, -0.005], sym(0.06 * nw, 0.054, 0.067)),
+      k(nmY, [0, nmY, -0.006], sym(0.053 * nw, 0.047, 0.068)),
+      // the top sits inside the head: narrower than the jaw, well behind the chin, and under the back of the skull
+      k(neckTop, [0, neckTop, -0.011], sym(0.055 * nk * lerp(1, nw, 0.8), 0.04 * nk, 0.07 * nk)),
     ],
     { base: nbY, mid: nmY, top: headY },
     chain3(
@@ -268,39 +271,52 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   // ---- head ------------------------------------------------------------------
   const jw = P.jaw;
   const headSkin = (_s: number, out: Skin) => skinRamp(out, 'Head', 'Head', 0);
-  // skull and jaw at life size: [height fraction, front z, back z, half width, widest plane z, exponent]
-  const UH = hh / 0.235;
-  // a narrow jaw also comes to more of a point, a wide one is squarer at the chin
-  const jf = (f: number) => lerp(Math.pow(jw, 1.25), 1, smoothstep(0.02, 0.36, f));
-  const SKULL: [number, number, number, number, number, number][] = [
-    // In profile the face is close to upright: the chin sits a little behind the lips and the
-    // forehead rises nearly straight above the brow. From the front the jaw keeps most of the
-    // cheekbones' width down to a clear corner below the ear, then cuts in to a blunt chin.
-    [0.035, 0.084, 0.02, 0.0265, 0.046, 2.45],
-    [0.1, 0.092, -0.022, 0.0405, 0.03, 2.6],
-    [0.19, 0.0915, -0.056, 0.055, 0.0, 2.45],
-    [0.27, 0.0915, -0.067, 0.0605, 0.0, 2.25],
-    [0.36, 0.091, -0.0775, 0.064, 0.001, 2.1],
-    [0.46, 0.0895, -0.0875, 0.067, 0.001, 2.0],
-    [0.56, 0.093, -0.0955, 0.071, -0.005, 2.08],
-    [0.68, 0.0965, -0.1, 0.074, -0.008, 2.1],
-    [0.82, 0.0925, -0.097, 0.0705, -0.012, 2.1],
-    [0.92, 0.072, -0.08, 0.0565, -0.012, 2.05],
-    [0.98, 0.034, -0.046, 0.03, -0.01, 2],
+  // skull and jaw at life size: [height fraction, front z, back z, half width, widest plane z, exponent in front, behind]
+  const UH = hh / 0.229;
+  // a narrow jaw also comes to more of a point, a wide one is squarer at the chin. A slight face is a V from under the
+  // eyes down (but no narrower than a face can be), unless its cheeks are full: then it is round, a child's.
+  const jt = jw < 1 ? Math.max(0.72, Math.pow(jw, lerp(1.8, 1.1, smoothstep(1.15, 1.35, P.cheeks)))) : Math.pow(jw, 1.1);
+  const jf = (f: number) => lerp(jt, 1, smoothstep(0.02, jw < 1 ? 0.44 : 0.36, f));
+  const SKULL: [number, number, number, number, number, number, number][] = [
+    // The cranium is an egg. Below the ears the rings are the jaw alone, each a D: round in front, and ending flat
+    // and close behind its widest plane. That plane goes back as it goes up, so the corners of the Ds make the line
+    // of the jaw from the chin to under the ear, their flat backs the plane under it, and the neck comes out from
+    // under the jaw instead of the head hanging down round it. The chin is a small round cap at the front.
+    // (the widest plane goes back evenly all the way up: a ring that stays where the last one was is a band round the head)
+    // The front and the back of a ring have their own squareness: flat across the eyes and the cheekbones, which turn
+    // to the side of the head beyond the outer corner of the eye, and round behind.
+    [0.013, 0.068, 0.047, 0.0165, 0.058, 2.0, 2.0],
+    [0.031, 0.076, 0.036, 0.027, 0.054, 2.0, 2.3],
+    [0.0615, 0.0808, 0.02, 0.0382, 0.036, 2.02, 2.8],
+    [0.1175, 0.0852, 0.004, 0.0518, 0.01, 2.1, 3.0],
+    [0.179, 0.0898, -0.008, 0.0619, -0.003, 2.3, 2.9],
+    [0.2509, 0.0908, -0.017, 0.0678, -0.01, 2.4, 2.6],
+    [0.3432, 0.0902, -0.08, 0.0728, -0.012, 2.42, 2.15],
+    [0.4459, 0.0893, -0.106, 0.0758, -0.012, 2.6, 2.04],
+    [0.5485, 0.0914, -0.113, 0.0785, -0.013, 2.6, 2.06],
+    [0.6716, 0.0912, -0.1125, 0.0795, -0.0145, 2.5, 2.08],
+    [0.7948, 0.0862, -0.103, 0.0712, -0.016, 2.16, 2.06],
+    [0.8871, 0.071, -0.086, 0.057, -0.017, 2.05, 2.04],
+    [0.9487, 0.051, -0.066, 0.0398, -0.018, 2.02, 2.02],
+    [0.9846, 0.026, -0.045, 0.0225, -0.019, 2, 2],
   ];
 
   // faces differ: long or broad, the lower face hollow or full (where a child's is round), the chin small and set back or jutting
   const full = P.cheeks - 1;
   const jut = P.chin - 1;
-  const lower = (f: number, at: number[]) => (f < 0.07 ? at[0] : f < 0.15 ? at[1] : f < 0.23 ? at[2] : f < 0.32 ? at[3] : f < 0.4 ? at[4] : f < 0.5 ? (at[5] ?? 0) : 0);
-  const wide = (f: number) => P.faceWidth * (1 + full * (full > 0 ? 1 : 0.6) * lower(f, [0.05, 0.22, 0.42, 0.48, 0.32, 0.12])) * (1 + jut * lower(f, [0.3, 0.06, 0, 0, 0]));
-  const fore = (f: number) => jut * lower(f, [0.012, 0.008, 0.002, 0, 0]);
+  const bell = (f: number, at: number, w: number) => Math.exp(-((f - at) * (f - at)) / (w * w));
+  // (smooth in height, or the rings show as rolls)
+  const cheek = (f: number) => 0.34 * bell(f, 0.32, f < 0.32 ? 0.16 : 0.2);
+  const low = (f: number) => 1 - smoothstep(0.03, 0.17, f);
+  const wide = (f: number) => P.faceWidth * (1 + full * (full > 0 ? 1 : 0.6) * cheek(f)) * (1 + 0.45 * jut * low(f));
+  // (a small chin is small, not set far back: that is a weak one)
+  const fore = (f: number) => (jut > 0 ? 0.012 : 0.005) * jut * (1 - smoothstep(0.03, 0.2, f));
+  // a heavy jaw is square at its corner and across the chin, full cheeks round the whole lower face out
+  const square = (f: number) => 0.5 * Math.max(0, jw - 1) * (1 - smoothstep(0.2, 0.34, f)) + 0.25 * Math.max(0, full) * bell(f, 0.26, 0.13);
   const skull: TubeKeyDef[] = [
-    k(chinY, [0, chinY, headZ + (0.046 + 0.5 * fore(0)) * UH], 0),
-    ...SKULL.map(([f, zF, zB, rx, zc, e]) =>
-      k(chinY + f * hh, [0, chinY + f * hh, headZ + zc * UH], sym(rx * jf(f) * wide(f) * UH, (zF + fore(f) - zc) * UH, (zc - zB) * UH), e + 0.25 * Math.max(0, full) * lower(f, [0, 0.3, 0.6, 0.4, 0])),
-    ),
-    k(crownY, [0, crownY, headZ - 0.008 * UH], 0),
+    k(chinY, [0, chinY, headZ + (0.057 + 0.5 * fore(0)) * UH], 0),
+    ...SKULL.map(([f, zF, zB, rx, zc, e, eb]) => ({ ...k(chinY + f * hh, [0, chinY + f * hh, headZ + zc * UH], sym(rx * jf(f) * wide(f) * UH, (zF + fore(f) - zc) * UH, (zc - zB) * UH), e + square(f)), eb: eb + square(f) })),
+    k(crownY, [0, crownY, headZ - 0.02 * UH], 0),
   ];
   const head = new Tube(
     'head',
@@ -310,16 +326,17 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     skull,
     {
       chin: chinY,
-      mouth: chinY + 0.208 * hh,
-      nose: chinY + 0.332 * hh,
-      ears: chinY + 0.432 * hh,
-      eyes: chinY + 0.475 * hh,
-      brow: chinY + 0.565 * hh,
-      hatLine: chinY + 0.72 * hh,
-      hairline: chinY + 0.8 * hh,
+      mouth: chinY + 0.171 * hh,
+      nose: chinY + 0.3145 * hh,
+      ears: chinY + 0.392 * hh,
+      eyes: chinY + 0.461 * hh,
+      brow: chinY + 0.5536 * hh,
+      hatLine: chinY + 0.7127 * hh,
+      hairline: chinY + 0.7948 * hh,
       crown: crownY,
     },
     headSkin,
+    true,
   );
 
   // ---- arm (left) --------------------------------------------------------------

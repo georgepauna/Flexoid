@@ -171,18 +171,24 @@ void main() {
   float edge = smoothstep(0.4, 3.2, max(inner, outer));
   // hollows: where the surface normals lean towards each other over about a centimetre
   if (uValley > 0.0 && i0.a > 0.002 && i0.a < 0.499) {
-    float rad = clamp(0.0075 * uProj / z0, 1.5, 16.0);
+    // (no wider than a pen is: from close by a hollow is a line still, not a band)
+    float rad = clamp(0.0075 * uProj / z0, 1.5, 7.0);
     float div = 0.0;
     float n = 0.0;
-    for (int k = 0; k < 8; k++) {
+    // (both ends of a diameter or neither: half a ring, beside an edge, leans inwards on anything round,
+    // and from close by that is a brown stripe along every outline)
+    for (int k = 0; k < 4; k++) {
       float a = float(k) * 0.7853982 + 0.3927;
       vec2 dir = vec2(cos(a), sin(a));
-      vec2 uv = vUv + dir * uTexel * rad;
-      vec4 s = texture2D(tInk, uv);
-      float z = lin(texture2D(tDepth, uv).x);
-      float same = step(abs(sid(s.a) - sid(i0.a)), 0.5) * (1.0 - smoothstep(0.006, 0.015, abs(z - z0) / z0));
-      div += dot(s.rg * 2.0 - 1.0, dir) * same;
-      n += same;
+      vec2 off = dir * uTexel * rad;
+      vec4 s = texture2D(tInk, vUv + off);
+      vec4 t = texture2D(tInk, vUv - off);
+      float zs = lin(texture2D(tDepth, vUv + off).x);
+      float zt = lin(texture2D(tDepth, vUv - off).x);
+      float same = step(abs(sid(s.a) - sid(i0.a)), 0.5) * (1.0 - smoothstep(0.006, 0.015, abs(zs - z0) / z0))
+        * step(abs(sid(t.a) - sid(i0.a)), 0.5) * (1.0 - smoothstep(0.006, 0.015, abs(zt - z0) / z0));
+      div += dot(s.rg - t.rg, dir) * 2.0 * same;
+      n += 2.0 * same;
     }
     float v = step(5.5, n) * smoothstep(0.12, 0.2, -div / max(n, 1.0));
     edge = max(edge, uValley * v);

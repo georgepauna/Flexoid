@@ -85,19 +85,21 @@ body {
 .readout dd { margin: 0; font: 700 15px/1.2 var(--display); }
 .motion {
   position: absolute; left: 0; right: 0; bottom: 0;
-  display: grid; grid-template-columns: 1fr auto 1fr; grid-template-areas: '. tabs view' 'clips clips clips';
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'view' 'tabs' 'clips';
   gap: 8px 12px; align-items: center;
   padding: 10px 16px 14px;
 }
-.motion-tabs { grid-area: tabs; display: flex; gap: 2px; }
+.motion-tabs { grid-area: tabs; display: flex; gap: 2px; justify-self: center; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .motion-tabs button {
   appearance: none; background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer;
   font: 600 12px/1 var(--body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
-  padding: 6px 9px;
+  padding: 6px 9px; flex: none;
 }
 .motion-tabs button:hover { color: var(--ink); }
 .motion-tabs button[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--accent); }
-.motion-view { grid-area: view; justify-self: end; display: flex; gap: 6px; }
+.motion-view { grid-area: view; justify-self: end; display: flex; gap: 6px; min-width: 0; }
+.face-pick { flex: none; width: 112px; }
+.motion .face-pick select { height: 100%; min-height: 0; padding: 0 26px 0 12px; font-size: 12px; border-radius: 999px; backdrop-filter: blur(6px); }
 .motion-clips { grid-area: clips; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 29px; }
 
 /* ---- panel ---- */
@@ -209,8 +211,8 @@ dialog .error { color: #c62828; min-height: 1.2em; margin: 6px 0 0; }
   .brand p { display: none; }
   .brand .moment { display: block; margin-top: 6px; }
   .readout { grid-template-columns: auto auto; }
-  .motion { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'tabs view' 'clips clips'; gap: 6px 8px; padding: 8px 16px 10px; }
-  .motion-tabs, .motion-clips { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
+  .motion { gap: 6px 8px; padding: 8px 16px 10px; }
+  .motion-tabs, .motion-clips, .motion-view { flex-wrap: nowrap; justify-content: flex-start; justify-self: stretch; overflow-x: auto; scrollbar-width: none; }
   .motion-tabs button { flex: none; padding: 6px 7px; }
   .motion .chip { flex: none; }
 }

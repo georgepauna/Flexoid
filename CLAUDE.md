@@ -7,7 +7,8 @@ Flexoid is a procedural, rigged, animated humanoid in TypeScript + three.js. The
 | `docs/ARCHITECTURE.md` | how a character is built, from sliders to skinned meshes; module map |
 | `docs/PARTS.md` | writing clothes and accessories: conventions, layering, tags, helpers, checklist |
 | `docs/WEAR.md` | wear levels: fading, grime, tearing, and how a part cooperates |
-| `docs/ANIMATION.md` | the pose language, adding a clip, baking, the cape |
+| `docs/INTERACTION.md` | the character in the world: contacts, planted feet, stairs, ladders, ledges, carrying, and what is designed for blows and crowds |
+| `docs/ANIMATION.md` | the pose language, how a body with weight moves, adding a clip, baking, the cape |
 | `docs/DEVELOPMENT.md` | commands, looking at renders, tests, export, building the Workshop |
 | `docs/STATUS.md` | what exists, known weak spots, ideas not built |
 
@@ -17,18 +18,24 @@ Flexoid is a procedural, rigged, animated humanoid in TypeScript + three.js. The
 npm ci
 npm run dev -- --port 5173 --strictPort   # Workshop at /, contact sheets at /sheet.html
 npm run typecheck                          # must stay clean
-npx vitest run -t "every top"              # one test by name; see below before running the whole suite
+npx vitest run -t "every top"              # one test by name; `npx vitest run tests/wear.test.ts` one file
 npm run export -- Knight out.glb           # GLB from a preset or a saved config
 npm run build:demo                         # the Workshop as static files in dist-demo/
+npm run build:preview                      # the preview page (demo/preview, /preview.html in dev) in dist-preview/; android/ wraps it
 ```
 
 ## Things that will save you time
 
 - **Look at what you make.** Geometry bugs do not show in tests. Start the dev server, render a contact sheet with `scripts/shot.cjs` (spec format in `docs/DEVELOPMENT.md`; `scripts/dev/sheet-spec.py` writes specs), open the PNG and fix what you see: front, side and back, a big, a small and a female body, `Idle`, `TPose` and one action clip, and at `ragged` and `torn` as well as `pristine`.
-- **The full test suite takes about 14 minutes** and each test has 60 s. Run single tests with `-t` while working; run everything in the background into a log before a commit that touches shared code.
+- **The full test suite takes about 4 minutes** (seventeen files run side by side; each test has 60 s). Run single tests with `-t` or one file while working; run everything in the background into a log before a commit that touches shared code. The suite samples on purpose (every part on the usual body and one extreme, not on all of them): keep a new test to what it needs to build.
 - **`tsx` scripts must live inside the repository** (they import `three` from its `node_modules`). Scripts that build a character in Node start with `import '../../src/node'` (canvas and FileReader shims).
 - **If the dev server serves stale code** (errors about missing exports after an edit), restart it; the file watcher goes stale now and then.
 - Coordinates: +Y up, the character faces +Z, the character's **left is +X**. Lengths are reference metres for a 1.75 m figure; the rig's `K` scales them to the character.
+- **Every clip says what it brings about in a second flexoid** (`RESPONSES` in `src/anim/respond.ts`, an empty list if nothing; the type checker insists). A new clip gets its entry, and the response clips it needs that do not exist yet get made or named there. A character is a *flexoid*.
+- **Every clip says what its face does while it plays** (`FACES` in `src/anim/face.ts`; the type checker insists here too): rows of named expressions (`EXPRESSIONS` in `src/expression.ts`) at the clip's own moments, with where the eyes go. A face changes as the clip goes and leads the body; one look held is a mask. `npx tsx scripts/dev/faces.ts out.json MyClip` writes the sheet to look at it on (`docs/ANIMATION.md`, "The face of a clip").
+- **Every clip moves as a body with weight does** (`docs/ANIMATION.md`, "A body with weight"): nothing falls faster than 1 g, a leap is as high as its time in the air allows (`flight`, `rise`), the weight is over the feet where the figure stands and goes onto the other foot before one lifts, a move starts in the hips and arrives in the hand (`late`), and nothing stops dead (`settle`). Exaggerate pose and timing, never the physics. `npx tsx scripts/dev/body.ts MyClip` must print no fault under a new or changed clip, and it must be looked at on a strip from the side and the front (`scripts/dev/strip.ts` writes the sheet spec).
+- **Hands and arms do not go through each other or the chest.** The solver makes room (`apart` in `src/anim/pose.ts`), but a pose that asks two hands to one place still looks wrong: `npx tsx scripts/dev/hands.ts MyClip` should show under about 2 cm, and the hands are looked at close up (a sheet cell with `"z": 0.36` aims at hands held out in front).
+- **No joint bends further than a body's does** (`docs/ANIMATION.md`, "A body that bends as a body does"; the ranges are in `src/anim/limits.ts`). The solver holds every clip to them, so `npx tsx scripts/dev/limits.ts MyClip` must print `within`; run it with `--asked` as well, and where that shows a foot on the ground or a hand on a thing held back by more than a few degrees, pose it again instead of leaving it to the solver.
 - Parts react to each other through **tags**, never through ids (`c.has('top', 'thicksleeves')`). A new garment that should be treated like a jacket only needs the tag.
 - One mesh per colour channel, named `<slot>_<channel>`. Every channel is user-recolourable.
 - Code style: compact, a short comment where the *why* is not obvious, no banners. Helpers in part files are exported so the next part can reuse them.

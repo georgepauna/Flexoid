@@ -1,0 +1,280 @@
+import type { FaceKey, FaceName, FaceTrack } from '../expression';
+import type { ClipName } from './clips';
+import type { ClipMark, MarkKind } from './gait';
+
+/**
+ * What each clip asks of the face while it plays: which expression from when, where the eyes go, whether the mouth
+ * works at words (`EXPRESSIONS`, `FaceKey` in expression.ts).
+ *
+ * EVERY clip has an entry in `FACES`, and the type checker refuses a new clip without one: when a clip is added,
+ * say here what its face does. A face is not one look held: it changes as the clip goes, at the clip's own moments.
+ * In a loop the last look runs on into the first, so a loop's rows need not begin at 0.
+ */
+type More = Partial<Omit<FaceKey, 't' | 'face'>>;
+/**
+ * When a look begins: seconds into the clip, or one of the clip's marks and seconds from it (`['strike', -0.12]`;
+ * a third number takes the second or a later mark of that kind). In a face spread `over` several rounds of a loop,
+ * a number of rounds (2.5: half-way through the third).
+ */
+type When = number | [MarkKind, number?, number?];
+type Row = [When, FaceName, More?];
+type Rows = Row[] & { rounds?: number };
+
+/** A short loop's face takes several rounds of it, so that a walk is not the same glance once a second. Times are in rounds. */
+const over = (rounds: number, ...rows: [number, FaceName, More?][]): Rows => Object.assign(rows as Row[], { rounds });
+
+// where the eyes go: [to the character's left, up], each -1 to 1
+type Look = [number, number];
+const DOWN: Look = [0, -0.8], UP: Look = [0, 0.8], HAND: Look = [-0.4, -0.7];
+/** No wandering: the eyes are on one thing. */
+const FIXED = { dart: 0 };
+
+/** A blow given: set, the face of it from just before it lands, and what is left after. */
+const blow = (hit: FaceName, set: FaceName = 'focus', after: FaceName = 'stern', kind: MarkKind = 'strike'): Row[] => [
+  [0, set, FIXED],
+  [[kind, -0.13], hit, { ease: 0.04 }],
+  [[kind, 0.22], after],
+];
+/** A stroke of work, over and over: eyes on the work, the effort as the tool comes down, breath out after. */
+const stroke = (hit: FaceName, y = -0.6): Row[] => [
+  [0, 'focus', { look: [0, y] }],
+  [['strike', -0.18], hit, { ease: 0.05, look: [0, y] }],
+  [['strike', 0.02], hit, { blink: true, look: [0, y] }],
+  [['strike', 0.2], 'puff', { look: [0, y] }],
+];
+/** A thing taken from where it is kept, or put back: the eyes go to the place while the hand is at it; where the place is out of sight they go up and away, the hand feeling for it. */
+const fetch = (kind: 'take' | 'put', look: Look | null, after: FaceName = 'calm', lead = 0.4): Row[] => [
+  [0, 'neutral'],
+  [[kind === 'take' ? 'reach' : 'stow', -lead], look ? 'focus' : 'doubt', { amount: 0.6, look: look ?? [0.35, 0.55] }],
+  [[kind === 'take' ? 'take' : 'release', 0.22], after, look && kind === 'take' ? { look: HAND, amount: 0.6 } : { amount: 0.6 }],
+];
+/** Eyes going along a line of print and back to the start of the next. */
+const lines = (from: number, each: number, ...faces: [FaceName, number][]): Row[] =>
+  faces.flatMap(([face, y], i) => [0.4, 0, -0.4].map((x, k): Row => [from + (i + k / 3) * each, face, { look: [x, y], dart: 0, amount: 0.6, ...(k === 0 && i > 0 ? { blink: i % 2 === 0 } : {}) }]));
+
+const ROWS: Record<ClipName, Rows> = {
+  // ---- standing about ----
+  TPose: [[0, 'neutral', FIXED]],
+  Idle: over(3, [0, 'calm'], [0.42, 'curious', { look: [0.7, 0.1], amount: 0.6 }], [0.62, 'calm'], [1.3, 'smile', { amount: 0.55 }], [1.75, 'calm'], [2.2, 'curious', { look: [-0.6, 0.3], amount: 0.5 }], [2.42, 'calm'], [2.8, 'bored', { amount: 0.5 }]),
+  SitDown: [[0, 'calm', { look: [-0.8, -0.4] }], [0.6, 'focus', { amount: 0.4, look: DOWN }], [1.15, 'breath', { ease: 0.15 }], [1.5, 'calm']],
+  StandUp: [[0, 'calm'], [0.25, 'focus', { amount: 0.5, look: DOWN }], [0.6, 'effort', { amount: 0.4 }], [1.2, 'breath'], [1.5, 'calm']],
+  Sit: over(3, [0, 'calm'], [0.5, 'curious', { look: [-0.7, 0.1], amount: 0.6 }], [0.75, 'calm'], [1.4, 'smile', { amount: 0.5 }], [2, 'bored', { amount: 0.7 }], [2.6, 'calm', { look: [0.5, -0.3] }]),
+  Crouch: over(2, [0, 'wary', { dart: 2 }], [0.5, 'focus', { look: [0.7, 0.1] }], [0.9, 'wary'], [1.4, 'focus', { look: [-0.7, 0.1] }]),
+  Kneel: over(2, [0, 'calm', { look: DOWN }], [0.6, 'peace', { ease: 0.5 }], [1.3, 'calm', { look: [0, -0.4], ease: 0.3 }], [1.7, 'kind', { amount: 0.6, look: DOWN }]),
+  Sleep: over(3, [0, 'asleep'], [1.2, 'peace', { ease: 1 }], [2, 'asleep', { ease: 1 }], [2.6, 'out', { amount: 0.5, ease: 0.8 }]),
+  SitGround: over(3, [0, 'calm'], [0.6, 'smile', { amount: 0.5 }], [1.1, 'curious', { look: [0.6, 0.4], amount: 0.6 }], [1.4, 'calm'], [2.1, 'tired', { amount: 0.5 }], [2.6, 'calm', { look: [-0.4, -0.4] }]),
+  Lean: over(3, [0, 'bored'], [0.6, 'smug'], [1.2, 'curious', { look: [0.8, 0], amount: 0.5 }], [1.45, 'bored'], [2.2, 'calm'], [2.7, 'smug', { amount: 0.6, look: [-0.5, 0] }]),
+  ArmsCrossed: over(3, [0.7, 'smug', { amount: 0.7 }], [1.3, 'stern', { look: [0.6, 0] }], [1.6, 'bored'], [2.3, 'doubt', { amount: 0.6 }], [2.7, 'stern']),
+  HandsOnHips: over(3, [0, 'proud'], [0.6, 'stern', { amount: 0.7 }], [1.2, 'smile', { amount: 0.6 }], [1.8, 'proud', { look: [-0.6, 0.1] }], [2.1, 'calm'], [2.6, 'doubt', { amount: 0.5 }]),
+  Wait: over(2, [0, 'bored'], [0.3, 'bored', { look: [0.7, 0.1] }], [0.55, 'puff', { amount: 0.7, ease: 0.2 }], [0.8, 'tired'], [1.15, 'doubt', { amount: 0.6, look: [-0.6, 0.3] }], [1.45, 'bored'], [1.75, 'stern', { amount: 0.6 }]),
+  Stretch: [[0, 'tired'], [0.5, 'strain', { amount: 0.7, ease: 0.3 }], [1.5, 'yawn', { amount: 0.7, ease: 0.3 }], [2.3, 'peace', { ease: 0.2 }], [2.9, 'smile', { amount: 0.7 }]],
+  Meditate: over(3, [0, 'peace', { ease: 0.6 }], [1.1, 'asleep', { amount: 0.7, ease: 1.2 }], [1.9, 'peace', { ease: 1.2 }], [2.6, 'calm', { amount: 0.5, ease: 0.8 }]),
+  Stand: over(2, [0, 'neutral'], [0.4, 'calm'], [0.8, 'curious', { look: [0.6, 0.1], amount: 0.5 }], [1, 'neutral'], [1.4, 'stern', { amount: 0.5 }], [1.7, 'calm']),
+  StandEasy: over(2, [0.35, 'smile', { amount: 0.5 }], [0.7, 'calm', { look: [-0.6, 0.2] }], [0.9, 'calm'], [1.3, 'bored', { amount: 0.5 }], [1.6, 'curious', { amount: 0.5, look: [0.5, 0.3] }], [1.8, 'calm']),
+  HandsClasped: over(2, [0.4, 'proud', { amount: 0.7 }], [0.9, 'calm', { look: DOWN }], [1.2, 'kind', { amount: 0.6 }], [1.6, 'calm']),
+
+  // ---- getting about on foot ----
+  Walk: over(10, [0, 'calm'], [2.5, 'curious', { look: [0.8, 0.1], amount: 0.6 }], [3.6, 'calm'], [5, 'smile', { amount: 0.6 }], [6.5, 'calm'], [7.6, 'curious', { look: [-0.8, 0.15], amount: 0.6 }], [8.5, 'calm'], [9.3, 'whistle', { amount: 0.6 }]),
+  Jog: over(8, [0, 'breath'], [2, 'puff', { amount: 0.6 }], [3, 'breath'], [4.5, 'focus'], [5.5, 'puff', { amount: 0.6 }], [6.5, 'smile', { amount: 0.5 }]),
+  Run: over(8, [0, 'breath'], [1.5, 'effort', { amount: 0.5 }], [2.5, 'puff'], [3.5, 'breath'], [4.5, 'focus'], [5.5, 'puff'], [6.5, 'effort', { amount: 0.6 }]),
+  Sprint: over(8, [0, 'effort'], [2, 'strain', { amount: 0.8 }], [3, 'puff'], [4, 'effort'], [5.5, 'shout', { amount: 0.5 }], [6.3, 'strain', { amount: 0.7 }], [7.2, 'puff']),
+  Sneak: over(4, [0, 'wary', { look: [0.8, 0], dart: 2 }], [1, 'wary', { look: [-0.8, 0], dart: 2 }], [1.9, 'focus', FIXED], [2.6, 'fear', { amount: 0.45, look: [0.6, 0.2] }], [3, 'wary', { look: [0.5, -0.4] }], [3.6, 'focus']),
+  Push: over(4, [0, 'effort'], [1, 'strain'], [2, 'puff'], [2.6, 'effort'], [3.4, 'strain', { amount: 0.8 }]),
+  Pull: over(4, [0, 'strain', { amount: 0.8 }], [1, 'effort'], [1.8, 'puff'], [2.5, 'strain'], [3.4, 'breath']),
+  Carry: over(6, [0, 'effort', { amount: 0.5 }], [1.5, 'puff', { amount: 0.7 }], [2.5, 'focus'], [3.5, 'effort', { amount: 0.6 }], [4.6, 'breath'], [5.4, 'focus', { look: DOWN }]),
+  WalkBack: over(5, [0, 'wary', FIXED], [1.5, 'focus'], [2.4, 'wary', { look: [0.6, -0.3] }], [3, 'worried', { amount: 0.6 }], [4, 'wary', { look: [-0.6, -0.3] }], [4.5, 'focus']),
+  StrafeLeft: over(6, [0, 'focus', FIXED], [1.5, 'wary', { look: [0.8, 0] }], [2.3, 'focus', FIXED], [4, 'stern', { look: [0.5, 0] }], [5, 'focus']),
+  StrafeRight: over(6, [0, 'focus', FIXED], [1.5, 'wary', { look: [-0.8, 0] }], [2.3, 'focus', FIXED], [4, 'stern', { look: [-0.5, 0] }], [5, 'focus']),
+  // the eyes are round before the body is
+  TurnLeft: [[0, 'calm', { look: [1, 0] }], [0.35, 'curious', { look: [0.6, 0], amount: 0.5, blink: true }], [0.62, 'calm']],
+  TurnRight: [[0, 'calm', { look: [-1, 0] }], [0.35, 'curious', { look: [-0.6, 0], amount: 0.5, blink: true }], [0.62, 'calm']],
+  // the right leg is the bad one: it hurts as the weight comes onto it
+  Limp: [[0, 'pain', { amount: 0.5, ease: 0.15 }], [0.4, 'effort', { amount: 0.5 }], [['step', -0.06, 1], 'wince', { amount: 0.8, ease: 0.05 }], [['step', 0.3, 1], 'pain', { amount: 0.7 }]],
+  Shamble: over(3, [0, 'dazed', { dart: 0, look: [0.2, -0.2] }], [1.2, 'out', { amount: 0.4, ease: 0.4 }], [1.8, 'dazed', { look: [-0.4, 0.1], dart: 0 }], [2.5, 'tired']),
+
+  // ---- over and through things ----
+  Jump: [[0, 'focus', { look: [0, 0.3] }], [['leap', -0.16], 'effort', { ease: 0.05 }], [['leap', 0.08], 'ooh', { amount: 0.7 }], [['land', -0.03], 'wince', { amount: 0.6, ease: 0.03, look: DOWN }], [['land', 0.28], 'breath'], [1.6, 'calm']],
+  Hop: [[0, 'calm'], [['leap', -0.12], 'effort', { amount: 0.6, look: [0, -0.4] }], [['leap', 0.06], 'grin', { amount: 0.6 }], [['land', -0.02], 'effort', { amount: 0.4 }], [['land', 0.22], 'calm']],
+  Leap: [[0, 'effort', { look: [0, -0.2] }], [['leap', 0.03], 'shout', { amount: 0.7, ease: 0.05 }], [['land', -0.03], 'wince', { amount: 0.5, ease: 0.03 }], [['land', 0.18], 'breath']],
+  Bound: [[0, 'strain', { amount: 0.8 }], [['leap', 0.03], 'shout', { ease: 0.05 }], [['land', -0.03], 'effort', { ease: 0.03 }], [['land', 0.16], 'puff']],
+  Climb: over(4, [0, 'effort', { look: UP, amount: 0.6 }], [1, 'puff', { look: [0, 0.6] }], [1.8, 'effort', { look: UP }], [2.6, 'strain', { amount: 0.6, look: [0, 0.7] }], [3.2, 'worried', { look: [0.2, -1] }], [3.6, 'focus', { look: UP }]),
+  Fall: over(3, [0, 'shock', { look: DOWN }], [1, 'fear', { dart: 3 }], [1.8, 'shout', { look: DOWN }], [2.5, 'fear']),
+  Dodge: [[0, 'surprise', { ease: 0.03, amount: 0.7 }], [0.28, 'focus', FIXED], [0.7, 'wary']],
+  Land: [[0, 'focus', { look: DOWN }], [['land', -0.03], 'wince', { amount: 0.7, ease: 0.03 }], [0.42, 'breath'], [0.68, 'calm']],
+  Roll: [[0, 'focus', { look: DOWN }], [0.15, 'wince', { amount: 0.8, ease: 0.04 }], [0.72, 'effort', { amount: 0.6 }], [0.95, 'focus']],
+  Slide: [[0, 'effort', { amount: 0.7 }], [0.25, 'wince', { amount: 0.5 }], [0.6, 'focus', FIXED], [1.1, 'effort', { amount: 0.6 }]],
+  Crawl: over(3, [0, 'effort', { amount: 0.6 }], [1, 'wary', { look: [0, 0.5] }], [1.6, 'puff'], [2.3, 'focus', { look: [0, 0.3] }]),
+  // a breath to each stroke
+  Swim: [[0, 'puff'], [0.5, 'breath', { ease: 0.05 }], [0.85, 'focus']],
+  Tread: over(3, [0.8, 'puff'], [1.4, 'wary', { look: [0.8, 0] }], [1.8, 'wary', { look: [-0.8, 0] }], [2.3, 'breath']),
+  Hang: over(2, [0, 'strain', { amount: 0.7, look: UP }], [0.5, 'worried', { look: [0.2, -1] }], [0.85, 'effort', { look: UP }], [1.4, 'puff'], [1.7, 'strain', { look: UP }]),
+  Mantle: [[0, 'effort', { look: UP }], [0.4, 'strain', { ease: 0.1 }], [1, 'effort', { amount: 0.6 }], [1.4, 'breath']],
+  ClimbUp: [[0, 'focus', { look: [0, 0.9] }], [['leap', -0.1], 'strain', { ease: 0.05, look: UP }], [['land', 0], 'effort', { amount: 0.6 }], [1.2, 'breath']],
+  Vault: [[0, 'focus', { look: [0, -0.4] }], [['leap', 0], 'effort', { ease: 0.04 }], [['reach', 0.12], 'grin', { amount: 0.6 }], [['land', -0.02], 'effort', { amount: 0.5 }]],
+  Flip: [[0, 'focus'], [['leap', -0.16], 'effort', { ease: 0.05 }], [['leap', 0.1], 'shout', { amount: 0.6 }], [['land', -0.03], 'effort', { amount: 0.7, ease: 0.03 }], [['land', 0.25], 'proud'], [1.45, 'grin', { amount: 0.7 }]],
+  Fly: over(3, [0, 'proud', { look: [0, -0.3] }], [0.8, 'grin'], [1.5, 'focus', { look: [0.5, -0.5] }], [2, 'smile'], [2.6, 'cheer', { amount: 0.5 }]),
+
+  // ---- talk ----
+  Wave: over(2, [0, 'smile'], [0.5, 'grin'], [1.1, 'smile', { talk: true }], [1.6, 'laugh', { amount: 0.5 }]),
+  Bow: [[0, 'calm'], [0.55, 'peace', { ease: 0.2, look: DOWN }], [1.9, 'calm', { ease: 0.2 }], [2.5, 'smile', { amount: 0.6 }]],
+  Talk: over(3, [0, 'calm', { talk: true }], [0.5, 'curious', { talk: true }], [0.9, 'smile', { talk: true }], [1.4, 'doubt', { amount: 0.5, look: [0.4, 0.4] }], [1.7, 'calm', { talk: true }], [2.1, 'stern', { talk: true, amount: 0.6 }], [2.55, 'grin', { talk: true, amount: 0.6 }]),
+  Nod: [[0, 'calm'], [0.25, 'smile', { amount: 0.5, blink: true }], [1.1, 'calm']],
+  ShakeHead: [[0, 'stern', { amount: 0.6 }], [0.3, 'bored', { blink: true }], [0.9, 'doubt', { amount: 0.5 }], [1.35, 'stern', { amount: 0.5 }]],
+  Shrug: [[0, 'neutral'], [0.3, 'doubt', { ease: 0.1 }], [1.35, 'calm']],
+  Point: [[0, 'focus', FIXED], [0.45, 'ooh', { amount: 0.6, dart: 0 }], [1, 'stern', { amount: 0.6, talk: true }], [1.6, 'calm']],
+  Clap: over(5, [0, 'smile'], [1.5, 'grin'], [3, 'laugh', { amount: 0.6 }], [4, 'cheer', { amount: 0.6 }], [4.6, 'grin']),
+  Salute: [[0, 'stern', FIXED], [0.5, 'focus', { dart: 0, amount: 0.6 }], [1.3, 'proud', FIXED], [1.7, 'calm']],
+  ThumbsUp: [[0, 'smile'], [0.4, 'grin'], [1.5, 'smile', { amount: 0.6 }]],
+  Beckon: [[0, 'curious'], [0.4, 'smile', { talk: true }], [1.3, 'grin', { amount: 0.5 }], [1.8, 'calm']],
+  Halt: [[0, 'stern'], [0.25, 'shout', { amount: 0.8, ease: 0.05 }], [0.8, 'stern', FIXED], [1.5, 'wary']],
+  Handshake: [[0, 'smile', { amount: 0.6 }], [['reach', -0.05], 'grin', { amount: 0.7, look: [-0.2, -0.5] }], [1, 'smile', { talk: true }], [['release', 0.1], 'calm']],
+  HighFive: [[0, 'grin', { look: [-0.3, 0.5] }], [['reach', -0.06], 'laugh', { amount: 0.8, ease: 0.04 }], [1.05, 'grin']],
+  // says a thing, then listens
+  Phone: over(3, [0, 'calm', { talk: true, look: [0.5, 0.2] }], [0.5, 'curious', { look: [0.3, 0.5] }], [1, 'smile', { talk: true }], [1.5, 'worried', { look: [0, -0.4] }], [2, 'stern', { talk: true }], [2.45, 'laugh', { amount: 0.5 }], [2.75, 'calm', { talk: true }]),
+  Argue: over(2, [0, 'angry', { talk: true }], [0.4, 'shout', { talk: true }], [0.75, 'disgust', { amount: 0.7 }], [1.05, 'angry', { talk: true }], [1.45, 'rage', { amount: 0.7, talk: true }], [1.8, 'stern']),
+  Comfort: [[0, 'worried'], [['reach', -0.1], 'kind', { ease: 0.2, look: [0, -0.3] }], [1.3, 'kind', { talk: true }], [['release', 0.2], 'calm']],
+  Hug: [[0, 'smile'], [['reach', -0.1], 'peace', { ease: 0.2 }], [['release', -0.05], 'smile'], [2.9, 'calm']],
+
+  // ---- feelings ----
+  Dance: over(4, [0, 'grin'], [0.8, 'laugh', { amount: 0.6 }], [1.4, 'whistle'], [2, 'smile', { look: [0.6, 0] }], [2.5, 'ooh', { amount: 0.6 }], [3, 'grin', { look: [-0.6, 0] }], [3.6, 'cheer', { amount: 0.6 }]),
+  Cheer: [[['leap', -0.06], 'cheer', { ease: 0.05 }], [['land', 0.06], 'grin']],
+  // eyes up and away; then it comes to them
+  Think: over(2, [0, 'doubt', { look: [0.7, 0.8], amount: 0.6 }], [0.55, 'focus', { look: [0.3, 0.6] }], [0.95, 'curious', { look: [0.8, 0.7] }], [1.4, 'ooh', { amount: 0.5 }], [1.6, 'smile', { amount: 0.5, look: [0.5, 0.4] }], [1.85, 'doubt', { look: [0.7, 0.8], amount: 0.5 }]),
+  // the eyes are at each side before the head is
+  LookAround: [[1.1, 'curious', { look: [0.5, 0.2] }], [2.25, 'focus', { look: [-0.8, 0], blink: true }], [3.6, 'wary', { look: [-0.5, 0.2] }], [4.75, 'focus', { look: [0.8, 0], blink: true }]],
+  Laugh: over(3, [0, 'laugh'], [1.05, 'grin'], [1.4, 'laugh'], [2.3, 'cheer', { amount: 0.6 }], [2.65, 'smile', { amount: 0.8 }]),
+  Sad: over(2, [0, 'sad', { look: DOWN }], [0.55, 'tired', { look: [0.3, -0.6] }], [0.95, 'sad', { look: [0, -0.9] }], [1.5, 'cry', { amount: 0.45, ease: 0.3 }]),
+  // the stamp
+  Angry: [[0, 'angry'], [['step', -0.09], 'rage', { ease: 0.05 }], [0.7, 'angry'], [1.1, 'disgust', { amount: 0.6 }]],
+  Startled: [[0, 'shock', { ease: 0.02 }], [0.5, 'surprise'], [0.95, 'wary', { dart: 2 }]],
+  Cry: over(2, [0, 'cry'], [0.45, 'sad'], [0.75, 'cry'], [1.3, 'pain', { amount: 0.5 }], [1.6, 'sad', { look: DOWN }]),
+  Facepalm: [[0, 'bored'], [0.4, 'tired', { ease: 0.1 }], [0.7, 'wince', { amount: 0.5, ease: 0.15 }], [1.8, 'bored'], [2.15, 'doubt', { amount: 0.5 }]],
+  Yawn: [[0, 'tired'], [0.6, 'yawn', { ease: 0.3 }], [2, 'tired', { ease: 0.2 }], [2.6, 'bored']],
+  Scared: over(2, [0, 'fear', { dart: 3, look: [0.5, 0.2] }], [0.7, 'shock', { amount: 0.7, look: [-0.5, 0.2] }], [1.2, 'fear', { dart: 3 }], [1.7, 'cry', { amount: 0.4 }]),
+  Shiver: over(3, [0, 'cold'], [1.2, 'puff', { amount: 0.6 }], [1.8, 'cold'], [2.5, 'wince', { amount: 0.4 }]),
+  Tired: over(2, [0, 'tired'], [0.5, 'puff'], [0.9, 'tired', { look: [0, -0.7] }], [1.5, 'breath']),
+  Flex: [[0, 'proud'], [0.5, 'effort', { amount: 0.8, ease: 0.15 }], [1.6, 'smug'], [2.2, 'grin', { amount: 0.6 }]],
+  Taunt: [[0, 'smug'], [0.5, 'grin', { talk: true }], [1.3, 'laugh', { amount: 0.7 }], [1.8, 'smug']],
+  Defeat: [[0, 'shock', { amount: 0.5 }], [0.5, 'sad', { ease: 0.3, look: DOWN }], [1.8, 'cry', { amount: 0.5, ease: 0.4, look: DOWN }]],
+  HandsUp: [[0, 'surprise', { amount: 0.7 }], [0.6, 'fear', { amount: 0.6, dart: 0 }], [1.8, 'wary', { dart: 2 }], [2.7, 'worried']],
+
+  // ---- things handled ----
+  PickUp: [[0, 'calm', { look: DOWN }], [['reach', -0.2], 'focus', { look: [0, -1], amount: 0.6 }], [['reach', 0.3], 'calm', { look: [0, -0.4] }], [1.6, 'smile', { amount: 0.5 }]],
+  Lift: [[0, 'focus', { look: [0, -0.9] }], [['reach', 0], 'strain', { ease: 0.1 }], [1.1, 'effort', { amount: 0.6 }]],
+  Interact: [[0, 'focus', { amount: 0.5 }], [['reach', -0.05], 'focus', { look: [-0.2, -0.3], dart: 0 }], [['release', 0.1], 'calm']],
+  Give: [[0, 'smile', { amount: 0.6 }], [['release', -0.45], 'smile', { talk: true, look: [-0.3, -0.5] }], [['release', 0.2], 'kind']],
+  Take: [[0, 'curious'], [['reach', -0.05], 'smile', { look: [-0.3, -0.5] }], [1.3, 'grin', { amount: 0.5, look: HAND }], [1.7, 'calm']],
+  Drink: [[0, 'calm'], [0.6, 'sip', { ease: 0.1 }], [1.9, 'breath', { amount: 0.8 }], [2.3, 'smile', { amount: 0.6 }]],
+  // watches it go
+  Throw: [[0, 'focus', FIXED], [['launch', -0.15], 'effort', { ease: 0.04 }], [['launch', 0.2], 'curious', { look: [0, 0.3], dart: 0 }], [1.1, 'calm']],
+  // the mouth opens as the hand comes up to it
+  Eat: [[0.5, 'bite', { ease: 0.1, look: HAND }], [0.95, 'chew'], [1.2, 'neutral'], [1.45, 'chew'], [1.7, 'neutral'], [1.95, 'chew'], [2.15, 'smile', { amount: 0.5, look: HAND }]],
+  Read: [...lines(0, 1.5, ['calm', -0.7], ['curious', -0.78], ['smile', -0.86]), [4.5, 'calm', { look: [0.4, -0.6], blink: true }]],
+  Type: over(5, [0, 'focus', { look: [0, -0.3], dart: 0.5 }], [2, 'focus', { look: [0, -0.9] }], [2.6, 'focus', { look: [0, -0.3] }], [3.5, 'doubt', { amount: 0.6, look: [0, -0.3] }], [4.2, 'smile', { amount: 0.5, look: [0, -0.3] }]),
+  Catch: [[0, 'focus', { look: [0, 0.6], dart: 0 }], [['reach', -0.08], 'effort', { amount: 0.6 }], [['reach', 0.2], 'grin', { amount: 0.7, look: DOWN }], [1, 'smile']],
+  Search: over(3, [0, 'focus', { look: [0.3, -0.9] }], [0.7, 'curious', { look: [-0.3, -0.9] }], [1.3, 'doubt', { look: DOWN }], [2, 'ooh', { amount: 0.6, look: [0.2, -0.9] }], [2.5, 'focus', { look: [-0.2, -0.9] }]),
+  // eyes on the road, and now and then on a mirror
+  Drive: over(3, [0, 'focus', { dart: 0.5 }], [0.7, 'calm', { look: [0.8, 0.3] }], [0.9, 'focus'], [1.6, 'calm', { look: [-0.7, 0] }], [1.8, 'focus'], [2.4, 'whistle', { amount: 0.7 }], [2.8, 'calm']),
+  Ride: over(8, [2.5, 'grin'], [4, 'effort', { amount: 0.5 }], [6, 'shout', { amount: 0.5 }], [6.6, 'focus']),
+  Chop: stroke('effort'),
+  Mine: stroke('strain'),
+  Dig: [[['strike', -0.1], 'effort', { look: DOWN }], [['strike', 0.3], 'strain', { amount: 0.7, look: DOWN }], [['launch', 0.1], 'puff'], [1.7, 'focus', { look: DOWN }]],
+  Hammer: [[['strike', -0.1], 'effort', { amount: 0.6, look: [0, -0.7], ease: 0.04 }], [['strike', 0.01], 'effort', { amount: 0.6, look: [0, -0.7], blink: true }], [['strike', 0.14], 'focus', { look: [0, -0.7], dart: 0 }]],
+  Repair: over(2, [0, 'focus', { look: DOWN }], [0.5, 'doubt', { look: [0.3, -0.8] }], [0.9, 'effort', { amount: 0.6, look: DOWN }], [1.3, 'focus', { look: DOWN }], [1.7, 'smile', { amount: 0.5, look: DOWN }]),
+  // nothing; nothing; a bite?
+  Fish: over(3, [0, 'bored', { look: [0, -0.3] }], [0.8, 'calm'], [1.4, 'tired'], [2, 'curious', { look: [0, -0.5], dart: 0 }], [2.4, 'focus', { look: [0, -0.5], dart: 0 }], [2.75, 'bored']),
+  Gather: [[0, 'calm', { look: [0, -0.6] }], [['reach', -0.15], 'focus', { look: [0, -1] }], [['reach', 0.3], 'smile', { amount: 0.5, look: HAND }], [['release', 0], 'calm']],
+  Water: over(2, [0, 'calm', { look: DOWN }], [0.5, 'smile', { look: DOWN, amount: 0.6 }], [1, 'whistle', { look: [0.2, -0.6] }], [1.5, 'kind', { amount: 0.6, look: DOWN }]),
+
+  // ---- a fight ----
+  Attack: blow('shout', 'angry'),
+  Guard: over(3, [0, 'stern', FIXED], [1, 'focus', FIXED], [1.9, 'angry', { amount: 0.5, dart: 0 }], [2.5, 'wary']),
+  Punch: blow('effort'),
+  Kick: blow('shout'),
+  Block: over(2, [0, 'effort', { amount: 0.6, dart: 0 }], [0.5, 'wince', { amount: 0.6 }], [0.8, 'focus', FIXED], [1.5, 'strain', { amount: 0.6 }]),
+  Hit: [[0, 'wince', { ease: 0.02 }], [0.3, 'pain', { amount: 0.7, ease: 0.1 }], [0.55, 'angry', { amount: 0.6 }]],
+  HitHead: [[0, 'wince', { ease: 0.02 }], [0.25, 'dazed'], [0.6, 'pain', { amount: 0.5 }]],
+  // the wind goes out
+  HitGut: [[0, 'shock', { amount: 0.7, ease: 0.02 }], [0.15, 'pain', { look: DOWN }], [0.6, 'puff'], [0.8, 'wince', { amount: 0.5 }]],
+  Stagger: [[0, 'wince', { ease: 0.02 }], [0.3, 'dazed'], [0.95, 'pain', { amount: 0.5 }], [1.2, 'angry', { amount: 0.5 }]],
+  Stumble: [[0, 'surprise', { ease: 0.03 }], [0.4, 'fear', { amount: 0.6, look: DOWN }], [1, 'breath'], [1.25, 'wary']],
+  StaggerSide: [[0, 'wince', { ease: 0.02 }], [0.3, 'pain', { amount: 0.7 }], [0.95, 'dazed', { amount: 0.6 }], [1.2, 'stern']],
+  Shove: blow('effort', 'angry', 'disgust'),
+  Duck: [[0, 'surprise', { amount: 0.6, ease: 0.03 }], [0.15, 'wince', { amount: 0.6 }], [0.6, 'wary', { look: UP }]],
+  Die: [[0, 'shock', { ease: 0.02 }], [0.3, 'pain'], [['land', -0.1], 'wince', { ease: 0.04 }], [['land', 0.3], 'out', { ease: 0.4, dart: 0 }]],
+  Slash: blow('shout', 'angry'),
+  Stab: blow('effort', 'focus', 'angry'),
+  Smash: [[0, 'angry'], [0.3, 'strain', { ease: 0.15 }], [['strike', -0.15], 'rage', { ease: 0.04 }], [['strike', 0.25], 'puff'], [1.45, 'stern']],
+  Parry: [[0, 'focus', FIXED], [['struck', -0.04], 'effort', { amount: 0.7, ease: 0.03, blink: true }], [0.45, 'stern']],
+  Uppercut: blow('rage', 'focus', 'smug'),
+  Roundhouse: [[0, 'focus', FIXED], [['strike', -0.15], 'shout', { ease: 0.04 }], [['strike', 0.2], 'effort', { amount: 0.5 }], [0.95, 'stern']],
+  Knockdown: [[0, 'shock', { ease: 0.02 }], [0.2, 'pain'], [['land', -0.05], 'wince', { ease: 0.03 }], [['land', 0.3], 'dazed', { ease: 0.3 }]],
+  GetUp: [[0, 'dazed'], [0.4, 'pain', { amount: 0.6 }], [0.9, 'effort'], [1.4, 'angry', { amount: 0.6 }]],
+  GetUpFront: [[0, 'out', { amount: 0.6 }], [0.4, 'wince', { amount: 0.6 }], [1, 'strain', { amount: 0.7 }], [1.6, 'breath']],
+  // seeing stars: the eyes go round
+  Stunned: [[0, 'dazed', { look: [0.7, 0.4], dart: 0 }], [0.5, 'dazed', { look: [-0.4, 0.7], dart: 0 }], [1, 'out', { amount: 0.5, look: [-0.7, -0.3], dart: 0 }], [1.5, 'dazed', { look: [0.4, -0.6], dart: 0 }]],
+
+  // ---- from a distance ----
+  Cast: [[0, 'focus', FIXED], [0.3, 'strain', { amount: 0.6, ease: 0.2 }], [['launch', -0.1], 'shout', { ease: 0.04 }], [['launch', 0.3], 'stern'], [1.5, 'calm']],
+  // one breath held, and let go with the string
+  Shoot: [[0, 'focus'], [['reach', 0], 'effort', { amount: 0.5 }], [1, 'focus', FIXED], [['launch', 0], 'calm', { blink: true, dart: 0 }], [['launch', 0.3], 'curious', FIXED], [2.1, 'smug', { amount: 0.6 }]],
+  AimPistol: over(2, [0, 'focus', FIXED], [0.8, 'stern', FIXED], [1.4, 'angry', { amount: 0.5, dart: 0 }]),
+  FirePistol: [[0, 'wince', { amount: 0.5, ease: 0.02 }], [0.15, 'focus', FIXED]],
+  AimRifle: over(2, [0, 'focus', FIXED], [0.8, 'stern', FIXED], [1.4, 'focus', { dart: 0, amount: 0.7 }]),
+  FireRifle: over(8, [0, 'effort', { amount: 0.6, dart: 0 }], [3, 'rage', { amount: 0.6, dart: 0 }], [5, 'shout', { amount: 0.7, dart: 0 }], [7, 'effort', FIXED]),
+  Reload: [[0, 'focus', { look: [0, -0.7] }], [['reach', 0], 'effort', { amount: 0.4, look: [0.2, -0.8] }], [['release', 0.2], 'stern'], [1.5, 'focus', FIXED]],
+  Channel: over(3, [0, 'strain', { amount: 0.6 }], [1, 'peace', { amount: 0.8, ease: 0.3 }], [1.6, 'effort'], [2.3, 'focus', FIXED]),
+  Summon: [[0, 'focus'], [0.5, 'strain', { ease: 0.3 }], [['launch', -0.15], 'shout', { ease: 0.05 }], [['launch', 0.3], 'ooh'], [2.3, 'proud']],
+
+  // ---- from where the body keeps things, and back ----
+  DrawSword: [[0, 'stern', FIXED], [['take', 0], 'angry', { amount: 0.7 }], [1, 'focus', FIXED]],
+  // the point is looked into its scabbard
+  SheatheSword: [[0, 'stern'], [['stow', -0.45], 'focus', { look: [0.5, -0.9], amount: 0.6 }], [['release', 0], 'calm'], [1.9, 'proud', { amount: 0.6 }]],
+  DrawPistol: [[0, 'wary'], [['take', 0], 'focus', FIXED], [0.7, 'stern', FIXED]],
+  HolsterPistol: [[0, 'stern'], [['stow', -0.3], 'calm', { look: [-0.4, -0.9] }], [['release', 0.1], 'calm'], [1.2, 'smug', { amount: 0.5 }]],
+  DrawBack: [[0, 'stern'], [['reach', -0.15], 'effort', { amount: 0.5 }], [['take', 0.2], 'angry', { amount: 0.7 }], [1.2, 'focus', FIXED]],
+  SheatheBack: [[0, 'stern'], [['stow', -0.5], 'doubt', { look: [0.3, 0.5], amount: 0.6 }], [['release', 0], 'calm'], [2, 'smile', { amount: 0.4 }]],
+  BeltTake: fetch('take', [-0.5, -1], 'calm', 0.2),
+  BeltPut: fetch('put', [-0.5, -1]),
+  // turned over in the hand
+  HoldItem: over(2, [0, 'curious', { look: HAND }], [0.6, 'calm', { look: HAND }], [1, 'smile', { amount: 0.5 }], [1.5, 'doubt', { look: HAND, amount: 0.6 }]),
+  PocketTake: fetch('take', [-0.5, -1]),
+  PocketPut: fetch('put', [-0.5, -1]),
+  BackPocketTake: fetch('take', null),
+  BackPocketPut: fetch('put', null),
+  BreastPocketTake: fetch('take', [0.25, -1]),
+  BreastPocketPut: fetch('put', [0.25, -1], 'smile'),
+  CoatPocketTake: fetch('take', [-0.5, -1]),
+  CoatPocketPut: fetch('put', [-0.5, -1]),
+  PouchTake: fetch('take', [-0.5, -1], 'smile'),
+  PouchPut: fetch('put', [-0.5, -1]),
+  BagTake: fetch('take', [-0.7, -0.9], 'curious'),
+  BagPut: fetch('put', [-0.7, -0.9]),
+  PackTake: fetch('take', null, 'smile'),
+  PackPut: fetch('put', null),
+};
+
+/** What each clip asks of the face, as it was written down; `clipFace` gives it the clip's own times. */
+export const FACES = ROWS;
+
+/** The face a clip wears while it plays, in the clip's own seconds: its marks looked up, a loop's keys wrapped round it. */
+export function clipFace(name: ClipName, info: { duration: number; loop: boolean; marks?: ClipMark[] }): FaceTrack {
+  const rows = ROWS[name], rounds = rows.rounds ?? 1, len = info.duration * rounds;
+  if (rounds > 1 && !info.loop) throw new Error(`${name}: only a loop's face can take several rounds`);
+  const keys = rows.map(([at, face, more]): FaceKey => {
+    let t: number;
+    if (typeof at === 'number') t = rounds > 1 ? at * info.duration : at;
+    else {
+      const mark = (info.marks ?? []).filter((m) => m.kind === at[0])[at[2] ?? 0];
+      if (!mark) throw new Error(`${name}: its face waits for a '${at[0]}' the clip does not have`);
+      t = mark.t + (at[1] ?? 0);
+    }
+    if (t < 0 || t >= len) t = info.loop ? ((t % len) + len) % len : Math.min(Math.max(t, 0), len);
+    return { t: Math.round(t * 1000) / 1000, face, ...more };
+  });
+  keys.sort((a, b) => a.t - b.t);
+  return rounds > 1 ? { keys, rounds } : { keys };
+}
+
+/** A face track for the clip baked the other way round: the eyes go to the other side. */
+export const mirrorFace = (track: FaceTrack): FaceTrack => ({ ...track, keys: track.keys.map((k) => (k.look ? { ...k, look: [-k.look[0], k.look[1]] } : k)) });

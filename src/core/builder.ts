@@ -13,6 +13,10 @@ export class Sink {
   idx: number[] = [];
   /** UVs are a unique 0..1 layout (a painted texture), not tiling metres. */
   uniqueUV = false;
+  /** How much of the painted shading in hollows and on ridges this mesh takes (`paintShading`): under 1 for one that paints its own. */
+  relief = 1;
+  /** The contact shadows between the pieces of a figure do not fall from this mesh on itself (`shadeOcclusion`): a face, which has its own paint under a nose and a brow. */
+  ownShade = false;
   /** Every grid drawn into this sink, as (first vertex, rows, columns) triples: what the game build thins row by row. */
   grids: number[] = [];
   /** Vertex ranges (start, end) of cloth that hangs free of the body and so hides nothing for good: skirts, cloaks. */
@@ -71,6 +75,8 @@ export interface GridOpts {
   uvs?: Float32Array | null;
   /** Leave out the quad whose first corner is row i, column j (holes). */
   cut?: (i: number, j: number) => boolean;
+  /** Split the quads from column j to the next along their other diagonal (one half of a form that is the same on both sides: a face). */
+  turned?: (j: number) => boolean;
 }
 
 /** UVs are laid out at real size: one UV unit is this many reference metres. */
@@ -196,8 +202,13 @@ export function addGrid(sink: Sink, rows: number, cols: number, P: Float32Array,
       const b = a + 1;
       const c = a + vc;
       const d = c + 1;
-      tri(a, b, c);
-      tri(b, d, c);
+      if (opts.turned && opts.turned(j % cols)) {
+        tri(a, b, d);
+        tri(a, d, c);
+      } else {
+        tri(a, b, c);
+        tri(b, d, c);
+      }
     }
   }
 }
@@ -477,7 +488,7 @@ export const rigid = (() => {
  *
  * Positions are in reference metres. `amount` scales the whole effect.
  */
-export function paintShading(pos: ArrayLike<number>, nor: ArrayLike<number>, idx: ArrayLike<number>, nv: number, amount = 1): Float32Array {
+export function paintShading(pos: ArrayLike<number>, nor: ArrayLike<number>, idx: ArrayLike<number>, nv: number, amount = 1, relief = 1): Float32Array {
   const col = new Float32Array(nv * 3).fill(1);
   if (amount <= 0 || !idx.length) return col;
   // weld vertices that share a place, so shading runs across UV seams and hard edges
@@ -558,8 +569,9 @@ export function paintShading(pos: ArrayLike<number>, nor: ArrayLike<number>, idx
     const ridge = sat(-fine[w] / 40);
     const ny = N[w * 3 + 1];
     const under = ny < 0 ? Math.pow(-ny, 1.5) : 0;
-    const dark = sat((0.34 * hollow + 0.26 * crease + 0.24 * under) * amount);
-    const lit = (0.16 * ridge + 0.04 * Math.max(0, ny)) * amount;
+    // (`relief`: how much the surface's own hollows and ridges are painted; a face has its own paint for them)
+    const dark = sat(((0.34 * hollow + 0.26 * crease) * relief + 0.24 * under) * amount);
+    const lit = (0.16 * ridge * relief + 0.04 * Math.max(0, ny)) * amount;
     const v = sat(0.84 * (1 - dark) + lit + 0.16 * (1 - amount));
     // shadows lean cool, as painted ones do
     col[i * 3] = v * (1 - 0.1 * dark);
@@ -616,10 +628,11 @@ export class MeshBuilder {
       if (rep !== 1) for (let i = 0; i < uv.length; i++) uv[i] *= rep;
       geometry.setAttribute('uv', new BufferAttribute(uv, 2));
       const amount = paint ? paint(channel) : 0;
-      if (amount > 0) geometry.setAttribute('color', new BufferAttribute(paintShading(s.pos, s.nor, s.idx, nv, amount), 3));
+      if (amount > 0) geometry.setAttribute('color', new BufferAttribute(paintShading(s.pos, s.nor, s.idx, nv, amount, s.relief), 3));
       geometry.setAttribute('skinIndex', new BufferAttribute(new Uint16Array(s.si), 4));
       geometry.setAttribute('skinWeight', new BufferAttribute(new Float32Array(s.sw), 4));
       geometry.setIndex(new BufferAttribute(nv > 65535 ? new Uint32Array(s.idx) : new Uint16Array(s.idx), 1));
+      if (s.ownShade) geometry.userData.ownShade = true;
       // generous static bounds: the mesh is animated by bones
       geometry.boundingSphere = new Sphere(new Vector3(0, 1 * scale, 0), 2.5 * scale);
       out.push({ channel, geometry, sink: s });

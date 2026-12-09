@@ -1,3 +1,4 @@
+import { stumpCap } from '../limbs';
 import { Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import { clamp, DEG } from '../core/math';
@@ -6,8 +7,9 @@ import { BONE_COUNT, BONE_INDEX, BoneName, FINGERS, FingerName, Skin } from '../
 import { smoothstep } from '../core/math';
 import { TubeName } from '../core/rig';
 import { makeRing, Tube } from '../core/tube';
-import { buildHeadGrid, drawEar, drawHead, HeadGrid } from './head';
+import { buildHeadGrid, drawEar, drawHead, eyePlace, FE, HeadGrid, noseTip } from './head';
 import { shoulderSkin, shoulderBlend, SINK } from './shoulder';
+import { bareHand, HAND_FINE } from './hand';
 
 export interface FaceOptions {
   mouth: 'smile' | 'neutral' | 'frown' | 'open';
@@ -51,15 +53,14 @@ export function faceInfo(c: Ctx): FaceInfo {
   const P = c.rig.params;
   // life-size scale: the eyes sit in their sockets, the nose stands proud of the face
   const U = c.d.hh / 0.235;
-  const x = 0.0315 * P.eyeSpacing * U;
+  const x = eyePlace(P).xc * U;
   head.surf(head.m('eyes'), Math.acos(Math.min(1, x / (0.074 * U))), _p, _n);
-  const eyeL = new Vector3(x, c.d.chinY + 0.5 * c.d.hh, _p.z - 0.0043 * U);
+  // (at the height of the eye line itself, where the pupils are: what is worn on the eyes is centred on them, not on the brow)
+  const eyeL = new Vector3(x, c.d.chinY + FE * c.d.hh, _p.z - 0.0043 * U);
   const eyeR = new Vector3(-x, eyeL.y, eyeL.z);
   head.surf(head.m('ears'), 0, _p, _n);
   const earL = _p.clone().add(new Vector3(0.002 * U, 0.02 * U, -0.012 * U));
-  head.surf(head.m('nose'), 90 * DEG, _p, _n);
-  const nose = _p.clone();
-  nose.z += (0.35 + 0.65 * P.noseSize) * 0.024 * U;
+  const nose = noseTip(c);
   head.surf(head.m('mouth'), 90 * DEG, _p, _n);
   const mouth = _p.clone();
   return { eyeL, eyeR, eyeDir: new Vector3(0, 0, 1), eyeR0: 0.019 * U, earL, nose, mouth };
@@ -208,9 +209,20 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
       });
     }
   };
+  // a limb that is missing ends in a closed stump; an arm's shows in the cuff of a sleeve, a leg's is under the cloth closed over it
+  const closeStump = (name: TubeName, warp: Warp, cols: number) => {
+    const st = c.stumps.find((x) => x.tube === t[name]);
+    if (!st) return;
+    if (!visible(covers, name).some(([a, b]) => a < st.t - 1e-3 && b > st.t - 2e-3)) {
+      if (st.limb === 'leg') return;
+      c.loft(skin, name, { from: st.t - 0.07 / Math.abs(st.tube.length), to: st.t, rows: 84, warp, cols });
+    }
+    stumpCap(c.m(skin), st, { warp }, c.n(cols));
+  };
   const floor = (p: Vector3) => {
     if (p.y < 0) p.y = 0;
   };
+  const allHand = (s: 'L' | 'R') => ((v) => v.length === 1 && v[0][0] < 1e-3 && v[0][1] > 1 - 1e-3)(visible(covers, `hand${s}`));
   for (const s of ['L', 'R'] as const) {
     const sgn = s === 'L' ? 1 : -1;
     // arms and legs grow out of the torso: dense rows where they leave it
@@ -224,7 +236,10 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
         ? { t: entry(t[`arm${s}`], armWarp, t[`arm${s}`].m('wrist', -0.05), 1, 8, c.n(32), t[`hand${s}`], undefined, t[`hand${s}`].stations(0, 1, 150 * c.detail), c.n(28)), bone: `${side}Hand` as BoneName }
         : undefined;
     drawLimb(`arm${s}`, 0.24, torsoGrid(d.shoulderY - 0.09, d.shoulderY + 0.07), 0, armWarp, 32, armRoot, wrist);
-    draw(`hand${s}`, 150, undefined, 28);
+    closeStump(`arm${s}`, armWarp, 32);
+    // a hand bare from wrist to fingertips is one skin of its own; under a glove or a stump it is the tube as far as it shows
+    if (allHand(s)) bareHand(c, skin, 'nail', s, c.has('gloves', 'onhand'));
+    if (!allHand(s) || c.detail < HAND_FINE) draw(`hand${s}`, 150, undefined, 28);
     const bare = visible(covers, `foot${s}`);
     const whole = bare.length === 1 && bare[0][0] < 1e-3 && bare[0][1] > 1 - 1e-3;
     const legRoot = limbRoot(c, 'leg', sgn);
@@ -236,6 +251,7 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
       ? { t: entry(t[`leg${s}`], legWarp, t[`leg${s}`].m('ankle', -0.1), 1, 8, c.n(36), t[`foot${s}`], footWarp, footRows, c.n(40)), bone: `${side}Foot` as BoneName }
       : undefined;
     drawLimb(`leg${s}`, 0.19, torsoGrid(t.torso.sOf(0), d.hipY + 0.02), 0.05, legWarp, 36, legRoot, end);
+    closeStump(`leg${s}`, legWarp, 36);
     if (whole) {
       // a whole bare foot gets toes and a slimmer ankle
       c.loft(skin, `foot${s}`, { from: 0, to: 1, rows: (tt) => (tt < 0.36 ? 90 : 26), cols: 40, warp: footWarp });
@@ -247,6 +263,7 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
   c.sides((side, sgn, bone) => {
     const vis = visible(covers, `hand${side}` as TubeName);
     if (!vis.length || vis[0][0] > 0.2) return;
+    if (allHand(side)) return;
     thumb(c, skin, sgn, 0);
     fingers(c, skin, sgn, 0);
   });
@@ -268,7 +285,7 @@ export function fingers(c: Ctx, channel: string, sgn: number, grow: number): voi
 }
 
 /**
- * One jointed finger (or the thumb): a tapered sweep with a little swell at
+ * One jointed finger (or the thumb) as a glove or a made hand has it: a tapered sweep with a little swell at
  * each knuckle, weighted to its three bones. `grow` puffs it out for gloves.
  */
 export function finger(c: Ctx, channel: string, sgn: number, name: FingerName, grow = 0): void {

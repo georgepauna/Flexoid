@@ -1,7 +1,9 @@
+import { cleanMissing, HAND_CUTS, LEG_CUTS, LIMB_SLOTS, Missing } from './limbs';
 import { BODY_PARAMS, BodyParams } from './core/params';
 import { DEFAULT_FACE, FACE_OPTIONS, FaceOptions } from './body/body';
 import { CONDITION_ABOUT, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, HAIR_TONE_NAMES, HAIR_TONES, Palette, PartSelection, SKIN_TONE_NAMES, SKIN_TONES } from './config';
 import { CarryId, ITEM } from './carry';
+import { bareNails } from './materials';
 import { CLASHES, findClashes } from './parts/clash';
 import { getPart, listParts, MatKind, PartDef, SLOT_ABOUT, SLOT_LABELS, SlotId, SLOTS, Theme, THEME_LABELS, THEMES, Walk, WALK_ABOUT, WALK_LABELS, WALKS } from './parts/types';
 import { AGE_ABOUT, AGES, BUILD_ABOUT, BUILDS, FEATURES, FEATURES_ABOUT, FRAME_ABOUT, FRAMES, Person } from './person';
@@ -50,11 +52,20 @@ export interface Catalogue {
   /** The colours of the person. `tones` are the ready-made ones, named; any hex colour is allowed. */
   colors: { key: keyof Palette; default: string; about: string; tones?: { name: string; color: string }[] }[];
   conditions: { id: string; about: string }[];
+  /** A limb that is not there (`config.missing`): its keys, what each can be, and what it does. */
+  missing: { key: keyof Missing; options: string[]; default?: string; about: string }[];
   /** Parts that cannot be worn together: any id of `a` with any id of `b`; `drops` names the slot that gives way. */
   clashes: { a: ClashSide; b: ClashSide; drops: SlotId; why: string }[];
   /** Ready-made characters, as worked examples: `PRESETS[name]` is the config. */
   presets: { name: string; theme: Theme; walk?: Walk; about?: string }[];
 }
+
+const MISSING_ABOUT: Catalogue['missing'] = [
+  { key: 'leg', options: ['L', 'R'], about: "The leg that is missing, the character's left or right. The trouser leg is closed over the stump and no boot is worn there. A falseleg stands where the foot was; without one, give an aid to lean on." },
+  { key: 'legAt', options: [...LEG_CUTS], default: 'shin', about: 'Where the leg ends: below the knee, or above it (a false leg then has a hinge for a knee).' },
+  { key: 'hand', options: ['L', 'R'], about: 'The hand that is missing. No glove is worn there. A bare stump holds nothing; a hook holds a thing in its bend, a falsehand with fingers (tag grips) closes on it.' },
+  { key: 'handAt', options: [...HAND_CUTS], default: 'wrist', about: 'Where the arm ends: at the wrist, or half way up the forearm (the sleeve is closed over it).' },
+];
 
 const FACE_ABOUT: Record<keyof FaceOptions, string> = {
   mouth: 'The set of the mouth.',
@@ -79,6 +90,7 @@ const COLOR_ABOUT: Record<keyof Palette, string> = {
   eyes: 'Iris colour.',
   brows: 'Eyebrow colour; leave out to follow the hair.',
   mouth: 'Lip colour.',
+  nails: 'Fingernail colour, for painted nails; leave out for unpainted ones. `body.nails` is their length.',
 };
 
 const describePart = (p: PartDef): CataloguePart => ({
@@ -117,6 +129,7 @@ export function describeCatalogue(theme?: Theme | null): Catalogue {
       'condition is how used the whole outfit is.',
       'A part that keeps something (keeps, as { place: thing }) is worn with it in place: a sword in the scabbard. { id, filled: false } wears it empty; leftHanded: true puts what is kept on the other side and the weapon in the left hand.',
       'A place that keeps "item" is a pocket, a pouch or a bag: empty, for a small thing of the game\'s own (a phone, a purse, a tool) that the pocket clips take out and put back. Such a part stays as it is on a left-hander; { id, mirror: true } wears it the other way round.',
+      'missing: { leg: "L" } or { hand: "R" } (or both) takes a leg or a hand away: the body and the clothes end at a closed stump. The slots falseleg and falsehand are what is worn there instead (empty: a bare stump), and aid is a crutch or a cane; nobody has any of this unless the config says so.',
       'validateConfig(config, theme) repairs a config and lists what it changed; configSchema(theme) is a JSON Schema for answers.',
     ],
     themes: THEMES.map((id) => ({ id, label: THEME_LABELS[id] })),
@@ -131,8 +144,10 @@ export function describeCatalogue(theme?: Theme | null): Catalogue {
       { key: 'eyes', default: DEFAULT_PALETTE.eyes, about: COLOR_ABOUT.eyes },
       { key: 'brows', default: DEFAULT_PALETTE.hair, about: COLOR_ABOUT.brows },
       { key: 'mouth', default: DEFAULT_PALETTE.mouth, about: COLOR_ABOUT.mouth },
+      { key: 'nails', default: bareNails(DEFAULT_PALETTE.skin), about: COLOR_ABOUT.nails },
     ],
     conditions: CONDITIONS.map((id) => ({ id, about: CONDITION_ABOUT[id] })),
+    missing: MISSING_ABOUT,
     clashes: CLASHES.map((c) => ({ a: clashSide(c.a, theme), b: clashSide(c.b, theme), drops: c[c.drop][0], why: c.why })).filter((c) => c.a.ids.length && c.b.ids.length),
     presets: PRESET_GROUPS.filter((g) => !theme || g.theme === theme).flatMap((g) =>
       g.names.map((name) => {
@@ -170,6 +185,7 @@ export function catalogueText(theme?: Theme | null): string {
   out.push('', '## Face', ...cat.face.map((f) => `- ${f.key}: ${f.options.join(', ')} (default ${f.default}). ${f.about}`));
   out.push('', '## Colours of the person', ...cat.colors.map((c) => `- ${c.key} (default ${c.default}): ${c.about}`));
   out.push('', '## Condition', ...cat.conditions.map((c) => `- ${c.id}: ${c.about}`));
+  out.push('', '## Missing limbs', 'missing: { key: value }. Left out: nothing is missing.', ...cat.missing.map((m) => `- ${m.key}: ${m.options.join(', ')}${m.default ? ` (default ${m.default})` : ''}. ${m.about}`));
   if (cat.clashes.length) {
     const ids = (x: ClashSide) => `${x.slot} ${x.tag ? x.ids.join(', ') : '(any)'}`;
     out.push('', '## Not together', ...cat.clashes.map((c) => `- ${ids(c.a)} with ${ids(c.b)}: ${c.why}. The ${c.drops} comes off.`));
@@ -190,6 +206,8 @@ export interface SchemaOptions {
    * An answer may give -1 for "the usual value for such a person".
    */
   sliders?: (keyof BodyParams)[];
+  /** True: an answer also says which limbs are missing (`missing`, with "none" for none) and fills the slots falseleg, falsehand and aid. Default false: nobody is missing anything. */
+  limbs?: boolean;
 }
 
 type Schema = Record<string, unknown>;
@@ -229,10 +247,11 @@ export function configSchema(theme?: Theme | null, opts: SchemaOptions = {}): Sc
     {
       ...Object.fromEntries(PERSON.map((w) => [w.key, choice(w.options, `${w.about} ${w.options.map((id) => `${id}: ${w.each[id]}`).join(' ')}`)])),
       ...(sliders.length ? { body: obj(Object.fromEntries(sliders.map((p) => [p.key, { type: 'number', description: `${p.about} ${p.min} to ${p.max}, or -1 for the usual value of the age, build, frame and features.` }])), 'Body sliders, on top of age, build, frame and features.') } : {}),
-      colors: obj(Object.fromEntries((['skin', 'hair', 'eyes', 'mouth'] as const).map((k) => [k, hex(COLOR_ABOUT[k])])), 'The colours of the person.'),
+      colors: obj(Object.fromEntries((['skin', 'hair', 'eyes', 'mouth', 'nails'] as const).map((k) => [k, hex(COLOR_ABOUT[k])])), 'The colours of the person.'),
       face: obj(Object.fromEntries((Object.keys(FACE_OPTIONS) as (keyof FaceOptions)[]).map((k) => [k, choice(FACE_OPTIONS[k], `${FACE_ABOUT[k]} Default ${DEFAULT_FACE[k]}.`)]))),
       // a slot the theme has nothing for is left out
-      parts: obj(Object.fromEntries(SLOTS.filter((s) => listParts(s, theme).length).map((s) => [s, slot(s)])), 'What is worn, one part per slot; "none" leaves a slot empty.'),
+      parts: obj(Object.fromEntries(SLOTS.filter((s) => listParts(s, theme).length && (opts.limbs || !(LIMB_SLOTS as readonly string[]).includes(s))).map((s) => [s, slot(s)])), 'What is worn, one part per slot; "none" leaves a slot empty.'),
+      ...(opts.limbs ? { missing: obj(Object.fromEntries(MISSING_ABOUT.map((m) => [m.key, choice(m.default ? m.options : ['none', ...m.options], m.about)])), 'A limb that is not there; "none" for a leg or a hand that is.') } : {}),
       condition: choice(CONDITIONS, 'How used the whole outfit is. ' + CONDITIONS.map((c) => `${c}: ${CONDITION_ABOUT[c]}`).join(' ')),
     },
     `A Flexoid character${theme ? ` for a ${THEME_LABELS[theme].toLowerCase()} world` : ''}.`,
@@ -277,7 +296,7 @@ export function validateConfig(input: unknown, theme?: Theme | null): { config: 
     note('', 'not a config object', input, {});
     return { config: { parts: { bottom: 'briefs' } }, changes };
   }
-  for (const k of Object.keys(input)) if (!['age', 'build', 'frame', 'features', 'body', 'colors', 'face', 'parts', 'condition', 'detail', 'leftHanded'].includes(k)) note(k, 'unknown key', input[k]);
+  for (const k of Object.keys(input)) if (!['age', 'build', 'frame', 'features', 'body', 'colors', 'face', 'parts', 'condition', 'detail', 'leftHanded', 'missing'].includes(k)) note(k, 'unknown key', input[k]);
   for (const w of PERSON) {
     const v = input[w.key];
     if (unset(v)) continue;
@@ -335,6 +354,33 @@ export function validateConfig(input: unknown, theme?: Theme | null): { config: 
   if (input.leftHanded != null) {
     if (typeof input.leftHanded !== 'boolean') note('leftHanded', 'not true or false', input.leftHanded);
     else if (input.leftHanded) config.leftHanded = true;
+  }
+  if (input.missing != null) {
+    if (!isObj(input.missing)) note('missing', 'not an object', input.missing);
+    else {
+      const m: Record<string, string> = {};
+      for (const [k, v] of Object.entries(input.missing)) {
+        const about = MISSING_ABOUT.find((x) => x.key === k);
+        if (!about) note(`missing.${k}`, 'unknown key', v);
+        else if (unset(v) || v === 'none') continue;
+        else {
+          const word = typeof v === 'string' ? plain(v) : '';
+          const id = about.options.find((o) => plain(o) === word) ?? (about.default ? undefined : { left: 'L', right: 'R' }[word]);
+          if (!id) note(`missing.${k}`, `not one of ${about.options.join(', ')}`, v);
+          else {
+            if (id !== v) note(`missing.${k}`, 'spelling repaired', v, id);
+            m[k] = id;
+          }
+        }
+      }
+      for (const [at, limb] of [['legAt', 'leg'], ['handAt', 'hand']]) {
+        if (m[at] && !m[limb]) {
+          note(`missing.${at}`, `no ${limb} is missing`, m[at]);
+          delete m[at];
+        }
+      }
+      if (m.leg || m.hand) config.missing = m as Missing;
+    }
   }
   if (input.detail != null) {
     if (typeof input.detail !== 'number' || !isFinite(input.detail)) note('detail', 'not a number', input.detail);
@@ -409,6 +455,7 @@ export function validateConfig(input: unknown, theme?: Theme | null): { config: 
       for (const key of ['filled', 'mirror'] as const) {
         if (v[key] == null) continue;
         if (typeof v[key] !== 'boolean') note(`${path}.${key}`, 'not true or false', v[key]);
+        else if (key === 'mirror' && slot === 'aid') sel.mirror = v.mirror as boolean;
         else if (!def.keeps) note(`${path}.${key}`, `${def.id} keeps nothing`, v[key]);
         else if (key === 'filled' && Object.values(def.keeps).every((what) => what === ITEM)) note(`${path}.${key}`, `${def.id} keeps nothing of its own`, v[key]);
         else if (key === 'mirror' || v[key] === false) sel[key] = v[key] as boolean;
@@ -421,6 +468,13 @@ export function validateConfig(input: unknown, theme?: Theme | null): { config: 
     note(`parts.${drop}`, `cannot be worn with ${keep} ${worn[keep]!.id}: ${clash.why}`, worn[drop]!.id, null);
     parts[drop] = null;
     delete worn[drop];
+  }
+  // a false limb is worn where one is missing
+  for (const [slot, limb] of [['falseleg', 'leg'], ['falsehand', 'hand']] as const) {
+    if (!worn[slot] || cleanMissing(config.missing)?.[limb]) continue;
+    note(`parts.${slot}`, `no ${limb} is missing (missing.${limb})`, worn[slot]!.id, null);
+    parts[slot] = null;
+    delete worn[slot];
   }
   if (!worn.bottom) {
     note('parts.bottom', 'nothing worn below the waist', (isObj(given) ? given.bottom : undefined) ?? null, 'briefs');

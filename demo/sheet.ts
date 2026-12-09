@@ -2,13 +2,15 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { CarryId, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, PRESETS, InkRenderer, recolor } from '../src';
+import { BoneName, CarryId, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth } from '../src';
 import { clutter, furniture, PROPS } from './props';
 
 interface Cell {
   config?: FlexoidConfig | string;
   /** Seed of another colourway of the same outfit. */
   recolor?: number;
+  /** Colours for the parts worn in these slots, over what the config (or its colourway) gives them: `{ top: { main: '#7a2f2f' } }`. */
+  dye?: Record<string, Record<string, string>>;
   /** Overrides the config's condition. */
   condition?: Condition;
   anim?: ClipName;
@@ -34,10 +36,21 @@ interface Cell {
   overTime?: number;
   /** With a clip that sits: the chair, the wheel, the mount it sits on, built from its contacts. */
   seat?: boolean;
-  /** The face shapes, each 0..1. */
-  face?: { mouth?: number; eyes?: number };
+  /**
+   * The moving face, held still: `mouth` and `eyes` 0..1, an expression by name (`as`, and how much of it), where the
+   * eyes look (`look`, each -1..1: to the character's left, up), single shapes by hand (`shapes`), or the face the
+   * cell's clip asks for at the cell's time (`act`).
+   */
+  face?: { mouth?: number; eyes?: number; as?: FaceName; amount?: number; look?: [number, number]; shapes?: Partial<Record<FaceShape, number>>; mood?: FaceName; act?: boolean | number };
+  /** With `head`: `yaw` and `pitch` are counted from where the head faces, not from the figure's front. */
+  faceOn?: boolean;
   /** Aim at the face wherever the pose has put the head, from this many head heights away, instead of `y` and `dist`. */
   head?: number;
+  /** Aim at a hand wherever the pose has put it, from this many hand lengths away (`handDist`, default 4), instead of `y` and `dist`; `yaw` and `pitch` are the figure's. */
+  hand?: 'L' | 'R';
+  handDist?: number;
+  /** Both hands shaped so, over whatever the clip does with the fingers (`HandShape` in `src/handling.ts`: `curl`, `thumb`, `oppose`, `flat`, `span`). */
+  fingers?: HandShape;
   /** What a game puts round its people (props.ts), to see what the ink pass makes of it; 'marked' is the same with the wall marked `noInk`. */
   clutter?: boolean | 'marked';
   /** Hold the paint against the light (PaintHold), to see what it does under a hard sun; the sheet's own `paint` is for every cell that does not say. */
@@ -46,8 +59,22 @@ interface Cell {
   game?: boolean | GameOptions;
   /** Have the game build made in a worker, as a page that must not stall would. */
   worker?: boolean;
+  /** Everything in one grey, lit from the upper left of the view: the sculpt without its paint. `'parts'`: each mesh in a tint of its own, to see which of two surfaces it is that shows. `'flat'`: every triangle with its own shade, to see the mesh. `'soft'`: more light from all round. `'lamp'`: lit from where the camera stands, so that every form darkens as it turns away, the way modelling programs show a sculpt. */
+  clay?: boolean | 'parts' | 'flat' | 'soft' | 'lamp';
+  /** The camera's angle of view, degrees (30): a small one from as much further off shows a head without the big nose of a close lens. */
+  fov?: number;
+  /** The camera turned about its own line of sight, degrees: a head held to one side, as a reference picture has it. */
+  roll?: number;
   /** Overrides the config's detail. */
   detail?: number;
+  /** Gone limp at `time` of the clip and shown `after` seconds on: `blow` is the bone struck, the way and the speed (m/s), `velocity` the whole body's. */
+  doll?: { after: number; blow?: [BoneName, number, number, number, number]; velocity?: [number, number, number]; up?: number };
+  /**
+   * Cape and hem as cloth (`Cloth`) instead of as baked: the clip is run up to `time` over `over` seconds (2) with the
+   * cloth going along, as if the body went at the clip's speed (`going: false` for on the spot), in a `wind` (m/s in the
+   * scene), the figure turning `turn` degrees a second about itself meanwhile.
+   */
+  cloth?: boolean | { over?: number; going?: boolean; wind?: [number, number, number]; turn?: number };
 }
 interface Spec {
   cols: number;
@@ -93,9 +120,11 @@ for (const [i, cell] of spec.cells.entries()) {
   const key = new THREE.DirectionalLight(0xffffff, spec.key ?? 1.15);
   key.position.set(...(spec.keyPos ?? [3.5, 4.2, 2.5]));
   key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
-  key.shadow.camera.left = -2; key.shadow.camera.right = 2; key.shadow.camera.top = 3; key.shadow.camera.bottom = -1;
-  key.shadow.bias = -0.0005;
+  // (the Workshop's own shadows, or a sheet shows a face another light fell on)
+  key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, { left: -2.2, right: 2.2, top: 3.2, bottom: -1, near: 0.5, far: 12 });
+  key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.01;
   scene.add(key);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.MeshStandardMaterial({ color: '#8f99a3', roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
@@ -104,6 +133,14 @@ for (const [i, cell] of spec.cells.entries()) {
   scene.add(ground);
   let cfg: FlexoidConfig = typeof cell.config === 'string' ? PRESETS[cell.config] : (cell.config ?? {});
   if (cell.recolor !== undefined) cfg = recolor(cfg, cell.recolor);
+  if (cell.dye) {
+    const parts: Record<string, unknown> = { ...cfg.parts };
+    for (const [slot, colors] of Object.entries(cell.dye)) {
+      const part = parts[slot] as string | { id: string; colors?: Record<string, string> } | undefined;
+      if (part) parts[slot] = typeof part === 'string' ? { id: part, colors } : { ...part, colors: { ...part.colors, ...colors } };
+    }
+    cfg = { ...cfg, parts: parts as FlexoidConfig['parts'] };
+  }
   if (cell.condition) cfg = { ...cfg, condition: cell.condition };
   if (cell.detail !== undefined) cfg = { ...cfg, detail: cell.detail };
   const f = new Flexoid(cfg, cell.game ? { game: cell.game, worker: cell.worker ? (builder ??= new Worker(new URL('../src/worker.ts', import.meta.url), { type: 'module' })) : undefined } : {});
@@ -137,12 +174,41 @@ for (const [i, cell] of spec.cells.entries()) {
       if (has) f.hold(has, hand, { fingers: has.userData.pinch ? 'pinch' : false });
     }
     for (const [id, prop] of Object.entries(cell.kept ?? {})) if (PROPS[prop] && f.carry[id as CarryId]) f.stow(PROPS[prop](), id as CarryId);
-    if (cell.anim) {
+    const cloth = cell.cloth ? new Cloth(f) : null, how = typeof cell.cloth === 'object' ? cell.cloth : {};
+    if (cloth && how.wind) cloth.wind.set(...how.wind);
+    if (cell.anim && cloth) {
+      const info = CLIP_INFO[cell.anim], time = cell.time ?? 0, over = how.over ?? 2, n = Math.round(over * 60), dur = f.getClip(cell.anim).duration;
+      f.play(cell.anim, { fade: 0 });
+      // a loop comes round to the moment; a one-shot waits in its first frame and then plays up to it
+      const from = info.loop ? (((time - over) % dur) + dur) % dur : 0, wait = info.loop ? 0 : Math.max(0, n - Math.round(time * 60));
+      f.update(from);
+      for (let i = 0; i < n; i++) {
+        if (how.turn) f.object.rotation.y += (how.turn * Math.PI) / 180 / 60;
+        const yaw = f.object.rotation.y, sp = how.going === false ? 0 : info.speed ?? 0, head = ((info.heading ?? 0) * Math.PI) / 180;
+        cloth.going.set(Math.sin(yaw + head) * sp, 0, Math.cos(yaw + head) * sp);
+        f.update(i < wait ? 0 : info.loop ? 1 / 60 : Math.min(1 / 60, Math.max(0, time - (i - wait) / 60)));
+        cloth.update(1 / 60);
+      }
+    } else if (cell.anim) {
       f.play(cell.anim, { fade: 0 });
       f.update(cell.time ?? 0);
       if (cell.over) {
         f.gesture(cell.over, { fade: 0 })!.time = cell.overTime ?? 0;
         f.update(0);
+      }
+    }
+    if (cell.doll) {
+      const doll = new Ragdoll(f), { blow, velocity, after, up } = cell.doll;
+      doll.start({ velocity: velocity && new THREE.Vector3(...velocity), blow: blow && { bone: blow[0], dir: new THREE.Vector3(blow[1], blow[2], blow[3]), speed: blow[4] } });
+      for (let t = 0; t < after; t += 1 / 60) (doll.update(1 / 60), cloth?.update(1 / 60));
+      // and getting up again: `up` seconds into the clip `lies()` names, the first 0.35 s of it faded out of the doll
+      if (up !== undefined) {
+        const lies = doll.lies();
+        f.object.position.copy(lies.at);
+        f.object.rotation.set(0, lies.yaw, 0);
+        f.play(lies.clip, { fade: 0 });
+        doll.release(0.35);
+        for (let t = 0; t <= up; t += 1 / 60) (f.update(t ? 1 / 60 : 0), doll.update(t ? 1 / 60 : 0), cloth?.update(t ? 1 / 60 : 0));
       }
     }
     for (const hand of ['L', 'R'] as const) {
@@ -164,32 +230,100 @@ for (const [i, cell] of spec.cells.entries()) {
     // a game build is baked again for its face: before the paint is held, and a worker's build waited for
     const face = cell.glb ? new Expression((window as any).__gltf.scene) : f.expression;
     await f.ready;
-    face.blinking = false;
+    face.blinking = face.wandering = false;
     face.mouth = cell.face.mouth ?? 0;
     face.eyes = cell.face.eyes ?? 0;
-    face.update(0);
+    face.face = cell.face.as ?? null;
+    face.amount = cell.face.amount ?? 1;
+    face.mood = cell.face.mood ?? 'neutral';
+    if (cell.face.look) [face.look.x, face.look.y] = cell.face.look;
+    Object.assign(face.shapes, cell.face.shapes ?? {});
+    face.acting = cell.face.act !== undefined && cell.face.act !== false;
+    if (cell.face.act !== undefined && cell.face.act !== false && cell.anim) face.act(cell.glb ? (window as any).__gltf.animations[0] : f.getClip(cell.anim), cell.time ?? 0, CLIP_INFO[cell.anim].loop, cell.face.act === true ? 0 : cell.face.act);
+    face.settle();
   }
+  if (cell.fingers) for (const hand of ['L', 'R'] as const) for (const [name, q] of Object.entries(handPads(f.rig, hand, cell.fingers).q)) f.getBone(name as BoneName).quaternion.fromArray(q);
+  const cam0 = { x: Math.sin(((cell.yaw ?? 20) * Math.PI) / 180), z: Math.cos(((cell.yaw ?? 20) * Math.PI) / 180) };
   const paint = cell.paint ?? spec.paint;
   if (paint) new PaintHold(paint === true ? {} : paint).add(cell.glb ? (window as any).__gltf.scene : f.object);
   if ((cell as any).hide) scene.traverse((o: any) => { if (o.isMesh && new RegExp((cell as any).hide).test(o.name)) o.visible = false; });
   if (cell.wire) scene.traverse((o: any) => { if (o.isMesh && !o.userData.noInk) o.material.wireframe = true; });
   const h = f.rig.params.height;
-  const cam = new THREE.PerspectiveCamera(30, spec.w / spec.h, 0.05, 50);
-  const yaw = ((cell.yaw ?? 20) * Math.PI) / 180;
-  const pitch = ((cell.pitch ?? 8) * Math.PI) / 180;
+  const cam = new THREE.PerspectiveCamera(cell.fov ?? 30, spec.w / spec.h, 0.05, 50);
+  let yaw = ((cell.yaw ?? 20) * Math.PI) / 180;
+  let pitch = ((cell.pitch ?? 8) * Math.PI) / 180;
   let dist = (cell.dist ?? 2.4) * h;
   let ty = (cell.y ?? 0.52) * h;
   let tx = ((cell as any).x ?? 0) * h;
   let tz = ((cell as any).z ?? 0) * h;
+  if (cell.hand) {
+    const len = f.rig.dims.handLen * f.rig.K, bone = f.getBone(cell.hand === 'L' ? 'LeftHand' : 'RightHand');
+    bone.updateWorldMatrix(true, false);
+    const at = bone.localToWorld(new THREE.Vector3((cell.hand === 'L' ? 0.55 : -0.55) * len, -0.15 * len, 0));
+    [tx, ty, tz, dist] = [at.x, at.y, at.z, (cell.handDist ?? 4) * len];
+    key.target.position.copy(at);
+    key.position.copy(at).add(new THREE.Vector3(...(spec.keyPos ?? [3.5, 4.2, 2.5])));
+    const sc = key.shadow.camera;
+    sc.left = sc.bottom = -0.45; sc.right = sc.top = 0.45; sc.near = 1; sc.far = 12;
+    sc.updateProjectionMatrix();
+    scene.add(key.target);
+  }
   if (cell.head) {
     const hh = f.rig.dims.hh * f.rig.K;
     const bone = (cell.glb ? (window as any).__gltf.scene : f.object).getObjectByName('Head') as THREE.Object3D;
     bone.updateWorldMatrix(true, false);
     const at = bone.localToWorld(new THREE.Vector3(0, 0.36 * hh, 0.1 * hh));
     [tx, ty, tz, dist] = [at.x, at.y, at.z, cell.head * hh];
+    if (cell.faceOn) {
+      // from in front of the face wherever the clip has turned it
+      const fw = new THREE.Vector3(0, 0, 1).transformDirection(bone.matrixWorld);
+      yaw += Math.atan2(fw.x, fw.z);
+      pitch += Math.asin(Math.max(-1, Math.min(1, fw.y)));
+    }
+    // (the lamp's shadow map fitted to the head: spread over the whole figure its texels are streaks along a neck this close)
+    key.target.position.copy(at);
+    key.position.copy(at).add(new THREE.Vector3(...(spec.keyPos ?? [3.5, 4.2, 2.5])));
+    const sc = key.shadow.camera;
+    sc.left = sc.bottom = -0.45; sc.right = sc.top = 0.45; sc.near = 1; sc.far = 12;
+    sc.updateProjectionMatrix();
+    scene.add(key.target);
   }
+  // the sculpt alone: grey clay under a lamp from the upper left, no paint
+  if (cell.clay) {
+    const clay = new THREE.MeshStandardMaterial({ color: '#c9c9c9', roughness: 0.75, flatShading: cell.clay === 'flat' });
+    const tints = ['#c9c9c9', '#d9a78f', '#8fb4d9', '#a5d08f', '#d6cf86', '#c39ad6'];
+    let nth = 0;
+    f.object.traverse((o: any) => {
+      if (!o.isMesh) return;
+      o.material = cell.clay === 'parts' ? new THREE.MeshStandardMaterial({ color: tints[nth++ % tints.length], roughness: 0.75 }) : clay;
+      if (cell.wire) o.material = new THREE.MeshBasicMaterial({ color: '#30343a', wireframe: true });
+    });
+    // (`soft`: more light from all round and less from the lamp, the way a modeller's reference picture is lit)
+    scene.environmentIntensity = cell.clay === 'soft' ? 0.5 : 0.28;
+    key.intensity = cell.clay === 'soft' ? 1.3 : 2.6;
+    // (no cast shadows: at this size their edges are streaks, and read as faults in the form)
+    key.castShadow = false;
+    key.position.set(1.6 * cam0.x - 1.3 * cam0.z, 1.5 + ty, 1.6 * cam0.z + 1.3 * cam0.x);
+    key.target.position.set(0, ty, 0);
+    scene.add(key.target);
+    if (cell.clay === 'lamp') {
+      scene.environmentIntensity = 0.3;
+      key.intensity = 2.9;
+      key.position.set(3 * cam0.x - 0.35 * cam0.z, ty + 3 * Math.tan(pitch) + 1.2, 3 * cam0.z + 0.35 * cam0.x);
+    }
+    if (cell.clay === 'soft') {
+      // (and some from below, as off a table top, or the underside of a nose or a jaw is black)
+      const fill = new THREE.DirectionalLight('#ffffff', 0.7);
+      fill.position.set(cam0.x, ty - 1.2, cam0.z);
+      fill.target.position.set(0, ty, 0);
+      scene.add(fill, fill.target);
+    }
+  }
+  // (a narrower lens stands further off, and shows the same)
+  dist *= Math.tan((15 * Math.PI) / 180) / Math.tan(((cell.fov ?? 30) * Math.PI) / 360);
   cam.position.set(tx + Math.sin(yaw) * Math.cos(pitch) * dist, ty + Math.sin(pitch) * dist, tz + Math.cos(yaw) * Math.cos(pitch) * dist);
   cam.lookAt(tx, ty, tz);
+  if (cell.roll) cam.rotateZ((cell.roll * Math.PI) / 180);
   const cx = (i % spec.cols) * spec.w;
   const cy = (rows - 1 - Math.floor(i / spec.cols)) * spec.h;
   renderer.setViewport(cx, cy, spec.w, spec.h);

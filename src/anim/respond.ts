@@ -1,0 +1,145 @@
+import type { BoneName } from '../core/bones';
+import { CLIP_INFO, ClipName, MarkKind } from './clips';
+
+/**
+ * What a second flexoid can do when the first plays a clip at it: be struck, keep the blow off, get out of its way,
+ * do its half of something done together, or answer.
+ *
+ * EVERY clip has an entry in `RESPONSES`, and the type checker refuses a new clip without one: when a clip is added,
+ * decide here what it can bring about in someone else, an empty list if nothing, and add the clips that are missing.
+ */
+export interface Response {
+  /** The clip the other one plays. */
+  clip: ClipName;
+  /**
+   * `struck`: the blow lands, on `at`. `guard`: it is kept off with the arms. `evade`: it meets nothing.
+   * `join`: the other half of something two do together, hands meeting. `answer`: a reply, nothing touching.
+   */
+  as: 'struck' | 'guard' | 'evade' | 'join' | 'answer';
+  /** Where a blow lands on the one who is struck. */
+  at?: Extract<BoneName, 'Head' | 'Chest' | 'Hips'>;
+  /** How far apart the two stand, between the spots under them, facing each other: reference metres, as for two figures of 1.75 m. */
+  apart: number;
+  /** Seconds from the start of the clip to the start of the response; under 0 the response starts first. */
+  after: number;
+  /**
+   * The hand that reaches is laid on the other one, not on a hand: on the near `shoulder`, or round onto the `back`.
+   * In an `answer` it is the hand of the one who responds; in a `join` both do it to each other.
+   */
+  touch?: 'shoulder' | 'back';
+  /** The one who responds walks up while the response plays, and stops this far away (as `apart`). */
+  comes?: number;
+}
+
+type Row = (of: ClipName) => Response;
+const when = (name: ClipName, ...kinds: MarkKind[]): number | undefined => CLIP_INFO[name].marks?.find((m) => kinds.includes(m.kind))?.t;
+const blow = (of: ClipName) => when(of, 'strike', 'launch') ?? 0;
+/** The blow lands: the response begins so that its `struck` mark is on the clip's `strike` (or `launch`). */
+const struck = (clip: ClipName, at: Response['at'] = 'Chest'): Row => (of) => ({ clip, as: 'struck', at, apart: 0, after: blow(of) - (when(clip, 'struck') ?? 0) });
+/** Kept off: the arms are up `lead` seconds before the blow, or at the response's own `struck` mark. */
+const guard = (clip: ClipName, lead = 0.4): Row => (of) => ({ clip, as: 'guard', apart: 0, after: blow(of) - (when(clip, 'struck') ?? lead) });
+const evade = (clip: ClipName, lead = 0.25): Row => (of) => ({ clip, as: 'evade', apart: 0, after: blow(of) - lead });
+/** Done together: the hands are on each other at the same moment (a `reach`, or the `release` of what is handed over). */
+const join = (clip: ClipName, after?: number, more: Partial<Response> = {}): Row => (of) => ({ clip, as: 'join', apart: 0, after: after ?? (when(of, 'reach', 'release') ?? 0) - (when(clip, 'reach') ?? 0), ...more });
+const answer = (clip: ClipName, after = 0.5, more: Partial<Response> = {}): Row => () => ({ clip, as: 'answer', apart: 0, after, ...more });
+/** A set of responses at one distance. */
+const at = (apart: number, ...rows: Row[]): Row[] => rows.map((row) => (of) => ({ ...row(of), apart }));
+
+const TALK = 1.1;
+/** What a blade or a club is answered with. */
+const armed = (apart: number, ...more: Row[]) => at(apart, struck('Hit'), struck('Knockdown'), struck('Die'), guard('Parry'), guard('Block'), evade('Dodge'), ...more);
+/** Under a blow that comes in high: down a good third of a second before it. */
+const duck = evade('Duck', 0.35);
+/** A hand on the shoulder of someone who is low. */
+const comfort = at(0.8, answer('Comfort', 0.6, { touch: 'shoulder' }));
+/** What a shot or a spell is answered with, from across a room. */
+const shot = (apart: number) => at(apart, struck('Hit'), struck('Knockdown'), struck('Die'), evade('Dodge'));
+
+const ROWS: Record<ClipName, Row[]> = {
+  // standing about, getting about: nobody else is needed
+  TPose: [], Idle: [], Sit: [], Crouch: [], Kneel: [], Sleep: [], SitGround: [], Lean: [], ArmsCrossed: [], HandsOnHips: [], Wait: [], Stretch: [], Meditate: [], Stand: [], StandEasy: [], HandsClasped: [], SitDown: [], StandUp: [],
+  Walk: [], Jog: [], Run: [], Sneak: [], Push: [], Carry: [], WalkBack: [], StrafeLeft: [], StrafeRight: [], Sprint: [], TurnLeft: [], TurnRight: [], Limp: [], Pull: [], Shamble: [],
+  Jump: [], Hop: [], Leap: [], Bound: [], Climb: [], Fall: [], Dodge: [], Land: [], Roll: [], Slide: [], Crawl: [], Swim: [], Tread: [], Hang: [], Mantle: [], ClimbUp: [], Vault: [], Flip: [], Fly: [],
+
+  // talk
+  Wave: at(2.5, answer('Wave'), answer('Nod', 0.8)),
+  Bow: at(1.4, answer('Bow', 0.3), answer('Nod', 1)),
+  Talk: at(TALK, answer('Nod', 1), answer('Talk', 0.2), answer('ShakeHead', 1.2), answer('Shrug', 1.2), answer('Laugh', 1.5), answer('Think', 1), answer('Argue', 0.8)),
+  Nod: [],
+  ShakeHead: [],
+  Shrug: [],
+  Point: at(TALK, answer('LookAround', 0.6), answer('Nod', 0.9)),
+  Clap: at(1.6, answer('Bow', 0.3), answer('Cheer', 0.3)),
+  Salute: at(1.4, answer('Salute', 0.3), answer('Nod', 0.9)),
+  ThumbsUp: at(TALK, answer('ThumbsUp'), answer('Nod', 0.7)),
+  Beckon: at(2.5, answer('Walk', 0.9, { comes: 1 }), answer('Nod', 0.9), answer('ShakeHead', 0.9), answer('Wave', 0.8)),
+  Halt: at(1.5, answer('Startled', 0.3), answer('Shrug', 0.7), answer('Nod', 0.8)),
+  Handshake: at(0.75, join('Handshake'), answer('ShakeHead', 0.5)),
+  HighFive: at(0.85, join('HighFive')),
+  Phone: [],
+  Argue: at(TALK, answer('Argue', 0.4), answer('Shrug', 1), answer('Angry', 0.6), answer('Halt', 0.8)),
+  Comfort: [],
+  Hug: at(0.5, join('Hug', 0, { touch: 'back' }), answer('Halt', 0.2)),
+
+  // feelings shown at someone
+  Dance: at(1.4, answer('Dance', 0), answer('Clap', 0.4), answer('Laugh', 0.6)),
+  Cheer: at(TALK, answer('Cheer', 0.2), answer('Clap', 0.3)),
+  Think: [],
+  LookAround: [],
+  Laugh: at(TALK, answer('Laugh', 0.4), answer('Angry', 0.6), answer('Shrug', 0.8)),
+  Sad: comfort,
+  Angry: at(TALK, answer('Scared', 0.3), answer('Halt', 0.4), answer('Shrug', 0.7), answer('Angry', 0.4)),
+  Startled: [],
+  Cry: comfort,
+  Facepalm: [],
+  Yawn: [],
+  Scared: [],
+  Shiver: [],
+  Tired: [],
+  Flex: at(1.4, answer('Clap', 1), answer('Laugh', 1), answer('Flex', 1.2)),
+  Taunt: at(1.6, answer('Angry', 0.6), answer('Taunt', 1.2), answer('Laugh', 0.8), answer('Shrug', 0.8)),
+  Defeat: at(1.6, answer('Cheer', 0.4), answer('Laugh', 0.6), answer('Comfort', 0.8, { touch: 'shoulder' })),
+  HandsUp: [],
+
+  // things handled
+  PickUp: [], Lift: [], Interact: [], Drink: [], Eat: [], Read: [], Type: [], Catch: [], Take: [], Search: [], Drive: [], Ride: [],
+  Give: at(0.95, join('Take'), answer('ShakeHead', 0.6)),
+  // the thing is a quarter of a second in the air
+  Throw: at(3, join('Catch', (when('Throw', 'launch') ?? 0) + 0.25 - (when('Catch', 'reach') ?? 0)), evade('Dodge', 0), struck('Hit')),
+  Chop: [], Mine: [], Dig: [], Hammer: [], Fish: [], Gather: [], Water: [], Repair: [],
+
+  // a fight with bare hands
+  Punch: at(0.8, struck('Hit'), struck('HitHead', 'Head'), struck('HitGut', 'Hips'), struck('Knockdown', 'Head'), struck('Die'), guard('Block'), guard('Parry'), guard('Guard'), evade('Dodge'), duck),
+  Uppercut: at(0.62, struck('HitHead', 'Head'), struck('Knockdown', 'Head'), guard('Block'), evade('Dodge')),
+  Kick: at(0.75, struck('HitGut', 'Hips'), struck('Knockdown', 'Hips'), guard('Block'), evade('Dodge')),
+  Roundhouse: at(0.85, struck('HitHead', 'Head'), struck('Knockdown', 'Head'), guard('Block'), evade('Dodge'), duck),
+  Shove: at(0.7, struck('Stagger'), struck('Knockdown'), guard('Block'), evade('Dodge')),
+  // and with something in the hand
+  Attack: armed(1.1, duck),
+  Slash: armed(1.1, duck),
+  Stab: armed(1.15),
+  Smash: at(1.1, struck('Knockdown'), struck('Die'), guard('Block'), evade('Dodge')),
+  Guard: [], Block: [], Parry: [], Hit: [], HitHead: [], HitGut: [], Die: [], Knockdown: [], GetUp: [], GetUpFront: [], Stunned: [], Stagger: [], Stumble: [], StaggerSide: [], Duck: [],
+
+  // from a distance
+  Cast: shot(4),
+  Shoot: shot(5),
+  FirePistol: shot(4),
+  FireRifle: shot(6),
+  Summon: shot(4),
+  // held at gunpoint
+  AimPistol: at(3, answer('HandsUp', 0.4), answer('Scared', 0.4), answer('Halt', 0.5)),
+  AimRifle: at(4, answer('HandsUp', 0.4), answer('Scared', 0.4), answer('Halt', 0.5)),
+  Reload: [], Channel: [],
+
+  // from where the body keeps things, and back
+  DrawSword: [], SheatheSword: [], DrawPistol: [], HolsterPistol: [], DrawBack: [], SheatheBack: [], BeltTake: [], BeltPut: [],
+  HoldItem: [], PocketTake: [], PocketPut: [], BackPocketTake: [], BackPocketPut: [], BreastPocketTake: [], BreastPocketPut: [], CoatPocketTake: [], CoatPocketPut: [],
+  PouchTake: [], PouchPut: [], BagTake: [], BagPut: [], PackTake: [], PackPut: [],
+};
+
+/** For every clip, what it can bring about in a second flexoid; an empty list where it takes nobody else. */
+export const RESPONSES = Object.fromEntries((Object.keys(ROWS) as ClipName[]).map((name) => [name, ROWS[name].map((row) => row(name))])) as Record<ClipName, Response[]>;
+
+/** The clips that bring something about in someone else, in the order of the clip list. */
+export const LEADS = (Object.keys(CLIP_INFO) as ClipName[]).filter((name) => RESPONSES[name]?.length);

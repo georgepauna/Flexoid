@@ -157,6 +157,7 @@ Parts never test each other's ids. They read tags:
 | bottom | `full` | full in the thigh though not thick all over (knee breeches) | skirts and tails worn over them, which give it the room of `bulky` |
 | boots | `tall` | shaft reaches the shin | shin gear, trouser tuck |
 | gloves | `cuffed` | cuff over the forearm | bracers, wear |
+| gloves | `onhand` | lies on the bare hand and leaves the fingers out (fingerless gloves) | the body: the hand is drawn without the pads, cords and knuckles that would come through it |
 | cape | `hood-up` | a raised hood | hair, hats |
 | hat | `closed` | covers the whole face | `CLASHES`: no rigid mask under it |
 | hat | `sealed` | closed and tight at the neck | `CLASHES`: no long beard |
@@ -206,7 +207,7 @@ All helpers in the part files are exported; reuse them before writing a new one,
 | `neck.ts` | `on`, `strip`, `neckBand` |
 | `capes.ts` | `cloak`, `clasp`, `capeSkin`, `backLine`, `calfHem`, `topGap`, `shoulderClear` |
 | `wear.ts` | `sewnPatch`, `mend`, `taped`, `ticks` |
-| `body/body.ts` | `faceInfo(c)` (where eyes, nose, mouth and ears are, for masks and glasses), `finger`, `fingers`, `thumb` |
+| `body/body.ts` | `faceInfo(c)` (where eyes, nose, mouth and ears are, for masks and glasses; `eyeL` and `eyeR` are at the pupils, on the eye line, and as far apart as the eye sliders and the face's width put them), `finger`, `fingers`, `thumb` |
 
 The quickest way in is to read the two or three stock parts closest to what you are making: tops and bottoms for garments, `gear.ts` for anything strapped on.
 
@@ -223,6 +224,20 @@ The quickest way in is to read the two or three stock parts closest to what you 
 ## Budget
 
 A garment is roughly 3–8k triangles, an accessory 0.3–2.5k; the heaviest tops in the themed batches reach 12–20k and that is too many to repeat. Use `c.n(cols)` for column counts and densities for rows, so the detail setting works.
+
+## A limb missing
+
+`config.missing` takes a leg or a hand away (`src/limbs.ts`). No part has to know: the cutting is done for it.
+
+- `c.stumps` lists where the limbs end (`Stump`: the tube, `t` along it, the centre, direction and radius of the cut, the bone it is on). `c.stump('leg' | 'hand')` gives one or null.
+- **Lofts are cut for you.** `Ctx.loft` passes every loft of a part through `trimLoft`: on the cut limb's tube it ends at the stump (as a tear does: the rows past it are gathered at the cut, so `offset(k)` and `warp` keep their shape), nothing is drawn on the foot or the hand tube of that side, and in `top` and `bottom` the cut end is closed with `stumpCap`, the loft's own ring drawn in over the stump as a low dome, so every layer stays inside the next. A hand gone at the `wrist` leaves sleeves alone: only the hand tube goes.
+- **Everything else is clipped.** After the tears, `amputate` drops every triangle with a corner on the bones past the cut, or on the limb and more than 8 mm past the cut plane. `boots` lose the whole leg's side and `gloves` the whole arm's, however far up they reach. Cloth that hangs free (`sink.loose`: skirts, tails, cloaks) is left alone, and so are the closed ends (`c.capped`).
+- The body leaves the limb out through the same `covers` the clothes use (`stumpCovers`) and closes its own stump in `buildBody`.
+- So a part needs to do nothing, as long as what it puts on a limb is **skinned to that limb's bones**. A thing drawn at a shin but weighted to the hips stays in the air.
+
+The slots `falseleg`, `falsehand` and `aid` (`LIMB_SLOTS`, `src/parts/limbs.ts`) are not cut. A false limb starts with `legSite` / `handSite`: the cup over the stump (`socket`, clear of what is worn by `legGap` / `armGap`), with a leg gone above the knee a strut and a hinge at the knee, and the points to build from: `top` under the cup, the `ankle`, the `floor` under it where the sole was. What stands on the floor is stiff on the lower leg and ends at `floor`, close under the ankle, so a leaning shin does not dig it in; a foot (`footShell`) or a hand with fingers (`handShell`) is lofted on the foot's or the hand's own tube and bones. It returns early where nothing is missing, registers with `walks: []`, and calls `c.whole()` (the helpers do).
+
+A walking aid starts with `aidSite`: the hand it is in (`aidHand`: tag `crutch` goes to the side of the missing leg, anything else to the other; `c.mirrored` is the selection's `mirror`) and a frame in which `at(down, in, fwd)` is upright **as that hand hangs in `Idle`** (`IDLE_HAND`, measured by `scripts/dev/aid-frame.ts`: measure again if `Idle`'s arms change), with `reach` the way down to the floor. It is stiff on the hand bone. Thin bars are drawn with `turned` and `curved`, which mark rows the game build keeps (`sink.frame`): without them level 3 thins a pylon away and leaves its foot in the air.
 
 ## Wear
 
@@ -249,7 +264,7 @@ Every part is built at four wear levels. Read `WEAR.md`; the short version:
 
 - A hat or a mask is carried by the jaw where it lies within 12 mm of the skin of the lower face, once the face is made to move (`ARCHITECTURE.md`, The moving face). Draw a chin strap or a cloth mask 1–6 mm off the skin and it follows the chin; keep a rigid shell 3 cm clear of the jaw and it stays rigid. In between it gives a little. Look at a new one with `"face": { "mouth": 1 }` in a sheet cell.
 - The bust is not in the torso's rings: it is the torso tube's `relief` (`rig.bust`, `src/core/bust.ts`). Whatever is drawn with `loft`, `torso.surf` or `torso.pos` lies on it without doing anything. Something placed from a ring's radii alone (`torso.ring(t).r`) sits on the chest wall behind it: take the point from `torso.point(ring, theta, out)` instead.
-- How closely a piece follows the two forms is `rig.bust.span`, 0 for skin to 1 for a stiff sheet that bridges the hollow between them. `Flexoid` sets it before each part is built, from the worn top's tags (`bustSpan` in `util.ts`): `armor` 1, `outer` 0.65, an ordinary top 0.4, `fitted` 0.25, `skintight` 0.12. A new top only needs the right tag. A part that takes a point on the forms has asked about the top by doing so, and is drawn again when the top changes; one that never comes near them is not. On such a body `c.loft` makes torso cloth finer (about 5% more triangles on the character), so the forms stay round.
+- How closely a piece follows the two forms is `rig.bust.span`, 0 for skin to 1 for a stiff sheet that bridges the hollow between them. `Flexoid` sets it before each part is built, from the worn top's tags (`bustSpan` in `util.ts`): `armor` 1, `outer` 0.65, an ordinary top 0.4, `fitted` 0.25, `skintight` 0.12. A new top only needs the right tag. A part that takes a point on the forms has asked about the top by doing so, and is drawn again when the top changes; one that never comes near them is not. On such a body `c.loft` makes torso cloth finer (about 5% more triangles on the character), so the forms stay round, and finer again from a bust of about 0.65 up (half as fine again in rows and columns from 1 to the slider's top, 10 to 15% more triangles on the character): fuller forms turn more sharply into the hollow between them, and two layers cut by different lines go through each other where their flat faces are wide. A strap or a line of your own that crosses a form needs as many points as that (the flight suit's harness doubles its own on a body with a bust).
 - Over a bust, `c.loft` keeps torso cloth as fine at low detail as it is at full, between the fold under the forms and a hand above them: layers lie millimetres apart there, and a shirt cut coarser than the vest over it comes through the vest. The rest of the piece is thinned as usual.
 - Cloth that lies close shows the hollow, and ink says so: `bustLines(c, ink, off)` draws the pull lines across it and a curve under each form (`bodyLines` calls it; a top with its own front calls it directly, with `gap` for a placket and `under: false` where a waist seam does that job). Strokes that cross the hollow take `facets: c.facets`, which lays them on the flat faces of the last torso loft instead of on the true surface behind its chords.
 - `piping` and `strokes` do not apply the shoulder lift: a line that crosses the shoulder on a lifted garment sinks into it. Keep ink off that zone or add the lift to the offset (`shoulderLift(c)`).
