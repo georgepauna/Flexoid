@@ -3,8 +3,8 @@
 // people who come in, go to places, sit down and get up, look at each other, take things, hand them over and put them
 // down, say lines and are filmed doing it.
 import * as THREE from 'three';
-import type { BoneName, ClipContacts, ClipName, FaceName, FlexoidConfig, GesturePart, Seat, Sight } from '../../src';
-import { clearView, closeUp, overShoulder, twoShot } from '../../src';
+import type { BoneName, ClipName, FaceName, FlexoidConfig, GesturePart, Sight } from '../../src';
+import { clearView, closeUp, hanging, overShoulder, spot, twoShot } from '../../src';
 import { at, Cue, Place, Player, say, Shot, shot, Show } from './cues';
 import { COUNTER, Flat, ROOM, TABLE } from './flat';
 
@@ -66,7 +66,7 @@ const MARK = {
   // (a chair pulled out from the table: he sits down on it, and gets up from it when the talk turns)
   marlowChair: [TABLE.x + 0.3, TABLE.z - TABLE.d / 2 - 0.52, 0],
   fennCouch: [-1.3, -0.15],
-  fennCounter: [COUNTER.x + 0.05, COUNTER.z + COUNTER.d / 2 + 0.36],
+  fennCounter: [COUNTER.x + 0.05, COUNTER.z + COUNTER.d / 2 + 0.26],
   marlowDoor: [DOOR_X, -1.75],
   fennDoor: [DOOR_X + 0.15, -0.9],
   dex: [TABLE.x + TABLE.w / 2 + 0.32, TABLE.z, -HALF],
@@ -94,57 +94,47 @@ export function breakfast(flat: Flat): { length: number; sheet: Cue[]; begin: (s
   const P = (s: Show, who: string) => s.who[who];
   const B = (s: Show, who: string) => s.who[who].body;
   const face = (s: Show, who: string, name: FaceName | null, amount = 1) => ((e) => ((e.face = name), (e.amount = amount)))(P(s, who).actor.flex.expression);
-  const gesture = (s: Show, who: string, name: ClipName | null, opts: { part?: GesturePart; loop?: boolean; fade?: number; mirror?: boolean } = {}) => P(s, who).actor.flex.gesture(name, opts);
+  const gesture = (s: Show, who: string, name: ClipName | null, opts: { part?: GesturePart; loop?: boolean; fade?: number; mirror?: boolean; then?: () => void } = {}) => B(s, who).gesture(name, opts);
   const watch = (s: Show, who: string, on: Sight | string | null, firm = false) => B(s, who).watch(typeof on === 'string' ? B(s, on) : on, { firm });
   const door = new THREE.Vector3(DOOR_X, 1.5, -ROOM.z);
   /** The bat on the couch, where a hand would take it. */
   const bat: Place = ((o) => () => flat.bat.getWorldPosition(o))(vec());
-  /** What is sat on: the top of each under the hips, and the way its sitter faces. */
-  const seats: Record<string, Seat> = {};
-  /** The seat a body sitting at a mark sits on. */
-  const seatAt = (m: readonly number[], c: ClipContacts): Seat => {
-    const yaw = m[2] ?? 0, s = Math.sin(yaw), co = Math.cos(yaw);
-    return { at: new THREE.Vector3(m[0] + c.seat[0] * co + c.seat[2] * s, c.seat[1], m[1] - c.seat[0] * s + c.seat[2] * co), yaw };
-  };
+  /** What is sat on: each says where (`handled(thing, { seats })`), and is where the scene puts it. */
+  const sat = {} as Record<'dex' | 'marlow' | 'couch', THREE.Object3D>;
 
-  /** Chairs for those who sit, made to their measure, and what of that is solid. */
+  /** Chairs and a couch for those who sit, made to their measure, and what of them is solid. */
   const furnish = (players: Record<string, Player>) => {
-    const dex = players.dex, ollie = players.ollie, marlow = players.marlow;
-    const sits = (p: Player) => p.actor.flex.contacts('Sit')!;
-    seats.dex = seatAt(MARK.dex, sits(dex));
-    seats.ollie = seatAt(MARK.ollie, sits(ollie));
-    seats.marlow = seatAt(MARK.marlowChair, sits(marlow));
-    // (the far end of the couch, past the bat: for whoever needs to sit down when it is over)
-    seats.sam = { at: seats.ollie.at.clone().setZ(MARK.ollie[1] - 1.25), yaw: HALF };
-    dex.actor.root.add(flat.chair(sits(dex)));
-    // a chair that stands in the room by itself, for the one who walks up to it
-    const c = sits(marlow), chair = flat.chair(c), [cx, cz] = MARK.marlowChair;
-    chair.position.set(cx, 0, cz);
-    flat.root.add(chair);
-    const back = (c.back ? c.back[2] : c.seat[2] - 0.15) - 0.03, front = c.seat[2] + (c.depth ?? 0.35);
-    const seat = sits(ollie);
-    ollie.actor.root.add(flat.couch(seat), flat.bat);
+    const sits = (who: string) => players[who].actor.flex.contacts('Sit')!;
+    const stand = (o: THREE.Object3D, m: readonly number[]) => (flat.home(o, flat.root, new THREE.Vector3(m[0], 0, m[1]), new THREE.Euler(0, m[2] ?? 0, 0)), flat.put(o), o);
+    sat.dex = stand(flat.chair(sits('dex')), MARK.dex);
+    // (the couch has room at its far end, past the bat: for whoever needs to sit down when it is over)
+    const seat = sits('ollie');
+    sat.couch = stand(flat.couch(seat), MARK.ollie);
     // (the bat lies along the couch at his left, its grip nearest him)
+    sat.couch.add(flat.bat);
     flat.bat.position.set(0.36, seat.seat[1] + 0.036, seat.seat[2] + 0.2);
     flat.bat.rotation.set(0, 0, -HALF);
+    // a chair that stands pulled out from the table, for the one who walks up to it: once he sits he draws it in
+    // under the table, and it is solid where it is then
+    const c = sits('marlow');
+    sat.marlow = stand(flat.chair(c, 0.2), MARK.marlowChair);
+    const back = (c.back ? c.back[2] : c.seat[2] - 0.15) - 0.03, front = c.seat[2] + (c.depth ?? 0.35);
     const couchFront = MARK.ollie[0] + seat.seat[2] + (seat.depth ?? 0.35) + 0.04;
-    // (it stands pulled out, for him to step in before it: once he sits he draws it in under the table)
-    const solid = { at: new THREE.Vector3(cx, 0, cz + (back + front) / 2), size: new THREE.Vector3(0.46, c.seat[1], front - back) };
-    Object.assign(seats.marlow, { tuck: 0.2, chair, solid });
     flat.solids.push(
       { at: new THREE.Vector3(MARK.dex[0] + 0.1, 0, MARK.dex[1]), size: new THREE.Vector3(0.6, 0.9, 0.5) },
-      solid,
+      { on: sat.marlow, at: [0, 0, (back + front) / 2], size: [0.46, c.seat[1], front - back] },
       { at: new THREE.Vector3((couchFront - ROOM.x) / 2, 0, 0.4), size: new THREE.Vector3(couchFront + ROOM.x, seat.seat[1], 2.4) },
     );
   };
 
   const begin = (s: Show) => {
+    // everyone with nothing in hand and nothing to do, and the set as the scene finds it: the chair back where it
+    // stood, the burger on its plate, the case in the cupboard
+    s.cast.reset();
     flat.reset();
     for (const p of Object.values(s.who)) {
-      const f = p.actor.flex, e = f.expression;
-      f.gesture(null, { fade: 0 });
-      for (const h of ['L', 'R'] as const) (f.release(h), p.body.reach(h, null, { ease: 0 }));
-      p.body.watch(null);
+      const e = p.actor.flex.expression;
+      p.actor.flex.gesture(null, { fade: 0 });
       e.face = null;
       e.amount = 1;
     }
@@ -155,14 +145,15 @@ export function breakfast(flat: Flat): { length: number; sheet: Cue[]; begin: (s
     stand('marlow', MARK.marlowOut, 'Idle');
     stand('fenn', MARK.fennOut, 'Stand');
     stand('sam', MARK.sam, 'Wait');
-    // (those the scene finds seated are seated at a stroke)
-    for (const who of ['dex', 'ollie']) B(s, who).place(0, 0).sit(seats[who], { now: true });
+    // (those the scene finds seated are seated at a stroke: Ollie at the near end of the couch)
+    B(s, 'dex').sit(sat.dex, { now: true });
+    B(s, 'ollie').sit(sat.couch, { now: true, seat: 0 });
     P(s, 'marlow').actor.flex.expression.mood = 'calm';
     P(s, 'fenn').actor.flex.expression.mood = 'stern';
-    // breakfast: a burger in one's hand, a phone in another's
-    P(s, 'dex').actor.flex.hold(flat.burger, 'R');
+    // breakfast: a burger in one's hand, a phone in another's (in hand at a stroke, and still in the set)
+    B(s, 'dex').take('R', flat.burger, { now: true });
     gesture(s, 'dex', 'Eat', { part: 'R', loop: true, fade: 0 });
-    P(s, 'ollie').actor.flex.hold(flat.phone, 'R', { fingers: false });
+    B(s, 'ollie').take('R', flat.phone, { now: true, hold: { fingers: false } });
     gesture(s, 'ollie', 'Phone', { part: 'R', loop: true, fade: 0 });
   };
 
@@ -178,14 +169,14 @@ export function breakfast(flat: Flat): { length: number; sheet: Cue[]; begin: (s
       face(s, 'sam', 'worried');
       face(s, 'ollie', 'curious', 0.7);
       gesture(s, 'dex', null);
-      B(s, 'dex').put('R', flat.standOf(flat.burger), { ease: 0.55, look: false });
+      B(s, 'dex').put('R', flat.plateTop, { ease: 0.55, look: false });
     }),
     at(2.3, (s) => gesture(s, 'ollie', null)),
     // ---- 2. they come in ----
     at(3.0, (s) => s.move(0.8, (u) => (flat.door.rotation.y = -1.85 * u))),
     shot(3.1, { name: 'the door', from: [-0.5, 1.05, 0.7], at: [DOOR_X, 1.45, -ROOM.z], fov: 36, to: { at: [DOOR_X + 0.5, 1.5, -1.6] } }),
     // (he walks to the chair, turns his back to it and sits: one call, and the look at Dex goes on through it)
-    at(3.5, (s) => (B(s, 'marlow').sit(seats.marlow), watch(s, 'marlow', 'dex'))),
+    at(3.5, (s) => (B(s, 'marlow').sit(sat.marlow), watch(s, 'marlow', 'dex'))),
     at(4.2, (s) => (B(s, 'fenn').goTo(MARK.fennCouch[0], MARK.fennCouch[1], { face: B(s, 'ollie') }), watch(s, 'fenn', 'ollie'))),
     say(4.4, 'marlow', 'Morning, all. Don’t get up.'),
     at(4.4, (s) => {
@@ -207,23 +198,29 @@ export function breakfast(flat: Flat): { length: number; sheet: Cue[]; begin: (s
     say(14.8, 'dex', 'It’s… yeah. It’s a burger.'),
     shot(16.9, { name: 'Marlow helps himself', from: [TABLE.x - 0.75, 1.25, TABLE.z + 1.55], at: mid(eyes('marlow', -0.2), bone('dex', 'Head'), 0.3), fov: 30, lag: 0.4 }),
     say(17.0, 'marlow', 'May I?'),
-    // (the hand goes to it, has it, and then it is eaten: no second cue at a guessed time)
-    at(17.2, (s) => B(s, 'marlow').take('R', flat.burger, { ease: 0.7, then: () => (watch(s, 'marlow', 'dex'), face(s, 'marlow', null), s.wait(0.4, () => gesture(s, 'marlow', 'Eat', { part: 'R', loop: false }))) })),
+    // (the hand goes to it, has it, it is eaten, and a while after it is put back: no cue at a guessed time)
+    at(17.2, (s) => {
+      const down = () => B(s, 'marlow').put('R', flat.plateTop, { ease: 0.6 });
+      const eat = () => gesture(s, 'marlow', 'Eat', { part: 'R', loop: false, then: () => s.wait(1.6, down) });
+      B(s, 'marlow').take('R', flat.burger, { ease: 0.7, then: () => (watch(s, 'marlow', 'dex'), face(s, 'marlow', null), s.wait(0.4, eat)) });
+    }),
     at(19.0, (s) => face(s, 'dex', 'sad', 0.6)),
     say(20.9, 'marlow', 'Mm. Now that is a good burger.'),
     at(20.9, (s) => face(s, 'marlow', 'smile', 0.8)),
     // ---- 4. the other one goes to the cupboard ----
     at(21.2, (s) => (B(s, 'fenn').goTo(MARK.fennCounter[0], MARK.fennCounter[1], { face: Math.PI }), watch(s, 'fenn', 'sam'), watch(s, 'sam', 'fenn'), face(s, 'sam', 'fear', 0.6))),
     shot(21.8, { name: 'Fenn crosses', from: [1.5, 1.35, 2.9], at: eyes('fenn', -0.3), fov: 36, lag: 0.25 }),
-    at(23.1, (s) => (B(s, 'marlow').put('R', flat.standOf(flat.burger), { ease: 0.6 }), watch(s, 'fenn', null))),
+    at(23.1, (s) => watch(s, 'fenn', null)),
     shot(24.8, { name: 'something to drink', frame: both('marlow', 'dex', { fov: 34 }) }),
     say(24.9, 'marlow', 'And something to wash it down.'),
     at(25.0, (s) => watch(s, 'marlow', flat.cup)),
     at(26.2, (s) => (watch(s, 'marlow', 'dex', true), face(s, 'dex', 'fear', 0.5))),
-    // (Dex takes the cup and hands it across: it changes hands when both hands are there, and then it is drunk from)
-    at(26.7, (s) => B(s, 'dex').take('R', flat.cup, { then: () => B(s, 'dex').give('R', B(s, 'marlow'), { hand: 'L', then: () => s.wait(0.5, () => gesture(s, 'marlow', 'Drink')) }) })),
+    // (Dex takes the cup and hands it across: it changes hands when both hands are there, it is drunk from, and put down)
+    at(26.7, (s) => {
+      const drink = () => gesture(s, 'marlow', 'Drink', { then: () => B(s, 'marlow').put('L', CUP_DOWN, { ease: 0.6 }) });
+      B(s, 'dex').take('R', flat.cup, { then: () => B(s, 'dex').give('R', B(s, 'marlow'), { hand: 'L', then: () => s.wait(0.5, drink) }) });
+    }),
     shot(28.6, { name: 'Dex watches', frame: close('dex', { size: 'face', side: 18 }), to: { fov: 20 } }),
-    at(31.0, (s) => B(s, 'marlow').put('L', CUP_DOWN, { ease: 0.6 })),
     // ---- 5. the case ----
     shot(30.6, { name: 'the cupboard', from: [3.08, 1.62, -0.9], at: [2.0, 1.45, -2.35], fov: 44 }),
     at(30.7, (s) => {
@@ -232,10 +229,11 @@ export function breakfast(flat: Flat): { length: number; sheet: Cue[]; begin: (s
       // the hand is on the handle while the door swings (what it reaches for moves, and it goes along) and lets go half way
       const swing = (u: number) => ((flat.cupboard.rotation.y = -1.9 * u), held && u > 0.5 && ((held = false), fenn.reach('R', null, { ease: 0.4 })));
       const open = () => (watch(s, 'fenn', flat.bag), s.move(0.7, (u) => ((flat.lid.rotation.y = -1.95 * u), (flat.glow.intensity = 2.4 * u))), fenn.reach('R', null, { ease: 0.6 }));
-      const clasp = () => fenn.reach('R', () => flat.bag.localToWorld(new THREE.Vector3(0.05, 0.1, 0.06)), { ease: 0.45, then: open });
-      const lay = () => fenn.put('R', flat.counterTop.at, { ease: 0.7, turn: flat.counterTop.turn, then: () => (fenn.keep('R', null), s.wait(0.6, clasp)) });
-      // (in the hand the case hangs from its handle, until it is laid down the way the counter has it)
-      const lift = () => fenn.keep('R', flat.hung).take('R', flat.bag, { ease: 0.6, then: () => s.wait(0.5, lay) });
+      const clasp = () => fenn.reach('R', spot(flat.bag, 'clasp'), { ease: 0.45, then: open });
+      // (laid flat on its back, its handle to him)
+      const lay = () => fenn.put('R', flat.counterSpot, { ease: 0.7, lie: 'flat', face: fenn, then: () => s.wait(0.6, clasp) });
+      // (in the hand the case hangs from its handle; it is drawn out of the cupboard before it comes down)
+      const lift = () => fenn.take('R', flat.bag, { ease: 0.6, keep: hanging, way: new THREE.Vector3(0, 0, 1), then: () => s.wait(0.5, lay) });
       watch(s, 'fenn', flat.handle);
       fenn.reach('R', flat.handle, { ease: 0.6, then: () => s.move(0.8, swing, () => s.wait(0.2, lift)) });
     }),
@@ -276,12 +274,13 @@ export function breakfast(flat: Flat): { length: number; sheet: Cue[]; begin: (s
     at(55.5, (s) => gesture(s, 'dex', 'Scared', { part: 'both', loop: true })),
     // ---- 9. they go ----
     say(57.5, 'marlow', 'For the road.'),
-    at(57.3, (s) => (B(s, 'marlow').take('R', flat.burger, { ease: 0.6, then: () => s.wait(0.6, () => (B(s, 'marlow').goTo(MARK.marlowDoor[0], MARK.marlowDoor[1], { face: B(s, 'dex') }), watch(s, 'marlow', null))) }), face(s, 'marlow', 'smile', 0.6))),
+    // (with the hand on its side of him)
+    at(57.3, (s) => (B(s, 'marlow').take('L', flat.burger, { ease: 0.6, then: () => s.wait(0.6, () => (B(s, 'marlow').goTo(MARK.marlowDoor[0], MARK.marlowDoor[1], { face: B(s, 'dex') }), watch(s, 'marlow', null))) }), face(s, 'marlow', 'smile', 0.6))),
     at(57.5, (s) => B(s, 'fenn').play('HolsterPistol')),
     shot(58.6, { name: 'out', from: [2.4, 1.7, 4.6], at: [-0.6, 1.05, -0.8], fov: 34, to: { at: [-1.2, 1.1, -1.6] } }),
     at(58.6, (s) => (gesture(s, 'ollie', null), face(s, 'ollie', 'dazed'))),
     // (he turns to the counter, and when he has turned takes the case, and when he has it goes)
-    at(59.2, (s) => B(s, 'fenn').turnTo(Math.PI, () => (watch(s, 'fenn', flat.bag), B(s, 'fenn').keep('R', flat.hung).take('R', flat.bag, { ease: 0.6, then: () => (watch(s, 'fenn', null), face(s, 'fenn', null), s.wait(0.4, () => B(s, 'fenn').goTo(MARK.fennDoor[0], MARK.fennDoor[1]))) })))),
+    at(59.2, (s) => B(s, 'fenn').turnTo(Math.PI, () => (watch(s, 'fenn', flat.bag), B(s, 'fenn').take('R', flat.bag, { ease: 0.6, keep: hanging, then: () => (watch(s, 'fenn', null), face(s, 'fenn', null), s.wait(0.4, () => B(s, 'fenn').goTo(MARK.fennDoor[0], MARK.fennDoor[1]))) })))),
     at(60.8, (s) => (watch(s, 'sam', 'fenn'), face(s, 'sam', 'fear'))),
     say(62.6, 'marlow', 'Enjoy your breakfast.'),
     at(62.6, (s) => (watch(s, 'marlow', 'dex'), face(s, 'marlow', 'grin', 0.7))),
@@ -297,8 +296,8 @@ export function breakfast(flat: Flat): { length: number; sheet: Cue[]; begin: (s
       face(s, 'ollie', 'dazed');
       for (const who of ['dex', 'ollie', 'sam']) watch(s, who, null);
     }),
-    // (and the one who stood through it all goes to the couch and sits down)
-    at(68.6, (s) => B(s, 'sam').sit(seats.sam, { then: () => face(s, 'sam', 'tired') })),
+    // (and the one who stood through it all goes to the couch and sits down, at the end of it nobody sits on)
+    at(68.6, (s) => B(s, 'sam').sit(sat.couch, { then: () => face(s, 'sam', 'tired') })),
     say(70.4, 'ollie', 'He took your burger.'),
     at(70.4, (s) => watch(s, 'ollie', 'dex')),
   ];

@@ -48,6 +48,12 @@ export interface BuildWorker {
 }
 /** Requests are told apart by number, so characters can share a worker. */
 let asked = 0;
+/** Every character's own object: what is in one of them (a hand, a holster) is not somewhere in the scene to go back to. */
+const bodies = new WeakSet<Object3D>();
+function inBody(o: Object3D): boolean {
+  for (let p: Object3D | null = o; p; p = p.parent) if (bodies.has(p)) return true;
+  return false;
+}
 
 /** A thing in a hand: where the hand has it (from the grip point), and where it was, while it is still on its way in. */
 interface Held {
@@ -57,6 +63,10 @@ interface Held {
   at: Vector3;
   turn: Quaternion;
   into: { t: number; len: number; at: Vector3; turn: Quaternion } | null;
+  /** Not the hand's child (`place: false`): where the hand has it, in the grip point's space. */
+  free: { at: Vector3; turn: Quaternion } | null;
+  /** What it was in when the hand took it, where that is not a character (this or another): it goes back there when it is let go. */
+  from: Object3D | null;
 }
 
 export interface PlayOptions {
@@ -72,6 +82,7 @@ export interface PlayOptions {
 
 /** The bone on the other side, by index: for a part worn the other way round. */
 const OTHER_SIDE = BONE_NAMES.map((n) => BONE_INDEX[mirrorBone(n)]);
+const _one = new Vector3(1, 1, 1);
 
 /**
  * A customisable, rigged, animated humanoid.
@@ -207,6 +218,7 @@ export class Flexoid {
     }
     if (opts.faceResolution) this.faceSize = opts.faceResolution;
     this.object.name = 'Flexoid';
+    bodies.add(this.object);
     for (const [name] of BONE_DEFS) {
       const b = new Bone();
       b.name = name;
@@ -508,6 +520,8 @@ export class Flexoid {
     next.play();
     this.action = next;
     this.current = { name, opts };
+    // (played again, it is its own: no longer one that a rebake replaced)
+    this.renewals.delete(next);
     return next;
   }
 
@@ -528,7 +542,9 @@ export class Flexoid {
     const mirror = this.mirrors(name, opts, true), clip = this.getClip(name, mirror);
     this.makeReady(name, mirror);
     this.laid.set(clip, { name, opts });
-    return this.layer.play(clip, opts);
+    const action = this.layer.play(clip, opts);
+    this.renewals.delete(action);
+    return action;
   }
 
   /** The clip the whole body plays (a one-shot that has run out is still it, held at its end). */
@@ -544,6 +560,10 @@ export class Flexoid {
   /** Every gesture laid over what plays and not yet letting go, the oldest first. */
   get gestures(): ClipName[] {
     return (this.layer?.all ?? []).flatMap((l) => this.laid.get(l.clip)?.name ?? []);
+  }
+  /** The same as the actions `gesture` gave for them. */
+  get gestureActions(): AnimationAction[] {
+    return (this.layer?.all ?? []).map((l) => l.action);
   }
 
   stop(): void {
@@ -649,26 +669,34 @@ export class Flexoid {
   /**
    * Put something in a hand: it is parented to that hand's grip point (see `hold.ts` for which way a thing
    * should face) and the fingers close round it whatever clip plays. Clips drawn for a tool turn the grip
-   * point themselves, so the thing points where the work is.
+   * point themselves, so the thing points where the work is. With `place: false` it is not made the hand's child:
+   * it stays where it is in the scene and `carried(hand)` says where the hand has it.
+   *
+   * A thing that was somewhere in the scene goes back there when it is let go. A hand that is full lets go of what
+   * it had first, and a thing the outfit keeps (the holster's pistol) goes back to its place.
    */
   hold(object: Object3D, hand: Hand = 'R', opts: HoldOptions = {}): this {
-    // a hand that is not there takes nothing; a false hand or a hook has it at the grip point as ever
-    if (this.missing?.hand === hand && !getPart('falsehand', this.parts.falsehand?.id)) return this;
+    if (!this.canHold(hand)) return this;
     // (where it is now, for one that goes into the hand over a moment)
     const node = this.grips[hand], was = (opts.ease ?? 0) > 0 && object.parent ? (object.updateWorldMatrix(true, false), object.matrixWorld.clone()) : null;
-    for (const h of ['L', 'R'] as const) if (this.held[h]?.object === object || h === hand) this.release(h);
+    for (const h of ['L', 'R'] as const) {
+      const had = this.held[h]?.object;
+      if (had === object) this.release(h);
+      else if (had && h === hand) this.putAway(h);
+    }
     if (object.userData.stowed) {
       object.visible = true;
       delete object.userData.stowed;
     }
-    node.add(object);
+    const free = opts.place === false && !!object.parent, from = object.parent && !inBody(object.parent) ? object.parent : null;
+    if (!free) node.add(object);
     // a thing that says how it is taken is held so: as asked, or by the first of its grasps this hand may use
     const usual = opts.fingers === undefined || opts.fingers === true, grasp = usual && !opts.grip ? graspsFor(object, hand)[0] : null;
     const grip = usual ? (opts.grip ?? (grasp ? gripOn(this.rig, hand, object, grasp) : null)) : null;
     const fingers = opts.fingers === false ? null : new HandGrip(this.object, hand, opts.fingers === 'pinch' ? 'pinch' : 'closed', grip?.fingers ?? null);
     const loose = this.loose[hand];
     if (loose) fingers ? fingers.after(loose.fingers) : loose.fingers.release(), delete this.loose[hand];
-    const h: Held = (this.held[hand] = { object, fingers, grip, at: new Vector3(), turn: new Quaternion(), into: null });
+    const h: Held = (this.held[hand] = { object, fingers, grip, at: new Vector3(), turn: new Quaternion(), into: null, free: free ? { at: new Vector3(), turn: new Quaternion() } : null, from });
     if (was) {
       node.updateWorldMatrix(true, false);
       h.into = { t: 0, len: opts.ease!, at: new Vector3(), turn: new Quaternion() };
@@ -679,9 +707,16 @@ export class Flexoid {
     return this;
   }
 
+  /** Whether a hand can take anything: a hand that is not there takes nothing, a false hand or a hook does as a hand does. */
+  canHold(hand: Hand): boolean {
+    return this.missing?.hand !== hand || !!getPart('falsehand', this.parts.falsehand?.id);
+  }
+
   /** A held thing where its hand has it: at the grip point, or as its grasp says; on its way there, as far as it has got. */
   private lay(hand: Hand): void {
     const h = this.held[hand]!, node = this.grips[hand];
+    // (one the scene has put somewhere else is not the hand's to place: it stays where the scene put it)
+    if (!h.free && h.object.parent !== node) return;
     h.at.set(0, 0, 0);
     h.turn.identity();
     if (h.fingers?.how === 'pinch') h.at.copy(h.fingers.pinchAt);
@@ -692,23 +727,51 @@ export class Flexoid {
       h.at.copy(h.grip.position).applyQuaternion(h.turn).negate().sub(node.position).applyQuaternion(back);
       h.turn.premultiply(back);
     }
-    const k = h.into ? smoothstep(0, 1, h.into.t / h.into.len) : 1;
-    if (h.into) h.object.position.lerpVectors(h.into.at, h.at, k), h.object.quaternion.slerpQuaternions(h.into.turn, h.turn, k);
-    else h.object.position.copy(h.at), h.object.quaternion.copy(h.turn);
+    const k = h.into ? smoothstep(0, 1, h.into.t / h.into.len) : 1, at = h.free?.at ?? h.object.position, turn = h.free?.turn ?? h.object.quaternion;
+    if (h.into) at.lerpVectors(h.into.at, h.at, k), turn.slerpQuaternions(h.into.turn, h.turn, k);
+    else at.copy(h.at), turn.copy(h.turn);
   }
 
   /**
-   * Let go of what a hand holds; it is returned, taken off the character. `ease`: seconds over which the fingers open
-   * again (default 0: at once).
+   * Let go of what a hand holds; it is returned. One that was somewhere in the scene when it was taken is left there,
+   * where the hand had it; any other is taken off the character (one the scene has taken out of the hand meanwhile
+   * stays where the scene put it). `ease`: seconds over which the fingers open again
+   * (default 0: at once).
    */
   release(hand: Hand, ease = 0): Object3D | null {
     const h = this.held[hand];
     if (!h) return null;
     if (ease > 0 && h.fingers) this.loose[hand] = { fingers: h.fingers, w: 1, rate: 1 / ease };
     else h.fingers?.release();
-    h.object.removeFromParent();
+    // (one the scene has taken out of the hand meanwhile stays where the scene put it)
+    if (!h.free && h.object.parent === this.grips[hand]) h.from ? h.from.attach(h.object) : h.object.removeFromParent();
     delete this.held[hand];
     return h.object;
+  }
+  /** Where what a hand holds goes back to when it is let go: what it was in in the scene when it was taken, or null. */
+  fromOf(hand: Hand): Object3D | null {
+    return this.held[hand]?.from ?? null;
+  }
+
+  /**
+   * Where a thing held with `place: false` is as the hand has it now: its matrix in the scene, for whoever moves it
+   * there. Null where the hand has nothing, or carries what it has itself.
+   */
+  carried(hand: Hand, out = new Matrix4()): Matrix4 | null {
+    const h = this.held[hand];
+    if (!h?.free) return null;
+    const node = this.grips[hand];
+    node.updateWorldMatrix(true, false);
+    return out.compose(h.free.at, h.free.turn, _one).premultiply(node.matrixWorld);
+  }
+
+  /** Whether something is part of this character: inside its object. */
+  /** A hand let go of what it has, to have something else: a thing the outfit keeps goes back to its place. */
+  private putAway(hand: Hand): void {
+    const h = this.held[hand]!, o = h.object;
+    // (one the scene has taken out of the hand meanwhile stays where the scene put it)
+    if (!h.free && o.parent === this.grips[hand]) for (const [id, thing] of this.things) if (thing === o && this.carry[id]) return void this.stow(o, id);
+    this.release(hand);
   }
 
   /** The grip a hand has its thing by, for a thing that says how it is taken (`handling.ts`). */
@@ -1060,8 +1123,8 @@ export class Flexoid {
 
   /** Proportions changed: what plays, and a gesture laid over it, is baked again for the new skeleton and goes on from where it was. */
   private rebake(): void {
-    const overs = (this.layer?.all ?? []).flatMap((l) => ((o) => (o ? [{ ...o, time: l.action.time }] : []))(this.laid.get(l.clip)));
-    const base = this.current;
+    const overs = (this.layer?.all ?? []).flatMap((l) => ((o) => (o ? [{ ...o, time: l.action.time, was: l.action }] : []))(this.laid.get(l.clip)));
+    const base = this.current, was = this.action;
     if (!base && !overs.length) return;
     const t = this.action ? this.action.time : 0;
     this.layer?.stop(0);
@@ -1078,9 +1141,20 @@ export class Flexoid {
     if (base) {
       const a = this.play(base.name, { ...base.opts, fade: 0 });
       a.time = Math.min(t, a.getClip().duration);
+      if (was && was !== a) this.renewals.set(was, a);
     }
     this.laid.clear();
-    for (const over of overs) this.gesture(over.name, { ...over.opts, fade: 0 })!.time = over.time;
+    for (const over of overs) {
+      const a = this.gesture(over.name, { ...over.opts, fade: 0 })!;
+      a.time = over.time;
+      if (over.was !== a) this.renewals.set(over.was, a);
+    }
+  }
+  private renewals = new WeakMap<AnimationAction, AnimationAction>();
+  /** The action that plays on for one `play` or `gesture` gave, where the clip has been baked again since (new proportions): the same one where it has not. */
+  renewed(a: AnimationAction): AnimationAction {
+    for (let n = this.renewals.get(a); n; n = this.renewals.get(a)) a = n;
+    return a;
   }
 
   /** Have the worker build the current configuration; one build at a time, the newest configuration next. */

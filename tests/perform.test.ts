@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Matrix4, Object3D, PerspectiveCamera, Quaternion, Vector3 } from 'three';
+import { Euler, Matrix4, Object3D, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import '../src/node';
-import { bestGrip, BONE_NAMES, Cast, clearView, closeUp, Flexoid, Framing, graspsFor, gripOn, handled, handOpen, handPads, keepOut, Pose, Solver, overShoulder, Performer, PRESETS, Seat, Solid, SpotGrasp, twoShot, wayRound } from '../src';
+import { bestGrip, BONE_NAMES, Cast, CastEvent, clearView, closeUp, Flexoid, Framing, graspsFor, gripOn, handled, handOpen, handPads, hanging, keepOut, Mounted, Pose, Solver, overShoulder, Performer, PRESETS, Seat, Solid, solidWorld, SpotGrasp, twoShot, wayRound, writeInto } from '../src';
 
 const DT = 1 / 60, DEG = Math.PI / 180;
 const TABLE: Solid = { at: new Vector3(0, 0, 1.5), size: new Vector3(1.4, 0.75, 0.8) };
@@ -47,6 +47,44 @@ describe('a way round what is solid', () => {
     expect(wayRound(new Vector3(0, 0, 0), new Vector3(0, 0, 3), [lamp])).toHaveLength(1);
   });
 
+  it('from a start right up against something, or in it, no leg goes further in than the start lies, nor the last nearer than the place', () => {
+    const T = TABLE as Solid & { size: Vector3 };
+    for (const [from, to] of [[new Vector3(0, 0, 1.09), new Vector3(0, 0, 3)], [new Vector3(0, 0, 1.15), new Vector3(0, 0, 3)], [new Vector3(0.1, 0, 2.6), new Vector3(0.1, 0, 1.095)]]) {
+      const way = wayRound(from, to, [TABLE], 0.3), marks = [from, ...way], most = Math.max(inside(T, from), inside(T, to)) + 1e-3;
+      expect(way[way.length - 1].distanceTo(to)).toBe(0);
+      for (let i = 1; i < marks.length; i++)
+        for (let u = 0; u <= 1; u += 0.05) expect(inside(T, marks[i - 1].clone().lerp(marks[i], u))).toBeLessThan(most);
+    }
+  });
+
+  it('into a gap narrower than a body is kept (a chair pulled out from its table) it goes round, not through', () => {
+    const a = { at: new Vector3(0, 0, 0), size: new Vector3(1.6, 0.75, 0.8) }, b = { at: new Vector3(0, 0, 1.1), size: new Vector3(1.6, 0.75, 0.8) };
+    const from = new Vector3(0, 0, -1.5), to = new Vector3(0, 0, 0.55), way = wayRound(from, to, [a, b], 0.34), marks = [from, ...way];
+    expect(way.length).toBeGreaterThan(1);
+    for (let i = 1; i < marks.length; i++)
+      for (let u = 0; u <= 1; u += 0.05) for (const o of [a, b]) expect(inside(o, marks[i - 1].clone().lerp(marks[i], u))).toBeLessThan(0);
+  });
+
+  it('in by a door narrower than a body is kept, it comes no nearer to what the place lies against than the place lies', () => {
+    const wall = (x: number, z: number, w: number, d: number) => ({ at: new Vector3(x, 0, z), size: new Vector3(w, 2.5, d) });
+    const table = { at: new Vector3(0, 0, -0.6), size: new Vector3(1.8, 0.75, 0.8) }, from = new Vector3(-1.6, 0, 3.6);
+    for (const [door, x] of [[0.65, 1.0], [0.55, 1.05]]) {
+      const l = 0.67 - door / 2 + 3, r = 3 - 0.67 - door / 2, to = new Vector3(x, 0, -0.9);
+      const way = wayRound(from, to, [wall(0, -3, 6, 0.2), wall(-3, 0, 0.2, 6), wall(3, 0, 0.2, 6), wall(-3 + l / 2, 3, l, 0.2), wall(3 - r / 2, 3, r, 0.2), table], 0.34), marks = [from, ...way];
+      expect(way.length).toBeGreaterThan(1);
+      for (let i = 1; i < marks.length; i++)
+        for (let u = 0; u <= 1; u += 0.02) expect(inside(table, marks[i - 1].clone().lerp(marks[i], u))).toBeLessThan(inside(table, to) + 0.006);
+    }
+  });
+
+  // (known to fail until the way and the walker keep off what is solid by one rule: docs/STATUS.md)
+  it.fails('a big body in a gap it just fits, between a table and a bench, goes on along it and not the long way round', () => {
+    const box = (x: number, z: number, w: number, d: number, h = 0.9) => ({ at: new Vector3(x, 0, z), size: new Vector3(w, h, d) });
+    const solids = [box(0, 0, 2, 0.9, 0.75), box(0, 1.025, 1.8, 0.35, 0.45), ...[-0.7, 0, 0.7].map((x) => box(x, -1.055, 0.45, 0.45)), box(1.605, 0, 0.45, 0.45)];
+    const from = new Vector3(-0.35, 0, 0.65), to = new Vector3(-1.92, 0, 0.5), marks = [from, ...wayRound(from, to, solids, 0.4, 2.05)];
+    expect(marks.reduce((s, m, i) => (i ? s + m.distanceTo(marks[i - 1]) : 0), 0)).toBeLessThan(2 * from.distanceTo(to));
+  });
+
   it('a spot inside something is put out of it by the short way, with room to spare', () => {
     const p = keepOut(new Vector3(0.6, 0, 1.5), [TABLE], 0.2);
     expect(p.x).toBeCloseTo(0.9, 5);
@@ -71,6 +109,107 @@ describe('flexoids that act', () => {
     // never in the table, and no nearer than a body is wide
     expect(deepest).toBeLessThan(-0.15);
     expect(ann.flexoid.playing).toBe('Idle');
+  });
+
+  it('one that starts right up against a table, or in it, walks off and round it no further in, and to a place right up against it', () => {
+    const cast = new Cast({ solids: [TABLE] }), ann = cast.add(new Flexoid(PRESETS.Scrapper)), T = TABLE as Solid & { size: Vector3 };
+    for (const [x, z, tx, tz] of [[0, 1.15, 0, 3], [0.1, 2.6, 0.1, 1.095]]) {
+      let there = 0, deepest = -Infinity;
+      ann.place(x, z, 0).goTo(tx, tz, { then: () => there++ });
+      run(cast, 20, () => (deepest = Math.max(deepest, inside(T, ann.at))));
+      expect(there).toBe(1);
+      expect(deepest).toBeLessThan(Math.max(inside(T, new Vector3(x, 0, z)), inside(T, new Vector3(tx, 0, tz))) + 1e-3);
+    }
+    ann.flexoid.dispose();
+  });
+
+  it('gets round a corner it passed a little early, and goes between two it set off right up against no nearer to either', () => {
+    const cast = new Cast({ solids: [TABLE] }), ann = cast.add(new Flexoid(PRESETS.Scrapper));
+    let there = 0;
+    ann.place(0.84, 1.5, 0).goTo(-2.2, 0.96, { then: () => there++ });
+    run(cast, 20);
+    expect(there).toBe(1);
+    // a corridor 0.2 m wide, set off from its middle turned towards one side
+    const a = { at: new Vector3(0, 0, -0.5), size: new Vector3(8, 0.75, 1) }, b = { at: new Vector3(0, 0, 0.7), size: new Vector3(8, 0.75, 1) }, alley = new Cast({ solids: [a, b] });
+    cast.remove(ann);
+    const ben = alley.add(ann.flexoid);
+    let least = Infinity;
+    for (const yaw of [Math.PI + 50 * DEG, Math.PI - 50 * DEG]) {
+      ben.place(0, 0.1, yaw).goTo(3.2, 0.1, { then: () => there++ });
+      run(alley, 15, () => (least = Math.min(least, -inside(a, ben.at), -inside(b, ben.at))));
+    }
+    expect(there).toBe(3);
+    expect(least).toBeGreaterThan(0.098);
+    ann.flexoid.dispose();
+  });
+
+  it('on the last of the way it comes no nearer to the table than the place lies, round one standing in the way; and it goes through a doorway a body fits', () => {
+    const table = { at: new Vector3(0, 0, 0), size: new Vector3(1.6, 0.75, 0.8) }, cast = new Cast({ solids: [table] });
+    const ann = cast.add(new Flexoid(PRESETS.Orc)), kid = cast.add(new Flexoid({ ...PRESETS.Scrapper, body: { ...PRESETS.Scrapper.body, height: 1.2 } }));
+    kid.place(-0.22, -0.51, 0);
+    let there = 0, deepest = -1;
+    ann.place(0.884, -0.268, 3.2).goTo(-0.5, -0.44, { then: () => there++ });
+    run(cast, 15, () => (deepest = Math.max(deepest, inside(table, ann.at))));
+    expect(there).toBe(1);
+    expect(deepest).toBeLessThan(-0.035);
+    // a room with a door 0.65 m wide: narrower than the room a body is given, wider than it is held off each post
+    const wall = (x: number, z: number, w: number, d: number) => ({ at: new Vector3(x, 0, z), size: new Vector3(w, 2.5, d) }), side = (3 - 0.325) / 2;
+    const room = new Cast({ solids: [wall(0, -3, 6, 0.2), wall(-3, 0, 0.2, 6), wall(3, 0, 0.2, 6), wall(-3 + side, 3, 3 - 0.325, 0.2), wall(3 - side, 3, 3 - 0.325, 0.2)] });
+    cast.remove(ann);
+    const ben = room.add(ann.flexoid);
+    ben.place(0, -1, 0).goTo(2, 5, { then: () => there++ });
+    run(room, 20);
+    expect(there).toBe(2);
+    ann.flexoid.dispose();
+    kid.flexoid.dispose();
+  });
+
+  it('in by a narrow door to a place right up against a table, past its corner; and put behind a box the place lies against, it finds the way round', () => {
+    const wall = (x: number, z: number, w: number, d: number) => ({ at: new Vector3(x, 0, z), size: new Vector3(w, 2.5, d) });
+    // a door 0.65 m wide off to one side, and the place 0.1 m off the table's end, the way to it by the table's near corner
+    const l = 0.67 - 0.325 + 3, r = 3 - 0.67 - 0.325, table = { at: new Vector3(0, 0, -0.6), size: new Vector3(1.8, 0.75, 0.8) };
+    const room = new Cast({ solids: [wall(0, -3, 6, 0.2), wall(-3, 0, 0.2, 6), wall(3, 0, 0.2, 6), wall(-3 + l / 2, 3, l, 0.2), wall(3 - r / 2, 3, r, 0.2), table] });
+    const ann = room.add(new Flexoid(PRESETS.Scrapper));
+    let there = 0, deepest = -1;
+    ann.place(-1.6, 3.6, Math.PI).goTo(1.0, -0.9, { then: () => there++ });
+    run(room, 15, () => (deepest = Math.max(deepest, inside(table, ann.at))));
+    expect(there).toBe(1);
+    expect(deepest).toBeLessThan(0);
+    // moved by the scene behind a box as it sets off: round the box, not through it
+    const box = { at: new Vector3(0, 0, 1.63), size: new Vector3(1.6, 0.45, 0.35) }, cast = new Cast({ solids: [box, { at: new Vector3(0, 0, 2.6), size: new Vector3(1.6, 0.75, 0.8) }] });
+    room.remove(ann);
+    const ben = cast.add(ann.flexoid);
+    deepest = -1;
+    ben.place(-0.69, 1.93, 0).goTo(-0.55, 1.97, { then: () => there++ });
+    cast.update(DT);
+    ben.at.set(-0.55, 0, 1.34);
+    run(cast, 15, () => (deepest = Math.max(deepest, inside(box, ben.at))));
+    expect(there).toBe(2);
+    expect(deepest).toBeLessThan(-0.1);
+    ann.flexoid.dispose();
+  });
+
+  // (known to fail until the way and the walker keep off what is solid by one rule: docs/STATUS.md)
+  it.fails('held up by a child at the corner of what its place lies against, it is let near and not thrown back out; from right up against a table and its chair, it goes on along them', () => {
+    const cast = new Cast({ solids: [{ at: new Vector3(0, 0, 0), size: new Vector3(1.6, 0.75, 0.8) }] });
+    const ann = cast.add(new Flexoid(PRESETS.Scrapper)), kid = cast.add(new Flexoid({ ...PRESETS.Scrapper, body: { ...PRESETS.Scrapper.body, height: 1.2 } }));
+    kid.place(0.6, -1.0, 0);
+    let there = 0, step = 0;
+    ann.place(1.6, -0.6, -Math.PI / 2).goTo(0.3, -0.58, { then: () => there++ });
+    const was = ann.at.clone();
+    run(cast, 10, () => ((step = there ? step : Math.max(step, Math.hypot(ann.at.x - was.x, ann.at.z - was.z))), was.copy(ann.at)));
+    expect(there).toBe(1);
+    expect(step).toBeLessThan(0.035);
+    // a table a little turned, the chair it stands at pulled out, another beside that and a wall behind: out along the table
+    const yaw = -0.018, b = (x: number, z: number, w: number, d: number, h = 0.9) => ({ at: new Vector3(x, 0, z), size: new Vector3(w, h, d), yaw });
+    const room = new Cast({ solids: [b(0, 0, 1.206, 0.686, 0.75), b(-0.125, 0.815, 0.45, 0.45), b(0.365, 0.791, 0.45, 0.45), b(-0.209, -0.949, 0.45, 0.45), b(-1.161, 1.6, 1.32, 0.366, 2)] });
+    cast.remove(ann);
+    const ben = room.add(ann.flexoid);
+    ben.place(-0.105, 0.497, 0).goTo(2.885, -1.349, { then: () => there++ });
+    run(room, 12);
+    expect(there).toBe(2);
+    ann.flexoid.dispose();
+    kid.flexoid.dispose();
   });
 
   it('turns round first where the way lies behind it, and turns to face something with its feet', () => {
@@ -274,16 +413,20 @@ describe('flexoids that sit, handle things and say when they are done', () => {
     ann.take('R', cup, { then: () => log.push('taken') });
     run(cast, 2.5, () => (down = Math.max(down, ann.looks.down)), true);
     expect(log).toEqual(['taken']);
-    expect(cup.parent).toBe(ann.flexoid.grips.R);
+    // in the hand, and still in the scene: the cast puts it where the hand has it
+    expect(ann.flexoid.holding('R')).toBe(cup);
+    expect(cup.parent).toBe(scene);
+    expect(cup.getWorldPosition(new Vector3()).distanceTo(ann.flexoid.grips.R.getWorldPosition(new Vector3()))).toBeLessThan(1e-4);
     // the eyes went with the hand, and are back on what was watched
     expect(down).toBeGreaterThan(8);
     expect(ann.looks.head).toBeGreaterThan(30);
     ann.give('R', ben, { then: () => log.push('given') });
     run(cast, 2.5, undefined, true);
     expect(log).toEqual(['taken', 'given']);
-    const hand = (['L', 'R'] as const).find((h) => cup.parent === ben.flexoid.grips[h])!;
+    const hand = (['L', 'R'] as const).find((h) => ben.flexoid.holding(h) === cup)!;
     expect(hand).toBeDefined();
-    expect(ann.flexoid.grips.R.children).toHaveLength(0);
+    expect(ann.flexoid.holding('R')).toBeNull();
+    expect(cup.parent).toBe(scene);
     const where = new Vector3(hand === 'L' ? -0.2 : 0.2, 0.95, 0.62);
     ben.put(hand, where, { onto: scene, then: () => log.push('put') });
     run(cast, 2.5, undefined, true);
@@ -554,7 +697,7 @@ describe('things that say how they are handled', () => {
   });
 
   it('a hand laid on a handle closes on it, a held thing goes into the hand over a moment, and a chair is drawn in under a table', () => {
-    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), f = ann.flexoid, scene = new Object3D();
+    const world: (Solid | Mounted)[] = [], cast = new Cast({ terrain: solidWorld(world) }), ann = cast.add(new Flexoid(PRESETS.Scrapper)), f = ann.flexoid, scene = new Object3D();
     const bar = handled(new Object3D(), { grasps: [{ handle: [0, 0, 0], front: [0, 0, 1], thick: 0.02 }] });
     scene.add(ann.root, bar);
     bar.position.set(-0.2, 1.15, 0.5);
@@ -583,38 +726,40 @@ describe('things that say how they are handled', () => {
     run(cast, 0.3, undefined, true);
     expect(box.position.length()).toBeLessThan(1e-6);
     f.release('L');
-    // a chair that stands pulled out is drawn in by whoever sits on it, and pushed back before that one gets up
-    const chair = new Object3D(), c = f.contacts('Sit')!, solid: Solid = { at: new Vector3(2, 0, 0.1), size: new Vector3(0.46, c.seat[1], 0.4) };
+    // a chair that stands pulled out is drawn in by whoever sits on it, through the cast's writer, and its solid
+    // with it; and it is pushed back before that one gets up
+    const c = f.contacts('Sit')!, chair = handled(new Object3D(), { seats: [{ at: [0, c.seat[1], c.seat[2]], tuck: 0.2 }] });
     scene.add(chair);
     chair.position.set(2, 0, 0);
-    cast.solids.push(solid);
-    const seat: Seat = { at: new Vector3(2, c.seat[1], c.seat[2]), yaw: 0, tuck: 0.2, chair, solid };
-    ann.sit(seat);
+    world.push({ on: chair, at: [0, 0, 0.1], size: [0.46, c.seat[1], 0.4] });
+    const parts = new Set<Object3D>();
+    cast.write = (thing, m, why) => (why === 'part' && parts.add(thing), writeInto(thing, m, why));
+    ann.sit(chair);
     run(cast, 20);
     expect(ann.busy).toBe(false);
     expect(ann.at.z).toBeCloseTo(0.2, 3);
     expect(chair.position.z).toBeCloseTo(0.2, 3);
-    expect(solid.at.z).toBeCloseTo(0.3, 3);
+    expect(cast.solids[0].at.z).toBeCloseTo(0.3, 3);
+    expect([...parts]).toEqual([chair]);
     let up = 0;
     ann.rise({ then: () => up++ });
     run(cast, 20);
     run(cast, 1, undefined, true);
     expect(up).toBe(1);
     expect(chair.position.z).toBeCloseTo(0, 3);
-    expect(solid.at.z).toBeCloseTo(0.1, 3);
-    // (and a sitter taken off it at a stroke leaves it where it stood)
-    ann.sit(seat);
+    expect(cast.solids[0].at.z).toBeCloseTo(0.1, 3);
+    // (and a sitter taken off it at a stroke leaves it as it is, for the scene to put back)
+    ann.sit(chair);
     run(cast, 20);
     ann.place(0, 0, 0);
-    expect(chair.position.z).toBeCloseTo(0, 3);
-    expect(seat.at.z).toBeCloseTo(c.seat[2], 3);
+    expect(chair.position.z).toBeCloseTo(0.2, 3);
     f.dispose();
   });
 
   it('a case is taken by its handle from outside it, hangs in the hand as the scene says while it is carried, and is laid down as told, the wrist bent no further than it bends easily', () => {
     const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), f = ann.flexoid, scene = new Object3D();
     // the handle along its own Y, the case (and its weight) on the handle's +Z side; taken from above the handle or from either side
-    const bag = handled(new Object3D(), { grasps: [{ handle: [0, 0, 0], thick: 0.022, either: true, round: true, arc: 100 }] });
+    const bag = handled(new Object3D(), { grasps: [{ handle: [0, 0, 0], thick: 0.022, either: true, round: true, arc: 100 }], weight: [0, 0, 0.2] });
     scene.add(ann.root, bag);
     const stood = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(0, 0, -1), new Vector3(1, 0, 0), new Vector3(0, -1, 0)));
     bag.position.set(-0.22, 1.3, 0.5);
@@ -622,11 +767,6 @@ describe('things that say how they are handled', () => {
     scene.updateWorldMatrix(true, true);
     for (const from of [new Vector3(-0.2, 1.4, 0), new Vector3(-0.6, 1.2, 0.5), new Vector3(0.4, 1.9, 0.5), new Vector3(-0.2, 0.9, 0.9)])
       expect(Math.abs(bestGrip(f.rig, 'R', bag, from, new Vector3(1, 0, 0)).spin), 'not from inside the case').toBeLessThanOrEqual(100 * DEG + 1e-6);
-    // the scene says how it hangs: its weight under the handle, however the hand would have it
-    const hung = (thing: Object3D, out: Quaternion) => {
-      const weight = new Vector3(0, 0, 1).applyQuaternion(thing.getWorldQuaternion(out));
-      return out.premultiply(new Quaternion().setFromUnitVectors(weight, new Vector3(0, -1, 0)));
-    };
     const down = () => new Vector3(0, 0, 1).applyQuaternion(bag.getWorldQuaternion(new Quaternion())).y;
     const bent = () => (2 * Math.acos(Math.min(1, Math.abs(f.getBone('RightHand').quaternion.w)))) / DEG;
     ann.place(0, 0, 0);
@@ -637,7 +777,8 @@ describe('things that say how they are handled', () => {
       most = Math.max(most, bent());
       if (held) least = Math.max(least, down());
     };
-    ann.keep('R', hung).take('R', bag, { then: () => (held = true) });
+    // (its weight hangs under the hand, however the hand would have it)
+    ann.take('R', bag, { keep: hanging, then: () => (held = true) });
     run(cast, 2.5, each, true);
     expect(f.holding('R')).toBe(bag);
     // carried: standing with the arm come back, and walking, the arm swinging
@@ -652,12 +793,873 @@ describe('things that say how they are handled', () => {
     const spot = ann.flexoid.getBone('RightUpperArm').getWorldPosition(new Vector3()).add(new Vector3(0, -0.45, 0.4).applyQuaternion(ann.root.quaternion));
     held = false;
     most = 0;
-    ann.put('R', spot, { onto: scene, turn: flat, then: () => ann.keep('R', null) });
+    ann.put('R', spot, { onto: scene, turn: flat });
     run(cast, 2.5, each, true);
     scene.updateWorldMatrix(true, true);
     expect(f.holding('R')).toBeNull();
+    expect(ann.has('R')).toBeNull();
     expect(bag.getWorldQuaternion(new Quaternion()).angleTo(flat)).toBeLessThan(0.02);
     expect(most, 'laid down').toBeLessThan(62);
     f.dispose();
+  });
+});
+
+describe('things the scene has, and what the cast tells of them', () => {
+  const aCup = () => handled(new Object3D(), { grasps: [{ thumb: [0, 0.028, -0.04], fingers: [0, 0.002, 0.038], palm: [-1, 0, 0], round: true }], mouth: [0, 0.188, 0], tip: 14, base: [0, -0.065, 0], level: true });
+
+  it('a thing stays in the scene through every change of hands, each is told of in its turn, and the scene may take it back at any time', () => {
+    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), ben = cast.add(new Flexoid(PRESETS.Knight));
+    const scene = new Object3D(), cup = aCup(), told: string[] = [];
+    scene.add(ann.root, ben.root, cup);
+    cup.position.set(-0.2, 1.0, 0.45);
+    ann.place(0, 0, 0);
+    ben.place(0, 1.15, Math.PI);
+    const who = (p: Performer | null | undefined) => (p === ann ? 'ann' : p === ben ? 'ben' : 'nobody');
+    const say = (e: CastEvent) => (e.kind === 'let' ? `${who(e.who)} lets go: ${e.why}` : e.kind === 'took' ? `${who(e.who)} takes it from ${who(e.from)}` : `${who(e.who)}: ${e.kind}`);
+    cast.on((e) => told.push(say(e)));
+    ann.take('R', cup);
+    run(cast, 2, undefined, true);
+    ann.give('R', ben, { hand: 'R' });
+    run(cast, 3, undefined, true);
+    expect(ben.flexoid.holding('R')).toBe(cup);
+    ben.put('R', ben.root.localToWorld(new Vector3(-0.2, 0.95, 0.42)));
+    run(cast, 2.5, undefined, true);
+    expect(told).toEqual(['ann takes it from nobody', 'ann lets go: given', 'ben takes it from ann', 'ben lets go: put']);
+    expect(cup.parent).toBe(scene);
+    // taken up again, and moved by the scene: out of the hand at the next frame, and left where the scene put it
+    ben.take('R', cup);
+    run(cast, 2, undefined, true);
+    expect(ben.has('R')?.thing).toBe(cup);
+    cup.position.set(3, 0, 3);
+    cast.update(DT);
+    expect(ben.flexoid.holding('R')).toBeNull();
+    expect(ben.has('R')).toBeNull();
+    expect(cup.position.distanceTo(new Vector3(3, 0, 3))).toBe(0);
+    // and a reset lets go of what is held where it is, and says so
+    ann.take('R', cup, { now: true });
+    cast.update(DT);
+    expect(ann.flexoid.holding('R')).toBe(cup);
+    cast.reset();
+    cast.update(DT);
+    expect(told.slice(4)).toEqual(['ben takes it from nobody', 'ben lets go: taken', 'ann takes it from nobody', 'ann lets go: reset']);
+    expect(ann.flexoid.holding('R')).toBeNull();
+    expect(cup.parent).toBe(scene);
+    ann.flexoid.dispose();
+    ben.flexoid.dispose();
+  });
+
+  it('a hand that cannot get to a thing says so and comes back empty; a pistol goes back to its holster when its hand takes something else; a gesture says when it is done', () => {
+    const f = new Flexoid(PRESETS.Scrapper);
+    f.setPart('hip', 'holster');
+    const cast = new Cast(), ann = cast.add(f), scene = new Object3D(), far = aCup(), near = aCup(), told: string[] = [];
+    scene.add(ann.root, far, near);
+    cast.on((e) => told.push(e.kind));
+    ann.place(0, 0, 0);
+    far.position.set(-0.2, 1.0, 2.5);
+    near.position.set(-0.2, 1.0, 0.45);
+    let why = '', got = 0;
+    ann.take('R', far, { fail: (w) => (why = w), then: () => got++ });
+    run(cast, 3, undefined, true);
+    expect(why).toBe('short');
+    expect(got).toBe(0);
+    expect(f.holding('R')).toBeNull();
+    expect(told).toEqual(['short']);
+    expect(far.position.z).toBe(2.5);
+    // the pistol drawn, and the hand that has it takes a cup
+    const gun = f.thing('hipR')!;
+    f.hold(gun, 'R');
+    ann.take('R', near, { now: true });
+    expect(f.holding('R')).toBe(near);
+    expect(gun.parent).toBe(f.carry.hipR!.node);
+    // drawn again and laid on the table by the scene: it stays there when the hand takes something else
+    f.hold(gun, 'R');
+    scene.attach(gun);
+    ann.take('R', near, { now: true });
+    expect(gun.parent).toBe(scene);
+    // a gesture played again before it is done says nothing of the first time
+    let first = 0, second = 0;
+    ann.gesture('Nod', { then: () => first++ });
+    run(cast, 0.3, undefined, true);
+    ann.gesture('Nod', { then: () => second++ });
+    run(cast, 4, undefined, true);
+    expect([first, second]).toEqual([0, 1]);
+    f.dispose();
+  });
+
+  it('a case is drawn out of a cupboard before it comes down, kept out of the boards, and laid flat on its back with its handle to the one who lays it', () => {
+    // a cupboard open towards her at shoulder height: a floor, a top, a back and two sides
+    const world: Solid[] = [
+      { at: new Vector3(0, 0.97, 0.73), size: new Vector3(0.7, 0.03, 0.36) },
+      { at: new Vector3(0, 1.6, 0.73), size: new Vector3(0.7, 0.03, 0.36) },
+      { at: new Vector3(0, 0.97, 0.92), size: new Vector3(0.7, 0.66, 0.03) },
+      { at: new Vector3(-0.36, 0.97, 0.73), size: new Vector3(0.03, 0.66, 0.36) },
+      { at: new Vector3(0.36, 0.97, 0.73), size: new Vector3(0.03, 0.66, 0.36) },
+    ];
+    const terrain = solidWorld(world), cast = new Cast({ terrain }), ann = cast.add(new Flexoid(PRESETS.Scrapper)), f = ann.flexoid, scene = new Object3D();
+    const bag = handled(new Object3D(), {
+      grasps: [{ handle: [0, 0, 0], thick: 0.022, either: true, round: true, arc: 100 }],
+      weight: [0, 0, 0.2],
+      box: { at: [0, 0, 0.2], size: [0.1, 0.44, 0.3] },
+      lies: { flat: { base: [-0.05, 0, 0.2], up: [1, 0, 0] } },
+    });
+    scene.add(ann.root, bag);
+    // standing on its end in it, the handle up, its back to the back of the cupboard
+    bag.position.set(-0.1, 1.37, 0.72);
+    bag.rotation.set(Math.PI / 2, Math.PI / 2, 0, 'YXZ');
+    ann.place(0, 0, 0);
+    run(cast, 0.3, undefined, true);
+    const box = { at: new Vector3(), size: new Vector3(0.1, 0.44, 0.3), turn: new Quaternion() }, hit = { t: 0, depth: 0, normal: new Vector3(), by: null as unknown };
+    const start = bag.getWorldPosition(new Vector3());
+    let deepest = 0, held = false, out: number | null = null;
+    const each = () => {
+      bag.updateWorldMatrix(true, false);
+      bag.matrixWorld.decompose(new Vector3(), box.turn, new Vector3());
+      box.at.set(0, 0, 0.2).applyMatrix4(bag.matrixWorld);
+      if (held && terrain.overlap!(box, [bag, ann.root], hit)) deepest = Math.max(deepest, hit.depth);
+      // where it was when it first came down below where it stood
+      const p = bag.getWorldPosition(new Vector3());
+      if (out === null && p.y < start.y - 0.1) out = p.z;
+    };
+    ann.take('R', bag, { keep: hanging, way: new Vector3(0, 0, -1), then: () => (held = true) });
+    run(cast, 4, each, true);
+    expect(f.holding('R')).toBe(bag);
+    // (the front of the cupboard at 0.55, the case 0.05 deep on the near side of its handle and on the far)
+    expect(out, 'out of the cupboard before it came down').toBeLessThan(0.55 - 0.05);
+    expect(deepest, 'kept out of the boards').toBeLessThan(0.01);
+    // laid flat at her right, its lid up and its handle to her
+    const spot = new Vector3(-0.45, 0.8, 0.45);
+    ann.put('R', spot, { lie: 'flat', face: ann });
+    run(cast, 3, undefined, true);
+    scene.updateWorldMatrix(true, true);
+    expect(f.holding('R')).toBeNull();
+    const q = bag.getWorldQuaternion(new Quaternion());
+    expect(new Vector3(1, 0, 0).applyQuaternion(q).y).toBeGreaterThan(0.999);
+    const handle = new Vector3(0, 0, -1).applyQuaternion(q).setY(0).normalize(), to = ann.at.clone().sub(spot).setY(0).normalize();
+    expect(handle.dot(to)).toBeGreaterThan(0.99);
+    expect(bag.localToWorld(new Vector3(-0.05, 0, 0.2)).distanceTo(spot)).toBeLessThan(1e-4);
+    f.dispose();
+  });
+
+  it('two sit on one couch, each on a seat of its own, and go with it when it is moved', () => {
+    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), ben = cast.add(new Flexoid(PRESETS.Knight)), scene = new Object3D();
+    const couch = handled(new Object3D(), { seats: [{ at: [0, 0.45, 0] }, { at: [0.7, 0.45, 0] }] });
+    scene.add(couch, ann.root, ben.root);
+    couch.position.set(1, 0, 2);
+    couch.rotation.y = Math.PI / 2;
+    // (she is nearer its far end, and has that; he has the other)
+    ann.place(0, 1.2).sit(couch, { now: true });
+    ben.sit(couch, { now: true });
+    const seated = (p: Performer) => (scene.updateMatrixWorld(true), p.flexoid.object.localToWorld(new Vector3(...p.flexoid.contacts('Sit')!.seat)));
+    const seat = (i: number) => (scene.updateMatrixWorld(true), couch.localToWorld(new Vector3(i * 0.7, 0.45, 0)));
+    cast.update(DT);
+    expect(seated(ann).distanceTo(seat(1))).toBeLessThan(0.002);
+    expect(seated(ben).distanceTo(seat(0))).toBeLessThan(0.002);
+    expect(ann.yaw).toBeCloseTo(Math.PI / 2, 5);
+    couch.position.x += 0.5;
+    couch.rotation.y += 0.3;
+    cast.update(DT);
+    expect(seated(ann).distanceTo(seat(1))).toBeLessThan(0.002);
+    expect(seated(ben).distanceTo(seat(0))).toBeLessThan(0.002);
+    expect(ben.yaw).toBeCloseTo(Math.PI / 2 + 0.3, 5);
+    ann.flexoid.dispose();
+    ben.flexoid.dispose();
+  });
+
+  it('a hand told to take what the scene has just moved out of it goes for it, and one the game puts in another hand stays there', () => {
+    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), ben = cast.add(new Flexoid(PRESETS.Knight)), scene = new Object3D(), cup = aCup(), told: string[] = [];
+    scene.add(ann.root, ben.root, cup);
+    ann.place(0, 0, 0);
+    ben.place(0, 1.1, Math.PI);
+    cast.on((e) => void ((e.kind === 'took' || e.kind === 'let') && told.push(`${e.who === ann ? 'ann' : 'ben'} ${e.kind}${e.kind === 'let' ? ': ' + e.why : ''}`)));
+    cup.position.set(-0.3, 0.9, 0.35);
+    ann.take('R', cup, { now: true });
+    run(cast, 0.5, undefined, true);
+    cup.position.set(-0.25, 0.95, 0.4);
+    let took = 0;
+    ann.take('R', cup, { then: () => took++ });
+    expect(took).toBe(0);
+    run(cast, 3, undefined, true);
+    expect([took, ann.flexoid.holding('R') === cup]).toEqual([1, true]);
+    expect(told).toEqual(['ann took', 'ann let: taken', 'ann took']);
+    // handed over, and the game puts it in his hand itself on the way: it is his, and given
+    let given = 0;
+    ann.give('R', ben, { then: () => given++ });
+    run(cast, 0.2, undefined, true);
+    ben.flexoid.hold(cup, 'L');
+    run(cast, 2, undefined, true);
+    expect([given, ben.flexoid.holding('L') === cup, ann.flexoid.holding('R')]).toEqual([1, true, null]);
+    ann.flexoid.dispose();
+    ben.flexoid.dispose();
+  });
+
+  it('what the scene knocks away as it is put down stays where the scene put it; what the game passes from hand to hand goes nowhere once let go, and what it took from a cart goes back there', () => {
+    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), ben = cast.add(new Flexoid(PRESETS.Knight)), scene = new Object3D(), cup = aCup(), told: string[] = [];
+    scene.add(ann.root, ben.root, cup);
+    ann.place(0, 0, 0);
+    ben.place(1.2, 0, Math.PI);
+    cast.on((e) => void (e.kind === 'let' && told.push(e.why)));
+    cup.position.set(-0.25, 1.0, 0.35);
+    ann.take('R', cup, { now: true });
+    run(cast, 0.5, undefined, true);
+    let put = 0;
+    ann.put('R', new Vector3(-0.3, 0.9, 0.45), { ease: 0, then: () => put++ });
+    cup.position.x += 0.4;
+    const knocked = cup.position.clone();
+    run(cast, 1, undefined, true);
+    expect([put, told, cup.position.distanceTo(knocked)]).toEqual([0, ['taken'], 0]);
+    // from her hand into his, and let go by both: in nothing, not back in her hand
+    const a = ann.flexoid, b = ben.flexoid, apple = new Object3D();
+    a.hold(apple, 'R');
+    b.hold(apple, 'L');
+    a.release('R');
+    b.release('L');
+    expect(apple.parent).toBeNull();
+    // out of a cart turned a little: back in it when the hand takes something else, and put down turned in its frame
+    const cart = new Object3D(), mug = aCup(), plate = new Object3D();
+    scene.add(cart, plate);
+    cart.add(mug);
+    cart.position.set(-0.4, 0.8, 0.4);
+    cart.rotation.y = 30 * DEG;
+    plate.position.set(-0.3, 1.0, 0.4);
+    a.hold(mug, 'R');
+    ann.take('R', plate, { now: true });
+    expect(mug.parent).toBe(cart);
+    cast.free(plate);
+    a.hold(mug, 'R');
+    ann.put('R', new Vector3(-0.2, 0.95, 0.35), { turn: new Euler(), then: () => put++ });
+    run(cast, 3, undefined, true);
+    expect([put, mug.parent === cart]).toEqual([1, true]);
+    expect(mug.quaternion.angleTo(new Quaternion())).toBeLessThan(DEG);
+    // taken where it is in the cart: the scene put in something else keeps it in the hand, the cart taken out of the
+    // scene takes it out of the hand with it
+    told.length = 0;
+    ann.take('R', mug, { now: true });
+    run(cast, 0.2, undefined, true);
+    new Object3D().add(scene);
+    run(cast, 0.1, undefined, true);
+    expect([a.holding('R') === mug, told]).toEqual([true, []]);
+    scene.remove(cart);
+    run(cast, 0.1, undefined, true);
+    expect([a.holding('R') ?? null, told]).toEqual([null, ['taken']]);
+    a.dispose();
+    b.dispose();
+  });
+
+  it('what the game puts on a shelf stays where it put it; a pistol passed to the other hand still goes back to its holster; 10 cm is 10 cm in a scaled model', () => {
+    const f = new Flexoid(PRESETS.Scrapper);
+    f.setPart('hip', 'holster');
+    const cast = new Cast(), ann = cast.add(f), scene = new Object3D(), shelf = new Object3D(), cup = aCup();
+    scene.add(ann.root, shelf);
+    shelf.position.set(1, 0.3, 1);
+    ann.place(0, 0, 0);
+    // one that was in nothing, the hand's own, put on a shelf by the game
+    ann.take('R', cup, { now: true });
+    run(cast, 0.3, undefined, true);
+    shelf.attach(cup);
+    const was = cup.getWorldPosition(new Vector3());
+    run(cast, 0.3, undefined, true);
+    expect(cup.getWorldPosition(new Vector3()).distanceTo(was)).toBeLessThan(1e-4);
+    expect(f.holding('R')).toBeNull();
+    // the pistol from one hand to the other, and that hand takes the cup
+    const gun = f.thing('hipR')!;
+    ann.take('R', gun, { now: true });
+    ann.take('L', gun, { now: true });
+    run(cast, 0.2, undefined, true);
+    scene.add(cup);
+    cup.position.set(0.2, 1.0, 0.45);
+    ann.take('L', cup, { now: true });
+    expect(gun.parent).toBe(f.carry.hipR!.node);
+    // a cup in a model in centimetres, and in one ten times as big: moved 3 cm it is still held, 30 cm it is not
+    for (const k of [0.01, 10]) {
+      const node = new Object3D(), c = aCup();
+      scene.add(node);
+      node.scale.setScalar(k);
+      node.add(c);
+      c.position.set(0.3 / k, 0.9 / k, 0.35 / k);
+      ann.take('L', c, { now: true });
+      run(cast, 0.3, undefined, true);
+      c.position.x += 0.03 / k;
+      run(cast, 0.1, undefined, true);
+      expect(f.holding('L')).toBe(c);
+      c.position.x += 0.3 / k;
+      run(cast, 0.1, undefined, true);
+      expect(f.holding('L')).toBeNull();
+    }
+    f.dispose();
+  });
+
+  it('what is cut short is still told, and once; a keep is its own take’s; what the scene takes away stays away', () => {
+    const world: (Solid | Mounted)[] = [], cast = new Cast({ terrain: solidWorld(world) });
+    const ann = cast.add(new Flexoid(PRESETS.Scrapper)), ben = cast.add(new Flexoid(PRESETS.Knight)), f = ann.flexoid;
+    const scene = new Object3D(), cup = aCup(), far = aCup(), told: string[] = [];
+    scene.add(ann.root, ben.root, cup, far);
+    ann.place(0, 0, 0);
+    ben.place(0, 1.15, Math.PI);
+    cup.position.set(-0.2, 1.0, 0.45);
+    far.position.set(-0.2, 1.0, 2.5);
+    const who = (p: Performer | null | undefined) => (p === ann ? 'ann' : p === ben ? 'ben' : 'nobody');
+    cast.on((e) => told.push(e.kind === 'let' ? `${who(e.who)} lets go: ${e.why}` : e.kind === 'took' ? `${who(e.who)} takes it from ${who(e.from)}` : `${who(e.who)}: ${e.kind}`));
+    const until = (ok: () => boolean) => {
+      for (let t = 0; t < 3 && !ok(); t += DT) cast.update(DT);
+    };
+    // put down, and the cast reset (or another takes it up) before it lies: the hold is still told of as over
+    const down = ann.root.localToWorld(new Vector3(-0.2, 0.95, 0.42));
+    ann.take('R', cup, { now: true });
+    ann.put('R', down);
+    until(() => !f.holding('R'));
+    cast.reset();
+    cast.update(DT);
+    ann.take('R', cup, { now: true });
+    ann.put('R', down);
+    until(() => !f.holding('R'));
+    ben.take('R', cup, { now: true });
+    cast.update(DT);
+    expect(told).toEqual(['ann takes it from nobody', 'ann lets go: reset', 'ann takes it from nobody', 'ann lets go: put', 'ben takes it from nobody']);
+    // taken out of the scene from a hand: it stays out
+    cup.removeFromParent();
+    cast.update(DT);
+    expect(ben.flexoid.holding('R')).toBeNull();
+    expect(cup.parent).toBeNull();
+    expect(told.slice(5)).toEqual(['ben lets go: taken']);
+    // and one that was in nothing, which the hand has as its own
+    const apple = aCup();
+    ben.take('R', apple, { now: true });
+    expect(apple.parent).toBe(ben.flexoid.grips.R);
+    cast.update(DT);
+    apple.removeFromParent();
+    cast.update(DT);
+    expect(ben.flexoid.holding('R')).toBeNull();
+    expect(apple.parent).toBeNull();
+    expect(told.slice(6)).toEqual(['ben takes it from nobody', 'ben lets go: taken']);
+    // a box on what one carries is not in one's own way
+    scene.add(cup);
+    world.push({ on: cup, at: [0, -0.065, 0], size: [0.08, 0.2, 0.08] });
+    ann.take('R', cup, { now: true });
+    const stood = ann.at.clone();
+    run(cast, 1, undefined, true);
+    expect(ann.at.distanceTo(stood)).toBeLessThan(0.01);
+    world.length = 0;
+    // a keep given with a take that came to nothing is gone with it
+    cast.free(cup);
+    let why = '';
+    ann.take('R', far, { keep: hanging, fail: (w) => (why = w) });
+    run(cast, 3, undefined, true);
+    expect(why).toBe('short');
+    ann.take('R', cup, { now: true });
+    expect(ann.has('R')!.keep).toBeNull();
+    // a gesture stopped just before its end says nothing, though it fades out past that
+    let nodded = 0;
+    ann.gesture('Nod', { then: () => nodded++ });
+    run(cast, 1, undefined, true);
+    ann.gesture(null);
+    run(cast, 1, undefined, true);
+    expect(nodded).toBe(0);
+    // a hand that is not there takes nothing, and nothing is told
+    f.setMissing({ hand: 'L' });
+    const n = told.length;
+    let none = '';
+    ann.take('L', cup, { now: true, fail: (w) => (none = w) });
+    cast.update(DT);
+    expect(none).toBe('short');
+    expect(f.holding('L')).toBeNull();
+    expect(f.holding('R')).toBe(cup);
+    expect(told.slice(n)).toEqual([]);
+    // handed to one who has a hand on one side only: it goes to the hand there is
+    cast.free(cup);
+    ben.take('R', cup, { now: true });
+    let given = 0;
+    ben.give('R', ann, { then: () => given++ });
+    run(cast, 3, undefined, true);
+    expect(given).toBe(1);
+    expect(f.holding('R')).toBe(cup);
+    // and a give to one who leaves the cast is given up on: the hand comes back with it
+    let failed = 0;
+    ann.give('R', ben, { fail: () => failed++ });
+    run(cast, 0.2, undefined, true);
+    cast.remove(ben);
+    run(cast, 1, undefined, true);
+    expect(failed).toBe(1);
+    expect(f.holding('R')).toBe(cup);
+    expect(ann.busy).toBe(false);
+    f.dispose();
+    ben.flexoid.dispose();
+  });
+
+  it('a give the other falls short of in the very frame the giver sends its hand elsewhere says nothing', () => {
+    // too far apart to meet: in which frame the other's reach falls short, and then that frame with the giver's hand sent on
+    const once = (k: number) => {
+      const cast = new Cast(), a = cast.add(new Flexoid(PRESETS.Knight)), b = cast.add(new Flexoid(PRESETS.Detective)), scene = new Object3D(), cup = new Object3D();
+      scene.add(a.root, b.root, cup);
+      a.place(0, 0, 0);
+      b.place(0, 2.6, Math.PI);
+      cup.position.set(0.25, 1.0, 0.35);
+      a.take('L', cup, { now: true });
+      let i = 1, failed = 0;
+      a.give('L', b, { fail: () => (failed = i) });
+      for (; i < 200 && !failed; i++) {
+        if (i === k) a.reach('L', new Vector3(0.3, 1.1, 0.4));
+        cast.update(DT);
+      }
+      a.flexoid.dispose();
+      b.flexoid.dispose();
+      return failed;
+    };
+    const n = once(0);
+    expect(n).toBeGreaterThan(1);
+    expect(once(n)).toBe(0);
+  });
+
+  it('a give either side goes on from is over, an errand that is overtaken says nothing even in the frame it was due, and a clip baked again still says when it is done', () => {
+    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), ben = cast.add(new Flexoid(PRESETS.Knight)), f = ann.flexoid;
+    const scene = new Object3D(), cup = aCup(), far = aCup(), told: string[] = [];
+    scene.add(ann.root, ben.root, cup, far);
+    ann.place(0, 0, 0);
+    ben.place(0, 1.15, Math.PI);
+    far.position.set(-0.2, 1.0, 3);
+    const who = (p: Performer | null | undefined) => (p === ann ? 'ann' : p === ben ? 'ben' : 'nobody');
+    cast.on((e) => told.push(e.kind === 'let' ? `${who(e.who)} lets go: ${e.why}` : e.kind === 'took' ? `${who(e.who)} takes it from ${who(e.from)}` : `${who(e.who)}: ${e.kind}`));
+    const arm = (p: Performer) => (p as unknown as { arms: Record<'R', { on: unknown; weight: number }> }).arms.R;
+    const n = { given: 0, failed: 0 };
+    const give = (from: Performer, to: Performer) => from.give('R', to, { hand: 'R', then: () => n.given++, fail: () => n.failed++ });
+    ann.take('R', cup, { now: true });
+    // his hand sent elsewhere on the way: it is given up on, and hers comes back with it
+    give(ann, ben);
+    run(cast, 0.15, undefined, true);
+    ben.reach('R', null);
+    run(cast, 2, undefined, true);
+    expect(n).toEqual({ given: 0, failed: 1 });
+    expect([f.holding('R'), arm(ann).weight]).toEqual([cup, 0]);
+    // hers: nothing is said, and his comes back without it
+    give(ann, ben);
+    run(cast, 0.15, undefined, true);
+    ann.reach('R', null);
+    run(cast, 2, undefined, true);
+    expect(n).toEqual({ given: 0, failed: 1 });
+    expect([f.holding('R'), arm(ben).weight]).toEqual([cup, 0]);
+    // his sent on the moment he has it: it is given all the same, and her hand comes back
+    let off = cast.on((e) => void (e.kind === 'took' && e.who === ben && ben.reach('R', null)));
+    give(ann, ben);
+    run(cast, 3, undefined, true);
+    off();
+    expect(n).toEqual({ given: 1, failed: 1 });
+    expect([ben.flexoid.holding('R'), arm(ann).weight]).toEqual([cup, 0]);
+    // and the giver's sent on the moment it has let go: that errand is its own, and comes to its end
+    let short = 0;
+    off = cast.on((e) => void (e.kind === 'let' && e.who === ben && e.why === 'given' && ben.take('R', far, { fail: () => short++ })));
+    give(ben, ann);
+    run(cast, 4, undefined, true);
+    off();
+    expect([n.given, short, f.holding('R')]).toEqual([2, 1, cup]);
+    // given again while the first give is on its way: the second is the give, and the first says nothing
+    give(ann, ben);
+    run(cast, 0.15, undefined, true);
+    give(ann, ben);
+    run(cast, 3, undefined, true);
+    expect([n.given, n.failed, ben.flexoid.holding('R')]).toEqual([3, 1, cup]);
+    // and to a hand that has something: by the grasp all the same, nothing jumping into it
+    const full = aCup();
+    scene.add(full);
+    ann.take('R', full, { now: true });
+    give(ben, ann);
+    let leapt = -1, at = cup.getWorldPosition(new Vector3());
+    run(cast, 3, () => {
+      const p = cup.getWorldPosition(new Vector3());
+      if (leapt < 0 && f.holding('R') === cup) leapt = p.distanceTo(at);
+      at = p;
+    }, true);
+    expect(n.given).toBe(4);
+    expect(leapt).toBeGreaterThanOrEqual(0);
+    expect(leapt).toBeLessThan(0.005);
+    cast.free(full);
+    // two hands that are done in the same frame, the first sending the other elsewhere: the other's take says nothing
+    cast.free(cup);
+    cup.position.set(0.2, 1.0, 0.45);
+    const b = aCup();
+    scene.add(b);
+    b.position.set(-0.2, 1.0, 0.45);
+    ben.place(3, 0);
+    let x = 0, y = 0;
+    ann.take('L', cup, { then: () => ann.reach('R', new Vector3(-0.3, 1.2, 0.4), { then: () => x++ }) });
+    ann.take('R', b, { then: () => y++ });
+    run(cast, 3, undefined, true);
+    expect([x, y]).toEqual([1, 0]);
+    // a hand that has something takes something else by its grasp all the same: nothing jumps into it
+    const c = aCup();
+    scene.add(c);
+    c.position.set(-0.25, 0.95, 0.5);
+    let jump = -1, was = c.position.clone();
+    ann.take('R', c);
+    run(cast, 3, () => {
+      const p = c.getWorldPosition(new Vector3());
+      if (jump < 0 && f.holding('R') === c) jump = p.distanceTo(was);
+      was = p;
+    }, true);
+    expect(jump).toBeGreaterThanOrEqual(0);
+    expect(jump).toBeLessThan(0.005);
+    // a gesture and a clip baked again for new proportions as they play: each says when it is done
+    ann.reach('R', null, { ease: 0 });
+    let pointed = 0, bowed = 0;
+    ann.gesture('Point', { then: () => pointed++ });
+    ann.play('Bow', { then: () => bowed++ });
+    run(cast, 0.3, undefined, true);
+    f.setBody({ height: 1.9 });
+    run(cast, 6);
+    expect([pointed, bowed, ann.busy]).toEqual([1, 1, false]);
+    // and the other hand and back again as a clip plays, and that clip played again
+    let struck = 0;
+    ann.play('Attack', { then: () => struck++ });
+    run(cast, 0.2, undefined, true);
+    f.setLeftHanded(true);
+    f.setLeftHanded(false);
+    run(cast, 4);
+    ann.play('Attack', { then: () => struck++ });
+    run(cast, 4);
+    expect([struck, ann.busy]).toEqual([2, false]);
+    // one who leaves the cast as a give comes to nothing in its fail: only that one leaves, and its eyes and hands are its own again
+    ann.watch(ben);
+    ann.give('L', ben, { fail: () => cast.remove(ann) });
+    cast.update(DT);
+    cast.remove(ann);
+    expect(cast.all).toEqual([ben]);
+    expect([f.firmly.L, f.firmly.R]).toEqual([false, false]);
+    f.dispose();
+    ben.flexoid.dispose();
+  });
+
+  it('a seat is had from when one is sent to it, one who sits gets up to go elsewhere, and a reset stands everyone up', () => {
+    const couch = handled(new Object3D(), { seats: [{ at: [0, 0.45, 0] }, { at: [0.7, 0.45, 0] }] });
+    const cast = new Cast({ terrain: solidWorld([{ on: couch, at: [0.35, 0, -0.1], size: [1.5, 0.45, 0.7] }]) });
+    const ann = cast.add(new Flexoid(PRESETS.Scrapper)), ben = cast.add(new Flexoid(PRESETS.Knight)), scene = new Object3D();
+    scene.add(couch, ann.root, ben.root);
+    couch.position.set(0, 0, 2);
+    const seated = (p: Performer) => (scene.updateMatrixWorld(true), p.flexoid.object.localToWorld(new Vector3(...p.flexoid.contacts('Sit')!.seat)));
+    const seat = (i: number) => (scene.updateMatrixWorld(true), couch.localToWorld(new Vector3(i * 0.7, 0.45, 0)));
+    // both nearer its right-hand seat, and sent in the same frame: the first has it, the other the one left
+    ann.place(0.9, 3.4, Math.PI);
+    ben.place(0.5, 3.6, Math.PI);
+    ann.sit(couch);
+    ben.sit(couch);
+    run(cast, 15);
+    expect(seated(ann).distanceTo(seat(1))).toBeLessThan(0.002);
+    expect(seated(ben).distanceTo(seat(0))).toBeLessThan(0.002);
+    // sent to the seat that is his: she says it is taken, and stays as she is
+    let why = '';
+    ann.sit(couch, { seat: 0, fail: (w) => (why = w) });
+    run(cast, 0.5, undefined, true);
+    expect(why).toBe('taken');
+    expect([ann.fixed, ann.flexoid.playing]).toEqual([true, 'Sit']);
+    // told how to stand as she gets up, and then sent somewhere: she gets up, and goes
+    let walked = 0;
+    ann.rise();
+    run(cast, 0.3, undefined, true);
+    ann.stand('Idle');
+    ann.goTo(1.4, 3.6, { then: () => walked++ });
+    run(cast, 12);
+    expect(walked).toBe(1);
+    expect([ann.seat, ann.fixed]).toEqual([null, false]);
+    // sent somewhere while he sits: he gets up and goes
+    let gone = 0;
+    ben.goTo(-1, 4, { then: () => gone++ });
+    run(cast, 12);
+    expect(gone).toBe(1);
+    expect([ben.seat, ben.fixed]).toEqual([null, false]);
+    expect(Math.hypot(ben.at.x + 1, ben.at.z - 4)).toBeLessThan(0.1);
+    // and a reset has one who sits standing before her seat, where nothing pushes her
+    ann.sit(couch, { now: true });
+    expect(ann.flexoid.playing).toBe('Sit');
+    cast.reset();
+    expect([ann.seat, ann.fixed, ann.flexoid.playing]).toEqual([null, false, 'Idle']);
+    const stood = ann.at.clone();
+    run(cast, 0.5, undefined, true);
+    expect(ann.at.distanceTo(stood)).toBeLessThan(0.01);
+    expect(ann.at.z - seat(1).z).toBeGreaterThan(0.25);
+    ann.flexoid.dispose();
+    ben.flexoid.dispose();
+  });
+
+  it('a bench at a table is drawn in once whoever sits on it, one stopped as it sits down stands where it stood, and one just up gets round the table', () => {
+    const table: Solid & { size: Vector3 } = { at: new Vector3(0, 0, 2.6), size: new Vector3(1.6, 0.75, 0.8) };
+    const bench = handled(new Object3D(), { seats: [{ at: [-0.35, 0.45, 0], tuck: 0.2 }, { at: [0.35, 0.45, 0], tuck: 0.2 }] });
+    const cast = new Cast({ terrain: solidWorld([table, { on: bench, at: [0, 0, -0.05], size: [1.2, 0.45, 0.35] }]) });
+    const ann = cast.add(new Flexoid(PRESETS.Scrapper)), ben = cast.add(new Flexoid(PRESETS.Knight)), scene = new Object3D();
+    scene.add(bench, ann.root, ben.root);
+    // pulled out from the table: the front of it half a metre from the edge
+    bench.position.set(0, 0, 1.68);
+    ann.place(-0.5, 0.6, 0);
+    ben.place(0.5, 0.6, 0);
+    let sat = 0, drew: Performer | null = null;
+    cast.on((e) => void (e.kind === 'moved' && (drew ??= e.who)));
+    ann.sit(bench, { then: () => sat++ });
+    ben.sit(bench, { then: () => sat++ });
+    run(cast, 15);
+    expect(sat).toBe(2);
+    expect(bench.position.z).toBeCloseTo(1.88, 3);
+    // a reset now would stand each before its seat as it stood to sit, out of the table
+    for (const p of [ann, ben]) expect(inside(table, p.standing())).toBeLessThan(-0.05);
+    // the one who did not draw it in gets up first: it pushes it back, the other on it, and stands out of the table
+    const first = drew === ann ? ben : ann, second = first === ann ? ben : ann;
+    first.rise();
+    run(cast, 6);
+    expect(bench.position.z).toBeCloseTo(1.68, 3);
+    expect(inside(table, first.at)).toBeLessThan(-0.05);
+    expect(second.fixed).toBe(true);
+    second.rise();
+    run(cast, 6);
+    expect(bench.position.z).toBeCloseTo(1.68, 3);
+    // just up from it, right up against the table: round it to the far side, and nowhere into it
+    let there = 0, deepest = -1;
+    second.goTo(0, 3.4, { then: () => there++ });
+    run(cast, 15, () => (deepest = Math.max(deepest, inside(table, second.at))));
+    expect(there).toBe(1);
+    expect(deepest).toBeLessThan(-0.05);
+    // told how to stand in the last moment of getting up, that is how it stands even where it is then put somewhere
+    ben.sit(bench, { now: true });
+    ben.rise();
+    for (let t = 0; t < 8 && ben.seat; t += DT) cast.update(DT);
+    expect([ben.seat, ben.busy]).toEqual([null, true]);
+    ben.stand('Wait');
+    ben.place(2, 0);
+    expect([ben.stance, ben.flexoid.playing]).toEqual(['Wait', 'Wait']);
+    // stopped by a reset as it comes back onto the seat: it stands where it stood to sit, not in the table
+    ann.sit(bench);
+    let stood: Vector3 | null = null;
+    run(cast, 15, () => void (ann.seat && !stood && ((stood = ann.at.clone()), cast.reset())), true);
+    expect(stood).not.toBeNull();
+    expect(inside(table, ann.at)).toBeLessThan(-0.1);
+    // and with no clip to get up with, it is up at once, and goes where it is sent
+    cast.remove(ann);
+    const f = ann.flexoid, alone = new Cast(), cal = alone.add(f, { play: (name, o) => (name === 'StandUp' ? null : f.play(name, o)) });
+    scene.add(cal.root);
+    let up = 0, went = 0;
+    cal.sit({ at: new Vector3(0, 0.45, -2), yaw: 0 }, { now: true, then: () => up++ });
+    expect(up).toBe(1);
+    cal.rise({ then: () => up++ });
+    cal.goTo(1, -1, { then: () => went++ });
+    run(alone, 8);
+    expect([up, went, cal.seat]).toEqual([1, 1, null]);
+    f.dispose();
+    ben.flexoid.dispose();
+  });
+
+  it('a bench drawn in by one who then goes from the cast is pushed back by the next up, who walks off from behind it', () => {
+    const table: Solid & { size: Vector3 } = { at: new Vector3(0, 0, 2.6), size: new Vector3(1.6, 0.75, 0.8) };
+    const bench = handled(new Object3D(), { seats: [{ at: [-0.35, 0.45, 0], tuck: 0.2 }, { at: [0.35, 0.45, 0], tuck: 0.2 }] });
+    const cast = new Cast({ terrain: solidWorld([table, { on: bench, at: [0, 0, -0.05], size: [1.2, 0.45, 0.35] }]) });
+    const ann = cast.add(new Flexoid(PRESETS.Scrapper)), ben = cast.add(new Flexoid(PRESETS.Knight)), scene = new Object3D();
+    scene.add(bench, ann.root, ben.root);
+    bench.position.set(0, 0, 1.68);
+    ann.place(-0.5, 0.6, 0);
+    ben.place(0.5, 0.6, 0);
+    let sat = 0, drew: Performer | null = null;
+    cast.on((e) => void (e.kind === 'moved' && (drew ??= e.who)));
+    ann.sit(bench, { then: () => sat++ });
+    ben.sit(bench, { then: () => sat++ });
+    run(cast, 15);
+    expect([sat, bench.position.z.toFixed(2)]).toEqual([2, '1.88']);
+    const stays = drew === ann ? ben : ann;
+    cast.remove(drew!);
+    stays.rise();
+    run(cast, 6);
+    expect(bench.position.z).toBeCloseTo(1.68, 3);
+    expect(inside(table, stays.at)).toBeLessThan(-0.05);
+    let back = 0;
+    stays.goTo(stays === ann ? -0.5 : 0.5, 0.6, { then: () => back++ });
+    run(cast, 15);
+    expect(back).toBe(1);
+    ann.flexoid.dispose();
+    ben.flexoid.dispose();
+  });
+
+  it('a bench is drawn in once the one still coming to it goes elsewhere, and one who gets up as another draws it in waits and pushes it back', () => {
+    const table: Solid & { size: Vector3 } = { at: new Vector3(0, 0, 2.6), size: new Vector3(1.6, 0.75, 0.8) };
+    const bench = handled(new Object3D(), { seats: [{ at: [-0.35, 0.45, 0], tuck: 0.2 }, { at: [0.35, 0.45, 0], tuck: 0.2 }] });
+    const cast = new Cast({ terrain: solidWorld([table, { on: bench, at: [0, 0, -0.05], size: [1.2, 0.45, 0.35] }]) });
+    const ann = cast.add(new Flexoid(PRESETS.Scrapper)), ben = cast.add(new Flexoid(PRESETS.Knight)), scene = new Object3D();
+    scene.add(bench, ann.root, ben.root);
+    bench.position.set(0, 0, 1.68);
+    ann.place(-0.5, 0.6, 0);
+    ben.place(2.5, -3, 0);
+    let sat = 0;
+    ann.sit(bench, { then: () => sat++ });
+    ben.sit(bench, { then: () => sat++ });
+    for (let t = 0; t < 30 && !(sat && !ann.busy); t += DT) cast.update(DT);
+    // the one it waited for goes elsewhere: then it is drawn in
+    expect([sat, bench.position.z.toFixed(2)]).toEqual([1, '1.68']);
+    ben.goTo(3, -3);
+    run(cast, 15, undefined, true);
+    expect(bench.position.z).toBeCloseTo(1.88, 3);
+    ann.rise();
+    run(cast, 8);
+    expect(bench.position.z).toBeCloseTo(1.68, 3);
+    // ben sits, ann sits last and draws it in, and ben gets up while she does
+    ben.sit(bench, { now: true, seat: 1 });
+    ann.sit(bench, { seat: 0 });
+    for (let t = 0; t < 30 && bench.position.z < 1.72; t += DT) cast.update(DT);
+    let hips = -1;
+    ben.rise();
+    run(cast, 10, () => (hips = Math.max(hips, inside(table, ben.flexoid.getBone('Hips').getWorldPosition(new Vector3())))));
+    expect(bench.position.z).toBeCloseTo(1.68, 3);
+    expect(hips).toBeLessThan(-0.05);
+    expect(inside(table, ben.at)).toBeLessThan(-0.05);
+    ann.flexoid.dispose();
+    ben.flexoid.dispose();
+  });
+
+  it('a bench is not drawn in under one sitting down, nor into one standing before it; sat again at a stroke it is as far in; what it was at as it sat is overtaken by getting up', () => {
+    const table: Solid & { size: Vector3 } = { at: new Vector3(0, 0, 2.6), size: new Vector3(1.6, 0.75, 0.8) };
+    const bench = handled(new Object3D(), { seats: [{ at: [-0.35, 0.45, 0], tuck: 0.2 }, { at: [0.35, 0.45, 0], tuck: 0.2 }] });
+    const cast = new Cast({ terrain: solidWorld([table, { on: bench, at: [0, 0, -0.05], size: [1.2, 0.45, 0.35] }]) });
+    const ann = cast.add(new Flexoid(PRESETS.Scrapper)), ben = cast.add(new Flexoid(PRESETS.Knight)), scene = new Object3D();
+    scene.add(bench, ann.root, ben.root);
+    bench.position.set(0, 0, 1.68);
+    // the two sit together: it does not move while either is sitting down
+    ann.place(-0.5, 0.6, 0);
+    ben.place(0.5, 0.6, 0);
+    let under = 0, z = bench.position.z;
+    ann.sit(bench);
+    ben.sit(bench);
+    run(cast, 20, () => ((under += [ann, ben].some((p) => p.state === 'acting') ? Math.abs(bench.position.z - z) : 0), (z = bench.position.z)), true);
+    expect(under).toBe(0);
+    expect(bench.position.z).toBeCloseTo(1.88, 3);
+    // sat again at a stroke on the same seat, and up: it is pushed back, and he stands out of the table
+    ann.rise();
+    run(cast, 8);
+    ben.sit(bench, { now: true, seat: 1 });
+    expect(bench.position.z).toBeCloseTo(1.68, 3);
+    ben.rise();
+    run(cast, 8);
+    // one stands right before a seat: who sits on the other waits to draw it in until that one has gone
+    ben.place(0.35, 2.03, Math.PI);
+    const stood = ben.at.clone();
+    ann.place(-0.5, 0.6, 0);
+    ann.sit(bench, { seat: 0 });
+    run(cast, 15, undefined, true);
+    expect(bench.position.z).toBeCloseTo(1.68, 3);
+    expect(ben.at.distanceTo(stood)).toBeLessThan(0.02);
+    ben.goTo(2, 0);
+    run(cast, 10, undefined, true);
+    expect(bench.position.z).toBeCloseTo(1.88, 3);
+    ann.sit(bench, { now: true, seat: 0 });
+    ann.rise();
+    run(cast, 8);
+    expect(bench.position.z).toBeCloseTo(1.68, 3);
+    expect(inside(table, ann.at)).toBeLessThan(-0.05);
+    // a clip played as it sits is overtaken by getting up to go elsewhere
+    ann.sit(bench, { now: true });
+    let played = 0;
+    ann.play('Startled', { then: () => played++ });
+    run(cast, 0.6, undefined, true);
+    ann.goTo(-2, 0);
+    run(cast, 10);
+    expect(played).toBe(0);
+    ann.flexoid.dispose();
+    ben.flexoid.dispose();
+  });
+
+  it('a chair in a row at a table is come to by the gap a body fits; one held up at a corner by a child in the way still gets to its seat', () => {
+    // three chairs 0.38 m short of a table: in by the end of the row, and along between the chairs and the table
+    const world: (Solid | Mounted)[] = [{ at: new Vector3(0, 0, 1.2), size: new Vector3(3, 0.75, 0.8) }], cast = new Cast({ terrain: solidWorld(world) }), scene = new Object3D();
+    const chairs = [-0.7, 0, 0.7].map((x) => {
+      const c = handled(new Object3D(), { seats: [{ at: [0, 0.45, -0.05], tuck: 0.2 }] });
+      c.position.set(x, 0, 0.22);
+      scene.add(c);
+      world.push({ on: c, size: [0.46, 0.45, 0.4] });
+      return c;
+    });
+    const ann = cast.add(new Flexoid(PRESETS.Knight)), kid = cast.add(new Flexoid({ ...PRESETS.Scrapper, body: { ...PRESETS.Scrapper.body, height: 1.2 } }));
+    scene.add(ann.root, kid.root);
+    kid.place(4, -2, 0);
+    let sat = 0;
+    ann.place(0, -1, 0).sit(chairs[1], { then: () => sat++ });
+    run(cast, 20);
+    expect(sat).toBe(1);
+    // a bench at a table, and a child standing still at the far end of the gap between them: the one sent round the
+    // table to the near seat comes past the table's corner to it
+    const table = { at: new Vector3(0, 0, 2.6), size: new Vector3(1.6, 0.75, 0.8) }, bench = handled(new Object3D(), { seats: [-0.55, 0, 0.55].map((x) => ({ at: [x, 0.45, 0] as [number, number, number], tuck: 0.2 })) });
+    const room = new Cast({ terrain: solidWorld([table, { on: bench, at: [0, 0, -0.05], size: [1.6, 0.45, 0.35] }]) });
+    scene.add(bench);
+    bench.position.set(0, 0, 1.68);
+    cast.remove(ann);
+    cast.remove(kid);
+    const ben = room.add(ann.flexoid), cal = room.add(kid.flexoid);
+    cal.place(-0.7, 1.95, 0);
+    ben.place(0.3, 3.24, Math.PI).sit(bench, { seat: 2, then: () => sat++ });
+    run(room, 20);
+    expect(sat).toBe(2);
+    ann.flexoid.dispose();
+    kid.flexoid.dispose();
+  });
+
+  it('a bench is drawn in with one standing behind it or beside it; a seat that is part of nothing, sat on again at a stroke, is as far in', () => {
+    const table: Solid & { size: Vector3 } = { at: new Vector3(0, 0, 2.6), size: new Vector3(1.6, 0.75, 0.8) };
+    const bench = handled(new Object3D(), { seats: [{ at: [-0.35, 0.45, 0], tuck: 0.2 }, { at: [0.35, 0.45, 0], tuck: 0.2 }] });
+    const cast = new Cast({ terrain: solidWorld([table, { on: bench, at: [0, 0, -0.05], size: [1.2, 0.45, 0.35] }]) });
+    const ann = cast.add(new Flexoid(PRESETS.Scrapper)), ben = cast.add(new Flexoid(PRESETS.Knight)), scene = new Object3D();
+    scene.add(bench, ann.root, ben.root);
+    bench.position.set(0, 0, 1.68);
+    for (const [x, z] of [[0, 1.2], [1.0, 1.68]]) {
+      ben.place(x, z, Math.PI);
+      ann.place(-0.5, 0.6, 0).sit(bench, { seat: 0 });
+      run(cast, 15);
+      expect(bench.position.z).toBeCloseTo(1.88, 3);
+      ann.rise();
+      run(cast, 8);
+      expect(bench.position.z).toBeCloseTo(1.68, 3);
+    }
+    const seat: Seat = { at: new Vector3(0, 0.45, -2), yaw: 0, tuck: 0.2 };
+    ben.place(3, 0);
+    ann.place(0, -3, 0).sit(seat);
+    run(cast, 15);
+    const sat = ann.at.clone();
+    expect(sat.z).toBeGreaterThan(-1.8);
+    ann.sit(seat, { now: true });
+    run(cast, 1, undefined, true);
+    expect(ann.at.distanceTo(sat)).toBeLessThan(0.002);
+    ann.flexoid.dispose();
+    ben.flexoid.dispose();
+  });
+
+  it('a seat turned on a thing that is mirrored faces the way it is turned there; a way to sit asked for as it sits down is how it sits once down', () => {
+    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), scene = new Object3D();
+    const couch = handled(new Object3D(), { seats: [{ at: [0, 0.45, 0], turn: 90 }] }), chair = handled(new Object3D(), { seats: [{ at: [0, 0.45, -0.05], tuck: 0.2 }] });
+    scene.add(couch, chair, ann.root);
+    // turned to the couch's own +X, which is the scene's -X
+    couch.scale.x = -1;
+    ann.sit(couch, { now: true });
+    expect(Math.sin(ann.yaw)).toBeCloseTo(-1, 3);
+    // and asked to wave as it sits down on a chair with a tuck: it sits, is drawn in, and waves sitting
+    chair.position.set(0, 0, -1.03);
+    let sat = 0;
+    ann.place(0, -2.2, 0).sit(chair, { then: () => sat++ });
+    run(cast, 20, () => void (ann.flexoid.playing === 'SitDown' && ann.stance !== 'Wave' && ann.play('Wave')));
+    expect([sat, +chair.position.z.toFixed(3), ann.flexoid.playing]).toEqual([1, -0.83, 'Wave']);
+    // seated, a SitDown the game plays itself is a clip like any other: a way to sit asked for meanwhile comes at once
+    ann.play('SitDown');
+    run(cast, 0.2, undefined, true);
+    ann.stand('Sit');
+    expect(ann.flexoid.playing).toBe('Sit');
+    // with no clip to sit down with, one asked for as it slides back onto the seat is played once, not again once down
+    cast.remove(ann);
+    const f = ann.flexoid, alone = new Cast();
+    let waves = 0, asked = false;
+    const cal = alone.add(f, { play: (name, o) => (name === 'SitDown' ? null : (name === 'Wave' && waves++, f.play(name, o))) });
+    scene.add(cal.root);
+    cal.place(0, -2.2, 0).sit(chair, { then: () => sat++ });
+    run(alone, 20, () => void (cal.seat && !asked && ((asked = true), cal.stand('Wave'))));
+    expect([sat, waves, f.playing]).toEqual([2, 1, 'Wave']);
+    f.dispose();
+  });
+
+  it('a box on something mirrored is as big as ever, and one on what a body carries is not in its way', () => {
+    const chair = new Object3D(), bag = new Object3D();
+    chair.position.set(1, 0, 0);
+    chair.scale.x = -1;
+    const t = solidWorld([{ on: chair, size: [1, 1, 1] }, { on: bag, size: [0.2, 0.2, 0.2] }]);
+    const [s] = t.solids!() as (Solid & { size: Vector3 })[];
+    expect(s.size.toArray()).toEqual([1, 1, 1]);
+    const box = { at: new Vector3(1.3, 0.5, 0), size: new Vector3(0.1, 0.1, 0.1), turn: new Quaternion() }, hit = { t: 0, depth: 0, normal: new Vector3(), by: null as unknown };
+    expect(t.overlap!(box, [], hit)?.depth).toBeCloseTo(0.25, 5);
+    expect(t.solids!()).toHaveLength(2);
+    expect(t.solids!([bag])).toHaveLength(1);
   });
 });

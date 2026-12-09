@@ -1,8 +1,8 @@
 // The set of the example scene: a flat with a door, a table, a couch and a counter, the few things on them, and what
 // of it is solid. Plain shapes, as the rest of the demo's props: a game brings its own.
 import * as THREE from 'three';
-import { handled, handlingOf } from '../../src';
-import type { ClipContacts, Solid } from '../../src';
+import { handled } from '../../src';
+import type { ClipContacts, Mounted, Solid } from '../../src';
 import { drawn } from './stage';
 
 const mat = (color: string, rough = 0.85, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
@@ -39,14 +39,15 @@ export const COUNTER = { x: 1.95, z: -2.28, w: 2.3, h: 0.9, d: 0.62 };
 
 export class Flat {
   readonly root = new THREE.Group();
-  /** What nobody walks through, as it stands now. */
-  readonly solids: Solid[] = [];
+  /** What nobody walks through, and what a thing in a hand is kept out of: boxes where they stand, and boxes on what moves. */
+  readonly solids: (Solid | Mounted)[] = [];
   readonly door = new THREE.Group();
   readonly cupboard = new THREE.Group();
   /** Where a hand takes the cupboard's door. */
   readonly handle = new THREE.Object3D();
-  /** Where the case is laid on the counter, and how. */
-  readonly counterTop = { at: new THREE.Vector3(COUNTER.x + 0.05, COUNTER.h + 0.05, COUNTER.z + 0.24), turn: new THREE.Euler(0, Math.PI, Math.PI / 2, 'YXZ') };
+  /** Where the case is laid on the counter (the middle of its back), and where the burger stands on its plate. */
+  readonly counterSpot = new THREE.Vector3(COUNTER.x + 0.05, COUNTER.h, COUNTER.z + 0.04);
+  readonly plateTop = new THREE.Vector3(TABLE.x + 0.4, TABLE.h + 0.016, TABLE.z - 0.14);
   /** The things that are handled: each is made as a held thing is (`src/hold.ts`), and has a place it lies when nobody has it. */
   readonly burger = group();
   readonly cup = group();
@@ -132,6 +133,13 @@ export class Flat {
     this.cupboard.position.set(cab.x - cab.w / 2, cab.y, -R.z + cab.d);
     this.handle.position.set(0.54, 0.12, 0.03);
     this.cupboard.add(box(WHITE, 0.6, cab.h, 0.025, 0.3, cab.h / 2, 0), box(STEEL, 0.02, 0.14, 0.02, 0.54, 0.12, 0.022), this.handle);
+    // (what a case is kept out of on its way out: the boards and the door that stays shut. The one that swings is not
+    // solid: it would sweep whoever opens it aside, and is out of the way once it is open)
+    const back = -R.z + cab.d / 2;
+    this.solid(cab.x, back, cab.w, 0.03, cab.d, 0, cab.y - 0.015);
+    this.solid(cab.x, back, cab.w, 0.03, cab.d, 0, cab.y + cab.h - 0.015);
+    for (const sx of [-1, 1]) this.solid(cab.x + (sx * cab.w) / 2, back, 0.03, cab.h, cab.d, 0, cab.y);
+    this.solid(cab.x + 0.3, -R.z + cab.d, 0.6, cab.h, 0.025, 0, cab.y);
     // (an upright bar: the fist goes round it thumb up, the knuckles to the door)
     // (a bar the fist turns about as the door swings)
     handled(this.handle, { grasps: [{ handle: [0, 0, 0], front: [0, 0, -1], thick: 0.02, round: true, arc: 80 }] });
@@ -146,10 +154,20 @@ export class Flat {
     this.cup.add(cyl(RED, 0.04, 0.03, 0.15, 0, 0.01, 0), cyl(WHITE, 0.042, 0.042, 0.012, 0, 0.09, 0), cyl(WHITE, 0.004, 0.004, 0.1, 0, 0.14, 0, 6));
     // a phone, flat along the fingers
     this.phone.add(box(BLACK, 0.009, 0.07, 0.145, 0, 0, 0.02), box(mat('#7fb7d9', 0.3), 0.002, 0.06, 0.125, 0.005, 0, 0.02));
-    // a case carried by its handle: the handle lies in the fist, the case hangs the way the knuckles face
-    // (the lid is hung at the edge away from the handle)
+    // a case carried by its handle: the handle lies in the fist, the case on the handle's +Z side, its weight in the
+    // middle of it. It stands on its far end, the handle up, and lies flat on its back, the lid up. The clasps are
+    // where a hand opens it. (the lid is hung at the edge away from the handle)
     // (taken from above the handle or from either side of it, not from inside the case)
-    handled(this.bag, { grasps: [{ handle: [0, 0, 0], thick: 0.022, either: true, round: true, arc: 100 }] });
+    handled(this.bag, {
+      grasps: [{ handle: [0, 0, 0], thick: 0.022, either: true, round: true, arc: 100 }],
+      weight: [0, 0, 0.2],
+      mass: 6,
+      box: { at: [0, 0, 0.2], size: [0.1, 0.44, 0.3] },
+      base: [0, 0, 0.35],
+      up: [0, 0, -1],
+      lies: { flat: { base: [-0.05, 0, 0.2], up: [1, 0, 0] } },
+      spots: { clasp: [0.05, 0.1, 0.06] },
+    });
     handled(this.bat, { grasps: [{ handle: [0, 0, 0], thick: 0.038, round: true }] });
     this.lid.position.set(0, 0, 0.35);
     this.lid.add(box(CASE, 0.045, 0.44, 0.3, 0.0225, 0, -0.15), box(BRASS, 0.01, 0.05, 0.03, 0.046, 0.12, -0.28), box(BRASS, 0.01, 0.05, 0.03, 0.046, -0.12, -0.28));
@@ -160,63 +178,53 @@ export class Flat {
     root.add(plate, cyl(WHITE, 0.1, 0.07, 0.012, T.x - 0.3, T.h + 0.006, T.z + 0.1, 20), box(mat('#d8d2c2'), 0.2, 0.004, 0.14, T.x - 0.05, T.h + 0.002, T.z + 0.18));
     // where each lies when nobody has it (the burger and the cup stand up on the table, the case stands in the cupboard)
     this.home(this.burger, root, new THREE.Vector3(T.x + 0.4, T.h + 0.055, T.z - 0.14), new THREE.Euler());
-    this.home(this.cup, root, new THREE.Vector3(T.x + 0.3, T.h + 0.065, T.z + 0.14), new THREE.Euler());
-    this.home(this.bag, root, new THREE.Vector3(cab.x - 0.3, cab.y + 0.4, -R.z + 0.18), new THREE.Euler(Math.PI / 2, Math.PI / 2, 0, 'YXZ'));
+    this.home(this.cup, root, new THREE.Vector3(T.x + 0.4, T.h + 0.065, T.z + 0.14), new THREE.Euler());
+    // (standing on the shelf, its back to the door)
+    this.home(this.bag, root, new THREE.Vector3(cab.x - 0.3, cab.y + 0.015 + 0.35, -R.z + 0.24), new THREE.Euler(Math.PI / 2, Math.PI / 2, 0, 'YXZ'));
+    // (the phone lies by the plate when nobody has it)
+    this.home(this.phone, root, new THREE.Vector3(T.x - 0.05, T.h + 0.0045, T.z + 0.3), new THREE.Euler(0, 0, Math.PI / 2));
     this.reset();
   }
 
-  private solid(x: number, z: number, w: number, h: number, d: number, yaw = 0): void {
-    this.solids.push({ at: new THREE.Vector3(x, 0, z), size: new THREE.Vector3(w, h, d), yaw });
+  private solid(x: number, z: number, w: number, h: number, d: number, yaw = 0, y = 0): void {
+    this.solids.push({ at: new THREE.Vector3(x, y, z), size: new THREE.Vector3(w, h, d), yaw });
   }
-  private home(o: THREE.Object3D, parent: THREE.Object3D, at: THREE.Vector3, turn: THREE.Euler): void {
+  /** Where something lies, or stands, when the scene begins: in what, where, and turned how. */
+  home(o: THREE.Object3D, parent: THREE.Object3D, at: THREE.Vector3, turn: THREE.Euler): void {
     this.homes.set(o, { parent, at, turn });
   }
 
-  /** A chair made to a seated body's measure, in that body's own space: under it where the clip has it sit. */
-  chair(c: ClipContacts): THREE.Group {
+  /**
+   * A chair made to a seated body's measure, in that body's own space: under it where the clip has it sit, and said
+   * to be sat on there. `tuck`: it stands pulled out from a table, and is drawn in by that much once it is sat on.
+   */
+  chair(c: ClipContacts, tuck?: number): THREE.Group {
     const from = (c.back ? c.back[2] : c.seat[2] - 0.15) - 0.03, to = c.seat[2] + (c.depth ?? 0.35), y = c.seat[1];
     const g = group(box(WOOD, 0.46, 0.05, to - from, 0, y - 0.025, (from + to) / 2));
     for (const x of [-0.2, 0.2]) for (const z of [from + 0.03, to - 0.03]) g.add(box(WOOD, 0.04, y - 0.05, 0.04, x, (y - 0.05) / 2, z));
     if (c.back) g.add(box(WOOD, 0.46, 0.34, 0.03, 0, c.back[1] - 0.05, c.back[2] - 0.02), box(WOOD, 0.04, c.back[1] - y, 0.03, -0.2, (c.back[1] + y) / 2, c.back[2] - 0.02), box(WOOD, 0.04, c.back[1] - y, 0.03, 0.2, (c.back[1] + y) / 2, c.back[2] - 0.02));
-    return g;
+    return handled(g, { seats: [{ at: c.seat, tuck }] });
   }
-  /** A couch to the same measure: the one who sits on it is at one end. */
+  /** A couch to the same measure: the one who sits on it is at one end, and there is room for another at the other. */
   couch(c: ClipContacts): THREE.Group {
     const from = (c.back ? c.back[2] : c.seat[2] - 0.15) - 0.04, to = c.seat[2] + (c.depth ?? 0.35) + 0.04, y = c.seat[1], w = 1.9, x = 0.55;
-    return group(
+    const seats = [{ at: c.seat }, { at: [1.25, c.seat[1], c.seat[2]] as const }];
+    return handled(group(
       box(CLOTH, w, y - 0.1, to - from, x, (y - 0.1) / 2, (from + to) / 2),
       box(CUSHION, w / 2 - 0.02, 0.1, to - from - 0.02, x - w / 4, y - 0.05, (from + to) / 2 + 0.01),
       box(CUSHION, w / 2 - 0.02, 0.1, to - from - 0.02, x + w / 4, y - 0.05, (from + to) / 2 + 0.01),
       box(CLOTH, w, 0.62, 0.2, x, y + 0.16, from - 0.1),
       box(CLOTH, 0.2, y + 0.18, to - from + 0.2, x - w / 2 - 0.1, (y + 0.18) / 2, (from + to) / 2 - 0.1),
       box(CLOTH, 0.2, y + 0.18, to - from + 0.2, x + w / 2 + 0.1, (y + 0.18) / 2, (from + to) / 2 - 0.1),
-    );
+    ), { seats });
   }
 
-  /** Everything back where the scene finds it: the door shut, the things in their places, the case closed. */
-  /**
-   * How the case is turned while it is carried, whichever way the hand that has it would turn it: its weight under
-   * its handle. For `performer.keep`: the scene says how its thing hangs, and the hand goes round to suit.
-   */
-  readonly hung = (thing: THREE.Object3D, out: THREE.Quaternion): THREE.Quaternion => {
-    const weight = _hv.set(0, 0, 1).applyQuaternion(thing.getWorldQuaternion(out));
-    return out.premultiply(_hq.setFromUnitVectors(weight, _hd.set(0, -1, 0)));
-  };
-
+  /** Everything back where the scene finds it: the door shut, the things and the furniture in their places, the case closed. */
   reset(): void {
     this.door.rotation.y = this.cupboard.rotation.y = 0;
     this.lid.rotation.y = 0;
     this.glow.intensity = 0;
     for (const o of this.homes.keys()) this.put(o);
-    this.phone.removeFromParent();
-  }
-  /** Where a thing lies when nobody has it. */
-  homeOf(o: THREE.Object3D): THREE.Vector3 {
-    return this.homes.get(o)!.at;
-  }
-  /** Where it stands there: the place its base is put down on. */
-  standOf(o: THREE.Object3D): THREE.Vector3 {
-    return this.homeOf(o).clone().add(new THREE.Vector3(...(handlingOf(o)?.base ?? [0, 0, 0])));
   }
   /** A thing put back in its place, or laid somewhere else in the set. */
   put(o: THREE.Object3D, at?: THREE.Vector3, turn?: THREE.Euler): void {
@@ -228,4 +236,3 @@ export class Flat {
   }
 }
 
-const _hv = new THREE.Vector3(), _hd = new THREE.Vector3(), _hq = new THREE.Quaternion();

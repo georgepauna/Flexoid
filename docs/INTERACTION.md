@@ -356,8 +356,10 @@ nothing of each other; nothing here is in an exported file, which has the baked 
 
 The pieces above are each one thing laid over a clip. A flexoid that plays a scene needs several of them at once and
 in the right order, and it needs to be told things at the height a scene is written at: go there, face her, look at
-that, take this. `Cast` is everyone who acts in one place together with the place (`terrain`, `solids`); `cast.add(f)`
-gives a `Performer`, and `cast.update(dt)` each frame stands in for every flexoid's own `update`:
+that, take this. `Cast` is everyone who acts in one place together with the place: `new Cast({ terrain })`, where the
+terrain is the game's world as far as the cast asks it (the ground, what is solid, whether a box is clear;
+`solidWorld(boxes)` makes one from boxes). `cast.add(f)` gives a `Performer`, and `cast.update(dt)` each frame stands
+in for every flexoid's own `update`:
 
 1. every performer **thinks**: a turn goes on, a walk takes its next step towards the next mark of its way (the speed
    through `Locomotion`, bent round the others by `steer`), a clip that has run out hands back to the stance;
@@ -365,58 +367,121 @@ gives a `Performer`, and `cast.update(dt)` each frame stands in for every flexoi
 3. every performer **settles**: the push from the others, the last hand's breadth to its place, `keepOut` of what is
    solid, the ground; then the eyes are told where to look, `f.update(dt)` moves the clip and the face on, the
    `Planter` holds the feet, and last `leanTrunk`, `turnChest`, `turnHead` and, for each hand, `handTo` are laid over
-   the clip: a hand that reaches, and a hand that has a thing which says how it is carried.
+   the clip: a hand that reaches, and a hand that has a thing which says how it is carried;
+4. what each hand has is put where the hand has it (`cast.write`), kept out of what is solid, and what was put down
+   comes to lie; then what happened in the frame is told (`cast.on`).
 
 | call | what it does |
 |---|---|
 | `place(x, z, yaw)` | there at a stroke |
 | `stand(name)` | how it stands, sits or lies from now on when it has nothing else to do (a looping clip; default `Idle`) |
 | `play(name, { hold, then })` | a one-shot with the whole body, then the stance again; a clip with `CLIP_INFO.into` goes on into that and stays (the stance is kept for later); a looping clip is `stand` |
-| `goTo(x, z, { pace, face, care, straight, then })` | walks there round `cast.solids`, then turns to `face` (radians, or a `Sight`) |
-| `turnTo(face, then)` | on the spot: under 14° a shuffle with no clip, more with `TurnLeft`/`TurnRight` once or several times, the yaw spread evenly over them |
-| `sit(seat, { pace, care, now, then })` | walks to the front of the seat, turns its back to it and sits down (`SitDown` into `Sit`); `now` seats it at a stroke; a seat with `tuck` is then drawn in |
-| `rise({ then })` | gets up (`StandUp`) to stand before the seat, having pushed a drawn-in one back first |
+| `goTo(x, z, { pace, face, care, straight, then })` | walks there round `cast.solids`, then turns to `face` (radians, or a `Sight`); one who sits gets up first |
+| `turnTo(face, then)` | on the spot: under 14° a shuffle with no clip, more with `TurnLeft`/`TurnRight` once or several times, the yaw spread evenly over them; one who sits gets up first |
+| `sit(on, { seat, pace, care, now, then, fail })` | walks to the front of a seat, turns its back to it and sits down (`SitDown` into `Sit`); `on` is a thing that says where it is sat on (`handled(chair, { seats })`; `seat`: which, default the nearest that is nobody else's) or a bare `Seat`; `now` seats it at a stroke (and `then` at once); a seat with `tuck` is then drawn in; `fail('taken')` where the seat is somebody else's |
+| `rise({ then })` | gets up (`StandUp`) to stand before the seat, having pushed a drawn-in one back first; told again while it gets up, only the `then` changes |
 | `halt()` | stops and stands |
 | `watch(sight, { head, chest, firm })` | eyes, head and chest on it until `watch(null)` |
-| `reach(hand, sight, { ease, turn, pole, wrist, grasp, then })` | the hand goes there and stays until `reach(hand, null)`; `then` when it is there; on a thing that says where it is taken hold of, the hand goes to those spots and closes (`grasp: false`: to its origin, the hand as it is) |
-| `take(hand, thing, { ease, look, hold, then })` | the hand goes to the thing, closes on it (`f.hold`) and comes back with it |
-| `put(hand, sight, { ease, look, onto, turn, then })` | the hand takes what it holds there, lets go and comes back; the thing is left a child of `onto`, on its `base` and the right way up if it says so |
-| `keep(hand, turn)` | says how the thing in that hand is turned in the scene while it is held (`turn(thing, out)`, asked each frame): the hand goes round to suit; `null`: it goes as the hand does |
-| `give(hand, to, { hand, ease, look, then })` | both reach to between their shoulders, the thing changes hands when both are there, both come back |
+| `reach(hand, sight, { ease, turn, pole, wrist, grasp, then, fail })` | the hand goes there and stays until `reach(hand, null)`; `then` when it is there, `fail` if it cannot get there; on a thing that says where it is taken hold of, the hand goes to those spots and closes (`grasp: false`: to its origin, the hand as it is) |
+| `take(hand, thing, { ease, look, hold, now, keep, way, by, then, fail })` | the hand goes to the thing, closes on it (`f.hold`) and comes back with it, drawing it out along `way` first where it would catch; `now`: in the hand at a stroke; `keep`: how it is held while it is (below); one already in that hand: the hand comes back from whatever it was doing, and `then` at once |
+| `put(hand, sight, { ease, look, onto, turn, lie, face, then, fail })` | the hand takes what it holds there, lets go and comes back; the thing stays in what it is in (or is left in `onto`), on its `base` and the right way up if it says so, or laid one of the ways it `lies`, its side turned to `face` |
+| `keep(hand, keep)` | says how the thing in that hand is held where that is not the hand's to say: for the hold it has, or else the next it takes; it ends with that hold; `null`: it goes as the hand does |
+| `give(hand, to, { hand, ease, look, then, fail })` | both reach to between their shoulders, the thing changes hands when both are there, both come back; the other takes it with a hand it has; a hand sent elsewhere ends it (the giver's says nothing, the other's is `fail` until it has the thing, and `then` once it has, even by a `take` of its own) |
+| `has(hand)` | what the hand has as the cast sees it: the thing, its keep, how fast it goes, whether it has caught on something |
+| `gesture(name, { part, loop, fade, mirror, then })` | `flexoid.gesture`, and `then` once one that plays once has played out |
 | `cast.free(thing)` | out of whoever's hand has it, to stay where it is (a thing knocked away, a hand that lets go in a clip) |
+| `cast.holder(thing)` | who has it in a hand, if anybody |
+| `cast.reset()` | everyone with nothing to do and nothing in hand, standing in their stance where they are (one who sat, before its seat); the scene's things are not moved |
+| `cast.remove(p)` | out of the cast, what its hands had let go of where they had it (`freed`), a `give` with it given up on (`fail`), a bench it drew in left to another on it, and the flexoid's eyes, hands, arms, head, trunk and feet the clip's again |
+| `cast.on(fn)` | told of everything that happens, at the end of each `update` (`cast.events` has the last frame's) |
 
 `fixed = true` is for one who sits or lies on something: it is not pushed, not kept out of solids (its chair is one)
 and its feet are left to the clip. `sit` sets it and `rise` clears it.
 
 **What is done, and then.** Everything that takes time takes a `then`, called once when it has happened: arrived and
-turned, the clip played out, seated, up, the hand there, the thing taken, put down or handed over. It is called last
-in the frame, so what it asks for begins with the next one. A command that is overtaken (a `goTo` while another is
-on its way, a `halt`) drops the `then` of the one it replaces. A frame of no time (`cast.update(0)`, a game that is
+turned, the clip played out, seated, up, the hand there, the thing taken, put down or handed over. It is called in
+the frame it happens in: of walking, turning, a clip, sitting down and getting up as that one's part of the frame
+begins, of the hands and gestures once the arms are laid on. A command that is overtaken (a `goTo` while another is
+on its way, a `halt`, the same hand sent elsewhere, getting up while it sits down or plays a clip, `cast.reset`) drops the `then` of the one it replaces, even one
+already due in the same frame. A `then` may take one of the cast out or add one: the others still have their frame.
+A clip or a gesture that is baked again under it (`setBody`) goes on, and so does what is to be said of it. A frame of no time (`cast.update(0)`, a game that is
 paused) moves nothing on and calls nothing.
 
-**Sitting.** A `Seat` is the top of the thing under the hips and the way the sitter faces. The body is set on it seat
+A hand can be sent where it does not get to. Once it should have arrived it has 0.6 s to come within 5 cm (for a body
+of 1.75 m) of the place; one that has no `then` waiting (it was there and lost it, or was sent with none) has 0.25 s.
+Then a `short` event is told and `fail` is called with `'short'` in place of `then`. Of `take`, `put` and `give` the
+fingers close on nothing and the hand comes back; a plain `reach` stays reaching, for the caller to call back. A hand
+that is not there (`config.missing`, with no false hand) takes nothing: its `take` fails at once. Stand within reach
+first: an arm and a bow of the trunk.
+
+**What happened.** `cast.on(fn)` is told, at the end of each `update` and in the order it came about:
+
+| event | when |
+|---|---|
+| `took` `{ who, hand, thing, from }` | a hand closed on it (`from`: the one whose hand it was in, itself where it was its other hand) |
+| `let` `{ who, hand, thing, why, velocity }` | a hold ended: `put` once it lies (or is taken up or moved before it does), `given` (another hand took it), `freed` (`cast.free`, `cast.remove`, or a hand that took something else), `taken` (the scene moved it), `reset` |
+| `short` `{ who, hand, thing, by }` | a hand gave up, `by` metres short |
+| `blocked` `{ who, hand, thing, by }` | what it carries has caught on something solid and it stands until it is clear |
+
+**The game's things.** The game owns its objects; a performer borrows a thing's place only while a hand has it. A
+thing in the scene stays in what it is in while it is held: each frame the cast puts it where the hand has it through
+`cast.write(thing, matrix, 'held')`, the default writing it into its parent's frame (`writeInto`). A game whose things
+are physics bodies or networked gives its own `write` and moves them there, the object itself as well before it
+returns: the cast reads the thing back the next frame, and one that is not where it was written was moved by the
+scene. Only a thing that is in nothing, or is part of one of the cast (the holster's pistol), goes into the hand as
+its child; let go, it goes into `cast.loose` (default what its holder stands in) where the hand had it. A thing the
+scene moves (10 cm or more), puts in something else or takes out of the scene while it is held is out of the hand at
+the next frame, where the scene put it (`let`, `taken`; one the game has put in another's hand is that one's), even in
+the frame a hand was to take it, give it or put it down (that hand comes back, and says nothing). One the game puts in
+a hand itself (`f.hold`) from something in the scene (a cart) goes back into that when it is let go, and a `turn` it is
+put down with is in that frame; from a character (another's hand), it goes into nothing. A hand that takes something while it has something else
+goes to it by its grasp all the same, and lets go of the other where it is (an outfit's pistol goes back to its holster). Every hold the cast told of ends in one
+`let`, whatever cuts it short. `cast.reset()` lets go of everything, stops every gesture, stands everyone in their
+stance (one who sat before its seat, as it would have got up) and forgets every reach, look, seat and keep; putting
+the set back as it began (the chair that was drawn in, the case that was laid down) is the scene's.
+
+**Sitting.** A seat is data on the thing: `handled(chair, { seats: [{ at, turn, tuck }] })`, the top of it under the
+middle of the hips in its own space and the way the sitter faces (`turn` degrees from its own +Z, in its own frame:
+mirrored with a thing that is mirrored). It is read where
+the thing is each frame, so the sitter goes with a seat on something that moves, and a couch has a seat for each who
+sits on it: `sit(couch)` takes the nearest nobody else has, and has it from that moment, so two sent at once go to
+two seats; where every seat is somebody's, `fail('taken')` is called and it stays as it is. One who sits and is sent
+somewhere (`goTo`, `turnTo`, `sit` elsewhere) gets up first. A bare `Seat` (`{ at, yaw }` in the scene) is a seat on
+nothing. The body is set on it seat
 to seat (`f.contacts('Sit').seat`), so a chair of any height takes a body of any size, the feet hanging or the knees
 high by the difference. `SitDown` begins standing over the feet where `Sit` has them, 0.41 leg lengths ahead of the
-seated root: `sit` walks to that spot (the solid of the seat itself, and of a table the spot is right up against, are
-no obstacle to this one walk), turns to the seat's `yaw`, and as the clip fades in the root goes back that step in the
-same fifth of a second, so the feet stay where they stood. `rise` is the same backwards. The `Planter` lets go of the
+seated root: `sit` walks to that spot (the solid of the seat itself, and of a table the spot is right up against,
+hold it no nearer than the spot lies on the last leg of this one walk), turns to the seat's `yaw`, and as the clip fades in the root goes back that step in the
+same fifth of a second, so the feet stay where they stood. A stance asked for as it sits down (`stand`, a looping
+`play`) is how it sits once down; the sitting down goes on, and `then` comes. `rise` is the same backwards. The `Planter` lets go of the
 feet over a moment when it is switched off, not at a stroke, so nothing jumps as the body becomes `fixed`.
 
-A chair at a table stands pulled out, or nobody could step in before it. `tuck` on the `Seat` is how far its sitter
-draws it in once seated (metres, the way it faces), with `chair` (the `Object3D`) and `solid` (its box in
-`cast.solids`) to go along: the hands go down to the sides of the seat, the body, the chair, the solid and the seat's
-own `at` slide in together in two hitches (0.8 s for 20 cm) with the feet let go, and the hands come back. `rise`
-pushes back by as much first, and `place` puts a chair back that its sitter is taken off at a stroke. While it goes
-the performer is `busy`.
+A chair at a table stands pulled out, or nobody could step in before it. `tuck` on the seat is how far its sitter
+draws it in once seated (metres, the way it faces): the hands go down to the sides of the seat, and the chair, moved
+through `cast.write(chair, matrix, 'part')`, slides in with the body in two hitches (0.8 s for 20 cm), the feet let
+go; then the hands come back. Its solid goes with it where it is mounted on it (`solidWorld([{ on: chair, at, size
+}])`; a box mounted on a thing is in the way of everyone but the one carrying that thing). `rise` pushes back by as
+much first. The cast keeps how far each thing is drawn in, whoever drew it. A thing several sit on (a bench at a
+table) is drawn in once the last of those sent to it has sat: not while another is on the way to it (or getting up
+from elsewhere to come), sitting down or getting up, nor into the legs of one who stands right before a seat (ahead
+of it as far as one stands up from it, within a body's breadth to the side; one behind it or beside it does not hold it
+up), so one who sat is owed it and draws it in when they are gone. It is pushed back by the first to get up, with whoever still sits on
+it; one who gets up while it is being drawn in waits for that first. One taken out of the cast leaves it to another
+on it, or on the way to it; one `place`d (or sat at a stroke somewhere else), to another sitting on it. Where there is
+nobody, `place` and `cast.remove` leave the thing as it is, and `cast.reset()` every one: the scene puts it back, and
+the cast forgets it was drawn in. Sat again at a stroke on what it sits on (or on the same bare `Seat`), it is as far
+in as it was.
+While it goes the performer is `busy`.
 
 **Things in hands.** `take`, `put` and `give` are `reach` with the moment worked out: the thing is the hand's when
 the hand is there, not at a time a scene guessed. While a hand is on its way the eyes go with it (`look: false`
 leaves them where they were), and the head does not go down further for a trunk that bows to the thing. What is put
-down keeps the turn it had in the hand unless `turn` says how it lies. In `give` the other takes it with the empty
-hand that is nearer; the two stand within about 1.2 m of each other first. A hand that is to stay on a thing that
+down keeps the turn it had in the hand unless `turn` says how it lies (or `lie`, below). In `give` the other takes it with the empty
+hand that is nearer (where both are full, the nearer, by its grasp all the same); the two stand within about 1.2 m of each other first. A hand that is to stay on a thing that
 moves (a door's handle while the door swings) is a plain `reach` on the handle's `Object3D`, let go when the game says.
 
-**A thing that says how it is handled** (`handled(thing, { grasps, mouth, tip, base, up, level })`,
+**A thing that says how it is handled** (`handled(thing, { grasps, mouth, tip, base, up, level, weight, mass, box,
+lies, spots, seats })`,
 `src/handling.ts`). A plain `Object3D` is held by its origin in the fist, turned as the fist is. One that declares its
 handling is met by the hand instead:
 
@@ -442,14 +507,21 @@ handling is met by the hand instead:
   after it is taken and blended with what the clip does with the arm. Seated, it is kept over the lap. Walking, sitting
   down, turning: it stays within a degree or two of upright, as far as a wrist turns.
 - **Following the hand, or not.** Everything else goes as the hand does: a burger is turned with the hand from the
-  moment it leaves the plate, and the arm is posed for the hand, not the hand for the thing. Where a thing is turned
-  by something that is not the hand, the scene says so and a flexoid only has to know that it is:
-  `performer.keep(hand, turn)`, where `turn(thing, out)` is asked each frame with the thing as the hand alone would
-  have it and gives the turn it is to have (a case that hangs has its weight under its handle:
-  `demo/preview/flat.ts`, `hung`). The hand is solved as ever, then turned to hold the thing so, the grip point where
-  it was: a `round` handle turns in the fist for what of the turn is about its own length (5 rad/s at most, within its
-  `arc`; `flexoid.regrip`), and the wrist does the rest. So a case stays upright through the swing of the arm that
-  carries it, and stays as it stood while it is lifted off a shelf. `keep(hand, null)` when it is put down.
+  moment it leaves the plate, and the arm is posed for the hand, not the hand for the thing. Where a thing is held by
+  something that is not the hand, a `Keep` says how: `keep(thing, wants, out, by)` is asked each frame with the
+  thing where the hand alone would have it (`wants`, in the scene) and the grip point (`by`), and puts where it is to
+  be in `out`. `hanging` is the one there is: the thing's `weight` under the grip point, so a case hangs from its
+  handle. Give it with the take (`take(hand, case, { keep: hanging })`) or with `keep(hand, …)`; it ends with that
+  hold. The hand is solved as ever, then turned to hold the thing so, the grip point where it was: a `round` handle
+  turns in the fist for what of the turn is about its own length (5 rad/s at most, within its `arc`;
+  `flexoid.regrip`), and the wrist does the rest. So a case stays upright through the swing of the arm that carries
+  it. One that is not as it is kept when it is taken comes round to it over 0.4 s once it is out from where it lay;
+  one that is (a case standing on a shelf, taken by its handle) is kept from the first.
+- **Out from where it was, and clear of things.** A thing with a `box` is drawn out first, where coming straight back
+  to the hip would take it through something (`terrain.sweep`, `overlap`): along `way` (default up, 0.2 m at most;
+  `by` metres at most, 0.5 with a `way`), as far as clears it. While it is carried it is kept out of what is solid:
+  pushed out the shortest way, the hand with it, and let back smoothly; where the arm cannot follow (a case that has
+  caught on a doorframe) the one who carries it stands until it is clear, and `blocked` is told.
 - **At the mouth.** A clip that brings its hand to the mouth (`CLIP_INFO[name].hands` with `mouth: true`: `Drink`,
   `Eat`) is read for how near the mouth its hand is, and by that much the thing's own `mouth` point is taken to the
   lips of this head, wherever the head is turned at that moment (`f.mouthAt`, in the head bone's space), tipped by
@@ -460,7 +532,10 @@ handling is met by the hand instead:
 - **Which hand.** Such a clip goes with the hand that holds something when only one does, mirrored if that is not
   its own (`mouthHand`): nobody says `mirror: true` for a cup in the left hand any more.
 - **Put down.** `put` stands it on its `base` at the spot, its `up` up, turned as it was about that, eases the last
-  of it flat (`cast.lay`), opens the fingers off it and only then takes the hand away. Told how it is to lie (`turn`),
+  of it flat (`cast.lay`), opens the fingers off it and only then takes the hand away. `lie: 'flat'` lays it one of
+  the ways it `lies` instead (a case on its back), and `face` turns its side (its `mouth`, or its own -Z) to a way, a
+  place, or someone where they stand. `spot(thing, 'clasp')` is a named point of it for a hand or the eyes to go to.
+  Told how it is to lie (`turn`, `lie`),
   a `round` handle turns in the fist on the way, to the side of it the arm comes from once it lies so (`bestGrip`
   with `as`): a case that hung from the hand is laid flat with the hand along its edge, not with the wrist bent back.
 - **Handed over.** The one who takes it does so by a grasp of its own, and the giver's fingers open as the other's
@@ -474,8 +549,23 @@ chord near its rim) and what it does not (fingers on top and the thumb underneat
 **The way.** `wayRound(from, to, solids, room)` is the shortest way by the corners of the solids, each grown by the
 room a body takes (a visibility graph; a set has a handful of solids, so nothing is cached). A solid that the start
 or the goal lies nearer to than that room is grown by next to nothing instead, so that a mark right at a table or in
-a doorway can be gone to. What is overhead or under 12 cm high is not in the way. Where there is no way, it goes
-straight, and `keepOut` holds it at the edge. On the way a mark is passed at 0.3 m and the last one gone to: the
+a doorway can be gone to; its corners are still marked as far off as `keepOut` holds a body, so that one standing
+right up against it (just up from a chair at the table) can get round it. The first leg comes no nearer to anything
+than the start lies, the last no nearer than the goal, and those between keep half the room off at least: nobody goes
+further into a table than they began. Walking it, what the goal is right up against holds it no nearer than the goal
+lies on the last leg and once there (so one steered round somebody does not cut across the table), and a solid it
+stood right up against as it set off (the table, the chair it has just pushed back)
+keeps it no nearer than it stood, until it is as far off as anything keeps it, so nothing shoves it as it starts.
+What is overhead or under 12 cm high is not in the way. Where there is no way, it looks again, keeping off each only
+as far as a body is held off it (a doorway narrower than the room it is given, a chair pulled out from its table, a
+gap of a third of a metre between a row of chairs and the table) and what it stood right up against from the start
+on, and what the goal lies right up against on the last leg, as near as it is let (as near as it lies); and then once
+more letting those nearer still. Where there is still none, it goes straight, and `keepOut` holds it at the edge. On
+the way a mark is passed at 0.3 m (where straight on from there to the next would go nearer something than a body is
+kept, it goes along the way a step ahead instead). One that has come no nearer the next mark for over a second, a
+solid in the straight way to it (steered round the others to behind something), looks for the way again from where it
+stands; one held up for half a second on the last leg (at a corner of what the goal lies against, steered round
+somebody standing past the mark) is held only out of that, where the goal is not behind it. The last mark is gone to: the
 speed comes down over the last steps (never under half the slowest gait's, or the legs would stand still short of the
 place), it has arrived within 0.1 m or when it has walked past, and what is left is slid away in a tenth of a second
 as the clip comes to a stand. From a standstill it turns first when the way lies more than 75° to a side.
@@ -487,8 +577,9 @@ go, and taken up again only under 110° so that it does not flicker at the edge.
 sixth and a quarter of a second. `looks` has the degrees for whoever wants to see them.
 
 **The reach.** `handTo` with a weight that eases in and out (`ease` seconds; 0 is there at once). Where the thing is
-further from the shoulder than nine tenths of the arm, the trunk bows to it by what is missing over the shoulder's
-height above the waist, to 35° at most: a burger across a table, a case on a counter.
+further from the shoulder than nine tenths of the arm, the trunk bows to it about the waist, towards it, as far as
+brings the shoulder within reach, to about 50° at most (`BOW`): a burger across a table takes a deeper bow than a
+thing as far off at the height of the chest.
 
 **The arm under a hand that has a turn** (`handTo`, `src/world/legs.ts`; `reachTo`, `src/anim/reach.ts`). The arm is
 solved for the hand as a whole, in the order an arm does it. The elbow goes round the line from shoulder to wrist to
@@ -525,7 +616,10 @@ level or takes it to the mouth: that is laid over the clip by the acting layer. 
 as one: they do not each find their own place, a thing too wide for the hand is held by its edge, and nothing is
 changed from one grasp to another in the hand. Two hands on one thing (a tray, a box) are the `Carrier`'s, not this. A chair is drawn in after sitting and
 pushed back before rising; nobody pulls one out from under a table to sit on it, so it still has to stand pulled out
-to begin with. Nothing opens a door by itself: the scene swings it, with a hand on the handle if it likes. While a
+to begin with. Nothing opens a door by itself: the scene swings it, with a hand on the handle if it likes, and lets go
+when it likes; a door that swings is best left out of the solids, or it sweeps whoever opens it aside. The bow is at
+the waist, not at the hips over planted feet, so a thing low and well in on a table is out of reach sooner than it
+would be for a person (`fail`): stand nearer, or take it with the hand on its side. While a
 gesture plays the face is the gesture's own unless `expression.face` is set. A watched thing in the watcher's own
 hand turns the head down to the hand, which is seldom meant. Two who are sent to the same mark push each other off it.
 

@@ -596,35 +596,41 @@ A light blow is taken standing (`balance.tilt(yaw)` is how far the trunk gives),
 For flexoids that play a scene (walk to a mark, turn to someone, look at them, lay a hand on a thing, say a line) there is a `Cast`: everyone in one place, and what stands in that place. Each flexoid in it is a `Performer` that is told what to do and does it with its own legs, neck and eyes.
 
 ```ts
-import { Cast } from 'flexoid';
+import { Cast, handled, hanging, solidWorld } from 'flexoid';
 import { Vector3 } from 'three';
 
-const cast = new Cast({ solids: [{ at: new Vector3(0, 0, 1), size: new Vector3(1.3, 0.74, 0.8) }] });   // a table: nobody walks through it
+const table = { at: new Vector3(0, 0, 1), size: new Vector3(1.3, 0.74, 0.8) };   // a box: nobody walks through it
+// a chair says where it is sat on (and draws in 20 cm under the table once it is), and its box goes where it goes
+handled(chairMesh, { seats: [{ at: [0, 0.45, 0], tuck: 0.2 }] });
+const cast = new Cast({ terrain: solidWorld([table, { on: chairMesh, at: [0, 0, 0], size: [0.46, 0.45, 0.46] }]) });
 const ann = cast.add(annFlexoid), ben = cast.add(benFlexoid);
-const chair = { at: new Vector3(1.5, 0.45, 1), yaw: -Math.PI / 2 };   // the top of a seat, and the way its sitter faces
-// (with tuck: 0.2, chair: mesh, solid: itsBox, whoever sits down on it draws it 20 cm in under the table, and pushes it back before getting up)
-ben.sit(chair, { now: true });                 // found seated; nothing pushes one who sits
+ben.sit(couch, { now: true });                 // found seated, on the nearest of its seats that is nobody else's; nothing pushes one who sits
 ann.place(-2, -3, 0);
 
 ann.goTo(0.9, 0.3, { face: ben, then: () => ann.take('R', cup) });   // round the table, slowing into the last steps, then turned to Ben
 ann.watch(ben);                                // eyes first, then the head, then the chest, each as far as it goes
 ben.watch(ann, { firm: true });                // the eyes stay on her whatever his clip does with them
-ann.take('R', cup, { then: () => annFlexoid.gesture('Drink') });     // the hand goes to it, has it, and then it is drunk from: by the hand that has it, the straw to the lips
-ann.give('R', ben);                            // both reach, and it changes hands where they meet, the right way up
-ben.put('L', new Vector3(0.6, 0.8, 1));        // put down there on its base, and left in the scene
-ann.keep('R', hangs).take('R', briefcase);     // a thing the scene turns: hangs(thing, out) says how (its weight under the handle), the hand goes round to suit
+ann.take('R', cup, { then: () => ann.gesture('Drink') });   // the hand goes to it, has it, and then it is drunk from: by the hand that has it, the straw to the lips
+ann.give('R', ben, { fail: () => annFlexoid.expression.say('Here.') });   // both reach, and it changes hands where they meet, the right way up; `fail` if the hands cannot meet
+ben.put('L', new Vector3(0.6, 0.8, 1));        // put down there on its base; it never left the scene, the cast only moved it
+ann.take('R', briefcase, { keep: hanging, way: new Vector3(0, 0, 1) });   // out of the cupboard first, then carried hanging from its handle
+ann.put('R', counterTop, { lie: 'flat', face: ann });   // laid on its back, its handle to her
 ann.reach('L', handle);                        // a hand on a thing for as long as it is told: it goes along if the thing moves, and closes on one that says where it is held
 annFlexoid.expression.say('Good morning.');    // the mouth makes the words; returns the seconds they take
 annFlexoid.expression.face = 'smug';           // a face of its own in place of the clip's
-ann.sit(stool, { then: () => ann.rise() });    // walks to it, turns its back to it and sits down; and gets up again
+ann.sit(chairMesh, { then: () => ann.rise() });   // walks to it, sits down and draws it in; pushes it back and gets up again
 ann.play('Bow');                               // a clip played out with the whole body, then back to how it stands
 ann.turnTo(door);                              // on the spot, with the feet
 
 // each frame, in place of every flexoid's own update
 cast.update(dt);
+cast.on((e) => e.kind === 'let' && e.why === 'taken' && log(`${e.thing.name} was taken out of a hand`));
+cast.reset();                                  // from the top: nothing in hand, nothing to do; the set is put back by the game
 ```
 
-Whatever takes time says when it is done: `then` on `goTo`, `turnTo`, `play`, `sit`, `rise`, `reach`, `take`, `put` and `give`. A scene chains what follows from what (he turns to the counter, and when he has turned takes the case, and when he has it goes) and does not guess at seconds. A command that is overtaken by another says nothing.
+Whatever takes time says when it is done: `then` on `goTo`, `turnTo`, `play`, `sit`, `rise`, `reach`, `take`, `put`, `give` and `gesture`. A scene chains what follows from what (he turns to the counter, and when he has turned takes the case, and when he has it goes) and does not guess at seconds. A command that is overtaken by another says nothing. A hand that cannot get where it was sent says so with `fail` (of `take`, `put` and `give` it comes back empty; a plain `reach` stays out for the caller to call back), and a seat that is somebody else's makes `sit` fail. One who sits and is sent somewhere gets up first. A `give` is over once either hand goes on to something else: of the giver's nothing is said, of the other's `fail`, or `then` once it has the thing. `cast.remove(p)` gives the flexoid back to the game, its eyes and hands its own.
+
+The game owns its things. A cup on a table stays in the table's group while a hand has it: the cast puts it where the hand has it each frame through `cast.write` (give your own to move a physics body or a networked object as well; the object itself is to be there when it returns), and anything that moves it meanwhile, or takes it out of the scene, takes it out of the hand. Every hold that is told of ends in one `let`, whatever cuts it short. `cast.on` tells of every thing taken, let go of, out of reach or caught on something, at the end of each frame. A thing says what a hand needs to know of it with `handled`: where it is taken hold of, where its weight is, the box it takes up (it is drawn out of a cupboard and kept out of walls by that, where the terrain can say), the ways it lies, named spots, and where it is sat on.
 
 A camera that films them stands where their heads are at that moment, not at numbers written for one height:
 
@@ -638,7 +644,7 @@ clearView(cast, shot);                         // and out of anybody's body and 
 camera.position.copy(shot.from); camera.lookAt(shot.at); camera.fov = shot.fov; camera.updateProjectionMatrix();
 ```
 
-A `Sight` (what is watched, reached for or faced) is a point, an `Object3D`, another performer (its eyes) or a function that gives a point each frame. `performer.busy` says whether it is still on its way, turning or playing a clip out, and `performer.state` which; `flexoid.playing` is the clip the body plays. `stand(name)` changes how it stands, sits or lies when it has nothing else to do, and a clip that ends in another (`DrawPistol` into `AimPistol`) stays in that until told otherwise. `cast.solids` is a list of boxes and posts as they stand now (a table, a counter, a wall with a gap for the door): the way to a place goes round their corners (`wayRound`), a place right up against one is still gone to, and nobody is ever left standing in one (`keepOut`). The performers keep out of each other through `Rooms`, as above.
+A `Sight` (what is watched, reached for or faced) is a point, an `Object3D`, another performer (its eyes) or a function that gives a point each frame. `performer.busy` says whether it is still on its way, turning or playing a clip out, and `performer.state` which; `flexoid.playing` is the clip the body plays. `stand(name)` changes how it stands, sits or lies when it has nothing else to do, and a clip that ends in another (`DrawPistol` into `AimPistol`) stays in that until told otherwise. `cast.solids` is what the terrain says is solid as it stands now (`solidWorld` takes boxes and posts where they are, and boxes on things that move): the way to a place goes round their corners (`wayRound`), a place right up against one is still gone to, one who starts right up against one goes no further into it, and nobody is ever left standing in one (`keepOut`). The performers keep out of each other through `Rooms`, as above.
 
 What happens when is the game's own: a cue sheet, a state machine, a dialogue system. The library has no timeline. `demo/preview/cues.ts` is an example of one in 150 lines (a clock, cues at times, lines said, camera shots that cut, move, follow and frame whoever is in them, and a `seek` that plays the scene from the top without drawing it), and `demo/preview/breakfast.ts` a scene written for it: two collectors call on three flatmates at breakfast, 77 seconds, five flexoids, twenty-one shots, with people who sit down and get up, a cup handed across a table and a case taken out of a cupboard. It is the preview's **Scene** view. [A flexoid and the world](docs/INTERACTION.md#acting-cast-performer-srcworldperformts) says what each call does and what is not there yet.
 

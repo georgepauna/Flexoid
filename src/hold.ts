@@ -166,4 +166,10 @@ export interface HoldOptions {
    * (default 0: at once). For a thing taken where it lies, by a hand that did not quite get round to it.
    */
   ease?: number;
+  /**
+   * False: the thing is not made a child of the hand. It stays in what it is in, and the hand only says where it has
+   * it (`flexoid.carried`): for a game that owns its scene graph and moves its own things, as a `Cast` does.
+   * A thing that is in nothing goes into the hand all the same.
+   */
+  place?: boolean;
 }

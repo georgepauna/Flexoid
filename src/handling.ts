@@ -91,6 +91,23 @@ export interface Handling {
   up?: P3;
   /** Carried that way up, as far as a wrist turns: a cup, a bowl, a tray, a candle. */
   level?: boolean;
+  /** Where its weight is (default: the middle of its `box`, or its origin): what hangs under a hand that lets it (`hanging`). */
+  weight?: P3;
+  /** Kilograms. */
+  mass?: number;
+  /** The room it takes up: its middle (default its origin) and its size. What it is kept clear of the world by while it is in a hand, where the world can say (`Terrain.overlap`, `sweep`). */
+  box?: { at?: P3; size: P3 };
+  /** Other ways it lies, by name (`put(hand, at, { lie: 'flat' })`): the point it lies on and the way that is up then, as `base` and `up` are for the way it stands. */
+  lies?: Record<string, { base: P3; up: P3 }>;
+  /** Points of it by name, for a hand or the eyes to go to (`spot(thing, 'clasp')`). */
+  spots?: Record<string, P3>;
+  /**
+   * Where on it somebody sits (a chair, a couch, a bench, a ledge): the top of the seat under the middle of the hips,
+   * and the way the sitter faces, degrees about its up from its own +Z (default 0). `tuck`: metres the sitter draws
+   * it in after sitting down, the way the sitter faces (a chair that stands pulled out from a table), and pushes it
+   * back by before getting up. `performer.sit(thing)` takes the nearest free one.
+   */
+  seats?: { at: P3; turn?: number; tuck?: number }[];
 }
 
 /** Says how a thing is handled, and gives the thing back. */
@@ -100,6 +117,17 @@ export function handled<T extends Object3D>(thing: T, how: Handling): T {
 }
 /** What a thing has said of itself, if anything. */
 export const handlingOf = (thing: Object3D | null | undefined): Handling | null => (thing?.userData.handling as Handling | undefined) ?? null;
+/** A named point of a thing (its `spots`), wherever the thing is now: something to look at or reach for. */
+export function spot(thing: Object3D, name: string): () => Vector3 {
+  const p = handlingOf(thing)?.spots?.[name];
+  if (!p) throw new Error(`This thing has no spot "${name}" (handled(thing, { spots }))`);
+  const out = new Vector3();
+  return () => (thing.updateWorldMatrix(true, false), thing.localToWorld(out.set(p[0], p[1], p[2])));
+}
+/** Where its weight is, in its own space. */
+export function weightOf(how: Handling | null, out = new Vector3()): Vector3 {
+  return out.set(...(how?.weight ?? how?.box?.at ?? [0, 0, 0]));
+}
 
 /** A hand on a thing: where the hand's own bone is and how it is turned, in the thing's own space, and the fingers. */
 export interface Grip {
@@ -321,10 +349,10 @@ const _u = new Vector3(), _a = new Vector3(), _x = new Vector3(), _h = new Vecto
  * A thing with no side of its own (taken by a grasp that is the same all round, and drunk from, if at all, at its
  * middle: a cup with a straw, a ball) is turned for the hand instead: so that the hand on it lies along `along`.
  * With `any`, so is every thing taken by a grasp that is the same all round, whatever side it is eaten from: when it
- * is held out or put down, and not kept for oneself.
+ * is held out or put down, and not kept for oneself. `own`: the thing's own way up to use in place of its `up` (one of its `lies`).
  */
-export function thingTurn(thing: Object3D | null, grip: Grip | null, hand: Hand, up: Vector3, toward: Vector3, out = new Quaternion(), along?: Vector3, any = false): Quaternion {
-  const how = handlingOf(thing), u = v3(how?.up, [0, 1, 0]).normalize();
+export function thingTurn(thing: Object3D | null, grip: Grip | null, hand: Hand, up: Vector3, toward: Vector3, out = new Quaternion(), along?: Vector3, any = false, own?: P3): Quaternion {
+  const how = handlingOf(thing), u = v3(own ?? how?.up, [0, 1, 0]).normalize();
   // its own side that is turned there: where the mouth is from its middle, level
   let a = pointFor(thing, grip, hand, how?.mouth ?? [0, 0, -1]), sided = !!how?.mouth;
   a.addScaledVector(u, -a.dot(u));

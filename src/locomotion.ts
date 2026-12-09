@@ -100,7 +100,8 @@ export class Locomotion {
 
   /** Call each frame before the flexoid's own `update`, with the speed wanted; gives the speed to move at. */
   update(dt: number, want: number): number {
-    const a = this.action;
+    // (baked again for new proportions, the clip goes on in another action)
+    const a = this.action && (this.action = this.flex.renewed(this.action));
     if (this.busy && a) {
       const clip = a.getClip(), marks = CLIP_INFO[this.clip as ClipName].marks ?? [];
       const up = marks.find((m) => m.kind === 'leap')?.t, down = marks.find((m) => m.kind === 'land')?.t;
