@@ -2,7 +2,7 @@ import { Bone, Object3D, Quaternion, Vector3 } from 'three';
 import type { BoneName } from '../core/bones';
 import type { Rig } from '../core/rig';
 import { Contact, FLAT, onTread, Stairs, Terrain } from './contact';
-import { clipsOwn, forget, leg, shiftBone, Side, stepTo } from './legs';
+import { clipsOwn, forget, leg, shiftBone, Side, stepped, stepTo } from './legs';
 
 /** What a `Planter` needs of a character: a `Flexoid` is one. */
 export interface Planted {
@@ -28,6 +28,8 @@ interface Foot {
   ballAt: Vector3;
   heelAt: Vector3;
   twist: number;
+  /** The leg has no more turn to give and the foot is coming round on the point it stands on, the other end of the sole let up: 0 to 1. */
+  spin: number;
   /** From the ankle to the point the foot is held by. */
   arm: Vector3;
   /** A foot let up to be put down again nearer the body: seconds left of that, and where it goes. */
@@ -40,8 +42,9 @@ interface Foot {
   vel: Vector3;
   /** The clip has begun to swing it forward though the toes still skim the floor: it is not held. */
   swing: boolean;
-  /** Which point `was` is of. */
+  /** Which point `was` is of, and whether it is of the frame before (not of a body just put here). */
   point: 'heel' | 'ball';
+  known: boolean;
   /** How far it is lifted clear of the floor while it is let go with the toes still on it. */
   rise: number;
   contact: Contact;
@@ -49,14 +52,18 @@ interface Foot {
 
 const A = new Vector3(), T = new Vector3(), P = new Vector3(), v = new Vector3(), by = new Vector3(), hip = new Vector3(), local = new Vector3();
 const H = new Vector3(), d = new Vector3(), e = new Vector3();
-const spot = { x: 0, z: 0 }, q = new Quaternion(), UP = new Vector3(0, 1, 0);
+const spot = { x: 0, z: 0 }, q = new Quaternion(), tip = new Quaternion(), UP = new Vector3(0, 1, 0);
+// how far the other end of the sole is let up while a foot comes round on its ball or its heel, radians
+const TIP = 0.12;
 
 /**
  * Feet that stay where they are put. A clip is drawn on the spot for one speed over level ground; a game moves the
  * character at another, turns it, plays the clip faster, fades one gait into the next, and stands it on stairs. After
  * each `flexoid.update` this takes the legs the last of the way: a foot the clip has down is held to the place in the
- * scene where it came down, by its heel while that carries it and by the ball of the foot once the heel is up (it may
- * turn about either), the ground under each foot is found (`Terrain`) and the foot put on it, on stairs wholly on a
+ * scene where it came down, by its heel while that carries it and by the ball of the foot once the heel is up, and its
+ * sole stays turned as it was put while the body turns over it: the thigh turns in its socket, then the ankle the little
+ * it does, and only then the foot comes round, on its ball (or on the heel if the toes are up) with the rest of the sole
+ * let up, never flat. The ground under each foot is found (`Terrain`) and the foot put on it, on stairs wholly on a
  * tread, and the hips are let down as far as the longer leg needs. A foot the clip has in the air is the clip's again
  * within a tenth of a second. A clip with no foot down (a swim, a hang) is left as it is.
  *
@@ -100,6 +107,7 @@ export class Planter {
       ballAt: new Vector3(),
       heelAt: new Vector3(),
       twist: 0,
+      spin: 0,
       arm: new Vector3(),
       lift: 0,
       shuffle: 0,
@@ -108,6 +116,7 @@ export class Planter {
       vel: new Vector3(),
       swing: false,
       point: 'heel',
+      known: false,
       rise: 0,
       contact: { bone: side === 'L' ? 'LeftFoot' : 'RightFoot', part: 'heel', at: new Vector3(), normal: UP, holds: 'pin', weight: 1 },
     }));
@@ -128,10 +137,10 @@ export class Planter {
   /** Lets go of everything: the next frame starts from where the clip has the feet (after the character was put somewhere else). */
   reset(): void {
     for (const foot of this.feet) {
-      foot.down = foot.swing = false;
+      foot.down = foot.swing = foot.known = false;
       foot.vel.set(0, 0, 0);
       foot.off.set(0, 0, 0);
-      foot.lift = foot.shuffle = foot.twist = foot.rise = 0;
+      foot.lift = foot.shuffle = foot.twist = foot.rise = foot.spin = 0;
       for (const bone of foot.bones) forget(bone);
     }
     forget(this.hips);
@@ -166,18 +175,20 @@ export class Planter {
       const give = foot.down ? 0.022 : 0.012;
       const ball = T.y - floor < ball0 + give * K, heel = A.y - floor < ankle0 + (give + 0.012) * K;
       let down = this.on && (ball || heel) && foot.shuffle <= 0;
-      const pivot = ball && A.y - floor > ankle0 + 0.01 * K ? 'ball' : heel ? 'heel' : 'ball';
+      // (a flat foot that has to come round does it on the ball)
+      const pivot = ball && (A.y - floor > ankle0 + 0.01 * K || foot.spin > 0.05) ? 'ball' : heel ? 'heel' : 'ball';
       // the heel itself: behind and below the ankle, as the foot is turned
       const point = pivot === 'ball' ? T : this.heel(A, T, H);
       foot.arm.copy(point).sub(A);
       // is the clip itself moving the foot over the floor, or standing on it?
       local.copy(point).sub(P).applyAxisAngle(UP, -yaw);
-      const still = dt > 0 && local.distanceTo(foot.was) < 0.02 * K * dt;
+      const still = dt > 0 && foot.known && local.distanceTo(foot.was) < 0.02 * K * dt;
       // a foot leaves the floor before its toes do: the clip takes it forward while they still skim. It no longer goes
       // back under the body as it did while it stood, and is let go of then and not once it has been dragged a hand's breadth
-      if (dt > 0 && pivot === foot.point) {
+      if (dt > 0 && foot.known && pivot === foot.point) {
         const pace = foot.vel.length(), along = pace > 0 ? e.copy(local).sub(foot.was).dot(foot.vel) / (pace * dt) : 0;
-        if (!(ball || heel) || (foot.swing && along > 0.8 * pace)) foot.swing = false;
+        // (a foot the clip stands on is not on its way anywhere)
+        if (!(ball || heel) || still || (foot.swing && along > 0.8 * pace)) foot.swing = false;
         else if (foot.down && pivot === 'ball' && pace > 0.25 * K && along < 0.55 * pace) foot.swing = true;
         if (down && !foot.swing) {
           if (!foot.down) foot.vel.set(0, 0, 0);
@@ -186,6 +197,7 @@ export class Planter {
       }
       if (foot.swing) down = false;
       foot.point = pivot;
+      foot.known = true;
       foot.was.copy(local);
       if (down) {
         if (!foot.down || pivot !== foot.pivot) {
@@ -213,7 +225,8 @@ export class Planter {
         by.y = 0;
         const far = by.length();
         // a foot the clip is standing on, left behind by a body that has turned or drifted: picked up and put down again
-        if (still && far > 0.11 * K && this.feet.every((o) => o.shuffle <= 0)) foot.shuffle = 0.22;
+        // (or left turned out by one that has turned on the spot)
+        if (still && (far > 0.11 * K || Math.abs(foot.twist) > 0.32) && this.feet.every((o) => o.shuffle <= 0)) foot.shuffle = 0.22;
         // no further than a leg will go: past that it is dragged
         if (far > leash) by.multiplyScalar(leash / far);
         foot.lock.copy(point).add(by);
@@ -245,7 +258,7 @@ export class Planter {
         low = Math.min(low, foot.lift);
         high = Math.max(high, foot.lift);
       }
-      if (foot.off.lengthSq() > 1e-8 * K * K || Math.abs(foot.twist) > 1e-4) any = true;
+      if (foot.off.lengthSq() > 1e-8 * K * K || Math.abs(foot.twist) > 1e-4 || foot.spin > 1e-3) any = true;
       // where the clip leaves it, until the legs are solved below
       foot.ballAt.copy(T);
       this.heel(A, T, foot.heelAt);
@@ -295,19 +308,33 @@ export class Planter {
         foot.off.z += pz;
         if (foot.down) (foot.lock.x += px), (foot.lock.z += pz);
       }
-      // the body has turned over a foot whose heel is down: the sole stays as it was put; on the ball it comes round again
-      if (foot.down && foot.pivot === 'heel') foot.twist = Math.max(-0.9, Math.min(0.9, Math.atan2(Math.sin(foot.yaw - yaw), Math.cos(foot.yaw - yaw))));
+      // the body has turned over a foot that is down: the sole stays as it was put; in the air it comes round again
+      if (foot.down) foot.twist = Math.atan2(Math.sin(foot.yaw - yaw), Math.cos(foot.yaw - yaw));
       else {
-        foot.twist *= fade;
+        foot.twist *= dt > 0 ? Math.exp(-dt / 0.09) : 1;
         foot.yaw = yaw + foot.twist;
       }
-      let turn: Quaternion | undefined;
-      if (Math.abs(foot.twist) > 1e-4) {
-        turn = q.setFromAxisAngle(UP, foot.twist);
-        // turned about the point it stands on, not the ankle
-        A.add(foot.arm).sub(v.copy(foot.arm).applyQuaternion(turn));
+      // the sole turned by `foot.twist` about the point it stands on (not the ankle), and where that leaves the ankle
+      const turned = (to: Vector3): Quaternion | undefined => {
+        to.copy(A);
+        if (Math.abs(foot.twist) < 1e-4 && foot.spin < 1e-3) return undefined;
+        q.setFromAxisAngle(UP, foot.twist);
+        // coming round on one end of the sole, the other is let up: the heel over the ball, the toes over the heel
+        if (foot.spin > 1e-3 && d.copy(foot.ballAt).sub(foot.heelAt).setY(0).lengthSq() > 1e-10) q.multiply(tip.setFromAxisAngle(e.crossVectors(UP, d.normalize()), (foot.pivot === 'ball' ? TIP : -TIP) * foot.spin));
+        to.add(foot.arm).sub(v.copy(foot.arm).applyQuaternion(q));
+        return q;
+      };
+      const turn = turned(T);
+      stepTo(f, foot.side, T, turn);
+      // what neither the hip nor the ankle had left to give, the foot comes round by: the leg is solved again for the
+      // sole as far round as it got, so the point it stands on stays under it
+      const short = foot.down && turn ? stepped.short : 0, round = Math.abs(short) > 0.002;
+      if (round) {
+        foot.twist -= short;
+        foot.yaw = yaw + foot.twist;
+        stepTo(f, foot.side, T, turned(T));
       }
-      stepTo(f, foot.side, A, turn);
+      if (dt > 0) foot.spin += ((round ? 1 : 0) - foot.spin) * (1 - Math.exp(-dt / (round ? 0.05 : 0.16)));
       foot.toes.getWorldPosition(foot.ballAt);
       this.heel(ankle.getWorldPosition(A), foot.ballAt, foot.heelAt);
     }

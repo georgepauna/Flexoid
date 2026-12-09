@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { BoneName, CarryId, Cast, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth } from '../src';
+import { BoneName, CarryId, Cast, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter } from '../src';
 import { clutter, furniture, PROPS, SETS } from './props';
 
 interface Cell {
@@ -85,6 +85,12 @@ interface Cell {
    * it goes), the way ending dead after `stop` seconds if given; shown `after` seconds on, back in the middle of the cell.
    */
   led?: { after: number; speed?: number; hz?: number; heading?: number; face?: number; stop?: number };
+  /**
+   * The figure getting about as a game moves it, feet planted (`Locomotion`, `Planter`): at `speed` m/s (0 stands),
+   * turning `turn` degrees a second, shown after `time` seconds; the turn stops after `until` seconds if given. It
+   * is shown where the sheet stands it, turned as it has turned.
+   */
+  walk?: { speed?: number; turn?: number; time: number; until?: number };
 }
 interface Spec {
   cols: number;
@@ -206,6 +212,18 @@ for (const [i, cell] of spec.cells.entries()) {
         f.gesture(cell.over, { fade: 0 })!.time = cell.overTime ?? 0;
         f.update(0);
       }
+    }
+    if (cell.walk) {
+      const go = new Locomotion(f), feet = new Planter(f), w = cell.walk;
+      for (let t = 0; t < w.time; t += 1 / 60) {
+        const speed = go.update(1 / 60, w.speed ?? 0);
+        if (t < (w.until ?? Infinity)) f.object.rotation.y += ((w.turn ?? 0) * Math.PI) / 180 / 60;
+        f.object.position.x += (Math.sin(f.object.rotation.y) * speed) / 60;
+        f.object.position.z += (Math.cos(f.object.rotation.y) * speed) / 60;
+        f.update(1 / 60);
+        feet.update(1 / 60);
+      }
+      f.object.position.set(0, 0, 0);
     }
     if (cell.doll) {
       const doll = new Ragdoll(f), { blow, velocity, after, up } = cell.doll;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Object3D, Quaternion, Vector3 } from 'three';
 import '../src/node';
 import { carryTrial } from '../scripts/dev/carrybox';
-import { alongStairs, Carrier, carryWay, Flexoid, FlexoidConfig, Ladder, LadderClimb, Ledge, LedgeClimb, ledgeWay, Locomotion, onRung, onTread, Planter, PRESETS, rungNear, Stairs, stairsGround, stairsSlope, stepEnd, stepTo, Terrain } from '../src';
+import { ANKLE_TURN, ankleTurn, hipRoll, withinLimits, alongStairs, Carrier, carryWay, Flexoid, FlexoidConfig, Ladder, LadderClimb, Ledge, LedgeClimb, ledgeWay, Locomotion, onRung, onTread, Planter, PRESETS, rungNear, Stairs, stairsGround, stairsSlope, stepEnd, stepTo, Terrain } from '../src';
 
 const DT = 1 / 60;
 const at = (f: Flexoid, bone: Parameters<Flexoid['getBone']>[0]) => f.getBone(bone).getWorldPosition(new Vector3());
@@ -70,6 +70,44 @@ describe('a flexoid in the world', () => {
     const bend = slide(true, () => 1.3, Math.PI / 3), free = slide(false, () => 1.3, Math.PI / 3);
     expect(bend.mean).toBeLessThan(0.04);
     expect(bend.mean).toBeLessThan(free.mean / 3);
+  });
+
+  it('turns over a planted foot at the hip, then a little at the ankle, and only then brings the foot round on one end of its sole', () => {
+    const f = new Flexoid(PRESETS.Scrapper), feet = new Planter(f), v = new Vector3(), q = new Quaternion();
+    f.play('Idle', { fade: 0 });
+    const sole = () => (v.set(0, 0, 1).applyQuaternion(f.getBone('RightFoot').getWorldQuaternion(q)), Math.atan2(v.x, v.z));
+    const read = () => ({ hip: hipRoll(f.getBone('RightUpperLeg').quaternion, true), ankle: ankleTurn(f.getBone('RightFoot').quaternion), sole: sole(), ball: at(f, 'RightToes') });
+    const turn = (rate: number, frames: number, each?: () => void) => {
+      for (let i = 0; i < frames; i++) ((f.object.rotation.y += rate * DT), f.update(DT), feet.update(DT), f.object.updateMatrixWorld(true), each?.());
+    };
+    turn(0, 10);
+    const a = read();
+    // a sixth of a turn a second for a quarter of one: the sole stays as it was put, the thigh has turned, the ankle is as it was
+    turn(Math.PI / 3, 15);
+    const b = read();
+    expect(Math.abs(b.sole - a.sole)).toBeLessThan(0.01);
+    expect(b.ball.distanceTo(a.ball)).toBeLessThan(0.004);
+    expect(Math.abs(b.hip - a.hip)).toBeGreaterThan(12);
+    expect(Math.abs(b.ankle - a.ankle)).toBeLessThan(1.5);
+    // a walk round a bend tighter than a hip turns in a step: the ankle goes no further than an ankle turns of itself,
+    // and the foot comes round on its ball, which all but stays where it is while the heel swings
+    const go = new Locomotion(f);
+    let most = 0, round = 0, slid = 0, last = read(), stood = false;
+    for (let i = 0; i < 300; i++) {
+      const speed = go.update(DT, 1.2);
+      f.object.rotation.y += 2.6 * DT;
+      f.object.position.x += Math.sin(f.object.rotation.y) * speed * DT;
+      f.object.position.z += Math.cos(f.object.rotation.y) * speed * DT;
+      turn(0, 1);
+      const now = read(), down = feet.contacts.some((c) => c.bone === 'RightFoot' && c.part === 'ball');
+      if (down) most = Math.max(most, Math.abs(now.ankle));
+      if (down && stood && Math.abs(now.sole - last.sole) > 0.02) (round++, (slid += now.ball.distanceTo(last.ball)));
+      (last = now), (stood = down);
+      expect(withinLimits(f)).toEqual([]);
+    }
+    expect(most).toBeLessThan(ANKLE_TURN + 0.5);
+    expect(round).toBeGreaterThan(5);
+    expect(slid / round).toBeLessThan(0.012);
   });
 
   it('leaves a clip alone that has no foot on the ground, and a body that is where its clip has it', () => {

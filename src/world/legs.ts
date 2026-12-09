@@ -1,7 +1,7 @@
 import { Bone, Quaternion, Vector3 } from 'three';
 import type { BoneName } from '../core/bones';
 import type { Hand } from '../hold';
-import { clampFoot, clampForearm, clampNeck, clampSpine, eased, HIP_STRAIGHT, limiting, rangeOf, STRAIGHT, wristStrain } from '../anim/limits';
+import { ankleTurn, ANKLE_TURN, hipRoll, clampFoot, clampForearm, clampNeck, clampSpine, eased, HIP_STRAIGHT, limiting, rangeOf, STRAIGHT, wristStrain } from '../anim/limits';
 import { Reacher, reachClear, reachEnd, reachTo } from '../anim/reach';
 
 /** What the run-time posing here needs of a character: a `Flexoid` is one. */
@@ -44,7 +44,9 @@ export function forget(bone: Bone): void {
 
 const H = new Vector3(), K = new Vector3(), A = new Vector3(), n = new Vector3(), axis = new Vector3(), to = new Vector3();
 const q = new Quaternion(), world = new Quaternion(), parent = new Quaternion(), footWas = new Quaternion();
-const was = [new Quaternion(), new Quaternion(), new Quaternion()];
+const was = [new Quaternion(), new Quaternion(), new Quaternion()], kept = new Quaternion();
+/** What the last `stepTo` left undone: how far short of the turn it was sent the foot is, radians about the scene's up (the leg has no more to give). */
+export const stepped = { short: 0 };
 
 /** Turns a bone in the scene's frame, whatever its parents are doing. */
 export function turnBone(bone: Bone, by: Quaternion): void {
@@ -68,7 +70,9 @@ export function stepEnd(f: Legged, side: Side): void {
  * Takes an ankle to a point in the scene, over whatever the clip has made of the leg: after `update`, every frame it
  * should hold, and `stepEnd` after the last. The knee bends in the plane the clip has it in (it goes on pointing where
  * it pointed), and the foot keeps the turn the clip gave it, or is turned on from that by `turn` (a quaternion in the
- * scene's frame: the sole laid to a slope). Past the leg's length the leg is straight toward the point. Gives back how
+ * scene's frame: the sole laid to a slope, a foot that stays as the body turns over it). A foot turned further from
+ * its shin than an ankle turns has the thigh turned in its socket after it, knee and all, as far as the hip goes;
+ * what neither gives is left in `stepped.short`. Past the leg's length the leg is straight toward the point. Gives back how
  * far the ankle still is from where it was sent. The bones' world matrices must be up to date for the leg's parent.
  */
 export function stepTo(f: Legged, side: Side, ankle: Vector3, turn?: Quaternion): number {
@@ -95,10 +99,34 @@ export function stepTo(f: Legged, side: Side, ankle: Vector3, turn?: Quaternion)
   to.copy(ankle).sub(H).normalize();
   turnBone(upper, q.setFromUnitVectors(n, to));
   if (turn) footWas.premultiply(turn);
-  lower.getWorldQuaternion(parent).invert();
-  foot.quaternion.copy(parent.multiply(footWas));
-  // (a shin laid over further than its ankle bends takes the sole with it: down a steep slope at a run it does)
-  if (limiting.on) clampFoot(foot.quaternion, s2.identity());
+  const put = () => foot.quaternion.copy(lower.getWorldQuaternion(parent).invert().multiply(footWas));
+  put();
+  stepped.short = 0;
+  if (limiting.on) {
+    // (the ankle is left turned as the clip has it, where that is a turn an ankle makes)
+    const round = ankleTurn(foot.quaternion), over = round - Math.min(Math.max(ankleTurn(was[2]), -ANKLE_TURN), ANKLE_TURN);
+    if (turn && Math.abs(over) > 0.05) {
+      // the hip first: the leg turned about the line from hip to ankle, which leaves the ankle where it is
+      const hr = rangeOf('hip', 'roll'), r0 = hipRoll(upper.quaternion, side === 'R');
+      n.copy(foot.getWorldPosition(A)).sub(H).normalize();
+      kept.copy(upper.quaternion);
+      turnBone(upper, q.setFromAxisAngle(n, -over / DEG));
+      const r1 = hipRoll(upper.quaternion, side === 'R'), most = Math.min(Math.max(r1, hr.min + 2), hr.max - 2);
+      if (most !== r1) {
+        upper.quaternion.copy(kept);
+        turnBone(upper, q.setFromAxisAngle(n, (-over / DEG) * (Math.abs(r1 - r0) > 1e-3 ? Math.min(1, Math.max(0, (most - r0) / (r1 - r0))) : 0)));
+      }
+      put();
+    }
+    // (a shin laid over further than its ankle bends takes the sole with it: down a steep slope at a run it does)
+    if (clampFoot(foot.quaternion, s2.identity(), !!turn) && turn) {
+      foot.updateWorldMatrix(false, true);
+      q.copy(footWas).multiply(foot.getWorldQuaternion(world).invert());
+      stepped.short = 2 * Math.atan2(q.y, q.w);
+      if (stepped.short > Math.PI) stepped.short -= 2 * Math.PI;
+      else if (stepped.short < -Math.PI) stepped.short += 2 * Math.PI;
+    }
+  }
   foot.updateWorldMatrix(false, true);
   [upper, lower, foot].forEach((bone, i) => madeOf(bone, was[i]));
   return foot.getWorldPosition(A).distanceTo(ankle);

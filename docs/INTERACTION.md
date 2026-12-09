@@ -50,8 +50,13 @@ legs, `reachTo` an arm, `leanTrunk` the `Spine` (the carrier calls it, and takes
 Per foot, each frame: is it down (the ball within a centimetre of the floor the clip stands on, or the heel with the
 toes still up), and on which point. A foot that comes down is held to the place in the scene where it came down, by the
 **heel** while that carries it and by the **ball** once the heel is up; going from one to the other it is held from
-where it actually is, so nothing jumps. It may turn about either point: when the body turns over a planted heel the
-sole stays as it was put (up to about 50 degrees), and on the ball it comes round again. The offset between where the
+where it actually is, so nothing jumps. **The sole stays turned as it was put while the body turns over it**, and the
+leg makes that up as a leg does, in this order: the thigh turns in its socket, knee and all (`stepTo`, to the end of
+the hip's `roll`); then the ankle the little it turns of itself (`ANKLE_TURN`, 15 degrees); and only when both are
+spent does the foot come round, on its ball with the heel let up a little (on its heel if the toes are up), so that
+one end of the sole stays where it is and the sole is never dragged flat. A foot the clip stands on that is left
+turned more than 18 degrees from the body is picked up and put down again, one at a time, so a turn on the spot is
+a shuffle round. In the air the foot comes back to where the clip has it. The offset between where the
 clip has the foot and where it is held is what the leg is re-solved for (`stepTo`); once the clip lifts the foot the
 offset fades in 70 ms. A foot leaves the floor before its toes do: as soon as the clip stops taking the ball back
 under the body it is let go and lifted two centimetres clear, and not held until it has been dragged a hand's breadth
@@ -59,7 +64,10 @@ under the body it is let go and lifted two centimetres clear, and not held until
 fading into another, and of turning, and it is what lets a stride be **shorter than the clip's**: `Locomotion.stride`
 plays the legs at the cadence of a full stride while the body goes slower, and the planter keeps each foot where it
 lands. Measured (`npx tsx scripts/dev/plant.ts [speed] [turn °/s]`): a ball that is down slides 12 cm/s on average as
-baked through changes of gait and 2 cm/s planted; 27 against 2 round a bend at a run.
+baked through changes of gait and 2 cm/s planted; 27 against 2 round a bend at a run. What the legs do while the body
+turns is `npx tsx scripts/dev/turn.ts [speed] [turn °/s] [--trace]`: how far each thigh is turned in its socket and
+each foot on its shin, how much the sole of a foot that is down turns in a frame, and how far the end it stands on
+slides. To look at it, a sheet cell takes `"walk": { "speed": 1.2, "turn": 60, "time": 2.3 }`.
 
 Limits that keep it a body: a foot is held no further than `leash` from where the clip has it; the hips are let down
 for a foot left behind by `give` at most, and past that the foot is dragged; a foot the clip is *standing* on that has
