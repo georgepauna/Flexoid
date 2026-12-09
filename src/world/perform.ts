@@ -346,22 +346,24 @@ function clearOf(o: Solid, p: Vector3, height: number): number {
   return Math.max(Math.abs(lx) - b.hx, Math.abs(lz) - b.hz);
 }
 const within = (b: Foot, x: number, z: number, grow: number) => ((l) => Math.abs(l[0]) < b.hx + grow && Math.abs(l[1]) < b.hz + grow)(local(b, x, z));
-/** Does the straight way from one point to another go through a box grown by `grow`? */
-function crosses(b: Foot, x0: number, z0: number, x1: number, z1: number, grow: number): boolean {
+/** How much of the straight way from one point to another, as a part of it, lies in a box grown by `grow`. */
+function span(b: Foot, x0: number, z0: number, x1: number, z1: number, grow: number): number {
   const [ax, az] = local(b, x0, z0), [bx, bz] = local(b, x1, z1);
   let t0 = 0, t1 = 1;
   for (const [p, d, h] of [[ax, bx - ax, b.hx + grow], [az, bz - az, b.hz + grow]]) {
     if (Math.abs(d) < 1e-9) {
-      if (Math.abs(p) >= h) return false;
+      if (Math.abs(p) >= h) return 0;
       continue;
     }
     const u = (-h - p) / d, v = (h - p) / d;
     t0 = Math.max(t0, Math.min(u, v));
     t1 = Math.min(t1, Math.max(u, v));
-    if (t0 >= t1) return false;
+    if (t0 >= t1) return 0;
   }
-  return true;
+  return t1 - t0;
 }
+/** Does the straight way from one point to another go through a box grown by `grow`? */
+const crosses = (b: Foot, x0: number, z0: number, x1: number, z1: number, grow: number) => span(b, x0, z0, x1, z1, grow) > 0;
 
 /**
  * A spot kept out of what is solid: moved out of every box and away from every post it is in, by the shortest way,
@@ -378,46 +380,62 @@ export function keepOut(p: Vector3, solids: Solid[], room = 0, height = 1.75): V
   return p;
 }
 
+/** What a way may be out by where it runs just as near as a body is held, and how much longer a stretch of it counts that is nearer something than it need be. */
+const SLACK = 0.004, TIGHT = 1;
+
 /**
  * The way from one spot to another round what is solid, for a body that takes `room` metres to each side: the marks
- * to pass, the last of them the place itself. The shortest way by the corners of the solids, each grown by the room
- * the body takes. A place right up against a solid (at a table, in a doorway), or a start there, is still gone from
- * and to: the first of the way comes no nearer to such a solid than the start lies, the last no nearer than the place,
- * and the rest keeps as far off as a body is kept. Where there is no such way, one that keeps off each only as far as a
- * body is held off it, and lets the body as near as it is let (what it stood right up against, from the start on;
- * what the place lies right up against, on the last of the way); where there is none, straight there.
+ * to pass, the last of them the place itself. It is a way the walker is let go (`Performer`, which holds a body off
+ * what is solid by the same rule): no nearer anything than a body is held off it (half its room), but that a body
+ * which is nearer than that already is not thrown out, only kept from coming nearer still, and that the last of the way
+ * comes as near as the place lies. Of such ways the shortest, a stretch counted longer where it is nearer something
+ * than it need be: the body's room off what it only passes, a little more than it is held off what the start or the
+ * place lies near. So it goes on along a gap it just fits and through a door it just fits, and round by the open where
+ * that is not much further. Where there is no such way, one that only keeps out of what the start or the place lies
+ * right up against; where there is none, straight there.
  */
 export function wayRound(from: Vector3, to: Vector3, solids: Solid[], room = 0.3, height = 1.75): Vector3[] {
-  const boxes = footprints(solids, from.y, height);
-  // how far the start and the place are clear of each (less than 0: inside it)
-  const clear = (b: Foot, p: Vector3) => ((l) => Math.max(Math.abs(l[0]) - b.hx, Math.abs(l[1]) - b.hz))(local(b, p.x, p.z));
-  const c0 = boxes.map((b) => clear(b, from)), c1 = boxes.map((b) => clear(b, to)), close = room * (0.19 / 0.34);
-  // 0: as far off as a body is kept; 1: as far as it is held, and what the start or the place lies right up against as
-  // near as the body is let near it (as near as it lies); 2: that, nearer still (a chair pulled out at a table's end)
-  const search = (pass: 0 | 1 | 2): Vector3[] | null => {
-    // how much each is grown: by the body's room (looser, by as far as a body is held off it), or by next to nothing
-    // where the body already is, or is to be, nearer than that
-    const grow = boxes.map((_, i) => (c0[i] < room || c1[i] < room ? 0.02 : pass ? room / 2 : room));
-    const nodes: [number, number][] = [[from.x, from.z], [to.x, to.z]];
-    // (the first leg no nearer than the start lies, the last no nearer than the place; looser, what the body stood right
-    // up against is let near from the start on, and what the place lies right up against on the last leg)
-    const blocked = (a: number, c: number) =>
-      boxes.some((b, i) => {
-        const n0 = c0[i] < close, n1 = c === 1 && c1[i] < close;
-        const keep = !pass || !(n0 || n1) ? Math.max(grow[i], room / 2) : pass === 2 ? grow[i] : Math.min(n0 ? c0[i] : Infinity, n1 ? c1[i] : Infinity, room / 2);
-        const g = Math.min(a === 0 ? c0[i] : Infinity, c === 1 ? c1[i] : Infinity, keep) - 0.004;
-        return b.hx + g > 0 && b.hz + g > 0 && crosses(b, nodes[a][0], nodes[a][1], nodes[c][0], nodes[c][1], g);
-      });
-    if (!blocked(0, 1)) return [to.clone()];
-    // the corners to go by, a little clear of each (of one the start or the end lies near, as far off as a body is
-    // kept from it, so that it can get round; looser, just past where a body is held, so that a gap it fits is found)
+  const boxes = footprints(solids, from.y, height), hold = room / 2, close = room * (0.19 / 0.34);
+  const clear = (b: Foot, x: number, z: number) => ((l) => Math.max(Math.abs(l[0]) - b.hx, Math.abs(l[1]) - b.hz))(local(b, x, z));
+  const c0 = boxes.map((b) => clear(b, from.x, from.z)), c1 = boxes.map((b) => clear(b, to.x, to.z));
+  // how far off each the way keeps where it can
+  const ease = boxes.map((_, i) => (c0[i] < room || c1[i] < room ? hold : room) + 0.03);
+  const search = (loose: boolean): Vector3[] | null => {
+    // how far off each a body is held (looser: only out of what the start or the place lies right up against)
+    const keep = boxes.map((_, i) => (loose && (c0[i] < close || c1[i] < close) ? 0.02 : hold));
+    // the marks, and how far each is clear of each box: the start, the place, then the corners
+    const nodes: [number, number][] = [[from.x, from.z], [to.x, to.z]], off = [c0, c1];
+    // how long a leg counts, Infinity where a body is not let go it: from a mark it is nearer a box than it is held off
+    // it, no nearer (it is not thrown out, and does not come nearer); the last leg, as near as the place lies
+    const leg = (a: number, c: number): number => {
+      const [x0, z0] = nodes[a], [x1, z1] = nodes[c];
+      let tight = 0;
+      for (let i = 0; i < boxes.length; i++) {
+        const b = boxes[i], g = Math.min(off[a][i], c === 1 ? c1[i] : Infinity, keep[i]) - SLACK;
+        if (b.hx + g > 0 && b.hz + g > 0 && span(b, x0, z0, x1, z1, g) > 0) return Infinity;
+        tight += span(b, x0, z0, x1, z1, ease[i] - SLACK);
+      }
+      return Math.hypot(x1 - x0, z1 - z0) * (1 + TIGHT * tight);
+    };
+    const direct = leg(0, 1);
+    if (direct <= from.distanceTo(to) + 1e-9) return [to.clone()];
+    // a mark off a box, unless it is nearer another than a body could be there
+    const mark = (i: number, lx: number, lz: number) => {
+      const b = boxes[i], x = b.x + lx * b.c + lz * b.s, z = b.z - lx * b.s + lz * b.c, far = boxes.map((o) => clear(o, x, z));
+      if (!far.some((f, k) => k !== i && f < Math.min(keep[k], c0[k]) - SLACK)) nodes.push([x, z]), off.push(far);
+    };
     boxes.forEach((b, i) => {
-      const off = pass ? room / 2 + 0.005 : Math.max(grow[i], room / 2) + 0.03;
-      for (const sx of [-1, 1])
-        for (const sz of [-1, 1]) {
-          const lx = sx * (b.hx + off), lz = sz * (b.hz + off), x = b.x + lx * b.c + lz * b.s, z = b.z - lx * b.s + lz * b.c;
-          if (!boxes.some((o, k) => k !== i && within(o, x, z, grow[k]))) nodes.push([x, z]);
-        }
+      // its corners: as far off as the way keeps where it can, and as near as a body is held (a gap it just fits)
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const o of [ease[i], Math.max(keep[i], hold)]) mark(i, sx * (b.hx + o), sz * (b.hz + o));
+      // nearer than that the start or the place lies along one of its sides: the ends of that side, as near as that
+      // lies, for the way out along it and the way in
+      for (const n of [0, 1]) {
+        const c = off[n][i];
+        if (c >= keep[i]) continue;
+        const [lx, lz] = local(b, ...nodes[n]);
+        if (Math.abs(lz) - b.hz >= Math.abs(lx) - b.hx) for (const s of [-1, 1]) mark(i, s * (b.hx + keep[i]), (Math.sign(lz) || 1) * (b.hz + c));
+        else for (const s of [-1, 1]) mark(i, (Math.sign(lx) || 1) * (b.hx + c), s * (b.hz + keep[i]));
+      }
     });
     // the shortest way over them
     const n = nodes.length, far = new Array<number>(n).fill(Infinity), by = new Array<number>(n).fill(-1), done = new Array<boolean>(n).fill(false);
@@ -428,9 +446,9 @@ export function wayRound(from: Vector3, to: Vector3, solids: Solid[], room = 0.3
       if (at < 0 || at === 1) break;
       done[at] = true;
       for (let i = 1; i < n; i++) {
-        if (done[i]) continue;
-        const d = far[at] + Math.hypot(nodes[i][0] - nodes[at][0], nodes[i][1] - nodes[at][1]);
-        if (d < far[i] && !blocked(at, i)) (far[i] = d), (by[i] = at);
+        if (done[i] || far[at] + Math.hypot(nodes[i][0] - nodes[at][0], nodes[i][1] - nodes[at][1]) >= far[i]) continue;
+        const d = far[at] + leg(at, i);
+        if (d < far[i]) (far[i] = d), (by[i] = at);
       }
     }
     if (far[1] === Infinity) return null;
@@ -439,7 +457,7 @@ export function wayRound(from: Vector3, to: Vector3, solids: Solid[], room = 0.3
     way[way.length - 1].copy(to);
     return way;
   };
-  return search(0) ?? search(1) ?? search(2) ?? [to.clone()];
+  return search(false) ?? search(true) ?? [to.clone()];
 }
 
 // ---- the cast ------------------------------------------------------------------------------------------------------
@@ -678,9 +696,10 @@ export class Performer {
   private drawn = new Vector3();
   private steady: { hand: Hand; on: Sight }[] = [];
   private after: (() => void) | null = null;
-  /** The solids it is let into: those the place it was last sent to lies right up against, and those it stood right up against as it set off, until it is clear of them. */
+  /** The solids the place it was last sent to lies right up against: on the last of the way there, and once there, it is let as near them as that lies. */
   private free: Solid[] = [];
-  private leaving: { o: Solid; room: number }[] = [];
+  /** How far off each solid it was, of those it was nearer than a body is kept, when it was last held: it is not thrown back out, only kept from coming nearer. */
+  private nigh = new Map<Solid, number>();
   private glance: { on: Sight; hand: Hand } | null = null;
   private clip: (name: ClipName, opts: PlayOptions) => AnimationAction | null;
   private walked = 0;
@@ -750,7 +769,8 @@ export class Performer {
     this.sitsOn = this.going = null;
     this.owed = false;
     this.free = [];
-    this.leaving = [];
+    // (and is left where it is put, right up against something or in it)
+    this.nighNow();
     // (hands that were on a seat come off it at once: it is somewhere else now)
     this.unsteady(0);
     this.halt();
@@ -802,7 +822,6 @@ export class Performer {
     this.after = opts.then ?? null;
     this.free = this.against(to);
     this.goal.copy(to);
-    this.leaving = this.against(this.at).map((o) => ({ o, room: clearOf(o, this.at, this.room.height) }));
     this.way = opts.straight ? [to] : wayRound(this.at, to, this.solids(), 0.34 * K, this.room.height);
     this.passed = this.making = null;
     this.stall = 0;
@@ -1057,15 +1076,26 @@ export class Performer {
     return this.solids().filter((o) => footprints([o], p.y, this.room.height).some((b) => within(b, p.x, p.z, room)));
   }
   /**
-   * How far it is held off a solid (`settle`): as far off as a body is kept, or no nearer than it has been since it set
-   * off right up against it, and on the last of the way (and once there) no nearer than the place lies; held up there
-   * on the last of the way (at a corner of it, steered round another), only out of it, unless the place is behind it.
+   * How far it is held off a solid (`settle`), the rule `wayRound` finds its way by: as far off as a body is kept; where
+   * it is nearer than that already (it set off there, was put there, was let there), no nearer than it is, and it is
+   * not thrown back out; on the last of the way (and once there) what the place lies right up against, as near as the
+   * place lies; and held up there on the last of the way (at a corner of it, steered round another), right up to it,
+   * unless the place is behind it.
    */
   private holdOf(o: Solid, near: number, last: boolean): number {
-    const r = this.leaving.find((l) => l.o === o)?.room ?? near, h = this.room.height;
-    if (!last || !this.free.includes(o)) return r;
-    const hold = Math.min(r, clearOf(o, this.goal, h)), b = this.state === 'going' && this.stall > 0.5 ? footprints([o], this.at.y, h)[0] : null;
-    return b && !crosses(b, this.at.x, this.at.z, this.goal.x, this.goal.z, 0) ? Math.min(hold, 0) : hold;
+    const was = Math.min(near, this.nigh.get(o) ?? near), h = this.room.height;
+    if (!last || !this.free.includes(o)) return was;
+    const b = this.state === 'going' && this.stall > 0.5 ? footprints([o], this.at.y, h)[0] : null;
+    return Math.min(was, clearOf(o, this.goal, h), b && !crosses(b, this.at.x, this.at.z, this.goal.x, this.goal.z, 0) ? 0 : near);
+  }
+  /** Takes down how near it is to what is solid, where that is nearer than a body is kept (`nigh`). */
+  private nighNow(): void {
+    const near = 0.17 * (this.flexoid.rig.params.height / 1.75), h = this.room.height;
+    this.nigh.clear();
+    for (const o of this.solids()) {
+      const c = clearOf(o, this.at, h);
+      if (c < near) this.nigh.set(o, c);
+    }
   }
   /** Whether the straight way from where it is to a spot is as clear of what is solid as it is held. */
   private clearTo(to: Vector3): boolean {
@@ -1677,19 +1707,13 @@ export class Performer {
         this.slide.multiplyScalar(1 - k);
         if (this.slide.lengthSq() < 1e-6) this.slide.set(0, 0, 0);
       }
-      // what the place it is going to lies right up against holds it no nearer than the place on the last of the way
-      // there, and once there; what it set off right up against keeps it no nearer than it has been since, until it is
-      // as far off as anything keeps it (one it set off inside, no further in); the rest, as far off as a body is kept
-      const solids = this.solids(), near = 0.17 * K, h = this.room.height, last = this.way.length <= 1;
-      if (this.leaving.length) this.leaving = this.leaving.filter((l) => solids.includes(l.o));
-      const own = new Set<Solid>(this.leaving.map((l) => l.o));
-      if (last) for (const o of this.free) if (solids.includes(o)) own.add(o);
-      keepOut(at, own.size ? solids.filter((o) => !own.has(o)) : solids, near, h);
-      for (const o of own) keepOut(at, [o], this.holdOf(o, near, last), h);
-      // (how far off each is now held, from where it is once held: a step away from one is not a push into another)
-      if (this.leaving.length) this.leaving = this.leaving.filter((l) => (l.room = Math.max(l.room, clearOf(l.o, at, h))) < near);
+      // held off what is solid, each as far as it is held off it (`holdOf`)
+      const near = 0.17 * K, h = this.room.height, last = this.way.length <= 1;
+      for (const o of this.solids()) keepOut(at, [o], this.holdOf(o, near, last), h);
       at.y = this.cast.terrain.ground(at.x, at.z, at.y);
     }
+    // (where it is now, also where something else has put it: on a seat, moved by the scene)
+    if (dt > 0) this.nighNow();
     // ---- the look: the eyes go there; the head takes most of the turn, the chest what the neck has not got ----
     // (a hand on its way to a thing has the eyes, whatever else is watched)
     const g = this.glance ? { on: this.glance.on, head: 0.7, chest: 0.4, firm: false } : this.gaze, l = this.looks;

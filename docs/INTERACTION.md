@@ -553,26 +553,31 @@ left hand takes them mirrored. The hand is a clamp along its own length, the thu
 fingers' beyond: see the head of `src/handling.ts` for what that allows (a cup round its side, a wide thing by a
 chord near its rim) and what it does not (fingers on top and the thumb underneath).
 
-**The way.** `wayRound(from, to, solids, room)` is the shortest way by the corners of the solids, each grown by the
-room a body takes (a visibility graph; a set has a handful of solids, so nothing is cached). A solid that the start
-or the goal lies nearer to than that room is grown by next to nothing instead, so that a mark right at a table or in
-a doorway can be gone to; its corners are still marked as far off as `keepOut` holds a body, so that one standing
-right up against it (just up from a chair at the table) can get round it. The first leg comes no nearer to anything
-than the start lies, the last no nearer than the goal, and those between keep half the room off at least: nobody goes
-further into a table than they began. Walking it, what the goal is right up against holds it no nearer than the goal
-lies on the last leg and once there (so one steered round somebody does not cut across the table), and a solid it
-stood right up against as it set off (the table, the chair it has just pushed back)
-keeps it no nearer than it stood, until it is as far off as anything keeps it, so nothing shoves it as it starts.
-What is overhead or under 12 cm high is not in the way. Where there is no way, it looks again, keeping off each only
-as far as a body is held off it (a doorway narrower than the room it is given, a chair pulled out from its table, a
-gap of a third of a metre between a row of chairs and the table) and what it stood right up against from the start
-on, and what the goal lies right up against on the last leg, as near as it is let (as near as it lies); and then once
-more letting those nearer still. Where there is still none, it goes straight, and `keepOut` holds it at the edge. On
+**The way.** `wayRound(from, to, solids, room)` is the shortest way by the corners of the solids (a visibility
+graph; a set has a handful of solids, so nothing is cached), and it is a way the walker is let go: the way is found
+and the body is held (`holdOf`, in `settle`) by one rule. A body is held half its room off what is solid (0.17 m).
+One that is nearer than that already (just up from a chair at the table, put there by the scene, let there) is not
+thrown out, only kept from coming nearer, and as it walks off the hold goes out with it. On the last leg and once
+there, what the goal lies right up against lets it as near as the goal lies (so one steered round somebody does not
+cut across the table). So a leg of the way goes no nearer anything than the mark it starts from lies, or than a body
+is held where that is less, and the last leg as near as the goal lies: nobody goes further into a table than they
+began. The marks are the corners of each solid, as far off as the way keeps where it can and as near as a body is
+held, and, where the start or the goal lies nearer one side of a solid than that, the two ends of that side as far
+off it as that lies (the way out along a table from between it and the chair, the way in along a gap). Of the ways it
+is let go it takes the shortest, a stretch counted double where it is nearer something than it need be (the body's
+whole room off what it only passes, 3 cm more than it is held off what the start or the goal lies near): it goes on
+along a gap it just fits (a third of a metre between a table and a bench) and through a doorway narrower than the
+room it is given, and round by the open where that is not much longer. What is overhead or under 12 cm high is not in
+the way. Where there is no such way it looks once more, only keeping out of what the start or the goal lies right up
+against (a way it may not be let walk to the end); where there is still none, it goes straight, and `keepOut` holds
+it at the edge. On
 the way a mark is passed at 0.3 m (where straight on from there to the next would go nearer something than a body is
 kept, it goes along the way a step ahead instead). One that has come no nearer the next mark for over a second, a
 solid in the straight way to it (steered round the others to behind something), looks for the way again from where it
 stands; one held up for half a second on the last leg (at a corner of what the goal lies against, steered round
-somebody standing past the mark) is held only out of that, where the goal is not behind it. The last mark is gone to: the
+somebody standing past the mark) is let right up to that, where the goal is not behind it, and is not thrown back out
+when it gets on. The way knows nothing of the others: a place that somebody stands in front of, with furniture on its
+other side, is not got to while they stand there. The last mark is gone to: the
 speed comes down over the last steps (never under half the slowest gait's, or the legs would stand still short of the
 place), it has arrived within 0.1 m or when it has walked past, and what is left is slid away in a tenth of a second
 as the clip comes to a stand. From a standstill it turns first when the way lies more than 75° to a side.

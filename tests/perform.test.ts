@@ -77,8 +77,7 @@ describe('a way round what is solid', () => {
     }
   });
 
-  // (known to fail until the way and the walker keep off what is solid by one rule: docs/STATUS.md)
-  it.fails('a big body in a gap it just fits, between a table and a bench, goes on along it and not the long way round', () => {
+  it('a big body in a gap it just fits, between a table and a bench, goes on along it and not the long way round', () => {
     const box = (x: number, z: number, w: number, d: number, h = 0.9) => ({ at: new Vector3(x, 0, z), size: new Vector3(w, h, d) });
     const solids = [box(0, 0, 2, 0.9, 0.75), box(0, 1.025, 1.8, 0.35, 0.45), ...[-0.7, 0, 0.7].map((x) => box(x, -1.055, 0.45, 0.45)), box(1.605, 0, 0.45, 0.45)];
     const from = new Vector3(-0.35, 0, 0.65), to = new Vector3(-1.92, 0, 0.5), marks = [from, ...wayRound(from, to, solids, 0.4, 2.05)];
@@ -189,8 +188,7 @@ describe('flexoids that act', () => {
     ann.flexoid.dispose();
   });
 
-  // (known to fail until the way and the walker keep off what is solid by one rule: docs/STATUS.md)
-  it.fails('held up by a child at the corner of what its place lies against, it is let near and not thrown back out; from right up against a table and its chair, it goes on along them', () => {
+  it('held up by a child at the corner of what its place lies against, it is let near and not thrown back out; from right up against a table and its chair, it goes on along them', () => {
     const cast = new Cast({ solids: [{ at: new Vector3(0, 0, 0), size: new Vector3(1.6, 0.75, 0.8) }] });
     const ann = cast.add(new Flexoid(PRESETS.Scrapper)), kid = cast.add(new Flexoid({ ...PRESETS.Scrapper, body: { ...PRESETS.Scrapper.body, height: 1.2 } }));
     kid.place(0.6, -1.0, 0);
