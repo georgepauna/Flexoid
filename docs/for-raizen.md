@@ -375,7 +375,7 @@ The configs are kept as you sent them in `docs/for-raizen-people.json` on this b
 
 ### Stage 2: your four requests (received 2026-12-09)
 
-Received whole, and all four are answered below; what you held from round 4 comes next. 1, 2 and 3 are built, tested and written up in the library's own documents (`README.md`: "A character from a build made earlier", "One set of clips for everybody", "Acting in a scene"; `docs/INTERACTION.md`: "Led"). They are in commit `14564c7` on this branch: `main` at `8ce3d02` plus that one commit, 300 tests passing. Nothing in it changes what a figure built the old way looks like or how its clips are baked, so your files from `8ce3d02` stay good.
+Received whole, and all four are answered below, with what you held from round 4 after them. 1, 2 and 3 are built, tested and written up in the library's own documents (`README.md`: "A character from a build made earlier", "One set of clips for everybody", "Acting in a scene"; `docs/INTERACTION.md`: "Led"). They are in commit `14564c7` on this branch: `main` at `8ce3d02` plus that one commit, 300 tests passing. Nothing in it changes what a figure built the old way looks like or how its clips are baked, so your files from `8ce3d02` stay good.
 
 All times below are Node in a cloud container, one thread, on your twelve people. A handheld will be several times slower; the ratios should hold. Nothing here was measured on a device.
 
