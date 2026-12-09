@@ -382,7 +382,7 @@ in for every flexoid's own `update`:
 | `rise({ then })` | gets up (`StandUp`) to stand before the seat, having pushed a drawn-in one back first; told again while it gets up, only the `then` changes |
 | `halt()` | stops and stands |
 | `watch(sight, { head, chest, firm })` | eyes, head and chest on it until `watch(null)` |
-| `reach(hand, sight, { ease, turn, pole, wrist, grasp, then, fail })` | the hand goes there and stays until `reach(hand, null)`; `then` when it is there, `fail` if it cannot get there; on a thing that says where it is taken hold of, the hand goes to those spots and closes (`grasp: false`: to its origin, the hand as it is) |
+| `reach(hand, sight, { ease, turn, pole, wrist, grasp, then, fail })` | the hand goes there and stays until `reach(hand, null)`; `then` when it is there, `fail` in the frame it is sent if it cannot get there (it does not set out); on a thing that says where it is taken hold of, the hand goes to those spots and closes (`grasp: false`: to its origin, the hand as it is) |
 | `take(hand, thing, { ease, look, hold, now, keep, way, by, then, fail })` | the hand goes to the thing, closes on it (`f.hold`) and comes back with it, drawing it out along `way` first where it would catch; `now`: in the hand at a stroke; `keep`: how it is held while it is (below); one already in that hand: the hand comes back from whatever it was doing, and `then` at once |
 | `put(hand, sight, { ease, look, onto, turn, lie, face, then, fail })` | the hand takes what it holds there, lets go and comes back; the thing stays in what it is in (or is left in `onto`), on its `base` and the right way up if it says so, or laid one of the ways it `lies`, its side turned to `face` |
 | `keep(hand, keep)` | says how the thing in that hand is held where that is not the hand's to say: for the hold it has, or else the next it takes; it ends with that hold; `null`: it goes as the hand does |
@@ -407,12 +407,19 @@ already due in the same frame. A `then` may take one of the cast out or add one:
 A clip or a gesture that is baked again under it (`setBody`) goes on, and so does what is to be said of it. A frame of no time (`cast.update(0)`, a game that is
 paused) moves nothing on and calls nothing.
 
-A hand can be sent where it does not get to. Once it should have arrived it has 0.6 s to come within 5 cm (for a body
-of 1.75 m) of the place; one that has no `then` waiting (it was there and lost it, or was sent with none) has 0.25 s.
-Then a `short` event is told and `fail` is called with `'short'` in place of `then`. Of `take`, `put` and `give` the
-fingers close on nothing and the hand comes back; a plain `reach` stays reaching, for the caller to call back. A hand
-that is not there (`config.missing`, with no false hand) takes nothing: its `take` fails at once. Stand within reach
-first: an arm and a bow of the trunk.
+A hand can be sent where it does not get to, and says so before it sets out. In the frame it is sent it is asked,
+with the same arm and the same lean of the trunk that would take it there, whether it can: of the place (the hand
+would end within 3 cm of it, for a body of 1.75 m) and of the way to it (at four places on it, the elbow does not have
+to go more than 60° round from where it hangs to keep the arm in its shoulder's range and out of the trunk: the way
+behind its own back, or into its own armpit, is not one an arm takes). Where it cannot, a `short` event is told and
+`fail` is called with `'short'` in place of `then` in that same frame, and the hand does not go: it stays the clip's,
+or, sent on from another place, comes back from there. So "not possible" is an answer, not a pose: what a body cannot
+do from where it stands is for the scene to stage (open the cupboard from arm's length, step up to it, then take).
+One that was there and loses the place (a thing it is on moves out of reach) has 0.25 s to come within 5 cm of it
+again, and one that `give` holds out to what is still on its way is judged when it should have arrived, with 0.6 s;
+then the same is said, and a plain `reach` stays reaching, for the caller to call back. Of `take`, `put` and `give`
+the fingers close on nothing and the hand comes back. A hand that is not there (`config.missing`, with no false hand)
+takes nothing: its `take` fails at once. Stand within reach first: an arm and a lean of the trunk.
 
 **What happened.** `cast.on(fn)` is told, at the end of each `update` and in the order it came about:
 
@@ -576,15 +583,42 @@ past that the chest takes half of the rest up to 28°, and the head up to 66°. 
 go, and taken up again only under 110° so that it does not flicker at the edge. Head and chest ease in over about a
 sixth and a quarter of a second. `looks` has the degrees for whoever wants to see them.
 
-**The reach.** `handTo` with a weight that eases in and out (`ease` seconds; 0 is there at once). Where the thing is
-further from the shoulder than nine tenths of the arm, the trunk bows to it about the waist, towards it, as far as
-brings the shoulder within reach, to about 50° at most (`BOW`): a burger across a table takes a deeper bow than a
-thing as far off at the height of the chest.
+**The reach.** `handTo` with a weight that eases in and out (`ease` seconds; 0 is there at once). The trunk goes
+after the hand only once the arm is all but straight (95% of it): about the waist and towards the place, as far as
+brings the shoulder within reach, and no further than a body bows to a thing there (`BOW`): 46° to what is down on a
+table, 30° to what is level with the shoulder, 10° to what is half an arm over it (nobody bows to reach up), 7° back
+and 17° aside. It leans after where the hand itself is going, not where the thing will stand, so it does not bow and
+straighten again while a thing just taken is drawn out. A hand sent on from one place to another (`take`, then `put`
+from its `then`) goes from where it is, on a spring that neither overshoots nor stops dead, and not home in between.
+One called back from a thing that moves on (a door's handle while the door still swings) comes away from where it
+let go.
+
+**The arm** (`reachTo`, `src/anim/reach.ts`). Whatever is asked, the arm is one a body has, in every frame:
+
+- The elbow folds no further than it folds, and the upper arm goes no further behind the body or across it than a
+  shoulder takes it (`limits.ts`). The elbow is first taken round the line from shoulder to wrist to the nearest side
+  that spares the shoulder; then the shoulder is held to its range outright, and the hand is left short.
+- The elbow is not carried over both its shoulder and its hand (a wing), unless a `pole` asks for its side.
+- No part of the arm goes into the trunk (the ribs as the barrel a clip's arms are kept out of, closed at the root of
+  the neck), and wrist and palm not into the head: a place inside the body is one the hand goes up to and is that much
+  short of, and on the way to the far side of the body the hand goes round by the front.
+- A hand that has more than a quarter turn to go round its shoulder (from hanging to over the head, or behind it)
+  goes by an arc at arm's length, by the front, and to a place behind the body over its own shoulder: not straight
+  there, close past the shoulder, where an arm has no room to fold.
+- The elbow swings to a new side no faster than 8 rad/s (`near`, `most`): where the nearest side the shoulder has is
+  far round from the last, it swings there over some frames and does not jump.
+
+What `reachTo` and `handTo` give back is how far the grip is from the place after all that, the wrist's own range
+included: the one number the acting layer asks, before a hand sets out and once it has arrived. `forced.most` says how
+far round the elbow had to go. `npx tsx scripts/dev/scene-run.ts --bends` plays the preview's scene and lists every
+joint that left its range on the way and every pose that is in range and still not a body's (an elbow that jumps, an
+arm in the trunk, a wing, a bow to a thing overhead): it has to end `bends 0`.
 
 **The arm under a hand that has a turn** (`handTo`, `src/world/legs.ts`; `reachTo`, `src/anim/reach.ts`). The arm is
 solved for the hand as a whole, in the order an arm does it. The elbow goes round the line from shoulder to wrist to
-where the forearm lies along the hand as nearly as the place allows (`SWIVEL`: 115° out and up from where an elbow
-hangs, 30° in to the body, and only as far as the wrist would otherwise be bent past 12°). The forearm turns the hand
+where the forearm lies along the hand as nearly as the place allows (`SWIVEL`: 70° out from where an elbow hangs
+and never up over the line, 30° in to the body, and only as far as the wrist would otherwise be bent past 25°, all of
+it from 60°; chosen once a solve, and kept by the solves that follow for the same frame). The forearm turns the hand
 over, all of it (`forearmTakes`), so the wrist only bends. And what is left for the wrist is held to what a wrist
 bends to easily (`WRIST_EASY`: 50° and 22° to the side) where the hand may give, the thing in it going with it; with
 `firm` (a hand laid on something that does not move for it, a thing that has to stay as it is) the wrist goes on to
@@ -618,8 +652,10 @@ changed from one grasp to another in the hand. Two hands on one thing (a tray, a
 pushed back before rising; nobody pulls one out from under a table to sit on it, so it still has to stand pulled out
 to begin with. Nothing opens a door by itself: the scene swings it, with a hand on the handle if it likes, and lets go
 when it likes; a door that swings is best left out of the solids, or it sweeps whoever opens it aside. The bow is at
-the waist, not at the hips over planted feet, so a thing low and well in on a table is out of reach sooner than it
-would be for a person (`fail`): stand nearer, or take it with the hand on its side. While a
+the waist, not at the hips over planted feet, and no knee bends for a reach, so a thing low and well in on a table is
+out of reach sooner than it would be for a person, and the floor always (`fail`): stand nearer, or take it with the
+hand on its side. A hand keeps out of its own body, not out of the set: nothing takes it round a table's edge or a
+cupboard's door on the way to a thing (`way` draws a thing out before it comes back, and that is all). While a
 gesture plays the face is the gesture's own unless `expression.face` is set. A watched thing in the watcher's own
 hand turns the head down to the hand, which is seldom meant. Two who are sent to the same mark push each other off it.
 

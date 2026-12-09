@@ -500,7 +500,7 @@ reachTo(flexoid, 'R', handle.getWorldPosition(v), weight); // every frame the ha
 reachEnd(flexoid, 'R'); // after the last one
 ```
 
-The grip point goes to the point, the hand keeps the turn the clip gave it and the elbow the side it was on; `weight` from 0 to 1 eases the reach in and out, and past the arm's length the arm is straight toward the point. The clip's marks say when (`reach`, `release`, `strike`). Arms only. `Give` and `Take` are made for each other: start the `Take` 0.6 s after the `Give`, take both hands to the point between them, and move the thing from one hand to the other at the `Give`'s `release`.
+The grip point goes to the point, the hand keeps the turn the clip gave it and the elbow the side it was on; `weight` from 0 to 1 eases the reach in and out, and past the arm's length the arm is straight toward the point. The arm stays one a body has: its joints within their ranges, no part of it in its own trunk or head, a hand that swings far round its shoulder going by the front. A point it cannot get to that way leaves the hand short, and `reachTo` gives back by how much. The clip's marks say when (`reach`, `release`, `strike`). Arms only. `Give` and `Take` are made for each other: start the `Take` 0.6 s after the `Give`, take both hands to the point between them, and move the thing from one hand to the other at the `Give`'s `release`.
 
 ### Two together
 

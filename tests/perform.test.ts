@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Euler, Matrix4, Object3D, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import '../src/node';
-import { bestGrip, BONE_NAMES, Cast, CastEvent, clearView, closeUp, Flexoid, Framing, graspsFor, gripOn, handled, handOpen, handPads, hanging, keepOut, Mounted, Pose, Solver, overShoulder, Performer, PRESETS, Seat, Solid, solidWorld, SpotGrasp, twoShot, wayRound, writeInto } from '../src';
+import { bestGrip, BONE_NAMES, Cast, CastEvent, clearView, closeUp, Flexoid, Framing, graspsFor, gripOn, handled, handOpen, handPads, hanging, keepOut, Mounted, Pose, Solver, overShoulder, Performer, PRESETS, Seat, Solid, solidWorld, SpotGrasp, twoShot, wayRound, withinLimits, writeInto } from '../src';
 
 const DT = 1 / 60, DEG = Math.PI / 180;
 const TABLE: Solid = { at: new Vector3(0, 0, 1.5), size: new Vector3(1.4, 0.75, 0.8) };
@@ -336,6 +336,164 @@ describe('flexoids that act', () => {
     expect(ben.at.x).toBe(0);
     expect(ben.at.z).toBe(1.5);
     expect(ben.flexoid.playing).toBe('Sit');
+  });
+});
+
+describe('an arm that reaches as an arm does', () => {
+  /** What is odd about a body as it stands, the arm of `hand` above all: every joint past its range, and what is inside every range and still not how a body does it. */
+  const odd = (p: Performer, hand: 'L' | 'R', to: Vector3 | null, was: { el: Vector3; wr: Vector3 } | null): { faults: string[]; now: { el: Vector3; wr: Vector3 } } => {
+    const f = p.flexoid, K = f.rig.params.height / 1.75, side = hand === 'L' ? 'Left' : 'Right', faults: string[] = [];
+    const S = bone(p, `${side}UpperArm`), E = bone(p, `${side}LowerArm`), W = bone(p, `${side}Hand`), cm = (v: number) => `${((v * 100) / K).toFixed(1)} cm`;
+    for (const st of withinLimits(f, 1)) faults.push(`${st.joint} ${st.what} ${st.over.toFixed(0)} over`);
+    // an elbow lifted over its shoulder with the hand hanging under it
+    const wing = Math.min(E.y - S.y, E.y - W.y);
+    if (wing > 0.04 * K) faults.push(`elbow over shoulder and hand ${cm(wing)}`);
+    // an elbow, or the middle of a forearm, in the ribs
+    const chest = f.getBone('Chest'), back = chest.getWorldQuaternion(new Quaternion()).invert(), cp = chest.getWorldPosition(new Vector3());
+    const wide = f.rig.dims.shX * 0.86 * K, thick = (0.105 * (f.rig.params.chest ?? 1) + 0.03 * (f.rig.params.bust ?? 0)) * K;
+    const into = (c: Vector3) => {
+      const q = c.clone().sub(cp).applyQuaternion(back);
+      if (q.y < -0.45 * K || q.y > 0.16 * K) return 0;
+      const deep = (q.z < 0 ? 0.85 : 1) * thick, e = Math.hypot(q.x / wide, q.z / deep);
+      return e < 1 ? (1 - e) * deep : 0;
+    };
+    const ribs = Math.max(into(E), into(E.clone().lerp(W, 0.5)));
+    if (ribs > 0.015 * K) faults.push(`arm in the ribs ${cm(ribs)}`);
+    // a hand in the trunk, or in the head (a ball about its middle)
+    const head = f.getBone('Head'), hs = f.rig.dims.hs * K, skull = new Vector3(0, 0.095 * hs, 0.018 * K).applyQuaternion(head.getWorldQuaternion(new Quaternion())).add(head.getWorldPosition(new Vector3()));
+    const G = f.grips[hand].getWorldPosition(new Vector3()), body = Math.max(into(W), into(G), 0.115 * hs - W.distanceTo(skull), 0.115 * hs - G.distanceTo(skull));
+    if (body > 0.015 * K) faults.push(`hand in the body ${cm(body)}`);
+    // an elbow that goes round faster than its hand moves has jumped from one side to another
+    const now = { el: E.clone().sub(S), wr: W.clone().sub(S) }, jump = was ? now.el.distanceTo(was.el) - 1.5 * now.wr.distanceTo(was.wr) : 0;
+    if (jump > 0.03 * K) faults.push(`elbow jumps ${cm(jump)}`);
+    // a trunk bowed to what is over the shoulder, bowed double, leant back or far aside
+    const up = bone(p, 'Neck').sub(bone(p, 'Hips')), fwd = Math.atan2(up.x * Math.sin(p.yaw) + up.z * Math.cos(p.yaw), up.y) / DEG, aside = Math.atan2(up.x * Math.cos(p.yaw) - up.z * Math.sin(p.yaw), up.y) / DEG;
+    if (to && to.y > S.y + 0.16 * K && fwd > 20) faults.push(`bowed ${fwd.toFixed(0)} to a thing overhead`);
+    if (fwd > 50 || fwd < -12 || Math.abs(aside) > 22) faults.push(`trunk ${fwd.toFixed(0)} forward, ${aside.toFixed(0)} aside`);
+    return { faults, now };
+  };
+
+  it('sent anywhere round the body it gets there as an arm does or says at once that it cannot: no joint past its range, the elbow neither winged nor in the ribs, the trunk not bowed to what is overhead', () => {
+    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), f = ann.flexoid, scene = new Object3D();
+    // (and one like her who is sent nowhere, to tell a hand that has set out from one that only stands there)
+    const idle = new Cast(), twin = idle.add(new Flexoid(PRESETS.Scrapper));
+    scene.add(ann.root, twin.root);
+    ann.place(0, 0, 0), twin.place(0, 0, 0);
+    const both = (seconds: number, each?: () => void) => run(cast, seconds, () => (idle.update(DT), each?.()), true);
+    both(0.3);
+    const grip = () => f.grips.R.getWorldPosition(new Vector3()), home = () => twin.flexoid.grips.R.getWorldPosition(new Vector3());
+    const bad: string[] = [];
+    let got = 0, not = 0;
+    // (the right hand: its own side is -X)
+    for (const x of [-0.6, -0.4, -0.2, 0, 0.2])
+      for (const y of [0.6, 0.9, 1.2, 1.5, 1.8])
+        for (const z of [-0.3, 0, 0.25, 0.5]) {
+          const to = new Vector3(x, y, z), name = `to ${x} ${y} ${z}`;
+          let there = 0, failed = 0, n = 0, was: ReturnType<typeof odd>['now'] | null = null, moved = 0;
+          const each = () => {
+            n++;
+            const o = odd(ann, 'R', to, was);
+            was = o.now;
+            for (const fault of o.faults) if (!bad.some((b) => b.startsWith(name))) bad.push(`${name}: ${fault} (frame ${n})`);
+            if (failed) moved = Math.max(moved, grip().distanceTo(home()));
+          };
+          ann.reach('R', to, { ease: 0.3, then: () => (there = n + 1), fail: () => (failed = n + 1) });
+          cast.update(DT), idle.update(DT), each();
+          // said in the frame it is asked, before the hand has set out; and one that cannot is called back as `take` does
+          if (failed) ann.reach('R', null, { ease: 0.2 });
+          both(failed ? 0.5 : 1.3, each);
+          if (failed === 1 && !there && moved < 0.01) not++;
+          else if (there && !failed && grip().distanceTo(to) < 0.05) got++;
+          else bad.push(`${name}: neither there nor said at once (there ${there}, failed ${failed}, ${grip().distanceTo(to).toFixed(3)} off, moved ${moved.toFixed(3)})`);
+          ann.reach('R', null, { ease: 0.2 });
+          both(0.45, each);
+        }
+    expect(bad).toEqual([]);
+    // (both happen: what is before the body and at its side is got to, what is behind its back or far off is not)
+    expect(got).toBeGreaterThan(30);
+    expect(not).toBeGreaterThan(30);
+    f.dispose();
+    twin.flexoid.dispose();
+  });
+
+  it('the trunk bows to what is down and leans in to what is level, and does not bow to what is overhead: a handle over the shoulder and past the arm is not gone for', () => {
+    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), f = ann.flexoid, scene = new Object3D();
+    const knob = handled(new Object3D(), { grasps: [{ handle: [0, 0, 0], along: [1, 0, 0], thick: 0.022, either: true, round: true }] });
+    scene.add(ann.root, knob);
+    ann.place(0, 0, 0);
+    run(cast, 0.3, undefined, true);
+    const bowed = () => {
+      const up = bone(ann, 'Neck').sub(bone(ann, 'Hips'));
+      return Math.atan2(up.z, up.y) / DEG;
+    };
+    const sent = (x: number, y: number, z: number) => {
+      let there = false, failed = 0, n = 0, most = 0;
+      knob.position.set(x, y, z);
+      ann.reach('R', knob, { ease: 0.3, then: () => (there = true), fail: () => (failed = n + 1) });
+      run(cast, 1, () => (n++, (most = Math.max(most, bowed()))), true);
+      const off = f.grips.R.getWorldPosition(new Vector3()).distanceTo(knob.position);
+      ann.reach('R', null, { ease: 0.2 });
+      run(cast, 0.5, undefined, true);
+      return { there, failed, most, off };
+    };
+    // down on a low table, a long way out: bowed to
+    const low = sent(-0.2, 0.8, 0.5);
+    expect(low.there).toBe(true);
+    expect(low.off).toBeLessThan(0.05);
+    expect(low.most).toBeGreaterThan(20);
+    // a little over the shoulder: leant in to, a little
+    const high = sent(-0.2, 1.6, 0.55);
+    expect(high.there).toBe(true);
+    expect(high.most).toBeLessThan(12);
+    // well over it, where only a deep bow would bring the shoulder near enough: said at once, and the trunk stays upright
+    const over = sent(-0.2, 1.7, 0.55);
+    expect([over.there, over.failed]).toEqual([false, 1]);
+    expect(over.most).toBeLessThan(3);
+    f.dispose();
+  });
+
+  it('a hand sent on from one place to another goes from where it is, neither home first nor there at a stroke; one called back from a handle that moves on comes away from where it let go', () => {
+    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), f = ann.flexoid, scene = new Object3D();
+    const door = new Object3D(), knob = handled(new Object3D(), { grasps: [{ handle: [0, 0, 0], thick: 0.022, either: true, round: true }] });
+    scene.add(ann.root, door);
+    door.add(knob);
+    ann.place(0, 0, 0);
+    run(cast, 0.3, undefined, true);
+    const grip = () => f.grips.R.getWorldPosition(new Vector3()), home = grip();
+    const a = new Vector3(-0.3, 1.45, 0.4), b = new Vector3(-0.1, 0.95, 0.42);
+    ann.reach('R', a, { ease: 0.3 });
+    run(cast, 0.8, undefined, true);
+    expect(grip().distanceTo(a)).toBeLessThan(0.03);
+    // sent on: every frame a little further along, on the way from the one to the other and not by where it hangs
+    let was = grip(), step = 0, astray = 0, there = 0, n = 0;
+    ann.reach('R', b, { ease: 0.4, then: () => (there = n) });
+    const line = b.clone().sub(a), long = line.length();
+    line.normalize();
+    run(cast, 1.2, () => {
+      n++;
+      const g = grip(), along = Math.max(0, Math.min(long, g.clone().sub(a).dot(line)));
+      step = Math.max(step, g.distanceTo(was));
+      astray = Math.max(astray, g.distanceTo(a.clone().addScaledVector(line, along)));
+      was = g;
+    }, true);
+    expect(there).toBeGreaterThan(10);
+    expect(grip().distanceTo(b)).toBeLessThan(0.03);
+    expect(step).toBeLessThan(0.05);
+    expect(astray).toBeLessThan(0.06);
+    expect(home.distanceTo(a.clone().lerp(b, 0.5))).toBeGreaterThan(0.2);
+    ann.reach('R', null, { ease: 0.2 });
+    run(cast, 0.6, undefined, true);
+    // a hand laid on a handle; called back as the door swings on, it does not go after the handle
+    knob.position.set(-0.25, 1.1, 0.45);
+    ann.reach('R', knob, { ease: 0.3 });
+    run(cast, 0.8, undefined, true);
+    expect(grip().distanceTo(knob.getWorldPosition(new Vector3()))).toBeLessThan(0.03);
+    const let_ = grip();
+    ann.reach('R', null, { ease: 0.4 });
+    let after = 0;
+    run(cast, 0.4, () => ((door.position.x += 0.6 * DT), (after = Math.max(after, grip().x - let_.x))), true);
+    expect(after).toBeLessThan(0.02);
+    f.dispose();
   });
 });
 
@@ -906,7 +1064,8 @@ describe('things the scene has, and what the cast tells of them', () => {
     // standing on its end in it, the handle up, its back to the back of the cupboard
     bag.position.set(-0.1, 1.37, 0.72);
     bag.rotation.set(Math.PI / 2, Math.PI / 2, 0, 'YXZ');
-    ann.place(0, 0, 0);
+    // (she stands up to it: its handle is as far as an arm and a lean take a hand that is level with the shoulder)
+    ann.place(0, 0.12, 0);
     run(cast, 0.3, undefined, true);
     const box = { at: new Vector3(), size: new Vector3(0.1, 0.44, 0.3), turn: new Quaternion() }, hit = { t: 0, depth: 0, normal: new Vector3(), by: null as unknown };
     const start = bag.getWorldPosition(new Vector3());
@@ -1185,13 +1344,15 @@ describe('things the scene has, and what the cast tells of them', () => {
     ben.flexoid.dispose();
   });
 
-  it('a give the other falls short of in the very frame the giver sends its hand elsewhere says nothing', () => {
-    // too far apart to meet: in which frame the other's reach falls short, and then that frame with the giver's hand sent on
-    const once = (k: number) => {
-      const cast = new Cast(), a = cast.add(new Flexoid(PRESETS.Knight)), b = cast.add(new Flexoid(PRESETS.Detective)), scene = new Object3D(), cup = new Object3D();
+  it('a give the other falls short of in the very frame the giver sends its hand elsewhere says nothing; two who stand too far apart to meet do not set out', () => {
+    // a child the giver can hold a thing out to and that cannot get to it: in which frame its reach falls short, and
+    // then that frame with the giver's hand sent on
+    const once = (k: number, apart = 1.4, small = true) => {
+      const kid = { ...PRESETS.Detective, body: { ...PRESETS.Detective.body, ...(small ? { height: 1.2 } : {}) } };
+      const cast = new Cast(), a = cast.add(new Flexoid(PRESETS.Knight)), b = cast.add(new Flexoid(kid)), scene = new Object3D(), cup = new Object3D();
       scene.add(a.root, b.root, cup);
       a.place(0, 0, 0);
-      b.place(0, 2.6, Math.PI);
+      b.place(0, apart, Math.PI);
       cup.position.set(0.25, 1.0, 0.35);
       a.take('L', cup, { now: true });
       let i = 1, failed = 0;
@@ -1207,6 +1368,8 @@ describe('things the scene has, and what the cast tells of them', () => {
     const n = once(0);
     expect(n).toBeGreaterThan(1);
     expect(once(n)).toBe(0);
+    // (where the two hands would meet is further than the giver's own arm goes: said in the frame it is asked)
+    expect(once(0, 2.6, false)).toBe(1);
   });
 
   it('a give either side goes on from is over, an errand that is overtaken says nothing even in the frame it was due, and a clip baked again still says when it is done', () => {

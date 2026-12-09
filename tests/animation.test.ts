@@ -1206,7 +1206,7 @@ describe('a hand taken to a point', () => {
     expect(f.getBone('RightHand').getWorldQuaternion(new Quaternion()).angleTo(turn)).toBeLessThan(1e-4);
     expect(f.getBone('RightLowerArm').getWorldPosition(new Vector3()).distanceTo(elbow), 'the elbow goes along, not round').toBeLessThan(0.12);
     // drawn in close, the elbow folds as an elbow does: about its hinge, and down and back, not up in front of the hand
-    const near = was.clone().add(new Vector3(0, 0, -0.3).applyQuaternion(f.object.quaternion));
+    const near = was.clone().add(new Vector3(0, 0, -0.25).applyQuaternion(f.object.quaternion));
     expect(reachTo(f, 'R', near)).toBeLessThan(1e-4);
     const fold = f.getBone('RightLowerArm').quaternion;
     expect(Math.hypot(fold.x, fold.z), 'a hinge').toBeLessThan(1e-6);
@@ -1214,6 +1214,8 @@ describe('a hand taken to a point', () => {
     const at = f.getBone('RightLowerArm').getWorldPosition(new Vector3());
     expect(at.z, 'behind the hand').toBeLessThan(f.getBone('RightHand').getWorldPosition(new Vector3()).z);
     expect(at.y, 'under the shoulder').toBeLessThan(f.getBone('RightUpperArm').getWorldPosition(new Vector3()).y - 0.1 * f.rig.K);
+    // drawn in further the wrist would be in the chest: the hand stops short of it, and the distance left is told
+    expect(reachTo(f, 'R', was.clone().add(new Vector3(0, 0, -0.3).applyQuaternion(f.object.quaternion)))).toBeGreaterThan(0.02);
     // on a clip that stands still the mixer writes nothing: part of the way stays part of the way, frame after frame
     for (let i = 0; i < 4; i++) {
       f.update(0);

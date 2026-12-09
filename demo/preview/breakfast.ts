@@ -66,7 +66,9 @@ const MARK = {
   // (a chair pulled out from the table: he sits down on it, and gets up from it when the talk turns)
   marlowChair: [TABLE.x + 0.3, TABLE.z - TABLE.d / 2 - 0.52, 0],
   fennCouch: [-1.3, -0.15],
-  fennCounter: [COUNTER.x + 0.05, COUNTER.z + COUNTER.d / 2 + 0.26],
+  // (at arm's length from the cupboard, clear of its door as it swings; and up at the counter, within reach of what is in it)
+  fennCounter: [COUNTER.x + 0.05, COUNTER.z + COUNTER.d / 2 + 0.37],
+  fennCase: [COUNTER.x + 0.05, COUNTER.z + COUNTER.d / 2 + 0.2],
   marlowDoor: [DOOR_X, -1.75],
   fennDoor: [DOOR_X + 0.15, -0.9],
   dex: [TABLE.x + TABLE.w / 2 + 0.32, TABLE.z, -HALF],
@@ -230,12 +232,13 @@ export function breakfast(flat: Flat): { length: number; sheet: Cue[]; begin: (s
       const swing = (u: number) => ((flat.cupboard.rotation.y = -1.9 * u), held && u > 0.5 && ((held = false), fenn.reach('R', null, { ease: 0.4 })));
       const open = () => (watch(s, 'fenn', flat.bag), s.move(0.7, (u) => ((flat.lid.rotation.y = -1.95 * u), (flat.glow.intensity = 2.4 * u))), fenn.reach('R', null, { ease: 0.6 }));
       const clasp = () => fenn.reach('R', spot(flat.bag, 'clasp'), { ease: 0.45, then: open });
-      // (laid flat on its back, its handle to him)
-      const lay = () => fenn.put('R', flat.counterSpot, { ease: 0.7, lie: 'flat', face: fenn, then: () => s.wait(0.6, clasp) });
-      // (in the hand the case hangs from its handle; it is drawn out of the cupboard before it comes down)
-      const lift = () => fenn.take('R', flat.bag, { ease: 0.6, keep: hanging, way: new THREE.Vector3(0, 0, 1), then: () => s.wait(0.5, lay) });
+      // (laid flat on its back, its handle to him: straight down from the cupboard onto the counter, the hand not home in between)
+      const lay = () => fenn.put('R', flat.counterSpot, { ease: 0.9, lie: 'flat', face: fenn, then: () => s.wait(0.4, clasp) });
+      // (in the hand the case hangs from its handle; it is drawn out of the cupboard, as far as clears its shelf, before it comes down)
+      const lift = () => fenn.take('R', flat.bag, { ease: 0.6, keep: hanging, way: new THREE.Vector3(0, 0, 1), by: 0.2, then: lay });
       watch(s, 'fenn', flat.handle);
-      fenn.reach('R', flat.handle, { ease: 0.6, then: () => s.move(0.8, swing, () => s.wait(0.2, lift)) });
+      // (the door open, he steps up to the counter for it)
+      fenn.reach('R', flat.handle, { ease: 0.6, then: () => s.move(0.8, swing, () => s.wait(0.2, () => fenn.goTo(MARK.fennCase[0], MARK.fennCase[1], { face: Math.PI, then: lift }))) });
     }),
     shot(35.6, { name: 'what is in it', from: [3.95, 1.2, -2.2], at: [2.05, 1.27, -1.9], fov: 34, to: { from: [3.7, 1.22, -2.2] } }),
     at(36.0, (s) => face(s, 'fenn', 'ooh', 0.8)),

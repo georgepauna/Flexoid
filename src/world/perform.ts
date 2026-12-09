@@ -7,6 +7,7 @@ import type { Hand, HoldOptions } from '../hold';
 import { Locomotion } from '../locomotion';
 import { Box, FLAT, Hit, Room, Terrain } from './contact';
 import { handClear, handEnd, handTo, leanTrunk, turnChest, turnHead } from './legs';
+import { forced } from '../anim/reach';
 import { Planter } from './plant';
 import type { Solid } from './ragdoll';
 import { Met, Rooms, steer } from './room';
@@ -142,7 +143,12 @@ export interface ReachOptions {
   grasp?: boolean;
   /** Called once the hand is there. */
   then?: () => void;
-  /** Called where the hand cannot get there, or can no longer keep to it (a thing it is on has gone out of reach). The hand stays reaching: it is the caller's to call back. */
+  /**
+   * Called where the hand cannot get there, or can no longer keep to it. Whether it can is asked as it is sent, of the
+   * place and of the way there (`docs/INTERACTION.md`, "A hand that reaches"): one that cannot does not set out, and
+   * one sent on from another place comes back from that. One that was there and has lost the thing it was on (it has
+   * gone out of reach) stays reaching: it is the caller's to call back.
+   */
   fail?: (why: 'short') => void;
 }
 export interface HandOptions {
@@ -228,8 +234,35 @@ interface Arm {
   rollTo: number;
   /** Counts the times it has been sent: what was to be said of an errand it has been sent off since is not. */
   errand: number;
+  /**
+   * Sent this frame, and not yet asked whether it can get there; by how much it cannot (0: it can); and one that is
+   * not asked at the outset, what it goes to being still on its way to where it can (a thing held out to it).
+   */
+  fresh: boolean;
+  cannot: number;
+  late: boolean;
+  /** How far the trunk leans for this hand once it is there: back and aside, degrees. */
+  bow: [number, number];
+  /**
+   * Sent on to another place while it was out: how far what it goes to is still behind the place it was sent (it
+   * leaves from where it was, and comes to rest there as a hand does), how fast that closes, how far it was at the
+   * outset and the turn it had there; and that it has just been sent on, the place not yet known.
+   */
+  lag: Vector3;
+  lagV: Vector3;
+  lagFrom: number;
+  lagTurn: Quaternion | null;
+  sentOn: boolean;
+  /** What of the trunk's lean is this hand's, this frame; and the turn the hand had in the scene when it was last laid. */
+  leans: [number, number];
+  did: Quaternion;
+  /** The errand `sent` is of: the place this hand was last sent is one of the errand it is on. */
+  sentFor: number;
+  /** The side of the line from shoulder to hand the elbow was on as the last frame left it, in the scene, and whether it was the reach's then. */
+  side: Vector3;
+  sided: boolean;
 }
-const arm = (): Arm => ({ on: null, weight: 0, ease: 0.35, at: new Vector3(), grab: null, held: null, next: null, keeping: 0, set: null, gap: Infinity, short: 0, fail: null, stay: null, wait: null, let: null, sent: new Vector3(), turn: null, q: new Quaternion(), carry: 0, live: false, roll: 0, rollTo: 0, errand: 0 });
+const arm = (): Arm => ({ on: null, weight: 0, ease: 0.35, at: new Vector3(), grab: null, held: null, next: null, keeping: 0, set: null, gap: Infinity, short: 0, fail: null, stay: null, wait: null, let: null, sent: new Vector3(), turn: null, q: new Quaternion(), carry: 0, live: false, roll: 0, rollTo: 0, errand: 0, fresh: false, cannot: 0, late: false, bow: [0, 0], lag: new Vector3(), lagV: new Vector3(), lagFrom: 0, lagTurn: null, sentOn: false, leans: [0, 0], did: new Quaternion(), sentFor: -1, side: new Vector3(), sided: false });
 /** A give under way: `check`, once a frame, ends it where one side has gone on to something else; `end` where one of the two has left the cast. */
 type Giving = { a: Performer; b: Performer; check: () => void; end: () => void };
 type Rising = { then: (() => void) | null; pick: { thing: Object3D; index: number } | null };
@@ -255,8 +288,13 @@ function topOf(o: Object3D): Object3D {
   while (o.parent) o = o.parent;
   return o;
 }
-/** How far short of a place a hand may be and still be there, metres for a body 1.75 m tall. */
-const GAP = 0.05;
+/** How far short of a place a hand may be and still be there, metres for a body 1.75 m tall; and how much of that it may be short when it is asked, before it sets off, whether it can get there. */
+const GAP = 0.05, SURE = 0.6;
+/** How fast an elbow goes round the line from its shoulder to its hand where what the arm keeps to asks it to another side, radians a second. */
+const SWING = 8;
+/** How far round from where it hangs an elbow may have to go on the way to a place, radians, for the place to be one an arm goes to; and where on the way it is asked. */
+const ROUND = 60 * (Math.PI / 180), WAY = [1, 0.75, 0.5, 0.25];
+const _bow: [number, number] = [0, 0];
 /** The rolls a thing at the mouth is tried at (it is not eaten upside down), and how much better another has to be before the hand changes to it, degrees of wrist. */
 const ROLLS = [-80, -60, -40, -20, 0, 20, 40, 60, 80].map((d) => (d * Math.PI) / 180), ROLL_KEEPS = 8;
 const HANDS = ['L', 'R'] as const;
@@ -272,7 +310,7 @@ const ease = (u: number) => u * u * (3 - 2 * u);
 const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _d = new Vector3(), _e = new Vector3();
 const _sa = new Vector3(), _sb = new Vector3();
 const _fwd = new Vector3(), _left = new Vector3(), _v = new Vector3(), _w = new Vector3(), _o = new Vector3();
-const _pa = new Vector3(), _pm = new Vector3(), _pr = new Vector3(), _qa = new Quaternion(), _qc = new Quaternion(), _qm = new Quaternion(), _qr = new Quaternion(), _t = new Quaternion(), _m4 = new Matrix4(), _s3 = new Vector3();
+const _pa = new Vector3(), _pm = new Vector3(), _pr = new Vector3(), _qa = new Quaternion(), _qc = new Quaternion(), _qm = new Quaternion(), _qr = new Quaternion(), _qf = new Quaternion(), _ql = new Quaternion(), _qg = new Quaternion(), _pl = new Vector3(), _pg = new Vector3(), _t = new Quaternion(), _m4 = new Matrix4(), _s3 = new Vector3();
 const _wm = new Matrix4(), _ws = new Vector3(), _one = new Vector3(1, 1, 1), _hm = new Matrix4();
 const _wa: Where = { at: new Vector3(), turn: new Quaternion() }, _wi: Where = { at: new Vector3(), turn: new Quaternion() }, _seat: Seat = { at: new Vector3(), yaw: 0 };
 const _hit: Hit = { t: 0, depth: 0, normal: new Vector3(), by: null }, _box: Box = { at: new Vector3(), size: new Vector3(), turn: new Quaternion() };
@@ -658,6 +696,8 @@ export class Performer {
   private eyed = false;
   private fed: Record<Hand, number> = { L: 0, R: 0 };
   private bent = false;
+  /** How far the trunk is leant for the hands this frame: back and aside, degrees. */
+  private leant: [number, number] = [0, 0];
   /** Counts the times it has been reset: what was to be said before is not. */
   private epoch = 0;
   private firm: Record<Hand, boolean>;
@@ -1080,12 +1120,19 @@ export class Performer {
    */
   reach(hand: Hand, on: Sight | null, opts: ReachOptions = {}): this {
     const arm = this.arms[hand], thing = on && (on as Object3D).isObject3D ? (on as Object3D) : null;
+    // (called back, where it was last sent is still where it comes back from)
+    if (arm.sentFor === arm.errand && !on) arm.sentFor++;
     arm.errand++;
     arm.on = on;
     arm.ease = opts.ease ?? 0.35;
     arm.then = (on && opts.then) || null;
     arm.fail = (on && opts.fail) || null;
-    arm.short = 0;
+    arm.short = arm.cannot = 0;
+    arm.fresh = !!on;
+    arm.late = false;
+    // (sent on from where it is out to, it goes on from there: not there at a stroke, and not home first)
+    arm.sentOn = !!on && arm.weight > 0 && arm.ease > 0;
+    if (!arm.sentOn && on) arm.lag.set(0, 0, 0), arm.lagV.set(0, 0, 0), (arm.lagFrom = 0);
     arm.set = arm.stay = arm.wait = null;
     // (a thing still coming out from where it was stops coming out: the hand is somewhere else now)
     if (arm.held) arm.held.out = null;
@@ -1389,6 +1436,8 @@ export class Performer {
     const g = to.arms[other];
     if (grasped && !g.grab) g.grab = { thing: thing!, take: true, grip: null, at: new Vector3(), turn: new Quaternion() };
     if (g.grab) g.grab.take = true;
+    // (what the other goes to is still at the giver's side: whether it can get to it is seen when the two have met)
+    g.late = true;
     (ga = this.arms[hand]), (ge = ga.errand), (ta = g), (te = g.errand);
     if (opts.look !== false) (this.glance = { on: meet, hand }), (to.glance = { on: meet, hand: other });
     return this;
@@ -1711,31 +1760,20 @@ export class Performer {
       leanTrunk(f, this.root, 0, 0);
       f.getBone('Spine').updateWorldMatrix(true, true);
       for (const hand of reaching) {
-        const arm = this.arms[hand], side = hand === 'L' ? 'Left' : 'Right';
-        const s = f.getBone(`${side}UpperArm`).getWorldPosition(_a), e = f.getBone(`${side}LowerArm`).getWorldPosition(_b), w = f.getBone(`${side}Hand`).getWorldPosition(_c);
-        const long = s.distanceTo(e) + e.distanceTo(w) + w.distanceTo(f.grips[hand].getWorldPosition(_d));
-        const to = _d.copy(arm.at).sub(s), reach = 0.9 * long;
-        if (to.length() <= reach) continue;
-        // the shoulder goes over about the waist it leans from, towards the thing: as far as brings it within reach
-        // (a thing low on a table takes a deeper bow than one as far off at the height of the chest), and no further
-        // than a body bows. Measured in the plane of the way to the thing and the vertical.
-        const level = Math.hypot(to.x, to.z) || 1, hx = to.x / level, hz = to.z / level, waist = f.getBone('Spine').getWorldPosition(_e);
-        const rx = s.x - waist.x, rz = s.z - waist.z, ra = rx * hx + rz * hz, ru = Math.max(0.2 * K, s.y - waist.y), rs = rz * hx - rx * hz;
-        const tx = arm.at.x - waist.x, tz = arm.at.z - waist.z, ta = tx * hx + tz * hz, tu = arm.at.y - waist.y, ts = tz * hx - tx * hz;
-        const far = (t: number) => Math.hypot(ta - (ra * Math.cos(t) + ru * Math.sin(t)), tu - (ru * Math.cos(t) - ra * Math.sin(t)), ts - rs);
-        let bow = BOW;
-        if (far(bow) <= reach) {
-          let lo = 0;
-          for (let i = 0; i < 10; i++) far((lo + bow) / 2) <= reach ? (bow = (lo + bow) / 2) : (lo = (lo + bow) / 2);
-        } else for (let t = 0; t < BOW; t += BOW / 10) if (far(t) < far(bow)) bow = t;
-        const lean = (bow / DEG) * ease(arm.weight);
-        const fwd = (to.x * Math.sin(this.yaw) + to.z * Math.cos(this.yaw)) / level, left = (to.x * Math.cos(this.yaw) - to.z * Math.sin(this.yaw)) / level;
-        if (Math.abs(lean * fwd) > Math.abs(back)) back = -lean * fwd;
-        if (Math.abs(lean * left) > Math.abs(aside)) aside = lean * left * 0.7;
+        const arm = this.arms[hand];
+        // (to where the hand itself is going, which for a thing it puts down is not where the thing will stand: the
+        // place it was last sent, or is on its way to from another. In the frame it is sent on, where to is not yet
+        // known, the trunk stays as it was)
+        if (!arm.sentOn) {
+          const b = this.bowFor(hand, arm.sentFor === arm.errand ? arm.sent : arm.at, arm.bow), k = ease(arm.weight);
+          (arm.leans[0] = b[0] * k), (arm.leans[1] = b[1] * k);
+        }
+        if (Math.abs(arm.leans[0]) > Math.abs(back)) back = arm.leans[0];
+        if (Math.abs(arm.leans[1]) > Math.abs(aside)) aside = arm.leans[1];
       }
       this.bent = Math.abs(back) + Math.abs(aside) > 0.05;
-      leanTrunk(f, this.root, small(back), small(aside));
-    }
+      leanTrunk(f, this.root, (this.leant[0] = small(back)), (this.leant[1] = small(aside)));
+    } else this.leant[0] = this.leant[1] = 0;
     turnChest(f, this.root, small(met.turn + l.chest), small(met.lean));
     // (a trunk that bows to a thing has already taken the head that far down: the look is at the thing, not at the floor under it)
     turnHead(f, this.root, small(l.head), small(l.down + back * Math.cos(l.head * DEG)));
@@ -1743,7 +1781,18 @@ export class Performer {
     // a hand that is there says so; one that stays short of it is given up on, sooner where it was there and lost it
     for (const hand of HANDS) {
       const arm = this.arms[hand];
-      if (!arm.on || arm.weight < 1) {
+      // (asked as it was sent: one that cannot get there at all, as the body stands, is given up on before it sets off)
+      if (arm.on && arm.cannot > 0 && dt > 0) {
+        this.cast.tell({ kind: 'short', who: this, hand, thing: arm.grab?.thing, by: arm.cannot });
+        const fail = arm.fail;
+        arm.cannot = 0;
+        // (and it does not go: it is the clip's, or comes back from where it was out to)
+        this.back(hand, arm.ease);
+        if (fail) tell(hand, () => fail('short'));
+        continue;
+      }
+      // (on its way: coming up to it, or sent on to it from somewhere else)
+      if (!arm.on || arm.weight < 1 || arm.lag.lengthSq() > (GAP * K * 0.5) ** 2) {
         arm.short = 0;
         continue;
       }
@@ -1902,6 +1951,41 @@ export class Performer {
     return out;
   }
 
+  /**
+   * How far the trunk leans for a hand to get to a place, back and aside, degrees: what the arm has not the length
+   * for. Measured on the trunk as the clip has it (`leanTrunk(f, root, 0, 0)` first).
+   */
+  private bowFor(hand: Hand, at: Vector3, out: [number, number]): [number, number] {
+    const f = this.flexoid, K = f.rig.params.height / 1.75;
+    const side = hand === 'L' ? 'Left' : 'Right';
+    const s = f.getBone(`${side}UpperArm`).getWorldPosition(_a), e = f.getBone(`${side}LowerArm`).getWorldPosition(_b), w = f.getBone(`${side}Hand`).getWorldPosition(_c);
+    const long = s.distanceTo(e) + e.distanceTo(w) + w.distanceTo(f.grips[hand].getWorldPosition(_d));
+    // (an arm is all but straight before the trunk goes after the hand)
+    const to = _d.copy(at).sub(s), reach = 0.95 * long;
+    out[0] = out[1] = 0;
+    if (to.length() <= reach) return out;
+    // the shoulder goes over about the waist it leans from, towards the thing: as far as brings it within reach
+    // (a thing low on a table takes a deeper bow than one as far off at the height of the chest), and no further
+    // than a body bows to a thing there: deep to what is down on a table or the floor, less to what is level with
+    // the shoulder, and hardly to what is over it (nobody bows to reach up). Measured in the plane of the way to
+    // the thing and the vertical.
+    const rise = to.y / long, most = rise > 0 ? BOW.level + (BOW.up - BOW.level) * ease(clamp01(rise / 0.5)) : BOW.level + (BOW.down - BOW.level) * ease(clamp01((-rise - 0.1) / 0.5));
+    const level = Math.hypot(to.x, to.z) || 1, hx = to.x / level, hz = to.z / level, waist = f.getBone('Spine').getWorldPosition(_e);
+    const rx = s.x - waist.x, rz = s.z - waist.z, ra = rx * hx + rz * hz, ru = Math.max(0.2 * K, s.y - waist.y), rs = rz * hx - rx * hz;
+    const tx = at.x - waist.x, tz = at.z - waist.z, ta = tx * hx + tz * hz, tu = at.y - waist.y, ts = tz * hx - tx * hz;
+    const far = (t: number) => Math.hypot(ta - (ra * Math.cos(t) + ru * Math.sin(t)), tu - (ru * Math.cos(t) - ra * Math.sin(t)), ts - rs);
+    let bow = most;
+    if (far(bow) <= reach) {
+      let lo = 0;
+      for (let i = 0; i < 10; i++) far((lo + bow) / 2) <= reach ? (bow = (lo + bow) / 2) : (lo = (lo + bow) / 2);
+    } else for (let t = 0; t < most; t += most / 10) if (far(t) < far(bow)) bow = t;
+    // (forward for what is ahead; back, or aside, a body leans little)
+    const fwd = (to.x * Math.sin(this.yaw) + to.z * Math.cos(this.yaw)) / level, left = (to.x * Math.cos(this.yaw) - to.z * Math.sin(this.yaw)) / level;
+    out[0] = Math.min(BOW.back, -bow * fwd) / DEG;
+    out[1] = Math.max(-BOW.aside, Math.min(BOW.aside, bow * left * 0.7)) / DEG;
+    return out;
+  }
+
   /** Whether a hand is on its way to a thing by one of its grasps: a free hand, or one that is to take it and does not have it yet. */
   private coming(hand: Hand): boolean {
     const g = this.arms[hand].grab, has = this.flexoid.holding(hand);
@@ -1915,10 +1999,13 @@ export class Performer {
     // (a hand that only lies on a handle it can turn about goes on turning as the thing moves: a door that swings)
     if (fresh || (arm.on && (arm.weight < 0.6 || (!g.take && g.grip!.grasp?.round && 'handle' in g.grip!.grasp)))) g.grip = bestGrip(f.rig, hand, g.thing, f.getBone(hand === 'L' ? 'LeftUpperArm' : 'RightUpperArm').getWorldPosition(_a), _b.set(1, 0, 0).applyQuaternion(this.root.quaternion));
     const grip = g.grip!, k = fresh ? 1 : dt > 0 ? 1 - Math.exp(-dt / 0.09) : 0;
-    g.at.lerp(grip.position, k);
-    g.turn.slerp(grip.quaternion, k);
-    arm.turn = g.thing.getWorldQuaternion(arm.q).multiply(g.turn);
-    arm.at.copy(f.grips[hand].position).applyQuaternion(arm.q).add(g.thing.localToWorld(_a.copy(g.at)));
+    // (called back, it comes away from where it let go: it does not go on after a thing that moves on, a door still swinging)
+    if (arm.on || fresh) {
+      g.at.lerp(grip.position, k);
+      g.turn.slerp(grip.quaternion, k);
+      arm.turn = g.thing.getWorldQuaternion(arm.q).multiply(g.turn);
+      arm.at.copy(f.grips[hand].position).applyQuaternion(arm.q).add(g.thing.localToWorld(_a.copy(g.at)));
+    }
     // the fingers: opened for it on the way and, on a thing that is not taken, shut on it once there
     const w = ease(arm.weight);
     if (!arm.on) f.shape(hand, g.take ? grip.open : grip.fingers, w);
@@ -1939,9 +2026,11 @@ export class Performer {
     // (said of a thing in the hand, it comes round to it; not while the fingers close on it or it is still coming out
     // from where it was, unless it was as it is kept from the first: a case taken hanging hangs on the way out)
     arm.keeping = kept && (!(arm.held?.out || arm.wait) || arm.keeping >= 1) ? Math.min(1, arm.keeping + (dt > 0 ? dt / 0.4 : 0)) : 0;
-    const wr = ease(arm.weight), c = ease(arm.carry), wa = how ? c + (1 - c) * fed : 0;
+    let wr = ease(arm.weight);
+    const c = ease(arm.carry), wa = how ? c + (1 - c) * fed : 0, wasOut = arm.sentOn;
     if (wr <= 0 && wa <= 0 && !kept) {
       if (arm.live) handEnd(f, hand), (arm.live = false);
+      arm.sided = false;
       return;
     }
     arm.live = true;
@@ -2020,7 +2109,7 @@ export class Performer {
       }
     }
     // ---- where the reach has it ----
-    let to: Vector3 = arm.at, turn: Quaternion | null = null;
+    let to: Vector3 = arm.at, turn: Quaternion | null = null, goal: Vector3 = arm.at, goalTurn: Quaternion | null = null, there: Grip | null = null;
     const plain = !arm.stay && !arm.grab && !(grip && how);
     if (wr > 0) {
       // (a thing that is the same all round is held out, and put down, the way the arm comes: the hand along the reach)
@@ -2031,28 +2120,99 @@ export class Performer {
         // that is turned to its holder turned as asked
         const set = arm.set, base = set.base ?? how.base ?? [0, 0, 0], toward = set.face === undefined ? _v.copy(fwd).negate() : this.toward(set.face, arm.at, _v);
         const lie = set.turn ? set.now.copy(set.turn) : thingTurn(thing, grip, hand, UP, toward, set.now, set.face === undefined ? out() : undefined, set.face === undefined, set.up);
-        const g = grip.grasp;
+        const g = grip.grasp, origin = _o.set(...base).applyQuaternion(lie).negate().add(arm.at);
         if ((set.turn || set.up || set.face !== undefined) && g?.round && 'handle' in g && f.gripOf(hand) === grip && dt > 0) {
           // told how it is to lie, a handle turns in the fist on the way there: to the side of it the arm comes at it
           // from when it lies so, and the wrist is not left to make up the difference
-          const want = bestGrip(f.rig, hand, thing!, f.getBone(`${side}UpperArm`).getWorldPosition(_a), left, { at: _o.set(...base).applyQuaternion(lie).negate().add(arm.at), turn: lie, grip });
+          const want = (there = bestGrip(f.rig, hand, thing!, f.getBone(`${side}UpperArm`).getWorldPosition(_a), left, { at: origin, turn: lie, grip }));
           const far = want.spin - grip.spin, most = Math.max(3 * dt, DEG);
           if (Math.abs(far) > 1e-6) f.regrip(hand, (grip = Math.abs(far) <= most ? want : gripOn(f.rig, hand, thing, g, Math.round((grip.spin + Math.sign(far) * most) / DEG) * DEG, grip.roll)));
         }
-        handOn(grip, _o.set(...base).applyQuaternion(lie).negate().add(arm.at), lie, at, (to = _pr), (turn = _qr));
+        handOn(grip, origin, lie, at, (to = _pr), (turn = _qr));
+        // (whether it can get there is asked of the hand as it will have the handle there, not as it has it setting out)
+        if (there && there !== grip) handOn(there, origin, lie, at, (goal = _pg), (goalTurn = _qg));
       } else if (this.coming(hand)) turn = arm.turn;
       else if (grip && how?.level) turn = thingTurn(thing, grip, hand, UP, _v.copy(fwd).negate(), _qr, out(), true).multiply(grip.quaternion);
       else turn = arm.how?.turn ?? null;
+      // (the place itself, and the turn there: what is asked of, before the hand sets off, whether it can get there)
+      if (goal !== _pg) (goal = _pg.copy(to)), (goalTurn = turn ? _qg.copy(turn) : null);
+      // sent on from where it was out to: what it goes to starts from there, and comes to rest at the place it was
+      // sent as a hand does, neither there at a stroke nor home first
+      if (arm.sentOn && dt > 0) {
+        arm.sentOn = false;
+        arm.lag.copy(arm.sent).sub(to);
+        arm.lagFrom = arm.lag.length();
+        if (arm.lagFrom > 0.01 * K) arm.lagTurn = (arm.lagTurn ?? new Quaternion()).copy(arm.did);
+        else arm.lag.set(0, 0, 0), arm.lagV.set(0, 0, 0), (arm.lagFrom = 0);
+      } else if (arm.lagFrom > 0 && dt > 0 && arm.on) {
+        // (a spring that neither overshoots nor stops dead, there in about the time the hand is given; called back on
+        // the way, the hand comes home from where it has got to)
+        const w = 6 / Math.max(arm.ease, 0.05), e = Math.exp(-w * dt), v = _o.copy(arm.lagV).addScaledVector(arm.lag, w);
+        arm.lag.addScaledVector(v, dt).multiplyScalar(e);
+        arm.lagV.addScaledVector(v, -w * dt).multiplyScalar(e);
+        if (arm.lag.lengthSq() < 1e-8) arm.lag.set(0, 0, 0), arm.lagV.set(0, 0, 0), (arm.lagFrom = 0);
+      }
+      if (arm.lagFrom > 0) {
+        to = _pl.copy(to).add(arm.lag);
+        if (turn) turn = _ql.copy(arm.lagTurn!).slerp(turn, ease(clamp01(1 - arm.lag.length() / arm.lagFrom)));
+      }
       arm.sent.copy(to);
+      arm.sentFor = arm.errand;
       arm.turn = turn ? arm.q.copy(turn) : null;
     }
-    const W = wa + (1 - wa) * wr, k = wr / W;
-    if (wa > 0 && wr > 0) (to = _pa.lerp(to, k)), (turn = turn ? _qa.slerp(turn, k) : _qa);
-    else if (wa > 0) (to = _pa), (turn = _qa);
+    let W = wa + (1 - wa) * wr, k = wr / W;
     // (a turn the hand has for the sake of a thing that goes as the hand does gives where the wrist would have to bend far)
-    const gap = handTo(f, hand, to, W, { turn: turn ?? undefined, pole: plain ? arm.how?.pole : undefined, wrist: plain ? arm.how?.wrist : undefined, firm: !(wa > 0 && wr <= 0 && !how?.level) });
-    if (wr >= 1) arm.gap = gap;
-    if (!kept || !grip) return;
+    // (and the elbow goes round from the side it was on in the frame before no faster than an elbow swings; the less
+    // of the arm is the reach's, the more it is the clip's to say)
+    const near = arm.sided ? arm.side : undefined, most = (SWING * Math.max(dt, 0)) / Math.max(W, 0.1);
+    const as = { turn: turn ?? undefined, pole: plain ? arm.how?.pole : undefined, wrist: plain ? arm.how?.wrist : undefined, firm: !(wa > 0 && wr <= 0 && !how?.level), near, most };
+    // sent this frame, it is asked whether it can get there at all: the arm laid as it would lie there, the trunk
+    // leant as far as it would lean for it. The same arm and the same lean that take it there, so the two agree
+    // (but for what changes on the way, the grasp coming round as the body leans: so it is asked a little more
+    // strictly than a hand that has got there is, `SURE`, and what is doubtful is not set out for). And the way there
+    // is asked of as well, at a few places on it: one on which the elbow would have to go far round from where it
+    // hangs to keep the arm out of the trunk and the shoulder in its range is no way an arm takes.
+    const asked = arm.fresh && !!arm.on && wr > 0 && dt > 0;
+    if (dt > 0) arm.fresh = false;
+    if (asked && !arm.late) {
+      leanTrunk(f, this.root, 0, 0);
+      f.getBone('Spine').updateWorldMatrix(false, true);
+      const bow = this.bowFor(hand, goal, _bow), probe = { ...as, turn: undefined as Quaternion | undefined, near: undefined };
+      for (const u of WAY) {
+        leanTrunk(f, this.root, bow[0] * ease(u), bow[1] * ease(u));
+        f.getBone('Spine').updateWorldMatrix(false, true);
+        forced.most = 0;
+        probe.turn = goalTurn ? _qf.copy(goalTurn) : undefined;
+        // (sent on from another place, it goes from there with the whole of the arm; else out from where the clip has it)
+        const far = arm.lagFrom > 0 ? handTo(f, hand, _o.copy(goal).addScaledVector(arm.lag, 1 - u), 1, probe) : handTo(f, hand, goal, u, probe);
+        if (u === 1 && far > SURE * GAP * K) arm.cannot = far;
+        else if (forced.most > ROUND) arm.cannot = Math.max(far, GAP * K);
+        if (arm.cannot) break;
+      }
+      leanTrunk(f, this.root, this.leant[0], this.leant[1]);
+      f.getBone('Spine').updateWorldMatrix(false, true);
+      // (and one that cannot does not set out: not by the little a first frame would take it)
+      if (arm.cannot > 0 && !wasOut) (arm.weight = 0), (wr = 0), (W = wa), (k = 0);
+    }
+    if (wa > 0 && wr > 0) (to = _pa.lerp(to, k)), (turn = turn ? _qa.slerp(turn, k) : _qa), (as.turn = turn);
+    else if (wa > 0) (to = _pa), (turn = _qa), (as.turn = turn);
+    const wristBone = f.getBone(`${side}Hand`);
+    // (sent on to a place where the hand is as the clip has it: it comes round to that from the turn it had)
+    if (arm.lagFrom > 0 && wr > 0 && !as.turn) {
+      handTo(f, hand, to, W, as);
+      as.turn = _ql.copy(arm.lagTurn!).slerp(wristBone.getWorldQuaternion(_qf), ease(clamp01(1 - arm.lag.length() / arm.lagFrom)));
+    }
+    const gap = handTo(f, hand, to, W, as);
+    wristBone.getWorldQuaternion(arm.did);
+    // (one still on its way to where it was sent on to is not there yet)
+    if (wr >= 1) arm.gap = gap + arm.lag.length();
+    // (the side the elbow is on as the frame leaves it: what the next goes on from)
+    const sided = () => {
+      const S = f.getBone(`${side}UpperArm`).getWorldPosition(_a), E = f.getBone(`${side}LowerArm`).getWorldPosition(_b).sub(S), along = f.getBone(`${side}Hand`).getWorldPosition(_c).sub(S).normalize();
+      arm.sided = E.addScaledVector(along, -E.dot(along)).lengthSq() > 1e-6;
+      if (arm.sided) arm.side.copy(E).normalize();
+    };
+    if (!kept || !grip) return sided();
     // ---- held as the scene has it ----
     // asked with the thing where the hand alone would have it, here and now; the hand goes where that puts the point
     // it has the thing by, and round to suit. A handle that turns in the fist takes what of the turn is about its own
@@ -2068,9 +2228,11 @@ export class Performer {
       const far = Math.max(-arc, Math.min(arc, grip.spin + turn)) - grip.spin, most = Math.max(5 * dt, DEG);
       if (Math.abs(far) > DEG / 2) f.regrip(hand, (grip = gripOn(f.rig, hand, thing, g, Math.round((grip.spin + Math.max(-most, Math.min(most, far))) / DEG) * DEG, grip.roll)));
     }
-    if (kw <= 0) return;
+    if (kw <= 0) return sided();
     handOn(grip, is.at, is.turn, at, _pm, _qm);
-    handTo(f, hand, _pm.lerp(by, 1 - kw), 1, { turn: bone.getWorldQuaternion(_qa).slerp(_qm, kw) });
+    handTo(f, hand, _pm.lerp(by, 1 - kw), 1, { turn: bone.getWorldQuaternion(_qa).slerp(_qm, kw), near, most: SWING * Math.max(dt, 0) });
+    bone.getWorldQuaternion(arm.did);
+    sided();
   }
 
   /** Which way something is from a place, level: a way given as radians about the vertical, or something there. */
@@ -2096,8 +2258,12 @@ export const hanging: Keep = (thing, wants, out, by) => {
   return out;
 };
 const _kw = new Vector3(), _kd = new Vector3(), _kq = new Quaternion();
-/** The furthest the trunk bows to what a hand is sent to, radians: about 50°, at the waist. */
-const BOW = 0.85;
+/**
+ * The furthest the trunk leans to what a hand is sent to, at the waist, radians: bowed to a thing down on a table or
+ * the floor (about 46°), to one level with the shoulder (30°: leaning in), to one half an arm over the shoulder or
+ * more (10°: nobody bows to reach up), leant back to one that is behind, and aside.
+ */
+const BOW = { down: 0.8, level: 0.52, up: 0.17, back: 0.12, aside: 0.3 };
 
 /** Where something that can be looked at is, in the scene. */
 function spot(on: Sight, out: Vector3): Vector3 {

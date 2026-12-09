@@ -1,9 +1,10 @@
 // The breakfast scene played headless from the top, with stand-in actors (the bodies, not the Workshop's level of
 // detail): each performer's changes of state as they come, and anyone still on the way after 8 s, which is a walk
 // that will not arrive. A check for the acting API that the tests do not make: npx tsx scripts/dev/scene-run.ts
+// With --bends, every joint that leaves what a body bends to (`src/anim/limits.ts`) on the way, by how much and when.
 import '../../src/node';
 import * as THREE from 'three';
-import { Cast, Flexoid, solidWorld } from '../../src';
+import { Cast, Flexoid, solidWorld, Strain, withinLimits } from '../../src';
 import { breakfast, CASTING } from '../../demo/preview/breakfast';
 import { Player, Show } from '../../demo/preview/cues';
 import { Flat } from '../../demo/preview/flat';
@@ -26,11 +27,46 @@ const last: Record<string, string> = {}, since: Record<string, number> = {};
 const f2 = (v: number) => v.toFixed(2);
 const DT = 1 / 30;
 let stuck = 0;
+const bends = process.argv.includes('--bends'), worst = new Map<string, Strain & { t: number; frames: number }>();
+const before = new Map<string, [THREE.Vector3, THREE.Vector3] | null>();
+const note = (key: string, st: Strain) => {
+  const was = worst.get(key);
+  worst.set(key, !was || st.over > was.over ? { ...st, t: show.time, frames: (was?.frames ?? 0) + 1 } : { ...was, frames: was.frames + 1 });
+};
 const named = new Map(players.map((p) => [p.body, p.name]));
 cast.on((e) => void (e.kind === 'short' && console.log(f2(show.time).padStart(6), (named.get(e.who) ?? '?').padEnd(7), `${e.hand} short by ${f2(e.by)}`)));
 while (show.time < scene.length) {
   show.update(DT);
   for (const p of players) {
+    if (bends) {
+      for (const st of withinLimits(p.actor.flex, 1)) note(`${p.name} ${st.joint} ${st.what}`, st);
+      // and what is inside every range and still not how a body does it: an elbow lifted over its shoulder with the hand
+      // hanging under it, a trunk bowed to a thing that is over the shoulder, a trunk leant back or far aside
+      const f = p.actor.flex, K = f.rig.params.height / 1.75, at = (b: string) => f.getBone(b as never).getWorldPosition(new THREE.Vector3());
+      const odd = (what: string, value: number, max: number) => value > max && note(`${p.name} ${what}`, { joint: p.name, what, value, range: { joint: '', what, min: 0, max }, over: value - max });
+      const hips = at('Hips'), up = at('Neck').sub(hips), yaw = p.body.yaw, fwd = Math.atan2(up.x * Math.sin(yaw) + up.z * Math.cos(yaw), up.y) * 57.3, aside = Math.atan2(up.x * Math.cos(yaw) - up.z * Math.sin(yaw), up.y) * 57.3;
+      for (const hand of ['L', 'R'] as const) {
+        const side = hand === 'L' ? 'Left' : 'Right', S = at(`${side}UpperArm`), E = at(`${side}LowerArm`), W = at(`${side}Hand`), arm = (p.body as never as { arms: Record<string, { on: unknown; at: THREE.Vector3; weight: number; live: boolean }> }).arms[hand];
+        // (an elbow that goes round faster than its hand moves has jumped from one side to another)
+        const key = p.name + hand, el = E.clone().sub(S), wr = W.clone().sub(S), was = before.get(key);
+        before.set(key, arm.live ? [el, wr] : null);
+        // (and an elbow, or the middle of a forearm, inside the ribs: the barrel a clip's arms are kept out of)
+        const chest = f.getBone('Chest'), back = chest.getWorldQuaternion(new THREE.Quaternion()).invert(), cp = chest.getWorldPosition(new THREE.Vector3());
+        const wide = f.rig.dims.shX * 0.86 * K, thick = (0.105 * (f.rig.params.chest ?? 1) + 0.03 * (f.rig.params.bust ?? 0)) * K;
+        const into = (c: THREE.Vector3) => {
+          const q = c.clone().sub(cp).applyQuaternion(back);
+          if (q.y < -0.45 * K || q.y > 0.16 * K) return 0;
+          const deep = (q.z < 0 ? 0.85 : 1) * thick, e = Math.hypot(q.x / wide, q.z / deep);
+          return e < 1 ? (1 - e) * deep : 0;
+        };
+        odd(`${hand} arm inside the trunk, cm`, (Math.max(into(E), into(E.clone().lerp(W, 0.5))) * 100) / K, 1.5);
+        if (!arm.live) continue;
+        if (was) odd(`${hand} elbow jumps, cm a frame`, ((el.distanceTo(was[0]) - 1.5 * wr.distanceTo(was[1])) * 100) / K, 6);
+        odd(`${hand} elbow over shoulder, cm`, Math.min(E.y - S.y, E.y - W.y) * 100 / K, 4);
+        if (arm.on && arm.weight > 0.5 && arm.at.y > S.y + 0.16 * K) odd(`${hand} bow to a thing overhead`, fwd, 20);
+        odd(`${hand} bow`, fwd, 50), odd(`${hand} lean back`, -fwd, 12), odd(`${hand} lean aside`, Math.abs(aside), 22);
+      }
+    }
     const b = p.body, s = `${b.state}${b.seat ? ' seated' : ''}${b.busy ? ' busy' : ''}`;
     if (s !== last[p.name]) {
       console.log(f2(show.time).padStart(6), p.name.padEnd(7), s.padEnd(22), `at ${f2(b.at.x)} ${f2(b.at.z)}`);
@@ -43,4 +79,6 @@ while (show.time < scene.length) {
     }
   }
 }
-console.log('end', f2(show.time), 'stuck', stuck);
+for (const [key, w] of [...worst].sort((a, b) => b[1].over - a[1].over))
+  console.log(`   ${key.padEnd(40)} ${w.value.toFixed(0).padStart(5)}  (${w.range.min.toFixed(0)} to ${w.range.max.toFixed(0)})  ${w.over.toFixed(0).padStart(3)} over at ${f2(w.t)}, ${w.frames} frames`);
+console.log('end', f2(show.time), 'stuck', stuck, ...(bends ? ['bends', worst.size] : []));

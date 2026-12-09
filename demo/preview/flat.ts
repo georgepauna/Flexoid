@@ -121,28 +121,29 @@ export class Flat {
     root.add(box(WHITE, C.w, C.h - 0.04, C.d, C.x, (C.h - 0.04) / 2, C.z), box(DARKWOOD, C.w + 0.04, 0.04, C.d + 0.04, C.x, C.h - 0.02, C.z + 0.01));
     for (const x of [-0.7, 0, 0.7]) root.add(box(STEEL, 0.14, 0.02, 0.02, C.x + x, C.h - 0.22, C.z + C.d / 2 + 0.012));
     this.solid(C.x, C.z, C.w, C.h, C.d);
-    const cab = { x: C.x + 0.35, y: 1.5, w: 1.2, h: 0.62, d: 0.36 };
+    // (two doors of half a metre: one that is wider sweeps the face of whoever stands at the counter to open it)
+    const cab = { x: C.x + 0.35, y: 1.42, w: 1.0, h: 0.62, d: 0.36 }, leaf = cab.w / 2;
     root.add(
       box(WHITE, cab.w, 0.03, cab.d, cab.x, cab.y, -R.z + cab.d / 2),
       box(WHITE, cab.w, 0.03, cab.d, cab.x, cab.y + cab.h, -R.z + cab.d / 2),
       box(WHITE, 0.03, cab.h, cab.d, cab.x - cab.w / 2, cab.y + cab.h / 2, -R.z + cab.d / 2),
       box(WHITE, 0.03, cab.h, cab.d, cab.x + cab.w / 2, cab.y + cab.h / 2, -R.z + cab.d / 2),
-      box(WHITE, 0.6, cab.h, 0.025, cab.x + 0.3, cab.y + cab.h / 2, -R.z + cab.d),
+      box(WHITE, leaf, cab.h, 0.025, cab.x + leaf / 2, cab.y + cab.h / 2, -R.z + cab.d),
     );
     // (its left door is the one that opens: hung at the cupboard's left edge)
     this.cupboard.position.set(cab.x - cab.w / 2, cab.y, -R.z + cab.d);
-    this.handle.position.set(0.54, 0.12, 0.03);
-    this.cupboard.add(box(WHITE, 0.6, cab.h, 0.025, 0.3, cab.h / 2, 0), box(STEEL, 0.02, 0.14, 0.02, 0.54, 0.12, 0.022), this.handle);
+    this.handle.position.set(leaf - 0.06, 0.12, 0.03);
+    this.cupboard.add(box(WHITE, leaf, cab.h, 0.025, leaf / 2, cab.h / 2, 0), box(STEEL, 0.02, 0.14, 0.02, leaf - 0.06, 0.12, 0.022), this.handle);
     // (what a case is kept out of on its way out: the boards and the door that stays shut. The one that swings is not
     // solid: it would sweep whoever opens it aside, and is out of the way once it is open)
     const back = -R.z + cab.d / 2;
     this.solid(cab.x, back, cab.w, 0.03, cab.d, 0, cab.y - 0.015);
     this.solid(cab.x, back, cab.w, 0.03, cab.d, 0, cab.y + cab.h - 0.015);
     for (const sx of [-1, 1]) this.solid(cab.x + (sx * cab.w) / 2, back, 0.03, cab.h, cab.d, 0, cab.y);
-    this.solid(cab.x + 0.3, -R.z + cab.d, 0.6, cab.h, 0.025, 0, cab.y);
+    this.solid(cab.x + leaf / 2, -R.z + cab.d, leaf, cab.h, 0.025, 0, cab.y);
     // (an upright bar: the fist goes round it thumb up, the knuckles to the door)
-    // (a bar the fist turns about as the door swings)
-    handled(this.handle, { grasps: [{ handle: [0, 0, 0], front: [0, 0, -1], thick: 0.02, round: true, arc: 80 }] });
+    // (a bar the fist turns about as the door swings: well round it, the door coming open towards whoever pulls it)
+    handled(this.handle, { grasps: [{ handle: [0, 0, 0], front: [0, 0, -1], thick: 0.02, round: true, arc: 115 }] });
     root.add(this.cupboard);
     // ---- what is handled ----
     // a burger: the fingers laid on top of it and the thumb under its near edge, bitten at the edge away from the
@@ -179,8 +180,8 @@ export class Flat {
     // where each lies when nobody has it (the burger and the cup stand up on the table, the case stands in the cupboard)
     this.home(this.burger, root, new THREE.Vector3(T.x + 0.4, T.h + 0.055, T.z - 0.14), new THREE.Euler());
     this.home(this.cup, root, new THREE.Vector3(T.x + 0.4, T.h + 0.065, T.z + 0.14), new THREE.Euler());
-    // (standing on the shelf, its back to the door)
-    this.home(this.bag, root, new THREE.Vector3(cab.x - 0.3, cab.y + 0.015 + 0.35, -R.z + 0.24), new THREE.Euler(Math.PI / 2, Math.PI / 2, 0, 'YXZ'));
+    // (standing at the front of the shelf, its back to the door)
+    this.home(this.bag, root, new THREE.Vector3(cab.x - leaf / 2, cab.y + 0.015 + 0.35, -R.z + 0.27), new THREE.Euler(Math.PI / 2, Math.PI / 2, 0, 'YXZ'));
     // (the phone lies by the plate when nobody has it)
     this.home(this.phone, root, new THREE.Vector3(T.x - 0.05, T.h + 0.0045, T.z + 0.3), new THREE.Euler(0, 0, Math.PI / 2));
     this.reset();
