@@ -185,8 +185,9 @@ handled(cup, {
   level: true,              // carried the right way up
 });
 handled(bat, { grasps: [{ handle: [0, 0, 0], thick: 0.038, round: true }] });   // or a handle the fist closes round
-handled(burger, { grasps: [{ thumb: [-0.052, -0.03, 0], fingers: [-0.012, 0.041, 0], palm: [-1, 0, 0], round: true, flat: true }], mouth: [0.056, 0, 0], level: true });   // flat: the fingers laid on top, the thumb underneath
-handled(caseHandle, { grasps: [{ handle: [0, 0, 0], thick: 0.022, either: true }] });   // either way round: the hand takes it palm down
+handled(burger, { grasps: [{ thumb: [-0.052, -0.03, 0], fingers: [-0.012, 0.041, 0], palm: [-1, 0, 0], round: true, flat: true }], mouth: [0.056, 0, 0] });   // flat: the fingers laid on top, the thumb underneath; not level: it goes as the hand does
+handled(rail, { grasps: [{ handle: [0, 0, 0], thick: 0.022, either: true }] });   // either way round: the hand takes it palm down
+handled(briefcase, { grasps: [{ handle: [0, 0, 0], thick: 0.022, either: true, round: true, arc: 100 }] });   // a handle that turns in the fist, taken from above or from either side of it (the case is on its +Z side)
 
 f.hold(cup, 'L');           // in the hand by its grasp, the fingers opened to the spots
 f.hold(cup, 'L', { ease: 0.2 });   // from where it lies into the hand over that long, with no jump
@@ -611,6 +612,7 @@ ben.watch(ann, { firm: true });                // the eyes stay on her whatever 
 ann.take('R', cup, { then: () => annFlexoid.gesture('Drink') });     // the hand goes to it, has it, and then it is drunk from: by the hand that has it, the straw to the lips
 ann.give('R', ben);                            // both reach, and it changes hands where they meet, the right way up
 ben.put('L', new Vector3(0.6, 0.8, 1));        // put down there on its base, and left in the scene
+ann.keep('R', hangs).take('R', briefcase);     // a thing the scene turns: hangs(thing, out) says how (its weight under the handle), the hand goes round to suit
 ann.reach('L', handle);                        // a hand on a thing for as long as it is told: it goes along if the thing moves, and closes on one that says where it is held
 annFlexoid.expression.say('Good morning.');    // the mouth makes the words; returns the seconds they take
 annFlexoid.expression.face = 'smug';           // a face of its own in place of the clip's

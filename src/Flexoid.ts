@@ -717,6 +717,17 @@ export class Flexoid {
   }
 
   /**
+   * The thing in a hand is in it another way: by `grip`, at once. For a thing that moves in the hand while it is held
+   * (a handle that turns in the fist: a case kept hanging by `performer.keep`, or turned to be laid down); the
+   * fingers stay as they closed.
+   */
+  regrip(hand: Hand, grip: Grip): this {
+    const h = this.held[hand];
+    if (h && h.grip && h.grip !== grip) (h.grip = grip), this.lay(hand);
+    return this;
+  }
+
+  /**
    * Shape the fingers of a hand that holds nothing, `weight` of the way from what the clip has them doing: a hand
    * opened for the thing it is going to (`grip.open`), or closed on something it does not take (`grip.fingers`). A
    * `hold` that follows closes from there. `null` or no weight gives the fingers back to the clip.

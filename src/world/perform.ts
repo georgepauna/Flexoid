@@ -120,6 +120,9 @@ interface Arm {
   then?: (() => void) | null;
   /** A thing the hand goes to by one of its grasps, to take it or to lie on it: the grasp, and the hand on the thing as it comes round to that. */
   grab: { thing: Object3D; take: boolean; grip: Grip | null; at: Vector3; turn: Quaternion } | null;
+  /** How what it holds is to be turned in the scene while it is held (`keep`), whatever the hand would make of it. */
+  kept: KeptTurn | null;
+  keeping: number;
   /** What it holds is being put down: the turn it is to have there, in the scene (left out: as it is carried), and the one it has. */
   set: { turn: Quaternion | null; now: Quaternion } | null;
   /** The hand stays as it got there: it has closed on a thing, or let one go. */
@@ -134,8 +137,13 @@ interface Arm {
   /** How far a thing that is carried level has come to be, and whether the arm is this one's just now. */
   carry: number;
   live: boolean;
+  /** A thing at the mouth that goes as the hand does: how far it is rolled about the way to the lips for the arm's sake, radians, and where that is going. */
+  roll: number;
+  rollTo: number;
 }
-const arm = (): Arm => ({ on: null, weight: 0, ease: 0.35, at: new Vector3(), grab: null, set: null, stay: null, wait: null, let: null, sent: new Vector3(), turn: null, q: new Quaternion(), carry: 0, live: false });
+const arm = (): Arm => ({ on: null, weight: 0, ease: 0.35, at: new Vector3(), grab: null, kept: null, keeping: 0, set: null, stay: null, wait: null, let: null, sent: new Vector3(), turn: null, q: new Quaternion(), carry: 0, live: false, roll: 0, rollTo: 0 });
+/** The rolls a thing at the mouth is tried at (it is not eaten upside down), and how much better another has to be before the hand changes to it, degrees of wrist. */
+const ROLLS = [-80, -60, -40, -20, 0, 20, 40, 60, 80].map((d) => (d * Math.PI) / 180), ROLL_KEEPS = 8;
 const HANDS = ['L', 'R'] as const;
 /** Seconds the fingers take to close on a thing, and to open off one. */
 const CLOSE = 0.16, OPEN = 0.14;
@@ -649,6 +657,19 @@ export class Performer {
   }
 
   /**
+   * Says how the thing in a hand is turned while it is held, where that is not the hand's to say: a case that hangs
+   * from its handle, a bucket, a lantern, something on a rail. `turn` is asked each frame, with the thing as the
+   * hand alone would have it, and gives the turn it is to have in the scene (into `out`); the hand goes round to
+   * suit, a `round` handle turning in the fist as far as it may and the wrist doing the rest. With `null` the thing
+   * goes as the hand does again, which is how everything is held that nothing is said of. It is the scene that knows
+   * why a thing is turned as it is; a flexoid only has to know that it is.
+   */
+  keep(hand: Hand, turn: KeptTurn | null): this {
+    this.arms[hand].kept = turn;
+    return this;
+  }
+
+  /**
    * Put down what a hand holds: the hand takes it to the place, lets go and comes back. The thing is left there, a
    * child of `onto` (default: whatever the performer itself stands in), with the `turn` given in that one's frame, or
    * turned as it was in the hand. A thing that says how it is handled is stood on its base there, the way up it
@@ -977,7 +998,8 @@ export class Performer {
     const f = this.flexoid, arm = this.arms[hand], g = arm.grab!, fresh = !g.grip;
     g.thing.updateWorldMatrix(true, false);
     // the grasp that suits the arm as the body is now, until the hand is nearly there; and the hand comes round to it
-    if (fresh || (arm.on && arm.weight < 0.6)) g.grip = bestGrip(f.rig, hand, g.thing, f.getBone(hand === 'L' ? 'LeftUpperArm' : 'RightUpperArm').getWorldPosition(_a), _b.set(1, 0, 0).applyQuaternion(this.root.quaternion));
+    // (a hand that only lies on a handle it can turn about goes on turning as the thing moves: a door that swings)
+    if (fresh || (arm.on && (arm.weight < 0.6 || (!g.take && g.grip!.grasp?.round && 'handle' in g.grip!.grasp)))) g.grip = bestGrip(f.rig, hand, g.thing, f.getBone(hand === 'L' ? 'LeftUpperArm' : 'RightUpperArm').getWorldPosition(_a), _b.set(1, 0, 0).applyQuaternion(this.root.quaternion));
     const grip = g.grip!, k = fresh ? 1 : dt > 0 ? 1 - Math.exp(-dt / 0.09) : 0;
     g.at.lerp(grip.position, k);
     g.turn.slerp(grip.quaternion, k);
@@ -997,15 +1019,19 @@ export class Performer {
    */
   private hand(hand: Hand, dt: number, fed: number): void {
     const f = this.flexoid, arm = this.arms[hand], thing = f.holding(hand), how = handlingOf(thing), K = f.rig.params.height / 1.75;
+    const kept = thing ? arm.kept : null;
     arm.carry = how?.level ? Math.min(1, arm.carry + (dt > 0 ? dt / 0.4 : 0)) : 0;
+    // (taken from where it stood it is kept from the first; said of a thing already in the hand, it comes round to it)
+    arm.keeping = kept ? (arm.grab ? 1 : Math.min(1, arm.keeping + (dt > 0 ? dt / 0.4 : 0))) : 0;
     const wr = ease(arm.weight), c = ease(arm.carry), wa = how ? c + (1 - c) * fed : 0;
-    if (wr <= 0 && wa <= 0) {
+    if (wr <= 0 && wa <= 0 && !kept) {
       if (arm.live) handEnd(f, hand), (arm.live = false);
       return;
     }
     arm.live = true;
     const s = hand === 'L' ? 1 : -1, side = hand === 'L' ? 'Left' : 'Right', at = f.grips[hand].position;
-    const grip = thing ? (f.gripOf(hand) ?? gripOn(f.rig, hand, null, null)) : null;
+    if (wr <= 0 && wa <= 0) handClear(f, hand);
+    let grip = thing ? (f.gripOf(hand) ?? gripOn(f.rig, hand, null, null)) : null;
     const fwd = _fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)), left = _left.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     // as it is carried: the way up it stands, the side it is drunk from to whoever carries it (and one that has no
     // such side, the way the hand lies easiest: out before the body and a little across it)
@@ -1040,13 +1066,36 @@ export class Performer {
         face.normalize();
         const tip = (how!.tip ?? 0) * DEG * ease(clamp01((fed - 0.5) / 0.5)), part = pointFor(thing, grip, hand, how!.mouth!);
         // (a hand comes to a mouth across the face)
-        thingTurn(thing, grip, hand, _v.copy(UP).multiplyScalar(Math.cos(tip)).addScaledVector(face, -Math.sin(tip)), _w.copy(face).multiplyScalar(-Math.cos(tip)).addScaledVector(UP, -Math.sin(tip)), _t, _o.crossVectors(UP, face).multiplyScalar(-s).addScaledVector(face, 0.3));
+        const toward = _w.copy(face).multiplyScalar(-Math.cos(tip)).addScaledVector(UP, -Math.sin(tip));
+        thingTurn(thing, grip, hand, _v.copy(UP).multiplyScalar(Math.cos(tip)).addScaledVector(face, -Math.sin(tip)), toward, _t, _o.crossVectors(UP, face).multiplyScalar(-s).addScaledVector(face, 0.3));
         lips.addScaledVector(face, 0.012 * K);
+        if (!how!.level) {
+          // it goes as the hand does: only the side it is eaten from has to be to the lips. Rolled about the way
+          // there it is the same bite, and the roll that leaves the wrist straightest and the elbow lowest is the one
+          const base = _qc.copy(_t), wristBone = f.getBone(`${side}Hand`), upper = f.getBone(`${side}UpperArm`), fore = f.getBone(`${side}LowerArm`);
+          const tried = (roll: number): number => {
+            _t.setFromAxisAngle(toward, roll).multiply(base);
+            handOn(grip!, _o.copy(part).applyQuaternion(_t).negate().add(lips), _t, at, _pm, _qm);
+            const short = handTo(f, hand, _pm, 1, { turn: _qm, firm: false });
+            const q = wristBone.quaternion, bent = (2 * Math.acos(Math.min(1, Math.abs(q.w)))) / DEG, off = wristBone.getWorldQuaternion(_qr).angleTo(_qm) / DEG;
+            const high = (fore.getWorldPosition(_o).y - upper.getWorldPosition(_v).y) / (_o.distanceTo(_v) || 1);
+            return bent + 2 * off + 600 * short + 45 * Math.max(0, high + 0.15) + 0.08 * Math.abs(roll / DEG);
+          };
+          let least = tried(arm.rollTo) - ROLL_KEEPS, best = arm.rollTo;
+          for (const roll of ROLLS) {
+            const cost = tried(roll);
+            if (cost < least) (least = cost), (best = roll);
+          }
+          arm.rollTo = best;
+          // (fresh to the mouth it is there at once; after that it comes round, it does not jump)
+          arm.roll = fed < 0.05 || dt <= 0 ? best : arm.roll + Math.max(-4 * dt, Math.min(4 * dt, best - arm.roll));
+          _t.setFromAxisAngle(toward, arm.roll).multiply(base);
+        }
         for (let pass = 0; ; pass++) {
           handOn(grip, _o.copy(part).applyQuaternion(_t).negate().add(lips), _t, at, _pm, _qm);
           if (pass) break;
           // what the wrist gives of that turn is what the thing gets: the part still goes to the lips
-          handTo(f, hand, _pm, 1, { turn: _qm });
+          handTo(f, hand, _pm, 1, { turn: _qm, firm: !!how!.level });
           f.getBone(`${side}Hand`).getWorldQuaternion(_t).multiply(_qr.copy(grip.quaternion).invert());
         }
         if (c > 0) _pa.lerp(_pm, fed / wa), _qa.slerp(_qm, fed / wa);
@@ -1063,6 +1112,14 @@ export class Performer {
       else if (grip && how && arm.set) {
         // put down: its base to the place, turned as it is to stand there
         const lie = arm.set.turn ? arm.set.now.copy(arm.set.turn) : thingTurn(thing, grip, hand, UP, _v.copy(fwd).negate(), arm.set.now, out(), true);
+        const g = grip.grasp;
+        if (arm.set.turn && g?.round && 'handle' in g && f.gripOf(hand) === grip && dt > 0) {
+          // told how it is to lie, a handle turns in the fist on the way there: to the side of it the arm comes at it
+          // from when it lies so, and the wrist is not left to make up the difference
+          const want = bestGrip(f.rig, hand, thing!, f.getBone(`${side}UpperArm`).getWorldPosition(_a), left, { at: _o.set(...(how.base ?? [0, 0, 0])).applyQuaternion(lie).negate().add(arm.at), turn: lie, grip });
+          const far = want.spin - grip.spin, most = Math.max(3 * dt, DEG);
+          if (Math.abs(far) > 1e-6) f.regrip(hand, (grip = Math.abs(far) <= most ? want : gripOn(f.rig, hand, thing, g, Math.round((grip.spin + Math.sign(far) * most) / DEG) * DEG, grip.roll)));
+        }
         handOn(grip, _o.set(...(how.base ?? [0, 0, 0])).applyQuaternion(lie).negate().add(arm.at), lie, at, (to = _pr), (turn = _qr));
       } else if (grip && how?.level) turn = thingTurn(thing, grip, hand, UP, _v.copy(fwd).negate(), _qr, out(), true).multiply(grip.quaternion);
       else if (arm.grab && !thing) turn = arm.turn;
@@ -1073,11 +1130,30 @@ export class Performer {
     const W = wa + (1 - wa) * wr, k = wr / W;
     if (wa > 0 && wr > 0) (to = _pa.lerp(to, k)), (turn = turn ? _qa.slerp(turn, k) : _qa);
     else if (wa > 0) (to = _pa), (turn = _qa);
-    handTo(f, hand, to, W, { turn: turn ?? undefined, pole: plain ? arm.how?.pole : undefined, wrist: plain ? arm.how?.wrist : undefined });
+    // (a turn the hand has for the sake of a thing that goes as the hand does gives where the wrist would have to bend far)
+    handTo(f, hand, to, W, { turn: turn ?? undefined, pole: plain ? arm.how?.pole : undefined, wrist: plain ? arm.how?.wrist : undefined, firm: !(wa > 0 && wr <= 0 && !how?.level) });
+    if (!kept || !grip) return;
+    // ---- turned as the scene has it ----
+    // the hand stays where all that has it and goes round to suit: asked with the thing as the hand alone would have
+    // it, here and now. A handle that turns in the fist takes what of the turn is about its own length (no faster
+    // than a thing swings), the wrist the rest. Being put down, it comes to lie as it is put.
+    const bone = f.getBone(`${side}Hand`), want = kept(thing!, _t), g = grip.grasp, kw = ease(arm.keeping) * (arm.set ? 1 - wr : 1);
+    if (g?.round && 'handle' in g && !arm.set && !arm.grab && dt > 0 && f.gripOf(hand) === grip) {
+      const y = _v.set(...(g.along ?? [0, 1, 0])).normalize(), q = thing!.getWorldQuaternion(_qr).invert().multiply(want);
+      const by = -2 * Math.atan2((q.x * y.x + q.y * y.y + q.z * y.z) * Math.sign(q.w || 1), Math.abs(q.w)), arc = g.arc !== undefined && g.arc < 180 ? g.arc * DEG : Infinity;
+      const far = Math.max(-arc, Math.min(arc, grip.spin + by)) - grip.spin, most = Math.max(5 * dt, DEG);
+      if (Math.abs(far) > DEG / 2) f.regrip(hand, (grip = gripOn(f.rig, hand, thing, g, Math.round((grip.spin + Math.max(-most, Math.min(most, far))) / DEG) * DEG, grip.roll)));
+    }
+    if (kw <= 0) return;
+    f.grips[hand].getWorldPosition(_pa);
+    handTo(f, hand, _pa, 1, { turn: bone.getWorldQuaternion(_qa).slerp(_qr.copy(want).multiply(grip.quaternion), kw) });
   }
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+/** How a held thing is to be turned in the scene: asked with the thing as the hand alone has it, answers into `out`. */
+export type KeptTurn = (thing: Object3D, out: Quaternion) => Quaternion;
 
 /** Where something that can be looked at is, in the scene. */
 function spot(on: Sight, out: Vector3): Vector3 {

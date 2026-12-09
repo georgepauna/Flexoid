@@ -315,6 +315,28 @@ export function wristStrain(right: boolean, lower: Quaternion, hand: Quaternion)
   const over = (joint: string, what: string, v: number, r = rangeOf(joint, what)) => Math.max(0, r.min - v, v - r.max);
   return over('forearm', 'turn', fore + m[0]) + over('wrist', 'bend', -m[3]) + over('wrist', 'side', -m[2]);
 }
+/**
+ * The turn of a hand about the forearm's length given to the forearm's own bone: a hand is turned over by the forearm,
+ * and the wrist only bends. Both stay where they are in the scene.
+ */
+export function forearmTakes(lower: Quaternion, hand: Quaternion): void {
+  const turn = apartAbout(hand, AX, m)[0] / DEG;
+  if (Math.abs(turn) < 1e-5) return;
+  lower.multiply(_q.setFromAxisAngle(AX, turn));
+  hand.premultiply(_q.invert());
+}
+/** A wrist's easy range, degrees: what it bends to with a thing in the hand before the hand's own turn gives instead. */
+export const WRIST_EASY = { bend: 50, side: 22 };
+/** A hand brought into the wrist's easy range (`WRIST_EASY`), by its bend and its bend sideways alone. Gives true if it moved it. */
+export function easeWrist(right: boolean, hand: Quaternion): boolean {
+  const h = right ? mirrored(hand, new Quaternion()) : hand.clone();
+  apartAbout(h, AX, m);
+  const bend = eased(-m[3], -WRIST_EASY.bend, WRIST_EASY.bend), aside = eased(-m[2], -WRIST_EASY.side, WRIST_EASY.side);
+  if (Math.abs(bend + m[3]) + Math.abs(aside + m[2]) < 1e-3) return false;
+  together(m[0], m[1], -aside, -bend, AX, h);
+  hand.copy(right ? mirrored(h, _b) : h);
+  return true;
+}
 /** How far a forearm's own bone is turned about itself, degrees (the wrist's bone has the rest of the forearm's turn). */
 export const forearmTurn = (lower: Quaternion): number => apartAbout(lower, AX, m)[0];
 /** How far a thigh is turned about itself against the pelvis, degrees, knee out +: the left leg's, or the right's seen as the left. */

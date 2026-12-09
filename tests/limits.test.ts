@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { Quaternion, Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3 } from 'three';
 import '../src/node';
-import { BoneName, CLIP_INFO, clampArm, clampFoot, clampNeck, clampSpine, ClipName, Flexoid, JOINT_LIMITS, leanTrunk, Ledge, LedgeClimb, Locomotion, Planter, PRESETS, Ragdoll, strains, Terrain, turnChest, turnHead, withinLimits } from '../src';
+import { BoneName, CLIP_INFO, clampArm, clampFoot, clampNeck, clampSpine, ClipName, Flexoid, JOINT_LIMITS, leanTrunk, Ledge, LedgeClimb, Locomotion, Planter, PRESETS, Ragdoll, strains, Terrain, turnChest, turnHead, withinLimits, easeWrist, forearmTakes, handEnd, handTo, WRIST_EASY } from '../src';
 
 const rx = (deg: number) => new Quaternion().setFromAxisAngle({ x: 1, y: 0, z: 0 } as never, (deg * Math.PI) / 180);
 const ry = (deg: number) => new Quaternion().setFromAxisAngle({ x: 0, y: 1, z: 0 } as never, (deg * Math.PI) / 180);
 const rz = (deg: number) => new Quaternion().setFromAxisAngle({ x: 0, y: 0, z: 1 } as never, (deg * Math.PI) / 180);
 
+const DEG = Math.PI / 180;
 describe('what a body bends to', () => {
   it('reads a joint as anatomy names it, and says when it is out', () => {
     const q: Record<string, Quaternion> = { LeftLowerArm: ry(-170), RightLowerLeg: rx(-20), Neck: ry(60), Head: ry(60), LeftFoot: rx(-70) };
@@ -143,5 +144,34 @@ describe('what a body bends to', () => {
       expect(said(orc), `vault, frame ${i}`).toEqual([]);
     }
     expect(climb.done).toBe(true);
+  });
+
+  it('a hand is turned over by the forearm, a wrist that may give bends only as far as it bends easily, and a hand on its way bends no further than where it is going', () => {
+    // the forearm takes the whole of the hand's turn about its own length; the hand is where it was
+    const lower = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 0.7), hand = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 1.3).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 0.3));
+    const was = lower.clone().multiply(hand);
+    forearmTakes(lower, hand);
+    expect(lower.clone().multiply(hand).angleTo(was)).toBeLessThan(1e-6);
+    expect(Math.abs(Math.atan2(hand.x, hand.w)), 'no turn about its length is left in the wrist').toBeLessThan(1e-4);
+    expect(2 * Math.acos(Math.abs(hand.w))).toBeCloseTo(0.3, 3);
+    // a bend past what a wrist takes easily comes off a hand that may give
+    const far = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 80 * DEG);
+    expect(easeWrist(true, far)).toBe(true);
+    expect((2 * Math.acos(Math.abs(far.w))) / DEG).toBeLessThan(WRIST_EASY.bend + 1);
+    // a hand sent somewhere with a turn: half way there the wrist is bent no further than at the end of it
+    const f = new Flexoid(PRESETS.Scrapper);
+    f.play('Idle');
+    f.update(0.3);
+    f.object.updateWorldMatrix(true, true);
+    const bent = () => (2 * Math.acos(Math.min(1, Math.abs(f.getBone('RightHand').quaternion.w)))) / DEG;
+    // (palm down over something up and ahead, the fingers pointing on: a hand laid on a shelf)
+    const to = new Vector3(-0.3, 1.5, 0.5), turn = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(0, -0.2, -1).normalize(), new Vector3(0, 1, -0.2).normalize(), new Vector3(1, 0, 0)));
+    handTo(f, 'R', to, 1, { turn });
+    const there = bent();
+    let most = 0;
+    for (let w = 0.1; w < 1; w += 0.1) handTo(f, 'R', to, w, { turn }), (most = Math.max(most, bent()));
+    handEnd(f, 'R');
+    expect(most).toBeLessThan(Math.max(there, 25) + 8);
+    f.dispose();
   });
 });

@@ -74,6 +74,8 @@ export interface HandleGrasp extends GraspBase {
   thick?: number;
   /** The fist may lie on it either way round, the thumb to one end or the other: the handle of a case or a bucket, a rail, a rung. */
   either?: boolean;
+  /** With `round`: how far to either side of `front` the knuckles may face when it is taken, degrees (default 180: from all sides). A case's handle is taken from above it and from either side, not from inside the case. */
+  arc?: number;
 }
 
 export interface Handling {
@@ -270,19 +272,26 @@ export function gripOn(rig: Rig, hand: Hand, thing: Object3D | null, grasp: Gras
  * the body's own left, in the scene), and near. A hand comes at a thing from above or from its own side, palm down or
  * inwards; palm up from underneath is the last way it takes hold. Tries every grasp the hand may use, a `round` one
  * from all sides and one that goes `either` way both ways.
+ *
+ * With `as`, for the thing as it will be and not as it is: its origin `at` and its `turn` in the scene (where it is to
+ * be put down), and with `as.grip` only as far as a hand that has it already can change its hold without letting go:
+ * the same grasp, the fist the same way round, turned about a `round` one.
  */
-export function bestGrip(rig: Rig, hand: Hand, thing: Object3D, from: Vector3, left?: Vector3): Grip {
-  const grasps = graspsFor(thing, hand), s = hand === 'L' ? 1 : -1;
-  if (!grasps.length) return gripOn(rig, hand, thing, null);
+export function bestGrip(rig: Rig, hand: Hand, thing: Object3D, from: Vector3, left?: Vector3, as?: { at: Vector3; turn: Quaternion; grip?: Grip }): Grip {
+  const grasps = as?.grip ? [as.grip.grasp!] : graspsFor(thing, hand), s = hand === 'L' ? 1 : -1;
+  if (!grasps.length || !grasps[0]) return as?.grip ?? gripOn(rig, hand, thing, null);
   thing.updateWorldMatrix(true, false);
-  const turn = thing.getWorldQuaternion(new Quaternion()), at = new Vector3(), arm = new Vector3(), axis = new Vector3();
+  const turn = as ? as.turn : thing.getWorldQuaternion(new Quaternion()), at = new Vector3(), arm = new Vector3(), axis = new Vector3();
   let best: Grip | null = null, most = -Infinity;
   for (const grasp of grasps) {
-    const spins = grasp.round ? 16 : 1, rolls = 'handle' in grasp ? (grasp.either ? 2 : 1) : grasp.palm ? 1 : 12;
+    const spins = grasp.round ? 16 : 1, rolls = as?.grip ? 1 : 'handle' in grasp ? (grasp.either ? 2 : 1) : grasp.palm ? 1 : 12;
+    // (a handle that is not free all round: over the arc it is)
+    const arc = 'handle' in grasp && grasp.round && grasp.arc !== undefined && grasp.arc < 180 ? (grasp.arc * Math.PI) / 180 : 0;
     for (let i = 0; i < spins; i++)
       for (let j = 0; j < rolls; j++) {
-        const grip = gripOn(rig, hand, thing, grasp, (i / spins) * Math.PI * 2, (j / rolls) * Math.PI * 2);
-        thing.localToWorld(at.copy(grip.position));
+        const grip = gripOn(rig, hand, thing, grasp, arc ? (i / (spins - 1) - 0.5) * 2 * arc : (i / spins) * Math.PI * 2, as?.grip ? as.grip.roll : (j / rolls) * Math.PI * 2);
+        if (as) at.copy(grip.position).applyQuaternion(turn).add(as.at);
+        else thing.localToWorld(at.copy(grip.position));
         const far = arm.copy(at).sub(from).length();
         arm.divideScalar(far || 1);
         _q.copy(turn).multiply(grip.quaternion);

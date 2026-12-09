@@ -381,6 +381,7 @@ gives a `Performer`, and `cast.update(dt)` each frame stands in for every flexoi
 | `reach(hand, sight, { ease, turn, pole, wrist, grasp, then })` | the hand goes there and stays until `reach(hand, null)`; `then` when it is there; on a thing that says where it is taken hold of, the hand goes to those spots and closes (`grasp: false`: to its origin, the hand as it is) |
 | `take(hand, thing, { ease, look, hold, then })` | the hand goes to the thing, closes on it (`f.hold`) and comes back with it |
 | `put(hand, sight, { ease, look, onto, turn, then })` | the hand takes what it holds there, lets go and comes back; the thing is left a child of `onto`, on its `base` and the right way up if it says so |
+| `keep(hand, turn)` | says how the thing in that hand is turned in the scene while it is held (`turn(thing, out)`, asked each frame): the hand goes round to suit; `null`: it goes as the hand does |
 | `give(hand, to, { hand, ease, look, then })` | both reach to between their shoulders, the thing changes hands when both are there, both come back |
 | `cast.free(thing)` | out of whoever's hand has it, to stay where it is (a thing knocked away, a hand that lets go in a clip) |
 
@@ -423,7 +424,9 @@ handling is met by the hand instead:
   the palm is on): the fingers curl round the thing and the thumb stands opposite them (a cup), or with `flat` the
   fingers are laid along its top and the thumb comes up from underneath, the thing in the web between them (a
   burger, a book). A `HandleGrasp` is the middle of a fist on a haft, the way it runs and how thick it is; one that
-  goes `either` way round is taken palm down or thumb inwards, never palm up from underneath. `gripOn`
+  goes `either` way round is taken palm down or thumb inwards, never palm up from underneath, and a `round` one
+  turns in the fist about its own length, `arc` degrees to either side of `front` (the handle of a case: from above
+  it and from either side, not from inside the case). `gripOn`
   works out where the hand bone has to be for the pads to lie on the spots, with the hand opened as wide as they are
   apart (`handOpen`, from the pads of this rig's own fingers: `handPads`), and `bestGrip` picks, of the grasps the
   thing allows and the turns a `round` one may be taken at, the one the arm comes at most easily. The hand goes to
@@ -438,14 +441,28 @@ handling is met by the hand instead:
   the body, elbow at the side, the thing's `up` straight up and its holder's side to the holder, eased in over 0.4 s
   after it is taken and blended with what the clip does with the arm. Seated, it is kept over the lap. Walking, sitting
   down, turning: it stays within a degree or two of upright, as far as a wrist turns.
+- **Following the hand, or not.** Everything else goes as the hand does: a burger is turned with the hand from the
+  moment it leaves the plate, and the arm is posed for the hand, not the hand for the thing. Where a thing is turned
+  by something that is not the hand, the scene says so and a flexoid only has to know that it is:
+  `performer.keep(hand, turn)`, where `turn(thing, out)` is asked each frame with the thing as the hand alone would
+  have it and gives the turn it is to have (a case that hangs has its weight under its handle:
+  `demo/preview/flat.ts`, `hung`). The hand is solved as ever, then turned to hold the thing so, the grip point where
+  it was: a `round` handle turns in the fist for what of the turn is about its own length (5 rad/s at most, within its
+  `arc`; `flexoid.regrip`), and the wrist does the rest. So a case stays upright through the swing of the arm that
+  carries it, and stays as it stood while it is lifted off a shelf. `keep(hand, null)` when it is put down.
 - **At the mouth.** A clip that brings its hand to the mouth (`CLIP_INFO[name].hands` with `mouth: true`: `Drink`,
   `Eat`) is read for how near the mouth its hand is, and by that much the thing's own `mouth` point is taken to the
   lips of this head, wherever the head is turned at that moment (`f.mouthAt`, in the head bone's space), tipped by
-  `tip` degrees. The clip gives the timing and the body; where the thing ends up is the thing's.
+  `tip` degrees. The clip gives the timing and the body; where the thing ends up is the thing's. A thing that is not
+  `level` only has to have that point at the lips: it is rolled about the way to the mouth (20° steps to 80° either
+  way, coming round at 4 rad/s) to where the wrist is bent least and the elbow is not up by the ear, each roll tried
+  with the arm solved for it.
 - **Which hand.** Such a clip goes with the hand that holds something when only one does, mirrored if that is not
   its own (`mouthHand`): nobody says `mirror: true` for a cup in the left hand any more.
 - **Put down.** `put` stands it on its `base` at the spot, its `up` up, turned as it was about that, eases the last
-  of it flat (`cast.lay`), opens the fingers off it and only then takes the hand away.
+  of it flat (`cast.lay`), opens the fingers off it and only then takes the hand away. Told how it is to lie (`turn`),
+  a `round` handle turns in the fist on the way, to the side of it the arm comes from once it lies so (`bestGrip`
+  with `as`): a case that hung from the hand is laid flat with the hand along its edge, not with the wrist bent back.
 - **Handed over.** The one who takes it does so by a grasp of its own, and the giver's fingers open as the other's
   close; the thing stays the way up it was held between them.
 
@@ -472,6 +489,17 @@ sixth and a quarter of a second. `looks` has the degrees for whoever wants to se
 **The reach.** `handTo` with a weight that eases in and out (`ease` seconds; 0 is there at once). Where the thing is
 further from the shoulder than nine tenths of the arm, the trunk bows to it by what is missing over the shoulder's
 height above the waist, to 35° at most: a burger across a table, a case on a counter.
+
+**The arm under a hand that has a turn** (`handTo`, `src/world/legs.ts`; `reachTo`, `src/anim/reach.ts`). The arm is
+solved for the hand as a whole, in the order an arm does it. The elbow goes round the line from shoulder to wrist to
+where the forearm lies along the hand as nearly as the place allows (`SWIVEL`: 115° out and up from where an elbow
+hangs, 30° in to the body, and only as far as the wrist would otherwise be bent past 12°). The forearm turns the hand
+over, all of it (`forearmTakes`), so the wrist only bends. And what is left for the wrist is held to what a wrist
+bends to easily (`WRIST_EASY`: 50° and 22° to the side) where the hand may give, the thing in it going with it; with
+`firm` (a hand laid on something that does not move for it, a thing that has to stay as it is) the wrist goes on to
+all it has before the hand gives. On its way (a weight short of 1) the hand comes round on its own forearm: the wrist
+is as far between the clip's bend and the bend it has there as the hand is between the two places. Going from one
+turn to the other in the scene while the arm swings under the hand took the wrist through bends neither end has.
 
 **Lines.** `f.expression.say(text)` shapes the mouth by the words and returns the seconds they take (`SPEECH_PACE`
 a unit; `speechOf(text)` gives the sounds and the length for a line nobody's mouth says). A scene uses the number to

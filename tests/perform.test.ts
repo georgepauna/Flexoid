@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Object3D, PerspectiveCamera, Quaternion, Vector3 } from 'three';
+import { Matrix4, Object3D, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import '../src/node';
 import { bestGrip, BONE_NAMES, Cast, clearView, closeUp, Flexoid, Framing, graspsFor, gripOn, handled, handOpen, handPads, keepOut, Pose, Solver, overShoulder, Performer, PRESETS, Seat, Solid, SpotGrasp, twoShot, wayRound } from '../src';
 
@@ -608,6 +608,56 @@ describe('things that say how they are handled', () => {
     ann.place(0, 0, 0);
     expect(chair.position.z).toBeCloseTo(0, 3);
     expect(seat.at.z).toBeCloseTo(c.seat[2], 3);
+    f.dispose();
+  });
+
+  it('a case is taken by its handle from outside it, hangs in the hand as the scene says while it is carried, and is laid down as told, the wrist bent no further than it bends easily', () => {
+    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), f = ann.flexoid, scene = new Object3D();
+    // the handle along its own Y, the case (and its weight) on the handle's +Z side; taken from above the handle or from either side
+    const bag = handled(new Object3D(), { grasps: [{ handle: [0, 0, 0], thick: 0.022, either: true, round: true, arc: 100 }] });
+    scene.add(ann.root, bag);
+    const stood = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(0, 0, -1), new Vector3(1, 0, 0), new Vector3(0, -1, 0)));
+    bag.position.set(-0.22, 1.3, 0.5);
+    bag.quaternion.copy(stood);
+    scene.updateWorldMatrix(true, true);
+    for (const from of [new Vector3(-0.2, 1.4, 0), new Vector3(-0.6, 1.2, 0.5), new Vector3(0.4, 1.9, 0.5), new Vector3(-0.2, 0.9, 0.9)])
+      expect(Math.abs(bestGrip(f.rig, 'R', bag, from, new Vector3(1, 0, 0)).spin), 'not from inside the case').toBeLessThanOrEqual(100 * DEG + 1e-6);
+    // the scene says how it hangs: its weight under the handle, however the hand would have it
+    const hung = (thing: Object3D, out: Quaternion) => {
+      const weight = new Vector3(0, 0, 1).applyQuaternion(thing.getWorldQuaternion(out));
+      return out.premultiply(new Quaternion().setFromUnitVectors(weight, new Vector3(0, -1, 0)));
+    };
+    const down = () => new Vector3(0, 0, 1).applyQuaternion(bag.getWorldQuaternion(new Quaternion())).y;
+    const bent = () => (2 * Math.acos(Math.min(1, Math.abs(f.getBone('RightHand').quaternion.w)))) / DEG;
+    ann.place(0, 0, 0);
+    run(cast, 0.3, undefined, true);
+    let most = 0, least = -1, held = false;
+    const each = () => {
+      scene.updateWorldMatrix(true, true);
+      most = Math.max(most, bent());
+      if (held) least = Math.max(least, down());
+    };
+    ann.keep('R', hung).take('R', bag, { then: () => (held = true) });
+    run(cast, 2.5, each, true);
+    expect(f.holding('R')).toBe(bag);
+    // carried: standing with the arm come back, and walking, the arm swinging
+    run(cast, 1, each, true);
+    ann.goTo(0.5, 2.5);
+    run(cast, 8, each);
+    expect(least, 'it hangs all the while it is in the hand').toBeLessThan(-0.97);
+    expect(Math.abs(f.gripOf('R')!.spin), 'the handle has turned in the fist no further than it may').toBeLessThanOrEqual(100 * DEG + 1e-6);
+    expect(most, 'taken and carried').toBeLessThan(62);
+    // laid flat on something at the height of a table: it lies as told, and the hand has gone round the handle to lay it
+    const flat = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(0, -1, 0), new Vector3(1, 0, 0), new Vector3(0, 0, 1)));
+    const spot = ann.flexoid.getBone('RightUpperArm').getWorldPosition(new Vector3()).add(new Vector3(0, -0.45, 0.4).applyQuaternion(ann.root.quaternion));
+    held = false;
+    most = 0;
+    ann.put('R', spot, { onto: scene, turn: flat, then: () => ann.keep('R', null) });
+    run(cast, 2.5, each, true);
+    scene.updateWorldMatrix(true, true);
+    expect(f.holding('R')).toBeNull();
+    expect(bag.getWorldQuaternion(new Quaternion()).angleTo(flat)).toBeLessThan(0.02);
+    expect(most, 'laid down').toBeLessThan(62);
     f.dispose();
   });
 });

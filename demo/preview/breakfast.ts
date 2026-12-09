@@ -233,8 +233,9 @@ export function breakfast(flat: Flat): { length: number; sheet: Cue[]; begin: (s
       const swing = (u: number) => ((flat.cupboard.rotation.y = -1.9 * u), held && u > 0.5 && ((held = false), fenn.reach('R', null, { ease: 0.4 })));
       const open = () => (watch(s, 'fenn', flat.bag), s.move(0.7, (u) => ((flat.lid.rotation.y = -1.95 * u), (flat.glow.intensity = 2.4 * u))), fenn.reach('R', null, { ease: 0.6 }));
       const clasp = () => fenn.reach('R', () => flat.bag.localToWorld(new THREE.Vector3(0.05, 0.1, 0.06)), { ease: 0.45, then: open });
-      const lay = () => fenn.put('R', flat.counterTop.at, { ease: 0.7, turn: flat.counterTop.turn, then: () => s.wait(0.6, clasp) });
-      const lift = () => fenn.take('R', flat.bag, { ease: 0.6, then: () => s.wait(0.5, lay) });
+      const lay = () => fenn.put('R', flat.counterTop.at, { ease: 0.7, turn: flat.counterTop.turn, then: () => (fenn.keep('R', null), s.wait(0.6, clasp)) });
+      // (in the hand the case hangs from its handle, until it is laid down the way the counter has it)
+      const lift = () => fenn.keep('R', flat.hung).take('R', flat.bag, { ease: 0.6, then: () => s.wait(0.5, lay) });
       watch(s, 'fenn', flat.handle);
       fenn.reach('R', flat.handle, { ease: 0.6, then: () => s.move(0.8, swing, () => s.wait(0.2, lift)) });
     }),
@@ -280,7 +281,7 @@ export function breakfast(flat: Flat): { length: number; sheet: Cue[]; begin: (s
     shot(58.6, { name: 'out', from: [2.4, 1.7, 4.6], at: [-0.6, 1.05, -0.8], fov: 34, to: { at: [-1.2, 1.1, -1.6] } }),
     at(58.6, (s) => (gesture(s, 'ollie', null), face(s, 'ollie', 'dazed'))),
     // (he turns to the counter, and when he has turned takes the case, and when he has it goes)
-    at(59.2, (s) => B(s, 'fenn').turnTo(Math.PI, () => (watch(s, 'fenn', flat.bag), B(s, 'fenn').take('R', flat.bag, { ease: 0.6, then: () => (watch(s, 'fenn', null), face(s, 'fenn', null), s.wait(0.4, () => B(s, 'fenn').goTo(MARK.fennDoor[0], MARK.fennDoor[1]))) })))),
+    at(59.2, (s) => B(s, 'fenn').turnTo(Math.PI, () => (watch(s, 'fenn', flat.bag), B(s, 'fenn').keep('R', flat.hung).take('R', flat.bag, { ease: 0.6, then: () => (watch(s, 'fenn', null), face(s, 'fenn', null), s.wait(0.4, () => B(s, 'fenn').goTo(MARK.fennDoor[0], MARK.fennDoor[1]))) })))),
     at(60.8, (s) => (watch(s, 'sam', 'fenn'), face(s, 'sam', 'fear'))),
     say(62.6, 'marlow', 'Enjoy your breakfast.'),
     at(62.6, (s) => (watch(s, 'marlow', 'dex'), face(s, 'marlow', 'grin', 0.7))),

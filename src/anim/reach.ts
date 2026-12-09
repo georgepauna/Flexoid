@@ -13,6 +13,12 @@ const n = new Vector3(), pole = new Vector3(), e1 = new Vector3(), w1 = new Vect
 const bx = new Vector3(), by = new Vector3(), bz = new Vector3(), Y = new Vector3(0, 1, 0), basis = new Matrix4();
 /** How much the place an elbow hangs by itself counts against the side the clip has it on, in upper arm lengths: the clip's side wins once its elbow is a hand's breadth off the line from shoulder to wrist. */
 const HINGE = 0.25;
+/**
+ * How far round the line from shoulder to wrist an elbow goes for the sake of the wrist, degrees from where it hangs:
+ * in towards the body, and out and up. And the bend of the wrist at which it begins to, and at which it goes all the way.
+ */
+const SWIVEL = { in: 30, out: 115, from: 12, full: 45 };
+const hd = new Vector3(), pw = new Vector3(), hang = new Vector3(), cr = new Vector3();
 const from = [new Quaternion(), new Quaternion(), new Quaternion()];
 const q = new Quaternion(), world = new Quaternion(), parent = new Quaternion(), handWas = new Quaternion();
 
@@ -69,10 +75,14 @@ function turn(bone: Bone, by: Quaternion): void {
  * point. Gives back how far the grip point still is from where it was sent.
  *
  * `how` is for a hand laid on something: `turn` is the turn the hand is to have in the scene (reached by `weight` as
- * the place is), `pole` the side the elbow is to be on (a direction in the scene, off the line from shoulder to
+ * the place is; with `whole`, had as given whatever the weight), `pole` the side the elbow is to be on (a direction in the scene, off the line from shoulder to
  * wrist), and with `wrist` it is the wrist that goes to the point, not the grip.
+ *
+ * A hand that is to have a `turn` takes the whole arm with it: the elbow goes round the line from shoulder to wrist
+ * (out and up, or in to the body: `SWIVEL`) until the forearm lies along the hand as nearly as it can, so that the
+ * wrist is left as little to bend as the place allows. With no `pole` given, that is.
  */
-export function reachTo(f: Reacher, hand: Hand, target: Vector3, weight = 1, how?: { turn?: Quaternion; pole?: Vector3; wrist?: boolean }): number {
+export function reachTo(f: Reacher, hand: Hand, target: Vector3, weight = 1, how?: { turn?: Quaternion; pole?: Vector3; wrist?: boolean; whole?: boolean }): number {
   const [upper, lower, wrist] = arm(f, hand), grip = f.grips[hand];
   for (const bone of [upper, lower, wrist]) clips(bone);
   const was = [upper, lower, wrist].map((bone, i) => from[i].copy(bone.quaternion));
@@ -86,7 +96,7 @@ export function reachTo(f: Reacher, hand: Hand, target: Vector3, weight = 1, how
   const k = Math.min(Math.max(weight, 0), 1);
   if (how?.turn) {
     // the hand turned as asked: the grip point goes round the wrist with it
-    G.sub(W).applyQuaternion(q.copy(handWas).invert()).applyQuaternion(handWas.slerp(how.turn, k)).add(W);
+    G.sub(W).applyQuaternion(q.copy(handWas).invert()).applyQuaternion(handWas.slerp(how.turn, how.whole ? 1 : k)).add(W);
   }
   if (how?.wrist) G.copy(W);
   goal.copy(G).lerp(target, k);
@@ -107,11 +117,32 @@ export function reachTo(f: Reacher, hand: Hand, target: Vector3, weight = 1, how
   pole.copy(e1).addScaledVector(v, -e1.dot(v)).applyQuaternion(q.setFromUnitVectors(v, n));
   u.set(0.35 * side, -1, -0.3).normalize().applyQuaternion(world);
   pole.addScaledVector(u.addScaledVector(n, -u.dot(n)), HINGE * a);
+  hang.copy(u);
   if (how?.pole) pole.normalize().lerp(u.copy(how.pole).addScaledVector(n, -how.pole.dot(n)).normalize(), k);
   if (pole.lengthSq() < 1e-8) pole.set(0, -1, 0).addScaledVector(n, n.y);
   if (pole.lengthSq() < 1e-8) pole.set(0, 0, -1);
   pole.normalize();
   const x = (a * a - b * b + d * d) / (2 * d);
+  if (how?.turn && !how.pole && k > 0 && hang.lengthSq() > 1e-6) {
+    // the hand's own length in the scene, and the side of the line the elbow would be on for the forearm to lie along it
+    const r = Math.sqrt(Math.max(0, a * a - x * x));
+    hd.set(side, 0, 0).applyQuaternion(handWas);
+    pw.copy(hd).addScaledVector(n, -hd.dot(n)).negate();
+    const off = pw.length();
+    if (off > 0.12 && r > 1e-4) {
+      pw.divideScalar(off);
+      // how far the wrist is bent as the elbow is, and how far the elbow has to go round to straighten it
+      const bent = Math.acos(Math.min(1, Math.max(-1, (d - x) / b * n.dot(hd) - (r / b) * pole.dot(hd)))) * 57.29578;
+      const round = Math.atan2(cr.crossVectors(pole, pw).dot(n), pole.dot(pw));
+      const want = round * Math.min(1, Math.max(0, (bent - SWIVEL.from) / (SWIVEL.full - SWIVEL.from))) * Math.min(1, (off - 0.12) / 0.2) * k;
+      // no further from where an elbow hangs than a shoulder takes it: `out` is the way that lifts it from the body's side
+      hang.normalize();
+      const sign = Math.sign(cr.crossVectors(n, hang).dot(u.set(side, 0.4, 0).applyQuaternion(world))) || 1;
+      const now = Math.atan2(cr.crossVectors(hang, pole).dot(n), hang.dot(pole)) * sign * 57.29578;
+      const to = Math.min(Math.max(now, SWIVEL.out), Math.max(Math.min(now, -SWIVEL.in), now + want * sign * 57.29578));
+      pole.applyAxisAngle(n, ((to - now) * sign) / 57.29578);
+    }
+  }
   e1.copy(S).addScaledVector(n, x).addScaledVector(pole, Math.sqrt(Math.max(0, a * a - x * x)));
   w1.copy(S).addScaledVector(n, d);
   // the arm runs along its own x and the elbow folds the forearm towards z, about y alone: a hinge
