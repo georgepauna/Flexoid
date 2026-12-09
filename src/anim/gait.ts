@@ -103,16 +103,23 @@ export interface ClipInfo {
 }
 
 /**
- * The marks a clip went through between two of its times, in order. Call it each frame with the action's time before
- * and after the mixer's update. From `from` up to but not including `to`; when a loop has gone round (`to` is the
- * smaller) those to the end, then those from the start. Takes a `CLIP_INFO` entry or a clip, baked or loaded from a file.
+ * The marks a clip came to between two of its times, in order. Call it each frame with the action's time before
+ * and after the mixer's update. After `from`, up to and including `to`: a mark belongs to the step that arrives at
+ * it, which is the frame that shows it (a time short of a mark by rounding counts as the mark's own). A mark at the
+ * very start belongs to the step that begins there, since nothing arrives at 0 but by going round. When a loop has
+ * gone round (`to` is the smaller) those to the end, then those from the start. Takes a `CLIP_INFO` entry or a clip,
+ * baked or loaded from a file.
  */
 export function marksPassed(clip: { duration: number; marks?: ClipMark[]; userData?: { marks?: ClipMark[] } }, from: number, to: number): ClipMark[] {
   const marks = clip.marks ?? clip.userData?.marks;
   if (!marks || from === to) return [];
-  if (to > from) return marks.filter((m) => m.t >= from && m.t < to);
-  return [...marks.filter((m) => m.t >= from), ...marks.filter((m) => m.t < to)];
+  const lo = from > 0 ? from + NEAR : -1;
+  if (to > from) return marks.filter((m) => m.t > lo && m.t <= to + NEAR);
+  // round the loop; one that lands on 0 exactly leaves the start's marks to the step that begins there
+  return [...marks.filter((m) => m.t > lo), ...(to > 0 ? marks.filter((m) => m.t <= to + NEAR) : [])];
 }
+/** Seconds within which a time is a mark's own: fixed steps add up a hair short, and a file keeps its times in 32 bits. */
+const NEAR = 1e-6;
 
 export type PoseFn = (p: Pose, t: number, u: number) => void;
 export type ClipDef = ClipInfo & { fn: PoseFn };

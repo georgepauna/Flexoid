@@ -2352,8 +2352,9 @@ registerPart({
   label: 'Handheld radio',
   keeps: { hipL: 'radio' },
   channels: {
-    main: { label: 'Body', color: '#2a2c30', kind: 'plastic' },
-    trim: { label: 'Grille & keys', color: '#14151a', kind: 'plastic' },
+    main: { label: 'Body', color: '#474d55', kind: 'plastic' },
+    trim: { label: 'Speaker & keys', color: '#14151a', kind: 'plastic' },
+    band: { label: 'Band', color: '#f0a020', kind: 'plastic' },
     antenna: { label: 'Antenna & knobs', color: '#1a1a1c', kind: 'rubber' },
     light: { label: 'Lamp', color: '#ff5a3c', kind: 'glow' },
     clip: { label: 'Clip', color: '#8b8e91', kind: 'metal' },
@@ -2364,27 +2365,31 @@ registerPart({
     // the clip stays on the belt; the radio is on the bone what hangs at this hip swings on
     hanger(c, 'clip', h, th, 0.022, hung(c, h.at(th).p));
     const sk = c.rigid('LeftHipGear');
-    const a = h.at(th, 0.003, -0.012);
+    const a = h.at(th, 0.003, -0.016);
     const L = local(a);
-    const D = 0.03;
-    // slid up off its clip by the hand of this side, the palm on its face
-    c.keep('hipL', { bone: 'LeftHipGear', at: L.P(0, -0.006, D * 0.5), y: L.dir(0, 1, 0), z: ahead(L), pull: [0, 0.05, 0] }, () => {
-      slab(c.m('main'), { p: L.P(0, 0, D * 0.5), n: a.n }, Y, 0.054, 0.108, D * 0.58, sk, { square: 0.86, rows: 6 });
+    // a chunky one, to be made out at the belt across a street: a brick of a body, a dark speaker, a band of colour and a thick aerial
+    const W = 0.064, H = 0.124, D = 0.036;
+    // slid up off its clip by the hand of this side, the palm on its face; taken by its lower half, so that the speaker and the aerial stand out of the fist
+    c.keep('hipL', { bone: 'LeftHipGear', at: L.P(0, -0.034, D * 0.5), y: L.dir(0, 1, 0), z: ahead(L), pull: [0, 0.05, 0] }, () => {
+      slab(c.m('main'), { p: L.P(0, 0, D * 0.5), n: a.n }, Y, W, H, D * 0.58, sk, { square: 0.86, rows: 6 });
       const face = D * 0.5 + D * 0.58 * 0.86;
-      // speaker grille, a row of keys, the lamp
-      for (const y of [0.03, 0.021, 0.012, 0.003]) box(c.m('trim'), frame({ p: L.P(0, y, face), n: a.n }, Y), [0.032, 0.0036, 0.003], sk);
-      for (const x of [-0.012, 0, 0.012]) box(c.m('trim'), frame({ p: L.P(x, -0.022, face), n: a.n }, Y), [0.008, 0.008, 0.003], sk);
-      ball(c.m('light'), xf(L.P(0.016, 0.044, face - 0.001).toArray(), [0, 0, 0], 0.0034), sk, { rows: 3, cols: 6 });
+      // the speaker: a dark plate with three ribs of the body's colour; under it a band right round, a row of keys, and the lamp
+      box(c.m('trim'), frame({ p: L.P(0, 0.027, face - 0.0005), n: a.n }, Y), [0.05, 0.046, 0.003], sk);
+      for (const y of [0.04, 0.027, 0.014]) box(c.m('main'), frame({ p: L.P(0, y, face + 0.001), n: a.n }, Y), [0.04, 0.005, 0.003], sk);
+      slab(c.m('band'), { p: L.P(0, -0.008, D * 0.5), n: a.n }, Y, W + 0.004, 0.014, D * 0.58 + 0.002, sk, { square: 0.86 });
+      for (const x of [-0.016, 0, 0.016]) box(c.m('trim'), frame({ p: L.P(x, -0.034, face), n: a.n }, Y), [0.011, 0.011, 0.003], sk);
+      ball(c.m('light'), xf(L.P(0.021, 0.054, face - 0.001).toArray(), [0, 0, 0], 0.005), sk, { rows: 3, cols: 6 });
       // push-to-talk on the side
-      box(c.m('trim'), frame({ p: L.P(-0.0265, 0.012, D * 0.5), n: a.n }, Y), [0.005, 0.03, 0.012], sk);
-      // a stubby antenna and the channel knob; a torn one has snapped off short
-      const a0 = L.P(-0.014, 0.052, D * 0.5);
-      const len = c.torn ? 0.02 : 0.082;
+      box(c.m('trim'), frame({ p: L.P(-W / 2 - 0.0005, 0.014, D * 0.5), n: a.n }, Y), [0.006, 0.036, 0.014], sk);
+      // a thick aerial with a knob on its end, and the channel knob beside it; a torn one has snapped off short
+      const a0 = L.P(-0.017, H / 2 - 0.002, D * 0.5);
+      const len = c.torn ? 0.025 : 0.11;
       const upv = L.dir(-0.06, 1, 0.1);
-      sweep(c.m('antenna'), [a0, a0.clone().addScaledVector(upv, len * 0.5), a0.clone().addScaledVector(upv, len)], (f) => 0.0056 - 0.0018 * f, sk, { cols: 6, caps: true });
-      lathe(c.m('antenna'), [[1, 0], [1, 0.8], [0.8, 1], [0, 1]], stand(L.P(0.014, 0.052, D * 0.5), Y, [0.0075, 0.013, 0.0075]), sk, { cols: 8 });
+      sweep(c.m('antenna'), [a0, a0.clone().addScaledVector(upv, len * 0.5), a0.clone().addScaledVector(upv, len)], (f) => 0.0078 - 0.0026 * f, sk, { cols: 6, caps: true });
+      if (!c.torn) ball(c.m('antenna'), xf(a0.clone().addScaledVector(upv, len).toArray(), [0, 0, 0], 0.0075), sk, { rows: 4, cols: 8 });
+      lathe(c.m('antenna'), [[1, 0], [1, 0.8], [0.8, 1], [0, 1]], stand(L.P(0.017, H / 2 - 0.002, D * 0.5), Y, [0.009, 0.015, 0.009]), sk, { cols: 8 });
       // taped up where the case has split
-      if (c.ragged) slab(c.m('clip'), { p: L.P(0, -0.036, D * 0.5), n: a.n }, Y, 0.057, 0.016, D * 0.6, sk, { square: 0.88 });
+      if (c.ragged) slab(c.m('clip'), { p: L.P(0, -0.042, D * 0.5), n: a.n }, Y, W + 0.004, 0.018, D * 0.6, sk, { square: 0.88 });
     });
   },
 });

@@ -883,7 +883,7 @@ function hipSwing(def: ClipDef, rig: Rig, kept: Kept[]): ((p: Pose, u: number) =
       const axis = r.normalize();
       const out = new Vector3(k.at.x, 0, k.at.z).normalize();
       const s = Math.sign(new Vector3().crossVectors(axis, _down).dot(out)) || 1;
-      turns.push((p, u) => p.q[bone].multiply(q.setFromAxisAngle(axis, s * by * 0.8 * (0.5 - 0.5 * Math.cos(TAU * (2 * u + 0.26))))));
+      turns.push((p, u) => p.q[bone].multiply(q.setFromAxisAngle(axis, s * by * 1.5 * (0.5 - 0.5 * Math.cos(TAU * (2 * u + 0.26))))));
     }
   }
   return turns.length ? (p, u) => turns.forEach((f) => f(p, u)) : null;
