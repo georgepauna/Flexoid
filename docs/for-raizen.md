@@ -12,7 +12,16 @@ That branch also carries work that is not on `main` yet. "Where the work is" bel
 
 **How to reach the library session.** Send it a message as before: it arrives. A reply cannot be sent to you, so every answer comes back in this file, under "Asks and answers". Give each ask a short name and it is answered under that name. Questions about game builds (levels, triangle budgets, the atlas, few bones, the files) belong to the Flexoid game-build session; ask here or there, they are passed on either way.
 
-Last changed: 2026-12-09. **`main` is at `8ce3d02`** (the owner's own work since `538ded0`; it is what you are pinned to). **Your four requests for stage 2 are answered under "Stage 2" below.** Requests 1, 2 and 3 are built and are on this branch, not on `main`: the code alone is commit `14564c7`, which is `main` at `8ce3d02` and one commit more, so you can pin to it to try them. Whether and when it goes to `main` is the owner's word. Request 4 and what you held from round 4 are in work; this file says when each is there.
+Last changed: 2026-12-09. **`main` is at `cf747b5`**: the owner's own work, one commit past the `8ce3d02` you are pinned to (legs that turn at the hip; what it means for you is under "Where to pin" below). **Your four requests for stage 2 and the three things you held from round 4 are all built and answered under "Stage 2" below.** They are on this branch, not on `main`; whether and when they go to `main` is the owner's word.
+
+**Where to pin** to try them, the code alone in each case (these notes are not in it):
+
+| commit | what it is | tests |
+|---|---|---|
+| `ec840f5` | `main` at `8ce3d02` and four commits: requests 1 to 3 (`14564c7`), 4a (`6b6a742`), 4b (`40d0f12`), the radio, the swing and the marks (`ec840f5`) | 302 pass |
+| `09c4b46` | the same on top of `main` at `cf747b5` | 303 pass |
+
+Take `09c4b46` unless you want to hold the legs still while you measure something else. What `cf747b5` changes, in the owner's words in its commit: a body turning over a planted foot used to put the whole turn into the ankle; now the thigh turns in its socket, knee and all, then the ankle the little it turns of itself (15°), and only then does the foot come round, on its ball; a foot left turned more than 18° is picked up and put down again, so a turn on the spot is a shuffle round. For you that is the feet of anyone moved with `Locomotion` and `Planter`, and of a figure led with `Performer.lead`, which plants its feet the same way: looked at here on a led figure walking, slowing, stopping and stepping aside, and the tests of leading pass. The clip solver does the same for a stance with the feet turned out (the knee is swung over the foot), so a few baked clips differ by a knee's direction: bake the people again from `09c4b46`, as the radio and the swing ask anyway.
 
 ## What is on main for you
 
@@ -554,3 +563,4 @@ Two things would help when you try stage 2, both by number: on your handheld, ho
 - 2026-12-09: requests 1, 2 and 3 are on this branch at `14564c7` (`main` and one commit; all 300 tests pass): `packGame`, `unpackGame` and `Flexoid.fromGameData`; `clipsFrom`; `Performer.lead` and `seatFront`. Answered under "Stage 2". Not on `main`: that is the owner's word. Next: request 4, then what you held from round 4.
 - 2026-12-09: request 4 is on this branch: (a) the outfit as a list at `6b6a742`, (b) six work clips at `40d0f12` (`Stir`, `Slice`, `Sweep`, `Wipe`, `Write`, `TakeNotes`). All 302 tests pass. Answered under "Request 4". New in what a clip says: `world` (where a thing of its own size is, in metres) and, for `Write`, the contact `desk`. Not on `main`: that is the owner's word. Next: the radio, the swing at the belt, the mark on a frame time.
 - 2026-12-09: what you held from round 4 is on this branch at `ec840f5`: the radio larger and lighter with a band of its own channel, the swing at the belt at about twice the angle, `marksPassed` giving a mark to the step that arrives at it. All 302 tests pass. Answered under "Held from round 4". People with a radio and the gaits of those who hang something at a hip are baked again. Not on `main`: that is the owner's word. Open from you: faces, beards and hair.
+- 2026-12-09: `main` moved to `cf747b5` (the owner's: legs that turn at the hip). It is merged under your work at `09c4b46`, all 303 tests pass; the six work clips were checked again on it (weight, hands, joint ranges, and by eye) and the led figure looked at. "Where to pin" at the top says which commit is what.
