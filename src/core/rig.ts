@@ -4,7 +4,8 @@ import { BodyParams, resolveBody } from './params';
 import { Tube, TubeKeyDef } from './tube';
 import { Bust, makeBust } from './bust';
 import { Cheeks, makeCheeks, seatRelief } from './seat';
-import { lerp, smoothstep } from './math';
+import { lerp, saturate, smoothstep } from './math';
+import { smin } from './solid';
 import { BONE_INDEX } from './bones';
 
 export type TubeName = 'torso' | 'neck' | 'head' | 'armL' | 'armR' | 'handL' | 'handR' | 'legL' | 'legR' | 'footL' | 'footR';
@@ -205,9 +206,19 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   // over the top of the slider the cheeks stand out as balls of their own (`makeCheeks`), and the trunk behind them
   // stays back: it is the valley between the two, tucks in under them, and fills out over them, where they run into the back
   const ball = Math.min(1, Math.max(0, seat - 1) / 0.6), firm = Math.min(seat, 1);
+  // the underside of the trunk is the top of the thighs: it goes some of the way with the legs, or the seat is a
+  // shelf over thin ones, and between the fronts of thick ones there is a pit over the fork
+  const under = Math.pow(P.legs, 0.3);
   const k = (s: number, c: [number, number, number], r: TubeKeyDef['r'], e = 2, eb?: number): TubeKeyDef => ({ s, c, r, e, eb });
+  // A muscle stands no further out of the joint it runs into than its length carries (metres a metre): a thick limb,
+  // a short one most of all, is else a string of balls with a crease round every joint. (clear of the default)
+  const swell = (r: number, joint: number, len: number, most = 0.27) => Math.min(r, joint + most * len);
   const sym = (rx: number, zf: number, zb: number): [number, number, number, number] => [rx, rx, zf, zb];
   const wc = mix(wa, ch, 0.65);
+  // A chest is no wider than the shoulders it hangs from: what a big one has over that goes forward and back, or its
+  // sides stand out under the arms as wings. (the ribs under it keep inside it, and the limits are clear of the default)
+  const chestW = smin(0.166 * ch * mix(1, sh, 0.4), shX + 0.02, 0.04);
+  const ribW = smin(0.15 * wc, chestW - 0.008, 0.02);
   const torso = new Tube(
     'torso',
     Y,
@@ -217,17 +228,18 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
       // the trunk ends in a wedge that runs down between the thighs and fills the fork of them in front: the crotch is
       // its point, a little under the fold of the seat and forward of the hip joints
       k(hipY - 0.12, [0, hipY - 0.12, 0.022], 0),
-      k(hipY - 0.105, [0, hipY - 0.105, 0.02], [0.37 * hipX, 0.37 * hipX, 0.043 * P.legs, 0.026]),
+      k(hipY - 0.105, [0, hipY - 0.105, 0.02], [0.37 * hipX, 0.37 * hipX, 0.043 * under * under, 0.026]),
       // the seat: fullest a little under the hip joints, and turning under sharply, so it stands over the back of the
       // thighs and there is a fold beneath it (squarer behind than in front: two cheeks, not one round)
-      k(hipY - 0.09, [0, hipY - 0.09, 0], sym(0.15 * hi, 0.072, (0.094 + 0.024 * firm - 0.012 * ball) * hz), 2.2, 3),
-      k(hipY - 0.045, [0, hipY - 0.045, 0], sym(0.16 * hi, 0.092, (0.104 + 0.03 * firm + 0.006 * ball) * hz), 2.25, 2.7),
+      k(hipY - 0.09, [0, hipY - 0.09, 0], sym(0.15 * hi, 0.072 * under, (0.094 + 0.024 * firm - 0.012 * ball) * hz * under), 2.2, 3),
+      k(hipY - 0.045, [0, hipY - 0.045, 0], sym(0.16 * hi, 0.092, (0.104 + 0.03 * firm + 0.006 * ball) * hz * Math.sqrt(under)), 2.25, 2.7),
       k(hipY, [0, hipY, 0], sym(hipW, 0.098 + 0.03 * belly, (0.104 + 0.02 * seat + 0.01 * ball) * hz), 2.3, 2.5),
-      k(hipY + 0.075, [0, hipY + 0.075, 0], sym(0.158 * mix(hi, wa, 0.45), 0.1 * mix(1, wa, 0.5) + 0.06 * belly, 0.104 * mix(1, wa, 0.4)), 2.3),
+      // (over wide hips the flank is fuller, so they flare from the waist in a curve and not to a corner at the joint)
+      k(hipY + 0.075, [0, hipY + 0.075, 0], sym(0.158 * mix(hi, wa, 0.45 - 0.375 * Math.max(0, hi - 0.94)), 0.1 * mix(1, wa, 0.5) + 0.06 * belly, 0.104 * mix(1, wa, 0.4)), 2.3),
       k(spineY, [0, spineY, 0], sym(0.142 * wa, 0.092 * wa + 0.075 * belly, 0.08 * Math.pow(wa, 0.7)), 2.25),
-      k(chestY - 0.02, [0, chestY - 0.02, 0], sym(0.15 * wc, 0.102 * wc + 0.04 * belly, 0.096 * Math.pow(ch, 0.5)), 2.35),
-      k(hipY + 0.39, [0, hipY + 0.39, 0], sym(0.166 * ch * mix(1, sh, 0.4), 0.116 * ch + 0.008, 0.106 * Math.pow(ch, 0.7)), 2.85),
-      k(shoulderY + 0.002, [0, shoulderY + 0.002, 0], sym(0.168 * sh * mix(1, ch, 0.3), 0.104 * Math.pow(ch, 0.5), 0.096), 2.8),
+      k(chestY - 0.02, [0, chestY - 0.02, 0], sym(ribW, 0.102 * wc + 0.04 * belly, 0.096 * Math.pow(ch, 0.5)), 2.35),
+      k(hipY + 0.39, [0, hipY + 0.39, 0], sym(chestW, 0.116 * ch + 0.008, 0.106 * Math.pow(ch, 0.7)), 2.85),
+      k(shoulderY + 0.002, [0, shoulderY + 0.002, 0], sym(smin(0.168 * sh * mix(1, ch, 0.3), shX + 0.006, 0.018), 0.104 * Math.pow(ch, 0.5), 0.096), 2.8),
       // the shoulder girdle, then the trapezius sloping up to the neck
       k(shoulderY + 0.038, [0, shoulderY + 0.038, 0], sym(0.156 * sh * mix(1, ch, 0.2), 0.075 * Math.pow(ch, 0.4), 0.082), 2.2),
       k(shoulderY + 0.052, [0, shoulderY + 0.052, -0.002], sym(0.118 * mix(1, sh, 0.8), 0.063, 0.077), 2.1),
@@ -256,7 +268,7 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
       return out;
     },
   );
-  const bustShape = bust > 0 ? makeBust(bust, hipY, 0.166 * ch * mix(1, sh, 0.4)) : null;
+  const bustShape = bust > 0 ? makeBust(bust, hipY, chestW) : null;
 
   // ---- neck ------------------------------------------------------------------
   const neck = new Tube(
@@ -362,8 +374,14 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   // a slighter build carries a smaller cap
   const al = Math.pow(a, 0.7) * (1 - 0.1 * Math.min(1, bust * 2));
   const ai = Math.pow(a, 0.5);
+  // The cap is of the trunk too: it is no deeper than the chest it sits on carries, nor much higher over the collar
+  // bone, however thick the arm is, which comes to its own girth at the biceps. A cap deeper than the trunk is a ball
+  // stuck on its side. (both limits are clear of the default)
+  const cap = smin(ad, 1.42 * Math.pow(ch / 1.1, 0.5), 0.15), capL = smin(al, 1.3, 0.2);
   const ak = (dx: number, zf: number, zb: number, yu: number, yd: number, e = 2): TubeKeyDef =>
     k(shX + dx, [shX + dx, shoulderY, 0], [zf, zb, yu, yd], e);
+  // the biceps over the elbow and the forearm under it, no fuller than their length carries: `swell`
+  const muscle = (dx: number, joint: number[], len: number, r: number[]): TubeKeyDef => ak(dx, swell(r[0], joint[0], len), swell(r[1], joint[1], len), swell(r[2], joint[2], len), swell(r[3], joint[3], len));
   const armL = new Tube(
     'armL',
     X,
@@ -372,17 +390,17 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     [
       // a blunt end, hidden inside the chest: from there out the arm is nearly a cylinder, so it leaves the torso at a shallow angle
       ak(-0.058, 0, 0, 0, 0),
-      ak(-0.05, 0.04 * ad, 0.04 * ad, 0.032 * au, 0.04 * ai),
-      ak(-0.03, 0.049 * ad, 0.049 * ad, 0.041 * au, 0.046 * ai),
+      ak(-0.05, 0.04 * cap, 0.04 * cap, 0.032 * au, 0.04 * ai),
+      ak(-0.03, 0.049 * cap, 0.049 * cap, 0.041 * au, 0.046 * ai),
       // the deltoid caps the joint: the widest part of the arm, whatever the biceps do
-      ak(0.0, 0.057 * ad, 0.056 * ad, 0.052 * ai, 0.052 * ai),
-      ak(0.04 * AL, 0.058 * ad, 0.056 * ad, 0.059 * al, 0.05 * a6),
-      ak(0.09 * AL, 0.052 * ad, 0.05 * ad, 0.054 * al, 0.047 * Math.pow(a, 0.8)),
+      ak(0.0, 0.057 * cap, 0.056 * cap, 0.052 * ai, 0.052 * ai),
+      ak(0.04 * AL, 0.058 * cap, 0.056 * cap, 0.059 * capL, 0.05 * a6),
+      ak(0.09 * AL, 0.052 * mix(cap, ad, 0.5), 0.05 * mix(cap, ad, 0.5), 0.054 * mix(capL, al, 0.5), 0.047 * Math.pow(a, 0.8)),
       // biceps in front, triceps behind
-      ak(0.15 * AL, 0.048 * a, 0.046 * a, 0.045 * a, 0.044 * a),
+      muscle(0.15 * AL, [0.039 * a6, 0.039 * a6, 0.039 * a6, 0.039 * a6], 0.085 * AL, [0.048 * a, 0.046 * a, 0.045 * a, 0.044 * a]),
       ak(0.235 * AL, 0.039 * a6, 0.039 * a6, 0.039 * a6, 0.039 * a6),
       ak(0.27 * AL, 0.04 * a6, 0.041 * a6, 0.04 * a6, 0.041 * a6),
-      ak(0.325 * AL, 0.041 * a6 * fa, 0.041 * a6 * fa, 0.04 * a6 * fa, 0.042 * a6 * fa),
+      muscle(0.325 * AL, [0.04 * a6, 0.041 * a6, 0.04 * a6, 0.041 * a6], 0.055 * AL, [0.041 * a6 * fa, 0.041 * a6 * fa, 0.04 * a6 * fa, 0.042 * a6 * fa]),
       ak(0.42 * AL, 0.035 * a6 * fa, 0.035 * a6 * fa, 0.033 * a6 * fa, 0.034 * a6 * fa),
       ak(0.5 * AL, 0.033 * a6, 0.033 * a6, 0.025 * a6, 0.025 * a6),
       // the wrist is a flat oval, no thicker than the hand it runs into
@@ -442,11 +460,30 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   const l = P.legs * 1.13;
   const l7 = Math.pow(l, 0.7);
   const legLen = legU + legL;
-  const lk = (d: number, xo: number, xi: number, zf: number, zb: number, e = 2): TubeKeyDef =>
-    // the head of the thigh stays inside the pelvis and from the joint down it carries the line of the hip on (outer
-    // side); it stays clear of the other leg (inner side), and at the crotch the two stand a little apart, an arch
-    // that closes a hand's breadth further down
-    k(d, [hipX, hipY - d, 0], [Math.min(xo, hipW - hipX - 0.009 + 0.015 * smoothstep(-0.03, 0.02, d) + Math.max(0, d - 0.02) * 0.25), Math.min(xi, hipX - 0.004 - 0.007 * (1 - smoothstep(0.095, 0.13 * LEG, d)) + Math.max(0, d - 0.13 * LEG) * 0.05), zf, zb], e);
+  // The top of a thigh is of the hips it comes out of: it is as wide as they are and as deep behind, and has little
+  // of the leg's own girth, which it comes to on the way down to the middle of the thigh (`thigh`). Thin legs are else
+  // two sticks under a box, thick ones two domes that stand out of the trunk, and wide hips a shelf right round.
+  const hipLine = (d: number) => hipW - hipX - 0.009 + 0.015 * smoothstep(-0.03, 0.02, d);
+  const wider = hipW - hipX - (0.172 * 0.94 - 0.09 * Math.pow(0.94, 0.8)), deeper = hz / Math.pow(0.94, 0.6), ball7 = Math.pow(1.13, 0.7);
+  // clear of the other leg all the way down, and at the crotch the two stand a little apart, an arch that closes a
+  // hand's breadth further down (`arch`: not so near the key over it, in a short leg, that the two make a ledge)
+  const arch = Math.max(0.13 * LEG, 0.125);
+  const other = (d: number) => hipX - 0.004 - 0.007 * (1 - smoothstep(0.095, arch, d)) + Math.min(0.002, Math.max(0, d - arch) * 0.05);
+  const lk = (d: number, xo: number, xi: number, zf: number, zb: number, e = 2): TubeKeyDef => {
+    // (from the knee down a leg that has no room on the inside stands out by as much on the outside)
+    if (d > legU - 0.05) xo += Math.max(0, xi - other(d));
+    // the head of the thigh stays inside the pelvis, and from the joint down it carries the line of the hip on: a thick
+    // one stands out of that line in a curve (out by a straight line and then level, it has a corner round it)
+    return k(d, [hipX, hipY - d, 0], [Math.min(xo, hipLine(d) + 0.035 * (1 - Math.exp(-Math.max(0, d - 0.02) / 0.09))), Math.min(xi, other(d)), zf, zb], e);
+  };
+  const thigh = (d: number, xo: number, xi: number, zf: number, zb: number): TubeKeyDef => {
+    // (a thin thigh evenly on the way down, a cone; a thick one most of it by the level of the crotch and the rest by
+    // the middle of the thigh, so it is fullest over a hand's breadth: fullest at one height, it has a ridge round it there)
+    const g = 1.13 * Math.pow(P.legs, 0.3 + (P.legs > 1 ? 0.3 * saturate((d - 0.02) / 0.075) + 0.4 * smoothstep(0.095, 0.27, d) : 0.7 * saturate((d - 0.02) / 0.26)));
+    // (and it runs down to the knee, not out over it: `swell`)
+    const len = legU - 0.045 - d, over = (r: number, knee: number) => swell(r, knee * l7, len, 0.22);
+    return lk(d, over(xo * g, 0.056) + wider * (1 - saturate((d - 0.02) / 0.24)), xi * g, over(zf * g, 0.058), over(zb * g, 0.056) * lerp(1, deeper, 1 - smoothstep(0.08, 0.3, d)));
+  };
   const legLTube = new Tube(
     'legL',
     NY,
@@ -454,14 +491,14 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     Z,
     [
       lk(-0.065, 0, 0, 0, 0),
-      lk(-0.03, 0.068 * l7, 0.07 * l7, 0.074 * l7, 0.078 * l7),
-      lk(0.02, 0.08 * l, 0.085 * l, 0.087 * l, 0.091 * l),
-      lk(0.095, 0.0794 * l, 0.082 * l, 0.0844 * l, 0.0871 * l),
-      lk(0.13 * LEG, 0.079 * l, 0.08 * l, 0.083 * l, 0.085 * l),
-      lk(0.27 * LEG, 0.068 * l, 0.066 * l, 0.07 * l, 0.07 * l),
+      lk(-0.03, 0.068 * ball7 + 0.5 * wider, 0.07 * ball7, 0.074 * ball7, 0.078 * ball7 * deeper),
+      thigh(0.02, 0.08, 0.085, 0.087, 0.091),
+      thigh(0.095, 0.0794, 0.082, 0.0844, 0.0871),
+      thigh(arch, 0.079, 0.08, 0.083, 0.085),
+      thigh(0.27 * LEG, 0.068, 0.066, 0.07, 0.07),
       lk(legU - 0.045, 0.056 * l7, 0.055 * l7, 0.058 * l7, 0.056 * l7),
       lk(legU, 0.052 * l7, 0.052 * l7, 0.056 * l7, 0.052 * l7),
-      lk(legU + 0.1 * LEG, 0.056 * l7, 0.053 * l7, 0.048 * l7, 0.07 * l7),
+      lk(legU + 0.1 * LEG, swell(0.056 * l7, 0.052 * l7, 0.1 * LEG), 0.053 * l7, 0.048 * l7, swell(0.07 * l7, 0.052 * l7, 0.1 * LEG)),
       lk(legU + 0.23 * LEG, 0.045 * l7, 0.043 * l7, 0.041 * l7, 0.052 * l7),
       lk(legLen - 0.05, 0.036 * l7, 0.036 * l7, 0.037 * l7, 0.039 * l7),
       lk(legLen, 0.035 * l7, 0.035 * l7, 0.038 * l7, 0.038 * l7),
