@@ -16,7 +16,8 @@ import { shadeFrom, shadeOcclusion } from './core/occlusion';
 import { bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipMark, ClipName, hangs, isHanded, itemHand, marksPassed, mouthHand, swings } from './anim/clips';
 import { gestureBones, GestureOptions, Gestures, halvesOf } from './anim/layer';
 import { ClipSource, fitClip, Stance, stanceOf } from './anim/fit';
-import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, HoldOptions, pinchedHand } from './hold';
+import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, handSize, HoldOptions, pinchedHand } from './hold';
+import { getProp, makeProp, PropId, propFingers } from './props';
 import { graspsFor, Grip, gripOn } from './handling';
 import { smoothstep } from './core/math';
 import { Carry, CARRY_NAMES, CarryId, CarryInfo, ClipCarried, ClipCarry, HUNG, Kept, KeptData, mirrorBone, mirrorCarry, mirrorKept, mirrorUse, nearHand } from './carry';
@@ -83,6 +84,19 @@ export interface PlayOptions {
 /** The bone on the other side, by index: for a part worn the other way round. */
 const OTHER_SIDE = BONE_NAMES.map((n) => BONE_INDEX[mirrorBone(n)]);
 const _one = new Vector3(1, 1, 1);
+
+/** A thing a clip was drawn with, made for a body (`Flexoid.propsFor`). */
+export interface ClipProp {
+  id: PropId;
+  /** The hand it goes in, as that character plays the clip. */
+  hand: Hand;
+  object: Group;
+  /** How `hold` takes it: the fist closed on it, two fingers, or the hand left to the clip. */
+  hold: HoldOptions;
+  /** Seconds into the clip at which the hand takes it up, and lets it go. Left out: from the start, and to the end. */
+  from?: number;
+  to?: number;
+}
 
 /**
  * A customisable, rigged, animated humanoid.
@@ -870,6 +884,35 @@ export class Flexoid {
   feeds(hand: Hand): boolean {
     const use = (clip: AnimationClip | undefined) => !!(clip?.userData.hands as ClipInfo['hands'])?.[hand]?.mouth;
     return use(this.action?.getClip()) || (this.layer?.all ?? []).some((l) => l.part !== (hand === 'L' ? 'R' : 'L') && use(l.clip));
+  }
+
+  /**
+   * A prop of the library's (`props.ts`: a broom, a pen, a book) made for this body: for the size of its hand, as worn
+   * as its outfit, and with `mirror` the other way round, for the other hand. A new object each time, in the frame a
+   * held thing has: the caller's to `hold`, to `release` and to dispose of.
+   */
+  prop(id: PropId, opts: { colors?: Record<string, string>; condition?: Condition; mirror?: boolean } = {}): Group {
+    return makeProp(id, { hand: handSize(this.rig), condition: opts.condition ?? this.condition, colors: opts.colors, mirror: opts.mirror });
+  }
+
+  /**
+   * The things a clip was drawn with, made for this body: one for each hand whose use names a prop
+   * (`CLIP_INFO[name].hands`), with the hand it goes in as this character plays the clip (a left-hander's handed clips
+   * are the other way round, and so is the thing), how `hold` takes it, and when it is in the hand where that is not
+   * the whole clip. Nothing is put in a hand: `for (const p of f.propsFor(name)) f.hold(p.object, p.hand, p.hold)`
+   * as the clip starts, `f.release(p.hand)` and the object disposed of when it is over. Empty for a clip drawn for
+   * no thing of the library's. `colors` are by prop, then by channel.
+   */
+  propsFor(name: ClipName, opts: { mirror?: boolean; colors?: Partial<Record<PropId, Record<string, string>>>; condition?: Condition } = {}): ClipProp[] {
+    const hands = CLIP_INFO[name]?.hands, mirror = this.mirrors(name, opts), out: ClipProp[] = [];
+    for (const drawn of ['L', 'R'] as const) {
+      const use = hands?.[drawn], def = use?.prop && getProp(use.prop);
+      if (!use || !def) continue;
+      const hand = mirror ? (drawn === 'L' ? 'R' : 'L') : drawn;
+      const object = this.prop(def.id, { colors: opts.colors?.[def.id], condition: opts.condition, mirror });
+      out.push({ id: def.id, hand, object, hold: { fingers: propFingers(def) }, ...(use.from !== undefined ? { from: use.from } : {}), ...(use.to !== undefined ? { to: use.to } : {}) });
+    }
+    return out;
   }
 
   /**

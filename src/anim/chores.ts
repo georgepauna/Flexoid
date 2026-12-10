@@ -27,7 +27,7 @@ const unit = (v: V3): V3 => {
  * A place in the character's space (x to its left) as a reach takes it (x to the arm's own side). With `size`
  * (`Pose.size`) the place is in metres whatever the size of the body.
  */
-const at = (side: 'L' | 'R', v: V3, size = 1): V3 => [((side === 'L' ? 1 : -1) * v[0]) / size, v[1] / size, v[2] / size];
+export const at = (side: 'L' | 'R', v: V3, size = 1): V3 => [((side === 'L' ? 1 : -1) * v[0]) / size, v[1] / size, v[2] / size];
 /**
  * How much taller the body is than the one these tables suit, about -1 (1.55 m) to 1 (1.95 m): the work does not come up
  * to a tall body, so it bends its back and its knees to it, and a small one stands straight at it.
@@ -228,7 +228,7 @@ export const CHORES: Record<string, ClipDef> = {
       const U: V3 = [-0.21, 0.57, 0.79];
       const F: V3 = [0.15, 0.82, -0.55];
       const X: V3 = [-0.96, 0, -0.26];
-      const MID: V3 = [-0.02, -0.12, 0.29];
+      const MID: V3 = [-0.02, -0.04, 0.285];
       // the pen's point: over the head of a line while the eyes are up, along the line, then a tick under it and back
       const px = curve([[0, -0.04], [0.4, -0.04], [0.78, 0.05], [0.86, 0.0], [0.9, 0.008], [0.95, 0.032], [1, -0.04]]);
       const py = curve([[0, 0.03], [0.78, 0.03], [0.86, -0.035], [0.9, -0.048], [0.95, -0.022], [1, 0.03]]);
@@ -247,12 +247,15 @@ export const CHORES: Record<string, ClipDef> = {
         p.spine(5 + 3 * write - 3 * look - 0.8 * b, 5 - 4 * look, -2);
         p.head(22 - 30 * look + 2 * write, 8 - 14 * look, 2);
         // the board lies on the flat of the left hand, which is under its left half
-        p.arm('L', { ...REST, wrist: [12, 0, 0], shrug: 3 });
-        p.reach('L', { at: at('L', on(-0.05, -0.02, -0.022)), space: 'body', point: 'grip', elbow: [0.7, -1, -0.1], roll: 68 });
+        // (the palm is 1.8 cm under the grip point, the board's back on it, its paper 1 cm under the point: the wrist bent
+        // and the forearm turned until the palm faces the way the board does, within a few degrees all the way through)
+        p.arm('L', { ...REST, wrist: [45, 0, 0], shrug: 3 });
+        p.reach('L', { at: at('L', on(-0.05, -0.02, 0.0096)), space: 'body', point: 'grip', elbow: [0.7, -1, -0.1], roll: 88 });
         p.grip('L', { up: U, fwd: F });
         const pen = on(px(u) + 0.003 * write * sin(t * TAU * 3.3), py(u) + 0.005 * write * sin(t * TAU * 5.1), pz(u));
-        p.arm('R', { ...REST, wrist: [25, -10, 0], shrug: 3 + 2 * write + 2 * tick });
-        p.reach('R', { at: at('R', pen), space: 'body', point: 'pinch', tip: PEN, elbow: [0.8, -0.9, -0.1], roll: -30 });
+        // (the hand turned onto its edge: the little finger lies on the paper, and does not go through the board to show on its back)
+        p.arm('R', { ...REST, wrist: [35, -10, -10], shrug: 3 + 2 * write + 2 * tick });
+        p.reach('R', { at: at('R', pen), space: 'body', point: 'pinch', tip: PEN, elbow: [0.8, -0.9, -0.1], roll: -60 });
         p.fingers('R', 0.8, 0.62, 0.5).hand('R', 0.85).fingers('L', 0.2);
         p.foot('L', { x: 0.07, z: 0.02, yaw: 18 });
         p.foot('R', { x: -0.09, z: -0.03, yaw: 24 });

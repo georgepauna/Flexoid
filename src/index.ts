@@ -1,5 +1,5 @@
 export { Flexoid } from './Flexoid';
-export type { PlayOptions, BuildWorker } from './Flexoid';
+export type { PlayOptions, BuildWorker, ClipProp } from './Flexoid';
 export type { FlexoidConfig, PartSelection, Palette, Condition } from './config';
 export { DEFAULT_PALETTE, SKIN_TONES, HAIR_TONES, SKIN_TONE_NAMES, HAIR_TONE_NAMES, CONDITIONS, CONDITION_ABOUT } from './config';
 export { BODY_PARAMS, DEFAULT_BODY, resolveBody } from './core/params';
@@ -23,7 +23,7 @@ export { describeCatalogue, catalogueText, configSchema, validateConfig, wornPar
 export type { Catalogue, CataloguePart, ClashSide, SchemaOptions, ConfigChange } from './catalogue';
 export { FACE_OPTIONS, DEFAULT_FACE, faceInfo } from './body/body';
 export type { FaceOptions } from './body/body';
-export { CLIP_INFO, CLIP_GROUPS, bakeClip, isHanded, itemHand, marksPassed, mouthHand } from './anim/clips';
+export { CLIP_INFO, CLIP_GROUPS, bakeClip, clipsOf, isHanded, itemHand, marksPassed, mouthHand } from './anim/clips';
 export { gestureBones, Gestures, gesturesClash, lowerBody, upperBody } from './anim/layer';
 export type { GestureOptions, GesturePart } from './anim/layer';
 export type { ClipName, ClipInfo, ClipGroup, ClipMark, ClipPlace, ClipContacts, HandUse, MarkKind, SeatInfo } from './anim/clips';
@@ -46,8 +46,10 @@ export type { LocomotionOptions } from './locomotion';
 export type { Response } from './anim/respond';
 export type { Reacher } from './anim/reach';
 export type { ClipSource, Stance } from './anim/fit';
-export { closedHand, fingerBones, GRIP_CURL, GRIP_NAMES, gripFrame, HandGrip, PINCH, pinchedHand } from './hold';
+export { closedHand, fingerBones, GRIP_CURL, GRIP_NAMES, gripFrame, HandGrip, handSize, PINCH, pinchedHand } from './hold';
 export type { Hand, HoldOptions } from './hold';
+export { describeProps, getProp, listProps, makeProp, PALM, PROP_IDS, propFingers } from './props';
+export type { PropDef, PropDraw, PropId, PropOptions } from './props';
 export { bestGrip, graspsFor, gripOn, handled, handlingOf, handOn, handOpen, handPads, pointFor, spot, thingTurn, weightOf } from './handling';
 export { bareNails } from './materials';
 export type { Grasp, Grip, HandleGrasp, Handling, HandShape, P3, Pads, SpotGrasp } from './handling';

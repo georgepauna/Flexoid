@@ -9,6 +9,7 @@ import { ClipDef, ClipInfo, ClipMark, ClipPlace, HandUse, JOG, leapFrom, MarkKin
 import { mannerOf, paced, paceOf } from './manner';
 import { SeatInfo, seatContacts } from './contact';
 import type { GesturePart } from './layer';
+import type { PropId } from '../props';
 import { pulse, STORY, swung, weigh } from './story';
 import { MOVES } from './moves';
 import { SOCIAL } from './social';
@@ -374,6 +375,8 @@ const fixed = (thing: string): HandUse => ({ thing, grip: 'fixed' });
 const second = (thing: string): HandUse => ({ thing, grip: 'support' });
 const both = (use: HandUse) => ({ L: use, R: use });
 const twoHanded = (thing: string) => ({ R: handle(thing), L: second(thing) });
+/** Drawn with this prop of the library's (`props.ts`). */
+const of = (prop: PropId, use: HandUse): HandUse => ({ ...use, prop });
 
 /** What the hands have hold of, clip by clip. Where a clip is not listed its hands are empty; the pocket clips say theirs, and their marks, where they are made (pockets.ts). */
 const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
@@ -391,13 +394,13 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Mine: twoHanded('pickaxe, held near the end of the haft'),
   Dig: twoHanded('spade or shovel, held by its top with the blade down'),
   Hammer: { R: handle('hammer'), L: fixed('the work on the bench or anvil') },
-  Repair: { R: handle('wrench, spanner or screwdriver'), L: fixed('the machine being mended') },
-  Stir: { R: handle('spoon or ladle, its bowl 23 cm from the fist and down in the pot'), L: fixed('the pot, by its handle at the rim') },
-  Slice: { R: handle('kitchen knife, edge down'), L: fixed('what is cut, held down on the board') },
-  Sweep: { R: handle('broom, held near the top of its stick, its head 1.17 m down from the fist'), L: second('broom, a forearm down the stick') },
-  Wipe: { R: item('cloth, flat under the hand'), L: fixed('the table top, leaned on') },
-  Write: { R: item('pen or pencil, in the fingertips with its point down'), L: fixed('the paper, held flat on the desk') },
-  TakeNotes: { L: item('clipboard, pad or slate, lying on the open hand: its face 2 cm over the grip point and to the grip\'s +Z, its top to +Y, the hand under its left half'), R: item('pen or pencil, in the fingertips with its point down') },
+  Repair: { R: of('wrench', handle('wrench, spanner or screwdriver')), L: fixed('the machine being mended') },
+  Stir: { R: of('spoon', handle('spoon or ladle, its bowl 23 cm from the fist and down in the pot')), L: fixed('the pot, by its handle at the rim') },
+  Slice: { R: of('knife', handle('kitchen knife, edge down')), L: fixed('what is cut, held down on the board') },
+  Sweep: { R: of('broom', handle('broom, held near the top of its stick, its head 1.17 m down from the fist')), L: second('broom, a forearm down the stick') },
+  Wipe: { R: of('cloth', item('cloth, flat under the hand')), L: fixed('the table top, leaned on') },
+  Write: { R: of('pen', item('pen or pencil, in the fingertips with its point down')), L: fixed('the paper, held flat on the desk') },
+  TakeNotes: { L: of('board', item('clipboard, pad or slate, lying on the open hand: its back on the palm (1.8 cm under the grip point), its face to the grip\'s +Z and 1 cm under the point, its top to +Y, the hand under its left half')), R: of('pen', item('pen or pencil, in the fingertips with its point down')) },
   Fish: { R: handle('fishing rod'), L: second('the reel') },
   Water: { R: handle('watering can, by its top handle') },
   Gather: { R: item('what is picked', 0.6, 1.85) },
@@ -414,9 +417,9 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Take: { R: item('what is handed over, taken from under', 0.5) },
   Throw: { R: item('what is thrown', 0, 0.58) },
   Catch: { R: item('what is caught', 0.5), L: second('what is caught') },
-  Drink: { R: { ...handle('cup, mug or bottle'), mouth: true } },
+  Drink: { R: of('cup', { ...handle('cup, mug or bottle'), mouth: true }) },
   Eat: { L: item('bowl or plate'), R: { ...item('spoon, or a bite of food'), mouth: true } },
-  Read: { L: item('book, open'), R: second('book: this hand turns the page') },
+  Read: { L: of('book', item('book, open on the hand: its spine on the palm (1.8 cm under the grip point), its pages to the grip\'s +Z, their tops to +Y')), R: second('book: under its other half, and turns the page') },
   Phone: { R: item('phone or handset') },
   Interact: { R: fixed('switch, door handle, lid') },
   Type: both(fixed('keyboard or console')),
@@ -856,6 +859,11 @@ const GEAR = ['LeftHipGear', 'RightHipGear'] as const;
 const _down = new Vector3(0, -1, 0);
 
 /** A clip on foot that goes somewhere: what hangs at a hip swings in it (`hipSwing`), so it is baked for what the outfit hangs there. */
+/** The clips drawn with a prop of the library's, and the hand that has it in each as a right-hander plays them. */
+export function clipsOf(prop: PropId): { clip: ClipName; hand: Hand }[] {
+  return (Object.keys(DEFS) as ClipName[]).flatMap((clip) => (['L', 'R'] as const).filter((hand) => DEFS[clip].hands?.[hand]?.prop === prop).map((hand) => ({ clip, hand })));
+}
+
 export const swings = (name: ClipName): boolean => !!DEFS[name]?.loop && !!DEFS[name].speed;
 /** Does an outfit hang anything at a hip, for such a clip to swing? */
 export const hangs = (kept: Kept[]): boolean => kept.some((k) => (GEAR as readonly string[]).includes(k.bone) && !k.inside);

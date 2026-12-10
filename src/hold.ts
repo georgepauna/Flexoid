@@ -36,6 +36,9 @@ export function fingerBones(hand: Hand): BoneName[] {
   return FINGERS.flatMap((f) => PHALANGES.map((p) => (side(hand) + f + p) as BoneName));
 }
 
+/** How big a hand is against that of the usual body (1.75 m, `hands` 1): what a thing made for it is sized by (`makeProp`). */
+export const handSize = (rig: Rig): number => ((rig.dims.handLen / (0.172 * 1.27)) * rig.K) / 0.9632;
+
 /** Where a hand's grip point sits on its hand bone, in the character's own units. */
 export function gripFrame(rig: Rig, hand: Hand): { position: Vector3; quaternion: Quaternion } {
   const s = hand === 'L' ? 1 : -1;

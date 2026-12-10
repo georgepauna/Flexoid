@@ -12,6 +12,7 @@ import {
   BuildWorker,
   CarryId,
   ClipGroup,
+  ClipProp,
   ClipName,
   CLIP_GROUPS,
   CLIP_INFO,
@@ -317,7 +318,19 @@ function start(resumed: Saved): void {
     if (!slabs.has(f)) slabs.set(f, new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.07, 0.145).translate(0, 0, 0.02), new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.45 })));
     return slabs.get(f)!;
   }
-  /** Before a clip plays: the thing in the pocket for a take, in the hand for a put or a hold, and out of the way of everything else. */
+  // the things a clip was drawn with (a broom, a pen, an open book): made for the figure, and in its hands while that clip plays
+  const drawn = new WeakMap<Flexoid, ClipProp[]>();
+  function props(f: Flexoid, name: ClipName): void {
+    for (const p of drawn.get(f) ?? []) {
+      if (f.holding(p.hand) === p.object) f.release(p.hand);
+      p.object.removeFromParent();
+      p.object.traverse((o) => (o as THREE.Mesh).isMesh && ((o as THREE.Mesh).geometry.dispose(), ((o as THREE.Mesh).material as THREE.Material).dispose()));
+    }
+    const now = f.propsFor(name);
+    drawn.set(f, now);
+    for (const p of now) f.hold(p.object, p.hand, p.hold);
+  }
+  /** Before a clip plays: the thing in the pocket for a take, in the hand for a put or a hold, and out of the way of everything else; then the clip's own things. */
   function ready(f: Flexoid, name: ClipName): void {
     const thing = slab(f);
     const hand = (['L', 'R'] as const).find((h) => f.holding(h) === thing);
@@ -331,6 +344,7 @@ function start(resumed: Saved): void {
       if (hand) f.release(hand);
       thing.removeFromParent();
     }
+    props(f, name);
   }
   function play(name: ClipName): void {
     if (over && CLIP_INFO[name].gesture) {

@@ -85,7 +85,7 @@ npm install
 npm run dev
 ```
 
-Opens the **Flexoid Workshop**: pick parts, drag sliders, recolour, preview the animations with the faces they wear (or hold any expression, have the character talk, and keep its eyes on you), switch the ink lines on and off, look at the character as the full build or as any level of the game build (*Build*), then download a GLB of what is shown or copy the character's JSON.
+Opens the **Flexoid Workshop**: pick parts, drag sliders, recolour, preview the animations with the faces they wear and the props they were drawn with in the hands (or hold any expression, have the character talk, and keep its eyes on you), switch the ink lines on and off, look at the character as the full build or as any level of the game build (*Build*), then download a GLB of what is shown or copy the character's JSON.
 
 `/preview.html` on the same server is **Flexoid Preview**, a page for a handheld with a pad and a touch screen: a wardrobe, a test world to walk the character through (a treadmill, a fan, a swinging ball and bars that knock it down, stairs, a ladder, ledges, a crate to push, and two others to walk into), two characters face to face with their clips on one clock and the distance between their hands measured, and a scene played by a cast of five and filmed shot by shot. `android/` wraps it as an app that fetches the latest build when it starts: see [development](docs/DEVELOPMENT.md#the-preview-app).
 
@@ -152,7 +152,7 @@ const stand = (['Stand', 'StandEasy', 'HandsClasped', 'ArmsCrossed'] as const)[i
 f.play(stand).time = Math.random() * CLIP_INFO[stand].duration;
 ```
 
-Nothing is held in the hands: tools, weapons, phones, steering wheels and mounts are yours to attach, and the clips are posed so that they fit. [Things in hands](#things-in-hands) has the grip points for them and what each clip holds.
+The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. A dozen everyday things (a broom, a pen, a clipboard, a book, a cup…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
 
 `Stir`, `Slice`, `Sweep` and `Wipe` are done at things that have a size of their own: a pot on a stove, a board on a table, a table top, the floor under a broom. A table is as high for a small cook as for a tall one, so these four are posed in metres where every other clip grows with the body, and `CLIP_INFO[name].world` says where the thing is:
 
@@ -171,7 +171,7 @@ Clips are sampled at 30 frames a second and then thinned: a key is dropped when 
 
 ### Things in hands
 
-Nothing is drawn in the hands: tools, weapons, cups and phones are yours. Each hand has a **grip point** for them, an empty node riding on the hand bone: `f.grips.R` and `f.grips.L`, named `RightGrip` and `LeftGrip` in the exported file.
+A figure is built with empty hands: tools, weapons, cups and phones are yours, or one of the [props that come with the library](#the-props). Each hand has a **grip point** for them, an empty node riding on the hand bone: `f.grips.R` and `f.grips.L`, named `RightGrip` and `LeftGrip` in the exported file.
 
 ```ts
 f.hold(hammer, 'R');                       // parented to the right grip; the fingers close round it whatever clip plays
@@ -238,6 +238,46 @@ grip.release();      // when the hand lets go: the fingers go back to the animat
 const two = new HandGrip(gltf.scene, 'R', 'pinch');   // a small thing between thumb and forefinger instead
 coin.position.copy(two.pinchAt);                      // from the palm out to the fingertips
 ```
+
+#### The props
+
+Twelve things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the everyday clips were drawn with, and a few small things to hand over.
+
+```ts
+const broom = f.prop('broom');                 // a Group, made for this figure's hand, at its wear level
+f.hold(broom, 'R');
+
+for (const p of f.propsFor('TakeNotes')) f.hold(p.object, p.hand, p.hold);   // the clipboard in the left hand, the pen in the right
+f.play('TakeNotes');
+
+f.propsFor('Walk');                            // []: nothing is held
+f.propsFor('Read', { colors: { book: { main: '#2f4a6b' } }, condition: 'worn' });
+CLIP_INFO.Sweep.hands.R.prop;                  // 'broom': the same thing as data
+clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' }, { clip: 'TakeNotes', hand: 'R' }]
+```
+
+| Prop | What it is | Held | Clips |
+| --- | --- | --- | --- |
+| `broom` | a long-handled broom, the bristles 1.17 m down from the fist | fist | `Sweep` |
+| `spoon` | a long wooden cooking spoon | fist | `Stir` |
+| `knife` | a cook's knife | fist | `Slice` |
+| `wrench` | a spanner, an open jaw and a ring | fist | `Repair` |
+| `cup` | a tin cup or a mug without an ear | round, in the clip's own fingers | `Drink` |
+| `cloth` | a folded rag or a dishcloth | flat under the palm | `Wipe` |
+| `pen` | a pen or a pencil | pinched, point down | `Write`, `TakeNotes` |
+| `board` | a clipboard with a sheet on it | lying on the open left hand | `TakeNotes` |
+| `book` | a ledger or a logbook, open | on the left palm, the right hand under its other half | `Read` |
+| `sheet` | a loose sheet, a letter or a slip | along the fingers of an open hand | to hand over (`Give`, `Take`) |
+| `key` | one key | pinched by its bow | to hand over, to put in a lock |
+| `keys` | a ring of keys | pinched by the ring | the same |
+
+`f.propsFor(clip)` gives one entry for each hand the clip holds a library prop in: `{ id, hand, object, hold, from?, to? }`, the object ready for `f.hold(object, hand, hold)` and `from`/`to` the seconds at which the clip takes the thing up and lets it go, where it says so. A left-hander's handed clips are mirrored, and so are their props: the pen comes for the left hand and the clipboard, made the other way round, for the right. A clip that holds something the library does not make (an axe, a pistol, a phone) gives nothing for that hand; `CLIP_INFO[clip].hands` still says what it is.
+
+Without a figure, `makeProp(id, { hand, colors, condition, mirror })` makes the same thing: `hand` is the size of the hand that will hold it against the usual adult's (`handSize(f.rig)`: 1 for the default body, 0.91 at 1.60 m, 0.71 for a child of 1.25 m; a prop follows it between 0.8 and 1.2), and only what a hand closes round follows it, so a child gets a thinner broomstick and a smaller cup, not a shorter broom. `describeProps()` is the list as plain data (label, what it is for, how it is held, channels with their default colours) for a tool or a language model to choose from, `PROP_IDS` the ids.
+
+A prop is a `Group` of ordinary meshes, one for each colour channel and named `<prop>_<channel>` (`broom_bristle`, `book_paper`), in the library's inked materials: recolour one with `colors`, or reach its material through the mesh. It is not skinned and not part of the figure: it is not in `toGLB()`, in a game build or in a pack, and it is yours to dispose of (`geometry` and `material` of each mesh) when the hand lets go.
+
+Flat things have a side that faces the palm, and they are made to lie on it, 1.8 cm under the grip point (`PALM`), not through it: the back of the clipboard and the spine of the book are there, the paper faces the grip's +Z with its top to +Y. `Read` and `TakeNotes` hold the palm flat under them all the way through, so a slate or a tablet of your own made to the same rule lies on the hand as theirs do.
 
 Each animation in the file also carries what `CLIP_INFO` says of it as its extras: after loading with three.js, `clip.userData.hands`, `.loop`, `.speed`, `.holds` and the rest.
 
@@ -1215,7 +1255,7 @@ src/body      body, sculpted head, face and eye textures
 src/parts     the part catalogue (one file per slot family, plus historic.ts, modern.ts, scifi.ts, everyday.ts), wear and tear (tear.ts)
 src/anim      pose controls, leg and arm IK, the clips (clips.ts, story.ts, moves.ts, social.ts, combat.ts), cape solver, fitting a clip to another body (fit.ts)
 src/game      the game build: what is hidden (hidden.ts), thinning to a budget (simplify.ts), atlas and welding (bake.ts), builds for another thread (serve.ts)
-src/          Flexoid class, materials, inked textures, ink renderer, the paint under a game's light (paint.ts), export, presets, random, ages and builds (person.ts), the catalogue as data (catalogue.ts), things in hands (hold.ts), the moving face (expression.ts) and what each clip asks of it (anim/face.ts), the build worker's script (worker.ts)
+src/          Flexoid class, materials, inked textures, ink renderer, the paint under a game's light (paint.ts), export, presets, random, ages and builds (person.ts), the catalogue as data (catalogue.ts), things in hands (hold.ts) and the props that come with the library (props.ts), the moving face (expression.ts) and what each clip asks of it (anim/face.ts), the build worker's script (worker.ts)
 demo/         the Flexoid Workshop customizer, the contact-sheet page and its test props, the preview page for handhelds (demo/preview)
 android/      the app round the preview page: a WebView, the pad, and fetching the latest build
 scripts/      command-line export, contact sheets (shot.cjs), dev helpers (scripts/dev)
