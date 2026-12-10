@@ -693,7 +693,7 @@ export const GAUGE = { face: [0, 0.108, 0.02] as [number, number, number], r: 0.
 reg({
   id: 'gauge',
   label: 'Hand gauge',
-  about: 'A hand instrument: a round dial 9 cm across in a drum on a turned grip, a needle over nine marks, and a capped probe on top, 26 cm from pommel to probe. Held in the fist by the grip, the dial above the thumb and facing +Z. `ReadGauge` holds it up and reads it.',
+  about: 'A hand instrument: a round dial 9 cm across in a drum on a turned grip, a needle over nine marks, and a capped probe on top, 27 cm from pommel to probe. Held in the fist by the grip, the dial above the thumb and facing +Z. `ReadGauge` holds it up and reads it.',
   channels: { main: { label: 'Case', color: '#3b4a4f', kind: 'metal' }, handle: { label: 'Grip', color: '#7a4a2a', kind: 'plastic' }, trim: { label: 'Bezel & probe', color: '#c29a45', kind: 'metal' }, face: { label: 'Dial', color: '#ece4cf' }, lines: { label: 'Marks & needle', color: '#1d1a17', kind: 'felt' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
