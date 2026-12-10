@@ -18,7 +18,7 @@ import type { ChannelDef } from './parts/types';
  * A prop has its own size, whoever holds it: the clips are drawn for a broom of this length and a pot of this
  * height. Only what the hand closes round (a stick, a cup) goes a little with the size of the hand (`hand`).
  */
-export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack' | 'datapad' | 'pot';
+export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack' | 'datapad' | 'pot' | 'telescope';
 
 /** What a prop is drawn with: a sink a colour channel, and how big the hand is that will hold it (1: an adult's). */
 export interface PropDraw {
@@ -658,6 +658,33 @@ reg({
     // what is in it, to four fifths, with three lumps showing
     lathe(m('fill'), [[R - 0.0085, -0.034], [0.07, -0.031], [0, -0.033]], M, sk, { cols: 14 });
     for (const [x, z, r] of [[0.05, 0.062, 0.017], [-0.068, 0.018, 0.021], [0.012, -0.076, 0.015]]) ball(m('fill'), on(xf([x, -0.034, z], [0, 0, 0], [r, r * 0.55, r])), sk, { rows: 3, cols: 6 });
+  },
+});
+
+/** The hand telescope along the fist: its eyepiece ends this far out past the thumb (+Y), its big glass this far the other way. */
+export const TELESCOPE = { eye: 0.16, far: 0.14 };
+reg({
+  id: 'telescope',
+  label: 'Hand telescope',
+  about: 'A stout brass spyglass of two draws, 30 cm drawn out, held round its leather-bound barrel: the eyepiece ends 16 cm out past the thumb (+Y), the big glass 14 cm the other way. `Spyglass` brings the eyepiece to the eye.',
+  channels: { main: { label: 'Tubes', color: '#b98a35', kind: 'metal' }, wrap: { label: 'Binding', color: '#5a3622', kind: 'leather' }, trim: { label: 'Rings & eyepiece', color: '#3d3226', kind: 'metal' }, glass: { label: 'Glass', color: '#9fd0da', kind: 'glass' } },
+  grip: 'handle',
+  wide: true,
+  build({ m, sk, worn }) {
+    const E = TELESCOPE.eye, F = -TELESCOPE.far, I = new Matrix4();
+    // a knock in the bell of one that has been dropped too often
+    const dent = worn >= 3 ? (q: Vector3, a: number) => void (q.y < -0.1 && (q.x *= 1 - 0.16 * Math.max(0, Math.cos(a - 2.2)))) : undefined;
+    // the tubes, from inside the bell round its lip and up the outside: the barrel, and two draws that step in to the eye
+    lathe(m('main'), [[0.0262, F + 0.018], [0.028, F], [0.0325, F], [0.0325, F + 0.011], [0.029, F + 0.02], [0.0248, F + 0.045], [0.0248, 0.05], [0.0195, 0.052], [0.0195, 0.106], [0.0152, 0.108], [0.0152, E - 0.016]], I, sk, { cols: 10, warp: dent });
+    // the binding the hand is on, with two welts to hold it by: gone from one that has seen too much
+    if (worn < 3) lathe(m('wrap'), [[0.025, -0.07], [0.0266, -0.068], [0.0266, -0.036], [0.028, -0.033], [0.0266, -0.03], [0.0266, 0.012], [0.028, 0.015], [0.0266, 0.018], [0.0266, 0.038], [0.025, 0.04]], I, sk, { cols: 10 });
+    // a ring at each end of the barrel and one where the first draw stops; the eyepiece, a cup with a hole in it
+    for (const y of [-0.078, 0.046]) lathe(m('trim'), [[0.0252, y - 0.006], [0.0284, y - 0.005], [0.0284, y + 0.005], [0.0252, y + 0.006]], I, sk, { cols: 10 });
+    lathe(m('trim'), [[0.0198, 0.098], [0.0216, 0.099], [0.0216, 0.106], [0.0198, 0.107]], I, sk, { cols: 10 });
+    lathe(m('trim'), [[0.0154, E - 0.025], [0.0205, E - 0.02], [0.0205, E - 0.004], [0.0175, E], [0.0082, E], [0.007, E - 0.007]], I, sk, { cols: 10 });
+    // the big glass, a little way inside the bell and bellied out, and the small one in the eyepiece
+    lathe(m('glass'), [[0, F + 0.012], [0.014, F + 0.0138], [0.0264, F + 0.0185]], I, sk, { cols: 10 });
+    lathe(m('glass'), [[0.0074, E - 0.0065], [0, E - 0.0056]], I, sk, { cols: 8 });
   },
 });
 

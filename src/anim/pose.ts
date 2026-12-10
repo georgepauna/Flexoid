@@ -4,6 +4,7 @@ import { BONE_DEFS, BONE_NAMES, BONE_PARENT, BoneName, FINGERS } from '../core/b
 import type { Aside, Kept } from '../carry';
 import { GRIP_LEAN, gripFrame, pinchedHand } from '../hold';
 import { Rig } from '../core/rig';
+import { eyeOf } from '../body/head';
 import { Manner, NO_MANNER } from './manner';
 import { clamp, DEG, lerp, smoothstep } from '../core/math';
 
@@ -51,11 +52,14 @@ export interface Reach {
    * square to the world, for hands that hold a line while the trunk turns
    * behind them. Default 'chest'.
    *
+   * 'eye': from the eye on the arm's own side, turning with the head, wherever this body's eyes are in it (a child's
+   * are further from the neck than `K` says): [0, 0, 0.3] is 30 cm straight before that eye. For a glass held up to it.
+   *
    * 'carry': from the place on the body where the thing the clip is about is kept (`ClipInfo.carry`), in that thing's
    * own axes and not mirrored. There it is the hand's grip point that goes to the spot, not the wrist, and the forearm
    * and the wrist turn the hand to lie along the handle: [0, 0, 0] is the hand closed on a hilt in its scabbard.
    */
-  space?: 'world' | 'hips' | 'chest' | 'head' | 'body' | 'carry';
+  space?: 'world' | 'hips' | 'chest' | 'head' | 'eye' | 'body' | 'carry';
   /**
    * Which point of the hand goes to the spot: its wrist (the default), its grip point ('grip': where it has a handle,
    * `Flexoid.grips`) or the tips of thumb and forefinger where they pinch a small thing ('pinch'). For a hand on a thing
@@ -121,12 +125,12 @@ export interface FootPose {
   free?: number;
 }
 
-/** Where a held thing points, in the character's space (x to its left, y up, z ahead); 'other' is towards the other hand's grip. */
+/** Where a held thing points, in the character's space (x to its left, y up, z ahead); 'other' is towards the other hand's grip, 'eye' towards the eye on the hand's own side (`eyeOf`). */
 export interface GripAim {
-  /** Where the thing's +Y goes: a blade, the head of an axe. */
-  up?: [number, number, number] | 'other';
+  /** Where the thing's +Y goes: a blade, the head of an axe, the eyepiece of a glass. */
+  up?: [number, number, number] | 'other' | 'eye';
   /** Where its +Z faces: a barrel, the edge that cuts. */
-  fwd?: [number, number, number] | 'other';
+  fwd?: [number, number, number] | 'other' | 'eye';
   /** With 'other': where it points instead once the other hand has let go of it, and how far gone that hand is (0..1). */
   free?: [number, number, number];
   freed?: number;
@@ -185,6 +189,8 @@ export class Pose {
   carryTurn: { bone: BoneName; q: Quaternion } | null = null;
   /** In a clip that draws or puts away: 0..1, how far whatever the outfit lays over the place is held out of the hand's way (`underTails`). Nothing happens where nothing lies over it. */
   aside = 0;
+  /** 0..1: how far the head is lifted out of the body's own stoop, to face where the clip turns it: a glass at the eye looks level for a bent back too. Nothing where the body does not stoop. */
+  headLevel = 0;
   /** What of the body shows in how it goes (`mannerOf`): set once by whoever bakes, and left alone by `reset`. */
   manner: Manner = NO_MANNER;
   /** How big the body is against the 1.75 m that lengths are given for (the rig's `K`), for a clip done at a thing that has its own size: set once by whoever bakes, and left alone by `reset`. */
@@ -210,6 +216,7 @@ export class Pose {
     this.oppose.L = this.oppose.R = this.flat.L = this.flat.R = this.span.L = this.span.R = 0;
     this.carryTurn = null;
     this.aside = 0;
+    this.headLevel = 0;
     return this;
   }
 
@@ -427,6 +434,8 @@ export class Solver {
   private K: number;
   private legLen: number;
   private off = {} as Record<BoneName, Vector3>;
+  /** The left eye from the head's joint (`eyeOf`). */
+  private eye: Vector3;
   private toesY: number;
   private stoop: number;
 
@@ -443,6 +452,7 @@ export class Solver {
       this.off[name] = rig.joints[name].clone();
       if (parent) this.off[name].sub(rig.joints[parent]);
     }
+    this.eye = eyeOf(rig).sub(rig.joints.Head);
   }
 
   private points: Partial<Record<'L' | 'R', { grip: Vector3; turn: Quaternion; pinch?: Vector3 }>> = {};
@@ -467,8 +477,10 @@ export class Solver {
       const back = 7 * st, upper = 17 * st;
       p.q.Spine.premultiply(rx(back));
       p.q.Chest.premultiply(rx(upper));
-      p.q.Neck.premultiply(rx(15 * st));
-      p.q.Head.premultiply(rx(-21 * st));
+      // a head lifted to something (`headLevel`) straightens the neck and tips back the rest of what the back bends
+      const up = clamp(p.headLevel, 0, 1);
+      p.q.Neck.premultiply(rx(15 * st * (1 - up)));
+      p.q.Head.premultiply(rx((-21 - 3 * up) * st));
       p.q.LeftShoulder.premultiply(ry(-9 * st));
       p.q.RightShoulder.premultiply(ry(9 * st));
       // arms keep hanging from the shoulders, not from the leaning chest (an arm sent to a point is solved below anyway)
@@ -641,10 +653,11 @@ export class Solver {
         if (space === 'hips') target.applyQuaternion(hipsQ).add(hipsP);
         else if (space === 'chest') target.applyQuaternion(chestQ).add(chestP);
         else if (space === 'body') target.add(chestP);
-        else if (space === 'head') {
+        else if (space === 'head' || space === 'eye') {
           const neckW = chestQ.clone().multiply(p.q.Neck);
           const headW = neckW.clone().multiply(p.q.Head);
           const headP = chestP.clone().add(_v.copy(this.off.Neck).applyQuaternion(chestQ)).add(_v.copy(this.off.Head).applyQuaternion(neckW));
+          if (space === 'eye') target.add(_v.copy(this.eye).setX(this.eye.x * s));
           target.applyQuaternion(headW).add(headP);
         }
         return target;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AnimationMixer, Box3, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
 import '../src/node';
 import * as FLEXOID from '../src/index';
-import { ClipProp, clipsOf, describeProps, getProp, listProps, makeProp, PROP_IDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody } from '../src';
+import { ClipProp, clipsOf, describeProps, eyeOf, TELESCOPE, getProp, listProps, makeProp, PROP_IDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody } from '../src';
 import { BODIES } from './kit';
 
 const DEG = Math.PI / 180;
@@ -533,7 +533,7 @@ describe('things in hands', () => {
         expect(mesh.geometry.getAttribute('skinIndex'), mesh.name).toBeUndefined();
       }
     }
-    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'spade', 'prybar', 'kettle', 'shears', 'bucket', 'basket', 'lantern', 'sack', 'datapad', 'pot']);
+    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'spade', 'prybar', 'kettle', 'shears', 'bucket', 'basket', 'lantern', 'sack', 'datapad', 'pot', 'telescope']);
     // the list of ids is every prop there is, the last one registered too
     expect(PROP_IDS).toEqual(describeProps().map((p) => p.id));
     expect(describeProps().find((p) => p.id === 'cup')).toMatchObject({ grip: 'handle', fingers: false, channels: { main: { kind: 'metal' } } });
@@ -548,7 +548,8 @@ describe('things in hands', () => {
     // the clips that were drawn with one say so, for a hand that has it in the way the prop is made to be had
     const named = Flexoid.animations.flatMap((name) => (['L', 'R'] as const).filter((h) => CLIP_INFO[name].hands?.[h]?.prop).map((h) => [name, h, CLIP_INFO[name].hands![h]!.prop!] as const));
     expect(named).toEqual(expect.arrayContaining([['Sweep', 'R', 'broom'], ['Stir', 'R', 'spoon'], ['Slice', 'R', 'knife'], ['Wipe', 'R', 'cloth'], ['Write', 'R', 'pen'], ['TakeNotes', 'L', 'board'], ['TakeNotes', 'R', 'pen'], ['Repair', 'R', 'wrench'], ['Drink', 'R', 'cup'], ['Read', 'L', 'book'], ['Dig', 'R', 'spade'], ['Hammer', 'R', 'hammer'], ['Lever', 'R', 'prybar'], ['Pour', 'R', 'kettle'], ['Pour', 'L', 'cup'], ['Prune', 'R', 'shears'], ['CarryHung', 'R', 'bucket'], ['CarryShoulder', 'R', 'sack']]));
-    expect(named.length).toBe(19);
+    expect(named).toContainEqual(['Spyglass', 'R', 'telescope']);
+    expect(named.length).toBe(20);
     // (a thing that stays where it is, with the hand only on it, is one the clip's world names: the pot of `Stir`)
     for (const [name, h, id] of named) {
       const grip = CLIP_INFO[name].hands![h]!.grip;
@@ -664,6 +665,50 @@ describe('things in hands', () => {
     expect(curl('wrench').angleTo(curl('sheet'))).toBeGreaterThan(0.3);
     small.dispose();
     usual.dispose();
+  });
+
+  it('puts a hand telescope to the eye, wherever a body has its eyes', () => {
+    expect(CLIP_INFO.Spyglass).toMatchObject({ group: 'Act', loop: false, gesture: 'upper', sized: true, hands: { R: { prop: 'telescope', grip: 'handle' } }, marks: [{ t: 1, kind: 'reach', bone: 'RightHand' }] });
+    expect(clipsOf('telescope')).toEqual([{ clip: 'Spyglass', hand: 'R' }]);
+    for (const config of [{}, { age: 'child' }, { body: { headSize: 1.15, eyeSpacing: 1.1, height: 1.95 } }, { sex: 'female', body: { height: 1.6, faceWidth: 0.92 } }, { age: 'elder', body: { stoop: 1 } }] as FlexoidConfig[]) {
+      const f = new Flexoid(config, { faceResolution: 64 }), who = `${config.age ?? ''} ${f.getBody().height} m`;
+      const K = f.rig.K, at = eyeOf(f.rig);
+      // the eye the rig says is the eye that is drawn: the middle of the left one, and how far forward it comes
+      const drawn = (f.object.getObjectByName('body_eye') as Mesh).geometry.getAttribute('position');
+      const box = new Box3();
+      for (let i = 0; i < drawn.count; i++) if (drawn.getX(i) > 0) box.expandByPoint(new Vector3().fromBufferAttribute(drawn, i));
+      const mid = box.getCenter(new Vector3());
+      expect(Math.abs(mid.x / K - at.x), `${who}: how far from the middle the eye is`).toBeLessThan(0.004);
+      expect(Math.abs(mid.y / K - at.y), `${who}: the eye's height`).toBeLessThan(0.003);
+      expect(Math.abs(box.max.z / K - at.z), `${who}: how far forward the eye is`).toBeLessThan(0.006);
+      for (const mirror of [false, true]) {
+        const [glass] = f.propsFor('Spyglass', { mirror }), side = mirror ? 1 : -1;
+        expect([glass.id, glass.hand]).toEqual(['telescope', mirror ? 'L' : 'R']);
+        f.hold(glass.object, glass.hand, glass.hold);
+        f.play('Spyglass', { fade: 0, mirror });
+        const head = f.object.getObjectByName('Head')!;
+        const eye = new Vector3(side * at.x, at.y, at.z).sub(f.rig.joints.Head).multiplyScalar(K);
+        for (let t = 0; t <= 5.8; t += 0.2) {
+          f.mixer.setTime(t);
+          f.object.updateMatrixWorld(true);
+          const end = glass.object.localToWorld(new Vector3(0, TELESCOPE.eye, 0)), far = glass.object.localToWorld(new Vector3(0, -TELESCOPE.far, 0));
+          const to = head.worldToLocal(end.clone()).multiply(head.getWorldScale(new Vector3())).sub(eye);
+          const off = far.sub(end).normalize().angleTo(new Vector3(0, 0, 1).applyQuaternion(head.getWorldQuaternion(new Quaternion()))) / DEG;
+          // at the eye from the moment the clip marks until the head comes off it: a finger short of the eye, along the line the head faces
+          if (t >= 1.05 && t <= 4.45) {
+            expect(to.length(), `${who}${mirror ? ', left-handed' : ''}: the eyepiece from the eye at ${t.toFixed(1)}`).toBeLessThan(0.016);
+            expect(to.z, `${who}: the eyepiece is before the eye at ${t.toFixed(1)}`).toBeGreaterThan(0.008);
+            expect(off, `${who}${mirror ? ', left-handed' : ''}: the glass off the line of sight at ${t.toFixed(1)}`).toBeLessThan(1.5);
+            // and level, for a bent back too: the head is lifted out of the stoop to it
+            expect(Math.abs(Math.asin(far.y)) / DEG, `${who}: the glass off level at ${t.toFixed(1)}`).toBeLessThan(3);
+          }
+          // and down at the side before and after, its eyepiece forward
+          if (t < 0.25 || t > 5.5) expect(end.y, `${who}: the glass at the side at ${t.toFixed(1)}`).toBeLessThan(0.62 * f.getBody().height);
+        }
+        f.release(glass.hand);
+      }
+      f.dispose();
+    }
   });
 
   it('carries a pail at the side, clear of the leg, and lets it hang straight down over any gait', () => {
@@ -797,7 +842,7 @@ describe('things in hands', () => {
       const f = new Flexoid({ body });
       // only clips drawn for a tool turn the grip; the rest leave it as the hand holds a thing by itself
       const turned = Flexoid.animations.filter((n) => f.getClip(n).tracks.some((t) => t.name.includes('Grip')));
-      for (const name of ['Attack', 'Slash', 'Stab', 'Smash', 'Chop', 'Mine', 'Dig', 'Hammer', 'Lever', 'Pour', 'Prune', 'CarryHung', 'CarryShoulder', 'AimPistol', 'AimRifle', 'Reload', 'Drink', 'Water', 'Fish'] as const) expect(turned, name).toContain(name);
+      for (const name of ['Attack', 'Slash', 'Stab', 'Smash', 'Chop', 'Mine', 'Dig', 'Hammer', 'Lever', 'Pour', 'Prune', 'CarryHung', 'CarryShoulder', 'Spyglass', 'AimPistol', 'AimRifle', 'Reload', 'Drink', 'Water', 'Fish'] as const) expect(turned, name).toContain(name);
       for (const name of ['Idle', 'Walk', 'Run', 'Punch', 'Wave'] as const) expect(turned, name).not.toContain(name);
       for (const name of turned) {
         const clip = f.getClip(name);
@@ -1354,7 +1399,7 @@ describe('gestures over a gait', () => {
 
   it('names the clips whose arms and head read over a gait, and which of them', () => {
     const named = Flexoid.animations.filter((n) => CLIP_INFO[n].gesture);
-    expect(named.length).toBe(63);
+    expect(named.length).toBe(64);
     for (const n of named) {
       expect(PARTS, n).toContain(CLIP_INFO[n].gesture);
       expect(CLIP_INFO[n].speed, `${n}: a gait is what is under a gesture, not one`).toBeUndefined();
