@@ -605,6 +605,8 @@ export class Expression {
   eyes = 0;
   /** Speak without a voice: the mouth works at words, with rests between them, for as long as this is true. */
   talking = false;
+  /** Off, `update` does nothing and the face stays as it is, whatever is asked of it meanwhile: for one too far off for a face to show. */
+  on = true;
   /** Blink every few seconds. */
   blinking = true;
   /** The expression worn whatever plays, or null: then the face is the playing clip's (`acting`), and at rest the `mood`. */
@@ -736,6 +738,7 @@ export class Expression {
   }
 
   update(dt: number, now = false): void {
+    if (!this.on && !now) return;
     // ---- the expression: the one held, else the clip's, over the mood ----
     const cue = this.cue, name = this.face ?? cue?.face ?? 'neutral', much = clamp(this.face ? this.amount : (cue?.amount ?? 1), 0, 1);
     const ask = EXPRESSIONS[name] as Mix, rest = EXPRESSIONS[this.mood] as Mix, held = name === 'neutral' ? 0 : much;
