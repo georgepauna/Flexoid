@@ -1,7 +1,7 @@
 import { BONE_NAMES, HelperBone } from '../core/bones';
 import { lerp, smoothstep } from '../core/math';
 import type { Hand } from '../hold';
-import { HUNG } from '../carry';
+import { HUNG, SLEEVED } from '../carry';
 import { ArmPose, curve, FootPose, Pose, Reach, rx, ry, rz, ypr } from './pose';
 import { ClipDef } from './gait';
 import { guardArmed, hopOver, mix3, mixArm, pulse, REST, stand, V3, weigh } from './story';
@@ -67,8 +67,8 @@ interface Draw {
   on: number;
   /** The thing comes out along its way, from when to when. */
   out: [number, number];
-  /** Carried clear through a point (from the chest joint, world axes) on the way to the ready pose: where a long blade leaves its scabbard. */
-  via?: { at: V3; elbow?: V3; span: [number, number] };
+  /** Carried clear through a point (from the chest joint, world axes) on the way to the ready pose: where a long blade leaves its scabbard. `roll` turns the forearm there (`Reach.roll`). */
+  via?: { at: V3; elbow?: V3; span: [number, number]; roll?: number };
   /**
    * Once it is clear, the way a blade swings round to where the ready pose has it: where its point goes, in turn,
    * the first as it leaves what kept it. `swung` is when it is round (default a tenth of a second before the hand
@@ -199,7 +199,7 @@ function draw(o: Draw): (p: Pose, x: number, care: number, back?: boolean) => vo
       p.q.Head.multiply(ypr(o.look[0] * 0.6 * see, o.look[1] * 0.6 * see, 0));
     }
     const list: Reach[] = [{ at: [0, 0, 0], space: 'carry', out, mix: at, elbow: o.elbow && o.elbowOut ? mix3(o.elbow, o.elbowOut, out) : o.elbow, from: o.from, ...(o.lie === undefined ? {} : { hand: o.lie }) }];
-    if (via) list.push({ at: via.at, space: 'body', elbow: via.elbow, hand: held, from: o.from, mix: smoothstep(via.span[0], via.span[1], x) });
+    if (via) list.push({ at: via.at, space: 'body', elbow: via.elbow, hand: held, from: o.from, mix: smoothstep(via.span[0], via.span[1], x), ...(via.roll === undefined ? {} : { roll: via.roll }) });
     if (ready) list.push({ ...ready, hand: held, mix: settle });
     else for (const r of list) r.mix = (r.mix ?? 1) * (1 - settle);
     p.reach(H, list[0]);
@@ -335,6 +335,49 @@ const hung = draw({
   other: { raise: -66, swing: 5, elbow: 32, twist: -6 },
 });
 
+/**
+ * A slate out of its sleeve: on the flat of the hand before the belly, tipped to the eyes, where `TakeNotes` has its
+ * board on the other hand (a take is written for the right hand and played by the hand of the thing's own side).
+ */
+export function heldSlate(p: Pose): void {
+  stand(p);
+  // where the slate's top and its face go, and its hand from the chest: `TakeNotes`' own, mirrored
+  const U: V3 = [0.21, 0.57, 0.79], F: V3 = [-0.15, 0.82, -0.55];
+  const at = (x: number, y: number, z: number): V3 => [-0.02 + (-0.96 * x - 0.21 * y + 0.15 * z) / p.size, -0.04 + (0.57 * y + 0.82 * z) / p.size, 0.285 + (-0.26 * x + 0.79 * y - 0.55 * z) / p.size];
+  p.arm('R', { ...REST, wrist: [45, 0, 0], shrug: 3 });
+  p.reach('R', { at: at(-0.05, -0.02, 0.0096), space: 'body', point: 'grip', elbow: [0.7, -1, -0.1], roll: 88 });
+  p.grip('R', { up: U, fwd: F, flat: 1 });
+  p.fingers('R', 0.08);
+  p.head(20, -7, 0);
+}
+
+// in a sleeve behind the hip, its face out: the hand comes in level from the front of it, its back to the hip and its
+// fingers toward the spine behind the slate, lifts it out and turns it up before the body as it comes round
+const slate = draw({
+  hand: 'R',
+  ready: heldSlate,
+  on: 0.5,
+  out: [0.56, 0.8],
+  // out round the side of the body on the open hand, as a tray is carried, and in before the belly
+  via: { at: [0.37, -0.1, 0.06], elbow: [0.2, -1, -0.3], span: [0.78, 1.1], roll: 80 },
+  body: [0.7, 1.4],
+  into: [1.02, 1.56],
+  clear: 0.8,
+  free: 0.3,
+  elbow: [0.6, -0.6, 0.5],
+  elbowOut: [0.8, -0.6, 0.1],
+  from: [0.77, 0, 0.64],
+  bare: true,
+  turn: -12,
+  hips: 4,
+  bow: 2,
+  shoulder: -10,
+  weight: 0.5,
+  dip: 0.005,
+  look: [26, -52],
+  other: { raise: -66, swing: 6, elbow: 34, twist: -6 },
+});
+
 /** A draw run backwards for putting away: [seconds, seconds into the draw] keys. The slow part is finding the mouth. */
 export const away = (d: (p: Pose, x: number, care: number, back?: boolean) => void, keys: [number, number][], care = 1) => {
   const x = curve(keys);
@@ -393,6 +436,22 @@ export const HANDLE: Record<string, ClipDef> = {
     loop: false,
     carry: { hand: 'R', points: ['hipR'], holds: HUNG },
     fn: away(hung, [[0, 1.1], [0.4, 0.72], [0.74, 0.6], [1.0, 0.38], [1.14, 0.28], [1.5, 0]]),
+  },
+  SlateTake: {
+    label: 'Take slate from its sleeve',
+    group: 'Act',
+    duration: 1.65,
+    loop: false,
+    carry: { hand: 'R', points: ['hipR'], holds: SLEEVED },
+    fn: (p, t) => slate(p, t, 0.6),
+  },
+  SlatePut: {
+    label: 'Put slate in its sleeve',
+    group: 'Act',
+    duration: 2.05,
+    loop: false,
+    carry: { hand: 'R', points: ['hipR'], holds: SLEEVED },
+    fn: away(slate, [[0, 1.65], [0.62, 1.04], [1.06, 0.8], [1.4, 0.5], [1.54, 0.4], [2.05, 0]]),
   },
   DrawBack: {
     label: 'Draw from the back',

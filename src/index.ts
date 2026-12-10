@@ -53,7 +53,7 @@ export type { PropDef, PropDraw, PropId, PropOptions } from './props';
 export { bestGrip, graspsFor, gripOn, handled, handlingOf, handOn, handOpen, handPads, pointFor, spot, thingTurn, weightOf } from './handling';
 export { bareNails } from './materials';
 export type { Grasp, Grip, HandleGrasp, Handling, HandShape, P3, Pads, SpotGrasp } from './handling';
-export { CARRY_IDS, CARRY_NAMES, carryPoints, carryTurn, HUNG, ITEM, mirrorCarry, mirrorKept, nearHand } from './carry';
+export { CARRY_IDS, CARRY_NAMES, carryPoints, carryTurn, HUNG, ITEM, mirrorCarry, mirrorKept, nearHand, SLEEVED } from './carry';
 export type { Carry, CarryId, CarryInfo, ClipCarried, ClipCarry, Kept } from './carry';
 export { usualCarry } from './anim/carry';
 export { Expression, EXPRESSIONS, EYE_SHAPES, FACE_NAMES, FACE_SHAPES, GAZE, HEAD_SHAPES, SPEECH_PACE, eyeShapes, faceAt, headShapes, shapeFace, speechOf } from './expression';

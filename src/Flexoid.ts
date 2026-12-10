@@ -20,7 +20,7 @@ import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, handSize, HoldOption
 import { getProp, makeProp, PropId, propFingers } from './props';
 import { graspsFor, Grip, gripOn } from './handling';
 import { smoothstep } from './core/math';
-import { Carry, CARRY_NAMES, CarryId, CarryInfo, ClipCarried, ClipCarry, HUNG, Kept, KeptData, mirrorBone, mirrorCarry, mirrorKept, mirrorUse, nearHand } from './carry';
+import { Carry, CARRY_NAMES, CarryId, CarryInfo, ClipCarried, ClipCarry, HUNG, Kept, KeptData, mirrorBone, mirrorCarry, mirrorKept, mirrorUse, nearHand, SLEEVED } from './carry';
 import { Expression, shapeFace } from './expression';
 import { bakeGameData, faceSquare, GameBuild, GameData, GameOptions, GamePiece, gameMeshes, gameSettings } from './game/bake';
 import { aidHand, amputate, cleanMissing, LIMB_SLOTS, Missing, stumpCovers, stumpsOf } from './limbs';
@@ -1606,7 +1606,8 @@ export class Flexoid {
 
   /** A part that keeps a weapon or a tool is worn the other way round by a left-hander, or where it says so itself; one that only has pockets is not. */
   private flips(def: PartDef, sel: PartSelection): boolean {
-    return !!def.keeps && (sel.mirror ?? (this.leftHanded && Object.values(def.keeps).some((holds) => !nearHand(holds))));
+    // a weapon goes to the side its hand draws it from; a slate to the side of the hand that does not write
+    return !!def.keeps && (sel.mirror ?? (this.leftHanded && Object.values(def.keeps).some((holds) => !nearHand(holds) || SLEEVED.includes(holds))));
   }
 
   /** The things that are out as objects follow the outfit: made again when their part was (`fresh`; null: all of them), recoloured, and gone with a part that keeps no such thing. */
@@ -1636,6 +1637,8 @@ export class Flexoid {
   private makeThing(id: CarryId, g: Group): void {
     this.scrap(g, true);
     const at = this.carry[id]!;
+    if (this.otherWay(id, at.slot)) g.userData.mirrored = true;
+    else delete g.userData.mirrored;
     // one mesh on the figure's atlas, in its material; until a worker's build has brought it, the pieces as drawn
     const baked = this.game && this.baked.get(id), figure = this.meshes.get('game_opaque');
     if (baked && figure) {
@@ -1657,6 +1660,15 @@ export class Flexoid {
     }
   }
 
+  /**
+   * A thing made for the hand of its side (`SLEEVED`: a slate lies on that hand with the fingers under its far half),
+   * kept by a part worn the other way round: it is the other way round itself, as a prop made for the other hand is.
+   */
+  private otherWay(id: CarryId, slot: SlotId): boolean {
+    const sel = this.parts[slot], def = sel && getPart(slot, sel.id);
+    return !!sel && !!def && SLEEVED.includes(this.carry[id]?.holds ?? '') && this.flips(def, sel);
+  }
+
   /** Draw the thing a part keeps at a carry point by itself: the part once more, with only that thing drawn, moved into the thing's own frame. A geometry and a material a colour channel. */
   private thingPieces(id: CarryId, slot: SlotId): { channel: string; geometry: BufferGeometry; material: MeshStandardMaterial; sink: Sink; ink: boolean }[] {
     const sel = this.parts[slot];
@@ -1664,7 +1676,7 @@ export class Flexoid {
     if (!sel || !def) return [];
     const { c } = this.context();
     const level = this.level(slot, sel);
-    // the thing itself is the same whichever side it is worn on: built as the part has it, unmirrored
+    // the thing itself is the same whichever side it is worn on: built as the part has it, unmirrored (`otherWay` apart)
     const from = this.flips(def, sel) ? mirrorCarry(id) : id;
     c.b = new MeshBuilder();
     c.solo = new MeshBuilder();
@@ -1682,6 +1694,7 @@ export class Flexoid {
         v.fromArray(s.nor, i).transformDirection(inv).toArray(s.nor, i);
       }
     }
+    if (this.otherWay(id, slot)) c.solo.mirror((i) => i);
     const mats = new Map<string, MeshStandardMaterial>();
     const mat = (ch: string) => {
       let m = mats.get(ch);

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { BoneName, CarryId, Cast, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId } from '../src';
+import { BoneName, CarryId, Cast, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED } from '../src';
 import { clutter, furniture, PROPS, SETS } from './props';
 
 interface Cell {
@@ -187,7 +187,8 @@ for (const [i, cell] of spec.cells.entries()) {
     for (const id of cell.out ?? []) f.thing(id);
     for (const hand of ['L', 'R'] as const) {
       const thing = cell.take?.[hand] && f.thing(cell.take[hand]!);
-      if (thing) f.hold(thing, hand);
+      // as a clip's own take has it: a handle in the closed fist, a slate on the hand as the clip shapes it
+      if (thing) f.hold(thing, hand, { fingers: !SLEEVED.includes(thing.name) });
       const has = PROPS[cell.has?.[hand] ?? '']?.();
       if (has) f.hold(has, hand, { fingers: has.userData.pinch ? 'pinch' : false });
     }

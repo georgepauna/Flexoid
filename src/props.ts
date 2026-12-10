@@ -18,7 +18,7 @@ import type { ChannelDef } from './parts/types';
  * A prop has its own size, whoever holds it: the clips are drawn for a broom of this length and a pot of this
  * height. Only what the hand closes round (a stick, a cup) goes a little with the size of the hand (`hand`).
  */
-export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack';
+export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack' | 'datapad';
 
 /** What a prop is drawn with: a sink a colour channel, and how big the hand is that will hold it (1: an adult's). */
 export interface PropDraw {
@@ -587,6 +587,45 @@ reg({
     const tie = D(neck[3][0], neck[3][1], neck[3][2]), along = D(neck[2][0], neck[2][1], neck[2][2]).sub(tie).normalize(), side = new Vector3(1, 0, 0), over = along.clone().cross(side).normalize();
     sweep(m('trim'), Array.from({ length: 10 }, (_, i) => tie.clone().addScaledVector(side, Math.cos((i / 10) * TAU) * 0.023).addScaledVector(over, Math.sin((i / 10) * TAU) * 0.022)), 0.0045, sk, { cols: 5, closed: true });
     for (const s of [-1, 1]) sweep(m('trim'), [tie.clone().addScaledVector(side, 0.02 * s), tie.clone().addScaledVector(side, 0.03 * s).add(D(0, -0.03, 0.012)), tie.clone().addScaledVector(side, 0.034 * s).add(D(0, -0.07, 0.016))], 0.0035, sk, { cols: 5, caps: true });
+  },
+});
+
+/** The datapad's size and where its middle is from the grip point: for the sleeve that keeps one (`scifi.ts`). */
+export const DATAPAD = { w: 0.104, h: 0.142, deep: 0.0084, at: [0.052, 0.015] as const };
+
+reg({
+  id: 'datapad',
+  label: 'Datapad',
+  about: 'A hand slate with a lit screen in rubber bumpers, 10 by 14 cm: it lies on the open left hand as the clipboard does, its back on the palm, its screen to +Z and its top to +Y, the fingers under it and the thumb at its left edge. `TakeNotes` writes on it; `SlateTake` takes the one in the hip `datapad` sleeve. The screen is a mesh of its own (`datapad_glow`): hide it for one that is off.',
+  channels: { main: { label: 'Case', color: '#17181b', kind: 'plastic' }, trim: { label: 'Bumpers', color: '#5c626b', kind: 'plastic' }, glow: { label: 'Screen', color: '#45d6ff', kind: 'glow' }, lines: { label: 'Readout', color: '#0d3444', kind: 'felt' } },
+  grip: 'item',
+  build({ m, sk, hand, worn }) {
+    // its screen as far under the grip point as the clipboard's paper, so the pen of `TakeNotes` writes on it
+    const { w: W, h: H, deep: T } = DATAPAD, [cx, cy] = DATAPAD.at, z = -PALM * hand, f = z + T;
+    box(m('main'), xf([cx, cy, z + T / 2]), [W, H, T], sk);
+    // a bumper round each corner, and a ribbed rail down the edge the thumb lies on (a torn one has lost a corner)
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+      if (worn >= 3 && sx > 0 && sy > 0) continue;
+      box(m('trim'), xf([cx + sx * (W / 2 - 0.003), cy + sy * (H / 2 - 0.008), z + T / 2 + 0.001]), [0.012, 0.022, T + 0.003], sk);
+      box(m('trim'), xf([cx + sx * (W / 2 - 0.01), cy + sy * (H / 2 - 0.002), z + T / 2 + 0.001]), [0.026, 0.01, T + 0.003], sk);
+    }
+    for (let i = 0; i < 5; i++) box(m('trim'), xf([cx - W / 2 + 0.0035, cy + (i - 2) * 0.014, z + T / 2 + 0.0008]), [0.009, 0.008, T + 0.0022], sk);
+    // the screen, lit, with what is on it: a title bar, lines of readout, a small bar chart
+    box(m('glow'), xf([cx + 0.004, cy + 0.003, f + 0.0003]), [W - 0.016, H - 0.026, 0.0006], sk);
+    const on = (x: number, y: number, w: number, h: number) => box(m('lines'), xf([x + w / 2, y, f + 0.0008]), [w, h, 0.0005], sk);
+    on(0.016, cy + 0.056, 0.05, 0.007);
+    on(0.076, cy + 0.056, 0.016, 0.007);
+    for (const [i, len] of [0.07, 0.052, 0.064, 0.034].entries()) on(0.016, cy + 0.04 - i * 0.011, len, 0.0035);
+    for (const [i, up] of [0.012, 0.022, 0.016, 0.028, 0.019].entries()) on(0.02 + i * 0.015, cy - 0.046 + up / 2, 0.009, up);
+    on(0.016, cy - 0.021, 0.078, 0.0016);
+    if (worn >= 2) {
+      // a cracked screen: a star from where it was dropped on a corner
+      const o = [cx + 0.026, cy + 0.03];
+      for (const [turn, len] of [[20, 0.05], [75, 0.034], [140, 0.07], [200, 0.09], [255, 0.06], [310, 0.03]].slice(0, worn >= 3 ? 6 : 4)) {
+        const a = turn * DEG, l = Math.min(len, 0.5 * (len + 0.02));
+        box(m('main'), xf([o[0] - (Math.sin(a) * l) / 2, o[1] + (Math.cos(a) * l) / 2, f + 0.0011], [0, 0, a]), [0.0011, l, 0.0004], sk);
+      }
+    }
   },
 });
 
