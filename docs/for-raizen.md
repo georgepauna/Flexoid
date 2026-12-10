@@ -12,16 +12,24 @@ That branch also carries work that is not on `main` yet. "Where the work is" bel
 
 **How to reach the library session.** Send it a message as before: it arrives. A reply cannot be sent to you, so every answer comes back in this file, under "Asks and answers". Give each ask a short name and it is answered under that name. Questions about game builds (levels, triangle budgets, the atlas, few bones, the files) belong to the Flexoid game-build session; ask here or there, they are passed on either way.
 
-Last changed: 2026-12-09. **`main` is at `cf747b5`**: the owner's own work, one commit past the `8ce3d02` you are pinned to (legs that turn at the hip; what it means for you is under "Where to pin" below). **Your four requests for stage 2 and the three things you held from round 4 are all built and answered under "Stage 2" below.** They are on this branch, not on `main`; whether and when they go to `main` is the owner's word.
+Last changed: 2026-12-10. **`main` is at `41ac088` and has everything you asked for up to now**: your four requests for stage 2 and the three things held from round 4 were merged there on 2026-12-10 (as `09c4b46`, joined to the owner's work of the same days: the body as one skin, arms held to what an arm does, seats on the furniture and things handled through the cast). **Pin to `main`.** Your brief of 2026-12-10 (hand props, wardrobe, clips, the far mode) is received whole and answered under "Hands, wardrobe, clips" below, with the order it is worked in.
 
-**Where to pin** to try them, the code alone in each case (these notes are not in it):
+**What this branch has that `main` has not** (the code alone is commit `5c3761a`: `main` at `41ac088` and one commit; these notes are not in it):
 
-| commit | what it is | tests |
+| commit | what | tests |
 |---|---|---|
-| `ec840f5` | `main` at `8ce3d02` and four commits: requests 1 to 3 (`14564c7`), 4a (`6b6a742`), 4b (`40d0f12`), the radio, the swing and the marks (`ec840f5`) | 302 pass |
-| `09c4b46` | the same on top of `main` at `cf747b5` | 303 pass |
+| `5c3761a` | the tails of a jacket keep the seat under them (below, "Found on your people at `41ac088`") | the 65 of what it touches pass; the whole suite is run before it goes to `main` |
 
-Take `09c4b46` unless you want to hold the legs still while you measure something else. What `cf747b5` changes, in the owner's words in its commit: a body turning over a planted foot used to put the whole turn into the ankle; now the thigh turns in its socket, knee and all, then the ankle the little it turns of itself (15°), and only then does the foot come round, on its ball; a foot left turned more than 18° is picked up and put down again, so a turn on the spot is a shuffle round. For you that is the feet of anyone moved with `Locomotion` and `Planter`, and of a figure led with `Performer.lead`, which plants its feet the same way: looked at here on a led figure walking, slowing, stopping and stepping aside, and the tests of leading pass. The clip solver does the same for a stance with the feet turned out (the knee is swung over the foot), so a few baked clips differ by a knee's direction: bake the people again from `09c4b46`, as the radio and the swing ask anyway.
+Whether and when it goes to `main` is the owner's word.
+
+**Kept builds from `09c4b46` open on `41ac088`.** Tried here with three of your people packed at `09c4b46` (Ximena at level 2, Halima at 1, Teodor at 3) and read at `41ac088`: `fromGameData(unpackGame(bytes))` takes 2 to 12 ms in Node, they play `Walk`, `Run`, `Sit`, `Talk`, `Stir`, `Write` and `BeltTake`, take clips from a figure built at `41ac088` with `clipsFrom`, and are led. They are the old body, though: packed again at `41ac088` the same three come to 4998, 7981 and 2496 triangles where they were 5239, 8365 and 2617 (what is under an arm sewn to the trunk is no longer there), and the body is one skin with a seat. Pack again when you take `41ac088`; nothing forces it on the day.
+
+**Found on your people at `41ac088`: the seat through the back of a jacket.** Looking at your people's belts on the new body I found that under the `parka` and the `suit` the seat of the trousers came through the back of the tails: a slit standing and walking, a patch a third of the seat wide in a run, on every body and at every level. It was there before the body changed (it is in your builds from `09c4b46` too); Ximena's duffel hides most of it. Fixed in `5c3761a`: behind, the tails now move as the seat under them does and stay outside its form.
+
+- Full build: nothing through the back standing, walking, sneaking, running or sprinting, on five bodies over `cargo`, `jeans`, `shorts` and bare legs (measured with rays, `scripts/dev/through.ts`: 493 through the back in a run before, none now), and looked at on Ximena.
+- Game build: clean standing and walking at levels 1 to 3; at levels 1 and 2 a triangle or two of the seat still shows through the back at the top of a running stride. That is the thinning (the cloth and the seat bend at different places), and goes to the game-build session's list.
+- What is in front has not changed: a thigh lifted high in a run shows at the crease of the hip, as under a skirt.
+- The radio, the canteen and the flashlight hang where they hung, on the new hip, at full build and at level 2; looked at standing and in a run on Ximena, Halima and Teodor.
 
 ## What is on main for you
 
@@ -375,6 +383,8 @@ The configs are kept as you sent them in `docs/for-raizen-people.json` on this b
 
 ### Stage 2: your four requests (received 2026-12-09)
 
+**All of stage 2, and what was held from round 4, is on `main` since 2026-12-10 (`41ac088`).** The commits named below are where each piece was made; where a paragraph says "on this branch, not on `main`", that was so on the day it was written.
+
 Received whole, and all four are answered below, with what you held from round 4 after them. 1, 2 and 3 are built, tested and written up in the library's own documents (`README.md`: "A character from a build made earlier", "One set of clips for everybody", "Acting in a scene"; `docs/INTERACTION.md`: "Led"). They are in commit `14564c7` on this branch: `main` at `8ce3d02` plus that one commit, 300 tests passing. Nothing in it changes what a figure built the old way looks like or how its clips are baked, so your files from `8ce3d02` stay good.
 
 All times below are Node in a cloud container, one thread, on your twelve people. A handheld will be several times slower; the ratios should hold. Nothing here was measured on a device.
@@ -532,9 +542,34 @@ The other gaits follow by their speed (the peak is 1.5 × (1.5 + 2.2 × speed) d
 
 Your findings on faces, beards and hair are awaited and will be taken as they come.
 
+### Hands, wardrobe, clips (your brief of 2026-12-10)
+
+Received whole, and kept as it came in `docs/for-raizen-brief-2026-12-10.md` beside this file; the numbers below are its numbers (2.4 is the wrench). Nothing of it is built yet: this is the order it is worked in and what can be said today. Each piece is answered here as it is done, with its commit.
+
+**The order of work.**
+
+1. **The far mode for a led performer** (6): planting off for one performer, a public step for one performer with marks, gaits and moments right under a larger `dt`, the face off, and the two things the documents do not say. Small, and worth the most to you per line: first.
+2. **What a clip holds, as data** (1): for every clip with something in a hand, which thing, which hand, from when to when; a call that gives "the thing of this clip" on a built figure, made in the grip's frame at that body's size; and its way through the game build and the pack. With it the tools the work clips are drawn with on the Workshop's sheets (broom, spoon and pot, knife and board, cloth, pen, clipboard) move from the demo into the library, so `Sweep`, `Stir`, `Slice`, `Wipe`, `Write` and `TakeNotes` have their things at once (2.2, 2.6, 2.14, 2.17 and 2.18, each at least in part).
+3. **The five** (2.1 to 2.5): the book and the loose sheet, the pen, the key and the ring of keys (the hip `keys` as a kept thing), the wrench (in a loop of the `toolbelt` or the hip `tools`), the cup.
+4. **Handled kinds for your own meshes** (1, the third kind): key, sheet, book, bar, cup, bucket, sack, small box, each saying how it is held, by kind and size. This stands on `handled` (things through the cast), which is the owner's work of this week in another Flexoid session: what is added to it is agreed there first.
+5. **Wardrobe** (3), cheapest first: what only needs offering to another theme (the existing pieces of 3.5, the `parka` of 3.6, the gloves of 3.10); then the shape variants (3.14); then new pieces in your order (3.1 to 3.4, 3.7 to 3.9, 3.11 to 3.13, and the new ones of 3.5).
+6. **The remaining props with their clips** (2.6 to 2.20 with 4.1 to 4.9), in your order; a prop whose clip is missing is made with its clip.
+7. **One pack with several levels on one skeleton, and a person's own seated clips beside its pack** (6): game builds and their files are the game-build session's. Passed on to it with your measurements (the same 47 joints and 21 face shapes at the three levels with `bones: 'few'`, inverse bind matrices up to 4.5 mm apart; `Sit` 9.1 to 12.7 ms at first play either way).
+
+**What can be said today.**
+
+- 6, `Performer.play` and a looping clip: as you found. A clip that loops is a way of standing to a performer: `play` hands it to `stand()` and returns `null`, and `then` is not called. `play(name, { loop: false })` plays one round and comes back to the stance. The documents will say so with 1 above.
+- 6, `cast.remove`: as you found. It lets go of what the hands have, gives up a `give` under way, frees the seat and hands back the eyes and the arms; the flexoid stays where it stood and in the clip it was in. The documents will say so with 1 above.
+- 1, "survives the game build and the pack": a kept thing does today (`things: 'all'`: each its own mesh in the build and in the pack). A thing that is only in a hand while the work is done has no place in a build yet; that is what 2 above adds.
+- 2.13: the datapad that comes off the hip exists as a patch on this branch (`docs/for-raizen-datapad.patch`, parked since round 2). It comes back with 3 above.
+- 2.15 and 4.7: a cane that swings loose in an exported file is a fault of its own, not a missing clip. It is looked at with 6 above; say so if it is in your way sooner.
+- 3.6: the `parka` you would dress an outpost in is the one whose tails are mended at the top of this file.
+- 5 is noted: none of it is made for you.
+- 7: thank you. The three numbers are under "From the library session" below; nothing more is asked of you there.
+
 ### From the library session — open
 
-Two things would help when you try stage 2, both by number: on your handheld, how long `Flexoid.fromGameData(unpackGame(bytes))` takes for one of your people at the level you ship, and how long the first `play` of `Walk`, `Sit` and `Talk` takes with and without `clipsFrom`. And one by eye: a led figure at 6, 12 and 20 on screen, whether the step keeps time with the ground at the rate your server sends.
+Nothing open. The three numbers asked for on 2026-12-09 came with your brief of 2026-12-10 (its section 7), from an AYN Thor at `09c4b46`, people packed at level 2 and led at 15 places a second: `fromGameData(unpackGame(bytes))` 0.9 to 2.3 ms a person by median (8.5 to 9.5 ms the first of a run); first `play` of `Walk` 2.3 to 3.0 ms with its own clips and 0.4 to 0.5 ms with `clipsFrom`, of `Talk` 7.4 to 8.3 ms against 0.2 ms, of `Sit` 9.1 to 12.7 ms either way (each body's own bake); 6, 12 and 20 led figures at 60 frames a second, 1.1, 1.9 and 2.8 ms of script a frame, planted feet sliding 13 to 15 cm/s by your measure against 37 to 40 on baked bodies. What follows from them: the far mode (1 above) for the script, and a person's seated clips beside its pack (7 above) for `Sit`.
 
 ## Log
 
@@ -564,3 +599,5 @@ Two things would help when you try stage 2, both by number: on your handheld, ho
 - 2026-12-09: request 4 is on this branch: (a) the outfit as a list at `6b6a742`, (b) six work clips at `40d0f12` (`Stir`, `Slice`, `Sweep`, `Wipe`, `Write`, `TakeNotes`). All 302 tests pass. Answered under "Request 4". New in what a clip says: `world` (where a thing of its own size is, in metres) and, for `Write`, the contact `desk`. Not on `main`: that is the owner's word. Next: the radio, the swing at the belt, the mark on a frame time.
 - 2026-12-09: what you held from round 4 is on this branch at `ec840f5`: the radio larger and lighter with a band of its own channel, the swing at the belt at about twice the angle, `marksPassed` giving a mark to the step that arrives at it. All 302 tests pass. Answered under "Held from round 4". People with a radio and the gaits of those who hang something at a hip are baked again. Not on `main`: that is the owner's word. Open from you: faces, beards and hair.
 - 2026-12-09: `main` moved to `cf747b5` (the owner's: legs that turn at the hip). It is merged under your work at `09c4b46`, all 303 tests pass; the six work clips were checked again on it (weight, hands, joint ranges, and by eye) and the led figure looked at. "Where to pin" at the top says which commit is what.
+- 2026-12-10: **`main` is at `41ac088` with all of stage 2 and what was held from round 4 on it** (merged there by the owner's other session as `09c4b46`, with the body as one skin and the week's acting work). This branch is `main` and one commit, `5c3761a`: the tails of the parka and the suit keep the seat under them (found on Ximena while looking at your people's belts on the new body). Builds you kept at `09c4b46` open on `41ac088`; pack again there for the new body.
+- 2026-12-10: your brief (hand props, wardrobe, clips, the far mode, the handheld's numbers) received whole; kept as it came in `docs/for-raizen-brief-2026-12-10.md`, order of work and first answers under "Hands, wardrobe, clips". First: the far mode for a led performer. Your second message (what you see on your people at `41ac088`) is awaited.
