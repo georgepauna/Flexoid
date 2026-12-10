@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AnimationClip, AnimationMixer, Box3, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '../src/node';
-import { BONE_NAMES, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLIP_INFO, ClipName, describeCatalogue, exportClips, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, getPart, HandGrip, handSize, HELPER_BONES, HUNG, isHanded, ITEM, itemHand, listParts, makeProp, marksPassed, mirrorCarry, SlotId, SLOTS, validateConfig } from '../src';
+import { BONE_NAMES, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLIP_INFO, ClipName, describeCatalogue, exportClips, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, getPart, HandGrip, handSize, HELPER_BONES, HUNG, isHanded, ITEM, itemHand, listParts, makeProp, marksPassed, mirrorCarry, SLEEVED, SlotId, SLOTS, validateConfig } from '../src';
 import { BODIES, check } from './kit';
 
 describe('things kept on the body', () => {
@@ -15,6 +15,7 @@ describe('things kept on the body', () => {
     hero: { build: 'heroic', parts: { cape: 'classic' } },
   };
   const ARMED = { hip: 'scabbard', back: 'sword', belt: 'gunbelt' };
+  const DEG = Math.PI / 180;
   const world = (o: Object3D) => o.getWorldPosition(new Vector3());
   /** A clip at a time, by the mixer alone: nothing is handed over. */
   const at = (f: Flexoid, clip: ClipName, t: number, opts: { mirror?: boolean } = {}) => {
@@ -637,6 +638,102 @@ describe('things kept on the body', () => {
     bare.dispose();
   });
 
+  it('takes a slate out of its sleeve with the hand of its side onto the flat of that hand, and slides it back', () => {
+    for (const name of ['SlateTake', 'SlatePut'] as const) expect(CLIP_INFO[name], name).toMatchObject({ loop: false, gesture: 'upper', carry: { hand: 'R', points: ['hipR'], holds: SLEEVED } });
+    expect(getPart('hip', 'datapad')!.keeps).toEqual({ hipL: 'datapad' });
+    const turn = (o: Object3D) => o.getWorldQuaternion(new Quaternion());
+    const middle = (o: Object3D) => {
+      const box = new Box3();
+      for (const m of o.children as Mesh[]) box.union(m.geometry.boundingBox ?? (m.geometry.computeBoundingBox(), m.geometry.boundingBox!));
+      return box.getCenter(new Vector3());
+    };
+    // a left-hander has it on the right hip, for the hand that does not write, and the slate is the make for that hand
+    for (const [who, person] of Object.entries({ plain: {}, left: { leftHanded: true }, ...PEOPLE } as Record<string, FlexoidConfig>)) {
+      const f = new Flexoid({ ...person, parts: { ...person.parts, top: 'tee', bottom: 'jeans', hip: 'datapad' } }, { faceResolution: 64 });
+      const K = f.rig.K, hand = person.leftHanded ? 'R' : 'L', id = person.leftHanded ? 'hipR' : 'hipL', S = hand === 'L' ? 'Left' : 'Right';
+      f.handling = false;
+      expect(f.carry[id], who).toMatchObject({ holds: 'datapad', thing: true, filled: true, bone: 'Hips' });
+      for (const name of ['SlateTake', 'SlatePut'] as const) {
+        expect(f.getClip(name).userData.carry, `${who} ${name}`).toEqual({ hand, point: id, holds: 'datapad', given: true });
+        expect(!!f.getClip(name).userData.mirrored, `${who} ${name}`).toBe(hand === 'L');
+      }
+      const bone = (n: string) => f.getBone(n as never).getWorldPosition(new Vector3());
+      // the way the palm faces, in the axes of the grip point: the slate's back is to the grip's -Z
+      const palm = () => {
+        const a = bone(S + 'Hand');
+        return bone(S + 'IndexProximal').sub(a).cross(bone(S + 'LittleProximal').sub(a)).normalize().multiplyScalar(hand === 'L' ? -1 : 1).applyQuaternion(turn(f.grips[hand]).invert());
+      };
+      // the hand goes in behind it where it stands and has it as the sleeve does: nothing turns in the hand on the way out
+      at(f, 'SlateTake', markAt('SlateTake', 'reach'));
+      expect(miss(f, hand, id), `${who}: the hand comes to it`).toBeLessThan(0.02);
+      at(f, 'SlateTake', markAt('SlateTake', 'take'));
+      expect(miss(f, hand, id), `${who}: taken where it stands`).toBeLessThan(0.008);
+      expect(angle(turn(f.grips[hand]), turn(f.carry[id]!.node)), `${who}: as the sleeve has it`).toBeLessThan(2);
+      expect(palm().z, `${who}: the hand behind it`).toBeGreaterThan(0.6);
+      at(f, 'SlateTake', markAt('SlateTake', 'take') + 0.2);
+      const out = world(f.grips[hand]).sub(world(f.carry[id]!.node));
+      expect(out.length() / K, `${who}: on its way`).toBeGreaterThan(0.025);
+      expect(out.normalize().dot(new Vector3(...f.carry[id]!.pull).normalize().applyQuaternion(turn(f.carry[id]!.node))), `${who}: up out of the sleeve`).toBeGreaterThan(0.95);
+      expect(angle(turn(f.grips[hand]), turn(f.carry[id]!.node)), `${who}: still as the sleeve has it`).toBeLessThan(2);
+      at(f, 'SlatePut', markAt('SlatePut', 'stow'));
+      expect(miss(f, hand, id), `${who}: slid back where it belongs`).toBeLessThan(0.008);
+      expect(angle(turn(f.grips[hand]), turn(f.carry[id]!.node)), `${who}: as the sleeve takes it`).toBeLessThan(2);
+      // at the end it lies on the flat of the open hand before the body, its face to the eyes
+      at(f, 'SlateTake', CLIP_INFO.SlateTake.duration - 1e-3);
+      const grip = world(f.grips[hand]), held = turn(f.grips[hand]);
+      expect(palm().z, `${who}: the palm flat under it`).toBeGreaterThan(Math.cos(12 * DEG));
+      expect(bone('Head').add(new Vector3(0, 0.08 * K, 0.08 * K)).sub(grip).normalize().applyQuaternion(held.clone().invert()).z, `${who}: its face to the eyes`).toBeGreaterThan(0.85);
+      expect((grip.z - bone('Chest').z) / K, `${who}: before the body`).toBeGreaterThan(0.2);
+      expect(angle(new Quaternion(), f.bones[(S + 'IndexProximal') as 'LeftIndexProximal'].quaternion), `${who}: on an open hand`).toBeLessThan(15);
+      // which is how the clip that writes on one has it, and where the clip that puts it away begins
+      at(f, 'TakeNotes', 2.6);
+      expect(angle(held, turn(f.grips[hand])), `${who}: as TakeNotes holds one`).toBeLessThan(3);
+      expect(grip.distanceTo(world(f.grips[hand])) / K, `${who}: where TakeNotes holds one`).toBeLessThan(0.07);
+      at(f, 'SlatePut', 0);
+      expect(angle(held, turn(f.grips[hand])), `${who}: put away from there`).toBeLessThan(1);
+      // out of the sleeve comes the library's datapad in the part's colours, with its middle over the fingers of the hand that takes it
+      const all = f.stats().triangles, thing = f.thing(id)!;
+      expect(thing.name, who).toBe('datapad');
+      expect(thing.children.map((m) => m.name).sort(), who).toEqual(['datapad_glow', 'datapad_metal', 'datapad_trim']);
+      expect(!!thing.userData.mirrored, who).toBe(hand === 'R');
+      expect(middle(thing).x / K * (hand === 'L' ? 1 : -1), `${who}: the hand under its near half`).toBeGreaterThan(0.04);
+      expect(world(thing).distanceTo(world(f.carry[id]!.node)), `${who}: in its sleeve until a hand takes it`).toBeLessThan(1e-6);
+      expect(f.getMeshes('hip').map((m) => m.name).sort(), who).toEqual(['hip_main', 'hip_metal']);
+      expect(f.stats().triangles, who).toBeLessThan(all);
+      f.dispose();
+    }
+    // played, the slate goes onto the hand at `take`, is written on and read with that hand under it, and goes back at `stow`
+    const f = new Flexoid({ parts: { top: 'tee', bottom: 'jeans', hip: 'datapad' } }, { faceResolution: 64 });
+    const play = (name: ClipName, to: number) => {
+      const action = f.play(name, { fade: 0 });
+      for (let t = 0; t < to; t += 1 / 30) f.update(1 / 30);
+      return action;
+    };
+    play('SlateTake', markAt('SlateTake', 'take') - 0.06);
+    expect(f.holding('L')).toBeNull();
+    play('SlateTake', CLIP_INFO.SlateTake.duration);
+    const slate = f.holding('L')!;
+    expect(slate.name).toBe('datapad');
+    expect(f.holding('R')).toBeNull();
+    expect(f.carry.hipL!.filled).toBe(false);
+    for (const name of ['TakeNotes', 'Read'] as const) expect(f.play(name, { fade: 0 }).getClip().userData.mirrored, name).toBeUndefined();
+    expect(f.propsFor('TakeNotes', { prefer: ['datapad'] }).map((p) => [p.id, p.hand, p.hold.fingers])).toEqual([['datapad', 'L', false], ['pen', 'R', 'pinch']]);
+    expect(play('SlatePut', CLIP_INFO.SlatePut.duration).getClip().userData.mirrored).toBe(true);
+    expect(f.holding('L')).toBeNull();
+    expect(slate.parent).toBe(f.carry.hipL!.node);
+    f.stop();
+    // a dead screen is no mesh of its own; worn on the other hip by choice it is the other hand's; with no sleeve the hand goes where one is worn
+    f.setCondition('ragged');
+    expect(f.thing('hipL')!.children.map((m) => m.name).sort()).toEqual(['datapad_metal', 'datapad_trim']);
+    f.setPart('hip', { id: 'datapad', mirror: true });
+    expect(Object.keys(f.carry)).toContain('hipR');
+    expect(f.getClip('SlateTake').userData.carry).toEqual({ hand: 'R', point: 'hipR', holds: 'datapad', given: true });
+    f.dispose();
+    const bare = new Flexoid({}, { faceResolution: 64 });
+    expect(bare.getClip('SlateTake').userData.carry).toEqual({ hand: 'R', point: 'hipR', holds: 'datapad', given: false });
+    bare.dispose();
+  });
+
   it('makes room with the body: the weight goes onto the other foot, the feet stay, and the other arm does its part', () => {
     for (const who of [{}, { age: 'child' }, { build: 'heavy' }] as FlexoidConfig[]) {
       const f = new Flexoid({ ...who, parts: { top: 'tee', bottom: 'jeans', belt: 'gunbelt' } }, { faceResolution: 64 });
@@ -1125,7 +1222,7 @@ describe('things kept on the body', () => {
     expect(f.getClip('HoldItem').userData.mirrored).toBeUndefined();
     expect(left.getClip('HoldItem').userData.mirrored).toBe(true);
     // which clips go with the hand that has the thing: one hand's alone, with a loose thing in it from the start
-    expect(Flexoid.animations.filter((n) => itemHand(n)).sort()).toEqual(['HoldItem', 'Phone', 'Give', 'Throw', ...POCKETS.map(([name]) => `${name}Put`)].sort());
+    expect(Flexoid.animations.filter((n) => itemHand(n)).sort()).toEqual(['HoldItem', 'Phone', 'Give', 'Throw', 'SlatePut', ...POCKETS.map(([name]) => `${name}Put`)].sort());
     for (const n of Flexoid.animations) if (itemHand(n)) expect(itemHand(n), n).toBe('R');
     // out of the bag with the left hand: held in the left, and put in the left trouser pocket
     const phone = new Group();

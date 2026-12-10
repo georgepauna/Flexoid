@@ -533,7 +533,7 @@ describe('things in hands', () => {
         expect(mesh.geometry.getAttribute('skinIndex'), mesh.name).toBeUndefined();
       }
     }
-    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'spade', 'prybar', 'kettle', 'shears', 'bucket', 'basket', 'lantern', 'sack']);
+    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'spade', 'prybar', 'kettle', 'shears', 'bucket', 'basket', 'lantern', 'sack', 'datapad']);
     // the list of ids is every prop there is, the last one registered too
     expect(PROP_IDS).toEqual(describeProps().map((p) => p.id));
     expect(describeProps().find((p) => p.id === 'cup')).toMatchObject({ grip: 'handle', fingers: false, channels: { main: { kind: 'metal' } } });
@@ -554,6 +554,12 @@ describe('things in hands', () => {
     expect(clipsOf('key')).toEqual([]);
     // a clip drawn with one thing can be played with another that is had the same way: the caller says which it prefers
     expect(clipsOf('slate').map((c) => [c.clip, c.hand])).toEqual([['TakeNotes', 'L']]);
+    expect(clipsOf('datapad').map((c) => [c.clip, c.hand])).toEqual([['Read', 'L'], ['TakeNotes', 'L']]);
+    // a datapad's screen is a mesh of its own, where the board has its paper: the pen that writes on the one writes on the other
+    const screen = new Box3().setFromObject(makeProp('datapad').getObjectByName('datapad_glow')!);
+    expect(Math.abs(screen.max.z + 0.0096), 'the face the pen is on').toBeLessThan(0.001);
+    expect([screen.min.x, screen.max.x, screen.min.y, screen.max.y].map((v) => Math.round(v * 1000))).toEqual([12, 100, -40, 76]);
+    expect(makeProp('datapad', { condition: 'torn' }).children.map((m) => m.name)).toEqual(makeProp('datapad').children.map((m) => m.name));
     expect(clipsOf('prybar').map((c) => c.clip).sort()).toEqual(['Attack', 'Lever']);
     expect(clipsOf('kettle').map((c) => c.clip).sort()).toEqual(['CarryHung', 'Pour']);
     expect(clipsOf('lantern').map((c) => [c.clip, c.hand])).toEqual([['CarryHung', 'R']]);
@@ -1298,7 +1304,7 @@ describe('gestures over a gait', () => {
 
   it('names the clips whose arms and head read over a gait, and which of them', () => {
     const named = Flexoid.animations.filter((n) => CLIP_INFO[n].gesture);
-    expect(named.length).toBe(61);
+    expect(named.length).toBe(63);
     for (const n of named) {
       expect(PARTS, n).toContain(CLIP_INFO[n].gesture);
       expect(CLIP_INFO[n].speed, `${n}: a gait is what is under a gesture, not one`).toBeUndefined();

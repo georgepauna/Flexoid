@@ -256,6 +256,8 @@ const ROWS: Record<ClipName, Rows> = {
   SheatheBack: [[0, 'stern'], [['stow', -0.5], 'doubt', { look: [0.3, 0.5], amount: 0.6 }], [['release', 0], 'calm'], [2, 'smile', { amount: 0.4 }]],
   BeltTake: fetch('take', [-0.5, -1], 'calm', 0.2),
   BeltPut: fetch('put', [-0.5, -1]),
+  SlateTake: [[0, 'neutral'], [['reach', -0.3], 'focus', { amount: 0.5, look: [-0.5, -1] }], [['take', 0.2], 'calm', { amount: 0.5, look: [-0.3, -0.6] }], [['take', 0.62], 'curious', { amount: 0.6, look: [-0.15, -0.85], dart: 0.2 }]],
+  SlatePut: [[0, 'focus', { amount: 0.4, look: [-0.15, -0.85] }], [['stow', -0.7], 'doubt', { amount: 0.5, look: [-0.5, -1] }], [['release', 0.2], 'calm', { amount: 0.6 }]],
   // turned over in the hand
   HoldItem: over(2, [0, 'curious', { look: HAND }], [0.6, 'calm', { look: HAND }], [1, 'smile', { amount: 0.5 }], [1.5, 'doubt', { look: HAND, amount: 0.6 }]),
   PocketTake: fetch('take', [-0.5, -1]),
