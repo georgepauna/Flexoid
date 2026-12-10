@@ -420,6 +420,8 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     let pieceId = 1;
     const lines = new Set<number>();
     const gridOf: number[] = [];
+    // the meshes of one part (`bottom_main`, `bottom_band`) are of one kin
+    const kins: string[] = [], kin = (key: string) => { const slot = key.split('_')[0], k = kins.indexOf(slot); return k < 0 ? kins.push(slot) - 1 : k; };
     const cover: CoverMesh[] = used.map((p, i) => {
       const pos = arr(p, 'position'), nv = pos.length / 3;
       gridOf[pieceId * 2] = i; gridOf[pieceId * 2 + 1] = -1;
@@ -446,7 +448,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
       // a cloak swings on its own bones
       const si = arr(p, 'skinIndex'), sw = arr(p, 'skinWeight');
       for (let v = 0; v < nv; v++) for (let k = 0; k < 4; k++) if (sw[v * 4 + k] > 0.2 && CAPE.includes(si[v * 4 + k])) loose[v] = 1;
-      return { pos, nor: arr(p, 'normal'), idx: p.geometry.index!.array as ArrayLike<number>, piece, solid: !p.material.transparent, loose, si, sw };
+      return { pos, nor: arr(p, 'normal'), idx: p.geometry.index!.array as ArrayLike<number>, piece, solid: !p.material.transparent, loose, si, sw, kin: kin(p.key) };
     });
     const CELL = 0.0225 * K;
     const field = new Field(cover, CELL);
@@ -507,9 +509,10 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     // What lies on what, for layers that are thinned to a budget: each vertex's place on the grid under it and the one over it.
     // Only where one of the two is a hat's. Order held costs triangles, and held everywhere it takes a tenth of level 3
     // from what is not held: a cloak halves and its lining comes through. A body's layers are lifted clear afterwards
-    // (`settle`), which did not keep a band on its shell or a cap's cuff over hair. And `sheet`: where the two are the
-    // faces of one hanging sheet, which is all that is found under cloth that hangs. A cloak and its lining are a finger
-    // apart and nothing lifts them clear: one that loses a fold the other keeps cuts straight through it.
+    // (`settle`), which did not keep a band on its shell or a cap's cuff over hair. And `sheet`: what is found under cloth
+    // that hangs, which is the other face of its own sheet and hanging cloth of its own part. A cloak and its lining are
+    // a finger apart and nothing lifts them clear: one that loses a fold the other keeps cuts straight through it. The
+    // band round a skirt ends inside the skirt without the row at the hem's edge.
     const hat = used.map((p) => /^hat_/.test(p.key));
     const lie = (touch: Touch, i: number, sheet = false): Lie => {
       const n = touch.tri.length;

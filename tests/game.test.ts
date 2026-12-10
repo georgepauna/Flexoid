@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { Box3, DataTexture, Euler, Mesh, MeshStandardMaterial, Object3D, Raycaster, SkinnedMesh, Vector3 } from 'three';
+import { Box3, DataTexture, Euler, Mesh, MeshStandardMaterial, Object3D, Ray, Raycaster, SkinnedMesh, Vector3 } from 'three';
 import '../src/node';
 import { spread, SWINGS, swings, swung } from '../src/game/bake';
 import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
@@ -93,6 +93,43 @@ describe('game build', () => {
     const after = all(new Flexoid(config, { game: { lod: 3 } }));
     for (let k = 0; k < fresh.length; k++) expect(after[k]).toEqual(fresh[k]);
     for (const f of kept) f.dispose();
+  });
+
+  it('keeps the band of a skirt outside the skirt when both are thinned', () => {
+    // The band is rolled round the hem: an edge row, and one turned under. With its edge row thinned away it ends inside
+    // the skirt and its lower half is behind the cloth (the Innkeeper at level 2, and at level 1 once other lines cost more).
+    const config = { ...PRESETS.Innkeeper, parts: { ...PRESETS.Innkeeper.parts, bottom: { id: 'longskirt', colors: { main: '#0000ff', band: '#ff0000' } } } };
+    for (const lod of [1, 2] as const) {
+      const f = new Flexoid(config, { game: { lod } });
+      const K = f.rig.K, g = f.getMeshes('game' as any)[0].geometry, ix = g.index!, p = g.getAttribute('position'), n = g.getAttribute('normal'), c = g.getAttribute('color');
+      const of = (i: number) => (c.getX(i) > 4 * Math.max(c.getY(i), c.getZ(i)) + 0.02 ? 2 : c.getZ(i) > 4 * Math.max(c.getX(i), c.getY(i)) + 0.02 ? 1 : 0);
+      const at = (i: number) => new Vector3().fromBufferAttribute(p, i), facing = (i: number) => new Vector3().fromBufferAttribute(n, i);
+      const band: number[][] = [], skirt: Vector3[][] = [];
+      for (let t = 0; t < ix.count; t += 3) {
+        const v = [ix.getX(t), ix.getX(t + 1), ix.getX(t + 2)];
+        if (Math.min(...v.map((i) => p.getY(i))) > 0.45 * K) continue;
+        if (v.some((i) => of(i) === 2)) band.push(v);
+        else if (v.every((i) => of(i) === 1)) skirt.push(v.map(at));
+      }
+      // from the corners and the middle of every triangle of the band, along its facing: the skirt is behind it, not in front
+      const ray = new Ray(), hit = new Vector3();
+      let looked = 0, through = 0;
+      for (const v of band) {
+        const mid = at(v[0]).add(at(v[1])).add(at(v[2])).divideScalar(3), out = facing(v[0]).add(facing(v[1])).add(facing(v[2])).normalize();
+        for (const [o, d] of [[at(v[0]), facing(v[0])], [at(v[1]), facing(v[1])], [at(v[2]), facing(v[2])], [mid, out]]) {
+          let near = Infinity;
+          for (const way of [1, -1]) {
+            ray.set(o, d.clone().multiplyScalar(-way).normalize());
+            for (const [a, b, e] of skirt) if (ray.intersectTriangle(a, b, e, false, hit) && o.distanceTo(hit) < Math.min(0.03 * K, Math.abs(near))) near = way * o.distanceTo(hit);
+          }
+          if (Number.isFinite(near)) looked++;
+          if (near < 0) through++;
+        }
+      }
+      expect(looked, `level ${lod}: points of the band over the skirt`).toBeGreaterThan(100);
+      expect(through, `level ${lod}: points of the band with the skirt in front of them`).toBe(0);
+      f.dispose();
+    }
   });
 
   it('keeps a cloak and its lining each on its own side when both are thinned', () => {
@@ -501,6 +538,10 @@ describe('game build', () => {
     // but the two faces of one hanging sheet are under each other: a cloak 7 mm in front of its lining
     const cloak = links([quad(1, 0.007, { loose: true }), quad(2, 0, { down: true, loose: true })]);
     expect([cloak.above, cloak.under]).toEqual([[false, false], [true, true]]);
+    // and a part's own band on its hanging cloth is sewn to it and knows the cloth under it; a band of another part's does not
+    const sewn = (k: number) => links([{ ...quad(1, 0, { loose: true }), kin: 3 }, { ...quad(2, 0.003, { loose: true }), kin: k }]);
+    expect([sewn(3).above, sewn(3).under]).toEqual([[false, false], [false, true]]);
+    expect([sewn(4).above, sewn(4).under]).toEqual([[false, false], [false, false]]);
     // not a cloak hanging in front of a skirt (two sheets, facing the same way), nor one against a wall that does not hang
     expect(links([quad(1, 0.007, { loose: true }), quad(2, 0, { loose: true })]).under).toEqual([false, false]);
     expect(links([quad(1, 0.007, { loose: true }), quad(2, 0, { down: true })]).under[0]).toBe(false);

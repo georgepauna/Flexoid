@@ -21,6 +21,8 @@ export interface CoverMesh {
   /** Skin indices and weights, four per vertex: a cover that moves with what it covers needs less margin. */
   si?: ArrayLike<number>;
   sw?: ArrayLike<number>;
+  /** The same for the meshes of one part: a band on cloth that hangs free is sewn to it, where it is the part's own. */
+  kin?: number;
 }
 
 /** Pieces are numbered below this, so a pair of them makes one key. */
@@ -197,7 +199,9 @@ export interface CoverResult {
    * bring the same briefs). And nothing has cloth that hangs free over it, nor has that anything under it: a
    * skirt over a skirt keeps its order by both thinning alike, and a price on one of them only sets them apart.
    * But for the other face of its own sheet (a cloak's lining, which is not made alike: half the rows): each of
-   * the two is under the other.
+   * the two is under the other. And for hanging cloth of its own part that it lies on (`kin`): the band round a
+   * skirt is rolled under the hem, and with its edge row thinned away it ends inside the skirt, its lower half
+   * behind the cloth.
    */
   under: Touch[];
   above: Touch[];
@@ -341,8 +345,9 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
       field.cast(x, y, z, -n[v * 3], -n[v * 3 + 1], -n[v * 3 + 2], reach, me, (piece, t, behind, tri, u, w) => {
         if (skip.has(piece)) return;
         // the other face of a wall (a lining inside a shell) is under this one as well: thinned, neither may come through the other.
-        // Under cloth that hangs free that is all there is: the other face of its own sheet, half of `reach` off or less
-        if (t >= same && (!hangs || (behind && t < reach / 2 && !!field.free[tri / 4]))) note(piece, t, tri, u, w);
+        // Under cloth that hangs free that is all there is, half of `reach` off or less: the other face of its own sheet,
+        // and hanging cloth of its own part (the skirt under the band round its hem)
+        if (t >= same && (!hangs || (t < reach / 2 && !!field.free[tri / 4] && (behind || (m.kin !== undefined && meshes[field.tri[tri]].kin === m.kin))))) note(piece, t, tri, u, w);
         if (!behind && !above.includes(piece)) above.push(piece);
       });
       touch(below, v);
