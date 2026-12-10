@@ -429,6 +429,86 @@ registerPart({
   },
 });
 
+/** The long cloak a hood belongs to, with the roll of cloth round the neck the hood grows out of: the same worn up or down. */
+export function hoodedCloak(c: Ctx): Cloak {
+  const t = c.t.torso;
+  const k = cloak(c, 'main', 'lining', { hemY: c.d.ankleY + 0.1, hemW: 0.31, folds: 3, foldDepth: 0.03, lean: 0.02, cols: 23, ink: 'ink' });
+  c.loft('main', 'torso', {
+    from: t.m('neckBase', -0.012),
+    to: t.m('neckMid', 0.012),
+    steps: 7,
+    cols: 26,
+    // wound in hard folds rather than a smooth roll
+    offset: (kk, th) => k.gap - 0.01 + 0.02 * Math.sqrt(Math.max(0, Math.sin(Math.PI * Math.min(1, kk * 1.1)))) + 0.006 * Math.abs(Math.sin(th * 2.5 + kk * 4)),
+  });
+  return k;
+}
+
+registerPart({
+  id: 'woolcloak',
+  slot: 'cape',
+  label: 'Wool cloak, hood down',
+  channels: { main: { label: 'Wool', color: '#6f6453' }, lining: { label: 'Inside', color: '#3f392f' }, clasp: { label: 'Pin', color: '#9a8560', kind: 'metal' }, ink: INK },
+  build(c) {
+    const d = c.d;
+    const t = c.t.torso;
+    const k = hoodedCloak(c);
+    clasp(c, 'clasp', k, 0.012);
+    // the hood thrown back: an empty bag of cloth lying from the nape onto the shoulder blades, its mouth uppermost
+    const phi = 74 * DEG;
+    const s0 = 0.4;
+    const tNeck = t.m('neckBase', 0.03);
+    const vTip = (c.torn ? 0.15 : 0.215) / (k.point(0, 0, 0, _a).y - (d.ankleY + 0.1));
+    const half = (s: number) => (s <= s0 ? lerp(0.86, 0.64, s / s0) : 0.64 * Math.pow(1 - Math.pow((s - s0) / (1 - s0), 2.3), 0.62));
+    const base = (a: number, s: number, out: Vector3): Vector3 => {
+      if (s > s0) return k.point(a, ((s - s0) / (1 - s0)) * vTip, 0, out);
+      const th = BACK + a * phi;
+      return k.yoke(lerp(tNeck, k.edge(th), s / s0), th, 0.001, out);
+    };
+    const back = new Vector3(0, 0.3, -1).normalize();
+    // slack cloth: it slumps towards the point, and its edges stand as a thick roll
+    const lift = (u: number, s: number) => (0.007 + 0.043 * Math.pow(Math.max(0, 1 - u * u), 0.42) * smoothstep(-0.04, 0.2, s) * lerp(1, 0.45, smoothstep(0.6, 1, s)) * (0.8 + 0.2 * Math.sin(Math.PI * Math.min(1, s * 1.15)))) * (c.ragged ? 0.85 : 1);
+    const at = (u: number, s: number, extra: number, out: Vector3): Vector3 => base(u * half(s), s, out).addScaledVector(back, lift(u, s) + extra);
+    const skinOf = capeSkin(c);
+    const bySkin = (p: Vector3) => skinOf(p.y);
+    const hint = (p: Vector3) => _n.set(p.x * 0.6, 0.3, -1);
+    sheet(c.m('main'), 12, 18, (u, v, out) => {
+      // the border row and columns turn in to the cloak it lies on
+      const j = Math.round(u * 18);
+      const i = Math.round(v * 12);
+      const rim = j === 0 || j === 18 || i === 12;
+      const uu = clamp((j - 1) / 16, 0, 1) * 2 - 1;
+      const ss = Math.min(1, i / 11);
+      if (rim) base(uu * half(ss) * 1.04, ss, out).addScaledVector(back, 0.001);
+      else at(uu, ss, 0, out);
+    }, bySkin, hint);
+    // the mouth of the hood: the inside showing in a long oval, a rolled hem round it
+    const mouth = (f: number): [number, number] => {
+      const ang = f * 2 * Math.PI;
+      return [0.6 * Math.sin(ang), 0.36 - 0.27 * Math.cos(ang)];
+    };
+    sheet(c.m('lining'), 5, 16, (u, v, out) => {
+      const [mu, ms] = mouth(u);
+      at(mu * v, lerp(0.36, ms, v), 0.0014 - 0.006 * (1 - v), out);
+    }, bySkin, hint);
+    const rim: Vector3[] = [];
+    for (let i = 0; i <= 28; i++) {
+      const [mu, ms] = mouth(i / 28);
+      rim.push(at(mu, ms, 0.003, new Vector3()));
+    }
+    sweep(c.m('main'), rim, 0.0075, bySkin, { cols: 6 });
+    // the seam from the mouth down to the point, and a fold to each side of it
+    const seam: Vector3[] = [];
+    for (let i = 0; i <= 6; i++) seam.push(at(0, lerp(0.66, 0.97, i / 6), 0.0012, new Vector3()));
+    sweep(c.m('ink'), seam, 0.0022, bySkin, { caps: true, cols: 4 });
+    for (const sgn of [1, -1]) {
+      const pts: Vector3[] = [];
+      for (let i = 0; i <= 6; i++) pts.push(at(sgn * lerp(0.7, 0.3, i / 6), lerp(0.5, 0.86, i / 6), 0.0012, new Vector3()));
+      sweep(c.m('ink'), pts, (f: number) => Math.max(0.0005, 0.0028 * Math.min(1, f * 6 + 0.3) * Math.pow(1 - f, 0.75)), bySkin, { caps: true, cols: 4 });
+    }
+  },
+});
+
 registerPart({
   id: 'hooded',
   slot: 'cape',
@@ -439,16 +519,7 @@ registerPart({
     const d = c.d;
     const t = c.t.torso;
     const head = c.t.head;
-    const k = cloak(c, 'main', 'lining', { hemY: d.ankleY + 0.1, hemW: 0.31, folds: 3, foldDepth: 0.03, lean: 0.02, cols: 23, ink: 'ink' });
-    // cowl: a soft roll of cloth around the neck
-    c.loft('main', 'torso', {
-      from: t.m('neckBase', -0.012),
-      to: t.m('neckMid', 0.012),
-      steps: 7,
-      cols: 26,
-      // wound in hard folds rather than a smooth roll
-      offset: (kk, th) => k.gap - 0.01 + 0.02 * Math.sqrt(Math.max(0, Math.sin(Math.PI * Math.min(1, kk * 1.1)))) + 0.006 * Math.abs(Math.sin(th * 2.5 + kk * 4)),
-    });
+    const k = hoodedCloak(c);
     clasp(c, 'clasp', k, 0.016);
 
     // hood: cloth draped from the crown to the shoulders, open in an arch around the face

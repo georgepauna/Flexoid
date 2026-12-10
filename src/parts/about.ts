@@ -54,6 +54,7 @@ const ABOUT: Partial<Record<SlotId, Record<string, [Walk[] | null, string]>>> = 
     tricorn: [[N, G, V, R], 'A three-cornered felt hat with a cockade and a feather; officers, sea captains, gentlemen of the road.'],
     turban: [[T, N, V, S], 'A long cloth wound round the head with a tail, a brooch and a plume; merchants, desert travellers, courtiers.'],
     coif: [[G], 'A hood of mail over a padded cap, covering head and neck; soldiers and watchmen.'],
+    kerchief: [[L, T, V], 'A square of linen over the hair, tied under the chin, a point falling on the nape; village women, farm and kitchen workers, the old.'],
     kettle: [[G], 'A steel helmet with a wide brim and a chin strap; foot soldiers, town guards.'],
     circlet: [[N, S], 'A thin metal band round the brow with a gem; nobles, priestesses, elves.'],
     feathered: [[T, V, P, L], 'A soft felt cap with a long feather; huntsmen, minstrels, townsmen.'],
@@ -178,7 +179,9 @@ const ABOUT: Partial<Record<SlotId, Record<string, [Walk[] | null, string]>>> = 
     tattered: [[R, V, L], 'A ragged, torn cloak; beggars, wanderers, outlaws.'],
     royal: [[N], 'A velvet mantle edged with ermine; kings and queens.'],
     hooded: [[V, R, S, L], 'A long cloak with the hood up; travellers, rangers, monks, anyone hiding.'],
+    woolcloak: [[L, T, V, S], 'A long plain wool cloak pinned at the throat, its hood lying on the back; villagers, shepherds, elders, anyone out in the cold. The hooded cloak with the hood down.'],
     furcloak: [[V, G, N, L], 'A heavy wool cloak with a fur collar; northerners, hunters, chieftains.'],
+    shawl: [[L, T], 'A square of wool folded cornerwise over the shoulders, a fringed point down the back and the ends knotted on the breast; old women, market women, anyone by a cold hearth.'],
   },
   neck: {
     scarf: [[T, L, V], 'A knitted wool scarf with fringed ends; anyone in the cold.'],
