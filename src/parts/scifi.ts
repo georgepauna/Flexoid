@@ -1867,7 +1867,7 @@ registerPart({
 });
 
 /** How far the datapad's sleeve stands off the hip: room for the fingers that go in behind the slate. */
-const SLEEVE_OFF = 0.012;
+const SLEEVE_OFF = 0.005;
 /** And how far it is canted, degrees. */
 const SLEEVE_CANT = 38;
 
@@ -1898,8 +1898,8 @@ registerPart({
     const out = new Vector3(0, 0, 1).transformDirection(m), up = new Vector3(0, 1, 0).transformDirection(m), in_ = new Vector3(1, 0, 0).transformDirection(m);
     const pt = (x: number, y: number, z: number): Pt => ({ p: P(x, y, z + off), n: out });
     slab(c.m('main'), { p: P(0.012, my - 0.024, 0), n: out }, up, 0.07, 0.078, off - 0.002, skin, { square: 0.85, rows: 4, cols: 6 });
-    slab(c.m('main'), pt(0, my - H / 2 + 0.024, T / 2), up, W + 0.014, 0.06, T + 0.009, skin, { square: 0.85, rows: 4, cols: 8 });
-    slab(c.m('main'), pt(W / 2 + 0.001, my - 0.004, T / 2), up, 0.013, H - 0.036, T + 0.007, skin, { square: 0.85, rows: 4, cols: 6 });
+    slab(c.m('main'), pt(0, my - H / 2 + 0.024, T / 2), up, W + 0.014, 0.06, T + 0.006, skin, { square: 0.85, rows: 4, cols: 8 });
+    slab(c.m('main'), pt(W / 2 + 0.001, my - 0.004, T / 2), up, 0.013, H - 0.036, T + 0.005, skin, { square: 0.85, rows: 4, cols: 6 });
     // a tab with a snap over the top corner by the spine holds it in
     slab(c.m('main'), pt(W / 2 - 0.016, my + H / 2 - 0.006, T + 0.001), up, 0.022, 0.034, 0.005, skin, { square: 0.85, rows: 3, cols: 5 });
     box(c.m('metal'), frame(pt(W / 2 - 0.016, my + H / 2 - 0.012, T + 0.004), up), [0.009, 0.009, 0.003], skin);
