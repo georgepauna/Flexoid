@@ -108,6 +108,13 @@ export interface ClipProp {
   /** Seconds into the clip at which the hand takes it up, and lets it go. Left out: from the start, and to the end. */
   from?: number;
   to?: number;
+  /**
+   * The thing is the world's and the hand is only on it (a pot on its stove, `ClipPlace.prop`): where it stands as
+   * this character plays the clip, in the character's own space (metres from where it stands, as it faces; the same
+   * for every body). `Flexoid.standProp` puts it there. In the hand it stands there too for as long as the clip
+   * plays, but for a hand that has a walking aid.
+   */
+  stands?: { position: [number, number, number]; quaternion: [number, number, number, number] };
 }
 
 /**
@@ -1018,9 +1025,31 @@ export class Flexoid {
       if (!use || !def) continue;
       const hand = mirror ? (drawn === 'L' ? 'R' : 'L') : drawn;
       const object = this.prop(def.id, { colors: opts.colors?.[def.id], condition: opts.condition, mirror });
-      out.push({ id: def.id, hand, object, hold: { fingers: propFingers(def), ...(use.hangs || def.hangs ? { hangs: true } : {}) }, ...(use.from !== undefined ? { from: use.from } : {}), ...(use.to !== undefined ? { to: use.to } : {}) });
+      // a thing of the world's: where the clip has it stand, the other way round with the clip
+      const place = use.grip === 'fixed' ? CLIP_INFO[name].world?.find((w) => w.prop === def.id) : undefined, s = mirror ? -1 : 1;
+      const q = place && new Quaternion().setFromRotationMatrix(((y, z) => new Matrix4().makeBasis(new Vector3().crossVectors(y, z), y, z))(new Vector3(...(place.up ?? [0, 1, 0])).normalize(), new Vector3(...(place.fwd ?? [0, 0, 1])).normalize()));
+      const stands = place && q ? { stands: { position: [s * place.at[0], place.at[1], place.at[2]] as [number, number, number], quaternion: [q.x, s * q.y, s * q.z, q.w] as [number, number, number, number] } } : {};
+      out.push({ id: def.id, hand, object, hold: { fingers: propFingers(def), ...(use.hangs || def.hangs ? { hangs: true } : {}) }, ...(use.from !== undefined ? { from: use.from } : {}), ...(use.to !== undefined ? { to: use.to } : {}), ...stands });
     }
     return out;
+  }
+
+  /**
+   * Stand a thing of the world's where the clip that is done at it has it (`ClipProp.stands`): beside this character,
+   * in whatever the character is in (its parent), where it stays when the character goes. Does nothing for a thing
+   * that is only held, or while the character is in nothing.
+   */
+  standProp(p: ClipProp): this {
+    const parent = this.object.parent;
+    if (!p.stands || !parent) return this;
+    this.object.updateMatrix();
+    p.object.position.fromArray(p.stands.position);
+    p.object.quaternion.fromArray(p.stands.quaternion);
+    p.object.scale.set(1, 1, 1);
+    p.object.updateMatrix();
+    p.object.applyMatrix4(this.object.matrix);
+    parent.add(p.object);
+    return this;
   }
 
   /**

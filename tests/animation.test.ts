@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AnimationMixer, Box3, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
 import '../src/node';
 import * as FLEXOID from '../src/index';
-import { clipsOf, describeProps, getProp, listProps, makeProp, PROP_IDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody } from '../src';
+import { ClipProp, clipsOf, describeProps, getProp, listProps, makeProp, PROP_IDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody } from '../src';
 import { BODIES } from './kit';
 
 const DEG = Math.PI / 180;
@@ -533,7 +533,7 @@ describe('things in hands', () => {
         expect(mesh.geometry.getAttribute('skinIndex'), mesh.name).toBeUndefined();
       }
     }
-    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'spade', 'prybar', 'kettle', 'shears', 'bucket', 'basket', 'lantern', 'sack', 'datapad']);
+    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'spade', 'prybar', 'kettle', 'shears', 'bucket', 'basket', 'lantern', 'sack', 'datapad', 'pot']);
     // the list of ids is every prop there is, the last one registered too
     expect(PROP_IDS).toEqual(describeProps().map((p) => p.id));
     expect(describeProps().find((p) => p.id === 'cup')).toMatchObject({ grip: 'handle', fingers: false, channels: { main: { kind: 'metal' } } });
@@ -548,8 +548,13 @@ describe('things in hands', () => {
     // the clips that were drawn with one say so, for a hand that has it in the way the prop is made to be had
     const named = Flexoid.animations.flatMap((name) => (['L', 'R'] as const).filter((h) => CLIP_INFO[name].hands?.[h]?.prop).map((h) => [name, h, CLIP_INFO[name].hands![h]!.prop!] as const));
     expect(named).toEqual(expect.arrayContaining([['Sweep', 'R', 'broom'], ['Stir', 'R', 'spoon'], ['Slice', 'R', 'knife'], ['Wipe', 'R', 'cloth'], ['Write', 'R', 'pen'], ['TakeNotes', 'L', 'board'], ['TakeNotes', 'R', 'pen'], ['Repair', 'R', 'wrench'], ['Drink', 'R', 'cup'], ['Read', 'L', 'book'], ['Dig', 'R', 'spade'], ['Hammer', 'R', 'hammer'], ['Lever', 'R', 'prybar'], ['Pour', 'R', 'kettle'], ['Pour', 'L', 'cup'], ['Prune', 'R', 'shears'], ['CarryHung', 'R', 'bucket'], ['CarryShoulder', 'R', 'sack']]));
-    expect(named.length).toBe(18);
-    for (const [name, h, id] of named) expect(getProp(id)!.grip, `${name}: ${id}`).toBe(CLIP_INFO[name].hands![h]!.grip);
+    expect(named.length).toBe(19);
+    // (a thing that stays where it is, with the hand only on it, is one the clip's world names: the pot of `Stir`)
+    for (const [name, h, id] of named) {
+      const grip = CLIP_INFO[name].hands![h]!.grip;
+      if (grip === 'fixed') expect(CLIP_INFO[name].world!.some((w) => w.prop === id), `${name}: ${id}`).toBe(true);
+      else expect(getProp(id)!.grip, `${name}: ${id}`).toBe(grip);
+    }
     expect(clipsOf('pen').map((c) => c.clip).sort()).toEqual(['TakeNotes', 'Write']);
     expect(clipsOf('key')).toEqual([]);
     // a clip drawn with one thing can be played with another that is had the same way: the caller says which it prefers
@@ -572,6 +577,51 @@ describe('things in hands', () => {
     expect(usual.propsFor('Walk')).toEqual([]);
     expect(usual.propsFor('Give')).toEqual([]);
     expect(usual.propsFor('Sweep').map((p) => [p.id, p.hand, p.hold.fingers])).toEqual([['broom', 'R', true]]);
+    // the pot of `Stir` is the world's: it comes with where it stands, the rim's middle and the stove top where the clip says they are
+    {
+      const scene = new Group().add(usual.object), stir = usual.propsFor('Stir'), pot = stir[0];
+      expect(stir.map((p) => [p.id, p.hand, !!p.stands])).toEqual([['pot', 'L', true], ['spoon', 'R', false]]);
+      expect(clipsOf('pot').map((c) => [c.clip, c.hand])).toEqual([['Stir', 'L']]);
+      expect(pot.stands!.position).toEqual(CLIP_INFO.Stir.world![1].at);
+      const [rim, , top] = CLIP_INFO.Stir.world!.map((w) => new Vector3(...w.at));
+      const boxOf = (p: ClipProp, mesh: string) => (scene.updateMatrixWorld(true), new Box3().setFromObject(p.object.getObjectByName(mesh)!));
+      // (what is in it lies round the pot's own middle; the handle is out to the side of the hand that has it)
+      const check = (p: ClipProp, side: number, why: string) => {
+        const box = boxOf(p, 'pot_main'), middle = boxOf(p, 'pot_fill').getCenter(new Vector3());
+        expect(box.min.y, why).toBeCloseTo(top.y, 2);
+        expect(Math.abs(box.max.y - rim.y), why).toBeLessThan(0.006);
+        expect(Math.hypot(middle.x - side * rim.x, middle.z - rim.z), why).toBeLessThan(0.004);
+        expect(side > 0 ? box.max.x : -box.min.x, why).toBeGreaterThan(0.22);
+      };
+      usual.standProp(pot);
+      expect(pot.object.parent).toBe(scene);
+      check(pot, 1, 'stood beside the figure');
+      // in the hand that is on its handle it stands in the same place, level, all the way round the clip
+      usual.play('Stir', { fade: 0 });
+      for (const p of stir) usual.hold(p.object, p.hand, p.hold);
+      expect(pot.object.parent).toBe(usual.grips.L);
+      for (let i = 0; i < 12; i++) {
+        usual.update(1 / 3);
+        check(pot, 1, `in the hand, ${i}`);
+      }
+      // let go, it stays where it stood; and it stands with the figure wherever that is
+      for (const p of stir) usual.release(p.hand);
+      expect(pot.object.parent).toBe(scene);
+      check(pot, 1, 'let go');
+      usual.object.position.set(3, 0, -2);
+      usual.standProp(pot);
+      expect(boxOf(pot, 'pot_fill').getCenter(new Vector3()).x).toBeCloseTo(3, 2);
+      usual.object.position.set(0, 0, 0);
+      // the other way round for a left-hander, pot and place
+      usual.setLeftHanded(true);
+      const left = usual.propsFor('Stir')[0];
+      expect([left.hand, !!left.object.userData.mirrored, left.stands!.position[0]]).toEqual(['R', true, -CLIP_INFO.Stir.world![1].at[0]]);
+      usual.standProp(left);
+      check(left, -1, 'for a left-hander');
+      usual.setLeftHanded(false);
+      scene.remove(usual.object);
+      for (const p of [pot, left]) p.object.removeFromParent();
+    }
     expect(usual.propsFor('Drink').map((p) => [p.id, p.hand, p.hold.fingers])).toEqual([['cup', 'R', false]]);
     expect(usual.propsFor('TakeNotes', { prefer: ['slate'] }).map((p) => p.id)).toEqual(['slate', 'pen']);
     expect(usual.propsFor('Attack').map((p) => p.id)).toEqual([]);

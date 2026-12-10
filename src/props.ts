@@ -18,7 +18,7 @@ import type { ChannelDef } from './parts/types';
  * A prop has its own size, whoever holds it: the clips are drawn for a broom of this length and a pot of this
  * height. Only what the hand closes round (a stick, a cup) goes a little with the size of the hand (`hand`).
  */
-export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack' | 'datapad';
+export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack' | 'datapad' | 'pot';
 
 /** What a prop is drawn with: a sink a colour channel, and how big the hand is that will hold it (1: an adult's). */
 export interface PropDraw {
@@ -626,6 +626,38 @@ reg({
         box(m('main'), xf([o[0] - (Math.sin(a) * l) / 2, o[1] + (Math.cos(a) * l) / 2, f + 0.0011], [0, 0, a]), [0.0011, l, 0.0004], sk);
       }
     }
+  },
+});
+
+/** The cooking pot from its own middle: x out to its handle, y up from the plane of its rim, z across; in the grip's axes the hand on the handle has (the left, palm down: +Y to the pot, +X up). */
+const POT = { rim: 0.13, deep: 0.15, handle: 0.18, at: new Matrix4().makeBasis(new Vector3(0, -1, 0), new Vector3(1, 0, 0), new Vector3(0, 0, 1)).setPosition(0.005, 0.18, 0) };
+
+reg({
+  id: 'pot',
+  label: 'Cooking pot',
+  about: 'A deep iron pot, 26 cm across and 15 cm high, with something in it: held level by the stub handle at its rim in the left hand, palm down, while the other stirs (`Stir`). The middle of its rim is 18 cm along +Y and its floor stands 15.5 cm under the fist (-X). It stands on a stove: put it in the scene before the hand takes it and it stays there when the hand lets go.',
+  channels: { main: { label: 'Pot', color: '#34383d', kind: 'metal' }, handle: { label: 'Handle', color: '#6e4526', kind: 'leather' }, trim: { label: 'Rim & rivets', color: '#8d8f8a', kind: 'metal' }, fill: { label: 'What is in it', color: '#b5702c', kind: 'plastic' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const M = POT.at, R = POT.rim, H = POT.deep, on = (at: Matrix4) => M.clone().multiply(at);
+    const dent = worn >= 3 ? (q: Vector3, a: number) => void (q.x *= 1 - 0.1 * Math.max(0, Math.cos(a - 3.9)) * (q.y < -0.03 ? 1 : 0)) : undefined;
+    // the wall from the middle of the floor up, over the rolled rim and down the inside
+    lathe(m('main'), [[0, -H], [0.104, -H], [0.123, -H + 0.014], [0.135, -0.095], [0.135, -0.03], [R + 0.002, -0.004], [R - 0.002, 0.003], [R - 0.008, -0.002], [R - 0.008, -0.09], [0.112, -H + 0.02], [0, -H + 0.012]], M, sk, { cols: 14, warp: dent });
+    // a hoop round the belly and one under the rim, as it was forged; three rivets where the handle's plate is on
+    lathe(m('main'), [[0.1345, -0.101], [0.138, -0.094], [0.1345, -0.087]], M, sk, { cols: 14, warp: dent });
+    lathe(m('trim'), [[R + 0.003, -0.022], [R + 0.0075, -0.02], [R + 0.0075, -0.008], [R + 0.003, -0.006]], M, sk, { cols: 14 });
+    box(m('main'), on(xf([0.139, -0.02, 0])), [0.012, 0.04, 0.062], sk);
+    for (const [y, z] of [[-0.008, -0.02], [-0.008, 0.02], [-0.032, 0]]) ball(m('trim'), on(xf([0.146, y, z], [0, 0, 0], [0.004, 0.0055, 0.0055])), sk, { rows: 3, cols: 5 });
+    // the handle: an iron tang out of the plate, a turned wooden grip on it where the fist is, a knob at its end
+    cyl(m('main'), on(xf([0.19, -0.005, 0], [0, 0, 90 * DEG])), 0.0062, 0.0062, 0.1, sk, 6);
+    if (worn < 3) cyl(m('handle'), on(xf([POT.handle + 0.004, -0.005, 0], [0, 0, 90 * DEG], [1.18, 1, 1])), 0.0118 * hand, 0.0128 * hand, 0.088, sk, 10);
+    cyl(m('trim'), on(xf([0.148, -0.005, 0], [0, 0, 90 * DEG])), 0.0105, 0.0105, 0.01, sk, 8);
+    ball(m('trim'), on(xf([0.238, -0.005, 0], [0, 0, 0], [0.012, 0.0135, 0.0135])), sk, { rows: 4, cols: 6 });
+    // an ear on the far side to lift it by, gone from one that has seen too much
+    if (worn < 3) sweep(m('main'), [[-0.132, -0.03, -0.034], [-0.158, -0.016, -0.033], [-0.168, -0.012, 0], [-0.158, -0.016, 0.033], [-0.132, -0.03, 0.034]].map(([x, y, z]) => new Vector3(x, y, z).applyMatrix4(M)), 0.0068, sk, { cols: 6 });
+    // what is in it, to four fifths, with three lumps showing
+    lathe(m('fill'), [[R - 0.0085, -0.034], [0.07, -0.031], [0, -0.033]], M, sk, { cols: 14 });
+    for (const [x, z, r] of [[0.05, 0.062, 0.017], [-0.068, 0.018, 0.021], [0.012, -0.076, 0.015]]) ball(m('fill'), on(xf([x, -0.034, z], [0, 0, 0], [r, r * 0.55, r])), sk, { rows: 3, cols: 6 });
   },
 });
 

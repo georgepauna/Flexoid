@@ -152,7 +152,7 @@ const stand = (['Stand', 'StandEasy', 'HandsClasped', 'ArmsCrossed'] as const)[i
 f.play(stand).time = Math.random() * CLIP_INFO[stand].duration;
 ```
 
-The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. Twenty-three everyday things (a broom, a pen, a clipboard, a book, a cup, a spade, a kettle, pruning shears, a pail, a basket, a lantern, a sack, a datapad…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
+The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. Twenty-four everyday things (a broom, a pen, a clipboard, a book, a cup, a spade, a kettle, pruning shears, a pail, a basket, a lantern, a sack, a datapad, a cooking pot…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
 
 `Stir`, `Slice`, `Sweep`, `Wipe`, `Lever` and `Prune` are done at things that have a size of their own: a pot on a stove, a board on a table, a table top, the floor under a broom, the edge of a lid with the claw of a bar under it, two shoots of a hedge. A table is as high for a small cook as for a tall one, so these six are posed in metres where every other clip grows with the body, and `CLIP_INFO[name].world` says where the thing is:
 
@@ -243,7 +243,7 @@ coin.position.copy(two.pinchAt);                      // from the palm out to th
 
 #### The props
 
-Twenty-three things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the everyday clips were drawn with, and a few small things to hand over.
+Twenty-four things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the everyday clips were drawn with, and a few small things to hand over.
 
 ```ts
 const broom = f.prop('broom');                 // a Group, made for this figure's hand, at its wear level
@@ -283,8 +283,9 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `lantern` | a square candle lantern, four panes under a peaked roof, on a wire bail | the same, 37 cm to its foot | `CarryHung` (preferred) |
 | `sack` | a filled sack of grain, 36 cm wide and half a metre long, striped, tied at the neck | slung over the shoulder: the fist on its neck in front of the collarbone, the sack down the back | `CarryShoulder` |
 | `datapad` | a hand slate with a lit screen in rubber bumpers, 10 by 14 cm; the screen is a mesh of its own (`datapad_glow`) | lying on the open left hand, as the clipboard does | `TakeNotes`, `Read` (preferred); `SlateTake` and `SlatePut` take the one the hip part `datapad` keeps |
+| `pot` | a deep iron cooking pot, 26 cm across and 15 cm high, with a stub handle at its rim, an ear opposite and something in it (`pot_fill`, a mesh of its own) | the world's: it stands on its stove, the left hand on its handle, palm down | `Stir`, with the `spoon` in the other hand |
 
-`f.propsFor(clip)` gives one entry for each hand the clip holds a library prop in: `{ id, hand, object, hold, from?, to? }`, the object ready for `f.hold(object, hand, hold)` and `from`/`to` the seconds at which the clip takes the thing up and lets it go, where it says so. A left-hander's handed clips are mirrored, and so are their props: the pen comes for the left hand and the clipboard, made the other way round, for the right. A clip that holds something the library does not make (an axe, a pistol, a phone) gives nothing for that hand; `CLIP_INFO[clip].hands` still says what it is.
+`f.propsFor(clip)` gives one entry for each hand the clip holds a library prop in: `{ id, hand, object, hold, from?, to? }`, the object ready for `f.hold(object, hand, hold)` and `from`/`to` the seconds at which the clip takes the thing up and lets it go, where it says so. A left-hander's handed clips are mirrored, and so are their props: the pen comes for the left hand and the clipboard, made the other way round, for the right. A clip that holds something the library does not make (an axe, a pistol, a phone) gives nothing for that hand; `CLIP_INFO[clip].hands` still says what it is. A thing that is the world's, with a hand only on it (the pot of `Stir`), comes with `stands` as well: where it stands as this figure plays the clip, in the figure's own space. `f.standProp(p)` puts it there, beside the figure in whatever the figure is in, and it stays when the figure goes; so for any clip `for (const p of f.propsFor(clip)) p.stands ? f.standProp(p) : f.hold(p.object, p.hand, p.hold)`. Held instead, it stands in the same place for as long as the clip plays (the clip keeps that hand's grip level and square), but not in a hand that has a walking aid.
 
 Some clips can be played with another thing than the one they were drawn with, where the hand has it the same way: a hand's use lists those as `also`, and `prefer` asks for them. `f.propsFor('TakeNotes', { prefer: ['slate'] })` gives a villager a slate where a clerk has a clipboard, and `f.propsFor('Attack', { prefer: ['prybar'] })` a bar in a clip drawn for no weapon in particular (`also: ['prybar', 'wrench', 'hammer']`; without `prefer` it gives nothing). The first preferred prop that fits a hand is made for it, one that fits no hand of the clip is passed over, and `clipsOf('slate')` counts these clips too. A `datapad` goes where a clipboard or a book does: `{ prefer: ['datapad'] }` in `TakeNotes` has the pen on its screen, and in `Read` it lies on the left hand with the right under its other edge, the hand that turns a page coming over to swipe.
 

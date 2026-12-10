@@ -18,7 +18,8 @@ export interface HandUse {
    * 'handle': the fist is round a haft, a hilt or a grip. Put the thing on this hand's grip point.
    * 'item': a small thing in the fingers or on the palm. On the grip point too, the fingers left to the clip.
    * 'support': the hand steadies what the other one holds. Nothing goes on it.
-   * 'fixed': the hand is on something that stays where it is: a wheel, reins, the work on a bench. Nothing goes on it.
+   * 'fixed': the hand is on something that stays where it is: a wheel, reins, the work on a bench. Nothing goes on it;
+   * where the library makes the thing (`prop`: the pot of `Stir`) it stands where `ClipInfo.world` names it (`ClipProp.stands`).
    */
   grip: 'handle' | 'item' | 'support' | 'fixed';
   /** Seconds into the clip at which the hand takes the thing up, and lets it go. Left out: it has it from the start, and to the end. */
@@ -61,6 +62,13 @@ export interface ClipMark {
 export interface ClipPlace {
   thing: string;
   at: [number, number, number];
+  /**
+   * The prop of the library's that stands there (`props.ts`), where it makes one: its grip point at `at`, its +Y
+   * along `up` and its +Z along `fwd`. `Flexoid.propsFor(name)` gives it with where it stands (`ClipProp.stands`).
+   */
+  prop?: PropId;
+  up?: [number, number, number];
+  fwd?: [number, number, number];
 }
 
 export interface ClipInfo {
