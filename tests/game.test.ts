@@ -132,6 +132,38 @@ describe('game build', () => {
     }
   });
 
+  it('keeps the lining of a hood inside its cloth when both are thinned', () => {
+    // The two are 6 mm apart, meshes of one part, and the lining has fewer rows: thinned each for itself, it came through
+    // the back of the Nomad's hood as dark patches (9 mm out at 52 of 141 points at level 2).
+    const config = { ...PRESETS.Nomad, parts: { ...PRESETS.Nomad.parts, cape: { id: 'hooded', colors: { main: '#ff0000', lining: '#0000ff' } } } };
+    const f = new Flexoid(config, { game: { lod: 2 } });
+    const K = f.rig.K, g = f.getMeshes('game' as any)[0].geometry, ix = g.index!, p = g.getAttribute('position'), n = g.getAttribute('normal'), c = g.getAttribute('color');
+    const of = (i: number) => (c.getX(i) > 4 * Math.max(c.getY(i), c.getZ(i)) + 0.02 ? 2 : c.getZ(i) > 4 * Math.max(c.getX(i), c.getY(i)) + 0.02 ? 1 : 0);
+    const at = (i: number) => new Vector3().fromBufferAttribute(p, i), facing = (i: number) => new Vector3().fromBufferAttribute(n, i);
+    const cloth: Vector3[][] = [], lining: number[][] = [];
+    for (let t = 0; t < ix.count; t += 3) {
+      const v = [ix.getX(t), ix.getX(t + 1), ix.getX(t + 2)];
+      if (Math.min(...v.map((i) => p.getY(i))) < (f.rig.dims.shoulderY + 0.08) * K) continue;
+      if (v.every((i) => of(i) === 2)) cloth.push(v.map(at));
+      else if (v.every((i) => of(i) === 1)) lining.push(v);
+    }
+    // the lining faces the head: from its points behind the ears, the way it faces, there is no cloth
+    const ray = new Ray(), hit = new Vector3();
+    let looked = 0, deep = 0;
+    for (const v of lining) {
+      const mid = at(v[0]).add(at(v[1])).add(at(v[2])).divideScalar(3), inward = facing(v[0]).add(facing(v[1])).add(facing(v[2])).normalize();
+      for (const [o, d] of [[at(v[0]), facing(v[0])], [at(v[1]), facing(v[1])], [at(v[2]), facing(v[2])], [mid, inward]]) {
+        if (o.z > f.rig.dims.headZ * K) continue;
+        looked++;
+        ray.set(o, d.clone().normalize());
+        for (const [a, b, e] of cloth) if (ray.intersectTriangle(a, b, e, false, hit) && o.distanceTo(hit) < 0.015 * K) deep = Math.max(deep, o.distanceTo(hit));
+      }
+    }
+    expect(looked, 'points of the lining behind the ears').toBeGreaterThan(60);
+    expect(deep / K, 'how far the lining stands outside the cloth').toBeLessThan(0.003);
+    f.dispose();
+  });
+
   it('keeps a cloak and its lining each on its own side when both are thinned', () => {
     // The two faces are thinned each for itself and are 7 mm apart: where the lining lost a fold the cloth kept, a third
     // of the Knight's cloak was lining from behind. And the cloth turns in to the lining at its edge: with the hem's

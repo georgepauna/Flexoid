@@ -35,7 +35,7 @@ npm run dev -- --port 5173 --strictPort
 node scripts/shot.cjs spec.json out.png
 ```
 
-Use `PORT=5181 node scripts/shot.cjs …` for a server on another port. Console errors and warnings of the page are printed; `TIMEOUT` means the page never finished (usually an exception while building a character: read the errors above it); a `page.goto: Timeout` before anything else means the sheet took more than 30 s to build: split it. Two lines are normal with the software renderer and can be ignored: a `PCFSoftShadowMap has been removed` warning and a `GPU stall due to ReadPixels` driver message.
+Use `PORT=5181 node scripts/shot.cjs …` for a server on another port. Console errors and warnings of the page are printed; `TIMEOUT` means the page never finished (usually an exception while building a character: read the errors above it); a `page.goto: Timeout` before anything else means the sheet took more than 30 s to build: split it, or give it longer with `WAIT=240` (seconds, for the page and for the sheet; a grade sheet of six presets needs it). Two lines are normal with the software renderer and can be ignored: a `PCFSoftShadowMap has been removed` warning and a `GPU stall due to ReadPixels` driver message.
 
 The spec:
 
@@ -288,7 +288,7 @@ A level is judged by what it loses, not by its triangle count. `scripts/dev/lod-
 
 ```bash
 npx tsx scripts/dev/lod-grade.ts spec /tmp/g0- '{"lod":0}'
-for f in /tmp/g0-*.json; do node scripts/shot.cjs $f ${f%.json}.png; done
+for f in /tmp/g0-*.json; do WAIT=240 node scripts/shot.cjs $f ${f%.json}.png; done
 npx tsx scripts/dev/lod-grade.ts score /tmp/g0-
 ```
 

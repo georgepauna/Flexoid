@@ -514,6 +514,15 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     // a finger apart and nothing lifts them clear: one that loses a fold the other keeps cuts straight through it. The
     // band round a skirt ends inside the skirt without the row at the hem's edge.
     const hat = used.map((p) => /^hat_/.test(p.key));
+    // A cape's cloth that is worn on the head is its hood. Only there: with the far face of every thin thing held, a board
+    // carried on a back lost its deck at level 1.
+    const cape = used.map((p) => /^cape_/.test(p.key));
+    const hood = (i: number, v: number) => {
+      const si = cover[i].si, sw = cover[i].sw;
+      let w = 0;
+      if (cape[i] && si && sw) for (let k = 0; k < 4; k++) if (si[v * 4 + k] === BONE_INDEX.Head) w += sw[v * 4 + k];
+      return w > 0.5;
+    };
     const lie = (touch: Touch, i: number, sheet = false): Lie => {
       const n = touch.tri.length;
       const out = { per: TOUCH, mesh: new Int32Array(n).fill(-1), grid: new Int32Array(n), row: new Float32Array(n), col: new Float32Array(n), gap: new Float32Array(n) };
@@ -524,7 +533,11 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
         if (t < 0) continue;
         const j = field.tri[t], a = field.tri[t + 1], b = field.tri[t + 2], c = field.tri[t + 3];
         const id = cover[j].piece[a], k = gridOf[id * 2 + 1];
-        if (k < 0 || cover[j].piece[b] !== id || cover[j].piece[c] !== id || !(hat[i] || hat[j] || (sheet && cover[i].loose?.[(v / TOUCH) | 0]))) continue;
+        if (k < 0 || cover[j].piece[b] !== id || cover[j].piece[c] !== id) continue;
+        // a hood is cloth with a lining as a cloak is, 6 mm apart, and does not hang: its other face is the one of its own part that faces the other way
+        const q = (v / TOUCH) | 0, ni = cover[i].nor, nj = cover[j].nor;
+        const lined = sheet && cover[i].kin === cover[j].kin && hood(i, q) && ni[q * 3] * nj[a * 3] + ni[q * 3 + 1] * nj[a * 3 + 1] + ni[q * 3 + 2] * nj[a * 3 + 2] < 0;
+        if (!(hat[i] || hat[j] || lined || (sheet && cover[i].loose?.[q]))) continue;
         const g = used[j].sink.grids, base = g[k * 3], C = g[k * 3 + 2], u = touch.at[v * 3], w = touch.at[v * 3 + 1];
         const ra = ((a - base) / C) | 0, rb = ((b - base) / C) | 0, rc = ((c - base) / C) | 0, ca = (a - base) % C, cb = (b - base) % C, cc = (c - base) % C;
         out.mesh[o] = j;
