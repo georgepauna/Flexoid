@@ -17,7 +17,7 @@ import type { ChannelDef } from './parts/types';
  * A prop has its own size, whoever holds it: the clips are drawn for a broom of this length and a pot of this
  * height. Only what the hand closes round (a stick, a cup) goes a little with the size of the hand (`hand`).
  */
-export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup';
+export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'spade' | 'prybar' | 'kettle';
 
 /** What a prop is drawn with: a sink a colour channel, and how big the hand is that will hold it (1: an adult's). */
 export interface PropDraw {
@@ -302,6 +302,117 @@ reg({
     lathe(m('main'), [[0, -0.045], [0.029, -0.045], [0.033, -0.038], [0.0355, 0.056], [0.033, 0.056], [0.031, -0.034], [0, -0.036]], at, sk, { cols: 12, warp: worn >= 3 ? (q, a) => void (q.x *= 1 - 0.12 * Math.max(0, Math.cos(a - 1)) * (q.y > 0 ? 1 : 0.3)) : undefined });
     sweep(m('rim'), ring(0.057, 0.0345 * k, 12), 0.0026, sk, { closed: true, cols: 5 });
     lathe(m('drink'), [[0.0318, 0.034], [0, 0.034]], at, sk, { cols: 12 });
+  },
+});
+
+reg({
+  id: 'slate',
+  label: 'Slate',
+  about: 'A writing slate in a wooden frame, chalked with a tally: it lies on the open left hand as the clipboard does, for `TakeNotes` where there is no paper.',
+  channels: { main: { label: 'Frame', color: '#8a6a45', kind: 'plastic' }, face: { label: 'Slate', color: '#3a4046', kind: 'plastic' }, lines: { label: 'Chalk', color: '#e6e2d4', kind: 'felt' } },
+  grip: 'item',
+  build({ m, sk, hand, worn }) {
+    // where the clipboard is, and its face as far under the grip point as the board's paper: the pen of `TakeNotes` writes on either
+    const z = -PALM * hand, f = z + 0.0084;
+    box(m('face'), xf([0.05, 0.02, z + 0.0042]), [0.186, 0.256, 0.0084], sk);
+    for (const s of [-1, 1]) {
+      box(m('main'), xf([0.05 + s * 0.093, 0.02, z + 0.006]), [0.026, 0.282, 0.012], sk);
+      box(m('main'), xf([0.05, 0.02 + s * 0.128, z + 0.006]), [0.16, 0.026, 0.012], sk);
+    }
+    // a tally in fives, a stroke across each four, and a line of writing under it (a worn slate has been wiped over half of it)
+    const stroke = (x: number, y: number, len: number, turn = 0) => box(m('lines'), xf([x, y, f + 0.0003], [0, 0, turn]), [0.004, len, 0.0006], sk);
+    for (let row = 0; row < 3; row++) {
+      for (let g = 0; g < (row === 2 ? 1 : 2); g++) {
+        if (worn >= 2 && row === 1 && g === 1) continue;
+        const x = -0.012 + g * 0.068, y = 0.092 - row * 0.05;
+        for (let i = 0; i < 4; i++) stroke(x + i * 0.011, y, 0.03);
+        stroke(x + 0.0165, y, 0.052, -58 * DEG);
+      }
+    }
+    written(m('lines'), sk, 0.05, -0.062, 0.13, 2, 0.022, f + 0.0003);
+  },
+});
+
+reg({
+  id: 'hammer',
+  label: 'Hammer',
+  about: 'A hammer, its face to +Z and a wedge behind it: `Hammer`, and a blow with `Attack`.',
+  channels: { handle: { label: 'Handle', color: '#a57a45', kind: 'plastic' }, head: { label: 'Head', color: '#6f767d', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand }) {
+    rod(m('handle'), sk, 0.0125 * hand, -0.085, 0.222, { r1: 0.0105, flat: 1.3 });
+    const y = 0.205;
+    box(m('head'), xf([0, y, 0.004]), [0.032, 0.04, 0.05], sk);
+    cyl(m('head'), xf([0, y, 0.042], [90 * DEG, 0, 0]), 0.0215, 0.019, 0.028, sk, 8);
+    // the wedge of a cross peen, thinning to an edge that lies across the handle
+    cut(m('head'), sk, [[-0.021, y - 0.02], [-0.021, y + 0.02], [-0.066, y + 0.006], [-0.066, y - 0.006]], 0.032, { m: EDGE });
+  },
+});
+
+reg({
+  id: 'spade',
+  label: 'Spade',
+  about: 'A spade of a metre, held by the crossbar at its top: the bar lies in the fist (along Y), the shaft goes out along the knuckles (+Z) to the blade, whose face, the side the earth lies on, is to -X. `Dig`.',
+  channels: { handle: { label: 'Shaft', color: '#a57a45', kind: 'plastic' }, blade: { label: 'Blade', color: '#7d858c', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0135 * hand;
+    // standing on its point as it is drawn here: up the shaft is -Z, the blade's width along Y
+    const up = new Matrix4().makeBasis(new Vector3(0, 1, 0), new Vector3(0, 0, -1), new Vector3(-1, 0, 0));
+    rod(m('handle'), sk, r * 1.1, -0.07, 0.07);
+    for (const y of [-0.07, 0.07]) ball(m('handle'), xf([0, y, 0], [0, 0, 0], [r * 1.25, r * 0.9, r * 1.25]), sk, { rows: 4, cols: 8 });
+    cyl(m('handle'), up.clone().multiply(xf([0, -0.37, 0])), r * 1.15, r, 0.74, sk, 8);
+    // the socket the shaft goes into, and a blade with a step at each shoulder for the foot
+    cyl(m('blade'), up.clone().multiply(xf([0, -0.745, 0])), r * 1.3, r * 1.6, 0.1, sk, 8);
+    const chip: [number, number][] = worn >= 2 ? [[0.03, -0.98], [0.012, -0.966]] : [];
+    cut(m('blade'), sk, [[-0.095, -0.75], [0.095, -0.75], [0.1, -0.89], [0.062, -0.972], ...chip, [0, -1], [-0.062, -0.972], [-0.1, -0.89]], 0.006, { m: up, z: 0.004 });
+    box(m('blade'), up.clone().multiply(xf([0, -0.85, 0.0085])), [0.016, 0.2, 0.005], sk);
+  },
+});
+
+reg({
+  id: 'prybar',
+  label: 'Pry bar',
+  about: 'An iron bar with a hooked claw at its far end, 72 cm out past the thumb and turned to -X (the back of a right hand laid on the bar), and a chisel end by the fist: `Lever` sets the claw under a thing and bears down on the bar; a blow with `Attack`.',
+  channels: { main: { label: 'Iron', color: '#4f565e', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand }) {
+    const r = 0.0105 * hand;
+    rod(m('main'), sk, r, -0.085, 0.62, { segs: 6 });
+    // the gooseneck: round the bend it flattens and widens to a claw
+    const neck = [[0.62, 0], [0.655, 0.004], [0.688, 0.018], [0.712, 0.042], [0.722, 0.07], [0.724, 0.098]].map(([y, x]) => new Vector3(-x, y, 0));
+    sweep(m('main'), neck, (f) => [r * (1 + 0.9 * f), r * (1 - 0.72 * f)], sk, { cols: 6, caps: true, up: new Vector3(0, 0, 1) });
+    box(m('main'), xf([0.007, -0.118, 0], [0, 0, -12 * DEG]), [0.0075, 0.075, 0.027], sk);
+  },
+});
+
+/** A thing made standing up (a lathe's axis, a height) in the frame a hung thing has: what was up is -Z, and it stands `drop` under the fist. */
+const hung = (drop: number) => xf([0, 0, drop], [-90 * DEG, 0, 0]);
+
+reg({
+  id: 'kettle',
+  label: 'Kettle',
+  about: 'A kettle hung from the fist by the handle over its top: it hangs to +Z (down the forearm of an arm that hangs), its spout to +Y, the tip of the spout 16.5 cm ahead of the fist and 11 cm under it. `Pour`.',
+  channels: { main: { label: 'Kettle', color: '#3f464d', kind: 'metal' }, handle: { label: 'Handle & knob', color: '#7a4a2a', kind: 'plastic' }, trim: { label: 'Rim & spout tip', color: '#b9863f', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, worn }) {
+    const DROP = 0.235, at = hung(DROP);
+    const dent = worn >= 3 ? (q: Vector3, a: number) => void (q.x *= 1 - 0.14 * Math.max(0, Math.cos(a - 2.2)) * (q.y < 0.09 ? 1 : 0)) : undefined;
+    lathe(m('main'), [[0, 0], [0.068, 0], [0.088, 0.012], [0.095, 0.046], [0.087, 0.086], [0.062, 0.112], [0.045, 0.118]], at, sk, { cols: 14, warp: dent });
+    lathe(m('main'), [[0.047, 0.118], [0.044, 0.127], [0.014, 0.138], [0, 0.138]], at, sk, { cols: 14 });
+    lathe(m('trim'), [[0.044, 0.116], [0.049, 0.116], [0.049, 0.122], [0.044, 0.122]], at, sk, { cols: 14 });
+    ball(m('handle'), xf([0, 0, DROP - 0.148], [0, 0, 0], [0.013, 0.013, 0.012]), sk, { rows: 5, cols: 8 });
+    // the handle: up from a lug at the front and one at the back, flat along the top where the fist has it
+    const bail = Array.from({ length: 13 }, (_, i) => {
+      const a = (i / 12) * Math.PI, c = Math.cos(a), s = Math.sin(a);
+      return new Vector3(0, 0.076 * Math.sign(c) * Math.pow(Math.abs(c), 0.7), DROP - 0.1 - 0.135 * Math.pow(s, 0.55));
+    });
+    sweep(m('handle'), bail, (f) => 0.0062 + 0.003 * Math.pow(Math.sin(f * Math.PI), 4), sk, { cols: 6 });
+    for (const s of [-1, 1]) box(m('main'), xf([0, s * 0.074, DROP - 0.1]), [0.016, 0.012, 0.022], sk);
+    // the spout, out of the body's front and up to the height of the lid
+    const spout = [[0.082, 0.04], [0.112, 0.056], [0.136, 0.084], [0.153, 0.11], [0.165, 0.125]].map(([y, h]) => new Vector3(0, y, DROP - h));
+    sweep(m('main'), spout.slice(0, 4), (f) => 0.02 - 0.009 * f, sk, { cols: 8 });
+    sweep(m('trim'), spout.slice(3), 0.0105, sk, { cols: 8 });
   },
 });
 

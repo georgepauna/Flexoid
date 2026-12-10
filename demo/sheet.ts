@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { BoneName, CarryId, Cast, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter } from '../src';
+import { BoneName, CarryId, Cast, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId } from '../src';
 import { clutter, furniture, PROPS, SETS } from './props';
 
 interface Cell {
@@ -23,8 +23,8 @@ interface Cell {
   wire?: boolean;
   /** Test props in the hands (see props.ts). */
   hold?: { L?: string; R?: string; fingers?: boolean | 'pinch' };
-  /** The things the cell's clip was drawn with, as the library makes them for this body (`Flexoid.propsFor`), in the hands that have them. */
-  props?: boolean;
+  /** The things the cell's clip was drawn with, as the library makes them for this body (`Flexoid.propsFor`), in the hands that have them; a list names props to have instead where the clip takes them (`prefer`). */
+  props?: boolean | PropId[];
   /** The outfit's own kept things: `out` makes them objects left on their carry points, `take` puts one in a hand before the clip plays (`{ "R": "hipL" }`). */
   out?: CarryId[];
   take?: { L?: CarryId; R?: CarryId };
@@ -254,7 +254,7 @@ for (const [i, cell] of spec.cells.entries()) {
       const prop = cell.hold?.[hand] ?? '';
       if (PROPS[prop]) f.hold(PROPS[prop](), hand, { fingers: cell.hold?.fingers });
     }
-    if (cell.props && cell.anim) for (const p of f.propsFor(cell.anim, cell.mirror === undefined ? {} : { mirror: cell.mirror })) f.hold(p.object, p.hand, p.hold);
+    if (cell.props && cell.anim) for (const p of f.propsFor(cell.anim, { ...(cell.mirror === undefined ? {} : { mirror: cell.mirror }), ...(Array.isArray(cell.props) ? { prefer: cell.props } : {}) })) f.hold(p.object, p.hand, p.hold);
   }
   if (cell.seat && cell.anim && CLIP_INFO[cell.anim].seat) {
     // from the file's own numbers when it is shown as a game gets it

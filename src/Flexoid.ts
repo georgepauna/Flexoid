@@ -497,7 +497,7 @@ export class Flexoid {
    * `contacts` are measured on the body), one that takes a thing from the body or puts it back (it goes to where this
    * outfit keeps the thing), a gait while the outfit hangs something at a hip (it swings there), and one done at a
    * thing with its own size (`ClipInfo.world`: the hands are on a table that is as high for a small body as for a tall
-   * one). So is any clip the other does not have. A clip is taken as the other has it when it is first asked for; `clipsFrom(null)` bakes again.
+   * one; `ClipInfo.sized`: the thing is in the hands, a spade of a metre). So is any clip the other does not have. A clip is taken as the other has it when it is first asked for; `clipsFrom(null)` bakes again.
    */
   clipsFrom(source: ClipSource | null): this {
     const from = source === this ? null : source;
@@ -509,7 +509,7 @@ export class Flexoid {
   }
   private borrowed(name: ClipName, mirror: boolean): AnimationClip | null {
     const info = CLIP_INFO[name];
-    if (!this.lent || info.carry || info.seat || info.world || (swings(name) && hangs(this.kept))) return null;
+    if (!this.lent || info.carry || info.seat || info.world || info.sized || (swings(name) && hangs(this.kept))) return null;
     const clip = this.lent.getClip(name, mirror);
     return clip ? fitClip(clip, this.lent.stance, this.stance) : null;
   }
@@ -905,11 +905,15 @@ export class Flexoid {
    * the whole clip. Nothing is put in a hand: `for (const p of f.propsFor(name)) f.hold(p.object, p.hand, p.hold)`
    * as the clip starts, `f.release(p.hand)` and the object disposed of when it is over. Empty for a clip drawn for
    * no thing of the library's. `colors` are by prop, then by channel.
+   *
+   * `prefer` names props to have in place of the one the clip was drawn with, where the hand has them the same way
+   * (the use's `also`): `{ prefer: ['slate'] }` gives a villager a slate in `TakeNotes`, `{ prefer: ['prybar'] }` a bar
+   * in `Attack`, which is drawn for no thing in particular. The first that fits a hand is made for it.
    */
-  propsFor(name: ClipName, opts: { mirror?: boolean; colors?: Partial<Record<PropId, Record<string, string>>>; condition?: Condition } = {}): ClipProp[] {
+  propsFor(name: ClipName, opts: { mirror?: boolean; colors?: Partial<Record<PropId, Record<string, string>>>; condition?: Condition; prefer?: PropId[] } = {}): ClipProp[] {
     const hands = CLIP_INFO[name]?.hands, mirror = this.mirrors(name, opts), out: ClipProp[] = [];
     for (const drawn of ['L', 'R'] as const) {
-      const use = hands?.[drawn], def = use?.prop && getProp(use.prop);
+      const use = hands?.[drawn], other = opts.prefer?.find((id) => use?.also?.includes(id)), def = getProp(other ?? use?.prop ?? '');
       if (!use || !def) continue;
       const hand = mirror ? (drawn === 'L' ? 'R' : 'L') : drawn;
       const object = this.prop(def.id, { colors: opts.colors?.[def.id], condition: opts.condition, mirror });

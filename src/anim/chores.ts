@@ -1,7 +1,7 @@
-import { clamp, lerp, smoothstep, TAU } from '../core/math';
+import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { curve, Pose } from './pose';
 import { ClipDef } from './gait';
-import { mix3, pulse, REST, V3, weigh } from './story';
+import { mix3, pulse, REST, stand, V3, weigh } from './story';
 
 /**
  * The work of a house and an office: cooking, cleaning and writing. Loops, each at a thing that stands in the
@@ -13,13 +13,16 @@ import { mix3, pulse, REST, V3, weigh } from './story';
  * the left; a board at 0.92 m on a table of 0.90 m, what is cut lying across it 0.42 m ahead; a broom of 1.3 m. These have
  * their own size, whoever works at them: the lengths are metres and not the figure's (`Pose.size`), so a small body
  * reaches up to a table that a tall one bends to. The desk of `Write` is the seat's, and a seat is as big as who sits on it.
+ *
+ * And two jobs done with a thing of the library's that were posed to it from the start: a bar borne down on (`Lever`),
+ * a kettle tipped over a cup (`Pour`).
  */
 
 const sin = Math.sin;
 const cos = Math.cos;
 /** A short dip and back with its lowest point at `at`: a knock, a cut. Down in `w` seconds, up again in rather more. */
 const dip = (t: number, at: number, w: number) => (t < at ? smoothstep(at - w, at, t) : 1 - smoothstep(at, at + 1.6 * w, t));
-const unit = (v: V3): V3 => {
+export const unit = (v: V3): V3 => {
   const l = Math.hypot(...v);
   return [v[0] / l, v[1] / l, v[2] / l];
 };
@@ -259,6 +262,99 @@ export const CHORES: Record<string, ClipDef> = {
         p.fingers('R', 0.8, 0.62, 0.5).hand('R', 0.85).fingers('L', 0.2);
         p.foot('L', { x: 0.07, z: 0.02, yaw: 18 });
         p.foot('R', { x: -0.09, z: -0.03, yaw: 24 });
+      };
+    })(),
+  },
+
+  Lever: {
+    label: 'Lever',
+    group: 'Work',
+    duration: 3.6,
+    loop: true,
+    fn: (() => {
+      // a bar across the front of the body, its claw under the edge of a thing at the left and both hands on its long end:
+      // seated with a wiggle, borne down on, let up to bite deeper, and borne down on with the whole weight until the
+      // thing gives; then let up. How steeply the bar comes down to its claw, in degrees:
+      const slope = curve([[0, 50], [0.05, 52.5], [0.1, 50], [0.145, 53], [0.21, 38], [0.245, 40], [0.3, 39], [0.37, 46], [0.425, 50], [0.5, 27], [0.535, 30.5], [0.58, 28.5], [0.7, 29], [0.82, 47], [0.92, 51]], true);
+      const TIP: V3 = [0.36, 0.55, 0.42]; // where the claw is, and stays
+      const HEAD = [0.88, 0.47]; // the way the bar goes over the floor, from the fists to the claw
+      const REACH = 0.724, HOOK = 0.098; // the claw from the fist that has the bar's end: along the bar, and up off its line
+      // square to the bar and level: where the knuckles of a hand laid on top of it face
+      const ACROSS: V3 = [-HEAD[1], 0, HEAD[0]];
+      return (p: Pose, t: number, u: number) => {
+        const big = tall(p);
+        const bear = (50 - slope(u)) / 23;
+        const hold = pulse(u, 0.5, 0.56, 0.68, 0.74);
+        // (for a small body the bar lies flatter: its end is no higher than can be borne down on)
+        const A = (slope(u) + 0.5 * hold * sin(t * TAU * 7) - 10 * Math.max(0, -big)) * DEG;
+        const c = cos(A), s = sin(A);
+        const D: V3 = [HEAD[0] * c, -s, HEAD[1] * c];
+        const N: V3 = [HEAD[0] * s, c, HEAD[1] * s];
+        const end: V3 = [TIP[0] - REACH * D[0] - HOOK * N[0], TIP[1] - REACH * D[1] - HOOK * N[1], TIP[2] - REACH * D[2] - HOOK * N[2]];
+        const k = 0.27;
+        const mid: V3 = [end[0] + k * D[0], end[1] + k * D[1], end[2] + k * D[2]];
+        // the trunk square to the bar and over it: the weight goes down onto the hands, and the seat back from them
+        p.hips(-0.01, -0.045 - 0.085 * bear - 0.03 * Math.max(0, big), -0.02 - 0.05 * bear - 0.02 * big, 7 + 9 * bear + 3 * big, -9, 0);
+        weigh(p, 0.25 + 0.3 * bear);
+        p.spine(9 + 15 * bear + 7 * big, -9, -2 * bear);
+        p.head(14 + 5 * bear - 6 * hold, 30 - 8 * hold, 0);
+        // both hands on top of it, thumbs to each other, the elbows out
+        p.arm('R', { ...REST, shrug: 4 + 7 * bear });
+        p.reach('R', { at: at('R', end, p.size), space: 'world', point: 'grip', elbow: [1, -0.3, -0.5], roll: -60 });
+        p.grip('R', { up: D, fwd: ACROSS });
+        p.arm('L', { ...REST, shrug: 4 + 7 * bear });
+        p.reach('L', { at: at('L', mid, p.size), space: 'world', point: 'grip', elbow: [1, -0.3, -0.3], roll: -60 });
+        p.grip('L', { up: [-D[0], -D[1], -D[2]], fwd: ACROSS });
+        p.fingers('both', 1);
+        p.foot('L', { x: 0.13, z: 0.13, yaw: 22 });
+        p.foot('R', { x: -0.12, z: -0.09, yaw: 14, pitch: 12 * clamp(bear, 0, 1) });
+      };
+    })(),
+  },
+
+  Pour: {
+    label: 'Pour',
+    group: 'Act',
+    duration: 4.6,
+    loop: false,
+    fn: (() => {
+      // a kettle hung from the right fist, a cup in the left: the cup is held out, the kettle brought over it level, its
+      // elbow going up, and tipped; the stream is drawn out a little higher as the cup fills, cut off with a flick, and
+      // the kettle goes back to the side before the cup does
+      const cup = curve([[0, 0], [0.7, 1], [3.9, 1], [4.6, 0]]);
+      const over = curve([[0, 0], [0.3, 0], [1.2, 1], [3.15, 1], [4.3, 0], [4.6, 0]]);
+      const tilt = curve([[0, 0], [1.1, 0], [1.25, 6], [1.5, 31], [2.2, 35], [2.8, 39], [3.0, 12], [3.12, -4], [3.3, 0], [4.6, 0]]);
+      const PSI = 58 * DEG; // the spout points across to the cup, this far left of straight ahead
+      const AHEAD = 0.165, UNDER = 0.11; // the tip of the spout from the fist: out along the handle, and down under it
+      const RIM = 0.057; // the mouth of the cup over the hand that has it
+      return (p: Pose, t: number) => {
+        stand(p);
+        const b = p.size / 0.963;
+        const v = clamp(cup(t), 0, 1), w = clamp(over(t), 0, 1), th = tilt(t) * DEG;
+        const run = smoothstep(1.1, 1.5, t) * (1 - smoothstep(2.9, 3.2, t));
+        const drawn = 0.035 * pulse(t, 1.6, 2.3, 2.6, 2.95);
+        // where the spout points over the floor, and the handle (out past the thumb) and the hang of the kettle (down the forearm) as it is tipped
+        const psi = PSI * smoothstep(0, 0.7, w);
+        const H: V3 = [sin(psi), 0, cos(psi)];
+        const Y: V3 = [H[0] * cos(th), -sin(th), H[2] * cos(th)];
+        const Z: V3 = [-H[0] * sin(th), -cos(th), -H[2] * sin(th)];
+        // the cup before the belly, giving a little as it fills; the tip of the spout comes to just short of its middle and a hand's breadth over it
+        const C: V3 = [-0.03 * b, 0.96 * b - 0.008 * run, 0.33 * b];
+        const back = 0.02 + 0.05 * (1 - run);
+        const tip: V3 = [C[0] - back * H[0], C[1] + RIM + 0.045 + 0.04 * (1 - run) + drawn, C[2] - back * H[2]];
+        const G: V3 = [tip[0] - AHEAD * Y[0] - UNDER * Z[0], tip[1] - AHEAD * Y[1] - UNDER * Z[1], tip[2] - AHEAD * Y[2] - UNDER * Z[2]];
+        // both hands out in front with a weight in them: the seat goes back a little, and the weight off the side that lifts
+        p.hips(0, -0.03 - 0.008 * w, -0.014 * v - 0.012 * w, 1.5 * w, 0, 0);
+        weigh(p, 0.35 * w);
+        p.spine(3 * v + 4 * run, -3 * w, 0);
+        p.head(16 * v + 7 * run - 5 * pulse(t, 3.3, 3.6, 3.9, 4.3), 3 - 6 * w, 0);
+        p.arm('L', REST);
+        p.reach('L', { at: at('L', C, p.size), space: 'world', point: 'grip', elbow: [0.8, -1, -0.1], mix: v });
+        p.grip('L', { up: [0, 1, 0], fwd: [0, 0, 1] });
+        p.arm('R', { ...REST, shrug: 9 * w });
+        p.reach('R', { at: at('R', G, p.size), space: 'world', point: 'grip', elbow: mix3([0.7, -1, -0.2], [0.8, 0.5, 0.3], smoothstep(0.2, 0.8, w)), mix: w });
+        p.grip('R', { fwd: Z, up: Y, lead: 'fwd' });
+        p.fingers('L', lerp(0.45, 0.7, smoothstep(0, 0.2, t))).fingers('R', 1);
       };
     })(),
   },
