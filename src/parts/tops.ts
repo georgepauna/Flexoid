@@ -4,7 +4,7 @@ import { loft, sweep } from '../core/builder';
 import { DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ball, facing, xf } from '../core/prims';
 import { Ctx, Cover, registerPart } from './types';
-import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, joint, LAYER, near, patch, piping, pleatLines, ridge, rivets, shoulderCaps, skinAt, skirt, skirtLines, spread, strokes, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, OWN_THIGH, joint, LAYER, near, patch, piping, pleatLines, ridge, rivets, shoulderCaps, skinAt, skirt, skirtLines, spread, strokes, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
 import { buckle } from './bottoms';
 import { INSIDE_POCKETS, insidePocket } from './pockets';
 
@@ -746,7 +746,7 @@ registerPart({
     strokes(c, 'ink', 'torso', fit, [[yoke, yoke, BACK - 1.05, BACK + 1.05]], { taper: false, width: 0.002, n: 12 });
     // the skirt hangs in a few heavy knife folds
     // the back stays with the hips over the seat: passed to the legs at the hip joint, a stride brought the trousers' seat through it
-    const shape = { top: t.sOf(waist), hem: 0.06, offset: O, flare: 0.3, pleats: 6, pleatDepth: 0.04, sharp: true, cols: 48, clear: 0.034, seat: 0.09, bloom: 0.005 };
+    const shape = { top: t.sOf(waist), hem: 0.06, offset: O, flare: 0.3, pleats: 6, pleatDepth: 0.04, sharp: true, cols: 48, clear: 0.034, seat: 0.09, bloom: 0.005, ...OWN_THIGH };
     skirt(c, 'main', shape);
     skirt(c, 'trim', { ...shape, range: [0.945, 1], extra: 0.003 });
     skirt(c, 'trim', { ...shape, range: [0.9, 0.918], extra: 0.002, lip: 0 });

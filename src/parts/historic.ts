@@ -9,7 +9,7 @@ import { Ctx, Cover, Side, themed } from './types';
 import { ITEM } from '../carry';
 import type { CarryId } from '../carry';
 import { beltPouch } from './pockets';
-import { BACK, band, creases, finer, FRONT, frontLayer, HIP_LENGTH, INK, joint, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skinAt, outsideThighs, skirt, skirtLines, SkirtOpts, pleatLines, spread, Stroke, strokes, topEase, topLayer, torsoEase, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, creases, finer, FRONT, frontLayer, HIP_LENGTH, INK, OWN_THIGH, joint, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skinAt, outsideThighs, skirt, skirtLines, SkirtOpts, pleatLines, spread, Stroke, strokes, topEase, topLayer, torsoEase, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bodyLines, buttons, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, torsoCover, vneck } from './tops';
 import { legLines, outer } from './bottoms';
 import { backScale, baldric, onTorso, Pt, ribbon, slung, stand as backStand, torsoSkin } from './back';
@@ -316,7 +316,7 @@ registerPart({
     });
     if (!c.ragged) cuffs(c, 'under', wrist, us(0, wrist) - 0.0005, 0.03, 0.0035);
     // the skirt of the mail ends in points
-    const mail = { top: t.sOf(waist), hem: d.hipY - 0.19, offset: O, flare: 0.03, cols: 48, ...HIP_LENGTH, bloom: 0.009, stiff: 0.1, rows: 14, hemFn: (th: number) => 0.03 * Math.abs((((th * 8) / TAU) % 1) * 2 - 1) };
+    const mail = { top: t.sOf(waist), hem: d.hipY - 0.19, offset: O, flare: 0.03, cols: 48, ...HIP_LENGTH, bloom: 0.009, rows: 14, hemFn: (th: number) => 0.03 * Math.abs((((th * 8) / TAU) % 1) * 2 - 1) };
     skirt(c, 'mail', mail);
     for (const v of [0.3, 0.56, 0.8]) skirt(c, 'ink', { ...mail, range: [v, v + 0.012], extra: 0.0012, lip: 0, theta: [BACK - 1.9 + v, BACK - 0.5 + v] });
     for (const v of [0.42, 0.68]) skirt(c, 'ink', { ...mail, range: [v, v + 0.012], extra: 0.0012, lip: 0, theta: [BACK + 0.6 - v, BACK + 1.8 - v] });
@@ -477,7 +477,7 @@ registerPart({
     bodyLines(c, 'ink', fit, waist, { armpit: true });
     // it falls to above the knee in soft folds; a ragged one has lost its hem, a torn one a corner
     const hem = c.d.hipY - c.d.legU + 0.075;
-    const shape = { top: t.sOf(waist), hem, offset: S, flare: 0.16, pleats: 7, pleatDepth: 0.016, cols: 44, clear: 0.028, bloom: 0.006, hemFn: c.torn ? (th: number) => 0.09 * near(th, FRONT - 0.9, 0.7) : undefined };
+    const shape = { top: t.sOf(waist), hem, offset: S, flare: 0.16, pleats: 7, pleatDepth: 0.016, cols: 44, clear: 0.028, bloom: 0.006, ...OWN_THIGH, hemFn: c.torn ? (th: number) => 0.09 * near(th, FRONT - 0.9, 0.7) : undefined };
     skirt(c, 'main', shape);
     if (!c.ragged) skirt(c, 'trim', { ...shape, range: [0.95, 1], extra: 0.002 });
     skirtLines(c, 'ink', shape, pleatLines(shape), [0.12, 0.9]);
@@ -778,7 +778,7 @@ registerPart({
     // caught up at the left hip and tucked into the waistband, out of the mud and out of the way of the work
     const AT = FRONT - 0.85;
     const up = (th: number) => 0.43 * Math.pow(near(th, AT, 1.3), 1.25);
-    const shape: SkirtOpts = { top: torso.sOf(top), hem: 0.13, offset: LAYER.bottom, flare: slip ? 0.3 : 0.38, pleats: 7, pleatDepth: slip ? 0.012 : 0.03, cols: 56, clear: slip ? 0.006 : undefined, hemFn: (th) => -up(th) };
+    const shape: SkirtOpts = { top: torso.sOf(top), hem: 0.13, offset: LAYER.bottom, flare: slip ? 0.3 : 0.38, pleats: 7, pleatDepth: slip ? 0.012 : 0.03, cols: 56, clear: slip ? 0.006 : undefined, ...OWN_THIGH, hemFn: (th) => -up(th) };
     skirt(c, 'main', shape);
     if (!c.ragged) skirt(c, 'band', { ...shape, range: [0.94, 1], extra: 0.003 });
     band(c, 'band', 'torso', top - 0.04, top + 0.004, LAYER.bottom, 0.0045);
