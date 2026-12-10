@@ -74,6 +74,8 @@ export interface HandleGrasp extends GraspBase {
   thick?: number;
   /** The fist may lie on it either way round, the thumb to one end or the other: the handle of a case or a bucket, a rail, a rung. */
   either?: boolean;
+  /** With `round`: how far to either side of `front` the knuckles may face when it is taken, degrees (default 180: from all sides). A case's handle is taken from above it and from either side, not from inside the case. */
+  arc?: number;
 }
 
 export interface Handling {
@@ -89,6 +91,23 @@ export interface Handling {
   up?: P3;
   /** Carried that way up, as far as a wrist turns: a cup, a bowl, a tray, a candle. */
   level?: boolean;
+  /** Where its weight is (default: the middle of its `box`, or its origin): what hangs under a hand that lets it (`hanging`). */
+  weight?: P3;
+  /** Kilograms. */
+  mass?: number;
+  /** The room it takes up: its middle (default its origin) and its size. What it is kept clear of the world by while it is in a hand, where the world can say (`Terrain.overlap`, `sweep`). */
+  box?: { at?: P3; size: P3 };
+  /** Other ways it lies, by name (`put(hand, at, { lie: 'flat' })`): the point it lies on and the way that is up then, as `base` and `up` are for the way it stands. */
+  lies?: Record<string, { base: P3; up: P3 }>;
+  /** Points of it by name, for a hand or the eyes to go to (`spot(thing, 'clasp')`). */
+  spots?: Record<string, P3>;
+  /**
+   * Where on it somebody sits (a chair, a couch, a bench, a ledge): the top of the seat under the middle of the hips,
+   * and the way the sitter faces, degrees about its up from its own +Z (default 0). `tuck`: metres the sitter draws
+   * it in after sitting down, the way the sitter faces (a chair that stands pulled out from a table), and pushes it
+   * back by before getting up. `performer.sit(thing)` takes the nearest free one.
+   */
+  seats?: { at: P3; turn?: number; tuck?: number }[];
 }
 
 /** Says how a thing is handled, and gives the thing back. */
@@ -98,6 +117,17 @@ export function handled<T extends Object3D>(thing: T, how: Handling): T {
 }
 /** What a thing has said of itself, if anything. */
 export const handlingOf = (thing: Object3D | null | undefined): Handling | null => (thing?.userData.handling as Handling | undefined) ?? null;
+/** A named point of a thing (its `spots`), wherever the thing is now: something to look at or reach for. */
+export function spot(thing: Object3D, name: string): () => Vector3 {
+  const p = handlingOf(thing)?.spots?.[name];
+  if (!p) throw new Error(`This thing has no spot "${name}" (handled(thing, { spots }))`);
+  const out = new Vector3();
+  return () => (thing.updateWorldMatrix(true, false), thing.localToWorld(out.set(p[0], p[1], p[2])));
+}
+/** Where its weight is, in its own space. */
+export function weightOf(how: Handling | null, out = new Vector3()): Vector3 {
+  return out.set(...(how?.weight ?? how?.box?.at ?? [0, 0, 0]));
+}
 
 /** A hand on a thing: where the hand's own bone is and how it is turned, in the thing's own space, and the fingers. */
 export interface Grip {
@@ -270,19 +300,26 @@ export function gripOn(rig: Rig, hand: Hand, thing: Object3D | null, grasp: Gras
  * the body's own left, in the scene), and near. A hand comes at a thing from above or from its own side, palm down or
  * inwards; palm up from underneath is the last way it takes hold. Tries every grasp the hand may use, a `round` one
  * from all sides and one that goes `either` way both ways.
+ *
+ * With `as`, for the thing as it will be and not as it is: its origin `at` and its `turn` in the scene (where it is to
+ * be put down), and with `as.grip` only as far as a hand that has it already can change its hold without letting go:
+ * the same grasp, the fist the same way round, turned about a `round` one.
  */
-export function bestGrip(rig: Rig, hand: Hand, thing: Object3D, from: Vector3, left?: Vector3): Grip {
-  const grasps = graspsFor(thing, hand), s = hand === 'L' ? 1 : -1;
-  if (!grasps.length) return gripOn(rig, hand, thing, null);
+export function bestGrip(rig: Rig, hand: Hand, thing: Object3D, from: Vector3, left?: Vector3, as?: { at: Vector3; turn: Quaternion; grip?: Grip }): Grip {
+  const grasps = as?.grip ? [as.grip.grasp!] : graspsFor(thing, hand), s = hand === 'L' ? 1 : -1;
+  if (!grasps.length || !grasps[0]) return as?.grip ?? gripOn(rig, hand, thing, null);
   thing.updateWorldMatrix(true, false);
-  const turn = thing.getWorldQuaternion(new Quaternion()), at = new Vector3(), arm = new Vector3(), axis = new Vector3();
+  const turn = as ? as.turn : thing.getWorldQuaternion(new Quaternion()), at = new Vector3(), arm = new Vector3(), axis = new Vector3();
   let best: Grip | null = null, most = -Infinity;
   for (const grasp of grasps) {
-    const spins = grasp.round ? 16 : 1, rolls = 'handle' in grasp ? (grasp.either ? 2 : 1) : grasp.palm ? 1 : 12;
+    const spins = grasp.round ? 16 : 1, rolls = as?.grip ? 1 : 'handle' in grasp ? (grasp.either ? 2 : 1) : grasp.palm ? 1 : 12;
+    // (a handle that is not free all round: over the arc it is)
+    const arc = 'handle' in grasp && grasp.round && grasp.arc !== undefined && grasp.arc < 180 ? (grasp.arc * Math.PI) / 180 : 0;
     for (let i = 0; i < spins; i++)
       for (let j = 0; j < rolls; j++) {
-        const grip = gripOn(rig, hand, thing, grasp, (i / spins) * Math.PI * 2, (j / rolls) * Math.PI * 2);
-        thing.localToWorld(at.copy(grip.position));
+        const grip = gripOn(rig, hand, thing, grasp, arc ? (i / (spins - 1) - 0.5) * 2 * arc : (i / spins) * Math.PI * 2, as?.grip ? as.grip.roll : (j / rolls) * Math.PI * 2);
+        if (as) at.copy(grip.position).applyQuaternion(turn).add(as.at);
+        else thing.localToWorld(at.copy(grip.position));
         const far = arm.copy(at).sub(from).length();
         arm.divideScalar(far || 1);
         _q.copy(turn).multiply(grip.quaternion);
@@ -312,10 +349,10 @@ const _u = new Vector3(), _a = new Vector3(), _x = new Vector3(), _h = new Vecto
  * A thing with no side of its own (taken by a grasp that is the same all round, and drunk from, if at all, at its
  * middle: a cup with a straw, a ball) is turned for the hand instead: so that the hand on it lies along `along`.
  * With `any`, so is every thing taken by a grasp that is the same all round, whatever side it is eaten from: when it
- * is held out or put down, and not kept for oneself.
+ * is held out or put down, and not kept for oneself. `own`: the thing's own way up to use in place of its `up` (one of its `lies`).
  */
-export function thingTurn(thing: Object3D | null, grip: Grip | null, hand: Hand, up: Vector3, toward: Vector3, out = new Quaternion(), along?: Vector3, any = false): Quaternion {
-  const how = handlingOf(thing), u = v3(how?.up, [0, 1, 0]).normalize();
+export function thingTurn(thing: Object3D | null, grip: Grip | null, hand: Hand, up: Vector3, toward: Vector3, out = new Quaternion(), along?: Vector3, any = false, own?: P3): Quaternion {
+  const how = handlingOf(thing), u = v3(own ?? how?.up, [0, 1, 0]).normalize();
   // its own side that is turned there: where the mouth is from its middle, level
   let a = pointFor(thing, grip, hand, how?.mouth ?? [0, 0, -1]), sided = !!how?.mouth;
   a.addScaledVector(u, -a.dot(u));

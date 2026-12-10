@@ -228,16 +228,19 @@ export function clampArm(right: boolean, collar: Quaternion, upper: Quaternion, 
   const a = clampShoulder(right, collar, upper), b = clampForearm(right, lower, hand);
   return a || b;
 }
-/** The first half of `clampArm`: the collar bone and the upper arm. */
-export function clampShoulder(right: boolean, collar: Quaternion, upper: Quaternion): boolean {
+/**
+ * The first half of `clampArm`: the collar bone and the upper arm. `soft: 0` holds only what is past the range and
+ * leaves alone what is inside it, however near its end (an arm solved to a point is not to be moved off it for that).
+ */
+export function clampShoulder(right: boolean, collar: Quaternion, upper: Quaternion, soft = SOFT): boolean {
   let moved = false;
   const c = right ? mirrored(collar, new Quaternion()) : collar.clone();
-  const shrug = 2 * Math.acos(Math.min(1, Math.abs(c.w))) * DEG, most = held('collar', 'shrug', shrug);
+  const shrug = 2 * Math.acos(Math.min(1, Math.abs(c.w))) * DEG, most = held('collar', 'shrug', shrug, undefined, soft);
   if (shrug - most > 1e-4) (c.slerp(_q.identity(), 1 - most / shrug), (moved = true));
   const u = _a.copy(c).multiply(right ? mirrored(upper, _b) : upper).clone();
   _d.set(1, 0, 0).applyQuaternion(u);
   const behind = Math.asin(Math.min(1, Math.max(-1, -_d.z))) * DEG, across = Math.asin(Math.min(1, Math.max(-1, -_d.x))) * DEG;
-  const b1 = held('shoulder', 'behind', behind), a1 = held('shoulder', 'across', across);
+  const b1 = held('shoulder', 'behind', behind, undefined, soft), a1 = held('shoulder', 'across', across, undefined, soft);
   if (behind - b1 > 1e-4 || across - a1 > 1e-4) {
     // where it points, taken to the nearest place it can: what is left of its length goes to the way up or down it had
     const z = -Math.sin(b1 / DEG), x = -Math.sin(a1 / DEG);
@@ -253,7 +256,7 @@ export function clampShoulder(right: boolean, collar: Quaternion, upper: Quatern
     moved = true;
   }
   apartAbout(u, AX, m);
-  const roll = held('shoulder', 'roll', m[0], rollRange(_d.set(1, 0, 0).applyQuaternion(u)));
+  const roll = held('shoulder', 'roll', m[0], rollRange(_d.set(1, 0, 0).applyQuaternion(u)), soft);
   if (Math.abs(roll - m[0]) > 1e-4) (together(roll, m[1], m[2], m[3], AX, u), (moved = true));
   if (moved) {
     const local = c.clone().invert().multiply(u);
@@ -299,6 +302,18 @@ export function clampForearm(right: boolean, lower: Quaternion, hand: Quaternion
  */
 export const leastReach = (upper: number, lower: number, most: number): number => Math.sqrt(upper * upper + lower * lower - 2 * upper * lower * Math.cos(((180 - most) * Math.PI) / 180));
 
+/**
+ * How far an upper arm (its rotation against the chest, collar bone and all) is past what a shoulder does, degrees:
+ * behind the body, across it, or turned about itself. 0 inside its ranges. What an arm solved to a point asks of its
+ * elbow's side: the side that leaves this 0 is one the shoulder has.
+ */
+export function shoulderOver(arm: Quaternion, right: boolean): number {
+  const q = right ? mirrored(arm, _a) : _a.copy(arm);
+  _d.set(1, 0, 0).applyQuaternion(q);
+  const behind = Math.asin(Math.min(1, Math.max(-1, -_d.z))) * DEG, across = Math.asin(Math.min(1, Math.max(-1, -_d.x))) * DEG;
+  const range = rollRange(_d), roll = apartAbout(q, AX, m)[0];
+  return Math.max(0, behind - rangeOf('shoulder', 'behind').max, across - rangeOf('shoulder', 'across').max, roll - range.max, range.min - roll);
+}
 /** How far an upper arm (its rotation against the chest, collar bone and all) is turned about itself beyond what it turns there, degrees: 0 within its range, and signed for the left arm (the right's is seen as the left). */
 export function shoulderWrung(arm: Quaternion, right: boolean): number {
   const q = right ? mirrored(arm, new Quaternion()) : arm, range = rollRange(_d.set(1, 0, 0).applyQuaternion(q)), roll = apartAbout(q, AX, m)[0];
@@ -314,6 +329,28 @@ export function wristStrain(right: boolean, lower: Quaternion, hand: Quaternion)
   apartAbout(right ? mirrored(hand, _b) : hand, AX, m);
   const over = (joint: string, what: string, v: number, r = rangeOf(joint, what)) => Math.max(0, r.min - v, v - r.max);
   return over('forearm', 'turn', fore + m[0]) + over('wrist', 'bend', -m[3]) + over('wrist', 'side', -m[2]);
+}
+/**
+ * The turn of a hand about the forearm's length given to the forearm's own bone: a hand is turned over by the forearm,
+ * and the wrist only bends. Both stay where they are in the scene.
+ */
+export function forearmTakes(lower: Quaternion, hand: Quaternion): void {
+  const turn = apartAbout(hand, AX, m)[0] / DEG;
+  if (Math.abs(turn) < 1e-5) return;
+  lower.multiply(_q.setFromAxisAngle(AX, turn));
+  hand.premultiply(_q.invert());
+}
+/** A wrist's easy range, degrees: what it bends to with a thing in the hand before the hand's own turn gives instead. */
+export const WRIST_EASY = { bend: 50, side: 22 };
+/** A hand brought into the wrist's easy range (`WRIST_EASY`), by its bend and its bend sideways alone. Gives true if it moved it. */
+export function easeWrist(right: boolean, hand: Quaternion): boolean {
+  const h = right ? mirrored(hand, new Quaternion()) : hand.clone();
+  apartAbout(h, AX, m);
+  const bend = eased(-m[3], -WRIST_EASY.bend, WRIST_EASY.bend), aside = eased(-m[2], -WRIST_EASY.side, WRIST_EASY.side);
+  if (Math.abs(bend + m[3]) + Math.abs(aside + m[2]) < 1e-3) return false;
+  together(m[0], m[1], -aside, -bend, AX, h);
+  hand.copy(right ? mirrored(h, _b) : h);
+  return true;
 }
 /** How far a forearm's own bone is turned about itself, degrees (the wrist's bone has the rest of the forearm's turn). */
 export const forearmTurn = (lower: Quaternion): number => apartAbout(lower, AX, m)[0];

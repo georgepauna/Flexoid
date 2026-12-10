@@ -1,51 +1,9 @@
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { ACESFilmicToneMapping, AgXToneMapping, AnimationClip, AnimationMixer, Box3, BufferGeometry, DataTexture, DirectionalLight, Group, Line, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, NoToneMapping, Object3D, Points, Quaternion, Raycaster, ReinhardToneMapping, Scene, ShaderChunk, ShaderLib, SkinnedMesh, Sprite, Vector3 } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { AnimationMixer, Group, Object3D, Quaternion, Vector3 } from 'three';
 import '../src/node';
 import * as FLEXOID from '../src/index';
-import { spread } from '../src/game/bake';
-import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
-import { Lie, thin, ThinMesh } from '../src/game/simplify';
-import { AGES, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, HELPER_BONES, HUNG, INK_ID, inkRole, inkRoles, isHanded, ITEM, itemHand, LEADS, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, reachEnd, reachTo, RESPONSES, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS, wornParts } from '../src';
-
-const BODIES: Record<string, Partial<BodyParams>> = {
-  default: {},
-  smallest: Object.fromEntries(BODY_PARAMS.map((p) => [p.key, p.min])),
-  largest: Object.fromEntries(BODY_PARAMS.map((p) => [p.key, p.max])),
-  chibi: { height: 1.2, headSize: 1.6, legLength: 0.8, belly: 0.6 },
-};
-
-function check(f: Flexoid, what: string): void {
-  let meshes = 0;
-  f.object.traverse((o) => {
-    if (!(o instanceof SkinnedMesh)) return;
-    meshes++;
-    const g = o.geometry;
-    const pos = g.getAttribute('position');
-    const nor = g.getAttribute('normal');
-    const sw = g.getAttribute('skinWeight');
-    const si = g.getAttribute('skinIndex');
-    expect(pos.count, `${what}: ${o.name} has vertices`).toBeGreaterThan(0);
-    for (let i = 0; i < pos.count; i++) {
-      const ok = isFinite(pos.getX(i)) && isFinite(pos.getY(i)) && isFinite(pos.getZ(i)) && isFinite(nor.getX(i)) && isFinite(nor.getY(i)) && isFinite(nor.getZ(i));
-      if (!ok) throw new Error(`${what}: ${o.name} vertex ${i} is not finite`);
-      const n = Math.hypot(nor.getX(i), nor.getY(i), nor.getZ(i));
-      if (Math.abs(n - 1) > 1e-3) throw new Error(`${what}: ${o.name} normal ${i} has length ${n}`);
-      const w = sw.getX(i) + sw.getY(i) + sw.getZ(i) + sw.getW(i);
-      if (Math.abs(w - 1) > 1e-4) throw new Error(`${what}: ${o.name} weights of vertex ${i} sum to ${w}`);
-      if (Math.max(si.getX(i), si.getY(i), si.getZ(i), si.getW(i)) >= f.skeleton.bones.length) throw new Error(`${what}: ${o.name} bone index out of range`);
-    }
-    const idx = g.index!;
-    expect(idx.count % 3, `${what}: ${o.name} index count`).toBe(0);
-    for (let i = 0; i < idx.count; i++) if (idx.getX(i) >= pos.count) throw new Error(`${what}: ${o.name} index out of range`);
-    expect(Array.isArray(o.material), `${what}: ${o.name} has one material`).toBe(false);
-  });
-  expect(meshes).toBeGreaterThan(0);
-}
-
-/** Side of a material's colour texture, pixels. */
-const side = (m: MeshStandardMaterial) => (m.map!.image as { width: number }).width;
+import { Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody } from '../src';
+import { BODIES } from './kit';
 
 describe('animation', () => {
   it('bakes every clip with finite, loopable keys', () => {
@@ -927,11 +885,12 @@ describe('somewhere to sit', () => {
         const on = CLIP_INFO[name].seat!.on;
         const c = f.contacts(name)!;
         const skin = skinIn(f, name);
+        // (to the nearest corner of the skin: those of a sole are a centimetre apart)
         const off = (pt: number[]) => skin.reduce((d, p) => Math.min(d, Math.hypot(p.x - pt[0], p.y - pt[1], p.z - pt[2])), Infinity);
         for (const side of SIDES) {
           const { heel, ball } = c.feet[side];
-          expect(off(heel), `${what} ${side}: under the ankle, on the sole`).toBeLessThan(0.005);
-          expect(off(ball), `${what} ${side}: under the ball, on the sole`).toBeLessThan(0.005);
+          expect(off(heel), `${what} ${side}: under the ankle, on the sole`).toBeLessThan(0.008);
+          expect(off(ball), `${what} ${side}: under the ball, on the sole`).toBeLessThan(0.008);
           expect(ball[2], `${what} ${side}: toes ahead`).toBeGreaterThan(heel[2]);
           const g = grip(f, side);
           if (on === 'ground') g.y = 0;
@@ -997,7 +956,8 @@ describe('somewhere to sit', () => {
     everyone((f, who) => {
       const K = f.rig.K;
       const c = f.contacts('Ride')!;
-      const crotch = (time: number) => lowest(skinIn(f, 'Ride', time).filter((p) => Math.abs(p.x) < 0.05 * K && Math.abs(p.z - c.seat[2]) < 0.2 * K));
+      // (the middle of the body alone: the tops of the thighs beside it go with the legs, down the mount's flanks)
+      const crotch = (time: number) => lowest(skinIn(f, 'Ride', time).filter((p) => Math.abs(p.x) < 0.025 * K && Math.abs(p.z - c.seat[2]) < 0.2 * K));
       const lows = Array.from({ length: 14 }, (_, i) => crotch((i / 14) * CLIP_INFO.Ride.duration));
       expect(Math.abs(lows[0] - c.seat[1]), `${who}: the saddle against the skin`).toBeLessThan(0.025);
       expect(Math.abs((Math.max(...lows) - Math.min(...lows)) / 2 - c.bounce!), `${who}: up and down`).toBeLessThan(0.004);
@@ -1328,7 +1288,7 @@ describe('a hand taken to a point', () => {
     expect(f.getBone('RightHand').getWorldQuaternion(new Quaternion()).angleTo(turn)).toBeLessThan(1e-4);
     expect(f.getBone('RightLowerArm').getWorldPosition(new Vector3()).distanceTo(elbow), 'the elbow goes along, not round').toBeLessThan(0.12);
     // drawn in close, the elbow folds as an elbow does: about its hinge, and down and back, not up in front of the hand
-    const near = was.clone().add(new Vector3(0, 0, -0.3).applyQuaternion(f.object.quaternion));
+    const near = was.clone().add(new Vector3(0, 0, -0.25).applyQuaternion(f.object.quaternion));
     expect(reachTo(f, 'R', near)).toBeLessThan(1e-4);
     const fold = f.getBone('RightLowerArm').quaternion;
     expect(Math.hypot(fold.x, fold.z), 'a hinge').toBeLessThan(1e-6);
@@ -1336,6 +1296,8 @@ describe('a hand taken to a point', () => {
     const at = f.getBone('RightLowerArm').getWorldPosition(new Vector3());
     expect(at.z, 'behind the hand').toBeLessThan(f.getBone('RightHand').getWorldPosition(new Vector3()).z);
     expect(at.y, 'under the shoulder').toBeLessThan(f.getBone('RightUpperArm').getWorldPosition(new Vector3()).y - 0.1 * f.rig.K);
+    // drawn in further the wrist would be in the chest: the hand stops short of it, and the distance left is told
+    expect(reachTo(f, 'R', was.clone().add(new Vector3(0, 0, -0.3).applyQuaternion(f.object.quaternion)))).toBeGreaterThan(0.02);
     // on a clip that stands still the mixer writes nothing: part of the way stays part of the way, frame after frame
     for (let i = 0; i < 4; i++) {
       f.update(0);

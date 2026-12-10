@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
+import { hipSkin, HipSkin } from '../body/hip';
 import { BONE_COUNT, BONE_INDEX, BONE_NAMES, BONE_PARENT, BoneName, Skin } from '../core/bones';
 import { Rig } from '../core/rig';
 import { Tube } from '../core/tube';
@@ -64,10 +65,12 @@ const _p = new Vector3();
 const _v = new Vector3();
 const _skin: Skin = new Float32Array(BONE_COUNT);
 
-/** A point of a body tube's surface, carried by its bones to where the frame puts it. */
-function carried(tube: Tube, t: number, theta: number, rig: Rig, bones: { at: Vector3[]; q: Quaternion[] }, out: Vector3): Vector3 {
+/** A point of a body tube's surface, carried by its bones to where the frame puts it: at the hips partly by the thighs, as the skin is (`hip`). */
+function carried(tube: Tube, t: number, theta: number, rig: Rig, bones: { at: Vector3[]; q: Quaternion[] }, out: Vector3, hip: HipSkin): Vector3 {
   tube.pos(t, theta, _p);
   tube.skin(t, _skin);
+  if (tube === rig.tubes.torso) hip.torso(_skin, _p);
+  else if (tube === rig.tubes.legL || tube === rig.tubes.legR) hip.leg(_skin, _p);
   out.set(0, 0, 0);
   let sum = 0;
   for (let b = 0; b < BONE_COUNT; b++) {
@@ -92,6 +95,7 @@ export function seatContacts(seat: SeatInfo, rig: Rig, frames: Frame[]): ClipCon
   const legs = [rig.tubes.legL, rig.tubes.legR];
   const p = new Vector3();
   const BACK = -Math.PI / 2;
+  const hip = hipSkin(rig.dims, rig.tubes.torso);
 
   // what the seat holds up: the lowest of the trunk's underside and, where the thighs lie on the seat, of theirs from behind the hips to short of the knees.
   // Astride, the thighs go down the mount's flanks, and the saddle is under the trunk alone.
@@ -99,9 +103,9 @@ export function seatContacts(seat: SeatInfo, rig: Rig, frames: Frame[]): ClipCon
     const b = frame === frames[0] ? bones : boneFrames(frame, rig);
     let low = Infinity;
     const torso = rig.tubes.torso;
-    for (let i = 0; i <= 12; i++) for (let k = 0; k < 24; k++) low = Math.min(low, carried(torso, torso.m('crotch') + (i / 12) * (torso.m('hips') - torso.m('crotch')), (k / 24) * Math.PI * 2, rig, b, p).y);
+    for (let i = 0; i <= 12; i++) for (let k = 0; k < 24; k++) low = Math.min(low, carried(torso, torso.m('crotch') + (i / 12) * (torso.m('hips') - torso.m('crotch')), (k / 24) * Math.PI * 2, rig, b, p, hip).y);
     if (seat.on === 'saddle') return low;
-    for (const leg of legs) for (let i = 0; i <= 8; i++) for (let k = -4; k <= 4; k++) low = Math.min(low, carried(leg, leg.m('hip') + (i / 8) * 0.6 * (leg.m('knee') - leg.m('hip')), BACK + k * 0.2, rig, b, p).y);
+    for (const leg of legs) for (let i = 0; i <= 8; i++) for (let k = -4; k <= 4; k++) low = Math.min(low, carried(leg, leg.m('hip') + (i / 8) * 0.6 * (leg.m('knee') - leg.m('hip')), BACK + k * 0.2, rig, b, p, hip).y);
     return low;
   };
   const top = seat.on === 'ground' ? 0 : under(frames[0]);
@@ -128,7 +132,7 @@ export function seatContacts(seat: SeatInfo, rig: Rig, frames: Frame[]): ClipCon
     out.depth = num(calf - hips.z);
     const torso = rig.tubes.torso;
     const hind = new Vector3(0, 0, Infinity);
-    for (let i = 0; i <= 24; i++) if (carried(torso, torso.m('hips') + (i / 24) * (torso.m('shoulder') - torso.m('hips')), BACK, rig, bones, p).z < hind.z) hind.copy(p);
+    for (let i = 0; i <= 24; i++) if (carried(torso, torso.m('hips') + (i / 24) * (torso.m('shoulder') - torso.m('hips')), BACK, rig, bones, p, hip).z < hind.z) hind.copy(p);
     out.back = round(hind);
   }
   if (seat.on === 'saddle') {
@@ -139,7 +143,7 @@ export function seatContacts(seat: SeatInfo, rig: Rig, frames: Frame[]): ClipCon
     legs.forEach((leg, s) => {
       const at = leg.m('knee');
       for (let i = -5; i <= 5; i++) for (let k = 0; k < 24; k++) {
-        carried(leg, at + (i / 25) * (i < 0 ? at - leg.m('hip') : leg.m('ankle') - at), (k / 24) * Math.PI * 2, rig, bones, p);
+        carried(leg, at + (i / 25) * (i < 0 ? at - leg.m('hip') : leg.m('ankle') - at), (k / 24) * Math.PI * 2, rig, bones, p, hip);
         inner[s] = s ? Math.max(inner[s], p.x) : Math.min(inner[s], p.x);
       }
     });

@@ -1,0 +1,124 @@
+// Runs the tests of what a change touches, in place of the whole suite.
+//   npm run test:touched             what differs from the last commit, and files not yet added
+//   npm run test:touched -- main     what the branch has changed since it left main, as well
+//   npm run test:touched -- --list   says what it would run and why, and runs nothing
+//   npm run test:touched -- --check  goes through AREAS as if every file had changed: every test it names is there
+// AREAS says which tests are of which file: the tests that are about it, not every test that would notice. A target
+// is a test file (`perform`), one `describe` of it (`animation: a hand taken to a point`), or the tests of a
+// `describe` whose names begin a certain way (`catalogue: catalogue: every hat builds`). Every line that matches a
+// changed file counts. A source file that no line names runs everything: give it a line.
+// `docs/DEVELOPMENT.md`, "Tests", says when the whole suite is still due.
+import { execSync, spawnSync } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
+
+const ALL = '*';
+/** The tests that build every part of a slot, pristine and worn out. */
+const slots = (...names) => names.flatMap((s) => [`catalogue: catalogue: every ${s} builds`, `wear: condition: every ${s} builds`]);
+const AREAS = [
+  // the body under everything, and how the tests are run
+  [/^src\/(Flexoid|index|node)\.ts$|^src\/core\/(rig|bones|builder|params|math|prims|tube|solid|seat|weld)\.ts$|^src\/body\/(body|shoulder|lower|hip|foot)\.ts$/, [ALL]],
+  [/^(package-lock\.json|tsconfig\.json|vitest\.config\.\w+|tests\/kit\.ts)$/, [ALL]],
+  // clothes: a file of one slot is that slot built, a file of many is the catalogue built
+  [/^src\/parts\/(\w+)\.ts$/, (m) => ({ tops: slots('top'), bottoms: slots('bottom'), boots: slots('boots'), hats: slots('hat'), hair: slots('hair'), beards: slots('beard'), glasses: slots('glasses'), gloves: slots('gloves'), neck: slots('neck'), back: slots('back'), capes: [...slots('cape'), 'cloth'], limbs: [...slots('falseleg', 'falsehand', 'aid'), 'limbs'], gear: slots('arms', 'belt', 'harness', 'legs', 'neck') })[m[1]]],
+  [/^src\/parts\/(historic|modern|scifi|everyday|wear|tear|util|types|all)\.ts$/, ['catalogue: catalogue', 'catalogue: look', 'wear']],
+  [/^src\/parts\/(everyday|themes|about|clash|all)\.ts$/, ['presets', 'people: people: has ordinary people', 'people: people: draws the people', 'limbs: a limb missing: is in the catalogue']],
+  [/^src\/parts\/(pockets|things)\.ts$|^src\/carry\.ts$|^src\/anim\/(carry|handle|pockets)\.ts$/, ['carry']],
+  [/^src\/(config|presets|random|catalogue)\.ts$/, ['presets', 'limbs: a limb missing: is in the catalogue']],
+  [/^src\/person\.ts$/, ['people: people']],
+  [/^src\/limbs\.ts$/, ['limbs']],
+  [/^src\/hold\.ts$/, ['animation: things in hands', 'limbs: a limb missing: holds nothing', 'perform: flexoids that sit, handle things and say when they are done']],
+  [/^src\/handling\.ts$/, ['perform: things that say how they are handled', 'perform: things the scene has, and what the cast tells of them']],
+  // skin, paint and ink
+  [/^src\/(paint|textures|materials)\.ts$|^src\/core\/(occlusion|weather)\.ts$/, ['catalogue: look', "catalogue: paint under a game's light", 'wear: condition: goes from pristine', 'game: game build: bakes the full build']],
+  [/^src\/ink\.ts$/, ['catalogue: ink in a game scene']],
+  [/^src\/core\/bust\.ts$/, ['people: people: gives a body with a bust', 'game: live changes: keeps what hangs over a skirt']],
+  [/^src\/body\/hand\.ts$/, ['people: a bare hand', 'animation: things in hands', 'perform: things that say how they are handled']],
+  [/^src\/body\/head\.ts$|^src\/expression\.ts$/, ['face', 'export: a face that moves', 'people: people: gives people faces', 'people: people: draws a face']],
+  // files and game builds
+  [/^src\/export\.ts$/, ['export', 'face: the face a clip asks for: comes back out', 'limbs: a limb missing: is a game build', 'carry: things kept on the body: writes the carry points']],
+  [/^src\/game\/|^src\/worker\.ts$/, ['game', 'export: export', 'limbs: a limb missing: is a game build']],
+  // clips, and what is laid over them
+  [/^src\/anim\/(clips|chores|combat|moves|social|story|pose|fit|motion|gait|manner)\.ts$/, ['animation', 'limits', 'face: the face a clip asks for']],
+  [/^src\/anim\/contact\.ts$/, ['animation: somewhere to sit', 'animation: the moments of a clip']],
+  [/^src\/anim\/face\.ts$/, ['face']],
+  [/^src\/anim\/respond\.ts$/, ['animation: what a clip brings about in someone else']],
+  [/^src\/anim\/weight\.ts$/, ['animation: a body with weight']],
+  [/^src\/anim\/layer\.ts$/, ['animation: gestures over a gait', 'animation: several gestures at once', 'animation: clips asked for one right after the other']],
+  [/^src\/anim\/reach\.ts$/, ['animation: a hand taken to a point', 'limits', 'perform: an arm that reaches as an arm does', 'world']],
+  [/^src\/anim\/limits\.ts$/, ['limits', 'perform: an arm that reaches as an arm does']],
+  [/^src\/locomotion\.ts$/, ['animation: getting about', 'world']],
+  // a flexoid in a place
+  [/^src\/world\/(perform|shots|solids)\.ts$/, ['perform']],
+  [/^src\/world\/legs\.ts$/, ['world', 'limits', 'perform: an arm that reaches as an arm does', 'perform: flexoids that act']],
+  [/^src\/world\/(plant|contact|climb|carry)\.ts$|^scripts\/dev\/carrybox\.ts$/, ['world', 'limits: what a body bends to: what is laid over a clip']],
+  [/^src\/world\/room\.ts$/, ['room', 'perform: flexoids that act: two who are sent']],
+  [/^src\/world\/balance\.ts$/, ['balance']],
+  [/^src\/world\/ragdoll\.ts$/, ['ragdoll', 'limits: what a body bends to: a body gone limp', 'cloth: a cape and a hem as cloth: lies down']],
+  [/^src\/world\/cloth\.ts$/, ['cloth']],
+  // a test that changed is run itself; the rest (demo, docs, scripts, the app) has no test: `npm run typecheck`
+  [/^tests\/(\w+)\.test\.ts$/, (m) => [m[1]]],
+  [/^(demo|docs|scripts|android|\.claude|\.github|\.vscode)\/|^[^/]+\.(md|html|json|ts|cjs|mjs)$|^\.[^/]+$/, []],
+];
+
+const args = process.argv.slice(2), check = args.includes('--check'), list = check || args.includes('--list'), since = args.find((a) => !a.startsWith('--'));
+// (a flag it does not know runs nothing: a slip of the hand is not a run of the whole suite)
+const odd = args.find((a) => a.startsWith('--') && a !== '--list' && a !== '--check');
+if (odd) throw new Error(`${odd}: no such flag (--list, --check)`);
+const git = (cmd) => execSync(`git ${cmd}`, { encoding: 'utf8' }).split('\n').map((s) => s.trim()).filter(Boolean);
+const changed = new Set(check ? git('ls-files src tests scripts') : [...git('diff --name-only HEAD'), ...git('ls-files --others --exclude-standard')]);
+if (since) for (const f of git(`diff --name-only ${git(`merge-base ${since} HEAD`)[0]} HEAD`)) changed.add(f);
+
+// what each test file has: its `describe`s and the tests of each (a test made in a loop, by the part of its name that is written out)
+const files = new Map();
+for (const f of readdirSync('tests').filter((f) => f.endsWith('.test.ts'))) {
+  const has = new Map();
+  let of = null;
+  for (const line of readFileSync(`tests/${f}`, 'utf8').split('\n')) {
+    const d = /^describe\((['"])(.*)\1, /.exec(line), t = /^\s+it(?:\.\w+(?:\([^)]*\))?)?\((['"`])(.*?)(?:\$\{|%s|\1)/.exec(line);
+    if (d) has.set(d[2], (of = []));
+    else if (t && of) of.push(t[2]);
+  }
+  files.set(f.slice(0, -8), has);
+}
+
+const want = new Map(), why = [];
+let all = false;
+for (const path of [...changed].sort()) {
+  let named = false;
+  const of = new Set();
+  for (const [re, to] of AREAS) {
+    const m = re.exec(path), tests = m && (typeof to === 'function' ? to(m) : to);
+    if (!tests) continue;
+    named = true;
+    for (const t of tests) of.add(t);
+  }
+  if (!named && !path.startsWith('src/')) continue;
+  if (!named || of.has(ALL)) (all = true), why.push(`${path}: everything${named ? '' : ' (no line in AREAS names it)'}`);
+  else if (of.size) why.push(`${path}:\n    ${[...of].join('\n    ')}`);
+  for (const t of of) {
+    if (t === ALL) continue;
+    const [file, part, test] = t.split(': '), has = files.get(file), stale = (what) => new Error(`${what}, which AREAS in scripts/dev/touched.mjs names for ${path}, is not there any more`);
+    // (a test file that has been taken away is not run)
+    if (!has && path.startsWith('tests/')) continue;
+    if (!has) throw stale(`tests/${file}.test.ts`);
+    if (part && !has.has(part)) throw stale(`describe '${part}' of tests/${file}.test.ts`);
+    if (test && !has.get(part).some((name) => name.startsWith(test) || test.startsWith(name))) throw stale(`a test '${test}…' in '${part}' of tests/${file}.test.ts`);
+    // (a whole file takes in its parts, a whole `describe` its tests)
+    const names = want.get(file) ?? want.set(file, new Set()).get(file);
+    for (const p of part ? [part] : has.keys()) names.add(test ? `${p} > ${test}` : `${p} > `);
+  }
+}
+
+if (check) {
+  const none = why.filter((w) => w.endsWith('names it)'));
+  console.log(`every test AREAS names is there (${changed.size} files gone through)`);
+  if (none.length) console.log(['with no line of their own, so running everything:', ...none].join('\n  '));
+  process.exit(0);
+}
+console.log(why.length ? why.join('\n') : 'nothing changed that has a test');
+if (!all && !want.size) process.exit(0);
+const names = [...want.values()].flatMap((s) => [...s]).filter((n, _, a) => !a.some((o) => o !== n && n.startsWith(o)));
+const run = all ? [] : [...[...want.keys()].map((f) => `tests/${f}.test.ts`), '-t', `^(?:${names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`];
+console.log(`\n${list ? 'would run' : 'running'} ${all ? 'the whole suite' : `${names.length} group${names.length > 1 ? 's' : ''} of tests in ${[...want.keys()].join(', ')}`}\n`);
+if (list) process.exit(0);
+process.exit(spawnSync(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', ...run], { stdio: 'inherit' }).status ?? 1);

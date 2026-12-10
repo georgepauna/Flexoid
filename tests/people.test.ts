@@ -1,51 +1,9 @@
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { ACESFilmicToneMapping, AgXToneMapping, AnimationClip, AnimationMixer, Box3, BufferGeometry, DataTexture, DirectionalLight, Group, Line, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, NoToneMapping, Object3D, Points, Quaternion, Raycaster, ReinhardToneMapping, Scene, ShaderChunk, ShaderLib, SkinnedMesh, Sprite, Vector3 } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { Box3, MeshStandardMaterial, SkinnedMesh, Vector3 } from 'three';
 import '../src/node';
 import * as FLEXOID from '../src/index';
-import { spread } from '../src/game/bake';
-import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
-import { Lie, thin, ThinMesh } from '../src/game/simplify';
-import { AGES, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BODY_PARAMS, BodyParams, BONE_NAMES, BUILDS, BuildWorker, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLASHES, CLIP_GROUPS, CLIP_INFO, ClipName, CONDITIONS, configSchema, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, exportClips, exportGLB, Expression, FACE_OPTIONS, FACE_SHAPES, FEATURES, findClashes, fingerBones, fitClip, Flexoid, FlexoidConfig, FRAMES, gameBuffers, gameMeshes, gameSettings, gestureBones, Gestures, getPart, GRIP_NAMES, HandGrip, heldShader, HELPER_BONES, HUNG, INK_ID, inkRole, inkRoles, isHanded, ITEM, itemHand, LEADS, listParts, localWorker, lowerBody, marksPassed, mirrorCarry, PaintHold, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, reachEnd, reachTo, RESPONSES, rng, SKIN_TONES, SlotId, SLOTS, THEMES, unAces, upperBody, validateConfig, WALKS, wornParts } from '../src';
-
-const BODIES: Record<string, Partial<BodyParams>> = {
-  default: {},
-  smallest: Object.fromEntries(BODY_PARAMS.map((p) => [p.key, p.min])),
-  largest: Object.fromEntries(BODY_PARAMS.map((p) => [p.key, p.max])),
-  chibi: { height: 1.2, headSize: 1.6, legLength: 0.8, belly: 0.6 },
-};
-
-function check(f: Flexoid, what: string): void {
-  let meshes = 0;
-  f.object.traverse((o) => {
-    if (!(o instanceof SkinnedMesh)) return;
-    meshes++;
-    const g = o.geometry;
-    const pos = g.getAttribute('position');
-    const nor = g.getAttribute('normal');
-    const sw = g.getAttribute('skinWeight');
-    const si = g.getAttribute('skinIndex');
-    expect(pos.count, `${what}: ${o.name} has vertices`).toBeGreaterThan(0);
-    for (let i = 0; i < pos.count; i++) {
-      const ok = isFinite(pos.getX(i)) && isFinite(pos.getY(i)) && isFinite(pos.getZ(i)) && isFinite(nor.getX(i)) && isFinite(nor.getY(i)) && isFinite(nor.getZ(i));
-      if (!ok) throw new Error(`${what}: ${o.name} vertex ${i} is not finite`);
-      const n = Math.hypot(nor.getX(i), nor.getY(i), nor.getZ(i));
-      if (Math.abs(n - 1) > 1e-3) throw new Error(`${what}: ${o.name} normal ${i} has length ${n}`);
-      const w = sw.getX(i) + sw.getY(i) + sw.getZ(i) + sw.getW(i);
-      if (Math.abs(w - 1) > 1e-4) throw new Error(`${what}: ${o.name} weights of vertex ${i} sum to ${w}`);
-      if (Math.max(si.getX(i), si.getY(i), si.getZ(i), si.getW(i)) >= f.skeleton.bones.length) throw new Error(`${what}: ${o.name} bone index out of range`);
-    }
-    const idx = g.index!;
-    expect(idx.count % 3, `${what}: ${o.name} index count`).toBe(0);
-    for (let i = 0; i < idx.count; i++) if (idx.getX(i) >= pos.count) throw new Error(`${what}: ${o.name} index out of range`);
-    expect(Array.isArray(o.material), `${what}: ${o.name} has one material`).toBe(false);
-  });
-  expect(meshes).toBeGreaterThan(0);
-}
-
-/** Side of a material's colour texture, pixels. */
-const side = (m: MeshStandardMaterial) => (m.map!.image as { width: number }).width;
+import { AGES, BODY_PARAMS, BONE_NAMES, buildRig, BUILDS, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, FACE_OPTIONS, FEATURES, findClashes, Flexoid, FlexoidConfig, FRAMES, getPart, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, SKIN_TONES, SlotId, SLOTS, THEMES, validateConfig, WALKS } from '../src';
+import { check } from './kit';
 
 describe('people', () => {
   const wornBy = (cfg: FlexoidConfig) => {
@@ -112,7 +70,7 @@ describe('people', () => {
     // the outline of the head tells them apart from across a room: half the width at the mouth, at the nose, at the ears
     const p = new Vector3(), n = new Vector3();
     const outline = (cfg: FlexoidConfig): number[] => {
-      const f = new Flexoid({ parts: {}, detail: 0.6, ...cfg });
+      const f = new Flexoid({ parts: {}, detail: 0.6, ...cfg }, { faceResolution: 64 });
       const { head } = f.rig.tubes;
       const w = ['mouth', 'nose', 'ears', 'brow'].map((m) => (head.surf(head.m(m), 0, p, n), p.x / f.rig.K / f.rig.params.headSize));
       f.dispose();
@@ -136,7 +94,7 @@ describe('people', () => {
     expect(child[0] / child[1]).toBeLessThan(even[0] / even[1]);
     // at their defaults the new sliders leave the head as it was, and each of them moves it
     const digest = (cfg: FlexoidConfig): number => {
-      const f = new Flexoid({ parts: {}, detail: 0.6, ...cfg });
+      const f = new Flexoid({ parts: {}, detail: 0.6, ...cfg }, { faceResolution: 64 });
       let sum = 0;
       for (const m of f.getMeshes('body')) if (/head/.test(m.name)) { const at = m.geometry.getAttribute('position'); for (let i = 0; i < at.count; i++) sum += Math.abs(at.getX(i)) + 2 * at.getY(i) + 3 * at.getZ(i); }
       f.dispose();
@@ -215,9 +173,11 @@ describe('people', () => {
     const dressed = new Flexoid({ frame: 'feminine', body: { bust: 0.6 }, parts: { top: 'tee' } });
     const { bust, tubes, K } = she.rig;
     if (!bust) throw new Error('no bust');
-    // a flat chest has none, and its torso is the rings alone
+    // a flat chest has none, and there its torso is the rings alone
     expect(flat.rig.bust).toBeNull();
-    expect(flat.rig.tubes.torso.relief).toBeUndefined();
+    const chest = new Vector3(0.06, tubes.torso.sOf(tubes.torso.m('chest')), 0.1), was = chest.clone();
+    flat.rig.tubes.torso.relief!(chest);
+    expect(chest.distanceTo(was)).toBe(0);
     // fullest at the two apexes, the same on both sides, whatever lies on it: skin (0), a shirt, a stiff sheet (1)
     for (const side of [1, -1]) for (const span of [0, 0.4, 1]) expect(bust.height(side * bust.apexX, bust.apexY, span)).toBeCloseTo(bust.depth, 3);
     expect(bust.depth).toBeGreaterThan(0.03);
@@ -297,6 +257,38 @@ describe('people', () => {
     expect(full.rig.bust!.height(0, full.rig.bust!.apexY, 0)).toBe(0);
     expect(full.getBody().bust).toBe(1.5);
     for (const f of [she, flat, dressed, full]) f.dispose();
+  });
+
+  it('gives a full seat two round cheeks that stand out further and higher up, on the skin and under what is worn', () => {
+    // what is worn on the hips lies on this: where it is hindmost, and how far that stands out behind the middle of the body at its height
+    const seat = (v: number) => {
+      const { tubes: { torso }, dims, cheeks } = buildRig({ seat: v }), p = new Vector3();
+      let peak = new Vector3(0, 0, 1);
+      for (let y = dims.hipY - 0.1; y <= dims.hipY + 0.07; y += 0.004) for (let th = -Math.PI / 2; th <= 0; th += 0.02) if (torso.pos(torso.tOf(y), th, p).z < peak.z) peak = p.clone();
+      return { cheeks, up: peak.y - dims.hipY, out: -peak.z, x: Math.abs(peak.x), valley: torso.pos(torso.tOf(peak.y), -Math.PI / 2, p).z - peak.z };
+    };
+    const flat = seat(0.5), firm = seat(1), half = seat(1.3), full = seat(1.6);
+    // up to the middle of the slider it is the trunk's own form: one right across, hindmost in the middle
+    expect(flat.cheeks).toBeNull();
+    expect(firm.cheeks).toBeNull();
+    expect(firm.out).toBeGreaterThan(flat.out + 0.008);
+    expect(firm.valley).toBeLessThan(0.002);
+    // at the top each cheek is a round of its own, out from the middle with a valley between the two, and fullest higher up
+    expect(full.cheeks!.full).toBe(1);
+    expect(full.out).toBeGreaterThan(firm.out + 0.025);
+    expect(full.up).toBeGreaterThan(firm.up + 0.012);
+    expect(full.x).toBeGreaterThan(0.04);
+    expect(full.valley).toBeGreaterThan(0.01);
+    // and on the way there it is on the way
+    expect(half.out).toBeGreaterThan(firm.out + 0.004);
+    expect(half.out).toBeLessThan(full.out - 0.01);
+    // the skin has the form that what is worn lies on
+    const bare = new Flexoid({ body: { seat: 1.6 } }, { faceResolution: 64 });
+    const { K, dims } = bare.rig, pos = bare.getMeshes('body').find((m) => m.name === 'body_skin')!.geometry.getAttribute('position');
+    let out = 0;
+    for (let i = 0; i < pos.count; i++) if (Math.abs(pos.getY(i) / K - dims.hipY - full.up) < 0.03) out = Math.max(out, -pos.getZ(i) / K);
+    expect(Math.abs(out - full.out)).toBeLessThan(0.004);
+    bare.dispose();
   });
 
   it('draws a face no harder than it is, and a woman\'s lashes full', () => {

@@ -5,18 +5,16 @@ import type { Ctx } from '../parts/types';
 import { makeRing } from '../core/tube';
 
 /**
- * Where two surfaces are blended into each other the arc lands this far under
- * the second one, not exactly on it: they then cross at a definite angle in a
- * clean line, instead of lying in each other over a ragged band.
+ * Where the torso is blended into the arm the arc lands this far under the arm's skin, not exactly on it: the two
+ * then cross at a definite angle in a clean line, which is where the arm's skin starts.
  */
-export const SINK = 0.0013;
-/** The shoulder can land shallower: the arm's skin starts exactly on the line where the two cross, so nothing is left to lie in a ragged band. */
 const SHOULDER_SINK = 0.0004;
 
 /**
  * The chest and the back run out onto the arm in an arc tangent to both,
  * instead of meeting it at a seam. Given a point of the torso's surface and
- * its normal there, this is how far the skin is lifted along that normal.
+ * its normal there, this is how far the skin is lifted, and `n` is changed to
+ * the way it is lifted: along that normal, less what of it goes round the arm.
  * The body uses it for the skin, garments for whatever lies over it. `info`,
  * if given, is told how far past the arm's surface the point lies (metres
  * along the torso, 0 where it is still outside).
@@ -30,29 +28,40 @@ export function shoulderBlend(c: Ctx): (p: Vector3, n: Vector3, info?: { past: n
     const ax = Math.abs(p.x);
     const dy = p.y - d.shoulderY;
     if (ax < d.shX - 0.1 || Math.abs(dy) > 0.13) return 0;
-    // the arm as a cylinder, carried on inwards from its blunt end
-    arm.ring(arm.tOf(Math.max(ax, d.shX - 0.045)), ring);
-    const rz = p.z >= 0 ? ring.r[0] : ring.r[1];
-    const ry = dy >= 0 ? ring.r[2] : ring.r[3];
     const q = Math.hypot(dy, p.z);
     if (q < 1e-5) return 0;
-    const g = Math.hypot(p.z / rz, dy / ry);
-    const dist = q * (1 - 1 / g) + SHOULDER_SINK;
     const ay = dy / q;
     const az = p.z / q;
+    // The lift goes out along the arm and away from it, and not round it: a wall that leans (the side of the chest
+    // under a narrow shoulder) would else carry its skin off to one side of the arm, and stand there as a spur.
+    // (`n` is given back as the way of the lift; skin that faces round the arm more than out of it is left as it is)
+    const round = n.z * ay - n.y * az, on = smoothstep(0.35, 0.7, Math.sqrt(Math.max(0, 1 - round * round)));
+    n.y += on * round * az;
+    n.z -= on * round * ay;
+    n.normalize();
     const cos = clamp(n.y * ay + n.z * az, -0.3, 1);
     if (cos > 0.995) return 0;
     const sin = Math.sqrt(1 - cos * cos);
     // generous where the chest and the back tie into the shoulder (most of all straight in front and behind,
     // where pectoral and deltoid run into each other), tight in the armpit
     const R = 0.045 + 0.06 * az * az - 0.02 * Math.max(0, -ay);
-    const u = (R * (1 - cos) - dist) / sin;
-    if (u <= 0) return 0;
-    const uMax = R * sin;
-    if (u <= uMax) return R - Math.sqrt(R * R - u * u);
-    // past the point where the arc lands on the arm the torso is under the arm's skin
-    if (info) info.past = u - uMax;
-    return R * (1 - cos) * (1 - smoothstep(uMax, uMax + 0.03, u));
+    const uMax = R * sin, out = Math.abs(n.x);
+    let lift = 0, past = 0;
+    // the arm as a cylinder, carried on inwards from its blunt end: as thick as the arm is where the arc lands on
+    // it, which is further out than the point itself (an arm that thins from the shoulder would else be missed)
+    for (let k = 0; k < 4; k++) {
+      arm.ring(arm.tOf(Math.max(ax + out * lift, d.shX - 0.045)), ring);
+      const rz = p.z >= 0 ? ring.r[0] : ring.r[1];
+      const ry = dy >= 0 ? ring.r[2] : ring.r[3];
+      const dist = q * (1 - 1 / Math.hypot(p.z / rz, dy / ry)) + SHOULDER_SINK;
+      const u = (R * (1 - cos) - dist) / sin;
+      past = Math.max(0, u - uMax);
+      // past the point where the arc lands on the arm the torso is under the arm's skin
+      const to = u <= 0 ? 0 : u <= uMax ? R - Math.sqrt(R * R - u * u) : R * (1 - cos) * (1 - smoothstep(uMax, uMax + 0.03, u));
+      lift = k ? 0.5 * (lift + to) : to;
+    }
+    if (info) info.past = past;
+    return lift;
   };
 }
 

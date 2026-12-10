@@ -236,7 +236,7 @@ export class Cage {
 
 const FOUR = ['Index', 'Middle', 'Ring', 'Little'] as const;
 // how much of the cage's own form the smoothing leaves
-const KEEP = 0.85;
+export const KEEP = 0.85;
 
 /** A finger as a grid of its own, from inside the palm to a round end: `cols` round it, `skin` by how far along. */
 export function fingerGrid(sink: Sink, f: FingerForm, cols: number, skin: (s: number) => Skin): void {

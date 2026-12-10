@@ -1,5 +1,6 @@
-import type { Vector3 } from 'three';
+import type { Object3D, Quaternion, Vector3 } from 'three';
 import type { BoneName } from '../core/bones';
+import type { Solid } from './ragdoll';
 
 /**
  * One touch between a body and something else, whichever of the two brought it about. A foot on a tread, a hand on a
@@ -88,6 +89,32 @@ export interface Terrain {
   motion?(x: number, y: number, z: number, out: Vector3): Vector3;
   /** What can be climbed, got onto or picked up within `reach` of a point. */
   near?(at: Vector3, reach: number): Affordance[];
+  /**
+   * What nobody walks through, as it stands now: the same objects on every call, moved where what they are on has
+   * moved (`solidWorld` gives this). Not what is on anything in `skip` (whoever asks, and what it carries).
+   */
+  solids?(skip?: readonly Object3D[]): Solid[];
+  /**
+   * The first thing a box meets on the straight way from where it is to `to` (its middle there), not turning: a
+   * thing in a hand on its way. Null where nothing is in the way. What is in `skip`, or on it, does not count.
+   */
+  sweep?(box: Box, to: Vector3, skip: readonly Object3D[], out: Hit): Hit | null;
+  /** How deep a box is in what it is in, and the shortest way out of it: null where it is clear. */
+  overlap?(box: Box, skip: readonly Object3D[], out: Hit): Hit | null;
+}
+
+/** A box in the scene turned any way: its middle, its size and its turn. What a thing in a hand takes up. */
+export interface Box {
+  at: Vector3;
+  size: Vector3;
+  turn: Quaternion;
+}
+/** What a box ran into, or is in: how far along its way it got (0..1), how deep it is in, the way out, and what it met. */
+export interface Hit {
+  t: number;
+  depth: number;
+  normal: Vector3;
+  by: unknown;
 }
 
 /** Level ground at 0 with nothing on it. */

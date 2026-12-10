@@ -25,7 +25,7 @@ hero.update(deltaSeconds);
 
 ## What you get
 
-- **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, hands modelled in one piece with knuckles, a ball of the thumb and fingernails that grow and take paint (`body.nails`, `colors.nails`), with 31 sliders for build, proportions, posture and face on top. Four words make ordinary people of it instead: an `age` (child, adult, elder), a `build` (slight, average, athletic, heavy, heroic), a `frame` (masculine, feminine) and `features` (ten kinds of face, from square to fine) set the sliders, the lines of the face, an elder's grey hair and bent back (see [Ordinary people](#ordinary-people)). Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. Arms, legs and bare feet grow out of the body as one continuous skin: each limb starts exactly where it comes out of the torso and its edge is held by the torso's bones, so shoulders, hips and ankles stay closed and smooth in every pose.
+- **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, hands modelled in one piece with knuckles, a ball of the thumb and fingernails that grow and take paint (`body.nails`, `colors.nails`), with 32 sliders for build, proportions, posture and face on top. Four words make ordinary people of it instead: an `age` (child, adult, elder), a `build` (slight, average, athletic, heavy, heroic), a `frame` (masculine, feminine) and `features` (ten kinds of face, from square to fine) set the sliders, the lines of the face, an elder's grey hair and bent back (see [Ordinary people](#ordinary-people)). Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. The body is one continuous skin: the trunk parts at the crotch into the legs and runs on down to the toes as a single surface, with a seat that has two cheeks and a fold under them (`body.seat` for how full: over 1 the cheeks round out and stand out higher up), a crease at the groin and a tendon at the heel; an arm is sewn into the trunk it comes out of, a hand into its forearm and a foot into its toes, vertex to vertex, so shoulders, hips, wrists, ankles and toes have no edge to open in any pose.
 - **Skeleton** – 65 bones, 52 of them with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes, two `Hem` bones carry the cloth of a long skirt, robe or coat below the knee, seven helper bones carry what a hand moves on the body (a scabbard laid level for the draw), and a grip point in each hand (`LeftGrip`, `RightGrip`) takes whatever the character holds.
 - **Parts** – 22 slots and 285 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers four kinds of world: historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
 
@@ -194,8 +194,9 @@ handled(cup, {
   level: true,              // carried the right way up
 });
 handled(bat, { grasps: [{ handle: [0, 0, 0], thick: 0.038, round: true }] });   // or a handle the fist closes round
-handled(burger, { grasps: [{ thumb: [-0.052, -0.03, 0], fingers: [-0.012, 0.041, 0], palm: [-1, 0, 0], round: true, flat: true }], mouth: [0.056, 0, 0], level: true });   // flat: the fingers laid on top, the thumb underneath
-handled(caseHandle, { grasps: [{ handle: [0, 0, 0], thick: 0.022, either: true }] });   // either way round: the hand takes it palm down
+handled(burger, { grasps: [{ thumb: [-0.052, -0.03, 0], fingers: [-0.012, 0.041, 0], palm: [-1, 0, 0], round: true, flat: true }], mouth: [0.056, 0, 0] });   // flat: the fingers laid on top, the thumb underneath; not level: it goes as the hand does
+handled(rail, { grasps: [{ handle: [0, 0, 0], thick: 0.022, either: true }] });   // either way round: the hand takes it palm down
+handled(briefcase, { grasps: [{ handle: [0, 0, 0], thick: 0.022, either: true, round: true, arc: 100 }] });   // a handle that turns in the fist, taken from above or from either side of it (the case is on its +Z side)
 
 f.hold(cup, 'L');           // in the hand by its grasp, the fingers opened to the spots
 f.hold(cup, 'L', { ease: 0.2 });   // from where it lies into the hand over that long, with no jump
@@ -509,7 +510,7 @@ reachTo(flexoid, 'R', handle.getWorldPosition(v), weight); // every frame the ha
 reachEnd(flexoid, 'R'); // after the last one
 ```
 
-The grip point goes to the point, the hand keeps the turn the clip gave it and the elbow the side it was on; `weight` from 0 to 1 eases the reach in and out, and past the arm's length the arm is straight toward the point. The clip's marks say when (`reach`, `release`, `strike`). Arms only. `Give` and `Take` are made for each other: start the `Take` 0.6 s after the `Give`, take both hands to the point between them, and move the thing from one hand to the other at the `Give`'s `release`.
+The grip point goes to the point, the hand keeps the turn the clip gave it and the elbow the side it was on; `weight` from 0 to 1 eases the reach in and out, and past the arm's length the arm is straight toward the point. The arm stays one a body has: its joints within their ranges, no part of it in its own trunk or head, a hand that swings far round its shoulder going by the front. A point it cannot get to that way leaves the hand short, and `reachTo` gives back by how much. The clip's marks say when (`reach`, `release`, `strike`). Arms only. `Give` and `Take` are made for each other: start the `Take` 0.6 s after the `Give`, take both hands to the point between them, and move the thing from one hand to the other at the `Give`'s `release`.
 
 ### Two together
 
@@ -605,34 +606,41 @@ A light blow is taken standing (`balance.tilt(yaw)` is how far the trunk gives),
 For flexoids that play a scene (walk to a mark, turn to someone, look at them, lay a hand on a thing, say a line) there is a `Cast`: everyone in one place, and what stands in that place. Each flexoid in it is a `Performer` that is told what to do and does it with its own legs, neck and eyes.
 
 ```ts
-import { Cast } from 'flexoid';
+import { Cast, handled, hanging, solidWorld } from 'flexoid';
 import { Vector3 } from 'three';
 
-const cast = new Cast({ solids: [{ at: new Vector3(0, 0, 1), size: new Vector3(1.3, 0.74, 0.8) }] });   // a table: nobody walks through it
+const table = { at: new Vector3(0, 0, 1), size: new Vector3(1.3, 0.74, 0.8) };   // a box: nobody walks through it
+// a chair says where it is sat on (and draws in 20 cm under the table once it is), and its box goes where it goes
+handled(chairMesh, { seats: [{ at: [0, 0.45, 0], tuck: 0.2 }] });
+const cast = new Cast({ terrain: solidWorld([table, { on: chairMesh, at: [0, 0, 0], size: [0.46, 0.45, 0.46] }]) });
 const ann = cast.add(annFlexoid), ben = cast.add(benFlexoid);
-const chair = { at: new Vector3(1.5, 0.45, 1), yaw: -Math.PI / 2 };   // the top of a seat, and the way its sitter faces
-// (with tuck: 0.2, chair: mesh, solid: itsBox, whoever sits down on it draws it 20 cm in under the table, and pushes it back before getting up)
-ben.sit(chair, { now: true });                 // found seated; nothing pushes one who sits
+ben.sit(couch, { now: true });                 // found seated, on the nearest of its seats that is nobody else's; nothing pushes one who sits
 ann.place(-2, -3, 0);
 
 ann.goTo(0.9, 0.3, { face: ben, then: () => ann.take('R', cup) });   // round the table, slowing into the last steps, then turned to Ben
 ann.watch(ben);                                // eyes first, then the head, then the chest, each as far as it goes
 ben.watch(ann, { firm: true });                // the eyes stay on her whatever his clip does with them
-ann.take('R', cup, { then: () => annFlexoid.gesture('Drink') });     // the hand goes to it, has it, and then it is drunk from: by the hand that has it, the straw to the lips
-ann.give('R', ben);                            // both reach, and it changes hands where they meet, the right way up
-ben.put('L', new Vector3(0.6, 0.8, 1));        // put down there on its base, and left in the scene
+ann.take('R', cup, { then: () => ann.gesture('Drink') });   // the hand goes to it, has it, and then it is drunk from: by the hand that has it, the straw to the lips
+ann.give('R', ben, { fail: () => annFlexoid.expression.say('Here.') });   // both reach, and it changes hands where they meet, the right way up; `fail` if the hands cannot meet
+ben.put('L', new Vector3(0.6, 0.8, 1));        // put down there on its base; it never left the scene, the cast only moved it
+ann.take('R', briefcase, { keep: hanging, way: new Vector3(0, 0, 1) });   // out of the cupboard first, then carried hanging from its handle
+ann.put('R', counterTop, { lie: 'flat', face: ann });   // laid on its back, its handle to her
 ann.reach('L', handle);                        // a hand on a thing for as long as it is told: it goes along if the thing moves, and closes on one that says where it is held
 annFlexoid.expression.say('Good morning.');    // the mouth makes the words; returns the seconds they take
 annFlexoid.expression.face = 'smug';           // a face of its own in place of the clip's
-ann.sit(stool, { then: () => ann.rise() });    // walks to it, turns its back to it and sits down; and gets up again
+ann.sit(chairMesh, { then: () => ann.rise() });   // walks to it, sits down and draws it in; pushes it back and gets up again
 ann.play('Bow');                               // a clip played out with the whole body, then back to how it stands
 ann.turnTo(door);                              // on the spot, with the feet
 
 // each frame, in place of every flexoid's own update
 cast.update(dt);
+cast.on((e) => e.kind === 'let' && e.why === 'taken' && log(`${e.thing.name} was taken out of a hand`));
+cast.reset();                                  // from the top: nothing in hand, nothing to do; the set is put back by the game
 ```
 
-Whatever takes time says when it is done: `then` on `goTo`, `turnTo`, `play`, `sit`, `rise`, `reach`, `take`, `put` and `give`. A scene chains what follows from what (he turns to the counter, and when he has turned takes the case, and when he has it goes) and does not guess at seconds. A command that is overtaken by another says nothing.
+Whatever takes time says when it is done: `then` on `goTo`, `turnTo`, `play`, `sit`, `rise`, `reach`, `take`, `put`, `give` and `gesture`. A scene chains what follows from what (he turns to the counter, and when he has turned takes the case, and when he has it goes) and does not guess at seconds. A command that is overtaken by another says nothing. A hand that cannot get where it was sent says so with `fail` (of `take`, `put` and `give` it comes back empty; a plain `reach` stays out for the caller to call back), and a seat that is somebody else's makes `sit` fail. One who sits and is sent somewhere gets up first. A `give` is over once either hand goes on to something else: of the giver's nothing is said, of the other's `fail`, or `then` once it has the thing. `cast.remove(p)` gives the flexoid back to the game, its eyes and hands its own.
+
+The game owns its things. A cup on a table stays in the table's group while a hand has it: the cast puts it where the hand has it each frame through `cast.write` (give your own to move a physics body or a networked object as well; the object itself is to be there when it returns), and anything that moves it meanwhile, or takes it out of the scene, takes it out of the hand. Every hold that is told of ends in one `let`, whatever cuts it short. `cast.on` tells of every thing taken, let go of, out of reach or caught on something, at the end of each frame. A thing says what a hand needs to know of it with `handled`: where it is taken hold of, where its weight is, the box it takes up (it is drawn out of a cupboard and kept out of walls by that, where the terrain can say), the ways it lies, named spots, and where it is sat on.
 
 A camera that films them stands where their heads are at that moment, not at numbers written for one height:
 
@@ -646,7 +654,7 @@ clearView(cast, shot);                         // and out of anybody's body and 
 camera.position.copy(shot.from); camera.lookAt(shot.at); camera.fov = shot.fov; camera.updateProjectionMatrix();
 ```
 
-A `Sight` (what is watched, reached for or faced) is a point, an `Object3D`, another performer (its eyes) or a function that gives a point each frame. `performer.busy` says whether it is still on its way, turning or playing a clip out, and `performer.state` which; `flexoid.playing` is the clip the body plays. `stand(name)` changes how it stands, sits or lies when it has nothing else to do, and a clip that ends in another (`DrawPistol` into `AimPistol`) stays in that until told otherwise. `cast.solids` is a list of boxes and posts as they stand now (a table, a counter, a wall with a gap for the door): the way to a place goes round their corners (`wayRound`), a place right up against one is still gone to, and nobody is ever left standing in one (`keepOut`). The performers keep out of each other through `Rooms`, as above.
+A `Sight` (what is watched, reached for or faced) is a point, an `Object3D`, another performer (its eyes) or a function that gives a point each frame. `performer.busy` says whether it is still on its way, turning or playing a clip out, and `performer.state` which; `flexoid.playing` is the clip the body plays. `stand(name)` changes how it stands, sits or lies when it has nothing else to do, and a clip that ends in another (`DrawPistol` into `AimPistol`) stays in that until told otherwise. `cast.solids` is what the terrain says is solid as it stands now (`solidWorld` takes boxes and posts where they are, and boxes on things that move): the way to a place goes round their corners (`wayRound`), a place right up against one is still gone to, one who starts right up against one goes no further into it, and nobody is ever left standing in one (`keepOut`). The performers keep out of each other through `Rooms`, as above.
 
 Where something else decides where everybody is (a server that sends each one's place several times a second), a performer is **led**:
 
@@ -694,7 +702,7 @@ face.acting = false;            // leave the clips' faces out; face.wandering = 
 | startled | `surprise`, `shock`, `fear`, `wary` |
 | the mouth at something | `whistle`, `ooh`, `sip`, `chew`, `bite` |
 
-**The face of a clip.** Each of the 164 clips carries what its face does while it plays: which expression from when, where the eyes go, when the mouth talks (`CLIP_INFO[name].face`, a list of keys in seconds). They hang on the clip's own moments where it has them: `Punch` sets its face, grits its teeth 0.13 s before the `strike` and eases off after; `Jump` winces at the `land`; a hand that goes to a pocket takes the eyes there first; `Read` runs the eyes along the lines. A short loop's face takes several rounds of the clip (`rounds`), so `Walk`, a second long, glances aside every few seconds and not at every other step. `f.update(dt)` wears the face of the clip that plays, or of a gesture laid over it. What you set yourself goes first: `face` over the clip's expression, and `mouth`, `eyes` and `shapes` on top of either. A look the clip gives the eyes (down at the pocket) goes before `lookAt`, unless you say `lookAt(point, true)`.
+**The face of a clip.** Each of the 172 clips carries what its face does while it plays: which expression from when, where the eyes go, when the mouth talks (`CLIP_INFO[name].face`, a list of keys in seconds). They hang on the clip's own moments where it has them: `Punch` sets its face, grits its teeth 0.13 s before the `strike` and eases off after; `Jump` winces at the `land`; a hand that goes to a pocket takes the eyes there first; `Read` runs the eyes along the lines. A short loop's face takes several rounds of the clip (`rounds`), so `Walk`, a second long, glances aside every few seconds and not at every other step. `f.update(dt)` wears the face of the clip that plays, or of a gesture laid over it. What you set yourself goes first: `face` over the clip's expression, and `mouth`, `eyes` and `shapes` on top of either. A look the clip gives the eyes (down at the pocket) goes before `lookAt`, unless you say `lookAt(point, true)`.
 
 **Eyes.** Left alone they rest on a point ahead and move in small jumps, as anyone's do, with a blink on a long one. `lookAt` gives them a point in the scene: they follow it as far as they turn (21° to a side, 11° up, 15° down), let it go when it is out of reach and take it up again when it comes back. It moves the eyes only; turning the head is the clip's business or yours. The upper lids go down with a look down and up with a look up.
 
@@ -830,7 +838,7 @@ interface FlexoidConfig {
   build?: 'slight' | 'average' | 'athletic' | 'heavy' | 'heroic';   // the face lines and (for an
   frame?: 'masculine' | 'feminine';         // elder) the hair colour start. Left out: adult, heroic,
   features?: 'even' | 'square' | 'long' | 'round' | 'heart' | 'hawk' | 'broad' | 'fine' | 'heavy' | 'lean';   // even
-  body?: Partial<BodyParams>;   // height, shoulders, chest, waist, hips, bust, belly, arms, legs,
+  body?: Partial<BodyParams>;   // height, shoulders, chest, waist, hips, seat, bust, belly, arms, legs,
                                 // headSize, neckLength, armLength, legLength, hands, feet, stoop,
                                 // jaw, faceWidth, cheeks, chin, eyeSize, eyeSpacing, eyeTilt, noseSize,
                                 // noseWidth, noseBridge, lips, mouthWidth, earSize, earPoint,
@@ -1216,8 +1224,16 @@ docs/         notes for working on the code
 To change or extend Flexoid, start with the notes in `docs/`: [architecture](docs/ARCHITECTURE.md), [writing parts](docs/PARTS.md), [wear and tear](docs/WEAR.md), [animation](docs/ANIMATION.md), [development workflow](docs/DEVELOPMENT.md) and [status and known weak spots](docs/STATUS.md).
 
 ```bash
+npm run test:touched
+```
+
+runs the tests of what has changed since the last commit;
+
+```bash
 npm test
 ```
+
+runs all of them (about 5 minutes).
 
 ```bash
 npm run typecheck

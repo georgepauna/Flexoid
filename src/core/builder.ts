@@ -3,6 +3,18 @@ import { BONE_COUNT, BONE_INDEX, BoneName, Skin } from './bones';
 import { Tube } from './tube';
 import { TAU } from './math';
 
+/**
+ * A weld left for after thinning: the limb's ring, the points made for the band at each of the ring's (one for each
+ * side of a seam of the surface), the surface's points that are under the limb, and the surface's points as a range.
+ */
+export interface Sew {
+  ring: number[];
+  twins: number[][];
+  buried: number[];
+  from: number;
+  to: number;
+}
+
 /** Vertex streams for one material channel of a part. */
 export class Sink {
   pos: number[] = [];
@@ -29,6 +41,8 @@ export class Sink {
    */
   frame: number[] = [];
   pockets: number[] = [];
+  /** Welds that are made once the grids have been thinned, and not before (`weld`, `sewLater`). */
+  sews: Sew[] = [];
 
   get count(): number {
     return this.pos.length / 3;
@@ -75,8 +89,11 @@ export interface GridOpts {
   uvs?: Float32Array | null;
   /** Leave out the quad whose first corner is row i, column j (holes). */
   cut?: (i: number, j: number) => boolean;
-  /** Split the quads from column j to the next along their other diagonal (one half of a form that is the same on both sides: a face). */
-  turned?: (j: number) => boolean;
+  /**
+   * Split the quad from row i, column j to the next along its other diagonal (one half of a form that is the same on
+   * both sides: a face; or a quad so slanted that its usual diagonal is the long one, and cuts across the curve).
+   */
+  turned?: (j: number, i: number) => boolean;
 }
 
 /** UVs are laid out at real size: one UV unit is this many reference metres. */
@@ -202,7 +219,7 @@ export function addGrid(sink: Sink, rows: number, cols: number, P: Float32Array,
       const b = a + 1;
       const c = a + vc;
       const d = c + 1;
-      if (opts.turned && opts.turned(j % cols)) {
+      if (opts.turned && opts.turned(j % cols, i)) {
         tri(a, b, d);
         tri(a, d, c);
       } else {
@@ -518,17 +535,15 @@ export function paintShading(pos: ArrayLike<number>, nor: ArrayLike<number>, idx
     N[w * 3 + 1] /= l;
     N[w * 3 + 2] /= l;
   }
-  // how far each vertex sits below (+) or above (-) the average of its neighbours
-  const sum = new Float32Array(nw * 3);
-  const len = new Float32Array(nw);
+  // how the surface curves at each vertex, hollow (+) or raised (-): the mean of how it curves along each edge
+  // (edge by edge, so a surface reads the same whether its rows are close together or far apart; an edge under a
+  // millimetre counts as that long, or two points that all but share a place would shout)
+  const sum = new Float32Array(nw);
   const cnt = new Float32Array(nw);
   const edge = (a: number, b: number) => {
     if (a === b) return;
     const dx = P[b * 3] - P[a * 3], dy = P[b * 3 + 1] - P[a * 3 + 1], dz = P[b * 3 + 2] - P[a * 3 + 2];
-    sum[a * 3] += dx;
-    sum[a * 3 + 1] += dy;
-    sum[a * 3 + 2] += dz;
-    len[a] += Math.hypot(dx, dy, dz);
+    sum[a] += (2 * (dx * N[a * 3] + dy * N[a * 3 + 1] + dz * N[a * 3 + 2])) / Math.max(dx * dx + dy * dy + dz * dz, 1e-6);
     cnt[a]++;
   };
   for (let t = 0; t < idx.length; t += 3) {
@@ -537,11 +552,8 @@ export function paintShading(pos: ArrayLike<number>, nor: ArrayLike<number>, idx
   }
   let cur = new Float32Array(nw);
   for (let w = 0; w < nw; w++) {
-    if (!cnt[w]) continue;
-    const L = len[w] / cnt[w];
-    const d = (sum[w * 3] * N[w * 3] + sum[w * 3 + 1] * N[w * 3 + 1] + sum[w * 3 + 2] * N[w * 3 + 2]) / cnt[w];
     // curvature in 1/m, capped so slivers do not shout
-    cur[w] = Math.max(-160, Math.min(160, (2 * d) / Math.max(L * L, 1e-6)));
+    if (cnt[w]) cur[w] = Math.max(-160, Math.min(160, sum[w] / cnt[w]));
   }
   const smooth = (src: Float32Array, times: number): Float32Array => {
     let a = src;

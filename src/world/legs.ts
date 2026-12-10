@@ -1,7 +1,7 @@
 import { Bone, Quaternion, Vector3 } from 'three';
 import type { BoneName } from '../core/bones';
 import type { Hand } from '../hold';
-import { ankleTurn, ANKLE_TURN, hipRoll, clampFoot, clampForearm, clampNeck, clampSpine, eased, HIP_STRAIGHT, limiting, rangeOf, STRAIGHT, wristStrain } from '../anim/limits';
+import { ankleTurn, ANKLE_TURN, hipRoll, easeWrist, forearmTakes, clampFoot, clampForearm, clampNeck, clampSpine, eased, HIP_STRAIGHT, limiting, rangeOf, STRAIGHT, wristStrain } from '../anim/limits';
 import { Reacher, reachClear, reachEnd, reachTo } from '../anim/reach';
 
 /** What the run-time posing here needs of a character: a `Flexoid` is one. */
@@ -218,6 +218,7 @@ export function turnHead(f: Legged, root: { matrixWorld: { elements: ArrayLike<n
 }
 
 const roll = new Quaternion(), l0 = new Quaternion(), h0 = new Quaternion(), handTurn = new Quaternion(), AX = new Vector3(1, 0, 0);
+const gripWas = new Vector3(), gripNow = new Vector3();
 /** What `handTo` made of a forearm and a hand after `reachTo` was done with them, and what `reachTo` had left. */
 const fitted = new WeakMap<Bone, { reach: Quaternion; ours: Quaternion }>();
 function unfit(bone: Bone): void {
@@ -225,53 +226,71 @@ function unfit(bone: Bone): void {
   if (k && bone.quaternion.equals(k.ours)) bone.quaternion.copy(k.reach);
 }
 /**
- * A forearm and a hand that `reachTo` has laid, made into what an arm does: the forearm is turned along its length
- * (which `reachTo` leaves to the wrist alone) as far as takes the most off the wrist, the hand staying as it is in
- * the scene; what is still too much for the wrist is taken off the hand. Gives true if the hand had to give.
+ * A forearm and a hand that `reachTo` has laid, made into what an arm does: the hand is turned over by the forearm
+ * (which `reachTo` leaves to the wrist alone), all of it, so that the wrist only bends, the hand staying as it is in
+ * the scene; a bend that is more than a wrist takes easily (`WRIST_EASY`; with `firm`, more than it takes at all) is
+ * taken off the hand. Gives true if the hand had to give.
  */
-function fit(right: boolean, lower: Bone, wrist: Bone): boolean {
-  let least = wristStrain(right, lower.quaternion, wrist.quaternion), best = 0;
-  if (least <= 0) return false;
-  l0.copy(lower.quaternion), h0.copy(wrist.quaternion);
-  const tried = (deg: number): number => {
-    roll.setFromAxisAngle(AX, (deg * Math.PI) / 180);
-    lower.quaternion.copy(l0).multiply(roll);
-    wrist.quaternion.copy(roll.invert()).multiply(h0);
-    return wristStrain(right, lower.quaternion, wrist.quaternion);
-  };
-  // (the least turn that does it: a forearm is not wrung further than the hand asks)
-  for (let deg = -100; deg <= 100; deg += 10) {
-    const strain = tried(deg) + 0.01 * Math.abs(deg);
-    if (strain < least) (least = strain), (best = deg);
-  }
-  for (const deg of [best - 5, best + 5]) {
-    const strain = tried(deg) + 0.01 * Math.abs(deg);
-    if (strain < least) (least = strain), (best = deg);
-  }
-  const left = tried(best) > 0 && clampForearm(right, lower.quaternion, wrist.quaternion);
+function fit(right: boolean, lower: Bone, wrist: Bone, firm: boolean): boolean {
+  forearmTakes(lower.quaternion, wrist.quaternion);
+  let gave = !firm && easeWrist(right, wrist.quaternion);
+  if (wristStrain(right, lower.quaternion, wrist.quaternion) > 0 && clampForearm(right, lower.quaternion, wrist.quaternion)) gave = true;
   lower.updateWorldMatrix(false, true);
-  return left;
+  return gave;
 }
 /**
  * `reachTo`, for a hand laid on a thing in the world (a rung, an edge, the side of a box): the hand goes there with a
  * forearm and a wrist a body has. Where the turn the hand was to have asks more of the wrist than it gives, it is the
  * hand's turn that changes and the grip that still goes to the place, not the hand that is left short of it. End with
  * `handEnd`, not `reachEnd`.
+ *
+ * The arm is solved as a whole for the hand: the elbow goes round to where the forearm lies along the hand
+ * (`reachTo`), the forearm turns the hand over, and the wrist bends what is left. `firm` says the turn is one the
+ * hand has to have (it lies on something that does not move for it, or what it holds has to stay the way up it is):
+ * the wrist then bends as far as a wrist bends before the hand gives. Otherwise it gives at what a wrist bends to
+ * easily, and what is in the hand goes with it.
+ *
+ * On its way (a `weight` short of 1) the hand comes round on its own forearm: the wrist is as far between how the
+ * clip bends it and how it is bent there as the hand is between the two places, and the forearm has turned over that
+ * much. Going from the one turn to the other in the scene, while the arm under the hand swings, would take the wrist
+ * through bends that neither end has.
  */
-export function handTo(f: Reacher, hand: Hand, target: Vector3, weight = 1, how?: { turn?: Quaternion; pole?: Vector3; wrist?: boolean }): number {
+export function handTo(f: Reacher, hand: Hand, target: Vector3, weight = 1, how?: { turn?: Quaternion; pole?: Vector3; wrist?: boolean; firm?: boolean; whole?: boolean; again?: boolean; near?: Vector3; most?: number }): number {
   const side = hand === 'L' ? 'Left' : 'Right', lower = f.getBone(`${side}LowerArm`), wrist = f.getBone(`${side}Hand`);
   unfit(lower), unfit(wrist);
+  if (how?.turn && !how.whole && limiting.on && weight > 0 && weight < 1) {
+    reachClear(f, hand);
+    const clip = wrist.quaternion.clone();
+    // (how the hand is there, which is no frame of the way: not held to where the elbow was last)
+    handTo(f, hand, target, 1, { ...how, near: undefined });
+    const there = wrist.quaternion.clone(), k = fitted.get(lower)!, over = k.reach.clone().invert().multiply(k.ours);
+    unfit(lower), unfit(wrist), reachClear(f, hand);
+    reachTo(f, hand, target, weight, how);
+    const turn = lower.getWorldQuaternion(new Quaternion()).multiply(new Quaternion().slerp(over, weight)).multiply(clip.slerp(there, weight));
+    reachClear(f, hand);
+    return handTo(f, hand, target, weight, { ...how, turn, whole: true, again: true });
+  }
   let left = reachTo(f, hand, target, weight, how);
   if (!limiting.on || weight <= 0) return left;
   l0.copy(lower.quaternion), h0.copy(wrist.quaternion);
   const reach = [l0.clone(), h0.clone()];
-  if (fit(hand === 'R', lower, wrist)) {
+  const firm = how?.firm !== false;
+  const grip = f.grips[hand];
+  for (let i = 0; ; i++) {
+    grip.getWorldPosition(gripWas);
+    if (!fit(hand === 'R', lower, wrist, firm)) break;
+    // (what the wrist cannot do of the turn takes the grip off the place: by little, once the arm has been solved for
+    // the turn the hand can have, and what is left after a few goes at it is what the hand is short)
+    const off = how?.wrist ? 0 : grip.getWorldPosition(gripNow).distanceTo(gripWas);
+    if (i && (off < 0.01 || i === 3)) {
+      left += off;
+      break;
+    }
     // again, with the turn the hand can have: the grip goes round the wrist with it, and the arm after the grip
     wrist.getWorldQuaternion(handTurn);
     lower.quaternion.copy(reach[0]), wrist.quaternion.copy(reach[1]);
-    left = reachTo(f, hand, target, weight, { ...how, turn: handTurn });
+    left = reachTo(f, hand, target, weight, { ...how, turn: handTurn, again: true });
     reach[0].copy(lower.quaternion), reach[1].copy(wrist.quaternion);
-    fit(hand === 'R', lower, wrist);
   }
   [lower, wrist].forEach((bone, i) => {
     const k = fitted.get(bone) ?? { reach: new Quaternion(), ours: new Quaternion() };

@@ -1,7 +1,7 @@
 // A scene played by a cast, filmed by a camera that is told its shots: the bench for what flexoids do when they act.
 // The scene itself is in breakfast.ts, the sheet that runs it in cues.ts, the place in flat.ts.
 import * as THREE from 'three';
-import { Cast } from '../../src';
+import { Cast, solidWorld } from '../../src';
 import { Actor } from './actor';
 import type { App, View } from './app';
 import { breakfast, CASTING, NAMES } from './breakfast';
@@ -14,7 +14,7 @@ export class Scene implements View {
   name = 'scene';
   label = 'Scene';
   private flat = new Flat();
-  private cast = new Cast({ solids: this.flat.solids });
+  private cast = new Cast({ terrain: solidWorld(this.flat.solids) });
   private players: Player[] = [];
   show: Show | null = null;
   /** The pad's own camera in place of the shots. */
