@@ -253,6 +253,8 @@ const ROWS: Record<ClipName, Rows> = {
   DrawSword: [[0, 'stern', FIXED], [['take', 0], 'angry', { amount: 0.7 }], [1, 'focus', FIXED]],
   // the point is looked into its scabbard
   SheatheSword: [[0, 'stern'], [['stow', -0.45], 'focus', { look: [0.5, -0.9], amount: 0.6 }], [['release', 0], 'calm'], [1.9, 'proud', { amount: 0.6 }]],
+  DrawDagger: [[0, 'wary'], [['take', 0], 'angry', { amount: 0.6 }], [0.75, 'focus', FIXED]],
+  SheatheDagger: [[0, 'stern'], [['stow', -0.4], 'focus', { look: [-0.45, -0.9], amount: 0.6 }], [['release', 0], 'calm'], [1.4, 'smug', { amount: 0.4 }]],
   DrawPistol: [[0, 'wary'], [['take', 0], 'focus', FIXED], [0.7, 'stern', FIXED]],
   HolsterPistol: [[0, 'stern'], [['stow', -0.3], 'calm', { look: [-0.4, -0.9] }], [['release', 0.1], 'calm'], [1.2, 'smug', { amount: 0.5 }]],
   DrawBack: [[0, 'stern'], [['reach', -0.15], 'effort', { amount: 0.5 }], [['take', 0.2], 'angry', { amount: 0.7 }], [1.2, 'focus', FIXED]],

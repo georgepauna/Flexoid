@@ -366,7 +366,7 @@ export type ClipName =
   | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Spyglass' | 'ReadGauge' | 'Prune' | 'CarryHung' | 'CarryShoulder'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck'
   | 'Cast' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'FireRifle' | 'Reload' | 'Channel' | 'Summon'
-  | 'DrawSword' | 'SheatheSword' | 'DrawPistol' | 'HolsterPistol' | 'DrawBack' | 'SheatheBack' | 'BeltTake' | 'BeltPut'
+  | 'DrawSword' | 'SheatheSword' | 'DrawDagger' | 'SheatheDagger' | 'DrawPistol' | 'HolsterPistol' | 'DrawBack' | 'SheatheBack' | 'BeltTake' | 'BeltPut'
   | 'HoldItem' | 'PocketTake' | 'PocketPut' | 'BackPocketTake' | 'BackPocketPut' | 'BreastPocketTake' | 'BreastPocketPut' | 'CoatPocketTake' | 'CoatPocketPut'
   | 'PouchTake' | 'PouchPut' | 'BagTake' | 'BagPut' | 'PackTake' | 'PackPut' | 'SlateTake' | 'SlatePut';
 
@@ -417,6 +417,8 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   PickUp: { R: item('what is picked up', 0.85) },
   DrawSword: { R: { ...handle('sword, from its scabbard'), from: 0.4 } },
   SheatheSword: { R: { ...handle('sword, to its scabbard'), to: 1.46 } },
+  DrawDagger: { R: { ...handle('dagger, from its sheath'), from: 0.34 } },
+  SheatheDagger: { R: { ...handle('dagger, to its sheath'), to: 1.15 } },
   DrawPistol: { R: { ...handle('pistol, from its holster'), from: 0.27 }, L: { ...second('pistol'), from: 0.75 } },
   HolsterPistol: { R: { ...handle('pistol, to its holster'), to: 0.86 }, L: { ...second('pistol'), to: 0.2 } },
   DrawBack: { R: { ...handle('long blade, from across the back'), from: 0.46 } },
@@ -520,6 +522,8 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   Lift: [reach(0.55), reachL(0.55)],
   DrawSword: [stepL(0.3), reach(0.36), take(0.4), stepR(0.68)], // a step with each foot into the guard, and back out of it
   SheatheSword: [stepR(1.38), stow(1.46), release(1.6), stepL(1.88)],
+  DrawDagger: [stepL(0.26), reach(0.3), take(0.34), stepR(0.8)], // the lead foot forward as the hand goes for the hilt, the rear one back as the blade comes over
+  SheatheDagger: [stepR(0.46), stow(1.15), release(1.28), stepL(1.5)],
   DrawPistol: [reach(0.24), take(0.27), reachL(0.75)], // the other hand comes to the butt as the pistol comes level
   HolsterPistol: [releaseL(0.2), stow(0.86), release(0.98)],
   DrawBack: [reach(0.42), take(0.46)],
@@ -593,7 +597,7 @@ const over = (part: GesturePart, ...names: ClipName[]): [ClipName, GesturePart][
 const GESTURES: [ClipName, GesturePart][] = [
   ...over('R', 'Wave', 'Point', 'Salute', 'ThumbsUp', 'Beckon', 'Halt', 'HighFive', 'Facepalm', 'LookAround', 'Give', 'Take', 'Drink', 'HoldItem', 'CarryHung', 'CarryShoulder'),
   // the trunk goes with the arm that draws: the hand is on the hilt whatever the gait under it does with the body
-  ...over('upper', 'DrawSword', 'SheatheSword', 'DrawPistol', 'HolsterPistol', 'DrawBack', 'SheatheBack', 'BeltTake', 'BeltPut', 'SlateTake', 'SlatePut'),
+  ...over('upper', 'DrawSword', 'SheatheSword', 'DrawDagger', 'SheatheDagger', 'DrawPistol', 'HolsterPistol', 'DrawBack', 'SheatheBack', 'BeltTake', 'BeltPut', 'SlateTake', 'SlatePut'),
   // and with the arm that has a glass at the eye: the back leans into the look and turns with it, and the other hand is on the hip
   ...over('upper', 'Spyglass', 'ReadGauge'),
   // and with the arm that goes into a pocket or a bag; what was taken out is held up in one hand as the walk goes on
