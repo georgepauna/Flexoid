@@ -124,6 +124,7 @@ const ABOUT: Partial<Record<SlotId, Record<string, [Walk[] | null, string]>>> = 
     longskirt: [[T, L, N, S], 'A full skirt to the ankle; townswomen and farm women.'],
     plate: [[G], 'Plate leg armour over cloth; knights.'],
     breeches: [[T, N, L, G, V, S], 'Trousers to the knee with stockings below; townsmen, servants, sailors, gentlemen.'],
+    trousers: [[L, T, V], 'Long plain work trousers in homespun, loose in the leg, the hem turned up; farmhands, labourers, craftsmen, sailors.'],
     hose: [[P, N, G], 'Tight leggings with each leg a different colour; jesters, pages, heralds, mercenaries.'],
     kilt: [[G, V, L, R], 'A heavy pleated wool kilt with a belt and a pouch; highland warriors and herders.'],
     loincloth: [[R, P], 'Cloth panels front and back hung from a cord, trimmed with fur; tribesmen, gladiators, castaways.'],
