@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AnimationMixer, Box3, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
 import '../src/node';
 import * as FLEXOID from '../src/index';
-import { clipsOf, describeProps, getProp, listProps, makeProp, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody } from '../src';
+import { clipsOf, describeProps, getProp, listProps, makeProp, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody } from '../src';
 import { BODIES } from './kit';
 
 const DEG = Math.PI / 180;
@@ -532,6 +532,24 @@ describe('things in hands', () => {
     expect(left.map((p) => [p.id, p.hand, !!p.object.userData.mirrored])).toEqual([['board', 'R', true], ['pen', 'L', true]]);
     expect(middle(left[0].object).x).toBeLessThan(-0.04);
     expect(small.propsFor('TakeNotes', { mirror: false }).map((p) => p.hand)).toEqual(['L', 'R']);
+    // held with nothing said, a prop is held its own way: a key between two fingers, a sheet on the open hand, a wrench in the fist
+    usual.play('Idle', { fade: 0 });
+    const settle = () => {
+      for (let i = 0; i < 15; i++) usual.update(1 / 30);
+    };
+    const curl = (id: PropId, opts?: { fingers: boolean | 'pinch' }) => {
+      usual.hold(usual.prop(id), 'R', opts);
+      settle();
+      const q = usual.getBone('RightRingProximal').quaternion.clone();
+      usual.release('R');
+      settle();
+      return q;
+    };
+    expect(curl('key').angleTo(curl('key', { fingers: 'pinch' }))).toBeLessThan(0.02);
+    expect(curl('key').angleTo(curl('key', { fingers: true }))).toBeGreaterThan(0.1);
+    expect(curl('sheet').angleTo(curl('sheet', { fingers: false }))).toBeLessThan(0.02);
+    expect(curl('wrench').angleTo(curl('wrench', { fingers: true }))).toBeLessThan(0.02);
+    expect(curl('wrench').angleTo(curl('sheet'))).toBeGreaterThan(0.3);
     small.dispose();
     usual.dispose();
   });
