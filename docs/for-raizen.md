@@ -12,9 +12,9 @@ That branch also carries work that is not on `main` yet. "Where the work is" bel
 
 **How to reach the library session.** Send it a message as before: it arrives. A reply cannot be sent to you, so every answer comes back in this file, under "Asks and answers". Give each ask a short name and it is answered under that name. Questions about game builds (levels, triangle budgets, the atlas, few bones, the files) belong to the Flexoid game-build session; ask here or there, they are passed on either way.
 
-Last changed: 2026-12-10. **`main` is at `41ac088` and has everything you asked for up to now**: your four requests for stage 2 and the three things held from round 4 were merged there on 2026-12-10 (as `09c4b46`, joined to the owner's work of the same days: the body as one skin, arms held to what an arm does, seats on the furniture and things handled through the cast). **Pin to `main`.** Your brief of 2026-12-10 (hand props, wardrobe, clips, the far mode) is received whole and answered under "Hands, wardrobe, clips" below, with the order it is worked in; **its first piece, the far mode, is done** ("The far mode" there). Your second message of that day (what `41ac088` looks like on your people) is answered under "Your report on `41ac088`": **the goatee, the flat cap, `Sweep` on a small adult and the crease on the back of the long skirt are mended on this branch** (not on `main` yet).
+Last changed: 2026-12-10. **`main` is at `41ac088` and has everything you asked for up to now**: your four requests for stage 2 and the three things held from round 4 were merged there on 2026-12-10 (as `09c4b46`, joined to the owner's work of the same days: the body as one skin, arms held to what an arm does, seats on the furniture and things handled through the cast). **Pin to `main`.** Your brief of 2026-12-10 (hand props, wardrobe, clips, the far mode) is received whole and answered under "Hands, wardrobe, clips" below, with the order it is worked in; **its first piece, the far mode, is done** ("The far mode" there), **and so is the second: what a clip holds is data, and twelve props come with the library** ("What a clip holds, and the props" there; on this branch, not on `main` yet). Your second message of that day (what `41ac088` looks like on your people) is answered under "Your report on `41ac088`": **the goatee, the flat cap, `Sweep` on a small adult and the crease on the back of the long skirt are mended on this branch** (not on `main` yet).
 
-**What this branch has that `main` has not** (the code alone is commit `ce25d74`: `main` at `41ac088` and five commits; these notes are not in it):
+**What this branch has that `main` has not** (the code alone is commit `cbfea36`: `main` at `41ac088` and seven commits; these notes are not in it):
 
 | commit | what | tests |
 |---|---|---|
@@ -23,6 +23,8 @@ Last changed: 2026-12-10. **`main` is at `41ac088` and has everything you asked 
 | `9c72766` | from your report: a goatee that ends at the jaw, a flat cap with a peak, `Sweep` on a body under 1.68 m | all 339 pass |
 | `81812e2` | from your report: a skirt lies on the seat under it and moves as the seat does behind (every skirt, dress, robe, kilt, tunic and coat tail) | all 339 pass |
 | `ce25d74` | `docs/STATUS.md` only | |
+| `a13e16d` | the library's props and what a clip holds as data: `CLIP_INFO[clip].hands[hand].prop`, `f.propsFor(clip)`, `f.prop(id)`, `makeProp`, `describeProps`, `clipsOf`; `Read` and `TakeNotes` posed again for a book and a board on a flat palm | all 340 pass |
+| `cbfea36` | a prop held with nothing said is held its own way, so a take and a give through the cast hold a key or a sheet rightly | the tests of things in hands, of a missing limb and of the cast's handling pass (12) |
 
 Whether and when it goes to `main` is the owner's word.
 
@@ -553,8 +555,8 @@ Received whole, and kept as it came in `docs/for-raizen-brief-2026-12-10.md` bes
 **The order of work.**
 
 1. **The far mode for a led performer** (6): **done** at `755f696`, below.
-2. **What a clip holds, as data** (1): for every clip with something in a hand, which thing, which hand, from when to when; a call that gives "the thing of this clip" on a built figure, made in the grip's frame at that body's size; and its way through the game build and the pack. With it the tools the work clips are drawn with on the Workshop's sheets (broom, spoon and pot, knife and board, cloth, pen, clipboard) move from the demo into the library, so `Sweep`, `Stir`, `Slice`, `Wipe`, `Write` and `TakeNotes` have their things at once (2.2, 2.6, 2.14, 2.17 and 2.18, each at least in part).
-3. **The five** (2.1 to 2.5): the book and the loose sheet, the pen, the key and the ring of keys (the hip `keys` as a kept thing), the wrench (in a loop of the `toolbelt` or the hip `tools`), the cup.
+2. **What a clip holds, as data** (1): **done** at `a13e16d` but for the pack, below. As it was planned: for every clip with something in a hand, which thing, which hand, from when to when; a call that gives "the thing of this clip" on a built figure, made in the grip's frame at that body's size; and its way through the game build and the pack. With it the tools the work clips are drawn with on the Workshop's sheets (broom, spoon and pot, knife and board, cloth, pen, clipboard) move from the demo into the library, so `Sweep`, `Stir`, `Slice`, `Wipe`, `Write` and `TakeNotes` have their things at once (2.2, 2.6, 2.14, 2.17 and 2.18, each at least in part).
+3. **The five** (2.1 to 2.5): the book and the loose sheet, the pen, the key and the ring of keys (the hip `keys` as a kept thing), the wrench (in a loop of the `toolbelt` or the hip `tools`), the cup. **The things themselves are done** at `a13e16d`, below; **what keeps them on the body is next**: the hip `keys` as a kept thing with a carry point, the wrench in a loop, the pen in a breast pocket, the datapad.
 4. **Handled kinds for your own meshes** (1, the third kind): key, sheet, book, bar, cup, bucket, sack, small box, each saying how it is held, by kind and size. This stands on `handled` (things through the cast), which is the owner's work of this week in another Flexoid session: what is added to it is agreed there first.
 5. **Wardrobe** (3), cheapest first: what only needs offering to another theme (the existing pieces of 3.5, the `parka` of 3.6, the gloves of 3.10); then the shape variants (3.14); then new pieces in your order (3.1 to 3.4, 3.7 to 3.9, 3.11 to 3.13, and the new ones of 3.5).
 6. **The remaining props with their clips** (2.6 to 2.20 with 4.1 to 4.9), in your order; a prop whose clip is missing is made with its clip.
@@ -579,11 +581,53 @@ p.every = 3;                      // posed every third cast.update only (1 is ev
 
 Check on your side, when you take it: your 20 led figures with your own distance rule setting the three switches, the script a frame against your present scheme, and whether a far walk looks right to you without planted feet.
 
+**What a clip holds, and the props (1, 2.1 to 2.6): on this branch at `a13e16d` and `cbfea36`.**
+
+```ts
+CLIP_INFO.TakeNotes.hands;   // { L: { thing: 'clipboard, pad or slate, …', grip: 'item', prop: 'board' }, R: { thing: …, grip: 'item', prop: 'pen' } }
+
+const mine = f.propsFor('TakeNotes');                        // [{ id: 'board', hand: 'L', object, hold }, { id: 'pen', hand: 'R', object, hold }]
+for (const p of mine) f.hold(p.object, p.hand, p.hold);      // when the clip starts
+for (const p of mine) f.release(p.hand);                     // when it ends; the objects are yours to keep for the next time or to dispose of
+
+f.prop('key');               // one thing by name, for this body's hand and wear
+clipsOf('pen');              // [{ clip: 'Write', hand: 'R' }, { clip: 'TakeNotes', hand: 'R' }]
+describeProps();             // the twelve as plain data: label, a sentence, how it is held, channels with their colours
+```
+
+- **Which thing, which hand**: `prop` on the hand's entry in `CLIP_INFO[clip].hands`, beside the words that were there. Ten hands of nine clips have one: `Sweep` R `broom`, `Stir` R `spoon`, `Slice` R `knife`, `Wipe` R `cloth`, `Write` R `pen`, `TakeNotes` L `board` and R `pen`, `Repair` R `wrench`, `Drink` R `cup`, `Read` L `book`. A baked clip says it too (`f.getClip('TakeNotes').userData.hands.L.prop`, the hands changed over in a mirrored clip), and with it the clip's extras in an exported file.
+- **From when to when**: `from` and `to` on the same entry, in seconds, where a clip takes its thing up or lets it go (`PickUp`, `Throw`, `Give`, the pocket clips). None of the nine has them: the thing is in the hand from the clip's first frame to its last, so show it when the clip starts and let it go when it ends. `propsFor` passes `from` and `to` on where there are any.
+- **"The thing of this clip" on a built figure**: `f.propsFor(clip)`, an empty list for a clip that holds nothing the library makes. It works on a figure opened from a pack: tried on a woman of 1.60 m at level 2 with few bones and the face, through `fromGameData(unpackGame(packGame(data)))`.
+- **At that body's size**: a prop has its own length whoever holds it (the clips are drawn for a broom of 1.17 m and a pot of that height); what a hand closes round goes with the hand (`handSize(f.rig)`: 1 for the usual adult, 0.91 at 1.60 m, 0.71 for a child of 1.25 m; a prop follows it from 0.8 to 1.2). A left-hander (`leftHanded` in the config) gets the handed clips mirrored and the props with them: the pen for the left hand, the clipboard made the other way round for the right.
+- **The twelve**, each one mesh a colour channel, named `<prop>_<channel>` and recolourable (`f.prop('book', { colors: { main: '#2f4a6b' } })`, or `colors: { book: { … } }` in `propsFor`); they wear with the outfit's `condition` unless you say another:
+
+| id | what | held | clip | triangles | meshes |
+|---|---|---|---|---|---|
+| `broom` | long-handled broom | fist | `Sweep` | 248 | 4 |
+| `spoon` | long wooden spoon | fist | `Stir` | 132 | 1 |
+| `knife` | cook's knife | fist | `Slice` | 100 | 2 |
+| `wrench` | spanner, open jaw and ring | fist | `Repair` | 148 | 1 |
+| `cup` | tin cup, a mug without an ear | round, in the clip's own fingers | `Drink` | 252 | 3 |
+| `cloth` | folded rag | flat under the palm | `Wipe` | 360 | 2 |
+| `pen` | pen or pencil | pinched, point down | `Write`, `TakeNotes` | 84 | 2 |
+| `board` | clipboard with a sheet | lying on the open left hand | `TakeNotes` | 132 | 4 |
+| `book` | ledger or logbook, open | on the left palm, the right hand under its other half | `Read` | 204 | 3 |
+| `sheet` | loose sheet, letter, slip | along the fingers of an open hand | none: to hand over | 84 | 2 |
+| `key` | one key | pinched by its bow | none: to hand over | 108 | 1 |
+| `keys` | ring of keys | pinched by the ring | none: to hand over | 444 | 2 |
+
+- **`Read` and `TakeNotes` are posed again**, so bake them again where you keep clips. The book and the board lie on a flat palm now (within 3° of it all the way through; the board used to rest on the heel of the hand with the fingers 7 cm under it), `Read`'s two hands are no longer in one place (the right is under the book's other half and comes over to turn the page), and the writing hand of `TakeNotes` is on its edge over the paper where its little finger went through the board. Lengths, marks and faces are as they were. A slate or a tablet of your own lies on those hands as the library's do if it is made to the same rule: its face to the grip's +Z, its top to +Y, its back 1.8 cm under its origin (`PALM`).
+- **Through the cast** a prop is a thing like any other: `take`, `give` and `put` were tried with the key, the ring, the sheet, the cup, the wrench and the book, each taken, handed over and put down, staying in your scene. From `cbfea36` a hand that gets a prop holds it the prop's own way with nothing said: a key between two fingers in the giver's hand and in the taker's, a sheet on the open hand, a wrench in the fist. **Right when handed over: the sheet, the key, the ring of keys, the wrench. Not right yet: the book and the clipboard stand up across a hand that is held out instead of lying on it (only `Read` and `TakeNotes` turn the grip under them), and the cup lies on its side on the open hand.** Those three wait for the handled kinds (4 above), where a thing says how it lies and is kept level.
+- **Not in the build or the pack.** A prop is made when you ask for it, in the full build's inked materials; it is not in `toGLB()`, not in a game build's atlas and not in a pack. So "survives the game build and the pack" is answered beside the pack for now, not in it: the same call on a figure from a pack gives the same thing, and beside a level 2 figure it looks of a piece (looked at with the broom, the board, the book and the cup). What it costs: one draw call and one material a mesh (the last column), and in Node 0.2 to 1.3 ms to make one, after the first of each kind of material, which paints that kind's texture once (about 25 to 45 ms a kind in Node; six kinds in all, shared by every prop after). Make them when a person is loaded, not in the frame a clip starts, and keep them: a released prop can be held again. Whether props should go into a pack or onto an atlas of their own is asked of the game-build session, with these numbers.
+- **Seen and left**: in `Write` the lower fingers of the writing hand sink into the desk top (the clip was posed before there was a pen to look at); at level 2 the hand under the board is the coarse hand of that level and its fingers show as wedges close up. `Hammer`, `Dig`, `Chop`, `Phone` and `Eat` name no prop yet: theirs come with 6 above.
+
+Check on your side, when you take it: `propsFor` on your packed people for the nine clips, with your own light; whether a prop's four draw calls matter with twenty people on the handheld; and a sheet and a key handed over between two of your people.
+
 **What can be said today.**
 
 - 6, `Performer.play` and a looping clip: as you found. A clip that loops is a way of standing to a performer: `play` hands it to `stand()` and returns `null`, and `then` is not called. `play(name, { loop: false })` plays one round and comes back to the stance. The documents say so now (`755f696`).
 - 6, `cast.remove`: as you found. It lets go of what the hands have, gives up a `give` under way, frees the seat and hands back the eyes and the arms; the flexoid stays where it stood and in the clip it was in; a thing a hand had as its own goes into what the holder stands in (or the cast's `loose`), as your second message found. The documents say so now (`755f696`).
-- 1, "survives the game build and the pack": a kept thing does today (`things: 'all'`: each its own mesh in the build and in the pack). A thing that is only in a hand while the work is done has no place in a build yet; that is what 2 above adds.
+- 1, "survives the game build and the pack": a kept thing does today (`things: 'all'`: each its own mesh in the build and in the pack). A thing that is only in a hand while the work is done is made beside the pack, by the same call on a figure opened from one ("What a clip holds, and the props" above); a place for it in the pack itself is asked of the game-build session.
 - 2.13: the datapad that comes off the hip exists as a patch on this branch (`docs/for-raizen-datapad.patch`, parked since round 2). It comes back with 3 above.
 - 2.15 and 4.7: a cane that swings loose in an exported file is a fault of its own, not a missing clip. It is looked at with 6 above; say so if it is in your way sooner.
 - 3.6: the `parka` you would dress an outpost in is the one whose tails are mended at the top of this file.
@@ -645,3 +689,4 @@ Nothing open. The three numbers asked for on 2026-12-09 came with your brief of 
 - 2026-12-10: the far mode is on this branch at `755f696`: `performer.every`, `performer.planting`, `expression.on`, with `cast.update(dt)` still the one call a frame. All 339 tests pass on it and on `5c3761a`. Not on `main`: that is the owner's word.
 - 2026-12-10: your second message (what `41ac088` looks like on your people) received, kept as `docs/for-raizen-report-2026-12-10.md` and answered point by point under "Your report on `41ac088`". In work here: the goatee, the flat cap, `Sweep` on a small body; being looked at: the crease on the `longskirt`, grey `short` hair, `Write` in a `longskirt`.
 - 2026-12-10: from your second report, mended on this branch: the goatee, the flat cap and `Sweep` on a small adult (`9c72766`), and the crease on the back of the long skirt, which was the seat under it coming through (`81812e2`, in every skirt). All 339 tests pass at `ce25d74`. Not mended: the long skirt seated in `Write` (a weak spot, written down). Passed to the game-build session: your level 3 list, `short` hair at levels 1 and 2 (the thinning, not the part), `Sit` at first play. The armpit is the owner's body work. Not on `main`: that is the owner's word.
+- 2026-12-10: order of work 2 and the things of 3 are on this branch at `a13e16d` and `cbfea36`: what a clip holds as data (`CLIP_INFO[clip].hands[hand].prop`, `f.propsFor(clip)`), twelve props made by the library (broom, spoon, knife, wrench, cup, cloth, pen, clipboard, book, sheet, key, ring of keys), `Read` and `TakeNotes` posed again for a book and a board on a flat palm (bake them again). All 340 tests pass at `a13e16d`; after `cbfea36` the tests of things in hands and of the cast's handling. Answered under "What a clip holds, and the props". Props are made beside a pack, not in it: asked of the game-build session. Not right yet: a book, a clipboard or the cup handed over (they wait for the handled kinds). Next: what keeps the five on the body (the hip `keys` as a kept thing, the wrench in a loop, the pen in a breast pocket, the datapad). Not on `main`: that is the owner's word.
