@@ -497,18 +497,18 @@ describe('things kept on the body', () => {
   it('takes what hangs on the belt with the hand of its side, lifts it off and hangs it back, and lets it swing in a gait', () => {
     expect(CLIP_INFO.BeltTake).toMatchObject({ loop: false, gesture: 'upper', carry: { hand: 'R', points: ['hipR'], holds: HUNG } });
     expect(CLIP_INFO.BeltPut).toMatchObject({ loop: false, gesture: 'upper', carry: { hand: 'R', points: ['hipR'], holds: HUNG } });
-    const HANG = [['canteen', 'hipR', 'R', 'RightHipGear'], ['radio', 'hipL', 'L', 'LeftHipGear'], ['flashlight', 'hipL', 'L', 'LeftHipGear'], ['keys', 'hipL', 'L', 'LeftHipGear'], ['wrench', 'hipR', 'R', 'RightHipGear']] as const;
-    for (const [part, id, hand, bone] of HANG) {
-      expect(getPart('hip', part)!.keeps, part).toEqual({ [id]: part });
+    const HANG = [['canteen', 'hipR', 'R', 'RightHipGear'], ['radio', 'hipL', 'L', 'LeftHipGear'], ['flashlight', 'hipL', 'L', 'LeftHipGear'], ['keys', 'hipL', 'L', 'LeftHipGear'], ['wrench', 'hipR', 'R', 'RightHipGear'], ['tools', 'hipR', 'R', 'RightHipGear', 'wrench']] as const;
+    for (const [part, id, hand, bone, holds = part] of HANG) {
+      expect(getPart('hip', part)!.keeps, part).toEqual({ [id]: holds });
       for (const [who, person] of Object.entries({ plain: {}, ...PEOPLE } as Record<string, FlexoidConfig>)) {
         const f = new Flexoid({ ...person, parts: { ...person.parts, top: 'tee', bottom: 'jeans', hip: part } }, { faceResolution: 64 });
         const what = `${part} on ${who}`;
         const K = f.rig.K;
         f.handling = false;
-        expect(f.carry[id], what).toMatchObject({ holds: part, thing: true, filled: true, bone });
+        expect(f.carry[id], what).toMatchObject({ holds, thing: true, filled: true, bone });
         // the clip is the one for the hand on whose side it hangs
-        expect(f.getClip('BeltTake').userData.carry, what).toEqual({ hand, point: id, holds: part, given: true });
-        expect(f.getClip('BeltPut').userData.carry, what).toEqual({ hand, point: id, holds: part, given: true });
+        expect(f.getClip('BeltTake').userData.carry, what).toEqual({ hand, point: id, holds, given: true });
+        expect(f.getClip('BeltPut').userData.carry, what).toEqual({ hand, point: id, holds, given: true });
         expect(!!f.getClip('BeltTake').userData.mirrored, what).toBe(hand === 'L');
         const lower = (hand === 'L' ? 'Left' : 'Right') + 'LowerArm' as 'LeftLowerArm';
         at(f, 'BeltTake', 0);
