@@ -225,7 +225,8 @@ export class Pose {
    * How a hand closes on something, on top of `fingers`. `oppose` (0..1) swings the thumb from beside the palm round
    * under it, its pad turned to face the fingers': what a hand does to have a thing between thumb and fingers, and a
    * fist to lay its thumb over them. `flat` (0..1) takes the curl to the knuckles and leaves the fingers straight
-   * beyond: fingers laid flat on a thing (a burger, a book, a plate's edge), a hand like a bird's bill. `span` (0..1)
+   * beyond: fingers laid flat on a thing (a burger, a book, a plate's edge), a hand like a bird's bill; with it a
+   * curl under 0 (to -0.25) bends them back at the knuckles, as fingers pressed on a thing from above are. `span` (0..1)
    * stands the opposed thumb out from the palm, square to it at 1: the hand open for something as thick as it spans.
    */
   hand(side: 'L' | 'R' | 'both', oppose: number, flat = 0, span = 0): this {
@@ -355,8 +356,8 @@ const WRIST = 1.2;
 export const OPPOSE = { swing: 60, out: 48, turn: 55, less: 0.5 };
 /** How far the thumb of a fist is itself curled, lying over the fingers. */
 export const FIST_THUMB = 0.6;
-/** Fingers laid flat: degrees of bend at the knuckle for a curl of 1 (and the most), and what is left for the two joints beyond. */
-export const FLAT = { knuckle: 150, most: 92, mid: 24, tip: 12 };
+/** Fingers laid flat: degrees of bend at the knuckle for a curl of 1 (and the most), what is left for the two joints beyond, and the least curl: under 0 they bend back at the knuckles. */
+export const FLAT = { knuckle: 150, most: 92, mid: 24, tip: 12, back: -0.25 };
 /** The curl of fingers hooked into a mouth the hand lies over. */
 const HOOK = 0.6;
 /** From where the hand takes a kept thing to the mouth of what keeps it, and how far past its way out it goes before it is all the hand's (metres). */
@@ -577,9 +578,11 @@ export class Solver {
         } else {
           const k = f === 'Index' ? 0.92 : f === 'Little' ? 1.1 : f === 'Ring' ? 1.05 : 1;
           const own = f === 'Index' ? (side === 'L' ? p.index.L : p.index.R) : null;
-          const cf = own === null ? c : clamp(own, 0, 1.1), fl = clamp(p.flat[side], 0, 1);
+          const fl = clamp(p.flat[side], 0, 1), cf = own === null ? c : clamp(own, 0, 1.1);
+          // (laid flat, fingers bend back at the knuckles too, a curl under 0: pressed on a thing from above)
+          const back = own === null && fl > 0 ? FLAT.knuckle * fl * clamp(p.curl[side], FLAT.back, 0) : 0;
           const down = _y.set(0, -1, 0);
-          set('Proximal', down, lerp(76 * cf, Math.min(FLAT.most, FLAT.knuckle * cf), fl) * k);
+          set('Proximal', down, (lerp(76 * cf, Math.min(FLAT.most, FLAT.knuckle * cf), fl) + back) * k);
           set('Intermediate', down, lerp(100 * Math.pow(cf, 0.9), FLAT.mid * cf, fl) * k);
           set('Distal', down, lerp(62 * cf, FLAT.tip * cf, fl) * k);
         }

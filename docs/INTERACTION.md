@@ -496,8 +496,10 @@ handling is met by the hand instead:
 
 - **The grasp.** A `SpotGrasp` is a spot for the pad of the thumb and one for the pads of the fingers (and the side
   the palm is on): the fingers curl round the thing and the thumb stands opposite them (a cup), or with `flat` the
-  fingers are laid along its top and the thumb comes up from underneath, the thing in the web between them (a
-  burger, a book). A `HandleGrasp` is the middle of a fist on a haft, the way it runs and how thick it is; one that
+  four fingers are laid across its top and the thumb is underneath, the palm behind its edge (a burger, a book):
+  `fingers` is then where the first joint of the index finger lies, the fingers run on from it away from `palm`, and
+  `thumb` is a spot on the underside that says how thick the thing is; the hand is made a clamp that thick from its
+  own pads (`handLaid`), the fingers bent at the knuckles and all but straight beyond. A `HandleGrasp` is the middle of a fist on a haft, the way it runs and how thick it is; one that
   goes `either` way round is taken palm down or thumb inwards, never palm up from underneath, and a `round` one
   turns in the fist about its own length, `arc` degrees to either side of `front` (the handle of a case: from above
   it and from either side, not from inside the case). `gripOn`
@@ -507,6 +509,13 @@ handling is met by the hand instead:
   that (`handTo`, so within what a wrist does), the fingers open a little wider than the thing on the way (`f.shape`)
   and close on the spots as it arrives. A `reach` on a handled thing does all of that without taking it: a hand on a
   cupboard's handle.
+- **Laid over what lies.** Nothing gets under a thing that lies on a table. A `flat` grasp has a second form for
+  that, `Grip.lift` 0: the hand over the thing, the fingers on their spot and bent back at the knuckles, the palm
+  raised, the thumb down beside it and short of the table. A `Performer` takes such a thing so (`bestGrip` with
+  `lift` 0), brings the thumb under as the hand comes back with it (`lift` to 1, at least 0.15 s; the grip is made
+  again each step, `gripOn(…, lift)`, and `flexoid.regrip` sets hand and fingers to it, the thing staying where it
+  is), and has it out again over the last of the way down when it is put back. Whether a hand can get to where a
+  thing is put down is asked of the hand as it will lie there, over it.
 - **In the hand.** `f.hold(thing, hand, { grip, ease })` sets it in the hand by that grip and not on the grip point,
   over `ease` seconds from where it lay, so nothing jumps at the moment it is taken. A clip that turns the grip
   point (`Drink` tips its cup) would turn the thing in the fingers: `f.firmly[hand]`, which a `Performer` sets,
@@ -515,8 +524,8 @@ handling is met by the hand instead:
   the body, elbow at the side, the thing's `up` straight up and its holder's side to the holder, eased in over 0.4 s
   after it is taken and blended with what the clip does with the arm. Seated, it is kept over the lap. Walking, sitting
   down, turning: it stays within a degree or two of upright, as far as a wrist turns.
-- **Following the hand, or not.** Everything else goes as the hand does: a burger is turned with the hand from the
-  moment it leaves the plate, and the arm is posed for the hand, not the hand for the thing. Where a thing is held by
+- **Following the hand, or not.** Everything else goes as the hand does: a bat is turned with the hand from the
+  moment it is taken, and the arm is posed for the hand, not the hand for the thing. Where a thing is held by
   something that is not the hand, a `Keep` says how: `keep(thing, wants, out, by)` is asked each frame with the
   thing where the hand alone would have it (`wants`, in the scene) and the grip point (`by`), and puts where it is to
   be in `out`. `hanging` is the one there is: the thing's `weight` under the grip point, so a case hangs from its
@@ -534,7 +543,8 @@ handling is met by the hand instead:
 - **At the mouth.** A clip that brings its hand to the mouth (`CLIP_INFO[name].hands` with `mouth: true`: `Drink`,
   `Eat`) is read for how near the mouth its hand is, and by that much the thing's own `mouth` point is taken to the
   lips of this head, wherever the head is turned at that moment (`f.mouthAt`, in the head bone's space), tipped by
-  `tip` degrees. The clip gives the timing and the body; where the thing ends up is the thing's. A thing that is not
+  `tip` degrees. The clip gives the timing and the body; where the thing ends up is the thing's. A `level` thing
+  stays the way up it is carried (a burger is bitten at the edge turned to its holder, not stood on its rim). One that is not
   `level` only has to have that point at the lips: it is rolled about the way to the mouth (20° steps to 80° either
   way, coming round at 4 rad/s) to where the wrist is bent least and the elbow is not up by the ear, each roll tried
   with the arm solved for it.
@@ -551,9 +561,10 @@ handling is met by the hand instead:
   close; the thing stays the way up it was held between them.
 
 Points are in the thing's own space: +Y up, +X its left, +Z away from the holder. The spots are for a right hand; a
-left hand takes them mirrored. The hand is a clamp along its own length, the thumb's pad nearer the wrist and the
-fingers' beyond: see the head of `src/handling.ts` for what that allows (a cup round its side, a wide thing by a
-chord near its rim) and what it does not (fingers on top and the thumb underneath).
+left hand takes them mirrored. Round a thing the hand is a clamp along its own length, the thumb's pad nearer the
+wrist and the fingers' beyond; laid on one, the fingers are on top and the thumb underneath: see the head of
+`src/handling.ts` for what each allows (a cup round its side, a wide thing by a chord near its rim, a burger up to 7
+or 8 cm thick from above).
 
 **The way.** `wayRound(from, to, solids, room)` is the shortest way by the corners of the solids (a visibility
 graph; a set has a handful of solids, so nothing is cached), and it is a way the walker is let go: the way is found
@@ -693,7 +704,7 @@ from: which shot, the cut and the move between are the game's.
 level or takes it to the mouth: that is laid over the clip by the acting layer. The thumb comes round to the fingers
 (`Pose.hand`) and a hand has three shapes for a thing (round it, laid on it, in the fist), but the four fingers move
 as one: they do not each find their own place, a thing too wide for the hand is held by its edge, and nothing is
-changed from one grasp to another in the hand. Two hands on one thing (a tray, a box) are the `Carrier`'s, not this. A chair is drawn in after sitting and
+changed from one grasp to another in the hand (the thumb of a laid hand coming under the thing is one grasp, not two). Two hands on one thing (a tray, a box) are the `Carrier`'s, not this. A chair is drawn in after sitting and
 pushed back before rising; nobody pulls one out from under a table to sit on it, so it still has to stand pulled out
 to begin with. Nothing opens a door by itself: the scene swings it, with a hand on the handle if it likes, and lets go
 when it likes; a door that swings is best left out of the solids, or it sweeps whoever opens it aside. The bow is at

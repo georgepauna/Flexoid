@@ -29,11 +29,13 @@ import { fingerBones, GRIP_CURL, GRIP_THUMB, gripFrame, Hand } from './hold';
  * - **Round it** (a spot grasp): the fingers curl round the far side and the thumb stands on the near one, the palm
  *   some 6 cm behind the two. The spots are no further apart than a hand opens with its fingers still bent, 8 or
  *   9 cm; a wider thing is taken across a chord near its edge, or the palm would have to be inside it.
- * - **Laid on it** (a spot grasp that is `flat`): the fingers lie along its top and the thumb comes up from
- *   underneath, the thing in the web between them: a burger, a book, a plate by its edge. `fingers` is then where
- *   the first joint of the index finger lies (the fingertips reach on from there, some 7 cm), and `thumb` a spot
- *   under it and a little nearer the wrist. The hand lies level over the thing, so it is taken from a table as it is
- *   held; a thing from 2 to 12 cm thick fits, the thumb curled up under the fingers or standing straight out.
+ * - **Laid on it** (a spot grasp that is `flat`): the four fingers lie across its top and the thumb is under it,
+ *   the palm behind its edge: a burger, a book, a plate by its edge. `fingers` is where the first joint of the index
+ *   finger lies, on top: the fingers run on from there away from the `palm` side, some 7 cm, the others beside it.
+ *   `thumb` is a spot underneath, and what it says is how thick the thing is there: the thumb is where the hand has
+ *   it under the fingers, a little back toward the palm (a thing up to 7 or 8 cm thick fits, a thin one with the
+ *   thumb curled up under the fingers). What still lies on a table has nothing under it: it is taken, and put
+ *   down, with the hand laid over it and the thumb beside it, and the thumb comes under once it is up (`Grip.lift`).
  * - **In the fist** (a handle grasp): the fingers round a haft and the thumb over them. A handle that is taken
  *   `either` way round is taken palm down or thumb inwards, not palm up from underneath.
  */
@@ -49,16 +51,17 @@ interface GraspBase {
 }
 /** Between the thumb and the fingers: a cup by its side, a ball, or with `flat` a burger, a book, a plate by its edge. */
 export interface SpotGrasp extends GraspBase {
-  /** Where the pad of the thumb lies on it. */
+  /** Where the pad of the thumb lies on it; with `flat`, a spot on the side of it the thumb is on (how thick the thing is, square to the fingers: the thumb itself is where the hand has it). */
   thumb: P3;
   /** Where the pads of the fingers lie: the middle finger's tip, the others beside it; with `flat`, the first joint of the index finger. */
   fingers: P3;
-  /** The side the palm is on, as a direction from between the two spots: the palm faces the other way, at the thing. Left out, the hand lies whichever way round the arm comes. */
+  /** The side the palm is on, as a direction from between the two spots: the palm faces the other way, at the thing (with `flat`, the fingers run across the thing away from it). Left out, the hand lies whichever way round the arm comes. */
   palm?: P3;
   /**
-   * The fingers are laid on it along their length and the thumb comes up from the other side, the thing in the web
-   * between them: a burger with the fingers on top and the thumb underneath, a book, a plate by its edge. Without
-   * it the fingers curl round the thing: a cup, a ball, a bottle.
+   * The fingers are laid across it along their length and the thumb is on the other side, the palm behind its edge:
+   * a burger with the four fingers on top and the thumb underneath, a book, a plate by its edge. While it lies on a
+   * table the hand lies over it, the thumb beside it (`Grip.lift`). Without it the fingers curl round the thing: a
+   * cup, a ball, a bottle.
    */
   flat?: boolean;
 }
@@ -135,6 +138,12 @@ export interface Grip {
   /** Radians the grasp was turned round a `round` thing, and rolled about the line from thumb to fingers. */
   spin: number;
   roll: number;
+  /**
+   * Of a hand laid on a thing (a `flat` grasp): how far the thumb has come under it. 0: the hand lies over the thing
+   * with the thumb beside it, as it is taken from a table and put down on one; 1: the thing is in the hand, the palm
+   * behind its edge and the thumb underneath. 1 for every other grasp.
+   */
+  lift: number;
   /** The hand bone, in the thing's space (metres; the thing is not scaled). */
   position: Vector3;
   quaternion: Quaternion;
@@ -154,6 +163,8 @@ export interface Pads {
   /** The way each pad faces: what it presses on lies that way from it. */
   thumbFaces: Vector3;
   fingersFace: Vector3;
+  /** Of fingers laid on a thing (`lay`): the way they run along it, from under the index's first joint to the middle finger's tip. */
+  lies?: Vector3;
   q: Record<string, number[]>;
 }
 /**
@@ -200,29 +211,39 @@ export function handPads(rig: Rig, hand: Hand, shape: number | HandShape): Pads 
     if (first) step.subVectors(rig.joints[`${side(hand)}${finger}Intermediate` as BoneName], from).multiplyScalar(0.55 / 0.7);
     return at.add(step.multiplyScalar(0.7).applyQuaternion(turn)).add(pad.multiplyScalar(rig.fingers[finger].radius).applyQuaternion(turn)).multiplyScalar(rig.K);
   };
-  const pads = { thumb: tip('Thumb'), fingers: sh.lay ? tip('Index', true) : tip('Middle'), thumbFaces: faces.Thumb, fingersFace: sh.lay ? faces.Index : faces.Middle, q: Object.fromEntries(fingerBones(hand).map((b) => [b, frame.q[BONE_INDEX[b]].toArray().map((v) => +v.toFixed(5))])) };
+  const pads: Pads = { thumb: tip('Thumb'), fingers: sh.lay ? tip('Index', true) : tip('Middle'), thumbFaces: faces.Thumb, fingersFace: sh.lay ? faces.Index : faces.Middle, q: Object.fromEntries(fingerBones(hand).map((b) => [b, frame.q[BONE_INDEX[b]].toArray().map((v) => +v.toFixed(5))])) };
+  // (laid, the fingers touch the thing from the first joint to the tips: that line is the way they lie, the hand's own width left out of it)
+  if (sh.lay) pads.lies = tip('Middle').sub(pads.fingers).setZ(0).normalize();
   all.set(key, pads);
   return pads;
 }
+/** The way the backs of laid fingers face, in the hand's axes: square to the way they lie, the thing under them the other way. */
+const laidBack = (p: Pads) => new Vector3(0, 1, 0).addScaledVector(p.lies!, -p.lies!.y).normalize();
+/** How thick a thing the laid hand has: from the thumb's pad to the fingers', square to the fingers. */
+export const laidGap = (p: Pads): number => p.fingers.clone().sub(p.thumb).dot(laidBack(p));
 /** The most a hand closes with something between thumb and fingers: past it the fingers go by the thumb. */
 const SHUT = 0.66;
-/** The fingers laid on a thing: a little bent, so they lie over it, and the most the thumb curls up under them. */
-const LAY = { curl: 0.28, flat: 0.35, thumb: 0.9 };
+/**
+ * The fingers laid on a thing: bent at the knuckles and all but straight beyond, so that the palm stands behind the
+ * thing's edge and not on top of it (`curl`); over a thing that still lies, bent back there, the palm raised over
+ * it as a hand comes at a table from above (`over`). The thumb, standing out from the palm, curls that much of its
+ * span back to lie under the thing (`out`); come all the way in, it curls up under the fingers by `up` at the most.
+ */
+const LAY = { over: -0.2, curl: 0.29, flat: 0.85, out: 0.8, up: 0.9 };
 const made = new WeakMap<Rig, Map<Grasp | null, Map<string, Grip>>>();
 /**
  * The hand opened so that the pads of the thumb and of the fingers are that far apart (metres), the thumb brought
  * round to face the fingers. Curled round a thing, the fingers close on it and the thumb stands out the further the
- * wider it is. With `flat` the fingers lie on the thing and stay as they are: it is the thumb that comes up from
- * underneath, from standing straight out of the palm for a thick thing to curled up under the fingers for a thin one.
+ * wider it is. With `flat` it is the hand that is laid on a thing that thick and has it (`handLaid`).
  */
 export function handOpen(rig: Rig, hand: Hand, width: number, flat = false): Pads {
+  if (flat) return handLaid(rig, hand, width);
   // (to the half centimetre: the pads are soft)
   const want = Math.round(width * 200) / 200, w = want / (hd(rig) || 1);
   const span = Math.min(1, Math.max(0, (w - 0.03) / 0.05));
-  const shape = (k: number): HandShape =>
-    flat ? { curl: LAY.curl, flat: LAY.flat, lay: true, oppose: 1, span: Math.max(0, 1 - k), thumb: Math.max(0, k - 1) * LAY.thumb } : { curl: k, thumb: 0.15, oppose: 1, span };
+  const shape = (k: number): HandShape => ({ curl: k, thumb: 0.15, oppose: 1, span });
   const gap = (k: number) => ((p) => p.thumb.distanceTo(p.fingers))(handPads(rig, hand, shape(k)));
-  let lo = 0, hi = flat ? 1.75 : SHUT;
+  let lo = 0, hi = SHUT;
   if (want >= gap(lo)) return handPads(rig, hand, shape(lo));
   if (want <= gap(hi)) return handPads(rig, hand, shape(hi));
   for (let i = 0; i < 8; i++) {
@@ -232,6 +253,38 @@ export function handOpen(rig: Rig, hand: Hand, width: number, flat = false): Pad
   }
   return handPads(rig, hand, shape(hi));
 }
+/**
+ * The hand laid on a thing that thick (metres, from the thumb's pad to the fingers' square to the fingers:
+ * `laidGap`). The fingers lie along its top and stay as they are: it is the thumb that comes up from underneath, from
+ * standing out of the palm for a thick thing to lying along under the fingers, and curled up to them for a thin one.
+ *
+ * `lift` is how far the thumb has come under it. At 1 the thing is in the hand: the knuckles bent, the palm behind
+ * its edge, the thumb under it facing the fingers. At 0 the hand lies over a thing that is still on a table, the
+ * fingers along its top as they will be and the thumb down beside it; between the two, as the hand comes round the
+ * edge with the fingers where they lie.
+ */
+export function handLaid(rig: Rig, hand: Hand, thick: number, lift = 1): Pads {
+  const want = Math.round(thick * 200) / 200, u = Math.max(0, Math.min(1, lift));
+  const shape = (k: number, u: number) => ({ curl: lerp(LAY.over, LAY.curl, u), flat: LAY.flat, lay: true, oppose: 1, span: Math.max(0, 1 - k), thumb: k < 1 ? (1 - k) * LAY.out * u : (k - 1) * LAY.up });
+  const end = (u: number) => {
+    // (beside a thing that lies, the thumb is short of what it lies on)
+    const gap = (k: number) => laidGap(handPads(rig, hand, shape(k, u))) + (u ? 0 : Math.min(0.015 * hd(rig), want / 2));
+    let lo = 0, hi = 2;
+    if (want >= gap(lo)) return shape(lo, u);
+    if (want <= gap(hi)) return shape(hi, u);
+    for (let i = 0; i < 8; i++) {
+      const mid = Math.round(((lo + hi) / 2) * 200) / 200;
+      if (gap(mid) > want) lo = mid;
+      else hi = mid;
+    }
+    return shape(hi, u);
+  };
+  if (u <= 0 || u >= 1) return handPads(rig, hand, end(u));
+  // (on the way round, each joint is that far between where the two ends have it)
+  const a = end(0), b = end(1);
+  return handPads(rig, hand, { ...a, curl: lerp(a.curl, b.curl, u), span: lerp(a.span, b.span, u), thumb: lerp(a.thumb, b.thumb, u) });
+}
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** The grasps of a thing a hand may use. */
 export function graspsFor(thing: Object3D, hand: Hand): Grasp[] {
@@ -244,15 +297,17 @@ export function graspsFor(thing: Object3D, hand: Hand): Grasp[] {
  * a fist the other way round on a handle that is taken `either` way (any `roll` past a quarter turn).
  * With no grasp (a thing that says nothing) it is the fist on the thing's origin, as `hold` has always had it.
  */
-export function gripOn(rig: Rig, hand: Hand, thing: Object3D | null, grasp: Grasp | null, spin = 0, roll = 0): Grip {
+export function gripOn(rig: Rig, hand: Hand, thing: Object3D | null, grasp: Grasp | null, spin = 0, roll = 0, lift = 1): Grip {
+  // (a hand comes round the edge of a thing in twenty steps)
+  lift = grasp && !('handle' in grasp) && grasp.flat ? Math.round(Math.max(0, Math.min(1, lift)) * 20) / 20 : 1;
   // (worked out once for a body: a grasp is tried from all sides every frame a hand is on its way)
-  const of = made.get(rig) ?? new Map<Grasp | null, Map<string, Grip>>(), key = `${hand} ${spin.toFixed(4)} ${roll.toFixed(4)}`;
+  const of = made.get(rig) ?? new Map<Grasp | null, Map<string, Grip>>(), key = `${hand} ${spin.toFixed(4)} ${roll.toFixed(4)} ${lift}`;
   made.set(rig, of);
   if (!of.has(grasp)) of.set(grasp, new Map());
   const had = of.get(grasp)!.get(key);
   if (had) return had;
   const how = handlingOf(thing), s = hand === 'L' ? 1 : -1, g = gripFrame(rig, hand);
-  const out: Grip = { grasp, spin, roll, position: new Vector3(), quaternion: new Quaternion(), fingers: {}, open: {} };
+  const out: Grip = { grasp, spin, roll, lift, position: new Vector3(), quaternion: new Quaternion(), fingers: {}, open: {} };
   of.get(grasp)!.set(key, out);
   if (!grasp || 'handle' in grasp) {
     const at = v3(grasp?.handle, [0, 0, 0]), y = v3(grasp?.along, [0, 1, 0]).normalize(), z = v3(grasp?.front, [0, 0, 1]);
@@ -273,7 +328,6 @@ export function gripOn(rig: Rig, hand: Hand, thing: Object3D | null, grasp: Gras
   const mirror = hand === 'L' && !grasp.hand, up = v3(how?.up, [0, 1, 0]).normalize();
   const T = v3(grasp.thumb, [0, 0, 0], mirror), F = v3(grasp.fingers, [0, 0, 0], mirror), palm = grasp.palm ? v3(grasp.palm, [0, 0, 0], mirror) : null;
   if (grasp.round) for (const p of [T, F, palm]) p?.applyAxisAngle(up, spin);
-  const pads = handOpen(rig, hand, T.distanceTo(F), grasp.flat);
   const frameOf = (u: Vector3, v: Vector3) => {
     const a = u.clone().normalize(), b = v.clone().addScaledVector(a, -v.dot(a));
     // (no side to speak of: any one will do)
@@ -281,16 +335,32 @@ export function gripOn(rig: Rig, hand: Hand, thing: Object3D | null, grasp: Gras
     b.normalize();
     return new Quaternion().setFromRotationMatrix(_b.makeBasis(a, b, new Vector3().crossVectors(a, b)));
   };
+  const u = F.clone().sub(T);
+  if (grasp.flat) {
+    // laid on it: the fingers run across it away from the palm's side (with none named, a way turned by `roll`), and it
+    // is as thick as the thumb's spot is from theirs square to that. The fingers lie on their spot along the thing,
+    // whatever the hand: it is the thumb that is where this hand has it under them, and what the hand does not open
+    // (or shut) of the way to its spot is shared between the two
+    const a = palm ? palm.clone().negate().normalize() : new Vector3(u.y, u.z, u.x).cross(u).normalize().applyAxisAngle(u.clone().normalize(), roll);
+    const n = u.clone().addScaledVector(a, -u.dot(a)), thick = n.length(), pads = handLaid(rig, hand, thick, lift);
+    out.quaternion.copy(frameOf(a, n)).multiply(frameOf(pads.lies!, new Vector3(0, 1, 0)).invert());
+    // (shared once the thumb is under it; laid over it, the fingers are on their spot and the thumb beside the thing)
+    const short = (laidGap(handLaid(rig, hand, thick, 1)) - thick) * lift;
+    out.position.copy(F).sub(pads.fingers.clone().applyQuaternion(out.quaternion)).addScaledVector(n.normalize(), short / 2);
+    out.fingers = pads.q;
+    out.open = handLaid(rig, hand, thick + 0.035 * hd(rig), lift).q;
+    return out;
+  }
+  const pads = handOpen(rig, hand, T.distanceTo(F));
   // in the hand: from the thumb's pad to the fingers', and the way the back of the hand faces (what is held is before the palm)
   const mid = pads.thumb.clone().add(pads.fingers).multiplyScalar(0.5), inHand = frameOf(pads.fingers.clone().sub(pads.thumb), new Vector3(0, 1, 0));
   // on the thing: from spot to spot, and the palm's side (or, with none named, a side turned by `roll`)
-  const u = F.clone().sub(T);
   const onThing = frameOf(u, palm ?? new Vector3(u.y, u.z, u.x).cross(u));
   if (!palm) onThing.premultiply(_q.setFromAxisAngle(u.normalize(), roll));
   out.quaternion.copy(onThing).multiply(inHand.invert());
   out.position.copy(T).add(F).multiplyScalar(0.5).sub(mid.applyQuaternion(out.quaternion));
   out.fingers = pads.q;
-  out.open = handOpen(rig, hand, T.distanceTo(F) + 0.035 * hd(rig), grasp.flat).q;
+  out.open = handOpen(rig, hand, T.distanceTo(F) + 0.035 * hd(rig)).q;
   return out;
 }
 
@@ -304,8 +374,10 @@ export function gripOn(rig: Rig, hand: Hand, thing: Object3D | null, grasp: Gras
  * With `as`, for the thing as it will be and not as it is: its origin `at` and its `turn` in the scene (where it is to
  * be put down), and with `as.grip` only as far as a hand that has it already can change its hold without letting go:
  * the same grasp, the fist the same way round, turned about a `round` one.
+ *
+ * `lift`: for a hand laid on a thing, how far the thumb is under it (`Grip.lift`): 0 to take a thing that lies.
  */
-export function bestGrip(rig: Rig, hand: Hand, thing: Object3D, from: Vector3, left?: Vector3, as?: { at: Vector3; turn: Quaternion; grip?: Grip }): Grip {
+export function bestGrip(rig: Rig, hand: Hand, thing: Object3D, from: Vector3, left?: Vector3, as?: { at: Vector3; turn: Quaternion; grip?: Grip }, lift = as?.grip?.lift ?? 1): Grip {
   const grasps = as?.grip ? [as.grip.grasp!] : graspsFor(thing, hand), s = hand === 'L' ? 1 : -1;
   if (!grasps.length || !grasps[0]) return as?.grip ?? gripOn(rig, hand, thing, null);
   thing.updateWorldMatrix(true, false);
@@ -317,7 +389,7 @@ export function bestGrip(rig: Rig, hand: Hand, thing: Object3D, from: Vector3, l
     const arc = 'handle' in grasp && grasp.round && grasp.arc !== undefined && grasp.arc < 180 ? (grasp.arc * Math.PI) / 180 : 0;
     for (let i = 0; i < spins; i++)
       for (let j = 0; j < rolls; j++) {
-        const grip = gripOn(rig, hand, thing, grasp, arc ? (i / (spins - 1) - 0.5) * 2 * arc : (i / spins) * Math.PI * 2, as?.grip ? as.grip.roll : (j / rolls) * Math.PI * 2);
+        const grip = gripOn(rig, hand, thing, grasp, arc ? (i / (spins - 1) - 0.5) * 2 * arc : (i / spins) * Math.PI * 2, as?.grip ? as.grip.roll : (j / rolls) * Math.PI * 2, lift);
         if (as) at.copy(grip.position).applyQuaternion(turn).add(as.at);
         else thing.localToWorld(at.copy(grip.position));
         const far = arm.copy(at).sub(from).length();
