@@ -3044,6 +3044,44 @@ registerPart({
   },
 });
 
+registerPart({
+  id: 'gaiter',
+  slot: 'neck',
+  label: 'Neck gaiter',
+  channels: {
+    main: { label: 'Cloth', color: '#8a8f6a' },
+    trim: { label: 'Hem', color: '#4a4f3c' },
+    ink: INK,
+  },
+  build(c) {
+    const t = c.t.torso;
+    const TL = t.length;
+    const g = topLayer(c) + 0.003;
+    // a tube of cloth pulled down off the face: it stands at the nape and slumps in fat rolls onto the chest
+    const front = (th: number) => near(th, FRONT, 1.9);
+    const n0 = (th: number) => t.m('neckBase', lerp(-0.02, -0.05, front(th)));
+    const top = (th: number) => t.m('neckMid', lerp(0.04, 0.014, front(th)) + (c.torn ? 0.004 * Math.sin(th * 23) : 0));
+    const turns = (th: number) => 2.5 + front(th);
+    const roll = (k: number, th: number) => {
+      const f = front(th);
+      const r = Math.pow(Math.abs(Math.sin(Math.PI * (k * turns(th) + 0.1 * Math.sin(th * 3)))), 0.7);
+      return g * (1 - smoothstep(0, 0.45, k)) + 0.005 + (0.012 + 0.012 * f) * Math.sin(Math.PI * Math.min(1, k * 1.06)) * (0.5 + 0.5 * r);
+    };
+    c.loft('main', 'torso', { from: n0, to: top, steps: 14, cols: 30, lipStart: 0.005, lipEnd: 0.006, offset: (k, th) => roll(k, th) });
+    // a stitched hem at the upper edge (it frays off a ragged one)
+    if (!c.ragged) c.loft('trim', 'torso', { from: (th) => top(th) - 0.006 / TL, to: (th) => top(th) + 0.0005 / TL, steps: 1, cols: 30, offset: (_k, th) => roll(0.97, th) + 0.0014 });
+    // drawn into the valleys between the rolls
+    for (const m of [1, 2, 3]) {
+      const span = m === 3 ? 0.95 : 2.5;
+      piping(c, 'ink', 'torso', (f) => {
+        const th = FRONT + lerp(-span, span, f) + (m === 2 ? 0.5 : 0);
+        const k = clamp((m - 0.1 * Math.sin(th * 3)) / turns(th), 0.05, 0.93);
+        return [lerp(n0(th), top(th), k), th];
+      }, (th, tt) => roll(clamp((tt - n0(th)) / (top(th) - n0(th)), 0, 1), th) + 0.0012, 0.0014, 22, 3);
+    }
+  },
+});
+
 // ---- glasses ----------------------------------------------------------------------
 
 registerPart({

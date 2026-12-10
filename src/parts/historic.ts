@@ -761,6 +761,41 @@ const hoseEnd = (c: Ctx, sgn: number) => (c.ragged && sgn < 0 ? c.t.legL.m('calf
 const HOLE = 0.036;
 
 registerPart({
+  id: 'hitched',
+  slot: 'bottom',
+  label: 'Long skirt, hitched up',
+  frame: 'feminine',
+  channels: {
+    main: { label: 'Fabric', color: '#6e4a3c' },
+    band: { label: 'Waistband & hem', color: '#cdbf9c' },
+    ink: INK,
+  },
+  build(c) {
+    const torso = c.t.torso;
+    underBriefs(c, 'main');
+    const top = torso.m('belt', 0.035);
+    const slip = c.has('top', 'skirted');
+    // caught up at the left hip and tucked into the waistband, out of the mud and out of the way of the work
+    const AT = FRONT - 0.85;
+    const up = (th: number) => 0.43 * Math.pow(near(th, AT, 1.3), 1.25);
+    const shape: SkirtOpts = { top: torso.sOf(top), hem: 0.13, offset: LAYER.bottom, flare: slip ? 0.3 : 0.38, pleats: 7, pleatDepth: slip ? 0.012 : 0.03, cols: 56, clear: slip ? 0.006 : undefined, hemFn: (th) => -up(th) };
+    skirt(c, 'main', shape);
+    if (!c.ragged) skirt(c, 'band', { ...shape, range: [0.94, 1], extra: 0.003 });
+    band(c, 'band', 'torso', top - 0.04, top + 0.004, LAYER.bottom, 0.0045);
+    // the folds that run up to the tuck
+    skirtLines(c, 'ink', shape, [AT - 0.5, AT - 0.17, AT + 0.17, AT + 0.5], [0.05, 0.7], 0.008);
+    if (slip) return;
+    // the wad of cloth pushed up under the band, and its end hanging over
+    const at = on(torso, top - 0.026, AT, LAYER.bottom + 0.008);
+    const sk = skinAt(torso, top - 0.026);
+    slab(c.m('main'), at, Y, 0.062, 0.034, 0.02, sk, { square: 0.62, rows: 5, cols: 10 });
+    const lo = on(torso, top - 0.085, AT + 0.05, LAYER.bottom + 0.012);
+    sweep(c.m('main'), [at.p.clone().addScaledVector(at.n, 0.012), lo.p, lo.p.clone().add(new Vector3(0.004, -0.045, 0)).addScaledVector(lo.n, 0.006)], (f) => [0.006 * (1 - 0.5 * f), 0.024 * (1 - 0.45 * f)], sk, { caps: true, cols: 6, up: at.n });
+  },
+  covers: underBriefsCovers,
+});
+
+registerPart({
   id: 'hose',
   slot: 'bottom',
   label: 'Parti-coloured hose',
@@ -2825,6 +2860,79 @@ registerPart({
         ball(c.m('beads'), new Matrix4().makeScale(0.0062, 0.0062, 0.0062).setPosition(b.p), skinAt(t, tt), { rows: 4, cols: 6 });
       }
     }
+  },
+});
+
+registerPart({
+  id: 'chain',
+  slot: 'neck',
+  label: 'Chain of office',
+  channels: {
+    main: { label: 'Links', color: '#c9a44a', kind: 'metal' },
+    plate: { label: 'Seal', color: '#dcc06a', kind: 'metal' },
+    gem: { label: 'Enamel', color: '#8a2030', kind: 'plastic' },
+    ink: INK,
+  },
+  build(c) {
+    const t = c.t.torso;
+    const lift = 0.0035;
+    const g = frontLayer(c) + lift + (c.worn.top ? 0 : 0.006);
+    const gBack = c.has('top', 'open') ? g : (c.has('top', 'lowneck') ? 0 : topLayer(c)) + lift;
+    // worn wide and low: on the shoulders over whatever collar there is, and down to the breastbone
+    const hi = t.m('neckBase', -0.036);
+    const lo = t.m('shoulder', -0.128);
+    const bare = (tt: number) => smoothstep(t.m('neckBase', -0.034), t.m('neckBase', -0.014), tt);
+    const N = 96;
+    const path: (Pt & { tt: number })[] = [];
+    for (let i = 0; i < N; i++) {
+      const theta = (i / N) * TAU;
+      const front = Math.pow(Math.max(0, Math.cos(theta - FRONT)), 1.1);
+      const tt = lerp(hi, lo, front);
+      path.push({ ...chestAt(c, tt, theta, lerp(lerp(gBack, lift, bare(tt)), g, smoothstep(0.1, 0.5, front))), tt });
+    }
+    // the fine chain the plaques are linked by, which shows where one is lost
+    sweep(c.m('main'), path.map((q) => q.p), 0.0021, (_q, f) => skinAt(t, path[Math.round(f * N) % N].tt), { closed: true, cols: 4 });
+    // links laid at even steps along it, starting either side of the seal
+    const len: number[] = [0];
+    for (let i = 1; i <= N; i++) len.push(len[i - 1] + path[i % N].p.distanceTo(path[i - 1].p));
+    const at = (d: number): { q: Pt & { tt: number }; tan: Vector3 } => {
+      const dd = ((d % len[N]) + len[N]) % len[N];
+      let i = 0;
+      while (len[i + 1] < dd) i++;
+      const a = path[i], b = path[(i + 1) % N];
+      const f = (dd - len[i]) / Math.max(1e-6, len[i + 1] - len[i]);
+      return { q: { p: a.p.clone().lerp(b.p, f), n: a.n.clone().lerp(b.n, f).normalize(), tt: lerp(a.tt, b.tt, f) }, tan: b.p.clone().sub(a.p).normalize() };
+    };
+    const d0 = len[Math.round(N / 4)]; // the front, where the seal hangs
+    const count = 2 * Math.round(len[N] / 0.044);
+    const step = len[N] / count;
+    for (let k = 0; k < count; k++) {
+      const { q, tan } = at(d0 + (k + 0.5) * step);
+      const s = skinAt(t, q.tt);
+      if (k % 2) ball(c.m('main'), facing(q.p.clone().addScaledVector(q.n, 0.002), q.n, [0.0074, 0.0074, 0.0052]), s, { rows: 3, cols: 6 });
+      else if (!(c.torn && k % 10 === 4) && !(c.ragged && k % 14 === 8)) slab(c.m('main'), q, tan, 0.0205, 0.0245, 0.0052, s, { square: 0.84, rows: 3, cols: 6 });
+    }
+    // the seal: a heavy disc with bosses round its rim, an enamelled field and a star on it
+    const low = at(d0).q;
+    const s = skinAt(t, lo);
+    const n = low.n.clone().setY(0.1).normalize();
+    const cen = low.p.clone().add(new Vector3(0, -0.044, 0)).addScaledVector(n, 0.004);
+    const M = facing(cen, n);
+    const P = (x: number, y: number, z = 0) => new Vector3(x, y, z).applyMatrix4(M);
+    sweep(c.m('plate'), [low.p.clone().addScaledVector(low.n, 0.002), P(0, 0.032, 0.001)], 0.0038, s, { cols: 5, caps: true });
+    ball(c.m('plate'), facing(cen, n, [0.036, 0.036, 0.0062]), s, { rows: 4, cols: 16 });
+    for (let i = 0; i < 8; i++) {
+      if (c.ragged && (i === 2 || i === 5)) continue;
+      const a = ((i + 0.5) / 8) * TAU;
+      ball(c.m('plate'), facing(P(Math.cos(a) * 0.033, Math.sin(a) * 0.033, 0.0038), n, [0.0066, 0.0066, 0.0046]), s, { rows: 3, cols: 6 });
+    }
+    if (c.torn) {
+      // the enamel has gone from its bed
+      ball(c.m('ink'), facing(P(0, 0, 0.0052), n, [0.024, 0.024, 0.0014]), s, { rows: 3, cols: 12 });
+      return;
+    }
+    ball(c.m('gem'), facing(P(0, 0, 0.005), n, [0.025, 0.025, 0.0038]), s, { rows: 3, cols: 12 });
+    for (const a of [0, 0.5]) ball(c.m('plate'), facing(P(0, 0, 0.0078), n).multiply(xf([0, 0, 0], [0, 0, a * Math.PI], [0.0195, 0.0054, 0.0028])), s, { rows: 3, cols: 6, warp: (q) => void (q.y *= 1 - 0.85 * Math.abs(q.x)) });
   },
 });
 

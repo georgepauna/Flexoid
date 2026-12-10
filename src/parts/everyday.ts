@@ -9,10 +9,10 @@ import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSlee
 import { legLines, outer, tailoring } from './bottoms';
 import { BREAST_POCKET, BREAST_POCKETS, breastPocket, FRONT_POCKETS, SEAT_POCKETS } from './pockets';
 import { onTorso, Pt, ribbon, torsoSkin } from './back';
-import { frame, on, pouch, waistGap } from './gear';
+import { armGap, frame, on, pouch, strap, waistGap } from './gear';
 import { topGap } from './capes';
-import { bandFrame, dome, gapOf, lineOf } from './hats';
-import { fromFront } from './hair';
+import { bandFrame, dome, gapOf, hoop, lineOf } from './hats';
+import { fromFront, hairOffsetAt } from './hair';
 import { rings } from './modern';
 
 /**
@@ -295,6 +295,96 @@ registerPart({
     c.loft('band', 'head', { from: t0 + 0.001, to: t0 + 0.04, steps: 2, cols: 32, offset: GAP - 0.004 });
     peak(c, 'brim', t0, GAP, { r1: 1.5, reach: 54, slope: 0.02, droop: 0.012 });
     if (!c.torn) box(c.m('badge'), facing(new Vector3(0, 0.05, 1.05).applyMatrix4(m), Z), [0.03 * hs, 0.02 * hs, 0.003], hd);
+  },
+});
+
+registerPart({
+  id: 'peaked',
+  slot: 'hat',
+  label: 'Peaked cap',
+  about: 'A stiff round cap with a coloured band, a glossy peak, a cord across it and a badge; station masters, postmen, conductors, harbour officers.',
+  walks: ['townsfolk', 'guard', 'learned'],
+  themes: [H, M, W],
+  channels: {
+    main: { label: 'Crown', color: '#27324a', kind: 'felt' },
+    panel: { label: 'Cap band & piping', color: '#7a1f2a', kind: 'cloth' },
+    brim: { label: 'Peak', color: '#17171a', kind: 'leather' },
+    badge: { label: 'Badge, cord & buttons', color: '#d9b441', kind: 'metal' },
+    band: { label: 'Sweatband', color: '#1b1d22', kind: 'leather' },
+  },
+  hat: { hair: 'tuck' },
+  build(c) {
+    const hs = c.d.hs;
+    const hd = c.rigid('Head');
+    const t0 = lineOf(c) - 0.035;
+    const GAP = gapOf(c, t0);
+    const m = bandFrame(c, t0, GAP);
+    // a straight band, and over it a crown cut wider than the head that stands up at the front
+    lathe(c.m('panel'), [[0.99, -0.003], [1.014, 0], [1.024, 0.038], [1.0, 0.043]], m, hd, { cols: 36 });
+    const rise = (p: Vector3) => void (p.y += 0.02 * smoothstep(-1.1, 1.1, p.z) * smoothstep(0.036, 0.07, p.y));
+    lathe(c.m('main'), [[1.0, 0.034], [1.035, 0.04], [1.13, 0.06], [1.155, 0.072], [1.13, 0.082], [0.9, 0.088], [0.45, 0.09], [0, 0.09]], m, hd, { cols: 36, warp: rise });
+    lathe(c.m('panel'), [[1.15, 0.0685], [1.166, 0.0725], [1.15, 0.0765]], m, hd, { cols: 36, warp: rise });
+    c.loft('band', 'head', { from: t0 + 0.001, to: t0 + 0.04, steps: 2, cols: 32, offset: GAP - 0.004 });
+    peak(c, 'brim', t0, GAP, { r1: 1.44, reach: 52, slope: 0.05, droop: 0.014, lift: 0.004 });
+    // the cord over the peak, buttoned at each end (a ragged cap has lost it), and the badge on the front of the crown
+    const at = (a: number, r: number, y: number) => new Vector3(Math.cos(a) * r, y, Math.sin(a) * r).applyMatrix4(m);
+    if (!c.ragged) {
+      lathe(c.m('badge'), [[1.026, 0.005], [1.04, 0.0095], [1.026, 0.014]], m, hd, { cols: 14, arc: [FRONT - 58 * DEG, FRONT + 58 * DEG] });
+      for (const s of [1, -1]) ball(c.m('badge'), facing(at(FRONT + s * 60 * DEG, 1.035, 0.0095), new Vector3(s * 0.9, 0, 0.45).normalize(), [0.0075 * hs, 0.0075 * hs, 0.004 * hs]), hd, { rows: 3, cols: 8 });
+    }
+    if (!c.torn) ball(c.m('badge'), facing(at(FRONT, 1.105, 0.062), new Vector3(0, 0.25, 1).normalize(), [0.016 * hs, 0.02 * hs, 0.0045 * hs]), hd, { rows: 4, cols: 8, warp: (q) => void (q.y < 0 && (q.x *= 1 + 0.55 * q.y)) });
+  },
+});
+
+registerPart({
+  id: 'eyeshade',
+  slot: 'hat',
+  label: 'Eyeshade',
+  about: 'A band round the head with a green see-through peak over the eyes; clerks, telegraphists, bookkeepers, card dealers.',
+  walks: ['learned', 'townsfolk'],
+  themes: [H, M, W],
+  channels: {
+    main: { label: 'Shade', color: '#2f8a5a', kind: 'glass', opacity: 0.6 },
+    band: { label: 'Band', color: '#3a2a1e', kind: 'leather' },
+  },
+  hat: { hair: 'keep' },
+  build(c) {
+    const t0 = c.t.head.m('hatLine') - 0.028;
+    // the band goes round over the hair; the shade stands out from the forehead, clear of the eyes
+    const over = (th: number, t: number) => hairOffsetAt(c, t, th) + 0.0015;
+    hoop(c, 'band', t0, t0 + 0.034, over, 0.0018, 36);
+    let gap = 0.004;
+    for (const d of [-0.6, -0.3, 0, 0.3, 0.6]) gap = Math.max(gap, over(FRONT + d, t0) + 0.002);
+    if (c.torn) return;
+    peak(c, 'main', t0, gap, { r1: c.ragged ? 1.42 : 1.52, reach: 60, slope: 0.028, droop: 0.012, lift: 0.012 });
+  },
+});
+
+registerPart({
+  id: 'garters',
+  slot: 'arms',
+  label: 'Sleeve garters',
+  about: 'A sprung band round each upper arm that holds a shirt sleeve up off the wrist; clerks, telegraphists, barmen, card dealers.',
+  walks: ['learned', 'townsfolk', 'performer'],
+  themes: [H, M, W],
+  channels: {
+    main: { label: 'Bands', color: '#1c1917', kind: 'cloth' },
+    metal: { label: 'Clasps', color: '#b9a36a', kind: 'metal' },
+  },
+  build(c) {
+    const arm = c.t.armL;
+    c.sides((side, sgn) => {
+      // a torn pair has lost one
+      if (c.torn && sgn < 0) return;
+      const tube = c.tube('arm', side);
+      const g = armGap(c) - 0.0015;
+      const t = arm.m('bicep', 0.03);
+      const hw = 0.0075 / tube.length;
+      strap(c, 'main', tube, t - hw, t + hw, g, 0.003);
+      if (c.ragged) return;
+      const b = on(tube, t, 60 * DEG, g + 0.003);
+      box(c.m('metal'), frame(b, Y), [0.011, 0.018, 0.003], skinAt(tube, t));
+    });
   },
 });
 
