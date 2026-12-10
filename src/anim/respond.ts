@@ -111,6 +111,7 @@ const ROWS: Record<ClipName, Row[]> = {
   // (poured into the cup in the other hand. Into a cup a second flexoid holds out would be an answer here: no clip holds one out and keeps it there yet)
   Pour: [],
   // whoever stands by wants to know at what: once the glass is at the eye they look out the same way
+  ReadGauge: [], // a reading is the reader's own business
   Spyglass: at(TALK, answer('LookAround', 1.2)),
 
   // a fight with bare hands

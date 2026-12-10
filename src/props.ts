@@ -18,7 +18,7 @@ import type { ChannelDef } from './parts/types';
  * A prop has its own size, whoever holds it: the clips are drawn for a broom of this length and a pot of this
  * height. Only what the hand closes round (a stick, a cup) goes a little with the size of the hand (`hand`).
  */
-export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack' | 'datapad' | 'pot' | 'telescope';
+export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack' | 'datapad' | 'pot' | 'telescope' | 'gauge';
 
 /** What a prop is drawn with: a sink a colour channel, and how big the hand is that will hold it (1: an adult's). */
 export interface PropDraw {
@@ -685,6 +685,45 @@ reg({
     // the big glass, a little way inside the bell and bellied out, and the small one in the eyepiece
     lathe(m('glass'), [[0, F + 0.012], [0.014, F + 0.0138], [0.0264, F + 0.0185]], I, sk, { cols: 10 });
     lathe(m('glass'), [[0.0074, E - 0.0065], [0, E - 0.0056]], I, sk, { cols: 8 });
+  },
+});
+
+/** The hand gauge from the fist: where the middle of its dial's face is, how big the dial is, and where its probe ends. */
+export const GAUGE = { face: [0, 0.108, 0.02] as [number, number, number], r: 0.043, top: 0.205 };
+reg({
+  id: 'gauge',
+  label: 'Hand gauge',
+  about: 'A hand instrument: a round dial 9 cm across in a drum on a turned grip, a needle over nine marks, and a capped probe on top, 26 cm from pommel to probe. Held in the fist by the grip, the dial above the thumb and facing +Z. `ReadGauge` holds it up and reads it.',
+  channels: { main: { label: 'Case', color: '#3b4a4f', kind: 'metal' }, handle: { label: 'Grip', color: '#7a4a2a', kind: 'plastic' }, trim: { label: 'Bezel & probe', color: '#c29a45', kind: 'metal' }, face: { label: 'Dial', color: '#ece4cf' }, lines: { label: 'Marks & needle', color: '#1d1a17', kind: 'felt' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const [, C, Z] = GAUGE.face, R = GAUGE.r, g = 0.0165 * hand;
+    // a drum whose face is to +Z: the lathes below are turned about that line through the dial's middle
+    const D = xf([0, C, 0], [90 * DEG, 0, 0]);
+    // the grip, swelling to the palm, a pommel under it and a collar where it meets the case
+    lathe(m('handle'), [[g * 0.8, -0.052], [g, -0.03], [g * 1.06, 0], [g * 0.94, 0.034], [g * 0.8, 0.05]], new Matrix4(), sk, { cols: 8 });
+    lathe(m('trim'), [[0, -0.062], [g * 0.95, -0.06], [g * 1.1, -0.055], [g * 0.82, -0.05]], new Matrix4(), sk, { cols: 8 });
+    lathe(m('trim'), [[g * 0.84, 0.048], [g * 1.12, 0.052], [g * 1.12, 0.06], [g * 0.84, 0.066]], new Matrix4(), sk, { cols: 8 });
+    // the case: a closed back, a wall, and a lip that turns in over the dial
+    lathe(m('main'), [[0, -0.016], [R * 0.86, -0.016], [R + 0.004, -0.011], [R + 0.004, Z - 0.006], [R + 0.001, Z - 0.006]], D, sk, { cols: 14 });
+    lathe(m('trim'), [[R + 0.0045, Z - 0.007], [R + 0.007, Z - 0.004], [R + 0.006, Z + 0.004], [R - 0.001, Z + 0.006], [R - 0.004, Z + 0.001]], D, sk, { cols: 14 });
+    lathe(m('face'), [[R - 0.003, Z], [0, Z]], D, sk, { cols: 14 });
+    // nine marks round three quarters of the dial, every other one long, and the boss the needle turns on
+    for (let i = 0; i < 9; i++) {
+      const a = (225 - i * 33.75) * DEG, long = i % 2 === 0, r = R - (long ? 0.0125 : 0.0105);
+      box(m('lines'), xf([r * Math.cos(a), C + r * Math.sin(a), Z + 0.0012], [0, 0, a - 90 * DEG]), [long ? 0.0036 : 0.0026, long ? 0.011 : 0.007, 0.0016], sk);
+    }
+    // the needle, well up the scale; on one that is done for it has dropped to the stop
+    const n = (worn >= 3 ? 236 : 62) * DEG;
+    box(m('lines'), xf([0.0115 * Math.cos(n), C + 0.0115 * Math.sin(n), Z + 0.0035], [0, 0, n - 90 * DEG]), [0.0034, 0.041, 0.0016], sk);
+    lathe(m('lines'), [[0.0062, Z + 0.001], [0.0062, Z + 0.0052], [0, Z + 0.006]], D, sk, { cols: 8 });
+    // the probe on top: a stem out of a boss on the case, and a slotted cap (knocked off one that is torn)
+    const T = C + R + 0.004;
+    lathe(m('trim'), [[0.0105, T - 0.004], [0.0105, T + 0.006], [0.0052, T + 0.009], [0.0052, T + (worn >= 3 ? 0.02 : 0.034)]], new Matrix4(), sk, { cols: 8 });
+    if (worn < 3) {
+      lathe(m('main'), [[0.0052, T + 0.034], [0.013, T + 0.036], [0.013, GAUGE.top - 0.004], [0.009, GAUGE.top], [0, GAUGE.top]], new Matrix4(), sk, { cols: 8 });
+      for (const y of [T + 0.041, T + 0.047]) lathe(m('lines'), [[0.0134, y - 0.0013], [0.0138, y], [0.0134, y + 0.0013]], new Matrix4(), sk, { cols: 8 });
+    }
   },
 });
 
