@@ -118,11 +118,11 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
   // each is drawn by itself as far as it shows, as what is worn there is.
   const joined = !!torsoSpans.length && torsoSpans[0][0] < 1e-3 && t.torso.sOf(torsoSpans[0][1]) > d.hipY + 0.09 && [legSpans.L, legSpans.R].every((g) => !!g.length && g[0][0] < 1e-3 && g[0][1] > low.below + 0.02);
   const legEnd = (s: 'L' | 'R', to: number) => ({ to, foot: to > 1 - 1e-3 && bareFeet[s] });
-  // A build that is not thinned to a budget afterwards has the body as one skin: an arm is sewn to the trunk it comes
-  // out of, and a hand to its forearm (`weld`). In one that is, each lies on the other, and their lines go as they will.
+  // The body is one skin: an arm is sewn to the trunk it comes out of, and a hand to its forearm (`weld`). In a build
+  // that is thinned to a budget afterwards each still lies on the other, and the weld is made in what is left of them.
   const sink = c.m(skin), sewn = c.headDetail === null;
   const sew = (ring: number[], on: { from: number; to: number }, tube: Tube, warp: Warp) => {
-    on.to -= weld(sink, ring, on.from, on.to, within(tube, warp, 0.0015));
+    on.to -= weld(sink, ring, on.from, on.to, within(tube, warp, 0.0015), !sewn);
     // (the ring's first point is drawn a second time, where its grid closes)
     for (let k = 0; k < 3; k++) sink.nor[(ring[ring.length - 1] + 1) * 3 + k] = sink.nor[ring[0] * 3 + k];
   };
@@ -232,7 +232,7 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
       });
       const [base, R, C] = sink.grids.slice(-3);
       const row = (i: number) => Array.from({ length: C - 1 }, (_, j) => base + i * C + j);
-      if (cutHere && sewn) sew(row(0), trunk, tube, form);
+      if (cutHere) sew(row(0), trunk, tube, form);
       if (endHere) last = row(R - 1);
     }
     return last;
@@ -270,7 +270,7 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
     if (allHand(s)) bareHand(c, skin, 'nail', s, c.has('gloves', 'onhand'));
     if (!allHand(s) || c.detail < HAND_FINE) draw(`hand${s}`, 150, undefined, 28);
     palm.to = sink.idx.length;
-    if (cuff && sewn) sew(cuff, palm, t[`arm${s}`], armForm);
+    if (cuff) sew(cuff, palm, t[`arm${s}`], armForm);
     // what of a leg the trunk's grid has not drawn; a shin runs on into a bare foot as one skin
     let footDone = joined && legsDone === 1;
     legSpans[s].forEach(([from, to], i) => {

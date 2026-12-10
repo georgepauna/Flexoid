@@ -3,6 +3,18 @@ import { BONE_COUNT, BONE_INDEX, BoneName, Skin } from './bones';
 import { Tube } from './tube';
 import { TAU } from './math';
 
+/**
+ * A weld left for after thinning: the limb's ring, the points made for the band at each of the ring's (one for each
+ * side of a seam of the surface), the surface's points that are under the limb, and the surface's points as a range.
+ */
+export interface Sew {
+  ring: number[];
+  twins: number[][];
+  buried: number[];
+  from: number;
+  to: number;
+}
+
 /** Vertex streams for one material channel of a part. */
 export class Sink {
   pos: number[] = [];
@@ -29,6 +41,8 @@ export class Sink {
    */
   frame: number[] = [];
   pockets: number[] = [];
+  /** Welds that are made once the grids have been thinned, and not before (`weld`, `sewLater`). */
+  sews: Sew[] = [];
 
   get count(): number {
     return this.pos.length / 3;

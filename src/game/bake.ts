@@ -1,7 +1,8 @@
 import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, Matrix4, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, Sphere, SRGBColorSpace, UnsignedByteType, Vector3 } from 'three';
 import type { KeptData } from '../carry';
 import { BONE_COUNT, BONE_INDEX, BONE_NAMES, BoneName } from '../core/bones';
-import { Sink } from '../core/builder';
+import { Sew, Sink } from '../core/builder';
+import { sewLater } from '../core/weld';
 import { AtlasInput, Rect, sharpAtlas } from './atlas';
 import { CoverMesh, Field, TOUCH, Touch, findCovered, lyingOn, settle } from './hidden';
 import { Lie, thin } from './simplify';
@@ -189,6 +190,8 @@ const FACE_WEAR = /^(glasses|beard|mask)_/;
 const SHEATH = 4;
 /** Layers that lie on each other keep this much between them while they are thinned (a length for a figure of reference size), or what they had if that was less. */
 const ROOM = 0.0005;
+/** Triangles left free in a budget for each weld that is made after thinning. */
+const SEW_ROOM = 6;
 /** For `bones: 'few'`: the bone that takes over each bone's vertices. */
 const FEWER = BONE_NAMES.map((n) => BONE_INDEX[n.replace(/(Ring|Little)/, 'Middle').replace('Distal', 'Intermediate') as BoneName]);
 
@@ -356,6 +359,13 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     // lines drawn on a surface (seams, a check, stitches) are finer than this build's triangles: they go
     const fine = opts.lines ? new Set<number>() : lyingOn(field, cover, lines, 0.006 * K);
     const covered = findCovered(field, cover, 0.03 * K, [0.01 * K, 0.035 * K], fine);
+    // (what of a surface is inside a limb that will be sewn to it is out of sight as well: nothing is spent on it)
+    used.forEach((p, i) => {
+      for (const s of p.sink.sews) {
+        const under = new Set(s.buried), ix = cover[i].idx, hid = covered.hidden[i];
+        for (let t = 0; t < ix.length; t += 3) if (under.has(ix[t]) && under.has(ix[t + 1]) && under.has(ix[t + 2])) hid[t / 3] = 1;
+      }
+    });
     let hiddenCount = 0;
     for (const h of covered.hidden) for (let i = 0; i < h.length; i++) hiddenCount += h[i];
 
@@ -437,12 +447,26 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
       sets.get(id)!.push(i);
     });
     const thinned = { idx: [] as Uint32Array[], worst: 0 };
+    // An arm is sewn to the trunk it lies on, and a hand to its forearm, once both are as coarse as they will be
+    // (`sewLater`): the band may take a few triangles more than what it replaces, and they are left room for; a weld
+    // that would still go over the budget is not made.
+    const sewn: [number, Sew][] = [];
     let left = target;
     for (const [id, list] of [...sets].reverse()) {
-      const t = thin(list.map((i) => mesh[i]), id ? each : target && Math.max(left, target / 2), 0.1 * K, opts.tolerance * K, isFinite(opts.tolerance) ? 0.01 * K : 0, ROOM * K);
+      const sews = id ? [] : list.flatMap((i) => used[i].sink.sews.map((s): [number, Sew] => [i, s]));
+      const most = id ? each : target && Math.max(left, target / 2);
+      const t = thin(list.map((i) => mesh[i]), most && Math.max(most / 2, most - SEW_ROOM * sews.length), 0.1 * K, opts.tolerance * K, isFinite(opts.tolerance) ? 0.01 * K : 0, ROOM * K);
       list.forEach((i, k) => (thinned.idx[i] = t.idx[k]));
       if (id) left -= t.triangles;
       else thinned.worst = t.worst;
+      let count = t.triangles;
+      for (const [i, s] of sews) {
+        const was = thinned.idx[i], now = sewLater(cover[i].pos, used[i].sink.grids, arr(used[i], 'uv'), was, s), more = (now.length - was.length) / 3;
+        if (now === was || (most && count + more > most)) continue;
+        thinned.idx[i] = now;
+        count += more;
+        sewn.push([i, s]);
+      }
     }
 
     // which vertices are still drawn, which of them were in sight in the full build, and which of
@@ -566,6 +590,18 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
             if (at[a] !== at[b] && n[v] * m[u] + n[v + 1] * m[u + 1] + n[v + 2] * m[u + 2] < 0) lift[at[a]][at[a + 1]] = Math.max(lift[at[a]][at[a + 1]], 0.001 * K);
           }
     }
+
+    // the points a weld made lie on the limb's own: shaded as those are, and moved with them
+    for (const [i, s] of sewn)
+      s.ring.forEach((r, k) => {
+        for (const v of s.twins[k]) {
+          lift[i][v] = lift[i][r];
+          for (let e = 0; e < 3; e++) {
+            look[i].nor[v * 3 + e] = look[i].nor[r * 3 + e];
+            if (look[i].col) look[i].col![v * 3 + e] = look[i].col![r * 3 + e];
+          }
+        }
+      });
 
     return { idx: thinned.idx, lift, look, hidden: hiddenCount, worst: thinned.worst };
   };
