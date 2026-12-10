@@ -25,6 +25,8 @@ interface Cell {
   hold?: { L?: string; R?: string; fingers?: boolean | 'pinch' };
   /** The things the cell's clip was drawn with, as the library makes them for this body (`Flexoid.propsFor`), in the hands that have them; a list names props to have instead where the clip takes them (`prefer`). */
   props?: boolean | PropId[];
+  /** With `props`: a thing that would stand in the world (a pot on its stove, `ClipProp.stands`) is put in the hand that is on it instead. */
+  inHand?: boolean;
   /** The outfit's own kept things: `out` makes them objects left on their carry points, `take` puts one in a hand before the clip plays (`{ "R": "hipL" }`). */
   out?: CarryId[];
   take?: { L?: CarryId; R?: CarryId };
@@ -258,7 +260,7 @@ for (const [i, cell] of spec.cells.entries()) {
       if (PROPS[prop]) f.hold(PROPS[prop](), hand, { fingers: cell.hold?.fingers });
     }
     // the things of the clip, and of a gesture laid over it
-    if (cell.props) for (const name of new Set([cell.anim, cell.over])) if (name) for (const p of f.propsFor(name, { ...(cell.mirror === undefined ? {} : { mirror: cell.mirror }), ...(Array.isArray(cell.props) ? { prefer: cell.props } : {}) })) f.hold(p.object, p.hand, p.hold);
+    if (cell.props) for (const name of new Set([cell.anim, cell.over])) if (name) for (const p of f.propsFor(name, { ...(cell.mirror === undefined ? {} : { mirror: cell.mirror }), ...(Array.isArray(cell.props) ? { prefer: cell.props } : {}) })) p.stands && !cell.inHand ? f.standProp(p) : f.hold(p.object, p.hand, p.hold);
   }
   if (cell.seat && cell.anim && CLIP_INFO[cell.anim].seat) {
     // from the file's own numbers when it is shown as a game gets it

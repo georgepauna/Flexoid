@@ -64,6 +64,8 @@ export const CHORES: Record<string, ClipDef> = {
       p.head(22 - 6 * out + 8 * smell, 3 * cos(phi) * go - 12 * out * (1 - smell), 0);
       p.arm('L', { ...REST, wrist: [-20, 0, 0], shrug: 3 });
       p.reach('L', { at: at('L', [0.18, 0.945, 0.42], p.size), space: 'world', point: 'grip', elbow: [0.8, -0.7, -0.2], roll: -60 });
+      // (the handle is held level and square, so a pot that is put in this hand stands still on its stove)
+      p.grip('L', { up: [-1, 0, 0], fwd: [0, 0, 1] });
       // the fist goes round above the pot and the bowl of the spoon round its floor, wider: the spoon leans out to the wall
       const fist: V3 = [0.045 * cos(phi), 1.078 + 0.008 * sin(2 * phi), 0.42 + 0.045 * sin(phi)];
       const bowl: V3 = [0.075 * cos(phi), 0.85, 0.42 + 0.075 * sin(phi)];

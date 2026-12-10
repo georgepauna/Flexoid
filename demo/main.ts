@@ -328,7 +328,7 @@ function start(resumed: Saved): void {
     }
     const now = f.propsFor(name);
     drawn.set(f, now);
-    for (const p of now) f.hold(p.object, p.hand, p.hold);
+    for (const p of now) p.stands ? f.standProp(p) : f.hold(p.object, p.hand, p.hold);
   }
   /** Before a clip plays: the thing in the pocket for a take, in the hand for a put or a hold, and out of the way of everything else; then the clip's own things. */
   function ready(f: Flexoid, name: ClipName): void {

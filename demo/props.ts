@@ -100,16 +100,12 @@ export function furniture(seat: SeatInfo, c: ClipContacts): THREE.Group {
 }
 
 /**
- * What the work clips are done at, in the character's space at 1.75 m (scale it by the rig's `K`): a pot on a stove with its
- * handle to the left, a board on a table, a bare table, and a desk before a seat.
+ * What the work clips are done at, in the character's space at 1.75 m (scale it by the rig's `K`): a stove for the pot of
+ * `Stir`, a board on a table, a bare table, and a desk before a seat.
  */
 export const SETS: Record<string, () => THREE.Group> = {
-  stove: () => {
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.12, 0.15, 20, 1, true), STEEL);
-    pot.position.set(0, 0.875, 0.42);
-    (pot.material as THREE.Material).side = THREE.DoubleSide;
-    return group(box(DARK, 0.7, 0.8, 0.5, 0, 0.4, 0.5), pot, box(DARK, 0.11, 0.02, 0.03, 0.18, 0.94, 0.42));
-  },
+  // (the pot on it is the library's: `propsFor('Stir')`)
+  stove: () => group(box(DARK, 0.7, 0.8, 0.5, 0, 0.4, 0.5)),
   board: () => group(box(WOOD, 1, 0.04, 0.5, 0, 0.88, 0.5), box(mat('#c9a878'), 0.42, 0.02, 0.28, 0, 0.91, 0.42), box(RED, 0.16, 0.035, 0.05, 0.03, 0.937, 0.42)),
   table: () => group(box(WOOD, 1.1, 0.04, 0.55, 0, 0.88, 0.52)),
   desk: () => group(box(WOOD, 1.1, 0.04, 0.6, 0, 0.72, 0.5), box(mat('#e9e4d4'), 0.21, 0.002, 0.29, -0.03, 0.741, 0.36)),

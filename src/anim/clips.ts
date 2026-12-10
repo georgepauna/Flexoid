@@ -397,7 +397,7 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Dig: { R: of('spade', handle('spade or shovel, by the crossbar at its top: the bar in the fist, the shaft out along the knuckles (+Z), a metre to the point of the blade')), L: second('spade or shovel, lower on its shaft') },
   Hammer: { R: of('hammer', handle('hammer')), L: fixed('the work on the bench or anvil') },
   Repair: { R: of('wrench', handle('wrench, spanner or screwdriver')), L: fixed('the machine being mended') },
-  Stir: { R: of('spoon', handle('spoon or ladle, its bowl 23 cm from the fist and down in the pot')), L: fixed('the pot, by its handle at the rim') },
+  Stir: { R: of('spoon', handle('spoon or ladle, its bowl 23 cm from the fist and down in the pot')), L: of('pot', fixed('the pot, by its handle at the rim, palm down: held level there, it stands on the stove')) },
   Slice: { R: of('knife', handle('kitchen knife, edge down')), L: fixed('what is cut, held down on the board') },
   Sweep: { R: of('broom', handle('broom, held near the top of its stick, its head 1.17 m down from the fist')), L: second('broom, a forearm down the stick') },
   Wipe: { R: of('cloth', item('cloth, flat under the hand')), L: fixed('the table top, leaned on') },
@@ -443,7 +443,7 @@ for (const [name, hands] of Object.entries(HELD)) DEFS[name].hands = hands;
 
 // what the work of a house is done at: things with their own size, in metres from the figure's place (to its left, up, ahead)
 const WORKPLACES: Partial<Record<ClipName, ClipPlace[]>> = {
-  Stir: [{ thing: 'pot, 26 cm across: the middle of its rim', at: [0, 0.95, 0.42] }, { thing: 'the handle of the pot, at its rim', at: [0.18, 0.945, 0.42] }],
+  Stir: [{ thing: 'pot, 26 cm across: the middle of its rim', at: [0, 0.95, 0.42] }, { thing: 'the handle of the pot, at its rim', at: [0.18, 0.945, 0.42], prop: 'pot', up: [-1, 0, 0], fwd: [0, 0, 1] }, { thing: 'the stove top the pot stands on, under its middle', at: [0, 0.8, 0.42] }],
   Slice: [{ thing: 'chopping board: its top, under what is cut', at: [0, 0.92, 0.42] }],
   Sweep: [{ thing: 'floor: where a stroke of the broom begins', at: [0.42, 0, 0.52] }, { thing: 'floor: where it ends', at: [-0.05, 0, 0.36] }],
   Wipe: [{ thing: 'table top: the middle of what the cloth goes over', at: [-0.16, 0.9, 0.4] }, { thing: 'table top: under the hand leaned on it', at: [0.2, 0.9, 0.4] }],
