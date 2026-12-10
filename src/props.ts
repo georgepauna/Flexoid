@@ -1,4 +1,4 @@
-import { BufferGeometry, ExtrudeGeometry, Group, Matrix4, Mesh, MeshStandardMaterial, Path, Shape, Vector2, Vector3 } from 'three';
+import { BufferGeometry, ExtrudeGeometry, Group, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Path, Shape, Vector2, Vector3 } from 'three';
 import { Skin } from './core/bones';
 import { addGeometry, MeshBuilder, rigid, Sink, sweep } from './core/builder';
 import { clamp, DEG, TAU } from './core/math';
@@ -261,11 +261,12 @@ reg({
   channels: { main: { label: 'Keys', color: '#b08d57', kind: 'metal' }, ring: { label: 'Ring', color: '#8d949b', kind: 'metal' } },
   grip: 'item',
   pinch: true,
-  build({ m, sk }) {
+  build({ m, sk, worn }) {
     const R = 0.017;
     sweep(m('ring'), ring(0, R, 12).map((p) => new Vector3(p.x, p.z - R, 0)), 0.0013, sk, { closed: true, cols: 5 });
-    // three keys of different lengths, fanned out under the ring
-    [[-24, 0.05, -0.003], [4, 0.058, 0], [27, 0.046, 0.003]].forEach(([a, len, z]) => {
+    // three keys of different lengths, fanned out under the ring (a ragged bunch has lost one)
+    [[-24, 0.05, -0.003], [4, 0.058, 0], [27, 0.046, 0.003]].forEach(([a, len, z], i) => {
+      if (worn >= 2 && i === 2) return;
       const at = new Matrix4().makeTranslation(0, -R, 0).multiply(new Matrix4().makeRotationZ((180 + a) * DEG)).multiply(new Matrix4().makeTranslation(0, R + 0.008, 0));
       keyShape(m('main'), sk, len, at, z);
     });
@@ -315,6 +316,33 @@ function flip(g: BufferGeometry): void {
   g.scale(-1, 1, 1);
   const i = g.getIndex();
   if (i) for (let k = 0; k < i.count; k += 3) (([a, b]) => (i.setX(k + 1, b), i.setX(k + 2, a)))([i.getX(k + 1), i.getX(k + 2)]);
+}
+
+/**
+ * Draw a prop where a part keeps it (the wrench in its loop, the keys on their hook): its pieces put through `at`,
+ * the matrix `c.keep` hands the drawer, stiff on `sk`, each channel into the sink `to` gives for it. What is taken
+ * out of the part is then the same thing a hand gets from `makeProp`.
+ */
+export function drawProp(id: PropId, at: Matrix4, sk: Skin, to: (channel: string) => Sink, o: { hand?: number; worn?: number } = {}): void {
+  const def = DEFS.get(id);
+  if (!def) throw new Error(`no such prop: ${id}`);
+  const own = new Map<string, Sink>();
+  def.build({ m: (ch) => own.get(ch) ?? (own.set(ch, new Sink()), own.get(ch)!), sk, hand: clamp(o.hand ?? 1, 0.8, 1.2), worn: o.worn ?? 1 });
+  const turn = new Matrix3().getNormalMatrix(at), v = new Vector3();
+  for (const [ch, s] of own) {
+    const t = to(ch), first = t.count;
+    for (let i = 0; i < s.pos.length; i += 3) {
+      v.set(s.pos[i], s.pos[i + 1], s.pos[i + 2]).applyMatrix4(at);
+      t.pos.push(v.x, v.y, v.z);
+      v.set(s.nor[i], s.nor[i + 1], s.nor[i + 2]).applyMatrix3(turn).normalize();
+      t.nor.push(v.x, v.y, v.z);
+    }
+    t.uv.push(...s.uv);
+    t.si.push(...s.si);
+    t.sw.push(...s.sw);
+    for (const i of s.idx) t.idx.push(i + first);
+    for (let i = 0; i < s.grids.length; i += 3) t.grids.push(s.grids[i] + first, s.grids[i + 1], s.grids[i + 2]);
+  }
 }
 
 /**

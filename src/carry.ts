@@ -56,7 +56,7 @@ export interface CarryInfo {
   id: CarryId;
   /** The slot of the part that gives it. */
   slot: SlotId;
-  /** What is kept there, in a word: 'sword', 'dagger', 'pistol', a 'canteen', 'flashlight' or 'radio' on the belt, 'item' in a pocket. A clip that draws says which kinds it is for. */
+  /** What is kept there, in a word: 'sword', 'dagger', 'pistol', a 'canteen', 'flashlight', 'radio', 'keys' or 'wrench' on the belt, 'item' in a pocket. A clip that draws says which kinds it is for. */
   holds: string;
   /** The way out: which way and how far the thing travels before it is free, in its own axes and in metres. A blade leaves its scabbard hilt first, [0, -length, 0] (on the back only until its point is over the rim of the cup, from where it is lifted out of the tray); a pistol its holster butt first, [0, 0, -depth]. Zeros where it only has to be lifted off. */
   pull: [number, number, number];
@@ -109,7 +109,7 @@ export function underTails(id: CarryId): Aside | undefined {
 export const ITEM = 'item';
 
 /** What hangs on the belt in plain sight and is lifted off it (`CarryInfo.holds` of each): a hand takes these as it takes what is in a pocket. */
-export const HUNG = ['canteen', 'flashlight', 'radio'];
+export const HUNG = ['canteen', 'flashlight', 'radio', 'keys', 'wrench'];
 /**
  * A thing the hand of its own side takes, whichever hand the character is better with: what is in a pocket, what
  * hangs on the belt. Anything else is a weapon, drawn by the hand that fights with it wherever it hangs, and worn on

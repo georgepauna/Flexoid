@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AnimationClip, AnimationMixer, Box3, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '../src/node';
-import { BONE_NAMES, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLIP_INFO, ClipName, describeCatalogue, exportClips, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, getPart, HandGrip, HELPER_BONES, HUNG, isHanded, ITEM, itemHand, listParts, marksPassed, mirrorCarry, SlotId, SLOTS, validateConfig } from '../src';
+import { BONE_NAMES, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLIP_INFO, ClipName, describeCatalogue, exportClips, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, getPart, HandGrip, handSize, HELPER_BONES, HUNG, isHanded, ITEM, itemHand, listParts, makeProp, marksPassed, mirrorCarry, SlotId, SLOTS, validateConfig } from '../src';
 import { BODIES, check } from './kit';
 
 describe('things kept on the body', () => {
@@ -497,18 +497,18 @@ describe('things kept on the body', () => {
   it('takes what hangs on the belt with the hand of its side, lifts it off and hangs it back, and lets it swing in a gait', () => {
     expect(CLIP_INFO.BeltTake).toMatchObject({ loop: false, gesture: 'upper', carry: { hand: 'R', points: ['hipR'], holds: HUNG } });
     expect(CLIP_INFO.BeltPut).toMatchObject({ loop: false, gesture: 'upper', carry: { hand: 'R', points: ['hipR'], holds: HUNG } });
-    const HANG = [['canteen', 'hipR', 'R', 'RightHipGear'], ['radio', 'hipL', 'L', 'LeftHipGear'], ['flashlight', 'hipL', 'L', 'LeftHipGear']] as const;
-    for (const [part, id, hand, bone] of HANG) {
-      expect(getPart('hip', part)!.keeps, part).toEqual({ [id]: part });
+    const HANG = [['canteen', 'hipR', 'R', 'RightHipGear'], ['radio', 'hipL', 'L', 'LeftHipGear'], ['flashlight', 'hipL', 'L', 'LeftHipGear'], ['keys', 'hipL', 'L', 'LeftHipGear'], ['wrench', 'hipR', 'R', 'RightHipGear'], ['tools', 'hipR', 'R', 'RightHipGear', 'wrench']] as const;
+    for (const [part, id, hand, bone, holds = part] of HANG) {
+      expect(getPart('hip', part)!.keeps, part).toEqual({ [id]: holds });
       for (const [who, person] of Object.entries({ plain: {}, ...PEOPLE } as Record<string, FlexoidConfig>)) {
         const f = new Flexoid({ ...person, parts: { ...person.parts, top: 'tee', bottom: 'jeans', hip: part } }, { faceResolution: 64 });
         const what = `${part} on ${who}`;
         const K = f.rig.K;
         f.handling = false;
-        expect(f.carry[id], what).toMatchObject({ holds: part, thing: true, filled: true, bone });
+        expect(f.carry[id], what).toMatchObject({ holds, thing: true, filled: true, bone });
         // the clip is the one for the hand on whose side it hangs
-        expect(f.getClip('BeltTake').userData.carry, what).toEqual({ hand, point: id, holds: part, given: true });
-        expect(f.getClip('BeltPut').userData.carry, what).toEqual({ hand, point: id, holds: part, given: true });
+        expect(f.getClip('BeltTake').userData.carry, what).toEqual({ hand, point: id, holds, given: true });
+        expect(f.getClip('BeltPut').userData.carry, what).toEqual({ hand, point: id, holds, given: true });
         expect(!!f.getClip('BeltTake').userData.mirrored, what).toBe(hand === 'L');
         const lower = (hand === 'L' ? 'Left' : 'Right') + 'LowerArm' as 'LeftLowerArm';
         at(f, 'BeltTake', 0);
@@ -564,6 +564,24 @@ describe('things kept on the body', () => {
     f.thing('hipR', false);
     expect(f.stats().triangles).toBe(full);
     f.stop();
+    // the keys and the wrench are the library's props drawn into their parts: out of the part comes the same thing, in
+    // the part's colours, and what held it stays on the belt
+    for (const [part, id, names, left] of [['keys', 'hipL', ['keys_fob', 'keys_keys', 'keys_metal'], ['hip_chain', 'hip_metal', 'hip_tab']], ['wrench', 'hipR', ['wrench_main'], ['hip_loop', 'hip_ring']]] as const) {
+      const g = new Flexoid({ parts: { top: 'tee', bottom: 'jeans', hip: part } }, { faceResolution: 64 });
+      g.setPartColor('hip', part === 'keys' ? 'keys' : 'main', '#ff0000');
+      const all = g.stats().triangles, prop = makeProp(part, { hand: handSize(g.rig) });
+      const tris = (o: Object3D) => { let n = 0; o.traverse((m) => { if (m instanceof Mesh) n += m.geometry.index!.count / 3; }); return n; };
+      const thing = g.thing(id)!;
+      expect(thing.name).toBe(part);
+      expect(thing.children.map((m) => m.name).sort(), part).toEqual(names);
+      expect(g.getMeshes('hip').map((m) => m.name).sort(), part).toEqual(left);
+      expect(((thing.getObjectByName(`${part}_${part === 'keys' ? 'keys' : 'main'}`) as Mesh).material as MeshStandardMaterial).color.getHexString(), part).toBe('ff0000');
+      // the prop itself, and on the keys the part's fob besides
+      if (part === 'wrench') expect(tris(thing)).toBe(tris(prop));
+      else expect(tris(thing)).toBeGreaterThan(tris(prop));
+      expect(g.stats().triangles, part).toBe(all - tris(thing));
+      g.dispose();
+    }
     // in a gait it swings on its bone: out from the hip and back with each step, and not in a stand
     f.handling = false;
     let most = 0, least = 9;

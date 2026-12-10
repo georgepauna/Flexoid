@@ -44,7 +44,7 @@ const ALSO: Partial<Record<SlotId, Record<string, Theme[]>>> = {
   arms: { watch: [S, W] },
   legs: { kneepads: [S] },
   mask: { surgical: [S], respirator: [S, W], gasmask: [W] },
-  hip: { tools: [S, W], flashlight: [S, W], radio: [S, W], canteen: [W], keys: [S, W], fannypack: [W], pouches: [W], lantern: [W] },
+  hip: { tools: [S, W], wrench: [S, W], flashlight: [S, W], radio: [S, W], canteen: [W], keys: [S, W], fannypack: [W], pouches: [W], lantern: [W] },
 };
 
 for (const [slot, ids] of Object.entries(ALSO) as [SlotId, Record<string, Theme[]>][]) {

@@ -11,6 +11,7 @@ import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSlee
 import { buckle as beltPlate, legLines, Off, outer, tailoring } from './bottoms';
 import { beltPouch, BREAST_POCKET, BREAST_POCKETS, breastPocket, FRONT_POCKETS, INSIDE_POCKETS, insidePocket, keepAt, SEAT_POCKETS } from './pockets';
 import { ITEM } from '../carry';
+import { drawProp } from '../props';
 import { baldric, onTorso, Pt, ribbon, slung, smooth, torsoSkin } from './back';
 import * as B from './boots';
 import { holster, mouth as pouchMouth, pistol, pocket } from './things';
@@ -2469,7 +2470,8 @@ registerPart({
 registerPart({
   id: 'tools',
   slot: 'hip',
-  label: 'Tool pouch & hammer',
+  label: 'Tool pouch, hammer & wrench',
+  keeps: { hipR: 'wrench' },
   channels: {
     main: { label: 'Leather', color: '#6c4b2c', kind: 'leather' },
     handle: { label: 'Wood', color: '#b98b4e', kind: 'plastic' },
@@ -2510,13 +2512,18 @@ registerPart({
       for (let i = 0; i < 10; i++) ring.push(L.P(Math.cos((i / 10) * TAU) * 0.021, -0.018, 0.02 + Math.sin((i / 10) * TAU) * 0.017));
       sweep(c.m('steel'), ring, 0.0026, sk, { closed: true, cols: 5 });
       if (!c.torn) {
-        sweep(c.m('handle'), [L.P(0, 0.004, 0.02), L.P(0.004, -0.1, 0.02), L.P(0.01, -0.22, 0.016)], (f): [number, number] => [0.009 + 0.003 * f, 0.0075 + 0.002 * f], sk, { cols: 8, up: L.dir(1, 0, 0), caps: true });
-        box(c.m('steel'), frame({ p: L.P(0, 0.02, 0.02), n: a.n }, Y), [0.03, 0.03, 0.028], sk);
-        box(c.m('steel'), frame({ p: L.P(0.034, 0.02, 0.02), n: a.n }, Y), [0.04, 0.024, 0.024], sk);
+        // it hangs plumb from the ring: the slope of the hip under the belt, carried down its handle, had it stand off sideways
+        const side = new Vector3(a.n.x, 0, a.n.z).normalize();
+        const H = local({ p: L.P(0, 0, 0.02), n: side });
+        sweep(c.m('handle'), [H.P(0, 0.004, 0), H.P(0.004, -0.1, 0), H.P(0.01, -0.22, -0.004)], (f): [number, number] => [0.009 + 0.003 * f, 0.0075 + 0.002 * f], sk, { cols: 8, up: H.dir(1, 0, 0), caps: true });
+        box(c.m('steel'), frame({ p: H.P(0, 0.02, 0), n: side }, Y), [0.03, 0.03, 0.028], sk);
+        box(c.m('steel'), frame({ p: H.P(0.034, 0.02, 0), n: side }, Y), [0.04, 0.024, 0.024], sk);
         // the claw
-        sweep(c.m('steel'), [L.P(-0.012, 0.022, 0.02), L.P(-0.034, 0.02, 0.02), L.P(-0.05, 0.008, 0.02)], (f): [number, number] => [0.011 - 0.006 * f, 0.009 - 0.005 * f], sk, { cols: 6, up: L.dir(0, 0, 1), caps: true });
+        sweep(c.m('steel'), [H.P(-0.012, 0.022, 0), H.P(-0.034, 0.02, 0), H.P(-0.05, 0.008, 0)], (f): [number, number] => [0.011 - 0.006 * f, 0.009 - 0.005 * f], sk, { cols: 6, up: H.dir(0, 0, 1), caps: true });
       }
     }
+    // and a wrench in a ring further back, which `BeltTake` lifts off for `Repair`
+    wrenchLoop(c, h, 234 * DEG, { loop: 'main', stud: 'rivet', ring: 'steel', wrench: 'steel' });
   },
 });
 
@@ -2614,6 +2621,7 @@ registerPart({
   id: 'keys',
   slot: 'hip',
   label: 'Keys on a chain',
+  keeps: { hipL: 'keys' },
   channels: {
     metal: { label: 'Clip & ring', color: '#b9bcc0', kind: 'metal' },
     keys: { label: 'Keys', color: '#c9a44a', kind: 'metal' },
@@ -2624,39 +2632,90 @@ registerPart({
   build(c) {
     const h = hipLine(c);
     const th = 50 * DEG;
-    const sk = hung(c, h.at(th).p);
-    hanger(c, 'tab', h, th, 0.018, sk);
+    // the loop, its snap hook and the chain stay on the belt; the bunch is on the bone what hangs at this hip swings on
+    const held = hung(c, h.at(th).p);
+    hanger(c, 'tab', h, th, 0.018, held);
+    const sk = c.rigid('LeftHipGear');
     const a = h.at(th, 0.004, -0.03);
     const L = local(a);
-    // a snap hook on the belt loop, a split ring below it
-    const loop = (cx: number, cy: number, rx: number, ry: number, z: number, n = 10) => Array.from({ length: n }, (_, i) => L.P(cx + Math.cos((i / n) * TAU) * rx, cy + Math.sin((i / n) * TAU) * ry, z));
-    sweep(c.m('metal'), loop(0, 0.006, 0.0095, 0.024, 0.004), 0.0022, sk, { closed: true, cols: 5 });
-    sweep(c.m('metal'), loop(0, -0.03, 0.012, 0.012, 0.006, 12), 0.0015, sk, { closed: true, cols: 4 });
-    // keys fanned out on the ring, and a fob
-    const fan: [number, string][] = [[-0.5, 'keys'], [-0.1, 'keys'], [0.28, 'keys'], [0.72, 'fob']];
-    fan.forEach(([ang, ch], i) => {
-      // a ragged bunch has lost a key
-      if (c.ragged && i === 1) return;
-      const dir = L.dir(Math.sin(ang), -Math.cos(ang), 0);
-      const p0 = L.P(Math.sin(ang) * 0.012, -0.03 - Math.cos(ang) * 0.012, 0.006 + i * 0.0022);
-      const at = (s: number): Pt => ({ p: p0.clone().addScaledVector(dir, s), n: a.n });
-      if (ch === 'fob') slab(c.m('fob'), at(0.02), dir, 0.017, 0.032, 0.005, sk, { square: 0.8 });
-      else {
-        slab(c.m('keys'), at(0.008), dir, 0.016, 0.016, 0.002, sk, { square: 0.6, rows: 4, cols: 8 });
-        slab(c.m('keys'), at(0.03), dir, 0.0062, 0.034, 0.0016, sk, { square: 0.85, taper: 0.3, rows: 4, cols: 6 });
-      }
+    const hook: Vector3[] = [];
+    for (let i = 0; i < 10; i++) hook.push(L.P(Math.cos((i / 10) * TAU) * 0.0095, 0.006 + Math.sin((i / 10) * TAU) * 0.024, 0.004));
+    sweep(c.m('metal'), hook, 0.0022, held, { closed: true, cols: 5 });
+    // the bunch is the library's ring of keys (`props.ts`) with a fob on it, flat to the hip: taken by the ring in the
+    // fist, the palm on it from outside, and off the hook upward and away from the hip
+    const up = L.dir(0, 1, 0), z = ahead(L);
+    const off = new Vector3().crossVectors(up, z).dot(a.n) > 0 ? 1 : -1;
+    c.keep('hipL', { bone: 'LeftHipGear', at: L.P(0, -0.016, 0.009), y: up, z, pull: [0.03 * off, 0.03, 0] }, (m) => {
+      const flat = m.clone().multiply(new Matrix4().makeRotationY(off * 90 * DEG));
+      drawProp('keys', flat, sk, (ch) => c.m(ch === 'ring' ? 'metal' : 'keys'), { worn: c.ragged ? 2 : 1 });
+      const dir = new Vector3(Math.sin(0.9), -Math.cos(0.9), 0).transformDirection(flat), n = new Vector3(0, 0, 1).transformDirection(flat);
+      const from = new Vector3(Math.sin(0.9) * 0.017, -0.017 - Math.cos(0.9) * 0.017, 0.006).applyMatrix4(flat);
+      slab(c.m('fob'), { p: from.addScaledVector(dir, 0.02), n }, dir, 0.017, 0.032, 0.005, sk, { square: 0.8 });
     });
-    // a chain swagged back to the hip pocket; a torn one has broken and hangs
+    // a chain swagged back from the hook to the hip pocket; a torn one has broken and hangs
     const pts: Vector3[] = [];
     const sks: Skin[] = [];
     const n = 12;
     for (let i = 0; i <= n; i++) {
       const f = i / n;
-      const q = c.torn ? L.P(0.004 * Math.sin(f * 5), 0.012 - 0.12 * f, 0.008) : h.at(th - f * 100 * DEG, 0.005, -0.02 - 0.085 * Math.sin(Math.PI * f) + 0.012 * f).p;
+      const q = c.torn ? L.P(-0.012 + 0.004 * Math.sin(f * 5), 0.012 - 0.12 * f, 0.004) : h.at(th - f * 100 * DEG, 0.005, -0.02 - 0.085 * Math.sin(Math.PI * f) + 0.012 * f).p;
       pts.push(q);
-      sks.push(c.torn ? sk : hung(c, q));
+      sks.push(c.torn ? held : hung(c, q));
     }
     sweep(c.m('chain'), pts, 0.0024, (_q, f) => sks[Math.round(f * n)], { cols: 5, caps: true });
+  },
+});
+
+/**
+ * A wrench hung by its jaw in a steel ring on a leather frog at `th` on the right hip: the library's wrench (`props.ts`),
+ * kept at `hipR`, each piece in the channel `ch` names. Behind the hip (222°) is where a swinging arm passes clear of it.
+ */
+export function wrenchLoop(c: Ctx, h: Hip, th: number, ch: { loop: string; stud: string; ring: string; wrench: string }): void {
+  // the loop stays on the belt; the wrench is on the bone what hangs at this hip swings on
+  const held = hung(c, h.at(th).p);
+  hanger(c, ch.loop, h, th, 0.04, held);
+  const sk = c.rigid('RightHipGear');
+  const a = h.at(th, 0.003, -0.04);
+  const L = local(a);
+  const out = 0.03;
+  // a leather frog with a steel ring standing out of it, open to the outside: the wrench hangs in it by its jaw,
+  // edge on to the hip, and comes out sideways
+  slab(c.m(ch.loop), { p: L.P(0, 0.004, 0.003), n: a.n }, Y, 0.044, 0.056, 0.006, held, { square: 0.85 });
+  for (const x of [-0.014, 0.014]) B.stud(c.m(ch.stud), L.P(x, 0.02, 0.0085), a.n, 0.004, held);
+  const ring: Vector3[] = [];
+  for (let i = 0; i <= 10; i++) ring.push(L.P(Math.cos((0.31 + (i / 10) * 0.88) * TAU) * 0.012, -0.008, out + Math.sin((0.31 + (i / 10) * 0.88) * TAU) * 0.017));
+  sweep(c.m(ch.ring), ring, 0.0026, held, { cols: 5, caps: true });
+  // the library's wrench (`props.ts`), as a fist has it, the palm on its outer edge, so that it is in the hand as `Repair`
+  // turns it; taken close under its head (`choke` up the shaft from where a prop is held), which is as low as a short arm gets
+  const choke = 0.055;
+  // it hangs plumb, but for what the hip under it pushes it out: the slope of the hip at the belt, carried down the
+  // whole length of a wrench, had it stand off like a tail and into the hand that swings by
+  const top = L.P(0, -0.008, out), side = new Vector3(a.n.x, 0, a.n.z).normalize();
+  let lean = 0;
+  for (const dy of [-0.07, -0.1, -0.13]) {
+    const q = h.at(th, 0, dy).p;
+    if (top.y - q.y > 0.02) lean = Math.max(lean, Math.atan2(q.sub(top).dot(side) + 0.012, top.y - q.y));
+  }
+  const up = new Vector3(0, Math.cos(lean), 0).addScaledVector(side, -Math.sin(lean));
+  const z = ahead(L);
+  z.addScaledVector(up, -z.dot(up)).normalize();
+  const off = new Vector3().crossVectors(up, z).dot(a.n) > 0 ? 1 : -1;
+  c.keep('hipR', { bone: 'RightHipGear', at: top.clone().addScaledVector(up, choke - 0.147), y: up, z, pull: [0.045 * off, 0.012, 0] }, (m) =>
+    drawProp('wrench', m.clone().multiply(new Matrix4().makeTranslation(0, -choke, 0)), sk, () => c.m(ch.wrench), { hand: c.d.handLen / (0.172 * 1.27) }));
+}
+
+registerPart({
+  id: 'wrench',
+  slot: 'hip',
+  label: 'Wrench in a belt loop',
+  keeps: { hipR: 'wrench' },
+  channels: {
+    main: { label: 'Wrench', color: '#9aa3ad', kind: 'metal' },
+    loop: { label: 'Loop', color: '#6c4b2c', kind: 'leather' },
+    ring: { label: 'Ring & rivets', color: '#c9b27a', kind: 'metal' },
+  },
+  build(c) {
+    wrenchLoop(c, hipLine(c), 222 * DEG, { loop: 'loop', stud: 'ring', ring: 'ring', wrench: 'main' });
   },
 });
 
