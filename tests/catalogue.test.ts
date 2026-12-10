@@ -3,7 +3,7 @@ import { ACESFilmicToneMapping, AgXToneMapping, BufferGeometry, DirectionalLight
 import '../src/node';
 import { BONE_NAMES, exportGLB, Flexoid, FlexoidConfig, heldShader, inkRole, inkRoles, listParts, PaintHold, PRESETS, SLOTS, unAces } from '../src';
 import { BODIES, check } from './kit';
-import { through } from '../scripts/dev/through';
+import { standoff, through } from '../scripts/dev/through';
 
 describe('look', () => {
   it('bakes painted shading into vertex colours, as bytes', () => {
@@ -103,6 +103,24 @@ describe('look', () => {
         expect(t.rays, `${top}, ${clip}: the tails are there`).toBeGreaterThan(300);
         expect(t.by[2], `${top} over ${bottom}, ${clip}: through the back (${t.where})`).toBe(0);
       }
+      f.dispose();
+    }
+  });
+
+  it('hangs a coat and a robe from the belt in one line over trousers, close round the hip joints', () => {
+    // (room for the thighs all the way up to the joints was a shelf of 5 to 8 cm right round under the belt. With the
+    // cloth close, the top end of a trouser seam that did not move as its leg does came through it on thick legs)
+    const thick = { height: 1.98, shoulders: 1.3, chest: 1.3, waist: 1.14, belly: 0.12, arms: 1.5, legs: 1.24 };
+    for (const [top, bottom, body] of [['coat', 'cargo', {}], ['robe', 'jeans', thick]] as const) {
+      const f = new Flexoid({ body, parts: { top, bottom } }, { faceResolution: 64 });
+      f.play('TPose', { fade: 0 });
+      f.mixer.setTime(0);
+      // at the sides and the front corners, from the hip joints to 8 cm under them
+      const [least, most] = standoff(f, [0, -0.02, -0.04, -0.06, -0.08], [0, 30, 60, 120, 150, 180]);
+      expect(least, `${top} over ${bottom}: outside the trousers`).toBeGreaterThan(0.004);
+      expect(most, `${top} over ${bottom}: no shelf under the belt`).toBeLessThan(0.04);
+      const t = through(f, 'Idle', [0.25, 0.75], 10);
+      expect(t.by[1] + t.by[3], `${top} over ${bottom}, standing at ease: through the sides (${t.where})`).toBe(0);
       f.dispose();
     }
   });
