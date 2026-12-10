@@ -291,6 +291,34 @@ describe('people', () => {
     bare.dispose();
   });
 
+  it('keeps a body in one piece where its sliders pull apart', () => {
+    const at = (body: Partial<typeof DEFAULT_BODY>) => {
+      const { tubes: { legL, torso, armL }, dims } = buildRig(body);
+      const hipW = torso.ring(torso.m('hips')).r[0], seat = torso.ring(torso.m('hips', -0.045)).r[3], chest = torso.ring(torso.m('chest')).r[0] - dims.shX;
+      const top = legL.ring(legL.tOf(0.02)), wide = dims.hipX + top.r[0] - hipW, shelf = seat - top.r[3];
+      let gap = 1;
+      for (let d = 0; d <= dims.legU; d += 0.005) gap = Math.min(gap, dims.hipX - legL.ring(legL.tOf(d)).r[1]);
+      return { wide, shelf, gap, chest, cap: armL.ring(armL.m('shoulder')).r[0] };
+    };
+    const usual = at({});
+    for (const body of [{ legs: 0.7 }, { legs: 1.6 }, { hips: 0.8 }, { hips: 1.4 }, { hips: 1.4, legs: 0.7 }, { hips: 0.8, legs: 1.6 }, { legs: 1.6, legLength: 0.7 }]) {
+      const b = at(body), who = JSON.stringify(body);
+      // the top of a thigh is as wide as the hips it comes out of, whatever the leg under it: not a stick under a box
+      expect(Math.abs(b.wide - usual.wide), who).toBeLessThan(0.002);
+      // the seat stands over it by a fold, not a shelf, and a thick thigh does not stand out behind the seat
+      expect(b.shelf, who).toBeGreaterThan(0.012);
+      expect(b.shelf, who).toBeLessThan(0.04);
+      // and the two legs stay clear of each other all the way down to the knee
+      expect(b.gap, who).toBeGreaterThan(0.0015);
+    }
+    // a chest is no wider than the shoulders it hangs from: what a big one has over them goes forward and back
+    expect(at({ chest: 1.45, shoulders: 0.75 }).chest).toBeLessThan(0.025);
+    // the cap of a thick arm is thicker, but it is of the trunk: not a ball stuck on its side
+    const thick = at({ arms: 1.7 });
+    expect(thick.cap).toBeGreaterThan(usual.cap + 0.01);
+    expect(thick.cap).toBeLessThan(usual.cap * 1.3);
+  });
+
   it('draws a face no harder than it is, and a woman\'s lashes full', () => {
     // how much ink and shade is on the face: the mean darkness of its texture, on the same head at the same size
     // (a skin colour of its own, so that no face painted by an earlier test at another size is handed back from the cache)
