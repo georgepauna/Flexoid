@@ -14,8 +14,8 @@ import { mix3, pulse, REST, stand, V3, weigh } from './story';
  * their own size, whoever works at them: the lengths are metres and not the figure's (`Pose.size`), so a small body
  * reaches up to a table that a tall one bends to. The desk of `Write` is the seat's, and a seat is as big as who sits on it.
  *
- * And two jobs done with a thing of the library's that were posed to it from the start: a bar borne down on (`Lever`),
- * a kettle tipped over a cup (`Pour`).
+ * And three jobs done with a thing of the library's that were posed to it from the start: a bar borne down on (`Lever`),
+ * a kettle tipped over a cup (`Pour`), shoots cut with shears (`Prune`).
  */
 
 const sin = Math.sin;
@@ -355,6 +355,66 @@ export const CHORES: Record<string, ClipDef> = {
         p.reach('R', { at: at('R', G, p.size), space: 'world', point: 'grip', elbow: mix3([0.7, -1, -0.2], [0.8, 0.5, 0.3], smoothstep(0.2, 0.8, w)), mix: w });
         p.grip('R', { fwd: Z, up: Y, lead: 'fwd' });
         p.fingers('L', lerp(0.45, 0.7, smoothstep(0, 0.2, t))).fingers('R', 1);
+      };
+    })(),
+  },
+  Prune: {
+    label: 'Prune',
+    group: 'Work',
+    duration: 3.6,
+    loop: true,
+    fn: (() => {
+      // two shoots that a hedge, a bush or a trained tree sends out toward the pruner: each is taken by its tip in the left
+      // hand and cut behind that by the shears in the right, which come up onto it from below and the side; the cutting is
+      // dropped to the left. Nothing of the plant is nearer than its cuts, so no arm goes through it
+      const CUTS: V3[] = [[0.06, 1.04, 0.43], [-0.03, 1.18, 0.43]];
+      const SHOOT = unit([0, -0.25, 0.97]); // the way a shoot lies, from its tip back into the plant: the blades lie across it
+      // and point across to the other hand, square to it
+      const square = (v: V3): V3 => {
+        const d = v[0] * SHOOT[0] + v[1] * SHOOT[1] + v[2] * SHOOT[2];
+        return unit([v[0] - d * SHOOT[0], v[1] - d * SHOOT[1], v[2] - d * SHOOT[2]]);
+      };
+      const DROP: V3 = [0.36, 0.9, 0.16];
+      const CUT = 0.08; // from the fist to where the blades cross
+      // (keyed in seconds, round the loop)
+      const round = (keys: [number, number][]) => curve(keys.map(([at, v]) => [at / 3.6, v] as [number, number]), true);
+      const second = round([[0, 0.12], [0.3, 0], [1.05, 0], [1.7, 1], [2.7, 1]]); // the shears at the second shoot
+      const off = round([[0, 1], [0.42, 1], [0.7, 0], [0.92, 0], [1.12, 1], [2.05, 1], [2.34, 0], [2.58, 0], [2.78, 1]]); // back from a shoot, the jaws clear of it
+      const a = round([[0, 0.7], [0.36, 1], [0.95, 1], [1.45, 0], [3.2, 0]]); // the left hand on the first shoot
+      const b = round([[0, 0], [1.62, 0], [2.06, 1], [2.6, 1], [3.1, 0]]); // and on the second
+      const hold = (c: V3): V3 => [c[0] - 0.075 * SHOOT[0], c[1] - 0.075 * SHOOT[1], c[2] - 0.075 * SHOOT[2]];
+      const TIP: V3 = [-SHOOT[0], -SHOOT[1], -SHOOT[2]];
+      const H1 = hold(CUTS[0]), H2 = hold(CUTS[1]);
+      return (p: Pose, t: number, u: number) => {
+        const big = Math.max(0, tall(p)), small = clamp((0.963 - p.size) / 0.3, 0, 1);
+        const s = clamp(second(u), 0, 1), k = clamp(off(u), 0, 1), la = clamp(a(u), 0, 1), lb = clamp(b(u), 0, 1), ld = Math.max(0, 1 - la - lb);
+        const snip = dip(t, 0.85, 0.05) + dip(t, 2.5, 0.05);
+        const open = pulse(t, 1.4, 1.5, 1.68, 1.9) + pulse(t, 3.05, 3.15, 3.33, 3.55);
+        const glance = pulse(t, 1.25, 1.45, 1.6, 1.85);
+        const C = mix3(CUTS[0], CUTS[1], s);
+        // the fist: the crossing of the blades on the cut, or back along them and a little to the body; they close with a turn about the shoot
+        const J = square([0.72, 0.7 - 0.2 * snip, 0]);
+        const back = CUT + 0.07 * k;
+        const G: V3 = [C[0] - back * J[0], C[1] - back * J[1], C[2] - back * J[2] - 0.04 * k];
+        // the other hand on the shoot's end, from above; with the cutting, off it, over and down to the side
+        const L: V3 = [la * H1[0] + lb * H2[0] + ld * DROP[0], la * H1[1] + lb * H2[1] + ld * DROP[1] + 0.06 * sin(Math.PI * ld), la * H1[2] + lb * H2[2] + ld * DROP[2]];
+        // the weight goes to the side that is cut at; a tall body bends to it, a small one stands up to the higher shoot
+        // and keeps its face back from the ends of them; the head is down as far as the hands are below the eyes
+        const lean = 5 + 6 * big - 3 * s - 3 * small;
+        const down = (Math.atan2(1.66 * p.size - C[1], 0.3) * 180) / Math.PI;
+        p.hips(0.012 - 0.03 * s, -0.03 - 0.035 * big + 0.03 * small * s, 0.01 - 0.02 * big + 0.03 * small * (1 + s), 3 + 4 * big - 2 * small, 4 - 9 * s + 5 * ld, 0);
+        weigh(p, 0.3 - 0.6 * s);
+        p.spine(lean, 5 - 11 * s + 7 * ld, 0);
+        p.head(0.62 * down - lean - 6 - 14 * glance, 5 - 11 * s + 22 * glance, 0);
+        p.arm('R', { ...REST, shrug: 3 + 6 * s });
+        p.reach('R', { at: at('R', G, p.size), space: 'world', point: 'grip', elbow: [0.6, -1, -0.3] });
+        p.grip('R', { fwd: SHOOT, up: J, lead: 'fwd' });
+        p.arm('L', { ...REST, shrug: 3 + 4 * (la + lb) });
+        p.reach('L', { at: at('L', L, p.size), space: 'world', point: 'grip', elbow: [0.5, -1, -0.2] });
+        p.grip('L', { up: TIP, fwd: [-0.75, -0.66, 0], mix: 1 - ld });
+        p.fingers('R', 1).fingers('L', lerp(0.9, 0.15, clamp(open, 0, 1)));
+        p.foot('L', { x: 0.1, z: 0.08, yaw: 10, pitch: 14 * small * s });
+        p.foot('R', { x: -0.1, z: -0.04, yaw: 16, pitch: 14 * small * s });
       };
     })(),
   },

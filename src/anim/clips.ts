@@ -360,7 +360,7 @@ export type ClipName =
   | 'Wave' | 'Bow' | 'Talk' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Clap' | 'Salute' | 'ThumbsUp' | 'Beckon' | 'Halt' | 'Handshake' | 'HighFive' | 'Phone' | 'Argue' | 'Comfort' | 'Hug'
   | 'Dance' | 'Cheer' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Cry' | 'Facepalm' | 'Yawn' | 'Scared' | 'Shiver' | 'Tired' | 'Flex' | 'Taunt' | 'Defeat' | 'HandsUp'
   | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride'
-  | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever'
+  | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Prune'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck'
   | 'Cast' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'FireRifle' | 'Reload' | 'Channel' | 'Summon'
   | 'DrawSword' | 'SheatheSword' | 'DrawPistol' | 'HolsterPistol' | 'DrawBack' | 'SheatheBack' | 'BeltTake' | 'BeltPut'
@@ -402,6 +402,7 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Write: { R: of('pen', item('pen or pencil, in the fingertips with its point down')), L: fixed('the paper, held flat on the desk') },
   TakeNotes: { L: of('board', item('clipboard, pad or slate, lying on the open hand: its back on the palm (1.8 cm under the grip point), its face to the grip\'s +Z and 1 cm under the point, its top to +Y, the hand under its left half'), 'slate'), R: of('pen', item('pen or pencil, in the fingertips with its point down')) },
   Lever: { R: of('prybar', handle('pry bar or iron bar, by its end with the hand on top of it: the claw 72 cm out past the thumb and turned up, to the back of the hand')), L: second('the bar, a forearm along it from the other fist') },
+  Prune: { R: of('shears', handle('pruning shears, the blades out past the thumb and across what is cut, 8 cm from the fist')), L: fixed('the shoot that is cut, taken by its tip, nearer than the cut; the cutting goes with the hand and is dropped') },
   Pour: { R: of('kettle', handle('kettle or teapot, hung from the fist by the handle over its top: it hangs down the forearm, its spout out past the thumb')), L: of('cup', handle('cup, held round and upright')) },
   Fish: { R: handle('fishing rod'), L: second('the reel') },
   Water: { R: handle('watering can, by its top handle') },
@@ -441,6 +442,7 @@ const WORKPLACES: Partial<Record<ClipName, ClipPlace[]>> = {
   Sweep: [{ thing: 'floor: where a stroke of the broom begins', at: [0.42, 0, 0.52] }, { thing: 'floor: where it ends', at: [-0.05, 0, 0.36] }],
   Wipe: [{ thing: 'table top: the middle of what the cloth goes over', at: [-0.16, 0.9, 0.4] }, { thing: 'table top: under the hand leaned on it', at: [0.2, 0.9, 0.4] }],
   Lever: [{ thing: 'what is prised: where the claw of the bar goes in under its edge', at: [0.36, 0.55, 0.42] }],
+  Prune: [{ thing: 'a shoot that sticks out toward the figure, rising a little to its tip: where it is cut, 7.5 cm behind the hand that has the tip', at: [0.06, 1.04, 0.43] }, { thing: 'a second shoot, higher: where it is cut', at: [-0.03, 1.18, 0.43] }],
 };
 for (const [name, world] of Object.entries(WORKPLACES)) DEFS[name].world = world;
 // and two are posed to things of their own size that are in the hands, with no place in the world to name
@@ -527,6 +529,7 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   Hammer: [strike(0.54)],
   Stir: [strike(2.84, 3.1)], // the spoon knocked on the rim of the pot
   Lever: [strike(0.76, 1.8)], // the bar is borne down on: the thing creaks, and then gives
+  Prune: [strike(0.85, 2.5), releaseL(1.5, 3.15)], // the shears close on a shoot, and the cutting is let fall
   Pour: [launch(1.45)], // the water comes, and runs for a second and a half
   Slice: [strike(0.3, 0.66, 1.02, 1.38, 1.74)], // the knife through to the board
   Sweep: [mark('strike', 'LeftHand')(0.4, 1.7)], // the broom at its fastest across the floor, where the dust flies
