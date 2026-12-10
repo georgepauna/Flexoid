@@ -6,6 +6,7 @@ import { Dims, Rig, TubeName } from '../core/rig';
 import { Tube } from '../core/tube';
 import { smoothstep, TAU } from '../core/math';
 import { shoulderSkin, ShoulderSkin } from '../body/shoulder';
+import { hipSkin, HipSkin } from '../body/hip';
 import { Limb, Tears } from './tear';
 import { LIMB_SLOTS, stumpCap, Stump, trimLoft } from '../limbs';
 
@@ -365,11 +366,14 @@ export class Ctx {
     const base = defCols[tb.name.replace(/[LR]$/, '')] ?? 16;
     const r = o.rows ?? 18;
     const rows = typeof r === 'function' ? (t: number) => r(t) * this.detail : r * this.detail;
-    // whatever is worn over the shoulder moves with it the way the skin does, unless it brings weights of its own
+    // whatever is worn over the shoulder or the hip moves with it the way the skin does, unless it brings weights of its own
     let skin = o.skin;
     if (!skin && (tb === this.t.torso || tb === this.t.armL || tb === this.t.armR)) {
-      const ss = (this.shoulder ??= shoulderSkin(this));
-      skin = tb === this.t.torso ? (s, _k, _th, _t, p) => ss.torso(s, p) : (s, _k, _th, _t, p) => ss.arm(s, p);
+      const ss = (this.shoulder ??= shoulderSkin(this)), hs = this.hip;
+      skin = tb === this.t.torso ? (s, _k, _th, _t, p) => (ss.torso(s, p), hs.torso(s, p)) : (s, _k, _th, _t, p) => ss.arm(s, p);
+    } else if (!skin && (tb === this.t.legL || tb === this.t.legR)) {
+      const hs = this.hip;
+      skin = (s, _k, _th, _t, p) => hs.leg(s, p);
     }
     const sink = this.m(channel);
     let cols = o.cols ?? base;
@@ -418,6 +422,11 @@ export class Ctx {
   /** The columns of the last long piece lofted on the torso: where its flat faces begin, and how wide they are (see piping). */
   facets: { from: number; step: number } | null = null;
   private shoulder?: ShoulderSkin;
+  private hips?: HipSkin;
+  /** How much of what lies at the hip goes with the thigh: the one field the skin and whatever is worn there share. */
+  get hip(): HipSkin {
+    return (this.hips ??= hipSkin(this.d, this.t.torso));
+  }
 }
 
 const REGISTRY = new Map<SlotId, Map<string, PartDef>>();

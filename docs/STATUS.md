@@ -4,7 +4,7 @@ A map of what exists, what is known to be weak, and what has not been built. Wri
 
 ## What exists
 
-- **Body**: 31 sliders (build, proportions, posture, and 14 for the shape of the face), continuous skin from torso to limbs, jointed fingers and toes, surface anatomy on bare skin (chest plates, a six-pack and drawn arm muscle on a flat chest; on a body with a bust two rounded forms, a plain stomach and fainter arms), a sculpted head with a painted face (mouth, brows, eyes, lashes, stubble, lines; softer the narrower the jaw) and painted eyes.
+- **Body**: 32 sliders (build, proportions, posture, and 14 for the shape of the face), one skin for the whole body (the trunk, the legs and the feet are one surface that parts at the crotch, with a seat of two cheeks over a fold, `body.seat`; the arms are sewn into the trunk and the hands into the forearms), jointed fingers and toes, surface anatomy on bare skin (chest plates, a six-pack and drawn arm muscle on a flat chest; on a body with a bust two rounded forms, a plain stomach and fainter arms), a sculpted head with a painted face (mouth, brows, eyes, lashes, stubble, lines; softer the narrower the jaw) and painted eyes.
 - **People**: `age` (child, adult, elder), `build` (slight, average, athletic, heavy, heroic), `frame` (masculine, feminine) and `features` (ten kinds of face: even, square, long, round, heart, hawk, broad, fine, heavy, lean) on a config set where the sliders, the face lines and an elder's hair colour start (`src/person.ts`); explicit values win, and a config without them builds what it always did. An elder's bent back is the `stoop` slider: posture, applied by the solver to every clip but the T-pose.
 - **Parts**: 285 in 22 slots – hair 12, facial hair 5, hats 34, glasses 12, masks 12, tops 32, bottoms 20, boots 19, gloves 13, capes 6, neckwear 15, shoulders 8, back 20, belts 9, hip 17, harnesses 12, arm gear 12, leg gear 9, mends 4. Four worlds (`historic`, `modern`, `scifi`, `wasteland`); parts without a theme go anywhere, and everyday things are filed under every world they turn up in (`ALSO` in `themes.ts`).
 - **Wear**: four levels on every part; tearing on tops, bottoms and capes.
@@ -45,6 +45,11 @@ None of these break a build; they are things a close look will find.
 
 ### Body and shared code
 
+- An arm is sewn to the trunk, and a hand to its forearm, only in a build that is not thinned to a triangle budget (`weld`; the full build at any `detail`, and game level 0). Game levels 1 to 3 keep the arm lying on the trunk and the hand on the forearm: close up the shoulder has an edge there, ragged where the thinner took lines from one and not the other. The legs are one grid with the trunk at every level.
+- At `detail` 0.5 the band that sews an arm in is coarse: with the arm raised it shows a crease and a notch in the armpit.
+- With an arm straight up (`Cheer`), small dark slivers show on top of the shoulder where the skin of the arm folds against the trunk: the skin is pinched between two bones there, sewn or not.
+- Where a seat dips under a trouser leg (`SEAT.under`) a faint arc can show across the back of the thigh on thin bottoms; under the point of the wedge the trunk ends in there is a small crease, and in a high kick seen from below the wedge shears.
+- The head sits on the neck as a form of its own (a line round the nape, see below), and the toes of a bare foot are grids of their own on the foot: neither is sewn.
 - On a bald head the skull overhangs the neck at the nape, and the ink draws that as a line across the back of the neck. Under a lamp the jaw's shadow on the neck breaks into streaks at a low shadow-map resolution.
 - The jaw has no corner of its own under the ear: the columns of the head grid are sparse at the side of the face, so the angle of the jaw is only as sharp as the skull's rings make it.
 - A `heavy` face is a block, and the lines of an `aged` one were placed for the head as it was before the skull got its jaw; they sit well enough, but were not drawn again.

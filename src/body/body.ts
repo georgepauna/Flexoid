@@ -7,8 +7,10 @@ import { BONE_COUNT, BONE_INDEX, BoneName, FINGERS, FingerName, Skin } from '../
 import { smoothstep } from '../core/math';
 import { TubeName } from '../core/rig';
 import { makeRing, Tube } from '../core/tube';
+import { weld, within } from '../core/weld';
 import { buildHeadGrid, drawEar, drawHead, eyePlace, FE, HeadGrid, noseTip } from './head';
-import { shoulderSkin, shoulderBlend, SINK } from './shoulder';
+import { shoulderSkin, shoulderBlend } from './shoulder';
+import { lower } from './lower';
 import { bareHand, HAND_FINE } from './hand';
 
 export interface FaceOptions {
@@ -81,6 +83,8 @@ function visible(covers: Cover[], tube: TubeName): [number, number][] {
   return out;
 }
 
+const wholly = (v: [number, number][]) => v.length === 1 && v[0][0] < 1e-3 && v[0][1] > 1 - 1e-3;
+
 export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid {
   const { t, d } = c;
   const P = c.rig.params;
@@ -93,19 +97,40 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
   };
   const both = (a: Warp, b?: Warp): Warp => (b ? (p, k, th, t) => (a(p, k, th, t), b(p, k, th, t)) : a);
 
-  // extra rows where the legs meet the pelvis keep that crease clean
   const belt = t.torso.m('belt');
-  const torsoWarp = anatomy(c);
+  const form = anatomy(c);
+  const torsoWarp = form.warp;
   // The skin of the shoulder hangs partly from the upper arm, more so the further
-  // out it is. The torso and a bare arm both take their weights from this one
-  // field, so where they meet they move as one skin in any pose.
+  // out it is, and the skin of the hip from the thigh. The torso and a bare limb
+  // take their weights from these fields, so where they meet they move as one skin in any pose.
   const shSkin = shoulderSkin(c);
+  const hip = c.hip;
   const armShare = shSkin.share;
-  const torsoWeights = shSkin.torso;
+  const torsoWeights = (s: Skin, p: Vector3) => (shSkin.torso(s, p), hip.torso(s, p));
   const torsoRows = (tt: number) => (tt < belt ? 84 : 110);
-  draw('torso', torsoRows, torsoWarp, 88, torsoWeights);
-  // a limb whose root is on show starts exactly where it comes out of the torso
   const torsoSpans = visible(covers, 'torso');
+  const legSpans = { L: visible(covers, 'legL'), R: visible(covers, 'legR') };
+  const bareFeet = { L: wholly(visible(covers, 'footL')), R: wholly(visible(covers, 'footR')) };
+  const legForm = (sgn: number) => ((a, b) => (p: Vector3) => (a(p), b(p)))(legAnatomy(c, sgn), malleoli(c, sgn));
+  const low = lower(c, { n: Math.max(4, Math.round(c.n(88) / 2)), rows: torsoRows, warp: (p, th, tt) => torsoWarp(p, 0, th, tt), skin: shSkin.torso, soft: form.soft, hip, leg: legForm(1), foot: bareFoot(c, 1) });
+  // Bare from the waist to below the crotch, the trunk and the legs are one skin: the torso's stretch that reaches
+  // the crotch is drawn with both legs as far down as both are on show. Where something is worn over the join,
+  // each is drawn by itself as far as it shows, as what is worn there is.
+  const joined = !!torsoSpans.length && torsoSpans[0][0] < 1e-3 && t.torso.sOf(torsoSpans[0][1]) > d.hipY + 0.09 && [legSpans.L, legSpans.R].every((g) => !!g.length && g[0][0] < 1e-3 && g[0][1] > low.below + 0.02);
+  const legEnd = (s: 'L' | 'R', to: number) => ({ to, foot: to > 1 - 1e-3 && bareFeet[s] });
+  // A build that is not thinned to a budget afterwards has the body as one skin: an arm is sewn to the trunk it comes
+  // out of, and a hand to its forearm (`weld`). In one that is, each lies on the other, and their lines go as they will.
+  const sink = c.m(skin), sewn = c.headDetail === null;
+  const sew = (ring: number[], on: { from: number; to: number }, tube: Tube, warp: Warp) => {
+    on.to -= weld(sink, ring, on.from, on.to, within(tube, warp, 0.0015));
+    // (the ring's first point is drawn a second time, where its grid closes)
+    for (let k = 0; k < 3; k++) sink.nor[(ring[ring.length - 1] + 1) * 3 + k] = sink.nor[ring[0] * 3 + k];
+  };
+  const trunk = { from: sink.idx.length, to: 0 };
+  const legsDone = joined ? low.trunk(sink, torsoSpans[0][1], legEnd('L', legSpans.L[0][1]), legEnd('R', legSpans.R[0][1])) : 0;
+  for (const [from, to] of joined ? torsoSpans.slice(1) : torsoSpans) c.loft(skin, 'torso', { from, to, rows: torsoRows, warp: torsoWarp, cols: 88, skin: (s, _k, _th, _t, p) => torsoWeights(s, p) });
+  trunk.to = sink.idx.length;
+  // an arm whose root is on show starts exactly where it comes out of the torso
   /** The rows the torso is drawn with between two heights, where all of that stretch is on show. */
   const torsoGrid = (y0: number, y1: number): number[] | null => {
     const span = torsoSpans.find(([a, b]) => t.torso.sOf(a) <= y0 + 2e-3 && t.torso.sOf(b) >= y1 - 2e-3);
@@ -123,14 +148,16 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
     name: TubeName,
     split: number,
     joined: number[] | null,
-    /** Over how many metres the limb's edge, held by the torso's bones, hands over to its own; 0 for an arm, which shares the shoulder's weights instead. */
-    blend: number,
     warp: Warp,
     cols: number,
     root: { on: boolean; skin: (s: Skin, p: Vector3) => void },
     end?: { t: number[]; bone: BoneName },
-  ) => {
+    /** What of `warp` gives the limb its shape. */
+    form: Warp = warp,
+  ): number[] | null => {
     const tube = t[name];
+    /** The ring the limb ends in, where it runs into what `end` is of. */
+    let last: number[] | null = null;
     const len = Math.abs(tube.length);
     const n = c.n(cols);
     const col = (theta: number) => ((Math.round((theta / (Math.PI * 2)) * n) % n) + n) % n;
@@ -145,7 +172,6 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
         continue;
       }
       let cut: number[] = [];
-      let hold: number[] = [];
       if (cutHere) {
         // each column starts on the torso's skin as drawn, traced in from where the limb is surely clear of it
         const raw = entry(tube, warp, split, 0, 16, n, t.torso, torsoWarp, joined!, c.n(88));
@@ -155,19 +181,16 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
           const near = [-2, -1, 0, 1, 2].map((k) => raw[(j + k + n) % n]).sort((a, b) => a - b);
           return Math.min(v, near[2]);
         });
-        // the edge is held by the torso's bones, so the join stays shut in any pose; from there the limb's own take over
-        hold = cut.map((_, j) => Math.max(cut[(j + n - 2) % n], cut[(j + n - 1) % n], cut[j], cut[(j + 1) % n], cut[(j + 2) % n]));
+        // Sewn to the torso, a column may start further out than where it meets it, and the band covers what is
+        // between: none starts so much deeper than the one beside it that the edge would run along the limb in a flap.
+        if (sewn) {
+          const r = tube.ring(split).r, most = (1.25 * Math.PI * (r[0] + r[1] + r[2] + r[3])) / n / len;
+          for (const way of [1, n - 1]) for (let k = 0, j = 0; k < 2 * n; k++, j = (j + way) % n) cut[(j + way) % n] = Math.max(cut[(j + way) % n], cut[j] - most);
+        }
       }
       const sk = (s: Skin, _k: number, theta: number, tt: number, p: Vector3) => {
         const j = col(theta);
-        if (cutHere && blend > 0) {
-          const w = 1 - smoothstep(0, blend, (tt - hold[j]) * len);
-          if (w > 0) {
-            t.torso.skin(t.torso.tOf(p.y), tw);
-            torsoWeights(tw, p);
-            for (let i = 0; i < BONE_COUNT; i++) s[i] = s[i] * (1 - w) + tw[i] * w;
-          }
-        } else if (cutHere) {
+        if (cutHere) {
           // the arm takes the shoulder's weights: its own as far as the upper arm has a share, the torso's for the rest
           for (const sd of ['Left', 'Right'] as const) {
             s[BONE_INDEX[`${sd}UpperArm`]] += s[BONE_INDEX[`${sd}Shoulder`]];
@@ -207,17 +230,22 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
         cols,
         skin: sk,
       });
+      const [base, R, C] = sink.grids.slice(-3);
+      const row = (i: number) => Array.from({ length: C - 1 }, (_, j) => base + i * C + j);
+      if (cutHere && sewn) sew(row(0), trunk, tube, form);
+      if (endHere) last = row(R - 1);
     }
+    return last;
   };
   // a limb that is missing ends in a closed stump; an arm's shows in the cuff of a sleeve, a leg's is under the cloth closed over it
-  const closeStump = (name: TubeName, warp: Warp, cols: number) => {
+  const closeStump = (name: TubeName, warp: Warp, cols: number, round = c.n(cols)) => {
     const st = c.stumps.find((x) => x.tube === t[name]);
     if (!st) return;
     if (!visible(covers, name).some(([a, b]) => a < st.t - 1e-3 && b > st.t - 2e-3)) {
       if (st.limb === 'leg') return;
       c.loft(skin, name, { from: st.t - 0.07 / Math.abs(st.tube.length), to: st.t, rows: 84, warp, cols });
     }
-    stumpCap(c.m(skin), st, { warp }, c.n(cols));
+    stumpCap(c.m(skin), st, { warp }, round);
   };
   const floor = (p: Vector3) => {
     if (p.y < 0) p.y = 0;
@@ -227,34 +255,34 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
     const sgn = s === 'L' ? 1 : -1;
     // arms and legs grow out of the torso: dense rows where they leave it
     const side = s === 'L' ? 'Left' : 'Right';
-    const armRoot = limbRoot(c, 'arm', sgn);
-    const armWarp = both(armAnatomy(c, sgn), armRoot.warp);
+    const armRoot = rootOnTorso(c);
+    const armForm = armAnatomy(c, sgn), armWarp = both(armForm, armRoot.warp);
     // above a bare hand the forearm stops where it goes under the hand's skin
     const hand = visible(covers, `hand${s}`);
     const wrist =
       hand.length && hand[0][0] < 1e-3
         ? { t: entry(t[`arm${s}`], armWarp, t[`arm${s}`].m('wrist', -0.05), 1, 8, c.n(32), t[`hand${s}`], undefined, t[`hand${s}`].stations(0, 1, 150 * c.detail), c.n(28)), bone: `${side}Hand` as BoneName }
         : undefined;
-    drawLimb(`arm${s}`, 0.24, torsoGrid(d.shoulderY - 0.09, d.shoulderY + 0.07), 0, armWarp, 32, armRoot, wrist);
+    const cuff = drawLimb(`arm${s}`, 0.24, torsoGrid(d.shoulderY - 0.09, d.shoulderY + 0.07), armWarp, 32, armRoot, wrist, armForm);
     closeStump(`arm${s}`, armWarp, 32);
     // a hand bare from wrist to fingertips is one skin of its own; under a glove or a stump it is the tube as far as it shows
+    const palm = { from: sink.idx.length, to: 0 };
     if (allHand(s)) bareHand(c, skin, 'nail', s, c.has('gloves', 'onhand'));
     if (!allHand(s) || c.detail < HAND_FINE) draw(`hand${s}`, 150, undefined, 28);
-    const bare = visible(covers, `foot${s}`);
-    const whole = bare.length === 1 && bare[0][0] < 1e-3 && bare[0][1] > 1 - 1e-3;
-    const legRoot = limbRoot(c, 'leg', sgn);
-    const legWarp = both(both(legAnatomy(c, sgn), legRoot.warp), whole ? ankle(c, sgn) : undefined);
-    const footWarp = both(bareFoot(c, sgn), instep(c, s, sgn));
-    // above a bare foot the shin stops where it goes under the foot's skin
-    const footRows = t[`foot${s}`].stations(0, 1, (tt) => (tt < 0.36 ? 90 : 26) * c.detail);
-    const end = whole
-      ? { t: entry(t[`leg${s}`], legWarp, t[`leg${s}`].m('ankle', -0.1), 1, 8, c.n(36), t[`foot${s}`], footWarp, footRows, c.n(40)), bone: `${side}Foot` as BoneName }
-      : undefined;
-    drawLimb(`leg${s}`, 0.19, torsoGrid(t.torso.sOf(0), d.hipY + 0.02), 0.05, legWarp, 36, legRoot, end);
-    closeStump(`leg${s}`, legWarp, 36);
-    if (whole) {
-      // a whole bare foot gets toes and a slimmer ankle
-      c.loft(skin, `foot${s}`, { from: 0, to: 1, rows: (tt) => (tt < 0.36 ? 90 : 26), cols: 40, warp: footWarp });
+    palm.to = sink.idx.length;
+    if (cuff && sewn) sew(cuff, palm, t[`arm${s}`], armForm);
+    // what of a leg the trunk's grid has not drawn; a shin runs on into a bare foot as one skin
+    let footDone = joined && legsDone === 1;
+    legSpans[s].forEach(([from, to], i) => {
+      if (joined && !i && legsDone >= to - 1e-3) return;
+      const withFoot = to > 1 - 1e-3 && bareFeet[s];
+      low.leg(sink, sgn, joined && !i ? legsDone : from, to, withFoot);
+      footDone ||= withFoot;
+    });
+    closeStump(`leg${s}`, legForm(sgn), 36, low.n);
+    if (bareFeet[s]) {
+      // a whole bare foot gets toes; under a leg that is covered to its end it is the foot's tube by itself
+      if (!footDone) c.loft(skin, `foot${s}`, { from: 0, to: 1, rows: (tt) => (tt < 0.36 ? 90 : 26), cols: 40, warp: bareFoot(c, sgn) });
       toes(c, skin, s, sgn);
     } else draw(`foot${s}`, 14, floor);
   }
@@ -344,12 +372,15 @@ export function finger(c: Ctx, channel: string, sgn: number, name: FingerName, g
   sweep(c.m(channel), pts, (f) => [st[at(f)][1] * (name === 'Thumb' ? 0.8 + 0.12 * smoothstep(0, l0 * 0.6, st[at(f)][0]) : 0.92), st[at(f)][1] * 1.04], (_p2, f) => skins[at(f)], { caps: true, cols: Math.max(6, Math.round(12 * c.detail)), up: new Vector3(0, 1, 0) });
 }
 
+/** The cleft of the seat, for tuning: how deep and how wide the cut is, and how deep the valley the cheeks round into (metres). */
+export const CLEFT = { depth: 0.015, width: 0.02, valley: 0.008 };
+
 /**
  * Surface anatomy for bare skin: collarbones, chest, the line down the
- * stomach, navel, spine and shoulder blades. Every bump stays under the
+ * stomach, navel, spine, shoulder blades and the cleft of the seat. Every bump stays under the
  * thinnest clothing layer, so garments still cover it.
  */
-function anatomy(c: Ctx): (p: Vector3, k: number, theta: number, t: number) => void {
+function anatomy(c: Ctx): { warp: (p: Vector3, k: number, theta: number, t: number) => void; soft: (p: Vector3) => void } {
   const d = c.d;
   const P = c.rig.params;
   const g = (x: number, sx: number, y: number, sy: number) => Math.exp(-(x * x) / (sx * sx) - (y * y) / (sy * sy));
@@ -385,7 +416,7 @@ function anatomy(c: Ctx): (p: Vector3, k: number, theta: number, t: number) => v
   };
   const muscle = (p: Vector3, theta: number, t: number): void => {
     shoulder(p, theta, t);
-    if (p.y > d.shoulderY + 0.07 || p.y < d.hipY - 0.1) return;
+    if (p.y > d.shoulderY + 0.07 || p.y < d.hipY - 0.11) return;
     const r = Math.hypot(p.x, p.z);
     if (r < 1e-4) return;
     const ax = Math.abs(p.x);
@@ -420,21 +451,27 @@ function anatomy(c: Ctx): (p: Vector3, k: number, theta: number, t: number) => v
       const f = smoothstep(0, 0.03, -p.z);
       h -= 0.0065 * Math.exp(-(p.x * p.x) / (0.01 * 0.01)) * smoothstep(d.hipY + 0.04, d.hipY + 0.1, p.y) * (1 - smoothstep(d.shoulderY - 0.02, d.shoulderY + 0.04, p.y)) * f;
       h += 0.007 * g(ax - 0.09 * sh, 0.045, p.y - (d.hipY + 0.41), 0.055) * f;
-      h -= 0.006 * Math.exp(-(p.x * p.x) / (0.011 * 0.011)) * smoothstep(d.hipY - 0.1, d.hipY - 0.06, p.y) * (1 - smoothstep(d.hipY, d.hipY + 0.045, p.y)) * f;
+      // the seat: a deep cleft from the small of the back down to between the thighs, in a wide shallow valley that
+      // rounds each cheek towards it (cut into the skin only: cloth spans it)
+      const cleft = CLEFT.depth * Math.exp(-(p.x * p.x) / (CLEFT.width * CLEFT.width)) + CLEFT.valley * Math.exp(-(p.x * p.x) / (0.05 * 0.05));
+      h -= cleft * Math.min(1.2, P.seat) * smoothstep(d.hipY - 0.108, d.hipY - 0.08, p.y) * (1 - smoothstep(d.hipY - 0.03, d.hipY + 0.075, p.y)) * smoothstep(0.02, 0.06, -p.z);
       // dimples above the seat
       h -= 0.002 * g(ax - 0.035, 0.012, p.y - (d.hipY + 0.07), 0.012) * f;
     }
     p.x += (p.x / r) * h;
     p.z += (p.z / r) * h;
   };
-  if (!bust) return (p, _k, theta, t) => muscle(p, theta, t);
+  // (`soft`: the same drawing for a point that has no place on the torso's tube, where the trunk runs into the legs)
+  const anywhere = (p: Vector3) => muscle(p, 0, 0);
+  if (!bust) return { warp: (p, _k, theta, t) => muscle(p, theta, t), soft: anywhere };
   // the drawing goes on the chest wall, and the bust on that: bare, with the hollow between that cloth would span
-  return (p, _k, theta, t) => {
+  const warp = (p: Vector3, _k: number, theta: number, t: number) => {
     Tube.ringPoint(torso.ring(t, wallRing), torso.u, torso.v, theta, wallAt);
     p.copy(wallAt);
     muscle(p, theta, t);
     bust.lift(p, 0, wallAt);
   };
+  return { warp, soft: anywhere };
 }
 
 const lobe = (dot: number, w: number) => Math.exp((-2 * (1 - dot)) / (w * w));
@@ -523,53 +560,16 @@ function legAnatomy(c: Ctx, sgn: number): (p: Vector3) => void {
   };
 }
 
-/** The top of a bare foot curves up into the shin instead of meeting it at a seam. */
-function instep(c: Ctx, side: 'L' | 'R', sgn: number): (p: Vector3, k: number, theta: number, t: number) => void {
-  const d = c.d;
-  const foot = c.t[`foot${side}`];
-  const cx = d.hipX * sgn;
-  const l7 = Math.pow(c.rig.params.legs * 1.13, 0.7);
-  const rx = 0.035 * l7;
-  const rz = 0.038 * l7;
-  const sp = new Vector3();
-  const nF = new Vector3();
-  const R = 0.022;
-  return (p, _k, theta, t) => {
-    if (p.y < 0.03 || p.y > d.ankleY + 0.07) return;
-    const dx = p.x - cx;
-    const q = Math.hypot(dx, p.z);
-    if (q < 1e-5 || q > 0.09) return;
-    const g = Math.hypot(dx / rx, p.z / rz);
-    const dist = Math.max(0, q * (1 - 1 / g) + SINK);
-    if (dist >= R) return;
-    // only skin that faces up: the heel and the sides already run along the shin
-    foot.surf(t, theta, sp, nF);
-    const top = smoothstep(0.25, 0.7, nF.y);
-    if (top <= 0) return;
-    // a quarter circle would arrive upright, its last stretch one long ragged step: from 60° on it runs straight,
-    // and goes under the shin's skin at a definite angle
-    const a = R - dist;
-    const a1 = R * 0.866;
-    p.y += top * (a <= a1 ? R - Math.sqrt(R * R - a * a) : R * 0.5 + (a - a1) * 1.732);
-  };
-}
-
 /**
- * How far a point is outside the torso (reference metres, negative inside) and
- * which way is out. The torso is a stack of rings along Y; the nearest surface
- * point is searched over the rings a few centimetres above and below.
+ * How far a point is outside the torso (reference metres, negative inside). The torso is a stack of rings along Y;
+ * the nearest surface point is searched over the rings a few centimetres above and below.
  */
-function torsoField(torso: Tube): (p: Vector3, out?: Vector3) => number {
-  const lo = torso.sOf(0);
-  const hi = torso.sOf(1);
-  const REACH = 0.06;
-  const STEP = 0.004;
-  const N = Math.round(REACH / STEP);
+function torsoField(torso: Tube): (p: Vector3) => number {
+  const lo = torso.sOf(0), hi = torso.sOf(1);
+  const REACH = 0.06, STEP = 0.004, N = Math.round(REACH / STEP);
   const gs = new Float64Array(2 * N + 1);
-  return (p, out) => {
-    let best = 1e9;
-    let bx = 0, by = 0, bz = 0;
-    let g0 = 9, q0 = 0, qx0 = 0, qz0 = 0;
+  return (p) => {
+    let best = 1e9, g0 = 9, q0 = 0;
     for (let i = -N; i <= N; i++) {
       const y = p.y + i * STEP;
       if (y < lo || y > hi) {
@@ -577,69 +577,22 @@ function torsoField(torso: Tube): (p: Vector3, out?: Vector3) => number {
         continue;
       }
       const r = torso.ring(torso.tOf(y));
-      const dx = p.x - r.c.x;
-      const dz = p.z - r.c.z;
-      const rx = Math.max(1e-4, dx >= 0 ? r.r[0] : r.r[1]);
-      const rz = Math.max(1e-4, dz >= 0 ? r.r[2] : r.r[3]);
-      const g = Math.pow(Math.pow(Math.abs(dx) / rx, r.e) + Math.pow(Math.abs(dz) / rz, r.e), 1 / r.e);
+      const dx = p.x - r.c.x, dz = p.z - r.c.z;
+      const rx = Math.max(1e-4, dx >= 0 ? r.r[0] : r.r[1]), rz = Math.max(1e-4, dz >= 0 ? r.r[2] : r.r[3]);
+      const g = Math.pow(Math.pow(Math.abs(dx) / rx, r.e) + Math.pow(Math.abs(dz) / rz, r.e), 1 / r.e), q = Math.hypot(dx, dz);
       gs[i + N] = g;
-      const q = Math.hypot(dx, dz);
-      if (i === 0) {
-        g0 = g;
-        q0 = q;
-        qx0 = dx;
-        qz0 = dz;
-      }
-      if (g > 1) {
-        // the nearest point of this ring, along the ray from its centre
-        const h = q * (1 - 1 / g);
-        const dy = i * STEP;
-        const dd = Math.hypot(h, dy);
-        if (dd < best) {
-          best = dd;
-          bx = (dx / q) * h;
-          by = dy === 0 ? 0 : -dy;
-          bz = (dz / q) * h;
-        }
-      }
+      if (i === 0) (g0 = g), (q0 = q);
+      // the nearest point of this ring, along the ray from its centre
+      if (g > 1) best = Math.min(best, Math.hypot(q * (1 - 1 / g), i * STEP));
     }
     // straight up or down: where the rings stop covering the point
     let vert = 1e9;
-    let vs = 0;
     for (let i = 0; i < 2 * N; i++) {
       const a = gs[i], b = gs[i + 1];
-      if (a > 1 === b > 1) continue;
-      const f = (1 - a) / (b - a);
-      const dy = (i - N + f) * STEP;
-      if (Math.abs(dy) < vert) {
-        vert = Math.abs(dy);
-        vs = Math.sign(dy);
-      }
-    }
-    if (g0 > 1) {
-      // outside
-      if (vert < best) {
-        best = vert;
-        bx = 0;
-        by = -vs * vert;
-        bz = 0;
-      }
-      if (out) {
-        // (bx, by, bz) runs from the surface to the point
-        const l = Math.hypot(bx, by, bz) || 1;
-        out.set(bx / l, by / l, bz / l);
-      }
-      return Math.min(best, REACH);
+      if (a > 1 !== b > 1) vert = Math.min(vert, Math.abs((i - N + (1 - a) / (b - a)) * STEP));
     }
     // inside: the nearer of the way out sideways and the way out up or down
-    const side = q0 * (1 / Math.max(g0, 1e-3) - 1);
-    if (out) {
-      // lean towards the nearer way out, without a jump where the two are equally near
-      const ws = 1 / (side + 1e-3);
-      const wv = vert < 1e8 ? 1 / (vert + 1e-3) : 0;
-      out.set((qx0 / (q0 || 1)) * ws, vs * wv, (qz0 / (q0 || 1)) * ws).normalize();
-    }
-    return -Math.min(side, vert);
+    return g0 > 1 ? Math.min(best, vert, REACH) : -Math.min(q0 * (1 / Math.max(g0, 1e-3) - 1), vert);
   };
 }
 
@@ -748,72 +701,27 @@ function entry(
 }
 
 /**
- * Joins a bare limb to the torso so the skin runs on without a seam: where the
- * limb leaves the torso it flares out to meet the surface at a tangent (the web
- * of the armpit, the crease of the hip), the part inside is tucked just under
- * the skin, and the weights fade from the torso's to the limb's over a few
- * centimetres, so the join stays closed when the limb moves.
+ * The root of a bare arm that lies on the torso and is not sewn to it (the torso is covered there, or the build is
+ * one that is thinned): its weights go from the torso's to its own over a few centimetres from the torso's skin, so
+ * the join stays closed when the arm moves. `warp` only measures: the chest comes out to meet the arm (`anatomy`).
  */
-function limbRoot(c: Ctx, limb: 'arm' | 'leg', sgn: number): { on: boolean; warp: (p: Vector3) => void; skin: (s: Skin, p: Vector3) => void } {
-  const d = c.d;
-  const torso = c.t.torso;
-  const field = torsoField(torso);
-  const n = new Vector3();
-  const rad = new Vector3();
-  const tw = new Float32Array(BONE_COUNT);
-  const arm = limb === 'arm';
-  // nothing happens further than this from the joint
-  const far = (p: Vector3) => (arm ? Math.abs(p.x) > d.shX + 0.07 : p.y < d.hipY - 0.17);
-  // distance of the vertex just warped, for its weights
+function rootOnTorso(c: Ctx): { on: boolean; warp: (p: Vector3) => void; skin: (s: Skin, p: Vector3) => void } {
+  const d = c.d, torso = c.t.torso, field = torsoField(torso), tw = new Float32Array(BONE_COUNT);
+  // how far outside the torso the vertex just measured is (1: too far to matter, -1: on the arm's own axis)
   let last = 1;
-  // outward from the limb's own axis
-  const radial = (p: Vector3): number => {
-    if (arm) rad.set(0, p.y - d.shoulderY, p.z);
-    else rad.set(p.x - sgn * d.hipX, 0, p.z);
-    const l = rad.length();
-    if (l > 1e-6) rad.multiplyScalar(1 / l);
-    return l;
-  };
   const self = {
-    /** Switched off while a limb is drawn whose root is under a garment. */
+    /** Switched off while an arm is drawn whose root is under a garment. */
     on: true,
     warp(p: Vector3): void {
       last = 1;
-      if (!self.on || far(p)) return;
-      if (radial(p) < 1e-5) {
-        last = -1;
-        return;
-      }
-      if (arm) {
-        // the chest comes out to meet the arm (see anatomy); the arm only shares its weights
-        last = field(p);
-        return;
-      }
-      // fillet radius: generous where muscle ties in (chest to shoulder, hip crease), tight in the armpit and the crotch
-      const R = 0.016 + 0.008 * Math.max(0, rad.z) - 0.006 * Math.max(0, -rad.x * sgn);
-      last = field(p, n);
-      const dist = last + SINK;
-      // the angle between the two surfaces where they meet; nothing to do where they run along each other
-      const cos = clamp(rad.dot(n), -0.3, 1);
-      if (cos > 0.995) return;
-      const sin = Math.sqrt(1 - cos * cos);
-      // a circular arc tangent to both: u is the distance back from where it leaves the limb
-      const u = (R * (1 - cos) - dist) / sin;
-      if (u <= 0) return;
-      const uMax = R * sin;
-      if (u <= uMax) {
-        p.addScaledVector(rad, R - Math.sqrt(R * R - u * u));
-        return;
-      }
-      // past the point where the arc lands on the torso the limb is under the skin: let it settle back
-      p.addScaledVector(rad, R * (1 - cos) * (1 - smoothstep(uMax, uMax + 0.03, u)));
+      if (!self.on || Math.abs(p.x) > d.shX + 0.07) return;
+      last = Math.hypot(p.y - d.shoulderY, p.z) < 1e-5 ? -1 : field(p);
     },
     skin(s: Skin, p: Vector3): void {
       if (last >= 1) return;
-      radial(p);
-      const dist = last;
-      const D = arm ? 0.034 - 0.01 * Math.max(0, -rad.y) : 0.045;
-      const w = 1 - smoothstep(0, D, dist);
+      // (sooner under the arm than over it)
+      const dy = p.y - d.shoulderY, q = Math.hypot(dy, p.z);
+      const w = 1 - smoothstep(0, 0.034 - 0.01 * Math.max(0, q > 1e-6 ? -dy / q : 0), last);
       if (w <= 0) return;
       torso.skin(torso.tOf(p.y), tw);
       for (let i = 0; i < BONE_COUNT; i++) s[i] = s[i] * (1 - w) + tw[i] * w;
@@ -836,12 +744,11 @@ function toeLine(u: number): number {
   return 0.151 - 0.018 * smoothstep(-0.008, 0.0415, u) * smoothstep(-0.008, 0.0415, u);
 }
 
-/** Reshapes the foot tube for bare skin: a blunt front for the toes to grow from, a flatter forefoot and a slim ankle. */
+/** Reshapes the foot tube for bare skin: a blunt front for the toes to grow from and a flatter forefoot. */
 function bareFoot(c: Ctx, sgn: number): (p: Vector3) => void {
   const d = c.d;
   const ft = d.footLen / 0.272;
   const cx = d.hipX * sgn;
-  const ankleR = 0.031 * Math.pow(c.rig.params.legs * 1.13, 0.7);
   return (p: Vector3) => {
     const z = p.z / ft;
     const u = ((p.x - cx) * sgn) / ft;
@@ -850,42 +757,16 @@ function bareFoot(c: Ctx, sgn: number): (p: Vector3) => void {
     // blunt, slanted front
     const a = toeLine(u) - 0.012;
     if (z > a) p.z = (a + 0.014 * Math.tanh((z - a) / 0.014)) * ft;
-    // the top of the foot tucks inside the shin, so the two meet in a clean line
-    const k = smoothstep(0.034, 0.068, p.y) * (1 - smoothstep(0.0, 0.04, z));
-    if (k > 0) {
-      const dx = p.x - cx;
-      const r = Math.hypot(dx, p.z);
-      const lim = ankleR - 0.007 + (1 - k) * 0.05;
-      if (r > lim) {
-        p.x = cx + (dx * lim) / r;
-        p.z *= lim / r;
-      }
-    }
     if (p.y < 0) p.y = 0;
   };
 }
 
-/**
- * The shin above a bare foot: it runs straight down into the foot instead of
- * closing off at the ankle, and gets the bony bumps either side.
- */
-function ankle(c: Ctx, sgn: number): (p: Vector3) => void {
+/** The bony bumps either side of an ankle. */
+function malleoli(c: Ctx, sgn: number): (p: Vector3) => void {
   const d = c.d;
   const cx = d.hipX * sgn;
-  const l7 = Math.pow(c.rig.params.legs * 1.13, 0.7);
   return (p: Vector3) => {
-    if (p.y > d.ankleY + 0.05) return;
-    const dx0 = p.x - cx;
-    const r = Math.hypot(dx0, p.z);
-    if (p.y < d.ankleY && r > 1e-5) {
-      const ca = dx0 / r;
-      const sa = p.z / r;
-      const R = 1 / Math.hypot(ca / (0.035 * l7), sa / (0.038 * l7));
-      if (r < R) {
-        p.x = cx + ca * R;
-        p.z = sa * R;
-      }
-    }
+    if (Math.abs(p.y - d.ankleY) > 0.05) return;
     const dx = (p.x - cx) * sgn;
     const outer = Math.exp(-((p.y - d.ankleY + 0.008) ** 2) / (0.013 * 0.013) - ((p.z + 0.006) ** 2) / (0.014 * 0.014)) * smoothstep(0.012, 0.03, dx);
     const inner = Math.exp(-((p.y - d.ankleY - 0.002) ** 2) / (0.013 * 0.013) - (p.z * p.z) / (0.014 * 0.014)) * smoothstep(0.012, 0.03, -dx);

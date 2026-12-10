@@ -763,11 +763,12 @@ describe('somewhere to sit', () => {
         const on = CLIP_INFO[name].seat!.on;
         const c = f.contacts(name)!;
         const skin = skinIn(f, name);
+        // (to the nearest corner of the skin: those of a sole are a centimetre apart)
         const off = (pt: number[]) => skin.reduce((d, p) => Math.min(d, Math.hypot(p.x - pt[0], p.y - pt[1], p.z - pt[2])), Infinity);
         for (const side of SIDES) {
           const { heel, ball } = c.feet[side];
-          expect(off(heel), `${what} ${side}: under the ankle, on the sole`).toBeLessThan(0.005);
-          expect(off(ball), `${what} ${side}: under the ball, on the sole`).toBeLessThan(0.005);
+          expect(off(heel), `${what} ${side}: under the ankle, on the sole`).toBeLessThan(0.008);
+          expect(off(ball), `${what} ${side}: under the ball, on the sole`).toBeLessThan(0.008);
           expect(ball[2], `${what} ${side}: toes ahead`).toBeGreaterThan(heel[2]);
           const g = grip(f, side);
           if (on === 'ground') g.y = 0;
@@ -833,7 +834,8 @@ describe('somewhere to sit', () => {
     everyone((f, who) => {
       const K = f.rig.K;
       const c = f.contacts('Ride')!;
-      const crotch = (time: number) => lowest(skinIn(f, 'Ride', time).filter((p) => Math.abs(p.x) < 0.05 * K && Math.abs(p.z - c.seat[2]) < 0.2 * K));
+      // (the middle of the body alone: the tops of the thighs beside it go with the legs, down the mount's flanks)
+      const crotch = (time: number) => lowest(skinIn(f, 'Ride', time).filter((p) => Math.abs(p.x) < 0.025 * K && Math.abs(p.z - c.seat[2]) < 0.2 * K));
       const lows = Array.from({ length: 14 }, (_, i) => crotch((i / 14) * CLIP_INFO.Ride.duration));
       expect(Math.abs(lows[0] - c.seat[1]), `${who}: the saddle against the skin`).toBeLessThan(0.025);
       expect(Math.abs((Math.max(...lows) - Math.min(...lows)) / 2 - c.bounce!), `${who}: up and down`).toBeLessThan(0.004);

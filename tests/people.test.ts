@@ -70,7 +70,7 @@ describe('people', () => {
     // the outline of the head tells them apart from across a room: half the width at the mouth, at the nose, at the ears
     const p = new Vector3(), n = new Vector3();
     const outline = (cfg: FlexoidConfig): number[] => {
-      const f = new Flexoid({ parts: {}, detail: 0.6, ...cfg });
+      const f = new Flexoid({ parts: {}, detail: 0.6, ...cfg }, { faceResolution: 64 });
       const { head } = f.rig.tubes;
       const w = ['mouth', 'nose', 'ears', 'brow'].map((m) => (head.surf(head.m(m), 0, p, n), p.x / f.rig.K / f.rig.params.headSize));
       f.dispose();
@@ -94,7 +94,7 @@ describe('people', () => {
     expect(child[0] / child[1]).toBeLessThan(even[0] / even[1]);
     // at their defaults the new sliders leave the head as it was, and each of them moves it
     const digest = (cfg: FlexoidConfig): number => {
-      const f = new Flexoid({ parts: {}, detail: 0.6, ...cfg });
+      const f = new Flexoid({ parts: {}, detail: 0.6, ...cfg }, { faceResolution: 64 });
       let sum = 0;
       for (const m of f.getMeshes('body')) if (/head/.test(m.name)) { const at = m.geometry.getAttribute('position'); for (let i = 0; i < at.count; i++) sum += Math.abs(at.getX(i)) + 2 * at.getY(i) + 3 * at.getZ(i); }
       f.dispose();
@@ -173,9 +173,11 @@ describe('people', () => {
     const dressed = new Flexoid({ frame: 'feminine', body: { bust: 0.6 }, parts: { top: 'tee' } });
     const { bust, tubes, K } = she.rig;
     if (!bust) throw new Error('no bust');
-    // a flat chest has none, and its torso is the rings alone
+    // a flat chest has none, and there its torso is the rings alone
     expect(flat.rig.bust).toBeNull();
-    expect(flat.rig.tubes.torso.relief).toBeUndefined();
+    const chest = new Vector3(0.06, tubes.torso.sOf(tubes.torso.m('chest')), 0.1), was = chest.clone();
+    flat.rig.tubes.torso.relief!(chest);
+    expect(chest.distanceTo(was)).toBe(0);
     // fullest at the two apexes, the same on both sides, whatever lies on it: skin (0), a shirt, a stiff sheet (1)
     for (const side of [1, -1]) for (const span of [0, 0.4, 1]) expect(bust.height(side * bust.apexX, bust.apexY, span)).toBeCloseTo(bust.depth, 3);
     expect(bust.depth).toBeGreaterThan(0.03);
