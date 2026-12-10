@@ -3,7 +3,7 @@ import { BONE_NAMES, BoneName, FINGERS, FingerName, PHALANGES, Skin, skinRamp } 
 import { BodyParams, resolveBody } from './params';
 import { Tube, TubeKeyDef } from './tube';
 import { Bust, makeBust } from './bust';
-import { seatRelief } from './seat';
+import { Cheeks, makeCheeks, seatRelief } from './seat';
 import { lerp, smoothstep } from './math';
 import { BONE_INDEX } from './bones';
 
@@ -46,6 +46,8 @@ export interface Rig {
   tubes: Record<TubeName, Tube>;
   /** The shape of the bust on the torso, where there is one. */
   bust: Bust | null;
+  /** The cheeks of a full seat, where the Seat slider is over 1. */
+  cheeks: Cheeks | null;
   /** Left-hand finger layout in reference space (mirror x for the right hand). */
   fingers: Record<FingerName, FingerLayout>;
 }
@@ -200,6 +202,9 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   const nw = 0.9 * lerp(1, Math.min(P.jaw, 1.15), 0.5) * (1 - 0.07 * Math.min(1, bust * 2)) * lerp(1, Math.min(1, P.faceWidth), 0.8) * (1 + 0.2 * Math.min(0, P.cheeks - 1));
   const hipW = 0.172 * hi;
   const seat = P.seat, hz = Math.pow(hi, 0.6);
+  // over the top of the slider the cheeks stand out as balls of their own (`makeCheeks`), and the trunk behind them
+  // stays back: it is the valley between the two, tucks in under them, and fills out over them, where they run into the back
+  const ball = Math.min(1, Math.max(0, seat - 1) / 0.6), firm = Math.min(seat, 1);
   const k = (s: number, c: [number, number, number], r: TubeKeyDef['r'], e = 2, eb?: number): TubeKeyDef => ({ s, c, r, e, eb });
   const sym = (rx: number, zf: number, zb: number): [number, number, number, number] => [rx, rx, zf, zb];
   const wc = mix(wa, ch, 0.65);
@@ -215,9 +220,9 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
       k(hipY - 0.105, [0, hipY - 0.105, 0.02], [0.37 * hipX, 0.37 * hipX, 0.043 * P.legs, 0.026]),
       // the seat: fullest a little under the hip joints, and turning under sharply, so it stands over the back of the
       // thighs and there is a fold beneath it (squarer behind than in front: two cheeks, not one round)
-      k(hipY - 0.09, [0, hipY - 0.09, 0], sym(0.15 * hi, 0.072, (0.094 + 0.024 * seat) * hz), 2.2, 3),
-      k(hipY - 0.045, [0, hipY - 0.045, 0], sym(0.16 * hi, 0.092, (0.104 + 0.03 * seat) * hz), 2.25, 2.7),
-      k(hipY, [0, hipY, 0], sym(hipW, 0.098 + 0.03 * belly, (0.104 + 0.02 * seat) * hz), 2.3, 2.5),
+      k(hipY - 0.09, [0, hipY - 0.09, 0], sym(0.15 * hi, 0.072, (0.094 + 0.024 * firm - 0.012 * ball) * hz), 2.2, 3),
+      k(hipY - 0.045, [0, hipY - 0.045, 0], sym(0.16 * hi, 0.092, (0.104 + 0.03 * firm + 0.006 * ball) * hz), 2.25, 2.7),
+      k(hipY, [0, hipY, 0], sym(hipW, 0.098 + 0.03 * belly, (0.104 + 0.02 * seat + 0.01 * ball) * hz), 2.3, 2.5),
       k(hipY + 0.075, [0, hipY + 0.075, 0], sym(0.158 * mix(hi, wa, 0.45), 0.1 * mix(1, wa, 0.5) + 0.06 * belly, 0.104 * mix(1, wa, 0.4)), 2.3),
       k(spineY, [0, spineY, 0], sym(0.142 * wa, 0.092 * wa + 0.075 * belly, 0.08 * Math.pow(wa, 0.7)), 2.25),
       k(chestY - 0.02, [0, chestY - 0.02, 0], sym(0.15 * wc, 0.102 * wc + 0.04 * belly, 0.096 * Math.pow(ch, 0.5)), 2.35),
@@ -472,7 +477,8 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     ),
   );
   // what is worn on the hips lies on the trunk and the thighs as one form, as what is worn on the chest lies on the bust
-  const hips = seatRelief(torso, legLTube);
+  const cheeks = makeCheeks(ball, hipY, P.hips, Math.pow(P.hips, 0.6));
+  const hips = seatRelief(torso, legLTube, cheeks);
   torso.relief = bustShape
     ? (p) => {
         bustShape.lift(p);
@@ -517,5 +523,5 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     footR: footL.mirror('footR'),
   };
 
-  return { params: P, K, dims, joints: J, tubes, fingers, bust: bustShape };
+  return { params: P, K, dims, joints: J, tubes, fingers, bust: bustShape, cheeks };
 }

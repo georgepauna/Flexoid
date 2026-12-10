@@ -10,6 +10,44 @@ import { makeRing, Tube } from './tube';
  */
 export const HOLLOW = { fold: 0.008, groin: 0.022, pubis: 0.045, flank: 0.034 };
 
+/**
+ * The cheeks of a full seat, for tuning: what they are at the top of the Seat slider (reference metres, for hips of
+ * the usual size). `at` is the middle of the left one: out from the middle of the body, over the hip joints, behind
+ * the trunk's axis; `r` its half sizes the same three ways. `join` is how wide the hollow is that a cheek runs into
+ * the trunk in, `mid` how far to either side of the middle the two round into each other, and `from` how much of
+ * its size a cheek has where the slider is at 1: small enough to lie inside the trunk, so nothing starts with a jump.
+ */
+export const CHEEK = { at: [0.066, -0.028, 0.086], r: [0.07, 0.068, 0.07], join: 0.022, mid: 0.02, from: 0.67 };
+
+/** A cheek as it is on one body: how full the seat is (0..1), and the left one's middle and half sizes (the right is its mirror image). */
+export interface Cheeks {
+  full: number;
+  at: Vector3;
+  r: Vector3;
+}
+
+/**
+ * The cheeks of a seat that is `full` (0..1, over the top of the Seat slider): none where it is not. The trunk's rings
+ * are one form right across, two cheeks only by their square corners, which is what a firm seat needs. A full one
+ * is two rounds with a valley between them, fullest higher up, each with an underside of its own: a ball on each
+ * side, which grows out of the trunk as the slider goes up. `wide` and `deep` are how much wider and deeper than
+ * usual the hips are.
+ */
+export function makeCheeks(full: number, hipY: number, wide: number, deep: number): Cheeks | null {
+  if (full <= 0) return null;
+  const k = lerp(CHEEK.from, 1, full), [x, y, z] = CHEEK.at, [rx, ry, rz] = CHEEK.r;
+  return { full, at: new Vector3(k * x * wide, hipY + y, -k * z * deep), r: new Vector3(k * rx * wide, k * ry, k * rz * deep) };
+}
+
+/** Both cheeks as a solid: how far outside the nearer one a point is, along the line from its middle. */
+function cheekSolid({ at, r }: Cheeks): (q: Vector3) => number {
+  const least = Math.min(r.x, r.y, r.z);
+  return (q) => {
+    const x = Math.hypot(q.x, CHEEK.mid) - at.x, y = q.y - at.y, z = q.z - at.z, d = Math.hypot(x, y, z);
+    return d < 1e-9 ? -least : d * (1 - 1 / Math.hypot(x / r.x, y / r.y, z / r.z));
+  };
+}
+
 /** The trunk and the left thigh, each as a solid, and how wide the hollow between them is at a point. */
 export interface Hips {
   T: (q: Vector3) => number;
@@ -17,11 +55,15 @@ export interface Hips {
   wide: (q: Vector3) => number;
 }
 
-/** The hips as one form: the trunk and a thigh run together, with a hollow where they meet that is a fold behind and a sweep in front and at the side. */
-export function hipsSolid(torso: Tube, leg: Tube): Hips {
+/**
+ * The hips as one form: the trunk and a thigh run together, with a hollow where they meet that is a fold behind and
+ * a sweep in front and at the side. A full seat's cheeks are part of the trunk.
+ */
+export function hipsSolid(torso: Tube, leg: Tube, cheeks: Cheeks | null): Hips {
   const half = torso.ring(torso.m('hips'), makeRing()).r[0];
+  const trunk = solid(torso), ball = cheeks && cheekSolid(cheeks);
   return {
-    T: solid(torso),
+    T: ball ? (q) => smin(trunk(q), ball(q), CHEEK.join) : trunk,
     L: solid(leg),
     wide(q) {
       const x = Math.abs(q.x), k = lerp(HOLLOW.fold, HOLLOW.groin, smoothstep(-0.05, 0.03, q.z));
@@ -46,7 +88,7 @@ export const SEAT = { join: 0.03, under: 0.006, proud: [0.0025, 0.0005] };
  * with nothing open between. Worked out once, on first use: how far out the form is from the middle of the torso's
  * rings, by height and direction. The right side is the left's mirror image.
  */
-export function seatRelief(torso: Tube, leg: Tube): (p: Vector3) => void {
+export function seatRelief(torso: Tube, leg: Tube, cheeks: Cheeks | null): (p: Vector3) => void {
   const NY = 48, NA = 64;
   // (from where the torso ends between the legs to a little over the heads of the thighs, where the trunk is nothing else)
   const y0 = torso.sOf(0), y1 = leg.ring(0, makeRing()).c.y + 0.01;
@@ -54,7 +96,7 @@ export function seatRelief(torso: Tube, leg: Tube): (p: Vector3) => void {
   let table: Float32Array | null = null;
   const mid = new Float32Array(NY + 1);
   const build = (): Float32Array => {
-    const { T, L, wide } = hipsSolid(torso, leg);
+    const { T, L, wide } = hipsSolid(torso, leg, cheeks);
     const f = (q: Vector3) => smin(T(q), L(q), Math.max(SEAT.join, wide(q)));
     const o = new Vector3(), d = new Vector3(), q = new Vector3(), ring = makeRing();
     const t = new Float32Array((NY + 1) * (NA + 1));

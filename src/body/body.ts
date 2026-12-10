@@ -396,6 +396,7 @@ function anatomy(c: Ctx): { warp: (p: Vector3, k: number, theta: number, t: numb
   const g = (x: number, sx: number, y: number, sy: number) => Math.exp(-(x * x) / (sx * sx) - (y * y) / (sy * sy));
   const sh = P.shoulders;
   const lean = 1 - 0.7 * P.belly;
+  const full = c.rig.cheeks?.full ?? 0;
   // chest plates and a six-pack are not drawn on a body with a bust
   const bust = c.rig.bust;
   const soft = 1 - smoothstep(0, 0.25, P.bust);
@@ -462,9 +463,9 @@ function anatomy(c: Ctx): { warp: (p: Vector3, k: number, theta: number, t: numb
       h -= 0.0065 * Math.exp(-(p.x * p.x) / (0.01 * 0.01)) * smoothstep(d.hipY + 0.04, d.hipY + 0.1, p.y) * (1 - smoothstep(d.shoulderY - 0.02, d.shoulderY + 0.04, p.y)) * f;
       h += 0.007 * g(ax - 0.09 * sh, 0.045, p.y - (d.hipY + 0.41), 0.055) * f;
       // the seat: a deep cleft from the small of the back down to between the thighs, in a wide shallow valley that
-      // rounds each cheek towards it (cut into the skin only: cloth spans it)
+      // rounds each cheek towards it (cut into the skin only: cloth spans it); between the cheeks of a full seat it runs further up
       const cleft = CLEFT.depth * Math.exp(-(p.x * p.x) / (CLEFT.width * CLEFT.width)) + CLEFT.valley * Math.exp(-(p.x * p.x) / (0.05 * 0.05));
-      h -= cleft * Math.min(1.2, P.seat) * smoothstep(d.hipY - 0.108, d.hipY - 0.08, p.y) * (1 - smoothstep(d.hipY - 0.03, d.hipY + 0.075, p.y)) * smoothstep(0.02, 0.06, -p.z);
+      h -= cleft * Math.min(1.2, P.seat) * smoothstep(d.hipY - 0.108, d.hipY - 0.08, p.y) * (1 - smoothstep(d.hipY - 0.03 + 0.035 * full, d.hipY + 0.075, p.y)) * smoothstep(0.02, 0.06, -p.z);
       // dimples above the seat
       h -= 0.002 * g(ax - 0.035, 0.012, p.y - (d.hipY + 0.07), 0.012) * f;
     }

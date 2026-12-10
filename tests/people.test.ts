@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Box3, MeshStandardMaterial, SkinnedMesh, Vector3 } from 'three';
 import '../src/node';
 import * as FLEXOID from '../src/index';
-import { AGES, BODY_PARAMS, BONE_NAMES, BUILDS, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, FACE_OPTIONS, FEATURES, findClashes, Flexoid, FlexoidConfig, FRAMES, getPart, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, SKIN_TONES, SlotId, SLOTS, THEMES, validateConfig, WALKS } from '../src';
+import { AGES, BODY_PARAMS, BONE_NAMES, buildRig, BUILDS, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, FACE_OPTIONS, FEATURES, findClashes, Flexoid, FlexoidConfig, FRAMES, getPart, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, SKIN_TONES, SlotId, SLOTS, THEMES, validateConfig, WALKS } from '../src';
 import { check } from './kit';
 
 describe('people', () => {
@@ -257,6 +257,38 @@ describe('people', () => {
     expect(full.rig.bust!.height(0, full.rig.bust!.apexY, 0)).toBe(0);
     expect(full.getBody().bust).toBe(1.5);
     for (const f of [she, flat, dressed, full]) f.dispose();
+  });
+
+  it('gives a full seat two round cheeks that stand out further and higher up, on the skin and under what is worn', () => {
+    // what is worn on the hips lies on this: where it is hindmost, and how far that stands out behind the middle of the body at its height
+    const seat = (v: number) => {
+      const { tubes: { torso }, dims, cheeks } = buildRig({ seat: v }), p = new Vector3();
+      let peak = new Vector3(0, 0, 1);
+      for (let y = dims.hipY - 0.1; y <= dims.hipY + 0.07; y += 0.004) for (let th = -Math.PI / 2; th <= 0; th += 0.02) if (torso.pos(torso.tOf(y), th, p).z < peak.z) peak = p.clone();
+      return { cheeks, up: peak.y - dims.hipY, out: -peak.z, x: Math.abs(peak.x), valley: torso.pos(torso.tOf(peak.y), -Math.PI / 2, p).z - peak.z };
+    };
+    const flat = seat(0.5), firm = seat(1), half = seat(1.3), full = seat(1.6);
+    // up to the middle of the slider it is the trunk's own form: one right across, hindmost in the middle
+    expect(flat.cheeks).toBeNull();
+    expect(firm.cheeks).toBeNull();
+    expect(firm.out).toBeGreaterThan(flat.out + 0.008);
+    expect(firm.valley).toBeLessThan(0.002);
+    // at the top each cheek is a round of its own, out from the middle with a valley between the two, and fullest higher up
+    expect(full.cheeks!.full).toBe(1);
+    expect(full.out).toBeGreaterThan(firm.out + 0.025);
+    expect(full.up).toBeGreaterThan(firm.up + 0.012);
+    expect(full.x).toBeGreaterThan(0.04);
+    expect(full.valley).toBeGreaterThan(0.01);
+    // and on the way there it is on the way
+    expect(half.out).toBeGreaterThan(firm.out + 0.004);
+    expect(half.out).toBeLessThan(full.out - 0.01);
+    // the skin has the form that what is worn lies on
+    const bare = new Flexoid({ body: { seat: 1.6 } }, { faceResolution: 64 });
+    const { K, dims } = bare.rig, pos = bare.getMeshes('body').find((m) => m.name === 'body_skin')!.geometry.getAttribute('position');
+    let out = 0;
+    for (let i = 0; i < pos.count; i++) if (Math.abs(pos.getY(i) / K - dims.hipY - full.up) < 0.03) out = Math.max(out, -pos.getZ(i) / K);
+    expect(Math.abs(out - full.out)).toBeLessThan(0.004);
+    bare.dispose();
   });
 
   it('draws a face no harder than it is, and a woman\'s lashes full', () => {

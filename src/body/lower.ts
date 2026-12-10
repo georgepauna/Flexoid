@@ -78,7 +78,7 @@ export function lower(c: Ctx, o: LowerOpts) {
   const { d, t } = c;
   const { n } = o;
   const torso = t.torso, leg = t.legL, foot = t.footL;
-  const { T, L, wide } = hipsSolid(torso, leg), F = solid(foot);
+  const { T, L, wide } = hipsSolid(torso, leg, c.rig.cheeks), F = solid(foot);
   const ring = makeRing();
   const p = new Vector3(), dir = new Vector3(), org = new Vector3();
   const sk = new Float32Array(BONE_COUNT) as Skin;
