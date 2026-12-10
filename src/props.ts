@@ -237,7 +237,8 @@ reg({
     // (as a phone out of a pocket lies: flat to the palm, its length along the fingers, over the tips of fingers that are a little curled)
     const lie = new Matrix4().makeBasis(new Vector3(0, 1, 0), new Vector3(0, 0, 1), new Vector3(1, 0, 0)).setPosition(0.003, 0, 0.03);
     box(m('paper'), lie, [0.15, 0.21, 0.0014], sk);
-    for (let i = 0; i < 6; i++) box(m('lines'), lie.clone().multiply(xf([i === 5 ? -0.016 : 0, 0.075 - i * 0.028, 0.001])), [i === 5 ? 0.078 : 0.11, 0.0035, 0.0006], sk);
+    // (written through: whichever hand it is passed to, the side that shows has its lines)
+    for (let i = 0; i < 6; i++) box(m('lines'), lie.clone().multiply(xf([i === 5 ? -0.016 : 0, 0.075 - i * 0.028, 0])), [i === 5 ? 0.078 : 0.11, 0.0035, 0.002], sk);
   },
 });
 

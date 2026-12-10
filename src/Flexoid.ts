@@ -745,6 +745,9 @@ export class Flexoid {
    */
   hold(object: Object3D, hand: Hand = 'R', opts: HoldOptions = {}): this {
     if (!this.canHold(hand)) return this;
+    // (a prop of the library is held its own way where nothing else is said: a key between two fingers, a sheet on the open hand)
+    const prop = opts.fingers === undefined && !opts.grip ? getProp(object.userData.prop) : undefined;
+    if (prop) opts = { ...opts, fingers: propFingers(prop) };
     // (where it is now, for one that goes into the hand over a moment)
     const node = this.grips[hand], was = (opts.ease ?? 0) > 0 && object.parent ? (object.updateWorldMatrix(true, false), object.matrixWorld.clone()) : null;
     for (const h of ['L', 'R'] as const) {
