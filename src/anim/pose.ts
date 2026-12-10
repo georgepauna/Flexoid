@@ -91,6 +91,17 @@ export interface Reach {
   roll?: number;
   /** 0..1: how far the arm has gone over from its posed angles (see `arm`) to the reach. Default 1. */
   mix?: number;
+  /**
+   * A thing that is stiff in this hand and stands on the ground (a cane, a staff): `tip` is its foot from the wrist,
+   * on the hand bone (x out along the arm on either side), and `at` where that foot goes, from the spot on the floor
+   * under the figure (x towards the arm's own side). The wrist then goes as near to the reach's own place as it can be
+   * with the foot there and the arm no longer than it is, and the hand is turned until the thing points at the spot:
+   * the forearm takes what is a turn about itself and the wrist the rest, as far as each goes. `fwd` is the thing's
+   * own front, on the hand bone as `tip` is: it is turned about itself to face where the chest does. `rel`: `at` is
+   * from the reach's own place instead, for a thing carried with its foot off the ground. `mix` and reaches laid over
+   * do not go with it.
+   */
+  plant?: { tip: [number, number, number]; at: [number, number, number]; fwd?: [number, number, number]; rel?: boolean };
 }
 
 export interface FootPose {
@@ -350,6 +361,8 @@ export interface Frame {
 const ELBOW: readonly number[] = [0.35, -1, -0.3];
 /** How far the forearm turns, and the wrist bends, to lay a hand along a handle (radians). */
 const ROLL = 2;
+/** How often a hand that cannot turn far enough to stand its thing on a spot is moved towards where it can (`Reach.plant`), and how far each time (reference metres). */
+const PLANT_PASSES = 6, PLANT_STEP = 0.04;
 const WRIST = 1.2;
 /** A thumb opposed all the way: degrees its first bone swings under the palm, stands out from it at a span of 1 and turns about itself, and how much less of its own curl that bone then has. */
 export const OPPOSE = { swing: 60, out: 48, turn: 55, less: 0.5 };
@@ -752,6 +765,59 @@ export class Solver {
         }
         return { got, handW, roll };
       };
+      /** A hand with a thing stiff in it whose foot stands on a spot (`Reach.plant`): the wrist a fixed way from the spot, the hand turned to point the thing at it. */
+      const planting = (r: Reach) => {
+        took[side] = true;
+        const tip = new Vector3(r.plant!.tip[0] * s, r.plant!.tip[1], r.plant!.tip[2]);
+        const spot = new Vector3(r.plant!.at[0] * s, r.plant!.at[1], r.plant!.at[2]);
+        if (r.plant!.rel) spot.add(point(r));
+        const R = tip.length(), far = (L1 + L2) * 0.997;
+        const wrist = point(r).sub(spot);
+        if (wrist.lengthSq() < 1e-8) wrist.set(0, 1, 0);
+        wrist.setLength(R).add(spot);
+        const handW = new Quaternion(), all = new Quaternion();
+        for (let pass = 0; ; pass++) {
+          if (wrist.distanceTo(root) > far) {
+            // further than the arm goes: the nearest place on the circle where the arm at its length and the thing on its spot meet
+            const axis = spot.clone().sub(root), D = axis.length();
+            axis.normalize();
+            const a = clamp((far * far - R * R + D * D) / (2 * D), -far, far);
+            const out = wrist.clone().sub(root);
+            out.addScaledVector(axis, -out.dot(axis));
+            if (out.lengthSq() < 1e-10) out.set(0, 0, 1).addScaledVector(axis, -axis.z);
+            wrist.copy(root).addScaledVector(axis, a).addScaledVector(out.normalize(), Math.sqrt(Math.max(0, far * far - a * a)));
+          }
+          const got = bend(wrist, r.elbow);
+          const lowerW = got.upperW.clone().multiply(_q.setFromAxisAngle(AY, -s * got.flex));
+          handW.copy(lowerW).multiply(rx(-(r.roll ?? 0))).multiply(posed);
+          const want = spot.clone().sub(got.wrist).normalize();
+          all.setFromUnitVectors(_y.copy(tip).applyQuaternion(handW).normalize(), want);
+          if (r.plant!.fwd) {
+            // and about itself, its front to where the chest faces
+            const has = new Vector3(r.plant!.fwd[0] * s, r.plant!.fwd[1], r.plant!.fwd[2]).applyQuaternion(handW).applyQuaternion(all);
+            const to = new Vector3(0, 0, 1).applyQuaternion(chestQ);
+            has.addScaledVector(want, -has.dot(want));
+            to.addScaledVector(want, -to.dot(want));
+            if (has.lengthSq() > 1e-8 && to.lengthSq() > 1e-8) all.premultiply(_q.setFromAxisAngle(want, Math.atan2(_z.crossVectors(has, to).dot(want), has.dot(to))));
+          }
+          // the forearm takes what of it is a turn about itself, the wrist the rest
+          const along = _x.set(1, 0, 0).applyQuaternion(lowerW);
+          if (all.w < 0) all.set(-all.x, -all.y, -all.z, -all.w);
+          const roll = clamp(2 * Math.atan2(all.x * along.x + all.y * along.y + all.z * along.z, all.w) - (r.roll ?? 0) * DEG, -ROLL, ROLL);
+          handW.premultiply(all);
+          if (!limiting.on) return { got, handW, roll };
+          const ql = new Quaternion().setFromAxisAngle(AY, -s * got.flex).multiply(_q.setFromAxisAngle(AX, roll / 2));
+          const local = got.upperW.clone().multiply(ql).invert().multiply(handW);
+          if (!clampForearm(side === 'R', ql, local)) return { got, handW, roll };
+          // No further than a forearm turns and a wrist bends. The thing stays on its spot and the hand gives: the
+          // wrist goes to where the thing stands there as the hand can hold it, and the arm is bent to that.
+          handW.copy(got.upperW).multiply(ql).multiply(local);
+          if (pass === PLANT_PASSES) return { got, handW, roll: 2 * forearmTurn(ql) * DEG };
+          // (a little at a time: a long thing has the wrist far off for a small turn)
+          _y.copy(spot).sub(_z.copy(tip).applyQuaternion(handW)).sub(got.wrist);
+          wrist.copy(got.wrist).addScaledVector(_y, Math.min(1, PLANT_STEP / Math.max(_y.length(), 1e-6))).sub(spot).setLength(R).add(spot);
+        }
+      };
       /**
        * A hand that is turned as it is in the world, on an arm that is bent as it is: how much of the forearm's turn
        * the elbow's bone has and how much the wrist's. The hand is the same for any share, the wrist is not: the
@@ -776,6 +842,12 @@ export class Solver {
         p.q[(P + 'LowerArm') as BoneName].slerp(ql, mix);
         p.q[(P + 'Hand') as BoneName].slerp(qh, mix);
       };
+      if (list.length === 1 && list[0].plant) {
+        const { got, handW, roll } = planting(list[0]);
+        const { ql, qh } = shared(got, handW, roll);
+        set(got.upperW, ql, qh, 1);
+        continue;
+      }
       if (list.length === 1) {
         const r = list[0];
         const mix = clamp(r.mix ?? 1, 0, 1);
@@ -854,8 +926,8 @@ export class Solver {
   private apart(p: Pose, chestQ: Quaternion, chestP: Vector3): void {
     type At = { q: Quaternion; p: Vector3 };
     const off = this.off;
-    // a hand taken to where a thing is kept stays there to the millimetre: the other arm makes all the room
-    const held = (first: Reach | null, over: Reach[]) => [first, ...over].some((r) => r && r.space === 'carry' && (r.mix ?? 1) > 0.5);
+    // a hand taken to where a thing is kept stays there to the millimetre, and so does one whose staff stands on its spot: the other arm makes all the room
+    const held = (first: Reach | null, over: Reach[]) => [first, ...over].some((r) => r && (r.space === 'carry' || r.plant) && (r.mix ?? 1) > 0.5);
     const fixed = { Left: held(p.reachL, p.over.L), Right: held(p.reachR, p.over.R) };
     // and no arm is turned far: this makes room, it does not make the pose
     const turned = { Left: 0, Right: 0 };

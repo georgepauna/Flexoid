@@ -713,7 +713,9 @@ place to look for how it reads in use (`docs/DEVELOPMENT.md`, "The preview app")
   the planter taking the feet as they come under the body, a doll that pushes what it falls against, and a doll that
   is only partly limp (an arm, or a body that still tries to stand).
 - **Aids and prosthetics.** A cane, a crutch or a peg is a ground contact like a foot (`part: 'tip'`): the planter's
-  loop is per support, not per leg, and wants a third entry with its own down test.
+  loop is per support, not per leg, and wants a third entry with its own down test. On level ground the clips
+  already stand an aid's foot on the floor and walk it (`docs/ANIMATION.md`, "A walking aid"); on a slope or a
+  stair nothing holds it to the ground yet.
 
 ## Adding to it
 

@@ -144,6 +144,8 @@ npx tsx scripts/dev/walks.ts wasteland townsfolk
 
 `scripts/dev/marks.ts` prints what the feet and hands of every clip do, or of the clips named with a table over time, for writing and checking the `marks` in `CLIP_INFO` (see `docs/ANIMATION.md`).
 
+`scripts/dev/aid.ts` prints what a walking aid does in the clips named, as baked for a body: how high its foot goes, in how many frames it stands on the ground and how fast it slides there, how far the wrist jumps from one frame to the next, how much of the arm's length is used and whether the clip is played mirrored (`npx tsx scripts/dev/aid.ts stick Idle,Walk,Run,Sit,Wave usual,elder,child`; see `docs/ANIMATION.md`, "A walking aid").
+
 `scripts/dev/seats.ts` prints the seat contacts of `Sit`, `SitGround`, `Drive` and `Ride` for a preset or a config (`npx tsx scripts/dev/seats.ts Farmer`). `scripts/dev/cheeks.ts` measures the seat of the bare body itself from the side, by `seat` slider value: where the cheeks are fullest and how far they stand out behind the line from the small of the back to the thigh (`npx tsx scripts/dev/cheeks.ts 1,1.3,1.6 '{"hips":1.3}'`).
 
 `scripts/dev/faces.ts` writes a sheet of the faces clips ask for: a row for each clip named, eight moments of its face track close up and from in front of the head, each labelled with its time and expression (`npx tsx scripts/dev/faces.ts /tmp/f.json Punch Walk Read --yaw 30`; `--config '{"parts":{"beard":"full"}}'` for another person).

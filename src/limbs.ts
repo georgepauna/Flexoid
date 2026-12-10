@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { BONE_COUNT, BONE_INDEX, BoneName, FINGERS, PHALANGES, Skin } from './core/bones';
+import { GRIP_AT, gripFrame } from './hold';
 import { addGrid, LoftOpts, MeshBuilder, Sink } from './core/builder';
 import { Rig, TubeName } from './core/rig';
 import { Tube } from './core/tube';
@@ -230,4 +231,87 @@ export function aidHand(missing: Missing | null, tags: string[], mirrored = fals
   let hand: 'L' | 'R' = missing?.leg ? (tags.includes('crutch') ? missing.leg : other(missing.leg)) : 'R';
   if (missing?.hand === hand) hand = other(hand);
   return mirrored ? other(hand) : hand;
+}
+
+/**
+ * How each hand hangs in `Idle`, as its hand bone sees it (x is out along the arm on either side): the way down,
+ * the way to the body, forward, the shoulder joint from the grip point (for an arm of 0.604 to the grip), and the
+ * share of the arm's length the grip point is under the shoulder. An aid held by a handle is stiff in the hand, so it
+ * is drawn to stand upright with its tip on the floor in that pose; `scripts/dev/aid-frame.ts` prints these.
+ */
+const IDLE_HAND: Record<'L' | 'R', { down: number[]; in: number[]; fwd: number[]; shoulder: number[]; drop: number }> = {
+  R: { down: [0.826, -0.152, -0.543], in: [-0.009, -0.966, 0.258], fwd: [0.564, 0.208, 0.799], shoulder: [-0.571, -0.006, 0.158], drop: 0.972 },
+  L: { down: [0.836, -0.369, -0.407], in: [-0.238, -0.911, 0.337], fwd: [0.495, 0.185, 0.849], shoulder: [-0.582, -0.007, 0.143], drop: 0.892 },
+};
+/**
+ * Where the fist that holds a staff is, from the shoulder joint: out to its side, down and forward, for an arm of
+ * 0.604 to the grip. The staff is as long under the fist as that is over the floor.
+ */
+export const STAFF_HOLD = { out: 0.07, down: 0.24, fwd: 0.25 };
+
+/** The frame a walking aid is drawn in, on the T-pose: stiff in its hand, upright with its foot on the floor as that hand holds it. */
+export interface AidFrame {
+  side: 'L' | 'R';
+  sgn: number;
+  wrist: Vector3;
+  /** The grip point of the hand, and the scale of the hand. */
+  grip: Vector3;
+  hd: number;
+  /** The way to the floor, the way to the body and the way forward, as the hand holds it. */
+  down: Vector3;
+  inward: Vector3;
+  fwd: Vector3;
+  /** Where the figure's own front is, as the hand holds it. */
+  front: Vector3;
+  /** How far under the grip point the floor is. */
+  reach: number;
+  /** The shoulder joint, carried along with the hand. */
+  shoulder: Vector3;
+}
+
+/**
+ * An aid with a handle (a cane, a crutch) is in a hand that hangs as in `Idle`. A `staff` is held on its shaft, which
+ * runs through the fist: that is upright in a hand held up before the shoulder (`STAFF_HOLD`), the forearm forward.
+ */
+export function aidFrame(rig: Rig, side: 'L' | 'R', staff = false): AidFrame {
+  const sgn = side === 'L' ? 1 : -1, d = rig.dims;
+  const wrist = rig.joints[side === 'L' ? 'LeftHand' : 'RightHand'];
+  const hd = d.handLen / 0.172;
+  const grip = new Vector3(wrist.x + GRIP_AT[0] * sgn * hd, wrist.y + GRIP_AT[1] * hd, wrist.z + GRIP_AT[2] * hd);
+  const arm = Math.abs(grip.x) - d.shX;
+  const idle = IDLE_HAND[side];
+  const v = (a: number[], k = 1) => new Vector3(a[0] * sgn * k, a[1] * k, a[2] * k);
+  if (staff) {
+    // the fist's own axis, out past the thumb, is up; the arm's own way is forward, and the palm faces the body
+    const down = new Vector3(0, -1, 0).applyQuaternion(gripFrame(rig, side).quaternion);
+    const fwd = new Vector3(sgn, 0, 0).addScaledVector(down, -sgn * down.x).normalize();
+    const inward = new Vector3().crossVectors(fwd, down);
+    if (inward.y > 0) inward.negate();
+    // (a body at ease stands some centimetres under its full height)
+    return { side, sgn, wrist, grip, hd, down, inward, fwd, front: fwd, reach: d.shoulderY - 0.04 - (STAFF_HOLD.down * arm) / 0.604, shoulder: new Vector3() };
+  }
+  const down = v(idle.down), inward = v(idle.in);
+  // the fist closes round the hand's own forward; a handle lies between that and square to the shaft
+  const fwd = new Vector3(0, 0, 1).addScaledVector(down, -0.5 * down.z).normalize();
+  return { side, sgn, wrist, grip, hd, down, inward, fwd, front: v(idle.fwd), reach: d.shoulderY - arm * idle.drop, shoulder: grip.clone().add(v(idle.shoulder, arm / 0.604)) };
+}
+
+/**
+ * A walking aid as whoever poses the arm needs it (`bakeClip`): the hand it is in, how that holds it, the foot it is
+ * set down with (a crutch with the leg of its own side, anything else with the other), and where its own foot is from
+ * the wrist, on the hand bone (reference metres; x is out along the arm on either side).
+ */
+export interface Aid {
+  hand: 'L' | 'R';
+  how: 'hang' | 'staff';
+  foot: 'L' | 'R';
+  tip: [number, number, number];
+  /** Its front, on the hand bone as `tip` is: what faces where the figure does. */
+  fwd: [number, number, number];
+}
+export function aidOf(rig: Rig, missing: Missing | null, tags: string[], mirrored = false): Aid {
+  const hand = aidHand(missing, tags, mirrored), staff = tags.includes('staff');
+  const f = aidFrame(rig, hand, staff);
+  const tip = f.grip.clone().addScaledVector(f.down, f.reach).sub(f.wrist);
+  return { hand, how: staff ? 'staff' : 'hang', foot: tags.includes('crutch') ? hand : hand === 'L' ? 'R' : 'L', tip: [tip.x * f.sgn, tip.y, tip.z], fwd: [f.front.x * f.sgn, f.front.y, f.front.z] };
 }

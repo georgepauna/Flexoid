@@ -27,7 +27,7 @@ hero.update(deltaSeconds);
 
 - **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, hands modelled in one piece with knuckles, a ball of the thumb and fingernails that grow and take paint (`body.nails`, `colors.nails`), with 32 sliders for build, proportions, posture and face on top. Four words make ordinary people of it instead: an `age` (child, adult, elder), a `build` (slight, average, athletic, heavy, heroic), a `frame` (masculine, feminine) and `features` (ten kinds of face, from square to fine) set the sliders, the lines of the face, an elder's grey hair and bent back (see [Ordinary people](#ordinary-people)). Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. The body is one continuous skin: the trunk parts at the crotch into the legs and runs on down to the toes as a single surface, with a seat that has two cheeks and a fold under them (`body.seat` for how full: over 1 the cheeks round out and stand out higher up), a crease at the groin and a tendon at the heel; an arm is sewn into the trunk it comes out of, a hand into its forearm and a foot into its toes, vertex to vertex, so shoulders, hips, wrists, ankles and toes have no edge to open in any pose.
 - **Skeleton** – 65 bones, 52 of them with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes, two `Hem` bones carry the cloth of a long skirt, robe or coat below the knee, seven helper bones carry what a hand moves on the body (a scabbard laid level for the draw), and a grip point in each hand (`LeftGrip`, `RightGrip`) takes whatever the character holds.
-- **Parts** – 22 slots and 303 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers four kinds of world: historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
+- **Parts** – 22 slots and 305 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers four kinds of world: historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
 
   | Slot | Core | Historic & fantasy | Present day | Sci-fi | Everyday |
   |---|---|---|---|---|---|
@@ -52,7 +52,7 @@ hero.update(deltaSeconds);
   | `wear` | patched, stitched, taped, battered | – | – | – | – |
   | `falseleg` | pegleg, scrapleg, pylon, blade, cyberleg | – | – | – | – |
   | `falsehand` | hook, splithook, woodhand, ironhand, prosthand, cyberhand | – | – | – | – |
-  | `aid` | cane, crutch, elbowcrutch | – | – | – | – |
+  | `aid` | cane, stick, crook, crutch, elbowcrutch | – | – | – | – |
 
   `mask` goes on the face, `shoulders` over the top, `hip` hangs from the belt (or brings a strap of its own). Gear (`belt`, `harness`, `arms`, `legs`, `shoulders`, `hip`) is strapped on over the clothes and measures what is worn under it, so any piece goes with any outfit; `wear` is the mending a hard life leaves behind (patches, stitches, tape), and where there is no cloth the same mends go on the skin. `falseleg`, `falsehand` and `aid` are for a limb that is missing and for leaning on: see *A limb missing*.
 
@@ -1017,7 +1017,7 @@ The fading is a change of the material colour, so a worn piece still recolours i
 
 ### A limb missing
 
-A leg or a hand can be gone, with a peg, a blade or a machine in its place, and a crutch or a cane to lean on. Nobody is missing anything unless the config says so: no preset is, and `randomConfig` and `randomPerson` only with `{ missing: true }` (one drawn by chance, with what that world wears in its place) or `{ missing: { leg: 'L' } }`.
+A leg or a hand can be gone, with a peg, a blade or a machine in its place, and a crutch, a cane or a staff to lean on. Nobody is missing anything unless the config says so: no preset is, and `randomConfig` and `randomPerson` only with `{ missing: true }` (one drawn by chance, with what that world wears in its place) or `{ missing: { leg: 'L' } }`.
 
 ```ts
 new Flexoid({ missing: { leg: 'L' }, parts: { falseleg: 'pegleg', aid: 'crutch', bottom: 'jeans', boots: 'combat' } });
@@ -1029,12 +1029,14 @@ f.setMissing({ leg: 'R', legAt: 'thigh' });   // and f.setMissing(null), f.getMi
 |---|---|---|---|---|
 | `falseleg` | `pegleg` | `pylon` (a socket, a pylon and a foot), `blade` | `cyberleg`, `blade` | `scrapleg`, `pegleg` |
 | `falsehand` | `hook`, `woodhand` (carved, stiff), `ironhand` | `splithook`, `prosthand` | `cyberhand`, `splithook` | `hook`, `ironhand` |
-| `aid` | `crutch`, `cane` | `elbowcrutch`, `cane` | `elbowcrutch`, `cane` | `crutch`, `cane` |
+| `aid` | `crutch`, `cane`, `stick` (a walking staff), `crook` (a shepherd's) | `elbowcrutch`, `cane` | `elbowcrutch`, `cane` | `crutch`, `cane`, `stick` |
 
 - **The leg** ends below the knee (`legAt: 'shin'`, the default) or above it (`'thigh'`), the arm at the `wrist` or half way up the `forearm`. The body ends in a closed stump; the trouser leg (and with `forearm` the sleeve) is cut there and closed over it, and no boot or glove is worn on that side. Skirts, coat tails and capes hang as they did.
 - **The skeleton is the same** and every clip plays. A false leg hangs on the leg's own bones: a peg, a pipe or a blade stands where the sole was, under the ankle; `pylon` and `cyberleg` have a foot on the foot's bones that rolls from heel to toe; above the knee there is a hinge where the knee was. The gaits are not rewritten for one leg: `Limp` is the walk that suits, and with no false leg the stump walks on air.
 - **A hand that is gone holds nothing**: `hold` on that side does nothing while the stump is bare. A `hook` or a `splithook` has the thing at the grip point, in its bend; `ironhand`, `prosthand` and `cyberhand` have fingers on the finger bones that close on it like any hand; `woodhand` is carved in one piece.
-- **A crutch or a cane** is for anyone, with a leg missing or not. A crutch goes in the hand on the side of the missing leg, a cane in the other, the right where no leg is missing, and never in a hand that is gone; `{ id: 'cane', mirror: true }` changes hands. It is stiff in the hand, which closes on it, and stands upright with its tip on the floor in `Idle`; while a gait plays `Flexoid` holds that arm as it hangs in `Idle`, so the aid goes along beside the body and is not swung. That is done on the live character, not in the clips: in an exported file the arm swings as the clip has it.
+- **A crutch, a cane or a staff** is for anyone, with a leg missing or not. A crutch goes in the hand on the side of the missing leg, anything else in the other, the right where no leg is missing, and never in a hand that is gone; `{ id: 'cane', mirror: true }` changes hands. It is stiff in the hand, which closes on it. A cane or a crutch is held by its handle in a hanging hand; a `stick` or a `crook` is a staff taller than the shoulder, held on its shaft in a fist before it.
+- **The aid is in the clips.** Whoever has one gets every clip baked with its arm (`flexoid.aid` says which hand, and with which foot it is walked), so an exported file and a clip pack have it as the live figure does. It stands on the floor in `Idle` and wherever the arm is at rest. In `Walk`, `Limp`, `Shamble` and the other gaits on foot its tip comes down with the opposite foot (a crutch with its own), stays on that spot of the ground while the body goes over it and is lifted and swung on; from a jog up, and in a sneak, it is carried clear of the ground. A staff stays planted through every other clip too, leaning back to the fist where the body sits, kneels or bows; a cane does through talk and whatever the other hand does, and is tilted onto the floor where the body goes down.
+- **What one hand does, the free hand does.** A wave, a salute, a pointed finger, a drink, a draw: a clip that acts with the hand that has the aid plays mirrored for its owner (`getClip(name).userData.mirrored`), unless that hand holds something else or you say `{ mirror: false }`. A handshake is then offered with the left hand, and a clip that needs both hands on something is done with one.
 - In a config from a language model, `configSchema(theme, { limbs: true })` asks for `missing` and the three slots as well, and `validateConfig` takes a false limb off where none is missing.
 
 ### Colourways

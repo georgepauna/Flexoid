@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Box3, Object3D, SkinnedMesh, Vector3 } from 'three';
+import { AnimationMixer, Box3, Object3D, SkinnedMesh, Vector3 } from 'three';
 import '../src/node';
-import { BONE_NAMES, catalogueText, CONDITIONS, configSchema, describeCatalogue, exportGLB, Flexoid, FlexoidConfig, listParts, LIMB_SLOTS, Missing, PRESETS, randomConfig, randomPerson, THEMES, validateConfig } from '../src';
+import { BONE_NAMES, catalogueText, CONDITIONS, configSchema, describeCatalogue, exportGLB, Flexoid, FlexoidConfig, listParts, LIMB_SLOTS, Missing, PRESETS, randomConfig, randomPerson, THEMES, validateConfig, withinLimits } from '../src';
 
 const DRESSED = { hair: 'short', top: 'longsleeve', bottom: 'jeans', boots: 'combat', gloves: 'short' };
 const PEOPLE: FlexoidConfig[] = [{}, { age: 'child' }, { build: 'heavy' }, { frame: 'feminine', build: 'average' }];
@@ -24,12 +24,12 @@ const on = (f: Flexoid, bones: RegExp, prefix = '') => posed(f, prefix).filter((
 describe('a limb missing', () => {
   it('builds every false leg, hand and aid on several bodies, either side, at every wear level', () => {
     const legs = listParts('falseleg'), hands = listParts('falsehand'), aids = listParts('aid');
-    expect([legs.length, hands.length, aids.length]).toEqual([5, 6, 3]);
+    expect([legs.length, hands.length, aids.length]).toEqual([5, 6, 5]);
     let n = 0;
     for (const who of PEOPLE) {
       for (let i = 0; i < 6; i++) {
         const missing: Missing = { leg: (i + n) % 2 ? 'L' : 'R', legAt: i % 3 ? 'shin' : 'thigh', hand: i % 2 ? 'R' : 'L', handAt: i % 4 < 2 ? 'wrist' : 'forearm' };
-        const f = new Flexoid({ ...who, missing, condition: CONDITIONS[(i + n) % 4], parts: { ...DRESSED, falseleg: legs[i % 5].id, falsehand: hands[i].id, aid: aids[i % 3].id } });
+        const f = new Flexoid({ ...who, missing, condition: CONDITIONS[(i + n) % 4], parts: { ...DRESSED, falseleg: legs[i % 5].id, falsehand: hands[i].id, aid: aids[i % 5].id } });
         for (const slot of LIMB_SLOTS) expect(f.getMeshes(slot).length, `${JSON.stringify(who)} ${f.getPart(slot)!.id}`).toBeGreaterThan(0);
         for (const v of posed(f)) if (!isFinite(v.p.x + v.p.y + v.p.z)) throw new Error('a vertex is not finite');
         expect(f.toJSON().missing).toEqual(missing);
@@ -92,9 +92,9 @@ describe('a limb missing', () => {
     }
   });
 
-  it('stands a cane and a crutch on the floor in Idle, in the hand that suits, closed on it', () => {
+  it('stands a cane, a crutch and a staff on the floor in Idle, in the hand that suits, closed on it', () => {
     for (const who of PEOPLE) {
-      for (const [id, missing, hand] of [['cane', null, 'R'], ['cane', { leg: 'R' }, 'L'], ['crutch', { leg: 'R' }, 'R'], ['crutch', { leg: 'L' }, 'L'], ['elbowcrutch', { leg: 'L', hand: 'L' }, 'R']] as const) {
+      for (const [id, missing, hand] of [['cane', null, 'R'], ['cane', { leg: 'R' }, 'L'], ['crutch', { leg: 'R' }, 'R'], ['crutch', { leg: 'L' }, 'L'], ['elbowcrutch', { leg: 'L', hand: 'L' }, 'R'], ['stick', null, 'R'], ['crook', { leg: 'R' }, 'L']] as const) {
         const f = new Flexoid({ ...who, ...(missing ? { missing } : {}), parts: { ...DRESSED, aid: id } });
         const S = hand === 'L' ? 'Left' : 'Right';
         expect(on(f, new RegExp(`^${S}Hand$`), 'aid_'), `${id} in the ${S} hand`).toBeGreaterThan(0);
@@ -106,15 +106,71 @@ describe('a limb missing', () => {
         // the fingers are round the handle, and the other hand's are the clip's
         const curl = (s: string) => 2 * Math.acos(Math.min(1, Math.abs(f.getBone(`${s}IndexProximal` as never).quaternion.w)));
         expect(curl(S)).toBeGreaterThan(0.8);
-        // a gait leaves the arm with the aid hanging as it does in Idle
-        const arm = f.getBone(`${S}UpperArm` as never).quaternion.clone();
-        f.play('Walk');
-        f.update(0.3);
-        expect(f.getBone(`${S}UpperArm` as never).quaternion.angleTo(arm)).toBeLessThan(0.12);
         f.setPart('aid', { id, mirror: true });
         expect(on(f, new RegExp(`^${S}Hand$`), 'aid_')).toBe(0);
         f.dispose();
       }
+    }
+  });
+
+  it('walks its aid in the clip itself: the foot of it stands while the body goes over it and is lifted on, and a run carries it', () => {
+    for (const [who, id] of [[{}, 'cane'], [{ age: 'elder' }, 'stick'], [{ build: 'heavy' }, 'crook'], [{ missing: { leg: 'R' } }, 'crutch']] as [FlexoidConfig, string][]) {
+      const f = new Flexoid({ ...who, parts: { ...DRESSED, aid: id } });
+      const height = new Box3().setFromPoints(posed(f).map((v) => v.p)).max.y, what = `${id} ${JSON.stringify(who)}`;
+      // (the clip on a mixer of its own: nothing the live figure does is in it)
+      const lows = (name: 'Walk' | 'Limp' | 'Run') => {
+        const mixer = new AnimationMixer(f.object), clip = f.getClip(name), n = Math.round(clip.duration * 30), out: number[] = [];
+        mixer.clipAction(clip).play();
+        for (let i = 0; i < n; i++) {
+          mixer.setTime(i / 30);
+          out.push(Math.min(...posed(f, 'aid_').map((v) => v.p.y)) / height);
+          if (i % 5 === 0) expect(withinLimits(f).map((s) => `${s.joint} ${s.what}`), `${what} ${name} frame ${i}`).toEqual([]);
+        }
+        mixer.stopAllAction();
+        mixer.uncacheRoot(f.object);
+        return out;
+      };
+      for (const name of ['Walk', 'Limp'] as const) {
+        const low = lows(name);
+        expect(Math.min(...low), `${what} ${name}: not under the floor`).toBeGreaterThan(-0.008);
+        expect(low.filter((y) => y < 0.004).length, `${what} ${name}: frames it stands`).toBeGreaterThan(5);
+        expect(Math.max(...low), `${what} ${name}: lifted on`).toBeGreaterThan(0.012);
+      }
+      expect(Math.min(...lows('Run')), `${what}: carried in a run`).toBeGreaterThan(0.03);
+      f.dispose();
+    }
+  });
+
+  it('keeps its aid on the floor where it sits and talks, and does with the free hand what one hand does', () => {
+    for (const id of ['cane', 'stick']) {
+      const f = new Flexoid({ parts: { ...DRESSED, aid: id } });
+      const height = new Box3().setFromPoints(posed(f).map((v) => v.p)).max.y;
+      for (const [name, stands] of [['Talk', true], ['Wave', true], ['Sit', false], ['Kneel', false], ['Bow', false]] as const) {
+        const clip = f.getClip(name);
+        f.play(name, { fade: 0 });
+        for (let i = 0; i <= 6; i++) {
+          f.mixer.setTime((clip.duration * i) / 6.5);
+          const low = Math.min(...posed(f, 'aid_').map((v) => v.p.y)) / height;
+          expect(low, `${id} ${name} at ${i}: not under the floor`).toBeGreaterThan(-0.012);
+          if (stands) expect(low, `${id} ${name} at ${i}: on it`).toBeLessThan(0.012);
+        }
+      }
+      // a wave is the right hand's, which has the aid: this one waves with the left; a turn is nobody's hand
+      expect(f.getClip('Wave').userData.mirrored, `${id}: Wave`).toBe(true);
+      expect(f.getClip('Drink').userData.mirrored, `${id}: Drink`).toBe(true);
+      expect(!!f.getClip('TurnLeft').userData.mirrored).toBe(false);
+      expect(!!f.getClip('Walk').userData.mirrored).toBe(false);
+      f.play('Wave', { fade: 0 });
+      f.mixer.setTime(1.2);
+      f.object.updateMatrixWorld(true);
+      const y = (bone: string) => f.getBone(bone as never).getWorldPosition(new Vector3()).y;
+      expect(y('LeftHand'), `${id}: the free hand is the one up`).toBeGreaterThan(y('RightHand') + 0.3 * height);
+      // with the aid in the other hand the clip is as it is written, and without one too
+      f.setPart('aid', { id, mirror: true });
+      expect(!!f.getClip('Wave').userData.mirrored).toBe(false);
+      f.setPart('aid', null);
+      expect(!!f.getClip('Wave').userData.mirrored).toBe(false);
+      f.dispose();
     }
   });
 

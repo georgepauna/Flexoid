@@ -19,6 +19,8 @@ import { flight, GRAVITY, LEG, settle } from './weight';
 import { HANDLE } from './handle';
 import { POCKETS } from './pockets';
 import { clipCarry } from './carry';
+import { aidLayer } from './aid';
+import type { Aid } from '../limbs';
 import { clipFace, mirrorFace } from './face';
 
 import type { ClipGroup } from './gait';
@@ -917,6 +919,46 @@ function hipSwing(def: ClipDef, rig: Rig, kept: Kept[]): ((p: Pose, u: number) =
   return turns.length ? (p, u) => turns.forEach((f) => f(p, u)) : null;
 }
 const _x = new Vector3(1, 0, 0);
+const _zero = new Vector3();
+
+const ACTS = new WeakMap<Rig, Map<ClipName, Hand | null>>();
+/** How far from where it hangs in `Idle` the wrist of a hand that acts goes (reference metres), and how many times as far as the other's. */
+const ACTING = { far: 0.28, over: 1.7 };
+/**
+ * The hand a clip acts with, where it is one hand's: the one whose wrist goes far from where it hangs in `Idle`
+ * while the other's stays nearer its own place (a wave, a salute, a finger pointed); null where both hands do or
+ * neither does, as in a gait. It is measured on the skeleton given, once for each clip and skeleton. Who has a walking aid in
+ * that hand does such a clip with the other (`Flexoid` plays it mirrored).
+ */
+export function actingHand(name: ClipName, rig: Rig): Hand | null {
+  let of = ACTS.get(rig);
+  if (!of) ACTS.set(rig, (of = new Map()));
+  const known = of.get(name);
+  if (known !== undefined) return known;
+  const def = DEFS[name];
+  let acts: Hand | null = null;
+  if (def && name !== 'TPose' && !def.carry) {
+    const pose = new Pose(), solver = new Solver(rig, true, null), q = new Quaternion();
+    pose.manner = mannerOf(rig.params);
+    pose.size = rig.K;
+    const wrists = (of: ClipDef, t: number) => {
+      pose.reset();
+      of.fn(pose, t, t / of.duration);
+      const frame = solver.solve(pose);
+      return (['L', 'R'] as const).map((side) => {
+        const at = new Vector3();
+        gripAt(frame, rig, side, _zero, q, at);
+        return at.sub(frame.chestP).multiplyScalar(1 / rig.K);
+      });
+    };
+    const home = wrists(DEFS.Idle, 0), far = [0, 0];
+    for (let t = 0; t < def.duration; t += 2 / FPS) wrists(def, t).forEach((w, k) => (far[k] = Math.max(far[k], w.distanceTo(home[k]))));
+    if (far[0] > ACTING.far && far[0] > ACTING.over * far[1]) acts = 'L';
+    else if (far[1] > ACTING.far && far[1] > ACTING.over * far[0]) acts = 'R';
+  }
+  of.set(name, acts);
+  return acts;
+}
 
 /**
  * Bake a named animation for one skeleton, sampled at 30 frames a second.
@@ -930,8 +972,10 @@ const _x = new Vector3(1, 0, 0);
  * such a thing on this body. `userData.carry` says which place it was, and whether
  * the outfit gave it. `mirror` bakes the clip for the other hand, under the same name
  * (`userData.mirrored`): its hands, marks and carry point are those of the other side.
+ * `aid`: the walking aid this character has (`aidOf`), whose arm is laid over the clip
+ * (`aidLayer`: it is walked in a gait and stands on the floor where the arm is at rest).
  */
-export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[] = [], mirror = false, swept = false): AnimationClip {
+export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[] = [], mirror = false, swept = false, aid: Aid | null = null): AnimationClip {
   const def = DEFS[name];
   if (!def) throw new Error(`Unknown animation "${name}"`);
   const carry = def.carry && mirror ? mirrorUse(def.carry) : def.carry;
@@ -950,15 +994,26 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
   const grips: Record<'L' | 'R', Quaternion[]> = { L: [], R: [] };
   const hq = { L: new Quaternion(), R: new Quaternion() };
   const at = { L: new Vector3(), R: new Vector3() };
-  for (let i = 0; i < n; i++) {
-    const t = i * dt;
-    const u = def.loop && i === n - 1 ? 0 : t / def.duration;
+  // the clip as it is written, frame by frame; whoever has a walking aid has its arm laid over that
+  const write = (i: number, of = def, hands = HANDS[name], flip = mirror) => {
+    const t = of.loop && i === n - 1 ? 0 : i * dt;
     pose.reset();
-    const hands = HANDS[name];
     if (hands) pose.fingers('L', hands[0]).fingers('R', hands[1]);
-    def.fn(pose, def.loop && i === n - 1 ? 0 : t, u);
-    if (mirror) pose.mirror();
-    swing?.(pose, u);
+    of.fn(pose, t, t / of.duration);
+    if (flip) pose.mirror();
+    if (of === def) swing?.(pose, t / of.duration);
+  };
+  const hand = (frame: Frame, side: 'L' | 'R') => {
+    const q = new Quaternion(), at = new Vector3();
+    gripAt(frame, rig, side, _zero, q, at);
+    return { at: at.multiplyScalar(1 / rig.K), q };
+  };
+  // (the clip as it is baked: mirrored, what is written for one hand is the other's)
+  const as = (h: Hand): Hand => (mirror ? (h === 'L' ? 'R' : 'L') : h), acts = aid && actingHand(name, rig);
+  const aided = aid && aidLayer(def, rig, aid, { name, frames: n, pose, write, idle: () => write(0, DEFS.Idle, HANDS.Idle, false), solve: () => solver.solve(pose), hand, acts: acts && as(acts), uses: !!aid && !!def.hands?.[as(aid.hand)] });
+  for (let i = 0; i < n; i++) {
+    write(i);
+    aided?.(i);
     const frame = solver.solve(pose);
     frames.push(frame);
     if (!pose.grips.L && !pose.grips.R) continue;
