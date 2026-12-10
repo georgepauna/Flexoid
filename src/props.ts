@@ -17,7 +17,7 @@ import type { ChannelDef } from './parts/types';
  * A prop has its own size, whoever holds it: the clips are drawn for a broom of this length and a pot of this
  * height. Only what the hand closes round (a stick, a cup) goes a little with the size of the hand (`hand`).
  */
-export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'spade' | 'prybar' | 'kettle' | 'shears';
+export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern';
 
 /** What a prop is drawn with: a sink a colour channel, and how big the hand is that will hold it (1: an adult's). */
 export interface PropDraw {
@@ -40,6 +40,8 @@ export interface PropDef {
   pinch?: true;
   /** Wider than a fist closes on: the hand is left to the clip that holds it (`fingers: false`), which has the fingers round it. */
   wide?: true;
+  /** Held by a bail or a hoop that turns in the fist: in a hand it hangs straight down, its +Z to the ground, however the arm is (`HoldOptions.hangs`). */
+  hangs?: true;
   build(d: PropDraw): void;
 }
 
@@ -436,11 +438,101 @@ reg({
   },
 });
 
+/** A bail: a hoop from an ear at the front of a rim to one at the back, `half` apart, up over the top to the fist, which is `rise` over the rim. */
+const bail = (half: number, rise: number, n = 14) =>
+  Array.from({ length: n + 1 }, (_, i) => {
+    const a = (i / n) * Math.PI, c = Math.cos(a), s = Math.sin(a);
+    return new Vector3(0, half * Math.sign(c) * Math.pow(Math.abs(c), 0.8), rise * (1 - Math.pow(s, 0.6)));
+  });
+
+reg({
+  id: 'bucket',
+  label: 'Bucket',
+  about: 'A wooden pail with two iron hoops, hung from the fist by its bail: it hangs to +Z, 41 cm from the fist to its foot, 27 cm across at the rim. The water in it is a mesh of its own (`bucket_water`): hide it for an empty pail. `CarryHung`.',
+  channels: { main: { label: 'Staves', color: '#9a6f3f', kind: 'plastic' }, trim: { label: 'Hoops & bail', color: '#4a4f55', kind: 'metal' }, handle: { label: 'Grip', color: '#6e4a2a', kind: 'plastic' }, water: { label: 'Water', color: '#6f9fb8', kind: 'glass', opacity: 0.75 } },
+  grip: 'handle',
+  hangs: true,
+  build({ m, sk, hand, worn }) {
+    const H = 0.26, R0 = 0.105, R1 = 0.135, RISE = 0.15, DROP = H + RISE, at = hung(DROP);
+    const r = (y: number) => R0 + ((R1 - R0) * y) / H;
+    // twelve staves with a groove between each two, and one chipped at the rim when it is worn
+    const stave = (q: Vector3, a: number) => {
+      const i = Math.round((a / TAU) * 24), k = Math.floor(i / 2);
+      if (i % 2 && Math.hypot(q.x, q.z) > R0 - 0.02) (q.x *= 0.965), (q.z *= 0.965);
+      if (worn >= 2 && k === 4 && q.y > H - 0.01) q.y -= 0.02;
+      if (worn >= 3 && k === 9 && q.y > H - 0.01) q.y -= 0.035;
+    };
+    lathe(m('main'), [[0, 0], [R0, 0], [R1, H], [R1 - 0.012, H], [R0 - 0.008, 0.02], [0, 0.02]], at, sk, { cols: 24, warp: stave });
+    for (const [y, w] of [[0.045, 0.02], [0.185, 0.022]]) lathe(m('trim'), [[r(y) + 0.001, y], [r(y) + 0.005, y], [r(y + w) + 0.005, y + w], [r(y + w) + 0.001, y + w]], at, sk, { cols: 12 });
+    lathe(m('water'), [[0, H - 0.05], [r(H - 0.05) - 0.011, H - 0.05]], at, sk, { cols: 12 });
+    // the bail, from an ear at the front to one at the back, and the wooden grip the fist has at its top
+    sweep(m('trim'), bail(R1 + 0.004, RISE), 0.0035, sk, { cols: 5 });
+    for (const s of [-1, 1]) box(m('trim'), xf([0, s * (R1 + 0.003), RISE + 0.012]), [0.02, 0.008, 0.036], sk);
+    cyl(m('handle'), xf(), 0.0125 * hand, 0.0125 * hand, 0.095, sk, 8);
+  },
+});
+
+reg({
+  id: 'basket',
+  label: 'Basket',
+  about: 'A round wicker basket with a hoop handle over its top, hung from the fist: it hangs to +Z, 36 cm from the fist to its foot, 33 cm across. What is in it is a mesh of its own (`basket_fruit`): hide it for an empty basket. `CarryHung` (preferred).',
+  channels: { main: { label: 'Wicker', color: '#b8904f', kind: 'straw' }, trim: { label: 'Rim & handle', color: '#8a6234', kind: 'straw' }, fruit: { label: 'Fruit', color: '#b8402e', kind: 'plastic' } },
+  grip: 'handle',
+  hangs: true,
+  build({ m, sk, hand, worn }) {
+    const H = 0.17, R0 = 0.115, R1 = 0.165, RISE = 0.19, DROP = H + RISE, at = hung(DROP);
+    // woven: a rib every two centimetres up the side, and the stakes it is woven round showing as facets
+    const side: [number, number][] = [[0, 0], [R0, 0]];
+    for (let i = 0; i <= 8; i++) {
+      const y = 0.008 + (i / 8) * (H - 0.016);
+      side.push([R0 + ((R1 - R0) * y) / H + (i % 2 ? 0.006 : 0), y]);
+    }
+    side.push([R1 - 0.012, H - 0.004], [R0 - 0.006, 0.014], [0, 0.014]);
+    const frayed = worn >= 2 ? (q: Vector3, a: number) => void (q.y > H - 0.03 && Math.cos(a - 1.1) > 0.9 && (q.y -= worn >= 3 ? 0.03 : 0.014)) : undefined;
+    lathe(m('main'), side, at, sk, { cols: 16, warp: frayed });
+    sweep(m('trim'), ring(H, R1 - 0.002, 16).map((q) => q.applyMatrix4(at)), 0.0085, sk, { cols: 6, closed: true });
+    // the hoop: two rods side by side, bound where the fist has them
+    for (const x of [-0.006, 0.006]) sweep(m('trim'), bail(R1 - 0.004, RISE).map((q) => q.setX(x * (1 - 0.5 * Math.exp(-q.z * 30)))), 0.0055, sk, { cols: 5 });
+    cyl(m('trim'), xf(), 0.0118 * hand, 0.0118 * hand, 0.085, sk, 8);
+    // a heap of apples, the top ones over the rim
+    const heap: [number, number, number, number][] = [[0, 0.095, 0, 0.05], [0.085, 0.1, 0.02, 0.046], [-0.07, 0.1, 0.055, 0.047], [-0.06, 0.098, -0.07, 0.048], [0.05, 0.1, -0.08, 0.045], [0.04, 0.102, 0.09, 0.044], [0.01, 0.15, 0.03, 0.045], [-0.02, 0.148, -0.045, 0.043]];
+    for (const [x, y, z, rr] of heap) ball(m('fruit'), at.clone().multiply(xf([x, y, z], [0, 0, 0], [rr, rr * 0.92, rr])), sk, { rows: 5, cols: 8 });
+  },
+});
+
+reg({
+  id: 'lantern',
+  label: 'Lantern',
+  about: 'A square lantern, a candle behind four panes under a peaked roof, hung from the fist by a wire bail: it hangs to +Z, 37 cm from the fist to its foot. The flame is a mesh of its own (`lantern_glow`): hide it for a lantern that is out. `CarryHung` (preferred).',
+  channels: { main: { label: 'Frame', color: '#4f4a42', kind: 'metal' }, glass: { label: 'Panes', color: '#f0dea0', kind: 'glass', opacity: 0.4 }, glow: { label: 'Flame', color: '#ffc24a', kind: 'glow' }, handle: { label: 'Grip', color: '#6e4a2a', kind: 'plastic' } },
+  grip: 'handle',
+  hangs: true,
+  build({ m, sk, hand, worn }) {
+    const R = 0.062, H = 0.17, TOP = H + 0.062, RISE = 0.135, DROP = TOP + RISE;
+    // square to the hand: a pane to the front, one to each side
+    const at = hung(DROP).multiply(xf([0, 0, 0], [0, 45 * DEG, 0]));
+    lathe(m('main'), [[0, 0], [R * 1.14, 0], [R * 1.14, 0.012], [R * 0.92, 0.018], [0, 0.018]], at, sk, { cols: 4 });
+    lathe(m('main'), [[R * 0.92, H - 0.006], [R * 1.18, H - 0.004], [R * 1.14, H + 0.006], [R * 0.44, H + 0.04], [R * 0.44, H + 0.052], [R * 0.58, H + 0.055], [0, TOP]], at, sk, { cols: 4, warp: worn >= 2 ? (q) => void (q.y += 0.2 * q.x) : undefined });
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * TAU, x = Math.cos(a) * R, z = Math.sin(a) * R;
+      sweep(m('main'), [new Vector3(x, 0.012, z).applyMatrix4(at), new Vector3(x, H - 0.003, z).applyMatrix4(at)], 0.0048, sk, { cols: 4 });
+    }
+    // three panes left when it is torn: the one to the front is out
+    lathe(m('glass'), [[R * 0.92, 0.016], [R * 0.92, H - 0.005]], at, sk, worn >= 3 ? { cols: 4, arc: [TAU / 4, TAU] } : { cols: 4 });
+    lathe(m('main'), [[0.012, 0.018], [0.012, 0.05], [0, 0.05]], at, sk, { cols: 6 });
+    ball(m('glow'), at.clone().multiply(xf([0, 0.082, 0], [0, 0, 0], [0.016, 0.032, 0.016])), sk, { rows: 6, cols: 8, warp: (q) => void (q.y > 0 && ((q.x *= 1 - 0.6 * q.y), (q.z *= 1 - 0.6 * q.y))) });
+    // the bail, from a lug at each side of the roof up to a wooden grip
+    sweep(m('main'), bail(R * 1.05, RISE + 0.05), 0.003, sk, { cols: 5 });
+    for (const s of [-1, 1]) box(m('main'), xf([0, s * R * 1.05, RISE + 0.052]), [0.012, 0.006, 0.02], sk);
+    cyl(m('handle'), xf(), 0.011 * hand, 0.011 * hand, 0.08, sk, 8);
+  },
+});
+
 export const PROP_IDS = [...DEFS.keys()];
 
 /** The props as plain JSON, for a tool or a model that picks one without seeing it: what each is, how a hand has it, and its colours. `clipsOf(id)` says which clips were drawn with it. */
-export const describeProps = (): { id: PropId; label: string; about: string; grip: PropDef['grip']; fingers: boolean | 'pinch'; channels: Record<string, { label: string; color: string; kind: string }> }[] =>
-  listProps().map((p) => ({ id: p.id, label: p.label, about: p.about, grip: p.grip, fingers: propFingers(p), channels: Object.fromEntries(Object.entries(p.channels).map(([k, c]) => [k, { label: c.label, color: c.color, kind: c.kind ?? 'cloth' }])) }));
+export const describeProps = (): { id: PropId; label: string; about: string; grip: PropDef['grip']; fingers: boolean | 'pinch'; hangs?: true; channels: Record<string, { label: string; color: string; kind: string }> }[] =>
+  listProps().map((p) => ({ id: p.id, label: p.label, about: p.about, grip: p.grip, fingers: propFingers(p), ...(p.hangs ? { hangs: true as const } : {}), channels: Object.fromEntries(Object.entries(p.channels).map(([k, c]) => [k, { label: c.label, color: c.color, kind: c.kind ?? 'cloth' }])) }));
 
 /** A geometry the other way round, left for right, its faces still outward. */
 function flip(g: BufferGeometry): void {

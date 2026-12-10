@@ -533,8 +533,10 @@ describe('things in hands', () => {
         expect(mesh.geometry.getAttribute('skinIndex'), mesh.name).toBeUndefined();
       }
     }
-    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'spade', 'prybar', 'kettle', 'shears']);
+    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'spade', 'prybar', 'kettle', 'shears', 'bucket', 'basket', 'lantern']);
     expect(describeProps().find((p) => p.id === 'cup')).toMatchObject({ grip: 'handle', fingers: false, channels: { main: { kind: 'metal' } } });
+    // what has a bail says that it hangs
+    expect(describeProps().filter((p) => p.hangs).map((p) => p.id)).toEqual(['bucket', 'basket', 'lantern']);
     // in a colour of the caller's, and the other way round for the other hand
     const colour = (g: Group, name: string) => ((g.getObjectByName(name) as Mesh).material as MeshStandardMaterial).color.getHex();
     expect(colour(makeProp('pen', { colors: { main: '#aa2222' } }), 'pen_main')).not.toBe(colour(makeProp('pen'), 'pen_main'));
@@ -543,14 +545,16 @@ describe('things in hands', () => {
     expect(middle(makeProp('board', { mirror: true })).x).toBeCloseTo(-0.05, 3);
     // the clips that were drawn with one say so, for a hand that has it in the way the prop is made to be had
     const named = Flexoid.animations.flatMap((name) => (['L', 'R'] as const).filter((h) => CLIP_INFO[name].hands?.[h]?.prop).map((h) => [name, h, CLIP_INFO[name].hands![h]!.prop!] as const));
-    expect(named).toEqual(expect.arrayContaining([['Sweep', 'R', 'broom'], ['Stir', 'R', 'spoon'], ['Slice', 'R', 'knife'], ['Wipe', 'R', 'cloth'], ['Write', 'R', 'pen'], ['TakeNotes', 'L', 'board'], ['TakeNotes', 'R', 'pen'], ['Repair', 'R', 'wrench'], ['Drink', 'R', 'cup'], ['Read', 'L', 'book'], ['Dig', 'R', 'spade'], ['Hammer', 'R', 'hammer'], ['Lever', 'R', 'prybar'], ['Pour', 'R', 'kettle'], ['Pour', 'L', 'cup'], ['Prune', 'R', 'shears']]));
-    expect(named.length).toBe(16);
+    expect(named).toEqual(expect.arrayContaining([['Sweep', 'R', 'broom'], ['Stir', 'R', 'spoon'], ['Slice', 'R', 'knife'], ['Wipe', 'R', 'cloth'], ['Write', 'R', 'pen'], ['TakeNotes', 'L', 'board'], ['TakeNotes', 'R', 'pen'], ['Repair', 'R', 'wrench'], ['Drink', 'R', 'cup'], ['Read', 'L', 'book'], ['Dig', 'R', 'spade'], ['Hammer', 'R', 'hammer'], ['Lever', 'R', 'prybar'], ['Pour', 'R', 'kettle'], ['Pour', 'L', 'cup'], ['Prune', 'R', 'shears'], ['CarryHung', 'R', 'bucket']]));
+    expect(named.length).toBe(17);
     for (const [name, h, id] of named) expect(getProp(id)!.grip, `${name}: ${id}`).toBe(CLIP_INFO[name].hands![h]!.grip);
     expect(clipsOf('pen').map((c) => c.clip).sort()).toEqual(['TakeNotes', 'Write']);
     expect(clipsOf('key')).toEqual([]);
     // a clip drawn with one thing can be played with another that is had the same way: the caller says which it prefers
     expect(clipsOf('slate').map((c) => [c.clip, c.hand])).toEqual([['TakeNotes', 'L']]);
     expect(clipsOf('prybar').map((c) => c.clip).sort()).toEqual(['Attack', 'Lever']);
+    expect(clipsOf('kettle').map((c) => c.clip).sort()).toEqual(['CarryHung', 'Pour']);
+    expect(clipsOf('lantern').map((c) => [c.clip, c.hand])).toEqual([['CarryHung', 'R']]);
     // made for a body: its hands' size, its outfit's wear, and for the hands that play the clip
     const small = new Flexoid({ body: { height: 1.52, hands: 0.9 }, condition: 'ragged' }, { faceResolution: 64 });
     const usual = new Flexoid({}, { faceResolution: 64 });
@@ -565,6 +569,11 @@ describe('things in hands', () => {
     expect(usual.propsFor('Attack').map((p) => p.id)).toEqual([]);
     expect(usual.propsFor('Attack', { prefer: ['prybar', 'slate'] }).map((p) => [p.id, p.hand])).toEqual([['prybar', 'R']]);
     expect(usual.propsFor('Sweep', { prefer: ['prybar'] }).map((p) => p.id)).toEqual(['broom']);
+    // what is carried hanging is held to hang, a kettle too; the same kettle in the clip that tips it is not
+    expect(usual.propsFor('CarryHung').map((p) => [p.id, p.hand, p.hold.fingers, p.hold.hangs])).toEqual([['bucket', 'R', true, true]]);
+    expect(usual.propsFor('CarryHung', { prefer: ['kettle'] }).map((p) => [p.id, p.hold.hangs])).toEqual([['kettle', true]]);
+    expect(usual.propsFor('CarryHung', { mirror: true, prefer: ['lantern'] }).map((p) => [p.id, p.hand])).toEqual([['lantern', 'L']]);
+    expect(usual.propsFor('Pour').map((p) => [p.id, p.hold.hangs])).toEqual([['cup', undefined], ['kettle', undefined]]);
     const notes = small.propsFor('TakeNotes');
     expect(notes.map((p) => [p.id, p.hand, p.hold.fingers])).toEqual([['board', 'L', false], ['pen', 'R', 'pinch']]);
     small.play('TakeNotes', { fade: 0 });
@@ -599,6 +608,55 @@ describe('things in hands', () => {
     usual.dispose();
   });
 
+  it('carries a pail at the side, clear of the leg, and lets it hang straight down over any gait', () => {
+    const down = (o: Object3D) => new Vector3(0, 0, 1).applyQuaternion(o.getWorldQuaternion(new Quaternion())).angleTo(new Vector3(0, -1, 0)) / DEG;
+    expect(CLIP_INFO.CarryHung).toMatchObject({ group: 'Act', loop: true, gesture: 'R', sized: true, hands: { R: { prop: 'bucket', grip: 'handle', hangs: true, also: ['basket', 'lantern', 'kettle'] } } });
+    for (const config of [{}, { age: 'child' }, { body: { height: 1.98 }, build: 'heavy' }] as FlexoidConfig[]) {
+      const f = new Flexoid(config, { faceResolution: 64 }), who = `${f.getBody().height} m`;
+      const [pail] = f.propsFor('CarryHung');
+      f.hold(pail.object, pail.hand, pail.hold);
+      // standing: the fist is far enough out for a pail of 27 cm to hang beside the knee, and the clip's own wrist has it plumb
+      f.play('CarryHung', { fade: 0 });
+      for (const t of [0, 1.3, 2.6]) {
+        f.update(t ? 1.3 : 0);
+        const fist = f.grips.R.getWorldPosition(new Vector3()), knee = f.getBone('RightLowerLeg').getWorldPosition(new Vector3());
+        expect(knee.x - fist.x, `${who}: the fist out from the knee at ${t}`).toBeGreaterThan(0.155);
+        expect(down(f.grips.R), `${who}: the fist has it plumb at ${t}`).toBeLessThan(2);
+        expect(down(pail.object), `${who}: the pail hangs at ${t}`).toBeLessThan(0.1);
+        expect(fist.y - 0.41, `${who}: its foot off the ground`).toBeGreaterThan(0.05);
+      }
+      // over a run the trunk leans and the arm with it: the fist is no longer plumb, the pail still is
+      f.play('Run', { fade: 0 });
+      f.gesture('CarryHung', { fade: 0 });
+      let off = 0;
+      for (let i = 0; i < 20; i++) {
+        f.update(1 / 30);
+        off = Math.max(off, down(f.grips.R));
+        expect(down(pail.object), `${who}: the pail in a run`).toBeLessThan(0.1);
+      }
+      expect(off, `${who}: the arm leans with the run`).toBeGreaterThan(8);
+      // held without it, a thing goes with the hand
+      f.hold(pail.object, 'R', { hangs: false });
+      f.update(1 / 30);
+      expect(down(pail.object), `${who}: held fast`).toBeCloseTo(down(f.grips.R), 3);
+      // and a game with a mixer of its own does the same by hand
+      FLEXOID.hangPlumb(pail.object);
+      expect(down(pail.object), `${who}: hung by hand`).toBeLessThan(0.1);
+      // taken from where it stood, it comes round to hanging as it comes into the hand: no jump when it is there
+      const floor = new Group();
+      f.release('R');
+      floor.add(pail.object);
+      pail.object.position.set(-0.4, 0.41, 0.2);
+      pail.object.quaternion.setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);
+      f.hold(pail.object, 'R', { ease: 0.3 });
+      for (let i = 1; i <= 12; i++) {
+        f.update(1 / 30);
+        if (i >= 8) expect(down(pail.object), `${who}: taken, frame ${i}`).toBeLessThan(i < 10 ? 3 : 0.1);
+      }
+      f.dispose();
+    }
+  });
+
   it('says what the hands have hold of, clip by clip', () => {
     const GRIPS = ['handle', 'item', 'support', 'fixed'];
     let n = 0;
@@ -628,7 +686,7 @@ describe('things in hands', () => {
       const f = new Flexoid({ body });
       // only clips drawn for a tool turn the grip; the rest leave it as the hand holds a thing by itself
       const turned = Flexoid.animations.filter((n) => f.getClip(n).tracks.some((t) => t.name.includes('Grip')));
-      for (const name of ['Attack', 'Slash', 'Stab', 'Smash', 'Chop', 'Mine', 'Dig', 'Hammer', 'Lever', 'Pour', 'Prune', 'AimPistol', 'AimRifle', 'Reload', 'Drink', 'Water', 'Fish'] as const) expect(turned, name).toContain(name);
+      for (const name of ['Attack', 'Slash', 'Stab', 'Smash', 'Chop', 'Mine', 'Dig', 'Hammer', 'Lever', 'Pour', 'Prune', 'CarryHung', 'AimPistol', 'AimRifle', 'Reload', 'Drink', 'Water', 'Fish'] as const) expect(turned, name).toContain(name);
       for (const name of ['Idle', 'Walk', 'Run', 'Punch', 'Wave'] as const) expect(turned, name).not.toContain(name);
       for (const name of turned) {
         const clip = f.getClip(name);
@@ -1185,7 +1243,7 @@ describe('gestures over a gait', () => {
 
   it('names the clips whose arms and head read over a gait, and which of them', () => {
     const named = Flexoid.animations.filter((n) => CLIP_INFO[n].gesture);
-    expect(named.length).toBe(59);
+    expect(named.length).toBe(60);
     for (const n of named) {
       expect(PARTS, n).toContain(CLIP_INFO[n].gesture);
       expect(CLIP_INFO[n].speed, `${n}: a gait is what is under a gesture, not one`).toBeUndefined();

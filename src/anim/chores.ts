@@ -14,8 +14,8 @@ import { mix3, pulse, REST, stand, V3, weigh } from './story';
  * their own size, whoever works at them: the lengths are metres and not the figure's (`Pose.size`), so a small body
  * reaches up to a table that a tall one bends to. The desk of `Write` is the seat's, and a seat is as big as who sits on it.
  *
- * And three jobs done with a thing of the library's that were posed to it from the start: a bar borne down on (`Lever`),
- * a kettle tipped over a cup (`Pour`), shoots cut with shears (`Prune`).
+ * And jobs done with a thing of the library's that were posed to it from the start: a bar borne down on (`Lever`),
+ * a kettle tipped over a cup (`Pour`), shoots cut with shears (`Prune`), a pail carried at the side (`CarryHung`).
  */
 
 const sin = Math.sin;
@@ -417,5 +417,29 @@ export const CHORES: Record<string, ClipDef> = {
         p.foot('R', { x: -0.1, z: -0.04, yaw: 16, pitch: 14 * small * s });
       };
     })(),
+  },
+  CarryHung: {
+    label: 'Carry at the side',
+    group: 'Act',
+    duration: 4,
+    loop: true,
+    fn: (p: Pose, _t: number, u: number) => {
+      // a pail, a basket or a lantern hung from the right fist: the arm long and far enough out for what hangs to clear the
+      // knee (a pail's half-width is the same beside a child's leg, so the arm is out by an angle that knows the body's size),
+      // the shoulder drawn down by it, the trunk a little off it and the other arm out for the balance. Over a gait, as a
+      // gesture, it is the arm alone; the fist keeps the thing hanging straight down
+      const a = sin(u * TAU), b = sin(2 * u * TAU + 0.6);
+      // (the fist 15 cm clear of the thigh: the thigh's side is about 0.2 of the body's size out, the shoulder 0.185, the arm 0.62 long)
+      const out = Math.asin(clamp((0.15 + 0.0175 * p.size) / (0.62 * p.size), 0.1, 0.5)) / DEG;
+      stand(p);
+      p.hips(0.008, -0.034 - 0.003 * a, 0, 0, -2, 0);
+      weigh(p, 0.22);
+      p.spine(1 + 0.5 * a, 2, -4 - 0.5 * a);
+      p.head(-1, -2, 3);
+      p.arm('L', { ...REST, raise: -65 + 1.5 * a, elbow: 26, swing: -2 });
+      p.arm('R', { raise: -80 + out, swing: 2 + 1.2 * b, elbow: 9, twist: -6, shrug: -9 });
+      p.grip('R', { fwd: [0, -1, 0], up: [0, 0, 1], lead: 'fwd' });
+      p.fingers('R', 1);
+    },
   },
 };
