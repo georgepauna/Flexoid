@@ -212,7 +212,7 @@ function draw(o: Draw): (p: Pose, x: number, care: number, back?: boolean) => vo
     // in line with what keeps it until it is clear, then round to where the ready pose points it
     const end = to.grips[H];
     if (swing) {
-      const keys = end?.up && end.up !== 'other' ? [...swing, end.up] : swing;
+      const keys = end && Array.isArray(end.up) ? [...swing, end.up] : swing;
       // past the last by a share of the last turn, and back; home in one even turn
       const w = home?.swing ? smoothstep(o.clear, home.swung ?? swung, x) : whip(x);
       const f = Math.min(w, 1) * (keys.length - 1) + Math.max(0, w - 1);

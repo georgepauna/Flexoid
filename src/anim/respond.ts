@@ -110,6 +110,8 @@ const ROWS: Record<ClipName, Row[]> = {
   Stir: [], Slice: [], Sweep: [], Wipe: [], Write: [], TakeNotes: [], Lever: [], Prune: [], CarryHung: [], CarryShoulder: [],
   // (poured into the cup in the other hand. Into a cup a second flexoid holds out would be an answer here: no clip holds one out and keeps it there yet)
   Pour: [],
+  // whoever stands by wants to know at what: once the glass is at the eye they look out the same way
+  Spyglass: at(TALK, answer('LookAround', 1.2)),
 
   // a fight with bare hands
   Punch: at(0.8, struck('Hit'), struck('HitHead', 'Head'), struck('HitGut', 'Hips'), struck('Knockdown', 'Head'), struck('Die'), guard('Block'), guard('Parry'), guard('Guard'), evade('Dodge'), duck),

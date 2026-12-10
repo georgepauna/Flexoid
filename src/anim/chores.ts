@@ -4,6 +4,8 @@ import { curve, Pose } from './pose';
 import { ClipDef } from './gait';
 import { mix3, pulse, REST, stand, V3, weigh } from './story';
 import { SLUNG } from '../hold';
+import { TELESCOPE } from '../props';
+import { late, settle } from './weight';
 
 /**
  * The work of a house and an office: cooking, cleaning and writing. Loops, each at a thing that stands in the
@@ -17,7 +19,8 @@ import { SLUNG } from '../hold';
  * reaches up to a table that a tall one bends to. The desk of `Write` is the seat's, and a seat is as big as who sits on it.
  *
  * And jobs done with a thing of the library's that were posed to it from the start: a bar borne down on (`Lever`),
- * a kettle tipped over a cup (`Pour`), shoots cut with shears (`Prune`), a pail carried at the side (`CarryHung`), a sack over a shoulder (`CarryShoulder`).
+ * a kettle tipped over a cup (`Pour`), shoots cut with shears (`Prune`), a pail carried at the side (`CarryHung`), a sack over a shoulder (`CarryShoulder`),
+ * a hand telescope put to the eye (`Spyglass`).
  */
 
 const _chest = new Quaternion(), _v = new Vector3();
@@ -360,6 +363,45 @@ export const CHORES: Record<string, ClipDef> = {
         p.reach('R', { at: at('R', G, p.size), space: 'world', point: 'grip', elbow: mix3([0.7, -1, -0.2], [0.8, 0.5, 0.3], smoothstep(0.2, 0.8, w)), mix: w });
         p.grip('R', { fwd: Z, up: Y, lead: 'fwd' });
         p.fingers('L', lerp(0.45, 0.7, smoothstep(0, 0.2, t))).fingers('R', 1);
+      };
+    })(),
+  },
+  Spyglass: {
+    label: 'Look through a spyglass',
+    group: 'Act',
+    duration: 5.8,
+    loop: false,
+    fn: (() => {
+      // a hand telescope in the right fist, carried at the side with its eyepiece forward. The eyes have found something far
+      // off to the right; the hips turn to it, the chest and the head after them, and the glass comes up last, to the eye.
+      // A long look, leant into; then the whole trunk goes slowly round to the left with the glass at the eye, along the
+      // far line, and stops on a second thing, nearer in to it still. The head comes off the glass before the arm takes it down.
+      const up = curve([[0, 0], [0.32, 0], [1.0, 1], [4.5, 1], [5.35, 0], [5.8, 0]]);
+      const aim = curve([[0, 0], [0.1, 0], [0.7, -11], [2.3, -11], [3.6, 15], [4.5, 15], [5.4, 0], [5.8, 0]]);
+      const chest = late(aim, 0.07), head = late(aim, 0.13);
+      const lean = curve([[0, 0], [0.4, 0], [1.15, 1], [2.4, 1], [3.5, 0.85], [3.95, 1.5], [4.4, 1.5], [5.1, 0], [5.8, 0]]);
+      const OUT = TELESCOPE.eye + 0.012; // the fist before the eye: the eyepiece stops a finger short of it
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = clamp(up(t), 0, 1), l = lean(t);
+        p.headLevel = v;
+        const off = pulse(t, 4.42, 4.6, 5.0, 5.4); // the head comes away from the glass and looks on with the bare eye
+        const arrive = settle(t - 1.0, 2.6, 6);
+        // leant into the look, the seat going back as the chest goes forward and the neck out after it; the weight onto
+        // the foot of the side that is looked to. (The lean is the back's, so that laid over a gait, whose hips are
+        // its own, the glass still looks level.)
+        p.hips(0, -0.03 - 0.008 * l, -0.03 * l, 1.5 * l, 0.26 * aim(t), 0);
+        weigh(p, 0.022 * aim(t - 0.04));
+        p.spine(11.5 * l, 0.36 * chest(t), -0.03 * chest(t));
+        p.head(-11.5 * l - 2 * v + 5 * off, 0.38 * head(t), -3 * v);
+        // the other hand to the hip as the glass goes up, and down again after it
+        const hip = clamp(up(t - 0.14), 0, 1);
+        p.arm('L', { ...REST, wrist: [30 * hip, 0, 0] });
+        p.reach('L', { at: [0.2, 0.0, 0.02], space: 'hips', elbow: [1, -0.2, -0.7], mix: hip });
+        p.arm('R', { ...REST, shrug: 7 * v + 3 * arrive });
+        p.reach('R', { at: [0, 0, OUT / p.size], space: 'eye', point: 'grip', elbow: [1, -0.25 + 0.12 * arrive, 0.25], roll: 20, mix: v });
+        p.grip('R', { up: 'eye', mix: smoothstep(0.2, 0.8, v) });
+        p.fingers('R', 0.66).hand('R', 1, 0, 0.35).fingers('L', lerp(0.45, 0.6, hip));
       };
     })(),
   },
