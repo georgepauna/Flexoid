@@ -360,7 +360,7 @@ export type ClipName =
   | 'Wave' | 'Bow' | 'Talk' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Clap' | 'Salute' | 'ThumbsUp' | 'Beckon' | 'Halt' | 'Handshake' | 'HighFive' | 'Phone' | 'Argue' | 'Comfort' | 'Hug'
   | 'Dance' | 'Cheer' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Cry' | 'Facepalm' | 'Yawn' | 'Scared' | 'Shiver' | 'Tired' | 'Flex' | 'Taunt' | 'Defeat' | 'HandsUp'
   | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride'
-  | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Prune' | 'CarryHung'
+  | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Prune' | 'CarryHung' | 'CarryShoulder'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck'
   | 'Cast' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'FireRifle' | 'Reload' | 'Channel' | 'Summon'
   | 'DrawSword' | 'SheatheSword' | 'DrawPistol' | 'HolsterPistol' | 'DrawBack' | 'SheatheBack' | 'BeltTake' | 'BeltPut'
@@ -403,6 +403,7 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   TakeNotes: { L: of('board', item('clipboard, pad or slate, lying on the open hand: its back on the palm (1.8 cm under the grip point), its face to the grip\'s +Z and 1 cm under the point, its top to +Y, the hand under its left half'), 'slate'), R: of('pen', item('pen or pencil, in the fingertips with its point down')) },
   Lever: { R: of('prybar', handle('pry bar or iron bar, by its end with the hand on top of it: the claw 72 cm out past the thumb and turned up, to the back of the hand')), L: second('the bar, a forearm along it from the other fist') },
   CarryHung: { R: { ...of('bucket', handle('a pail, a basket, a lantern or a kettle by the bail or the handle over its top: it hangs straight down from the fist'), 'basket', 'lantern', 'kettle'), hangs: true } },
+  CarryShoulder: { R: of('sack', handle('a sack slung over the shoulder, by its gathered neck: the neck goes back over the shoulder past the thumb, the sack lies on the back')) },
   Prune: { R: of('shears', handle('pruning shears, the blades out past the thumb and across what is cut, 8 cm from the fist')), L: fixed('the shoot that is cut, taken by its tip, nearer than the cut; the cutting goes with the hand and is dropped') },
   Pour: { R: of('kettle', handle('kettle or teapot, hung from the fist by the handle over its top: it hangs down the forearm, its spout out past the thumb')), L: of('cup', handle('cup, held round and upright')) },
   Fish: { R: handle('fishing rod'), L: second('the reel') },
@@ -579,7 +580,7 @@ for (const [name, seat] of Object.entries(SEATS)) DEFS[name].seat = seat;
 // (the rifle, Punch, Cast), which points 30 to 40 degrees aside over a body that faces ahead. The pistol keeps its aim.
 const over = (part: GesturePart, ...names: ClipName[]): [ClipName, GesturePart][] => names.map((n) => [n, part]);
 const GESTURES: [ClipName, GesturePart][] = [
-  ...over('R', 'Wave', 'Point', 'Salute', 'ThumbsUp', 'Beckon', 'Halt', 'HighFive', 'Facepalm', 'LookAround', 'Give', 'Take', 'Drink', 'HoldItem', 'CarryHung'),
+  ...over('R', 'Wave', 'Point', 'Salute', 'ThumbsUp', 'Beckon', 'Halt', 'HighFive', 'Facepalm', 'LookAround', 'Give', 'Take', 'Drink', 'HoldItem', 'CarryHung', 'CarryShoulder'),
   // the trunk goes with the arm that draws: the hand is on the hilt whatever the gait under it does with the body
   ...over('upper', 'DrawSword', 'SheatheSword', 'DrawPistol', 'HolsterPistol', 'DrawBack', 'SheatheBack', 'BeltTake', 'BeltPut'),
   // and with the arm that goes into a pocket or a bag; what was taken out is held up in one hand as the walk goes on

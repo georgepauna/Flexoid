@@ -1,9 +1,10 @@
-import { BufferGeometry, ExtrudeGeometry, Group, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Path, Shape, Vector2, Vector3 } from 'three';
+import { BufferGeometry, ExtrudeGeometry, Group, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Path, Quaternion, Shape, Vector2, Vector3 } from 'three';
 import { Skin } from './core/bones';
 import { addGeometry, MeshBuilder, rigid, Sink, sweep } from './core/builder';
 import { clamp, DEG, TAU } from './core/math';
 import { ball, box, cyl, lathe, xf } from './core/prims';
 import { Condition, CONDITIONS } from './config';
+import { SLUNG } from './hold';
 import { makeMaterial } from './materials';
 import type { ChannelDef } from './parts/types';
 
@@ -17,13 +18,15 @@ import type { ChannelDef } from './parts/types';
  * A prop has its own size, whoever holds it: the clips are drawn for a broom of this length and a pot of this
  * height. Only what the hand closes round (a stick, a cup) goes a little with the size of the hand (`hand`).
  */
-export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern';
+export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack';
 
 /** What a prop is drawn with: a sink a colour channel, and how big the hand is that will hold it (1: an adult's). */
 export interface PropDraw {
   m(channel: string): Sink;
   sk: Skin;
   hand: number;
+  /** How big the one who has it is against the usual body of 1.75 m: what a thing that lies on the body is draped by (a sack over a shoulder). */
+  body: number;
   /** How worn: 0 pristine to 3 torn, as a part's `condition`. */
   worn: number;
 }
@@ -48,6 +51,8 @@ export interface PropDef {
 export interface PropOptions {
   /** The size of the hand it is for, against an adult's of 1.75 m (`Flexoid.prop` gives its own). */
   hand?: number;
+  /** The size of the body it is for, against the usual one of 1.75 m (`Flexoid.prop` gives its own; default: as the hand). Only what lies on the body goes with it: how far a sack's neck reaches over a shoulder. */
+  body?: number;
   /** A colour a channel, over the prop's own. */
   colors?: Record<string, string>;
   condition?: Condition;
@@ -531,6 +536,63 @@ reg({
 export const PROP_IDS = [...DEFS.keys()];
 
 /** The props as plain JSON, for a tool or a model that picks one without seeing it: what each is, how a hand has it, and its colours. `clipsOf(id)` says which clips were drawn with it. */
+reg({
+  id: 'sack',
+  label: 'Sack',
+  about: 'A filled sack of grain slung over a shoulder, the fist on its gathered neck in front of the collarbone: the neck goes back over the shoulder along +Y and the sack hangs down the back, 36 cm wide and half a metre long. How far its neck reaches over the shoulder goes with the size of the body it is made for (`body`). `CarryShoulder`.',
+  channels: { main: { label: 'Sackcloth', color: '#b59a6a', kind: 'felt' }, stripe: { label: 'Stripes', color: '#4f5f7c', kind: 'felt' }, trim: { label: 'Cord & seams', color: '#6e5a3c', kind: 'straw' } },
+  grip: 'handle',
+  build({ m, sk, hand, body: k, worn }) {
+    // drawn as it lies on the one who carries it (x to the left, y up, z ahead, from the fist), then turned into the grip
+    const G = xf([0, 0, 0], [Math.PI / 2 - SLUNG, 0, 0]);
+    const D = (x: number, y: number, z: number) => new Vector3(x, y, z).applyMatrix4(G);
+    // the shoulder joint from the fist, the top of the shoulder the neck lies on, and the back the sack lies against
+    const J = [-0.1 * k, -0.01 * k, -0.2 * k], crest = [J[0] + 0.05 * k, J[1] + 0.052 * k, J[2]], back = J[2] - 0.102 * k - 0.012;
+    const LONG = 0.52;
+    // the sack from its bottom up: how far under the top of the shoulder, half its width, half its thickness
+    const rows: [number, number, number][] = [[LONG, 0.125, 0.06], [LONG - 0.035, 0.165, 0.095], [LONG - 0.1, 0.178, 0.11], [LONG - 0.18, 0.172, 0.108], [LONG - 0.27, 0.155, 0.094], [LONG - 0.35, 0.125, 0.074], [LONG - 0.42, 0.09, 0.05], [LONG - 0.48, 0.06, 0.034]];
+    // (it hangs from where the neck crosses the shoulder, its bottom swung in toward the spine)
+    const mid = (d: number) => crest[0] + 0.075 * (d / LONG);
+    const lie = (_d: number, rv: number) => back - rv;
+    const path = rows.map(([d, , rv]) => D(mid(d), crest[1] - d, lie(d, rv)));
+    const radii: [number, number][] = rows.map(([, ru, rv]) => [ru, rv]);
+    // the neck: up behind the shoulder, over its top, down the front of the collarbone into the fist, and the mouth out of the fist's other side
+    const neck: [number, number, number, number, number][] = [
+      [crest[0] - 0.012 * k, crest[1] - 0.002, crest[2] - 0.075 * k, 0.05, 0.03],
+      [crest[0] - 0.006 * k, crest[1] + 0.019, crest[2] - 0.046 * k, 0.047, 0.028],
+      [crest[0], crest[1] + 0.027, crest[2] - 0.012 * k, 0.044, 0.027],
+      [-0.03 * k, 0.03 * k + 0.022, -0.13 * k, 0.036, 0.024],
+      [-0.006, 0.021, -0.058, 0.02, 0.019],
+      [0, 0, 0, 0.0155 * hand, 0.0155 * hand],
+      [0.002, -0.012, 0.038, 0.027, 0.021],
+      [0.004, -0.028 - (worn >= 3 ? 0.012 : 0), 0.08, 0.046, 0.024],
+    ];
+    for (const [x, y, z, ru, rv] of neck) path.push(D(x, y, z)), radii.push([ru, rv]);
+    const n = path.length - 1;
+    sweep(m('main'), path, (f) => radii[Math.round(f * n)], sk, { cols: 12, caps: true, up: new Vector3(1, 0, 0) });
+    // the two corners of the bottom seam, pulled out into ears
+    const [d0, w0, t0] = rows[0];
+    for (const s of worn >= 3 ? [1] : [-1, 1]) sweep(m('main'), [D(mid(d0) + s * (w0 - 0.01), crest[1] - d0 + 0.03, lie(d0, t0)), D(mid(d0) + s * (w0 + 0.03), crest[1] - d0 - 0.012, lie(d0, t0) - 0.006)], (f) => 0.026 - 0.016 * f, sk, { cols: 6, caps: true });
+    // a point of its cloth, as `sweep` lays it: `x` to the side of the row's middle, on the side that shows
+    const skin = (i: number, x: number, off = 0.002) => {
+      const tan = path[i + 1].clone().sub(path[Math.max(i - 1, 0)]).normalize(), bin = tan.clone().cross(new Vector3(1, 0, 0)).normalize(), nrm = bin.clone().cross(tan);
+      const [ru, rv] = radii[i], c = clamp(x / ru, -1, 1);
+      return path[i].clone().addScaledVector(nrm, c * (ru + off)).addScaledVector(bin, Math.sqrt(1 - c * c) * (rv + off));
+    };
+    // three stripes down the side that shows, the seam round its edge, and a patch sewn on when it is worn
+    for (const x of [-0.05, 0, 0.05]) sweep(m('stripe'), [1, 2, 3, 4, 5, 6].map((i) => skin(i, x * Math.min(1, radii[i][0] / 0.14))), () => [x ? 0.006 : 0.011, 0.0025], sk, { cols: 6, up: new Vector3(1, 0, 0) });
+    for (const s of [-1, 1]) sweep(m('trim'), [0, 1, 2, 3, 4, 5, 6, 7].map((i) => skin(i, s * 9, 0.001)), 0.004, sk, { cols: 5, caps: true });
+    if (worn >= 2) for (const [i, x, w] of worn >= 3 ? [[3, 0.105, 0.075], [2, -0.1, 0.055]] : [[3, 0.105, 0.075]]) {
+      const c = skin(i, x), nrm = skin(i, x + 0.01).sub(skin(i, x - 0.01)).cross(skin(i + 1, x).sub(skin(i - 1, x))).normalize();
+      box(m('trim'), new Matrix4().compose(c, new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), nrm).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 0.3)), new Vector3(1, 1, 1)), [w, w * 0.85, 0.006], sk);
+    }
+    // the cord that ties the neck, behind the fist, and its two ends
+    const tie = D(neck[3][0], neck[3][1], neck[3][2]), along = D(neck[2][0], neck[2][1], neck[2][2]).sub(tie).normalize(), side = new Vector3(1, 0, 0), over = along.clone().cross(side).normalize();
+    sweep(m('trim'), Array.from({ length: 10 }, (_, i) => tie.clone().addScaledVector(side, Math.cos((i / 10) * TAU) * 0.023).addScaledVector(over, Math.sin((i / 10) * TAU) * 0.022)), 0.0045, sk, { cols: 5, closed: true });
+    for (const s of [-1, 1]) sweep(m('trim'), [tie.clone().addScaledVector(side, 0.02 * s), tie.clone().addScaledVector(side, 0.03 * s).add(D(0, -0.03, 0.012)), tie.clone().addScaledVector(side, 0.034 * s).add(D(0, -0.07, 0.016))], 0.0035, sk, { cols: 5, caps: true });
+  },
+});
+
 export const describeProps = (): { id: PropId; label: string; about: string; grip: PropDef['grip']; fingers: boolean | 'pinch'; hangs?: true; channels: Record<string, { label: string; color: string; kind: string }> }[] =>
   listProps().map((p) => ({ id: p.id, label: p.label, about: p.about, grip: p.grip, fingers: propFingers(p), ...(p.hangs ? { hangs: true as const } : {}), channels: Object.fromEntries(Object.entries(p.channels).map(([k, c]) => [k, { label: c.label, color: c.color, kind: c.kind ?? 'cloth' }])) }));
 
@@ -550,7 +612,7 @@ export function drawProp(id: PropId, at: Matrix4, sk: Skin, to: (channel: string
   const def = DEFS.get(id);
   if (!def) throw new Error(`no such prop: ${id}`);
   const own = new Map<string, Sink>();
-  def.build({ m: (ch) => own.get(ch) ?? (own.set(ch, new Sink()), own.get(ch)!), sk, hand: clamp(o.hand ?? 1, 0.8, 1.2), worn: o.worn ?? 1 });
+  def.build({ m: (ch) => own.get(ch) ?? (own.set(ch, new Sink()), own.get(ch)!), sk, hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.hand ?? 1, 0.7, 1.25), worn: o.worn ?? 1 });
   const turn = new Matrix3().getNormalMatrix(at), v = new Vector3();
   for (const [ch, s] of own) {
     const t = to(ch), first = t.count;
@@ -577,7 +639,7 @@ export function makeProp(id: PropId, o: PropOptions = {}): Group {
   if (!def) throw new Error(`no such prop: ${id}`);
   const b = new MeshBuilder();
   const worn = Math.max(0, CONDITIONS.indexOf(o.condition ?? 'worn'));
-  def.build({ m: (ch) => b.sink(ch), sk: rigid('RightHand'), hand: clamp(o.hand ?? 1, 0.8, 1.2), worn });
+  def.build({ m: (ch) => b.sink(ch), sk: rigid('RightHand'), hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.body ?? o.hand ?? 1, 0.7, 1.25), worn });
   const mats = new Map<string, MeshStandardMaterial>();
   const mat = (ch: string) => {
     let mm = mats.get(ch);
