@@ -411,7 +411,7 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   HolsterPistol: { R: { ...handle('pistol, to its holster'), to: 0.86 }, L: { ...second('pistol'), to: 0.2 } },
   DrawBack: { R: { ...handle('long blade, from across the back'), from: 0.46 } },
   SheatheBack: { R: { ...handle('long blade, to its place across the back'), to: 1.56 } },
-  BeltTake: { R: { ...handle('what hangs on the belt: canteen, flashlight, radio'), from: 0.38 } },
+  BeltTake: { R: { ...handle('what hangs on the belt: canteen, flashlight, radio, keys, wrench'), from: 0.38 } },
   BeltPut: { R: { ...handle('what goes back on the belt'), to: 1.0 } },
   Give: { R: item('what is handed over, on the open hand', 0, 1.1) },
   Take: { R: item('what is handed over, taken from under', 0.5) },

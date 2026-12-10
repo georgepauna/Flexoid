@@ -299,6 +299,7 @@ const ABOUT: Partial<Record<SlotId, Record<string, [Walk[] | null, string]>>> = 
     radio: [[G, L, S], 'A handheld two-way radio clipped at the hip; security, site foremen, paramedics.'],
     canteen: [[V, L, G], 'A covered water flask; hikers, soldiers, field workers.'],
     tools: [[L], 'A leather pouch of hand tools with a hammer in its loop; carpenters, fitters, farriers.'],
+    wrench: [[L], 'A big spanner hung in a loop on the belt; mechanics, fitters, engineers.'],
     flashlight: [[L, G, S, V], 'A heavy torch in a belt holder; guards, inspectors, mechanics.'],
     fannypack: [[T, V, P, L], 'A small zipped bag worn at the hip; tourists, market traders, runners.'],
     keys: [[L, T, G], 'A bunch of keys on a chain; caretakers, jailers, drivers.'],
