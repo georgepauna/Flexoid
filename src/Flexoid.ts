@@ -649,7 +649,7 @@ export class Flexoid {
       if (l?.rate && (l.w -= l.rate * dt) <= 0) l.fingers.release(), delete this.loose[hand];
     }
     this.settleHands();
-    if (this.live) {
+    if (this.live?.on) {
       // the face is the gesture's while one is laid over, else the clip's
       const lead = over ? over.action : action;
       this.live.act(lead ? lead.getClip() : null, lead ? lead.time : 0, lead ? lead.loop !== LoopOnce : true);

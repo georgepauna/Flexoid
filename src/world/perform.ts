@@ -487,6 +487,8 @@ export class Cast {
   readonly tucks = new Map<object, number>();
   /** What happened in the last `update`, in the order it did. */
   events: CastEvent[] = [];
+  /** @internal the frames of time there have been: those posed only every few take turns by it. */
+  frame = 0;
   private own: Solid[];
   private told: ((e: CastEvent) => void)[] = [];
   private coming: CastEvent[] = [];
@@ -513,8 +515,11 @@ export class Cast {
     return p;
   }
   /**
-   * Out of the cast: what its hands have is let go of where they have it (`let`, `freed`), a `give` to or from it
-   * given up on, and the flexoid's eyes, hands and arms are its own again.
+   * Out of the cast: what its hands have is let go of where they have it (`let`, `freed`: a thing the hand had as
+   * its own goes into what the holder stands in, or `loose`), a `give` to or from it given up on, and the flexoid's
+   * eyes, hands and arms are its own again. The figure itself is not reset: it stays where it was, in the clip it
+   * was playing (one that sat still sits, with no seat any more), and its `update` is the game's to call again.
+   * To have it as new, `flexoid.play` or `stop` it and put its `object` where it belongs.
    */
   remove(p: Performer): void {
     if (!this.all.includes(p)) return;
@@ -551,6 +556,7 @@ export class Cast {
   update(dt: number): void {
     // (one taken out of the cast, or added, by something said on the way is left out of, or waits for, the next step)
     const all = [...this.all], each = (fn: (p: Performer) => void) => all.forEach((p) => this.all.includes(p) && fn(p));
+    if (dt > 0) this.frame++;
     each((p) => p.think(dt));
     this.rooms.update(dt);
     each((p) => p.settle(dt));
@@ -666,6 +672,20 @@ export class Performer {
   state: 'still' | 'going' | 'turning' | 'acting' = 'still';
   /** It stays where it was put (it sits on something, lies on something): nothing pushes it, and its feet are left to the clip. */
   fixed = false;
+  /**
+   * Its feet held where they come down (`feet`). Off, the legs are the clip's: a walk that is led at another speed than
+   * the gait's slides a little, which from afar does not show, and a frame costs two ground lookups and two leg solves less.
+   */
+  planting = true;
+  /**
+   * How often it is posed: every `update` of the cast (1), or every second, every third: for one too far off for it to
+   * show. Where it is, the way it faces and what its hands have are seen to every frame all the same; the clip, the
+   * face, the look and the reach move on when its turn comes, by all the time since they last did, so a gait keeps its
+   * step, and no mark and nothing that was to be said when a thing is done is left out or comes twice: each comes up
+   * to that many frames late. Its feet are the clip's meanwhile, whatever `planting` says. Those of a cast take turns,
+   * so that they do not all fall to one frame.
+   */
+  every = 1;
   /** What the look is making of the head and the chest now, degrees: for whoever wants to see it. */
   readonly looks = { head: 0, down: 0, chest: 0 };
   private way: Vector3[] = [];
@@ -723,6 +743,10 @@ export class Performer {
   /** Counts the times it has been reset: what was to be said before is not. */
   private epoch = 0;
   private firm: Record<Hand, boolean>;
+  /** Posed every few frames (`every`): its turn among the cast's, the time since it was last posed, and whether it ever was. */
+  private turn: number;
+  private unposed = 0;
+  private posed = false;
   /** Led from outside (`lead`): the place given last, how long ago and how often places come, how it is moving, and what its legs make of that. */
   private led: { to: Vector3; yaw: number | null; t: number; every: number; going: Vector3; legs: ClipName | 'gait' | null; action: AnimationAction | null } | null = null;
 
@@ -730,8 +754,10 @@ export class Performer {
   constructor(readonly cast: Cast, readonly flexoid: Flexoid, opts: PerformerOptions = {}) {
     this.root = opts.root ?? flexoid.object;
     this.stance = opts.stance ?? 'Idle';
-    this.clip = opts.play ?? ((name, o) => flexoid.play(name, o));
+    const play = opts.play ?? ((name, o) => flexoid.play(name, o));
+    this.clip = (name, o) => (this.makeUp(), play(name, o));
     this.feet = new Planter(flexoid, cast.terrain);
+    this.turn = cast.all.length;
     // (the hands are turned here to where a thing is to be: it stays in them as it was taken)
     this.firm = { ...flexoid.firmly };
     flexoid.firmly.L = flexoid.firmly.R = true;
@@ -846,7 +872,9 @@ export class Performer {
   /**
    * Play a clip out with the whole body, and go back to the stance when it is done; a clip that ends in another
    * (`CLIP_INFO[name].into`: a draw into its guard) goes on into that and stays in it until told something else. `hold` stays in the clip's last pose.
-   * A clip that loops is a way of standing: see `stand`. Arms and a head over whatever the legs do are a gesture: `flexoid.gesture`.
+   * A clip that loops (`CLIP_INFO[name].loop`: `Wave`, `Talk`, `Write`) is not played out: it becomes the stance
+   * (`stand`), `null` is given back and `then` is never called. `loop: false` plays it once round as any other clip.
+   * Arms and a head over whatever the legs do are a gesture: `flexoid.gesture`.
    */
   play(name: ClipName, opts: PlayOptions & { hold?: boolean; then?: () => void } = {}): AnimationAction | null {
     if (opts.loop ?? CLIP_INFO[name].loop) return this.stand(name, opts.fade), null;
@@ -1779,6 +1807,17 @@ export class Performer {
     else this.finish();
   }
 
+  /**
+   * One posed only every few frames (`every`) is about to play something else: the clip it leaves has the time it is
+   * owed first, so that none of its marks is lost and the new one begins at its beginning, and it is posed whole in this frame.
+   */
+  private makeUp(): void {
+    if (this.unposed <= 0) return;
+    this.flexoid.update(this.unposed);
+    this.unposed = 0;
+    this.posed = false;
+  }
+
   /** @internal last in the frame, when everyone has moved: kept apart, the clip and the face, the feet, the look and the reach. */
   settle(dt: number): void {
     const f = this.flexoid, at = this.at, met = this.met, K = f.rig.params.height / 1.75;
@@ -1799,6 +1838,15 @@ export class Performer {
     }
     // (where it is now, also where something else has put it: on a seat, moved by the scene)
     if (dt > 0) this.nighNow();
+    // one posed only every few frames waits for its turn, and then makes up the time (a new one is posed at once)
+    const every = Math.max(1, Math.round(this.every));
+    if (dt > 0) {
+      this.unposed += dt;
+      if (every > 1 && this.posed && (this.cast.frame + this.turn) % every) return;
+      dt = this.unposed;
+      this.unposed = 0;
+      this.posed = true;
+    }
     // ---- the look: the eyes go there; the head takes most of the turn, the chest what the neck has not got ----
     // (a hand on its way to a thing has the eyes, whatever else is watched)
     const g = this.glance ? { on: this.glance.on, head: 0.7, chest: 0.4, firm: false } : this.gaze, l = this.looks;
@@ -1822,7 +1870,7 @@ export class Performer {
     f.update(dt);
     const fed = this.feeding(dt);
     this.feet.terrain = this.cast.terrain;
-    this.feet.on = !this.fixed;
+    this.feet.on = !this.fixed && this.planting && every === 1;
     this.feet.update(dt);
     this.root.updateWorldMatrix(true, false);
     // (a frame of no time, as while a game is paused, moves nothing on)
