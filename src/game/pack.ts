@@ -1,4 +1,51 @@
+import { AnimationClip, QuaternionKeyframeTrack, VectorKeyframeTrack } from 'three';
 import type { GameData } from './bake';
+
+/**
+ * A baked clip as plain arrays, to keep with the build of the character it was baked for (`GameData.clips`): its name,
+ * which way round it is, its tracks by the bone and the property each moves (`Hips.position`, `Spine.quaternion`) with
+ * the number of keys each has, the times of all of them one after the other and their values likewise (three numbers
+ * a key for a position, four for a quaternion), and what the clip says of itself (`AnimationClip.userData`: its
+ * marks, a seated clip's contacts).
+ */
+export interface ClipData {
+  name: string;
+  mirror: boolean;
+  duration: number;
+  tracks: string[];
+  keys: number[];
+  times: Float32Array;
+  values: Float32Array;
+  info: Record<string, unknown>;
+}
+
+const sizeOf = (track: string) => (track.endsWith('.quaternion') ? 4 : 3);
+
+/** A clip as plain arrays. */
+export function clipData(clip: AnimationClip, mirror = !!clip.userData?.mirrored): ClipData {
+  const join = (of: (t: AnimationClip['tracks'][number]) => ArrayLike<number>) => {
+    const out = new Float32Array(clip.tracks.reduce((n, t) => n + of(t).length, 0));
+    let at = 0;
+    for (const t of clip.tracks) out.set(of(t), at), (at += of(t).length);
+    return out;
+  };
+  return { name: clip.name, mirror, duration: clip.duration, tracks: clip.tracks.map((t) => t.name), keys: clip.tracks.map((t) => t.times.length), times: join((t) => t.times), values: join((t) => t.values), info: clip.userData ?? {} };
+}
+
+/** The clip of such arrays: its tracks are views into them, not copies. */
+export function clipOf(d: ClipData): AnimationClip {
+  let at = 0, to = 0;
+  const tracks = d.tracks.map((name, i) => {
+    const n = d.keys[i], size = sizeOf(name);
+    const track = new (size === 4 ? QuaternionKeyframeTrack : VectorKeyframeTrack)(name, d.times.subarray(at, at + n), d.values.subarray(to, to + n * size));
+    at += n;
+    to += n * size;
+    return track;
+  });
+  const clip = new AnimationClip(d.name, d.duration, tracks);
+  clip.userData = d.info;
+  return clip;
+}
 
 /** The kinds of array a game build holds, by the name each goes under in a packed block. */
 const KINDS = { f32: Float32Array, u8: Uint8Array, u16: Uint16Array, u32: Uint32Array } as const;
@@ -11,7 +58,7 @@ const pad4 = (n: number) => (n + 3) & ~3;
 /**
  * A game build as one block of bytes, to keep in a file or send to a client: everything `Flexoid.gameData` made, the
  * configuration it was made from included, so `Flexoid.fromGameData(unpackGame(bytes))` is that character with nothing
- * built. Twelve bytes of head (`FLXG`, a version, the length of what follows), the build as JSON with a place and a
+ * built. The further levels a build carries and the clips kept with it are in the block with it. Twelve bytes of head (`FLXG`, a version, the length of what follows), the build as JSON with a place and a
  * length where each array was, then the arrays as they are, each on a multiple of four bytes. Nothing is compressed:
  * the atlas is most of it and packs to a fraction with gzip or brotli, which is the transport's to do.
  */

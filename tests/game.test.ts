@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { Box3, DataTexture, Mesh, MeshStandardMaterial, Object3D, Raycaster, SkinnedMesh, Vector3 } from 'three';
+import { Box3, DataTexture, Euler, Mesh, MeshStandardMaterial, Object3D, Ray, Raycaster, SkinnedMesh, Vector3 } from 'three';
 import '../src/node';
-import { spread } from '../src/game/bake';
+import { spread, SWINGS, swings, swung } from '../src/game/bake';
 import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
 import { Lie, thin, ThinMesh } from '../src/game/simplify';
 import { BONE_NAMES, BuildWorker, CARRY_NAMES, CarryId, CONDITIONS, exportGLB, EYE_SHAPES, FACE_SHAPES, HEAD_SHAPES, Flexoid, FlexoidConfig, gameBuffers, gameMeshes, gameSettings, INK_ID, localWorker, packGame, PRESETS, randomConfig, rng, SlotId, SLOTS, unpackGame } from '../src';
@@ -93,6 +93,75 @@ describe('game build', () => {
     const after = all(new Flexoid(config, { game: { lod: 3 } }));
     for (let k = 0; k < fresh.length; k++) expect(after[k]).toEqual(fresh[k]);
     for (const f of kept) f.dispose();
+  });
+
+  it('keeps the band of a skirt outside the skirt when both are thinned', () => {
+    // The band is rolled round the hem: an edge row, and one turned under. With its edge row thinned away it ends inside
+    // the skirt and its lower half is behind the cloth (the Innkeeper at level 2, and at level 1 once other lines cost more).
+    const config = { ...PRESETS.Innkeeper, parts: { ...PRESETS.Innkeeper.parts, bottom: { id: 'longskirt', colors: { main: '#0000ff', band: '#ff0000' } } } };
+    for (const lod of [1, 2] as const) {
+      const f = new Flexoid(config, { game: { lod } });
+      const K = f.rig.K, g = f.getMeshes('game' as any)[0].geometry, ix = g.index!, p = g.getAttribute('position'), n = g.getAttribute('normal'), c = g.getAttribute('color');
+      const of = (i: number) => (c.getX(i) > 4 * Math.max(c.getY(i), c.getZ(i)) + 0.02 ? 2 : c.getZ(i) > 4 * Math.max(c.getX(i), c.getY(i)) + 0.02 ? 1 : 0);
+      const at = (i: number) => new Vector3().fromBufferAttribute(p, i), facing = (i: number) => new Vector3().fromBufferAttribute(n, i);
+      const band: number[][] = [], skirt: Vector3[][] = [];
+      for (let t = 0; t < ix.count; t += 3) {
+        const v = [ix.getX(t), ix.getX(t + 1), ix.getX(t + 2)];
+        if (Math.min(...v.map((i) => p.getY(i))) > 0.45 * K) continue;
+        if (v.some((i) => of(i) === 2)) band.push(v);
+        else if (v.every((i) => of(i) === 1)) skirt.push(v.map(at));
+      }
+      // from the corners and the middle of every triangle of the band, along its facing: the skirt is behind it, not in front
+      const ray = new Ray(), hit = new Vector3();
+      let looked = 0, through = 0;
+      for (const v of band) {
+        const mid = at(v[0]).add(at(v[1])).add(at(v[2])).divideScalar(3), out = facing(v[0]).add(facing(v[1])).add(facing(v[2])).normalize();
+        for (const [o, d] of [[at(v[0]), facing(v[0])], [at(v[1]), facing(v[1])], [at(v[2]), facing(v[2])], [mid, out]]) {
+          let near = Infinity;
+          for (const way of [1, -1]) {
+            ray.set(o, d.clone().multiplyScalar(-way).normalize());
+            for (const [a, b, e] of skirt) if (ray.intersectTriangle(a, b, e, false, hit) && o.distanceTo(hit) < Math.min(0.03 * K, Math.abs(near))) near = way * o.distanceTo(hit);
+          }
+          if (Number.isFinite(near)) looked++;
+          if (near < 0) through++;
+        }
+      }
+      expect(looked, `level ${lod}: points of the band over the skirt`).toBeGreaterThan(100);
+      expect(through, `level ${lod}: points of the band with the skirt in front of them`).toBe(0);
+      f.dispose();
+    }
+  });
+
+  it('keeps the lining of a hood inside its cloth when both are thinned', () => {
+    // The two are 6 mm apart, meshes of one part, and the lining has fewer rows: thinned each for itself, it came through
+    // the back of the Nomad's hood as dark patches (9 mm out at 52 of 141 points at level 2).
+    const config = { ...PRESETS.Nomad, parts: { ...PRESETS.Nomad.parts, cape: { id: 'hooded', colors: { main: '#ff0000', lining: '#0000ff' } } } };
+    const f = new Flexoid(config, { game: { lod: 2 } });
+    const K = f.rig.K, g = f.getMeshes('game' as any)[0].geometry, ix = g.index!, p = g.getAttribute('position'), n = g.getAttribute('normal'), c = g.getAttribute('color');
+    const of = (i: number) => (c.getX(i) > 4 * Math.max(c.getY(i), c.getZ(i)) + 0.02 ? 2 : c.getZ(i) > 4 * Math.max(c.getX(i), c.getY(i)) + 0.02 ? 1 : 0);
+    const at = (i: number) => new Vector3().fromBufferAttribute(p, i), facing = (i: number) => new Vector3().fromBufferAttribute(n, i);
+    const cloth: Vector3[][] = [], lining: number[][] = [];
+    for (let t = 0; t < ix.count; t += 3) {
+      const v = [ix.getX(t), ix.getX(t + 1), ix.getX(t + 2)];
+      if (Math.min(...v.map((i) => p.getY(i))) < (f.rig.dims.shoulderY + 0.08) * K) continue;
+      if (v.every((i) => of(i) === 2)) cloth.push(v.map(at));
+      else if (v.every((i) => of(i) === 1)) lining.push(v);
+    }
+    // the lining faces the head: from its points behind the ears, the way it faces, there is no cloth
+    const ray = new Ray(), hit = new Vector3();
+    let looked = 0, deep = 0;
+    for (const v of lining) {
+      const mid = at(v[0]).add(at(v[1])).add(at(v[2])).divideScalar(3), inward = facing(v[0]).add(facing(v[1])).add(facing(v[2])).normalize();
+      for (const [o, d] of [[at(v[0]), facing(v[0])], [at(v[1]), facing(v[1])], [at(v[2]), facing(v[2])], [mid, inward]]) {
+        if (o.z > f.rig.dims.headZ * K) continue;
+        looked++;
+        ray.set(o, d.clone().normalize());
+        for (const [a, b, e] of cloth) if (ray.intersectTriangle(a, b, e, false, hit) && o.distanceTo(hit) < 0.015 * K) deep = Math.max(deep, o.distanceTo(hit));
+      }
+    }
+    expect(looked, 'points of the lining behind the ears').toBeGreaterThan(60);
+    expect(deep / K, 'how far the lining stands outside the cloth').toBeLessThan(0.003);
+    f.dispose();
   });
 
   it('keeps a cloak and its lining each on its own side when both are thinned', () => {
@@ -452,6 +521,27 @@ describe('game build', () => {
     expect([...under.hidden[0], ...under.hidden[1]]).toEqual([1, 1, 0, 0]);
   });
 
+  it('takes for a cover what stands off further than a layer lies, where it goes with what is under it', () => {
+    // the skirt of a thick coat stands 4 cm off the seat it is cut over: nothing of the seat is seen, though no layer lies that far off
+    const quad = (id: number, z: number, lo: number, hi: number, bone: number): CoverMesh => ({
+      pos: new Float32Array([lo, lo, z, hi, lo, z, hi, hi, z, lo, hi, z]),
+      nor: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+      idx: [0, 1, 2, 0, 2, 3],
+      piece: new Int32Array(4).fill(id),
+      solid: true,
+      si: new Uint16Array(16).fill(bone),
+      sw: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]),
+    });
+    const hidden = (over: CoverMesh, far?: number) => {
+      const meshes = [quad(1, 0, 0, 0.1, 1), over];
+      return [...findCovered(new Field(meshes, 0.0225), meshes, 0.03, [0.01, 0.035], new Set(), far).hidden[0]];
+    };
+    expect(hidden(quad(2, 0.04, -0.05, 0.15, 1)), 'no layer lies there').toEqual([0, 0]);
+    expect(hidden(quad(2, 0.04, -0.05, 0.15, 1), 0.06), 'a cover that goes where the seat goes').toEqual([1, 1]);
+    expect(hidden(quad(2, 0.04, -0.05, 0.15, 2), 0.06), 'one that swings on another bone').toEqual([0, 0]);
+    expect(hidden(quad(2, 0.07, -0.05, 0.15, 1), 0.06), 'and one too far off for either').toEqual([0, 0]);
+  });
+
   it('knows which surfaces lie on each other as layers', () => {
     const quad = (id: number, z: number, o: { down?: boolean; loose?: boolean } = {}): CoverMesh => ({
       pos: new Float32Array([0, 0, z, 0.1, 0, z, 0.1, 0.1, z, 0, 0.1, z]),
@@ -479,6 +569,10 @@ describe('game build', () => {
     // but the two faces of one hanging sheet are under each other: a cloak 7 mm in front of its lining
     const cloak = links([quad(1, 0.007, { loose: true }), quad(2, 0, { down: true, loose: true })]);
     expect([cloak.above, cloak.under]).toEqual([[false, false], [true, true]]);
+    // and a part's own band on its hanging cloth is sewn to it and knows the cloth under it; a band of another part's does not
+    const sewn = (k: number) => links([{ ...quad(1, 0, { loose: true }), kin: 3 }, { ...quad(2, 0.003, { loose: true }), kin: k }]);
+    expect([sewn(3).above, sewn(3).under]).toEqual([[false, false], [false, true]]);
+    expect([sewn(4).above, sewn(4).under]).toEqual([[false, false], [false, false]]);
     // not a cloak hanging in front of a skirt (two sheets, facing the same way), nor one against a wall that does not hang
     expect(links([quad(1, 0.007, { loose: true }), quad(2, 0, { loose: true })]).under).toEqual([false, false]);
     expect(links([quad(1, 0.007, { loose: true }), quad(2, 0, { down: true })]).under[0]).toBe(false);
@@ -578,6 +672,46 @@ describe('game build', () => {
     };
     expect(hoop(20), 'a ring of three sides').toEqual([18, 3]);
     expect(hoop(12), 'or none of it').toEqual([0, 0]);
+  });
+
+  it('keeps the line a pose of the figure folds a surface at, over one it only bends at as it stands', () => {
+    // a strip of seven rows, all but flat as it is built (a low ridge at row 1); in a stride it folds at row 3
+    const R = 7, pos: number[] = [], fold: number[] = [], idx: number[] = [];
+    for (let r = 0; r < R; r++) for (let c = 0; c < 2; c++) {
+      pos.push(c * 0.1, r * 0.05, r === 1 ? 0.002 : 0);
+      fold.push(c * 0.1, r * 0.05, 0.05 * (1 - Math.abs(r - 3) / 3));
+    }
+    for (let r = 0; r + 1 < R; r++) idx.push(r * 2, r * 2 + 1, r * 2 + 3, r * 2, r * 2 + 3, r * 2 + 2);
+    const sw = new Float32Array(R * 8);
+    for (let v = 0; v < R * 2; v++) sw[v * 4] = 1;
+    const rows = (poses?: number[][]) => [...new Set([...thin([{ pos, si: new Uint16Array(R * 8), sw, idx, grids: [0, R, 2], poses }], 4, 0.1).idx[0]].map((v) => v >> 1))].sort();
+    expect(rows(), 'as it stands').toEqual([0, 1, 6]);
+    expect(rows([fold]), 'held to the stride').toEqual([0, 3, 6]);
+  });
+
+  it('holds a thinned surface to poses that are where the skeleton takes the same turns', () => {
+    const f = new Flexoid({ parts: { top: 'parka', bottom: 'jeans' } });
+    const K = f.rig.K, poses = swings(BONE_NAMES.flatMap((b) => f.rig.joints[b].toArray().map((x) => x * K)));
+    const meshes = ['top_main', 'bottom_main', 'body_skin'].map((n) => f.object.getObjectByName(n) as SkinnedMesh), v = new Vector3();
+    const bones = new Map(meshes[0].skeleton.bones.map((b) => [b.name, b]));
+    expect(poses.length).toBe(SWINGS.length);
+    SWINGS.forEach((pose, k) => {
+      for (const b of bones.values()) b.quaternion.identity();
+      for (const [name, x, y, z] of pose) bones.get(name)!.quaternion.setFromEuler(new Euler((x * Math.PI) / 180, (y * Math.PI) / 180, (z * Math.PI) / 180, 'XYZ'));
+      f.object.updateMatrixWorld(true);
+      let off = 0, moved = 0;
+      for (const m of meshes) {
+        const p = m.geometry.getAttribute('position'), mine = swung(p.array, m.geometry.getAttribute('skinIndex').array, m.geometry.getAttribute('skinWeight').array, poses[k]);
+        for (let i = 0; i < p.count; i += 7) {
+          m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld);
+          off = Math.max(off, Math.hypot(v.x - mine[i * 3], v.y - mine[i * 3 + 1], v.z - mine[i * 3 + 2]));
+          moved = Math.max(moved, Math.hypot(v.x - p.getX(i), v.y - p.getY(i), v.z - p.getZ(i)));
+        }
+      }
+      expect(off, `pose ${k}`).toBeLessThan(1e-5);
+      expect(moved, `pose ${k} is a pose`).toBeGreaterThan(0.25);
+    });
+    f.dispose();
   });
 
   it('keeps a thinned layer clear of the one under it, and takes it down with a layer that goes down', () => {
@@ -930,5 +1064,177 @@ describe('worker', () => {
     await f.setPart('hat', 'wizard').ready;
     expect(gone.stats().meshes).toBe(0);
     expect(listeners.size).toBe(1);
+  });
+});
+
+describe('levels', () => {
+  const ladder = [1, 2, 3].map((lod) => ({ lod: lod as 1 | 2 | 3, bones: 'few' as const, face: true }));
+  const config: FlexoidConfig = { ...PRESETS.Footman, body: { ...PRESETS.Footman.body, height: 1.62 } };
+  const world = (f: Flexoid) => (f.object.updateMatrixWorld(true), BONE_NAMES.flatMap((n) => f.getBone(n).matrixWorld.toArray()));
+  const game = (f: Flexoid) => f.object.children.filter((o) => o instanceof SkinnedMesh) as SkinnedMesh[];
+
+  it('keeps several levels of one character in one block and changes between them with nothing built', () => {
+    const data = Flexoid.gameData(config, ladder, undefined, 'all');
+    // each is the build it would be alone, of the one configuration for the one skeleton, with the same carry points
+    expect(data.further!.length).toBe(2);
+    const alone = Flexoid.gameData(config, ladder[2], undefined, 'all');
+    for (const key of ['position', 'index', 'uv', 'skinIndex'] as const) expect(data.further![1].opaque[key], key).toEqual(alone.opaque[key]);
+    expect(data.further![1].atlas).toEqual(alone.atlas);
+    expect(data.further!.map((d) => d.source!.game.lod)).toEqual([2, 3]);
+    for (const d of data.further!) {
+      expect(d.source!.skeleton).toBe(data.source!.skeleton);
+      expect(d.carry).toEqual(data.carry);
+      expect(d.things!.map((t) => t.id)).toEqual(data.things!.map((t) => t.id));
+    }
+    const bytes = packGame(data);
+    const back = unpackGame(bytes);
+    expect(back.further!.map((d) => d.opaque.index.length)).toEqual(data.further!.map((d) => d.opaque.index.length));
+    expect(gameBuffers(back).length).toBe(1);
+
+    const posts: unknown[] = [];
+    const inner = localWorker(), worker: BuildWorker = { ...inner, postMessage: (m) => (posts.push(m), inner.postMessage(m)) };
+    const f = Flexoid.fromGameData(back, { worker });
+    expect(f.levels.map((l) => [l.lod, l.triangles, l.atlas, l.bones, l.face])).toEqual([[1, 8000, 1024, 'few', true], [2, 5000, 512, 'few', true], [3, 2500, 256, 'few', true]]);
+    expect(f.level).toBe(0);
+    expect(f.gameOptions!.lod).toBe(1);
+    const near = game(f), triangles = f.stats().triangles;
+    // in the middle of a run, a sword in the hand, a face on
+    const sword = f.thing('hipL')!;
+    f.hold(sword, 'R');
+    const run = f.play('Run');
+    f.expression.face = 'angry';
+    for (let i = 0; i < 12; i++) f.update(1 / 30);
+    const pose = world(f), time = run.time, grip = f.grips.R.matrixWorld.toArray();
+    const worn = (m: SkinnedMesh | undefined) => Object.keys(m!.morphTargetDictionary!).filter((n) => m!.morphTargetInfluences![m!.morphTargetDictionary![n]] > 0.05).sort();
+    const face = worn(near.find((m) => m.name === 'game_face'));
+    expect(face.length).toBeGreaterThan(1);
+
+    f.setLevel(2);
+    expect(f.level).toBe(2);
+    expect(f.gameOptions!.lod).toBe(3);
+    expect(f.stats().triangles).toBeLessThanOrEqual(2500);
+    expect(f.stats().game).toEqual(data.further![1].stats);
+    const far = game(f);
+    expect(far.map((m) => m.name).sort()).toEqual(near.map((m) => m.name).sort());
+    for (const m of far) {
+      expect(near).not.toContain(m);
+      expect(m.skeleton).toBe(f.skeleton);
+    }
+    for (const m of near) expect(m.parent).toBe(null);
+    expect(side(far[0].material as MeshStandardMaterial)).toBe(256);
+    // the pose, the clip, the hand and the face are where they were
+    expect(world(f)).toEqual(pose);
+    expect(f.grips.R.matrixWorld.toArray()).toEqual(grip);
+    expect(run.isRunning()).toBe(true);
+    expect(run.time).toBe(time);
+    expect(f.holding('R')).toBe(sword);
+    expect(worn(far.find((m) => m.name === 'game_face'))).toEqual(face);
+    // the sword in the hand is the far level's, on its picture
+    const blade = sword.children[0] as Mesh;
+    expect(blade.geometry.index!.array).toBe(back.further![1].things![0].arrays.index);
+    expect(blade.material).toBe(far.find((m) => m.name === 'game_opaque')!.material);
+    check(f, 'Footman at its third level');
+
+    // and back: the very meshes it had, their textures never let go
+    const pictures = new Set([...near, ...far].map((m) => (m.material as MeshStandardMaterial).map).filter(Boolean)), gone = new Set<unknown>();
+    expect(pictures.size).toBe(2);
+    for (const t of pictures) t!.addEventListener('dispose', () => gone.add(t));
+    f.setLevel(0);
+    expect(game(f).sort((a, b) => a.name.localeCompare(b.name))).toEqual([...near].sort((a, b) => a.name.localeCompare(b.name)));
+    expect(f.stats().triangles).toBe(triangles);
+    f.setLevel(1).setLevel(2).setLevel(0);
+    expect(gone.size).toBe(0);
+    expect(posts.length).toBe(0);
+    expect(() => f.setLevel(3)).toThrow(/Level 3 of a character with 3/);
+    expect(() => new Flexoid(config).setLevel(1)).toThrow(/full build/);
+    // one of another character is refused as a further level
+    const other = Flexoid.gameData({ ...config, parts: { ...config.parts, hat: 'wizard' } }, ladder[1], undefined, 'all');
+    expect(() => Flexoid.fromGameData({ ...alone, further: [other] })).toThrow(/another character/);
+    // all of it goes with the character
+    f.dispose();
+    expect(gone).toEqual(pictures);
+  });
+
+  it('builds a level that is not at hand, and builds the others again after a change', async () => {
+    const f = new Flexoid(config, { game: ladder });
+    expect(f.levels.length).toBe(3);
+    expect(print(f)).toBe(print(new Flexoid(config, { game: ladder[0] })));
+    f.setLevel(1);
+    expect(print(f)).toBe(print(new Flexoid(config, { game: ladder[1] })));
+    const mid = game(f), was = mid[0].geometry;
+    f.setLevel(0).setLevel(1);
+    expect(game(f)).toEqual(mid);
+    // a change: the level shown is made again, the other when it is next shown
+    f.setPart('hat', 'wizard');
+    expect(game(f)[0].geometry).not.toBe(was);
+    expect(print(f)).toBe(print(new Flexoid(f.toJSON(), { game: ladder[1] })));
+    f.setLevel(0);
+    expect(print(f)).toBe(print(new Flexoid(f.toJSON(), { game: ladder[0] })));
+    f.dispose();
+
+    // with a worker the level shown stays until the one asked for is there, and is then at hand
+    let posts = 0;
+    const inner = localWorker(), worker: BuildWorker = { ...inner, postMessage: (m) => (posts++, inner.postMessage(m)) };
+    const w = new Flexoid(config, { game: ladder, worker });
+    await w.ready;
+    const first = w.stats().triangles;
+    w.setLevel(2);
+    expect(w.level).toBe(2);
+    expect(w.stats().triangles).toBe(first);
+    await w.ready;
+    expect(w.stats().triangles).toBeLessThanOrEqual(2500);
+    expect(print(w)).toBe(print(new Flexoid(config, { game: ladder[2] })));
+    w.setLevel(0);
+    expect(w.stats().triangles).toBe(first);
+    // asked for and left again before it was sent: nothing is built
+    w.setLevel(1).setLevel(2);
+    await w.ready;
+    expect(posts).toBe(2);
+    // left while it is being made: kept for when it is asked for again
+    w.setLevel(1);
+    await Promise.resolve();
+    w.setLevel(0);
+    await w.ready;
+    expect(w.stats().triangles).toBe(first);
+    expect(posts).toBe(3);
+    w.setLevel(1);
+    expect(print(w)).toBe(print(new Flexoid(config, { game: ladder[1] })));
+    expect(posts).toBe(3);
+    w.dispose();
+  });
+
+  it('plays the clips kept with its build as they were kept, for as long as they are its own', () => {
+    const data = Flexoid.gameData({ ...config, leftHanded: true }, ladder[1], undefined, 'all', ['Sit', 'Write', 'DrawSword']);
+    expect(data.clips!.map((c) => [c.name, c.mirror])).toEqual([['Sit', false], ['Write', true], ['DrawSword', true]]);
+    const back = unpackGame(packGame(data));
+    const direct = new Flexoid({ ...config, leftHanded: true }, { game: ladder[1] });
+    const f = Flexoid.fromGameData(back);
+    for (const [i, name] of (['Sit', 'Write', 'DrawSword'] as const).entries()) {
+      const clip = f.getClip(name), baked = direct.getClip(name);
+      // of the arrays of the block, and the clip a bake gives
+      expect(clip.tracks[3].values.buffer, name).toBe(back.clips![i].values.buffer);
+      expect(clip.tracks.map((t) => [t.name, t.constructor.name])).toEqual(baked.tracks.map((t) => [t.name, t.constructor.name]));
+      expect(clip.tracks.map((t) => [...t.times, ...t.values])).toEqual(baked.tracks.map((t) => [...t.times, ...t.values]));
+      expect(clip.duration).toBe(baked.duration);
+      expect(clip.userData).toEqual(baked.userData);
+    }
+    expect(f.contacts('Sit')).toEqual(direct.contacts('Sit'));
+    expect(f.getClip('Write', false).tracks[3].values.buffer).not.toBe(back.clips![1].values.buffer);
+    // sat down in it, and up again
+    f.play('Sit');
+    for (let i = 0; i < 20; i++) f.update(1 / 30);
+    expect(f.getBone('Hips').position.y).toBeLessThan(direct.getBone('Hips').position.y * 0.8);
+    // they stay its own when the others are taken from somebody else, and through a change of colour
+    f.clipsFrom(new Flexoid(PRESETS.Knight));
+    expect(f.getClip('Sit').tracks[3].values.buffer).toBe(back.clips![0].values.buffer);
+    f.setColor('skin', '#8a5a3c');
+    expect(f.getClip('DrawSword').tracks[3].values.buffer).toBe(back.clips![2].values.buffer);
+    // another body bakes its own, and so does an outfit that keeps the sword elsewhere or not at all
+    f.setPart('belt', null);
+    expect(f.getClip('DrawSword').tracks[3].values.buffer).not.toBe(back.clips![2].values.buffer);
+    f.setBody({ height: 1.8 });
+    expect(f.getClip('Sit').tracks[3].values.buffer).not.toBe(back.clips![0].values.buffer);
+    expect(f.contacts('Sit')).not.toEqual(direct.contacts('Sit'));
+    f.dispose();
   });
 });

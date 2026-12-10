@@ -1089,7 +1089,7 @@ import { Flexoid, exportGLB } from 'flexoid';
 const glb = await exportGLB(new Flexoid({ parts: { top: 'hoodie' } }));
 ```
 
-The file contains the T-pose mesh, the skeleton with a grip point in each hand and a carry point wherever the outfit keeps a thing, the clips as named animations (each with its `CLIP_INFO` entry as extras: how it travels, what the hands hold, its moments, what it sits on and where this body touches that, whether it reads over a gait, where it takes a thing from), the textures and, with `face: true`, the face shapes as morph targets. A fully geared character is 4–7 MB of mesh and textures (60k–120k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all the clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
+The file contains the T-pose mesh, the skeleton with a grip point in each hand and a carry point wherever the outfit keeps a thing, the clips as named animations (each with its `CLIP_INFO` entry as extras: how it travels, what the hands hold, its moments, what it sits on and where this body touches that, whether it reads over a gait, where it takes a thing from), the textures and, with `face: true`, the face shapes as morph targets. A fully geared character is 5–7 MB of mesh and textures (75k–130k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all the clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
 
 ## For games: one mesh, one texture
 
@@ -1105,16 +1105,16 @@ scene.add(person.object);                                   // every level plays
 
 | Level | For | Triangles | Texture | Bones | Differs from the full build in |
 |---|---|---|---|---|---|
-| 0 | close-ups, portraits, a character screen | no budget: 44,000–80,000 | 2048 px, and two of 256 px | 65 | 0.00% of the picture (0.05%) |
-| 1, the default | the distance a game shows people at | 8,000 | 1024 px | 65 | 0.9% (2.7%) |
-| 2 | further off, small screens | 5,000 | 512 px | 47 | 1.7% (4.7%) |
-| 3 | a crowd | 2,500 | 256 px | 47 | 4.3% (10.0%) |
+| 0 | close-ups, portraits, a character screen | no budget: 47,000–96,000 | 2048 px, and two of 256 px | 65 | 0.00% of the picture (0.04%) |
+| 1, the default | the distance a game shows people at | 8,000 | 1024 px | 65 | 0.9% (2.8%) |
+| 2 | further off, small screens | 5,000 | 512 px | 47 | 1.9% (4.7%) |
+| 3 | a crowd | 2,500 | 256 px | 47 | 4.5% (9.7%) |
 
 The last column is how the levels are graded: by what is lost, not by a count. Every preset is drawn from three sides as the full build and as the game build, ink lines on, the figure about 500 px tall, and the pixels whose colour is off by more than a quarter of its range are counted: the median of the 177 views, the worst of them in brackets. Levels 2 and 3 are judged closer up here than they are meant to be seen.
 
-**Level 0 is the full build, baked.** It takes the character at its own `detail`, with every drawn line and the ink channel's seams and folds; leaves out the triangles that lie under another piece; and takes a row out of a surface only where that moves it by less than a fifth of a millimetre and leaves the painted shade as it was. No triangle count is aimed at: 11–35% of the full build's triangles go this way, nearly all of them out of sight. Every inked tile is in the atlas at the size the full build shows it (256 px a repeat) and the painted face at 1024 px. Two small textures beside the atlas say how rough and how metallic each spot is and what glows, so steel shines and lamps are lit as before. What is left of the difference: the face has no normal map.
+**Level 0 is the full build, baked.** It takes the character at its own `detail`, with every drawn line and the ink channel's seams and folds; leaves out the triangles that lie under another piece; and takes a row out of a surface only where that moves it by less than a fifth of a millimetre and leaves the painted shade as it was. No triangle count is aimed at: 10–40% of the full build's triangles go this way, nearly all of them out of sight. Every inked tile is in the atlas at the size the full build shows it (256 px a repeat) and the painted face at 1024 px. Two small textures beside the atlas say how rough and how metallic each spot is and what glows, so steel shines and lamps are lit as before. What is left of the difference: the face has no normal map.
 
-**Levels 1 to 3 are made for distance.** They build the character at half detail and without drawn lines (the head starts as fine as the configuration's, and keeps its lids, its brows and the width of its eyes however far it is thinned); leave out every triangle that lies under another piece (skin under clothes, a shirt under a jacket; loose cloth such as skirts and cloaks hides nothing, since it swings away); thin the rest row by row to the budget, giving up triangles where bones bend the least and keeping them longest on the face and on what is worn on it, and holding a hat, its band and the hair under it in their order; give each layer room over the coarser one under it (what a cover hides is tucked in, what lies on top is lifted); and pack the inked tiles, the face and the eyes into one atlas, shrunk to fit. They are one matte material: colours and the painted shading are in the vertex colours.
+**Levels 1 to 3 are made for distance.** They build the character at half detail and without drawn lines (the head starts as fine as the configuration's, and keeps its lids, its brows and the width of its eyes however far it is thinned); leave out every triangle that lies under another piece (skin under clothes, a shirt under a jacket; loose cloth such as skirts and cloaks hides nothing, since it swings away); thin the rest row by row to the budget, giving up triangles where bones bend the least and, at levels 1 and 2, where a stride, a crouch and a reach leave the surface as it was (so the skirt of a coat still covers the trousers in a run), keeping them longest on the face and on what is worn on it, and holding a hat, its band and the hair under it in their order; give each layer room over the coarser one under it (what a cover hides is tucked in, what lies on top is lifted); and pack the inked tiles, the face and the eyes into one atlas, shrunk to fit. They are one matte material: colours and the painted shading are in the vertex colours.
 
 **A sword or a pistol the outfit keeps has triangles of its own** at levels 1 to 3 (`thing`): thinned with the rest, a thing a few centimetres across is the first to go, a crossguard down to a sliver and a scabbard to a spike. It is thinned by itself to its budget instead, and what sheathes it keeps its shape round it. At home it is still part of the one mesh, and its triangles come out of the figure's budget. Taken out with `f.thing(id)` it is one stiff mesh beside the figure's, with the figure's material, and `f.stats().game.things` counts its triangles; the figure keeps its whole budget then. Level 0 thins a thing as it does everything else, by what is lost.
 
@@ -1139,21 +1139,21 @@ Level 0 against the full build at its default detail, files without clips:
 
 | | full: meshes | triangles | .glb | level 0: meshes | triangles | .glb | quantized |
 |---|---|---|---|---|---|---|---|
-| Astronaut | 42 | 57,672 | 3,929 KB | 2 | 48,954 | 2,470 KB | 2,205 KB |
-| Salvager | 54 | 82,478 | 5,276 KB | 2 | 70,078 | 3,661 KB | 3,275 KB |
-| Farmhand | 40 | 99,064 | 6,299 KB | 1 | 79,465 | 4,518 KB | 4,088 KB |
-| Woodsman | 48 | 86,914 | 5,716 KB | 1 | 57,880 | 3,539 KB | 3,224 KB |
+| Astronaut | 42 | 75,020 | 4,630 KB | 2 | 64,694 | 2,968 KB | 2,638 KB |
+| Salvager | 54 | 100,762 | 6,023 KB | 2 | 86,654 | 4,179 KB | 3,726 KB |
+| Farmhand | 40 | 116,670 | 7,023 KB | 1 | 92,314 | 4,934 KB | 4,448 KB |
+| Woodsman | 49 | 95,618 | 6,096 KB | 1 | 75,795 | 4,139 KB | 3,744 KB |
 
 Level 1 against the full build at detail 0.6:
 
 | | full: meshes | triangles | .glb | level 1: meshes | triangles | .glb | quantized |
 |---|---|---|---|---|---|---|---|
-| Astronaut | 42 | 32,705 | 2,959 KB | 2 | 7,990 | 555 KB | 497 KB |
-| Salvager | 54 | 55,886 | 4,252 KB | 2 | 7,975 | 609 KB | 547 KB |
-| Farmhand | 40 | 54,086 | 4,610 KB | 1 | 7,996 | 615 KB | 554 KB |
-| Woodsman | 48 | 46,392 | 4,185 KB | 1 | 7,995 | 542 KB | 490 KB |
+| Astronaut | 42 | 39,299 | 3,204 KB | 2 | 7,988 | 560 KB | 501 KB |
+| Salvager | 54 | 63,376 | 4,538 KB | 2 | 7,998 | 610 KB | 547 KB |
+| Farmhand | 40 | 60,703 | 4,859 KB | 1 | 7,995 | 612 KB | 551 KB |
+| Woodsman | 49 | 53,408 | 4,462 KB | 1 | 7,999 | 545 KB | 492 KB |
 
-Quantized, the same four are 278–345 KB at level 2 and 157–207 KB at level 3. (The Salvager is the one of the four with a bust: the cloth over it is kept as fine at low detail as at full, or one layer shows through the next, so her full build loses less to a lower `detail` than the others.) Twenty clips add about 0.8 MB to a file (0.5 MB with `bones: 'few'`), unless they are shared (below). `npx tsx scripts/dev/game-report.ts --lod 0` prints these tables for any presets and level.
+Quantized, the same four are 287–340 KB at level 2 and 159–207 KB at level 3. (The Salvager is the one of the four with a bust: the cloth over it is kept as fine at low detail as at full, or one layer shows through the next, so her full build loses less to a lower `detail` than the others.) Twenty clips add about 0.9 MB to a file (0.5 MB with `bones: 'few'`), unless they are shared (below). `npx tsx scripts/dev/game-report.ts --lod 0` prints these tables for any presets and level.
 
 What levels 1 to 3 give up: drawn lines and anything finer than their triangles; metal's shine, a lamp's glow and the face's normal map; and at low budgets the holes of torn cloth can close and a contact shadow becomes a flat tone. What level 0 costs: as many triangles as a full build nearly, and a 2048 px texture for each character (22 MB on a graphics card with its mipmaps, uncompressed).
 
@@ -1203,7 +1203,28 @@ It is a whole character: skeleton, clips, face, carry points and its things, and
 
 - The block is as big as its arrays, nearly all of it texture: 1.4 MB at level 2 with a face, 0.5 MB at level 3, 4.7 MB at level 1. Nothing in it is compressed, so `unpackGame` copies nothing (the arrays are views into the block) and a transport's own gzip takes it to 183 kB, 97 kB and 333 kB.
 - Make the build with `'all'` (or the list of carry points whose things will be drawn): a thing that is taken out of a build made without it builds the character again at that moment.
-- The clips are not in it; they are baked as they are first played, or taken from another (`clipsFrom`, below).
+- The clips are not in it unless they are asked for; they are baked as they are first played, or taken from another (`clipsFrom`, below). A fifth argument names clips to keep with the build as this character plays them: `Flexoid.gameData(config, game, undefined, 'all', ['Sit', 'Write'])`. A character made from it has those as they were kept and bakes nothing for them (a bake is 9 to 13 ms each on a handheld). It is for the clips that stay a body's own even where clips are shared: one that sits, one that takes a thing from where the outfit keeps it, one done at a table. A clip is 16 kB in the block, 8 kB through gzip. They are its own for as long as it has the body and the carry points they were baked for: after a change to either it bakes again. `character.clipData(names)` gives the same arrays for any character (`data.clips`), and `clipOf` makes a clip of one.
+
+### Several levels on one skeleton
+
+A game that shows a person near and far wants the levels on one skeleton, so the pose, the clip and what is in the hands carry over when the mesh changes. `game` as a list of options is that: one build for each, in one block, and one character that shows any of them.
+
+```ts
+const levels = [1, 2, 3].map((lod) => ({ lod, bones: 'few', face: true }));
+const data = Flexoid.gameData(config, levels, undefined, 'all');   // the first, with the others on it (data.further)
+const bytes = packGame(data);                                      // all of them in the one block
+
+const person = Flexoid.fromGameData(unpackGame(bytes));            // the first level shown; nothing is built
+person.levels;                                                     // the options of each, filled in
+person.setLevel(2);                                                // the third, by distance: every frame if need be
+```
+
+`setLevel(i)` changes the meshes and nothing else. The skeleton is the same object, so the clip goes on from the frame it is at, a hand keeps what it holds, and the face wears what it wore; the things the outfit keeps are those of the new level wherever they are, in the scabbard or in a hand. A level that came with the build, or was shown before, is there at once: its meshes and its texture stay on the card, and a change takes 10 to 25 µs in Node (the first change to a level makes its meshes, a millisecond or two, and the card takes its texture at the next frame). `new Flexoid(config, { game: levels })` is the same without a kept build: the first level is built, each other when it is first shown.
+
+- Each level is the very build it would be alone, with its own texture: a block of levels 2 and 3 is 2.0 MB (0.3 MB through gzip), of levels 1 to 3 6.8 MB (0.7 MB).
+- A change to the character (`setPart`, a colour, a thing taken out that the builds were made without) builds the level shown again and forgets the others, which are built when they are next shown. With a worker the level shown stays until the one asked for arrives; `ready` tells when.
+- Every level is skinned to the one skeleton with the same bind pose. Files are another matter: `exportGLB` writes the level shown, and a quantized file folds the box of its own mesh into its inverse bind matrices, so three such files do not share them (their joints, names and rest pose are the same).
+- A `PaintHold` holds the materials it was given: add the character again after the first change to a level (what is held stays held).
 
 ### Smaller files
 
