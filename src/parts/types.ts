@@ -366,15 +366,7 @@ export class Ctx {
     const base = defCols[tb.name.replace(/[LR]$/, '')] ?? 16;
     const r = o.rows ?? 18;
     const rows = typeof r === 'function' ? (t: number) => r(t) * this.detail : r * this.detail;
-    // whatever is worn over the shoulder or the hip moves with it the way the skin does, unless it brings weights of its own
-    let skin = o.skin;
-    if (!skin && (tb === this.t.torso || tb === this.t.armL || tb === this.t.armR)) {
-      const ss = (this.shoulder ??= shoulderSkin(this)), hs = this.hip;
-      skin = tb === this.t.torso ? (s, _k, _th, _t, p) => (ss.torso(s, p), hs.torso(s, p)) : (s, _k, _th, _t, p) => ss.arm(s, p);
-    } else if (!skin && (tb === this.t.legL || tb === this.t.legR)) {
-      const hs = this.hip;
-      skin = (s, _k, _th, _t, p) => hs.leg(s, p);
-    }
+    const skin = o.skin ?? this.held(tb);
     const sink = this.m(channel);
     let cols = o.cols ?? base;
     let dense: typeof rows = rows;
@@ -418,6 +410,17 @@ export class Ctx {
         if (stumpCap(sink, cut.cap, opts, opts.cols ?? 16)) this.capped.set(sink, [...(this.capped.get(sink) ?? []), from, sink.count]);
       }
     });
+  }
+  /**
+   * Whatever is worn over the shoulder or the hip moves with it the way the skin does: the weights of a piece on
+   * `tb` that brings none of its own, for a loft made past `Ctx.loft` (a seam on a trouser leg).
+   */
+  held(tb: Tube): LoftOpts['skin'] {
+    const hs = this.hip;
+    if (tb === this.t.legL || tb === this.t.legR) return (s, _k, _th, _t, p) => hs.leg(s, p);
+    if (tb !== this.t.torso && tb !== this.t.armL && tb !== this.t.armR) return undefined;
+    const ss = (this.shoulder ??= shoulderSkin(this));
+    return tb === this.t.torso ? (s, _k, _th, _t, p) => (ss.torso(s, p), hs.torso(s, p)) : (s, _k, _th, _t, p) => ss.arm(s, p);
   }
   /** The columns of the last long piece lofted on the torso: where its flat faces begin, and how wide they are (see piping). */
   facets: { from: number; step: number } | null = null;

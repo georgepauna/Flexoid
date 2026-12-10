@@ -2,7 +2,7 @@ import { DEG, smoothstep, TAU } from '../core/math';
 import { ball, facing } from '../core/prims';
 import { Vector3 } from 'three';
 import { Ctx, registerPart } from './types';
-import { BACK, band, creases, finer, FRONT, INK, joint, LAYER, legCover, near, patch, piping, pleatLines, ridge, rivets, seat, seatCover, skinAt, skirt, skirtLines, Stroke, strokes, trouserLegs, TRUNK, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, creases, finer, FRONT, INK, joint, LAYER, legCover, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, seat, seatCover, skinAt, skirt, skirtLines, Stroke, strokes, trouserLegs, TRUNK, underBriefs, underBriefsCovers } from './util';
 import { Tube } from '../core/tube';
 import { FRONT_POCKETS, keepOn, SEAT_POCKETS } from './pockets';
 
@@ -309,7 +309,7 @@ registerPart({
     underBriefs(c, 'main');
     const top = torso.m('belt', 0.035);
     const slip = c.has('top', 'skirted');
-    const shape = { top: torso.sOf(top), hem: 0.13, offset: LAYER.bottom, flare: slip ? 0.3 : 0.4, pleats: 7, pleatDepth: slip ? 0.012 : 0.036, sharp: !slip, cols: 56, clear: slip ? 0.006 : undefined };
+    const shape = { top: torso.sOf(top), hem: 0.13, offset: LAYER.bottom, flare: slip ? 0.3 : 0.4, pleats: 7, pleatDepth: slip ? 0.012 : 0.036, sharp: !slip, cols: 56, clear: slip ? 0.006 : undefined, ...OWN_THIGH };
     skirt(c, 'main', shape);
     skirt(c, 'band', { ...shape, range: [0.93, 1], extra: 0.003 });
     band(c, 'band', 'torso', top - 0.04, top + 0.004, LAYER.bottom, 0.0045);

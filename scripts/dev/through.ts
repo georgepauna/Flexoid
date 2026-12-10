@@ -49,28 +49,43 @@ function posed(f: Flexoid, slot: 'top' | 'bottom' | 'body', lo: number, hi: numb
   });
 }
 
+const ray = new Raycaster();
+const first = (meshes: Mesh[]): number => meshes.reduce((d, m) => Math.min(d, ray.intersectObject(m, false)[0]?.distance ?? Infinity), Infinity);
+/** The top of `f` and what is under it round the hips, as it stands now, and a ray in at them: from `a` degrees round the body, `y` over the hip joints. */
+function hipsOf(f: Flexoid) {
+  const K = f.rig.K;
+  f.object.updateMatrixWorld(true);
+  // between the hip joints, wherever the clip has them
+  const hips = f.getBone('LeftUpperLeg').getWorldPosition(new Vector3()).add(f.getBone('RightUpperLeg').getWorldPosition(new Vector3())).multiplyScalar(0.5);
+  const lo = hips.y - 0.34 * K, hi = hips.y + 0.1 * K;
+  const over = posed(f, 'top', lo, hi), under = [...posed(f, 'bottom', lo, hi), ...posed(f, 'body', lo, hi)];
+  return {
+    over,
+    under,
+    aim(a: number, y: number): void {
+      const dir = new Vector3(-Math.cos((a * Math.PI) / 180), 0, -Math.sin((a * Math.PI) / 180));
+      ray.set(new Vector3(hips.x, hips.y + y * K, hips.z).addScaledVector(dir, -0.6 * K), dir);
+      ray.far = 0.6 * K;
+    },
+    done: () => [...over, ...under].forEach((m) => m.geometry.dispose()),
+  };
+}
+
 /** What of the trousers and the skin comes through the top of `f` round the hips, at these fractions of a clip. `step`: degrees between rays. */
 export function through(f: Flexoid, clip: ClipName, times: number[], step = 5): Through {
-  const K = f.rig.K, ray = new Raycaster(), length = f.getClip(clip).duration;
-  const first = (meshes: Mesh[]): number => meshes.reduce((d, m) => Math.min(d, ray.intersectObject(m, false)[0]?.distance ?? Infinity), Infinity);
+  const K = f.rig.K, length = f.getClip(clip).duration;
   const out: Through = { rays: 0, count: 0, by: [0, 0, 0, 0], worst: 0, where: '' };
   for (const u of times) {
     f.play(clip, { fade: 0 });
     f.mixer.setTime(u * length);
-    f.object.updateMatrixWorld(true);
-    // between the hip joints, wherever the clip has them
-    const hips = f.getBone('LeftUpperLeg').getWorldPosition(new Vector3()).add(f.getBone('RightUpperLeg').getWorldPosition(new Vector3())).multiplyScalar(0.5);
-    const lo = hips.y - 0.34 * K, hi = hips.y + 0.1 * K;
-    const over = posed(f, 'top', lo, hi), under = [...posed(f, 'bottom', lo, hi), ...posed(f, 'body', lo, hi)];
+    const h = hipsOf(f);
     for (let y = 0.06; y >= -0.3; y -= 0.01) {
       for (let a = 0; a < 360; a += step) {
-        const dir = new Vector3(-Math.cos((a * Math.PI) / 180), 0, -Math.sin((a * Math.PI) / 180));
-        ray.set(new Vector3(hips.x, hips.y + y * K, hips.z).addScaledVector(dir, -0.6 * K), dir);
-        ray.far = 0.6 * K;
-        const dOver = first(over);
+        h.aim(a, y);
+        const dOver = first(h.over);
         if (dOver === Infinity) continue;
         out.rays++;
-        const deep = (dOver - first(under)) / K;
+        const deep = (dOver - first(h.under)) / K;
         // (a knee lifted in front of the body is not through anything: only what is just outside the cloth counts)
         if (deep <= 0.0005 || deep > 0.06) continue;
         out.count++;
@@ -78,9 +93,27 @@ export function through(f: Flexoid, clip: ClipName, times: number[], step = 5): 
         if (deep > out.worst) (out.worst = deep), (out.where = `${a}° round, ${(-y * 100).toFixed(0)} cm under the hip joints, at ${u.toFixed(2)} of the clip`);
       }
     }
-    for (const m of [...over, ...under]) m.geometry.dispose();
+    h.done();
   }
   return out;
+}
+
+/**
+ * How far the top of `f` stands off what is under it round the hips, as `f` stands now: the least and the most, in
+ * reference metres, over these heights from the hip joints and these angles round the body (0 the left, 90 the front).
+ */
+export function standoff(f: Flexoid, heights: number[], angles: number[]): [number, number] {
+  const h = hipsOf(f);
+  let least = Infinity, most = -Infinity;
+  for (const y of heights) {
+    for (const a of angles) {
+      h.aim(a, y);
+      const off = (first(h.under) - first(h.over)) / f.rig.K;
+      if (Number.isFinite(off)) (least = Math.min(least, off)), (most = Math.max(most, off));
+    }
+  }
+  h.done();
+  return [least, most];
 }
 
 if (process.argv[1]?.replace(/\\/g, '/').endsWith('scripts/dev/through.ts')) {
