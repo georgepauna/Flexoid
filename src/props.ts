@@ -533,9 +533,6 @@ reg({
   },
 });
 
-export const PROP_IDS = [...DEFS.keys()];
-
-/** The props as plain JSON, for a tool or a model that picks one without seeing it: what each is, how a hand has it, and its colours. `clipsOf(id)` says which clips were drawn with it. */
 reg({
   id: 'sack',
   label: 'Sack',
@@ -593,6 +590,9 @@ reg({
   },
 });
 
+export const PROP_IDS = [...DEFS.keys()];
+
+/** The props as plain JSON, for a tool or a model that picks one without seeing it: what each is, how a hand has it, and its colours. `clipsOf(id)` says which clips were drawn with it. */
 export const describeProps = (): { id: PropId; label: string; about: string; grip: PropDef['grip']; fingers: boolean | 'pinch'; hangs?: true; channels: Record<string, { label: string; color: string; kind: string }> }[] =>
   listProps().map((p) => ({ id: p.id, label: p.label, about: p.about, grip: p.grip, fingers: propFingers(p), ...(p.hangs ? { hangs: true as const } : {}), channels: Object.fromEntries(Object.entries(p.channels).map(([k, c]) => [k, { label: c.label, color: c.color, kind: c.kind ?? 'cloth' }])) }));
 
