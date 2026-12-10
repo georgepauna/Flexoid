@@ -375,7 +375,7 @@ in for every flexoid's own `update`:
 |---|---|
 | `place(x, z, yaw)` | there at a stroke |
 | `stand(name)` | how it stands, sits or lies from now on when it has nothing else to do (a looping clip; default `Idle`) |
-| `play(name, { hold, then })` | a one-shot with the whole body, then the stance again; a clip with `CLIP_INFO.into` goes on into that and stays (the stance is kept for later); a looping clip is `stand` |
+| `play(name, { hold, then })` | a one-shot with the whole body, then the stance again; a clip with `CLIP_INFO.into` goes on into that and stays (the stance is kept for later); a looping clip (`Wave`, `Talk`, `Write`) is not played out: it becomes the stance as by `stand`, `null` comes back and `then` is never called, unless `loop: false`, which plays it once round |
 | `goTo(x, z, { pace, face, care, straight, then })` | walks there round `cast.solids`, then turns to `face` (radians, or a `Sight`); one who sits gets up first |
 | `turnTo(face, then)` | on the spot: under 14° a shuffle with no clip, more with `TurnLeft`/`TurnRight` once or several times, the yaw spread evenly over them; one who sits gets up first |
 | `sit(on, { seat, pace, care, now, then, fail })` | walks to the front of a seat, turns its back to it and sits down (`SitDown` into `Sit`); `on` is a thing that says where it is sat on (`handled(chair, { seats })`; `seat`: which, default the nearest that is nobody else's) or a bare `Seat`; `now` seats it at a stroke (and `then` at once); a seat with `tuck` is then drawn in; `fail('taken')` where the seat is somebody else's |
@@ -394,7 +394,7 @@ in for every flexoid's own `update`:
 | `cast.free(thing)` | out of whoever's hand has it, to stay where it is (a thing knocked away, a hand that lets go in a clip) |
 | `cast.holder(thing)` | who has it in a hand, if anybody |
 | `cast.reset()` | everyone with nothing to do and nothing in hand, standing in their stance where they are (one who sat, before its seat); the scene's things are not moved |
-| `cast.remove(p)` | out of the cast, what its hands had let go of where they had it (`freed`), a `give` with it given up on (`fail`), a bench it drew in left to another on it, and the flexoid's eyes, hands, arms, head, trunk and feet the clip's again |
+| `cast.remove(p)` | out of the cast, what its hands had let go of where they had it (`freed`), a `give` with it given up on (`fail`), a bench it drew in left to another on it, and the flexoid's eyes, hands, arms, head, trunk and feet the clip's again; the figure is not reset: it stays where it was, in the clip it was playing (one that sat still sits), and its `update` is the game's to call again |
 | `cast.on(fn)` | told of everything that happens, at the end of each `update` (`cast.events` has the last frame's) |
 
 `fixed = true` is for one who sits or lies on something: it is not pushed, not kept out of solids (its chair is one)
@@ -605,6 +605,22 @@ being followed. `sit(seat)` sits down from where it stands, so it is led to `sea
 `now`); seated, and while sitting down or getting up, it stays with its seat whatever it is led to, and after `rise`
 it goes from where it got up. `place` every frame is not a way to do any of this: it ends what plays, starts the legs
 over and lets go of the feet each time, takes a sitter off its seat and looks straight ahead again.
+
+**From afar.** A figure a few dozen pixels high does not need all of this every frame, and three switches say so,
+each by itself: `performer.planting = false` leaves the feet to the clip (no ground lookups, no leg solves; a led walk
+slides a little), `flexoid.expression.on = false` leaves the face as it is, and `performer.every = 3` poses it every
+third `cast.update` only. With `every` over 1 the place, the way it faces, the others' way round it and what its hands
+have are still seen to every frame (`think`, the first lines of `settle`, `carry`), so it glides evenly; the clip,
+the face, the look, the reach and the gestures move on when its turn comes, by all the time since they last did
+(`unposed`). So a gait keeps its step (the stride is within a frame of a near one's after three seconds), every mark
+comes once and in order, and every `then` is called, each up to `every` frames late. Before another clip is played the
+one that is left is given what it is owed (`makeUp`), which is why no mark of it is lost, and the figure is posed in
+that frame whatever its turn, as it is in its first frame. The feet are the clip's while `every` is over 1, whatever
+`planting` says: held to the ground every third frame only they would stutter. Those of a cast take turns
+(`cast.frame` and the order they were added in), so twenty at `every = 3` are seven a frame. Twenty led figures from a
+level-2 build cost, in Node and of a near one's script: planting off 58 % less, the face off 23 % less, both 63 %,
+`every = 3` with the face off 81 %. Nothing here is the game's to call but `cast.update(dt)`: `think`, `settle` and
+`carry` stay internal, and which of them there are may change.
 
 **The look.** The eyes go to the thing (`expression.lookAt`), so they are there first and make up whatever the rest
 falls short by, including the head's own sway in the clip. Of the angle to it, the first 38° are the head's alone;

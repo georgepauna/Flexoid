@@ -6,6 +6,7 @@ import type { SeatInfo } from './contact';
 import type { GesturePart } from './layer';
 import type { ClipCarry } from '../carry';
 import type { FaceTrack } from '../expression';
+import type { PropId } from '../props';
 
 export type ClipGroup = 'Basics' | 'Move' | 'Traverse' | 'Talk' | 'Feel' | 'Act' | 'Work' | 'Fight' | 'Ranged';
 
@@ -25,6 +26,12 @@ export interface HandUse {
   to?: number;
   /** The thing is brought to the mouth: eaten or drunk from. */
   mouth?: true;
+  /** The prop the clip was drawn with, where the library makes one (`props.ts`; `Flexoid.propsFor(name)` makes it for a body). Left out: whatever the game has of the kind `thing` says. */
+  prop?: PropId;
+  /** Other props of the library's that this hand has in the same way: a slate where the clip was drawn with a clipboard (`propsFor(name, { prefer: ['slate'] })`). */
+  also?: PropId[];
+  /** The thing hangs from the fist and is let hang (a pail by its bail): `propsFor` has it held with `hangs`, so that it hangs straight down over any gait. */
+  hangs?: true;
 }
 
 /**
@@ -82,6 +89,8 @@ export interface ClipInfo {
    * is baked for the body's own size: a small body reaches up to what a tall one bends to.
    */
   world?: ClipPlace[];
+  /** Posed to a thing of its own size that is in the hands, with no place in the world to name (a spade of a metre, the spout of a kettle over a cup): baked for the body's own size, as a clip with `world` is. */
+  sized?: boolean;
   /** Its arms and head read over a gait too (a wave over a walk): which of them to lay over, one arm, both, the head alone, or all above the hips ('upper': a draw, where the trunk goes with the arm). Left out where the whole body is the gesture. */
   gesture?: GesturePart;
   /** The clip's moments, in order: footfalls, the blow landing, the hand on the thing. Left out where it has none. */

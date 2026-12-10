@@ -17,6 +17,7 @@ import { fromFront, hairOffsetAt, noseAt, onHead, smooth, stand } from './hair';
 import { gapOf, hoop, meridian, overTop } from './hats';
 import { armCover, bodice, bustLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, torsoCover } from './tops';
 import { bent, block as cut, holster, holsterFrame, pocket } from './things';
+import { DATAPAD, drawProp, PALM as HELD_PALM } from '../props';
 import { Ctx, themed } from './types';
 import { BACK, band, creases, finer, FRONT, INK, LAYER, legCover, near, patch, ridge, seat, seatCover, trouserLegs, piping, shoulderCaps, shoulderLift, skinAt, Stroke, strokes, topEase, topLayer, torsoEase, torsoStrokes } from './util';
 
@@ -1618,6 +1619,50 @@ const sized = (m: Matrix4, x: number, y: number, z: number): Matrix4 => m.clone(
 const ROT_X = new Matrix4().makeRotationX(90 * DEG);
 
 registerPart({
+  id: 'rank',
+  slot: 'shoulders',
+  label: 'Rank slides & badge',
+  channels: {
+    main: { label: 'Slides', color: '#1f2a44' },
+    bars: { label: 'Bars', color: '#d9c070', kind: 'metal' },
+    badge: { label: 'Badge', color: '#c9ccd2', kind: 'metal' },
+    ink: INK,
+  },
+  build(c) {
+    const arm = c.t.armL;
+    const t = c.t.torso;
+    const g = armGap(c) + 0.002;
+    const UP = 90 * DEG;
+    c.sides((side, sgn) => {
+      const tube = c.tube('arm', side);
+      const AL = tube.length;
+      const t0 = arm.m('shoulder', -0.052);
+      const t1 = arm.m('shoulder', 0.006);
+      // a cloth slide on the strap of each shoulder, with the bars of the rank across it
+      patch(c, 'main', tube, t0, t1, UP - 0.36, UP + 0.36, g, 0.0044, 4);
+      const bars = c.torn && sgn < 0 ? [] : c.ragged && sgn < 0 ? [0.034] : [0.02, 0.034];
+      for (const d of bars) patch(c, 'bars', tube, t0 + (d - 0.0042) / AL, t0 + (d + 0.0042) / AL, UP - 0.28, UP + 0.28, g + 0.0052, 0.002, 2);
+    });
+    // on the right breast of whatever top is worn (the left has the pocket): a name tape and, under it, a badge like a
+    // small shield with a bar across
+    if (!c.worn.top) return;
+    const ease = topEase(c);
+    const G = topLayer(c) + 0.0015;
+    const th = FRONT + 0.47;
+    const tt = t.m('chest', 0.03);
+    const at = on(t, tt, th, G + ease(th, tt));
+    const sk = skinAt(t, tt);
+    const m = frame(at, Y);
+    const P = (x: number, y: number, z = 0) => new Vector3(x, y, z).applyMatrix4(m);
+    box(c.m('main'), frame({ p: P(0, 0.019, 0.0008), n: at.n }, Y), [0.05, 0.0125, 0.0022], sk);
+    if (!c.ragged) for (const x of [-0.012, 0.003, 0.014]) box(c.m('ink'), frame({ p: P(x - 0.003, 0.019, 0.0022), n: at.n }, Y), [x < 0 ? 0.012 : 0.008, 0.0028, 0.0008], sk);
+    if (c.torn) return;
+    slab(c.m('badge'), { p: P(0, -0.008, 0), n: at.n }, Y, 0.03, 0.032, 0.0036, sk, { square: 0.8, taper: 0.3, rows: 4, cols: 8 });
+    box(c.m('bars'), frame({ p: P(0, -0.004, 0.0034), n: at.n }, Y), [0.019, 0.005, 0.0016], sk);
+  },
+});
+
+registerPart({
   id: 'powerpads',
   slot: 'shoulders',
   label: 'Power pauldrons',
@@ -1821,35 +1866,46 @@ registerPart({
   },
 });
 
+/** How far the datapad's sleeve stands off the hip: room for the fingers that go in behind the slate. */
+const SLEEVE_OFF = 0.005;
+/** And how far it is canted, degrees. */
+const SLEEVE_CANT = 38;
+
 registerPart({
   id: 'datapad',
   slot: 'hip',
   label: 'Datapad',
+  keeps: { hipL: 'datapad' },
   channels: {
     main: { label: 'Sleeve', color: '#3a3d45', kind: 'cloth' },
     trim: { label: 'Slate', color: '#17181b', kind: 'plastic' },
-    metal: { label: 'Clip', color: '#9aa0a8', kind: 'metal' },
+    metal: { label: 'Clip & bumpers', color: '#9aa0a8', kind: 'metal' },
     glow: { ...GLOW, label: 'Screen' },
   },
   build(c) {
     const skin = c.rigid('Hips');
-    // behind the left hip: a slate in an open sleeve, screen outwards
-    const m = hipClip(c, 'main', 'metal', -0.7, 0.05);
+    // behind the left hip: the library's datapad (`props.ts`) upright in an open sleeve, screen outwards. The sleeve
+    // stands off the hip on a padded back and has no side to the front: the hand of this side comes in level from
+    // there, its back to the hip and its fingers toward the spine behind the slate, the thumb over the screen, and
+    // has the slate lying on its palm as `TakeNotes` holds one when it turns it up before the body (`SlateTake`).
+    const { w: W, h: H, deep: T } = DATAPAD, off = SLEEVE_OFF;
+    const hand = clamp(c.d.handLen / (0.172 * 1.27), 0.8, 1.2);
+    // the slate's middle in the clip's frame, its top just under the keeper; and the sleeve is canted about it, the
+    // top toward the spine, as far as a hand that comes down to the hip from its shoulder is slanted there
+    const my = 0.044 - H / 2;
+    const m = hipClip(c, 'main', 'metal', -0.7, 0.05).multiply(xf([0, my, 0], [0, 0, -SLEEVE_CANT * DEG])).multiply(xf([0, -my, 0]));
     const P = inFrame(m);
-    const out = new Vector3(0, 0, 1).transformDirection(m);
-    const pt = (x: number, y: number, z: number): Pt => ({ p: P(x, y, z), n: out });
-    block(c.m('trim'), pt(0, -0.012, 0.003), Y, 0.078, 0.112, 0.011, skin, 0.9);
-    const g = lit(c, 'trim');
-    slab(c.m(g), pt(0, -0.002, 0.0135), Y, 0.064, 0.074, 0.002, skin, { square: 0.9, rows: 3, cols: 6 });
-    slab(c.m('main'), pt(0, -0.046, 0.001), Y, 0.09, 0.056, 0.018, skin, { square: 0.85, rows: 4, cols: 8 });
-    for (const s of [1, -1]) slab(c.m('main'), pt(s * 0.04, -0.004, 0.004), Y, 0.012, 0.09, 0.015, skin, { square: 0.85, rows: 4, cols: 6 });
-    if (c.ragged) {
-      const o = P(0.01 - 0.03 * c.rand(1), 0.01, 0.016);
-      for (let i = 0; i < 4; i++) {
-        const a = (i / 4 + 0.2 * c.rand(2 + i)) * TAU;
-        sweep(c.m('trim'), [o, P(0.012 * Math.cos(a), 0.012 * Math.sin(a) + 0.004, 0.016), P(clamp(0.03 * Math.cos(a + 0.3), -0.03, 0.03), clamp(0.034 * Math.sin(a + 0.3), -0.03, 0.034), 0.016)], 0.0009, skin, { cols: 4 });
-      }
-    }
+    const out = new Vector3(0, 0, 1).transformDirection(m), up = new Vector3(0, 1, 0).transformDirection(m), in_ = new Vector3(1, 0, 0).transformDirection(m);
+    const pt = (x: number, y: number, z: number): Pt => ({ p: P(x, y, z + off), n: out });
+    slab(c.m('main'), { p: P(0.012, my - 0.024, 0), n: out }, up, 0.07, 0.078, off - 0.002, skin, { square: 0.85, rows: 4, cols: 6 });
+    slab(c.m('main'), pt(0, my - H / 2 + 0.024, T / 2), up, W + 0.014, 0.06, T + 0.006, skin, { square: 0.85, rows: 4, cols: 8 });
+    slab(c.m('main'), pt(W / 2 + 0.001, my - 0.004, T / 2), up, 0.013, H - 0.036, T + 0.005, skin, { square: 0.85, rows: 4, cols: 6 });
+    // a tab with a snap over the top corner by the spine holds it in
+    slab(c.m('main'), pt(W / 2 - 0.016, my + H / 2 - 0.006, T + 0.001), up, 0.022, 0.034, 0.005, skin, { square: 0.85, rows: 3, cols: 5 });
+    box(c.m('metal'), frame(pt(W / 2 - 0.016, my + H / 2 - 0.012, T + 0.004), up), [0.009, 0.009, 0.003], skin);
+    const at = P(0, my, off + HELD_PALM * hand).addScaledVector(in_, -DATAPAD.at[0]).addScaledVector(up, -DATAPAD.at[1]);
+    c.keep('hipL', { bone: 'Hips', at, y: up, z: out, pull: [-0.02, 0.062, 0.004] }, (k) =>
+      drawProp('datapad', k, skin, (ch) => c.m(ch === 'glow' ? lit(c, 'trim') : ch === 'trim' ? 'metal' : 'trim'), { hand, worn: c.torn ? 3 : c.ragged ? 2 : 1 }));
   },
 });
 
@@ -2443,6 +2499,48 @@ registerPart({
 });
 
 // ---- arms ----------------------------------------------------------------------------
+
+registerPart({
+  id: 'armband',
+  slot: 'arms',
+  label: 'Duty armband',
+  channels: {
+    main: { label: 'Band', color: '#c8452f' },
+    stripe: { label: 'Stripes', color: '#ece8dc' },
+    badge: { label: 'Emblem', color: '#d9c070', kind: 'metal' },
+    ink: INK,
+  },
+  build(c) {
+    const arm = c.t.armL;
+    // on the right arm: the left is where a sleeve has its own patch or pocket
+    const tube = c.tube('arm', 'R');
+    const AL = tube.length;
+    const g = armGap(c) + 0.001;
+    const t = arm.m('bicep', 0.008);
+    const hw = 0.033 / AL;
+    // a broad band over whatever sleeve there is, with the emblem to the outside
+    gearStrap(c, 'main', tube, t - hw, t + hw, g, 0.0036);
+    for (const s of [1, -1]) {
+      if (c.ragged && s < 0) continue;
+      gearStrap(c, 'stripe', tube, t + s * hw * 0.66 - 0.004 / AL, t + s * hw * 0.66 + 0.004 / AL, g + 0.003, 0.0014);
+    }
+    // turned a little to the front, where it is seen
+    const OUT = 60 * DEG;
+    const b = on(tube, t, OUT, g + 0.0042);
+    const up = on(tube, t - 0.02 / AL, OUT, g).p.sub(on(tube, t + 0.02 / AL, OUT, g).p).normalize();
+    const sk = skinAt(tube, t);
+    const m = frame(b, up);
+    const P = (x: number, y: number, z = 0) => new Vector3(x, y, z).applyMatrix4(m);
+    if (c.torn) {
+      // the emblem is gone: the holes of its stitching are left
+      for (const [x, y] of [[-0.011, 0.012], [0.011, 0.012], [-0.008, -0.01], [0.008, -0.01], [0, -0.016]]) ball(c.m('ink'), xf([0, 0, 0], [0, 0, 0], 0.0019).setPosition(P(x, y, 0.0006)), sk, { rows: 2, cols: 4 });
+      return;
+    }
+    // a shield with a chevron on it
+    slab(c.m('badge'), b, up, 0.033, 0.036, 0.0036, sk, { square: 0.8, taper: 0.3, rows: 4, cols: 8 });
+    sweep(c.m('main'), [P(-0.0095, 0.006, 0.0036), P(0, -0.005, 0.0038), P(0.0095, 0.006, 0.0036)], 0.0024, sk, { cols: 4, caps: true });
+  },
+});
 
 registerPart({
   id: 'wristcomp',

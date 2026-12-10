@@ -1,6 +1,7 @@
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ArmPose, curve, Pose, rx, rz } from './pose';
 import { ClipDef } from './gait';
+import { at, unit } from './chores';
 import { hopOver, mix3, mixArm, pulse, REST, stand, swung, V3, weigh } from './story';
 import { settle } from './weight';
 
@@ -482,22 +483,38 @@ export const SOCIAL: Record<string, ClipDef> = {
     group: 'Act',
     duration: 5,
     loop: true,
-    fn: (p, _t, u) => {
-      const a = u * TAU;
-      const b = sin(a * 2);
-      const turn = pulse(u, 0.7, 0.76, 0.8, 0.88);
-      // a book in both hands, eyes going down the page, a page turned once a loop
-      p.hips(0.02 + 0.01 * sin(a), -0.03, 0, 0, 0, 2 + sin(a));
-      p.spine(6 - b, 0, -sin(a));
-      p.head(24 + 4 * sin(a * 3), 5 * sin(a * 6), 0);
-      p.arm('L', { ...REST, wrist: [15, 0, 0] });
-      p.arm('R', { ...REST, wrist: [15, 0, 0] });
-      p.reach('L', { at: [0.1, -0.1, 0.3], elbow: [0.6, -1, -0.1], roll: 70 });
-      p.reach('R', { at: [0.1 - 0.12 * turn, -0.1 + 0.05 * turn, 0.3], elbow: [0.6, -1, -0.1], roll: 70 - 60 * turn });
-      p.fingers('both', 0.3);
-      p.foot('L', { x: 0.09, z: 0.04, yaw: 22 });
-      p.foot('R', { x: -0.05, z: -0.02, yaw: 12 });
-    },
+    fn: (() => {
+      // an open book before the chest, tipped to the eyes: where the tops of its pages, their faces and its right edge go as
+      // the reader has them (the left grip's +Y, +Z and +X), and the middle of its spine from the chest
+      const U: V3 = [-0.1, 0.66, 0.74];
+      const F: V3 = [0.07, 0.75, -0.66];
+      const X: V3 = [-0.99, 0, -0.14];
+      const MID: V3 = [-0.01, 0, 0.27];
+      return (p: Pose, _t: number, u: number) => {
+        const a = u * TAU;
+        const b = sin(a * 2);
+        /** A place on the book, which has its own size: `x` to its right and `y` up it from the middle of the spine, `z` off the pages. */
+        const on = (x: number, y: number, z = 0): V3 => [MID[0] + (X[0] * x + U[0] * y + F[0] * z) / p.size, MID[1] + (X[1] * x + U[1] * y + F[1] * z) / p.size, MID[2] + (X[2] * x + U[2] * y + F[2] * z) / p.size];
+        // the right hand lets go of its side, takes the top corner of the page, carries it over and comes back under the book
+        const off = pulse(u, 0.68, 0.73, 0.86, 0.92);
+        const over = smoothstep(0.74, 0.84, u);
+        // a book lying open on the left hand, the right under its other half: eyes going down the page, a page turned once a loop
+        p.hips(0.02 + 0.01 * sin(a), -0.03, 0, 0, 0, 2 + sin(a));
+        p.spine(6 - b, 0, -sin(a));
+        p.head(24 + 4 * sin(a * 3), 5 * sin(a * 6), 0);
+        // (its spine lies on the left palm, 1.8 cm under the grip point and 3 cm below the middle; the right palm is under the
+        // other half, which leans up from the spine. Wrists and forearms are turned until both palms face as the pages do)
+        p.arm('L', { ...REST, wrist: [35, 0, 0], shrug: 3 });
+        p.reach('L', { at: at('L', on(0, -0.03, 0.002)), space: 'body', point: 'grip', elbow: [0.7, -1, -0.1], roll: 72 });
+        p.grip('L', { up: U, fwd: F });
+        const page = mix3(on(0.115, 0.085, 0.035), on(-0.03, 0.06, 0.07), over);
+        p.arm('R', { ...REST, wrist: mix3([35, 0, 0], [20, 0, 0], off), shrug: 3 + 3 * off });
+        p.reach('R', { at: at('R', mix3(on(0.1, -0.045, 0.016), page, off)), space: 'body', point: 'grip', elbow: [0.7, -1, -0.1], roll: lerp(72, 30, off) });
+        p.fingers('L', 0.15).fingers('R', 0.15 + 0.45 * off);
+        p.foot('L', { x: 0.09, z: 0.04, yaw: 22 });
+        p.foot('R', { x: -0.05, z: -0.02, yaw: 12 });
+      };
+    })(),
   },
 
   Type: {
@@ -694,24 +711,60 @@ export const SOCIAL: Record<string, ClipDef> = {
     group: 'Work',
     duration: 2,
     loop: true,
-    fn: (p, _t, u) => {
-      // a spade driven in under a foot, levered up, and the load thrown off to the left
-      const down = pulse(u, 0.02, 0.2, 0.3, 0.45);
-      const toss = pulse(u, 0.42, 0.62, 0.68, 0.9);
-      p.hips(0, -0.08 - 0.12 * down, 0, 6 + 22 * down - 4 * toss, 26 * toss - 6 * down, 0);
-      p.spine(8 + 20 * down - 8 * toss, 30 * toss, 0);
-      p.head(8, -10 * toss, 0);
-      p.arm('L', REST);
-      p.arm('R', REST);
-      p.reach('R', { at: mix3(mix3([0.12, -0.02, 0.3], [0.1, -0.12, 0.38], down), [0.02, 0.12, 0.2], toss), elbow: [0.7, -1, -0.2] });
-      p.reach('L', { at: mix3(mix3([0.08, -0.22, 0.4], [0.06, -0.34, 0.5], down), [0.34, 0.0, 0.3], toss), elbow: [0.5, -1, -0.2] });
-      p.fingers('both', 1);
-      // held by its top: the shaft goes down through the other hand to the blade, into the ground and then up and out to the left
-      const blade = mix3(mix3([0.15, -0.98, 0], [0.1, -0.85, 0.5], down), [0.9, -0.35, 0.25], toss);
-      p.grip('R', { up: [-blade[0], -blade[1], -blade[2]], fwd: mix3([0, 0.2, 1], [0.2, 1, 0.2], toss) });
-      p.foot('L', { x: 0.1, z: 0.12, yaw: 14 });
-      p.foot('R', { x: -0.1, z: -0.1, yaw: 30, pitch: 16 * down });
-    },
+    fn: (() => {
+      // a spade of a metre, held by the crossbar at its top with the shaft out along the knuckles: where that fist is and
+      // where the point of the blade is, in metres from the figure's place (to its left, up, ahead), round the loop.
+      // Raised over the spot and driven in with the weight on it; pressed home; levered back, the handle down beside the
+      // hip; lifted and swung to the left, the load thrown off the blade; and back over the spot
+      const KEYS: [number, V3, V3][] = [
+        [0, [-0.1, 1.05, 0.25], [0.02, 0.07, 0.46]],
+        [0.11, [-0.1, 1.1, 0.24], [0.02, 0.12, 0.46]],
+        [0.2, [-0.09, 0.85, 0.28], [0.02, -0.14, 0.47]],
+        [0.28, [-0.09, 0.82, 0.28], [0.02, -0.17, 0.47]],
+        [0.44, [-0.16, 0.8, 0.1], [0.05, -0.02, 0.72]],
+        [0.56, [-0.16, 0.9, 0.12], [0.42, 0.4, 0.62]],
+        [0.62, [-0.14, 0.95, 0.16], [0.66, 0.7, 0.42]],
+        [0.7, [-0.12, 0.96, 0.21], [0.74, 0.84, 0.3]],
+        [0.86, [-0.11, 1.0, 0.26], [0.3, 0.5, 0.5]],
+      ];
+      const path = (i: 1 | 2) => [0, 1, 2].map((k) => curve(KEYS.map((key) => [key[0], key[i][k]] as [number, number]), true));
+      const top = path(1), tip = path(2);
+      // the other hand, down the shaft from the top: close under it to drive the blade in, further down to lift it
+      const apart = curve([[0, 0.17], [0.2, 0.17], [0.3, 0.2], [0.44, 0.24], [0.56, 0.42], [0.64, 0.46], [0.72, 0.46], [0.86, 0.3]], true);
+      return (p: Pose, _t: number, u: number) => {
+        // the spade is a metre for anyone and the ground is the ground: a small body has its hands lower, as high on it as
+        // on any, and the spade lies flatter to come to the same depth
+        const b = clamp(p.size / 0.963, 0.6, 1.12), deep = Math.max(0, b - 1) / 0.12;
+        const ty = tip[1](u) * (tip[1](u) > 0 ? b : 1);
+        // a tall body's hand comes down to the spade where the blade is in the ground: it is no longer for it
+        const T: V3 = [top[0](u) * b, Math.min(top[1](u) * b, ty + 0.99), top[2](u) * b];
+        const dy = ty - T[1];
+        const hx = tip[0](u) - top[0](u), hz = tip[2](u) - top[2](u), h = Math.sqrt(Math.max(0.03, 1 - dy * dy)) / Math.hypot(hx, hz);
+        const D: V3 = unit([hx * h, dy, hz * h]);
+        const k = apart(u);
+        const low: V3 = [T[0] + D[0] * k, T[1] + D[1] * k, T[2] + D[2] * k];
+        const down = pulse(u, 0.11, 0.2, 0.3, 0.5);
+        const pry = pulse(u, 0.28, 0.44, 0.5, 0.6);
+        const toss = pulse(u, 0.46, 0.62, 0.7, 0.92);
+        // the back stays down over the low hands till the load is off the ground, and comes up with it
+        const bent = pulse(u, 0.28, 0.44, 0.54, 0.7);
+        // the weight comes down on the spade and goes back as the handle does; the trunk turns after the load
+        p.hips(0.02 * toss, -0.07 - (0.07 + 0.08 * deep) * down - 0.14 * bent + 0.02 * toss, -0.02 - 0.05 * pry, 8 + (12 + 6 * deep) * down + 14 * bent + 4 * toss, 12 * toss - 4 * down, 0);
+        weigh(p, 0.5 * down - 0.3 * pry + 0.5 * toss);
+        p.spine(10 + 14 * down + 16 * bent + 2 * toss, 18 * toss, 0);
+        p.head(12 - 6 * pry, -4 * toss + 14 * pulse(u, 0.58, 0.66, 0.74, 0.9), 0);
+        p.arm('R', { ...REST, shrug: 4 + 5 * down });
+        p.reach('R', { at: at('R', T, p.size), space: 'world', point: 'grip', elbow: [1, -0.2 + 0.5 * (bent - pry), -0.5], roll: -70 });
+        p.arm('L', { ...REST, shrug: 3 });
+        p.reach('L', { at: at('L', low, p.size), space: 'world', point: 'grip', elbow: [0.8, -0.6, -0.2], roll: lerp(-60, 40, smoothstep(0.3, 0.5, u) * (1 - smoothstep(0.8, 0.95, u))) });
+        // the crossbar lies level across the shaft, the thumb to the inside; over the throw the blade is turned to shed its load
+        const tip90 = 0.9 * pulse(u, 0.6, 0.68, 0.74, 0.88);
+        p.grip('R', { fwd: D, up: unit([D[2] + 0.2, tip90 + 0.5 * pry, -D[0]]), lead: 'fwd' });
+        p.fingers('both', 1);
+        p.foot('L', { x: 0.11, z: 0.12, yaw: 16 });
+        p.foot('R', { x: -0.11, z: -0.1, yaw: 28 });
+      };
+    })(),
   },
 
   Hammer: {
@@ -728,8 +781,10 @@ export const SOCIAL: Record<string, ClipDef> = {
         p.hips(0, -0.05 + 0.008 * h - 0.012 * jolt, 0, 6, -2 * h, 0);
         p.spine(14 - 5 * h, -6 * h, 0);
         p.head(18 - 3 * lift(u - 0.04), 2 * h, 0);
-        p.arm('R', { ...REST, wrist: [20 - 40 * h, 0, 0], shrug: 6 * h });
-        p.reach('R', { at: mix3([0.12, -0.2, 0.36], [0.2, 0.16, 0.2], h), elbow: [0.7, -1, -0.2], roll: -20 });
+        p.arm('R', { ...REST, shrug: 6 * h });
+        p.reach('R', { at: mix3([0.1, -0.2, 0.3], [0.24, 0.14, 0.16], h), elbow: [0.7, -1, -0.2], roll: -20 });
+        // the head comes down on the work ahead of the hand that steadies it, and goes up beside the ear, not before the face
+        p.grip('R', swung(unit(mix3([0.22, -0.1, 0.97], [-0.3, 0.75, -0.55], lift(u - 0.03))), [1, 0, 0]));
         p.arm('L', REST);
         p.reach('L', { at: [0.08, -0.22, 0.36], elbow: [0.6, -1, -0.2], roll: -60 });
         p.fingers('R', 1).fingers('L', 0.5);

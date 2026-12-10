@@ -1897,6 +1897,103 @@ describe('a flexoid that is led', () => {
     expect(ann.busy).toBe(false);
   });
 
+  it('seen from afar it is posed every third frame, its feet and its face let be, and misses nothing', () => {
+    const kept = packGame(Flexoid.gameData(PRESETS.Scrapper, { lod: 2, face: true }));
+    const make = (every: number) => {
+      const cast = new Cast(), p = cast.add(Flexoid.fromGameData(unpackGame(kept))), f = p.flexoid, o = { cast, p, marks: [] as [string, number][], poses: 0, waved: [] as number[], planted: 0 };
+      const update = f.mixer.update.bind(f.mixer);
+      f.mixer.update = (dt) => (o.poses++, update(dt));
+      f.onMark = (m, clip) => o.marks.push([clip + m.kind + m.bone, frame]);
+      p.every = every;
+      p.place(0, 0, 0);
+      return o;
+    };
+    let frame = 0;
+    const near = make(1), far = make(3), both = [near, far];
+    far.p.planting = false;
+    const go = (seconds: number, where: (t: number) => [number, number], hz = 10) => {
+      for (let i = 0; i < Math.round(seconds * 60); i++, frame++) {
+        for (const o of both) {
+          if (i % (60 / hz) === 0) o.p.lead(...where(i * DT));
+          o.cast.update(DT);
+          o.planted += o.p.feet.contacts.length;
+        }
+        // where it is and the way it faces are every frame's
+        expect(far.p.at.distanceTo(near.p.at)).toBeLessThan(1e-9);
+        expect(far.p.yaw).toBeCloseTo(near.p.yaw, 9);
+        expect(far.p.state).toBe(near.p.state);
+      }
+    };
+    // a new one is posed in its first frame, whatever its turn
+    go(1 / 60, () => [0, 0]);
+    expect(far.poses).toBe(1);
+    go(3 - 1 / 60, (t) => [0, 1.3 * t]);
+    expect(far.p.flexoid.playing).toBe('Walk');
+    // a third of the poses, and the gait in step: the same footfalls, none left out and none twice, each within its three frames
+    expect(near.poses).toBe(180);
+    expect(far.poses).toBeLessThan(66);
+    expect(near.marks.length).toBeGreaterThan(4);
+    expect(far.marks.map((m) => m[0])).toEqual(near.marks.map((m) => m[0]));
+    far.marks.forEach((m, i) => expect(Math.abs(m[1] - near.marks[i][1])).toBeLessThanOrEqual(3));
+    const stride = (o: typeof near) => o.p.flexoid.mixer.existingAction(o.p.flexoid.getClip('Walk'))!.time;
+    expect(Math.abs(stride(far) - stride(near))).toBeLessThan(0.02);
+    // its feet are the clip's (the near one's are held)
+    expect(far.planted).toBe(0);
+    expect(near.planted).toBeGreaterThan(100);
+    // it stands, plays a clip out and says when it is done, as late as its turn at most
+    go(1.5, () => [0, 3.9]);
+    expect(far.p.flexoid.playing).toBe('Idle');
+    for (const o of both) o.p.play('Kick', { then: () => o.waved.push(frame) });
+    go(2, () => [0, 3.9], 60);
+    expect([near.waved.length, far.waved.length]).toEqual([1, 1]);
+    expect(far.waved[0] - near.waved[0]).toBeGreaterThanOrEqual(0);
+    expect(far.waved[0] - near.waved[0]).toBeLessThanOrEqual(3);
+    expect(far.marks.map((m) => m[0])).toEqual(near.marks.map((m) => m[0]));
+    expect(far.marks.slice(-2).map((m) => m[0])).toEqual(['KickstrikeRightFoot', 'KickstepRightFoot']);
+    expect(far.p.flexoid.playing).toBe('Idle');
+    // (a clip that loops is not played out: it is how it stands from then on, and nothing is said; once round is `loop: false`)
+    expect(near.p.play('Wave', { then: () => near.waved.push(-1) })).toBeNull();
+    expect(near.p.stance).toBe('Wave');
+    near.p.stand('Idle');
+    expect(near.p.play('Wave', { loop: false, then: () => near.waved.push(frame) })).not.toBeNull();
+    far.p.play('Wave', { loop: false, then: () => far.waved.push(frame) });
+    go(3.2, () => [0, 3.9], 60);
+    expect([near.waved.length, far.waved.length]).toEqual([2, 2]);
+    expect(far.waved[1] - near.waved[1]).toBeLessThanOrEqual(3);
+    expect([near.p.stance, near.p.flexoid.playing, far.p.flexoid.playing]).toEqual(['Idle', 'Idle', 'Idle']);
+    // near again: every frame from the next, the feet still the clip's until they are asked for
+    far.p.every = 1;
+    const before = far.poses;
+    go(0.5, () => [0, 3.9], 60);
+    expect(far.poses - before).toBe(30);
+    expect(far.planted).toBe(0);
+    far.p.planting = true;
+    go(0.5, () => [0, 3.9], 60);
+    expect(far.planted).toBeGreaterThan(20);
+    // the face: off, nothing of it is worked out and it stays as it was
+    const face = far.p.flexoid.expression, was = { ...face.shown.shapes };
+    face.on = false;
+    face.face = 'grin';
+    go(0.5, () => [0, 3.9], 60);
+    expect(face.shown.shapes).toEqual(was);
+    face.on = true;
+    go(0.5, () => [0, 3.9], 60);
+    expect(face.shown.shapes.smile).toBeGreaterThan(0.8);
+    // those of one cast take turns
+    const cast = new Cast(), posed = [0, 1, 2].map(() => [] as number[]);
+    posed.forEach((at, i) => {
+      const p = cast.add(Flexoid.fromGameData(unpackGame(kept))), update = p.flexoid.mixer.update.bind(p.flexoid.mixer);
+      p.flexoid.mixer.update = (dt) => (at.push(n), update(dt));
+      p.every = 3;
+    });
+    let n = 0;
+    for (; n < 9; n++) cast.update(DT);
+    // (each in its first frame, then every third, no two in the same)
+    for (const at of posed) expect(at[0]).toBe(0), at.slice(2).forEach((k, i) => expect(k - at[i + 1]).toBe(3));
+    expect(new Set(posed.map((at) => at[1] % 3)).size).toBe(3);
+    for (const o of both) o.p.flexoid.dispose();
+  });
+
   it('faces as it is told: steps back and aside, turns where it stands, and looks about as ever', () => {
     const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper));
     ann.place(0, 0, 0);

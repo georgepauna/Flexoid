@@ -16,10 +16,11 @@ import { shadeFrom, shadeOcclusion } from './core/occlusion';
 import { bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipMark, ClipName, hangs, isHanded, itemHand, marksPassed, mouthHand, swings } from './anim/clips';
 import { gestureBones, GestureOptions, Gestures, halvesOf } from './anim/layer';
 import { ClipSource, fitClip, Stance, stanceOf } from './anim/fit';
-import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, HoldOptions, pinchedHand } from './hold';
+import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, handSize, HoldOptions, pinchedHand, plumb } from './hold';
+import { getProp, makeProp, PropId, propFingers } from './props';
 import { graspsFor, Grip, gripOn } from './handling';
 import { smoothstep } from './core/math';
-import { Carry, CARRY_NAMES, CarryId, CarryInfo, ClipCarried, ClipCarry, HUNG, Kept, KeptData, mirrorBone, mirrorCarry, mirrorKept, mirrorUse, nearHand } from './carry';
+import { Carry, CARRY_NAMES, CarryId, CarryInfo, ClipCarried, ClipCarry, HUNG, Kept, KeptData, mirrorBone, mirrorCarry, mirrorKept, mirrorUse, nearHand, SLEEVED } from './carry';
 import { Expression, shapeFace } from './expression';
 import { bakeGameData, faceSquare, GameBuild, GameData, GameOptions, GamePiece, gameMeshes, gameSettings } from './game/bake';
 import { ClipData, clipData, clipOf } from './game/pack';
@@ -76,6 +77,8 @@ interface Held {
   free: { at: Vector3; turn: Quaternion } | null;
   /** What it was in when the hand took it, where that is not a character (this or another): it goes back there when it is let go. */
   from: Object3D | null;
+  /** It hangs from the hand: turned every frame so that it hangs straight down. */
+  hangs: boolean;
 }
 
 export interface PlayOptions {
@@ -92,6 +95,20 @@ export interface PlayOptions {
 /** The bone on the other side, by index: for a part worn the other way round. */
 const OTHER_SIDE = BONE_NAMES.map((n) => BONE_INDEX[mirrorBone(n)]);
 const _one = new Vector3(1, 1, 1);
+const _plumb = new Quaternion();
+
+/** A thing a clip was drawn with, made for a body (`Flexoid.propsFor`). */
+export interface ClipProp {
+  id: PropId;
+  /** The hand it goes in, as that character plays the clip. */
+  hand: Hand;
+  object: Group;
+  /** How `hold` takes it: the fist closed on it, two fingers, or the hand left to the clip. */
+  hold: HoldOptions;
+  /** Seconds into the clip at which the hand takes it up, and lets it go. Left out: from the start, and to the end. */
+  from?: number;
+  to?: number;
+}
 
 /**
  * A customisable, rigged, animated humanoid.
@@ -570,7 +587,7 @@ export class Flexoid {
    * `contacts` are measured on the body), one that takes a thing from the body or puts it back (it goes to where this
    * outfit keeps the thing), a gait while the outfit hangs something at a hip (it swings there), and one done at a
    * thing with its own size (`ClipInfo.world`: the hands are on a table that is as high for a small body as for a tall
-   * one). So is any clip the other does not have. A clip is taken as the other has it when it is first asked for; `clipsFrom(null)` bakes again.
+   * one; `ClipInfo.sized`: the thing is in the hands, a spade of a metre). So is any clip the other does not have. A clip is taken as the other has it when it is first asked for; `clipsFrom(null)` bakes again.
    */
   clipsFrom(source: ClipSource | null): this {
     const from = source === this ? null : source;
@@ -582,7 +599,7 @@ export class Flexoid {
   }
   private borrowed(name: ClipName, mirror: boolean): AnimationClip | null {
     const info = CLIP_INFO[name];
-    if (!this.lent || info.carry || info.seat || info.world || (swings(name) && hangs(this.kept))) return null;
+    if (!this.lent || info.carry || info.seat || info.world || info.sized || (swings(name) && hangs(this.kept))) return null;
     const clip = this.lent.getClip(name, mirror);
     return clip ? fitClip(clip, this.lent.stance, this.stance) : null;
   }
@@ -736,7 +753,7 @@ export class Flexoid {
       if (l?.rate && (l.w -= l.rate * dt) <= 0) l.fingers.release(), delete this.loose[hand];
     }
     this.settleHands();
-    if (this.live) {
+    if (this.live?.on) {
       // the face is the gesture's while one is laid over, else the clip's
       const lead = over ? over.action : action;
       this.live.act(lead ? lead.getClip() : null, lead ? lead.time : 0, lead ? lead.loop !== LoopOnce : true);
@@ -819,6 +836,9 @@ export class Flexoid {
    */
   hold(object: Object3D, hand: Hand = 'R', opts: HoldOptions = {}): this {
     if (!this.canHold(hand)) return this;
+    // (a prop of the library is held its own way where nothing else is said: a key between two fingers, a sheet on the open hand)
+    const prop = opts.fingers === undefined && !opts.grip ? getProp(object.userData.prop) : undefined;
+    if (prop) opts = { ...opts, fingers: propFingers(prop) };
     // (where it is now, for one that goes into the hand over a moment)
     const node = this.grips[hand], was = (opts.ease ?? 0) > 0 && object.parent ? (object.updateWorldMatrix(true, false), object.matrixWorld.clone()) : null;
     for (const h of ['L', 'R'] as const) {
@@ -838,7 +858,7 @@ export class Flexoid {
     const fingers = opts.fingers === false ? null : new HandGrip(this.object, hand, opts.fingers === 'pinch' ? 'pinch' : 'closed', grip?.fingers ?? null);
     const loose = this.loose[hand];
     if (loose) fingers ? fingers.after(loose.fingers) : loose.fingers.release(), delete this.loose[hand];
-    const h: Held = (this.held[hand] = { object, fingers, grip, at: new Vector3(), turn: new Quaternion(), into: null, free: free ? { at: new Vector3(), turn: new Quaternion() } : null, from });
+    const h: Held = (this.held[hand] = { object, fingers, grip, at: new Vector3(), turn: new Quaternion(), into: null, free: free ? { at: new Vector3(), turn: new Quaternion() } : null, from, hangs: !grip && (opts.hangs ?? !!getProp(object.userData.prop)?.hangs) });
     if (was) {
       node.updateWorldMatrix(true, false);
       h.into = { t: 0, len: opts.ease!, at: new Vector3(), turn: new Quaternion() };
@@ -870,8 +890,10 @@ export class Flexoid {
       h.turn.premultiply(back);
     }
     const k = h.into ? smoothstep(0, 1, h.into.t / h.into.len) : 1, at = h.free?.at ?? h.object.position, turn = h.free?.turn ?? h.object.quaternion;
-    if (h.into) at.lerpVectors(h.into.at, h.at, k), turn.slerpQuaternions(h.into.turn, h.turn, k);
-    else at.copy(h.at), turn.copy(h.turn);
+    // (what hangs from the hand, a pail by its bail, hangs straight down from it whatever the arm and the trunk have just done)
+    const to = h.hangs ? plumb(node, h.turn, _plumb) : h.turn;
+    if (h.into) at.lerpVectors(h.into.at, h.at, k), turn.slerpQuaternions(h.into.turn, to, k);
+    else at.copy(h.at), turn.copy(to);
   }
 
   /**
@@ -958,6 +980,39 @@ export class Flexoid {
   feeds(hand: Hand): boolean {
     const use = (clip: AnimationClip | undefined) => !!(clip?.userData.hands as ClipInfo['hands'])?.[hand]?.mouth;
     return use(this.action?.getClip()) || (this.layer?.all ?? []).some((l) => l.part !== (hand === 'L' ? 'R' : 'L') && use(l.clip));
+  }
+
+  /**
+   * A prop of the library's (`props.ts`: a broom, a pen, a book) made for this body: for the size of its hand, as worn
+   * as its outfit, and with `mirror` the other way round, for the other hand. A new object each time, in the frame a
+   * held thing has: the caller's to `hold`, to `release` and to dispose of.
+   */
+  prop(id: PropId, opts: { colors?: Record<string, string>; condition?: Condition; mirror?: boolean } = {}): Group {
+    return makeProp(id, { hand: handSize(this.rig), body: this.rig.K / 0.9632, condition: opts.condition ?? this.condition, colors: opts.colors, mirror: opts.mirror });
+  }
+
+  /**
+   * The things a clip was drawn with, made for this body: one for each hand whose use names a prop
+   * (`CLIP_INFO[name].hands`), with the hand it goes in as this character plays the clip (a left-hander's handed clips
+   * are the other way round, and so is the thing), how `hold` takes it, and when it is in the hand where that is not
+   * the whole clip. Nothing is put in a hand: `for (const p of f.propsFor(name)) f.hold(p.object, p.hand, p.hold)`
+   * as the clip starts, `f.release(p.hand)` and the object disposed of when it is over. Empty for a clip drawn for
+   * no thing of the library's. `colors` are by prop, then by channel.
+   *
+   * `prefer` names props to have in place of the one the clip was drawn with, where the hand has them the same way
+   * (the use's `also`): `{ prefer: ['slate'] }` gives a villager a slate in `TakeNotes`, `{ prefer: ['prybar'] }` a bar
+   * in `Attack`, which is drawn for no thing in particular. The first that fits a hand is made for it.
+   */
+  propsFor(name: ClipName, opts: { mirror?: boolean; colors?: Partial<Record<PropId, Record<string, string>>>; condition?: Condition; prefer?: PropId[] } = {}): ClipProp[] {
+    const hands = CLIP_INFO[name]?.hands, mirror = this.mirrors(name, opts), out: ClipProp[] = [];
+    for (const drawn of ['L', 'R'] as const) {
+      const use = hands?.[drawn], other = opts.prefer?.find((id) => use?.also?.includes(id)), def = getProp(other ?? use?.prop ?? '');
+      if (!use || !def) continue;
+      const hand = mirror ? (drawn === 'L' ? 'R' : 'L') : drawn;
+      const object = this.prop(def.id, { colors: opts.colors?.[def.id], condition: opts.condition, mirror });
+      out.push({ id: def.id, hand, object, hold: { fingers: propFingers(def), ...(use.hangs || def.hangs ? { hangs: true } : {}) }, ...(use.from !== undefined ? { from: use.from } : {}), ...(use.to !== undefined ? { to: use.to } : {}) });
+    }
+    return out;
   }
 
   /**
@@ -1051,7 +1106,7 @@ export class Flexoid {
     this.aidArmOn = still;
     for (const hand of ['L', 'R'] as const) {
       const h = this.held[hand], l = this.loose[hand];
-      if (h) (h.into || (h.grip && this.firmly[hand])) && this.lay(hand), h.fingers?.apply(h.into ? smoothstep(0, 1, h.into.t / h.into.len) : 1);
+      if (h) (h.into || h.hangs || (h.grip && this.firmly[hand])) && this.lay(hand), h.fingers?.apply(h.into ? smoothstep(0, 1, h.into.t / h.into.len) : 1);
       else if (l) l.fingers.apply(smoothstep(0, 1, l.w));
       else if (aid?.hand === hand) aid.apply();
     }
@@ -1697,7 +1752,8 @@ export class Flexoid {
 
   /** A part that keeps a weapon or a tool is worn the other way round by a left-hander, or where it says so itself; one that only has pockets is not. */
   private flips(def: PartDef, sel: PartSelection): boolean {
-    return !!def.keeps && (sel.mirror ?? (this.leftHanded && Object.values(def.keeps).some((holds) => !nearHand(holds))));
+    // a weapon goes to the side its hand draws it from; a slate to the side of the hand that does not write
+    return !!def.keeps && (sel.mirror ?? (this.leftHanded && Object.values(def.keeps).some((holds) => !nearHand(holds) || SLEEVED.includes(holds))));
   }
 
   /** The things that are out as objects follow the outfit: made again when their part was (`fresh`; null: all of them), recoloured, and gone with a part that keeps no such thing. */
@@ -1727,6 +1783,8 @@ export class Flexoid {
   private makeThing(id: CarryId, g: Group): void {
     this.scrap(g, true);
     const at = this.carry[id]!;
+    if (this.otherWay(id, at.slot)) g.userData.mirrored = true;
+    else delete g.userData.mirrored;
     // one mesh on the figure's atlas, in its material; until a worker's build has brought it, the pieces as drawn
     const baked = this.game && this.baked.get(id), figure = this.meshes.get('game_opaque');
     if (baked && figure) {
@@ -1748,6 +1806,15 @@ export class Flexoid {
     }
   }
 
+  /**
+   * A thing made for the hand of its side (`SLEEVED`: a slate lies on that hand with the fingers under its far half),
+   * kept by a part worn the other way round: it is the other way round itself, as a prop made for the other hand is.
+   */
+  private otherWay(id: CarryId, slot: SlotId): boolean {
+    const sel = this.parts[slot], def = sel && getPart(slot, sel.id);
+    return !!sel && !!def && SLEEVED.includes(this.carry[id]?.holds ?? '') && this.flips(def, sel);
+  }
+
   /** Draw the thing a part keeps at a carry point by itself: the part once more, with only that thing drawn, moved into the thing's own frame. A geometry and a material a colour channel. */
   private thingPieces(id: CarryId, slot: SlotId): { channel: string; geometry: BufferGeometry; material: MeshStandardMaterial; sink: Sink; ink: boolean }[] {
     const sel = this.parts[slot];
@@ -1755,7 +1822,7 @@ export class Flexoid {
     if (!sel || !def) return [];
     const { c } = this.context();
     const level = this.wearLevel(slot, sel);
-    // the thing itself is the same whichever side it is worn on: built as the part has it, unmirrored
+    // the thing itself is the same whichever side it is worn on: built as the part has it, unmirrored (`otherWay` apart)
     const from = this.flips(def, sel) ? mirrorCarry(id) : id;
     c.b = new MeshBuilder();
     c.solo = new MeshBuilder();
@@ -1773,6 +1840,7 @@ export class Flexoid {
         v.fromArray(s.nor, i).transformDirection(inv).toArray(s.nor, i);
       }
     }
+    if (this.otherWay(id, slot)) c.solo.mirror((i) => i);
     const mats = new Map<string, MeshStandardMaterial>();
     const mat = (ch: string) => {
       let m = mats.get(ch);

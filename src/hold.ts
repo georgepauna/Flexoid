@@ -36,6 +36,9 @@ export function fingerBones(hand: Hand): BoneName[] {
   return FINGERS.flatMap((f) => PHALANGES.map((p) => (side(hand) + f + p) as BoneName));
 }
 
+/** How big a hand is against that of the usual body (1.75 m, `hands` 1): what a thing made for it is sized by (`makeProp`). */
+export const handSize = (rig: Rig): number => ((rig.dims.handLen / (0.172 * 1.27)) * rig.K) / 0.9632;
+
 /** Where a hand's grip point sits on its hand bone, in the character's own units. */
 export function gripFrame(rig: Rig, hand: Hand): { position: Vector3; quaternion: Quaternion } {
   const s = hand === 'L' ? 1 : -1;
@@ -172,4 +175,42 @@ export interface HoldOptions {
    * A thing that is in nothing goes into the hand all the same.
    */
   place?: boolean;
+  /**
+   * The thing hangs from the hand by a bail, a hoop or a loop: whichever way the arm and the trunk turn, its +Z stays
+   * straight down (a pail in a run, a lantern in a hand that waves). It turns about its own origin, which is where it
+   * hangs from: the grip point, or the pinch. Default: as a prop of the library says of itself (`hangs`: the bucket,
+   * the basket, the lantern), else false. A thing held by a grasp of its own (`handled`) is not turned by this: a
+   * `Performer` keeps such a one hanging (`keep: hanging`).
+   */
+  hangs?: boolean;
+}
+
+/**
+ * A thing slung over the shoulder of the hand that has it (a sack by its neck): the fist is in front of the collarbone,
+ * and the thing leaves it along the grip's +Y, which rises this far from level on its way back over the shoulder; the
+ * grip's +Z is square to that, up and a little ahead. `CarryShoulder` aims the grip so, in the chest's frame.
+ */
+export const SLUNG = 19 * DEG;
+
+const _down = new Vector3(0, -1, 0), _hz = new Vector3(), _hw = new Quaternion(), _hr = new Quaternion(), _none = new Quaternion();
+
+/**
+ * How a thing that hangs from `node` (a grip point) is turned in it so that its +Z is straight down: by the shortest
+ * way from how the hand has it otherwise (`rest`), written to `out`. The bones must be posed.
+ */
+export function plumb(node: Object3D, rest: Quaternion, out: Quaternion): Quaternion {
+  node.updateWorldMatrix(true, false);
+  node.getWorldQuaternion(_hw);
+  out.copy(_hw).multiply(rest);
+  _hr.setFromUnitVectors(_hz.set(0, 0, 1).applyQuaternion(out), _down);
+  return out.premultiply(_hr).premultiply(_hw.invert());
+}
+
+/**
+ * Let a thing hang straight down from the grip point it is on: call it every frame after the bones are posed. `Flexoid`
+ * does this for what it holds with `hangs`; this is for a game that plays a loaded file through its own mixer and has
+ * hung a pail on `RightGrip` itself.
+ */
+export function hangPlumb(object: Object3D, rest: Quaternion = _none): void {
+  if (object.parent) plumb(object.parent, rest, object.quaternion);
 }

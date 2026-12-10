@@ -1,0 +1,1145 @@
+{
+ "Kaelen Voss": {
+  "body": {
+   "height": 1.82,
+   "shoulders": 1.25,
+   "chest": 1.2,
+   "waist": 1.15,
+   "hips": 1.05,
+   "bust": 0,
+   "belly": 0.25,
+   "arms": 1.35,
+   "legs": 1.1,
+   "headSize": 0.95,
+   "neckLength": 0.85,
+   "armLength": 1,
+   "legLength": 1,
+   "hands": 1.3,
+   "feet": 1.2,
+   "jaw": 1.1,
+   "eyeSize": 0.85,
+   "eyeSpacing": 1,
+   "noseSize": 1.2,
+   "earSize": 1
+  },
+  "colors": {
+   "skin": "#c4956a",
+   "hair": "#4a3728",
+   "eyes": "#5a6e5a",
+   "mouth": "#8a3b3b"
+  },
+  "face": {
+   "mouth": "frown",
+   "brows": "thick",
+   "eyes": "narrow",
+   "stubble": "heavy",
+   "lines": "light"
+  },
+  "condition": "worn",
+  "parts": {
+   "hair": "short",
+   "beard": "chops",
+   "hat": null,
+   "glasses": null,
+   "mask": null,
+   "top": {
+    "id": "peasant",
+    "colors": {
+     "main": "#8b4513"
+    }
+   },
+   "bottom": {
+    "id": "breeches",
+    "colors": {
+     "main": "#708090"
+    }
+   },
+   "boots": {
+    "id": "ankle",
+    "colors": {
+     "main": "#5c3a1e"
+    }
+   },
+   "gloves": null,
+   "neck": {
+    "id": "scarf",
+    "colors": {
+     "main": "#a9a9a9"
+    }
+   },
+   "belt": {
+    "id": "wrap",
+    "colors": {
+     "main": "#5c3a1e"
+    }
+   },
+   "hip": {
+    "id": "pouches",
+    "colors": {
+     "strap": "#5c3a1e"
+    }
+   },
+   "harness": null,
+   "arms": {
+    "id": "wraps",
+    "colors": {
+     "main": "#f5deb3"
+    }
+   },
+   "legs": null,
+   "shoulders": null,
+   "back": null,
+   "cape": null,
+   "wear": null
+  }
+ },
+ "Lira Thorne": {
+  "body": {
+   "height": 1.72,
+   "shoulders": 1.1,
+   "chest": 1.05,
+   "waist": 1,
+   "hips": 1.1,
+   "bust": 0.35,
+   "belly": 0.1,
+   "arms": 1.15,
+   "legs": 1.1,
+   "headSize": 1,
+   "neckLength": 1,
+   "armLength": 1,
+   "legLength": 1,
+   "hands": 1.1,
+   "feet": 1.05,
+   "jaw": 1.05,
+   "eyeSize": 1,
+   "eyeSpacing": 1,
+   "noseSize": 0.9,
+   "earSize": 1
+  },
+  "colors": {
+   "skin": "#c69c7b",
+   "hair": "#3b2a1a",
+   "eyes": "#556b2f",
+   "mouth": "#8a3b3b"
+  },
+  "face": {
+   "mouth": "neutral",
+   "brows": "thick",
+   "eyes": "narrow",
+   "stubble": "none",
+   "lines": "light"
+  },
+  "condition": "worn",
+  "parts": {
+   "hair": "bun",
+   "beard": null,
+   "hat": null,
+   "glasses": null,
+   "mask": null,
+   "top": {
+    "id": "tunic",
+    "colors": {
+     "main": "#556b2f"
+    }
+   },
+   "bottom": {
+    "id": "breeches",
+    "colors": {
+     "main": "#8b4513"
+    }
+   },
+   "boots": {
+    "id": "ankle",
+    "colors": {
+     "main": "#5c3a1e"
+    }
+   },
+   "gloves": null,
+   "neck": {
+    "id": "bandana",
+    "colors": {
+     "main": "#f5deb3"
+    }
+   },
+   "belt": null,
+   "hip": null,
+   "harness": null,
+   "arms": null,
+   "legs": null,
+   "shoulders": null,
+   "back": null,
+   "cape": null,
+   "wear": null
+  }
+ },
+ "Mira Ost": {
+  "body": {
+   "height": 1.63,
+   "shoulders": 0.95,
+   "chest": 0.97,
+   "waist": 1.05,
+   "hips": 1.08,
+   "bust": 0.42,
+   "belly": 0,
+   "arms": 0.95,
+   "legs": 0.92,
+   "headSize": 0.95,
+   "neckLength": 1,
+   "armLength": 1,
+   "legLength": 0.97,
+   "hands": 0.95,
+   "feet": 0.95,
+   "jaw": 0.95,
+   "eyeSize": 1,
+   "eyeSpacing": 1,
+   "noseSize": 0.9,
+   "earSize": 1
+  },
+  "colors": {
+   "skin": "#d4a574",
+   "hair": "#5c3a1e",
+   "eyes": "#4a6741",
+   "mouth": "#8a3b3b"
+  },
+  "face": {
+   "mouth": "neutral",
+   "brows": "worried",
+   "eyes": "narrow",
+   "stubble": "none",
+   "lines": "light"
+  },
+  "condition": "worn",
+  "parts": {
+   "hair": "long",
+   "beard": null,
+   "hat": null,
+   "glasses": null,
+   "mask": null,
+   "top": {
+    "id": "robe",
+    "colors": {
+     "main": "#708090"
+    }
+   },
+   "bottom": {
+    "id": "longskirt",
+    "colors": {
+     "main": "#556b2f"
+    }
+   },
+   "boots": {
+    "id": "ankle",
+    "colors": {
+     "main": "#5c3a1e"
+    }
+   },
+   "gloves": {
+    "id": "mittens",
+    "colors": {
+     "main": "#a9a9a9"
+    }
+   },
+   "neck": {
+    "id": "scarf",
+    "colors": {
+     "main": "#f5deb3"
+    }
+   },
+   "belt": {
+    "id": "sash",
+    "colors": {
+     "main": "#8b4513"
+    }
+   },
+   "hip": null,
+   "harness": null,
+   "arms": null,
+   "legs": null,
+   "shoulders": null,
+   "back": null,
+   "cape": null,
+   "wear": null
+  }
+ },
+ "Tobin Hale": {
+  "body": {
+   "height": 1.82,
+   "shoulders": 1.1,
+   "chest": 1.08,
+   "waist": 1.18,
+   "hips": 1.05,
+   "bust": 0,
+   "belly": 0.32,
+   "arms": 1.15,
+   "legs": 1,
+   "headSize": 1,
+   "neckLength": 0.95,
+   "armLength": 1,
+   "legLength": 1,
+   "hands": 1.15,
+   "feet": 1.05,
+   "jaw": 1.1,
+   "eyeSize": 0.9,
+   "eyeSpacing": 1,
+   "noseSize": 1.1,
+   "earSize": 1
+  },
+  "colors": {
+   "skin": "#c49a6c",
+   "hair": "#6b4226",
+   "eyes": "#5a7a4a",
+   "mouth": "#8a3b3b"
+  },
+  "face": {
+   "mouth": "smile",
+   "brows": "soft",
+   "eyes": "narrow",
+   "stubble": "light",
+   "lines": "light"
+  },
+  "condition": "worn",
+  "parts": {
+   "hair": "short",
+   "beard": null,
+   "hat": {
+    "id": "straw",
+    "colors": {
+     "main": "#f5deb3"
+    }
+   },
+   "glasses": null,
+   "mask": null,
+   "top": {
+    "id": "peasant",
+    "colors": {
+     "main": "#556b2f"
+    }
+   },
+   "bottom": {
+    "id": "breeches",
+    "colors": {
+     "main": "#8b4513"
+    }
+   },
+   "boots": {
+    "id": "buckled",
+    "colors": {
+     "main": "#5c3a1e"
+    }
+   },
+   "gloves": null,
+   "neck": null,
+   "belt": null,
+   "hip": {
+    "id": "pouches",
+    "colors": {
+     "strap": "#5c3a1e"
+    }
+   },
+   "harness": null,
+   "arms": null,
+   "legs": null,
+   "shoulders": null,
+   "back": null,
+   "cape": null,
+   "wear": null
+  }
+ },
+ "Sable Dross": {
+  "body": {
+   "height": 1.78,
+   "shoulders": 1.02,
+   "chest": 1.04,
+   "waist": 1.06,
+   "hips": 1,
+   "bust": 0,
+   "belly": 0.18,
+   "arms": 0.95,
+   "legs": 0.98,
+   "headSize": 1.02,
+   "neckLength": 1.05,
+   "armLength": 1.02,
+   "legLength": 1,
+   "hands": 1.05,
+   "feet": 1.04,
+   "jaw": 0.95,
+   "eyeSize": 0.9,
+   "eyeSpacing": 1,
+   "noseSize": 1.15,
+   "earSize": 1
+  },
+  "colors": {
+   "skin": "#c8a882",
+   "hair": "#1a1a1a",
+   "eyes": "#3b2a1a",
+   "mouth": "#8a3b3b"
+  },
+  "face": {
+   "mouth": "smile",
+   "brows": "thin",
+   "eyes": "narrow",
+   "stubble": "none",
+   "lines": "light"
+  },
+  "condition": "pristine",
+  "parts": {
+   "hair": "quiff",
+   "beard": "goatee",
+   "hat": {
+    "id": "feathered",
+    "colors": {
+     "main": "#708090"
+    }
+   },
+   "glasses": {
+    "id": "round",
+    "colors": {
+     "main": "#708090"
+    }
+   },
+   "mask": null,
+   "top": {
+    "id": "vest",
+    "colors": {
+     "main": "#708090"
+    }
+   },
+   "bottom": {
+    "id": "breeches",
+    "colors": {
+     "main": "#8b4513"
+    }
+   },
+   "boots": {
+    "id": "buckled",
+    "colors": {
+     "main": "#3b2a1a"
+    }
+   },
+   "gloves": {
+    "id": "short",
+    "colors": {
+     "main": "#5c3a1e"
+    }
+   },
+   "neck": {
+    "id": "jabot",
+    "colors": {
+     "main": "#f5deb3"
+    }
+   },
+   "belt": {
+    "id": "sash",
+    "colors": {
+     "main": "#b22222"
+    }
+   },
+   "hip": {
+    "id": "pouches",
+    "colors": {
+     "strap": "#5c3a1e"
+    }
+   },
+   "harness": null,
+   "arms": null,
+   "legs": null,
+   "shoulders": null,
+   "back": null,
+   "cape": null,
+   "wear": null
+  }
+ },
+ "Bram Tusk": {
+  "body": {
+   "height": 1.7,
+   "shoulders": 1.05,
+   "chest": 1.08,
+   "waist": 1.15,
+   "hips": 1,
+   "bust": 0,
+   "belly": 0.45,
+   "arms": 1.1,
+   "legs": 1.05,
+   "headSize": 1,
+   "neckLength": 1,
+   "armLength": 1,
+   "legLength": 1,
+   "hands": 1.15,
+   "feet": 1.05,
+   "jaw": 1.05,
+   "eyeSize": 0.9,
+   "eyeSpacing": 1,
+   "noseSize": 1.1,
+   "earSize": 1
+  },
+  "colors": {
+   "skin": "#c8a07c",
+   "hair": "#7a7268",
+   "eyes": "#5a6e4a",
+   "mouth": "#8a3b3b"
+  },
+  "face": {
+   "mouth": "neutral",
+   "brows": "worried",
+   "eyes": "narrow",
+   "stubble": "light",
+   "lines": "heavy"
+  },
+  "condition": "worn",
+  "parts": {
+   "hair": "short",
+   "beard": "moustache",
+   "hat": null,
+   "glasses": null,
+   "mask": null,
+   "top": {
+    "id": "vest",
+    "colors": {
+     "main": "#8b4513"
+    }
+   },
+   "bottom": {
+    "id": "breeches",
+    "colors": {
+     "main": "#708090"
+    }
+   },
+   "boots": {
+    "id": "buckled",
+    "colors": {
+     "main": "#3b2a1a"
+    }
+   },
+   "gloves": null,
+   "neck": {
+    "id": "scarf",
+    "colors": {
+     "main": "#a9a9a9"
+    }
+   },
+   "belt": null,
+   "hip": null,
+   "harness": null,
+   "arms": null,
+   "legs": null,
+   "shoulders": {
+    "id": "mantle",
+    "colors": {
+     "fur": "#5c3a1e"
+    }
+   },
+   "back": null,
+   "cape": null,
+   "wear": null
+  }
+ },
+ "Cosima Sandoval": {
+  "body": {
+   "height": 1.65,
+   "shoulders": 0.9,
+   "chest": 0.95,
+   "waist": 0.9,
+   "hips": 1.05,
+   "bust": 0.45,
+   "belly": 0.1,
+   "arms": 0.9,
+   "legs": 0.95,
+   "headSize": 0.95,
+   "neckLength": 0.9,
+   "armLength": 0.95,
+   "legLength": 0.95,
+   "hands": 0.9,
+   "feet": 0.9,
+   "jaw": 1,
+   "eyeSize": 1,
+   "eyeSpacing": 1,
+   "noseSize": 0.9,
+   "earSize": 1
+  },
+  "colors": {
+   "skin": "#c68642",
+   "hair": "#2c1b0e",
+   "eyes": "#5b3a1a",
+   "mouth": "#8a3b3b"
+  },
+  "face": {
+   "mouth": "neutral",
+   "brows": "worried",
+   "eyes": "tall",
+   "stubble": "none",
+   "lines": "light"
+  },
+  "condition": "worn",
+  "parts": {
+   "hair": "bun",
+   "beard": null,
+   "hat": null,
+   "glasses": null,
+   "mask": null,
+   "top": {
+    "id": "labcoat",
+    "colors": {
+     "main": "#7f8c8d"
+    }
+   },
+   "bottom": {
+    "id": "overalls",
+    "colors": {
+     "main": "#2ecc71"
+    }
+   },
+   "boots": {
+    "id": "wellies",
+    "colors": {
+     "main": "#2ecc71"
+    }
+   },
+   "gloves": {
+    "id": "work",
+    "colors": {
+     "main": "#b7410e"
+    }
+   },
+   "neck": null,
+   "belt": null,
+   "hip": null,
+   "harness": null,
+   "arms": {
+    "id": "wristcomp",
+    "colors": {
+     "main": "#7f8c8d"
+    }
+   },
+   "legs": {
+    "id": "kneepads",
+    "colors": {
+     "main": "#7f8c8d"
+    }
+   },
+   "shoulders": null,
+   "back": null,
+   "cape": null,
+   "wear": null
+  }
+ },
+ "Teodor Drozdov": {
+  "body": {
+   "height": 1.82,
+   "shoulders": 1.1,
+   "chest": 1.08,
+   "waist": 1.02,
+   "hips": 0.95,
+   "bust": 0,
+   "belly": 0.12,
+   "arms": 1.15,
+   "legs": 1.05,
+   "headSize": 1,
+   "neckLength": 0.95,
+   "armLength": 1.02,
+   "legLength": 1,
+   "hands": 1.15,
+   "feet": 1.1,
+   "jaw": 1.1,
+   "eyeSize": 0.9,
+   "eyeSpacing": 0.95,
+   "noseSize": 1.15,
+   "earSize": 1
+  },
+  "colors": {
+   "skin": "#c8a882",
+   "hair": "#4a3728",
+   "eyes": "#6b7c5e",
+   "mouth": "#8a3b3b"
+  },
+  "face": {
+   "mouth": "frown",
+   "brows": "thick",
+   "eyes": "narrow",
+   "stubble": "heavy",
+   "lines": "heavy"
+  },
+  "condition": "worn",
+  "parts": {
+   "hair": "buzz",
+   "beard": "chops",
+   "hat": {
+    "id": "beanie",
+    "colors": {
+     "main": "#2c3e50"
+    }
+   },
+   "glasses": {
+    "id": "safety",
+    "colors": {
+     "main": "#7f8c8d"
+    }
+   },
+   "mask": null,
+   "top": {
+    "id": "hivis",
+    "colors": {
+     "main": "#e67e22"
+    }
+   },
+   "bottom": {
+    "id": "cargo",
+    "colors": {
+     "main": "#2c3e50"
+    }
+   },
+   "boots": {
+    "id": "workboots",
+    "colors": {
+     "main": "#b7410e"
+    }
+   },
+   "gloves": {
+    "id": "work",
+    "colors": {
+     "main": "#7f8c8d"
+    }
+   },
+   "neck": {
+    "id": "shemagh",
+    "colors": {
+     "main": "#b7410e"
+    }
+   },
+   "belt": {
+    "id": "toolbelt",
+    "colors": {
+     "main": "#2c3e50"
+    }
+   },
+   "hip": {
+    "id": "flashlight",
+    "colors": {
+     "main": "#7f8c8d"
+    }
+   },
+   "harness": null,
+   "arms": {
+    "id": "watch",
+    "colors": {
+     "strap": "#7f8c8d"
+    }
+   },
+   "legs": {
+    "id": "thighrig",
+    "colors": {
+     "main": "#2c3e50"
+    }
+   },
+   "shoulders": null,
+   "back": null,
+   "cape": null,
+   "wear": null
+  }
+ },
+ "Anouk Jorgensen": {
+  "body": {
+   "height": 1.62,
+   "shoulders": 0.88,
+   "chest": 0.92,
+   "waist": 0.9,
+   "hips": 0.95,
+   "bust": 0.4,
+   "belly": 0.05,
+   "arms": 0.85,
+   "legs": 0.88,
+   "headSize": 0.95,
+   "neckLength": 0.95,
+   "armLength": 0.98,
+   "legLength": 1,
+   "hands": 0.9,
+   "feet": 0.9,
+   "jaw": 0.85,
+   "eyeSize": 1,
+   "eyeSpacing": 1,
+   "noseSize": 0.85,
+   "earSize": 0.9
+  },
+  "colors": {
+   "skin": "#dbb89a",
+   "hair": "#2c1b0e",
+   "eyes": "#3498db",
+   "mouth": "#8a3b3b"
+  },
+  "face": {
+   "mouth": "neutral",
+   "brows": "worried",
+   "eyes": "narrow",
+   "stubble": "none",
+   "lines": "light"
+  },
+  "condition": "worn",
+  "parts": {
+   "hair": "ponytail",
+   "beard": null,
+   "hat": null,
+   "glasses": {
+    "id": "hud",
+    "colors": {
+     "main": "#7f8c8d"
+    }
+   },
+   "mask": null,
+   "top": {
+    "id": "flannel",
+    "colors": {
+     "main": "#7f8c8d"
+    }
+   },
+   "bottom": {
+    "id": "cargo",
+    "colors": {
+     "main": "#7f8c8d"
+    }
+   },
+   "boots": {
+    "id": "runner",
+    "colors": {
+     "main": "#2c3e50"
+    }
+   },
+   "gloves": null,
+   "neck": {
+    "id": "lanyard",
+    "colors": {
+     "main": "#3498db"
+    }
+   },
+   "belt": null,
+   "hip": {
+    "id": "datapad",
+    "colors": {
+     "main": "#7f8c8d"
+    }
+   },
+   "harness": null,
+   "arms": {
+    "id": "watch",
+    "colors": {
+     "strap": "#7f8c8d"
+    }
+   },
+   "legs": null,
+   "shoulders": null,
+   "back": null,
+   "cape": null,
+   "wear": null
+  }
+ },
+ "Halima Haddad": {
+  "body": {
+   "height": 1.63,
+   "shoulders": 0.92,
+   "chest": 0.97,
+   "waist": 0.95,
+   "hips": 1.12,
+   "bust": 0.55,
+   "belly": 0,
+   "arms": 0.88,
+   "legs": 1.05,
+   "headSize": 0.97,
+   "neckLength": 0.92,
+   "armLength": 1,
+   "legLength": 1,
+   "hands": 0.92,
+   "feet": 0.95,
+   "jaw": 1,
+   "eyeSize": 1.05,
+   "eyeSpacing": 1.02,
+   "noseSize": 0.85,
+   "earSize": 0.95
+  },
+  "colors": {
+   "skin": "#c68642",
+   "hair": "#1a0f07",
+   "eyes": "#3b2214",
+   "mouth": "#8a3b3b"
+  },
+  "face": {
+   "mouth": "neutral",
+   "brows": "thin",
+   "eyes": "narrow",
+   "stubble": "none",
+   "lines": "light"
+  },
+  "condition": "worn",
+  "parts": {
+   "hair": "bob",
+   "beard": null,
+   "hat": {
+    "id": "hardhat",
+    "colors": {
+     "main": "#e67e22"
+    }
+   },
+   "glasses": {
+    "id": "safety",
+    "colors": {
+     "main": "#7f8c8d"
+    }
+   },
+   "mask": null,
+   "top": {
+    "id": "flannel",
+    "colors": {
+     "main": "#2ecc71"
+    }
+   },
+   "bottom": {
+    "id": "cargo",
+    "colors": {
+     "main": "#7f8c8d"
+    }
+   },
+   "boots": {
+    "id": "workboots",
+    "colors": {
+     "main": "#2c3e50"
+    }
+   },
+   "gloves": null,
+   "neck": {
+    "id": "shemagh",
+    "colors": {
+     "main": "#7f8c8d"
+    }
+   },
+   "belt": {
+    "id": "utility",
+    "colors": {
+     "main": "#b7410e"
+    }
+   },
+   "hip": {
+    "id": "canteen",
+    "colors": {
+     "main": "#7f8c8d"
+    }
+   },
+   "harness": {
+    "id": "suspenders",
+    "colors": {
+     "main": "#b7410e"
+    }
+   },
+   "arms": {
+    "id": "watch",
+    "colors": {
+     "strap": "#b7410e"
+    }
+   },
+   "legs": {
+    "id": "kneepads",
+    "colors": {
+     "main": "#7f8c8d"
+    }
+   },
+   "shoulders": null,
+   "back": null,
+   "cape": null,
+   "wear": null
+  }
+ },
+ "Ximena Castellano": {
+  "body": {
+   "height": 1.63,
+   "shoulders": 0.92,
+   "chest": 0.88,
+   "waist": 0.84,
+   "hips": 0.98,
+   "bust": 0.38,
+   "belly": 0.18,
+   "arms": 1.05,
+   "legs": 1.02,
+   "headSize": 0.95,
+   "neckLength": 0.88,
+   "armLength": 0.98,
+   "legLength": 1.02,
+   "hands": 0.95,
+   "feet": 0.98,
+   "jaw": 0.98,
+   "eyeSize": 1.05,
+   "eyeSpacing": 1.02,
+   "noseSize": 1.05,
+   "earSize": 1
+  },
+  "colors": {
+   "skin": "#c68e6a",
+   "hair": "#1a0f07",
+   "eyes": "#3e2b1f",
+   "mouth": "#8a3b3b"
+  },
+  "face": {
+   "mouth": "neutral",
+   "brows": "worried",
+   "eyes": "narrow",
+   "stubble": "none",
+   "lines": "light"
+  },
+  "condition": "worn",
+  "parts": {
+   "hair": "ponytail",
+   "beard": null,
+   "hat": {
+    "id": "beanie",
+    "colors": {
+     "main": "#b7410e"
+    }
+   },
+   "glasses": null,
+   "mask": null,
+   "top": {
+    "id": "parka",
+    "colors": {
+     "main": "#2c3e50"
+    }
+   },
+   "bottom": {
+    "id": "cargo",
+    "colors": {
+     "main": "#7f8c8d"
+    }
+   },
+   "boots": {
+    "id": "workboots",
+    "colors": {
+     "main": "#2c3e50"
+    }
+   },
+   "gloves": {
+    "id": "work",
+    "colors": {
+     "main": "#b7410e"
+    }
+   },
+   "neck": {
+    "id": "shemagh",
+    "colors": {
+     "main": "#e67e22"
+    }
+   },
+   "belt": {
+    "id": "utility",
+    "colors": {
+     "main": "#b7410e"
+    }
+   },
+   "hip": {
+    "id": "radio",
+    "colors": {
+     "main": "#7f8c8d"
+    }
+   },
+   "harness": null,
+   "arms": {
+    "id": "wristcomp",
+    "colors": {
+     "main": "#2c3e50"
+    }
+   },
+   "legs": {
+    "id": "thighrig",
+    "colors": {
+     "main": "#2c3e50"
+    }
+   },
+   "shoulders": null,
+   "back": {
+    "id": "duffel",
+    "colors": {
+     "main": "#7f8c8d"
+    }
+   },
+   "cape": null,
+   "wear": null
+  }
+ },
+ "Bastien Kettleborough": {
+  "body": {
+   "height": 1.72,
+   "shoulders": 1.05,
+   "chest": 1,
+   "waist": 1.1,
+   "hips": 0.95,
+   "bust": 0,
+   "belly": 0.35,
+   "arms": 0.95,
+   "legs": 0.95,
+   "headSize": 1.02,
+   "neckLength": 0.95,
+   "armLength": 1,
+   "legLength": 0.98,
+   "hands": 1,
+   "feet": 1.05,
+   "jaw": 0.95,
+   "eyeSize": 0.9,
+   "eyeSpacing": 1,
+   "noseSize": 1.1,
+   "earSize": 1
+  },
+  "colors": {
+   "skin": "#c8a882",
+   "hair": "#5a4030",
+   "eyes": "#5c7a6b",
+   "mouth": "#8a3b3b"
+  },
+  "face": {
+   "mouth": "neutral",
+   "brows": "worried",
+   "eyes": "sleepy",
+   "stubble": "light",
+   "lines": "light"
+  },
+  "condition": "worn",
+  "parts": {
+   "hair": "short",
+   "beard": null,
+   "hat": null,
+   "glasses": {
+    "id": "optics",
+    "colors": {
+     "main": "#7f8c8d"
+    }
+   },
+   "mask": null,
+   "top": {
+    "id": "labcoat",
+    "colors": {
+     "main": "#7f8c8d"
+    }
+   },
+   "bottom": {
+    "id": "jeans",
+    "colors": {
+     "main": "#2c3e50"
+    }
+   },
+   "boots": {
+    "id": "runner",
+    "colors": {
+     "main": "#3498db"
+    }
+   },
+   "gloves": null,
+   "neck": null,
+   "belt": null,
+   "hip": {
+    "id": "canteen",
+    "colors": {
+     "main": "#7f8c8d"
+    }
+   },
+   "harness": null,
+   "arms": null,
+   "legs": null,
+   "shoulders": null,
+   "back": null,
+   "cape": null,
+   "wear": null
+  }
+ }
+}

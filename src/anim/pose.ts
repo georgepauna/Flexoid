@@ -124,6 +124,12 @@ export interface GripAim {
   /** 0..1: fades it in from the way the hand holds a thing by itself. */
   mix?: number;
   /**
+   * 0..1: the thing lies on the flat of the hand and not in the fist: its +Z out of the palm and its +X along the
+   * fingers of a left hand (a board, a book, a slate), whichever way the hand is turned. That is then what `mix`
+   * fades the aim in from, and what a thing let go by what kept it (`stowed`) comes to lie as.
+   */
+  flat?: number;
+  /**
    * 0..1: how far the thing lies as it does where the body keeps it (`ClipInfo.carry`), whatever the rest says and
    * whichever way the hand is turned on it. At 1 a blade is in line with its scabbard, and once the hand leaves that
    * line it still runs through the mouth (`threaded`). A thing that has come clear is let go of it by itself.

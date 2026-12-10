@@ -1,0 +1,245 @@
+diff --git a/demo/sheet.ts b/demo/sheet.ts
+index d28559a..41d1e45 100644
+--- a/demo/sheet.ts
++++ b/demo/sheet.ts
+@@ -2,7 +2,7 @@
+ import * as THREE from 'three';
+ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+-import { CarryId, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, PRESETS, InkRenderer, recolor } from '../src';
++import { CarryId, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, PRESETS, InkRenderer, recolor, SLEEVED } from '../src';
+ import { clutter, furniture, PROPS } from './props';
+ 
+ interface Cell {
+@@ -132,7 +132,8 @@ for (const [i, cell] of spec.cells.entries()) {
+     for (const id of cell.out ?? []) f.thing(id);
+     for (const hand of ['L', 'R'] as const) {
+       const thing = cell.take?.[hand] && f.thing(cell.take[hand]!);
+-      if (thing) f.hold(thing, hand);
++      // as a clip's own take has it: a handle in the closed fist, a slate on the hand as the clip shapes it
++      if (thing) f.hold(thing, hand, { fingers: !SLEEVED.includes(thing.name) });
+       const has = PROPS[cell.has?.[hand] ?? '']?.();
+       if (has) f.hold(has, hand, { fingers: has.userData.pinch ? 'pinch' : false });
+     }
+diff --git a/src/anim/clips.ts b/src/anim/clips.ts
+index 7ac24e5..8991ddd 100644
+--- a/src/anim/clips.ts
++++ b/src/anim/clips.ts
+@@ -352,7 +352,7 @@ export type ClipName =
+   | 'Cast' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'FireRifle' | 'Reload' | 'Channel' | 'Summon'
+   | 'DrawSword' | 'SheatheSword' | 'DrawPistol' | 'HolsterPistol' | 'DrawBack' | 'SheatheBack' | 'BeltTake' | 'BeltPut'
+   | 'HoldItem' | 'PocketTake' | 'PocketPut' | 'BackPocketTake' | 'BackPocketPut' | 'BreastPocketTake' | 'BreastPocketPut' | 'CoatPocketTake' | 'CoatPocketPut'
+-  | 'PouchTake' | 'PouchPut' | 'BagTake' | 'BagPut' | 'PackTake' | 'PackPut';
++  | 'PouchTake' | 'PouchPut' | 'BagTake' | 'BagPut' | 'PackTake' | 'PackPut' | 'SlateTake' | 'SlatePut';
+ 
+ export const CLIP_INFO = DEFS as Record<ClipName, ClipInfo>;
+ 
+@@ -522,7 +522,7 @@ const GESTURES: [ClipName, GesturePart][] = [
+   // the trunk goes with the arm that draws: the hand is on the hilt whatever the gait under it does with the body
+   ...over('upper', 'DrawSword', 'SheatheSword', 'DrawPistol', 'HolsterPistol', 'DrawBack', 'SheatheBack', 'BeltTake', 'BeltPut'),
+   // and with the arm that goes into a pocket or a bag; what was taken out is held up in one hand as the walk goes on
+-  ...over('upper', 'PocketTake', 'PocketPut', 'BackPocketTake', 'BackPocketPut', 'BreastPocketTake', 'BreastPocketPut', 'CoatPocketTake', 'CoatPocketPut', 'PouchTake', 'PouchPut', 'BagTake', 'BagPut', 'PackTake', 'PackPut'),
++  ...over('upper', 'PocketTake', 'PocketPut', 'BackPocketTake', 'BackPocketPut', 'BreastPocketTake', 'BreastPocketPut', 'CoatPocketTake', 'CoatPocketPut', 'PouchTake', 'PouchPut', 'BagTake', 'BagPut', 'PackTake', 'PackPut', 'SlateTake', 'SlatePut'),
+   ...over('both', 'Talk', 'Argue', 'Shrug', 'Clap', 'Phone', 'Cheer', 'Think', 'Angry', 'Yawn', 'Taunt', 'Flex', 'Scared', 'Cry', 'Eat', 'Read', 'Throw', 'Catch', 'Guard', 'Block', 'AimPistol', 'FirePistol'),
+   ...over('head', 'Nod', 'ShakeHead'),
+ ];
+diff --git a/src/anim/pockets.ts b/src/anim/pockets.ts
+index 8a1bb6f..9eb2cd6 100644
+--- a/src/anim/pockets.ts
++++ b/src/anim/pockets.ts
+@@ -1,5 +1,5 @@
+ import { lerp, smoothstep, TAU } from '../core/math';
+-import { CarryId, ITEM } from '../carry';
++import { CarryId, ITEM, SLEEVED } from '../carry';
+ import type { Hand } from '../hold';
+ import { ArmPose, curve, Pose, rx, ry, rz, ypr } from './pose';
+ import { ClipDef, ClipMark, MarkKind } from './gait';
+@@ -219,6 +219,23 @@ const pack = stash({
+   other: { raise: -64, swing: 16, elbow: 50, twist: -4 },
+ });
+ 
++// a slate in its sleeve behind the hip: the elbow goes out to the side, which turns the back of the hand to the body, and the fingers slide down behind the slate
++const sleeve = stash({
++  hand: 'R',
++  ...SEAT,
++  elbow: [1, 0.2, -0.45],
++  via: { at: [0.32, -0.24, 0.06], elbow: [1, -0.3, -0.4] },
++  turn: -10,
++  hips: 4,
++  lean: -4,
++  shoulder: -10,
++  shrug: 10,
++  weight: 0.7,
++  dip: 0.004,
++  look: [26, -48],
++  other: { raise: -65, swing: 12, elbow: 44, twist: -4 },
++});
++
+ type Times = { at: number; has: number; out: number; held: number };
+ 
+ /** [seconds, seconds into the take] keys of a put-away: back to the mouth, in, a moment to let go, and the hand home. */
+@@ -230,8 +247,8 @@ const hand = (t: number, kind: MarkKind): ClipMark => ({ t: Math.round(t * 100)
+  * The take and the put of one kind of place, with what the hand has and when: the thing is in it from `take` and
+  * out of it at `stow`. `care` is how much the eyes help with each, `len` how long each lasts.
+  */
+-function pair(name: string, place: string, labels: [string, string], point: CarryId, run: (p: Pose, x: number, care: number) => void, d: Times, care: [number, number], len: [number, number]): Record<string, ClipDef> {
+-  const carry = { hand: 'R' as const, points: [point], holds: [ITEM] };
++function pair(name: string, place: string, labels: [string, string], point: CarryId, run: (p: Pose, x: number, care: number) => void, d: Times, care: [number, number], len: [number, number], holds = [ITEM]): Record<string, ClipDef> {
++  const carry = { hand: 'R' as const, points: [point], holds };
+   const keys = back(d, len[1]);
+   const stowed = keys[2][0];
+   return {
+@@ -281,4 +298,5 @@ export const POCKETS: Record<string, ClipDef> = {
+   ...pair('Pouch', 'belt pouch', ['Take from belt pouch', 'Put in belt pouch'], 'pouchR', pouch, FRONT, [0.6, 1], [1.6, 1.8]),
+   ...pair('Bag', 'bag at the side', ['Take from bag', 'Put in bag'], 'sideR', bag, SEAT, [0.7, 1], [1.75, 1.95]),
+   ...pair('Pack', 'side pocket of the pack', ['Take from pack pocket', 'Put in pack pocket'], 'packR', pack, PACK, [0.1, 0.3], [1.85, 2.05]),
++  ...pair('Slate', 'sleeve on the belt', ['Take slate from its sleeve', 'Put slate in its sleeve'], 'hipR', sleeve, SEAT, [0.3, 0.7], [1.75, 1.95], SLEEVED),
+ };
+diff --git a/src/carry.ts b/src/carry.ts
+index 796d374..df6685a 100644
+--- a/src/carry.ts
++++ b/src/carry.ts
+@@ -56,7 +56,7 @@ export interface CarryInfo {
+   id: CarryId;
+   /** The slot of the part that gives it. */
+   slot: SlotId;
+-  /** What is kept there, in a word: 'sword', 'dagger', 'pistol', a 'canteen', 'flashlight' or 'radio' on the belt, 'item' in a pocket. A clip that draws says which kinds it is for. */
++  /** What is kept there, in a word: 'sword', 'dagger', 'pistol', a 'canteen', 'flashlight' or 'radio' on the belt, a 'datapad' in its sleeve, 'item' in a pocket. A clip that draws says which kinds it is for. */
+   holds: string;
+   /** The way out: which way and how far the thing travels before it is free, in its own axes and in metres. A blade leaves its scabbard hilt first, [0, -length, 0] (on the back only until its point is over the rim of the cup, from where it is lifted out of the tray); a pistol its holster butt first, [0, 0, -depth]. Zeros where it only has to be lifted off. */
+   pull: [number, number, number];
+@@ -110,12 +110,17 @@ export const ITEM = 'item';
+ 
+ /** What hangs on the belt in plain sight and is lifted off it (`CarryInfo.holds` of each): a hand takes these as it takes what is in a pocket. */
+ export const HUNG = ['canteen', 'flashlight', 'radio'];
++/**
++ * What stands in an open sleeve on the belt with its face out (`CarryInfo.holds`): a hand goes in behind it, as into
++ * a pocket but with its back to the body, and has the thing lying on the palm face up when it is out.
++ */
++export const SLEEVED = ['datapad'];
+ /**
+  * A thing the hand of its own side takes, whichever hand the character is better with: what is in a pocket, what
+  * hangs on the belt. Anything else is a weapon, drawn by the hand that fights with it wherever it hangs, and worn on
+  * the other side by a left-hander.
+  */
+-export const nearHand = (holds: string): boolean => holds === ITEM || HUNG.includes(holds);
++export const nearHand = (holds: string): boolean => holds === ITEM || HUNG.includes(holds) || SLEEVED.includes(holds);
+ 
+ /** A carry point of a worn part as plain numbers (reference metres): what a game build made on another thread sends with its mesh. */
+ export interface KeptData extends Omit<Kept, 'at' | 'q'> {
+diff --git a/src/index.ts b/src/index.ts
+index 221871b..c5df3e9 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -34,7 +34,7 @@ export { fitClip } from './anim/fit';
+ export type { Stance } from './anim/fit';
+ export { closedHand, fingerBones, GRIP_CURL, GRIP_NAMES, gripFrame, HandGrip, PINCH, pinchedHand } from './hold';
+ export type { Hand, HoldOptions } from './hold';
+-export { CARRY_IDS, CARRY_NAMES, carryPoints, carryTurn, HUNG, ITEM, mirrorCarry, mirrorKept, nearHand } from './carry';
++export { CARRY_IDS, CARRY_NAMES, carryPoints, carryTurn, HUNG, ITEM, mirrorCarry, mirrorKept, nearHand, SLEEVED } from './carry';
+ export type { Carry, CarryId, CarryInfo, ClipCarried, ClipCarry, Kept } from './carry';
+ export { usualCarry } from './anim/carry';
+ export { Expression, FACE_SHAPES, headShapes, shapeFace } from './expression';
+diff --git a/src/parts/pockets.ts b/src/parts/pockets.ts
+index 4c4ff7c..eb5b60d 100644
+--- a/src/parts/pockets.ts
++++ b/src/parts/pockets.ts
+@@ -35,8 +35,12 @@ const FINGERS = 0.09;
+  * hand lies over it instead, along `down` as its arm brings it and turned palm to the ground, a finger's breadth
+  * above the mouth; its fingers hook in (the solver curls them where the way out is not the hand's
+  * own length) and what it takes comes up and away from the body.
++ *
++ * `draw` is for a place that has a thing of its own in plain sight, a slate in an open sleeve: it draws the thing
++ * where it is kept (`Ctx.keep`), and the place is then not `inside`. `way` is the way out where that is not the
++ * hand's own length: along the sleeve, as far as the thing has to go to be free.
+  */
+-export function keepIn(c: Ctx, id: CarryId, bone: BoneName, mouth: { p: Vector3; n: Vector3 }, o: { deep?: number; tilt?: number; down?: Vector3; hand?: Side; open?: boolean; over?: number } = {}): void {
++export function keepIn(c: Ctx, id: CarryId, bone: BoneName, mouth: { p: Vector3; n: Vector3 }, o: { deep?: number; tilt?: number; down?: Vector3; hand?: Side; open?: boolean; over?: number; way?: Vector3 } = {}, draw?: () => void): void {
+   const hs = c.rig.dims.handLen / 0.172;
+   const over = o.over ?? 0;
+   const f = (o.down ?? DOWN).clone().normalize();
+@@ -61,8 +65,8 @@ export function keepIn(c: Ctx, id: CarryId, bone: BoneName, mouth: { p: Vector3;
+   // the grip point is off the hand's own line, on the palm side
+   const at = mouth.p.clone().addScaledVector(along, deep).addScaledVector(palm, -GRIP_AT[1] * hs);
+   at.y += OVER.up * over;
+-  const out = along.clone().negate().lerp(new Vector3(0, 1, 0).addScaledVector(mouth.n, OVER.away), over).setLength(way);
+-  c.keep(id, { bone, at, y, z, pull: [out.dot(new Vector3().crossVectors(y, z)), out.dot(y), out.dot(z)], inside: true });
++  const out = o.way ?? along.clone().negate().lerp(new Vector3(0, 1, 0).addScaledVector(mouth.n, OVER.away), over).setLength(way);
++  c.keep(id, { bone, at, y, z, pull: [out.dot(new Vector3().crossVectors(y, z)), out.dot(y), out.dot(z)], inside: !draw }, draw);
+ }
+ 
+ /** A hand over a mouth (`keepIn`'s `over`): how far its palm turns to the ground, how far its own line is above the mouth, and how far the way out leans away from the body. */
+diff --git a/src/parts/scifi.ts b/src/parts/scifi.ts
+index 7f53b9e..4b35497 100644
+--- a/src/parts/scifi.ts
++++ b/src/parts/scifi.ts
+@@ -11,7 +11,7 @@ import { backScale, baldric, Pt, ribbon, slung, stand as backStand, torsoSkin }
+ import { digit, fingerLame, gloveCovers, GROW, hand as handGlove, handScale, PALM, sideBone } from './gloves';
+ import { BootSpec, bootCovers, collar, HEEL_END, heelCounter, lugs, onShaft, onUpper, rimLine, shaft, shaftBand, shaftGap, shell, shoe, sole as bootSole, soleTop, TOE_END, toeCap, treadBars, UNDER, upper } from './boots';
+ import { legLines, tailoring } from './bottoms';
+-import { BREAST_POCKETS, breastPocket, FRONT_POCKETS, SEAT_POCKETS } from './pockets';
++import { BREAST_POCKETS, breastPocket, FRONT_POCKETS, keepIn, SEAT_POCKETS } from './pockets';
+ import { armGap, belt, frame, Gap, hipSkin, legGap, mixSkin, on, shinGap, slab, strap as gearStrap, waistGap, Y } from './gear';
+ import { fromFront, hairOffsetAt, noseAt, onHead, smooth, stand } from './hair';
+ import { gapOf, hoop, meridian, overTop } from './hats';
+@@ -1740,6 +1740,8 @@ function hipAt(c: Ctx, theta: number, dy = 0, lift = 0): Pt {
+   const tt = t.tOf(c.d.hipY + dy);
+   return on(t, tt, theta, waistGap(c)(theta, tt) + lift);
+ }
++/** How far a sleeve stands off the hip, for the fingers that go in behind what is in it. */
++const SLEEVE_OFF = 0.012;
+ /** The clip an item hangs from: a tab of webbing over the belt line with a metal keeper. Returns the frame it hangs in. */
+ function hipClip(c: Ctx, strapCh: string, metalCh: string, theta: number, w = 0.03): Matrix4 {
+   const a = hipAt(c, theta, 0.072, 0.0);
+@@ -1823,6 +1825,7 @@ registerPart({
+   id: 'datapad',
+   slot: 'hip',
+   label: 'Datapad',
++  keeps: { hipL: 'datapad' },
+   channels: {
+     main: { label: 'Sleeve', color: '#3a3d45', kind: 'cloth' },
+     trim: { label: 'Slate', color: '#17181b', kind: 'plastic' },
+@@ -1835,19 +1838,31 @@ registerPart({
+     const m = hipClip(c, 'main', 'metal', -0.7, 0.05);
+     const P = inFrame(m);
+     const out = new Vector3(0, 0, 1).transformDirection(m);
+-    const pt = (x: number, y: number, z: number): Pt => ({ p: P(x, y, z), n: out });
+-    block(c.m('trim'), pt(0, -0.012, 0.003), Y, 0.078, 0.112, 0.011, skin, 0.9);
+-    const g = lit(c, 'trim');
+-    slab(c.m(g), pt(0, -0.002, 0.0135), Y, 0.064, 0.074, 0.002, skin, { square: 0.9, rows: 3, cols: 6 });
+-    slab(c.m('main'), pt(0, -0.046, 0.001), Y, 0.09, 0.056, 0.018, skin, { square: 0.85, rows: 4, cols: 8 });
+-    for (const s of [1, -1]) slab(c.m('main'), pt(s * 0.04, -0.004, 0.004), Y, 0.012, 0.09, 0.015, skin, { square: 0.85, rows: 4, cols: 6 });
+-    if (c.ragged) {
+-      const o = P(0.01 - 0.03 * c.rand(1), 0.01, 0.016);
+-      for (let i = 0; i < 4; i++) {
+-        const a = (i / 4 + 0.2 * c.rand(2 + i)) * TAU;
+-        sweep(c.m('trim'), [o, P(0.012 * Math.cos(a), 0.012 * Math.sin(a) + 0.004, 0.016), P(clamp(0.03 * Math.cos(a + 0.3), -0.03, 0.03), clamp(0.034 * Math.sin(a + 0.3), -0.03, 0.034), 0.016)], 0.0009, skin, { cols: 4 });
++    // the sleeve stands off the hip on a padded back, so that fingers get in behind the slate
++    const off = SLEEVE_OFF;
++    const pt = (x: number, y: number, z: number): Pt => ({ p: P(x, y, z + off), n: out });
++    slab(c.m('main'), { p: P(0, -0.034, 0), n: out }, Y, 0.066, 0.062, off - 0.002, skin, { square: 0.85, rows: 4, cols: 6 });
++    slab(c.m('main'), pt(0, -0.046, 0.004), Y, 0.09, 0.056, 0.012, skin, { square: 0.85, rows: 4, cols: 8 });
++    for (const s of [1, -1]) slab(c.m('main'), pt(s * 0.04, -0.004, 0.005), Y, 0.012, 0.09, 0.011, skin, { square: 0.85, rows: 4, cols: 6 });
++    // The hand of this side goes down behind it, its back to the hip and its fingers toward the spine, and has the
++    // slate on its palm: taken out and turned up before the body, the screen faces the eyes and not the hand.
++    const up = new Vector3(0, 1, 0).transformDirection(m);
++    const back = new Vector3(1, 0, 0).transformDirection(m);
++    if (back.z > 0) back.negate();
++    // the hand's own line is a palm's thickness behind the slate's back
++    keepIn(c, 'hipL', 'Hips', { p: P(0, 0.016, off - 0.014), n: out }, { hand: 'L', open: true, deep: 0.02, tilt: 4, down: up.clone().negate().addScaledVector(back, 0.45), way: up.clone().multiplyScalar(0.075) }, () => {
++      block(c.m('trim'), pt(0, -0.012, 0.004), Y, 0.078, 0.112, 0.007, skin, 0.9);
++      const g = lit(c, 'trim');
++      slab(c.m(g), pt(0, -0.002, 0.0105), Y, 0.064, 0.074, 0.002, skin, { square: 0.9, rows: 3, cols: 6 });
++      if (c.ragged) {
++        const z = off + 0.013;
++        const o = P(0.01 - 0.03 * c.rand(1), 0.01, z);
++        for (let i = 0; i < 4; i++) {
++          const a = (i / 4 + 0.2 * c.rand(2 + i)) * TAU;
++          sweep(c.m('trim'), [o, P(0.012 * Math.cos(a), 0.012 * Math.sin(a) + 0.004, z), P(clamp(0.03 * Math.cos(a + 0.3), -0.03, 0.03), clamp(0.034 * Math.sin(a + 0.3), -0.03, 0.034), z)], 0.0009, skin, { cols: 4 });
++        }
+       }
+-    }
++    });
+   },
+ });
+ 

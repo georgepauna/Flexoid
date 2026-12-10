@@ -7,13 +7,13 @@ const W: Theme = 'wasteland';
 
 /** Where the core catalogue belongs. Hair, beards, underwear and mends go anywhere and are left out. */
 const CORE: Partial<Record<SlotId, Record<string, Theme[]>>> = {
-  hat: { cap: [M, W], beanie: [M, W], beret: [M], tophat: [H, M], cowboy: [H, M, W], wizard: [H], straw: [H, M, W], crown: [H], knight: [H], viking: [H], headband: [M, W], party: [M], catears: [M], goggles: [W, S] },
-  glasses: { round: [H, M], square: [M], aviator: [M, W], shades: [M, S], visor: [M, S], monocle: [H], goggles: [W, S], eyepatch: [H, W] },
+  hat: { cap: [M, W], beanie: [M, W], beret: [M], tophat: [H, M], cowboy: [H, M, W], wizard: [H], straw: [H, M, W], crown: [H], knight: [H], viking: [H], headband: [M, W], party: [M], catears: [M], goggles: [H, W, S] },
+  glasses: { round: [H, M], square: [M], aviator: [M, W], shades: [M, S], visor: [M, S], monocle: [H], goggles: [H, W, S], eyepatch: [H, W] },
   top: { tee: [M, W], longsleeve: [M, W, S], tank: [M, W], crop: [M], hoodie: [M], jacket: [M, W], vest: [H, M, W], coat: [H, M, W], plate: [H], robe: [H], tunic: [H], dress: [H, M] },
   bottom: { shorts: [M, W], jeans: [M, W], cargo: [M, W, S], skirt: [M], longskirt: [H, M], plate: [H] },
   boots: { sneakers: [M], ankle: [H, M], tall: [H, M, W], combat: [M, W, S], cowboy: [H, M, W], sandals: [H, M], plate: [H], fur: [H], elf: [H] },
   gloves: { short: [H, M], long: [H, M], gauntlets: [H], fingerless: [M, W], mittens: [H, M], boxing: [M], bracers: [H, W] },
-  cape: { classic: [H], capelet: [H], tattered: [H, W], royal: [H], hooded: [H, W] },
+  cape: { classic: [H], capelet: [H], tattered: [H, W], royal: [H], hooded: [H, W], woolcloak: [H, W] },
   neck: { scarf: [H, M, W], tie: [M], bowtie: [M], necklace: [H, M], bandana: [H, M, W], choker: [M] },
   back: { backpack: [M, W], quiver: [H], wings: [H], sword: [H, W], shield: [H] },
   belt: { utility: [M, W, S], gunbelt: [H, M, W], wrap: [H, W], heavy: [H, W] },
@@ -29,22 +29,28 @@ for (const [slot, ids] of Object.entries(CORE) as [SlotId, Record<string, Theme[
   }
 }
 
-/** Everyday things that turn up in more worlds than the batch they were made with: these are added to what a part already has. */
+/**
+ * Everyday things that turn up in more worlds than the batch they were made with: these are added to what a part
+ * already has. `historic` reaches as far as the age of steam: bib overalls, braces, work boots, leather work gloves
+ * and a smith's or driver's goggles are at home there; what has a zip or a reflective band is not.
+ */
 const ALSO: Partial<Record<SlotId, Record<string, Theme[]>>> = {
   hat: { bandana: [H, W], hardhat: [S, W], bucket: [W], ushanka: [W], beanie: [S] },
   glasses: { safety: [S, W] },
-  top: { tee: [S], tank: [S], shirt: [S], labcoat: [S], flannel: [W], hoodie: [W], parka: [W] },
-  bottom: { slacks: [S], overalls: [W] },
-  boots: { workboots: [S, W], wellies: [W], sneakers: [S] },
-  gloves: { work: [S, W], latex: [S] },
-  neck: { lanyard: [S] },
+  top: { tee: [S], tank: [S], shirt: [S], labcoat: [S], flannel: [W], hoodie: [W], parka: [W, S] },
+  bottom: { slacks: [S], overalls: [H, W] },
+  boots: { workboots: [H, S, W], wellies: [W], sneakers: [S] },
+  gloves: { work: [H, S, W], latex: [S] },
+  neck: { lanyard: [S], gaiter: [S, W] },
   back: { backpack: [S], duffel: [S, W], messenger: [S, W] },
   belt: { toolbelt: [S, W] },
-  harness: { suspenders: [W] },
-  arms: { watch: [S, W] },
+  cape: { shawl: [M, W] },
+  harness: { suspenders: [H, W] },
+  arms: { watch: [S, W], armband: [M, W] },
+  shoulders: { rank: [M] },
   legs: { kneepads: [S] },
   mask: { surgical: [S], respirator: [S, W], gasmask: [W] },
-  hip: { tools: [S, W], flashlight: [S, W], radio: [S, W], canteen: [W], keys: [S, W], fannypack: [W], pouches: [W], lantern: [W] },
+  hip: { tools: [S, W], wrench: [S, W], flashlight: [S, W], radio: [S, W], canteen: [W], keys: [S, W], fannypack: [W], pouches: [W], lantern: [W] },
 };
 
 for (const [slot, ids] of Object.entries(ALSO) as [SlotId, Record<string, Theme[]>][]) {

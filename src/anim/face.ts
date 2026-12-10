@@ -193,6 +193,14 @@ const ROWS: Record<ClipName, Rows> = {
   Write: [...lines(0, 1.8, ['focus', -0.8]), ...lines(1.8, 1.65, ['calm', -0.82]), [3.45, 'doubt', { amount: 0.7, look: [0.5, 0.5], ease: 0.2 }], [3.95, 'curious', { amount: 0.6, look: [0.3, 0.6] }], [4.15, 'smile', { amount: 0.4, look: [0, -0.8], blink: true }], ...lines(4.3, 1.5, ['focus', -0.84])],
   // up at what is noted and back down to the board, a line, a tick, and up again
   TakeNotes: [[0, 'curious', { look: [0, 0.1], dart: 0.4, ease: 0.15 }], [0.9, 'doubt', { amount: 0.5, look: [0.2, 0.15] }], [1.6, 'focus', { look: [0.25, -0.75], dart: 0, blink: true }], [2.2, 'focus', { amount: 0.7, look: [0.15, -0.8], dart: 0 }], [3.6, 'calm', { look: [0.05, -0.8] }], [4.5, 'smug', { amount: 0.5, look: [0.1, -0.8] }], [4.9, 'calm', { look: [0, -0.2] }]],
+  // set, and borne down on twice: the second time with everything, held, and let go with a breath
+  Lever: [[0, 'focus', { look: [0.6, -0.6], dart: 0.2 }], [['strike', -0.28], 'effort', { amount: 0.8, look: [0.6, -0.6], ease: 0.06 }], [['strike', 0.12], 'focus', { look: [0.6, -0.65], blink: true }], [['strike', -0.34, 1], 'effort', { look: [0.6, -0.6], ease: 0.06 }], [['strike', -0.04, 1], 'strain', { look: [0.5, -0.5], dart: 0, ease: 0.05 }], [2.62, 'puff', { ease: 0.12 }], [3.1, 'doubt', { amount: 0.5, look: [0.6, -0.6] }]],
+  // the eyes on the cup before the kettle is over it, and on the stream; pleased with it after
+  Prune: [[0, 'focus', { amount: 0.6, look: [0.25, -0.5], dart: 0.2 }], [['strike', -0.3], 'focus', { look: [0.2, -0.55], dart: 0, ease: 0.08 }], [['strike', 0.06], 'calm', { look: [0.2, -0.5], blink: true }], [1.3, 'calm', { look: [0.75, -0.8], ease: 0.12 }], [1.75, 'curious', { amount: 0.5, look: [-0.2, -0.3], dart: 0.3 }], [['strike', -0.3, 1], 'focus', { look: [-0.15, -0.35], dart: 0, ease: 0.08 }], [['strike', 0.08, 1], 'smile', { amount: 0.4, look: [-0.15, -0.3], blink: true }], [3.1, 'calm', { look: [0.5, -0.7], ease: 0.2 }]],
+  // a weight at the side: set, a look down at it, eased, a breath out
+  CarryShoulder: over(4, [0, 'effort', { amount: 0.5, look: [0, -0.1] }], [1, 'puff', { amount: 0.5 }], [1.8, 'focus', { amount: 0.5, look: [0.3, 0] }], [2.7, 'effort', { amount: 0.4, blink: true }], [3.4, 'breath']),
+  CarryHung: over(4, [0, 'effort', { amount: 0.35, look: [0, -0.15] }], [0.9, 'focus', { amount: 0.5, look: [-0.5, -0.7] }], [1.7, 'calm', { look: [0.1, -0.1] }], [2.6, 'tired', { amount: 0.4, blink: true }], [3.3, 'calm']),
+  Pour: [[0, 'calm', { look: [0.1, -0.5] }], [0.8, 'focus', { amount: 0.7, look: [0.05, -0.85], dart: 0 }], [['launch', 1.2], 'curious', { amount: 0.5, look: [0.05, -0.85], dart: 0 }], [3.05, 'smile', { amount: 0.6, look: [0.05, -0.8], blink: true }], [3.5, 'peace', { amount: 0.7, ease: 0.25 }], [4.1, 'calm']],
   // nothing; nothing; a bite?
   Fish: over(3, [0, 'bored', { look: [0, -0.3] }], [0.8, 'calm'], [1.4, 'tired'], [2, 'curious', { look: [0, -0.5], dart: 0 }], [2.4, 'focus', { look: [0, -0.5], dart: 0 }], [2.75, 'bored']),
   Gather: [[0, 'calm', { look: [0, -0.6] }], [['reach', -0.15], 'focus', { look: [0, -1] }], [['reach', 0.3], 'smile', { amount: 0.5, look: HAND }], [['release', 0], 'calm']],
@@ -248,6 +256,8 @@ const ROWS: Record<ClipName, Rows> = {
   SheatheBack: [[0, 'stern'], [['stow', -0.5], 'doubt', { look: [0.3, 0.5], amount: 0.6 }], [['release', 0], 'calm'], [2, 'smile', { amount: 0.4 }]],
   BeltTake: fetch('take', [-0.5, -1], 'calm', 0.2),
   BeltPut: fetch('put', [-0.5, -1]),
+  SlateTake: [[0, 'neutral'], [['reach', -0.3], 'focus', { amount: 0.5, look: [-0.5, -1] }], [['take', 0.2], 'calm', { amount: 0.5, look: [-0.3, -0.6] }], [['take', 0.62], 'curious', { amount: 0.6, look: [-0.15, -0.85], dart: 0.2 }]],
+  SlatePut: [[0, 'focus', { amount: 0.4, look: [-0.15, -0.85] }], [['stow', -0.7], 'doubt', { amount: 0.5, look: [-0.5, -1] }], [['release', 0.2], 'calm', { amount: 0.6 }]],
   // turned over in the hand
   HoldItem: over(2, [0, 'curious', { look: HAND }], [0.6, 'calm', { look: HAND }], [1, 'smile', { amount: 0.5 }], [1.5, 'doubt', { look: HAND, amount: 0.6 }]),
   PocketTake: fetch('take', [-0.5, -1]),
