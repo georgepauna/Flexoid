@@ -10,10 +10,11 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 |---|---|
 | `src/anim/pose.ts` | `Pose` (the controls), `Solver` (IK and the bone rotations), `curve`, the `ArmPose` / `Reach` / `FootPose` types |
 | `src/anim/gait.ts` | `ClipInfo`, `HandUse`, `ClipDef`, `ClipGroup`, `stride` (a foot's path for a gait that does not slide) |
-| `src/anim/clips.ts` | the basic set, the `ClipName` union, `CLIP_INFO`, `CLIP_GROUPS`, per-clip finger defaults (`HANDS`), what each clip's hands hold (`HELD`), each clip's moments (`MARKS`), what the sitting clips sit on (`SEATS`), which clips read over a gait (`GESTURES`), the cape solver, key thinning, grip tracks, `bakeClip` |
+| `src/anim/clips.ts` | the basic set, the `ClipName` union, `CLIP_INFO`, `CLIP_GROUPS`, per-clip finger defaults (`HANDS`), what each clip's hands hold (`HELD`, with the library's prop for it where there is one; `clipsOf(prop)` reads it back), each clip's moments (`MARKS`), what the sitting clips sit on (`SEATS`), which clips read over a gait (`GESTURES`), the cape solver, key thinning, grip tracks, `bakeClip` |
 | `src/anim/contact.ts` | `SeatInfo`, `ClipContacts`; `seatContacts` works out where a body touches its seat from the solved frames (`boneFrames`: every bone's place and turn for a frame) |
 | `src/anim/layer.ts` | gestures over a gait: `upperBody` / `lowerBody` (a clip's tracks split by bone), `Gestures` (lays one over whatever a mixer plays, by weight) |
-| `src/hold.ts` | the grip points: where they sit in the hand and which way they face (`gripFrame`), the closed hand (`closedHand`, `HandGrip`) |
+| `src/hold.ts` | the grip points: where they sit in the hand and which way they face (`gripFrame`), the closed hand (`closedHand`, `HandGrip`), how big a body's hand is (`handSize`) |
+| `src/props.ts` | the props the work clips were drawn with (`makeProp`, `PropDef`): each in the held thing's frame, one mesh a colour channel |
 | `src/anim/story.ts` | adventure and story clips: sneaking, carrying, talking, feeling, handling things, a fight from guard to defeat; `REST`, `mixArm` |
 | `src/anim/moves.ts` | getting around: strafes, turns, sprint, limp, roll, slide, crawl, swim, hang, mantle, vault, sitting and waiting poses |
 | `src/anim/social.ts` | gestures, emotions, eating, reading, typing, driving, riding, tool work |
@@ -78,9 +79,11 @@ Arms are placed by their hands (`reach`) or by angles, and nothing in a clip kno
 
 `swung(dir, about, mix)` in `story.ts` is the usual call for anything swung: the head goes along `dir` and the edge leads the way round the axis `about` (`[1, 0, 0]` for a swing from behind the head down to the front).
 
-A frame with no `p.grip` gets the rest grip, and a clip that never calls it gets no track, so the thing sits the way `gripFrame` puts it: +Y out of the fist past the thumb, leaning 18° towards the knuckles. To see what a hand is doing, `npx tsx scripts/dev/grips.ts Chop,Mine 8` prints both grips' place and axes through a clip, and a sheet cell takes `"hold": { "R": "axe" }` (test shapes from `demo/props.ts`).
+A frame with no `p.grip` gets the rest grip, and a clip that never calls it gets no track, so the thing sits the way `gripFrame` puts it: +Y out of the fist past the thumb, leaning 18° towards the knuckles. To see what a hand is doing, `npx tsx scripts/dev/grips.ts Chop,Mine 8` prints both grips' place and axes through a clip, and a sheet cell takes `"hold": { "R": "axe" }` (test shapes from `demo/props.ts`) or `"props": true` (the library's own props for the clip, `f.propsFor`).
 
-When a clip is drawn for something in the hand, add it to `HELD` in `clips.ts` as well.
+When a clip is drawn for something in the hand, add it to `HELD` in `clips.ts` as well. Where the library makes that thing (`src/props.ts`), wrap the entry in `of('broom', …)`: that is all `CLIP_INFO[name].hands[hand].prop`, `clipsOf` and `Flexoid.propsFor` go by, and a sheet cell with `"props": true` then shows the clip with it. A clip that needs a thing the library does not have gets its prop made there first (a `PropDef`: id, label, a sentence, channels, how it is held, `build`), in the held thing's frame and at the size the clip's hands were posed for.
+
+**A flat thing lies on the palm, and the palm is posed flat under it.** The grip point is in the middle of a fist, 1.8 cm off the skin of an open palm (`PALM` in `props.ts`). A board or a book is made with its face to the grip's +Z, its top to +Y and its back that far under its origin (`z = -PALM`); the clip aims the grip so that the face is to the reader (`p.grip('L', { up, fwd })`), then bends the wrist and turns the forearm until the palm faces the same way and the back lies on it (`TakeNotes`: `wrist: [45, 0, 0]`, `roll: 88`; `Read` the same with a hand under each half). The numbers are found by trying: the hand's turn in a reach is the upper arm's, the elbow's, the roll and the posed wrist together. The test in `things in hands` measures it (the palm within 10° of the board's way, the writing hand's fingers over the paper and not through it), and the hand is looked at from below as well as from above: a finger through the board shows on its back. With no `p.grip`, an open hand has its fingers along the grip's +Z and its thumb side to +Y, and a right palm faces +X (a left one −X, which is what `mirror` makes a prop for): the `sheet` is made to lie there.
 
 ### A thing kept on the body
 

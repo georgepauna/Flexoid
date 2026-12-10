@@ -6,6 +6,7 @@ import type { SeatInfo } from './contact';
 import type { GesturePart } from './layer';
 import type { ClipCarry } from '../carry';
 import type { FaceTrack } from '../expression';
+import type { PropId } from '../props';
 
 export type ClipGroup = 'Basics' | 'Move' | 'Traverse' | 'Talk' | 'Feel' | 'Act' | 'Work' | 'Fight' | 'Ranged';
 
@@ -25,6 +26,8 @@ export interface HandUse {
   to?: number;
   /** The thing is brought to the mouth: eaten or drunk from. */
   mouth?: true;
+  /** The prop the clip was drawn with, where the library makes one (`props.ts`; `Flexoid.propsFor(name)` makes it for a body). Left out: whatever the game has of the kind `thing` says. */
+  prop?: PropId;
 }
 
 /**

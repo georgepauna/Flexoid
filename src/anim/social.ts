@@ -1,6 +1,7 @@
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ArmPose, curve, Pose, rx, rz } from './pose';
 import { ClipDef } from './gait';
+import { at } from './chores';
 import { hopOver, mix3, mixArm, pulse, REST, stand, swung, V3, weigh } from './story';
 import { settle } from './weight';
 
@@ -482,22 +483,38 @@ export const SOCIAL: Record<string, ClipDef> = {
     group: 'Act',
     duration: 5,
     loop: true,
-    fn: (p, _t, u) => {
-      const a = u * TAU;
-      const b = sin(a * 2);
-      const turn = pulse(u, 0.7, 0.76, 0.8, 0.88);
-      // a book in both hands, eyes going down the page, a page turned once a loop
-      p.hips(0.02 + 0.01 * sin(a), -0.03, 0, 0, 0, 2 + sin(a));
-      p.spine(6 - b, 0, -sin(a));
-      p.head(24 + 4 * sin(a * 3), 5 * sin(a * 6), 0);
-      p.arm('L', { ...REST, wrist: [15, 0, 0] });
-      p.arm('R', { ...REST, wrist: [15, 0, 0] });
-      p.reach('L', { at: [0.1, -0.1, 0.3], elbow: [0.6, -1, -0.1], roll: 70 });
-      p.reach('R', { at: [0.1 - 0.12 * turn, -0.1 + 0.05 * turn, 0.3], elbow: [0.6, -1, -0.1], roll: 70 - 60 * turn });
-      p.fingers('both', 0.3);
-      p.foot('L', { x: 0.09, z: 0.04, yaw: 22 });
-      p.foot('R', { x: -0.05, z: -0.02, yaw: 12 });
-    },
+    fn: (() => {
+      // an open book before the chest, tipped to the eyes: where the tops of its pages, their faces and its right edge go as
+      // the reader has them (the left grip's +Y, +Z and +X), and the middle of its spine from the chest
+      const U: V3 = [-0.1, 0.66, 0.74];
+      const F: V3 = [0.07, 0.75, -0.66];
+      const X: V3 = [-0.99, 0, -0.14];
+      const MID: V3 = [-0.01, 0, 0.27];
+      return (p: Pose, _t: number, u: number) => {
+        const a = u * TAU;
+        const b = sin(a * 2);
+        /** A place on the book, which has its own size: `x` to its right and `y` up it from the middle of the spine, `z` off the pages. */
+        const on = (x: number, y: number, z = 0): V3 => [MID[0] + (X[0] * x + U[0] * y + F[0] * z) / p.size, MID[1] + (X[1] * x + U[1] * y + F[1] * z) / p.size, MID[2] + (X[2] * x + U[2] * y + F[2] * z) / p.size];
+        // the right hand lets go of its side, takes the top corner of the page, carries it over and comes back under the book
+        const off = pulse(u, 0.68, 0.73, 0.86, 0.92);
+        const over = smoothstep(0.74, 0.84, u);
+        // a book lying open on the left hand, the right under its other half: eyes going down the page, a page turned once a loop
+        p.hips(0.02 + 0.01 * sin(a), -0.03, 0, 0, 0, 2 + sin(a));
+        p.spine(6 - b, 0, -sin(a));
+        p.head(24 + 4 * sin(a * 3), 5 * sin(a * 6), 0);
+        // (its spine lies on the left palm, 1.8 cm under the grip point and 3 cm below the middle; the right palm is under the
+        // other half, which leans up from the spine. Wrists and forearms are turned until both palms face as the pages do)
+        p.arm('L', { ...REST, wrist: [35, 0, 0], shrug: 3 });
+        p.reach('L', { at: at('L', on(0, -0.03, 0.002)), space: 'body', point: 'grip', elbow: [0.7, -1, -0.1], roll: 72 });
+        p.grip('L', { up: U, fwd: F });
+        const page = mix3(on(0.115, 0.085, 0.035), on(-0.03, 0.06, 0.07), over);
+        p.arm('R', { ...REST, wrist: mix3([35, 0, 0], [20, 0, 0], off), shrug: 3 + 3 * off });
+        p.reach('R', { at: at('R', mix3(on(0.1, -0.045, 0.016), page, off)), space: 'body', point: 'grip', elbow: [0.7, -1, -0.1], roll: lerp(72, 30, off) });
+        p.fingers('L', 0.15).fingers('R', 0.15 + 0.45 * off);
+        p.foot('L', { x: 0.09, z: 0.04, yaw: 22 });
+        p.foot('R', { x: -0.05, z: -0.02, yaw: 12 });
+      };
+    })(),
   },
 
   Type: {
