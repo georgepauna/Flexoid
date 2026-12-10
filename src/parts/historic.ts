@@ -13,7 +13,7 @@ import { BACK, band, creases, finer, FRONT, frontLayer, HIP_LENGTH, INK, joint, 
 import { armCover, bodice, bodyLines, buttons, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, torsoCover, vneck } from './tops';
 import { legLines, outer } from './bottoms';
 import { backScale, baldric, onTorso, Pt, ribbon, slung, stand as backStand, torsoSkin } from './back';
-import { bootCovers, BootSpec, buckle as wireBuckle, byIndex, footRow, heelCounter, heelLines, junction, onShaft, seam, SHAFT, shaft, shaftBand, shell, shoe, sole as bootSole, stud, tongue, UNDER, upper, welt } from './boots';
+import { bootCovers, BootSpec, buckle as wireBuckle, byIndex, collar as bootCollar, footRow, heelCounter, heelLines, junction, laceRows, lacing, onShaft, seam, SHAFT, shaft, shaftBand, shell, shoe, sole as bootSole, stud, tongue, UNDER, upper, welt } from './boots';
 import { bandFrame, brim, dome, gapOf, lineOf } from './hats';
 import { curtain, fromFront, hairline, hairOffsetAt, hangSkin, maxHairAt, noseAt, onHead, stand, T } from './hair';
 import { curve } from '../anim/pose';
@@ -430,6 +430,64 @@ registerPart({
     if (c.torn) gashes(c, 'ink', 'torso', (th, tt) => jfit(th, tt) + 0.0005, t.m('ribs', 0.0), FRONT + 0.7, 0.1, 0.3);
   },
   covers: (c) => [torsoCover(c, c.t.torso.m('hips', -0.01), c.t.torso.m('collar', -0.085)), ...armCover(c.t.armL.m('elbow', 0.045))],
+});
+
+registerPart({
+  id: 'smock',
+  slot: 'top',
+  label: 'Smock',
+  tags: ['skirted', 'ease', 'longsleeve'],
+  channels: {
+    main: { label: 'Linen', color: '#b7b39c', kind: 'cloth' },
+    trim: { label: 'Collar, cuffs & smocking', color: '#8f8b72', kind: 'cloth' },
+    ink: INK,
+  },
+  build(c) {
+    const t = c.t.torso;
+    const L = t.length;
+    const arm = c.t.armL;
+    const ease = torsoEase(c);
+    const S = LAYER.top + 0.001;
+    const waist = t.m('waist', -0.02);
+    // a wide overshirt pulled on over the head: it hangs from the shoulders and is never belted
+    const fit: Fit = (th, tt) => S + ease(th, tt) + 0.004 * (1 - smoothstep(waist, t.m('chest', -0.02), tt)) * (0.6 + 0.4 * Math.cos(th * 6));
+    const neck: Line = (th) => t.m('neckBase', -0.012 - 0.022 * near(th, FRONT, 1.0));
+    underBriefs(c, 'main');
+    bodice(c, 'main', waist, neck, (_k, th, tt) => fit(th, tt), undefined, 30, 36);
+    collarTrim(c, 'trim', neck, S, 0.022);
+    // the fullness is gathered into a stitched panel on the breast and between the shoulders
+    const p1 = neck(FRONT) - 0.012 / L;
+    const p0 = p1 - 0.085 / L;
+    const W = 0.36;
+    for (const [mid, w, lo] of [[FRONT, W, p0], [BACK, W * 1.25, p1 - 0.06 / L]] as const) {
+      c.loft('trim', 'torso', { from: lo, to: p1, theta: [mid - w, mid + w], steps: 3, cols: 12, lipStart: 0.002, offset: (_k, th, tt) => fit(th, tt) + 0.0016 });
+      const zig: Stroke[] = [];
+      const n = 6;
+      for (let r = 0; r < 3; r++) {
+        const a = lerp(lo, p1, (r + 0.2) / 3);
+        const b = lerp(lo, p1, (r + 0.8) / 3);
+        for (let i = 0; i < n; i++) {
+          const th0 = mid - w + ((2 * w) / n) * i;
+          const th1 = th0 + (2 * w) / n;
+          zig.push(i % 2 ? [a, b, th0, th1] : [b, a, th0, th1]);
+        }
+      }
+      strokes(c, 'ink', 'torso', (th, tt) => fit(th, tt) + 0.0024, zig, { taper: false, width: 0.0012, n: 3 });
+    }
+    bodyLines(c, 'ink', fit, waist, { armpit: true });
+    // it falls to above the knee in soft folds; a ragged one has lost its hem, a torn one a corner
+    const hem = c.d.hipY - c.d.legU + 0.075;
+    const shape = { top: t.sOf(waist), hem, offset: S, flare: 0.16, pleats: 7, pleatDepth: 0.016, cols: 44, clear: 0.028, bloom: 0.006, hemFn: c.torn ? (th: number) => 0.09 * near(th, FRONT - 0.9, 0.7) : undefined };
+    skirt(c, 'main', shape);
+    if (!c.ragged) skirt(c, 'trim', { ...shape, range: [0.95, 1], extra: 0.002 });
+    skirtLines(c, 'ink', shape, pleatLines(shape), [0.12, 0.9]);
+    // full sleeves gathered into a band at the wrist
+    const end = arm.m('wrist', -0.014);
+    const sl = fitted(c, S, { tight: 0, slack: 0.012, folds: 0.006 });
+    fittedSleeves(c, 'main', end, sl, { ink: 'ink', neck, lip: 0.007 });
+    cuffs(c, 'trim', end, sl(0, end) - 0.004, 0.034, 0.003);
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.04)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', -0.014))],
 });
 
 registerPart({
@@ -948,6 +1006,72 @@ registerPart({
     });
   },
   covers: (c) => bootCovers(c, BUCKLED),
+});
+
+const CLOGS: BootSpec = { off: 0.0125, top: 0.006, sole: 0.019, margin: 0.0006, heel: 0.01, toe: 'cap', throat: 0.02, shaftOff: SHAFT + 0.004, crisp: 0.7 };
+registerPart({
+  id: 'clogs',
+  slot: 'boots',
+  label: 'Clogs',
+  channels: {
+    main: { label: 'Wood', color: '#b9925c', kind: 'plastic' },
+    band: { label: 'Instep strap', color: '#4a3524', kind: 'leather' },
+    ink: INK,
+  },
+  build(c) {
+    const s = CLOGS;
+    c.sides((side, sgn) => {
+      const sh = shoe(c, side, sgn, s);
+      const { ft } = sh;
+      // cut from one block: the thick shell and its sole are the same wood
+      upper(sh, 'main');
+      bootSole(sh, 'main');
+      shaft(sh, 'main');
+      bootCollar(sh, 'main', 0.0055, 0.001);
+      heelLines(sh, 'ink', [0.5], 0.0012);
+      // a line cut round the toe, and the strap nailed over the instep
+      seam(sh, 'ink', (f) => [sh.fz(0.128), lerp(-10, 190, f) * DEG], 0.0008, 0.0014, 12);
+      const J = junction(sh);
+      const zB = J.z + 0.034 * ft;
+      if (c.torn && sgn < 0) return;
+      shell(sh, 'band', 0.0028, { from: sh.foot.tOf(zB - 0.013 * ft), to: sh.foot.tOf(zB + 0.013 * ft), theta: UNDER, cols: 12, rows: 3, lipStart: 0.002, lipEnd: 0.002 });
+      const row = footRow(sh, zB, 0.034, 0.0034);
+      for (const e of [row.a, row.b]) stud(c.m('ink'), e, row.n, 0.0032 * ft, row.skin);
+    });
+  },
+  covers: (c) => bootCovers(c, CLOGS),
+});
+
+const LOWSHOES: BootSpec = { off: 0.0072, top: 0.03, sole: 0.0055, margin: 0.002, heel: 0.006, toe: 'round', throat: 0.03, shaftOff: (k) => SHAFT + 0.0015 * (1 - k), crisp: 0.45 };
+registerPart({
+  id: 'lowshoes',
+  slot: 'boots',
+  label: 'Low work shoes',
+  channels: {
+    main: { label: 'Leather', color: '#5a4230', kind: 'leather' },
+    sole: { label: 'Sole', color: '#2a211b', kind: 'leather' },
+    laces: { label: 'Thong', color: '#c2a878', kind: 'leather' },
+  },
+  build(c) {
+    const s = LOWSHOES;
+    c.sides((side, sgn) => {
+      const sh = shoe(c, side, sgn, s);
+      const { ft } = sh;
+      upper(sh, 'main');
+      bootSole(sh, 'sole');
+      welt(sh, 'sole', 0.002);
+      shaft(sh, 'main');
+      bootCollar(sh, 'main', 0.0032, 0.0004);
+      heelCounter(sh, 'main', -0.03, -0.05, 0.0016);
+      // sewn up the side, the two flaps drawn together over the instep by a thong
+      for (const a of [1, -1]) seam(sh, 'main', (f) => [sh.fz(lerp(0.03, 0.1, f)), (90 - a * lerp(86, 22, Math.sqrt(f))) * DEG], 0.0003, 0.0013, 7);
+      const zFront = 0.092 * ft;
+      tongue(sh, 'main', zFront + 0.006 * ft, s.top + 0.004, 0.0105, 0.0006, 0.003);
+      if (c.torn && sgn > 0) return;
+      lacing(c, 'laces', null, laceRows(sh, zFront, s.top - 0.012, 0.0125, 0.0155 * ft), { r: 0.0017, lift: 0.003, bow: c.ragged ? 0 : 0.016 });
+    });
+  },
+  covers: (c) => bootCovers(c, LOWSHOES),
 });
 
 const wrapSpec = (c: Ctx, sgn: number): BootSpec => {

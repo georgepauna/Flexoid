@@ -912,6 +912,118 @@ hairPart(
   HAIR_BAND,
 );
 
+/**
+ * A plait down a path: lobes laid over each other to left and right, growing slimmer to a tie and a tuft below it.
+ * `side` is the direction the strands cross in.
+ */
+export function plait(c: Ctx, path: Vector3[], r: number, side: Vector3, skinAt: (p: Vector3) => Skin): void {
+  const base = smooth(path, 3);
+  const n = base.length;
+  const run = [0];
+  for (let i = 1; i < n; i++) run.push(run[i - 1] + base[i].distanceTo(base[i - 1]));
+  const len = run[n - 1];
+  // by length along the path, so the lobes are as long where the path's points are far apart
+  const at = (f: number, out: Vector3): Vector3 => {
+    const g = clamp(f, 0, 1) * len;
+    let i = 0;
+    while (i < n - 2 && run[i + 1] < g) i++;
+    return out.copy(base[i]).lerp(base[i + 1], (g - run[i]) / Math.max(1e-6, run[i + 1] - run[i]));
+  };
+  const N = Math.max(5, Math.round(len / (r * 1.0)));
+  const tan = new Vector3();
+  const q = new Vector3();
+  for (let i = 0; i < N; i++) {
+    const f = (i + 0.5) / N;
+    const rr = r * (1 - 0.34 * f);
+    at(f + 0.5 / N, tan).sub(at(f - 0.5 / N, q)).normalize();
+    const sgn = i % 2 ? 1 : -1;
+    at(f, q).addScaledVector(side, sgn * rr * 0.3);
+    // each lobe leans across the plait towards the next
+    const up = tan.clone().multiplyScalar(-1).addScaledVector(side, -sgn * 0.62).normalize();
+    ball(c.m('main'), stand(q, up, [rr * 0.74, (len / N) * 0.98, rr * 0.66], side), (p) => skinAt(p), { rows: 5, cols: 8 });
+  }
+  const end = base[n - 1];
+  tan.copy(end).sub(base[n - 2]).normalize();
+  ball(c.m('band'), stand(end, tan, [r * 0.62, r * 0.3, r * 0.6]), skinAt(end), { rows: 5, cols: 8 });
+  tail(c, [end.clone(), end.clone().addScaledVector(tan, r * 1.1), end.clone().addScaledVector(tan, r * 2.5)], r * 0.5, side, skinAt(end), 3);
+}
+
+/** How far whatever is worn on the chest and back stands off the skin, for hair that lies on it. */
+const wornOver = (c: Ctx): number => (c.has('top', 'armor') ? 0.034 : c.has('top', 'outer') ? 0.026 : 0.014) + (c.has('cape') ? 0.022 : 0);
+
+hairPart(
+  'braid',
+  'Braid',
+  tiedScalp,
+  (c, s) => {
+    const hs = c.d.hs;
+    const d = c.d;
+    const torso = c.t.torso;
+    slicked(c, s, 0.42);
+    if (c.hoodUp) return;
+    const { p } = onHead(c, Math.min(T(c, 0.4), (c.hatLine ?? 1) - 0.2), BACK, 0.012);
+    const r = 0.021 * hs;
+    // it hangs plumb from the nape, and lies on the back where the shoulder blades push it out
+    const yEnd = Math.min(p.y - 0.12, d.chestY + 0.005);
+    const pts: Vector3[] = [p.clone().add(new Vector3(0, 0.004, 0.012 * hs)), p.clone().add(new Vector3(0, -0.012 * hs, -0.012 * hs))];
+    let z = pts[1].z;
+    const y0 = pts[1].y;
+    for (let i = 1; i <= 7; i++) {
+      const y = lerp(y0, yEnd, i / 7);
+      if (y < d.shoulderY + 0.03) {
+        torso.pos(torso.tOf(y), BACK, _p);
+        z = Math.min(z, _p.z - wornOver(c) - r * 0.6);
+      }
+      pts.push(new Vector3(0.006 * hs * Math.sin(i * 1.3), y, z));
+    }
+    plait(c, pts, r, _x, (q) => hangSkin(c, q.y));
+  },
+  HAIR_BAND,
+);
+
+hairPart(
+  'plaits',
+  'Two plaits',
+  (c) => ({
+    line: hairline(c, { front: 0.765, temple: 0.72, burn: 0.48, ear: 0.58, behind: 0.36, nape: 0.24 }),
+    // centre parting: a little dip along the midline at the front
+    thick: (th, t) => 0.011 + 0.006 * smoothstep(0.5, 0.85, t) * (1 - 0.5 * near(th, FRONT, 0.22) * smoothstep(0.7, 0.8, t)),
+  }),
+  (c, s) => {
+    const hs = c.d.hs;
+    const d = c.d;
+    const torso = c.t.torso;
+    cover(c, s, CROP, (o, a, sa, li) => {
+      // parted in the middle and drawn down behind the ears
+      if (li <= 1) o.th1 += Math.sign(sa || 1) * (a < 90 ? -0.25 : 0.25) * (li === 0 ? 1 : 0.6);
+      if (li === 1 && a < 40) o.t1 += 0.02;
+      if (li >= 2) o.tip = 0.003;
+    });
+    if (c.hoodUp) return;
+    const t0 = Math.min(T(c, 0.38), (c.hatLine ?? 1) - 0.2);
+    const r = 0.017 * hs;
+    const yEnd = d.chestY + 0.05;
+    for (const sgn of [1, -1]) {
+      // from behind each ear, forward over the collarbone and down the breast
+      const { p } = onHead(c, t0, sgn > 0 ? -22 * DEG : 202 * DEG, 0.008);
+      const pts: Vector3[] = [p.clone().add(new Vector3(-sgn * 0.004, 0.004, -0.004)), p.clone().add(new Vector3(sgn * 0.004 * hs, -0.02 * hs, 0.004 * hs))];
+      let z = -1;
+      const y0 = Math.min(pts[1].y - 0.015, d.shoulderY + 0.07);
+      for (let i = 0; i <= 8; i++) {
+        // down the side of the neck, round onto the collarbone, then plumb from wherever the breast pushes it out
+        const y = lerp(y0, yEnd, Math.pow(i / 8, 1.25));
+        const th = FRONT - sgn * lerp(1.35, 0.5, smoothstep(0, 0.4, i / 8));
+        torso.surf(torso.tOf(y), th, _p, _n);
+        _p.addScaledVector(_n, wornOver(c) + r * 0.6);
+        if (i >= 3) z = Math.max(z, _p.z);
+        pts.push(new Vector3(_p.x, y, i >= 3 ? z : _p.z));
+      }
+      plait(c, pts, r, new Vector3(1, 0, 0), (q) => hangSkin(c, q.y));
+    }
+  },
+  HAIR_BAND,
+);
+
 // ---- long styles ----------------------------------------------------------------
 
 /** Scalp thickness for styles with a curtain: thins where the curtain's front edge meets the face, and matches the curtain where it takes over. */
