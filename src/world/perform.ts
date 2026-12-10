@@ -232,6 +232,8 @@ interface Arm {
   /** How far a thing that is carried level has come to be, and whether the arm is this one's just now. */
   carry: number;
   live: boolean;
+  /** How far the thumb of a hand laid on its thing has come under it (`Grip.lift`). */
+  lift: number;
   /** A thing at the mouth that goes as the hand does: how far it is rolled about the way to the lips for the arm's sake, radians, and where that is going. */
   roll: number;
   rollTo: number;
@@ -265,7 +267,7 @@ interface Arm {
   side: Vector3;
   sided: boolean;
 }
-const arm = (): Arm => ({ on: null, weight: 0, ease: 0.35, at: new Vector3(), grab: null, held: null, next: null, keeping: 0, set: null, gap: Infinity, short: 0, fail: null, stay: null, wait: null, let: null, sent: new Vector3(), turn: null, q: new Quaternion(), carry: 0, live: false, roll: 0, rollTo: 0, errand: 0, fresh: false, cannot: 0, late: false, bow: [0, 0], lag: new Vector3(), lagV: new Vector3(), lagFrom: 0, lagTurn: null, sentOn: false, leans: [0, 0], did: new Quaternion(), sentFor: -1, side: new Vector3(), sided: false });
+const arm = (): Arm => ({ on: null, weight: 0, ease: 0.35, at: new Vector3(), grab: null, held: null, next: null, keeping: 0, set: null, gap: Infinity, short: 0, fail: null, stay: null, wait: null, let: null, sent: new Vector3(), turn: null, q: new Quaternion(), carry: 0, live: false, lift: 1, roll: 0, rollTo: 0, errand: 0, fresh: false, cannot: 0, late: false, bow: [0, 0], lag: new Vector3(), lagV: new Vector3(), lagFrom: 0, lagTurn: null, sentOn: false, leans: [0, 0], did: new Quaternion(), sentFor: -1, side: new Vector3(), sided: false });
 /** A give under way: `check`, once a frame, ends it where one side has gone on to something else; `end` where one of the two has left the cast. */
 type Giving = { a: Performer; b: Performer; check: () => void; end: () => void };
 type Rising = { then: (() => void) | null; pick: { thing: Object3D; index: number } | null };
@@ -293,6 +295,8 @@ function topOf(o: Object3D): Object3D {
 }
 /** How far short of a place a hand may be and still be there, metres for a body 1.75 m tall; and how much of that it may be short when it is asked, before it sets off, whether it can get there. */
 const GAP = 0.05, SURE = 0.6;
+/** The least time the thumb of a hand laid on a thing takes to come under it, or out from under it, seconds. */
+const LIFT = 0.15;
 /** How fast an elbow goes round the line from its shoulder to its hand where what the arm keeps to asks it to another side, radians a second. */
 const SWING = 8;
 /** How far round from where it hangs an elbow may have to go on the way to a place, radians, for the place to be one an arm goes to; and where on the way it is asked. */
@@ -1306,6 +1310,10 @@ export class Performer {
     const into = own && (!old!.parent || (this.cast.bodily(old!) && !inside(old!.parent, f.object))) ? (this.cast.loose ?? this.root.parent) : null;
     if (into) into.add(old!), this.cast.write(old!, was!, 'held');
     arm.held = holding(thing, keep !== undefined ? keep : arm.next, true);
+    arm.lift = f.gripOf(hand)?.lift ?? 1;
+    // (one that is carried level is so from the first: the hand that took it has it as it lay, and it is the reach
+    // alone that takes it from there to where it is carried, not the clip's wrist by the way)
+    if (handlingOf(thing)?.level) arm.carry = 1;
     // (one that stays in the scene is where it was taken: moved from there before the cast has put it anywhere, it is the scene's)
     if (f.carried(hand)) arm.held.wrote = thing.position.clone();
     arm.next = null;
@@ -1460,6 +1468,8 @@ export class Performer {
           const place = spot(at, new Vector3()).sub(new Vector3(...(lies(thing)?.base ?? how?.base ?? [0, 0, 0])).applyQuaternion(turn));
           const own = arm.held?.thing === thing && arm.held.own;
           f.release(hand, how ? OPEN : 0);
+          // (the fingers open off it from how they had it, from this frame on)
+          if (arm.let) f.shape(hand, arm.let.open, 1e-3);
           this.ended(hand, null);
           // (one the hand had as its own lies in what its holder stands in)
           if (this.cast.bodily(thing)) (opts.onto ?? this.cast.loose ?? this.root.parent)?.add(thing);
@@ -2154,7 +2164,7 @@ export class Performer {
     g.thing.updateWorldMatrix(true, false);
     // the grasp that suits the arm as the body is now, until the hand is nearly there; and the hand comes round to it
     // (a hand that only lies on a handle it can turn about goes on turning as the thing moves: a door that swings)
-    if (fresh || (arm.on && (arm.weight < 0.6 || (!g.take && g.grip!.grasp?.round && 'handle' in g.grip!.grasp)))) g.grip = bestGrip(f.rig, hand, g.thing, f.getBone(hand === 'L' ? 'LeftUpperArm' : 'RightUpperArm').getWorldPosition(_a), _b.set(1, 0, 0).applyQuaternion(this.root.quaternion));
+    if (fresh || (arm.on && (arm.weight < 0.6 || (!g.take && g.grip!.grasp?.round && 'handle' in g.grip!.grasp)))) g.grip = bestGrip(f.rig, hand, g.thing, f.getBone(hand === 'L' ? 'LeftUpperArm' : 'RightUpperArm').getWorldPosition(_a), _b.set(1, 0, 0).applyQuaternion(this.root.quaternion), undefined, 0);
     const grip = g.grip!, k = fresh ? 1 : dt > 0 ? 1 - Math.exp(-dt / 0.09) : 0;
     // (called back, it comes away from where it let go: it does not go on after a thing that moves on, a door still swinging)
     if (arm.on || fresh) {
@@ -2194,6 +2204,18 @@ export class Performer {
     const s = hand === 'L' ? 1 : -1, side = hand === 'L' ? 'Left' : 'Right', at = f.grips[hand].position;
     if (wr <= 0 && wa <= 0) handClear(f, hand);
     let grip = thing ? (f.gripOf(hand) ?? gripOn(f.rig, hand, null, null)) : null;
+    // a thing the fingers lie on is taken, and put down, with the hand over it and the thumb beside it: nothing gets
+    // under what lies on a table. The thumb comes under as the hand comes back with the thing, no faster than a thumb
+    // does, and stays there; put down, it comes out again over the last of the way
+    const laid = grip?.grasp && !('handle' in grip.grasp) && grip.grasp.flat ? grip.grasp : null;
+    if (laid && f.gripOf(hand) === grip) {
+      const to = arm.wait ? 0 : arm.set && arm.on ? Math.min(arm.lift, 1 - ease(clamp01((arm.weight - 0.5) / 0.45))) : arm.on ? 1 : Math.max(arm.lift, 1 - ease(arm.weight));
+      if (dt > 0) arm.lift += Math.max(-dt / LIFT, Math.min(dt / LIFT, to - arm.lift));
+      const was = grip!;
+      f.regrip(hand, (grip = gripOn(f.rig, hand, thing, laid, was.spin, was.roll, arm.lift)));
+      // (the turn a hand keeps where it took the thing is the thing's, not its own: the hand comes round the thing)
+      if (grip !== was) for (const q of [arm.turn, arm.stay?.turn]) q?.multiply(_qf.copy(was.quaternion).invert()).multiply(grip.quaternion);
+    }
     const fwd = _fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)), left = _left.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     // as it is carried: the way up it stands, the side it is drunk from to whoever carries it (and one that has no
     // such side, the way the hand lies easiest: out before the body and a little across it)
@@ -2285,6 +2307,8 @@ export class Performer {
           const far = want.spin - grip.spin, most = Math.max(3 * dt, DEG);
           if (Math.abs(far) > 1e-6) f.regrip(hand, (grip = Math.abs(far) <= most ? want : gripOn(f.rig, hand, thing, g, Math.round((grip.spin + Math.sign(far) * most) / DEG) * DEG, grip.roll)));
         }
+        // (and a thing the fingers lie on is put down with the hand over it: so it is there)
+        if (laid && f.gripOf(hand) === grip) there = gripOn(f.rig, hand, thing, laid, grip.spin, grip.roll, 0);
         handOn(grip, origin, lie, at, (to = _pr), (turn = _qr));
         // (whether it can get there is asked of the hand as it will have the handle there, not as it has it setting out)
         if (there && there !== grip) handOn(there, origin, lie, at, (goal = _pg), (goalTurn = _qg));

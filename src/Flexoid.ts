@@ -960,12 +960,15 @@ export class Flexoid {
 
   /**
    * The thing in a hand is in it another way: by `grip`, at once. For a thing that moves in the hand while it is held
-   * (a handle that turns in the fist: a case kept hanging by `performer.keep`, or turned to be laid down); the
-   * fingers stay as they closed.
+   * (a handle that turns in the fist: a case kept hanging by `performer.keep`, or turned to be laid down; a thing
+   * the fingers lie on, as the thumb comes under it). The fingers are as the grip has them.
    */
   regrip(hand: Hand, grip: Grip): this {
     const h = this.held[hand];
-    if (h && h.grip && h.grip !== grip) (h.grip = grip), this.lay(hand);
+    if (!h || !h.grip || h.grip === grip) return this;
+    if (h.fingers && h.fingers.fingers !== grip.fingers) (h.fingers.fingers = grip.fingers), h.fingers.refresh();
+    h.grip = grip;
+    this.lay(hand);
     return this;
   }
 
@@ -981,11 +984,14 @@ export class Flexoid {
       if (l) l.fingers.release(), delete this.loose[hand];
       return this;
     }
-    if (!l || l.fingers.fingers !== fingers) {
+    // (fingers that are letting go of a thing are not these, though the two be shaped alike: a hand as wide open as it goes)
+    if (!l || l.rate || l.fingers.fingers !== fingers) {
       const next = new HandGrip(this.object, hand, 'closed', fingers);
       if (l) next.after(l.fingers);
       l = this.loose[hand] = { fingers: next, w: 0, rate: 0 };
     }
+    // (on their way back to the clip's they do not go by how the thing they let go of had them)
+    if (weight < l.w) l.fingers.arrived();
     l.w = weight;
     l.rate = 0;
     return this;
@@ -1329,7 +1335,7 @@ export class Flexoid {
       grip.userData.pinch = pinchedHand(this.rig, hand);
       // a thing held by a grasp is held by it again, with the hand this body has
       const h = this.held[hand];
-      if (h?.grip) (h.grip = gripOn(this.rig, hand, h.object, h.grip.grasp, h.grip.spin, h.grip.roll)), h.fingers && (h.fingers.fingers = h.grip.fingers);
+      if (h?.grip) (h.grip = gripOn(this.rig, hand, h.object, h.grip.grasp, h.grip.spin, h.grip.roll, h.grip.lift)), h.fingers && (h.fingers.fingers = h.grip.fingers);
       h?.fingers?.refresh();
       if (this.aidGrip?.hand === hand) this.aidGrip.refresh();
       if (h) this.lay(hand);

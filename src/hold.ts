@@ -132,6 +132,11 @@ export class HandGrip {
     return this;
   }
 
+  /** The fingers have got as far as they will from how another grip left them: from here they go between this one's and the clip's. */
+  arrived(): void {
+    for (const b of this.bones) b.from = null;
+  }
+
   /** Where a pinched thing is, from the grip point. */
   get pinchAt(): Vector3 {
     return new Vector3().fromArray((this.grip.userData.pinch?.at as number[] | undefined) ?? [0, 0, 0]);
