@@ -131,6 +131,8 @@ export interface GripAim {
   up?: [number, number, number] | 'other' | 'eye';
   /** Where its +Z faces: a barrel, the edge that cuts. */
   fwd?: [number, number, number] | 'other' | 'eye';
+  /** With 'eye': the point of the thing that is turned to the eye, where that is not the grip itself: in the thing's own axes, in metres whatever the body (the middle of a dial that stands over the fist). */
+  face?: [number, number, number];
   /** With 'other': where it points instead once the other hand has let go of it, and how far gone that hand is (0..1). */
   free?: [number, number, number];
   freed?: number;
@@ -348,7 +350,7 @@ export class Pose {
     const way = <T>(v: T): T => (Array.isArray(v) ? ([-v[0], v[1], v[2]] as T) : v);
     for (const side of ['L', 'R'] as const) {
       const g = this.grips[side];
-      if (g) this.grips[side] = { ...g, up: way(g.up), fwd: way(g.fwd), free: way(g.free) };
+      if (g) this.grips[side] = { ...g, up: way(g.up), fwd: way(g.fwd), free: way(g.free), face: way(g.face) };
     }
     return this;
   }

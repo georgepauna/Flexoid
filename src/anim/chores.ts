@@ -4,7 +4,7 @@ import { curve, Pose } from './pose';
 import { ClipDef } from './gait';
 import { mix3, pulse, REST, stand, V3, weigh } from './story';
 import { SLUNG } from '../hold';
-import { TELESCOPE } from '../props';
+import { GAUGE, TELESCOPE } from '../props';
 import { late, settle } from './weight';
 
 /**
@@ -402,6 +402,42 @@ export const CHORES: Record<string, ClipDef> = {
         p.reach('R', { at: [0, 0, OUT / p.size], space: 'eye', point: 'grip', elbow: [1, -0.25 + 0.12 * arrive, 0.25], roll: 20, mix: v });
         p.grip('R', { up: 'eye', mix: smoothstep(0.2, 0.8, v) });
         p.fingers('R', 0.66).hand('R', 1, 0, 0.35).fingers('L', lerp(0.45, 0.6, hip));
+      };
+    })(),
+  },
+  ReadGauge: {
+    label: 'Hold up a gauge and read it',
+    group: 'Act',
+    duration: 5.8,
+    loop: false,
+    fn: (() => {
+      // a hand gauge in the right fist: held up over the head into whatever it measures and watched there, turned a
+      // little to either side to find it; brought down before the face and peered at, shaken once (is it stuck?),
+      // read again, nodded at, and let down. Its dial is turned to the eye the whole time (`fwd: 'eye'`)
+      const up = curve([[0, 0], [0.28, 0], [1.1, 1], [4.75, 1], [5.55, 0], [5.8, 0]]);
+      const down = curve([[0, 0], [2.35, 0], [3.05, 1], [5.8, 1]]);
+      const turn = curve([[0, 0], [0.9, 0], [1.5, 7], [2.1, -5], [2.6, 0], [5.8, 0]]);
+      const chest = late(turn, 0.06), head = late(turn, 0.12);
+      const UP: V3 = [0.15, 0.55, 0.41], READ: V3 = [0.05, 0.24, 0.39];
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = clamp(up(t), 0, 1), d = clamp(down(t), 0, 1), high = v * (1 - d);
+        // the shake: three quick flicks of the wrist, and the hand comes to rest after them
+        const wag = sin((t - 3.42) * TAU * 5.5) * pulse(t, 3.42, 3.48, 3.82, 3.96);
+        const arrive = settle(t - 1.1, 2.4, 5) + 0.7 * settle(t - 3.05, 2.6, 6);
+        const nod = pulse(t, 4.3, 4.45, 4.5, 4.7);
+        // the arm goes up and the seat goes back under it; the weight comes onto the foot on the other side
+        p.hips(0, -0.03 - 0.006 * high, -0.022 * high - 0.008 * v * d, 0, 0.2 * turn(t), 0);
+        weigh(p, 0.3 * high);
+        p.spine(-6 * high + 5 * v * d, 0.4 * chest(t), -2.5 * high);
+        p.head(-17 * high + 3 * v * d + 6 * nod - 3 * Math.abs(wag), 0.4 * head(t), -4 * high + 5 * pulse(t, 3.1, 3.3, 3.9, 4.1));
+        p.headLevel = v;
+        const at = mix3(UP, READ, d);
+        p.arm('L', { ...REST, swing: -5 - 7 * high, raise: -68 + 3 * high });
+        p.arm('R', { ...REST, shrug: 9 * high + 3 * arrive });
+        p.reach('R', { at: [at[0] + 0.016 * wag, at[1] + 0.012 * arrive, at[2] - 0.006 * Math.abs(wag)], point: 'grip', elbow: [1, -0.5 - 0.3 * d, -0.1], roll: lerp(15, 40, d), mix: v });
+        p.grip('R', { fwd: 'eye', face: GAUGE.face, up: [0.3 * wag, 1, 0], lead: 'fwd', mix: smoothstep(0.15, 0.75, v) });
+        p.fingers('R', 0.8).fingers('L', 0.42);
       };
     })(),
   },

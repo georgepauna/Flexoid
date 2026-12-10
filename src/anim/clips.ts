@@ -363,7 +363,7 @@ export type ClipName =
   | 'Wave' | 'Bow' | 'Talk' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Clap' | 'Salute' | 'ThumbsUp' | 'Beckon' | 'Halt' | 'Handshake' | 'HighFive' | 'Phone' | 'Argue' | 'Comfort' | 'Hug'
   | 'Dance' | 'Cheer' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Cry' | 'Facepalm' | 'Yawn' | 'Scared' | 'Shiver' | 'Tired' | 'Flex' | 'Taunt' | 'Defeat' | 'HandsUp'
   | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride'
-  | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Spyglass' | 'Prune' | 'CarryHung' | 'CarryShoulder'
+  | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Spyglass' | 'ReadGauge' | 'Prune' | 'CarryHung' | 'CarryShoulder'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck'
   | 'Cast' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'FireRifle' | 'Reload' | 'Channel' | 'Summon'
   | 'DrawSword' | 'SheatheSword' | 'DrawPistol' | 'HolsterPistol' | 'DrawBack' | 'SheatheBack' | 'BeltTake' | 'BeltPut'
@@ -408,6 +408,7 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   CarryHung: { R: { ...of('bucket', handle('a pail, a basket, a lantern or a kettle by the bail or the handle over its top: it hangs straight down from the fist'), 'basket', 'lantern', 'kettle'), hangs: true } },
   CarryShoulder: { R: of('sack', handle('a sack slung over the shoulder, by its gathered neck: the neck goes back over the shoulder past the thumb, the sack lies on the back')) },
   Prune: { R: of('shears', handle('pruning shears, the blades out past the thumb and across what is cut, 8 cm from the fist')), L: fixed('the shoot that is cut, taken by its tip, nearer than the cut; the cutting goes with the hand and is dropped') },
+  ReadGauge: { R: of('gauge', handle('hand gauge or meter, by its grip: the dial 11 cm out past the thumb, its face to the reader')) },
   Spyglass: { R: of('telescope', handle('hand telescope, round its barrel: the eyepiece 16 cm out past the thumb, the big glass the other way')) },
   Pour: { R: of('kettle', handle('kettle or teapot, hung from the fist by the handle over its top: it hangs down the forearm, its spout out past the thumb')), L: of('cup', handle('cup, held round and upright')) },
   Fish: { R: handle('fishing rod'), L: second('the reel') },
@@ -541,6 +542,7 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   Lever: [strike(0.76, 1.8)], // the bar is borne down on: the thing creaks, and then gives
   Prune: [strike(0.85, 2.5), releaseL(1.5, 3.15)], // the shears close on a shoot, and the cutting is let fall
   Pour: [launch(1.45)], // the water comes, and runs for a second and a half
+  ReadGauge: [reach(1.1, 3.05)], // the gauge is up where it measures; and before the eyes, where it is read
   Spyglass: [reach(1.0)], // the glass is at the eye: what it shows begins here, and ends when the head comes off it at 4.5
   Slice: [strike(0.3, 0.66, 1.02, 1.38, 1.74)], // the knife through to the board
   Sweep: [mark('strike', 'LeftHand')(0.4, 1.7)], // the broom at its fastest across the floor, where the dust flies
@@ -593,7 +595,7 @@ const GESTURES: [ClipName, GesturePart][] = [
   // the trunk goes with the arm that draws: the hand is on the hilt whatever the gait under it does with the body
   ...over('upper', 'DrawSword', 'SheatheSword', 'DrawPistol', 'HolsterPistol', 'DrawBack', 'SheatheBack', 'BeltTake', 'BeltPut', 'SlateTake', 'SlatePut'),
   // and with the arm that has a glass at the eye: the back leans into the look and turns with it, and the other hand is on the hip
-  ...over('upper', 'Spyglass'),
+  ...over('upper', 'Spyglass', 'ReadGauge'),
   // and with the arm that goes into a pocket or a bag; what was taken out is held up in one hand as the walk goes on
   ...over('upper', 'PocketTake', 'PocketPut', 'BackPocketTake', 'BackPocketPut', 'BreastPocketTake', 'BreastPocketPut', 'CoatPocketTake', 'CoatPocketPut', 'PouchTake', 'PouchPut', 'BagTake', 'BagPut', 'PackTake', 'PackPut'),
   ...over('both', 'Talk', 'Argue', 'Shrug', 'Clap', 'Phone', 'Cheer', 'Think', 'Angry', 'Yawn', 'Taunt', 'Flex', 'Scared', 'Cry', 'Eat', 'Read', 'Throw', 'Catch', 'Guard', 'Block', 'AimPistol', 'FirePistol', 'TakeNotes'),
@@ -838,19 +840,26 @@ function eyeAt(frame: Frame, rig: Rig, side: 'L' | 'R', eye: Vector3, at: Vector
 }
 
 /** The grip's turn (in the character's space) that points a held thing the way the clip asks, from the way the hand holds it by itself. `eye`: the way from the grip to the eye on its side. */
+/** `other` is the way to the other hand; `eye` the way to the eye on the hand's side and how far it is, in metres. */
 function aimGrip(aim: GripAim, held: Quaternion, other: Vector3, side: 'L' | 'R', eye: Vector3 | null = null): Quaternion {
   // (on the flat of the hand a thing is a quarter turn round from how a fist has it: its face where the palm faces)
   const nat = aim.flat ? held.clone().multiply(_q.setFromAxisAngle(_y.set(0, 1, 0), (side === 'L' ? -1 : 1) * (Math.PI / 2) * clamp(aim.flat, 0, 1))) : held;
-  const dir = (v: GripAim['up']) => (v === undefined ? null : v === 'eye' ? (eye ? eye.clone() : null) : v === 'other' ? (aim.free ? other.clone().lerp(_z.set(...aim.free).normalize(), clamp(aim.freed ?? 0, 0, 1)).normalize() : other.clone()) : new Vector3(...v).normalize());
-  const up = dir(aim.up);
-  const fwd = dir(aim.fwd);
-  const q = nat.clone();
-  if (up && fwd) {
-    if (aim.lead === 'fwd') up.addScaledVector(fwd, -up.dot(fwd)).normalize();
-    else fwd.addScaledVector(up, -fwd.dot(up)).normalize();
-    q.setFromRotationMatrix(_m.makeBasis(_y.crossVectors(up, fwd), up, fwd));
-  } else if (up) q.setFromUnitVectors(_y.set(0, 1, 0).applyQuaternion(nat), up).multiply(nat);
-  else if (fwd) q.setFromUnitVectors(_z.set(0, 0, 1).applyQuaternion(nat), fwd).multiply(nat);
+  const turned = (to: Vector3 | null): Quaternion => {
+    const dir = (v: GripAim['up']) => (v === undefined ? null : v === 'eye' ? (to ? to.clone().normalize() : null) : v === 'other' ? (aim.free ? other.clone().lerp(_z.set(...aim.free).normalize(), clamp(aim.freed ?? 0, 0, 1)).normalize() : other.clone()) : new Vector3(...v).normalize());
+    const up = dir(aim.up);
+    const fwd = dir(aim.fwd);
+    const q = nat.clone();
+    if (up && fwd) {
+      if (aim.lead === 'fwd') up.addScaledVector(fwd, -up.dot(fwd)).normalize();
+      else fwd.addScaledVector(up, -fwd.dot(up)).normalize();
+      q.setFromRotationMatrix(_m.makeBasis(_y.crossVectors(up, fwd), up, fwd));
+    } else if (up) q.setFromUnitVectors(_y.set(0, 1, 0).applyQuaternion(nat), up).multiply(nat);
+    else if (fwd) q.setFromUnitVectors(_z.set(0, 0, 1).applyQuaternion(nat), fwd).multiply(nat);
+    return q;
+  };
+  let q = turned(eye);
+  // a dial over the fist: it is the dial that faces the eye, and where the dial is depends on how the thing is turned
+  if (eye && aim.face) for (let i = 0; i < 4; i++) q = turned(new Vector3(...aim.face).applyQuaternion(q).negate().add(eye));
   return nat.clone().slerp(q, clamp(aim.mix ?? 1, 0, 1));
 }
 
@@ -1042,7 +1051,7 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
       const aim = pose.grips[side];
       if (!aim) continue;
       const other = at[side === 'L' ? 'R' : 'L'].clone().sub(at[side]).normalize();
-      const eye = aim.up === 'eye' || aim.fwd === 'eye' ? eyeAt(frame, rig, side, (eyes ??= eyeOf(rig)), new Vector3()).sub(at[side]).normalize() : null;
+      const eye = aim.up === 'eye' || aim.fwd === 'eye' ? eyeAt(frame, rig, side, (eyes ??= eyeOf(rig)), new Vector3()).sub(at[side]) : null;
       const q = aimGrip(aim, hq[side].clone().multiply(rest[side].quaternion), other, side, eye);
       const stowed = clamp(aim.stowed ?? 0, 0, 1);
       if (stowed > 0 && use && frame.carry) {
