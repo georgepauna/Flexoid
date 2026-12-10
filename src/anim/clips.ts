@@ -19,7 +19,10 @@ import { flight, GRAVITY, LEG, settle } from './weight';
 import { HANDLE } from './handle';
 import { POCKETS } from './pockets';
 import { clipCarry } from './carry';
+import { aidLayer } from './aid';
+import type { Aid } from '../limbs';
 import { clipFace, mirrorFace } from './face';
+import { eyeOf, mouthOf } from '../body/head';
 
 import type { ClipGroup } from './gait';
 export type { ClipInfo, ClipGroup, ClipMark, ClipPlace, HandUse, MarkKind } from './gait';
@@ -360,10 +363,10 @@ export type ClipName =
   | 'Wave' | 'Bow' | 'Talk' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Clap' | 'Salute' | 'ThumbsUp' | 'Beckon' | 'Halt' | 'Handshake' | 'HighFive' | 'Phone' | 'Argue' | 'Comfort' | 'Hug'
   | 'Dance' | 'Cheer' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Cry' | 'Facepalm' | 'Yawn' | 'Scared' | 'Shiver' | 'Tired' | 'Flex' | 'Taunt' | 'Defeat' | 'HandsUp'
   | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride'
-  | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Prune' | 'CarryHung' | 'CarryShoulder'
+  | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Spyglass' | 'ReadGauge' | 'Swig' | 'Prune' | 'CarryHung' | 'CarryShoulder'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck'
   | 'Cast' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'FireRifle' | 'Reload' | 'Channel' | 'Summon'
-  | 'DrawSword' | 'SheatheSword' | 'DrawPistol' | 'HolsterPistol' | 'DrawBack' | 'SheatheBack' | 'BeltTake' | 'BeltPut'
+  | 'DrawSword' | 'SheatheSword' | 'DrawDagger' | 'SheatheDagger' | 'DrawPistol' | 'HolsterPistol' | 'DrawBack' | 'SheatheBack' | 'BeltTake' | 'BeltPut'
   | 'HoldItem' | 'PocketTake' | 'PocketPut' | 'BackPocketTake' | 'BackPocketPut' | 'BreastPocketTake' | 'BreastPocketPut' | 'CoatPocketTake' | 'CoatPocketPut'
   | 'PouchTake' | 'PouchPut' | 'BagTake' | 'BagPut' | 'PackTake' | 'PackPut' | 'SlateTake' | 'SlatePut';
 
@@ -395,7 +398,7 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Dig: { R: of('spade', handle('spade or shovel, by the crossbar at its top: the bar in the fist, the shaft out along the knuckles (+Z), a metre to the point of the blade')), L: second('spade or shovel, lower on its shaft') },
   Hammer: { R: of('hammer', handle('hammer')), L: fixed('the work on the bench or anvil') },
   Repair: { R: of('wrench', handle('wrench, spanner or screwdriver')), L: fixed('the machine being mended') },
-  Stir: { R: of('spoon', handle('spoon or ladle, its bowl 23 cm from the fist and down in the pot')), L: fixed('the pot, by its handle at the rim') },
+  Stir: { R: of('spoon', handle('spoon or ladle, its bowl 23 cm from the fist and down in the pot')), L: of('pot', fixed('the pot, by its handle at the rim, palm down: held level there, it stands on the stove')) },
   Slice: { R: of('knife', handle('kitchen knife, edge down')), L: fixed('what is cut, held down on the board') },
   Sweep: { R: of('broom', handle('broom, held near the top of its stick, its head 1.17 m down from the fist')), L: second('broom, a forearm down the stick') },
   Wipe: { R: of('cloth', item('cloth, flat under the hand')), L: fixed('the table top, leaned on') },
@@ -405,6 +408,8 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   CarryHung: { R: { ...of('bucket', handle('a pail, a basket, a lantern or a kettle by the bail or the handle over its top: it hangs straight down from the fist'), 'basket', 'lantern', 'kettle'), hangs: true } },
   CarryShoulder: { R: of('sack', handle('a sack slung over the shoulder, by its gathered neck: the neck goes back over the shoulder past the thumb, the sack lies on the back')) },
   Prune: { R: of('shears', handle('pruning shears, the blades out past the thumb and across what is cut, 8 cm from the fist')), L: fixed('the shoot that is cut, taken by its tip, nearer than the cut; the cutting goes with the hand and is dropped') },
+  ReadGauge: { R: of('gauge', handle('hand gauge or meter, by its grip: the dial 11 cm out past the thumb, its face to the reader')) },
+  Spyglass: { R: of('telescope', handle('hand telescope, round its barrel: the eyepiece 16 cm out past the thumb, the big glass the other way')) },
   Pour: { R: of('kettle', handle('kettle or teapot, hung from the fist by the handle over its top: it hangs down the forearm, its spout out past the thumb')), L: of('cup', handle('cup, held round and upright')) },
   Fish: { R: handle('fishing rod'), L: second('the reel') },
   Water: { R: handle('watering can, by its top handle') },
@@ -412,6 +417,8 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   PickUp: { R: item('what is picked up', 0.85) },
   DrawSword: { R: { ...handle('sword, from its scabbard'), from: 0.4 } },
   SheatheSword: { R: { ...handle('sword, to its scabbard'), to: 1.46 } },
+  DrawDagger: { R: { ...handle('dagger, from its sheath'), from: 0.34 } },
+  SheatheDagger: { R: { ...handle('dagger, to its sheath'), to: 1.15 } },
   DrawPistol: { R: { ...handle('pistol, from its holster'), from: 0.27 }, L: { ...second('pistol'), from: 0.75 } },
   HolsterPistol: { R: { ...handle('pistol, to its holster'), to: 0.86 }, L: { ...second('pistol'), to: 0.2 } },
   DrawBack: { R: { ...handle('long blade, from across the back'), from: 0.46 } },
@@ -424,7 +431,8 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Take: { R: item('what is handed over, taken from under', 0.5) },
   Throw: { R: item('what is thrown', 0, 0.58) },
   Catch: { R: item('what is caught', 0.5), L: second('what is caught') },
-  Drink: { R: of('cup', { ...handle('cup, mug or bottle'), mouth: true }) },
+  Drink: { R: of('cup', { ...handle('cup or mug, held round'), mouth: true }) },
+  Swig: { R: of('bottle', { ...handle('bottle or flask, by its neck: the mouth 10 cm out past the thumb'), mouth: true }) },
   Eat: { L: item('bowl or plate'), R: { ...item('spoon, or a bite of food'), mouth: true } },
   Read: { L: of('book', item('book, open on the hand: its spine on the palm (1.8 cm under the grip point), its pages to the grip\'s +Z, their tops to +Y'), 'datapad'), R: second('book: under its other half, and turns the page') },
   Phone: { R: item('phone or handset') },
@@ -441,7 +449,7 @@ for (const [name, hands] of Object.entries(HELD)) DEFS[name].hands = hands;
 
 // what the work of a house is done at: things with their own size, in metres from the figure's place (to its left, up, ahead)
 const WORKPLACES: Partial<Record<ClipName, ClipPlace[]>> = {
-  Stir: [{ thing: 'pot, 26 cm across: the middle of its rim', at: [0, 0.95, 0.42] }, { thing: 'the handle of the pot, at its rim', at: [0.18, 0.945, 0.42] }],
+  Stir: [{ thing: 'pot, 26 cm across: the middle of its rim', at: [0, 0.95, 0.42] }, { thing: 'the handle of the pot, at its rim', at: [0.18, 0.945, 0.42], prop: 'pot', up: [-1, 0, 0], fwd: [0, 0, 1] }, { thing: 'the stove top the pot stands on, under its middle', at: [0, 0.8, 0.42] }],
   Slice: [{ thing: 'chopping board: its top, under what is cut', at: [0, 0.92, 0.42] }],
   Sweep: [{ thing: 'floor: where a stroke of the broom begins', at: [0.42, 0, 0.52] }, { thing: 'floor: where it ends', at: [-0.05, 0, 0.36] }],
   Wipe: [{ thing: 'table top: the middle of what the cloth goes over', at: [-0.16, 0.9, 0.4] }, { thing: 'table top: under the hand leaned on it', at: [0.2, 0.9, 0.4] }],
@@ -450,7 +458,7 @@ const WORKPLACES: Partial<Record<ClipName, ClipPlace[]>> = {
 };
 for (const [name, world] of Object.entries(WORKPLACES)) DEFS[name].world = world;
 // and two are posed to things of their own size that are in the hands, with no place in the world to name
-for (const name of ['Dig', 'Pour', 'CarryHung'] as const) DEFS[name].sized = true;
+for (const name of ['Dig', 'Pour', 'CarryHung', 'Spyglass', 'Swig'] as const) DEFS[name].sized = true;
 
 const mark = (kind: MarkKind, bone: BoneName) => (...at: number[]): ClipMark[] => at.map((t) => ({ t, kind, bone }));
 const stepL = mark('step', 'LeftFoot');
@@ -515,6 +523,8 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   Lift: [reach(0.55), reachL(0.55)],
   DrawSword: [stepL(0.3), reach(0.36), take(0.4), stepR(0.68)], // a step with each foot into the guard, and back out of it
   SheatheSword: [stepR(1.38), stow(1.46), release(1.6), stepL(1.88)],
+  DrawDagger: [stepL(0.26), reach(0.3), take(0.34), stepR(0.8)], // the lead foot forward as the hand goes for the hilt, the rear one back as the blade comes over
+  SheatheDagger: [stepR(0.46), stow(1.15), release(1.28), stepL(1.5)],
   DrawPistol: [reach(0.24), take(0.27), reachL(0.75)], // the other hand comes to the butt as the pistol comes level
   HolsterPistol: [releaseL(0.2), stow(0.86), release(0.98)],
   DrawBack: [reach(0.42), take(0.46)],
@@ -537,6 +547,9 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   Lever: [strike(0.76, 1.8)], // the bar is borne down on: the thing creaks, and then gives
   Prune: [strike(0.85, 2.5), releaseL(1.5, 3.15)], // the shears close on a shoot, and the cutting is let fall
   Pour: [launch(1.45)], // the water comes, and runs for a second and a half
+  ReadGauge: [reach(1.1, 3.05)], // the gauge is up where it measures; and before the eyes, where it is read
+  Swig: [reach(0.9)], // the mouth of the bottle is at the lips, until 2.3
+  Spyglass: [reach(1.0)], // the glass is at the eye: what it shows begins here, and ends when the head comes off it at 4.5
   Slice: [strike(0.3, 0.66, 1.02, 1.38, 1.74)], // the knife through to the board
   Sweep: [mark('strike', 'LeftHand')(0.4, 1.7)], // the broom at its fastest across the floor, where the dust flies
   Attack: [stepR(0.25), strike(0.54), stepL(0.57), steps(1.18)],
@@ -586,7 +599,9 @@ const over = (part: GesturePart, ...names: ClipName[]): [ClipName, GesturePart][
 const GESTURES: [ClipName, GesturePart][] = [
   ...over('R', 'Wave', 'Point', 'Salute', 'ThumbsUp', 'Beckon', 'Halt', 'HighFive', 'Facepalm', 'LookAround', 'Give', 'Take', 'Drink', 'HoldItem', 'CarryHung', 'CarryShoulder'),
   // the trunk goes with the arm that draws: the hand is on the hilt whatever the gait under it does with the body
-  ...over('upper', 'DrawSword', 'SheatheSword', 'DrawPistol', 'HolsterPistol', 'DrawBack', 'SheatheBack', 'BeltTake', 'BeltPut', 'SlateTake', 'SlatePut'),
+  ...over('upper', 'DrawSword', 'SheatheSword', 'DrawDagger', 'SheatheDagger', 'DrawPistol', 'HolsterPistol', 'DrawBack', 'SheatheBack', 'BeltTake', 'BeltPut', 'SlateTake', 'SlatePut'),
+  // and with the arm that has a glass at the eye or a bottle at the lips: the back and the head go with it, and the thing stays where they have it
+  ...over('upper', 'Spyglass', 'ReadGauge', 'Swig'),
   // and with the arm that goes into a pocket or a bag; what was taken out is held up in one hand as the walk goes on
   ...over('upper', 'PocketTake', 'PocketPut', 'BackPocketTake', 'BackPocketPut', 'BreastPocketTake', 'BreastPocketPut', 'CoatPocketTake', 'CoatPocketPut', 'PouchTake', 'PouchPut', 'BagTake', 'BagPut', 'PackTake', 'PackPut'),
   ...over('both', 'Talk', 'Argue', 'Shrug', 'Clap', 'Phone', 'Cheer', 'Think', 'Angry', 'Yawn', 'Taunt', 'Flex', 'Scared', 'Cry', 'Eat', 'Read', 'Throw', 'Catch', 'Guard', 'Block', 'AimPistol', 'FirePistol', 'TakeNotes'),
@@ -801,6 +816,7 @@ const ARM = ['Shoulder', 'UpperArm', 'LowerArm', 'Hand'];
 const _m = new Matrix4();
 const _y = new Vector3();
 const _q = new Quaternion();
+const _qe = new Quaternion();
 const _z = new Vector3();
 
 /** A hand's turn and its grip point's place in the character's space, for one solved frame. */
@@ -816,20 +832,40 @@ function gripAt(frame: Frame, rig: Rig, side: 'L' | 'R', rest: Vector3, q: Quate
   at.add(_y.copy(rest).applyQuaternion(q));
 }
 
-/** The grip's turn (in the character's space) that points a held thing the way the clip asks, from the way the hand holds it by itself. */
-function aimGrip(aim: GripAim, held: Quaternion, other: Vector3, side: 'L' | 'R'): Quaternion {
+/** The eye on a hand's own side in the character's space, for one solved frame (`eyeOf`); or the lips, given `mouthOf`. */
+function eyeAt(frame: Frame, rig: Rig, side: 'L' | 'R', eye: Vector3, at: Vector3): Vector3 {
+  let parent: BoneName = 'Hips';
+  _qe.copy(frame.q[BONE_INDEX.Hips]);
+  at.copy(frame.hips);
+  for (const bone of ['Spine', 'Chest', 'Neck', 'Head'] as BoneName[]) {
+    at.add(_y.copy(rig.joints[bone]).sub(rig.joints[parent]).multiplyScalar(rig.K).applyQuaternion(_qe));
+    _qe.multiply(frame.q[BONE_INDEX[bone]]);
+    parent = bone;
+  }
+  return at.add(_y.copy(eye).sub(rig.joints.Head).setX(side === 'L' ? eye.x : -eye.x).multiplyScalar(rig.K).applyQuaternion(_qe));
+}
+
+/** The grip's turn (in the character's space) that points a held thing the way the clip asks, from the way the hand holds it by itself. `eye`: the way from the grip to the eye on its side. */
+/** `other` is the way to the other hand; `eye` the way to the eye on the hand's side and how far it is, in metres. */
+function aimGrip(aim: GripAim, held: Quaternion, other: Vector3, side: 'L' | 'R', eye: Vector3 | null = null): Quaternion {
   // (on the flat of the hand a thing is a quarter turn round from how a fist has it: its face where the palm faces)
   const nat = aim.flat ? held.clone().multiply(_q.setFromAxisAngle(_y.set(0, 1, 0), (side === 'L' ? -1 : 1) * (Math.PI / 2) * clamp(aim.flat, 0, 1))) : held;
-  const dir = (v: GripAim['up']) => (v === undefined ? null : v === 'other' ? (aim.free ? other.clone().lerp(_z.set(...aim.free).normalize(), clamp(aim.freed ?? 0, 0, 1)).normalize() : other.clone()) : new Vector3(...v).normalize());
-  const up = dir(aim.up);
-  const fwd = dir(aim.fwd);
-  const q = nat.clone();
-  if (up && fwd) {
-    if (aim.lead === 'fwd') up.addScaledVector(fwd, -up.dot(fwd)).normalize();
-    else fwd.addScaledVector(up, -fwd.dot(up)).normalize();
-    q.setFromRotationMatrix(_m.makeBasis(_y.crossVectors(up, fwd), up, fwd));
-  } else if (up) q.setFromUnitVectors(_y.set(0, 1, 0).applyQuaternion(nat), up).multiply(nat);
-  else if (fwd) q.setFromUnitVectors(_z.set(0, 0, 1).applyQuaternion(nat), fwd).multiply(nat);
+  const turned = (to: Vector3 | null): Quaternion => {
+    const dir = (v: GripAim['up']) => (v === undefined ? null : v === 'eye' || v === 'mouth' ? (to ? (aim.free ? to.clone().normalize().lerp(_z.set(...aim.free).normalize(), clamp(aim.freed ?? 0, 0, 1)).normalize() : to.clone().normalize()) : null) : v === 'other' ? (aim.free ? other.clone().lerp(_z.set(...aim.free).normalize(), clamp(aim.freed ?? 0, 0, 1)).normalize() : other.clone()) : new Vector3(...v).normalize());
+    const up = dir(aim.up);
+    const fwd = dir(aim.fwd);
+    const q = nat.clone();
+    if (up && fwd) {
+      if (aim.lead === 'fwd') up.addScaledVector(fwd, -up.dot(fwd)).normalize();
+      else fwd.addScaledVector(up, -fwd.dot(up)).normalize();
+      q.setFromRotationMatrix(_m.makeBasis(_y.crossVectors(up, fwd), up, fwd));
+    } else if (up) q.setFromUnitVectors(_y.set(0, 1, 0).applyQuaternion(nat), up).multiply(nat);
+    else if (fwd) q.setFromUnitVectors(_z.set(0, 0, 1).applyQuaternion(nat), fwd).multiply(nat);
+    return q;
+  };
+  let q = turned(eye);
+  // a dial over the fist: it is the dial that faces the eye, and where the dial is depends on how the thing is turned
+  if (eye && aim.face) for (let i = 0; i < 4; i++) q = turned(new Vector3(...aim.face).applyQuaternion(q).negate().add(eye));
   return nat.clone().slerp(q, clamp(aim.mix ?? 1, 0, 1));
 }
 
@@ -917,6 +953,46 @@ function hipSwing(def: ClipDef, rig: Rig, kept: Kept[]): ((p: Pose, u: number) =
   return turns.length ? (p, u) => turns.forEach((f) => f(p, u)) : null;
 }
 const _x = new Vector3(1, 0, 0);
+const _zero = new Vector3();
+
+const ACTS = new WeakMap<Rig, Map<ClipName, Hand | null>>();
+/** How far from where it hangs in `Idle` the wrist of a hand that acts goes (reference metres), and how many times as far as the other's. */
+const ACTING = { far: 0.28, over: 1.7 };
+/**
+ * The hand a clip acts with, where it is one hand's: the one whose wrist goes far from where it hangs in `Idle`
+ * while the other's stays nearer its own place (a wave, a salute, a finger pointed); null where both hands do or
+ * neither does, as in a gait. It is measured on the skeleton given, once for each clip and skeleton. Who has a walking aid in
+ * that hand does such a clip with the other (`Flexoid` plays it mirrored).
+ */
+export function actingHand(name: ClipName, rig: Rig): Hand | null {
+  let of = ACTS.get(rig);
+  if (!of) ACTS.set(rig, (of = new Map()));
+  const known = of.get(name);
+  if (known !== undefined) return known;
+  const def = DEFS[name];
+  let acts: Hand | null = null;
+  if (def && name !== 'TPose' && !def.carry) {
+    const pose = new Pose(), solver = new Solver(rig, true, null), q = new Quaternion();
+    pose.manner = mannerOf(rig.params);
+    pose.size = rig.K;
+    const wrists = (of: ClipDef, t: number) => {
+      pose.reset();
+      of.fn(pose, t, t / of.duration);
+      const frame = solver.solve(pose);
+      return (['L', 'R'] as const).map((side) => {
+        const at = new Vector3();
+        gripAt(frame, rig, side, _zero, q, at);
+        return at.sub(frame.chestP).multiplyScalar(1 / rig.K);
+      });
+    };
+    const home = wrists(DEFS.Idle, 0), far = [0, 0];
+    for (let t = 0; t < def.duration; t += 2 / FPS) wrists(def, t).forEach((w, k) => (far[k] = Math.max(far[k], w.distanceTo(home[k]))));
+    if (far[0] > ACTING.far && far[0] > ACTING.over * far[1]) acts = 'L';
+    else if (far[1] > ACTING.far && far[1] > ACTING.over * far[0]) acts = 'R';
+  }
+  of.set(name, acts);
+  return acts;
+}
 
 /**
  * Bake a named animation for one skeleton, sampled at 30 frames a second.
@@ -930,8 +1006,10 @@ const _x = new Vector3(1, 0, 0);
  * such a thing on this body. `userData.carry` says which place it was, and whether
  * the outfit gave it. `mirror` bakes the clip for the other hand, under the same name
  * (`userData.mirrored`): its hands, marks and carry point are those of the other side.
+ * `aid`: the walking aid this character has (`aidOf`), whose arm is laid over the clip
+ * (`aidLayer`: it is walked in a gait and stands on the floor where the arm is at rest).
  */
-export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[] = [], mirror = false, swept = false): AnimationClip {
+export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[] = [], mirror = false, swept = false, aid: Aid | null = null): AnimationClip {
   const def = DEFS[name];
   if (!def) throw new Error(`Unknown animation "${name}"`);
   const carry = def.carry && mirror ? mirrorUse(def.carry) : def.carry;
@@ -950,15 +1028,27 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
   const grips: Record<'L' | 'R', Quaternion[]> = { L: [], R: [] };
   const hq = { L: new Quaternion(), R: new Quaternion() };
   const at = { L: new Vector3(), R: new Vector3() };
-  for (let i = 0; i < n; i++) {
-    const t = i * dt;
-    const u = def.loop && i === n - 1 ? 0 : t / def.duration;
+  // the clip as it is written, frame by frame; whoever has a walking aid has its arm laid over that
+  const write = (i: number, of = def, hands = HANDS[name], flip = mirror) => {
+    const t = of.loop && i === n - 1 ? 0 : i * dt;
     pose.reset();
-    const hands = HANDS[name];
     if (hands) pose.fingers('L', hands[0]).fingers('R', hands[1]);
-    def.fn(pose, def.loop && i === n - 1 ? 0 : t, u);
-    if (mirror) pose.mirror();
-    swing?.(pose, u);
+    of.fn(pose, t, t / of.duration);
+    if (flip) pose.mirror();
+    if (of === def) swing?.(pose, t / of.duration);
+  };
+  const hand = (frame: Frame, side: 'L' | 'R') => {
+    const q = new Quaternion(), at = new Vector3();
+    gripAt(frame, rig, side, _zero, q, at);
+    return { at: at.multiplyScalar(1 / rig.K), q };
+  };
+  // (the clip as it is baked: mirrored, what is written for one hand is the other's)
+  const as = (h: Hand): Hand => (mirror ? (h === 'L' ? 'R' : 'L') : h), acts = aid && actingHand(name, rig);
+  let eyes: Vector3 | undefined, lips: Vector3 | undefined;
+  const aided = aid && aidLayer(def, rig, aid, { name, frames: n, pose, write, idle: () => write(0, DEFS.Idle, HANDS.Idle, false), solve: () => solver.solve(pose), hand, acts: acts && as(acts), uses: !!aid && !!def.hands?.[as(aid.hand)] });
+  for (let i = 0; i < n; i++) {
+    write(i);
+    aided?.(i);
     const frame = solver.solve(pose);
     frames.push(frame);
     if (!pose.grips.L && !pose.grips.R) continue;
@@ -967,7 +1057,8 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
       const aim = pose.grips[side];
       if (!aim) continue;
       const other = at[side === 'L' ? 'R' : 'L'].clone().sub(at[side]).normalize();
-      const q = aimGrip(aim, hq[side].clone().multiply(rest[side].quaternion), other, side);
+      const eye = aim.up === 'eye' || aim.fwd === 'eye' ? eyeAt(frame, rig, side, (eyes ??= eyeOf(rig)), new Vector3()).sub(at[side]) : aim.up === 'mouth' || aim.fwd === 'mouth' ? eyeAt(frame, rig, side, (lips ??= mouthOf(rig)), new Vector3()).sub(at[side]) : null;
+      const q = aimGrip(aim, hq[side].clone().multiply(rest[side].quaternion), other, side, eye);
       const stowed = clamp(aim.stowed ?? 0, 0, 1);
       if (stowed > 0 && use && frame.carry) {
         const lie = threaded(frame.carry.at, frame.carry.q, use.kept.pull, at[side], rig.K);

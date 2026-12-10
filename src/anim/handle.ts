@@ -15,6 +15,8 @@ import { pistol } from './combat';
  */
 
 const _to = new Pose();
+const _moved = new Pose(), _hung = new Pose();
+const ARM = ['Shoulder', 'UpperArm', 'LowerArm', 'Hand'] as const;
 const FOOT = ['x', 'y', 'z', 'pitch', 'yaw', 'free'] as const;
 const SIDES = ['L', 'R'] as const;
 
@@ -127,6 +129,11 @@ interface Draw {
   tilt?: { bone: HelperBone; to: V3 };
   /** The feet go over to the ready pose in a step each: from when to when, left and right. Left out, they go with the body. */
   steps?: { L: [number, number]; R: [number, number] };
+  /**
+   * The other hand comes to its place in the ready pose later than the body goes over: from when to when. For a
+   * blade that is turned over before the body on its way up, where a fist that rose with the body would be in its way.
+   */
+  wait?: [number, number];
 }
 
 /**
@@ -212,13 +219,17 @@ function draw(o: Draw): (p: Pose, x: number, care: number, back?: boolean) => vo
     // in line with what keeps it until it is clear, then round to where the ready pose points it
     const end = to.grips[H];
     if (swing) {
-      const keys = end?.up && end.up !== 'other' ? [...swing, end.up] : swing;
+      const keys = end && Array.isArray(end.up) ? [...swing, end.up] : swing;
       // past the last by a share of the last turn, and back; home in one even turn
       const w = home?.swing ? smoothstep(o.clear, home.swung ?? swung, x) : whip(x);
       const f = Math.min(w, 1) * (keys.length - 1) + Math.max(0, w - 1);
       const i = Math.max(0, Math.min(keys.length - 2, Math.floor(f)));
       p.grip(H, { up: keys.length > 1 ? mix3(keys[i], keys[i + 1], f - i) : keys[0], mix: end ? 1 : pulse(x, o.clear - 0.1, o.clear, o.into[0] + 0.1, o.into[1]), stowed: held });
     } else p.grip(H, { ...(end ? { ...end, mix: settle } : {}), stowed: held });
+    if (o.wait) {
+      const up = O === 'L' ? p.reachL : p.reachR, at = O === 'L' ? to.reachL : to.reachR;
+      if (up && at) up.mix = (at.mix ?? 1) * smoothstep(o.wait[0], o.wait[1], x);
+    }
     if (o.steady) {
       const next = O === 'L' ? p.reachL : p.reachR;
       p.reach(O, { at: o.steady, space: 'carry', hand: -smoothstep(0.5, 1, hold), mix: hold });
@@ -229,7 +240,15 @@ function draw(o: Draw): (p: Pose, x: number, care: number, back?: boolean) => vo
       const next = O === 'L' ? p.reachL : p.reachR;
       p.reach(O, { ...o.meet, space: 'body', mix: smoothstep(0.02, o.on * 1.1, x) * (next ? 1 : 1 - settle) });
       p.over[O] = next ? [next] : [];
-    } else if (o.other) p.arm(O, mixArm(REST, o.other, pulse(x, 0.06, o.on, o.out[1] - 0.04, o.out[1] + 0.42)));
+    } else if (o.other) {
+      // its move away from hanging, on top of what the ready pose asks of that arm: the draw ends in that pose
+      _moved.arm(O, mixArm(REST, o.other, pulse(x, 0.06, o.on, o.out[1] - 0.04, o.out[1] + 0.42)));
+      _hung.arm(O, REST);
+      for (const part of ARM) {
+        const n = `${O === 'L' ? 'Left' : 'Right'}${part}` as const;
+        p.q[n].premultiply(_hung.q[n].invert()).premultiply(_moved.q[n]);
+      }
+    }
   };
 }
 
@@ -277,6 +296,35 @@ const gun = draw({
   dip: 0.012,
   look: [12, -16],
   meet: { at: [0.02, 0.0, 0.2], elbow: [0.7, -1, -0.2], roll: 40 },
+});
+
+// A dagger hangs at the hip of the hand that draws it, hilt up and raked forward. The hand is turned over to take it,
+// thumb down to the guard and the elbow out behind, so that the blade leaves past the thumb as it does a fist
+// that fights with it; it is lifted its own length, which is all there is to clear, and turned up into the guard.
+const knife = draw({
+  hand: 'R',
+  ready: (p) => guardArmed(p),
+  on: 0.3,
+  out: [0.36, 0.5],
+  // turned over before the belly, palm down, on its way up: the blade comes round with the fist, its point across the front and never at the body
+  via: { at: [0.11, -0.03, 0.24], elbow: [1, -0.4, -0.3], span: [0.5, 0.72], roll: -80 },
+  swing: [[-0.1, -0.9, -0.42], [0.4, -0.9, -0.05], [0.9, -0.35, 0.1], [0.85, 0.5, 0.2]],
+  swung: 0.94,
+  body: [0.34, 0.94],
+  into: [0.64, 0.98],
+  clear: 0.5,
+  free: 0.06,
+  // the elbow behind and out, the wrist at the outer back of the hilt: as far as a forearm turns, and no further
+  elbow: [0.5, 0, 1],
+  from: [0.7, 0, -0.7],
+  turn: -6,
+  shoulder: -6,
+  shrug: 12,
+  dip: 0.01,
+  look: [10, -14],
+  other: { ...REST, swing: 8, raise: -62 },
+  wait: [0.74, 1.02],
+  steps: { L: [0.04, 0.3], R: [0.6, 0.84] },
 });
 
 // The scabbard on the back is a cup for the point with an open tray above it (parts/back.ts): the hilt is pulled up
@@ -452,6 +500,24 @@ export const HANDLE: Record<string, ClipDef> = {
     loop: false,
     carry: { hand: 'R', points: ['hipR'], holds: SLEEVED },
     fn: away(slate, [[0, 1.65], [0.62, 1.04], [1.06, 0.8], [1.4, 0.5], [1.54, 0.4], [2.05, 0]]),
+  },
+  DrawDagger: {
+    label: 'Draw dagger',
+    group: 'Fight',
+    duration: 1.05,
+    loop: false,
+    carry: { hand: 'R', points: ['hipR'], holds: ['dagger'] },
+    into: 'Guard',
+    fn: (p, t) => knife(p, t, 0),
+  },
+  SheatheDagger: {
+    label: 'Sheathe dagger',
+    group: 'Fight',
+    duration: 1.6,
+    loop: false,
+    carry: { hand: 'R', points: ['hipR'], holds: ['dagger'] },
+    from: 'Guard',
+    fn: away(knife, [[0, 1.05], [0.5, 0.6], [0.95, 0.5], [1.15, 0.34], [1.28, 0.25], [1.6, 0]]),
   },
   DrawBack: {
     label: 'Draw from the back',

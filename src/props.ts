@@ -18,7 +18,7 @@ import type { ChannelDef } from './parts/types';
  * A prop has its own size, whoever holds it: the clips are drawn for a broom of this length and a pot of this
  * height. Only what the hand closes round (a stick, a cup) goes a little with the size of the hand (`hand`).
  */
-export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack' | 'datapad';
+export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack' | 'datapad' | 'pot' | 'telescope' | 'gauge' | 'bottle';
 
 /** What a prop is drawn with: a sink a colour channel, and how big the hand is that will hold it (1: an adult's). */
 export interface PropDraw {
@@ -625,6 +625,130 @@ reg({
         const a = turn * DEG, l = Math.min(len, 0.5 * (len + 0.02));
         box(m('main'), xf([o[0] - (Math.sin(a) * l) / 2, o[1] + (Math.cos(a) * l) / 2, f + 0.0011], [0, 0, a]), [0.0011, l, 0.0004], sk);
       }
+    }
+  },
+});
+
+/** The cooking pot from its own middle: x out to its handle, y up from the plane of its rim, z across; in the grip's axes the hand on the handle has (the left, palm down: +Y to the pot, +X up). */
+const POT = { rim: 0.13, deep: 0.15, handle: 0.18, at: new Matrix4().makeBasis(new Vector3(0, -1, 0), new Vector3(1, 0, 0), new Vector3(0, 0, 1)).setPosition(0.005, 0.18, 0) };
+
+reg({
+  id: 'pot',
+  label: 'Cooking pot',
+  about: 'A deep iron pot, 26 cm across and 15 cm high, with something in it: held level by the stub handle at its rim in the left hand, palm down, while the other stirs (`Stir`). The middle of its rim is 18 cm along +Y and its floor stands 15.5 cm under the fist (-X). It stands on a stove: put it in the scene before the hand takes it and it stays there when the hand lets go.',
+  channels: { main: { label: 'Pot', color: '#34383d', kind: 'metal' }, handle: { label: 'Handle', color: '#6e4526', kind: 'leather' }, trim: { label: 'Rim & rivets', color: '#8d8f8a', kind: 'metal' }, fill: { label: 'What is in it', color: '#b5702c', kind: 'plastic' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const M = POT.at, R = POT.rim, H = POT.deep, on = (at: Matrix4) => M.clone().multiply(at);
+    const dent = worn >= 3 ? (q: Vector3, a: number) => void (q.x *= 1 - 0.1 * Math.max(0, Math.cos(a - 3.9)) * (q.y < -0.03 ? 1 : 0)) : undefined;
+    // the wall from the middle of the floor up, over the rolled rim and down the inside
+    lathe(m('main'), [[0, -H], [0.104, -H], [0.123, -H + 0.014], [0.135, -0.095], [0.135, -0.03], [R + 0.002, -0.004], [R - 0.002, 0.003], [R - 0.008, -0.002], [R - 0.008, -0.09], [0.112, -H + 0.02], [0, -H + 0.012]], M, sk, { cols: 14, warp: dent });
+    // a hoop round the belly and one under the rim, as it was forged; three rivets where the handle's plate is on
+    lathe(m('main'), [[0.1345, -0.101], [0.138, -0.094], [0.1345, -0.087]], M, sk, { cols: 14, warp: dent });
+    lathe(m('trim'), [[R + 0.003, -0.022], [R + 0.0075, -0.02], [R + 0.0075, -0.008], [R + 0.003, -0.006]], M, sk, { cols: 14 });
+    box(m('main'), on(xf([0.139, -0.02, 0])), [0.012, 0.04, 0.062], sk);
+    for (const [y, z] of [[-0.008, -0.02], [-0.008, 0.02], [-0.032, 0]]) ball(m('trim'), on(xf([0.146, y, z], [0, 0, 0], [0.004, 0.0055, 0.0055])), sk, { rows: 3, cols: 5 });
+    // the handle: an iron tang out of the plate, a turned wooden grip on it where the fist is, a knob at its end
+    cyl(m('main'), on(xf([0.19, -0.005, 0], [0, 0, 90 * DEG])), 0.0062, 0.0062, 0.1, sk, 6);
+    if (worn < 3) cyl(m('handle'), on(xf([POT.handle + 0.004, -0.005, 0], [0, 0, 90 * DEG], [1.18, 1, 1])), 0.0118 * hand, 0.0128 * hand, 0.088, sk, 10);
+    cyl(m('trim'), on(xf([0.148, -0.005, 0], [0, 0, 90 * DEG])), 0.0105, 0.0105, 0.01, sk, 8);
+    ball(m('trim'), on(xf([0.238, -0.005, 0], [0, 0, 0], [0.012, 0.0135, 0.0135])), sk, { rows: 4, cols: 6 });
+    // an ear on the far side to lift it by, gone from one that has seen too much
+    if (worn < 3) sweep(m('main'), [[-0.132, -0.03, -0.034], [-0.158, -0.016, -0.033], [-0.168, -0.012, 0], [-0.158, -0.016, 0.033], [-0.132, -0.03, 0.034]].map(([x, y, z]) => new Vector3(x, y, z).applyMatrix4(M)), 0.0068, sk, { cols: 6 });
+    // what is in it, to four fifths, with three lumps showing
+    lathe(m('fill'), [[R - 0.0085, -0.034], [0.07, -0.031], [0, -0.033]], M, sk, { cols: 14 });
+    for (const [x, z, r] of [[0.05, 0.062, 0.017], [-0.068, 0.018, 0.021], [0.012, -0.076, 0.015]]) ball(m('fill'), on(xf([x, -0.034, z], [0, 0, 0], [r, r * 0.55, r])), sk, { rows: 3, cols: 6 });
+  },
+});
+
+/** The hand telescope along the fist: its eyepiece ends this far out past the thumb (+Y), its big glass this far the other way. */
+export const TELESCOPE = { eye: 0.16, far: 0.14 };
+reg({
+  id: 'telescope',
+  label: 'Hand telescope',
+  about: 'A stout brass spyglass of two draws, 30 cm drawn out, held round its leather-bound barrel: the eyepiece ends 16 cm out past the thumb (+Y), the big glass 14 cm the other way. `Spyglass` brings the eyepiece to the eye.',
+  channels: { main: { label: 'Tubes', color: '#b98a35', kind: 'metal' }, wrap: { label: 'Binding', color: '#5a3622', kind: 'leather' }, trim: { label: 'Rings & eyepiece', color: '#3d3226', kind: 'metal' }, glass: { label: 'Glass', color: '#9fd0da', kind: 'glass' } },
+  grip: 'handle',
+  wide: true,
+  build({ m, sk, worn }) {
+    const E = TELESCOPE.eye, F = -TELESCOPE.far, I = new Matrix4();
+    // a knock in the bell of one that has been dropped too often
+    const dent = worn >= 3 ? (q: Vector3, a: number) => void (q.y < -0.1 && (q.x *= 1 - 0.16 * Math.max(0, Math.cos(a - 2.2)))) : undefined;
+    // the tubes, from inside the bell round its lip and up the outside: the barrel, and two draws that step in to the eye
+    lathe(m('main'), [[0.0262, F + 0.018], [0.028, F], [0.0325, F], [0.0325, F + 0.011], [0.029, F + 0.02], [0.0248, F + 0.045], [0.0248, 0.05], [0.0195, 0.052], [0.0195, 0.106], [0.0152, 0.108], [0.0152, E - 0.016]], I, sk, { cols: 10, warp: dent });
+    // the binding the hand is on, with two welts to hold it by: gone from one that has seen too much
+    if (worn < 3) lathe(m('wrap'), [[0.025, -0.07], [0.0266, -0.068], [0.0266, -0.036], [0.028, -0.033], [0.0266, -0.03], [0.0266, 0.012], [0.028, 0.015], [0.0266, 0.018], [0.0266, 0.038], [0.025, 0.04]], I, sk, { cols: 10 });
+    // a ring at each end of the barrel and one where the first draw stops; the eyepiece, a cup with a hole in it
+    for (const y of [-0.078, 0.046]) lathe(m('trim'), [[0.0252, y - 0.006], [0.0284, y - 0.005], [0.0284, y + 0.005], [0.0252, y + 0.006]], I, sk, { cols: 10 });
+    lathe(m('trim'), [[0.0198, 0.098], [0.0216, 0.099], [0.0216, 0.106], [0.0198, 0.107]], I, sk, { cols: 10 });
+    lathe(m('trim'), [[0.0154, E - 0.025], [0.0205, E - 0.02], [0.0205, E - 0.004], [0.0175, E], [0.0082, E], [0.007, E - 0.007]], I, sk, { cols: 10 });
+    // the big glass, a little way inside the bell and bellied out, and the small one in the eyepiece
+    lathe(m('glass'), [[0, F + 0.012], [0.014, F + 0.0138], [0.0264, F + 0.0185]], I, sk, { cols: 10 });
+    lathe(m('glass'), [[0.0074, E - 0.0065], [0, E - 0.0056]], I, sk, { cols: 8 });
+  },
+});
+
+/** The hand gauge from the fist: where the middle of its dial's face is, how big the dial is, and where its probe ends. */
+export const GAUGE = { face: [0, 0.108, 0.02] as [number, number, number], r: 0.043, top: 0.205 };
+reg({
+  id: 'gauge',
+  label: 'Hand gauge',
+  about: 'A hand instrument: a round dial 9 cm across in a drum on a turned grip, a needle over nine marks, and a capped probe on top, 27 cm from pommel to probe. Held in the fist by the grip, the dial above the thumb and facing +Z. `ReadGauge` holds it up and reads it.',
+  channels: { main: { label: 'Case', color: '#3b4a4f', kind: 'metal' }, handle: { label: 'Grip', color: '#7a4a2a', kind: 'plastic' }, trim: { label: 'Bezel & probe', color: '#c29a45', kind: 'metal' }, face: { label: 'Dial', color: '#ece4cf' }, lines: { label: 'Marks & needle', color: '#1d1a17', kind: 'felt' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const [, C, Z] = GAUGE.face, R = GAUGE.r, g = 0.0165 * hand;
+    // a drum whose face is to +Z: the lathes below are turned about that line through the dial's middle
+    const D = xf([0, C, 0], [90 * DEG, 0, 0]);
+    // the grip, swelling to the palm, a pommel under it and a collar where it meets the case
+    lathe(m('handle'), [[g * 0.8, -0.052], [g, -0.03], [g * 1.06, 0], [g * 0.94, 0.034], [g * 0.8, 0.05]], new Matrix4(), sk, { cols: 8 });
+    lathe(m('trim'), [[0, -0.062], [g * 0.95, -0.06], [g * 1.1, -0.055], [g * 0.82, -0.05]], new Matrix4(), sk, { cols: 8 });
+    lathe(m('trim'), [[g * 0.84, 0.048], [g * 1.12, 0.052], [g * 1.12, 0.06], [g * 0.84, 0.066]], new Matrix4(), sk, { cols: 8 });
+    // the case: a closed back, a wall, and a lip that turns in over the dial
+    lathe(m('main'), [[0, -0.016], [R * 0.86, -0.016], [R + 0.004, -0.011], [R + 0.004, Z - 0.006], [R + 0.001, Z - 0.006]], D, sk, { cols: 14 });
+    lathe(m('trim'), [[R + 0.0045, Z - 0.007], [R + 0.007, Z - 0.004], [R + 0.006, Z + 0.004], [R - 0.001, Z + 0.006], [R - 0.004, Z + 0.001]], D, sk, { cols: 14 });
+    lathe(m('face'), [[R - 0.003, Z], [0, Z]], D, sk, { cols: 14 });
+    // nine marks round three quarters of the dial, every other one long, and the boss the needle turns on
+    for (let i = 0; i < 9; i++) {
+      const a = (225 - i * 33.75) * DEG, long = i % 2 === 0, r = R - (long ? 0.0125 : 0.0105);
+      box(m('lines'), xf([r * Math.cos(a), C + r * Math.sin(a), Z + 0.0012], [0, 0, a - 90 * DEG]), [long ? 0.0036 : 0.0026, long ? 0.011 : 0.007, 0.0016], sk);
+    }
+    // the needle, well up the scale; on one that is done for it has dropped to the stop
+    const n = (worn >= 3 ? 236 : 62) * DEG;
+    box(m('lines'), xf([0.0115 * Math.cos(n), C + 0.0115 * Math.sin(n), Z + 0.0035], [0, 0, n - 90 * DEG]), [0.0034, 0.041, 0.0016], sk);
+    lathe(m('lines'), [[0.0062, Z + 0.001], [0.0062, Z + 0.0052], [0, Z + 0.006]], D, sk, { cols: 8 });
+    // the probe on top: a stem out of a boss on the case, and a slotted cap (knocked off one that is torn)
+    const T = C + R + 0.004;
+    lathe(m('trim'), [[0.0105, T - 0.004], [0.0105, T + 0.006], [0.0052, T + 0.009], [0.0052, T + (worn >= 3 ? 0.02 : 0.034)]], new Matrix4(), sk, { cols: 8 });
+    if (worn < 3) {
+      lathe(m('main'), [[0.0052, T + 0.034], [0.013, T + 0.036], [0.013, GAUGE.top - 0.004], [0.009, GAUGE.top], [0, GAUGE.top]], new Matrix4(), sk, { cols: 8 });
+      for (const y of [T + 0.041, T + 0.047]) lathe(m('lines'), [[0.0134, y - 0.0013], [0.0138, y], [0.0134, y + 0.0013]], new Matrix4(), sk, { cols: 8 });
+    }
+  },
+});
+
+/** The bottle along the fist that has it by the neck: its mouth is this far out past the thumb (+Y), its foot this far the other way. */
+export const BOTTLE = { mouth: 0.1, foot: 0.22 };
+reg({
+  id: 'bottle',
+  label: 'Bottle',
+  about: 'A stout dark bottle with a long neck, 32 cm, held by the neck: its mouth 10 cm out past the thumb (+Y), its belly under the fist, a paper label on its front (+Z) and its cork on a cord. `Swig` puts the mouth to the lips.',
+  channels: { main: { label: 'Bottle', color: '#2c4a33', kind: 'glass' }, label: { label: 'Label', color: '#e3d6b4' }, lines: { label: 'Print', color: '#5a2b20', kind: 'felt' }, trim: { label: 'Cork & cord', color: '#b08a56', kind: 'plastic' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const M = BOTTLE.mouth, F = -BOTTLE.foot, n = 0.0152 * clamp(hand, 0.9, 1.1), I = new Matrix4();
+    // from the pushed-up foot round the belly, in over the shoulder, up the neck the fist is on, round the lip and down the bore
+    lathe(m('main'), [[0, F + 0.014], [0.026, F + 0.006], [0.04, F], [0.0465, F + 0.008], [0.047, -0.1], [0.044, -0.083], [0.031, -0.062], [n * 1.3, -0.047], [n * 1.08, -0.02], [n, 0.03], [n, M - 0.016], [n + 0.004, M - 0.014], [n + 0.004, M - 0.004], [n + 0.002, M], [0.0098, M], [0.009, M - 0.03]], I, sk, { cols: 12 });
+    // the label, round the front of the belly: what is left of it on one that has been about
+    const half = (worn >= 3 ? 22 : worn >= 2 ? 48 : 62) * DEG, mid = (worn >= 3 ? 108 : 90) * DEG;
+    lathe(m('label'), [[0.0468, -0.192], [0.0478, -0.19], [0.0478, -0.122], [0.0468, -0.12]], I, sk, { cols: 8, arc: [mid - half, mid + half] });
+    // its print: a broad bar and two lines under it
+    for (const [y, h, w] of [[-0.142, 0.012, 0.8], [-0.162, 0.004, 0.62], [-0.172, 0.004, 0.62]]) lathe(m('lines'), [[0.0482, y - h / 2], [0.0485, y], [0.0482, y + h / 2]], I, sk, { cols: 6, arc: [mid - half * w, mid + half * w] });
+    // the cork, out and hanging by its cord from under the lip, behind (lost from one that is done for)
+    if (worn < 3) {
+      sweep(m('trim'), ring(M - 0.02, n + 0.0016, 10), 0.0016, sk, { closed: true, cols: 4 });
+      sweep(m('trim'), [new Vector3(0, M - 0.02, -n - 0.002), new Vector3(0.003, M - 0.024, -n - 0.011), new Vector3(0.004, M - 0.03, -n - 0.014)], 0.0013, sk, { cols: 4 });
+      lathe(m('trim'), [[0, -0.011], [0.0078, -0.011], [0.0092, 0.009], [0, 0.009]], xf([0.004, M - 0.04, -n - 0.014], [14 * DEG, 0, 8 * DEG]), sk, { cols: 8 });
     }
   },
 });

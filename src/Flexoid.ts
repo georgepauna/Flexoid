@@ -13,7 +13,7 @@ import { grime } from './core/weather';
 import { Condition, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
 import { bareNails, makeMaterial, weathered } from './materials';
 import { shadeFrom, shadeOcclusion } from './core/occlusion';
-import { bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipMark, ClipName, hangs, isHanded, itemHand, marksPassed, mouthHand, swings } from './anim/clips';
+import { actingHand, bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipMark, ClipName, hangs, isHanded, itemHand, marksPassed, mouthHand, swings } from './anim/clips';
 import { gestureBones, GestureOptions, Gestures, halvesOf } from './anim/layer';
 import { ClipSource, fitClip, Stance, stanceOf } from './anim/fit';
 import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, handSize, HoldOptions, pinchedHand, plumb } from './hold';
@@ -24,7 +24,7 @@ import { Carry, CARRY_NAMES, CarryId, CarryInfo, ClipCarried, ClipCarry, HUNG, K
 import { Expression, shapeFace } from './expression';
 import { bakeGameData, faceSquare, GameBuild, GameData, GameOptions, GamePiece, gameMeshes, gameSettings } from './game/bake';
 import { ClipData, clipData, clipOf } from './game/pack';
-import { aidHand, amputate, cleanMissing, LIMB_SLOTS, Missing, stumpCovers, stumpsOf } from './limbs';
+import { Aid, aidOf, amputate, cleanMissing, LIMB_SLOTS, Missing, stumpCovers, stumpsOf } from './limbs';
 import './parts/all';
 
 const BODY_CHANNELS = {
@@ -108,6 +108,13 @@ export interface ClipProp {
   /** Seconds into the clip at which the hand takes it up, and lets it go. Left out: from the start, and to the end. */
   from?: number;
   to?: number;
+  /**
+   * The thing is the world's and the hand is only on it (a pot on its stove, `ClipPlace.prop`): where it stands as
+   * this character plays the clip, in the character's own space (metres from where it stands, as it faces; the same
+   * for every body). `Flexoid.standProp` puts it there. In the hand it stands there too for as long as the clip
+   * plays, but for a hand that has a walking aid.
+   */
+  stands?: { position: [number, number, number]; quaternion: [number, number, number, number] };
 }
 
 /**
@@ -163,10 +170,16 @@ export class Flexoid {
   private missing: Missing | null = null;
   /** The hand a walking aid is in, kept closed on it while it holds nothing else. */
   private aidGrip: HandGrip | null = null;
-  /** The arm that has the aid, as it hangs in `Idle`: held so while a gait plays, or the aid would swing with the arm. */
-  private aidArm: { bone: Bone; ours: Quaternion; theirs: Quaternion }[] = [];
-  private aidArmKey = '';
-  private aidArmOn = false;
+  /**
+   * The walking aid this character has (`aidOf`; null without one): the hand it is in, how it is held, the foot it is
+   * walked with. Its clips are baked with it (`bakeClip`'s `aid`), so a file or a pack made of them has the aid on the
+   * ground too. Read it, do not set it: it follows the `aid` part and what is missing.
+   */
+  aid: Aid | null = null;
+  /** (a count of the aid's changes, for the keys of the clips) */
+  private aidKey = 'null';
+  private aidVersion = 0;
+  private aidMoved = false;
   private rigVersion = 0;
   private headGrid: HeadGrid | null = null;
   private held: Partial<Record<Hand, Held>> = {};
@@ -194,7 +207,7 @@ export class Flexoid {
   private rev = 0;
   private shown: { rev: number; at: number } | null = null;
   /** Clips that came with a build that was given (`GameData.clips`): its own for as long as it has that skeleton and keeps its things where it did. */
-  private own: { rig: number; kept: number; clips: Map<string, AnimationClip> } | null = null;
+  private own: { rig: number; kept: number; aid: number; clips: Map<string, AnimationClip> } | null = null;
   private gameStats: GameBuild['stats'] | null = null;
   /** What each slot, and the body, was last built from: its meshes are kept for as long as none of it changes. */
   private built = new Map<string, { def: PartDef | null; sig: string; reads: [string, unknown][]; covers: Cover[]; keys: string[]; skirts: Ctx['hung']; carry: KeptData[] }>();
@@ -556,7 +569,7 @@ export class Flexoid {
     const key = this.clipKey(name, mirror);
     let clip = this.clips.get(key);
     if (!clip) {
-      clip = this.ownClip(name, mirror) ?? this.borrowed(name, mirror) ?? bakeClip(name, this.rig, undefined, this.kept, mirror, this.swept);
+      clip = this.ownClip(name, mirror) ?? this.borrowed(name, mirror) ?? bakeClip(name, this.rig, undefined, this.kept, mirror, this.swept, this.aid);
       this.clips.set(key, clip);
     }
     return clip;
@@ -571,10 +584,10 @@ export class Flexoid {
   clipData(names: ClipName[]): ClipData[] {
     return names.map((name) => ((mirror) => clipData(this.getClip(name, mirror), mirror))(this.mirrors(name)));
   }
-  /** A clip that came with the build, while it is still of this body and of where this outfit keeps its things. */
+  /** A clip that came with the build, while it is still of this body, of where this outfit keeps its things and of its walking aid. */
   private ownClip(name: ClipName, mirror: boolean): AnimationClip | null {
     const o = this.own;
-    return (o && o.rig === this.rigVersion && o.kept === this.keptVersion && o.clips.get(name + (mirror ? '~' : ''))) || null;
+    return (o && o.rig === this.rigVersion && o.kept === this.keptVersion && o.aid === this.aidVersion && o.clips.get(name + (mirror ? '~' : ''))) || null;
   }
 
   /**
@@ -599,18 +612,20 @@ export class Flexoid {
   }
   private borrowed(name: ClipName, mirror: boolean): AnimationClip | null {
     const info = CLIP_INFO[name];
-    if (!this.lent || info.carry || info.seat || info.world || info.sized || (swings(name) && hangs(this.kept))) return null;
+    if (!this.lent || this.aid || info.carry || info.seat || info.world || info.sized || (swings(name) && hangs(this.kept))) return null;
     const clip = this.lent.getClip(name, mirror);
     return clip ? fitClip(clip, this.lent.stance, this.stance) : null;
   }
-  /** A clip is baked for the skeleton and, if it takes a thing from the body or is a gait that swings what hangs at a hip, for where this outfit keeps its things. */
+  /** A clip is baked for the skeleton and, if it takes a thing from the body or is a gait that swings what hangs at a hip, for where this outfit keeps its things; and for the walking aid, if there is one. */
   private clipKey(name: ClipName, mirror: boolean): string {
-    return name + (mirror ? '~' : '') + '#' + this.rigVersion + '/' + this.lentVersion + (CLIP_INFO[name].carry || swings(name) ? '.' + this.keptVersion : '');
+    return name + (mirror ? '~' : '') + '#' + this.rigVersion + '/' + this.lentVersion + (CLIP_INFO[name].carry || swings(name) ? '.' + this.keptVersion : '') + (this.aid ? '&' + this.aidVersion : '');
   }
   /** `live`: for what is about to play, which also goes by what the hands have now. */
   private mirrors(name: ClipName, opts?: { mirror?: boolean }, live = false): boolean {
     if (opts?.mirror !== undefined) return opts.mirror;
-    const usual = this.leftHanded && isHanded(name);
+    // (a hand on a walking aid does nothing else: what one hand does, the free one does)
+    const aid = this.aid && !this.held[this.aid.hand] ? this.aid.hand : null;
+    const usual = isHanded(name) ? (aid ? aid === 'R' : this.leftHanded) : !!aid && actingHand(name, this.rig) === aid;
     const use = CLIP_INFO[name].carry;
     // a weapon is drawn by the hand that fights with it, wherever it hangs
     if (use && !use.holds.some(nearHand)) return usual;
@@ -1016,9 +1031,31 @@ export class Flexoid {
       if (!use || !def) continue;
       const hand = mirror ? (drawn === 'L' ? 'R' : 'L') : drawn;
       const object = this.prop(def.id, { colors: opts.colors?.[def.id], condition: opts.condition, mirror });
-      out.push({ id: def.id, hand, object, hold: { fingers: propFingers(def), ...(use.hangs || def.hangs ? { hangs: true } : {}) }, ...(use.from !== undefined ? { from: use.from } : {}), ...(use.to !== undefined ? { to: use.to } : {}) });
+      // a thing of the world's: where the clip has it stand, the other way round with the clip
+      const place = use.grip === 'fixed' ? CLIP_INFO[name].world?.find((w) => w.prop === def.id) : undefined, s = mirror ? -1 : 1;
+      const q = place && new Quaternion().setFromRotationMatrix(((y, z) => new Matrix4().makeBasis(new Vector3().crossVectors(y, z), y, z))(new Vector3(...(place.up ?? [0, 1, 0])).normalize(), new Vector3(...(place.fwd ?? [0, 0, 1])).normalize()));
+      const stands = place && q ? { stands: { position: [s * place.at[0], place.at[1], place.at[2]] as [number, number, number], quaternion: [q.x, s * q.y, s * q.z, q.w] as [number, number, number, number] } } : {};
+      out.push({ id: def.id, hand, object, hold: { fingers: propFingers(def), ...(use.hangs || def.hangs ? { hangs: true } : {}) }, ...(use.from !== undefined ? { from: use.from } : {}), ...(use.to !== undefined ? { to: use.to } : {}), ...stands });
     }
     return out;
+  }
+
+  /**
+   * Stand a thing of the world's where the clip that is done at it has it (`ClipProp.stands`): beside this character,
+   * in whatever the character is in (its parent), where it stays when the character goes. Does nothing for a thing
+   * that is only held, or while the character is in nothing.
+   */
+  standProp(p: ClipProp): this {
+    const parent = this.object.parent;
+    if (!p.stands || !parent) return this;
+    this.object.updateMatrix();
+    p.object.position.fromArray(p.stands.position);
+    p.object.quaternion.fromArray(p.stands.quaternion);
+    p.object.scale.set(1, 1, 1);
+    p.object.updateMatrix();
+    p.object.applyMatrix4(this.object.matrix);
+    parent.add(p.object);
+    return this;
   }
 
   /**
@@ -1101,15 +1138,6 @@ export class Flexoid {
 
   private settleHands(): void {
     const aid = this.aidGrip && !this.held[this.aidGrip.hand] ? this.aidGrip : null;
-    const still = !!aid && !!this.current && swings(this.current.name);
-    for (const b of this.aidArm) {
-      // as `HandGrip` does: what the mixer last wrote is kept, and put back when the arm is let go
-      if (still) {
-        if (!b.bone.quaternion.equals(b.ours)) b.theirs.copy(b.bone.quaternion);
-        b.bone.quaternion.copy(b.ours);
-      } else if (this.aidArmOn) b.bone.quaternion.copy(b.theirs);
-    }
-    this.aidArmOn = still;
     for (const hand of ['L', 'R'] as const) {
       const h = this.held[hand], l = this.loose[hand];
       if (h) (h.into || h.hangs || (h.grip && this.firmly[hand])) && this.lay(hand), h.fingers?.apply(h.into ? smoothstep(0, 1, h.into.t / h.into.len) : 1);
@@ -1118,22 +1146,19 @@ export class Flexoid {
     }
   }
 
-  /** The hand a walking aid is in closes on its handle. */
+  /**
+   * The hand a walking aid is in closes on its handle, and the clips are baked for it (`aidLayer`): the aid is walked
+   * in the gaits and stands on the floor where its arm is at rest, in an exported file as here.
+   */
   private takeAid(): void {
     const def = getPart('aid', this.parts.aid?.id);
-    const hand = def ? aidHand(this.missing, def.tags ?? [], !!this.parts.aid!.mirror) : null;
-    const key = `${hand} ${this.rigVersion}`;
-    if (key !== this.aidArmKey) {
-      this.aidArmKey = key;
-      if (this.aidArmOn) for (const b of this.aidArm) b.bone.quaternion.copy(b.theirs);
-      this.aidArmOn = false;
-      this.aidArm = [];
-      const idle = hand ? this.getClip('Idle', false) : null;
-      for (const n of ['UpperArm', 'LowerArm', 'Hand']) {
-        const bone = this.bones[((hand === 'L' ? 'Left' : 'Right') + n) as BoneName];
-        const track = idle?.tracks.find((t) => t.name === bone.name + '.quaternion');
-        if (track) this.aidArm.push({ bone, ours: new Quaternion().fromArray(track.values), theirs: bone.quaternion.clone() });
-      }
+    this.aid = def ? aidOf(this.rig, this.missing, def.tags ?? [], !!this.parts.aid!.mirror) : null;
+    const hand = this.aid?.hand ?? null;
+    const key = JSON.stringify(this.aid);
+    if (key !== this.aidKey) {
+      this.aidKey = key;
+      this.aidVersion++;
+      this.aidMoved = true;
     }
     if (hand === (this.aidGrip?.hand ?? null)) return this.aidGrip?.refresh();
     this.aidGrip?.release();
@@ -1540,7 +1565,7 @@ export class Flexoid {
       this.takeAid();
       this.show({ data: given });
       // the clips that came with it are baked for this skeleton and these carry points, and its own while it has them
-      if (given.clips?.length) this.own = { rig: this.rigVersion, kept: this.keptVersion, clips: new Map(given.clips.map((c) => [c.name + (c.mirror ? '~' : ''), clipOf(c)])) };
+      if (given.clips?.length) this.own = { rig: this.rigVersion, kept: this.keptVersion, aid: this.aidVersion, clips: new Map(given.clips.map((c) => [c.name + (c.mirror ? '~' : ''), clipOf(c)])) };
       this.refreshThings(null);
       this.settle(newRig);
       return this;
@@ -1717,8 +1742,8 @@ export class Flexoid {
 
   /** A new skeleton, or a thing kept elsewhere: what plays is baked again for it. */
   private settle(newRig: boolean): void {
-    const moved = this.keptMoved && [this.current?.name, ...this.gestures].some((name) => name && CLIP_INFO[name].carry);
-    this.keptMoved = false;
+    const moved = this.aidMoved || (this.keptMoved && [this.current?.name, ...this.gestures].some((name) => name && CLIP_INFO[name].carry));
+    this.keptMoved = this.aidMoved = false;
     if (newRig || moved) this.rebake();
   }
 

@@ -3,7 +3,7 @@ import { Quaternion, Vector3 } from 'three';
 import { Flexoid } from '../../src/Flexoid';
 
 // How each hand hangs in Idle, as its hand bone sees it: the way down, to the body and forward, the height of the grip
-// point and the shoulder from it. What IDLE_HAND in src/parts/limbs.ts is filled in from (x times -1 for the right hand;
+// point and the shoulder from it. What IDLE_HAND in src/limbs.ts is filled in from (x times -1 for the right hand;
 // drop = (shoulderY - gripY) / (arm + 0.084 * hand scale)).   npx tsx scripts/dev/aid-frame.ts
 for (const who of [{}] as any[]) {
   const f = new Flexoid({ ...who, parts: { aid: 'cane' } });

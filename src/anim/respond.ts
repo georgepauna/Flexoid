@@ -102,7 +102,7 @@ const ROWS: Record<ClipName, Row[]> = {
   HandsUp: [],
 
   // things handled
-  PickUp: [], Lift: [], Interact: [], Drink: [], Eat: [], Read: [], Type: [], Catch: [], Take: [], Search: [], Drive: [], Ride: [],
+  PickUp: [], Lift: [], Interact: [], Drink: [], Swig: [], Eat: [], Read: [], Type: [], Catch: [], Take: [], Search: [], Drive: [], Ride: [],
   Give: at(0.95, join('Take'), answer('ShakeHead', 0.6)),
   // the thing is a quarter of a second in the air
   Throw: at(3, join('Catch', (when('Throw', 'launch') ?? 0) + 0.25 - (when('Catch', 'reach') ?? 0)), evade('Dodge', 0), struck('Hit')),
@@ -110,6 +110,9 @@ const ROWS: Record<ClipName, Row[]> = {
   Stir: [], Slice: [], Sweep: [], Wipe: [], Write: [], TakeNotes: [], Lever: [], Prune: [], CarryHung: [], CarryShoulder: [],
   // (poured into the cup in the other hand. Into a cup a second flexoid holds out would be an answer here: no clip holds one out and keeps it there yet)
   Pour: [],
+  // whoever stands by wants to know at what: once the glass is at the eye they look out the same way
+  ReadGauge: [], // a reading is the reader's own business
+  Spyglass: at(TALK, answer('LookAround', 1.2)),
 
   // a fight with bare hands
   Punch: at(0.8, struck('Hit'), struck('HitHead', 'Head'), struck('HitGut', 'Hips'), struck('Knockdown', 'Head'), struck('Die'), guard('Block'), guard('Parry'), guard('Guard'), evade('Dodge'), duck),
@@ -136,7 +139,7 @@ const ROWS: Record<ClipName, Row[]> = {
   Reload: [], Channel: [],
 
   // from where the body keeps things, and back
-  DrawSword: [], SheatheSword: [], DrawPistol: [], HolsterPistol: [], DrawBack: [], SheatheBack: [], BeltTake: [], BeltPut: [], SlateTake: [], SlatePut: [],
+  DrawSword: [], SheatheSword: [], DrawDagger: [], SheatheDagger: [], DrawPistol: [], HolsterPistol: [], DrawBack: [], SheatheBack: [], BeltTake: [], BeltPut: [], SlateTake: [], SlatePut: [],
   HoldItem: [], PocketTake: [], PocketPut: [], BackPocketTake: [], BackPocketPut: [], BreastPocketTake: [], BreastPocketPut: [], CoatPocketTake: [], CoatPocketPut: [],
   PouchTake: [], PouchPut: [], BagTake: [], BagPut: [], PackTake: [], PackPut: [],
 };

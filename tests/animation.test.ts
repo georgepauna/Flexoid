@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AnimationMixer, Box3, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
 import '../src/node';
 import * as FLEXOID from '../src/index';
-import { clipsOf, describeProps, getProp, listProps, makeProp, PROP_IDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody } from '../src';
+import { BOTTLE, ClipProp, clipsOf, describeProps, eyeOf, mouthOf, gripFrame, GAUGE, TELESCOPE, getProp, listProps, makeProp, PROP_IDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody } from '../src';
 import { BODIES } from './kit';
 
 const DEG = Math.PI / 180;
@@ -533,7 +533,7 @@ describe('things in hands', () => {
         expect(mesh.geometry.getAttribute('skinIndex'), mesh.name).toBeUndefined();
       }
     }
-    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'spade', 'prybar', 'kettle', 'shears', 'bucket', 'basket', 'lantern', 'sack', 'datapad']);
+    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'spade', 'prybar', 'kettle', 'shears', 'bucket', 'basket', 'lantern', 'sack', 'datapad', 'pot', 'telescope', 'gauge', 'bottle']);
     // the list of ids is every prop there is, the last one registered too
     expect(PROP_IDS).toEqual(describeProps().map((p) => p.id));
     expect(describeProps().find((p) => p.id === 'cup')).toMatchObject({ grip: 'handle', fingers: false, channels: { main: { kind: 'metal' } } });
@@ -548,8 +548,16 @@ describe('things in hands', () => {
     // the clips that were drawn with one say so, for a hand that has it in the way the prop is made to be had
     const named = Flexoid.animations.flatMap((name) => (['L', 'R'] as const).filter((h) => CLIP_INFO[name].hands?.[h]?.prop).map((h) => [name, h, CLIP_INFO[name].hands![h]!.prop!] as const));
     expect(named).toEqual(expect.arrayContaining([['Sweep', 'R', 'broom'], ['Stir', 'R', 'spoon'], ['Slice', 'R', 'knife'], ['Wipe', 'R', 'cloth'], ['Write', 'R', 'pen'], ['TakeNotes', 'L', 'board'], ['TakeNotes', 'R', 'pen'], ['Repair', 'R', 'wrench'], ['Drink', 'R', 'cup'], ['Read', 'L', 'book'], ['Dig', 'R', 'spade'], ['Hammer', 'R', 'hammer'], ['Lever', 'R', 'prybar'], ['Pour', 'R', 'kettle'], ['Pour', 'L', 'cup'], ['Prune', 'R', 'shears'], ['CarryHung', 'R', 'bucket'], ['CarryShoulder', 'R', 'sack']]));
-    expect(named.length).toBe(18);
-    for (const [name, h, id] of named) expect(getProp(id)!.grip, `${name}: ${id}`).toBe(CLIP_INFO[name].hands![h]!.grip);
+    expect(named).toContainEqual(['Spyglass', 'R', 'telescope']);
+    expect(named).toContainEqual(['ReadGauge', 'R', 'gauge']);
+    expect(named).toContainEqual(['Swig', 'R', 'bottle']);
+    expect(named.length).toBe(22);
+    // (a thing that stays where it is, with the hand only on it, is one the clip's world names: the pot of `Stir`)
+    for (const [name, h, id] of named) {
+      const grip = CLIP_INFO[name].hands![h]!.grip;
+      if (grip === 'fixed') expect(CLIP_INFO[name].world!.some((w) => w.prop === id), `${name}: ${id}`).toBe(true);
+      else expect(getProp(id)!.grip, `${name}: ${id}`).toBe(grip);
+    }
     expect(clipsOf('pen').map((c) => c.clip).sort()).toEqual(['TakeNotes', 'Write']);
     expect(clipsOf('key')).toEqual([]);
     // a clip drawn with one thing can be played with another that is had the same way: the caller says which it prefers
@@ -572,6 +580,51 @@ describe('things in hands', () => {
     expect(usual.propsFor('Walk')).toEqual([]);
     expect(usual.propsFor('Give')).toEqual([]);
     expect(usual.propsFor('Sweep').map((p) => [p.id, p.hand, p.hold.fingers])).toEqual([['broom', 'R', true]]);
+    // the pot of `Stir` is the world's: it comes with where it stands, the rim's middle and the stove top where the clip says they are
+    {
+      const scene = new Group().add(usual.object), stir = usual.propsFor('Stir'), pot = stir[0];
+      expect(stir.map((p) => [p.id, p.hand, !!p.stands])).toEqual([['pot', 'L', true], ['spoon', 'R', false]]);
+      expect(clipsOf('pot').map((c) => [c.clip, c.hand])).toEqual([['Stir', 'L']]);
+      expect(pot.stands!.position).toEqual(CLIP_INFO.Stir.world![1].at);
+      const [rim, , top] = CLIP_INFO.Stir.world!.map((w) => new Vector3(...w.at));
+      const boxOf = (p: ClipProp, mesh: string) => (scene.updateMatrixWorld(true), new Box3().setFromObject(p.object.getObjectByName(mesh)!));
+      // (what is in it lies round the pot's own middle; the handle is out to the side of the hand that has it)
+      const check = (p: ClipProp, side: number, why: string) => {
+        const box = boxOf(p, 'pot_main'), middle = boxOf(p, 'pot_fill').getCenter(new Vector3());
+        expect(box.min.y, why).toBeCloseTo(top.y, 2);
+        expect(Math.abs(box.max.y - rim.y), why).toBeLessThan(0.006);
+        expect(Math.hypot(middle.x - side * rim.x, middle.z - rim.z), why).toBeLessThan(0.004);
+        expect(side > 0 ? box.max.x : -box.min.x, why).toBeGreaterThan(0.22);
+      };
+      usual.standProp(pot);
+      expect(pot.object.parent).toBe(scene);
+      check(pot, 1, 'stood beside the figure');
+      // in the hand that is on its handle it stands in the same place, level, all the way round the clip
+      usual.play('Stir', { fade: 0 });
+      for (const p of stir) usual.hold(p.object, p.hand, p.hold);
+      expect(pot.object.parent).toBe(usual.grips.L);
+      for (let i = 0; i < 12; i++) {
+        usual.update(1 / 3);
+        check(pot, 1, `in the hand, ${i}`);
+      }
+      // let go, it stays where it stood; and it stands with the figure wherever that is
+      for (const p of stir) usual.release(p.hand);
+      expect(pot.object.parent).toBe(scene);
+      check(pot, 1, 'let go');
+      usual.object.position.set(3, 0, -2);
+      usual.standProp(pot);
+      expect(boxOf(pot, 'pot_fill').getCenter(new Vector3()).x).toBeCloseTo(3, 2);
+      usual.object.position.set(0, 0, 0);
+      // the other way round for a left-hander, pot and place
+      usual.setLeftHanded(true);
+      const left = usual.propsFor('Stir')[0];
+      expect([left.hand, !!left.object.userData.mirrored, left.stands!.position[0]]).toEqual(['R', true, -CLIP_INFO.Stir.world![1].at[0]]);
+      usual.standProp(left);
+      check(left, -1, 'for a left-hander');
+      usual.setLeftHanded(false);
+      scene.remove(usual.object);
+      for (const p of [pot, left]) p.object.removeFromParent();
+    }
     expect(usual.propsFor('Drink').map((p) => [p.id, p.hand, p.hold.fingers])).toEqual([['cup', 'R', false]]);
     expect(usual.propsFor('TakeNotes', { prefer: ['slate'] }).map((p) => p.id)).toEqual(['slate', 'pen']);
     expect(usual.propsFor('Attack').map((p) => p.id)).toEqual([]);
@@ -614,6 +667,148 @@ describe('things in hands', () => {
     expect(curl('wrench').angleTo(curl('sheet'))).toBeGreaterThan(0.3);
     small.dispose();
     usual.dispose();
+  });
+
+  it('puts a hand telescope to the eye, wherever a body has its eyes', () => {
+    expect(CLIP_INFO.Spyglass).toMatchObject({ group: 'Act', loop: false, gesture: 'upper', sized: true, hands: { R: { prop: 'telescope', grip: 'handle' } }, marks: [{ t: 1, kind: 'reach', bone: 'RightHand' }] });
+    expect(clipsOf('telescope')).toEqual([{ clip: 'Spyglass', hand: 'R' }]);
+    for (const config of [{}, { age: 'child' }, { body: { headSize: 1.15, eyeSpacing: 1.1, height: 1.95 } }, { sex: 'female', body: { height: 1.6, faceWidth: 0.92 } }, { age: 'elder', body: { stoop: 1 } }] as FlexoidConfig[]) {
+      const f = new Flexoid(config, { faceResolution: 64 }), who = `${config.age ?? ''} ${f.getBody().height} m`;
+      const K = f.rig.K, at = eyeOf(f.rig);
+      // the eye the rig says is the eye that is drawn: the middle of the left one, and how far forward it comes
+      const drawn = (f.object.getObjectByName('body_eye') as Mesh).geometry.getAttribute('position');
+      const box = new Box3();
+      for (let i = 0; i < drawn.count; i++) if (drawn.getX(i) > 0) box.expandByPoint(new Vector3().fromBufferAttribute(drawn, i));
+      const mid = box.getCenter(new Vector3());
+      expect(Math.abs(mid.x / K - at.x), `${who}: how far from the middle the eye is`).toBeLessThan(0.004);
+      expect(Math.abs(mid.y / K - at.y), `${who}: the eye's height`).toBeLessThan(0.003);
+      expect(Math.abs(box.max.z / K - at.z), `${who}: how far forward the eye is`).toBeLessThan(0.006);
+      for (const mirror of [false, true]) {
+        const [glass] = f.propsFor('Spyglass', { mirror }), side = mirror ? 1 : -1;
+        expect([glass.id, glass.hand]).toEqual(['telescope', mirror ? 'L' : 'R']);
+        f.hold(glass.object, glass.hand, glass.hold);
+        f.play('Spyglass', { fade: 0, mirror });
+        const head = f.object.getObjectByName('Head')!;
+        const eye = new Vector3(side * at.x, at.y, at.z).sub(f.rig.joints.Head).multiplyScalar(K);
+        for (let t = 0; t <= 5.8; t += 0.2) {
+          f.mixer.setTime(t);
+          f.object.updateMatrixWorld(true);
+          const end = glass.object.localToWorld(new Vector3(0, TELESCOPE.eye, 0)), far = glass.object.localToWorld(new Vector3(0, -TELESCOPE.far, 0));
+          const to = head.worldToLocal(end.clone()).multiply(head.getWorldScale(new Vector3())).sub(eye);
+          const off = far.sub(end).normalize().angleTo(new Vector3(0, 0, 1).applyQuaternion(head.getWorldQuaternion(new Quaternion()))) / DEG;
+          // at the eye from the moment the clip marks until the head comes off it: a finger short of the eye, along the line the head faces
+          if (t >= 1.05 && t <= 4.45) {
+            expect(to.length(), `${who}${mirror ? ', left-handed' : ''}: the eyepiece from the eye at ${t.toFixed(1)}`).toBeLessThan(0.016);
+            expect(to.z, `${who}: the eyepiece is before the eye at ${t.toFixed(1)}`).toBeGreaterThan(0.008);
+            expect(off, `${who}${mirror ? ', left-handed' : ''}: the glass off the line of sight at ${t.toFixed(1)}`).toBeLessThan(1.5);
+            // and level, for a bent back too: the head is lifted out of the stoop to it
+            expect(Math.abs(Math.asin(far.y)) / DEG, `${who}: the glass off level at ${t.toFixed(1)}`).toBeLessThan(3);
+          }
+          // and down at the side before and after, its eyepiece forward
+          if (t < 0.25 || t > 5.5) expect(end.y, `${who}: the glass at the side at ${t.toFixed(1)}`).toBeLessThan(0.62 * f.getBody().height);
+        }
+        f.release(glass.hand);
+      }
+      f.dispose();
+    }
+  });
+
+  it('puts a bottle to the lips, wherever a body has its mouth', () => {
+    expect(CLIP_INFO.Swig).toMatchObject({ group: 'Act', loop: false, gesture: 'upper', sized: true, hands: { R: { prop: 'bottle', grip: 'handle', mouth: true } }, marks: [{ t: 0.9, kind: 'reach', bone: 'RightHand' }] });
+    expect(clipsOf('bottle')).toEqual([{ clip: 'Swig', hand: 'R' }]);
+    // one that is done for has lost its cork
+    expect(makeProp('bottle', { condition: 'ragged' }).getObjectByName('bottle_trim')).toBeDefined();
+    expect(makeProp('bottle', { condition: 'torn' }).getObjectByName('bottle_trim')).toBeUndefined();
+    for (const config of [{}, { age: 'child' }, { sex: 'female', body: { height: 1.6, faceWidth: 0.92 } }, { age: 'elder', body: { stoop: 1 } }] as FlexoidConfig[]) {
+      const f = new Flexoid(config, { faceResolution: 64 }), who = `${config.age ?? ''} ${f.getBody().height} m`;
+      const K = f.rig.K, at = mouthOf(f.rig);
+      // the mouth the rig says is the mouth that is drawn: the front of the lips where they meet
+      const drawn = (f.object.getObjectByName('body_head') as Mesh).geometry.getAttribute('position');
+      let front = -1;
+      for (let i = 0; i < drawn.count; i++) if (Math.abs(drawn.getX(i)) < 0.004 * K && Math.abs(drawn.getY(i) / K - at.y) < 0.002) front = Math.max(front, drawn.getZ(i) / K);
+      expect(Math.abs(front - at.z), `${who}: how far forward the lips are`).toBeLessThan(0.003);
+      const head = f.object.getObjectByName('Head')!, lips = at.clone().sub(f.rig.joints.Head).multiplyScalar(K);
+      for (const mirror of [false, true]) {
+        const [bottle] = f.propsFor('Swig', { mirror }), hand = mirror ? 'L' : 'R', left = mirror ? ', left-handed' : '';
+        expect([bottle.id, bottle.hand]).toEqual(['bottle', hand]);
+        f.hold(bottle.object, bottle.hand, bottle.hold);
+        const own = gripFrame(f.rig, hand).quaternion;
+        const seen = () => {
+          f.object.updateMatrixWorld(true);
+          const mouth = bottle.object.localToWorld(new Vector3(0, BOTTLE.mouth, 0)), foot = bottle.object.localToWorld(new Vector3(0, -BOTTLE.foot, 0));
+          const fist = new Vector3(0, 1, 0).applyQuaternion(f.bones[`${mirror ? 'Left' : 'Right'}Hand`].getWorldQuaternion(new Quaternion()).multiply(own));
+          return { to: head.worldToLocal(mouth.clone()).multiply(head.getWorldScale(new Vector3())).sub(lips), off: fist.angleTo(mouth.clone().sub(foot)) / DEG, up: Math.asin((mouth.y - foot.y) / mouth.distanceTo(foot)) / DEG, y: mouth.y };
+        };
+        f.play('Swig', { fade: 0, mirror });
+        let tipped = -90;
+        for (let t = 0; t <= 4.1; t += 0.1) {
+          f.mixer.setTime(Math.min(t, 4.09));
+          const { to, off, up, y } = seen();
+          // at the lips from the moment the clip marks until it comes away: just before them, and along the fist that has it by the neck
+          if (t >= 0.95 && t <= 2.25) {
+            expect(to.length(), `${who}${left}: the bottle's mouth from the lips at ${t.toFixed(1)}`).toBeLessThan(0.008);
+            expect(to.z, `${who}${left}: the bottle's mouth is before the lips at ${t.toFixed(1)}`).toBeGreaterThan(0.001);
+            expect(off, `${who}${left}: the bottle off the fist's own line at ${t.toFixed(1)}`).toBeLessThan(3);
+            tipped = Math.max(tipped, -up);
+          }
+          // and mouth up wherever else it is, so that nothing runs out; loose in the fist no further than a neck can lie in one
+          if (t <= 0.85 || t >= 2.45) {
+            expect(up, `${who}${left}: the bottle's mouth over its foot at ${t.toFixed(1)}`).toBeGreaterThan(20);
+            expect(off, `${who}${left}: the bottle off the fist's own line at ${t.toFixed(1)}`).toBeLessThan(32);
+          }
+          if (t < 0.25 || t > 3.95) expect(y, `${who}: the bottle at the side at ${t.toFixed(1)}`).toBeLessThan(0.58 * f.getBody().height);
+        }
+        // its foot goes up over its mouth for the swallows (less for a back that is bent: the head is back already)
+        expect(tipped, `${who}${left}: how far the bottle is tipped`).toBeGreaterThan(config.body?.stoop ? 22 : 38);
+        // over a walk the head and the back are the swig's, and the bottle is at the lips all the same
+        f.stop();
+        f.play('Walk', { fade: 0 }).time = 0.4;
+        f.gesture('Swig', { fade: 0, mirror })!.time = 1.6;
+        f.update(0);
+        const walking = seen();
+        expect(walking.to.length(), `${who}${left}: the bottle's mouth from the lips over a walk`).toBeLessThan(0.008);
+        expect(walking.off, `${who}${left}: the bottle off the fist's own line over a walk`).toBeLessThan(3);
+        f.stop();
+        f.release(bottle.hand);
+      }
+      f.dispose();
+    }
+  });
+
+  it('holds a gauge up and turns its dial to the eye that reads it', () => {
+    expect(CLIP_INFO.ReadGauge).toMatchObject({ group: 'Act', loop: false, gesture: 'upper', hands: { R: { prop: 'gauge', grip: 'handle' } }, marks: [{ t: 1.1, kind: 'reach', bone: 'RightHand' }, { t: 3.05, kind: 'reach', bone: 'RightHand' }] });
+    expect(CLIP_INFO.ReadGauge.sized).toBeUndefined();
+    expect(clipsOf('gauge')).toEqual([{ clip: 'ReadGauge', hand: 'R' }]);
+    for (const config of [{}, { age: 'child' }, { body: { headSize: 1.15, height: 1.95 } }] as FlexoidConfig[]) {
+      const f = new Flexoid(config, { faceResolution: 64 }), who = `${config.age ?? ''} ${f.getBody().height} m`;
+      const K = f.rig.K, at = eyeOf(f.rig), head = f.object.getObjectByName('Head')!;
+      for (const mirror of [false, true]) {
+        const [gauge] = f.propsFor('ReadGauge', { mirror }), side = mirror ? 1 : -1;
+        expect([gauge.id, gauge.hand]).toEqual(['gauge', mirror ? 'L' : 'R']);
+        f.hold(gauge.object, gauge.hand, gauge.hold);
+        f.play('ReadGauge', { fade: 0, mirror });
+        for (let t = 1.2; t <= 4.7; t += 0.25) {
+          f.mixer.setTime(t);
+          f.object.updateMatrixWorld(true);
+          const eye = head.localToWorld(new Vector3(side * at.x, at.y, at.z).sub(f.rig.joints.Head).multiplyScalar(K).divide(head.getWorldScale(new Vector3())));
+          const dial = gauge.object.localToWorld(new Vector3(...GAUGE.face)), to = eye.clone().sub(dial);
+          const q = gauge.object.getWorldQuaternion(new Quaternion());
+          // the dial is square to the eye on the hand's side from the moment it is up until it goes down, the shake included
+          expect(new Vector3(0, 0, 1).applyQuaternion(q).angleTo(to) / DEG, `${who}${mirror ? ', left-handed' : ''}: the dial off the eye at ${t.toFixed(2)}`).toBeLessThan(2);
+          // held up it is over the eyes; read, it is before the face and a little under them, the right way up
+          if (t < 2.3) expect(dial.y - eye.y, `${who}: the dial over the eye at ${t.toFixed(2)}`).toBeGreaterThan(0.1);
+          if (t > 3.1) {
+            expect(dial.y - eye.y, `${who}: the dial under the eye at ${t.toFixed(2)}`).toBeLessThan(0);
+            expect(dial.y - eye.y, `${who}: the dial under the eye at ${t.toFixed(2)}`).toBeGreaterThan(-0.14);
+            expect(to.length(), `${who}: the dial from the eye at ${t.toFixed(2)}`).toBeGreaterThan(0.13);
+            expect(to.length(), `${who}: the dial from the eye at ${t.toFixed(2)}`).toBeLessThan(0.32);
+            expect(new Vector3(0, 1, 0).applyQuaternion(q).y, `${who}: the gauge upright at ${t.toFixed(2)}`).toBeGreaterThan(Math.cos(30 * DEG));
+          }
+        }
+        f.release(gauge.hand);
+      }
+      f.dispose();
+    }
   });
 
   it('carries a pail at the side, clear of the leg, and lets it hang straight down over any gait', () => {
@@ -747,7 +942,7 @@ describe('things in hands', () => {
       const f = new Flexoid({ body });
       // only clips drawn for a tool turn the grip; the rest leave it as the hand holds a thing by itself
       const turned = Flexoid.animations.filter((n) => f.getClip(n).tracks.some((t) => t.name.includes('Grip')));
-      for (const name of ['Attack', 'Slash', 'Stab', 'Smash', 'Chop', 'Mine', 'Dig', 'Hammer', 'Lever', 'Pour', 'Prune', 'CarryHung', 'CarryShoulder', 'AimPistol', 'AimRifle', 'Reload', 'Drink', 'Water', 'Fish'] as const) expect(turned, name).toContain(name);
+      for (const name of ['Attack', 'Slash', 'Stab', 'Smash', 'Chop', 'Mine', 'Dig', 'Hammer', 'Lever', 'Pour', 'Prune', 'CarryHung', 'CarryShoulder', 'Spyglass', 'ReadGauge', 'Swig', 'AimPistol', 'AimRifle', 'Reload', 'Drink', 'Water', 'Fish'] as const) expect(turned, name).toContain(name);
       for (const name of ['Idle', 'Walk', 'Run', 'Punch', 'Wave'] as const) expect(turned, name).not.toContain(name);
       for (const name of turned) {
         const clip = f.getClip(name);
@@ -1304,7 +1499,7 @@ describe('gestures over a gait', () => {
 
   it('names the clips whose arms and head read over a gait, and which of them', () => {
     const named = Flexoid.animations.filter((n) => CLIP_INFO[n].gesture);
-    expect(named.length).toBe(63);
+    expect(named.length).toBe(68);
     for (const n of named) {
       expect(PARTS, n).toContain(CLIP_INFO[n].gesture);
       expect(CLIP_INFO[n].speed, `${n}: a gait is what is under a gesture, not one`).toBeUndefined();

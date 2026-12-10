@@ -3,6 +3,7 @@ import { addGrid } from '../core/builder';
 import { DEG, TAU, clamp, lerp, smoothstep as ss } from '../core/math';
 import { normalsFromHeight } from '../textures';
 import type { BodyParams } from '../core/params';
+import type { Rig } from '../core/rig';
 import type { Ctx } from '../parts/types';
 import type { FaceOptions } from './body';
 
@@ -132,6 +133,25 @@ export function eyePlace(P: BodyParams, w0 = EYE_SHAPE.round[0]): { xc: number; 
   const IN = 0.0115, out = 0.055 * lerp(1, P.faceWidth, 0.8), k = w0 * (1 - 0.1 * ss(1.12, 1.4, P.cheeks));
   const es = Math.min(EYE_SCALE * P.eyeSize, (out - IN) / (2 * k)), w = k * es;
   return { xc: Math.max(Math.min(0.0326 * P.eyeSpacing * lerp(1, P.faceWidth, 0.6), out - w), w + IN), w, es };
+}
+
+/**
+ * The left eye of a body as it stands in the bind pose, in the rig's own lengths (the right one is its mirror): the
+ * middle of its opening, on the front of the ball. What is held up to an eye is brought here (a reach from 'eye', a
+ * grip aimed at 'eye'). From the rig alone, so a head that was never drawn has it; within 5 mm of the drawn eye.
+ */
+export function eyeOf(rig: Rig): Vector3 {
+  const U = rig.dims.hh / HH;
+  return new Vector3(eyePlace(rig.params).xc * U, rig.dims.chinY + FE * rig.dims.hh, rig.dims.headZ + 0.0855 * U);
+}
+
+/**
+ * The mouth of a body as it stands in the bind pose, in the rig's own lengths: the middle of the line where the lips
+ * meet, on their front. What is drunk from is brought here (a reach from 'mouth', a grip aimed at 'mouth'). From the
+ * rig alone, as `eyeOf`; within a millimetre of the drawn lips, whose upper one stands 2 mm further out above it.
+ */
+export function mouthOf(rig: Rig): Vector3 {
+  return new Vector3(0, rig.dims.chinY + FM * rig.dims.hh, rig.dims.headZ + 0.0957 * (rig.dims.hh / HH));
 }
 
 /**

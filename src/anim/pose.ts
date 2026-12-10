@@ -4,6 +4,7 @@ import { BONE_DEFS, BONE_NAMES, BONE_PARENT, BoneName, FINGERS } from '../core/b
 import type { Aside, Kept } from '../carry';
 import { GRIP_LEAN, gripFrame, pinchedHand } from '../hold';
 import { Rig } from '../core/rig';
+import { eyeOf, mouthOf } from '../body/head';
 import { Manner, NO_MANNER } from './manner';
 import { clamp, DEG, lerp, smoothstep } from '../core/math';
 
@@ -51,11 +52,15 @@ export interface Reach {
    * square to the world, for hands that hold a line while the trunk turns
    * behind them. Default 'chest'.
    *
+   * 'eye': from the eye on the arm's own side, turning with the head, wherever this body's eyes are in it (a child's
+   * are further from the neck than `K` says): [0, 0, 0.3] is 30 cm straight before that eye. For a glass held up to it.
+   * 'mouth': the same from the middle of the lips (`mouthOf`), for what is drunk from.
+   *
    * 'carry': from the place on the body where the thing the clip is about is kept (`ClipInfo.carry`), in that thing's
    * own axes and not mirrored. There it is the hand's grip point that goes to the spot, not the wrist, and the forearm
    * and the wrist turn the hand to lie along the handle: [0, 0, 0] is the hand closed on a hilt in its scabbard.
    */
-  space?: 'world' | 'hips' | 'chest' | 'head' | 'body' | 'carry';
+  space?: 'world' | 'hips' | 'chest' | 'head' | 'eye' | 'mouth' | 'body' | 'carry';
   /**
    * Which point of the hand goes to the spot: its wrist (the default), its grip point ('grip': where it has a handle,
    * `Flexoid.grips`) or the tips of thumb and forefinger where they pinch a small thing ('pinch'). For a hand on a thing
@@ -63,6 +68,14 @@ export interface Reach {
    * place on every body. The hand is turned as the clip has it (`arm`, `roll`), and the arm is solved until the point is there.
    */
   point?: 'wrist' | 'grip' | 'pinch';
+  /**
+   * With `point`: which way the fist's own line points (out past the thumb, the way a handle in it runs), in the frame
+   * of `space` (x towards the arm's own side). The hand is turned from how the clip has it (`arm`, `roll`) by the least
+   * turn that lays it so, the forearm taking what is a turn about itself and the wrist the rest, as far as each goes,
+   * and the arm is solved with the point still at the spot. For a thing brought to the face, which every body's arm
+   * comes to from another side: the neck of a bottle towards the lips.
+   */
+  along?: [number, number, number];
   /** With `point`: a point of the thing held goes to the spot instead, this far from there in the grip's own axes, in metres whatever the body (the point of a pen, 3.5 cm down from the fingers). As the hand has the thing, not as `grip()` aims it. */
   tip?: [number, number, number];
   /** With 'carry': 0..1, how far the thing has come along its way out of what keeps it (`CarryInfo.pull`). No further than the arm can follow. */
@@ -91,6 +104,17 @@ export interface Reach {
   roll?: number;
   /** 0..1: how far the arm has gone over from its posed angles (see `arm`) to the reach. Default 1. */
   mix?: number;
+  /**
+   * A thing that is stiff in this hand and stands on the ground (a cane, a staff): `tip` is its foot from the wrist,
+   * on the hand bone (x out along the arm on either side), and `at` where that foot goes, from the spot on the floor
+   * under the figure (x towards the arm's own side). The wrist then goes as near to the reach's own place as it can be
+   * with the foot there and the arm no longer than it is, and the hand is turned until the thing points at the spot:
+   * the forearm takes what is a turn about itself and the wrist the rest, as far as each goes. `fwd` is the thing's
+   * own front, on the hand bone as `tip` is: it is turned about itself to face where the chest does. `rel`: `at` is
+   * from the reach's own place instead, for a thing carried with its foot off the ground. `mix` and reaches laid over
+   * do not go with it.
+   */
+  plant?: { tip: [number, number, number]; at: [number, number, number]; fwd?: [number, number, number]; rel?: boolean };
 }
 
 export interface FootPose {
@@ -110,13 +134,15 @@ export interface FootPose {
   free?: number;
 }
 
-/** Where a held thing points, in the character's space (x to its left, y up, z ahead); 'other' is towards the other hand's grip. */
+/** Where a held thing points, in the character's space (x to its left, y up, z ahead); 'other' is towards the other hand's grip, 'eye' towards the eye on the hand's own side (`eyeOf`), 'mouth' towards the lips (`mouthOf`). */
 export interface GripAim {
-  /** Where the thing's +Y goes: a blade, the head of an axe. */
-  up?: [number, number, number] | 'other';
+  /** Where the thing's +Y goes: a blade, the head of an axe, the eyepiece of a glass. */
+  up?: [number, number, number] | 'other' | 'eye' | 'mouth';
   /** Where its +Z faces: a barrel, the edge that cuts. */
-  fwd?: [number, number, number] | 'other';
-  /** With 'other': where it points instead once the other hand has let go of it, and how far gone that hand is (0..1). */
+  fwd?: [number, number, number] | 'other' | 'eye' | 'mouth';
+  /** With 'eye' or 'mouth': the point of the thing that is turned to the eye, where that is not the grip itself: in the thing's own axes, in metres whatever the body (the middle of a dial that stands over the fist). */
+  face?: [number, number, number];
+  /** With 'other': where it points instead once the other hand has let go of it, and how far gone that hand is (0..1). With 'eye' or 'mouth': where it points while it is not held up to them, and how far it is from being so. */
   free?: [number, number, number];
   freed?: number;
   /** Which of the two is met exactly when both are given (default 'up'); the other as nearly as can be. */
@@ -174,6 +200,8 @@ export class Pose {
   carryTurn: { bone: BoneName; q: Quaternion } | null = null;
   /** In a clip that draws or puts away: 0..1, how far whatever the outfit lays over the place is held out of the hand's way (`underTails`). Nothing happens where nothing lies over it. */
   aside = 0;
+  /** 0..1: how far the head is lifted out of the body's own stoop, to face where the clip turns it: a glass at the eye looks level for a bent back too. Nothing where the body does not stoop. */
+  headLevel = 0;
   /** What of the body shows in how it goes (`mannerOf`): set once by whoever bakes, and left alone by `reset`. */
   manner: Manner = NO_MANNER;
   /** How big the body is against the 1.75 m that lengths are given for (the rig's `K`), for a clip done at a thing that has its own size: set once by whoever bakes, and left alone by `reset`. */
@@ -199,6 +227,7 @@ export class Pose {
     this.oppose.L = this.oppose.R = this.flat.L = this.flat.R = this.span.L = this.span.R = 0;
     this.carryTurn = null;
     this.aside = 0;
+    this.headLevel = 0;
     return this;
   }
 
@@ -331,7 +360,7 @@ export class Pose {
     const way = <T>(v: T): T => (Array.isArray(v) ? ([-v[0], v[1], v[2]] as T) : v);
     for (const side of ['L', 'R'] as const) {
       const g = this.grips[side];
-      if (g) this.grips[side] = { ...g, up: way(g.up), fwd: way(g.fwd), free: way(g.free) };
+      if (g) this.grips[side] = { ...g, up: way(g.up), fwd: way(g.fwd), free: way(g.free), face: way(g.face) };
     }
     return this;
   }
@@ -351,6 +380,8 @@ export interface Frame {
 const ELBOW: readonly number[] = [0.35, -1, -0.3];
 /** How far the forearm turns, and the wrist bends, to lay a hand along a handle (radians). */
 const ROLL = 2;
+/** How often a hand that cannot turn far enough to stand its thing on a spot is moved towards where it can (`Reach.plant`), and how far each time (reference metres). */
+const PLANT_PASSES = 6, PLANT_STEP = 0.04;
 const WRIST = 1.2;
 /** A thumb opposed all the way: degrees its first bone swings under the palm, stands out from it at a span of 1 and turns about itself, and how much less of its own curl that bone then has. */
 export const OPPOSE = { swing: 60, out: 48, turn: 55, less: 0.5 };
@@ -415,6 +446,9 @@ export class Solver {
   private K: number;
   private legLen: number;
   private off = {} as Record<BoneName, Vector3>;
+  /** The left eye from the head's joint (`eyeOf`), and the lips (`mouthOf`). */
+  private eye: Vector3;
+  private lips: Vector3;
   private toesY: number;
   private stoop: number;
 
@@ -431,6 +465,8 @@ export class Solver {
       this.off[name] = rig.joints[name].clone();
       if (parent) this.off[name].sub(rig.joints[parent]);
     }
+    this.eye = eyeOf(rig).sub(rig.joints.Head);
+    this.lips = mouthOf(rig).sub(rig.joints.Head);
   }
 
   private points: Partial<Record<'L' | 'R', { grip: Vector3; turn: Quaternion; pinch?: Vector3 }>> = {};
@@ -455,8 +491,10 @@ export class Solver {
       const back = 7 * st, upper = 17 * st;
       p.q.Spine.premultiply(rx(back));
       p.q.Chest.premultiply(rx(upper));
-      p.q.Neck.premultiply(rx(15 * st));
-      p.q.Head.premultiply(rx(-21 * st));
+      // a head lifted to something (`headLevel`) straightens the neck and tips back the rest of what the back bends
+      const up = clamp(p.headLevel, 0, 1);
+      p.q.Neck.premultiply(rx(15 * st * (1 - up)));
+      p.q.Head.premultiply(rx((-21 - 3 * up) * st));
       p.q.LeftShoulder.premultiply(ry(-9 * st));
       p.q.RightShoulder.premultiply(ry(9 * st));
       // arms keep hanging from the shoulders, not from the leaning chest (an arm sent to a point is solved below anyway)
@@ -631,10 +669,12 @@ export class Solver {
         if (space === 'hips') target.applyQuaternion(hipsQ).add(hipsP);
         else if (space === 'chest') target.applyQuaternion(chestQ).add(chestP);
         else if (space === 'body') target.add(chestP);
-        else if (space === 'head') {
+        else if (space === 'head' || space === 'eye' || space === 'mouth') {
           const neckW = chestQ.clone().multiply(p.q.Neck);
           const headW = neckW.clone().multiply(p.q.Head);
           const headP = chestP.clone().add(_v.copy(this.off.Neck).applyQuaternion(chestQ)).add(_v.copy(this.off.Head).applyQuaternion(neckW));
+          if (space === 'eye') target.add(_v.copy(this.eye).setX(this.eye.x * s));
+          else if (space === 'mouth') target.add(this.lips);
           target.applyQuaternion(headW).add(headP);
         }
         return target;
@@ -755,6 +795,91 @@ export class Solver {
         }
         return { got, handW, roll };
       };
+      /** A hand whose own line is laid along a way (`Reach.along`): turned to it as far as forearm and wrist go, the wrist solved again for the point that is sent. */
+      const aiming = (r: Reach) => {
+        took[side] = true;
+        const goal = point(r), local = this.handPoint(side, r.point === 'pinch', r.tip), turn = this.points[side]!.turn;
+        const sp = r.space ?? 'chest';
+        const want = new Vector3(r.along![0] * s, r.along![1], r.along![2]).normalize();
+        if (sp === 'hips') want.applyQuaternion(hipsQ);
+        else if (sp === 'head' || sp === 'eye' || sp === 'mouth') want.applyQuaternion(_q.copy(chestQ).multiply(p.q.Neck).multiply(p.q.Head));
+        else if (sp !== 'world' && sp !== 'body') want.applyQuaternion(chestQ);
+        const handW = new Quaternion(), all = new Quaternion();
+        let got = bend(goal.clone(), r.elbow), roll = 0;
+        for (let i = 0; i < 8; i++) {
+          const lowerW = got.upperW.clone().multiply(_q.setFromAxisAngle(AY, -s * got.flex));
+          handW.copy(lowerW).multiply(rx(-(r.roll ?? 0))).multiply(posed);
+          all.setFromUnitVectors(_y.set(0, 1, 0).applyQuaternion(_q.copy(handW).multiply(turn)), want);
+          // the forearm takes what of it is a turn about itself, the wrist the rest
+          const along = _x.set(1, 0, 0).applyQuaternion(lowerW);
+          if (all.w < 0) all.set(-all.x, -all.y, -all.z, -all.w);
+          roll = clamp(2 * Math.atan2(all.x * along.x + all.y * along.y + all.z * along.z, all.w) - (r.roll ?? 0) * DEG, -ROLL, ROLL);
+          handW.premultiply(all);
+          if (limiting.on) {
+            const ql = new Quaternion().setFromAxisAngle(AY, -s * got.flex).multiply(_q.setFromAxisAngle(AX, roll / 2));
+            const held = got.upperW.clone().multiply(ql).invert().multiply(handW);
+            if (clampForearm(side === 'R', ql, held)) {
+              roll = 2 * forearmTurn(ql) * DEG;
+              handW.copy(got.upperW).multiply(ql).multiply(held);
+            }
+          }
+          got = bend(goal.clone().sub(_v.copy(local).applyQuaternion(handW)), r.elbow);
+        }
+        return { got, handW, roll };
+      };
+      /** A hand with a thing stiff in it whose foot stands on a spot (`Reach.plant`): the wrist a fixed way from the spot, the hand turned to point the thing at it. */
+      const planting = (r: Reach) => {
+        took[side] = true;
+        const tip = new Vector3(r.plant!.tip[0] * s, r.plant!.tip[1], r.plant!.tip[2]);
+        const spot = new Vector3(r.plant!.at[0] * s, r.plant!.at[1], r.plant!.at[2]);
+        if (r.plant!.rel) spot.add(point(r));
+        const R = tip.length(), far = (L1 + L2) * 0.997;
+        const wrist = point(r).sub(spot);
+        if (wrist.lengthSq() < 1e-8) wrist.set(0, 1, 0);
+        wrist.setLength(R).add(spot);
+        const handW = new Quaternion(), all = new Quaternion();
+        for (let pass = 0; ; pass++) {
+          if (wrist.distanceTo(root) > far) {
+            // further than the arm goes: the nearest place on the circle where the arm at its length and the thing on its spot meet
+            const axis = spot.clone().sub(root), D = axis.length();
+            axis.normalize();
+            const a = clamp((far * far - R * R + D * D) / (2 * D), -far, far);
+            const out = wrist.clone().sub(root);
+            out.addScaledVector(axis, -out.dot(axis));
+            if (out.lengthSq() < 1e-10) out.set(0, 0, 1).addScaledVector(axis, -axis.z);
+            wrist.copy(root).addScaledVector(axis, a).addScaledVector(out.normalize(), Math.sqrt(Math.max(0, far * far - a * a)));
+          }
+          const got = bend(wrist, r.elbow);
+          const lowerW = got.upperW.clone().multiply(_q.setFromAxisAngle(AY, -s * got.flex));
+          handW.copy(lowerW).multiply(rx(-(r.roll ?? 0))).multiply(posed);
+          const want = spot.clone().sub(got.wrist).normalize();
+          all.setFromUnitVectors(_y.copy(tip).applyQuaternion(handW).normalize(), want);
+          if (r.plant!.fwd) {
+            // and about itself, its front to where the chest faces
+            const has = new Vector3(r.plant!.fwd[0] * s, r.plant!.fwd[1], r.plant!.fwd[2]).applyQuaternion(handW).applyQuaternion(all);
+            const to = new Vector3(0, 0, 1).applyQuaternion(chestQ);
+            has.addScaledVector(want, -has.dot(want));
+            to.addScaledVector(want, -to.dot(want));
+            if (has.lengthSq() > 1e-8 && to.lengthSq() > 1e-8) all.premultiply(_q.setFromAxisAngle(want, Math.atan2(_z.crossVectors(has, to).dot(want), has.dot(to))));
+          }
+          // the forearm takes what of it is a turn about itself, the wrist the rest
+          const along = _x.set(1, 0, 0).applyQuaternion(lowerW);
+          if (all.w < 0) all.set(-all.x, -all.y, -all.z, -all.w);
+          const roll = clamp(2 * Math.atan2(all.x * along.x + all.y * along.y + all.z * along.z, all.w) - (r.roll ?? 0) * DEG, -ROLL, ROLL);
+          handW.premultiply(all);
+          if (!limiting.on) return { got, handW, roll };
+          const ql = new Quaternion().setFromAxisAngle(AY, -s * got.flex).multiply(_q.setFromAxisAngle(AX, roll / 2));
+          const local = got.upperW.clone().multiply(ql).invert().multiply(handW);
+          if (!clampForearm(side === 'R', ql, local)) return { got, handW, roll };
+          // No further than a forearm turns and a wrist bends. The thing stays on its spot and the hand gives: the
+          // wrist goes to where the thing stands there as the hand can hold it, and the arm is bent to that.
+          handW.copy(got.upperW).multiply(ql).multiply(local);
+          if (pass === PLANT_PASSES) return { got, handW, roll: 2 * forearmTurn(ql) * DEG };
+          // (a little at a time: a long thing has the wrist far off for a small turn)
+          _y.copy(spot).sub(_z.copy(tip).applyQuaternion(handW)).sub(got.wrist);
+          wrist.copy(got.wrist).addScaledVector(_y, Math.min(1, PLANT_STEP / Math.max(_y.length(), 1e-6))).sub(spot).setLength(R).add(spot);
+        }
+      };
       /**
        * A hand that is turned as it is in the world, on an arm that is bent as it is: how much of the forearm's turn
        * the elbow's bone has and how much the wrist's. The hand is the same for any share, the wrist is not: the
@@ -779,6 +904,12 @@ export class Solver {
         p.q[(P + 'LowerArm') as BoneName].slerp(ql, mix);
         p.q[(P + 'Hand') as BoneName].slerp(qh, mix);
       };
+      if (list.length === 1 && list[0].plant) {
+        const { got, handW, roll } = planting(list[0]);
+        const { ql, qh } = shared(got, handW, roll);
+        set(got.upperW, ql, qh, 1);
+        continue;
+      }
       if (list.length === 1) {
         const r = list[0];
         const mix = clamp(r.mix ?? 1, 0, 1);
@@ -786,6 +917,12 @@ export class Solver {
         if (r.space === 'carry' || hand !== 0) {
           if (!kept || !this.carry) continue;
           const { got, handW, roll } = taking(r, hand, kept, this.carry);
+          const { ql, qh } = shared(got, handW, roll);
+          set(got.upperW, ql, qh, mix);
+          continue;
+        }
+        if (r.along && r.point && r.point !== 'wrist') {
+          const { got, handW, roll } = aiming(r);
           const { ql, qh } = shared(got, handW, roll);
           set(got.upperW, ql, qh, mix);
           continue;
@@ -811,7 +948,7 @@ export class Solver {
         const hand = turnOf(r);
         const takes = r.space === 'carry' || hand !== 0;
         if (takes && !(kept && this.carry)) continue;
-        const got = takes ? taking(r, hand, kept!, this.carry!) : null;
+        const got = takes ? taking(r, hand, kept!, this.carry!) : r.along && r.point && r.point !== 'wrist' ? aiming(r) : null;
         weight += mix - weight * mix;
         const t = mix / weight;
         goal.lerp(got ? got.got.wrist : wristOf(r), t);
@@ -857,8 +994,8 @@ export class Solver {
   private apart(p: Pose, chestQ: Quaternion, chestP: Vector3): void {
     type At = { q: Quaternion; p: Vector3 };
     const off = this.off;
-    // a hand taken to where a thing is kept stays there to the millimetre: the other arm makes all the room
-    const held = (first: Reach | null, over: Reach[]) => [first, ...over].some((r) => r && r.space === 'carry' && (r.mix ?? 1) > 0.5);
+    // a hand taken to where a thing is kept stays there to the millimetre, and so does one whose staff stands on its spot: the other arm makes all the room
+    const held = (first: Reach | null, over: Reach[]) => [first, ...over].some((r) => r && (r.space === 'carry' || r.plant) && (r.mix ?? 1) > 0.5);
     const fixed = { Left: held(p.reachL, p.over.L), Right: held(p.reachR, p.over.R) };
     // and no arm is turned far: this makes room, it does not make the pose
     const turned = { Left: 0, Right: 0 };

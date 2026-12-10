@@ -165,6 +165,7 @@ const ROWS: Record<ClipName, Rows> = {
   Give: [[0, 'smile', { amount: 0.6 }], [['release', -0.45], 'smile', { talk: true, look: [-0.3, -0.5] }], [['release', 0.2], 'kind']],
   Take: [[0, 'curious'], [['reach', -0.05], 'smile', { look: [-0.3, -0.5] }], [1.3, 'grin', { amount: 0.5, look: HAND }], [1.7, 'calm']],
   Drink: [[0, 'calm'], [0.6, 'sip', { ease: 0.1 }], [1.9, 'breath', { amount: 0.8 }], [2.3, 'smile', { amount: 0.6 }]],
+  Swig: [[0, 'calm', { look: [-0.3, -0.5], dart: 0 }], [['reach', -0.25], 'sip', { ease: 0.1 }], [2.5, 'breath'], [3.0, 'curious', { amount: 0.6, look: [-0.45, -0.7], dart: 0 }], [3.55, 'smug', { amount: 0.5 }]],
   // watches it go
   Throw: [[0, 'focus', FIXED], [['launch', -0.15], 'effort', { ease: 0.04 }], [['launch', 0.2], 'curious', { look: [0, 0.3], dart: 0 }], [1.1, 'calm']],
   // the mouth opens as the hand comes up to it
@@ -201,6 +202,9 @@ const ROWS: Record<ClipName, Rows> = {
   CarryShoulder: over(4, [0, 'effort', { amount: 0.5, look: [0, -0.1] }], [1, 'puff', { amount: 0.5 }], [1.8, 'focus', { amount: 0.5, look: [0.3, 0] }], [2.7, 'effort', { amount: 0.4, blink: true }], [3.4, 'breath']),
   CarryHung: over(4, [0, 'effort', { amount: 0.35, look: [0, -0.15] }], [0.9, 'focus', { amount: 0.5, look: [-0.5, -0.7] }], [1.7, 'calm', { look: [0.1, -0.1] }], [2.6, 'tired', { amount: 0.4, blink: true }], [3.3, 'calm']),
   Pour: [[0, 'calm', { look: [0.1, -0.5] }], [0.8, 'focus', { amount: 0.7, look: [0.05, -0.85], dart: 0 }], [['launch', 1.2], 'curious', { amount: 0.5, look: [0.05, -0.85], dart: 0 }], [3.05, 'smile', { amount: 0.6, look: [0.05, -0.8], blink: true }], [3.5, 'peace', { amount: 0.7, ease: 0.25 }], [4.1, 'calm']],
+  // the eyes have it before anything moves, narrowed; at the glass the brow comes down on it. Something is made out, then lost on the way round and found again, nearer; it is looked after with the bare eye, and the face lets go
+  ReadGauge: [[0, 'calm', { look: [-0.3, 0.3], dart: 0 }], [0.5, 'curious', { look: [-0.2, 0.75], dart: 0 }], [['reach', 0.3], 'focus', { amount: 0.7, look: [-0.15, 0.8], dart: 0.1 }], [2.5, 'focus', { look: [-0.1, -0.1], dart: 0, blink: true }], [3.2, 'doubt', { amount: 0.8, look: [-0.1, -0.12], dart: 0 }], [3.95, 'focus', { look: [-0.1, -0.12], dart: 0, blink: true }], [4.35, 'smug', { amount: 0.5, look: [-0.1, -0.12] }], [5.0, 'calm']],
+  Spyglass: [[0, 'curious', { look: [-0.5, 0.12], dart: 0, amount: 0.7 }], [0.45, 'focus', { look: [-0.2, 0.05], dart: 0 }], [['reach', 0.5], 'wary', { amount: 0.5, look: [0, 0], dart: 0 }], [2.35, 'focus', { look: [0.15, 0], dart: 0.1, blink: true }], [3.7, 'surprise', { amount: 0.45, look: [0, 0], dart: 0, ease: 0.1 }], [4.05, 'focus', { look: [0, 0], dart: 0 }], [4.55, 'doubt', { amount: 0.6, look: [0.1, 0.1], blink: true }], [5.3, 'calm']],
   // nothing; nothing; a bite?
   Fish: over(3, [0, 'bored', { look: [0, -0.3] }], [0.8, 'calm'], [1.4, 'tired'], [2, 'curious', { look: [0, -0.5], dart: 0 }], [2.4, 'focus', { look: [0, -0.5], dart: 0 }], [2.75, 'bored']),
   Gather: [[0, 'calm', { look: [0, -0.6] }], [['reach', -0.15], 'focus', { look: [0, -1] }], [['reach', 0.3], 'smile', { amount: 0.5, look: HAND }], [['release', 0], 'calm']],
@@ -250,6 +254,8 @@ const ROWS: Record<ClipName, Rows> = {
   DrawSword: [[0, 'stern', FIXED], [['take', 0], 'angry', { amount: 0.7 }], [1, 'focus', FIXED]],
   // the point is looked into its scabbard
   SheatheSword: [[0, 'stern'], [['stow', -0.45], 'focus', { look: [0.5, -0.9], amount: 0.6 }], [['release', 0], 'calm'], [1.9, 'proud', { amount: 0.6 }]],
+  DrawDagger: [[0, 'wary'], [['take', 0], 'angry', { amount: 0.6 }], [0.75, 'focus', FIXED]],
+  SheatheDagger: [[0, 'stern'], [['stow', -0.4], 'focus', { look: [-0.45, -0.9], amount: 0.6 }], [['release', 0], 'calm'], [1.4, 'smug', { amount: 0.4 }]],
   DrawPistol: [[0, 'wary'], [['take', 0], 'focus', FIXED], [0.7, 'stern', FIXED]],
   HolsterPistol: [[0, 'stern'], [['stow', -0.3], 'calm', { look: [-0.4, -0.9] }], [['release', 0.1], 'calm'], [1.2, 'smug', { amount: 0.5 }]],
   DrawBack: [[0, 'stern'], [['reach', -0.15], 'effort', { amount: 0.5 }], [['take', 0.2], 'angry', { amount: 0.7 }], [1.2, 'focus', FIXED]],

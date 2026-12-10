@@ -5,7 +5,7 @@ import { DEG } from '../core/math';
 import { ball, cyl, lathe } from '../core/prims';
 import { fingers, thumb } from '../body/body';
 import { GRIP_AT } from '../hold';
-import { aidHand, Stump, stumpCap, stumpReach } from '../limbs';
+import { aidFrame, aidHand, Stump, stumpCap, stumpReach } from '../limbs';
 import { armGap, legGap } from './gear';
 import { block } from './things';
 import { band, BACK, FRONT, ridge, rivets } from './util';
@@ -478,38 +478,20 @@ interface AidSite {
   fore(up: number): { c: Vector3; u: Vector3; v: Vector3 };
 }
 
-/**
- * How each hand hangs in `Idle`, as its hand bone sees it (x is out along the arm on either side): the way down,
- * the way to the body, forward, the shoulder joint from the grip point (for an arm of 0.604 to the grip), and the
- * share of the arm's length the grip point is under the shoulder. An aid is stiff in the hand, so it is drawn to
- * stand upright with its tip on the floor in that pose; `scripts/dev/aid-frame.ts` prints these.
- */
-const IDLE_HAND: Record<Side, { down: number[]; in: number[]; fwd: number[]; shoulder: number[]; drop: number }> = {
-  R: { down: [0.826, -0.152, -0.543], in: [-0.009, -0.966, 0.258], fwd: [0.564, 0.208, 0.799], shoulder: [-0.571, -0.006, 0.158], drop: 0.972 },
-  L: { down: [0.836, -0.369, -0.407], in: [-0.238, -0.911, 0.337], fwd: [0.495, 0.185, 0.849], shoulder: [-0.582, -0.007, 0.143], drop: 0.892 },
-};
-
-/** The hand a walking aid is in (`aidHand`), and the frame it is drawn in. */
+/** The hand a walking aid is in (`aidHand`), and the frame it is drawn in (`aidFrame`: a part with the tag `staff` is held on its shaft). */
 export function aidSite(c: Ctx): AidSite {
   c.whole();
   const side = aidHand({ leg: c.stump('leg')?.side, hand: c.stump('hand')?.side }, c.part?.tags ?? [], c.mirrored);
-  const sgn = side === 'L' ? 1 : -1;
   const S = side === 'L' ? 'Left' : 'Right';
-  const wrist = c.J(`${S}Hand` as BoneName);
-  const hd = c.d.handLen / 0.172;
-  const grip = new Vector3(wrist.x + GRIP_AT[0] * sgn * hd, wrist.y + GRIP_AT[1] * hd, wrist.z + GRIP_AT[2] * hd);
-  const arm = Math.abs(grip.x) - c.d.shX;
-  const idle = IDLE_HAND[side];
-  const v = (a: number[], k = 1) => new Vector3(a[0] * sgn * k, a[1] * k, a[2] * k);
-  const down = v(idle.down), inward = v(idle.in);
-  // the fist closes round the hand's own forward; a handle lies between that and square to the shaft
-  const bar = Z.clone().addScaledVector(down, -0.5 * down.z).normalize();
+  const f = aidFrame(c.rig, side, !!c.part?.tags?.includes('staff'));
+  const { sgn, grip, hd, down, inward, fwd: bar } = f;
+  const wrist = f.wrist;
   const at = (d: number, in_ = 0, fwd = 0) => grip.clone().addScaledVector(down, d).addScaledVector(inward, in_).addScaledVector(bar, fwd);
   const u = new Vector3(0, bar.y, bar.z).normalize();
   return {
     side, sgn, hand: c.rigid(`${S}Hand` as BoneName), grip, hd, at,
-    reach: c.d.shoulderY - arm * idle.drop,
-    armpit: grip.clone().add(v(idle.shoulder, arm / 0.604)).addScaledVector(down, 0.1).addScaledVector(inward, 0.05),
+    reach: f.reach,
+    armpit: f.shoulder.clone().addScaledVector(down, 0.1).addScaledVector(inward, 0.05),
     fore: (up) => ({ c: new Vector3(grip.x - up * sgn, wrist.y, wrist.z), u, v: new Vector3().crossVectors(X, u) }),
   };
 }
@@ -532,6 +514,55 @@ registerPart({
     turned(c.m('main'), s.at(0.006), s.at(s.reach - 0.02), [[0.0115, 0], [0.0115, 0.1], [0.0088, 1]], s.hand, 10);
     turned(c.m('trim'), s.at(0.03), s.at(0.05), [[0.0128, 0], [0.0128, 1]], s.hand, 10);
     turned(c.m('trim'), s.at(s.reach - 0.035), s.at(s.reach), [[0.0098, 0], [0.0105, 1]], s.hand, 10);
+  },
+});
+
+registerPart({
+  id: 'stick',
+  slot: 'aid',
+  themes: ['historic', 'wasteland'],
+  walks: [],
+  label: 'Walking staff',
+  about: "A rough staff to its keeper's brow, held on the shaft: a burl at its head, a binding where the hand has it, an iron foot; an elder, a wanderer, a pilgrim.",
+  tags: ['staff'],
+  channels: {
+    main: { label: 'Wood', color: '#6b4a2b', kind: 'leather' },
+    wrap: { label: 'Binding', color: '#33261c', kind: 'leather' },
+    trim: { label: 'Foot', color: '#6f6a60', kind: 'metal' },
+  },
+  build(c) {
+    const s = aidSite(c), top = 0.42 * (s.reach / 1.09), g = top / (top + s.reach);
+    // a branch, a little crooked, thinned where the hand has worn it: through the fist and down to its foot
+    const thick = (f: number) => (f < g ? 0.019 - 0.0045 * (f / g) : 0.0145 + 0.002 * Math.sin(Math.PI * Math.min(1, (f - g) / 0.3)) - 0.0025 * ((f - g) / (1 - g))) * s.hd;
+    curved(c.m('main'), [s.at(-top, 0.014, -0.012), s.at(-top * 0.5, -0.009, 0.01), s.at(-0.09), s.at(0.09), s.at(s.reach * 0.55, 0.009, -0.008), s.at(s.reach - 0.03)], thick, s.hand, 32, X, 8);
+    ball(c.m('main'), new Matrix4().makeScale(0.03 * s.hd, 0.036 * s.hd, 0.031 * s.hd).setPosition(s.at(-top - 0.012, 0.016, -0.014)), s.hand, { rows: 6, cols: 8, warp: (p) => void p.multiplyScalar(1 + 0.16 * Math.sin(5 * p.x + 2) * Math.sin(4 * p.y)) });
+    // the binding is gone from one that has seen too much
+    if (!c.torn) turned(c.m('wrap'), s.at(-0.072), s.at(c.ragged ? 0.04 : 0.068), [[0.0152 * s.hd, 0], [0.0166 * s.hd, 0.08], [0.0166 * s.hd, 0.92], [0.0152 * s.hd, 1]], s.hand, 10);
+    turned(c.m('trim'), s.at(s.reach - 0.07), s.at(s.reach), [[0.0145, 0], [0.0152, 0.15], [0.0152, 0.7], [0.0105, 1]], s.hand, 10);
+  },
+});
+
+registerPart({
+  id: 'crook',
+  slot: 'aid',
+  themes: ['historic'],
+  walks: [],
+  label: "Shepherd's crook",
+  about: "A shepherd's crook, taller than its keeper: a long straight shaft held below the head, a horn hook turned forward at the top, a collar under it and an iron foot.",
+  tags: ['staff'],
+  channels: {
+    main: { label: 'Shaft', color: '#7a5a36', kind: 'leather' },
+    hook: { label: 'Crook', color: '#d6c8a2', kind: 'leather' },
+    trim: { label: 'Collar & foot', color: '#8b8372', kind: 'metal' },
+  },
+  build(c) {
+    const s = aidSite(c), top = 0.5 * (s.reach / 1.09), r = 0.066, g = top / (top + s.reach);
+    turned(c.m('main'), s.at(-top), s.at(s.reach - 0.03), [[0.0152 * s.hd, 0], [0.0146 * s.hd, g], [0.0125 * s.hd, 1]], s.hand, 10);
+    // the crook: up out of the collar, round forward and down, its end turned out again (swept square to the plane it bends in)
+    const arc = [180, 140, 100, 60, 20, -20, -55].map((a) => s.at(-top - 0.05 - r * Math.sin(a * DEG), 0, r + r * Math.cos(a * DEG)));
+    curved(c.m('hook'), [s.at(-top + 0.012), s.at(-top - 0.02), ...arc, s.at(-top - 0.05 + r * 1.02, 0, r * 2.02), s.at(-top - 0.05 + r * 0.98, 0, r * 2.45)], (f) => (0.0148 - 0.0055 * f * f) * s.hd, s.hand, 36, s.at(0, 1).sub(s.grip).normalize(), 8);
+    turned(c.m('trim'), s.at(-top - 0.012), s.at(-top + 0.03), [[0.0172 * s.hd, 0], [0.0182 * s.hd, 0.3], [0.0172 * s.hd, 1]], s.hand, 10);
+    turned(c.m('trim'), s.at(s.reach - 0.06), s.at(s.reach), [[0.0135, 0], [0.0142, 0.15], [0.0142, 0.7], [0.01, 1]], s.hand, 10);
   },
 });
 

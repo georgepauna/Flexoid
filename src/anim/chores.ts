@@ -2,8 +2,10 @@ import { Quaternion, Vector3 } from 'three';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { curve, Pose } from './pose';
 import { ClipDef } from './gait';
-import { mix3, pulse, REST, stand, V3, weigh } from './story';
+import { mix3, mixArm, pulse, REST, stand, V3, weigh } from './story';
 import { SLUNG } from '../hold';
+import { BOTTLE, GAUGE, TELESCOPE } from '../props';
+import { late, settle } from './weight';
 
 /**
  * The work of a house and an office: cooking, cleaning and writing. Loops, each at a thing that stands in the
@@ -17,7 +19,8 @@ import { SLUNG } from '../hold';
  * reaches up to a table that a tall one bends to. The desk of `Write` is the seat's, and a seat is as big as who sits on it.
  *
  * And jobs done with a thing of the library's that were posed to it from the start: a bar borne down on (`Lever`),
- * a kettle tipped over a cup (`Pour`), shoots cut with shears (`Prune`), a pail carried at the side (`CarryHung`), a sack over a shoulder (`CarryShoulder`).
+ * a kettle tipped over a cup (`Pour`), shoots cut with shears (`Prune`), a pail carried at the side (`CarryHung`), a sack over a shoulder (`CarryShoulder`),
+ * a hand telescope put to the eye (`Spyglass`).
  */
 
 const _chest = new Quaternion(), _v = new Vector3();
@@ -64,6 +67,8 @@ export const CHORES: Record<string, ClipDef> = {
       p.head(22 - 6 * out + 8 * smell, 3 * cos(phi) * go - 12 * out * (1 - smell), 0);
       p.arm('L', { ...REST, wrist: [-20, 0, 0], shrug: 3 });
       p.reach('L', { at: at('L', [0.18, 0.945, 0.42], p.size), space: 'world', point: 'grip', elbow: [0.8, -0.7, -0.2], roll: -60 });
+      // (the handle is held level and square, so a pot that is put in this hand stands still on its stove)
+      p.grip('L', { up: [-1, 0, 0], fwd: [0, 0, 1] });
       // the fist goes round above the pot and the bowl of the spoon round its floor, wider: the spoon leans out to the wall
       const fist: V3 = [0.045 * cos(phi), 1.078 + 0.008 * sin(2 * phi), 0.42 + 0.045 * sin(phi)];
       const bowl: V3 = [0.075 * cos(phi), 0.85, 0.42 + 0.075 * sin(phi)];
@@ -358,6 +363,125 @@ export const CHORES: Record<string, ClipDef> = {
         p.reach('R', { at: at('R', G, p.size), space: 'world', point: 'grip', elbow: mix3([0.7, -1, -0.2], [0.8, 0.5, 0.3], smoothstep(0.2, 0.8, w)), mix: w });
         p.grip('R', { fwd: Z, up: Y, lead: 'fwd' });
         p.fingers('L', lerp(0.45, 0.7, smoothstep(0, 0.2, t))).fingers('R', 1);
+      };
+    })(),
+  },
+  Spyglass: {
+    label: 'Look through a spyglass',
+    group: 'Act',
+    duration: 5.8,
+    loop: false,
+    fn: (() => {
+      // a hand telescope in the right fist, carried at the side with its eyepiece forward. The eyes have found something far
+      // off to the right; the hips turn to it, the chest and the head after them, and the glass comes up last, to the eye.
+      // A long look, leant into; then the whole trunk goes slowly round to the left with the glass at the eye, along the
+      // far line, and stops on a second thing, nearer in to it still. The head comes off the glass before the arm takes it down.
+      const up = curve([[0, 0], [0.32, 0], [1.0, 1], [4.5, 1], [5.35, 0], [5.8, 0]]);
+      const aim = curve([[0, 0], [0.1, 0], [0.7, -11], [2.3, -11], [3.6, 15], [4.5, 15], [5.4, 0], [5.8, 0]]);
+      const chest = late(aim, 0.07), head = late(aim, 0.13);
+      const lean = curve([[0, 0], [0.4, 0], [1.15, 1], [2.4, 1], [3.5, 0.85], [3.95, 1.5], [4.4, 1.5], [5.1, 0], [5.8, 0]]);
+      const OUT = TELESCOPE.eye + 0.012; // the fist before the eye: the eyepiece stops a finger short of it
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = clamp(up(t), 0, 1), l = lean(t);
+        p.headLevel = v;
+        const off = pulse(t, 4.42, 4.6, 5.0, 5.4); // the head comes away from the glass and looks on with the bare eye
+        const arrive = settle(t - 1.0, 2.6, 6);
+        // leant into the look, the seat going back as the chest goes forward and the neck out after it; the weight onto
+        // the foot of the side that is looked to. (The lean is the back's, so that laid over a gait, whose hips are
+        // its own, the glass still looks level.)
+        p.hips(0, -0.03 - 0.008 * l, -0.03 * l, 1.5 * l, 0.26 * aim(t), 0);
+        weigh(p, 0.022 * aim(t - 0.04));
+        p.spine(11.5 * l, 0.36 * chest(t), -0.03 * chest(t));
+        p.head(-11.5 * l - 2 * v + 5 * off, 0.38 * head(t), -3 * v);
+        // the other hand to the hip as the glass goes up, and down again after it
+        const hip = clamp(up(t - 0.14), 0, 1);
+        p.arm('L', { ...REST, wrist: [30 * hip, 0, 0] });
+        p.reach('L', { at: [0.2, 0.0, 0.02], space: 'hips', elbow: [1, -0.2, -0.7], mix: hip });
+        p.arm('R', { ...REST, shrug: 7 * v + 3 * arrive });
+        p.reach('R', { at: [0, 0, OUT / p.size], space: 'eye', point: 'grip', elbow: [1, -0.25 + 0.12 * arrive, 0.25], roll: 20, mix: v });
+        p.grip('R', { up: 'eye', mix: smoothstep(0.2, 0.8, v) });
+        p.fingers('R', 0.66).hand('R', 1, 0, 0.35).fingers('L', lerp(0.45, 0.6, hip));
+      };
+    })(),
+  },
+  ReadGauge: {
+    label: 'Hold up a gauge and read it',
+    group: 'Act',
+    duration: 5.8,
+    loop: false,
+    fn: (() => {
+      // a hand gauge in the right fist: held up over the head into whatever it measures and watched there, turned a
+      // little to either side to find it; brought down before the face and peered at, shaken once (is it stuck?),
+      // read again, nodded at, and let down. Its dial is turned to the eye the whole time (`fwd: 'eye'`)
+      const up = curve([[0, 0], [0.28, 0], [1.1, 1], [4.75, 1], [5.55, 0], [5.8, 0]]);
+      const down = curve([[0, 0], [2.35, 0], [3.05, 1], [5.8, 1]]);
+      const turn = curve([[0, 0], [0.9, 0], [1.5, 7], [2.1, -5], [2.6, 0], [5.8, 0]]);
+      const chest = late(turn, 0.06), head = late(turn, 0.12);
+      const UP: V3 = [0.15, 0.55, 0.41], READ: V3 = [0.05, 0.24, 0.39];
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = clamp(up(t), 0, 1), d = clamp(down(t), 0, 1), high = v * (1 - d);
+        // the shake: three quick flicks of the wrist, and the hand comes to rest after them
+        const wag = sin((t - 3.42) * TAU * 5.5) * pulse(t, 3.42, 3.48, 3.82, 3.96);
+        const arrive = settle(t - 1.1, 2.4, 5) + 0.7 * settle(t - 3.05, 2.6, 6);
+        const nod = pulse(t, 4.3, 4.45, 4.5, 4.7);
+        // the arm goes up and the seat goes back under it; the weight comes onto the foot on the other side
+        p.hips(0, -0.03 - 0.006 * high, -0.022 * high - 0.008 * v * d, 0, 0.2 * turn(t), 0);
+        weigh(p, 0.3 * high);
+        p.spine(-6 * high + 5 * v * d, 0.4 * chest(t), -2.5 * high);
+        p.head(-17 * high + 3 * v * d + 6 * nod - 3 * Math.abs(wag), 0.4 * head(t), -4 * high + 5 * pulse(t, 3.1, 3.3, 3.9, 4.1));
+        p.headLevel = v;
+        const at = mix3(UP, READ, d);
+        p.arm('L', { ...REST, swing: -5 - 7 * high, raise: -68 + 3 * high });
+        p.arm('R', { ...REST, shrug: 9 * high + 3 * arrive });
+        p.reach('R', { at: [at[0] + 0.016 * wag, at[1] + 0.012 * arrive, at[2] - 0.006 * Math.abs(wag)], point: 'grip', elbow: [1, -0.5 - 0.3 * d, -0.1], roll: lerp(15, 40, d), mix: v });
+        p.grip('R', { fwd: 'eye', face: GAUGE.face, up: [0.3 * wag, 1, 0], lead: 'fwd', mix: smoothstep(0.15, 0.75, v) });
+        p.fingers('R', 0.8).fingers('L', 0.42);
+      };
+    })(),
+  },
+  Swig: {
+    label: 'Swig from a bottle',
+    group: 'Act',
+    duration: 4.1,
+    loop: false,
+    fn: (() => {
+      // a bottle by its neck in the right fist, hanging at the side with the wrist cocked so that it does not spill. It comes
+      // up the front of the body with a glance down at it; its mouth goes to the lips with the belly still low, then the head
+      // goes back and the foot of the bottle up after it, the elbow rising high, for two swallows. It comes down before the
+      // chest, a breath is let out, what is left is looked at, and it goes back to the side. The mouth of the bottle is at
+      // this body's own lips (`space: 'mouth'`), and the fist is laid along the bottle wherever that points (`along`)
+      const held = curve([[0, 0], [0.16, 0], [0.7, 1], [3.3, 1], [3.92, 0], [4.1, 0]]);
+      const lips = curve([[0, 0], [0.42, 0], [0.9, 1], [2.3, 1], [2.8, 0], [4.1, 0]]);
+      const tip = curve([[0, 0], [0.9, 0], [1.3, 0.82], [1.62, 0.9], [1.95, 1], [2.05, 1], [2.45, 0], [4.1, 0]]);
+      const OUT = BOTTLE.mouth + 0.004; // the fist from the lips, along the bottle
+      // which way the fist is from the lips, in the head's own frame: the bottle low as it comes to them, and tipped
+      // (out to the hand's side as it tips: a forearm that comes in from the side has the neck across it, and the wrist is left alone)
+      const LOW: V3 = [0.2, -0.35, 0.93], HIGH: V3 = [0.4, 0.36, 0.93];
+      return (p: Pose, t: number) => {
+        stand(p);
+        const h = clamp(held(t), 0, 1), m = clamp(lips(t), 0, 1), k = clamp(tip(t), 0, 1);
+        // a swallow lifts the chest and lets it go: two of them
+        const gulp = pulse(t, 1.36, 1.46, 1.5, 1.62) + pulse(t, 1.72, 1.82, 1.86, 1.98);
+        const seen = pulse(t, 0.05, 0.28, 0.5, 0.8), out = pulse(t, 2.6, 2.85, 2.95, 3.25), left = pulse(t, 2.95, 3.2, 3.45, 3.7);
+        // the weight settles onto one foot; the seat goes forward a little under a back that leans away from the bottle
+        weigh(p, -0.4 * h);
+        p.hips(0, -0.03 - 0.004 * out, 0.012 * k, 0, 0, 0);
+        p.spine(-7 * k - 1.2 * gulp + 4 * out, 0, 0);
+        p.head(-21 * k + 10 * seen + 5 * out + 13 * left, -6 * seen - 9 * left, 0);
+        p.arm('L', mixArm(REST, { raise: -64, swing: -10, elbow: 38, twist: -8 }, h));
+        p.arm('R', { ...REST, shrug: 3 * h + 6 * k, wrist: [-22 * m * (1 - k), 28 * (1 - h) + 14 * m * k, 0] });
+        // before the chest, upright in the fist; and from there to the lips
+        // (where its mouth points while it is not at the lips: up, so that nothing runs out)
+        const UP = mix3([0.2, 0.72, 0.66], [0.3, 0.85, 0.42], h);
+        p.reach('R', { at: [0.17, -0.2 + 0.03 * left, 0.3], point: 'grip', along: [-UP[0], UP[1], UP[2]], elbow: [0.7, -1, 0], roll: 10, mix: h });
+        const d = mix3(LOW, HIGH, k), l = Math.hypot(d[0], d[1], d[2]) * p.size;
+        p.reachOver('R', { at: [(d[0] * OUT) / l, (d[1] * OUT) / l, (d[2] * OUT) / l], space: 'mouth', point: 'grip', along: [-d[0], -d[1], -d[2]], elbow: [1, -0.75 + 0.45 * k, 0.2 + 0.1 * k], roll: 0, mix: m });
+        // the bottle lies as the fist has it on the way up and down; at the lips it is turned the little the wrist has not,
+        // and at the side its mouth is kept up a little more than a hanging fist has it
+        p.grip('R', { up: 'mouth', free: UP, freed: 1 - smoothstep(0.4, 0.6, m), mix: 1 - smoothstep(0.02, 0.25, m) * (1 - smoothstep(0.75, 0.98, m)) });
+        p.fingers('R', 0.9).fingers('L', lerp(0.45, 0.55, h));
       };
     })(),
   },
