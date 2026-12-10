@@ -648,6 +648,56 @@ registerPart({
   },
 });
 
+const trousersEnd = (c: Ctx) => c.t.legL.m('ankle', -0.03);
+
+registerPart({
+  id: 'trousers',
+  slot: 'bottom',
+  label: 'Work trousers',
+  tags: ['trousers'],
+  channels: {
+    main: { label: 'Homespun', color: '#6f5d48', kind: 'cloth' },
+    band: { label: 'Waistband & hems', color: '#54463a', kind: 'cloth' },
+    buttons: { label: 'Buttons', color: '#cbbd9e', kind: 'plastic' },
+    ink: INK,
+  },
+  build(c) {
+    const B = LAYER.bottom + 0.001;
+    const leg = c.t.legL;
+    const L = leg.length;
+    const top = seat(c, 'main', B);
+    const end = trousersEnd(c);
+    const knee = leg.m('knee', 0.01);
+    const fold = creases(leg, knee, BACK, 0.0035);
+    // homespun, cut loose and straight: room in the thigh, a bag at the knee, the cloth standing off the shin
+    const off = (th: number, t: number) => {
+      const k = clamp(t / end, 0, 1);
+      const bag = 0.004 * near(th, FRONT, 1.1) * smoothstep(0.34, 0.5, k) * (1 - smoothstep(0.52, 0.7, k));
+      return B + 0.007 * smoothstep(0.05, 0.3, k) + bag + 0.0016 * Math.sin(th * 3 + k * 7) * smoothstep(0.2, 0.5, k) + (t > 0 ? fold(th, t) : 0);
+    };
+    trouserLegs(c, 'main', end, (_k, th, t) => off(th, t), 0.006, finer(leg, knee, 26, 0.14));
+    c.sides((side, sgn) => {
+      const tube = c.tube('leg', side);
+      // a felled seam down the outside, and the hem turned up twice (let down and fraying once it is ragged)
+      ridge(c, 'main', tube, leg.m('hip', 0.03), end, outer(sgn), 0.07, (_k, th, t) => off(th, t), 0.0018, 26);
+      if (!c.ragged) {
+        band(c, 'band', tube, end - 0.052 / L, end + 0.002 / L, off(0, end) + 0.0004, 0.0036);
+        strokes(c, 'ink', tube, off(0, end) + 0.0042, [[end - 0.026 / L, end - 0.026 / L, 0.3, TAU - 0.3]], { taper: false, width: 0.0013, n: 14 });
+      }
+      legLines(c, 'ink', tube, sgn, off, end, { stack: false });
+      joint(c, 'ink', tube, leg.m('knee', -0.005), BACK, off, { count: 2, reach: 0.03, arc: 1.1 });
+    });
+    // a broad waistband and a buttoned fall front
+    band(c, 'band', 'torso', top - 0.036, top + 0.002, B, 0.0038);
+    rivets(c, 'buttons', 'torso', top - 0.052, [FRONT - 0.3, FRONT + 0.3], B + 0.0015, 0.005);
+    rivets(c, 'buttons', 'torso', top - 0.018, [FRONT], B + 0.005, 0.0052);
+    for (const s of [1, -1]) strokes(c, 'ink', 'torso', B + 0.0005, [[top - 0.04, top * 0.42, FRONT + s * 0.36, FRONT + s * 0.2]], { taper: false, width: 0.0016 });
+    strokes(c, 'ink', 'torso', B + 0.0005, [[top - 0.04, top * 0.35, BACK, BACK]], { taper: false, width: 0.0017 });
+    for (const s of [1, -1]) strokes(c, 'ink', 'torso', B + 0.0005, [[top * 0.36, top * 0.5, FRONT + s * 0.12, FRONT + s * 0.75], [top * 0.3, top * 0.36, FRONT + s * 0.2, FRONT + s * 0.6]]);
+  },
+  covers: (c) => [seatCover(c, c.t.torso.m('belt', 0.035)), ...legCover(trousersEnd(c))],
+});
+
 const hoseEnd = (c: Ctx, sgn: number) => (c.ragged && sgn < 0 ? c.t.legL.m('calf', 0.05) : stockingEnd(c));
 const HOLE = 0.036;
 
