@@ -15,9 +15,10 @@ import { legLines, outer } from './bottoms';
 import { backScale, baldric, onTorso, Pt, ribbon, slung, stand as backStand, torsoSkin } from './back';
 import { bootCovers, BootSpec, buckle as wireBuckle, byIndex, footRow, heelCounter, heelLines, junction, onShaft, seam, SHAFT, shaft, shaftBand, shell, shoe, sole as bootSole, stud, tongue, UNDER, upper, welt } from './boots';
 import { bandFrame, brim, dome, gapOf, lineOf } from './hats';
-import { curtain, fromFront, hairOffsetAt, hangSkin, maxHairAt, noseAt, onHead, stand } from './hair';
+import { curtain, fromFront, hairline, hairOffsetAt, hangSkin, maxHairAt, noseAt, onHead, stand, T } from './hair';
 import { curve } from '../anim/pose';
-import { cloak, shoulderClear, topGap } from './capes';
+import { capeSkin, cloak, shoulderClear, topGap } from './capes';
+import { strip } from './neck';
 import { earTopT, fit, thetaAtX } from './glasses';
 import { faceInfo } from '../body/body';
 import { armGap, belt, BeltAt, legGap, shinGap, strap, hipSkin, mixSkin, on, plateBuckle, pouch, slab, waistGap, Y } from './gear';
@@ -1212,6 +1213,71 @@ function mailRows(c: Ctx, ink: string, tube: Tube | string, off: number | Fit, t
   }
   strokes(c, ink, tubeOf(c, tube), off, list, { taper: false, width: 0.0014, n: 4 });
 }
+
+registerPart({
+  id: 'kerchief',
+  slot: 'hat',
+  label: 'Kerchief',
+  frame: 'feminine',
+  channels: {
+    main: { label: 'Linen', color: '#e6dfcc', kind: 'cloth' },
+    trim: { label: 'Folded edge', color: '#cfc6ae', kind: 'cloth' },
+    hair: { label: 'Hair at the brow', color: '@hair', kind: 'hair' },
+    ink: INK,
+  },
+  hat: { hair: 'hide', hidesEars: true },
+  build(c) {
+    const hs = c.d.hs;
+    const d = c.d;
+    const head = c.t.head;
+    const hd = c.rigid('Head');
+    const hl = hairline(c, { front: 0.76, temple: 0.735, burn: 0.47, ear: 0.58, behind: 0.34, nape: 0.2 });
+    // worn back off the brow so the hair shows, down in front of the ears and tied under the chin
+    const tF = head.m('hairline') + 0.075;
+    const edge = curve([[0, tF], [24, tF - 0.012], [46, tF - 0.085], [60, 0.5], [67, 0.3], [70, 0.15], [75, 0.03], [180, 0]]);
+    const face = (th: number) => edge(fromFront(th));
+    // the cloth stands off the skull by the hair gathered under it, most behind
+    const full = (th: number, t: number) => (0.0075 + 0.012 * smoothstep(70, 150, fromFront(th)) * smoothstep(0.12, 0.5, t) * smoothstep(1, 0.8, t)) * hs;
+    const fold = (th: number, t: number) => 0.0016 * hs * Math.sin(th * 7 + t * 21) * smoothstep(0.72, 0.4, t);
+    c.loft('main', 'head', { from: face, to: 1, offset: (_k, th, t) => full(th, t) + fold(th, t), lipStart: 0.006, rows: 20, cols: 44 });
+    // the doubled edge round the face
+    const W = 73 * DEG;
+    c.loft('trim', 'head', { from: (th) => face(th) + 0.004, to: (th) => face(th) + 0.04, theta: [FRONT - W, FRONT + W], steps: 2, cols: 36, offset: (_k, th, t) => full(th, t) + 0.0016 * hs });
+    if (c.worn.hair) {
+      // hair parted in the middle, drawn back under the cloth
+      const A = 56 * DEG;
+      const part = (th: number) => 0.012 * near(th, FRONT, 0.16);
+      c.loft('hair', 'head', { from: (th) => T(c, hl(th)) + part(th), to: (th) => face(th) + 0.03, theta: [FRONT - A, FRONT + A], steps: 4, cols: 28, lipStart: 0.003, offset: (k) => (0.003 + 0.0035 * Math.sqrt(Math.max(0, Math.sin(Math.PI * Math.min(1, k * 0.8 + 0.1))))) * hs });
+    }
+    // under the jaw to a knot below the chin, the two ends hanging short
+    const under = (a: number) => lerp(0.042, 0.15, smoothstep(34, 70, a));
+    c.loft('main', 'head', { from: 0, to: (th) => under(fromFront(th)), theta: [FRONT - 71 * DEG, FRONT + 71 * DEG], offset: 0.0055 * hs, lipEnd: 0.004, rows: 4, cols: 20 });
+    const chin = onHead(c, 0.012, FRONT, 0);
+    const kp = chin.p.clone().add(new Vector3(0, -0.006 * hs, 0.004 * hs));
+    ball(c.m('main'), stand(kp, new Vector3(0, 1, 0), [0.012 * hs, 0.009 * hs, 0.009 * hs]), hd, { rows: 5, cols: 9 });
+    const len = c.torn ? 0.35 : c.ragged ? 0.7 : 1;
+    for (const sgn of [1, -1]) {
+      const pts = [kp.clone()];
+      for (const f of [0.2, 0.55, 1]) pts.push(kp.clone().add(new Vector3(sgn * (0.006 + 0.016 * f) * hs, -(0.008 + 0.034 * f * len) * hs * (sgn > 0 ? 1 : 0.82), (0.004 - 0.008 * f) * hs)));
+      sweep(c.m('main'), pts, (f): [number, number] => [0.0016 * hs, (0.005 + 0.007 * f) * hs], hd, { caps: true, cols: 5, up: new Vector3(0, 0, 1) });
+    }
+    // behind, the cloth falls off the head in a point over the nape
+    const yChin = head.sOf(0.03);
+    const point = (a: number) => lerp(yChin + 0.012 * hs, d.shoulderY + (c.torn ? 0.06 : 0.018), clamp((a - 104) / 76, 0, 1)) + (c.ragged ? 0.008 * noise1(a * 0.21) : 0);
+    // it comes out from under the cap without a step, and hangs in flutes
+    const flute = (a: number) => 0.0045 * Math.abs(Math.sin((180 - a) * DEG * 4.5)) * smoothstep(96, 122, a);
+    curtain(c, 'main', { a0: 72, top: 0.62, gapTop: 0.004, join: 0.43, bottom: point, gap: (a) => 0.0085 + 0.012 * smoothstep(70, 150, a) + flute(a), thick: 0.0045, hang: 0.42, curl: 0.28, rows: 8, cols: 40 });
+    // folds drawn from the crown to the knot at the jaw and down the point
+    const list: Stroke[] = [];
+    for (const sgn of [1, -1]) {
+      list.push([0.86, 0.5, FRONT + sgn * 62 * DEG, FRONT + sgn * 84 * DEG]);
+      list.push([0.7, 0.3, FRONT + sgn * 84 * DEG, FRONT + sgn * 96 * DEG]);
+      list.push([0.84, 0.56, FRONT + sgn * 128 * DEG, FRONT + sgn * 150 * DEG]);
+    }
+    list.push([0.93, 0.6, BACK - 0.03, BACK + 0.05]);
+    strokes(c, 'ink', 'head', (th, t) => full(th, t) + fold(th, t) + 0.0009, list, { width: 0.0015 * hs, n: 6 });
+  },
+});
 
 registerPart({
   id: 'coif',
@@ -2831,6 +2897,67 @@ registerPart({
 });
 
 // ---- belts -----------------------------------------------------------------------------
+
+registerPart({
+  id: 'shawl',
+  slot: 'cape',
+  label: 'Shawl',
+  frame: 'feminine',
+  channels: {
+    main: { label: 'Wool', color: '#8a4a3c', kind: 'knit' },
+    trim: { label: 'Border & fringe', color: '#d9c9a3', kind: 'knit' },
+    ink: INK,
+  },
+  build(c) {
+    const d = c.d;
+    const t = c.t.torso;
+    const L = t.length;
+    // a square folded cornerwise: round the shoulders, a point down the back, the ends knotted on the breast
+    const hemY = d.hipY + 0.1;
+    const cut = (a: number) => 1 - 0.8 * Math.pow(Math.abs(a), 1.15) - (c.torn ? 0.16 * smoothstep(0.1, 0.6, a) : 0) - (c.ragged ? 0.03 * noise1(a * 9 + 2) : 0);
+    const k = cloak(c, 'main', 'main', { hemY, hemW: 0.21, folds: 2, foldDepth: 0.01, lean: 0.03, hemFn: cut, cols: 22, ink: 'ink' });
+    const skinOf = capeSkin(c);
+    const bySkin = (p: Vector3) => skinOf(p.y);
+    // a woven border inside the two edges, and the fringe hanging from them
+    sheet(c.m('trim'), 2, c.n(32), (u, v, out) => k.point(u * 1.9 - 0.95, lerp(0.8, 0.9, v), -0.0014, out), bySkin, new Vector3(0, 0, -1));
+    const N = c.ragged ? 11 : 17;
+    for (let i = 0; i < N; i++) {
+      const a = lerp(-0.92, 0.92, i / (N - 1));
+      if (c.torn && a > 0.1 && a < 0.6) continue;
+      const p0 = k.point(a, 0.985, -0.001, new Vector3());
+      const len = 0.03 + 0.008 * noise1(i * 3.7);
+      sweep(c.m('trim'), [p0, p0.clone().add(new Vector3(0.002 * Math.sin(i * 2.3), -len * 0.55, -0.002)), p0.clone().add(new Vector3(0.004 * Math.sin(i * 2.3), -len, 0))], (f: number) => 0.0032 * (1 - 0.5 * f), bySkin, { caps: true, cols: 4 });
+    }
+    // it lies over the point of each shoulder
+    const arm = c.t.armL;
+    const R = arm.ring(arm.m('shoulder')).r[2] + Math.max(k.gap, armGapH(c) + 0.004) + 0.002;
+    c.sides((side, sgn) => {
+      // flat on top where it runs into the cloth round the neck, hanging a little way down the arm in a scalloped edge
+      const m = xf([sgn * (d.shX - 0.016), d.shoulderY - 0.002, -0.004], [0, 0, -sgn * 0.62], [R * 1.3, R * 0.92, R * 1.2]);
+      ball(c.m('main'), m, sideSkin(side, 0.4), {
+        rows: 9,
+        cols: 16,
+        warp: (q) => {
+          if (q.y < 0) q.y *= 0.8 + 0.12 * Math.sin(Math.atan2(q.z, q.x) * 5);
+        },
+      });
+    });
+    // the two ends come down over the collarbones to a knot, and hang a hand's length below it
+    const tK = t.m('chest', 0.075);
+    const gap = k.gap + 0.002;
+    for (const sgn of [1, -1]) strip(c, 'main', (f) => FRONT + sgn * lerp(0.62, 0.05, Math.pow(f, 0.8)), k.edge(FRONT + sgn * 0.62) + 0.01 / L, tK, gap, (f) => lerp(0.1, 0.05, f), 0.006);
+    t.surf(tK, FRONT, _p, _n);
+    ball(c.m('main'), xf([_p.x + _n.x * (gap + 0.012), _p.y + _n.y * (gap + 0.012), _p.z + _n.z * (gap + 0.012)], [0, 0, 0], [0.024, 0.018, 0.014]), c.rigid('Chest'), { rows: 6, cols: 10 });
+    const drop = c.torn ? 0.06 : 0.115;
+    for (const sgn of [1, -1]) {
+      const th = (f: number) => FRONT + sgn * (0.035 + 0.075 * f);
+      const t1 = tK - (drop * (sgn > 0 ? 1 : 0.86)) / L;
+      strip(c, 'main', th, tK - 0.004 / L, t1, gap + 0.005, (f) => 0.036 + 0.026 * f, 0.005);
+      strip(c, 'trim', th(1), t1 + 0.022 / L, t1 + 0.008 / L, gap + 0.007, () => 0.064, 0.0045);
+      if (!c.ragged) for (let i = 0; i < 5; i++) piping(c, 'trim', 'torso', (f) => [t1 - (0.002 + 0.03 * f) / L, th(1) + (i - 2) * 0.03], gap + 0.006, (f) => 0.0034 * (1 - 0.45 * f), 3, 4);
+    }
+  },
+});
 
 registerPart({
   id: 'sash',
