@@ -688,7 +688,7 @@ describe('export', () => {
     expect(spine(f.getClip('Stir'))).not.toBe(spine(ref.getClip('Stir')));
     expect(f.getClip('Stir').userData.world).toEqual(CLIP_INFO.Stir.world);
     // or with one in the hands: a spade is a metre for anyone, and a kettle's spout as far from its handle
-    for (const name of ['Dig', 'Pour'] as const) expect(spine(f.getClip(name)), name).not.toBe(spine(ref.getClip(name)));
+    for (const name of ['Dig', 'Pour', 'CarryHung'] as const) expect(spine(f.getClip(name)), name).not.toBe(spine(ref.getClip(name)));
     expect(asked).toEqual([]);
     // the other way round is asked for so; what the other has not got is baked here
     f.clipsFrom({ stance: ref.stance, getClip: (name, mirror) => (asked.push(name + (mirror ? '~' : '')), null) });

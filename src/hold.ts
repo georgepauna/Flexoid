@@ -175,4 +175,35 @@ export interface HoldOptions {
    * A thing that is in nothing goes into the hand all the same.
    */
   place?: boolean;
+  /**
+   * The thing hangs from the hand by a bail, a hoop or a loop: whichever way the arm and the trunk turn, its +Z stays
+   * straight down (a pail in a run, a lantern in a hand that waves). It turns about its own origin, which is where it
+   * hangs from: the grip point, or the pinch. Default: as a prop of the library says of itself (`hangs`: the bucket,
+   * the basket, the lantern), else false. A thing held by a grasp of its own (`handled`) is not turned by this: a
+   * `Performer` keeps such a one hanging (`keep: hanging`).
+   */
+  hangs?: boolean;
+}
+
+const _down = new Vector3(0, -1, 0), _hz = new Vector3(), _hw = new Quaternion(), _hr = new Quaternion(), _none = new Quaternion();
+
+/**
+ * How a thing that hangs from `node` (a grip point) is turned in it so that its +Z is straight down: by the shortest
+ * way from how the hand has it otherwise (`rest`), written to `out`. The bones must be posed.
+ */
+export function plumb(node: Object3D, rest: Quaternion, out: Quaternion): Quaternion {
+  node.updateWorldMatrix(true, false);
+  node.getWorldQuaternion(_hw);
+  out.copy(_hw).multiply(rest);
+  _hr.setFromUnitVectors(_hz.set(0, 0, 1).applyQuaternion(out), _down);
+  return out.premultiply(_hr).premultiply(_hw.invert());
+}
+
+/**
+ * Let a thing hang straight down from the grip point it is on: call it every frame after the bones are posed. `Flexoid`
+ * does this for what it holds with `hangs`; this is for a game that plays a loaded file through its own mixer and has
+ * hung a pail on `RightGrip` itself.
+ */
+export function hangPlumb(object: Object3D, rest: Quaternion = _none): void {
+  if (object.parent) plumb(object.parent, rest, object.quaternion);
 }

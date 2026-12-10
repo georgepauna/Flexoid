@@ -16,7 +16,7 @@ import { shadeFrom, shadeOcclusion } from './core/occlusion';
 import { bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipMark, ClipName, hangs, isHanded, itemHand, marksPassed, mouthHand, swings } from './anim/clips';
 import { gestureBones, GestureOptions, Gestures, halvesOf } from './anim/layer';
 import { ClipSource, fitClip, Stance, stanceOf } from './anim/fit';
-import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, handSize, HoldOptions, pinchedHand } from './hold';
+import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, handSize, HoldOptions, pinchedHand, plumb } from './hold';
 import { getProp, makeProp, PropId, propFingers } from './props';
 import { graspsFor, Grip, gripOn } from './handling';
 import { smoothstep } from './core/math';
@@ -68,6 +68,8 @@ interface Held {
   free: { at: Vector3; turn: Quaternion } | null;
   /** What it was in when the hand took it, where that is not a character (this or another): it goes back there when it is let go. */
   from: Object3D | null;
+  /** It hangs from the hand: turned every frame so that it hangs straight down. */
+  hangs: boolean;
 }
 
 export interface PlayOptions {
@@ -84,6 +86,7 @@ export interface PlayOptions {
 /** The bone on the other side, by index: for a part worn the other way round. */
 const OTHER_SIDE = BONE_NAMES.map((n) => BONE_INDEX[mirrorBone(n)]);
 const _one = new Vector3(1, 1, 1);
+const _plumb = new Quaternion();
 
 /** A thing a clip was drawn with, made for a body (`Flexoid.propsFor`). */
 export interface ClipProp {
@@ -767,7 +770,7 @@ export class Flexoid {
     const fingers = opts.fingers === false ? null : new HandGrip(this.object, hand, opts.fingers === 'pinch' ? 'pinch' : 'closed', grip?.fingers ?? null);
     const loose = this.loose[hand];
     if (loose) fingers ? fingers.after(loose.fingers) : loose.fingers.release(), delete this.loose[hand];
-    const h: Held = (this.held[hand] = { object, fingers, grip, at: new Vector3(), turn: new Quaternion(), into: null, free: free ? { at: new Vector3(), turn: new Quaternion() } : null, from });
+    const h: Held = (this.held[hand] = { object, fingers, grip, at: new Vector3(), turn: new Quaternion(), into: null, free: free ? { at: new Vector3(), turn: new Quaternion() } : null, from, hangs: !grip && (opts.hangs ?? !!getProp(object.userData.prop)?.hangs) });
     if (was) {
       node.updateWorldMatrix(true, false);
       h.into = { t: 0, len: opts.ease!, at: new Vector3(), turn: new Quaternion() };
@@ -799,8 +802,10 @@ export class Flexoid {
       h.turn.premultiply(back);
     }
     const k = h.into ? smoothstep(0, 1, h.into.t / h.into.len) : 1, at = h.free?.at ?? h.object.position, turn = h.free?.turn ?? h.object.quaternion;
-    if (h.into) at.lerpVectors(h.into.at, h.at, k), turn.slerpQuaternions(h.into.turn, h.turn, k);
-    else at.copy(h.at), turn.copy(h.turn);
+    // (what hangs from the hand, a pail by its bail, hangs straight down from it whatever the arm and the trunk have just done)
+    const to = h.hangs ? plumb(node, h.turn, _plumb) : h.turn;
+    if (h.into) at.lerpVectors(h.into.at, h.at, k), turn.slerpQuaternions(h.into.turn, to, k);
+    else at.copy(h.at), turn.copy(to);
   }
 
   /**
@@ -917,7 +922,7 @@ export class Flexoid {
       if (!use || !def) continue;
       const hand = mirror ? (drawn === 'L' ? 'R' : 'L') : drawn;
       const object = this.prop(def.id, { colors: opts.colors?.[def.id], condition: opts.condition, mirror });
-      out.push({ id: def.id, hand, object, hold: { fingers: propFingers(def) }, ...(use.from !== undefined ? { from: use.from } : {}), ...(use.to !== undefined ? { to: use.to } : {}) });
+      out.push({ id: def.id, hand, object, hold: { fingers: propFingers(def), ...(use.hangs || def.hangs ? { hangs: true } : {}) }, ...(use.from !== undefined ? { from: use.from } : {}), ...(use.to !== undefined ? { to: use.to } : {}) });
     }
     return out;
   }
@@ -1013,7 +1018,7 @@ export class Flexoid {
     this.aidArmOn = still;
     for (const hand of ['L', 'R'] as const) {
       const h = this.held[hand], l = this.loose[hand];
-      if (h) (h.into || (h.grip && this.firmly[hand])) && this.lay(hand), h.fingers?.apply(h.into ? smoothstep(0, 1, h.into.t / h.into.len) : 1);
+      if (h) (h.into || h.hangs || (h.grip && this.firmly[hand])) && this.lay(hand), h.fingers?.apply(h.into ? smoothstep(0, 1, h.into.t / h.into.len) : 1);
       else if (l) l.fingers.apply(smoothstep(0, 1, l.w));
       else if (aid?.hand === hand) aid.apply();
     }

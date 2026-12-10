@@ -30,6 +30,8 @@ export interface HandUse {
   prop?: PropId;
   /** Other props of the library's that this hand has in the same way: a slate where the clip was drawn with a clipboard (`propsFor(name, { prefer: ['slate'] })`). */
   also?: PropId[];
+  /** The thing hangs from the fist and is let hang (a pail by its bail): `propsFor` has it held with `hangs`, so that it hangs straight down over any gait. */
+  hangs?: true;
 }
 
 /**

@@ -46,7 +46,7 @@ export type { LocomotionOptions } from './locomotion';
 export type { Response } from './anim/respond';
 export type { Reacher } from './anim/reach';
 export type { ClipSource, Stance } from './anim/fit';
-export { closedHand, fingerBones, GRIP_CURL, GRIP_NAMES, gripFrame, HandGrip, handSize, PINCH, pinchedHand } from './hold';
+export { closedHand, fingerBones, GRIP_CURL, GRIP_NAMES, gripFrame, HandGrip, handSize, hangPlumb, PINCH, pinchedHand } from './hold';
 export type { Hand, HoldOptions } from './hold';
 export { describeProps, getProp, listProps, makeProp, PALM, PROP_IDS, propFingers } from './props';
 export type { PropDef, PropDraw, PropId, PropOptions } from './props';
