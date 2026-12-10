@@ -1105,7 +1105,28 @@ It is a whole character: skeleton, clips, face, carry points and its things, and
 
 - The block is as big as its arrays, nearly all of it texture: 1.4 MB at level 2 with a face, 0.5 MB at level 3, 4.7 MB at level 1. Nothing in it is compressed, so `unpackGame` copies nothing (the arrays are views into the block) and a transport's own gzip takes it to 183 kB, 97 kB and 333 kB.
 - Make the build with `'all'` (or the list of carry points whose things will be drawn): a thing that is taken out of a build made without it builds the character again at that moment.
-- The clips are not in it; they are baked as they are first played, or taken from another (`clipsFrom`, below).
+- The clips are not in it unless they are asked for; they are baked as they are first played, or taken from another (`clipsFrom`, below). A fifth argument names clips to keep with the build as this character plays them: `Flexoid.gameData(config, game, undefined, 'all', ['Sit', 'Write'])`. A character made from it has those as they were kept and bakes nothing for them (a bake is 9 to 13 ms each on a handheld). It is for the clips that stay a body's own even where clips are shared: one that sits, one that takes a thing from where the outfit keeps it, one done at a table. A clip is 16 kB in the block, 8 kB through gzip. They are its own for as long as it has the body and the carry points they were baked for: after a change to either it bakes again. `character.clipData(names)` gives the same arrays for any character (`data.clips`), and `clipOf` makes a clip of one.
+
+### Several levels on one skeleton
+
+A game that shows a person near and far wants the levels on one skeleton, so the pose, the clip and what is in the hands carry over when the mesh changes. `game` as a list of options is that: one build for each, in one block, and one character that shows any of them.
+
+```ts
+const levels = [1, 2, 3].map((lod) => ({ lod, bones: 'few', face: true }));
+const data = Flexoid.gameData(config, levels, undefined, 'all');   // the first, with the others on it (data.further)
+const bytes = packGame(data);                                      // all of them in the one block
+
+const person = Flexoid.fromGameData(unpackGame(bytes));            // the first level shown; nothing is built
+person.levels;                                                     // the options of each, filled in
+person.setLevel(2);                                                // the third, by distance: every frame if need be
+```
+
+`setLevel(i)` changes the meshes and nothing else. The skeleton is the same object, so the clip goes on from the frame it is at, a hand keeps what it holds, and the face wears what it wore; the things the outfit keeps are those of the new level wherever they are, in the scabbard or in a hand. A level that came with the build, or was shown before, is there at once: its meshes and its texture stay on the card, and a change takes 10 to 25 µs in Node (the first change to a level makes its meshes, a millisecond or two, and the card takes its texture at the next frame). `new Flexoid(config, { game: levels })` is the same without a kept build: the first level is built, each other when it is first shown.
+
+- Each level is the very build it would be alone, with its own texture: a block of levels 2 and 3 is 2.0 MB (0.3 MB through gzip), of levels 1 to 3 6.8 MB (0.7 MB).
+- A change to the character (`setPart`, a colour, a thing taken out that the builds were made without) builds the level shown again and forgets the others, which are built when they are next shown. With a worker the level shown stays until the one asked for arrives; `ready` tells when.
+- Every level is skinned to the one skeleton with the same bind pose. Files are another matter: `exportGLB` writes the level shown, and a quantized file folds the box of its own mesh into its inverse bind matrices, so three such files do not share them (their joints, names and rest pose are the same).
+- A `PaintHold` holds the materials it was given: add the character again after the first change to a level (what is held stays held).
 
 ### Smaller files
 

@@ -8,6 +8,7 @@ import { AtlasInput, Rect, sharpAtlas } from './atlas';
 import { CoverMesh, Field, TOUCH, Touch, findCovered, lyingOn, settle } from './hidden';
 import { Lie, thin } from './simplify';
 import { INK_ID } from '../ink';
+import type { ClipData } from './pack';
 
 /**
  * The game build: the whole character as one skinned mesh with one texture
@@ -188,6 +189,14 @@ export interface GameData {
    * it is skinned to (`Stance.skeleton`), by which a build given to another body is told.
    */
   source?: { config: FlexoidConfig; game: GameOptions; face: number; out: string[]; skeleton: string };
+  /**
+   * The same character at further levels (`Flexoid.gameData` with a list of options): builds of the one
+   * configuration for the one skeleton, each whole by itself, that a character made from this one can change to
+   * (`Flexoid.setLevel`). They go into a pack with it.
+   */
+  further?: GameData[];
+  /** Clips kept with the build as this character plays them (`Flexoid.clipData`): had from here instead of baked. */
+  clips?: ClipData[];
 }
 
 /** The brightest a lamp's material is set (`makeMaterial`): the glow texture holds a share of this. */
@@ -951,6 +960,8 @@ export function gameBuffers(d: GameData): ArrayBuffer[] {
   const out = new Set<ArrayBuffer>();
   const of = (a: GameArrays | null) => (a ? [a.position, a.normal, a.uv, a.inkId, a.color, a.skinIndex, a.skinWeight, a.index, ...Object.values(a.shapes ?? {})] : []);
   for (const a of [d.atlas, d.made, d.glow, ...of(d.opaque), ...of(d.glass), ...of(d.face), ...(d.things ?? []).flatMap((t) => of(t.arrays))]) if (a?.byteLength) out.add(a.buffer as ArrayBuffer);
+  for (const c of d.clips ?? []) for (const a of [c.times, c.values]) if (a.byteLength) out.add(a.buffer as ArrayBuffer);
+  for (const more of d.further ?? []) for (const b of gameBuffers(more)) out.add(b);
   return [...out];
 }
 

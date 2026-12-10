@@ -59,8 +59,10 @@ interface Cell {
   clutter?: boolean | 'marked';
   /** Hold the paint against the light (PaintHold), to see what it does under a hard sun; the sheet's own `paint` is for every cell that does not say. */
   paint?: boolean | PaintHoldOptions;
-  /** The game-ready build (one mesh, one texture) instead of the full one; an object passes `GameOptions`. */
-  game?: boolean | GameOptions;
+  /** The game-ready build (one mesh, one texture) instead of the full one; an object passes `GameOptions`, a list of them gives it levels. */
+  game?: boolean | GameOptions | GameOptions[];
+  /** Of a `game` given as a list: the level changed to once the clip, the face and the hands are set, as a game changes it by distance (a list: one after the other). */
+  level?: number | number[];
   /** Have the game build made in a worker, as a page that must not stall would. */
   worker?: boolean;
   /** Everything in one grey, lit from the upper left of the view: the sculpt without its paint. `'parts'`: each mesh in a tint of its own, to see which of two surfaces it is that shows. `'flat'`: every triangle with its own shade, to see the mesh. `'soft'`: more light from all round. `'lamp'`: lit from where the camera stands, so that every form darkens as it turns away, the way modelling programs show a sculpt. */
@@ -285,6 +287,7 @@ for (const [i, cell] of spec.cells.entries()) {
     face.settle();
   }
   if (cell.fingers) for (const hand of ['L', 'R'] as const) for (const [name, q] of Object.entries(handPads(f.rig, hand, cell.fingers).q)) f.getBone(name as BoneName).quaternion.fromArray(q);
+  for (const level of [cell.level ?? []].flat()) f.setLevel(level);
   const cam0 = { x: Math.sin(((cell.yaw ?? 20) * Math.PI) / 180), z: Math.cos(((cell.yaw ?? 20) * Math.PI) / 180) };
   const paint = cell.paint ?? spec.paint;
   if (paint) new PaintHold(paint === true ? {} : paint).add(cell.glb ? (window as any).__gltf.scene : f.object);
