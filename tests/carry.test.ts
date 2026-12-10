@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AnimationClip, AnimationMixer, Box3, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '../src/node';
-import { BONE_NAMES, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLIP_INFO, ClipName, describeCatalogue, exportClips, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, getPart, HandGrip, handSize, HELPER_BONES, HUNG, isHanded, ITEM, itemHand, listParts, makeProp, marksPassed, mirrorCarry, SLEEVED, SlotId, SLOTS, validateConfig } from '../src';
+import { BONE_NAMES, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLIP_INFO, ClipName, describeCatalogue, exportClips, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, getPart, gripFrame, HandGrip, handSize, HELPER_BONES, HUNG, isHanded, ITEM, itemHand, listParts, makeProp, marksPassed, mirrorCarry, SLEEVED, SlotId, SLOTS, validateConfig } from '../src';
 import { BODIES, check } from './kit';
 
 describe('things kept on the body', () => {
@@ -57,6 +57,8 @@ describe('things kept on the body', () => {
     ['DrawPistol', 'HolsterPistol', 'AimPistol', 'thighR'],
     ['DrawBack', 'SheatheBack', 'Guard', 'backR'],
   ] as const;
+  // the dagger hangs in the hip slot as the scabbard does: it is worn in an outfit of its own
+  const DAGGER = ['DrawDagger', 'SheatheDagger', 'Guard', 'hipR'] as const;
 
   it('says in the catalogue what a part keeps, keeps nothing on a bare body, and has the points follow the outfit', () => {
     const bare = new Flexoid({});
@@ -221,7 +223,7 @@ describe('things kept on the body', () => {
       return { q: BODY.map((b) => f.bones[b].quaternion.clone()), hips: f.bones.Hips.position.clone(), grip: f.grips.R.quaternion.clone() };
     };
     const apart = (a: ReturnType<typeof snap>, b: ReturnType<typeof snap>) => Math.max(...a.q.map((q, i) => angle(q, b.q[i])), a.hips.distanceTo(b.hips) * 1000, angle(a.grip, b.grip));
-    for (const [draw, away, ready] of DRAWS) {
+    for (const [draw, away, ready] of [...DRAWS, DAGGER]) {
       expect(CLIP_INFO[draw], draw).toMatchObject({ loop: false, into: ready, carry: { hand: 'R' } });
       expect(CLIP_INFO[away], away).toMatchObject({ loop: false, from: ready, carry: CLIP_INFO[draw].carry });
       expect(CLIP_INFO[draw].from, 'from standing easy').toBeUndefined();
@@ -241,7 +243,7 @@ describe('things kept on the body', () => {
       expect(CLIP_INFO[away].hands!.R, away).toMatchObject({ grip: 'handle', to: markAt(away, 'stow') });
     }
     // putting away is the slower, more careful of the two
-    for (const [draw, away] of DRAWS) expect(CLIP_INFO[away].duration, away).toBeGreaterThan(CLIP_INFO[draw].duration * 1.3);
+    for (const [draw, away] of [...DRAWS, DAGGER]) expect(CLIP_INFO[away].duration, away).toBeGreaterThan(CLIP_INFO[draw].duration * 1.3);
     // the other hand comes to the pistol as it comes level, and leaves it first
     at(f, 'DrawPistol', CLIP_INFO.DrawPistol.hands!.L!.from!);
     expect(world(f.bones.LeftHand).distanceTo(world(f.bones.RightHand)) / f.rig.K).toBeLessThan(0.12);
@@ -734,6 +736,122 @@ describe('things kept on the body', () => {
     bare.dispose();
   });
 
+  it('draws a dagger at the hip of the hand that fights with it: the hand turned over onto the hilt, the blade with the fist as it comes over, clear of the other arm', () => {
+    /** The nearest two stretches come to each other. */
+    const between = (p1: Vector3, q1: Vector3, p2: Vector3, q2: Vector3) => {
+      const d1 = q1.clone().sub(p1), d2 = q2.clone().sub(p2), r = p1.clone().sub(p2);
+      const a = d1.dot(d1), e = d2.dot(d2), f = d2.dot(r), c = d1.dot(r), b = d1.dot(d2), den = a * e - b * b;
+      let s = den > 1e-9 ? Math.min(1, Math.max(0, (b * f - c * e) / den)) : 0, t = (b * s + f) / e;
+      if (t < 0) (t = 0), (s = Math.min(1, Math.max(0, -c / a)));
+      else if (t > 1) (t = 1), (s = Math.min(1, Math.max(0, (b - c) / a)));
+      return p1.addScaledVector(d1, s).distanceTo(p2.addScaledVector(d2, t));
+    };
+    const [draw, away, , id] = DAGGER;
+    const up = (o: Object3D) => new Vector3(0, 1, 0).applyQuaternion(o.getWorldQuaternion(new Quaternion()));
+    for (const [who, person] of Object.entries({ ...PEOPLE, left: { leftHanded: true } as FlexoidConfig })) {
+      const f = new Flexoid({ ...person, parts: { ...person.parts, hip: 'dagger' } }, { faceResolution: 64 });
+      f.handling = false;
+      const K = f.rig.K, left = who === 'left', H = left ? 'L' : 'R', at_ = left ? mirrorCarry(id) : id;
+      const hand = f.bones[left ? 'LeftHand' : 'RightHand'], other = [f.bones[left ? 'RightLowerArm' : 'LeftLowerArm'], f.bones[left ? 'RightHand' : 'LeftHand']];
+      const own = gripFrame(f.rig, H).quaternion;
+      /** The fist's own line: where a thing in it points when nothing turns it. */
+      const fist = () => new Vector3(0, 1, 0).applyQuaternion(hand.getWorldQuaternion(new Quaternion()).multiply(own));
+      expect(f.getClip(draw).userData.carry, who).toEqual({ hand: H, point: at_, holds: 'dagger', given: true });
+      expect(f.getClip(away).userData.carry, who).toEqual(f.getClip(draw).userData.carry);
+      at(f, draw, markAt(draw, 'reach'));
+      expect(miss(f, H, at_), `${who}: the hand closes on it`).toBeLessThan(0.03);
+      // on the hilt, and along it thumb to the guard: the hand is turned over, and a forearm turns that far
+      for (const [clip, kind] of [[draw, 'take'], [away, 'stow']] as const) {
+        at(f, clip, markAt(clip, kind));
+        expect(miss(f, H, at_), `${who} ${clip}: on the hilt`).toBeLessThan(0.008);
+        expect(fist().angleTo(up(f.carry[at_]!.node)) / DEG, `${who} ${clip}: the fist along it`).toBeLessThan(8);
+      }
+      // out along the sheath, its own length
+      at(f, draw, markAt(draw, 'take') + 0.1);
+      const out = world(f.grips[H]).sub(world(f.carry[at_]!.node));
+      const way = new Vector3(...f.carry[at_]!.pull).normalize().applyQuaternion(f.carry[at_]!.node.getWorldQuaternion(new Quaternion()));
+      expect(out.length() / K, `${who}: on its way`).toBeGreaterThan(0.04);
+      expect(out.normalize().dot(way), `${who}: out the way it sits`).toBeGreaterThan(0.9);
+      at(f, draw, CLIP_INFO[draw].duration - 1e-3);
+      expect(miss(f, H, at_), `${who}: drawn`).toBeGreaterThan(0.3);
+      // in the guard a blade is canted in the fist; no further than that, and a little, on the way there and back
+      const cant = fist().angleTo(up(f.grips[H])) / DEG;
+      expect(cant, `${who}: canted in the guard`).toBeLessThan(50);
+      for (const clip of [draw, away]) {
+        let before: Quaternion | null = null;
+        for (let i = 0; i <= Math.round(CLIP_INFO[clip].duration * 30); i++) {
+          const t = Math.min(i / 30, CLIP_INFO[clip].duration - 1e-4), when = `${who} ${clip} at ${t.toFixed(2)}`;
+          at(f, clip, t);
+          const q = hand.getWorldQuaternion(new Quaternion());
+          // (a hand goes over onto a hilt fast, and no faster: degrees in a thirtieth of a second)
+          if (before) expect(angle(before, q), `${when}: the hand turns`).toBeLessThan(55);
+          before = q;
+          if (clip === draw ? t < markAt(draw, 'take') : t > markAt(away, 'stow')) continue;
+          const g = world(f.grips[H]), blade = up(f.grips[H]);
+          expect(fist().angleTo(blade) / DEG, `${when}: the blade with the fist`).toBeLessThan(cant + 12);
+          // from the guard of the dagger to its point, against the other forearm
+          expect(between(g.clone().addScaledVector(blade, 0.05 * K), g.clone().addScaledVector(blade, 0.274 * K), world(other[0]), world(other[1])) / K, `${when}: clear of the other arm`).toBeGreaterThan(0.1);
+        }
+      }
+      f.dispose();
+    }
+    // the front of a coat is held back off it, as off a holster there
+    const coat = new Flexoid({ parts: { top: 'labcoat', bottom: 'jeans', hip: 'dagger' } }, { faceResolution: 64 });
+    const turn = (b: 'LeftSkirt' | 'RightSkirt') => angle(new Quaternion(), coat.bones[b].quaternion);
+    for (const name of [draw, away]) {
+      let far = 0;
+      for (let t = 0; t < CLIP_INFO[name].duration; t += 1 / 30) {
+        at(coat, name, t);
+        far = Math.max(far, turn('RightSkirt'));
+        expect(turn('LeftSkirt'), `${name}: the other front hangs`).toBeLessThan(0.01);
+      }
+      expect(far, `${name}: the front goes back`).toBeGreaterThan(100);
+      for (const t of [0, CLIP_INFO[name].duration - 1e-4]) {
+        at(coat, name, t);
+        expect(turn('RightSkirt'), `${name}: it hangs at ${t.toFixed(1)}`).toBeLessThan(0.5);
+      }
+    }
+    coat.dispose();
+    // over a walk and a run the hand still finds the hilt, and the thing is handed over at the take and back at the stow
+    const f = new Flexoid({ parts: { hip: 'dagger' } }, { faceResolution: 64 });
+    f.handling = false;
+    for (const gait of ['Walk', 'Run'] as const) for (const phase of [0, 0.3, 0.6]) {
+      f.stop();
+      f.play(gait, { fade: 0 }).time = phase * CLIP_INFO[gait].duration;
+      f.gesture(draw, { fade: 0 })!.time = markAt(draw, 'take');
+      f.update(0);
+      f.object.updateMatrixWorld(true);
+      expect(miss(f, 'R', id), `over ${gait} at ${phase}`).toBeLessThan(0.008);
+    }
+    f.stop();
+    f.handling = true;
+    const upTo = (action: { time: number }, until: number) => {
+      while (action.time < until - 1e-6) f.update(1 / 30);
+    };
+    const heard: string[] = [];
+    f.onMark = (m, clip) => heard.push(`${clip} ${m.kind} ${m.bone}`);
+    const drawing = f.play(draw, { fade: 0 });
+    const dagger = f.carry.hipR!.node.children[0];
+    expect(dagger?.name).toBe('dagger');
+    upTo(drawing, markAt(draw, 'take') - 0.05);
+    expect(f.holding('R'), 'not before the take').toBeNull();
+    upTo(drawing, CLIP_INFO[draw].duration - 0.05);
+    expect(f.holding('R')).toBe(dagger);
+    const putting = f.play(away, { fade: 0 });
+    upTo(putting, markAt(away, 'stow') - 0.05);
+    expect(f.holding('R'), 'not before the stow').toBe(dagger);
+    upTo(putting, CLIP_INFO[away].duration - 0.05);
+    expect(f.holding('R')).toBeNull();
+    expect(dagger.parent).toBe(f.carry.hipR!.node);
+    // a step with each foot into the guard, and one with each out of it
+    expect(heard).toEqual([`${draw} step LeftFoot`, `${draw} reach RightHand`, `${draw} take RightHand`, `${draw} step RightFoot`, `${away} step RightFoot`, `${away} stow RightHand`, `${away} release RightHand`, `${away} step LeftFoot`]);
+    f.dispose();
+    // no dagger worn: the hand goes where one usually hangs, and takes nothing
+    const bare = new Flexoid({}, { faceResolution: 64 });
+    expect(bare.getClip(draw).userData.carry).toEqual({ hand: 'R', point: 'hipR', holds: 'dagger', given: false });
+    bare.dispose();
+  });
+
   it('makes room with the body: the weight goes onto the other foot, the feet stay, and the other arm does its part', () => {
     for (const who of [{}, { age: 'child' }, { build: 'heavy' }] as FlexoidConfig[]) {
       const f = new Flexoid({ ...who, parts: { top: 'tee', bottom: 'jeans', belt: 'gunbelt' } }, { faceResolution: 64 });
@@ -864,7 +982,7 @@ describe('things kept on the body', () => {
   });
 
   it('draws over a walk and a run with the trunk going with the arm, so the hand still finds the hilt', () => {
-    for (const [draw, away] of DRAWS) for (const name of [draw, away]) expect(CLIP_INFO[name].gesture, name).toBe('upper');
+    for (const [draw, away] of [...DRAWS, DAGGER]) for (const name of [draw, away]) expect(CLIP_INFO[name].gesture, name).toBe('upper');
     expect(gestureBones('upper').sort()).toEqual([...gestureBones('both'), 'Spine', 'Chest', ...HELPER_BONES].sort());
     const f = new Flexoid({ parts: { hip: 'scabbard', back: 'sword' } }, { faceResolution: 64 });
     f.handling = false;

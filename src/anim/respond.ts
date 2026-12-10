@@ -139,7 +139,7 @@ const ROWS: Record<ClipName, Row[]> = {
   Reload: [], Channel: [],
 
   // from where the body keeps things, and back
-  DrawSword: [], SheatheSword: [], DrawPistol: [], HolsterPistol: [], DrawBack: [], SheatheBack: [], BeltTake: [], BeltPut: [], SlateTake: [], SlatePut: [],
+  DrawSword: [], SheatheSword: [], DrawDagger: [], SheatheDagger: [], DrawPistol: [], HolsterPistol: [], DrawBack: [], SheatheBack: [], BeltTake: [], BeltPut: [], SlateTake: [], SlatePut: [],
   HoldItem: [], PocketTake: [], PocketPut: [], BackPocketTake: [], BackPocketPut: [], BreastPocketTake: [], BreastPocketPut: [], CoatPocketTake: [], CoatPocketPut: [],
   PouchTake: [], PouchPut: [], BagTake: [], BagPut: [], PackTake: [], PackPut: [],
 };
