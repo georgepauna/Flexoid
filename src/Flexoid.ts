@@ -1629,7 +1629,7 @@ export class Flexoid {
       const set = gameSettings(this.game!, this.detail);
       // the face shapes are laid over the pieces, and the bake carries them along
       if (set.face) this.layFace((prefix) => pieces.filter((p) => p.key.startsWith(prefix)).map((p) => new Mesh(p.geometry, p.material)));
-      const data = bakeGameData(pieces, K, set);
+      const data = bakeGameData(pieces, K, set, BONE_NAMES.flatMap((b) => this.rig.joints[b].toArray().map((x) => x * K)));
       for (const p of pieces) {
         p.geometry.dispose();
         p.material.dispose();

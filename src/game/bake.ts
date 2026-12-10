@@ -1,7 +1,7 @@
-import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, Matrix4, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, Sphere, SRGBColorSpace, UnsignedByteType, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, Euler, LinearFilter, LinearMipmapLinearFilter, Matrix4, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, Sphere, SRGBColorSpace, UnsignedByteType, Vector3 } from 'three';
 import type { KeptData } from '../carry';
 import type { FlexoidConfig } from '../config';
-import { BONE_COUNT, BONE_INDEX, BONE_NAMES, BoneName } from '../core/bones';
+import { BONE_COUNT, BONE_DEFS, BONE_INDEX, BONE_NAMES, BoneName } from '../core/bones';
 import { Sew, Sink } from '../core/builder';
 import { sewLater } from '../core/weld';
 import { AtlasInput, Rect, sharpAtlas } from './atlas';
@@ -320,13 +320,89 @@ export function spread(col: ArrayLike<number> | undefined, nor: ArrayLike<number
   return out;
 }
 
-export function bakeGame(pieces: GamePiece[], K: number, options: GameOptions = {}): GameBuild {
-  return gameMeshes(bakeGameData(pieces, K, options));
+export function bakeGame(pieces: GamePiece[], K: number, options: GameOptions = {}, joints?: ArrayLike<number>): GameBuild {
+  return gameMeshes(bakeGameData(pieces, K, options, joints));
 }
 
-/** The whole bake, as plain arrays. */
-export function bakeGameData(pieces: GamePiece[], K: number, options: GameOptions = {}): GameData {
+type Swing = [bone: BoneName, x: number, y: number, z: number][];
+const STRIDE: Swing = [
+  ['LeftUpperLeg', -105, 0, 0], ['LeftLowerLeg', 110, 0, 0], ['LeftFoot', -15, 0, 0], ['RightUpperLeg', 30, 0, 0], ['RightLowerLeg', 125, 0, 0], ['RightFoot', 35, 0, 0],
+  ['LeftUpperArm', 55, 0, -75], ['LeftLowerArm', 0, -100, 0], ['RightUpperArm', -60, 0, 75], ['RightLowerArm', 0, 110, 0], ['Spine', 10, -10, 0], ['Chest', 0, -12, 0], ['Head', 0, 12, 0],
+];
+const other = (s: Swing): Swing => s.map(([b, x, y, z]) => [(b.startsWith('Left') ? 'Right' + b.slice(4) : b.startsWith('Right') ? 'Left' + b.slice(5) : b) as BoneName, x, -y, -z]);
+/**
+ * The poses a thinned surface is held to beside the one it is built in (arms out, legs straight): a runner's stride
+ * each way (its turns are the furthest of `Run` and `Sprint`), a crouch, and a reach up with a turn. Per bone, how
+ * far it turns about x, y and z, in degrees (about z first). What hangs far from the joint that swings it (the
+ * skirt of a coat, a scabbard) goes much further in them than the one lever a weight is priced by says: thinned by
+ * that alone, the skirt stands a finger inside its full form at the top of a stride and the trousers show through.
+ */
+export const SWINGS: Swing[] = [
+  STRIDE,
+  other(STRIDE),
+  [
+    ['LeftUpperLeg', -95, 0, 12], ['RightUpperLeg', -95, 0, -12], ['LeftLowerLeg', 110, 0, 0], ['RightLowerLeg', 110, 0, 0], ['LeftFoot', -20, 0, 0], ['RightFoot', -20, 0, 0],
+    ['Spine', 20, 0, 0], ['Chest', 15, 0, 0], ['Neck', -15, 0, 0], ['LeftUpperArm', -50, 0, -60], ['RightUpperArm', -50, 0, 60], ['LeftLowerArm', 0, -60, 0], ['RightLowerArm', 0, 60, 0],
+  ],
+  [
+    ['LeftShoulder', 0, 0, 15], ['LeftUpperArm', 0, 0, 65], ['LeftLowerArm', 0, -20, 0], ['LeftHand', 0, 0, -35], ['RightUpperArm', 0, 60, 10], ['RightLowerArm', 0, 40, 0], ['RightHand', 0, 35, 0],
+    ['Spine', -10, 0, -12], ['Chest', 0, 30, 0], ['Neck', 0, -15, 0], ['Head', 15, -45, 0], ['LeftUpperLeg', 0, 0, 22], ['RightUpperLeg', -15, 0, -22], ['RightLowerLeg', 20, 0, 0],
+  ],
+];
+
+/**
+ * The smallest budget at which a figure is held to `SWINGS` (one with no budget always is). Under it there are not
+ * the lines for them: at 2,500 the trousers under a coat took over a hundred triangles more for the poses and the
+ * back of the coat's skirt four, and more of the one came through the other than with neither held.
+ */
+const HELD = 4000;
+
+/**
+ * Where each bone takes a point in each of `SWINGS`, from where the point is as the figure is built: twelve
+ * numbers a bone, a 3 × 4 matrix by rows. `joints`: where each bone turns, three numbers a bone.
+ */
+export function swings(joints: ArrayLike<number>): Float32Array[] {
+  const t = new Matrix4(), r = new Matrix4(), e = new Euler(), RAD = Math.PI / 180;
+  return SWINGS.map((pose) => {
+    const world: Matrix4[] = [], out = new Float32Array(BONE_COUNT * 12);
+    BONE_DEFS.forEach(([name, parent], b) => {
+      const w = parent === null ? new Matrix4() : world[BONE_INDEX[parent]].clone();
+      const turn = pose.find((p) => p[0] === name);
+      if (turn) {
+        const x = joints[b * 3], y = joints[b * 3 + 1], z = joints[b * 3 + 2];
+        w.multiply(t.makeTranslation(x, y, z)).multiply(r.makeRotationFromEuler(e.set(turn[1] * RAD, turn[2] * RAD, turn[3] * RAD, 'XYZ'))).multiply(t.makeTranslation(-x, -y, -z));
+      }
+      world.push(w);
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) out[b * 12 + i * 4 + j] = w.elements[j * 4 + i];
+    });
+    return out;
+  });
+}
+
+/** Skinned points where the bones of one pose (`swings`) take them. */
+export function swung(pos: ArrayLike<number>, si: ArrayLike<number>, sw: ArrayLike<number>, bones: Float32Array): Float32Array {
+  const out = new Float32Array(pos.length);
+  for (let v = 0; v < pos.length / 3; v++) {
+    const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];
+    let all = 0;
+    for (let k = 0; k < 4; k++) {
+      const w = sw[v * 4 + k], m = si[v * 4 + k] * 12;
+      if (!w) continue;
+      all += w;
+      for (let i = 0; i < 3; i++) out[v * 3 + i] += w * (bones[m + i * 4] * x + bones[m + i * 4 + 1] * y + bones[m + i * 4 + 2] * z + bones[m + i * 4 + 3]);
+    }
+    // (weights that do not come to one whole: the rest stays where it is)
+    out[v * 3] += (1 - all) * x;
+    out[v * 3 + 1] += (1 - all) * y;
+    out[v * 3 + 2] += (1 - all) * z;
+  }
+  return out;
+}
+
+/** The whole bake, as plain arrays. `joints`: where each bone turns (three numbers a bone), for the poses a thinned surface is held to (`swings`). */
+export function bakeGameData(pieces: GamePiece[], K: number, options: GameOptions = {}, joints?: ArrayLike<number>): GameData {
   const opts = gameSettings(options);
+  const poses = joints && (!opts.triangles || opts.triangles >= HELD) ? swings(joints) : [];
   const A = opts.atlas;
   const all = pieces.filter((p) => (opts.lines === 'ink' || !p.ink) && p.geometry.index && p.geometry.index.count);
   const arr = (p: GamePiece, name: string) => p.geometry.getAttribute(name).array as ArrayLike<number>;
@@ -376,7 +452,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     const field = new Field(cover, CELL);
     // lines drawn on a surface (seams, a check, stitches) are finer than this build's triangles: they go
     const fine = opts.lines ? new Set<number>() : lyingOn(field, cover, lines, 0.006 * K);
-    const covered = findCovered(field, cover, 0.03 * K, [0.01 * K, 0.035 * K], fine);
+    const covered = findCovered(field, cover, 0.03 * K, [0.01 * K, 0.035 * K], fine, 0.06 * K);
     // (what of a surface is inside a limb that will be sewn to it is out of sight as well: nothing is spent on it)
     used.forEach((p, i) => {
       for (const s of p.sink.sews) {
@@ -456,7 +532,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
       }
       return out;
     };
-    const mesh = used.map((p, i) => ({ pos: arr(p, 'position'), si: arr(p, 'skinIndex'), sw: arr(p, 'skinWeight'), idx: cover[i].idx, grids: p.sink.grids, hidden: covered.hidden[i], care: p.key === 'body_head' ? 2.5 : p.key === 'body_eye' ? 4 : target && FACE_WEAR.test(p.key) ? 3 : 1, cares: cares[i], sides: cares[i].map((c) => (c > 1 ? 6 : 3)), col: painted(p), moves: moves(p).map((m) => m.array as ArrayLike<number>), paint: picture(p), frame: p.sink.frame, pockets: p.sink.pockets, whole: p.key === 'body_skin', id: i, nor: cover[i].nor, under: target ? lie(covered.under[i], i, true) : null, over: target ? lie(covered.above[i], i) : null }));
+    const mesh = used.map((p, i) => ({ pos: arr(p, 'position'), si: arr(p, 'skinIndex'), sw: arr(p, 'skinWeight'), poses: poses.map((b) => swung(arr(p, 'position'), arr(p, 'skinIndex'), arr(p, 'skinWeight'), b)), idx: cover[i].idx, grids: p.sink.grids, hidden: covered.hidden[i], care: p.key === 'body_head' ? 2.5 : p.key === 'body_eye' ? 4 : target && FACE_WEAR.test(p.key) ? 3 : 1, cares: cares[i], sides: cares[i].map((c) => (c > 1 ? 6 : 3)), col: painted(p), moves: moves(p).map((m) => m.array as ArrayLike<number>), paint: picture(p), frame: p.sink.frame, pockets: p.sink.pockets, whole: p.key === 'body_skin', id: i, nor: cover[i].nor, under: target ? lie(covered.under[i], i, true) : null, over: target ? lie(covered.above[i], i) : null }));
     // a thing at home is thinned by itself, to the budget of a thing, and the figure to what that leaves
     const sets = new Map<string, number[]>([['', []]]);
     used.forEach((p, i) => {

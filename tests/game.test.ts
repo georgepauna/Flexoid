@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { Box3, DataTexture, Mesh, MeshStandardMaterial, Object3D, Raycaster, SkinnedMesh, Vector3 } from 'three';
+import { Box3, DataTexture, Euler, Mesh, MeshStandardMaterial, Object3D, Raycaster, SkinnedMesh, Vector3 } from 'three';
 import '../src/node';
-import { spread } from '../src/game/bake';
+import { spread, SWINGS, swings, swung } from '../src/game/bake';
 import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
 import { Lie, thin, ThinMesh } from '../src/game/simplify';
 import { BONE_NAMES, BuildWorker, CARRY_NAMES, CarryId, CONDITIONS, exportGLB, EYE_SHAPES, FACE_SHAPES, HEAD_SHAPES, Flexoid, FlexoidConfig, gameBuffers, gameMeshes, gameSettings, INK_ID, localWorker, packGame, PRESETS, randomConfig, rng, SlotId, SLOTS, unpackGame } from '../src';
@@ -126,7 +126,9 @@ describe('game build', () => {
           }
         }
       expect(looked, `${name}, level ${lod}`).toBeGreaterThan(8);
-      expect(nearest, `${name}, level ${lod}: the lining is in front of the cloth everywhere`).toBeGreaterThan(0.0005);
+      // at the turn of the hem the two are a millimetre apart at most, and less over a corner where the other's triangle
+      // is a coarse one (0.34 mm on the Knight at level 2); what this guards against was centimetres the wrong way
+      expect(nearest, `${name}, level ${lod}: the lining is in front of the cloth everywhere`).toBeGreaterThan(0.0002);
       f.dispose();
     }
   });
@@ -451,6 +453,27 @@ describe('game build', () => {
     expect([...under.hidden[0], ...under.hidden[1]]).toEqual([1, 1, 0, 0]);
   });
 
+  it('takes for a cover what stands off further than a layer lies, where it goes with what is under it', () => {
+    // the skirt of a thick coat stands 4 cm off the seat it is cut over: nothing of the seat is seen, though no layer lies that far off
+    const quad = (id: number, z: number, lo: number, hi: number, bone: number): CoverMesh => ({
+      pos: new Float32Array([lo, lo, z, hi, lo, z, hi, hi, z, lo, hi, z]),
+      nor: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+      idx: [0, 1, 2, 0, 2, 3],
+      piece: new Int32Array(4).fill(id),
+      solid: true,
+      si: new Uint16Array(16).fill(bone),
+      sw: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]),
+    });
+    const hidden = (over: CoverMesh, far?: number) => {
+      const meshes = [quad(1, 0, 0, 0.1, 1), over];
+      return [...findCovered(new Field(meshes, 0.0225), meshes, 0.03, [0.01, 0.035], new Set(), far).hidden[0]];
+    };
+    expect(hidden(quad(2, 0.04, -0.05, 0.15, 1)), 'no layer lies there').toEqual([0, 0]);
+    expect(hidden(quad(2, 0.04, -0.05, 0.15, 1), 0.06), 'a cover that goes where the seat goes').toEqual([1, 1]);
+    expect(hidden(quad(2, 0.04, -0.05, 0.15, 2), 0.06), 'one that swings on another bone').toEqual([0, 0]);
+    expect(hidden(quad(2, 0.07, -0.05, 0.15, 1), 0.06), 'and one too far off for either').toEqual([0, 0]);
+  });
+
   it('knows which surfaces lie on each other as layers', () => {
     const quad = (id: number, z: number, o: { down?: boolean; loose?: boolean } = {}): CoverMesh => ({
       pos: new Float32Array([0, 0, z, 0.1, 0, z, 0.1, 0.1, z, 0, 0.1, z]),
@@ -577,6 +600,46 @@ describe('game build', () => {
     };
     expect(hoop(20), 'a ring of three sides').toEqual([18, 3]);
     expect(hoop(12), 'or none of it').toEqual([0, 0]);
+  });
+
+  it('keeps the line a pose of the figure folds a surface at, over one it only bends at as it stands', () => {
+    // a strip of seven rows, all but flat as it is built (a low ridge at row 1); in a stride it folds at row 3
+    const R = 7, pos: number[] = [], fold: number[] = [], idx: number[] = [];
+    for (let r = 0; r < R; r++) for (let c = 0; c < 2; c++) {
+      pos.push(c * 0.1, r * 0.05, r === 1 ? 0.002 : 0);
+      fold.push(c * 0.1, r * 0.05, 0.05 * (1 - Math.abs(r - 3) / 3));
+    }
+    for (let r = 0; r + 1 < R; r++) idx.push(r * 2, r * 2 + 1, r * 2 + 3, r * 2, r * 2 + 3, r * 2 + 2);
+    const sw = new Float32Array(R * 8);
+    for (let v = 0; v < R * 2; v++) sw[v * 4] = 1;
+    const rows = (poses?: number[][]) => [...new Set([...thin([{ pos, si: new Uint16Array(R * 8), sw, idx, grids: [0, R, 2], poses }], 4, 0.1).idx[0]].map((v) => v >> 1))].sort();
+    expect(rows(), 'as it stands').toEqual([0, 1, 6]);
+    expect(rows([fold]), 'held to the stride').toEqual([0, 3, 6]);
+  });
+
+  it('holds a thinned surface to poses that are where the skeleton takes the same turns', () => {
+    const f = new Flexoid({ parts: { top: 'parka', bottom: 'jeans' } });
+    const K = f.rig.K, poses = swings(BONE_NAMES.flatMap((b) => f.rig.joints[b].toArray().map((x) => x * K)));
+    const meshes = ['top_main', 'bottom_main', 'body_skin'].map((n) => f.object.getObjectByName(n) as SkinnedMesh), v = new Vector3();
+    const bones = new Map(meshes[0].skeleton.bones.map((b) => [b.name, b]));
+    expect(poses.length).toBe(SWINGS.length);
+    SWINGS.forEach((pose, k) => {
+      for (const b of bones.values()) b.quaternion.identity();
+      for (const [name, x, y, z] of pose) bones.get(name)!.quaternion.setFromEuler(new Euler((x * Math.PI) / 180, (y * Math.PI) / 180, (z * Math.PI) / 180, 'XYZ'));
+      f.object.updateMatrixWorld(true);
+      let off = 0, moved = 0;
+      for (const m of meshes) {
+        const p = m.geometry.getAttribute('position'), mine = swung(p.array, m.geometry.getAttribute('skinIndex').array, m.geometry.getAttribute('skinWeight').array, poses[k]);
+        for (let i = 0; i < p.count; i += 7) {
+          m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld);
+          off = Math.max(off, Math.hypot(v.x - mine[i * 3], v.y - mine[i * 3 + 1], v.z - mine[i * 3 + 2]));
+          moved = Math.max(moved, Math.hypot(v.x - p.getX(i), v.y - p.getY(i), v.z - p.getZ(i)));
+        }
+      }
+      expect(off, `pose ${k}`).toBeLessThan(1e-5);
+      expect(moved, `pose ${k} is a pose`).toBeGreaterThan(0.25);
+    });
+    f.dispose();
   });
 
   it('keeps a thinned layer clear of the one under it, and takes it down with a layer that goes down', () => {

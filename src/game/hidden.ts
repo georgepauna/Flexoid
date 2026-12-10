@@ -25,6 +25,21 @@ export interface CoverMesh {
 
 /** Pieces are numbered below this, so a pair of them makes one key. */
 const PAIR = 1 << 20;
+/** How differently a cover may be skinned (`apart`) and still be one from further off than `reach`. */
+const WITH = 0.6;
+
+/** How differently two vertices are skinned, 0 to 2: twice the weight the first has on bones the second has less of, or none. 2 where either says nothing. */
+function apart(m: CoverMesh, v: number, c: CoverMesh, q: number): number {
+  if (!m.si || !m.sw || !c.si || !c.sw) return 2;
+  let d = 0;
+  for (let k = 0; k < 4; k++) {
+    const bone = m.si[v * 4 + k], w = m.sw[v * 4 + k];
+    let other = 0;
+    for (let j = 0; j < 4; j++) if (c.si[q * 4 + j] === bone) other += c.sw[q * 4 + j];
+    d += Math.max(0, w - other);
+  }
+  return 2 * d;
+}
 
 /** Every solid triangle in a grid of cells, for rays no longer than a few cells. */
 export class Field {
@@ -205,8 +220,13 @@ export const TOUCH = 3;
  * strip under every hem, neckline and gap for the moment things slide:
  * `margin[0]` wide under a cover that moves with it, `margin[1]` under one that
  * hangs on other bones. Pieces in `skip` are not there at all.
+ *
+ * `far`: a cover that goes where the point goes (most of its weight on the same bones) is also one from here to
+ * `far` away, where nothing nearer is: the tails of a thick coat stand a finger further off the seat than `reach`,
+ * and a seat that is kept under them is thinned by itself and comes through them in a stride. It is no layer lying
+ * on the point: nothing is said of it in `over`, `under` and `above`.
  */
-export function findCovered(field: Field, meshes: CoverMesh[], reach: number, margin: [number, number], skip: Set<number> = new Set()): CoverResult {
+export function findCovered(field: Field, meshes: CoverMesh[], reach: number, margin: [number, number], skip: Set<number> = new Set(), far = reach): CoverResult {
   const over = new Map<number, number>();
   const hits: number[] = [], above: number[] = [];
   const same = margin[0] * 0.002;
@@ -248,9 +268,16 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
     nearest = spot = -1;
     faced = false;
     met.length = 0;
-    field.cast(x, y, z, dx, dy, dz, reach, me, (piece, t, behind, tri, u, w) => {
+    let off = Infinity, offMesh = -1, offSpot = -1, offSlide = 2;
+    field.cast(x, y, z, dx, dy, dz, far, me, (piece, t, behind, tri, u, w) => {
       // a surface drawn twice in one place (both faces of a vane) covers nothing: each would hide the other
       if (t < same || skip.has(piece)) return;
+      if (t > reach) {
+        if (!behind || field.free[tri / 4] || t >= off) return;
+        const d = apart(m, v, meshes[field.tri[tri]], field.tri[tri + 1]);
+        if (d <= WITH) { off = t; offMesh = field.tri[tri]; offSpot = field.tri[tri + 1]; offSlide = d; }
+        return;
+      }
       if (!behind) {
         if (t < flat && !field.free[tri / 4]) faced = true;
         return;
@@ -260,18 +287,15 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
       note(piece, t, tri, u, w);
       if (!hits.includes(piece)) hits.push(piece);
       if (t < near) { near = t; nearest = field.tri[tri]; spot = field.tri[tri + 1]; }
-      const c = meshes[field.tri[tri]], q = field.tri[tri + 1];
-      if (!m.si || !m.sw || !c.si || !c.sw) { slide = 2; return; }
-      let d = 0;
-      for (let k = 0; k < 4; k++) {
-        const bone = m.si[v * 4 + k], w = m.sw[v * 4 + k];
-        let other = 0;
-        for (let j = 0; j < 4; j++) if (c.si[q * 4 + j] === bone) other += c.sw[q * 4 + j];
-        d += Math.max(0, w - other);
-      }
-      if (2 * d < slide) slide = 2 * d;
+      const d = apart(m, v, meshes[field.tri[tri]], field.tri[tri + 1]);
+      if (d < slide) slide = d;
     });
-    return hits.length;
+    if (hits.length || offMesh < 0) return hits.length;
+    near = off;
+    nearest = offMesh;
+    spot = offSpot;
+    slide = offSlide;
+    return 1;
   };
   const layers: Uint8Array[] = [], gap: Float32Array[] = [], by: Int32Array[] = [], at: Int32Array[] = [];
   const under: Touch[] = [], top: Touch[] = [], down: Uint8Array[] = [];
@@ -281,10 +305,10 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
     const below: Touch = { tri: new Int32Array(nv * TOUCH).fill(-1), at: new Float32Array(nv * TOUCH * 3) }, up: Touch = { tri: new Int32Array(nv * TOUCH).fill(-1), at: new Float32Array(nv * TOUCH * 3) };
     under.push(below);
     top.push(up);
-    const lay = new Uint8Array(nv), far = new Float32Array(nv).fill(Infinity), who = new Int32Array(nv).fill(-1), where = new Int32Array(nv).fill(-1), lies = new Uint8Array(nv);
+    const lay = new Uint8Array(nv), clear = new Float32Array(nv).fill(Infinity), who = new Int32Array(nv).fill(-1), where = new Int32Array(nv).fill(-1), lies = new Uint8Array(nv);
     layers.push(lay);
     down.push(lies);
-    gap.push(far);
+    gap.push(clear);
     by.push(who);
     at.push(where);
     const out = new Uint8Array(ix.length / 3);
@@ -326,7 +350,7 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
       if (m.loose && m.loose[v]) k = 0;
       lay[v] = Math.min(3, k);
       if (k) {
-        far[v] = close;
+        clear[v] = close;
         who[v] = which;
         where[v] = there;
         any = true;

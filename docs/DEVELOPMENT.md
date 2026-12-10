@@ -251,6 +251,12 @@ npx tsx scripts/dev/through.ts parka/cargo Run,Walk,Idle '{"hips":1.3}'
 measures what of the trousers (or of the skin) comes through a top round the hips, at eight moments of each clip: rays go in at the trunk from all round, and one that meets what is under before the top that covers it is counted, by the side of the body, with the deepest place. A knee lifted in front of the body and the arms are not counted. It is how a jacket's tails were found to let a cheek through behind in a stride, on every body; a test holds the back of two jackets to nothing through (`catalogue`, "keeps the seat of the trousers"). What is left in front in a run is the thigh lifted at the crease of the hip.
 
 ```bash
+npx tsx scripts/dev/seen.ts parka/cargo Run,Sprint,Walk '{"hips":1.1}' 1,2,3
+```
+
+asks it of a game build, by drawing. The figure goes into a depth buffer from behind and from behind either shoulder at eight moments of each clip, and the pixels are counted that show trousers which stand behind the top's skirt as the figure is built: for the full build, whose figure is what a stride shows under a lifted hem, and for each level beside it, with how far inside its full form the level's skirt stands. A level that shows much more than the full build has its top thinned to somewhere else than its trousers. Judge by this and not by one frame: every small change to the thinning trades one sliver for another in any single picture.
+
+```bash
 npm i --no-save gltf-validator
 ```
 
