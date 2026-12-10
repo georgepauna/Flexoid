@@ -163,10 +163,11 @@ registerPart({
     const hs = c.d.hs;
     moustache(c, 0.95, 1.5, 20);
     jawBeard(c, (a) => 0.16 - 0.1 * smoothstep(8, 34, a), 0.01, 36, 0.01);
-    // the tuft: a few locks drawn to a point under the chin
-    for (const [sa, len, w] of [[0, 0.05, 0.016], [-9, 0.036, 0.012], [9, 0.038, 0.012]] as const) {
-      const th = FRONT + sa * DEG;
-      tuft(c, { th0: th, t0: T(c, 0.13), th1: FRONT + sa * 0.5 * DEG, t1: 0.015, w, h: w * 0.75, lift: 0.011, hang: len, fwd: 0.006 });
+    // the tuft: a few locks drawn to a point under the chin (they end at the edge of the jaw and hang from there: taken
+    // on under it to the throat they are a spike down to the collar)
+    for (const [sa, len, w] of [[0, 0.025, 0.017], [-9, 0.017, 0.013], [9, 0.018, 0.013]] as const) {
+      const th = FRONT + sa * DEG, th1 = FRONT + sa * 0.5 * DEG;
+      tuft(c, { th0: th, t0: T(c, 0.13), th1, t1: Math.max(0.012, jawT(c, th1) - 0.012), w, h: w * 0.75, lift: 0.011, hang: len, fwd: 0.006 });
     }
   },
 });

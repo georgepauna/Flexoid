@@ -125,9 +125,13 @@ export const CHORES: Record<string, ClipDef> = {
         const far = 1 - 0.16 * pulse(u, 0.225, 0.31, 0.725, 0.81); // (changed while the head is at the feet, where it makes no difference)
         // where the head of the broom is on the floor, and the fist near the top of the stick before the chest, as high as the stick is long;
         // the other fist is on the line between
+        // (the broom is as long for a small body as for any, and the floor it goes over the same: under about 1.68 m the
+        // top of the stick comes in to its own shoulder as the stroke does, elbow down, and not up before the face. Only
+        // as it comes in: held to the side from the start, the stick lies so flat that the other hand cannot reach it)
+        const small = clamp(1 - p.size / 0.93, 0, 0.075);
         const head: V3 = [lerp(0.42 * far, -0.05, k), 0.03 + 0.05 * lift(s), lerp(0.52 * far, 0.36, k)];
-        const tx = lerp(-0.05, -0.03, k);
-        const tz = lerp(0.33, 0.25, k);
+        const tx = lerp(-0.05, -0.03 - 3 * small, k);
+        const tz = lerp(0.33, 0.25 - 1.5 * small, k);
         const top: V3 = [tx, head[1] + Math.sqrt(STICK * STICK - (head[0] - tx) ** 2 - (head[2] - tz) ** 2), tz];
         const dir = unit([head[0] - top[0], head[1] - top[1], head[2] - top[2]]);
         const low: V3 = [top[0] + dir[0] * APART, top[1] + dir[1] * APART, top[2] + dir[2] * APART];
@@ -138,7 +142,7 @@ export const CHORES: Record<string, ClipDef> = {
         p.spine(10 + 10 * (1 - k) + 8 * big, 6 - 18 * pull(s - 0.03), 0);
         p.head(14, 12 - 14 * k, 0);
         p.arm('R', { ...REST, shrug: 5 });
-        p.reach('R', { at: at('R', top, p.size), space: 'world', point: 'grip', elbow: [0.9, -0.3, -0.5], roll: -10 });
+        p.reach('R', { at: at('R', top, p.size), space: 'world', point: 'grip', elbow: [0.9 - 6 * small, -0.3 - 8 * small, -0.5], roll: -10 });
         p.arm('L', { ...REST, shrug: 3 });
         p.reach('L', { at: at('L', low, p.size), space: 'world', point: 'grip', elbow: [0.9, -0.5, -0.3], roll: -70 });
         // held near its top with the head down, as a spade is: the stick goes down from the upper fist through the lower one
