@@ -22,6 +22,7 @@ import { smoothstep } from './core/math';
 import { Carry, CARRY_NAMES, CarryId, CarryInfo, ClipCarried, ClipCarry, HUNG, Kept, KeptData, mirrorBone, mirrorCarry, mirrorKept, mirrorUse, nearHand } from './carry';
 import { Expression, shapeFace } from './expression';
 import { bakeGameData, faceSquare, GameBuild, GameData, GameOptions, GamePiece, gameMeshes, gameSettings } from './game/bake';
+import { ClipData, clipData, clipOf } from './game/pack';
 import { aidHand, amputate, cleanMissing, LIMB_SLOTS, Missing, stumpCovers, stumpsOf } from './limbs';
 import './parts/all';
 
@@ -48,6 +49,14 @@ export interface BuildWorker {
 }
 /** Requests are told apart by number, so characters can share a worker. */
 let asked = 0;
+/** The meshes of a game build, by the names they go under. */
+const GAME_MESHES = ['game_opaque', 'game_glass', 'game_face'] as const;
+/** A game build that is not shown: of another level, with its meshes and its baked things if it was shown before. */
+interface Parked {
+  data: GameData;
+  meshes?: Map<string, SkinnedMesh>;
+  baked?: Map<string, BufferGeometry>;
+}
 /** Every character's own object: what is in one of them (a hand, a holster) is not somewhere in the scene to go back to. */
 const bodies = new WeakSet<Object3D>();
 function inBody(o: Object3D): boolean {
@@ -159,6 +168,16 @@ export class Flexoid {
   /** What each gesture laid over was asked with, by its clip. */
   private laid = new Map<AnimationClip, { name: ClipName; opts: GestureOptions & { mirror?: boolean } }>();
   private game: GameOptions | null = null;
+  /** The levels a game build can be shown at (`setLevel`): the options of each and the size its face is painted at. `game` is the one at `at`. */
+  private ladder: { game: GameOptions; face: number }[] = [];
+  private at = 0;
+  /** Builds of the other levels that are of the character as it is now, with their meshes if they were shown: at hand for `setLevel`. */
+  private parked = new Map<number, Parked>();
+  /** Counts the changes that make every build stale; and what the build shown is of. */
+  private rev = 0;
+  private shown: { rev: number; at: number } | null = null;
+  /** Clips that came with a build that was given (`GameData.clips`): its own for as long as it has that skeleton and keeps its things where it did. */
+  private own: { rig: number; kept: number; clips: Map<string, AnimationClip> } | null = null;
   private gameStats: GameBuild['stats'] | null = null;
   /** What each slot, and the body, was last built from: its meshes are kept for as long as none of it changes. */
   private built = new Map<string, { def: PartDef | null; sig: string; reads: [string, unknown][]; covers: Cover[]; keys: string[]; skirts: Ctx['hung']; carry: KeptData[] }>();
@@ -181,7 +200,7 @@ export class Flexoid {
   private given: GameData | null = null;
   private worker: BuildWorker | null = null;
   /** The build a worker is making: its number, and the body it is for. */
-  private sent: { id: number; body: BodyParams } | null = null;
+  private sent: { id: number; body: BodyParams; rev: number; at: number } | null = null;
   /** The configuration changed after that build was asked for. */
   private stale = false;
   private waiting: { resolve: (f: Flexoid) => void; reject: (e: Error) => void }[] = [];
@@ -201,6 +220,40 @@ export class Flexoid {
     return this.game ? gameSettings(this.game, this.detail) : null;
   }
 
+  /** The levels this character can be shown at (`setLevel`), as the options of each, every one filled in: one, unless it was made with several. None for the full build. */
+  get levels(): Readonly<Required<GameOptions>>[] {
+    return this.ladder.map((l) => gameSettings(l.game, this.detail));
+  }
+
+  /** Which of its `levels` is shown; with a worker, the one asked for, which may still be on its way. */
+  get level(): number {
+    return this.at;
+  }
+
+  /**
+   * Show the character at another of its levels: the same skeleton, in the pose it is in, under another mesh. The
+   * clip goes on, a hand keeps what it holds, the face what it wears, and the things the outfit keeps are those of
+   * the new level wherever they are (in the scabbard, in a hand). A level that came with the build (a pack of
+   * several) or was shown before is there at once: its meshes and its texture stay on the card, so a game can change
+   * level by distance every frame. One that is not at hand is built first (in the worker if there is one: the level
+   * shown stays until it arrives). A change to the character builds the level shown again and forgets the others,
+   * which are then built when they are next asked for.
+   */
+  setLevel(i: number): this {
+    if (!this.ladder[i]) throw new RangeError(this.game ? `Level ${i} of a character with ${this.ladder.length}: give \`game\` as a list of options to have more` : 'A full build has no levels: make the character with `game`');
+    if (i === this.at) return this;
+    this.at = i;
+    this.game = this.ladder[i].game;
+    this.faceSize = this.ladder[i].face;
+    const kept = this.parked.get(i);
+    if (!kept) return this.build();
+    this.parked.delete(i);
+    this.show(kept);
+    this.refreshThings(null);
+    this.settle(false);
+    return this;
+  }
+
   /**
    * `game` builds the character game-ready instead: one skinned mesh with one
    * texture (plus one for glass), thinned to a triangle budget, with what is
@@ -214,21 +267,32 @@ export class Flexoid {
    * `data` is a game build of this very configuration that is already made (kept from `Flexoid.gameData`, read
    * with `unpackGame`): it is shown as it is and nothing is built, here or in a worker, until something is
    * changed. `Flexoid.fromGameData(data)` is the same with the configuration and the options read off the build.
+   *
+   * `game` as a list of options gives the character several levels on its one skeleton: the first is shown, and
+   * `setLevel` shows another. Only the level shown is built until another is asked for; a `data` that carries the
+   * others (`GameData.further`) has them at hand.
    */
-  constructor(config: FlexoidConfig = {}, opts: { faceResolution?: number; game?: GameOptions | boolean; worker?: BuildWorker; out?: CarryId[]; data?: GameData } = {}) {
+  constructor(config: FlexoidConfig = {}, opts: { faceResolution?: number; game?: GameOptions | GameOptions[] | boolean; worker?: BuildWorker; out?: CarryId[]; data?: GameData } = {}) {
     if (opts.worker && !opts.game) throw new Error('A worker makes game builds: pass `game` as well (the full build changes in place)');
     if (opts.data && !opts.game) throw new Error('A build that is given is a game build: pass `game` as it was made with');
     // the kept things that are out from the first build on: what a worker is told of the character it builds for
     for (const id of opts.out ?? opts.data?.things?.map((t) => t.id as CarryId) ?? []) this.out.add(id);
     this.given = opts.data ?? null;
     if (opts.game) {
-      // (a build that has the face shapes is not made again for them)
-      this.game = { ...(opts.game === true ? {} : opts.game), ...(opts.data?.face ? { face: true } : {}) };
-      // the face is painted at the size of its square in the atlas
-      const set = gameSettings(this.game);
-      this.faceSize = set.sharp ? Math.min(1024, set.atlas / 2) : faceSquare(set.atlas);
-    }
-    if (opts.faceResolution) this.faceSize = opts.faceResolution;
+      const list = Array.isArray(opts.game) ? opts.game : [opts.game === true ? {} : opts.game];
+      const builds = opts.data ? [opts.data, ...(opts.data.further ?? [])] : [];
+      if (!list.length || builds.length > list.length) throw new Error('`game` as a list names every level of the character: one set of options at least, and one for each build given');
+      this.ladder = list.map((g, i) => {
+        // (a build that has the face shapes is not made again for them)
+        const game = { ...g, ...(builds[i]?.face ? { face: true } : {}) };
+        const set = gameSettings(game);
+        // the face is painted at the size of its square in the atlas, or at the size a build given was made with
+        return { game, face: opts.faceResolution ?? builds[i]?.source?.face ?? (set.sharp ? Math.min(1024, set.atlas / 2) : faceSquare(set.atlas)) };
+      });
+      this.game = this.ladder[0].game;
+      this.faceSize = this.ladder[0].face;
+      builds.slice(1).forEach((data, i) => this.parked.set(i + 1, { data }));
+    } else if (opts.faceResolution) this.faceSize = opts.faceResolution;
     this.object.name = 'Flexoid';
     bodies.add(this.object);
     for (const [name] of BONE_DEFS) {
@@ -260,18 +324,24 @@ export class Flexoid {
       this.worker = opts.worker;
       this.worker.addEventListener('message', this.onBuilt);
     }
-    this.rebuild();
+    this.build();
   }
 
   /**
    * A game build of a configuration as plain arrays, with no scene made: what a
    * worker computes (`serveBuilds`) and a character with a `worker` shows.
+   *
+   * `game` as a list of options makes one build for each: the first is what comes back, with the others on it
+   * (`further`), each the very build it would be alone. `clips` keeps the named clips with it as this character
+   * plays them (`GameData.clips`), so that one made from the build has them without baking. `packGame` takes all of it.
    */
-  static gameData(config: FlexoidConfig, game: GameOptions | boolean = true, faceResolution?: number, out: CarryId[] | 'all' = []): GameData {
+  static gameData(config: FlexoidConfig, game: GameOptions | GameOptions[] | boolean = true, faceResolution?: number, out: CarryId[] | 'all' = [], clips: ClipName[] = []): GameData {
     const f = new Flexoid(config, { game: game || true, faceResolution, out: out === 'all' ? [] : out });
     // 'all': every thing the outfit keeps as an object of its own, as a game that has them drawn and put away wants them
     if (out === 'all') f.thingsOut();
     const data = f.data!;
+    if (f.ladder.length > 1) data.further = f.ladder.slice(1).map((_, i) => f.setLevel(i + 1).data!);
+    if (clips.length) data.clips = f.clipData(clips);
     f.dispose();
     return data;
   }
@@ -282,11 +352,13 @@ export class Flexoid {
    * carry points and things, and is from then on a character like any other: a change builds it again, in the
    * `worker` if it has one. For a game that has things drawn and put away, make the build with them out
    * (`Flexoid.gameData(config, game, undefined, 'all')`), or the first draw builds the character again without its sword.
+   * A build that carries further levels gives a character with all of them (`levels`, `setLevel`), the first shown;
+   * one that carries clips plays those as they were kept.
    */
   static fromGameData(data: GameData, opts: { worker?: BuildWorker } = {}): Flexoid {
-    const from = data.source;
-    if (!from) throw new Error('This game build does not say what it was made from (it is from before `source`): make it again with Flexoid.gameData');
-    return new Flexoid(from.config, { game: from.game, faceResolution: from.face, out: from.out as CarryId[], worker: opts.worker, data });
+    const from = data.source, builds = [data, ...(data.further ?? [])];
+    if (builds.some((d) => !d.source)) throw new Error('This game build does not say what it was made from (it is from before `source`): make it again with Flexoid.gameData');
+    return new Flexoid(from!.config, { game: builds.map((d) => d.source!.game), out: from!.out as CarryId[], worker: opts.worker, data });
   }
 
   /**
@@ -467,10 +539,25 @@ export class Flexoid {
     const key = this.clipKey(name, mirror);
     let clip = this.clips.get(key);
     if (!clip) {
-      clip = this.borrowed(name, mirror) ?? bakeClip(name, this.rig, undefined, this.kept, mirror, this.swept);
+      clip = this.ownClip(name, mirror) ?? this.borrowed(name, mirror) ?? bakeClip(name, this.rig, undefined, this.kept, mirror, this.swept);
       this.clips.set(key, clip);
     }
     return clip;
+  }
+
+  /**
+   * Clips as this character plays them, as plain arrays: to keep with its game build (`GameData.clips`; `Flexoid.gameData`
+   * does it when given the names), so that a character made from the build has them without baking. Worth it for the
+   * clips that are a body's own even where clips are shared (`clipsFrom`): one that sits, one that takes a thing from
+   * the body, one done at a table. Each is the way round this character plays it (`mirror`).
+   */
+  clipData(names: ClipName[]): ClipData[] {
+    return names.map((name) => ((mirror) => clipData(this.getClip(name, mirror), mirror))(this.mirrors(name)));
+  }
+  /** A clip that came with the build, while it is still of this body and of where this outfit keeps its things. */
+  private ownClip(name: ClipName, mirror: boolean): AnimationClip | null {
+    const o = this.own;
+    return (o && o.rig === this.rigVersion && o.kept === this.keptVersion && o.clips.get(name + (mirror ? '~' : ''))) || null;
   }
 
   /**
@@ -700,7 +787,8 @@ export class Flexoid {
       // a game build has them from its bake: it is made again with them, unless it was made so
       if (!this.game) this.layFace();
       else if (!this.game.face) {
-        this.game = { ...this.game, face: true };
+        this.ladder = this.ladder.map((l) => ({ ...l, game: { ...l.game, face: true } }));
+        this.game = this.ladder[this.at].game;
         this.rebuild();
       } else if (this.data?.eye) this.live.eyeAt.fromArray(this.data.eye);
       this.live.refresh();
@@ -1218,12 +1306,18 @@ export class Flexoid {
       return;
     }
     this.stale = false;
-    const sent = (this.sent = { id: ++asked, body: this.body });
+    const sent = (this.sent = { id: ++asked, body: this.body, rev: this.rev, at: this.at });
     // sent when the caller is done, so several changes made in a row are one build
     queueMicrotask(() => {
       if (this.sent !== sent) return;
       this.stale = false;
-      sent.body = { ...this.body };
+      // (a level asked for and left again in the same breath needs no build)
+      if (this.shown?.rev === this.rev && this.shown.at === this.at) {
+        this.sent = null;
+        for (const w of this.waiting.splice(0)) w.resolve(this);
+        return;
+      }
+      Object.assign(sent, { body: { ...this.body }, rev: this.rev, at: this.at });
       // a thing that is out as an object is out there too: its part built without it, and the thing baked by itself
       this.worker!.postMessage({ flexoid: 'build', id: sent.id, config: this.toJSON(), game: this.game, face: this.faceSize, out: [...this.out] });
     });
@@ -1232,16 +1326,21 @@ export class Flexoid {
   private onBuilt = (e: { data: any }): void => {
     const m = e.data;
     if (!this.sent || m?.flexoid !== 'built' || m.id !== this.sent.id) return;
-    const { body } = this.sent;
+    const { body, rev, at } = this.sent;
     this.sent = null;
-    if (m.data) {
+    if (m.data && at !== this.at) {
+      // of a level that is shown no more: at hand for when it is, if it is of the character as it is now
+      if (rev === this.rev && !this.parked.has(at)) this.parked.set(at, { data: m.data });
+    } else if (m.data) {
       // skeleton, meshes and clip change together, so the character is whole at every frame
       const newRig = this.fit(body);
-      this.show(m.data);
+      this.show({ data: m.data }, rev);
       this.refreshThings(null);
       this.settle(newRig);
     }
-    if (this.stale) return this.ask();
+    // (a level asked for and left again while another was on its way needs no build)
+    if (this.stale && !(this.shown?.rev === this.rev && this.shown.at === this.at)) return this.ask();
+    this.stale = false;
     const waiting = this.waiting.splice(0);
     if (m.data) for (const w of waiting) w.resolve(this);
     else {
@@ -1251,20 +1350,55 @@ export class Flexoid {
     }
   };
 
-  /** Put a game build in the scene in place of the one before. */
-  private show(data: GameData): void {
-    const built = gameMeshes(data);
+  /** Put a game build in the scene in place of the one before: one just made, or one of another level that was at hand, with its meshes if it was shown before. */
+  private show(next: Parked, rev = this.rev): void {
+    const { data } = next, was = this.shown;
+    // the build shown so far stays at hand if it is another level of the character as it is now
+    if (was && this.data && was.at !== this.at && was.rev === this.rev && rev === this.rev) {
+      const meshes = new Map<string, SkinnedMesh>();
+      for (const key of GAME_MESHES) {
+        const mesh = this.meshes.get(key);
+        if (!mesh) continue;
+        this.object.remove(mesh);
+        this.meshes.delete(key);
+        meshes.set(key, mesh);
+      }
+      this.parked.set(was.at, { data: this.data, meshes, baked: this.baked });
+    } else for (const g of this.baked.values()) g.dispose();
     this.data = data;
-    this.gameStats = built.stats;
+    this.shown = { rev, at: this.at };
+    this.gameStats = data.stats;
     this.setCarry(data.carry ?? []);
-    for (const [key, m] of [['game_opaque', built.opaque], ['game_glass', built.glass], ['game_face', built.face]] as const) {
-      if (m) this.place(key, m.geometry, m.material);
-      else this.drop(key);
+    if (next.meshes) {
+      for (const key of GAME_MESHES) this.drop(key);
+      for (const [key, mesh] of next.meshes) {
+        this.object.add(mesh);
+        this.meshes.set(key, mesh);
+      }
+      this.baked = next.baked!;
+    } else {
+      const built = gameMeshes(data);
+      for (const [key, m] of [['game_opaque', built.opaque], ['game_glass', built.glass], ['game_face', built.face]] as const) {
+        if (m) this.place(key, m.geometry, m.material);
+        else this.drop(key);
+      }
+      // the things that are out: `refreshThings`, which every build ends with, hangs them on their groups
+      this.baked = new Map(built.things.map((t) => [t.id, t.geometry]));
     }
-    // the things that are out: `refreshThings`, which every build ends with, hangs them on their groups
-    this.baked = new Map(built.things.map((t) => [t.id, t.geometry]));
     if (data.eye) this.live?.eyeAt.fromArray(data.eye);
     this.live?.refresh();
+  }
+
+  /** The builds of the other levels are of the character as it was: gone, and every build asked for before this is stale. */
+  private forget(): void {
+    this.rev++;
+    for (const p of this.parked.values()) this.discard(p);
+    this.parked.clear();
+  }
+
+  private discard(p: Parked): void {
+    for (const mesh of p.meshes?.values() ?? []) this.disposeMesh(mesh);
+    for (const g of p.baked?.values() ?? []) g.dispose();
   }
 
   private drop(key: string): void {
@@ -1317,23 +1451,35 @@ export class Flexoid {
     return { c, worn };
   }
 
-  private level(slot: SlotId, sel: PartSelection): number {
+  private wearLevel(slot: SlotId, sel: PartSelection): number {
     return slot === 'hair' || slot === 'beard' ? 0 : Math.max(0, CONDITIONS.indexOf(sel.condition ?? this.condition));
   }
 
   /**
    * Regenerate the meshes from the current configuration. With a worker this
-   * only asks for them: see `ready`.
+   * only asks for them: see `ready`. Of several levels, the one shown; the others when they are next shown.
    */
   rebuild(): this {
+    this.forget();
+    return this.build();
+  }
+
+  /** Make the build of the level shown, or show the one that was given. */
+  private build(): this {
     const given = this.given;
     this.given = null;
     if (given) {
       // a finished build of this configuration: shown as it is
       const newRig = this.fit(this.body);
-      if (given.source && given.source.skeleton !== this.stance.skeleton) throw new Error('The game build given is of another body than this configuration makes');
+      const of = (d: GameData) => JSON.stringify([d.source?.config, d.source?.out]);
+      for (const d of [given, ...(given.further ?? [])]) {
+        if (d.source && d.source.skeleton !== this.stance.skeleton) throw new Error('The game build given is of another body than this configuration makes');
+        if (of(d) !== of(given)) throw new Error('The further levels of the game build given are of another character than the first');
+      }
       this.takeAid();
-      this.show(given);
+      this.show({ data: given });
+      // the clips that came with it are baked for this skeleton and these carry points, and its own while it has them
+      if (given.clips?.length) this.own = { rig: this.rigVersion, kept: this.keptVersion, clips: new Map(given.clips.map((c) => [c.name + (c.mirror ? '~' : ''), clipOf(c)])) };
       this.refreshThings(null);
       this.settle(newRig);
       return this;
@@ -1364,7 +1510,7 @@ export class Flexoid {
     const apart = !!pieces && gameSettings(this.game!, this.detail).thing > 0;
     for (const [slot, def, sel] of worn) {
       if (slot === 'hair' && c.hideHair) continue;
-      const level = this.level(slot, sel);
+      const level = this.wearLevel(slot, sel);
       stays.add(slot);
       c.filled = sel.filled !== false;
       // what keeps a thing is worn on the side of the hand that takes it
@@ -1483,7 +1629,7 @@ export class Flexoid {
       const set = gameSettings(this.game!, this.detail);
       // the face shapes are laid over the pieces, and the bake carries them along
       if (set.face) this.layFace((prefix) => pieces.filter((p) => p.key.startsWith(prefix)).map((p) => new Mesh(p.geometry, p.material)));
-      const data = bakeGameData(pieces, K, set);
+      const data = bakeGameData(pieces, K, set, BONE_NAMES.flatMap((b) => this.rig.joints[b].toArray().map((x) => x * K)));
       for (const p of pieces) {
         p.geometry.dispose();
         p.material.dispose();
@@ -1492,7 +1638,7 @@ export class Flexoid {
       const eye = this.headGrid?.eye, head = this.rig.joints.Head;
       if (eye) data.eye = [0, (eye.centreL.y - head.y) * K, (eye.centreL.z + eye.radius - head.z) * K];
       data.source = { config: this.toJSON(), game: { ...this.game! }, face: this.faceSize, out: [...this.out], skeleton: this.stance.skeleton };
-      this.show(data);
+      this.show({ data });
     } else {
       this.setCarry(carried);
       for (const key of [...this.meshes.keys()]) if (!seen.has(key)) this.drop(key);
@@ -1608,7 +1754,7 @@ export class Flexoid {
     const def = sel && getPart(slot, sel.id);
     if (!sel || !def) return [];
     const { c } = this.context();
-    const level = this.level(slot, sel);
+    const level = this.wearLevel(slot, sel);
     // the thing itself is the same whichever side it is worn on: built as the part has it, unmirrored
     const from = this.flips(def, sel) ? mirrorCarry(id) : id;
     c.b = new MeshBuilder();
@@ -1654,9 +1800,11 @@ export class Flexoid {
   /** Dispose of a thing's meshes, and unless `keep`, take it from wherever it is. */
   private scrap(g: Group, keep = false): void {
     for (const m of [...g.children] as Mesh[]) {
-      m.geometry.dispose();
-      // a baked thing is drawn with the figure's material, which goes with the figure
-      if (!m.name.startsWith('thing_')) (m.material as MeshStandardMaterial).dispose();
+      // a baked thing is its level's, geometry and the figure's material: both go with the build
+      if (!m.name.startsWith('thing_')) {
+        m.geometry.dispose();
+        (m.material as MeshStandardMaterial).dispose();
+      }
       g.remove(m);
     }
     if (!keep) g.removeFromParent();
@@ -1742,6 +1890,9 @@ export class Flexoid {
     this.mixer.stopAllAction();
     for (const mesh of this.meshes.values()) this.disposeMesh(mesh);
     this.meshes.clear();
+    for (const g of this.baked.values()) g.dispose();
+    for (const p of this.parked.values()) this.discard(p);
+    this.parked.clear();
     for (const g of this.things.values()) this.scrap(g);
     this.things.clear();
     this.skeleton.dispose();

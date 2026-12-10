@@ -35,7 +35,7 @@ npm run dev -- --port 5173 --strictPort
 node scripts/shot.cjs spec.json out.png
 ```
 
-Use `PORT=5181 node scripts/shot.cjs …` for a server on another port. Console errors and warnings of the page are printed; `TIMEOUT` means the page never finished (usually an exception while building a character: read the errors above it); a `page.goto: Timeout` before anything else means the sheet took more than 30 s to build: split it. Two lines are normal with the software renderer and can be ignored: a `PCFSoftShadowMap has been removed` warning and a `GPU stall due to ReadPixels` driver message.
+Use `PORT=5181 node scripts/shot.cjs …` for a server on another port. Console errors and warnings of the page are printed; `TIMEOUT` means the page never finished (usually an exception while building a character: read the errors above it); a `page.goto: Timeout` before anything else means the sheet took more than 30 s to build: split it, or give it longer with `WAIT=240` (seconds, for the page and for the sheet; a grade sheet of six presets needs it). Two lines are normal with the software renderer and can be ignored: a `PCFSoftShadowMap has been removed` warning and a `GPU stall due to ReadPixels` driver message.
 
 The spec:
 
@@ -67,7 +67,8 @@ The spec:
 | `fov` | the camera's angle of view in degrees; a small one (14) from as much further off shows a head without the big nose of a close lens | 30 |
 | `roll` | the camera turned about its line of sight, degrees: a head held to one side, as a reference picture has it | 0 |
 | `detail` | overrides the config's detail | – |
-| `game` | `true` or a `GameOptions` object: the game build instead of the full one | – |
+| `game` | `true` or a `GameOptions` object: the game build instead of the full one; a list of them gives the character levels | – |
+| `level` | with `game` as a list: the level changed to once the clip, the face and the hands are set (a list: one after the other) | the first |
 | `worker` | with `game`: have it built in a real worker (`src/worker.ts`), as a page that must not stall would | – |
 | `hold` | test props in the hands, by name from `demo/props.ts`: `{ "R": "hammer", "L": "bow" }`; `"fingers": false` leaves the hands to the clip | – |
 | `mirror` | `true` plays the clip the other way round, left for right | – |
@@ -194,6 +195,7 @@ node scripts/dev/workshop-shot.cjs /tmp/workshop.png 1380 900 dark
 | `game build` | one mesh and one texture on budget, glass apart, a smaller budget, atlas and skeleton, the same result every time on every body and at every wear level, changes in place; the four levels and their options; level 0 keeps the full build's mesh, tiles and shine, on every body and at every wear level; a surface drawn twice does not hide itself; with `face` the shapes come through the thinning in a mesh of their own (`game_face`: the same material, the figure's mesh without a shape), at every level, and a build without them is as it was |
 | `live changes` | a character changed step by step (parts, condition, colours, face, body, whole configurations) is byte for byte the one a fresh build of the same configuration gives; only the pieces a change touches are drawn again, and the shadows on the ones that stayed are laid again; clothes leave the skeleton and the running clip alone, a body slider re-bakes the clip where it was; what hangs over a skirt and what lies on a bust is drawn again with the part it asked about, and what asked nothing stays; a game build lets go of its textures when it changes |
 | `worker` | a game build made through `localWorker` is the same character as one built directly, at levels 0 and 1; the bake hands its arrays over and keeps none; the old build and its skeleton stay until the new one is in, changes made together are one build, and changes during a build are one more; a failed build rejects `ready`, the next one works, and an answer for a disposed character is dropped; the face shapes are made there too once `expression` is asked for; a build kept as bytes (`packGame`, from a block that does not lie on four bytes) is the same character with nothing built, its things out, its eyes where the head has them, a draw handing its thing over with no build, and the next change built as always; a build of another body, one given without `game` and bytes that are no build are refused |
+| `levels` | a list of options gives one build for each, each the build it would be alone, in one block; a character from it changes level mid-run with a sword in the hand and a face on, and the pose, the clip, the grip and the face shapes are where they were, the sword the new level's; going back shows the very meshes it had, with no texture let go until the character is disposed of; a level that is not at hand is built, and after a change the others are built again when shown; with a worker the level shown stays until the one asked for arrives, one left before it was sent is not built and one left while it was made is kept; clips kept with a build are played from its arrays and equal a bake, through shared clips and a change of colour, until the body or the carry points change |
 | `export` | a GLB has one skeleton, skinned meshes and the animations asked for; a game build is one mesh on 47 bones, with a track for a helper bone only where something hangs on it; level 0 goes out with its three textures and the surface numbers, which can be left out; merging, quantizing and the face options do what they say and leave the character as it was; shared clips fit other bodies, also read back from a file; a game file keeps the face shapes (as lists of what moves, equal to the shapes written out in full, with the rest of the file untouched), the grip points and what each clip says of itself; a fitted clip keeps that too, but for where it sits; a character takes its clips from another or from a loaded set (`clipsFrom`), fitted and asked for once, with the other's very tracks above the hips; where it sits, where its sword hangs and the gait that swings the scabbard are its own bakes; what the other has not got is baked; a playing clip goes on through the change, bodies with one skeleton have the same clip, and `clipsFrom(null)` bakes again |
 | `a way round what is solid` | `wayRound` goes straight where nothing is in the way and by the corners where something is, the body's room clear of it and by the short way; a place right up against a solid is still gone to, what is too low or overhead is not in the way; `keepOut` puts a spot out of a box or a post by the short way; from a start right up against something no leg goes further in, into a gap narrower than a body is held it goes round, and a big body goes on along a gap it just fits |
 | `flexoids that act` | a `Performer` goes to a place round a table and faces the way asked once there, never in the table; turns round first where the way lies behind, turns to face another, shuffles a small turn with no clip; two sent through each other go round and both arrive; the look is shared between eyes, head and chest, the eyes making up what the head is off by, and is let go behind; one who walks by is followed; a hand goes to a point and stays, the trunk leaning only where the arm is short, and both are given back; a clip is played out and the stance comes back, one that ends in another stays there, a looping clip is a stance, and one who sits is not moved |
@@ -243,6 +245,18 @@ npx tsx scripts/dev/stray.ts top
 measures, for every part alone on three bodies at three wear levels, how far its furthest vertex is from the bare body, and counts non-finite vertices. It catches the buckle that ended up a metre away because a unit vector was used as an offset. Capes, staffs and wide brims are legitimately far out, so read the list with the limit in mind (`npx tsx scripts/dev/stray.ts hat/cap 0.3` for one part and another limit).
 
 ```bash
+npx tsx scripts/dev/through.ts parka/cargo Run,Walk,Idle '{"hips":1.3}'
+```
+
+measures what of the trousers (or of the skin) comes through a top round the hips, at eight moments of each clip: rays go in at the trunk from all round, and one that meets what is under before the top that covers it is counted, by the side of the body, with the deepest place. A knee lifted in front of the body and the arms are not counted. It is how a jacket's tails were found to let a cheek through behind in a stride, on every body; a test holds the back of two jackets to nothing through (`catalogue`, "keeps the seat of the trousers"). What is left in front in a run is the thigh lifted at the crease of the hip.
+
+```bash
+npx tsx scripts/dev/seen.ts parka/cargo Run,Sprint,Walk '{"hips":1.1}' 1,2,3
+```
+
+asks it of a game build, by drawing. The figure goes into a depth buffer from behind and from behind either shoulder at eight moments of each clip, and the pixels are counted that show trousers which stand behind the top's skirt as the figure is built: for the full build, whose figure is what a stride shows under a lifted hem, and for each level beside it, with how far inside its full form the level's skirt stands. A level that shows much more than the full build has its top thinned to somewhere else than its trousers. Judge by this and not by one frame: every small change to the thinning trades one sliver for another in any single picture.
+
+```bash
 npm i --no-save gltf-validator
 ```
 
@@ -274,7 +288,7 @@ A level is judged by what it loses, not by its triangle count. `scripts/dev/lod-
 
 ```bash
 npx tsx scripts/dev/lod-grade.ts spec /tmp/g0- '{"lod":0}'
-for f in /tmp/g0-*.json; do node scripts/shot.cjs $f ${f%.json}.png; done
+for f in /tmp/g0-*.json; do WAIT=240 node scripts/shot.cjs $f ${f%.json}.png; done
 npx tsx scripts/dev/lod-grade.ts score /tmp/g0-
 ```
 

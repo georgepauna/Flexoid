@@ -3,6 +3,7 @@ import { ACESFilmicToneMapping, AgXToneMapping, BufferGeometry, DirectionalLight
 import '../src/node';
 import { BONE_NAMES, exportGLB, Flexoid, FlexoidConfig, heldShader, inkRole, inkRoles, listParts, PaintHold, PRESETS, SLOTS, unAces } from '../src';
 import { BODIES, check } from './kit';
+import { through } from '../scripts/dev/through';
 
 describe('look', () => {
   it('bakes painted shading into vertex colours, as bytes', () => {
@@ -91,6 +92,19 @@ describe('look', () => {
     }
     expect(shared).toBeGreaterThan(20);
     f.dispose();
+  });
+
+  it('keeps the seat of the trousers under the tails of a jacket, standing and in a stride', () => {
+    // (behind, the tails move by the share of the thighs that the seat under them has: with the thighs alone, a cheek came through)
+    for (const [top, bottom, body] of [['parka', 'cargo', {}], ['suit', 'jeans', { hips: 1.3, belly: 0.6, seat: 1.5 }]] as const) {
+      const f = new Flexoid({ body, parts: { top, bottom } }, { faceResolution: 64 });
+      for (const clip of ['TPose', 'Walk', 'Run'] as const) {
+        const t = through(f, clip, clip === 'TPose' ? [0] : [0.15, 0.4, 0.65, 0.9], 10);
+        expect(t.rays, `${top}, ${clip}: the tails are there`).toBeGreaterThan(300);
+        expect(t.by[2], `${top} over ${bottom}, ${clip}: through the back (${t.where})`).toBe(0);
+      }
+      f.dispose();
+    }
   });
 });
 
