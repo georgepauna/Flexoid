@@ -51,7 +51,7 @@ export type { Hand, HoldOptions } from './hold';
 export { BOTTLE, describeProps, GAUGE, getProp, listProps, makeProp, PALM, PROP_IDS, propFingers, TELESCOPE } from './props';
 export { eyeOf, mouthOf } from './body/head';
 export type { PropDef, PropDraw, PropId, PropOptions } from './props';
-export { bestGrip, graspsFor, gripOn, handled, handlingOf, handOn, handOpen, handPads, pointFor, spot, thingTurn, weightOf } from './handling';
+export { bestGrip, graspsFor, gripOn, handled, handlingOf, handLaid, handOn, handOpen, handPads, laidGap, pointFor, spot, thingTurn, weightOf } from './handling';
 export { bareNails } from './materials';
 export type { Grasp, Grip, HandleGrasp, Handling, HandShape, P3, Pads, SpotGrasp } from './handling';
 export { CARRY_IDS, CARRY_NAMES, carryPoints, carryTurn, HUNG, ITEM, mirrorCarry, mirrorKept, nearHand, SLEEVED } from './carry';

@@ -196,7 +196,7 @@ handled(cup, {
   level: true,              // carried the right way up
 });
 handled(bat, { grasps: [{ handle: [0, 0, 0], thick: 0.038, round: true }] });   // or a handle the fist closes round
-handled(burger, { grasps: [{ thumb: [-0.052, -0.03, 0], fingers: [-0.012, 0.041, 0], palm: [-1, 0, 0], round: true, flat: true }], mouth: [0.056, 0, 0] });   // flat: the fingers laid on top, the thumb underneath; not level: it goes as the hand does
+handled(burger, { grasps: [{ thumb: [-0.03, -0.034, -0.025], fingers: [-0.052, 0.036, -0.025], palm: [-1, 0, 0], round: true, flat: true }], mouth: [0, 0.004, -0.065], tip: 8, base: [0, -0.039, 0], level: true });   // flat: the four fingers laid across the top, the thumb underneath, the palm behind its edge
 handled(rail, { grasps: [{ handle: [0, 0, 0], thick: 0.022, either: true }] });   // either way round: the hand takes it palm down
 handled(briefcase, { grasps: [{ handle: [0, 0, 0], thick: 0.022, either: true, round: true, arc: 100 }] });   // a handle that turns in the fist, taken from above or from either side of it (the case is on its +Z side)
 
@@ -204,7 +204,7 @@ f.hold(cup, 'L');           // in the hand by its grasp, the fingers opened to t
 f.hold(cup, 'L', { ease: 0.2 });   // from where it lies into the hand over that long, with no jump
 ```
 
-Points are in the thing's own space, metres: +Y up, +X its left, +Z away from whoever holds it. The spots are for a right hand and mirrored for a left. A flexoid in a `Cast` (below) does the rest with them: the hand opens on its way to the spots and closes there, a `level` thing is carried upright whatever the body does, `Drink` and `Eat` go with the hand that holds it and bring its `mouth` to the lips wherever the head is turned, and `put` stands it on its `base`. The hand is a clamp along its own length, the thumb nearer the wrist: spots up to 8 or 9 cm apart across a thing's side suit it (a cup round its side, a burger by a chord near its rim), fingers on top with the thumb underneath do not.
+Points are in the thing's own space, metres: +Y up, +X its left, +Z away from whoever holds it. The spots are for a right hand and mirrored for a left. A flexoid in a `Cast` (below) does the rest with them: the hand opens on its way to the spots and closes there, a `level` thing is carried upright whatever the body does, `Drink` and `Eat` go with the hand that holds it and bring its `mouth` to the lips wherever the head is turned, and `put` stands it on its `base`. Round a thing the hand is a clamp along its own length, the thumb nearer the wrist: spots up to 8 or 9 cm apart across a thing's side suit it (a cup round its side, a wide thing by a chord near its rim). With `flat` the four fingers lie across the top and the thumb is underneath: `fingers` is where the first joint of the index finger lies, the fingers run on from there away from `palm`, and `thumb` is a spot on the underside that says how thick the thing is (up to 7 or 8 cm). What lies on a table has nothing under it, so such a thing is taken and put down with the hand laid over it and the thumb beside it; the thumb comes under as it is lifted.
 
 A thing that says nothing is made the way the character is made, in metres, with its origin where the hand takes it:
 
