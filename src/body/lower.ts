@@ -32,12 +32,20 @@ export interface LowerOpts {
   /** What is laid over a point of the left leg, and of the left foot: the right side is their mirror image. */
   leg: At;
   foot: At;
+  /** Where a bare foot stops for its toes, which are a skin of their own that it is sewn to (t on the foot): none, and it runs to its end. */
+  toes?: number;
 }
 
 /** A leg's first stretch on show: where it ends (t on the leg), and whether a whole bare foot follows. */
 export interface Shown {
   to: number;
   foot: boolean;
+}
+
+/** The ring a grid ends in, point by point, and its first point a second time, where the grid closes on itself. */
+export interface End {
+  ring: number[];
+  again: number;
 }
 
 /** One row of the left side, front to back round the outside: n + 1 points, each with its weights. */
@@ -347,7 +355,7 @@ export function lower(c: Ctx, o: LowerOpts) {
     own(foot, tArch, Math.PI, -2 * Math.PI, azF);
     const nf = Math.max(6, Math.round(18 * c.detail));
     for (let i = 1; i < nf; i++) out.push(fan(i / nf));
-    for (const tt of foot.stations(tArch, 1, 30 * c.detail)) out.push(sole(tt));
+    for (const tt of foot.stations(tArch, o.toes ?? 1, 30 * c.detail)) out.push(sole(tt));
     return out;
   };
 
@@ -358,8 +366,13 @@ export function lower(c: Ctx, o: LowerOpts) {
     return m;
   };
 
+  /** The ring a foot that stops for its toes ends in, and its first point a second time, where the grid closes. */
+  const ends: { L?: End; R?: End } = {};
+  const end = (base: number, C: number, R: number, first: number, step: number): End => ({ ring: Array.from({ length: n }, (_, j) => base + (R - 1) * C + first + step * j), again: base + (R - 1) * C + first + step * n });
+
   return {
     n,
+    ends,
     /** Where on a leg the hips end (t on the leg): the trunk's grid has the legs at least this far down. */
     below: leg.tOf(d.hipY - yLo),
     /**
@@ -369,8 +382,8 @@ export function lower(c: Ctx, o: LowerOpts) {
     trunk(sink: Sink, top: number, l: Shown, r: Shown): number {
       const feet = l.foot && r.foot;
       const rows: Row[] = torso.stations(torso.tOf(yA), top, (tt) => o.rows(tt) * c.detail).reverse().map(trunk);
-      const end = feet ? 1 : Math.min(l.to, r.to);
-      const legs = down(leg.tOf(d.hipY - yLo), end, feet);
+      const to = feet ? 1 : Math.min(l.to, r.to);
+      const legs = down(leg.tOf(d.hipY - yLo), to, feet);
       const z = zone(rows[rows.length - 2].c.y - yA, legs.length > 1 ? legs[0].c.y - legs[1].c.y : leg.length / (84 * c.detail));
       const parted = rows.length + z.parted;
       rows.push(...z.rows);
@@ -401,7 +414,8 @@ export function lower(c: Ctx, o: LowerOpts) {
       const g = sink.grids.length / 3 - 1;
       sink.frame.push(g, 1, n, g, 1, n + 1);
       seamless(sink, base, R, C, n, parted, P);
-      return end;
+      if (feet && o.toes !== undefined) (ends.L = end(base, C, R, 0, 1)), (ends.R = end(base, C, R, C - 1, -1));
+      return to;
     },
     /** One leg by itself, from `from` (t on the leg) down: `sgn` 1 for the left, -1 for the right. */
     leg(sink: Sink, sgn: number, from: number, to: number, withFoot: boolean): void {
@@ -415,7 +429,9 @@ export function lower(c: Ctx, o: LowerOpts) {
           H[a] = sgn * (w.p[q] - w.c.x); H[a + 1] = w.p[q + 1] - w.c.y; H[a + 2] = w.p[q + 2] - w.c.z;
         }
       });
+      const base = sink.count;
       addGrid(sink, R, n, P, (i, j) => (sgn > 0 ? rows[i].s[j] : mirror(rows[i].s[j])), { closed: true, hint: H });
+      if (withFoot && o.toes !== undefined) ends[sgn > 0 ? 'L' : 'R'] = end(base, n + 1, R, 0, 1);
     },
   };
 }

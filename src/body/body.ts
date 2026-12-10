@@ -12,6 +12,7 @@ import { buildHeadGrid, drawEar, drawHead, eyePlace, FE, HeadGrid, noseTip } fro
 import { shoulderSkin, shoulderBlend } from './shoulder';
 import { lower } from './lower';
 import { bareHand, HAND_FINE } from './hand';
+import { bareFoot, toeBox, toeCut, toes } from './foot';
 
 export interface FaceOptions {
   mouth: 'smile' | 'neutral' | 'frown' | 'open';
@@ -111,20 +112,23 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
   const torsoSpans = visible(covers, 'torso');
   const legSpans = { L: visible(covers, 'legL'), R: visible(covers, 'legR') };
   const bareFeet = { L: wholly(visible(covers, 'footL')), R: wholly(visible(covers, 'footR')) };
+  // in a fine build a bare foot stops short of its toes, and its front is their skin
+  const toeEnd = c.detail >= HAND_FINE ? toeCut(c) : null;
   const legForm = (sgn: number) => ((a, b) => (p: Vector3) => (a(p), b(p)))(legAnatomy(c, sgn), malleoli(c, sgn));
-  const low = lower(c, { n: Math.max(4, Math.round(c.n(88) / 2)), rows: torsoRows, warp: (p, th, tt) => torsoWarp(p, 0, th, tt), skin: shSkin.torso, soft: form.soft, hip, leg: legForm(1), foot: bareFoot(c, 1) });
+  const low = lower(c, { n: Math.max(4, Math.round(c.n(88) / 2)), rows: torsoRows, warp: (p, th, tt) => torsoWarp(p, 0, th, tt), skin: shSkin.torso, soft: form.soft, hip, leg: legForm(1), foot: bareFoot(c, 1), toes: toeEnd?.t });
   // Bare from the waist to below the crotch, the trunk and the legs are one skin: the torso's stretch that reaches
   // the crotch is drawn with both legs as far down as both are on show. Where something is worn over the join,
   // each is drawn by itself as far as it shows, as what is worn there is.
   const joined = !!torsoSpans.length && torsoSpans[0][0] < 1e-3 && t.torso.sOf(torsoSpans[0][1]) > d.hipY + 0.09 && [legSpans.L, legSpans.R].every((g) => !!g.length && g[0][0] < 1e-3 && g[0][1] > low.below + 0.02);
   const legEnd = (s: 'L' | 'R', to: number) => ({ to, foot: to > 1 - 1e-3 && bareFeet[s] });
-  // The body is one skin: an arm is sewn to the trunk it comes out of, and a hand to its forearm (`weld`). In a build
-  // that is thinned to a budget afterwards each still lies on the other, and the weld is made in what is left of them.
+  // The body is one skin: an arm is sewn to the trunk it comes out of, a hand to its forearm and a foot to its toes
+  // (`weld`). In a build that is thinned to a budget afterwards each still lies on the other, and the weld is made in
+  // what is left of them. `under`: what of the one is inside the other; `again`: the ring's first point a second
+  // time, where its grid closes.
   const sink = c.m(skin), sewn = c.headDetail === null;
-  const sew = (ring: number[], on: { from: number; to: number }, tube: Tube, warp: Warp) => {
-    on.to -= weld(sink, ring, on.from, on.to, within(tube, warp, 0.0015), !sewn);
-    // (the ring's first point is drawn a second time, where its grid closes)
-    for (let k = 0; k < 3; k++) sink.nor[(ring[ring.length - 1] + 1) * 3 + k] = sink.nor[ring[0] * 3 + k];
+  const sew = (ring: number[], on: { from: number; to: number }, under: (p: Vector3) => boolean, again = ring[ring.length - 1] + 1) => {
+    on.to -= weld(sink, ring, on.from, on.to, under, !sewn);
+    for (let k = 0; k < 3; k++) sink.nor[again * 3 + k] = sink.nor[ring[0] * 3 + k];
   };
   const trunk = { from: sink.idx.length, to: 0 };
   const legsDone = joined ? low.trunk(sink, torsoSpans[0][1], legEnd('L', legSpans.L[0][1]), legEnd('R', legSpans.R[0][1])) : 0;
@@ -232,7 +236,7 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
       });
       const [base, R, C] = sink.grids.slice(-3);
       const row = (i: number) => Array.from({ length: C - 1 }, (_, j) => base + i * C + j);
-      if (cutHere) sew(row(0), trunk, tube, form);
+      if (cutHere) sew(row(0), trunk, within(tube, form, 0.0015));
       if (endHere) last = row(R - 1);
     }
     return last;
@@ -270,7 +274,7 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
     if (allHand(s)) bareHand(c, skin, 'nail', s, c.has('gloves', 'onhand'));
     if (!allHand(s) || c.detail < HAND_FINE) draw(`hand${s}`, 150, undefined, 28);
     palm.to = sink.idx.length;
-    if (cuff) sew(cuff, palm, t[`arm${s}`], armForm);
+    if (cuff) sew(cuff, palm, within(t[`arm${s}`], armForm, 0.0015));
     // what of a leg the trunk's grid has not drawn; a shin runs on into a bare foot as one skin
     let footDone = joined && legsDone === 1;
     legSpans[s].forEach(([from, to], i) => {
@@ -282,8 +286,14 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
     closeStump(`leg${s}`, legForm(sgn), 36, low.n);
     if (bareFeet[s]) {
       // a whole bare foot gets toes; under a leg that is covered to its end it is the foot's tube by itself
-      if (!footDone) c.loft(skin, `foot${s}`, { from: 0, to: 1, rows: (tt) => (tt < 0.36 ? 90 : 26), cols: 40, warp: bareFoot(c, sgn) });
-      toes(c, skin, s, sgn);
+      let end = low.ends[s];
+      if (!footDone) {
+        c.loft(skin, `foot${s}`, { from: 0, to: toeEnd?.t ?? 1, rows: (tt) => (tt < 0.36 ? 90 : 26), cols: 40, warp: bareFoot(c, sgn) });
+        const [base, R, C] = sink.grids.slice(-3);
+        end = { ring: Array.from({ length: C - 1 }, (_, j) => base + (R - 1) * C + j), again: base + R * C - 1 };
+      }
+      if (toeEnd && end) sew(end.ring, toeBox(c, skin, s), toeEnd.behind, end.again);
+      else toes(c, skin, s, sgn);
     } else draw(`foot${s}`, 14, floor);
   }
 
@@ -730,37 +740,6 @@ function rootOnTorso(c: Ctx): { on: boolean; warp: (p: Vector3) => void; skin: (
   return self;
 }
 
-/** Toe layout, life-size, left foot: [offset outwards from the foot axis, z where it leaves the foot, length, radius]. */
-const TOES: [number, number, number, number][] = [
-  [-0.0295, 0.15, 0.05, 0.0125],
-  [-0.008, 0.151, 0.046, 0.0088],
-  [0.0098, 0.147, 0.042, 0.0084],
-  [0.0265, 0.141, 0.037, 0.008],
-  [0.0415, 0.133, 0.031, 0.0074],
-];
-
-/** Where the toes leave the foot, at a given offset outwards from the foot axis. */
-function toeLine(u: number): number {
-  return 0.151 - 0.018 * smoothstep(-0.008, 0.0415, u) * smoothstep(-0.008, 0.0415, u);
-}
-
-/** Reshapes the foot tube for bare skin: a blunt front for the toes to grow from and a flatter forefoot. */
-function bareFoot(c: Ctx, sgn: number): (p: Vector3) => void {
-  const d = c.d;
-  const ft = d.footLen / 0.272;
-  const cx = d.hipX * sgn;
-  return (p: Vector3) => {
-    const z = p.z / ft;
-    const u = ((p.x - cx) * sgn) / ft;
-    // forefoot thins towards the toes
-    p.y *= 1 - 0.36 * smoothstep(0.09, 0.15, z);
-    // blunt, slanted front
-    const a = toeLine(u) - 0.012;
-    if (z > a) p.z = (a + 0.014 * Math.tanh((z - a) / 0.014)) * ft;
-    if (p.y < 0) p.y = 0;
-  };
-}
-
 /** The bony bumps either side of an ankle. */
 function malleoli(c: Ctx, sgn: number): (p: Vector3) => void {
   const d = c.d;
@@ -772,31 +751,4 @@ function malleoli(c: Ctx, sgn: number): (p: Vector3) => void {
     const inner = Math.exp(-((p.y - d.ankleY - 0.002) ** 2) / (0.013 * 0.013) - (p.z * p.z) / (0.014 * 0.014)) * smoothstep(0.012, 0.03, -dx);
     p.x += sgn * (0.0055 * outer - 0.005 * inner);
   };
-}
-
-/** Five toes, weighted to the foot and toe bones like the foot under them. */
-function toes(c: Ctx, channel: string, side: 'L' | 'R', sgn: number): void {
-  const d = c.d;
-  const ft = d.footLen / 0.272;
-  const foot = c.tube('foot', side);
-  const cx = d.hipX * sgn;
-  const skin: Skin = new Float32Array(BONE_COUNT);
-  TOES.forEach(([u, z0, len, r0], i) => {
-    const r = r0 * ft;
-    const st: [number, number, number][] = []; // distance along the toe, radius, centre height
-    const add = (q: number, k: number, y: number) => st.push([q * len * ft, r * k, r * y]);
-    add(-0.5, 1.12, 1.5);
-    add(-0.1, 1.1, 1.36);
-    add(0.25, 0.92, 1.12);
-    add(0.5, i ? 1.0 : 0.96, i ? 1.12 : 1.0);
-    add(0.72, i ? 0.98 : 1.06, 0.93);
-    const tc = 1 - r0 / len;
-    add(tc, 0.96, 0.9);
-    for (const k of [0.45, 0.75, 0.93]) st.push([(tc * len + r0 * 0.96 * k) * ft, r * 0.96 * Math.sqrt(1 - k * k), r * 0.9]);
-    // toes splay a little outwards from the foot axis
-    const pts = st.map(([q, , y]) => new Vector3(cx + sgn * (u * ft + q * u * 0.16), y, z0 * ft + q));
-    const n = st.length;
-    const at = (f: number) => Math.min(n - 1, Math.max(0, Math.round(f * (n - 1))));
-    sweep(c.m(channel), pts, (f) => [st[at(f)][1] * 0.9, st[at(f)][1] * 1.14], (p) => foot.skin(clamp(foot.tOf(p.z), 0, 1), skin), { caps: true, cols: Math.max(6, Math.round(8 * c.detail)), up: new Vector3(0, 1, 0) });
-  });
 }
