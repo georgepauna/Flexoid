@@ -699,6 +699,52 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
             const n = look[at[a]].nor, m = look[at[b]].nor, v = at[a + 1] * 3, u = at[b + 1] * 3;
             if (at[a] !== at[b] && n[v] * m[u] + n[v + 1] * m[u + 1] + n[v + 2] * m[u + 2] < 0) lift[at[a]][at[a + 1]] = Math.max(lift[at[a]][at[a + 1]], 0.001 * K);
           }
+      // Nor are the two a finger apart any more, each thinned for itself: one keeps a fold the other lost, and the order
+      // held in the thinning has its price and no more. A corner of either face that has the other nearer behind it than
+      // a millimetre and a half, or in front of it, goes its own way until it is clear. (Each moves away from the other,
+      // so what was clear stays clear.) A sheet is its faces and what is rolled round its edge: whatever lies on one of them.
+      const want = 0.0015 * K, most = 0.03 * K, T = new Float64Array(9), sheet = cover.map((_, i) => i);
+      const of = (i: number): number => (sheet[i] === i ? i : (sheet[i] = of(sheet[i])));
+      cover.forEach((c, i) => {
+        for (let k = 0; c.loose && k < c.loose.length * TOUCH; k++) {
+          const t = covered.under[i].tri[k];
+          if (t >= 0 && c.loose[(k / TOUCH) | 0] && cover[field.tri[t]].loose?.[field.tri[t + 1]]) sheet[of(i)] = of(field.tri[t]);
+        }
+      });
+      cover.forEach((c, i) => {
+        if (!c.loose) return;
+        const kept = marks[i].kept, n = look[i].nor, up = lift[i];
+        for (let j = 0; j < cover.length; j++) {
+          if (j === i || !cover[j].loose || of(j) !== of(i)) continue;
+          const q = cover[j].pos, m = look[j].nor, ix = thinned.idx[j], lj = lift[j], free = cover[j].loose!;
+          for (let v = 0; v < kept.length; v++) {
+            if (!kept[v] || !c.loose[v]) continue;
+            const nx = n[v * 3], ny = n[v * 3 + 1], nz = n[v * 3 + 2], px = c.pos[v * 3] + nx * up[v], py = c.pos[v * 3 + 1] + ny * up[v], pz = c.pos[v * 3 + 2] + nz * up[v];
+            let need = 0;
+            for (let t = 0; t < ix.length; t += 3) {
+              if (!free[ix[t]] || !free[ix[t + 1]] || !free[ix[t + 2]]) continue;
+              for (let e = 0; e < 9; e++) T[e] = q[ix[t + ((e / 3) | 0)] * 3 + (e % 3)] + m[ix[t + ((e / 3) | 0)] * 3 + (e % 3)] * lj[ix[t + ((e / 3) | 0)]];
+              const ux = T[3] - T[0], uy = T[4] - T[1], uz = T[5] - T[2], wx = T[6] - T[0], wy = T[7] - T[1], wz = T[8] - T[2];
+              const tx = uy * wz - uz * wy, ty = uz * wx - ux * wz, tz = ux * wy - uy * wx, tt = tx * tx + ty * ty + tz * tz, facing = nx * tx + ny * ty + nz * tz;
+              // the other face looks the other way (as its corners say, whichever way it is wound); where the line through
+              // the corner meets its plane, by how far that is in front
+              let out = 0;
+              for (let e = 0; e < 3; e++) out += m[ix[t + e] * 3] * tx + m[ix[t + e] * 3 + 1] * ty + m[ix[t + e] * 3 + 2] * tz;
+              if (tt < 1e-20 || (out < 0 ? -facing : facing) >= -0.2 * Math.sqrt(tt)) continue;
+              const s = ((T[0] - px) * tx + (T[1] - py) * ty + (T[2] - pz) * tz) / facing;
+              if (s <= -want || s > most) continue;
+              // (over the triangle: seen along the corner's own facing, or along the triangle's)
+              for (const along of [1, 0]) {
+                const d = along ? s : ((px - T[0]) * tx + (py - T[1]) * ty + (pz - T[2]) * tz) / tt;
+                const hx = px + (along ? nx * s : -tx * d) - T[0], hy = py + (along ? ny * s : -ty * d) - T[1], hz = pz + (along ? nz * s : -tz * d) - T[2];
+                const a = ((uy * hz - uz * hy) * tx + (uz * hx - ux * hz) * ty + (ux * hy - uy * hx) * tz) / tt, b = ((hy * wz - hz * wy) * tx + (hz * wx - hx * wz) * ty + (hx * wy - hy * wx) * tz) / tt;
+                if (a >= -1e-3 && b >= -1e-3 && a + b <= 1.001) need = Math.max(need, s + want);
+              }
+            }
+            up[v] += need;
+          }
+        }
+      });
     }
 
     // the points a weld made lie on the limb's own: shaded as those are, and moved with them

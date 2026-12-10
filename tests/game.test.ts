@@ -167,8 +167,9 @@ describe('game build', () => {
   it('keeps a cloak and its lining each on its own side when both are thinned', () => {
     // The two faces are thinned each for itself and are 7 mm apart: where the lining lost a fold the cloth kept, a third
     // of the Knight's cloak was lining from behind. And the cloth turns in to the lining at its edge: with the hem's
-    // last row gone, a triangle of each lay on the other at a corner.
-    for (const [name, lod] of [['Knight', 3], ['Knight', 2], ['Wizard', 3], ['Royal', 3]] as const) {
+    // last row gone, a triangle of each lay on the other at a corner. Held in the thinning, the two still met at a corner
+    // or two (the Wizard at level 2, and the Knight with a millimetre more seat): each is moved clear of the other after it.
+    for (const [name, lod] of [['Knight', 3], ['Knight', 2], ['Wizard', 3], ['Wizard', 2], ['Royal', 3]] as const) {
       const f = new Flexoid(PRESETS[name], { game: { lod } });
       const g = f.getMeshes('game' as any)[0].geometry, ix = g.index!, p = g.getAttribute('position'), n = g.getAttribute('normal'), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight');
       const hangs = (v: number) => [0, 1, 2, 3].reduce((w, k) => w + (/^Cape/.test(BONE_NAMES[si.getComponent(v, k)]) ? sw.getComponent(v, k) : 0), 0) > 0.4;
@@ -195,9 +196,7 @@ describe('game build', () => {
           }
         }
       expect(looked, `${name}, level ${lod}`).toBeGreaterThan(8);
-      // at the turn of the hem the two are a millimetre apart at most, and less over a corner where the other's triangle
-      // is a coarse one (0.34 mm on the Knight at level 2); what this guards against was centimetres the wrong way
-      expect(nearest, `${name}, level ${lod}: the lining is in front of the cloth everywhere`).toBeGreaterThan(0.0002);
+      expect(nearest, `${name}, level ${lod}: the lining is in front of the cloth everywhere`).toBeGreaterThan(0.0005);
       f.dispose();
     }
   });
