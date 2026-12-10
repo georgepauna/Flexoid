@@ -115,6 +115,20 @@ export const SETS: Record<string, () => THREE.Group> = {
   desk: () => group(box(WOOD, 1.1, 0.04, 0.6, 0, 0.72, 0.5), box(mat('#e9e4d4'), 0.21, 0.002, 0.29, -0.03, 0.741, 0.36)),
   // what `Lever` prises open: a crate with its near corner under the claw, the lid standing a little proud of it
   crate: () => group(box(WOOD, 0.6, 0.53, 0.6, 0.63, 0.265, 0.72), box(mat('#8a6a45'), 0.64, 0.035, 0.64, 0.65, 0.575, 0.74)),
+  // what `Prune` cuts: two shoots sticking out of a hedge toward the pruner, each drawn to a hand's breadth and a half past its cut
+  bush: () => {
+    const green = mat('#5d7a3a'), way = new THREE.Vector3(0, -0.25, 0.97).normalize(), len = 0.42;
+    const shoot = (x: number, y: number, z: number) => {
+      const s = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.004, len, 6), green);
+      s.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), way);
+      s.position.set(x, y, z).addScaledVector(way, len / 2 - 0.12);
+      return s;
+    };
+    const leaves = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), green);
+    leaves.position.set(0, 0.86, 0.9);
+    leaves.scale.set(1.6, 2.7, 0.8);
+    return group(leaves, shoot(0.06, 1.04, 0.43), shoot(-0.03, 1.18, 0.43));
+  },
 };
 
 /**

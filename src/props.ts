@@ -17,7 +17,7 @@ import type { ChannelDef } from './parts/types';
  * A prop has its own size, whoever holds it: the clips are drawn for a broom of this length and a pot of this
  * height. Only what the hand closes round (a stick, a cup) goes a little with the size of the hand (`hand`).
  */
-export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'spade' | 'prybar' | 'kettle';
+export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'spade' | 'prybar' | 'kettle' | 'shears';
 
 /** What a prop is drawn with: a sink a colour channel, and how big the hand is that will hold it (1: an adult's). */
 export interface PropDraw {
@@ -413,6 +413,26 @@ reg({
     const spout = [[0.082, 0.04], [0.112, 0.056], [0.136, 0.084], [0.153, 0.11], [0.165, 0.125]].map(([y, h]) => new Vector3(0, y, DROP - h));
     sweep(m('main'), spout.slice(0, 4), (f) => 0.02 - 0.009 * f, sk, { cols: 8 });
     sweep(m('trim'), spout.slice(3), 0.0105, sk, { cols: 8 });
+  },
+});
+
+reg({
+  id: 'shears',
+  label: 'Pruning shears',
+  about: 'One-hand pruning shears, both handles in the fist and the blades out past the thumb, a little open: what is cut goes between them 8 cm from the fist, across the plane they lie in (the grip\'s Z). `Prune`.',
+  channels: { blade: { label: 'Blades', color: '#aab2b8', kind: 'metal' }, handle: { label: 'Handles', color: '#a83a2c', kind: 'plastic' } },
+  grip: 'handle',
+  build({ m, sk, hand }) {
+    const r = 0.0062 * hand;
+    // one handle against the palm (-X), the other under the fingers, bowed; each goes on past the bolt as the blade of the other side
+    const haft = (pts: [number, number][]) => sweep(m('handle'), pts.map(([x, y]) => new Vector3(x, y, 0)), (f) => r * (0.8 + 0.3 * Math.sin(f * Math.PI)), sk, { cols: 6, caps: true, up: new Vector3(0, 0, 1) });
+    haft([[-0.005, 0.038], [-0.011, 0.015], [-0.0125, -0.03], [-0.012, -0.075]]);
+    haft([[0.005, 0.038], [0.013, 0.012], [0.0155, -0.03], [0.012, -0.075]]);
+    cyl(m('blade'), xf([0, 0.045, 0], [90 * DEG, 0, 0]), 0.0058, 0.0058, 0.011, sk, 8);
+    cyl(m('blade'), xf([0.0005, 0.022, 0], [0, 0, 90 * DEG]), 0.0024, 0.0024, 0.018, sk, 6);
+    // the cutting blade, broad with a curved back, and the hook it closes past
+    cut(m('blade'), sk, [[-0.007, 0.038], [0.009, 0.04], [0.017, 0.058], [0.0175, 0.08], [0.011, 0.104], [0.006, 0.106], [0.006, 0.085], [0.003, 0.062], [-0.003, 0.052]], 0.0028, { z: 0.0015 });
+    cut(m('blade'), sk, [[0.007, 0.038], [-0.009, 0.041], [-0.016, 0.058], [-0.017, 0.08], [-0.012, 0.1], [-0.007, 0.101], [-0.009, 0.082], [-0.006, 0.064], [0.002, 0.052]], 0.0028, { z: -0.0015 });
   },
 });
 
