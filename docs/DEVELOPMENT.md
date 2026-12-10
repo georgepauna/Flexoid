@@ -243,6 +243,12 @@ npx tsx scripts/dev/stray.ts top
 measures, for every part alone on three bodies at three wear levels, how far its furthest vertex is from the bare body, and counts non-finite vertices. It catches the buckle that ended up a metre away because a unit vector was used as an offset. Capes, staffs and wide brims are legitimately far out, so read the list with the limit in mind (`npx tsx scripts/dev/stray.ts hat/cap 0.3` for one part and another limit).
 
 ```bash
+npx tsx scripts/dev/through.ts parka/cargo Run,Walk,Idle '{"hips":1.3}'
+```
+
+measures what of the trousers (or of the skin) comes through a top round the hips, at eight moments of each clip: rays go in at the trunk from all round, and one that meets what is under before the top that covers it is counted, by the side of the body, with the deepest place. A knee lifted in front of the body and the arms are not counted. It is how a jacket's tails were found to let a cheek through behind in a stride, on every body; a test holds the back of two jackets to nothing through (`catalogue`, "keeps the seat of the trousers"). What is left in front in a run is the thigh lifted at the crease of the hip.
+
+```bash
 npm i --no-save gltf-validator
 ```
 

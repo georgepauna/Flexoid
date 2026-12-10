@@ -148,6 +148,9 @@ interface Peplum {
 }
 const _ring = makeRing();
 const _s = new Float32Array(BONE_COUNT);
+const _b = new Float32Array(BONE_COUNT);
+/** Where a peplum passes from moving as the seat does to moving as the thighs do: z from behind the hip joints to in front of them. */
+const BEHIND = [-0.05, 0.03];
 function peplum(c: Ctx, channel: string, o: Peplum): void {
   const torso = c.t.torso;
   const leg = c.t.legL;
@@ -192,15 +195,28 @@ function peplum(c: Ctx, channel: string, o: Peplum): void {
         x = cx * rr;
         z = cz * rr;
       }
+      // and outside the seat: on broad hips it stands out behind further than the line of the hips does
+      const ts = torso.tOf(y);
+      if (ts < widest && ts > 0) {
+        torso.surf(ts, theta, _p, _n);
+        const rs = Math.hypot(_p.x + _n.x * gap, _p.z + _n.z * gap), now = Math.hypot(x, z);
+        if (rs > now) (x *= rs / now), (z *= rs / now);
+      }
       out.set(x, y, z);
     },
     (p) => {
+      torso.skin(torso.tOf(p.y), _s);
+      // behind, with the hips and the thighs by the share the seat under it has, or a cheek comes through in a stride
+      _b.set(_s);
+      c.hip.torso(_b as Skin, p);
+      // in front and at the sides, with the thigh that lifts it
       const w = smoothstep(d.hipY + 0.04, d.hipY - 0.03, p.y) * 0.92;
       const left = smoothstep(-0.13, 0.13, p.x);
-      torso.skin(torso.tOf(p.y), _s);
       for (let i = 0; i < BONE_COUNT; i++) _s[i] *= 1 - w;
       _s[BONE_INDEX.LeftUpperLeg] += w * left;
       _s[BONE_INDEX.RightUpperLeg] += w * (1 - left);
+      const front = smoothstep(BEHIND[0], BEHIND[1], p.z);
+      for (let i = 0; i < BONE_COUNT; i++) _s[i] = lerp(_b[i], _s[i], front);
       return _s as Skin;
     },
     (p) => _n.set(p.x, 0, p.z),

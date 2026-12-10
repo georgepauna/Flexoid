@@ -55,6 +55,7 @@ const AREAS = [
   [/^src\/world\/balance\.ts$/, ['balance']],
   [/^src\/world\/ragdoll\.ts$/, ['ragdoll', 'limits: what a body bends to: a body gone limp', 'cloth: a cape and a hem as cloth: lies down']],
   [/^src\/world\/cloth\.ts$/, ['cloth']],
+  [/^scripts\/dev\/through\.ts$/, ['catalogue: look: keeps the seat of the trousers']],
   // a test that changed is run itself; the rest (demo, docs, scripts, the app) has no test: `npm run typecheck`
   [/^tests\/(\w+)\.test\.ts$/, (m) => [m[1]]],
   [/^(demo|docs|scripts|android|\.claude|\.github|\.vscode)\/|^[^/]+\.(md|html|json|ts|cjs|mjs)$|^\.[^/]+$/, []],
