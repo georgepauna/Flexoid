@@ -185,6 +185,13 @@ export interface HoldOptions {
   hangs?: boolean;
 }
 
+/**
+ * A thing slung over the shoulder of the hand that has it (a sack by its neck): the fist is in front of the collarbone,
+ * and the thing leaves it along the grip's +Y, which rises this far from level on its way back over the shoulder; the
+ * grip's +Z is square to that, up and a little ahead. `CarryShoulder` aims the grip so, in the chest's frame.
+ */
+export const SLUNG = 19 * DEG;
+
 const _down = new Vector3(0, -1, 0), _hz = new Vector3(), _hw = new Quaternion(), _hr = new Quaternion(), _none = new Quaternion();
 
 /**

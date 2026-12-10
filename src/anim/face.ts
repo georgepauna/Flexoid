@@ -198,6 +198,7 @@ const ROWS: Record<ClipName, Rows> = {
   // the eyes on the cup before the kettle is over it, and on the stream; pleased with it after
   Prune: [[0, 'focus', { amount: 0.6, look: [0.25, -0.5], dart: 0.2 }], [['strike', -0.3], 'focus', { look: [0.2, -0.55], dart: 0, ease: 0.08 }], [['strike', 0.06], 'calm', { look: [0.2, -0.5], blink: true }], [1.3, 'calm', { look: [0.75, -0.8], ease: 0.12 }], [1.75, 'curious', { amount: 0.5, look: [-0.2, -0.3], dart: 0.3 }], [['strike', -0.3, 1], 'focus', { look: [-0.15, -0.35], dart: 0, ease: 0.08 }], [['strike', 0.08, 1], 'smile', { amount: 0.4, look: [-0.15, -0.3], blink: true }], [3.1, 'calm', { look: [0.5, -0.7], ease: 0.2 }]],
   // a weight at the side: set, a look down at it, eased, a breath out
+  CarryShoulder: over(4, [0, 'effort', { amount: 0.5, look: [0, -0.1] }], [1, 'puff', { amount: 0.5 }], [1.8, 'focus', { amount: 0.5, look: [0.3, 0] }], [2.7, 'effort', { amount: 0.4, blink: true }], [3.4, 'breath']),
   CarryHung: over(4, [0, 'effort', { amount: 0.35, look: [0, -0.15] }], [0.9, 'focus', { amount: 0.5, look: [-0.5, -0.7] }], [1.7, 'calm', { look: [0.1, -0.1] }], [2.6, 'tired', { amount: 0.4, blink: true }], [3.3, 'calm']),
   Pour: [[0, 'calm', { look: [0.1, -0.5] }], [0.8, 'focus', { amount: 0.7, look: [0.05, -0.85], dart: 0 }], [['launch', 1.2], 'curious', { amount: 0.5, look: [0.05, -0.85], dart: 0 }], [3.05, 'smile', { amount: 0.6, look: [0.05, -0.8], blink: true }], [3.5, 'peace', { amount: 0.7, ease: 0.25 }], [4.1, 'calm']],
   // nothing; nothing; a bite?

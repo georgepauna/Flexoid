@@ -900,7 +900,7 @@ export class Flexoid {
    * held thing has: the caller's to `hold`, to `release` and to dispose of.
    */
   prop(id: PropId, opts: { colors?: Record<string, string>; condition?: Condition; mirror?: boolean } = {}): Group {
-    return makeProp(id, { hand: handSize(this.rig), condition: opts.condition ?? this.condition, colors: opts.colors, mirror: opts.mirror });
+    return makeProp(id, { hand: handSize(this.rig), body: this.rig.K / 0.9632, condition: opts.condition ?? this.condition, colors: opts.colors, mirror: opts.mirror });
   }
 
   /**

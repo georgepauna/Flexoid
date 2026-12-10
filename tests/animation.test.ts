@@ -533,7 +533,7 @@ describe('things in hands', () => {
         expect(mesh.geometry.getAttribute('skinIndex'), mesh.name).toBeUndefined();
       }
     }
-    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'spade', 'prybar', 'kettle', 'shears', 'bucket', 'basket', 'lantern']);
+    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'spade', 'prybar', 'kettle', 'shears', 'bucket', 'basket', 'lantern', 'sack']);
     expect(describeProps().find((p) => p.id === 'cup')).toMatchObject({ grip: 'handle', fingers: false, channels: { main: { kind: 'metal' } } });
     // what has a bail says that it hangs
     expect(describeProps().filter((p) => p.hangs).map((p) => p.id)).toEqual(['bucket', 'basket', 'lantern']);
@@ -545,8 +545,8 @@ describe('things in hands', () => {
     expect(middle(makeProp('board', { mirror: true })).x).toBeCloseTo(-0.05, 3);
     // the clips that were drawn with one say so, for a hand that has it in the way the prop is made to be had
     const named = Flexoid.animations.flatMap((name) => (['L', 'R'] as const).filter((h) => CLIP_INFO[name].hands?.[h]?.prop).map((h) => [name, h, CLIP_INFO[name].hands![h]!.prop!] as const));
-    expect(named).toEqual(expect.arrayContaining([['Sweep', 'R', 'broom'], ['Stir', 'R', 'spoon'], ['Slice', 'R', 'knife'], ['Wipe', 'R', 'cloth'], ['Write', 'R', 'pen'], ['TakeNotes', 'L', 'board'], ['TakeNotes', 'R', 'pen'], ['Repair', 'R', 'wrench'], ['Drink', 'R', 'cup'], ['Read', 'L', 'book'], ['Dig', 'R', 'spade'], ['Hammer', 'R', 'hammer'], ['Lever', 'R', 'prybar'], ['Pour', 'R', 'kettle'], ['Pour', 'L', 'cup'], ['Prune', 'R', 'shears'], ['CarryHung', 'R', 'bucket']]));
-    expect(named.length).toBe(17);
+    expect(named).toEqual(expect.arrayContaining([['Sweep', 'R', 'broom'], ['Stir', 'R', 'spoon'], ['Slice', 'R', 'knife'], ['Wipe', 'R', 'cloth'], ['Write', 'R', 'pen'], ['TakeNotes', 'L', 'board'], ['TakeNotes', 'R', 'pen'], ['Repair', 'R', 'wrench'], ['Drink', 'R', 'cup'], ['Read', 'L', 'book'], ['Dig', 'R', 'spade'], ['Hammer', 'R', 'hammer'], ['Lever', 'R', 'prybar'], ['Pour', 'R', 'kettle'], ['Pour', 'L', 'cup'], ['Prune', 'R', 'shears'], ['CarryHung', 'R', 'bucket'], ['CarryShoulder', 'R', 'sack']]));
+    expect(named.length).toBe(18);
     for (const [name, h, id] of named) expect(getProp(id)!.grip, `${name}: ${id}`).toBe(CLIP_INFO[name].hands![h]!.grip);
     expect(clipsOf('pen').map((c) => c.clip).sort()).toEqual(['TakeNotes', 'Write']);
     expect(clipsOf('key')).toEqual([]);
@@ -657,6 +657,59 @@ describe('things in hands', () => {
     }
   });
 
+  it('carries a sack over the shoulder: the fist at the collarbone, the sack on the back, and it stays there over a gait', () => {
+    expect(CLIP_INFO.CarryShoulder).toMatchObject({ group: 'Act', loop: true, gesture: 'R', hands: { R: { prop: 'sack', grip: 'handle' } } });
+    expect(CLIP_INFO.CarryShoulder.sized).toBeUndefined();
+    for (const config of [{}, { age: 'child' }, { body: { height: 1.98 }, build: 'heavy' }] as FlexoidConfig[]) {
+      const f = new Flexoid(config, { faceResolution: 64 }), who = `${f.getBody().height} m`, K = f.rig.K;
+      const [sack] = f.propsFor('CarryShoulder');
+      f.hold(sack.object, sack.hand, sack.hold);
+      // where the fist is, and every point of the sack from the shoulder joint, as the chest has them
+      const seen = () => {
+        f.object.updateMatrixWorld(true);
+        const chest = f.getBone('Chest'), at = chest.getWorldPosition(new Vector3()), turn = chest.getWorldQuaternion(new Quaternion()).invert();
+        const local = (v: Vector3) => v.sub(at).applyQuaternion(turn), joint = local(f.getBone('RightUpperArm').getWorldPosition(new Vector3()));
+        const pts: Vector3[] = [];
+        sack.object.traverse((o) => {
+          const pos = (o as Mesh).geometry?.getAttribute('position');
+          for (let i = 0; pos && i < pos.count; i++) pts.push(local(new Vector3().fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld)).sub(joint));
+        });
+        return { fist: local(f.grips.R.getWorldPosition(new Vector3())), joint, up: new Vector3(0, 1, 0).applyQuaternion(f.grips.R.getWorldQuaternion(new Quaternion()).premultiply(turn)), pts };
+      };
+      f.play('CarryShoulder', { fade: 0 });
+      f.update(1);
+      const stood = seen();
+      // the fist is where the clip asks, in front of the collarbone: level with the shoulder joint and inside it
+      expect(stood.fist.distanceTo(new Vector3(-0.112 * K, 0.179 * K, 0.208 * K)), `${who}: the fist`).toBeLessThan(0.012);
+      expect(Math.abs(stood.fist.y - stood.joint.y), `${who}: level with the shoulder`).toBeLessThan(0.05 * K);
+      expect(stood.fist.x - stood.joint.x, `${who}: inside the shoulder`).toBeGreaterThan(0.03);
+      // the neck goes up from it and back over the shoulder
+      expect(stood.up.angleTo(new Vector3(0, Math.sin(19 * DEG), -Math.cos(19 * DEG))) / DEG, `${who}: the neck's way`).toBeLessThan(2);
+      const over = stood.pts.filter((q) => Math.abs(q.z) < 0.03 && q.x > -0.05 * K && q.x < 0.1 * K), bulk = stood.pts.filter((q) => q.y < -0.12);
+      // it passes over the top of the shoulder, clear of the joint, and all of it below that is behind the back, not in it
+      expect(Math.min(...over.map((q) => q.y)), `${who}: over the shoulder`).toBeGreaterThan(0.045 * K);
+      expect(bulk.length).toBeGreaterThan(100);
+      expect(Math.max(...bulk.map((q) => q.z)), `${who}: on the back`).toBeLessThan(-0.1 * K);
+      expect(Math.max(...bulk.map((q) => q.z)), `${who}: on the back`).toBeGreaterThan(-0.14 * K);
+      // 36 cm wide whoever carries it
+      expect(Math.max(...bulk.map((q) => q.x)) - Math.min(...bulk.map((q) => q.x)), `${who}: its width`).toBeCloseTo(0.356, 1);
+      // over a run it is where it was on the chest
+      f.play('Run', { fade: 0 });
+      f.gesture('CarryShoulder', { fade: 0 });
+      for (let i = 0; i < 12; i++) {
+        f.update(1 / 30);
+        const now = seen();
+        expect(now.fist.distanceTo(stood.fist), `${who}: the fist in a run`).toBeLessThan(0.015);
+        expect(now.up.angleTo(stood.up) / DEG, `${who}: the sack in a run`).toBeLessThan(3);
+      }
+      f.dispose();
+    }
+    // for the left shoulder it is made the other way round
+    const f = new Flexoid({}, { faceResolution: 64 });
+    expect(f.propsFor('CarryShoulder', { mirror: true }).map((p) => [p.id, p.hand])).toEqual([['sack', 'L']]);
+    f.dispose();
+  });
+
   it('says what the hands have hold of, clip by clip', () => {
     const GRIPS = ['handle', 'item', 'support', 'fixed'];
     let n = 0;
@@ -686,7 +739,7 @@ describe('things in hands', () => {
       const f = new Flexoid({ body });
       // only clips drawn for a tool turn the grip; the rest leave it as the hand holds a thing by itself
       const turned = Flexoid.animations.filter((n) => f.getClip(n).tracks.some((t) => t.name.includes('Grip')));
-      for (const name of ['Attack', 'Slash', 'Stab', 'Smash', 'Chop', 'Mine', 'Dig', 'Hammer', 'Lever', 'Pour', 'Prune', 'CarryHung', 'AimPistol', 'AimRifle', 'Reload', 'Drink', 'Water', 'Fish'] as const) expect(turned, name).toContain(name);
+      for (const name of ['Attack', 'Slash', 'Stab', 'Smash', 'Chop', 'Mine', 'Dig', 'Hammer', 'Lever', 'Pour', 'Prune', 'CarryHung', 'CarryShoulder', 'AimPistol', 'AimRifle', 'Reload', 'Drink', 'Water', 'Fish'] as const) expect(turned, name).toContain(name);
       for (const name of ['Idle', 'Walk', 'Run', 'Punch', 'Wave'] as const) expect(turned, name).not.toContain(name);
       for (const name of turned) {
         const clip = f.getClip(name);
@@ -1243,7 +1296,7 @@ describe('gestures over a gait', () => {
 
   it('names the clips whose arms and head read over a gait, and which of them', () => {
     const named = Flexoid.animations.filter((n) => CLIP_INFO[n].gesture);
-    expect(named.length).toBe(60);
+    expect(named.length).toBe(61);
     for (const n of named) {
       expect(PARTS, n).toContain(CLIP_INFO[n].gesture);
       expect(CLIP_INFO[n].speed, `${n}: a gait is what is under a gesture, not one`).toBeUndefined();

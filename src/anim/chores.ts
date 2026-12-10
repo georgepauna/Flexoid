@@ -1,7 +1,9 @@
+import { Quaternion, Vector3 } from 'three';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { curve, Pose } from './pose';
 import { ClipDef } from './gait';
 import { mix3, pulse, REST, stand, V3, weigh } from './story';
+import { SLUNG } from '../hold';
 
 /**
  * The work of a house and an office: cooking, cleaning and writing. Loops, each at a thing that stands in the
@@ -15,9 +17,10 @@ import { mix3, pulse, REST, stand, V3, weigh } from './story';
  * reaches up to a table that a tall one bends to. The desk of `Write` is the seat's, and a seat is as big as who sits on it.
  *
  * And jobs done with a thing of the library's that were posed to it from the start: a bar borne down on (`Lever`),
- * a kettle tipped over a cup (`Pour`), shoots cut with shears (`Prune`), a pail carried at the side (`CarryHung`).
+ * a kettle tipped over a cup (`Pour`), shoots cut with shears (`Prune`), a pail carried at the side (`CarryHung`), a sack over a shoulder (`CarryShoulder`).
  */
 
+const _chest = new Quaternion(), _v = new Vector3();
 const sin = Math.sin;
 const cos = Math.cos;
 /** A short dip and back with its lowest point at `at`: a knock, a cut. Down in `w` seconds, up again in rather more. */
@@ -439,6 +442,30 @@ export const CHORES: Record<string, ClipDef> = {
       p.arm('L', { ...REST, raise: -65 + 1.5 * a, elbow: 26, swing: -2 });
       p.arm('R', { raise: -80 + out, swing: 2 + 1.2 * b, elbow: 9, twist: -6, shrug: -9 });
       p.grip('R', { fwd: [0, -1, 0], up: [0, 0, 1], lead: 'fwd' });
+      p.fingers('R', 1);
+    },
+  },
+  CarryShoulder: {
+    label: 'Carry over the shoulder',
+    group: 'Act',
+    duration: 4,
+    loop: true,
+    fn: (p: Pose, _t: number, u: number) => {
+      // a sack slung over the right shoulder, its neck in the fist in front of the collarbone and its weight on the back: the
+      // trunk bowed under it and a little off to the other side, the head brought up again to look ahead and off the neck of
+      // the sack, the elbow down by the ribs. The sack is fixed in the fist and the fist to the chest, so it lies on the back
+      // however the trunk goes: over a gait, as a gesture, it is this arm
+      const a = sin(u * TAU), b = sin(2 * u * TAU + 0.6);
+      stand(p);
+      p.hips(0.006, -0.03 - 0.004 * a, -0.018, 7, 0, 0);
+      weigh(p, 0.1);
+      p.spine(2 + 0.7 * a, 0, -2.5);
+      p.head(-5.5 - 0.4 * a, 3, -2);
+      p.arm('L', { ...REST, raise: -66 + 1.2 * a, swing: 4 + 1.5 * b, elbow: 28 });
+      p.reach('R', { at: [0.112, 0.179, 0.208], space: 'chest', point: 'grip', elbow: [0.25, -1, -0.15] });
+      // (the neck of the sack runs up from the fist and back over the shoulder, as the chest has it: `SLUNG` in props.ts)
+      const chest = _chest.copy(p.q.Hips).multiply(p.q.Spine).multiply(p.q.Chest);
+      p.grip('R', { up: _v.set(0, sin(SLUNG), -cos(SLUNG)).applyQuaternion(chest).toArray(), fwd: _v.set(0, cos(SLUNG), sin(SLUNG)).applyQuaternion(chest).toArray() });
       p.fingers('R', 1);
     },
   },
