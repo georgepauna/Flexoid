@@ -70,7 +70,7 @@ hero.update(deltaSeconds);
   Seventeen of them are the people who keep a place running (`EVERYDAY_PRESETS`, each with its world, walk of life and a line about it; `PRESET_GROUPS[i].everyday`): `Miller`, `Farmer`, `Smith`, `Innkeeper`, `Carter`; `Technician`, `Tender`, `Medic`, `Clerk`, `Hauler`; `Shopkeeper`, `Nurse`, `Driver`, `Schoolkid`, `Pensioner`; `Trader`, `Grower`.
 
   `randomConfig(seed)` makes more.
-- **Animations** – 165 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, a hand into a pocket, a pouch or a bag and out with what was in it, tool work, melee from guard to knockdown and back up, drawing a sword or a pistol and putting it away, a canteen, a flashlight or a radio lifted off the belt and hung back, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). A wave, a phone call or a nod can be laid over a walk or a run (see [A gesture over a gait](#a-gesture-over-a-gait)). Capes swing with the motion; fingers relax, point and make fists.
+- **Animations** – 171 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, a hand into a pocket, a pouch or a bag and out with what was in it, tool work, the work of a kitchen, a broom and a desk, melee from guard to knockdown and back up, drawing a sword or a pistol and putting it away, a canteen, a flashlight or a radio lifted off the belt and hung back, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). A wave, a phone call or a nod can be laid over a walk or a run (see [A gesture over a gait](#a-gesture-over-a-gait)). Capes swing with the motion; fingers relax, point and make fists.
 - **A face that moves** – 43 expressions by name (`grin`, `rage`, `wince`, `fear` …), eyes that glance about and can be kept on a point, blinks, and a mouth that talks, by twelve shapes on the head and irises that turn. Every clip says what its face does while it plays: a punch grits its teeth as it lands, a walk looks about and whistles, a sleeper's mouth falls open. Touch `f.expression` once and the character acts; in the Workshop under **Face**, **Talk** and **Eyes**, and in an exported file all the same (see [A face that moves](#a-face-that-moves)).
 - **Export** – `.glb` with meshes, skeleton, textures, tangents, the animation clips you pick (all of them by default) and, if you ask, the face shapes.
 - **A build for games** – the same character as one mesh with one texture, at four levels of detail: from the full build baked whole for close-ups down to 2,500 triangles for a crowd, what clothes cover left out, and clips that can be shared between bodies: see [For games](#for-games-one-mesh-one-texture).
@@ -119,7 +119,7 @@ Changes are live. A change draws again only the pieces it touches: the rest of t
 | Talk | `Wave` `Bow` `Talk` `Nod` `ShakeHead` `Shrug` `Point` `Clap` `Salute` `ThumbsUp` `Beckon` `Halt` `Handshake` `HighFive` `Phone` `Argue` `Comfort` `Hug` |
 | Feel | `Dance` `Cheer` `Think` `LookAround` `Laugh` `Sad` `Angry` `Startled` `Cry` `Facepalm` `Yawn` `Scared` `Shiver` `Tired` `Flex` `Taunt` `Defeat` `HandsUp` |
 | Act | `PickUp` `Lift` `Interact` `Give` `Take` `Drink` `Throw` `Eat` `Read` `Type` `Catch` `Search` `Drive` `Ride` `HoldItem` `PocketTake` `PocketPut` `BackPocketTake` `BackPocketPut` `BreastPocketTake` `BreastPocketPut` `CoatPocketTake` `CoatPocketPut` `PouchTake` `PouchPut` `BagTake` `BagPut` `PackTake` `PackPut` `BeltTake` `BeltPut` |
-| Work | `Chop` `Mine` `Dig` `Hammer` `Fish` `Gather` `Water` `Repair` |
+| Work | `Chop` `Mine` `Dig` `Hammer` `Fish` `Gather` `Water` `Repair` `Stir` `Slice` `Sweep` `Wipe` `Write` `TakeNotes` |
 | Fight | `Attack` `Guard` `Punch` `Kick` `Uppercut` `Roundhouse` `Slash` `Stab` `Smash` `Block` `Parry` `Duck` `Shove` `Hit` `HitHead` `HitGut` `Stagger` `Stumble` `StaggerSide` `Stunned` `Knockdown` `GetUp` `GetUpFront` `Die` `DrawSword` `SheatheSword` `DrawBack` `SheatheBack` |
 | Ranged | `Cast` `Channel` `Summon` `Shoot` `AimPistol` `FirePistol` `AimRifle` `FireRifle` `Reload` `DrawPistol` `HolsterPistol` |
 
@@ -154,7 +154,16 @@ f.play(stand).time = Math.random() * CLIP_INFO[stand].duration;
 
 Nothing is held in the hands: tools, weapons, phones, steering wheels and mounts are yours to attach, and the clips are posed so that they fit. [Things in hands](#things-in-hands) has the grip points for them and what each clip holds.
 
-A clip is a function that poses the figure at a time: hips, spine, head, arms by angle, feet by position (the legs are solved), fingers by curl. A hand can also be sent to a point in the frame of the chest, head, hips, body or the floor with `pose.reach('R', { at: [x, y, z], space: 'head' })`, and the arm is solved to put the wrist there. A foot that leaves the ground for good (a kick, a swim stroke, a crawl) is marked `free`, so it turns with its own ankle instead of being held flat to the floor. The clips are in `src/anim`: `clips.ts` (the basics and the bake), `story.ts` (adventure and conversation), `moves.ts` (locomotion and traversal), `social.ts` (gestures, feelings, everyday and tool work) and `combat.ts` (melee and ranged). They are the place to read how the built-in ones are made and to add your own.
+`Stir`, `Slice`, `Sweep` and `Wipe` are done at things that have a size of their own: a pot on a stove, a board on a table, a table top, the floor under a broom. A table is as high for a small cook as for a tall one, so these four are posed in metres where every other clip grows with the body, and `CLIP_INFO[name].world` says where the thing is:
+
+```ts
+CLIP_INFO.Stir.world;    // [{ thing: 'pot, 26 cm across: the middle of its rim', at: [0, 0.95, 0.42] }, { thing: 'the handle of the pot, at its rim', at: [0.18, 0.945, 0.42] }]
+CLIP_INFO.Sweep.world;   // [{ thing: 'floor: where a stroke of the broom begins', at: [0.42, 0, 0.52] }, { thing: 'floor: where it ends', at: [-0.05, 0, 0.36] }]
+```
+
+`at` is to the left, up and ahead of the spot the figure stands on, in metres, and it is the same for every body: a child reaches up to the pot and a tall man bends his back and his knees to it, and either has the hand on its handle to a few millimetres. The tools have a size too, said in `hands`: the bowl of the spoon is 23 cm from the fist, the head of the broom 1.17 m down the stick from the upper one. A clip baked for the other hand has `at[0]` the other way round. `Write` sits at a desk that is as big as its chair, and both as who sits there ([Somewhere to sit](#somewhere-to-sit)); `TakeNotes` stands, with a board lying on the left hand and a pen in the right, and goes over a walk as well.
+
+A clip is a function that poses the figure at a time: hips, spine, head, arms by angle, feet by position (the legs are solved), fingers by curl. A hand can also be sent to a point in the frame of the chest, head, hips, body or the floor with `pose.reach('R', { at: [x, y, z], space: 'head' })`, and the arm is solved to put the wrist there, or with `point: 'grip'` the grip point, or with `point: 'pinch'` and a `tip` the end of what two fingers hold. A foot that leaves the ground for good (a kick, a swim stroke, a crawl) is marked `free`, so it turns with its own ankle instead of being held flat to the floor. The clips are in `src/anim`: `clips.ts` (the basics and the bake), `story.ts` (adventure and conversation), `moves.ts` (locomotion and traversal), `social.ts` (gestures, feelings, everyday and tool work), `chores.ts` (cooking, cleaning and writing) and `combat.ts` (melee and ranged). They are the place to read how the built-in ones are made and to add your own.
 
 Clips are sampled at 30 frames a second and then thinned: a key is dropped when a player interpolating between its neighbours would land within a tenth of a degree of it. `bakeClip(name, rig, 0)` keeps every frame, and a larger number makes smaller files.
 
@@ -244,7 +253,7 @@ A sword hangs in its scabbard and a pistol sits in its holster until a hand take
 | belt `gunbelt` | `thighR` (`RightThighCarry`) | `RightUpperLeg` | a pistol, low on the thigh |
 | back `sword` | `backR` (`RightBackCarry`) | `BackGear` | a long blade across the back, hilt over the right shoulder, its point in a cup and the rest of it in an open tray |
 | hip `canteen` | `hipR` | `RightHipGear` | a canteen in its cover, cap up, a strap round it |
-| hip `radio` | `hipL` | `LeftHipGear` | a radio on its clip, antenna up |
+| hip `radio` | `hipL` | `LeftHipGear` | a radio on its clip, antenna up; taken by its lower half, so that the speaker and the aerial stand out of the fist |
 | hip `flashlight` | `hipL` | `LeftHipGear` | a flashlight hanging by its head in a spring ring, lens up |
 
 ```ts
@@ -295,7 +304,7 @@ f.play('BeltPut');            // stow 1.00, release 1.14: it hangs again; 1.5 s
 
 The hand is the one on the thing's own side, as with a pocket: the canteen hangs at the right hip and the right hand takes it, the radio and the flashlight hang at the left and the clip is played the other way round by itself (`userData.carry.hand` is `'L'`, `mirrored: true`), whichever hand the character is better with. `nearHand(holds)` says which kinds are taken this way; a weapon is drawn by the hand that fights with it. What is done with the thing next goes with the hand that has it: a left-hander who took the canteen with the right hand plays `Drink` with the right, and `Phone` is played with the hand the radio is in.
 
-What hangs at a hip swings a little in a gait, the faster the gait the more: the canteen, the radio and the flashlight bounce outward off the hip after each footfall and fall back, 3° at a walk and 7° at a run, never into the leg, their hangers staying where the belt has them; a scabbard swings to and fro with the leg of its side, 4° at a walk and up to 9°. This is baked into the gaits of whoever wears such a thing and of nobody else, a fixed swing in step with the feet and not a simulation.
+What hangs at a hip swings a little in a gait, the faster the gait the more: the canteen, the radio and the flashlight bounce outward off the hip after each footfall and fall back, 6° at a walk and 13° at a run (enough to be seen across a street), never into the leg, their hangers staying where the belt has them; a scabbard swings to and fro with the leg of its side, 4° at a walk and up to 9°. This is baked into the gaits of whoever wears such a thing and of nobody else, a fixed swing in step with the feet and not a simulation.
 
 **What a hand moves on the body.** A scabbard hangs steep, and a blade that left it along that line would bring the hilt up past the chin. So the scabbard hangs on a bone of its own, `LeftHipGear`: the other hand lays it level as the sword hand comes for the hilt, the blade leaves forward at the height of the hip, and putting it away the scabbard is held level until the point is home. The way home is not the way out played backwards: from the guard the point is lowered in front and brought back to the mouth with the trunk bowed over it, the hilt under the chest and the elbow under the shoulder all the way. In the guard the sword hand is before the breastbone, so the hilt is clear of the face of someone who stoops. A blade on the back is longer than an arm can pull out behind a shoulder, so its scabbard is closed only at the lower end, a cup for the point, with an open tray above it, and hangs on `BackGear`: the other hand goes to the baldric, the scabbard is tugged a little forward and out over the shoulder so that the hand takes the hilt beside the head and not behind it, the blade slides up the tray until its point is over the cup's rim (`pull` of `backR`, 32 cm at 1.75 m), is lifted out with the point let down behind the shoulder, and comes forward past the ear into the guard. Put away it is laid in the tray and slid home. Seven such helper bones end the skeleton (`HELPER_BONES`): `LeftHipGear` and `RightHipGear` for what hangs at a hip, `BackGear` for what lies across the back, `LeftSkirt` / `RightSkirt` and `LeftLapel` / `RightLapel` for the front of a coat below the waist and over the chest. A clip turns one only for what the outfit hangs on it: the hip scabbard and the back scabbard in their draws, whatever hangs at a hip in a gait (above), and the fronts of an open coat (below). The others are at rest in every clip. In a file with `bones: 'used'` they are always in the skeleton and have tracks only where something hangs on them or cloth is weighted to them. A game that splits a clip into halves by bone names itself counts them to the upper half, as `upperBody(clip, 'upper')` does: the two skirt bones as well, though they hang on the thighs.
 
@@ -363,7 +372,7 @@ A left-hander's file has the clips for the left hand under the usual names. A fi
 
 ### Moments in a clip
 
-A game hangs things on moments: the footstep on the footfall, the damage on the blow, the item changing hands as the hand closes on it. `CLIP_INFO[name].marks` lists them, in order and in seconds, for the 95 clips that have any:
+A game hangs things on moments: the footstep on the footfall, the damage on the blow, the item changing hands as the hand closes on it. `CLIP_INFO[name].marks` lists them, in order and in seconds, for the 100 clips that have any:
 
 ```ts
 CLIP_INFO.Walk.marks;     // [{ t: 0, kind: 'step', bone: 'LeftFoot' }, { t: 0.52, kind: 'step', bone: 'RightFoot' }]
@@ -379,7 +388,7 @@ f.onMark = (mark, clip) => {                // called from f.update(dt) as the p
 | --- | --- | --- |
 | `step` | A foot comes down and takes weight. | every gait (the left foot at the start of the loop; `Shamble` drags the right), `TurnLeft` `TurnRight`, and each step, stamp and lunge elsewhere: `Attack` `Slash` `Stab` `Smash` `Kick` `Roundhouse` `Hit` `Throw` `Cast` `Shoot` `Catch` `Dodge` `Roll` `Slide` `Bow` `Salute` `Dance` `Angry` `Startled`, the rungs of `Climb`, the ledge of `Mantle` |
 | `leap` `land` | The feet leave the ground; the body comes down on it, on its feet after a leap or on its back in a fall. | `Jump` `Flip` `Vault` `Cheer`; `Land`; `Knockdown` `Die` |
-| `strike` | The blow or the tool lands: do the damage, split the log. | `Attack` `Slash` `Stab` `Smash` `Punch` `Uppercut` `Kick` `Roundhouse` `Shove` (both hands) `Chop` `Mine` `Dig` `Hammer` |
+| `strike` | The blow or the tool lands: do the damage, split the log. | `Attack` `Slash` `Stab` `Smash` `Punch` `Uppercut` `Kick` `Roundhouse` `Shove` (both hands) `Chop` `Mine` `Dig` `Hammer`, each cut of `Slice`, the spoon knocked twice on the rim in `Stir`, and each stroke of `Sweep` as the broom bites (on the left hand, the lower one, which pulls it) |
 | `launch` | Something is sent on its way: the stone leaves the hand, the arrow the string, the shot the barrel, the spell the fingers, the earth the spade. Start it flying here. | `Throw` `Shoot` `FirePistol` `FireRifle` `Cast` `Summon` `Dig` |
 | `struck` | The blow this clip is the answer to arrives. | `Hit` `HitHead` `HitGut` `Stagger` `Stumble` `StaggerSide` `Knockdown` `Die` (at 0: they begin with it, and the mark's bone says where it lands: the chest, the head, the hips), `Parry` (0.14: the forearm is up to meet it) |
 | `reach` | The hand is on the thing: picked up, caught, taken hold of; two hands meet. | `PickUp` `Catch` `Take` `Gather` `Interact` `Comfort` `Hug` `Handshake` `HighFive` `Clap` `Shoot` (the arrow) `Reload` (the magazine) `Vault` `Climb`, the three draws (the hand on the hilt or the butt; in `DrawPistol` the other hand coming to it as well), the seven takes from a pocket (the hand closed on the thing), `BeltTake` |
@@ -401,11 +410,11 @@ mixer.update(dt);
 for (const mark of marksPassed(action.getClip(), before, action.time)) play(mark);   // a CLIP_INFO entry works too
 ```
 
-The Workshop shows each moment under its title as the clip goes through it. `marksPassed` gives the marks from the first time up to, not including, the second, and follows a loop round. Times are seconds into the clip, whatever speed it plays at. The clips without marks are the ones in which nothing lands, arrives or lets go (`Idle`, `Talk`, `Guard`, `Block` …) and the ones with no floor under them (`Swim`, `Tread`, `Fly`, `Fall`, `Hang`, `Crawl`).
+The Workshop shows each moment under its title as the clip goes through it. `marksPassed` gives the marks after the first time up to and including the second, and follows a loop round: a mark belongs to the step that arrives at it, which is the frame that shows it, also where fixed steps add up a hair short of it or a file has rounded its times. Only a mark at the very start belongs to the step that begins there. Times are seconds into the clip, whatever speed it plays at. The clips without marks are the ones in which nothing lands, arrives or lets go (`Idle`, `Talk`, `Guard`, `Block` …) and the ones with no floor under them (`Swim`, `Tread`, `Fly`, `Fall`, `Hang`, `Crawl`).
 
 ### Somewhere to sit
 
-`Sit`, `Drive`, `Ride` and `SitGround` put the body on something the game brings: a chair, a driving seat, a mount, the floor. `SitDown` and `StandUp` are the way onto a chair and off it: the first begins and the second ends standing over the feet, a step ahead of where `Sit` has the body (`performer.sit(seat)` and `rise()` under [Acting in a scene](#acting-in-a-scene) do the walking up to it, the turn and that step). `CLIP_INFO[name].seat` says what each was drawn for, and `f.contacts(name)` where this body touches it, in metres in the character's own space (x to its left, y up, z ahead, from the spot of floor it stands on):
+`Sit`, `Drive`, `Ride` and `SitGround` put the body on something the game brings: a chair, a driving seat, a mount, the floor, and `Write` on a chair at a desk. `SitDown` and `StandUp` are the way onto a chair and off it: the first begins and the second ends standing over the feet, a step ahead of where `Sit` has the body (`performer.sit(seat)` and `rise()` under [Acting in a scene](#acting-in-a-scene) do the walking up to it, the turn and that step). `CLIP_INFO[name].seat` says what each was drawn for, and `f.contacts(name)` where this body touches it, in metres in the character's own space (x to its left, y up, z ahead, from the spot of floor it stands on):
 
 ```ts
 CLIP_INFO.Drive.seat;            // { on: 'chair', thing: 'driving seat, with an upright wheel before the chest and a pedal under the right foot', wheel: true }
@@ -425,12 +434,13 @@ wheel.position.copy(f.object.localToWorld(new THREE.Vector3(...f.contacts('Drive
 
 | Field | In | What it is |
 | --- | --- | --- |
-| `seat` | all four | The top of the seat under the middle of the hips: the chair's seat, the saddle, the floor (y = 0). |
-| `depth` | `Sit` `Drive` | How far forward of `seat` the thighs lie on it. A seat that deep ends at the back of the calves. |
-| `back` | `Sit` `Drive` | The hindmost point of the back: a backrest stands behind it. A bench or a crate without one does as well. |
-| `feet.L` `feet.R` | all four | Two points on each sole: `heel`, under the ankle, and `ball`, under the ball of the foot, which is where a pedal or a stirrup goes. In the chairs and on the floor the left foot stands flat (y = 0) and the right is out on its heel with the toes up, in `Drive` on a pedal; in `Ride` both hang in stirrups, clear of the ground. |
-| `hands.L` `hands.R` | all four | Each hand's grip point (where `LeftGrip` and `RightGrip` are): on the thighs, on the wheel's rim, on the reins. On the ground, the spot of the floor under the palm. |
+| `seat` | all | The top of the seat under the middle of the hips: the chair's seat, the saddle, the floor (y = 0). |
+| `depth` | `Sit` `Drive` `Write` | How far forward of `seat` the thighs lie on it. A seat that deep ends at the back of the calves. |
+| `back` | `Sit` `Drive` `Write` | The hindmost point of the back: a backrest stands behind it. A bench or a crate without one does as well. |
+| `feet.L` `feet.R` | all | Two points on each sole: `heel`, under the ankle, and `ball`, under the ball of the foot, which is where a pedal or a stirrup goes. In the chairs and on the floor the left foot stands flat (y = 0) and the right is out on its heel with the toes up, in `Drive` on a pedal; in `Ride` both hang in stirrups, clear of the ground. |
+| `hands.L` `hands.R` | all | Each hand's grip point (where `LeftGrip` and `RightGrip` are): on the thighs, on the wheel's rim, on the reins, on the paper and over it with the pen. On the ground, the spot of the floor under the palm. |
 | `wheel` | `Drive` | `at`, the middle of the wheel, and the `radius` of its rim. It stands upright and faces the driver; the rim goes through both fists, to within a centimetre, all the way round the loop as they turn it a little each way. |
+| `desk` | `Write` | The top of the desk under the middle of the paper, a sheet of 21 by 29 cm at this size (0.71 m up and 0.35 m ahead on the default body). The left hand lies on a top this high and holds the paper down, and the pen's point comes down on it. |
 | `bounce` | `Ride` | The saddle goes up and down by this much either side of `seat`, once a loop. |
 | `girth` | `Ride` | The room between the legs at the knees: how wide the mount's back may be there. |
 
@@ -450,12 +460,12 @@ f.play('Run');                        // through a change of gait,
 f.gesture(null);                      // until it is told to end
 ```
 
-`CLIP_INFO[name].gesture` marks the 58 clips that read well this way, each looked at over `Walk` and `Run`, and says which of the clip is laid over:
+`CLIP_INFO[name].gesture` marks the 59 clips that read well this way, each looked at over `Walk` and `Run`, and says which of the clip is laid over:
 
 | `gesture` | Laid over | Clips |
 | --- | --- | --- |
 | `'R'` | the right arm, the neck and the head; the left arm goes on swinging | `Wave` `Point` `Salute` `ThumbsUp` `Beckon` `Halt` `HighFive` `Facepalm` `LookAround` `Give` `Take` `Drink` `HoldItem` |
-| `'both'` | both arms, the neck and the head | `Talk` `Argue` `Shrug` `Clap` `Phone` `Cheer` `Think` `Angry` `Yawn` `Taunt` `Flex` `Scared` `Cry` `Eat` `Read` `Throw` `Catch` `Guard` `Block` `AimPistol` `FirePistol` |
+| `'both'` | both arms, the neck and the head | `Talk` `Argue` `Shrug` `Clap` `Phone` `Cheer` `Think` `Angry` `Yawn` `Taunt` `Flex` `Scared` `Cry` `Eat` `Read` `Throw` `Catch` `Guard` `Block` `AimPistol` `FirePistol` `TakeNotes` |
 | `'head'` | the neck and the head | `Nod` `ShakeHead` |
 | `'upper'` | both arms, the neck and the head, and the spine and the chest with them | `DrawSword` `SheatheSword` `DrawPistol` `HolsterPistol` `DrawBack` `SheatheBack`, `BeltTake` `BeltPut`, and the fourteen clips into a pocket, a pouch or a bag |
 
@@ -646,6 +656,16 @@ camera.position.copy(shot.from); camera.lookAt(shot.at); camera.fov = shot.fov; 
 
 A `Sight` (what is watched, reached for or faced) is a point, an `Object3D`, another performer (its eyes) or a function that gives a point each frame. `performer.busy` says whether it is still on its way, turning or playing a clip out, and `performer.state` which; `flexoid.playing` is the clip the body plays. `stand(name)` changes how it stands, sits or lies when it has nothing else to do, and a clip that ends in another (`DrawPistol` into `AimPistol`) stays in that until told otherwise. `cast.solids` is what the terrain says is solid as it stands now (`solidWorld` takes boxes and posts where they are, and boxes on things that move): the way to a place goes round their corners (`wayRound`), a place right up against one is still gone to, one who starts right up against one goes no further into it, and nobody is ever left standing in one (`keepOut`). The performers keep out of each other through `Rooms`, as above.
 
+Where something else decides where everybody is (a server that sends each one's place several times a second), a performer is **led**:
+
+```ts
+ann.lead(x, z);            // each time a place comes in: she walks, jogs or runs to keep up with it, feet planted, and stands when it does
+ann.lead(x, z, yaw);       // with the way she faces: she steps backwards and sideways as well, and turns on the spot with her feet
+ann.lead(null);            // her own again (`goTo` and `turnTo` say the same)
+```
+
+`cast.update(dt)` each frame as before. Between two places she moves evenly at the pace they come in, one place behind what was sent (9 cm at ten places a second at a walk, nothing when one comes every frame); the legs take their gait and its rate from the speed she really goes at; a place more than three metres off is taken at a stroke. `watch`, `reach`, `take`, `give`, `put`, `play` and gestures go on as they do for one who walks herself. She is not pushed aside by the others and not kept out of what is solid, since who leads her knows better. `sit(seat)` sits her down from where she stands, so lead her to `seatFront(seat)` first; seated she stays, whatever she is led to, until `rise()`. Calling `place()` every frame is not the way: it stops whatever plays and lets go of the feet each time, so no gait ever starts and no foot is ever planted.
+
 What happens when is the game's own: a cue sheet, a state machine, a dialogue system. The library has no timeline. `demo/preview/cues.ts` is an example of one in 150 lines (a clock, cues at times, lines said, camera shots that cut, move, follow and frame whoever is in them, and a `seek` that plays the scene from the top without drawing it), and `demo/preview/breakfast.ts` a scene written for it: two collectors call on three flatmates at breakfast, 77 seconds, five flexoids, twenty-one shots, with people who sit down and get up, a cup handed across a table and a case taken out of a cupboard. It is the preview's **Scene** view. [A flexoid and the world](docs/INTERACTION.md#acting-cast-performer-srcworldperformts) says what each call does and what is not there yet.
 
 ### A face that moves
@@ -682,7 +702,7 @@ face.acting = false;            // leave the clips' faces out; face.wandering = 
 | startled | `surprise`, `shock`, `fear`, `wary` |
 | the mouth at something | `whistle`, `ooh`, `sip`, `chew`, `bite` |
 
-**The face of a clip.** Each of the 164 clips carries what its face does while it plays: which expression from when, where the eyes go, when the mouth talks (`CLIP_INFO[name].face`, a list of keys in seconds). They hang on the clip's own moments where it has them: `Punch` sets its face, grits its teeth 0.13 s before the `strike` and eases off after; `Jump` winces at the `land`; a hand that goes to a pocket takes the eyes there first; `Read` runs the eyes along the lines. A short loop's face takes several rounds of the clip (`rounds`), so `Walk`, a second long, glances aside every few seconds and not at every other step. `f.update(dt)` wears the face of the clip that plays, or of a gesture laid over it. What you set yourself goes first: `face` over the clip's expression, and `mouth`, `eyes` and `shapes` on top of either. A look the clip gives the eyes (down at the pocket) goes before `lookAt`, unless you say `lookAt(point, true)`.
+**The face of a clip.** Each of the 172 clips carries what its face does while it plays: which expression from when, where the eyes go, when the mouth talks (`CLIP_INFO[name].face`, a list of keys in seconds). They hang on the clip's own moments where it has them: `Punch` sets its face, grits its teeth 0.13 s before the `strike` and eases off after; `Jump` winces at the `land`; a hand that goes to a pocket takes the eyes there first; `Read` runs the eyes along the lines. A short loop's face takes several rounds of the clip (`rounds`), so `Walk`, a second long, glances aside every few seconds and not at every other step. `f.update(dt)` wears the face of the clip that plays, or of a gesture laid over it. What you set yourself goes first: `face` over the clip's expression, and `mouth`, `eyes` and `shapes` on top of either. A look the clip gives the eyes (down at the pocket) goes before `lookAt`, unless you say `lookAt(point, true)`.
 
 **Eyes.** Left alone they rest on a point ahead and move in small jumps, as anyone's do, with a blink on a long one. `lookAt` gives them a point in the scene: they follow it as far as they turn (21° to a side, 11° up, 15° down), let it go when it is out of reach and take it up again when it comes back. It moves the eyes only; turning the head is the clip's business or yours. The upper lids go down with a look down and up with a look up.
 
@@ -881,8 +901,8 @@ const person = new Flexoid(config);
 
 - **`describeCatalogue(theme?)`** returns every slot with its parts (for one world, or all of them): id, label, themes, tags, colour channels with their defaults, the walks of life a part suits (`labourer`, `townsfolk`, `learned`, `gentry`, `guard`, `rogue`, `traveller`, `performer`; `WALKS`), the frame that mostly wears it where one does, and one sentence saying what it looks like and who would wear it. With them come the ages, builds and frames (`person`), the body sliders (range, default and what each does), the face options, the palette with its skin and hair tones, the four conditions, the parts that cannot be worn together, and the names of the presets as worked examples, the everyday ones with their walk of life and a line about who they are.
 - **`catalogueText(theme?)`** is that catalogue as a block of text, one line per part: 14–23 KB for one world against 37–68 KB of JSON.
-- **`configSchema(theme?, { colors, sliders, limbs })`** is a JSON Schema for a `FlexoidConfig` limited to that world's parts, built to be accepted as a strict response format: no optional keys, no unions, no numeric bounds. Every key is therefore required, `"none"` is the id for an empty slot, `""` the colour for "keep the default" and `-1` the slider for "the usual value"; slider ranges are in the descriptions. An answer always gives `age`, `build`, `frame` and `features`, which is enough to get a town of different bodies and faces; `sliders: ['height', 'belly']` asks for those sliders as well (none by default). `colors: 'none'` asks for part ids only, `'main'` (the default) for the main colour of each piece, `'all'` for every channel.
-- **`validateConfig(config, theme?)`** takes anything and returns a config that builds what it says, with the list of what was changed (`{ path, problem, was, now }`): an age, build or frame that is not one of the choices, unknown keys, slots and part ids (an id that only differs in spelling, or is the part's label, is repaired), parts from another world, sliders out of range, colours that are not colours, an empty `bottom`, and parts that cannot be worn together (`CLASHES`: a rigid mask under a closed helmet, glasses over a mask with eye pieces, a beard under a wrapped cloth mask, a shoulder guard on a shoulder that already carries a piece). A config that needs nothing comes back with no changes. `new Flexoid(config)` itself stays forgiving, as before: it silently skips what it does not know.
+- **`configSchema(theme?, { colors, sliders, limbs, parts })`** is a JSON Schema for a `FlexoidConfig` limited to that world's parts, built to be accepted as a strict response format: no optional keys, no unions, no numeric bounds. Every key is therefore required, `"none"` is the id for an empty slot, `""` the colour for "keep the default" and `-1` the slider for "the usual value"; slider ranges are in the descriptions. An answer always gives `age`, `build`, `frame` and `features`, which is enough to get a town of different bodies and faces; `sliders: ['height', 'belly']` asks for those sliders as well (none by default). `colors: 'none'` asks for part ids only, `'main'` (the default) for the main colour of each piece, `'all'` for every channel. `parts: 'list'` asks for what is worn as a list of pieces, `[{ slot, id, colors }]`, with nothing said about a slot that stays empty: a model that is asked about every slot tends to put something in every slot, and its people come out wearing a hat, a scarf, gloves, a cape and a mask all at once. The slot's description says which ids are whose; nothing in a strict format can hold a model to it, so `validateConfig` puts a part named with the wrong slot into the one that has it. `parts: 'union'` is the same list with one shape for each slot under `anyOf`, for a format that takes unions (a grammar made from the schema does). `wornParts(config)` is a config's outfit as such a list, for the examples in a prompt.
+- **`validateConfig(config, theme?)`** takes anything and returns a config that builds what it says, with the list of what was changed (`{ path, problem, was, now }`): an age, build or frame that is not one of the choices, unknown keys, slots and part ids (an id that only differs in spelling, or is the part's label, is repaired), parts from another world, sliders out of range, colours that are not colours, an empty `bottom`, and parts that cannot be worn together (`CLASHES`: a rigid mask under a closed helmet, glasses over a mask with eye pieces, a beard under a wrapped cloth mask, a shoulder guard on a shoulder that already carries a piece). A config that needs nothing comes back with no changes. `new Flexoid(config)` itself stays forgiving, as before: it silently skips what it does not know. `parts` may be a list as `configSchema` asks for one; the config that comes back has it by slot.
 
 `npx tsx scripts/dev/catalogue.ts historic text` (or `json`, or `schema`) prints them.
 
@@ -1065,6 +1085,28 @@ The page posts the configuration; the worker answers with the finished arrays, h
 
 The full build takes no worker; it changes in place, piece by piece.
 
+### A character from a build made earlier
+
+A build is plain arrays, so it can be made once (on a server, or the first time a person is seen) and kept:
+
+```ts
+import { Flexoid, packGame, unpackGame } from 'flexoid';
+
+const data = Flexoid.gameData(config, { lod: 2, face: true }, undefined, 'all');   // 'all': every kept thing an object of its own
+const bytes = packGame(data);                            // one Uint8Array to keep or send
+
+// later, anywhere
+const hero = Flexoid.fromGameData(unpackGame(bytes));    // nothing is built
+scene.add(hero.object);
+hero.play('Walk');
+```
+
+It is a whole character: skeleton, clips, face, carry points and its things, and `setPart` and the rest, which build as always from then on (in a worker with `fromGameData(data, { worker })`). The build says what it was made from (`data.source`: the configuration, the options, which things are out); `new Flexoid(config, { game, data })` is the same with the configuration given, and refuses a build of another body. In Node the twelve people of a test village take 1.1 s each to build at level 2 and 2 ms each from their bytes (1.3 s and 2.3 ms at level 1).
+
+- The block is as big as its arrays, nearly all of it texture: 1.4 MB at level 2 with a face, 0.5 MB at level 3, 4.7 MB at level 1. Nothing in it is compressed, so `unpackGame` copies nothing (the arrays are views into the block) and a transport's own gzip takes it to 183 kB, 97 kB and 333 kB.
+- Make the build with `'all'` (or the list of carry points whose things will be drawn): a thing that is taken out of a build made without it builds the character again at that moment.
+- The clips are not in it; they are baked as they are first played, or taken from another (`clipsFrom`, below).
+
 ### Smaller files
 
 `exportGLB(character, options)` writes any build, full or game, and can make the file smaller:
@@ -1125,6 +1167,16 @@ npm run export -- Knight clips.glb --clips-only --few-bones --groups Basics,Move
 ```
 
 Bodies whose `stance.skeleton` is the same share clips as they are; `fitClip` hands the clip back untouched. For any other body it moves the hips track to the new leg length and solves both legs again from where the feet were put down, so feet land on the floor as they do in a clip baked for that body (within 3 mm on every body tried, where the clip as it is leaves them centimetres off, twenty and more on a much shorter or taller body). Height and head size alone change nothing else: those bodies are exact. What is left is in the arms: a hand sent to a spot on the body (on the hips, to the mouth) misses by 1 to 5 cm when shoulders or arm length differ from the body the clips were baked on, more at the ends of the sliders. Characters that need that exact keep their own clips.
+
+Live characters share in the same way. `b.clipsFrom(a)` has `b` take every clip it can from `a`, fitted to its own body: another `Flexoid`, or anything with a `stance` and a `getClip(name, mirror)`, which a loaded clips file is in three lines:
+
+```ts
+const set = new Map(clips.animations.map((c) => [c.name, c]));
+const shared = { stance: clips.scene.getObjectByName('Root')!.userData.flexoid, getClip: (name: string, mirror: boolean) => (mirror ? null : set.get(name)) };
+for (const person of people) person.clipsFrom(shared);   // what the set has not got, each bakes for itself
+```
+
+A fitted clip takes a third of a millisecond where a bake takes 7 ms on average (in Node on a desktop: `Idle` 30, `Walk` 9, `Run` 3; all 172 clips 1.0 to 1.6 s), and its tracks but for the hips and the legs are the very arrays of the one it came from. What only a character's own body and outfit can say it still bakes: the clips that sit (where it sits is measured on its own thighs), the ones that take a thing from where the outfit keeps it, the gaits of one with something hanging at a hip, which swings, and the four done at a thing of its own size (`world`: the pot is as high for a small cook as for a tall one, so the arms cannot be another's). The back, the pace and the arms are the other's, as with a file. `clipsFrom(null)` gives it its own clips again; a clip that plays goes on through either change.
 
 Export every person the same way (all with `bones: 'few'`, or none) so the files have the same bones as the clips. The grip points are in both files, and the tracks that turn a tool in the hand come with the clips. A fitted clip keeps what it says of itself (`userData`: its moments, hands, seat and gesture) except `contacts`, which are measured on one body: take those from `flexoid.contacts(name)` when each person's file is made.
 

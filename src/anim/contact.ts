@@ -16,6 +16,8 @@ export interface SeatInfo {
   thing: string;
   /** The hands are on a wheel: its middle and radius are worked out for each body. */
   wheel?: boolean;
+  /** The hands work at a desk or a table: the middle of the paper on its top (left, up, ahead), in metres for a 1.75 m figure. `ClipContacts.desk` has it for each body. */
+  desk?: V3;
 }
 
 /**
@@ -38,6 +40,8 @@ export interface ClipContacts {
   hands: Record<'L' | 'R', V3>;
   /** The wheel the hands are on: its middle and the radius of its rim. It stands upright, facing the driver. */
   wheel?: { at: V3; radius: number };
+  /** The top of the desk worked at, under the middle of the paper. The hand that holds the paper lies on a top this high, and the pen's point comes down on it. */
+  desk?: V3;
   /** A saddle: the room between the legs at the knees, inner side to inner side, which is how wide the mount's back may be there. */
   girth?: number;
 }
@@ -145,6 +149,7 @@ export function seatContacts(seat: SeatInfo, rig: Rig, frames: Frame[]): ClipCon
     });
     out.girth = num(inner[0] - inner[1]);
   }
+  if (seat.desk) out.desk = round(p.fromArray(seat.desk).multiplyScalar(K)); // a desk is as big as its seat, and that as who sits on it
   if (seat.wheel) {
     // the rim goes through both grip points all the way round the loop: the circle that fits them best, in the upright plane they keep to
     const pts: Vector3[] = [];

@@ -380,6 +380,8 @@ in for every flexoid's own `update`:
 | `turnTo(face, then)` | on the spot: under 14° a shuffle with no clip, more with `TurnLeft`/`TurnRight` once or several times, the yaw spread evenly over them; one who sits gets up first |
 | `sit(on, { seat, pace, care, now, then, fail })` | walks to the front of a seat, turns its back to it and sits down (`SitDown` into `Sit`); `on` is a thing that says where it is sat on (`handled(chair, { seats })`; `seat`: which, default the nearest that is nobody else's) or a bare `Seat`; `now` seats it at a stroke (and `then` at once); a seat with `tuck` is then drawn in; `fail('taken')` where the seat is somebody else's |
 | `rise({ then })` | gets up (`StandUp`) to stand before the seat, having pushed a drawn-in one back first; told again while it gets up, only the `then` changes |
+| `lead(x, z, yaw?, y?)` | its place comes from outside from now on (below); `lead(null)`, `goTo` and `turnTo` hand it back |
+| `seatFront(seat)` | where one stands to sit down on it (`x`, `z`, `yaw`): the place to lead it to before `sit` |
 | `halt()` | stops and stands |
 | `watch(sight, { head, chest, firm })` | eyes, head and chest on it until `watch(null)` |
 | `reach(hand, sight, { ease, turn, pole, wrist, grasp, then, fail })` | the hand goes there and stays until `reach(hand, null)`; `then` when it is there, `fail` in the frame it is sent if it cannot get there (it does not set out); on a thing that says where it is taken hold of, the hand goes to those spots and closes (`grasp: false`: to its origin, the hand as it is) |
@@ -581,6 +583,28 @@ other side, is not got to while they stand there. The last mark is gone to: the
 speed comes down over the last steps (never under half the slowest gait's, or the legs would stand still short of the
 place), it has arrived within 0.1 m or when it has walked past, and what is left is slid away in a tenth of a second
 as the clip comes to a stand. From a standstill it turns first when the way lies more than 75° to a side.
+
+**Led.** A game whose server says where everybody is does not want `goTo`: it has the places already, a few a second.
+`lead(x, z, yaw?, y?)` is called as each comes in. The first, and any that is more than three metres off, is taken at
+a stroke (feet let go, as `place`); from then on the performer moves towards the newest one so as to be there when
+the next is due (`follow`: the time between the last two calls, halved towards each new measure, at most half a
+second), which is a straight, even glide one place behind what was sent, 9 cm at ten a second at a walk and nothing
+when a place comes every frame. The speed it really goes at, smoothed over an eighth of a second, is what the legs
+are given: `Locomotion` picks the gait and its rate when it goes the way it faces (within 62°), `WalkBack` beyond
+118° and `StrafeLeft` or `StrafeRight` between, each at the rate that fits; under 0.14 of a walk's speed it stands,
+over 0.2 it goes again. Without a `yaw` it turns the way it goes; with one it is turned to it at the same pace as it
+is moved, and the `Planter` steps the feet round when it turns on the spot. The feet are planted as for any gait: in
+a steady walk a planted foot does not slide, and the first step out of a stand at full speed drags it a few
+centimetres, as it would for anyone told to be at walking speed from nothing.
+
+A led performer is **not pushed by the others, not kept out of solids and not put on the ground** (the height is `y`,
+or the terrain's when none is sent): who leads is taken to know. Its `Room` still carries where it is and how it
+goes, so the ones that walk by themselves go round it. `watch`, `reach`, `take`, `put`, `give`, gestures and `play`
+are what they were; a clip played out with the whole body holds the legs until it is done while the place goes on
+being followed. `sit(seat)` sits down from where it stands, so it is led to `seatFront(seat)` first (or seated with
+`now`); seated, and while sitting down or getting up, it stays with its seat whatever it is led to, and after `rise`
+it goes from where it got up. `place` every frame is not a way to do any of this: it ends what plays, starts the legs
+over and lets go of the feet each time, takes a sitter off its seat and looks straight ahead again.
 
 **The look.** The eyes go to the thing (`expression.lookAt`), so they are there first and make up whatever the rest
 falls short by, including the head's own sway in the clip. Of the angle to it, the first 38° are the head's alone;

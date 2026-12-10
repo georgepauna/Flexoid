@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Euler, Matrix4, Object3D, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import '../src/node';
-import { bestGrip, BONE_NAMES, Cast, CastEvent, clearView, closeUp, Flexoid, Framing, graspsFor, gripOn, handled, handOpen, handPads, hanging, keepOut, Mounted, Pose, Solver, overShoulder, Performer, PRESETS, Seat, Solid, solidWorld, SpotGrasp, twoShot, wayRound, withinLimits, writeInto } from '../src';
+import { bestGrip, BONE_NAMES, Cast, CastEvent, clearView, closeUp, Flexoid, Framing, graspsFor, gripOn, handled, handOpen, handPads, hanging, keepOut, Mounted, Pose, Solver, overShoulder, packGame, Performer, PRESETS, Seat, Solid, solidWorld, SpotGrasp, twoShot, unpackGame, wayRound, withinLimits, writeInto } from '../src';
 
 const DT = 1 / 60, DEG = Math.PI / 180;
 const TABLE: Solid = { at: new Vector3(0, 0, 1.5), size: new Vector3(1.4, 0.75, 0.8) };
@@ -1824,3 +1824,139 @@ describe('things the scene has, and what the cast tells of them', () => {
     expect(t.solids!([bag])).toHaveLength(1);
   });
 });
+
+describe('a flexoid that is led', () => {
+  /** Leads one along a way for some seconds, its place given `hz` times a second, and says what came of it. */
+  function lead(cast: Cast, p: Performer, seconds: number, where: (t: number) => [number, number, number | null], hz = 10, each?: (t: number) => void) {
+    const every = Math.round(60 / hz), clips = new Set<string>(), held = new Map<string, Vector3>();
+    let behind = 0, slid = 0, down = 0;
+    for (let i = 0; i < Math.round(seconds * 60); i++) {
+      const [x, z, yaw] = where(i * DT);
+      if (i % every === 0) p.lead(x, z, yaw);
+      cast.update(DT);
+      each?.(i * DT);
+      clips.add(p.flexoid.playing ?? '');
+      behind = Math.max(behind, Math.hypot(p.at.x - x, p.at.z - z));
+      // a foot that is down stays where it came down
+      const seen = new Set<string>();
+      for (const c of p.feet.contacts) {
+        const key = c.bone + c.part, was = held.get(key);
+        seen.add(key);
+        // (once it is under way: the first step out of a stand drags a foot along)
+        if (was) i >= 60 && ((slid += Math.hypot(c.at.x - was.x, c.at.z - was.z)), (down += DT)), was.copy(c.at);
+        else held.set(key, c.at.clone());
+      }
+      for (const key of [...held.keys()]) if (!seen.has(key)) held.delete(key);
+    }
+    return { clips: [...clips], behind, slide: slid / Math.max(down, 1e-6) };
+  }
+
+  it('goes where it is led on its own legs, and stands where the places stop', () => {
+    // a figure as a client has it: from a build that was kept, with nothing built
+    const kept = packGame(Flexoid.gameData(PRESETS.Scrapper, { lod: 2, face: true }));
+    const cast = new Cast({ solids: [TABLE] }), ann = cast.add(Flexoid.fromGameData(unpackGame(kept))), ben = cast.add(new Flexoid(PRESETS.Knight));
+    // someone stands where the way goes, and so does a table: whoever leads has seen to both, so neither turns it aside
+    ben.place(0.15, 2.6, Math.PI);
+    ann.place(0, 0, 0);
+    const walk = lead(cast, ann, 3, (t) => [0, 1.3 * t, null]);
+    expect(walk.clips).toEqual(['Idle', 'Walk']);
+    expect(ann.state).toBe('going');
+    expect(ann.busy).toBe(true);
+    expect(Math.abs(ann.at.x)).toBeLessThan(1e-9);
+    // a place behind what it was told last, and no more
+    expect(walk.behind).toBeLessThan(1.3 * 0.1 + 0.03);
+    expect(ann.at.z).toBeGreaterThan(3.6);
+    expect(walk.slide).toBeLessThan(0.005);
+    expect(Math.abs(wrap(ann.yaw))).toBeLessThan(0.02);
+    // the places stop: it comes to a stand on the last of them
+    const stop = lead(cast, ann, 1.2, () => [0, 3.9, null]);
+    expect(stop.clips).toContain('Idle');
+    expect(ann.flexoid.playing).toBe('Idle');
+    expect(ann.state).toBe('still');
+    expect(ann.busy).toBe(false);
+    expect(ann.at.distanceTo(new Vector3(0, 0, 3.9))).toBeLessThan(1e-6);
+    // faster, and the legs take the gait for it; places that come every frame are where it is every frame
+    const fast = lead(cast, ann, 2.5, (t) => [0, 3.9 + 3.5 * t, null], 60);
+    expect(ann.flexoid.playing).toBe('Run');
+    expect(fast.clips).toEqual(expect.arrayContaining(['Walk', 'Jog', 'Run']));
+    expect(fast.behind).toBeLessThan(3.5 * DT + 1e-6);
+    // a place far off is gone to at a stroke
+    ann.lead(20, 20, 1);
+    expect(ann.at.distanceTo(new Vector3(20, 0, 20))).toBe(0);
+    expect(ann.yaw).toBe(1);
+    // handed back, it stands, and walks by itself again
+    lead(cast, ann, 0.5, () => [20, 20, 1]);
+    ann.lead(null);
+    ann.goTo(20, 22);
+    run(cast);
+    expect(ann.at.distanceTo(new Vector3(20, 0, 22))).toBeLessThan(0.05);
+    // and one that walks by itself is taken over by the first place it is given
+    ann.goTo(20, 30);
+    lead(cast, ann, 1, () => [20, 22, null]);
+    expect(ann.at.distanceTo(new Vector3(20, 0, 22))).toBeLessThan(1e-6);
+    expect(ann.busy).toBe(false);
+  });
+
+  it('faces as it is told: steps back and aside, turns where it stands, and looks about as ever', () => {
+    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper));
+    ann.place(0, 0, 0);
+    expect(lead(cast, ann, 2, (t) => [0, -0.7 * t, 0]).clips).toEqual(['Idle', 'WalkBack']);
+    expect(lead(cast, ann, 2, (t) => [0.7 * t, -1.4, 0]).clips).toContain('StrafeLeft');
+    expect(ann.flexoid.playing).toBe('StrafeLeft');
+    lead(cast, ann, 2, (t) => [1.4 - 0.7 * t, -1.4, 0]);
+    expect(ann.flexoid.playing).toBe('StrafeRight');
+    expect(ann.yaw).toBeCloseTo(0, 6);
+    // turned where it stands, its feet stepping round under it
+    const feet = () => ['LeftFoot', 'RightFoot'].map((n) => bone(ann, n as 'LeftFoot'));
+    lead(cast, ann, 1, () => [0, -1.4, 0]);
+    const before = feet();
+    lead(cast, ann, 2.5, (t) => [0, -1.4, Math.min(t, 1) * 2]);
+    expect(ann.yaw).toBeCloseTo(2, 6);
+    expect(ann.flexoid.playing).toBe('Idle');
+    feet().forEach((f, i) => expect(f.distanceTo(before[i])).toBeGreaterThan(0.1));
+    // and going where it is led it still watches what it is told to
+    const lamp = new Vector3(3, 1.6, 2);
+    ann.watch(lamp);
+    lead(cast, ann, 1.5, (t) => [0, -1.4 + 1.3 * t, 0]);
+    expect(ann.flexoid.playing).toBe('Walk');
+    expect(ann.looks.head).toBeGreaterThan(20);
+  });
+
+  it('sits down where it was led to, stays seated wherever it is led meanwhile, and is led on once it is up', () => {
+    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), f = ann.flexoid, log: string[] = [];
+    const seat: Seat = { at: new Vector3(2, 0.45, 2), yaw: Math.PI / 2 }, front = ann.seatFront(seat);
+    // before the seat, facing the way it does
+    expect(front.yaw).toBe(seat.yaw);
+    expect(front.x - seat.at.x).toBeGreaterThan(0.2);
+    expect(front.z).toBeCloseTo(2, 5);
+    ann.place(0, 0, 0);
+    const far = Math.hypot(front.x, front.z), secs = far / 1.3;
+    lead(cast, ann, secs + 0.8, (t) => [front.x * Math.min(1, t / secs), front.z * Math.min(1, t / secs), t < secs ? null : front.yaw]);
+    expect(ann.at.distanceTo(new Vector3(front.x, 0, front.z))).toBeLessThan(1e-6);
+    expect(ann.yaw).toBeCloseTo(seat.yaw, 5);
+    ann.sit(seat, { then: () => log.push('sat') });
+    // (whoever leads it goes on saying where it thinks it is)
+    lead(cast, ann, 3, () => [front.x, front.z, front.yaw]);
+    expect(log).toEqual(['sat']);
+    expect(f.playing).toBe('Sit');
+    expect(ann.fixed).toBe(true);
+    expect(f.object.localToWorld(new Vector3(...f.contacts('Sit')!.seat)).distanceTo(seat.at)).toBeLessThan(0.002);
+    const sat = ann.at.clone();
+    lead(cast, ann, 0.5, () => [0, 0, 0]);
+    expect(ann.at.distanceTo(sat)).toBe(0);
+    ann.rise({ then: () => log.push('up') });
+    lead(cast, ann, 3, () => [front.x, front.z, front.yaw]);
+    expect(log).toEqual(['sat', 'up']);
+    expect(ann.fixed).toBe(false);
+    expect(f.playing).toBe('Idle');
+    expect(ann.at.distanceTo(new Vector3(front.x, 0, front.z))).toBeLessThan(0.02);
+    lead(cast, ann, 2, (t) => [front.x, front.z - 1.3 * t, null]);
+    expect(f.playing).toBe('Walk');
+    // found seated when the game begins: at a stroke, and it stays
+    ann.sit(seat, { now: true });
+    lead(cast, ann, 0.3, () => [5, 5, 0]);
+    expect(f.playing).toBe('Sit');
+    expect(ann.at.distanceTo(sat)).toBeLessThan(1e-9);
+  });
+});
+

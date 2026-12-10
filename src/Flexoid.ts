@@ -13,9 +13,9 @@ import { grime } from './core/weather';
 import { Condition, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
 import { bareNails, makeMaterial, weathered } from './materials';
 import { shadeFrom, shadeOcclusion } from './core/occlusion';
-import { bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipMark, ClipName, isHanded, itemHand, marksPassed, mouthHand, swings } from './anim/clips';
+import { bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipMark, ClipName, hangs, isHanded, itemHand, marksPassed, mouthHand, swings } from './anim/clips';
 import { gestureBones, GestureOptions, Gestures, halvesOf } from './anim/layer';
-import { Stance, stanceOf } from './anim/fit';
+import { ClipSource, fitClip, Stance, stanceOf } from './anim/fit';
 import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, HoldOptions, pinchedHand } from './hold';
 import { graspsFor, Grip, gripOn } from './handling';
 import { smoothstep } from './core/math';
@@ -126,6 +126,9 @@ export class Flexoid {
   private faceTicket = 0;
   private meshes = new Map<string, SkinnedMesh>();
   private clips = new Map<string, AnimationClip>();
+  /** Where its clips are taken from instead of baked (`clipsFrom`), and a number that changes when that does. */
+  private lent: ClipSource | null = null;
+  private lentVersion = 0;
   private action: AnimationAction | null = null;
   /** The clips on their way in and out: how much of the body each has, and what it takes to get where it is going. */
   private blend = new Map<AnimationAction, { w: number; to: 0 | 1; rate: number }>();
@@ -174,6 +177,8 @@ export class Flexoid {
   private base = new WeakMap<BufferGeometry, Float32Array>();
   private rigKey = '';
   private data: GameData | null = null;
+  /** A finished build of the configuration it begins with, to show in place of the first build. */
+  private given: GameData | null = null;
   private worker: BuildWorker | null = null;
   /** The build a worker is making: its number, and the body it is for. */
   private sent: { id: number; body: BodyParams } | null = null;
@@ -205,13 +210,20 @@ export class Flexoid {
    * change returns at once, the character stays as it was, skeleton and all,
    * until the new build arrives, and `ready` tells when it has. The skeleton
    * and the clips are there from the start; the first mesh is not.
+   *
+   * `data` is a game build of this very configuration that is already made (kept from `Flexoid.gameData`, read
+   * with `unpackGame`): it is shown as it is and nothing is built, here or in a worker, until something is
+   * changed. `Flexoid.fromGameData(data)` is the same with the configuration and the options read off the build.
    */
-  constructor(config: FlexoidConfig = {}, opts: { faceResolution?: number; game?: GameOptions | boolean; worker?: BuildWorker; out?: CarryId[] } = {}) {
+  constructor(config: FlexoidConfig = {}, opts: { faceResolution?: number; game?: GameOptions | boolean; worker?: BuildWorker; out?: CarryId[]; data?: GameData } = {}) {
     if (opts.worker && !opts.game) throw new Error('A worker makes game builds: pass `game` as well (the full build changes in place)');
+    if (opts.data && !opts.game) throw new Error('A build that is given is a game build: pass `game` as it was made with');
     // the kept things that are out from the first build on: what a worker is told of the character it builds for
-    for (const id of opts.out ?? []) this.out.add(id);
+    for (const id of opts.out ?? opts.data?.things?.map((t) => t.id as CarryId) ?? []) this.out.add(id);
+    this.given = opts.data ?? null;
     if (opts.game) {
-      this.game = opts.game === true ? {} : { ...opts.game };
+      // (a build that has the face shapes is not made again for them)
+      this.game = { ...(opts.game === true ? {} : opts.game), ...(opts.data?.face ? { face: true } : {}) };
       // the face is painted at the size of its square in the atlas
       const set = gameSettings(this.game);
       this.faceSize = set.sharp ? Math.min(1024, set.atlas / 2) : faceSquare(set.atlas);
@@ -255,11 +267,26 @@ export class Flexoid {
    * A game build of a configuration as plain arrays, with no scene made: what a
    * worker computes (`serveBuilds`) and a character with a `worker` shows.
    */
-  static gameData(config: FlexoidConfig, game: GameOptions | boolean = true, faceResolution?: number, out: CarryId[] = []): GameData {
-    const f = new Flexoid(config, { game: game || true, faceResolution, out });
+  static gameData(config: FlexoidConfig, game: GameOptions | boolean = true, faceResolution?: number, out: CarryId[] | 'all' = []): GameData {
+    const f = new Flexoid(config, { game: game || true, faceResolution, out: out === 'all' ? [] : out });
+    // 'all': every thing the outfit keeps as an object of its own, as a game that has them drawn and put away wants them
+    if (out === 'all') f.thingsOut();
     const data = f.data!;
     f.dispose();
     return data;
+  }
+
+  /**
+   * A character from a game build that is already made, with nothing built: the build was kept (`packGame` makes
+   * a file of it, `unpackGame` reads it) and says itself what it is a build of. It is whole at once, skeleton, mesh,
+   * carry points and things, and is from then on a character like any other: a change builds it again, in the
+   * `worker` if it has one. For a game that has things drawn and put away, make the build with them out
+   * (`Flexoid.gameData(config, game, undefined, 'all')`), or the first draw builds the character again without its sword.
+   */
+  static fromGameData(data: GameData, opts: { worker?: BuildWorker } = {}): Flexoid {
+    const from = data.source;
+    if (!from) throw new Error('This game build does not say what it was made from (it is from before `source`): make it again with Flexoid.gameData');
+    return new Flexoid(from.config, { game: from.game, faceResolution: from.face, out: from.out as CarryId[], worker: opts.worker, data });
   }
 
   /**
@@ -440,14 +467,41 @@ export class Flexoid {
     const key = this.clipKey(name, mirror);
     let clip = this.clips.get(key);
     if (!clip) {
-      clip = bakeClip(name, this.rig, undefined, this.kept, mirror, this.swept);
+      clip = this.borrowed(name, mirror) ?? bakeClip(name, this.rig, undefined, this.kept, mirror, this.swept);
       this.clips.set(key, clip);
     }
     return clip;
   }
+
+  /**
+   * Take clips from somewhere else instead of baking each for this body: from another character (`b.clipsFrom(a)`),
+   * or from a set that was loaded (a `ClipSource`). A clip is then the other's fitted to this body (`fitClip`: the
+   * hips by the length of the legs, the legs solved again so that the feet land; a third of a millisecond where a
+   * bake takes 5 to 30), and the very same clip where the two skeletons are the same. It has what `fitClip` leaves:
+   * the other's back, pace and arms, so a hand sent to a spot on the body misses by what the two differ. Four kinds
+   * are still baked for this character itself, because they are made of what only it has: a clip that sits (its
+   * `contacts` are measured on the body), one that takes a thing from the body or puts it back (it goes to where this
+   * outfit keeps the thing), a gait while the outfit hangs something at a hip (it swings there), and one done at a
+   * thing with its own size (`ClipInfo.world`: the hands are on a table that is as high for a small body as for a tall
+   * one). So is any clip the other does not have. A clip is taken as the other has it when it is first asked for; `clipsFrom(null)` bakes again.
+   */
+  clipsFrom(source: ClipSource | null): this {
+    const from = source === this ? null : source;
+    if (from === this.lent) return this;
+    this.lent = from;
+    this.lentVersion++;
+    this.rebake();
+    return this;
+  }
+  private borrowed(name: ClipName, mirror: boolean): AnimationClip | null {
+    const info = CLIP_INFO[name];
+    if (!this.lent || info.carry || info.seat || info.world || (swings(name) && hangs(this.kept))) return null;
+    const clip = this.lent.getClip(name, mirror);
+    return clip ? fitClip(clip, this.lent.stance, this.stance) : null;
+  }
   /** A clip is baked for the skeleton and, if it takes a thing from the body or is a gait that swings what hangs at a hip, for where this outfit keeps its things. */
   private clipKey(name: ClipName, mirror: boolean): string {
-    return name + (mirror ? '~' : '') + '#' + this.rigVersion + (CLIP_INFO[name].carry || swings(name) ? '.' + this.keptVersion : '');
+    return name + (mirror ? '~' : '') + '#' + this.rigVersion + '/' + this.lentVersion + (CLIP_INFO[name].carry || swings(name) ? '.' + this.keptVersion : '');
   }
   /** `live`: for what is about to play, which also goes by what the hands have now. */
   private mirrors(name: ClipName, opts?: { mirror?: boolean }, live = false): boolean {
@@ -648,7 +702,7 @@ export class Flexoid {
       else if (!this.game.face) {
         this.game = { ...this.game, face: true };
         this.rebuild();
-      }
+      } else if (this.data?.eye) this.live.eyeAt.fromArray(this.data.eye);
       this.live.refresh();
     }
     return this.live;
@@ -1209,6 +1263,7 @@ export class Flexoid {
     }
     // the things that are out: `refreshThings`, which every build ends with, hangs them on their groups
     this.baked = new Map(built.things.map((t) => [t.id, t.geometry]));
+    if (data.eye) this.live?.eyeAt.fromArray(data.eye);
     this.live?.refresh();
   }
 
@@ -1271,6 +1326,18 @@ export class Flexoid {
    * only asks for them: see `ready`.
    */
   rebuild(): this {
+    const given = this.given;
+    this.given = null;
+    if (given) {
+      // a finished build of this configuration: shown as it is
+      const newRig = this.fit(this.body);
+      if (given.source && given.source.skeleton !== this.stance.skeleton) throw new Error('The game build given is of another body than this configuration makes');
+      this.takeAid();
+      this.show(given);
+      this.refreshThings(null);
+      this.settle(newRig);
+      return this;
+    }
     if (this.worker) {
       // the first skeleton at once, so clips can be played while the first meshes are on their way
       if (!this.rigKey) this.fit(this.body);
@@ -1422,6 +1489,9 @@ export class Flexoid {
         p.material.dispose();
       }
       data.carry = carried;
+      const eye = this.headGrid?.eye, head = this.rig.joints.Head;
+      if (eye) data.eye = [0, (eye.centreL.y - head.y) * K, (eye.centreL.z + eye.radius - head.z) * K];
+      data.source = { config: this.toJSON(), game: { ...this.game! }, face: this.faceSize, out: [...this.out], skeleton: this.stance.skeleton };
       this.show(data);
     } else {
       this.setCarry(carried);

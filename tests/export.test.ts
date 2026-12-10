@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AnimationClip, AnimationMixer, BufferGeometry, Group, Mesh, MeshStandardMaterial, SkinnedMesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '../src/node';
-import { BONE_NAMES, CLIP_INFO, exportClips, exportGLB, Expression, EYE_SHAPES, FACE_OPTIONS, FACE_SHAPES, HEAD_SHAPES, fitClip, Flexoid, FlexoidConfig, GRIP_NAMES, HELPER_BONES, INK_ID, PRESETS, SlotId } from '../src';
+import { BONE_NAMES, CLIP_INFO, ClipName, exportClips, exportGLB, Expression, EYE_SHAPES, FACE_OPTIONS, FACE_SHAPES, HEAD_SHAPES, fitClip, Flexoid, FlexoidConfig, GRIP_NAMES, HELPER_BONES, INK_ID, PRESETS, SlotId } from '../src';
 import { BODIES, check, side } from './kit';
 
 /** The mesh of a game build that carries the face. */
@@ -658,5 +658,61 @@ describe('export', () => {
     const from = file.scene.getObjectByName('Root')!.userData.flexoid;
     expect(from).toEqual(ref.stance);
     expect(off(odd, fitClip(file.animations[0], from, odd.stance), odd.getClip('Walk')), 'Walk from a file, fitted').toBeLessThan(0.005);
+  });
+
+  it('takes its clips from another character or a loaded set, fitted, and bakes itself what only it has', async () => {
+    const ref = new Flexoid({}), small = { ...PRESETS.Footman, body: { ...PRESETS.Footman.body, height: 1.55, legLength: 0.9 } };
+    const own = new Flexoid(small), f = new Flexoid(small);
+    let asked: string[] = [];
+    f.clipsFrom({ stance: ref.stance, getClip: (name, mirror) => (asked.push(name + (mirror ? '~' : '')), ref.getClip(name as ClipName, mirror)) });
+    // the other's clip, fitted to this body: its feet land where its own clip puts them, and it says of itself what the clip does
+    const chop = f.getClip('Chop');
+    expect(asked).toEqual(['Chop']);
+    expect(f.getClip('Chop')).toBe(chop);
+    expect(asked).toEqual(['Chop']);
+    expect(chop.userData.marks).toEqual(CLIP_INFO.Chop.marks);
+    const hips = (c: AnimationClip) => c.tracks.find((t) => t.name === 'Hips.position')!.values;
+    expect(hips(chop)[1]).toBeCloseTo(hips(own.getClip('Chop'))[1], 3);
+    expect(hips(chop)[1]).not.toBeCloseTo(hips(ref.getClip('Chop'))[1], 2);
+    // the back and the arms are the other's: the same turns, track for track
+    const spine = (c: AnimationClip) => c.tracks.find((t) => t.name === 'Spine.quaternion')!;
+    expect(spine(chop)).toBe(spine(ref.getClip('Chop')));
+    // what is made of this body or this outfit alone is baked for it: where it sits, where its sword hangs, the gait that swings the scabbard
+    asked = [];
+    expect(f.getClip('Sit').userData.contacts).toEqual(own.getClip('Sit').userData.contacts);
+    expect(f.getClip('DrawSword').userData.carry).toEqual(own.getClip('DrawSword').userData.carry);
+    const gear = (c: AnimationClip) => c.tracks.find((t) => t.name === 'LeftHipGear.quaternion')!.values.length;
+    expect(gear(f.getClip('Walk'))).toBe(gear(own.getClip('Walk')));
+    expect(gear(f.getClip('Walk'))).toBeGreaterThan(8);
+    // and what is done at a thing with its own size: the pot is as high for a small cook as for a tall one, so the arms are not the other's
+    expect(spine(f.getClip('Stir'))).not.toBe(spine(ref.getClip('Stir')));
+    expect(f.getClip('Stir').userData.world).toEqual(CLIP_INFO.Stir.world);
+    expect(asked).toEqual([]);
+    // the other way round is asked for so; what the other has not got is baked here
+    f.clipsFrom({ stance: ref.stance, getClip: (name, mirror) => (asked.push(name + (mirror ? '~' : '')), null) });
+    expect(f.getClip('Wave', true).userData.mirrored).toBe(true);
+    expect(asked).toEqual(['Wave~']);
+    // what plays goes on through the change, from the new place
+    const g = new Flexoid({ body: { height: 1.9 } });
+    g.play('Run');
+    g.update(0.3);
+    const baked = g.getClip('Run');
+    g.clipsFrom(ref);
+    expect(g.getClip('Run')).not.toBe(baked);
+    expect(g.mixer.existingAction(g.getClip('Run'))!.time).toBeCloseTo(0.3, 5);
+    expect(g.mixer.existingAction(g.getClip('Run'))!.isRunning()).toBe(true);
+    // bodies with the same skeleton have the very same clip, and a character does not borrow from itself
+    const twin = new Flexoid({ body: { chest: 1.3 } }).clipsFrom(ref);
+    expect(twin.getClip('Walk')).toBe(ref.getClip('Walk'));
+    expect(ref.clipsFrom(ref).getClip('Walk')).toBe(twin.getClip('Walk'));
+    g.clipsFrom(null);
+    expect(hips(g.getClip('Run'))).toEqual(hips(baked));
+    // and from a file, as a game has them
+    const file = await new GLTFLoader().parseAsync(await exportClips(ref, { animations: ['Walk', 'Talk'] }), '');
+    const set = new Map(file.animations.map((c) => [c.name, c]));
+    const h = new Flexoid({ body: { height: 1.6, legLength: 0.92 } }).clipsFrom({ stance: file.scene.getObjectByName('Root')!.userData.flexoid, getClip: (name, mirror) => (mirror ? null : set.get(name)) });
+    expect(h.getClip('Talk').tracks.find((t) => t.name === 'Spine.quaternion')).toBe(set.get('Talk')!.tracks.find((t) => t.name === 'Spine.quaternion'));
+    expect(hips(h.getClip('Walk'))[1]).toBeCloseTo(hips(new Flexoid({ body: { height: 1.6, legLength: 0.92 } }).getClip('Walk'))[1], 3);
+    expect(h.getClip('Idle').tracks.length, 'a clip the file has not got').toBe(ref.getClip('Idle').tracks.length);
   });
 });

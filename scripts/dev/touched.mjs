@@ -38,7 +38,7 @@ const AREAS = [
   [/^src\/export\.ts$/, ['export', 'face: the face a clip asks for: comes back out', 'limbs: a limb missing: is a game build', 'carry: things kept on the body: writes the carry points']],
   [/^src\/game\/|^src\/worker\.ts$/, ['game', 'export: export', 'limbs: a limb missing: is a game build']],
   // clips, and what is laid over them
-  [/^src\/anim\/(clips|combat|moves|social|story|pose|fit|motion|gait|manner)\.ts$/, ['animation', 'limits', 'face: the face a clip asks for']],
+  [/^src\/anim\/(clips|chores|combat|moves|social|story|pose|fit|motion|gait|manner)\.ts$/, ['animation', 'limits', 'face: the face a clip asks for']],
   [/^src\/anim\/contact\.ts$/, ['animation: somewhere to sit', 'animation: the moments of a clip']],
   [/^src\/anim\/face\.ts$/, ['face']],
   [/^src\/anim\/respond\.ts$/, ['animation: what a clip brings about in someone else']],

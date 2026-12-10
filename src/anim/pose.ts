@@ -2,7 +2,7 @@ import { Quaternion, Vector3 } from 'three';
 import { wristStrain, anklePoint, ankleTurn, ANKLE_TURN, forearmTurn, hipRoll, shoulderWrung, clampFoot, clampForearm, clampNeck, clampShoulder, clampSpine, eased, leastReach, limiting, rangeOf } from './limits';
 import { BONE_DEFS, BONE_NAMES, BONE_PARENT, BoneName, FINGERS } from '../core/bones';
 import type { Aside, Kept } from '../carry';
-import { GRIP_LEAN } from '../hold';
+import { GRIP_LEAN, gripFrame, pinchedHand } from '../hold';
 import { Rig } from '../core/rig';
 import { Manner, NO_MANNER } from './manner';
 import { clamp, DEG, lerp, smoothstep } from '../core/math';
@@ -56,6 +56,15 @@ export interface Reach {
    * and the wrist turn the hand to lie along the handle: [0, 0, 0] is the hand closed on a hilt in its scabbard.
    */
   space?: 'world' | 'hips' | 'chest' | 'head' | 'body' | 'carry';
+  /**
+   * Which point of the hand goes to the spot: its wrist (the default), its grip point ('grip': where it has a handle,
+   * `Flexoid.grips`) or the tips of thumb and forefinger where they pinch a small thing ('pinch'). For a hand on a thing
+   * that stands in the world: a wrist sent there leaves the palm where the arm happens to turn it, which is another
+   * place on every body. The hand is turned as the clip has it (`arm`, `roll`), and the arm is solved until the point is there.
+   */
+  point?: 'wrist' | 'grip' | 'pinch';
+  /** With `point`: a point of the thing held goes to the spot instead, this far from there in the grip's own axes, in metres whatever the body (the point of a pen, 3.5 cm down from the fingers). As the hand has the thing, not as `grip()` aims it. */
+  tip?: [number, number, number];
   /** With 'carry': 0..1, how far the thing has come along its way out of what keeps it (`CarryInfo.pull`). No further than the arm can follow. */
   out?: number;
   /**
@@ -161,6 +170,8 @@ export class Pose {
   aside = 0;
   /** What of the body shows in how it goes (`mannerOf`): set once by whoever bakes, and left alone by `reset`. */
   manner: Manner = NO_MANNER;
+  /** How big the body is against the 1.75 m that lengths are given for (the rig's `K`), for a clip done at a thing that has its own size: set once by whoever bakes, and left alone by `reset`. */
+  size = 1;
 
   constructor() {
     for (const n of BONE_NAMES) this.q[n] = new Quaternion();
@@ -301,7 +312,7 @@ export class Pose {
     for (const o of [this.curl, this.hook, this.index, this.thumb, this.oppose, this.flat, this.span, this.over, this.grips] as { L: unknown; R: unknown }[]) [o.L, o.R] = [o.R, o.L];
     [this.reachL, this.reachR] = [this.reachR, this.reachL];
     // a place in a kept thing's own axes: the thing is not mirrored, so its own left changes sides
-    const there = (r: Reach): Reach => (r.space === 'carry' ? { ...r, at: [-r.at[0], r.at[1], r.at[2]] } : r);
+    const there = (r: Reach): Reach => (r.space === 'carry' ? { ...r, at: [-r.at[0], r.at[1], r.at[2]] } : r.tip ? { ...r, tip: [-r.tip[0], r.tip[1], r.tip[2]] } : r);
     if (this.reachL) this.reachL = there(this.reachL);
     if (this.reachR) this.reachR = there(this.reachR);
     this.over.L = this.over.L.map(there);
@@ -413,6 +424,17 @@ export class Solver {
       this.off[name] = rig.joints[name].clone();
       if (parent) this.off[name].sub(rig.joints[parent]);
     }
+  }
+
+  private points: Partial<Record<'L' | 'R', { grip: Vector3; turn: Quaternion; pinch?: Vector3 }>> = {};
+  /** A point of a hand from its wrist, on the hand bone and in the solver's lengths: its grip point, or where it pinches a thing, and `tip` on from there. */
+  private handPoint(side: 'L' | 'R', pinch: boolean, tip?: readonly number[]): Vector3 {
+    const { position, quaternion } = gripFrame(this.rig, side);
+    const h = (this.points[side] ??= { grip: position.multiplyScalar(1 / this.K), turn: quaternion });
+    if (pinch) h.pinch ??= new Vector3().fromArray(pinchedHand(this.rig, side).at).multiplyScalar(1 / this.K);
+    const from = pinch ? h.pinch!.clone() : new Vector3();
+    if (tip) from.add(_v.set(tip[0], tip[1], tip[2]).multiplyScalar(1 / this.K));
+    return from.applyQuaternion(h.turn).add(h.grip);
   }
 
   solve(p: Pose): Frame {
@@ -640,6 +662,20 @@ export class Solver {
           return { upperW, flex: Math.acos(clamp(upper.dot(fore), -1, 1)), wrist: root.clone().addScaledVector(upper, L1).addScaledVector(fore, L2) };
         }
       };
+      // where the wrist goes: where the reach says, or where that leaves the hand's grip point or its pinch on the spot. The hand turns
+      // with the forearm, so the arm is solved again with the wrist moved by what the point was off, until it is there
+      const wristOf = (r: Reach): Vector3 => {
+        const goal = point(r);
+        if (!r.point || r.point === 'wrist') return goal;
+        const local = this.handPoint(side, r.point === 'pinch', r.tip);
+        const wrist = goal.clone();
+        for (let i = 0; i < 8; i++) {
+          const got = bend(wrist.clone(), r.elbow);
+          const handW = got.upperW.multiply(_q.setFromAxisAngle(AY, -s * got.flex)).multiply(rx(-(r.roll ?? 0))).multiply(posed);
+          wrist.copy(goal).sub(_v.copy(local).applyQuaternion(handW));
+        }
+        return wrist;
+      };
       // how far a reach turns the hand to the handle of the clip's thing
       const turnOf = (r: Reach) => (kept && this.carry ? clamp(r.hand ?? (r.space === 'carry' ? 1 : 0), -1, 1) : 0);
       /**
@@ -745,7 +781,7 @@ export class Solver {
           set(got.upperW, ql, qh, mix);
           continue;
         }
-        const { upperW, flex } = bend(point(r), r.elbow);
+        const { upperW, flex } = bend(wristOf(r), r.elbow);
         const qu = shoulderW.clone().invert().multiply(upperW);
         // the turn of the forearm is shared between the elbow and the wrist, as the two bones in there share it
         const half = rx(-(r.roll ?? 0) * 0.5 * mix);
@@ -769,7 +805,7 @@ export class Solver {
         const got = takes ? taking(r, hand, kept!, this.carry!) : null;
         weight += mix - weight * mix;
         const t = mix / weight;
-        goal.lerp(got ? got.got.wrist : point(r), t);
+        goal.lerp(got ? got.got.wrist : wristOf(r), t);
         pole.lerp(_v.fromArray(r.elbow ?? ELBOW), t);
         hands.push({ handW: got ? got.handW : null, roll: r.roll ?? 0, t });
       }

@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { BoneName, CarryId, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter } from '../src';
-import { clutter, furniture, PROPS } from './props';
+import { BoneName, CarryId, Cast, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter } from '../src';
+import { clutter, furniture, PROPS, SETS } from './props';
 
 interface Cell {
   config?: FlexoidConfig | string;
@@ -36,6 +36,10 @@ interface Cell {
   overTime?: number;
   /** With a clip that sits: the chair, the wheel, the mount it sits on, built from its contacts. */
   seat?: boolean;
+  /** The clip the other way round, left for right (a left-hander's). */
+  mirror?: boolean;
+  /** What a work clip is done at, from `SETS` in props.ts: 'stove', 'board', 'table', 'desk'. */
+  set?: string;
   /**
    * The moving face, held still: `mouth` and `eyes` 0..1, an expression by name (`as`, and how much of it), where the
    * eyes look (`look`, each -1..1: to the character's left, up), single shapes by hand (`shapes`), or the face the
@@ -75,6 +79,12 @@ interface Cell {
    * scene), the figure turning `turn` degrees a second about itself meanwhile.
    */
   cloth?: boolean | { over?: number; going?: boolean; wind?: [number, number, number]; turn?: number };
+  /**
+   * Led as a `Performer` is by a game whose server says where everybody is: given its place `hz` times a second (10)
+   * along a straight way at `speed` m/s (1.3; `heading` degrees off +z), facing `face` degrees if given (else the way
+   * it goes), the way ending dead after `stop` seconds if given; shown `after` seconds on, back in the middle of the cell.
+   */
+  led?: { after: number; speed?: number; hz?: number; heading?: number; face?: number; stop?: number };
   /**
    * The figure getting about as a game moves it, feet planted (`Locomotion`, `Planter`): at `speed` m/s (0 stands),
    * turning `turn` degrees a second, shown after `time` seconds; the turn stops after `until` seconds if given. It
@@ -184,7 +194,7 @@ for (const [i, cell] of spec.cells.entries()) {
     if (cloth && how.wind) cloth.wind.set(...how.wind);
     if (cell.anim && cloth) {
       const info = CLIP_INFO[cell.anim], time = cell.time ?? 0, over = how.over ?? 2, n = Math.round(over * 60), dur = f.getClip(cell.anim).duration;
-      f.play(cell.anim, { fade: 0 });
+      f.play(cell.anim, { fade: 0, mirror: cell.mirror });
       // a loop comes round to the moment; a one-shot waits in its first frame and then plays up to it
       const from = info.loop ? (((time - over) % dur) + dur) % dur : 0, wait = info.loop ? 0 : Math.max(0, n - Math.round(time * 60));
       f.update(from);
@@ -196,7 +206,7 @@ for (const [i, cell] of spec.cells.entries()) {
         cloth.update(1 / 60);
       }
     } else if (cell.anim) {
-      f.play(cell.anim, { fade: 0 });
+      f.play(cell.anim, { fade: 0, mirror: cell.mirror });
       f.update(cell.time ?? 0);
       if (cell.over) {
         f.gesture(cell.over, { fade: 0 })!.time = cell.overTime ?? 0;
@@ -229,6 +239,15 @@ for (const [i, cell] of spec.cells.entries()) {
         for (let t = 0; t <= up; t += 1 / 60) (f.update(t ? 1 / 60 : 0), doll.update(t ? 1 / 60 : 0), cloth?.update(t ? 1 / 60 : 0));
       }
     }
+    if (cell.led) {
+      const { after, speed = 1.3, hz = 10, heading = 0, face, stop = Infinity } = cell.led, cast = new Cast(), p = cast.add(f), every = Math.round(60 / hz), a = (heading * Math.PI) / 180;
+      for (let i = 0; i < Math.round(after * 60); i++) {
+        const far = speed * Math.min(i / 60, stop);
+        if (i % every === 0) p.lead(Math.sin(a) * far, Math.cos(a) * far, face === undefined ? null : (face * Math.PI) / 180);
+        cast.update(1 / 60);
+      }
+      f.object.position.set(0, 0, 0);
+    }
     for (const hand of ['L', 'R'] as const) {
       const prop = cell.hold?.[hand] ?? '';
       if (PROPS[prop]) f.hold(PROPS[prop](), hand, { fingers: cell.hold?.fingers });
@@ -238,6 +257,11 @@ for (const [i, cell] of spec.cells.entries()) {
     // from the file's own numbers when it is shown as a game gets it
     const contacts = cell.glb ? (window as any).__gltf.animations[0].userData.contacts : f.contacts(cell.anim)!;
     scene.add(furniture(CLIP_INFO[cell.anim].seat!, contacts));
+  }
+  if (cell.set && SETS[cell.set]) {
+    const set = SETS[cell.set]();
+    if (cell.set === 'desk') set.scale.setScalar(f.rig.K); // a desk is as big as its seat, and that as who sits on it; the rest have their own size
+    scene.add(set);
   }
   if (cell.clutter) {
     const things = clutter();

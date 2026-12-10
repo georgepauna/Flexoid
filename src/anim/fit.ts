@@ -22,6 +22,16 @@ export interface Stance {
   skeleton: string;
 }
 
+/**
+ * Somewhere clips can be had from for a body that is not baked for them itself (`Flexoid.clipsFrom`): the stance of
+ * the body they are baked for, and the clip of a name, the other way round if asked (nothing where it has none).
+ * A `Flexoid` is one; so is a clips file that was loaded, with the stance from its Root node (`userData.flexoid`).
+ */
+export interface ClipSource {
+  readonly stance: Stance;
+  getClip(name: string, mirror: boolean): AnimationClip | null | undefined;
+}
+
 export function stanceOf(rig: Rig): Stance {
   const { dims: d, joints: j, K } = rig;
   let h = 2166136261;

@@ -50,6 +50,12 @@ export interface ClipMark {
   bone: BoneName;
 }
 
+/** A thing a clip is done at (`ClipInfo.world`). */
+export interface ClipPlace {
+  thing: string;
+  at: [number, number, number];
+}
+
 export interface ClipInfo {
   label: string;
   /** Where the clip is filed: standing about, getting around on foot, getting over and through things, conversation, feeling, handling things, tool work, close combat, combat at range. */
@@ -70,6 +76,12 @@ export interface ClipInfo {
   hands?: { L?: HandUse; R?: HandUse };
   /** What the body is sat on, for the clips that sit. Where the seat, the feet and the hands are depends on the body: see `contacts` on the baked clip. */
   seat?: SeatInfo;
+  /**
+   * The clip is done at things that stand in the world and have their own size, whoever works at them (a pot on a stove,
+   * a table): what each is and where, in metres from the figure's place on the floor (to its left, up, ahead). Such a clip
+   * is baked for the body's own size: a small body reaches up to what a tall one bends to.
+   */
+  world?: ClipPlace[];
   /** Its arms and head read over a gait too (a wave over a walk): which of them to lay over, one arm, both, the head alone, or all above the hips ('upper': a draw, where the trunk goes with the arm). Left out where the whole body is the gesture. */
   gesture?: GesturePart;
   /** The clip's moments, in order: footfalls, the blow landing, the hand on the thing. Left out where it has none. */
@@ -91,16 +103,23 @@ export interface ClipInfo {
 }
 
 /**
- * The marks a clip went through between two of its times, in order. Call it each frame with the action's time before
- * and after the mixer's update. From `from` up to but not including `to`; when a loop has gone round (`to` is the
- * smaller) those to the end, then those from the start. Takes a `CLIP_INFO` entry or a clip, baked or loaded from a file.
+ * The marks a clip came to between two of its times, in order. Call it each frame with the action's time before
+ * and after the mixer's update. After `from`, up to and including `to`: a mark belongs to the step that arrives at
+ * it, which is the frame that shows it (a time short of a mark by rounding counts as the mark's own). A mark at the
+ * very start belongs to the step that begins there, since nothing arrives at 0 but by going round. When a loop has
+ * gone round (`to` is the smaller) those to the end, then those from the start. Takes a `CLIP_INFO` entry or a clip,
+ * baked or loaded from a file.
  */
 export function marksPassed(clip: { duration: number; marks?: ClipMark[]; userData?: { marks?: ClipMark[] } }, from: number, to: number): ClipMark[] {
   const marks = clip.marks ?? clip.userData?.marks;
   if (!marks || from === to) return [];
-  if (to > from) return marks.filter((m) => m.t >= from && m.t < to);
-  return [...marks.filter((m) => m.t >= from), ...marks.filter((m) => m.t < to)];
+  const lo = from > 0 ? from + NEAR : -1;
+  if (to > from) return marks.filter((m) => m.t > lo && m.t <= to + NEAR);
+  // round the loop; one that lands on 0 exactly leaves the start's marks to the step that begins there
+  return [...marks.filter((m) => m.t > lo), ...(to > 0 ? marks.filter((m) => m.t <= to + NEAR) : [])];
 }
+/** Seconds within which a time is a mark's own: fixed steps add up a hair short, and a file keeps its times in 32 bits. */
+const NEAR = 1e-6;
 
 export type PoseFn = (p: Pose, t: number, u: number) => void;
 export type ClipDef = ClipInfo & { fn: PoseFn };
@@ -279,6 +298,7 @@ export function leapFrom(o: Leaping): { fn: PoseFn; duration: number; leap: numb
   const own = (p: Pose, u: number): number => {
     probe ??= new Pose();
     probe.manner = p.manner;
+    probe.size = p.size;
     probe.reset();
     o.gait(probe, u * R, u - Math.floor(u));
     return probe.hipsOffset.y;
