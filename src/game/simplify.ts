@@ -17,6 +17,8 @@ export interface ThinMesh {
   pos: ArrayLike<number>;
   si: ArrayLike<number>;
   sw: ArrayLike<number>;
+  /** The vertices where they are in a few poses of the figure: a line costs as far as its points are out of place in any of them. */
+  poses?: ArrayLike<number>[];
   idx: ArrayLike<number>;
   /** (first vertex, rows, columns) per grid, as Sink records them. */
   grids: number[];
@@ -351,6 +353,7 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
         _acc[bone] = 0;
       }
     let e = Math.max(d, 0.5 * w * lever);
+    for (const s of mesh.poses ?? []) e = Math.max(e, Math.hypot(s[q * 3] - (1 - t) * s[a * 3] - t * s[b * 3], s[q * 3 + 1] - (1 - t) * s[a * 3 + 1] - t * s[b * 3 + 1], s[q * 3 + 2] - (1 - t) * s[a * 3 + 2] - t * s[b * 3 + 2]));
     const paint = mesh.paint;
     if (paint && uu > 1e-14) {
       const uv = paint.uv, au = uv[a * 2], av = uv[a * 2 + 1], du = uv[b * 2] - au, dv = uv[b * 2 + 1] - av, qu = uv[q * 2], qv = uv[q * 2 + 1];
