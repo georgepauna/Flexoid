@@ -107,7 +107,9 @@ const ROWS: Record<ClipName, Row[]> = {
   // the thing is a quarter of a second in the air
   Throw: at(3, join('Catch', (when('Throw', 'launch') ?? 0) + 0.25 - (when('Catch', 'reach') ?? 0)), evade('Dodge', 0), struck('Hit')),
   Chop: [], Mine: [], Dig: [], Hammer: [], Fish: [], Gather: [], Water: [], Repair: [],
-  Stir: [], Slice: [], Sweep: [], Wipe: [], Write: [], TakeNotes: [],
+  Stir: [], Slice: [], Sweep: [], Wipe: [], Write: [], TakeNotes: [], Lever: [],
+  // (poured into the cup in the other hand. Into a cup a second flexoid holds out would be an answer here: no clip holds one out and keeps it there yet)
+  Pour: [],
 
   // a fight with bare hands
   Punch: at(0.8, struck('Hit'), struck('HitHead', 'Head'), struck('HitGut', 'Hips'), struck('Knockdown', 'Head'), struck('Die'), guard('Block'), guard('Parry'), guard('Guard'), evade('Dodge'), duck),

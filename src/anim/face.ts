@@ -193,6 +193,10 @@ const ROWS: Record<ClipName, Rows> = {
   Write: [...lines(0, 1.8, ['focus', -0.8]), ...lines(1.8, 1.65, ['calm', -0.82]), [3.45, 'doubt', { amount: 0.7, look: [0.5, 0.5], ease: 0.2 }], [3.95, 'curious', { amount: 0.6, look: [0.3, 0.6] }], [4.15, 'smile', { amount: 0.4, look: [0, -0.8], blink: true }], ...lines(4.3, 1.5, ['focus', -0.84])],
   // up at what is noted and back down to the board, a line, a tick, and up again
   TakeNotes: [[0, 'curious', { look: [0, 0.1], dart: 0.4, ease: 0.15 }], [0.9, 'doubt', { amount: 0.5, look: [0.2, 0.15] }], [1.6, 'focus', { look: [0.25, -0.75], dart: 0, blink: true }], [2.2, 'focus', { amount: 0.7, look: [0.15, -0.8], dart: 0 }], [3.6, 'calm', { look: [0.05, -0.8] }], [4.5, 'smug', { amount: 0.5, look: [0.1, -0.8] }], [4.9, 'calm', { look: [0, -0.2] }]],
+  // set, and borne down on twice: the second time with everything, held, and let go with a breath
+  Lever: [[0, 'focus', { look: [0.6, -0.6], dart: 0.2 }], [['strike', -0.28], 'effort', { amount: 0.8, look: [0.6, -0.6], ease: 0.06 }], [['strike', 0.12], 'focus', { look: [0.6, -0.65], blink: true }], [['strike', -0.34, 1], 'effort', { look: [0.6, -0.6], ease: 0.06 }], [['strike', -0.04, 1], 'strain', { look: [0.5, -0.5], dart: 0, ease: 0.05 }], [2.62, 'puff', { ease: 0.12 }], [3.1, 'doubt', { amount: 0.5, look: [0.6, -0.6] }]],
+  // the eyes on the cup before the kettle is over it, and on the stream; pleased with it after
+  Pour: [[0, 'calm', { look: [0.1, -0.5] }], [0.8, 'focus', { amount: 0.7, look: [0.05, -0.85], dart: 0 }], [['launch', 1.2], 'curious', { amount: 0.5, look: [0.05, -0.85], dart: 0 }], [3.05, 'smile', { amount: 0.6, look: [0.05, -0.8], blink: true }], [3.5, 'peace', { amount: 0.7, ease: 0.25 }], [4.1, 'calm']],
   // nothing; nothing; a bite?
   Fish: over(3, [0, 'bored', { look: [0, -0.3] }], [0.8, 'calm'], [1.4, 'tired'], [2, 'curious', { look: [0, -0.5], dart: 0 }], [2.4, 'focus', { look: [0, -0.5], dart: 0 }], [2.75, 'bored']),
   Gather: [[0, 'calm', { look: [0, -0.6] }], [['reach', -0.15], 'focus', { look: [0, -1] }], [['reach', 0.3], 'smile', { amount: 0.5, look: HAND }], [['release', 0], 'calm']],

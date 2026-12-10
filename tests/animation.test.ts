@@ -249,12 +249,12 @@ describe('animation', () => {
   });
 
   it('cooks, cleans and writes with the hands on their things, on a small body as on a tall one', () => {
-    for (const name of ['Stir', 'Slice', 'Sweep', 'Wipe', 'Write', 'TakeNotes'] as const) expect(CLIP_INFO[name], name).toMatchObject({ group: 'Work', loop: true });
+    for (const name of ['Stir', 'Slice', 'Sweep', 'Wipe', 'Write', 'TakeNotes', 'Lever', 'Dig'] as const) expect(CLIP_INFO[name], name).toMatchObject({ group: 'Work', loop: true });
     expect(CLIP_INFO.Stir.hands).toMatchObject({ R: { grip: 'handle' }, L: { grip: 'fixed' } });
     expect(CLIP_INFO.Sweep.hands).toMatchObject({ R: { grip: 'handle' }, L: { grip: 'support' } });
     expect(CLIP_INFO.TakeNotes).toMatchObject({ gesture: 'both', hands: { L: { grip: 'item' }, R: { grip: 'item' } } });
-    // the four done at a thing with its own size say where it is, in metres whoever does them
-    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world)).toEqual(['Stir', 'Slice', 'Sweep', 'Wipe']);
+    // the five done at a thing with its own size say where it is, in metres whoever does them
+    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world)).toEqual(['Stir', 'Slice', 'Sweep', 'Wipe', 'Lever']);
     const place = (name: ClipName, i: number) => new Vector3(...CLIP_INFO[name].world![i].at);
     for (const config of [{ body: { height: 1.52 }, frame: 'feminine' }, { body: { height: 1.98 }, build: 'heavy' }] as FlexoidConfig[]) {
       const f = new Flexoid(config, { faceResolution: 64 });
@@ -364,6 +364,30 @@ describe('animation', () => {
       }
       put('Read', 4.0);
       expect(grip('R').sub(grip('L')).applyQuaternion(turn('L').invert()).z, `${who}: the hand over the page it turns`).toBeGreaterThan(0.04);
+      // a spade of a metre by its crossbar: the other fist stays on the shaft, which goes out along the knuckles, and the blade is in the ground when it is driven
+      const off = (axis: Vector3) => {
+        const d = axis.applyQuaternion(turn('R')), l = grip('L').sub(grip('R'));
+        return l.addScaledVector(d, -l.dot(d)).length();
+      };
+      over('Dig', 0, 2, () => expect(off(new Vector3(0, 0, 1)), `${who}: the lower fist on the spade`).toBeLessThan(0.035));
+      put('Dig', 0.57);
+      expect(end('R', 0, 0, 1).y, `${who}: the blade in the ground`).toBeLessThan(-0.1);
+      put('Dig', 1.4);
+      expect(end('R', 0, 0, 1).y, `${who}: and lifted to throw`).toBeGreaterThan(0.6);
+      // a pry bar under the hand: the other hand on it too, and its claw, 72 cm out and to the back of the hand, stays where the clip says the edge is
+      over('Lever', 0, 3.6, () => {
+        expect(off(new Vector3(0, 1, 0)), `${who}: the other hand on the bar`).toBeLessThan(0.015);
+        expect(end('R', -0.098, 0.724, 0).distanceTo(place('Lever', 0)), `${who}: the claw under the edge`).toBeLessThan(0.012);
+      });
+      const fist = (t: number) => (put('Lever', t), grip('R').y);
+      expect(fist(CLIP_INFO.Lever.marks![1].t), `${who}: the bar borne down`).toBeLessThan(fist(0) - 0.15);
+      // a kettle hung from the fist, its spout 16.5 cm out and 11 down: over the mouth of the cup in the other hand while it pours
+      over('Pour', 1.5, 2.9, () => {
+        const spout = end('R', 0, 0.165, 0.11), mouth = end('L', 0, 0.057, 0);
+        expect(Math.hypot(spout.x - mouth.x, spout.z - mouth.z), `${who}: the spout over the cup`).toBeLessThan(0.035);
+        expect(spout.y - mouth.y, `${who}: and above its rim`).toBeGreaterThan(0.02);
+        expect(spout.y - mouth.y, `${who}: not far above`).toBeLessThan(0.1);
+      });
       // and for the other hand, the pot's handle is on the other side
       if (K > 1) expect((f.getClip('Stir', true).userData.world as { at: number[] }[])[1].at).toEqual([-0.18, 0.945, 0.42]);
       f.dispose();
@@ -495,7 +519,7 @@ describe('things in hands', () => {
         expect(mesh.geometry.getAttribute('skinIndex'), mesh.name).toBeUndefined();
       }
     }
-    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup']);
+    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'spade', 'prybar', 'kettle']);
     expect(describeProps().find((p) => p.id === 'cup')).toMatchObject({ grip: 'handle', fingers: false, channels: { main: { kind: 'metal' } } });
     // in a colour of the caller's, and the other way round for the other hand
     const colour = (g: Group, name: string) => ((g.getObjectByName(name) as Mesh).material as MeshStandardMaterial).color.getHex();
@@ -505,11 +529,14 @@ describe('things in hands', () => {
     expect(middle(makeProp('board', { mirror: true })).x).toBeCloseTo(-0.05, 3);
     // the clips that were drawn with one say so, for a hand that has it in the way the prop is made to be had
     const named = Flexoid.animations.flatMap((name) => (['L', 'R'] as const).filter((h) => CLIP_INFO[name].hands?.[h]?.prop).map((h) => [name, h, CLIP_INFO[name].hands![h]!.prop!] as const));
-    expect(named).toEqual(expect.arrayContaining([['Sweep', 'R', 'broom'], ['Stir', 'R', 'spoon'], ['Slice', 'R', 'knife'], ['Wipe', 'R', 'cloth'], ['Write', 'R', 'pen'], ['TakeNotes', 'L', 'board'], ['TakeNotes', 'R', 'pen'], ['Repair', 'R', 'wrench'], ['Drink', 'R', 'cup'], ['Read', 'L', 'book']]));
-    expect(named.length).toBe(10);
+    expect(named).toEqual(expect.arrayContaining([['Sweep', 'R', 'broom'], ['Stir', 'R', 'spoon'], ['Slice', 'R', 'knife'], ['Wipe', 'R', 'cloth'], ['Write', 'R', 'pen'], ['TakeNotes', 'L', 'board'], ['TakeNotes', 'R', 'pen'], ['Repair', 'R', 'wrench'], ['Drink', 'R', 'cup'], ['Read', 'L', 'book'], ['Dig', 'R', 'spade'], ['Hammer', 'R', 'hammer'], ['Lever', 'R', 'prybar'], ['Pour', 'R', 'kettle'], ['Pour', 'L', 'cup']]));
+    expect(named.length).toBe(15);
     for (const [name, h, id] of named) expect(getProp(id)!.grip, `${name}: ${id}`).toBe(CLIP_INFO[name].hands![h]!.grip);
     expect(clipsOf('pen').map((c) => c.clip).sort()).toEqual(['TakeNotes', 'Write']);
     expect(clipsOf('key')).toEqual([]);
+    // a clip drawn with one thing can be played with another that is had the same way: the caller says which it prefers
+    expect(clipsOf('slate').map((c) => [c.clip, c.hand])).toEqual([['TakeNotes', 'L']]);
+    expect(clipsOf('prybar').map((c) => c.clip).sort()).toEqual(['Attack', 'Lever']);
     // made for a body: its hands' size, its outfit's wear, and for the hands that play the clip
     const small = new Flexoid({ body: { height: 1.52, hands: 0.9 }, condition: 'ragged' }, { faceResolution: 64 });
     const usual = new Flexoid({}, { faceResolution: 64 });
@@ -520,6 +547,10 @@ describe('things in hands', () => {
     expect(usual.propsFor('Give')).toEqual([]);
     expect(usual.propsFor('Sweep').map((p) => [p.id, p.hand, p.hold.fingers])).toEqual([['broom', 'R', true]]);
     expect(usual.propsFor('Drink').map((p) => [p.id, p.hand, p.hold.fingers])).toEqual([['cup', 'R', false]]);
+    expect(usual.propsFor('TakeNotes', { prefer: ['slate'] }).map((p) => p.id)).toEqual(['slate', 'pen']);
+    expect(usual.propsFor('Attack').map((p) => p.id)).toEqual([]);
+    expect(usual.propsFor('Attack', { prefer: ['prybar', 'slate'] }).map((p) => [p.id, p.hand])).toEqual([['prybar', 'R']]);
+    expect(usual.propsFor('Sweep', { prefer: ['prybar'] }).map((p) => p.id)).toEqual(['broom']);
     const notes = small.propsFor('TakeNotes');
     expect(notes.map((p) => [p.id, p.hand, p.hold.fingers])).toEqual([['board', 'L', false], ['pen', 'R', 'pinch']]);
     small.play('TakeNotes', { fade: 0 });
@@ -583,8 +614,8 @@ describe('things in hands', () => {
       const f = new Flexoid({ body });
       // only clips drawn for a tool turn the grip; the rest leave it as the hand holds a thing by itself
       const turned = Flexoid.animations.filter((n) => f.getClip(n).tracks.some((t) => t.name.includes('Grip')));
-      for (const name of ['Attack', 'Slash', 'Stab', 'Smash', 'Chop', 'Mine', 'Dig', 'AimPistol', 'AimRifle', 'Reload', 'Drink', 'Water', 'Fish'] as const) expect(turned, name).toContain(name);
-      for (const name of ['Idle', 'Walk', 'Run', 'Hammer', 'Punch', 'Wave'] as const) expect(turned, name).not.toContain(name);
+      for (const name of ['Attack', 'Slash', 'Stab', 'Smash', 'Chop', 'Mine', 'Dig', 'Hammer', 'Lever', 'Pour', 'AimPistol', 'AimRifle', 'Reload', 'Drink', 'Water', 'Fish'] as const) expect(turned, name).toContain(name);
+      for (const name of ['Idle', 'Walk', 'Run', 'Punch', 'Wave'] as const) expect(turned, name).not.toContain(name);
       for (const name of turned) {
         const clip = f.getClip(name);
         expect(clip.tracks.filter((t) => !t.name.includes('Grip')).length, `${name}: one track a bone and the hips' place, as before`).toBe(BONE_NAMES.length);
@@ -615,7 +646,10 @@ describe('things in hands', () => {
       // a maul ends in the ground ahead, a spade starts with its blade there, a cup stays upright until it is tipped
       const smash = gripAt(f, 'R', 'Smash', 1.0);
       expect(smash.at.y + smash.y.y * 0.8 * f.rig.K, what('Smash')).toBeLessThan(0.25 * f.rig.K);
-      expect(gripAt(f, 'R', 'Dig', 0).y.y, what('Dig')).toBeGreaterThan(0.9);
+      // (the spade is a metre for anyone and held by its crossbar: its shaft runs out along the knuckles)
+      const dig = gripAt(f, 'R', 'Dig', 0);
+      expect(dig.z.y, what('Dig')).toBeLessThan(-0.5);
+      expect(dig.at.y + dig.z.y, what('Dig')).toBeLessThan(0.15);
       expect(gripAt(f, 'R', 'Drink', 0).y.y, what('Drink')).toBeGreaterThan(0.99);
       expect(gripAt(f, 'R', 'Drink', 1.3).y.z, what('Drink')).toBeLessThan(-0.5);
       // and back to rest when a clip that does not turn it takes over
@@ -779,8 +813,8 @@ describe('the moments of a clip', () => {
   it('land a blow just as the fist, the foot or the tool is fastest, and let fly as the hand is', () => {
     for (const name of Flexoid.animations) {
       for (const m of marks(name)) {
-        // a spade is pushed in, not swung; a shot, a spell held overhead and a loosed string are no swing of the hand either
-        if (name === 'Dig' || !(m.kind === 'strike' || (m.kind === 'launch' && (name === 'Throw' || name === 'Cast')))) continue;
+        // a spade is pushed in and a bar borne down on, not swung; a shot, a spell held overhead and a loosed string are no swing of the hand either
+        if (name === 'Dig' || name === 'Lever' || !(m.kind === 'strike' || (m.kind === 'launch' && (name === 'Throw' || name === 'Cast')))) continue;
         // where one bone has several blows in a clip (a knife on a board, a spoon on a rim), each is the fastest moment of its own stroke:
         // of the time nearer to it than to the next, and a quarter of a second at most
         const others = marks(name).filter((o) => o !== m && o.kind === m.kind && o.bone === m.bone);

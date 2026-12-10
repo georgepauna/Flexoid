@@ -359,8 +359,8 @@ export type ClipName =
   | 'Jump' | 'Hop' | 'Leap' | 'Bound' | 'Climb' | 'Fall' | 'Dodge' | 'Land' | 'Roll' | 'Slide' | 'Crawl' | 'Swim' | 'Tread' | 'Hang' | 'Mantle' | 'ClimbUp' | 'Vault' | 'Flip' | 'Fly'
   | 'Wave' | 'Bow' | 'Talk' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Clap' | 'Salute' | 'ThumbsUp' | 'Beckon' | 'Halt' | 'Handshake' | 'HighFive' | 'Phone' | 'Argue' | 'Comfort' | 'Hug'
   | 'Dance' | 'Cheer' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Cry' | 'Facepalm' | 'Yawn' | 'Scared' | 'Shiver' | 'Tired' | 'Flex' | 'Taunt' | 'Defeat' | 'HandsUp'
-  | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride'
-  | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes'
+  | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride'
+  | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck'
   | 'Cast' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'FireRifle' | 'Reload' | 'Channel' | 'Summon'
   | 'DrawSword' | 'SheatheSword' | 'DrawPistol' | 'HolsterPistol' | 'DrawBack' | 'SheatheBack' | 'BeltTake' | 'BeltPut'
@@ -376,11 +376,11 @@ const second = (thing: string): HandUse => ({ thing, grip: 'support' });
 const both = (use: HandUse) => ({ L: use, R: use });
 const twoHanded = (thing: string) => ({ R: handle(thing), L: second(thing) });
 /** Drawn with this prop of the library's (`props.ts`). */
-const of = (prop: PropId, use: HandUse): HandUse => ({ ...use, prop });
+const of = (prop: PropId, use: HandUse, ...also: PropId[]): HandUse => ({ ...use, prop, ...(also.length ? { also } : {}) });
 
 /** What the hands have hold of, clip by clip. Where a clip is not listed its hands are empty; the pocket clips say theirs, and their marks, where they are made (pockets.ts). */
 const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
-  Attack: { R: handle('one-handed weapon: sword, club, hand axe') },
+  Attack: { R: { ...handle('one-handed weapon: sword, club, hand axe, or what is to hand'), also: ['prybar', 'wrench', 'hammer'] } },
   Slash: { R: handle('blade') },
   Stab: { R: handle('blade, or a short spear') },
   Smash: twoHanded('two-handed weapon: maul, great axe'),
@@ -392,15 +392,17 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Shoot: { L: handle('bow'), R: item('arrow on the string', 0.5, 1.65) },
   Chop: twoHanded('felling axe, held near the end of the haft'),
   Mine: twoHanded('pickaxe, held near the end of the haft'),
-  Dig: twoHanded('spade or shovel, held by its top with the blade down'),
-  Hammer: { R: handle('hammer'), L: fixed('the work on the bench or anvil') },
+  Dig: { R: of('spade', handle('spade or shovel, by the crossbar at its top: the bar in the fist, the shaft out along the knuckles (+Z), a metre to the point of the blade')), L: second('spade or shovel, lower on its shaft') },
+  Hammer: { R: of('hammer', handle('hammer')), L: fixed('the work on the bench or anvil') },
   Repair: { R: of('wrench', handle('wrench, spanner or screwdriver')), L: fixed('the machine being mended') },
   Stir: { R: of('spoon', handle('spoon or ladle, its bowl 23 cm from the fist and down in the pot')), L: fixed('the pot, by its handle at the rim') },
   Slice: { R: of('knife', handle('kitchen knife, edge down')), L: fixed('what is cut, held down on the board') },
   Sweep: { R: of('broom', handle('broom, held near the top of its stick, its head 1.17 m down from the fist')), L: second('broom, a forearm down the stick') },
   Wipe: { R: of('cloth', item('cloth, flat under the hand')), L: fixed('the table top, leaned on') },
   Write: { R: of('pen', item('pen or pencil, in the fingertips with its point down')), L: fixed('the paper, held flat on the desk') },
-  TakeNotes: { L: of('board', item('clipboard, pad or slate, lying on the open hand: its back on the palm (1.8 cm under the grip point), its face to the grip\'s +Z and 1 cm under the point, its top to +Y, the hand under its left half')), R: of('pen', item('pen or pencil, in the fingertips with its point down')) },
+  TakeNotes: { L: of('board', item('clipboard, pad or slate, lying on the open hand: its back on the palm (1.8 cm under the grip point), its face to the grip\'s +Z and 1 cm under the point, its top to +Y, the hand under its left half'), 'slate'), R: of('pen', item('pen or pencil, in the fingertips with its point down')) },
+  Lever: { R: of('prybar', handle('pry bar or iron bar, by its end with the hand on top of it: the claw 72 cm out past the thumb and turned up, to the back of the hand')), L: second('the bar, a forearm along it from the other fist') },
+  Pour: { R: of('kettle', handle('kettle or teapot, hung from the fist by the handle over its top: it hangs down the forearm, its spout out past the thumb')), L: of('cup', handle('cup, held round and upright')) },
   Fish: { R: handle('fishing rod'), L: second('the reel') },
   Water: { R: handle('watering can, by its top handle') },
   Gather: { R: item('what is picked', 0.6, 1.85) },
@@ -438,8 +440,11 @@ const WORKPLACES: Partial<Record<ClipName, ClipPlace[]>> = {
   Slice: [{ thing: 'chopping board: its top, under what is cut', at: [0, 0.92, 0.42] }],
   Sweep: [{ thing: 'floor: where a stroke of the broom begins', at: [0.42, 0, 0.52] }, { thing: 'floor: where it ends', at: [-0.05, 0, 0.36] }],
   Wipe: [{ thing: 'table top: the middle of what the cloth goes over', at: [-0.16, 0.9, 0.4] }, { thing: 'table top: under the hand leaned on it', at: [0.2, 0.9, 0.4] }],
+  Lever: [{ thing: 'what is prised: where the claw of the bar goes in under its edge', at: [0.36, 0.55, 0.42] }],
 };
 for (const [name, world] of Object.entries(WORKPLACES)) DEFS[name].world = world;
+// and two are posed to things of their own size that are in the hands, with no place in the world to name
+for (const name of ['Dig', 'Pour'] as const) DEFS[name].sized = true;
 
 const mark = (kind: MarkKind, bone: BoneName) => (...at: number[]): ClipMark[] => at.map((t) => ({ t, kind, bone }));
 const stepL = mark('step', 'LeftFoot');
@@ -521,6 +526,8 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   Dig: [strike(0.4), launch(1.24)], // the spade bites, and the load is thrown off it
   Hammer: [strike(0.54)],
   Stir: [strike(2.84, 3.1)], // the spoon knocked on the rim of the pot
+  Lever: [strike(0.76, 1.8)], // the bar is borne down on: the thing creaks, and then gives
+  Pour: [launch(1.45)], // the water comes, and runs for a second and a half
   Slice: [strike(0.3, 0.66, 1.02, 1.38, 1.74)], // the knife through to the board
   Sweep: [mark('strike', 'LeftHand')(0.4, 1.7)], // the broom at its fastest across the floor, where the dust flies
   Attack: [stepR(0.25), strike(0.54), stepL(0.57), steps(1.18)],
@@ -859,9 +866,10 @@ const GEAR = ['LeftHipGear', 'RightHipGear'] as const;
 const _down = new Vector3(0, -1, 0);
 
 /** A clip on foot that goes somewhere: what hangs at a hip swings in it (`hipSwing`), so it is baked for what the outfit hangs there. */
-/** The clips drawn with a prop of the library's, and the hand that has it in each as a right-hander plays them. */
+/** The clips drawn with a prop of the library's, or that take it as well (`also`), and the hand that has it in each as a right-hander plays them. */
 export function clipsOf(prop: PropId): { clip: ClipName; hand: Hand }[] {
-  return (Object.keys(DEFS) as ClipName[]).flatMap((clip) => (['L', 'R'] as const).filter((hand) => DEFS[clip].hands?.[hand]?.prop === prop).map((hand) => ({ clip, hand })));
+  const has = (use?: HandUse) => use?.prop === prop || !!use?.also?.includes(prop);
+  return (Object.keys(DEFS) as ClipName[]).flatMap((clip) => (['L', 'R'] as const).filter((hand) => has(DEFS[clip].hands?.[hand])).map((hand) => ({ clip, hand })));
 }
 
 export const swings = (name: ClipName): boolean => !!DEFS[name]?.loop && !!DEFS[name].speed;
