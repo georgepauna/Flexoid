@@ -18,7 +18,7 @@ import type { ChannelDef } from './parts/types';
  * A prop has its own size, whoever holds it: the clips are drawn for a broom of this length and a pot of this
  * height. Only what the hand closes round (a stick, a cup) goes a little with the size of the hand (`hand`).
  */
-export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack' | 'datapad' | 'pot' | 'telescope' | 'gauge';
+export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack' | 'datapad' | 'pot' | 'telescope' | 'gauge' | 'bottle';
 
 /** What a prop is drawn with: a sink a colour channel, and how big the hand is that will hold it (1: an adult's). */
 export interface PropDraw {
@@ -723,6 +723,32 @@ reg({
     if (worn < 3) {
       lathe(m('main'), [[0.0052, T + 0.034], [0.013, T + 0.036], [0.013, GAUGE.top - 0.004], [0.009, GAUGE.top], [0, GAUGE.top]], new Matrix4(), sk, { cols: 8 });
       for (const y of [T + 0.041, T + 0.047]) lathe(m('lines'), [[0.0134, y - 0.0013], [0.0138, y], [0.0134, y + 0.0013]], new Matrix4(), sk, { cols: 8 });
+    }
+  },
+});
+
+/** The bottle along the fist that has it by the neck: its mouth is this far out past the thumb (+Y), its foot this far the other way. */
+export const BOTTLE = { mouth: 0.1, foot: 0.22 };
+reg({
+  id: 'bottle',
+  label: 'Bottle',
+  about: 'A stout dark bottle with a long neck, 32 cm, held by the neck: its mouth 10 cm out past the thumb (+Y), its belly under the fist, a paper label on its front (+Z) and its cork on a cord. `Swig` puts the mouth to the lips.',
+  channels: { main: { label: 'Bottle', color: '#2c4a33', kind: 'glass' }, label: { label: 'Label', color: '#e3d6b4' }, lines: { label: 'Print', color: '#5a2b20', kind: 'felt' }, trim: { label: 'Cork & cord', color: '#b08a56', kind: 'plastic' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const M = BOTTLE.mouth, F = -BOTTLE.foot, n = 0.0152 * clamp(hand, 0.9, 1.1), I = new Matrix4();
+    // from the pushed-up foot round the belly, in over the shoulder, up the neck the fist is on, round the lip and down the bore
+    lathe(m('main'), [[0, F + 0.014], [0.026, F + 0.006], [0.04, F], [0.0465, F + 0.008], [0.047, -0.1], [0.044, -0.083], [0.031, -0.062], [n * 1.3, -0.047], [n * 1.08, -0.02], [n, 0.03], [n, M - 0.016], [n + 0.004, M - 0.014], [n + 0.004, M - 0.004], [n + 0.002, M], [0.0098, M], [0.009, M - 0.03]], I, sk, { cols: 12 });
+    // the label, round the front of the belly: what is left of it on one that has been about
+    const half = (worn >= 3 ? 22 : worn >= 2 ? 48 : 62) * DEG, mid = (worn >= 3 ? 108 : 90) * DEG;
+    lathe(m('label'), [[0.0468, -0.192], [0.0478, -0.19], [0.0478, -0.122], [0.0468, -0.12]], I, sk, { cols: 8, arc: [mid - half, mid + half] });
+    // its print: a broad bar and two lines under it
+    for (const [y, h, w] of [[-0.142, 0.012, 0.8], [-0.162, 0.004, 0.62], [-0.172, 0.004, 0.62]]) lathe(m('lines'), [[0.0482, y - h / 2], [0.0485, y], [0.0482, y + h / 2]], I, sk, { cols: 6, arc: [mid - half * w, mid + half * w] });
+    // the cork, out and hanging by its cord from under the lip, behind (lost from one that is done for)
+    if (worn < 3) {
+      sweep(m('trim'), ring(M - 0.02, n + 0.0016, 10), 0.0016, sk, { closed: true, cols: 4 });
+      sweep(m('trim'), [new Vector3(0, M - 0.02, -n - 0.002), new Vector3(0.003, M - 0.024, -n - 0.011), new Vector3(0.004, M - 0.03, -n - 0.014)], 0.0013, sk, { cols: 4 });
+      lathe(m('trim'), [[0, -0.011], [0.0078, -0.011], [0.0092, 0.009], [0, 0.009]], xf([0.004, M - 0.04, -n - 0.014], [14 * DEG, 0, 8 * DEG]), sk, { cols: 8 });
     }
   },
 });

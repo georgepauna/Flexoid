@@ -146,6 +146,15 @@ export function eyeOf(rig: Rig): Vector3 {
 }
 
 /**
+ * The mouth of a body as it stands in the bind pose, in the rig's own lengths: the middle of the line where the lips
+ * meet, on their front. What is drunk from is brought here (a reach from 'mouth', a grip aimed at 'mouth'). From the
+ * rig alone, as `eyeOf`; within a millimetre of the drawn lips, whose upper one stands 2 mm further out above it.
+ */
+export function mouthOf(rig: Rig): Vector3 {
+  return new Vector3(0, rig.dims.chinY + FM * rig.dims.hh, rig.dims.headZ + 0.0957 * (rig.dims.hh / HH));
+}
+
+/**
  * The tip of the nose in reference space, for what is worn over a nose and is made before the face is. (Of the broad
  * forms of a face only the arch of the teeth reaches the foot of the nose, which the tip is measured from; and the
  * forms of the nose run into each other softly at the tip, which stands a millimetre further out for it.)
