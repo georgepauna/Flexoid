@@ -479,6 +479,7 @@ const _p = new Vector3();
 const _n = new Vector3();
 const _q = new Vector3();
 const _s = new Float32Array(BONE_COUNT);
+const _sb = new Float32Array(BONE_COUNT);
 const _ring = makeRing();
 
 /**
@@ -543,6 +544,21 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   const sink = c.m(channel);
   const i0 = sink.idx.length;
   const first = sink.count;
+  // how far out the seat is in a direction, at its fullest between a height (0 where the torso ends between the legs, 1 at the hips) and the hips
+  const SEAT_ROWS = 10;
+  const seats = new Map<number, Float32Array>();
+  const seatOut = (theta: number, k: number): number => {
+    let m = seats.get(theta);
+    if (!m) {
+      seats.set(theta, (m = new Float32Array(SEAT_ROWS + 1)));
+      for (let i = SEAT_ROWS; i >= 0; i--) {
+        torso.surf((widest * i) / SEAT_ROWS, theta, _q, _n);
+        m[i] = Math.max(i === 0 ? 0 : Math.hypot(_q.x, _q.z), i < SEAT_ROWS ? m[i + 1] : 0);
+      }
+    }
+    const u = k * SEAT_ROWS, i = Math.min(SEAT_ROWS - 1, Math.floor(u));
+    return lerp(m[i], m[i + 1], u - i);
+  };
   // `bare`: where the cloth itself is, without what this strip adds to it
   const point = (theta: number, v: number, inLip: boolean, out: Vector3, bare = false): Vector3 => {
     const more = bare ? 0 : extra - (inLip ? lip : 0);
@@ -568,6 +584,12 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
     if (o.over && !bare) gap += Math.max(0, o.over(theta, y) - o.offset - bloom * smoothstep(0, 0.07, o.top - y));
     let x = _p.x * grow + _n.x * gap;
     let z = _p.z * grow + _n.z * gap;
+    // outside the seat as well: under the hips it stands out behind a little further than the line of the hips does,
+    // and what is worn under a skirt lies on it. From where the seat is fullest the cloth hangs: it does not go in under it
+    if (y < hipsY) {
+      const rs = seatOut(theta, Math.max(0, torso.tOf(y)) / widest) + gap, now = Math.hypot(x, z);
+      if (rs > now) (x *= rs / now), (z *= rs / now);
+    }
     // never let a thigh show through: stay outside both legs at this height
     const r = Math.hypot(x, z) || 1e-6;
     const cx = x / r;
@@ -600,6 +622,15 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
     _s[BONE_INDEX.LeftLowerLeg] = _s[BONE_INDEX.RightLowerLeg] = 0;
     _s[BONE_INDEX.LeftHem] = w * left * shin;
     _s[BONE_INDEX.RightHem] = w * (1 - left) * shin;
+    // behind, the cloth lies on the seat down to the fold under it and moves as the seat does: each cheek a little way
+    // with its own thigh, the rest with the hips. Hung from both legs there, it stays behind where the hips tip or a
+    // leg swings, and the seat comes through it. From the fold down it hangs free
+    const lies = smoothstep(0.03, -0.05, p.z) * smoothstep(d.hipY - 0.2, d.hipY - 0.1, p.y);
+    if (lies > 0) {
+      torso.skin(torso.tOf(p.y), _sb as Skin);
+      c.hip.torso(_sb as Skin, p);
+      for (let i = 0; i < BONE_COUNT; i++) _s[i] = lerp(_s[i], _sb[i], lies);
+    }
     if (o.sweep) {
       // what the legs had of the front goes to the bone on this side's thigh, by the angle round that thigh: all of
       // it from just behind the side seam forward, so it slides round as one piece, and a narrow strip behind that

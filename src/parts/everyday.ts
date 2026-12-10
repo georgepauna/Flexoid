@@ -251,14 +251,16 @@ registerPart({
       (k, th) => GAP + 0.0015 + (0.008 + 0.012 * fwd(th)) * hs * swell(k),
       (p, k, th) => {
         const b = swell(k);
-        p.z += 0.024 * hs * b * fwd(th);
-        p.y -= 0.007 * hs * b * fwd(th) + 0.006 * hs * smoothstep(0.55, 1, k);
+        p.z += 0.04 * hs * b * fwd(th);
+        p.y -= 0.013 * hs * b * fwd(th) + 0.006 * hs * smoothstep(0.55, 1, k);
       },
       40,
       16,
     );
     c.loft('band', 'head', { from: t0 + 0.001, to: t0 + 0.04, steps: 2, cols: 32, offset: GAP - 0.004 });
-    peak(c, 'brim', t0, GAP, { r1: 1.42, reach: 50, slope: 0.05, droop: 0.02, lift: 0.002 });
+    // (a peak that slopes off the brow is seen from in front as a band across it, and read as a fringe: it lies nearly
+    // level under the crown, and a finger's breadth of it shows)
+    peak(c, 'brim', t0, GAP, { r1: 1.42, reach: 50, slope: 0.022, droop: 0.012, lift: 0.002 });
     // the button where the panels meet
     c.t.head.surf(1, 0, _p, _n);
     ball(c.m('button'), facing(_p.clone().add(new Vector3(0, GAP - 0.006 * hs + 0.002, 0)), Y, [0.0085 * hs, 0.0085 * hs, 0.004 * hs]), hd, { rows: 4, cols: 8 });
