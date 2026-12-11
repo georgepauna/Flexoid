@@ -369,6 +369,33 @@ describe('game build', () => {
     expect(inside(space('stud'), 'stud', { lod: 3, smallest: 0 })).toBe(48);
   });
 
+  it('keeps a finger a finger: a blunt end at every level, and its four corners where the width of a finger reads', () => {
+    for (const lod of [1, 2, 3] as const) {
+      const f = new Flexoid({ parts: { bottom: 'jeans' } }, { game: { lod } }), [figure] = f.getMeshes('game' as any) as SkinnedMesh[];
+      const pos = figure.geometry.getAttribute('position'), si = figure.geometry.getAttribute('skinIndex'), sw = figure.geometry.getAttribute('skinWeight');
+      // (the rig is in reference metres, the mesh in the figure's own)
+      const K = f.rig.K, D = f.rig.joints.LeftIndexDistal.clone().multiplyScalar(K), dir = D.clone().sub(f.rig.joints.LeftIndexIntermediate.clone().multiplyScalar(K)).normalize(), r = f.rig.fingers.Index.radius * K;
+      // the points of the last bone of the left index finger, as (along, below its line, across)
+      const tip: [number, number, number][] = [], p = new Vector3();
+      for (const v of new Set(figure.geometry.index!.array as ArrayLike<number> as number[])) {
+        let w = 0;
+        for (let k = 0; k < 4; k++) if (figure.skeleton.bones[si.getComponent(v, k)].name === 'LeftIndexDistal') w += sw.getComponent(v, k);
+        if (w < 0.9) continue;
+        p.fromBufferAttribute(pos, v).sub(D);
+        const t = p.dot(dir);
+        p.addScaledVector(dir, -t);
+        tip.push([t, -p.y, p.z]);
+      }
+      const len = Math.max(...tip.map((q) => q[0]));
+      expect(len, `level ${lod}`).toBeGreaterThan(1.5 * r);
+      // its pad near the end (a nail is on the back): a finger that runs from its last joint to a point has none
+      const pad = tip.filter((q) => q[0] > 0.6 * len && q[1] > 0.2 * r);
+      expect(pad.length, `level ${lod}: the pad of the fingertip`).toBeGreaterThan(0);
+      if (lod < 3) expect(Math.max(...pad.map((q) => q[2])) - Math.min(...pad.map((q) => q[2])), `level ${lod}: two corners under the fingertip`).toBeGreaterThan(0.6 * r);
+      expect(f.stats().triangles, `level ${lod}`).toBeLessThanOrEqual(f.gameOptions!.triangles);
+    }
+  });
+
   it('gives a kept thing triangles of its own: in the one mesh at home, one stiff mesh on the same picture when it is out', async () => {
     const config = { parts: { hair: 'short', top: 'tee', bottom: 'jeans', boots: 'combat', back: 'sword' } };
     const ray = new Raycaster(), v = new Vector3(), d = new Vector3(), across = new Vector3(), up = new Vector3();

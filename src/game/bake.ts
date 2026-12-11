@@ -559,6 +559,12 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     }
 
     // 2. thin to the budget, or to what may be lost
+    // (the lines that stay: a part's own, and those of its small forms that this build shows)
+    const framed = (s: Sink): number[] => {
+      const out = s.frame.slice();
+      for (let k = 0; k < s.forms.length; k += 4) if (s.forms[k + 3] >= opts.smallest) out.push(s.forms[k], s.forms[k + 1], s.forms[k + 2]);
+      return out;
+    };
     const painted = (p: GamePiece) => (p.material.vertexColors ? (p.geometry.getAttribute('color')?.array as ArrayLike<number> | undefined) : undefined);
     // the painted face: its lines are drawn where the head's rows run, and a row that goes takes them with it
     const picture = (p: GamePiece) => {
@@ -607,7 +613,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
       }
       return out;
     };
-    const mesh = used.map((p, i) => ({ pos: arr(p, 'position'), si: arr(p, 'skinIndex'), sw: arr(p, 'skinWeight'), poses: poses.map((b) => swung(arr(p, 'position'), arr(p, 'skinIndex'), arr(p, 'skinWeight'), b)), idx: cover[i].idx, grids: p.sink.grids, hidden: covered.hidden[i], care: p.key === 'body_head' ? 2.5 : p.key === 'body_eye' ? 4 : target && FACE_WEAR.test(p.key) ? 3 : 1, cares: cares[i], sides: cares[i].map((c) => (c > 1 ? 6 : 3)), col: painted(p), moves: moves(p).map((m) => m.array as ArrayLike<number>), paint: picture(p), frame: p.sink.frame, pockets: p.sink.pockets, whole: p.key === 'body_skin', id: i, nor: cover[i].nor, under: target ? lie(covered.under[i], i, true) : null, over: target ? lie(covered.above[i], i) : null }));
+    const mesh = used.map((p, i) => ({ pos: arr(p, 'position'), si: arr(p, 'skinIndex'), sw: arr(p, 'skinWeight'), poses: poses.map((b) => swung(arr(p, 'position'), arr(p, 'skinIndex'), arr(p, 'skinWeight'), b)), idx: cover[i].idx, grids: p.sink.grids, hidden: covered.hidden[i], care: p.key === 'body_head' ? 2.5 : p.key === 'body_eye' ? 4 : target && FACE_WEAR.test(p.key) ? 3 : 1, cares: cares[i], sides: cares[i].map((c) => (c > 1 ? 6 : 3)), col: painted(p), moves: moves(p).map((m) => m.array as ArrayLike<number>), paint: picture(p), frame: framed(p.sink), pockets: p.sink.pockets, whole: p.key === 'body_skin', id: i, nor: cover[i].nor, under: target ? lie(covered.under[i], i, true) : null, over: target ? lie(covered.above[i], i) : null }));
     // a thing at home is thinned by itself, to the budget of a thing, and the figure to what that leaves
     const sets = new Map<string, number[]>([['', []]]);
     used.forEach((p, i) => {

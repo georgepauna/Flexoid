@@ -41,6 +41,13 @@ export class Sink {
    */
   frame: number[] = [];
   pockets: number[] = [];
+  /**
+   * Lines that hold the form of something small, as (grid, axis, line, size): they stay as `frame`'s do in a build
+   * that shows things as small as `size` (reference metres, against `GameOptions.smallest`), and are lines like any
+   * other in one that does not. A finger's corners and the ring before its tip: a line of a finger costs a
+   * millimetre or two, so by cost alone a finger is a thorn before a thigh has lost a row.
+   */
+  forms: number[] = [];
   /** Grids that keep their form longest in such a build, by their place in `grids`: a palm, which goes to an arrowhead before a trunk loses a row it would miss. */
   firm: number[] = [];
   /**

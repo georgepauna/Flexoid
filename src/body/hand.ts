@@ -37,9 +37,11 @@ export interface FingerForm {
 }
 // squarer than round: a finger has a back, two sides and a pad
 const FINGER_SQUARE = 2.5;
+// a coarse build's: thinned to its four corners (`fingerGrid`) a finger is the box inside its form, and that of a round one is a blade
+const COARSE_SQUARE = 4.5;
 // how far under the palm tube's skin the root of a coarse finger keeps, in finger radii
 const ROOT_UNDER = 0.35;
-export function fingerForm(rig: Rig, name: FingerName, sgn: number, fit = false, under?: (s: number) => [number, number]): FingerForm {
+export function fingerForm(rig: Rig, name: FingerName, sgn: number, fit = false, under?: (s: number) => [number, number], square = FINGER_SQUARE): FingerForm {
   const L = rig.fingers[name], [l0, l1, l2] = L.len, r = L.radius, total = l0 + l1 + l2, isThumb = name === 'Thumb';
   const base = L.base.clone(), dir = L.dir.clone();
   base.x *= sgn;
@@ -86,7 +88,7 @@ export function fingerForm(rig: Rig, name: FingerName, sgn: number, fit = false,
     const k = Math.sqrt(Math.max(0, 1 - Math.pow(Math.min(1, (s - tc) / (0.8 * r)), 2)));
     return [last[1] * r * k, last[2] * r * k, last[3] * r * k];
   };
-  const pw = 2 / FINGER_SQUARE;
+  const pw = 2 / square;
   const on = (s: number, a: number, lift = 0, out = new Vector3()): Vector3 => {
     const [w, top, pad] = at(s), ca = Math.cos(a), sa = Math.sin(a);
     const y = (ca >= 0 ? top + lift : -(pad + lift)) * Math.pow(Math.abs(ca), pw), z = (w + lift) * Math.sign(sa) * Math.pow(Math.abs(sa), pw);
@@ -244,8 +246,14 @@ const FOUR = ['Index', 'Middle', 'Ring', 'Little'] as const;
 // how much of the cage's own form the smoothing leaves
 export const KEEP = 0.85;
 
-/** A finger as a grid of its own, from inside the palm to a round end: `cols` round it, `skin` by how far along. */
-export function fingerGrid(sink: Sink, f: FingerForm, cols: number, skin: (s: number) => Skin): void {
+/**
+ * A finger as a grid of its own, from inside the palm to a round end: `cols` round it (four, eight, twelve), `skin` by
+ * how far along. Thinned by what each line costs alone, a finger loses its tip first and then its sides, and is a
+ * thorn. So the ring before its tip stays (`Sink.frame`: it is the end of the whole finger), and its four corners,
+ * which its columns start at, stay in a build that shows a thing `reads` metres across (`Sink.forms`: they are its
+ * width): what is left of it there is a box with a blunt end, as wide as the finger nearly.
+ */
+export function fingerGrid(sink: Sink, f: FingerForm, cols: number, skin: (s: number) => Skin, reads = 0): void {
   const [l0, l1, l2] = f.len, r = f.r, tc = f.total - 0.8 * r, thumb = f.name === 'Thumb';
   const at = thumb
     ? [-0.9 * r, -0.3 * r, 0.24 * l0, 0.6 * l0, 0.96 * l0, l0 + 0.3 * r, l0 + 0.5 * l1, l0 + l1 - 0.55 * r]
@@ -257,7 +265,7 @@ export function fingerGrid(sink: Sink, f: FingerForm, cols: number, skin: (s: nu
     const near = at[Math.min(Math.max(i, 1), n - 2)];
     mid.copy(f.base).addScaledVector(f.dir, near);
     for (let j = 0; j < cols; j++) {
-      const a = (j / cols) * 2 * Math.PI, o = (i * cols + j) * 3;
+      const a = (j / cols + 0.125) * 2 * Math.PI, o = (i * cols + j) * 3;
       f.on(near, a, 0, p).sub(mid);
       H[o] = p.x; H[o + 1] = p.y; H[o + 2] = p.z;
       i === 0 ? p.copy(f.base).addScaledVector(f.dir, s) : f.on(s, a, 0, p);
@@ -265,7 +273,10 @@ export function fingerGrid(sink: Sink, f: FingerForm, cols: number, skin: (s: nu
     }
   });
   const skins = at.map(skin);
+  const g = sink.grids.length / 3;
   addGrid(sink, n, cols, P, (i) => skins[i], { closed: true, hint: H });
+  for (let k = 1; k < 4; k++) sink.forms.push(g, 1, (k * cols) / 4, reads);
+  sink.frame.push(g, 0, n - 3);
 }
 // the rows of the palm: two of wrist inside the forearm, four over the back of the hand (as shares of the way to the knuckles), then behind the knuckles, on them, and at the webs (in finger radii from the knuckle)
 const PALM_ROWS = [0.13, 0.48, 0.82, 0.93], KNUCKLE_ROWS: [number, number, number, number][] = [[-1.3, 0.5, 0.25, 40], [-0.1, 0.92, 0.7, 44], [1.25, 1, 1, 52]];
@@ -296,8 +307,11 @@ export function bareHand(c: Ctx, channel: string, nails: string | null, side: 'L
     w[bone(f.name + 'Distal')] = a * b * d;
     return w;
   };
+  // how big a finger reads, and its nail (reference metres): the middle finger's width and the length of its nail for all five, so that a hand is of one kind
+  const long = clamp(rig.params.nails, 0, 1), mid = rig.fingers.Middle;
+  const reads = 2 * mid.radius, nailReads = (1 - NAIL_FROM) * mid.len[2] + (2.1 * long - 0.2) * mid.radius;
   const digits = (): void => {
-    if (nails) for (const name of ['Thumb', ...FOUR] as FingerName[]) fingerNail(c, nails, fingerForm(rig, name, side === 'L' ? 1 : -1, fit), bone(name + 'Distal'), clamp(rig.params.nails, 0, 1));
+    if (nails) for (const name of ['Thumb', ...FOUR] as FingerName[]) fingerNail(c, nails, fingerForm(rig, name, side === 'L' ? 1 : -1, fit, undefined, c.detail < HAND_FINE ? COARSE_SQUARE : undefined), bone(name + 'Distal'), long, nailReads);
   };
   if (c.detail < HAND_FINE) {
     // the coarse hand: its fingers on the palm tube, which the body draws
@@ -308,8 +322,8 @@ export function bareHand(c: Ctx, channel: string, nails: string | null, side: 'L
         const x = own.base.x + own.dir.x * s, y = own.base.y + own.dir.y * s, z = own.base.z + own.dir.z * s, ring = tube.ring(tube.tOf(x), makeRing());
         const zeta = clamp((z - ring.c.z) / (z >= ring.c.z ? ring.r[0] : ring.r[1]), -0.97, 0.97), k = (e: number) => Math.pow(Math.max(0, 1 - Math.pow(Math.abs(zeta), e)), 1 / e);
         return [ring.c.y + ring.r[2] * k(ring.e) - y, y - (ring.c.y - ring.r[3] * k(ring.eb))];
-      });
-      fingerGrid(c.m(channel), f, c.n(12), (s) => fingerSkin(own, s, 0.5));
+      }, COARSE_SQUARE);
+      fingerGrid(c.m(channel), f, 4 * Math.max(2, Math.round(4 * c.detail)), (s) => fingerSkin(own, s, 0.5), reads);
     }
     return digits();
   }
@@ -449,9 +463,11 @@ const NAIL_ACROSS = [-1.14, -1, -0.5, 0, 0.5, 1, 1.14];
 /**
  * A fingernail: a plate on the back of the last bone, standing a hair off the skin, with a round cuticle and its
  * edges turned down, that runs out past the fingertip by `long` (0 cut short, 1 some two finger widths) and ends round.
+ * `reads`: how long a coarse build's reads (`Sink.small`): a build that shows nothing that small leaves it out whole.
  */
-export function fingerNail(c: Ctx, channel: string, F: FingerForm, bone: number, long: number): void {
-  // (a coarse build's is a plain arched plate, a little higher off a finger that is thinned under it: no rim to lose, and its middle stays)
+export function fingerNail(c: Ctx, channel: string, F: FingerForm, bone: number, long: number, reads = 0): void {
+  // (a coarse build's is a plain arched plate, a little higher off a finger that is thinned under it: no rim to lose. The row where its
+  // bed ends stays: without it the plate is one triangle from the cuticle to a point past the fingertip, a claw)
   const coarse = c.detail < HAND_FINE, across = coarse ? [-1, 0, 1] : NAIL_ACROSS, sink = c.m(channel);
   const r = F.r, end = F.total - 0.5 * r, from = F.len[0] + F.len[1] + NAIL_FROM * F.len[2];
   const free = r * (0.3 + 2.1 * long), lift = (coarse ? 0.0015 : 0.0009) * (r / 0.0086);
@@ -476,6 +492,6 @@ export function fingerNail(c: Ctx, channel: string, F: FingerForm, bone: number,
       hint[o] = F.up.x; hint[o + 1] = F.up.y; hint[o + 2] = F.up.z;
     });
   });
-  if (coarse) sink.frame.push(sink.grids.length / 3, 1, 1);
+  if (coarse) sink.frame.push(sink.grids.length / 3, 0, 2), sink.small.push(sink.grids.length / 3, reads);
   addGrid(sink, n, cols, pts, () => skin, { hint });
 }
