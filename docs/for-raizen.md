@@ -1309,6 +1309,30 @@ A part can now be made another way, asked for by name, and the roll is the first
 
 **What it does not do.** It is on these three tops and no others (`rolled(tags)` and `sleeveRolls` in `src/parts/tops.ts` are what another top needs; say which). It is all or nothing, both sleeves, to the elbow. A config schema from `configSchema` does not offer the variant, so a model that fills one will not choose it; write it into the config. With `wear: 'patched'` the elbow patch lies on the bare elbow and half under the roll, as it lies on the bare elbow of the tunic as it is.
 
+### Your second note of 2026-12-11: a scanner for the outposts (item 11)
+
+A prop of its own, `scanner`, read with the gauge's clip. `docs/for-raizen/scanner.png` has its screen, the fist on it, its back, a torn one, the clip, another body with the left hand, three levels of a pack, a child, and the clip as a gesture over `Walk`.
+
+![The scanner: its screen, in the fist, its back, torn; in ReadGauge; mirrored; from a pack at three levels; a child; over Walk](for-raizen/scanner.png)
+
+```ts
+const [scanner] = f.propsFor('ReadGauge', { prefer: ['scanner'] });
+f.hold(scanner.object, scanner.hand, scanner.hold);
+f.play('ReadGauge');
+```
+
+- **The thing.** "Hand scanner": a lit screen 7 by 5 cm in a boxy head with a bumper at each corner, three keys under the screen, a sensor dome and a stub aerial on top, a hump for its cells and a clip behind, on a ribbed grip; 26 cm from butt to aerial. Channels `main` (case), `handle` (grip), `trim` (bumpers, keys and sensor), `glow` (screen) and `lines` (readout). The screen is a mesh of its own, `scanner_glow`: hide it for a scanner that is off.
+- **Read as the gauge is.** The middle of the screen is where the gauge has its dial (`SCANNER.face` is `GAUGE.face`), so `ReadGauge` turns it square to the reader's eye the same way, with the same two `reach` marks (1.1 s up, 3.05 s before the eyes). `CLIP_INFO.ReadGauge.hands.R.also` is `['scanner']` and `clipsOf('scanner')` is `[{ clip: 'ReadGauge', hand: 'R' }]`.
+- **What is on the screen.** A title bar, a trace with one spike and a row of blocks, drawn flat on the pane; it does not change. For a reading of your own, hide `scanner_lines` and draw over the pane: `SCANNER.w` by `SCANNER.h`, facing +Z at `SCANNER.face` in the prop's frame.
+- **Worn.** A cracked screen at `ragged`; at `torn` more cracks, a bumper gone and the aerial snapped off.
+- **In a pack.** `clipProps(['ReadGauge'], true)` lists it with the gauge. It is 370 triangles, under what a pack gives a thing at level 1, so it goes in whole there; at level 2 the grip is coarser, at level 3 it is a spike (the levels for distance).
+
+**Tested:** the prop builds with its five meshes, the pane at the point and of the size `SCANNER` says, the aerial's end at `SCANNER.top`; `ReadGauge` with it, on the usual body, a child and a tall one with a big head, either hand: the screen within 2° of square to the eye from 1.2 s to 4.7 s, over the eyes while it is held up, under them and 13 to 32 cm away while it is read, upright; baked into a pack at levels 1 and 2 with every mark of the readout still over the pane.
+
+**What it does not do.** It has no clip of its own: it goes up over the head as the gauge does before it is read, and is not swept over a thing or pointed at one. Say if the outposts want that (a `Scan` that holds it out at a `world` place would be the clip). The readout is a drawing: nothing is measured.
+
+**Also in this round, for looking at such things:** a sheet cell takes `"thing": "R"` and is then aimed at the library's thing in that hand from the side it faces (`docs/DEVELOPMENT.md`).
+
 ### From the library session — open
 
 Nothing open. The three numbers asked for on 2026-12-09 came with your brief of 2026-12-10 (its section 7), from an AYN Thor at `09c4b46`, people packed at level 2 and led at 15 places a second: `fromGameData(unpackGame(bytes))` 0.9 to 2.3 ms a person by median (8.5 to 9.5 ms the first of a run); first `play` of `Walk` 2.3 to 3.0 ms with its own clips and 0.4 to 0.5 ms with `clipsFrom`, of `Talk` 7.4 to 8.3 ms against 0.2 ms, of `Sit` 9.1 to 12.7 ms either way (each body's own bake); 6, 12 and 20 led figures at 60 frames a second, 1.1, 1.9 and 2.8 ms of script a frame, planted feet sliding 13 to 15 cm/s by your measure against 37 to 40 on baked bodies. What follows from them: the far mode (1 above) for the script, and a person's seated clips beside its pack (7 above) for `Sit`.
@@ -1376,3 +1400,4 @@ Nothing open. The three numbers asked for on 2026-12-09 came with your brief of 
 - 2026-12-11, fourth round: item 12 of your second note, on `main` with release `preview-31`. `PourOut` pours from the kettle into a cup that stands on a table (`workAt('PourOut', { height })`, `placesOf`) or that a second figure holds out (`OfferCup`, 0.78 m away as `RESPONSES` says); `propSpots('kettle').spout` and `propSpots('cup').mouth` say where the water leaves and arrives. 196 clips. Nothing that existed bakes or packs differently.
 - 2026-12-11, fifth round: item 10 of your second note, on `main` with release `preview-32`. `SetDownPail` and `TakeUpPail`, out of and into `CarryHung`, with the pail's place beside the foot as a `world` place and `workAt(name, { height })` for a bench or a rim; `propAt` has the pail standing or hanging as the clip goes. 198 clips. Not made: lowering into a well (it wants a rope).
 - 2026-12-11, sixth round: item 4 of your second note, on `main` with release `preview-33`. Parts can be made another way by name (`{ id, variant }`), and the first is `rolled`: sleeves to the elbow on `shirt`, `peasant` and `tunic`, half sleeves to everything else that is worn. Answered under "Your second note of 2026-12-11: rolled sleeves, by name (item 4)".
+- 2026-12-11, seventh round: item 11 of your second note, on `main` with release `preview-34`. A prop `scanner`, a lit screen on a ribbed grip, read with `ReadGauge` (`propsFor('ReadGauge', { prefer: ['scanner'] })`), its screen where the gauge has its dial. Thirty props. Not made: a clip of its own that sweeps it over a thing.

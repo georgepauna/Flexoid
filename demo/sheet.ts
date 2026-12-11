@@ -70,6 +70,8 @@ interface Cell {
   head?: number;
   /** Aim at a hand wherever the pose has put it, from this many hand lengths away (`handDist`, default 4), instead of `y` and `dist`; `yaw` and `pitch` are the figure's. */
   hand?: 'L' | 'R';
+  /** Aims at the middle of the library's thing in that hand (`props`), from the side it faces (its +Z) wherever the clip has turned it, `handDist` hand lengths away; `yaw` and `pitch` turn from there. With `"hide": "^body|^hair"` and the like for what is in the way. */
+  thing?: 'L' | 'R';
   handDist?: number;
   /** Both hands shaped so, over whatever the clip does with the fingers (`HandShape` in `src/handling.ts`: `curl`, `thumb`, `oppose`, `flat`, `span`). */
   fingers?: HandShape;
@@ -179,6 +181,7 @@ for (const [i, cell] of spec.cells.entries()) {
   }
   if (cell.condition) cfg = { ...cfg, condition: cell.condition };
   if (cell.detail !== undefined) cfg = { ...cfg, detail: cell.detail };
+  const things: { L?: THREE.Object3D; R?: THREE.Object3D } = {};
   const f = new Flexoid(cfg, cell.game ? { game: cell.game, worker: cell.worker ? (builder ??= new Worker(new URL('../src/worker.ts', import.meta.url), { type: 'module' })) : undefined } : {});
   await f.ready;
   (window as any).__f = f;
@@ -290,7 +293,7 @@ for (const [i, cell] of spec.cells.entries()) {
       if (PROPS[prop]) f.hold(PROPS[prop](), hand, { fingers: cell.hold?.fingers });
     }
     // the things of the clip, and of a gesture laid over it
-    if (cell.props) for (const name of new Set([cell.anim, cell.over])) if (name) for (const p of f.propsFor(name, { ...(cell.mirror === undefined ? {} : { mirror: cell.mirror }), ...(Array.isArray(cell.props) ? { prefer: cell.props } : {}), ...(cell.pack ? { pack: packOf(cell.pack) } : {}) })) cell.inHand && !p.borne ? f.hold(p.object, p.hand, p.hold) : f.propAt(p, cell.time ?? 0);
+    if (cell.props) for (const name of new Set([cell.anim, cell.over])) if (name) for (const p of f.propsFor(name, { ...(cell.mirror === undefined ? {} : { mirror: cell.mirror }), ...(Array.isArray(cell.props) ? { prefer: cell.props } : {}), ...(cell.pack ? { pack: packOf(cell.pack) } : {}) })) (things[p.hand] = p.object), cell.inHand && !p.borne ? f.hold(p.object, p.hand, p.hold) : f.propAt(p, cell.time ?? 0);
   }
   if (cell.seat && cell.anim && CLIP_INFO[cell.anim].seat) {
     // from the file's own numbers when it is shown as a game gets it
@@ -361,6 +364,15 @@ for (const [i, cell] of spec.cells.entries()) {
     sc.left = sc.bottom = -0.45; sc.right = sc.top = 0.45; sc.near = 1; sc.far = 12;
     sc.updateProjectionMatrix();
     scene.add(key.target);
+  }
+  const thing = cell.thing && things[cell.thing];
+  if (thing) {
+    // the middle of the thing in that hand, from the side it faces (its +Z), wherever the clip has turned it
+    thing.updateWorldMatrix(true, true);
+    const at = new THREE.Box3().setFromObject(thing).getCenter(new THREE.Vector3()), fw = new THREE.Vector3(0, 0, 1).transformDirection(thing.matrixWorld);
+    [tx, ty, tz, dist] = [at.x, at.y, at.z, (cell.handDist ?? 4) * f.rig.dims.handLen * f.rig.K];
+    yaw += Math.atan2(fw.x, fw.z);
+    pitch += Math.asin(Math.max(-1, Math.min(1, fw.y)));
   }
   if (cell.head) {
     const hh = f.rig.dims.hh * f.rig.K;

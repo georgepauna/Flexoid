@@ -414,7 +414,7 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   TugSack: { R: of('grainsack', fixed('a tied sack that stands on the floor before the feet (`ClipInfo.world`): a fistful of the cloth of its shoulder, hauled at; the sack stays where it is')) },
   CarryShoulder: { R: of('sack', handle('a sack slung over the shoulder, by its gathered neck: the neck goes back over the shoulder past the thumb, the sack lies on the back')) },
   Prune: { R: of('shears', handle('pruning shears, the blades out past the thumb and across what is cut, 8 cm from the fist')), L: fixed('the shoot that is cut, taken by its tip, nearer than the cut; the cutting goes with the hand and is dropped') },
-  ReadGauge: { R: of('gauge', handle('hand gauge or meter, by its grip: the dial 11 cm out past the thumb, its face to the reader')) },
+  ReadGauge: { R: of('gauge', handle('hand gauge, meter or scanner, by its grip: the dial or the screen 11 cm out past the thumb, its face to the reader'), 'scanner') },
   Spyglass: { R: of('telescope', handle('hand telescope, round its barrel: the eyepiece 16 cm out past the thumb, the big glass the other way')) },
   Pour: { R: of('kettle', handle('kettle or teapot, hung from the fist by the handle over its top: it hangs down the forearm, its spout out past the thumb')), L: of('cup', handle('cup, held round and upright')) },
   PourOut: { R: of('kettle', handle('kettle or teapot, hung from the fist by the handle over its top, as in `Pour`: tipped over a cup that stands on a table or is held out by somebody else (`ClipInfo.world`)')) },

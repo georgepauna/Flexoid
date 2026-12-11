@@ -1,4 +1,4 @@
-import { BufferGeometry, ExtrudeGeometry, Group, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Path, Quaternion, Shape, Vector2, Vector3 } from 'three';
+import { BufferGeometry, ExtrudeGeometry, Group, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Path, PlaneGeometry, Quaternion, Shape, Vector2, Vector3 } from 'three';
 import { Skin } from './core/bones';
 import { addGeometry, MeshBuilder, rigid, Sink, sweep } from './core/builder';
 import { clamp, DEG, TAU } from './core/math';
@@ -19,7 +19,7 @@ import type { Handling } from './handling';
  * A prop has its own size, whoever holds it: the clips are drawn for a broom of this length and a pot of this
  * height. Only what the hand closes round (a stick, a cup) goes a little with the size of the hand (`hand`).
  */
-export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'mallet' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack' | 'grainsack' | 'datapad' | 'pot' | 'telescope' | 'gauge' | 'bottle';
+export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'mallet' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack' | 'grainsack' | 'datapad' | 'pot' | 'telescope' | 'gauge' | 'bottle' | 'scanner';
 
 /** What a prop is drawn with: a sink a colour channel, and how big the hand is that will hold it (1: an adult's). */
 export interface PropDraw {
@@ -833,6 +833,61 @@ reg({
       sweep(m('trim'), ring(M - 0.02, n + 0.0016, 10), 0.0016, sk, { closed: true, cols: 4 });
       sweep(m('trim'), [new Vector3(0, M - 0.02, -n - 0.002), new Vector3(0.003, M - 0.024, -n - 0.011), new Vector3(0.004, M - 0.03, -n - 0.014)], 0.0013, sk, { cols: 4 });
       lathe(m('trim'), [[0, -0.011], [0.0078, -0.011], [0.0092, 0.009], [0, 0.009]], xf([0.004, M - 0.04, -n - 0.014], [14 * DEG, 0, 8 * DEG]), sk, { cols: 8 });
+    }
+  },
+});
+
+/** The hand scanner from the fist: the middle of its screen is where the gauge has its dial (`GAUGE.face`), so what reads the one reads the other; how wide and high the screen is, and where its aerial ends. */
+export const SCANNER = { face: GAUGE.face, w: 0.074, h: 0.05, top: 0.2 };
+reg({
+  id: 'scanner',
+  label: 'Hand scanner',
+  about: 'A hand scanner: a lit screen 7 by 5 cm in a boxy head with bumpers at its corners, on a ribbed grip, three keys under the screen, a sensor dome and a stub aerial on top, 26 cm from butt to aerial, and light enough to go into a pack of props whole. Held in the fist by the grip, the screen above the thumb and facing +Z, its middle where the gauge has its dial. `ReadGauge` with `prefer` holds it up and reads it. The screen is a mesh of its own (`scanner_glow`): hide it for one that is off.',
+  channels: { main: { label: 'Case', color: '#2f373d', kind: 'plastic' }, handle: { label: 'Grip', color: '#141619', kind: 'plastic' }, trim: { label: 'Bumpers, keys & sensor', color: '#d9862b', kind: 'plastic' }, glow: { label: 'Screen', color: '#72f7b4', kind: 'glow' }, lines: { label: 'Readout', color: '#0d3a2b', kind: 'felt' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const [, C, Z] = SCANNER.face, { w: W, h: H, top } = SCANNER, g = 0.0165 * hand, I = new Matrix4();
+    // what is drawn on a face of it lies there as a flat piece: a mark is two triangles, and the whole of it is within what a pack of props gives a thing
+    const flat = (ch: string, x: number, y: number, z: number, w: number, h: number, turn = 0) => addGeometry(m(ch), new PlaneGeometry(w, h), xf([x, y, z], [0, 0, turn]), sk);
+    // the grip: a rubber sleeve with three ribs for the fingers, closed under the fist, and a neck up into the head
+    const ribs: [number, number][] = [[0, -0.058], [g * 1.04, -0.056]];
+    for (let i = 0; i < 3; i++) ribs.push([g * 0.94, -0.044 + i * 0.031], [g * 1.1, -0.028 + i * 0.031]);
+    lathe(m('handle'), [...ribs, [g * 0.88, 0.05]], I, sk, { cols: 8 });
+    lathe(m('main'), [[g * 0.86, 0.049], [g * 1.05, 0.052], [g * 1.3, 0.064], [g * 1.3, 0.07]], xf([0, 0, 0], [0, 0, 0], [1.25, 1, 0.9]), sk, { cols: 8 });
+    // the head: a box with a hump for the cells behind and a clip on that; the screen stands a little proud of its face, which is the frame round it
+    const y0 = C - H / 2 - 0.017, y1 = C + H / 2 + 0.01, mid = (y0 + y1) / 2, wide = W + 0.02, f = Z - 0.0016;
+    box(m('main'), xf([0, mid, (f - 0.012) / 2]), [wide, y1 - y0, f + 0.012], sk);
+    box(m('main'), xf([0, mid - 0.004, -0.0165]), [wide - 0.03, y1 - y0 - 0.024, 0.011], sk);
+    box(m('trim'), xf([0, mid + 0.002, -0.0235]), [0.014, 0.04, 0.004], sk);
+    // a bumper on each corner (one that is done for has lost one) and three keys under the screen
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+      if (worn >= 3 && sx < 0 && sy > 0) continue;
+      box(m('trim'), xf([sx * (wide / 2 - 0.004), sy > 0 ? y1 - 0.008 : y0 + 0.008, (f - 0.012) / 2]), [0.012, 0.02, f + 0.0155], sk);
+    }
+    for (const x of [-0.022, 0, 0.022]) flat('trim', x, y0 + 0.007, f + 0.0006, 0.013, 0.006);
+    // on top: the sensor under its dome, to the side the thing is held up to, and a stub aerial (snapped off a torn one)
+    box(m('main'), xf([-0.014, y1 + 0.004, 0]), [0.046, 0.009, 0.022], sk);
+    lathe(m('trim'), [[0.0125, 0], [0.0115, 0.006], [0, 0.013]], xf([-0.018, y1 + 0.008, 0]), sk, { cols: 8 });
+    rod(m('main'), sk, 0.0042, y1, worn >= 3 ? y1 + 0.022 : top - 0.008, { x: 0.03, r1: 0.0022, segs: 6 });
+    if (worn < 3) box(m('trim'), xf([0.03, top - 0.004, 0]), [0.008, 0.008, 0.008], sk);
+    // the screen, lit, and what is on it: a title bar, a trace with one tall spike, a row of blocks under it
+    box(m('glow'), xf([0, C, f + 0.0008]), [W, H, 0.0016], sk);
+    const on = (x: number, y: number, w: number, h: number) => flat('lines', x + w / 2, y, Z + 0.0005, w, h);
+    on(-0.032, C + 0.019, 0.026, 0.004);
+    on(0.022, C + 0.019, 0.01, 0.004);
+    const trace: [number, number][] = [[-0.032, 0], [-0.02, 0.002], [-0.014, -0.004], [-0.008, 0.013], [-0.002, -0.01], [0.004, 0.004], [0.013, 0], [0.019, 0.003], [0.032, 0.001]];
+    for (let i = 1; i < trace.length; i++) {
+      const [ax, ay] = trace[i - 1], [bx, by] = trace[i];
+      flat('lines', (ax + bx) / 2, C + 0.001 + (ay + by) / 2, Z + 0.0005, Math.hypot(bx - ax, by - ay) + 0.0012, 0.0019, Math.atan2(by - ay, bx - ax));
+    }
+    for (const [i, w] of [0.012, 0.007, 0.016, 0.009].entries()) on(-0.032 + i * 0.017, C - 0.019, w, 0.0045);
+    if (worn >= 2) {
+      // a cracked screen: a star from the corner it came down on
+      const o = [0.02, C - 0.008];
+      for (const [turn, len] of [[15, 0.022], [70, 0.03], [130, 0.05], [200, 0.016], [300, 0.014], [245, 0.02]].slice(0, worn >= 3 ? 6 : 4)) {
+        const a = turn * DEG;
+        flat('main', o[0] - (Math.sin(a) * len) / 2, o[1] + (Math.cos(a) * len) / 2, Z + 0.0008, 0.0011, len, a);
+      }
     }
   },
 });

@@ -5,7 +5,7 @@ import '../src/node';
 import { spread, SWINGS, swings, swung } from '../src/game/bake';
 import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
 import { Lie, thin, ThinMesh } from '../src/game/simplify';
-import { BONE_NAMES, BuildWorker, CARRY_NAMES, CarryId, CONDITIONS, exportGLB, EYE_SHAPES, FACE_SHAPES, HEAD_SHAPES, Flexoid, FlexoidConfig, gameBuffers, gameMeshes, gameSettings, INK_ID, localWorker, makeProp, packGame, packProps, PRESETS, PropPack, propPackData, clipProps, randomConfig, rng, SlotId, SLOTS, unpackGame, unpackProps } from '../src';
+import { BONE_NAMES, BuildWorker, CARRY_NAMES, CarryId, CONDITIONS, exportGLB, EYE_SHAPES, FACE_SHAPES, HEAD_SHAPES, Flexoid, FlexoidConfig, gameBuffers, gameMeshes, gameSettings, INK_ID, localWorker, makeProp, packGame, packProps, PRESETS, PropPack, propPackData, clipProps, randomConfig, rng, SCANNER, SlotId, SLOTS, unpackGame, unpackProps } from '../src';
 import { BODIES, check, side } from './kit';
 
 describe('game build', () => {
@@ -1293,5 +1293,23 @@ describe('a pack of props', () => {
     expect(alone.object.quaternion.angleTo(turn)).toBeLessThan(1e-6);
     f.dispose();
     pack.dispose();
+  });
+  it('takes the scanner whole: within what a pack gives a thing, with what is on its screen still in front of the pane', () => {
+    const count = (o: Object3D) => { let n = 0; o.traverse((m) => { const g = (m as Mesh).geometry; if (g) n += (g.index ? g.index.count : g.getAttribute('position').count) / 3; }); return n; };
+    expect(count(makeProp('scanner'))).toBeLessThan(gameSettings({ lod: 1 }).thing);
+    for (const lod of [1, 2] as const) {
+      const a = propPackData(['scanner'], { lod }).game.things!.find((t) => t.id === 'scanner')!.arrays, [, C, Z] = SCANNER.face;
+      const z = (v: number) => a.position[v * 3 + 2], inside = (v: number) => Math.abs(a.position[v * 3]) < SCANNER.w / 2 + 1e-5 && Math.abs(a.position[v * 3 + 1] - C) < SCANNER.h / 2 + 1e-5;
+      let marks = 0, pane = -Infinity;
+      for (let i = 0; i < a.index.length; i += 3) {
+        const v = [a.index[i], a.index[i + 1], a.index[i + 2]];
+        if (v.every((k) => inside(k) && z(k) > Z + 0.0002)) marks++;
+        else if (v.every((k) => inside(k) && Math.abs(z(k) - Z) < 0.0002)) pane = Math.max(pane, ...v.map(z));
+      }
+      // two bars of a title, eight strokes of a trace and four blocks, two triangles each: as made at the first level,
+      // and at the second, where the thing is thinned and its layers are held apart, still all there over the pane
+      if (lod === 1) expect([marks, pane]).toEqual([28, expect.closeTo(Z, 4)]);
+      else expect(marks, `level ${lod}`).toBeGreaterThanOrEqual(28);
+    }
   });
 });

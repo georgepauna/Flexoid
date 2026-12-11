@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AnimationMixer, Box3, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
 import '../src/node';
 import * as FLEXOID from '../src/index';
-import { BOTTLE, ClipProp, clipsOf, placesOf, describeProps, eyeOf, mouthOf, gripFrame, GAUGE, TELESCOPE, getProp, listProps, makeProp, PROP_IDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody, propHandling, propSpots } from '../src';
+import { BOTTLE, ClipProp, clipsOf, placesOf, describeProps, eyeOf, mouthOf, gripFrame, GAUGE, SCANNER, TELESCOPE, getProp, listProps, makeProp, PROP_IDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody, propHandling, propSpots } from '../src';
 import { BODIES } from './kit';
 
 const DEG = Math.PI / 180;
@@ -576,7 +576,7 @@ describe('things in hands', () => {
         expect(mesh.geometry.getAttribute('skinIndex'), mesh.name).toBeUndefined();
       }
     }
-    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'mallet', 'spade', 'prybar', 'kettle', 'shears', 'bucket', 'basket', 'lantern', 'sack', 'grainsack', 'datapad', 'pot', 'telescope', 'gauge', 'bottle']);
+    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'mallet', 'spade', 'prybar', 'kettle', 'shears', 'bucket', 'basket', 'lantern', 'sack', 'grainsack', 'datapad', 'pot', 'telescope', 'gauge', 'bottle', 'scanner']);
     // the list of ids is every prop there is, the last one registered too
     expect(PROP_IDS).toEqual(describeProps().map((p) => p.id));
     expect(describeProps().find((p) => p.id === 'cup')).toMatchObject({ grip: 'handle', fingers: false, channels: { main: { kind: 'metal' } } });
@@ -866,12 +866,26 @@ describe('things in hands', () => {
     expect(CLIP_INFO.ReadGauge).toMatchObject({ group: 'Act', loop: false, gesture: 'upper', hands: { R: { prop: 'gauge', grip: 'handle' } }, marks: [{ t: 1.1, kind: 'reach', bone: 'RightHand' }, { t: 3.05, kind: 'reach', bone: 'RightHand' }] });
     expect(CLIP_INFO.ReadGauge.sized).toBeUndefined();
     expect(clipsOf('gauge')).toEqual([{ clip: 'ReadGauge', hand: 'R' }]);
-    for (const config of [{}, { age: 'child' }, { body: { headSize: 1.15, height: 1.95 } }] as FlexoidConfig[]) {
+    // a scanner is read the same way, its screen where the dial is: asked for, it is what the clip is played with
+    expect(CLIP_INFO.ReadGauge.hands!.R!.also).toEqual(['scanner']);
+    expect(clipsOf('scanner')).toEqual([{ clip: 'ReadGauge', hand: 'R' }]);
+    expect(SCANNER.face).toEqual(GAUGE.face);
+    const lit = makeProp('scanner');
+    expect(lit.children.map((m) => m.name).sort()).toEqual(['scanner_glow', 'scanner_handle', 'scanner_lines', 'scanner_main', 'scanner_trim']);
+    // the screen is a flat lit pane of the size it says, its middle at that point and its face just at it
+    const pane = new Box3().setFromObject(lit.getObjectByName('scanner_glow')!), mid = pane.getCenter(new Vector3()), size = pane.getSize(new Vector3());
+    expect([mid.x, mid.y]).toEqual([expect.closeTo(SCANNER.face[0], 4), expect.closeTo(SCANNER.face[1], 4)]);
+    expect(pane.max.z).toBeCloseTo(SCANNER.face[2], 4);
+    expect([size.x, size.y]).toEqual([expect.closeTo(SCANNER.w, 4), expect.closeTo(SCANNER.h, 4)]);
+    expect(new Box3().setFromObject(lit).max.y).toBeCloseTo(SCANNER.top, 3);
+    for (const [i, config] of ([{}, { age: 'child' }, { body: { headSize: 1.15, height: 1.95 } }] as FlexoidConfig[]).entries()) {
       const f = new Flexoid(config, { faceResolution: 64 }), who = `${config.age ?? ''} ${f.getBody().height} m`;
       const K = f.rig.K, at = eyeOf(f.rig), head = f.object.getObjectByName('Head')!;
       for (const mirror of [false, true]) {
-        const [gauge] = f.propsFor('ReadGauge', { mirror }), side = mirror ? 1 : -1;
-        expect([gauge.id, gauge.hand]).toEqual(['gauge', mirror ? 'L' : 'R']);
+        // (the scanner on every other one)
+        const what = (i + +mirror) % 2 ? 'scanner' : 'gauge';
+        const [gauge] = f.propsFor('ReadGauge', { mirror, prefer: what === 'scanner' ? ['scanner'] : [] }), side = mirror ? 1 : -1;
+        expect([gauge.id, gauge.hand]).toEqual([what, mirror ? 'L' : 'R']);
         f.hold(gauge.object, gauge.hand, gauge.hold);
         f.play('ReadGauge', { fade: 0, mirror });
         for (let t = 1.2; t <= 4.7; t += 0.25) {
