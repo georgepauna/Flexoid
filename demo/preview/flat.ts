@@ -2,45 +2,20 @@
 // of it is solid. Plain shapes, as the rest of the demo's props: a game brings its own.
 import * as THREE from 'three';
 import { handled } from '../../src';
-import type { ClipContacts, Mounted, Solid } from '../../src';
+import type { ClipContacts } from '../../src';
+import { box, cyl, group, mat, StageSet, wall } from './set';
 import { drawn } from './stage';
 
-const mat = (color: string, rough = 0.85, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
 const WALL = mat('#c9b99a'), TRIM = mat('#efe6d2'), WOOD = mat('#8a5a34'), DARKWOOD = mat('#5a3a24'), CLOTH = mat('#4f6b78'), CUSHION = mat('#5d7d8c');
 const STEEL = mat('#aeb6bd', 0.45, 0.8), WHITE = mat('#ece8de'), BLACK = mat('#26282c', 0.5), BUN = mat('#c98a45'), MEAT = mat('#5a3320'), GREEN = mat('#6f9a3e'), RED = mat('#b8382c');
 const CASE = mat('#2a2622', 0.55), BRASS = mat('#b58f3a', 0.4, 0.8);
-
-function box(m: THREE.Material, w: number, h: number, d: number, x = 0, y = 0, z = 0): THREE.Mesh {
-  const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-  o.position.set(x, y, z);
-  o.castShadow = o.receiveShadow = true;
-  return o;
-}
-function cyl(m: THREE.Material, r0: number, r1: number, h: number, x = 0, y = 0, z = 0, seg = 16): THREE.Mesh {
-  const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), m);
-  o.position.set(x, y, z);
-  o.castShadow = o.receiveShadow = true;
-  return o;
-}
-const group = (...parts: THREE.Object3D[]) => ((g) => (parts.length ? g.add(...parts) : g))(new THREE.Group());
-/** A wall seen from inside the room only: a camera that stands outside looks through it. */
-function wall(m: THREE.Material, w: number, h: number, x: number, y: number, z: number, yaw: number): THREE.Mesh {
-  const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
-  o.position.set(x, y, z);
-  o.rotation.y = yaw;
-  o.receiveShadow = true;
-  return o;
-}
 
 /** The room: half its width and depth, its height, and the doorway in the back wall. */
 export const ROOM = { x: 3.2, z: 2.6, h: 2.7, door: { x0: -2.25, x1: -1.3, h: 2.05 } };
 export const TABLE = { x: 0.55, z: 0.2, w: 1.3, h: 0.74, d: 0.8 };
 export const COUNTER = { x: 1.95, z: -2.28, w: 2.3, h: 0.9, d: 0.62 };
 
-export class Flat {
-  readonly root = new THREE.Group();
-  /** What nobody walks through, and what a thing in a hand is kept out of: boxes where they stand, and boxes on what moves. */
-  readonly solids: (Solid | Mounted)[] = [];
+export class Flat extends StageSet {
   readonly door = new THREE.Group();
   readonly cupboard = new THREE.Group();
   /** Where a hand takes the cupboard's door. */
@@ -57,9 +32,9 @@ export class Flat {
   /** A bat: it lies on the couch, grip at its origin, and nobody gets as far as picking it up. */
   readonly bat = group();
   readonly glow = new THREE.PointLight('#ffcf6a', 0, 2.2, 1.6);
-  private homes = new Map<THREE.Object3D, { parent: THREE.Object3D; at: THREE.Vector3; turn: THREE.Euler }>();
 
   constructor() {
+    super();
     const R = ROOM, root = this.root;
     // ---- the room ----
     const planks = drawn(512, 512, (g) => {
@@ -188,25 +163,6 @@ export class Flat {
     this.reset();
   }
 
-  private solid(x: number, z: number, w: number, h: number, d: number, yaw = 0, y = 0): void {
-    this.solids.push({ at: new THREE.Vector3(x, y, z), size: new THREE.Vector3(w, h, d), yaw });
-  }
-  /** Where something lies, or stands, when the scene begins: in what, where, and turned how. */
-  home(o: THREE.Object3D, parent: THREE.Object3D, at: THREE.Vector3, turn: THREE.Euler): void {
-    this.homes.set(o, { parent, at, turn });
-  }
-
-  /**
-   * A chair made to a seated body's measure, in that body's own space: under it where the clip has it sit, and said
-   * to be sat on there. `tuck`: it stands pulled out from a table, and is drawn in by that much once it is sat on.
-   */
-  chair(c: ClipContacts, tuck?: number): THREE.Group {
-    const from = (c.back ? c.back[2] : c.seat[2] - 0.15) - 0.03, to = c.seat[2] + (c.depth ?? 0.35), y = c.seat[1];
-    const g = group(box(WOOD, 0.46, 0.05, to - from, 0, y - 0.025, (from + to) / 2));
-    for (const x of [-0.2, 0.2]) for (const z of [from + 0.03, to - 0.03]) g.add(box(WOOD, 0.04, y - 0.05, 0.04, x, (y - 0.05) / 2, z));
-    if (c.back) g.add(box(WOOD, 0.46, 0.34, 0.03, 0, c.back[1] - 0.05, c.back[2] - 0.02), box(WOOD, 0.04, c.back[1] - y, 0.03, -0.2, (c.back[1] + y) / 2, c.back[2] - 0.02), box(WOOD, 0.04, c.back[1] - y, 0.03, 0.2, (c.back[1] + y) / 2, c.back[2] - 0.02));
-    return handled(g, { seats: [{ at: c.seat, tuck }] });
-  }
   /** A couch to the same measure: the one who sits on it is at one end, and there is room for another at the other. */
   couch(c: ClipContacts): THREE.Group {
     const from = (c.back ? c.back[2] : c.seat[2] - 0.15) - 0.04, to = c.seat[2] + (c.depth ?? 0.35) + 0.04, y = c.seat[1], w = 1.9, x = 0.55;
@@ -222,19 +178,10 @@ export class Flat {
   }
 
   /** Everything back where the scene finds it: the door shut, the things and the furniture in their places, the case closed. */
-  reset(): void {
+  override reset(): void {
     this.door.rotation.y = this.cupboard.rotation.y = 0;
     this.lid.rotation.y = 0;
     this.glow.intensity = 0;
-    for (const o of this.homes.keys()) this.put(o);
-  }
-  /** A thing put back in its place, or laid somewhere else in the set. */
-  put(o: THREE.Object3D, at?: THREE.Vector3, turn?: THREE.Euler): void {
-    const h = this.homes.get(o);
-    o.scale.setScalar(1);
-    (h?.parent ?? this.root).add(o);
-    o.position.copy(at ?? h!.at);
-    o.rotation.copy(turn ?? h?.turn ?? new THREE.Euler());
+    super.reset();
   }
 }
-

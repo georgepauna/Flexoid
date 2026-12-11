@@ -28,7 +28,7 @@ const AREAS = [
   [/^src\/limbs\.ts$/, ['limbs']],
   [/^src\/hold\.ts$/, ['animation: things in hands', 'limbs: a limb missing: holds nothing', 'perform: flexoids that sit, handle things and say when they are done']],
   [/^src\/props\.ts$/, ['animation: things in hands', 'animation: animation: cooks, cleans']],
-  [/^src\/handling\.ts$/, ['perform: things that say how they are handled', 'perform: things the scene has, and what the cast tells of them']],
+  [/^src\/handling\.ts$/, ['perform: things that say how they are handled', 'perform: things the scene has, and what the cast tells of them', 'perform: hands that show']],
   // skin, paint and ink
   [/^src\/(paint|textures|materials)\.ts$|^src\/core\/(occlusion|weather)\.ts$/, ['catalogue: look', "catalogue: paint under a game's light", 'wear: condition: goes from pristine', 'game: game build: bakes the full build']],
   [/^src\/ink\.ts$/, ['catalogue: ink in a game scene']],
@@ -48,7 +48,7 @@ const AREAS = [
   [/^src\/anim\/layer\.ts$/, ['animation: gestures over a gait', 'animation: several gestures at once', 'animation: clips asked for one right after the other']],
   [/^src\/anim\/reach\.ts$/, ['animation: a hand taken to a point', 'limits', 'perform: an arm that reaches as an arm does', 'world']],
   [/^src\/anim\/limits\.ts$/, ['limits', 'perform: an arm that reaches as an arm does']],
-  [/^src\/locomotion\.ts$/, ['animation: getting about', 'world']],
+  [/^src\/locomotion\.ts$/, ['animation: getting about', 'world', 'perform: a flexoid with nothing under it']],
   // a flexoid in a place
   [/^src\/world\/(perform|shots|solids)\.ts$/, ['perform']],
   [/^src\/world\/legs\.ts$/, ['world', 'limits', 'perform: an arm that reaches as an arm does', 'perform: flexoids that act']],

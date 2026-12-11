@@ -17,6 +17,12 @@ export interface GestureOptions {
   speed?: number;
   /** Default: as the clip says (`userData.gesture`), or both arms and the head. */
   part?: GesturePart;
+  /**
+   * Seconds into the clip at which it stays as it is until it is let go (`gesture(null)`): a salute held until it is
+   * returned, a hand kept up, a finger that goes on pointing. Let go, it plays out from there: the arm comes down the
+   * way the clip takes it down (dropped at once with `fade: 0`, or by a gesture that takes its arm).
+   */
+  hold?: number;
 }
 
 const HEAD = ['Neck', 'Head'];
@@ -110,6 +116,8 @@ interface Layer {
   level: number;
   nod: number;
   out: boolean;
+  /** Where in the clip it stays until it is let go, seconds. */
+  hold?: number;
 }
 
 /**
@@ -160,6 +168,7 @@ export class Gestures {
     this.layers.push(layer);
     layer.out = false;
     layer.fade = opts.fade ?? 0.25;
+    layer.hold = opts.hold === undefined || loop ? undefined : Math.max(0, Math.min(opts.hold, clip.duration));
     for (const action of [layer.arms, layer.head]) {
       if (!action) continue;
       action.reset();
@@ -177,8 +186,12 @@ export class Gestures {
   stop(fade?: number, part?: GesturePart): void {
     for (const l of this.layers) {
       if (part && l.part !== part && !gesturesClash(l.part, part)) continue;
-      l.out = true;
       if (fade !== undefined) l.fade = fade;
+      // (one that is held goes on from where it was held, and lets go as it ends)
+      if (l.hold !== undefined && !l.out && fade !== 0) {
+        l.hold = undefined;
+        for (const h of [l.arms, l.head]) h && (h.paused = false);
+      } else l.out = true;
     }
     if (fade === 0) this.update(0);
   }
@@ -189,8 +202,10 @@ export class Gestures {
       const a = l.action;
       // the head keeps time with the arms, wherever a caller has put them
       if (l.head && l.head !== a) l.head.time = a.time;
+      // (one that is held stays where it is held, until it is let go)
+      if (l.hold !== undefined && a.time >= l.hold) for (const h of [l.arms, l.head]) h && ((h.time = l.hold), (h.paused = true));
       // a gesture that ends starts to let go in time to be gone as it does
-      if (!l.out && a.loop === LoopOnce && a.time >= l.clip.duration - l.fade * Math.abs(a.timeScale)) l.out = true;
+      else if (!l.out && a.loop === LoopOnce && a.time >= l.clip.duration - l.fade * Math.abs(a.timeScale)) l.out = true;
     }
     // one head: the last gesture that has one and is not letting go
     const heads = this.layers.filter((l) => !l.out && l.head), owner = heads[heads.length - 1];

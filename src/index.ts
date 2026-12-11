@@ -99,4 +99,4 @@ export { Cloth } from './world/cloth';
 export { Cast, hanging, Performer, keepOut, wayRound, writeInto } from './world/perform';
 export { clearView, closeUp, overShoulder, twoShot } from './world/shots';
 export type { Framing, ShotSize } from './world/shots';
-export type { CastEvent, GoOptions, HandOptions, Hold, Keep, LetWhy, PerformerOptions, PutOptions, ReachOptions, Seat, Sight, SitOptions, TakeOptions, WatchOptions, Where, Write } from './world/perform';
+export type { CastEvent, GoOptions, HandOptions, Hold, Keep, LetWhy, PerformerOptions, PointOptions, PutOptions, ReachOptions, Seat, Sight, SitOptions, TakeOptions, WatchOptions, Where, Write } from './world/perform';

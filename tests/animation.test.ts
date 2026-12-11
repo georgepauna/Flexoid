@@ -1680,6 +1680,39 @@ describe('gestures over a gait', () => {
     f.dispose();
   });
 
+  it('holds a gesture at the moment asked for until it is let go', () => {
+    const f = new Flexoid({}, { faceResolution: 64 });
+    f.play('Idle', { fade: 0 });
+    const salute = f.gesture('Salute', { fade: 0, hold: 0.8 })!;
+    // long past its own length, it is still there, at that moment of it, the hand up
+    for (let i = 0; i < Math.round((CLIP_INFO.Salute.duration + 2) * 60); i++) f.update(1 / 60);
+    expect(f.gesturing).toBe('Salute');
+    expect(salute.time).toBeCloseTo(0.8, 5);
+    const hand = () => f.getBone('RightHand').getWorldPosition(new Vector3()).y;
+    const up = hand();
+    expect(up).toBeGreaterThan(1.3);
+    // let go, it plays out from there (the arm comes down the way the clip takes it down), and then it is over
+    f.gesture(null);
+    for (let i = 0; i < 30; i++) f.update(1 / 60);
+    expect(f.gesturing).toBe('Salute');
+    expect(salute.time).toBeCloseTo(1.3, 1);
+    for (let i = 0; i < 90; i++) f.update(1 / 60);
+    expect(f.gesturing).toBeNull();
+    expect(hand()).toBeLessThan(up - 0.3);
+    // dropped with no fade, a held one is gone at once
+    f.gesture('Salute', { fade: 0, hold: 0.8 });
+    for (let i = 0; i < 120; i++) f.update(1 / 60);
+    f.gesture(null, { fade: 0 });
+    expect(f.gesturing).toBeNull();
+    f.update(1 / 60);
+    expect(hand()).toBeLessThan(up - 0.3);
+    // without it, the same gesture is over when it has played
+    f.gesture('Salute', { fade: 0 });
+    for (let i = 0; i < Math.round((CLIP_INFO.Salute.duration + 1) * 60); i++) f.update(1 / 60);
+    expect(f.gesturing).toBeNull();
+    f.dispose();
+  });
+
   it('tells a game the moments of the arms it plays, and leaves the footfalls to the gait', () => {
     const f = new Flexoid({}, { faceResolution: 64 });
     const heard: string[] = [];

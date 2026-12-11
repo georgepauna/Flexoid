@@ -33,6 +33,8 @@ export class Locomotion {
   /** The clip it is playing, and whether both feet are off the ground in a leap. */
   clip: ClipName | '' = '';
   airborne = false;
+  /** In a leap with both feet off the ground: the seconds until one comes down. 0 otherwise. */
+  flight = 0;
   /** The speed over the ground the feet are drawn for at this moment. */
   speed = 0;
   /**
@@ -75,7 +77,25 @@ export class Locomotion {
     this.doing = 'gait';
     this.asked = null;
     this.airborne = false;
+    this.flight = 0;
     this.speed = 0;
+  }
+  /**
+   * What a leap asked for now would be, in metres over the ground at the speed it goes: how far off its push-off is
+   * (`to`), how far apart two chances to push off are (`step`: the feet come down where they come down, and a leap
+   * begins on one of them; `own` of that is the leap's own run-up, which a shorter `stride` does not shorten), and how
+   * far it flies (`air`). Null where it is not in a gait that has a leap, or is in one. For whoever has an edge to
+   * leap from: asked while the push-off is still short of the edge and the one after is not.
+   */
+  leapIn(): { to: number; step: number; own: number; air: number } | null {
+    const a = this.action, gait = this.clip as ClipName, leap = LEAPS[gait];
+    if (this.busy || !a || !leap || !this.gaits.includes(gait)) return null;
+    const info = CLIP_INFO[leap], marks = info.marks ?? [], up = marks.find((m) => m.kind === 'leap')?.t, down = marks.find((m) => m.kind === 'land')?.t;
+    if (up === undefined || down === undefined) return null;
+    const stride = CLIP_INFO[(info.from as ClipName) ?? 'Run'].duration, off = up / stride - 0.04, into = this.phase() % 0.5, own = this.speedOf(leap);
+    const half = (0.5 * a.getClip().duration * this.speed) / Math.max(a.timeScale, 1e-3);
+    // (begun at once, the leap is joined where the stride is; else at the next foot down, from its beginning)
+    return { to: into < off ? (up - into * stride) * own : ((0.5 - into) / 0.5) * half + up * own, step: (1 - 2 * off) * half + off * stride * own, own: off * stride * own, air: (down - up) * own };
   }
 
   private start(name: ClipName, opts: PlayOptions): void {
@@ -106,11 +126,13 @@ export class Locomotion {
       const clip = a.getClip(), marks = CLIP_INFO[this.clip as ClipName].marks ?? [];
       const up = marks.find((m) => m.kind === 'leap')?.t, down = marks.find((m) => m.kind === 'land')?.t;
       this.airborne = this.doing === 'leap' && up !== undefined && down !== undefined && a.time >= up && a.time < down;
+      this.flight = this.airborne ? (down! - a.time) / Math.max(a.timeScale, 1e-3) : 0;
       if (a.time < clip.duration - Math.max(dt * a.timeScale, 1e-3)) return this.speed;
       // done: into the gait where the clip leaves the feet
       const gait = want > 0.2 ? this.gaitFor(want) : this.idle, was = this.doing;
       this.doing = 'gait';
       this.airborne = false;
+      this.flight = 0;
       if (gait === this.idle) this.start(gait, { fade: 0.25 });
       else this.start(gait, { fade: was === 'leap' ? 0.12 : 0.2, mirror: this.mirrored, at: 0 });
     }

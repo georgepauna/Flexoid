@@ -1,21 +1,29 @@
-// A scene played by a cast, filmed by a camera that is told its shots: the bench for what flexoids do when they act.
-// The scene itself is in breakfast.ts, the sheet that runs it in cues.ts, the place in flat.ts.
+// Scenes played by a cast, filmed by a camera that is told its shots: the bench for what flexoids do when they act.
+// The scenes are listed in scenes.ts; each has its sheet and its place in files of its own, and cues.ts runs them.
 import * as THREE from 'three';
 import { Cast, solidWorld } from '../../src';
 import { Actor } from './actor';
 import type { App, View } from './app';
-import { breakfast, CASTING, NAMES } from './breakfast';
 import { Player, Show } from './cues';
-import { Flat } from './flat';
+import { SceneDef, SCENES } from './scenes';
+import type { StageSet } from './set';
 import { SKY } from './stage';
 import { Action, el, Menu } from './ui';
+
+/** One scene as it stands in the view: its place, its cast as far as it is made, and the show once all are there. */
+interface Playing {
+  def: SceneDef;
+  set: StageSet;
+  cast: Cast;
+  players: Player[];
+}
 
 export class Scene implements View {
   name = 'scene';
   label = 'Scene';
-  private flat = new Flat();
-  private cast = new Cast({ terrain: solidWorld(this.flat.solids) });
-  private players: Player[] = [];
+  private now: Playing | null = null;
+  /** Which of the scenes is played. */
+  picked = 0;
   show: Show | null = null;
   /** The pad's own camera in place of the shots. */
   private free = false;
@@ -25,26 +33,60 @@ export class Scene implements View {
   private held = 0;
   private line = el('div', 'line');
   private said = '';
-  private dark = new THREE.Color('#1b1d21');
+  private shown = false;
+  private light: { key: number; env: number } | null = null;
 
   constructor(private app: App) {
     this.line.hidden = true;
   }
 
-  /** The cast is made one a frame the first time the view is shown, so that the page does not stand still for all five. */
+  /** Another of the scenes, by its place in the list or its name: its place is built, and its cast after it. */
+  pick(which: number | string): void {
+    const i = typeof which === 'number' ? ((which % SCENES.length) + SCENES.length) % SCENES.length : Math.max(0, SCENES.findIndex((d) => d.name === which));
+    if (this.now && i === this.picked) return;
+    this.strike();
+    this.picked = i;
+    if (this.shown) this.raise();
+    this.app.changed();
+  }
+  /** The scene that was played is taken down: its people, its place. */
+  private strike(): void {
+    const n = this.now;
+    if (!n) return;
+    for (const p of n.players) n.cast.remove(p.body), p.actor.dispose();
+    n.set.root.removeFromParent();
+    this.now = this.show = null;
+  }
+  /** The place of the picked scene is put up, and lit as it asks. */
+  private raise(): void {
+    const { stage } = this.app, def = SCENES[this.picked];
+    if (!this.now) {
+      const set = def.set();
+      this.now = { def, set, cast: new Cast({ terrain: solidWorld(set.solids, set.ground) }), players: [] };
+    }
+    const set = this.now.set;
+    stage.scene.add(set.root);
+    stage.scene.background = new THREE.Color(set.sky);
+    this.light ??= { key: stage.key.intensity, env: stage.scene.environmentIntensity };
+    stage.key.intensity = this.light.key * set.light;
+    stage.scene.environmentIntensity = this.light.env * set.light;
+  }
+  /** The cast is made one a frame, so that the page does not stand still for all of them. */
   private build(): void {
-    const names = Object.keys(CASTING), i = this.players.length;
+    const n = this.now;
+    if (!n) return;
+    const names = Object.keys(n.def.casting), i = n.players.length;
     if (i < names.length) {
-      const name = names[i], actor = new Actor(CASTING[name], this.app.settings.level, NAMES[name]);
+      const name = names[i], actor = new Actor(n.def.casting[name], this.app.settings.level, n.def.names[name]);
       actor.rest = null;
-      this.flat.root.add(actor.root);
-      this.players.push({ name, actor, body: this.cast.add(actor.flex, { root: actor.root, play: (clip, opts) => actor.play(clip, opts) }) });
-      this.app.hud.toast(`${NAMES[name]} (${i + 1}/${names.length})`);
+      n.set.root.add(actor.root);
+      n.players.push({ name, actor, body: n.cast.add(actor.flex, { root: actor.root, play: (clip, opts) => actor.play(clip, opts) }) });
+      this.app.hud.toast(`${n.def.names[name]} (${i + 1}/${names.length})`);
       return;
     }
-    const scene = breakfast(this.flat);
-    scene.furnish(Object.fromEntries(this.players.map((p) => [p.name, p])));
-    this.show = new Show(this.cast, this.players, scene.sheet, scene.length, scene.begin);
+    const staged = n.def.stage(n.set);
+    staged.furnish?.(Object.fromEntries(n.players.map((p) => [p.name, p])));
+    this.show = new Show(n.cast, n.players, staged.sheet, staged.length, staged.begin);
     this.app.changed();
   }
   get ready(): boolean {
@@ -53,8 +95,8 @@ export class Scene implements View {
 
   enter(): void {
     const { stage, hud } = this.app;
-    stage.scene.add(this.flat.root);
-    stage.scene.background = this.dark;
+    this.shown = true;
+    this.raise();
     hud.overlay.append(this.line);
     stage.minDist = 0.6;
     stage.maxDist = 14;
@@ -63,8 +105,10 @@ export class Scene implements View {
   }
   leave(): void {
     const { stage } = this.app;
-    stage.scene.remove(this.flat.root);
+    this.shown = false;
+    this.now?.set.root.removeFromParent();
     stage.scene.background = new THREE.Color(SKY);
+    if (this.light) (stage.key.intensity = this.light.key), (stage.scene.environmentIntensity = this.light.env);
     stage.shot = null;
     this.line.remove();
   }
@@ -88,7 +132,7 @@ export class Scene implements View {
     if (s.time < s.length) s.update(sim);
     else if (this.loop && (this.held += sim) > 1.5) (this.held = 0), s.restart();
     stage.shot = this.free ? null : this.look ?? s.view;
-    const line = s.line ? `${NAMES[s.line.who] ? NAMES[s.line.who] + ':  ' : ''}${s.line.text}` : '';
+    const names = this.now!.def.names, line = s.line ? `${names[s.line.who] ? names[s.line.who] + ':  ' : ''}${s.line.text}` : '';
     if (line !== this.said) {
       this.said = line;
       this.line.textContent = line;
@@ -98,7 +142,7 @@ export class Scene implements View {
 
   who(): string {
     const s = this.show;
-    return s ? `${s.view.name}  ·  ${s.time.toFixed(1)} / ${s.length} s` : 'building the cast…';
+    return s ? `${SCENES[this.picked].title}: ${s.view.name}  ·  ${s.time.toFixed(1)} / ${s.length} s` : 'building the cast…';
   }
 
   actions(): Action[] {
@@ -107,6 +151,7 @@ export class Scene implements View {
       { keys: ['x'], label: 'From the top', run: () => this.seek(0) },
       { keys: ['l1', 'r1'], label: 'Shot', run: (d) => this.cut(d) },
       { keys: ['y'], label: 'Own camera', on: this.free, run: () => ((this.free = !this.free), this.app.changed()) },
+      { keys: ['left', 'right'], label: `Scene: ${SCENES[this.picked].title}`, run: (d) => this.pick(this.picked + d) },
     ];
   }
 
@@ -115,6 +160,7 @@ export class Scene implements View {
     return {
       title: 'Scene',
       items: [
+        { kind: 'pick', label: 'Scene', value: SCENES[this.picked].title, step: (d) => this.pick(this.picked + d), list: () => SCENES.map((d, i) => ({ label: d.title, current: i === this.picked, pick: () => this.pick(i) })) },
         { kind: 'do', label: 'From the top', run: () => this.seek(0) },
         { kind: 'pick', label: 'Shot', value: s ? s.view.name : '…', step: (d) => this.cut(d), list: () => (s ? s.shots.map((c, i) => ({ label: `${c.t.toFixed(1)}  ${c.shot.name ?? `shot ${i + 1}`}`, current: i === s.view.shot, pick: () => this.seek(c.t + 0.02) })) : []) },
         { kind: 'toggle', label: 'Own camera', on: this.free, flip: () => ((this.free = !this.free), this.app.changed()) },

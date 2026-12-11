@@ -495,6 +495,71 @@ describe('an arm that reaches as an arm does', () => {
   });
 });
 
+describe('hands that show', () => {
+  it('points at what is out of reach: the arm out from the shoulder towards it, the forefinger along the way, until it is let go', () => {
+    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), f = ann.flexoid, told: string[] = [];
+    cast.on((e) => told.push(e.kind));
+    ann.place(0, 0, 0);
+    const far = new Vector3(6, 2.6, 5), tip = (name: 'LeftIndexDistal' | 'LeftMiddleDistal') => bone(ann, name);
+    ann.point('L', far);
+    run(cast, 1.2, undefined, true);
+    // shoulder, wrist and the thing in one line, the arm all but straight
+    const S = bone(ann, 'LeftUpperArm'), W = bone(ann, 'LeftHand'), way = far.clone().sub(S).normalize();
+    expect(W.clone().sub(S).normalize().dot(way)).toBeGreaterThan(0.985);
+    const E = bone(ann, 'LeftLowerArm');
+    expect(W.distanceTo(S) / (E.distanceTo(S) + W.distanceTo(E))).toBeGreaterThan(0.93);
+    // the forefinger goes on along it; the others are curled back into the hand
+    const fore = tip('LeftIndexDistal').sub(W).dot(way), rest = tip('LeftMiddleDistal').sub(W).dot(way);
+    expect(fore).toBeGreaterThan(0.11);
+    expect(fore - rest).toBeGreaterThan(0.03);
+    // it goes on pointing at a thing that moves; an open hand shows the way with all its fingers out
+    far.set(-2, 1.2, 6);
+    ann.point('L', far, { hand: 'open', palm: 'in' });
+    run(cast, 1.2, undefined, true);
+    const S2 = bone(ann, 'LeftUpperArm'), W2 = bone(ann, 'LeftHand'), way2 = far.clone().sub(S2).normalize();
+    expect(W2.clone().sub(S2).normalize().dot(way2)).toBeGreaterThan(0.97);
+    expect(tip('LeftMiddleDistal').sub(W2).dot(way2)).toBeGreaterThan(0.11);
+    // (the palm to the side: the thumb is on top)
+    expect(bone(ann, 'LeftThumbDistal').y).toBeGreaterThan(bone(ann, 'LeftLittleDistal').y);
+    // none of that was refused or fell short; straight behind it, where no arm goes, it is not refused either (a reach would
+    // not set out): it points as near that way as an arm does, stays out, and says once that it is short of it
+    expect(told).not.toContain('short');
+    let failed = 0;
+    far.set(0.5, 1.4, -6);
+    ann.point('L', far, { fail: () => failed++ });
+    run(cast, 1.5, undefined, true);
+    const S3 = bone(ann, 'LeftUpperArm'), near = bone(ann, 'LeftHand').sub(S3).normalize().dot(far.clone().sub(S3).normalize());
+    expect([failed, told.filter((k) => k === 'short').length]).toEqual([1, 1]);
+    expect(near).toBeGreaterThan(0.9);
+    expect(near).toBeLessThan(0.99);
+    // let go, the arm hangs again and the fingers are the clip's
+    ann.point('L', null);
+    run(cast, 1.5, undefined, true);
+    expect(bone(ann, 'LeftHand').y).toBeLessThan(1.05);
+    f.dispose();
+  });
+
+  it('brings a point of what it holds to a place: the end of a strap, not the fist that has it', () => {
+    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper));
+    const strap = handled(new Object3D(), { grasps: [{ handle: [0, 0, 0], thick: 0.02, either: true, round: true }], spots: { tip: [0, 0.22, 0] } });
+    ann.place(0, 0, 0).take('R', strap, { now: true });
+    const end = () => strap.localToWorld(new Vector3(0, 0.22, 0)), place = new Vector3(-0.1, 1.25, 0.38);
+    let there = 0;
+    ann.reach('R', place, { by: 'tip', ease: 0.4, then: () => there++ });
+    run(cast, 1.5, undefined, true);
+    expect(there).toBe(1);
+    expect(end().distanceTo(place)).toBeLessThan(0.012);
+    // (the fist itself is a strap's length from there)
+    expect(ann.flexoid.grips.R.getWorldPosition(new Vector3()).distanceTo(place)).toBeGreaterThan(0.18);
+    // a point given in the thing's own space does as well, and the place may move
+    place.set(-0.2, 1.1, 0.42);
+    ann.reach('R', place, { by: [0, 0.1, 0], ease: 0.4 });
+    run(cast, 1.5, undefined, true);
+    expect(strap.localToWorld(new Vector3(0, 0.1, 0)).distanceTo(place)).toBeLessThan(0.012);
+    ann.flexoid.dispose();
+  });
+});
+
 describe('flexoids that sit, handle things and say when they are done', () => {
   it('says when it has arrived, turned and played, and a command that was overtaken says nothing', () => {
     const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), log: string[] = [];
@@ -2128,3 +2193,87 @@ describe('a flexoid that is led', () => {
   });
 });
 
+describe('a flexoid with nothing under it', () => {
+  it('falls as anything does when the ground goes, and is down again where there is some', () => {
+    let open = false;
+    const cast = new Cast({ terrain: { ground: (x) => (open && Math.abs(x) < 1 ? -4 : 0) } }), ann = cast.add(new Flexoid(PRESETS.Scrapper)), told: string[] = [];
+    cast.on((e) => (e.kind === 'fell' || e.kind === 'landed') && told.push(e.kind === 'landed' ? `landed ${e.drop.toFixed(1)}` : e.kind));
+    ann.place(0, 0, 0);
+    run(cast, 0.5, undefined, true);
+    expect(ann.at.y).toBe(0);
+    open = true;
+    const clips = new Set<string>();
+    let t = 0, fastest = 0, last = 0, down = Infinity;
+    for (; t < 3; t += DT) {
+      cast.update(DT);
+      clips.add(ann.flexoid.playing ?? '');
+      // never faster than a thing falls, and no lower at any moment than a thing let go would be
+      fastest = Math.max(fastest, (last - ann.at.y) / DT - 9.81 * (t + DT));
+      expect(ann.at.y).toBeGreaterThan(-0.5 * 9.81 * (t + DT) ** 2 - 1e-6);
+      last = ann.at.y;
+      if (ann.at.y <= -4 && down === Infinity) down = t;
+    }
+    expect(told).toEqual(['fell', 'landed 4.0']);
+    expect(fastest).toBeLessThan(1e-6);
+    // (4 m takes 0.9 s)
+    expect(down).toBeGreaterThan(0.88);
+    expect(down).toBeLessThan(0.95);
+    expect(ann.at.y).toBe(-4);
+    expect(clips.has('Fall') && clips.has('Land')).toBe(true);
+    expect(ann.flexoid.playing).toBe('Idle');
+    expect(ann.busy).toBe(false);
+  });
+
+  it('sent somewhere over a drop, it comes down and goes on to the place', () => {
+    const cast = new Cast({ terrain: { ground: (_x, z, y) => (z < 3 && !(y !== undefined && y < 0.7) ? 1.2 : 0) } }), ann = cast.add(new Flexoid(PRESETS.Scrapper)), told: string[] = [];
+    cast.on((e) => (e.kind === 'fell' || e.kind === 'landed') && told.push(e.kind === 'landed' ? `landed ${e.drop.toFixed(1)}` : e.kind));
+    let there = 0;
+    ann.place(0, 0, 0).goTo(0, 6, { straight: true, then: () => there++ });
+    expect(ann.at.y).toBe(1.2);
+    const clips = new Set<string>();
+    run(cast, 15, () => clips.add(ann.flexoid.playing ?? ''));
+    expect(told).toEqual(['fell', 'landed 1.2']);
+    expect(there).toBe(1);
+    expect(Math.hypot(ann.at.x, ann.at.z - 6)).toBeLessThan(0.05);
+    expect(ann.at.y).toBe(0);
+    expect(clips.has('Fall') && clips.has('Land')).toBe(true);
+    // and one that only goes as far as the edge stays up there
+    const bob = cast.add(new Flexoid(PRESETS.Scrapper));
+    bob.place(1, 0, 0).goTo(1, 2.6, { pace: 'Run', straight: true });
+    run(cast, 8);
+    expect(bob.at.y).toBe(1.2);
+    expect(told).toHaveLength(2);
+  });
+
+  it('leaps a gap on its way at a run, off a foot that is on the ground at its edge, and falls into one that is too wide', () => {
+    // (a bank lower than a step under its top is a wall to whoever is down there)
+    const trial = (wide: number, from = 0, leaps = true, pace: 'Run' | 'Sprint' | 'Walk' = 'Run') => {
+      const cast = new Cast({ terrain: { ground: (_x, z, y) => ((z > 5 && z < 5 + wide) || (y !== undefined && y < -0.5) ? -6 : 0) } }), ann = cast.add(new Flexoid(PRESETS.Scrapper)), told: string[] = [];
+      cast.on((e) => (e.kind === 'fell' || e.kind === 'landed' || e.kind === 'leapt') && told.push(`${e.kind} ${e.who.at.z.toFixed(2)}`));
+      ann.leaps = leaps;
+      ann.place(0, from, 0).goTo(0, 12, { pace, straight: true });
+      let low = 0;
+      run(cast, 14, () => (low = Math.min(low, ann.at.y)));
+      return { told, low, at: ann.at.clone() };
+    };
+    // from wherever it sets out: the strides before the edge are made to end at it
+    for (const from of [0, 0.3, 0.6, 0.9, 1.2]) {
+      const over = trial(1.6, from);
+      expect(over.told.map((x) => x.split(' ')[0]), `from ${from}`).toEqual(['leapt']);
+      // pushed off at the edge, short of it, and never below the ground it ran on
+      const off = Number(over.told[0].split(' ')[1]);
+      expect(off, `from ${from}`).toBeLessThan(5.01);
+      expect(off, `from ${from}`).toBeGreaterThan(4.8);
+      expect(over.low).toBe(0);
+      expect(Math.hypot(over.at.x, over.at.z - 12)).toBeLessThan(0.05);
+    }
+    // a wider one at a sprint; and a crack no wider than a foot is long is walked over
+    expect(trial(2.6, 0, true, 'Sprint').told.map((x) => x.split(' ')[0])).toEqual(['leapt']);
+    expect(trial(0.25, 0, false, 'Walk').told).toEqual([]);
+    // too wide a gap is run into, and so is any gap by one that does not look for them
+    for (const down of [trial(4.5), trial(2.6, 0, false, 'Walk')]) {
+      expect(down.told.map((x) => x.split(' ')[0])).toEqual(['fell', 'landed']);
+      expect(down.at.y).toBe(-6);
+    }
+  });
+});

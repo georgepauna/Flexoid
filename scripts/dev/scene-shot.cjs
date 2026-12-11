@@ -5,6 +5,7 @@
 // or be on a hand of one of the cast, from so far off it:
 //   "17.8@marlow:R"   "17.8@marlow:R:0.3,0.2,-0.4:28"   (who : hand : the camera from the hand : how wide)
 // SCENE_JS runs in the page before each picture with `v` the view and `s` its show, and its value is printed.
+// SCENE picks which of the scenes (its name in demo/preview/scenes.ts; default the first).
 const { chromium } = require('playwright');
 (async () => {
   const [out, times, cols = '4', width = '480'] = process.argv.slice(2);
@@ -16,7 +17,7 @@ const { chromium } = require('playwright');
   page.on('pageerror', (e) => errors.push(String(e.stack || e)));
   await page.goto(`http://localhost:${process.env.PORT || 5173}/preview.html`);
   await page.waitForFunction(() => window.app && window.app.views && window.app.views.length, null, { timeout: 60000 });
-  await page.evaluate(() => { window.app.show('scene'); window.app.pause(true); });
+  await page.evaluate((scene) => { window.app.show('scene'); if (scene) window.app.view.pick(scene); window.app.pause(true); }, process.env.SCENE || '');
   await page.addStyleTag({ content: '.bar, .stats, .actions, .ticker, .toast, .dock, .side { display: none !important; }' });
   await page.waitForFunction(() => window.app.view.ready, null, { timeout: 120000 });
   const shots = [];

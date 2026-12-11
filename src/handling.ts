@@ -174,6 +174,8 @@ export interface Pads {
  */
 export interface HandShape {
   curl: number;
+  /** The index finger's own curl, where it is not the others': 0 with the rest curled is a finger that points. */
+  index?: number;
   thumb?: number;
   oppose?: number;
   flat?: number;
@@ -188,11 +190,11 @@ const padsOf = new WeakMap<Rig, Map<string, Pads>>();
  */
 export function handPads(rig: Rig, hand: Hand, shape: number | HandShape): Pads {
   const sh = typeof shape === 'number' ? { curl: shape } : shape, curl = sh.curl, thumb = sh.thumb ?? Math.min(1.1, curl + 0.2), oppose = sh.oppose ?? 0, flat = sh.flat ?? 0, span = sh.span ?? 0;
-  const key = `${hand}${curl.toFixed(3)} ${thumb.toFixed(3)} ${oppose.toFixed(3)} ${flat.toFixed(3)} ${span.toFixed(3)}${sh.lay ? ' lay' : ''}`, all = padsOf.get(rig) ?? new Map<string, Pads>();
+  const key = `${hand}${curl.toFixed(3)} ${thumb.toFixed(3)} ${oppose.toFixed(3)} ${flat.toFixed(3)} ${span.toFixed(3)}${sh.lay ? ' lay' : ''}${sh.index === undefined ? '' : ` i${sh.index.toFixed(3)}`}`, all = padsOf.get(rig) ?? new Map<string, Pads>();
   padsOf.set(rig, all);
   const had = all.get(key);
   if (had) return had;
-  const frame = new Solver(rig, false).solve(new Pose().fingers(hand, curl, null, thumb).hand(hand, oppose, flat, span));
+  const frame = new Solver(rig, false).solve(new Pose().fingers(hand, curl, sh.index ?? null, thumb).hand(hand, oppose, flat, span));
   const faces = { Thumb: new Vector3(), Middle: new Vector3(), Index: new Vector3() };
   const tip = (finger: 'Thumb' | 'Middle' | 'Index', first = false) => {
     const at = new Vector3(), turn = new Quaternion();

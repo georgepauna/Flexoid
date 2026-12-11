@@ -1,18 +1,20 @@
-// The breakfast scene played headless from the top, with stand-in actors (the bodies, not the Workshop's level of
+// A scene of the preview played headless from the top, with stand-in actors (the bodies, not the Workshop's level of
 // detail): each performer's changes of state as they come, and anyone still on the way after 8 s, which is a walk
-// that will not arrive. A check for the acting API that the tests do not make: npx tsx scripts/dev/scene-run.ts
+// that will not arrive. A check for the acting API that the tests do not make: npx tsx scripts/dev/scene-run.ts [name]
+// (`breakfast` if none is named; the names are `SCENES` in demo/preview/scenes.ts).
 // With --bends, every joint that leaves what a body bends to (`src/anim/limits.ts`) on the way, by how much and when.
 import '../../src/node';
 import * as THREE from 'three';
 import { Cast, Flexoid, solidWorld, Strain, withinLimits } from '../../src';
-import { breakfast, CASTING } from '../../demo/preview/breakfast';
 import { Player, Show } from '../../demo/preview/cues';
-import { Flat } from '../../demo/preview/flat';
+import { SCENES } from '../../demo/preview/scenes';
 
 // (textures are drawn on nothing: a canvas whose context takes every call)
 const any: unknown = new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : any), apply: () => any, set: () => true });
 (globalThis as { document?: unknown }).document = { createElement: () => ({ width: 0, height: 0, getContext: () => any }) };
-const flat = new Flat(), cast = new Cast({ terrain: solidWorld(flat.solids) });
+const asked = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? 'breakfast', def = SCENES.find((d) => d.name === asked);
+if (!def) throw new Error(`${asked}: no such scene (${SCENES.map((d) => d.name).join(', ')})`);
+const flat = def.set(), cast = new Cast({ terrain: solidWorld(flat.solids, flat.ground) }), CASTING = def.casting;
 const players: Player[] = Object.keys(CASTING).map((name) => {
   const flex = new Flexoid(CASTING[name]), root = new THREE.Group();
   root.add(flex.object);
@@ -20,8 +22,8 @@ const players: Player[] = Object.keys(CASTING).map((name) => {
   const actor = { flex, root, play: (n: never, o: never) => flex.play(n, o), bone: (b: never, out = new THREE.Vector3()) => flex.getBone(b).getWorldPosition(out) };
   return { name, actor: actor as never, body: cast.add(flex, { root, play: (n, o) => flex.play(n, o) }) };
 });
-const scene = breakfast(flat);
-scene.furnish(Object.fromEntries(players.map((p) => [p.name, p])));
+const scene = def.stage(flat);
+scene.furnish?.(Object.fromEntries(players.map((p) => [p.name, p])));
 const show = new Show(cast, players, scene.sheet, scene.length, scene.begin);
 const last: Record<string, string> = {}, since: Record<string, number> = {};
 const f2 = (v: number) => v.toFixed(2);

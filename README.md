@@ -87,7 +87,7 @@ npm run dev
 
 Opens the **Flexoid Workshop**: pick parts, drag sliders, recolour, preview the animations with the faces they wear and the props they were drawn with in the hands (or hold any expression, have the character talk, and keep its eyes on you), switch the ink lines on and off, look at the character as the full build or as any level of the game build (*Build*), then download a GLB of what is shown or copy the character's JSON.
 
-`/preview.html` on the same server is **Flexoid Preview**, a page for a handheld with a pad and a touch screen: a wardrobe, a test world to walk the character through (a treadmill, a fan, a swinging ball and bars that knock it down, stairs, a ladder, ledges, a crate to push, and two others to walk into), two characters face to face with their clips on one clock and the distance between their hands measured, and a scene played by a cast of five and filmed shot by shot. `android/` wraps it as an app that fetches the latest build when it starts: see [development](docs/DEVELOPMENT.md#the-preview-app).
+`/preview.html` on the same server is **Flexoid Preview**, a page for a handheld with a pad and a touch screen: a wardrobe, a test world to walk the character through (a treadmill, a fan, a swinging ball and bars that knock it down, stairs, a ladder, ledges, a crate to push, and two others to walk into), two characters face to face with their clips on one clock and the distance between their hands measured, and five short scenes, each played by its own cast in its own set and filmed shot by shot. `android/` wraps it as an app that fetches the latest build when it starts: see [development](docs/DEVELOPMENT.md#the-preview-app).
 
 ## Use it in three.js
 
@@ -592,7 +592,7 @@ f.gesture(null);                      // until it is told to end
 | `'head'` | the neck and the head | `Nod` `ShakeHead` |
 | `'upper'` | both arms, the neck and the head, and the spine and the chest with them | `DrawSword` `SheatheSword` `DrawDagger` `SheatheDagger` `DrawPistol` `HolsterPistol` `DrawBack` `SheatheBack`, `BeltTake` `BeltPut`, `SlateTake` `SlatePut`, `Spyglass` `ReadGauge` `Swig`, and the fourteen clips into a pocket, a pouch or a bag |
 
-The options are `fade` (seconds to come in and to go out, 0.25), `loop`, `speed` and `part` (`'L'`, `'R'`, `'both'`, `'head'` or `'upper'`, to lay any clip over, or another part of these). A gesture that does not loop starts to let go a fade before its end and is gone as it ends; `f.gesturing` names the one in place (the newest), `f.gestures` all of them.
+The options are `fade` (seconds to come in and to go out, 0.25), `loop`, `speed`, `part` (`'L'`, `'R'`, `'both'`, `'head'` or `'upper'`, to lay any clip over, or another part of these) and `hold` (seconds into a clip that plays once at which it stays as it is: a salute kept up, a hand held out, until `f.gesture(null)`, from where it plays out). A gesture that does not loop starts to let go a fade before its end and is gone as it ends; `f.gesturing` names the one in place (the newest), `f.gestures` all of them.
 
 Several go together where each has an arm of its own: a phone in one hand and a wave with the other, a nod or a shake of the head over either. One that wants an arm that is taken sends the gesture that has it away (`gesturesClash(a, b)` says which parts do), and the head goes with the one that came last and back to the one before when that ends. `f.gesture(null, { part: 'R' })` ends only what has the right arm.
 
@@ -678,6 +678,9 @@ character.position.addScaledVector(forward, speed * dt);
 go.leap();   // a jump without stopping: Hop out of a walk, Leap out of a run, Bound out of a sprint; standing, Jump
 go.roll();   // over the shoulders and up into the gait again
 go.airborne; // both feet off the ground in a leap
+go.flight;   // and the seconds of it still to come
+go.leapIn(); // asked now: metres to the push-off (`to`), between one chance and the next (`step`), and flown (`air`)
+go.stride = 0.8;   // shorter strides at the same rate, to bring a foot down at an edge (a `Performer` does that by itself)
 ```
 
 A leap is taken off whichever foot is on the ground (within a fifth of a second of the call) and comes back into the gait in step, so the feet are on the ground only where the gait itself has them there. `f.play(name, { at })` starts any clip part-way in, which is how a gait is joined in step by hand.
@@ -749,6 +752,10 @@ ben.put('L', new Vector3(0.6, 0.8, 1));        // put down there on its base; it
 ann.take('R', briefcase, { keep: hanging, way: new Vector3(0, 0, 1) });   // out of the cupboard first, then carried hanging from its handle
 ann.put('R', counterTop, { lie: 'flat', face: ann });   // laid on its back, its handle to her
 ann.reach('L', handle);                        // a hand on a thing for as long as it is told: it goes along if the thing moves, and closes on one that says where it is held
+ann.reach('R', buckle, { by: 'tongue' });      // a point of what the hand holds goes there, not the hand: one of the thing's `spots`, or a point in its own space
+ann.point('L', exitSign);                      // the arm out towards it, however far off, the forefinger along the way, until `point('L', null)`
+ann.point('R', door, { hand: 'open', palm: 'in' });   // the flat hand, thumb up, as one shows a way
+ann.gesture('Salute', { hold: 0.8 });          // a gesture that stays as it is 0.8 s into the clip until `gesture(null)`, and plays out from there
 annFlexoid.expression.say('Good morning.');    // the mouth makes the words; returns the seconds they take
 annFlexoid.expression.face = 'smug';           // a face of its own in place of the clip's
 ann.sit(chairMesh, { then: () => ann.rise() });   // walks to it, sits down and draws it in; pushes it back and gets up again
@@ -761,7 +768,7 @@ cast.on((e) => e.kind === 'let' && e.why === 'taken' && log(`${e.thing.name} was
 cast.reset();                                  // from the top: nothing in hand, nothing to do; the set is put back by the game
 ```
 
-Whatever takes time says when it is done: `then` on `goTo`, `turnTo`, `play`, `sit`, `rise`, `reach`, `take`, `put`, `give` and `gesture`. A scene chains what follows from what (he turns to the counter, and when he has turned takes the case, and when he has it goes) and does not guess at seconds. A command that is overtaken by another says nothing. A hand that cannot get where it was sent says so with `fail` (of `take`, `put` and `give` it comes back empty; a plain `reach` stays out for the caller to call back), and a seat that is somebody else's makes `sit` fail. One who sits and is sent somewhere gets up first. A `give` is over once either hand goes on to something else: of the giver's nothing is said, of the other's `fail`, or `then` once it has the thing. `cast.remove(p)` gives the flexoid back to the game, its eyes and hands its own; it does not reset it (it stays where it was, in the clip it played), and what it had in a hand is let go of there. `play` of a clip that loops (`Wave`, `Talk`) does not play it out: it becomes the stance, as by `stand`, and no `then` comes; `{ loop: false }` plays it once round.
+Whatever takes time says when it is done: `then` on `goTo`, `turnTo`, `play`, `sit`, `rise`, `reach`, `point`, `take`, `put`, `give` and `gesture`. A scene chains what follows from what (he turns to the counter, and when he has turned takes the case, and when he has it goes) and does not guess at seconds. A command that is overtaken by another says nothing. A hand that cannot get where it was sent says so with `fail` (of `take`, `put` and `give` it comes back empty; a plain `reach` stays out for the caller to call back), and a seat that is somebody else's makes `sit` fail. One who sits and is sent somewhere gets up first. A `give` is over once either hand goes on to something else: of the giver's nothing is said, of the other's `fail`, or `then` once it has the thing. `cast.remove(p)` gives the flexoid back to the game, its eyes and hands its own; it does not reset it (it stays where it was, in the clip it played), and what it had in a hand is let go of there. `play` of a clip that loops (`Wave`, `Talk`) does not play it out: it becomes the stance, as by `stand`, and no `then` comes; `{ loop: false }` plays it once round.
 
 The game owns its things. A cup on a table stays in the table's group while a hand has it: the cast puts it where the hand has it each frame through `cast.write` (give your own to move a physics body or a networked object as well; the object itself is to be there when it returns), and anything that moves it meanwhile, or takes it out of the scene, takes it out of the hand. Every hold that is told of ends in one `let`, whatever cuts it short. `cast.on` tells of every thing taken, let go of, out of reach or caught on something, at the end of each frame. A thing says what a hand needs to know of it with `handled`: where it is taken hold of, where its weight is, the box it takes up (it is drawn out of a cupboard and kept out of walls by that, where the terrain can say), the ways it lies, named spots, and where it is sat on.
 
@@ -779,6 +786,14 @@ camera.position.copy(shot.from); camera.lookAt(shot.at); camera.fov = shot.fov; 
 
 A `Sight` (what is watched, reached for or faced) is a point, an `Object3D`, another performer (its eyes) or a function that gives a point each frame. `performer.busy` says whether it is still on its way, turning or playing a clip out, and `performer.state` which; `flexoid.playing` is the clip the body plays. `stand(name)` changes how it stands, sits or lies when it has nothing else to do, and a clip that ends in another (`DrawPistol` into `AimPistol`) stays in that until told otherwise. `cast.solids` is what the terrain says is solid as it stands now (`solidWorld` takes boxes and posts where they are, and boxes on things that move): the way to a place goes round their corners (`wayRound`), a place right up against one is still gone to, one who starts right up against one goes no further into it, and nobody is ever left standing in one (`keepOut`). The performers keep out of each other through `Rooms`, as above.
 
+The ground may have heights (`solidWorld(solids, ground)`, or a terrain of your own whose `ground(x, z, from)` gives the floor under a body that stands at `from`). A step down is walked down. One with nothing under it **falls**, at 1 g, with `Fall` and `Land`, and the cast tells `fell` and `landed` with the metres it dropped; one that was on its way lands and goes on to where it was sent, so a way down three roofs is one `goTo`. On its way it **leaps** the gaps its gait gets over, in stride: it sees the edge three strides off, shortens them so that the last foot comes down just short of it, and goes over (`leapt`): about 0.3 m at a walk, 1.9 m at a run, 3.2 m at a sprint. A wider gap is not leapt, and it falls into it: a scene that wants the leap gives it the run-up and the pace.
+
+```ts
+ann.goTo(6, 0, { pace: 'Sprint', then: () => ann.take('R', handset) });   // across a 2.4 m gap between two roofs on the way, and on
+cast.on((e) => e.kind === 'landed' && e.drop > 3 && hurt(e.who));        // what a long fall does is the game's
+ann.leaps = false;                                                        // looks for no gaps (flat ground: a dozen lookups a frame less)
+```
+
 Where something else decides where everybody is (a server that sends each one's place several times a second), a performer is **led**:
 
 ```ts
@@ -791,7 +806,7 @@ ann.lead(null);            // her own again (`goTo` and `turnTo` say the same)
 
 One too far off for it to show can cost a fifth of that, a switch at a time: `ann.planting = false` leaves her feet to the clip, `ann.flexoid.expression.on = false` leaves her face as it is, and `ann.every = 3` poses her every third frame only, while her place still moves every frame; the clip makes up the time when her turn comes, so the gait keeps its step and no mark or `then` is lost (each comes up to three frames late), and those of a cast take turns. `cast.update(dt)` stays the one call a frame.
 
-What happens when is the game's own: a cue sheet, a state machine, a dialogue system. The library has no timeline. `demo/preview/cues.ts` is an example of one in 150 lines (a clock, cues at times, lines said, camera shots that cut, move, follow and frame whoever is in them, and a `seek` that plays the scene from the top without drawing it), and `demo/preview/breakfast.ts` a scene written for it: two collectors call on three flatmates at breakfast, 77 seconds, five flexoids, twenty-one shots, with people who sit down and get up, a cup handed across a table and a case taken out of a cupboard. It is the preview's **Scene** view. [A flexoid and the world](docs/INTERACTION.md#acting-cast-performer-srcworldperformts) says what each call does and what is not there yet.
+What happens when is the game's own: a cue sheet, a state machine, a dialogue system. The library has no timeline. `demo/preview/cues.ts` is an example of one in 200 lines (a clock, cues at times or each started by what came before it, lines said, camera shots that cut, move, follow and frame whoever is in them, and a `seek` that plays the scene from the top without drawing it), and `demo/preview/scenes.ts` lists five scenes written for it, each with its own set and cast: two collectors call on three flatmates at breakfast (people who sit down and get up, a cup handed across a table, a case taken out of a cupboard); a sergeant's first morning with four recruits (a rank that comes to attention, salutes held until they are returned, a march off); the safety talk before take-off (two attendants in an aisle with a belt, a mask and a vest, hands that point out the exits, six passengers who mostly do not listen); a keeper who takes the toll at a rope bridge, and the lever for those who will not pay (a coin handed over, a plank that opens, a long fall); and a courier chased over night roofs to a telephone box (a leap in stride, one who balks at it, three drops down to the street, a handset handed over). They are the preview's **Scene** view. [A flexoid and the world](docs/INTERACTION.md#acting-cast-performer-srcworldperformts) says what each call does and what is not there yet.
 
 ### A face that moves
 

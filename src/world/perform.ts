@@ -2,7 +2,7 @@ import { AnimationAction, Euler, LoopOnce, Matrix4, Object3D, Quaternion, Vector
 import { CLIP_INFO, ClipName } from '../anim/clips';
 import type { GestureOptions } from '../anim/layer';
 import type { Flexoid, PlayOptions } from '../Flexoid';
-import { bestGrip, graspsFor, Grip, gripOn, Handling, handlingOf, handOn, P3, pointFor, thingTurn, weightOf } from '../handling';
+import { bestGrip, graspsFor, Grip, gripOn, Handling, handlingOf, handOn, handPads, P3, pointFor, thingTurn, weightOf } from '../handling';
 import type { Hand, HoldOptions } from '../hold';
 import { Locomotion } from '../locomotion';
 import { Box, FLAT, Hit, Room, Terrain } from './contact';
@@ -116,6 +116,10 @@ export type CastEvent = { who: Performer; hand?: Hand; thing?: Object3D } & (
   | { kind: 'short'; by: number }
   | { kind: 'blocked'; by: number }
   | { kind: 'moved'; part: Object3D }
+  /** The ground is gone from under it; it is down again, `drop` metres lower; it has pushed off to leap a gap on its way. */
+  | { kind: 'fell' }
+  | { kind: 'landed'; drop: number }
+  | { kind: 'leapt' }
 );
 /** A thing a hand has, as the cast sees it. */
 export interface Hold {
@@ -144,6 +148,11 @@ export interface ReachOptions {
   wrist?: boolean;
   /** False: to the thing's own place with the hand as it is, though the thing says where it is taken hold of (`handling.ts`). */
   grasp?: boolean;
+  /**
+   * The point of the thing in the hand that goes there, in place of the hand's own grip point: in the thing's space,
+   * or one of its `spots` by name. The tongue of a belt to its buckle, the foot of a staff to the ground, a key to a lock.
+   */
+  by?: P3 | string;
   /** Called once the hand is there. */
   then?: () => void;
   /**
@@ -152,6 +161,18 @@ export interface ReachOptions {
    * one sent on from another place comes back from that. One that was there and has lost the thing it was on (it has
    * gone out of reach) stays reaching: it is the caller's to call back.
    */
+  fail?: (why: 'short') => void;
+}
+export interface PointOptions {
+  /** Seconds for the arm to come up, and to come down again. Default 0.45. */
+  ease?: number;
+  /** `finger` (default): the index finger out and the others curled. `open`: the whole hand, flat, as one shows a way. */
+  hand?: 'finger' | 'open';
+  /** `down` (default): the back of the hand up. `in`: the thumb up, the palm to the body's middle. */
+  palm?: 'down' | 'in';
+  /** Called once the arm is out. */
+  then?: () => void;
+  /** Called where the arm does not go that way (behind its own back): turn to it first. */
   fail?: (why: 'short') => void;
 }
 export interface HandOptions {
@@ -234,6 +255,10 @@ interface Arm {
   live: boolean;
   /** How far the thumb of a hand laid on its thing has come under it (`Grip.lift`). */
   lift: number;
+  /** The fingers a hand that points has, for as long as it is out. */
+  fingers: Record<string, number[]> | null;
+  /** Where the hand was last, sent by a point of what it holds (`ReachOptions.by`): the next frame goes on from there. */
+  by: Vector3;
   /** A thing at the mouth that goes as the hand does: how far it is rolled about the way to the lips for the arm's sake, radians, and where that is going. */
   roll: number;
   rollTo: number;
@@ -267,7 +292,7 @@ interface Arm {
   side: Vector3;
   sided: boolean;
 }
-const arm = (): Arm => ({ on: null, weight: 0, ease: 0.35, at: new Vector3(), grab: null, held: null, next: null, keeping: 0, set: null, gap: Infinity, short: 0, fail: null, stay: null, wait: null, let: null, sent: new Vector3(), turn: null, q: new Quaternion(), carry: 0, live: false, lift: 1, roll: 0, rollTo: 0, errand: 0, fresh: false, cannot: 0, late: false, bow: [0, 0], lag: new Vector3(), lagV: new Vector3(), lagFrom: 0, lagTurn: null, sentOn: false, leans: [0, 0], did: new Quaternion(), sentFor: -1, side: new Vector3(), sided: false });
+const arm = (): Arm => ({ on: null, weight: 0, ease: 0.35, at: new Vector3(), grab: null, held: null, next: null, keeping: 0, set: null, gap: Infinity, short: 0, fail: null, stay: null, wait: null, let: null, sent: new Vector3(), turn: null, q: new Quaternion(), carry: 0, live: false, lift: 1, fingers: null, by: new Vector3(), roll: 0, rollTo: 0, errand: 0, fresh: false, cannot: 0, late: false, bow: [0, 0], lag: new Vector3(), lagV: new Vector3(), lagFrom: 0, lagTurn: null, sentOn: false, leans: [0, 0], did: new Quaternion(), sentFor: -1, side: new Vector3(), sided: false });
 /** A give under way: `check`, once a frame, ends it where one side has gone on to something else; `end` where one of the two has left the cast. */
 type Giving = { a: Performer; b: Performer; check: () => void; end: () => void };
 type Rising = { then: (() => void) | null; pick: { thing: Object3D; index: number } | null };
@@ -312,6 +337,10 @@ const UP = new Vector3(0, 1, 0);
 const TAU = Math.PI * 2, DEG = Math.PI / 180;
 /** A turn on the spot smaller than this is a shuffle of the feet, with no clip of its own. */
 const SHUFFLE = 14 * DEG;
+/** How far below it the ground may be and still be a step down, metres for a body of 1.75 m: past that it is a fall. And what falls, falls at this. */
+const DROP = 0.45, G = 9.81;
+/** How much faster than it runs a body goes through the air of a leap to clear a gap, at most. */
+const STRETCH = 1.6;
 const wrap = (a: number) => a - TAU * Math.round(a / TAU);
 const ease = (u: number) => u * u * (3 - 2 * u);
 const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _d = new Vector3(), _e = new Vector3();
@@ -319,6 +348,7 @@ const _sa = new Vector3(), _sb = new Vector3();
 const _fwd = new Vector3(), _left = new Vector3(), _v = new Vector3(), _w = new Vector3(), _o = new Vector3();
 const _pa = new Vector3(), _pm = new Vector3(), _pr = new Vector3(), _qa = new Quaternion(), _qc = new Quaternion(), _qm = new Quaternion(), _qr = new Quaternion(), _qf = new Quaternion(), _ql = new Quaternion(), _qg = new Quaternion(), _pl = new Vector3(), _pg = new Vector3(), _t = new Quaternion(), _m4 = new Matrix4(), _s3 = new Vector3();
 const _wm = new Matrix4(), _ws = new Vector3(), _one = new Vector3(1, 1, 1), _hm = new Matrix4();
+const _pb = new Vector3(), _pt = new Vector3(), _ph = new Vector3(), _qb = new Quaternion();
 const _wa: Where = { at: new Vector3(), turn: new Quaternion() }, _wi: Where = { at: new Vector3(), turn: new Quaternion() }, _seat: Seat = { at: new Vector3(), yaw: 0 };
 const _hit: Hit = { t: 0, depth: 0, normal: new Vector3(), by: null }, _box: Box = { at: new Vector3(), size: new Vector3(), turn: new Quaternion() };
 
@@ -682,6 +712,12 @@ export class Performer {
    */
   planting = true;
   /**
+   * It leaps the gaps on its way (`goTo`): a hop at a walk, a leap at a run, as wide as that gait leaps and half as
+   * wide again. Off, it looks for none, which is a dozen ground lookups a frame less while it walks; either way, one
+   * with no ground under it falls (`fell`, `landed`).
+   */
+  leaps = true;
+  /**
    * How often it is posed: every `update` of the cast (1), or every second, every third: for one too far off for it to
    * show. Where it is, the way it faces and what its hands have are seen to every frame all the same; the clip, the
    * face, the look and the reach move on when its turn comes, by all the time since they last did, so a gait keeps its
@@ -747,6 +783,12 @@ export class Performer {
   /** Counts the times it has been reset: what was to be said before is not. */
   private epoch = 0;
   private firm: Record<Hand, boolean>;
+  /** Nothing under it: how it goes (metres a second), the height it left the ground at, how long it has fallen, and whether it is in the clip of a fall yet. */
+  private air: { v: Vector3; from: number; t: number; clip: boolean; on: boolean } | null = null;
+  /** Down from a fall on its way somewhere: the clip that takes the landing, after which it goes on. */
+  private landing: AnimationAction | null = null;
+  /** A leap over a gap on its way: where it has to come down at the nearest, and how high the ground is there. */
+  private jump: { to: Vector3; off: boolean; t: number } | null = null;
   /** Posed every few frames (`every`): its turn among the cast's, the time since it was last posed, and whether it ever was. */
   private turn: number;
   private unposed = 0;
@@ -786,7 +828,7 @@ export class Performer {
   }
   /** Still at what it was last told: on its way, turning, or playing a clip out. */
   get busy(): boolean {
-    return this.state !== 'still' || !!this.shift || !!this.hitch || !!this.waitUp || this.slide.lengthSq() > 1e-6;
+    return this.state !== 'still' || !!this.shift || !!this.hitch || !!this.waitUp || !!this.air || this.slide.lengthSq() > 1e-6;
   }
   /** Where its eyes are, in the scene. */
   eyes(out = new Vector3()): Vector3 {
@@ -809,6 +851,7 @@ export class Performer {
     // (hands that were on a seat come off it at once: it is somewhere else now)
     this.unsteady(0);
     this.halt();
+    this.air = this.jump = this.landing = null;
     this.feet.reset();
     this.looks.head = this.looks.down = this.looks.chest = 0;
     // (one that is led stays where it was put until it is led on)
@@ -1211,7 +1254,9 @@ export class Performer {
     if (!this.seat) this.shift = null;
     this.slide.set(0, 0, 0);
     this.state = 'still';
+    this.landing = null;
     this.legs.reset();
+    this.legs.stride = 1;
     if (this.led) this.led.legs = this.led.action = null;
     if (stand && was !== 'still') this.clip(this.stance, { fade: 0.25 });
     return this;
@@ -1249,6 +1294,8 @@ export class Performer {
     arm.set = arm.stay = arm.wait = null;
     // (a thing still coming out from where it was stops coming out: the hand is somewhere else now)
     if (arm.held) arm.held.out = null;
+    // (sent somewhere else, a hand that pointed is a hand again)
+    if (on && arm.fingers) this.flexoid.shape(hand, arm.fingers, 0), (arm.fingers = null);
     if (on) {
       arm.how = opts;
       arm.let = null;
@@ -1322,6 +1369,36 @@ export class Performer {
     if (!grip || mine) return 0;
     this.stay(hand);
     return CLOSE;
+  }
+  /**
+   * The hand points at something, however far off, until `point(hand, null)`: the arm out towards it from the
+   * shoulder, the hand along the way. It goes on pointing at a thing that moves, and as the body turns.
+   */
+  point(hand: Hand, on: Sight | null, opts: PointOptions = {}): this {
+    const f = this.flexoid, arm = this.arms[hand], ease = opts.ease ?? 0.45;
+    if (!on) return this.reach(hand, null, { ease });
+    const side = hand === 'L' ? 'Left' : 'Right', s = hand === 'L' ? 1 : -1, turn = new Quaternion(), to = new Vector3();
+    const S = new Vector3(), way = new Vector3(), back = new Vector3(), across = new Vector3(), m = new Matrix4();
+    const aim = (): Vector3 => {
+      const fore = f.getBone(`${side}LowerArm`), wrist = f.getBone(`${side}Hand`);
+      f.getBone(`${side}UpperArm`).getWorldPosition(S);
+      const long = S.distanceTo(fore.getWorldPosition(to)) + to.distanceTo(wrist.getWorldPosition(back)) + f.grips[hand].getWorldPosition(to).distanceTo(back);
+      way.copy(spot(on, to)).sub(S).normalize();
+      // the back of the hand up (or out, the thumb up), square to the way; straight up or down, it is turned to the front
+      back.set(0, 1, 0).addScaledVector(way, -way.y);
+      if (back.lengthSq() < 0.04) back.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)), back.addScaledVector(way, -back.dot(way));
+      back.normalize();
+      across.crossVectors(way, back);
+      if (opts.palm === 'in') back.copy(across).multiplyScalar(-s), across.crossVectors(way, back);
+      // (the hand bone's own axes: its fingers along its X, out from the body; its back along its Y)
+      turn.setFromRotationMatrix(m.makeBasis(_a.copy(way).multiplyScalar(s), back, _b.copy(across).multiplyScalar(s)));
+      return to.copy(S).addScaledVector(way, long * 0.95);
+    };
+    this.reach(hand, aim, { ease, turn, then: opts.then, fail: opts.fail });
+    // (an arm that points is not asked whether it can get there: it points as near that way as an arm goes)
+    arm.fresh = false;
+    arm.fingers = handPads(f.rig, hand, opts.hand === 'open' ? { curl: 0.04, thumb: 0.1 } : { curl: 0.95, index: 0, thumb: 0.75 }).q;
+    return this;
   }
   /**
    * @internal a hold is over: told of (unless `why` is null: put down, it is told of once it lies), its keep gone with
@@ -1741,6 +1818,14 @@ export class Performer {
 
   private act(dt: number): void {
     const K = this.flexoid.rig.params.height / 1.75, room = this.room, met = this.met, at = this.at;
+    // (falling, it does nothing of its own; down from a fall on its way, it goes on once the landing is taken)
+    if (this.air) return;
+    if (this.landing) {
+      const a = (this.landing = this.flexoid.renewed(this.landing));
+      if (this.state === 'going' && a.time < a.getClip().duration - 0.3) return;
+      this.landing = null;
+      this.legs.reset();
+    }
     if (this.state === 'turning' && this.spin) {
       const s = this.spin;
       s.t += dt;
@@ -1782,7 +1867,16 @@ export class Performer {
       }
       // (a thing in a hand that has caught on something holds it where it is until it is clear)
       const fast = HANDS.some((h) => this.arms[h].held?.blocked);
-      const speed = this.legs.update(dt, fast ? 0 : asked * met.slow), go = fast ? 0 : Math.max(speed, Math.min(asked, 0.3 * K));
+      this.gap(left);
+      let speed = this.legs.update(dt, fast ? 0 : asked * met.slow);
+      const j = this.jump;
+      if (j && this.legs.airborne) {
+        // over the gap: through the air as fast as takes it to the other side in the time the leap is up (no foot is
+        // down to slip), and no faster than a leap can be stretched: one that falls short comes down in the gap
+        if (!j.off) (j.off = true), this.cast.tell({ kind: 'leapt', who: this });
+        speed = Math.min(STRETCH * speed, Math.max(speed, Math.hypot(j.to.x - at.x, j.to.z - at.z) / Math.max(this.legs.flight, dt)));
+      } else if (j && (j.off || (j.t += dt) > 0.8)) this.jump = null; // (down again; or the legs never found the foot for it)
+      const go = fast ? 0 : Math.max(speed, Math.min(asked, 0.3 * K));
       room.going.set(Math.sin(this.yaw) * go, 0, Math.cos(this.yaw) * go);
       at.x += Math.sin(this.yaw) * speed * dt;
       at.z += Math.cos(this.yaw) * speed * dt;
@@ -1799,6 +1893,82 @@ export class Performer {
         this.finish();
       }
     }
+  }
+
+  /**
+   * A gap in the ground on the way: leapt in stride (hopped, at a walk), off the last foot that comes down before
+   * the edge. Seen a few strides off, the strides up to it are shortened so that one ends at the edge, as a runner's
+   * are. One too wide for the gait it comes at is not leapt: whoever sends it over an edge sends it down.
+   */
+  private gap(left: number): void {
+    const legs = this.legs, In = this.jump || !this.leaps ? null : legs.leapIn();
+    if (!In) return void (this.jump || (legs.stride = 1));
+    const K = this.flexoid.rig.params.height / 1.75, at = this.at, sx = Math.sin(this.yaw), cz = Math.cos(this.yaw), by = 0.1 * K, drop = DROP * K;
+    // (a step with the strides as they are drawn: only the gait's part of it is shortened with them)
+    const gait = (In.step - In.own) / legs.stride, full = gait + In.own;
+    const down = (d: number) => at.y - this.cast.terrain.ground(at.x + sx * d, at.z + cz * d, at.y) > drop;
+    // the edge: looked for three strides out in long steps, then found to a few centimetres
+    const out = In.to + In.step + 2 * full;
+    let edge = 3 * by;
+    while (edge <= out && !down(edge)) edge += 3 * by;
+    // (none, or one its way ends short of)
+    if (edge > out || edge - 3 * by > left) return void (legs.stride = 1);
+    for (edge -= 2 * by; !down(edge); edge += by);
+    if (edge > left) return void (legs.stride = 1);
+    if (down(edge - by / 2)) edge -= by / 2;
+    // where the last foot is to push off (`aim`, a hand's breadth short of the edge) and no later than where (`last`);
+    // and the other side, as far over its edge as a foot is long: no further than a leap can be stretched
+    const last = edge - by / 2, aim = last - by, x = aim - In.to;
+    let far = edge + by;
+    while (far <= aim + STRETCH * In.air && down(far)) far += by;
+    const to = far + 0.25 * K;
+    if (down(far) || to - aim > STRETCH * In.air || In.to > last) return void (legs.stride = 1);
+    // other feet come down before it: so many strides, each as much shorter as brings the last of them to the edge
+    const n = Math.ceil(x / full), short = n > 0 ? (x / n - In.own) / gait : 0;
+    if (short >= 0.5) return void (legs.stride = Math.min(1, short));
+    // this is the last foot before it (as far short of the edge as it is, where it came on the gap too late to fit its strides)
+    if (to - In.to > STRETCH * In.air) return;
+    legs.leap();
+    this.jump = { to: new Vector3(at.x + sx * to, this.cast.terrain.ground(at.x + sx * to, at.z + cz * to, at.y), at.z + cz * to), off: false, t: 0 };
+  }
+
+  /** Whether the ground is gone under the length of its feet, and not only at the one place under its middle. */
+  private unfooted(drop: number): boolean {
+    const at = this.at, g = this.cast.terrain, K = this.flexoid.rig.params.height / 1.75, x = Math.sin(this.yaw) * 0.15 * K, z = Math.cos(this.yaw) * 0.15 * K;
+    return at.y - g.ground(at.x + x, at.z + z, at.y) > drop && at.y - g.ground(at.x - x, at.z - z, at.y) > drop;
+  }
+
+  /**
+   * Nothing under it: it falls as anything does, going on the way it went, and takes the landing in its knees. On
+   * its way somewhere (`goTo`), it goes on from where it comes down; whatever else it was doing is over, and says nothing.
+   */
+  private fall(dt: number, ground: number): void {
+    const at = this.at;
+    let air = this.air;
+    if (!air) {
+      const on = this.state === 'going' && !!this.bound;
+      air = this.air = { v: new Vector3(this.room.going.x, 0, this.room.going.z), from: at.y, t: 0, clip: false, on };
+      this.jump = this.landing = null;
+      if (on) this.legs.reset(), (this.legs.stride = 1);
+      else this.halt(false);
+      this.cast.tell({ kind: 'fell', who: this });
+    }
+    air.t += dt;
+    at.addScaledVector(air.v, dt).y -= 0.5 * G * dt * dt;
+    air.v.y -= G * dt;
+    this.room.going.set(air.v.x, 0, air.v.z);
+    // (a moment with nothing under it is a long step down; after that it is a body that falls)
+    if (!air.clip && air.t > 0.12 && at.y > ground) (air.clip = true), this.clip('Fall', { fade: 0.15 });
+    if (at.y > ground) return;
+    const drop = air.from - ground;
+    at.y = ground;
+    this.air = null;
+    this.feet.reset();
+    this.cast.tell({ kind: 'landed', who: this, drop });
+    // (the way it has still to go is found again from where it is now)
+    if (air.on && this.bound) (this.way = this.bound.straight ? [this.goal.clone()] : wayRound(at, this.goal, this.solids(), 0.34 * (this.flexoid.rig.params.height / 1.75), this.room.height)), (this.passed = this.making = null);
+    if (air.clip && air.on) this.landing = this.clip('Land', { fade: 0.06 });
+    else if (air.clip) this.play('Land', { fade: 0.06 });
   }
 
   private arrive(): void {
@@ -1844,7 +2014,13 @@ export class Performer {
       // held off what is solid, each as far as it is held off it (`holdOf`)
       const near = 0.17 * K, h = this.room.height, last = this.way.length <= 1;
       for (const o of this.solids()) keepOut(at, [o], this.holdOf(o, near, last), h);
-      at.y = this.cast.terrain.ground(at.x, at.z, at.y);
+      // on the ground: down a step with it, and up one. Over a gap in a leap, it comes to the height of the other
+      // side as it flies; with nothing under it otherwise, it falls
+      const ground = this.cast.terrain.ground(at.x, at.z, at.y), j = this.jump, gone = at.y - ground > DROP * K;
+      if (j?.off && this.legs.airborne) at.y += (j.to.y - at.y) * Math.min(1, dt / Math.max(this.legs.flight, dt));
+      else if (this.air || (gone && this.unfooted(DROP * K))) this.fall(dt, ground);
+      // (a crack narrower than a foot is stood over)
+      else if (!gone) at.y = ground;
     }
     // (where it is now, also where something else has put it: on a seat, moved by the scene)
     if (dt > 0) this.nighNow();
@@ -1880,7 +2056,7 @@ export class Performer {
     f.update(dt);
     const fed = this.feeding(dt);
     this.feet.terrain = this.cast.terrain;
-    this.feet.on = !this.fixed && this.planting && every === 1;
+    this.feet.on = !this.fixed && this.planting && every === 1 && !this.air;
     this.feet.update(dt);
     this.root.updateWorldMatrix(true, false);
     // (a frame of no time, as while a game is paused, moves nothing on)
@@ -1907,7 +2083,8 @@ export class Performer {
       if (!arm.on && arm.weight <= 0) return false;
       const step = dt > 0 ? dt / Math.max(arm.ease, 1e-3) : 0;
       arm.weight = Math.max(0, Math.min(1, arm.weight + (arm.on ? step : -step)));
-      if (arm.weight <= 0) return this.drop(hand), false;
+      if (arm.fingers && !f.holding(hand)) f.shape(hand, arm.fingers, arm.weight > 0 ? Math.max(1e-3, ease(arm.weight)) : 0);
+      if (arm.weight <= 0) return (arm.fingers = null), this.drop(hand), false;
       // (fingers that have let go open off the thing, and are the clip's again as the hand comes away)
       if (arm.let && !f.holding(hand)) f.shape(hand, arm.let.open, Math.max(1e-3, (arm.let.t += Math.max(dt, 0)) < OPEN ? arm.let.t / OPEN : ease(arm.weight)));
       // (a thing just taken comes out from where it was before the hand brings it back)
@@ -2383,6 +2560,19 @@ export class Performer {
       handTo(f, hand, to, W, as);
       as.turn = _ql.copy(arm.lagTurn!).slerp(wristBone.getWorldQuaternion(_qf), ease(clamp01(1 - arm.lag.length() / arm.lagFrom)));
     }
+    // by a point of what it holds: where the hand has to be for that point to be there depends on how the hand is
+    // turned there, which is the arm's to say. So the hand is sent, what the point is off by is taken off, and again
+    const part = wr > 0 && grip && thing && arm.on && !arm.set && !arm.stay ? arm.how?.by : undefined, point = part ? (typeof part === 'string' ? handlingOf(thing)?.spots?.[part] : part) : null;
+    if (point) {
+      // (from the grip point to that point of the thing, in the hand's own axes)
+      const off = _pb.set(...point).sub(grip!.position).applyQuaternion(_qb.copy(grip!.quaternion).invert()).sub(at), goal = _ph.copy(to);
+      to = arm.by.lengthSq() ? _pt.copy(arm.by) : _pt.copy(goal);
+      for (let i = 0; i < 4; i++) {
+        handTo(f, hand, to, W, as);
+        to.lerp(_o.copy(off).applyQuaternion(wristBone.getWorldQuaternion(_qb)).negate().add(goal), 0.8);
+      }
+      arm.by.copy(to);
+    } else arm.by.set(0, 0, 0);
     const gap = handTo(f, hand, to, W, as);
     wristBone.getWorldQuaternion(arm.did);
     // (one still on its way to where it was sent on to is not there yet)

@@ -5,7 +5,7 @@
 // A cue says when a thing begins; what follows from it (the hand has the cup, so now it is drunk from) is the
 // `then` of the call itself, not a second cue at a guessed time.
 import * as THREE from 'three';
-import type { Cast, Framing, Performer } from '../../src';
+import type { Cast, CastEvent, Framing, Performer } from '../../src';
 import { SPEECH_PACE, speechOf } from '../../src';
 import type { Actor } from './actor';
 
@@ -55,18 +55,30 @@ export class Show {
   line: { who: string; text: string } | null = null;
   /** The camera for this frame, and the shot it is. */
   readonly view = { from: new THREE.Vector3(), at: new THREE.Vector3(), fov: 30, shot: -1, name: '' };
-  readonly shots: { t: number; shot: Shot }[];
+  /** The cuts so far: those of the sheet, and those made as the scene went (`cut`). */
+  shots: { t: number; shot: Shot }[];
+  private fixed: { t: number; shot: Shot }[];
+  /** The lines said so far, and when: for whoever tunes a sheet. */
+  readonly said: { t: number; who: string; text: string }[] = [];
+  /** The hands that could not get where they were sent, and by how much: what a sheet has to stage differently. */
+  readonly short: { t: number; who: string; hand: string; by: number }[] = [];
   private sheet: Cue[];
   private next = 0;
   private lineLeft = 0;
   private moves: { t: number; len: number; fn: (u: number) => void; then?: () => void }[] = [];
+  private heard: ((e: CastEvent, who: string) => void)[] = [];
   private framed: Framing = { from: new THREE.Vector3(), at: new THREE.Vector3(), fov: 30 };
 
   /** `begin` puts everyone and everything where the scene finds them; it is called again at every restart. */
   constructor(readonly cast: Cast, players: Player[], sheet: Cue[], readonly length: number, private begin: (show: Show) => void) {
     for (const p of players) this.who[p.name] = p;
     this.sheet = [...sheet].sort((a, b) => a.t - b.t);
-    this.shots = this.sheet.filter((c): c is { t: number; shot: Shot } => 'shot' in c);
+    this.shots = this.fixed = this.sheet.filter((c): c is { t: number; shot: Shot } => 'shot' in c);
+    cast.on((e) => {
+      const who = players.find((p) => p.body === e.who)?.name ?? '?';
+      if (e.kind === 'short') this.short.push({ t: this.time, who, hand: e.hand ?? '?', by: e.by });
+      for (const fn of [...this.heard]) fn(e, who);
+    });
     this.restart();
   }
 
@@ -76,6 +88,9 @@ export class Show {
     this.line = null;
     this.lineLeft = 0;
     this.moves = [];
+    this.heard = [];
+    this.shots = [...this.fixed];
+    this.said.length = this.short.length = 0;
     for (const p of Object.values(this.who)) p.actor.flex.expression.say('');
     this.view.shot = -1;
     this.begin(this);
@@ -89,6 +104,23 @@ export class Show {
     while (this.time < t - 1e-6) this.update(Math.min(1 / 30, t - this.time));
   }
 
+  /**
+   * What the cast tells of is heard, with the name of whoever it is about: a thing taken or let go, a hand that fell
+   * short, one who fell or leapt or came down. For this playing of the scene: a restart forgets who listened.
+   */
+  hear(fn: (e: CastEvent, who: string) => void): void {
+    this.heard.push(fn);
+  }
+
+  /**
+   * A cut made now: for a scene that goes by what its cast does (`then`), where the moment of a cut is not known
+   * beforehand. It is the same every time the scene is played, so the list of shots fills up as the scene goes.
+   */
+  cut(shot: Shot): void {
+    this.shots = this.shots.filter((c) => Math.abs(c.t - this.time) > 1e-6);
+    this.shots.push({ t: this.time, shot });
+    this.shots.sort((a, b) => a.t - b.t);
+  }
   /** Something that takes time: `fn` is called with 0..1, eased, until it is done, and `then` once it is. */
   move(seconds: number, fn: (u: number) => void, then?: () => void): void {
     this.moves.push({ t: 0, len: seconds, fn, then });
@@ -102,6 +134,7 @@ export class Show {
     // (a line nobody of the cast says is words on the screen and no more)
     const len = this.who[who]?.actor.flex.expression.say(text, seconds) ?? seconds ?? speechOf(text).length * SPEECH_PACE;
     this.line = { who, text };
+    this.said.push({ t: this.time, who, text });
     this.lineLeft = Math.max(1.2, len + 0.45);
     return len;
   }

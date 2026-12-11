@@ -384,13 +384,15 @@ in for every flexoid's own `update`:
 | `seatFront(seat)` | where one stands to sit down on it (`x`, `z`, `yaw`): the place to lead it to before `sit` |
 | `halt()` | stops and stands |
 | `watch(sight, { head, chest, firm })` | eyes, head and chest on it until `watch(null)` |
-| `reach(hand, sight, { ease, turn, pole, wrist, grasp, then, fail })` | the hand goes there and stays until `reach(hand, null)`; `then` when it is there, `fail` in the frame it is sent if it cannot get there (it does not set out); on a thing that says where it is taken hold of, the hand goes to those spots and closes (`grasp: false`: to its origin, the hand as it is) |
+| `reach(hand, sight, { ease, turn, pole, wrist, grasp, by, then, fail })` | the hand goes there and stays until `reach(hand, null)`; `then` when it is there, `fail` in the frame it is sent if it cannot get there (it does not set out); on a thing that says where it is taken hold of, the hand goes to those spots and closes (`grasp: false`: to its origin, the hand as it is); `by`: a point of what the hand holds goes there in place of the hand (below) |
+| `point(hand, sight, { ease, hand, palm, then, fail })` | the arm out from the shoulder towards it, however far off, the forefinger along the way (`hand: 'open'`: the flat hand, as one shows a way; `palm: 'in'`: the thumb up), until `point(hand, null)`; it follows a thing that moves and a body that turns (below) |
 | `take(hand, thing, { ease, look, hold, now, keep, way, by, then, fail })` | the hand goes to the thing, closes on it (`f.hold`) and comes back with it, drawing it out along `way` first where it would catch; `now`: in the hand at a stroke; `keep`: how it is held while it is (below); one already in that hand: the hand comes back from whatever it was doing, and `then` at once |
 | `put(hand, sight, { ease, look, onto, turn, lie, face, then, fail })` | the hand takes what it holds there, lets go and comes back; the thing stays in what it is in (or is left in `onto`), on its `base` and the right way up if it says so, or laid one of the ways it `lies`, its side turned to `face` |
 | `keep(hand, keep)` | says how the thing in that hand is held where that is not the hand's to say: for the hold it has, or else the next it takes; it ends with that hold; `null`: it goes as the hand does |
 | `give(hand, to, { hand, ease, look, then, fail })` | both reach to between their shoulders, the thing changes hands when both are there, both come back; the other takes it with a hand it has; a hand sent elsewhere ends it (the giver's says nothing, the other's is `fail` until it has the thing, and `then` once it has, even by a `take` of its own) |
 | `has(hand)` | what the hand has as the cast sees it: the thing, its keep, how fast it goes, whether it has caught on something |
-| `gesture(name, { part, loop, fade, mirror, then })` | `flexoid.gesture`, and `then` once one that plays once has played out |
+| `gesture(name, { part, loop, fade, mirror, hold, then })` | `flexoid.gesture`, and `then` once one that plays once has played out; `hold`: it stays as it is that many seconds into the clip (a salute kept up) until `gesture(null)`, and plays out from there |
+| `leaps` | `true` (default): on its way it leaps the gaps in the ground that its gait gets over (below); one with no ground under it falls either way |
 | `cast.free(thing)` | out of whoever's hand has it, to stay where it is (a thing knocked away, a hand that lets go in a clip) |
 | `cast.holder(thing)` | who has it in a hand, if anybody |
 | `cast.reset()` | everyone with nothing to do and nothing in hand, standing in their stance where they are (one who sat, before its seat); the scene's things are not moved |
@@ -431,6 +433,9 @@ takes nothing: its `take` fails at once. Stand within reach first: an arm and a 
 | `let` `{ who, hand, thing, why, velocity }` | a hold ended: `put` once it lies (or is taken up or moved before it does), `given` (another hand took it), `freed` (`cast.free`, `cast.remove`, or a hand that took something else), `taken` (the scene moved it), `reset` |
 | `short` `{ who, hand, thing, by }` | a hand gave up, `by` metres short |
 | `blocked` `{ who, hand, thing, by }` | what it carries has caught on something solid and it stands until it is clear |
+| `leapt` `{ who }` | its last foot left the ground before a gap on its way |
+| `fell` `{ who }` | the ground under it is gone, and it is in the air |
+| `landed` `{ who, drop }` | it is down again, `drop` metres lower |
 
 **The game's things.** The game owns its objects; a performer borrows a thing's place only while a hand has it. A
 thing in the scene stays in what it is in while it is held: each frame the cast puts it where the hand has it through
@@ -595,6 +600,30 @@ speed comes down over the last steps (never under half the slowest gait's, or th
 place), it has arrived within 0.1 m or when it has walked past, and what is left is slid away in a tenth of a second
 as the clip comes to a stand. From a standstill it turns first when the way lies more than 75° to a side.
 
+**Nothing underfoot.** The way is flat thinking: it goes round what is solid and knows nothing of heights. What the
+ground does under it is seen as it walks (`Terrain.ground(x, z, from)`, the floor under a body that stands at `from`:
+a floor more than a step above it is a wall, not a floor). A step down of under 0.45 m (for 1.75 m) is walked down.
+Where the ground is further down than that, and gone under the length of the feet (a crack of a foot's length is stood
+over), the body **falls**: at 1 g and no faster, keeping the speed it had along the ground, `Fall` from a tenth of a
+second in, `Land` as it comes down, the feet let go meanwhile; it is `busy` in the air, and the cast tells `fell`
+and `landed` with the metres it dropped. One that was on its way somewhere (`goTo`) lands, finds the way again from
+where it came down and goes on, and its `then` is still called: a run across roofs of three heights is one `goTo`.
+One that was doing anything else has stopped doing it. `Land` is played whatever the height: what a fall from too
+high does to a body is the game's (`Balancer.land` weighs it, `Ragdoll` takes it from there).
+
+On its way it **leaps** a gap it can get over (`leaps`, on by default): `Hop` at a walk, `Leap` at a jog or a run,
+`Bound` at a sprint, in stride (`Locomotion.leap`). The edge is looked for three strides ahead along the way. Seen
+that far off, the strides up to it are made shorter (never under half) so that the last foot comes down a hand's
+breadth short of the edge, as a runner's do; the leap goes from that foot, the body carried across at up to 1.6
+times its speed so that it comes down a foot's length past the far edge, and up or down to the far side's height as
+it flies (`leapt` as the foot leaves). So what is leapt depends on the pace it was sent at: about 0.3 m at a walk,
+1.9 m at a run, 3.2 m at a sprint, for 1.75 m. A gap wider than that is not leapt: it runs on and falls, so whoever
+sends it over an edge sends it down, and a scene that wants a leap gives it the run-up and the pace (in the preview's
+rooftop scene the one who makes it sprints; the one who does not is told to stop at the edge). An edge the way ends
+short of is not looked at. `Locomotion.leapIn()` says how far off the next push-off would be and how far the leap
+flies, for a game that steers its own; `leaps = false` saves the lookups (about a dozen of the ground a frame) where
+the ground has no gaps.
+
 **Led.** A game whose server says where everybody is does not want `goTo`: it has the places already, a few a second.
 `lead(x, z, yaw?, y?)` is called as each comes in. The first, and any that is more than three metres off, is taken at
 a stroke (feet let go, as `place`); from then on the performer moves towards the newest one so as to be there when
@@ -648,6 +677,20 @@ straighten again while a thing just taken is drawn out. A hand sent on from one 
 from its `then`) goes from where it is, on a spring that neither overshoots nor stops dead, and not home in between.
 One called back from a thing that moves on (a door's handle while the door still swings) comes away from where it
 let go.
+
+**Showing.** `point(hand, sight)` is a reach whose place is worked out each frame: a point at 0.95 of the arm's
+length from the shoulder along the way to the thing, the hand turned along that way with its back up (`palm: 'in'`:
+the thumb up), the index finger out and the others curled (`HandShape.index`, a finger's own curl; `hand: 'open'`
+for the flat hand). So it holds for a thing across the room as for one at arm's length, for one that moves, and
+while the body turns. It is not asked whether it can get there before it sets out, as a reach is: an arm that
+points at what is behind its back goes as near that way as an arm does, stays out, and says `short` once (`fail`);
+turn to the thing first.
+
+`reach(hand, place, { by })` takes a point of what the hand holds to the place, and not the hand: the tongue of a
+belt to its buckle, a pen to the paper, a key to a lock. `by` is a point in the thing's own space or one of its
+`spots` by name. The hand is sent, the point is looked at where that leaves it, and the hand is sent again by what
+is missing, four times in the frame (the wrist turns as the arm goes, so once is not enough); it arrives within
+millimetres and follows a place that moves.
 
 **The arm** (`reachTo`, `src/anim/reach.ts`). Whatever is asked, the arm is one a body has, in every frame:
 
@@ -714,8 +757,13 @@ hand on its side. A hand keeps out of its own body, not out of the set: nothing 
 cupboard's door on the way to a thing (`way` draws a thing out before it comes back, and that is all). While a
 gesture plays the face is the gesture's own unless `expression.face` is set. A watched thing in the watcher's own
 hand turns the head down to the hand, which is seldom meant. Two who are sent to the same mark push each other off it.
+A gap is leapt only on a `goTo` and only straight across, at the pace it was sent at: nothing takes a run-up by
+itself, picks up speed for it or slows before an edge, a sprint is at its speed from the first step, and one that is
+led (`lead`) neither leaps nor falls, since who leads it says how high it is. Nobody catches a ledge it falls past,
+climbs down what it could climb down, or lands other than on its feet.
 
-`demo/preview/cues.ts`, `flat.ts` and `breakfast.ts` are a cue sheet, a set and a scene written against this, and the
+`demo/preview/cues.ts` is a cue sheet written against this, and `scenes.ts` lists five scenes on it, each with a
+set of its own (`breakfast.ts` in `flat.ts`; `drill.ts`, `cabin.ts`, `gorge.ts` and `roofs.ts` with theirs): the
 place to look for how it reads in use (`docs/DEVELOPMENT.md`, "The preview app").
 
 ## What is designed for, not built
