@@ -3,6 +3,7 @@ import './hair';
 import './beards';
 import './hats';
 import './glasses';
+import './ears';
 import './tops';
 import './bottoms';
 import './boots';

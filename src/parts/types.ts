@@ -12,7 +12,7 @@ import { LIMB_SLOTS, stumpCap, Stump, trimLoft } from '../limbs';
 
 const ONE = new Vector3(1, 1, 1);
 
-export const SLOTS = ['hair', 'beard', 'hat', 'glasses', 'top', 'bottom', 'boots', 'gloves', 'cape', 'neck', 'back', 'belt', 'harness', 'arms', 'legs', 'mask', 'shoulders', 'hip', 'wear', 'falseleg', 'falsehand', 'aid'] as const;
+export const SLOTS = ['hair', 'beard', 'hat', 'glasses', 'top', 'bottom', 'boots', 'gloves', 'cape', 'neck', 'back', 'belt', 'harness', 'arms', 'legs', 'mask', 'shoulders', 'hip', 'wear', 'falseleg', 'falsehand', 'aid', 'ears'] as const;
 export type SlotId = (typeof SLOTS)[number];
 
 export const SLOT_LABELS: Record<SlotId, string> = {
@@ -38,6 +38,7 @@ export const SLOT_LABELS: Record<SlotId, string> = {
   falseleg: 'False leg',
   falsehand: 'False hand',
   aid: 'Walking aid',
+  ears: 'Earrings',
 };
 
 /** What each slot is for, in a sentence. */
@@ -64,6 +65,7 @@ export const SLOT_ABOUT: Record<SlotId, string> = {
   falseleg: 'What stands in for a missing leg (`missing.leg`): a peg, a pylon, a blade, a machine. Drawn only where a leg is missing.',
   falsehand: 'What stands in for a missing hand (`missing.hand`): a hook, a carved or an iron hand, a machine. Drawn only where a hand is missing.',
   aid: 'Something to lean on, in one hand: a crutch, a cane. For anyone, with a leg missing or not.',
+  ears: 'Jewellery in the lobes of the ears: in both, or in one (a variant).',
 };
 
 /** The kinds of world a part belongs in. A part with no theme goes anywhere. */

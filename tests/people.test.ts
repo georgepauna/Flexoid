@@ -468,6 +468,37 @@ describe('people', () => {
     }
   });
 
+  it('puts earrings in the ears of some: more women than men, a man more often in one ear, nobody in the waste and nobody under a helm', () => {
+    const wear = (frame: 'feminine' | 'masculine', walk: (typeof WALKS)[number] = 'townsfolk', theme: (typeof THEMES)[number] = 'modern') => {
+      const got = [];
+      for (let seed = 1; seed <= 300; seed++) {
+        const cfg = randomPerson(seed, { theme, walk, frame, age: 'adult' }), ears = cfg.parts!.ears;
+        if (!ears) continue;
+        const sel = typeof ears === 'string' ? { id: ears } : ears;
+        expect(getPart('ears', sel.id), `${frame} ${seed}`).toBeTruthy();
+        expect(getPart('hat', (typeof cfg.parts!.hat === 'string' ? cfg.parts!.hat : cfg.parts!.hat?.id) ?? '')?.hat?.hidesEars, `${frame} ${seed}`).toBeFalsy();
+        expect(validateConfig(cfg, theme).changes, `${frame} ${seed}`).toEqual([]);
+        got.push(sel);
+      }
+      return got;
+    };
+    const women = wear('feminine'), men = wear('masculine');
+    expect(women.length).toBeGreaterThan(70);
+    expect(women.length).toBeLessThan(140);
+    expect(men.length).toBeGreaterThan(5);
+    expect(men.length).toBeLessThan(women.length / 3);
+    expect(new Set(women.map((s) => s.id)).size).toBe(3);
+    expect(women.filter((s) => s.variant).length / women.length).toBeLessThan(0.2);
+    expect(men.filter((s) => s.variant).length / men.length).toBeGreaterThan(0.25);
+    expect(women.some((s) => s.colors?.stone) && women.some((s) => !s.colors)).toBe(true);
+    expect(wear('feminine', 'gentry', 'historic').length).toBeGreaterThan(women.length);
+    expect(wear('feminine', 'townsfolk', 'wasteland')).toEqual([]);
+    // and by chance with no walk of life, one in five
+    const any = Array.from({ length: 300 }, (_, i) => randomConfig(i + 1, { theme: 'modern' }).parts!.ears).filter(Boolean);
+    expect(any.length).toBeGreaterThan(35);
+    expect(any.length).toBeLessThan(90);
+  });
+
   it('draws the people of a walk of life, in every world', () => {
     for (const theme of THEMES) {
       for (const walk of WALKS) {

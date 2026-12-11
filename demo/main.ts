@@ -629,7 +629,7 @@ function start(resumed: Saved): void {
     { id: 'body', label: 'Body', build: bodyTab },
     { id: 'head', label: 'Head', build: headTab },
     { id: 'outfit', label: 'Outfit', build: () => [themeCard(), walkCard(), conditionCard(), colourwayCard(), ...(['top', 'bottom', 'boots', 'gloves'] as SlotId[]).map(slotCard)] },
-    { id: 'extras', label: 'Extras', build: () => [themeCard(), ...(['hat', 'glasses', 'mask', 'cape', 'neck', 'back'] as SlotId[]).map(slotCard)] },
+    { id: 'extras', label: 'Extras', build: () => [themeCard(), ...(['hat', 'glasses', 'ears', 'mask', 'cape', 'neck', 'back'] as SlotId[]).map(slotCard)] },
     { id: 'gear', label: 'Gear', build: () => [themeCard(), ...(['belt', 'hip', 'harness', 'shoulders', 'arms', 'legs', 'wear'] as SlotId[]).map(slotCard)] },
     { id: 'limbs', label: 'Limbs', build: () => [themeCard(), missingCard(), ...(['falseleg', 'falsehand'] as SlotId[]).map(slotCard), slotCard('aid'), aidHandCard()].filter((n): n is HTMLElement => !!n) },
   ];

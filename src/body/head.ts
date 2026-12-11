@@ -1325,14 +1325,16 @@ export function eyeTexture(irisColor: string, irisSize = 1): DataTexture {
   return t;
 }
 
-/** A sculpted ear: helix rim, antihelix, concha bowl, tragus and lobe. */
-export function drawEar(c: Ctx, sgn: number): void {
+/**
+ * Where an ear is on this head, for the ear and for what hangs in it: `O` its middle on the skull, `up` along it,
+ * `out` the way its face looks (out and a little forward) and `back` towards its rim, `es` its size in metres per unit
+ * of the ear's own outline, and `U` the same for an ear of the usual size on this head (what is made in one size for
+ * every ear is as big as that).
+ */
+export function earFrame(c: Ctx, sgn: number): { O: Vector3; up: Vector3; out: Vector3; back: Vector3; es: number; U: number } {
   const head = c.t.head;
-  const P0 = c.rig.params;
   const U = c.d.hh / HH;
-  const es = P0.earSize * U;
-  const point = P0.earPoint;
-  const hd = c.rigid('Head');
+  const es = c.rig.params.earSize * U;
   // The ear grows out of the side of the head just in front of where the head is widest. Its front edge lies on the
   // skull, as upright as the skull is there; from it the ear stands off the head by a good twenty degrees, so that its
   // face looks out and a little forward (from the front quarter an ear is seen, not its edge), and it leans back at the top.
@@ -1362,6 +1364,19 @@ export function drawEar(c: Ctx, sgn: number): void {
   const eBack = new Vector3().crossVectors(eOut, eUp).normalize();
   if (eBack.z > 0) eBack.negate();
   O.addScaledVector(eBack, 0.0098 * es).addScaledVector(eOut, 0.002 * es);
+  return { O, up: eUp, out: eOut, back: eBack, es, U };
+}
+/** The lobe of an ear in the ear's own outline (`earFrame`): the middle of its pad along `back` and `up`, and how far out its front and its back are there. */
+export const LOBE = { back: 0.0017, up: -0.0219, front: 0.0018, behind: -0.0075, foot: -0.0285 };
+
+/** A sculpted ear: helix rim, antihelix, concha bowl, tragus and lobe. */
+export function drawEar(c: Ctx, sgn: number): void {
+  const head = c.t.head;
+  const P0 = c.rig.params;
+  const U = c.d.hh / HH;
+  const point = P0.earPoint;
+  const hd = c.rigid('Head');
+  const { O, up: eUp, out: eOut, back: eBack, es } = earFrame(c, sgn);
   const nr = Math.max(8, Math.round(15 * c.detail));
   const nb = Math.max(4, Math.round(5 * c.detail));
   const rowsN = nr + nb + 1;

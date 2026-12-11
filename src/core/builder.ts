@@ -43,6 +43,13 @@ export class Sink {
   pockets: number[] = [];
   /** Grids that keep their form longest in such a build, by their place in `grids`: a palm, which goes to an arrowhead before a trunk loses a row it would miss. */
   firm: number[] = [];
+  /**
+   * Small stiff things worn for themselves (a jewel in an ear), as (grid, size) pairs: the grid's place in `grids` and
+   * how big the thing reads, in metres on a figure of reference size. Such a build leaves a thing out whole where it
+   * shows nothing that small (`GameOptions.smallest`), and keeps it otherwise: a wire of it is not taken for a line
+   * drawn on the skin it touches, and the lines of it that `frame` names stay, so what is left is its plainest solid.
+   */
+  small: number[] = [];
   /** Welds that are made once the grids have been thinned, and not before (`weld`, `sewLater`). */
   sews: Sew[] = [];
 

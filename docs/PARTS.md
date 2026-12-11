@@ -215,9 +215,11 @@ All helpers in the part files are exported; reuse them before writing a new one,
 | `hats.ts` | `gapOf`, `lineOf`, `bandFrame`, `brim`, `dome`, `hoop`, `meridian`, `overTop`, `rivets` |
 | `hair.ts` | scalp and hairline (`drawScalp`, `hairline`, `tuck`, `underHat`; a `Scalp` with `top` and `bare` leaves the crown bald), locks and strands (`lock`, `strand`, `curtain`, `tail`, `puffs`, `hangLock`) |
 | `glasses.ts` | lens shapes (`ROUND`, `SQUARE`, `WAYFARER`, `AVIATOR`), `fit`, `lens`, `rimPath`, `temple`, `pads`, `wireFrame`, `acetateFrame` |
+| `ears.ts` | `lobes(c)` (the ears that wear something: none under what covers them, one for the variants `ONE_EAR`; each with its frame, `P(back, up, out)` in the ear's own outline, the pierced `hole` and the `front` and `behind` of the lobe there), `jewel(sink, reads, draw, rows, cols)`, `EAR_METAL`, `EAR_STONE` |
 | `neck.ts` | `on`, `strip`, `neckBand` |
 | `capes.ts` | `cloak`, `clasp`, `capeSkin`, `backLine`, `calfHem`, `topGap`, `shoulderClear` |
 | `wear.ts` | `sewnPatch`, `mend`, `taped`, `ticks` |
+| `body/head.ts` | `earFrame(c, sgn)` (where an ear is: its middle, up, out and back, its size `es` and the usual ear's `U`) and `LOBE` (the lobe in the ear's outline) |
 | `body/body.ts` | `faceInfo(c)` (where eyes, nose, mouth and ears are, for masks and glasses; `eyeL` and `eyeR` are at the pupils, on the eye line, and as far apart as the eye sliders and the face's width put them), `finger`, `fingers`, `thumb` |
 
 The quickest way in is to read the two or three stock parts closest to what you are making: tops and bottoms for garments, `gear.ts` for anything strapped on.
@@ -233,6 +235,8 @@ The quickest way in is to read the two or three stock parts closest to what you 
 - A top that is open below the waist can have its fronts held back off what is under them. `sweep: 1` on its `skirt()` gives each front's share of the legs to that side's `LeftSkirt` / `RightSkirt`, a bone on the thigh with its pivot on the thigh's own axis: at rest the cloth goes with the leg exactly as without it, and turned about that axis it slides round the thigh to the back instead of standing out like a door. The cloth from a little behind the side seam forward goes whole, and the strip behind that stretches through the leg, out of sight under what has come round. Lines and patches drawn on the skirt take its weights and go with it. The tag `swept` on the part is what makes a clip do it (`underTails` in `src/carry.ts` says for which places and how far). A skirt that is closed in front has nowhere to go: leave it.
 
 ## Budget
+
+**Something small worn for itself** (an earring; a nose ring or a brooch would be the same) says so for the builds that thin: draw each piece inside `jewel(sink, reads, draw, rows, cols)` (`ears.ts`), with `reads` how big the whole jewel reads in reference metres and `rows`, `cols` the lines of the piece's plainest solid (the widest row of a turned stone and four or six of its twelve columns; six points of a ring). A level that shows things that size keeps exactly those lines, one that does not leaves the piece out whole (`Sink.small`, `GameOptions.smallest`). Turn such a piece closed at both ends, on its axis, so that what thinning may still take goes to nothing and not to an open cone; give every piece of one jewel the same `reads`, and a lesser one to what should go first (a stud's clasp). Look at it at levels 1 to 3 close on the head and from 3 m (`"dist": 1.7`, a cell 620 px high).
 
 A garment is roughly 3–8k triangles, an accessory 0.3–2.5k; the heaviest tops in the themed batches reach 12–20k and that is too many to repeat. Use `c.n(cols)` for column counts and densities for rows, so the detail setting works.
 

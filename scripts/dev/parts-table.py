@@ -9,7 +9,7 @@ import glob
 import os
 import re
 
-SLOTS = ['hair', 'beard', 'hat', 'glasses', 'mask', 'top', 'bottom', 'boots', 'gloves', 'cape', 'neck', 'shoulders', 'back', 'belt', 'hip', 'harness', 'arms', 'legs', 'wear', 'falseleg', 'falsehand', 'aid']
+SLOTS = ['hair', 'beard', 'hat', 'glasses', 'ears', 'mask', 'top', 'bottom', 'boots', 'gloves', 'cape', 'neck', 'shoulders', 'back', 'belt', 'hip', 'harness', 'arms', 'legs', 'wear', 'falseleg', 'falsehand', 'aid']
 cols = {'core': {}, 'historic': {}, 'modern': {}, 'scifi': {}, 'everyday': {}}
 for f in sorted(glob.glob('src/parts/*.ts')):
     name = os.path.basename(f)[:-3]

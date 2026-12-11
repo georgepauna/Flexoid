@@ -72,6 +72,58 @@ describe('look', () => {
     expect(names({ parts: { top: 'plate', bottom: 'plate', wear: 'patched' } })).toEqual([]);
   });
 
+  it('hangs earrings from the lobes: in both ears or in one, one size in every ear, none under what covers the ears', () => {
+    // where a slot's meshes are: the box round them
+    const box = (f: Flexoid, slot: 'ears' | 'body', name?: RegExp) => {
+      const b = { x: [Infinity, -Infinity], y: [Infinity, -Infinity], z: [Infinity, -Infinity], n: 0 };
+      for (const m of f.getMeshes(slot)) {
+        if (name && !name.test(m.name)) continue;
+        const p = m.geometry.getAttribute('position');
+        for (let i = 0; i < p.count; i++, b.n++) for (const [k, v] of [['x', p.getX(i)], ['y', p.getY(i)], ['z', p.getZ(i)]] as const) b[k] = [Math.min(b[k][0], v), Math.max(b[k][1], v)];
+      }
+      return b;
+    };
+    const worn = (ears: unknown, more: Partial<FlexoidConfig> = {}) => new Flexoid({ ...more, parts: { hair: 'bun', bottom: 'jeans', ears, ...more.parts } } as FlexoidConfig);
+    expect(listParts('ears').map((p) => p.id)).toEqual(['stud', 'hoop', 'drop']);
+    expect(listParts('ears', 'wasteland')).toEqual([]);
+    for (const { id, channels, variants } of listParts('ears')) {
+      expect(channels.main.kind, id).toBe('metal');
+      expect(Object.keys(variants!), id).toEqual(['left', 'right']);
+      const both = worn(id), b = box(both, 'ears'), ear = box(both, 'body', /^body_ear$/);
+      check(both, id);
+      // one in each ear, the same on both sides, hung from the foot of the ear and no higher than its middle
+      expect(b.x[0] + b.x[1], id).toBeCloseTo(0, 4);
+      expect(b.x[1], id).toBeGreaterThan(0.06);
+      expect(b.y[1], id).toBeLessThan((ear.y[0] + ear.y[1]) / 2);
+      expect(b.y[1], id).toBeGreaterThan(ear.y[0]);
+      expect(b.y[0], id).toBeGreaterThan(ear.y[0] - 0.035);
+      // the left ear is the one at +x
+      for (const side of ['left', 'right'] as const) {
+        const one = worn({ id, variant: side }), o = box(one, 'ears');
+        expect(side === 'left' ? o.x[0] : -o.x[1], `${id} ${side}`).toBeGreaterThan(0.05);
+        expect(o.n, `${id} ${side}`).toBe(b.n / 2);
+        expect(one.toJSON().parts!.ears).toEqual({ id, variant: side });
+        one.dispose();
+      }
+      // a jewel is made in one size: on a small ear and a big one it is as wide and as long (its stone, or the ring; a post is as long as the lobe is thick), and hangs where the lobe is
+      const [small, big] = [0.75, 1.3].map((earSize) => worn({ id, variant: 'left' }, { body: { earSize } })), jewel = channels.stone ? /stone/ : /main/, s = box(small, 'ears', jewel), l = box(big, 'ears', jewel);
+      for (const k of ['x', 'y', 'z'] as const) expect(l[k][1] - l[k][0], `${id} ${k}`).toBeCloseTo(s[k][1] - s[k][0], 3);
+      expect(l.y[1], id).toBeLessThan(s.y[1] - 0.004);
+      small.dispose();
+      big.dispose();
+      // a helm over the ears: nothing is drawn, and the earrings are still what the character has
+      const helm = worn(id, { parts: { hat: 'knight' } });
+      expect(helm.getMeshes('ears'), id).toEqual([]);
+      expect(helm.toJSON().parts!.ears, id).toBe(id);
+      helm.dispose();
+      both.dispose();
+    }
+    // a stone is lost from a setting that has been through enough, the metal is not
+    const torn = worn('drop', { condition: 'torn' });
+    expect(torn.getMeshes('ears').map((m) => m.name)).toEqual(['ears_main']);
+    torn.dispose();
+  });
+
   it('makes a top another way when asked by name: sleeves rolled to the elbow, and half sleeves to what else is worn', () => {
     // the bind pose holds the arms out along x: how far out a slot's meshes go, and how thick they are past the forearm's middle
     const out = (f: Flexoid, slot: 'top' | 'arms') => {

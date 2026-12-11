@@ -91,6 +91,14 @@ export interface GameOptions {
    * of level 0: no budget, a thing is thinned by `tolerance` like everything else, or with the figure.
    */
   thing?: number;
+  /**
+   * The smallest of the small things worn that is still shown (metres across on a 1.75 m figure). A jewel in an ear
+   * says how big it reads (`Sink.small`): one that reads smaller than this is left out whole, and one that does not
+   * is kept as its plainest solid, a few triangles; thinned by what its lines cost it would be neither, a sliver on
+   * one figure and nothing on the next. Default 0.004, 0.012 and 0.03 at levels 1 to 3: ear studs are there at
+   * level 1, hoops and drops at level 2 as well, none at level 3. 0, the default of level 0, shows them all.
+   */
+  smallest?: number;
 }
 
 /** Side of the face's square in an atlas with bands: 0.31 of the atlas, and half of one of 256 px, where 80 px is too few for eyes and a mouth. */
@@ -101,8 +109,8 @@ export function gameSettings(o: GameOptions, detail = 1): Required<GameOptions> 
   const lod = o.lod ?? 1;
   const set: Required<GameOptions> =
     lod === 0
-      ? { lod, triangles: 0, tolerance: 0.0002, atlas: 2048, bones: 'all', detail, lines: 'ink', sharp: true, face: false, thing: 0 }
-      : { lod, triangles: [8000, 5000, 2500][lod - 1], tolerance: Infinity, atlas: [1024, 512, 256][lod - 1], bones: 'all', detail: 0.5, lines: false, sharp: false, face: false, thing: [400, 250, 120][lod - 1] };
+      ? { lod, triangles: 0, tolerance: 0.0002, atlas: 2048, bones: 'all', detail, lines: 'ink', sharp: true, face: false, thing: 0, smallest: 0 }
+      : { lod, triangles: [8000, 5000, 2500][lod - 1], tolerance: Infinity, atlas: [1024, 512, 256][lod - 1], bones: 'all', detail: 0.5, lines: false, sharp: false, face: false, thing: [400, 250, 120][lod - 1], smallest: [0.004, 0.012, 0.03][lod - 1] };
   for (const k of Object.keys(o) as (keyof GameOptions)[]) if (o[k] !== undefined) (set as Record<string, unknown>)[k] = o[k];
   return set;
 }
@@ -424,7 +432,27 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
   const opts = gameSettings(options);
   const poses = joints && (!opts.triangles || opts.triangles >= HELD) ? swings(joints) : [];
   const A = opts.atlas;
-  const all = pieces.filter((p) => (opts.lines === 'ink' || !p.ink) && p.geometry.index && p.geometry.index.count);
+  // a small thing that reads smaller than this build shows goes whole (`Sink.small`): its triangles are not among a piece's
+  const shownOf = new Map<GamePiece, ArrayLike<number>>();
+  const shown = (p: GamePiece): ArrayLike<number> => {
+    let ix = shownOf.get(p);
+    if (ix) return ix;
+    ix = p.geometry.index!.array as ArrayLike<number>;
+    const g = p.sink.grids, s = p.sink.small, out: number[] = [];
+    for (let k = 0; k < s.length; k += 2) if (s[k + 1] < opts.smallest) out.push(g[s[k] * 3], g[s[k] * 3] + g[s[k] * 3 + 1] * g[s[k] * 3 + 2]);
+    if (out.length) {
+      const all = ix, keep: number[] = [];
+      for (let t = 0; t < all.length; t += 3) {
+        let gone = false;
+        for (let k = 0; k < out.length && !gone; k += 2) gone = all[t] >= out[k] && all[t] < out[k + 1];
+        if (!gone) keep.push(all[t], all[t + 1], all[t + 2]);
+      }
+      ix = Uint32Array.from(keep);
+    }
+    shownOf.set(p, ix);
+    return ix;
+  };
+  const all = pieces.filter((p) => (opts.lines === 'ink' || !p.ink) && p.geometry.index && p.geometry.index.count && shown(p).length);
   const arr = (p: GamePiece, name: string) => p.geometry.getAttribute(name).array as ArrayLike<number>;
   // shapes laid over the pieces (`shapeFace`) go with their vertices
   const moves = (p: GamePiece): BufferAttribute[] => (opts.face ? ((p.geometry.morphAttributes.position as BufferAttribute[] | undefined) ?? []) : []);
@@ -446,7 +474,8 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
       const pos = arr(p, 'position'), nv = pos.length / 3;
       gridOf[pieceId * 2] = i; gridOf[pieceId * 2 + 1] = -1;
       const piece = new Int32Array(nv).fill(pieceId++);
-      const g = p.sink.grids;
+      const g = p.sink.grids, small = new Set<number>();
+      for (let k = 0; k < p.sink.small.length; k += 2) small.add(p.sink.small[k]);
       for (let k = 0; k < g.length; k += 3) {
         const id = pieceId++, base = g[k], R = g[k + 1], C = g[k + 2];
         gridOf[id * 2] = i; gridOf[id * 2 + 1] = k / 3;
@@ -461,14 +490,14 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
           }
           wide = Math.max(wide, Math.hypot(x1 - x0, y1 - y0, z1 - z0));
         }
-        if (wide < 0.006 * K) lines.add(id);
+        if (wide < 0.006 * K && !small.has(k / 3)) lines.add(id);
       }
       const loose = new Uint8Array(nv);
       for (let k = 0; k < p.sink.loose.length; k += 2) loose.fill(1, p.sink.loose[k], p.sink.loose[k + 1]);
       // a cloak swings on its own bones
       const si = arr(p, 'skinIndex'), sw = arr(p, 'skinWeight');
       for (let v = 0; v < nv; v++) for (let k = 0; k < 4; k++) if (sw[v * 4 + k] > 0.2 && CAPE.includes(si[v * 4 + k])) loose[v] = 1;
-      return { pos, nor: arr(p, 'normal'), idx: p.geometry.index!.array as ArrayLike<number>, piece, solid: !p.material.transparent, loose, si, sw, kin: kin(p.key) };
+      return { pos, nor: arr(p, 'normal'), idx: shown(p), piece, solid: !p.material.transparent, loose, si, sw, kin: kin(p.key) };
     });
     const CELL = 0.0225 * K;
     const field = new Field(cover, CELL);

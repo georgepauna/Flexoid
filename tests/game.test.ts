@@ -315,9 +315,10 @@ describe('game build', () => {
   });
 
   it('has four levels, each a ready set of options that can still be given one by one', () => {
-    expect(gameSettings({})).toEqual({ lod: 1, triangles: 8000, tolerance: Infinity, atlas: 1024, bones: 'all', detail: 0.5, lines: false, sharp: false, face: false, thing: 400 });
-    expect(gameSettings({ lod: 0 }, 0.8)).toEqual({ lod: 0, triangles: 0, tolerance: 0.0002, atlas: 2048, bones: 'all', detail: 0.8, lines: 'ink', sharp: true, face: false, thing: 0 });
+    expect(gameSettings({})).toEqual({ lod: 1, triangles: 8000, tolerance: Infinity, atlas: 1024, bones: 'all', detail: 0.5, lines: false, sharp: false, face: false, thing: 400, smallest: 0.004 });
+    expect(gameSettings({ lod: 0 }, 0.8)).toEqual({ lod: 0, triangles: 0, tolerance: 0.0002, atlas: 2048, bones: 'all', detail: 0.8, lines: 'ink', sharp: true, face: false, thing: 0, smallest: 0 });
     expect([2, 3].map((lod) => gameSettings({ lod: lod as 2 }).thing)).toEqual([250, 120]);
+    expect([2, 3].map((lod) => gameSettings({ lod: lod as 2 }).smallest)).toEqual([0.012, 0.03]);
     expect(gameSettings({ lod: 2, thing: 90 }).thing).toBe(90);
     expect(gameSettings({ lod: 3, atlas: 512, bones: 'all' })).toMatchObject({ triangles: 2500, atlas: 512, bones: 'all', detail: 0.5 });
     for (const [lod, triangles, atlas] of [[2, 5000, 512], [3, 2500, 256]] as const) {
@@ -332,6 +333,41 @@ describe('game build', () => {
       expect(mesh.geometry.getAttribute(INK_ID).count).toBe(mesh.geometry.getAttribute('position').count);
       f.dispose();
     }
+  });
+
+  it('keeps a jewel in an ear as its plainest solid at the levels that show a thing that small, and leaves it out whole at the others', () => {
+    const who = (ears: unknown): FlexoidConfig => ({ frame: 'feminine', parts: { hair: 'bun', top: 'tee', bottom: 'jeans', ears } }) as FlexoidConfig;
+    // the triangles of a build that lie where the full build has the earrings: there is nothing else there
+    const space = (ears: unknown) => {
+      const full = new Flexoid(who(ears)), at = new Box3();
+      for (const m of full.getMeshes('ears')) at.union(m.geometry.boundingBox ?? (m.geometry.computeBoundingBox(), m.geometry.boundingBox!));
+      full.dispose();
+      return at.expandByScalar(0.0005);
+    };
+    const inside = (at: Box3, ears: unknown, game: Parameters<typeof gameSettings>[0]) => {
+      const f = new Flexoid(who(ears), { game }), g = f.getMeshes('game' as any)[0].geometry, p = g.getAttribute('position'), ix = g.index!, v = new Vector3();
+      let n = 0;
+      for (let t = 0; t < ix.count; t += 3) if ([0, 1, 2].every((k) => at.containsPoint(v.fromBufferAttribute(p, ix.getX(t + k))))) n++;
+      if (ears) check(f, `${JSON.stringify(ears)} at level ${game.lod}`);
+      f.dispose();
+      return n;
+    };
+    const levels = (ears: unknown) => [1, 2, 3].map((lod) => inside(space(ears), ears, { lod: lod as 1 }));
+    // a stud is a setting and a stone of six sides each, at level 1 and nowhere after
+    expect(levels('stud')).toEqual([48, 0, 0]);
+    // a drop is a cap with a spike up to the lobe and a stone of eight faces, down to level 2
+    expect(levels('drop')).toEqual([40, 40, 0]);
+    // a hoop is six straight runs of three sides, less what of them is inside the lobe
+    const hoop = levels('hoop');
+    expect(hoop[0]).toBe(hoop[1]);
+    expect(hoop[1] > 54 && hoop[1] <= 72, `${hoop[1]}`).toBe(true);
+    expect(hoop[2]).toBe(0);
+    const one = inside(space('hoop'), { id: 'hoop', variant: 'right' }, { lod: 2 });
+    expect(one > 27 && one <= 36, `${one}`).toBe(true);
+    // with nothing in the ears there is nothing there, and what a level shows can be said outright: none of them, or all
+    expect(inside(space('hoop'), null, { lod: 2 })).toBe(0);
+    expect(inside(space('hoop'), 'hoop', { lod: 1, smallest: 0.05 })).toBe(0);
+    expect(inside(space('stud'), 'stud', { lod: 3, smallest: 0 })).toBe(48);
   });
 
   it('gives a kept thing triangles of its own: in the one mesh at home, one stiff mesh on the same picture when it is out', async () => {

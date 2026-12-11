@@ -1,7 +1,7 @@
 import { cleanMissing, LIMB_SLOTS, Missing } from './limbs';
 import { BODY_PARAMS, BodyParams, DEFAULT_BODY, LATER_PARAMS } from './core/params';
 import { FACE_OPTIONS, FaceOptions } from './body/body';
-import { Condition, FlexoidConfig, HAIR_TONES, SKIN_TONES } from './config';
+import { Condition, FlexoidConfig, HAIR_TONES, PartSelection, SKIN_TONES } from './config';
 import { findClashes } from './parts/clash';
 import { getPart, listParts, PartDef, SlotId, SLOTS, Theme, Walk } from './parts/types';
 import { Age, AGES, BodyFrame, Build, BUILDS, Features, FEATURES, FRAMES, Person, personBody } from './person';
@@ -31,7 +31,7 @@ function hsl(h: number, s: number, l: number): string {
 }
 
 /** How often each slot is left empty in a random character. */
-const EMPTY_CHANCE: Record<SlotId, number> = { hair: 0.06, beard: 0.72, hat: 0.5, glasses: 0.68, top: 0.03, bottom: 0, boots: 0.08, gloves: 0.6, cape: 0.72, neck: 0.72, back: 0.75, belt: 0.45, harness: 0.7, arms: 0.6, legs: 0.6, mask: 0.85, shoulders: 0.8, hip: 0.6, wear: 0.65, falseleg: 1, falsehand: 1, aid: 1 };
+const EMPTY_CHANCE: Record<SlotId, number> = { hair: 0.06, beard: 0.72, hat: 0.5, glasses: 0.68, top: 0.03, bottom: 0, boots: 0.08, gloves: 0.6, cape: 0.72, neck: 0.72, back: 0.75, belt: 0.45, harness: 0.7, arms: 0.6, legs: 0.6, mask: 0.85, shoulders: 0.8, hip: 0.6, wear: 0.65, falseleg: 1, falsehand: 1, aid: 1, ears: 0.8 };
 
 export interface RandomOptions extends Person {
   /** Dress the character from one kind of world. */
@@ -68,6 +68,27 @@ export function randomMissing(seed: number, opts: Pick<RandomOptions, 'theme' | 
   // nobody stands on one leg for long with nothing to lean on
   const lean = listParts('aid', opts.theme).find((p) => p.tags?.includes('crutch'))?.id ?? null;
   return { missing, parts: { falseleg: missing.leg ? leg : null, falsehand: missing.hand ? hand : null, aid: missing.leg ? (leg ? aid : (lean ?? aid)) : null } };
+}
+
+/** Stones as they are set in an ear: pearl, garnet, jade, sapphire, amber, jet, turquoise. */
+const STONES = ['#e9e4d6', '#8a1c2a', '#2f8a7a', '#2c5fa8', '#c8862a', '#1c1c22', '#3fb0b8'];
+
+/**
+ * What a character drawn by chance wears in its ears, where `often` of them wear anything there. Earrings came after
+ * the rest and are drawn from a stream of their own, as what is for a missing limb is, so that a seed gives the
+ * character it always gave. `single` is how many of the wearers have one ear done and not both.
+ */
+function randomEars(seed: number, theme: Theme | null | undefined, often: number, single = 0.1): PartSelection | string | null {
+  const r = rng(Math.imul(seed + 17, 0x2c1b3c6d) ^ 0x297a2d39);
+  const any = r(), which = r(), one = r(), side = r(), set = r(), stone = r(), silver = r();
+  const options = listParts('ears', theme);
+  if (!options.length || any >= often) return null;
+  const def = options[Math.floor(which * options.length)], sel: PartSelection = { id: def.id }, colors: Record<string, string> = {};
+  if (one < single) sel.variant = side < 0.5 ? 'left' : 'right';
+  if (def.channels.stone && set < 0.6) colors.stone = STONES[Math.floor(stone * STONES.length)];
+  if (silver < 0.35) colors.main = '#c4c8ce';
+  if (Object.keys(colors).length) sel.colors = colors;
+  return sel.variant || sel.colors ? sel : def.id;
 }
 
 /** A character as drawn, with the limbs asked for missing. */
@@ -126,8 +147,8 @@ function drawConfig(seed: number, opts: RandomOptions): FlexoidConfig {
 
   const parts: FlexoidConfig['parts'] = {};
   for (const slot of SLOTS) {
-    // what is for a missing limb takes no draw: a seed gives the character it always gave
-    if (isLimbSlot(slot)) continue;
+    // what is for a missing limb takes no draw, nor do earrings, which have a stream of their own: a seed gives the character it always gave
+    if (isLimbSlot(slot) || slot === 'ears') continue;
     const options = listParts(slot, opts.theme);
     if (!options.length || r() < EMPTY_CHANCE[slot]) {
       parts[slot] = null;
@@ -140,6 +161,7 @@ function drawConfig(seed: number, opts: RandomOptions): FlexoidConfig {
     if (main && !main.color.startsWith('@') && (!main.kind || ['cloth', 'denim', 'knit', 'felt', 'leather'].includes(main.kind)) && r() < 0.85) colors.main = cloth();
     parts[slot] = Object.keys(colors).length ? { id: def.id, colors } : def.id;
   }
+  parts.ears = randomEars(seed, opts.theme, 1 - EMPTY_CHANCE.ears);
   // most people look after their clothes; a few have been through something
   const w = r();
   const condition = w < 0.4 ? 'pristine' : w < 0.75 ? 'worn' : w < 0.92 ? 'ragged' : 'torn';
@@ -211,16 +233,16 @@ const AGE_ODDS: Record<Walk, Odds<Age>> = {
   performer: { adult: 0.8, elder: 0.1, child: 0.1 },
 };
 /** How often an ordinary person wears something in a slot, and what each walk of life changes about that. */
-const WORN: Record<SlotId, number> = { hair: 0.96, beard: 0.35, hat: 0.3, glasses: 0.12, top: 1, bottom: 1, boots: 1, gloves: 0.1, cape: 0.04, neck: 0.25, back: 0.1, belt: 0.45, harness: 0.12, arms: 0.15, legs: 0.05, mask: 0.02, shoulders: 0.02, hip: 0.3, wear: 0.1, falseleg: 0, falsehand: 0, aid: 0 };
+const WORN: Record<SlotId, number> = { hair: 0.96, beard: 0.35, hat: 0.3, glasses: 0.12, top: 1, bottom: 1, boots: 1, gloves: 0.1, cape: 0.04, neck: 0.25, back: 0.1, belt: 0.45, harness: 0.12, arms: 0.15, legs: 0.05, mask: 0.02, shoulders: 0.02, hip: 0.3, wear: 0.1, falseleg: 0, falsehand: 0, aid: 0, ears: 0.35 };
 const WORN_BY: Record<Walk, Partial<Record<SlotId, number>>> = {
-  labourer: { hat: 0.45, gloves: 0.3, harness: 0.4, belt: 0.5, hip: 0.4, wear: 0.25 },
+  labourer: { hat: 0.45, gloves: 0.3, harness: 0.4, belt: 0.5, hip: 0.4, wear: 0.25, ears: 0.2 },
   townsfolk: { neck: 0.3 },
   learned: { glasses: 0.4, neck: 0.35, hip: 0.35 },
-  gentry: { hat: 0.45, gloves: 0.3, cape: 0.2, neck: 0.5, arms: 0.3 },
-  guard: { hat: 0.6, gloves: 0.6, cape: 0.15, back: 0.35, belt: 0.8, harness: 0.5, legs: 0.4, shoulders: 0.45, hip: 0.5 },
-  rogue: { hat: 0.4, gloves: 0.4, cape: 0.15, back: 0.3, mask: 0.25, hip: 0.5, wear: 0.25 },
+  gentry: { hat: 0.45, gloves: 0.3, cape: 0.2, neck: 0.5, arms: 0.3, ears: 0.6 },
+  guard: { ears: 0.15, hat: 0.6, gloves: 0.6, cape: 0.15, back: 0.35, belt: 0.8, harness: 0.5, legs: 0.4, shoulders: 0.45, hip: 0.5 },
+  rogue: { hat: 0.4, gloves: 0.4, cape: 0.15, back: 0.3, mask: 0.25, hip: 0.5, wear: 0.25, ears: 0.5 },
   traveller: { hat: 0.5, cape: 0.2, neck: 0.4, back: 0.65, hip: 0.45, wear: 0.2 },
-  performer: { hat: 0.35, neck: 0.4, arms: 0.3, cape: 0.12 },
+  performer: { hat: 0.35, neck: 0.4, arms: 0.3, cape: 0.12, ears: 0.55 },
 };
 /** Who goes armed. A part tagged `weapon` is left to them. */
 const ARMED: Walk[] = ['guard', 'rogue', 'traveller', 'gentry'];
@@ -332,7 +354,7 @@ export function randomPerson(seed: number = Math.floor(Math.random() * 2 ** 31),
   const worn: Partial<Record<SlotId, PartDef>> = {};
   const parts: FlexoidConfig['parts'] = {};
   for (const slot of SLOTS) {
-    if (isLimbSlot(slot)) continue;
+    if (isLimbSlot(slot) || slot === 'ears') continue;
     const wear = r() < chance(slot);
     const all = listParts(slot, theme).filter((p) => (armed || !p.tags?.includes('weapon')) && (slot !== 'bottom' || !p.tags?.includes('onepiece')));
     // everyone is dressed: where a walk of life has nothing of its own in this world, anything that anyone wears will do
@@ -362,6 +384,8 @@ export function randomPerson(seed: number = Math.floor(Math.random() * 2 ** 31),
     parts[slot] = Object.keys(colors).length ? { id: def.id, colors } : def.id;
   }
   for (const { drop } of findClashes(worn)) parts[drop] = null;
+  // women's ears mostly, a few men's (one ear as often as two) and fewer children's, and none under what covers the ears
+  parts.ears = worn.hat?.hat?.hidesEars ? null : randomEars(seed, theme, chance('ears') * (man ? 0.2 : 1) * (age === 'child' ? 0.35 : 1), man ? 0.5 : 0.06);
   const jaw = typeof parts.beard === 'string' && getPart('beard', parts.beard)?.tags?.includes('jaw');
   face.stubble = man && age !== 'child' && !jaw && shadow < 0.3 ? (shadow < 0.18 ? 'light' : 'heavy') : 'none';
 
