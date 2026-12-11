@@ -1,6 +1,6 @@
 import { AnimationClip, Bone, Box3, BufferAttribute, BufferGeometry, DataTexture, Matrix4, Mesh, MeshStandardMaterial, Object3D, PixelFormat, Quaternion, Skeleton, SkinnedMesh, Texture, Vector3 } from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
-import { BONE_NAMES, BONE_PARENT, CLOTH_BONES, HELPER_BONES } from './core/bones';
+import { BONE_NAMES, BONE_PARENT, CLOTH_BONES, HELPER_BONES, LAP_BONES } from './core/bones';
 import { Flexoid } from './Flexoid';
 import { ClipName } from './anim/clips';
 import { INK_ID } from './ink';
@@ -27,7 +27,7 @@ export interface ExportOptions {
    * bones (`HELPER_BONES`) where the outfit hangs nothing on them. The
    * body's 22 bones, the cape's 4 and the 7 helpers always stay, so files of
    * different characters made alike have the same bones. Default: 'used' for
-   * a game build made with `bones: 'few'` (47 bones), 'all' otherwise (65).
+   * a game build made with `bones: 'few'` (57 bones), 'all' otherwise (75).
    */
   bones?: 'all' | 'used';
   /** false leaves the face's normal map out: it is half the weight of a face and cannot be seen from a few metres. Default true. */
@@ -108,8 +108,9 @@ function prepare(flexoid: Flexoid, meshes: SkinnedMesh[], merge: boolean, quanti
   // so every file made this way has the same bones and can share clips, and only their tracks go
   const isCape = BONE_NAMES.map((n) => n.startsWith('Cape'));
   // so do the bones of what a hand moves on the body (a scabbard, a coat's front): their tracks go where the outfit hangs nothing on them
-  // (and the two a long hem hangs on: no clip turns them, but a file with a robe and one without have the same skeleton)
-  const isHelper = BONE_NAMES.map((n) => (HELPER_BONES as readonly string[]).includes(n) || (CLOTH_BONES as readonly string[]).includes(n));
+  // (and those a long hem hangs on and comes down on a lifted thigh with: a file with a robe and one without have the same skeleton)
+  const CLOTH: readonly string[] = [...HELPER_BONES, ...CLOTH_BONES, ...LAP_BONES];
+  const isHelper = BONE_NAMES.map((n) => CLOTH.includes(n));
   const used = BONE_NAMES.map((_, i) => !prune || i < BODY_BONES || isCape[i] || isHelper[i]);
   // a carry point or a thing that is out as an object rides on its bone without a vertex
   const moved = BONE_NAMES.map((n, i) => isHelper[i] && flexoid.bones[n].children.some((o) => !(o as Bone).isBone && o.visible));
@@ -510,7 +511,7 @@ export async function exportGLTF(flexoid: Flexoid, options: ExportOptions = {}):
       swaps.push(() => void (o.visible = true));
     }
   // a file of clips to share serves characters with a cape too, and whatever they hang at the hip or on the back
-  if (kept && options.skeletonOnly) for (const n of BONE_NAMES) if (n.startsWith('Cape') || (HELPER_BONES as readonly string[]).includes(n)) kept.add(n);
+  if (kept && options.skeletonOnly) for (const n of BONE_NAMES) if (n.startsWith('Cape') || ([...HELPER_BONES, ...CLOTH_BONES, ...LAP_BONES] as string[]).includes(n)) kept.add(n);
   // the grip points turn with their hands' tools, and what a clip says of itself (its moments, its seat) goes with it
   if (kept) {
     for (const grip of Object.values(GRIP_NAMES)) kept.add(grip);

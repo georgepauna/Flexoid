@@ -85,8 +85,8 @@ export function stumpsOf(rig: Rig, missing: Missing | null): Stump[] {
   };
   if (m.leg) {
     const leg = rig.tubes[`leg${m.leg}`];
-    if (m.legAt === 'thigh') make('leg', 'thigh', m.leg, `leg${m.leg}`, `foot${m.leg}`, leg.m('knee', -0.14), 'UpperLeg', ['LowerLeg', 'Foot', 'Toes', 'Hem'], []);
-    else make('leg', 'shin', m.leg, `leg${m.leg}`, `foot${m.leg}`, leg.m('calf', 0.035), 'LowerLeg', ['Foot', 'Toes'], ['UpperLeg', 'Hem']);
+    if (m.legAt === 'thigh') make('leg', 'thigh', m.leg, `leg${m.leg}`, `foot${m.leg}`, leg.m('knee', -0.14), 'UpperLeg', ['LowerLeg', 'Foot', 'Toes', 'Hem', 'Fall', 'Drape', 'Bend', 'BendLap'], ['Lap']);
+    else make('leg', 'shin', m.leg, `leg${m.leg}`, `foot${m.leg}`, leg.m('calf', 0.035), 'LowerLeg', ['Foot', 'Toes'], ['UpperLeg', 'Hem', 'Fall', 'Drape', 'Bend', 'BendLap', 'Lap']);
   }
   if (m.hand) {
     const arm = rig.tubes[`arm${m.hand}`];

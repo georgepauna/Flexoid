@@ -6,7 +6,7 @@ export { BODY_PARAMS, DEFAULT_BODY, resolveBody } from './core/params';
 export { AGES, BUILDS, FRAMES, FEATURES, AGE_ABOUT, BUILD_ABOUT, FRAME_ABOUT, FEATURES_ABOUT, personBody, personFace } from './person';
 export type { Person, Age, Build, BodyFrame, Features } from './person';
 export type { BodyParams, ParamSpec } from './core/params';
-export { BONE_DEFS, BONE_NAMES, HELPER_BONES, skin, skinRamp, skinMix } from './core/bones';
+export { BONE_DEFS, BONE_NAMES, HELPER_BONES, CLOTH_BONES, LAP_BONES, LAP_TURN, skin, skinRamp, skinMix } from './core/bones';
 export type { HelperBone } from './core/bones';
 export type { BoneName, Skin } from './core/bones';
 export { buildRig } from './core/rig';
@@ -23,7 +23,7 @@ export { describeCatalogue, catalogueText, configSchema, validateConfig, wornPar
 export type { Catalogue, CataloguePart, ClashSide, SchemaOptions, ConfigChange } from './catalogue';
 export { FACE_OPTIONS, DEFAULT_FACE, faceInfo } from './body/body';
 export type { FaceOptions } from './body/body';
-export { CLIP_INFO, CLIP_GROUPS, actingHand, bakeClip, clipsOf, isHanded, itemHand, marksPassed, mouthHand, placesOf } from './anim/clips';
+export { CLIP_INFO, CLIP_GROUPS, actingHand, bakeClip, clipsOf, isHanded, itemHand, lapOf, marksPassed, mouthHand, placesOf } from './anim/clips';
 export { gestureBones, Gestures, gesturesClash, lowerBody, upperBody } from './anim/layer';
 export type { GestureOptions, GesturePart } from './anim/layer';
 export type { ClipName, ClipInfo, ClipGroup, ClipMark, ClipPlace, ClipContacts, HandUse, MarkKind, SeatInfo, Workplace } from './anim/clips';

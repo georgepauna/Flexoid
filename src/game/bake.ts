@@ -51,7 +51,7 @@ export interface GameOptions {
    * 'few' hangs the ring and little fingers on the middle finger's bones and the
    * last joint of every finger on the joint before it. The figure keeps its
    * skeleton, but 18 finger bones carry no vertex any more, and `exportGLB`
-   * leaves those and their animation tracks out: 47 bones instead of 65.
+   * leaves those and their animation tracks out: 57 bones instead of 75.
    * It is for a file, or for an engine that counts joints. A figure this library
    * draws has all its bones either way, so there it saves nothing, and three
    * fingers on one finger's two joints do not close to a fist: the ring and the

@@ -1,5 +1,5 @@
 import { AnimationAction, AnimationClip, AnimationMixer, LoopOnce, LoopRepeat } from 'three';
-import { BONE_NAMES, HELPER_BONES } from '../core/bones';
+import { BONE_NAMES, CLOTH_BONES, HELPER_BONES, LAP_BONES } from '../core/bones';
 
 /**
  * Which of a clip is laid over another: one arm or both, each with the neck and the head; the neck and the head alone;
@@ -27,7 +27,9 @@ export interface GestureOptions {
 
 const HEAD = ['Neck', 'Head'];
 const GEAR: readonly string[] = HELPER_BONES;
-const arm = (side: 'Left' | 'Right'): string[] => [...BONE_NAMES.filter((b) => b.startsWith(side) && !/Leg|Foot|Toes/.test(b) && !GEAR.includes(b)), `${side}Grip`];
+// (the cloth that hangs on a leg is the leg's)
+const LEGS: readonly string[] = [...CLOTH_BONES, ...LAP_BONES];
+const arm = (side: 'Left' | 'Right'): string[] => [...BONE_NAMES.filter((b) => b.startsWith(side) && !/Leg|Foot|Toes/.test(b) && !GEAR.includes(b) && !LEGS.includes(b)), `${side}Grip`];
 const PARTS: Record<GesturePart, Set<string>> = {
   head: new Set(HEAD),
   L: new Set([...HEAD, ...arm('Left')]),

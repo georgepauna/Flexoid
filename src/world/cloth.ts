@@ -3,9 +3,10 @@ import type { BoneName } from '../core/bones';
 import type { Flexoid } from '../Flexoid';
 import { FLAT, Terrain } from './contact';
 import { clipsOwn, forget, madeOf } from './legs';
+import { settled } from '../anim/clips';
 
 const CAPE = ['Cape1', 'Cape2', 'Cape3', 'Cape4'] as const;
-const HEM = ['LeftHem', 'RightHem'] as const;
+const HEM = ['LeftHem', 'RightHem'] as const, DRAPE = [['LeftFall', 'LeftDrape'], ['RightFall', 'RightDrape']] as const;
 /** The step the cloth is moved by, seconds, and the most of them in one `update`: past that it is behind and is put where it hangs. */
 const H = 1 / 120, MOST = 12;
 const G = 9.81;
@@ -24,8 +25,9 @@ const smooth = (e0: number, e1: number, x: number) => {
 interface Hem {
   bone: Bone;
   lower: Bone;
-  /** Its knee among the legs' joints. */
+  /** Its knee among the legs' joints, and its side: 0 left, 1 right. */
   knee: number;
+  side: number;
   /** Where the hem's end is and was, in the scene. */
   at: Vector3;
   prev: Vector3;
@@ -77,6 +79,8 @@ export class Cloth {
   private to = new Vector3();
   private done = 1;
   private joint = [new Vector3(), new Vector3(), new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+  /** How far the cloth in front of each leg lies on it this frame (`settled`). */
+  private lap: [number, number] = [0, 0];
 
   constructor(private flex: Flexoid, public terrain: Terrain = FLAT) {
     this.K = flex.rig.K;
@@ -98,7 +102,7 @@ export class Cloth {
     this.flex.object.traverse((o) => {
       const mesh = o as SkinnedMesh;
       if (!mesh.isSkinnedMesh || !mesh.skeleton) return;
-      const names = mesh.skeleton.bones.map((x) => x.name), c4 = names.indexOf('Cape4'), c3 = names.indexOf('Cape3'), hem = HEM.map((n) => names.indexOf(n));
+      const names = mesh.skeleton.bones.map((x) => x.name), c4 = names.indexOf('Cape4'), c3 = names.indexOf('Cape3'), hem = HEM.map((n) => names.indexOf(n)), drape = DRAPE.map((d) => d.map((n) => names.indexOf(n)));
       if (c4 < 0 && hem[0] < 0 && hem[1] < 0) return;
       const pos = mesh.geometry.getAttribute('position'), si = mesh.geometry.getAttribute('skinIndex'), sw = mesh.geometry.getAttribute('skinWeight');
       if (!pos || !si || !sw) return;
@@ -108,9 +112,11 @@ export class Cloth {
       for (let i = 0; i < pos.count; i++)
         for (let k = 0; k < 4; k++) {
           const w = sw.getComponent(i, k), bi = si.getComponent(i, k);
+          // (a hem's cloth in front is on the bones that hang it from a lifted knee and lay it on the leg)
+          if (w < 0.15) continue;
+          for (const s of [0, 1]) if (bi === hem[s] || drape[s].includes(bi)) (low[s] = Math.min(low[s], pos.getY(i))), pts[s].push(pos.getX(i), pos.getY(i), pos.getZ(i));
           if (w < 0.3) continue;
           if (bi === c4 || bi === c3) (cape = true), (tail = Math.max(tail, end - pos.getY(i)));
-          for (const s of [0, 1]) if (bi === hem[s]) (low[s] = Math.min(low[s], pos.getY(i))), pts[s].push(pos.getX(i), pos.getY(i), pos.getZ(i));
         }
     });
     this.has.cape = cape;
@@ -127,7 +133,7 @@ export class Cloth {
       for (let i = 0; i < pts[s].length; i += 3) if (pts[s][i + 1] < low[s] + 0.3 * drop && Math.abs(pts[s][i] - knee[s].x) < 0.06 * K) near = Math.min(near, Math.abs(pts[s][i + 2] - knee[s].z));
       const room = near === Infinity ? 0.1 * K : near;
       const S = s ? 'Right' : 'Left';
-      const h: Hem = { bone: this.flex.getBone(`${S}Hem`), lower: this.flex.getBone(`${S}LowerLeg`), knee: s * 3 + 1, at: new Vector3(), prev: new Vector3(), drop, slack: Math.min(Math.max(Math.atan2(room - 0.05 * K, drop) + 0.06, 0.1), 0.7) };
+      const h: Hem = { bone: this.flex.getBone(`${S}Hem`), lower: this.flex.getBone(`${S}LowerLeg`), knee: s * 3 + 1, side: s, at: new Vector3(), prev: new Vector3(), drop, slack: Math.min(Math.max(Math.atan2(room - 0.05 * K, drop) + 0.06, 0.1), 0.7) };
       this.hems.push(h);
     }
     this.has.hem = this.hems.length > 0;
@@ -255,12 +261,13 @@ export class Cloth {
       this.fall(h.at, h.prev, 2.5 + 0.3 * wind, 0, 0);
       const knee = this.joint[h.knee], shin = b.copy(this.joint[h.knee + 1]).sub(knee).normalize();
       v.copy(h.at).sub(knee).normalize();
-      // no further off the shin than the cut leaves room for: past that the leg has it
-      const off = Math.acos(Math.min(Math.max(v.dot(shin), -1), 1));
-      if (off > h.slack) {
+      // no further off the shin than the cut leaves room for: past that the leg has it. Where the thighs are lifted
+      // the cloth in front lies on the leg (LAP_BONES) and has no room left
+      const off = Math.acos(Math.min(Math.max(v.dot(shin), -1), 1)), slack = h.slack * (1 - this.lap[h.side]);
+      if (off > slack) {
         c.crossVectors(shin, v);
         if (c.lengthSq() < 1e-10) v.copy(shin);
-        else v.copy(shin).applyAxisAngle(c.normalize(), h.slack);
+        else v.copy(shin).applyAxisAngle(c.normalize(), slack);
       }
       h.at.copy(knee).addScaledVector(v, h.drop);
       const floor = this.terrain.ground(h.at.x, h.at.z, h.at.y + 0.3) + 0.02 * K;
@@ -291,6 +298,7 @@ export class Cloth {
     this.hips.getWorldPosition(hipsP);
     this.hips.getWorldQuaternion(hipsQ);
     this.legs.forEach((bone, i) => bone.getWorldPosition(this.joint[i]));
+    this.lap = settled(v.set(0, 0, 1).applyQuaternion(this.legs[0].getWorldQuaternion(q)).y, v.set(0, 0, 1).applyQuaternion(this.legs[3].getWorldQuaternion(q)).y);
     air.copy(this.wind).sub(this.going);
     if (this.has.cape) {
       // what the clip made of the cape is read before it is changed: the chain hangs from where its first bone is

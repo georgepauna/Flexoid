@@ -1,5 +1,5 @@
 import { AnimationClip, Matrix4, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from 'three';
-import { BONE_INDEX, BONE_NAMES, BoneName } from '../core/bones';
+import { BONE_INDEX, BONE_NAMES, BoneName, LAP_TURN } from '../core/bones';
 import { GRIP_NAMES, gripFrame, Hand } from '../hold';
 import { ClipCarried, Kept, mirrorBone, mirrorUse, underTails } from '../carry';
 import { Rig } from '../core/rig';
@@ -644,6 +644,61 @@ const FPS = 30;
 const CAPE = ['Cape1', 'Cape2', 'Cape3', 'Cape4'] as const;
 const DOWN = new Vector3(0, -1, 0);
 
+const _lift = new Vector3(), _thigh = new Quaternion(), _one = new Quaternion(), X_AXIS = new Vector3(1, 0, 0), Y_AXIS = new Vector3(0, 1, 0);
+/** How far the cloth on a lap goes round its own leg towards the other, where the knees are a third of a thigh's length and more apart: radians. */
+const LAP_SAG = 0.7;
+const LAP = (['Left', 'Right'] as const).map((S) => (['UpperLeg', 'LowerLeg', 'Hem', 'Bend', 'Fall', 'Lap', 'BendLap', 'Drape'] as const).map((n) => BONE_INDEX[`${S}${n}`]));
+/** How far below the knee the cloth that hangs plumb from it is taken to reach, for the ground under it: reference metres (a skirt to the ankle). */
+const HEM_DROP = 0.4;
+/** How much a thigh's front faces up: 1 where it is level, 0 where it hangs. */
+const facesUp = (hips: Quaternion, thigh: Quaternion): number => _lift.set(0, 0, 1).applyQuaternion(_thigh.copy(hips).multiply(thigh)).y;
+/**
+ * How far the cloth in front of each leg has come down on it, 0..1 for the left and the right: by how far the thigh is
+ * lifted (from a third of the way to level, to two thirds), and only as far as the other thigh is lifted as well. In a
+ * seat and a squat it lies in the lap; in a kick, a running stride and a step up it is drawn tight from the lifted
+ * knee to the leg that stands, and stays the sheet it is cut as.
+ */
+export function lapOf(hips: Quaternion, left: Quaternion, right: Quaternion): [number, number] {
+  return settled(facesUp(hips, left), facesUp(hips, right));
+}
+/** The same from how much the front of each thigh faces up in the scene: 1 level, 0 hanging. */
+export function settled(l: number, r: number): [number, number] {
+  const both = 1 - smoothstep(0.3, 0.7, Math.abs(l - r));
+  return [both * smoothstep(0.55, 0.9, l), both * smoothstep(0.55, 0.9, r)];
+}
+
+/**
+ * What cloth that hangs from the hips does in each frame, on its own bones (`CLOTH_BONES`, `LAP_BONES`): nothing is
+ * keyed by hand. While a figure stands or walks the hem goes four fifths of the way with its shin, as a cloth that
+ * hangs from the hip does; where the thighs are lifted the hem is the shin's, hanging from the knee, the cloth over
+ * the knee turns half as far as what hangs below it, and the lap bones turn the cloth in front of the leg down onto
+ * it. In front, what hangs from a lifted knee does not go in under the lap with a shin that goes back (the haunches,
+ * feet under a chair): cloth cannot lie on a shin whose front faces the floor, so it hangs plumb (`Fall`), or as near
+ * to plumb as the ground under the knee leaves a hem room.
+ */
+function hangCloth(frames: Frame[], rig: Rig): void {
+  const J = rig.joints, drop = HEM_DROP * rig.K;
+  for (const fr of frames) {
+    const hips = fr.q[BONE_INDEX.Hips], lifted = lapOf(hips, fr.q[LAP[0][0]], fr.q[LAP[1][0]]);
+    LAP.forEach(([upper, lower, hem, bend, fall, ...laps], side) => {
+      const g = lifted[side], S = side ? 'Right' : 'Left';
+      fr.q[hem] = new Quaternion().slerp(_one.copy(fr.q[lower]).invert(), 0.2 * (1 - g));
+      // how far the hem's front faces the floor, which is how far the shin is off plumb towards the back; and how far off plumb a hem must stay to end over the ground
+      const shin = _thigh.copy(hips).multiply(fr.q[upper]), knee = _lift.copy(J[`${S}LowerLeg`]).sub(J[`${S}UpperLeg`]).applyQuaternion(shin).y + _lift.copy(J[`${S}UpperLeg`]).sub(J.Hips).applyQuaternion(hips).y + fr.hips.y;
+      shin.multiply(fr.q[lower]).multiply(fr.q[hem]);
+      const back = Math.atan2(-_lift.set(0, 0, 1).applyQuaternion(shin).y, _lift.set(0, 1, 0).applyQuaternion(shin).y);
+      const plumb = g * Math.max(0, back - Math.acos(clamp((knee - 0.02 * rig.K) / drop, 0, 1)));
+      fr.q[fall] = new Quaternion().setFromAxisAngle(X_AXIS, -plumb);
+      fr.q[bend] = new Quaternion().slerp(_one.copy(fr.q[lower]).multiply(fr.q[hem]).multiply(fr.q[fall]), 0.5);
+      // and where the knees are apart the cloth between them hangs into the gap: each side's goes round its own leg, inwards
+      const out = (side ? -1 : 1) * _lift.set(0, -1, 0).applyQuaternion(fr.q[upper]).x;
+      // (what hangs below the knee has no gap to hang into: between two knees it is a curtain from one to the other)
+      const turn = _thigh.setFromAxisAngle(X_AXIS, LAP_TURN * g), lap = _one.setFromAxisAngle(Y_AXIS, (side ? 1 : -1) * LAP_SAG * g * clamp(out / 0.35, 0, 1)).multiply(turn);
+      laps.forEach((b, i) => (fr.q[b] = (i < 2 ? lap : turn).clone()));
+    });
+  }
+}
+
 /**
  * Cape bones are not keyed by hand: a small pendulum solver hangs a chain from
  * the shoulder blades, drags it with the motion and keeps it behind the back,
@@ -1106,6 +1161,7 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
       grips[side][i] = hq[side].clone().invert().multiply(q);
     }
   }
+  if (name !== 'TPose') hangCloth(frames, rig);
   const cape = name === 'TPose' ? null : solveCape(frames, def, rig.K, dt);
   const times = new Float32Array(n);
   for (let i = 0; i < n; i++) times[i] = i * dt;

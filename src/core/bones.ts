@@ -71,6 +71,17 @@ export const BONE_DEFS = [
   // what hangs below the knee of a long skirt, a robe or a coat: see CLOTH_BONES
   ['LeftHem', 'LeftLowerLeg'],
   ['RightHem', 'RightLowerLeg'],
+  // what such cloth does where a thigh is lifted under it: see LAP_BONES
+  ['LeftBend', 'LeftUpperLeg'],
+  ['RightBend', 'RightUpperLeg'],
+  ['LeftLap', 'LeftUpperLeg'],
+  ['RightLap', 'RightUpperLeg'],
+  ['LeftBendLap', 'LeftBend'],
+  ['RightBendLap', 'RightBend'],
+  ['LeftFall', 'LeftHem'],
+  ['RightFall', 'RightHem'],
+  ['LeftDrape', 'LeftFall'],
+  ['RightDrape', 'RightFall'],
 ] as const;
 
 /**
@@ -85,10 +96,33 @@ export type HelperBone = (typeof HELPER_BONES)[number];
 
 /**
  * The cloth of a long skirt, a robe or a coat below the knee hangs on these instead of on the shin itself. Each sits at
- * its knee and is its shin in every clip (no clip turns it), so nothing changes for whoever only plays clips; a `Cloth`
- * (`src/world/cloth.ts`) turns them at run time, so that a hem hangs and swings and is not carried up by a heel.
+ * its knee, and every clip turns it (`hangCloth` in clips.ts): four fifths of the way with its shin while the figure
+ * stands or goes, since a hem hangs from the hip and is only pushed by the leg, and all of the way where the thigh is
+ * lifted and the cloth hangs from the knee. A `Cloth` (`src/world/cloth.ts`) turns them at run time instead, so that a
+ * hem hangs and swings and is not carried up by a heel.
  */
 export const CLOTH_BONES = ['LeftHem', 'RightHem'] as const;
+
+/**
+ * Cloth that hangs from the hips has its standing shape on the thighs and the hems: a flare stands off the legs. Where
+ * both thighs are lifted under it (a seat, a squat, lying on the back) the cloth in front of each leg lies on it instead,
+ * and hangs from the knee below it. These carry that, and every clip turns them by how far the thighs are lifted
+ * (`hangCloth` in clips.ts), so nothing changes while a figure stands or walks:
+ *
+ * - `Bend` is the cloth over the knee: it sits at the knee and turns half as far as the cloth above and below it do,
+ *   so the front of a skirt goes round a bent knee in two folds and not through it.
+ * - `Fall` is the cloth in front below the knee: it sits at the knee on the hem's bone, and where the shin goes back
+ *   under a lifted thigh (the haunches, feet tucked under a chair) it hangs plumb from the knee instead of going in
+ *   under the lap with the shin, as far as the ground under the knee lets it. Behind, the cloth stays the shin's.
+ * - `Lap`, `BendLap` and `Drape` are the thigh, `Bend` and `Fall` again, each turned about the hip joint as it was
+ *   at rest: a point of cloth shares its weight between the two by how far it stands off the leg, and so comes down
+ *   on it (`skirt` in parts/util.ts).
+ */
+/** How far the lap bones are turned where a thigh is lifted all the way, radians: the most a point of cloth comes down is this times its depth under the hip joint. */
+export const LAP_TURN = 0.32;
+/** Half the height of the piece of cloth that goes round a knee (`Bend`), reference metres. */
+export const LAP_BEND = 0.04;
+export const LAP_BONES = ['LeftBend', 'RightBend', 'LeftLap', 'RightLap', 'LeftBendLap', 'RightBendLap', 'LeftFall', 'RightFall', 'LeftDrape', 'RightDrape'] as const;
 
 export const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'] as const;
 export const PHALANGES = ['Proximal', 'Intermediate', 'Distal'] as const;

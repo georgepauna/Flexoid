@@ -191,6 +191,12 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   set('BackGear', 0, shoulderY - 0.1, -0.11);
   // a hem hangs from the knee (CLOTH_BONES)
   for (const side of [1, -1]) set(side > 0 ? 'LeftHem' : 'RightHem', hipX * side, hipY - legU, 0);
+  // and comes down on a lifted thigh (LAP_BONES): the knee's own fold at the knee, the rest about the hip joint
+  for (const side of [1, -1]) {
+    const L = (n: string) => ((side > 0 ? 'Left' : 'Right') + n) as BoneName;
+    for (const n of ['Bend', 'Fall']) set(L(n), hipX * side, hipY - legU, 0);
+    for (const n of ['Lap', 'BendLap', 'Drape']) set(L(n), hipX * side, hipY, 0);
+  }
   for (const n of BONE_NAMES) if (!J[n]) throw new Error('missing joint ' + n);
 
   // ---- torso ---------------------------------------------------------------

@@ -335,8 +335,10 @@ cloth.update(dt);
   too: over the back, or out on the ground beside it. The four bones are turned after the points, each from the one
   above it by the least turn.
 - **A hem.** A skirt's cloth below the knee hangs on a bone of its own at each knee (`LeftHem`, `RightHem`,
-  `CLOTH_BONES`), a child of the shin that no clip turns: so in every clip, and in every exported file, the hem is the
-  shin as it always was. `Cloth` hangs each from its knee as a pendulum, within the room the cut leaves it: how far
+  `CLOTH_BONES`), a child of the shin. A clip turns it a fifth of the way back toward the thigh while the figure stands
+  or goes, and leaves it the shin's where the thighs are lifted and the cloth hangs from the knee, plumb in front (`hangCloth`,
+  `docs/ANIMATION.md`): that is what every clip and every exported file has. `Cloth` hangs each from its knee as a
+  pendulum instead, within the room the cut leaves it, and leaves a hem alone that lies on a seated shin: how far
   the cloth stands off the shin at the bottom is read off the mesh, and is the angle the hem may hang off the shin
   before the leg takes it along (14° on the Wizard's robe, more on a full skirt). It sways behind the stride and comes
   to rest after it, hangs to the floor from a knee that is down, and does not go up with a heel as far as the shin does.

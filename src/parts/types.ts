@@ -296,9 +296,9 @@ export class Ctx {
     },
   });
   /** The skirts of the top and bottom built so far, in order (`skirt` adds its own), each with the rows and columns it was drawn in. */
-  hung: { slot: SlotId; shape: import('./util').SkirtOpts; lines: NonNullable<import('./util').SkirtOpts['on']> }[] = [];
+  hung: { slot: SlotId; shape: import('./util').SkirtOpts; lines: NonNullable<import('./util').SkirtOpts['on']>; keep?: number }[] = [];
   /** The skirts the part being built has drawn so far, each with its rows and columns: at low detail its trims lie on those (`skirt`). */
-  cut: { shape: import('./util').SkirtOpts; lines: NonNullable<import('./util').SkirtOpts['on']> }[] = [];
+  cut: { shape: import('./util').SkirtOpts; lines: NonNullable<import('./util').SkirtOpts['on']>; keep?: number }[] = [];
   /** Those skirts, for what hangs over them: an apron is cut to the same shape, so it depends on both parts and on how they hang. */
   get skirts(): Ctx['hung'] {
     this.reads.set('top', this.outfit.top);
