@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import type { ClipName, FaceName, FlexoidConfig, GestureOptions, Sight } from '../../src';
 import { handled } from '../../src';
-import { at, Cue, Place, say, shot, Show } from './cues';
+import { at, Cue, faceOf, say, shot, Show } from './cues';
 import type { Staged } from './scenes';
 import { box, cyl, floor, group, lit, mat, StageSet } from './set';
 
@@ -114,8 +114,6 @@ export class Gorge extends StageSet {
 }
 
 const HALF = Math.PI / 2;
-const vec = () => new THREE.Vector3();
-const eyes = (who: string, up = 0): Place => ((o) => (s: Show) => s.who[who].body.eyes(o).setY(o.y + up))(vec());
 
 export function gorge(set: Gorge): Staged {
   const B = (s: Show, who: string) => s.who[who].body;
@@ -158,7 +156,7 @@ export function gorge(set: Gorge): Staged {
   const after: Part = part([
     [0.2, (s) => (watch(s, 'wren', new THREE.Vector3(1.1, -6, 0)), B(s, 'wren').stand('HandsOnHips'))],
     [1.0, (s) => (s.speak('wren', "He'll climb out by spring. They always do."), s.cut({ name: 'down there', from: [-3.9, 2.5, 0.1], at: [1.1, -1.2, 0], fov: 42 }))],
-    [4.2, (s) => (s.cut({ name: 'next', from: [0.6, 1.25, 2.0], at: eyes('wren', -0.12), fov: 30 }), watch(s, 'wren', new THREE.Vector3(9, 1.4, 0)), face(s, 'wren', 'smile', 0.6))],
+    [4.2, (s) => (s.cut({ name: 'next', from: [0.6, 1.25, 2.0], at: faceOf('wren', -0.12), fov: 30 }), watch(s, 'wren', new THREE.Vector3(9, 1.4, 0)), face(s, 'wren', 'smile', 0.6))],
     [5.2, (s) => (s.speak('wren', 'Next!'), B(s, 'wren').stand('HandsClasped'), gesture(s, 'wren', 'Beckon'))],
     // (and the leaf is wound up again)
     [6.0, (s) => s.move(1.6, (u) => set.throw(1 - u, 1 - u), () => (set.open = false))],
@@ -179,16 +177,16 @@ export function gorge(set: Gorge): Staged {
     watch(s, 'wren', set.grip);
   };
   const refuse: Part = part([
-    [0.3, (s) => (B(s, 'gord').stand('ArmsCrossed'), s.cut({ name: 'the big one', from: [-1.2, 0.7, 0.45], at: eyes('gord', -0.4), fov: 42 }))],
+    [0.3, (s) => (B(s, 'gord').stand('ArmsCrossed'), s.cut({ name: 'the big one', from: [-1.2, 0.7, 0.45], at: faceOf('gord', -0.4), fov: 42 }))],
     [1.0, (s) => (s.speak('gord', "I don't pay tolls."), watch(s, 'gord', 'wren'))],
-    [3.2, (s) => (s.cut({ name: 'everybody pays', from: [-2.6, 1.3, 1.6], at: eyes('wren', -0.1), fov: 28 }), s.speak('wren', 'Everybody pays.'), gesture(s, 'wren', null))],
-    [5.4, (s) => (s.cut({ name: 'who collects', from: [-3.4, 1.4, 0.4], at: eyes('gord', -0.25), fov: 22 }), s.speak('gord', 'And who collects? You?'), B(s, 'gord').stand('HandsOnHips'), gesture(s, 'gord', 'Laugh', { loop: true }), face(s, 'gord', 'laugh'))],
-    [8.0, (s) => (s.cut({ name: 'the bridge does', from: [-2.6, 1.3, 1.6], at: eyes('wren', -0.1), fov: 28 }), s.speak('wren', 'No. The bridge does.'), face(s, 'wren', 'smile', 0.5))],
+    [3.2, (s) => (s.cut({ name: 'everybody pays', from: [-2.6, 1.3, 1.6], at: faceOf('wren', -0.1), fov: 28 }), s.speak('wren', 'Everybody pays.'), gesture(s, 'wren', null))],
+    [5.4, (s) => (s.cut({ name: 'who collects', from: [-3.4, 1.4, 0.4], at: faceOf('gord', -0.25), fov: 22 }), s.speak('gord', 'And who collects? You?'), B(s, 'gord').stand('HandsOnHips'), gesture(s, 'gord', 'Laugh', { loop: true }), face(s, 'gord', 'laugh'))],
+    [8.0, (s) => (s.cut({ name: 'the bridge does', from: [-2.6, 1.3, 1.6], at: faceOf('wren', -0.1), fov: 28 }), s.speak('wren', 'No. The bridge does.'), face(s, 'wren', 'smile', 0.5))],
     [9.6, (s) => pull(s)],
   ]);
   // ---- 2. one who will not ----
   const comes: Part = part([
-    [0, (s) => (B(s, 'gord').goTo(STOP, 0, { straight: true, face: -HALF, then: () => refuse(s) }), s.cut({ name: 'somebody big', from: [-3.2, 1.1, 0.25], at: eyes('gord', -0.55), fov: 24 }))],
+    [0, (s) => (B(s, 'gord').goTo(STOP, 0, { straight: true, face: -HALF, then: () => refuse(s) }), s.cut({ name: 'somebody big', from: [-3.2, 1.1, 0.25], at: faceOf('gord', -0.55), fov: 24 }))],
     [0.6, (s) => (watch(s, 'wren', 'gord'), face(s, 'wren', null))],
     [4.2, (s) => (s.speak('wren', "Toll's two coppers."), gesture(s, 'wren', 'Halt', { hold: 0.8 }))],
   ]);

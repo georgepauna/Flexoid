@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import type { BoneName, ClipName, FaceName, FlexoidConfig, GesturePart, Sight } from '../../src';
 import { clearView, closeUp, hanging, overShoulder, spot, twoShot } from '../../src';
-import { at, Cue, Place, Player, say, Shot, shot, Show } from './cues';
+import { at, Cue, faceOf, Place, Player, say, Shot, shot, Show } from './cues';
 import { COUNTER, Flat, ROOM, TABLE } from './flat';
 
 export const CASTING: Record<string, FlexoidConfig> = {
@@ -81,7 +81,6 @@ const CUP_DOWN = new THREE.Vector3(TABLE.x + 0.16, TABLE.h, TABLE.z - 0.25);
 // ---- places for the camera and for eyes ----
 const vec = () => new THREE.Vector3();
 /** Someone's eyes, or a little above or below them. */
-const eyes = (who: string, up = 0): Place => ((o) => (s: Show) => s.who[who].body.eyes(o).setY(o.y + up))(vec());
 const bone = (who: string, name: BoneName, up = 0): Place => ((o) => (s: Show) => s.who[who].actor.bone(name, o).setY(o.y + up))(vec());
 const resolve = (p: Place, s: Show, out: THREE.Vector3) => (Array.isArray(p) ? out.set(p[0], p[1], p[2]) : typeof p === 'function' ? out.copy(p(s)) : out.copy(p));
 /** A point between two places. */
@@ -187,7 +186,7 @@ export function breakfast(flat: Flat): { length: number; sheet: Cue[]; begin: (s
       watch(s, 'ollie', 'fenn');
       face(s, 'ollie', 'worried');
     }),
-    shot(6.4, { name: 'the room', from: [1.2, 1.5, 4.3], at: mid(eyes('marlow', -0.45), eyes('dex', -0.2), 0.5), fov: 34, lag: 0.5 }),
+    shot(6.4, { name: 'the room', from: [1.2, 1.5, 4.3], at: mid(faceOf('marlow', -0.45), faceOf('dex', -0.2), 0.5), fov: 34, lag: 0.5 }),
     // ---- 3. at the table ----
     shot(9.0, { name: 'Dex', frame: close('dex', { side: 22 }) }),
     say(9.1, 'dex', 'We, uh… we weren’t expecting anybody.'),
@@ -198,7 +197,7 @@ export function breakfast(flat: Flat): { length: number; sheet: Cue[]; begin: (s
     say(13.4, 'marlow', 'Is that breakfast?'),
     shot(13.6, { name: 'the burger', from: [TABLE.x + 0.95, 1.12, TABLE.z + 0.75], at: [TABLE.x + 0.36, TABLE.h + 0.05, TABLE.z - 0.14], fov: 22, to: { from: [TABLE.x + 0.85, 1.08, TABLE.z + 0.62] } }),
     say(14.8, 'dex', 'It’s… yeah. It’s a burger.'),
-    shot(16.9, { name: 'Marlow helps himself', from: [TABLE.x - 0.75, 1.25, TABLE.z + 1.55], at: mid(eyes('marlow', -0.2), bone('dex', 'Head'), 0.3), fov: 30, lag: 0.4 }),
+    shot(16.9, { name: 'Marlow helps himself', from: [TABLE.x - 0.75, 1.25, TABLE.z + 1.55], at: mid(faceOf('marlow', -0.2), bone('dex', 'Head'), 0.3), fov: 30, lag: 0.4 }),
     say(17.0, 'marlow', 'May I?'),
     // (the hand goes to it, has it, it is eaten, and a while after it is put back: no cue at a guessed time)
     at(17.2, (s) => {
@@ -211,7 +210,7 @@ export function breakfast(flat: Flat): { length: number; sheet: Cue[]; begin: (s
     at(20.9, (s) => face(s, 'marlow', 'smile', 0.8)),
     // ---- 4. the other one goes to the cupboard ----
     at(21.2, (s) => (B(s, 'fenn').goTo(MARK.fennCounter[0], MARK.fennCounter[1], { face: Math.PI }), watch(s, 'fenn', 'sam'), watch(s, 'sam', 'fenn'), face(s, 'sam', 'fear', 0.6))),
-    shot(21.8, { name: 'Fenn crosses', from: [1.5, 1.35, 2.9], at: eyes('fenn', -0.3), fov: 36, lag: 0.25 }),
+    shot(21.8, { name: 'Fenn crosses', from: [1.5, 1.35, 2.9], at: faceOf('fenn', -0.3), fov: 36, lag: 0.25 }),
     at(23.1, (s) => watch(s, 'fenn', null)),
     shot(24.8, { name: 'something to drink', frame: both('marlow', 'dex', { fov: 34 }) }),
     say(24.9, 'marlow', 'And something to wash it down.'),
@@ -259,7 +258,7 @@ export function breakfast(flat: Flat): { length: number; sheet: Cue[]; begin: (s
     at(44.6, (s) => (gesture(s, 'marlow', 'Halt'), gesture(s, 'marlow', 'ShakeHead'))),
     say(44.9, 'marlow', 'Did I ask you to explain?'),
     // ---- 7. the one on the couch ----
-    shot(46.8, { name: 'Ollie', from: [-0.7, 1.25, 1.7], at: mid(eyes('ollie', -0.12), bat, 0.3), fov: 36, to: { from: [-0.9, 1.2, 1.5] } }),
+    shot(46.8, { name: 'Ollie', from: [-0.7, 1.25, 1.7], at: mid(faceOf('ollie', -0.12), bat, 0.3), fov: 36, to: { from: [-0.9, 1.2, 1.5] } }),
     at(46.9, (s) => (B(s, 'ollie').reach('L', flat.bat, { ease: 1.1 }), watch(s, 'ollie', 'marlow'), face(s, 'ollie', 'wary'))),
     at(47.7, (s) => B(s, 'fenn').turnTo(B(s, 'ollie'), () => (B(s, 'fenn').play('DrawPistol'), watch(s, 'fenn', 'ollie', true), face(s, 'fenn', 'stern')))),
     shot(48.7, { name: 'Fenn', frame: past('ollie', 'fenn', { size: 'waist' }) }),

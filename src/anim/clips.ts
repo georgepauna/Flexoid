@@ -70,8 +70,8 @@ const WALK: PoseFn = (() => {
   };
 })();
 const HOP = leapFrom({ gait: WALK, stride: 1.04, off: 0.46, down: 0.6, air: 0.3, load: 0.16, give: 0.08, high: 0 });
-const LEAP = leapFrom({ gait: RUN, stride: 0.76, off: 0.25, down: 0.25, air: 0.44 });
-const BOUND = leapFrom({ gait: SPRINT, stride: 0.64, off: 0.206, down: 0.206, air: 0.44, give: 0.04, high: 0.05 });
+const LEAP = leapFrom({ gait: RUN, stride: 0.76, off: 0.25, down: 0.25, air: 0.44, thrown: 0.7 });
+const BOUND = leapFrom({ gait: SPRINT, stride: 0.64, off: 0.206, down: 0.206, air: 0.44, give: 0.04, high: 0.05, thrown: 1 });
 
 const BASICS: Record<string, ClipDef> = {
   TPose: {

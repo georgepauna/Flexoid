@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import type { ClipName, FaceName, FlexoidConfig, GestureOptions, Sight } from '../../src';
 import { handled } from '../../src';
-import { at, Cue, Place, say, shot, Show } from './cues';
+import { at, Cue, faceOf, say, shot, Show } from './cues';
 import type { Staged } from './scenes';
 import { box, cyl, floor, group, lit, mat, StageSet } from './set';
 
@@ -88,8 +88,6 @@ export class Roofs extends StageSet {
 }
 
 const HALF = Math.PI / 2;
-const vec = () => new THREE.Vector3();
-const eyes = (who: string, up = 0): Place => ((o) => (s: Show) => s.who[who].body.eyes(o).setY(o.y + up))(vec());
 
 export function roofs(set: Roofs): Staged {
   const B = (s: Show, who: string) => s.who[who].body;
@@ -122,7 +120,7 @@ export function roofs(set: Roofs): Staged {
     said = there = false;
     // each leap is cut to as it is pushed off for; and when the second of them is over, she goes on
     s.hear((e, who) => {
-      if (e.kind === 'leapt' && who === 'vesper') s.cut({ name: 'the leap', from: [0.3, 5.5, 6.4], at: [0, 5.3, 0], fov: 40 });
+      if (e.kind === 'leapt' && who === 'vesper') s.cut({ name: 'the leap', from: [0.4, 4.9, 6.0], at: [-0.9, 5.55, 0], fov: 32, to: { at: [1.4, 5.45, 0] }, over: 0.8 });
       if (e.kind === 'leapt' && who === 'finch') s.cut({ name: 'and Finch', from: [5.2, 5.7, 2.4], at: [-0.2, 5.3, 0.2], fov: 44 }), descend(s);
     });
   };
@@ -132,7 +130,7 @@ export function roofs(set: Roofs): Staged {
 
   // ---- 4. the call ----
   const handed: Part = part([
-    [0, (s) => (gesture(s, 'finch', 'Phone', { loop: true }), watch(s, 'finch', null), face(s, 'finch', 'curious'), B(s, 'vesper').goTo(21, 2.5, { straight: true }), s.cut({ name: 'Finch listens', from: [BOX.x - 1.0, 1.5, BOX.z + 2.9], at: eyes('finch', -0.1), fov: 26 }))],
+    [0, (s) => (gesture(s, 'finch', 'Phone', { loop: true }), watch(s, 'finch', null), face(s, 'finch', 'curious'), B(s, 'vesper').goTo(21, 2.5, { straight: true }), s.cut({ name: 'Finch listens', from: [BOX.x - 1.0, 1.5, BOX.z + 2.9], at: faceOf('finch', -0.1), fov: 26 }))],
     [0.6, (s) => B(s, 'finch').turnTo(0.25)],
     [1.8, (s) => (s.speak('finch', 'Hello? …Mum?'), face(s, 'finch', 'surprise', 0.8))],
     [4.2, (s) => (s.speak('finch', 'No. No, I am at work.'), face(s, 'finch', 'worried', 0.6), B(s, 'holt').place(9.2, 4.6, HALF).goTo(BY.x - 0.9, BY.z + 1.3, { pace: 'Jog', face: B(s, 'finch') }))],
@@ -150,7 +148,7 @@ export function roofs(set: Roofs): Staged {
     [7.6, (s) => ((said = true), meet(s))],
   ]);
   const caught: Part = part([
-    [0, (s) => (watch(s, 'vesper', 'finch'), B(s, 'vesper').turnTo(B(s, 'finch')), s.cut({ name: 'out of breath', from: [BOX.x + 1.2, 1.45, BOX.z + 2.9], at: eyes('finch', -0.2), fov: 30 }))],
+    [0, (s) => (watch(s, 'vesper', 'finch'), B(s, 'vesper').turnTo(B(s, 'finch')), s.cut({ name: 'out of breath', from: [BOX.x + 1.2, 1.45, BOX.z + 2.9], at: faceOf('finch', -0.2), fov: 30 }))],
     [1.0, (s) => s.speak('finch', 'You… are… coming… with…')],
     [3.4, (s) => (gesture(s, 'vesper', null), s.cut({ name: 'for you', from: [BOX.x - 1.4, 1.45, BOX.z + 3.1], at: [BOX.x - 0.5, 1.3, BOX.z + 0.5], fov: 30 }))],
     [3.8, (s) => (s.speak('vesper', "It's for you."), gesture(s, 'finch', null), B(s, 'vesper').give('R', B(s, 'finch'), { hand: 'R', ease: 0.55, then: () => handed(s), fail: () => handed(s) }))],
@@ -161,7 +159,7 @@ export function roofs(set: Roofs): Staged {
   ]);
   const after: Part = part([
     [0.2, (s) => (watch(s, 'finch', new THREE.Vector3(10.5, 1.5, 0)), face(s, 'finch', 'worried'))],
-    [1.4, (s) => (s.speak('finch', 'Oh, come on.'), s.cut({ name: 'Finch at the edge', from: [8.4, 5.3, 3.4], at: eyes('finch', -0.3), fov: 36 }))],
+    [1.4, (s) => (s.speak('finch', 'Oh, come on.'), s.cut({ name: 'Finch at the edge', from: [8.4, 5.3, 3.4], at: faceOf('finch', -0.3), fov: 36 }))],
     [3.4, (s) => (face(s, 'finch', 'effort'), watch(s, 'finch', null), s.cut({ name: 'after her', from: [13.6, 2.6, 6.8], at: [9.6, 2.3, 0], fov: 42 }), B(s, 'finch').goTo(BY.x, BY.z, { pace: 'Jog', straight: true, face: B(s, 'vesper'), then: () => ((there = true), gesture(s, 'finch', 'Tired', { loop: true }), face(s, 'finch', 'tired'), watch(s, 'finch', 'vesper'), meet(s)) }))],
   ]);
   // ---- 2. the gap: one of the watch stops at it, the other goes back for a run at it ----
@@ -173,7 +171,7 @@ export function roofs(set: Roofs): Staged {
   ]);
   const run: Part = part([
     [0, (s) => (s.speak('vesper', 'No.'), face(s, 'vesper', 'smug'))],
-    [0.9, (s) => (watch(s, 'vesper', null), face(s, 'vesper', 'focus'), B(s, 'vesper').goTo(5.6, -0.3, { pace: 'Sprint', straight: true, then: () => (B(s, 'vesper').turnTo(-HALF), watch(s, 'vesper', 'finch'), face(s, 'vesper', 'smile', 0.5)) }), s.cut({ name: 'she runs', from: [-1.2, 5.4, 6.6], at: eyes('vesper', -0.5), fov: 44, lag: 0.25 }))],
+    [0.9, (s) => (watch(s, 'vesper', null), face(s, 'vesper', 'focus'), B(s, 'vesper').goTo(5.6, -0.3, { pace: 'Sprint', straight: true, then: () => (B(s, 'vesper').turnTo(-HALF), watch(s, 'vesper', 'finch'), face(s, 'vesper', 'smile', 0.5)) }), s.cut({ name: 'she runs', from: [-1.2, 5.4, 6.6], at: faceOf('vesper', -0.5), fov: 44, lag: 0.25 }))],
     [1.3, (s) => (s.speak('holt', 'Oi!'), B(s, 'holt').goTo(-2.5, -0.5, { pace: 'Run', straight: true, face: HALF, then: () => balk(s) }), B(s, 'finch').goTo(-2.4, 0.7, { pace: 'Run', straight: true, face: HALF }))],
   ]);
   // ---- 1. the roof ----
@@ -183,7 +181,7 @@ export function roofs(set: Roofs): Staged {
   ]);
   const stay: Part = part([
     [0, (s) => (s.speak('holt', 'You! Stay where you are!'), gesture(s, 'holt', 'Point', { hold: 0.6 }), watch(s, 'holt', 'vesper'), watch(s, 'finch', 'vesper'), B(s, 'vesper').turnTo(B(s, 'holt')), watch(s, 'vesper', 'holt'))],
-    [2.2, (s) => (s.cut({ name: 'she looks at the gap', from: [-2.2, 5.8, 0.5], at: eyes('vesper', -0.1), fov: 30 }), watch(s, 'vesper', new THREE.Vector3(2.5, 4.6, 0)), B(s, 'vesper').turnTo(HALF))],
+    [2.2, (s) => (s.cut({ name: 'she looks at the gap', from: [-2.2, 5.8, 0.5], at: faceOf('vesper', -0.1), fov: 30 }), watch(s, 'vesper', new THREE.Vector3(2.5, 4.6, 0)), B(s, 'vesper').turnTo(HALF))],
     [4.2, (s) => (watch(s, 'vesper', 'holt'), gesture(s, 'holt', null), run(s))],
   ]);
 

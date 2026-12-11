@@ -4,6 +4,8 @@ import type { Flexoid, PlayOptions } from './Flexoid';
 
 /** A gait and the jump that is taken out of it without stopping. */
 const LEAPS: Partial<Record<ClipName, ClipName>> = { Walk: 'Hop', Jog: 'Leap', Run: 'Leap', Sprint: 'Bound' };
+/** How much longer than its clip has it a leap may be in the air, to get further (`leap(far)`): past that no body throws itself. */
+const HANG = 1.6, G = 9.81;
 
 export interface LocomotionOptions {
   /** The gaits it goes through, slowest first. Default: Walk, Jog, Run, Sprint. */
@@ -18,8 +20,8 @@ export interface LocomotionOptions {
  * Getting about at any speed without a break in the step: give it the speed you want each frame and move the character
  * at the speed it gives back. It picks the gait for that speed, plays it faster or slower to fit, and changes from one
  * gait to the next at the same moment of the stride, so no foot is ever jerked to another place. `leap()` takes a jump out
- * of whatever gait it is in, off the foot that is on the ground, and comes back into the gait in step; `roll()` goes over
- * the shoulders and up into it again. The speeds are this body's own (`getClip(name).userData.speed`: the old and the
+ * of whatever gait it is in, off the foot that is on the ground, and comes back into the gait in step (`leap(3)`: one that
+ * flies three metres, and goes as high as that takes: see `rise`); `roll()` goes over the shoulders and up into it again. The speeds are this body's own (`getClip(name).userData.speed`: the old and the
  * heavy make less of each gait), in metres a second for a figure of its height.
  *
  *     const go = new Locomotion(flexoid);
@@ -35,6 +37,12 @@ export class Locomotion {
   airborne = false;
   /** In a leap with both feet off the ground: the seconds until one comes down. 0 otherwise. */
   flight = 0;
+  /**
+   * In a leap that flies further than its clip does (`leap(far)`): how far the body is above where the clip has it at
+   * this moment, metres. It goes no faster through the air than it ran, so it is up for longer, and a thing that is up
+   * for longer has been thrown higher: add this to the height the character is at. 0 otherwise.
+   */
+  rise = 0;
   /** The speed over the ground the feet are drawn for at this moment. */
   speed = 0;
   /**
@@ -47,6 +55,9 @@ export class Locomotion {
   private mirrored = false;
   private asked: 'leap' | 'roll' | null = null;
   private patience = 0;
+  private far = 0;
+  private hang = 1;
+  private rate = 1;
   private play: NonNullable<LocomotionOptions['play']>;
 
   constructor(private flex: Flexoid, opts: LocomotionOptions = {}) {
@@ -63,9 +74,13 @@ export class Locomotion {
   get busy(): boolean {
     return this.doing !== 'gait';
   }
-  /** A jump at the next moment a foot can push off for it: within a fifth of a second. Standing, the jump on the spot. */
-  leap(): void {
-    if (!this.busy) (this.asked = 'leap'), (this.patience = 0.6);
+  /**
+   * A jump at the next moment a foot can push off for it: within a fifth of a second. Standing, the jump on the spot.
+   * `far`: the metres it has to fly, where that is more than the leap of its gait (`leapIn().air`, and no more than
+   * its `most`): it is in the air for as long as that takes at the speed it goes, and `rise` is how much higher.
+   */
+  leap(far = 0): void {
+    if (!this.busy) (this.asked = 'leap'), (this.patience = 0.6), (this.far = far);
   }
   roll(): void {
     if (!this.busy) (this.asked = 'roll'), (this.patience = 0.6);
@@ -77,17 +92,19 @@ export class Locomotion {
     this.doing = 'gait';
     this.asked = null;
     this.airborne = false;
-    this.flight = 0;
+    this.flight = this.rise = 0;
+    this.hang = 1;
     this.speed = 0;
   }
   /**
    * What a leap asked for now would be, in metres over the ground at the speed it goes: how far off its push-off is
    * (`to`), how far apart two chances to push off are (`step`: the feet come down where they come down, and a leap
    * begins on one of them; `own` of that is the leap's own run-up, which a shorter `stride` does not shorten), and how
-   * far it flies (`air`). Null where it is not in a gait that has a leap, or is in one. For whoever has an edge to
-   * leap from: asked while the push-off is still short of the edge and the one after is not.
+   * far it flies (`air`; `most`: at the furthest, asked for with `leap(far)`). Null where it is not in a gait that has a
+   * leap, or is in one. For whoever has an edge to leap from: asked while the push-off is still short of the edge and
+   * the one after is not.
    */
-  leapIn(): { to: number; step: number; own: number; air: number } | null {
+  leapIn(): { to: number; step: number; own: number; air: number; most: number } | null {
     const a = this.action, gait = this.clip as ClipName, leap = LEAPS[gait];
     if (this.busy || !a || !leap || !this.gaits.includes(gait)) return null;
     const info = CLIP_INFO[leap], marks = info.marks ?? [], up = marks.find((m) => m.kind === 'leap')?.t, down = marks.find((m) => m.kind === 'land')?.t;
@@ -95,7 +112,7 @@ export class Locomotion {
     const stride = CLIP_INFO[(info.from as ClipName) ?? 'Run'].duration, off = up / stride - 0.04, into = this.phase() % 0.5, own = this.speedOf(leap);
     const half = (0.5 * a.getClip().duration * this.speed) / Math.max(a.timeScale, 1e-3);
     // (begun at once, the leap is joined where the stride is; else at the next foot down, from its beginning)
-    return { to: into < off ? (up - into * stride) * own : ((0.5 - into) / 0.5) * half + up * own, step: (1 - 2 * off) * half + off * stride * own, own: off * stride * own, air: (down - up) * own };
+    return { to: into < off ? (up - into * stride) * own : ((0.5 - into) / 0.5) * half + up * own, step: (1 - 2 * off) * half + off * stride * own, own: off * stride * own, air: (down - up) * own, most: HANG * (down - up) * own };
   }
 
   private start(name: ClipName, opts: PlayOptions): void {
@@ -125,14 +142,21 @@ export class Locomotion {
     if (this.busy && a) {
       const clip = a.getClip(), marks = CLIP_INFO[this.clip as ClipName].marks ?? [];
       const up = marks.find((m) => m.kind === 'leap')?.t, down = marks.find((m) => m.kind === 'land')?.t;
+      const flew = this.airborne;
       this.airborne = this.doing === 'leap' && up !== undefined && down !== undefined && a.time >= up && a.time < down;
-      this.flight = this.airborne ? (down! - a.time) / Math.max(a.timeScale, 1e-3) : 0;
+      // one that has further to fly than its clip does is up for as long as that takes: the clip is played that much
+      // slower while no foot is down, and the body is that much higher than the clip has it (a thrown thing's height)
+      if (this.airborne && !flew) this.hang = Math.min(Math.max(this.far / Math.max((down! - up!) * this.speedOf(this.clip as ClipName), 1e-3), 1), HANG);
+      const rate = (a.timeScale = this.rate / (this.airborne ? this.hang : 1)), now = this.airborne ? (Math.min(a.time + dt * rate, down!) - up!) / rate : 0;
+      this.flight = this.airborne ? (down! - a.time) / rate : 0;
+      this.rise = this.airborne ? 0.5 * G * (this.flex.rig.params.height / 1.75) * Math.max(0, 1 - rate * rate) * now * ((down! - up!) / rate - now) : 0;
       if (a.time < clip.duration - Math.max(dt * a.timeScale, 1e-3)) return this.speed;
       // done: into the gait where the clip leaves the feet
       const gait = want > 0.2 ? this.gaitFor(want) : this.idle, was = this.doing;
       this.doing = 'gait';
       this.airborne = false;
-      this.flight = 0;
+      this.flight = this.rise = 0;
+      this.hang = 1;
       if (gait === this.idle) this.start(gait, { fade: 0.25 });
       else this.start(gait, { fade: was === 'leap' ? 0.12 : 0.2, mirror: this.mirrored, at: 0 });
     }
@@ -143,7 +167,7 @@ export class Locomotion {
       this.doing = 'roll';
       this.mirrored = false;
       // rolled at the speed it came in with, as far as a roll can be hurried or held back
-      const own = this.speedOf('Roll'), rate = Math.min(Math.max(this.speed / own, 0.8), 1.3);
+      const own = this.speedOf('Roll'), rate = (this.rate = Math.min(Math.max(this.speed / own, 0.8), 1.3));
       this.start('Roll', { fade: 0.12, speed: rate });
       return (this.speed = own * rate);
     }
@@ -153,6 +177,8 @@ export class Locomotion {
         this.asked = null;
         this.doing = 'leap';
         this.mirrored = false;
+        this.rate = 1;
+        this.far = 0;
         this.start('Jump', { fade: 0.1 });
         return (this.speed = 0);
       }
@@ -163,7 +189,7 @@ export class Locomotion {
         const u = this.phase(), side = u >= 0.5;
         const into = u - (side ? 0.5 : 0);
         if (into < off) {
-          const rate = Math.min(Math.max(this.speed / Math.max(this.speedOf(leap), 0.1), 0.85), 1.15);
+          const rate = (this.rate = Math.min(Math.max(this.speed / Math.max(this.speedOf(leap), 0.1), 0.85), 1.15));
           this.asked = null;
           this.doing = 'leap';
           this.mirrored = side;

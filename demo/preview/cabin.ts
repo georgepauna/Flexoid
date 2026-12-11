@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import type { BoneName, ClipName, FaceName, FlexoidConfig, GestureOptions, Sight } from '../../src';
 import { handled, hanging } from '../../src';
-import { at, Cue, Place, Player, say, Shot, shot, Show } from './cues';
+import { at, Cue, faceOf, Place, Player, say, Shot, shot, Show } from './cues';
 import type { Staged } from './scenes';
 import { box, cyl, floor, group, lit, mat, StageSet, wall } from './set';
 
@@ -135,7 +135,6 @@ export class Cabin extends StageSet {
 }
 
 const vec = () => new THREE.Vector3();
-const eyes = (who: string, up = 0): Place => ((o) => (s: Show) => s.who[who].body.eyes(o).setY(o.y + up))(vec());
 const bone = (who: string, name: BoneName, up = 0): Place => ((o) => (s: Show) => s.who[who].actor.bone(name, o).setY(o.y + up))(vec());
 
 export function cabin(set: Cabin): Staged {
@@ -208,11 +207,11 @@ export function cabin(set: Cabin): Staged {
     [3.4, (s) => (B(s, 'mara').goTo(0, CABIN.front + 0.9, { straight: true }), B(s, 'jules').goTo(0, 1.6, { straight: true, face: Math.PI }))],
     [4.0, (s) => (face(s, 'ned', 'fear', 0.6), gesture(s, 'ned', 'Scared', { loop: true }), s.cut({ name: 'Ned', ...NED }))],
     [6.2, (s) => (s.speak('ned', 'Is it too late to take the train?'), watch(s, 'ned', 'jules'))],
-    [8.6, (s) => (gesture(s, 'ned', null), s.cut({ name: 'Jules', from: [-0.95, 1.58, -0.5], at: eyes('jules', -0.32), fov: 40 }), watch(s, 'jules', 'ned'), face(s, 'jules', 'smile'), gesture(s, 'jules', 'Nod'))],
+    [8.6, (s) => (gesture(s, 'ned', null), s.cut({ name: 'Jules', from: [-0.95, 1.58, -0.5], at: faceOf('jules', -0.32), fov: 40 }), watch(s, 'jules', 'ned'), face(s, 'jules', 'smile'), gesture(s, 'jules', 'Nod'))],
   ]);
   // ---- 4. phones away: the other one comes up the aisle ----
   const devices: Part = part([
-    [0, (s) => (s.speak('cabin', 'Phones and anything else with a screen go away for take-off.'), s.cut({ name: 'the aisle', from: [0.1, 1.6, 1.3], at: eyes('jules', -0.3), fov: 40, lag: 0.3 }), B(s, 'jules').goTo(0, -0.1, { straight: true, pace: 0.9, face: 2.26, then: () => phone(s) }), watch(s, 'jules', 'ivy'))],
+    [0, (s) => (s.speak('cabin', 'Phones and anything else with a screen go away for take-off.'), s.cut({ name: 'the aisle', from: [0.1, 1.6, 1.3], at: faceOf('jules', -0.3), fov: 40, lag: 0.3 }), B(s, 'jules').goTo(0, -0.1, { straight: true, pace: 0.9, face: 2.26, then: () => phone(s) }), watch(s, 'jules', 'ivy'))],
   ]);
   const phone: Part = part([
     [0.3, (s) => s.cut({ name: 'Ivy', from: [0.25, 1.6, 0.55], at: bone('ivy', 'Head', -0.1), fov: 40 })],
@@ -225,7 +224,7 @@ export function cabin(set: Cabin): Staged {
   ]);
   // ---- 3. the vest ----
   const vest: Part = part([
-    [0, (s) => (s.speak('cabin', 'Your life vest is under your seat.'), s.cut({ name: 'the vest', from: [-0.5, 1.45, 0.7], at: eyes('mara', -0.4), fov: 48 }))],
+    [0, (s) => (s.speak('cabin', 'Your life vest is under your seat.'), s.cut({ name: 'the vest', from: [-0.5, 1.45, 0.7], at: faceOf('mara', -0.4), fov: 48 }))],
     [0.3, (s) => B(s, 'mara').take('R', set.vest, { ease: 0.6, keep: hanging, then: () => B(s, 'mara').reach('R', before('mara', -0.2, 0.42, 0.3), { ease: 0.6 }) })],
     [2.9, (s) => s.speak('cabin', 'Over your head, and the strap round your waist.')],
     [3.2, (s) => (B(s, 'mara').point('L', () => set.vest.localToWorld(vec().set(0, -0.3, 0.04)), { hand: 'open', palm: 'in' }), watch(s, 'mara', set.vest))],
@@ -235,13 +234,13 @@ export function cabin(set: Cabin): Staged {
   ]);
   // ---- 2. the mask ----
   const mask: Part = part([
-    [0, (s) => (s.speak('cabin', 'If the cabin loses pressure, a mask will drop from above you.'), s.cut({ name: 'the mask', from: [0.9, 1.55, -0.1], at: eyes('mara', 0.05), fov: 30 }))],
+    [0, (s) => (s.speak('cabin', 'If the cabin loses pressure, a mask will drop from above you.'), s.cut({ name: 'the mask', from: [0.9, 1.55, -0.1], at: faceOf('mara', 0.05), fov: 30 }))],
     [1.6, (s) => ((set.mask.visible = true), s.move(0.5, (u) => set.mask.position.lerpVectors(set.maskUp, set.maskDown, u)), watch(s, 'mara', set.mask), face(s, 'bo', 'ooh'))],
     // (held to the face for as long as it takes to say so: the clip that takes a hand to the mouth, stopped there)
     [3.0, (s) => B(s, 'mara').take('R', set.mask, { ease: 0.5, then: () => (watch(s, 'mara', null), gesture(s, 'mara', 'Drink', { part: 'R', hold: 1.3 })) })],
     [3.4, (s) => s.speak('cabin', 'Pull it down, hold it over your nose and mouth, and breathe.')],
     [7.0, (s) => (s.speak('cabin', 'Your own first. Then the one beside you.'), s.cut({ name: 'the one beside you', from: [0, 1.3, 1.25], at: [0, 0.98, 0.3], fov: 62 }), watch(s, 'ned', 'gus'), face(s, 'ned', 'doubt'))],
-    [9.6, (s) => (watch(s, 'ned', 'mara'), s.cut({ name: 'and away', from: [0.9, 1.55, -0.1], at: eyes('mara', 0.05), fov: 30 }), gesture(s, 'mara', null, { part: 'R' }))],
+    [9.6, (s) => (watch(s, 'ned', 'mara'), s.cut({ name: 'and away', from: [0.9, 1.55, -0.1], at: faceOf('mara', 0.05), fov: 30 }), gesture(s, 'mara', null, { part: 'R' }))],
     [10.2, (s) => B(s, 'mara').put('R', set.maskDown, { ease: 0.5, then: () => (s.move(0.5, (u) => set.mask.position.lerpVectors(set.maskDown, set.maskUp, u), () => (set.mask.visible = false)), s.wait(0.9, () => vest(s))) })],
   ]);
   // ---- 1b. the exits ----
@@ -252,7 +251,7 @@ export function cabin(set: Cabin): Staged {
     // (the ones named L are on the side of her own left hand: she faces the tail, and Bo the other way)
     [1.8, (s) => (s.speak('cabin', 'Two behind you…'), show2(s, 'mara', exits.rearL, exits.rearR))],
     [2.4, (s) => (show2(s, 'bo', exits.frontR, exits.frontL), face(s, 'bo', 'grin'))],
-    [4.2, (s) => (s.speak('cabin', 'two over the wings…'), show2(s, 'mara', exits.wingL, exits.wingR), s.cut({ name: 'over the wings', from: [-0.6, 1.5, -0.6], at: eyes('mara', -0.15), fov: 36 }))],
+    [4.2, (s) => (s.speak('cabin', 'two over the wings…'), show2(s, 'mara', exits.wingL, exits.wingR), s.cut({ name: 'over the wings', from: [-0.6, 1.5, -0.6], at: faceOf('mara', -0.15), fov: 36 }))],
     [6.6, (s) => (s.speak('cabin', 'and two at the front. Find yours now. It may be behind you.'), show2(s, 'mara', exits.frontL, exits.frontR))],
     [7.2, (s) => (s.cut({ name: 'Bo shows the way', from: [0.08, 1.2, -0.72], at: bone('bo', 'Head', -0.08), fov: 42 }), watch(s, 'nan', 'bo'), face(s, 'nan', 'smile', 0.6))],
     [9.4, (s) => (watch(s, 'ned', new THREE.Vector3(0, 1.2, C.back)), face(s, 'ned', 'worried'), s.cut({ name: 'Ned looks', ...NED }))],
@@ -263,7 +262,7 @@ export function cabin(set: Cabin): Staged {
   const belt: Part = (s) => {
     const mara = B(s, 'mara');
     s.speak('cabin', 'Your seat belt. The flat end goes into the buckle.');
-    const wide: Shot = { name: 'the belt', from: [0.42, 1.5, 0.5], at: eyes('mara', -0.25), fov: 46 };
+    const wide: Shot = { name: 'the belt', from: [0.42, 1.5, 0.5], at: faceOf('mara', -0.25), fov: 46 };
     s.cut(wide);
     let have = 0;
     const apart = () => (mara.reach('L', before('mara', 0.1, 0.1, 0.32), { ease: 0.45, by: 'tip' }), mara.reach('R', before('mara', -0.1, 0.1, 0.32), { ease: 0.45, by: 'tip' }));

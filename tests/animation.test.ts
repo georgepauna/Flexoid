@@ -1959,6 +1959,45 @@ describe('getting about', () => {
     expect(go.clip).toBe('Jump');
     expect(go.speed).toBe(0);
   });
+
+  it('a leap that has further to fly is up for as long as that takes at the speed it goes, and as much higher as that asks', () => {
+    const f = new Flexoid(), go = new Locomotion(f), DT = 1 / 120;
+    const fly = (far?: (air: number) => number) => {
+      for (let t = 0; t < 1.5; t += DT) (go.update(DT, 5.3), f.update(DT));
+      expect(go.clip).toBe('Sprint');
+      const In = go.leapIn()!;
+      go.leap(far?.(In.air));
+      let t = 0, way = 0, rise = 0, drops = 0, was = 0, vy = 0, fast = 0, done = false;
+      for (let i = 0; i < 360 && !done; i++) {
+        const speed = go.update(DT, 5.3), y = (go.rise - was) / DT;
+        f.update(DT);
+        if (go.airborne) (t += DT), (way += speed * DT), (rise = Math.max(rise, go.rise)), (fast = Math.max(fast, speed));
+        if (go.airborne && y < 0 && vy < 0) drops = Math.max(drops, (vy - y) / DT);
+        (was = go.rise), (vy = go.airborne ? y : 0);
+        done = t > 0 && !go.busy;
+      }
+      expect(done).toBe(true);
+      expect(go.rise).toBe(0);
+      return { t, way, rise, fast, drops, In };
+    };
+    const own = fly(), far = fly((air) => 1.4 * air), most = fly((air) => 3 * air);
+    // as its clip has it: as far as the gait leaps, and no higher than the clip
+    expect(own.way).toBeGreaterThan(0.9 * own.In.air);
+    expect(own.way).toBeLessThan(1.1 * own.In.air);
+    expect(own.rise).toBeLessThan(1e-6);
+    // further: as far as asked, in as much longer, at the speed it ran
+    expect(far.way / own.way).toBeGreaterThan(1.33);
+    expect(far.way / own.way).toBeLessThan(1.47);
+    expect(far.fast).toBeCloseTo(own.fast, 6);
+    // and higher by what a thing thrown for that long goes over one thrown for the clip's time, coming down as one does
+    expect(far.rise).toBeGreaterThan((9.81 / 8) * (far.t ** 2 - own.t ** 2) - 0.02);
+    expect(far.rise).toBeLessThan((9.81 / 8) * (far.t ** 2 - own.t ** 2) + 0.02);
+    expect(far.drops).toBeLessThan(9.81);
+    // no further than a body throws itself
+    expect(most.way).toBeGreaterThan(0.95 * most.In.most);
+    expect(most.way).toBeLessThan(1.05 * most.In.most);
+    expect(most.In.most / most.In.air).toBeCloseTo(1.6, 6);
+  });
 });
 
 describe('several gestures at once', () => {

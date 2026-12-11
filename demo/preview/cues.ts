@@ -45,7 +45,15 @@ export const at = (t: number, run: (show: Show) => void): Cue => ({ t, run });
 /** A line: on the screen, and said by the mouth of whoever has it, as long as its words take (or the `seconds` given). */
 export const say = (t: number, who: string, text: string, seconds?: number): Cue => ({ t, say: { who, text, for: seconds } });
 
+/**
+ * Someone's face, for a camera to be aimed at (and `up` metres over it): where the head is carried, not where it is
+ * in the middle of a nod (`Performer.head`). Aimed at the eyes themselves, a shot shakes with every shake of the head.
+ */
+export const faceOf = (who: string, up = 0): Place => ((o) => (s: Show) => s.who[who].body.head(o).setY(o.y + up))(new THREE.Vector3());
+
 const smooth = (u: number) => u * u * (3 - 2 * u);
+/** The room a shot leaves what it is aimed at before it follows: as far as a body sways where it stands, metres, and where the picture holds more, that share of how high it is there. */
+const SWAY = [0.05, 0.05];
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 
 export class Show {
@@ -68,6 +76,7 @@ export class Show {
   private moves: { t: number; len: number; fn: (u: number) => void; then?: () => void }[] = [];
   private heard: ((e: CastEvent, who: string) => void)[] = [];
   private framed: Framing = { from: new THREE.Vector3(), at: new THREE.Vector3(), fov: 30 };
+  private aim = new THREE.Vector3();
 
   /** `begin` puts everyone and everything where the scene finds them; it is called again at every restart. */
   constructor(readonly cast: Cast, players: Player[], sheet: Cue[], readonly length: number, private begin: (show: Show) => void) {
@@ -170,7 +179,8 @@ export class Show {
     const s = cue.shot, over = s.over ?? (shots[i + 1]?.t ?? this.length) - cue.t, u = smooth(THREE.MathUtils.clamp((this.time - cue.t) / Math.max(over, 1e-3), 0, 1));
     // a cut is there at once; within a shot what moves is followed a little behind, as an operator does
     const lag = s.lag ?? 0.15, k = i !== v.shot || lag <= 0 || dt <= 0 ? 1 : 1 - Math.exp(-dt / lag);
-    if (i !== v.shot) this.framed.side = undefined;
+    const cut = i !== v.shot;
+    if (cut) this.framed.side = this.framed.yaw = this.framed.held = undefined;
     const f = s.frame?.(this, this.framed), fov = f ? f.fov : s.fov ?? 30;
     if (f) v.from.lerp(f.from, k);
     else {
@@ -182,6 +192,10 @@ export class Show {
     else {
       this.place(s.at!, _a);
       if (s.to?.at) _a.lerp(this.place(s.to.at, _b), u);
+      // a thing looked at that moves (someone's face) is left the room a body sways in where it stands, and followed
+      // only once it is out of that: the picture does not tremble with whoever it is on (the framings do the same)
+      const far = typeof s.at === 'function' && !cut ? this.aim.distanceTo(_a) : 0, room = Math.max(SWAY[0], SWAY[1] * 2 * v.from.distanceTo(_a) * Math.tan((fov * Math.PI) / 360));
+      if (typeof s.at === 'function') _a.copy(far > room ? this.aim.lerp(_a, 1 - room / far) : cut ? this.aim.copy(_a) : this.aim);
     }
     v.at.lerp(_a, k);
     v.fov = THREE.MathUtils.lerp(fov, s.to?.fov ?? fov, u);

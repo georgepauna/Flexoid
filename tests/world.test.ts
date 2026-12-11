@@ -124,6 +124,29 @@ describe('a flexoid in the world', () => {
     }
   });
 
+  it('steps down a step, and puts no foot down a drop: over a gap the feet stay where the clip has them', () => {
+    // (the body is kept level by whoever moves it: a step down takes the foot down, a pit under it does not)
+    const walk = (deep: number) => {
+      const f = new Flexoid(PRESETS.Scrapper), go = new Locomotion(f), feet = new Planter(f, { ground: (_x, z) => (z > 2 && z < 3.2 ? -deep : 0) });
+      let low = 0, sunk = 0;
+      for (let i = 0; i < 300; i++) {
+        f.object.position.z += go.update(DT, 1.3) * DT;
+        f.update(DT);
+        feet.update(DT);
+        f.object.updateMatrixWorld(true);
+        low = Math.min(low, at(f, 'LeftToes').y, at(f, 'RightToes').y);
+        sunk = Math.min(sunk, feet.sink);
+      }
+      expect(f.object.position.z).toBeGreaterThan(4);
+      return { low, sunk };
+    };
+    const step = walk(0.15), pit = walk(3);
+    expect(step.low).toBeLessThan(-0.1);
+    expect(step.sunk).toBeLessThan(-0.03);
+    expect(pit.low).toBeGreaterThan(-0.01);
+    expect(pit.sunk).toBeGreaterThan(-0.005);
+  });
+
   it('knows a flight of stairs: the tread under a point, the line the body goes up, and where a foot fits', () => {
     const s: Stairs = { kind: 'stairs', origin: new Vector3(2, 0.5, 1), dir: new Vector3(0, 0, 1), rise: 0.17, run: 0.3, count: 5, width: 1.2 };
     expect(alongStairs(s, 2.2, 1.45)).toEqual([expect.closeTo(0.45), expect.closeTo(0.2)]);

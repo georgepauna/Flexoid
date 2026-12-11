@@ -74,6 +74,9 @@ for a foot left behind by `give` at most, and past that the foot is dragged; a f
 been left more than 11 cm behind (the body turned on the spot, a walk faded into a stand) is picked up and put down
 again, one foot at a time. The ground under each foot comes from `Terrain.ground` (the swinging foot looks ahead of its
 toes, so it clears a riser); the hips ride half-way between the two feet's heights and no higher than both legs reach.
+Ground further under the floor the clip stands on than a step goes down (`planter.drop`, 0.45 m at 1.75 m) is no
+ground to a foot: it stays where the clip has it (put down there, both legs went straight down into every gap the
+body was over), and whoever moves the character lets it fall.
 What a foot stands on carries it (`Terrain.motion`). With `planter.stairs` set, a foot that comes down is moved along
 the flight so heel and toes are on one tread (`onTread`), eased over a few frames.
 
@@ -614,9 +617,13 @@ high does to a body is the game's (`Balancer.land` weighs it, `Ragdoll` takes it
 On its way it **leaps** a gap it can get over (`leaps`, on by default): `Hop` at a walk, `Leap` at a jog or a run,
 `Bound` at a sprint, in stride (`Locomotion.leap`). The edge is looked for three strides ahead along the way. Seen
 that far off, the strides up to it are made shorter (never under half) so that the last foot comes down a hand's
-breadth short of the edge, as a runner's do; the leap goes from that foot, the body carried across at up to 1.6
-times its speed so that it comes down a foot's length past the far edge, and up or down to the far side's height as
-it flies (`leapt` as the foot leaves). So what is leapt depends on the pace it was sent at: about 0.3 m at a walk,
+breadth short of the edge, as a runner's do; the leap goes from that foot and comes down a foot's length past the
+far edge (`leapt` as the foot leaves). It goes no faster through the air than it ran: a gap wider than its gait
+leaps keeps it up for longer (`Locomotion.leap(far)`, to 1.6 times the clip's time in the air), and a body that is
+up for longer has been thrown higher, by as much as a thing thrown for that long (`Locomotion.rise`, which the
+performer adds to the straight way from the edge it left to the height of the far side). While it flies no foot is
+put anywhere: the legs are the clip's, which has a leap's own shape in the air (`leapFrom` with `thrown`). So what
+is leapt depends on the pace it was sent at: about 0.3 m at a walk,
 1.9 m at a run, 3.2 m at a sprint, for 1.75 m. A gap wider than that is not leapt: it runs on and falls, so whoever
 sends it over an edge sends it down, and a scene that wants a leap gives it the run-up and the pace (in the preview's
 rooftop scene the one who makes it sprints; the one who does not is told to stop at the edge). An edge the way ends
@@ -733,8 +740,16 @@ letters that are written together for one sound taken as one (`sh`, `ch`, `th`, 
 (drive `expression.mouth` from the sound for that).
 
 **The camera** (`src/world/shots.ts`). `closeUp`, `overShoulder` and `twoShot` give a `Framing` (`from`, `at`, `fov`)
-from where heads and shoulders are in that frame, so one shot holds a small body and a tall one, and one who gets up
-in the middle of it. `closeUp` stands in front of the head's own direction, turned `side` degrees, at the distance
+from where heads and shoulders are, so one shot holds a small body and a tall one, and one who gets up in the middle
+of it. A head is not taken as it is in that frame: a shot aimed at the eyes themselves, from in front of the head
+bone, shakes with every shake of the head and swings round whoever nods. `Performer.head()` is the eyes as the
+chest carries them and the look has turned them, with what the neck does besides followed over a second and more
+(a nod hardly, a head that stays bowed in the end), and `facing` the way the face is turned by the body and the
+look alone. And a `Framing` that is filled again is the same shot: each head it is set by is left the room a body
+sways in where it stands (3% of its height, or 7% of how high the picture is there) and followed only out of that,
+that far behind (`held`); the way the camera stood is kept while the face turns less than 50 degrees or the line
+between two less than 18, and brought after no further than that (`yaw`); the shoulder stays the same (`side`). A
+framing made anew begins a new shot. `closeUp` stands in front of the face (`facing`), turned `side` degrees, at the distance
 that makes the picture as tall as the `size` asks (`face` 0.21 of the body's height, `bust` 0.36, `waist` 0.6, `full`
 1.25). `overShoulder` stands, seen from above, on the line from the other's face through the shoulder and 0.55 m
 behind it, a little over the shoulder's top and only a little of the way the line goes up or down: straight down the

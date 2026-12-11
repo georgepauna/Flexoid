@@ -339,8 +339,6 @@ const TAU = Math.PI * 2, DEG = Math.PI / 180;
 const SHUFFLE = 14 * DEG;
 /** How far below it the ground may be and still be a step down, metres for a body of 1.75 m: past that it is a fall. And what falls, falls at this. */
 const DROP = 0.45, G = 9.81;
-/** How much faster than it runs a body goes through the air of a leap to clear a gap, at most. */
-const STRETCH = 1.6;
 const wrap = (a: number) => a - TAU * Math.round(a / TAU);
 const ease = (u: number) => u * u * (3 - 2 * u);
 const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _d = new Vector3(), _e = new Vector3();
@@ -728,6 +726,9 @@ export class Performer {
   every = 1;
   /** What the look is making of the head and the chest now, degrees: for whoever wants to see it. */
   readonly looks = { head: 0, down: 0, chest: 0 };
+  /** How far the eyes are from where a head straight on its neck would have them (`head`), as the root is turned and eased over a second and more; and where they were in the last frame. */
+  private headOff: Vector3 | null = null;
+  private eyesWere = new Vector3();
   private way: Vector3[] = [];
   private bound: { pace: ClipName | number; face: number | Sight | null; care: number; straight: boolean } | null = null;
   private spin: { from: number; by: number; t: number; len: number; clip: boolean } | null = null;
@@ -787,8 +788,8 @@ export class Performer {
   private air: { v: Vector3; from: number; t: number; clip: boolean; on: boolean } | null = null;
   /** Down from a fall on its way somewhere: the clip that takes the landing, after which it goes on. */
   private landing: AnimationAction | null = null;
-  /** A leap over a gap on its way: where it has to come down at the nearest, and how high the ground is there. */
-  private jump: { to: Vector3; off: boolean; t: number } | null = null;
+  /** A leap over a gap on its way: where it has to come down at the nearest and how high the ground is there, and the height it flies over (from where it pushed off to there). */
+  private jump: { to: Vector3; off: boolean; t: number; y: number } | null = null;
   /** Posed every few frames (`every`): its turn among the cast's, the time since it was last posed, and whether it ever was. */
   private turn: number;
   private unposed = 0;
@@ -833,6 +834,30 @@ export class Performer {
   /** Where its eyes are, in the scene. */
   eyes(out = new Vector3()): Vector3 {
     return this.flexoid.getBone('Head').localToWorld(out.copy(this.flexoid.expression.eyeAt));
+  }
+  /**
+   * Where its face is, for whoever films it: its eyes, without what the head does on its neck from one moment to the
+   * next. A shake of the head or a nod hardly moves this; a body that walks, leans, sits down or gets up does at
+   * once, and a head that stays bowed or turned draws it after over a second or two, so it is where the eyes are
+   * whenever the head is still. A camera aimed here holds one who acts and does not tremble with every nod, which
+   * one aimed at `eyes()` does: `closeUp`, `overShoulder` and `twoShot` are aimed here.
+   */
+  head(out = new Vector3()): Vector3 {
+    if (!this.headOff) return this.eyes(out);
+    return this.headStill(out).add(_hd.copy(this.headOff).applyQuaternion(this.root.getWorldQuaternion(_hq)));
+  }
+  /** Where the eyes would be with the head straight on its neck but for its look: carried by the chest, turned and bowed as far as the look has it. */
+  private headStill(out: Vector3): Vector3 {
+    const f = this.flexoid, at = f.getBone('Head').position;
+    _hd.copy(f.expression.eyeAt).applyAxisAngle(_hx, this.looks.down * DEG).applyAxisAngle(_hy, this.facing);
+    return f.getBone('Neck').getWorldPosition(out).add(_hd).add(_hd.copy(at).applyQuaternion(f.getBone('Chest').getWorldQuaternion(_hq)));
+  }
+  /**
+   * The way its face is turned, round the upright, radians: its body's way (`yaw`) and as far as its look has turned
+   * its head and chest to what it watches. Not what a clip does with the head: a shake of it is no turn.
+   */
+  get facing(): number {
+    return this.yaw + (this.looks.head + this.looks.chest) * DEG;
   }
 
   /** Put somewhere at a stroke, facing a way. `y` for a floor that is not at 0, or for the top of what it sits or lies on. */
@@ -1871,10 +1896,10 @@ export class Performer {
       let speed = this.legs.update(dt, fast ? 0 : asked * met.slow);
       const j = this.jump;
       if (j && this.legs.airborne) {
-        // over the gap: through the air as fast as takes it to the other side in the time the leap is up (no foot is
-        // down to slip), and no faster than a leap can be stretched: one that falls short comes down in the gap
-        if (!j.off) (j.off = true), this.cast.tell({ kind: 'leapt', who: this });
-        speed = Math.min(STRETCH * speed, Math.max(speed, Math.hypot(j.to.x - at.x, j.to.z - at.z) / Math.max(this.legs.flight, dt)));
+        // over the gap: the leap is up for as long as takes it to the other side at the speed it ran (`leap(far)`), and
+        // what is left of the way is fitted to what is left of that time (no foot is down to slip), by a little
+        if (!j.off) (j.off = true), (j.y = at.y), this.cast.tell({ kind: 'leapt', who: this });
+        speed = Math.min(1.15 * speed, Math.max(speed, Math.hypot(j.to.x - at.x, j.to.z - at.z) / Math.max(this.legs.flight, dt)));
       } else if (j && (j.off || (j.t += dt) > 0.8)) this.jump = null; // (down again; or the legs never found the foot for it)
       const go = fast ? 0 : Math.max(speed, Math.min(asked, 0.3 * K));
       room.going.set(Math.sin(this.yaw) * go, 0, Math.cos(this.yaw) * go);
@@ -1920,16 +1945,16 @@ export class Performer {
     // and the other side, as far over its edge as a foot is long: no further than a leap can be stretched
     const last = edge - by / 2, aim = last - by, x = aim - In.to;
     let far = edge + by;
-    while (far <= aim + STRETCH * In.air && down(far)) far += by;
+    while (far <= aim + In.most && down(far)) far += by;
     const to = far + 0.25 * K;
-    if (down(far) || to - aim > STRETCH * In.air || In.to > last) return void (legs.stride = 1);
+    if (down(far) || to - aim > In.most || In.to > last) return void (legs.stride = 1);
     // other feet come down before it: so many strides, each as much shorter as brings the last of them to the edge
     const n = Math.ceil(x / full), short = n > 0 ? (x / n - In.own) / gait : 0;
     if (short >= 0.5) return void (legs.stride = Math.min(1, short));
     // this is the last foot before it (as far short of the edge as it is, where it came on the gap too late to fit its strides)
-    if (to - In.to > STRETCH * In.air) return;
-    legs.leap();
-    this.jump = { to: new Vector3(at.x + sx * to, this.cast.terrain.ground(at.x + sx * to, at.z + cz * to, at.y), at.z + cz * to), off: false, t: 0 };
+    if (to - In.to > In.most) return;
+    legs.leap(to - In.to);
+    this.jump = { to: new Vector3(at.x + sx * to, this.cast.terrain.ground(at.x + sx * to, at.z + cz * to, at.y), at.z + cz * to), off: false, t: 0, y: at.y };
   }
 
   /** Whether the ground is gone under the length of its feet, and not only at the one place under its middle. */
@@ -2015,9 +2040,10 @@ export class Performer {
       const near = 0.17 * K, h = this.room.height, last = this.way.length <= 1;
       for (const o of this.solids()) keepOut(at, [o], this.holdOf(o, near, last), h);
       // on the ground: down a step with it, and up one. Over a gap in a leap, it comes to the height of the other
-      // side as it flies; with nothing under it otherwise, it falls
+      // side as it flies, as high above the straight way there as its time in the air has it thrown; with nothing
+      // under it otherwise, it falls
       const ground = this.cast.terrain.ground(at.x, at.z, at.y), j = this.jump, gone = at.y - ground > DROP * K;
-      if (j?.off && this.legs.airborne) at.y += (j.to.y - at.y) * Math.min(1, dt / Math.max(this.legs.flight, dt));
+      if (j?.off && this.legs.airborne) (j.y += (j.to.y - j.y) * Math.min(1, dt / Math.max(this.legs.flight, dt))), (at.y = j.y + this.legs.rise);
       else if (this.air || (gone && this.unfooted(DROP * K))) this.fall(dt, ground);
       // (a crack narrower than a foot is stood over)
       else if (!gone) at.y = ground;
@@ -2056,7 +2082,8 @@ export class Performer {
     f.update(dt);
     const fed = this.feeding(dt);
     this.feet.terrain = this.cast.terrain;
-    this.feet.on = !this.fixed && this.planting && every === 1 && !this.air;
+    // (in the air, of a fall or of a leap over a gap, no foot is put anywhere)
+    this.feet.on = !this.fixed && this.planting && every === 1 && !this.air && !(this.jump?.off && this.legs.airborne);
     this.feet.update(dt);
     this.root.updateWorldMatrix(true, false);
     // (a frame of no time, as while a game is paused, moves nothing on)
@@ -2121,6 +2148,14 @@ export class Performer {
     turnChest(f, this.root, small(met.turn + l.chest), small(met.lean));
     // (a trunk that bows to a thing has already taken the head that far down: the look is at the thing, not at the floor under it)
     turnHead(f, this.root, small(l.head), small(l.down + back * Math.cos(l.head * DEG)));
+    // where the face is for a camera (`head`): what the head does on its neck is followed slowly, a shake of it hardly
+    // (and at a stroke where the body was put somewhere, or posed anew)
+    f.getBone('Head').updateWorldMatrix(true, false);
+    const eyes = this.eyes(_he), from = this.root.worldToLocal(_hf.copy(eyes)), sudden = dt <= 0 || from.distanceTo(this.eyesWere) > 6 * dt;
+    const off = eyes.sub(this.headStill(_hs)).applyQuaternion(this.root.getWorldQuaternion(_hq).invert());
+    if (!this.headOff || sudden) (this.headOff ??= new Vector3()).copy(off);
+    else this.headOff.lerp(off, 1 - Math.exp(-dt / 1.2));
+    this.eyesWere.copy(from);
     for (const hand of HANDS) this.hand(hand, dt, fed[hand]);
     // a hand that is there says so; one that stays short of it is given up on, sooner where it was there and lost it
     for (const hand of HANDS) {
@@ -2629,6 +2664,7 @@ export const hanging: Keep = (thing, wants, out, by) => {
   return out;
 };
 const _kw = new Vector3(), _kd = new Vector3(), _kq = new Quaternion();
+const _hd = new Vector3(), _he = new Vector3(), _hf = new Vector3(), _hs = new Vector3(), _hq = new Quaternion(), _hx = new Vector3(1, 0, 0), _hy = new Vector3(0, 1, 0);
 /**
  * The furthest the trunk leans to what a hand is sent to, at the waist, radians: bowed to a thing down on a table or
  * the floor (about 46°), to one level with the shoulder (30°: leaning in), to one half an arm over the shoulder or

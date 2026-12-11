@@ -676,10 +676,12 @@ const speed = go.update(dt, wanted);          // picks the gait, fits its pace, 
 character.position.addScaledVector(forward, speed * dt);
 
 go.leap();   // a jump without stopping: Hop out of a walk, Leap out of a run, Bound out of a sprint; standing, Jump
+go.leap(3);  // one that flies 3 m: no faster than it runs, so longer in the air, and higher for it
+character.position.y = ground + go.rise;   // how much higher at this moment than its clip has it (0 in any other leap)
 go.roll();   // over the shoulders and up into the gait again
 go.airborne; // both feet off the ground in a leap
 go.flight;   // and the seconds of it still to come
-go.leapIn(); // asked now: metres to the push-off (`to`), between one chance and the next (`step`), and flown (`air`)
+go.leapIn(); // asked now: metres to the push-off (`to`), between one chance and the next (`step`), flown (`air`), and flown at the most (`most`)
 go.stride = 0.8;   // shorter strides at the same rate, to bring a foot down at an edge (a `Performer` does that by itself)
 ```
 
@@ -708,7 +710,7 @@ arms.take(crate, { kind: 'carry', size: new Vector3(0.5, 0.4, 0.4), mass: 25, at
 arms.put();
 ```
 
-`feet.stairs = flight` puts every step on a tread. `new LadderClimb(f, ladder)` and `new LedgeClimb(f)` give the place and the turn of the character while they run (`at`, `yaw`, `done`) and put hands and feet on the thing in `pose()`. A ledge under a fifth of the body's height is stepped onto, to about 0.6 hopped onto off the hands, to about 1.5 pulled up onto, the highest of them after a jump (`ledgeWay`). `docs/INTERACTION.md` has the order of calls and what each piece owns; the preview's World view has a ladder, five ledges and six things to carry.
+`feet.stairs = flight` puts every step on a tread. Ground lower under a foot than a step goes down (`feet.drop`, 0.45 m) is a drop and no foot is put down it: over a gap the feet stay where the clip has them. `new LadderClimb(f, ladder)` and `new LedgeClimb(f)` give the place and the turn of the character while they run (`at`, `yaw`, `done`) and put hands and feet on the thing in `pose()`. A ledge under a fifth of the body's height is stepped onto, to about 0.6 hopped onto off the hands, to about 1.5 pulled up onto, the highest of them after a jump (`ledgeWay`). `docs/INTERACTION.md` has the order of calls and what each piece owns; the preview's World view has a ladder, five ledges and six things to carry.
 
 What the world does back goes through two more pieces. A `Balancer` says what a blow, a wind or a drop does to a body, and a `Ragdoll` is the body when it has lost its feet:
 
@@ -772,17 +774,20 @@ Whatever takes time says when it is done: `then` on `goTo`, `turnTo`, `play`, `s
 
 The game owns its things. A cup on a table stays in the table's group while a hand has it: the cast puts it where the hand has it each frame through `cast.write` (give your own to move a physics body or a networked object as well; the object itself is to be there when it returns), and anything that moves it meanwhile, or takes it out of the scene, takes it out of the hand. Every hold that is told of ends in one `let`, whatever cuts it short. `cast.on` tells of every thing taken, let go of, out of reach or caught on something, at the end of each frame. A thing says what a hand needs to know of it with `handled`: where it is taken hold of, where its weight is, the box it takes up (it is drawn out of a cupboard and kept out of walls by that, where the terrain can say), the ways it lies, named spots, and where it is sat on.
 
-A camera that films them stands where their heads are at that moment, not at numbers written for one height:
+A camera that films them stands where their heads are, not at numbers written for one height:
 
 ```ts
 import { clearView, closeUp, overShoulder, twoShot } from 'flexoid';
 
-const shot = closeUp(ann, { size: 'bust' });   // 'face' | 'bust' | 'waist' | 'full', from a little to one side of the face
-overShoulder(ben, ann, {}, shot);              // past Ben's shoulder at her, seated or standing; filled again each frame it stays on its side
-twoShot(ann, ben, {}, shot);                   // both, from the side of the line between them
+let shot = closeUp(ann, { size: 'bust' });     // a new shot: 'face' | 'bust' | 'waist' | 'full', from a little to one side of the face
+closeUp(ann, { size: 'bust' }, shot);          // every frame after it: the same shot, filled again
+shot = overShoulder(ben, ann);                 // a cut: past Ben's shoulder at her, seated or standing
+shot = twoShot(ann, ben);                      // both, from the side of the line between them
 clearView(cast, shot);                         // and out of anybody's body and anything solid
 camera.position.copy(shot.from); camera.lookAt(shot.at); camera.fov = shot.fov; camera.updateProjectionMatrix();
 ```
+
+A shot that is filled again stays the shot it was. It is aimed at `ann.head()`, which is her eyes without what her head does on its neck, and stands by `ann.facing`, the way her look has turned her face: a nod or a shake of the head moves her inside the picture and not the picture. It leaves her the room a body sways in where it stands before it follows, keeps the shoulder it is over, and comes round after a face that has turned away for good no further than it must. One who walks off, sits down or gets up it goes with.
 
 A `Sight` (what is watched, reached for or faced) is a point, an `Object3D`, another performer (its eyes) or a function that gives a point each frame. `performer.busy` says whether it is still on its way, turning or playing a clip out, and `performer.state` which; `flexoid.playing` is the clip the body plays. `stand(name)` changes how it stands, sits or lies when it has nothing else to do, and a clip that ends in another (`DrawPistol` into `AimPistol`) stays in that until told otherwise. `cast.solids` is what the terrain says is solid as it stands now (`solidWorld` takes boxes and posts where they are, and boxes on things that move): the way to a place goes round their corners (`wayRound`), a place right up against one is still gone to, one who starts right up against one goes no further into it, and nobody is ever left standing in one (`keepOut`). The performers keep out of each other through `Rooms`, as above.
 

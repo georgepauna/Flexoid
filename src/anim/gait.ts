@@ -195,7 +195,9 @@ export function strideThrown(stance: number, front: number, back: number, carry 
 }
 
 const TAU = Math.PI * 2;
-const _lean = new Quaternion(), _X = new Vector3(1, 0, 0), _Z = new Vector3(0, 0, 1);
+/** How far the hips come down, in leg lengths, while a leap has its legs and arms thrown up (`Leaping.thrown`): as far as those take the body's weight up. */
+const SINK = 0.045;
+const _lean = new Quaternion(), _X = new Vector3(1, 0, 0), _Y = new Vector3(0, 1, 0), _Z = new Vector3(0, 0, 1);
 
 /** The numbers of a running gait: see `runner`. Lengths in leg lengths, angles in degrees. */
 export interface Running {
@@ -291,6 +293,12 @@ export interface Leaping {
   give?: number;
   /** How much higher the hips are as the foot meets the ground than the gait has them there: the leg reaches down for it. */
   high?: number;
+  /**
+   * How much of a leap's own shape it has in the air, 0..1: the leg that will land reached out ahead with its knee up,
+   * the one that pushed off trailed long behind, the chest brought up and the arms thrown wide. 0 (default): the
+   * gait's own stride, held (a hop out of a walk is a longer step).
+   */
+  thrown?: number;
 }
 
 /**
@@ -302,7 +310,7 @@ export interface Leaping {
  */
 export function leapFrom(o: Leaping): { fn: PoseFn; duration: number; leap: number; land: number } {
   const R = o.stride, off = o.off * R, land = off + o.air, T = land + 0.5 * R;
-  const G = 9.81 / 0.88, give = o.give ?? 0.05, high = o.high ?? 0.06;
+  const G = 9.81 / 0.88, give = o.give ?? 0.05, high = o.high ?? 0.06, thrown = o.thrown ?? 0, RAD = Math.PI / 180;
   // it comes down higher than it left, on a leg that reaches for the ground: the speed it left with and the speed it lands with
   const v0 = high / o.air + 0.5 * G * o.air, v1 = high / o.air - 0.5 * G * o.air;
   const ease = (k: number) => k * k * (3 - 2 * k);
@@ -345,9 +353,32 @@ export function leapFrom(o: Leaping): { fn: PoseFn; duration: number; leap: numb
     p.footL.y += fly + 0.05 * k;
     p.footR.y += fly * (1 - 0.12 * k) + 0.07 * k;
     // in the air the back comes up and the arms go out from the body
-    p.q.Spine.multiply(_lean.setFromAxisAngle(_X, (-5 * k * Math.PI) / 180));
-    p.q.LeftShoulder.multiply(_lean.setFromAxisAngle(_Z, (10 * k * Math.PI) / 180));
-    p.q.RightShoulder.multiply(_lean.setFromAxisAngle(_Z, (-10 * k * Math.PI) / 180));
+    p.q.Spine.multiply(_lean.setFromAxisAngle(_X, -5 * k * RAD));
+    p.q.LeftShoulder.multiply(_lean.setFromAxisAngle(_Z, 10 * k * RAD));
+    p.q.RightShoulder.multiply(_lean.setFromAxisAngle(_Z, -10 * k * RAD));
+    if (thrown <= 0 || t <= off || t >= land) return;
+    // a leap's own shape, from the push to where the foot is let down again: it is thrown open, hangs, and gathers
+    const s = (t - off) / o.air, w = thrown * ease(Math.min(1, s / 0.34)) * (1 - ease(Math.min(1, Math.max(0, (s - 0.62) / 0.38))));
+    // the leg that will land reaches out ahead, knee up and toes up; the one that pushed off trails long, its toes pointed
+    p.footR.z += 0.36 * w;
+    p.footR.y += (0.2 - SINK) * w;
+    p.footR.pitch -= 18 * w;
+    p.footL.z -= 0.1 * w;
+    p.footL.y += (0.2 - SINK) * w;
+    p.footL.pitch += 18 * w;
+    // (what is thrown up takes the rest down: it is the body's weight that flies as a thrown thing does, not its hips)
+    p.hipsOffset.y -= SINK * w;
+    // the body comes up out of the gait's lean, the eyes stay on where it will come down
+    p.q.Hips.multiply(_lean.setFromAxisAngle(_X, -7 * w * RAD));
+    p.q.Chest.multiply(_lean.setFromAxisAngle(_X, -8 * w * RAD));
+    p.q.Head.multiply(_lean.setFromAxisAngle(_X, 9 * w * RAD));
+    // and the arms are thrown wide and open, the hands with them
+    p.q.LeftUpperArm.premultiply(_lean.setFromAxisAngle(_Z, 32 * w * RAD));
+    p.q.RightUpperArm.premultiply(_lean.setFromAxisAngle(_Z, -32 * w * RAD));
+    p.q.LeftLowerArm.multiply(_lean.setFromAxisAngle(_Y, 22 * w * RAD));
+    p.q.RightLowerArm.multiply(_lean.setFromAxisAngle(_Y, -22 * w * RAD));
+    p.curl.L += (0.12 - p.curl.L) * w;
+    p.curl.R += (0.12 - p.curl.R) * w;
   };
   return { fn, duration: T, leap: off, land };
 }

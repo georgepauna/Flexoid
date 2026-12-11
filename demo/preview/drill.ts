@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import type { BoneName, ClipName, FaceName, FlexoidConfig, GesturePart, Sight } from '../../src';
 import { clearView, closeUp, overShoulder, twoShot } from '../../src';
-import { at, Cue, Place, say, Shot, shot, Show } from './cues';
+import { at, Cue, faceOf, Place, say, Shot, shot, Show } from './cues';
 import type { Staged } from './scenes';
 import { box, cyl, floor, group, mat, StageSet } from './set';
 
@@ -68,7 +68,6 @@ const LINE = ['rue', 'pim', 'odd', 'kell'] as const, X0 = -1.7, GAP = 1.15, FRON
 const HALF = Math.PI / 2;
 
 const vec = () => new THREE.Vector3();
-const eyes = (who: string, up = 0): Place => ((o) => (s: Show) => s.who[who].body.eyes(o).setY(o.y + up))(vec());
 const bone = (who: string, name: BoneName, up = 0): Place => ((o) => (s: Show) => s.who[who].actor.bone(name, o).setY(o.y + up))(vec());
 type Frame = NonNullable<Shot['frame']>;
 const close = (who: string, opts?: Parameters<typeof closeUp>[1]): Frame => (s, out) => clearView(s.cast, closeUp(s.who[who].body, opts, out));
@@ -161,7 +160,7 @@ export function drill(_set: Square): Staged {
     // (one of them has not been listening)
     [1.5, (s) => (gesture(s, 'pim', null), B(s, 'pim').play('Startled', { then: () => B(s, 'pim').stand('Stand', 0.2) }), face(s, 'pim', 'surprise'))],
     [2.0, (s) => watch(s, 'brandt', 'pim', true)],
-    [3.6, (s) => (face(s, 'pim', null), s.cut({ name: 'down the line', from: [3.9, 1.5, 2.4], at: eyes('brandt', -0.25), fov: 30, lag: 0.4 }), B(s, 'brandt').goTo(X0 + GAP, 1.25, { pace: 0.9, face: Math.PI, then: () => inspect(s) }))],
+    [3.6, (s) => (face(s, 'pim', null), s.cut({ name: 'down the line', from: [3.9, 1.5, 2.4], at: faceOf('brandt', -0.25), fov: 30, lag: 0.4 }), B(s, 'brandt').goTo(X0 + GAP, 1.25, { pace: 0.9, face: Math.PI, then: () => inspect(s) }))],
   ]);
 
   const sheet: Cue[] = [

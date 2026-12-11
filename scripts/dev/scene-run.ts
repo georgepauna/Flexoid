@@ -3,6 +3,8 @@
 // that will not arrive. A check for the acting API that the tests do not make: npx tsx scripts/dev/scene-run.ts [name]
 // (`breakfast` if none is named; the names are `SCENES` in demo/preview/scenes.ts).
 // With --bends, every joint that leaves what a body bends to (`src/anim/limits.ts`) on the way, by how much and when.
+// With --cameras, every shot that does not hold still: how far its aim and its camera went to and fro over what a pan
+// or a track from where it began to where it ended takes (a shot that follows a head as it nods or shakes does that).
 import '../../src/node';
 import * as THREE from 'three';
 import { Cast, Flexoid, solidWorld, Strain, withinLimits } from '../../src';
@@ -35,10 +37,24 @@ const note = (key: string, st: Strain) => {
   const was = worst.get(key);
   worst.set(key, !was || st.over > was.over ? { ...st, t: show.time, frames: (was?.frames ?? 0) + 1 } : { ...was, frames: was.frames + 1 });
 };
+const cameras = process.argv.includes('--cameras'), DEG = 180 / Math.PI;
+type Held = { name: string; t: number; fov: number; aim0: THREE.Vector3; aim: THREE.Vector3; from0: THREE.Vector3; from: THREE.Vector3; turned: number; gone: number };
+const shots: Held[] = [];
+let held: Held | null = null, shot = -2;
+const filmed = () => {
+  const v = show.view, aim = v.at.clone().sub(v.from).normalize();
+  if (v.shot !== shot || !held) shots.push((held = { name: v.name, t: show.time, fov: v.fov, aim0: aim.clone(), aim, from0: v.from.clone(), from: v.from.clone(), turned: 0, gone: 0 }));
+  shot = v.shot;
+  held.turned += held.aim.angleTo(aim) * DEG;
+  held.gone += held.from.distanceTo(v.from);
+  held.aim.copy(aim);
+  held.from.copy(v.from);
+};
 const named = new Map(players.map((p) => [p.body, p.name]));
 cast.on((e) => void (e.kind === 'short' && console.log(f2(show.time).padStart(6), (named.get(e.who) ?? '?').padEnd(7), `${e.hand} short by ${f2(e.by)}`)));
 while (show.time < scene.length) {
   show.update(DT);
+  if (cameras) filmed();
   for (const p of players) {
     if (bends) {
       for (const st of withinLimits(p.actor.flex, 1)) note(`${p.name} ${st.joint} ${st.what}`, st);
@@ -83,4 +99,11 @@ while (show.time < scene.length) {
 }
 for (const [key, w] of [...worst].sort((a, b) => b[1].over - a[1].over))
   console.log(`   ${key.padEnd(40)} ${w.value.toFixed(0).padStart(5)}  (${w.range.min.toFixed(0)} to ${w.range.max.toFixed(0)})  ${w.over.toFixed(0).padStart(3)} over at ${f2(w.t)}, ${w.frames} frames`);
-console.log('end', f2(show.time), 'stuck', stuck, ...(bends ? ['bends', worst.size] : []));
+let unsteady = 0;
+for (const h of shots) {
+  const fro = h.turned - h.aim0.angleTo(h.aim) * DEG, about = h.gone - h.from0.distanceTo(h.from);
+  if (fro < 1 && about < 0.05) continue;
+  unsteady++;
+  console.log(`   ${f2(h.t).padStart(6)} ${h.name.padEnd(26)} its aim goes ${fro.toFixed(1)}° to and fro (it sees ${h.fov.toFixed(0)}°), the camera ${(about * 100).toFixed(0)} cm`);
+}
+console.log('end', f2(show.time), 'stuck', stuck, ...(bends ? ['bends', worst.size] : []), ...(cameras ? ['unsteady shots', unsteady, 'of', shots.length] : []));

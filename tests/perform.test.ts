@@ -749,6 +749,62 @@ describe('flexoids that sit, handle things and say when they are done', () => {
   });
 });
 
+describe('a shot that holds still', () => {
+  it('is not moved by a head that shakes or nods, comes round after a face no further than it must, and goes with one who walks off', () => {
+    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), ben = cast.add(new Flexoid(PRESETS.Knight));
+    ann.place(0, 0, 0);
+    ben.place(0.3, 1.6, Math.PI);
+    run(cast, 1, undefined, true);
+    // the shots, begun: each is filled again every frame from here on
+    const close = closeUp(ann), both = twoShot(ann, ben), past = overShoulder(ben, ann), shots = [close, both, past], was = shots.map((s) => [s.from.clone(), s.at.clone()]);
+    const lo = [new Vector3(), new Vector3()].map((v) => v.setScalar(Infinity)), hi = lo.map((v) => v.clone().negate());
+    let moved = 0, loose = 0;
+    const first = closeUp(ann).from.clone();
+    for (const name of ['ShakeHead', 'Nod'] as const) {
+      ann.gesture(name);
+      for (let t = 0; t < 2; t += DT) {
+        cast.update(DT);
+        [ann.eyes(), ann.head()].forEach((p, i) => (lo[i].min(p), hi[i].max(p)));
+        closeUp(ann, {}, close), twoShot(ann, ben, {}, both), overShoulder(ben, ann, {}, past);
+        shots.forEach((s, i) => (moved = Math.max(moved, s.from.distanceTo(was[i][0]), s.at.distanceTo(was[i][1]))));
+        // (and one begun anew in every frame, which keeps nothing, is where it was to within what the body sways)
+        loose = Math.max(loose, closeUp(ann).from.distanceTo(first));
+      }
+    }
+    // the eyes go a hand's breadth about, and what a camera is aimed at not much further than the body sways under them; still, the two are one
+    const [eyes, head] = lo.map((v, i) => hi[i].distanceTo(v));
+    expect(eyes).toBeGreaterThan(0.08);
+    expect(head).toBeLessThan(0.55 * eyes);
+    expect(ben.head().distanceTo(ben.eyes())).toBeLessThan(0.012);
+    expect(moved).toBeLessThan(0.01);
+    expect(loose).toBeLessThan(0.07);
+    // a look turns the face (a shake did not), and a shot begun then is from the front of it
+    ann.gesture(null);
+    expect(Math.abs(wrap(ann.facing - ann.yaw))).toBeLessThan(0.02);
+    ann.watch(new Vector3(3, 1.5, 0.2));
+    run(cast, 1.5, undefined, true);
+    expect(wrap(ann.facing - ann.yaw)).toBeGreaterThan(1.2);
+    const nose = ann.flexoid.getBone('Head').getWorldDirection(new Vector3()), front = closeUp(ann);
+    expect(front.from.clone().sub(ann.head()).normalize().dot(nose)).toBeGreaterThan(0.75);
+    // the one that was on her before has come round after her, and only as far as leaves her face in it
+    closeUp(ann, {}, close);
+    expect(Math.abs(wrap(ann.facing - close.yaw!))).toBeCloseTo(50 * DEG, 5);
+    expect(close.from.distanceTo(was[0][0])).toBeGreaterThan(0.3);
+    // she walks off: the shot goes with her, no further behind than it leaves a head room
+    ann.watch(null);
+    ann.goTo(-3, -2, { straight: true });
+    let behind = 0;
+    const flat = (a: Vector3, b: Vector3) => Math.hypot(a.x - b.x, a.z - b.z);
+    run(cast, 12, () => (behind = Math.max(behind, flat(closeUp(ann, {}, close).at, ann.head()))));
+    expect(flat(ann.at, new Vector3(-3, 0, -2))).toBeLessThan(0.1);
+    expect(behind).toBeGreaterThan(0.03);
+    expect(behind).toBeLessThan(0.07);
+    // a new shot begins with nothing kept
+    close.yaw = close.held = close.side = undefined;
+    expect(closeUp(ann, {}, close).from.distanceTo(closeUp(ann).from)).toBeLessThan(1e-9);
+  });
+});
+
 describe('things that say how they are handled', () => {
   const UP = new Vector3(0, 1, 0);
   const aCup = () => handled(new Object3D(), { grasps: [{ thumb: [0, 0.028, -0.04], fingers: [0, 0.002, 0.038], palm: [-1, 0, 0], round: true }], mouth: [0, 0.188, 0], tip: 14, base: [0, -0.065, 0], level: true });
@@ -2252,9 +2308,20 @@ describe('a flexoid with nothing under it', () => {
       cast.on((e) => (e.kind === 'fell' || e.kind === 'landed' || e.kind === 'leapt') && told.push(`${e.kind} ${e.who.at.z.toFixed(2)}`));
       ann.leaps = leaps;
       ann.place(0, from, 0).goTo(0, 12, { pace, straight: true });
-      let low = 0;
-      run(cast, 14, () => (low = Math.min(low, ann.at.y)));
-      return { told, low, at: ann.at.clone() };
+      // how low it gets and how high, its lowest foot, how fast it goes before the edge and at its fastest, and the fastest it drops
+      let low = 0, top = 0, feet = 0, ran = 0, fast = 0, drops = 0, vy = 0;
+      const was = ann.at.clone();
+      run(cast, 14, () => {
+        const v = (ann.at.z - was.z) / DT, y = (ann.at.y - was.y) / DT;
+        (low = Math.min(low, ann.at.y)), (top = Math.max(top, ann.at.y)), (fast = Math.max(fast, v));
+        // (on its way down: the frame it leaves the ground in is a push, not a fall)
+        if (y < 0 && vy < 0) drops = Math.max(drops, (vy - y) / DT);
+        if (ann.at.z < 4) ran = Math.max(ran, v);
+        feet = Math.min(feet, bone(ann, 'LeftToes').y, bone(ann, 'RightToes').y);
+        was.copy(ann.at);
+        vy = y;
+      });
+      return { told, low, top, feet, ran, fast, drops, at: ann.at.clone() };
     };
     // from wherever it sets out: the strides before the edge are made to end at it
     for (const from of [0, 0.3, 0.6, 0.9, 1.2]) {
@@ -2266,9 +2333,20 @@ describe('a flexoid with nothing under it', () => {
       expect(off, `from ${from}`).toBeGreaterThan(4.8);
       expect(over.low).toBe(0);
       expect(Math.hypot(over.at.x, over.at.z - 12)).toBeLessThan(0.05);
+      // no foot reaches down into the gap it is over: the legs are the leap's
+      expect(over.feet, `from ${from}`).toBeGreaterThan(-0.03);
+      // further than its gait leaps, it is not thrown faster through the air than it ran: it is up for longer, as
+      // high as that takes, and comes down as a thrown thing does
+      expect(over.fast, `from ${from}`).toBeLessThan(1.16 * over.ran);
+      expect(over.top, `from ${from}`).toBeGreaterThan(0.1);
+      expect(over.drops, `from ${from}`).toBeLessThan(9.81 * 1.02);
     }
     // a wider one at a sprint; and a crack no wider than a foot is long is walked over
-    expect(trial(2.6, 0, true, 'Sprint').told.map((x) => x.split(' ')[0])).toEqual(['leapt']);
+    const wide = trial(2.6, 0, true, 'Sprint');
+    expect(wide.told.map((x) => x.split(' ')[0])).toEqual(['leapt']);
+    expect(wide.feet).toBeGreaterThan(-0.03);
+    expect(wide.fast).toBeLessThan(1.16 * wide.ran);
+    expect(wide.top).toBeGreaterThan(0.1);
     expect(trial(0.25, 0, false, 'Walk').told).toEqual([]);
     // too wide a gap is run into, and so is any gap by one that does not look for them
     for (const down of [trial(4.5), trial(2.6, 0, false, 'Walk')]) {

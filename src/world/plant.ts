@@ -81,6 +81,12 @@ export class Planter {
   leash = 0.42;
   /** How far the hips are let down for a foot that is far off before it is dragged instead, in metres at 1.75 m. */
   give = 0.09;
+  /**
+   * How far under the floor the clip stands on the ground may be and a foot still be put on it, in metres at 1.75 m.
+   * Lower than that is no step down but a drop: a foot over it stays where the clip has it (in a leap over a gap, at an
+   * edge), and whoever moves the character lets it fall.
+   */
+  drop = 0.45;
   /** The flight the feet are being put on, if the game knows of one: each foot comes down wholly on a tread. */
   stairs: Stairs | null = null;
   /** The feet that are down, as contacts: for whoever wants to know (dust, sound, what a thing underfoot does). */
@@ -244,7 +250,7 @@ export class Planter {
       const x = A.x + foot.off.x, z = A.z + foot.off.z;
       let g = this.on ? this.terrain.ground(x, z, floor + 0.5 * K) - floor : 0;
       if (this.on && !down) g = Math.max(g, this.terrain.ground(T.x + foot.off.x + (T.x - A.x) * 0.6, T.z + foot.off.z + (T.z - A.z) * 0.6, floor + 0.5 * K) - floor);
-      if (!isFinite(g)) g = 0;
+      if (!isFinite(g) || g < -this.drop * K) g = 0;
       foot.lift += (g - foot.lift) * (dt > 0 ? 1 - Math.exp(-dt / (g > foot.lift ? 0.04 : 0.09)) : 1);
       if (down) foot.lift = g;
       // let go with the toes still on the floor, it is taken off it first: a foot does not sweep the ground on its way forward
