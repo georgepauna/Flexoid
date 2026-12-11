@@ -220,9 +220,11 @@ export const SOCIAL: Record<string, ClipDef> = {
       p.spine(-2 - 1.2 * br, 6 + 4 * s, 2 - s);
       p.head(2 + 2 * sin(3 * a) + 0.8 * br, 8 * sin(a - 0.3), -9);
       p.arm('R', { ...REST, wrist: [15, 0, 0], shrug: 5 + 1.2 * br });
-      p.reach('R', { at: [0.11, -0.03, 0.05], space: 'head', elbow: [0.5, -1, 0.3] });
+      p.reach('R', { at: [0.112, -0.035, 0.045], space: 'head', point: 'grip', along: [0, -0.53, -0.85], elbow: [0.5, -1, 0.3] });
       p.arm('L', { raise: -64, swing: 8 + 10 * g, elbow: 50 + 25 * g, twist: 20 * g });
-      p.fingers('R', 0.6).fingers('L', 0.3);
+      // the phone lies along the fingers, its screen to the cheek and its foot towards the mouth: the hand open round its back
+      p.fingers('R', 0.32, 0.25, 0.3).fingers('L', 0.3);
+      p.grip('R', { fwd: [0, 0.85, -0.53], up: [0, -0.53, -0.85] });
       p.foot('L', { x: 0.09, z: 0.04, yaw: 24 });
       p.foot('R', { x: -0.05, z: -0.02, yaw: 14 });
     },

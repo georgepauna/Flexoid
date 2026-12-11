@@ -1,0 +1,123 @@
+import { Matrix4, Vector3 } from 'three';
+import { Skin } from '../core/bones';
+import { Sink, sweep } from '../core/builder';
+import { DEG } from '../core/math';
+import { ball, box, cyl, lathe, xf } from '../core/prims';
+import { cut, EDGE, reg, rod } from './base';
+
+// The things of field, forest, mine and water: what is felled, dug, hewn, caught and watered with.
+
+/** A haft along +Y from `y0` to `y1`, oval in section (wider along the prop's Z, the way a blow goes), with a swell at its butt. */
+export function haft(sink: Sink, sk: Skin, r: number, y0: number, y1: number, o: { swell?: number; bow?: number } = {}): void {
+  const n = 7, swell = o.swell ?? 1.25, bow = o.bow ?? 0;
+  const pts = Array.from({ length: n + 1 }, (_, i) => new Vector3(0, y0 + ((y1 - y0) * i) / n, bow * Math.sin((i / n) * Math.PI)));
+  sweep(sink, pts, (f) => { const k = r * (1 + (swell - 1) * Math.max(0, 1 - f * 7)); return [k * 0.82, k * 1.12]; }, sk, { cols: 8, caps: true, up: new Vector3(1, 0, 0) });
+}
+
+/** A band round a haft at `y`: an iron ring, a binding. */
+export const collar = (sink: Sink, sk: Skin, r: number, y: number, h = 0.014): void => cyl(sink, xf([0, y, 0], [0, 0, 0], [0.86, 1, 1.14]), r, r, h, sk, 8);
+
+reg({
+  id: 'axe',
+  label: 'Felling axe',
+  about: 'A long-hafted felling axe, held near the end of its haft: the head 60 cm out past the thumb, its edge to the grip\'s +Z. The other hand is further up the haft and slides down it as the blow falls. `Chop`.',
+  kind: 'tool',
+  channels: { handle: { label: 'Haft', color: '#a9783f', kind: 'plastic' }, head: { label: 'Head', color: '#4c5157', kind: 'metal' }, edge: { label: 'Edge', color: '#c9d0d4', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0145 * hand;
+    haft(m('handle'), sk, r, -0.11, 0.67, { bow: 0.012 });
+    // the head, cut from a slab: an eye round the haft, a poll behind it, cheeks that flare to the bit
+    cut(m('head'), sk, [[-0.045, 0.565], [-0.045, 0.635], [0.02, 0.64], [0.075, 0.668], [0.108, 0.69], [0.108, 0.51], [0.075, 0.535], [0.02, 0.56]], 0.034, { m: EDGE });
+    // the ground edge, bright and thinner: nicked on an axe that has met a stone
+    const nick = worn >= 2 ? 0.006 : 0;
+    cut(m('edge'), sk, [[0.106, 0.692], [0.128, 0.68], [0.138, 0.64], [0.138 - nick, 0.612], [0.14, 0.59], [0.136, 0.545], [0.124, 0.516], [0.106, 0.508]], 0.012, { m: EDGE });
+    // a wedge in the top of the eye
+    box(m('edge'), xf([0, 0.672, -0.012]), [0.006, 0.006, 0.034], sk);
+  },
+});
+
+reg({
+  id: 'pickaxe',
+  label: 'Pickaxe',
+  about: 'A miner\'s pick, held near the end of its haft: the head 70 cm out past the thumb, a point to the grip\'s +Z and a chisel end the other way, 54 cm from tip to tip. `Mine`.',
+  kind: 'tool',
+  channels: { handle: { label: 'Haft', color: '#a9783f', kind: 'plastic' }, head: { label: 'Head', color: '#4c5157', kind: 'metal' }, edge: { label: 'Points', color: '#b9c0c4', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0155 * hand;
+    haft(m('handle'), sk, r, -0.11, 0.725, { swell: 1.3 });
+    // the head: one bar bowed down to both ends, square in section, through an eye that stands proud of it
+    const bar = (z: number) => new Vector3(0, 0.705 - 0.07 * (z / 0.27) ** 2, z);
+    sweep(m('head'), [-0.2, -0.13, -0.05, 0.05, 0.13, 0.2].map(bar), (f) => { const k = 0.021 - 0.008 * Math.abs(2 * f - 1); return [k * 0.8, k]; }, sk, { cols: 4, up: new Vector3(1, 0, 0) });
+    box(m('head'), xf([0, 0.705, 0]), [0.05, 0.05, 0.07], sk);
+    // the point, drawn out; and the chisel end, flat across. A worn pick has its point blunted.
+    sweep(m('edge'), [bar(0.2), bar(0.245), bar(worn >= 2 ? 0.262 : 0.275)], (f) => 0.0135 * (1 - 0.82 * f), sk, { cols: 4, caps: true, up: new Vector3(1, 0, 0) });
+    sweep(m('edge'), [bar(-0.2), bar(-0.24), bar(-0.268)], (f) => [0.0135 * (1 + 0.5 * f), 0.0125 * (1 - 0.85 * f)], sk, { cols: 4, caps: true, up: new Vector3(1, 0, 0) });
+  },
+});
+
+reg({
+  id: 'rod',
+  label: 'Fishing rod',
+  about: 'A fishing rod of split cane with a wooden reel: the grip in the fist, the tip 1.7 m out past the thumb, the reel under the other hand on the rod\'s left (+X), 12 cm above the fist. The line runs up the rod through its rings and no further: what hangs from the tip is the water\'s. `Fish`.',
+  kind: 'tool',
+  channels: { handle: { label: 'Grip', color: '#b08a5a', kind: 'leather' }, main: { label: 'Rod', color: '#8a5a2c', kind: 'plastic' }, reel: { label: 'Reel & rings', color: '#9aa0a4', kind: 'metal' }, line: { label: 'Line & whippings', color: '#d8d2bd', kind: 'felt' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0125 * hand, TIP = 1.7;
+    // cork grip with a butt cap, then the cane in three joints, each thinner
+    rod(m('handle'), sk, r, -0.2, 0.075);
+    ball(m('reel'), xf([0, -0.2, 0], [0, 0, 0], [r * 1.1, r * 0.7, r * 1.1]), sk, { rows: 3, cols: 8 });
+    const rr = (y: number) => 0.0072 - 0.0055 * ((y - 0.075) / (TIP - 0.075));
+    for (const [a, b] of [[0.075, 0.62], [0.62, 1.16], [1.16, TIP]]) rod(m('main'), sk, rr(a), a, b, { r1: rr(b), segs: 6 });
+    // a brass ferrule at each joint, a whipping and a ring where the line runs: the rings hang under the rod (-Z), where the fingers are
+    for (const y of [0.62, 1.16]) cyl(m('reel'), xf([0, y, 0]), rr(y) + 0.0022, rr(y) + 0.0022, 0.03, sk, 6);
+    const rings = [0.36, 0.8, 1.05, 1.34, 1.54, TIP - 0.008];
+    for (const y of rings) {
+      cyl(m('line'), xf([0, y, 0]), rr(y) + 0.0016, rr(y) + 0.0016, 0.022, sk, 6);
+      lathe(m('reel'), [[0.0052, -0.0012], [0.0074, -0.0012], [0.0074, 0.0012], [0.0052, 0.0012], [0.0052, -0.0012]], xf([0, y, -rr(y) - 0.0085]), sk, { cols: 8 });
+    }
+    // the reel: a drum on a foot, its axle across the rod (X), the handle knob outward
+    box(m('reel'), xf([0.012, 0.12, 0]), [0.012, 0.07, 0.012], sk);
+    const drum = xf([0.031, 0.12, 0], [0, 0, 90 * DEG]);
+    lathe(m('main'), [[0, -0.013], [0.025, -0.013], [0.027, -0.01], [0.014, -0.008], [0.014, 0.008], [0.027, 0.01], [0.025, 0.013], [0, 0.013]], drum, sk, { cols: 12 });
+    lathe(m('line'), [[0.014, -0.008], [0.02, -0.007], [0.02, 0.007], [0.014, 0.008]], drum, sk, { cols: 12 });
+    cyl(m('reel'), xf([0.053, 0.12 + 0.015, 0.01], [0, 0, 90 * DEG]), 0.0045, 0.0045, 0.014, sk, 6);
+    // the line, from the drum up through the rings; a rod that has seen better days has lost its top ring's whipping
+    const pts = [new Vector3(0.034, 0.147, -0.004), ...rings.slice(0, worn >= 3 ? -1 : undefined).map((y) => new Vector3(0, y, -rr(y) - 0.0085))];
+    sweep(m('line'), pts, 0.0009, sk, { cols: 3 });
+  },
+});
+
+/** The watering can: how far ahead of the fist the rose is, and how far under it. */
+export const WATERINGCAN = { rose: [0, -0.02, 0.47] as [number, number, number] };
+
+reg({
+  id: 'wateringcan',
+  label: 'Watering can',
+  about: 'A tin watering can, held by the upright handle at its back: the can is ahead of the knuckles (+Z), 20 cm across, its spout out to a rose 47 cm from the fist. Tipped forward it pours. `Water`.',
+  kind: 'vessel',
+  ages: ['historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Can', color: '#6f8a86', kind: 'metal' }, trim: { label: 'Rims & rose', color: '#b79a54', kind: 'metal' }, handle: { label: 'Grip', color: '#4a3524', kind: 'leather' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const H = 0.2, R = 0.1, Z = 0.14, at = xf([0, -0.19, Z]), dent = (q: Vector3) => void (worn >= 2 && q.x > 0.05 && q.y > 0.06 && q.y < 0.14 && (q.x -= 0.012));
+    // the can, a little wider at its foot, with a rolled rim and a half lid over its front
+    lathe(m('main'), [[0, 0], [R + 0.006, 0], [R, H], [R - 0.008, H], [R - 0.002, 0.012], [0, 0.012]], at, sk, { cols: 16, warp: dent });
+    for (const y of [0.004, H - 0.004]) lathe(m('trim'), [[R + 0.007 - 0.03 * y, y - 0.006], [R + 0.012 - 0.03 * y, y], [R + 0.007 - 0.03 * y, y + 0.006]], at, sk, { cols: 16 });
+    lathe(m('main'), [[0, H - 0.004], [R - 0.004, H - 0.004], [R - 0.004, H + 0.002], [0, H + 0.006]], at, sk, { cols: 12, arc: [-Math.PI / 2, Math.PI / 2] });
+    // the handle the fist has: a strap from the top of the back to its foot, bound where the hand is
+    sweep(m('main'), [new Vector3(0, 0.005, Z - R + 0.01), new Vector3(0, 0.03, 0.02), new Vector3(0, 0.05, 0), new Vector3(0, -0.06, 0), new Vector3(0, -0.13, 0.008), new Vector3(0, -0.17, Z - R - 0.002)], () => [0.014, 0.007], sk, { cols: 6, up: new Vector3(1, 0, 0) });
+    cyl(m('handle'), xf([0, -0.005, 0]), 0.0125 * hand, 0.0125 * hand, 0.1, sk, 8);
+    // the carrying hoop over the top, front to back
+    sweep(m('main'), [new Vector3(0, 0.008, Z - 0.07), new Vector3(0, 0.06, Z - 0.04), new Vector3(0, 0.075, Z + 0.02), new Vector3(0, 0.05, Z + 0.075), new Vector3(0, 0.008, Z + 0.09)], () => [0.013, 0.006], sk, { cols: 6, up: new Vector3(1, 0, 0) });
+    // the spout, from low on the front up and out to the rose, with a stay back to the can
+    const spout = [new Vector3(0, -0.15, Z + R - 0.012), new Vector3(0, -0.11, Z + R + 0.07), new Vector3(0, -0.06, Z + R + 0.16), new Vector3(0, -0.03, Z + R + 0.215)];
+    sweep(m('main'), spout, (f) => 0.021 - 0.009 * f, sk, { cols: 8 });
+    sweep(m('trim'), [new Vector3(0, -0.02, Z + R - 0.006), new Vector3(0, -0.075, Z + R + 0.125)], 0.004, sk, { cols: 4 });
+    const rose = new Matrix4().makeBasis(new Vector3(1, 0, 0), new Vector3(0, 0.47, 0.88).normalize(), new Vector3(0, -0.88, 0.47).normalize()).setPosition(0, -0.03, Z + R + 0.215);
+    lathe(m('trim'), [[0.011, -0.004], [0.034, 0.018], [0.034, 0.022], [0, 0.03]], rose, sk, { cols: 10 });
+  },
+  spots: () => ({ foot: [0, -0.19, 0.14], up: [0, 1, 0], rose: WATERINGCAN.rose }),
+});

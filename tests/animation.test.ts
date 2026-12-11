@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AnimationMixer, Box3, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
 import '../src/node';
 import * as FLEXOID from '../src/index';
-import { BOTTLE, ClipProp, clipsOf, placesOf, describeProps, eyeOf, mouthOf, gripFrame, GAUGE, SCANNER, TELESCOPE, getProp, listProps, makeProp, PROP_IDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody, propHandling, propSpots, Pose } from '../src';
+import { BOTTLE, ClipProp, clipsOf, placesOf, describeProps, eyeOf, mouthOf, gripFrame, GAUGE, SCANNER, TELESCOPE, getProp, listProps, makeProp, PROP_IDS, PROP_KINDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody, propHandling, propSpots, Pose } from '../src';
 import { BODIES } from './kit';
 import { armTurn, TURN_BONES } from '../src/index';
 
@@ -563,8 +563,9 @@ describe('things in hands', () => {
   });
 
   it('makes the things the work clips were drawn with, for the hand that has them', () => {
-    // every prop of the library builds: a group named for it, one mesh a colour channel, of a size a hand has
+    // every prop of the library builds: a group named for it, one mesh a colour channel, of a size a hand has (a rod, a pike), and says what it is for
     for (const def of listProps()) {
+      expect(PROP_KINDS, def.id).toContain(def.kind);
       const g = makeProp(def.id);
       expect(g.name).toBe(def.id);
       expect(g.userData.prop).toBe(def.id);
@@ -573,11 +574,17 @@ describe('things in hands', () => {
       for (const mesh of g.children as Mesh[]) {
         const p = mesh.geometry.getAttribute('position');
         expect(p.count, mesh.name).toBeGreaterThan(3);
-        for (let i = 0; i < p.count; i++) expect(Math.hypot(p.getX(i), p.getY(i), p.getZ(i)), mesh.name).toBeLessThan(1.3);
+        for (let i = 0; i < p.count; i++) expect(Math.hypot(p.getX(i), p.getY(i), p.getZ(i)), mesh.name).toBeLessThan(2.6);
         expect(mesh.geometry.getAttribute('skinIndex'), mesh.name).toBeUndefined();
       }
     }
-    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'mallet', 'spade', 'prybar', 'kettle', 'shears', 'bucket', 'basket', 'lantern', 'sack', 'grainsack', 'datapad', 'pot', 'telescope', 'gauge', 'bottle', 'scanner', 'trivet']);
+    // the first thirty-one stay first and in their order: a pack of props made earlier names them by it
+    expect(describeProps().map((p) => p.id).slice(0, 31)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'mallet', 'spade', 'prybar', 'kettle', 'shears', 'bucket', 'basket', 'lantern', 'sack', 'grainsack', 'datapad', 'pot', 'telescope', 'gauge', 'bottle', 'scanner', 'trivet']);
+    const arms = listProps({ kind: 'weapon', age: 'historic' }).map((p) => p.id);
+    expect(arms).toContain('sword');
+    expect(arms).not.toContain('pistol');
+    expect(arms).not.toContain('broom');
+    expect(describeProps().find((p) => p.id === 'pistol')).toMatchObject({ kind: 'weapon', ages: ['modern', 'wasteland', 'scifi'] });
     // the list of ids is every prop there is, the last one registered too
     expect(PROP_IDS).toEqual(describeProps().map((p) => p.id));
     expect(describeProps().find((p) => p.id === 'cup')).toMatchObject({ grip: 'handle', fingers: false, channels: { main: { kind: 'metal' } } });
@@ -599,7 +606,7 @@ describe('things in hands', () => {
     expect(named).toContainEqual(['OfferCup', 'R', 'cup']);
     expect(named).toContainEqual(['SetDownPail', 'R', 'bucket']);
     expect(named).toContainEqual(['TakeUpPail', 'R', 'bucket']);
-    expect(named.length).toBe(31);
+    expect(named.length).toBeGreaterThanOrEqual(44);
     // (a thing that stays where it is, with the hand only on it, is one the clip's world names: the pot of `Stir`;
     // one that is in no hand but borne on the body, the arms round it, is one the clip says is borne: the sack of `CarryArms`)
     for (const [name, h, id] of named) {
@@ -609,7 +616,8 @@ describe('things in hands', () => {
       else expect(getProp(id)!.grip, `${name}: ${id}`).toBe(grip);
     }
     expect(clipsOf('pen').map((c) => c.clip).sort()).toEqual(['TakeNotes', 'Write']);
-    expect(clipsOf('key')).toEqual([]);
+    expect(clipsOf('key').map((c) => c.clip)).toEqual(['Give', 'Take']);
+    expect(clipsOf('trivet')).toEqual([]);
     // a clip drawn with one thing can be played with another that is had the same way: the caller says which it prefers
     expect(clipsOf('slate').map((c) => [c.clip, c.hand])).toEqual([['TakeNotes', 'L']]);
     expect(clipsOf('datapad').map((c) => [c.clip, c.hand])).toEqual([['Read', 'L'], ['TakeNotes', 'L']]);

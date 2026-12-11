@@ -1,0 +1,124 @@
+import { BufferGeometry, ExtrudeGeometry, Group, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Path, PlaneGeometry, Quaternion, Shape, Vector2, Vector3 } from 'three';
+import { Skin } from '../core/bones';
+import { addGeometry, MeshBuilder, rigid, Sink, sweep } from '../core/builder';
+import { clamp, DEG, TAU } from '../core/math';
+import { ball, box, cyl, lathe, xf } from '../core/prims';
+import { Condition, CONDITIONS } from '../config';
+import { SLUNG } from '../hold';
+import { makeMaterial } from '../materials';
+import type { ChannelDef, Theme } from '../parts/types';
+import type { Handling } from '../handling';
+
+/**
+ * Things for the hands that nothing on the body keeps: the broom a floor is swept with, the pen a note is written
+ * with. Each is made the way a held thing should be (`hold.ts`): its origin where the hand takes it, +Y along the
+ * handle and out of the fist past the thumb, +Z the way it faces, +X its own left, in metres. A clip that was drawn
+ * for one names it (`CLIP_INFO[name].hands[hand].prop`), and `Flexoid.propsFor(name)` makes the things of a clip for
+ * the body that plays it.
+ *
+ * A prop has its own size, whoever holds it: the clips are drawn for a broom of this length and a pot of this
+ * height. Only what the hand closes round (a stick, a cup) goes a little with the size of the hand (`hand`).
+ */
+export type PropId =
+  // house.ts: the first thirty-one, what the clips of a house and its yard were drawn with
+  | 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'mallet' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack' | 'grainsack' | 'datapad' | 'pot' | 'telescope' | 'gauge' | 'bottle' | 'scanner' | 'trivet'
+  // field.ts: field, forest, mine and water
+  | 'axe' | 'pickaxe' | 'rod' | 'wateringcan'
+  // arms.ts
+  | 'sword' | 'club' | 'maul' | 'pistol' | 'rifle'
+  // food.ts, desk.ts, play.ts, tech.ts
+  | 'loaf' | 'apple' | 'bowl' | 'coin' | 'ball' | 'phone';
+
+/** What a thing is for: what a catalogue is asked by (`listProps({ kind })`). */
+export const PROP_KINDS = ['tool', 'weapon', 'vessel', 'food', 'light', 'writing', 'load', 'device', 'token', 'toy', 'stand'] as const;
+export type PropKind = (typeof PROP_KINDS)[number];
+
+/** What a prop is drawn with: a sink a colour channel, and how big the hand is that will hold it (1: an adult's). */
+export interface PropDraw {
+  m(channel: string): Sink;
+  sk: Skin;
+  hand: number;
+  /** How big the one who has it is against the usual body of 1.75 m: what a thing that lies on the body is draped by (a sack over a shoulder). */
+  body: number;
+  /** How worn: 0 pristine to 3 torn, as a part's `condition`. */
+  worn: number;
+  /** For a thing that is made to measure (`PropOptions.tall`, `across`): how high it stands, and how wide what stands on it is; metres. */
+  tall: number;
+  across: number;
+}
+
+export interface PropDef {
+  id: PropId;
+  label: string;
+  /** What it is, in a line, for a catalogue. */
+  about: string;
+  /** What it is for. A thing made before there were kinds has its from a table (`house.ts`). */
+  kind?: PropKind;
+  /** The worlds it belongs in, as a part's `themes`; left out for a thing of any age. */
+  ages?: Theme[];
+  channels: Record<string, ChannelDef>;
+  /** 'handle': the fist closes round it. 'item': it lies in the fingers or on the palm as the clip has them. */
+  grip: 'handle' | 'item';
+  /** A small thing between thumb and forefinger (`Flexoid.hold` with `fingers: 'pinch'`). */
+  pinch?: true;
+  /** Wider than a fist closes on: the hand is left to the clip that holds it (`fingers: false`), which has the fingers round it. */
+  wide?: true;
+  /** Held by a bail or a hoop that turns in the fist: in a hand it hangs straight down, its +Z to the ground, however the arm is (`HoldOptions.hangs`). */
+  hangs?: true;
+  build(d: PropDraw): void;
+  /** Points of it by name, in its own frame: what it stands on (`foot`) and the way that is up then (`up`, a direction), where else a hand has it. For a thing that is also stood in the world or borne on the body. */
+  spots?(o: { hand: number; body: number }): Record<string, [number, number, number]>;
+}
+
+export interface PropOptions {
+  /** The size of the hand it is for, against an adult's of 1.75 m (`Flexoid.prop` gives its own). */
+  hand?: number;
+  /** The size of the body it is for, against the usual one of 1.75 m (`Flexoid.prop` gives its own; default: as the hand). Only what lies on the body goes with it: how far a sack's neck reaches over a shoulder. */
+  body?: number;
+  /** A colour a channel, over the prop's own. */
+  colors?: Record<string, string>;
+  condition?: Condition;
+  /** The other way round, left for right: for the other hand, as a left-hander has it (a board with the hand under its other half). */
+  mirror?: boolean;
+  /** For a thing that is made to measure and stands in the world (a trivet): how high it stands (0.4; 0.1 to 1.1), and how wide the pot is that stands on it (0.26; 0.16 to 0.5). Metres, whoever uses it. */
+  tall?: number;
+  across?: number;
+}
+
+/** How `Flexoid.hold` takes a prop: the fist closed on a handle, two fingers on a small thing, or the hand left to the clip. */
+export const propFingers = (def: PropDef): boolean | 'pinch' => (def.pinch ? 'pinch' : def.grip === 'handle' && !def.wide);
+
+/** How far under its grip point the palm of an open hand is (an adult's): what lies on a hand has its underside there. */
+export const PALM = 0.018;
+
+export const DEFS = new Map<PropId, PropDef>();
+export const reg = (def: PropDef) => void DEFS.set(def.id, def);
+export const getProp = (id: string): PropDef | undefined => DEFS.get(id as PropId);
+/** The things of the library, in the order of the catalogue: all of them, or those of a kind, or those at home in a world. */
+export const listProps = (o: { kind?: PropKind; age?: Theme } = {}): PropDef[] => [...DEFS.values()].filter((p) => (!o.kind || p.kind === o.kind) && (!o.age || !p.ages || p.ages.includes(o.age)));
+
+/** A rod along +Y from y0 to y1. */
+export function rod(sink: Sink, sk: Skin, r: number, y0: number, y1: number, o: { x?: number; z?: number; r1?: number; segs?: number; flat?: number } = {}): void {
+  cyl(sink, xf([o.x ?? 0, (y0 + y1) / 2, o.z ?? 0], [0, 0, 0], [1, 1, o.flat ?? 1]), o.r1 ?? r, r, y1 - y0, sk, o.segs ?? 8);
+}
+
+/** Along the prop's own axes: the outline's x and y as given, its thickness along z. */
+export const FLAT = new Matrix4();
+/** Edge on: the outline's x along the prop's z, its y along y, its thickness along x (a blade). */
+export const EDGE = new Matrix4().makeBasis(new Vector3(0, 0, 1), new Vector3(0, 1, 0), new Vector3(1, 0, 0));
+
+/** A flat piece cut from sheet: an outline (and holes in it), `d` thick, its middle at `z` on the axis it is thick along. */
+export function cut(sink: Sink, sk: Skin, pts: [number, number][], d: number, o: { z?: number; holes?: [number, number][][]; m?: Matrix4 } = {}): void {
+  const shape = new Shape(pts.map(([x, y]) => new Vector2(x, y)));
+  for (const h of o.holes ?? []) shape.holes.push(new Path(h.map(([x, y]) => new Vector2(x, y))));
+  const m = (o.m ?? FLAT).clone().multiply(new Matrix4().makeTranslation(0, 0, (o.z ?? 0) - d / 2));
+  addGeometry(sink, new ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: 1 }), m, sk);
+}
+
+export const arc = (cx: number, cy: number, r: number, a0: number, a1: number, n: number): [number, number][] =>
+  Array.from({ length: n + 1 }, (_, i) => {
+    const a = (a0 + ((a1 - a0) * i) / n) * DEG;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)] as [number, number];
+  });
+export const circle = (cx: number, cy: number, r: number, n = 10) => arc(cx, cy, r, 0, 360 - 360 / n, n - 1);
+export const ring = (y: number, r: number, n = 12) => Array.from({ length: n }, (_, i) => new Vector3(r * Math.cos((i / n) * TAU), y, r * Math.sin((i / n) * TAU)));
