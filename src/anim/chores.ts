@@ -73,6 +73,19 @@ const bent = (p: Pose, drop: number) => clamp((p.size - 0.963) / 0.11 + drop / 0
 
 /** The pot of `Stir` as a character was told it is (`Flexoid.workAt`), or as the library's stands on its stove: the top it stands on, its rim, half its width there. */
 export const potAt = (w: Workplace = {}) => ((top, deep) => ({ top, rim: top + deep, r: clamp(w.across ?? 0.26, 0.16, 0.5) / 2, handle: w.handle !== false }))(clamp(w.height ?? 0.8, 0.35, 1), clamp(w.deep ?? 0.15, 0.08, 0.4));
+/**
+ * The cup `PourOut` pours into, which is not in the pourer's hands: what its foot is on (a table that was told,
+ * `Workplace.height`, or the hand of whoever holds it out: 0.975 m as drawn), and its mouth, 10.2 cm over that.
+ * `CUP` is where it is before the pourer, how far its mouth and its foot are from its grip point (the library's cup),
+ * and how far off whoever holds one out stands, turned to the pourer (`apart`).
+ */
+export const CUP = { x: -0.04, z: 0.45, mouth: 0.057, foot: 0.045, held: 0.975, apart: 0.78 };
+export const cupAt = (w: Workplace = {}) => ((foot) => ({ foot, mouth: foot + CUP.foot + CUP.mouth }))(clamp(w.height ?? CUP.held, 0.55, 1.15));
+/**
+ * Where `OfferCup` holds its cup out, by the cup's grip point: across from a pourer `CUP.apart` away, under the spout
+ * of `PourOut` told the same height (`Workplace.height`: where the foot of the cup is, 0.975 m as drawn).
+ */
+export const cupOffered = (w: Workplace = {}): V3 => [-CUP.x, cupAt(w).foot + CUP.foot, CUP.apart - CUP.z];
 /** The table of `Slice` and `Wipe`: how far its top is from the 0.90 m they were drawn at. */
 export const tableAt = (w: Workplace = {}) => clamp(w.height ?? 0.9, 0.7, 1.05) - 0.9;
 /** The desk of `Write`: its top in the lengths of a seat, which is as big as who sits on it (`size`: the rig's `K`), 0.74 as it was drawn. */
@@ -80,7 +93,9 @@ export const deskAt = (w: Workplace = {}, size = 1) => (w.height === undefined ?
 /** The work of `Hammer`: how high its top is as the clip was drawn, in the figure's own lengths (an anvil at mid-thigh: 0.74 m for the usual body), and how much higher it is where the character was told (`Workplace.height`, metres). */
 export const HAMMER = { top: 0.77, dy: (w: Workplace = {}, size = 1) => (w.height === undefined ? 0 : clamp(w.height / size, 0.62, 1.12) - 0.77) };
 /** What the work of a house is done at, for a figure that was told (`Flexoid.workAt`) and one that was not: in metres from the figure's place (to its left, up, ahead). */
-export const WORKPLACES: Record<'Stir' | 'Slice' | 'Wipe', (w?: Workplace) => ClipPlace[]> = {
+export const WORKPLACES: Record<'Stir' | 'Slice' | 'Wipe' | 'PourOut' | 'OfferCup', (w?: Workplace) => ClipPlace[]> = {
+  PourOut: (w) => ((c) => [{ thing: 'cup: the middle of its mouth, which the spout pours into from 9 cm over it', at: [CUP.x, Math.round(c.mouth * 1000) / 1000, CUP.z] as V3 }, { thing: 'what the cup stands on, under its foot: a table, or the hand of whoever holds it out', at: [CUP.x, c.foot, CUP.z] as V3 }])(cupAt(w)),
+  OfferCup: (w) => ((c) => [{ thing: 'the cup held out: the middle of its mouth, where it is filled', at: [c[0], Math.round((c[1] + CUP.mouth) * 1000) / 1000, Math.round(c[2] * 1000) / 1000] as V3 }])(cupOffered(w)),
   Stir: (w) => {
     // (a pot whose size or handle was told is the game's own: the library's is not stood there)
     const { top, rim, r } = potAt(w), own = !!w && (w.across !== undefined || w.deep !== undefined || w.handle === false), mm = (v: number) => Math.round(v * 1000) / 1000;
@@ -555,6 +570,75 @@ export const CHORES: Record<string, ClipDef> = {
         // and at the side its mouth is kept up a little more than a hanging fist has it
         p.grip('R', { up: 'mouth', free: UP, freed: 1 - smoothstep(0.4, 0.6, m), mix: 1 - smoothstep(0.02, 0.25, m) * (1 - smoothstep(0.75, 0.98, m)) });
         p.fingers('R', 0.9).fingers('L', lerp(0.45, 0.55, h));
+      };
+    })(),
+  },
+  PourOut: {
+    label: 'Pour out',
+    group: 'Act',
+    duration: 4.4,
+    loop: false,
+    fn: (() => {
+      // `Pour` with the cup somewhere else: on a table, or in the hand of somebody who holds it out. The kettle is
+      // brought out over it, the trunk going after it and the free arm back for the weight; tipped, the stream drawn
+      // out a little as the cup fills and cut off with a flick; and the kettle comes back to the side
+      const over = curve([[0, 0], [0.2, 0], [1.15, 1], [3.15, 1], [4.2, 0], [4.4, 0]]);
+      const tilt = curve([[0, 0], [1.1, 0], [1.25, 6], [1.5, 31], [2.2, 35], [2.8, 39], [3.0, 12], [3.12, -4], [3.3, 0], [4.4, 0]]);
+      const PSI = 25 * DEG; // the spout points across to the cup, this far left of straight ahead
+      const AHEAD = 0.165, UNDER = 0.11; // the tip of the spout from the fist: out along the handle, and down under it
+      return (p: Pose, t: number) => {
+        stand(p);
+        const w = clamp(over(t), 0, 1), th = tilt(t) * DEG, c = cupAt(p.work), low = bent(p, CUP.held - c.foot);
+        const run = smoothstep(1.1, 1.5, t) * (1 - smoothstep(2.9, 3.2, t));
+        const drawn = 0.035 * pulse(t, 1.6, 2.3, 2.6, 2.95);
+        const psi = PSI * smoothstep(0, 0.7, w);
+        const H: V3 = [sin(psi), 0, cos(psi)];
+        const Y: V3 = [H[0] * cos(th), -sin(th), H[2] * cos(th)];
+        const Z: V3 = [-H[0] * sin(th), -cos(th), -H[2] * sin(th)];
+        // the tip of the spout comes to just short of the middle of the cup's mouth and a hand's breadth over it
+        const back = 0.02 + 0.05 * (1 - run);
+        const tip: V3 = [CUP.x - back * H[0], c.mouth + 0.045 + 0.04 * (1 - run) + drawn, CUP.z - back * H[2]];
+        const G: V3 = [tip[0] - AHEAD * Y[0] - UNDER * Z[0], tip[1] - AHEAD * Y[1] - UNDER * Z[1], tip[2] - AHEAD * Y[2] - UNDER * Z[2]];
+        // a weight held out before the body in one hand: the seat goes back, the weight onto the other foot, and a
+        // tall body or a low table bends the back and the knees to it
+        p.hips(0, -0.03 - 0.01 * w - 0.03 * w * Math.max(0, low), -0.03 * w - 0.02 * w * Math.max(0, low), (3 + 4 * Math.max(0, low)) * w, -4 * w, 0);
+        weigh(p, 0.4 * w);
+        p.spine((7 + 7 * Math.max(0, low)) * w + 3 * run, -5 * w, 0);
+        p.head(9 * w + 5 * run - 5 * pulse(t, 3.3, 3.6, 3.9, 4.2), -4 * w, 0);
+        p.arm('L', mixArm(REST, { ...REST, raise: -70, swing: -18, elbow: 34 }, w));
+        p.arm('R', { ...REST, shrug: 9 * w });
+        p.reach('R', { at: at('R', G, p.size), space: 'world', point: 'grip', elbow: mix3([0.7, -1, -0.2], [0.9, -0.5, -0.3], smoothstep(0.2, 0.8, w)), mix: w });
+        // (the elbow out to the side and under the shoulder: the wrist bends over the handle and the kettle hangs under the fist)
+        p.grip('R', { fwd: Z, up: Y, lead: 'fwd' });
+        p.fingers('L', 0.5).fingers('R', 1);
+      };
+    })(),
+  },
+  OfferCup: {
+    label: 'Hold a cup out',
+    group: 'Act',
+    duration: 4.4,
+    loop: false,
+    fn: (() => {
+      // a cup held out to be filled: out and level, steady while the water comes and giving a little under it, a
+      // look into it and a nod over it as it is drawn back
+      const out = curve([[0, 0], [0.75, 1], [3.3, 1], [4.4, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = clamp(out(t), 0, 1), run = smoothstep(1.3, 1.7, t) * (1 - smoothstep(3.1, 3.4, t)), nod = pulse(t, 3.45, 3.7, 3.85, 4.15);
+        // the cup is held where the spout comes, at one height for anybody: whoever would have to straighten the arm down
+        // to it stoops by as much as it is under where a bent arm has a hand, knees and back (a tall body, or a cup held
+        // low for a small pourer)
+        const C = cupOffered(p.work), low = Math.max(0, 0.96 - C[1] / p.size);
+        p.hips(0, -0.03 - (0.006 + 0.6 * low) * v, -(0.012 + 0.25 * low) * v, (2 + 40 * low) * v, 3 * v, 0);
+        weigh(p, -0.3 * v);
+        p.spine((4 + 75 * low) * v + 2 * run, 4 * v, 0);
+        p.head(15 * v + 5 * run - 12 * pulse(t, 3.2, 3.45, 3.6, 3.9) + 9 * nod, 2 * v, 0);
+        p.arm('L', mixArm(REST, { ...REST, raise: -72, swing: -8, elbow: 22 }, v));
+        p.arm('R', REST);
+        p.reach('R', { at: at('R', [C[0], C[1] - 0.008 * run, C[2]], p.size), space: 'world', point: 'grip', elbow: [0.8, -1, -0.1], mix: v });
+        p.grip('R', { up: [0, 1, 0], fwd: [0, 0, 1] });
+        p.fingers('R', lerp(0.45, 0.7, smoothstep(0, 0.2, t)));
       };
     })(),
   },

@@ -297,7 +297,7 @@ describe('animation', () => {
     expect(CLIP_INFO.Sweep.hands).toMatchObject({ R: { grip: 'handle' }, L: { grip: 'support' } });
     expect(CLIP_INFO.TakeNotes).toMatchObject({ gesture: 'both', hands: { L: { grip: 'item' }, R: { grip: 'item' } } });
     // the five done at a thing with its own size say where it is, in metres whoever does them
-    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world)).toEqual(['Stir', 'Slice', 'Sweep', 'Wipe', 'Lever', 'Prune', 'ShoulderSack', 'SetDownSack', 'TugSack']);
+    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world)).toEqual(['Stir', 'Slice', 'Sweep', 'Wipe', 'Lever', 'PourOut', 'OfferCup', 'Prune', 'ShoulderSack', 'SetDownSack', 'TugSack']);
     const place = (name: ClipName, i: number) => new Vector3(...CLIP_INFO[name].world![i].at);
     for (const config of [{ body: { height: 1.52 }, frame: 'feminine' }, { body: { height: 1.98 }, build: 'heavy' }] as FlexoidConfig[]) {
       const f = new Flexoid(config, { faceResolution: 64 });
@@ -594,7 +594,9 @@ describe('things in hands', () => {
     expect(named).toContainEqual(['Spyglass', 'R', 'telescope']);
     expect(named).toContainEqual(['ReadGauge', 'R', 'gauge']);
     expect(named).toContainEqual(['Swig', 'R', 'bottle']);
-    expect(named.length).toBe(26);
+    expect(named).toContainEqual(['PourOut', 'R', 'kettle']);
+    expect(named).toContainEqual(['OfferCup', 'R', 'cup']);
+    expect(named.length).toBe(28);
     // (a thing that stays where it is, with the hand only on it, is one the clip's world names: the pot of `Stir`;
     // one that is in no hand but borne on the body, the arms round it, is one the clip says is borne: the sack of `CarryArms`)
     for (const [name, h, id] of named) {
@@ -614,7 +616,7 @@ describe('things in hands', () => {
     expect([screen.min.x, screen.max.x, screen.min.y, screen.max.y].map((v) => Math.round(v * 1000))).toEqual([12, 100, -40, 76]);
     expect(makeProp('datapad', { condition: 'torn' }).children.map((m) => m.name)).toEqual(makeProp('datapad').children.map((m) => m.name));
     expect(clipsOf('prybar').map((c) => c.clip).sort()).toEqual(['Attack', 'Lever']);
-    expect(clipsOf('kettle').map((c) => c.clip).sort()).toEqual(['CarryHung', 'Pour']);
+    expect(clipsOf('kettle').map((c) => c.clip).sort()).toEqual(['CarryHung', 'Pour', 'PourOut']);
     expect(clipsOf('lantern').map((c) => [c.clip, c.hand])).toEqual([['CarryHung', 'R']]);
     // made for a body: its hands' size, its outfit's wear, and for the hands that play the clip
     const small = new Flexoid({ body: { height: 1.52, hands: 0.9 }, condition: 'ragged' }, { faceResolution: 64 });
@@ -1124,6 +1126,64 @@ describe('things in hands', () => {
       }
       expect(mine.distanceTo(theirs), who).toBeCloseTo(0.15, 3);
       expect(high - low, `${who}: sat back in a haul`).toBeGreaterThan(0.07 * one.rig.K);
+      one.dispose();
+      two.dispose();
+    }
+  });
+
+  it('pours into a cup that is not its own: one on a table, or one that another holds out, the spout over its mouth', () => {
+    expect(CLIP_INFO.PourOut).toMatchObject({ group: 'Act', loop: false, hands: { R: { prop: 'kettle', grip: 'handle' } }, world: [{ at: [-0.04, 1.077, 0.45] }, { at: [-0.04, 0.975, 0.45] }] });
+    expect(CLIP_INFO.PourOut.hands!.L).toBeUndefined();
+    expect(CLIP_INFO.OfferCup).toMatchObject({ group: 'Act', loop: false, hands: { R: { prop: 'cup', grip: 'handle' } }, world: [{ at: [0.04, 1.077, 0.33] }] });
+    // a table of another height is told, and the cup's mouth is 10.2 cm over what it stands on: as the cup says of itself
+    expect(placesOf('PourOut', { height: 0.75 })!.map((p) => p.at)).toEqual([[-0.04, 0.852, 0.45], [-0.04, 0.75, 0.45]]);
+    // and a cup that is held out is held at the height told: the same one, for the two to meet
+    expect(placesOf('OfferCup', { height: 0.75 })!.map((p) => p.at)).toEqual([[0.04, 0.852, 0.33]]);
+    expect(propSpots('cup')).toEqual({ foot: [0, -0.045, 0], up: [0, 1, 0], mouth: [0, 0.057, 0] });
+    expect(propSpots('kettle')).toEqual({ foot: [0, 0, 0.235], up: [0, 0, -1], spout: [0, 0.165, 0.11] });
+    // whoever holds the cup out stands before the pourer, turned to them, and has it out a moment before the kettle comes
+    expect(RESPONSES.PourOut).toMatchObject([{ clip: 'OfferCup', as: 'join', apart: 0.78, after: -0.15 }]);
+    expect(RESPONSES.OfferCup).toMatchObject([{ clip: 'PourOut', as: 'join', apart: 0.78, after: 0.15 }]);
+    const spout = new Vector3(...propSpots('kettle')!.spout), mouth = new Vector3(...propSpots('cup')!.mouth), big: FlexoidConfig = { body: { height: 1.98 }, build: 'heavy' };
+    // while the water runs the tip of the spout is over the mouth, inside its rim and a hand's breadth up
+    const over = (tip: Vector3, m: Vector3, who: string) => {
+      expect(Math.hypot(tip.x - m.x, tip.z - m.z), `${who}: over the mouth`).toBeLessThan(0.028);
+      expect(tip.y - m.y, `${who}: above it`).toBeGreaterThan(0.03);
+      expect(tip.y - m.y, `${who}: above it`).toBeLessThan(0.13);
+    };
+    for (const [config, height, mirror] of [[{}, undefined, false], [PRESETS.Knight, 0.75, false], [big, 0.6, true], [{ age: 'child' }, 0.9, false]] as [FlexoidConfig, number | undefined, boolean][]) {
+      const f = new Flexoid(config, { faceResolution: 64 }), who = `${f.getBody().height} m at ${height ?? 'the usual'}`;
+      if (height) f.workAt('PourOut', { height });
+      const [kettle] = f.propsFor('PourOut', { mirror }), at = placesOf('PourOut', height ? { height } : undefined)![0].at;
+      expect([kettle.id, kettle.hand, !!kettle.stands], who).toEqual(['kettle', mirror ? 'L' : 'R', false]);
+      f.propAt(kettle).play('PourOut', { fade: 0, mirror });
+      for (const t of [1.6, 2.2, 2.8]) {
+        f.mixer.setTime(t);
+        f.object.updateMatrixWorld(true);
+        over(kettle.object.localToWorld(spout.clone()), new Vector3(mirror ? -at[0] : at[0], at[1], at[2]), `${who} at ${t}`);
+      }
+      f.dispose();
+    }
+    // (as drawn the cup is held for grown bodies: where one of the two is a child both are told a lower one)
+    for (const [a, b, mirror, height] of [[PRESETS.Farmer, PRESETS.Scrapper, false, undefined], [big, { age: 'child' }, false, 0.8], [{ age: 'child' }, PRESETS.Knight, true, 0.8]] as [FlexoidConfig, FlexoidConfig, boolean, number | undefined][]) {
+      const scene = new Group(), one = new Flexoid(a, { faceResolution: 64 }), two = new Flexoid(b, { faceResolution: 64 }), who = `${one.getBody().height} m pours for ${two.getBody().height} m`;
+      scene.add(one.object, two.object);
+      if (height) (one.workAt('PourOut', { height }), two.workAt('OfferCup', { height }));
+      two.object.position.z = RESPONSES.PourOut[0].apart;
+      two.object.rotation.y = Math.PI;
+      const [kettle] = one.propsFor('PourOut', { mirror }), [cup] = two.propsFor('OfferCup', { mirror });
+      expect([cup.id, cup.hand, !!cup.stands], who).toEqual(['cup', mirror ? 'L' : 'R', false]);
+      one.propAt(kettle).play('PourOut', { fade: 0, mirror });
+      two.propAt(cup).play('OfferCup', { fade: 0, mirror });
+      for (const t of [1.6, 2.2, 2.8]) {
+        one.mixer.setTime(t);
+        two.mixer.setTime(t - RESPONSES.PourOut[0].after);
+        scene.updateMatrixWorld(true);
+        // the cup that is held out is where the spout comes, and upright
+        over(kettle.object.localToWorld(spout.clone()), cup.object.localToWorld(mouth.clone()), `${who} at ${t}`);
+        expect(cup.object.localToWorld(mouth.clone()).y, `${who}: the mouth at ${t}`).toBeCloseTo((height ?? 0.975) + 0.102, 1);
+        expect(new Vector3(0, 1, 0).transformDirection(cup.object.matrixWorld).y, `${who}: the cup upright at ${t}`).toBeGreaterThan(0.99);
+      }
       one.dispose();
       two.dispose();
     }

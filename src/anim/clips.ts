@@ -362,7 +362,7 @@ export type ClipName =
   | 'Jump' | 'Hop' | 'Leap' | 'Bound' | 'Climb' | 'Fall' | 'Dodge' | 'Land' | 'Roll' | 'Slide' | 'Crawl' | 'Swim' | 'Tread' | 'Hang' | 'Mantle' | 'ClimbUp' | 'Vault' | 'Flip' | 'Fly'
   | 'Wave' | 'Bow' | 'Talk' | 'TalkLow' | 'TalkClasped' | 'Listen' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Clap' | 'Salute' | 'ThumbsUp' | 'Beckon' | 'Halt' | 'Handshake' | 'HighFive' | 'Phone' | 'Argue' | 'Comfort' | 'Hug'
   | 'Dance' | 'Cheer' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Cry' | 'Facepalm' | 'Yawn' | 'Scared' | 'Shiver' | 'Tired' | 'Flex' | 'Taunt' | 'Defeat' | 'HandsUp'
-  | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride' | 'GlovesOff'
+  | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'PourOut' | 'OfferCup' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride' | 'GlovesOff'
   | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Spyglass' | 'ReadGauge' | 'Swig' | 'Prune' | 'CarryHung' | 'CarryShoulder' | 'CarryArms' | 'ShoulderSack' | 'SetDownSack' | 'TugSack'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck' | 'Tackle'
   | 'Cast' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'FireRifle' | 'Reload' | 'Channel' | 'Summon'
@@ -415,6 +415,8 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   ReadGauge: { R: of('gauge', handle('hand gauge or meter, by its grip: the dial 11 cm out past the thumb, its face to the reader')) },
   Spyglass: { R: of('telescope', handle('hand telescope, round its barrel: the eyepiece 16 cm out past the thumb, the big glass the other way')) },
   Pour: { R: of('kettle', handle('kettle or teapot, hung from the fist by the handle over its top: it hangs down the forearm, its spout out past the thumb')), L: of('cup', handle('cup, held round and upright')) },
+  PourOut: { R: of('kettle', handle('kettle or teapot, hung from the fist by the handle over its top, as in `Pour`: tipped over a cup that stands on a table or is held out by somebody else (`ClipInfo.world`)')) },
+  OfferCup: { R: of('cup', handle('cup, held out upright to be filled (`ClipInfo.world`)')) },
   Fish: { R: handle('fishing rod'), L: second('the reel') },
   Water: { R: handle('watering can, by its top handle') },
   Gather: { R: item('what is picked', 0.6, 1.85) },
@@ -464,6 +466,8 @@ const WORKPLACES: Partial<Record<ClipName, ClipPlace[]>> = {
 for (const [name, world] of Object.entries(WORKPLACES)) DEFS[name].world = world;
 DEFS.ShoulderSack.world = DEFS.SetDownSack.world = [SACK_STANDS];
 DEFS.TugSack.world = [SACK_TUGGED, SACK_SHOULDER];
+DEFS.PourOut.world = PLACED.PourOut();
+DEFS.OfferCup.world = PLACED.OfferCup();
 DEFS.CarryArms.borne = SACK_BORNE;
 // and two are posed to things of their own size that are in the hands, with no place in the world to name
 for (const name of ['Dig', 'Pour', 'CarryHung', 'Spyglass', 'Swig', 'CarryArms'] as const) DEFS[name].sized = true;
@@ -555,6 +559,8 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   Lever: [strike(0.76, 1.8)], // the bar is borne down on: the thing creaks, and then gives
   Prune: [strike(0.85, 2.5), releaseL(1.5, 3.15)], // the shears close on a shoot, and the cutting is let fall
   Pour: [launch(1.45)], // the water comes, and runs for a second and a half
+  PourOut: [launch(1.45)], // the same, into a cup that is not the pourer's
+  OfferCup: [reach(0.75)], // the cup is out where it is filled, until 3.3
   ReadGauge: [reach(1.1, 3.05)], // the gauge is up where it measures; and before the eyes, where it is read
   Swig: [reach(0.9)], // the mouth of the bottle is at the lips, until 2.3
   ShoulderSack: [reach(SACK_TIMES.take)], // the fist closes on the neck of the sack that stands there

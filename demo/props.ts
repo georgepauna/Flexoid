@@ -121,6 +121,8 @@ export const SETS: Record<string, (work?: Workplace) => THREE.Group> = {
   stove: (w) => ((h) => group(box(DARK, 0.7, h, 0.5, 0, h / 2, 0.5)))(w?.height ?? 0.8),
   board: (w) => ((d) => group(box(WOOD, 1, 0.04, 0.5, 0, 0.88 + d, 0.5), box(mat('#c9a878'), 0.42, 0.02, 0.28, 0, 0.91 + d, 0.42), box(RED, 0.16, 0.035, 0.05, 0.03, 0.937 + d, 0.42)))((w?.height ?? 0.9) - 0.9),
   table: (w) => group(box(WOOD, 1.1, 0.04, 0.55, 0, (w?.height ?? 0.9) - 0.02, 0.52)),
+  // what `PourOut` pours into: a cup on a table of the height told (0.975 as drawn, where a hand holds one out), where the clip says its mouth is
+  cup: (w) => ((h) => { const cup = makeProp('cup'); cup.position.set(-0.04, h + 0.045, 0.45); return group(box(WOOD, 1.1, 0.04, 0.55, 0, h - 0.02, 0.6), cup); })(w?.height ?? 0.975),
   desk: () => group(box(WOOD, 1.1, 0.04, 0.6, 0, 0.72, 0.5), box(mat('#e9e4d4'), 0.21, 0.002, 0.29, -0.03, 0.741, 0.36)),
   // what `Lever` prises open: a crate with its near corner under the claw, the lid standing a little proud of it
   crate: () => group(box(WOOD, 0.6, 0.53, 0.6, 0.63, 0.265, 0.72), box(mat('#8a6a45'), 0.64, 0.035, 0.64, 0.65, 0.575, 0.74)),

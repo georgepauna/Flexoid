@@ -313,6 +313,8 @@ reg({
     sweep(m('rim'), ring(0.057, 0.0345 * k, 12), 0.0026, sk, { closed: true, cols: 5 });
     lathe(m('drink'), [[0.0318, 0.034], [0, 0.034]], at, sk, { cols: 12 });
   },
+  // what it stands on, the way that is up, and the middle of its mouth: where it is filled (`PourOut`, `OfferCup`)
+  spots: () => ({ foot: [0, -0.045, 0], up: [0, 1, 0], mouth: [0, 0.057, 0] }),
 });
 
 reg({
@@ -444,6 +446,8 @@ reg({
     sweep(m('main'), spout.slice(0, 4), (f) => 0.02 - 0.009 * f, sk, { cols: 8 });
     sweep(m('trim'), spout.slice(3), 0.0105, sk, { cols: 8 });
   },
+  // what it stands on, the way that is up, and the tip of its spout: where the water leaves it
+  spots: () => ({ foot: [0, 0, 0.235], up: [0, 0, -1], spout: [0, 0.165, 0.11] }),
 });
 
 reg({

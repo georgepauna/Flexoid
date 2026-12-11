@@ -56,6 +56,8 @@ interface Cell {
   set?: string;
   /** What the character is told its work clip is done at (`Flexoid.workAt`): `{ "height": 0.4 }` is a hearth under the pot of `Stir`. The `set` is drawn there. */
   work?: Workplace;
+  /** A second figure facing this one from `apart` metres ahead, as `RESPONSES` stands the two: in its own clip at the cell's `time` (or its own), with the clip's things, told `work` if its clip is done at a place. */
+  with?: { config?: FlexoidConfig | string; anim: ClipName; apart: number; time?: number; work?: Workplace };
   /**
    * The moving face, held still: `mouth` and `eyes` 0..1, an expression by name (`as`, and how much of it), where the
    * eyes look (`look`, each -1..1: to the character's left, up), single shapes by hand (`shapes`), or the face the
@@ -300,6 +302,17 @@ for (const [i, cell] of spec.cells.entries()) {
     if (cell.set === 'desk') set.scale.setScalar(f.rig.K); // a desk is as big as its seat, and that as who sits on it; the rest have their own size
     if (cell.set === 'desk' && cell.work?.height) set.position.y = (f.contacts(cell.anim!)?.desk?.[1] ?? 0.74 * f.rig.K) - 0.74 * f.rig.K;
     scene.add(set);
+  }
+  if (cell.with) {
+    const o = new Flexoid(typeof cell.with.config === 'string' ? PRESETS[cell.with.config] : (cell.with.config ?? {}));
+    await o.ready;
+    if (cell.with.work) o.workAt(cell.with.anim, cell.with.work);
+    o.object.position.z = cell.with.apart;
+    o.object.rotation.y = Math.PI;
+    o.play(cell.with.anim, { fade: 0 });
+    o.update(cell.with.time ?? cell.time ?? 0);
+    for (const p of o.propsFor(cell.with.anim)) o.propAt(p, cell.with.time ?? cell.time ?? 0);
+    scene.add(o.object);
   }
   if (cell.clutter) {
     const things = clutter();
