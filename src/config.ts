@@ -21,6 +21,12 @@ export interface PartSelection {
   /** Overrides the character's overall condition for this one piece. */
   condition?: Condition;
   /**
+   * The part made another way, by a name the part itself offers (`listParts(slot)`: `variants`): `{ id: 'shirt',
+   * variant: 'rolled' }` has its sleeves rolled to the elbow. Same colours, same tags. A name the part does not offer
+   * is dropped.
+   */
+  variant?: string;
+  /**
    * False: worn without the things it keeps: an empty scabbard, an empty holster. The carry points are there all the
    * same (`flexoid.carry`), for a sword or a pistol of your own. Default true.
    */

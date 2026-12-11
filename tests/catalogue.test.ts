@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ACESFilmicToneMapping, AgXToneMapping, BufferGeometry, DirectionalLight, Group, Line, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, NoToneMapping, Object3D, Points, ReinhardToneMapping, Scene, ShaderChunk, ShaderLib, SkinnedMesh, Sprite } from 'three';
 import '../src/node';
-import { BONE_NAMES, exportGLB, Flexoid, FlexoidConfig, heldShader, inkRole, inkRoles, listParts, PaintHold, PRESETS, SLOTS, unAces } from '../src';
+import { BONE_NAMES, catalogueText, describeCatalogue, exportGLB, Flexoid, FlexoidConfig, getPart, heldShader, inkRole, inkRoles, listParts, PaintHold, PRESETS, SLOTS, unAces, validateConfig } from '../src';
 import { BODIES, check } from './kit';
 import { standoff, through } from '../scripts/dev/through';
 
@@ -70,6 +70,71 @@ describe('look', () => {
     expect(names({ parts: { top: 'longsleeve', bottom: 'jeans', wear: 'patched' } })).toContain('wear_main');
     expect(names({ parts: { wear: 'stitched' } })).toContain('wear_thread');
     expect(names({ parts: { top: 'plate', bottom: 'plate', wear: 'patched' } })).toEqual([]);
+  });
+
+  it('makes a top another way when asked by name: sleeves rolled to the elbow, and half sleeves to what else is worn', () => {
+    // the bind pose holds the arms out along x: how far out a slot's meshes go, and how thick they are past the forearm's middle
+    const out = (f: Flexoid, slot: 'top' | 'arms') => {
+      let far = 0, thick = 0;
+      for (const m of f.getMeshes(slot)) {
+        const p = m.geometry.getAttribute('position');
+        for (let i = 0; i < p.count; i++) {
+          far = Math.max(far, Math.abs(p.getX(i)));
+          if (Math.abs(p.getX(i)) > 0.5) thick = Math.max(thick, Math.abs(p.getZ(i)));
+        }
+      }
+      return { far, thick };
+    };
+    const made = (top: string, variant?: string, condition?: FlexoidConfig['condition']) => new Flexoid({ parts: { top: { id: top, variant }, bottom: 'jeans', arms: 'watch' }, condition });
+    const ends: number[] = [];
+    for (const [top, longer] of [['shirt', false], ['peasant', false], ['tunic', true]] as const) {
+      const plain = made(top), rolled = made(top, 'rolled');
+      const a = out(plain, 'top').far, b = out(rolled, 'top').far;
+      // a long sleeve comes up to the elbow, a short one down to it
+      if (longer) expect(b, top).toBeGreaterThan(a + 0.03);
+      else expect(b, top).toBeLessThan(a - 0.03);
+      ends.push(b);
+      expect(rolled.toJSON().parts!.top, top).toEqual({ id: top, variant: 'rolled' });
+      // the watch of a shirt with sleeves sits over the cuff, and on the skin under a rolled one
+      if (top === 'shirt') expect(out(rolled, 'arms').thick).toBeLessThan(out(plain, 'arms').thick - 0.005);
+      plain.dispose();
+      rolled.dispose();
+      for (const condition of ['ragged', 'torn'] as const) {
+        const f = made(top, 'rolled', condition);
+        check(f, `${top} rolled, ${condition}`);
+        f.dispose();
+      }
+    }
+    // the three end at one place
+    expect(Math.max(...ends) - Math.min(...ends)).toBeLessThan(0.01);
+    // a name the part does not offer is dropped, here and by the check of a config, which says so
+    const odd = new Flexoid({ parts: { top: { id: 'shirt', variant: 'cuffed' }, hair: { id: 'short', variant: 'rolled' } } });
+    expect(odd.toJSON().parts).toMatchObject({ top: 'shirt', hair: 'short' });
+    odd.dispose();
+    const good = { parts: { bottom: 'jeans', top: { id: 'tunic', variant: 'rolled' } } };
+    expect(validateConfig(good)).toEqual({ config: good, changes: [] });
+    const { config, changes } = validateConfig({ parts: { bottom: 'jeans', top: { id: 'shirt', variant: 'cuffed' }, hair: { id: 'short', variant: 'rolled' } } });
+    expect(config.parts).toEqual({ bottom: 'jeans', top: 'shirt', hair: 'short' });
+    expect(changes.map((c) => c.path)).toEqual(['parts.top.variant', 'parts.hair.variant']);
+    // and the catalogue says which parts are made another way
+    const tops = describeCatalogue().slots.find((s) => s.id === 'top')!.parts;
+    expect(tops.filter((p) => p.variants).map((p) => p.id).sort()).toEqual(['peasant', 'shirt', 'tunic']);
+    expect(tops.find((p) => p.id === 'shirt')!.variants).toEqual({ rolled: 'Sleeves rolled to the elbow' });
+    expect(catalogueText()).toContain('variant "rolled"');
+    // to the other parts a rolled shirt has half sleeves, the shirt itself still long ones
+    expect(getPart('top', 'shirt')!.tags).toContain('sleeves');
+    expect(getPart('top', 'shirt')!.variants!.rolled.tags).toEqual(['ease', 'sleeved', 'halfsleeves']);
+    // a shirt worn ragged rolls them of itself, and is the same to the rest: asked for nothing, it says nothing
+    const plain = made('shirt'), used = made('shirt', undefined, 'ragged'), asked = made('shirt', 'rolled', 'ragged');
+    expect(out(used, 'top')).toEqual(out(asked, 'top'));
+    asked.dispose();
+    expect(out(used, 'arms').thick).toBeLessThan(out(plain, 'arms').thick - 0.005);
+    expect(used.toJSON().parts!.top).toBe('shirt');
+    // and goes from the one to the other in place as a fresh build has it
+    plain.setCondition('ragged');
+    expect(out(plain, 'arms')).toEqual(out(used, 'arms'));
+    plain.dispose();
+    used.dispose();
   });
 
   it('lets clothes share the shoulder with the arm, as the skin does', () => {

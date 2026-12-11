@@ -26,6 +26,8 @@ export interface CataloguePart {
   tags: string[];
   /** The carry points it gives, and what kind of thing it keeps at each: `{ hipL: 'sword' }`; 'item' is a pocket, a pouch or a bag, a place for a small thing with nothing of its own in it. Left out: it keeps nothing. */
   keeps?: Partial<Record<CarryId, string>>;
+  /** Other ways it is made, by the name to ask for (`{ id, variant }`), each in a few words: `{ rolled: 'Sleeves rolled to the elbow' }`. Left out: it is made one way. */
+  variants?: Record<string, string>;
   /** The colours that can be set, with their defaults ("@skin", "@hair": follows the character). */
   channels: Record<string, { label: string; color: string; kind: MatKind }>;
 }
@@ -102,6 +104,7 @@ const describePart = (p: PartDef): CataloguePart => ({
   ...(p.frame ? { frame: p.frame } : {}),
   tags: [...(p.tags ?? [])],
   ...(p.keeps ? { keeps: { ...p.keeps } } : {}),
+  ...(p.variants ? { variants: Object.fromEntries(Object.entries(p.variants).map(([name, v]) => [name, v.label])) } : {}),
   channels: Object.fromEntries(Object.entries(p.channels).map(([k, c]) => [k, { label: c.label, color: c.color, kind: c.kind ?? 'cloth' }])),
 });
 
@@ -124,6 +127,7 @@ export function describeCatalogue(theme?: Theme | null): Catalogue {
       'A character is a FlexoidConfig: { age, build, frame, body, colors, face, parts, condition }. Every section and every key in it is optional.',
       'age, build, frame and features say who it is in four words, and set the body, the shape and the lines of the face and (for an elder) grey hair to match. Left out, the body is the adult comic-book hero with even features: for ordinary people say build "average", "slight" or "heavy", and give each a kind of face of their own.',
       'parts maps a slot to a part id, or to { id, colors: { channel: "#rrggbb" } } to recolour it. null or "none" leaves the slot empty. Ids are unique within a slot only.',
+      'A part that says a variant is also made that way: { id: "shirt", variant: "rolled" } has its sleeves rolled to the elbow. Colours and everything else stay as they are.',
       'body holds sliders, for what the four words do not say: one left out keeps the value they give it.',
       'Colours are six-digit hex strings. A channel left out, or given as "", keeps the default listed here.',
       'condition is how used the whole outfit is.',
@@ -178,7 +182,8 @@ export function catalogueText(theme?: Theme | null): string {
       const who = p.walks.length === WALKS.length ? '' : ` [${p.walks.join(', ') || 'nobody by chance'}]`;
       const own = Object.entries(p.keeps ?? {}).filter(([, what]) => what !== ITEM), places = Object.entries(p.keeps ?? {}).filter(([, what]) => what === ITEM);
       const keeps = (own.length ? ` (keeps ${own.map(([at, what]) => `${what} at ${at}`).join(', ')})` : '') + (places.length ? ` (a place for a small thing at ${places.map(([at]) => at).join(', ')})` : '');
-      out.push(`- ${p.id}: ${p.about}${who}${keeps} {${Object.keys(p.channels).join(', ')}}`);
+      const made = p.variants ? ` (variant ${Object.entries(p.variants).map(([name, what]) => `"${name}": ${what.toLowerCase()}`).join('; ')})` : '';
+      out.push(`- ${p.id}: ${p.about}${who}${keeps}${made} {${Object.keys(p.channels).join(', ')}}`);
     }
   }
   out.push('', '## Body sliders', 'key: lowest to highest (default without age, build, frame or features). What it does.', ...cat.body.map((b) => `- ${b.key}: ${b.min} to ${b.max} (${b.default}). ${b.about}`));
@@ -484,7 +489,7 @@ export function validateConfig(input: unknown, theme?: Theme | null): { config: 
     }
     const sel: PartSelection = { id: def.id };
     if (isObj(v)) {
-      for (const key of Object.keys(v)) if (!['id', 'colors', 'condition', 'filled', 'mirror'].includes(key)) note(`${path}.${key}`, 'unknown key', v[key]);
+      for (const key of Object.keys(v)) if (!['id', 'colors', 'condition', 'variant', 'filled', 'mirror'].includes(key)) note(`${path}.${key}`, 'unknown key', v[key]);
       if (v.colors != null && !isObj(v.colors)) note(`${path}.colors`, 'not an object', v.colors);
       for (const [ch, col] of Object.entries(isObj(v.colors) ? v.colors : {})) {
         if (unset(col)) continue;
@@ -503,6 +508,10 @@ export function validateConfig(input: unknown, theme?: Theme | null): { config: 
       if (!unset(v.condition)) {
         if (CONDITIONS.includes(v.condition as never)) sel.condition = v.condition as PartSelection['condition'];
         else note(`${path}.condition`, `not one of ${CONDITIONS.join(', ')}`, v.condition);
+      }
+      if (!unset(v.variant)) {
+        if (typeof v.variant === 'string' && def.variants?.[v.variant]) sel.variant = v.variant;
+        else note(`${path}.variant`, def.variants ? `${def.id} is made as ${Object.keys(def.variants).join(', ')}, or as it is` : `${def.id} is made one way`, v.variant);
       }
       // only a part that keeps something can be worn the other way round, and only one with a thing of its own empty
       for (const key of ['filled', 'mirror'] as const) {

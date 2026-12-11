@@ -178,7 +178,15 @@ The eight from `closed` to `shoulder` are read by no part: they feed `CLASHES` i
 
 Two older spellings survive inside the themed files for their own gap helpers, alongside the shared tags: `longsleeve` (historic.ts) and `sleeved` (modern.ts). New code should read `sleeves` / `thicksleeves`.
 
+A part made another way (`variants`, below) can be another thing to the rest of the outfit: a variant says its own `tags` where they differ, and `c.worn[slot]` and `c.has` are of the part as it is worn (`wornAs` in `types.ts`).
+
 Give a new garment the tags that describe it and the rest of the catalogue treats it correctly. If a part needs to know something no tag says, add a tag (and a row here) rather than an id check.
+
+## Variants
+
+A part that can be made another way says so: `variants: { rolled: { label: 'Sleeves rolled to the elbow', tags?: [...] } }`, and reads `c.variant` in `build` and in `covers` (`null`: as it is). It is asked for as `{ id: 'shirt', variant: 'rolled' }`; a name the part does not offer never reaches the part. A variant is the same piece with the same channels, made otherwise (sleeves rolled, a hem caught up); what needs other channels or another sentence in the catalogue is a part of its own. `tags` are given where the variant is another thing to what else is worn: a rolled shirt carries `halfsleeves` in place of `sleeves`. `from` is the wear level (0 pristine to 3 torn) at which the part is made so of itself, asked or not: the shirt's roll has `from: 2`, so a shirt worn `ragged` is the rolled one in every way, to itself and to the others (`madeAs` in `types.ts` decides, and no part asks `c.ragged` for it).
+
+For rolled sleeves the helpers are in `tops.ts`: `rolled(tags, from?)` is the `variants` entry (it swaps `sleeves` for `halfsleeves`), `rolledTo(c)` where the sleeve then ends, and `sleeveRolls` the roll itself, which a torn sleeve has none of. A test builds every variant (`tests/catalogue.test.ts`, "makes a top another way"); a new one gets its line there and its cells on the part's sheet.
 
 ## Who wears it
 

@@ -424,10 +424,9 @@ export function recolor(config: FlexoidConfig, seed: number = Math.floor(Math.ra
       else if (s < 0.1) colors[ch] = hsl(h, s, clamp(l + wobble + light, 0.05, 0.92));
       else colors[ch] = hsl((h + turn + (r() - 0.5) * 0.04) % 1, clamp(s * rich, 0.05, 0.85), clamp(l + wobble * 0.6 + light, 0.1, 0.8));
     }
-    const out: { id: string; colors?: Record<string, string>; condition?: (typeof sel & object)['condition'] } = { id: def.id };
-    if (Object.keys(colors).length) out.colors = colors;
-    if (typeof sel === 'object' && sel.condition) out.condition = sel.condition;
-    parts[slot] = out;
+    // all else the piece was asked with stays: its condition, how it is made, the hand it is on
+    const { colors: _, ...rest } = typeof sel === 'object' ? sel : { id: def.id };
+    parts[slot] = Object.keys(colors).length ? { ...rest, colors } : rest;
   }
   return { ...config, parts };
 }

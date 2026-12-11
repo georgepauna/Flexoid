@@ -778,7 +778,9 @@ function start(resumed: Saved): void {
       const cfg = flex.toJSON();
       for (const slot of Object.keys(cfg.parts ?? {}) as SlotId[]) {
         const sel = cfg.parts![slot];
-        if (sel && typeof sel === 'object') cfg.parts![slot] = sel.condition ? { id: sel.id, condition: sel.condition } : sel.id;
+        if (!sel || typeof sel !== 'object') continue;
+        const { colors: _, ...rest } = sel;
+        cfg.parts![slot] = Object.keys(rest).length > 1 ? rest : sel.id;
       }
       apply(cfg);
     };
@@ -831,7 +833,7 @@ function start(resumed: Saved): void {
                 onclick: () => {
                   const colors = { ...flex.getPart(slot)!.colors };
                   delete colors[ch];
-                  flex.setPart(slot, { id: sel.id, colors, condition: sel.condition });
+                  flex.setPart(slot, { ...flex.getPart(slot)!, colors });
                   paintPanel();
                   persist();
                 },
@@ -857,6 +859,27 @@ function start(resumed: Saved): void {
               { class: 'chips mini' },
               el('button', { class: 'chip', type: 'button', ariaPressed: String(!sel.condition), onclick: () => setOwn(null) }, 'As outfit'),
               ...CONDITIONS.map((c) => el('button', { class: 'chip', type: 'button', ariaPressed: String(sel.condition === c), onclick: () => setOwn(c) }, CONDITION_LABELS[c])),
+            ),
+          ),
+        );
+      }
+      if (def.variants) {
+        const make = (variant?: string) => {
+          const { variant: _, ...rest } = flex.getPart(slot)!;
+          flex.setPart(slot, variant ? { ...rest, variant } : rest);
+          paintPanel();
+          changed();
+        };
+        rows.push(
+          el(
+            'div',
+            { class: 'color-row' },
+            el('span', {}, 'Made'),
+            el(
+              'div',
+              { class: 'chips mini' },
+              el('button', { class: 'chip', type: 'button', ariaPressed: String(!sel.variant), onclick: () => make() }, 'As usual'),
+              ...Object.entries(def.variants).map(([name, v]) => el('button', { class: 'chip', type: 'button', ariaPressed: String(sel.variant === name), onclick: () => make(name) }, v.label)),
             ),
           ),
         );

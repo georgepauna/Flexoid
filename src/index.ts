@@ -15,7 +15,7 @@ export { Tube } from './core/tube';
 export { MeshBuilder, Sink, loft, sweep, addGrid, addGeometry, rigid } from './core/builder';
 export type { LoftOpts, SweepOpts } from './core/builder';
 export { ball, lathe, box, cyl, sheet, xf, facing } from './core/prims';
-export { SLOTS, SLOT_LABELS, SLOT_ABOUT, THEMES, THEME_LABELS, WALKS, WALK_LABELS, WALK_ABOUT, Ctx, registerPart, themed, getPart, listParts } from './parts/types';
+export { SLOTS, SLOT_LABELS, SLOT_ABOUT, THEMES, THEME_LABELS, WALKS, WALK_LABELS, WALK_ABOUT, Ctx, registerPart, themed, getPart, listParts, madeAs } from './parts/types';
 export type { SlotId, PartDef, ChannelDef, MatKind, Cover, Theme, Walk } from './parts/types';
 export { CLASHES, findClashes } from './parts/clash';
 export type { Clash } from './parts/clash';

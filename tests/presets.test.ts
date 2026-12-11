@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import '../src/node';
-import { BODY_PARAMS, catalogueText, CLASHES, configSchema, describeCatalogue, FACE_OPTIONS, findClashes, Flexoid, FlexoidConfig, getPart, listParts, PRESET_GROUPS, PRESETS, randomConfig, rng, SLOTS, THEMES, validateConfig, WALKS, wornParts } from '../src';
+import { BODY_PARAMS, catalogueText, CLASHES, configSchema, describeCatalogue, FACE_OPTIONS, findClashes, Flexoid, FlexoidConfig, getPart, listParts, PRESET_GROUPS, PRESETS, randomConfig, recolor, rng, SLOTS, THEMES, validateConfig, WALKS, wornParts } from '../src';
 import { check } from './kit';
 
 describe('configuration', () => {
@@ -81,6 +81,15 @@ describe('configuration', () => {
     expect(f.getMeshes('hat')).toEqual([]);
     f.setBody({ height: 99 });
     expect(f.getBody().height).toBe(2.3);
+  });
+
+  it('gives an outfit other colours and leaves the rest of what each piece was asked with', () => {
+    const was: FlexoidConfig = { parts: { top: { id: 'shirt', variant: 'rolled', condition: 'worn' }, bottom: 'jeans', hip: { id: 'scabbard', filled: false, mirror: true } } };
+    const now = recolor(was, 7);
+    expect(now.parts!.top).toMatchObject({ id: 'shirt', variant: 'rolled', condition: 'worn' });
+    expect((now.parts!.top as { colors: Record<string, string> }).colors.main).not.toBe(getPart('top', 'shirt')!.channels.main.color);
+    expect(now.parts!.hip).toMatchObject({ id: 'scabbard', filled: false, mirror: true });
+    expect(recolor(was, 7)).toEqual(now);
   });
 });
 

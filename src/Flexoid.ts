@@ -6,7 +6,7 @@ import { Person, personBody, personColors, personFace, personOf } from './person
 import { buildRig, Rig } from './core/rig';
 import { buildBody, DEFAULT_FACE, FaceOptions } from './body/body';
 import { eyeTexture, faceTextures, faceTexturesSliced, FM, HeadGrid } from './body/head';
-import { Cover, Ctx, getPart, PartDef, SlotId, SLOTS } from './parts/types';
+import { Cover, Ctx, getPart, madeAs, PartDef, SlotId, SLOTS, wornAs } from './parts/types';
 import { uncover } from './parts/tear';
 import { bustSpan, INK } from './parts/util';
 import { grime } from './core/weather';
@@ -547,8 +547,9 @@ export class Flexoid {
     for (const s of SLOTS) {
       const sel = this.parts[s];
       if (!sel) parts[s] = null;
-      else if ((sel.colors && Object.keys(sel.colors).length) || sel.condition || sel.filled === false || sel.mirror !== undefined) {
+      else if ((sel.colors && Object.keys(sel.colors).length) || sel.condition || sel.variant || sel.filled === false || sel.mirror !== undefined) {
         const out: PartSelection = { id: sel.id };
+        if (sel.variant) out.variant = sel.variant;
         if (sel.colors && Object.keys(sel.colors).length) out.colors = { ...sel.colors };
         if (sel.condition) out.condition = sel.condition;
         if (sel.filled === false) out.filled = false;
@@ -1279,6 +1280,7 @@ export class Flexoid {
       const sel: PartSelection | null = typeof v === 'string' ? { id: v } : v ? { id: v.id, colors: v.colors ? { ...v.colors } : undefined } : null;
       if (sel && typeof v === 'object' && v && v.condition && CONDITIONS.includes(v.condition)) sel.condition = v.condition;
       if (sel && typeof v === 'object' && v && v.filled === false) sel.filled = false;
+      if (sel && typeof v === 'object' && v && typeof v.variant === 'string' && getPart(slot, sel.id)?.variants?.[v.variant]) sel.variant = v.variant;
       if (sel && typeof v === 'object' && v && typeof v.mirror === 'boolean') sel.mirror = v.mirror;
       if (sel && sel.id !== 'none' && getPart(slot, sel.id)) this.parts[slot] = sel;
       else delete this.parts[slot];
@@ -1600,7 +1602,8 @@ export class Flexoid {
       const def = sel && getPart(slot, sel.id);
       if (sel && def) {
         worn.push([slot, def, sel]);
-        c.worn[slot] = def;
+        // (as it is worn: in a variant that says tags of its own, the others ask about those)
+        c.worn[slot] = wornAs(def, madeAs(def, sel.variant, this.wearLevel(slot, sel)));
       }
     }
     const hat = c.worn.hat?.hat;
@@ -1691,13 +1694,14 @@ export class Flexoid {
       const level = this.wearLevel(slot, sel);
       stays.add(slot);
       c.filled = sel.filled !== false;
+      c.variant = madeAs(def, sel.variant, level);
       // what keeps a thing is worn on the side of the hand that takes it
       const flip = this.flips(def, sel);
       c.out = flip ? new Set([...this.out].map(mirrorCarry)) : this.out;
       // a part that keeps things is drawn again when one of them comes or goes
       c.mirrored = !!sel.mirror;
       const limbs = c.stumps.length || LIMB_SLOTS.includes(slot as (typeof LIMB_SLOTS)[number]) ? ` ${JSON.stringify(this.missing)} ${c.mirrored}` : '';
-      const sig = `${def.id} ${level} ${c.detail}${limbs}` + (def.keeps ? ` ${c.filled} ${flip} ${Object.keys(def.keeps).filter((id) => c.out.has(id as CarryId))}` : '');
+      const sig = `${def.id} ${c.variant ?? ''} ${level} ${c.detail}${limbs}` + (def.keeps ? ` ${c.filled} ${flip} ${Object.keys(def.keeps).filter((id) => c.out.has(id as CarryId))}` : '');
       const kept = this.built.get(slot);
       if (kept && kept.def === def && kept.sig === sig && c.same(kept.reads)) {
         covers.push(...kept.covers);

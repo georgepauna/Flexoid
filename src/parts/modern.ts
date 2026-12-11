@@ -7,7 +7,7 @@ import { ball, box, cyl, facing, lathe, sheet, xf } from '../core/prims';
 import { makeRing, Tube } from '../core/tube';
 import { Ctx, Side, themed } from './types';
 import { BACK, band, creases, finer, FRONT, frontLayer, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, shoulderCaps, skinAt, skirt, skirtLines, spread, strokes, topEase, topLayer, torsoEase, torsoStrokes } from './util';
-import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, openFront, torsoCover } from './tops';
+import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, openFront, rolled, rolledTo, sleeveRolls, torsoCover } from './tops';
 import { buckle as beltPlate, legLines, Off, outer, tailoring } from './bottoms';
 import { beltPouch, BREAST_POCKET, BREAST_POCKETS, breastPocket, FRONT_POCKETS, INSIDE_POCKETS, insidePocket, keepAt, SEAT_POCKETS } from './pockets';
 import { ITEM } from '../carry';
@@ -237,6 +237,7 @@ registerPart({
   keeps: BREAST_POCKET,
   label: 'Button-up shirt',
   tags: ['ease', 'sleeved', 'sleeves'],
+  variants: rolled(['ease', 'sleeved', 'sleeves'], 2),
   channels: {
     main: { label: 'Fabric', color: '#9db7d1' },
     trim: { label: 'Collar, cuffs & placket', color: '#e9edf0' },
@@ -272,25 +273,20 @@ registerPart({
     const yoke = t.m('shoulder', -0.05);
     strokes(c, 'ink', 'torso', fit, [[yoke, yoke, BACK - 1.05, BACK + 1.05]], { taper: false, width: 0.002, n: 12 });
     strokes(c, 'ink', 'torso', fit, [[yoke - 0.004 / L, yoke - 0.11 / L, BACK - 0.05, BACK - 0.06], [yoke - 0.004 / L, yoke - 0.09 / L, BACK + 0.05, BACK + 0.06]], { width: 0.002 });
-    // sleeves: buttoned cuffs, or rolled to the elbow once the shirt has seen some work
-    const rolled = c.ragged;
-    const end = rolled ? arm.m('elbow', -0.03) : arm.m('wrist', -0.012);
-    const sl = fitted(c, O - 0.001, { tight: 0.003, slack: rolled ? 0 : 0.005, folds: rolled ? 0 : 0.0035 });
+    // sleeves: buttoned cuffs, or rolled to the elbow: when asked for, and once the shirt has seen some work
+    const up = c.variant === 'rolled';
+    const end = up ? rolledTo(c) : arm.m('wrist', -0.012);
+    const sl = fitted(c, O - 0.001, { tight: 0.003, slack: up ? 0 : 0.005, folds: up ? 0 : 0.0035 });
     fittedSleeves(c, 'main', end, sl, { ink: 'ink', neck });
-    c.sides((side, sgn) => {
-      const tube = c.tube('arm', side);
-      if (rolled) {
-        if (c.torn) return;
-        // a fat roll of two turns
-        for (const [a, b, h] of [[0.046, 0.004, 0.0052], [0.036, 0.008, 0.0078]]) band(c, 'main', tube, end - a / AL, end + b / AL, sl(0, end) + 0.0004, h);
-        strokes(c, 'ink', tube, sl(0, end) + 0.0085, [[end - 0.03 / AL, end - 0.012 / AL, 40 * DEG, 150 * DEG], [end - 0.006 / AL, end - 0.022 / AL, 200 * DEG, 310 * DEG]], { width: 0.002 });
-      } else {
+    if (up) sleeveRolls(c, 'main', 'ink', end, sl(0, end));
+    else
+      c.sides((side, sgn) => {
+        const tube = c.tube('arm', side);
         band(c, 'trim', tube, end - 0.045 / AL, end + 0.003 / AL, sl(0, end) - 0.001, 0.0042);
         rivets(c, 'buttons', tube, end - 0.022 / AL, [(sgn > 0 ? 205 : 205) * DEG], sl(0, end) + 0.0034, 0.0048);
-      }
-    });
+      });
   },
-  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.05), c.t.torso.m('collar', -0.02)), ...armCover(c.ragged ? c.t.armL.m('elbow', -0.03) : c.t.armL.m('wrist', -0.012))],
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.05), c.t.torso.m('collar', -0.02)), ...armCover(c.variant === 'rolled' ? rolledTo(c) : c.t.armL.m('wrist', -0.012))],
 });
 
 registerPart({
@@ -3355,7 +3351,7 @@ registerPart({
 // ---- arms -------------------------------------------------------------------------
 
 /** How far out a thing strapped round the wrist has to sit. */
-const wristGap = (c: Ctx): number => Math.max(armGap(c, true), c.has('top', 'sleeved') ? topLayer(c) + 0.003 : 0);
+const wristGap = (c: Ctx): number => Math.max(armGap(c, true), c.has('top', 'sleeves') || c.has('top', 'thicksleeves') ? topLayer(c) + 0.003 : 0);
 
 registerPart({
   id: 'watch',

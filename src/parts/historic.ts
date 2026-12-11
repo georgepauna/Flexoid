@@ -10,7 +10,7 @@ import { ITEM } from '../carry';
 import type { CarryId } from '../carry';
 import { beltPouch } from './pockets';
 import { BACK, band, creases, finer, FRONT, frontLayer, HIP_LENGTH, INK, OWN_THIGH, joint, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skinAt, outsideThighs, skirt, skirtLines, SkirtOpts, pleatLines, spread, Stroke, strokes, topEase, topLayer, torsoEase, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
-import { armCover, bodice, bodyLines, buttons, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, torsoCover, vneck } from './tops';
+import { armCover, bodice, bodyLines, buttons, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, rolled, rolledTo, sleeveRolls, torsoCover, vneck } from './tops';
 import { legLines, outer } from './bottoms';
 import { backScale, baldric, onTorso, Pt, ribbon, slung, stand as backStand, torsoSkin } from './back';
 import { bootCovers, BootSpec, buckle as wireBuckle, byIndex, collar as bootCollar, footRow, heelCounter, heelLines, junction, laceRows, lacing, onShaft, seam, SHAFT, shaft, shaftBand, shell, shoe, sole as bootSole, stud, tongue, UNDER, upper, welt } from './boots';
@@ -356,6 +356,7 @@ registerPart({
   slot: 'top',
   label: 'Laced shirt & jerkin',
   tags: ['outer', 'open', 'ease', 'halfsleeves'],
+  variants: rolled(['outer', 'open', 'ease', 'halfsleeves']),
   channels: {
     main: { label: 'Shirt', color: '#d8ceb6', kind: 'cloth' },
     jerkin: { label: 'Jerkin', color: '#6b4a2e', kind: 'leather' },
@@ -387,11 +388,12 @@ registerPart({
       lace.push([n0 - (0.075 * f) / L, n0 - (0.075 * (f + 0.2)) / L, FRONT - w, FRONT + w], [n0 - (0.075 * f) / L, n0 - (0.075 * (f + 0.2)) / L, FRONT + w, FRONT - w]);
     }
     strokes(c, 'lace', 'torso', S + 0.002, lace, { taper: false, width: 0.0016, n: 3 });
-    // sleeves pushed up and rolled below the elbow
-    const end = arm.m('elbow', 0.045);
-    const sl = fitted(c, LAYER.top + 0.001, { tight: 0.001, slack: 0.009, folds: 0.005 });
+    // sleeves pushed up and turned once below the elbow; or rolled fat to above it, for work
+    const up = c.variant === 'rolled', end = up ? rolledTo(c) : arm.m('elbow', 0.045);
+    const sl = fitted(c, LAYER.top + 0.001, { tight: 0.001, slack: up ? 0.007 : 0.009, folds: 0.005 });
     fittedSleeves(c, 'main', end, sl, { ink: 'ink', neck, lip: 0.008 });
-    if (!c.ragged)
+    if (up) sleeveRolls(c, 'main', 'ink', end, sl(0, end), 1.3);
+    else if (!c.ragged)
       c.sides((side) => {
         const tube = c.tube('arm', side);
         band(c, 'main', tube, end - 0.04 / AL, end + 0.004 / AL, sl(0, end) + 0.001, 0.0085);
@@ -429,7 +431,7 @@ registerPart({
     knotAndTails(c, 'cord', r0 + 0.004 / L, FRONT - 0.55, J + ease(FRONT - 0.55, r0) + 0.008, { size: 0.62, len: 0.15 });
     if (c.torn) gashes(c, 'ink', 'torso', (th, tt) => jfit(th, tt) + 0.0005, t.m('ribs', 0.0), FRONT + 0.7, 0.1, 0.3);
   },
-  covers: (c) => [torsoCover(c, c.t.torso.m('hips', -0.01), c.t.torso.m('collar', -0.085)), ...armCover(c.t.armL.m('elbow', 0.045))],
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', -0.01), c.t.torso.m('collar', -0.085)), ...armCover(c.variant === 'rolled' ? rolledTo(c) : c.t.armL.m('elbow', 0.045))],
 });
 
 registerPart({

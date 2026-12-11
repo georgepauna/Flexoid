@@ -129,6 +129,33 @@ export interface PartDef {
   frame?: 'masculine' | 'feminine';
   /** The carry points it gives, and what kind of thing is kept at each (see carry.ts): `{ hipL: 'sword' }`. Its `build` places each with `c.keep`. */
   keeps?: Partial<Record<CarryId, string>>;
+  /**
+   * Other ways the same part is made, by name, each with a few words for a person choosing (`PartSelection.variant`):
+   * `{ rolled: { label: 'Sleeves rolled to the elbow' } }`. `build` and `covers` read which with `c.variant`. A
+   * variant keeps the part's channels; where other parts should treat it differently it says its own `tags` (a shirt
+   * with its sleeves rolled is `halfsleeves`), and they are what `c.has` answers with while it is worn so. `from` is
+   * the wear level at which the part is made so of itself, asked or not (a shirt worn `ragged` has its sleeves rolled).
+   */
+  variants?: Record<string, { label: string; tags?: string[]; from?: number }>;
+}
+
+/** The way a part is made: the variant asked for where it offers it, else the one it takes of itself at this wear level (0 pristine to 3 torn), else null. */
+export function madeAs(def: PartDef, asked: string | null | undefined, level: number): string | null {
+  if (asked && def.variants?.[asked]) return asked;
+  for (const name in def.variants) if (level >= (def.variants[name].from ?? Infinity)) return name;
+  return null;
+}
+
+const AS = new WeakMap<PartDef, Map<string, PartDef>>();
+/** A part as it is worn in a variant, for the other parts to ask about: itself, or the same with the variant's tags. One object a part and a variant, so that a build knows when what it asked about has changed. */
+export function wornAs(def: PartDef, variant: string | null | undefined): PartDef {
+  const tags = variant ? def.variants?.[variant]?.tags : undefined;
+  if (!tags) return def;
+  let by = AS.get(def);
+  if (!by) AS.set(def, (by = new Map()));
+  let as = by.get(variant!);
+  if (!as) by.set(variant!, (as = { ...def, tags }));
+  return as;
 }
 
 export type Side = 'L' | 'R';
@@ -197,6 +224,8 @@ export class Ctx {
   kept: Kept[] = [];
   /** False: the part is built without the things it keeps. They are out, in a hand or as objects of their own. */
   filled = true;
+  /** The way the part being built is made: a variant it offers (`PartDef.variants`), asked for or taken of itself at its wear level (`madeAs`); null as it usually is. */
+  variant: string | null = null;
   /** The points whose thing is out as an object of its own (`Flexoid.thing`), so not drawn with the part either. */
   out = new Set<CarryId>();
   /** One kept thing is built by itself, into `solo` (`Flexoid.thing`): the rest of the part is drawn as ever, to be thrown away. */

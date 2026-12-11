@@ -115,7 +115,7 @@ The body is drawn from these tubes, and **clothes are drawn as shells offset fro
 ## Building a character (`Flexoid.rebuild`)
 
 1. `fit(body)`: `buildRig(body)`, bones placed, inverse bind matrices set, the grip points put in the hands. Only when the body sliders changed; a change of clothes leaves the skeleton as it is. `body` is every slider, already resolved: the constructor and `setPerson` lay the config's sliders over `personBody(person)`, so nothing below this line knows about ages or builds.
-2. A `Ctx` is made for the rig; `c.worn` lists the part of every slot, so parts can see each other. One `Ctx` serves the whole build, and parts are built in `SLOTS` order: what an earlier part leaves on it (`c.hung`, the shapes of the skirts drawn so far) a later one reads as `c.skirts`.
+2. A `Ctx` is made for the rig; `c.worn` lists the part of every slot, so parts can see each other (each as it is worn: a part made in a variant that says tags of its own is listed with those, `wornAs`). One `Ctx` serves the whole build, and parts are built in `SLOTS` order: what an earlier part leaves on it (`c.hung`, the shapes of the skirts drawn so far) a later one reads as `c.skirts`.
 3. Hat, full-head mask and raised hood decide what happens to hair and ears (`hideHair`, `hatLine`, `hideEars`, `hoodUp`).
 4. For each worn part, in slot order: a fresh `MeshBuilder`; `c.begin(def, level)`; `def.build(c)`. If the tear system reports the build cut something it should not have (`tears.conflict`, `tears.layered`), the part is built a second time with the hem rules corrected. Then `tears.fray` hangs threads from torn hems, `tears.clip` removes whatever was sewn onto cloth that is now gone, and the part's `covers` (minus what the tears expose) are collected. A part that is the same as last time, and got the same answers, is not built: its meshes and covers are kept (below).
 5. `commit`: one geometry per channel, scaled by `K`, painted shading baked to vertex colours, grime added for worn parts, one `SkinnedMesh` named `<slot>_<channel>` with one material. The float colours are put aside (`base`) and the mesh gets a byte attribute to be filled in step 7.
@@ -137,7 +137,7 @@ A part worn the other way round (`flips`: its own `mirror`, else the character's
 
 ### What is kept between changes
 
-`Flexoid.built` remembers, per slot and for the body, what the meshes were made from: the part, its wear level and the detail (`sig`), and everything the part asked about the rest of the outfit while it was being built, with the answers (`reads`). A slot is drawn again only if its `sig` changed or one of those questions has another answer now (`c.same(reads)`); a new skeleton clears everything.
+`Flexoid.built` remembers, per slot and for the body, what the meshes were made from: the part, the variant it is made in, its wear level and the detail (`sig`), and everything the part asked about the rest of the outfit while it was being built, with the answers (`reads`). A slot is drawn again only if its `sig` changed or one of those questions has another answer now (`c.same(reads)`); a new skeleton clears everything.
 
 The questions are recorded by the context itself, so a part does nothing for it:
 

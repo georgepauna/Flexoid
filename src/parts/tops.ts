@@ -207,6 +207,28 @@ export function weltPockets(c: Ctx, channel: string, t: number, offset: number |
   for (const s of [1, -1]) piping(c, channel, 'torso', (f) => [t + 0.045 * (f - 0.5), FRONT + s * (at + length * f)], offset, 0.0035, 6);
 }
 
+/**
+ * The variant of a sleeved top whose sleeves are rolled to the elbow (`PartDef.variants`), for a top with these tags:
+ * long sleeves are half sleeves then, to whatever is worn on the forearm. `from`: the wear level at which the top rolls them
+ * of itself. And where such a sleeve ends: just above the bend.
+ */
+export const rolled = (tags: string[], from?: number) => ({ rolled: { label: 'Sleeves rolled to the elbow', ...(tags.includes('sleeves') ? { tags: tags.map((t) => (t === 'sleeves' ? 'halfsleeves' : t)) } : {}), ...(from === undefined ? {} : { from }) } });
+export const rolledTo = (c: Ctx): number => c.t.armL.m('elbow', -0.03);
+/**
+ * A sleeve rolled up: a fat roll of two turns at `to`, the upper one proud of the lower, and the creases of the cloth
+ * wound round it. `offset` is the sleeve's own there, `fat` how thick the cloth is (1: a shirt; more for homespun).
+ * A torn sleeve has lost it.
+ */
+export function sleeveRolls(c: Ctx, channel: string, ink: string, to: number, offset: number, fat = 1): void {
+  if (c.torn) return;
+  const AL = c.t.armL.length;
+  c.sides((side) => {
+    const tube = c.tube('arm', side);
+    for (const [a, b, h] of [[0.046, 0.004, 0.0052], [0.036, 0.008, 0.0078]]) band(c, channel, tube, to - a / AL, to + b / AL, offset + 0.0004, h * fat);
+    strokes(c, ink, tube, offset + 0.0033 + 0.0052 * fat, [[to - 0.03 / AL, to - 0.012 / AL, 40 * DEG, 150 * DEG], [to - 0.006 / AL, to - 0.022 / AL, 200 * DEG, 310 * DEG]], { width: 0.002 });
+  });
+}
+
 /** Cuff bands near the wrist (or wherever the sleeve ends). */
 export function cuffs(c: Ctx, channel: string, to: number, offset: number, width = 0.03, height = 0.004): void {
   const L = c.t.armL.length;
@@ -791,6 +813,7 @@ registerPart({
   slot: 'top',
   label: 'Tunic',
   tags: ['skirted', 'halfsleeves'],
+  variants: rolled(['skirted', 'halfsleeves']),
   channels: {
     main: { label: 'Cloth', color: '#5d7f4a' },
     trim: { label: 'Trim', color: '#d8c48a' },
@@ -833,10 +856,12 @@ registerPart({
     skirt(c, 'main', shape);
     skirt(c, 'trim', { ...shape, range: [0.86, 1], extra: 0.003 });
     skirtLines(c, 'ink', shape, pleatLines(shape), [0.25, 0.84]);
-    const end = c.t.armL.m('bicep', 0.045);
-    const sl = fitted(c, O, { tight: 0.003, slack: 0 });
+    // short sleeves with a band of the trim; or long ones of the same cloth, rolled to the elbow
+    const up = c.variant === 'rolled', end = up ? rolledTo(c) : c.t.armL.m('bicep', 0.045);
+    const sl = fitted(c, O, up ? { tight: 0.003, slack: 0.004, folds: 0.003 } : { tight: 0.003, slack: 0 });
     fittedSleeves(c, 'main', end, sl, { ink: 'ink', lip: 0.007, neck });
-    cuffs(c, 'trim', end, sl(0, end) + 0.0005, 0.024, 0.003);
+    if (up) sleeveRolls(c, 'main', 'ink', end, sl(0, end), 1.15);
+    else cuffs(c, 'trim', end, sl(0, end) + 0.0005, 0.024, 0.003);
     // a heavy belt with a long tail and a pouch on the hip
     const b0 = t.m('waist', -0.056);
     const b1 = t.m('waist', -0.008);
@@ -849,7 +874,7 @@ registerPart({
     c.loft('belt', 'torso', { from: b0 - 0.03 / L, to: b0 + 0.016 / L, theta: [px - 0.33, px + 0.33], steps: 4, cols: 8, offset: (k, th) => O + 0.01 + 0.034 * pouch(k, th, 0.33) });
     rivets(c, 'buckle', 'torso', b0 - 0.022 / L, [px], O + 0.046, 0.005);
   },
-  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.06)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('bicep', 0.045))],
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.06)), ...underBriefsCovers(c), ...armCover(c.variant === 'rolled' ? rolledTo(c) : c.t.armL.m('bicep', 0.045))],
 });
 
 registerPart({
