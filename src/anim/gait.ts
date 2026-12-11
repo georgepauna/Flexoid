@@ -132,6 +132,8 @@ export interface ClipInfo {
   borne?: { prop: PropId; bone: 'Chest' | 'Hips' | 'RightLowerArm'; spot: string; at: [number, number, number]; up: [number, number, number]; fwd: [number, number, number]; hangs?: true };
   /** Posed to a thing of its own size that is in the hands, with no place in the world to name (a spade of a metre, the spout of a kettle over a cup): baked for the body's own size, as a clip with `world` is. */
   sized?: boolean;
+  /** Brings a thing or a hand to the eye, and stops it at what the figure wears there (`Pose.beforeEye`): baked for the outfit's spectacles, as a clip with `carry` is for its pockets. */
+  toEye?: boolean;
   /** Its arms and head read over a gait too (a wave over a walk): which of them to lay over, one arm, both, the head alone, or all above the hips ('upper': a draw, where the trunk goes with the arm). Left out where the whole body is the gesture. */
   gesture?: GesturePart;
   /** The clip's moments, in order: footfalls, the blow landing, the hand on the thing. Left out where it has none. */

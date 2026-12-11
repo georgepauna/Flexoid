@@ -1,5 +1,5 @@
 import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RGBAFormat, SRGBColorSpace, UnsignedByteType, ClampToEdgeWrapping, RepeatWrapping, Vector3 } from 'three';
-import { addGrid } from '../core/builder';
+import { addGrid, type MeshBuilder } from '../core/builder';
 import { DEG, TAU, clamp, lerp, smoothstep as ss } from '../core/math';
 import { normalsFromHeight } from '../textures';
 import type { BodyParams } from '../core/params';
@@ -143,6 +143,42 @@ export function eyePlace(P: BodyParams, w0 = EYE_SHAPE.round[0]): { xc: number; 
 export function eyeOf(rig: Rig): Vector3 {
   const U = rig.dims.hh / HH;
   return new Vector3(eyePlace(rig.params).xc * U, rig.dims.chinY + FE * rig.dims.hh, rig.dims.headZ + 0.0855 * U);
+}
+
+/** Across the line of sight, how far from it the rim of an eyepiece meets what is worn before an eye (metres, whatever the body's size). */
+export const EYEPIECE = 0.0175;
+/**
+ * How far what is drawn in `b` stands before each eye of a body in the bind pose: [left, right], in the rig's own
+ * lengths from `eyeOf`, 0 where nothing does. It is the furthest surface an eyepiece would meet straight ahead of the
+ * eye: anything close to the face that its rim comes down on (the frame of a pair of spectacles, the cup of a goggle),
+ * and further off, to a hand's breadth, only what lies right across it (a visor; not the brim of a hat that comes down
+ * to the height of the eye well ahead of it). What is brought to an eye stops there (`Pose.beforeEye`).
+ */
+export function beforeEyes(b: MeshBuilder, rig: Rig): [number, number] {
+  const E = eyeOf(rig), r = EYEPIECE / rig.K, far = 0.12, near = 0.05;
+  // the line of sight, a ring halfway out and the rim: how far out each of them meets something
+  const ring = [[0, 0], ...[0.5, 1].flatMap((k, n) => Array.from({ length: 8 }, (_, i) => [k * r * Math.cos((i + n / 2) * TAU / 8), k * r * Math.sin((i + n / 2) * TAU / 8)]))];
+  const met = [ring.map(() => 0), ring.map(() => 0)];
+  for (const s of b.sinks.values()) {
+    const p = s.pos, ix = s.idx;
+    for (let t = 0; t < ix.length; t += 3) {
+      const i = ix[t] * 3, j = ix[t + 1] * 3, k = ix[t + 2] * 3;
+      if (Math.max(p[i + 2], p[j + 2], p[k + 2]) <= E.z || Math.min(p[i + 2], p[j + 2], p[k + 2]) - E.z > far || Math.max(p[i + 1], p[j + 1], p[k + 1]) < E.y - r || Math.min(p[i + 1], p[j + 1], p[k + 1]) > E.y + r) continue;
+      for (const side of [0, 1]) {
+        const ex = side ? -E.x : E.x;
+        if (Math.max(p[i], p[j], p[k]) < ex - r || Math.min(p[i], p[j], p[k]) > ex + r) continue;
+        const ux = p[j] - p[i], uy = p[j + 1] - p[i + 1], vx = p[k] - p[i], vy = p[k + 1] - p[i + 1], d = ux * vy - uy * vx;
+        if (Math.abs(d) < 1e-12) continue;
+        for (let n = 0; n < ring.length; n++) {
+          const qx = ex + ring[n][0] - p[i], qy = E.y + ring[n][1] - p[i + 1], u = (qx * vy - qy * vx) / d, v = (ux * qy - uy * qx) / d;
+          if (u < 0 || v < 0 || u + v > 1) continue;
+          const at = p[i + 2] + u * (p[j + 2] - p[i + 2]) + v * (p[k + 2] - p[i + 2]) - E.z;
+          if (at > met[side][n] && at <= far) met[side][n] = at;
+        }
+      }
+    }
+  }
+  return met.map((m) => Math.max(0, ...(m.every((z) => z > 0) ? m : m.filter((z) => z <= near)))) as [number, number];
 }
 
 /**

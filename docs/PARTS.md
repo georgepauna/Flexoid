@@ -219,7 +219,7 @@ All helpers in the part files are exported; reuse them before writing a new one,
 | `neck.ts` | `on`, `strip`, `neckBand` |
 | `capes.ts` | `cloak`, `clasp`, `capeSkin`, `backLine`, `calfHem`, `topGap`, `shoulderClear` |
 | `wear.ts` | `sewnPatch`, `mend`, `taped`, `ticks` |
-| `body/head.ts` | `earFrame(c, sgn)` (where an ear is: its middle, up, out and back, its size `es` and the usual ear's `U`) and `LOBE` (the lobe in the ear's outline) |
+| `body/head.ts` | `earFrame(c, sgn)` (where an ear is: its middle, up, out and back, its size `es` and the usual ear's `U`) and `LOBE` (the lobe in the ear's outline); `beforeEyes(builder, rig)` (how far what is drawn stands before each eye: measured for every part as it is built, nothing for a part to declare; what a clip brings to the eye stops there) |
 | `body/body.ts` | `faceInfo(c)` (where eyes, nose, mouth and ears are, for masks and glasses; `eyeL` and `eyeR` are at the pupils, on the eye line, and as far apart as the eye sliders and the face's width put them), `finger`, `fingers`, `thumb` |
 
 The quickest way in is to read the two or three stock parts closest to what you are making: tops and bottoms for garments, `gear.ts` for anything strapped on.

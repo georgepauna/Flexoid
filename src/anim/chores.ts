@@ -511,9 +511,10 @@ export const CHORES: Record<string, ClipDef> = {
       const aim = curve([[0, 0], [0.1, 0], [0.7, -11], [2.3, -11], [3.6, 15], [4.5, 15], [5.4, 0], [5.8, 0]]);
       const chest = late(aim, 0.07), head = late(aim, 0.13);
       const lean = curve([[0, 0], [0.4, 0], [1.15, 1], [2.4, 1], [3.5, 0.85], [3.95, 1.5], [4.4, 1.5], [5.1, 0], [5.8, 0]]);
-      const OUT = TELESCOPE.eye + 0.012; // the fist before the eye: the eyepiece stops a finger short of it
       return (p: Pose, t: number) => {
         stand(p);
+        // the fist before the eye: the eyepiece stops a finger short of it, or at the lens of what is worn before it
+        const OUT = TELESCOPE.eye + Math.max(0.012, p.beforeEye() + 0.002);
         const v = clamp(up(t), 0, 1), l = lean(t);
         p.headLevel = v;
         const off = pulse(t, 4.42, 4.6, 5.0, 5.4); // the head comes away from the glass and looks on with the bare eye

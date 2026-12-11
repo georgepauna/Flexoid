@@ -476,6 +476,7 @@ DEFS.CarryArms.borne = SACK_BORNE;
 DEFS.CarryCrook.borne = BASKET_BORNE;
 // and two are posed to things of their own size that are in the hands, with no place in the world to name
 for (const name of ['Dig', 'Pour', 'CarryHung', 'CarryCrook', 'Spyglass', 'Swig', 'CarryArms'] as const) DEFS[name].sized = true;
+for (const name of ['Spyglass', 'Facepalm'] as const) DEFS[name].toEye = true;
 
 const mark = (kind: MarkKind, bone: BoneName) => (...at: number[]): ClipMark[] => at.map((t) => ({ t, kind, bone }));
 const stepL = mark('step', 'LeftFoot');
@@ -1041,8 +1042,11 @@ export function actingHand(name: ClipName, rig: Rig): Hand | null {
  * (`userData.mirrored`): its hands, marks and carry point are those of the other side.
  * `aid`: the walking aid this character has (`aidOf`), whose arm is laid over the clip
  * (`aidLayer`: it is walked in a gait and stands on the floor where the arm is at rest).
+ * `beforeEye`: how far what the figure wears stands before its left and its right eye, in metres
+ * (`Flexoid.beforeEye`), for a clip that brings a thing or a hand to the eye (`toEye`); where anything is, the clip
+ * says what it was baked for (`userData.beforeEye`).
  */
-export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[] = [], mirror = false, swept = false, aid: Aid | null = null, work: Workplace | null = null): AnimationClip {
+export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[] = [], mirror = false, swept = false, aid: Aid | null = null, work: Workplace | null = null, beforeEye: [number, number] = [0, 0]): AnimationClip {
   const def = DEFS[name];
   if (!def) throw new Error(`Unknown animation "${name}"`);
   const carry = def.carry && mirror ? mirrorUse(def.carry) : def.carry;
@@ -1050,6 +1054,7 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
   pose.manner = mannerOf(rig.params);
   pose.size = rig.K;
   if (work) pose.work = work;
+  pose.lens = mirror ? [beforeEye[1], beforeEye[0]] : beforeEye;
   const n = Math.max(2, Math.round(def.duration * FPS) + 1);
   const dt = def.duration / (n - 1);
   const frames: Frame[] = [];
@@ -1171,6 +1176,7 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
         : [times, values];
     tracks.push(new QuaternionKeyframeTrack(GRIP_NAMES[side] + '.quaternion', qt, qv));
   }
+  if (pose.askedEye && !def.toEye) throw new Error(`"${name}" asks what is before the eye (Pose.beforeEye) and does not say so: give it toEye, or it is not baked again when the spectacles change`);
   const clip = new AnimationClip(name, def.duration, tracks);
   // what CLIP_INFO says of it travels with the clip, and into an exported file as the animation's extras
   const { fn: _fn, ...drawn } = def;
@@ -1179,6 +1185,7 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
   clip.userData = JSON.parse(JSON.stringify(mirror ? mirrorInfo(info) : info));
   // a gait whose stride follows the body goes at this body's speed
   if (def.paced && def.speed) clip.userData.speed = def.speed * paceOf(pose.manner);
+  if (def.toEye && (beforeEye[0] || beforeEye[1])) clip.userData.beforeEye = [...beforeEye];
   // and for a clip that sits, where this body's seat, feet and hands are
   if (def.seat) clip.userData.contacts = seatContacts(clip.userData.seat as SeatInfo, rig, frames);
   // and for one that draws or puts away, which place it was given

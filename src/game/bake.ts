@@ -196,6 +196,8 @@ export interface GameData {
   things?: { id: string; arrays: GameArrays }[];
   /** Where the eyes are, from the head bone: what a look at something starts from (`Expression.eyeAt`). */
   eye?: [number, number, number];
+  /** How far what is worn stands before the left and the right eye, in metres (`Flexoid.beforeEye`): what a thing brought to the eye stops at. */
+  beforeEye?: [number, number];
   /**
    * What it was made from, so that it can be shown without being made again (`Flexoid.fromGameData`): the
    * configuration, the options, the size the face was painted at and the kept things that are out; and the skeleton

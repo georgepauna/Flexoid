@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AnimationMixer, Box3, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
 import '../src/node';
 import * as FLEXOID from '../src/index';
-import { BOTTLE, ClipProp, clipsOf, placesOf, describeProps, eyeOf, mouthOf, gripFrame, GAUGE, SCANNER, TELESCOPE, getProp, listProps, makeProp, PROP_IDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody, propHandling, propSpots } from '../src';
+import { BOTTLE, ClipProp, clipsOf, placesOf, describeProps, eyeOf, mouthOf, gripFrame, GAUGE, SCANNER, TELESCOPE, getProp, listProps, makeProp, PROP_IDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody, propHandling, propSpots, Pose } from '../src';
 import { BODIES } from './kit';
 
 const DEG = Math.PI / 180;
@@ -798,6 +798,86 @@ describe('things in hands', () => {
       }
       f.dispose();
     }
+  });
+
+  it('stops the eyepiece at what is worn before the eye: a lens, the cup of a goggle, a visor, and not at the brim of a hat', () => {
+    expect(CLIP_INFO.Spyglass.toEye).toBe(true);
+    expect(new Flexoid({}).beforeEye).toEqual([0, 0]);
+    // a brim that comes down to the height of the eye a hand's breadth ahead of it is not before the eye; a glass in one eye is before that one
+    expect(new Flexoid({ parts: { hat: 'kettle' } }).beforeEye).toEqual([0, 0]);
+    const [left, right] = new Flexoid({ parts: { glasses: 'monocle' } }).beforeEye;
+    expect([left, right > 0]).toEqual([0, true]);
+    for (const [parts, least, most] of [[{ glasses: 'round' }, 0.008, 0.02], [{ glasses: 'square' }, 0.008, 0.02], [{ glasses: 'goggles' }, 0.014, 0.03], [{ hat: 'motorcycle' }, 0.03, 0.08]] as [FlexoidConfig['parts'], number, number][]) {
+      for (const who of [{}, { age: 'child' }, { body: { headSize: 1.15, eyeSpacing: 1.1, height: 1.95 } }] as FlexoidConfig[]) {
+        const f = new Flexoid({ ...who, parts }, { faceResolution: 64 }), what = `${JSON.stringify(parts)} ${who.age ?? ''} ${f.getBody().height} m`;
+        const K = f.rig.K, at = eyeOf(f.rig), before = f.beforeEye;
+        expect(Math.min(...before), `${what}: how far it stands before the eyes`).toBeGreaterThan(least);
+        expect(Math.max(...before), `${what}: how far it stands before the eyes`).toBeLessThan(most);
+        expect(Math.abs(before[0] - before[1]), `${what}: the two eyes`).toBeLessThan(0.004);
+        // nothing of the part is further out under the eyepiece than was measured
+        for (const mirror of [false, true]) {
+          const [glass] = f.propsFor('Spyglass', { mirror }), side = mirror ? 1 : -1, stands = before[mirror ? 0 : 1];
+          f.hold(glass.object, glass.hand, glass.hold);
+          f.play('Spyglass', { fade: 0, mirror });
+          const head = f.object.getObjectByName('Head')!;
+          const eye = new Vector3(side * at.x, at.y, at.z).sub(f.rig.joints.Head).multiplyScalar(K);
+          for (let t = 1.2; t <= 4.4; t += 0.4) {
+            f.mixer.setTime(t);
+            f.object.updateMatrixWorld(true);
+            const end = glass.object.localToWorld(new Vector3(0, TELESCOPE.eye, 0));
+            const to = head.worldToLocal(end).multiply(head.getWorldScale(new Vector3())).sub(eye);
+            expect(to.z - stands, `${what}${mirror ? ', left-handed' : ''}: the eyepiece from what is worn at ${t.toFixed(1)}`).toBeGreaterThan(0);
+            expect(to.z - stands, `${what}${mirror ? ', left-handed' : ''}: the eyepiece from what is worn at ${t.toFixed(1)}`).toBeLessThan(0.006);
+            expect(Math.hypot(to.x, to.y), `${what}: the eyepiece off the line of sight at ${t.toFixed(1)}`).toBeLessThan(0.006);
+          }
+          f.release(glass.hand);
+        }
+        f.dispose();
+      }
+    }
+    // the clip is this outfit's: baked again when spectacles go on or come off while it plays, as it was for a bare eye once they are off
+    const f = new Flexoid({});
+    f.play('Spyglass', { fade: 0 });
+    const bare = f.getClip('Spyglass'), wave = f.getClip('Wave');
+    const hand = (clip: typeof bare) => Array.from(clip.tracks.find((t) => t.name.startsWith('RightUpperArm.'))!.values);
+    f.setPart('glasses', 'goggles');
+    expect(f.beforeEye[1]).toBeGreaterThan(0.014);
+    expect(f.getClip('Spyglass')).not.toBe(bare);
+    expect(hand(f.getClip('Spyglass'))).not.toEqual(hand(bare));
+    expect(f.getClip('Wave')).toBe(wave);
+    f.setPart('glasses', null);
+    expect(hand(f.getClip('Spyglass'))).toEqual(hand(bare));
+    // the palm of `Facepalm` comes down on the glasses and not through them: as much further from the face as they stand before it
+    expect(Flexoid.animations.filter((name) => CLIP_INFO[name].toEye)).toEqual(['Facepalm', 'Spyglass']);
+    const palm = (parts: FlexoidConfig['parts']) => {
+      const g = new Flexoid({ parts });
+      g.play('Facepalm', { fade: 0 });
+      g.mixer.setTime(1.2);
+      g.object.updateMatrixWorld(true);
+      const head = g.object.getObjectByName('Head')!, at = head.worldToLocal(g.object.getObjectByName('RightHand')!.getWorldPosition(new Vector3())).multiply(head.getWorldScale(new Vector3()));
+      const before = Math.max(...g.beforeEye);
+      g.dispose();
+      return { at, before };
+    };
+    const skin = palm({}), lens = palm({ glasses: 'goggles' });
+    expect(lens.at.z - skin.at.z).toBeGreaterThan(lens.before - 0.004);
+    expect(lens.at.z - skin.at.z).toBeLessThan(lens.before + 0.004);
+    // a pose knows when a clip has asked (`bakeClip` refuses one that asks and does not say `toEye`: it would not be baked again)
+    const pose = new Pose();
+    pose.lens = [0.01, 0.02];
+    expect([pose.askedEye, pose.beforeEye(), pose.beforeEye('L'), pose.askedEye]).toEqual([false, 0.02, 0.01, true]);
+    f.dispose();
+    // a game build says what is before the eyes, and a character made from it brings the glass to there: with the clip that came along, or one it bakes
+    const config: FlexoidConfig = { parts: { glasses: 'goggles' } }, full = new Flexoid(config);
+    for (const clips of [['Spyglass'], []] as ClipName[][]) {
+      const data = Flexoid.gameData(config, { lod: 2 }, undefined, [], clips), made = Flexoid.fromGameData(data);
+      expect(data.beforeEye).toEqual(full.beforeEye);
+      expect(made.beforeEye).toEqual(full.beforeEye);
+      const mine = hand(made.getClip('Spyglass')), theirs = hand(full.getClip('Spyglass'));
+      expect(Math.max(...mine.map((v, i) => Math.abs(v - theirs[i])))).toBeLessThan(1e-4);
+      made.dispose();
+    }
+    full.dispose();
   });
 
   it('puts a bottle to the lips, wherever a body has its mouth', () => {

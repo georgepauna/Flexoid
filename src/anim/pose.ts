@@ -209,6 +209,19 @@ export class Pose {
   size = 1;
   /** What the clip is done at, where the character was told (`Flexoid.workAt`): set once by whoever bakes, and left alone by `reset`. */
   work: Workplace = {};
+  /**
+   * How far what the figure wears stands before its left and its right eye, in metres (`beforeEyes`): the lens of its
+   * spectacles, a visor; 0 for a bare eye. Set once by whoever bakes, and left alone by `reset`. A clip asks with
+   * `beforeEye`, and says that it does (`ClipDef.toEye`), for it is baked again when the outfit changes this.
+   */
+  lens: [number, number] = [0, 0];
+  /** How far what is worn stands before the eye of that side (`lens`), for a clip that brings a thing or a hand there: it stops that far out. */
+  beforeEye(side: 'L' | 'R' = 'R'): number {
+    this.askedEye = true;
+    return this.lens[side === 'L' ? 0 : 1];
+  }
+  /** A clip asked what is before an eye (`beforeEye`) since this was last put to false. */
+  askedEye = false;
 
   constructor() {
     for (const n of BONE_NAMES) this.q[n] = new Quaternion();

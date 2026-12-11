@@ -316,7 +316,7 @@ export const SOCIAL: Record<string, ClipDef> = {
         p.head(22 * body, 7 * shake, 0);
         p.arm('L', { ...REST, shrug: -4 * sag });
         p.arm('R', { ...REST, shrug: 5 * c - 3 * sag, wrist: [-15 * c, 0, 0] });
-        p.reach('R', { at: [0.02, 0.04, 0.165], space: 'head', elbow: [0.5, -1, 0.4], roll: 80, mix: c });
+        p.reach('R', { at: [0.02, 0.04, 0.165 + Math.max(p.beforeEye('L'), p.beforeEye('R')) / p.size], space: 'head', elbow: [0.5, -1, 0.4], roll: 80, mix: c }); // the palm on the glasses of one who wears them
         p.fingers('R', lerp(0.45, 0.1, c));
         alive(p, t, body, -0.35);
       };

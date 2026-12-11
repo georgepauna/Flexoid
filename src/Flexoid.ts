@@ -5,7 +5,7 @@ import { BODY_PARAMS, BodyParams, resolveBody } from './core/params';
 import { Person, personBody, personColors, personFace, personOf } from './person';
 import { buildRig, Rig } from './core/rig';
 import { buildBody, DEFAULT_FACE, FaceOptions } from './body/body';
-import { eyeTexture, faceTextures, faceTexturesSliced, FM, HeadGrid } from './body/head';
+import { beforeEyes, eyeTexture, faceTextures, faceTexturesSliced, FM, HeadGrid } from './body/head';
 import { Cover, Ctx, getPart, madeAs, PartDef, SlotId, SLOTS, wornAs } from './parts/types';
 import { uncover } from './parts/tear';
 import { bustSpan, INK } from './parts/util';
@@ -222,18 +222,21 @@ export class Flexoid {
   private rev = 0;
   private shown: { rev: number; at: number } | null = null;
   /** Clips that came with a build that was given (`GameData.clips`): its own for as long as it has that skeleton and keeps its things where it did. */
-  private own: { rig: number; kept: number; aid: number; clips: Map<string, AnimationClip> } | null = null;
+  private own: { rig: number; kept: number; aid: number; eyes: string; clips: Map<string, AnimationClip> } | null = null;
   /** What each work clip is done at, where the character was told (`workAt`). */
   private work: Partial<Record<ClipName, Workplace>> = {};
   private gameStats: GameBuild['stats'] | null = null;
   /** What each slot, and the body, was last built from: its meshes are kept for as long as none of it changes. */
-  private built = new Map<string, { def: PartDef | null; sig: string; reads: [string, unknown][]; covers: Cover[]; keys: string[]; skirts: Ctx['hung']; carry: KeptData[] }>();
+  private built = new Map<string, { def: PartDef | null; sig: string; reads: [string, unknown][]; covers: Cover[]; keys: string[]; skirts: Ctx['hung']; carry: KeptData[]; eyes: [number, number] }>();
   /** The carry points as clips are baked for them, and a number that changes when they do. */
   private kept: Kept[] = [];
   private keptKey = '';
   private keptVersion = 0;
   private swept = false;
   private keptMoved = false;
+  /** How far what is worn stands before the left and the right eye, in whole millimetres: what a clip that brings a thing to the eye is baked for. */
+  private eyes: [number, number] = [0, 0];
+  private eyesMoved = false;
   /** The kept things that are out as objects of their own (`thing`), so not drawn with their parts. */
   private out = new Set<CarryId>();
   private things = new Map<CarryId, Group>();
@@ -587,7 +590,7 @@ export class Flexoid {
     const key = this.clipKey(name, mirror);
     let clip = this.clips.get(key);
     if (!clip) {
-      clip = this.ownClip(name, mirror) ?? this.borrowed(name, mirror) ?? bakeClip(name, this.rig, undefined, this.kept, mirror, this.swept, this.aid, this.work[name]);
+      clip = this.ownClip(name, mirror) ?? this.borrowed(name, mirror) ?? bakeClip(name, this.rig, undefined, this.kept, mirror, this.swept, this.aid, this.work[name], this.beforeEye);
       this.clips.set(key, clip);
     }
     return clip;
@@ -604,7 +607,7 @@ export class Flexoid {
   }
   /** A clip that came with the build, while it is still of this body, of where this outfit keeps its things, of its walking aid and of what the work is done at. */
   private ownClip(name: ClipName, mirror: boolean): AnimationClip | null {
-    const o = this.own, clip = (o && o.rig === this.rigVersion && o.kept === this.keptVersion && o.aid === this.aidVersion && o.clips.get(name + (mirror ? '~' : ''))) || null;
+    const o = this.own, clip = (o && o.rig === this.rigVersion && o.kept === this.keptVersion && o.aid === this.aidVersion && o.eyes === this.eyes.join() && o.clips.get(name + (mirror ? '~' : ''))) || null;
     return clip && JSON.stringify(clip.userData?.work ?? null) === JSON.stringify(this.work[name] ?? null) ? clip : null;
   }
 
@@ -642,7 +645,7 @@ export class Flexoid {
    * `contacts` are measured on the body), one that takes a thing from the body or puts it back (it goes to where this
    * outfit keeps the thing), a gait while the outfit hangs something at a hip (it swings there), and one done at a
    * thing with its own size (`ClipInfo.world`: the hands are on a table that is as high for a small body as for a tall
-   * one; `ClipInfo.sized`: the thing is in the hands, a spade of a metre). So is any clip the other does not have. A clip is taken as the other has it when it is first asked for; `clipsFrom(null)` bakes again.
+   * one; `ClipInfo.sized`: the thing is in the hands, a spade of a metre). So is one that brings a hand to the eye (`toEye`), where the two do not wear as much before theirs, and any clip the other does not have. A clip is taken as the other has it when it is first asked for; `clipsFrom(null)` bakes again.
    */
   clipsFrom(source: ClipSource | null): this {
     const from = source === this ? null : source;
@@ -656,11 +659,13 @@ export class Flexoid {
     const info = CLIP_INFO[name];
     if (!this.lent || this.aid || info.carry || info.seat || info.world || info.sized || this.work[name] || (swings(name) && hangs(this.kept))) return null;
     const clip = this.lent.getClip(name, mirror);
+    // (one that brings a hand to the eye is the other's only where the two wear as much before their eyes)
+    if (clip && info.toEye && ((clip.userData.beforeEye as number[] | undefined) ?? [0, 0]).join() !== this.beforeEye.join()) return null;
     return clip ? fitClip(clip, this.lent.stance, this.stance) : null;
   }
   /** A clip is baked for the skeleton and, if it takes a thing from the body or is a gait that swings what hangs at a hip, for where this outfit keeps its things; and for the walking aid, if there is one. */
   private clipKey(name: ClipName, mirror: boolean): string {
-    return name + (mirror ? '~' : '') + '#' + this.rigVersion + '/' + this.lentVersion + (CLIP_INFO[name].carry || swings(name) ? '.' + this.keptVersion : '') + (this.aid ? '&' + this.aidVersion : '') + (this.work[name] ? '@' + JSON.stringify(this.work[name]) : '');
+    return name + (mirror ? '~' : '') + '#' + this.rigVersion + '/' + this.lentVersion + (CLIP_INFO[name].carry || swings(name) ? '.' + this.keptVersion : '') + (this.aid ? '&' + this.aidVersion : '') + (CLIP_INFO[name].toEye ? '^' + this.eyes : '') + (this.work[name] ? '@' + JSON.stringify(this.work[name]) : '');
   }
   /** `live`: for what is about to play, which also goes by what the hands have now. */
   private mirrors(name: ClipName, opts?: { mirror?: boolean }, live = false): boolean {
@@ -1568,6 +1573,7 @@ export class Flexoid {
     this.shown = { rev, at: this.at };
     this.gameStats = data.stats;
     this.setCarry(data.carry ?? []);
+    this.setEyes(data.beforeEye ?? [0, 0]);
     if (next.meshes) {
       for (const key of GAME_MESHES) this.drop(key);
       for (const [key, mesh] of next.meshes) {
@@ -1679,7 +1685,7 @@ export class Flexoid {
       this.takeAid();
       this.show({ data: given });
       // the clips that came with it are baked for this skeleton and these carry points, and its own while it has them
-      if (given.clips?.length) this.own = { rig: this.rigVersion, kept: this.keptVersion, aid: this.aidVersion, clips: new Map(given.clips.map((c) => [c.name + (c.mirror ? '~' : ''), clipOf(c)])) };
+      if (given.clips?.length) this.own = { rig: this.rigVersion, kept: this.keptVersion, aid: this.aidVersion, eyes: this.eyes.join(), clips: new Map(given.clips.map((c) => [c.name + (c.mirror ? '~' : ''), clipOf(c)])) };
       this.refreshThings(null);
       this.settle(newRig);
       return this;
@@ -1705,6 +1711,8 @@ export class Flexoid {
     if (!keep) this.built.clear();
     const stays = new Set<string>(['body']);
     const carried: KeptData[] = [];
+    // what stands before each eye, hair apart: that gives way to what is brought there
+    const before: [number, number] = [0, 0];
     const fresh = new Set<SlotId>();
     // a game build with a budget for things thins a thing at home by itself: it is drawn apart from its part
     const apart = !!pieces && gameSettings(this.game!, this.detail).thing > 0;
@@ -1726,6 +1734,7 @@ export class Flexoid {
         covers.push(...kept.covers);
         c.hung.push(...kept.skirts);
         carried.push(...kept.carry);
+        for (const i of [0, 1]) before[i] = Math.max(before[i], kept.eyes[i]);
         for (const key of kept.keys) {
           seen.add(key);
           this.recolor(key);
@@ -1785,8 +1794,10 @@ export class Flexoid {
       if (bust?.asked) for (const [k, v] of lying) c.reads.set(k, v);
       const carry = c.kept.map((k): KeptData => ({ ...k, slot, filled: c.home(k.id), at: k.at.toArray(), q: k.q.toArray() as KeptData['q'] }));
       carried.push(...carry);
+      const eyes: [number, number] = slot === 'hair' || slot === 'beard' ? [0, 0] : beforeEyes(c.b, this.rig);
+      for (const i of [0, 1]) before[i] = Math.max(before[i], eyes[i]);
       fresh.add(slot);
-      if (keep) this.built.set(slot, { def, sig, reads: [...c.reads], covers: own, keys, skirts: c.hung.slice(hung), carry });
+      if (keep) this.built.set(slot, { def, sig, reads: [...c.reads], covers: own, keys, skirts: c.hung.slice(hung), carry, eyes });
     }
     for (const slot of this.built.keys()) if (!stays.has(slot)) this.built.delete(slot);
     // the body, less what the clothes cover and what is missing
@@ -1812,7 +1823,7 @@ export class Flexoid {
         }
         return makeMaterial(`body_${ch}`, cd.kind, this.bodyColor(ch as keyof typeof BODY_CHANNELS));
       }, 0, 0, pieces);
-      if (keep) this.built.set('body', { def: null, sig: bodySig, reads: [...c.reads], covers: [], keys, skirts: [], carry: [] });
+      if (keep) this.built.set('body', { def: null, sig: bodySig, reads: [...c.reads], covers: [], keys, skirts: [], carry: [], eyes: [0, 0] });
     }
     // from here on the torso's surface is that of what is worn on it
     if (this.rig.bust) this.rig.bust.span = c.worn.top ? bustSpan(c, 'top') : 0;
@@ -1836,12 +1847,14 @@ export class Flexoid {
         p.material.dispose();
       }
       data.carry = carried;
+      data.beforeEye = [Math.round(before[0] * K * 1000) / 1000, Math.round(before[1] * K * 1000) / 1000];
       const eye = this.headGrid?.eye, head = this.rig.joints.Head;
       if (eye) data.eye = [0, (eye.centreL.y - head.y) * K, (eye.centreL.z + eye.radius - head.z) * K];
       data.source = { config: this.toJSON(), game: { ...this.game! }, face: this.faceSize, out: [...this.out], skeleton: this.stance.skeleton };
       this.show({ data });
     } else {
       this.setCarry(carried);
+      this.setEyes([before[0] * K, before[1] * K]);
       for (const key of [...this.meshes.keys()]) if (!seen.has(key)) this.drop(key);
       // contact shadows between the pieces, over the shading each was painted with
       shadeFrom([...this.meshes.values()].map((m) => m.geometry), (g) => this.base.get(g), K);
@@ -1857,9 +1870,26 @@ export class Flexoid {
 
   /** A new skeleton, or a thing kept elsewhere: what plays is baked again for it. */
   private settle(newRig: boolean): void {
-    const moved = this.aidMoved || (this.keptMoved && [this.current?.name, ...this.gestures].some((name) => name && CLIP_INFO[name].carry));
-    this.keptMoved = this.aidMoved = false;
+    const playing = (kind: 'carry' | 'toEye') => [this.current?.name, ...this.gestures].some((name) => name && CLIP_INFO[name][kind]);
+    const moved = this.aidMoved || (this.keptMoved && playing('carry')) || (this.eyesMoved && playing('toEye'));
+    this.keptMoved = this.aidMoved = this.eyesMoved = false;
     if (newRig || moved) this.rebake();
+  }
+
+  /** What the outfit puts before the eyes (metres), to the millimetre: a clip that brings a thing there is baked again when it changes. */
+  private setEyes(before: [number, number]): void {
+    const eyes = before.map((v) => Math.round(v * 1000)) as [number, number];
+    if (eyes.join() === this.eyes.join()) return;
+    this.eyes = eyes;
+    this.eyesMoved = true;
+  }
+  /**
+   * How far what the character wears stands before its left and its right eye, in metres from the front of the eye:
+   * the lens and frame of its spectacles, the cup of a goggle, a visor; 0 for a bare eye. What a clip brings to the
+   * eye stops there (`CLIP_INFO[name].toEye`: the eyepiece of `Spyglass`).
+   */
+  get beforeEye(): [number, number] {
+    return [this.eyes[0] / 1000, this.eyes[1] / 1000];
   }
 
   /** Put the carry points the outfit gives on their bones, as nodes named like the place, and take away those it gives no more. */
