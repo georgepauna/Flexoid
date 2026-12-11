@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AnimationMixer, Box3, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
 import '../src/node';
 import * as FLEXOID from '../src/index';
-import { BOTTLE, ClipProp, clipsOf, placesOf, describeProps, eyeOf, mouthOf, gripFrame, GAUGE, TELESCOPE, getProp, listProps, makeProp, PROP_IDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody } from '../src';
+import { BOTTLE, ClipProp, clipsOf, placesOf, describeProps, eyeOf, mouthOf, gripFrame, GAUGE, TELESCOPE, getProp, listProps, makeProp, PROP_IDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody, propHandling, propSpots } from '../src';
 import { BODIES } from './kit';
 
 const DEG = Math.PI / 180;
@@ -297,7 +297,7 @@ describe('animation', () => {
     expect(CLIP_INFO.Sweep.hands).toMatchObject({ R: { grip: 'handle' }, L: { grip: 'support' } });
     expect(CLIP_INFO.TakeNotes).toMatchObject({ gesture: 'both', hands: { L: { grip: 'item' }, R: { grip: 'item' } } });
     // the five done at a thing with its own size say where it is, in metres whoever does them
-    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world)).toEqual(['Stir', 'Slice', 'Sweep', 'Wipe', 'Lever', 'Prune']);
+    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world)).toEqual(['Stir', 'Slice', 'Sweep', 'Wipe', 'Lever', 'Prune', 'ShoulderSack', 'SetDownSack', 'TugSack']);
     const place = (name: ClipName, i: number) => new Vector3(...CLIP_INFO[name].world![i].at);
     for (const config of [{ body: { height: 1.52 }, frame: 'feminine' }, { body: { height: 1.98 }, build: 'heavy' }] as FlexoidConfig[]) {
       const f = new Flexoid(config, { faceResolution: 64 });
@@ -576,7 +576,7 @@ describe('things in hands', () => {
         expect(mesh.geometry.getAttribute('skinIndex'), mesh.name).toBeUndefined();
       }
     }
-    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'mallet', 'spade', 'prybar', 'kettle', 'shears', 'bucket', 'basket', 'lantern', 'sack', 'datapad', 'pot', 'telescope', 'gauge', 'bottle']);
+    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'mallet', 'spade', 'prybar', 'kettle', 'shears', 'bucket', 'basket', 'lantern', 'sack', 'grainsack', 'datapad', 'pot', 'telescope', 'gauge', 'bottle']);
     // the list of ids is every prop there is, the last one registered too
     expect(PROP_IDS).toEqual(describeProps().map((p) => p.id));
     expect(describeProps().find((p) => p.id === 'cup')).toMatchObject({ grip: 'handle', fingers: false, channels: { main: { kind: 'metal' } } });
@@ -590,15 +590,17 @@ describe('things in hands', () => {
     expect(middle(makeProp('board', { mirror: true })).x).toBeCloseTo(-0.05, 3);
     // the clips that were drawn with one say so, for a hand that has it in the way the prop is made to be had
     const named = Flexoid.animations.flatMap((name) => (['L', 'R'] as const).filter((h) => CLIP_INFO[name].hands?.[h]?.prop).map((h) => [name, h, CLIP_INFO[name].hands![h]!.prop!] as const));
-    expect(named).toEqual(expect.arrayContaining([['Sweep', 'R', 'broom'], ['Stir', 'R', 'spoon'], ['Slice', 'R', 'knife'], ['Wipe', 'R', 'cloth'], ['Write', 'R', 'pen'], ['TakeNotes', 'L', 'board'], ['TakeNotes', 'R', 'pen'], ['Repair', 'R', 'wrench'], ['Drink', 'R', 'cup'], ['Read', 'L', 'book'], ['Dig', 'R', 'spade'], ['Hammer', 'R', 'hammer'], ['Lever', 'R', 'prybar'], ['Pour', 'R', 'kettle'], ['Pour', 'L', 'cup'], ['Prune', 'R', 'shears'], ['CarryHung', 'R', 'bucket'], ['CarryShoulder', 'R', 'sack']]));
+    expect(named).toEqual(expect.arrayContaining([['Sweep', 'R', 'broom'], ['Stir', 'R', 'spoon'], ['Slice', 'R', 'knife'], ['Wipe', 'R', 'cloth'], ['Write', 'R', 'pen'], ['TakeNotes', 'L', 'board'], ['TakeNotes', 'R', 'pen'], ['Repair', 'R', 'wrench'], ['Drink', 'R', 'cup'], ['Read', 'L', 'book'], ['Dig', 'R', 'spade'], ['Hammer', 'R', 'hammer'], ['Lever', 'R', 'prybar'], ['Pour', 'R', 'kettle'], ['Pour', 'L', 'cup'], ['Prune', 'R', 'shears'], ['CarryHung', 'R', 'bucket'], ['CarryShoulder', 'R', 'sack'], ['ShoulderSack', 'R', 'sack'], ['SetDownSack', 'R', 'sack'], ['CarryArms', 'R', 'grainsack'], ['TugSack', 'R', 'grainsack']]));
     expect(named).toContainEqual(['Spyglass', 'R', 'telescope']);
     expect(named).toContainEqual(['ReadGauge', 'R', 'gauge']);
     expect(named).toContainEqual(['Swig', 'R', 'bottle']);
-    expect(named.length).toBe(22);
-    // (a thing that stays where it is, with the hand only on it, is one the clip's world names: the pot of `Stir`)
+    expect(named.length).toBe(26);
+    // (a thing that stays where it is, with the hand only on it, is one the clip's world names: the pot of `Stir`;
+    // one that is in no hand but borne on the body, the arms round it, is one the clip says is borne: the sack of `CarryArms`)
     for (const [name, h, id] of named) {
       const grip = CLIP_INFO[name].hands![h]!.grip;
       if (grip === 'fixed') expect(CLIP_INFO[name].world!.some((w) => w.prop === id), `${name}: ${id}`).toBe(true);
+      else if (CLIP_INFO[name].borne?.prop === id) expect(grip, `${name}: ${id}`).toBe('support');
       else expect(getProp(id)!.grip, `${name}: ${id}`).toBe(grip);
     }
     expect(clipsOf('pen').map((c) => c.clip).sort()).toEqual(['TakeNotes', 'Write']);
@@ -992,6 +994,139 @@ describe('things in hands', () => {
     const f = new Flexoid({}, { faceResolution: 64 });
     expect(f.propsFor('CarryShoulder', { mirror: true }).map((p) => [p.id, p.hand])).toEqual([['sack', 'L']]);
     f.dispose();
+  });
+
+  it('takes a sack up from the floor onto the shoulder and stands it there again, and carries a tied one in both arms', () => {
+    expect(CLIP_INFO.ShoulderSack).toMatchObject({ group: 'Act', loop: false, hands: { R: { prop: 'sack', grip: 'handle', from: 0.5 } }, world: [{ prop: 'sack', at: [-0.12, 0.478, 0.27] }] });
+    expect(CLIP_INFO.SetDownSack).toMatchObject({ group: 'Act', loop: false, hands: { R: { prop: 'sack', grip: 'handle', to: 1.22 } }, world: CLIP_INFO.ShoulderSack.world });
+    expect(CLIP_INFO.CarryArms).toMatchObject({ group: 'Act', loop: true, gesture: 'both', sized: true, hands: { R: { prop: 'grainsack', grip: 'support' }, L: { grip: 'support' } }, borne: { prop: 'grainsack', bone: 'Chest', spot: 'foot' } });
+    expect(clipsOf('sack').map((c) => c.clip).sort()).toEqual(['CarryShoulder', 'SetDownSack', 'ShoulderSack']);
+    expect(clipsOf('grainsack').map((c) => c.clip).sort()).toEqual(['CarryArms', 'TugSack']);
+    // a sack says where its foot is and which way is up when it stands, for any body it is made for: as far under the fist
+    for (const body of [0.86, 1, 1.14]) {
+      const s = propSpots('sack', { body })!;
+      expect(new Vector3(...s.foot).dot(new Vector3(...s.up)), `a sack for a body of ${body}`).toBeCloseTo(-0.478, 4);
+    }
+    expect(propSpots('sack', { mirror: true })!.crest[0]).toBe(-propSpots('sack')!.crest[0]);
+    expect(Object.keys(propSpots('grainsack')!)).toEqual(['foot', 'up', 'crest', 'earL', 'earR', 'middle', 'shoulderL', 'shoulderR']);
+    expect(propSpots('broom')).toBeNull();
+    // and as a thing of the world: it is put down on its foot, hangs by its middle, has no grasp (a fist has it by its neck, as `hold` does)
+    expect(propHandling('grainsack')).toMatchObject({ base: [0, -0.54, 0], up: [0, 1, 0], spots: { grip: [0, 0, 0], crest: [0, 0.04, 0] } });
+    expect(propHandling('grainsack')!.weight![1]).toBeCloseTo(-0.32, 6);
+    expect(propHandling('grainsack')!.grasps).toBeUndefined();
+    expect(propHandling('broom')).toBeNull();
+    const poseAt = (f: Flexoid, clip: ClipName, t: number, mirror = false) => {
+      f.play(clip, { fade: 0, mirror });
+      f.mixer.setTime(t);
+      f.object.updateMatrixWorld(true);
+      return BONE_NAMES.map((b) => f.getBone(b).quaternion.clone());
+    };
+    const apart = (a: Quaternion[], b: Quaternion[]) => Math.max(...a.map((q, i) => q.angleTo(b[i]))) / DEG;
+    for (const [config, mirror] of [[{}, false], [{ age: 'child' }, false], [{ body: { height: 1.98 }, build: 'heavy' }, true]] as [FlexoidConfig, boolean][]) {
+      const f = new Flexoid(config, { faceResolution: 64 }), who = `${f.getBody().height} m`, scene = new Group().add(f.object);
+      for (const clip of ['ShoulderSack', 'SetDownSack'] as const) {
+        const [sack] = f.propsFor(clip, { mirror });
+        expect([sack.id, sack.hand, sack.from, sack.to], `${who}: ${clip}`).toEqual(['sack', mirror ? 'L' : 'R', clip === 'ShoulderSack' ? 0.5 : undefined, clip === 'ShoulderSack' ? undefined : 1.22]);
+        // before it is taken and after it is left it stands before the feet: its foot on the floor (the bulge of its
+        // bottom under it, as a full sack's is flattened by what it stands on), all of it in front of the toes
+        f.standProp(sack);
+        scene.updateMatrixWorld(true);
+        const box = new Box3().setFromObject(sack.object, true), stood = sack.object.getWorldPosition(new Vector3()), turn = sack.object.getWorldQuaternion(new Quaternion());
+        expect(sack.object.localToWorld(new Vector3(...propSpots('sack', { body: f.rig.K / 0.9632, mirror })!.foot)).y, `${who}: its foot`).toBeCloseTo(0, 3);
+        expect(box.min.y, `${who}: its bottom`).toBeGreaterThan(-0.045);
+        expect(box.max.y, `${who}: its top`).toBeGreaterThan(0.55);
+        expect(box.min.z, `${who}: before the toes`).toBeGreaterThan(0.17);
+        // the moment the clip says the hand has it (or lets it go) the fist is on its neck, whoever it is, and
+        // the sack in it is the way it stands: it does not jump as it goes from the floor to the hand or back
+        poseAt(f, clip, sack.from ?? sack.to!, mirror);
+        expect(f.grips[sack.hand].getWorldPosition(new Vector3()).distanceTo(stood), `${who}: ${clip}, the fist on its neck`).toBeLessThan(0.006);
+        f.hold(sack.object, sack.hand, sack.hold);
+        scene.updateMatrixWorld(true);
+        expect(sack.object.getWorldPosition(new Vector3()).distanceTo(stood), `${who}: ${clip}, taken where it stands`).toBeLessThan(0.006);
+        expect(sack.object.getWorldQuaternion(new Quaternion()).angleTo(turn) / DEG, `${who}: ${clip}, as it stands`).toBeLessThan(1);
+        f.release(sack.hand);
+        // `propAt` says the same by the clip's time: it stands, is in the hand from the take or to the leave, and stands again
+        const at = sack.from ?? sack.to!, up = clip === 'ShoulderSack';
+        for (const [t, held] of [[0, !up], [at - 0.01, !up], [at, up], [2.3, up], [0, !up]] as [number, boolean][]) {
+          f.propAt(sack, t);
+          expect([f.holding(sack.hand) === sack.object, sack.object.parent === (held ? f.grips[sack.hand] : scene)], `${who}: ${clip} at ${t}`).toEqual([held, true]);
+          if (!held) expect(sack.object.getWorldPosition(new Vector3()).distanceTo(stood), `${who}: ${clip} at ${t}, where it stands`).toBeLessThan(1e-6);
+        }
+        f.release(sack.hand);
+        sack.object.removeFromParent();
+      }
+      // the one ends and the other starts as `CarryShoulder` has it: the three go one into the next without a fade
+      const carry = poseAt(f, 'CarryShoulder', 0, mirror);
+      expect(apart(poseAt(f, 'ShoulderSack', 2.6, mirror), carry), `${who}: up into the carry`).toBeLessThan(0.5);
+      expect(apart(poseAt(f, 'SetDownSack', 0, mirror), carry), `${who}: down out of the carry`).toBeLessThan(0.5);
+      // in both arms it is in no hand: borne on the chest, its foot before the belt and a forearm under it, its tuft under the chin
+      const [tied] = f.propsFor('CarryArms', { mirror });
+      expect([tied.id, tied.borne?.bone, !!tied.stands], who).toEqual(['grainsack', 'Chest', false]);
+      f.propAt(tied, 1);
+      expect(tied.object.parent).toBe(f.getBone('Chest'));
+      expect(f.holding(tied.hand)).toBeNull();
+      poseAt(f, 'CarryArms', 1, mirror);
+      const K = f.rig.K, s = mirror ? -1 : 1, foot = tied.object.localToWorld(new Vector3(...propSpots('grainsack')!.foot)), box = new Box3().setFromObject(tied.object, true);
+      const under = f.grips[mirror ? 'R' : 'L'].getWorldPosition(new Vector3()), hips = f.getBone('Hips').getWorldPosition(new Vector3());
+      expect(Math.abs(foot.x - s * 0.01 * K), `${who}: before the middle`).toBeLessThan(0.02);
+      expect(foot.z - hips.z, `${who}: before the belly`).toBeGreaterThan(0.22 * K);
+      expect(Math.abs(foot.y - hips.y), `${who}: its foot at the belt`).toBeLessThan(0.16);
+      expect(Math.hypot(under.x - foot.x, under.z - foot.z), `${who}: a hand under its foot`).toBeLessThan(0.09);
+      if (K > 0.9) expect(box.max.y, `${who}: its tuft under the chin`).toBeLessThan(f.getBone('Head').getWorldPosition(new Vector3()).y - 0.02);
+      // it goes with the chest over a walk
+      const on = () => (scene.updateMatrixWorld(true), f.getBone('Chest').worldToLocal(tied.object.localToWorld(new Vector3(0, -0.3, 0))));
+      const was = on();
+      f.play('Walk', { fade: 0 });
+      f.gesture('CarryArms', { fade: 0, mirror });
+      for (let i = 0; i < 8; i++) (f.update(1 / 20), expect(on().distanceTo(was), `${who}: borne over a walk`).toBeLessThan(1e-6));
+      f.dispose();
+    }
+  });
+
+  it('two tug at a sack that stands between them: a fist each in a shoulder of it, whoever they are', () => {
+    expect(CLIP_INFO.TugSack).toMatchObject({ group: 'Act', loop: true, hands: { R: { prop: 'grainsack', grip: 'fixed' } }, world: [{ prop: 'grainsack', at: [0, 0.54, 0.46] }, { at: [-0.075, 0.47, 0.46] }] });
+    expect(CLIP_INFO.TugSack.gesture).toBeUndefined();
+    // the other one stands across the sack, turned to the first, and hauls when the first eases
+    expect(RESPONSES.TugSack).toMatchObject([{ clip: 'TugSack', as: 'join', apart: 0.92, after: 0.75 }]);
+    const big: FlexoidConfig = { body: { height: 1.98 }, build: 'heavy' }, spots = propSpots('grainsack')!;
+    for (const [a, b, mirror] of [[{}, PRESETS.Farmer, false], [big, { age: 'child' }, false], [PRESETS.Knight, big, true]] as [FlexoidConfig, FlexoidConfig, boolean][]) {
+      const scene = new Group(), one = new Flexoid(a, { faceResolution: 64 }), two = new Flexoid(b, { faceResolution: 64 }), who = `${one.getBody().height} m and ${two.getBody().height} m`;
+      scene.add(one.object, two.object);
+      two.object.position.z = RESPONSES.TugSack[0].apart;
+      two.object.rotation.y = Math.PI;
+      // the sack the one would stand there is where the other's would be: there is one, with its foot on the floor
+      const [sack] = one.propsFor('TugSack', { mirror }), [same] = two.propsFor('TugSack', { mirror }), hand = mirror ? 'L' : 'R', s = mirror ? -1 : 1;
+      expect([sack.id, sack.hand, !!sack.stands, sack.from, sack.to], who).toEqual(['grainsack', hand, true, undefined, undefined]);
+      one.standProp(sack);
+      two.standProp(same);
+      scene.updateMatrixWorld(true);
+      expect(same.object.getWorldPosition(new Vector3()).distanceTo(sack.object.getWorldPosition(new Vector3())), who).toBeLessThan(1e-6);
+      same.object.removeFromParent();
+      const box = new Box3().setFromObject(sack.object, true);
+      expect(Math.abs(box.min.y), `${who}: its foot on the floor`).toBeLessThan(0.006);
+      expect(box.max.y, `${who}: its tuft`).toBeCloseTo(0.61, 1);
+      const mine = sack.object.localToWorld(new Vector3(s * spots.shoulderR[0], spots.shoulderR[1], 0)), theirs = sack.object.localToWorld(new Vector3(s * spots.shoulderL[0], spots.shoulderL[1], 0));
+      one.play('TugSack', { fade: 0, mirror });
+      two.play('TugSack', { fade: 0, mirror });
+      let low = Infinity, high = 0;
+      for (let t = 0; t < 3.2; t += 0.1) {
+        one.mixer.setTime(t);
+        two.mixer.setTime((t + 3.2 - RESPONSES.TugSack[0].after) % 3.2);
+        scene.updateMatrixWorld(true);
+        // each fist stays in its shoulder of the sack through the heaves, the two clear of each other, and no head meets the other
+        const fa = one.grips[hand].getWorldPosition(new Vector3()), fb = two.grips[hand].getWorldPosition(new Vector3());
+        expect(fa.distanceTo(mine), `${who}: the one's fist at ${t.toFixed(1)}`).toBeLessThan(0.012);
+        expect(fb.distanceTo(theirs), `${who}: the other's fist at ${t.toFixed(1)}`).toBeLessThan(0.012);
+        expect(one.getBone('Head').getWorldPosition(new Vector3()).distanceTo(two.getBone('Head').getWorldPosition(new Vector3())), `${who}: heads at ${t.toFixed(1)}`).toBeGreaterThan(0.36);
+        // (a haul is the body sat back on its heels with the trunk reared up: how far the hips go down says how far)
+        const hips = one.getBone('Hips').getWorldPosition(new Vector3()).y;
+        (low = Math.min(low, hips)), (high = Math.max(high, hips));
+      }
+      expect(mine.distanceTo(theirs), who).toBeCloseTo(0.15, 3);
+      expect(high - low, `${who}: sat back in a haul`).toBeGreaterThan(0.07 * one.rig.K);
+      one.dispose();
+      two.dispose();
+    }
   });
 
   it('says what the hands have hold of, clip by clip', () => {
@@ -1580,7 +1715,7 @@ describe('gestures over a gait', () => {
 
   it('names the clips whose arms and head read over a gait, and which of them', () => {
     const named = Flexoid.animations.filter((n) => CLIP_INFO[n].gesture);
-    expect(named.length).toBe(73);
+    expect(named.length).toBe(74);
     for (const n of named) {
       expect(PARTS, n).toContain(CLIP_INFO[n].gesture);
       expect(CLIP_INFO[n].speed, `${n}: a gait is what is under a gesture, not one`).toBeUndefined();

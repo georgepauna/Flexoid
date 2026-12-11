@@ -27,7 +27,7 @@ const AREAS = [
   [/^src\/person\.ts$/, ['people: people']],
   [/^src\/limbs\.ts$/, ['limbs']],
   [/^src\/hold\.ts$/, ['animation: things in hands', 'limbs: a limb missing: holds nothing', 'perform: flexoids that sit, handle things and say when they are done']],
-  [/^src\/props\.ts$/, ['animation: things in hands', 'animation: animation: cooks, cleans']],
+  [/^src\/props\.ts$/, ['animation: things in hands', 'animation: animation: cooks, cleans', 'game: a pack of props']],
   [/^src\/handling\.ts$/, ['perform: things that say how they are handled', 'perform: things the scene has, and what the cast tells of them', 'perform: hands that show']],
   // skin, paint and ink
   [/^src\/(paint|textures|materials)\.ts$|^src\/core\/(occlusion|weather)\.ts$/, ['catalogue: look', "catalogue: paint under a game's light", 'wear: condition: goes from pristine', 'game: game build: bakes the full build']],
@@ -37,7 +37,8 @@ const AREAS = [
   [/^src\/body\/head\.ts$|^src\/expression\.ts$/, ['face', 'export: a face that moves', 'people: people: gives people faces', 'people: people: draws a face']],
   // files and game builds
   [/^src\/export\.ts$/, ['export', 'face: the face a clip asks for: comes back out', 'limbs: a limb missing: is a game build', 'carry: things kept on the body: writes the carry points']],
-  [/^src\/game\/|^src\/worker\.ts$/, ['game', 'export: export', 'limbs: a limb missing: is a game build']],
+  [/^src\/game\/props\.ts$/, ['game: a pack of props']],
+  [/^src\/game\/(?!props\.ts)|^src\/worker\.ts$/, ['game', 'export: export', 'limbs: a limb missing: is a game build']],
   // clips, and what is laid over them
   [/^src\/anim\/(clips|chores|combat|moves|social|story|pose|fit|motion|gait|manner)\.ts$/, ['animation', 'limits', 'face: the face a clip asks for']],
   [/^src\/anim\/aid\.ts$|^scripts\/dev\/aid\.ts$/, ['limbs: a limb missing']],

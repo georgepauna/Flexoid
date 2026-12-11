@@ -328,8 +328,12 @@ function start(resumed: Saved): void {
     }
     const now = f.propsFor(name);
     drawn.set(f, now);
-    for (const p of now) p.stands ? f.standProp(p) : f.hold(p.object, p.hand, p.hold);
+    for (const p of now) f.propAt(p);
   }
+  /** Every frame: a thing its clip takes up or leaves (a sack off the floor) is in the hand or stands, as the clip has it now. */
+  const propsNow = (f: Flexoid): void => {
+    for (const p of drawn.get(f) ?? []) if (p.from !== undefined || p.to !== undefined) f.propAt(p, f.clipTime);
+  };
   /** Before a clip plays: the thing in the pocket for a take, in the hand for a put or a hold, and out of the way of everything else; then the clip's own things. */
   function ready(f: Flexoid, name: ClipName): void {
     const thing = slab(f);
@@ -1164,6 +1168,7 @@ function start(resumed: Saved): void {
     if (spin) turntable.rotation.y += dt * 0.35;
     if (watch) for (const f of shown()) f.expression.lookAt(camera.position);
     flex.update(dt);
+    for (const f of shown()) propsNow(f);
     // a gesture that ended by itself lets its chip go
     if (gestured && !flex.gesturing) {
       gestured = null;

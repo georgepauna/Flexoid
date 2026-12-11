@@ -5,7 +5,7 @@ import '../src/node';
 import { spread, SWINGS, swings, swung } from '../src/game/bake';
 import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
 import { Lie, thin, ThinMesh } from '../src/game/simplify';
-import { BONE_NAMES, BuildWorker, CARRY_NAMES, CarryId, CONDITIONS, exportGLB, EYE_SHAPES, FACE_SHAPES, HEAD_SHAPES, Flexoid, FlexoidConfig, gameBuffers, gameMeshes, gameSettings, INK_ID, localWorker, packGame, PRESETS, randomConfig, rng, SlotId, SLOTS, unpackGame } from '../src';
+import { BONE_NAMES, BuildWorker, CARRY_NAMES, CarryId, CONDITIONS, exportGLB, EYE_SHAPES, FACE_SHAPES, HEAD_SHAPES, Flexoid, FlexoidConfig, gameBuffers, gameMeshes, gameSettings, INK_ID, localWorker, makeProp, packGame, packProps, PRESETS, PropPack, propPackData, clipProps, randomConfig, rng, SlotId, SLOTS, unpackGame, unpackProps } from '../src';
 import { BODIES, check, side } from './kit';
 
 describe('game build', () => {
@@ -1237,5 +1237,61 @@ describe('levels', () => {
     expect(f.getClip('Sit').tracks[3].values.buffer).not.toBe(back.clips![0].values.buffer);
     expect(f.contacts('Sit')).not.toEqual(direct.contacts('Sit'));
     f.dispose();
+  });
+});
+
+describe('a pack of props', () => {
+  it('is every prop asked for as one stiff mesh on one atlas, as big as the prop made alone, there again out of its bytes, and what `propsFor` hands out', () => {
+    expect(clipProps(['TakeNotes', 'Sweep'])).toEqual(['board', 'pen', 'broom']);
+    expect(clipProps(['TakeNotes'], true)).toContain('slate');
+    const data = propPackData(['broom', 'board', 'pen', 'sack', { id: 'book', key: 'ledger', colors: { main: '#20ff20' } }, { id: 'board', key: 'board-big', hand: 1.2 }], { lod: 2, atlas: 256 });
+    expect(() => propPackData(['pen', 'pen'])).toThrow(/key/);
+    expect(data.game.opaque.index.length).toBe(0);
+    const pack = new PropPack(unpackProps(packProps(data)));
+    expect(pack.keys).toEqual(['broom', 'board', 'pen', 'sack', 'ledger', 'board-big']);
+    const size = (o: Object3D) => new Box3().setFromObject(o);
+    for (const key of pack.keys) {
+      const g = pack.make(key)!, mesh = g.children[0] as Mesh, id = data.props.find((p) => p.key === key)!;
+      expect(g.children.length, key).toBe(1);
+      expect(mesh.material, key).toBe(pack.material);
+      expect(mesh.geometry, key).toBe((pack.make(key)!.children[0] as Mesh).geometry);
+      expect(mesh.geometry.getAttribute('skinIndex'), key).toBeUndefined();
+      expect(mesh.geometry.getAttribute('uv').count, key).toBe(mesh.geometry.getAttribute('color').count);
+      expect(mesh.geometry.index!.count / 3, key).toBeLessThanOrEqual(250);
+      expect(g.userData.prop, key).toBe(id.id);
+      // (as big as the prop made alone, to what thinning takes off a round thing)
+      const full = makeProp(id.id, { hand: id.hand }), a = size(g), b = size(full);
+      expect(Math.max(a.min.distanceTo(b.min), a.max.distanceTo(b.max)), key).toBeLessThan(0.012);
+      // the other way round it is the same mesh, seen mirrored
+      const other = pack.make(key, { mirror: true })!, m = size(other);
+      expect((other.children[0] as Mesh).geometry, key).toBe(mesh.geometry);
+      expect(Math.abs(m.min.x + a.max.x) + Math.abs(m.max.x + a.min.x), key).toBeLessThan(1e-6);
+      for (const c of full.children as Mesh[]) c.geometry.dispose(), (c.material as MeshStandardMaterial).dispose();
+    }
+    // the colour asked for is in the vertices: the ledger's cover is green, the book of the library's is not
+    const tint = (pack.make('ledger')!.children[0] as Mesh).geometry.getAttribute('color'), greens = Array.from({ length: tint.count }, (_, i) => tint.getY(i) - tint.getX(i));
+    expect(Math.max(...greens)).toBeGreaterThan(0.4);
+    expect(pack.make('book')).toBeNull();
+    // a clip's props come out of the pack where it has them (for a big hand, the one made for it), and are made as ever where it has not
+    const f = new Flexoid({ ...PRESETS.Farmer });
+    const notes = f.propsFor('TakeNotes', { pack });
+    expect(notes.map((p) => [p.id, p.object.name, !!p.object.userData.packed])).toEqual([['board', 'board', true], ['pen', 'pen', true]]);
+    expect([pack.keyFor('board', 0.9), pack.keyFor('board', 1.15), pack.keyFor('book'), pack.keyFor('cup')]).toEqual(['board', 'board-big', 'ledger', null]);
+    expect(f.propsFor('TakeNotes', { pack, keys: { board: 'board-big' } }).find((p) => p.id === 'board')!.object.name).toBe('board-big');
+    const read = f.propsFor('Read', { pack });
+    expect(read.map((p) => [p.id, p.object.name])).toEqual([['book', 'ledger']]);
+    const made = f.propsFor('Drink', { pack });
+    expect(made[0].object.userData.packed).toBeUndefined();
+    expect(made[0].object.children.length).toBeGreaterThan(1);
+    // held as one made alone is: the same place in the hand
+    const hand = notes.find((p) => p.id === 'pen')!, alone = f.propsFor('TakeNotes').find((p) => p.id === 'pen')!;
+    f.hold(hand.object, hand.hand, hand.hold);
+    const at = hand.object.position.clone(), turn = hand.object.quaternion.clone();
+    f.release(hand.hand);
+    f.hold(alone.object, alone.hand, alone.hold);
+    expect(alone.object.position.distanceTo(at)).toBeLessThan(1e-6);
+    expect(alone.object.quaternion.angleTo(turn)).toBeLessThan(1e-6);
+    f.dispose();
+    pack.dispose();
   });
 });

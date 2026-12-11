@@ -17,12 +17,13 @@ import { actingHand, bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipMark, Clip
 import { gestureBones, GestureOptions, Gestures, halvesOf } from './anim/layer';
 import { ClipSource, fitClip, Stance, stanceOf } from './anim/fit';
 import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, handSize, HoldOptions, pinchedHand, plumb } from './hold';
-import { getProp, makeProp, PropId, propFingers } from './props';
+import { getProp, makeProp, PropId, propFingers, propSpots } from './props';
 import { graspsFor, Grip, gripOn } from './handling';
 import { smoothstep } from './core/math';
 import { Carry, CARRY_NAMES, CarryId, CarryInfo, ClipCarried, ClipCarry, HUNG, Kept, KeptData, mirrorBone, mirrorCarry, mirrorKept, mirrorUse, nearHand, SLEEVED } from './carry';
 import { Expression, shapeFace } from './expression';
 import { bakeGameData, faceSquare, GameBuild, GameData, GameOptions, GamePiece, gameMeshes, gameSettings } from './game/bake';
+import type { PropPack } from './game/props';
 import { ClipData, clipData, clipOf } from './game/pack';
 import { Aid, aidOf, amputate, cleanMissing, LIMB_SLOTS, Missing, stumpCovers, stumpsOf } from './limbs';
 import './parts/all';
@@ -115,6 +116,12 @@ export interface ClipProp {
    * plays, but for a hand that has a walking aid.
    */
   stands?: { position: [number, number, number]; quaternion: [number, number, number, number] };
+  /**
+   * The thing is in no hand: it is borne on a bone, the arms round it (the sack of `CarryArms` on the chest,
+   * `ClipInfo.borne`). Where it is in that bone's frame on this body: `Flexoid.bearProp` puts it there, and
+   * `object.removeFromParent()` takes it off again. `hand` and `hold` say nothing then.
+   */
+  borne?: { bone: BoneName; position: [number, number, number]; quaternion: [number, number, number, number] };
 }
 
 /**
@@ -163,6 +170,8 @@ export class Flexoid {
   private lent: ClipSource | null = null;
   private lentVersion = 0;
   private action: AnimationAction | null = null;
+  /** The things `propAt` has stood where their clip has them. */
+  private stood = new WeakSet<Object3D>();
   /** The clips on their way in and out: how much of the body each has, and what it takes to get where it is going. */
   private blend = new Map<AnimationAction, { w: number; to: 0 | 1; rate: number }>();
   private current: { name: ClipName; opts: PlayOptions } | null = null;
@@ -749,6 +758,11 @@ export class Flexoid {
     return this.current?.name ?? null;
   }
 
+  /** How many seconds into it that clip is (in a loop, into this round of it); 0 where none plays. */
+  get clipTime(): number {
+    return this.action?.time ?? 0;
+  }
+
   /** The gesture laid over what plays, while it has not begun to let go: of several, the one that came last. */
   get gesturing(): ClipName | null {
     const over = this.layer?.current;
@@ -1051,22 +1065,69 @@ export class Flexoid {
    * `prefer` names props to have in place of the one the clip was drawn with, where the hand has them the same way
    * (the use's `also`): `{ prefer: ['slate'] }` gives a villager a slate in `TakeNotes`, `{ prefer: ['prybar'] }` a bar
    * in `Attack`, which is drawn for no thing in particular. The first that fits a hand is made for it.
+   *
+   * `pack`: a pack of props that is open (`PropPack`, `game/props.ts`). What the pack has is taken out of it, one mesh
+   * that is already made and the pack's own material, in the colours it was baked with (`colors` and `condition` say
+   * nothing then); what it has not is made as ever. `keys` says which of the pack's, by prop, where one is there more
+   * than once; without it, the one made for the hand nearest this character's in size. Such an object is the pack's:
+   * released when the clip is over, never disposed of.
    */
-  propsFor(name: ClipName, opts: { mirror?: boolean; colors?: Partial<Record<PropId, Record<string, string>>>; condition?: Condition; prefer?: PropId[] } = {}): ClipProp[] {
+  propsFor(name: ClipName, opts: { mirror?: boolean; colors?: Partial<Record<PropId, Record<string, string>>>; condition?: Condition; prefer?: PropId[]; pack?: PropPack; keys?: Partial<Record<PropId, string>> } = {}): ClipProp[] {
     const hands = CLIP_INFO[name]?.hands, mirror = this.mirrors(name, opts), out: ClipProp[] = [];
     for (const drawn of ['L', 'R'] as const) {
       const use = hands?.[drawn], other = opts.prefer?.find((id) => use?.also?.includes(id)), def = getProp(other ?? use?.prop ?? '');
       if (!use || !def) continue;
       const hand = mirror ? (drawn === 'L' ? 'R' : 'L') : drawn;
       // a thing of the world's: where the clip has it stand, the other way round with the clip (none is made where the game said the thing is its own: `Workplace`)
-      const place = use.grip === 'fixed' ? placesOf(name, this.work[name])?.find((w) => w.prop === def.id) : undefined, s = mirror ? -1 : 1;
+      // (and a thing the clip takes up from the world or leaves in it: where it stands before, or after)
+      const place = use.grip === 'fixed' || use.from !== undefined || use.to !== undefined ? placesOf(name, this.work[name])?.find((w) => w.prop === def.id) : undefined, s = mirror ? -1 : 1;
       if (use.grip === 'fixed' && !place && this.work[name]) continue;
-      const object = this.prop(def.id, { colors: opts.colors?.[def.id], condition: opts.condition, mirror });
+      const packed = opts.pack?.keyFor(def.id, handSize(this.rig), opts.keys?.[def.id]);
+      const object = (packed && opts.pack!.make(packed, { mirror })) || this.prop(def.id, { colors: opts.colors?.[def.id], condition: opts.condition, mirror });
       const q = place && new Quaternion().setFromRotationMatrix(((y, z) => new Matrix4().makeBasis(new Vector3().crossVectors(y, z), y, z))(new Vector3(...(place.up ?? [0, 1, 0])).normalize(), new Vector3(...(place.fwd ?? [0, 0, 1])).normalize()));
       const stands = place && q ? { stands: { position: [s * place.at[0], place.at[1], place.at[2]] as [number, number, number], quaternion: [q.x, s * q.y, s * q.z, q.w] as [number, number, number, number] } } : {};
-      out.push({ id: def.id, hand, object, hold: { fingers: propFingers(def), ...(use.hangs || def.hangs ? { hangs: true } : {}) }, ...(use.from !== undefined ? { from: use.from } : {}), ...(use.to !== undefined ? { to: use.to } : {}), ...stands });
+      out.push({ id: def.id, hand, object, hold: { fingers: propFingers(def), ...(use.hangs || def.hangs ? { hangs: true } : {}) }, ...(use.from !== undefined ? { from: use.from } : {}), ...(use.to !== undefined ? { to: use.to } : {}), ...stands, ...this.borneOn(name, def.id, mirror) });
     }
     return out;
+  }
+
+  /** Where a clip's thing is borne on this body, if the clip has it borne (`ClipInfo.borne`): the prop's own point at the place, the other way round with the clip. */
+  private borneOn(name: ClipName, id: PropId, mirror: boolean): Pick<ClipProp, 'borne'> {
+    const b = CLIP_INFO[name]?.borne, spot = b?.prop === id ? propSpots(id, { hand: handSize(this.rig), body: this.rig.K / 0.9632 })?.[b.spot] : undefined;
+    if (!b || !spot) return {};
+    const y = new Vector3(...b.up).normalize(), z = new Vector3(...b.fwd).normalize(), q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3().crossVectors(y, z), y, z));
+    const at = new Vector3(...b.at).multiplyScalar(this.rig.K).sub(new Vector3(...spot).applyQuaternion(q)), s = mirror ? -1 : 1;
+    return { borne: { bone: b.bone, position: [s * at.x, at.y, at.z], quaternion: [q.x, s * q.y, s * q.z, q.w] } };
+  }
+
+  /**
+   * Put a clip's thing where it is `t` seconds into its clip (`clipTime`): on its bone where the clip has it borne; in
+   * its hand from the moment the clip takes it up to the moment it leaves it; standing where the clip has it before
+   * and after, and for the whole clip where it is the world's. To call every frame while the clip plays, or once for
+   * a thing that is in the hand all through: it does nothing where the thing is there already, and a thing it has
+   * stood stays where it was stood when the character goes.
+   */
+  propAt(p: ClipProp, t = 0): this {
+    if (p.borne) return p.object.parent === this.getBone(p.borne.bone) ? this : this.bearProp(p);
+    const timed = p.from !== undefined || p.to !== undefined, mine = this.holding(p.hand) === p.object;
+    if (!p.stands || (timed && t >= (p.from ?? -Infinity) && t < (p.to ?? Infinity))) {
+      this.stood.delete(p.object);
+      return mine ? this : (this.hold(p.object, p.hand, p.hold), this);
+    }
+    if (mine) this.release(p.hand);
+    if (this.stood.has(p.object) && p.object.parent) return this;
+    this.stood.add(p.object);
+    return this.standProp(p);
+  }
+
+  /** Put a thing a clip has borne on the body where the clip has it (`ClipProp.borne`): on its bone, where it goes as the body does. Does nothing for a thing that is held or stands. */
+  bearProp(p: ClipProp): this {
+    if (!p.borne) return this;
+    p.object.position.fromArray(p.borne.position);
+    p.object.quaternion.fromArray(p.borne.quaternion);
+    p.object.scale.set(1, 1, 1);
+    this.getBone(p.borne.bone).add(p.object);
+    return this;
   }
 
   /**

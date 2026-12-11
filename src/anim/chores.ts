@@ -4,7 +4,7 @@ import { curve, Pose } from './pose';
 import { ClipDef, ClipPlace, Workplace } from './gait';
 import { mix3, mixArm, pulse, REST, stand, V3, weigh } from './story';
 import { SLUNG } from '../hold';
-import { BOTTLE, GAUGE, TELESCOPE } from '../props';
+import { BOTTLE, GAUGE, GRAINSACK, TELESCOPE } from '../props';
 import { late, settle } from './weight';
 
 /**
@@ -20,10 +20,36 @@ import { late, settle } from './weight';
  *
  * And jobs done with a thing of the library's that were posed to it from the start: a bar borne down on (`Lever`),
  * a kettle tipped over a cup (`Pour`), shoots cut with shears (`Prune`), a pail carried at the side (`CarryHung`), a sack over a shoulder (`CarryShoulder`),
+ * taken up onto it from the floor and stood there again (`ShoulderSack`, `SetDownSack`), a tied one in both arms (`CarryArms`) and tugged at (`TugSack`),
  * a hand telescope put to the eye (`Spyglass`).
  */
 
 const _chest = new Quaternion(), _v = new Vector3();
+const _up = new Vector3(), _fw = new Vector3(), UP = new Vector3(0, 1, 0), ACROSS = new Vector3(1, 0, 0);
+/** The way a sack's +Y and +Z go when it is upright as a back has it, turned `turn` degrees about its upright (180: its bulk ahead of the fist, not behind) and leant `lean` degrees (its top toward +Z); `fling`: its foot swung out from the fist by that many degrees, as a sack swung round has it. */
+const sackUp = (turn: number, lean = 0, out = new Vector3(), fling = 0): Vector3 => out.set(0, Math.sin(SLUNG), -Math.cos(SLUNG)).applyAxisAngle(ACROSS, fling * DEG).applyAxisAngle(UP, turn * DEG).applyAxisAngle(ACROSS, lean * DEG);
+const sackFwd = (turn: number, lean = 0, out = new Vector3(), fling = 0): Vector3 => out.set(0, Math.cos(SLUNG), Math.sin(SLUNG)).applyAxisAngle(ACROSS, fling * DEG).applyAxisAngle(UP, turn * DEG).applyAxisAngle(ACROSS, lean * DEG);
+/** When the hand of `ShoulderSack` has the neck of the sack, and when that of `SetDownSack` lets it go: seconds into the clip. */
+export const SACK_TIMES = { take: 0.5, leave: 1.22 };
+/** Where the sack of those two stands: its grip point (the neck, where the fist has it) from the figure's place, its bulk ahead of that and its foot on the floor. */
+export const SACK_STANDS: ClipPlace = { thing: 'floor: the sack stands here before the feet, the fist on its neck at this point and its bulk beyond', at: [-0.12, 0.478, 0.27], prop: 'sack', up: sackUp(180).toArray(), fwd: sackFwd(180).toArray() };
+/** The tied sack of `CarryArms` on the chest: its foot before the belt and its top leant back to the breast. */
+export const SACK_BORNE = { prop: 'grainsack' as const, bone: 'Chest' as const, spot: 'foot', at: [0.01, -0.43, 0.25] as V3, up: [0, Math.cos(9 * DEG), -Math.sin(9 * DEG)] as V3, fwd: [0, Math.sin(9 * DEG), Math.cos(9 * DEG)] as V3 };
+/** The sack in the fist: upright and turned as told while it swings (`turn`, degrees about its upright), and as the chest has it once it is on the back (`on` 0..1: `SLUNG` in props.ts). */
+/** How far the hips go down to a sack on the floor: its neck is as high for anyone, so the taller the body the further (reference metres). */
+const sackDeep = (p: Pose): number => 0.3 + 0.62 * Math.max(0, p.size - 0.98);
+/**
+ * The tied sack two contest (`TugSack`): where it stands, by its cord, its broad faces to the front and the back; and
+ * where the fist has it, in the cloth of its shoulder on that arm's side. Whoever faces the other way with the same
+ * sack before them has its other shoulder.
+ */
+export const SACK_TUGGED: ClipPlace = { thing: 'floor: a tied sack stands here before the feet, this point its cord and its foot on the floor under it, a broad face to whoever tugs at it', at: [0, GRAINSACK.tie, 0.46], prop: 'grainsack', up: [0, 1, 0], fwd: [0, 0, 1] };
+export const SACK_SHOULDER: ClipPlace = { thing: 'the sack: its shoulder on the side of the arm that has it, the fist in the cloth there', at: [-GRAINSACK.shoulder[0], GRAINSACK.tie + GRAINSACK.shoulder[1], 0.46] };
+const sackGrip = (p: Pose, turn: number, on: number, fling = 0): void => {
+  const chest = _chest.copy(p.q.Hips).multiply(p.q.Spine).multiply(p.q.Chest);
+  const aim = (v: Vector3): V3 => v.lerp(_v.copy(v).applyAxisAngle(UP, -turn * DEG).applyQuaternion(chest), on).normalize().toArray() as V3;
+  p.grip('R', { up: aim(sackUp(turn, 0, _up, fling)), fwd: aim(sackFwd(turn, 0, _fw, fling)) });
+};
 const sin = Math.sin;
 const cos = Math.cos;
 /** A short dip and back with its lowest point at `at`: a knock, a cut. Down in `w` seconds, up again in rather more. */
@@ -615,6 +641,129 @@ export const CHORES: Record<string, ClipDef> = {
       p.grip('R', { fwd: [0, -1, 0], up: [0, 0, 1], lead: 'fwd' });
       p.fingers('R', 1);
     },
+  },
+  CarryArms: {
+    label: 'Carry in both arms',
+    group: 'Act',
+    duration: 4,
+    loop: true,
+    fn: (p: Pose, _t: number, u: number) => {
+      // a full sack upright against the belly, in no hand: it is borne on the chest (`SACK_BORNE`), its foot before the
+      // belt on the left forearm and the right arm round its side, the trunk leant back from it and the head clear of
+      // its top. Over a gait, as a gesture, it is both arms, and the sack goes as the chest does
+      const a = sin(u * TAU), b = sin(2 * u * TAU + 0.6);
+      stand(p);
+      p.hips(0, -0.036 - 0.004 * a, -0.022, -5, 0, 0);
+      p.spine(-6 + 0.6 * a, 0, 0);
+      p.head(7, 0, 0);
+      p.arm('L', { ...REST, wrist: [8, 0, 0], shrug: 5 + 1.5 * a });
+      p.arm('R', { ...REST, wrist: [10, 0, 0], shrug: 4 + 1.5 * a });
+      // (the load comes down on the arms and is taken up again)
+      p.reach('L', { at: [-0.035, -0.46 + 0.004 * b, 0.3], elbow: [0.7, -0.5, -0.5], roll: 80 });
+      p.reach('R', { at: [0.2, -0.26 + 0.004 * b, 0.345], elbow: [0.9, -0.5, -0.2], roll: 20 });
+      p.fingers('L', 0.3).fingers('R', 0.38);
+    },
+  },
+  ShoulderSack: {
+    label: 'Sack onto the shoulder',
+    group: 'Act',
+    duration: 2.6,
+    loop: false,
+    fn: (() => {
+      // down to a sack that stands before the feet, a hand on its neck and a moment gathered over it; then the heave:
+      // the legs first and the back after them, the sack swung up round the arm's own side and landing on the
+      // shoulder, where the body gives under it and comes up into `CarryShoulder`
+      const down = curve([[0, 0], [0.5, 0.92], [0.74, 1], [1.02, 0.46], [1.34, 0.03], [1.58, 0.2], [1.98, 0.03], [2.6, 0]]);
+      const bow = curve([[0, 0], [0.5, 0.9], [0.8, 1], [1.14, 0.52], [1.46, 0.05], [1.64, 0.2], [2.08, 0.02], [2.6, 0]]);
+      const to = curve([[0, 0], [0.12, 0], [SACK_TIMES.take, 1], [2.6, 1]]);
+      const out = curve([[0, 0], [0.78, 0], [1.14, 1], [2.6, 1]]);
+      const up = curve([[0, 0], [1.02, 0], [1.48, 1], [2.6, 1]]);
+      const round = curve([[0, 180], [0.8, 180], [1.0, 152], [1.22, 80], [1.44, 12], [1.56, 0], [2.6, 0]]);
+      const on = curve([[0, 0], [1.3, 0], [1.62, 1], [2.6, 1]]);
+      const twist = curve([[0, 0], [0.5, -12], [0.8, -15], [1.2, -3], [1.46, 7], [1.85, 0], [2.6, 0]]);
+      return (p: Pose, t: number) => {
+        const d = down(t), b = bow(t), c = on(t), grab = smoothstep(SACK_TIMES.take - 0.12, SACK_TIMES.take, t), w = twist(t);
+        stand(p);
+        p.hips(0.006 * c - 0.02 * d, -0.03 - sackDeep(p) * d, -0.14 * d - 0.018 * c, 24 * b + 7 * c, 0.4 * w, 0);
+        weigh(p, 0.1 * c - 0.3 * clamp(d, 0, 1));
+        p.spine(38 * b + 2 * c, 0.6 * w, -2.5 * c);
+        p.head(-24 * b + 16 * pulse(t, 0, 0.2, 0.5, 0.78) - 5.5 * c, 3 * c, -2 * c);
+        p.arm('L', mixArm(mixArm(REST, { raise: -46, swing: -30, elbow: 40, twist: 0 }, clamp(b, 0, 1)), { ...REST, raise: -66, swing: 4.85, elbow: 28 }, c));
+        p.reach('R', { at: at('R', SACK_STANDS.at, p.size), space: 'world', point: 'grip', elbow: [0.6, -0.5, -0.6], mix: to(t) });
+        p.reachOver('R', { at: [0.4, 0.98, 0.14], space: 'world', point: 'grip', elbow: [0.9, -0.6, 0.1], mix: out(t) });
+        p.reachOver('R', { at: [0.112, 0.179, 0.208], space: 'chest', point: 'grip', elbow: [0.25, -1, -0.15], mix: up(t) });
+        sackGrip(p, round(t), c, 24 * pulse(t, 0.92, 1.14, 1.24, 1.5));
+        p.fingers('R', lerp(lerp(0.45, 0.2, smoothstep(0.1, 0.36, t)), 1, grab));
+      };
+    })(),
+  },
+  SetDownSack: {
+    label: 'Sack off the shoulder',
+    group: 'Act',
+    duration: 2.4,
+    loop: false,
+    fn: (() => {
+      // out of `CarryShoulder`: a hitch up to free it, then the sack swung down round the arm's own side as the knees
+      // and the back give, stood on the floor before the feet, the hand off its neck and the body up again
+      const down = curve([[0, 0], [0.22, -0.06], [0.5, 0.1], [1.02, 0.96], [1.26, 1], [1.5, 0.82], [1.95, 0.06], [2.4, 0]]);
+      const bow = curve([[0, 0], [0.26, -0.05], [0.6, 0.16], [1.08, 0.96], [1.3, 1], [1.56, 0.8], [2.02, 0.05], [2.4, 0]]);
+      const off = curve([[0, 0], [0.26, 0], [0.7, 1], [2.4, 1]]);
+      const low = curve([[0, 0], [0.58, 0], [1.08, 1], [2.4, 1]]);
+      const round = curve([[0, 0], [0.3, 0], [0.52, 38], [0.78, 118], [1.0, 172], [1.1, 180], [2.4, 180]]);
+      const twist = curve([[0, 0], [0.4, 8], [0.75, -6], [1.1, -14], [1.4, -12], [1.9, 0], [2.4, 0]]);
+      return (p: Pose, t: number) => {
+        const d = down(t), b = bow(t), c = 1 - smoothstep(0.24, 0.6, t), has = t < SACK_TIMES.leave, gone = smoothstep(SACK_TIMES.leave + 0.05, 1.86, t), w = twist(t);
+        stand(p);
+        p.hips(0.006 * c - 0.02 * d, -0.03 - sackDeep(p) * d, -0.14 * d - 0.018 * c, 24 * b + 7 * c, 0.4 * w, 0);
+        weigh(p, 0.1 * c - 0.3 * clamp(d, 0, 1));
+        p.spine(38 * b + 2 * c, 0.6 * w, -2.5 * c);
+        p.head(-24 * b + 14 * pulse(t, 0.5, 0.8, 1.3, 1.7) - 5.5 * c, 3 * c, -2 * c);
+        p.arm('L', mixArm(mixArm(REST, { raise: -46, swing: -30, elbow: 40, twist: 0 }, clamp(b, 0, 1)), { ...REST, raise: -66, swing: 4.85, elbow: 28 }, c));
+        // (once it stands, the hand comes straight back from it: what had it on the shoulder and at the side says nothing any more)
+        p.reach('R', { at: [0.112, 0.179, 0.208], space: 'chest', point: 'grip', elbow: [0.25, -1, -0.15], mix: has ? 1 : 0 });
+        p.reachOver('R', { at: [0.4, 0.98, 0.14], space: 'world', point: 'grip', elbow: [0.9, -0.6, 0.1], mix: has ? off(t) : 0 });
+        p.reachOver('R', { at: at('R', SACK_STANDS.at, p.size), space: 'world', point: 'grip', elbow: [0.6, -0.5, -0.6], mix: low(t) * (1 - gone) });
+        sackGrip(p, round(t), c, 20 * pulse(t, 0.36, 0.58, 0.78, 1.02));
+        p.fingers('R', lerp(1, 0.45, smoothstep(SACK_TIMES.leave, SACK_TIMES.leave + 0.25, t)));
+      };
+    })(),
+  },
+  TugSack: {
+    label: 'Tug at a sack',
+    group: 'Act',
+    duration: 3.2,
+    loop: true,
+    fn: (() => {
+      // down behind a tied sack that stands before the feet, a fist in the cloth of its shoulder and the weight hung
+      // back off it: two heaves that get nowhere (somebody has the other shoulder), the hips thrown back and down
+      // and the arm pulled straight, and between them a breath and a look at whoever it is
+      const heave = (t: number) => pulse(t, 0.25, 0.6, 0.9, 1.35) + pulse(t, 1.65, 1.95, 2.3, 2.8);
+      // the usual body in this stoop, reference metres: how high its hips stand, the shoulder joint from them at ease
+      // and at the top of a heave (up, forward, to its side), and an arm from the joint to the fist
+      const B = { tall: 1.037, up: [0.289, 0.402], fwd: [0.27, 0.097], wide: 0.25, arm: 0.63 };
+      return (p: Pose, t: number) => {
+        const h = heave(t), was = heave(t - 0.12), T = at('R', SACK_SHOULDER.at, p.size), deep = 0.4 + 0.62 * Math.max(0, p.size - 0.98);
+        // the sack is as big and as far off for anyone: where the hips are for the fist to be on it, the arm bent
+        // at ease and all but straight in a heave
+        const hipsAt = (k: number): [number, number] => {
+          const y = -0.03 - deep * (1 + 0.25 * k), over = B.tall + y + lerp(B.up[0], B.up[1], k) - T[1];
+          return [y, T[2] - Math.sqrt(Math.max(0.0025, (B.arm * lerp(0.85, 0.92, k)) ** 2 - over * over - (B.wide - T[0]) ** 2)) - lerp(B.fwd[0], B.fwd[1], k)];
+        };
+        const [y, z] = hipsAt(h);
+        stand(p);
+        p.hips(0.012, y, z, lerp(30, 14, h), -6 - 4 * h, 0);
+        weigh(p, -0.15);
+        // (the trunk leans in over the arm that has it, the head to that side of the sack: whoever has the other shoulder leans the other way)
+        p.spine(lerp(36, 22, was), -8 - 6 * was, 12 - 3 * was);
+        p.head(-42 + 16 * was, 4, 4);
+        // (sat back that far, the heels come off the floor: an ankle does not fold further)
+        p.foot('L', { x: 0.14, z: 0.05, yaw: 24, pitch: 4 + 14 * h });
+        p.foot('R', { x: -0.15, z: -0.05, yaw: 30, pitch: 4 + 14 * h });
+        p.arm('L', mixArm({ ...REST, raise: -72, swing: -18, elbow: 46, twist: 0 }, { ...REST, raise: -64, swing: -40, elbow: 82, twist: 0 }, was));
+        p.reach('R', { at: T, space: 'world', point: 'grip', elbow: [0.7, -0.6, -0.4] });
+        p.fingers('both', 1);
+      };
+    })(),
   },
   CarryShoulder: {
     label: 'Carry over the shoulder',

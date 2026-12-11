@@ -7,6 +7,7 @@ import { Condition, CONDITIONS } from './config';
 import { SLUNG } from './hold';
 import { makeMaterial } from './materials';
 import type { ChannelDef } from './parts/types';
+import type { Handling } from './handling';
 
 /**
  * Things for the hands that nothing on the body keeps: the broom a floor is swept with, the pen a note is written
@@ -18,7 +19,7 @@ import type { ChannelDef } from './parts/types';
  * A prop has its own size, whoever holds it: the clips are drawn for a broom of this length and a pot of this
  * height. Only what the hand closes round (a stick, a cup) goes a little with the size of the hand (`hand`).
  */
-export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'mallet' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack' | 'datapad' | 'pot' | 'telescope' | 'gauge' | 'bottle';
+export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'mallet' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack' | 'grainsack' | 'datapad' | 'pot' | 'telescope' | 'gauge' | 'bottle';
 
 /** What a prop is drawn with: a sink a colour channel, and how big the hand is that will hold it (1: an adult's). */
 export interface PropDraw {
@@ -46,6 +47,8 @@ export interface PropDef {
   /** Held by a bail or a hoop that turns in the fist: in a hand it hangs straight down, its +Z to the ground, however the arm is (`HoldOptions.hangs`). */
   hangs?: true;
   build(d: PropDraw): void;
+  /** Points of it by name, in its own frame: what it stands on (`foot`) and the way that is up then (`up`, a direction), where else a hand has it. For a thing that is also stood in the world or borne on the body. */
+  spots?(o: { hand: number; body: number }): Record<string, [number, number, number]>;
 }
 
 export interface PropOptions {
@@ -553,6 +556,16 @@ reg({
   },
 });
 
+/** The lines a sack is drawn on, as it lies on the one who carries it (x to the left, y up, z ahead, from the fist), and the turn into the grip. */
+function sackLines(k: number) {
+  const G = xf([0, 0, 0], [Math.PI / 2 - SLUNG, 0, 0]);
+  const D = (x: number, y: number, z: number) => new Vector3(x, y, z).applyMatrix4(G);
+  // the shoulder joint from the fist, the top of the shoulder the neck lies on, and the back the sack lies against
+  const J = [-0.1 * k, -0.01 * k, -0.2 * k], crest = [J[0] + 0.05 * k, J[1] + 0.052 * k, J[2]], back = J[2] - 0.102 * k - 0.012;
+  // (as long from the fist to its foot for any body, so that it stands as high: what a bigger shoulder takes of it, its neck is longer by)
+  return { G, D, J, crest, back, LONG: 0.478 + 0.042 * k };
+}
+
 reg({
   id: 'sack',
   label: 'Sack',
@@ -561,11 +574,7 @@ reg({
   grip: 'handle',
   build({ m, sk, hand, body: k, worn }) {
     // drawn as it lies on the one who carries it (x to the left, y up, z ahead, from the fist), then turned into the grip
-    const G = xf([0, 0, 0], [Math.PI / 2 - SLUNG, 0, 0]);
-    const D = (x: number, y: number, z: number) => new Vector3(x, y, z).applyMatrix4(G);
-    // the shoulder joint from the fist, the top of the shoulder the neck lies on, and the back the sack lies against
-    const J = [-0.1 * k, -0.01 * k, -0.2 * k], crest = [J[0] + 0.05 * k, J[1] + 0.052 * k, J[2]], back = J[2] - 0.102 * k - 0.012;
-    const LONG = 0.52;
+    const { D, J, crest, back, LONG } = sackLines(k);
     // the sack from its bottom up: how far under the top of the shoulder, half its width, half its thickness
     const rows: [number, number, number][] = [[LONG, 0.125, 0.06], [LONG - 0.035, 0.165, 0.095], [LONG - 0.1, 0.178, 0.11], [LONG - 0.18, 0.172, 0.108], [LONG - 0.27, 0.155, 0.094], [LONG - 0.35, 0.125, 0.074], [LONG - 0.42, 0.09, 0.05], [LONG - 0.48, 0.06, 0.034]];
     // (it hangs from where the neck crosses the shoulder, its bottom swung in toward the spine)
@@ -607,6 +616,55 @@ reg({
     const tie = D(neck[3][0], neck[3][1], neck[3][2]), along = D(neck[2][0], neck[2][1], neck[2][2]).sub(tie).normalize(), side = new Vector3(1, 0, 0), over = along.clone().cross(side).normalize();
     sweep(m('trim'), Array.from({ length: 10 }, (_, i) => tie.clone().addScaledVector(side, Math.cos((i / 10) * TAU) * 0.023).addScaledVector(over, Math.sin((i / 10) * TAU) * 0.022)), 0.0045, sk, { cols: 5, closed: true });
     for (const s of [-1, 1]) sweep(m('trim'), [tie.clone().addScaledVector(side, 0.02 * s), tie.clone().addScaledVector(side, 0.03 * s).add(D(0, -0.03, 0.012)), tie.clone().addScaledVector(side, 0.034 * s).add(D(0, -0.07, 0.016))], 0.0035, sk, { cols: 5, caps: true });
+  },
+  spots({ body: k }) {
+    const { D, G, crest, back, LONG } = sackLines(k), mid = (d: number) => crest[0] + 0.075 * (d / LONG);
+    return {
+      // what it stands on, the way that is up then, the top of the bend of its neck and the middle of its bulk
+      foot: D(mid(LONG), crest[1] - LONG, back - 0.06).toArray(),
+      up: new Vector3(0, 1, 0).transformDirection(G).toArray(),
+      crest: D(crest[0] - 0.003 * k, crest[1] + 0.024, crest[2] - 0.03 * k).toArray(),
+      middle: D(mid(0.27), crest[1] - 0.27, back - 0.094).toArray(),
+    };
+  },
+});
+
+/** A tied sack from its foot up: how high, half its width, half its thickness; and how high its cord is (its grip point). */
+const TIED: [number, number, number][] = [[0, 0.128, 0.084], [0.035, 0.168, 0.118], [0.12, 0.183, 0.136], [0.24, 0.177, 0.132], [0.34, 0.156, 0.114], [0.42, 0.12, 0.086], [0.48, 0.074, 0.054], [0.52, 0.036, 0.03], [0.54, 0.027, 0.024], [0.565, 0.034, 0.027], [0.59, 0.052, 0.032], [0.612, 0.058, 0.026]];
+const TIE = 0.54;
+/** The tied sack for a clip that is done at one: how far its cord is over its foot, and where a fist has a shoulder of it from the cord (the other one at -x). */
+export const GRAINSACK = { tie: TIE, shoulder: [0.075, 0.47 - TIE] as const };
+
+reg({
+  id: 'grainsack',
+  label: 'Tied sack',
+  about: 'A full sack of grain tied shut, as it stands: 37 cm wide and 61 cm to the tuft over its cord, the cloth, stripes and cord of the slung `sack`. Its grip point is the cord round its neck, the sack below it along -Y: it hangs from a fist by the neck, stands on its foot 54 cm under that, and is carried in both arms against the belly, borne on the chest (`CarryArms`).',
+  channels: { main: { label: 'Sackcloth', color: '#b59a6a', kind: 'felt' }, stripe: { label: 'Stripes', color: '#4f5f7c', kind: 'felt' }, trim: { label: 'Cord & seams', color: '#6e5a3c', kind: 'straw' } },
+  grip: 'handle',
+  build({ m, sk, worn }) {
+    // (a worn one has slumped a little to one side, and its tuft hangs over)
+    const slump = worn >= 2 ? 0.02 : 0.008, path = TIED.map(([y], i) => new Vector3(slump * Math.sin((y / 0.6) * 2.6), y - TIE, i > 8 && worn >= 2 ? 0.012 * (i - 8) : 0));
+    const n = path.length - 1;
+    sweep(m('main'), path, (f) => [TIED[Math.round(f * n)][1], TIED[Math.round(f * n)][2]], sk, { cols: 12, caps: true, up: new Vector3(1, 0, 0) });
+    // the two corners of the bottom seam, pulled out into ears (down to the floor it stands on and no further)
+    for (const s of worn >= 3 ? [1] : [-1, 1]) sweep(m('main'), [new Vector3(s * 0.118, 0.034 - TIE, 0), new Vector3(s * 0.162, 0.012 - TIE, 0.004)], (f) => 0.027 - 0.016 * f, sk, { cols: 6, caps: true });
+    // a point of its cloth: `x` to the side of the row's middle, on its face (`face` 1: the one turned away from whoever carries it) or its back
+    const skin = (i: number, x: number, face: number, off = 0.002) => {
+      const [, ru, rv] = TIED[i], c = clamp(x / ru, -1, 1);
+      return path[i].clone().add(new Vector3(c * (ru + off), 0, face * Math.sqrt(1 - c * c) * (rv + off)));
+    };
+    // three stripes down each face, the seam up each edge, and a patch sewn on when it is worn
+    for (const face of [-1, 1]) for (const x of [-0.052, 0, 0.052]) sweep(m('stripe'), [1, 2, 3, 4, 5, 6].map((i) => skin(i, x * Math.min(1, TIED[i][1] / 0.15), face)), () => [x ? 0.006 : 0.011, 0.0025], sk, { cols: 6, up: new Vector3(1, 0, 0) });
+    for (const s of [-1, 1]) sweep(m('trim'), [0, 1, 2, 3, 4, 5, 6, 7].map((i) => skin(i, s * 9, 1, 0.001)), 0.004, sk, { cols: 5, caps: true });
+    if (worn >= 2) for (const [i, x, w] of worn >= 3 ? [[3, 0.1, 0.075], [2, -0.1, 0.055]] : [[3, 0.1, 0.075]]) box(m('trim'), new Matrix4().compose(skin(i, x, 1), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), x * 4).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 0.3)), new Vector3(1, 1, 1)), [w, w * 0.85, 0.006], sk);
+    // the cord round its neck, and its two ends hanging down the face
+    sweep(m('trim'), Array.from({ length: 10 }, (_, i) => new Vector3(Math.cos((i / 10) * TAU) * 0.031, 0, Math.sin((i / 10) * TAU) * 0.028).add(path[8])), 0.0048, sk, { cols: 5, closed: true });
+    for (const s of [-1, 1]) sweep(m('trim'), [new Vector3(0.012 * s, 0, 0.028), new Vector3(0.03 * s, -0.035, 0.05), new Vector3(0.036 * s, -0.08, 0.072)].map((v) => v.add(path[8])), 0.0036, sk, { cols: 5, caps: true });
+  },
+  spots() {
+    // what it stands on and the way that is up, its neck above the cord, the two ears of its foot, the middle of its
+    // bulk, and its two shoulders under the neck: a fistful of cloth each for two who have a hand on it
+    return { foot: [0, -TIE, 0], up: [0, 1, 0], crest: [0, 0.04, 0], earL: [0.152, 0.016 - TIE, 0], earR: [-0.152, 0.016 - TIE, 0], middle: [0, 0.22 - TIE, 0], shoulderL: [GRAINSACK.shoulder[0], GRAINSACK.shoulder[1], 0], shoulderR: [-GRAINSACK.shoulder[0], GRAINSACK.shoulder[1], 0] };
   },
 });
 
@@ -814,10 +872,11 @@ export function drawProp(id: PropId, at: Matrix4, sk: Skin, to: (channel: string
 }
 
 /**
- * Make a prop: a group named for it, a mesh a colour channel (`<id>_<channel>`, `userData.channel`), ready for
- * `Flexoid.hold`. A small one says so itself (`userData.pinch`). The meshes and materials are the caller's to dispose of.
+ * A prop as the builder leaves it: one piece a colour channel, each with its material, unmirrored, with the skin of a
+ * thing stiff on the right hand still on it. What `makeProp` makes its meshes of, and what a pack of props is baked
+ * from (`game/props.ts`). The geometries and materials are the caller's to dispose of.
  */
-export function makeProp(id: PropId, o: PropOptions = {}): Group {
+export function propPieces(id: PropId, o: PropOptions = {}): { channel: string; geometry: BufferGeometry; material: MeshStandardMaterial; sink: Sink }[] {
   const def = DEFS.get(id);
   if (!def) throw new Error(`no such prop: ${id}`);
   const b = new MeshBuilder();
@@ -830,17 +889,51 @@ export function makeProp(id: PropId, o: PropOptions = {}): Group {
     if (!mm) mats.set(ch, (mm = makeMaterial(`${id}_${ch}`, cd.kind ?? 'cloth', o.colors?.[ch] ?? cd.color, { opacity: cd.opacity ?? 1, wear: worn })));
     return mm;
   };
+  return [...b.build(1, (ch) => mat(ch).userData.uvRepeat ?? 1, (ch) => mat(ch).userData.paint ?? 0)].map(({ channel, geometry, sink }) => ({ channel, geometry, material: mat(channel), sink }));
+}
+
+/**
+ * The named points of a prop of the library's (`PropDef.spots`) in its own frame, for the body it is made for and the
+ * other way round with `mirror`: `foot` is what it stands on and `up` the way that is up then (a direction). Null for
+ * a prop that says none.
+ */
+export function propSpots(id: PropId, o: PropOptions = {}): Record<string, [number, number, number]> | null {
+  const s = o.mirror ? -1 : 1, spots = DEFS.get(id)?.spots?.({ hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.body ?? o.hand ?? 1, 0.7, 1.25) });
+  return spots ? Object.fromEntries(Object.entries(spots).map(([k, v]) => [k, [s * v[0], v[1], v[2]]])) : null;
+}
+
+/**
+ * How a prop of the library's is handled as a thing of the world, where it is one (`handling.ts`): a sack that stands
+ * on a floor before it is on a shoulder. `handled(sack, propHandling('sack', { body })!)` and it is put down on its
+ * foot the right way up, hangs by its weight, and has its points by name (`spot(sack, 'crest')`: for a second hand,
+ * or the eyes). It says no grasps: a hand that takes it has it in the fist by its origin, as `hold` does and as the
+ * clips are drawn. Null for a prop that says no points.
+ */
+export function propHandling(id: PropId, o: PropOptions = {}): Handling | null {
+  const p = propSpots(id, o);
+  if (!p) return null;
+  const { up, foot, ...spots } = p;
+  return { base: foot, up, ...(spots.middle ? { weight: spots.middle } : {}), spots: { foot, grip: [0, 0, 0], ...spots } };
+}
+
+/**
+ * Make a prop: a group named for it, a mesh a colour channel (`<id>_<channel>`, `userData.channel`), ready for
+ * `Flexoid.hold`. A small one says so itself (`userData.pinch`). The meshes and materials are the caller's to dispose of.
+ */
+export function makeProp(id: PropId, o: PropOptions = {}): Group {
+  const def = DEFS.get(id);
+  if (!def) throw new Error(`no such prop: ${id}`);
   const g = new Group();
   g.name = id;
   g.userData.prop = id;
   if (def.pinch) g.userData.pinch = true;
   if (o.mirror) g.userData.mirrored = true;
-  for (const { channel, geometry } of b.build(1, (ch) => mat(ch).userData.uvRepeat ?? 1, (ch) => mat(ch).userData.paint ?? 0)) {
+  for (const { channel, geometry, material } of propPieces(id, o)) {
     geometry.deleteAttribute('skinIndex');
     geometry.deleteAttribute('skinWeight');
     if (o.mirror) flip(geometry);
     geometry.computeBoundingSphere();
-    const mesh = new Mesh(geometry, mat(channel));
+    const mesh = new Mesh(geometry, material);
     mesh.name = `${id}_${channel}`;
     mesh.userData.channel = channel;
     mesh.castShadow = mesh.receiveShadow = true;

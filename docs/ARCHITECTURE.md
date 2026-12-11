@@ -63,6 +63,7 @@ FlexoidConfig ──► age, build, frame ──► body sliders ──► Rig (
 | `src/game/hidden.ts` | which triangles lie under another piece (`findCovered`), which thin pieces lie on a surface (`lyingOn`), lifting layers apart (`settle`) |
 | `src/game/simplify.ts` | `thin`: rows and columns out of every grid until the figure is on budget, or until the next one would lose more than the tolerance. What is left is drawn the way round the grid was and cut along the diagonal its quads had (`turn`) |
 | `src/game/atlas.ts` | `sharpAtlas`: the atlas of level 0, every tile in a block of its own at full size, with the textures for roughness, metalness and glow |
+| `src/game/props.ts` | a pack of props for a game: the library's props baked with no figure, each a stiff mesh of one atlas and one material (`propPackData`, `packProps`, `unpackProps`, `PropPack`, `clipProps`); `Flexoid.propsFor(name, { pack })` takes them out of it |
 | `src/game/pack.ts` | a game build as one block of bytes and back (`packGame`, `unpackGame`): a head, the build as JSON with a place for each array, then the arrays, each on a multiple of four bytes so that they are read where they lie; further levels and kept clips are part of the build and go with it. A clip as two arrays and back (`clipData`, `clipOf`) |
 | `src/game/serve.ts`, `src/worker.ts` | game builds for another thread: `serveBuilds` (the whole of a worker's script, which `worker.ts` is), `localWorker` (the same on this thread) |
 | `src/Flexoid.ts` | the class users hold: config in, meshes and mixer out |

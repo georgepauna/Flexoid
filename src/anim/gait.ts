@@ -119,6 +119,12 @@ export interface ClipInfo {
   world?: ClipPlace[];
   /** On a baked clip: what it was baked for, where the character was told (`Flexoid.workAt`). `world` and the `desk` of its `contacts` are then where that puts them. */
   work?: Workplace;
+  /**
+   * A thing the clip is drawn with that is in no hand: borne on a bone, both arms round it (a sack against the belly).
+   * The prop's point `spot` (`propSpots`) is at `at` in the bone's frame (reference metres, x to the left), its +Y along
+   * `up` and its +Z along `fwd`. `Flexoid.propsFor(name)` gives it with where it is on this body (`ClipProp.borne`).
+   */
+  borne?: { prop: PropId; bone: 'Chest' | 'Hips'; spot: string; at: [number, number, number]; up: [number, number, number]; fwd: [number, number, number] };
   /** Posed to a thing of its own size that is in the hands, with no place in the world to name (a spade of a metre, the spout of a kettle over a cup): baked for the body's own size, as a clip with `world` is. */
   sized?: boolean;
   /** Its arms and head read over a gait too (a wave over a walk): which of them to lay over, one arm, both, the head alone, or all above the hips ('upper': a draw, where the trunk goes with the arm). Left out where the whole body is the gesture. */
