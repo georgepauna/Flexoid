@@ -57,7 +57,7 @@ const shot = (apart: number) => at(apart, struck('Hit'), struck('Knockdown'), st
 
 const ROWS: Record<ClipName, Row[]> = {
   // standing about, getting about: nobody else is needed
-  TPose: [], Idle: [], Sit: [], Crouch: [], Kneel: [], Sleep: [], SitGround: [], Lean: [], ArmsCrossed: [], HandsOnHips: [], Wait: [], Stretch: [], Meditate: [], Stand: [], StandEasy: [], HandsClasped: [], SitDown: [], StandUp: [],
+  TPose: [], Idle: [], Sit: [], Crouch: [], Kneel: [], Sleep: [], Lie: [], SitGround: [], Lean: [], ArmsCrossed: [], HandsOnHips: [], Wait: [], Stretch: [], Meditate: [], Stand: [], StandEasy: [], HandsClasped: [], SitDown: [], StandUp: [],
   Walk: [], Jog: [], Run: [], Sneak: [], Push: [], Carry: [], WalkBack: [], StrafeLeft: [], StrafeRight: [], Sprint: [], TurnLeft: [], TurnRight: [], Limp: [], Pull: [], Shamble: [],
   Jump: [], Hop: [], Leap: [], Bound: [], Climb: [], Fall: [], Dodge: [], Land: [], Roll: [], Slide: [], Crawl: [], Swim: [], Tread: [], Hang: [], Mantle: [], ClimbUp: [], Vault: [], Flip: [], Fly: [],
 
@@ -67,7 +67,12 @@ const ROWS: Record<ClipName, Row[]> = {
   // talk
   Wave: at(2.5, answer('Wave'), answer('Nod', 0.8)),
   Bow: at(1.4, answer('Bow', 0.3), answer('Nod', 1)),
-  Talk: at(TALK, answer('Nod', 1), answer('Talk', 0.2), answer('ShakeHead', 1.2), answer('Shrug', 1.2), answer('Laugh', 1.5), answer('Think', 1), answer('Argue', 0.8)),
+  Talk: at(TALK, answer('Nod', 1), answer('Listen', 0.2), answer('Talk', 0.2), answer('ShakeHead', 1.2), answer('Shrug', 1.2), answer('Laugh', 1.5), answer('Think', 1), answer('Argue', 0.8)),
+  // said low, for a camera on the face: answered as talk is, and listened to
+  TalkLow: at(TALK, answer('Listen', 0.2), answer('Nod', 1), answer('TalkLow', 0.2), answer('TalkClasped', 0.3), answer('ShakeHead', 1.2), answer('Shrug', 1.2), answer('Laugh', 1.5), answer('Think', 1)),
+  TalkClasped: at(TALK, answer('Listen', 0.2), answer('Nod', 1), answer('TalkClasped', 0.2), answer('TalkLow', 0.3), answer('ShakeHead', 1.2), answer('Shrug', 1.2), answer('Think', 1)),
+  // listening asks nothing of the one who talks
+  Listen: [],
   Nod: [],
   ShakeHead: [],
   Shrug: [],

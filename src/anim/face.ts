@@ -62,6 +62,8 @@ const ROWS: Record<ClipName, Rows> = {
   Crouch: over(2, [0, 'wary', { dart: 2 }], [0.5, 'focus', { look: [0.7, 0.1] }], [0.9, 'wary'], [1.4, 'focus', { look: [-0.7, 0.1] }]),
   Kneel: over(2, [0, 'calm', { look: DOWN }], [0.6, 'peace', { ease: 0.5 }], [1.3, 'calm', { look: [0, -0.4], ease: 0.3 }], [1.7, 'kind', { amount: 0.6, look: DOWN }]),
   Sleep: over(3, [0, 'asleep'], [1.2, 'peace', { ease: 1 }], [2, 'asleep', { ease: 1 }], [2.6, 'out', { amount: 0.5, ease: 0.8 }]),
+  // awake on its back: the eyes go about the ceiling and come back
+  Lie: over(2, [0, 'calm'], [0.35, 'bored', { amount: 0.5, look: [0.4, 0.5] }], [0.6, 'calm', { blink: true }], [0.95, 'peace', { amount: 0.6, ease: 0.6 }], [1.3, 'curious', { amount: 0.5, look: [-0.5, 0.3] }], [1.5, 'calm'], [1.8, 'tired', { amount: 0.5 }]),
   SitGround: over(3, [0, 'calm'], [0.6, 'smile', { amount: 0.5 }], [1.1, 'curious', { look: [0.6, 0.4], amount: 0.6 }], [1.4, 'calm'], [2.1, 'tired', { amount: 0.5 }], [2.6, 'calm', { look: [-0.4, -0.4] }]),
   Lean: over(3, [0, 'bored'], [0.6, 'smug'], [1.2, 'curious', { look: [0.8, 0], amount: 0.5 }], [1.45, 'bored'], [2.2, 'calm'], [2.7, 'smug', { amount: 0.6, look: [-0.5, 0] }]),
   ArmsCrossed: over(3, [0.7, 'smug', { amount: 0.7 }], [1.3, 'stern', { look: [0.6, 0] }], [1.6, 'bored'], [2.3, 'doubt', { amount: 0.6 }], [2.7, 'stern']),
@@ -119,6 +121,10 @@ const ROWS: Record<ClipName, Rows> = {
   Wave: over(2, [0, 'smile'], [0.5, 'grin'], [1.1, 'smile', { talk: true }], [1.6, 'laugh', { amount: 0.5 }]),
   Bow: [[0, 'calm'], [0.55, 'peace', { ease: 0.2, look: DOWN }], [1.9, 'calm', { ease: 0.2 }], [2.5, 'smile', { amount: 0.6 }]],
   Talk: over(3, [0, 'calm', { talk: true }], [0.5, 'curious', { talk: true }], [0.9, 'smile', { talk: true }], [1.4, 'doubt', { amount: 0.5, look: [0.4, 0.4] }], [1.7, 'calm', { talk: true }], [2.1, 'stern', { talk: true, amount: 0.6 }], [2.55, 'grin', { talk: true, amount: 0.6 }]),
+  TalkLow: over(3, [0.45, 'kind', { talk: true, amount: 0.7 }], [0.95, 'curious', { talk: true, amount: 0.7 }], [1.35, 'calm', { look: [-0.4, -0.3], amount: 0.6 }], [1.6, 'calm', { talk: true }], [2.05, 'smile', { talk: true, amount: 0.6 }], [2.5, 'doubt', { talk: true, amount: 0.5 }], [2.8, 'calm', { talk: true }]),
+  TalkClasped: over(2, [0, 'calm', { talk: true }], [0.08, 'curious', { talk: true, amount: 0.7, ease: 0.15 }], [0.42, 'calm', { look: DOWN, amount: 0.6 }], [0.54, 'kind', { talk: true, amount: 0.7 }], [0.85, 'calm', { talk: true }], [1.07, 'stern', { talk: true, amount: 0.5 }], [1.45, 'calm', { look: [0.4, 0.3] }], [1.56, 'smile', { talk: true, amount: 0.6 }]),
+  // the face follows what is said a moment before the head nods to it
+  Listen: over(2, [0.1, 'curious', { amount: 0.6, dart: 0 }], [0.3, 'calm', { blink: true }], [0.55, 'kind', { amount: 0.6 }], [0.78, 'calm', { look: [0.3, -0.3] }], [0.88, 'calm', FIXED], [1.1, 'doubt', { amount: 0.5, dart: 0 }], [1.4, 'curious', { amount: 0.5 }], [1.55, 'smile', { amount: 0.5, blink: true }], [1.8, 'calm', FIXED]),
   Nod: [[0, 'calm'], [0.25, 'smile', { amount: 0.5, blink: true }], [1.1, 'calm']],
   ShakeHead: [[0, 'stern', { amount: 0.6 }], [0.3, 'bored', { blink: true }], [0.9, 'doubt', { amount: 0.5 }], [1.35, 'stern', { amount: 0.5 }]],
   Shrug: [[0, 'neutral'], [0.3, 'doubt', { ease: 0.1 }], [1.35, 'calm']],

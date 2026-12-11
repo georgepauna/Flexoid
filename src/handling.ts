@@ -1,4 +1,4 @@
-import { Matrix4, Object3D, Quaternion, Vector3 } from 'three';
+import { Box3, Matrix4, Mesh, Object3D, Quaternion, Vector3 } from 'three';
 import { BONE_INDEX, BoneName, PHALANGES } from './core/bones';
 import { Rig } from './core/rig';
 import { Pose, Solver } from './anim/pose';
@@ -111,6 +111,8 @@ export interface Handling {
    * back by before getting up. `performer.sit(thing)` takes the nearest free one.
    */
   seats?: { at: P3; turn?: number; tuck?: number }[];
+  /** It hangs from the hand that has it, its `weight` straight under the point it is held by, where the take says nothing else (`keep`): a bucket by its bail, a sack by its neck. */
+  hangs?: boolean;
 }
 
 /** Says how a thing is handled, and gives the thing back. */
@@ -118,6 +120,100 @@ export function handled<T extends Object3D>(thing: T, how: Handling): T {
   thing.userData.handling = how;
   return thing;
 }
+/**
+ * The kinds of thing a game hands about, each held its own way. What a kind needs to know of a thing is the room it
+ * takes up (`KindBox`), as it stands or lies at rest with +Y up:
+ *
+ * - `key`: pinched by its bow, between the thumb and the fingers. The bow is the end of its longest side at the lower
+ *   coordinate.
+ * - `sheet`, `book`: the fingers laid across the top and the thumb underneath, by the edge turned to whoever has it
+ *   (its -Z) or by the edge beside the hand; carried level. Its thinnest side is its thickness, whichever way it was made.
+ * - `bar`: in the fist at its middle, either way round, from any side: a rod, a tool, a stick. Its longest side is its length.
+ * - `cup`: round its side, the thumb towards whoever has it; drunk from its rim, carried level, stood on its foot. Up
+ *   to 9 cm across where the hand has it.
+ * - `bucket`: by the top of its bail, which crosses it along X, the knuckles down; it hangs.
+ * - `sack`: by the top of its neck, the fist across it as on a bail and the top two centimetres inside the fist; it hangs.
+ * - `box`: a small one. Between thumb and fingers across its narrower side where a hand opens that wide (8.5 cm), else
+ *   with the fingers laid on its top and the thumb under its edge (up to 8 cm thick); carried level.
+ */
+export type HandledKind = 'key' | 'sheet' | 'book' | 'bar' | 'cup' | 'bucket' | 'sack' | 'box';
+export const HANDLED_KINDS: readonly HandledKind[] = ['key', 'sheet', 'book', 'bar', 'cup', 'bucket', 'sack', 'box'];
+/** The room a thing takes up in its own space, as it stands or lies at rest: its middle (default its origin) and its size across (X), up (Y) and deep (Z), metres. */
+export interface KindBox {
+  at?: P3;
+  size: P3;
+}
+
+/** How a thing of a kind and a size is handled: what `handled` is told for it. */
+export function handlingFor(kind: HandledKind, box: KindBox): Handling {
+  const c = box.at ?? [0, 0, 0], s = box.size, lo = [0, 1, 2].map((i) => c[i] - s[i] / 2), hi = [0, 1, 2].map((i) => c[i] + s[i] / 2);
+  // the sides by their length, and a point or a direction said along three of them in whatever order
+  const by = [0, 1, 2].sort((a, b) => s[a] - s[b]), [thin, , long] = by;
+  const at = (axes: number[], v: number[]): P3 => ((p) => (axes.forEach((a, i) => (p[a] = v[i])), p as unknown as P3))([c[0], c[1], c[2]]);
+  const dir = (axis: number, sign = 1): P3 => ((d) => ((d[axis] = sign), d as unknown as P3))([0, 0, 0]);
+  const whole = { box: { at: [c[0], c[1], c[2]] as P3, size: [s[0], s[1], s[2]] as P3 } };
+  const stands = { base: [c[0], lo[1], c[2]] as P3, ...whole };
+  switch (kind) {
+    case 'key': {
+      // the bow: an eighth of its length in from that end, a thumb on one face and the fingers on the other
+      const bow = lo[long] + Math.min(0.012, s[long] * 0.2), t = Math.max(s[thin], 0.002) / 2;
+      return { grasps: [{ thumb: at([long, thin], [bow, c[thin] - t]), fingers: at([long, thin], [bow, c[thin] + t]), palm: dir(long, -1) }], base: at([thin], [lo[thin]]), up: dir(thin), ...whole };
+    }
+    case 'sheet':
+    case 'book': {
+      // laid as it lies: `thin` is up for it; the two edges a hand comes to are the one turned to the holder and the one on the hand's side
+      const [a, b] = thin === 1 ? [0, 2] : thin === 2 ? [0, 1] : [2, 1], top = hi[thin], under = lo[thin];
+      const edge = (e: number, o: number): Grasp => ({ flat: true, palm: dir(e, -1), fingers: at([e, o, thin], [lo[e] + 0.013, c[o] + (e === a ? -1 : 1) * Math.min(0.025, s[o] * 0.2), top]), thumb: at([e, o, thin], [lo[e] + 0.035, c[o] + (e === a ? -1 : 1) * Math.min(0.025, s[o] * 0.2), under]) });
+      return { grasps: [edge(b, a), edge(a, b)], base: at([thin], [under]), up: dir(thin), level: true, ...whole };
+    }
+    case 'bar':
+      return { grasps: [{ handle: [c[0], c[1], c[2]], along: dir(long), front: dir(long === 2 ? 0 : 2), thick: Math.min(Math.max(s[by[1]], 0.012), 0.05), either: true, round: true }], base: at([1], [lo[1]]), ...whole };
+    case 'cup': {
+      const r = Math.min(s[0], s[2], 0.09) / 2;
+      return { grasps: [{ thumb: [c[0], lo[1] + 0.57 * s[1], c[2] - r], fingers: [c[0], lo[1] + 0.43 * s[1], c[2] + r], palm: [-1, 0, 0], round: true }], mouth: [c[0], hi[1], c[2] - Math.min(s[0], s[2]) / 2], tip: 40, level: true, ...stands };
+    }
+    case 'bucket':
+      return { grasps: [{ handle: [c[0], hi[1] - 0.008, c[2]], along: [1, 0, 0], front: [0, -1, 0], thick: 0.016, either: true, round: true, arc: 100 }], weight: [c[0], lo[1] + 0.4 * s[1], c[2]], hangs: true, ...stands };
+    case 'sack':
+      // a fist across the top of its neck, as on a bail: a thing that does not bend hangs straight from nothing else
+      return { grasps: [{ handle: [c[0], hi[1] - Math.min(0.02, 0.05 * s[1]), c[2]], along: [1, 0, 0], front: [0, -1, 0], thick: 0.024, either: true, round: true, arc: 100 }], weight: [c[0], lo[1] + 0.35 * s[1], c[2]], hangs: true, ...stands };
+    case 'box': {
+      // across its narrower side where a hand opens that wide, the palm on the side of the hand; else laid on its top by the edge turned to the holder
+      const narrow = s[2] <= s[0] ? 2 : 0;
+      if (s[narrow] <= 0.085) return { grasps: [{ thumb: at([narrow, 1], [narrow === 2 ? lo[2] : hi[0], c[1] + 0.07 * s[1]]), fingers: at([narrow, 1], [narrow === 2 ? hi[2] : lo[0], c[1] - 0.07 * s[1]]), palm: narrow === 2 ? [-1, 0, 0] : [0, 0, -1], round: Math.abs(s[0] - s[2]) < 0.01 }], level: true, ...stands };
+      const laid = (e: number, o: number): Grasp => ({ flat: true, palm: dir(e, -1), fingers: at([e, o, 1], [lo[e] + 0.013, c[o] + (e === 0 ? -1 : 1) * Math.min(0.025, s[o] * 0.2), hi[1]]), thumb: at([e, o, 1], [lo[e] + 0.035, c[o] + (e === 0 ? -1 : 1) * Math.min(0.025, s[o] * 0.2), Math.max(lo[1], hi[1] - 0.08)]) });
+      return { grasps: [laid(2, 0), laid(0, 2)], level: true, ...stands };
+    }
+  }
+}
+
+const _km = new Matrix4(), _ki = new Matrix4(), _kp = new Vector3();
+/** The room a thing's meshes take up, in the thing's own space. */
+export function ownBox(thing: Object3D): KindBox {
+  thing.updateWorldMatrix(true, true);
+  _ki.copy(thing.matrixWorld).invert();
+  const box = new Box3();
+  thing.traverse((o) => {
+    const g = (o as Mesh).geometry;
+    if (!g) return;
+    if (!g.boundingBox) g.computeBoundingBox();
+    _km.multiplyMatrices(_ki, o.matrixWorld);
+    for (let i = 0; i < 8; i++) box.expandByPoint(_kp.set(i & 1 ? g.boundingBox!.max.x : g.boundingBox!.min.x, i & 2 ? g.boundingBox!.max.y : g.boundingBox!.min.y, i & 4 ? g.boundingBox!.max.z : g.boundingBox!.min.z).applyMatrix4(_km));
+  });
+  if (box.isEmpty()) return { size: [0, 0, 0] };
+  // (to a tenth of a millimetre: a mesh's corners are single floats)
+  const fine = (v: Vector3) => v.toArray().map((x) => Math.round(x * 1e4) / 1e4) as unknown as P3;
+  return { at: fine(box.getCenter(_kp)), size: fine(box.getSize(_kp)) };
+}
+/**
+ * Says of a thing of the game's own that it is of a kind (`HandledKind`), and gives the thing back: handled as that
+ * kind is, by its size. The size is measured on its meshes where no `box` is given (a thing with none, a physics
+ * body's proxy, is told its box). `more` is laid over what the kind says: a cup's own `tip`, a `mass`, `spots`.
+ */
+export function handledAs<T extends Object3D>(thing: T, kind: HandledKind, box?: KindBox, more: Handling = {}): T {
+  return handled(thing, { ...handlingFor(kind, box ?? ownBox(thing)), ...more });
+}
+
 /** What a thing has said of itself, if anything. */
 export const handlingOf = (thing: Object3D | null | undefined): Handling | null => (thing?.userData.handling as Handling | undefined) ?? null;
 /** A named point of a thing (its `spots`), wherever the thing is now: something to look at or reach for. */

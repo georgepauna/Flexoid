@@ -18,6 +18,9 @@ export type V3 = [number, number, number];
 /** Arms hanging the way every one-shot starts and ends. */
 export const REST: ArmPose = { raise: -68, swing: -5, elbow: 30, twist: -8 };
 
+/** How much further out a hand before the belt is held by the heaviest trunk than by a slight one (reference metres; `Manner.heavy`). */
+export const BELLY = 0.07;
+
 export function mixArm(a: ArmPose, b: ArmPose, k: number): ArmPose {
   const wa = a.wrist ?? [0, 0, 0];
   const wb = b.wrist ?? [0, 0, 0];
@@ -192,6 +195,27 @@ export const STORY: Record<string, ClipDef> = {
       p.fingers('L', 0.3).fingers('R', 0.25);
       p.foot('L', { x: 0.07, z: 0.67, pitch: -72, yaw: 28 });
       p.foot('R', { x: -0.06, z: 0.63, pitch: -70, yaw: 32 });
+    },
+  },
+
+  Lie: {
+    label: 'Lie awake',
+    group: 'Basics',
+    duration: 7,
+    loop: true,
+    fn: (p, _t, u) => {
+      const b = sin(u * TAU * 2);
+      // on the back and awake: the head straight on its pillow, for a look to turn it to whoever is by the bed (`watch`),
+      // the left hand on the belly where Sleep has the right
+      p.hips(0, -1.0, -0.5, -88, 0, 0);
+      p.spine(-1.2 * b, 0, 0);
+      p.head(-5 + 0.6 * b, 2.5 * sin(u * TAU), 0);
+      p.arm('R', { raise: -60, swing: -14, elbow: 8, twist: 30 });
+      p.arm('L', { ...REST, wrist: [20, 0, 0] });
+      p.reach('L', { at: [0.03, -0.2 + 0.004 * b, 0.15 + 0.006 * b], space: 'chest', elbow: [1, -0.2, -0.5] });
+      p.fingers('R', 0.3).fingers('L', 0.25);
+      p.foot('L', { x: 0.06, z: 0.64, pitch: -70, yaw: 30 });
+      p.foot('R', { x: -0.07, z: 0.67, pitch: -72, yaw: 26 });
     },
   },
 
@@ -396,6 +420,84 @@ export const STORY: Record<string, ClipDef> = {
       p.fingers('L', 0.35).fingers('R', 0.15);
       p.foot('L', { x: 0.09, z: 0.04, yaw: 24 });
       p.foot('R', { x: -0.05, z: -0.02, yaw: 14 });
+    },
+  },
+
+  // (hands held before the belt are that much further out on a heavy trunk: `BELLY`)
+  TalkLow: {
+    label: 'Talk, hands low',
+    group: 'Talk',
+    duration: 4.4,
+    loop: true,
+    fn: (p, _t, u) => {
+      const a = u * TAU;
+      const b = sin(a * 2);
+      const g = sin(a * 3);
+      const g2 = sin(a * 3 + 1.3);
+      p.hips(-0.025 + 0.01 * sin(a), -0.022, 0, 1, -3, -2.5 + sin(a));
+      p.spine(-2 + 1.2 * b, 4 + 3 * sin(a), 2);
+      p.head(2 + 4 * Math.max(0, g), 5 * sin(a + 0.8), 2.5 * g2);
+      // said for a camera on the face: one hand turns palm up at the waist, from the elbow, a beat behind the head; the
+      // other lies before the belt and comes up to it now and then. Nothing of either gets as high as the chest
+      const h = sin(a * 3 - 0.5), l = Math.max(0, sin(a * 3 + 0.8)), out = BELLY * p.manner.heavy;
+      p.arm('R', { ...REST, wrist: [-3 + 6 * h, 0, 0], shrug: 1.5 * g });
+      p.reach('R', { at: [0.17 + 0.035 * h, -0.132 + 0.02 * g2, 0.26 + out + 0.03 * h], elbow: [0.5, -1, -0.5], roll: 52 + 26 * h });
+      p.arm('L', { ...REST, wrist: [-8, 0, 0], shrug: 1 });
+      p.reach('L', { at: [0.07 + 0.02 * l, -0.132 + 0.03 * l, 0.2 + out + 0.03 * l], elbow: [0.8, -0.8, -0.3], roll: -25 + 45 * l });
+      p.fingers('L', 0.42 - 0.12 * l).fingers('R', 0.16);
+      p.foot('L', { x: 0.08, z: 0.035, yaw: 22 });
+      p.foot('R', { x: -0.05, z: -0.02, yaw: 14 });
+    },
+  },
+
+  TalkClasped: {
+    label: 'Talk, hands together',
+    group: 'Talk',
+    duration: 5.2,
+    loop: true,
+    fn: (p, t, u) => {
+      const a = u * TAU;
+      const b = sin(a * 2);
+      // the hands lie in each other before the belt and open on a point made: wide once, the right alone once more
+      const wide = pulse(t, 0.5, 0.95, 1.5, 2.1), one = pulse(t, 2.9, 3.25, 3.6, 4.2);
+      const say = pulse(t + 0.12, 0.5, 0.95, 1.5, 2.1) + 0.6 * pulse(t + 0.12, 2.9, 3.25, 3.6, 4.2);
+      p.hips(0.012 * sin(a), -0.02, 0, 1, 2 * sin(a), 0.8 * sin(a));
+      p.spine(1.5 * b + 2.5 * say, 3 * sin(a + 0.4), 0);
+      p.head(2 + 5 * say + 2 * Math.max(0, sin(a * 4)), 5 * sin(a + 1.1), -2 + 3 * sin(a * 2 + 0.6));
+      const r = Math.min(1, wide + one), l = wide, out = BELLY * p.manner.heavy;
+      p.arm('L', { ...REST, wrist: [-8 - 4 * l, 0, 0], shrug: 1 + 2 * l });
+      p.arm('R', { ...REST, wrist: [4 - 12 * r, 0, 0], shrug: 1 + 2 * r });
+      p.reach('L', { at: [0.05 + 0.11 * l, -0.132 + 0.02 * l, 0.2 + out + 0.06 * l], elbow: [0.8, -0.8, -0.3], roll: -30 + 75 * l });
+      p.reach('R', { at: [0.1 + 0.075 * r, -0.09 + 0.004 * r, 0.225 + out + 0.05 * r], elbow: [0.8, -0.8, -0.3], roll: -30 + 80 * r });
+      p.fingers('L', 0.4 - 0.22 * l).fingers('R', 0.62 - 0.45 * r);
+      p.foot('L', { x: 0.05, z: 0.015, yaw: 16 });
+      p.foot('R', { x: -0.05, z: -0.01, yaw: 13 });
+    },
+  },
+
+  Listen: {
+    label: 'Listen',
+    group: 'Talk',
+    duration: 7,
+    loop: true,
+    fn: (p, t, u) => {
+      const a = u * TAU;
+      const b = sin(a * 2);
+      const s = sin(a);
+      // the weight on the left leg, the right loose in front of it, one hand over the other before the belt; the head
+      // a little on one side, and it nods as it follows: twice quickly, once slowly, once hardly at all
+      const out = BELLY * p.manner.heavy;
+      const nod = 5 * pulse(t, 1.0, 1.18, 1.22, 1.45) + 4.5 * pulse(t, 1.5, 1.68, 1.72, 2.0) + 7 * pulse(t, 4.1, 4.5, 4.6, 5.2) + 2.5 * pulse(t, 6.0, 6.2, 6.25, 6.55);
+      p.hips(0.056 + 0.006 * s, -0.026 - 0.003 * b, 0, 1, 4, 6 + 0.6 * s);
+      p.spine(2 - 1.2 * b + 0.25 * nod, -3, -7.5 - 0.5 * s);
+      p.head(1 + 0.8 * b + nod, -3 + 4 * sin(a + 2), 5 + 1.5 * sin(a + 0.7));
+      p.arm('L', { ...REST, wrist: [-8, 0, 0], shrug: 1.5 * b });
+      p.arm('R', { ...REST, wrist: [4, 0, 0], shrug: 1.5 * b - 1 });
+      p.reach('L', { at: [0.05, -0.132 - 0.004 * b, 0.2 + out], elbow: [0.8, -0.8, -0.3], roll: -32 });
+      p.reach('R', { at: [0.1, -0.09 - 0.004 * b, 0.225 + out], elbow: [0.8, -0.8, -0.3], roll: -32 });
+      p.fingers('L', 0.4).fingers('R', 0.64);
+      p.foot('L', { x: 0.03, z: -0.015, yaw: 11 });
+      p.foot('R', { x: -0.08, z: 0.065, yaw: 22 });
     },
   },
 

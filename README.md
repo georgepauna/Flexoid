@@ -70,7 +70,7 @@ hero.update(deltaSeconds);
   Seventeen of them are the people who keep a place running (`EVERYDAY_PRESETS`, each with its world, walk of life and a line about it; `PRESET_GROUPS[i].everyday`): `Miller`, `Farmer`, `Smith`, `Innkeeper`, `Carter`; `Technician`, `Tender`, `Medic`, `Clerk`, `Hauler`; `Shopkeeper`, `Nurse`, `Driver`, `Schoolkid`, `Pensioner`; `Trader`, `Grower`.
 
   `randomConfig(seed)` makes more.
-- **Animations** – 186 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, a hand into a pocket, a pouch or a bag and out with what was in it, tool work, the work of a kitchen, a broom and a desk, melee from guard to knockdown and back up, drawing a sword, a dagger or a pistol and putting it away, a canteen, a flashlight or a radio lifted off the belt and hung back, a datapad slid out of its sleeve onto the open hand, a pail, a basket or a lantern carried hanging from one hand, a sack over a shoulder, a spyglass put to the eye, a gauge held up and read, a swig from a bottle, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). A wave, a phone call or a nod can be laid over a walk or a run (see [A gesture over a gait](#a-gesture-over-a-gait)). Capes swing with the motion; fingers relax, point and make fists.
+- **Animations** – 190 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, a hand into a pocket, a pouch or a bag and out with what was in it, tool work, the work of a kitchen, a broom and a desk, melee from guard to knockdown and back up, drawing a sword, a dagger or a pistol and putting it away, a canteen, a flashlight or a radio lifted off the belt and hung back, a datapad slid out of its sleeve onto the open hand, a pail, a basket or a lantern carried hanging from one hand, a sack over a shoulder, a spyglass put to the eye, a gauge held up and read, a swig from a bottle, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). A wave, a phone call or a nod can be laid over a walk or a run (see [A gesture over a gait](#a-gesture-over-a-gait)). Capes swing with the motion; fingers relax, point and make fists.
 - **A face that moves** – 43 expressions by name (`grin`, `rage`, `wince`, `fear` …), eyes that glance about and can be kept on a point, blinks, and a mouth that talks, by twelve shapes on the head and irises that turn. Every clip says what its face does while it plays: a punch grits its teeth as it lands, a walk looks about and whistles, a sleeper's mouth falls open. Touch `f.expression` once and the character acts; in the Workshop under **Face**, **Talk** and **Eyes**, and in an exported file all the same (see [A face that moves](#a-face-that-moves)).
 - **Export** – `.glb` with meshes, skeleton, textures, tangents, the animation clips you pick (all of them by default) and, if you ask, the face shapes.
 - **A build for games** – the same character as one mesh with one texture, at four levels of detail: from the full build baked whole for close-ups down to 2,500 triangles for a crowd, what clothes cover left out, and clips that can be shared between bodies: see [For games](#for-games-one-mesh-one-texture).
@@ -113,10 +113,10 @@ Changes are live. A change draws again only the pieces it touches: the rest of t
 
 | Group | Clips |
 | --- | --- |
-| Basics | `Idle` `Sit` `SitDown` `StandUp` `Crouch` `Kneel` `Sleep` `SitGround` `Lean` `ArmsCrossed` `HandsOnHips` `Wait` `CheckWatch` `Stand` `StandEasy` `HandsClasped` `Stretch` `Meditate` (and `TPose`) |
+| Basics | `Idle` `Sit` `SitDown` `StandUp` `Crouch` `Kneel` `Sleep` `Lie` `SitGround` `Lean` `ArmsCrossed` `HandsOnHips` `Wait` `CheckWatch` `Stand` `StandEasy` `HandsClasped` `Stretch` `Meditate` (and `TPose`) |
 | Move | `Walk` `Jog` `Run` `Sprint` `Sneak` `WalkBack` `StrafeLeft` `StrafeRight` `TurnLeft` `TurnRight` `Push` `Pull` `Carry` `Limp` `Shamble` |
 | Traverse | `Jump` `Hop` `Leap` `Bound` `Fall` `Land` `Dodge` `Roll` `Slide` `Vault` `Flip` `Crawl` `Climb` `Hang` `Mantle` `ClimbUp` `Swim` `Tread` `Fly` |
-| Talk | `Wave` `Bow` `Talk` `Nod` `ShakeHead` `Shrug` `Point` `Clap` `Salute` `ThumbsUp` `Beckon` `Halt` `Handshake` `HighFive` `Phone` `Argue` `Comfort` `Hug` |
+| Talk | `Wave` `Bow` `Talk` `TalkLow` `TalkClasped` `Listen` `Nod` `ShakeHead` `Shrug` `Point` `Clap` `Salute` `ThumbsUp` `Beckon` `Halt` `Handshake` `HighFive` `Phone` `Argue` `Comfort` `Hug` |
 | Feel | `Dance` `Cheer` `Think` `LookAround` `Laugh` `Sad` `Angry` `Startled` `Cry` `Facepalm` `Yawn` `Scared` `Shiver` `Tired` `Flex` `Taunt` `Defeat` `HandsUp` |
 | Act | `PickUp` `Lift` `Interact` `Give` `Take` `Drink` `Swig` `Pour` `Spyglass` `ReadGauge` `Throw` `Eat` `Read` `Type` `Catch` `Search` `Drive` `Ride` `GlovesOff` `HoldItem` `PocketTake` `PocketPut` `BackPocketTake` `BackPocketPut` `BreastPocketTake` `BreastPocketPut` `CoatPocketTake` `CoatPocketPut` `PouchTake` `PouchPut` `BagTake` `BagPut` `PackTake` `PackPut` `BeltTake` `BeltPut` `SlateTake` `SlatePut` `CarryHung` `CarryShoulder` |
 | Work | `Chop` `Mine` `Dig` `Hammer` `Fish` `Gather` `Water` `Repair` `Stir` `Slice` `Sweep` `Wipe` `Write` `TakeNotes` `Lever` `Prune` |
@@ -151,6 +151,15 @@ Looping clips loop cleanly. One-shots start and end standing, with three kinds o
 const stand = (['Stand', 'StandEasy', 'HandsClasped', 'ArmsCrossed'] as const)[i % 4];
 f.play(stand).time = Math.random() * CLIP_INFO[stand].duration;
 ```
+
+`Talk` talks with a hand up at the shoulder, which is in the edge of the picture when a camera is on the face. Two quieter ones keep both hands under the chest all the way round: `TalkLow` (one hand turning palm up at the waist, the other before the belt) and `TalkClasped` (the hands in each other before the belt, opening on a point made). `Listen` is who they are said to: the weight on the left leg, one hand over the other, the head a little on one side, and a nod now and then. All three loop and are gestures of both arms and the head, with the hands held where a lap leaves them room, so they lie over `Sit` as they do over a stance:
+
+```ts
+f.play('Sit');
+f.gesture('TalkLow');                 // talking from a chair, the hands over the lap
+```
+
+`Lie` is `Sleep` awake: on the back with the eyes open and the head straight on its pillow, for one who is ill or resting and is talked with.
 
 The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. Twenty-eight everyday things (a broom, a pen, a clipboard, a book, a cup, a spade, a kettle, pruning shears, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a hand gauge, a bottle…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
 
@@ -205,6 +214,28 @@ f.hold(cup, 'L', { ease: 0.2 });   // from where it lies into the hand over that
 ```
 
 Points are in the thing's own space, metres: +Y up, +X its left, +Z away from whoever holds it. The spots are for a right hand and mirrored for a left. A flexoid in a `Cast` (below) does the rest with them: the hand opens on its way to the spots and closes there, a `level` thing is carried upright whatever the body does, `Drink` and `Eat` go with the hand that holds it and bring its `mouth` to the lips wherever the head is turned, and `put` stands it on its `base`. Round a thing the hand is a clamp along its own length, the thumb nearer the wrist: spots up to 8 or 9 cm apart across a thing's side suit it (a cup round its side, a wide thing by a chord near its rim). With `flat` the four fingers lie across the top and the thumb is underneath: `fingers` is where the first joint of the index finger lies, the fingers run on from there away from `palm`, and `thumb` is a spot on the underside that says how thick the thing is (up to 7 or 8 cm). What lies on a table has nothing under it, so such a thing is taken and put down with the hand laid over it and the thumb beside it; the thumb comes under as it is lifted.
+
+A thing of a usual kind need not be spelt out. `handledAs(mesh, kind)` reads the room the mesh takes up and says the rest for it, which is what a game does with the things it makes itself:
+
+```ts
+import { handledAs, handlingFor } from 'flexoid';
+
+handledAs(mug, 'cup');                                    // from the mesh's own box
+handledAs(ledger, 'book', undefined, { spots: { clasp: [0.09, 0.02, 0] } });   // and what else is to be said of it
+handled(crate, handlingFor('box', { at: [0, 0.035, 0], size: [0.16, 0.07, 0.1] }));   // or from a box given (middle and size, metres)
+```
+
+| Kind | Held | Made |
+| --- | --- | --- |
+| `key` | pinched by its bow, between the thumb and the fingers | lying flat; the bow is the end of its longest side at the lower coordinate |
+| `sheet`, `book` | the fingers across the top and the thumb underneath, by the edge turned to whoever has it or by the edge beside the hand; carried level | lying or standing: its thinnest side is its thickness |
+| `bar` | in the fist at its middle, either way round | a rod, a tool, a stick: its longest side is its length |
+| `cup` | round its side, the thumb towards the holder; drunk from its rim (`Drink`), carried level, stood on its foot | standing, +Y up; up to 9 cm across where the hand has it |
+| `bucket` | by the top of its bail, the knuckles down; it hangs | standing, the bail up over it and crossing it along X; the box takes in the bail |
+| `sack` | by the top of its neck, the fist across it as on a bail; it hangs | standing, the neck up; the top 2 cm of the neck are inside the fist, so a tuft or a knot up to about 6 cm across |
+| `box` | a small one: between thumb and fingers across its narrower side up to 8.5 cm, else the fingers on its top and the thumb under its edge; carried level | standing on its bottom |
+
+A kind takes the mesh to be at rest with +Y up and turned as its holder has it (its -Z to them). A thing that `hangs` (a bucket, a sack, or `handled(thing, { hangs: true, weight })`) hangs from the hand of a flexoid in a `Cast` without the take saying so. What a kind cannot know stays the game's to say: where a book opens, a lid, a second hand on a long bar, and anything wider than a hand.
 
 A thing that says nothing is made the way the character is made, in metres, with its origin where the hand takes it:
 
@@ -596,12 +627,13 @@ f.play('Run');                        // through a change of gait,
 f.gesture(null);                      // until it is told to end
 ```
 
-`CLIP_INFO[name].gesture` marks the 63 clips that read well this way, each looked at over `Walk` and `Run`, and says which of the clip is laid over:
+`CLIP_INFO[name].gesture` marks the 73 clips that read well this way, each looked at over `Walk` and `Run`, and says which of the clip is laid over:
 
 | `gesture` | Laid over | Clips |
 | --- | --- | --- |
+| `'L'` | the left arm, the neck and the head | `CheckWatch` |
 | `'R'` | the right arm, the neck and the head; the left arm goes on swinging | `Wave` `Point` `Salute` `ThumbsUp` `Beckon` `Halt` `HighFive` `Facepalm` `LookAround` `Give` `Take` `Drink` `HoldItem` `CarryHung` `CarryShoulder` |
-| `'both'` | both arms, the neck and the head | `Talk` `Argue` `Shrug` `Clap` `Phone` `Cheer` `Think` `Angry` `Yawn` `Taunt` `Flex` `Scared` `Cry` `Eat` `Read` `Throw` `Catch` `Guard` `Block` `AimPistol` `FirePistol` `TakeNotes` |
+| `'both'` | both arms, the neck and the head | `Talk` `TalkLow` `TalkClasped` `Listen` `Argue` `Shrug` `Clap` `Phone` `Cheer` `Think` `Angry` `Yawn` `Taunt` `Flex` `Scared` `Cry` `Eat` `Read` `Throw` `Catch` `Guard` `Block` `AimPistol` `FirePistol` `TakeNotes` `GlovesOff` |
 | `'head'` | the neck and the head | `Nod` `ShakeHead` |
 | `'upper'` | both arms, the neck and the head, and the spine and the chest with them | `DrawSword` `SheatheSword` `DrawDagger` `SheatheDagger` `DrawPistol` `HolsterPistol` `DrawBack` `SheatheBack`, `BeltTake` `BeltPut`, `SlateTake` `SlatePut`, `Spyglass` `ReadGauge` `Swig`, and the fourteen clips into a pocket, a pouch or a bag |
 
@@ -761,6 +793,7 @@ ann.place(-2, -3, 0);
 ann.goTo(0.9, 0.3, { face: ben, then: () => ann.take('R', cup) });   // round the table, slowing into the last steps, then turned to Ben
 ann.watch(ben);                                // eyes first, then the head, then the chest, each as far as it goes
 ben.watch(ann, { firm: true });                // the eyes stay on her whatever his clip does with them
+ben.watch(ann, { trunk: 1 });                  // seated, he turns to her: the upper body from the waist, a good half of the way, the head the rest
 ann.take('R', cup, { then: () => ann.gesture('Drink') });   // the hand goes to it, has it, and then it is drunk from: by the hand that has it, the straw to the lips
 ann.give('R', ben, { fail: () => annFlexoid.expression.say('Here.') });   // both reach, and it changes hands where they meet, the right way up; `fail` if the hands cannot meet
 ben.put('L', new Vector3(0.6, 0.8, 1));        // put down there on its base; it never left the scene, the cast only moved it

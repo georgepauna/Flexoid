@@ -386,7 +386,7 @@ in for every flexoid's own `update`:
 | `lead(x, z, yaw?, y?)` | its place comes from outside from now on (below); `lead(null)`, `goTo` and `turnTo` hand it back |
 | `seatFront(seat)` | where one stands to sit down on it (`x`, `z`, `yaw`): the place to lead it to before `sit` |
 | `halt()` | stops and stands |
-| `watch(sight, { head, chest, firm })` | eyes, head and chest on it until `watch(null)` |
+| `watch(sight, { head, chest, trunk, firm })` | eyes, head and chest on it until `watch(null)`; with `trunk` the upper body turns to it from the waist (one on a seat turned to whom it speaks with) |
 | `reach(hand, sight, { ease, turn, pole, wrist, grasp, by, then, fail })` | the hand goes there and stays until `reach(hand, null)`; `then` when it is there, `fail` in the frame it is sent if it cannot get there (it does not set out); on a thing that says where it is taken hold of, the hand goes to those spots and closes (`grasp: false`: to its origin, the hand as it is); `by`: a point of what the hand holds goes there in place of the hand (below) |
 | `point(hand, sight, { ease, hand, palm, then, fail })` | the arm out from the shoulder towards it, however far off, the forefinger along the way (`hand: 'open'`: the flat hand, as one shows a way; `palm: 'in'`: the thumb up), until `point(hand, null)`; it follows a thing that moves and a body that turns (below) |
 | `take(hand, thing, { ease, look, hold, now, keep, way, by, then, fail })` | the hand goes to the thing, closes on it (`f.hold`) and comes back with it, drawing it out along `way` first where it would catch; `now`: in the hand at a stroke; `keep`: how it is held while it is (below); one already in that hand: the hand comes back from whatever it was doing, and `then` at once |
@@ -497,8 +497,8 @@ down keeps the turn it had in the hand unless `turn` says how it lies (or `lie`,
 hand that is nearer (where both are full, the nearer, by its grasp all the same); the two stand within about 1.2 m of each other first. A hand that is to stay on a thing that
 moves (a door's handle while the door swings) is a plain `reach` on the handle's `Object3D`, let go when the game says.
 
-**A thing that says how it is handled** (`handled(thing, { grasps, mouth, tip, base, up, level, weight, mass, box,
-lies, spots, seats })`,
+**A thing that says how it is handled** (`handled(thing, { grasps, mouth, tip, base, up, level, weight, hangs, mass,
+box, lies, spots, seats })`,
 `src/handling.ts`). A plain `Object3D` is held by its origin in the fist, turned as the fist is. One that declares its
 handling is met by the hand instead:
 
@@ -517,6 +517,16 @@ handling is met by the hand instead:
   that (`handTo`, so within what a wrist does), the fingers open a little wider than the thing on the way (`f.shape`)
   and close on the spots as it arrives. A `reach` on a handled thing does all of that without taking it: a hand on a
   cupboard's handle.
+- **A kind for a thing of the game's own.** `handlingFor(kind, box)` writes the handling of eight usual things from
+  the room one takes up (`KindBox`: middle and size in the thing's own space, at rest with +Y up): `key`, `sheet`,
+  `book`, `bar`, `cup`, `bucket`, `sack`, `box`. `handledAs(mesh, kind, box?, more?)` measures the mesh (`ownBox`)
+  where no box is given and lays `more` over the answer. The kinds know the sizes a hand manages (a cup up to 9 cm
+  across, a box pinched up to 8.5 cm and laid on beyond that) and which side is which from the box alone: the
+  thinnest side of a sheet is its thickness, the longest of a bar its length, the bow of a key the lower end of its
+  longest side. A bucket and a sack say `hangs`: a `Performer` that takes such a thing with no `keep` of the take's
+  own keeps it `hanging`. A sack is hung from a fist across the top of its neck, not round it: a mesh does not bend,
+  and a fist round an upright neck cannot let it down (the wrist gives under half of the quarter turn: the sack hung
+  50 degrees off the plumb).
 - **Laid over what lies.** Nothing gets under a thing that lies on a table. A `flat` grasp has a second form for
   that, `Grip.lift` 0: the hand over the thing, the fingers on their spot and bent back at the knuckles, the palm
   raised, the thumb down beside it and short of the table. A `Performer` takes such a thing so (`bestGrip` with
@@ -675,6 +685,22 @@ falls short by, including the head's own sway in the clip. Of the angle to it, t
 past that the chest takes half of the rest up to 28°, and the head up to 66°. Past 128° it is behind: the look is let
 go, and taken up again only under 110° so that it does not flicker at the edge. Head and chest ease in over about a
 sixth and a quarter of a second. `looks` has the degrees for whoever wants to see them.
+
+**Turned to it.** `lead` and `turnTo` turn one who stands, feet and all. One on a seat cannot be, and a head turned
+60° over square shoulders is a glance, not somebody spoken with: `watch(on, { trunk: 1 })` turns the upper body. The
+trunk then takes 55% of the angle, up to 42° (a back twists some 50, `JOINT_LIMITS`, and the clip has part of that):
+45% of it at the waist (`leanTrunk`'s `turn`, the `Spine` bone, under whatever lean a reach asks for) and the rest
+at the chest (`looks.waist`, `looks.chest`), and the head goes the rest of the way as before. The hips stay where
+the clip has them, so nothing moves on the seat. `trunk` is a share, 0 to 1; it works standing as well.
+
+A body that lies has no upright to turn about. Once the trunk, hips to neck, is more than 35° off the root's up the
+look goes over to the body's own frame (wholly at 65°: `lie` in `perform.ts`): up is along the trunk, ahead the way
+the front of the hips faces. The angle to the thing is asked in that frame and the head, the chest and the waist turn
+about it, so one on its back rolls its head on the pillow to whoever stands by the bed and tucks its chin to one near
+its feet. `Lie` is the clip for it (awake, head straight); over `Sleep` the look is added to a head that the clip
+already holds 26° to its left. Lying, `trunk` lifts a shoulder off what the body lies on, which nothing here knows
+of: about 0.3 is as much as reads well. `facing` and `head()` (the camera's helpers) still reckon with an upright
+body.
 
 **The reach.** `handTo` with a weight that eases in and out (`ease` seconds; 0 is there at once). The trunk goes
 after the hand only once the arm is all but straight (95% of it): about the waist and towards the place, as far as

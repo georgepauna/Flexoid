@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { BoneName, CarryId, Cast, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , Workplace } from '../src';
-import { clutter, furniture, PROPS, SETS } from './props';
+import { BoneName, CarryId, Cast, CLIP_INFO, HandledKind, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , Workplace } from '../src';
+import { clutter, furniture, KINDS, PROPS, SETS } from './props';
 
 interface Cell {
   config?: FlexoidConfig | string;
@@ -23,6 +23,10 @@ interface Cell {
   wire?: boolean;
   /** Test props in the hands (see props.ts). */
   hold?: { L?: string; R?: string; fingers?: boolean | 'pinch' };
+  /** A plain thing of a handled kind (`KINDS` in props.ts, `handledAs`) stood before the figure, taken by a hand through a cast, and looked at `after` seconds on (3). */
+  takes?: { kind: HandledKind; hand?: 'L' | 'R'; after?: number; at?: [number, number, number] };
+  /** The figure in a cast, standing (sitting, lying) in the cell's clip with `over` laid on it, watches a point of the scene, and is looked at `after` seconds on (2): `trunk` as `Performer.watch` takes it. */
+  watches?: { at: [number, number, number]; trunk?: number; after?: number };
   /** The things the cell's clip was drawn with, as the library makes them for this body (`Flexoid.propsFor`), in the hands that have them; a list names props to have instead where the clip takes them (`prefer`). */
   props?: boolean | PropId[];
   /** With `props`: a thing that would stand in the world (a pot on its stove, `ClipProp.stands`) is put in the hand that is on it instead. */
@@ -257,6 +261,21 @@ for (const [i, cell] of spec.cells.entries()) {
         cast.update(1 / 60);
       }
       f.object.position.set(0, 0, 0);
+    }
+    if (cell.takes) {
+      // a thing of the game's own, of a handled kind, taken from where it stands before the figure and had for a while
+      const { kind, hand = 'R', after = 3, at = [hand === 'R' ? -0.18 : 0.18, 0.95, 0.42] } = cell.takes, cast = new Cast(), p = cast.add(f), thing = KINDS[kind]();
+      thing.position.set(at[0], at[1], at[2]);
+      scene.add(thing);
+      p.take(hand, thing);
+      for (let i = 0; i < Math.round(after * 60); i++) cast.update(1 / 60);
+    }
+    if (cell.watches && cell.anim) {
+      const { at, trunk, after = 2 } = cell.watches, cast = new Cast(), p = cast.add(f);
+      p.stand(cell.anim, 0);
+      if (cell.over) p.gesture(cell.over, { fade: 0 });
+      p.watch(new THREE.Vector3(at[0], at[1], at[2]), { trunk });
+      for (let i = 0; i < Math.round(after * 60); i++) cast.update(1 / 60);
     }
     for (const hand of ['L', 'R'] as const) {
       const prop = cell.hold?.[hand] ?? '';

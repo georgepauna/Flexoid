@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Euler, Matrix4, Object3D, PerspectiveCamera, Quaternion, Vector3 } from 'three';
+import { BoxGeometry, Euler, Matrix4, Mesh, Object3D, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import '../src/node';
-import { bestGrip, BONE_NAMES, Cast, CastEvent, clearView, closeUp, Flexoid, Framing, graspsFor, gripOn, handLaid, handled, handOpen, handPads, hanging, keepOut, laidGap, Mounted, Pose, Solver, overShoulder, packGame, Performer, pointFor, PRESETS, Seat, Solid, solidWorld, SpotGrasp, twoShot, unpackGame, wayRound, withinLimits, writeInto } from '../src';
+import { bestGrip, BONE_NAMES, Cast, CastEvent, clearView, closeUp, Flexoid, Framing, graspsFor, gripOn, handLaid, handled, handledAs, HANDLED_KINDS, HandledKind, HandleGrasp, handlingFor, handlingOf, KindBox, ownBox, handOpen, handPads, hanging, keepOut, laidGap, Mounted, Pose, Solver, overShoulder, packGame, Performer, pointFor, PRESETS, Seat, Solid, solidWorld, SpotGrasp, twoShot, unpackGame, wayRound, withinLimits, writeInto } from '../src';
 
 const DT = 1 / 60, DEG = Math.PI / 180;
 const TABLE: Solid = { at: new Vector3(0, 0, 1.5), size: new Vector3(1.4, 0.75, 0.8) };
@@ -274,6 +274,66 @@ describe('flexoids that act', () => {
     run(cast, 2, undefined, true);
     expect(Math.abs(ann.looks.head)).toBeLessThan(0.5);
     expect(Math.abs(ann.flexoid.getBone('Head').getWorldDirection(new Vector3()).x)).toBeLessThan(0.1);
+  });
+
+  it('one who cannot turn their feet turns the upper body to whom they speak with: from the waist on a seat, about its own length lying', () => {
+    // (ben sits as ann does and watches nothing: what the clip alone makes of a trunk at any moment)
+    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), ben = cast.add(new Flexoid(PRESETS.Scrapper)), f = ann.flexoid;
+    f.expression.wandering = false;
+    const way = (bone: 'Hips' | 'Spine' | 'Chest' | 'Head', of = f) => of.getBone(bone).getWorldDirection(new Vector3());
+    const yaw = (bone: 'Hips' | 'Spine' | 'Chest' | 'Head', of = f) => ((n) => Math.atan2(n.x, n.z) / DEG)(way(bone, of));
+    ann.place(0, 0, 0).stand('Sit', 0);
+    ben.place(0, -3, 0).stand('Sit', 0);
+    run(cast, 0.5, undefined, true);
+    const y = ann.eyes().y, at = (deg: number) => new Vector3(Math.sin(deg * DEG) * 1.4, y, Math.cos(deg * DEG) * 1.4);
+    const square = { hips: yaw('Hips'), chest: yaw('Chest') };
+    // someone beside it, 70 degrees round: watched as ever, the head goes and the chest helps a little
+    ann.watch(at(70));
+    run(cast, 2, undefined, true);
+    expect(ann.looks.waist).toBe(0);
+    const plain = yaw('Chest') - square.chest;
+    expect(plain).toBeLessThan(18);
+    // turned to: the trunk takes a good half of it, the waist some and the chest more, the head the rest; the hips stay on the seat
+    ann.watch(at(70), { trunk: 1 });
+    run(cast, 2, undefined, true);
+    expect(ann.looks.waist).toBeGreaterThan(12);
+    expect(ann.looks.chest).toBeGreaterThan(ann.looks.waist);
+    expect(ann.looks.waist + ann.looks.chest).toBeGreaterThan(35);
+    expect(ann.looks.waist + ann.looks.chest).toBeLessThan(40);
+    expect(yaw('Chest') - square.chest, 'the shoulders are turned to them').toBeGreaterThan(plain + 15);
+    expect(yaw('Spine') - square.hips, 'and the waist with them').toBeGreaterThan(8);
+    expect(Math.abs(yaw('Hips') - square.hips)).toBeLessThan(0.5);
+    expect(Math.abs(yaw('Head') - 70), 'the head faces them, the eyes making up the rest').toBeLessThan(14);
+    expect(ann.facing / DEG).toBeCloseTo(ann.looks.head + ann.looks.chest + ann.looks.waist, 5);
+    // no back twists further than a back does, however far round they are
+    ann.watch(at(-120), { trunk: 1 });
+    run(cast, 2.5, undefined, true);
+    expect(ann.looks.waist + ann.looks.chest).toBeGreaterThan(-42.5);
+    expect(ann.looks.waist + ann.looks.chest).toBeLessThan(-38);
+    expect(withinLimits(f).filter((s) => s.joint === 'spine' || s.joint === 'neck')).toEqual([]);
+    // and let go, it sits square again
+    ann.watch(null);
+    run(cast, 2.5, undefined, true);
+    expect(Math.abs(ann.looks.waist)).toBeLessThan(0.3);
+    expect(Math.abs(yaw('Chest') - yaw('Chest', ben.flexoid))).toBeLessThan(1);
+
+    // on its back the look turns about the body's own length: the head rolls on its pillow to whoever stands by the bed
+    ann.stand('Lie', 0);
+    run(cast, 0.5, undefined, true);
+    expect(way('Head').y, 'it faces the ceiling').toBeGreaterThan(0.95);
+    const head = f.getBone('Head').getWorldPosition(new Vector3());
+    for (const side of [1, -1]) {
+      ann.watch(new Vector3(0.8 * side, 1.5, head.z + 0.5), { trunk: 0.3 });
+      run(cast, 2.5, undefined, true);
+      const nose = way('Head'), chest = way('Chest');
+      expect(nose.x * side, 'the face is turned to them').toBeGreaterThan(0.3);
+      expect(nose.y, 'and still up off the pillow').toBeGreaterThan(0.6);
+      expect(chest.x * side, 'the shoulders a little').toBeGreaterThan(0.04);
+      expect(chest.x * side).toBeLessThan(0.3);
+    }
+    ann.watch(null);
+    run(cast, 2.5, undefined, true);
+    expect(Math.abs(way('Head').x)).toBeLessThan(0.08);
   });
 
   it('watches another one who walks by', () => {
@@ -1148,6 +1208,57 @@ describe('things that say how they are handled', () => {
     expect(ann.has('R')).toBeNull();
     expect(bag.getWorldQuaternion(new Quaternion()).angleTo(flat)).toBeLessThan(0.02);
     expect(most, 'laid down').toBeLessThan(62);
+    f.dispose();
+  });
+  it('a thing of a kind is handled as its kind is, by its size: a game says the kind and a hand has it right', () => {
+    // each as a game's own mesh would be: plain, with the room it takes up, and nothing said of grasps
+    const SIZES: Record<HandledKind, KindBox> = {
+      key: { size: [0.022, 0.003, 0.07] }, sheet: { size: [0.21, 0.001, 0.297] }, book: { size: [0.15, 0.03, 0.22] }, bar: { size: [0.022, 0.022, 0.6] },
+      cup: { at: [0, 0.0475, 0], size: [0.076, 0.095, 0.076] }, bucket: { at: [0, 0.19, 0], size: [0.26, 0.38, 0.26] }, sack: { at: [0, 0.25, 0], size: [0.34, 0.5, 0.3] }, box: { at: [0, 0.035, 0], size: [0.16, 0.07, 0.1] },
+    };
+    expect(Object.keys(SIZES).sort()).toEqual([...HANDLED_KINDS].sort());
+    // what each says: every spot on its own skin, the level ones level, the hung ones with their weight under the hand
+    for (const kind of HANDLED_KINDS) {
+      const how = handlingFor(kind, SIZES[kind]), c = SIZES[kind].at ?? [0, 0, 0], s = SIZES[kind].size;
+      const inside = (p: readonly number[]) => p.every((v, i) => Math.abs(v - c[i]) <= s[i] / 2 + 1e-9);
+      expect(how.grasps!.length, kind).toBeGreaterThan(0);
+      for (const g of how.grasps!) expect('handle' in g ? inside(g.handle) : inside(g.thumb) && inside(g.fingers), `${kind}: taken where it is`).toBe(true);
+      expect([!!how.level, !!how.hangs], kind).toEqual([['sheet', 'book', 'cup', 'box'].includes(kind), ['bucket', 'sack'].includes(kind)]);
+      expect(how.box).toEqual({ at: c, size: s });
+    }
+    expect(handlingFor('cup', SIZES.cup)).toMatchObject({ mouth: [0, 0.095, -0.038], base: [0, 0, 0], tip: 40 });
+    // a box a hand opens round is taken across it; and a thing is measured where no size is given
+    expect('flat' in handlingFor('box', { size: [0.12, 0.05, 0.07] }).grasps![0]).toBe(false);
+    const made = new Object3D().add(new Mesh(new BoxGeometry(0.076, 0.095, 0.076).translate(0, 0.0475, 0)));
+    expect(ownBox(made).size.map((v) => +v.toFixed(4))).toEqual([0.076, 0.095, 0.076]);
+    expect(handlingOf(handledAs(made, 'cup', undefined, { tip: 25 }))).toMatchObject({ mouth: [0, 0.095, -0.038], tip: 25, level: true });
+    // through a cast: each taken from before the body by the right hand, and had as its kind is
+    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), f = ann.flexoid, scene = new Object3D().add(ann.root);
+    ann.place(0, 0, 0);
+    for (const kind of HANDLED_KINDS) {
+      const thing = handledAs(new Object3D(), kind, SIZES[kind]), how = handlingOf(thing)!;
+      scene.add(thing);
+      thing.position.set(-0.18, 0.95, 0.42);
+      scene.updateWorldMatrix(true, true);
+      let took = false;
+      ann.take('R', thing, { then: () => (took = true) });
+      run(cast, 4);
+      run(cast, 1.2, undefined, true);
+      expect([took, f.holding('R') === thing], `${kind}: in the hand`).toEqual([true, true]);
+      const up = new Vector3(...(how.up ?? [0, 1, 0])).applyQuaternion(thing.getWorldQuaternion(new Quaternion())).y;
+      if (how.level) expect(up, `${kind}: carried level`).toBeGreaterThan(0.96);
+      if (how.hangs) {
+        const g = how.grasps![0] as HandleGrasp, by = thing.localToWorld(new Vector3(...g.handle)), weight = thing.localToWorld(new Vector3(...how.weight!));
+        expect(Math.hypot(weight.x - by.x, weight.z - by.z), `${kind}: its weight under the hand`).toBeLessThan(0.02);
+        expect(by.y - weight.y, `${kind}: hanging`).toBeGreaterThan(0.1);
+      }
+      // the hand is on it: the wrist within a hand's length of where the kind is taken
+      const g = how.grasps![0], spot = thing.localToWorld(new Vector3(...('handle' in g ? g.handle : g.fingers)));
+      expect(spot.distanceTo(bone(ann, 'RightHand')), `${kind}: the hand on it`).toBeLessThan(0.2);
+      ann.reset();
+      cast.update(DT);
+      scene.remove(thing);
+    }
     f.dispose();
   });
 });

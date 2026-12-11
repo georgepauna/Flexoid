@@ -1,7 +1,8 @@
 // Plain props to look at grips with: each is made the way a held thing should be (see src/hold.ts),
 // +Y along the handle and out past the thumb, +Z the way it faces, its origin where the hand takes it.
 import * as THREE from 'three';
-import type { ClipContacts, SeatInfo, Workplace } from '../src';
+import type { ClipContacts, HandledKind, SeatInfo, Workplace } from '../src';
+import { handledAs } from '../src/handling';
 import { makeProp, PROP_IDS } from '../src/props';
 
 const mat = (color: string, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: metal ? 0.45 : 0.8, metalness: metal });
@@ -32,6 +33,18 @@ function bar(m: THREE.Material, r: number, z0: number, z1: number, x = 0, y = 0)
   o.position.set(x, y, (z0 + z1) / 2);
   return o;
 }
+
+/** A plain thing of each handled kind (`handledAs`), as a game's own mesh would be: for looking at the hand that takes it. */
+export const KINDS: Record<HandledKind, () => THREE.Group> = {
+  key: () => handledAs(group(box(STEEL, 0.022, 0.003, 0.022, 0, 0, -0.03), box(STEEL, 0.006, 0.003, 0.05, 0, 0, 0.005), box(STEEL, 0.012, 0.003, 0.008, 0.006, 0, 0.022)), 'key'),
+  sheet: () => handledAs(group(box(mat('#e9e4d4'), 0.21, 0.001, 0.297, 0, 0, 0)), 'sheet'),
+  book: () => handledAs(group(box(RED, 0.15, 0.03, 0.22, 0, 0, 0), box(mat('#e9e4d4'), 0.14, 0.024, 0.215, 0.004, 0, 0)), 'book'),
+  bar: () => handledAs(group(box(STEEL, 0.022, 0.022, 0.6, 0, 0, 0)), 'bar'),
+  cup: () => handledAs(group(new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.032, 0.095, 14).translate(0, 0.0475, 0), mat('#c9d3da'))), 'cup'),
+  bucket: () => handledAs(group(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.24, 14).translate(0, 0.12, 0), WOOD), new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.005, 6, 16, Math.PI).translate(0, 0.24, 0), STEEL)), 'bucket'),
+  sack: () => handledAs(group(new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8).scale(1, 1.25, 0.9).translate(0, 0.2, 0), mat('#b7a27c')), rod(mat('#b7a27c'), 0.035, 0.36, 0.5)), 'sack'),
+  box: () => handledAs(group(box(WOOD, 0.16, 0.07, 0.1, 0, 0.035, 0)), 'box'),
+};
 
 export const PROPS: Record<string, () => THREE.Group> = {
   // a stick with a red top and a nub on the side it faces: shows the grip's axes

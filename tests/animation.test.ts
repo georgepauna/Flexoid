@@ -195,6 +195,49 @@ describe('animation', () => {
     }
   });
 
+  it('talks and listens for a camera on the face: the hands under the chest, clear of the lap on a seat, a listener on one leg who nods', () => {
+    const QUIET = ['TalkLow', 'TalkClasped', 'Listen'] as const, N = 24;
+    for (const name of QUIET) expect(CLIP_INFO[name], name).toMatchObject({ group: 'Talk', loop: true, gesture: 'both' });
+    // a slight body and a heavy one, whose hands are held further out
+    for (const config of [{}, { body: { waist: 1.4, belly: 0.9 } }]) {
+      const f = new Flexoid(config, { faceResolution: 64 });
+      const K = f.rig.K, at = (bone: string) => f.bones[bone as (typeof BONE_NAMES)[number]].getWorldPosition(new Vector3());
+      const hands = () => ['Left', 'Right'].flatMap((S) => ['Hand', 'MiddleProximal', 'IndexDistal', 'MiddleDistal', 'LittleDistal', 'ThumbDistal'].map((b) => at(S + b)));
+      // how near a point is to the line of a thigh, hip to knee
+      const thigh = (p: Vector3) => Math.min(...['Left', 'Right'].map((S) => {
+        const A = at(`${S}UpperLeg`), ab = at(`${S}LowerLeg`).sub(A);
+        return p.distanceTo(A.addScaledVector(ab, Math.min(1, Math.max(0, p.clone().sub(A).dot(ab) / ab.lengthSq()))));
+      }));
+      const over = (name: ClipName, seated: boolean) => {
+        const seen = { high: -Infinity, lap: Infinity, lean: 0, nod: [Infinity, -Infinity] };
+        f.stop(), f.gesture(null, { fade: 0 });
+        const action = seated ? (f.play('Sit', { fade: 0 }), f.gesture(name, { fade: 0 })!) : f.play(name, { fade: 0 });
+        for (let i = 0; i < N; i++) {
+          action.time = (i / N) * CLIP_INFO[name].duration;
+          f.update(0);
+          f.object.updateMatrixWorld(true);
+          for (const p of hands()) (seen.high = Math.max(seen.high, (p.y - at('Chest').y) / K)), (seen.lap = Math.min(seen.lap, thigh(p) / K));
+          seen.lean += (at('Hips').x - (at('LeftFoot').x + at('RightFoot').x) / 2) / K / N;
+          const pitch = -Math.asin(new Vector3(0, 0, 1).applyQuaternion(f.bones.Head.getWorldQuaternion(new Quaternion())).y) * (180 / Math.PI);
+          (seen.nod[0] = Math.min(seen.nod[0], pitch)), (seen.nod[1] = Math.max(seen.nod[1], pitch));
+        }
+        return seen;
+      };
+      // Talk's hand is up at the shoulder; these stay under the chest joint, the fingers with them
+      expect(over('Talk', false).high).toBeGreaterThan(0.2);
+      for (const name of QUIET) {
+        expect(over(name, false).high, `${name}: no part of a hand as high as the chest`).toBeLessThan(-0.015);
+        // over a seat no finger is nearer a thigh's line than fingers at rest on it are (Sit's own: 5 cm)
+        expect(over(name, true).lap, `${name}: over the lap`).toBeGreaterThan(0.05);
+      }
+      const listen = over('Listen', false);
+      expect(listen.lean, 'the weight on the left leg').toBeGreaterThan(0.05);
+      expect(listen.nod[1] - listen.nod[0], 'it nods, a little').toBeGreaterThan(4);
+      expect(listen.nod[1] - listen.nod[0]).toBeLessThan(14);
+      f.dispose();
+    }
+  });
+
   it('mends a machine with one hand braced on it, and argues with a finger, open hands and a chop', () => {
     expect(CLIP_INFO.Repair).toMatchObject({ group: 'Work', loop: true, hands: { R: { grip: 'handle' }, L: { grip: 'fixed' } } });
     expect(CLIP_INFO.Argue).toMatchObject({ group: 'Talk', loop: true, gesture: 'both' });
@@ -1143,7 +1186,7 @@ describe('the moments of a clip', () => {
 
   it('put a footfall where a foot comes down, and nowhere else', () => {
     // lying, sitting, in the water, in the air or on a ladder there is no floor to come down on
-    const NO_FLOOR: ClipName[] = ['Sleep', 'Sit', 'SitGround', 'Meditate', 'Crouch', 'Kneel', 'Drive', 'Ride', 'Crawl', 'Swim', 'Tread', 'Hang', 'Fly', 'Fall', 'Climb', 'Mantle', 'Die', 'Knockdown', 'GetUp', 'Gather'];
+    const NO_FLOOR: ClipName[] = ['Sleep', 'Lie', 'Sit', 'SitGround', 'Meditate', 'Crouch', 'Kneel', 'Drive', 'Ride', 'Crawl', 'Swim', 'Tread', 'Hang', 'Fly', 'Fall', 'Climb', 'Mantle', 'Die', 'Knockdown', 'GetUp', 'Gather'];
     for (const name of Flexoid.animations) {
       if (name === 'TPose' || NO_FLOOR.includes(name)) continue;
       const info = CLIP_INFO[name];
@@ -1537,7 +1580,7 @@ describe('gestures over a gait', () => {
 
   it('names the clips whose arms and head read over a gait, and which of them', () => {
     const named = Flexoid.animations.filter((n) => CLIP_INFO[n].gesture);
-    expect(named.length).toBe(70);
+    expect(named.length).toBe(73);
     for (const n of named) {
       expect(PARTS, n).toContain(CLIP_INFO[n].gesture);
       expect(CLIP_INFO[n].speed, `${n}: a gait is what is under a gesture, not one`).toBeUndefined();

@@ -144,11 +144,15 @@ export function shiftBone(bone: Bone, by: Vector3): void {
   madeOf(bone, place);
 }
 
-const right = new Vector3(), ahead = new Vector3(), tilt = new Quaternion(), trunk = new Quaternion();
+const right = new Vector3(), ahead = new Vector3(), up = new Vector3(), tilt = new Quaternion(), trunk = new Quaternion();
+/** Whatever says which way a body's left, up and ahead are in the scene: the character's own object, or a frame made for it. */
+export type Framed = { matrixWorld: { elements: ArrayLike<number> } };
 /**
  * Leans the trunk from the waist over what the clip has made of it: `back` degrees backwards (a load in the arms),
- * `aside` degrees to the body's left (away from a pail in the right hand). After `update`, every frame; 0, 0 gives the
- * trunk back to the clip. `root` is the character's own object: its axes are the body's.
+ * `aside` degrees to the body's left (away from a pail in the right hand), and turns it there `turn` degrees to its
+ * left before it leans (a body that turns to someone where its feet cannot), about the up of `about` where that is
+ * not the root's (one that lies turns about its own length). After `update`, every frame; all 0 gives the trunk back
+ * to the clip. `root` is the character's own object: its axes are the body's.
  */
 const s1 = new Quaternion(), s2 = new Quaternion();
 /**
@@ -165,28 +169,29 @@ function within(a: Bone, b: Bone, clamp: (a: Quaternion, b: Quaternion) => boole
   else b.quaternion.copy(s2.copy(a.quaternion).invert().multiply(s1));
   (first ? a : b).updateWorldMatrix(false, true);
 }
-export function leanTrunk(f: Legged, root: { matrixWorld: { elements: ArrayLike<number> } }, back: number, aside = 0): void {
+export function leanTrunk(f: Legged, root: Framed, back: number, aside = 0, turn = 0, about: Framed = root): void {
   const spine = f.getBone('Spine');
   clipsOwn(spine);
-  if (!back && !aside) return void forget(spine);
-  const m = root.matrixWorld.elements;
+  if (!back && !aside && !turn) return void forget(spine);
+  const m = root.matrixWorld.elements, a = about.matrixWorld.elements;
   right.set(m[0], m[1], m[2]).normalize();
   ahead.set(m[8], m[9], m[10]).normalize();
   trunk.copy(spine.quaternion);
   tilt.setFromAxisAngle(right, (-back * Math.PI) / 180).premultiply(q.setFromAxisAngle(ahead, (-aside * Math.PI) / 180));
+  if (turn) tilt.multiply(q.setFromAxisAngle(up.set(a[4], a[5], a[6]).normalize(), (turn * Math.PI) / 180));
   spine.parent!.updateWorldMatrix(true, false);
   turnBone(spine, tilt);
   within(spine, f.getBone('Chest'), clampSpine, true);
   madeOf(spine, trunk);
 }
 
-const up = new Vector3(), chestWas = new Quaternion();
+const chestWas = new Quaternion();
 /**
  * Turns the chest over what the clip has made of it: `yaw` degrees to the body's left about the vertical (a shoulder
  * taken back out of someone's way), `aside` degrees leant to its left. The chest, not the waist, so that it sits on
  * top of `leanTrunk`. After `update`, every frame; 0, 0 gives the chest back to the clip.
  */
-export function turnChest(f: Legged, root: { matrixWorld: { elements: ArrayLike<number> } }, yaw: number, aside = 0): void {
+export function turnChest(f: Legged, root: Framed, yaw: number, aside = 0): void {
   const chest = f.getBone('Chest');
   clipsOwn(chest);
   if (!yaw && !aside) return void forget(chest);
@@ -202,7 +207,7 @@ export function turnChest(f: Legged, root: { matrixWorld: { elements: ArrayLike<
 }
 
 /** Turns the head over what the clip has made of it, to look at someone: `yaw` degrees to the body's left, `down` degrees. As `turnChest`. */
-export function turnHead(f: Legged, root: { matrixWorld: { elements: ArrayLike<number> } }, yaw: number, down = 0): void {
+export function turnHead(f: Legged, root: Framed, yaw: number, down = 0): void {
   const head = f.getBone('Head');
   clipsOwn(head);
   if (!yaw && !down) return void forget(head);

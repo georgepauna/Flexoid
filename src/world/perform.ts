@@ -6,7 +6,7 @@ import { bestGrip, graspsFor, Grip, gripOn, Handling, handlingOf, handOn, handPa
 import type { Hand, HoldOptions } from '../hold';
 import { Locomotion } from '../locomotion';
 import { Box, FLAT, Hit, Room, Terrain } from './contact';
-import { handClear, handEnd, handTo, leanTrunk, turnChest, turnHead } from './legs';
+import { Framed, handClear, handEnd, handTo, leanTrunk, turnChest, turnHead } from './legs';
 import { forced } from '../anim/reach';
 import { Planter } from './plant';
 import type { Solid } from './ragdoll';
@@ -136,6 +136,12 @@ export interface WatchOptions {
   head?: number;
   /** How much the chest helps where the neck is not enough, 0 to 1 (default 1). */
   chest?: number;
+  /**
+   * How much the upper body turns to it from the waist, 0 to 1 (default 0): at 1 it takes a good half of the turn, as
+   * far as a back twists (`TRUNK_MOST`), and the head and the eyes the rest. For one who talks with somebody and
+   * cannot turn their feet to them: on a seat, or lying (where a little is a lot: about 0.3).
+   */
+  trunk?: number;
   /** The eyes stay on it even where the playing clip sends them somewhere of its own. */
   firm?: boolean;
 }
@@ -732,7 +738,7 @@ export class Performer {
    */
   every = 1;
   /** What the look is making of the head and the chest now, degrees: for whoever wants to see it. */
-  readonly looks = { head: 0, down: 0, chest: 0 };
+  readonly looks = { head: 0, down: 0, chest: 0, waist: 0 };
   /** How far the eyes are from where a head straight on its neck would have them (`head`), as the root is turned and eased over a second and more; and where they were in the last frame. */
   private headOff: Vector3 | null = null;
   private eyesWere = new Vector3();
@@ -743,7 +749,7 @@ export class Performer {
   /** The clip the whole body plays out (`down`: the sitting down of a `sit`). */
   private part: { action: AnimationAction; name: ClipName; hold: boolean; down?: boolean } | null = null;
   private slide = new Vector3();
-  private gaze: { on: Sight; head: number; chest: number; firm: boolean } | null = null;
+  private gaze: { on: Sight; head: number; chest: number; trunk: number; firm: boolean } | null = null;
   private arms: Record<Hand, Arm> = { L: arm(), R: arm() };
   /** Where it sits, while it does: on a thing, where that seat of it is now. */
   seat: Seat | null = null;
@@ -787,7 +793,13 @@ export class Performer {
   private fed: Record<Hand, number> = { L: 0, R: 0 };
   private bent = false;
   /** How far the trunk is leant for the hands this frame: back and aside, degrees. */
-  private leant: [number, number] = [0, 0];
+  private leant: [number, number, number] = [0, 0, 0];
+  /** The body's own frame once it lies (`lie`), and whether the look turns about that and not about the root. */
+  private lain = { matrixWorld: new Matrix4() };
+  private lies = false;
+  private get about(): Framed {
+    return this.lies ? this.lain : this.root;
+  }
   /** Counts the times it has been reset: what was to be said before is not. */
   private epoch = 0;
   private firm: Record<Hand, boolean>;
@@ -854,6 +866,24 @@ export class Performer {
     if (!this.headOff) return this.eyes(out);
     return this.headStill(out).add(_hd.copy(this.headOff).applyQuaternion(this.root.getWorldQuaternion(_hq)));
   }
+  /**
+   * Whether the body lies, and its own frame where it does (`lain`, which `about` then is): its up along the trunk,
+   * hips to neck, its ahead the way the front of the hips faces, taken over from the root's as the trunk goes from
+   * `LIES[0]` to `LIES[1]` degrees off the upright. A look turns a head about the neck it is on: for one who stands
+   * or sits that is the upright, and the root says it; for one on its back it is the body's own length.
+   */
+  private lie(): boolean {
+    const f = this.flexoid, r = this.root.matrixWorld.elements, h = f.getBone('Hips').matrixWorld.elements;
+    const up = _lu.setFromMatrixPosition(f.getBone('Neck').matrixWorld).sub(_la.setFromMatrixPosition(f.getBone('Hips').matrixWorld)).normalize();
+    const off = Math.acos(Math.max(-1, Math.min(1, up.x * r[4] + up.y * r[5] + up.z * r[6]))) / DEG;
+    const w = Math.max(0, Math.min(1, (off - LIES[0]) / (LIES[1] - LIES[0]))), k = w * w * (3 - 2 * w);
+    if (k <= 0) return (this.lies = false);
+    up.multiplyScalar(k).add(_la.set(r[4], r[5], r[6]).multiplyScalar(1 - k)).normalize();
+    const ahead = _la.set(h[8], h[9], h[10]).multiplyScalar(k).add(_ll.set(r[8], r[9], r[10]).multiplyScalar(1 - k));
+    ahead.addScaledVector(up, -ahead.dot(up)).normalize();
+    this.lain.matrixWorld.makeBasis(_ll.crossVectors(up, ahead), up, ahead);
+    return (this.lies = true);
+  }
   /** Where the eyes would be with the head straight on its neck but for its look: carried by the chest, turned and bowed as far as the look has it. */
   private headStill(out: Vector3): Vector3 {
     const f = this.flexoid, at = f.getBone('Head').position;
@@ -865,7 +895,7 @@ export class Performer {
    * its head and chest to what it watches. Not what a clip does with the head: a shake of it is no turn.
    */
   get facing(): number {
-    return this.yaw + (this.looks.head + this.looks.chest) * DEG;
+    return this.yaw + (this.looks.head + this.looks.chest + this.looks.waist) * DEG;
   }
 
   /** Put somewhere at a stroke, facing a way. `y` for a floor that is not at 0, or for the top of what it sits or lies on. */
@@ -886,7 +916,7 @@ export class Performer {
     this.halt();
     this.air = this.jump = this.landing = null;
     this.feet.reset();
-    this.looks.head = this.looks.down = this.looks.chest = 0;
+    this.looks.head = this.looks.down = this.looks.chest = this.looks.waist = 0;
     // (one that is led stays where it was put until it is led on)
     if (this.led) this.led.to.set(x, y, z), (this.led.yaw = yaw), this.led.going.set(0, 0, 0);
     return this;
@@ -1298,9 +1328,11 @@ export class Performer {
   /**
    * Look at something with the eyes, the head and the chest, each as far as it goes and the eyes first: until told
    * otherwise, wherever it or the thing goes. What is behind it is not looked at (turn to it with `turnTo`). `null` lets go.
+   * With `trunk` the upper body turns to it from the waist as well: one on a seat turned to whom it speaks with. One
+   * that lies turns about its own length, the head on its pillow, wherever the thing is.
    */
   watch(on: Sight | null, opts: WatchOptions = {}): this {
-    this.gaze = on ? { on, head: opts.head ?? 0.9, chest: opts.chest ?? 1, firm: !!opts.firm } : null;
+    this.gaze = on ? { on, head: opts.head ?? 0.9, chest: opts.chest ?? 1, trunk: opts.trunk ?? 0, firm: !!opts.firm } : null;
     return this;
   }
 
@@ -1389,7 +1421,8 @@ export class Performer {
     f.hold(thing, hand, { ...(grip ? { grip, ease: mine ? 0 : CLOSE } : {}), ...hold, place: hold.place ?? this.cast.bodily(thing) });
     const into = own && (!old!.parent || (this.cast.bodily(old!) && !inside(old!.parent, f.object))) ? (this.cast.loose ?? this.root.parent) : null;
     if (into) into.add(old!), this.cast.write(old!, was!, 'held');
-    arm.held = holding(thing, keep !== undefined ? keep : arm.next, true);
+    // (a thing that says it hangs does, where nobody said how it is kept)
+    arm.held = holding(thing, keep !== undefined ? keep : (arm.next ?? (handlingOf(thing)?.hangs ? hanging : null)), true);
     arm.lift = f.gripOf(hand)?.lift ?? 1;
     // (one that is carried level is so from the first: the hand that took it has it as it lay, and it is the reach
     // alone that takes it from there to where it is carried, not the clip's wrist by the way)
@@ -1733,7 +1766,7 @@ export class Performer {
     if (this.eyed) f.expression.lookAt(null);
     this.gaze = this.glance = null;
     this.eyed = this.bent = false;
-    this.looks.head = this.looks.down = this.looks.chest = 0;
+    this.looks.head = this.looks.down = this.looks.chest = this.looks.waist = 0;
     turnHead(f, this.root, 0, 0);
     turnChest(f, this.root, 0, 0);
     leanTrunk(f, this.root, 0, 0);
@@ -2069,18 +2102,29 @@ export class Performer {
     }
     // ---- the look: the eyes go there; the head takes most of the turn, the chest what the neck has not got ----
     // (a hand on its way to a thing has the eyes, whatever else is watched)
-    const g = this.glance ? { on: this.glance.on, head: 0.7, chest: 0.4, firm: false } : this.gaze, l = this.looks;
-    let head = 0, down = 0, chest = 0, seen: Vector3 | null = null;
+    const g = this.glance ? { on: this.glance.on, head: 0.7, chest: 0.4, trunk: 0, firm: false } : this.gaze, l = this.looks;
+    let head = 0, down = 0, chest = 0, waist = 0, seen: Vector3 | null = null;
+    // (asked while it watches, and after for as long as it lies: what is left of a look goes out about what it came in about)
+    const lying = (g || this.lies) && (this.root.updateWorldMatrix(true, false), this.lie());
     if (g) {
-      this.root.updateWorldMatrix(true, false);
       seen = spot(g.on, _c);
       const from = this.eyes(_d), dx = seen.x - from.x, dz = seen.z - from.z;
-      const to = wrap(Math.atan2(dx, dz) - this.yaw) / DEG, dip = Math.atan2(from.y - seen.y, Math.hypot(dx, dz)) / DEG;
+      let to = wrap(Math.atan2(dx, dz) - this.yaw) / DEG, dip = Math.atan2(from.y - seen.y, Math.hypot(dx, dz)) / DEG;
+      // (one that lies has its own left, ahead and up: where the thing is, is asked in those)
+      if (lying) {
+        const m = this.lain.matrixWorld.elements, way = _lw.copy(seen).sub(from);
+        const x = way.x * m[0] + way.y * m[1] + way.z * m[2], y = way.x * m[4] + way.y * m[5] + way.z * m[6], z = way.x * m[8] + way.y * m[9] + way.z * m[10];
+        (to = Math.atan2(x, z) / DEG), (dip = Math.atan2(-y, Math.hypot(x, z)) / DEG);
+      }
       // (not at what is behind it; and once it has let go, not again until that is well round to the side)
       if (Math.abs(to) < (this.lost ? 110 : 128)) {
         this.lost = false;
-        chest = Math.sign(to) * Math.min(28, Math.max(0, Math.abs(to) - 38) * 0.5) * g.chest;
-        head = Math.max(-66, Math.min(66, to - chest)) * g.head;
+        // (the chest's own help, or the half and more that a trunk turned to it takes: whichever is more. Of that the
+        // waist has what the trunk was asked for, a little under half of it, and the chest the rest)
+        const turned = Math.min(TRUNK_MOST, Math.abs(to) * TRUNK_SHARE) * g.trunk;
+        waist = Math.sign(to) * turned * WAIST_SHARE;
+        chest = Math.sign(to) * Math.max(turned, Math.min(28, Math.max(0, Math.abs(to) - 38) * 0.5) * g.chest) - waist;
+        head = Math.max(-66, Math.min(66, to - chest - waist)) * g.head;
         down = Math.max(-32, Math.min(38, dip)) * g.head * 0.85;
       } else this.lost = true;
     }
@@ -2099,6 +2143,7 @@ export class Performer {
     l.head += (head - l.head) * k;
     l.down += (down - l.down) * k;
     l.chest += (chest - l.chest) * kc;
+    l.waist += (waist - l.waist) * kc;
     const small = (v: number) => (Math.abs(v) < 0.05 ? 0 : v);
     // ---- the reach: what the arm has not the length for, the trunk leans to ----
     let back = 0, aside = 0;
@@ -2151,11 +2196,15 @@ export class Performer {
         if (Math.abs(arm.leans[1]) > Math.abs(aside)) aside = arm.leans[1];
       }
       this.bent = Math.abs(back) + Math.abs(aside) > 0.05;
-      leanTrunk(f, this.root, (this.leant[0] = small(back)), (this.leant[1] = small(aside)));
+      (this.leant[0] = small(back)), (this.leant[1] = small(aside));
     } else this.leant[0] = this.leant[1] = 0;
-    turnChest(f, this.root, small(met.turn + l.chest), small(met.lean));
+    // (the waist: leant to what a hand is sent to, turned to what is watched; given back to the clip once it is neither)
+    const swung = this.leant[2] !== 0;
+    this.leant[2] = small(l.waist);
+    if (reaching.length || this.bent || swung || this.leant[2]) leanTrunk(f, this.root, this.leant[0], this.leant[1], this.leant[2], this.about);
+    turnChest(f, this.about, small(met.turn + l.chest), small(met.lean));
     // (a trunk that bows to a thing has already taken the head that far down: the look is at the thing, not at the floor under it)
-    turnHead(f, this.root, small(l.head), small(l.down + back * Math.cos(l.head * DEG)));
+    turnHead(f, this.about, small(l.head), small(l.down + back * Math.cos(l.head * DEG)));
     // where the face is for a camera (`head`): what the head does on its neck is followed slowly, a shake of it hardly
     // (and at a stroke where the body was put somewhere, or posed anew)
     f.getBone('Head').updateWorldMatrix(true, false);
@@ -2580,7 +2629,7 @@ export class Performer {
       f.getBone('Spine').updateWorldMatrix(false, true);
       const bow = this.bowFor(hand, goal, _bow), probe = { ...as, turn: undefined as Quaternion | undefined, near: undefined };
       for (const u of WAY) {
-        leanTrunk(f, this.root, bow[0] * ease(u), bow[1] * ease(u));
+        leanTrunk(f, this.root, bow[0] * ease(u), bow[1] * ease(u), this.leant[2], this.about);
         f.getBone('Spine').updateWorldMatrix(false, true);
         forced.most = 0;
         probe.turn = goalTurn ? _qf.copy(goalTurn) : undefined;
@@ -2590,7 +2639,7 @@ export class Performer {
         else if (forced.most > ROUND) arm.cannot = Math.max(far, GAP * K);
         if (arm.cannot) break;
       }
-      leanTrunk(f, this.root, this.leant[0], this.leant[1]);
+      leanTrunk(f, this.root, this.leant[0], this.leant[1], this.leant[2], this.about);
       f.getBone('Spine').updateWorldMatrix(false, true);
       // (and one that cannot does not set out: not by the little a first frame would take it)
       if (arm.cannot > 0 && !wasOut) (arm.weight = 0), (wr = 0), (W = wa), (k = 0);
@@ -2658,6 +2707,11 @@ export class Performer {
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+/** Of the way round to what it watches, how much a trunk that turns to it takes (`watch` with `trunk`), the most it takes (degrees: a back twists some 50), and how much of that is the waist's and not the chest's. */
+const TRUNK_SHARE = 0.55, TRUNK_MOST = 42, WAIST_SHARE = 0.45;
+/** How far off the upright a trunk is, degrees, where a look begins to turn about the body's own length, and where it does so wholly. */
+const LIES: [number, number] = [35, 65];
+const _lu = new Vector3(), _la = new Vector3(), _ll = new Vector3(), _lw = new Vector3();
 
 /**
  * A thing that hangs from the hand that has it, its weight (`handled(thing, { weight })`) straight under the point the
