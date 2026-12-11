@@ -25,9 +25,11 @@ export type PropId =
   // field.ts: field, forest, mine and water
   | 'axe' | 'pickaxe' | 'rod' | 'wateringcan'
   // arms.ts
-  | 'sword' | 'club' | 'maul' | 'pistol' | 'rifle'
+  | 'sword' | 'club' | 'maul' | 'pistol' | 'rifle' | 'hatchet' | 'mace' | 'truncheon' | 'dagger' | 'sabre' | 'machete' | 'greatsword' | 'greataxe' | 'bat'
+  // road.ts, craft.ts
+  | 'suitcase' | 'briefcase' | 'shoppingbag' | 'toolbox' | 'jerrycan' | 'sledgehammer' | 'screwdriver'
   // food.ts, desk.ts, play.ts, tech.ts
-  | 'loaf' | 'apple' | 'bowl' | 'coin' | 'ball' | 'phone';
+  | 'loaf' | 'apple' | 'bowl' | 'tankard' | 'waterskin' | 'coin' | 'ball' | 'phone';
 
 /** What a thing is for: what a catalogue is asked by (`listProps({ kind })`). */
 export const PROP_KINDS = ['tool', 'weapon', 'vessel', 'food', 'light', 'writing', 'load', 'device', 'token', 'toy', 'stand'] as const;

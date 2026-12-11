@@ -13,6 +13,8 @@ import './food';
 import './desk';
 import './field';
 import './arms';
+import './craft';
+import './road';
 import './play';
 import './tech';
 

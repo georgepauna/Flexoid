@@ -1,0 +1,137 @@
+import { Matrix4, Vector3 } from 'three';
+import { Skin } from '../core/bones';
+import { Sink, sweep } from '../core/builder';
+import { DEG } from '../core/math';
+import { ball, box, cyl, lathe, xf } from '../core/prims';
+import { reg } from './base';
+import { hung } from './house';
+
+// What is carried on the road and to work: loads with a handle on top, which hang from the fist as a pail does
+// (`CarryHung`). Each is built standing, its foot at 0 and its length along the fist (the builder's z), and turned by `hung`.
+
+/** A handle over the top of a load: a grip in the fist at the origin, a post down to the top at each end of it. `top` is the load's top in its standing frame, `drop` the fist's height there. */
+function grip(handle: Sink, post: Sink, sk: Skin, at: Matrix4, top: number, drop: number, hand: number, half = 0.055): void {
+  cyl(handle, xf([0, 0, 0]), 0.0125 * hand, 0.0125 * hand, 2 * half - 0.012, sk, 8);
+  for (const s of [-1, 1]) sweep(post, [new Vector3(0, drop, s * (half - 0.004)), new Vector3(0, drop - 0.004, s * half), new Vector3(0, top, s * (half + 0.006))].map((p) => p.applyMatrix4(at)), 0.0055, sk, { cols: 5 });
+}
+
+reg({
+  id: 'suitcase',
+  label: 'Suitcase',
+  about: 'A leather suitcase with two straps and capped corners, 52 cm long, hung from the fist by the handle on its top: it hangs to +Z, 41 cm from the fist to its foot, its length along the fist. `CarryHung` (preferred).',
+  kind: 'load',
+  ages: ['historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Case', color: '#7a5230', kind: 'leather' }, trim: { label: 'Straps & corners', color: '#4a3020', kind: 'leather' }, metal: { label: 'Buckles & locks', color: '#b79a54', kind: 'metal' }, handle: { label: 'Grip', color: '#3f2c20', kind: 'leather' } },
+  grip: 'handle',
+  hangs: true,
+  build({ m, sk, hand, worn }) {
+    const W = 0.15, H = 0.36, L = 0.52, DROP = H + 0.05, at = hung(DROP), put = (p: [number, number, number], r: [number, number, number] = [0, 0, 0]) => at.clone().multiply(xf(p, r));
+    box(m('main'), put([0, H / 2, 0]), [W, H, L], sk);
+    // the lid's seam, a third of the way across; a strap round it either side of the handle; a cap on every corner
+    box(m('trim'), put([W * 0.18, H / 2, 0]), [0.006, H + 0.004, L + 0.004], sk);
+    for (const s of [-1, 1]) {
+      box(m('trim'), put([0, H / 2, s * 0.15]), [W + 0.008, H + 0.008, 0.032], sk);
+      box(m('metal'), put([W / 2 + 0.005, H * 0.62, s * 0.15]), [0.006, 0.03, 0.04], sk);
+      if (worn < 3 || s > 0) box(m('metal'), put([W * 0.18, H + 0.004, s * 0.09]), [0.03, 0.008, 0.022], sk);
+    }
+    for (const x of [-1, 1]) for (const y of [0, 1]) for (const z of [-1, 1]) ball(m('trim'), put([x * (W / 2 - 0.012), y * H + (y ? -0.012 : 0.012), z * (L / 2 - 0.012)]).multiply(xf([0, 0, 0], [0, 0, 0], [0.024, 0.024, 0.03])), sk, { rows: 4, cols: 6 });
+    grip(m('handle'), m('metal'), sk, at, H, DROP, hand, 0.06);
+  },
+  spots: () => ({ foot: [0, 0, 0.41], up: [0, 0, -1] }),
+});
+
+reg({
+  id: 'briefcase',
+  label: 'Briefcase',
+  about: 'A flat briefcase with a flap and two clasps, 42 cm long, hung from the fist by its handle: it hangs to +Z, 34 cm from the fist to its foot. `CarryHung` (preferred).',
+  kind: 'load',
+  ages: ['modern', 'scifi'],
+  channels: { main: { label: 'Case', color: '#3a2a22', kind: 'leather' }, trim: { label: 'Flap & edging', color: '#241a15', kind: 'leather' }, metal: { label: 'Clasps', color: '#c2b280', kind: 'metal' }, handle: { label: 'Grip', color: '#241a15', kind: 'leather' } },
+  grip: 'handle',
+  hangs: true,
+  build({ m, sk, hand, worn }) {
+    const W = 0.085, H = 0.3, L = 0.42, DROP = H + 0.04, at = hung(DROP), put = (p: [number, number, number]) => at.clone().multiply(xf(p));
+    box(m('main'), put([0, H / 2, 0]), [W, H, L], sk);
+    // the flap over the top and a third of the way down the front, with a clasp near each end; edging round the foot
+    box(m('trim'), put([0.006, H * 0.84, 0]), [W + 0.004, H * 0.34, L + 0.006], sk);
+    box(m('trim'), put([0, 0.012, 0]), [W + 0.006, 0.024, L + 0.006], sk);
+    for (const s of [-1, 1]) if (worn < 3 || s < 0) box(m('metal'), put([W / 2 + 0.008, H * 0.66, s * 0.13]), [0.008, 0.04, 0.03], sk);
+    grip(m('handle'), m('metal'), sk, at, H, DROP, hand);
+  },
+  spots: () => ({ foot: [0, 0, 0.34], up: [0, 0, -1] }),
+});
+
+reg({
+  id: 'shoppingbag',
+  label: 'Shopping bag',
+  about: 'A paper bag with two cord handles, a loaf and some greens showing at its top: it hangs to +Z, 43 cm from the fist to its foot. What is in it is a mesh of its own (`shoppingbag_goods`). `CarryHung` (preferred).',
+  kind: 'load',
+  ages: ['modern'],
+  channels: { main: { label: 'Bag', color: '#c9a97a', kind: 'felt' }, trim: { label: 'Handles & fold', color: '#8a6a44', kind: 'felt' }, goods: { label: 'Shopping', color: '#7d9a45', kind: 'felt' } },
+  grip: 'handle',
+  hangs: true,
+  build({ m, sk, hand, worn }) {
+    const W = 0.13, H = 0.31, L = 0.27, DROP = H + 0.12, at = hung(DROP), put = (p: [number, number, number], r: [number, number, number] = [0, 0, 0], s: [number, number, number] | number = 1) => at.clone().multiply(xf(p, r, s));
+    // the bag, a little wider at its mouth, with the creases of its folded sides
+    for (const [y, k] of [[H * 0.25, 0.94], [H * 0.75, 1]] as const) box(m('main'), put([0, y, 0]), [W * k, H / 2, L * k], sk);
+    box(m('trim'), put([0, H - 0.012, 0]), [W + 0.004, 0.024, L + 0.004], sk);
+    for (const s of [-1, 1]) box(m('trim'), put([0, H * 0.5, s * (L / 2 + 0.001)]), [0.004, H * 0.9, 0.002], sk);
+    // a cord from each broad side up to the fist (one has torn out of a bag that is done for)
+    for (const s of [-1, 1]) {
+      if (worn >= 3 && s > 0) continue;
+      sweep(m('trim'), [[H - 0.02, -0.07], [H + 0.05, -0.05], [DROP, -0.012], [DROP, 0.012], [H + 0.05, 0.05], [H - 0.02, 0.07]].map(([y, z]) => new Vector3(s * (W / 2 - 0.004) * Math.min(1, (DROP - y) / 0.1), y, z).applyMatrix4(at)), 0.003, sk, { cols: 4 });
+    }
+    // what shows at the top: a loaf on end and a bunch of greens
+    lathe(m('goods'), [[0, 0], [0.03, 0.01], [0.036, 0.09], [0.022, 0.13], [0, 0.136]], put([0.01, H - 0.07, -0.05], [0, 0, 8 * DEG]), sk, { cols: 8 });
+    for (let i = 0; i < 4; i++) ball(m('goods'), put([-0.01 + 0.014 * (i % 2), H + 0.02 + 0.012 * i, 0.05 + 0.02 * (i % 3)], [0.3 * i, 0, 0.4 - 0.25 * i], [0.022, 0.05, 0.01]), sk, { rows: 4, cols: 6 });
+    cyl(m('trim'), xf(), 0.008 * hand, 0.008 * hand, 0.05, sk, 6);
+  },
+  spots: () => ({ foot: [0, 0, 0.43], up: [0, 0, -1] }),
+});
+
+reg({
+  id: 'toolbox',
+  label: 'Toolbox',
+  about: 'A steel toolbox with a ridged lid and two latches, 44 cm long, hung from the fist by the bar over its lid: it hangs to +Z, 25 cm from the fist to its foot. `CarryHung` (preferred).',
+  kind: 'load',
+  ages: ['modern', 'scifi', 'wasteland'],
+  channels: { main: { label: 'Box', color: '#a83a2c', kind: 'metal' }, trim: { label: 'Latches & edges', color: '#9aa0a4', kind: 'metal' }, handle: { label: 'Grip', color: '#2b2e33', kind: 'rubber' } },
+  grip: 'handle',
+  hangs: true,
+  build({ m, sk, hand, worn }) {
+    const W = 0.2, H = 0.2, L = 0.44, DROP = H + 0.05, at = hung(DROP), put = (p: [number, number, number], r: [number, number, number] = [0, 0, 0]) => at.clone().multiply(xf(p, r));
+    box(m('main'), put([0, 0.07, 0]), [W, 0.14, L], sk);
+    // the lid: two leaves that meet in a ridge under the handle
+    for (const s of [-1, 1]) box(m('main'), put([s * W * 0.24, 0.165, 0], [0, 0, -s * 22 * DEG]), [W * 0.56, 0.012, L], sk);
+    for (const s of [-1, 1]) box(m('main'), put([0, 0.165, s * (L / 2 - 0.004)]), [W * 0.9, 0.06, 0.008], sk);
+    box(m('trim'), put([0, 0.14, 0]), [W + 0.006, 0.01, L + 0.006], sk);
+    for (const s of [-1, 1]) if (worn < 3 || s > 0) box(m('trim'), put([W / 2 + 0.004, 0.125, s * 0.12], [0, 0, worn >= 2 && s < 0 ? 0.5 : 0]), [0.008, 0.05, 0.035], sk);
+    grip(m('handle'), m('trim'), sk, at, H - 0.004, DROP, hand, 0.075);
+  },
+  spots: () => ({ foot: [0, 0, 0.25], up: [0, 0, -1] }),
+});
+
+reg({
+  id: 'jerrycan',
+  label: 'Fuel can',
+  about: 'A pressed steel fuel can of 20 litres with a cross stamped in each side and a capped spout, hung from the fist by the bar on its top: it hangs to +Z, 49 cm from the fist to its foot. `CarryHung` (preferred).',
+  kind: 'vessel',
+  ages: ['modern', 'wasteland', 'scifi'],
+  channels: { main: { label: 'Can', color: '#5a6642', kind: 'metal' }, trim: { label: 'Seam & cap', color: '#3d4630', kind: 'metal' }, handle: { label: 'Grip', color: '#3d4630', kind: 'metal' } },
+  grip: 'handle',
+  hangs: true,
+  build({ m, sk, hand, worn }) {
+    const W = 0.16, H = 0.42, L = 0.34, DROP = H + 0.07, at = hung(DROP), put = (p: [number, number, number], r: [number, number, number] = [0, 0, 0]) => at.clone().multiply(xf(p, r));
+    box(m('main'), put([0, H / 2, 0]), [W, H, L], sk);
+    box(m('trim'), put([0, H / 2, 0]), [0.008, H + 0.008, L + 0.008], sk);
+    // a cross pressed into each side, proud of it; a dent in one of a can that has been dropped
+    for (const s of [-1, 1]) for (const a of [-1, 1]) box(m('main'), put([s * (W / 2 + (worn >= 2 && s > 0 ? -0.004 : 0.002)), H * 0.46, 0], [a * 50 * DEG * s, 0, 0]), [0.008, 0.03, L * 0.95], sk);
+    // the shoulder that slopes to the spout at the front, and the spout with its cap and lever
+    box(m('main'), put([0, H + 0.02, -0.04]), [W * 0.8, 0.04, L * 0.6], sk);
+    cyl(m('trim'), put([0, H + 0.035, L / 2 - 0.06], [-30 * DEG, 0, 0]), 0.028, 0.03, 0.06, sk, 8);
+    box(m('trim'), put([0, H + 0.07, L / 2 - 0.07], [-30 * DEG, 0, 0]), [0.012, 0.008, 0.07], sk);
+    cyl(m('handle'), xf(), 0.011 * hand, 0.011 * hand, 0.12, sk, 8);
+    for (const s of [-1, 1]) box(m('handle'), put([0, H + 0.035 + 0.02, s * 0.064 - 0.0]), [0.014, DROP - H - 0.02, 0.012], sk);
+  },
+  spots: () => ({ foot: [0, 0, 0.49], up: [0, 0, -1] }),
+});

@@ -166,7 +166,7 @@ f.gesture('TalkLow');                 // talking from a chair, the hands over th
 
 `Lie` is `Sleep` awake: on the back with the eyes open and the head straight on its pillow, for one who is ill or resting and is talked with.
 
-The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. Forty-six things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
+The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. Sixty-four things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
 
 `Stir`, `Slice`, `Sweep`, `Wipe`, `Lever` and `Prune` are done at things that have a size of their own: a pot on a stove, a board on a table, a table top, the floor under a broom, the edge of a lid with the claw of a bar under it, two shoots of a hedge. A table is as high for a small cook as for a tall one, so these six are posed in metres where every other clip grows with the body, and `CLIP_INFO[name].world` says where the thing is:
 
@@ -279,7 +279,7 @@ coin.position.copy(two.pinchAt);                      // from the palm out to th
 
 #### The props
 
-Forty-six things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
+Sixty-four things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
 
 ```ts
 const broom = f.prop('broom');                 // a Group, made for this figure's hand, at its wear level
@@ -331,17 +331,35 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `apple` | an apple with its stalk and a leaf (a bite out of it from `ragged`) | round in the fingers | `Give`, `Take`, `Throw`, `Catch` (`prefer`) |
 | `bowl` | a turned wooden bowl, 15 cm across; what is in it is a mesh of its own (`bowl_food`) | level on the open left hand, its foot on the fingers | `Eat` |
 | `coin` | one coin with a stamped boss | pinched | `Give`, `Take` (`prefer`) |
-| `axe` | a felling axe, the head 60 cm out past the thumb, a bright ground edge (nicked from `ragged`) | fist near the end of the haft, the other hand further up | `Chop` |
-| `pickaxe` | a miner's pick, 54 cm from point to chisel end, 70 cm out past the thumb | fist near the end of the haft, the other hand further up | `Mine` |
+| `axe` | a felling axe, the head 60 cm out past the thumb, a bright ground edge (nicked from `ragged`) | fist near the end of the haft, the other hand beside it | `Chop` |
+| `pickaxe` | a miner's pick, 54 cm from point to chisel end, 70 cm out past the thumb | fist near the end of the haft, the other hand beside it | `Mine` |
 | `rod` | a fishing rod of split cane, 1.7 m, with brass ferrules, rings and a wooden reel; the line runs up the rod and no further | fist on the cork, the other hand at the reel | `Fish` |
 | `wateringcan` | a tin watering can with a half lid, a hoop and a long spout to a rose 47 cm ahead of the fist (dented from `ragged`) | fist on the upright handle at its back | `Water` |
 | `sword` | a straight one-handed sword, 73 cm of blade with a fuller, a knobbed cross and a wire-bound grip (a notch in the edge from `ragged`) | fist | `Attack`, `Slash`, `Stab` (`prefer`: a blow is struck with what the fighter has, and none is made unasked) |
 | `club` | a crooked wooden club with two studded iron bands, 52 cm | fist | `Attack` (`prefer`) |
-| `maul` | a two-handed war maul: an iron-bound block of a head 82 cm out past the thumb | fist, the other hand further up the haft | `Smash` |
+| `maul` | a two-handed war maul: an iron-bound block of a head 82 cm out past the thumb | fist, the other hand beside it on the haft | `Smash` |
 | `pistol` | a self-loading pistol, the muzzle 16 cm ahead of the knuckles (`PISTOL.muzzle`) | fist, the other hand over it | `AimPistol`, `FirePistol` |
 | `rifle` | a self-loading rifle with a curved magazine and a wooden stock, the muzzle 74 cm ahead of the knuckles (`RIFLE.muzzle`; taped stock from `ragged`) | fist on the pistol grip, the other hand under the fore-end | `AimRifle`, `FireRifle`, `Reload` |
 | `ball` | a stitched leather ball of 9 cm | round in the fingers | `Throw`, `Catch`, `Give`, `Take` (`prefer`) |
 | `phone` | a slab of a phone, 14.5 cm, a screen on one side and a lens on the other (cracked from `ragged`) | along the fingers, flat to the palm | `Phone` (at the ear, its foot towards the mouth); `Give`, `Take` (`prefer`) |
+| `tankard` | a wooden tankard of staves with two hoops and a head of froth (`tankard_drink`) | held round | `Drink` (`prefer`) |
+| `waterskin` | a leather waterskin with a horn mouth and a stopper on a thong (slack from `ragged`) | by its neck, the mouth 10 cm out past the thumb | `Swig` (`prefer`) |
+| `hatchet` | a one-handed axe with a bearded head, 36 cm | fist | `Attack` (`prefer`) |
+| `mace` | a flanged iron mace on a banded haft, 56 cm | fist | `Attack` (`prefer`) |
+| `truncheon` | a turned wooden truncheon with a ribbed grip and a wrist cord | fist | `Attack` (`prefer`) |
+| `dagger` | a double-edged dagger, 24 cm of blade | fist | `Stab`, `Slash`, `Attack` (`prefer`) |
+| `sabre` | a curved single-edged sabre with a knuckle bow, 78 cm of blade | fist | `Slash`, `Attack`, `Stab` (`prefer`) |
+| `machete` | a broad machete, heavy towards its tip, 47 cm of blade | fist | `Slash`, `Attack` (`prefer`) |
+| `greatsword` | a two-handed sword: a long grip, a wide cross, 1.05 m of blade | both fists on the grip | `Smash` (`prefer`) |
+| `greataxe` | a two-handed war axe: one broad crescent blade and a spike behind it | both fists at the end of the haft | `Smash` (`prefer`) |
+| `bat` | a turned wooden bat of 80 cm with a taped grip (nails through its end at `torn`) | both fists, or one | `Smash`, `Attack` (`prefer`) |
+| `sledgehammer` | a long-hafted sledgehammer with a plain steel head | both fists at the end of the haft | `Smash` (`prefer`) |
+| `screwdriver` | a screwdriver with a fluted handle, 13 cm of blade | fist | `Repair` (`prefer`) |
+| `suitcase` | a leather suitcase with two straps and capped corners, 52 cm long | hangs from the fist by its handle | `CarryHung` (`prefer`) |
+| `briefcase` | a flat briefcase with a flap and two clasps | hangs from the fist | `CarryHung` (`prefer`) |
+| `shoppingbag` | a paper bag with cord handles, a loaf and greens showing (`shoppingbag_goods`) | hangs from the fist | `CarryHung` (`prefer`) |
+| `toolbox` | a steel toolbox with a ridged lid and two latches | hangs from the fist by its bar | `CarryHung` (`prefer`) |
+| `jerrycan` | a pressed steel fuel can of 20 litres with a capped spout | hangs from the fist | `CarryHung` (`prefer`) |
 
 `f.propsFor(clip)` gives one entry for each hand the clip holds a library prop in: `{ id, hand, object, hold, from?, to? }`, the object ready for `f.hold(object, hand, hold)` and `from`/`to` the seconds at which the clip takes the thing up and lets it go, where it says so. A left-hander's handed clips are mirrored, and so are their props: the pen comes for the left hand and the clipboard, made the other way round, for the right. A clip that holds something the library does not make (an axe, a pistol, a phone) gives nothing for that hand; `CLIP_INFO[clip].hands` still says what it is. A thing that is the world's, with a hand only on it (the pot of `Stir`), comes with `stands` as well: where it stands as this figure plays the clip, in the figure's own space. `f.standProp(p)` puts it there, beside the figure in whatever the figure is in, and it stays when the figure goes; so for any clip `for (const p of f.propsFor(clip)) p.stands ? f.standProp(p) : f.hold(p.object, p.hand, p.hold)`. One that is in no hand at any time says `world` beside `stands` (the trivet under the pot of `Stir` over an open fire): it is only ever stood, and `f.propAt(p)` stands it. Held instead, it stands in the same place for as long as the clip plays (the clip keeps that hand's grip level and square), but not in a hand that has a walking aid. A thing the clip takes up from the world or leaves in it (the sack of `ShoulderSack` and `SetDownSack`, with `from` or `to`) has `stands` too: where it stands before it is taken and after it is left, and the hand has it there at that moment, so `standProp` before `from`, `hold` at it, and the other way at `to`. And a thing that is in no hand but on the body with the arms round it (the tied sack of `CarryArms`) has `borne`, the bone and where on it: `f.bearProp(p)` puts it there in place of `hold`. `f.propAt(p, f.clipTime)` does whichever of the three is right at that moment, for any clip.
 

@@ -1,7 +1,8 @@
 import { Vector3 } from 'three';
 import { DEG } from '../core/math';
+import { sweep } from '../core/builder';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
-import { reg } from './base';
+import { reg, ring } from './base';
 
 // Food, and what it is eaten from.
 
@@ -59,4 +60,50 @@ reg({
     lathe(m('food'), [[0, H - 0.012], [0.03, H - 0.014], [R - 0.016, H - 0.02]], at, sk, { cols: 10 });
   },
   spots: () => ({ foot: BOWL.foot, up: [0, 1, 0] }),
+});
+
+reg({
+  id: 'tankard',
+  label: 'Tankard',
+  about: 'A wooden tankard of staves with two hoops, held round, its mouth up: 13 cm tall. What is in it is a mesh of its own (`tankard_drink`). `Drink` (preferred).',
+  kind: 'vessel',
+  ages: ['historic', 'wasteland'],
+  channels: { main: { label: 'Staves', color: '#9a6f3f', kind: 'plastic' }, trim: { label: 'Hoops', color: '#4a4f55', kind: 'metal' }, drink: { label: 'Drink', color: '#e8dcc0', kind: 'felt' } },
+  grip: 'handle',
+  wide: true,
+  build({ m, sk, hand, worn }) {
+    const k = Math.min(1.1, Math.max(0.9, hand)), at = xf([0, 0, 0], [0, 0, 0], [k, 1, k]);
+    // staves with a groove between each two, a little wider at the foot
+    const stave = (q: Vector3, a: number) => void (Math.round((a / (2 * Math.PI)) * 20) % 2 && Math.hypot(q.x, q.z) > 0.03 && ((q.x *= 0.955), (q.z *= 0.955)));
+    lathe(m('main'), [[0, -0.05], [0.04, -0.05], [0.036, 0.078], [0.031, 0.078], [0.033, -0.04], [0, -0.04]], at, sk, { cols: 20, warp: stave });
+    for (const y of [-0.03, 0.05]) sweep(m('trim'), ring(y, (0.0395 - 0.03 * (y + 0.05) + 0.001) * k, 12), 0.0036, sk, { closed: true, cols: 4 });
+    // a head of froth, gone from one that has stood
+    lathe(m('drink'), worn >= 2 ? [[0.0318, 0.05], [0, 0.05]] : [[0.0318, 0.066], [0.02, 0.076], [0, 0.079]], at, sk, { cols: 10 });
+  },
+  spots: () => ({ foot: [0, -0.05, 0], up: [0, 1, 0], mouth: [0, 0.079, 0] }),
+});
+
+reg({
+  id: 'waterskin',
+  label: 'Waterskin',
+  about: 'A leather waterskin with a horn mouth and a stopper on a thong, held by its neck: its mouth 10 cm out past the thumb, its belly under the fist. `Swig` (preferred).',
+  kind: 'vessel',
+  ages: ['historic', 'wasteland'],
+  channels: { main: { label: 'Skin', color: '#7a5230', kind: 'leather' }, trim: { label: 'Seam & thong', color: '#3f2c20', kind: 'leather' }, mouth: { label: 'Mouth & stopper', color: '#d8cfae', kind: 'plastic' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const n = 0.0155 * Math.min(1.1, Math.max(0.9, hand)), flat = xf([0, 0, 0], [0, 0, 0], [0.62, 1, 1]);
+    // the bag, slack when it is nearly empty: a pear under the fist, flatter across the palm
+    const sag = worn >= 2 ? 0.86 : 1;
+    lathe(m('main'), [[0, -0.235], [0.04, -0.228], [0.07 * sag, -0.19], [0.078 * sag, -0.14], [0.062, -0.09], [0.034, -0.055], [n * 1.25, -0.035], [n, 0], [n, 0.055]], flat, sk, { cols: 12 });
+    // the seam round its edge, in the plane it is flat in
+    sweep(m('trim'), [[-0.238, 0], [-0.2, 0.07 * sag], [-0.14, 0.081 * sag], [-0.09, 0.065], [-0.05, 0.036]].flatMap(([y, z]) => [new Vector3(0, y, z)]), 0.0035, sk, { cols: 4 });
+    sweep(m('trim'), [[-0.238, 0], [-0.2, -0.07 * sag], [-0.14, -0.081 * sag], [-0.09, -0.065], [-0.05, -0.036]].map(([y, z]) => new Vector3(0, y, z)), 0.0035, sk, { cols: 4 });
+    lathe(m('mouth'), [[n * 0.6, 0.05], [n + 0.002, 0.05], [n + 0.004, 0.058], [n + 0.001, 0.1], [n * 0.6, 0.1]], xf(), sk, { cols: 8 });
+    // the stopper, out and hanging by its thong (lost with the worst of them)
+    if (worn < 3) {
+      sweep(m('trim'), [new Vector3(0, 0.056, -n - 0.003), new Vector3(0.004, 0.04, -n - 0.016), new Vector3(0.005, 0.02, -n - 0.018)], 0.0014, sk, { cols: 4 });
+      lathe(m('mouth'), [[0, -0.012], [0.008, -0.012], [0.0105, 0.008], [0, 0.011]], xf([0.005, 0.008, -n - 0.018], [0.2, 0, 0.1]), sk, { cols: 6 });
+    }
+  },
 });

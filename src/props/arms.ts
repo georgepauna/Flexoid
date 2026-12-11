@@ -1,8 +1,9 @@
 import { Vector3 } from 'three';
+// (the two-handed ones are held as `Smash` has a haft: both fists together at its end)
 import { Skin } from '../core/bones';
 import { Sink, sweep } from '../core/builder';
 import { DEG } from '../core/math';
-import { ball, box, cyl, xf } from '../core/prims';
+import { ball, box, cyl, lathe, xf } from '../core/prims';
 import { cut, EDGE, reg, rod } from './base';
 import { collar, haft } from './field';
 
@@ -62,7 +63,7 @@ reg({
 reg({
   id: 'maul',
   label: 'Maul',
-  about: 'A two-handed war maul: a long haft with an iron-bound block of a head 82 cm out past the thumb, its faces to the grip\'s +Z and -Z. The other hand is further up the haft. `Smash`.',
+  about: 'A two-handed war maul: a long haft with an iron-bound block of a head 82 cm out past the thumb, its faces to the grip\'s +Z and -Z. The other hand is on the haft beside the fist. `Smash`.',
   kind: 'weapon',
   ages: ['historic', 'wasteland'],
   channels: { handle: { label: 'Haft', color: '#8a6238', kind: 'plastic' }, head: { label: 'Head', color: '#565b61', kind: 'metal' }, trim: { label: 'Bands & faces', color: '#9aa1a6', kind: 'metal' }, grip: { label: 'Binding', color: '#3f2c20', kind: 'leather' } },
@@ -70,8 +71,7 @@ reg({
   build({ m, sk, hand, worn }) {
     const r = 0.0165 * hand;
     haft(m('handle'), sk, r, -0.13, 0.9, { swell: 1.2 });
-    bound(m('grip'), m('grip'), sk, r * 1.04, -0.09, 0.09, 6);
-    bound(m('grip'), m('grip'), sk, r * 1.04, 0.36, 0.5, 5);
+    bound(m('grip'), m('grip'), sk, r * 1.04, -0.1, 0.17, 8);
     // the head: a block with chamfered ends, a band either side of the eye, a bright face at each end
     box(m('head'), xf([0, 0.82, 0]), [0.11, 0.13, 0.2], sk);
     for (const s of [-1, 1]) {
@@ -149,4 +149,172 @@ reg({
     if (worn >= 2) box(m('trim'), xf([0, 0.045, -0.2]), [0.037, 0.082, 0.04], sk);
   },
   spots: () => ({ muzzle: RIFLE.muzzle, fore: RIFLE.fore }),
+});
+
+reg({
+  id: 'hatchet',
+  label: 'Hatchet',
+  about: 'A one-handed axe with a bearded head 30 cm out past the thumb, its edge to the grip\'s +Z: a tool at the woodpile and a weapon in a fight. `Attack` (preferred).',
+  kind: 'weapon',
+  channels: { handle: { label: 'Haft', color: '#a9783f', kind: 'plastic' }, head: { label: 'Head', color: '#4c5157', kind: 'metal' }, edge: { label: 'Edge', color: '#c9d0d4', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    haft(m('handle'), sk, 0.0138 * hand, -0.1, 0.36, { bow: 0.008 });
+    cut(m('head'), sk, [[-0.03, 0.285], [-0.03, 0.335], [0.018, 0.338], [0.06, 0.352], [0.082, 0.36], [0.082, 0.23], [0.06, 0.262], [0.018, 0.285]], 0.028, { m: EDGE });
+    cut(m('edge'), sk, [[0.08, 0.362], [0.098, 0.352], [0.106, 0.31], [0.106 - (worn >= 2 ? 0.005 : 0), 0.285], [0.103, 0.255], [0.092, 0.226], [0.08, 0.224]], 0.01, { m: EDGE });
+  },
+});
+
+reg({
+  id: 'mace',
+  label: 'Mace',
+  about: 'A flanged mace: an iron head of six flanges 46 cm out past the thumb on a banded wooden haft, a lanyard ring at its butt. `Attack` (preferred).',
+  kind: 'weapon',
+  ages: ['historic'],
+  channels: { handle: { label: 'Haft', color: '#6e4a2a', kind: 'plastic' }, head: { label: 'Head', color: '#565b61', kind: 'metal' }, trim: { label: 'Bands', color: '#9aa1a6', kind: 'metal' }, grip: { label: 'Grip', color: '#3f2c20', kind: 'leather' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0135 * hand;
+    rod(m('handle'), sk, r * 0.92, 0.06, 0.42);
+    bound(m('grip'), m('trim'), sk, r, -0.09, 0.065, 3);
+    ball(m('trim'), xf([0, -0.1, 0], [0, 0, 0], [0.018, 0.012, 0.018]), sk, { rows: 4, cols: 8 });
+    for (const y of [0.2, 0.39]) collar(m('trim'), sk, r + 0.003, y, 0.018);
+    // the head: a core, six flanges standing out of it (one bent on a mace that has done its work), a spike on top
+    cyl(m('head'), xf([0, 0.47, 0]), 0.02, 0.022, 0.11, sk, 8);
+    for (let k = 0; k < 6; k++) cut(m('head'), sk, [[0.012, 0.415], [0.04, 0.44], [0.052, 0.475], [0.04, 0.51], [0.012, 0.525]], 0.008, { m: xf([0, 0, 0], [0, k * 60 * DEG + (worn >= 2 && k === 2 ? 0.25 : 0), 0]) });
+    cyl(m('trim'), xf([0, 0.545, 0]), 0.002, 0.011, 0.04, sk, 6);
+  },
+});
+
+reg({
+  id: 'truncheon',
+  label: 'Truncheon',
+  about: 'A turned wooden truncheon of 42 cm with a ribbed grip and a wrist cord. `Attack` (preferred).',
+  kind: 'weapon',
+  ages: ['historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Stick', color: '#3a2a22', kind: 'plastic' }, grip: { label: 'Grip & cord', color: '#1f1814', kind: 'leather' } },
+  grip: 'handle',
+  build({ m, sk, hand }) {
+    const r = 0.0135 * hand;
+    sweep(m('main'), [-0.1, -0.05, 0.08, 0.2, 0.3, 0.335].map((y) => new Vector3(0, y, 0)), (f) => r * (f < 0.5 ? 1 : 1 + 0.5 * (f - 0.5)) * (f > 0.97 ? 0.7 : 1), sk, { cols: 8, caps: true });
+    bound(m('grip'), m('grip'), sk, r + 0.001, -0.085, 0.06, 6);
+    collar(m('grip'), sk, r + 0.006, 0.07, 0.012);
+    sweep(m('grip'), [new Vector3(0, -0.095, 0), new Vector3(0.02, -0.14, 0.01), new Vector3(0, -0.19, 0.02), new Vector3(-0.02, -0.14, 0.01), new Vector3(0, -0.095, 0)], 0.0022, sk, { cols: 4 });
+  },
+});
+
+reg({
+  id: 'dagger',
+  label: 'Dagger',
+  about: 'A double-edged dagger with a short cross: 24 cm of blade out past the thumb, its edges to the grip\'s +Z and -Z. `Stab`, `Slash`, `Attack` (preferred).',
+  kind: 'weapon',
+  ages: ['historic', 'wasteland'],
+  channels: { blade: { label: 'Blade', color: '#c3cace', kind: 'metal' }, hilt: { label: 'Guard & pommel', color: '#8d9399', kind: 'metal' }, grip: { label: 'Grip', color: '#3f2c20', kind: 'leather' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0125 * hand;
+    bound(m('grip'), m('hilt'), sk, r, -0.07, 0.058, 3);
+    ball(m('hilt'), xf([0, -0.083, 0], [0, 0, 0], [0.015, 0.014, 0.019]), sk, { rows: 4, cols: 8 });
+    box(m('hilt'), xf([0, 0.066, 0]), [0.02, 0.014, 0.085], sk);
+    cut(m('blade'), sk, [[-0.019, 0.073], [0.019, 0.073], [0.016, 0.22], [worn >= 3 ? 0.008 : 0, worn >= 3 ? 0.275 : 0.31], [-0.016, 0.22]], 0.0065, { m: EDGE });
+    cut(m('hilt'), sk, [[-0.004, 0.073], [0.004, 0.073], [0.002, 0.24], [-0.002, 0.24]], 0.0085, { m: EDGE });
+  },
+});
+
+reg({
+  id: 'sabre',
+  label: 'Sabre',
+  about: 'A curved single-edged sabre with a knuckle bow: 78 cm of blade out past the thumb, its edge to the grip\'s +Z, its point swept back. `Slash`, `Attack`, `Stab` (preferred).',
+  kind: 'weapon',
+  ages: ['historic'],
+  channels: { blade: { label: 'Blade', color: '#c3cace', kind: 'metal' }, hilt: { label: 'Guard', color: '#b79a54', kind: 'metal' }, grip: { label: 'Grip', color: '#241a15', kind: 'leather' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.013 * hand, back = (y: number) => -0.012 - 0.07 * ((y - 0.09) / 0.78) ** 2;
+    bound(m('grip'), m('hilt'), sk, r, -0.08, 0.07, 5);
+    // the bow, from the cross round the knuckles to the pommel
+    sweep(m('hilt'), [new Vector3(0, 0.078, -0.03), new Vector3(0, 0.08, 0.03), new Vector3(0, 0.06, 0.052), new Vector3(0, -0.03, 0.055), new Vector3(0, -0.075, 0.035), new Vector3(0, -0.092, 0.006)], () => [0.008, 0.004], sk, { cols: 4, up: new Vector3(1, 0, 0) });
+    ball(m('hilt'), xf([0, -0.092, -0.002], [0, 0, 0], [0.016, 0.014, 0.02]), sk, { rows: 4, cols: 8 });
+    // the blade: back and edge both curve away from the edge's side, to a point on the back
+    const ys = [0.085, 0.25, 0.42, 0.58, 0.72, 0.8], edge = ys.map((y, i) => [back(y) + 0.034 - 0.006 * (i / 5) - (worn >= 2 && i === 2 ? 0.004 : 0), y] as [number, number]);
+    cut(m('blade'), sk, [...edge, [back(0.87), 0.87], ...ys.slice().reverse().map((y) => [back(y), y] as [number, number])], 0.0065, { m: EDGE });
+  },
+});
+
+reg({
+  id: 'machete',
+  label: 'Machete',
+  about: 'A broad machete, heavy towards its tip: 47 cm of blade out past the thumb, its edge to the grip\'s +Z. For brush, and for a fight. `Slash`, `Attack` (preferred).',
+  kind: 'weapon',
+  ages: ['modern', 'wasteland'],
+  channels: { blade: { label: 'Blade', color: '#8d9399', kind: 'metal' }, edge: { label: 'Edge', color: '#c9d0d4', kind: 'metal' }, grip: { label: 'Grip', color: '#2b2e33', kind: 'plastic' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.013 * hand;
+    box(m('grip'), xf([0, -0.012, 0.002]), [0.024 * hand, 0.15, 0.034], sk);
+    for (const y of [-0.06, -0.01, 0.04]) cyl(m('edge'), xf([0, y, 0.002], [0, 0, 90 * DEG]), 0.0045, 0.0045, 0.027 * hand, sk, 6);
+    box(m('grip'), xf([0, -0.092, 0.008]), [r * 2, 0.014, 0.046], sk);
+    cut(m('blade'), sk, [[-0.016, 0.062], [0.016, 0.062], [0.024, 0.2], [0.036, 0.4], [0.034, 0.5], [0.006, 0.535], [-0.02, 0.5], [-0.018, 0.2]], 0.005, { m: EDGE });
+    cut(m('edge'), sk, [[0.016, 0.062], [0.024, 0.2], [0.036, 0.4], [0.034, 0.5], [0.006, 0.535], [0.012, 0.495], [0.026, 0.4 - (worn >= 2 ? 0.02 : 0)], [0.015, 0.2], [0.009, 0.062]], 0.0058, { m: EDGE });
+  },
+});
+
+reg({
+  id: 'greatsword',
+  label: 'Greatsword',
+  about: 'A two-handed sword: a long grip for both fists, a wide cross, 1.05 m of blade out past the thumb with its edges to the grip\'s +Z and -Z. `Smash` (preferred).',
+  kind: 'weapon',
+  ages: ['historic'],
+  channels: { blade: { label: 'Blade', color: '#c3cace', kind: 'metal' }, fuller: { label: 'Fuller', color: '#7d868c', kind: 'metal' }, hilt: { label: 'Guard & pommel', color: '#8d9399', kind: 'metal' }, grip: { label: 'Grip', color: '#4a2f22', kind: 'leather' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.014 * hand;
+    bound(m('grip'), m('hilt'), sk, r, -0.11, 0.17, 7);
+    lathe(m('hilt'), [[0, -0.16], [0.016, -0.156], [0.026, -0.136], [0.016, -0.114], [0, -0.11]], xf([0, 0, 0], [0, 0, 0], [0.8, 1, 1]), sk, { cols: 8 });
+    box(m('hilt'), xf([0, 0.182, 0]), [0.026, 0.022, 0.09], sk);
+    for (const s of [-1, 1]) {
+      box(m('hilt'), xf([0, 0.182 + 0.004, s * 0.095], [s * -6 * DEG, 0, 0]), [0.018, 0.016, 0.11], sk);
+      ball(m('hilt'), xf([0, 0.19, s * 0.15], [0, 0, 0], 0.013), sk, { rows: 4, cols: 6 });
+    }
+    cut(m('blade'), sk, [[-0.03, 0.193], [0.03, 0.193], [0.028, 0.7], [0.028 - (worn >= 2 ? 0.006 : 0), 0.74], [0.027, 0.78], [0.022, 1.13], [0, 1.24], [-0.022, 1.13]], 0.0085, { m: EDGE });
+    cut(m('fuller'), sk, [[-0.008, 0.193], [0.008, 0.193], [0.005, 0.86], [0, 0.9], [-0.005, 0.86]], 0.0105, { m: EDGE });
+  },
+});
+
+reg({
+  id: 'greataxe',
+  label: 'Great axe',
+  about: 'A two-handed war axe: one broad crescent blade 78 cm out past the thumb, its edge to the grip\'s +Z, a spike behind it and langets down the haft. `Smash` (preferred).',
+  kind: 'weapon',
+  ages: ['historic', 'wasteland'],
+  channels: { handle: { label: 'Haft', color: '#6e4a2a', kind: 'plastic' }, head: { label: 'Head', color: '#565b61', kind: 'metal' }, edge: { label: 'Edge', color: '#c9d0d4', kind: 'metal' }, grip: { label: 'Binding', color: '#3f2c20', kind: 'leather' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.016 * hand;
+    haft(m('handle'), sk, r, -0.13, 0.9, { swell: 1.2 });
+    bound(m('grip'), m('grip'), sk, r * 1.04, -0.1, 0.17, 8);
+    for (const s of [-1, 1]) box(m('head'), xf([s * (r * 0.82 + 0.001), 0.62, 0]), [0.004, 0.2, 0.016], sk);
+    cut(m('head'), sk, [[-0.03, 0.74], [-0.03, 0.82], [-0.09, 0.78], [-0.03, 0.76], [0.03, 0.75], [0.1, 0.68], [0.15, 0.62], [0.15, 0.94], [0.1, 0.88], [0.03, 0.83], [-0.03, 0.82]].slice(0, 10) as [number, number][], 0.03, { m: EDGE });
+    cut(m('edge'), sk, [[0.148, 0.615], [0.172, 0.66], [0.186, 0.74], [0.188 - (worn >= 2 ? 0.008 : 0), 0.79], [0.184, 0.84], [0.17, 0.905], [0.148, 0.945]], 0.011, { m: EDGE });
+    ball(m('head'), xf([0, 0.905, 0], [0, 0, 0], [0.02, 0.012, 0.022]), sk, { rows: 4, cols: 8 });
+  },
+});
+
+reg({
+  id: 'bat',
+  label: 'Bat',
+  about: 'A turned wooden bat of 80 cm, thick towards its end, with a taped grip and a knob: swung with both hands. `Smash` (preferred), `Attack`.',
+  kind: 'weapon',
+  ages: ['modern', 'wasteland'],
+  channels: { main: { label: 'Wood', color: '#c9a56a', kind: 'plastic' }, grip: { label: 'Tape', color: '#2b2e33', kind: 'felt' }, trim: { label: 'Ring & nails', color: '#8d9399', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.013 * hand, ys = [-0.1, 0.0, 0.14, 0.3, 0.45, 0.6, 0.675, 0.7], R = (y: number) => r + 0.02 * Math.min(1, Math.max(0, (y - 0.12) / 0.4)) ** 1.3;
+    sweep(m('main'), ys.map((y) => new Vector3(0, y, 0)), (f) => R(-0.1 + 0.8 * f) * (f > 0.97 ? 0.75 : 1), sk, { cols: 8, caps: true });
+    ball(m('main'), xf([0, -0.105, 0], [0, 0, 0], [r * 1.5, r * 0.7, r * 1.5]), sk, { rows: 4, cols: 8 });
+    bound(m('grip'), m('grip'), sk, r + 0.001, -0.09, 0.16, 9);
+    collar(m('trim'), sk, R(0.2) + 0.0015, 0.2, 0.012);
+    // a bat of the wasteland has nails through its end
+    if (worn >= 3) for (let k = 0; k < 5; k++) cyl(m('trim'), xf([0, 0.5 + 0.035 * k, 0], [0, k * 1.3, 90 * DEG]), 0.0025, 0.004, 0.11, sk, 5);
+  },
 });

@@ -20,7 +20,7 @@ export const collar = (sink: Sink, sk: Skin, r: number, y: number, h = 0.014): v
 reg({
   id: 'axe',
   label: 'Felling axe',
-  about: 'A long-hafted felling axe, held near the end of its haft: the head 60 cm out past the thumb, its edge to the grip\'s +Z. The other hand is further up the haft and slides down it as the blow falls. `Chop`.',
+  about: 'A long-hafted felling axe, held near the end of its haft: the head 60 cm out past the thumb, its edge to the grip\'s +Z. The other hand is on the haft beside the fist. `Chop`.',
   kind: 'tool',
   channels: { handle: { label: 'Haft', color: '#a9783f', kind: 'plastic' }, head: { label: 'Head', color: '#4c5157', kind: 'metal' }, edge: { label: 'Edge', color: '#c9d0d4', kind: 'metal' } },
   grip: 'handle',

@@ -328,7 +328,7 @@ reg({
 });
 
 /** A thing made standing up (a lathe's axis, a height) in the frame a hung thing has: what was up is -Z, and it stands `drop` under the fist. */
-const hung = (drop: number) => xf([0, 0, drop], [-90 * DEG, 0, 0]);
+export const hung = (drop: number) => xf([0, 0, drop], [-90 * DEG, 0, 0]);
 
 reg({
   id: 'kettle',
@@ -380,7 +380,7 @@ reg({
 });
 
 /** A bail: a hoop from an ear at the front of a rim to one at the back, `half` apart, up over the top to the fist, which is `rise` over the rim. */
-const bail = (half: number, rise: number, n = 14) =>
+export const bail = (half: number, rise: number, n = 14) =>
   Array.from({ length: n + 1 }, (_, i) => {
     const a = (i / n) * Math.PI, c = Math.cos(a), s = Math.sin(a);
     return new Vector3(0, half * Math.sign(c) * Math.pow(Math.abs(c), 0.8), rise * (1 - Math.pow(s, 0.6)));

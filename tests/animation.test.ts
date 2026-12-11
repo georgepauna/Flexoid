@@ -589,7 +589,7 @@ describe('things in hands', () => {
     expect(PROP_IDS).toEqual(describeProps().map((p) => p.id));
     expect(describeProps().find((p) => p.id === 'cup')).toMatchObject({ grip: 'handle', fingers: false, channels: { main: { kind: 'metal' } } });
     // what has a bail says that it hangs
-    expect(describeProps().filter((p) => p.hangs).map((p) => p.id)).toEqual(['bucket', 'basket', 'lantern']);
+    expect(describeProps().filter((p) => p.hangs).map((p) => p.id)).toEqual(['bucket', 'basket', 'lantern', 'suitcase', 'briefcase', 'shoppingbag', 'toolbox', 'jerrycan']);
     // in a colour of the caller's, and the other way round for the other hand
     const colour = (g: Group, name: string) => ((g.getObjectByName(name) as Mesh).material as MeshStandardMaterial).color.getHex();
     expect(colour(makeProp('pen', { colors: { main: '#aa2222' } }), 'pen_main')).not.toBe(colour(makeProp('pen'), 'pen_main'));
@@ -1043,7 +1043,7 @@ describe('things in hands', () => {
 
   it('carries a pail at the side, clear of the leg, and lets it hang straight down over any gait', () => {
     const down = (o: Object3D) => new Vector3(0, 0, 1).applyQuaternion(o.getWorldQuaternion(new Quaternion())).angleTo(new Vector3(0, -1, 0)) / DEG;
-    expect(CLIP_INFO.CarryHung).toMatchObject({ group: 'Act', loop: true, gesture: 'R', sized: true, hands: { R: { prop: 'bucket', grip: 'handle', hangs: true, also: ['basket', 'lantern', 'kettle'] } } });
+    expect(CLIP_INFO.CarryHung).toMatchObject({ group: 'Act', loop: true, gesture: 'R', sized: true, hands: { R: { prop: 'bucket', grip: 'handle', hangs: true, also: expect.arrayContaining(['basket', 'lantern', 'kettle', 'suitcase']) } } });
     for (const config of [{}, { age: 'child' }, { body: { height: 1.98 }, build: 'heavy' }] as FlexoidConfig[]) {
       const f = new Flexoid(config, { faceResolution: 64 }), who = `${f.getBody().height} m`;
       const [pail] = f.propsFor('CarryHung');
