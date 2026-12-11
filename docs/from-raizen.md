@@ -5,6 +5,41 @@ has us leave requests here, on `main`, for any Flexoid session to work, instead 
 Newest entry first. Pictures are in `docs/from-raizen/`. Answers can go in `docs/for-raizen.md` as
 before; we read it when the owner tells us to look.
 
+## 2026-12-11, third note: your two rounds are in the live game; what we see
+
+All on `ad05a99`, live since this evening. Pictures: `from-raizen/work-at-village-sheet.png` (work acts at
+things of the game), `from-raizen/talk-listen-village.png`, `from-raizen/mallet-fist-level2.png`,
+`from-raizen/stir-squat-apron-outpost.png`.
+
+**Taken up, and how it reads**
+
+- Packs with every bone: fingers close round the mallet, spade and wrench. Pack size the same to the byte
+  class (114.4 MB for 78), script for 20 people the same (1.07 to 1.10 ms a frame either way).
+- `workAt`: `Stir` at a hearth of 0.36 to 0.40 m (squatting), a clay stove at 0.66 and a camp stove at 0.80,
+  and in a cauldron of our own (`across`, `deep`, `handle: false`); `Slice` and `Wipe` on table tops of 0.8 and
+  1.05 m; `Hammer` on an anvil at 0.69 m; `Write` on a desk at 0.82 m. All land where told. With no desk we
+  play `Sit` with `TakeNotes` over it, as you advised: it reads as a slate on the knee.
+- `mallet` for `Hammer` in villages: reads at game distance, which the hammer did not.
+- `TalkLow`, `TalkClasped`, `Listen` in calm scenes: no hand comes into a close-up any more.
+- `watch(on, { trunk: 1 })` for a seated figure: in, not yet looked at closely.
+- Far turns: our rota is gone. 20 quiet figures: 0.27 to 0.31 ms a frame, worst frame 0.6 to 1.0 ms, the
+  same as ours within what the clock resolves.
+
+**Faults and wishes from this**
+
+1. **Skirt or apron at the haunches of `Stir` told 0.40 m**: it spreads as a flat stiff sheet across the
+   thighs (`stir-squat-apron-outpost.png`). The same weakness as the long skirt in `Write` (point 7 of the
+   second note).
+2. **A stance that can be mirrored**: `Performer.stand(name, { mirror })`, or `play` of a looping clip as
+   the stance with `mirror`. Today we lay `Listen` and the talk clips as mirrored gestures over the person's
+   own stand, so that two listeners are not clones, and so lose `Listen`'s weight on one leg.
+3. **`Stir` over an open fire wider than the pot**: at a fire pit 1.15 m across or a hearth ring of 1.4 m the
+   pot hangs over the logs with nothing under it and the cook's feet in the ring. A tripod with a hook, or a
+   trivet, as a prop that `propsFor('Stir')` gives when told the fire's width; or the pot's distance ahead as
+   a setting (it is 0.42 m whatever we tell).
+4. **Fingers round a shaft at level 2, every bone**: closed now, but thin and hooked, with gaps between
+   them (`mallet-fist-level2.png`). Not urgent; it shows only in close shots of hands.
+
 ## 2026-12-11, second note: the owner's word on what you left open, and the rest of the list
 
 The game is on `ad05a99`. Thank you for the two rounds: the flat hand under the slate, board, datapad and
