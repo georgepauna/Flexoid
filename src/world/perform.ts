@@ -232,6 +232,8 @@ export interface PerformerOptions {
   root?: Object3D;
   /** How it stands when it has nothing else to do. Default Idle. */
   stance?: ClipName;
+  /** The stance the other way round, left for right (`stand(name, { mirror })`): the weight on the other leg, so that two who stand alike are not one figure twice. Default: as the character plays the clip. */
+  mirror?: boolean;
   /** Plays a clip, where something stands between this and the flexoid. Default: `flexoid.play`. */
   play?: (name: ClipName, opts: PlayOptions) => AnimationAction | null;
 }
@@ -783,6 +785,9 @@ export class Performer {
   /** Gestures that say when they are done. */
   private gestured: { action: AnimationAction; then: () => void; fade: number; t: number }[] = [];
   private upright: ClipName = 'Idle';
+  /** Which way round the stance is played, and the one it stands in again when it gets up: left for right, or not, or as the character plays the clip. */
+  private flipped: boolean | undefined;
+  private uprightFlipped: boolean | undefined;
   private shift: { from: Vector3; to: Vector3; t: number; len: number; then: (() => void) | null } | null = null;
   /** The seat being drawn in or pushed back with its sitter on it (from and to how far in), and how far in it is now, 0 to 1 of its `tuck`. */
   private hitch: { by: Vector3; from: number; to: number; done: number; t: number; len: number; then: (() => void) | null } | null = null;
@@ -842,6 +847,7 @@ export class Performer {
   constructor(readonly cast: Cast, readonly flexoid: Flexoid, opts: PerformerOptions = {}) {
     this.root = opts.root ?? flexoid.object;
     this.stance = opts.stance ?? 'Idle';
+    this.flipped = opts.mirror;
     const play = opts.play ?? ((name, o) => flexoid.play(name, o));
     this.clip = (name, o) => (this.makeUp(), play(name, o));
     this.feet = new Planter(flexoid, cast.terrain);
@@ -850,11 +856,19 @@ export class Performer {
     this.firm = { ...flexoid.firmly };
     flexoid.firmly.L = flexoid.firmly.R = true;
     // (the legs come to a stand in this one's own stance)
-    this.legs = new Locomotion(flexoid, { play: (name, o) => this.clip(name === 'Idle' ? this.stance : name, o) });
+    this.legs = new Locomotion(flexoid, { play: (name, o) => (name === 'Idle' ? this.clip(this.stance, this.asStood(o)) : this.clip(name, o)) });
     this.room = { at: this.root.position, radius: 0.28, height: 1.75, going: new Vector3(), mass: 70 };
     this.met = cast.rooms.add(this.room, this);
     this.met.planted = true;
-    this.clip(this.stance, { fade: 0 });
+    this.rest(0);
+  }
+
+  /** The stance played: the way round it was asked for (`stand`). */
+  private rest(fade: number): AnimationAction | null {
+    return this.clip(this.stance, this.asStood({ fade }));
+  }
+  private asStood(o: PlayOptions): PlayOptions {
+    return this.flipped === undefined ? o : { ...o, mirror: this.flipped };
   }
 
   /** Where it stands: the root's own place, to read and to set. */
@@ -926,7 +940,7 @@ export class Performer {
     // (off a seat at a stroke, standing: what it sat on is left as it is, for the scene to put back)
     this.forsake(true);
     this.drawn.set(0, 0, 0);
-    if (this.seat || this.rising) (this.seat = null), (this.fixed = false), (this.stance = this.upright), this.clip(this.stance, { fade: 0 });
+    if (this.seat || this.rising) (this.seat = null), (this.fixed = false), (this.stance = this.upright), (this.flipped = this.uprightFlipped), this.rest(0);
     this.sitsOn = this.going = null;
     this.owed = false;
     this.free = [];
@@ -984,18 +998,24 @@ export class Performer {
     return { x: seat.at.x - (c.seat[0] * co + c.seat[2] * s) + s * step, z: seat.at.z - (-c.seat[0] * s + c.seat[2] * co) + co * step, yaw: seat.yaw };
   }
 
-  /** How it stands (or sits, or lies) from now on when it has nothing else to do: a clip that loops. */
-  stand(name: ClipName, fade = 0.35): this {
+  /**
+   * How it stands (or sits, or lies) from now on when it has nothing else to do: a clip that loops. `mirror` has it the
+   * other way round, left for right (the weight of `Listen` on the other leg, so that two who listen are not one
+   * figure twice), or not (`false`); left out, as the character plays the clip. A number is the `fade`.
+   */
+  stand(name: ClipName, opts: number | { fade?: number; mirror?: boolean } = {}): this {
+    const { fade = 0.35, mirror } = typeof opts === 'number' ? { fade: opts } : opts;
     // (getting up: it is how it stands once it is up)
-    if (this.rising) this.upright = name;
+    if (this.rising) (this.upright = name), (this.uprightFlipped = mirror);
     if (this.seat && this.rising) return this;
-    // (sitting down: it is how it sits once down, and the sitting down goes on)
-    if (this.seat && this.part?.down) return (this.stance = name), this;
     this.stance = name;
+    this.flipped = mirror;
+    // (sitting down: it is how it sits once down, and the sitting down goes on)
+    if (this.seat && this.part?.down) return this;
     if (this.state === 'still' || this.state === 'acting') {
       this.part = null;
       this.state = 'still';
-      this.clip(name, { fade });
+      this.rest(fade);
     }
     return this;
   }
@@ -1004,11 +1024,11 @@ export class Performer {
    * Play a clip out with the whole body, and go back to the stance when it is done; a clip that ends in another
    * (`CLIP_INFO[name].into`: a draw into its guard) goes on into that and stays in it until told something else. `hold` stays in the clip's last pose.
    * A clip that loops (`CLIP_INFO[name].loop`: `Wave`, `Talk`, `Write`) is not played out: it becomes the stance
-   * (`stand`), `null` is given back and `then` is never called. `loop: false` plays it once round as any other clip.
+   * (`stand`, the other way round with `mirror`), `null` is given back and `then` is never called. `loop: false` plays it once round as any other clip.
    * Arms and a head over whatever the legs do are a gesture: `flexoid.gesture`.
    */
   play(name: ClipName, opts: PlayOptions & { hold?: boolean; then?: () => void } = {}): AnimationAction | null {
-    if (opts.loop ?? CLIP_INFO[name].loop) return this.stand(name, opts.fade), null;
+    if (opts.loop ?? CLIP_INFO[name].loop) return this.stand(name, { fade: opts.fade, mirror: opts.mirror }), null;
     this.halt(false);
     this.after = opts.then ?? null;
     const action = this.clip(name, opts);
@@ -1079,7 +1099,7 @@ export class Performer {
       return this;
     }
     const seat = pick ? this.seatOf(pick.thing, pick.index, this.mine) : (on as Seat), root = this.under(seat, new Vector3());
-    const down = () => ((this.seat = seat), (this.sitsOn = pick), (this.going = null), (this.fixed = true), this.slide.set(0, 0, 0), this.stance !== 'Sit' && (this.upright = this.stance), (this.stance = 'Sit'));
+    const down = () => ((this.seat = seat), (this.sitsOn = pick), (this.going = null), (this.fixed = true), this.slide.set(0, 0, 0), this.stance !== 'Sit' && ((this.upright = this.stance), (this.uprightFlipped = this.flipped)), (this.stance = 'Sit'), (this.flipped = undefined));
     if (opts.now) {
       // (put back on what it sits on, that stays as far in as it is: a thing, or the same seat that is part of nothing)
       const same = pick ? pick.thing === this.sitsOn?.thing : on === this.seat && !this.sitsOn;
@@ -1103,10 +1123,10 @@ export class Performer {
       if (action) (this.part = { action, name: 'SitDown', hold: false, down: true }), (this.state = 'acting');
       // (where there is no clip to sit down with, it sits as it slides back onto the seat, and is down once there)
       // (and down, as it was asked to sit meanwhile, `stand`: with no clip to sit down with, it is so already)
-      const seated = () => (action && this.stance !== 'Sit' && this.clip(this.stance, { fade: 0.3 }), this.draw(1, opts.then));
+      const seated = () => (action && this.stance !== 'Sit' && this.rest(0.3), this.draw(1, opts.then));
       this.shift = { from: this.at.clone(), to: root, t: 0, len: 0.2, then: action ? null : () => this.after === seated && this.finish() };
       this.after = seated;
-      if (!action) this.clip(this.stance, { fade: 0.2 });
+      if (!action) this.rest(0.2);
     };
     // (one that is led was brought before the seat by whoever leads it)
     if (this.led) return this.halt(false), sitDown(), this;
@@ -1140,9 +1160,10 @@ export class Performer {
         this.seat = this.sitsOn = null;
         this.drawn.set(0, 0, 0);
         this.stance = this.upright;
+        this.flipped = this.uprightFlipped;
         this.free = this.against(to);
         this.goal.copy(to);
-        this.clip(this.stance, { fade: 0.25 });
+        this.rest(0.25);
         // (one that is led stands there until it is led on)
         if (this.led) this.led.to.copy(to), (this.led.yaw = this.yaw), this.led.going.set(0, 0, 0);
         this.shift = { from: this.at.clone(), to, t: 0, len: 0.25, then: () => ((this.fixed = false), this.feet.reset(), (this.rising = null), r.then?.()) };
@@ -1344,7 +1365,7 @@ export class Performer {
     this.legs.reset();
     this.legs.stride = 1;
     if (this.led) this.led.legs = this.led.action = null;
-    if (stand && was !== 'still') this.clip(this.stance, { fade: 0.25 });
+    if (stand && was !== 'still') this.rest(0.25);
     return this;
   }
 
@@ -1771,7 +1792,7 @@ export class Performer {
     // (and is let into what it stands right up against, as one sent there is)
     this.free = this.against(this.at);
     this.goal.copy(this.at);
-    this.clip(this.stance, { fade: 0 });
+    this.rest(0);
   }
   /**
    * @internal out of the cast: what it does it stops doing, and the eyes, the hands, the arms, the head, the trunk and
@@ -1823,7 +1844,7 @@ export class Performer {
     this.spin = this.then = null;
     this.state = 'still';
     if (then) return void then();
-    if (stepped) this.clip(this.stance, { fade: 0.25 });
+    if (stepped) this.rest(0.25);
     this.finish();
   }
 
@@ -1904,7 +1925,7 @@ export class Performer {
       st.legs = legs;
       st.action = null;
       // (the legs come to a stand by themselves where they were a gait's, if the gait has not yet)
-      if (!legs && (was !== 'gait' || this.legs.gaits.includes(this.legs.clip as ClipName))) this.clip(this.stance, { fade: 0.25 });
+      if (!legs && (was !== 'gait' || this.legs.gaits.includes(this.legs.clip as ClipName))) this.rest(0.25);
       if (was === 'gait') this.legs.reset();
       if (legs && legs !== 'gait') st.action = this.clip(legs, { fade: 0.22 });
     }
@@ -2002,7 +2023,7 @@ export class Performer {
         this.part = null;
         this.state = 'still';
         if (into && CLIP_INFO[into]) this.clip(into, { fade: 0.1 });
-        else if (!p.hold && !CLIP_INFO[p.name].holds) this.clip(this.stance, { fade: 0.3 });
+        else if (!p.hold && !CLIP_INFO[p.name].holds) this.rest(0.3);
         this.finish();
       }
     }
@@ -2095,7 +2116,7 @@ export class Performer {
     this.legs.reset();
     const by = face === null ? 0 : wrap(this.heading(face) - this.yaw);
     // (a turn round has its own clip, and the stance comes after it; a shuffle is done standing)
-    if (Math.abs(by) < SHUFFLE) this.clip(this.stance, { fade: 0.3 });
+    if (Math.abs(by) < SHUFFLE) this.rest(0.3);
     if (face !== null) this.turnBy(by, null);
     else this.finish();
   }

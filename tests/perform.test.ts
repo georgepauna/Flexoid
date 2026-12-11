@@ -2157,6 +2157,56 @@ describe('things the scene has, and what the cast tells of them', () => {
     ben.flexoid.dispose();
   });
 
+  it('stands the other way round where asked, and again after a walk, a clip played out and a seat', () => {
+    const couch = handled(new Object3D(), { seats: [{ at: [0, 0.45, 0] }] });
+    const cast = new Cast({ terrain: solidWorld([{ on: couch, at: [0, 0, -0.1], size: [0.8, 0.45, 0.7] }]) });
+    const f = new Flexoid({}), plays: [string, boolean | undefined][] = [];
+    const ann = cast.add(f, { play: (name, o) => (plays.push([name, o.mirror]), f.play(name, o)) }), ben = cast.add(new Flexoid({}), { stance: 'Listen', mirror: true });
+    couch.position.set(0, 0, -2);
+    ann.place(0, 0, 0);
+    ben.place(2, 0, 0);
+    // how far to its left the hips are of the middle between the feet: the leg the weight is on
+    const lean = (p: Performer) => (p.root.updateMatrixWorld(true), p.root.worldToLocal(bone(p, 'Hips')).x - (p.root.worldToLocal(bone(p, 'LeftFoot')).x + p.root.worldToLocal(bone(p, 'RightFoot')).x) / 2);
+    const way = () => plays.filter(([name]) => name === ann.stance).map(([, mirror]) => mirror);
+    // two who listen, one of them the other way round: the weight of each on the other leg
+    ann.stand('Listen', 0);
+    run(cast, 1, undefined, true);
+    expect(Math.abs(lean(ann)), 'Listen stands on one leg').toBeGreaterThan(0.01);
+    expect(lean(ann) + lean(ben)).toBeCloseTo(0, 2);
+    expect(way()).toEqual([undefined]);
+    ann.stand('Listen', { mirror: true, fade: 0 });
+    run(cast, 1, undefined, true);
+    expect(lean(ann) * lean(ben)).toBeGreaterThan(0.01 * 0.01);
+    expect(f.mixer.existingAction(f.getClip('Listen', true))?.isRunning()).toBe(true);
+    // and so it stands again after a walk, a clip played out, a turn on the spot, and a seat it got up from
+    plays.length = 0;
+    ann.goTo(0, 1.5);
+    run(cast, 10);
+    ann.play('Nod');
+    run(cast, 10);
+    ann.turnTo(1.2);
+    run(cast, 10);
+    expect(ann.flexoid.playing).toBe('Listen');
+    expect(way().length).toBeGreaterThan(1);
+    expect(way().every((mirror) => mirror === true)).toBe(true);
+    ann.sit(couch);
+    run(cast, 15);
+    expect([!!ann.seat, ann.stance]).toEqual([true, 'Sit']);
+    plays.length = 0;
+    ann.rise();
+    run(cast, 15);
+    expect([ann.seat, ann.stance, ann.flexoid.playing]).toEqual([null, 'Listen', 'Listen']);
+    expect(way().at(-1)).toBe(true);
+    // a clip that loops, played, is the stance: the other way round too; and as the character plays it where nothing is said
+    plays.length = 0;
+    ann.play('Wait', { mirror: true, fade: 0 });
+    expect([ann.stance, plays.at(-1)]).toEqual(['Wait', ['Wait', true]]);
+    ann.stand('Wait', { mirror: false });
+    expect(plays.at(-1)).toEqual(['Wait', false]);
+    ann.stand('Wait', 0.2);
+    expect(plays.at(-1)).toEqual(['Wait', undefined]);
+  });
+
   it('a seat turned on a thing that is mirrored faces the way it is turned there; a way to sit asked for as it sits down is how it sits once down', () => {
     const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), scene = new Object3D();
     const couch = handled(new Object3D(), { seats: [{ at: [0, 0.45, 0], turn: 90 }] }), chair = handled(new Object3D(), { seats: [{ at: [0, 0.45, -0.05], tuck: 0.2 }] });

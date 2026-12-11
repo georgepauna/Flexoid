@@ -377,7 +377,7 @@ in for every flexoid's own `update`:
 | call | what it does |
 |---|---|
 | `place(x, z, yaw)` | there at a stroke |
-| `stand(name)` | how it stands, sits or lies from now on when it has nothing else to do (a looping clip; default `Idle`) |
+| `stand(name, { mirror, fade })` | how it stands, sits or lies from now on when it has nothing else to do (a looping clip; default `Idle`). `mirror: true` has it the other way round, left for right: the weight of `Listen` on the other leg, so two who stand alike are not one figure twice; it stands that way again after a walk, a clip played out and a seat. Left out, the stance is as the character plays the clip. `Cast.add(f, { stance, mirror })` starts it so, and `play` of a looping clip with `mirror` is the same call |
 | `play(name, { hold, then })` | a one-shot with the whole body, then the stance again; a clip with `CLIP_INFO.into` goes on into that and stays (the stance is kept for later); a looping clip (`Wave`, `Talk`, `Write`) is not played out: it becomes the stance as by `stand`, `null` comes back and `then` is never called, unless `loop: false`, which plays it once round |
 | `goTo(x, z, { pace, face, facing, care, straight, then })` | walks there round `cast.solids`, then turns to `face` (radians, or a `Sight`); with `facing` it faces `face` all the way and steps back or aside as the way lies (backing off someone, eyes on them), without turning round to set off; one who sits gets up first |
 | `turnTo(face, then)` | on the spot: under 14° a shuffle with no clip, more with `TurnLeft`/`TurnRight` once or several times, the yaw spread evenly over them; one who sits gets up first |

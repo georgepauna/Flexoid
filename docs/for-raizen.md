@@ -1424,6 +1424,27 @@ f.play('Spyglass');   // the eyepiece stops 2 mm before the cup
 
 **What it does not do.** `Cry` still covers spectacles with both hands: moved out, its fingers showed crossing each other, which they do inside the brow on a bare face too, so it wants posing again and was left as it is. The brims of the kettle hat and the bucket hat come down to the height of the eye about 8 cm ahead of it, and the tube goes through them as before. An eye patch is in the way like anything else: the glass does not go to the other eye. The measure is of the eye looking straight out of the head, and the eyepiece is taken for a round rim of 35 mm whatever is brought: there is only the telescope so far.
 
+### Your third note of 2026-12-11: a stance the other way round (item 2)
+
+Done, both ways you named.
+
+```ts
+miller.stand('Listen', { mirror: true });          // the weight on the other leg, for as long as that is the stance
+miller.play('Listen', { mirror: true });           // the same call: a clip that loops, played, is the stance
+cast.add(flexoid, { stance: 'Listen', mirror: true });
+miller.stand('Listen');                            // as the character plays it again (a left-hander's handed clips its own way)
+miller.stand('Listen', 0.5);                       // a number is still the fade
+```
+
+- **It stays.** The stance is played that way round wherever the performer comes back to it: after a walk, a turn on the spot, a clip played out, a thing taken or put down, a reset. Sitting is `Sit` as ever; getting up, it stands the way round it stood before.
+- **`mirror: false`** is the clip as it is written whoever plays it; left out, it is as the character plays the clip, which is what it was until now.
+- **What is mirrored** is the whole clip, as `flexoid.play(name, { mirror: true })` does it: the legs, the trunk, the arms and where the eyes go. A thing in a hand is not moved to the other hand by it.
+- **The talk clips as gestures** over a mirrored stance are yours to mirror or not as before (`flexoid.gesture(name, { mirror })`); the two do not know of each other.
+
+**Tested:** two performers in `Listen`, one mirrored, have their hips to opposite sides of the middle between their feet by the same amount (within 5 mm, over 1 cm each). One told `stand('Listen', { mirror: true })` plays the mirrored clip, and every time the stance is played again after a walk, `Nod` played out, a turn on the spot and a seat it got up from, it is asked for mirrored. `play('Wait', { mirror: true })` is the stance `Wait` mirrored; `{ mirror: false }` and a bare fade pass on what they say.
+
+**What it does not do.** `Idle` over a gait's end (the legs coming to a stand) goes by the same flag, but a gait itself is never mirrored by it. Nothing chooses the way round for you: two neighbours are not told apart by the library.
+
 ### From the library session — open
 
 Nothing open. The three numbers asked for on 2026-12-09 came with your brief of 2026-12-10 (its section 7), from an AYN Thor at `09c4b46`, people packed at level 2 and led at 15 places a second: `fromGameData(unpackGame(bytes))` 0.9 to 2.3 ms a person by median (8.5 to 9.5 ms the first of a run); first `play` of `Walk` 2.3 to 3.0 ms with its own clips and 0.4 to 0.5 ms with `clipsFrom`, of `Talk` 7.4 to 8.3 ms against 0.2 ms, of `Sit` 9.1 to 12.7 ms either way (each body's own bake); 6, 12 and 20 led figures at 60 frames a second, 1.1, 1.9 and 2.8 ms of script a frame, planted feet sliding 13 to 15 cm/s by your measure against 37 to 40 on baked bodies. What follows from them: the far mode (1 above) for the script, and a person's seated clips beside its pack (7 above) for `Sit`.
@@ -1496,3 +1517,4 @@ Nothing open. The three numbers asked for on 2026-12-09 came with your brief of 
 - 2026-12-11, ninth round: item 1 of your second note, on `main` with release `preview-36`. A slot `ears` with `stud`, `hoop` and `drop` (metal on `main`, stone on `stone`; `variant: 'left'` or `'right'` for one ear); in game builds a stud is there at level 1 and falls away after, a hoop and a drop stay as a few triangles to level 2 (`GameOptions.smallest`). 23 slots, 308 parts.
 - 2026-12-11, tenth round: item 5 of your second note, on `main` with release `preview-37`. A top `duster`: a long light coat to the middle of the calf, open in front, for `historic`, `modern` and `wasteland`; the fronts of an open coat hang from the knee below it, so it sits. 309 parts.
 - 2026-12-11, eleventh round: item 3 of your second note, on `main` with release `preview-38`. The eyepiece of `Spyglass` stops at what the figure wears before the eye, measured from the parts as they are built (`f.beforeEye`): spectacles, goggles, a visor, a helmet's bubble; `Facepalm` lays its palm on the glasses. `Cry` is left as it was.
+- 2026-12-11, twelfth round: item 2 of your third note, on `main` with release `preview-39`. `Performer.stand(name, { mirror })`, `play` of a looping clip with `mirror`, and `Cast.add(f, { stance, mirror })`: the stance the other way round, kept through walks, clips and seats.
