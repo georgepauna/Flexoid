@@ -379,7 +379,7 @@ in for every flexoid's own `update`:
 | `place(x, z, yaw)` | there at a stroke |
 | `stand(name)` | how it stands, sits or lies from now on when it has nothing else to do (a looping clip; default `Idle`) |
 | `play(name, { hold, then })` | a one-shot with the whole body, then the stance again; a clip with `CLIP_INFO.into` goes on into that and stays (the stance is kept for later); a looping clip (`Wave`, `Talk`, `Write`) is not played out: it becomes the stance as by `stand`, `null` comes back and `then` is never called, unless `loop: false`, which plays it once round |
-| `goTo(x, z, { pace, face, care, straight, then })` | walks there round `cast.solids`, then turns to `face` (radians, or a `Sight`); one who sits gets up first |
+| `goTo(x, z, { pace, face, facing, care, straight, then })` | walks there round `cast.solids`, then turns to `face` (radians, or a `Sight`); with `facing` it faces `face` all the way and steps back or aside as the way lies (backing off someone, eyes on them), without turning round to set off; one who sits gets up first |
 | `turnTo(face, then)` | on the spot: under 14° a shuffle with no clip, more with `TurnLeft`/`TurnRight` once or several times, the yaw spread evenly over them; one who sits gets up first |
 | `sit(on, { seat, pace, care, now, then, fail })` | walks to the front of a seat, turns its back to it and sits down (`SitDown` into `Sit`); `on` is a thing that says where it is sat on (`handled(chair, { seats })`; `seat`: which, default the nearest that is nobody else's) or a bare `Seat`; `now` seats it at a stroke (and `then` at once); a seat with `tuck` is then drawn in; `fail('taken')` where the seat is somebody else's |
 | `rise({ then })` | gets up (`StandUp`) to stand before the seat, having pushed a drawn-in one back first; told again while it gets up, only the `then` changes |
@@ -387,7 +387,7 @@ in for every flexoid's own `update`:
 | `seatFront(seat)` | where one stands to sit down on it (`x`, `z`, `yaw`): the place to lead it to before `sit` |
 | `halt()` | stops and stands |
 | `watch(sight, { head, chest, trunk, firm })` | eyes, head and chest on it until `watch(null)`; with `trunk` the upper body turns to it from the waist (one on a seat turned to whom it speaks with) |
-| `reach(hand, sight, { ease, turn, pole, wrist, grasp, by, then, fail })` | the hand goes there and stays until `reach(hand, null)`; `then` when it is there, `fail` in the frame it is sent if it cannot get there (it does not set out); on a thing that says where it is taken hold of, the hand goes to those spots and closes (`grasp: false`: to its origin, the hand as it is); `by`: a point of what the hand holds goes there in place of the hand (below) |
+| `reach(hand, sight, { ease, turn, pole, wrist, grasp, by, then, fail })` | the hand goes there and stays until `reach(hand, null)`; `turn` is how the hand lies there in the scene (a quaternion, or a function asked each frame: `handTurn(hand, fingers, back)` makes one from the way the fingers run and the way the back of the hand faces, so a palm laid to one's own jaw goes with the head), and without one the hand keeps the turn its clip gives it; `then` when it is there, `fail` in the frame it is sent if it cannot get there (it does not set out); on a thing that says where it is taken hold of, the hand goes to those spots and closes (`grasp: false`: to its origin, the hand as it is); `by`: a point of what the hand holds goes there in place of the hand (below) |
 | `point(hand, sight, { ease, hand, palm, then, fail })` | the arm out from the shoulder towards it, however far off, the forefinger along the way (`hand: 'open'`: the flat hand, as one shows a way; `palm: 'in'`: the thumb up), until `point(hand, null)`; it follows a thing that moves and a body that turns (below) |
 | `take(hand, thing, { ease, look, hold, now, keep, way, by, then, fail })` | the hand goes to the thing, closes on it (`f.hold`) and comes back with it, drawing it out along `way` first where it would catch; `now`: in the hand at a stroke; `keep`: how it is held while it is (below); one already in that hand: the hand comes back from whatever it was doing, and `then` at once |
 | `put(hand, sight, { ease, look, onto, turn, lie, face, then, fail })` | the hand takes what it holds there, lets go and comes back; the thing stays in what it is in (or is left in `onto`), on its `base` and the right way up if it says so, or laid one of the ways it `lies`, its side turned to `face` |
@@ -412,7 +412,14 @@ begins, of the hands and gestures once the arms are laid on. A command that is o
 on its way, a `halt`, the same hand sent elsewhere, getting up while it sits down or plays a clip, `cast.reset`) drops the `then` of the one it replaces, even one
 already due in the same frame. A `then` may take one of the cast out or add one: the others still have their frame.
 A clip or a gesture that is baked again under it (`setBody`) goes on, and so does what is to be said of it. A frame of no time (`cast.update(0)`, a game that is
-paused) moves nothing on and calls nothing.
+paused) moves nothing on and calls nothing: no bone and no thing in a hand is anywhere but where the frame before
+left it, and played on, the scene is where it would have been. What that takes is the same in every layer: nothing
+that eases is there at a stroke because no time went by (a foot's lift, the body's sink, the head a camera follows),
+what a frame works out late is not used early by the next (the planter's shuffle, the fingers' shape, where the trunk
+leant to), nobody meets anybody, and a solve that is given the frame before as its start (`handTo`'s `near` with
+`most` 0) comes to the frame before. The one thing a paused frame does begin is a command told at the very end of
+the frame before it (in a `then`). `npx tsx scripts/dev/scene-run.ts name --pause` pauses a scene every 0.7 s and
+lists what moved.
 
 A hand can be sent where it does not get to, and says so before it sets out. In the frame it is sent it is asked,
 with the same arm and the same lean of the trunk that would take it there, whether it can: of the place (the hand
@@ -737,9 +744,16 @@ millimetres and follows a place that moves.
   short of, and on the way to the far side of the body the hand goes round by the front.
 - A hand that has more than a quarter turn to go round its shoulder (from hanging to over the head, or behind it)
   goes by an arc at arm's length, by the front, and to a place behind the body over its own shoulder: not straight
-  there, close past the shoulder, where an arm has no room to fold.
-- The elbow swings to a new side no faster than 8 rad/s (`near`, `most`): where the nearest side the shoulder has is
-  far round from the last, it swings there over some frames and does not jump.
+  there, close past the shoulder, where an arm has no room to fold. It goes along that arc at an even pace, as much
+  of the turn as the reach is eased in: the middle of the arc is drawn close past the shoulder, and gone along by
+  the reach's weight alone a hand let go from behind the head came down half a metre in one frame.
+- The elbow swings to a new side no faster than 8 rad/s (`handTo`'s `near` and `most`: the side it was on in the frame
+  before, as `elbowOf` said after that frame's solve, and how far round it may be in this one): where the nearest side
+  the shoulder has is far round from the last, it swings there over some frames and does not jump. It is the whole
+  solve that is held to it, not each pass: the arm is solved free, and where that has the elbow too far round, again
+  with the elbow where it gets to (`reachTo`'s `pin`). An arm at rest is then the same arm at any frame rate. The arm
+  that is seen goes on from the arm that was seen: of one that keeps a thing as the scene has it (`keep`) that is the
+  second solve, and in the frame that stops, the first goes on from where the second had the elbow.
 
 What `reachTo` and `handTo` give back is how far the grip is from the place after all that, the wrist's own range
 included: the one number the acting layer asks, before a hand sets out and once it has arrived. `forced.most` says how

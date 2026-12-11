@@ -2,7 +2,7 @@ import { Bone, Object3D, Quaternion, Vector3 } from 'three';
 import type { BoneName } from '../core/bones';
 import type { Rig } from '../core/rig';
 import { Contact, FLAT, onTread, Stairs, Terrain } from './contact';
-import { clipsOwn, forget, leg, shiftBone, Side, stepped, stepTo } from './legs';
+import { clipsOwn, forget, leg, shiftBone, Side, stepped, stepTo, stillOurs } from './legs';
 
 /** What a `Planter` needs of a character: a `Flexoid` is one. */
 export interface Planted {
@@ -98,6 +98,8 @@ export class Planter {
   private touched = false;
   private reach = [1, 1];
   private yaw = 0;
+  /** Where the body stood when the feet were last decided. */
+  private stood = new Vector3();
 
   constructor(private f: Planted, public terrain: Terrain = FLAT) {
     this.hips = f.getBone('Hips');
@@ -157,6 +159,15 @@ export class Planter {
 
   update(dt: number): void {
     const f = this.f, root = f.object, K = f.rig.K;
+    root.updateWorldMatrix(true, false);
+    const floor = root.getWorldPosition(P).y, rx = P.x, rz = P.z;
+    const m = root.matrixWorld.elements, yaw = Math.atan2(m[8], m[10]);
+    // A frame of no time (a game that is paused) decides nothing and lays nothing again: the feet are as the frame
+    // before left them, and so is what is known of them. Unless the body has been put somewhere since, or a clip has
+    // written the legs: those are found where they now are.
+    const fresh = this.feet.some((foot) => !foot.known);
+    if (dt <= 0 && !fresh && P.equals(this.stood) && yaw === this.yaw && (!this.touched || (stillOurs(this.hips) && this.feet.every((foot) => foot.bones.every(stillOurs))))) return;
+    this.stood.copy(P);
     if (this.touched) {
       clipsOwn(this.hips);
       for (const foot of this.feet) for (const bone of foot.bones) clipsOwn(bone);
@@ -164,19 +175,20 @@ export class Planter {
     this.contacts.length = 0;
     // switched off, the feet are let go of over a moment, not at a stroke: they go to where the clip has them
     if (!this.on && !this.touched) return;
-    root.updateWorldMatrix(true, false);
     this.hips.updateWorldMatrix(true, false);
-    const floor = root.getWorldPosition(P).y, rx = P.x, rz = P.z;
-    const m = root.matrixWorld.elements, yaw = Math.atan2(m[8], m[10]);
     const ankle0 = f.rig.joints.LeftFoot.y * K, ball0 = f.rig.joints.LeftToes.y * K;
     const leash = this.leash * K, fade = dt > 0 ? Math.exp(-dt / 0.07) : 1;
     let any = false, low = Infinity, high = -Infinity;
+    // (what is eased is there at once in the first frame since it was put somewhere, whatever time that frame has)
+    const eased = (over: number) => (fresh ? 1 : dt > 0 ? 1 - Math.exp(-dt / over) : 0);
 
     for (const foot of this.feet) {
       const [upper, , ankle] = foot.bones;
       upper.updateWorldMatrix(false, true);
       ankle.getWorldPosition(A);
       foot.toes.getWorldPosition(T);
+      // (a foot picked up to be put down again is down in the frame its time is up, not in the one after)
+      if (foot.shuffle > 0) foot.shuffle -= dt;
       // down, by where the clip has it: the ball on the floor, or the heel on it with the toes still up
       const give = foot.down ? 0.022 : 0.012;
       const ball = T.y - floor < ball0 + give * K, heel = A.y - floor < ankle0 + (give + 0.012) * K;
@@ -243,7 +255,6 @@ export class Planter {
       } else {
         foot.off.x *= fade;
         foot.off.z *= fade;
-        if (foot.shuffle > 0) foot.shuffle -= dt;
       }
       foot.down = down;
       // the ground under it, and under where it is going, above the floor the clip stands on
@@ -251,7 +262,7 @@ export class Planter {
       let g = this.on ? this.terrain.ground(x, z, floor + 0.5 * K) - floor : 0;
       if (this.on && !down) g = Math.max(g, this.terrain.ground(T.x + foot.off.x + (T.x - A.x) * 0.6, T.z + foot.off.z + (T.z - A.z) * 0.6, floor + 0.5 * K) - floor);
       if (!isFinite(g) || g < -this.drop * K) g = 0;
-      foot.lift += (g - foot.lift) * (dt > 0 ? 1 - Math.exp(-dt / (g > foot.lift ? 0.04 : 0.09)) : 1);
+      foot.lift += (g - foot.lift) * eased(g > foot.lift ? 0.04 : 0.09);
       if (down) foot.lift = g;
       // let go with the toes still on the floor, it is taken off it first: a foot does not sweep the ground on its way forward
       if (dt > 0) foot.rise += ((foot.swing ? 0.02 * K : 0) - foot.rise) * (1 - Math.exp(-dt / (foot.swing ? 0.05 : 0.09)));
@@ -288,7 +299,7 @@ export class Planter {
     // let down a hand's breadth for a foot left behind, no more: past that the foot is dragged
     const drag = sink < even - this.give * K;
     sink = Math.max(sink, even - this.give * K);
-    this.sink += (sink - this.sink) * (dt > 0 ? 1 - Math.exp(-dt / 0.06) : 1);
+    this.sink += (sink - this.sink) * eased(0.06);
     if (Math.abs(this.sink) > 1e-5 * K) any = true;
     if (!any) {
       if (this.touched) for (const foot of this.feet) for (const bone of foot.bones) forget(bone);

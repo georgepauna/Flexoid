@@ -85,6 +85,7 @@ None of these break a build; they are things a close look will find.
 
 ### Things in hands
 
+- A hand sent behind the middle of the head (the right hand to a point behind the neck) gets there with its elbow on the inner side and swings it out afterwards, at the pace an elbow swings: for about a sixth of a second the hand is up to 11 cm off the place it had reached. The side the solver first takes there is one no shoulder has, and what would mend it is a way for such a reach that has the elbow out from the start. Nothing in the scenes reaches there.
 - The clips were drawn before anything was held in them. A grip track turns the tool, but the second hand of a two-handed swing (`Chop`, `Mine`, `Smash`, `Dig`) is only near the haft, not round it, and the hands do not slide along it.
 - A long gun lies in both hands, which in `AimRifle` and `FireRifle` points it about 30° to the right of where the character faces; aim the character, not the gun, or turn the grip yourself.
 - `Attack`, `Slash` and `Stab` turn a blade further than a wrist would: close up, the hilt sits askew in the fist.

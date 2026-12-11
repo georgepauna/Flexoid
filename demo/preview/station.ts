@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { ClipContacts, ClipName, FaceName, FlexoidConfig, GestureOptions, Sight } from '../../src';
-import { clearView, closeUp, handled, hanging, overShoulder } from '../../src';
+import { clearView, closeUp, handled, handTurn, hanging, overShoulder } from '../../src';
 import { at, Cue, faceOf, Place, Player, say, Shot, shot, Show } from './cues';
 import type { Staged } from './scenes';
 import { box, cyl, floor, group, lit, mat, StageSet, wall } from './set';
@@ -203,9 +203,10 @@ export class Station extends StageSet {
       pool.receiveShadow = true;
       root.add(pool);
     }
-    // a small case of ribbed metal, carried by its handle: the handle lies in the fist, the case on the handle's +Z
-    // side. It stands on its far end and lies flat on a side
-    handled(this.case, { grasps: [{ handle: [0, 0, 0], thick: 0.02, either: true, round: true, arc: 100 }], weight: [0, 0, 0.17], mass: 4, box: { at: [0, 0, 0.17], size: [0.09, 0.38, 0.27] }, base: [0, 0, 0.305], up: [0, 0, -1], lies: { flat: { base: [-0.045, 0, 0.17], up: [1, 0, 0] } }, spots: { front: [0.05, 0, 0.17] } });
+    // a small case of ribbed metal, carried by its handle in the right hand: the handle lies in the fist, the case on
+    // the handle's +Z side. A left hand that steadies it lies over its top corner, the fingers down its front and the
+    // thumb behind. It stands on its far end and lies flat on a side
+    handled(this.case, { grasps: [{ handle: [0, 0, 0], thick: 0.02, either: true, round: true, arc: 100, hand: 'R' }, { fingers: [0.044, -0.125, 0.05], thumb: [-0.044, -0.125, 0.075], palm: [0, 0, -1], flat: true, hand: 'L' }], weight: [0, 0, 0.17], mass: 4, box: { at: [0, 0, 0.17], size: [0.09, 0.38, 0.27] }, base: [0, 0, 0.305], up: [0, 0, -1], lies: { flat: { base: [-0.045, 0, 0.17], up: [1, 0, 0] } }, spots: { front: [0.05, 0, 0.17] } });
     this.case.add(
       box(SILVER, 0.084, 0.38, 0.27, 0, 0, 0.17), box(BLACK, 0.006, 0.384, 0.274, 0, 0, 0.17),
       boxes(SILVERDARK, [0.09, 0.135, 0.18, 0.225].flatMap((z): Box[] => [[0.006, 0.35, 0.02, 0.044, 0, z], [0.006, 0.35, 0.02, -0.044, 0, z]])),
@@ -214,7 +215,7 @@ export class Station extends StageSet {
       cyl(BLACK, 0.011, 0.011, 0.125, 0, 0, 0, 8),
     );
     // a pair of gloves, held by the cuffs
-    handled(this.gloves, { grasps: [{ handle: [0, 0, 0], thick: 0.022, either: true, round: true }] });
+    handled(this.gloves, { weight: [0, 0, 0.09], grasps: [{ handle: [0, 0, 0], thick: 0.022, either: true, round: true }] });
     this.gloves.add(boxes(LEATHER, [[0.022, 0.095, 0.11, 0.008, 0, 0.04], [0.02, 0.09, 0.105, -0.012, 0.006, 0.045], ...[-0.033, -0.011, 0.011, 0.033].map((y): Box => [0.02, 0.019, 0.075, 0.008, y, 0.13]), ...[-0.03, -0.01, 0.01, 0.03].map((y): Box => [0.018, 0.018, 0.07, -0.012, y + 0.006, 0.13])]));
     this.home(this.case, root, new THREE.Vector3(1.2, 0.6, -2.2));
     this.home(this.gloves, root, new THREE.Vector3(0, -3, 0));
@@ -347,7 +348,9 @@ export function station(set: Station): Staged {
   const B = (s: Show, who: string) => s.who[who].body;
   const face = (s: Show, who: string, name: FaceName | null, amount = 1) => ((e) => ((e.face = name), (e.amount = amount)))(s.who[who].actor.flex.expression);
   const gesture = (s: Show, who: string, name: ClipName | null, opts: GestureOptions & { mirror?: boolean; then?: () => void } = {}) => B(s, who).gesture(name, opts);
-  const watch = (s: Show, who: string, on: Sight | string | null, firm = false) => B(s, who).watch(typeof on === 'string' ? B(s, on) : on, { firm });
+  /** Who has their eyes on whom: the man who has come is two of the cast, and whoever watched the one watches the other from where they change over. */
+  const eyed: Record<string, string | null> = {};
+  const watch = (s: Show, who: string, on: Sight | string | null, firm = false) => ((eyed[who] = typeof on === 'string' ? on : null), B(s, who).watch(typeof on === 'string' ? B(s, on) : on, { firm }));
   /** Where each stands: Marcus against his pillar and off it, the one who comes before the next pillar (and under the lamp that is going, on his way). */
   const LEAN = { x: PILLAR.w / 2 + 0.16, z: PILLAR.z }, OFF = { x: 0.85, z: -0.3 }, HALT = { x: 4.4 - PILLAR.w / 2 - 0.34, z: PILLAR.z }, UNDER = { x: 7.3, z: 0.25 }, BENCH_X = 1.2;
   /** The fight: where he stands for it, his back a hand from the tiles; Marcus in his face; where Marcus nurses his hand; and where the other gets to on his way to the case. */
@@ -363,38 +366,48 @@ export function station(set: Station): Staged {
   const UNDER_IT = new THREE.Vector3(-0.25, -1, 0.2);
   /** Someone's left wrist, to look at. */
   const wrist = (s: Show, who: string): Sight => ((o) => () => s.who[who].actor.flex.getBone('LeftHand').getWorldPosition(o))(vec());
-  /** A point before someone's face, for a hand of their own: as far down as the nose (`0`) or the chin (`1`), `dx` to their left, and so far out. */
-  const onFace = (s: Show, who: string, down: number, dx = 0, out = 0.085): Sight => ((o) => () => {
+  /** A point before someone's face, for a hand of their own: as far down as the nose (`0`) or the chin (`1`), `dx` to their left (as it is now, where it moves), and so far out. */
+  const onFace = (s: Show, who: string, down: number, dx: number | (() => number) = 0, out = 0.085): Sight => ((o) => () => {
     const f = s.who[who].actor.flex;
-    return f.getBone('Head').localToWorld(o.copy(f.expression.eyeAt).lerp(f.mouthAt, 0.6 + 0.7 * down).setX(dx).setZ(o.z + out));
+    return f.getBone('Head').localToWorld(o.copy(f.expression.eyeAt).lerp(f.mouthAt, 0.6 + 0.7 * down).setX(typeof dx === 'number' ? dx : dx()).setZ(o.z + out));
   })(vec());
   /**
-   * She has the case to her chest: it rides her chest flat, its handle up, and her hands are laid over it, one above
-   * the other (as `tight` goes to 1, each further across, and the elbows come in).
+   * She has the case on her lap: it stands on her thighs, its handle up, her right hand on the handle and her left
+   * over its top corner. Drawn in (`close` to 1), it leans back against her. It goes with her hips and stands upright
+   * whatever her pelvis leans, sat back or bowed to get up (`LAP`: its foot from the hips, and how tall it is).
    */
-  const FLAT = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, -1, 0)));
-  let tight = 0;
-  const onCase = (y: number, z: number): Sight => ((o) => () => set.case.localToWorld(o.set(0.062, y * (1 - 0.55 * tight), z + 0.02 * Math.sign(y) * tight)))(vec());
-  const hug = (s: Show, ease = 0.4) => {
-    const e = B(s, 'evelyn'), chest = e.flexoid.getBone('Chest');
-    if (set.case.parent !== chest) {
-      s.cast.free(set.case);
-      chest.add(set.case);
-      set.case.position.set(0, 0.25, 0.14);
-      set.case.quaternion.copy(FLAT);
-    }
-    tight = 0;
-    e.reach('R', onCase(0.09, 0.21), { ease, grasp: false });
-    e.reach('L', onCase(-0.09, 0.11), { ease, grasp: false });
+  const UPRIGHT = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, -1, 0)));
+  const LAP = { foot: new THREE.Vector3(0, 0.026, 0.228), tall: 0.305 }, ACROSS = new THREE.Vector3(1, 0, 0), lapped = { on: false, close: 0 };
+  const lap = (s: Show) => {
+    const e = B(s, 'evelyn'), hips = e.flexoid.getBone('Hips'), drawn = new THREE.Quaternion().setFromAxisAngle(ACROSS, -0.12 * lapped.close);
+    // (how the hips are turned on her, undone)
+    const level = hips.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(e.root.getWorldQuaternion(new THREE.Quaternion()));
+    if (set.case.parent !== hips) (s.cast.free(set.case), hips.add(set.case));
+    set.case.position.set(0, LAP.tall, 0).applyQuaternion(drawn).add(LAP.foot).setZ(set.case.position.z - 0.035 * lapped.close).applyQuaternion(level);
+    set.case.quaternion.copy(level).multiply(drawn).multiply(UPRIGHT);
+  };
+  const hold = (s: Show, ease = 0.4) => {
+    const e = B(s, 'evelyn');
+    lapped.on = true;
+    lapped.close = 0;
+    lap(s);
+    e.reach('R', set.case, { ease });
+    e.reach('L', set.case, { ease });
   };
   /** And by its handle, hanging from her hand. */
   const inHand = (s: Show) => {
     const e = B(s, 'evelyn');
     e.reach('L', null, { ease: 0.2 });
     e.reach('R', null, { ease: 0.2 });
+    lapped.on = false;
     set.root.attach(set.case);
     e.take('R', set.case, { now: true, keep: hanging });
   };
+  /** How a hand of their own lies there: the way its fingers run and the way the back of it faces, as their head has them (x to their left, z out of the face). */
+  const lying = (s: Show, who: string, hand: 'L' | 'R', fingers: [number, number, number], back: [number, number, number]) => ((q, h, a, b) => () => {
+    s.who[who].actor.flex.getBone('Head').getWorldQuaternion(h);
+    return handTurn(hand, a.set(...fingers).applyQuaternion(h), b.set(...back).applyQuaternion(h), q);
+  })(new THREE.Quaternion(), new THREE.Quaternion(), vec(), vec());
   /** Lines said one after another, each when the one before is out: who, the words, what else happens as it begins, and the pause after it. No words: a beat that long. */
   type Line = [who: string, text: string, also?: ((s: Show) => void) | null, gap?: number];
   const talk = (s: Show, lines: Line[], then?: () => void, i = 0): void => {
@@ -432,10 +445,11 @@ export function station(set: Station): Staged {
       e.mood = 'neutral';
     }
     mib = 'man';
+    for (const who of Object.keys(eyed)) eyed[who] = null;
     power = 'on';
     B(s, 'marcus').place(LEAN.x, LEAN.z, HALF).stand('Lean', 0);
     B(s, 'evelyn').place(BENCH_X, ST.back + 1.1, 0).sit(set.seat!, { now: true });
-    hug(s, 0);
+    hold(s, 0);
     B(s, 'man').place(14.5, 0.6, -HALF).stand('Stand', 0);
     B(s, 'bare').place(-16.5, -2.1, HALF).stand('Stand', 0);
     hide(s, 'bare', true);
@@ -444,7 +458,7 @@ export function station(set: Station): Staged {
     for (const m of ['man', 'bare']) s.who[m].actor.flex.expression.mood = 'calm';
     watch(s, 'evelyn', DOWN);
     // the lamps and the clock go on as long as the scene does; a newspaper is blown along the platform
-    s.move(LENGTH, () => lamps(s));
+    s.move(LENGTH, () => (lamps(s), lapped.on && lap(s)));
     s.move(9, (u) => {
       const k = u * 9;
       set.paper.position.set(-6 + 7.5 * u, 0.02 + 0.16 * Math.abs(Math.sin(k * 2.1)) * (1 - u), 0.9 - 0.5 * u);
@@ -483,9 +497,10 @@ export function station(set: Station): Staged {
     talk(s, [
       ['marcus', 'Did we get it?', (s) => s.cut({ name: 'did we get it', from: [3.5, 0.7, 0.3], at: faceOf('marcus', 0.05), fov: 30 })],
       ['evelyn', 'Yes.', (s) => watch(s, 'evelyn', 'marcus')],
-      ['marcus', 'Good.', null, 0.5],
+      // (his hand comes down off his jaw before he gets up)
+      ['marcus', 'Good.', () => m.reach('R', null, { ease: 0.45 }), 0.5],
       // (up from the floor, and the back of a hand across his lip)
-      ['', '', (s) => (s.cut({ name: 'he gets up', from: [3.9, 1.3, 0.9], at: [2.1, 1.05, -1.6], fov: 38 }), m.reach('R', null, { ease: 0.3 }), m.stand('Idle'), m.play('GetUp', { at: 0.62, then: () => wipe(s) })), 3.4],
+      ['', '', (s) => (s.cut({ name: 'he gets up', from: [3.9, 1.3, 0.9], at: [2.1, 1.05, -1.6], fov: 38 }), m.stand('Idle'), m.play('GetUp', { at: 0.62, then: () => wipe(s) })), 3.4],
       ['marcus', "What's inside?", (s) => (watch(s, 'marcus', 'evelyn'), m.turnTo(B(s, 'evelyn')))],
       ['', '', (s) => (s.cut({ name: 'a long pause', frame: close('evelyn', { size: 'face', side: 16 }) }), face(s, 'evelyn', 'worried', 0.6)), 2.2],
       ['evelyn', "You really don't want to know."],
@@ -498,7 +513,10 @@ export function station(set: Station): Staged {
   const wipe = (s: Show) => {
     const m = B(s, 'marcus');
     face(s, 'marcus', 'wince', 0.7);
-    m.reach('R', onFace(s, 'marcus', 0.9, -0.05, 0.12), { ease: 0.35, grasp: false, pole: UNDER_IT, then: () => m.reach('R', onFace(s, 'marcus', 0.9, 0.04, 0.12), { ease: 0.3, grasp: false, pole: UNDER_IT, then: () => (m.reach('R', null, { ease: 0.45 }), face(s, 'marcus', null)) }) });
+    // (the back of the hand to the lip, its fingers across the mouth, and drawn along it in one move)
+    let dx = 0.01;
+    const done = () => (m.reach('R', null, { ease: 0.45 }), face(s, 'marcus', null));
+    m.reach('R', onFace(s, 'marcus', 0.55, () => dx, 0.05), { ease: 0.35, grasp: false, pole: UNDER_IT, turn: lying(s, 'marcus', 'R', [0.8, 0.55, 0.1], [0, 0.2, -1]), then: () => s.move(0.55, (u) => (dx = 0.01 - 0.07 * u), done) });
   };
   // ---- 5. dark ----
   const dark: Part = part([
@@ -510,7 +528,8 @@ export function station(set: Station): Staged {
       const m = B(s, 'marcus'), e = B(s, 'evelyn');
       for (const who of ['man', 'bare']) (hide(s, who, true), B(s, who).halt().place(who === 'man' ? -15.5 : -16.5, -2.1, HALF).stand('Stand', 0));
       m.halt().place(2.6, -1.55, 0.3).stand('SitGround', 0);
-      m.reach('R', onFace(s, 'marcus', 0.55, 0, 0.1), { ease: 0, grasp: false, pole: UNDER_IT });
+      // (a hand to his jaw: the palm on it, the fingers up along the cheek)
+      m.reach('R', onFace(s, 'marcus', 0.6, -0.09, -0.01), { ease: 0, grasp: false, pole: UNDER_IT, turn: lying(s, 'marcus', 'R', [-0.15, 0.95, -0.25], [-0.85, 0, 0.5]) });
       watch(s, 'marcus', 'evelyn');
       face(s, 'marcus', 'pain', 0.8);
       e.halt().place(1.7, -1.45, 0.7).stand('Idle', 0);
@@ -582,14 +601,16 @@ export function station(set: Station): Staged {
       face(s, mib, 'smug');
     });
     // he backs off it with his hand to him; the other has seen where the case is, and goes past him for it
-    s.wait(0.95, () => (m.reach('R', null, { ease: 0.3 }), m.goTo(BACK.x, BACK.z, { straight: true, face: x }), watch(s, 'marcus', mib), face(s, 'marcus', 'wince')));
+    s.wait(0.95, () => (m.reach('R', null, { ease: 0.3 }), m.goTo(BACK.x, BACK.z, { straight: true, face: x, facing: true }), watch(s, 'marcus', mib), face(s, 'marcus', 'wince')));
     s.wait(1.2, () => {
       watch(s, mib, set.case);
       s.cut({ name: 'he goes for it', from: [0.4, 1.5, 0.9], at: [2.0, 1.2, -1.5], fov: 46, shake: 0.05 });
       x.goTo(GRAB.x, GRAB.z, { pace: 1.8, straight: true, face: e, then: () => (x.point('R', set.case, { hand: 'open', palm: 'in', ease: 0.35 }), (there = true), meet()) });
     });
-    // she is up off the bench, and has the case by its handle
+    // she is up off the bench, the case come up with her as she bows to rise, and has it by its handle
     watch(s, 'evelyn', mib);
+    lapped.on = false;
+    e.flexoid.getBone('Chest').attach(set.case);
     e.rise({ then: () => {
       set.root.attach(set.case);
       e.reach('L', null, { ease: 0.25 });
@@ -605,12 +626,14 @@ export function station(set: Station): Staged {
   };
   // ---- 3. the one who has come for it ----
   let said = false, near = false;
+  /** Between someone's hands, and a little over them. */
+  const hands = (who: () => string, up = 0): Place => ((o, r) => (s: Show) => ((g) => g.L.getWorldPosition(o).lerp(g.R.getWorldPosition(r), 0.5).setY(o.y + up))(s.who[who()].actor.flex.grips))(vec(), vec());
   const gloves: Part = part([
-    // finger by finger, as one who has all night: seen begun, and seen done
-    [0, (s) => (s.cut({ name: 'the gloves', from: [2.75, 1.2, 0.35], at: () => s.who[mib].actor.flex.grips.L.getWorldPosition(vec()), fov: 20, lag: 0.3 }), gesture(s, mib, 'GlovesOff'), watch(s, mib, null))],
-    [1.85, (s) => (s.cut(eve(HIS, 30, 'she watches', -0.1)), face(s, 'evelyn', 'fear', 0.5))],
-    // (the cut away is where one man's hands become the other's)
-    [2.1, (s) => {
+    // finger by finger, as one who has all night: seen begun, his hand held up and a fingertip at a time tugged loose
+    [0, (s) => (s.cut({ name: 'the gloves', from: [2.72, 1.42, 0.15], at: hands(() => mib, 0.1), fov: 24, lag: 0.3 }), gesture(s, mib, 'GlovesOff'), watch(s, mib, null))],
+    // (the cut away, as the first is drawn off, is where one man's hands become the other's: the same clip, further on)
+    [1.74, (s) => (s.cut(eve(HIS, 30, 'she watches', -0.1)), face(s, 'evelyn', 'fear', 0.5))],
+    [2.0, (s) => {
       const was = B(s, 'man'), now = B(s, 'bare');
       now.place(STOP.x, STOP.z, was.yaw).stand('Stand', 0);
       hide(s, 'bare', false);
@@ -618,10 +641,14 @@ export function station(set: Station): Staged {
       gesture(s, 'man', null, { fade: 0 });
       was.place(-15.5, -2.1, HALF);
       mib = 'bare';
-      now.take('L', set.gloves, { now: true });
-      watch(s, mib, 'evelyn');
-      face(s, mib, 'smile', 0.6);
+      for (const who of Object.keys(eyed)) if (eyed[who] === 'man') watch(s, who, 'bare');
+      now.take('L', set.gloves, { now: true, keep: hanging });
+      const off = gesture(s, mib, 'GlovesOff', { fade: 0 });
+      if (off) off.time = 2.3;
     }],
+    // and seen done: the second comes off in the hand that has the first, and the hand out of it is bare
+    [2.72, (s) => s.cut({ name: 'bare hands', from: [2.72, 1.42, 0.15], at: hands(() => mib, -0.05), fov: 25, lag: 0.3 })],
+    [3.9, (s) => (watch(s, mib, 'evelyn'), face(s, mib, 'smile', 0.6))],
   ]);
   let told = false, came = false;
   // (over his shoulder who waits: the other stops three metres off, and smiles)
@@ -634,11 +661,11 @@ export function station(set: Station): Staged {
       ['man', 'Good evening, Marcus.'],
       ['marcus', "It's actually been a terrible evening.", (s) => s.cut({ name: 'a terrible evening', frame: close('marcus', { size: 'bust', side: -20 }) })],
       ['man', "I'm here for the case.", (s) => (s.cut({ name: 'the case, please', frame: close('man', { size: 'bust', side: 16 }) }), watch(s, 'man', 'evelyn'))],
-      ['', '', (s) => (s.cut(eve(HIS, 34, 'she holds it', -0.2)), s.move(0.6, (u) => (tight = u * u * (3 - 2 * u))), face(s, 'evelyn', 'fear', 0.6), watch(s, 'evelyn', 'man')), 1.0],
+      ['', '', (s) => (s.cut(eve(HIS, 34, 'she holds it', -0.2)), s.move(0.6, (u) => (lapped.close = u)), face(s, 'evelyn', 'fear', 0.6), watch(s, 'evelyn', 'man')), 1.0],
       ['evelyn', 'You told me nobody else would be coming.'],
       ['man', 'I lied.', (s) => s.cut({ name: 'I lied', frame: close('man', { size: 'face', side: 10 }) }), 1.2],
       ['marcus', "At least he's honest about that.", (s) => (s.cut({ name: 'honest', frame: close('marcus', { size: 'bust', side: -20 }) }), watch(s, 'marcus', 'evelyn'), face(s, 'marcus', 'smug', 0.5)), 0.6],
-      ['', '', (s) => (watch(s, 'marcus', 'man'), face(s, 'marcus', null), gloves(s)), 3.4],
+      ['', '', (s) => (watch(s, 'marcus', 'man'), face(s, 'marcus', null), gloves(s)), 4.0],
       ['bare', 'Give me the case, Evelyn. We can all go home.', (s) => s.cut({ name: 'go home', from: [2.3, 1.45, -1.5], at: faceOf('bare', -0.2), fov: 26 })],
       ['evelyn', "You killed three people for what's inside.", (s) => (s.cut(eve(HIS, 30, 'three people', -0.1)), face(s, 'evelyn', 'angry', 0.6))],
       ['bare', 'Four, actually.', (s) => (s.cut({ name: 'four', frame: close('bare', { size: 'face', side: 10 }) }), face(s, 'bare', 'smile', 0.5)), 1.5],

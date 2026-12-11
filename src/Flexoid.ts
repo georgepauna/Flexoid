@@ -993,6 +993,8 @@ export class Flexoid {
     if (h.fingers && h.fingers.fingers !== grip.fingers) (h.fingers.fingers = grip.fingers), h.fingers.refresh();
     h.grip = grip;
     this.lay(hand);
+    // (and the fingers lie on it so now, not from the next `update`: a frame behind the thing they are on)
+    h.fingers?.apply(h.into ? smoothstep(0, 1, h.into.t / h.into.len) : 1);
     return this;
   }
 
@@ -1018,6 +1020,8 @@ export class Flexoid {
     if (weight < l.w) l.fingers.arrived();
     l.w = weight;
     l.rate = 0;
+    // (shaped now, and not by the next `update`: a frame later the hand would be a frame behind the arm that takes it there)
+    l.fingers.apply(smoothstep(0, 1, l.w));
     return this;
   }
 

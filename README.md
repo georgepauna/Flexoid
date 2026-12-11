@@ -791,6 +791,7 @@ ben.sit(couch, { now: true });                 // found seated, on the nearest o
 ann.place(-2, -3, 0);
 
 ann.goTo(0.9, 0.3, { face: ben, then: () => ann.take('R', cup) });   // round the table, slowing into the last steps, then turned to Ben
+ann.goTo(0.9, -0.6, { face: ben, facing: true });                    // backing off him, her eyes on him: steps back or aside as the way lies, and no turn round to set off
 ann.watch(ben);                                // eyes first, then the head, then the chest, each as far as it goes
 ben.watch(ann, { firm: true });                // the eyes stay on her whatever his clip does with them
 ben.watch(ann, { trunk: 1 });                  // seated, he turns to her: the upper body from the waist, a good half of the way, the head the rest
@@ -801,6 +802,7 @@ ann.take('R', briefcase, { keep: hanging, way: new Vector3(0, 0, 1) });   // out
 ann.put('R', counterTop, { lie: 'flat', face: ann });   // laid on its back, its handle to her
 ann.reach('L', handle);                        // a hand on a thing for as long as it is told: it goes along if the thing moves, and closes on one that says where it is held
 ann.reach('R', buckle, { by: 'tongue' });      // a point of what the hand holds goes there, not the hand: one of the thing's `spots`, or a point in its own space
+ann.reach('R', jaw, { turn: () => handTurn('R', up, out) });   // how the hand lies there, asked each frame: the fingers up along the cheek and the back of the hand out, as her head has them now
 ann.point('L', exitSign);                      // the arm out towards it, however far off, the forefinger along the way, until `point('L', null)`
 ann.point('R', door, { hand: 'open', palm: 'in' });   // the flat hand, thumb up, as one shows a way
 ann.gesture('Salute', { hold: 0.8 });          // a gesture that stays as it is 0.8 s into the clip until `gesture(null)`, and plays out from there

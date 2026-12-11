@@ -258,31 +258,41 @@ export const SOCIAL: Record<string, ClipDef> = {
     duration: 4.8,
     loop: false,
     fn: (() => {
-      // a glove taken off as by one who has all night: a finger at a time is tugged loose, then the glove is drawn off
-      // in one long pull while its hand is drawn back out of it; the other comes off in one, and the hands go down
+      // a glove taken off as by one who has all night: the hand is held up flat before the chest, its fingers across
+      // it; the other pinches a fingertip at a time and tugs it loose, then has the glove by its fingertips and draws
+      // it off along the fingers in one long pull while its hand is drawn back out of it; the other comes off in one,
+      // and the hands go down
       const up = curve([[0, 0], [0.5, 1.04], [0.62, 1], [3.7, 1], [4.8, 0]]);
       const tug = (t: number) => pulse(t, 0.62, 0.72, 0.76, 0.86) + pulse(t, 0.96, 1.06, 1.1, 1.2) + pulse(t, 1.3, 1.4, 1.44, 1.54);
       const finger = curve([[0, -1], [0.86, -1], [0.98, 0], [1.2, 0], [1.32, 1], [4.8, 1]]);
       const first = curve([[0, 0], [1.62, 0], [2.05, 1.05], [2.2, 1], [4.8, 1]]);
       const over = curve([[0, 0], [2.25, 0], [2.7, 1], [4.8, 1]]);
       const second = curve([[0, 0], [2.86, 0], [3.3, 1.05], [3.46, 1], [4.8, 1]]);
-      // the hand that is being bared, held out flat before the belly; and the one that does it, at its fingertips
-      const FLAT: V3 = [0.0, -0.15, 0.31], TIPS: V3 = [0.15, -0.14, 0.4], OFF: V3 = [0.32, -0.17, 0.36], BACK: V3 = [0.07, -0.15, 0.25];
+      // the wrist of the hand that is being bared; the way its fingers run from there and the way they lie side by side
+      // (x to its own side); how far off its fingertips are; and how far the glove is drawn, and the hand out of it
+      const HELD: V3 = [0.03, 0.03, 0.28], ALONG: V3 = [-0.85, 0, 0.52], ACROSS: V3 = [0.52, 0, 0.85], TIPS = 0.19, DRAWN = 0.2, BACK = 0.07;
+      const off = (by: number, side = 0, out: V3 = [0, 0, 0]): V3 => [HELD[0] + ALONG[0] * by + ACROSS[0] * side + out[0], HELD[1] + out[1], HELD[2] + ALONG[2] * by + ACROSS[2] * side + out[2]];
+      // (the same place for the other arm, whose own side is the other way)
+      const theirs = (v: V3): V3 => [-v[0], v[1], v[2]];
       return (p: Pose, t: number) => {
         stand(p);
         const c = clamp(up(t), 0, 1), f = finger(t), g = tug(t), a = first(t), o = clamp(over(t), 0, 1), b = second(t);
         p.hips(0, -0.03, 0, 1.5 * c, 0, 0);
-        p.spine(3 * c, 2.5 * (a - b) * c, 0);
-        p.head(15 * c - 9 * pulse(t, 2.1, 2.4, 2.75, 3.0) - 6 * clamp(b, 0, 1) * c, (5 - 10 * o) * c, 0);
-        p.arm('L', { ...REST, wrist: [-12 * c, 0, 0], shrug: 3 * c }).arm('R', { ...REST, wrist: [-12 * c, 0, 0], shrug: 3 * c });
-        // first the left is bared by the right, then they change over
-        const held = mix3(FLAT, BACK, clamp(a, 0, 1)), does: V3 = [TIPS[0] + 0.018 * g, TIPS[1], TIPS[2] + 0.022 * f + 0.008 * g], pull = mix3(does, OFF, a);
-        const held2 = mix3(FLAT, BACK, clamp(b, 0, 1)), pull2 = mix3(TIPS, OFF, b);
-        p.reach('L', { at: mix3(held, pull2, o), elbow: [0.9, -0.6, 0], roll: lerp(-82, -60, o), mix: c });
-        p.reach('R', { at: mix3(pull, held2, o), elbow: [0.9, -0.6, 0], roll: lerp(-60, -82, o), mix: c });
+        p.spine(4 * c, 3 * (a - b) * c, 0);
+        p.head(17 * c - 9 * pulse(t, 2.1, 2.4, 2.75, 3.0) - 6 * clamp(b, 0, 1) * c, (5 - 10 * o) * c, 0);
+        p.arm('L', { ...REST, wrist: [-6 * c, 0, 0], shrug: 4 * c }).arm('R', { ...REST, wrist: [-6 * c, 0, 0], shrug: 4 * c });
+        // first the left is bared by the right, then they change over: the hand that is held gives a little to each tug
+        // and is drawn back as its glove goes; the one that does it is at a fingertip, and then away along the fingers
+        const held = off(0.012 * g - BACK * clamp(a, 0, 1)), does = theirs(off(TIPS + 0.03 * g + DRAWN * a, 0.02 * f, [0, 0.015 * a, 0]));
+        const held2 = off(-BACK * clamp(b, 0, 1)), does2 = theirs(off(TIPS + DRAWN * b, 0, [0, 0.015 * b, 0]));
+        const pinch = { point: 'pinch' as const, elbow: [0.8, -0.7, -0.1] as V3, roll: -35 }, flat = { elbow: [0.9, -0.6, 0] as V3, roll: -62 };
+        if (o < 0.5) p.reach('L', { at: held, ...flat, mix: c }).reach('R', { at: does, ...pinch, mix: c });
+        else p.reach('L', { at: does2, ...pinch, mix: c }).reach('R', { at: held2, ...flat, mix: c });
         // the fingers that pinch are shut on the glove, and those of the bared hand come out of it spread
-        p.fingers('R', lerp(0.45, lerp(0.72, 0.18 + 0.2 * clamp(b, 0, 1), o), c));
-        p.fingers('L', lerp(0.45, lerp(0.12 + 0.2 * clamp(a, 0, 1), 0.72, o), c));
+        const doing = (side: 'L' | 'R', w: number) => p.fingers(side, lerp(0.45, 0.55, w), lerp(0.45, 0.5, w), lerp(0.3, 0.42, w)).hand(side, 0.9 * w);
+        const bared = (side: 'L' | 'R', w: number, out: number) => p.fingers(side, lerp(0.45, 0.1 + 0.22 * out, w));
+        if (o < 0.5) doing('R', c * (1 - 2 * o)), bared('L', c * (1 - 2 * o), clamp(a, 0, 1));
+        else doing('L', c * (2 * o - 1)), bared('R', c * (2 * o - 1), clamp(b, 0, 1));
       };
     })(),
   },

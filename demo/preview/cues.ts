@@ -197,9 +197,9 @@ export class Show {
     const cue = shots[i];
     if (!cue) return;
     const s = cue.shot, over = s.over ?? (shots[i + 1]?.t ?? this.length) - cue.t, u = smooth(THREE.MathUtils.clamp((this.time - cue.t) / Math.max(over, 1e-3), 0, 1));
-    // a cut is there at once; within a shot what moves is followed a little behind, as an operator does
-    const lag = s.lag ?? 0.15, k = i !== v.shot || lag <= 0 || dt <= 0 ? 1 : 1 - Math.exp(-dt / lag);
-    const cut = i !== v.shot;
+    // a cut is there at once; within a shot what moves is followed a little behind, as an operator does (and in a
+    // frame of no time, a scene that is paused, the camera stays where it has got to)
+    const cut = i !== v.shot, lag = s.lag ?? 0.15, k = cut || lag <= 0 ? 1 : dt <= 0 ? 0 : 1 - Math.exp(-dt / lag);
     if (cut) this.framed.side = this.framed.yaw = this.framed.held = undefined;
     const f = s.frame?.(this, this.framed), fov = f ? f.fov : s.fov ?? 30, h = this.steady;
     if (f) h.from.lerp(f.from, k);

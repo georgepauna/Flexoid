@@ -2,7 +2,7 @@ import { Bone, Quaternion, Vector3 } from 'three';
 import type { BoneName } from '../core/bones';
 import type { Hand } from '../hold';
 import { ankleTurn, ANKLE_TURN, hipRoll, easeWrist, forearmTakes, clampFoot, clampForearm, clampNeck, clampSpine, eased, HIP_STRAIGHT, limiting, rangeOf, STRAIGHT, wristStrain } from '../anim/limits';
-import { Reacher, reachClear, reachEnd, reachTo } from '../anim/reach';
+import { elbowOf, Reacher, reachClear, reachEnd, reachTo } from '../anim/reach';
 
 /** What the run-time posing here needs of a character: a `Flexoid` is one. */
 export interface Legged {
@@ -35,6 +35,11 @@ export function madeOf(bone: Bone, was: Quaternion | Vector3): void {
     k.ours.copy(bone.position);
     moved.set(bone, k);
   }
+}
+/** Whether a bone is still as it was last made here (`madeOf`): neither its clip nor anything else has written it since. */
+export function stillOurs(bone: Bone): boolean {
+  const q = turned.get(bone), p = moved.get(bone);
+  return !!(q || p) && (!q || bone.quaternion.equals(q.ours)) && (!p || bone.position.equals(p.ours));
 }
 export function forget(bone: Bone): void {
   clipsOwn(bone);
@@ -223,7 +228,7 @@ export function turnHead(f: Legged, root: Framed, yaw: number, down = 0): void {
 }
 
 const roll = new Quaternion(), l0 = new Quaternion(), h0 = new Quaternion(), handTurn = new Quaternion(), AX = new Vector3(1, 0, 0);
-const gripWas = new Vector3(), gripNow = new Vector3();
+const gripWas = new Vector3(), gripNow = new Vector3(), swungFrom = new Vector3(), swungTo = new Vector3();
 /** What `handTo` made of a forearm and a hand after `reachTo` was done with them, and what `reachTo` had left. */
 const fitted = new WeakMap<Bone, { reach: Quaternion; ours: Quaternion }>();
 function unfit(bone: Bone): void {
@@ -259,15 +264,31 @@ function fit(right: boolean, lower: Bone, wrist: Bone, firm: boolean): boolean {
  * clip bends it and how it is bent there as the hand is between the two places, and the forearm has turned over that
  * much. Going from the one turn to the other in the scene, while the arm under the hand swings, would take the wrist
  * through bends that neither end has.
+ *
+ * `near` and `most`: the side the elbow was on in the frame before (what `elbowOf` said after that frame's `handTo`)
+ * and how far round from it it may be in this one, radians: whoever solves an arm frame after frame says so, and the
+ * elbow then swings to a new side over some frames where the place asks it far round at a stroke. It is what the
+ * whole of the solve comes to that is held to that, not each pass of it: the arm is solved free, and where that has
+ * the elbow further round than it may go, solved again with the elbow where it gets to (`pin`). So an arm that has
+ * come to rest is the same arm however little time a frame has, and with `most` 0 (a game that is paused) it is the
+ * arm of the frame before.
  */
-export function handTo(f: Reacher, hand: Hand, target: Vector3, weight = 1, how?: { turn?: Quaternion; pole?: Vector3; wrist?: boolean; firm?: boolean; whole?: boolean; again?: boolean; near?: Vector3; most?: number }): number {
+export function handTo(f: Reacher, hand: Hand, target: Vector3, weight = 1, how?: { turn?: Quaternion; pole?: Vector3; wrist?: boolean; firm?: boolean; whole?: boolean; again?: boolean; pin?: Vector3; near?: Vector3; most?: number }): number {
+  if (how?.near && how.most !== undefined) {
+    const free = { ...how, near: undefined, most: undefined }, left = handTo(f, hand, target, weight, free), e = elbowOf(f, hand);
+    if (!e || weight <= 0 || swungFrom.copy(how.near).addScaledVector(e.line, -how.near.dot(e.line)).lengthSq() < 1e-6) return left;
+    const round = Math.atan2(swungTo.crossVectors(swungFrom.normalize(), e.side).dot(e.line), swungFrom.dot(e.side));
+    // (the same side, to what a sum leaves over: the free solve stands, which a second one pinned to its own end would not give again)
+    if (Math.abs(round) <= how.most + 1e-5) return left;
+    return handTo(f, hand, target, weight, { ...free, pin: swungTo.copy(swungFrom).applyAxisAngle(e.line, Math.sign(round) * how.most) });
+  }
   const side = hand === 'L' ? 'Left' : 'Right', lower = f.getBone(`${side}LowerArm`), wrist = f.getBone(`${side}Hand`);
   unfit(lower), unfit(wrist);
   if (how?.turn && !how.whole && limiting.on && weight > 0 && weight < 1) {
     reachClear(f, hand);
     const clip = wrist.quaternion.clone();
-    // (how the hand is there, which is no frame of the way: not held to where the elbow was last)
-    handTo(f, hand, target, 1, { ...how, near: undefined });
+    // (how the hand is there, which is no frame of the way: not held to where the elbow is on the way)
+    handTo(f, hand, target, 1, { ...how, pin: undefined });
     const there = wrist.quaternion.clone(), k = fitted.get(lower)!, over = k.reach.clone().invert().multiply(k.ours);
     unfit(lower), unfit(wrist), reachClear(f, hand);
     reachTo(f, hand, target, weight, how);

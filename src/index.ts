@@ -97,7 +97,7 @@ export type { BalancerOptions, Landing, Upset } from './world/balance';
 export { ANKLE_TURN, ankleTurn, hipRoll, JOINT_LIMITS, clampArm, clampFoot, clampForearm, clampNeck, clampShoulder, clampSpine, limiting, eased, easeWrist, forearmTakes, WRIST_EASY, leastReach, measure, rangeOf, strains, withinLimits } from './anim/limits';
 export type { Range, Strain, Turn } from './anim/limits';
 export { Cloth } from './world/cloth';
-export { Cast, hanging, Performer, keepOut, wayRound, writeInto } from './world/perform';
+export { Cast, handTurn, hanging, Performer, keepOut, wayRound, writeInto } from './world/perform';
 export { clearView, closeUp, overShoulder, twoShot } from './world/shots';
 export type { Framing, ShotSize } from './world/shots';
 export type { CastEvent, GoOptions, HandOptions, Hold, Keep, LetWhy, PerformerOptions, PointOptions, PutOptions, ReachOptions, Seat, Sight, SitOptions, TakeOptions, WatchOptions, Where, Write } from './world/perform';

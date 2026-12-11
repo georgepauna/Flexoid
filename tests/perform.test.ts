@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BoxGeometry, Euler, Matrix4, Mesh, Object3D, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import '../src/node';
-import { bestGrip, BONE_NAMES, Cast, CastEvent, clearView, closeUp, Flexoid, Framing, graspsFor, gripOn, handLaid, handled, handledAs, HANDLED_KINDS, HandledKind, HandleGrasp, handlingFor, handlingOf, KindBox, ownBox, handOpen, handPads, hanging, keepOut, laidGap, Mounted, Pose, Solver, overShoulder, packGame, Performer, pointFor, PRESETS, Seat, Solid, solidWorld, SpotGrasp, twoShot, unpackGame, wayRound, withinLimits, writeInto } from '../src';
+import { bestGrip, BONE_NAMES, Cast, CastEvent, clearView, closeUp, Flexoid, Framing, graspsFor, gripOn, handLaid, handled, handTurn, handledAs, HANDLED_KINDS, HandledKind, HandleGrasp, handlingFor, handlingOf, KindBox, ownBox, handOpen, handPads, hanging, keepOut, laidGap, Mounted, Pose, Solver, overShoulder, packGame, Performer, pointFor, PRESETS, Seat, Solid, solidWorld, SpotGrasp, twoShot, unpackGame, wayRound, withinLimits, writeInto } from '../src';
 
 const DT = 1 / 60, DEG = Math.PI / 180;
 const TABLE: Solid = { at: new Vector3(0, 0, 1.5), size: new Vector3(1.4, 0.75, 0.8) };
@@ -108,6 +108,80 @@ describe('flexoids that act', () => {
     // never in the table, and no nearer than a body is wide
     expect(deepest).toBeLessThan(-0.15);
     expect(ann.flexoid.playing).toBe('Idle');
+  });
+
+  it('a frame of no time moves nothing: not one who watches aside with a hand to the jaw and a bag hanging from the other, nor one who walks; and played on, it is where it would have been', () => {
+    const kept = packGame(Flexoid.gameData(PRESETS.Scrapper, { lod: 2, face: true }));
+    // the same scene twice: one played straight through, one with frames of no time in it
+    const stage = () => {
+      const cast = new Cast(), scene = new Object3D(), ann = cast.add(Flexoid.fromGameData(unpackGame(kept))), ben = cast.add(Flexoid.fromGameData(unpackGame(kept)));
+      const bag = handled(new Object3D(), { grasps: [{ handle: [0, 0, 0], thick: 0.022, either: true, round: true, arc: 100 }], weight: [0, 0, 0.2] });
+      scene.add(ann.root, ben.root, bag);
+      ann.place(0, 0, 0);
+      ben.place(1.6, 0.4, Math.PI);
+      const head = ann.flexoid.getBone('Head'), q = new Quaternion(), h = new Quaternion(), o = new Vector3();
+      // (a palm to its own jaw: the place and the turn of the hand are the head's, as it is turned to whom it watches)
+      const jaw = () => head.localToWorld(o.set(-0.09, 0.02, 0.09)), lie = () => handTurn('R', new Vector3(-0.15, 0.95, -0.25).applyQuaternion(head.getWorldQuaternion(h)), new Vector3(-0.85, 0, 0.5).applyQuaternion(h), q);
+      ann.watch(ben).reach('R', jaw, { grasp: false, turn: lie, pole: new Vector3(-0.25, -1, 0.2) }).take('L', bag, { now: true, keep: hanging });
+      ben.goTo(1.6, -2.5);
+      return { cast, scene, ann, ben, bag };
+    };
+    const all = (st: ReturnType<typeof stage>) => {
+      st.scene.updateWorldMatrix(true, true);
+      return [...Object.values(st.ann.flexoid.bones), ...Object.values(st.ben.flexoid.bones), st.bag].flatMap((b) => b.matrixWorld.toArray());
+    };
+    const far = (a: number[], b: number[]) => a.reduce((most, v, i) => Math.max(most, Math.abs(v - b[i])), 0);
+    const one = stage(), two = stage();
+    for (let i = 0; i < 90; i++) {
+      one.cast.update(DT);
+      two.cast.update(DT);
+      // every now and then the second is paused for a few frames: nothing in it moves, and nothing is told
+      if (i % 9 !== 4) continue;
+      const was = all(two), told = two.cast.events.length;
+      for (let k = 0; k < 3; k++) two.cast.update(0);
+      expect(far(all(two), was), `still at frame ${i}`).toBeLessThan(1e-6);
+      expect(two.cast.events.length).toBe(told);
+    }
+    // (the hand is at the jaw, and the walker under way: it was a scene with something in it)
+    expect(one.ann.flexoid.getBone('RightHand').getWorldPosition(new Vector3()).distanceTo(one.ann.flexoid.getBone('Head').getWorldPosition(new Vector3()))).toBeLessThan(0.3);
+    expect(one.ben.state).toBe('going');
+    expect(far(all(one), all(two)), 'the same as played straight through').toBeLessThan(1e-4);
+    for (const st of [one, two]) (st.ann.flexoid.dispose(), st.ben.flexoid.dispose());
+  });
+
+  it('backs off someone with its eyes on them, and goes aside of them, without turning round to set off (`facing`)', () => {
+    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), ben = cast.add(new Flexoid(PRESETS.Knight));
+    ben.place(0, 1.0, Math.PI);
+    ann.place(0, 0, 0);
+    run(cast, 0.3, undefined, true);
+    const clips = new Set<string>();
+    let off = 0, there = 0;
+    const each = () => (clips.add(ann.flexoid.playing ?? ''), (off = Math.max(off, Math.abs(wrap(Math.atan2(ben.at.x - ann.at.x, ben.at.z - ann.at.z) - ann.yaw)))));
+    ann.goTo(0, -1.3, { face: ben, facing: true, then: () => there++ });
+    expect(run(cast, 8, each)).toBeLessThan(4.5);
+    expect(there).toBe(1);
+    expect(Math.hypot(ann.at.x, ann.at.z + 1.3)).toBeLessThan(0.03);
+    // its back was never turned to him, and its legs stepped back
+    expect(off).toBeLessThan(12 * DEG);
+    expect([...clips]).toContain('WalkBack');
+    expect(ann.flexoid.playing).toBe('Idle');
+    // aside of him: a step to the side, turned to him all the way as he comes to lie another way
+    clips.clear();
+    off = 0;
+    ann.goTo(1.4, -1.3, { face: ben, facing: true, then: () => there++ });
+    expect(run(cast, 8, each)).toBeLessThan(4.5);
+    expect(there).toBe(2);
+    expect(Math.hypot(ann.at.x - 1.4, ann.at.z + 1.3)).toBeLessThan(0.03);
+    expect(off).toBeLessThan(25 * DEG);
+    expect([...clips].some((c) => c.startsWith('Strafe'))).toBe(true);
+    // (without it, the same walk is a turn round and a turn back)
+    let turned = 0, was = ann.yaw;
+    ann.goTo(0, -1.3, { face: ben, then: () => there++ });
+    run(cast, 8, () => ((turned += Math.abs(wrap(ann.yaw - was))), (was = ann.yaw)));
+    expect(there).toBe(3);
+    expect(turned).toBeGreaterThan(120 * DEG);
+    ann.flexoid.dispose();
+    ben.flexoid.dispose();
   });
 
   it('one that starts right up against a table, or in it, walks off and round it no further in, and to a place right up against it', () => {

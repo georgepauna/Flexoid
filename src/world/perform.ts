@@ -7,7 +7,7 @@ import type { Hand, HoldOptions } from '../hold';
 import { Locomotion } from '../locomotion';
 import { Box, FLAT, Hit, Room, Terrain } from './contact';
 import { Framed, handClear, handEnd, handTo, leanTrunk, turnChest, turnHead } from './legs';
-import { forced } from '../anim/reach';
+import { elbowOf, forced } from '../anim/reach';
 import { Planter } from './plant';
 import type { Solid } from './ragdoll';
 import { Met, Rooms, steer } from './room';
@@ -58,6 +58,11 @@ export interface GoOptions {
   pace?: ClipName | number;
   /** Which way to face once there: radians about the vertical (0 along +z), or something to face. Left out: as it arrived. */
   face?: number | Sight | null;
+  /**
+   * It faces `face` all the way, and not the way it goes: it steps back or aside where the way lies so (backing off
+   * someone with its eyes on them, a few steps along a counter it works at), and does not turn round to set off.
+   */
+  facing?: boolean;
   /** How much room it leaves others on the way, as `steer`: 1 passes clear, 0 has not looked. */
   care?: number;
   /** Straight there, not round what is solid. */
@@ -148,8 +153,13 @@ export interface WatchOptions {
 export interface ReachOptions {
   /** Seconds to get there, and to let go again. Default 0.35. */
   ease?: number;
-  /** As `reachTo`: the turn the hand is to have in the scene, the side the elbow is to be on, the wrist and not the grip to the point. */
-  turn?: Quaternion;
+  /**
+   * As `reachTo`: the turn the hand is to have in the scene (`handTurn` makes one from the way the fingers run and the
+   * way the back of the hand faces), the side the elbow is to be on, the wrist and not the grip to the point. A turn
+   * worked out each frame goes with what the hand is on: a palm laid to one's own jaw, as the head has it now. With
+   * none, the hand is turned as the clip has it, wherever the arm takes it.
+   */
+  turn?: Quaternion | (() => Quaternion);
   pole?: Vector3;
   wrist?: boolean;
   /** False: to the thing's own place with the hand as it is, though the thing says where it is taken hold of (`handling.ts`). */
@@ -292,13 +302,23 @@ interface Arm {
   /** What of the trunk's lean is this hand's, this frame; and the turn the hand had in the scene when it was last laid. */
   leans: [number, number];
   did: Quaternion;
-  /** The errand `sent` is of: the place this hand was last sent is one of the errand it is on. */
+  /** The errand `sent` is of: the place this hand was last sent is one of the errand it is on. And the errand `at` was last asked for. */
   sentFor: number;
-  /** The side of the line from shoulder to hand the elbow was on as the last frame left it, in the scene, and whether it was the reach's then. */
+  foundFor: number;
+  /** The errand the trunk's lean was last asked for. */
+  leantFor: number;
+  /** The arm as the last frame laid it: the errand it was on, what was in the hand, its three bones, and where the shoulder it hangs from was in the scene. */
+  laidFor: number;
+  laidWith: Object3D | null;
+  laid: [Quaternion, Quaternion, Quaternion];
+  laidOn: Matrix4;
+  /** The side of the line from shoulder to hand the last frame's solve put the elbow on, in the scene, and whether there was one; and the same of the solve that holds a thing as it is kept (`keep`), which comes after it and goes on from its own. */
   side: Vector3;
   sided: boolean;
+  keptSide: Vector3;
+  keptSided: boolean;
 }
-const arm = (): Arm => ({ on: null, weight: 0, ease: 0.35, at: new Vector3(), grab: null, held: null, next: null, keeping: 0, set: null, gap: Infinity, short: 0, fail: null, stay: null, wait: null, let: null, sent: new Vector3(), turn: null, q: new Quaternion(), carry: 0, live: false, lift: 1, fingers: null, by: new Vector3(), roll: 0, rollTo: 0, errand: 0, fresh: false, cannot: 0, late: false, bow: [0, 0], lag: new Vector3(), lagV: new Vector3(), lagFrom: 0, lagTurn: null, sentOn: false, leans: [0, 0], did: new Quaternion(), sentFor: -1, side: new Vector3(), sided: false });
+const arm = (): Arm => ({ on: null, weight: 0, ease: 0.35, at: new Vector3(), grab: null, held: null, next: null, keeping: 0, set: null, gap: Infinity, short: 0, fail: null, stay: null, wait: null, let: null, sent: new Vector3(), turn: null, q: new Quaternion(), carry: 0, live: false, lift: 1, fingers: null, by: new Vector3(), roll: 0, rollTo: 0, errand: 0, fresh: false, cannot: 0, late: false, bow: [0, 0], lag: new Vector3(), lagV: new Vector3(), lagFrom: 0, lagTurn: null, sentOn: false, leans: [0, 0], did: new Quaternion(), sentFor: -1, foundFor: -1, leantFor: -1, laidFor: -1, laidWith: null, laid: [new Quaternion(), new Quaternion(), new Quaternion()], laidOn: new Matrix4(), side: new Vector3(), sided: false, keptSide: new Vector3(), keptSided: false });
 /** A give under way: `check`, once a frame, ends it where one side has gone on to something else; `end` where one of the two has left the cast. */
 type Giving = { a: Performer; b: Performer; check: () => void; end: () => void };
 type Rising = { then: (() => void) | null; pick: { thing: Object3D; index: number } | null };
@@ -602,7 +622,8 @@ export class Cast {
       for (const p of all) if (p.every >= 1.5) p.turn = turn++;
     }
     each((p) => p.think(dt));
-    this.rooms.update(dt);
+    // (in a frame of no time nobody meets anybody: what the last one found, a bump to be told of, a step aside, is still to come)
+    if (dt > 0) this.rooms.update(dt);
     each((p) => p.settle(dt));
     // (one ended by what another said, or by a reset, is not looked at again)
     if (dt > 0) for (const g of [...this.gives]) if (this.gives.has(g)) g.check();
@@ -743,7 +764,7 @@ export class Performer {
   private headOff: Vector3 | null = null;
   private eyesWere = new Vector3();
   private way: Vector3[] = [];
-  private bound: { pace: ClipName | number; face: number | Sight | null; care: number; straight: boolean } | null = null;
+  private bound: { pace: ClipName | number; face: number | Sight | null; care: number; straight: boolean; facing: boolean; go: Vector3; legs: ClipName | 'gait' | null; action: AnimationAction | null } | null = null;
   private spin: { from: number; by: number; t: number; len: number; clip: boolean } | null = null;
   private then: (() => void) | null = null;
   /** The clip the whole body plays out (`down`: the sitting down of a `sit`). */
@@ -997,8 +1018,9 @@ export class Performer {
 
   /**
    * Go to a place: round what is solid (`cast.solids`), bending its way round the others, slowing into the last steps,
-   * and there to the hand's breadth; then turned to `face`. From a standstill it turns first if the way lies behind it;
-   * one who sits gets up first (`rise`).
+   * and there to the hand's breadth; then turned to `face`. From a standstill it turns first if the way lies behind it
+   * (with `facing` it faces `face` from the first step, and goes backwards or sideways of that as the way lies); one
+   * who sits gets up first (`rise`).
    */
   goTo(x: number, z: number, opts: GoOptions = {}): this {
     // (one who sits gets up first)
@@ -1012,10 +1034,11 @@ export class Performer {
     this.way = opts.straight ? [to] : wayRound(this.at, to, this.solids(), 0.34 * K, this.room.height);
     this.passed = this.making = null;
     this.stall = 0;
-    this.bound = { pace: opts.pace ?? 'Walk', face: opts.face ?? null, care: opts.care ?? 1, straight: !!opts.straight };
+    const facing = !!opts.facing && opts.face !== undefined && opts.face !== null;
+    this.bound = { pace: opts.pace ?? 'Walk', face: opts.face ?? null, care: opts.care ?? 1, straight: !!opts.straight, facing, go: new Vector3(), legs: null, action: null };
     const first = this.way[0], off = wrap(Math.atan2(first.x - this.at.x, first.z - this.at.z) - this.yaw);
     const start = () => ((this.state = 'going'), (this.walked = 0), this.legs.reset());
-    if (Math.abs(off) > 75 * DEG && this.at.distanceTo(first) > 0.25 * K) this.turnBy(off, start);
+    if (!facing && Math.abs(off) > 75 * DEG && this.at.distanceTo(first) > 0.25 * K) this.turnBy(off, start);
     else start();
     return this;
   }
@@ -1444,7 +1467,7 @@ export class Performer {
     const f = this.flexoid, arm = this.arms[hand], ease = opts.ease ?? 0.45;
     if (!on) return this.reach(hand, null, { ease });
     const side = hand === 'L' ? 'Left' : 'Right', s = hand === 'L' ? 1 : -1, turn = new Quaternion(), to = new Vector3();
-    const S = new Vector3(), way = new Vector3(), back = new Vector3(), across = new Vector3(), m = new Matrix4();
+    const S = new Vector3(), way = new Vector3(), back = new Vector3(), across = new Vector3();
     const aim = (): Vector3 => {
       const fore = f.getBone(`${side}LowerArm`), wrist = f.getBone(`${side}Hand`);
       f.getBone(`${side}UpperArm`).getWorldPosition(S);
@@ -1456,8 +1479,7 @@ export class Performer {
       back.normalize();
       across.crossVectors(way, back);
       if (opts.palm === 'in') back.copy(across).multiplyScalar(-s), across.crossVectors(way, back);
-      // (the hand bone's own axes: its fingers along its X, out from the body; its back along its Y)
-      turn.setFromRotationMatrix(m.makeBasis(_a.copy(way).multiplyScalar(s), back, _b.copy(across).multiplyScalar(s)));
+      handTurn(hand, way, back, turn);
       return to.copy(S).addScaledVector(way, long * 0.95);
     };
     this.reach(hand, aim, { ease, turn, then: opts.then, fail: opts.fail });
@@ -1811,11 +1833,12 @@ export class Performer {
     room.radius = 0.28 * K;
     room.height = this.flexoid.rig.params.height;
     room.mass = 70 * K ** 3;
+    // (a frame of no time: it is going where it was going, and has met whom it had met)
+    if (dt <= 0) return;
     room.going.set(0, 0, 0);
     met.yaw = this.yaw;
     met.planted = this.state !== 'going';
     met.away = this.fixed;
-    if (dt <= 0) return;
     if (this.led) (this.led.t += dt), this.fixed || this.shift || this.hitch || this.follow(dt);
     this.act(dt);
     if (this.hitch && this.seat) {
@@ -1864,22 +1887,30 @@ export class Performer {
     if (led.yaw !== null) this.yaw += wrap(led.yaw - this.yaw) * k;
     else if (speed > 0.2 * walk) this.yaw += Math.max(-4.5 * dt, Math.min(4.5 * dt, wrap(Math.atan2(go.x, go.z) - this.yaw)));
     if (this.state === 'acting' || this.state === 'turning') return;
-    // which way it is moved, as its own body has it: ahead, back or to a side (it stays with one until the way is clearly another)
-    const off = Math.abs(wrap(Math.atan2(go.x, go.z) - this.yaw)) / DEG, left = go.x * Math.cos(this.yaw) - go.z * Math.sin(this.yaw) > 0, was = led.legs;
+    this.state = this.sidle(dt, go, led) ? 'going' : 'still';
+  }
+  /**
+   * The legs of one that is moved another way than it faces (`go`, metres a second): its gait where that is ahead of
+   * it, a step back or aside where it is not (it stays with one until the way is clearly another), and its stance
+   * where it hardly moves. `st` keeps which. Says whether it steps.
+   */
+  private sidle(dt: number, go: Vector3, st: { legs: ClipName | 'gait' | null; action: AnimationAction | null }): boolean {
+    const speed = go.length(), walk = this.legs.speedOf(this.legs.gaits[0]);
+    const off = Math.abs(wrap(Math.atan2(go.x, go.z) - this.yaw)) / DEG, left = go.x * Math.cos(this.yaw) - go.z * Math.sin(this.yaw) > 0, was = st.legs;
     const keep = (name: ClipName) => (was === name ? 12 : 0);
     let legs: ClipName | 'gait' | null = null;
     if (speed > (was ? 0.14 : 0.2) * walk) legs = off < 62 + (was === 'gait' ? 12 : 0) ? 'gait' : off > 118 - keep('WalkBack') ? 'WalkBack' : left ? 'StrafeLeft' : 'StrafeRight';
     if (legs !== was) {
-      led.legs = legs;
-      led.action = null;
+      st.legs = legs;
+      st.action = null;
       // (the legs come to a stand by themselves where they were a gait's, if the gait has not yet)
       if (!legs && (was !== 'gait' || this.legs.gaits.includes(this.legs.clip as ClipName))) this.clip(this.stance, { fade: 0.25 });
       if (was === 'gait') this.legs.reset();
-      if (legs && legs !== 'gait') led.action = this.clip(legs, { fade: 0.22 });
+      if (legs && legs !== 'gait') st.action = this.clip(legs, { fade: 0.22 });
     }
     if (legs === 'gait') this.legs.update(dt, speed);
-    else if (legs && led.action) led.action.timeScale = Math.max(0.45, Math.min(1.4, speed / Math.max(this.legs.speedOf(legs), 1e-3)));
-    this.state = legs ? 'going' : 'still';
+    else if (legs && st.action) st.action.timeScale = Math.max(0.45, Math.min(1.4, speed / Math.max(this.legs.speedOf(legs), 1e-3)));
+    return !!legs;
   }
 
   private act(dt: number): void {
@@ -1911,10 +1942,12 @@ export class Performer {
       const d = _a.set(way[0].x - at.x, 0, way[0].z - at.z);
       let left = near;
       for (let i = 1; i < way.length; i++) left += way[i].distanceTo(way[i - 1]);
-      const ahead = d.x * Math.sin(this.yaw) + d.z * Math.cos(this.yaw);
+      // (how far it is ahead: of the way it faces, or of the way it goes where it faces something else)
+      const b = this.bound, gone = b.facing ? b.go.length() : 0;
+      const ahead = b.facing ? (gone > 1e-3 ? (d.x * b.go.x + d.z * b.go.z) / gone : 1) : d.x * Math.sin(this.yaw) + d.z * Math.cos(this.yaw);
       // there: the last of it is taken up as it comes to a stand (and a place it has walked past by a little is not circled)
       if (way.length === 1 && (near < 0.1 * K || (near < 0.45 * K && ahead < 0.02 && this.walked > 0.3))) return void this.arrive();
-      const b = this.bound, pace = typeof b.pace === 'number' ? b.pace : this.legs.speedOf(b.pace);
+      const pace = typeof b.pace === 'number' ? b.pace : this.legs.speedOf(b.pace);
       const slow = 0.5 * this.legs.speedOf(this.legs.gaits[0]);
       const others = this.cast.all.filter((p) => p !== this && !p.fixed).map((p) => p.room);
       // (a corner passed a little early, and straight on from here is too near what it went round: along the way, a step ahead)
@@ -1924,6 +1957,20 @@ export class Performer {
         if (u < len) d.set(p.x + ((way[0].x - p.x) * u) / len - at.x, 0, p.z + ((way[0].z - p.z) * u) / len - at.z);
       }
       const want = steer(room, others, d.multiplyScalar(Math.min(pace, Math.max(slow, left * 2.2)) / Math.max(d.length(), 1e-6)), b.care, 1.6, _b);
+      if (b.facing) {
+        // facing something all the way: it turns to that as it goes, and its legs step the way it is moved, no
+        // faster than a step back or aside can be taken
+        this.yaw += Math.max(-4.5 * dt, Math.min(4.5 * dt, wrap(this.heading(b.face!) - this.yaw))) + met.pivot;
+        const most = b.legs && b.legs !== 'gait' ? 1.3 * this.legs.speedOf(b.legs) : pace, e = 1 - Math.exp(-dt / 0.12);
+        want.multiplyScalar(met.slow).clampLength(0, most);
+        b.go.x += (want.x - b.go.x) * e;
+        b.go.z += (want.z - b.go.z) * e;
+        room.going.copy(b.go);
+        at.addScaledVector(b.go, dt);
+        this.walked += b.go.length() * dt;
+        this.sidle(dt, b.go, b);
+        return;
+      }
       let asked = want.length();
       if (asked > 0.05) {
         const off = wrap(Math.atan2(want.x, want.z) - this.yaw);
@@ -2105,7 +2152,8 @@ export class Performer {
     const g = this.glance ? { on: this.glance.on, head: 0.7, chest: 0.4, trunk: 0, firm: false } : this.gaze, l = this.looks;
     let head = 0, down = 0, chest = 0, waist = 0, seen: Vector3 | null = null;
     // (asked while it watches, and after for as long as it lies: what is left of a look goes out about what it came in about)
-    const lying = (g || this.lies) && (this.root.updateWorldMatrix(true, false), this.lie());
+    // (and not in a frame of no time, which asks nothing again: what it turns about is what it turned about)
+    const lying = (g || this.lies) && (dt > 0 ? (this.root.updateWorldMatrix(true, false), this.lie()) : this.lies);
     if (g) {
       seen = spot(g.on, _c);
       const from = this.eyes(_d), dx = seen.x - from.x, dz = seen.z - from.z;
@@ -2128,9 +2176,11 @@ export class Performer {
         down = Math.max(-32, Math.min(38, dip)) * g.head * 0.85;
       } else this.lost = true;
     }
-    // (the eyes are this one's to send only while it watches something)
-    if (g || this.eyed) f.expression.lookAt(seen, g?.firm);
-    this.eyed = !!g;
+    // (the eyes are this one's to send only while it watches something; a frame of no time sends them nowhere new)
+    if (dt > 0 || (g && !this.eyed)) {
+      if (g || this.eyed) f.expression.lookAt(seen, g?.firm);
+      this.eyed = !!g;
+    }
     f.update(dt);
     const fed = this.feeding(dt);
     this.feet.terrain = this.cast.terrain;
@@ -2147,6 +2197,22 @@ export class Performer {
     const small = (v: number) => (Math.abs(v) < 0.05 ? 0 : v);
     // ---- the reach: what the arm has not the length for, the trunk leans to ----
     let back = 0, aside = 0;
+    // The trunk as it is turned to what is watched and leant to what a hand is sent to (the waist is given back to the
+    // clip once it is neither), and the chest and the head on it. A trunk that bows to a thing has already taken the
+    // head that far down: the look is at the thing, not at the floor under it.
+    const swung = this.leant[2] !== 0;
+    this.leant[2] = small(l.waist);
+    const trunk = (lean: boolean, bowed: number) => {
+      if (lean) leanTrunk(f, this.root, this.leant[0], this.leant[1], this.leant[2], this.about);
+      turnChest(f, this.about, small(met.turn + l.chest), small(met.lean));
+      turnHead(f, this.about, small(l.head), small(l.down + bowed * Math.cos(l.head * DEG)));
+    };
+    // What a hand is sent to may be on the body itself (its own face, a thing that rides its chest): it is asked
+    // where it is on the trunk as this frame has it, turned to what is watched and leant as it last was, not on the
+    // clip's. Asked on the clip's, a hand goes to where its face would be if it looked nowhere.
+    const own = (hand: Hand): boolean => ((arm) => !!arm.on && !arm.stay && !this.coming(hand) && (typeof arm.on === 'function' || !!(arm.on as Object3D).isObject3D))(this.arms[hand]);
+    const mine = HANDS.some(own), bowed = this.leant[0], found: Hand[] = [];
+    if (mine) trunk(this.bent || swung || !!this.leant[2] || !!bowed || !!this.leant[1], bowed);
     // (what is to be said is said last, and not where something said before it has sent the arm off since, or reset it)
     const there: (() => void)[] = [], epoch = this.epoch;
     const tell = (hand: Hand | null, then: () => void) => {
@@ -2174,9 +2240,11 @@ export class Performer {
         arm.stay.at.copy(out.from).addScaledVector(out.way, out.to * ease(u));
         if (u >= 1) (arm.held!.out = null), tell(hand, out.then);
       }
+      // (a frame of no time asks nothing again: the place is where it was last found, unless the hand has only now
+      // been sent. What it is sent to may have moved on since it was asked, by someone posed later in the frame)
       if (arm.stay) arm.at.copy(arm.stay.at);
-      else if (this.coming(hand)) this.comeTo(hand, dt);
-      else if (arm.on) spot(arm.on, arm.at);
+      else if (this.coming(hand)) (dt > 0 || !arm.grab!.grip) && this.comeTo(hand, dt);
+      else if (arm.on && (dt > 0 || arm.foundFor !== arm.errand)) spot(arm.on, arm.at), (arm.foundFor = arm.errand), found.push(hand);
       return true;
     });
     if (reaching.length || this.bent) {
@@ -2188,9 +2256,10 @@ export class Performer {
         // (to where the hand itself is going, which for a thing it puts down is not where the thing will stand: the
         // place it was last sent, or is on its way to from another. In the frame it is sent on, where to is not yet
         // known, the trunk stays as it was)
-        if (!arm.sentOn) {
+        // (nor is it asked again in a frame of no time, once it has been for this errand)
+        if (!arm.sentOn && (dt > 0 || arm.leantFor !== arm.errand)) {
           const b = this.bowFor(hand, arm.sentFor === arm.errand ? arm.sent : arm.at, arm.bow), k = ease(arm.weight);
-          (arm.leans[0] = b[0] * k), (arm.leans[1] = b[1] * k);
+          (arm.leans[0] = b[0] * k), (arm.leans[1] = b[1] * k), (arm.leantFor = arm.errand);
         }
         if (Math.abs(arm.leans[0]) > Math.abs(back)) back = arm.leans[0];
         if (Math.abs(arm.leans[1]) > Math.abs(aside)) aside = arm.leans[1];
@@ -2198,17 +2267,14 @@ export class Performer {
       this.bent = Math.abs(back) + Math.abs(aside) > 0.05;
       (this.leant[0] = small(back)), (this.leant[1] = small(aside));
     } else this.leant[0] = this.leant[1] = 0;
-    // (the waist: leant to what a hand is sent to, turned to what is watched; given back to the clip once it is neither)
-    const swung = this.leant[2] !== 0;
-    this.leant[2] = small(l.waist);
-    if (reaching.length || this.bent || swung || this.leant[2]) leanTrunk(f, this.root, this.leant[0], this.leant[1], this.leant[2], this.about);
-    turnChest(f, this.about, small(met.turn + l.chest), small(met.lean));
-    // (a trunk that bows to a thing has already taken the head that far down: the look is at the thing, not at the floor under it)
-    turnHead(f, this.about, small(l.head), small(l.down + back * Math.cos(l.head * DEG)));
+    trunk(reaching.length > 0 || this.bent || swung || !!this.leant[2], back);
+    // (and where the trunk has leant on since, what is on it has gone with it)
+    if (this.leant[0] !== bowed || back !== bowed) for (const hand of found) if (own(hand)) spot(this.arms[hand].on!, this.arms[hand].at);
     // where the face is for a camera (`head`): what the head does on its neck is followed slowly, a shake of it hardly
     // (and at a stroke where the body was put somewhere, or posed anew)
     f.getBone('Head').updateWorldMatrix(true, false);
-    const eyes = this.eyes(_he), from = this.root.worldToLocal(_hf.copy(eyes)), sudden = dt <= 0 || from.distanceTo(this.eyesWere) > 6 * dt;
+    // (in a frame of no time: where it is not exactly where it was)
+    const eyes = this.eyes(_he), from = this.root.worldToLocal(_hf.copy(eyes)), sudden = from.distanceTo(this.eyesWere) > (dt > 0 ? 6 * dt : 1e-6);
     const off = eyes.sub(this.headStill(_hs)).applyQuaternion(this.root.getWorldQuaternion(_hq).invert());
     if (!this.headOff || sudden) (this.headOff ??= new Vector3()).copy(off);
     else this.headOff.lerp(off, 1 - Math.exp(-dt / 1.2));
@@ -2455,6 +2521,21 @@ export class Performer {
    * that is, as far as the clip brings the hand there. The wrist turns no further than a wrist does.
    */
   private hand(hand: Hand, dt: number, fed: number): void {
+    const f = this.flexoid, arm = this.arms[hand], side = hand === 'L' ? 'Left' : 'Right', thing = f.holding(hand) ?? null;
+    const bones = [f.getBone(`${side}UpperArm`), f.getBone(`${side}LowerArm`), f.getBone(`${side}Hand`)], on = bones[0].parent!;
+    on.updateWorldMatrix(true, false);
+    // A frame of no time lays nothing again: the arm is as the frame before left it where it is on the same errand
+    // with the same thing in the hand, nothing has written its bones since, and the shoulder it hangs from is where
+    // it was. What an arm is laid by goes on from frame to frame (the grip coming round in the fist, the elbow
+    // swinging to its side), and laid again without time it would go on a step.
+    if (dt <= 0 && arm.live && arm.laidFor === arm.errand && arm.laidWith === thing && on.matrixWorld.equals(arm.laidOn) && bones.every((bone, i) => bone.quaternion.equals(arm.laid[i]))) return;
+    this.lay(hand, dt, fed);
+    arm.laidFor = arm.live ? arm.errand : -1;
+    arm.laidWith = thing;
+    arm.laidOn.copy(on.matrixWorld);
+    bones.forEach((bone, i) => arm.laid[i].copy(bone.quaternion));
+  }
+  private lay(hand: Hand, dt: number, fed: number): void {
     const f = this.flexoid, arm = this.arms[hand], thing = f.holding(hand), how = handlingOf(thing), K = f.rig.params.height / 1.75;
     const kept = thing && arm.held?.thing === thing ? arm.held.keep : null;
     arm.gap = Infinity;
@@ -2466,7 +2547,7 @@ export class Performer {
     const c = ease(arm.carry), wa = how ? c + (1 - c) * fed : 0, wasOut = arm.sentOn;
     if (wr <= 0 && wa <= 0 && !kept) {
       if (arm.live) handEnd(f, hand), (arm.live = false);
-      arm.sided = false;
+      arm.sided = arm.keptSided = false;
       return;
     }
     arm.live = true;
@@ -2583,7 +2664,7 @@ export class Performer {
         if (there && there !== grip) handOn(there, origin, lie, at, (goal = _pg), (goalTurn = _qg));
       } else if (this.coming(hand)) turn = arm.turn;
       else if (grip && how?.level) turn = thingTurn(thing, grip, hand, UP, _v.copy(fwd).negate(), _qr, out(), true).multiply(grip.quaternion);
-      else turn = arm.how?.turn ?? null;
+      else turn = ((t) => (typeof t === 'function' ? t() : t) ?? null)(arm.how?.turn);
       // (the place itself, and the turn there: what is asked of, before the hand sets off, whether it can get there)
       if (goal !== _pg) (goal = _pg.copy(to)), (goalTurn = turn ? _qg.copy(turn) : null);
       // sent on from where it was out to: what it goes to starts from there, and comes to rest at the place it was
@@ -2665,17 +2746,25 @@ export class Performer {
       }
       arm.by.copy(to);
     } else arm.by.set(0, 0, 0);
-    const gap = handTo(f, hand, to, W, as);
-    wristBone.getWorldQuaternion(arm.did);
-    // (one still on its way to where it was sent on to is not there yet)
-    if (wr >= 1) arm.gap = gap + arm.lag.length();
-    // (the side the elbow is on as the frame leaves it: what the next goes on from)
-    const sided = () => {
-      const S = f.getBone(`${side}UpperArm`).getWorldPosition(_a), E = f.getBone(`${side}LowerArm`).getWorldPosition(_b).sub(S), along = f.getBone(`${side}Hand`).getWorldPosition(_c).sub(S).normalize();
-      arm.sided = E.addScaledVector(along, -E.dot(along)).lengthSq() > 1e-6;
-      if (arm.sided) arm.side.copy(E).normalize();
+    // (the side a solve has put the elbow on: what the next frame's goes on from. The solve's own word for it, not
+    // read off the arm, which a shoulder at the end of its range leaves a little off it: a frame of no time is then
+    // given the very side it comes to, and is the frame before)
+    const sided = (was: Vector3): boolean => ((e) => !!e && (was.copy(e.side), true))(elbowOf(f, hand));
+    const solve = (how: typeof as): void => {
+      const gap = handTo(f, hand, to, W, how);
+      wristBone.getWorldQuaternion(arm.did);
+      // (one still on its way to where it was sent on to is not there yet)
+      if (wr >= 1) arm.gap = gap + arm.lag.length();
+      arm.sided = sided(arm.side);
     };
-    if (!kept || !grip) return sided();
+    solve(as);
+    // (the thing it has is not kept as the scene has it, from this frame: this arm is the one that is seen now, and
+    // goes on from where the one seen in the frame before had its elbow, which was the other solve's)
+    const alone = (): void => {
+      if (arm.keptSided && W > 0) solve({ ...as, near: arm.keptSide });
+      arm.keptSided = false;
+    };
+    if (!kept || !grip) return alone();
     // ---- held as the scene has it ----
     // asked with the thing where the hand alone would have it, here and now; the hand goes where that puts the point
     // it has the thing by, and round to suit. A handle that turns in the fist takes what of the turn is about its own
@@ -2691,11 +2780,12 @@ export class Performer {
       const far = Math.max(-arc, Math.min(arc, grip.spin + turn)) - grip.spin, most = Math.max(5 * dt, DEG);
       if (Math.abs(far) > DEG / 2) f.regrip(hand, (grip = gripOn(f.rig, hand, thing, g, Math.round((grip.spin + Math.max(-most, Math.min(most, far))) / DEG) * DEG, grip.roll)));
     }
-    if (kw <= 0) return sided();
+    if (kw <= 0) return alone();
     handOn(grip, is.at, is.turn, at, _pm, _qm);
-    handTo(f, hand, _pm.lerp(by, 1 - kw), 1, { turn: bone.getWorldQuaternion(_qa).slerp(_qm, kw), near, most: SWING * Math.max(dt, 0) });
+    // (this solve goes on from where it had the elbow itself in the frame before; in its first, from where the reach's did)
+    handTo(f, hand, _pm.lerp(by, 1 - kw), 1, { turn: bone.getWorldQuaternion(_qa).slerp(_qm, kw), near: arm.keptSided ? arm.keptSide : near, most: SWING * Math.max(dt, 0) });
     bone.getWorldQuaternion(arm.did);
-    sided();
+    arm.keptSided = sided(arm.keptSide);
   }
 
   /** Which way something is from a place, level: a way given as radians about the vertical, or something there. */
@@ -2712,6 +2802,17 @@ const TRUNK_SHARE = 0.55, TRUNK_MOST = 42, WAIST_SHARE = 0.45;
 /** How far off the upright a trunk is, degrees, where a look begins to turn about the body's own length, and where it does so wholly. */
 const LIES: [number, number] = [35, 65];
 const _lu = new Vector3(), _la = new Vector3(), _ll = new Vector3(), _lw = new Vector3();
+
+/**
+ * The turn of a hand in the scene, from the way its fingers run and the way the back of it faces (as near that as is
+ * square to the fingers): what `reach` takes as `turn`. The hand bone's own axes: its fingers along its X, out from
+ * the body; its back along its Y.
+ */
+export function handTurn(hand: Hand, fingers: Vector3, back: Vector3, out = new Quaternion()): Quaternion {
+  const s = hand === 'L' ? 1 : -1, x = _tx.copy(fingers).normalize(), y = _ty.copy(back).addScaledVector(x, -back.dot(x)).normalize();
+  return out.setFromRotationMatrix(_tm.makeBasis(_tz.copy(x).multiplyScalar(s), y, _tw.crossVectors(x, y).multiplyScalar(s)));
+}
+const _tx = new Vector3(), _ty = new Vector3(), _tz = new Vector3(), _tw = new Vector3(), _tm = new Matrix4();
 
 /**
  * A thing that hangs from the hand that has it, its weight (`handled(thing, { weight })`) straight under the point the

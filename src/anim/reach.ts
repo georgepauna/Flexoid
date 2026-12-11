@@ -33,13 +33,17 @@ const SWIVEL = { in: 30, out: 70, from: 25, full: 60, fade: 90 };
  * its own armpit): whoever sends a hand can ask first and not send it.
  */
 export const forced = { most: 0 };
-/** Where the last solve of an arm had its elbow: the side of the line, in the scene. */
-const elbowed = new WeakMap<Bone, Vector3>();
+/** Where the last solve of an arm had its elbow: the side of the line from shoulder to wrist, and that line, in the scene. */
+const elbowed = new WeakMap<Bone, { side: Vector3; line: Vector3 }>();
+/** Where the last `reachTo` of an arm put its elbow: the side of the line from shoulder to wrist it is on, and that line, both in the scene. What a later solve is given as `pin` to keep it there. */
+export const elbowOf = (f: Reacher, hand: Hand): { side: Vector3; line: Vector3 } | undefined => elbowed.get(f.getBone(hand === 'L' ? 'LeftUpperArm' : 'RightUpperArm'));
 /** The steps an elbow is tried in, round the line from shoulder to wrist, for a side of it the shoulder has: radians. */
 const ROUND = Math.PI / 24;
 /** How far under the higher of its shoulder and its wrist an elbow is carried, in upper arm lengths. */
 const WING = 0.25;
 const hd = new Vector3(), pw = new Vector3(), hang = new Vector3(), cr = new Vector3(), pp = new Vector3();
+/** The far way round a shoulder, measured: how far the arm turns over each of its steps. */
+const wayA = new Vector3(), wayB = new Vector3(), STEPS = 16, turned = new Float32Array(STEPS + 1);
 const chest = new Quaternion(), back = new Quaternion(), laid = new Quaternion(), collarAs = new Quaternion(), ribs = new Vector3();
 /** Over how much of its height the trunk closes at either end, how far over the chest's own joint it ends (the root of the neck), and how thick an arm is at the wrist and a hand at the middle of its grip: reference metres. */
 const CAP = 0.08, TOP = 0.25, WRIST = 0.035, PALM = 0.015;
@@ -117,12 +121,12 @@ function turn(bone: Bone, by: Quaternion): void {
  * (out, or in to the body: `SWIVEL`) until the forearm lies along the hand as nearly as it can, so that the
  * wrist is left as little to bend as the place allows. With no `pole` given, that is. `again`: the elbow on the side
  * this arm's last solve put it, for a second solve of the same reach with the turn the hand turned out to have (one
- * that chose its side again from that turn would not agree with the first, and the elbow would wander). `near` and
- * `most`: the side the elbow was on in the frame before (a direction in the scene, off the line from shoulder to wrist)
- * and how far round from it it may be in this one, radians: whoever solves an arm frame after frame says so, and the
- * elbow then swings to a new side over some frames where the place asks it far round at a stroke.
+ * that chose its side again from that turn would not agree with the first, and the elbow would wander). `pin`: the
+ * side the elbow is on, whatever else (a direction in the scene, off the line from shoulder to wrist): for whoever
+ * solves an arm frame after frame and lets the elbow swing to a new side over some frames where the place asks it far
+ * round at a stroke (`handTo` with `near` and `most`). The shoulder is still held to its range, and the hand left short.
  */
-export function reachTo(f: Reacher, hand: Hand, target: Vector3, weight = 1, how?: { turn?: Quaternion; pole?: Vector3; wrist?: boolean; whole?: boolean; again?: boolean; near?: Vector3; most?: number }): number {
+export function reachTo(f: Reacher, hand: Hand, target: Vector3, weight = 1, how?: { turn?: Quaternion; pole?: Vector3; wrist?: boolean; whole?: boolean; again?: boolean; pin?: Vector3 }): number {
   const [upper, lower, wrist] = arm(f, hand), grip = f.grips[hand];
   for (const bone of [upper, lower, wrist]) clips(bone);
   const was = [upper, lower, wrist].map((bone, i) => from[i].copy(bone.quaternion));
@@ -156,8 +160,17 @@ export function reachTo(f: Reacher, hand: Hand, target: Vector3, weight = 1, how
         // behind the body up and out on the arm's own side: a hand goes over its own shoulder, not through its neck)
         const behind = Math.max(0, -cr.copy(hd).applyQuaternion(back).z);
         cr.copy(pw).add(hd).multiplyScalar(0.5).addScaledVector(pp.set((0.4 + 0.8 * behind) * side, 0.1 + 1.2 * behind, 1 - 0.5 * behind).normalize().applyQuaternion(chest), (1 - cos) / 2);
-        pw.multiplyScalar((1 - k) * (1 - k)).addScaledVector(cr, 2 * k * (1 - k)).addScaledVector(hd, k * k).normalize();
-        goal.lerp(pw.multiplyScalar(from + (to - from) * k).add(S), wide * wide * (3 - 2 * wide));
+        const way = (s: number, out: Vector3): Vector3 => out.copy(pw).multiplyScalar((1 - s) * (1 - s)).addScaledVector(cr, 2 * s * (1 - s)).addScaledVector(hd, s * s).normalize();
+        // gone along at an even pace, `k` of the turn it is: the middle of such a way is drawn close past the shoulder,
+        // where a step between the two ends turns the arm several times as far as the same step near either of them,
+        // and a hand let go from behind the head came down half a metre in a frame
+        let all = 0, i = 1;
+        way(0, wayA);
+        for (let j = 1; j <= STEPS; j++) (all += turned[j] = way(j / STEPS, wayB).angleTo(wayA)), wayA.copy(wayB);
+        let left = k * all;
+        while (i < STEPS && left > turned[i]) left -= turned[i++];
+        way((i - 1 + (turned[i] > 1e-6 ? Math.min(1, left / turned[i]) : 0)) / STEPS, wayA);
+        goal.lerp(wayA.multiplyScalar(from + (to - from) * k).add(S), wide * wide * (3 - 2 * wide));
       }
     }
   }
@@ -224,7 +237,7 @@ export function reachTo(f: Reacher, hand: Hand, target: Vector3, weight = 1, how
   hang.copy(u);
   if (how?.pole) pole.normalize().lerp(u.copy(how.pole).addScaledVector(n, -how.pole.dot(n)).normalize(), k);
   // (solved again for the same place with the turn the hand can have: the elbow where it was put for the turn asked)
-  const last = how?.again ? elbowed.get(upper) : undefined, again = !!last && pp.copy(last).addScaledVector(n, -last.dot(n)).lengthSq() > 1e-6;
+  const last = how?.pin ?? (how?.again ? elbowed.get(upper)?.side : undefined), again = !!last && pp.copy(last).addScaledVector(n, -last.dot(n)).lengthSq() > 1e-6;
   if (again) pole.copy(pp);
   if (pole.lengthSq() < 1e-8) pole.set(0, -1, 0).addScaledVector(n, n.y);
   if (pole.lengthSq() < 1e-8) pole.set(0, 0, -1);
@@ -270,7 +283,7 @@ export function reachTo(f: Reacher, hand: Hand, target: Vector3, weight = 1, how
     by.crossVectors(bz, bx).normalize();
     return laid.setFromRotationMatrix(basis.makeBasis(bx, by, bz));
   };
-  if (held && off > 1e-4) {
+  if (held && off > 1e-4 && !(how?.pin && again)) {
     // a side of the line the shoulder has: where the elbow would be takes the upper arm further behind the body or
     // across it than it goes, or wrings it, the elbow goes round to the nearest side that does not. And an elbow is
     // not carried over both its shoulder and its hand (a wing): it comes down under the higher of them, where the
@@ -297,13 +310,8 @@ export function reachTo(f: Reacher, hand: Hand, target: Vector3, weight = 1, how
     if (!again) forced.most = Math.max(forced.most, Math.abs(best));
     if (best) pole.applyAxisAngle(n, best);
   }
-  // and it goes round no faster than an elbow swings: from the side it was on last (`near`) no further than `most`.
-  // The nearest side a shoulder has can be far round from the last one; the elbow swings there, it does not jump.
-  if (how?.near && how.most !== undefined && k > 0 && pp.copy(how.near).addScaledVector(n, -how.near.dot(n)).lengthSq() > 1e-6) {
-    const round = Math.atan2(cr.crossVectors(pp.normalize(), pole).dot(n), pp.dot(pole));
-    if (Math.abs(round) > how.most) pole.copy(pp).applyAxisAngle(n, Math.sign(round) * how.most);
-  }
-  (elbowed.get(upper) ?? elbowed.set(upper, new Vector3()).get(upper)!).copy(pole);
+  const where = elbowed.get(upper) ?? elbowed.set(upper, { side: new Vector3(), line: new Vector3() }).get(upper)!;
+  where.side.copy(pole), where.line.copy(n);
   upper.parent!.getWorldQuaternion(parent).invert();
   upper.quaternion.copy(parent.multiply(lay(pole)));
   // (and one that has no such side goes as far as a shoulder does: the hand is left short of the place)

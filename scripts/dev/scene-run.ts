@@ -5,6 +5,8 @@
 // With --bends, every joint that leaves what a body bends to (`src/anim/limits.ts`) on the way, by how much and when.
 // With --cameras, every shot that does not hold still: how far its aim and its camera went to and fro over what a pan
 // or a track from where it began to where it ended takes (a shot that follows a head as it nods or shakes does that).
+// With --pause, the scene is paused every 0.7 s (a frame of no time, `cast.update(0)`), and every moment at which that
+// moves a bone or the camera is listed: a paused picture is the picture that was played.
 import '../../src/node';
 import * as THREE from 'three';
 import { Cast, Flexoid, solidWorld, Strain, withinLimits } from '../../src';
@@ -51,9 +53,22 @@ const filmed = () => {
   held.from.copy(v.from);
 };
 const named = new Map(players.map((p) => [p.body, p.name]));
+const pause = process.argv.includes('--pause'), seen = () => {
+  flat.root.updateMatrixWorld(true);
+  const m = new Map<string, THREE.Vector3>([['camera', show.view.from.clone()], ['its aim', show.view.at.clone()]]);
+  for (const p of players) for (const [name, b] of Object.entries(p.actor.flex.bones)) m.set(`${p.name} ${name}`, b.getWorldPosition(new THREE.Vector3()));
+  return m;
+};
+let frames = 0, paused = 0;
 cast.on((e) => void (e.kind === 'short' && console.log(f2(show.time).padStart(6), (named.get(e.who) ?? '?').padEnd(7), `${e.hand} short by ${f2(e.by)}`)));
 while (show.time < scene.length) {
   show.update(DT);
+  if (pause && ++frames % 21 === 0) {
+    const was = seen();
+    show.update(0);
+    const moved = [...seen()].map(([k, v]): [string, number] => [k, v.distanceTo(was.get(k)!)]).filter(([, d]) => d > 5e-4).sort((a, b) => b[1] - a[1]);
+    if (moved.length) paused++, console.log(f2(show.time).padStart(6), `paused: ${moved.length} moved,`, moved.slice(0, 3).map(([k, d]) => `${k} ${(d * 100).toFixed(1)} cm`).join(', '));
+  }
   if (cameras) filmed();
   for (const p of players) {
     if (bends) {
@@ -107,4 +122,4 @@ for (const h of shots) {
   unsteady++;
   console.log(`   ${f2(h.t).padStart(6)} ${h.name.padEnd(26)} its aim goes ${fro.toFixed(1)}° to and fro (it sees ${h.fov.toFixed(0)}°), the camera ${(about * 100).toFixed(0)} cm`);
 }
-console.log('end', f2(show.time), 'stuck', stuck, ...(bends ? ['bends', worst.size] : []), ...(cameras ? ['unsteady shots', unsteady, 'of', shots.length] : []));
+console.log('end', f2(show.time), 'stuck', stuck, ...(bends ? ['bends', worst.size] : []), ...(cameras ? ['unsteady shots', unsteady, 'of', shots.length] : []), ...(pause ? ['moved in a pause', paused] : []));
