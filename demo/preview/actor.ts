@@ -55,7 +55,8 @@ export class Actor {
     else if (this.rest) this.wait = { left: info.holds ? 1.8 : 0.3, next: this.rest };
   };
 
-  constructor(config: FlexoidConfig, public level: Level = null, readonly tag = 'A') {
+  /** `polished` false: its face is not painted fine by itself once it stops changing; whoever made it says when (`fine`). */
+  constructor(config: FlexoidConfig, public level: Level = null, readonly tag = 'A', private polished = true) {
     this.make(config);
   }
 
@@ -89,7 +90,12 @@ export class Actor {
   /** The face is painted coarse while things change and fine once they settle. */
   private polish(): void {
     clearTimeout(this.refine);
-    if (this.level === null) this.refine = window.setTimeout(() => void this.flex.refineFace(1024), 400);
+    if (this.level === null && this.polished) this.refine = window.setTimeout(() => void this.flex.refineFace(1024), 400);
+  }
+  /** The face painted fine now, so many milliseconds at a time between frames: done when it is in (at once, for a game build). */
+  fine(px = 1024, budget = 8): Promise<boolean> {
+    clearTimeout(this.refine);
+    return this.flex.refineFace(px, budget);
   }
 
   get config(): FlexoidConfig {

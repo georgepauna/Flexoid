@@ -58,6 +58,19 @@ export class StageSet {
     this.homes.set(o, { parent, at, turn });
     return o;
   }
+  /** The set is struck: what it had on the graphics card is given back. */
+  dispose(): void {
+    const free = (o: THREE.Object3D) => {
+      const m = o as THREE.Mesh;
+      m.geometry?.dispose();
+      for (const of of m.material ? [m.material].flat() : []) {
+        for (const v of Object.values(of)) if ((v as THREE.Texture | null)?.isTexture) (v as THREE.Texture).dispose();
+        of.dispose();
+      }
+    };
+    this.root.traverse(free);
+    for (const o of this.homes.keys()) o.traverse(free);
+  }
   /** Everything back where the scene finds it. */
   reset(): void {
     for (const o of this.homes.keys()) this.put(o);

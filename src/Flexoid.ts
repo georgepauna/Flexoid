@@ -1985,6 +1985,8 @@ export class Flexoid {
   dispose(): void {
     this.worker?.removeEventListener('message', this.onBuilt);
     this.sent = null;
+    // (a face still being painted fine is not painted on: `refineFace` gives up at its next slice)
+    this.faceTicket++;
     for (const w of this.waiting.splice(0)) w.resolve(this);
     this.mixer.stopAllAction();
     for (const mesh of this.meshes.values()) this.disposeMesh(mesh);

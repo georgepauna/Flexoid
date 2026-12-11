@@ -16,7 +16,12 @@ interface Playing {
   set: StageSet;
   cast: Cast;
   players: Player[];
+  /** How many of their faces are painted fine, and whether one is being painted. */
+  faces: number;
+  painting: boolean;
 }
+/** The side of a face painted for a scene, pixels: fine enough for a head that fills the picture, and a second and a half each on a handheld. */
+const FACE = 768;
 
 export class Scene implements View {
   name = 'scene';
@@ -55,6 +60,7 @@ export class Scene implements View {
     if (!n) return;
     for (const p of n.players) n.cast.remove(p.body), p.actor.dispose();
     n.set.root.removeFromParent();
+    n.set.dispose();
     this.now = this.show = null;
   }
   /** The place of the picked scene is put up, and lit as it asks. */
@@ -62,7 +68,7 @@ export class Scene implements View {
     const { stage } = this.app, def = SCENES[this.picked];
     if (!this.now) {
       const set = def.set();
-      this.now = { def, set, cast: new Cast({ terrain: solidWorld(set.solids, set.ground) }), players: [] };
+      this.now = { def, set, cast: new Cast({ terrain: solidWorld(set.solids, set.ground) }), players: [], faces: 0, painting: false };
     }
     const set = this.now.set;
     stage.scene.add(set.root);
@@ -77,12 +83,21 @@ export class Scene implements View {
     if (!n) return;
     const names = Object.keys(n.def.casting), i = n.players.length;
     if (i < names.length) {
-      const name = names[i], actor = new Actor(n.def.casting[name], this.app.settings.level, n.def.names[name]);
+      const name = names[i], actor = new Actor(n.def.casting[name], this.app.settings.level, n.def.names[name], false);
       actor.rest = null;
       n.set.root.add(actor.root);
       n.players.push({ name, actor, body: n.cast.add(actor.flex, { root: actor.root, play: (clip, opts) => actor.play(clip, opts) }) });
       this.app.hud.toast(`${n.def.names[name]} (${i + 1}/${names.length})`);
       return;
+    }
+    // Their faces are painted fine before the scene begins, one after another. Left to each actor they are all painted
+    // at once while it plays, each taking its slice between two frames: a cast of seven starts at ten frames a second.
+    if (n.faces < names.length) {
+      if (n.painting) return;
+      const p = n.players[n.faces], done = () => void (this.now === n && ((n.painting = false), n.faces++));
+      n.painting = true;
+      this.app.hud.toast(`${n.def.names[p.name]}'s face (${n.faces + 1}/${names.length})`);
+      return void p.actor.fine(FACE, 40).then(done, done);
     }
     const staged = n.def.stage(n.set);
     staged.furnish?.(Object.fromEntries(n.players.map((p) => [p.name, p])));
