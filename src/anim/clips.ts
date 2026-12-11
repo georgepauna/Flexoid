@@ -357,14 +357,14 @@ const BASICS: Record<string, ClipDef> = {
 const DEFS: Record<string, ClipDef> = { ...BASICS, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...HANDLE, ...POCKETS };
 
 export type ClipName =
-  | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'Sleep' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped' | 'SitDown' | 'StandUp'
+  | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'Sleep' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'CheckWatch' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped' | 'SitDown' | 'StandUp'
   | 'Walk' | 'Jog' | 'Run' | 'Sneak' | 'Push' | 'Carry' | 'WalkBack' | 'StrafeLeft' | 'StrafeRight' | 'Sprint' | 'TurnLeft' | 'TurnRight' | 'Limp' | 'Pull' | 'Shamble'
   | 'Jump' | 'Hop' | 'Leap' | 'Bound' | 'Climb' | 'Fall' | 'Dodge' | 'Land' | 'Roll' | 'Slide' | 'Crawl' | 'Swim' | 'Tread' | 'Hang' | 'Mantle' | 'ClimbUp' | 'Vault' | 'Flip' | 'Fly'
   | 'Wave' | 'Bow' | 'Talk' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Clap' | 'Salute' | 'ThumbsUp' | 'Beckon' | 'Halt' | 'Handshake' | 'HighFive' | 'Phone' | 'Argue' | 'Comfort' | 'Hug'
   | 'Dance' | 'Cheer' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Cry' | 'Facepalm' | 'Yawn' | 'Scared' | 'Shiver' | 'Tired' | 'Flex' | 'Taunt' | 'Defeat' | 'HandsUp'
-  | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride'
+  | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride' | 'GlovesOff'
   | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Spyglass' | 'ReadGauge' | 'Swig' | 'Prune' | 'CarryHung' | 'CarryShoulder'
-  | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck'
+  | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck' | 'Tackle'
   | 'Cast' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'FireRifle' | 'Reload' | 'Channel' | 'Summon'
   | 'DrawSword' | 'SheatheSword' | 'DrawDagger' | 'SheatheDagger' | 'DrawPistol' | 'HolsterPistol' | 'DrawBack' | 'SheatheBack' | 'BeltTake' | 'BeltPut'
   | 'HoldItem' | 'PocketTake' | 'PocketPut' | 'BackPocketTake' | 'BackPocketPut' | 'BreastPocketTake' | 'BreastPocketPut' | 'CoatPocketTake' | 'CoatPocketPut'
@@ -568,6 +568,7 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   Stumble: [struck(0), stepR(0.2, 1.27), stepL(0.44, 0.95)],
   StaggerSide: [struck(0), stepL(0.2, 1.27), stepR(0.44, 0.95)],
   Shove: [strike(0.3), mark('strike', 'LeftHand')(0.3)],
+  Tackle: [stepL(0.5, 1.5), mark('strike', 'RightShoulder')(0.48)],
   Comfort: [reach(0.7), release(2.3)],
   Hug: [reach(0.8), reachL(0.8), release(2.4), releaseL(2.4)],
   Knockdown: [struck(0), land(0.72)],
@@ -597,6 +598,7 @@ for (const [name, seat] of Object.entries(SEATS)) DEFS[name].seat = seat;
 // (the rifle, Punch, Cast), which points 30 to 40 degrees aside over a body that faces ahead. The pistol keeps its aim.
 const over = (part: GesturePart, ...names: ClipName[]): [ClipName, GesturePart][] => names.map((n) => [n, part]);
 const GESTURES: [ClipName, GesturePart][] = [
+  ...over('L', 'CheckWatch'),
   ...over('R', 'Wave', 'Point', 'Salute', 'ThumbsUp', 'Beckon', 'Halt', 'HighFive', 'Facepalm', 'LookAround', 'Give', 'Take', 'Drink', 'HoldItem', 'CarryHung', 'CarryShoulder'),
   // the trunk goes with the arm that draws: the hand is on the hilt whatever the gait under it does with the body
   ...over('upper', 'DrawSword', 'SheatheSword', 'DrawDagger', 'SheatheDagger', 'DrawPistol', 'HolsterPistol', 'DrawBack', 'SheatheBack', 'BeltTake', 'BeltPut', 'SlateTake', 'SlatePut'),
@@ -604,7 +606,7 @@ const GESTURES: [ClipName, GesturePart][] = [
   ...over('upper', 'Spyglass', 'ReadGauge', 'Swig'),
   // and with the arm that goes into a pocket or a bag; what was taken out is held up in one hand as the walk goes on
   ...over('upper', 'PocketTake', 'PocketPut', 'BackPocketTake', 'BackPocketPut', 'BreastPocketTake', 'BreastPocketPut', 'CoatPocketTake', 'CoatPocketPut', 'PouchTake', 'PouchPut', 'BagTake', 'BagPut', 'PackTake', 'PackPut'),
-  ...over('both', 'Talk', 'Argue', 'Shrug', 'Clap', 'Phone', 'Cheer', 'Think', 'Angry', 'Yawn', 'Taunt', 'Flex', 'Scared', 'Cry', 'Eat', 'Read', 'Throw', 'Catch', 'Guard', 'Block', 'AimPistol', 'FirePistol', 'TakeNotes'),
+  ...over('both', 'Talk', 'Argue', 'Shrug', 'Clap', 'Phone', 'Cheer', 'Think', 'Angry', 'Yawn', 'Taunt', 'Flex', 'Scared', 'Cry', 'Eat', 'Read', 'Throw', 'Catch', 'Guard', 'Block', 'AimPistol', 'FirePistol', 'TakeNotes', 'GlovesOff'),
   ...over('head', 'Nod', 'ShakeHead'),
 ];
 for (const [name, part] of GESTURES) DEFS[name].gesture = part;

@@ -777,8 +777,8 @@ itself, picks up speed for it or slows before an edge, a sprint is at its speed 
 led (`lead`) neither leaps nor falls, since who leads it says how high it is. Nobody catches a ledge it falls past,
 climbs down what it could climb down, or lands other than on its feet.
 
-`demo/preview/cues.ts` is a cue sheet written against this, and `scenes.ts` lists five scenes on it, each with a
-set of its own (`breakfast.ts` in `flat.ts`; `drill.ts`, `cabin.ts`, `gorge.ts` and `roofs.ts` with theirs): the
+`demo/preview/cues.ts` is a cue sheet written against this, and `scenes.ts` lists six scenes on it, each with a
+set of its own (`breakfast.ts` in `flat.ts`; `drill.ts`, `cabin.ts`, `gorge.ts`, `roofs.ts` and `station.ts` with theirs): the
 place to look for how it reads in use (`docs/DEVELOPMENT.md`, "The preview app").
 
 ## What is designed for, not built

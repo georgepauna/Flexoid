@@ -252,6 +252,41 @@ export const SOCIAL: Record<string, ClipDef> = {
     },
   },
 
+  GlovesOff: {
+    label: 'Gloves off',
+    group: 'Act',
+    duration: 4.8,
+    loop: false,
+    fn: (() => {
+      // a glove taken off as by one who has all night: a finger at a time is tugged loose, then the glove is drawn off
+      // in one long pull while its hand is drawn back out of it; the other comes off in one, and the hands go down
+      const up = curve([[0, 0], [0.5, 1.04], [0.62, 1], [3.7, 1], [4.8, 0]]);
+      const tug = (t: number) => pulse(t, 0.62, 0.72, 0.76, 0.86) + pulse(t, 0.96, 1.06, 1.1, 1.2) + pulse(t, 1.3, 1.4, 1.44, 1.54);
+      const finger = curve([[0, -1], [0.86, -1], [0.98, 0], [1.2, 0], [1.32, 1], [4.8, 1]]);
+      const first = curve([[0, 0], [1.62, 0], [2.05, 1.05], [2.2, 1], [4.8, 1]]);
+      const over = curve([[0, 0], [2.25, 0], [2.7, 1], [4.8, 1]]);
+      const second = curve([[0, 0], [2.86, 0], [3.3, 1.05], [3.46, 1], [4.8, 1]]);
+      // the hand that is being bared, held out flat before the belly; and the one that does it, at its fingertips
+      const FLAT: V3 = [0.0, -0.15, 0.31], TIPS: V3 = [0.15, -0.14, 0.4], OFF: V3 = [0.32, -0.17, 0.36], BACK: V3 = [0.07, -0.15, 0.25];
+      return (p: Pose, t: number) => {
+        stand(p);
+        const c = clamp(up(t), 0, 1), f = finger(t), g = tug(t), a = first(t), o = clamp(over(t), 0, 1), b = second(t);
+        p.hips(0, -0.03, 0, 1.5 * c, 0, 0);
+        p.spine(3 * c, 2.5 * (a - b) * c, 0);
+        p.head(15 * c - 9 * pulse(t, 2.1, 2.4, 2.75, 3.0) - 6 * clamp(b, 0, 1) * c, (5 - 10 * o) * c, 0);
+        p.arm('L', { ...REST, wrist: [-12 * c, 0, 0], shrug: 3 * c }).arm('R', { ...REST, wrist: [-12 * c, 0, 0], shrug: 3 * c });
+        // first the left is bared by the right, then they change over
+        const held = mix3(FLAT, BACK, clamp(a, 0, 1)), does: V3 = [TIPS[0] + 0.018 * g, TIPS[1], TIPS[2] + 0.022 * f + 0.008 * g], pull = mix3(does, OFF, a);
+        const held2 = mix3(FLAT, BACK, clamp(b, 0, 1)), pull2 = mix3(TIPS, OFF, b);
+        p.reach('L', { at: mix3(held, pull2, o), elbow: [0.9, -0.6, 0], roll: lerp(-82, -60, o), mix: c });
+        p.reach('R', { at: mix3(pull, held2, o), elbow: [0.9, -0.6, 0], roll: lerp(-60, -82, o), mix: c });
+        // the fingers that pinch are shut on the glove, and those of the bared hand come out of it spread
+        p.fingers('R', lerp(0.45, lerp(0.72, 0.18 + 0.2 * clamp(b, 0, 1), o), c));
+        p.fingers('L', lerp(0.45, lerp(0.12 + 0.2 * clamp(a, 0, 1), 0.72, o), c));
+      };
+    })(),
+  },
+
   Facepalm: {
     label: 'Facepalm',
     group: 'Feel',

@@ -37,9 +37,13 @@ export class Scene implements View {
   private loop = true;
   private held = 0;
   private line = el('div', 'line');
+  /** What a scene lays over its picture: black for a cut to black, and the bars of a picture wider than the screen. */
+  private black = el('div', 'black');
+  private mattes = [el('div', 'matte top'), el('div', 'matte low')];
+  private wide = { from: new THREE.Vector3(), at: new THREE.Vector3(), fov: 30 };
   private said = '';
   private shown = false;
-  private light: { key: number; env: number } | null = null;
+  private light: { key: number; env: number; rim: number } | null = null;
 
   constructor(private app: App) {
     this.line.hidden = true;
@@ -73,9 +77,25 @@ export class Scene implements View {
     const set = this.now.set;
     stage.scene.add(set.root);
     stage.scene.background = new THREE.Color(set.sky);
-    this.light ??= { key: stage.key.intensity, env: stage.scene.environmentIntensity };
-    stage.key.intensity = this.light.key * set.light;
-    stage.scene.environmentIntensity = this.light.env * set.light;
+    this.light ??= { key: stage.key.intensity, env: stage.scene.environmentIntensity, rim: stage.rim.intensity };
+    this.lit(set);
+    this.bars();
+    this.black.style.opacity = '0';
+  }
+  /** The place lit as it asks at this moment: a set may dim its lamps as the scene goes. */
+  private lit(set: StageSet): void {
+    const { stage } = this.app, l = this.light!;
+    stage.key.intensity = l.key * set.light;
+    stage.scene.environmentIntensity = l.env * set.light;
+    stage.rim.intensity = l.rim * set.rim;
+    (stage.scene.background as THREE.Color).set(set.sky);
+  }
+  /** The bars of a picture wider than the screen, and how much taller than the picture the screen is. */
+  private bars(): number {
+    const cv = this.app.stage.canvas, w = cv.clientWidth || 1, h = cv.clientHeight || 1, aspect = SCENES[this.picked].aspect, band = aspect ? Math.min(h, w / aspect) : h;
+    for (const m of this.mattes) m.style.height = `${(h - band) / 2}px`;
+    this.line.style.bottom = band < h - 60 ? '1.5%' : '';
+    return h / band;
   }
   /** The cast is made one a frame, so that the page does not stand still for all of them. */
   private build(): void {
@@ -112,7 +132,7 @@ export class Scene implements View {
     const { stage, hud } = this.app;
     this.shown = true;
     this.raise();
-    hud.overlay.append(this.line);
+    hud.overlay.append(...this.mattes, this.black, this.line);
     stage.minDist = 0.6;
     stage.maxDist = 14;
     stage.place(0.5, 0.25, 8, new THREE.Vector3(0, 1, 0), true);
@@ -123,7 +143,7 @@ export class Scene implements View {
     this.shown = false;
     this.now?.set.root.removeFromParent();
     stage.scene.background = new THREE.Color(SKY);
-    if (this.light) (stage.key.intensity = this.light.key), (stage.scene.environmentIntensity = this.light.env);
+    if (this.light) (stage.key.intensity = this.light.key), (stage.scene.environmentIntensity = this.light.env), (stage.rim.intensity = this.light.rim);
     stage.shot = null;
     this.line.remove();
   }
@@ -146,7 +166,14 @@ export class Scene implements View {
     if (!s) return void this.build();
     if (s.time < s.length) s.update(sim);
     else if (this.loop && (this.held += sim) > 1.5) (this.held = 0), s.restart();
-    stage.shot = this.free ? null : this.look ?? s.view;
+    // a wide picture is the middle of the screen: the camera sees as much more as the bars cover
+    const over = this.bars(), seen = this.look ?? s.view;
+    this.wide.from.copy(seen.from);
+    this.wide.at.copy(seen.at);
+    this.wide.fov = over > 1 ? 2 * Math.atan(Math.tan((seen.fov * Math.PI) / 360) * over) * (180 / Math.PI) : seen.fov;
+    stage.shot = this.free ? null : this.wide;
+    this.lit(this.now!.set);
+    this.black.style.opacity = String(this.free ? 0 : s.black);
     const names = this.now!.def.names, line = s.line ? `${names[s.line.who] ? names[s.line.who] + ':  ' : ''}${s.line.text}` : '';
     if (line !== this.said) {
       this.said = line;

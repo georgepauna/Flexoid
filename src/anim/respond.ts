@@ -61,6 +61,9 @@ const ROWS: Record<ClipName, Row[]> = {
   Walk: [], Jog: [], Run: [], Sneak: [], Push: [], Carry: [], WalkBack: [], StrafeLeft: [], StrafeRight: [], Sprint: [], TurnLeft: [], TurnRight: [], Limp: [], Pull: [], Shamble: [],
   Jump: [], Hop: [], Leap: [], Bound: [], Climb: [], Fall: [], Dodge: [], Land: [], Roll: [], Slide: [], Crawl: [], Swim: [], Tread: [], Hang: [], Mantle: [], ClimbUp: [], Vault: [], Flip: [], Fly: [],
 
+  // a look at the time, at somebody: they have been told
+  CheckWatch: at(TALK, answer('Shrug', 1.4), answer('Nod', 1.4)),
+
   // talk
   Wave: at(2.5, answer('Wave'), answer('Nod', 0.8)),
   Bow: at(1.4, answer('Bow', 0.3), answer('Nod', 1)),
@@ -102,7 +105,7 @@ const ROWS: Record<ClipName, Row[]> = {
   HandsUp: [],
 
   // things handled
-  PickUp: [], Lift: [], Interact: [], Drink: [], Swig: [], Eat: [], Read: [], Type: [], Catch: [], Take: [], Search: [], Drive: [], Ride: [],
+  PickUp: [], Lift: [], Interact: [], Drink: [], Swig: [], Eat: [], Read: [], Type: [], Catch: [], Take: [], Search: [], Drive: [], Ride: [], GlovesOff: [],
   Give: at(0.95, join('Take'), answer('ShakeHead', 0.6)),
   // the thing is a quarter of a second in the air
   Throw: at(3, join('Catch', (when('Throw', 'launch') ?? 0) + 0.25 - (when('Catch', 'reach') ?? 0)), evade('Dodge', 0), struck('Hit')),
@@ -120,6 +123,8 @@ const ROWS: Record<ClipName, Row[]> = {
   Kick: at(0.75, struck('HitGut', 'Hips'), struck('Knockdown', 'Hips'), guard('Block'), evade('Dodge')),
   Roundhouse: at(0.85, struck('HitHead', 'Head'), struck('Knockdown', 'Head'), guard('Block'), evade('Dodge'), duck),
   Shove: at(0.7, struck('Stagger'), struck('Knockdown'), guard('Block'), evade('Dodge')),
+  // the shoulder lands a long step from where it set off, at the belt: the other goes over, or is carried back, or is not there
+  Tackle: at(0.95, struck('Knockdown', 'Hips'), struck('Stagger', 'Hips'), evade('Dodge')),
   // and with something in the hand
   Attack: armed(1.1, duck),
   Slash: armed(1.1, duck),

@@ -67,6 +67,7 @@ const ROWS: Record<ClipName, Rows> = {
   ArmsCrossed: over(3, [0.7, 'smug', { amount: 0.7 }], [1.3, 'stern', { look: [0.6, 0] }], [1.6, 'bored'], [2.3, 'doubt', { amount: 0.6 }], [2.7, 'stern']),
   HandsOnHips: over(3, [0, 'proud'], [0.6, 'stern', { amount: 0.7 }], [1.2, 'smile', { amount: 0.6 }], [1.8, 'proud', { look: [-0.6, 0.1] }], [2.1, 'calm'], [2.6, 'doubt', { amount: 0.5 }]),
   Wait: over(2, [0, 'bored'], [0.3, 'bored', { look: [0.7, 0.1] }], [0.55, 'puff', { amount: 0.7, ease: 0.2 }], [0.8, 'tired'], [1.15, 'doubt', { amount: 0.6, look: [-0.6, 0.3] }], [1.45, 'bored'], [1.75, 'stern', { amount: 0.6 }]),
+  CheckWatch: [[0, 'bored'], [0.6, 'focus', { look: [-0.1, -0.75], dart: 0, ease: 0.15 }], [1.3, 'doubt', { amount: 0.6, look: [-0.1, -0.75], dart: 0 }], [2.3, 'bored', { ease: 0.25 }]],
   Stretch: [[0, 'tired'], [0.5, 'strain', { amount: 0.7, ease: 0.3 }], [1.5, 'yawn', { amount: 0.7, ease: 0.3 }], [2.3, 'peace', { ease: 0.2 }], [2.9, 'smile', { amount: 0.7 }]],
   Meditate: over(3, [0, 'peace', { ease: 0.6 }], [1.1, 'asleep', { amount: 0.7, ease: 1.2 }], [1.9, 'peace', { ease: 1.2 }], [2.6, 'calm', { amount: 0.5, ease: 0.8 }]),
   Stand: over(2, [0, 'neutral'], [0.4, 'calm'], [0.8, 'curious', { look: [0.6, 0.1], amount: 0.5 }], [1, 'neutral'], [1.4, 'stern', { amount: 0.5 }], [1.7, 'calm']),
@@ -174,6 +175,7 @@ const ROWS: Record<ClipName, Rows> = {
   Type: over(5, [0, 'focus', { look: [0, -0.3], dart: 0.5 }], [2, 'focus', { look: [0, -0.9] }], [2.6, 'focus', { look: [0, -0.3] }], [3.5, 'doubt', { amount: 0.6, look: [0, -0.3] }], [4.2, 'smile', { amount: 0.5, look: [0, -0.3] }]),
   Catch: [[0, 'focus', { look: [0, 0.6], dart: 0 }], [['reach', -0.08], 'effort', { amount: 0.6 }], [['reach', 0.2], 'grin', { amount: 0.7, look: DOWN }], [1, 'smile']],
   Search: over(3, [0, 'focus', { look: [0.3, -0.9] }], [0.7, 'curious', { look: [-0.3, -0.9] }], [1.3, 'doubt', { look: DOWN }], [2, 'ooh', { amount: 0.6, look: [0.2, -0.9] }], [2.5, 'focus', { look: [-0.2, -0.9] }]),
+  GlovesOff: [[0, 'calm'], [0.6, 'focus', { amount: 0.5, look: [0, -0.8] }], [2.15, 'calm', { look: [0, 0.1] }], [2.8, 'focus', { amount: 0.5, look: [0, -0.8] }], [3.5, 'smug', { amount: 0.5 }], [4.3, 'calm']],
   // eyes on the road, and now and then on a mirror
   Drive: over(3, [0, 'focus', { dart: 0.5 }], [0.7, 'calm', { look: [0.8, 0.3] }], [0.9, 'focus'], [1.6, 'calm', { look: [-0.7, 0] }], [1.8, 'focus'], [2.4, 'whistle', { amount: 0.7 }], [2.8, 'calm']),
   Ride: over(8, [2.5, 'grin'], [4, 'effort', { amount: 0.5 }], [6, 'shout', { amount: 0.5 }], [6.6, 'focus']),
@@ -224,6 +226,7 @@ const ROWS: Record<ClipName, Rows> = {
   Stumble: [[0, 'surprise', { ease: 0.03 }], [0.4, 'fear', { amount: 0.6, look: DOWN }], [1, 'breath'], [1.25, 'wary']],
   StaggerSide: [[0, 'wince', { ease: 0.02 }], [0.3, 'pain', { amount: 0.7 }], [0.95, 'dazed', { amount: 0.6 }], [1.2, 'stern']],
   Shove: blow('effort', 'angry', 'disgust'),
+  Tackle: blow('effort', 'angry', 'breath'),
   Duck: [[0, 'surprise', { amount: 0.6, ease: 0.03 }], [0.15, 'wince', { amount: 0.6 }], [0.6, 'wary', { look: UP }]],
   Die: [[0, 'shock', { ease: 0.02 }], [0.3, 'pain'], [['land', -0.1], 'wince', { ease: 0.04 }], [['land', 0.3], 'out', { ease: 0.4, dart: 0 }]],
   Slash: blow('shout', 'angry'),

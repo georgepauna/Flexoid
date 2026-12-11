@@ -223,6 +223,29 @@ export const MOVES: Record<string, ClipDef> = {
     },
   },
 
+  CheckWatch: {
+    label: 'Check watch',
+    group: 'Basics',
+    duration: 3,
+    loop: false,
+    fn: (() => {
+      // the wrist is shot out of its cuff and brought up before the chest, turned over; the eyes are on it a moment
+      // after it is there, the head has to be told twice, and it is let fall
+      const up = curve([[0, 0], [0.16, -0.12], [0.55, 1.06], [0.72, 1], [2.05, 1], [2.3, 0.94], [3, 0]]);
+      const look = curve([[0, 0], [0.3, 0], [0.72, 1], [1.2, 0.92], [1.45, 1], [2.0, 1], [2.45, 0], [3, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = up(t), c = clamp(v, 0, 1), k = look(t);
+        p.hips(0.012 * c, -0.03, 0, 0, 0, 0);
+        p.spine(2 + 5 * k, -3 * c, 0);
+        p.head(24 * k + 3 * settle(t - 0.72, 2.4, 5), -20 * k, 0);
+        p.arm('L', { ...REST, wrist: [10 * c + 6 * settle(t - 0.58, 3, 6), 0, 0], shrug: 5 * c - 4 * clamp(-v / 0.12, 0, 1) });
+        p.reach('L', { at: [-0.03, -0.02 + 0.012 * settle(t - 0.58, 2.6, 5), 0.3], elbow: [0.9, -0.7, 0], roll: -70, mix: c });
+        p.fingers('L', lerp(0.45, 0.8, c));
+      };
+    })(),
+  },
+
   Stand: {
     label: 'Stand',
     group: 'Basics',

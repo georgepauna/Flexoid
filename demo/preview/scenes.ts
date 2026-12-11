@@ -8,6 +8,7 @@ import { Flat } from './flat';
 import { gorge, Gorge, GORGE_CAST, GORGE_NAMES } from './gorge';
 import { roofs, Roofs, ROOFS_CAST, ROOFS_NAMES } from './roofs';
 import type { StageSet } from './set';
+import { station, Station, STATION_CAST, STATION_NAMES } from './station';
 
 /** A scene as it is staged in a place: how long it is, its cues, and how it begins. */
 export interface Staged {
@@ -26,6 +27,8 @@ export interface SceneDef<S extends StageSet = StageSet> {
   names: Record<string, string>;
   set: () => S;
   stage: (set: S) => Staged;
+  /** The shape of its picture, width to height (2.39: a wide screen): bars above and below where the screen is taller than that. */
+  aspect?: number;
 }
 const scene = <S extends StageSet>(def: SceneDef<S>): SceneDef => def as unknown as SceneDef;
 
@@ -35,4 +38,5 @@ export const SCENES: SceneDef[] = [
   scene({ name: 'cabin', title: 'Before take-off', casting: CABIN_CAST, names: CABIN_NAMES, set: () => new Cabin(), stage: cabin }),
   scene({ name: 'gorge', title: 'The toll', casting: GORGE_CAST, names: GORGE_NAMES, set: () => new Gorge(), stage: gorge }),
   scene({ name: 'roofs', title: 'Last call', casting: ROOFS_CAST, names: ROOFS_NAMES, set: () => new Roofs(), stage: roofs }),
+  scene({ name: 'station', title: 'The last train', casting: STATION_CAST, names: STATION_NAMES, set: () => new Station(), stage: station, aspect: 2.39 }),
 ];

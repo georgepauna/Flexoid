@@ -1029,7 +1029,7 @@ describe('things in hands', () => {
 
 describe('the moments of a clip', () => {
   const HZ = 120;
-  const TRACKED = ['LeftFoot', 'RightFoot', 'LeftToes', 'RightToes', 'LeftHand', 'RightHand', 'Hips'] as const;
+  const TRACKED = ['LeftFoot', 'RightFoot', 'LeftToes', 'RightToes', 'LeftHand', 'RightHand', 'RightShoulder', 'Hips'] as const;
   type Tracked = (typeof TRACKED)[number];
   const body = new Flexoid({}, { faceResolution: 64 });
   const seen = new Map<ClipName, Record<Tracked, Vector3>[]>();
@@ -1499,7 +1499,7 @@ describe('gestures over a gait', () => {
 
   it('names the clips whose arms and head read over a gait, and which of them', () => {
     const named = Flexoid.animations.filter((n) => CLIP_INFO[n].gesture);
-    expect(named.length).toBe(68);
+    expect(named.length).toBe(70);
     for (const n of named) {
       expect(PARTS, n).toContain(CLIP_INFO[n].gesture);
       expect(CLIP_INFO[n].speed, `${n}: a gait is what is under a gesture, not one`).toBeUndefined();

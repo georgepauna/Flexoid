@@ -48,6 +48,8 @@ export class StageSet {
   /** What is behind everything, and how light the place is (1: a lit room by day). */
   sky = '#1b1d21';
   light = 1;
+  /** The light from behind, apart from the rest (1: as it is everywhere). A set may change all three as it goes: lamps that flicker and go out. */
+  rim = 1;
   private homes = new Map<THREE.Object3D, { parent: THREE.Object3D; at: THREE.Vector3; turn: THREE.Euler }>();
 
   solid(x: number, z: number, w: number, h: number, d: number, yaw = 0, y = 0): void {

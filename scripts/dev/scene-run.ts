@@ -82,7 +82,8 @@ while (show.time < scene.length) {
         if (was) odd(`${hand} elbow jumps, cm a frame`, ((el.distanceTo(was[0]) - 1.5 * wr.distanceTo(was[1])) * 100) / K, 6);
         odd(`${hand} elbow over shoulder, cm`, Math.min(E.y - S.y, E.y - W.y) * 100 / K, 4);
         if (arm.on && arm.weight > 0.5 && arm.at.y > S.y + 0.16 * K) odd(`${hand} bow to a thing overhead`, fwd, 20);
-        odd(`${hand} bow`, fwd, 50), odd(`${hand} lean back`, -fwd, 12), odd(`${hand} lean aside`, Math.abs(aside), 22);
+        // (one who sits or lies on the ground leans as that has it: it is a reach from the feet that should not lean the trunk)
+        if (hips.y - p.body.at.y > 0.5 * K) odd(`${hand} bow`, fwd, 50), odd(`${hand} lean back`, -fwd, 12), odd(`${hand} lean aside`, Math.abs(aside), 22);
       }
     }
     const b = p.body, s = `${b.state}${b.seat ? ' seated' : ''}${b.busy ? ' busy' : ''}`;

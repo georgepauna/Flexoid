@@ -1202,6 +1202,38 @@ export const STORY: Record<string, ClipDef> = {
     })(),
   },
 
+  Tackle: {
+    label: 'Tackle',
+    group: 'Fight',
+    duration: 1.6,
+    loop: false,
+    fn: (() => {
+      // down onto the back foot, and off it with one long step: the shoulder arrives low with all the weight behind it and
+      // the arms close round what it has hit; then back up off the front foot, which comes home last
+      const drive = curve([[0, 0], [0.2, -0.16], [0.36, 0.3], [0.52, 0.96], [0.68, 1.03], [0.88, 0.94], [1.16, 0.12], [1.6, 0]]);
+      const low = curve([[0, 0], [0.2, 0.62], [0.5, 1.03], [0.66, 1], [0.88, 0.86], [1.2, 0.3], [1.6, 0]]);
+      // the arms are thrown open on the way in and shut as the shoulder lands
+      const wrap = curve([[0, 0], [0.24, 0.25], [0.42, 0.55], [0.54, 1.05], [0.66, 1], [0.92, 1], [1.28, 0.2], [1.6, 0]]);
+      const body = late(low, 0.03), neck = late(low, 0.06);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const d = drive(t), dc = clamp(d, 0, 1), l = low(t), w = wrap(t), wc = clamp(w, 0, 1), open = pulse(t, 0.12, 0.28, 0.4, 0.54);
+        // the front foot moves only while it is up, and the weight is on the other while it is
+        const [out, outY] = stepped(t, 0.24, 0.5, 0.06), [home, homeY] = stepped(t, 1.22, 1.5, 0.05);
+        p.hips(-0.05 * pulse(t, 0.06, 0.22, 0.46, 0.58) - 0.05 * pulse(t, 1.1, 1.22, 1.48, 1.58), -0.03 - 0.21 * l, 0.38 * d, 30 * l, 14 * dc, 0);
+        p.spine(24 * body(t), 12 * clamp(late(drive, 0.02)(t), 0, 1), 0);
+        // the head goes past on the outside, and the eyes stay on where it is going
+        p.head(-34 * neck(t) + 6 * settle(t - 0.54, 3, 7), -12 * dc, -8 * dc);
+        p.arm('L', { ...REST, shrug: 10 * wc }).arm('R', { ...REST, shrug: 14 * wc });
+        p.reach('L', { at: [lerp(0.34, 0.1, wc) + 0.12 * open, -0.07, lerp(0.2, 0.46, wc)], space: 'body', elbow: [1, -0.5, 0], roll: -40, mix: clamp(w / 0.25, 0, 1) });
+        p.reach('R', { at: [lerp(0.34, 0.08, wc) + 0.12 * open, -0.12, lerp(0.22, 0.5, wc)], space: 'body', elbow: [1, -0.5, 0], roll: -40, mix: clamp(late(wrap, 0.02)(t) / 0.25, 0, 1) });
+        p.fingers('both', lerp(0.45, 0.2, open) + 0.3 * wc * (1 - open));
+        p.foot('L', { x: 0.08, z: 0.02 + 0.6 * (out - home), y: outY + homeY, yaw: 8 });
+        p.foot('R', { x: -0.08, z: -0.04, yaw: 30, pitch: 38 * clamp(d, 0, 1) });
+      };
+    })(),
+  },
+
   Duck: {
     label: 'Duck',
     group: 'Fight',
@@ -1219,8 +1251,9 @@ export const STORY: Record<string, ClipDef> = {
         p.spine(14 * tk + 26 * c, 0, 0);
         p.head(14 * tk - 48 * c, 0, 0);
         p.arm('L', { ...REST, shrug: 14 * tk }).arm('R', { ...REST, shrug: 14 * tk });
-        p.reach('L', { at: [0.02, 0.2, 0.22], space: 'body', elbow: [0.5, -1, 0.1], mix: smoothstep(0, 0.2, t) * smoothstep(0.9, 0.6, t) });
-        p.reach('R', { at: [0.02, 0.16, 0.26], space: 'body', elbow: [0.5, -1, 0.1], mix: smoothstep(0.03, 0.24, t) * smoothstep(0.9, 0.6, t) });
+        // (the fists stay before the face as the trunk folds over them: held where they were, they would be in the neck)
+        p.reach('L', { at: [0.02, 0.2 - 0.1 * c, 0.22 + 0.15 * c], space: 'body', elbow: [0.5, -1, 0.1], mix: smoothstep(0, 0.2, t) * smoothstep(0.9, 0.6, t) });
+        p.reach('R', { at: [0.02, 0.16 - 0.1 * c, 0.26 + 0.15 * c], space: 'body', elbow: [0.5, -1, 0.1], mix: smoothstep(0.03, 0.24, t) * smoothstep(0.9, 0.6, t) });
         p.fingers('both', lerp(0.45, 0.9, c));
       };
     })(),

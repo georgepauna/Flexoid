@@ -12,6 +12,7 @@ export class Stage {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(30, 1, 0.05, 200);
   readonly key = new THREE.DirectionalLight(0xfff4e8, 1.15);
+  readonly rim = new THREE.DirectionalLight(0xdfe8ff, 0.7);
   /** Where the camera is going: it follows smoothly. Yaw 0 looks at the figure's front, as on a contact sheet. */
   readonly goal = { yaw: 0.45, pitch: 0.14, dist: 5, target: new THREE.Vector3(0, 0.9, 0) };
   readonly now = { yaw: 0.45, pitch: 0.14, dist: 5, target: new THREE.Vector3(0, 0.9, 0) };
@@ -44,9 +45,8 @@ export class Stage {
     key.shadow.bias = -0.0004;
     key.shadow.normalBias = 0.01;
     this.scene.add(key, key.target);
-    const rim = new THREE.DirectionalLight(0xdfe8ff, 0.7);
-    rim.position.set(-3, 2.5, -3);
-    this.scene.add(rim);
+    this.rim.position.set(-3, 2.5, -3);
+    this.scene.add(this.rim);
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
   }

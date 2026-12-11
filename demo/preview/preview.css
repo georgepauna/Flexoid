@@ -98,6 +98,12 @@ body.menu:not(.paneled) .drawer, body.panel .drawer, body.choosing .drawer { dis
 .toast.on { opacity: 1; }
 .tag { padding: 1px 7px; border-radius: 4px; background: var(--ink); color: var(--hot); font: 800 11px ui-monospace, Consolas, monospace; }
 .tag.far { background: #20252bcc; color: var(--text); }
+/* a scene's cut to black, and the bars of a picture wider than the screen */
+.overlay > .black, .overlay > .matte { left: 0; right: 0; transform: none; background: #000; }
+.black { top: 0; bottom: 0; opacity: 0; }
+.matte { height: 0; }
+.matte.top { top: 0; }
+.matte.low { bottom: 0; }
 /* a line of the scene, under the picture as in a film */
 .line { left: 50%; top: auto; bottom: 13%; max-width: 86%; white-space: normal; text-align: center; transform: translateX(-50%); padding: 5px 14px; border-radius: 6px; background: #0e1013c8; color: #fff6dc; font: 700 clamp(15px, 2.6vw, 24px) system-ui, sans-serif; }
 

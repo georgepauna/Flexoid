@@ -35,6 +35,8 @@ export interface Shot extends Partial<Camera> {
   over?: number;
   /** A thing looked at that moves is followed this far behind, seconds (default 0.15). 0 pins it. */
   lag?: number;
+  /** A camera in somebody's hands: it wanders about what it is aimed at by this much, metres there (0.02 breathes, 0.1 is in the thick of it). */
+  shake?: number;
 }
 export type Cue = { t: number; shot: Shot } | { t: number; run: (show: Show) => void } | { t: number; say: { who: string; text: string; for?: number } };
 
@@ -63,6 +65,8 @@ export class Show {
   line: { who: string; text: string } | null = null;
   /** The camera for this frame, and the shot it is. */
   readonly view = { from: new THREE.Vector3(), at: new THREE.Vector3(), fov: 30, shot: -1, name: '' };
+  /** How far the picture is gone to black: 1 is a cut to black (whoever draws the scene lays it over the picture). */
+  black = 0;
   /** The cuts so far: those of the sheet, and those made as the scene went (`cut`). */
   shots: { t: number; shot: Shot }[];
   private fixed: { t: number; shot: Shot }[];
@@ -77,6 +81,10 @@ export class Show {
   private heard: ((e: CastEvent, who: string) => void)[] = [];
   private framed: Framing = { from: new THREE.Vector3(), at: new THREE.Vector3(), fov: 30 };
   private aim = new THREE.Vector3();
+  /** The camera as its shot has it, before a hand shakes it. */
+  private steady = { from: new THREE.Vector3(), at: new THREE.Vector3() };
+  private rate = 1;
+  private slowLeft = 0;
 
   /** `begin` puts everyone and everything where the scene finds them; it is called again at every restart. */
   constructor(readonly cast: Cast, players: Player[], sheet: Cue[], readonly length: number, private begin: (show: Show) => void) {
@@ -98,6 +106,9 @@ export class Show {
     this.lineLeft = 0;
     this.moves = [];
     this.heard = [];
+    this.black = 0;
+    this.rate = 1;
+    this.slowLeft = 0;
     this.shots = [...this.fixed];
     this.said.length = this.short.length = 0;
     for (const p of Object.values(this.who)) p.actor.flex.expression.say('');
@@ -134,6 +145,11 @@ export class Show {
   move(seconds: number, fn: (u: number) => void, then?: () => void): void {
     this.moves.push({ t: 0, len: seconds, fn, then });
   }
+  /** Slow motion: the scene goes at `rate` of its pace for the next `seconds` of its own time (a sheet's times are the scene's, so nothing else has to know). */
+  slow(rate: number, seconds = Infinity): void {
+    this.rate = rate;
+    this.slowLeft = seconds;
+  }
   /** Something done a moment later. */
   wait(seconds: number, then: () => void): void {
     this.move(seconds, () => {}, then);
@@ -149,6 +165,10 @@ export class Show {
   }
 
   update(dt: number): void {
+    if (this.rate !== 1 && dt > 0) {
+      dt *= this.rate;
+      if ((this.slowLeft -= dt) <= 0) this.rate = 1;
+    }
     if (dt > 0) {
       while (this.next < this.sheet.length && this.sheet[this.next].t <= this.time + 1e-6) {
         const cue = this.sheet[this.next++];
@@ -181,12 +201,12 @@ export class Show {
     const lag = s.lag ?? 0.15, k = i !== v.shot || lag <= 0 || dt <= 0 ? 1 : 1 - Math.exp(-dt / lag);
     const cut = i !== v.shot;
     if (cut) this.framed.side = this.framed.yaw = this.framed.held = undefined;
-    const f = s.frame?.(this, this.framed), fov = f ? f.fov : s.fov ?? 30;
-    if (f) v.from.lerp(f.from, k);
+    const f = s.frame?.(this, this.framed), fov = f ? f.fov : s.fov ?? 30, h = this.steady;
+    if (f) h.from.lerp(f.from, k);
     else {
       this.place(s.from!, _a);
       if (s.to?.from) _a.lerp(this.place(s.to.from, _b), u);
-      v.from.copy(_a);
+      h.from.copy(_a);
     }
     if (f) _a.copy(f.at);
     else {
@@ -194,10 +214,18 @@ export class Show {
       if (s.to?.at) _a.lerp(this.place(s.to.at, _b), u);
       // a thing looked at that moves (someone's face) is left the room a body sways in where it stands, and followed
       // only once it is out of that: the picture does not tremble with whoever it is on (the framings do the same)
-      const far = typeof s.at === 'function' && !cut ? this.aim.distanceTo(_a) : 0, room = Math.max(SWAY[0], SWAY[1] * 2 * v.from.distanceTo(_a) * Math.tan((fov * Math.PI) / 360));
+      const far = typeof s.at === 'function' && !cut ? this.aim.distanceTo(_a) : 0, room = Math.max(SWAY[0], SWAY[1] * 2 * h.from.distanceTo(_a) * Math.tan((fov * Math.PI) / 360));
       if (typeof s.at === 'function') _a.copy(far > room ? this.aim.lerp(_a, 1 - room / far) : cut ? this.aim.copy(_a) : this.aim);
     }
-    v.at.lerp(_a, k);
+    h.at.lerp(_a, k);
+    v.from.copy(h.from);
+    v.at.copy(h.at);
+    // a camera in the hand: a slow drift and a quicker tremble, the same at the same moment of every playing
+    if (s.shake) {
+      const t = this.time, w = s.shake, n = (a: number, b: number) => 0.6 * Math.sin(t * a + b) + 0.4 * Math.sin(t * a * 2.7 + b * 3.1);
+      v.at.x += w * n(3.1, 0.4); v.at.y += w * n(3.9, 2.2); v.at.z += w * n(2.7, 4.1);
+      v.from.x += 0.4 * w * n(2.3, 1.3); v.from.y += 0.4 * w * n(2.9, 3.7); v.from.z += 0.4 * w * n(1.9, 5.2);
+    }
     v.fov = THREE.MathUtils.lerp(fov, s.to?.fov ?? fov, u);
     v.shot = i;
     v.name = s.name ?? `shot ${i + 1}`;
