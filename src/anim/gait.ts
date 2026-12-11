@@ -125,8 +125,11 @@ export interface ClipInfo {
    * A thing the clip is drawn with that is in no hand: borne on a bone, both arms round it (a sack against the belly).
    * The prop's point `spot` (`propSpots`) is at `at` in the bone's frame (reference metres, x to the left), its +Y along
    * `up` and its +Z along `fwd`. `Flexoid.propsFor(name)` gives it with where it is on this body (`ClipProp.borne`).
+   * `hangs`: it hangs from that place by a hoop or a bail (a basket in the crook of an elbow): `up` and `fwd` are how
+   * it is turned before it is let hang, and every frame it is turned from there the shortest way to have its +Z
+   * straight down, its `spot` kept at `at`. A bone of the right arm is the left one's for a clip played mirrored.
    */
-  borne?: { prop: PropId; bone: 'Chest' | 'Hips'; spot: string; at: [number, number, number]; up: [number, number, number]; fwd: [number, number, number] };
+  borne?: { prop: PropId; bone: 'Chest' | 'Hips' | 'RightLowerArm'; spot: string; at: [number, number, number]; up: [number, number, number]; fwd: [number, number, number]; hangs?: true };
   /** Posed to a thing of its own size that is in the hands, with no place in the world to name (a spade of a metre, the spout of a kettle over a cup): baked for the body's own size, as a clip with `world` is. */
   sized?: boolean;
   /** Its arms and head read over a gait too (a wave over a walk): which of them to lay over, one arm, both, the head alone, or all above the hips ('upper': a draw, where the trunk goes with the arm). Left out where the whole body is the gesture. */

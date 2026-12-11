@@ -1333,6 +1333,29 @@ f.play('ReadGauge');
 
 **Also in this round, for looking at such things:** a sheet cell takes `"thing": "R"` and is then aimed at the library's thing in that hand from the side it faces (`docs/DEVELOPMENT.md`).
 
+### Your second note of 2026-12-11: a basket in the crook of the elbow (item 9)
+
+A clip, `CarryCrook`, and a new way for a thing to be on the body: hung from a bone. `docs/for-raizen/crook.png` has it from round about, from above and close, on a child and a big body, mirrored, over `Walk` and `Run`, and over `Sit`.
+
+![CarryCrook: from the front, the sides and behind, from above, close; a child, a big one, mirrored; over Walk, Run and Sit](for-raizen/crook.png)
+
+```ts
+const [basket] = f.propsFor('CarryCrook');     // the library's basket; { mirror: true } for the left arm
+f.propAt(basket);                              // on the forearm, hanging
+f.play('Walk');
+f.gesture('CarryCrook');                       // or f.play('CarryCrook') for the stance
+```
+
+- **`CarryCrook`** ("Carry on the arm", 4 s, a loop, group Act; a gesture of the right arm as `CarryHung` is). The hoop is over the forearm a hand's breadth before the elbow, the elbow out from the side so that 33 cm of basket hang clear of the hip, the forearm up and in before the ribs, the hand loosely shut and free, the trunk a little off the weight. Over a gait it is that arm alone and the other goes on swinging.
+- **The basket is in no hand.** `CLIP_INFO.CarryCrook.borne` is `{ prop: 'basket', bone: 'RightLowerArm', spot: 'crook', hangs: true, … }` and `propsFor` gives `borne: { bone, position, quaternion, hangs }` for this body. `f.propAt(basket)` (or `f.bearProp`) puts it on the forearm, and every frame it is turned so that it hangs straight down under its place there; `basket.object.removeFromParent()` takes it off. `hands.R` says `grip: 'support'`, as the sack's arms do.
+- **In a file played by your own mixer.** Put the object on the forearm bone and call `hangPlumb(object, new Quaternion(...borne.quaternion), borne.position, borne.hangs)` after `mixer.update`.
+- **Empty or full.** `basket_fruit` is a mesh of its own, as before.
+- **The face.** Easy: calm, a look down into the basket, calm again, a small smile to the other side.
+
+**Tested:** on the usual body, a child and 1.98 m mirrored, at three moments and through twelve steps of a walk: the basket's +Z within a quarter of a degree of straight down and its `crook` point on the forearm to a thousandth of a millimetre; the hoop's top 5 to 9 hundredths of the body's size before the elbow, over the arm and within 6.5 cm of its axis, the arm through the hoop; the hand higher than the elbow; the rim clear of the trunk, the foot clear of the thigh and over the knee; let go of once it is taken off the arm. It passes the checks of weight, of hands and of the joint ranges.
+
+**What it does not do.** It hangs and no more: nothing swings with the stride or lags in a turn. It knows no lap and no table: over `Sit` the basket hangs into the lap (take it off the arm and stand it there). The top of the hoop sinks into a fat sleeve (the peasant shirt's, in the picture). The free hand does nothing. It is posed to the library's basket; the lantern and the pail are not offered on the arm.
+
 ### From the library session — open
 
 Nothing open. The three numbers asked for on 2026-12-09 came with your brief of 2026-12-10 (its section 7), from an AYN Thor at `09c4b46`, people packed at level 2 and led at 15 places a second: `fromGameData(unpackGame(bytes))` 0.9 to 2.3 ms a person by median (8.5 to 9.5 ms the first of a run); first `play` of `Walk` 2.3 to 3.0 ms with its own clips and 0.4 to 0.5 ms with `clipsFrom`, of `Talk` 7.4 to 8.3 ms against 0.2 ms, of `Sit` 9.1 to 12.7 ms either way (each body's own bake); 6, 12 and 20 led figures at 60 frames a second, 1.1, 1.9 and 2.8 ms of script a frame, planted feet sliding 13 to 15 cm/s by your measure against 37 to 40 on baked bodies. What follows from them: the far mode (1 above) for the script, and a person's seated clips beside its pack (7 above) for `Sit`.
@@ -1401,3 +1424,4 @@ Nothing open. The three numbers asked for on 2026-12-09 came with your brief of 
 - 2026-12-11, fifth round: item 10 of your second note, on `main` with release `preview-32`. `SetDownPail` and `TakeUpPail`, out of and into `CarryHung`, with the pail's place beside the foot as a `world` place and `workAt(name, { height })` for a bench or a rim; `propAt` has the pail standing or hanging as the clip goes. 198 clips. Not made: lowering into a well (it wants a rope).
 - 2026-12-11, sixth round: item 4 of your second note, on `main` with release `preview-33`. Parts can be made another way by name (`{ id, variant }`), and the first is `rolled`: sleeves to the elbow on `shirt`, `peasant` and `tunic`, half sleeves to everything else that is worn. Answered under "Your second note of 2026-12-11: rolled sleeves, by name (item 4)".
 - 2026-12-11, seventh round: item 11 of your second note, on `main` with release `preview-34`. A prop `scanner`, a lit screen on a ribbed grip, read with `ReadGauge` (`propsFor('ReadGauge', { prefer: ['scanner'] })`), its screen where the gauge has its dial. Thirty props. Not made: a clip of its own that sweeps it over a thing.
+- 2026-12-11, eighth round: item 9 of your second note, on `main` with release `preview-35`. `CarryCrook`: the basket by its hoop in the crook of the elbow, a stance and a gesture of the right arm; the basket is in no hand but hangs from the forearm (`ClipProp.borne` with `hangs`, `hangPlumb` with a place for a mixer of your own). 199 clips.

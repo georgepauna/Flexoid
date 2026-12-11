@@ -214,8 +214,12 @@ export function plumb(node: Object3D, rest: Quaternion, out: Quaternion): Quater
 /**
  * Let a thing hang straight down from the grip point it is on: call it every frame after the bones are posed. `Flexoid`
  * does this for what it holds with `hangs`; this is for a game that plays a loaded file through its own mixer and has
- * hung a pail on `RightGrip` itself.
+ * hung a pail on `RightGrip` itself. With `at` and `spot`, for a thing that hangs from a bone it is borne on
+ * (`ClipProp.borne` with `hangs`: a basket by its hoop over a forearm): its own point `spot` is kept at `at` on the bone.
  */
-export function hangPlumb(object: Object3D, rest: Quaternion = _none): void {
-  if (object.parent) plumb(object.parent, rest, object.quaternion);
+export function hangPlumb(object: Object3D, rest: Quaternion = _none, at?: readonly [number, number, number], spot?: readonly [number, number, number]): void {
+  if (!object.parent) return;
+  // (`rest` may be the caller's scratch: read before the thing's own turn is written)
+  plumb(object.parent, rest, object.quaternion);
+  if (at && spot) object.position.set(...spot).applyQuaternion(object.quaternion).negate().add(_hz.set(...at));
 }

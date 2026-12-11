@@ -598,7 +598,7 @@ describe('things in hands', () => {
     expect(named).toContainEqual(['OfferCup', 'R', 'cup']);
     expect(named).toContainEqual(['SetDownPail', 'R', 'bucket']);
     expect(named).toContainEqual(['TakeUpPail', 'R', 'bucket']);
-    expect(named.length).toBe(30);
+    expect(named.length).toBe(31);
     // (a thing that stays where it is, with the hand only on it, is one the clip's world names: the pot of `Stir`;
     // one that is in no hand but borne on the body, the arms round it, is one the clip says is borne: the sack of `CarryArms`)
     for (const [name, h, id] of named) {
@@ -1097,6 +1097,60 @@ describe('things in hands', () => {
       f.play('Walk', { fade: 0 });
       f.gesture('CarryArms', { fade: 0, mirror });
       for (let i = 0; i < 8; i++) (f.update(1 / 20), expect(on().distanceTo(was), `${who}: borne over a walk`).toBeLessThan(1e-6));
+      f.dispose();
+    }
+  });
+
+  it('carries a basket on the arm: its hoop over the forearm before the elbow, hanging plumb and clear of the body, standing and over a walk', () => {
+    expect(CLIP_INFO.CarryCrook).toMatchObject({ group: 'Act', loop: true, gesture: 'R', sized: true, hands: { R: { prop: 'basket', grip: 'support' } }, borne: { prop: 'basket', bone: 'RightLowerArm', spot: 'crook', hangs: true } });
+    expect(RESPONSES.CarryCrook).toEqual([]);
+    expect(clipsOf('basket').map((c) => c.clip).sort()).toEqual(['CarryCrook', 'CarryHung']);
+    for (const [config, mirror] of [[{}, false], [{ age: 'child' }, false], [{ body: { height: 1.98 }, build: 'heavy' }, true]] as [FlexoidConfig, boolean][]) {
+      const f = new Flexoid(config, { faceResolution: 64 }), who = `${f.getBody().height} m`, scene = new Group().add(f.object), K = f.rig.K;
+      const [basket] = f.propsFor('CarryCrook', { mirror }), side = mirror ? 'Left' : 'Right', arm = f.getBone(`${side}LowerArm`), hand = f.getBone(`${side}Hand`);
+      expect([basket.id, basket.hand, basket.borne?.bone, !!basket.borne?.hangs, !!basket.stands], who).toEqual(['basket', mirror ? 'L' : 'R', `${side}LowerArm`, true, false]);
+      f.propAt(basket, 0);
+      expect(basket.object.parent).toBe(arm);
+      expect(f.holding(basket.hand)).toBeNull();
+      const spot = new Vector3(...basket.borne!.hangs!), place = new Vector3(...basket.borne!.position);
+      const hangs = (when: string) => {
+        scene.updateMatrixWorld(true);
+        // straight down, its point in the crook where the clip has it on the forearm
+        expect(new Vector3(0, 0, 1).applyQuaternion(basket.object.getWorldQuaternion(new Quaternion())).y, `${who}: plumb ${when}`).toBeLessThan(-0.99999);
+        expect(basket.object.localToWorld(spot.clone()).distanceTo(arm.localToWorld(place.clone())), `${who}: on the forearm ${when}`).toBeLessThan(1e-6);
+      };
+      f.play('CarryCrook', { fade: 0, mirror });
+      for (const t of [0, 1, 2.5]) {
+        f.mixer.setTime(t);
+        f.update(0);
+        hangs(`at ${t}`);
+        const elbow = arm.getWorldPosition(new Vector3()), wrist = hand.getWorldPosition(new Vector3()), top = basket.object.getWorldPosition(new Vector3());
+        const along = wrist.clone().sub(elbow).normalize(), far = top.clone().sub(elbow).dot(along), on = elbow.clone().addScaledVector(along, far);
+        // the hoop's top lies on the forearm a hand's breadth before the elbow, the arm through the hoop and the hand higher than the elbow, so it stays there
+        expect(far / K, `${who}: before the elbow at ${t}`).toBeGreaterThan(0.05);
+        expect(far / K, `${who}: before the elbow at ${t}`).toBeLessThan(0.09);
+        expect(top.y - on.y, `${who}: the hoop over the arm at ${t}`).toBeGreaterThan(0.03);
+        expect(top.distanceTo(on), `${who}: the hoop on the arm at ${t}`).toBeLessThan(0.065);
+        expect(wrist.y - elbow.y, `${who}: the forearm up at ${t}`).toBeGreaterThan(0.02);
+        const through = new Vector3(1, 0, 0).applyQuaternion(basket.object.getWorldQuaternion(new Quaternion()));
+        expect(Math.abs(through.dot(along.clone().setY(0).normalize())), `${who}: the arm through the hoop at ${t}`).toBeGreaterThan(0.95);
+        // its rim, 33 cm across, is clear of the trunk, its foot, 23 cm across, of the thigh on that side, and that foot is over the knee
+        const rim = basket.object.localToWorld(new Vector3(0, 0, 0.19)), foot = basket.object.localToWorld(new Vector3(...propSpots('basket')!.foot));
+        for (const [bone, of, r] of [['Hips', rim, 0.165 + 0.09 * K], ['Spine', rim, 0.165 + 0.12 * K], [`${side}UpperLeg`, foot, 0.115 + 0.08 * K]] as const) {
+          const b = f.getBone(bone).getWorldPosition(new Vector3());
+          expect(Math.hypot(of.x - b.x, of.z - b.z), `${who}: clear of ${bone} at ${t}`).toBeGreaterThan(r);
+        }
+        expect(foot.y, `${who}: over the knee at ${t}`).toBeGreaterThan(f.getBone(`${side}LowerLeg`).getWorldPosition(new Vector3()).y + 0.1 * K);
+      }
+      // over a walk it is the arm alone, and the basket still hangs from it
+      f.play('Walk', { fade: 0 });
+      f.gesture('CarryCrook', { fade: 0, mirror });
+      for (let i = 0; i < 12; i++) (f.update(1 / 15), hangs(`over a walk, step ${i}`));
+      // taken off the arm it is let go of: nothing turns it any more
+      scene.add(basket.object);
+      basket.object.quaternion.identity();
+      f.update(1 / 15);
+      expect(basket.object.quaternion.angleTo(new Quaternion())).toBe(0);
       f.dispose();
     }
   });
@@ -1835,7 +1889,7 @@ describe('gestures over a gait', () => {
 
   it('names the clips whose arms and head read over a gait, and which of them', () => {
     const named = Flexoid.animations.filter((n) => CLIP_INFO[n].gesture);
-    expect(named.length).toBe(74);
+    expect(named.length).toBe(75);
     for (const n of named) {
       expect(PARTS, n).toContain(CLIP_INFO[n].gesture);
       expect(CLIP_INFO[n].speed, `${n}: a gait is what is under a gesture, not one`).toBeUndefined();

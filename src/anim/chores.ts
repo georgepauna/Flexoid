@@ -34,6 +34,11 @@ export const SACK_TIMES = { take: 0.5, leave: 1.22 };
 /** Where the sack of those two stands: its grip point (the neck, where the fist has it) from the figure's place, its bulk ahead of that and its foot on the floor. */
 export const SACK_STANDS: ClipPlace = { thing: 'floor: the sack stands here before the feet, the fist on its neck at this point and its bulk beyond', at: [-0.12, 0.478, 0.27], prop: 'sack', up: sackUp(180).toArray(), fwd: sackFwd(180).toArray() };
 /** The tied sack of `CarryArms` on the chest: its foot before the belt and its top leant back to the breast. */
+/**
+ * The basket of `CarryCrook` on the forearm it hangs from: the hoop over the arm a hand's breadth before the elbow, the
+ * arm through it (the basket's own x along the forearm), let hang from there.
+ */
+export const BASKET_BORNE = { prop: 'basket' as const, bone: 'RightLowerArm' as const, spot: 'crook', at: [-0.07, 0, 0] as V3, up: [0, -0.63, 0.77] as V3, fwd: [0, -0.77, -0.63] as V3, hangs: true as const };
 export const SACK_BORNE = { prop: 'grainsack' as const, bone: 'Chest' as const, spot: 'foot', at: [0.01, -0.43, 0.25] as V3, up: [0, Math.cos(9 * DEG), -Math.sin(9 * DEG)] as V3, fwd: [0, Math.sin(9 * DEG), Math.cos(9 * DEG)] as V3 };
 /** The sack in the fist: upright and turned as told while it swings (`turn`, degrees about its upright), and as the chest has it once it is on the back (`on` 0..1: `SLUNG` in props.ts). */
 /** How far the hips go down to a sack on the floor: its neck is as high for anyone, so the taller the body the further (reference metres). */
@@ -762,6 +767,28 @@ export const CHORES: Record<string, ClipDef> = {
       p.arm('R', { raise: -80 + out, swing: 2 + 1.2 * b, elbow: 9, twist: -6, shrug: -9 });
       p.grip('R', { fwd: [0, -1, 0], up: [0, 0, 1], lead: 'fwd' });
       p.fingers('R', 1);
+    },
+  },
+  CarryCrook: {
+    label: 'Carry on the arm',
+    group: 'Act',
+    duration: 4,
+    loop: true,
+    fn: (p: Pose, _t: number, u: number) => {
+      // a basket by its hoop in the crook of the right elbow: the elbow out from the side and a little forward, far enough
+      // for the basket to hang clear of the hip (its half-width is the same beside a child, so the reach is not all the
+      // body's), the forearm up and in before the ribs with the hand loosely shut, the trunk a little off the weight
+      // and the other arm easy. Over a gait, as a gesture, it is the arm alone; the basket hangs plumb from the forearm
+      const a = sin(u * TAU), b = sin(2 * u * TAU + 0.6), wide = 0.03 * (1 / p.size - 1);
+      stand(p);
+      p.hips(0.01, -0.03 - 0.003 * a, 0, 0, -2, 0);
+      weigh(p, 0.2);
+      p.spine(1 + 0.4 * a, 3, -3 - 0.4 * a);
+      p.head(-1, -3, 2);
+      p.arm('L', { ...REST, raise: -67 + 1.2 * a, elbow: 28, swing: -3 });
+      p.arm('R', { raise: -62, swing: 22, elbow: 100, twist: -20, shrug: -5, wrist: [0, 12, 0] });
+      p.reach('R', { at: [0.2 + wide, 0.04 + 0.004 * b, 0.285 + 0.003 * a], space: 'chest', elbow: [1, -0.75, -0.1] });
+      p.fingers('R', 0.45);
     },
   },
   CarryArms: {

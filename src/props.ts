@@ -509,10 +509,12 @@ reg({
 reg({
   id: 'basket',
   label: 'Basket',
-  about: 'A round wicker basket with a hoop handle over its top, hung from the fist: it hangs to +Z, 36 cm from the fist to its foot, 33 cm across. What is in it is a mesh of its own (`basket_fruit`): hide it for an empty basket. `CarryHung` (preferred).',
+  about: 'A round wicker basket with a hoop handle over its top, hung from the fist: it hangs to +Z, 36 cm from the fist to its foot, 33 cm across. What is in it is a mesh of its own (`basket_fruit`): hide it for an empty basket. `CarryHung` (preferred) has it in the fist; `CarryCrook` has the hoop over the forearm, in the crook of the elbow.',
   channels: { main: { label: 'Wicker', color: '#b8904f', kind: 'straw' }, trim: { label: 'Rim & handle', color: '#8a6234', kind: 'straw' }, fruit: { label: 'Fruit', color: '#b8402e', kind: 'plastic' } },
   grip: 'handle',
   hangs: true,
+  // (`crook`: where a forearm lies that has the hoop over it, under the hoop's top by the arm's own thickness)
+  spots: ({ body }) => ({ foot: [0, 0, 0.36], up: [0, 0, -1], crook: [0, 0, 0.012 + 0.036 * body] }),
   build({ m, sk, hand, worn }) {
     const H = 0.17, R0 = 0.115, R1 = 0.165, RISE = 0.19, DROP = H + RISE, at = hung(DROP);
     // woven: a rib every two centimetres up the side, and the stakes it is woven round showing as facets

@@ -16,7 +16,7 @@ import { shadeFrom, shadeOcclusion } from './core/occlusion';
 import { actingHand, bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipMark, ClipName, hangs, isHanded, itemHand, marksPassed, mouthHand, placesOf, swings, Workplace } from './anim/clips';
 import { gestureBones, GestureOptions, Gestures, halvesOf } from './anim/layer';
 import { ClipSource, fitClip, Stance, stanceOf } from './anim/fit';
-import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, handSize, HoldOptions, pinchedHand, plumb } from './hold';
+import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, handSize, hangPlumb, HoldOptions, pinchedHand, plumb } from './hold';
 import { getProp, makeProp, PropId, propFingers, propSpots } from './props';
 import { graspsFor, Grip, gripOn } from './handling';
 import { smoothstep } from './core/math';
@@ -119,9 +119,13 @@ export interface ClipProp {
   /**
    * The thing is in no hand: it is borne on a bone, the arms round it (the sack of `CarryArms` on the chest,
    * `ClipInfo.borne`). Where it is in that bone's frame on this body: `Flexoid.bearProp` puts it there, and
-   * `object.removeFromParent()` takes it off again. `hand` and `hold` say nothing then.
+   * `object.removeFromParent()` takes it off again. `hand` and `hold` say nothing then (`hand` is the side it is on).
+   * `hangs`: it hangs from the bone (a basket by its hoop over a forearm, `CarryCrook`): `position` is then the place
+   * on the bone, `hangs` the thing's own point that is kept there, and `quaternion` how it is turned before it is
+   * let hang; every frame the character turns it so that its +Z is straight down. For a file played through a mixer
+   * of the game's own: `hangPlumb(object, new Quaternion(...quaternion), position, hangs)` each frame.
    */
-  borne?: { bone: BoneName; position: [number, number, number]; quaternion: [number, number, number, number] };
+  borne?: { bone: BoneName; position: [number, number, number]; quaternion: [number, number, number, number]; hangs?: [number, number, number] };
 }
 
 /**
@@ -172,6 +176,8 @@ export class Flexoid {
   private action: AnimationAction | null = null;
   /** The things `propAt` has stood where their clip has them. */
   private stood = new WeakSet<Object3D>();
+  /** The things that hang from a bone they are borne on (`bearProp`), each with where. */
+  private hung = new Map<Object3D, NonNullable<ClipProp['borne']>>();
   /** The clips on their way in and out: how much of the body each has, and what it takes to get where it is going. */
   private blend = new Map<AnimationAction, { w: number; to: 0 | 1; rate: number }>();
   private current: { name: ClipName; opts: PlayOptions } | null = null;
@@ -1099,8 +1105,11 @@ export class Flexoid {
     const b = CLIP_INFO[name]?.borne, spot = b?.prop === id ? propSpots(id, { hand: handSize(this.rig), body: this.rig.K / 0.9632 })?.[b.spot] : undefined;
     if (!b || !spot) return {};
     const y = new Vector3(...b.up).normalize(), z = new Vector3(...b.fwd).normalize(), q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3().crossVectors(y, z), y, z));
-    const at = new Vector3(...b.at).multiplyScalar(this.rig.K).sub(new Vector3(...spot).applyQuaternion(q)), s = mirror ? -1 : 1;
-    return { borne: { bone: b.bone, position: [s * at.x, at.y, at.z], quaternion: [q.x, s * q.y, s * q.z, q.w] } };
+    const s = mirror ? -1 : 1, bone = (mirror ? b.bone.replace('Right', 'Left') : b.bone) as BoneName, turn: [number, number, number, number] = [q.x, s * q.y, s * q.z, q.w];
+    // (what hangs is placed every frame: the place on the bone, and the thing's own point that is there)
+    if (b.hangs) return { borne: { bone, position: [s * b.at[0] * this.rig.K, b.at[1] * this.rig.K, b.at[2] * this.rig.K], quaternion: turn, hangs: [s * spot[0], spot[1], spot[2]] } };
+    const at = new Vector3(...b.at).multiplyScalar(this.rig.K).sub(new Vector3(...spot).applyQuaternion(q));
+    return { borne: { bone, position: [s * at.x, at.y, at.z], quaternion: turn } };
   }
 
   /**
@@ -1130,7 +1139,16 @@ export class Flexoid {
     p.object.quaternion.fromArray(p.borne.quaternion);
     p.object.scale.set(1, 1, 1);
     this.getBone(p.borne.bone).add(p.object);
+    if (p.borne.hangs) (this.hung.set(p.object, p.borne), this.settleHung());
     return this;
+  }
+
+  /** What hangs from a bone it is borne on, by its hoop: plumb under its place there, whatever the bone has just done. One that has been taken off the bone is let go of. */
+  private settleHung(): void {
+    for (const [object, b] of this.hung) {
+      if (object.parent !== this.getBone(b.bone)) this.hung.delete(object);
+      else hangPlumb(object, _plumb.fromArray(b.quaternion), b.position, b.hangs);
+    }
   }
 
   /**
@@ -1237,6 +1255,7 @@ export class Flexoid {
       else if (l) l.fingers.apply(smoothstep(0, 1, l.w));
       else if (aid?.hand === hand) aid.apply();
     }
+    if (this.hung.size) this.settleHung();
   }
 
   /**
