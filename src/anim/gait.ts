@@ -71,6 +71,26 @@ export interface ClipPlace {
   fwd?: [number, number, number];
 }
 
+/**
+ * What a clip is done at, where that is not the thing it was drawn at (`ClipInfo.world`, a seat's `desk`): a stove
+ * that is lower, a desk that is higher, a pot of a game's own. `Flexoid.workAt(name, place)` has the clip baked for it.
+ * Metres, whoever works there. A clip takes what it can use and leaves the rest; one that takes none ignores it.
+ */
+export interface Workplace {
+  /**
+   * From the floor to the top the work is done on: what the pot of `Stir` stands on (0.8, down to a hearth of 0.35:
+   * under 0.62 the cook is down on the haunches), the table of `Slice` and `Wipe` (0.9; 0.7 to 1.05), the desk of
+   * `Write` (0.74 for a figure of 1.75 m; 0.6 to 0.9 of that), and what the head of `Hammer` comes down on (0.77 of a
+   * figure of 1.75 m as drawn; 0.62 to 1.12 of that).
+   */
+  height?: number;
+  /** `Stir`, for a pot that is not the library's: how far its rim is above what it stands on (0.15), and how wide it is there (0.26). With either, or `handle: false`, the pot is the game's own and `propsFor` makes none. */
+  deep?: number;
+  across?: number;
+  /** `Stir`: false for a pot with no handle at its rim. The other hand is then on the thigh. */
+  handle?: boolean;
+}
+
 export interface ClipInfo {
   label: string;
   /** Where the clip is filed: standing about, getting around on foot, getting over and through things, conversation, feeling, handling things, tool work, close combat, combat at range. */
@@ -97,6 +117,8 @@ export interface ClipInfo {
    * is baked for the body's own size: a small body reaches up to what a tall one bends to.
    */
   world?: ClipPlace[];
+  /** On a baked clip: what it was baked for, where the character was told (`Flexoid.workAt`). `world` and the `desk` of its `contacts` are then where that puts them. */
+  work?: Workplace;
   /** Posed to a thing of its own size that is in the hands, with no place in the world to name (a spade of a metre, the spout of a kettle over a cup): baked for the body's own size, as a clip with `world` is. */
   sized?: boolean;
   /** Its arms and head read over a gait too (a wave over a walk): which of them to lay over, one arm, both, the head alone, or all above the hips ('upper': a draw, where the trunk goes with the arm). Left out where the whole body is the gesture. */

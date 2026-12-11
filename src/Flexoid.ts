@@ -13,7 +13,7 @@ import { grime } from './core/weather';
 import { Condition, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
 import { bareNails, makeMaterial, weathered } from './materials';
 import { shadeFrom, shadeOcclusion } from './core/occlusion';
-import { actingHand, bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipMark, ClipName, hangs, isHanded, itemHand, marksPassed, mouthHand, swings } from './anim/clips';
+import { actingHand, bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipMark, ClipName, hangs, isHanded, itemHand, marksPassed, mouthHand, placesOf, swings, Workplace } from './anim/clips';
 import { gestureBones, GestureOptions, Gestures, halvesOf } from './anim/layer';
 import { ClipSource, fitClip, Stance, stanceOf } from './anim/fit';
 import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, handSize, HoldOptions, pinchedHand, plumb } from './hold';
@@ -208,6 +208,8 @@ export class Flexoid {
   private shown: { rev: number; at: number } | null = null;
   /** Clips that came with a build that was given (`GameData.clips`): its own for as long as it has that skeleton and keeps its things where it did. */
   private own: { rig: number; kept: number; aid: number; clips: Map<string, AnimationClip> } | null = null;
+  /** What each work clip is done at, where the character was told (`workAt`). */
+  private work: Partial<Record<ClipName, Workplace>> = {};
   private gameStats: GameBuild['stats'] | null = null;
   /** What each slot, and the body, was last built from: its meshes are kept for as long as none of it changes. */
   private built = new Map<string, { def: PartDef | null; sig: string; reads: [string, unknown][]; covers: Cover[]; keys: string[]; skirts: Ctx['hung']; carry: KeptData[] }>();
@@ -569,7 +571,7 @@ export class Flexoid {
     const key = this.clipKey(name, mirror);
     let clip = this.clips.get(key);
     if (!clip) {
-      clip = this.ownClip(name, mirror) ?? this.borrowed(name, mirror) ?? bakeClip(name, this.rig, undefined, this.kept, mirror, this.swept, this.aid);
+      clip = this.ownClip(name, mirror) ?? this.borrowed(name, mirror) ?? bakeClip(name, this.rig, undefined, this.kept, mirror, this.swept, this.aid, this.work[name]);
       this.clips.set(key, clip);
     }
     return clip;
@@ -584,10 +586,32 @@ export class Flexoid {
   clipData(names: ClipName[]): ClipData[] {
     return names.map((name) => ((mirror) => clipData(this.getClip(name, mirror), mirror))(this.mirrors(name)));
   }
-  /** A clip that came with the build, while it is still of this body, of where this outfit keeps its things and of its walking aid. */
+  /** A clip that came with the build, while it is still of this body, of where this outfit keeps its things, of its walking aid and of what the work is done at. */
   private ownClip(name: ClipName, mirror: boolean): AnimationClip | null {
-    const o = this.own;
-    return (o && o.rig === this.rigVersion && o.kept === this.keptVersion && o.aid === this.aidVersion && o.clips.get(name + (mirror ? '~' : ''))) || null;
+    const o = this.own, clip = (o && o.rig === this.rigVersion && o.kept === this.keptVersion && o.aid === this.aidVersion && o.clips.get(name + (mirror ? '~' : ''))) || null;
+    return clip && JSON.stringify(clip.userData?.work ?? null) === JSON.stringify(this.work[name] ?? null) ? clip : null;
+  }
+
+  /**
+   * Tell the character what a work clip is done at, where that is not what the clip was drawn at (`Workplace`): the
+   * stove under the pot of `Stir` at 0.4 m, where the cook goes down on the haunches (`workAt('Stir', { height: 0.4 })`),
+   * a pot of the game's own (`{ height, deep, across, handle }`), the table of `Slice` and `Wipe`, the desk of `Write`.
+   * The clip is baked for it when next asked for, and what plays goes on at the new place; `propsFor` and `standProp`
+   * stand the library's thing there, `placesOf(name, place)` and the baked clip (`userData.world`, `contacts(name).desk`)
+   * say where everything is. `null` is the clip as it was drawn. Kept with a pack (`clipData`) it is the clip as told,
+   * and plays for a character that is told the same.
+   */
+  workAt(name: ClipName, place: Workplace | null): this {
+    const now = place && Object.values(place).some((v) => v !== undefined) ? (JSON.parse(JSON.stringify(place)) as Workplace) : null;
+    if (JSON.stringify(now) === JSON.stringify(this.work[name] ?? null)) return this;
+    if (now) this.work[name] = now;
+    else delete this.work[name];
+    this.rebake();
+    return this;
+  }
+  /** What the character was told a clip is done at (`workAt`), or null. */
+  workOf(name: ClipName): Workplace | null {
+    return this.work[name] ?? null;
   }
 
   /**
@@ -612,13 +636,13 @@ export class Flexoid {
   }
   private borrowed(name: ClipName, mirror: boolean): AnimationClip | null {
     const info = CLIP_INFO[name];
-    if (!this.lent || this.aid || info.carry || info.seat || info.world || info.sized || (swings(name) && hangs(this.kept))) return null;
+    if (!this.lent || this.aid || info.carry || info.seat || info.world || info.sized || this.work[name] || (swings(name) && hangs(this.kept))) return null;
     const clip = this.lent.getClip(name, mirror);
     return clip ? fitClip(clip, this.lent.stance, this.stance) : null;
   }
   /** A clip is baked for the skeleton and, if it takes a thing from the body or is a gait that swings what hangs at a hip, for where this outfit keeps its things; and for the walking aid, if there is one. */
   private clipKey(name: ClipName, mirror: boolean): string {
-    return name + (mirror ? '~' : '') + '#' + this.rigVersion + '/' + this.lentVersion + (CLIP_INFO[name].carry || swings(name) ? '.' + this.keptVersion : '') + (this.aid ? '&' + this.aidVersion : '');
+    return name + (mirror ? '~' : '') + '#' + this.rigVersion + '/' + this.lentVersion + (CLIP_INFO[name].carry || swings(name) ? '.' + this.keptVersion : '') + (this.aid ? '&' + this.aidVersion : '') + (this.work[name] ? '@' + JSON.stringify(this.work[name]) : '');
   }
   /** `live`: for what is about to play, which also goes by what the hands have now. */
   private mirrors(name: ClipName, opts?: { mirror?: boolean }, live = false): boolean {
@@ -1030,9 +1054,10 @@ export class Flexoid {
       const use = hands?.[drawn], other = opts.prefer?.find((id) => use?.also?.includes(id)), def = getProp(other ?? use?.prop ?? '');
       if (!use || !def) continue;
       const hand = mirror ? (drawn === 'L' ? 'R' : 'L') : drawn;
+      // a thing of the world's: where the clip has it stand, the other way round with the clip (none is made where the game said the thing is its own: `Workplace`)
+      const place = use.grip === 'fixed' ? placesOf(name, this.work[name])?.find((w) => w.prop === def.id) : undefined, s = mirror ? -1 : 1;
+      if (use.grip === 'fixed' && !place && this.work[name]) continue;
       const object = this.prop(def.id, { colors: opts.colors?.[def.id], condition: opts.condition, mirror });
-      // a thing of the world's: where the clip has it stand, the other way round with the clip
-      const place = use.grip === 'fixed' ? CLIP_INFO[name].world?.find((w) => w.prop === def.id) : undefined, s = mirror ? -1 : 1;
       const q = place && new Quaternion().setFromRotationMatrix(((y, z) => new Matrix4().makeBasis(new Vector3().crossVectors(y, z), y, z))(new Vector3(...(place.up ?? [0, 1, 0])).normalize(), new Vector3(...(place.fwd ?? [0, 0, 1])).normalize()));
       const stands = place && q ? { stands: { position: [s * place.at[0], place.at[1], place.at[2]] as [number, number, number], quaternion: [q.x, s * q.y, s * q.z, q.w] as [number, number, number, number] } } : {};
       out.push({ id: def.id, hand, object, hold: { fingers: propFingers(def), ...(use.hangs || def.hangs ? { hangs: true } : {}) }, ...(use.from !== undefined ? { from: use.from } : {}), ...(use.to !== undefined ? { to: use.to } : {}), ...stands });

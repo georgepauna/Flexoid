@@ -511,7 +511,7 @@ describe('export', () => {
   });
 
   it('keeps the moving face, the grip points and what clips say of themselves in a game file', async () => {
-    const f = new Flexoid(PRESETS.Farmer, { game: { lod: 2 } });
+    const f = new Flexoid(PRESETS.Farmer, { game: { lod: 2, bones: 'few' } });
     for (const quantize of [false, true]) {
       const glb = await exportGLB(f, { animations: ['Idle', 'Chop', 'Sit'], face: true, quantize });
       const json = read(glb);

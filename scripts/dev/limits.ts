@@ -41,6 +41,7 @@ for (const [body, config] of BODIES) {
   const f = new Flexoid(config, { faceResolution: 64 });
   for (const name of only.length ? only : Flexoid.animations) {
     if (name === 'TPose') continue;
+    if (process.env.WORK) f.workAt(name, JSON.parse(process.env.WORK)); // WORK='{"height":0.4}': the clip done at that (`Flexoid.workAt`)
     const action = f.play(name, { fade: 0 }), d = CLIP_INFO[name].duration, n = Math.max(2, Math.round(d * 15));
     // each joint's turn at its worst, and when
     const worst = new Map<string, Strain & { t: number }>();

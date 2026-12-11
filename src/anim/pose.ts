@@ -6,6 +6,7 @@ import { GRIP_LEAN, gripFrame, pinchedHand } from '../hold';
 import { Rig } from '../core/rig';
 import { eyeOf, mouthOf } from '../body/head';
 import { Manner, NO_MANNER } from './manner';
+import type { Workplace } from './gait';
 import { clamp, DEG, lerp, smoothstep } from '../core/math';
 
 const AX = new Vector3(1, 0, 0);
@@ -206,6 +207,8 @@ export class Pose {
   manner: Manner = NO_MANNER;
   /** How big the body is against the 1.75 m that lengths are given for (the rig's `K`), for a clip done at a thing that has its own size: set once by whoever bakes, and left alone by `reset`. */
   size = 1;
+  /** What the clip is done at, where the character was told (`Flexoid.workAt`): set once by whoever bakes, and left alone by `reset`. */
+  work: Workplace = {};
 
   constructor() {
     for (const n of BONE_NAMES) this.q[n] = new Quaternion();
@@ -234,7 +237,8 @@ export class Pose {
   /**
    * Finger curl: 0 = flat hand, 0.26 = relaxed (the default), 1 = fist. `index`
    * and `thumb` curl those two on their own: a fist with index 0 points, a
-   * fist with thumb 0 is a thumbs-up.
+   * fist with thumb 0 is a thumbs-up. A `thumb` under 0 (to -1) lays it back
+   * into the plane of the palm, as a hand flat under a book or a tray has it.
    */
   fingers(side: 'L' | 'R' | 'both', curl: number, index: number | null = null, thumb: number | null = null): this {
     if (side !== 'R') {
@@ -387,6 +391,8 @@ const WRIST = 1.2;
 export const OPPOSE = { swing: 60, out: 48, turn: 55, less: 0.5 };
 /** How far the thumb of a fist is itself curled, lying over the fingers. */
 export const FIST_THUMB = 0.6;
+/** Degrees a thumb is laid back from its rest, towards the back of the hand, at a curl of -1: into the plane of a flat hand. */
+export const THUMB_BACK = 30;
 /** Fingers laid flat: degrees of bend at the knuckle for a curl of 1 (and the most), what is left for the two joints beyond, and the least curl: under 0 they bend back at the knuckles. */
 export const FLAT = { knuckle: 150, most: 92, mid: 24, tip: 12, back: -0.25 };
 /** The curl of fingers hooked into a mouth the hand lies over. */
@@ -604,8 +610,10 @@ export class Solver {
           const own = side === 'L' ? p.thumb.L : p.thumb.R;
           // a fist lays its thumb over the fingers: left to the hand's own curl, the thumb comes round as the hand closes
           const fist = own === null ? smoothstep(0.62, 0.95, c) : 0, o = clamp(Math.max(p.oppose[side], fist), 0, 1);
-          const ct = own === null ? lerp(c, Math.min(c, FIST_THUMB), fist) : clamp(own, 0, 1.1);
+          // (its own curl under 0 lays it back instead: at rest it stands a little to the palm's side of the hand, and through a thing that lies on the palm)
+          const ask = own === null ? lerp(c, Math.min(c, FIST_THUMB), fist) : clamp(own, -1, 1.1), ct = Math.max(ask, 0);
           const q = set('Proximal', _y.set(0.5 * s, -0.85, 0), 26 * ct * (1 - OPPOSE.less * o)).premultiply(ry(s * 22 * ct * (1 - o)));
+          if (ask < 0) q.premultiply(_q2.setFromAxisAngle(_x.crossVectors(dir, _y.set(0, 1, 0)).normalize(), -ask * THUMB_BACK * DEG));
           // opposed: its first bone swings round under the palm, about the hand's own length and a little forward, and turns about itself until the pad faces the fingers'
           if (o > 0)
             q.premultiply(_q2.setFromAxisAngle(_x.set(1, 0, 0), OPPOSE.swing * o * DEG))

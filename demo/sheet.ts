@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { BoneName, CarryId, Cast, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED } from '../src';
+import { BoneName, CarryId, Cast, CLIP_INFO, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , Workplace } from '../src';
 import { clutter, furniture, PROPS, SETS } from './props';
 
 interface Cell {
@@ -44,6 +44,8 @@ interface Cell {
   mirror?: boolean;
   /** What a work clip is done at, from `SETS` in props.ts: 'stove', 'board', 'table', 'desk'. */
   set?: string;
+  /** What the character is told its work clip is done at (`Flexoid.workAt`): `{ "height": 0.4 }` is a hearth under the pot of `Stir`. The `set` is drawn there. */
+  work?: Workplace;
   /**
    * The moving face, held still: `mouth` and `eyes` 0..1, an expression by name (`as`, and how much of it), where the
    * eyes look (`look`, each -1..1: to the character's left, up), single shapes by hand (`shapes`), or the face the
@@ -168,6 +170,7 @@ for (const [i, cell] of spec.cells.entries()) {
   const f = new Flexoid(cfg, cell.game ? { game: cell.game, worker: cell.worker ? (builder ??= new Worker(new URL('../src/worker.ts', import.meta.url), { type: 'module' })) : undefined } : {});
   await f.ready;
   (window as any).__f = f;
+  if (cell.work && cell.anim) f.workAt(cell.anim, cell.work);
   if (cell.glb) {
     const gltf = await new GLTFLoader().parseAsync(await exportGLB(f, { ...(cell.glb === true ? {} : cell.glb), animations: cell.anim ? (cell.over ? [cell.anim, cell.over] : [cell.anim]) : 'none', face: !!cell.face }), '');
     gltf.scene.traverse((o: any) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
@@ -268,8 +271,9 @@ for (const [i, cell] of spec.cells.entries()) {
     scene.add(furniture(CLIP_INFO[cell.anim].seat!, contacts));
   }
   if (cell.set && SETS[cell.set]) {
-    const set = SETS[cell.set]();
+    const set = SETS[cell.set](cell.work);
     if (cell.set === 'desk') set.scale.setScalar(f.rig.K); // a desk is as big as its seat, and that as who sits on it; the rest have their own size
+    if (cell.set === 'desk' && cell.work?.height) set.position.y = (f.contacts(cell.anim!)?.desk?.[1] ?? 0.74 * f.rig.K) - 0.74 * f.rig.K;
     scene.add(set);
   }
   if (cell.clutter) {

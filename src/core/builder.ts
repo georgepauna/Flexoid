@@ -41,6 +41,8 @@ export class Sink {
    */
   frame: number[] = [];
   pockets: number[] = [];
+  /** Grids that keep their form longest in such a build, by their place in `grids`: a palm, which goes to an arrowhead before a trunk loses a row it would miss. */
+  firm: number[] = [];
   /** Welds that are made once the grids have been thinned, and not before (`weld`, `sewLater`). */
   sews: Sew[] = [];
 

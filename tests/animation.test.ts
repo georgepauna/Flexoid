@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AnimationMixer, Box3, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
 import '../src/node';
 import * as FLEXOID from '../src/index';
-import { BOTTLE, ClipProp, clipsOf, describeProps, eyeOf, mouthOf, gripFrame, GAUGE, TELESCOPE, getProp, listProps, makeProp, PROP_IDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody } from '../src';
+import { BOTTLE, ClipProp, clipsOf, placesOf, describeProps, eyeOf, mouthOf, gripFrame, GAUGE, TELESCOPE, getProp, listProps, makeProp, PROP_IDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody } from '../src';
 import { BODIES } from './kit';
 
 const DEG = Math.PI / 180;
@@ -533,7 +533,7 @@ describe('things in hands', () => {
         expect(mesh.geometry.getAttribute('skinIndex'), mesh.name).toBeUndefined();
       }
     }
-    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'spade', 'prybar', 'kettle', 'shears', 'bucket', 'basket', 'lantern', 'sack', 'datapad', 'pot', 'telescope', 'gauge', 'bottle']);
+    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'mallet', 'spade', 'prybar', 'kettle', 'shears', 'bucket', 'basket', 'lantern', 'sack', 'datapad', 'pot', 'telescope', 'gauge', 'bottle']);
     // the list of ids is every prop there is, the last one registered too
     expect(PROP_IDS).toEqual(describeProps().map((p) => p.id));
     expect(describeProps().find((p) => p.id === 'cup')).toMatchObject({ grip: 'handle', fingers: false, channels: { main: { kind: 'metal' } } });
@@ -624,6 +624,44 @@ describe('things in hands', () => {
       usual.setLeftHanded(false);
       scene.remove(usual.object);
       for (const p of [pot, left]) p.object.removeFromParent();
+    }
+    // told a hearth, the clip is done there: the places it says, the pot it stands and the fist with the spoon are all that much lower
+    {
+      const fist = () => (usual.play('Stir', { fade: 0 }), usual.update(1), usual.object.updateMatrixWorld(true), usual.grips.R.getWorldPosition(new Vector3()).y);
+      const drawn = usual.getClip('Stir'), high = fist(), was = CLIP_INFO.Stir.world!;
+      usual.workAt('Stir', { height: 0.4 });
+      const low = usual.getClip('Stir'), world = low.userData.world as { at: number[] }[];
+      expect(low).not.toBe(drawn);
+      expect([usual.workOf('Stir'), low.userData.work]).toEqual([{ height: 0.4 }, { height: 0.4 }]);
+      expect(world.map((w, i) => +(w.at[1] - was[i].at[1]).toFixed(3))).toEqual([-0.4, -0.4, -0.4]);
+      expect(placesOf('Stir', { height: 0.4 })).toEqual(world);
+      expect(usual.propsFor('Stir')[0].stands!.position[1]).toBeCloseTo(was[1].at[1] - 0.4, 3);
+      expect(high - fist(), 'the fist with the spoon').toBeGreaterThan(0.33);
+      expect(high - fist()).toBeLessThan(0.47);
+      // a pot of the game's own: wider and deeper, and no handle to hold
+      usual.workAt('Stir', { height: 0.66, across: 0.34, deep: 0.2, handle: false });
+      const own = usual.getClip('Stir').userData.world as { at: number[]; prop?: string }[];
+      expect(own[0].at[1]).toBeCloseTo(0.86, 3);
+      expect(own.some((w) => w.prop === 'pot'), 'nothing of the library to stand').toBe(false);
+      expect(usual.propsFor('Stir').map((p) => p.id)).toEqual(['spoon']);
+      usual.workAt('Stir', null);
+      expect([usual.workOf('Stir'), usual.getClip('Stir').userData.work]).toEqual([null, undefined]);
+      expect(fist()).toBeCloseTo(high, 3);
+      // the desk that stands there, and what a hammer comes down on
+      usual.workAt('Write', { height: 0.7 });
+      expect(usual.contacts('Write')!.desk![1]).toBeCloseTo(0.7, 3);
+      usual.workAt('Write', null);
+      expect(usual.contacts('Write')!.desk![1]).toBeCloseTo(0.74 * usual.rig.K, 3);
+      const head = (h?: number) => {
+        usual.workAt('Hammer', h ? { height: h } : null).play('Hammer', { fade: 0 });
+        let least = Infinity;
+        for (let t = 0; t < CLIP_INFO.Hammer.duration; t += 1 / 30) usual.update(1 / 30), usual.object.updateMatrixWorld(true), (least = Math.min(least, usual.grips.R.getWorldPosition(new Vector3()).y));
+        return least;
+      };
+      expect(head(1.0) - head(), 'the fist at its lowest, on a bench a quarter of a metre higher').toBeGreaterThan(0.18);
+      usual.workAt('Hammer', null);
+      expect(usual.propsFor('Hammer', { prefer: ['mallet'] }).map((p) => [p.id, p.hand])).toEqual([['mallet', 'R']]);
+      usual.play('Idle', { fade: 0 });
     }
     expect(usual.propsFor('Drink').map((p) => [p.id, p.hand, p.hold.fingers])).toEqual([['cup', 'R', false]]);
     expect(usual.propsFor('TakeNotes', { prefer: ['slate'] }).map((p) => p.id)).toEqual(['slate', 'pen']);

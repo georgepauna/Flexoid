@@ -8,6 +8,7 @@ import { clipMotion, GRAVITY, weightFaults } from '../../src';
 
 const only = process.argv.slice(2) as ClipName[];
 const f = new Flexoid({}, { faceResolution: 64 });
+if (process.env.WORK) for (const name of only) f.workAt(name, JSON.parse(process.env.WORK)); // WORK='{"height":0.4}': the clips named done at that (`Flexoid.workAt`)
 const pad = (v: number, n = 6, d = 1) => v.toFixed(d).padStart(n);
 console.log('clip                 fall/g  push/g  side/g  air s  air/g  off cm  at     turn °/s  bone');
 for (const name of only.length ? only : Flexoid.animations) {

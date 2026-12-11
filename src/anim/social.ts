@@ -1,7 +1,7 @@
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ArmPose, curve, Pose, rx, rz } from './pose';
 import { ClipDef } from './gait';
-import { at, unit } from './chores';
+import { at, HAMMER, unit } from './chores';
 import { hopOver, mix3, mixArm, pulse, REST, stand, swung, V3, weigh } from './story';
 import { settle } from './weight';
 
@@ -545,7 +545,9 @@ export const SOCIAL: Record<string, ClipDef> = {
         const page = mix3(on(0.115, 0.085, 0.035), on(-0.03, 0.06, 0.07), over);
         p.arm('R', { ...REST, wrist: mix3([35, 0, 0], [20, 0, 0], off), shrug: 3 + 3 * off });
         p.reach('R', { at: at('R', mix3(on(0.1, -0.045, 0.016), page, off)), space: 'body', point: 'grip', elbow: [0.7, -1, -0.1], roll: lerp(72, 30, off) });
-        p.fingers('L', 0.15).fingers('R', 0.15 + 0.45 * off);
+        // (the hands under the book lie flat along its back, the left thumb laid back with them: curled at all, the fingertips
+        // come up through the pages, and so does a thumb left where it rests)
+        p.fingers('L', 0, null, -0.8).fingers('R', 0.45 * off, null, 0.15 + 0.45 * off);
         p.foot('L', { x: 0.09, z: 0.04, yaw: 22 });
         p.foot('R', { x: -0.05, z: -0.02, yaw: 12 });
       };
@@ -813,15 +815,17 @@ export const SOCIAL: Record<string, ClipDef> = {
         const h = lift(u);
         // at a bench or an anvil: one hand steadies the work, the other brings the hammer down on it
         const jolt = pulse(u, 0.64, 0.7, 0.72, 0.86);
-        p.hips(0, -0.05 + 0.008 * h - 0.012 * jolt, 0, 6, -2 * h, 0);
-        p.spine(14 - 5 * h, -6 * h, 0);
+        // the work as high as the clip was drawn at (an anvil, at mid-thigh), or as the character was told: a bench is higher, and the back straighter at it
+        const dy = HAMMER.dy(p.work, p.size);
+        p.hips(0, -0.05 + 0.008 * h - 0.012 * jolt, 0, 6 - 10 * dy, -2 * h, 0);
+        p.spine(14 - 28 * dy - 5 * h, -6 * h, 0);
         p.head(18 - 3 * lift(u - 0.04), 2 * h, 0);
         p.arm('R', { ...REST, shrug: 6 * h });
-        p.reach('R', { at: mix3([0.1, -0.2, 0.3], [0.24, 0.14, 0.16], h), elbow: [0.7, -1, -0.2], roll: -20 });
+        p.reach('R', { at: mix3([0.1, -0.2 + 0.62 * dy, 0.3], [0.24, 0.14 + 0.3 * dy, 0.16], h), elbow: [0.7, -1, -0.2], roll: -20 });
         // the head comes down on the work ahead of the hand that steadies it, and goes up beside the ear, not before the face
         p.grip('R', swung(unit(mix3([0.22, -0.1, 0.97], [-0.3, 0.75, -0.55], lift(u - 0.03))), [1, 0, 0]));
         p.arm('L', REST);
-        p.reach('L', { at: [0.08, -0.22, 0.36], elbow: [0.6, -1, -0.2], roll: -60 });
+        p.reach('L', { at: [0.08, -0.22 + 0.62 * dy, 0.36], elbow: [0.6, -1, -0.2], roll: -60 });
         p.fingers('R', 1).fingers('L', 0.5);
         p.foot('L', { x: 0.08, z: 0.06, yaw: 14 });
         p.foot('R', { x: -0.09, z: -0.06, yaw: 22 });

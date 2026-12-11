@@ -152,7 +152,7 @@ const stand = (['Stand', 'StandEasy', 'HandsClasped', 'ArmsCrossed'] as const)[i
 f.play(stand).time = Math.random() * CLIP_INFO[stand].duration;
 ```
 
-The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. Twenty-seven everyday things (a broom, a pen, a clipboard, a book, a cup, a spade, a kettle, pruning shears, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a hand gauge, a bottle…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
+The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. Twenty-eight everyday things (a broom, a pen, a clipboard, a book, a cup, a spade, a kettle, pruning shears, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a hand gauge, a bottle…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
 
 `Stir`, `Slice`, `Sweep`, `Wipe`, `Lever` and `Prune` are done at things that have a size of their own: a pot on a stove, a board on a table, a table top, the floor under a broom, the edge of a lid with the claw of a bar under it, two shoots of a hedge. A table is as high for a small cook as for a tall one, so these six are posed in metres where every other clip grows with the body, and `CLIP_INFO[name].world` says where the thing is:
 
@@ -243,7 +243,7 @@ coin.position.copy(two.pinchAt);                      // from the palm out to th
 
 #### The props
 
-Twenty-seven things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the everyday clips were drawn with, and a few small things to hand over.
+Twenty-eight things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the everyday clips were drawn with, and a few small things to hand over.
 
 ```ts
 const broom = f.prop('broom');                 // a Group, made for this figure's hand, at its wear level
@@ -274,6 +274,7 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `keys` | a ring of keys | pinched by the ring | the same |
 | `slate` | a writing slate in a wooden frame, a tally chalked on it | lying on the open left hand, as the clipboard does | `TakeNotes` (preferred) |
 | `hammer` | a hammer, a round face and a cross-peen | fist | `Hammer`; `Attack` (preferred) |
+| `mallet` | a heavy hammer for a village or a workshop: a block of iron 12 cm long on a handle of 36 cm, banded and wedged | fist | `Hammer`, `Attack` (preferred in both) |
 | `spade` | a spade of a metre with a crossbar at its top | fist round the crossbar, the shaft out along the knuckles; the other hand on the shaft | `Dig` |
 | `prybar` | an iron bar of 72 cm with a hooked claw | hand on top of it by its end, the other a forearm along | `Lever`; `Attack` (preferred) |
 | `kettle` | a kettle with a handle over its top | hung from the fist by the handle | `Pour`, with a `cup` in the other hand; `CarryHung` (preferred) |
@@ -290,7 +291,19 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 
 `f.propsFor(clip)` gives one entry for each hand the clip holds a library prop in: `{ id, hand, object, hold, from?, to? }`, the object ready for `f.hold(object, hand, hold)` and `from`/`to` the seconds at which the clip takes the thing up and lets it go, where it says so. A left-hander's handed clips are mirrored, and so are their props: the pen comes for the left hand and the clipboard, made the other way round, for the right. A clip that holds something the library does not make (an axe, a pistol, a phone) gives nothing for that hand; `CLIP_INFO[clip].hands` still says what it is. A thing that is the world's, with a hand only on it (the pot of `Stir`), comes with `stands` as well: where it stands as this figure plays the clip, in the figure's own space. `f.standProp(p)` puts it there, beside the figure in whatever the figure is in, and it stays when the figure goes; so for any clip `for (const p of f.propsFor(clip)) p.stands ? f.standProp(p) : f.hold(p.object, p.hand, p.hold)`. Held instead, it stands in the same place for as long as the clip plays (the clip keeps that hand's grip level and square), but not in a hand that has a walking aid.
 
-Some clips can be played with another thing than the one they were drawn with, where the hand has it the same way: a hand's use lists those as `also`, and `prefer` asks for them. `f.propsFor('TakeNotes', { prefer: ['slate'] })` gives a villager a slate where a clerk has a clipboard, and `f.propsFor('Attack', { prefer: ['prybar'] })` a bar in a clip drawn for no weapon in particular (`also: ['prybar', 'wrench', 'hammer']`; without `prefer` it gives nothing). The first preferred prop that fits a hand is made for it, one that fits no hand of the clip is passed over, and `clipsOf('slate')` counts these clips too. A `datapad` goes where a clipboard or a book does: `{ prefer: ['datapad'] }` in `TakeNotes` has the pen on its screen, and in `Read` it lies on the left hand with the right under its other edge, the hand that turns a page coming over to swipe.
+**Work done at a thing of the world's own height.** `Stir`, `Slice`, `Wipe`, `Write` and `Hammer` are drawn for a stove of 0.80 m, a table of 0.90 m, a desk and a block of the figure's own size. A game whose hearth is two stones on the ground says so, and the figure does the work there:
+
+```ts
+f.workAt('Stir', { height: 0.4 });                    // a camp cauldron: the cook is down on the haunches (under 0.62 m), the spoon in the pot
+f.workAt('Stir', { height: 0.66, across: 0.34, deep: 0.2, handle: false });   // a pot of the game's own on a clay stove: its width and depth, and no handle for the other hand
+f.workAt('Write', { height: 0.72 });                  // the desk that stands there; f.contacts('Write').desk is where its top is
+f.workAt('Hammer', { height: 0.9 });                  // the head comes down on a bench that high, 0.38 to 0.55 m ahead
+f.workAt('Stir', null);                               // as drawn again
+```
+
+`height` is from the floor to the top the work is done on, in metres: 0.35 to 1 for `Stir`, 0.7 to 1.05 for `Slice` and `Wipe`; for `Write` and `Hammer` it is taken against the figure's size (0.6 to 0.9 and 0.62 to 1.12 of what a figure of 1.75 m has), so a child is not asked to write at its chin. Each clip is baked again for it, once, and whatever plays goes on from where it was. What the clip says of the world follows: `f.getClip(name).userData.work` is what it was told, `userData.world` and `placesOf(name, work)` where the pot's rim, its handle and the top are, `f.propsFor('Stir')` stands the library's pot at that height, and `f.contacts('Write').desk` is the desk. A pot that is told its size or its handle is the game's own, already in the scene: `propsFor('Stir')` then gives the spoon alone and makes no pot. A clip that came with a pack is the pack's as long as nothing is told; told a workplace, the figure bakes its own. A seated writer with no desk at all is `Sit` with `TakeNotes` laid over it (`f.gesture('TakeNotes')`): the board lies on the left hand over the lap.
+
+Some clips can be played with another thing than the one they were drawn with, where the hand has it the same way: a hand's use lists those as `also`, and `prefer` asks for them. `f.propsFor('TakeNotes', { prefer: ['slate'] })` gives a villager a slate where a clerk has a clipboard, and `f.propsFor('Attack', { prefer: ['prybar'] })` a bar in a clip drawn for no weapon in particular (`also: ['prybar', 'wrench', 'hammer', 'mallet']`; without `prefer` it gives nothing). `f.propsFor('Hammer', { prefer: ['mallet'] })` gives the heavier hammer, which reads from further off. The first preferred prop that fits a hand is made for it, one that fits no hand of the clip is passed over, and `clipsOf('slate')` counts these clips too. A `datapad` goes where a clipboard or a book does: `{ prefer: ['datapad'] }` in `TakeNotes` has the pen on its screen, and in `Read` it lies on the left hand with the right under its other edge, the hand that turns a page coming over to swipe.
 
 A pail, a basket or a lantern is carried by `CarryHung`, which is a stance and a gesture. Standing, the right arm hangs a little out from the side with the weight in its fist, that shoulder down, the trunk leant a few degrees the other way and the weight over the other foot. Laid over a gait it is the same arm over a walk, a run or a sneak while the other arm goes on swinging; it loops, so it stays until `f.gesture(null)`. `{ mirror: true }` has it in the left hand.
 
@@ -1147,7 +1160,7 @@ A full character is dozens of meshes, each a draw call, and tens of thousands of
 ```ts
 const hero = new Flexoid(config, { game: { lod: 0 } });    // the full build, baked: for close-ups
 const person = new Flexoid(config, { game: true });        // level 1: 8,000 triangles, a 1024 px atlas
-const far = new Flexoid(config, { game: { lod: 2 } });     // 5,000 triangles, 512 px, fewer finger bones
+const far = new Flexoid(config, { game: { lod: 2 } });     // 5,000 triangles, 512 px
 const crowd = new Flexoid(config, { game: { lod: 3 } });   // 2,500 triangles, 256 px
 scene.add(person.object);                                   // every level plays the same clips
 ```
@@ -1156,8 +1169,8 @@ scene.add(person.object);                                   // every level plays
 |---|---|---|---|---|---|
 | 0 | close-ups, portraits, a character screen | no budget: 47,000–96,000 | 2048 px, and two of 256 px | 65 | 0.00% of the picture (0.04%) |
 | 1, the default | the distance a game shows people at | 8,000 | 1024 px | 65 | 0.9% (2.8%) |
-| 2 | further off, small screens | 5,000 | 512 px | 47 | 1.9% (4.7%) |
-| 3 | a crowd | 2,500 | 256 px | 47 | 4.5% (9.7%) |
+| 2 | further off, small screens | 5,000 | 512 px | 65 | 1.9% (4.7%) |
+| 3 | a crowd | 2,500 | 256 px | 65 | 4.5% (9.7%) |
 
 The last column is how the levels are graded: by what is lost, not by a count. Every preset is drawn from three sides as the full build and as the game build, ink lines on, the figure about 500 px tall, and the pixels whose colour is off by more than a quarter of its range are counted: the median of the 177 views, the worst of them in brackets. Levels 2 and 3 are judged closer up here than they are meant to be seen.
 
@@ -1175,7 +1188,7 @@ At every level the result is one mesh, `game_opaque`, and a second, `game_glass`
 | `triangles` | 8000 | the budget for the whole figure; `0` for none (level 0) |
 | `tolerance` | none | thin by what is lost instead of to a count: a row goes only while the surface moves less than this, in metres on a 1.75 m figure. Level 0 uses 0.0002; with 0.001 it has another 10–25% fewer triangles |
 | `atlas` | 1024 | side of the texture in pixels: 256, 512, 1024 or 2048 |
-| `bones` | `'all'` | `'few'` hangs ring and little fingers on the middle finger's bones and fingertips on the joint before: 47 bones to export instead of 65 |
+| `bones` | `'all'` | `'few'` hangs ring and little fingers on the middle finger's bones and fingertips on the joint before: 47 bones to export instead of 65. For a file, or an engine that counts joints: a character drawn by the library has all its bones either way, so there `'few'` saves nothing and its fists do not close |
 | `detail` | 0.5 | the detail the character is built at before thinning; level 0 takes the character's own |
 | `lines` | `false` | `true` keeps drawn lines (seams, a plaid, stitches) as geometry, `'ink'` the ink channel as well (level 0) |
 | `sharp` | `false` | the atlas of level 0: tiles at full size, with the roughness, metalness and glow textures |
@@ -1259,7 +1272,7 @@ It is a whole character: skeleton, clips, face, carry points and its things, and
 A game that shows a person near and far wants the levels on one skeleton, so the pose, the clip and what is in the hands carry over when the mesh changes. `game` as a list of options is that: one build for each, in one block, and one character that shows any of them.
 
 ```ts
-const levels = [1, 2, 3].map((lod) => ({ lod, bones: 'few', face: true }));
+const levels = [1, 2, 3].map((lod) => ({ lod, face: true }));
 const data = Flexoid.gameData(config, levels, undefined, 'all');   // the first, with the others on it (data.further)
 const bytes = packGame(data);                                      // all of them in the one block
 

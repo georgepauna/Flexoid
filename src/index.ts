@@ -23,10 +23,10 @@ export { describeCatalogue, catalogueText, configSchema, validateConfig, wornPar
 export type { Catalogue, CataloguePart, ClashSide, SchemaOptions, ConfigChange } from './catalogue';
 export { FACE_OPTIONS, DEFAULT_FACE, faceInfo } from './body/body';
 export type { FaceOptions } from './body/body';
-export { CLIP_INFO, CLIP_GROUPS, actingHand, bakeClip, clipsOf, isHanded, itemHand, marksPassed, mouthHand } from './anim/clips';
+export { CLIP_INFO, CLIP_GROUPS, actingHand, bakeClip, clipsOf, isHanded, itemHand, marksPassed, mouthHand, placesOf } from './anim/clips';
 export { gestureBones, Gestures, gesturesClash, lowerBody, upperBody } from './anim/layer';
 export type { GestureOptions, GesturePart } from './anim/layer';
-export type { ClipName, ClipInfo, ClipGroup, ClipMark, ClipPlace, ClipContacts, HandUse, MarkKind, SeatInfo } from './anim/clips';
+export type { ClipName, ClipInfo, ClipGroup, ClipMark, ClipPlace, ClipContacts, HandUse, MarkKind, SeatInfo, Workplace } from './anim/clips';
 export { Pose, Solver, curve, threaded } from './anim/pose';
 export type { ArmPose, FootPose, GripAim, Reach } from './anim/pose';
 export { exportGLB, exportGLTF, exportClips } from './export';

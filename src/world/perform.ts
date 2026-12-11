@@ -588,7 +588,13 @@ export class Cast {
   update(dt: number): void {
     // (one taken out of the cast, or added, by something said on the way is left out of, or waits for, the next step)
     const all = [...this.all], each = (fn: (p: Performer) => void) => all.forEach((p) => this.all.includes(p) && fn(p));
-    if (dt > 0) this.frame++;
+    if (dt > 0) {
+      this.frame++;
+      // those posed only every few frames take turns among themselves, whoever else is in the cast: counted by their
+      // place among all, two of them with one between would fall to the same frame of every two
+      let turn = 0;
+      for (const p of all) if (p.every >= 1.5) p.turn = turn++;
+    }
     each((p) => p.think(dt));
     this.rooms.update(dt);
     each((p) => p.settle(dt));
@@ -720,8 +726,9 @@ export class Performer {
    * show. Where it is, the way it faces and what its hands have are seen to every frame all the same; the clip, the
    * face, the look and the reach move on when its turn comes, by all the time since they last did, so a gait keeps its
    * step, and no mark and nothing that was to be said when a thing is done is left out or comes twice: each comes up
-   * to that many frames late. Its feet are the clip's meanwhile, whatever `planting` says. Those of a cast take turns,
-   * so that they do not all fall to one frame.
+   * to that many frames late. Its feet are the clip's meanwhile, whatever `planting` says. Those of a cast take turns
+   * among themselves, so that as few as can be fall to one frame, whichever of the cast they are at the time: a game
+   * sets this by how far off each is and need keep no rota of its own.
    */
   every = 1;
   /** What the look is making of the head and the chest now, degrees: for whoever wants to see it. */
@@ -790,8 +797,9 @@ export class Performer {
   private landing: AnimationAction | null = null;
   /** A leap over a gap on its way: where it has to come down at the nearest and how high the ground is there, and the height it flies over (from where it pushed off to there). */
   private jump: { to: Vector3; off: boolean; t: number; y: number } | null = null;
-  /** Posed every few frames (`every`): its turn among the cast's, the time since it was last posed, and whether it ever was. */
-  private turn: number;
+  /** Posed every few frames (`every`): its turn among those of the cast that are (the cast's to give, every frame), the time since it was last posed, and whether it ever was. */
+  /** @internal */
+  turn: number;
   private unposed = 0;
   private posed = false;
   /** Led from outside (`lead`): the place given last, how long ago and how often places come, how it is moving, and what its legs make of that. */

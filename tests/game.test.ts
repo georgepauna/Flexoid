@@ -323,7 +323,7 @@ describe('game build', () => {
     for (const [lod, triangles, atlas] of [[2, 5000, 512], [3, 2500, 256]] as const) {
       const f = new Flexoid(PRESETS.Knight, { game: { lod } });
       check(f, `Knight, level ${lod}`);
-      expect(f.gameOptions).toMatchObject({ lod, triangles, atlas, bones: 'few' });
+      expect(f.gameOptions).toMatchObject({ lod, triangles, atlas, bones: 'all' });
       expect(f.stats().triangles).toBeLessThanOrEqual(triangles);
       expect(f.stats().triangles).toBeGreaterThan(triangles * 0.95);
       const [mesh] = f.getMeshes('game' as any);
@@ -404,7 +404,8 @@ describe('game build', () => {
         expect(Object.keys(prim.attributes).sort()).toEqual(['COLOR_0', 'NORMAL', 'POSITION', 'TEXCOORD_0', '_INKID']);
         expect(node('thing_sword').skin).toBeUndefined();
         expect(json.meshes.length).toBe(2);
-        expect(json.skins[0].joints.length).toBe(47);
+        // (every bone: a level has few of them only where it is asked to)
+        expect(json.skins[0].joints.length).toBe(BONE_NAMES.length);
       }
       // given back, it is the figure's again
       f.thing('backR', false);

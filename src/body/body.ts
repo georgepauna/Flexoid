@@ -272,7 +272,9 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
     // a hand bare from wrist to fingertips is one skin of its own; under a glove or a stump it is the tube as far as it shows
     const palm = { from: sink.idx.length, to: 0 };
     if (allHand(s)) bareHand(c, skin, 'nail', s, c.has('gloves', 'onhand'));
+    const palmAt = sink.grids.length / 3;
     if (!allHand(s) || c.detail < HAND_FINE) draw(`hand${s}`, 150, undefined, 28);
+    for (let g = palmAt; g < sink.grids.length / 3; g++) sink.firm.push(g);
     palm.to = sink.idx.length;
     if (cuff) sew(cuff, palm, within(t[`arm${s}`], armForm, 0.0015));
     // what of a leg the trunk's grid has not drawn; a shin runs on into a bare foot as one skin

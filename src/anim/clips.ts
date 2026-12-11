@@ -5,7 +5,7 @@ import { ClipCarried, Kept, mirrorBone, mirrorUse, underTails } from '../carry';
 import { Rig } from '../core/rig';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { curve, Frame, GripAim, Pose, Solver, threaded } from './pose';
-import { ClipDef, ClipInfo, ClipMark, ClipPlace, HandUse, JOG, leapFrom, MarkKind, PoseFn, RUN, SPRINT, strideThrown } from './gait';
+import { ClipDef, ClipInfo, ClipMark, ClipPlace, HandUse, JOG, leapFrom, MarkKind, PoseFn, RUN, SPRINT, strideThrown, Workplace } from './gait';
 import { mannerOf, paced, paceOf } from './manner';
 import { SeatInfo, seatContacts } from './contact';
 import type { GesturePart } from './layer';
@@ -13,7 +13,7 @@ import type { PropId } from '../props';
 import { pulse, STORY, swung, weigh } from './story';
 import { MOVES } from './moves';
 import { SOCIAL } from './social';
-import { CHORES } from './chores';
+import { CHORES, deskAt, WORKPLACES as PLACED } from './chores';
 import { COMBAT, track } from './combat';
 import { flight, GRAVITY, LEG, settle } from './weight';
 import { HANDLE } from './handle';
@@ -25,7 +25,7 @@ import { clipFace, mirrorFace } from './face';
 import { eyeOf, mouthOf } from '../body/head';
 
 import type { ClipGroup } from './gait';
-export type { ClipInfo, ClipGroup, ClipMark, ClipPlace, HandUse, MarkKind } from './gait';
+export type { ClipInfo, ClipGroup, ClipMark, ClipPlace, HandUse, MarkKind, Workplace } from './gait';
 export { marksPassed } from './gait';
 export type { ClipContacts, SeatInfo } from './contact';
 
@@ -383,7 +383,7 @@ const of = (prop: PropId, use: HandUse, ...also: PropId[]): HandUse => ({ ...use
 
 /** What the hands have hold of, clip by clip. Where a clip is not listed its hands are empty; the pocket clips say theirs, and their marks, where they are made (pockets.ts). */
 const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
-  Attack: { R: { ...handle('one-handed weapon: sword, club, hand axe, or what is to hand'), also: ['prybar', 'wrench', 'hammer'] } },
+  Attack: { R: { ...handle('one-handed weapon: sword, club, hand axe, or what is to hand'), also: ['prybar', 'wrench', 'hammer', 'mallet'] } },
   Slash: { R: handle('blade') },
   Stab: { R: handle('blade, or a short spear') },
   Smash: twoHanded('two-handed weapon: maul, great axe'),
@@ -396,7 +396,7 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Chop: twoHanded('felling axe, held near the end of the haft'),
   Mine: twoHanded('pickaxe, held near the end of the haft'),
   Dig: { R: of('spade', handle('spade or shovel, by the crossbar at its top: the bar in the fist, the shaft out along the knuckles (+Z), a metre to the point of the blade')), L: second('spade or shovel, lower on its shaft') },
-  Hammer: { R: of('hammer', handle('hammer')), L: fixed('the work on the bench or anvil') },
+  Hammer: { R: of('hammer', handle('hammer, or a heavier one: its face out past the thumb, 20 to 26 cm from the fist'), 'mallet'), L: fixed('the work on the bench or anvil') },
   Repair: { R: of('wrench', handle('wrench, spanner or screwdriver')), L: fixed('the machine being mended') },
   Stir: { R: of('spoon', handle('spoon or ladle, its bowl 23 cm from the fist and down in the pot')), L: of('pot', fixed('the pot, by its handle at the rim, palm down: held level there, it stands on the stove')) },
   Slice: { R: of('knife', handle('kitchen knife, edge down')), L: fixed('what is cut, held down on the board') },
@@ -448,11 +448,12 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
 for (const [name, hands] of Object.entries(HELD)) DEFS[name].hands = hands;
 
 // what the work of a house is done at: things with their own size, in metres from the figure's place (to its left, up, ahead)
+// (three of them can be told that theirs is higher or lower, `Flexoid.workAt`: where it then is, `placesOf`)
 const WORKPLACES: Partial<Record<ClipName, ClipPlace[]>> = {
-  Stir: [{ thing: 'pot, 26 cm across: the middle of its rim', at: [0, 0.95, 0.42] }, { thing: 'the handle of the pot, at its rim', at: [0.18, 0.945, 0.42], prop: 'pot', up: [-1, 0, 0], fwd: [0, 0, 1] }, { thing: 'the stove top the pot stands on, under its middle', at: [0, 0.8, 0.42] }],
-  Slice: [{ thing: 'chopping board: its top, under what is cut', at: [0, 0.92, 0.42] }],
+  Stir: PLACED.Stir(),
+  Slice: PLACED.Slice(),
   Sweep: [{ thing: 'floor: where a stroke of the broom begins', at: [0.42, 0, 0.52] }, { thing: 'floor: where it ends', at: [-0.05, 0, 0.36] }],
-  Wipe: [{ thing: 'table top: the middle of what the cloth goes over', at: [-0.16, 0.9, 0.4] }, { thing: 'table top: under the hand leaned on it', at: [0.2, 0.9, 0.4] }],
+  Wipe: PLACED.Wipe(),
   Lever: [{ thing: 'what is prised: where the claw of the bar goes in under its edge', at: [0.36, 0.55, 0.42] }],
   Prune: [{ thing: 'a shoot that sticks out toward the figure, rising a little to its tip: where it is cut, 7.5 cm behind the hand that has the tip', at: [0.06, 1.04, 0.43] }, { thing: 'a second shoot, higher: where it is cut', at: [-0.03, 1.18, 0.43] }],
 };
@@ -899,6 +900,14 @@ export function mouthHand(name: ClipName): Hand | null {
   return h?.R?.mouth ? 'R' : h?.L?.mouth ? 'L' : null;
 }
 
+/**
+ * The things a clip is done at (`ClipInfo.world`) where a character was told what that is (`Flexoid.workAt`): the pot
+ * of `Stir` on a hearth of 0.4 m has its rim at 0.55. As `CLIP_INFO[name].world` for a clip that takes nothing of it.
+ */
+export function placesOf(name: ClipName, work?: Workplace | null): ClipPlace[] | undefined {
+  return (work && (PLACED as Partial<Record<ClipName, (w?: Workplace) => ClipPlace[]>>)[name]?.(work)) || DEFS[name]?.world;
+}
+
 /** What a clip says of itself, for the clip baked the other way round. */
 function mirrorInfo(info: ClipInfo): ClipInfo {
   const out: ClipInfo = { ...info, mirrored: true };
@@ -1011,13 +1020,14 @@ export function actingHand(name: ClipName, rig: Rig): Hand | null {
  * `aid`: the walking aid this character has (`aidOf`), whose arm is laid over the clip
  * (`aidLayer`: it is walked in a gait and stands on the floor where the arm is at rest).
  */
-export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[] = [], mirror = false, swept = false, aid: Aid | null = null): AnimationClip {
+export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[] = [], mirror = false, swept = false, aid: Aid | null = null, work: Workplace | null = null): AnimationClip {
   const def = DEFS[name];
   if (!def) throw new Error(`Unknown animation "${name}"`);
   const carry = def.carry && mirror ? mirrorUse(def.carry) : def.carry;
   const pose = new Pose();
   pose.manner = mannerOf(rig.params);
   pose.size = rig.K;
+  if (work) pose.work = work;
   const n = Math.max(2, Math.round(def.duration * FPS) + 1);
   const dt = def.duration / (n - 1);
   const frames: Frame[] = [];
@@ -1141,7 +1151,9 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
   }
   const clip = new AnimationClip(name, def.duration, tracks);
   // what CLIP_INFO says of it travels with the clip, and into an exported file as the animation's extras
-  const { fn: _fn, ...info } = def;
+  const { fn: _fn, ...drawn } = def;
+  // (told what it is done at, it says so, and where that puts its things)
+  const info: ClipInfo = work ? { ...drawn, work, ...(drawn.world ? { world: placesOf(name, work) } : {}), ...(drawn.seat?.desk ? { seat: { ...drawn.seat, desk: [drawn.seat.desk[0], deskAt(work, rig.K), drawn.seat.desk[2]] } } : {}) } : drawn;
   clip.userData = JSON.parse(JSON.stringify(mirror ? mirrorInfo(info) : info));
   // a gait whose stride follows the body goes at this body's speed
   if (def.paced && def.speed) clip.userData.speed = def.speed * paceOf(pose.manner);

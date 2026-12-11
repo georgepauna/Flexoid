@@ -2173,16 +2173,24 @@ describe('a flexoid that is led', () => {
     expect(face.shown.shapes.smile).toBeGreaterThan(0.8);
     // those of one cast take turns
     const cast = new Cast(), posed = [0, 1, 2].map(() => [] as number[]);
-    posed.forEach((at, i) => {
+    const three = posed.map((at) => {
       const p = cast.add(Flexoid.fromGameData(unpackGame(kept))), update = p.flexoid.mixer.update.bind(p.flexoid.mixer);
       p.flexoid.mixer.update = (dt) => (at.push(n), update(dt));
       p.every = 3;
+      return p;
     });
     let n = 0;
     for (; n < 9; n++) cast.update(DT);
     // (each in its first frame, then every third, no two in the same)
     for (const at of posed) expect(at[0]).toBe(0), at.slice(2).forEach((k, i) => expect(k - at[i + 1]).toBe(3));
     expect(new Set(posed.map((at) => at[1] % 3)).size).toBe(3);
+    // among themselves: with the one between them near, the two that are far still have a frame each
+    [2, 1, 2].forEach((every, i) => (three[i].every = every));
+    for (; n < 21; n++) cast.update(DT);
+    const late = posed.map((at) => at.filter((k) => k >= 13));
+    expect(late[1].length, 'the near one: every frame').toBe(8);
+    expect(late[0].length + late[2].length, 'the far two: one of them a frame').toBe(8);
+    expect(late[0].filter((k) => late[2].includes(k)), 'and never both').toEqual([]);
     for (const o of both) o.p.flexoid.dispose();
   });
 

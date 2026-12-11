@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { curve, Pose } from './pose';
-import { ClipDef } from './gait';
+import { ClipDef, ClipPlace, Workplace } from './gait';
 import { mix3, mixArm, pulse, REST, stand, V3, weigh } from './story';
 import { SLUNG } from '../hold';
 import { BOTTLE, GAUGE, TELESCOPE } from '../props';
@@ -42,6 +42,31 @@ export const at = (side: 'L' | 'R', v: V3, size = 1): V3 => [((side === 'L' ? 1 
  * to a tall body, so it bends its back and its knees to it, and a small one stands straight at it.
  */
 const tall = (p: Pose) => clamp((p.size - 0.963) / 0.11, -1, 1.5);
+/** The same where the work is `drop` metres lower than the clip was drawn at (`Workplace.height`): a lower top is as a taller body. */
+const bent = (p: Pose, drop: number) => clamp((p.size - 0.963) / 0.11 + drop / 0.085, -1, 2.6);
+
+/** The pot of `Stir` as a character was told it is (`Flexoid.workAt`), or as the library's stands on its stove: the top it stands on, its rim, half its width there. */
+export const potAt = (w: Workplace = {}) => ((top, deep) => ({ top, rim: top + deep, r: clamp(w.across ?? 0.26, 0.16, 0.5) / 2, handle: w.handle !== false }))(clamp(w.height ?? 0.8, 0.35, 1), clamp(w.deep ?? 0.15, 0.08, 0.4));
+/** The table of `Slice` and `Wipe`: how far its top is from the 0.90 m they were drawn at. */
+export const tableAt = (w: Workplace = {}) => clamp(w.height ?? 0.9, 0.7, 1.05) - 0.9;
+/** The desk of `Write`: its top in the lengths of a seat, which is as big as who sits on it (`size`: the rig's `K`), 0.74 as it was drawn. */
+export const deskAt = (w: Workplace = {}, size = 1) => (w.height === undefined ? 0.74 : clamp(w.height / size, 0.6, 0.9));
+/** The work of `Hammer`: how high its top is as the clip was drawn, in the figure's own lengths (an anvil at mid-thigh: 0.74 m for the usual body), and how much higher it is where the character was told (`Workplace.height`, metres). */
+export const HAMMER = { top: 0.77, dy: (w: Workplace = {}, size = 1) => (w.height === undefined ? 0 : clamp(w.height / size, 0.62, 1.12) - 0.77) };
+/** What the work of a house is done at, for a figure that was told (`Flexoid.workAt`) and one that was not: in metres from the figure's place (to its left, up, ahead). */
+export const WORKPLACES: Record<'Stir' | 'Slice' | 'Wipe', (w?: Workplace) => ClipPlace[]> = {
+  Stir: (w) => {
+    // (a pot whose size or handle was told is the game's own: the library's is not stood there)
+    const { top, rim, r } = potAt(w), own = !!w && (w.across !== undefined || w.deep !== undefined || w.handle === false), mm = (v: number) => Math.round(v * 1000) / 1000;
+    return [
+      { thing: `pot, ${Math.round(r * 200)} cm across: the middle of its rim`, at: [0, mm(rim), 0.42] },
+      { thing: 'the handle of the pot, at its rim', at: [mm(r + 0.05), mm(rim - 0.005), 0.42], ...(own ? {} : { prop: 'pot' as const }), up: [-1, 0, 0], fwd: [0, 0, 1] },
+      { thing: 'the stove top the pot stands on, under its middle', at: [0, top, 0.42] },
+    ];
+  },
+  Slice: (w) => [{ thing: 'chopping board: its top, under what is cut', at: [0, 0.92 + tableAt(w), 0.42] }],
+  Wipe: (w) => [{ thing: 'table top: the middle of what the cloth goes over', at: [-0.16, 0.9 + tableAt(w), 0.4] }, { thing: 'table top: under the hand leaned on it', at: [0.2, 0.9 + tableAt(w), 0.4] }],
+};
 /** The pen's point from the fingertips that have it, in the grip's own axes. */
 const PEN: V3 = [0, -0.035, 0];
 
@@ -60,26 +85,44 @@ export const CHORES: Record<string, ClipDef> = {
       const knock = dip(t, 2.84, 0.07) + dip(t, 3.1, 0.07);
       const smell = pulse(u, 0.8, 0.88, 0.93, 1.0); // and a nose over it before the next round
       const go = 1 - out;
-      // the trunk goes round a little with the arm, the hips the other way, so the weight stays over the feet
-      const big = tall(p);
-      p.hips(0.01 * cos(phi) * go, -0.04 - 0.01 * smell - 0.03 * Math.max(0, big), -0.015 - 0.008 * sin(phi) * go - 0.02 * smell - 0.02 * big, 3 + 3 * smell + 3 * big, 2.5 * cos(phi) * go, 0);
-      p.spine(8 + 1.5 * sin(phi) * go + 8 * smell - 2 * out + 8 * big, -3.5 * cos(phi) * go + 5 * out, 1.2 * cos(phi) * go);
-      p.head(22 - 6 * out + 8 * smell, 3 * cos(phi) * go - 12 * out * (1 - smell), 0);
-      p.arm('L', { ...REST, wrist: [-20, 0, 0], shrug: 3 });
-      p.reach('L', { at: at('L', [0.18, 0.945, 0.42], p.size), space: 'world', point: 'grip', elbow: [0.8, -0.7, -0.2], roll: -60 });
-      // (the handle is held level and square, so a pot that is put in this hand stands still on its stove)
-      p.grip('L', { up: [-1, 0, 0], fwd: [0, 0, 1] });
+      // where the pot is: on a stove as the clip was drawn, or what the character was told (a hearth, a pot of the game's own)
+      const pot = potAt(p.work), wide = pot.r / 0.13, low = pot.top < 0.62;
+      if (low) {
+        // at a hearth: down on the haunches with the knees wide, heels off the floor, the arms between the knees; higher on them as the pot is
+        const up = clamp((pot.top - 0.4) / 0.22, -0.25, 1);
+        p.hips(0.008 * cos(phi) * go, -0.5 + 0.16 * up - 0.01 * smell, -0.2 + 0.02 * up - 0.006 * sin(phi) * go + 0.03 * smell, 26 - 6 * up + 4 * smell, 2 * cos(phi) * go, 0);
+        p.spine(14 + 1.5 * sin(phi) * go + 8 * smell - 2 * out, -3 * cos(phi) * go + 4 * out, cos(phi) * go);
+        p.head(4 - 6 * out + 10 * smell, 3 * cos(phi) * go - 10 * out * (1 - smell), 0);
+        p.foot('L', { x: 0.2, z: 0.02, yaw: 40, pitch: 22 - 10 * up });
+        p.foot('R', { x: -0.21, z: -0.04, yaw: 46, pitch: 26 - 10 * up });
+      } else {
+        // the trunk goes round a little with the arm, the hips the other way, so the weight stays over the feet
+        const big = bent(p, 0.8 - pot.top);
+        p.hips(0.01 * cos(phi) * go, -0.04 - 0.01 * smell - 0.03 * Math.max(0, big), -0.015 - 0.008 * sin(phi) * go - 0.02 * smell - 0.02 * big, 3 + 3 * smell + 3 * big, 2.5 * cos(phi) * go, 0);
+        p.spine(8 + 1.5 * sin(phi) * go + 8 * smell - 2 * out + 8 * big, -3.5 * cos(phi) * go + 5 * out, 1.2 * cos(phi) * go);
+        p.head(22 - 6 * out + 8 * smell, 3 * cos(phi) * go - 12 * out * (1 - smell), 0);
+        p.foot('L', { x: 0.09, z: 0.05, yaw: 14 });
+        p.foot('R', { x: -0.09, z: -0.04, yaw: 20 });
+      }
+      if (pot.handle) {
+        p.arm('L', { ...REST, wrist: [-20, 0, 0], shrug: 3 });
+        p.reach('L', { at: at('L', [pot.r + 0.05, pot.rim - 0.005, 0.42], p.size), space: 'world', point: 'grip', elbow: [0.8, -0.7, -0.2], roll: -60 });
+        // (the handle is held level and square, so a pot that is put in this hand stands still on its stove)
+        p.grip('L', { up: [-1, 0, 0], fwd: [0, 0, 1] });
+      } else {
+        // a pot with nothing to hold it by: the other hand is on the thigh
+        p.arm('L', { ...REST, wrist: [-40, 0, 0], shrug: 3 });
+        p.reach('L', { at: low ? [0.2, 0.06, 0.3] : [0.13, -0.12, 0.1], space: 'hips', elbow: [0.9, -0.5, -0.3] });
+      }
       // the fist goes round above the pot and the bowl of the spoon round its floor, wider: the spoon leans out to the wall
-      const fist: V3 = [0.045 * cos(phi), 1.078 + 0.008 * sin(2 * phi), 0.42 + 0.045 * sin(phi)];
-      const bowl: V3 = [0.075 * cos(phi), 0.85, 0.42 + 0.075 * sin(phi)];
+      const fist: V3 = [0.045 * wide * cos(phi), pot.rim + 0.128 + 0.008 * sin(2 * phi), 0.42 + 0.045 * wide * sin(phi)];
+      const bowl: V3 = [0.075 * wide * cos(phi), Math.max(pot.top + 0.05, fist[1] - 0.228), 0.42 + 0.075 * wide * sin(phi)];
       // over the rim it hangs into the pot from the near right, and its stem comes down on the rim
-      const rim: V3 = [-0.14, 1.065 - 0.035 * knock, 0.27];
+      const rim: V3 = [-pot.r - 0.01, pot.rim + 0.115 - 0.035 * knock, 0.4 - pot.r];
       p.arm('R', { ...REST, shrug: 4 + 2 * sin(phi) * go + 3 * out });
       p.reach('R', { at: at('R', mix3(fist, rim, out), p.size), space: 'world', point: 'grip', elbow: [0.9, -0.6, -0.3], roll: lerp(-50, -30, out) });
       p.grip('R', { up: mix3(unit([bowl[0] - fist[0], bowl[1] - fist[1], bowl[2] - fist[2]]), [0.52, -0.65, 0.56], out), fwd: [0, 0, 1] });
-      p.fingers('R', 0.9).fingers('L', 0.75);
-      p.foot('L', { x: 0.09, z: 0.05, yaw: 14 });
-      p.foot('R', { x: -0.09, z: -0.04, yaw: 20 });
+      p.fingers('R', 0.9).fingers('L', pot.handle ? 0.75 : 0.3);
     },
   },
 
@@ -97,17 +140,17 @@ export const CHORES: Record<string, ClipDef> = {
         const done = CUTS.reduce((s, c) => s + smoothstep(c, c + 0.2, t), 0) / CUTS.length;
         const push = pulse(u, 0.62, 0.74, 0.8, 0.94);
         const walk = 0.06 * done * (1 - smoothstep(0.8, 0.97, u)); // and the piece is fed back under the knife for the next loop
-        const big = tall(p);
+        const dy = tableAt(p.work), big = bent(p, -dy);
         p.hips(-0.008 + 0.02 * push, -0.045 - 0.005 * cut - 0.03 * Math.max(0, big), -0.015 - 0.02 * big, 3 + 3 * big, 3 * push, 0);
         p.spine(10 + 2 * cut + 8 * big, -2 - 7 * push, 2 * push);
         p.head(24 - 2 * cut, 4 - 10 * push, 0);
         // fingertips on it, knuckles to the blade
         p.arm('L', { ...REST, wrist: [-30, 10, 0], shrug: 3 });
-        p.reach('L', { at: at('L', [0.075 + walk, 0.98, 0.42], p.size), space: 'world', point: 'grip', elbow: [0.8, -0.6, -0.2], roll: -70 });
+        p.reach('L', { at: at('L', [0.075 + walk, 0.98 + dy, 0.42], p.size), space: 'world', point: 'grip', elbow: [0.8, -0.6, -0.2], roll: -70 });
         p.fingers('L', 0.5, 0.5, 0.4);
         // the point stays near the board and the heel of the blade comes down through the piece
-        const slice: V3 = [-0.05 + walk, 1.03 - 0.073 * cut, 0.3 + 0.02 * cut];
-        const aside: V3 = [-0.17, 0.955, 0.36];
+        const slice: V3 = [-0.05 + walk, 1.03 + dy - 0.073 * cut, 0.3 + 0.02 * cut];
+        const aside: V3 = [-0.17, 0.955 + dy, 0.36];
         p.arm('R', { ...REST, shrug: 3 + 4 * (1 - cut) * (1 - push) });
         p.reach('R', { at: at('R', mix3(slice, aside, push), p.size), space: 'world', point: 'grip', elbow: [0.9, -0.6, -0.4], roll: lerp(-20, -60, push) });
         p.grip('R', { up: mix3(mix3([0.1, -0.3, 0.95], [0.1, -0.04, 0.99], cut), [0.3, -0.03, 0.95], push), fwd: mix3([0, -1, 0], [-0.9, -0.4, 0], push) });
@@ -176,14 +219,15 @@ export const CHORES: Record<string, ClipDef> = {
       // then one spot is rubbed at, short and hard, before the ovals go on
       const rub = pulse(u, 0.56, 0.64, 0.82, 0.92);
       const wide = 1 - rub;
-      const cloth: V3 = [-0.16 - wide * 0.15 * sin(2 * a) - rub * (0.05 + 0.03 * sin(12 * a)), 0.918, 0.4 + wide * 0.05 * cos(2 * a) + rub * (0.02 + 0.018 * cos(12 * a))];
+      const dy = tableAt(p.work);
+      const cloth: V3 = [-0.16 - wide * 0.15 * sin(2 * a) - rub * (0.05 + 0.03 * sin(12 * a)), 0.918 + dy, 0.4 + wide * 0.05 * cos(2 * a) + rub * (0.02 + 0.018 * cos(12 * a))];
       // the body goes after the hand, and bears down on the spot
-      const big = tall(p);
+      const big = bent(p, -dy);
       p.hips(0.02 * wide * sin(2 * a), -0.045 - 0.012 * rub - 0.03 * Math.max(0, big), -0.02 - 0.02 * big, 4 + 2 * rub + 3 * big, 3 * wide * sin(2 * a), 0);
       p.spine(11 + 6 * rub + 2 * wide * cos(2 * a) + 8 * big, 6 * wide * sin(2 * a) + 4 * rub, 2 * wide * sin(2 * a));
       p.head(20 + 6 * rub, 8 * wide * sin(2 * a - 0.4) + 6 * rub, 0);
       p.arm('L', { ...REST, wrist: [-60, 0, 0], shrug: 6 + 3 * rub });
-      p.reach('L', { at: at('L', [0.2, 0.93, 0.4], p.size), space: 'world', point: 'grip', elbow: [0.9, -0.5, -0.3], roll: -85 });
+      p.reach('L', { at: at('L', [0.2, 0.93 + dy, 0.4], p.size), space: 'world', point: 'grip', elbow: [0.9, -0.5, -0.3], roll: -85 });
       p.arm('R', { ...REST, wrist: [-38, 0, 0], shrug: 3 + 4 * rub });
       p.reach('R', { at: at('R', cloth, p.size), space: 'world', point: 'grip', elbow: [0.8, -0.7, -0.3], roll: -85 });
       p.fingers('R', 0.12).fingers('L', 0.1);
@@ -213,14 +257,16 @@ export const CHORES: Record<string, ClipDef> = {
       const row = line === 2 ? 2 - 2 * home : line + home;
       const marks = (1 - home) * (along > 0 && along < 1 ? 1 : 0) * (1 - think);
       const b = sin(u * TAU * 2);
+      // the desk as high as the clip was drawn at, or as the character was told: the back bends to a low one and is straighter at a high one
+      const dy = deskAt(p.work, p.size) - 0.74;
       p.hips(0, -d + 0.03, -0.07, 2, 0, 0);
-      p.spine(17 - 6 * think - 0.8 * b, -3 + 3 * col + 2 * think, 2);
-      p.head(24 - 26 * think + 0.6 * b, 2 - 8 * col + 14 * think, -3 + 4 * think);
-      p.arm('L', { ...REST, wrist: [-35, 0, 0], shrug: 4 });
-      p.reach('L', { at: at('L', [0.14, 0.765, 0.41]), space: 'world', point: 'grip', elbow: [0.9, -0.5, -0.2], roll: -80 });
+      p.spine(17 - 60 * dy - 6 * think - 0.8 * b, -3 + 3 * col + 2 * think, 2);
+      p.head(24 - 30 * dy - 26 * think + 0.6 * b, 2 - 8 * col + 14 * think, -3 + 4 * think);
+      p.arm('L', { ...REST, wrist: [-35, 0, 0], shrug: 4 + 30 * Math.max(0, dy) });
+      p.reach('L', { at: at('L', [0.14, 0.765 + dy, 0.41]), space: 'world', point: 'grip', elbow: [0.9, -0.5, -0.2], roll: -80 });
       // the pen is in the fingertips and its point on the paper: a small quick hand, lifted a finger's breadth to come back
-      const pen: V3 = [0.04 - 0.11 * col - 0.004 * marks * sin(t * TAU * 3.1), 0.744 + 0.018 * sin(Math.PI * home) + 0.02 * think, 0.4 - 0.014 * row + 0.006 * marks * sin(t * TAU * 5.3)];
-      p.arm('R', { ...REST, wrist: [-12, 8, 0], shrug: 4 });
+      const pen: V3 = [0.04 - 0.11 * col - 0.004 * marks * sin(t * TAU * 3.1), 0.744 + dy + 0.018 * sin(Math.PI * home) + 0.02 * think, 0.4 - 0.014 * row + 0.006 * marks * sin(t * TAU * 5.3)];
+      p.arm('R', { ...REST, wrist: [-12, 8, 0], shrug: 4 + 30 * Math.max(0, dy) });
       p.reach('R', { at: at('R', pen), space: 'world', point: 'pinch', tip: PEN, elbow: [0.9, -0.5, -0.2], roll: -35 });
       p.fingers('R', 0.8, 0.62, 0.5).hand('R', 0.85).fingers('L', 0.08);
       p.foot('L', { x: 0.11, z: d - 0.16, yaw: 12 });
@@ -267,7 +313,8 @@ export const CHORES: Record<string, ClipDef> = {
         // (the hand turned onto its edge: the little finger lies on the paper, and does not go through the board to show on its back)
         p.arm('R', { ...REST, wrist: [35, -10, -10], shrug: 3 + 2 * write + 2 * tick });
         p.reach('R', { at: at('R', pen), space: 'body', point: 'pinch', tip: PEN, elbow: [0.8, -0.9, -0.1], roll: -60 });
-        p.fingers('R', 0.8, 0.62, 0.5).hand('R', 0.85).fingers('L', 0.2);
+        // (the fingers under the board lie straight along its back: curled at all, their tips come up through its face)
+        p.fingers('R', 0.8, 0.62, 0.5).hand('R', 0.85).fingers('L', 0, null, 0.2);
         p.foot('L', { x: 0.07, z: 0.02, yaw: 18 });
         p.foot('R', { x: -0.09, z: -0.03, yaw: 24 });
       };

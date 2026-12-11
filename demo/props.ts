@@ -1,7 +1,7 @@
 // Plain props to look at grips with: each is made the way a held thing should be (see src/hold.ts),
 // +Y along the handle and out past the thumb, +Z the way it faces, its origin where the hand takes it.
 import * as THREE from 'three';
-import type { ClipContacts, SeatInfo } from '../src';
+import type { ClipContacts, SeatInfo, Workplace } from '../src';
 import { makeProp, PROP_IDS } from '../src/props';
 
 const mat = (color: string, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: metal ? 0.45 : 0.8, metalness: metal });
@@ -103,11 +103,11 @@ export function furniture(seat: SeatInfo, c: ClipContacts): THREE.Group {
  * What the work clips are done at, in the character's space at 1.75 m (scale it by the rig's `K`): a stove for the pot of
  * `Stir`, a board on a table, a bare table, and a desk before a seat.
  */
-export const SETS: Record<string, () => THREE.Group> = {
-  // (the pot on it is the library's: `propsFor('Stir')`)
-  stove: () => group(box(DARK, 0.7, 0.8, 0.5, 0, 0.4, 0.5)),
-  board: () => group(box(WOOD, 1, 0.04, 0.5, 0, 0.88, 0.5), box(mat('#c9a878'), 0.42, 0.02, 0.28, 0, 0.91, 0.42), box(RED, 0.16, 0.035, 0.05, 0.03, 0.937, 0.42)),
-  table: () => group(box(WOOD, 1.1, 0.04, 0.55, 0, 0.88, 0.52)),
+export const SETS: Record<string, (work?: Workplace) => THREE.Group> = {
+  // (the pot on it is the library's: `propsFor('Stir')`; told a height, it is that high: a hearth)
+  stove: (w) => ((h) => group(box(DARK, 0.7, h, 0.5, 0, h / 2, 0.5)))(w?.height ?? 0.8),
+  board: (w) => ((d) => group(box(WOOD, 1, 0.04, 0.5, 0, 0.88 + d, 0.5), box(mat('#c9a878'), 0.42, 0.02, 0.28, 0, 0.91 + d, 0.42), box(RED, 0.16, 0.035, 0.05, 0.03, 0.937 + d, 0.42)))((w?.height ?? 0.9) - 0.9),
+  table: (w) => group(box(WOOD, 1.1, 0.04, 0.55, 0, (w?.height ?? 0.9) - 0.02, 0.52)),
   desk: () => group(box(WOOD, 1.1, 0.04, 0.6, 0, 0.72, 0.5), box(mat('#e9e4d4'), 0.21, 0.002, 0.29, -0.03, 0.741, 0.36)),
   // what `Lever` prises open: a crate with its near corner under the claw, the lid standing a little proud of it
   crate: () => group(box(WOOD, 0.6, 0.53, 0.6, 0.63, 0.265, 0.72), box(mat('#8a6a45'), 0.64, 0.035, 0.64, 0.65, 0.575, 0.74)),

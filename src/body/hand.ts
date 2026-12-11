@@ -37,7 +37,9 @@ export interface FingerForm {
 }
 // squarer than round: a finger has a back, two sides and a pad
 const FINGER_SQUARE = 2.5;
-export function fingerForm(rig: Rig, name: FingerName, sgn: number, fit = false): FingerForm {
+// how far under the palm tube's skin the root of a coarse finger keeps, in finger radii
+const ROOT_UNDER = 0.35;
+export function fingerForm(rig: Rig, name: FingerName, sgn: number, fit = false, under?: (s: number) => [number, number]): FingerForm {
   const L = rig.fingers[name], [l0, l1, l2] = L.len, r = L.radius, total = l0 + l1 + l2, isThumb = name === 'Thumb';
   const base = L.base.clone(), dir = L.dir.clone();
   base.x *= sgn;
@@ -68,6 +70,10 @@ export function fingerForm(rig: Rig, name: FingerName, sgn: number, fit = false)
         k[2] = Math.min(k[2], knuckle ? 1.5 : isThumb ? 0.98 : 1.02);
         k[3] = Math.min(k[3], knuckle ? 1.45 : isThumb ? 0.98 : 1.02);
       }
+  // on the palm tube of a coarse build (`under`: how far the tube's back and its underside stand off the finger's line) a
+  // root keeps under the tube's skin by what thinning takes off that: a knuckle that stands out of a palm thinned to a
+  // plate is a thorn on the back of the hand, and more of one when the finger closes
+  if (under && !isThumb) for (const k of K) if (k[0] < 0) ((over) => ((k[2] = Math.min(k[2], Math.max(0.8, over[0] / r - ROOT_UNDER))), (k[3] = Math.min(k[3], Math.max(0.8, over[1] / r - ROOT_UNDER)))))(under(k[0]));
   const tc = total - 0.8 * r, last = K[K.length - 1];
   const at = (s: number): [number, number, number] => {
     if (s <= K[0][0]) return [K[0][1] * r, K[0][2] * r, K[0][3] * r];
@@ -296,7 +302,13 @@ export function bareHand(c: Ctx, channel: string, nails: string | null, side: 'L
   if (c.detail < HAND_FINE) {
     // the coarse hand: its fingers on the palm tube, which the body draws
     for (const name of ['Thumb', ...FOUR] as FingerName[]) {
-      const f = fingerForm(rig, name, side === 'L' ? 1 : -1, true), own = name === 'Thumb' ? T : F[FOUR.indexOf(name as (typeof FOUR)[number])];
+      const own = name === 'Thumb' ? T : F[FOUR.indexOf(name as (typeof FOUR)[number])];
+      const f = fingerForm(rig, name, side === 'L' ? 1 : -1, true, (s) => {
+        // (measured on the left hand, as everything here is built)
+        const x = own.base.x + own.dir.x * s, y = own.base.y + own.dir.y * s, z = own.base.z + own.dir.z * s, ring = tube.ring(tube.tOf(x), makeRing());
+        const zeta = clamp((z - ring.c.z) / (z >= ring.c.z ? ring.r[0] : ring.r[1]), -0.97, 0.97), k = (e: number) => Math.pow(Math.max(0, 1 - Math.pow(Math.abs(zeta), e)), 1 / e);
+        return [ring.c.y + ring.r[2] * k(ring.e) - y, y - (ring.c.y - ring.r[3] * k(ring.eb))];
+      });
       fingerGrid(c.m(channel), f, c.n(12), (s) => fingerSkin(own, s, 0.5));
     }
     return digits();

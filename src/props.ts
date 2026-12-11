@@ -18,7 +18,7 @@ import type { ChannelDef } from './parts/types';
  * A prop has its own size, whoever holds it: the clips are drawn for a broom of this length and a pot of this
  * height. Only what the hand closes round (a stick, a cup) goes a little with the size of the hand (`hand`).
  */
-export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack' | 'datapad' | 'pot' | 'telescope' | 'gauge' | 'bottle';
+export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'mallet' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack' | 'datapad' | 'pot' | 'telescope' | 'gauge' | 'bottle';
 
 /** What a prop is drawn with: a sink a colour channel, and how big the hand is that will hold it (1: an adult's). */
 export interface PropDraw {
@@ -353,6 +353,26 @@ reg({
     cyl(m('head'), xf([0, y, 0.042], [90 * DEG, 0, 0]), 0.0215, 0.019, 0.028, sk, 8);
     // the wedge of a cross peen, thinning to an edge that lies across the handle
     cut(m('head'), sk, [[-0.021, y - 0.02], [-0.021, y + 0.02], [-0.066, y + 0.006], [-0.066, y - 0.006]], 0.032, { m: EDGE });
+  },
+});
+
+reg({
+  id: 'mallet',
+  label: 'Mallet',
+  about: "A heavy hammer with a block of a head, banded at both ends, its faces to +Z and -Z: a smith's, a mason's, a cooper's. It reads at a distance where the small hammer does not. `Hammer` with `prefer`, and a blow with `Attack`.",
+  channels: { handle: { label: 'Handle', color: '#a57a45', kind: 'plastic' }, head: { label: 'Head', color: '#5f666d', kind: 'metal' }, trim: { label: 'Bands & wedge', color: '#2e3136', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand }) {
+    rod(m('handle'), sk, 0.0135 * hand, -0.09, 0.27, { r1: 0.0125, flat: 1.25 });
+    const y = 0.262;
+    // a block longer than it is thick, its two faces a little proud and chamfered, a band behind each
+    box(m('head'), xf([0, y, 0]), [0.062, 0.068, 0.118], sk);
+    for (const s of [-1, 1]) {
+      box(m('trim'), xf([0, y, s * 0.046]), [0.068, 0.074, 0.014], sk);
+      box(m('head'), xf([0, y, s * 0.066]), [0.052, 0.058, 0.016], sk);
+    }
+    // the wedge that holds the head on, standing out of its top
+    box(m('trim'), xf([0, y + 0.036, 0]), [0.012, 0.008, 0.03], sk);
   },
 });
 

@@ -663,8 +663,9 @@ the face, the look, the reach and the gestures move on when its turn comes, by a
 comes once and in order, and every `then` is called, each up to `every` frames late. Before another clip is played the
 one that is left is given what it is owed (`makeUp`), which is why no mark of it is lost, and the figure is posed in
 that frame whatever its turn, as it is in its first frame. The feet are the clip's while `every` is over 1, whatever
-`planting` says: held to the ground every third frame only they would stutter. Those of a cast take turns
-(`cast.frame` and the order they were added in), so twenty at `every = 3` are seven a frame. Twenty led figures from a
+`planting` says: held to the ground every third frame only they would stutter. Those of a cast take turns among
+themselves (`cast.frame` and their place among those that are posed so, which the cast counts every frame), so twenty
+at `every = 3` are seven a frame whichever twenty of the cast they are, and a game sets `every` by distance alone. Twenty led figures from a
 level-2 build cost, in Node and of a near one's script: planting off 58 % less, the face off 23 % less, both 63 %,
 `every = 3` with the face off 81 %. Nothing here is the game's to call but `cast.update(dt)`: `think`, `settle` and
 `carry` stay internal, and which of them there are may change.
