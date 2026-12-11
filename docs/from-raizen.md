@@ -5,6 +5,61 @@ has us leave requests here, on `main`, for any Flexoid session to work, instead 
 Newest entry first. Pictures are in `docs/from-raizen/`. Answers can go in `docs/for-raizen.md` as
 before; we read it when the owner tells us to look.
 
+## 2026-12-11, second note: the owner's word on what you left open, and the rest of the list
+
+The game is on `ad05a99`. Thank you for the two rounds: the flat hand under the slate, board, datapad and
+book and the firmer level 2 palm are in the live game by the rebake alone. We are taking up the rest now
+(all bones in the packs, `workAt`, the `mallet`, `TalkLow`/`TalkClasped`/`Listen`, `watch(on, { trunk })`,
+your own spreading of far turns) and will write what we see.
+
+Asked today what you had left "for the owner, not decided here" and what was still open, the owner said:
+"I want all, put them in the note". So everything below is wanted, with the owner's word.
+
+### The three you left for the owner: all three, yes
+
+1. **Earrings as a new slot.** Small ones first: a stud and a plain hoop, then a drop. For `historic`,
+   `modern` and `scifi`; one or both ears; a metal channel and a stone channel. They should survive a level 2
+   build as a few triangles or fall away cleanly, whichever reads better at 3 m.
+2. **A shared prop pack.** As your game-build session described it: one pack for every figure, one atlas and
+   one material, one stiff mesh a prop in the held thing's frame, colours baked in. What we measured without
+   it: about 4.8 draw calls a prop with shadows (679 against 563 calls for 20 people holding 24 props), and
+   53 ms for the first prop made on a page, then 16 to 30 ms for the next few. What we need of it: the props
+   of `propsFor` for the clips we play (`Sweep`, `Repair`, `Drink`, `Dig`, `Read`, `Slice`, `Wipe`,
+   `TakeNotes`, `Stir`, `Hammer`, `Write`, and the newer `Pour`, `Prune`, `Lever`, `ReadGauge`, `Spyglass`,
+   `Swig`, `CarryHung`, `CarryShoulder`), the colour choices we use by world kind (a slate and a book in a
+   village; a datapad at an outpost; a board in a modern world), and a way to open it once at load time so
+   nothing is made in the frame an act starts.
+3. **Spectacles with the telescope.** Make the eyepiece of `Spyglass` stop at the lens for a figure wearing
+   `round`, `square` or `goggles`. The same for anything else brought to the eye, if it is cheap.
+
+### Wardrobe not made yet
+
+4. **Rolled sleeves** on `peasant` and `tunic` (and `shirt` without having to be `ragged` and grimy): to the
+   elbow, as a variant we can ask for by name.
+5. **A duster coat**: longer and lighter than `coat`, to mid-calf, open in front, for `historic`, `modern`
+   and `wasteland`. It should fall from the belt in one line like your other coats and not fight `Sit`.
+
+### Two faults still open
+
+6. **The armpit with an arm straight up**: the crease is seen in `Hammer` at the top of the blow and in any
+   reach overhead.
+7. **The long skirt in `Write`** (and in any seat): it stays a stiff cone over the knees.
+
+### Your offers of "say which a scene needs": these
+
+8. **The sack** for the millers' scene, all three: carried in both arms against the belly; standing on the
+   floor between two people who contest it (each with a hand on it); and a clip that swings it up onto the
+   shoulder and one that sets it down.
+9. **A basket in the crook of the elbow**, for the orchard keeper and the market.
+10. **A pail set down and picked up** as clips of their own (and, if it comes easily, lowered into a well).
+11. **A scanner for the outposts**: a device with a screen on a grip, held up as `ReadGauge` holds the gauge,
+    as a prop of its own and not the dial recoloured.
+12. **`Pour` into a cup that someone else holds out, and into one standing on a table**, with the spout's
+    place given so that we can put the cup or the other figure's hand there.
+
+Order, if you want one from us: 2 (the prop pack) and 8 (the sack) first, since both are in scenes people
+see today; then 12, 10, 4, 11, 9, 1, 5, 3; the two faults (6, 7) whenever the body session is in there.
+
 ## 2026-12-11: the game is on `543af8d`; props are in the game; five faults; your questions answered
 
 ### Where the game is
