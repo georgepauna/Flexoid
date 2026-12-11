@@ -86,6 +86,18 @@ export const cupAt = (w: Workplace = {}) => ((foot) => ({ foot, mouth: foot + CU
  * of `PourOut` told the same height (`Workplace.height`: where the foot of the cup is, 0.975 m as drawn).
  */
 export const cupOffered = (w: Workplace = {}): V3 => [-CUP.x, cupAt(w).foot + CUP.foot, CUP.apart - CUP.z];
+/**
+ * The pail of `SetDownPail` and `TakeUpPail`: where it stands, beside the right foot and a little ahead of it, clear of
+ * the knee that bends; how far its foot hangs under the fist that has its bail (the library's pail); and when the hand
+ * of the one takes the bail and that of the other lets it go, seconds into the clip.
+ */
+export const PAIL = { x: -0.37, z: 0.1, drop: 0.41, take: 0.8, leave: 1.15 };
+/** What that pail stands on (`Workplace.height`: the floor as drawn; a bench, a cart's bed or a well's rim up to 0.9 m), and where the fist has its bail then. */
+export const pailAt = (w: Workplace = {}) => ((foot) => ({ foot, fist: [PAIL.x, foot + PAIL.drop, PAIL.z] as V3 }))(clamp(w.height ?? 0, 0, 0.9));
+const pailPlaces = (w?: Workplace): ClipPlace[] => ((c) => [
+  { thing: 'the pail stands here, beside the foot of the arm that has it: this point the grip of its bail, where the fist has it, its foot straight under it', at: c.fist.map((v) => Math.round(v * 1000) / 1000) as V3, prop: 'bucket', up: [0, 0, 1], fwd: [0, -1, 0] },
+  { thing: 'what the pail stands on, under the middle of its foot: the floor, or a bench, a cart or a rim that was told', at: [PAIL.x, c.foot, PAIL.z] as V3 },
+])(pailAt(w));
 /** The table of `Slice` and `Wipe`: how far its top is from the 0.90 m they were drawn at. */
 export const tableAt = (w: Workplace = {}) => clamp(w.height ?? 0.9, 0.7, 1.05) - 0.9;
 /** The desk of `Write`: its top in the lengths of a seat, which is as big as who sits on it (`size`: the rig's `K`), 0.74 as it was drawn. */
@@ -93,7 +105,9 @@ export const deskAt = (w: Workplace = {}, size = 1) => (w.height === undefined ?
 /** The work of `Hammer`: how high its top is as the clip was drawn, in the figure's own lengths (an anvil at mid-thigh: 0.74 m for the usual body), and how much higher it is where the character was told (`Workplace.height`, metres). */
 export const HAMMER = { top: 0.77, dy: (w: Workplace = {}, size = 1) => (w.height === undefined ? 0 : clamp(w.height / size, 0.62, 1.12) - 0.77) };
 /** What the work of a house is done at, for a figure that was told (`Flexoid.workAt`) and one that was not: in metres from the figure's place (to its left, up, ahead). */
-export const WORKPLACES: Record<'Stir' | 'Slice' | 'Wipe' | 'PourOut' | 'OfferCup', (w?: Workplace) => ClipPlace[]> = {
+export const WORKPLACES: Record<'Stir' | 'Slice' | 'Wipe' | 'PourOut' | 'OfferCup' | 'SetDownPail' | 'TakeUpPail', (w?: Workplace) => ClipPlace[]> = {
+  SetDownPail: pailPlaces,
+  TakeUpPail: pailPlaces,
   PourOut: (w) => ((c) => [{ thing: 'cup: the middle of its mouth, which the spout pours into from 9 cm over it', at: [CUP.x, Math.round(c.mouth * 1000) / 1000, CUP.z] as V3 }, { thing: 'what the cup stands on, under its foot: a table, or the hand of whoever holds it out', at: [CUP.x, c.foot, CUP.z] as V3 }])(cupAt(w)),
   OfferCup: (w) => ((c) => [{ thing: 'the cup held out: the middle of its mouth, where it is filled', at: [c[0], Math.round((c[1] + CUP.mouth) * 1000) / 1000, Math.round(c[2] * 1000) / 1000] as V3 }])(cupOffered(w)),
   Stir: (w) => {
@@ -110,6 +124,30 @@ export const WORKPLACES: Record<'Stir' | 'Slice' | 'Wipe' | 'PourOut' | 'OfferCu
 };
 /** The pen's point from the fingertips that have it, in the grip's own axes. */
 const PEN: V3 = [0, -0.035, 0];
+
+/**
+ * The body at a pail that stands beside the right foot: `d` how far down to it (0..1), `c` how much of the stance of
+ * `CarryHung` (0..1), `m` how far the fist has gone from the arm's own pose to the bail, `up` how far over the bail it
+ * is (the pose's lengths), `shut` the fist, `look` the head turned down to it.
+ */
+const pail = (p: Pose, d: number, c: number, m: number, up: number, shut: number, look: number): void => {
+  stand(p);
+  const T = at('R', pailAt(p.work).fist, p.size);
+  // how far the shoulder has to come down for an arm that is nearly straight to have the fist there: the back bows by
+  // most of it, the hips going back under it, and the knees give the rest
+  const side = T[0] - 0.19, need = Math.max(0, 1.383 - T[1] - Math.sqrt(Math.max(0.04, 0.545 ** 2 - side * side - 0.0064)));
+  const bow = Math.min(44, 125 * need), drop = Math.max(0, need - 0.42 * (1 - cos(bow * DEG))) + 0.015 * Math.min(1, need * 8);
+  const out = Math.asin(clamp((0.15 + 0.0175 * p.size) / (0.62 * p.size), 0.1, 0.5)) / DEG;
+  p.hips(0.008 * c - 0.02 * d, -0.03 - 0.004 * c - drop * d, clamp(T[2] + 0.04 - 0.42 * sin(bow * DEG), -0.24, 0) * d, 0.4 * bow * d, -2 * c - 3 * d, 0);
+  weigh(p, 0.22 * c - 0.25 * d);
+  p.spine(c + 0.6 * bow * d, 2 * c - 4 * d, -4 * c + 7 * d);
+  p.head(-c - 0.3 * bow * d + 12 * look, -2 * c - 14 * look, 3 * c);
+  p.arm('L', mixArm(mixArm(REST, { raise: -63, swing: -14, elbow: 34, twist: 0 }, clamp(d, 0, 1)), { ...REST, raise: -65, elbow: 26, swing: -2 }, c));
+  p.arm('R', mixArm(REST, { raise: -80 + out, swing: 2.67, elbow: 9, twist: -6, shrug: -9 }, c));
+  p.reach('R', { at: [T[0], T[1] + up, T[2]], space: 'world', point: 'grip', elbow: [0.8, -0.4, -0.6], mix: m });
+  p.grip('R', { fwd: [0, -1, 0], up: [0, 0, 1], lead: 'fwd' });
+  p.fingers('R', lerp(0.4, 1, shut));
+};
 
 export const CHORES: Record<string, ClipDef> = {
   Stir: {
@@ -809,6 +847,40 @@ export const CHORES: Record<string, ClipDef> = {
         p.reachOver('R', { at: at('R', SACK_STANDS.at, p.size), space: 'world', point: 'grip', elbow: [0.6, -0.5, -0.6], mix: low(t) * (1 - gone) });
         sackGrip(p, round(t), c, 20 * pulse(t, 0.36, 0.58, 0.78, 1.02));
         p.fingers('R', lerp(1, 0.45, smoothstep(SACK_TIMES.leave, SACK_TIMES.leave + 0.25, t)));
+      };
+    })(),
+  },
+  SetDownPail: {
+    label: 'Set a pail down',
+    group: 'Act',
+    duration: 2.4,
+    loop: false,
+    fn: (() => {
+      // out of `CarryHung`: a hitch to gather it, down with the knees and the back until its foot is on the ground beside
+      // the foot, a moment for the weight to come off the arm, the hand off the bail and the body up again, empty
+      const down = curve([[0, 0], [0.2, -0.05], [0.5, 0.2], [0.98, 0.97], [1.22, 1], [1.46, 0.84], [2.0, 0.05], [2.4, 0]]);
+      const to = curve([[0, 0], [0.16, 0], [0.92, 1], [1.5, 1], [2.05, 0], [2.4, 0]]);
+      const carry = curve([[0, 1], [0.3, 1], [1.0, 0.25], [1.3, 0], [2.4, 0]]);
+      return (p: Pose, t: number) => {
+        const off = smoothstep(PAIL.leave, PAIL.leave + 0.3, t);
+        pail(p, clamp(down(t), -0.2, 1), clamp(carry(t), 0, 1), clamp(to(t), 0, 1), 0.07 * off, 1 - smoothstep(PAIL.leave - 0.03, PAIL.leave + 0.14, t), pulse(t, 0.3, 0.7, 1.3, 1.8));
+      };
+    })(),
+  },
+  TakeUpPail: {
+    label: 'Take a pail up',
+    group: 'Act',
+    duration: 2.4,
+    loop: false,
+    fn: (() => {
+      // down to a pail that stands beside the foot, the hand round its bail and a moment gathered over it; then up, the
+      // legs first and the back after them, the shoulder drawn down by what hangs from it, into `CarryHung`
+      const down = curve([[0, 0], [0.68, 0.94], [0.92, 1], [1.2, 0.72], [1.72, 0.04], [1.94, 0.1], [2.4, 0]]);
+      const to = curve([[0, 0], [0.1, 0], [PAIL.take - 0.06, 1], [1.2, 1], [1.9, 0], [2.4, 0]]);
+      const carry = curve([[0, 0], [0.95, 0], [1.25, 0.3], [1.9, 1], [2.4, 1]]);
+      return (p: Pose, t: number) => {
+        const had = smoothstep(PAIL.take - 0.16, PAIL.take, t);
+        pail(p, clamp(down(t), 0, 1), clamp(carry(t), 0, 1), clamp(to(t), 0, 1), 0.07 * (1 - smoothstep(0.3, PAIL.take - 0.06, t)), had, pulse(t, 0.1, 0.45, 0.9, 1.4));
       };
     })(),
   },

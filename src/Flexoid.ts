@@ -605,7 +605,8 @@ export class Flexoid {
    * Tell the character what a work clip is done at, where that is not what the clip was drawn at (`Workplace`): the
    * stove under the pot of `Stir` at 0.4 m, where the cook goes down on the haunches (`workAt('Stir', { height: 0.4 })`),
    * a pot of the game's own (`{ height, deep, across, handle }`), the table of `Slice` and `Wipe`, the desk of `Write`,
-   * the table under the cup of `PourOut` (and the height `OfferCup` holds one out at, for the two to meet).
+   * the table under the cup of `PourOut` (and the height `OfferCup` holds one out at, for the two to meet), what the pail
+   * of `SetDownPail` and `TakeUpPail` stands on.
    * The clip is baked for it when next asked for, and what plays goes on at the new place; `propsFor` and `standProp`
    * stand the library's thing there, `placesOf(name, place)` and the baked clip (`userData.world`, `contacts(name).desk`)
    * say where everything is. `null` is the clip as it was drawn. Kept with a pack (`clipData`) it is the clip as told,

@@ -502,6 +502,8 @@ reg({
     for (const s of [-1, 1]) box(m('trim'), xf([0, s * (R1 + 0.003), RISE + 0.012]), [0.02, 0.008, 0.036], sk);
     cyl(m('handle'), xf(), 0.0125 * hand, 0.0125 * hand, 0.095, sk, 8);
   },
+  // what it stands on and the way that is up
+  spots: () => ({ foot: [0, 0, 0.41], up: [0, 0, -1] }),
 });
 
 reg({

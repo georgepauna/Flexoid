@@ -297,7 +297,7 @@ describe('animation', () => {
     expect(CLIP_INFO.Sweep.hands).toMatchObject({ R: { grip: 'handle' }, L: { grip: 'support' } });
     expect(CLIP_INFO.TakeNotes).toMatchObject({ gesture: 'both', hands: { L: { grip: 'item' }, R: { grip: 'item' } } });
     // the five done at a thing with its own size say where it is, in metres whoever does them
-    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world)).toEqual(['Stir', 'Slice', 'Sweep', 'Wipe', 'Lever', 'PourOut', 'OfferCup', 'Prune', 'ShoulderSack', 'SetDownSack', 'TugSack']);
+    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world)).toEqual(['Stir', 'Slice', 'Sweep', 'Wipe', 'Lever', 'PourOut', 'OfferCup', 'Prune', 'ShoulderSack', 'SetDownSack', 'SetDownPail', 'TakeUpPail', 'TugSack']);
     const place = (name: ClipName, i: number) => new Vector3(...CLIP_INFO[name].world![i].at);
     for (const config of [{ body: { height: 1.52 }, frame: 'feminine' }, { body: { height: 1.98 }, build: 'heavy' }] as FlexoidConfig[]) {
       const f = new Flexoid(config, { faceResolution: 64 });
@@ -596,7 +596,9 @@ describe('things in hands', () => {
     expect(named).toContainEqual(['Swig', 'R', 'bottle']);
     expect(named).toContainEqual(['PourOut', 'R', 'kettle']);
     expect(named).toContainEqual(['OfferCup', 'R', 'cup']);
-    expect(named.length).toBe(28);
+    expect(named).toContainEqual(['SetDownPail', 'R', 'bucket']);
+    expect(named).toContainEqual(['TakeUpPail', 'R', 'bucket']);
+    expect(named.length).toBe(30);
     // (a thing that stays where it is, with the hand only on it, is one the clip's world names: the pot of `Stir`;
     // one that is in no hand but borne on the body, the arms round it, is one the clip says is borne: the sack of `CarryArms`)
     for (const [name, h, id] of named) {
@@ -1186,6 +1188,50 @@ describe('things in hands', () => {
       }
       one.dispose();
       two.dispose();
+    }
+  });
+
+  it('sets a pail down beside the foot and takes one up from there: on the floor, or on what was told', () => {
+    expect(CLIP_INFO.SetDownPail).toMatchObject({ group: 'Act', loop: false, hands: { R: { prop: 'bucket', grip: 'handle', hangs: true, to: 1.15 } }, marks: [{ t: 1.15, kind: 'release' }], world: [{ prop: 'bucket', at: [-0.37, 0.41, 0.1] }, { at: [-0.37, 0, 0.1] }] });
+    expect(CLIP_INFO.TakeUpPail).toMatchObject({ group: 'Act', loop: false, hands: { R: { prop: 'bucket', grip: 'handle', hangs: true, from: 0.8 } }, marks: [{ t: 0.8, kind: 'reach' }], world: CLIP_INFO.SetDownPail.world });
+    expect(placesOf('SetDownPail', { height: 0.45 })!.map((p) => p.at)).toEqual([[-0.37, 0.86, 0.1], [-0.37, 0.45, 0.1]]);
+    expect(propSpots('bucket')).toEqual({ foot: [0, 0, 0.41], up: [0, 0, -1] });
+    const big: FlexoidConfig = { body: { height: 1.98 }, build: 'heavy' }, foot = new Vector3(...propSpots('bucket')!.foot);
+    for (const [config, height, mirror] of [[{}, undefined, false], [big, undefined, true], [{ age: 'child' }, undefined, false], [PRESETS.Knight, 0.45, false], [PRESETS.Farmer, 0.8, true]] as [FlexoidConfig, number | undefined, boolean][]) {
+      const scene = new Group(), f = new Flexoid(config, { faceResolution: 64 }), who = `${f.getBody().height} m, on ${height ?? 'the floor'}`, hand = mirror ? 'L' : 'R', top = height ?? 0;
+      scene.add(f.object);
+      const carried = f.getClip('CarryHung'), at = (clip: ClipName, t: number) => (f.play(clip, { fade: 0, mirror }), f.mixer.setTime(t), scene.updateMatrixWorld(true), f.grips[hand].getWorldPosition(new Vector3()));
+      expect(carried).toBeTruthy();
+      const hung = at('CarryHung', 0);
+      for (const clip of ['SetDownPail', 'TakeUpPail'] as const) {
+        if (height) f.workAt(clip, { height });
+        const [pail] = f.propsFor(clip, { mirror }), place = placesOf(clip, height ? { height } : undefined)![0].at, fist = new Vector3(mirror ? -place[0] : place[0], place[1], place[2]);
+        expect([pail.id, pail.hand, pail.hold.hangs, !!pail.stands, pail.from, pail.to], who).toEqual(['bucket', hand, true, true, clip === 'TakeUpPail' ? 0.8 : undefined, clip === 'SetDownPail' ? 1.15 : undefined]);
+        // where it stands: its foot on what it stands on, upright, the grip of its bail where the clip says the fist has it
+        f.standProp(pail);
+        scene.updateMatrixWorld(true);
+        expect(pail.object.localToWorld(foot.clone()).distanceTo(new Vector3(fist.x, top, fist.z)), `${who}: its foot`).toBeLessThan(1e-6);
+        expect(pail.object.getWorldPosition(new Vector3()).distanceTo(fist), `${who}: its bail`).toBeLessThan(1e-6);
+        // the fist is on the bail as it is let go, and as it is taken; and the pail goes from the hand to where it stands, or the other way, at that moment
+        const moment = clip === 'SetDownPail' ? 1.15 : 0.8;
+        expect(at(clip, moment).distanceTo(fist), `${who}: the fist of ${clip} at the bail`).toBeLessThan(0.01);
+        for (const [t, held] of clip === 'SetDownPail' ? [[0.5, true], [1.1, true], [1.2, false], [2.3, false]] as const : [[0.3, false], [0.75, false], [0.85, true], [2.3, true]] as const) {
+          at(clip, t);
+          f.propAt(pail, t);
+          scene.updateMatrixWorld(true);
+          expect(f.holding(hand) === pail.object, `${who}: ${clip} has it at ${t}`).toBe(held);
+          if (!held) expect(pail.object.getWorldPosition(new Vector3()).distanceTo(fist), `${who}: it stands at ${t}`).toBeLessThan(1e-6);
+        }
+        f.release(hand);
+        pail.object.removeFromParent();
+        // one goes out of the stance of `CarryHung` and the other into it
+        expect(at(clip, clip === 'SetDownPail' ? 0 : 2.4).distanceTo(hung), `${who}: ${clip} meets CarryHung`).toBeLessThan(0.012);
+        // and the body goes down to a pail on the floor, not to one that stands high
+        const hips = (t: number) => (at(clip, t), f.getBone('Hips').getWorldPosition(new Vector3()).y);
+        if (!height) expect(hips(0) - hips(moment), `${who}: down to it`).toBeGreaterThan(0.2 * f.rig.K);
+        else if (height > 0.7) expect(hips(0) - hips(moment), `${who}: no need to stoop`).toBeLessThan(0.05);
+      }
+      f.dispose();
     }
   });
 
