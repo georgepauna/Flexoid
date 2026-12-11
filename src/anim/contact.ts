@@ -1,6 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { hipSkin, HipSkin } from '../body/hip';
-import { BONE_COUNT, BONE_INDEX, BONE_NAMES, BONE_PARENT, BoneName, Skin } from '../core/bones';
+import { BONE_COUNT, BONE_INDEX, BONE_NAMES, BONE_PARENT, BoneName, Skin, TURN_BONES } from '../core/bones';
+import { armTurn } from '../core/turn';
 import { Rig } from '../core/rig';
 import { Tube } from '../core/tube';
 import { gripFrame } from '../hold';
@@ -46,10 +47,16 @@ export interface ClipContacts {
   girth?: number;
 }
 
+/** The shoulder's own bones of a frame set from its upper arms (`TURN_BONES`): they are never posed, only derived. */
+export function turnArms(q: Quaternion[]): void {
+  for (const [cap, half, arm] of TURN_BONES) armTurn(q[BONE_INDEX[arm]], arm[0] === 'R', (q[BONE_INDEX[cap]] ??= new Quaternion()), (q[BONE_INDEX[half]] ??= new Quaternion()));
+}
+
 /** Every bone's place and turn in the character's space, for one solved frame. */
 export function boneFrames(frame: Frame, rig: Rig): { at: Vector3[]; q: Quaternion[] } {
   const at: Vector3[] = [];
   const q: Quaternion[] = [];
+  turnArms(frame.q);
   BONE_NAMES.forEach((bone, i) => {
     const parent = BONE_PARENT[bone];
     if (!parent) return void ((at[i] = new Vector3()), (q[i] = new Quaternion()));

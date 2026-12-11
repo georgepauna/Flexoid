@@ -26,7 +26,7 @@ hero.update(deltaSeconds);
 ## What you get
 
 - **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, hands modelled in one piece with knuckles, a ball of the thumb and fingernails that grow and take paint (`body.nails`, `colors.nails`), with 32 sliders for build, proportions, posture and face on top. Four words make ordinary people of it instead: an `age` (child, adult, elder), a `build` (slight, average, athletic, heavy, heroic), a `frame` (masculine, feminine) and `features` (ten kinds of face, from square to fine) set the sliders, the lines of the face, an elder's grey hair and bent back (see [Ordinary people](#ordinary-people)). Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. The body is one continuous skin: the trunk parts at the crotch into the legs and runs on down to the toes as a single surface, with a seat that has two cheeks and a fold under them (`body.seat` for how full: over 1 the cheeks round out and stand out higher up), a crease at the groin and a tendon at the heel; an arm is sewn into the trunk it comes out of, a hand into its forearm and a foot into its toes, vertex to vertex, so shoulders, hips, wrists, ankles and toes have no edge to open in any pose.
-- **Skeleton** – 75 bones, 52 of them with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes, two `Hem` bones carry the cloth of a long skirt, robe or coat below the knee, ten more lay the cloth of a skirt, a robe or an apron on thighs that are lifted under it and hang it plumb from the knees (`LAP_BONES`: a seat, a squat; every clip turns them, and they are still while a figure stands or walks), seven helper bones carry what a hand moves on the body (a scabbard laid level for the draw), and a grip point in each hand (`LeftGrip`, `RightGrip`) takes whatever the character holds.
+- **Skeleton** – 79 bones, 52 of them with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes, two `Hem` bones carry the cloth of a long skirt, robe or coat below the knee, ten more lay the cloth of a skirt, a robe or an apron on thighs that are lifted under it and hang it plumb from the knees (`LAP_BONES`: a seat, a squat; every clip turns them, and they are still while a figure stands or walks), four keep the skin of a shoulder whole under an arm that is lifted and turned (`TURN_BONES`: `Deltoid` points where the arm points, `ArmTwist` has half of the arm's turn about its own length; the character sets them from the upper arm each frame, and every clip has them baked), seven helper bones carry what a hand moves on the body (a scabbard laid level for the draw), and a grip point in each hand (`LeftGrip`, `RightGrip`) takes whatever the character holds.
 - **Parts** – 23 slots and 309 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers four kinds of world: historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
 
   | Slot | Core | Historic & fantasy | Present day | Sci-fi | Everyday |
@@ -1267,10 +1267,10 @@ scene.add(person.object);                                   // every level plays
 
 | Level | For | Triangles | Texture | Bones | Differs from the full build in |
 |---|---|---|---|---|---|
-| 0 | close-ups, portraits, a character screen | no budget: 47,000–96,000 | 2048 px, and two of 256 px | 75 | 0.00% of the picture (0.04%) |
-| 1, the default | the distance a game shows people at | 8,000 | 1024 px | 75 | 0.9% (2.8%) |
-| 2 | further off, small screens | 5,000 | 512 px | 75 | 1.9% (4.7%) |
-| 3 | a crowd | 2,500 | 256 px | 75 | 4.5% (9.7%) |
+| 0 | close-ups, portraits, a character screen | no budget: 47,000–96,000 | 2048 px, and two of 256 px | 79 | 0.00% of the picture (0.04%) |
+| 1, the default | the distance a game shows people at | 8,000 | 1024 px | 79 | 0.9% (2.8%) |
+| 2 | further off, small screens | 5,000 | 512 px | 79 | 1.9% (4.7%) |
+| 3 | a crowd | 2,500 | 256 px | 79 | 4.5% (9.7%) |
 
 The last column is how the levels are graded: by what is lost, not by a count. Every preset is drawn from three sides as the full build and as the game build, ink lines on, the figure about 500 px tall, and the pixels whose colour is off by more than a quarter of its range are counted: the median of the 177 views, the worst of them in brackets. Levels 2 and 3 are judged closer up here than they are meant to be seen.
 
@@ -1288,7 +1288,7 @@ At every level the result is one mesh, `game_opaque`, and a second, `game_glass`
 | `triangles` | 8000 | the budget for the whole figure; `0` for none (level 0) |
 | `tolerance` | none | thin by what is lost instead of to a count: a row goes only while the surface moves less than this, in metres on a 1.75 m figure. Level 0 uses 0.0002; with 0.001 it has another 10–25% fewer triangles |
 | `atlas` | 1024 | side of the texture in pixels: 256, 512, 1024 or 2048 |
-| `bones` | `'all'` | `'few'` hangs ring and little fingers on the middle finger's bones and fingertips on the joint before: 57 bones to export instead of 75. For a file, or an engine that counts joints: a character drawn by the library has all its bones either way, so there `'few'` saves nothing and its fists do not close |
+| `bones` | `'all'` | `'few'` hangs ring and little fingers on the middle finger's bones and fingertips on the joint before: 61 bones to export instead of 79. For a file, or an engine that counts joints: a character drawn by the library has all its bones either way, so there `'few'` saves nothing and its fists do not close |
 | `detail` | 0.5 | the detail the character is built at before thinning; level 0 takes the character's own |
 | `lines` | `false` | `true` keeps drawn lines (seams, a plaid, stitches) as geometry, `'ink'` the ink channel as well (level 0) |
 | `sharp` | `false` | the atlas of level 0: tiles at full size, with the roughness, metalness and glow textures |

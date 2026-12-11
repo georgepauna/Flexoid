@@ -357,10 +357,9 @@ describe('game build', () => {
     expect(levels('stud')).toEqual([48, 0, 0]);
     // a drop is a cap with a spike up to the lobe and a stone of eight faces, down to level 2
     expect(levels('drop')).toEqual([40, 40, 0]);
-    // a hoop is six straight runs of three sides, less what of them is inside the lobe
+    // a hoop is six straight runs of three sides, less what of them is inside the lobe (which is not the same lobe at both levels)
     const hoop = levels('hoop');
-    expect(hoop[0]).toBe(hoop[1]);
-    expect(hoop[1] > 54 && hoop[1] <= 72, `${hoop[1]}`).toBe(true);
+    for (const n of hoop.slice(0, 2)) expect(n > 54 && n <= 72, `${hoop}`).toBe(true);
     expect(hoop[2]).toBe(0);
     const one = inside(space('hoop'), { id: 'hoop', variant: 'right' }, { lod: 2 });
     expect(one > 27 && one <= 36, `${one}`).toBe(true);

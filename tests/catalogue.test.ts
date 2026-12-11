@@ -191,8 +191,9 @@ describe('look', () => {
 
   it('lets clothes share the shoulder with the arm, as the skin does', () => {
     const f = new Flexoid({ parts: { top: 'longsleeve' } });
-    const arm = BONE_NAMES.indexOf('LeftUpperArm');
-    const chest = BONE_NAMES.indexOf('Chest');
+    // (at the shoulder the arm's skin is on the bone that points with it, `TURN_BONES`, and the trunk's beside the joint on the collar bone)
+    const arm = BONE_NAMES.indexOf('LeftDeltoid');
+    const chest = [BONE_NAMES.indexOf('Chest'), BONE_NAMES.indexOf('LeftShoulder')];
     let shared = 0;
     for (const m of f.getMeshes('top')) {
       const si = m.geometry.getAttribute('skinIndex');
@@ -202,7 +203,7 @@ describe('look', () => {
         for (let k = 0; k < 4; k++) {
           const b = si.getComponent(i, k), w = sw.getComponent(i, k);
           if (b === arm) a += w;
-          if (b === chest) c += w;
+          if (chest.includes(b)) c += w;
         }
         if (a > 0.2 && c > 0.2) shared++;
       }

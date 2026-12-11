@@ -1933,7 +1933,7 @@ function armGapH(c: Ctx, fore = false): number {
 
 const sideSkin = (side: Side, arm = 0.6): Skin => {
   const pre = side === 'L' ? 'Left' : 'Right';
-  return mixSkin([(pre + 'UpperArm') as BoneName, arm], [(pre + 'Shoulder') as BoneName, 1 - arm]);
+  return mixSkin([(pre + 'Deltoid') as BoneName, arm], [(pre + 'Shoulder') as BoneName, 1 - arm]);
 };
 
 /** A strap across the chest and one across the back, joining a pair of shoulder pieces. */

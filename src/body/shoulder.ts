@@ -9,6 +9,8 @@ import { makeRing } from '../core/tube';
  * then cross at a definite angle in a clean line, which is where the arm's skin starts.
  */
 const SHOULDER_SINK = 0.0004;
+/** How far in from the arm's joint the trunk's skin begins to go with the collar bone, reference metres. */
+const COLLAR = 0.09;
 
 /**
  * The chest and the back run out onto the arm in an arc tangent to both,
@@ -72,6 +74,8 @@ export interface ShoulderSkin {
   torso(s: Skin, p: Vector3): void;
   /** Hold the root of an arm (or of a sleeve) to the torso by the same share. */
   arm(s: Skin, p: Vector3): void;
+  /** What the trunk itself hangs on at a point by the shoulder, into `out`: the torso's bones at that height, and beside the joint the collar bone. */
+  trunk(p: Vector3, out: Skin): Skin;
 }
 
 /**
@@ -83,30 +87,50 @@ export function shoulderSkin(c: Ctx): ShoulderSkin {
   const d = c.d;
   const torso = c.t.torso;
   const capR = Math.max(...c.t.armL.ring(c.t.armL.m('shoulder')).r);
-  const tw = new Float32Array(BONE_COUNT) as Skin;
+  const tw = new Float32Array(BONE_COUNT) as Skin, aw = new Float32Array(BONE_COUNT) as Skin;
+  // the collar bone has no skin of its own here: what the arm gives it is the shoulder's cap's
+  const capped = (s: Skin): Skin => {
+    for (const sd of ['Left', 'Right'] as const) {
+      s[BONE_INDEX[`${sd}Deltoid`]] += s[BONE_INDEX[`${sd}Shoulder`]];
+      s[BONE_INDEX[`${sd}Shoulder`]] = 0;
+    }
+    return s;
+  };
   const share = (p: Vector3, onArm = false): number => {
     const ax = Math.abs(p.x);
     if (ax < d.shX - 0.035) return 0;
     const a = smoothstep(d.shX - 0.035, d.shX + 0.04, ax);
     return onArm ? a : a * (1 - smoothstep(capR + 0.005, capR + 0.05, Math.hypot(p.y - d.shoulderY, p.z)));
   };
+  // The trunk beside the joint goes with the collar bone, which lifts the joint with a raised arm as a shoulder
+  // blade does: the top of the shoulder rises with the arm's root, and the arm does not come up through it.
+  const collared = (s: Skin, p: Vector3): Skin => {
+    const ax = Math.abs(p.x), k = smoothstep(d.shX - COLLAR, d.shX - 0.035, ax) * (1 - smoothstep(capR + 0.005, capR + 0.05, Math.hypot(p.y - d.shoulderY, p.z)));
+    if (k > 0) {
+      for (let i = 0; i < BONE_COUNT; i++) s[i] *= 1 - k;
+      s[BONE_INDEX[p.x >= 0 ? 'LeftShoulder' : 'RightShoulder']] += k;
+    }
+    return s;
+  };
+  const trunk = (p: Vector3, out: Skin): Skin => collared(torso.skin(torso.tOf(p.y), out), p);
   return {
     share,
+    trunk,
     torso(s, p) {
+      collared(s, p);
       const a = share(p);
       if (a <= 0) return;
-      for (let i = 0; i < BONE_COUNT; i++) s[i] *= 1 - a;
-      s[BONE_INDEX[p.x >= 0 ? 'LeftUpperArm' : 'RightUpperArm']] += a;
+      // the share is of the arm as it is that far out: of the shoulder's cap, which points with the arm and does not turn about its length with it
+      const arm = p.x >= 0 ? c.t.armL : c.t.armR;
+      capped(arm.skin(arm.tOf(Math.abs(p.x)), aw));
+      for (let i = 0; i < BONE_COUNT; i++) s[i] = s[i] * (1 - a) + aw[i] * a;
     },
     arm(s, p) {
       // the arm takes the shoulder's weights: its own as far as the upper arm has a share, the torso's for the rest
-      for (const sd of ['Left', 'Right'] as const) {
-        s[BONE_INDEX[`${sd}UpperArm`]] += s[BONE_INDEX[`${sd}Shoulder`]];
-        s[BONE_INDEX[`${sd}Shoulder`]] = 0;
-      }
+      capped(s);
       const a = share(p, true);
       if (a < 1) {
-        torso.skin(torso.tOf(p.y), tw);
+        trunk(p, tw);
         for (let i = 0; i < BONE_COUNT; i++) s[i] = s[i] * a + tw[i] * (1 - a);
       }
     },

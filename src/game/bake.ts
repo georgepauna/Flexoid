@@ -1,7 +1,8 @@
-import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, Euler, LinearFilter, LinearMipmapLinearFilter, Matrix4, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, Sphere, SRGBColorSpace, UnsignedByteType, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, Euler, LinearFilter, LinearMipmapLinearFilter, Matrix4, MeshStandardMaterial, NoColorSpace, Quaternion, RepeatWrapping, RGBAFormat, Sphere, SRGBColorSpace, UnsignedByteType, Vector3 } from 'three';
 import type { KeptData } from '../carry';
 import type { FlexoidConfig } from '../config';
-import { BONE_COUNT, BONE_DEFS, BONE_INDEX, BONE_NAMES, BoneName } from '../core/bones';
+import { BONE_COUNT, BONE_DEFS, BONE_INDEX, BONE_NAMES, BoneName, TURN_BONES } from '../core/bones';
+import { armTurn } from '../core/turn';
 import { Sew, Sink } from '../core/builder';
 import { sewLater } from '../core/weld';
 import { AtlasInput, Rect, sharpAtlas } from './atlas';
@@ -51,7 +52,7 @@ export interface GameOptions {
    * 'few' hangs the ring and little fingers on the middle finger's bones and the
    * last joint of every finger on the joint before it. The figure keeps its
    * skeleton, but 18 finger bones carry no vertex any more, and `exportGLB`
-   * leaves those and their animation tracks out: 57 bones instead of 75.
+   * leaves those and their animation tracks out: 61 bones instead of 79.
    * It is for a file, or for an engine that counts joints. A figure this library
    * draws has all its bones either way, so there it saves nothing, and three
    * fingers on one finger's two joints do not close to a fist: the ring and the
@@ -395,12 +396,18 @@ export function swings(joints: ArrayLike<number>): Float32Array[] {
   const t = new Matrix4(), r = new Matrix4(), e = new Euler(), RAD = Math.PI / 180;
   return SWINGS.map((pose) => {
     const world: Matrix4[] = [], out = new Float32Array(BONE_COUNT * 12);
+    const turns = new Map<string, Quaternion>(pose.map(([bone, x, y, z]) => [bone, new Quaternion().setFromEuler(e.set(x * RAD, y * RAD, z * RAD, 'XYZ'))]));
+    // the shoulder's own bones go with their arm
+    for (const [cap, half, arm] of TURN_BONES) {
+      const of = turns.get(arm), c = new Quaternion(), h = new Quaternion();
+      if (of) armTurn(of, arm[0] === 'R', c, h), turns.set(cap, c), turns.set(half, h);
+    }
     BONE_DEFS.forEach(([name, parent], b) => {
       const w = parent === null ? new Matrix4() : world[BONE_INDEX[parent]].clone();
-      const turn = pose.find((p) => p[0] === name);
+      const turn = turns.get(name);
       if (turn) {
         const x = joints[b * 3], y = joints[b * 3 + 1], z = joints[b * 3 + 2];
-        w.multiply(t.makeTranslation(x, y, z)).multiply(r.makeRotationFromEuler(e.set(turn[1] * RAD, turn[2] * RAD, turn[3] * RAD, 'XYZ'))).multiply(t.makeTranslation(-x, -y, -z));
+        w.multiply(t.makeTranslation(x, y, z)).multiply(r.makeRotationFromQuaternion(turn)).multiply(t.makeTranslation(-x, -y, -z));
       }
       world.push(w);
       for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) out[b * 12 + i * 4 + j] = w.elements[j * 4 + i];

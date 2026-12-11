@@ -735,7 +735,7 @@ registerPart({
     c.sides((side, sgn, bone) => {
       const tube = c.tube('arm', side);
       const mix = new Float32Array(BONE_COUNT) as Skin;
-      mix[BONE_INDEX[bone('UpperArm')]] = 0.6;
+      mix[BONE_INDEX[bone('Deltoid')]] = 0.6;
       mix[BONE_INDEX[bone('Shoulder')]] = 0.4;
       const R = r + A + 0.01;
       const dome = (q: Vector3) => {

@@ -1,9 +1,10 @@
 import { AnimationAction, AnimationClip, AnimationMixer, Bone, BufferAttribute, BufferGeometry, Color, Group, LoopOnce, LoopRepeat, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Skeleton, SkinnedMesh, Vector3 } from 'three';
-import { BONE_DEFS, BONE_INDEX, BONE_NAMES, BoneName } from './core/bones';
+import { BONE_DEFS, BONE_INDEX, BONE_NAMES, BoneName, TURN_BONES } from './core/bones';
 import { MeshBuilder, Sink } from './core/builder';
 import { BODY_PARAMS, BodyParams, resolveBody } from './core/params';
 import { Person, personBody, personColors, personFace, personOf } from './person';
 import { buildRig, Rig } from './core/rig';
+import { armTurn } from './core/turn';
 import { buildBody, DEFAULT_FACE, FaceOptions } from './body/body';
 import { beforeEyes, eyeTexture, faceTextures, faceTexturesSliced, FM, HeadGrid } from './body/head';
 import { Cover, Ctx, getPart, madeAs, PartDef, SlotId, SLOTS, wornAs } from './parts/types';
@@ -353,6 +354,11 @@ export class Flexoid {
       this.bones[name] = b;
     }
     for (const [name, parent] of BONE_DEFS) if (parent) this.bones[parent].add(this.bones[name]);
+    // the shoulder's own bones go with the arm whatever turned it: a clip, a gesture, a hand held to a thing
+    for (const [cap, half, arm] of TURN_BONES) {
+      const c = this.bones[cap], h = this.bones[half], of = this.bones[arm], compose = c.updateMatrix;
+      c.updateMatrix = () => (armTurn(of.quaternion, arm[0] === 'R', c.quaternion, h.quaternion), compose.call(c));
+    }
     this.object.add(this.bones.Root);
     for (const hand of ['L', 'R'] as const) {
       this.grips[hand].name = GRIP_NAMES[hand];

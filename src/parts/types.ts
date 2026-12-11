@@ -450,13 +450,17 @@ export class Ctx {
     const hs = this.hip;
     if (tb === this.t.legL || tb === this.t.legR) return (s, _k, _th, _t, p) => hs.leg(s, p);
     if (tb !== this.t.torso && tb !== this.t.armL && tb !== this.t.armR) return undefined;
-    const ss = (this.shoulder ??= shoulderSkin(this));
+    const ss = this.shoulders;
     return tb === this.t.torso ? (s, _k, _th, _t, p) => (ss.torso(s, p), hs.torso(s, p)) : (s, _k, _th, _t, p) => ss.arm(s, p);
   }
   /** The columns of the last long piece lofted on the torso: where its flat faces begin, and how wide they are (see piping). */
   facets: { from: number; step: number } | null = null;
   private shoulder?: ShoulderSkin;
   private hips?: HipSkin;
+  /** How the skin by the shoulder is shared between the trunk, the collar bone and the arm: the one field the skin and whatever is worn there share. */
+  get shoulders(): ShoulderSkin {
+    return (this.shoulder ??= shoulderSkin(this));
+  }
   /** How much of what lies at the hip goes with the thigh: the one field the skin and whatever is worn there share. */
   get hip(): HipSkin {
     return (this.hips ??= hipSkin(this.d, this.t.torso));

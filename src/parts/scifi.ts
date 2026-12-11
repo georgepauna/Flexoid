@@ -475,7 +475,7 @@ registerPart({
       const gone = sgn < 0 && lost(c, 4, 0.6);
       const lame = (f0: number, f1: number, base: number) => c.loft('main', tube, { from: arm.m('shoulder', f0), to: arm.m('shoulder', f1), steps: 4, lipStart: 0.006, lipEnd: 0.007, offset: (k) => base + 0.007 * k * k });
       if (!gone) {
-        shoulderCap(c, 'main', sgn, r + A + 0.012, mixSkin([bone('UpperArm'), 0.6], [bone('Shoulder'), 0.4]));
+        shoulderCap(c, 'main', sgn, r + A + 0.012, mixSkin([bone('Deltoid'), 0.6], [bone('Shoulder'), 0.4]));
         lame(0.03, 0.09, A - 0.008);
       }
       lame(0.075, 0.125, A - 0.013);
@@ -1679,7 +1679,7 @@ registerPart({
     const R = arm.ring(arm.m('shoulder')).r[2] + G + 0.02;
     c.sides((side, sgn, bone) => {
       const tube = c.tube('arm', side);
-      const skin = mixSkin([bone('UpperArm'), 0.5], [bone('Shoulder'), 0.5]);
+      const skin = mixSkin([bone('Deltoid'), 0.5], [bone('Shoulder'), 0.5]);
       // a lame on the arm under each pad, then the pad itself: a rib over the top and a light let into its face
       c.loft('trim', tube, { from: arm.m('shoulder', 0.03), to: arm.m('shoulder', 0.12), steps: 4, lipStart: 0.006, lipEnd: 0.007, offset: (k) => G + 0.006 + 0.008 * k * k });
       if (sgn < 0 && lost(c, 1, 0.5)) return;

@@ -2123,7 +2123,7 @@ const upperArmGap = (c: Ctx): number => Math.max(armGap(c), c.has('top', 'sleeve
 
 const shoulderMix = (side: Side): Skin => {
   const pre = side === 'L' ? 'Left' : 'Right';
-  return mixSkin([(pre + 'UpperArm') as BoneName, 0.6], [(pre + 'Shoulder') as BoneName, 0.4]);
+  return mixSkin([(pre + 'Deltoid') as BoneName, 0.6], [(pre + 'Shoulder') as BoneName, 0.4]);
 };
 
 registerPart({

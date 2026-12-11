@@ -4,6 +4,7 @@ import '../src/node';
 import * as FLEXOID from '../src/index';
 import { BOTTLE, ClipProp, clipsOf, placesOf, describeProps, eyeOf, mouthOf, gripFrame, GAUGE, SCANNER, TELESCOPE, getProp, listProps, makeProp, PROP_IDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody, propHandling, propSpots, Pose } from '../src';
 import { BODIES } from './kit';
+import { armTurn, TURN_BONES } from '../src/index';
 
 const DEG = Math.PI / 180;
 
@@ -2618,5 +2619,133 @@ describe('clips asked for one right after the other', () => {
     f.update(0);
     expect(again.getEffectiveWeight()).toBeCloseTo(0.5, 1);
     f.dispose();
+  });
+});
+
+describe('a shoulder under an arm turned far from where it was built', () => {
+  const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
+  const turned = (ahead: number, up: number, roll: number): Quaternion =>
+    new Quaternion().setFromAxisAngle(Y, -ahead * DEG).multiply(new Quaternion().setFromAxisAngle(Z, up * DEG)).multiply(new Quaternion().setFromAxisAngle(X, roll * DEG));
+
+  it('takes an arm\'s turn apart: where it points, and half of its turn about its own length', () => {
+    const swing = new Quaternion(), half = new Quaternion(), other = new Quaternion(), otherHalf = new Quaternion();
+    // hanging, held out and turned, overhead with the palm to the front and with the palms together, ahead, behind
+    for (const [ahead, up, roll] of [[0, 0, 0], [0, -75, 15], [0, 0, -96], [0, 80, -90], [0, 90, -180], [30, 60, -150], [80, 10, -85], [-65, 20, 110]]) {
+      const q = turned(ahead, up, roll), what = `${ahead}/${up}/${roll}`;
+      armTurn(q, false, swing, half);
+      expect(Math.abs(swing.x), `${what}: the first has no turn about the arm`).toBeLessThan(1e-9);
+      expect(Math.abs(half.y) + Math.abs(half.z), `${what}: the second is nothing else`).toBe(0);
+      expect(swing.clone().multiply(half).multiply(half).angleTo(q), `${what}: together they are the arm's`).toBeLessThan(1e-6);
+      // counted from what an arm does there: the palm to the front overhead is a quarter turn, and half of that is taken
+      expect(2 * Math.acos(Math.min(1, Math.abs(half.w))) / DEG, `${what}: half a turn that a shoulder makes`).toBeLessThan(100);
+      // a right arm is the left one in a mirror
+      armTurn(new Quaternion(q.x, -q.y, -q.z, q.w), true, other, otherHalf);
+      expect(other.angleTo(new Quaternion(swing.x, -swing.y, -swing.z, swing.w)), `${what}: mirrored`).toBeLessThan(1e-6);
+      expect(otherHalf.angleTo(half), `${what}: mirrored`).toBeLessThan(1e-6);
+    }
+    // overhead the palm to the front is the turn nearest by, whichever of its two names the rotation comes under
+    armTurn(turned(0, 85, -90), false, swing, half);
+    const same = turned(0, 85, -90);
+    armTurn(same.set(-same.x, -same.y, -same.z, -same.w), false, other, otherHalf);
+    expect(half.x).toBeCloseTo(-Math.sin(22.5 * DEG), 6);
+    expect(otherHalf.x).toBeCloseTo(half.x, 6);
+  });
+
+  it('has the shoulder\'s bones in every clip, and never has them jump', () => {
+    const f = new Flexoid();
+    const sampled = (track: unknown) => (track as { createInterpolant(): { evaluate(t: number): number[] } }).createInterpolant();
+    for (const name of ['Idle', 'Jump', 'Cheer', 'Hang', 'Mantle', 'Swim', 'Climb', 'Wave', 'Flex', 'Yawn', 'Hammer', 'Sprint', 'Dance'] as const) {
+      const clip = f.getClip(name), track = (bone: string) => clip.tracks.find((t) => t.name === `${bone}.quaternion`)!;
+      const a = new Quaternion(), b = new Quaternion(), swing = new Quaternion(), half = new Quaternion();
+      for (const [cap, twist, arm] of TURN_BONES) {
+        const caps = track(cap), halves = track(twist), arms = track(arm);
+        expect(caps && halves, `${name}: ${cap} and ${twist} are baked`).toBeTruthy();
+        // at each of the arm's keys they are what it makes them (to the degree or two by which a loop's end is eased into its start, and keys are thinned, bone by bone)
+        const capAt = sampled(caps), halfAt = sampled(halves);
+        for (let i = 0; i < arms.times.length; i++) {
+          armTurn(a.fromArray(arms.values, i * 4), arm[0] === 'R', swing, half);
+          expect(swing.angleTo(b.fromArray(capAt.evaluate(arms.times[i]))), `${name}: ${cap} at ${arms.times[i]}`).toBeLessThan(0.04);
+          expect(half.angleTo(b.fromArray(halfAt.evaluate(arms.times[i]))), `${name}: ${twist} at ${arms.times[i]}`).toBeLessThan(0.04);
+        }
+        // A thirtieth of a second apart it is never far from where it was (the fastest is `Mantle`, where the arm turns over as
+        // the body comes up on it: 35 degrees). But an arm taken right round, as a crawl stroke takes it, has turned once
+        // about its own length when it is back, and half of that cannot come back to where it began: it jumps once in
+        // the stroke, where the arm is up and behind the head and the skin is wrung as far one way as the other.
+        const armAt = sampled(arms), up = new Vector3();
+        let jumps = 0;
+        for (let t = 1 / 30; t <= clip.duration; t += 1 / 30) {
+          a.fromArray(halfAt.evaluate(t - 1 / 30));
+          if (a.angleTo(b.fromArray(halfAt.evaluate(t))) / DEG < 60) continue;
+          jumps++;
+          up.set(arm[0] === 'R' ? -1 : 1, 0, 0).applyQuaternion(a.fromArray(armAt.evaluate(t)));
+          expect(name, `${twist} jumps at ${t.toFixed(2)}`).toBe('Swim');
+          expect(up.y, `${name}: ${twist} jumps at ${t.toFixed(2)} with the arm up`).toBeGreaterThan(0.6);
+          expect(up.z, `${name}: ${twist} jumps at ${t.toFixed(2)} with the arm behind`).toBeLessThan(0);
+        }
+        expect(jumps, `${name}: ${twist}`).toBe(name === 'Swim' ? 1 : 0);
+      }
+    }
+  });
+
+  it('keeps them with an arm that anything else has turned', () => {
+    const f = new Flexoid();
+    f.play('Idle');
+    f.update(0.3);
+    // a hand taken somewhere after the clip has had its say
+    f.bones.LeftUpperArm.quaternion.copy(turned(20, 70, -80));
+    f.bones.RightUpperArm.quaternion.copy(turned(20, 70, -80)).set(f.bones.RightUpperArm.quaternion.x, -f.bones.RightUpperArm.quaternion.y, -f.bones.RightUpperArm.quaternion.z, f.bones.RightUpperArm.quaternion.w);
+    f.object.updateMatrixWorld(true);
+    const world = new Quaternion(), arm = new Quaternion();
+    for (const [cap, twist, upper] of TURN_BONES) {
+      expect(f.bones[cap].quaternion.clone().multiply(f.bones[twist].quaternion).multiply(f.bones[twist].quaternion).angleTo(f.bones[upper].quaternion), upper).toBeLessThan(1e-6);
+      expect(Math.abs(f.bones[cap].quaternion.x), cap).toBeLessThan(1e-9);
+      // the half-way bone, turned on by as much again, is where the arm is
+      f.bones[twist].getWorldQuaternion(world).multiply(f.bones[twist].quaternion);
+      expect(world.angleTo(f.bones[upper].getWorldQuaternion(arm)), twist).toBeLessThan(1e-5);
+    }
+  });
+
+  it('leaves the root of a raised and turned arm its girth, and lifts the trunk beside the joint with the collar bone', () => {
+    const f = new Flexoid({ parts: {} });
+    f.object.updateMatrixWorld(true);
+    const skin = f.object.getObjectByName('body_skin') as SkinnedMesh, pos = skin.geometry.getAttribute('position');
+    const J = f.bones.LeftUpperArm.getWorldPosition(new Vector3()), p = new Vector3(), w = new Vector3(), at = new Vector3();
+    // the skin round the joint: a ring of the arm where it leaves the trunk
+    const ring: number[] = [];
+    for (let i = 0; i < pos.count; i++) {
+      p.fromBufferAttribute(pos, i);
+      const r = Math.hypot(p.y - J.y, p.z - J.z);
+      if (Math.abs(p.x - J.x) < 0.012 && r > 0.03 && r < 0.075) ring.push(i);
+    }
+    expect(ring.length).toBeGreaterThan(100);
+    // overhead with the palms to the front, thrown up in a leap, and held out with the forearm up: each a quarter turn about the arm or more
+    for (const [name, t] of [['Cheer', 0.5], ['Jump', 0.93], ['Flex', 0.8]] as const) {
+      f.play(name, { fade: 0 });
+      f.update(t);
+      f.object.updateMatrixWorld(true);
+      skin.skeleton.update();
+      f.bones.LeftUpperArm.getWorldPosition(at);
+      let sum = 0, least = 9;
+      for (const i of ring) {
+        const k = skin.localToWorld(skin.getVertexPosition(i, w)).distanceTo(at) / p.fromBufferAttribute(pos, i).distanceTo(J);
+        (sum += k), (least = Math.min(least, k));
+      }
+      // (shared straight between the chest and the arm's own bone it kept half to three quarters, and a fifth at the worst place)
+      expect(sum / ring.length, `${name}: the ring round the joint, against how far from it it was built`).toBeGreaterThan(0.85);
+      expect(least, `${name}: nowhere fallen in`).toBeGreaterThan(0.7);
+    }
+    // the top of the shoulder beside the joint goes with the collar bone, the base of the neck does not
+    const si = skin.geometry.getAttribute('skinIndex'), sw = skin.geometry.getAttribute('skinWeight'), collar = f.skeleton.bones.indexOf(f.bones.LeftShoulder);
+    const share = (i: number) => [0, 1, 2, 3].reduce((s, k) => s + (si.getComponent(i, k) === collar ? sw.getComponent(i, k) : 0), 0);
+    let beside = 0, n = 0, neck = 0;
+    for (let i = 0; i < pos.count; i++) {
+      p.fromBufferAttribute(pos, i);
+      if (p.y < J.y + 0.02 || Math.abs(p.z) > 0.03) continue;
+      if (p.x > J.x - 0.055 && p.x < J.x - 0.04) (beside += share(i)), n++;
+      if (p.x > 0 && p.x < J.x - 0.1) neck = Math.max(neck, share(i));
+    }
+    expect(n).toBeGreaterThan(3);
+    expect(beside / n).toBeGreaterThan(0.5);
+    expect(neck).toBe(0);
   });
 });

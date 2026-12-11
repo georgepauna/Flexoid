@@ -151,6 +151,7 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     const L = (n: string) => ((side > 0 ? 'Left' : 'Right') + n) as BoneName;
     set(L('Shoulder'), 0.035 * side, shoulderY + 0.01, 0);
     set(L('UpperArm'), shX * side, shoulderY, 0);
+    for (const n of ['Deltoid', 'ArmTwist']) set(L(n), shX * side, shoulderY, 0);
     set(L('LowerArm'), elbowX * side, shoulderY, 0);
     set(L('Hand'), wristX * side, shoulderY, 0);
     set(L('UpperLeg'), hipX * side, hipY, 0);
@@ -419,9 +420,13 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
       const w = smoothstep(wristX - 0.03, wristX + 0.015, x);
       // the inboard half of the shoulder ball stays with the collar bone, so a lowered arm does not lift a bump above the shoulder line
       const sh = 0.7 * smoothstep(shX + 0.02, shX - 0.05, x);
+      // the arm's turn about its own length comes on between the shoulder's cap and the biceps, in two steps (TURN_BONES)
+      const turn = (x - shX - 0.03) / (0.16 * AL), cap = 1 - smoothstep(0, 0.5, turn), own = smoothstep(0.5, 1, turn), upper = (1 - e) * (1 - sh);
       out.fill(0);
       out[BONE_INDEX.LeftShoulder] = sh;
-      out[BONE_INDEX.LeftUpperArm] = (1 - e) * (1 - sh);
+      out[BONE_INDEX.LeftDeltoid] = upper * cap;
+      out[BONE_INDEX.LeftArmTwist] = upper * (1 - cap - own);
+      out[BONE_INDEX.LeftUpperArm] = upper * own;
       out[BONE_INDEX.LeftLowerArm] = e * (1 - w);
       out[BONE_INDEX.LeftHand] = e * w;
       return out;

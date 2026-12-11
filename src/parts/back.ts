@@ -100,11 +100,10 @@ export function buckle(sink: Sink, at: Pt, along: Vector3, w: number, h: number,
   sweep(sink, [P(0, 0, 0.001), P(0, h * 1.05, 0.0025)], 0.0016, skin, { cols: 4, caps: true });
 }
 
-/** Skin of the torso at a point's height, so straps stay on a bending body. */
+/** Skin of the torso at a point's height, so straps stay on a bending body, and on a shoulder that the collar bone lifts. */
 export function torsoSkin(c: Ctx): (p: Vector3) => Skin {
   const s = new Float32Array(BONE_COUNT);
-  const torso = c.t.torso;
-  return (p) => torso.skin(clamp(torso.tOf(p.y), 0, 1), s);
+  return (p) => c.shoulders.trunk(p, s);
 }
 
 /**

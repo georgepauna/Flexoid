@@ -7,7 +7,7 @@ import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { curve, Frame, GripAim, Pose, Solver, threaded } from './pose';
 import { ClipDef, ClipInfo, ClipMark, ClipPlace, HandUse, JOG, leapFrom, MarkKind, PoseFn, RUN, SPRINT, strideThrown, Workplace } from './gait';
 import { mannerOf, paced, paceOf } from './manner';
-import { SeatInfo, seatContacts } from './contact';
+import { SeatInfo, seatContacts, turnArms } from './contact';
 import type { GesturePart } from './layer';
 import type { PropId } from '../props';
 import { pulse, STORY, swung, weigh } from './story';
@@ -1162,6 +1162,8 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
     }
   }
   if (name !== 'TPose') hangCloth(frames, rig);
+  // the shoulder's own bones last: whatever has turned an arm by now, they go with it
+  for (const fr of frames) turnArms(fr.q);
   const cape = name === 'TPose' ? null : solveCape(frames, def, rig.K, dt);
   const times = new Float32Array(n);
   for (let i = 0; i < n; i++) times[i] = i * dt;

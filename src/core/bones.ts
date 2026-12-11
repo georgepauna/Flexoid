@@ -82,6 +82,11 @@ export const BONE_DEFS = [
   ['RightFall', 'RightHem'],
   ['LeftDrape', 'LeftFall'],
   ['RightDrape', 'RightFall'],
+  // the skin round a shoulder joint: see TURN_BONES
+  ['LeftDeltoid', 'LeftShoulder'],
+  ['RightDeltoid', 'RightShoulder'],
+  ['LeftArmTwist', 'LeftDeltoid'],
+  ['RightArmTwist', 'RightDeltoid'],
 ] as const;
 
 /**
@@ -123,6 +128,19 @@ export const LAP_TURN = 0.32;
 /** Half the height of the piece of cloth that goes round a knee (`Bend`), reference metres. */
 export const LAP_BEND = 0.04;
 export const LAP_BONES = ['LeftBend', 'RightBend', 'LeftLap', 'RightLap', 'LeftBendLap', 'RightBendLap', 'LeftFall', 'RightFall', 'LeftDrape', 'RightDrape'] as const;
+
+/**
+ * An arm overhead with its palm to the front is a quarter turn of lift from where it was built and a quarter turn
+ * about its own length, and skin shared straight between the trunk and a bone that far from it falls in to little more
+ * than half as thick between the two: an arm with a waist at its root and a pit under it. So the turn about the arm's
+ * length is kept out of the shoulder. `Deltoid` sits at the arm's joint and points where the arm points, without that
+ * turn: the skin round the joint is shared between the trunk and it (`shoulderSkin`). `ArmTwist` hangs on it with half
+ * the turn, and the skin of the upper arm goes from the one by the other to the arm's own bone on the way to the
+ * biceps (`buildRig`). Each is set from its arm's bone wherever that is turned (`armTurn` in turn.ts): by a clip as
+ * it is baked, and by the character itself each frame, so an arm a hand has taken somewhere has them right as well.
+ * `[where it points, half its turn, the arm]`.
+ */
+export const TURN_BONES = [['LeftDeltoid', 'LeftArmTwist', 'LeftUpperArm'], ['RightDeltoid', 'RightArmTwist', 'RightUpperArm']] as const;
 
 export const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'] as const;
 export const PHALANGES = ['Proximal', 'Intermediate', 'Distal'] as const;

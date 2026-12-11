@@ -107,7 +107,8 @@ export function clipMotion(f: Mover, name: ClipName): ClipMotion {
   const K = f.rig.K;
   const at = new Vector3();
   const names = Object.keys(f.bones) as BoneName[];
-  const turning = names.filter((b) => !/Thumb|Index|Middle|Ring|Little|Gear|Cape|Root|Grip|Tail|Skirt|Coat/.test(b));
+  // (the shoulder's own bones are no joints: they are set from the upper arm, and where the arm points can turn faster than the arm does)
+  const turning = names.filter((b) => !/Thumb|Index|Middle|Ring|Little|Gear|Cape|Root|Grip|Tail|Skirt|Coat|Deltoid|ArmTwist/.test(b));
   const sample = (i: number) => {
     action.time = info.loop ? (((i % n) + n) % n) / FPS : Math.min(Math.max(i, 0) / FPS, info.duration - 1e-4);
     f.mixer.update(0);

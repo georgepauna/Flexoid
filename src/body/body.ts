@@ -9,7 +9,7 @@ import { TubeName } from '../core/rig';
 import { makeRing, Tube } from '../core/tube';
 import { weld, within } from '../core/weld';
 import { buildHeadGrid, drawEar, drawHead, eyePlace, FE, HeadGrid, noseTip } from './head';
-import { shoulderSkin, shoulderBlend } from './shoulder';
+import { shoulderSkin, shoulderBlend, ShoulderSkin } from './shoulder';
 import { lower } from './lower';
 import { bareHand, HAND_FINE } from './hand';
 import { bareFoot, toeBox, toeCut, toes } from './foot';
@@ -106,7 +106,6 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
   // take their weights from these fields, so where they meet they move as one skin in any pose.
   const shSkin = shoulderSkin(c);
   const hip = c.hip;
-  const armShare = shSkin.share;
   const torsoWeights = (s: Skin, p: Vector3) => (shSkin.torso(s, p), hip.torso(s, p));
   const torsoRows = (tt: number) => (tt < belt ? 84 : 110);
   const torsoSpans = visible(covers, 'torso');
@@ -147,7 +146,6 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
       return Math.max(y, yPrev, yNext) >= y0 - 0.05 && Math.min(y, yPrev, yNext) <= y1 + 0.05;
     });
   };
-  const tw = new Float32Array(BONE_COUNT);
   const drawLimb = (
     name: TubeName,
     split: number,
@@ -194,18 +192,8 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
       }
       const sk = (s: Skin, _k: number, theta: number, tt: number, p: Vector3) => {
         const j = col(theta);
-        if (cutHere) {
-          // the arm takes the shoulder's weights: its own as far as the upper arm has a share, the torso's for the rest
-          for (const sd of ['Left', 'Right'] as const) {
-            s[BONE_INDEX[`${sd}UpperArm`]] += s[BONE_INDEX[`${sd}Shoulder`]];
-            s[BONE_INDEX[`${sd}Shoulder`]] = 0;
-          }
-          const a = armShare(p, true);
-          if (a < 1) {
-            t.torso.skin(t.torso.tOf(p.y), tw);
-            for (let i = 0; i < BONE_COUNT; i++) s[i] = s[i] * a + tw[i] * (1 - a);
-          }
-        } else root.skin(s, p);
+        if (cutHere) shSkin.arm(s, p);
+        else root.skin(s, p);
         if (endHere) {
           // the far edge is held by what it runs into
           const w = 1 - smoothstep(0, 0.03, (end!.t[j] - tt) * len);
@@ -259,7 +247,7 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
     const sgn = s === 'L' ? 1 : -1;
     // arms and legs grow out of the torso: dense rows where they leave it
     const side = s === 'L' ? 'Left' : 'Right';
-    const armRoot = rootOnTorso(c);
+    const armRoot = rootOnTorso(c, shSkin);
     const armForm = armAnatomy(c, sgn), armWarp = both(armForm, armRoot.warp);
     // above a bare hand the forearm stops where it goes under the hand's skin
     const hand = visible(covers, `hand${s}`);
@@ -718,7 +706,7 @@ function entry(
  * one that is thinned): its weights go from the torso's to its own over a few centimetres from the torso's skin, so
  * the join stays closed when the arm moves. `warp` only measures: the chest comes out to meet the arm (`anatomy`).
  */
-function rootOnTorso(c: Ctx): { on: boolean; warp: (p: Vector3) => void; skin: (s: Skin, p: Vector3) => void } {
+function rootOnTorso(c: Ctx, shoulder: ShoulderSkin): { on: boolean; warp: (p: Vector3) => void; skin: (s: Skin, p: Vector3) => void } {
   const d = c.d, torso = c.t.torso, field = torsoField(torso), tw = new Float32Array(BONE_COUNT);
   // how far outside the torso the vertex just measured is (1: too far to matter, -1: on the arm's own axis)
   let last = 1;
@@ -736,7 +724,7 @@ function rootOnTorso(c: Ctx): { on: boolean; warp: (p: Vector3) => void; skin: (
       const dy = p.y - d.shoulderY, q = Math.hypot(dy, p.z);
       const w = 1 - smoothstep(0, 0.034 - 0.01 * Math.max(0, q > 1e-6 ? -dy / q : 0), last);
       if (w <= 0) return;
-      torso.skin(torso.tOf(p.y), tw);
+      shoulder.trunk(p, tw);
       for (let i = 0; i < BONE_COUNT; i++) s[i] = s[i] * (1 - w) + tw[i] * w;
     },
   };

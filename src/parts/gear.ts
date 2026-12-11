@@ -465,7 +465,8 @@ export function shoulderGuard(c: Ctx, side: Side, main: string, trim: string, sp
   const pre = side === 'L' ? 'Left' : 'Right';
   const A = armGap(c) + 0.014;
   const r = arm.ring(arm.m('shoulder')).r[2];
-  const mix = mixSkin([(pre + 'UpperArm') as BoneName, 0.6], [(pre + 'Shoulder') as BoneName, 0.4]);
+  // (the cap of the shoulder, `Deltoid`, and not the arm's own bone: a plate on a shoulder does not turn about the arm with it)
+  const mix = mixSkin([(pre + 'Deltoid') as BoneName, 0.6], [(pre + 'Shoulder') as BoneName, 0.4]);
   const R = r + A + 0.012;
   const dome = (q: Vector3) => {
     if (q.y < 0) q.y *= 0.4;
