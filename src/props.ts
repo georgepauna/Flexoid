@@ -19,7 +19,7 @@ import type { Handling } from './handling';
  * A prop has its own size, whoever holds it: the clips are drawn for a broom of this length and a pot of this
  * height. Only what the hand closes round (a stick, a cup) goes a little with the size of the hand (`hand`).
  */
-export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'mallet' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack' | 'grainsack' | 'datapad' | 'pot' | 'telescope' | 'gauge' | 'bottle' | 'scanner';
+export type PropId = 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'mallet' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack' | 'grainsack' | 'datapad' | 'pot' | 'telescope' | 'gauge' | 'bottle' | 'scanner' | 'trivet';
 
 /** What a prop is drawn with: a sink a colour channel, and how big the hand is that will hold it (1: an adult's). */
 export interface PropDraw {
@@ -30,6 +30,9 @@ export interface PropDraw {
   body: number;
   /** How worn: 0 pristine to 3 torn, as a part's `condition`. */
   worn: number;
+  /** For a thing that is made to measure (`PropOptions.tall`, `across`): how high it stands, and how wide what stands on it is; metres. */
+  tall: number;
+  across: number;
 }
 
 export interface PropDef {
@@ -61,6 +64,9 @@ export interface PropOptions {
   condition?: Condition;
   /** The other way round, left for right: for the other hand, as a left-hander has it (a board with the hand under its other half). */
   mirror?: boolean;
+  /** For a thing that is made to measure and stands in the world (a trivet): how high it stands (0.4; 0.1 to 1.1), and how wide the pot is that stands on it (0.26; 0.16 to 0.5). Metres, whoever uses it. */
+  tall?: number;
+  across?: number;
 }
 
 /** How `Flexoid.hold` takes a prop: the fist closed on a handle, two fingers on a small thing, or the hand left to the clip. */
@@ -894,6 +900,31 @@ reg({
   },
 });
 
+reg({
+  id: 'trivet',
+  label: 'Trivet',
+  about: 'An iron ring on three splayed legs that stands in an open fire with a pot on it, made to measure: as high as it is told (`tall`, 0.4 m) and for a pot as wide as it is told (`across`, 0.26 m). It is in no hand: its origin is the middle of the top of its ring, where the floor of the pot is, +Y up, one leg to +Z and two to the cook\'s side. `Stir` told a `fire` has its pot on one (`propsFor` gives it, to stand: `ClipProp.world`).',
+  channels: { main: { label: 'Iron', color: '#2e3135', kind: 'metal' }, trim: { label: 'Rivets & feet', color: '#6f716e', kind: 'metal' } },
+  grip: 'item',
+  build({ m, sk, tall: H, across, worn }) {
+    const I = new Matrix4(), R = 0.4 * across, F = R + 0.012 + clamp(0.3 * H, 0.04, 0.2);
+    // the ring, a flat bar on edge under the floor of the pot
+    lathe(m('main'), [[R - 0.02, -0.011], [R + 0.012, -0.011], [R + 0.012, 0], [R - 0.02, 0], [R - 0.02, -0.011]], I, sk, { cols: 14 });
+    // how far out a leg is at a height: straight from under the ring to its foot
+    const out = (y: number) => R + 0.03 + (F - R - 0.03) * clamp((-0.02 - y) / (H - 0.03), 0, 1);
+    for (let k = 0; k < 3; k++) {
+      const a = k * TAU / 3, at = (r: number, y: number) => new Vector3(r * Math.sin(a), y, r * Math.cos(a));
+      // a leg: forged out of the ring, down to a foot that is turned out flat; one of a trivet that has seen too much is bent in
+      const knee = worn >= 3 && k === 1 ? -0.035 : 0;
+      sweep(m('main'), [at(R + 0.002, -0.0055), at(R + 0.03, -0.02), at(out(-H / 2) + knee, -H / 2), at(F, -H + 0.012), at(F + 0.03, -H + 0.006)], (f) => 0.011 - 0.003 * f, sk, { cols: 4, caps: true });
+      ball(m('trim'), xf([(R + 0.004) * Math.sin(a), 0.001, (R + 0.004) * Math.cos(a)], [0, 0, 0], [0.0065, 0.004, 0.0065]), sk, { rows: 3, cols: 6 });
+      ball(m('trim'), xf([(F + 0.026) * Math.sin(a), -H + 0.005, (F + 0.026) * Math.cos(a)], [0, a, 0], [0.013, 0.005, 0.02]), sk, { rows: 3, cols: 6 });
+    }
+    // a hoop round the legs of a tall one, a third of the way down, so that they do not spread
+    if (H > 0.3) lathe(m('main'), ((r, y) => [[r - 0.004, y - 0.006], [r + 0.004, y - 0.006], [r + 0.004, y + 0.006], [r - 0.004, y + 0.006], [r - 0.004, y - 0.006]])(out(-H * 0.38) + 0.006, -H * 0.38), I, sk, { cols: 12 });
+  },
+});
+
 export const PROP_IDS = [...DEFS.keys()];
 
 /** The props as plain JSON, for a tool or a model that picks one without seeing it: what each is, how a hand has it, and its colours. `clipsOf(id)` says which clips were drawn with it. */
@@ -916,7 +947,7 @@ export function drawProp(id: PropId, at: Matrix4, sk: Skin, to: (channel: string
   const def = DEFS.get(id);
   if (!def) throw new Error(`no such prop: ${id}`);
   const own = new Map<string, Sink>();
-  def.build({ m: (ch) => own.get(ch) ?? (own.set(ch, new Sink()), own.get(ch)!), sk, hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.hand ?? 1, 0.7, 1.25), worn: o.worn ?? 1 });
+  def.build({ m: (ch) => own.get(ch) ?? (own.set(ch, new Sink()), own.get(ch)!), sk, hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.hand ?? 1, 0.7, 1.25), worn: o.worn ?? 1, tall: 0.4, across: 0.26 });
   const turn = new Matrix3().getNormalMatrix(at), v = new Vector3();
   for (const [ch, s] of own) {
     const t = to(ch), first = t.count;
@@ -944,7 +975,7 @@ export function propPieces(id: PropId, o: PropOptions = {}): { channel: string; 
   if (!def) throw new Error(`no such prop: ${id}`);
   const b = new MeshBuilder();
   const worn = Math.max(0, CONDITIONS.indexOf(o.condition ?? 'worn'));
-  def.build({ m: (ch) => b.sink(ch), sk: rigid('RightHand'), hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.body ?? o.hand ?? 1, 0.7, 1.25), worn });
+  def.build({ m: (ch) => b.sink(ch), sk: rigid('RightHand'), hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.body ?? o.hand ?? 1, 0.7, 1.25), worn, tall: clamp(o.tall ?? 0.4, 0.1, 1.1), across: clamp(o.across ?? 0.26, 0.16, 0.5) });
   const mats = new Map<string, MeshStandardMaterial>();
   const mat = (ch: string) => {
     let mm = mats.get(ch);

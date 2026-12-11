@@ -76,8 +76,19 @@ const tall = (p: Pose) => clamp((p.size - 0.963) / 0.11, -1, 1.5);
 /** The same where the work is `drop` metres lower than the clip was drawn at (`Workplace.height`): a lower top is as a taller body. */
 const bent = (p: Pose, drop: number) => clamp((p.size - 0.963) / 0.11 + drop / 0.085, -1, 2.6);
 
-/** The pot of `Stir` as a character was told it is (`Flexoid.workAt`), or as the library's stands on its stove: the top it stands on, its rim, half its width there. */
-export const potAt = (w: Workplace = {}) => ((top, deep) => ({ top, rim: top + deep, r: clamp(w.across ?? 0.26, 0.16, 0.5) / 2, handle: w.handle !== false }))(clamp(w.height ?? 0.8, 0.35, 1), clamp(w.deep ?? 0.15, 0.08, 0.4));
+/**
+ * How far ahead of the cook's place the middle of the pot of `Stir` is: as the clip was drawn, the nearest and the
+ * furthest an arm has it at (`Workplace.ahead`), and how far ahead of that place the edge of an open fire has to be
+ * for the toes to be out of it (`Workplace.fire`).
+ */
+export const POT_AHEAD = { drawn: 0.42, near: 0.34, far: 0.6, feet: 0.34 };
+/**
+ * The pot of `Stir` as a character was told it is (`Flexoid.workAt`), or as the library's stands on its stove: the top
+ * it stands on, its rim, half its width there, and how far ahead its middle is (`z`). Told an open fire it stands over
+ * (`Workplace.fire`): `fire` is how far ahead the middle of that fire is, the cook's toes at its edge, and the pot is
+ * as near to that middle as an arm has it.
+ */
+export const potAt = (w: Workplace = {}) => ((top, deep, fire) => ({ top, rim: top + deep, r: clamp(w.across ?? 0.26, 0.16, 0.5) / 2, handle: w.handle !== false, z: clamp(w.ahead ?? fire ?? POT_AHEAD.drawn, POT_AHEAD.near, POT_AHEAD.far), fire: fire === undefined ? undefined : Math.max(fire, clamp(w.ahead ?? fire, POT_AHEAD.near, POT_AHEAD.far)) }))(clamp(w.height ?? 0.8, 0.35, 1), clamp(w.deep ?? 0.15, 0.08, 0.4), w.fire === undefined ? undefined : Math.max(0, w.fire) / 2 + POT_AHEAD.feet);
 /**
  * The cup `PourOut` pours into, which is not in the pourer's hands: what its foot is on (a table that was told,
  * `Workplace.height`, or the hand of whoever holds it out: 0.975 m as drawn), and its mouth, 10.2 cm over that.
@@ -117,11 +128,13 @@ export const WORKPLACES: Record<'Stir' | 'Slice' | 'Wipe' | 'PourOut' | 'OfferCu
   OfferCup: (w) => ((c) => [{ thing: 'the cup held out: the middle of its mouth, where it is filled', at: [c[0], Math.round((c[1] + CUP.mouth) * 1000) / 1000, Math.round(c[2] * 1000) / 1000] as V3 }])(cupOffered(w)),
   Stir: (w) => {
     // (a pot whose size or handle was told is the game's own: the library's is not stood there)
-    const { top, rim, r } = potAt(w), own = !!w && (w.across !== undefined || w.deep !== undefined || w.handle === false), mm = (v: number) => Math.round(v * 1000) / 1000;
+    const { top, rim, r, z, fire } = potAt(w), own = !!w && (w.across !== undefined || w.deep !== undefined || w.handle === false), mm = (v: number) => Math.round(v * 1000) / 1000;
     return [
-      { thing: `pot, ${Math.round(r * 200)} cm across: the middle of its rim`, at: [0, mm(rim), 0.42] },
-      { thing: 'the handle of the pot, at its rim', at: [mm(r + 0.05), mm(rim - 0.005), 0.42], ...(own ? {} : { prop: 'pot' as const }), up: [-1, 0, 0], fwd: [0, 0, 1] },
-      { thing: 'the stove top the pot stands on, under its middle', at: [0, top, 0.42] },
+      { thing: `pot, ${Math.round(r * 200)} cm across: the middle of its rim`, at: [0, mm(rim), mm(z)] },
+      { thing: 'the handle of the pot, at its rim', at: [mm(r + 0.05), mm(rim - 0.005), mm(z)], ...(own ? {} : { prop: 'pot' as const }), up: [-1, 0, 0], fwd: [0, 0, 1] },
+      // (over an open fire the pot stands on a trivet, which the library makes as high as it was told)
+      fire === undefined ? { thing: 'the stove top the pot stands on, under its middle', at: [0, top, mm(z)] } : { thing: 'the trivet the pot stands on in the fire: the middle of its ring, under the pot', at: [0, top, mm(z)], prop: 'trivet' as const, made: { tall: top, across: mm(2 * r) } },
+      ...(fire === undefined ? [] : [{ thing: 'the open fire under the pot: its middle on the ground, the toes of the cook at its edge', at: [0, 0, mm(fire)] as V3 }]),
     ];
   },
   Slice: (w) => [{ thing: 'chopping board: its top, under what is cut', at: [0, 0.92 + tableAt(w), 0.42] }],
@@ -170,27 +183,29 @@ export const CHORES: Record<string, ClipDef> = {
       const smell = pulse(u, 0.8, 0.88, 0.93, 1.0); // and a nose over it before the next round
       const go = 1 - out;
       // where the pot is: on a stove as the clip was drawn, or what the character was told (a hearth, a pot of the game's own)
-      const pot = potAt(p.work), wide = pot.r / 0.13, low = pot.top < 0.62;
+      const pot = potAt(p.work), wide = pot.r / 0.13, low = pot.top < 0.62, Z = pot.z;
+      // a pot further off than the clip was drawn at is leant out to, the seat going back under the trunk as far as that takes the weight
+      const far = (Z - POT_AHEAD.drawn) / (POT_AHEAD.far - POT_AHEAD.drawn);
       if (low) {
         // at a hearth: down on the haunches with the knees wide, heels off the floor, the arms between the knees; higher on them as the pot is
         const up = clamp((pot.top - 0.4) / 0.22, -0.25, 1);
-        p.hips(0.008 * cos(phi) * go, -0.5 + 0.16 * up - 0.01 * smell, -0.2 + 0.02 * up - 0.006 * sin(phi) * go + 0.03 * smell, 26 - 6 * up + 4 * smell, 2 * cos(phi) * go, 0);
-        p.spine(14 + 1.5 * sin(phi) * go + 8 * smell - 2 * out, -3 * cos(phi) * go + 4 * out, cos(phi) * go);
-        p.head(4 - 6 * out + 10 * smell, 3 * cos(phi) * go - 10 * out * (1 - smell), 0);
+        p.hips(0.008 * cos(phi) * go, -0.5 + 0.16 * up - 0.01 * smell, -0.2 + 0.02 * up - 0.006 * sin(phi) * go + 0.03 * smell + 0.05 * far, 26 - 6 * up + 4 * smell + 6 * far, 2 * cos(phi) * go, 0);
+        p.spine(14 + 1.5 * sin(phi) * go + 8 * smell - 2 * out + 12 * far, -3 * cos(phi) * go + 4 * out, cos(phi) * go);
+        p.head(4 - 6 * out + 10 * smell - 8 * far, 3 * cos(phi) * go - 10 * out * (1 - smell), 0);
         p.foot('L', { x: 0.2, z: 0.02, yaw: 40, pitch: 22 - 10 * up });
         p.foot('R', { x: -0.21, z: -0.04, yaw: 46, pitch: 26 - 10 * up });
       } else {
         // the trunk goes round a little with the arm, the hips the other way, so the weight stays over the feet
         const big = bent(p, 0.8 - pot.top);
-        p.hips(0.01 * cos(phi) * go, -0.04 - 0.01 * smell - 0.03 * Math.max(0, big), -0.015 - 0.008 * sin(phi) * go - 0.02 * smell - 0.02 * big, 3 + 3 * smell + 3 * big, 2.5 * cos(phi) * go, 0);
-        p.spine(8 + 1.5 * sin(phi) * go + 8 * smell - 2 * out + 8 * big, -3.5 * cos(phi) * go + 5 * out, 1.2 * cos(phi) * go);
-        p.head(22 - 6 * out + 8 * smell, 3 * cos(phi) * go - 12 * out * (1 - smell), 0);
+        p.hips(0.01 * cos(phi) * go, -0.04 - 0.01 * smell - 0.03 * Math.max(0, big) - 0.03 * Math.max(0, far), -0.015 - 0.008 * sin(phi) * go - 0.02 * smell - 0.02 * big - 0.07 * far, 3 + 3 * smell + 3 * big + 9 * far, 2.5 * cos(phi) * go, 0);
+        p.spine(8 + 1.5 * sin(phi) * go + 8 * smell - 2 * out + 8 * big + 24 * far, -3.5 * cos(phi) * go + 5 * out, 1.2 * cos(phi) * go);
+        p.head(22 - 6 * out + 8 * smell - 8 * far, 3 * cos(phi) * go - 12 * out * (1 - smell), 0);
         p.foot('L', { x: 0.09, z: 0.05, yaw: 14 });
         p.foot('R', { x: -0.09, z: -0.04, yaw: 20 });
       }
       if (pot.handle) {
         p.arm('L', { ...REST, wrist: [-20, 0, 0], shrug: 3 });
-        p.reach('L', { at: at('L', [pot.r + 0.05, pot.rim - 0.005, 0.42], p.size), space: 'world', point: 'grip', elbow: [0.8, -0.7, -0.2], roll: -60 });
+        p.reach('L', { at: at('L', [pot.r + 0.05, pot.rim - 0.005, Z], p.size), space: 'world', point: 'grip', elbow: [0.8, -0.7, -0.2], roll: -60 });
         // (the handle is held level and square, so a pot that is put in this hand stands still on its stove)
         p.grip('L', { up: [-1, 0, 0], fwd: [0, 0, 1] });
       } else {
@@ -199,10 +214,10 @@ export const CHORES: Record<string, ClipDef> = {
         p.reach('L', { at: low ? [0.2, 0.06, 0.3] : [0.13, -0.12, 0.1], space: 'hips', elbow: [0.9, -0.5, -0.3] });
       }
       // the fist goes round above the pot and the bowl of the spoon round its floor, wider: the spoon leans out to the wall
-      const fist: V3 = [0.045 * wide * cos(phi), pot.rim + 0.128 + 0.008 * sin(2 * phi), 0.42 + 0.045 * wide * sin(phi)];
-      const bowl: V3 = [0.075 * wide * cos(phi), Math.max(pot.top + 0.05, fist[1] - 0.228), 0.42 + 0.075 * wide * sin(phi)];
+      const fist: V3 = [0.045 * wide * cos(phi), pot.rim + 0.128 + 0.008 * sin(2 * phi), Z + 0.045 * wide * sin(phi)];
+      const bowl: V3 = [0.075 * wide * cos(phi), Math.max(pot.top + 0.05, fist[1] - 0.228), Z + 0.075 * wide * sin(phi)];
       // over the rim it hangs into the pot from the near right, and its stem comes down on the rim
-      const rim: V3 = [-pot.r - 0.01, pot.rim + 0.115 - 0.035 * knock, 0.4 - pot.r];
+      const rim: V3 = [-pot.r - 0.01, pot.rim + 0.115 - 0.035 * knock, Z - 0.02 - pot.r];
       p.arm('R', { ...REST, shrug: 4 + 2 * sin(phi) * go + 3 * out });
       p.reach('R', { at: at('R', mix3(fist, rim, out), p.size), space: 'world', point: 'grip', elbow: [0.9, -0.6, -0.3], roll: lerp(-50, -30, out) });
       p.grip('R', { up: mix3(unit([bowl[0] - fist[0], bowl[1] - fist[1], bowl[2] - fist[2]]), [0.52, -0.65, 0.56], out), fwd: [0, 0, 1] });

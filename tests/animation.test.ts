@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AnimationMixer, Box3, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
+import { AnimationMixer, Box3, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
 import '../src/node';
 import * as FLEXOID from '../src/index';
 import { BOTTLE, ClipProp, clipsOf, placesOf, describeProps, eyeOf, mouthOf, gripFrame, GAUGE, SCANNER, TELESCOPE, getProp, listProps, makeProp, PROP_IDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody, propHandling, propSpots, Pose } from '../src';
@@ -576,7 +576,7 @@ describe('things in hands', () => {
         expect(mesh.geometry.getAttribute('skinIndex'), mesh.name).toBeUndefined();
       }
     }
-    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'mallet', 'spade', 'prybar', 'kettle', 'shears', 'bucket', 'basket', 'lantern', 'sack', 'grainsack', 'datapad', 'pot', 'telescope', 'gauge', 'bottle', 'scanner']);
+    expect(describeProps().map((p) => p.id)).toEqual(['broom', 'spoon', 'knife', 'cloth', 'pen', 'board', 'book', 'sheet', 'key', 'keys', 'wrench', 'cup', 'slate', 'hammer', 'mallet', 'spade', 'prybar', 'kettle', 'shears', 'bucket', 'basket', 'lantern', 'sack', 'grainsack', 'datapad', 'pot', 'telescope', 'gauge', 'bottle', 'scanner', 'trivet']);
     // the list of ids is every prop there is, the last one registered too
     expect(PROP_IDS).toEqual(describeProps().map((p) => p.id));
     expect(describeProps().find((p) => p.id === 'cup')).toMatchObject({ grip: 'handle', fingers: false, channels: { main: { kind: 'metal' } } });
@@ -693,6 +693,46 @@ describe('things in hands', () => {
       expect(own[0].at[1]).toBeCloseTo(0.86, 3);
       expect(own.some((w) => w.prop === 'pot'), 'nothing of the library to stand').toBe(false);
       expect(usual.propsFor('Stir').map((p) => p.id)).toEqual(['spoon']);
+      // a pot further ahead, as far as an arm has it; and over an open fire: a trivet under it, the middle of the fire named, the toes out of it
+      expect([placesOf('Stir', { ahead: 0.5 })![0].at[2], placesOf('Stir', { ahead: 2 })![0].at[2], placesOf('Stir', { ahead: 0 })![0].at[2], placesOf('Stir')![0].at[2]]).toEqual([0.5, 0.6, 0.34, 0.42]);
+      expect(placesOf('Stir', { ahead: 0.5 })!.map((w) => w.prop)).toEqual([undefined, 'pot', undefined]);
+      for (const [fire, height, who] of [[1.15, 0.4, usual], [0.5, 0.4, usual], [1.4, 0.8, usual], [1.15, 0.4, small], [1.15, 0.8, new Flexoid({ body: { height: 1.98 } }, { faceResolution: 64 })]] as [number, number, Flexoid][]) {
+        const scene = new Group().add(who.object), what = `a fire of ${fire} m under a pot at ${height}, ${who.getBody().height} m`;
+        who.workAt('Stir', { height, fire });
+        const places = placesOf('Stir', { height, fire })!, [rim, , stand, pit] = places, z = rim.at[2];
+        // the middle of the fire is half its width and the feet's room ahead, and the pot in it where an arm has it there
+        expect([pit.at[0], pit.at[1], pit.at[2]], what).toEqual([0, 0, +(fire / 2 + 0.34).toFixed(3)]);
+        expect(z, what).toBe(Math.min(0.6, pit.at[2]));
+        expect([stand.prop, stand.made, stand.at], what).toEqual(['trivet', { tall: height, across: 0.26 }, [0, height, z]]);
+        const things = who.propsFor('Stir'), trivet = things[2];
+        expect(things.map((p) => [p.id, !!p.stands, !!p.world]), what).toEqual([['pot', true, false], ['spoon', false, false], ['trivet', true, true]]);
+        expect(trivet.stands!.position).toEqual([0, height, z]);
+        // it stands from the floor to the floor of the pot, under the pot's middle, and stays the world's
+        who.play('Stir', { fade: 0 });
+        for (const p of things) who.propAt(p);
+        who.update(0.6);
+        scene.updateMatrixWorld(true);
+        expect([trivet.object.parent === scene, things[0].object.parent === scene, things[1].object.parent === who.grips.R], what).toEqual([true, true, true]);
+        const iron = new Box3().setFromObject(trivet.object), pot = new Box3().setFromObject(things[0].object.getObjectByName('pot_main')!);
+        expect(Math.abs(iron.min.y), what).toBeLessThan(0.006);
+        expect(Math.abs(iron.max.y - height), what).toBeLessThan(0.006);
+        expect(Math.abs(pot.min.y - height), `${what}: the pot on it`).toBeLessThan(0.006);
+        expect(trivet.object.getWorldPosition(new Vector3()).distanceTo(new Vector3(0, height, z)), what).toBeLessThan(1e-6);
+        // the spoon is in the pot and the hand on its handle, and no toe is over the edge of the fire
+        const bowl = things[1].object.localToWorld(new Vector3(0, 0.23, 0));
+        expect(Math.hypot(bowl.x, bowl.z - z), `${what}: the spoon's bowl from the middle of the pot`).toBeLessThan(0.11);
+        expect(who.grips.L.getWorldPosition(new Vector3()).distanceTo(new Vector3(...places[1].at)), `${what}: the hand on the handle`).toBeLessThan(0.012);
+        const skin = who.object.getObjectByName('body_skin') as SkinnedMesh, at = new Vector3();
+        let toes = -1;
+        for (let i = 0; i < skin.geometry.getAttribute('position').count; i += 3) if (skin.getVertexPosition(i, at).y < 0.12 * who.rig.K) toes = Math.max(toes, at.z);
+        expect(toes, `${what}: the toes`).toBeGreaterThan(0.1);
+        expect(toes, `${what}: the toes`).toBeLessThan(pit.at[2] - fire / 2);
+        for (const p of things) p.object.removeFromParent();
+        scene.remove(who.object);
+      }
+      // (a trivet is made to measure, and is no hand's)
+      expect(new Box3().setFromObject(makeProp('trivet', { tall: 0.7, across: 0.4 })).getSize(new Vector3()).y).toBeCloseTo(0.7, 1);
+      expect(clipsOf('trivet')).toEqual([]);
       usual.workAt('Stir', null);
       expect([usual.workOf('Stir'), usual.getClip('Stir').userData.work]).toEqual([null, undefined]);
       expect(fist()).toBeCloseTo(high, 3);

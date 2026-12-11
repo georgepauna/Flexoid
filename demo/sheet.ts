@@ -293,7 +293,7 @@ for (const [i, cell] of spec.cells.entries()) {
       if (PROPS[prop]) f.hold(PROPS[prop](), hand, { fingers: cell.hold?.fingers });
     }
     // the things of the clip, and of a gesture laid over it
-    if (cell.props) for (const name of new Set([cell.anim, cell.over])) if (name) for (const p of f.propsFor(name, { ...(cell.mirror === undefined ? {} : { mirror: cell.mirror }), ...(Array.isArray(cell.props) ? { prefer: cell.props } : {}), ...(cell.pack ? { pack: packOf(cell.pack) } : {}) })) (things[p.hand] = p.object), cell.inHand && !p.borne ? f.hold(p.object, p.hand, p.hold) : f.propAt(p, cell.time ?? 0);
+    if (cell.props) for (const name of new Set([cell.anim, cell.over])) if (name) for (const p of f.propsFor(name, { ...(cell.mirror === undefined ? {} : { mirror: cell.mirror }), ...(Array.isArray(cell.props) ? { prefer: cell.props } : {}), ...(cell.pack ? { pack: packOf(cell.pack) } : {}) })) p.world || (things[p.hand] = p.object), cell.inHand && !p.borne && !p.world ? f.hold(p.object, p.hand, p.hold) : f.propAt(p, cell.time ?? 0);
   }
   if (cell.seat && cell.anim && CLIP_INFO[cell.anim].seat) {
     // from the file's own numbers when it is shown as a game gets it

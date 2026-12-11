@@ -69,6 +69,8 @@ export interface ClipPlace {
   prop?: PropId;
   up?: [number, number, number];
   fwd?: [number, number, number];
+  /** Where that prop is made to measure (a trivet as high as the hearth was told): how high, and for how wide a pot (`PropOptions`). */
+  made?: { tall?: number; across?: number };
 }
 
 /**
@@ -91,6 +93,16 @@ export interface Workplace {
   across?: number;
   /** `Stir`: false for a pot with no handle at its rim. The other hand is then on the thigh. */
   handle?: boolean;
+  /** `Stir`: how far ahead of the cook's place the middle of the pot is (0.42 as drawn; 0.34 to 0.6, which is as far as an arm has it: the cook leans out to it). */
+  ahead?: number;
+  /**
+   * `Stir`: the pot is over an open fire this wide (a fire pit, a ring of stones; metres across), and not on a top of
+   * the game's. `propsFor` then gives a trivet that stands in the fire under the pot, as high as `height`, and the
+   * clip's places name the middle of the fire (`placesOf`): ahead of the cook by half its width and 0.34 more, the
+   * toes short of its edge. The pot is in that middle where an arm has it there (a fire up to 0.52 wide), and otherwise
+   * 0.6 ahead, on the cook's side of the middle; `ahead` puts it somewhere else.
+   */
+  fire?: number;
 }
 
 export interface ClipInfo {

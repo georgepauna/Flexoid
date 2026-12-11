@@ -116,6 +116,8 @@ export interface ClipProp {
    * plays, but for a hand that has a walking aid.
    */
   stands?: { position: [number, number, number]; quaternion: [number, number, number, number] };
+  /** The thing is in no hand at any time: it only stands where `stands` says (the trivet under the pot of `Stir` over a fire). `hand` and `hold` say nothing then; `propAt` and `standProp` stand it. */
+  world?: true;
   /**
    * The thing is in no hand: it is borne on a bone, the arms round it (the sack of `CarryArms` on the chest,
    * `ClipInfo.borne`). Where it is in that bone's frame on this body: `Flexoid.bearProp` puts it there, and
@@ -614,7 +616,7 @@ export class Flexoid {
   /**
    * Tell the character what a work clip is done at, where that is not what the clip was drawn at (`Workplace`): the
    * stove under the pot of `Stir` at 0.4 m, where the cook goes down on the haunches (`workAt('Stir', { height: 0.4 })`),
-   * a pot of the game's own (`{ height, deep, across, handle }`), the table of `Slice` and `Wipe`, the desk of `Write`,
+   * a pot of the game's own (`{ height, deep, across, handle }`), one further ahead or over an open fire (`ahead`, `fire`: a trivet under it), the table of `Slice` and `Wipe`, the desk of `Write`,
    * the table under the cup of `PourOut` (and the height `OfferCup` holds one out at, for the two to meet), what the pail
    * of `SetDownPail` and `TakeUpPail` stands on.
    * The clip is baked for it when next asked for, and what plays goes on at the new place; `propsFor` and `standProp`
@@ -1064,8 +1066,8 @@ export class Flexoid {
    * as its outfit, and with `mirror` the other way round, for the other hand. A new object each time, in the frame a
    * held thing has: the caller's to `hold`, to `release` and to dispose of.
    */
-  prop(id: PropId, opts: { colors?: Record<string, string>; condition?: Condition; mirror?: boolean } = {}): Group {
-    return makeProp(id, { hand: handSize(this.rig), body: this.rig.K / 0.9632, condition: opts.condition ?? this.condition, colors: opts.colors, mirror: opts.mirror });
+  prop(id: PropId, opts: { colors?: Record<string, string>; condition?: Condition; mirror?: boolean; tall?: number; across?: number } = {}): Group {
+    return makeProp(id, { hand: handSize(this.rig), body: this.rig.K / 0.9632, condition: opts.condition ?? this.condition, colors: opts.colors, mirror: opts.mirror, tall: opts.tall, across: opts.across });
   }
 
   /**
@@ -1102,6 +1104,13 @@ export class Flexoid {
       const stands = place && q ? { stands: { position: [s * place.at[0], place.at[1], place.at[2]] as [number, number, number], quaternion: [q.x, s * q.y, s * q.z, q.w] as [number, number, number, number] } } : {};
       out.push({ id: def.id, hand, object, hold: { fingers: propFingers(def), ...(use.hangs || def.hangs ? { hangs: true } : {}) }, ...(use.from !== undefined ? { from: use.from } : {}), ...(use.to !== undefined ? { to: use.to } : {}), ...stands, ...this.borneOn(name, def.id, mirror) });
     }
+    // what only stands in the world, made to the measure the place gives: the trivet under a pot over an open fire
+    for (const place of placesOf(name, this.work[name]) ?? []) {
+      if (!place.prop || (['L', 'R'] as const).some((h) => hands?.[h]?.prop === place.prop)) continue;
+      const s = mirror ? -1 : 1, object = this.prop(place.prop, { colors: opts.colors?.[place.prop], condition: opts.condition, mirror, ...place.made });
+      const q = new Quaternion().setFromRotationMatrix(((y, z) => new Matrix4().makeBasis(new Vector3().crossVectors(y, z), y, z))(new Vector3(...(place.up ?? [0, 1, 0])).normalize(), new Vector3(...(place.fwd ?? [0, 0, 1])).normalize()));
+      out.push({ id: place.prop, hand: mirror ? 'R' : 'L', object, hold: { fingers: false }, world: true, stands: { position: [s * place.at[0], place.at[1], place.at[2]], quaternion: [q.x, s * q.y, s * q.z, q.w] } });
+    }
     return out;
   }
 
@@ -1126,6 +1135,7 @@ export class Flexoid {
    */
   propAt(p: ClipProp, t = 0): this {
     if (p.borne) return p.object.parent === this.getBone(p.borne.bone) ? this : this.bearProp(p);
+    if (p.world) return this.stood.has(p.object) && p.object.parent ? this : (this.stood.add(p.object), this.standProp(p));
     const timed = p.from !== undefined || p.to !== undefined, mine = this.holding(p.hand) === p.object;
     if (!p.stands || (timed && t >= (p.from ?? -Infinity) && t < (p.to ?? Infinity))) {
       this.stood.delete(p.object);

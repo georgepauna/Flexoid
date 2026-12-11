@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { ClipContacts, HandledKind, SeatInfo, Workplace } from '../src';
 import { handledAs } from '../src/handling';
 import { makeProp, PROP_IDS } from '../src/props';
+import { potAt } from '../src/anim/chores';
 
 const mat = (color: string, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: metal ? 0.45 : 0.8, metalness: metal });
 const WOOD = mat('#8a5a34');
@@ -118,7 +119,24 @@ export function furniture(seat: SeatInfo, c: ClipContacts): THREE.Group {
  */
 export const SETS: Record<string, (work?: Workplace) => THREE.Group> = {
   // (the pot on it is the library's: `propsFor('Stir')`; told a height, it is that high: a hearth)
-  stove: (w) => ((h) => group(box(DARK, 0.7, h, 0.5, 0, h / 2, 0.5)))(w?.height ?? 0.8),
+  // (told an open fire, a ring of stones that wide with logs in it, where the clip says its middle is: the pot's trivet is the library's too)
+  stove: (w) => {
+    const pot = potAt(w);
+    if (pot.fire === undefined) return group(box(DARK, 0.7, pot.top, 0.5, 0, pot.top / 2, pot.z + 0.08));
+    const R = (w!.fire ?? 0) / 2, n = Math.max(8, Math.round(R * 22)), stone = mat('#8b8a84'), g = new THREE.Group();
+    for (let i = 0; i < n; i++) {
+      const a = (i + 0.5) / n * Math.PI * 2, s = box(stone, 0.8 * R * Math.PI * 2 / n, 0.1 + 0.03 * (i % 3), 0.13, (R - 0.065) * Math.sin(a), 0.06, pot.fire + (R - 0.065) * Math.cos(a));
+      s.rotation.y = a;
+      g.add(s);
+    }
+    for (const [a, l] of [[0.5, 0.85], [1.7, 0.7], [2.7, 0.8]]) {
+      const log = rod(WOOD, 0.045, -(R - 0.16) * l, (R - 0.16) * l);
+      log.rotation.set(Math.PI / 2, 0, a, 'ZXY');
+      log.position.set(0, 0.05, pot.fire);
+      g.add(log);
+    }
+    return g;
+  },
   board: (w) => ((d) => group(box(WOOD, 1, 0.04, 0.5, 0, 0.88 + d, 0.5), box(mat('#c9a878'), 0.42, 0.02, 0.28, 0, 0.91 + d, 0.42), box(RED, 0.16, 0.035, 0.05, 0.03, 0.937 + d, 0.42)))((w?.height ?? 0.9) - 0.9),
   table: (w) => group(box(WOOD, 1.1, 0.04, 0.55, 0, (w?.height ?? 0.9) - 0.02, 0.52)),
   // what a pail is stood on where it is not the floor (`SetDownPail`, `TakeUpPail`): a block of the height told, under its place
