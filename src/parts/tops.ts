@@ -616,6 +616,47 @@ registerPart({
   covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.035), c.t.torso.m('collar', -0.025)), ...armCover(c.t.armL.m('wrist', -0.012))],
 });
 
+registerPart({
+  id: 'duster',
+  slot: 'top',
+  keeps: INSIDE_POCKETS,
+  label: 'Duster coat',
+  themes: ['historic', 'modern', 'wasteland'],
+  walks: ['traveller', 'rogue', 'labourer'],
+  about: 'A long, light coat of canvas to the middle of the calf, open in front, with a broad collar and a half belt behind; drovers, coach drivers, drifters, anyone a long time on a dusty road.',
+  tags: ['outer', 'open', 'skirted', 'swept', 'sleeved', 'thicksleeves'],
+  channels: { main: { label: 'Canvas', color: '#9a8563' }, trim: { label: 'Collar, cuffs & flaps', color: '#6e5a40' }, shirt: { label: 'Shirt', color: '#cfc6b2' }, buttons: { label: 'Buttons', color: '#4a3a2a', kind: 'plastic' }, ink: INK },
+  build(c) {
+    const t = c.t.torso;
+    const O = LAYER.outer - 0.002;
+    const gap = 0.3;
+    const open: [number, number] = [FRONT + gap, FRONT + TAU - gap];
+    const waistY = t.sOf(t.m('waist', -0.02));
+    openFront(c, { hem: t.m('waist', -0.03), gap, offset: O, sleeveTo: c.t.armL.m('wrist', -0.012), sleeveOffset: O - 0.004, collar: 0.056, rows: 18, shirtFront: gap + 0.5 });
+    for (const s of [1, -1]) insidePocket(c, t.m('chest', -0.03), FRONT + s * (gap + 0.03), O);
+    // Tails to the middle of the calf. Light cloth: it goes with the legs and has few folds, and its fronts hang
+    // further apart than a coat's, so that a stride opens them and does not carry them.
+    const tails = { top: waistY, hem: c.d.hipY - c.d.legU - 0.5 * c.d.legL, offset: O, flare: 0.3, theta: open, pleats: 4, pleatDepth: 0.01, cols: 40, stiff: 0, clear: 0.04, blend: [0.07, -0.03] as [number, number], seat: 0.09, sweep: 1 };
+    skirt(c, 'main', tails);
+    // the vent a rider's coat is cut with behind, and the folds that hang from the belt
+    skirtLines(c, 'ink', tails, [BACK], [0.22, 0.99], 0.006);
+    skirtLines(c, 'ink', tails, [BACK - 0.62, BACK + 0.62, BACK - 1.3, BACK + 1.3], [0.06, 0.7]);
+    // the waist seam, and a half belt buttoned across the back
+    band(c, 'main', 'torso', t.m('waist', -0.042), t.m('waist', -0.006), O - 0.0015, 0.003, { theta: open });
+    band(c, 'trim', 'torso', t.m('waist', -0.05), t.m('waist', 0.0), O, 0.0055, { theta: [BACK - 0.85, BACK + 0.85], cols: 14 });
+    for (const s of [1, -1]) buttons(c, 'buttons', t.m('waist', -0.025), t.m('waist', -0.025), 1, BACK + s * 0.7, O + 0.0055, 0.009);
+    buttons(c, 'buttons', t.m('waist', 0.03), t.m('chest', -0.02), 3, FRONT + gap + 0.09, O + 0.001, 0.009);
+    // a deep pocket on each hip under a flap, sewn on: its sides and its foot are seams
+    for (const s of [1, -1]) {
+      const a = FRONT + s * 0.98;
+      skirt(c, 'trim', { ...tails, theta: [a - 0.31, a + 0.31], range: [0.15, 0.2], extra: 0.0035, lip: 0, cols: 6 });
+      skirt(c, 'ink', { ...tails, theta: [a - 0.29, a + 0.29], range: [0.33, 0.337], extra: 0.0015, lip: 0, cols: 6 });
+      skirtLines(c, 'ink', tails, [a - 0.29, a + 0.29], [0.2, 0.335], 0.004);
+    }
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.035), c.t.torso.m('collar', -0.025)), ...armCover(c.t.armL.m('wrist', -0.012))],
+});
+
 // ---- armour -------------------------------------------------------------------------
 
 registerPart({

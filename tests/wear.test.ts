@@ -64,18 +64,24 @@ describe('condition', () => {
 
   // cloth tears in these slots; everything else only fades, so one torn build of each is enough
   const TEARS = ['top', 'bottom', 'cape'];
+  // A test has 60 s, and a slot has as many parts as the wardrobe has grown to: a slot that tears is built in runs
+  // of a dozen parts, a test each, so that a new garment is a little more of one test and not the end of one.
+  const RUN = 12;
   for (const slot of SLOTS) {
-    it(`every ${slot} builds worn out`, () => {
-      const tears = TEARS.includes(slot);
-      for (const [i, part] of listParts(slot).entries()) {
-        // what tears is built torn on the usual body and ragged on a big or a small one in turn; of what only fades, every third part
-        if (!tears && i % 3) continue;
-        for (const [condition, bodyName] of tears ? ([['torn', 'default'], ['ragged', i % 2 ? 'largest' : 'chibi']] as const) : ([['torn', 'default']] as const)) {
-          const f = new Flexoid({ body: BODIES[bodyName], parts: { [slot]: part.id }, condition });
-          check(f, `${condition} ${slot}/${part.id} on ${bodyName}`);
-          f.dispose();
+    const tears = TEARS.includes(slot), parts = [...listParts(slot).entries()];
+    for (let from = 0; from < parts.length; from += tears ? RUN : parts.length) {
+      const run = tears ? parts.slice(from, from + RUN) : parts;
+      it(`every ${slot} builds worn out${tears && parts.length > RUN ? `, ${from + 1} to ${from + run.length}` : ''}`, () => {
+        for (const [i, part] of run) {
+          // what tears is built torn on the usual body and ragged on a big or a small one in turn; of what only fades, every third part
+          if (!tears && i % 3) continue;
+          for (const [condition, bodyName] of tears ? ([['torn', 'default'], ['ragged', i % 2 ? 'largest' : 'chibi']] as const) : ([['torn', 'default']] as const)) {
+            const f = new Flexoid({ body: BODIES[bodyName], parts: { [slot]: part.id }, condition });
+            check(f, `${condition} ${slot}/${part.id} on ${bodyName}`);
+            f.dispose();
+          }
         }
-      }
-    });
+      });
+    }
   }
 });

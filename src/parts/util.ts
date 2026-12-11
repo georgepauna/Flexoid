@@ -673,13 +673,15 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
       for (let i = 0; i < BONE_COUNT; i++) _s[i] = lerp(_s[i], _sb[i], lies);
     }
     if (o.sweep) {
-      // what the legs had of the front goes to the bone on this side's thigh, by the angle round that thigh: all of
+      // what the thighs had of the front goes to the bone on this side's thigh, by the angle round that thigh: all of
       // it from just behind the side seam forward, so it slides round as one piece, and a narrow strip behind that
       // to stretch. At rest the bone is the thigh, so the front follows its own leg; near the waist the hips keep
-      // what they had.
+      // what they had. What hangs below the knee stays on the hem's bone: a front that reaches the calf is on the
+      // shin there like the rest of the cloth, and hangs from the knee of a leg that is bent; on the thigh's bone it
+      // stood out ahead of a seated knee as a board.
       const front = o.sweep * smoothstep(-0.5, -0.08, Math.atan2(p.z, Math.abs(p.x) - d.hipX));
       let legs = 0;
-      for (const n of ['LeftUpperLeg', 'RightUpperLeg', 'LeftHem', 'RightHem'] as const) {
+      for (const n of ['LeftUpperLeg', 'RightUpperLeg'] as const) {
         legs += _s[BONE_INDEX[n]];
         _s[BONE_INDEX[n]] *= 1 - front;
       }

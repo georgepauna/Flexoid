@@ -1380,6 +1380,27 @@ A slot, `ears`, with three parts: `stud`, `hoop` and `drop`. `docs/for-raizen/ea
 
 **What it does not do.** Nothing swings: a hoop and a drop are stiff on the head and tip with it. One kind for both ears, and one jewel an ear. Hair that covers the ears covers them (`long`, `bob`); a ponytail's side wisps hang through a hoop. Only what says it covers the ears takes them off: a beanie or a cap leaves them. A drop can touch a high scarf. Other small things (a pendant, a ring on a hat band) are still thinned by cost and do not use the new rule yet.
 
+### Your second note of 2026-12-11: a duster coat (item 5)
+
+A top, `duster`, and a change under it to every open coat that is long. `docs/for-raizen/duster.png` has it from round about, beside the long coat, on a woman and a child, torn, in `Walk`, `Run`, `Sit`, `Crouch`, with a hand at the trouser pocket under it, and in other colours over cargo trousers.
+
+![The duster: front, side, back; the long coat for length; a woman, a child; torn; Walk, Run, Sit from two sides, Crouch; a hand to the pocket under it; dark, with a gun belt and a hat](for-raizen/duster.png)
+
+```ts
+{ parts: { top: 'duster', bottom: 'jeans', boots: 'cowboy' } }
+{ parts: { top: { id: 'duster', colors: { main: '#5a5046', trim: '#2e2a26' } } } }
+```
+
+- **What it is.** A long, light coat of canvas to the middle of the calf, open in front over a shirt, with a broad turned-down collar, cuffs, three buttons, a deep pocket under a flap on each hip, a half belt buttoned across the back and the line of a rider's vent below it. For `historic`, `modern` and `wasteland`; by chance on travellers, rogues and labourers.
+- **Channels.** `main` the canvas, `trim` the collar, cuffs and flaps, `shirt`, `buttons`, and the drawn seams.
+- **Against `coat`.** 19 cm longer on the usual body (the coat ends at the knee), lighter: it goes with the legs where the coat is a little stiff, its fronts stand further apart, and it has fewer folds. It falls from the belt in one line by the same means as the coat.
+- **It is a coat to the rest.** Tags `outer`, `open`, `skirted`, `swept`: an inside pocket each side (`CoatPocketTake`), its front held back off a trouser pocket, a holster or a scabbard by the clips that go there, a belt over it, trousers' hip pockets left undrawn under it.
+- **`Sit`.** The fault was in how an open coat's fronts are hung, and showed only now that one reaches below the knee: all of a front was on the bone a hand sweeps it back by, which is on the thigh, so on a seated figure what was below the knee stood straight out ahead of it. Below the knee a front is now on the hem's bones, like the rest of a long skirt, and hangs from the knee. The long coat and the lab coat end at the knee and look as they did.
+
+**Tested:** it builds on every body and worn out with the other tops. Of its fronts from 15 cm under the knee down, every vertex has more than 0.7 of its weight on the hem's bones and under 0.25 on the swept bone, and in `Sit` at 1 s every one of them is at least 5 hundredths of the body's size lower than the knee joint, on the usual body, a child, a heavy one and a woman. With the lab coat and the long coat it goes through the test of swept fronts: back 100° to 120° for the trouser pocket, 50° to 70° for the seat pocket, 140° to 160° for the holster, hanging again at the end, the other front still, and nothing moved by `Walk`, `Sit` or `Wave`.
+
+**What it does not do.** Nothing knows the seat: the back of the coat goes under the thighs and hangs behind the calves through the front edge of the chair, and the fronts hang down through its sides. The vent is a drawn line, so the back does not part over a saddle. In a high kick the front is one sheet from the lifted thigh across to the standing leg. Swept back for a pocket, the lower front lags behind the part that is held and drapes from it. No cape over the shoulders and no leg ties.
+
 ### From the library session — open
 
 Nothing open. The three numbers asked for on 2026-12-09 came with your brief of 2026-12-10 (its section 7), from an AYN Thor at `09c4b46`, people packed at level 2 and led at 15 places a second: `fromGameData(unpackGame(bytes))` 0.9 to 2.3 ms a person by median (8.5 to 9.5 ms the first of a run); first `play` of `Walk` 2.3 to 3.0 ms with its own clips and 0.4 to 0.5 ms with `clipsFrom`, of `Talk` 7.4 to 8.3 ms against 0.2 ms, of `Sit` 9.1 to 12.7 ms either way (each body's own bake); 6, 12 and 20 led figures at 60 frames a second, 1.1, 1.9 and 2.8 ms of script a frame, planted feet sliding 13 to 15 cm/s by your measure against 37 to 40 on baked bodies. What follows from them: the far mode (1 above) for the script, and a person's seated clips beside its pack (7 above) for `Sit`.
@@ -1450,3 +1471,4 @@ Nothing open. The three numbers asked for on 2026-12-09 came with your brief of 
 - 2026-12-11, seventh round: item 11 of your second note, on `main` with release `preview-34`. A prop `scanner`, a lit screen on a ribbed grip, read with `ReadGauge` (`propsFor('ReadGauge', { prefer: ['scanner'] })`), its screen where the gauge has its dial. Thirty props. Not made: a clip of its own that sweeps it over a thing.
 - 2026-12-11, eighth round: item 9 of your second note, on `main` with release `preview-35`. `CarryCrook`: the basket by its hoop in the crook of the elbow, a stance and a gesture of the right arm; the basket is in no hand but hangs from the forearm (`ClipProp.borne` with `hangs`, `hangPlumb` with a place for a mixer of your own). 199 clips.
 - 2026-12-11, ninth round: item 1 of your second note, on `main` with release `preview-36`. A slot `ears` with `stud`, `hoop` and `drop` (metal on `main`, stone on `stone`; `variant: 'left'` or `'right'` for one ear); in game builds a stud is there at level 1 and falls away after, a hoop and a drop stay as a few triangles to level 2 (`GameOptions.smallest`). 23 slots, 308 parts.
+- 2026-12-11, tenth round: item 5 of your second note, on `main` with release `preview-37`. A top `duster`: a long light coat to the middle of the calf, open in front, for `historic`, `modern` and `wasteland`; the fronts of an open coat hang from the knee below it, so it sits. 309 parts.

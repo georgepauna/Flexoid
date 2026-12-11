@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AnimationClip, AnimationMixer, Box3, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
+import { AnimationClip, AnimationMixer, Box3, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '../src/node';
 import { BONE_NAMES, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLIP_INFO, ClipName, describeCatalogue, exportClips, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, getPart, gripFrame, HandGrip, handSize, HELPER_BONES, HUNG, isHanded, ITEM, itemHand, listParts, makeProp, marksPassed, mirrorCarry, SLEEVED, SlotId, SLOTS, validateConfig } from '../src';
@@ -882,6 +882,34 @@ describe('things kept on the body', () => {
     }
   });
 
+  it('leaves the front of a coat that reaches the calf to the shin below the knee: seated, it hangs from the knee', () => {
+    for (const who of [{}, { age: 'child' }, { build: 'heavy' }, { frame: 'feminine' }] as FlexoidConfig[]) {
+      const f = new Flexoid({ ...who, parts: { top: 'duster', bottom: 'jeans' } }, { faceResolution: 64 }), K = f.rig.K, what = JSON.stringify(who);
+      const m = f.getMeshes('top').find((x) => x.name === 'top_main') as SkinnedMesh;
+      const p = m.geometry.getAttribute('position'), si = m.geometry.getAttribute('skinIndex'), sw = m.geometry.getAttribute('skinWeight');
+      // the cloth of the fronts from 15 cm under the knee down: on the hem's bones, with the fifth a thigh has of it there on the bone a hand sweeps
+      const low: number[] = [], kneeY = world(f.bones.LeftLowerLeg).y;
+      for (let i = 0; i < p.count; i++) {
+        if (p.getY(i) > kneeY - 0.15 * K || p.getZ(i) < 0.03 * K) continue;
+        low.push(i);
+        let hem = 0, skirt = 0;
+        for (let k = 0; k < 4; k++) {
+          const bone = BONE_NAMES[si.getComponent(i, k)];
+          if (bone.endsWith('Hem')) hem += sw.getComponent(i, k);
+          if (bone.endsWith('Skirt')) skirt += sw.getComponent(i, k);
+        }
+        expect(hem, `${what}: on the hem's bone`).toBeGreaterThan(0.7);
+        expect(skirt, `${what}: and little on the thigh's`).toBeLessThan(0.25);
+      }
+      expect(low.length, what).toBeGreaterThan(30);
+      // seated, all of it is under the knee: on the thigh's bone it stood out ahead of the knee, as high as the thigh
+      at(f, 'Sit', 1);
+      const knee = world(f.bones.LeftLowerLeg).y, v = new Vector3();
+      for (const i of low) expect((m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).y - knee) / K, `${what}: under the seated knee`).toBeLessThan(-0.05);
+      f.dispose();
+    }
+  });
+
   it('holds the front of an open coat back off the pocket or the holster under it, and lets it fall again', () => {
     const skirts = ['LeftSkirt', 'RightSkirt'] as const;
     /** How much of a slot's cloth each of the two bones under a coat's fronts carries, and on which side of the body. */
@@ -908,7 +936,7 @@ describe('things kept on the body', () => {
       for (const b of skirts) expect(turn(f, b), `${top}: ${b} stays`).toBeLessThan(0.01);
       f.dispose();
     }
-    for (const top of ['labcoat', 'coat']) for (const who of [{}, { age: 'child' }, { build: 'heavy' }] as FlexoidConfig[]) {
+    for (const [top, who] of [...['labcoat', 'coat'].flatMap((top) => [{}, { age: 'child' }, { build: 'heavy' }].map((who) => [top, who])), ['duster', {}]] as [string, FlexoidConfig][]) {
       const f = new Flexoid({ ...who, parts: { top, bottom: 'jeans', belt: 'gunbelt' } }, { faceResolution: 64 });
       const what = `${top} ${JSON.stringify(who)}`;
       const on = onSkirts(f);
