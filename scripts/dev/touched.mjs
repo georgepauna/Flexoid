@@ -43,7 +43,7 @@ const AREAS = [
   [/^src\/game\/props\.ts$/, ['game: a pack of props']],
   [/^src\/game\/(?!props\.ts)|^src\/worker\.ts$/, ['game', 'export: export', 'limbs: a limb missing: is a game build']],
   // clips, and what is laid over them
-  [/^src\/anim\/(clips|chores|combat|moves|social|story|pose|fit|motion|gait|manner)\.ts$/, ['animation', 'limits', 'face: the face a clip asks for', 'cloth: cloth that hangs from the hips, where the thighs are lifted under it']],
+  [/^src\/anim\/(clips|chores|combat|moves|social|story|pose|fit|motion|gait|manner)\.ts$/, ['animation', 'limits', 'face: the face a clip asks for', 'cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: goes into a place on one side']],
   [/^src\/anim\/aid\.ts$|^scripts\/dev\/aid\.ts$/, ['limbs: a limb missing']],
   [/^src\/anim\/contact\.ts$/, ['animation: somewhere to sit', 'animation: the moments of a clip']],
   [/^src\/anim\/face\.ts$/, ['face']],

@@ -23,6 +23,7 @@ import './ranged';
 import './play';
 import './tech';
 import './study';
+import './loads';
 
 export * from './base';
 export { BOTTLE, DATAPAD, GAUGE, GRAINSACK, SCANNER, TELESCOPE } from './house';
@@ -31,6 +32,7 @@ export { collar, haft, WATERINGCAN } from './field';
 export { bound, PISTOL, RIFLE } from './arms';
 export { MAGNIFIER, SYRINGE } from './study';
 export { BINOCULARS } from './quest';
+export { CRATE } from './loads';
 
 export const PROP_IDS = [...DEFS.keys()];
 

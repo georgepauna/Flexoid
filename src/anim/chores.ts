@@ -39,6 +39,8 @@ export const SACK_STANDS: ClipPlace = { thing: 'floor: the sack stands here befo
  * arm through it (the basket's own x along the forearm), let hang from there.
  */
 export const BASKET_BORNE = { prop: 'basket' as const, bone: 'RightLowerArm' as const, spot: 'crook', at: [-0.07, 0, 0] as V3, up: [0, -0.63, 0.77] as V3, fwd: [0, -0.77, -0.63] as V3, hangs: true as const };
+/** The crate of `Carry` on the chest: its foot, between the palms. */
+export const CRATE_BORNE = { prop: 'crate' as const, bone: 'Chest' as const, spot: 'foot', at: [0, -0.22, 0.27] as V3, up: [0, 1, 0] as V3, fwd: [0, 0, 1] as V3 };
 export const SACK_BORNE = { prop: 'grainsack' as const, bone: 'Chest' as const, spot: 'foot', at: [0.01, -0.43, 0.25] as V3, up: [0, Math.cos(9 * DEG), -Math.sin(9 * DEG)] as V3, fwd: [0, Math.sin(9 * DEG), Math.cos(9 * DEG)] as V3 };
 /** The sack in the fist: upright and turned as told while it swings (`turn`, degrees about its upright), and as the chest has it once it is on the back (`on` 0..1: `SLUNG` in props.ts). */
 /** How far the hips go down to a sack on the floor: its neck is as high for anyone, so the taller the body the further (reference metres). */

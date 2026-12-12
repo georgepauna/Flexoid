@@ -41,6 +41,8 @@ export type PropId =
   | 'handbag' | 'oxybottle' | 'fireaxe' | 'drinkinghorn' | 'flowers' | 'giftbox' | 'keycard' | 'datachip'
   // study.ts
   | 'magnifier' | 'testtube' | 'labflask' | 'medbottle' | 'syringe' | 'scalpel' | 'bandage' | 'herbs' | 'binoculars' | 'compass'
+  // loads.ts
+  | 'parcel' | 'firewood' | 'crate' | 'timber' | 'ropecoil'
   // road.ts, craft.ts
   | 'suitcase' | 'briefcase' | 'shoppingbag' | 'toolbox' | 'jerrycan' | 'umbrella' | 'sledgehammer' | 'screwdriver' | 'saw'
   // food.ts, desk.ts, play.ts, tech.ts

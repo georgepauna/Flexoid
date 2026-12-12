@@ -1122,7 +1122,9 @@ export class Flexoid {
 
   /** Where a clip's thing is borne on this body, if the clip has it borne (`ClipInfo.borne`): the prop's own point at the place, the other way round with the clip. */
   private borneOn(name: ClipName, id: PropId, mirror: boolean): Pick<ClipProp, 'borne'> {
-    const b = CLIP_INFO[name]?.borne, spot = b?.prop === id ? propSpots(id, { hand: handSize(this.rig), body: this.rig.K / 0.9632 })?.[b.spot] : undefined;
+    // (the thing the clip was drawn with, or one that is carried as it is: any the hand takes instead that has the point)
+    const b = CLIP_INFO[name]?.borne, hands = CLIP_INFO[name]?.hands, as = b && (b.prop === id || (['L', 'R'] as const).some((h) => hands?.[h]?.also?.includes(id)));
+    const spot = b && as ? propSpots(id, { hand: handSize(this.rig), body: this.rig.K / 0.9632 })?.[b.spot] : undefined;
     if (!b || !spot) return {};
     const y = new Vector3(...b.up).normalize(), z = new Vector3(...b.fwd).normalize(), q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3().crossVectors(y, z), y, z));
     const s = mirror ? -1 : 1, bone = (mirror ? b.bone.replace('Right', 'Left') : b.bone) as BoneName, turn: [number, number, number, number] = [q.x, s * q.y, s * q.z, q.w];

@@ -589,7 +589,7 @@ describe('things in hands', () => {
     expect(PROP_IDS).toEqual(describeProps().map((p) => p.id));
     expect(describeProps().find((p) => p.id === 'cup')).toMatchObject({ grip: 'handle', fingers: false, channels: { main: { kind: 'metal' } } });
     // what has a bail says that it hangs
-    expect(describeProps().filter((p) => p.hangs).map((p) => p.id)).toEqual(['bucket', 'basket', 'lantern', 'suitcase', 'briefcase', 'shoppingbag', 'toolbox', 'jerrycan', 'handbag', 'oxybottle', 'amphora', 'firstaid']);
+    expect(describeProps().filter((p) => p.hangs).map((p) => p.id)).toEqual(['bucket', 'basket', 'lantern', 'suitcase', 'briefcase', 'shoppingbag', 'toolbox', 'jerrycan', 'handbag', 'oxybottle', 'amphora', 'firstaid', 'ropecoil']);
     // in a colour of the caller's, and the other way round for the other hand
     const colour = (g: Group, name: string) => ((g.getObjectByName(name) as Mesh).material as MeshStandardMaterial).color.getHex();
     expect(colour(makeProp('pen', { colors: { main: '#aa2222' } }), 'pen_main')).not.toBe(colour(makeProp('pen'), 'pen_main'));
@@ -1209,6 +1209,10 @@ describe('things in hands', () => {
       // in both arms it is in no hand: borne on the chest, its foot before the belt and a forearm under it, its tuft under the chin
       const [tied] = f.propsFor('CarryArms', { mirror });
       expect([tied.id, tied.borne?.bone, !!tied.stands], who).toEqual(['grainsack', 'Chest', false]);
+      // so is what is carried as the sack is, and the crate of `Carry`, which is made only when asked for
+      expect(f.propsFor('CarryArms', { mirror, prefer: ['parcel'] }).map((q) => [q.id, q.borne?.bone]), who).toEqual([['parcel', 'Chest']]);
+      expect(f.propsFor('Carry', { mirror }).length, who).toBe(0);
+      expect(f.propsFor('Carry', { mirror, prefer: ['crate'] }).map((q) => [q.id, q.borne?.bone]), who).toEqual([['crate', 'Chest']]);
       f.propAt(tied, 1);
       expect(tied.object.parent).toBe(f.getBone('Chest'));
       expect(f.holding(tied.hand)).toBeNull();

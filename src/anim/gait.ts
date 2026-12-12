@@ -136,7 +136,8 @@ export interface ClipInfo {
   /**
    * A thing the clip is drawn with that is in no hand: borne on a bone, both arms round it (a sack against the belly).
    * The prop's point `spot` (`propSpots`) is at `at` in the bone's frame (reference metres, x to the left), its +Y along
-   * `up` and its +Z along `fwd`. `Flexoid.propsFor(name)` gives it with where it is on this body (`ClipProp.borne`).
+   * `up` and its +Z along `fwd`. `Flexoid.propsFor(name)` gives it with where it is on this body (`ClipProp.borne`),
+   * and so any other thing the clip's hand takes (`also`) that has a point of that name: a parcel for the sack.
    * `hangs`: it hangs from that place by a hoop or a bail (a basket in the crook of an elbow): `up` and `fwd` are how
    * it is turned before it is let hang, and every frame it is turned from there the shortest way to have its +Z
    * straight down, its `spot` kept at `at`. A bone of the right arm is the left one's for a clip played mirrored.

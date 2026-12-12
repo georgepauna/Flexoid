@@ -474,7 +474,7 @@ reg({
 });
 
 /** The lines a sack is drawn on, as it lies on the one who carries it (x to the left, y up, z ahead, from the fist), and the turn into the grip. */
-function sackLines(k: number) {
+export function sackLines(k: number) {
   const G = xf([0, 0, 0], [Math.PI / 2 - SLUNG, 0, 0]);
   const D = (x: number, y: number, z: number) => new Vector3(x, y, z).applyMatrix4(G);
   // the shoulder joint from the fist, the top of the shoulder the neck lies on, and the back the sack lies against

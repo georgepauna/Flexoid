@@ -13,7 +13,7 @@ import type { PropId } from '../props';
 import { pulse, STORY, swung, weigh } from './story';
 import { MOVES } from './moves';
 import { SOCIAL } from './social';
-import { BASKET_BORNE, CHORES, deskAt, PAIL, SACK_BORNE, SACK_SHOULDER, SACK_STANDS, SACK_TIMES, SACK_TUGGED, WORKPLACES as PLACED } from './chores';
+import { BASKET_BORNE, CHORES, CRATE_BORNE, deskAt, PAIL, SACK_BORNE, SACK_SHOULDER, SACK_STANDS, SACK_TIMES, SACK_TUGGED, WORKPLACES as PLACED } from './chores';
 import { COMBAT, track } from './combat';
 import { flight, GRAVITY, LEG, settle } from './weight';
 import { HANDLE } from './handle';
@@ -416,15 +416,15 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Write: { R: of('pen', item('pen or pencil, in the fingertips with its point down'), 'quill'), L: fixed('the paper, held flat on the desk') },
   TakeNotes: { L: of('board', item('clipboard, pad or slate, lying on the open hand: its back on the palm (1.8 cm under the grip point), its face to the grip\'s +Z and 1 cm under the point, its top to +Y, the hand under its left half'), 'slate', 'datapad'), R: of('pen', item('pen or pencil, in the fingertips with its point down')) },
   Lever: { R: of('prybar', handle('pry bar or iron bar, by its end with the hand on top of it: the claw 72 cm out past the thumb and turned up, to the back of the hand')), L: second('the bar, a forearm along it from the other fist') },
-  CarryHung: { R: { ...of('bucket', handle('a pail, a basket, a lantern or a kettle by the bail or the handle over its top: it hangs straight down from the fist'), 'basket', 'lantern', 'kettle', 'suitcase', 'briefcase', 'shoppingbag', 'toolbox', 'jerrycan', 'amphora', 'firstaid', 'handbag', 'oxybottle'), hangs: true } },
+  CarryHung: { R: { ...of('bucket', handle('a pail, a basket, a lantern or a kettle by the bail or the handle over its top: it hangs straight down from the fist'), 'basket', 'lantern', 'kettle', 'suitcase', 'briefcase', 'shoppingbag', 'toolbox', 'jerrycan', 'amphora', 'firstaid', 'handbag', 'oxybottle', 'ropecoil'), hangs: true } },
   CarryCrook: { R: of('basket', second('a basket by its hoop in the crook of this elbow: it is in no hand but hangs from the forearm (`ClipInfo.borne`, `ClipProp.borne`), the hand loosely shut before the ribs')) },
-  CarryArms: { R: of('grainsack', second('a tied sack in both arms against the belly: it is in no hand but borne on the chest (`ClipInfo.borne`, `ClipProp.borne`), this arm round its side')), L: second('the sack: this forearm under its foot') },
+  CarryArms: { R: of('grainsack', second('a tied sack in both arms against the belly: it is in no hand but borne on the chest (`ClipInfo.borne`, `ClipProp.borne`), this arm round its side'), 'parcel', 'firewood'), L: second('the sack: this forearm under its foot') },
   SetDownPail: { R: { ...of('bucket', handle('the pail of `CarryHung`, by its bail: stood down beside the foot on that side (`ClipInfo.world`), and the hand off it')), hangs: true, to: PAIL.leave } },
   TakeUpPail: { R: { ...of('bucket', handle('a pail that stands beside the foot on that side (`ClipInfo.world`), by its bail: taken up to hang from the fist, where `CarryHung` has it')), hangs: true, from: PAIL.take } },
   ShoulderSack: { R: { ...of('sack', handle('a sack that stands on the floor before the feet (`ClipInfo.world`), by its neck: swung up round the side of that arm onto the shoulder, where `CarryShoulder` has it')), from: SACK_TIMES.take } },
   SetDownSack: { R: { ...of('sack', handle('the sack off the shoulder: swung down round the side of that arm and stood on the floor before the feet (`ClipInfo.world`)')), to: SACK_TIMES.leave } },
   TugSack: { R: of('grainsack', fixed('a tied sack that stands on the floor before the feet (`ClipInfo.world`): a fistful of the cloth of its shoulder, hauled at; the sack stays where it is')) },
-  CarryShoulder: { R: of('sack', handle('a sack slung over the shoulder, by its gathered neck: the neck goes back over the shoulder past the thumb, the sack lies on the back')) },
+  CarryShoulder: { R: of('sack', handle('a sack slung over the shoulder, by its gathered neck: the neck goes back over the shoulder past the thumb, the sack lies on the back; or a length of timber on the shoulder, the fist round it'), 'timber') },
   Prune: { R: of('shears', handle('pruning shears, the blades out past the thumb and across what is cut, 8 cm from the fist')), L: fixed('the shoot that is cut, taken by its tip, nearer than the cut; the cutting goes with the hand and is dropped') },
   ReadGauge: { R: of('gauge', handle('hand gauge, meter or scanner, by its grip: the dial or the screen 11 cm out past the thumb, its face to the reader'), 'scanner') },
   Examine: { R: of('magnifier', handle('magnifying glass, or a vial or a flask held up to the light: what is looked at 10 cm out past the thumb and turned to the eye'), 'testtube', 'labflask', 'potion', 'medbottle') },
@@ -470,7 +470,7 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   PullLever: { R: fixed('lever or bell rope, from above the shoulder down to the hip') },
   Type: both(fixed('keyboard or console')),
   Search: both(fixed('chest or bag being gone through')),
-  Carry: both(second('load carried against the belly: hang it on the Chest bone')),
+  Carry: { R: { ...second('load carried against the belly, a palm flat on each end: hang it on the Chest bone, or ask for the crate, which is borne there (`ClipInfo.borne`)'), also: ['crate'] }, L: second('load carried against the belly: the other end') },
   Push: both(fixed('what is pushed')),
   Pull: both(fixed('rope or handle')),
   Drive: both(fixed('steering wheel')),
@@ -499,6 +499,7 @@ DEFS.SetDownPail.world = DEFS.TakeUpPail.world = PLACED.SetDownPail();
 DEFS.OfferCup.world = PLACED.OfferCup();
 DEFS.CarryArms.borne = SACK_BORNE;
 DEFS.CarryCrook.borne = BASKET_BORNE;
+DEFS.Carry.borne = CRATE_BORNE;
 // and two are posed to things of their own size that are in the hands, with no place in the world to name
 for (const name of ['Dig', 'Pour', 'CarryHung', 'CarryCrook', 'Spyglass', 'Binoculars', 'Swig', 'CarryArms'] as const) DEFS[name].sized = true;
 for (const name of ['Spyglass', 'Binoculars', 'Facepalm'] as const) DEFS[name].toEye = true;
