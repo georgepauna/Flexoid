@@ -4,6 +4,7 @@ import { themed } from './types';
 import { BACK, band, FRONT, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, skirt, skirtLines, strokes, torsoEase, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bodyLines, bustLines, Fit, fitted, fittedSleeves, Line, neckline, strapLine, torsoCover } from './tops';
 import { dome, gapOf, lineOf } from './hats';
+import { coatCovers, longCoat } from './casual';
 
 const registerPart = themed('scifi');
 
@@ -349,6 +350,122 @@ registerPart({
   covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.03), c.t.torso.m('collar', -0.02)), ...armCover(c.t.armL.m('wrist', 0.008))],
 });
 
+registerPart({
+  id: 'corpsuit',
+  slot: 'top',
+  label: 'Corporate suit',
+  about: 'A dark jacket to the hip cut close, shut slantwise from the right of a tall stand collar to the left hip under a piped edge with three lit studs, the mark of the house on the breast: somebody on the forty-first floor, a negotiator, a clean kind of threat.',
+  walks: ['gentry', 'learned', 'townsfolk'],
+  tags: ['outer', 'skirted', 'longsleeve'],
+  channels: { main: { label: 'Suit', color: '#22252b' }, trim: { label: 'Piping & mark', color: '#8d9399', kind: 'metal' }, glow: { ...GLOW, label: 'Studs' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer - 0.004;
+    const neck: Line = (th) => t.m('neckBase', 0.006 - 0.006 * near(th, FRONT, 0.3));
+    const { fit, shape, waist, sl } = longCoat(c, { length: 0.12, flare: 0.03, neck, O });
+    // the collar: tall, open two fingers at the throat, piped along its top
+    const cth = (f: number) => FRONT + 0.14 + (TAU - 0.28) * f, ctop = (th: number) => Math.min(1, neck(th) + 0.05 / L);
+    c.loft('main', 'torso', { from: (th) => neck(th) - 0.008 / L, to: ctop, theta: [cth(0), cth(1)], steps: 5, cols: 30, lipEnd: 0.004, offset: (k) => O - 0.001 - 0.005 * k });
+    if (!c.ragged) piping(c, 'trim', 'torso', (f) => [ctop(cth(f)), cth(f)], O - 0.0055, 0.0022, 30, 4);
+    // the closing: slantwise over the chest and straight down the skirt from where it meets the waist
+    const a0 = FRONT - 0.22, a1 = FRONT + 0.5, y0 = neck(a0) - 0.012 / L, at = (f: number): [number, number] => [lerp(y0, waist, f), lerp(a0, a1, f)];
+    piping(c, 'trim', 'torso', at, O + 0.0006, 0.003, 24, 4);
+    skirt(c, 'trim', { ...shape, theta: [a1 - 0.025, a1 + 0.025], range: [0, 0.98], extra: 0.002, lip: 0, cols: 1 });
+    for (const f of c.torn ? [0.25] : [0.25, 0.5, 0.75]) rivets(c, 'glow', 'torso', at(f)[0], [at(f)[1] + 0.11], O + 0.004, 0.009);
+    // a welt pocket either side, and the mark
+    for (const s of [1, -1]) strokes(c, 'ink', 'torso', O + 0.001, [[waist + 0.034 / L, waist + 0.03 / L, FRONT + s * 0.78, FRONT + s * 1.18]], { taper: false, width: 0.002 });
+    patch(c, 'trim', 'torso', t.m('chest', 0.03), t.m('chest', 0.052), FRONT + 0.52, FRONT + 0.74, () => O, 0.002, 2);
+    bustLines(c, 'ink', fit);
+    bodyLines(c, 'ink', fit, waist + 0.02 / L, { front: 0 });
+    skirtLines(c, 'ink', shape, [BACK], [0.1, 0.9]);
+    c.sides((side) => {
+      const w = arm.m('wrist', -0.012);
+      band(c, 'trim', c.tube('arm', side), w - 0.012 / AL, w + 0.002 / AL, sl(0, w) + 0.0004, 0.002);
+    });
+  },
+  covers: coatCovers,
+});
+
+registerPart({
+  id: 'lighthoodie',
+  slot: 'top',
+  label: 'Light-strip hoodie',
+  about: 'A dark hooded top with a line of light sewn round the hem, down the outside of each sleeve and round the edge of the hood that lies on the back: a street after rain, a courier who wants to be seen, a kid who does not.',
+  walks: ['townsfolk', 'rogue', 'performer', 'traveller'],
+  tags: ['outer', 'ease', 'thicksleeves'],
+  channels: { main: { label: 'Fleece', color: '#26282e', kind: 'knit' }, trim: { label: 'Ribbing & cords', color: '#3a3d45', kind: 'knit' }, glow: { ...GLOW, label: 'Light strips', color: '#ff4fd8' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer;
+    const neck = neckline(c, 0.01), hem = t.m('hips', 0.0), hemTop = t.m('hips', 0.045), ease = torsoEase(c);
+    const fit: Fit = (th, tt) => O + ease(th, tt) - 0.007 * (1 - smoothstep(hem, hemTop, tt)) + 0.0035 * Math.sin(Math.PI * smoothstep(hemTop, hemTop + 0.07 / L, tt));
+    bodice(c, 'main', hem, neck, (_k, th, tt) => fit(th, tt));
+    band(c, 'trim', 'torso', hem - 0.002, hemTop, O - 0.009, 0.005);
+    // the strips: a dead cell leaves a gap in the one round the hem, and a torn sleeve has lost its own
+    const lit = c.torn ? 0.62 : c.ragged ? 0.86 : 1;
+    piping(c, 'glow', 'torso', (f) => [hemTop + 0.006 / L, FRONT + 0.3 + f * lit * TAU], (th, tt) => fit(th, tt) + 0.004, 0.0055, 44, 4);
+    bodyLines(c, 'ink', fit, hemTop);
+    // the pocket across the belly: its two slanted mouths
+    for (const s of [1, -1]) strokes(c, 'ink', 'torso', (th, tt) => fit(th, tt) + 0.001, [[t.m('hips', 0.06), t.m('waist', 0.0), FRONT + s * 0.62, FRONT + s * 0.36]], { taper: false, width: 0.002 });
+    const wrist = arm.m('wrist', -0.01);
+    const sl = fitted(c, O - 0.003, { tight: 0.0035, slack: 0.006, folds: 0.004 });
+    fittedSleeves(c, 'main', wrist, sl, { ink: 'ink', neck });
+    c.sides((side, sgn) => {
+      const tube = c.tube('arm', side);
+      band(c, 'trim', tube, wrist - 0.035 / AL, wrist + 0.002 / AL, sl(0, wrist) - 0.001, 0.004);
+      if (!(c.torn && sgn < 0)) strokes(c, 'glow', tube, (th, tt) => sl(th, tt) + 0.0055, [[arm.m('shoulder', 0.03), wrist - 0.045 / AL, 90 * DEG, 90 * DEG]], { taper: false, width: 0.007, n: 18 });
+    });
+    // the hood, down: a fat roll round the back of the neck, lit along its edge, and the two cords
+    const hth = (f: number) => FRONT + 0.45 + (TAU - 0.9) * f;
+    c.loft('main', 'torso', { from: (th) => neck(th) - (0.02 + 0.1 * Math.pow(near(th, BACK, 1.1), 1.4)) / L, to: (th) => neck(th) + 0.018 / L, theta: [hth(0), hth(1)], steps: 6, cols: 36, offset: (k, th) => O + 0.004 + (0.012 + 0.016 * near(th, BACK, 1.3)) * Math.sqrt(Math.max(0, Math.sin(Math.PI * k))) });
+    piping(c, 'glow', 'torso', (f) => [neck(hth(f)) - (0.045 * Math.pow(near(hth(f), BACK, 1.1), 1.4)) / L, hth(f)], (th) => O + 0.02 + 0.016 * near(th, BACK, 1.3), 0.0055, 30, 4);
+    for (const s of [1, -1]) strokes(c, 'trim', 'torso', O + 0.004, [[neck(FRONT + s * 0.3) - 0.005 / L, neck(FRONT + s * 0.3) - (0.09 - 0.012 * s) / L, FRONT + s * 0.2, FRONT + s * 0.16]], { taper: false, width: 0.0022 });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.01), c.t.torso.m('collar', -0.03)), ...armCover(c.t.armL.m('wrist', -0.01))],
+});
+
+registerPart({
+  id: 'asymcoat',
+  slot: 'top',
+  label: 'Asymmetrical coat',
+  about: 'A coat cut on the slant: to the thigh on the right and to the calf on the left, where a long panel hangs from the hip, shut far over to one side by three buckled straps under a collar that stands to the jaw: a fixer, a duellist of the lower city, somebody who is paid to be remembered.',
+  walks: ['rogue', 'gentry', 'traveller', 'performer'],
+  tags: ['outer', 'skirted', 'thicksleeves'],
+  channels: { main: { label: 'Coat', color: '#3a2f3f' }, trim: { label: 'Straps, collar & panel edge', color: '#17151a', kind: 'leather' }, buckle: { label: 'Buckles', color: '#b9b4a8', kind: 'metal' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer;
+    const neck: Line = (th) => t.m('neckBase', 0.004 - 0.01 * near(th, FRONT, 0.4));
+    const { fit, shape, waist, sl } = longCoat(c, { length: 0.3, flare: 0.09, neck, O });
+    // the long side: a panel from the front of the left hip round to the middle of the back, to the calf; rags of it once it is torn
+    const p0 = FRONT + 0.35, p1 = BACK + 0.25, long = { ...shape, hem: c.d.hipY - (c.torn ? 0.48 : 0.66), theta: [p0, p1] as [number, number], extra: 0.003, cols: 20 };
+    skirt(c, 'main', long);
+    if (!c.ragged) skirt(c, 'trim', { ...long, range: [0.95, 1], extra: 0.0045, lip: 0 });
+    skirtLines(c, 'ink', long, [FRONT + 1.1, FRONT + 2.0], [0.5, 0.95]);
+    // the collar: to the jaw on the side the coat shuts from, lower round the other
+    const cth = (f: number) => FRONT - 0.5 + (TAU - 0.35) * f;
+    c.loft('trim', 'torso', { from: (th) => neck(th) - 0.008 / L, to: (th) => Math.min(1, neck(th) + (0.035 + 0.035 * near(th, FRONT - 1.2, 1.6)) / L), theta: [cth(0), cth(1)], steps: 5, cols: 30, lipEnd: 0.005, offset: (k) => O + 0.001 + 0.006 * k * k });
+    // the closing, far over on the wearer's right, and the straps that hold it: each from the edge across the chest to a buckle
+    const edge = FRONT - 0.55, top = neck(edge) - 0.01 / L;
+    ridge(c, 'main', 'torso', waist, top, edge, 0.045, (_k, th, tt) => fit(th, tt), 0.003, 40);
+    skirt(c, 'main', { ...shape, theta: [edge - 0.045, edge + 0.045], range: [0, 0.98], extra: 0.003, lip: 0, cols: 2 });
+    for (const f of c.torn ? [0.2, 0.8] : [0.2, 0.5, 0.8]) {
+      const y = lerp(waist + 0.02 / L, t.m('chest', 0.03), f);
+      band(c, 'trim', 'torso', y - 0.011 / L, y + 0.011 / L, O + 0.0035, 0.003, { theta: [edge - 0.06, FRONT + 0.2], cols: 8 });
+      rivets(c, 'buckle', 'torso', y, [FRONT + 0.12], O + 0.0075, 0.009);
+    }
+    bodyLines(c, 'ink', fit, waist + 0.02 / L, { front: 0 });
+    skirtLines(c, 'ink', shape, [FRONT - 1.5, BACK - 0.4], [0.1, 0.9]);
+    // a strap round the left upper arm, and deep plain cuffs
+    c.sides((side, sgn) => {
+      const tube = c.tube('arm', side), w = arm.m('wrist', -0.012);
+      band(c, 'trim', tube, w - 0.07 / AL, w + 0.002 / AL, sl(0, w) + 0.0004, 0.003);
+      if (sgn > 0 && !c.torn) {
+        band(c, 'trim', tube, arm.m('bicep', -0.012), arm.m('bicep', 0.012), sl(0, arm.m('bicep')) + 0.003, 0.003);
+        rivets(c, 'buckle', tube, arm.m('bicep'), [90 * DEG], sl(0, arm.m('bicep')) + 0.007, 0.007);
+      }
+    });
+  },
+  covers: coatCovers,
+});
+
 /** People of the ships, the stations and the streets under them. */
 export const FUTURE_PRESETS: Record<string, FlexoidConfig> = {
   // has the watch, and has had it for three days
@@ -386,6 +503,32 @@ export const FUTURE_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#6a4630', hair: '#16110e', eyes: '#3a2a1c' },
     face: { brows: 'thick', eyes: 'narrow', mouth: 'frown', stubble: 'heavy', lines: 'light' },
     parts: { hair: 'buzz', glasses: 'cybervisor', top: 'tacvest', bottom: 'techpants', boots: 'magboots', gloves: 'fingerless', hip: 'blaster', belt: 'techbelt', arms: 'wristcomp' },
+  },
+  // owns the building, and the one you can see from it
+  Executive: {
+    features: 'fine',
+    frame: 'feminine',
+    build: 'slight',
+    colors: { skin: '#e8c9a8', hair: '#17151a', eyes: '#4a6a7a' },
+    face: { lashes: 'full', brows: 'thin', mouth: 'neutral' },
+    parts: { hair: 'bob', top: 'corpsuit', bottom: { id: 'slacks', colors: { main: '#22252b' } }, boots: 'ankle', hip: 'datapad' },
+  },
+  // nine deliveries a night, and never the same way twice
+  Streetkid: {
+    features: 'round',
+    build: 'slight',
+    colors: { skin: '#a8714a', hair: '#1c1512', eyes: '#3a2618' },
+    face: { brows: 'soft', mouth: 'smile' },
+    condition: 'worn',
+    parts: { hair: 'short', hat: { id: 'beanie', colors: { main: '#3a3d45' } }, top: 'lighthoodie', bottom: 'cargo', boots: 'combat', hip: 'pouches' },
+  },
+  // knows a man who knows a man; is usually both of them
+  Fixer: {
+    features: 'lean',
+    build: 'athletic',
+    colors: { skin: '#c9966a', hair: '#d8d4cc', eyes: '#8a6a2a' },
+    face: { brows: 'thin', eyes: 'narrow', mouth: 'smile', stubble: 'light' },
+    parts: { hair: 'quiff', glasses: 'visor', top: 'asymcoat', bottom: { id: 'slacks', colors: { main: '#1c1a1f' } }, boots: 'combat', gloves: { id: 'short', colors: { main: '#17151a' } } },
   },
   // has not seen a sky in four years, and has not noticed
   Researcher: {
