@@ -157,7 +157,7 @@ reg({
 reg({
   id: 'pitchfork',
   label: 'Pitchfork',
-  about: 'A hay fork of a metre with three long tines, held by the crossbar at its top as the spade is: hay, straw, dung. `Dig`.',
+  about: 'A hay fork of a metre with three long tines, held by the crossbar at its top as the spade is: hay, straw, dung. `Pitch`, `Dig`.',
   kind: 'tool',
   ages: ['ancient', 'historic', 'modern', 'wasteland'],
   channels: { handle: { label: 'Shaft', color: '#a57a45', kind: 'plastic' }, blade: { label: 'Tines', color: '#6f767c', kind: 'metal' } },

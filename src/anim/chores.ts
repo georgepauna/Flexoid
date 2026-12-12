@@ -1189,6 +1189,58 @@ export const CHORES: Record<string, ClipDef> = {
       };
     })(),
   },
+  Pitch: {
+    label: 'Pitch hay',
+    group: 'Work',
+    duration: 2.4,
+    loop: true,
+    fn: (() => {
+      // a fork of a metre, held as the spade is: where the fist on its crossbar is and where its tines are, in metres
+      // from the figure's place (to its left, up, ahead), round the loop. Run low into the heap ahead; pressed home; the
+      // handle down beside the hip and the load up; swung up over the head and pitched on to the left; and back down
+      const KEYS: [number, V3, V3][] = [
+        [0, [-0.15, 0.98, 0.02], [0.03, 0.4, 0.72]],
+        [0.16, [-0.13, 0.74, 0.16], [0.03, 0.07, 0.9]],
+        [0.25, [-0.13, 0.72, 0.19], [0.03, 0.06, 0.93]],
+        [0.4, [-0.2, 0.74, 0.03], [0.06, 0.8, 0.76]],
+        [0.54, [-0.22, 0.86, 0], [0.2, 1.5, 0.52]],
+        [0.63, [-0.2, 0.98, 0.05], [0.32, 1.84, 0.44]],
+        [0.71, [-0.18, 1.04, 0.1], [0.34, 1.92, 0.52]],
+        [0.87, [-0.16, 1.0, 0.04], [0.12, 1.0, 0.74]],
+      ];
+      const path = (i: 1 | 2) => [0, 1, 2].map((k) => curve(KEYS.map((key) => [key[0], key[i][k]] as [number, number]), true));
+      const top = path(1), tip = path(2);
+      // the other hand, down the shaft: near the top to run it in, well down it to lift and to pitch
+      const apart = curve([[0, 0.3], [0.2, 0.3], [0.4, 0.42], [0.56, 0.46], [0.71, 0.46], [0.87, 0.36]], true);
+      return (p: Pose, _t: number, u: number) => {
+        // the fork is a metre for anyone and the heap lies on the ground: a small body has its hands lower, as high on it as on any
+        const b = clamp(p.size / 0.963, 0.6, 1.12);
+        const ty = tip[1](u) * lerp(1, b, smoothstep(0.2, 0.8, tip[1](u)));
+        const T: V3 = [top[0](u) * b, Math.min(top[1](u) * b, ty + 0.99), top[2](u) * b];
+        const dy = clamp(ty - T[1], -0.98, 0.98);
+        const hx = tip[0](u) - top[0](u), hz = tip[2](u) - top[2](u), h = Math.sqrt(Math.max(0.03, 1 - dy * dy)) / Math.hypot(hx, hz);
+        const D: V3 = unit([hx * h, dy, hz * h]);
+        const k = apart(u);
+        const low: V3 = [T[0] + D[0] * k, T[1] + D[1] * k, T[2] + D[2] * k];
+        const down = pulse(u, 0.04, 0.16, 0.27, 0.42), lift = pulse(u, 0.27, 0.42, 0.5, 0.6), toss = pulse(u, 0.46, 0.63, 0.72, 0.92);
+        // the weight goes into the thrust, comes back under the load and goes up and on with the pitch
+        p.hips(0.02 * toss, -0.06 - 0.12 * down - 0.05 * lift + 0.035 * toss, -0.02 + 0.05 * down - 0.04 * lift + 0.02 * toss, 7 + 20 * down + 5 * lift - 5 * toss, 10 * toss - 4 * down, 0);
+        weigh(p, 0.5 * down - 0.4 * lift + 0.4 * toss);
+        p.spine(9 + 16 * down + 4 * lift - 10 * toss, 14 * toss, 0);
+        p.head(12 - 22 * toss, 16 * pulse(u, 0.56, 0.64, 0.76, 0.9), 0);
+        p.arm('R', { ...REST, shrug: 4 + 4 * down });
+        p.reach('R', { at: at('R', T, p.size), space: 'world', point: 'grip', elbow: [1, -0.3, -0.5], roll: -70 });
+        p.arm('L', { ...REST, shrug: 3 + 8 * toss });
+        p.reach('L', { at: at('L', low, p.size), space: 'world', point: 'grip', elbow: [0.8, -0.6, -0.2], roll: lerp(-60, 40, smoothstep(0.3, 0.5, u) * (1 - smoothstep(0.8, 0.95, u))) });
+        // the crossbar level across the shaft, the thumb to the inside; at the top the tines are turned to shed the load
+        const turn = 0.8 * pulse(u, 0.62, 0.69, 0.75, 0.88);
+        p.grip('R', { fwd: D, up: unit([D[2] + 0.2, turn, -D[0]]), lead: 'fwd' });
+        p.fingers('both', 1);
+        p.foot('L', { x: 0.11, z: 0.14, yaw: 14 });
+        p.foot('R', { x: -0.11, z: -0.12, yaw: 30 });
+      };
+    })(),
+  },
   Wipe: {
     label: 'Wipe',
     group: 'Work',
