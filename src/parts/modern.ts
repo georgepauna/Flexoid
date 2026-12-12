@@ -1123,6 +1123,55 @@ registerPart({
   covers: (c) => B.bootCovers(c, workSpec(c)),
 });
 
+const platformSpec = (c: Ctx): B.BootSpec => ({
+  off: 0.0095,
+  top: Math.min(0.27, c.d.legL * 0.62),
+  sole: 0.064,
+  margin: 0.007,
+  heel: 0.028,
+  arch: 0.014,
+  toe: 'cap',
+  throat: 0.03,
+  shaftOff: (k) => B.SHAFT + 0.002 + 0.004 * (1 - k),
+  crisp: 0.16,
+});
+registerPart({
+  id: 'platforms',
+  slot: 'boots',
+  label: 'Platform boots',
+  about: 'Tall black boots on a slab of sole four fingers thick, ridged round its edge, with a blunt capped toe and four buckled straps up the shaft (the top strap of one is gone when torn). The foot stands in the slab, not on it: the figure is no taller for them.',
+  tags: ['tall'],
+  channels: {
+    main: { label: 'Leather', color: '#1b1b1e', kind: 'leather' },
+    sole: { label: 'Platform', color: '#34343a', kind: 'rubber' },
+    cap: { label: 'Toe cap & counter', color: '#26262b', kind: 'leather' },
+    ridge: { label: 'Ridges', color: '#0f0f11', kind: 'rubber' },
+    strap: { label: 'Straps', color: '#2e2e34', kind: 'leather' },
+    buckle: { label: 'Buckles', color: '#b9bdc4', kind: 'metal' },
+  },
+  build(c) {
+    const s = platformSpec(c);
+    c.sides((side, sgn) => {
+      const sh = B.shoe(c, side, sgn, s);
+      const { leg } = sh;
+      B.upper(sh, 'main', 19);
+      B.sole(sh, 'sole');
+      B.treadBars(sh, 'sole');
+      // the slab is ridged: two lines round it, and a bright welt where the upper sits on it
+      for (const k of [0.38, 0.68]) B.rimLine(sh, 'ridge', 0.0008, (z) => B.soleTop(sh, z) * k, 0.0016);
+      B.welt(sh, 'buckle', 0.0022);
+      B.shaft(sh, 'main', 0, { cols: 14 });
+      B.toeCap(sh, 'cap', 0.124, 0.0024, 22);
+      B.heelCounter(sh, 'cap', 0.005, -0.04);
+      B.shaftBand(sh, 'main', s.top - 0.02, s.top + 0.004, 0.001, 0.005, { steps: 4 });
+      ridge(c, 'cap', leg, leg.m('ankle', -s.top + 0.03), leg.m('ankle', -0.02), BACK, 0.11, (_k, th, t) => B.shaftGap(sh, th, t), 0.0018, 14);
+      const n = 4, undone = c.torn && sgn > 0;
+      for (let i = 0; i < n - (undone ? 1 : 0); i++) B.buckledStrap(sh, 'strap', 'buckle', lerp(0.045, s.top - 0.045, i / (n - 1)), 0.027, 0.0016, (i % 2 ? 26 : 14) * DEG);
+    });
+  },
+  covers: (c) => B.bootCovers(c, platformSpec(c)),
+});
+
 const HIGHTOPS: B.BootSpec = {
   off: 0.0085,
   top: 0.105,
@@ -3941,6 +3990,15 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#c98f6a', hair: '#2a1c14', eyes: '#4a3a2a' },
     face: { lashes: 'full', brows: 'thin', mouth: 'smile' },
     parts: { hair: 'ponytail', hat: 'climbhelmet', top: { id: 'tank', colors: { main: '#3f8f8a' } }, bottom: { id: 'leggings', colors: { main: '#2b2e3a' } }, boots: { id: 'sneakers', colors: { main: '#c9c43a' } }, harness: 'climbharness', gloves: 'fingerless' },
+  },
+  // has a favourite graveyard, and opinions on the others
+  Goth: {
+    features: 'fine',
+    frame: 'feminine',
+    build: 'slight',
+    colors: { skin: '#ead9cf', hair: '#121016', eyes: '#5a6a7a' },
+    face: { lashes: 'full', brows: 'thin', mouth: 'neutral' },
+    parts: { hair: 'long', top: { id: 'duster', colors: { main: '#17161a', trim: '#2a1420', shirt: '#3a1420', buttons: '#b9bdc4' } }, bottom: { id: 'leggings', colors: { main: '#141317', stripe: '#3a1420', band: '#141317' } }, belt: { id: 'corset', colors: { main: '#3a1420' } }, boots: 'platforms', neck: 'choker', gloves: 'fingerless' },
   },
   // counts every breath, and has never run short of one
   Diver: {
