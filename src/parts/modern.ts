@@ -3511,6 +3511,23 @@ registerPart({
 
 /** Ready-made present-day characters built from the parts above (plus a few from the base set). */
 export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
+  // third one in, last one out, and counts the seconds in the wash-down
+  Decon: {
+    features: 'square',
+    body: { height: 1.78, shoulders: 1.0, chest: 1.0, waist: 0.96, arms: 1.0, legs: 1.0 },
+    colors: { skin: '#c99a72', hair: '#2a2420', eyes: '#3a4a5a' },
+    face: { brows: 'thick', mouth: 'neutral', lines: 'light' },
+    parts: { hair: 'buzz', hat: 'hazmathood', top: 'hazmat', bottom: 'hazmat', boots: { id: 'wellies', colors: { main: '#2a2c30' } }, gloves: { id: 'latex', colors: { main: '#3a6a8a' } } },
+  },
+  // knows every family in the parish, and which of them are speaking to each other
+  Curate: {
+    features: 'long',
+    build: 'slight',
+    body: { height: 1.76, shoulders: 0.94, chest: 0.94, waist: 0.92, arms: 1.0, legs: 1.02 },
+    colors: { skin: '#e8c4a0', hair: '#6a5238', eyes: '#4a5a4a' },
+    face: { brows: 'thin', mouth: 'smile', lines: 'light' },
+    parts: { hair: 'short', glasses: 'round', top: 'cassock', bottom: 'briefs', boots: { id: 'oxfords', colors: { main: '#141416' } } },
+  },
   // has watched a fortune change hands eleven times tonight and not blinked once
   Croupier: {
     features: 'long',

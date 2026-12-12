@@ -730,3 +730,44 @@ registerPart({
   },
   covers: (c) => [torsoCover(c, c.t.torso.m('belt', 0.0), c.t.torso.m('chest', -0.05)), seatCover(c, c.t.torso.m('belt'))],
 });
+
+registerPart({
+  id: 'cassock',
+  slot: 'top',
+  label: 'Cassock',
+  about: 'A close black robe to the ankle, buttoned from the throat to the hem, with a standing collar that shows a square of white at the front, narrow sleeves and a broad sash tied at the left hip: a parish priest, a chaplain, a seminary.',
+  walks: ['learned', 'townsfolk', 'traveller'],
+  themes: ['modern', 'historic'],
+  tags: ['outer', 'skirted', 'sleeves'],
+  channels: { main: { label: 'Cloth', color: '#1d1d22', kind: 'felt' }, collar: { label: 'Collar tab', color: '#f1f1ee' }, sash: { label: 'Sash', color: '#2a2a33' }, buttons: { label: 'Buttons', color: '#3a3a44', kind: 'plastic' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer - 0.006;
+    const fit: Fit = () => O;
+    const neck = neckline(c, 0.0), waist = t.m('waist', -0.03);
+    underBriefs(c, 'main');
+    bodice(c, 'main', waist, neck, O);
+    // the collar: a band standing close round the neck, and the white of the inner collar in the notch at its front
+    c.loft('main', 'torso', { from: (th) => neck(th) - 0.008 / L, to: (th) => neck(th) + 0.03 / L, theta: [FRONT + 0.16, FRONT + TAU - 0.16], steps: 4, lipEnd: 0.004, offset: (k) => O - 0.001 - 0.004 * k });
+    c.loft('collar', 'torso', { from: neck(FRONT) - 0.006 / L, to: neck(FRONT) + 0.026 / L, theta: [FRONT - 0.2, FRONT + 0.2], steps: 3, cols: 6, offset: (k) => O - 0.0025 - 0.004 * k });
+    const n = c.ragged ? 6 : 8;
+    buttonRow(c, 'buttons', waist + 0.03 / L, neck(FRONT) - 0.03 / L, n, FRONT, O + 0.002, 0.0048, 5);
+    strokes(c, 'ink', 'torso', fit, [[waist + 0.01 / L, neck(FRONT) - 0.01 / L, FRONT + 0.035, FRONT + 0.035]], { taper: false, width: 0.0013, n: 12 });
+    torsoStrokes(c, 'ink', (th, tt) => fit(th, tt) + 0.0004, [[t.m('chest', 0.07), t.m('chest', 0.03), 1.4, 0.85]]);
+    strokes(c, 'ink', 'torso', fit, [[waist + 0.02 / L, t.m('shoulder', -0.03), BACK, BACK]], { taper: false, width: 0.0016 });
+    bustLines(c, 'ink', fit);
+    const shape = { top: t.sOf(waist), hem: c.torn ? 0.22 : 0.07, offset: O, flare: 0.12, pleats: 4, pleatDepth: 0.014, cols: 48, rows: 16, clear: 0.034, seat: 0.09, bloom: 0.003, hemFn: c.torn ? (th: number) => 0.05 * Math.abs(Math.sin(th * 2.5)) : undefined };
+    skirt(c, 'main', shape);
+    skirtLines(c, 'ink', shape, [FRONT + 0.04, BACK, FRONT + 1.5, FRONT - 1.5], [0.04, 0.96]);
+    // the buttons go on down the skirt
+    for (let i = 0; i < 7; i++) skirtLines(c, 'buttons', shape, [FRONT], [0.06 + i * 0.13, 0.075 + i * 0.13], 0.0048);
+    // the sash, with its two ends hanging at the left hip
+    const sy = t.m('waist', -0.02);
+    band(c, 'sash', 'torso', sy - 0.035 / L, sy + 0.03 / L, O + 0.0016, 0.003);
+    if (!c.torn) skirt(c, 'sash', { ...shape, theta: [0.28, 0.6], range: [0, 0.4], extra: 0.003, lip: 0.002, cols: 4, pleats: 0 });
+    const wrist = arm.m('wrist', -0.005);
+    const sl = fitted(c, O - 0.003, { tight: 0.006, slack: 0.008, folds: 0.003 });
+    fittedSleeves(c, 'main', wrist, sl, { ink: 'ink', neck, lip: 0.006 });
+    c.sides((side) => rivets(c, 'buttons', c.tube('arm', side), wrist - 0.03 / AL, [205 * DEG, 235 * DEG], (th, tt) => sl(th, tt) + 0.001, 0.004));
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.03)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', -0.005))],
+});

@@ -4,7 +4,7 @@ import { angDiff, clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ball, box, facing, lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { Ctx, registerPart, Theme, Walk } from './types';
-import { BACK, band, creases, finer, FRONT, frontLayer, INK, LAYER, legCover, near, patch, piping, rivets, seat, seatCover, skinAt, skirt, SkirtOpts, skirtLines, strokes, topEase, torsoEase } from './util';
+import { BACK, band, creases, finer, FRONT, frontLayer, INK, LAYER, legCover, near, patch, piping, rivets, seat, seatCover, skinAt, skirt, SkirtOpts, skirtLines, strokes, topEase, torsoEase, trouserLegs } from './util';
 import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, torsoCover, vneck } from './tops';
 import { legLines, outer, tailoring } from './bottoms';
 import { BREAST_POCKET, BREAST_POCKETS, breastPocket, FRONT_POCKETS, SEAT_POCKETS } from './pockets';
@@ -12,7 +12,7 @@ import { onTorso, Pt, ribbon, torsoSkin } from './back';
 import { armGap, frame, on, pouch, strap, waistGap } from './gear';
 import { topGap } from './capes';
 import { bandFrame, dome, gapOf, hoop, lineOf } from './hats';
-import { fromFront, hairOffsetAt } from './hair';
+import { fromFront, hairOffsetAt, onHead } from './hair';
 import { rings } from './modern';
 
 /**
@@ -629,6 +629,124 @@ registerPart({
     });
   },
   covers: (c) => [seatCover(c, c.t.torso.m('belt', 0.035)), ...legCover(c.t.legL.m('ankle', -0.03))],
+});
+
+// ---- a suit against what is in the air ------------------------------------------------
+
+const HAZMAT = {
+  main: { label: 'Suit', color: '#e2c21f', kind: 'rubber' as const },
+  tape: { label: 'Taped seams', color: '#4a4d52', kind: 'rubber' as const },
+  seal: { label: 'Collar & cuffs', color: '#22242a', kind: 'rubber' as const },
+  ink: INK,
+};
+const hazmatEnd = (c: Ctx) => c.t.legL.m('ankle', -0.03);
+/** A strip of tape lying on a tube, between two heights at one angle or round it between two angles. */
+const taped = (c: Ctx, tube: Parameters<Ctx['loft']>[1], t0: number, t1: number, th0: number, th1: number, off: Fit, cols = 2) =>
+  c.loft('tape', tube, { from: Math.min(t0, t1), to: Math.max(t0, t1), theta: [th0, th1], rows: 12, cols, offset: (_k, th, tt) => off(th, tt) + 0.0009 });
+
+registerPart({
+  id: 'hazmat',
+  slot: 'top',
+  label: 'Hazard suit top',
+  about: 'The top of a loose sealed suit of coated cloth: a storm flap taped down over the zip, a high collar ring, every seam taped and the cuffs sealed at the wrist, gathered on elastic at the waist: a spill, a plague ward, a reactor hall, a crime scene. Wear the hazard suit legs and hood with it.',
+  walks: ['labourer', 'learned', 'guard'],
+  themes: [S, M, W],
+  tags: ['ease', 'sleeves', 'onepiece'],
+  channels: HAZMAT,
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.top + 0.004, ease = torsoEase(c, 0.5);
+    const w = t.m('waist');
+    // baggy over whatever is under it, pulled in a little where the elastic is
+    const fit: Fit = (th, tt) => O + ease(th, tt) + 0.008 * smoothstep(t.m('chest', -0.01), t.m('chest', -0.1), tt) - 0.006 * Math.exp(-Math.pow(((tt - w) * L) / 0.03, 2));
+    const hem = t.m('hips', 0.012);
+    const neck: Line = (th) => t.m('neckBase', -0.006 - 0.008 * near(th, FRONT, 1.2));
+    bodice(c, 'main', hem, neck, (_k, th, tt) => fit(th, tt));
+    c.loft('seal', 'torso', { from: (th) => neck(th) - 0.012 / L, to: (th) => neck(th) + 0.028 / L, steps: 4, lipEnd: 0.004, offset: (k) => O + 0.001 + 0.004 * Math.sin(Math.PI * k) });
+    // the storm flap over the zip, taped down both edges; a torn suit has it hanging open at the top
+    const top = neck(FRONT) - (c.torn ? 0.09 : 0.014) / L;
+    c.loft('main', 'torso', { from: hem + 0.004 / L, to: top, theta: [FRONT - 0.1, FRONT + 0.1], rows: 14, cols: 4, lipStart: 0.002, lipEnd: 0.002, offset: (_k, th, tt) => fit(th, tt) + 0.0026 });
+    for (const s of [1, -1]) taped(c, 'torso', hem + 0.004 / L, top, FRONT + s * 0.1 - 0.035, FRONT + s * 0.1 + 0.035, (th, tt) => fit(th, tt) + 0.0022);
+    // tape over the shoulder seams and the side seams, and a blank label on the breast
+    for (const a of [0, Math.PI]) taped(c, 'torso', hem + 0.01 / L, t.m('chest', -0.07), a - 0.04, a + 0.04, fit);
+    if (!c.ragged) patch(c, 'seal', 'torso', t.m('chest', -0.06), t.m('chest', -0.005), FRONT + 0.34, FRONT + 0.68, (_k, th, tt) => fit(th, tt), 0.0016, 4);
+    const gathers: [number, number, number, number][] = [];
+    for (let i = 0; i < 16; i++) {
+      const a = (i + 0.5) * (TAU / 16);
+      if (Math.abs(angDiff(a, FRONT)) < 0.2) continue;
+      gathers.push([w + 0.012 / L, w + (0.034 + 0.012 * (i % 3)) / L, a, a + 0.03], [w - 0.012 / L, w - (0.034 + 0.012 * ((i + 1) % 3)) / L, a + 0.08, a + 0.05]);
+    }
+    strokes(c, 'ink', 'torso', (th, tt) => fit(th, tt) + 0.0005, gathers, { width: 0.0019 });
+    bodyLines(c, 'ink', fit, hem, { front: 0.9, back: false });
+    const wrist = arm.m('wrist', -0.006);
+    const sl = fitted(c, O - 0.001, { tight: 0.001, slack: 0.014, folds: 0.006 });
+    fittedSleeves(c, 'main', wrist, sl, { ink: 'ink', neck });
+    c.sides((side) => {
+      const tube = c.tube('arm', side);
+      band(c, 'seal', tube, wrist - 0.04 / AL, wrist + 0.002 / AL, 0, 0, { steps: 3, offset: (k, th, tt) => sl(th, tt) + 0.0008 + 0.002 * Math.sqrt(Math.max(0, Math.sin(Math.PI * k))) });
+      taped(c, tube, wrist - 0.062 / AL, wrist - 0.04 / AL, 0, TAU, sl, 16);
+      taped(c, tube, arm.m('bicep', -0.02), arm.m('bicep', 0.0), 0, TAU, sl, 16);
+    });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.012), c.t.torso.m('collar', -0.01)), ...armCover(c.t.armL.m('wrist', -0.006))],
+});
+
+registerPart({
+  id: 'hazmat',
+  slot: 'bottom',
+  label: 'Hazard suit legs',
+  about: 'The legs of the hazard suit: loose coated cloth to the ankle, taped down the outside of each leg and round the knee, with a sealed cuff that goes over the boot.',
+  walks: ['labourer', 'learned', 'guard'],
+  themes: [S, M, W],
+  tags: ['bulky', 'onepiece'],
+  channels: HAZMAT,
+  build(c) {
+    const B = LAYER.bottom + 0.001, leg = c.t.legL, LL = leg.length;
+    seat(c, 'main', B + 0.004);
+    const end = hazmatEnd(c), knee = leg.m('knee', 0.01), fold = creases(leg, knee, BACK, 0.005);
+    const off: Fit = (th, t) => B + 0.008 + 0.007 * smoothstep(0, knee, t) + 0.002 * Math.sin(th * 3 + t * 9) + (t > 0 ? fold(th, t) : 0);
+    trouserLegs(c, 'main', end, (_k, th, t) => off(th, t), 0.005, finer(leg, knee, 28, 0.14), c.torn);
+    c.sides((side, sgn) => {
+      const tube = c.tube('leg', side), o = outer(sgn);
+      legLines(c, 'ink', tube, sgn, off, end, { stack: true });
+      taped(c, tube, leg.m('knee', -0.24), end - 0.05 / LL, o - 0.07, o + 0.07, off);
+      if (!c.ragged) taped(c, tube, leg.m('knee', 0.07), leg.m('knee', 0.095), 0, TAU, off, 18);
+      band(c, 'seal', tube, end - 0.045 / LL, end + 0.002 / LL, 0, 0, { steps: 3, offset: (k, th, t) => off(th, t) + 0.0008 + 0.002 * Math.sqrt(Math.max(0, Math.sin(Math.PI * k))) });
+    });
+  },
+  covers: (c) => [seatCover(c, c.t.torso.m('belt', 0.035)), ...legCover(hazmatEnd(c))],
+});
+
+registerPart({
+  id: 'hazmathood',
+  slot: 'hat',
+  label: 'Hazard hood',
+  about: 'The hood of the hazard suit: coated cloth over the whole head and down onto the collar, with a wide clear window taped in before the face and a round filter low at one side of it.',
+  walks: ['labourer', 'learned', 'guard'],
+  themes: [S, M, W],
+  channels: { main: HAZMAT.main, tape: HAZMAT.tape, visor: { label: 'Window', color: '#bfe3ea', kind: 'glass', opacity: 0.34 }, filter: { label: 'Filter', color: '#22242a', kind: 'rubber' }, ink: INK },
+  hat: { hair: 'hide', line: 0.7, hidesEars: true },
+  build(c) {
+    const hs = c.d.hs, hd = c.rigid('Head'), line = lineOf(c), g = gapOf(c, line - 0.03) + 0.012 * hs;
+    const W = 0.92, TOP = 0.74, LOW = 0.27;
+    // it stands off the head and hangs in a few folds: over the crown, down to the collar all round, open only for the window
+    const loose = (k: number, th: number) => g + 0.006 * hs * Math.sin(th * 5 + 1) * (1 - k) + (0.03 - 0.014 * near(th, FRONT, 1.4)) * hs * Math.pow(1 - k, 1.5);
+    const inWin = (th: number) => smoothstep(0, 0.22, near(th, FRONT, W + 0.14));
+    dome(c, 'main', (th) => lerp(0.04, TOP, inWin(th)), loose, undefined, 44, 22);
+    c.loft('main', 'head', { from: 0.0, to: LOW, theta: [FRONT - W - 0.14, FRONT + W + 0.14], rows: 6, cols: 22, lipEnd: 0.003, offset: (k, th) => g + 0.02 * hs * near(th, FRONT, 1.2) * (1 - 0.4 * k) });
+    // its skirt, lying on the collar and the shoulders behind and at the sides
+    const t = c.t.torso, nb = (d: number) => t.m('neckBase', d);
+    c.loft('main', 'torso', { from: nb(-0.035), to: nb(0.09), theta: [FRONT + 0.8, FRONT + TAU - 0.8], rows: 6, cols: 26, lipStart: 0.004, offset: (k, th) => LAYER.outer + 0.006 + 0.012 * (1 - k) + 0.003 * Math.sin(th * 7) * (1 - k) });
+    const win = (th: number) => g + 0.016 * hs * Math.pow(near(th, FRONT, 1.3), 0.7);
+    c.loft('visor', 'head', { from: LOW - 0.01, to: TOP + 0.01, theta: [FRONT - W - 0.04, FRONT + W + 0.04], rows: 8, cols: 20, offset: (_k, th) => win(th) });
+    // the tape round the window
+    const r = 0.0048 * hs;
+    for (const tt of [LOW, TOP]) piping(c, 'tape', 'head', (f) => [tt, FRONT - W + 2 * W * f], (th) => win(th) + 0.002, r, 20, 4);
+    for (const s of [1, -1]) piping(c, 'tape', 'head', (f) => [lerp(LOW, TOP, f), FRONT + s * W], (th) => win(th) + 0.002, r, 8, 4);
+    if (c.torn) return;
+    // the filter: a short drum on the cheek of the hood
+    const at = onHead(c, LOW - 0.08, FRONT + 0.5, (g + 0.022 * hs) / hs);
+    lathe(c.m('filter'), [[0, 0.02], [0.9, 0.02], [1, 0.016], [1, 0], [0.8, -0.006], [0.8, -0.02], [0, -0.02]].map(([x, y]) => [x * 0.026 * hs, y * hs] as [number, number]), facing(at.p, at.n), hd, { cols: 12 });
+  },
 });
 
 // ---- a vest full of pockets -------------------------------------------------------
