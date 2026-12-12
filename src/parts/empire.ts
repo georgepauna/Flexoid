@@ -1,15 +1,16 @@
 import { Vector3 } from 'three';
+import { sweep } from '../core/builder';
 import type { Skin } from '../core/bones';
-import { DEG, TAU } from '../core/math';
+import { clamp, DEG, smoothstep, TAU } from '../core/math';
 import { ball, facing, lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { themed } from './types';
-import { BACK, band, FRONT, INK, LAYER, near, patch, rivets, skirt, skirtLines, SkirtOpts, strokes } from './util';
-import { armCover, bodice, bodyLines, Fit, fitted, fittedSleeves, Line, torsoCover } from './tops';
-import { buttonRow } from './modern';
+import { BACK, band, FRONT, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, rivets, skirt, skirtLines, SkirtOpts, strokes, underBriefs, underBriefsCovers } from './util';
+import { armCover, bodice, bodyLines, bustLines, Fit, fitted, fittedSleeves, Line, openFront, torsoCover } from './tops';
+import { buttonRow, turnCollar } from './modern';
 import { torsoSkin } from './back';
 import { slab, sling, slingStrap, Y } from './gear';
-import { bandFrame, gapOf, lineOf } from './hats';
+import { bandFrame, brim, gapOf, lineOf } from './hats';
 import { peak } from './everyday';
 
 const registerPart = themed('historic');
@@ -92,8 +93,174 @@ registerPart({
   },
 });
 
+registerPart({
+  id: 'tailcoat',
+  slot: 'top',
+  label: 'Tail coat',
+  about: 'A coat cut away square at the waist in front and left open over a waistcoat, with a high turned collar and broad lapels, two rows of buttons that are only for show, and two long tails behind to the back of the knee: an officer ashore, a dandy, a lawyer, a conductor, a bridegroom of two centuries.',
+  walks: ['gentry', 'learned', 'performer', 'townsfolk'],
+  themes: ['historic', 'modern'],
+  tags: ['outer', 'open', 'thicksleeves'],
+  channels: { main: { label: 'Coat', color: '#22304a', kind: 'felt' }, trim: { label: 'Collar & lapels', color: '#1a2438', kind: 'felt' }, shirt: { label: 'Waistcoat', color: '#e6dcc0' }, buttons: { label: 'Buttons', color: '#c9a44a', kind: 'metal' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, d = c.d, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer, gap = 0.26;
+    const hem = t.m('waist', -0.05), fit: Fit = () => O;
+    openFront(c, { hem, gap, offset: O, sleeveTo: arm.m('wrist', -0.01), sleeveOffset: O - 0.004, collar: 0, rows: 22, shirtFront: gap + 0.5, shirtTail: true });
+    turnCollar(c, 'trim', O + 0.001, { gap: gap + 0.02, leaf: 0.062, point: 0.07, roll: 0.016, spread: 1.15 });
+    for (const s of [1, -1]) buttonRow(c, 'buttons', hem + 0.03 / L, t.m('chest', -0.03), c.ragged ? 2 : 3, FRONT + s * (gap + 0.16), O + 0.003, 0.006, s > 0 ? 3 : 8);
+    // the waistcoat's own buttons, down the middle of what shows
+    buttonRow(c, 'buttons', t.m('hips', 0.06), t.m('chest', -0.07), 4, FRONT, LAYER.top, 0.004, 5);
+    // the tails: two, from the waist seam to the back of the knee, each a little rounded at its foot
+    const W = 0.78, shape: SkirtOpts = { top: t.sOf(hem), hem: d.hipY - d.legU + (c.torn ? 0.2 : 0.04), offset: O, flare: 0.03, pleats: 0, cols: 22, clear: 0.03, seat: 0.09, theta: [BACK - W, BACK + W], hemFn: (th) => -0.16 * (1 - near(th, BACK, W)) ** 1.6 - (c.ragged ? 0.02 * Math.abs(Math.sin(th * 9)) : 0) };
+    skirt(c, 'main', shape);
+    skirtLines(c, 'ink', shape, [BACK], [0.04, 1], 0.012);
+    skirtLines(c, 'ink', shape, [BACK - 0.4, BACK + 0.4], [0.1, 0.8]);
+    rivets(c, 'buttons', 'torso', hem + 0.012 / L, [BACK - 0.16, BACK + 0.16], O + 0.003, 0.005);
+    strokes(c, 'ink', 'torso', O + 0.0006, [[hem, hem, FRONT + gap, FRONT + TAU - gap], [t.m('shoulder', -0.04), hem, BACK, BACK]], { taper: false, width: 0.0015, n: 40 });
+    if (!c.torn) c.sides((side) => {
+      const tube = c.tube('arm', side), w = arm.m('wrist', -0.01);
+      band(c, 'trim', tube, w - 0.06 / AL, w + 0.002 / AL, O - 0.0036, 0.003);
+      rivets(c, 'buttons', tube, w - 0.03 / AL, [195 * DEG, 225 * DEG], O - 0.0004, 0.0038);
+    });
+    void fit;
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.035), c.t.torso.m('collar', -0.025)), ...armCover(c.t.armL.m('wrist', -0.012))],
+});
+
+registerPart({
+  id: 'empiredress',
+  slot: 'top',
+  label: 'High-waisted gown',
+  about: 'A light gown with a wide low neck and short puffed sleeves, a ribbon tied close under the breast, and from there one long fall of cloth to the ankle with a border at its foot: a ball, a walk in a park, a daughter to be married off.',
+  walks: ['gentry', 'townsfolk', 'performer'],
+  frame: 'feminine',
+  tags: ['skirted', 'lowneck', 'halfsleeves'],
+  channels: { main: { label: 'Muslin', color: '#ece6da' }, trim: { label: 'Ribbon & border', color: '#6a8fb0' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.top;
+    const waist = t.m('waist', -0.03), high = t.m('chest', -0.09);
+    const neck: Line = (th) => t.m('neckBase', -0.03 - 0.045 * near(th, FRONT, 1.1) - 0.02 * near(th, BACK, 1.0));
+    underBriefs(c, 'main');
+    // below the ribbon the cloth falls clear of the waist
+    const loose: Fit = (_th, tt) => O + 0.012 * smoothstep(high, waist, tt) * smoothstep(high + 0.02 / L, high - 0.03 / L, tt);
+    bodice(c, 'main', waist, neck, (_k, th, tt) => loose(th, tt));
+    piping(c, 'trim', 'torso', (f) => [neck(f * TAU) - 0.002 / L, f * TAU], O + 0.0004, 0.0022, 48, 4);
+    const end = arm.m('bicep', 0.02), s0 = arm.m('shoulder', 0.02);
+    const sl = fitted(c, O, { tight: 0.003, slack: 0.005 });
+    const full: Fit = (th, tt) => sl(th, tt) + 0.014 * Math.sin(Math.PI * clamp((tt - s0) / (end - s0), 0, 1)) ** 0.8 * (1 - 0.5 * near(th, 270 * DEG, 1.2));
+    fittedSleeves(c, 'main', end, full, { ink: 'ink', lip: 0.004, neck });
+    c.sides((side) => band(c, 'trim', c.tube('arm', side), end - 0.014 / AL, end + 0.003 / AL, sl(0, end) + 0.0006, 0.0026));
+    band(c, 'trim', 'torso', high - 0.013 / L, high + 0.013 / L, O + 0.0016, 0.0028);
+    bustLines(c, 'ink', () => O, { under: false });
+    const shape: SkirtOpts = { top: t.sOf(waist), hem: c.torn ? 0.2 : 0.05, offset: O + 0.012, flare: 0.16, pleats: 10, pleatDepth: 0.014, cols: 56, ...OWN_THIGH, hemFn: c.ragged ? (th) => -0.02 * Math.abs(Math.sin(th * 4.5)) : undefined };
+    skirt(c, 'main', shape);
+    if (!c.ragged) for (const r of [[0.9, 0.92], [0.95, 0.985]] as [number, number][]) skirt(c, 'trim', { ...shape, range: r, extra: 0.0014, lip: 0 });
+    skirtLines(c, 'ink', shape, pleatLines(shape), [0.0, 0.9]);
+    // the folds run on up to the ribbon
+    const folds: [number, number, number, number][] = [];
+    for (const a of [FRONT - 0.7, FRONT - 0.25, FRONT + 0.3, FRONT + 0.75, BACK - 0.5, BACK, BACK + 0.5]) folds.push([waist, high - 0.02 / L, a, a]);
+    strokes(c, 'ink', 'torso', (th, tt) => loose(th, tt) + 0.0006, folds, { width: 0.0016, n: 8 });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.07)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('bicep', 0.02))],
+});
+
+registerPart({
+  id: 'bicorne',
+  slot: 'hat',
+  label: 'Bicorne',
+  about: 'A cocked hat with its brim pinned up flat before and behind, so that it stands in a crescent with a point over each shoulder, bound with braid, a cockade and a loop of lace on the front: an admiral, a marshal, an ambassador, a gendarme.',
+  walks: ['guard', 'gentry'],
+  channels: { main: { label: 'Felt', color: '#1d1d21', kind: 'felt' }, trim: { label: 'Braid', color: '#c9a44a', kind: 'cloth' }, cockade: { label: 'Cockade', color: '#8e1f28', kind: 'cloth' }, button: { label: 'Button', color: '#c9b37a', kind: 'metal' } },
+  hat: { hair: 'tuck' },
+  build(c) {
+    const hs = c.d.hs, hd = c.rigid('Head'), GAP = gapOf(c, lineOf(c)), m = bandFrame(c, lineOf(c), GAP, { tilt: -4 }), R1 = 2.0;
+    // front and back pinned up against the crown: a point over each shoulder
+    const cock = (p: Vector3, a: number) => {
+      const r = Math.hypot(p.x, p.z), k = clamp((r - 1) / (R1 - 1), 0, 1.15);
+      let fold = Math.pow(Math.abs(Math.sin(a)), 0.7);
+      if (c.torn) fold *= 1 - 0.7 * near(a, 270 * DEG, 1.0);
+      const rr = r * (1 - 0.42 * fold * k) * (1 + 0.1 * (1 - fold) * k);
+      p.x = Math.cos(a) * rr;
+      p.z = Math.sin(a) * rr;
+      p.y += 0.13 * fold * Math.pow(k, 1.1) - 0.02 * (1 - fold) * k;
+    };
+    brim(c, m, { r1: R1, y: () => 0.004, n: 9, cols: 54, edge: c.ragged ? undefined : 'trim', sweat: 'main', warp: cock });
+    lathe(c.m('main'), [[1.022, 0.004], [1.0, 0.04], [0.96, 0.07], [0.82, 0.092], [0.5, 0.104], [0, 0.107]], m, hd, { cols: 32 });
+    if (c.torn) return;
+    const at = (a: number, r: number, lift = 0) => {
+      const p = new Vector3(Math.cos(a) * r, 0.004, Math.sin(a) * r);
+      cock(p, a);
+      p.y += lift;
+      return p.applyMatrix4(m);
+    };
+    const a0 = FRONT - 0.34, out = new Vector3(Math.cos(a0) * 0.3, 0.2, 1).normalize(), pos = at(a0, 1.7).addScaledVector(out, 0.007 * hs);
+    ball(c.m('cockade'), facing(pos, out, [0.022 * hs, 0.022 * hs, 0.005 * hs]), hd, { rows: 4, cols: 12 });
+    ball(c.m('button'), facing(pos.clone().addScaledVector(out, 0.005 * hs), out, [0.007 * hs, 0.007 * hs, 0.004 * hs]), hd, { rows: 4, cols: 8 });
+    // the loop of lace from the cockade down to the band
+    sweep(c.m('trim'), [pos.clone().addScaledVector(out, 0.003 * hs), at(a0, 1.35).addScaledVector(out, 0.008 * hs), at(a0, 1.08).addScaledVector(out, 0.006 * hs)], () => [0.0045 * hs, 0.0016 * hs], hd, { cols: 4 });
+  },
+});
+
+registerPart({
+  id: 'bonnet',
+  slot: 'hat',
+  label: 'Bonnet',
+  about: 'A bonnet of straw or stiffened cloth: a soft crown over the back of the head and a deep brim that stands forward round the face and comes down past the cheeks, a ribbon round the crown tied in a bow under the chin: a governess, a farmer\'s wife at market, a lady in an open carriage.',
+  walks: ['townsfolk', 'gentry', 'traveller'],
+  frame: 'feminine',
+  channels: { main: { label: 'Straw', color: '#d8bd7c', kind: 'straw' }, band: { label: 'Ribbon', color: '#6a8fb0', kind: 'cloth' }, ink: INK },
+  hat: { hair: 'tuck' },
+  build(c) {
+    const hs = c.d.hs, hd = c.rigid('Head'), t0 = lineOf(c) - 0.02, GAP = gapOf(c, t0), m = bandFrame(c, t0, GAP, { tilt: -14 });
+    const limp = c.ragged ? 1 : 0;
+    // forward round the face, down past the cheeks, and no more than a roll at the nape
+    const poke = (p: Vector3) => {
+      const r = Math.hypot(p.x, p.z), k = clamp((r - 1) / 0.55, 0, 1), fz = p.z / r, fore = smoothstep(-0.25, 0.7, fz), side = 1 - Math.abs(fz);
+      const rr = 1 + (r - 1) * (0.12 + 0.88 * fore);
+      p.x *= (rr / r) * (1 - 0.1 * k * fore);
+      p.z = (p.z * rr) / r + 0.5 * fore * k;
+      p.y += k * (-(0.14 + 0.02 * limp) * side * fore - 0.02 * (1 - fore) - 0.012 * fore);
+    };
+    brim(c, m, { r1: 1.55, y: (r) => -0.004 - 0.02 * (r - 1), n: 7, sweat: 'band', warp: poke, cols: 44 });
+    const T = 0.105, bag = (p: Vector3) => void ((p.z -= 0.16 * smoothstep(0.02, 0.07, p.y) * smoothstep(0.3, -0.8, p.z)), (p.y -= 0.01 * limp * smoothstep(0.6, 1, p.y / T)));
+    lathe(c.m('main'), [[1.02, -0.004], [1.012, 0.03], [0.97, 0.062], [0.82, 0.088], [0.5, T - 0.003], [0, T]], m, hd, { cols: 36, warp: bag });
+    lathe(c.m('band'), [[1.028, 0.002], [1.034, 0.006], [1.026, 0.028], [1.016, 0.03]], m, hd, { cols: 36 });
+    if (c.torn) return;
+    // the ribbon down each cheek to a bow under the chin
+    const P = (x: number, y: number, z: number) => new Vector3(x, y, z).applyMatrix4(m);
+    for (const s of [1, -1]) sweep(c.m('band'), [P(s * 1.03, 0.004, 0.2), P(s * 1.02, -0.08, 0.26), P(s * 0.86, -0.165, 0.34), P(s * 0.4, -0.225, 0.44), P(0, -0.236, 0.47)], () => [0.007 * hs, 0.0014 * hs], hd, { cols: 4 });
+    for (const s of [1, -1]) ball(c.m('band'), facing(P(s * 0.2, -0.238, 0.52), new Vector3(0, -0.3, 1).normalize(), [0.017 * hs, 0.009 * hs, 0.005 * hs], s * 0.3), hd, { rows: 4, cols: 8 });
+    ball(c.m('band'), facing(P(0, -0.238, 0.54), new Vector3(0, -0.3, 1).normalize(), [0.006 * hs, 0.007 * hs, 0.005 * hs]), hd, { rows: 4, cols: 6 });
+  },
+});
+
 /** People of the age of powder. */
 export const EMPIRE_PRESETS: Record<string, FlexoidConfig> = {
+  // has held a blockade through two winters, and dines alone
+  Commodore: {
+    features: 'hawk',
+    age: 'elder',
+    build: 'average',
+    colors: { skin: '#e0b090', hair: '#b9b3a6', eyes: '#4a5a6a' },
+    face: { brows: 'thick', mouth: 'frown', lines: 'heavy' },
+    parts: { hair: 'short', beard: 'chops', hat: 'bicorne', top: 'tailcoat', bottom: { id: 'breeches', colors: { main: '#e6dfcc' } }, boots: 'tall', neck: 'jabot', hip: 'scabbard' },
+  },
+  // her first season, her mother's hopes, and a card full of names
+  Debutante: {
+    features: 'heart',
+    body: { height: 1.64, bust: 0.45, shoulders: 0.9, waist: 0.84, hips: 1.02, arms: 0.96, legs: 1.0 },
+    colors: { skin: '#f0d2b4', hair: '#8a5a2c', eyes: '#4a6a4a' },
+    face: { lashes: 'full', brows: 'thin', mouth: 'smile', lines: 'none' },
+    parts: { hair: 'bun', ears: 'drop', top: 'empiredress', bottom: 'briefs', boots: 'lowshoes', neck: 'necklace' },
+  },
+  // three children not her own, French verbs, and a locked diary
+  Governess: {
+    features: 'long',
+    body: { height: 1.68, bust: 0.4, shoulders: 0.92, waist: 0.86, hips: 1.0, arms: 0.98, legs: 1.02 },
+    colors: { skin: '#e8c4a0', hair: '#3a2a1c', eyes: '#3a4a5a' },
+    face: { lashes: 'full', brows: 'thin', mouth: 'neutral', lines: 'light' },
+    parts: { hair: 'bun', hat: { id: 'bonnet', colors: { band: '#5a2a3a' } }, top: { id: 'empiredress', colors: { main: '#5a6a7a', trim: '#2f3a4a' } }, bottom: 'briefs', boots: 'lowshoes', cape: 'shawl' },
+  },
   // three rounds a minute, in any weather, and has never been asked why
   Fusilier: {
     features: 'square',
