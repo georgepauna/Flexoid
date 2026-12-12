@@ -1,10 +1,10 @@
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
-import { DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
+import { clamp, DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
 import { lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { themed } from './types';
-import { BACK, band, FRONT, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, skirt, skirtLines, SkirtOpts, strokes, topLayer, torsoStrokes, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, finer, FRONT, legCover, seat, seatCover, trouserLegs, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, skirt, skirtLines, SkirtOpts, strokes, topLayer, torsoStrokes, underBriefs, underBriefsCovers } from './util';
 import { _n, armCover, bodice, bodyLines, bustLines, Fit, fitted, fittedSleeves, Line, neckline, torsoCover, vneck } from './tops';
 import { dome, gapOf, lineOf } from './hats';
 import { onHead } from './hair';
@@ -509,7 +509,173 @@ registerPart({
   },
 });
 
+registerPart({
+  id: 'kaftan',
+  slot: 'top',
+  label: 'Kaftan with a sash',
+  about: 'A long coat to the calf that shuts down the middle of the breast with rows of braid and knots, faced along its front and its hem in a second colour, with deep cuffs and a broad sash wound round the waist, its end hanging. A merchant of the bazaar, a court official, a caravan master in his best.',
+  walks: ['gentry', 'townsfolk', 'learned', 'traveller'],
+  tags: ['outer', 'skirted', 'longsleeve'],
+  channels: { main: { label: 'Coat', color: '#7a2f3a' }, trim: { label: 'Facings', color: '#c9a44a' }, buttons: { label: 'Braid & knots', color: '#e6dcc0' }, sash: { label: 'Sash', color: '#2f6a6a' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.top + 0.004;
+    const neck: Line = (th) => t.m('neckBase', -0.002 - 0.05 * Math.pow(near(th, FRONT, 0.4), 1.4));
+    const { fit, shape, waist, sl } = longCoat(c, { length: c.torn ? 0.42 : 0.68, flare: 0.13, neck, O });
+    piping(c, 'trim', 'torso', (f) => [neck(f * TAU) - 0.004 / L, f * TAU], O + 0.0006, 0.004, 40, 4);
+    // the facing down the front, body and skirt, and round the hem
+    const top = neck(FRONT) - 0.006 / L;
+    ridge(c, 'trim', 'torso', waist, top, FRONT, 0.05, (_k, th, tt) => fit(th, tt), 0.002, 20);
+    skirt(c, 'trim', { ...shape, theta: [FRONT - 0.05, FRONT + 0.05], range: [0, 1], extra: 0.0022, lip: 0, cols: 2 });
+    if (!c.ragged) skirt(c, 'trim', { ...shape, range: [0.93, 0.99], extra: 0.0016, lip: 0 });
+    // the braid: four bars across the breast, a knot at each end
+    const n = c.ragged ? 3 : 4;
+    for (let i = 0; i < n; i++) {
+      const tt = lerp(waist + 0.05 / L, top - 0.035 / L, i / 3), w = 0.17 - 0.012 * i;
+      strokes(c, 'buttons', 'torso', (th, t2) => fit(th, t2) + 0.0034, [[tt, tt, FRONT - w, FRONT + w]], { taper: false, width: 0.0026, n: 8 });
+      rivets(c, 'buttons', 'torso', tt, [FRONT - w, FRONT, FRONT + w], O + 0.0046, 0.0048);
+    }
+    // the sash, wound twice, knotted at the left hip with its end down the skirt
+    band(c, 'sash', 'torso', waist - 0.04 / L, waist + 0.036 / L, O + 0.003, 0.005);
+    strokes(c, 'ink', 'torso', O + 0.0084, [[waist - 0.002 / L, waist - 0.002 / L, 0, TAU]], { taper: false, width: 0.0013, n: 40 });
+    rivets(c, 'sash', 'torso', waist - 0.004 / L, [FRONT - 0.62], O + 0.008, 0.014);
+    if (!c.torn) skirt(c, 'sash', { ...shape, theta: [FRONT - 0.7, FRONT - 0.56], range: [0, 0.3], extra: 0.005, lip: 0.002, cols: 3 });
+    bodyLines(c, 'ink', fit, waist + 0.04 / L, { front: 0 });
+    skirtLines(c, 'ink', shape, [FRONT - 1.0, FRONT + 1.0, BACK - 0.5, BACK + 0.5], [0.15, 0.9]);
+    c.sides((side) => {
+      const tube = c.tube('arm', side), w = arm.m('wrist', -0.012);
+      band(c, 'trim', tube, w - 0.055 / AL, w + 0.002 / AL, sl(0, w) + 0.0004, 0.0026);
+    });
+  },
+  covers: coatCovers,
+});
+
+const salwarEnd = (c: Parameters<typeof seat>[0]) => c.t.legL.m('ankle', -0.03);
+registerPart({
+  id: 'salwar',
+  slot: 'bottom',
+  label: 'Full gathered trousers',
+  about: 'Trousers cut very full from a drawstring at the waist and gathered close into a band at each ankle, so that the cloth hangs in folds over it: the dress of half the world from the plains to the sea, under a tunic, a kaftan or nothing but a sash.',
+  walks: ['townsfolk', 'labourer', 'traveller', 'gentry', 'performer'],
+  themes: ['historic', 'modern'],
+  tags: ['trousers', 'full'],
+  channels: { main: { label: 'Cloth', color: '#e6dcc0' }, band: { label: 'Ankle bands & cord', color: '#b8862f' }, ink: INK },
+  build(c) {
+    const B = LAYER.bottom + 0.001, leg = c.t.legL, L = leg.length, TL = c.t.torso.length;
+    const top = seat(c, 'main', B);
+    const end = salwarEnd(c);
+    // fullest at the knee and below it, hanging over the band it is gathered into
+    const off = (th: number, t: number) => {
+      const k = clamp(t / end, 0, 1);
+      const full = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(k, 1.5))), 0.6);
+      return B + 0.004 + full * (0.024 + 0.005 * Math.sin(th * 5 + k * 6)) + 0.012 * full * near(th, BACK, 1.5);
+    };
+    trouserLegs(c, 'main', end, (_k, th, t) => off(th, t), 0.004, finer(leg, leg.m('knee'), 28, 0.12), c.torn);
+    c.sides((side, sgn) => {
+      const tube = c.tube('leg', side);
+      band(c, 'band', tube, end - 0.03 / L, end + 0.004 / L, B + 0.001, 0.003);
+      // the folds the gathering makes, down from the knee
+      const folds: [number, number, number, number][] = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i + 0.5) * (TAU / 6) + sgn * 0.2;
+        folds.push([end - (0.2 + 0.05 * (i % 2)) / L, end - 0.04 / L, a, a + 0.08 * sgn]);
+      }
+      strokes(c, 'ink', tube, (th, t) => off(th, t) + 0.0004, folds, { width: 0.002 });
+    });
+    band(c, 'band', 'torso', top - 0.022 / TL, top + 0.002 / TL, B, 0.003);
+    for (const s of [1, -1]) piping(c, 'band', 'torso', (f) => [top - (0.016 + 0.07 * f) / TL, FRONT + s * (0.04 + 0.05 * f)], B + 0.004, 0.0024, 5, 5);
+  },
+  covers: (c) => [seatCover(c, c.t.torso.m('belt', 0.035)), ...legCover(salwarEnd(c))],
+});
+
+registerPart({
+  id: 'sarong',
+  slot: 'bottom',
+  label: 'Wrapped cloth to the ankle',
+  about: 'A length of patterned cloth wrapped round the hips and rolled over at the waist to hold it, its free edge falling in a fold down the front, to the ankle: a boatman, a planter, a market woman, anyone at home in a hot country.',
+  walks: ['labourer', 'townsfolk', 'traveller'],
+  themes: ['ancient', 'historic', 'modern'],
+  channels: { main: { label: 'Cloth', color: '#2f5a6a' }, trim: { label: 'Bands', color: '#e0a23a' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, O = LAYER.bottom + 0.002;
+    underBriefs(c, 'main');
+    const top = t.m('belt', 0.045);
+    const shape: SkirtOpts = { top: t.sOf(top), hem: c.torn ? 0.36 : 0.12, offset: O, flare: 0.05, pleats: 0, cols: 48, ...OWN_THIGH, hemFn: c.ragged ? (th) => -0.025 * Math.abs(Math.sin(th * 3.5)) : undefined };
+    skirt(c, 'main', shape);
+    // the bands woven across it, and the broad one at the hem
+    for (const [a, b] of [[0.3, 0.33], [0.36, 0.375], [0.62, 0.65], [0.68, 0.695]]) skirt(c, 'trim', { ...shape, range: [a, b], extra: 0.0012, lip: 0 });
+    if (!c.ragged) skirt(c, 'trim', { ...shape, range: [0.9, 0.97], extra: 0.0012, lip: 0 });
+    // the free edge, lying over the rest from the roll to the hem, and the folds that run to it
+    skirt(c, 'main', { ...shape, theta: [FRONT + 0.12, FRONT + 0.5], range: [0, 1], extra: 0.004, lip: 0.003, cols: 6 });
+    skirtLines(c, 'ink', shape, [FRONT + 0.12], [0.02, 1], 0.012);
+    skirtLines(c, 'ink', shape, [FRONT - 0.7, BACK - 0.4, BACK + 0.7], [0.2, 0.9]);
+    // the roll at the waist
+    band(c, 'main', 'torso', top - 0.035 / L, top + 0.004 / L, O + 0.002, 0.007);
+    strokes(c, 'ink', 'torso', O + 0.0092, [[top - 0.016 / L, top - 0.016 / L, 0, TAU]], { taper: false, width: 0.0013, n: 40 });
+  },
+  covers: underBriefsCovers,
+});
+
+registerPart({
+  id: 'knotjacket',
+  slot: 'top',
+  label: 'Knot-buttoned jacket',
+  about: 'A plain hip-length jacket with a standing collar, shut down the front with five loops of braid over knots of cord, its cuffs turned back in a second colour: a shopkeeper, a teacher of the fist, a clerk on his day off.',
+  walks: ['townsfolk', 'learned', 'labourer', 'performer'],
+  themes: ['historic', 'modern'],
+  tags: ['ease', 'sleeves'],
+  channels: { main: { label: 'Cloth', color: '#27344f' }, trim: { label: 'Collar & cuffs', color: '#e6dcc0' }, buttons: { label: 'Braid & knots', color: '#1a1d26' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, O = LAYER.top + 0.003;
+    const fit: Fit = () => O;
+    const hem = t.m('hips', 0.04), nk = t.m('neckBase', 0.004), neck: Line = () => nk;
+    bodice(c, 'main', hem, neck, O);
+    // a standing collar, open a finger at the throat
+    c.loft('trim', 'torso', { from: () => nk - 0.008 / L, to: t.m('neckBase', 0.04), theta: [FRONT + 0.08, FRONT + TAU - 0.08], steps: 5, lipEnd: 0.004, offset: (k) => O - 0.002 + 0.003 * Math.sin(Math.PI * Math.min(1, k * 1.05)) ** 0.6 });
+    ridge(c, 'main', 'torso', hem, nk - 0.004 / L, FRONT, 0.05, O + 0.001, 0.0018, 40);
+    // the loops and their knots (a ragged one has lost the lowest)
+    for (let i = c.ragged ? 1 : 0; i < 5; i++) {
+      const tt = lerp(hem + 0.05 / L, nk - 0.03 / L, i / 4);
+      strokes(c, 'buttons', 'torso', O + 0.0034, [[tt, tt, FRONT - 0.13, FRONT + 0.13]], { taper: false, width: 0.0024, n: 6 });
+      rivets(c, 'buttons', 'torso', tt, [FRONT], O + 0.0046, 0.0052);
+    }
+    // the vents at the sides of the hem
+    for (const a of [0, Math.PI]) strokes(c, 'ink', 'torso', O + 0.0006, [[hem + 0.004 / L, hem + 0.07 / L, a, a]], { taper: false, width: 0.0016, n: 6 });
+    bodyLines(c, 'ink', fit, hem, { front: 0 });
+    const wrist = arm.m('wrist', -0.012);
+    const sl = fitted(c, O - 0.001, { tight: 0.005, slack: 0.007, folds: 0.0035 });
+    fittedSleeves(c, 'main', wrist, sl, { ink: 'ink', neck });
+    if (!c.torn) c.sides((side) => band(c, 'trim', c.tube('arm', side), wrist - 0.05 / arm.length, wrist + 0.003 / arm.length, sl(0, wrist) + 0.0006, 0.003));
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.04), c.t.torso.m('collar', -0.02)), ...armCover(c.t.armL.m('wrist', -0.012))],
+});
+
 export const NATIONS_PRESETS: Record<string, FlexoidConfig> = {
+  // knows the price of pepper in nine cities, and tells no one
+  Spicer: {
+    features: 'hawk',
+    build: 'heavy',
+    age: 'elder',
+    colors: { skin: '#b07a52', hair: '#d9d6cf', eyes: '#3a2618' },
+    face: { brows: 'thick', mouth: 'smile', lines: 'light' },
+    parts: { beard: 'full', hat: { id: 'turban', colors: { main: '#e6dcc0' } }, top: 'kaftan', bottom: 'salwar', boots: { id: 'elf', colors: { main: '#b8862f' } }, hip: 'pouches', neck: 'amulet' },
+  },
+  // poles the same reach of river his grandfather did
+  Boatman: {
+    features: 'lean',
+    build: 'slight',
+    colors: { skin: '#a8714a', hair: '#16110e', eyes: '#2a1c12' },
+    face: { brows: 'thin', mouth: 'neutral' },
+    parts: { hair: 'short', hat: 'kasa', top: { id: 'tank', colors: { main: '#e6dcc0' } }, bottom: 'sarong', neck: { id: 'scarf', colors: { main: '#e0a23a' } } },
+  },
+  // forty years at one bench, and still measures twice
+  Tailor: {
+    features: 'round',
+    build: 'average',
+    age: 'elder',
+    colors: { skin: '#e0b88e', hair: '#8a8a8a', eyes: '#2a1c12' },
+    face: { brows: 'thin', mouth: 'smile', lines: 'light' },
+    parts: { hair: 'short', glasses: 'round', top: 'knotjacket', bottom: { id: 'trousers', colors: { main: '#1a1d26' } }, boots: 'lowshoes' },
+  },
   // serves one house, and would rather die than see it shamed
   Samurai: {
     features: 'square',
