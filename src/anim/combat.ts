@@ -384,6 +384,29 @@ export const COMBAT: Record<string, ClipDef> = {
     })(),
   },
 
+  SpearGuard: {
+    label: 'Guard with a spear',
+    group: 'Fight',
+    duration: 2,
+    loop: true,
+    fn: (p, _t, u) => {
+      // the stance the thrust starts from, held: light on the feet, the point kept on the other's chest and wandering
+      // a little as the weight rocks between the feet
+      const b = sin(u * TAU * 2), bounce = 0.5 - 0.5 * cos(u * TAU * 4), s = sin(u * TAU);
+      guard(p, b, bounce);
+      p.hipsOffset.z += 0.012 * s;
+      p.hipsOffset.x += 0.004 * (1 - cos(u * TAU));
+      const dir = unit([0.14 + 0.02 * s, 0.1 + 0.025 * b, 1]);
+      const rear: V3 = [-0.16, -0.2 + 0.008 * b, -0.24 + 0.02 * s], d = 0.46;
+      p.arm('R', { ...REST, shrug: 5 });
+      p.arm('L', { ...REST, shrug: 5 });
+      p.reach('R', { at: [-rear[0], rear[1], rear[2]], space: 'body', point: 'grip', along: [-dir[0], dir[1], dir[2]], elbow: [0.6, -0.6, -0.6] });
+      p.reach('L', { at: [rear[0] + dir[0] * d, rear[1] + dir[1] * d, rear[2] + dir[2] * d], space: 'body', point: 'grip', along: dir, elbow: [0.4, -1, -0.4] });
+      p.grip('R', { up: dir, fwd: [0, -1, 0] });
+      p.fingers('both', 1);
+    },
+  },
+
   StaffStrike: {
     label: 'Strike with a staff',
     group: 'Fight',
