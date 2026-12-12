@@ -384,9 +384,9 @@ const of = (prop: PropId, use: HandUse, ...also: PropId[]): HandUse => ({ ...use
 /** What the hands have hold of, clip by clip. Where a clip is not listed its hands are empty; the pocket clips say theirs, and their marks, where they are made (pockets.ts). */
 const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   // (a blow is struck with what the fighter has: the thing drawn from the outfit, or the one the game names with `prefer`; none is made unasked)
-  Attack: { R: { ...handle('one-handed weapon: sword, club, hand axe, or what is to hand'), also: ['sword', 'club', 'hatchet', 'mace', 'truncheon', 'dagger', 'sabre', 'machete', 'bat', 'prybar', 'wrench', 'hammer', 'mallet', 'sickle', 'torch', 'gladius'] } },
+  Attack: { R: { ...handle('one-handed weapon: sword, club, hand axe, or what is to hand'), also: ['sword', 'club', 'hatchet', 'mace', 'truncheon', 'dagger', 'sabre', 'machete', 'bat', 'prybar', 'wrench', 'hammer', 'mallet', 'sickle', 'torch', 'gladius', 'stoneaxe', 'flintknife', 'handaxe'] } },
   Slash: { R: { ...handle('blade'), also: ['sword', 'sabre', 'machete', 'dagger', 'sickle', 'gladius'] } },
-  Stab: { R: { ...handle('blade, or a short spear'), also: ['gladius', 'sword', 'dagger', 'sabre', 'spear', 'javelin', 'trident'] } },
+  Stab: { R: { ...handle('blade, or a short spear'), also: ['gladius', 'sword', 'dagger', 'sabre', 'spear', 'javelin', 'trident', 'flintknife'] } },
   SpearThrust: { R: of('spear', handle('spear or staff, the rear fist a third of the way up the shaft'), 'staff', 'trident', 'javelin'), L: second('spear or staff, the lead fist 46 cm nearer the point') },
   ShieldGuard: { L: of('shield', handle('shield, by the bar behind its boss: the board before the knuckles'), 'scutum'), R: { ...handle('one-handed weapon, low beside the shield'), also: ['sword', 'hatchet', 'mace', 'club', 'sabre', 'machete', 'dagger', 'truncheon'] } },
   ShieldBlock: { L: of('shield', handle('shield, by the bar behind its boss: thrown up and tipped back'), 'scutum'), R: { ...handle('one-handed weapon, low beside the shield'), also: ['sword', 'hatchet', 'mace', 'club', 'sabre', 'machete', 'dagger', 'truncheon'] } },
@@ -403,10 +403,10 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Chop: { R: of('axe', handle('felling axe, held near the end of the haft')), L: second('felling axe, on the haft beside the other fist') },
   Mine: { R: of('pickaxe', handle('pickaxe, held near the end of the haft')), L: second('pickaxe, on the haft beside the other fist') },
   Dig: { R: of('spade', handle('spade or shovel, by the crossbar at its top: the bar in the fist, the shaft out along the knuckles (+Z), a metre to the point of the blade'), 'shovel', 'pitchfork'), L: second('spade or shovel, lower on its shaft') },
-  Hammer: { R: of('hammer', handle('hammer, or a heavier one: its face out past the thumb, 20 to 26 cm from the fist'), 'mallet'), L: fixed('the work on the bench or anvil') },
+  Hammer: { R: of('hammer', handle('hammer, or a heavier one: its face out past the thumb, 20 to 26 cm from the fist'), 'mallet', 'handaxe'), L: fixed('the work on the bench or anvil') },
   Repair: { R: of('wrench', handle('wrench, spanner or screwdriver'), 'screwdriver'), L: fixed('the machine being mended') },
   Stir: { R: of('spoon', handle('spoon or ladle, its bowl 23 cm from the fist and down in the pot')), L: of('pot', fixed('the pot, by its handle at the rim, palm down: held level there, it stands on the stove')) },
-  Slice: { R: of('knife', handle('kitchen knife, edge down')), L: fixed('what is cut, held down on the board') },
+  Slice: { R: of('knife', handle('kitchen knife, edge down'), 'flintknife'), L: fixed('what is cut, held down on the board') },
   Sweep: { R: of('broom', handle('broom or rake, held near the top of its stick, its head 1.17 m down from the fist'), 'rake'), L: second('broom, a forearm down the stick') },
   Hoe: { R: of('hoe', handle('hoe, held near the top of its stick, its blade 1.17 m down from the fist')), L: second('hoe, 38 cm down the stick') },
   Mow: { R: of('scythe', handle('scythe, by the top of its snath, the heel of the blade 1.3 m down from the fist')), L: second('scythe, 46 cm down the snath') },

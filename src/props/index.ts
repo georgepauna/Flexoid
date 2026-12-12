@@ -17,6 +17,7 @@ import './craft';
 import './road';
 import './light';
 import './ancient';
+import './prehistoric';
 import './play';
 import './tech';
 

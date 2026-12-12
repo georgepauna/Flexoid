@@ -1,5 +1,6 @@
 import { getPart, SlotId, Theme } from './types';
 
+const P: Theme = 'prehistoric';
 const A: Theme = 'ancient';
 const H: Theme = 'historic';
 const M: Theme = 'modern';
@@ -40,23 +41,23 @@ const ALSO: Partial<Record<SlotId, Record<string, Theme[]>>> = {
   hat: { bandana: [H, W], hardhat: [S, W], bucket: [W], ushanka: [W], beanie: [S], straw: [A], crown: [A], circlet: [A], kerchief: [A], turban: [A] },
   glasses: { safety: [S, W] },
   top: { tee: [S], tank: [S], shirt: [S], labcoat: [S], flannel: [W], hoodie: [W], parka: [W, S], tunic: [A], robe: [A] },
-  bottom: { slacks: [S], overalls: [H, W], loincloth: [A], longskirt: [A] },
-  boots: { workboots: [H, S, W], wellies: [W], sneakers: [S], sandals: [A], wrapped: [A] },
-  gloves: { work: [H, S, W], latex: [S], bracers: [A] },
-  neck: { lanyard: [S], gaiter: [S, W], scarf: [A], necklace: [A], amulet: [A], chain: [A], torc: [A] },
-  back: { backpack: [S], duffel: [S, W], messenger: [S, W], quiver: [A], sword: [A], shield: [A], bedroll: [A], bow: [A], staff: [A], lute: [A] },
-  belt: { toolbelt: [S, W], wrap: [A], heavy: [A], sash: [A], swordbelt: [A] },
-  cape: { shawl: [M, W, A], classic: [A], capelet: [A], tattered: [A], hooded: [A], woolcloak: [A] },
+  bottom: { slacks: [S], overalls: [H, W], loincloth: [A, P], longskirt: [A] },
+  boots: { workboots: [H, S, W], wellies: [W], sneakers: [S], sandals: [A], wrapped: [A, P], fur: [P] },
+  gloves: { work: [H, S, W], latex: [S], bracers: [A, P], mittens: [P] },
+  neck: { lanyard: [S], gaiter: [S, W], scarf: [A], necklace: [A], amulet: [A, P], chain: [A], torc: [A] },
+  back: { backpack: [S], duffel: [S, W], messenger: [S, W], quiver: [A, P], sword: [A], shield: [A], bedroll: [A, P], bow: [A, P], staff: [A, P], lute: [A] },
+  belt: { toolbelt: [S, W], wrap: [A, P], heavy: [A, P], sash: [A], swordbelt: [A] },
+  cape: { shawl: [M, W, A], classic: [A], capelet: [A], tattered: [A, P], hooded: [A], woolcloak: [A], furcloak: [P] },
   harness: { suspenders: [H, W], guard: [A], baldric: [A], apron: [A], waistapron: [A], smithapron: [A] },
-  arms: { watch: [S, W], armband: [M, W], wraps: [A], bracer: [A], vambraces: [A] },
-  shoulders: { rank: [M], pauldrons: [A], mantle: [A] },
-  legs: { kneepads: [S], wraps: [A], greaves: [A] },
+  arms: { watch: [S, W], armband: [M, W], wraps: [A, P], bracer: [A, P], vambraces: [A] },
+  shoulders: { rank: [M], pauldrons: [A], mantle: [A, P] },
+  legs: { kneepads: [S], wraps: [A, P], greaves: [A] },
   mask: { surgical: [S], respirator: [S, W], gasmask: [W], veil: [A] },
-  hip: { tools: [S, W], wrench: [S, W], flashlight: [S, W], radio: [S, W], canteen: [W], keys: [S, W], fannypack: [W], pouches: [W], lantern: [W, A], scabbard: [A], dagger: [A], horn: [A] },
+  hip: { tools: [S, W], wrench: [S, W], flashlight: [S, W], radio: [S, W], canteen: [W], keys: [S, W], fannypack: [W], pouches: [W, P], lantern: [W, A], scabbard: [A], dagger: [A], horn: [A, P] },
   wear: { patched: [A], stitched: [A], battered: [A] },
-  falseleg: { pegleg: [A] },
-  falsehand: { hook: [A], woodhand: [A] },
-  aid: { stick: [A], crook: [A], crutch: [A] },
+  falseleg: { pegleg: [A, P] },
+  falsehand: { hook: [A], woodhand: [A, P] },
+  aid: { stick: [A, P], crook: [A], crutch: [A, P] },
 };
 
 for (const [slot, ids] of Object.entries(ALSO) as [SlotId, Record<string, Theme[]>][]) {

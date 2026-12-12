@@ -30,6 +30,8 @@ export type PropId =
   | 'torch' | 'candle'
   // ancient.ts
   | 'gladius' | 'javelin' | 'trident' | 'scutum' | 'amphora' | 'lyre'
+  // prehistoric.ts
+  | 'stoneaxe' | 'flintknife' | 'handaxe'
   // road.ts, craft.ts
   | 'suitcase' | 'briefcase' | 'shoppingbag' | 'toolbox' | 'jerrycan' | 'umbrella' | 'sledgehammer' | 'screwdriver' | 'saw'
   // food.ts, desk.ts, play.ts, tech.ts

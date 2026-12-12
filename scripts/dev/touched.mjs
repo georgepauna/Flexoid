@@ -20,7 +20,7 @@ const AREAS = [
   [/^(package-lock\.json|tsconfig\.json|vitest\.config\.\w+|tests\/kit\.ts)$/, [ALL]],
   // clothes: a file of one slot is that slot built, a file of many is the catalogue built
   [/^src\/parts\/(\w+)\.ts$/, (m) => ({ tops: slots('top'), bottoms: slots('bottom'), boots: slots('boots'), hats: slots('hat'), hair: slots('hair'), beards: slots('beard'), glasses: slots('glasses'), ears: slots('ears'), gloves: slots('gloves'), neck: slots('neck'), back: slots('back'), capes: [...slots('cape'), 'cloth'], limbs: [...slots('falseleg', 'falsehand', 'aid'), 'limbs'], gear: slots('arms', 'belt', 'harness', 'legs', 'neck') })[m[1]]],
-  [/^src\/parts\/(historic|ancient|modern|scifi|everyday|casual|service|wear|tear|util|types|all)\.ts$/, ['catalogue: catalogue', 'catalogue: look', 'wear']],
+  [/^src\/parts\/(historic|ancient|prehistoric|modern|scifi|everyday|casual|service|wear|tear|util|types|all)\.ts$/, ['catalogue: catalogue', 'catalogue: look', 'wear']],
   [/^src\/parts\/util\.ts$/, ['cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: leaves the front of a coat']],
   [/^src\/parts\/(everyday|casual|service|themes|about|clash|all)\.ts$/, ['presets', 'people: people: has ordinary people', 'people: people: draws the people', 'limbs: a limb missing: is in the catalogue']],
   [/^src\/parts\/(pockets|things)\.ts$|^src\/carry\.ts$|^src\/anim\/(carry|handle|pockets)\.ts$/, ['carry']],

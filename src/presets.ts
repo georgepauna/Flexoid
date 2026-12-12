@@ -2,6 +2,7 @@ import { FlexoidConfig } from './config';
 import { Theme } from './parts/types';
 import { HISTORIC_PRESETS } from './parts/historic';
 import { ANCIENT_PRESETS } from './parts/ancient';
+import { PREHISTORIC_PRESETS } from './parts/prehistoric';
 import { MODERN_PRESETS } from './parts/modern';
 import { SCIFI_PRESETS } from './parts/scifi';
 import { EVERYDAY_PRESETS } from './parts/everyday';
@@ -359,6 +360,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
   ...MODERN_PRESETS,
   ...HISTORIC_PRESETS,
   ...ANCIENT_PRESETS,
+  ...PREHISTORIC_PRESETS,
   ...SCIFI_PRESETS,
   ...Object.fromEntries(Object.entries(EVERYDAY_PRESETS).map(([name, p]) => [name, p.config])),
 };
@@ -375,5 +377,6 @@ export const PRESET_GROUPS: { theme: Theme; label: string; names: string[]; ever
     { theme: 'historic', label: 'Historic & fantasy', names: ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(HISTORIC_PRESETS)] },
     { theme: 'scifi', label: 'Sci-fi', names: Object.keys(SCIFI_PRESETS) },
     { theme: 'ancient', label: 'Ancient world', names: Object.keys(ANCIENT_PRESETS) },
+    { theme: 'prehistoric', label: 'Stone age', names: Object.keys(PREHISTORIC_PRESETS) },
   ] as const
 ).map((g) => ({ ...g, names: [...g.names, ...everyday(g.theme)], everyday: everyday(g.theme) }));

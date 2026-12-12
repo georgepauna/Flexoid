@@ -324,7 +324,7 @@ reg({
   label: 'Spear',
   about: 'A spear 2.2 m long: an ash shaft held a third of the way up, a leaf blade on a socket 1.5 m out past the thumb, an iron shoe on its butt. `SpearThrust` (preferred), `Stab`.',
   kind: 'weapon',
-  ages: ['ancient', 'historic', 'wasteland'],
+  ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
   channels: { handle: { label: 'Shaft', color: '#8a6b47', kind: 'plastic' }, blade: { label: 'Blade', color: '#c3cace', kind: 'metal' }, trim: { label: 'Socket & shoe', color: '#6f767c', kind: 'metal' }, grip: { label: 'Binding', color: '#4a2f22', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -346,7 +346,7 @@ reg({
   label: 'Quarterstaff',
   about: 'A quarterstaff 1.9 m long, shod with iron at both ends and bound where the hands go, held a third of the way up. `SpearThrust`.',
   kind: 'weapon',
-  ages: ['ancient', 'historic', 'wasteland'],
+  ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
   channels: { handle: { label: 'Staff', color: '#7a5a38', kind: 'plastic' }, trim: { label: 'Shoes', color: '#6f767c', kind: 'metal' }, grip: { label: 'Binding', color: '#4a2f22', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {

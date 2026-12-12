@@ -15,6 +15,7 @@ import './gear';
 import './wear';
 import './historic';
 import './ancient';
+import './prehistoric';
 import './modern';
 import './scifi';
 import './everyday';

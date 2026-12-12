@@ -20,6 +20,7 @@ import { rings } from './modern';
  * keeps a station running. Filed under the worlds they fit, not under one.
  */
 
+const P: Theme = 'prehistoric';
 const A: Theme = 'ancient';
 const H: Theme = 'historic';
 const M: Theme = 'modern';
@@ -1348,5 +1349,33 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
       },
     },
   },
+  Knapper: {
+    theme: P,
+    walk: 'labourer',
+    about: 'The one who makes the blades: a hide shirt with a fur collar, bound leggings, hide wraps on hands cut a hundred times, a pouch of flakes at the hip.',
+    config: {
+      features: 'broad',
+      age: 'adult',
+      build: 'athletic',
+      frame: 'masculine',
+      condition: 'worn',
+      colors: { skin: '#b07a52', hair: '#241810', eyes: '#3a2a1c' },
+      face: { brows: 'thick', mouth: 'neutral', stubble: 'heavy' },
+      parts: { hair: 'long', beard: 'full', top: 'hideshirt', bottom: 'hideleggings', boots: 'hideboots', gloves: 'handwraps', belt: 'wrap', hip: 'pouches' },
+    },
+  },
+  Forager: {
+    theme: P,
+    walk: 'townsfolk',
+    about: 'Out at first light for roots, nuts and eggs: a hide over one shoulder, a wrap to the knee, hide boots and a string of teeth her brother gave her.',
+    config: {
+      features: 'heart',
+      age: 'adult',
+      build: 'average',
+      frame: 'feminine',
+      colors: { skin: '#a8744c', hair: '#1c140e', eyes: '#3a2a1c', mouth: '#8a4238' },
+      face: { brows: 'thick', mouth: 'smile', lashes: 'full' },
+      parts: { hair: 'braid', hat: 'featherband', top: 'hidetunic', bottom: 'hideskirt', boots: 'hideboots', neck: 'toothnecklace', hip: 'pouches' },
+    },
+  },
 };
-

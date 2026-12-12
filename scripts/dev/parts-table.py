@@ -10,14 +10,14 @@ import os
 import re
 
 SLOTS = ['hair', 'beard', 'hat', 'glasses', 'ears', 'mask', 'top', 'bottom', 'boots', 'gloves', 'cape', 'neck', 'shoulders', 'back', 'belt', 'hip', 'harness', 'arms', 'legs', 'wear', 'falseleg', 'falsehand', 'aid']
-cols = {'core': {}, 'ancient': {}, 'historic': {}, 'modern': {}, 'scifi': {}, 'everyday': {}}
+cols = {'core': {}, 'prehistoric': {}, 'ancient': {}, 'historic': {}, 'modern': {}, 'scifi': {}, 'everyday': {}}
 for f in sorted(glob.glob('src/parts/*.ts')):
     name = os.path.basename(f)[:-3]
     col = name if name in cols else 'everyday' if name in ('casual', 'service') else 'core'
     for m in re.finditer(r"registerPart\(\{\n  id: '([^']+)',\n  slot: '([^']+)',", open(f, encoding='utf-8').read()):
         cols[col].setdefault(m.group(2), []).append(m.group(1))
-print('  | Slot | Core | Ancient world | Historic & fantasy | Present day | Sci-fi | Everyday |')
-print('  |---|---|---|---|---|---|---|')
+print('  | Slot | Core | Stone age | Ancient world | Historic & fantasy | Present day | Sci-fi | Everyday |')
+print('  |---|---|---|---|---|---|---|---|')
 total = 0
 for sl in SLOTS:
     row = [', '.join(cols[c].get(sl, [])) or '–' for c in cols]
