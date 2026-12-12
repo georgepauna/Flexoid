@@ -978,6 +978,60 @@ registerPart({
 });
 
 registerPart({
+  id: 'crossrobe',
+  slot: 'top',
+  label: 'Cross-collared robe',
+  about: 'A robe to the ankle that crosses left over right under a broad collar band, with an under-robe showing at the throat, sleeves so wide that their mouths hang to the knee, a broad sash and two ribbons falling from it down the front. An official at court, a scholar of the old books, a priest at an altar.',
+  walks: ['gentry', 'learned', 'townsfolk'],
+  themes: ['ancient', 'historic'],
+  tags: ['outer', 'skirted', 'longsleeve', 'thicksleeves'],
+  channels: { main: { label: 'Robe', color: '#7a2f2a', kind: 'cloth' }, trim: { label: 'Collar band, cuffs & hem', color: '#1f1a1c', kind: 'cloth' }, under: { label: 'Under-robe', color: '#ece4d0', kind: 'cloth' }, sash: { label: 'Sash & ribbons', color: '#c9a44a', kind: 'cloth' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer - 0.003;
+    const fit: Fit = () => O;
+    const waist = t.m('waist', -0.035), neck = vneck(c, 0.13, 0.56), inner = vneck(c, 0.085, 0.46);
+    underBriefs(c, 'main');
+    bodice(c, 'under', neck(FRONT) - 0.03 / L, inner, O - 0.007, [FRONT - 0.5, FRONT + 0.5], 12, 12);
+    collarTrim(c, 'under', inner, O - 0.006, 0.02);
+    bodice(c, 'main', waist, neck, O, undefined, 30);
+    // the collar band runs on past the V and across to the sash: left over right
+    collarTrim(c, 'trim', neck, O, 0.032);
+    const wrap = FRONT + 0.62, v0 = neck(FRONT) - 0.012 / L;
+    piping(c, 'trim', 'torso', (f) => [lerp(v0, waist + 0.02 / L, f), lerp(FRONT + 0.02, wrap, f)], O + 0.0008, 0.0085, 10, 6);
+    strokes(c, 'ink', 'torso', fit, [[waist + 0.03 / L, t.m('shoulder', -0.02), BACK, BACK]], { taper: false, width: 0.0018 });
+    strokes(c, 'ink', 'torso', fit, [[t.m('waist', 0.11), t.m('waist', 0.045), FRONT - 0.9, FRONT - 0.25], [t.m('chest', 0.06), t.m('chest', 0.02), BACK - 0.9, BACK - 0.4]], { width: 0.0026 });
+    // the skirt, to the ankle in deep folds (to the shin once it is torn), its edge on down from the wrap
+    const shape = { top: t.sOf(waist), hem: c.d.hipY - (c.torn ? 0.56 : 0.82), offset: O, flare: 0.085, cols: 52, ...HIP_LENGTH, bloom: 0.012, pleats: 7, pleatDepth: 0.014 };
+    skirt(c, 'main', shape);
+    if (!c.ragged) skirt(c, 'trim', { ...shape, range: [0.93, 1], extra: 0.0028 });
+    skirt(c, 'trim', { ...shape, theta: [wrap - 0.045, wrap + 0.045], range: [0, c.ragged ? 1 : 0.93], extra: 0.0026, lip: 0, cols: 2 });
+    skirtLines(c, 'ink', shape, [0, Math.PI, BACK - 0.5, BACK + 0.5, FRONT - 0.5], [0.12, 0.92], 0.007);
+    // the sash, and two ribbons that fall from it down the front (one of them lost from a torn robe)
+    const s0 = t.m('waist', -0.06), s1 = t.m('waist', 0.03);
+    band(c, 'sash', 'torso', s0, s1, O + 0.0005, 0.007);
+    strokes(c, 'ink', 'torso', O + 0.0077, [[lerp(s0, s1, 0.5), lerp(s0, s1, 0.5), FRONT - 1.3, FRONT + 1.3], [lerp(s0, s1, 0.5), lerp(s0, s1, 0.5), BACK - 1.2, BACK + 1.2]], { taper: false, width: 0.0016, n: 12 });
+    for (const s of [1, -1]) {
+      if (c.torn && s < 0) continue;
+      skirt(c, 'sash', { ...shape, theta: [FRONT + s * 0.06 - 0.04, FRONT + s * 0.06 + 0.04], range: [0, s > 0 ? 0.5 : 0.42], extra: 0.005, cols: 2 });
+    }
+    // sleeves that open to a mouth as deep as the forearm is long, hanging below the wrist
+    const end = arm.m('wrist', -0.02), b0 = arm.m('shoulder', 0.07);
+    const wide: Fit = (th, tt) => {
+      const k = Math.pow(smoothstep(b0, end, tt), 0.8);
+      return O - 0.006 + 0.016 * k + 0.19 * k * k * Math.pow(near(th, 250 * DEG, 1.2), 1.3);
+    };
+    fittedSleeves(c, 'main', end, wide, { neck, lip: 0.008 });
+    c.sides((side) => {
+      const tube = c.tube('arm', side);
+      if (!c.ragged) c.loft('trim', tube, { from: end - 0.04 / AL, to: end + 0.002 / AL, steps: 3, offset: (_k, th, tt) => wide(th, Math.min(tt, end)) + 0.003 });
+      strokes(c, 'ink', tube, wide, [[arm.m('shoulder', 0.016), arm.m('shoulder', 0.016), 0, TAU]], { taper: false, width: 0.002, n: 16 });
+      strokes(c, 'ink', tube, wide, [[arm.m('bicep', 0.0), end - 0.06 / AL, 232 * DEG, 250 * DEG], [arm.m('elbow', -0.02), end - 0.05 / AL, 300 * DEG, 280 * DEG], [arm.m('bicep', 0.03), arm.m('elbow', 0.07), 185 * DEG, 205 * DEG]], { width: 0.003 });
+    });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.035), c.t.torso.m('collar', -0.11)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', -0.02))],
+});
+
+registerPart({
   id: 'haori',
   slot: 'top',
   label: 'Open over-jacket',
@@ -1256,6 +1310,15 @@ export const NATIONS_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#e0b98c', hair: '#16110e', eyes: '#3a2618' },
     face: { brows: 'thin', eyes: 'narrow', mouth: 'neutral', lines: 'light' },
     parts: { hair: 'bun', beard: 'goatee', glasses: 'round', top: 'changshan', bottom: { id: 'trousers', colors: { main: '#1c2c36' } }, boots: 'lowshoes' },
+  },
+  // has read every memorial that reached the capital in thirty years, and answered most of them
+  Official: {
+    features: 'long',
+    build: 'slight',
+    age: 'elder',
+    colors: { skin: '#e0b98c', hair: '#8a8580', eyes: '#3a2618' },
+    face: { brows: 'thin', eyes: 'narrow', mouth: 'neutral', lines: 'light' },
+    parts: { hair: 'bun', beard: 'goatee', top: 'crossrobe', bottom: { id: 'trousers', colors: { main: '#1f1a1c' } }, boots: 'lowshoes' },
   },
   // eleven vats, and hands that are never one colour
   Dyer: {
