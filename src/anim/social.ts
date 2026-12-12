@@ -2,6 +2,7 @@ import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ArmPose, curve, Pose, rx, rz } from './pose';
 import { ClipDef } from './gait';
 import { at, HAMMER, unit } from './chores';
+import { CHISEL } from '../props';
 import { hopOver, mix3, mixArm, pulse, REST, stand, swung, V3, weigh } from './story';
 import { settle } from './weight';
 
@@ -841,6 +842,38 @@ export const SOCIAL: Record<string, ClipDef> = {
         p.fingers('R', 1).fingers('L', 0.5);
         p.foot('L', { x: 0.08, z: 0.06, yaw: 14 });
         p.foot('R', { x: -0.09, z: -0.06, yaw: 22 });
+      };
+    })(),
+  },
+
+  Chisel: {
+    label: 'Chisel',
+    group: 'Work',
+    duration: 0.8,
+    loop: true,
+    fn: (() => {
+      const lift = curve([[0, 0], [0.4, 1], [0.55, 1.03], [0.68, 0], [0.75, 0.06], [0.85, 0]], true);
+      // the chisel in the left fist, its edge on a bench at hip height and its head leant a little to the mallet; the
+      // mallet comes across from the right, its face down on the head of the chisel (26 cm up its haft, 7 cm off it)
+      const UC = unit([-0.1, 1, -0.15]), L: V3 = [0.03, -0.2, 0.36];
+      const HEAD: V3 = [L[0] + CHISEL.head * UC[0], L[1] + CHISEL.head * UC[1], L[2] + CHISEL.head * UC[2]];
+      const U0 = unit([0.75, 0, 0.66]), HIT: V3 = [-(HEAD[0] - 0.262 * U0[0]), HEAD[1] + 0.074, HEAD[2] - 0.262 * U0[2]];
+      return (p: Pose, _t: number, u: number) => {
+        const h = lift(u), late = Math.pow(Math.max(0, h), 0.8), jolt = pulse(u, 0.64, 0.7, 0.72, 0.86);
+        p.hips(0, -0.045 + 0.008 * h - 0.01 * jolt, 0, 5, -3 * h, 0);
+        p.spine(13 - 4 * h, -8 * h, 0);
+        p.head(20 - 3 * late, 3 * h, 0);
+        p.arm('L', REST);
+        p.reach('L', { at: [L[0], L[1] - 0.004 * jolt, L[2]], space: 'body', point: 'grip', elbow: [0.6, -1, -0.2] });
+        p.grip('L', { up: UC, fwd: [0, 0, 1] });
+        // (the hand goes up beside the shoulder, the head of the mallet further than the hand; face and hand come down together, onto the mark)
+        p.arm('R', { ...REST, shrug: 6 * h });
+        p.reach('R', { at: mix3(HIT, [0.23, 0.12, 0.17], h), space: 'body', point: 'grip', elbow: [0.8, -0.8, -0.4] });
+        const up = unit(mix3(U0, [0.3, 0.85, -0.3], late)), f0 = mix3([0, -1, 0], [0.25, -0.3, 0.9], late), d = f0[0] * up[0] + f0[1] * up[1] + f0[2] * up[2];
+        p.grip('R', { up, fwd: unit([f0[0] - d * up[0], f0[1] - d * up[1], f0[2] - d * up[2]]) });
+        p.fingers('both', 1);
+        p.foot('L', { x: 0.08, z: 0.07, yaw: 12 });
+        p.foot('R', { x: -0.1, z: -0.07, yaw: 24 });
       };
     })(),
   },

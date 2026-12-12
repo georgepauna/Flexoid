@@ -42,7 +42,7 @@ export type PropId =
   // study.ts
   | 'magnifier' | 'testtube' | 'labflask' | 'medbottle' | 'syringe' | 'scalpel' | 'bandage' | 'herbs' | 'binoculars' | 'compass'
   // ranged.ts and food.ts, later
-  | 'bow' | 'arrow' | 'jug'
+  | 'bow' | 'arrow' | 'jug' | 'chisel'
   // loads.ts
   | 'parcel' | 'firewood' | 'crate' | 'timber' | 'ropecoil'
   // road.ts, craft.ts

@@ -28,6 +28,7 @@ import './loads';
 export * from './base';
 export { BOTTLE, DATAPAD, GAUGE, GRAINSACK, SCANNER, TELESCOPE } from './house';
 export { BOWL, JUG } from './food';
+export { CHISEL } from './craft';
 export { collar, haft, WATERINGCAN } from './field';
 export { bound, PISTOL, RIFLE } from './arms';
 export { MAGNIFIER, SYRINGE } from './study';

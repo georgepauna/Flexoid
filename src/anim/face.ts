@@ -206,6 +206,7 @@ const ROWS: Record<ClipName, Rows> = {
   Mine: stroke('strain'),
   Dig: [[['strike', -0.1], 'effort', { look: DOWN }], [['strike', 0.3], 'strain', { amount: 0.7, look: DOWN }], [['launch', 0.1], 'puff'], [1.7, 'focus', { look: DOWN }]],
   Hammer: [[['strike', -0.1], 'effort', { amount: 0.6, look: [0, -0.7], ease: 0.04 }], [['strike', 0.01], 'effort', { amount: 0.6, look: [0, -0.7], blink: true }], [['strike', 0.14], 'focus', { look: [0, -0.7], dart: 0 }]],
+  Chisel: [[['strike', -0.1], 'effort', { amount: 0.6, look: [0, -0.7], ease: 0.04 }], [['strike', 0.01], 'effort', { amount: 0.6, look: [0, -0.7], blink: true }], [['strike', 0.14], 'focus', { look: [0, -0.7], dart: 0 }]],
   Repair: over(2, [0, 'focus', { look: DOWN }], [0.5, 'doubt', { look: [0.3, -0.8] }], [0.9, 'effort', { amount: 0.6, look: DOWN }], [1.3, 'focus', { look: DOWN }], [1.7, 'smile', { amount: 0.5, look: DOWN }]),
   // the eyes follow the spoon round, go to the rim for the knocks, and shut over the smell of it
   Stir: [[0, 'calm', { look: [0, -0.8], dart: 0.3 }], [1.2, 'focus', { amount: 0.5, look: DOWN }], [['strike', -0.3], 'focus', { look: [-0.4, -0.7], dart: 0 }], [['strike', 0.02, 1], 'calm', { blink: true, look: [-0.4, -0.7] }], [3.35, 'peace', { amount: 0.8, ease: 0.2 }], [3.8, 'smile', { amount: 0.5, look: DOWN }]],

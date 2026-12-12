@@ -62,3 +62,28 @@ reg({
     for (const [z, y] of [[0.082, 0.03], [0.086, -0.04]]) cyl(m('trim'), xf([0, y, z], [0, 0, Math.PI / 2]), 0.006, 0.006, 0.026, sk, 8);
   },
 });
+
+/** The chisel of `Chisel`: how far its struck end is over the middle of the fist, and its edge under it. */
+export const CHISEL = { head: 0.078, edge: 0.135 };
+
+reg({
+  id: 'chisel',
+  label: 'Chisel',
+  about: 'A carpenter\'s chisel: a wooden handle in the fist with an iron hoop round its struck end, 8 cm over the fist, and a steel blade out of the bottom of the fist to a bevelled edge 13.5 cm under it. Held in the left hand on the work and struck with the mallet. `Chisel`.',
+  kind: 'tool',
+  channels: { handle: { label: 'Handle', color: '#b8863f', kind: 'plastic' }, main: { label: 'Blade', color: '#aab2b8', kind: 'metal' }, trim: { label: 'Hoop & ferrule', color: '#5a5d61', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0145 * hand;
+    sweep(m('handle'), [-0.045, -0.03, 0.01, 0.05, CHISEL.head - 0.004].map((y) => new Vector3(0, y, 0)), (f) => r * (0.82 + 0.26 * Math.sin(f * Math.PI * 0.8)), sk, { cols: 7, caps: true });
+    // a hoop round the end that is struck (mushroomed over on a worn one), a ferrule where the blade goes in
+    collar(m('trim'), sk, r * 0.92, CHISEL.head - 0.012, 0.012);
+    if (worn >= 2) cyl(m('handle'), xf([0, CHISEL.head - 0.001, 0]), r * 1.12, r * 0.95, 0.007, sk, 7);
+    collar(m('trim'), sk, r * 0.8, -0.052, 0.014);
+    // the blade: a flat bar, broader at the edge, bevelled on one face (a corner gone from a torn one)
+    box(m('main'), xf([0, -0.09, 0]), [0.015, 0.07, 0.006], sk);
+    cut(m('main'), sk, [[-0.0075, -0.1], [0.0075, -0.1], [0.0125, -0.12], [0.0125, -CHISEL.edge], [worn >= 3 ? -0.004 : -0.0125, -CHISEL.edge], [-0.0125, worn >= 3 ? -0.126 : -CHISEL.edge], [-0.0125, -0.12]], 0.0055);
+    box(m('trim'), xf([0, -CHISEL.edge + 0.006, 0.0032], [0.5, 0, 0]), [0.024, 0.012, 0.0012], sk);
+  },
+  spots: () => ({ head: [0, CHISEL.head, 0], edge: [0, -CHISEL.edge, 0] }),
+});
