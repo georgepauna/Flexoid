@@ -1183,6 +1183,30 @@ export const STORY: Record<string, ClipDef> = {
     })(),
   },
 
+  ShowPapers: {
+    label: 'Show papers',
+    group: 'Act',
+    duration: 3.2,
+    loop: false,
+    fn: (() => {
+      const k = curve([[0, 0], [0.55, 1.05], [0.7, 1], [2.3, 1], [3.2, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        // a badge or a pass brought up before the shoulder and held out with its face to whoever asks, steady, while
+        // the eyes stay on them; then it is put away
+        const c = clamp(k(t), 0, 1), b = clamp(k(t + 0.07), 0, 1);
+        p.hips(0, -0.01, 0.015 * b, 1.5 * b, -3 * b, 0);
+        weigh(p, 0.2 * b);
+        p.spine(2 * b, -5 * b, 0);
+        p.head(-2 * c, 2 * c, 0);
+        p.arm('R', { ...REST });
+        p.reach('R', { at: [0.15, 0.13, 0.36], elbow: [0.5, -0.9, -0.1], roll: 80, mix: c });
+        if (c > 0.02) p.grip('R', { fwd: [0, 0.25, 1], up: [0, 1, -0.25], mix: c }); // its face to them, its top up
+        p.fingers('R', lerp(0.45, 0.15, c));
+      };
+    })(),
+  },
+
   Give: {
     label: 'Give',
     group: 'Act',

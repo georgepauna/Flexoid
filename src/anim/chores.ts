@@ -655,6 +655,58 @@ export const CHORES: Record<string, ClipDef> = {
     })(),
   },
 
+  Fry: {
+    label: 'Fry in a pan',
+    group: 'Work',
+    duration: 3.4,
+    loop: true,
+    fn: (() => {
+      // at a stove, the pan on it by its long handle: shaken to and fro three times, then drawn back and flicked up
+      // at its far edge to turn what is in it, and set down again; the other hand rests on the edge of the stove
+      const toss = curve([[0, 0], [0.52, 0], [0.6, -0.5], [0.68, 1], [0.76, 0.2], [0.86, 0]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const shake = pulse(u, 0.06, 0.12, 0.4, 0.48) * Math.sin(u * TAU * 8.8), f = toss(u), up = Math.max(0, f), dy = tableAt(p.work), big = bent(p, -dy);
+        p.hips(0.01, -0.035 - 0.012 * up - 0.03 * Math.max(0, big), -0.02 - 0.02 * big, 4 + 2 * up + 3 * big, -4, 0);
+        p.spine(7 + 3 * up + 8 * big, -4 + 1.5 * shake, 0);
+        p.head(15 - 6 * up, -3, 0);
+        p.arm('L', { ...REST, wrist: [-55, 0, 0], shrug: 3 });
+        p.reach('L', { at: at('L', [0.3, 0.93 + dy, 0.3], p.size), space: 'world', point: 'grip', elbow: [0.9, -0.5, -0.3], roll: -85 });
+        p.arm('R', { ...REST, shrug: 3 + 3 * up });
+        p.reach('R', { at: at('R', [-0.06, 0.965 + dy + 0.07 * up, 0.21 + 0.03 * shake + 0.05 * Math.min(0, f) + 0.03 * up], p.size), space: 'world', point: 'grip', elbow: [0.8, -0.6, -0.4], roll: -20 });
+        // the handle runs ahead from the fist, the pan open upward; the flick tips its far edge up
+        p.grip('R', { up: [0.1, -0.04 + 0.42 * up, 1], fwd: [0, -1, -0.04 + 0.42 * up] });
+        p.fingers('R', 1).fingers('L', 0.12);
+        p.foot('L', { x: 0.11, z: 0.06, yaw: 14 });
+        p.foot('R', { x: -0.11, z: -0.05, yaw: 18 });
+      };
+    })(),
+  },
+
+  RollDough: {
+    label: 'Roll out dough',
+    group: 'Work',
+    duration: 2,
+    loop: true,
+    fn: (p, _t, u) => {
+      // a rolling pin across a table, a fist on each handle: pushed away with the weight of the trunk behind it and
+      // drawn back lighter; the push starts in the hips and arrives in the hands
+      const s = Math.sin(u * TAU), lead = Math.sin(u * TAU + 0.5), after = Math.sin(u * TAU - 0.45), press = Math.max(0, lead), dy = tableAt(p.work), big = bent(p, -dy);
+      p.hips(0, -0.035 - 0.012 * press - 0.03 * Math.max(0, big), 0.01 + 0.03 * lead - 0.02 * big, 8 + 4 * lead + 3 * big, 0, 0);
+      p.spine(12 + 5 * s + 8 * big, 0, 0);
+      p.head(15 - 2 * s, 0, 0);
+      const z = 0.36 + 0.09 * after, y = 0.945 + dy - 0.006 * press;
+      p.arm('R', { ...REST, shrug: 3 + 3 * press });
+      p.reach('R', { at: at('R', [-0.165, y, z], p.size), space: 'world', point: 'grip', elbow: [0.9, -0.4, -0.3], roll: -30 });
+      p.grip('R', { up: [1, 0, 0], fwd: [0, -0.6, 0.8] });
+      p.arm('L', { ...REST, shrug: 3 + 3 * press });
+      p.reach('L', { at: at('L', [0.165, y, z], p.size), space: 'world', point: 'grip', elbow: [0.9, -0.4, -0.3], roll: -30 });
+      p.grip('L', { up: [-1, 0, 0], fwd: [0, -0.6, 0.8] });
+      p.fingers('both', 0.9);
+      p.foot('L', { x: 0.1, z: 0.05, yaw: 14 });
+      p.foot('R', { x: -0.1, z: -0.05, yaw: 14 });
+    },
+  },
+
   Wipe: {
     label: 'Wipe',
     group: 'Work',
