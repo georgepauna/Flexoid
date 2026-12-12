@@ -20,6 +20,7 @@ import './ancient';
 import './prehistoric';
 import './modern';
 import './scifi';
+import './future';
 import './everyday';
 import './casual';
 import './service';

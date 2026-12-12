@@ -13,7 +13,7 @@ SLOTS = ['hair', 'beard', 'hat', 'glasses', 'ears', 'mask', 'top', 'bottom', 'bo
 cols = {'core': {}, 'prehistoric': {}, 'ancient': {}, 'historic': {}, 'modern': {}, 'scifi': {}, 'everyday': {}}
 for f in sorted(glob.glob('src/parts/*.ts')):
     name = os.path.basename(f)[:-3]
-    col = name if name in cols else 'everyday' if name in ('casual', 'service') else 'historic' if name in ('medieval', 'nations') else 'core'
+    col = name if name in cols else 'everyday' if name in ('casual', 'service') else 'historic' if name in ('medieval', 'nations') else 'scifi' if name == 'future' else 'core'
     for m in re.finditer(r"registerPart\(\{\n  id: '([^']+)',\n  slot: '([^']+)',", open(f, encoding='utf-8').read()):
         cols[col].setdefault(m.group(2), []).append(m.group(1))
 print('  | Slot | Core | Stone age | Ancient world | Historic & fantasy | Present day | Sci-fi | Everyday |')

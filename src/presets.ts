@@ -7,6 +7,7 @@ import { ANCIENT_PRESETS } from './parts/ancient';
 import { PREHISTORIC_PRESETS } from './parts/prehistoric';
 import { MODERN_PRESETS } from './parts/modern';
 import { SCIFI_PRESETS } from './parts/scifi';
+import { FUTURE_PRESETS } from './parts/future';
 import { EVERYDAY_PRESETS } from './parts/everyday';
 
 /** Ready-made characters. Use them as-is or as starting points. */
@@ -366,6 +367,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
   ...ANCIENT_PRESETS,
   ...PREHISTORIC_PRESETS,
   ...SCIFI_PRESETS,
+  ...FUTURE_PRESETS,
   ...Object.fromEntries(Object.entries(EVERYDAY_PRESETS).map(([name, p]) => [name, p.config])),
 };
 
@@ -379,7 +381,7 @@ export const PRESET_GROUPS: { theme: Theme; label: string; names: string[]; ever
     { theme: 'wasteland', label: 'Wasteland', names: ['Outlaw', 'Scrapper', 'Bruiser', 'Gunslinger', 'Mechanic', 'Nomad'] },
     { theme: 'modern', label: 'Present day', names: ['Street', 'Biker', 'Detective', 'Athlete', 'Hiker', 'Boxer', 'Cowboy', ...Object.keys(MODERN_PRESETS)] },
     { theme: 'historic', label: 'Historic & fantasy', names: ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(HISTORIC_PRESETS), ...Object.keys(MEDIEVAL_PRESETS), ...Object.keys(NATIONS_PRESETS)] },
-    { theme: 'scifi', label: 'Sci-fi', names: Object.keys(SCIFI_PRESETS) },
+    { theme: 'scifi', label: 'Sci-fi', names: [...Object.keys(SCIFI_PRESETS), ...Object.keys(FUTURE_PRESETS)] },
     { theme: 'ancient', label: 'Ancient world', names: Object.keys(ANCIENT_PRESETS) },
     { theme: 'prehistoric', label: 'Stone age', names: Object.keys(PREHISTORIC_PRESETS) },
   ] as const
