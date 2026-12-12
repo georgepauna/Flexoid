@@ -111,6 +111,7 @@ const ROWS: Record<ClipName, Row[]> = {
   HandsUp: [],
 
   // things handled
+  BowDeep: at(1.6, answer('BowDeep', 0.3), answer('Bow', 0.4), answer('Nod', 1)), HandOnHeart: at(1.4, answer('HandOnHeart', 0.4), answer('Nod', 0.9)), Peek: [], OpenDoor: [],
   Knock: [], PressButton: [], PullLever: [], WarmHands: [], Pray: [],
   Whistle: at(8, answer('Wave', 0.8), answer('LookAround', 0.4)), Attention: [], Sneeze: [], Cough: [],
   Shout: at(6, answer('Wave', 0.6), answer('Shrug', 0.8)), Whisper: at(0.55, answer('Listen', 0.2), answer('Nod', 2.2)), Count: [], Curtsy: at(1.4, answer('Bow', 0.4), answer('Nod', 1)),

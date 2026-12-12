@@ -1398,6 +1398,112 @@ export const STORY: Record<string, ClipDef> = {
     })(),
   },
 
+  BowDeep: {
+    label: 'Bow deep',
+    group: 'Talk',
+    duration: 3.6,
+    loop: false,
+    fn: (() => {
+      // a formal bow: heels together, the back goes down flat from the hips with the seat going back under it, the hands
+      // slide down the front of the thighs; it is held, and comes up slower than it went down
+      const k = curve([[0, 0], [0.3, -0.05], [1.05, 1.03], [1.25, 1], [2.2, 1], [3.1, -0.03], [3.6, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const b = k(t), d = clamp(b, 0, 1), lead = clamp(k(t + 0.09), -0.1, 1.05);
+        p.hips(0, -0.015 - 0.012 * d, -0.14 * lead, 24 * lead, 0, 0);
+        p.spine(40 * b, 0, 0);
+        p.head(6 * d - 6 * Math.min(0, b), 0, 0);
+        for (const side of ['L', 'R'] as const) {
+          p.arm(side, { raise: lerp(-68, -78, d), swing: lerp(-5, 58, d), elbow: lerp(30, 6, d), twist: lerp(-8, 10, d) });
+          p.fingers(side, lerp(0.42, 0.12, d));
+        }
+        p.foot('L', { x: 0.045, z: 0, yaw: 10 });
+        p.foot('R', { x: -0.045, z: 0, yaw: 10 });
+      };
+    })(),
+  },
+
+  HandOnHeart: {
+    label: 'Hand on the heart',
+    group: 'Talk',
+    duration: 3,
+    loop: false,
+    fn: (() => {
+      // the right palm goes flat to the left of the breast, and the head and the chest bow a little over it: thanks, a
+      // promise, a greeting to somebody honoured
+      const up = curve([[0, 0], [0.55, 1], [2.25, 1], [3, 0]]);
+      const bow = curve([[0, 0], [0.5, 0], [1.05, 1.05], [1.25, 1], [1.8, 1], [2.4, 0], [3, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const h = clamp(up(t), 0, 1), b = bow(t), lead = bow(t + 0.07);
+        p.hips(0, -0.02 - 0.006 * b, -0.03 * lead, 4 * lead, 0, 0);
+        p.spine(11 * b, 0, 0);
+        p.head(13 * bow(t - 0.05), 0, 0);
+        p.arm('R', { ...REST, shrug: 3 * h });
+        p.reach('R', { at: [-0.03, 0.07, 0.105], space: 'body', elbow: [1, -0.8, 0.1], roll: -20, mix: h });
+        p.fingers('R', lerp(0.45, 0.06, h));
+        p.arm('L', mixArm(REST, { raise: -70, swing: -8, elbow: 22, twist: -6 }, h));
+      };
+    })(),
+  },
+
+  Peek: {
+    label: 'Peek round a corner',
+    group: 'Act',
+    duration: 4,
+    loop: false,
+    fn: (() => {
+      // behind the edge of a wall on the right: a hand comes up to it, the weight goes onto the near foot and the head and
+      // a shoulder go out past the edge, slowly; a look one way, a look the other, and back in quicker than out
+      const out = curve([[0, 0], [0.3, 0], [1.3, 1], [2.9, 1], [3.5, -0.04], [4, 0]]);
+      const hand = curve([[0, 0], [0.6, 1], [3.2, 1], [4, 0]]);
+      const look = curve([[0, 0], [1.3, 0], [1.75, 1], [2.25, 1], [2.7, -0.6], [3.0, 0], [4, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const o = out(t), lead = out(t + 0.1), h = clamp(hand(t), 0, 1), l = look(t);
+        // (the character's right is -x: the hips go that way first, and the chest leans out over them)
+        p.hips(-0.075 * lead, -0.03 - 0.03 * clamp(o, 0, 1), 0.02 * o, 3 * o, 0, 5 * lead);
+        weigh(p, -0.85 * clamp(lead, 0, 1));
+        p.spine(7 * o, 0, 12 * o);
+        p.head(-2 * o, -16 * l, 8 * o);
+        p.arm('R', { ...REST, shrug: 5 * h });
+        p.reach('R', { at: [0.36, 0.2, 0.25], space: 'body', elbow: [0.8, -1, 0], roll: -10, mix: h });
+        p.fingers('R', lerp(0.45, 0.2, h));
+        p.arm('L', mixArm(REST, { raise: -62, swing: -14, elbow: 44, twist: -4 }, clamp(o, 0, 1)));
+        p.fingers('L', lerp(0.45, 0.7, clamp(o, 0, 1)));
+        p.foot('L', { x: 0.09, z: -0.02, yaw: 8 });
+        p.foot('R', { x: -0.09, z: 0.04, yaw: 20 });
+      };
+    })(),
+  },
+
+  OpenDoor: {
+    label: 'Open a door',
+    group: 'Act',
+    duration: 2.6,
+    loop: false,
+    fn: (() => {
+      // the hand goes out to a handle at the height of the hip, presses it down, and the door is pushed away with the
+      // weight of the body behind the arm; the hand lets go as it swings, and the body comes back upright
+      const to = curve([[0, 0], [0.5, 1], [1.75, 1], [2.3, 0], [2.6, 0]]);
+      const push = curve([[0, 0], [0.8, 0], [1.3, 1.05], [1.5, 1], [1.75, 1], [2.3, 0], [2.6, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const k = clamp(to(t), 0, 1), s = push(t), lead = push(t + 0.08), turn = pulse(t, 0.52, 0.68, 1.2, 1.5);
+        p.hips(0, -0.025 - 0.01 * k, 0.03 * k + 0.07 * lead, 3 * k + 4 * lead, 6 * k, 0);
+        weigh(p, 0.3 * k);
+        p.spine(5 * k + 5 * s, 8 * k + 4 * s, 0);
+        p.head(6 * k - 8 * s, -6 * k, 0);
+        p.arm('R', { ...REST, shrug: 3 * k, wrist: [18 * turn, 0, 0] });
+        p.reach('R', { at: [0.1, -0.2 - 0.025 * turn, 0.36 + 0.16 * s], space: 'body', elbow: [0.6, -1, 0], roll: -70, mix: k });
+        p.fingers('R', lerp(0.45, 0.85, smoothstep(0.3, 0.5, t) * (1 - smoothstep(1.7, 1.85, t))));
+        p.arm('L', mixArm(REST, { raise: -64, swing: -16, elbow: 34, twist: -6 }, k));
+        p.foot('L', { x: 0.07, z: 0.07, yaw: 10 });
+        p.foot('R', { x: -0.07, z: -0.06, yaw: 16 });
+      };
+    })(),
+  },
+
   Umbrella: {
     label: 'Under an umbrella',
     group: 'Act',

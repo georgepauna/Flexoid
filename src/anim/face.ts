@@ -168,6 +168,10 @@ const ROWS: Record<ClipName, Rows> = {
   // ---- things handled ----
   PickUp: [[0, 'calm', { look: DOWN }], [['reach', -0.2], 'focus', { look: [0, -1], amount: 0.6 }], [['reach', 0.3], 'calm', { look: [0, -0.4] }], [1.6, 'smile', { amount: 0.5 }]],
   Lift: [[0, 'focus', { look: [0, -0.9] }], [['reach', 0], 'strain', { ease: 0.1 }], [1.1, 'effort', { amount: 0.6 }]],
+  BowDeep: [[0, 'calm'], [0.5, 'peace', { ease: 0.2, look: DOWN }], [2.3, 'calm', { ease: 0.3 }]],
+  HandOnHeart: [[0, 'calm'], [0.4, 'smile', { amount: 0.5 }], [1.0, 'peace', { ease: 0.2, look: DOWN }], [2.0, 'smile', { amount: 0.6 }], [2.7, 'calm']],
+  Peek: [[0, 'wary', { look: [-0.5, 0], dart: 0 }], [1.0, 'focus', { look: [-0.8, 0], dart: 0 }], [1.7, 'wary', { look: [-0.9, 0.05], dart: 0.1 }], [2.6, 'focus', { look: [-0.2, 0], blink: true }], [3.3, 'calm']],
+  OpenDoor: [[0, 'calm', { look: [-0.2, -0.5], dart: 0 }], [['reach', 0.1], 'focus', { amount: 0.4, look: [-0.1, -0.2], dart: 0 }], [1.3, 'curious', { look: [0, 0.1] }], [['release', 0.2], 'calm']],
   Knock: [[0, 'calm'], [0.4, 'focus', { amount: 0.5 }], [1.3, 'curious', { look: [0.4, 0.1] }], [1.95, 'calm']],
   PressButton: [[0, 'focus', { amount: 0.4 }], [['reach', -0.05], 'focus', { look: [-0.2, -0.2], dart: 0 }], [['release', 0.1], 'calm']],
   PullLever: [[0, 'focus', { amount: 0.5, look: [-0.2, 0.4] }], [['strike', -0.4], 'strain', { ease: 0.1 }], [['strike', 0.25], 'focus', { amount: 0.5 }], [['release', 0.05], 'calm']],
