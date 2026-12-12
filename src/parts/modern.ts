@@ -3511,6 +3511,32 @@ registerPart({
 
 /** Ready-made present-day characters built from the parts above (plus a few from the base set). */
 export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
+  // knows where every book is, and who has not brought one back
+  Librarian: {
+    features: 'long',
+    age: 'elder',
+    build: 'slight',
+    body: { height: 1.66, bust: 0.4, shoulders: 0.92, waist: 0.9, hips: 1.02 },
+    colors: { skin: '#e8c4a0', hair: '#b9b3a6', eyes: '#4a5a6a' },
+    face: { lashes: 'full', brows: 'thin', mouth: 'neutral', lines: 'light' },
+    parts: { hair: 'bun', glasses: 'round', top: 'cardigan', bottom: 'pencilskirt', boots: 'lowshoes', neck: 'necklace' },
+  },
+  // third call of the night, and the kettle has only just boiled
+  Nightowl: {
+    features: 'round',
+    build: 'heavy',
+    colors: { skin: '#d9a982', hair: '#5a4a3a', eyes: '#3a2a1c' },
+    face: { brows: 'thick', mouth: 'frown', stubble: 'light', lines: 'light' },
+    parts: { hair: 'balding', top: 'dressinggown', bottom: { id: 'joggers', colors: { main: '#6a7a8a' } }, boots: 'lowshoes' },
+  },
+  // sings the last act tonight, and has a train at midnight
+  Soprano: {
+    features: 'heart',
+    body: { height: 1.72, bust: 0.6, shoulders: 0.94, waist: 0.86, hips: 1.06 },
+    colors: { skin: '#8a5a3c', hair: '#16110e', eyes: '#3a2618' },
+    face: { lashes: 'full', brows: 'thin', mouth: 'smile', lines: 'none' },
+    parts: { hair: 'bun', ears: 'drop', top: 'eveninggown', bottom: 'briefs', boots: 'heels', neck: 'necklace' },
+  },
   'Office Worker': {
     features: 'fine',
     body: { height: 1.72, bust: 0.36, waist: 0.88, hips: 1.04, shoulders: 0.9, legLength: 1.05, jaw: 0.84, eyeSize: 1.08, noseSize: 0.82 },

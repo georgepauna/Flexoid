@@ -1,6 +1,6 @@
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { Ctx, themed } from './types';
-import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skirt, skirtLines, strokes, torsoEase, trouserLegs, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skirt, skirtLines, strokes, torsoEase, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bodyLines, bustLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, openFront, strapLine, torsoCover } from './tops';
 import { legLines, outer, tailoring } from './bottoms';
 import { BREAST_POCKETS, breastPocket } from './pockets';
@@ -430,6 +430,124 @@ registerPart({
     });
   },
   covers: coatCovers,
+});
+
+registerPart({
+  id: 'cardigan',
+  slot: 'top',
+  label: 'Cardigan',
+  about: 'A knitted jacket worn open over a shirt, ribbed down its two front edges, at the hem and the cuffs, with four buttons and two small pockets: a librarian, a grandfather, a teacher in a cold classroom.',
+  walks: ['townsfolk', 'learned', 'gentry'],
+  themes: ['modern', 'historic'],
+  tags: ['outer', 'open', 'ease', 'sleeves'],
+  channels: { main: { label: 'Knit', color: '#8a4a3a', kind: 'knit' }, trim: { label: 'Ribbing', color: '#6f3a2e', kind: 'knit' }, shirt: { label: 'Shirt', color: '#eef0f2' }, buttons: { label: 'Buttons', color: '#3a2a1e', kind: 'plastic' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, O = LAYER.outer - 0.002, gap = 0.2, ease = torsoEase(c);
+    const hem = t.m('hips', -0.01), wrist = arm.m('wrist', -0.012);
+    const fit: Fit = (th, tt) => O + ease(th, tt);
+    openFront(c, { hem, gap, offset: O, sleeveTo: wrist, sleeveOffset: O - 0.004, collar: 0, ease, rows: 26, shirtFront: gap + 0.5 });
+    // the ribbed band up each front edge and round the back of the neck, the welt at the hem, the cuffs
+    const top = t.m('chest', 0.07);
+    for (const s of [1, -1]) ridge(c, 'trim', 'torso', hem, top, FRONT + s * (gap + 0.03), 0.045, (_k, th, tt) => fit(th, tt) + 0.0006, 0.0022, 30);
+    band(c, 'trim', 'torso', hem, hem + 0.045 / L, O + 0.001, 0.003, { theta: [FRONT + gap + 0.06, FRONT + TAU - gap - 0.06], offset: (k, th, tt) => fit(th, tt) + 0.0008 + 0.003 * Math.sqrt(Math.max(0, Math.sin(Math.PI * k))) });
+    cuffs(c, 'trim', wrist, O - 0.0055, 0.04, 0.0045);
+    buttonRow(c, 'buttons', hem + 0.03 / L, t.m('waist', 0.03), c.ragged ? 3 : 4, FRONT + gap + 0.03, (a, tt) => fit(a, tt) + 0.0034, 0.0058, 9);
+    if (!c.torn) for (const s of [1, -1]) {
+      const th = FRONT + s * (gap + 0.4), p1 = t.m('belt', 0.03), p0 = t.m('belt', -0.04);
+      patch(c, 'main', 'torso', p0, p1, th - 0.17, th + 0.17, (_k, a, tt) => fit(a, tt), 0.003, 4);
+      strokes(c, 'ink', 'torso', (a, tt) => fit(a, tt) + 0.0034, [[p1 - 0.012 / L, p1 - 0.012 / L, th - 0.16, th + 0.16]], { taper: false, width: 0.0012, n: 6 });
+    }
+    strokes(c, 'ink', 'torso', fit, [[t.m('shoulder', -0.04), hem + 0.05 / L, BACK, BACK]], { taper: false, width: 0.0012, n: 14 });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.035), c.t.torso.m('collar', -0.025)), ...armCover(c.t.armL.m('wrist', -0.012))],
+});
+
+registerPart({
+  id: 'dressinggown',
+  slot: 'top',
+  label: 'Dressing gown',
+  about: 'A soft wrapped gown to the calf with a broad rolled collar in another colour, turned-back cuffs, two pockets and a cord knotted at the waist with its ends hanging: a late breakfast, a hotel corridor, a house on fire at three in the morning.',
+  walks: ['townsfolk', 'gentry'],
+  themes: ['modern', 'historic'],
+  tags: ['outer', 'skirted', 'thicksleeves'],
+  channels: { main: { label: 'Cloth', color: '#4a2a3a', kind: 'felt' }, trim: { label: 'Collar & cuffs', color: '#c9a44a', kind: 'felt' }, cord: { label: 'Cord', color: '#c9a44a', kind: 'cloth' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer;
+    const neck: Line = (th) => t.m('neckBase', -0.004 - 0.11 * Math.pow(near(th, FRONT, 0.5), 1.1));
+    const { fit, shape, waist, sl } = longCoat(c, { length: c.torn ? 0.42 : 0.6, flare: 0.14, neck, O });
+    // lapped to the wearer's right, and the roll of the collar from the nape down to where the fronts cross
+    const edge = FRONT - 0.2;
+    ridge(c, 'main', 'torso', waist, neck(edge) - 0.01 / L, edge, 0.04, (_k, th, tt) => fit(th, tt), 0.0026, 30);
+    skirt(c, 'main', { ...shape, theta: [edge - 0.04, edge + 0.04], range: [0, 0.98], extra: 0.0026, lip: 0, cols: 2 });
+    c.loft('trim', 'torso', { from: (th) => neck(th) - (0.04 + 0.03 * near(th, FRONT, 1.2)) / L, to: (th) => neck(th) + 0.004 / L, rows: 4, cols: 48, offset: (k) => O + 0.001 + 0.007 * Math.sin(Math.PI * k) ** 0.6 });
+    // the cord, its knot and its two ends
+    const cy = t.m('waist', -0.03);
+    piping(c, 'cord', t, (f) => [cy, f * TAU], O + 0.003, 0.0045, 36, 5);
+    rivets(c, 'cord', 'torso', cy, [FRONT - 0.1], O + 0.006, 0.011);
+    if (!c.torn) for (const s of [0, 1]) piping(c, 'cord', t, (f) => [cy - (0.02 + (0.15 - 0.03 * s) * f) / L, FRONT - 0.1 + (s ? 0.12 : -0.06) * Math.sqrt(f)], O + 0.0065, 0.004, 8, 4);
+    for (const s of [1, -1]) {
+      const th = FRONT + s * 0.75, p1 = t.m('belt', 0.0), p0 = t.m('belt', -0.085);
+      patch(c, 'main', 'torso', p0, p1, th - 0.2, th + 0.2, (_k, a, tt) => fit(a, tt) + 0.004, 0.003, 4);
+      strokes(c, 'ink', 'torso', (a, tt) => fit(a, tt) + 0.0074, [[p1 - 0.012 / L, p1 - 0.012 / L, th - 0.19, th + 0.19]], { taper: false, width: 0.0012, n: 6 });
+    }
+    skirtLines(c, 'ink', shape, [BACK, FRONT + 1.5, FRONT - 1.5], [0.2, 0.95]);
+    bodyLines(c, 'ink', fit, waist + 0.02 / L, { front: 0.0 });
+    c.sides((side) => band(c, 'trim', c.tube('arm', side), arm.m('wrist', -0.012) - 0.07 / AL, arm.m('wrist', -0.012) + 0.003 / AL, sl(0, arm.m('wrist', -0.04)) + 0.0006, 0.004));
+  },
+  covers: coatCovers,
+});
+
+registerPart({
+  id: 'eveninggown',
+  slot: 'top',
+  label: 'Evening gown',
+  about: 'A long close gown on two narrow straps, cut low at the back, falling straight from the hip to the floor and open up one side to above the knee, a line of beading at the neck: an opera, an embassy, a table at which too much is being wagered.',
+  walks: ['gentry', 'performer'],
+  themes: ['modern', 'scifi'],
+  frame: 'feminine',
+  tags: ['skirted', 'lowneck', 'fitted'],
+  channels: { main: { label: 'Satin', color: '#7a1f2e' }, trim: { label: 'Beading', color: '#d9c27a', kind: 'metal' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, O = LAYER.top + 0.0005;
+    const fit: Fit = () => O, waist = t.m('waist', -0.02);
+    const line = strapLine(c, 0.12, 0.085, 0.16);
+    underBriefs(c, 'main');
+    bodice(c, 'main', waist, line, O);
+    piping(c, 'trim', 'torso', (f) => [line(f * TAU) - 0.002 / L, f * TAU], O + 0.0006, 0.0024, 48, 4);
+    bustLines(c, 'ink', fit);
+    torsoStrokes(c, 'ink', fit, [[waist + 0.02 / L, t.m('chest', 0.05), 0.36, 0.58]], { taper: false, width: 0.0016, bow: -0.004 });
+    // close over the hip and straight to the floor, open up the left side
+    const slit = 0.62, a0 = slit - 0.16 + TAU, shape = { top: t.sOf(waist), hem: c.torn ? 0.3 : 0.03, offset: O, flare: 0.06, pleats: 0, cols: 52, ...HIP_LENGTH, theta: [slit + 0.16, a0] as [number, number], hemFn: (th: number) => -(c.ragged ? 0.02 * Math.abs(Math.sin(th * 5)) : 0) };
+    skirt(c, 'main', shape);
+    // above the slit it is whole
+    skirt(c, 'main', { ...shape, theta: [a0 - 0.02, slit + 0.18 + TAU], range: [0, 0.42], lip: 0, cols: 6 });
+    skirtLines(c, 'ink', shape, [slit + 0.17, a0 - 0.01], [0.42, 1], 0.012);
+    skirtLines(c, 'ink', shape, [FRONT, FRONT + 1.4, BACK - 0.5, BACK + 0.6], [0.3, 0.9]);
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.02), c.t.torso.m('chest', 0.01)), ...underBriefsCovers(c)],
+});
+
+registerPart({
+  id: 'pencilskirt',
+  slot: 'bottom',
+  label: 'Pencil skirt',
+  about: 'A narrow skirt from the waist to just below the knee, close over the hip, with a waistband, two darts and a short vent at the back of the hem: an office, a courtroom, a newsroom.',
+  walks: ['townsfolk', 'learned', 'gentry'],
+  themes: ['modern'],
+  frame: 'feminine',
+  channels: { main: { label: 'Cloth', color: '#2c3344', kind: 'felt' }, band: { label: 'Waistband', color: '#232a38', kind: 'felt' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, O = LAYER.bottom + 0.001;
+    underBriefs(c, 'main');
+    const top = t.m('belt', 0.05);
+    const shape = { top: t.sOf(top), hem: c.d.hipY - c.d.legU - (c.torn ? -0.1 : 0.05), offset: O, flare: -0.12, pleats: 0, cols: 48, ...HIP_LENGTH, hemFn: (th: number) => -(c.ragged ? 0.015 * Math.abs(Math.sin(th * 5)) : 0) };
+    skirt(c, 'main', shape);
+    band(c, 'band', 'torso', top - 0.03 / L, top + 0.004 / L, O + 0.001, 0.003);
+    skirtLines(c, 'ink', shape, [BACK], [0.78, 1], 0.012);
+    skirtLines(c, 'ink', shape, [FRONT - 0.5, FRONT + 0.5, BACK - 0.5, BACK + 0.5], [0.02, 0.22]);
+    skirtLines(c, 'ink', shape, [0, Math.PI], [0.05, 0.95]);
+  },
+  covers: underBriefsCovers,
 });
 
 const chinosEnd = (c: Ctx) => c.t.legL.m('ankle', -0.03);
