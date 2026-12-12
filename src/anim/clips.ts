@@ -364,7 +364,7 @@ export type ClipName =
   | 'Dance' | 'Cheer' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Cry' | 'Facepalm' | 'Yawn' | 'Scared' | 'Shiver' | 'Tired' | 'Flex' | 'Taunt' | 'Defeat' | 'HandsUp'
   | 'Announce' | 'Weigh' | 'FanSelf' | 'Pet' | 'Haggle' | 'Lecture' | 'Deal' | 'Grind' | 'Drum' | 'Fiddle' | 'Smoke' | 'Conduct' | 'PresentArms' | 'Photograph' | 'Sing' | 'Jeer' | 'PickFruit' | 'Feed' | 'CarryTray' | 'BlowHorn' | 'PlayPipe' | 'Greet' | 'Kowtow' | 'Knead' | 'ScrubFloor' | 'WaveFlag' | 'Toast' | 'RollDice' | 'Bless' | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'PourJug' | 'PourOut' | 'OfferCup' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride' | 'GlovesOff'
   | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Chisel' | 'Fish' | 'Gather' | 'Water' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Spyglass' | 'ReadGauge' | 'Swig' | 'Prune' | 'CarryHung' | 'CarryCrook' | 'SetDownPail' | 'TakeUpPail' | 'CarryShoulder' | 'CarryArms' | 'ShoulderSack' | 'SetDownSack' | 'TugSack' | 'HoldTorch' | 'Umbrella' | 'Strum' | 'WandCast' | 'Knock' | 'PressButton' | 'PullLever' | 'WarmHands' | 'Pray' | 'Shout' | 'Whisper' | 'Count' | 'Curtsy' | 'Whistle' | 'Attention' | 'Sneeze' | 'Cough' | 'Examine' | 'Inject' | 'BowDeep' | 'HandOnHeart' | 'Peek' | 'OpenDoor' | 'Binoculars' | 'ReadCompass' | 'Text' | 'Hoe' | 'Mow' | 'Saw' | 'Paddle'
-  | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck' | 'Tackle' | 'ShieldGuard' | 'ShieldBlock' | 'SpearThrust'
+  | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck' | 'Tackle' | 'ShieldGuard' | 'ShieldBlock' | 'ShieldBash' | 'Lunge' | 'SpearThrust'
   | 'Cast' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'FireRifle' | 'Reload' | 'Channel' | 'Summon'
   | 'DrawSword' | 'SheatheSword' | 'DrawDagger' | 'SheatheDagger' | 'DrawPistol' | 'HolsterPistol' | 'DrawBack' | 'SheatheBack' | 'BeltTake' | 'BeltPut'
   | 'HoldItem' | 'PocketTake' | 'PocketPut' | 'BackPocketTake' | 'BackPocketPut' | 'BreastPocketTake' | 'BreastPocketPut' | 'CoatPocketTake' | 'CoatPocketPut'
@@ -390,6 +390,8 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   SpearThrust: { R: of('spear', handle('spear or staff, the rear fist a third of the way up the shaft'), 'staff', 'trident', 'javelin', 'wizardstaff', 'halberd'), L: second('spear or staff, the lead fist 46 cm nearer the point') },
   ShieldGuard: { L: of('shield', handle('shield, by the bar behind its boss: the board before the knuckles'), 'scutum', 'kiteshield', 'riotshield'), R: { ...handle('one-handed weapon, low beside the shield'), also: ['sword', 'hatchet', 'mace', 'club', 'sabre', 'machete', 'dagger', 'truncheon', 'shockbaton'] } },
   ShieldBlock: { L: of('shield', handle('shield, by the bar behind its boss: thrown up and tipped back'), 'scutum', 'kiteshield', 'riotshield'), R: { ...handle('one-handed weapon, low beside the shield'), also: ['sword', 'hatchet', 'mace', 'club', 'sabre', 'machete', 'dagger', 'truncheon', 'shockbaton'] } },
+  ShieldBash: { L: of('shield', handle('shield, by the bar behind its boss: driven out flat at who stands before it'), 'scutum', 'kiteshield', 'riotshield'), R: { ...handle('one-handed weapon, low beside the shield'), also: ['sword', 'hatchet', 'mace', 'club', 'sabre', 'machete', 'dagger', 'truncheon', 'shockbaton'] } },
+  Lunge: { R: { ...handle('thrusting blade, its point at the target'), also: ['rapier', 'sword', 'sabre', 'gladius', 'dagger', 'katana', 'cutlass', 'arcblade'] } },
   HoldTorch: { R: of('torch', handle('a light held up before the shoulder, its flame above the fist: torch, candlestick'), 'candle', 'wizardstaff', 'banner', 'flare', 'sunsymbol', 'sceptre', 'flag') },
   WaveFlag: { R: of('flag', handle('a flag or a standard, swung overhead by its staff'), 'banner') },
   Toast: { R: of('cup', handle('cup raised to somebody, upright'), 'tankard', 'goblet', 'drinkinghorn', 'wineglass', 'papercup', 'chalice', 'tincan') },
@@ -661,6 +663,8 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   Attack: [stepR(0.25), strike(0.54), stepL(0.57), steps(1.18)],
   Slash: [strike(0.41), stepL(0.42, 0.86)],
   Stab: [strike(0.39), stepR(0.36, 0.86)],
+  Lunge: [strike(0.44), stepR(0.5, 1.26)],
+  ShieldBash: [mark('strike', 'LeftHand')(0.38), stepL(0.38, 0.86)],
   SpearThrust: [strike(0.47), stepL(0.44, 1)],
   ShieldBlock: [mark('struck', 'LeftLowerArm')(0.14)], // the shield is up to meet it
   Smash: [steps(0.7), strike(0.92)],

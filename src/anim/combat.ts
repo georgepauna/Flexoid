@@ -150,6 +150,35 @@ export const COMBAT: Record<string, ClipDef> = {
     })(),
   },
 
+  Lunge: {
+    label: 'Lunge',
+    group: 'Fight',
+    duration: 1.4,
+    loop: false,
+    fn: (() => {
+      // a fencer's lunge: the arm begins to straighten at the target, then the rear leg drives the body out on a long step
+      // of the lead foot and the point arrives with all of it, the rear arm thrown back for balance; held at full reach for
+      // a moment, and recovered
+      const arm = curve([[0, 0], [0.14, -0.15], [0.36, 0.55], [0.5, 1.04], [0.58, 1], [0.94, 0.95], [1.4, 0]]);
+      const lean = curve([[0, 0], [0.18, -0.15], [0.52, 1.03], [0.62, 1], [0.9, 0.94], [1.4, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const e = pulse(t, 0, 0.14, 1.1, 1.4), th = clamp(arm(t), 0, 1.04), v = lean(t), b = clamp(v, 0, 1);
+        p.hips(0, -0.03 - 0.04 * e - 0.12 * b, 0.24 * b, 8 * b, 44 * b - 8 * clamp(-v, 0, 1), 0);
+        p.spine(3 * e + 4 * b, 12 * b, 0);
+        p.head(-4 * b, -52 * b, 0);
+        p.arm('R', { ...REST, shrug: 6 * th });
+        p.reach('R', { at: mix3([0.2, -0.06, 0.1], [0.02, 0.12, 0.92], th), space: 'body', elbow: [0.6, -1, -0.3], roll: -30 * th, mix: e });
+        p.arm('L', mixArm(REST, { raise: -38, swing: -62, elbow: 12, twist: 0 }, clamp(lean(t - 0.04), 0, 1)));
+        p.fingers('R', lerp(0.45, 1, e));
+        p.grip('R', { up: [0.04, 0.02, 1], fwd: [0, -1, 0], mix: e }); // the point at the target all the way out
+        const step = smoothstep(0.22, 0.5, t) * (1 - smoothstep(1, 1.26, t));
+        p.foot('R', { x: -0.06, z: -0.02 + 0.66 * step, y: hopOver((t - 0.22) / 0.28, 0.07) + hopOver((t - 1) / 0.26, 0.05), yaw: 4 });
+        p.foot('L', { x: 0.07, z: 0.02, yaw: 18 + 50 * b });
+      };
+    })(),
+  },
+
   Smash: {
     label: 'Smash',
     group: 'Fight',
@@ -243,6 +272,29 @@ export const COMBAT: Record<string, ClipDef> = {
         p.hips(0, -0.1 - 0.04 * d, -0.04 * d, 6 + 3 * d, -28, 0);
         p.spine(10 + 5 * d, -10 - 4 * c, 0);
         p.head(4 + 9 * c, 34, 0);
+      };
+    })(),
+  },
+
+  ShieldBash: {
+    label: 'Bash with a shield',
+    group: 'Fight',
+    duration: 1,
+    loop: false,
+    fn: (() => {
+      // from the guard: the shield drawn in to the shoulder, then driven out flat on a step of the lead foot with the
+      // whole body behind it, and brought back
+      const go = curve([[0, 0], [0.2, -0.35], [0.4, 1.06], [0.5, 1], [0.66, 0.9], [1, 0]]);
+      return (p: Pose, t: number) => {
+        const v = go(t), b = clamp(v, 0, 1.06), back = clamp(-v, 0, 1);
+        shielded(p, 0, 0, 0);
+        p.hips(0, -0.1 - 0.03 * b, 0.14 * b - 0.03 * back, 6 + 5 * b, -28 - 8 * b + 6 * back, 0);
+        p.spine(10 + 6 * b, -10 - 8 * b + 6 * back, 0);
+        p.head(4, 34 + 6 * b, 0);
+        p.reach('L', { at: [0, 0.02, 0.37 + 0.3 * b - 0.12 * back], space: 'body', point: 'grip', along: [-0.1, 1, 0], elbow: [0.7, -1, -0.5] });
+        p.grip('L', { up: [0.1, 1, 0], fwd: [0.15, 0, 1] });
+        const step = smoothstep(0.22, 0.38, t) * (1 - smoothstep(0.66, 0.86, t));
+        p.foot('L', { x: 0.04, z: 0.22 + 0.2 * step, y: hopOver((t - 0.22) / 0.16, 0.04) + hopOver((t - 0.66) / 0.2, 0.04), yaw: 0 });
       };
     })(),
   },

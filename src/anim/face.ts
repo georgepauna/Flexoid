@@ -322,6 +322,8 @@ const ROWS: Record<ClipName, Rows> = {
   Die: [[0, 'shock', { ease: 0.02 }], [0.3, 'pain'], [['land', -0.1], 'wince', { ease: 0.04 }], [['land', 0.3], 'out', { ease: 0.4, dart: 0 }]],
   Slash: blow('shout', 'angry'),
   Stab: blow('effort', 'focus', 'angry'),
+  Lunge: blow('effort', 'focus', 'stern'),
+  ShieldBash: blow('effort', 'focus', 'angry'),
   SpearThrust: blow('effort', 'focus', 'stern'),
   ShieldGuard: over(3, [0, 'wary', FIXED], [0.9, 'focus', FIXED], [1.8, 'stern', { amount: 0.6, dart: 0 }], [2.5, 'wary']),
   ShieldBlock: [[0, 'focus', FIXED], [['struck', -0.05], 'wince', { amount: 0.7, ease: 0.03, blink: true }], [0.3, 'strain', { amount: 0.6 }], [0.6, 'stern']],
