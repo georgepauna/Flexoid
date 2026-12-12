@@ -777,7 +777,142 @@ registerPart({
   covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.03), c.t.torso.m('collar', -0.01)), ...armCover(c.t.armL.m('wrist', 0.004))],
 });
 
+registerPart({
+  id: 'ensignjacket',
+  slot: 'top',
+  label: 'Ensign\'s jacket',
+  about: 'A short close jacket cut off at the waist, its front lapped over to one side and shut along a piped edge from the shoulder down, with a stand collar, a board on each shoulder, a ring round each cuff and one lit pip of rank on the breast: the youngest officer on a bridge, a cadet on a first cruise, a courier with sealed orders.',
+  walks: ['guard', 'learned', 'gentry'],
+  tags: ['ease', 'longsleeve'],
+  channels: { main: { label: 'Jacket', color: '#2c3e5a' }, trim: { label: 'Piping, boards & rings', color: '#c9b37a', kind: 'metal' }, dark: { label: 'Collar & waistband', color: '#17191d' }, glow: { ...GLOW, label: 'Pip of rank' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.top + 0.003;
+    const fit: Fit = () => O;
+    const nk = t.m('neckBase', 0.006), neck: Line = () => nk, hem = t.m('waist', -0.055);
+    bodice(c, 'main', hem, neck, O);
+    band(c, 'dark', 'torso', hem, hem + 0.03 / L, O + 0.0008, 0.0028);
+    c.loft('dark', 'torso', { from: () => nk - 0.008 / L, to: t.m('neckBase', 0.04), theta: [FRONT + 0.16, FRONT + TAU - 0.16], steps: 4, cols: 30, lipEnd: 0.004, offset: (k) => O + 0.001 + 0.003 * k });
+    // the lap: from the wearer's left shoulder in to the edge, and down it to the waist
+    const edge = FRONT - 0.42, sh = t.m('shoulder', -0.03);
+    const turn = t.m('chest', 0.0);
+    piping(c, 'trim', t, (f) => [lerp(sh, turn, f), lerp(FRONT - 0.95, edge, f)], O + 0.0016, 0.004, 14, 4);
+    piping(c, 'trim', t, (f) => [lerp(turn, hem + 0.03 / L, f), edge], O + 0.0016, 0.004, 16, 4);
+    strokes(c, 'ink', 'torso', O + 0.0006, [[hem + 0.03 / L, t.m('chest', 0.0), edge + 0.05, edge + 0.05]], { taper: false, width: 0.0014 });
+    if (!c.torn) rivets(c, 'glow', 'torso', t.m('chest', 0.03), [FRONT + 0.5], O + 0.003, 0.009);
+    bustLines(c, 'ink', fit);
+    bodyLines(c, 'ink', fit, hem + 0.03 / L, { front: 0.0 });
+    const end = arm.m('wrist', -0.006);
+    const sl = fitted(c, O, { tight: 0.003, slack: 0.006 });
+    fittedSleeves(c, 'main', end, sl, { ink: 'ink', lip: 0.005, neck });
+    c.sides((side) => {
+      const tube = c.tube('arm', side);
+      patch(c, 'trim', tube, arm.m('shoulder', -0.03), arm.m('shoulder', 0.05), 62 * DEG, 118 * DEG, (_k, th, tt) => sl(th, tt) + 0.003, 0.0035, 4);
+      if (!c.ragged) band(c, 'trim', tube, end - 0.06 / AL, end - 0.04 / AL, sl(0, end) + 0.0012, 0.002);
+    });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.055), c.t.torso.m('collar', -0.03)), ...armCover(c.t.armL.m('wrist', -0.006))],
+});
+
+registerPart({
+  id: 'admiralcoat',
+  slot: 'top',
+  label: 'Admiral\'s long coat',
+  about: 'A long coat of command to below the knee, shut to a tall stiff collar with two piped edges running down its front, a broad belt with a lit clasp, heavy boards on the shoulders and three rings of rank round each cuff: the flag officer of a fleet, the governor of a station, the one whose word moves ships.',
+  walks: ['guard', 'gentry'],
+  tags: ['outer', 'skirted', 'thicksleeves'],
+  channels: { main: { label: 'Coat', color: '#1f2838' }, trim: { label: 'Piping, boards & rings', color: '#c9b37a', kind: 'metal' }, belt: { label: 'Collar & belt', color: '#111318', kind: 'leather' }, glow: { ...GLOW, label: 'Clasp' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer;
+    const nk = t.m('neckBase', 0.004), neck: Line = () => nk;
+    const { fit, shape, waist, sl } = longCoat(c, { length: c.torn ? 0.36 : 0.52, flare: 0.14, neck, O });
+    c.loft('belt', 'torso', { from: () => nk - 0.008 / L, to: t.m('neckBase', 0.055), theta: [FRONT + 0.12, FRONT + TAU - 0.12], steps: 5, cols: 30, lipEnd: 0.004, offset: (k) => O + 0.001 + 0.004 * k });
+    // two piped edges from the collar to the hem, the coat's front between them
+    for (const s of [1, -1]) {
+      const a = FRONT + s * 0.2;
+      piping(c, 'trim', t, (f) => [lerp(waist, nk - 0.012 / L, f), a + s * 0.1 * f * f], O + 0.0016, 0.004, 20, 4);
+      skirt(c, 'trim', { ...shape, theta: [a - 0.035, a + 0.035], range: [0, c.ragged ? 0.7 : 0.97], extra: 0.0018, lip: 0, cols: 1 });
+    }
+    band(c, 'belt', 'torso', t.m('waist', -0.055), t.m('waist', -0.01), O + 0.002, 0.004);
+    rivets(c, 'glow', 'torso', t.m('waist', -0.032), [FRONT], O + 0.0065, c.torn ? 0.008 : 0.014);
+    skirtLines(c, 'ink', shape, [BACK, FRONT + 1.5, FRONT - 1.5], [0.15, 0.95]);
+    bodyLines(c, 'ink', fit, waist + 0.02 / L, { front: 0.0 });
+    c.sides((side) => {
+      const tube = c.tube('arm', side), w = arm.m('wrist', -0.012);
+      patch(c, 'trim', tube, arm.m('shoulder', -0.04), arm.m('shoulder', 0.06), 55 * DEG, 125 * DEG, (_k, th, tt) => sl(th, tt) + 0.004, 0.005, 5);
+      for (let i = 0; i < (c.ragged ? 2 : 3); i++) band(c, 'trim', tube, w - (0.036 + i * 0.03) / AL, w - (0.02 + i * 0.03) / AL, sl(0, w) + 0.0012, 0.002);
+    });
+  },
+  covers: coatCovers,
+});
+
+registerPart({
+  id: 'hardsuit',
+  slot: 'top',
+  label: 'Miner\'s hard suit',
+  about: 'The upper half of a suit for work in rock and vacuum: a thick shell with a broad neck ring, a lamp box on the chest, a striped band round the chest and each upper arm, ribbed joints at the elbows and scuffed plates on the shoulders: an ore face on an asteroid, a salvage crew, a tunnel under a dome.',
+  walks: ['labourer', 'traveller'],
+  themes: ['scifi', 'wasteland'],
+  tags: ['outer', 'thicksleeves'],
+  channels: { main: { label: 'Shell', color: '#c98a2a' }, plate: { label: 'Plates & neck ring', color: '#6a6f78', kind: 'metal' }, joint: { label: 'Joints & lamp box', color: '#1d1f24', kind: 'rubber' }, accent: { label: 'Striped band', color: '#e8e2c8', kind: 'plastic' }, glow: { ...GLOW, label: 'Lamp', color: '#fff2c2' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer + 0.004;
+    const fit: Fit = () => O;
+    const nk = t.m('neckBase', -0.004), neck: Line = () => nk, hem = t.m('hips', 0.035);
+    bodice(c, 'main', hem, neck, O);
+    band(c, 'joint', 'torso', hem, hem + 0.04 / L, O + 0.0008, 0.004);
+    c.loft('plate', 'torso', { from: () => nk - 0.022 / L, to: nk + 0.022 / L, steps: 4, cols: 32, lipStart: 0.004, lipEnd: 0.006, offset: (k) => O + 0.004 + 0.007 * Math.sin(Math.PI * k) ** 0.6 });
+    // the band round the chest, striped, and the lamp box over it
+    const yb = t.m('chest', -0.05);
+    c.loft('accent', 'torso', { from: yb - 0.018 / L, to: yb + 0.018 / L, steps: 2, cols: 44, offset: () => O + 0.0012 });
+    const bars: [number, number, number, number][] = [];
+    for (let i = 0; i < 14; i++) bars.push([yb - 0.016 / L, yb + 0.016 / L, (i / 14) * TAU, (i / 14) * TAU + 0.12]);
+    strokes(c, 'joint', 'torso', O + 0.002, bars, { taper: false, width: 0.006, n: 3 });
+    const c0 = t.m('chest', 0.0), c1 = t.m('chest', 0.07);
+    patch(c, 'joint', 'torso', c0, c1, FRONT - 0.2, FRONT + 0.2, O, 0.014, 4);
+    rivets(c, 'glow', 'torso', lerp(c0, c1, 0.5), [FRONT], O + 0.0145, c.torn ? 0.008 : 0.017);
+    bodyLines(c, 'ink', fit, hem + 0.05 / L, { front: 0.0 });
+    const end = arm.m('wrist', -0.01), el = arm.m('elbow');
+    const sl = fitted(c, O - 0.002, { tight: 0.006, slack: 0.009 });
+    fittedSleeves(c, 'main', end, sl, { ink: 'ink', lip: 0.006, neck });
+    c.sides((side) => {
+      const tube = c.tube('arm', side), bi = arm.m('bicep', -0.01);
+      if (!(c.torn && side === 'L')) patch(c, 'plate', tube, arm.m('shoulder', -0.04), arm.m('shoulder', 0.085), 20 * DEG, 160 * DEG, (_k, th, tt) => sl(th, tt) + 0.003, 0.008, 6);
+      band(c, 'accent', tube, bi - 0.014 / AL, bi + 0.014 / AL, sl(0, bi) + 0.0012, 0.0014);
+      for (const d of [-0.03, 0, 0.03]) band(c, 'joint', tube, el + (d - 0.011) / AL, el + (d + 0.011) / AL, sl(0, el) + 0.0006, 0.0042);
+      band(c, 'joint', tube, end - 0.04 / AL, end + 0.003 / AL, sl(0, end) + 0.0008, 0.004);
+    });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.035), c.t.torso.m('collar', -0.03)), ...armCover(c.t.armL.m('wrist', -0.01))],
+});
+
 export const FUTURE_PRESETS: Record<string, FlexoidConfig> = {
+  // six weeks out of the academy, and the watch is hers tonight
+  Ensign: {
+    features: 'fine',
+    build: 'slight',
+    body: { height: 1.68, bust: 0.35, shoulders: 0.94, waist: 0.88, hips: 0.98 },
+    colors: { skin: '#c99a78', hair: '#2a1c12', eyes: '#3a4a5a' },
+    face: { lashes: 'full', brows: 'thin', mouth: 'neutral', lines: 'none' },
+    parts: { hair: 'bun', top: 'ensignjacket', bottom: { id: 'slacks', colors: { main: '#1f2838' } }, boots: 'ankle', hip: 'datapad' },
+  },
+  // forty ships wait on a nod, and the nod has not come yet
+  Admiral: {
+    features: 'hawk',
+    age: 'elder',
+    build: 'average',
+    colors: { skin: '#8a5a3c', hair: '#d9d6cf', eyes: '#3a2618' },
+    face: { brows: 'thick', mouth: 'frown', lines: 'heavy' },
+    parts: { hair: 'short', beard: 'full', top: 'admiralcoat', bottom: { id: 'slacks', colors: { main: '#1f2838' } }, boots: 'tall', gloves: 'short' },
+  },
+  // a year's pay in one seam of ice, if the drill holds
+  Rockhound: {
+    features: 'broad',
+    build: 'heavy',
+    colors: { skin: '#d9a982', hair: '#5a3a22', eyes: '#3a4a3a' },
+    face: { brows: 'thick', mouth: 'neutral', stubble: 'heavy', lines: 'light' },
+    condition: 'worn',
+    parts: { hair: 'short', top: 'hardsuit', bottom: { id: 'cargo', colors: { main: '#3a3a36' } }, boots: 'workboots', gloves: 'work', hat: 'hardhat' },
+  },
   // has the watch, and has had it for three days
   Officer: {
     features: 'fine',
