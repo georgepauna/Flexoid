@@ -1,6 +1,8 @@
+import { Matrix4, Vector3 } from 'three';
+import { sweep } from '../core/builder';
 import { DEG } from '../core/math';
-import { cyl, xf } from '../core/prims';
-import { reg } from './base';
+import { box, cyl, xf } from '../core/prims';
+import { PALM, reg } from './base';
 
 // What is written, counted, paid and sent with.
 
@@ -17,5 +19,75 @@ reg({
     cyl(m('main'), flat, 0.0125, 0.0125, 0.0026, sk, worn >= 3 ? 9 : 14);
     // a raised rim and a stamped boss on each face
     cyl(m('trim'), flat, 0.0075, 0.0075, 0.0036, sk, 8);
+  },
+});
+
+reg({
+  id: 'letter',
+  label: 'Letter',
+  about: 'A letter folded in three and shut with a wax seal, lying along the fingers of the open hand as the `sheet` does: handed over with `Give` and `Take`.',
+  kind: 'writing',
+  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  channels: { paper: { label: 'Paper', color: '#e9e0c6' }, lines: { label: 'Address', color: '#3b3f4a', kind: 'felt' }, seal: { label: 'Seal', color: '#a3262a', kind: 'plastic' } },
+  grip: 'item',
+  build({ m, sk, worn }) {
+    const lie = new Matrix4().makeBasis(new Vector3(0, 1, 0), new Vector3(0, 0, 1), new Vector3(1, 0, 0)).setPosition(0.003, 0, 0.03);
+    box(m('paper'), lie, [0.1, 0.165, 0.004], sk);
+    // the flap that folds over, its edge a line across the back; the seal on it (broken off a letter that has been read)
+    box(m('paper'), lie.clone().multiply(xf([0, 0.02, 0.0025])), [0.1, 0.085, 0.0015], sk);
+    if (worn < 2) cyl(m('seal'), lie.clone().multiply(xf([0, -0.022, 0.004], [90 * DEG, 0, 0])), 0.013, 0.015, 0.004, sk, 9);
+    for (let i = 0; i < 3; i++) box(m('lines'), lie.clone().multiply(xf([0, -0.01 - i * 0.02, -0.0022])), [0.07 - i * 0.012, 0.0035, 0.0008], sk);
+  },
+});
+
+reg({
+  id: 'scroll',
+  label: 'Scroll',
+  about: 'A scroll unrolled between its two rods, open on the left hand as the `book` is: the written face to +Z, one roll at the top (+Y) and one at the bottom, a knob at each end of a rod. `Read` (preferred).',
+  kind: 'writing',
+  ages: ['ancient', 'historic'],
+  channels: { paper: { label: 'Parchment', color: '#e3d5a8' }, lines: { label: 'Writing', color: '#4a2f22', kind: 'felt' }, main: { label: 'Rods', color: '#6b452a', kind: 'plastic' } },
+  grip: 'item',
+  build({ m, sk, hand, worn }) {
+    const y = 0.03, z = -PALM * hand + 0.012, W = 0.2, H = 0.2;
+    box(m('paper'), xf([0, y, z]), [W, H, 0.0016], sk);
+    for (const s of [-1, 1]) {
+      const at = xf([0, y + s * (H / 2 + 0.012), z + 0.004], [0, 0, 90 * DEG]);
+      cyl(m('paper'), at, 0.016, 0.016, W, sk, 8);
+      cyl(m('main'), at, 0.006, 0.006, W + 0.05, sk, 6);
+      for (const e of [-1, 1]) cyl(m('main'), at.clone().multiply(xf([0, e * (W / 2 + 0.03), 0])), 0.011, 0.011, 0.012, sk, 7);
+    }
+    // a heading, then lines; the foot of a torn one is gone blank
+    box(m('lines'), xf([0, y + 0.075, z + 0.001]), [0.09, 0.006, 0.0008], sk);
+    for (let i = 0; i < (worn >= 3 ? 4 : 7); i++) box(m('lines'), xf([i % 3 === 2 ? -0.02 : 0, y + 0.05 - i * 0.021, z + 0.001]), [i % 3 === 2 ? 0.12 : 0.16, 0.0035, 0.0008], sk);
+  },
+});
+
+reg({
+  id: 'map',
+  label: 'Map',
+  about: 'A map folded once and opened out, 36 cm wide, held as the `book` is with its drawn face to +Z: a coast, a road dotted across it to a cross, a compass star in the corner. `Read` (preferred).',
+  kind: 'writing',
+  ages: ['historic', 'modern', 'wasteland'],
+  channels: { paper: { label: 'Paper', color: '#e3d5a8' }, lines: { label: 'Drawing', color: '#4a3a2a', kind: 'felt' }, paint: { label: 'Sea & mark', color: '#a3262a', kind: 'felt' } },
+  grip: 'item',
+  build({ m, sk, hand, worn }) {
+    const y = 0.03, z = -PALM * hand;
+    for (const s of [-1, 1]) {
+      // two leaves that lean up from the fold, as an open book's do
+      const half = xf([0, y, z], [0, s * -10 * DEG, 0]), on = (p: [number, number]) => new Vector3(p[0], p[1], 0.0016).applyMatrix4(half);
+      box(m('paper'), half.clone().multiply(xf([s * 0.09, 0, 0])), [0.18, 0.25, 0.0016], sk);
+      if (s < 0) {
+        // the coast, and hills behind it
+        sweep(m('lines'), ([[-0.17, 0.1], [-0.12, 0.06], [-0.13, 0.01], [-0.08, -0.03], [-0.1, -0.08], [-0.05, -0.115]] as [number, number][]).map(on), () => [0.0006, 0.002], sk, { cols: 4, up: new Vector3(0, 0, 1) });
+        for (const [hx, hy] of [[-0.05, 0.07], [-0.03, 0.04], [-0.065, 0.035]]) sweep(m('lines'), ([[hx - 0.014, hy], [hx, hy + 0.016], [hx + 0.014, hy]] as [number, number][]).map(on), () => [0.0006, 0.0016], sk, { cols: 4, up: new Vector3(0, 0, 1) });
+      } else {
+        // the compass star, and the cross where the road ends (rubbed out on a torn map: somebody did not want it found)
+        for (const a of [0, 45, 90, 135]) box(m('lines'), half.clone().multiply(xf([0.14, 0.085, 0.0016], [0, 0, a * DEG])), [a % 90 ? 0.03 : 0.05, 0.003, 0.0008], sk);
+        if (worn < 3) for (const a of [45, -45]) box(m('paint'), half.clone().multiply(xf([0.1, -0.05, 0.0016], [0, 0, a * DEG])), [0.032, 0.006, 0.0008], sk);
+      }
+      // the road: dashes from the coast across the fold
+      for (let i = 0; i < 5; i++) box(m('paint'), half.clone().multiply(xf([s * (0.016 + i * 0.016) + (s > 0 ? 0 : -0.0), -0.02 - s * (0.006 + i * 0.006), 0.0016], [0, 0, -20 * DEG])), [0.009, 0.003, 0.0008], sk);
+    }
   },
 });

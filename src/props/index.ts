@@ -19,6 +19,7 @@ import './light';
 import './ancient';
 import './prehistoric';
 import './quest';
+import './ranged';
 import './play';
 import './tech';
 

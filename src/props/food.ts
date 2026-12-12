@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { DEG } from '../core/math';
+import { clamp, DEG } from '../core/math';
 import { sweep } from '../core/builder';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
 import { reg, ring } from './base';
@@ -106,4 +106,42 @@ reg({
       lathe(m('mouth'), [[0, -0.012], [0.008, -0.012], [0.0105, 0.008], [0, 0.011]], xf([0.005, 0.008, -n - 0.018], [0.2, 0, 0.1]), sk, { cols: 6 });
     }
   },
+});
+
+reg({
+  id: 'plate',
+  label: 'Plate',
+  about: 'A plate 21 cm across with a meal on it, held level from under on the open hand as the `bowl` is, its foot at the same place. The food is a mesh of its own (`plate_food`): hide it for a clean plate. `Eat` (preferred).',
+  kind: 'vessel',
+  channels: { main: { label: 'Plate', color: '#e2ddd0', kind: 'plastic' }, trim: { label: 'Rim line', color: '#2f4a6b', kind: 'plastic' }, food: { label: 'Food', color: '#b5703c', kind: 'felt' }, greens: { label: 'Greens', color: '#6e8f3c', kind: 'felt' } },
+  grip: 'item',
+  wide: true,
+  build({ m, sk, worn }) {
+    const at = xf(BOWL.foot), R = 0.105;
+    lathe(m('main'), [[0, 0], [0.05, 0], [0.056, 0.004], [0.075, 0.008], [R, 0.018], [R, 0.022], [0.072, 0.013], [0.054, 0.009], [0, 0.009]], at, sk, { cols: 16, ...(worn >= 3 ? { arc: [0.45, 6.1] as [number, number] } : {}) });
+    lathe(m('trim'), [[R - 0.014, 0.0185], [R - 0.008, 0.0205]], at, sk, { cols: 16, ...(worn >= 3 ? { arc: [0.45, 6.1] as [number, number] } : {}) });
+    // a cut of something, and greens beside it
+    ball(m('food'), at.clone().multiply(xf([-0.012, 0.018, 0.008], [0, 0.4, 0], [0.036, 0.012, 0.026])), sk, { rows: 4, cols: 8 });
+    for (const [x, z] of [[0.03, -0.02], [0.038, 0.004], [0.022, 0.026]]) ball(m('greens'), at.clone().multiply(xf([x, 0.015, z], [0, x * 40, 0], [0.013, 0.007, 0.01])), sk, { rows: 3, cols: 6 });
+  },
+  spots: () => ({ foot: BOWL.foot, up: [0, 1, 0] }),
+});
+
+reg({
+  id: 'goblet',
+  label: 'Goblet',
+  about: 'A metal goblet: a deep cup on a stem and a wide foot, held round its cup as the `cup` is, its mouth up at the same height. `Drink`, `OfferCup`.',
+  kind: 'vessel',
+  ages: ['ancient', 'historic'],
+  channels: { main: { label: 'Goblet', color: '#c9a44a', kind: 'metal' }, rim: { label: 'Bands', color: '#8f6f24', kind: 'metal' }, drink: { label: 'Drink', color: '#6b1f2a', kind: 'plastic' } },
+  grip: 'handle',
+  wide: true,
+  build({ m, sk, hand, worn }) {
+    const k = clamp(hand, 0.88, 1.1), at = xf([0, 0, 0], [0, 0, 0], [k, 1, k]);
+    lathe(m('main'), [[0, -0.12], [0.036, -0.12], [0.034, -0.112], [0.01, -0.1], [0.008, -0.06], [0.014, -0.052], [0.027, -0.04], [0.034, 0], [0.0365, 0.056], [0.034, 0.056], [0.031, -0.03], [0, -0.036]], at, sk, { cols: 12, warp: worn >= 3 ? (q, a) => void (q.x *= 1 - 0.12 * Math.max(0, Math.cos(a - 1)) * (q.y > 0 ? 1 : 0)) : undefined });
+    sweep(m('rim'), ring(0.057, 0.0355 * k, 12), 0.0026, sk, { closed: true, cols: 5 });
+    sweep(m('rim'), ring(-0.078, 0.011 * k, 8), 0.0045, sk, { closed: true, cols: 5 });
+    lathe(m('drink'), [[0.0318, 0.034], [0, 0.034]], at, sk, { cols: 12 });
+  },
+  spots: () => ({ foot: [0, -0.12, 0], up: [0, 1, 0], mouth: [0, 0.057, 0] }),
 });
