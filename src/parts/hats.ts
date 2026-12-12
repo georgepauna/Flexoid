@@ -293,6 +293,43 @@ registerPart({
 });
 
 registerPart({
+  id: 'bowler',
+  slot: 'hat',
+  label: 'Bowler hat',
+  about: 'A hard round-crowned felt hat with a narrow brim curled up at the sides and a ribbon with a flat bow: a clerk, a banker, a bailiff, a man from the city on a country road.',
+  walks: ['townsfolk', 'gentry', 'learned'],
+  channels: { main: { label: 'Felt', color: '#1c1b1d', kind: 'felt' }, band: { label: 'Ribbon & binding', color: '#2e2a2c', kind: 'cloth' } },
+  hat: { hair: 'tuck' },
+  build(c) {
+    const GAP = gapOf(c, lineOf(c)), hs = c.d.hs;
+    const m = bandFrame(c, lineOf(c), GAP, { tilt: -4 });
+    const hd = c.rigid('Head');
+    // a short brim rolled up hard at the sides; a knocked-about one has lost the roll on one of them
+    brim(c, m, {
+      r1: 1.3,
+      y: () => 0.004,
+      edge: 'band',
+      warp: (p, a) => {
+        const k = clamp((Math.hypot(p.x, p.z) - 1) / 0.3, 0, 1), flat = c.ragged && Math.cos(a) > 0 ? 0.3 : 1;
+        p.y += (0.024 * flat * Math.cos(a) ** 2 - 0.006 * Math.sin(a) ** 2) * k ** 1.5;
+      },
+    });
+    // the crown: a bowl, round all over; a dent in it once it is torn
+    lathe(c.m('main'), [[1.022, 0.004], [1.03, 0.04], [1.01, 0.074], [0.93, 0.103], [0.76, 0.124], [0.5, 0.136], [0.24, 0.141], [0, 0.142]], m, hd, {
+      cols: 36,
+      warp: (p, a) => {
+        if (c.torn) p.y -= 0.02 * Math.exp(-(((a - 0.5) / 0.5) ** 2)) * smoothstep(0.07, 0.13, p.y);
+      },
+    });
+    lathe(c.m('band'), [[1.024, 0.005], [1.04, 0.007], [1.044, 0.034], [1.03, 0.036]], m, hd, { cols: 36 });
+    // the bow, flat on the wearer's left
+    const at = (r: number, y: number, z: number) => new Vector3(r, y, z).applyMatrix4(m);
+    for (const s of [-1, 1]) box(c.m('band'), new Matrix4().makeRotationX(s * 0.18).setPosition(at(1.052, 0.021, s * 0.13)), [0.004 * hs, 0.022 * hs, 0.026 * hs], hd);
+    box(c.m('band'), new Matrix4().setPosition(at(1.06, 0.021, 0)), [0.005 * hs, 0.026 * hs, 0.01 * hs], hd);
+  },
+});
+
+registerPart({
   id: 'cowboy',
   slot: 'hat',
   label: 'Cowboy hat',

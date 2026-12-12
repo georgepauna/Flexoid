@@ -1,11 +1,12 @@
-import { Vector3 } from 'three';
+import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import { DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
+import { ball, lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { themed } from './types';
 import { BACK, band, FRONT, HIP_LENGTH, INK, joint, LAYER, near, OWN_THIGH, piping, pleatLines, rivets, shoulderCaps, skirt, skirtLines, strokes, torsoStrokes, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bustLines, Fit, fitted, fittedSleeves, neckline, torsoCover } from './tops';
-import { dome, gapOf, lineOf } from './hats';
+import { bandFrame, dome, gapOf, lineOf } from './hats';
 import { onHead } from './hair';
 import { topGap } from './capes';
 import { girdle } from './ancient';
@@ -215,6 +216,49 @@ registerPart({
   },
 });
 
+registerPart({
+  id: 'nasalhelm',
+  slot: 'hat',
+  label: 'Nasal helm',
+  about: 'A conical iron helm made of four plates under riveted bands, with a brow band and a bar down over the nose, a leather strap under the chin: a spearman of the shield wall, a raider from the sea, a knight of the first castles.',
+  walks: ['guard', 'traveller'],
+  channels: { main: { label: 'Iron', color: '#878e95', kind: 'metal' }, trim: { label: 'Bands, nasal & rivets', color: '#5d6166', kind: 'metal' }, strap: { label: 'Chin strap', color: '#4a3524', kind: 'leather' }, ink: INK },
+  hat: { hair: 'tuck', line: 0.7 },
+  build(c) {
+    const hs = c.d.hs, hd = c.rigid('Head'), line = lineOf(c), g = gapOf(c, line - 0.03) + 0.002;
+    const m = bandFrame(c, line - 0.012, g, { tilt: -3 });
+    const at = (a: number, r: number, y: number) => new Vector3(Math.cos(a) * r, y, Math.sin(a) * r).applyMatrix4(m);
+    // a cone with a full cheek to it, come to a blunt point; a battered one has had a blow on one side
+    const dent = (p: Vector3, a: number) => {
+      if (!c.ragged) return;
+      const w = near(a, 25 * DEG, 0.6) * smoothstep(0.04, 0.1, p.y) * smoothstep(0.17, 0.12, p.y);
+      p.x *= 1 - 0.09 * w;
+      p.z *= 1 - 0.05 * w;
+    };
+    const prof: [number, number][] = [[1.03, -0.004], [1.035, 0.03], [1.0, 0.07], [0.88, 0.112], [0.66, 0.15], [0.4, 0.178], [0.16, 0.193], [0, 0.197]];
+    lathe(c.m('main'), prof, m, hd, { cols: 36, warp: dent });
+    lathe(c.m('trim'), [[1.034, -0.006], [1.056, -0.003], [1.054, 0.028], [1.036, 0.031]], m, hd, { cols: 36 });
+    for (let i = 0; i < 12; i++) ball(c.m('trim'), new Matrix4().makeScale(0.0042 * hs, 0.0042 * hs, 0.0042 * hs).setPosition(at(((i + 0.5) / 12) * TAU, 1.06, 0.013)), hd, { rows: 3, cols: 6 });
+    // the bands the four plates are riveted under, from the brow band to the point
+    for (let i = 0; i < 4; i++) {
+      const a = FRONT + (i * TAU) / 4, pts: Vector3[] = [];
+      for (let j = 1; j < prof.length - 1; j++) {
+        const q = new Vector3(Math.cos(a) * (prof[j][0] + 0.012), prof[j][1] + 0.002, Math.sin(a) * (prof[j][0] + 0.012));
+        dent(q, a);
+        pts.push(q.applyMatrix4(m));
+      }
+      sweep(c.m('trim'), pts, () => [0.01 * hs, 0.0028 * hs], hd, { cols: 6, up: i % 2 ? new Vector3(0, 0, 1) : new Vector3(1, 0, 0) });
+    }
+    lathe(c.m('trim'), [[0.17, 0.188], [0.1, 0.2], [0, 0.206]], m, hd, { cols: 10 });
+    // the nasal: a bar from the brow band to the tip of the nose, a hand broad at the top; a torn one is bent aside
+    const bent = c.torn ? 0.16 : 0;
+    sweep(c.m('trim'), [at(FRONT, 1.05, 0.024), at(FRONT, 1.065, -0.008), at(FRONT + bent * 0.5, 1.09, -0.045), at(FRONT + bent, 1.12, -0.078), at(FRONT + bent, 1.13, -0.092)], (f) => [lerp(0.017, 0.009, Math.min(1, f * 2.2)) * hs, 0.0032 * hs], hd, { cols: 6, up: new Vector3(1, 0, 0), caps: true });
+    if (c.ragged) strokes(c, 'ink', 'head', g + 0.016, [[0.88, 0.82, 0.25, 0.5]], { width: 0.002 });
+    // (the strap: from temple to temple under the jaw; a torn one has lost it)
+    if (!c.torn) piping(c, 'strap', 'head', (f) => [lerp(line - 0.04, 0.05, Math.pow(Math.sin(Math.PI * f), 0.75)), lerp(8, 172, f) * DEG], (th) => 0.004 + 0.002 * near(th, FRONT, 0.5), 0.0034 * hs, 18, 4);
+  },
+});
+
 /** People of the cloister, the alehouse and the wall. */
 export const MEDIEVAL_PRESETS: Record<string, FlexoidConfig> = {
   // copies books by day and brews by night, and is prouder of the beer
@@ -245,6 +289,15 @@ export const MEDIEVAL_PRESETS: Record<string, FlexoidConfig> = {
     parts: { hair: 'bun', hat: 'kerchief', top: 'kirtle', bottom: 'briefs', boots: 'lowshoes', hip: 'pouches', belt: 'sash' },
   },
   // twenty years on the town wall, and knows every thief by his walk
+  // stood in the shield wall at seventeen, and has the nose to show for it
+  Huscarl: {
+    features: 'square',
+    build: 'heroic',
+    colors: { skin: '#e0b494', hair: '#b0733a', eyes: '#56708c' },
+    face: { brows: 'thick', eyes: 'narrow', mouth: 'neutral', lines: 'light' },
+    condition: 'worn',
+    parts: { hair: 'long', beard: 'full', hat: 'nasalhelm', top: { id: 'hauberk', colors: { tabard: '#7a2a24' } }, bottom: 'hose', boots: 'buckled', belt: 'swordbelt', hip: 'scabbard', back: { id: 'shield', colors: { main: '#7a2a24' } } },
+  },
   Sergeant: {
     features: 'hawk',
     body: { height: 1.78, shoulders: 1.08, chest: 1.06, waist: 1.02, arms: 1.06, legs: 1.02 },

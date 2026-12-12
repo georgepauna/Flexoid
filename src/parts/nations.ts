@@ -1,13 +1,14 @@
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
-import { DEG, lerp, noise1, TAU } from '../core/math';
+import { DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
 import { lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { themed } from './types';
-import { BACK, band, FRONT, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, piping, pleatLines, rivets, skirt, skirtLines, strokes, torsoStrokes, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, FRONT, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, piping, pleatLines, rivets, skirt, skirtLines, strokes, topLayer, torsoStrokes, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bustLines, Fit, fitted, fittedSleeves, neckline, torsoCover, vneck } from './tops';
 import { dome, gapOf, lineOf } from './hats';
 import { onHead } from './hair';
+import { legGap, shinGap } from './gear';
 
 const registerPart = themed('historic');
 
@@ -190,6 +191,45 @@ registerPart({
   },
 });
 
+registerPart({
+  id: 'chaps',
+  slot: 'legs',
+  label: 'Chaps',
+  about: 'Leather leggings over the trousers from the hip to the instep, open down the back of the leg and strapped across it, each with a fringed wing standing off down its outer side under a row of conchos: a rider among thorn and cattle.',
+  walks: ['labourer', 'traveller'],
+  channels: { main: { label: 'Leather', color: '#6a4a2e', kind: 'leather' }, trim: { label: 'Wing, fringe & straps', color: '#4a3220', kind: 'leather' }, metal: { label: 'Conchos & buckle', color: '#c9c4b4', kind: 'metal' }, ink: INK },
+  build(c) {
+    const leg = c.t.legL, LL = leg.length, g = legGap(c) + 0.003, gs = shinGap(c) + 0.003;
+    c.sides((side, sgn) => {
+      const tube = c.tube('leg', side), out = sgn > 0 ? 0 : Math.PI;
+      const t0 = leg.m('hip', 0.04), t1 = leg.m('ankle', 0.015), knee = (leg.m('knee') - t0) / (t1 - t0);
+      // round the front and the outside of the leg; the back and the inside of the thigh are left to the trousers
+      const th: [number, number] = sgn > 0 ? [out - 0.85, FRONT + 1.15] : [FRONT - 1.15, out + 0.85];
+      const off = (k: number) => lerp(g, gs, smoothstep(knee - 0.08, knee + 0.1, k)) + 0.005 * smoothstep(0.82, 1, k);
+      const torn = c.torn && sgn < 0;
+      c.loft('main', tube, { from: t0, to: torn ? lerp(t0, t1, 0.72) : t1, theta: th, rows: 30, cols: 16, lipStart: 0.005, lipEnd: 0.004, offset: off });
+      // the wing: a strip of the darker leather standing off the outer seam, widest at the knee, and the fringe along its lip
+      const w0 = out - sgn * 0.15, w1 = out - sgn * 0.75, wth: [number, number] = [Math.min(w0, w1), Math.max(w0, w1)];
+      const stand = (k: number, a: number) => off(k) + 0.001 + (0.012 + 0.034 * Math.sin(Math.PI * Math.min(1, k * 1.2))) * (Math.abs(a - w0) / 0.6);
+      const b0 = lerp(t0, t1, 0.06), b1 = lerp(t0, t1, torn ? 0.7 : 0.95);
+      c.loft('trim', tube, { from: b0, to: b1, theta: wth, rows: 20, cols: 4, offset: stand });
+      const cut: [number, number, number, number][] = [];
+      for (let i = 0; i < 26; i++) if (!(c.ragged && i % 3 === 1)) cut.push([lerp(b0, b1, i / 26), lerp(b0, b1, i / 26) + 0.016 / LL, w1, w1 - sgn * 0.16]);
+      strokes(c, 'trim', tube, (a, t) => stand((t - t0) / (t1 - t0), w1) + 0.002, cut, { taper: false, width: 0.0017, n: 3 });
+      if (!c.ragged) rivets(c, 'metal', tube, lerp(b0, b1, 0.5), [w0 + sgn * 0.12], off(0.5) + 0.002, 0.008);
+      for (const f of c.ragged ? [0.2, 0.8] : [0.12, 0.35, 0.65, 0.88]) rivets(c, 'metal', tube, lerp(b0, b1, f), [w0 + sgn * 0.12], off(f) + 0.002, 0.0065);
+      // straps across the open back, three of them
+      const back: [number, number] = sgn > 0 ? [FRONT + 1.1, out - 0.8 + TAU] : [out + 0.8, FRONT - 1.1 + TAU];
+      for (const f of [0.14, 0.4, 0.74]) if (!(torn && f > 0.7)) band(c, 'trim', tube, lerp(t0, t1, f), lerp(t0, t1, f) + 0.02 / LL, off(f) - 0.0015, 0.0025, { theta: back, cols: 10 });
+      strokes(c, 'ink', tube, (_a, t) => off((t - t0) / (t1 - t0)) + 0.001, [[lerp(t0, t1, knee - 0.035), lerp(t0, t1, knee - 0.02), FRONT - 0.5, FRONT + 0.5], [lerp(t0, t1, knee + 0.05), lerp(t0, t1, knee + 0.04), FRONT - 0.4, FRONT + 0.4]], { width: 0.002 });
+    });
+    // their own belt: across the front below the trouser belt, buckled in the middle
+    const t = c.t.torso, bg = topLayer(c) + 0.006;
+    band(c, 'main', 'torso', t.m('hips', 0.03), t.m('hips', 0.06), bg, 0.003);
+    rivets(c, 'metal', 'torso', t.m('hips', 0.045), [FRONT], bg + 0.004, 0.01);
+  },
+});
+
 /** People of the eastern islands. */
 registerPart({
   id: 'thawb',
@@ -355,6 +395,6 @@ export const NATIONS_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#a8714a', hair: '#1c1512', eyes: '#3a2618' },
     face: { brows: 'thick', mouth: 'neutral', stubble: 'light' },
     condition: 'worn',
-    parts: { hair: 'short', beard: 'moustache', hat: 'sombrero', top: { id: 'vest', colors: { main: '#3a2a1e', shirt: '#e6dcc0' } }, bottom: { id: 'trousers', colors: { main: '#4a3a2c' } }, boots: 'cowboy', neck: { id: 'bandana', colors: { main: '#a3262a' } }, belt: 'gunbelt' },
+    parts: { hair: 'short', beard: 'moustache', hat: 'sombrero', top: { id: 'vest', colors: { main: '#3a2a1e', shirt: '#e6dcc0' } }, bottom: { id: 'trousers', colors: { main: '#4a3a2c' } }, boots: 'cowboy', legs: 'chaps', neck: { id: 'bandana', colors: { main: '#a3262a' } }, belt: 'gunbelt' },
   },
 };

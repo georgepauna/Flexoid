@@ -704,6 +704,29 @@ export interface EverydayPreset {
  * and leave the sliders alone, which is the way to write a townsperson.
  */
 export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
+  Banker: {
+    theme: H,
+    walk: 'gentry',
+    about: 'A stout banker of the age of steam in a dark frock coat and a bowler hat, who has never once been in a hurry.',
+    config: {
+      features: 'heavy',
+      age: 'adult',
+      build: 'heavy',
+      frame: 'masculine',
+      condition: 'pristine',
+      colors: { skin: '#eec1a0', hair: '#5a4a3a', eyes: '#56708c' },
+      face: { brows: 'thick', mouth: 'frown', lines: 'light' },
+      parts: {
+        hair: 'balding',
+        beard: 'moustache',
+        hat: 'bowler',
+        top: { id: 'coat', colors: { main: '#26262b' } },
+        bottom: { id: 'trousers', colors: { main: '#3a3a40' } },
+        boots: 'lowshoes',
+        neck: 'jabot',
+      },
+    },
+  },
   Miller: {
     theme: H,
     walk: 'labourer',
