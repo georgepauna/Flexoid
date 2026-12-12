@@ -2,7 +2,9 @@ import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import { DEG } from '../core/math';
 import { box, cyl, xf } from '../core/prims';
-import { PALM, reg } from './base';
+import { cut, PALM, reg } from './base';
+
+const cutFlat = (sink: Parameters<typeof cut>[0], sk: Parameters<typeof cut>[1], pts: [number, number][]) => cut(sink, sk, pts, 0.0012);
 
 // What is written, counted, paid and sent with.
 
@@ -89,5 +91,24 @@ reg({
       // the road: dashes from the coast across the fold
       for (let i = 0; i < 5; i++) box(m('paint'), half.clone().multiply(xf([s * (0.016 + i * 0.016) + (s > 0 ? 0 : -0.0), -0.02 - s * (0.006 + i * 0.006), 0.0016], [0, 0, -20 * DEG])), [0.009, 0.003, 0.0008], sk);
     }
+  },
+});
+
+reg({
+  id: 'quill',
+  label: 'Quill',
+  about: 'A goose-feather pen cut to a nib, in the fingertips with its point down as the `pen` is, the feather standing 20 cm above the hand. `Write`, `TakeNotes`.',
+  kind: 'writing',
+  ages: ['ancient', 'historic'],
+  channels: { main: { label: 'Feather', color: '#e9e4d6', kind: 'cloth' }, tip: { label: 'Shaft & nib', color: '#c9b98a', kind: 'plastic' }, ink: { label: 'Ink', color: '#1c1a22', kind: 'felt' } },
+  grip: 'item',
+  pinch: true,
+  build({ m, sk, worn }) {
+    cyl(m('tip'), xf([0, 0.07, 0]), 0.0012, 0.0028, 0.21, sk, 5);
+    cyl(m('tip'), xf([0, -0.03, 0]), 0.0028, 0.0006, 0.012, sk, 5);
+    cyl(m('ink'), xf([0, -0.0335, 0]), 0.001, 0.0004, 0.005, sk, 4);
+    // the vane: fuller on one side of the shaft, a notch or two out of it once it has been used a while
+    const bite: [number, number][] = worn >= 2 ? [[0.02, 0.12], [0.008, 0.112], [0.021, 0.104]] : [];
+    cutFlat(m('main'), sk, [[0, 0.03], [0.014, 0.05], [0.022, 0.09], ...bite.reverse(), [0.024, 0.14], [0.012, 0.19], [0, 0.2], [-0.008, 0.17], [-0.011, 0.1], [-0.006, 0.05]]);
   },
 });

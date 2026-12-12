@@ -166,7 +166,7 @@ f.gesture('TalkLow');                 // talking from a chair, the hands over th
 
 `Lie` is `Sleep` awake: on the back with the eyes open and the head straight on its pillow, for one who is ill or resting and is talked with.
 
-The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. A hundred and six things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
+The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. A hundred and eighteen things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
 
 `Stir`, `Slice`, `Sweep`, `Wipe`, `Lever` and `Prune` are done at things that have a size of their own: a pot on a stove, a board on a table, a table top, the floor under a broom, the edge of a lid with the claw of a bar under it, two shoots of a hedge. A table is as high for a small cook as for a tall one, so these six are posed in metres where every other clip grows with the body, and `CLIP_INFO[name].world` says where the thing is:
 
@@ -279,7 +279,7 @@ coin.position.copy(two.pinchAt);                      // from the palm out to th
 
 #### The props
 
-A hundred and six things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
+A hundred and eighteen things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
 
 ```ts
 const broom = f.prop('broom');                 // a Group, made for this figure's hand, at its wear level
@@ -389,6 +389,18 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `map` | a map folded once and opened out, 36 cm wide: a coast, a dotted road, a cross (rubbed out at `torn`) | left hand, open | `Read` (`prefer`) |
 | `plate` | a plate 21 cm across with a meal on it (`plate_food`, `plate_greens`) | open hand, from under | `Eat` (`prefer`) |
 | `goblet` | a metal goblet on a stem and a wide foot | fist, round its cup | `Drink`, `OfferCup` (`prefer`) |
+| `katana` | a curved single-edged long sword: a small round guard, a grip for two hands bound in crossed cord, 72 cm of blade | fist | `Attack`, `Slash`, `Stab` (`prefer`) |
+| `rapier` | a thin thrusting sword 95 cm in the blade, with a cup over the hand, long quillons and a knuckle bow | fist | `Stab`, `Attack`, `Slash` (`prefer`) |
+| `warhammer` | a horseman's hammer: a square face, a long beak behind it, a spike on top, a haft with iron strips | fist | `Attack` (`prefer`) |
+| `halberd` | a halberd 2.3 m long: an axe blade, a hook and a spike on a plated shaft | fist, a third of the way up; other hand behind | `SpearThrust`, `Stab` (`prefer`) |
+| `flintlock` | a single-shot flintlock pistol: a curved stock with a brass cap, cock and pan, a ramrod (the cock down from `ragged`) | fist | `AimPistol`, `FirePistol` (`prefer`) |
+| `musket` | a long musket stocked to the muzzle, three brass bands, a flint lock, a ramrod | fist; other hand under the fore-end | `AimRifle`, `FireRifle` (`prefer`) |
+| `smg` | a submachine gun: a tube body, a straight magazine, a perforated jacket, a wire stock (gone at `torn`) | fist; other hand on the fore grip | `AimRifle`, `FireRifle`, `Reload` (`prefer`) |
+| `cleaver` | a butcher's cleaver: a broad square blade with a hole to hang it by | fist | `Slice`, `Attack` (`prefer`) |
+| `mop` | a string mop on a long stick (fewer strands as it wears) | both fists, as the broom | `Sweep` (`prefer`) |
+| `quill` | a goose-feather pen cut to a nib | fingertips, point down | `Write` (`prefer`) |
+| `banner` | a standard on a pole 2.2 m long: a cloth of two colours in three tails from a cross bar, a spear point | fist, held up | `HoldTorch` (`prefer`) |
+| `football` | a ball for kicking, 22 cm across, white with dark patches (flat on one side at `torn`) | open hand | `Throw`, `Give`, `Take` (`prefer`) |
 | `gladius` | a short broad sword: 50 cm of blade with a long point, a wooden guard, a bone grip and a ball pommel | fist | `Stab`, `Slash`, `Attack` (`prefer`) |
 | `javelin` | a heavy javelin of 2 m: a wooden shaft, a block, a long thin iron shank (bent from `ragged`) and a small barbed head | fist a third of the way up | `SpearThrust`, `Stab` (`prefer`) |
 | `trident` | a three-tined fishing spear of 1.9 m, each tine barbed (one bent at `torn`) | fist a third of the way up | `SpearThrust`, `Stab` (`prefer`) |

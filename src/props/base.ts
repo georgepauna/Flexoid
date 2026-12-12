@@ -36,6 +36,8 @@ export type PropId =
   | 'wand' | 'wizardstaff' | 'spellbook' | 'potion' | 'stone' | 'grenade' | 'revolver' | 'kiteshield' | 'firstaid' | 'purse'
   // ranged.ts, and what came later to desk.ts and food.ts
   | 'shotgun' | 'huntingrifle' | 'crossbow' | 'blaster' | 'blastrifle' | 'letter' | 'scroll' | 'map' | 'plate' | 'goblet'
+  // later still, into the files of their kinds
+  | 'katana' | 'rapier' | 'warhammer' | 'halberd' | 'flintlock' | 'musket' | 'smg' | 'cleaver' | 'mop' | 'quill' | 'banner' | 'football'
   // road.ts, craft.ts
   | 'suitcase' | 'briefcase' | 'shoppingbag' | 'toolbox' | 'jerrycan' | 'umbrella' | 'sledgehammer' | 'screwdriver' | 'saw'
   // food.ts, desk.ts, play.ts, tech.ts

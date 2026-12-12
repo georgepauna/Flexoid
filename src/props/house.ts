@@ -831,3 +831,40 @@ reg({
 const KIND: Record<string, PropKind> = { broom: 'tool', spoon: 'tool', knife: 'tool', cloth: 'tool', pen: 'writing', board: 'writing', book: 'writing', sheet: 'writing', key: 'token', keys: 'token', wrench: 'tool', cup: 'vessel', slate: 'writing', hammer: 'tool', mallet: 'tool', spade: 'tool', prybar: 'tool', kettle: 'vessel', shears: 'tool', bucket: 'vessel', basket: 'load', lantern: 'light', sack: 'load', grainsack: 'load', datapad: 'device', pot: 'vessel', telescope: 'device', gauge: 'device', bottle: 'vessel', scanner: 'device', trivet: 'stand' };
 const AGES: Record<string, Theme[]> = { pen: ['modern', 'scifi', 'wasteland'], board: ['modern', 'scifi', 'wasteland'], wrench: ['modern', 'scifi', 'wasteland'], slate: ['historic'], prybar: ['historic', 'modern', 'scifi', 'wasteland'], datapad: ['scifi'], telescope: ['historic', 'wasteland'], gauge: ['modern', 'scifi', 'wasteland'], scanner: ['scifi'] };
 for (const def of DEFS.values()) (def.kind ??= KIND[def.id]), (def.ages ??= AGES[def.id]);
+
+reg({
+  id: 'cleaver',
+  label: 'Cleaver',
+  about: 'A butcher\'s cleaver: a broad square blade with a hole in its corner to hang it by, its edge to +Z as the `knife` has its own. `Slice`, `Attack`.',
+  kind: 'tool',
+  channels: { handle: { label: 'Handle', color: '#5a3d28', kind: 'plastic' }, blade: { label: 'Blade', color: '#b9c0c6', kind: 'metal' }, trim: { label: 'Rivets', color: '#8f6f24', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    rod(m('handle'), sk, 0.0115 * hand, -0.075, 0.05, { flat: 1.5, segs: 8 });
+    for (const y of [-0.04, 0.015]) ball(m('trim'), xf([0, y, 0], [0, 0, 0], [0.0135 * hand, 0.004, 0.004]), sk, { rows: 3, cols: 6 });
+    const nick: [number, number][] = worn >= 2 ? [[0.062, 0.16], [0.056, 0.15], [0.062, 0.14]] : [];
+    cut(m('blade'), sk, [[-0.014, 0.05], [0.058, 0.055], [0.062, 0.1], ...nick.reverse(), [0.062, 0.22], [0.05, 0.235], [-0.014, 0.235]], 0.0042, { m: EDGE, holes: [circle(-0.001, 0.214, 0.006, 8)] });
+  },
+});
+
+reg({
+  id: 'mop',
+  label: 'Mop',
+  about: 'A string mop on a long stick, held as the `broom` is with its head of wet strands 1.17 m down from the fist. `Sweep`.',
+  kind: 'tool',
+  ages: ['historic', 'modern', 'scifi', 'wasteland'],
+  channels: { handle: { label: 'Stick', color: '#b98b4e', kind: 'plastic' }, head: { label: 'Clamp', color: '#6f767c', kind: 'metal' }, bristle: { label: 'Strands', color: '#d9d4c4', kind: 'cloth' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.013 * hand;
+    rod(m('handle'), sk, r, -1.03, 0.1);
+    ball(m('handle'), xf([0, 0.1, 0], [0, 0, 0], [r, r * 0.8, r]), sk, { rows: 4, cols: 8 });
+    box(m('head'), xf([0, -1.04, 0]), [0.12, 0.03, 0.035], sk);
+    // strands hanging and splaying from the clamp; fewer and shorter on a mop that is worn out
+    const n = worn >= 3 ? 5 : 9;
+    for (let i = 0; i < n; i++) {
+      const x = ((i + 0.5) / n - 0.5) * 0.11, len = 0.13 - (worn >= 2 && i % 2 ? 0.035 : 0), out = (i + 0.5) / n - 0.5;
+      sweep(m('bristle'), [new Vector3(x, -1.05, 0), new Vector3(x + out * 0.05, -1.05 - len * 0.55, 0.012 * Math.sin(i * 2.1)), new Vector3(x + out * 0.13, -1.05 - len, 0.02 * Math.sin(i * 1.3))], 0.008, sk, { cols: 5, caps: true });
+    }
+  },
+});

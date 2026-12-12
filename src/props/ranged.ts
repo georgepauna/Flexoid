@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import { DEG } from '../core/math';
-import { box, cyl, xf } from '../core/prims';
+import { ball, box, cyl, xf } from '../core/prims';
 import { PISTOL, RIFLE } from './arms';
 import { cut, EDGE, reg } from './base';
 
@@ -162,4 +162,84 @@ reg({
     box(m('frame'), xf([0, 0.03, -0.338]), [0.034, 0.13, 0.016], sk);
   },
   spots: () => ({ muzzle: RIFLE.muzzle, fore: RIFLE.fore }),
+});
+
+reg({
+  id: 'flintlock',
+  label: 'Flintlock pistol',
+  about: 'A single-shot pistol of the age of sail: a curved wooden stock with a brass cap on its butt, the lock with its cock and pan on the right, a round barrel to where the `pistol` has its muzzle, a ramrod under it. `AimPistol`, `FirePistol`.',
+  kind: 'weapon',
+  ages: ['historic'],
+  channels: { wood: { label: 'Stock', color: '#6b452a', kind: 'plastic' }, main: { label: 'Barrel & lock', color: '#4a4f56', kind: 'metal' }, trim: { label: 'Brass', color: '#b8923f', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const [, Y, Z] = PISTOL.muzzle;
+    sweep(m('wood'), [new Vector3(0, -0.082, -0.03), new Vector3(0, -0.04, -0.016), new Vector3(0, 0.01, -0.002), new Vector3(0, 0.042, 0.03), new Vector3(0, 0.048, 0.11)], (f) => [0.013 * hand * (1.15 - 0.3 * f), 0.019 - 0.004 * f], sk, { cols: 7, caps: true, up: new Vector3(1, 0, 0) });
+    ball(m('trim'), xf([0, -0.088, -0.032], [0, 0, 0], [0.017, 0.012, 0.021]), sk, { rows: 4, cols: 8 });
+    cyl(m('main'), xf([0, Y, (Z + 0.0) / 2 + 0.01], [90 * DEG, 0, 0]), 0.0075, 0.0095, Z - 0.02, sk, 8);
+    cyl(m('trim'), xf([0, Y - 0.017, 0.105], [90 * DEG, 0, 0]), 0.003, 0.003, 0.1, sk, 5);
+    sweep(m('trim'), [new Vector3(0, 0.03, 0.02), new Vector3(0, 0.004, 0.03), new Vector3(0, 0, 0.055), new Vector3(0, 0.014, 0.075), new Vector3(0, 0.034, 0.078)], () => [0.006, 0.0026], sk, { cols: 4, up: new Vector3(1, 0, 0) });
+    // the lock, on the wearer's right: a plate, the cock with its flint (down on a worn one: it has been fired), the pan and its steel
+    box(m('main'), xf([-0.0125, 0.05, 0.03]), [0.004, 0.022, 0.07], sk);
+    box(m('main'), xf([-0.016, 0.07, worn >= 2 ? 0.022 : 0.006], [worn >= 2 ? 0.5 : -0.3, 0, 0]), [0.006, 0.034, 0.01], sk);
+    box(m('main'), xf([-0.016, 0.066, 0.05], [0.25, 0, 0]), [0.006, 0.024, 0.008], sk);
+  },
+  spots: () => ({ muzzle: PISTOL.muzzle }),
+});
+
+reg({
+  id: 'musket',
+  label: 'Musket',
+  about: 'A long smooth-bore musket: a wooden stock from the butt to the muzzle held by three brass bands, a flint lock on the right, a ramrod under the barrel, held as the `rifle` is with its muzzle a little further out. `AimRifle`, `FireRifle`.',
+  kind: 'weapon',
+  ages: ['historic'],
+  channels: { wood: { label: 'Stock', color: '#6b452a', kind: 'plastic' }, main: { label: 'Barrel & lock', color: '#4a4f56', kind: 'metal' }, trim: { label: 'Brass', color: '#b8923f', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const Y = RIFLE.muzzle[1], END = 0.92;
+    box(m('wood'), xf([0, -0.012, -0.004], [-22 * DEG, 0, 0]), [0.03 * hand, 0.096, 0.04], sk);
+    cut(m('wood'), sk, [[-0.06, 0.03], [-0.06, 0.08], [-0.2, 0.066], [-0.34, 0.05], [-0.34, -0.07], [-0.3, -0.074], [-0.16, -0.006]], 0.038, { m: EDGE });
+    box(m('trim'), xf([0, -0.01, -0.345]), [0.04, 0.124, 0.008], sk);
+    cut(m('wood'), sk, [[-0.07, 0.032], [-0.07, Y - 0.004], [END - 0.1, Y - 0.006], [END - 0.1, Y - 0.03], [0.14, 0.022], [0.1, 0.03]], 0.036, { m: EDGE });
+    guard(m('trim'), sk);
+    cyl(m('main'), xf([0, Y + 0.004, 0.42], [90 * DEG, 0, 0]), 0.0085, 0.0115, END - 0.02 + 0.1, sk, 8);
+    cyl(m('trim'), xf([0, Y - 0.03, 0.5], [90 * DEG, 0, 0]), 0.0032, 0.0032, 0.66, sk, 5);
+    for (const z of worn >= 3 ? [0.3, 0.55] : [0.3, 0.55, 0.78]) box(m('trim'), xf([0, Y - 0.012, z]), [0.04, 0.046, 0.016], sk);
+    box(m('main'), xf([-0.02, 0.06, 0.03]), [0.004, 0.026, 0.11], sk);
+    box(m('main'), xf([-0.024, 0.086, -0.004], [-0.3, 0, 0]), [0.006, 0.04, 0.012], sk);
+    box(m('main'), xf([-0.024, 0.08, 0.06], [0.25, 0, 0]), [0.006, 0.028, 0.01], sk);
+  },
+  spots: () => ({ muzzle: [0, RIFLE.muzzle[1] + 0.004, 0.94] as [number, number, number], fore: RIFLE.fore }),
+});
+
+reg({
+  id: 'smg',
+  label: 'Submachine gun',
+  about: 'A short automatic gun: a tube of a body with a straight magazine down before the trigger, a perforated jacket round a stub of barrel, a folding wire stock, held as the `rifle` is but ending 50 cm ahead of the fist. `AimRifle`, `FireRifle`, `Reload`.',
+  kind: 'weapon',
+  ages: ['modern', 'wasteland'],
+  channels: { main: { label: 'Body & barrel', color: '#2f3237', kind: 'metal' }, grip: { label: 'Grips', color: '#4a3524', kind: 'plastic' }, trim: { label: 'Magazine & stock', color: '#4a4f56', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const Y = RIFLE.muzzle[1];
+    box(m('grip'), xf([0, -0.014, -0.004], [-16 * DEG, 0, 0]), [0.027 * hand, 0.1, 0.038], sk);
+    guard(m('trim'), sk);
+    cyl(m('main'), xf([0, Y, 0.1], [90 * DEG, 0, 0]), 0.021, 0.021, 0.36, sk, 10);
+    box(m('main'), xf([0, 0.04, 0.09]), [0.03, 0.03, 0.2], sk);
+    box(m('main'), xf([-0.022, Y, 0.06]), [0.006, 0.012, 0.07], sk);
+    // the jacket with its holes, the muzzle; the magazine; the fore grip where the other hand is
+    cyl(m('trim'), xf([0, Y, 0.37], [90 * DEG, 0, 0]), 0.0175, 0.0175, 0.19, sk, 10);
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) box(m('main'), xf([s * 0.0165, Y, 0.31 + i * 0.04]), [0.004, 0.012, 0.018], sk);
+    cyl(m('main'), xf([0, Y, 0.48], [90 * DEG, 0, 0]), 0.009, 0.009, 0.05, sk, 8);
+    box(m('trim'), xf([0, -0.05, 0.2]), [0.022, 0.2, 0.036], sk);
+    box(m('grip'), xf([0, 0.03, RIFLE.fore[2]]), [0.034, 0.03, 0.12], sk);
+    box(m('trim'), xf([0, Y + 0.028, 0.46]), [0.004, 0.014, 0.008], sk);
+    box(m('trim'), xf([0, Y + 0.028, -0.05]), [0.016, 0.012, 0.01], sk);
+    // the wire stock, out to the shoulder (folded away under the body of a torn one)
+    if (worn < 3) {
+      for (const s of [-1, 1]) cyl(m('trim'), xf([s * 0.014, Y - 0.01, -0.2], [90 * DEG, 0, 0]), 0.004, 0.004, 0.26, sk, 5);
+      box(m('trim'), xf([0, Y - 0.03, -0.335]), [0.036, 0.09, 0.008], sk);
+    }
+  },
+  spots: () => ({ muzzle: [0, RIFLE.muzzle[1], 0.505] as [number, number, number], fore: RIFLE.fore }),
 });

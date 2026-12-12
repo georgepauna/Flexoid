@@ -385,3 +385,92 @@ reg({
     }
   },
 });
+
+reg({
+  id: 'katana',
+  label: 'Curved long sword',
+  about: 'A long single-edged sword with a gentle curve, a small round guard and a grip long enough for two hands, bound in crossed cord: the hilt in the fist, 72 cm of blade out past the thumb, its edge to the grip\'s +Z. `Attack`, `Slash`, `Stab`.',
+  kind: 'weapon',
+  ages: ['historic'],
+  channels: { blade: { label: 'Blade', color: '#cfd5d8', kind: 'metal' }, fuller: { label: 'Temper line', color: '#9aa3a8', kind: 'metal' }, hilt: { label: 'Guard & cap', color: '#3a3326', kind: 'metal' }, grip: { label: 'Grip binding', color: '#23262e', kind: 'cloth' }, trim: { label: 'Grip under the cord', color: '#e6e1d2', kind: 'plastic' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.013 * hand;
+    rod(m('trim'), sk, r * 0.92, -0.11, 0.14, { flat: 1.25 });
+    for (let i = 0; i < 8; i++) cyl(m('grip'), xf([0, -0.1 + i * 0.031, 0], [0, 0, (i % 2 ? 1 : -1) * 0.5], [1, 1, 1.25]), r + 0.001, r + 0.001, 0.014, sk, 8);
+    cyl(m('hilt'), xf([0, -0.118, 0], [0, 0, 0], [1, 1, 1.25]), r + 0.0015, r + 0.0015, 0.018, sk, 8);
+    cyl(m('hilt'), xf([0, 0.147, 0]), 0.036, 0.036, 0.006, sk, 12);
+    cyl(m('hilt'), xf([0, 0.158, 0], [0, 0, 0], [0.6, 1, 1.5]), 0.011, 0.011, 0.016, sk, 8);
+    // the blade: the back curves away from the edge, the point is cut off at a slant; a chip out of the edge of a worn one
+    const nick = worn >= 2 ? 0.004 : 0;
+    cut(m('blade'), sk, [[-0.013, 0.166], [0.015, 0.166], [0.014, 0.4], [0.008 - nick, 0.5], [0.006, 0.6], [-0.01, 0.78], [-0.034, 0.885], [-0.04, 0.84], [-0.032, 0.72], [-0.02, 0.5], [-0.014, 0.3]], 0.0065, { m: EDGE });
+    cut(m('fuller'), sk, [[0.006, 0.17], [0.0155, 0.17], [0.0145, 0.4], [0.0065, 0.6], [-0.0095, 0.78], [-0.03, 0.87], [-0.016, 0.76], [-0.002, 0.6], [0.006, 0.4]], 0.0072, { m: EDGE });
+  },
+});
+
+reg({
+  id: 'rapier',
+  label: 'Rapier',
+  about: 'A long thin thrusting sword with a cup over the hand, two long quillons and a knuckle bow: the hilt in the fist, 95 cm of blade out past the thumb. `Stab` (preferred), `Attack`, `Slash`.',
+  kind: 'weapon',
+  ages: ['historic'],
+  channels: { blade: { label: 'Blade', color: '#c9cfd3', kind: 'metal' }, hilt: { label: 'Cup, bow & pommel', color: '#b8923f', kind: 'metal' }, grip: { label: 'Grip', color: '#2e2018', kind: 'leather' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.012 * hand;
+    bound(m('grip'), m('hilt'), sk, r, -0.075, 0.06, 5);
+    ball(m('hilt'), xf([0, -0.095, 0], [0, 0, 0], [0.017, 0.022, 0.017]), sk, { rows: 5, cols: 8 });
+    // the cup: half a ball, open to the hand; the quillons across it, the bow from the cup round to the pommel
+    lathe(m('hilt'), [[0.004, 0.1], [0.03, 0.094], [0.048, 0.078], [0.054, 0.06], [0.05, 0.06], [0.044, 0.075], [0.028, 0.088], [0.004, 0.092]], xf([0, 0, 0]), sk, { cols: 12 });
+    rod(m('hilt'), sk, 0.0045, -0.11, 0.11, { segs: 6 });
+    cyl(m('hilt'), xf([0, 0.068, 0], [90 * DEG, 0, 0]), 0.0045, 0.0045, worn >= 3 ? 0.14 : 0.2, sk, 6);
+    sweep(m('hilt'), [new Vector3(0, 0.062, 0.05), new Vector3(0, 0.03, 0.066), new Vector3(0, -0.04, 0.062), new Vector3(0, -0.09, 0.03), new Vector3(0, -0.1, 0.012)], 0.0036, sk, { cols: 5 });
+    cut(m('blade'), sk, [[-0.009, 0.1], [0.009, 0.1], [0.006, 0.6], [0, 1.045], [-0.006, 0.6]], 0.005, { m: EDGE });
+    rod(m('blade'), sk, 0.0034, 0.1, 0.9, { r1: 0.001, segs: 4 });
+  },
+});
+
+reg({
+  id: 'warhammer',
+  label: 'War hammer',
+  about: 'A horseman\'s hammer: a small square iron face with a long beak behind it and a spike on top, 50 cm out past the thumb on a haft plated with iron strips. `Attack` (preferred).',
+  kind: 'weapon',
+  ages: ['historic'],
+  channels: { handle: { label: 'Haft', color: '#5a3d28', kind: 'plastic' }, head: { label: 'Head', color: '#565b61', kind: 'metal' }, trim: { label: 'Strips & bands', color: '#9aa1a6', kind: 'metal' }, grip: { label: 'Grip', color: '#2e2018', kind: 'leather' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0135 * hand;
+    rod(m('handle'), sk, r * 0.92, 0.06, 0.47);
+    bound(m('grip'), m('trim'), sk, r, -0.09, 0.065, 3);
+    ball(m('trim'), xf([0, -0.1, 0], [0, 0, 0], [0.018, 0.012, 0.018]), sk, { rows: 4, cols: 8 });
+    for (const s of [-1, 1]) box(m('trim'), xf([s * r * 0.9, 0.34, 0]), [0.004, 0.24, 0.012], sk);
+    // the head: a block on the haft, the face to +Z on a short neck, the beak to -Z, a spike over all
+    box(m('head'), xf([0, 0.5, 0]), [0.036, 0.05, 0.04], sk);
+    box(m('head'), xf([0, 0.5, 0.036]), [0.024, 0.03, 0.036], sk);
+    box(m('head'), xf([0, 0.5, 0.062]), [0.042, 0.042, 0.02], sk);
+    cut(m('head'), sk, [[-0.018, 0.52], [-0.018, 0.48], [worn >= 2 ? -0.1 : -0.13, 0.468], [-0.06, 0.508]], 0.016, { m: EDGE });
+    cyl(m('head'), xf([0, 0.56, 0]), 0.002, 0.011, 0.07, sk, 6);
+  },
+});
+
+reg({
+  id: 'halberd',
+  label: 'Halberd',
+  about: 'A halberd 2.3 m long: an axe blade, a hook behind it and a long spike above, on a shaft plated with iron strips and held a third of the way up as the `spear` is. `SpearThrust` (preferred), `Stab`.',
+  kind: 'weapon',
+  ages: ['historic'],
+  channels: { handle: { label: 'Shaft', color: '#6e4a2a', kind: 'plastic' }, blade: { label: 'Head', color: '#c3cace', kind: 'metal' }, trim: { label: 'Strips & shoe', color: '#6f767c', kind: 'metal' }, grip: { label: 'Binding', color: '#4a2f22', kind: 'leather' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.014 * hand;
+    rod(m('handle'), sk, r, -0.62, 1.3, { segs: 8 });
+    bound(m('grip'), m('trim'), sk, r + 0.0012, -0.08, 0.56, 2);
+    cyl(m('trim'), xf([0, -0.65, 0]), 0.004, r + 0.002, 0.07, sk, 8);
+    for (const s of [-1, 1]) box(m('trim'), xf([s * r * 0.92, 1.1, 0]), [0.004, 0.36, 0.012], sk);
+    // the head, all in one plane: the axe to +Z with a curved edge, the hook to -Z, the spike straight on
+    cut(m('blade'), sk, [[0.012, 1.4], [0.06, 1.46], [0.13, 1.47], [0.15, 1.4], [0.155, 1.32], [0.13, 1.25], [0.06, 1.26], [0.012, 1.3]], 0.007, { m: EDGE });
+    cut(m('blade'), sk, [[-0.012, 1.4], [-0.012, 1.33], [-0.06, 1.34], [worn >= 2 ? -0.085 : -0.11, 1.29], [-0.07, 1.385]], 0.007, { m: EDGE });
+    cut(m('blade'), sk, [[-0.014, 1.3], [0.014, 1.3], [0.016, 1.45], [0, 1.68], [-0.016, 1.45]], 0.008, { m: EDGE });
+    collar(m('trim'), sk, r + 0.004, 1.285, 0.02);
+  },
+});
