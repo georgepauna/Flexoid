@@ -3,6 +3,7 @@ import { Theme } from './parts/types';
 import { HISTORIC_PRESETS } from './parts/historic';
 import { MEDIEVAL_PRESETS } from './parts/medieval';
 import { NATIONS_PRESETS } from './parts/nations';
+import { EMPIRE_PRESETS } from './parts/empire';
 import { ANCIENT_PRESETS } from './parts/ancient';
 import { PREHISTORIC_PRESETS } from './parts/prehistoric';
 import { MODERN_PRESETS } from './parts/modern';
@@ -360,10 +361,20 @@ export const PRESETS: Record<string, FlexoidConfig> = {
       legs: { id: 'shinguards', colors: { main: '#5a5650', cap: '#5a5650' } },
     },
   },
+  // walks the old road machines for plate, and wears the best of it
+  Scavenger: {
+    features: 'square',
+    build: 'athletic',
+    colors: { skin: '#a8714a', hair: '#1c1512', eyes: '#3a2618' },
+    face: { brows: 'thick', eyes: 'narrow', mouth: 'neutral', stubble: 'light' },
+    condition: 'worn',
+    parts: { hair: 'buzz', hat: 'goggles', top: 'scrapcuirass', bottom: 'cargo', boots: 'combat', gloves: 'fingerless', neck: { id: 'bandana', colors: { main: '#6a5a3a' } }, belt: 'heavy' },
+  },
   ...MODERN_PRESETS,
   ...HISTORIC_PRESETS,
   ...MEDIEVAL_PRESETS,
   ...NATIONS_PRESETS,
+  ...EMPIRE_PRESETS,
   ...ANCIENT_PRESETS,
   ...PREHISTORIC_PRESETS,
   ...SCIFI_PRESETS,
@@ -378,9 +389,9 @@ const everyday = (theme: Theme) => Object.keys(EVERYDAY_PRESETS).filter((n) => E
 /** The presets by the kind of world they come from, for menus. `everyday` are the ordinary people among the names. */
 export const PRESET_GROUPS: { theme: Theme; label: string; names: string[]; everyday: string[] }[] = (
   [
-    { theme: 'wasteland', label: 'Wasteland', names: ['Outlaw', 'Scrapper', 'Bruiser', 'Gunslinger', 'Mechanic', 'Nomad'] },
+    { theme: 'wasteland', label: 'Wasteland', names: ['Outlaw', 'Scrapper', 'Bruiser', 'Gunslinger', 'Mechanic', 'Nomad', 'Scavenger'] },
     { theme: 'modern', label: 'Present day', names: ['Street', 'Biker', 'Detective', 'Athlete', 'Hiker', 'Boxer', 'Cowboy', ...Object.keys(MODERN_PRESETS)] },
-    { theme: 'historic', label: 'Historic & fantasy', names: ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(HISTORIC_PRESETS), ...Object.keys(MEDIEVAL_PRESETS), ...Object.keys(NATIONS_PRESETS)] },
+    { theme: 'historic', label: 'Historic & fantasy', names: ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(HISTORIC_PRESETS), ...Object.keys(MEDIEVAL_PRESETS), ...Object.keys(NATIONS_PRESETS), ...Object.keys(EMPIRE_PRESETS)] },
     { theme: 'scifi', label: 'Sci-fi', names: [...Object.keys(SCIFI_PRESETS), ...Object.keys(FUTURE_PRESETS)] },
     { theme: 'ancient', label: 'Ancient world', names: Object.keys(ANCIENT_PRESETS) },
     { theme: 'prehistoric', label: 'Stone age', names: Object.keys(PREHISTORIC_PRESETS) },

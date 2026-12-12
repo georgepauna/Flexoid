@@ -7,7 +7,7 @@ import { ball, box, cyl, facing, lathe, sheet, xf } from '../core/prims';
 import { makeRing, Tube } from '../core/tube';
 import { Ctx, Side, themed } from './types';
 import { BACK, band, creases, finer, FRONT, frontLayer, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, shoulderCaps, skinAt, skirt, skirtLines, spread, strokes, topEase, topLayer, torsoEase, torsoStrokes } from './util';
-import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, openFront, rolled, rolledTo, sleeveRolls, torsoCover } from './tops';
+import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, openFront, rolled, rolledTo, sleeveRolls, strapLine, torsoCover } from './tops';
 import { buckle as beltPlate, legLines, Off, outer, tailoring } from './bottoms';
 import { beltPouch, BREAST_POCKET, BREAST_POCKETS, breastPocket, FRONT_POCKETS, INSIDE_POCKETS, insidePocket, keepAt, SEAT_POCKETS } from './pockets';
 import { ITEM } from '../carry';
@@ -3191,6 +3191,50 @@ registerPart({
     });
   },
   covers: (c) => glovedCovers(c, c.ragged ? 0.03 : 0.055),
+});
+
+registerPart({
+  id: 'scrapcuirass',
+  slot: 'top',
+  label: 'Scrap plate cuirass',
+  about: 'Armour beaten out of what was lying about: a breastplate cut from a boiler, a painted panel off a road machine bolted over the belly, a back of two overlapping sheets and a single plate on the left shoulder, all of it riveted to a hide jerkin and held shut with straps down the right side. A raider, a caravan guard, a settlement\'s only soldier.',
+  walks: ['guard', 'rogue', 'labourer'],
+  themes: ['wasteland', 'scifi'],
+  tags: ['armor'],
+  channels: { main: { label: 'Plates', color: '#948a7c', kind: 'metal' }, sign: { label: 'Painted panel', color: '#c9a02a', kind: 'metal' }, paint: { label: 'Stripe', color: '#1f1d1b', kind: 'plastic' }, under: { label: 'Jerkin', color: '#3a2c22', kind: 'leather' }, strap: { label: 'Straps', color: '#2e241a', kind: 'leather' }, rivet: { label: 'Bolts & buckles', color: '#b9b4a8', kind: 'metal' }, ink: INK },
+  build(c) {
+    c.whole();
+    const t = c.t.torso, L = t.length, O = LAYER.top + 0.004, P = O + 0.004;
+    const neck = strapLine(c, 0.13, 0.07, 0.035), hem = t.m('hips', 0.03);
+    bodice(c, 'under', hem, neck, O);
+    const sheetOf = (ch: string, t0: number, t1: number, a0: number, a1: number, lift = 0, corners = true) => {
+      patch(c, ch, 'torso', t0, t1, a0, a1, P + lift, 0.006, 8);
+      if (corners) for (const tt of [t0 + 0.016 / L, t1 - 0.016 / L]) rivets(c, 'rivet', 'torso', tt, [a0 + 0.09, a1 - 0.09], P + lift + 0.0045, 0.0062);
+    };
+    // the breastplate, a little skewed, and the painted panel over the belly with what is left of its stripe
+    const cb = t.m('chest', -0.11), ct = t.m('chest', 0.09);
+    sheetOf('main', cb, ct, FRONT - 1.0, FRONT + 0.92);
+    strokes(c, 'ink', 'torso', P + 0.0045, [[cb + 0.03 / L, ct - 0.02 / L, FRONT + 0.05, FRONT - 0.04]], { taper: false, width: 0.0015 });
+    const sb = t.m('waist', -0.075), st = t.m('waist', 0.07);
+    sheetOf('sign', sb, st, FRONT - 0.5, FRONT + 0.62, 0.004);
+    if (!c.torn) band(c, 'paint', 'torso', lerp(sb, st, 0.36), lerp(sb, st, c.ragged ? 0.52 : 0.64), P + 0.0085, 0.0012, { theta: [FRONT - 0.44, FRONT + 0.56], cols: 8 });
+    // the back: two sheets, the upper lapping the lower
+    sheetOf('main', t.m('waist', -0.07), t.m('chest', -0.04), BACK - 0.72, BACK + 0.72);
+    sheetOf('main', t.m('chest', -0.07), t.m('chest', 0.09), BACK - 0.8, BACK + 0.66, 0.003);
+    // shut down the right side with straps, the left laced with wire
+    for (const f of [0.2, 0.5, 0.8]) {
+      const y = lerp(t.m('waist', -0.05), t.m('chest', 0.0), f);
+      band(c, 'strap', 'torso', y - 0.009 / L, y + 0.009 / L, P + 0.002, 0.0026, { theta: [Math.PI - 0.5, Math.PI + 0.5], cols: 8 });
+      rivets(c, 'rivet', 'torso', y, [Math.PI - 0.12], P + 0.006, 0.0062);
+      strokes(c, 'ink', 'torso', O + 0.0008, [[y - 0.02 / L, y + 0.02 / L, -0.2, 0.2], [y + 0.02 / L, y - 0.02 / L, -0.2, 0.2]], { taper: false, width: 0.0013, n: 5 });
+    }
+    // one plate on the left shoulder, hung from the neck edge by a strap
+    const arm = c.tube('arm', 'L'), a = c.t.armL;
+    patch(c, 'main', arm, a.m('shoulder', -0.035), a.m('shoulder', 0.085), 20 * DEG, 160 * DEG, LAYER.top + 0.008, 0.006, 8);
+    rivets(c, 'rivet', arm, a.m('shoulder', 0.0), [50 * DEG, 130 * DEG], LAYER.top + 0.0135, 0.005);
+    strokes(c, 'ink', arm, LAYER.top + 0.0128, [[a.m('shoulder', 0.045), a.m('shoulder', 0.045), 30 * DEG, 150 * DEG]], { taper: false, width: 0.0015, n: 8 });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.03), c.t.torso.m('chest', 0.06))],
 });
 
 // ---- harness ----------------------------------------------------------------------

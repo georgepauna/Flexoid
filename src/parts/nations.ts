@@ -4,11 +4,15 @@ import { DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
 import { lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { themed } from './types';
-import { BACK, band, FRONT, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, piping, pleatLines, rivets, skirt, skirtLines, strokes, topLayer, torsoStrokes, underBriefs, underBriefsCovers } from './util';
-import { armCover, bodice, bustLines, Fit, fitted, fittedSleeves, neckline, torsoCover, vneck } from './tops';
+import { BACK, band, FRONT, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, piping, pleatLines, rivets, skirt, skirtLines, SkirtOpts, strokes, topLayer, torsoStrokes, underBriefs, underBriefsCovers } from './util';
+import { _n, armCover, bodice, bustLines, Fit, fitted, fittedSleeves, neckline, torsoCover, vneck } from './tops';
 import { dome, gapOf, lineOf } from './hats';
 import { onHead } from './hair';
 import { legGap, shinGap } from './gear';
+import { shoulderClear, topGap } from './capes';
+
+const _q = new Vector3();
+import { sleeveGap } from './gloves';
 
 const registerPart = themed('historic');
 
@@ -230,6 +234,54 @@ registerPart({
   },
 });
 
+registerPart({
+  id: 'poncho',
+  slot: 'cape',
+  label: 'Poncho',
+  about: 'A blanket with a slit for the head: it lies on the shoulders and over the upper arms and hangs to a point at the front and at the back, bands of a second colour woven across it and a fringe along its edge. A herdsman of the high plains, a rider in the rain, a drifter who keeps one hand out of sight.',
+  themes: ['historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Wool', color: '#8a5a3a' }, trim: { label: 'Bands & fringe', color: '#d9c9a0' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, d = c.d, gap = topGap(c) + 0.012, clear = shoulderClear(c, gap);
+    // a diamond: down to the hips at the front and the back, up to the ribs at the sides, where it is open and the arms come out
+    const lo0 = t.m('waist', -0.085), hi = t.m('neckBase', -0.002), lo = (th: number) => lerp(lo0, t.m('chest', -0.03), Math.pow(Math.abs(Math.cos(th)), 2.4));
+    // it hangs from the shoulders and the chest and does not go in at the waist
+    const HANG = 0.02, tc = t.m('chest', -0.01), fold = (k: number, th: number) => 0.0045 * Math.pow(Math.sin(th * 4 + 0.6), 2) * (1 - k);
+    const lie = (f0: number, f1: number, extra: number) => (p: Vector3, k: number, th: number, tt: number) => {
+      const g = gap + fold(lerp(f0, f1, k), th) + extra;
+      t.surf(tt, th, p, _n);
+      p.addScaledVector(_n, g);
+      if (tt < tc) {
+        // under the chest: no nearer the middle than where it left the chest
+        t.surf(tc, th, _q, _n);
+        _q.addScaledVector(_n, g);
+        if (Math.abs(_q.x) > Math.abs(p.x)) p.x = _q.x;
+        if (Math.abs(_q.z) > Math.abs(p.z)) p.z = _q.z;
+      }
+      clear(p);
+    };
+    c.loft('main', 'torso', { from: lo, to: hi, lipStart: 0.006, lipEnd: 0.006, rows: 22, cols: 56, tear: false, warp: lie(0, 1, 0) });
+    c.loft('trim', 'torso', { from: (th) => lerp(lo(th), hi, 0.95), to: hi + 0.004 / t.length, rows: 2, cols: 40, tear: false, warp: lie(0.95, 1, 0.0016) });
+    for (const f of c.ragged ? [0.4] : [0.4, 0.56]) c.loft('trim', 'torso', { from: (th) => lerp(lo(th), hi, f), to: (th) => lerp(lo(th), hi, f + 0.07), rows: 2, cols: 56, tear: false, warp: lie(f, f + 0.07, 0.0014) });
+    // below the hips a point at the front and one at the back, fringed (a torn one has lost the front point)
+    const W = 0.62, LEN = c.ragged ? 0.26 : 0.32;
+    for (const mid of c.torn ? [BACK] : [FRONT, BACK]) {
+      const shape: SkirtOpts = { top: t.sOf(lo0) + 0.035, hem: d.hipY - LEN, offset: gap + HANG + 0.004, flare: 0.1, pleats: 0, cols: 18, clear: 0.034, seat: 0.09, theta: [mid - W, mid + W], hemFn: (th) => -(LEN - 0.03) * Math.pow(Math.min(1, Math.abs(th - mid) / W), 1.15) };
+      skirt(c, 'main', shape);
+      skirt(c, 'trim', { ...shape, range: [0.62, 0.72], extra: 0.0016, lip: 0 });
+      skirt(c, 'trim', { ...shape, range: [0.93, 1], extra: 0.0016 });
+      skirtLines(c, 'ink', shape, [mid - 0.25, mid + 0.25], [0.1, 0.55]);
+    }
+    // and over each arm to above the elbow, its edge fringed
+    c.sides((side) => {
+      const arm = c.tube('arm', side), a0 = arm.m('shoulder', -0.02), a1 = arm.m('elbow', -0.03), A = Math.max(gap, sleeveGap(c) + 0.005) + 0.003;
+      const off = (k: number, th: number) => A + 0.003 * Math.sin(th * 5 + k * 6) * k + 0.012 * k * k;
+      c.loft('main', arm, { from: a0, to: a1, rows: 14, cols: 20, lipEnd: 0.008, tear: false, offset: off });
+      c.loft('trim', arm, { from: lerp(a0, a1, 0.9), to: lerp(a0, a1, 0.99), steps: 2, cols: 20, tear: false, offset: (k, th) => off(0.9 + 0.09 * k, th) + 0.0014 });
+    });
+  },
+});
+
 /** People of the eastern islands. */
 registerPart({
   id: 'thawb',
@@ -395,6 +447,6 @@ export const NATIONS_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#a8714a', hair: '#1c1512', eyes: '#3a2618' },
     face: { brows: 'thick', mouth: 'neutral', stubble: 'light' },
     condition: 'worn',
-    parts: { hair: 'short', beard: 'moustache', hat: 'sombrero', top: { id: 'vest', colors: { main: '#3a2a1e', shirt: '#e6dcc0' } }, bottom: { id: 'trousers', colors: { main: '#4a3a2c' } }, boots: 'cowboy', legs: 'chaps', neck: { id: 'bandana', colors: { main: '#a3262a' } }, belt: 'gunbelt' },
+    parts: { hair: 'short', beard: 'moustache', hat: 'sombrero', top: { id: 'vest', colors: { main: '#3a2a1e', shirt: '#e6dcc0' } }, bottom: { id: 'trousers', colors: { main: '#4a3a2c' } }, boots: 'cowboy', legs: 'chaps', neck: { id: 'bandana', colors: { main: '#a3262a' } }, belt: 'gunbelt', cape: 'poncho' },
   },
 };

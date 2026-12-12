@@ -20,9 +20,9 @@ const AREAS = [
   [/^(package-lock\.json|tsconfig\.json|vitest\.config\.\w+|tests\/kit\.ts)$/, [ALL]],
   // clothes: a file of one slot is that slot built, a file of many is the catalogue built
   [/^src\/parts\/(\w+)\.ts$/, (m) => ({ tops: slots('top'), bottoms: slots('bottom'), boots: slots('boots'), hats: slots('hat'), hair: slots('hair'), beards: slots('beard'), glasses: slots('glasses'), ears: slots('ears'), gloves: slots('gloves'), neck: slots('neck'), back: slots('back'), capes: [...slots('cape'), 'cloth'], limbs: [...slots('falseleg', 'falsehand', 'aid'), 'limbs'], gear: slots('arms', 'belt', 'harness', 'legs', 'neck') })[m[1]]],
-  [/^src\/parts\/(historic|medieval|nations|future|ancient|prehistoric|modern|scifi|everyday|casual|sport|century|service|wear|tear|util|types|all)\.ts$/, ['catalogue: catalogue', 'catalogue: look', 'wear']],
+  [/^src\/parts\/(historic|medieval|nations|empire|future|ancient|prehistoric|modern|scifi|everyday|casual|sport|century|service|wear|tear|util|types|all)\.ts$/, ['catalogue: catalogue', 'catalogue: look', 'wear']],
   // (a preset named as another is hides it, and only the presets tests see that)
-  [/^src\/parts\/(historic|medieval|nations|future|ancient|prehistoric|modern|scifi)\.ts$/, ['presets']],
+  [/^src\/parts\/(historic|medieval|nations|empire|future|ancient|prehistoric|modern|scifi)\.ts$/, ['presets']],
   [/^src\/parts\/util\.ts$/, ['cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: leaves the front of a coat']],
   [/^src\/parts\/(everyday|casual|sport|century|service|themes|about|clash|all)\.ts$/, ['presets', 'people: people: has ordinary people', 'people: people: draws the people', 'limbs: a limb missing: is in the catalogue']],
   [/^src\/parts\/(pockets|things)\.ts$|^src\/carry\.ts$|^src\/anim\/(carry|handle|pockets)\.ts$/, ['carry']],

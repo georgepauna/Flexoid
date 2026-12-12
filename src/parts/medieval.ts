@@ -10,6 +10,7 @@ import { bandFrame, dome, gapOf, lineOf } from './hats';
 import { onHead } from './hair';
 import { topGap } from './capes';
 import { girdle } from './ancient';
+import { buttonRow } from './modern';
 
 const registerPart = themed('historic');
 
@@ -300,6 +301,45 @@ registerPart({
   },
 });
 
+registerPart({
+  id: 'cotehardie',
+  slot: 'top',
+  label: 'Cotehardie',
+  about: 'A gown cut close to the body from the neck to the hips and buttoned all the way down the front, with a wide low neck, tight sleeves buttoned from the elbow to the wrist, a belt of metal plaques slung low on the hips and a full skirt to the ankle: a merchant\'s wife, a courtier, a squire at a feast.',
+  walks: ['gentry', 'townsfolk', 'performer'],
+  tags: ['skirted', 'longsleeve', 'fitted'],
+  channels: { main: { label: 'Gown', color: '#2f5a4a' }, trim: { label: 'Neck & hem bands', color: '#c9a44a' }, buttons: { label: 'Buttons', color: '#d9c06a', kind: 'metal' }, belt: { label: 'Hip belt', color: '#a8862f', kind: 'metal' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.top + 0.002;
+    const fit: Fit = () => O;
+    const waist = t.m('waist', -0.03), neck = neckline(c, 0.05);
+    underBriefs(c, 'main');
+    bodice(c, 'main', waist, neck, O);
+    piping(c, 'trim', 'torso', (f) => [neck(f * TAU) - 0.004 / L, f * TAU], O + 0.0006, 0.0042, 40, 4);
+    const shape = { top: t.sOf(waist), hem: c.torn ? 0.34 : 0.07, offset: O, flare: 0.34, pleats: 7, pleatDepth: 0.034, cols: 56, clear: 0.03, seat: 0.09, bloom: 0.002, ...OWN_THIGH };
+    skirt(c, 'main', shape);
+    if (!c.torn) skirt(c, 'trim', { ...shape, range: [0.94, 0.975], extra: 0.002, lip: 0 });
+    skirtLines(c, 'ink', shape, pleatLines(shape), [0.3, 0.9]);
+    // buttoned from the neck to below the hips: a row on the body, and on down the skirt
+    strokes(c, 'ink', 'torso', O + 0.0006, [[waist, neck(FRONT) - 0.008 / L, FRONT, FRONT]], { taper: false, width: 0.0016 });
+    buttonRow(c, 'buttons', waist + 0.012 / L, neck(FRONT) - 0.018 / L, c.ragged ? 6 : 8, FRONT, O + 0.002, 0.0044, 3);
+    for (let i = 0; i < 4; i++) skirt(c, 'buttons', { ...shape, theta: [FRONT - 0.022, FRONT + 0.022], range: [0.02 + i * 0.045, 0.034 + i * 0.045], extra: 0.003, lip: 0.002, cols: 2 });
+    // the belt low on the hips, a plaque every hand's breadth, its end hanging at the front
+    skirt(c, 'belt', { ...shape, range: [0.115, 0.15], extra: 0.003, lip: 0.002 });
+    if (!c.ragged) skirt(c, 'belt', { ...shape, theta: [FRONT + 0.1, FRONT + 0.16], range: [0.15, 0.36], extra: 0.003, lip: 0.002, cols: 2 });
+    bustLines(c, 'ink', fit);
+    torsoStrokes(c, 'ink', (th, tt) => fit(th, tt) + 0.0004, [[t.m('waist', 0.08), t.m('waist', 0.04), 1.3, 0.6]], {}, BACK);
+    const sl = fitted(c, O - 0.0008, { tight: 0.004, slack: 0.005 });
+    fittedSleeves(c, 'main', arm.m('wrist', 0.004), sl, { ink: 'ink', lip: 0.006, neck });
+    c.sides((side) => {
+      const tube = c.tube('arm', side), e = arm.m('elbow', 0.03), w = arm.m('wrist', -0.012), n = c.ragged ? 5 : 7;
+      for (let i = 0; i < n; i++) rivets(c, 'buttons', tube, lerp(e, w, i / (n - 1)), [200 * DEG], (th, tt) => sl(th, tt) + 0.0016, 0.0034);
+      band(c, 'trim', tube, w + 0.004 / AL, w + 0.016 / AL, sl(0, w) + 0.0006, 0.0022);
+    });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.09)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', 0))],
+});
+
 /** People of the cloister, the alehouse and the wall. */
 export const MEDIEVAL_PRESETS: Record<string, FlexoidConfig> = {
   // copies books by day and brews by night, and is prouder of the beer
@@ -365,5 +405,14 @@ export const MEDIEVAL_PRESETS: Record<string, FlexoidConfig> = {
     face: { brows: 'thick', eyes: 'narrow', mouth: 'frown', stubble: 'heavy', lines: 'heavy' },
     condition: 'worn',
     parts: { hair: 'short', beard: 'moustache', hat: { id: 'liripipe', colors: { main: '#3a4a6a', trim: '#232c40' } }, top: { id: 'brigandine', colors: { main: '#2f4a6a' } }, bottom: 'hose', boots: 'buckled', gloves: 'gauntlets', arms: 'vambraces', belt: 'swordbelt', hip: 'scabbard' },
+  },
+  // counts the cloth in by the ell and the silver out by the grain
+  Burgher: {
+    features: 'fine',
+    frame: 'feminine',
+    build: 'average',
+    colors: { skin: '#e8c9a8', hair: '#8a5a2c', eyes: '#4a6a5a' },
+    face: { lashes: 'full', brows: 'thin', mouth: 'smile' },
+    parts: { hair: 'bun', top: 'cotehardie', bottom: 'briefs', boots: 'lowshoes', hip: 'keys' },
   },
 };
