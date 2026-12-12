@@ -960,7 +960,76 @@ registerPart({
   covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('chest', 0.03)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', -0.01))],
 });
 
+registerPart({
+  id: 'armhoodie',
+  slot: 'top',
+  label: 'Armoured hoodie',
+  about: 'A heavy hooded top with plates strapped on over it: two across the chest on a webbing band, a row of three down the spine, a cap on each shoulder and a guard along each forearm, all scuffed. A ganger, a courier through a bad district, a guard nobody is paying enough.',
+  walks: ['rogue', 'guard', 'traveller', 'labourer'],
+  themes: ['scifi', 'wasteland'],
+  tags: ['outer', 'ease', 'thicksleeves'],
+  channels: { main: { label: 'Fleece', color: '#3a3f38', kind: 'knit' }, trim: { label: 'Ribbing & cords', color: '#2a2e29', kind: 'knit' }, plate: { label: 'Plates', color: '#8a8f94', kind: 'metal' }, strap: { label: 'Webbing', color: '#1d1f1c', kind: 'cloth' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer;
+    const neck = neckline(c, 0.01), hem = t.m('hips', 0.0), hemTop = t.m('hips', 0.045), ease = torsoEase(c);
+    const fit: Fit = (th, tt) => O + ease(th, tt) - 0.007 * (1 - smoothstep(hem, hemTop, tt)) + 0.0035 * Math.sin(Math.PI * smoothstep(hemTop, hemTop + 0.07 / L, tt));
+    const pf = (_k: number, th: number, tt: number) => fit(th, tt);
+    bodice(c, 'main', hem, neck, pf);
+    band(c, 'trim', 'torso', hem - 0.002, hemTop, O - 0.009, 0.005);
+    bodyLines(c, 'ink', fit, hemTop);
+    for (const s of [1, -1]) strokes(c, 'ink', 'torso', (th, tt) => fit(th, tt) + 0.001, [[t.m('hips', 0.06), t.m('waist', 0.0), FRONT + s * 0.62, FRONT + s * 0.36]], { taper: false, width: 0.002 });
+    // the webbing the chest plates sit on: a band round the ribs, a strap over each shoulder
+    const c0 = t.m('chest', -0.105), c1 = t.m('chest', 0.05), web = t.m('chest', -0.04);
+    band(c, 'strap', 'torso', web - 0.016 / L, web + 0.016 / L, 0, 0, { offset: (k, th, tt) => fit(th, tt) + 0.0008 + 0.002 * Math.sqrt(Math.max(0, Math.sin(Math.PI * k))) });
+    for (const s of [1, -1]) ridge(c, 'strap', 'torso', c1 - 0.01 / L, t.m('collar', -0.035), FRONT + s * 0.52, 0.07, pf, 0.0024, 12);
+    for (const s of [1, -1]) ridge(c, 'strap', 'torso', web, t.m('collar', -0.035), BACK + s * 0.5, 0.07, pf, 0.0024, 16);
+    // two plates on the chest (a torn one has lost its left), bolted at the corners, and three down the spine
+    const plates = (s: number) => {
+      const a0 = FRONT + s * 0.07, a1 = FRONT + s * 0.98;
+      patch(c, 'plate', 'torso', c0, c1, Math.min(a0, a1), Math.max(a0, a1), (k, th, tt) => fit(th, tt) + 0.0026, 0.006, 6);
+      for (const tt of [c0 + 0.014 / L, c1 - 0.014 / L]) rivets(c, 'strap', 'torso', tt, [FRONT + s * 0.16, FRONT + s * 0.88], (th, t2) => fit(th, t2) + 0.0085, 0.0045);
+      strokes(c, 'ink', 'torso', (th, tt) => fit(th, tt) + 0.0092, [[lerp(c0, c1, 0.3), lerp(c0, c1, 0.62), FRONT + s * 0.36, FRONT + s * 0.66]], { width: 0.0016, n: 6 });
+    };
+    plates(-1);
+    if (!c.torn) plates(1);
+    for (let i = 0; i < 3; i++) {
+      const y0 = lerp(t.m('waist', -0.01), t.m('chest', 0.05), i / 3), y1 = y0 + (t.m('chest', 0.05) - t.m('waist', -0.01)) / 3 - 0.012 / L;
+      patch(c, 'plate', 'torso', y0, y1, BACK - 0.34, BACK + 0.34, (k, th, tt) => fit(th, tt) + 0.0022, 0.0055, 5);
+      strokes(c, 'ink', 'torso', (th, tt) => fit(th, tt) + 0.008, [[(y0 + y1) / 2, (y0 + y1) / 2, BACK - 0.12, BACK + 0.12]], { taper: false, width: 0.0014, n: 5 });
+    }
+    const wrist = arm.m('wrist', -0.01);
+    const sl = fitted(c, O - 0.003, { tight: 0.0035, slack: 0.006, folds: 0.004 });
+    fittedSleeves(c, 'main', wrist, sl, { ink: 'ink', neck });
+    c.sides((side, sgn) => {
+      const tube = c.tube('arm', side), sf = (_k: number, th: number, tt: number) => sl(th, tt) + 0.002;
+      band(c, 'trim', tube, wrist - 0.035 / AL, wrist + 0.002 / AL, sl(0, wrist) - 0.001, 0.004);
+      // a cap on the shoulder and a guard along the forearm, each on two straps
+      patch(c, 'plate', tube, arm.m('shoulder', 0.02), arm.m('shoulder', 0.115), 90 * DEG - 0.85, 90 * DEG + 0.85, sf, 0.0065, 6);
+      band(c, 'strap', tube, arm.m('shoulder', 0.085), arm.m('shoulder', 0.105), 0, 0, { steps: 3, offset: (k, th, tt) => sl(th, tt) + 0.0006 + 0.0016 * Math.sqrt(Math.max(0, Math.sin(Math.PI * k))) });
+      if (c.torn && sgn < 0) return;
+      const f0 = arm.m('elbow', 0.045), f1 = wrist - 0.05 / AL;
+      patch(c, 'plate', tube, f0, f1, 90 * DEG - 0.7, 90 * DEG + 0.7, sf, 0.0055, 8);
+      for (const k of [0.2, 0.8]) band(c, 'strap', tube, lerp(f0, f1, k) - 0.009 / AL, lerp(f0, f1, k) + 0.009 / AL, 0, 0, { steps: 3, offset: (kk, th, tt) => sl(th, tt) + 0.0006 + 0.0016 * Math.sqrt(Math.max(0, Math.sin(Math.PI * kk))) });
+      strokes(c, 'ink', tube, (th, tt) => sl(th, tt) + 0.0078, [[lerp(f0, f1, 0.35), lerp(f0, f1, 0.65), 90 * DEG, 90 * DEG]], { taper: false, width: 0.0014, n: 6 });
+    });
+    // the hood, down: a fat roll round the back of the neck, and the two cords
+    const hth = (f: number) => FRONT + 0.45 + (TAU - 0.9) * f;
+    c.loft('main', 'torso', { from: (th) => neck(th) - (0.02 + 0.1 * Math.pow(near(th, BACK, 1.1), 1.4)) / L, to: (th) => neck(th) + 0.018 / L, theta: [hth(0), hth(1)], steps: 6, cols: 36, offset: (k, th) => O + 0.004 + (0.012 + 0.016 * near(th, BACK, 1.3)) * Math.sqrt(Math.max(0, Math.sin(Math.PI * k))) });
+    for (const s of [1, -1]) strokes(c, 'trim', 'torso', O + 0.004, [[neck(FRONT + s * 0.3) - 0.005 / L, neck(FRONT + s * 0.3) - (0.09 - 0.012 * s) / L, FRONT + s * 0.2, FRONT + s * 0.16]], { taper: false, width: 0.0022 });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.01), c.t.torso.m('collar', -0.03)), ...armCover(c.t.armL.m('wrist', -0.01))],
+});
+
 export const FUTURE_PRESETS: Record<string, FlexoidConfig> = {
+  // carries parcels through four turfs and pays a toll in none
+  Ganger: {
+    features: 'square',
+    build: 'athletic',
+    colors: { skin: '#8a5a3c', hair: '#16110e', eyes: '#3a2618' },
+    face: { brows: 'thick', mouth: 'neutral', stubble: 'light' },
+    condition: 'worn',
+    parts: { hair: 'buzz', mask: 'bandit', top: 'armhoodie', bottom: 'cargo', boots: 'combat', gloves: 'fingerless', hip: 'pouches' },
+  },
   // was taught to count in ships
   Heiress: {
     features: 'fine',
