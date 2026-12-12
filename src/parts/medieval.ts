@@ -590,6 +590,39 @@ registerPart({
 });
 
 registerPart({
+  id: 'houppelande',
+  slot: 'top',
+  label: 'Fur-trimmed gown',
+  about: 'A long full gown of heavy cloth to the ankle, girdled high and falling in deep folds: fur at the standing collar, down the front edge, round the hem and in broad cuffs. A merchant who has done well, an alderman, a lord at home, a lady in winter.',
+  walks: ['gentry', 'learned', 'townsfolk'],
+  tags: ['outer', 'skirted', 'thicksleeves'],
+  channels: { main: { label: 'Cloth', color: '#5a1f2e' }, fur: { label: 'Fur', color: '#cdbb96', kind: 'fur' }, belt: { label: 'Girdle', color: '#2e1d16', kind: 'leather' }, metal: { label: 'Buckle & studs', color: '#c9a44a', kind: 'metal' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer + 0.002;
+    const neck: Line = (th) => t.m('neckBase', 0.004 - 0.03 * Math.pow(near(th, FRONT, 0.4), 1.2));
+    const { fit, shape, waist, sl } = longCoat(c, { length: c.torn ? 0.5 : 0.82, flare: 0.3, neck, O });
+    // fur: the collar, the front edge from the collar to the hem, the hem (lost from a torn gown), the cuffs
+    collarTrim(c, 'fur', neck, O + 0.003, 0.03);
+    bodice(c, 'fur', waist, neck, O + 0.006, [FRONT - 0.07, FRONT + 0.07], 14, 3);
+    skirt(c, 'fur', { ...shape, theta: [FRONT - 0.07, FRONT + 0.07], extra: 0.006, lip: 0.003, cols: 3 });
+    if (!c.torn) skirt(c, 'fur', { ...shape, range: [0.925, 1], extra: 0.007, lip: 0.004 });
+    c.sides((side) => {
+      const tube = c.tube('arm', side), w = arm.m('wrist', -0.012);
+      band(c, 'fur', tube, w - 0.075 / AL, w + 0.004 / AL, sl(0, w) + 0.002, 0.009);
+    });
+    // girdled high, the tongue of the belt hanging, a stud every hand's breadth
+    const g0 = t.m('waist', 0.025), g1 = t.m('waist', 0.058), gm = (g0 + g1) / 2;
+    band(c, 'belt', 'torso', g0, g1, O + 0.0075, 0.004);
+    rivets(c, 'metal', 'torso', gm, [FRONT + 0.16, ...[0.9, 1.6, 2.4, 3.14, 3.9, 4.7, 5.4].map((a) => FRONT + a)], O + 0.0125, 0.006);
+    if (!c.ragged) patch(c, 'belt', 'torso', g0 - 0.11 / L, g0 + 0.004 / L, FRONT + 0.1, FRONT + 0.22, O + 0.008, 0.003, 4);
+    // the folds the girdle gathers: up into the breast, and long ones down the skirt
+    bodyLines(c, 'ink', fit, waist + 0.02 / L, { front: 0.0 });
+    skirtLines(c, 'ink', shape, [0.5, 1.1, 1.7, 2.4, 3.14, 3.9, 4.6, 5.2, 5.8].map((a) => FRONT + a), [0.06, 0.9]);
+  },
+  covers: coatCovers,
+});
+
+registerPart({
   id: 'corset',
   slot: 'belt',
   label: 'Laced corset',
@@ -802,6 +835,15 @@ export const MEDIEVAL_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#e8c0a0', hair: '#8a4a26', eyes: '#4a6a4a' },
     face: { lashes: 'full', brows: 'thin', mouth: 'smile' },
     parts: { hair: 'long', hat: 'kerchief', top: { id: 'openshirt', colors: { main: '#e6dfcc' } }, belt: 'corset', bottom: { id: 'longskirt', colors: { main: '#3f5a4a' } }, boots: 'lowshoes' },
+  },
+  // weighs every word as he weighs wool, and gives short measure of neither
+  Alderman: {
+    features: 'heavy',
+    age: 'elder',
+    build: 'heavy',
+    colors: { skin: '#e2bd9c', hair: '#b9b3a8', eyes: '#4a5a6a' },
+    face: { brows: 'thick', mouth: 'neutral', lines: 'light' },
+    parts: { hair: 'balding', beard: 'full', top: 'houppelande', neck: 'chain', bottom: { id: 'hose', colors: { left: '#2a2a30', right: '#2a2a30' } }, boots: 'lowshoes' },
   },
   // the only one at court who may say it
   Jester: {
