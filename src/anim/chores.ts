@@ -1278,6 +1278,28 @@ export const CHORES: Record<string, ClipDef> = {
       };
     })(),
   },
+  Curl: {
+    label: 'Curl dumbbells',
+    group: 'Act',
+    duration: 2.6,
+    loop: true,
+    fn: (p, _t, u) => {
+      // a weight in each fist, the elbows at the ribs: one comes up to the shoulder as the palm turns up, slowly down again
+      // while the other comes up; the trunk leans a little away from the weight that rises and the knees give
+      const up = curve([[0, 0], [0.06, 0], [0.3, 1], [0.38, 1], [0.72, 0], [1, 0]], true);
+      const r = up(u), l = up((u + 0.5) % 1), b = r - l;
+      p.hips(0.008 * b, -0.02 - 0.008 * (r + l), -0.012 * (r + l), 1 - 2 * (r + l), 2 * b, 1.2 * b);
+      p.spine(2 - 3 * (r + l), 3 * b, -1.5 * b);
+      p.head(2, -4 * b, 0);
+      for (const [side, k] of [['R', r], ['L', l]] as const) {
+        const e = smoothstep(0, 1, k);
+        p.arm(side, { raise: -76 + 3 * e, swing: 2 + 8 * e, elbow: 24 + 118 * e, twist: -8, shrug: 2 + 5 * e, wrist: [10 * e, 0, 75 * smoothstep(0, 0.6, e)] });
+      }
+      p.fingers('both', 1);
+      p.foot('L', { x: 0.13, z: 0.01, yaw: 12 });
+      p.foot('R', { x: -0.13, z: -0.01, yaw: 12 });
+    },
+  },
   Wipe: {
     label: 'Wipe',
     group: 'Work',

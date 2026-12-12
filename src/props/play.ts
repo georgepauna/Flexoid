@@ -93,3 +93,22 @@ reg({
     ball(m('trim'), at.clone().multiply(xf([0, 0, H / 2 + 0.01], [0, 0, 0], [0.01, 0.01, 0.009])), sk, { rows: 3, cols: 6 });
   },
 });
+
+reg({
+  id: 'dumbbell',
+  label: 'Dumbbell',
+  about: 'A dumbbell: a short knurled bar in the fist with a six-sided weight at each end, 27 cm over all, along the thumb (+Y). One in each hand: `Curl`.',
+  kind: 'tool',
+  ages: ['modern', 'scifi', 'wasteland'],
+  channels: { main: { label: 'Weights', color: '#2b2d31', kind: 'rubber' }, metal: { label: 'Bar', color: '#b4b9be', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, worn }) {
+    cyl(m('metal'), xf([0, 0, 0]), 0.0135, 0.0135, 0.15, sk, 8);
+    for (const s of [-1, 1]) {
+      cyl(m('metal'), xf([0, s * 0.071, 0]), 0.019, 0.019, 0.008, sk, 8);
+      // (a chipped corner on an old one: the head a little out of true)
+      cyl(m('main'), xf([0, s * 0.105, 0], [0, s > 0 && worn >= 2 ? 0.2 : 0, 0]), 0.046, 0.046, 0.06, sk, 6);
+      cyl(m('main'), xf([0, s * 0.138, 0]), 0.036, 0.036, 0.006, sk, 6);
+    }
+  },
+});
