@@ -223,6 +223,57 @@ export const COMBAT: Record<string, ClipDef> = {
     })(),
   },
 
+  GreatSlash: {
+    label: 'Great slash',
+    group: 'Fight',
+    duration: 1.6,
+    loop: false,
+    fn: (() => {
+      // a long blade in both fists: wound up over the right shoulder with the trunk turned after it, then mown round
+      // level at the height of the chest, the hips first and the blade last, over a step; it goes on round to the left
+      // and comes back to the middle. Where the upper fist is from the chest (to the left, up, ahead) and where the blade points
+      const KEYS: [number, V3, V3][] = [
+        [0, [-0.04, -0.14, 0.3], [0.1, 0.9, 0.42]],
+        [0.2, [-0.1, -0.08, 0.3], [-0.1, 0.9, 0.3]],
+        [0.46, [-0.27, 0.1, 0.14], [-0.5, 0.5, -0.7]],
+        [0.56, [-0.27, 0.08, 0.16], [-0.62, 0.36, -0.7]],
+        [0.66, [-0.14, 0.0, 0.4], [-0.86, 0.06, 0.5]],
+        [0.73, [0.06, -0.03, 0.46], [-0.1, 0.0, 1]],
+        [0.82, [0.2, -0.04, 0.38], [0.66, 0.02, 0.75]],
+        [0.96, [0.24, -0.05, 0.32], [0.84, 0.08, 0.5]],
+        [1.25, [0.06, -0.12, 0.3], [0.4, 0.7, 0.5]],
+        [1.6, [-0.04, -0.14, 0.3], [0.1, 0.9, 0.42]],
+      ];
+      const path = (i: 1 | 2) => [0, 1, 2].map((k) => curve(KEYS.map((key) => [key[0], key[i][k]] as [number, number])));
+      const hilt = path(1), blade = path(2);
+      const yaw = curve([[0, 0], [0.2, -8], [0.46, -34], [0.56, -36], [0.73, 16], [0.84, 38], [0.98, 42], [1.3, 12], [1.6, 0]]);
+      const lunge = curve([[0, 0], [0.3, -0.05], [0.5, -0.07], [0.74, 0.13], [0.98, 0.14], [1.6, 0]]);
+      const step = curve([[0, 0.03], [0.5, 0.03], [0.68, 0.36], [1.12, 0.36], [1.5, 0.03], [1.6, 0.03]]);
+      const lift = curve([[0, 0], [0.5, 0], [0.59, 0.07], [0.68, 0], [1.12, 0], [1.3, 0.05], [1.5, 0], [1.6, 0]]);
+      // (one even line for the height of the hips: down into the wind-up, lower through the cut, up again)
+      const sink = curve([[0, -0.03], [0.5, -0.08], [0.8, -0.115], [1.05, -0.1], [1.6, -0.03]]);
+      return (p: Pose, t: number) => {
+        const yw = yaw(t), hyw = yaw(t + 0.045), lg = lunge(t), k = clamp(lg / 0.14, 0, 1), back = clamp(-lg / 0.07, 0, 1);
+        const mix = pulse(t, 0, 0.15, 1.3, 1.6);
+        p.hips(0, sink(t), lg, 4 + 4 * k, hyw * 0.5, -0.04 * hyw);
+        p.spine(4 + 5 * k, yw * 0.7, -0.08 * yw);
+        p.head(-2, -(hyw * 0.5 + yw * 0.7) * 0.75, 0);
+        const D = unit([blade[0](t), blade[1](t), blade[2](t)]), H: V3 = [hilt[0](t), hilt[1](t), hilt[2](t)];
+        // the right fist under the cross, the left a fist's breadth down the grip
+        p.arm('R', { ...REST, shrug: 8 * back });
+        p.reach('R', { at: [-H[0], H[1], H[2]], point: 'grip', elbow: [1, lerp(-0.7, 0.1, back), lerp(-0.2, -0.5, back)], mix });
+        p.arm('L', { ...REST, shrug: 4 * back });
+        p.reach('L', { at: [H[0] - 0.115 * D[0], H[1] - 0.115 * D[1], H[2] - 0.115 * D[2]], point: 'grip', elbow: [0.9, -0.8, -0.1], mix });
+        p.fingers('both', lerp(0.45, 1, mix));
+        // the edge leads: the knuckles go the way the blade is going, round the body
+        p.grip('R', swung(D, [0, 1, 0], mix));
+        p.grip('L', swung(D, [0, 1, 0], mix));
+        p.foot('L', { x: 0.1, z: step(t), y: lift(t), yaw: 10 });
+        p.foot('R', { x: -0.1, z: -0.05 - 0.1 * back, yaw: 26, pitch: 30 * k });
+      };
+    })(),
+  },
+
   Parry: {
     label: 'Parry',
     group: 'Fight',

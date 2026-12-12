@@ -262,7 +262,7 @@ reg({
 reg({
   id: 'greatsword',
   label: 'Greatsword',
-  about: 'A two-handed sword: a long grip for both fists, a wide cross, 1.05 m of blade out past the thumb with its edges to the grip\'s +Z and -Z. `Smash` (preferred).',
+  about: 'A two-handed sword: a long grip for both fists, a wide cross, 1.05 m of blade out past the thumb with its edges to the grip\'s +Z and -Z. `GreatSlash`, `Smash` (preferred).',
   kind: 'weapon',
   ages: ['historic'],
   channels: { blade: { label: 'Blade', color: '#c3cace', kind: 'metal' }, fuller: { label: 'Fuller', color: '#7d868c', kind: 'metal' }, hilt: { label: 'Guard & pommel', color: '#8d9399', kind: 'metal' }, grip: { label: 'Grip', color: '#4a2f22', kind: 'leather' } },
