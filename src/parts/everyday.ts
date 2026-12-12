@@ -1224,6 +1224,32 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
       parts: { hair: 'balding', hat: 'cap', top: { id: 'tracktop', colors: { main: '#1f6b4a', trim: '#174f37' } }, bottom: { id: 'joggers', colors: { main: '#2b2e33', rib: '#232629' } }, boots: 'sneakers' },
     },
   },
+  Conscript: {
+    theme: M,
+    walk: 'guard',
+    about: 'A conscript of the middle of the last century: a wool field tunic, canvas webbing with its pouches, a side cap and nailed boots.',
+    config: {
+      features: 'round',
+      age: 'adult',
+      build: 'average',
+      colors: { skin: '#e0b494', hair: '#6a4a2c', eyes: '#56708c' },
+      face: { mouth: 'neutral', brows: 'soft' },
+      parts: { hair: 'short', hat: 'sidecap', top: 'fieldtunic', bottom: { id: 'slacks', colors: { main: '#6b6a47' } }, boots: 'combat', harness: 'webbing' },
+    },
+  },
+  Sentry: {
+    theme: M,
+    walk: 'guard',
+    about: 'A sentry on a winter night: a greatcoat with its collar up, a steel helmet, a scarf, thick gloves, and a long wait for the relief.',
+    config: {
+      features: 'long',
+      age: 'adult',
+      build: 'heavy',
+      colors: { skin: '#d8a98a', hair: '#2a1c12', eyes: '#4a3222' },
+      face: { mouth: 'frown', brows: 'thick', stubble: 'light' },
+      parts: { hair: 'short', hat: 'steelhelmet', top: 'greatcoat', bottom: { id: 'slacks', colors: { main: '#5a6068' } }, boots: 'combat', neck: 'scarf', gloves: 'short', harness: 'webbing' },
+    },
+  },
   Commuter: {
     theme: M,
     walk: 'townsfolk',

@@ -331,7 +331,7 @@ export const NATIONS_PRESETS: Record<string, FlexoidConfig> = {
     parts: { hair: 'balding', beard: 'goatee', hat: 'kasa', top: { id: 'smock', colors: { main: '#5a6a7a' } }, bottom: 'hitched', boots: 'sandals', belt: 'wrap' },
   },
   // knows every well between two seas, and what each of them costs
-  Nomad: {
+  Wayfinder: {
     features: 'long',
     build: 'average',
     body: { height: 1.79, shoulders: 1.0, chest: 0.98, waist: 0.94, arms: 1.02, legs: 1.04 },

@@ -348,7 +348,7 @@ registerPart({
 });
 
 /** A coat that closes to the neck and has a skirt below the waist: the body, the skirt, the sleeves. Gives back what the rest is laid on. */
-function longCoat(c: Ctx, o: { length: number; flare: number; neck: Line; O: number }): { fit: Fit; shape: Parameters<typeof skirt>[2]; waist: number; sl: Fit } {
+export function longCoat(c: Ctx, o: { length: number; flare: number; neck: Line; O: number }): { fit: Fit; shape: Parameters<typeof skirt>[2]; waist: number; sl: Fit } {
   const t = c.t.torso, arm = c.t.armL, { O } = o;
   const waist = t.m('waist', -0.03);
   underBriefs(c, 'main');
@@ -359,7 +359,7 @@ function longCoat(c: Ctx, o: { length: number; flare: number; neck: Line; O: num
   fittedSleeves(c, 'main', arm.m('wrist', -0.012), sl, { ink: 'ink', neck: o.neck });
   return { fit: () => O, shape, waist, sl };
 }
-const coatCovers = (c: Ctx) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.03)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', -0.012))];
+export const coatCovers = (c: Ctx) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.03)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', -0.012))];
 
 registerPart({
   id: 'raincoat',
