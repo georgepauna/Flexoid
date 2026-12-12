@@ -3924,6 +3924,15 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     face: { brows: 'thin', mouth: 'neutral', lines: 'none' },
     parts: { hair: 'buzz', hat: { id: 'headband', colors: { main: '#f1efe8' } }, top: 'singlet', bottom: 'runshorts', boots: { id: 'sneakers', colors: { main: '#f1efe8', accent: '#e8b23a' } }, arms: 'watch' },
   },
+  // forty miles before breakfast, and will tell you so
+  Cyclist: {
+    features: 'lean',
+    build: 'slight',
+    body: { height: 1.78, shoulders: 0.94, chest: 0.94, waist: 0.9, arms: 1.0, legs: 1.04 },
+    colors: { skin: '#e0b18c', hair: '#8a5a32', eyes: '#3a4a5a' },
+    face: { brows: 'thin', mouth: 'smile' },
+    parts: { hair: 'short', hat: 'cyclehelmet', glasses: 'shades', top: 'cyclejersey', bottom: 'cycleshorts', boots: { id: 'sneakers', colors: { main: '#f1efe8' } }, gloves: 'fingerless' },
+  },
   // first on the court after school and the last to leave it
   Baller: {
     features: 'long',

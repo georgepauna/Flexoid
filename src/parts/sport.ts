@@ -1,9 +1,12 @@
-import { lerp, smoothstep, TAU } from '../core/math';
+import { Vector3 } from 'three';
+import { sweep } from '../core/builder';
+import { DEG, lerp, smoothstep, TAU } from '../core/math';
 import { themed } from './types';
 import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skirt, skirtLines, strokes, torsoEase, trouserLegs, TRUNK } from './util';
 import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, strapLine, torsoCover, vneck } from './tops';
 import { legLines, outer } from './bottoms';
 import { rings } from './modern';
+import { dome, gapOf, lineOf, meridian, overTop } from './hats';
 
 const registerPart = themed('modern');
 
@@ -377,4 +380,101 @@ registerPart({
     });
   },
   covers: (c) => [seatCover(c, c.t.torso.m('belt', 0.035)), ...legCover(c.t.legL.m('ankle', -0.02))],
+});
+
+const CYCLE = {
+  main: { label: 'Fabric', color: '#c2302c', kind: 'knit' },
+  panel: { label: 'Side panels', color: '#1f2328', kind: 'knit' },
+  trim: { label: 'Grippers, collar & zip', color: '#f1efe8', kind: 'knit' },
+  ink: INK,
+} as const;
+const cycleEnd = (c: Parameters<typeof seat>[0]) => c.t.legL.m('knee', -0.075);
+
+registerPart({
+  id: 'cyclejersey',
+  slot: 'top',
+  label: 'Cycling jersey',
+  about: 'A skin-tight jersey with a short zipped collar, a zip down the whole front, dark panels down the sides, a band of colour across the chest, sleeves to just above the elbow that end in grippers, and three pockets across the small of the back. A road rider, a courier, a club run on a Sunday morning.',
+  walks: ['traveller', 'performer', 'townsfolk'],
+  themes: ['modern', 'scifi'],
+  tags: ['halfsleeves'],
+  channels: { ...CYCLE, stripe: { label: 'Chest band', color: '#f1efe8', kind: 'knit' } },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, O = LAYER.top;
+    const fit: Fit = () => O + 0.0008;
+    const neck: Line = (th) => t.m('neckBase', 0.0 - 0.008 * near(th, FRONT, 0.6));
+    const hem = t.m('hips', 0.0);
+    bodice(c, 'main', hem, neck, (_k, th, tt) => fit(th, tt));
+    for (const s of [1, -1]) bodice(c, 'panel', hem + 0.004 / L, () => t.m('chest', 0.03), (_k, a, tt) => fit(a, tt) + 0.0012, [FRONT + s * 1.57 - 0.32, FRONT + s * 1.57 + 0.32], 30, 8);
+    // the band across the chest and the back, between the panels (worn off a torn jersey)
+    if (!c.torn) for (const mid of [FRONT, BACK]) bodice(c, 'stripe', t.m('chest', -0.012), () => t.m('chest', 0.03), (_k, a, tt) => fit(a, tt) + 0.0013, [mid - 1.23, mid + 1.23], 6, 24);
+    band(c, 'trim', 'torso', hem, hem + 0.02 / L, O + 0.0018, 0.002);
+    collarTrim(c, 'trim', neck, O + 0.0015, 0.026);
+    // the zip, its puller at the throat
+    strokes(c, 'ink', 'torso', O + 0.0026, [[hem + 0.02 / L, neck(FRONT) + 0.002 / L, FRONT, FRONT]], { taper: false, width: 0.0016, n: 16 });
+    rivets(c, 'trim', 'torso', neck(FRONT) - 0.03 / L, [FRONT], O + 0.003, 0.006);
+    // three pockets across the back: an elastic top edge and two seams (the elastic gone slack on a ragged one)
+    const p1 = t.m('waist', 0.0);
+    if (!c.ragged) piping(c, 'trim', 'torso', (f) => [p1, BACK - 0.72 + 1.44 * f], O + 0.0024, 0.0028, 14, 4);
+    strokes(c, 'ink', 'torso', O + 0.0024, [[hem + 0.025 / L, p1 - 0.004 / L, BACK - 0.24, BACK - 0.24], [hem + 0.025 / L, p1 - 0.004 / L, BACK + 0.24, BACK + 0.24], [p1 - 0.006 / L, p1 - 0.006 / L, BACK - 0.72, BACK + 0.72]], { taper: false, width: 0.0013, n: 10 });
+    bodyLines(c, 'ink', fit, hem, { front: 0 });
+    const end = arm.m('elbow', -0.055);
+    const sl = fitted(c, O, { tight: 0.002, slack: 0.002 });
+    fittedSleeves(c, 'main', end, sl, { ink: 'ink', neck });
+    cuffs(c, 'trim', end, sl(0, end) + 0.0006, 0.024, 0.0022);
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.0), c.t.torso.m('collar', -0.02)), ...armCover(c.t.armL.m('elbow', -0.055))],
+});
+
+registerPart({
+  id: 'cycleshorts',
+  slot: 'bottom',
+  label: 'Cycling shorts',
+  about: 'Skin-tight shorts to just above the knee with a panel of another colour down the outside of each leg and a gripper band at each end: worn with the jersey, or under anything at all by whoever rides far.',
+  walks: ['traveller', 'performer', 'townsfolk'],
+  themes: ['modern', 'scifi'],
+  tags: ['trousers', 'short'],
+  channels: { ...CYCLE, main: { ...CYCLE.main, color: '#1f2328' }, panel: { ...CYCLE.panel, color: '#c2302c' } },
+  build(c) {
+    const U = LAYER.under + 0.001, leg = c.t.legL, LL = leg.length, end = cycleEnd(c);
+    const top = seat(c, 'main', U, 0.0);
+    trouserLegs(c, 'main', end, U, 0.003);
+    band(c, 'trim', 'torso', top - 0.028, top + 0.004, U + 0.0012, 0.002);
+    c.sides((side, sgn) => {
+      const tube = c.tube('leg', side), o = outer(sgn);
+      c.loft('panel', tube, { from: leg.m('hip', 0.05), to: end - 0.02 / LL, theta: [o - 0.42, o + 0.42], rows: 14, cols: 6, offset: U + 0.0012 });
+      if (!c.ragged) band(c, 'trim', tube, end - 0.024 / LL, end + 0.001 / LL, U + 0.0014, 0.002);
+      legLines(c, 'ink', tube, sgn, () => U + 0.0006, end, { stack: false });
+    });
+  },
+  covers: (c) => [seatCover(c, c.t.torso.m('belt')), ...legCover(cycleEnd(c))],
+});
+
+registerPart({
+  id: 'cyclehelmet',
+  slot: 'hat',
+  label: 'Cycling helmet',
+  about: 'A light helmet of five thick ribs that run from the brow to a point behind the head, open between them to let the air through, with a stripe round its rim and straps that meet under the chin.',
+  walks: ['traveller', 'performer', 'townsfolk'],
+  themes: ['modern', 'scifi'],
+  channels: { main: { label: 'Shell', color: '#f1efe8', kind: 'plastic' }, vent: { label: 'Vents & liner', color: '#1f2226', kind: 'plastic' }, trim: { label: 'Stripe', color: '#c2302c', kind: 'plastic' }, strap: { label: 'Straps', color: '#26272b', kind: 'cloth' } },
+  hat: { hair: 'tuck', line: 0.72 },
+  build(c) {
+    c.whole();
+    const hs = c.d.hs, hd = c.rigid('Head'), line = lineOf(c), up = new Vector3(1, 0, 0);
+    // lower behind than at the brow
+    const low = (th: number) => line - 0.03 - 0.07 * near(th, BACK, 1.3);
+    const g = gapOf(c, line - 0.1) + 0.006 * hs;
+    dome(c, 'vent', low, g, undefined, 36, 16);
+    const t0 = line - 0.015, t1 = line - 0.09, G = g + 0.004 * hs;
+    sweep(c.m('main'), overTop(c, t0, t1, G), (): [number, number] => [0.021 * hs, 0.012 * hs], hd, { cols: 6, up, caps: true });
+    for (const s of [1, -1]) for (const a of [27, 54]) {
+      const pts = [...meridian(c, FRONT - s * a * DEG, t0, 0.93, G, 6), ...meridian(c, BACK + s * a * DEG, 0.93, t1, G, 6)];
+      sweep(c.m('main'), pts, (): [number, number] => [(a > 30 ? 0.016 : 0.019) * hs, 0.011 * hs], hd, { cols: 6, up, caps: true });
+    }
+    piping(c, 'main', 'head', (f) => [low(f * TAU) + 0.004, f * TAU], g + 0.002 * hs, 0.0075 * hs, 40, 5);
+    if (!c.ragged) piping(c, 'trim', 'head', (f) => [low(f * TAU) + 0.03, FRONT + 0.5 + (TAU - 1.0) * f], g + 0.0045 * hs, 0.004 * hs, 36, 4);
+    // the straps: down before the ears and under the chin (a torn helmet has lost them)
+    if (!c.torn) piping(c, 'strap', 'head', (f) => [lerp(low(FRONT + 1.3) + 0.01, 0.03, Math.sin(Math.PI * f)), FRONT + lerp(-75, 75, f) * DEG], 0.003 * hs, 0.0022, 16, 3);
+  },
 });
