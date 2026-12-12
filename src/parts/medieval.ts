@@ -1,0 +1,256 @@
+import { Vector3 } from 'three';
+import { sweep } from '../core/builder';
+import { DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
+import type { FlexoidConfig } from '../config';
+import { themed } from './types';
+import { BACK, band, FRONT, HIP_LENGTH, INK, joint, LAYER, near, OWN_THIGH, piping, pleatLines, rivets, shoulderCaps, skirt, skirtLines, strokes, torsoStrokes, underBriefs, underBriefsCovers } from './util';
+import { armCover, bodice, bustLines, Fit, fitted, fittedSleeves, neckline, torsoCover } from './tops';
+import { dome, gapOf, lineOf } from './hats';
+import { onHead } from './hair';
+import { topGap } from './capes';
+import { girdle } from './ancient';
+
+const registerPart = themed('historic');
+
+/**
+ * The middle ages, beside what `historic.ts` has of them: the cloister, the alehouse and the man-at-arms. Wool and
+ * linen in a few strong colours, rope and lacing for fastenings, iron plates behind cloth and rivets through it.
+ */
+
+registerPart({
+  id: 'habit',
+  slot: 'top',
+  label: 'Monk\'s habit',
+  about: 'A long habit of coarse wool to the ankle with wide sleeves, a dark scapular hanging before and behind over it to the hem, the cowl lying in a roll round the neck, and a knotted rope for a belt: a monk, a friar, a hermit, a keeper of books.',
+  walks: ['learned', 'traveller'],
+  tags: ['outer', 'skirted', 'thicksleeves'],
+  channels: { main: { label: 'Habit', color: '#6a5540' }, scapular: { label: 'Scapular & cowl', color: '#30281f' }, cord: { label: 'Rope', color: '#d8cba6', kind: 'straw' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer - 0.004;
+    const fit: Fit = () => O;
+    const neck = neckline(c, 0.012), waist = t.m('waist', -0.03);
+    underBriefs(c, 'main');
+    bodice(c, 'main', waist, neck, O);
+    // the scapular: one long strip with a hole for the head, hanging to the hem before and behind
+    const W = 0.44;
+    for (const mid of [FRONT, BACK]) bodice(c, 'scapular', waist, neck, O + 0.003, [mid - W, mid + W], 20, 8);
+    // the cowl, thrown back: a thick roll round the neck that hangs to a point between the shoulders
+    c.loft('scapular', 'torso', { from: (th) => neck(th) - (0.045 + 0.1 * Math.pow(near(th, BACK, 0.9), 1.5)) / L, to: (th) => neck(th) + 0.014 / L, steps: 6, cols: 44, offset: (k, th) => O + 0.004 + (0.013 + 0.008 * near(th, BACK, 1.2)) * Math.sqrt(Math.max(0, Math.sin(Math.PI * k))) });
+    torsoStrokes(c, 'ink', (th, tt) => fit(th, tt) + 0.0004, [[t.m('chest', 0.07), t.m('chest', 0.03), 1.4, 0.85], [t.m('waist', 0.08), t.m('waist', 0.04), 1.35, 0.7]]);
+    const shape = { top: t.sOf(waist), hem: 0.06, offset: O, flare: 0.26, pleats: 6, pleatDepth: 0.035, sharp: true, cols: 48, rows: 16, clear: 0.034, seat: 0.09, bloom: 0.005, ...OWN_THIGH };
+    skirt(c, 'main', shape);
+    // (its edges on the skirt's own columns, and as long as the skirt is, row for row, so that it folds exactly as the cloth under it does and never lets it through)
+    const SW = (4 * TAU) / shape.cols;
+    for (const mid of [FRONT, BACK]) skirt(c, 'scapular', { ...shape, theta: [mid - SW, mid + SW], extra: 0.005, lip: 0.004, cols: 8 });
+    skirtLines(c, 'ink', shape, pleatLines(shape), [0.2, 0.9]);
+    girdle(c, 'cord', t.m('waist', -0.028), O + 0.0065, 0.0055, 0.3);
+    // sleeves that widen from the elbow to a deep hanging cuff the hands are folded into
+    const end = arm.m('wrist', 0.0), el = arm.m('elbow');
+    const bell: Fit = (th, tt) => {
+      const k = smoothstep(el - 0.08 / AL, end, tt);
+      return O - 0.006 + 0.02 * k + 0.06 * Math.pow(k, 1.6) * Math.pow(near(th, 270 * DEG, 1.5), 1.3);
+    };
+    shoulderCaps(c, 'main', bell(90 * DEG, arm.m('shoulder')) - 0.003, neck);
+    c.sides((side) => {
+      const tube = c.tube('arm', side);
+      c.loft('main', tube, { from: 0, to: end, offset: (_k, th, tt) => bell(th, tt), lipEnd: 0.009, rows: 28 });
+      joint(c, 'ink', tube, el, 0, bell, { count: 3, reach: 0.04, arc: 1.2 });
+      strokes(c, 'ink', tube, bell, [[el + 0.02 / AL, end - 0.05 / AL, 235 * DEG, 250 * DEG], [el + 0.05 / AL, end - 0.04 / AL, 305 * DEG, 292 * DEG]], { width: 0.003 });
+    });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.085)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', 0))],
+});
+
+registerPart({
+  id: 'kirtle',
+  slot: 'top',
+  label: 'Laced kirtle',
+  about: 'A woollen kirtle with a close bodice laced up the front over a linen shift, the shift showing at the square neck and in long sleeves, and a full skirt to the ankle: a townswoman, an alewife, a farmer\'s daughter on a feast day.',
+  walks: ['townsfolk', 'labourer', 'performer', 'gentry'],
+  frame: 'feminine',
+  tags: ['skirted', 'longsleeve', 'fitted'],
+  channels: { main: { label: 'Kirtle', color: '#7a2f3a' }, shift: { label: 'Shift', color: '#e6dfcc' }, lace: { label: 'Lacing', color: '#3a2a1c', kind: 'leather' }, trim: { label: 'Hem band', color: '#c9a44a' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, O = LAYER.top + 0.002;
+    const fit: Fit = () => O + 0.0012;
+    const waist = t.m('waist', -0.03);
+    const high = neckline(c, 0.03), low = neckline(c, 0.075);
+    underBriefs(c, 'main');
+    bodice(c, 'shift', t.m('chest', -0.03), high, O - 0.0008);
+    bodice(c, 'main', waist, low, O + 0.0012);
+    piping(c, 'main', 'torso', (f) => [low(f * TAU) - 0.002 / L, f * TAU], O + 0.0016, 0.003, 40, 4);
+    // laced: the shift shows in the gap, the lace crosses it five times and ends in a bow at the top
+    const a = waist + 0.02 / L, b = low(FRONT) - 0.012 / L, G = 0.075;
+    bodice(c, 'shift', waist, low, O + 0.0018, [FRONT - G * 0.7, FRONT + G * 0.7], 12, 3);
+    const n = c.torn ? 3 : 5;
+    for (let i = 0; i < n; i++) for (const s of [1, -1]) piping(c, 'lace', 'torso', (f) => [lerp(lerp(a, b, i / 5), lerp(a, b, (i + 1) / 5), f), FRONT + s * lerp(-G, G, f)], O + 0.003, 0.0024, 5, 4);
+    for (const s of [1, -1]) {
+      strokes(c, 'ink', 'torso', O + 0.0022, [[a, b, FRONT + s * G, FRONT + s * G]], { taper: false, width: 0.0016 });
+      if (!c.torn) piping(c, 'lace', 'torso', (f) => [b - (0.035 * f * f) / L, FRONT + s * (0.02 + 0.05 * Math.sin(Math.PI * 0.6 * f))], O + 0.0035, 0.0016, 6, 3);
+    }
+    bustLines(c, 'ink', fit);
+    torsoStrokes(c, 'ink', (th, tt) => fit(th, tt) + 0.0004, [[t.m('waist', 0.08), t.m('waist', 0.04), 1.3, 0.6]], {}, BACK);
+    const shape = { top: t.sOf(waist), hem: 0.07, offset: O + 0.0012, flare: 0.4, pleats: 9, pleatDepth: 0.04, cols: 56, clear: 0.03, seat: 0.09, bloom: 0.009, ...OWN_THIGH };
+    skirt(c, 'main', shape);
+    skirt(c, 'trim', { ...shape, range: [0.93, 0.965], extra: 0.002, lip: 0 });
+    skirtLines(c, 'ink', shape, pleatLines(shape), [0.12, 0.9]);
+    // the shift's sleeves to the wrist, the kirtle's own to above the elbow
+    const sl = fitted(c, O - 0.0008, { tight: 0.004, slack: 0.006 });
+    fittedSleeves(c, 'shift', arm.m('wrist', 0), sl, { ink: 'ink', lip: 0.006, neck: high });
+    const cap = arm.m('bicep', 0.02);
+    fittedSleeves(c, 'main', cap, (th, tt) => sl(th, tt) + 0.0022, { lip: 0.006, neck: low });
+    void L;
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.115)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', 0))],
+});
+
+registerPart({
+  id: 'brigandine',
+  slot: 'top',
+  label: 'Brigandine',
+  about: 'A coat of small iron plates riveted inside a covering of dyed canvas, so that only the rows of rivet heads show, buckled down the front, with a short skirt of the same and mail sleeves to the elbow: a man-at-arms, a town guard, a sellsword who has done well.',
+  walks: ['guard', 'rogue', 'traveller'],
+  tags: ['armor', 'skirted', 'halfsleeves'],
+  channels: { main: { label: 'Covering', color: '#6a2a2a', kind: 'leather' }, rivet: { label: 'Rivets & buckles', color: '#c9a44a', kind: 'metal' }, mail: { label: 'Mail', color: '#8d949c', kind: 'mail' }, strap: { label: 'Straps & belt', color: '#3a2a1c', kind: 'leather' }, ink: INK },
+  build(c) {
+    c.whole();
+    const t = c.t.torso, L = t.length, arm = c.t.armL, O = LAYER.top + 0.007;
+    const neck = neckline(c, 0.01), waist = t.m('waist', -0.035);
+    underBriefs(c, 'mail');
+    bodice(c, 'main', waist, neck, O);
+    piping(c, 'strap', 'torso', (f) => [neck(f * TAU) - 0.003 / L, f * TAU], O + 0.0006, 0.0038, 40, 4);
+    // the plates lap in hoops: an inked line and a row of rivets at each, the rivets in threes
+    const top = t.m('chest', 0.075), rows = 6;
+    for (let i = 0; i < rows; i++) {
+      const tt = lerp(waist + 0.018 / L, top, i / (rows - 1));
+      strokes(c, 'ink', 'torso', O + 0.0014, [[tt - 0.012 / L, tt - 0.012 / L, 0, TAU]], { taper: false, width: 0.0017, n: 48 });
+      const at: number[] = [];
+      for (let j = 0; j < 9; j++) for (const d of [-0.07, 0, 0.07]) at.push(((j + 0.5 + (i % 2) * 0.5) / 9) * TAU + d);
+      rivets(c, 'rivet', 'torso', tt, at.filter((th) => near(th, FRONT, 0.09) === 0), O + 0.0016, 0.0036);
+    }
+    // closed down the front with three straps
+    strokes(c, 'ink', 'torso', O + 0.0006, [[waist, neck(FRONT) - 0.01 / L, FRONT, FRONT]], { taper: false, width: 0.0022 });
+    for (let i = 0; i < 3; i++) {
+      const tt = lerp(waist + 0.04 / L, t.m('chest', 0.04), i / 2);
+      band(c, 'strap', 'torso', tt - 0.008 / L, tt + 0.008 / L, O + 0.0006, 0.0022, { theta: [FRONT - 0.2, FRONT + 0.2], cols: 6 });
+      rivets(c, 'rivet', 'torso', tt, [FRONT + 0.07], O + 0.003, 0.0058);
+    }
+    const shape = { top: t.sOf(waist), hem: c.d.hipY - 0.17, offset: O, flare: 0.09, pleats: 0, cols: 48, ...HIP_LENGTH, bloom: 0.004 };
+    skirt(c, 'main', shape);
+    skirt(c, 'strap', { ...shape, range: [0.9, 1], extra: 0.0016 });
+    skirtLines(c, 'ink', shape, [FRONT, FRONT - 0.9, FRONT + 0.9, BACK - 0.7, BACK + 0.7, BACK], [0.1, 0.9]);
+    band(c, 'strap', 'torso', t.m('waist', -0.05), t.m('waist', -0.022), O + 0.001, 0.0035);
+    rivets(c, 'rivet', 'torso', t.m('waist', -0.036), [FRONT], O + 0.005, 0.009);
+    const end = arm.m('elbow', 0.03);
+    fittedSleeves(c, 'mail', end, fitted(c, O - 0.003, { tight: 0.004, slack: 0.005 }), { lip: 0.006, neck });
+    // a short spaulder of the covering over each shoulder
+    c.sides((side) => {
+      const tube = c.tube('arm', side), a0 = arm.m('shoulder', -0.005), a1 = arm.m('bicep', -0.035);
+      c.loft('main', tube, { from: a0, to: a1, theta: [10 * DEG, 170 * DEG], rows: 6, cols: 12, lipEnd: 0.004, offset: (k) => O + 0.004 + 0.004 * Math.sin(Math.PI * k) });
+      rivets(c, 'rivet', tube, lerp(a0, a1, 0.8), [40 * DEG, 90 * DEG, 140 * DEG], O + 0.0075, 0.0026);
+    });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.035), c.t.torso.m('collar', -0.085)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('elbow', 0.03))],
+});
+
+registerPart({
+  id: 'greathelm',
+  slot: 'hat',
+  label: 'Great helm',
+  about: 'A flat-topped helm of riveted iron plates that shuts in the whole head, with a slit to see through, holes to breathe through on one side and a brass cross laid over the face: a knight of the crusades in the charge.',
+  walks: ['guard'],
+  channels: { main: { label: 'Iron', color: '#9aa0a6', kind: 'metal' }, trim: { label: 'Brass cross', color: '#b8923f', kind: 'metal' }, ink: { ...INK, label: 'Sights & breaths' } },
+  hat: { hair: 'hide', line: 0.7, hidesEars: true },
+  build(c) {
+    c.whole();
+    const hs = c.d.hs;
+    const line = lineOf(c);
+    const g = gapOf(c, line - 0.03) + 0.012 * hs;
+    // a barrel that comes to a blunt edge down the face, cut off flat above the crown
+    const prow = (th: number) => 0.024 * hs * Math.pow(near(th, FRONT, 1.1), 1.4);
+    const off = (th: number) => g + prow(th);
+    const flat = onHead(c, 1, FRONT, 0).p.y + 0.002 * hs;
+    dome(c, 'main', 0.0, (_k, th) => off(th), (p) => void (p.y = Math.min(p.y, flat)), 40, 24);
+    piping(c, 'main', 'head', (f) => [0.0, f * TAU], off, 0.004 * hs, 40, 4);
+    // the cross: its upright down the edge of the face, its arms along the sights
+    const eyes = 0.47;
+    piping(c, 'trim', 'head', (f) => [lerp(0.03, line + 0.14, f), FRONT], (th) => off(th) + 0.0006, 0.0052 * hs, 14, 4);
+    for (const s of [1, -1]) {
+      piping(c, 'trim', 'head', (f) => [eyes + 0.055, FRONT + s * lerp(0.03, 0.78, f)], (th) => off(th) + 0.0006, 0.0048 * hs, 10, 4);
+      strokes(c, 'ink', 'head', (th) => off(th) + 0.0008, [[eyes, eyes, FRONT + s * 0.1, FRONT + s * 0.7]], { taper: false, width: 0.0065 * hs, n: 10 });
+    }
+    // breaths on the wearer's right, the seams of the plates, a rivet at each end of them
+    for (let i = 0; i < 3; i++) rivets(c, 'ink', 'head', 0.3 - i * 0.075, [0.2, 0.33, 0.46].map((d) => FRONT + d + (i % 2) * 0.06), (th) => off(th) + 0.0004, 0.0038 * hs);
+    strokes(c, 'ink', 'head', (th) => off(th) + 0.0006, [[line + 0.02, line + 0.02, 0, TAU], [0.04, line + 0.02, BACK, BACK]], { taper: false, width: 0.0016, n: 36 });
+    for (const th of [FRONT - 1.2, FRONT + 1.2, BACK - 0.6, BACK + 0.6]) rivets(c, 'main', 'head', line + 0.05, [th], (a) => off(a) + 0.0006, 0.004 * hs);
+  },
+});
+
+registerPart({
+  id: 'liripipe',
+  slot: 'hat',
+  label: 'Hood & tail',
+  about: 'A woollen hood that frames the face and covers the shoulders in a short cape with a cut edge, its point drawn out into a long tail that hangs down the back: anyone out of doors in the middle ages, from a ploughman to a poacher.',
+  walks: ['labourer', 'traveller', 'rogue', 'townsfolk', 'guard'],
+  channels: { main: { label: 'Wool', color: '#4f6a3a' }, trim: { label: 'Edge', color: '#2e3d22' } },
+  hat: { hair: 'tuck', line: 0.76, hidesEars: true },
+  build(c) {
+    const hs = c.d.hs, hd = c.rigid('Head'), t = c.t.torso, L = t.length;
+    const line = lineOf(c);
+    const g = gapOf(c, line - 0.03) + 0.005;
+    // the face looks out of an opening from the brow to under the chin
+    const open = (th: number) => lerp(0.0, line + 0.02, Math.pow(near(th, FRONT, 1.05), 0.7));
+    const soft = (k: number, th: number) => g + 0.004 * hs * noise1(th * 5 + k * 4) + 0.008 * hs * near(th, BACK, 1.6) * (1 - k);
+    dome(c, 'main', open, soft, undefined, 40, 18);
+    piping(c, 'trim', 'head', (f) => { const th = FRONT - 1.05 + 2.1 * f; return [open(th), th]; }, g + 0.002, 0.0042 * hs, 24, 4);
+    // the cape over the shoulders, its edge cut in tongues
+    const G = topGap(c) + 0.006, n = 12;
+    const edge = (th: number) => t.m('neckBase', -0.105 - 0.022 * Math.abs(Math.sin((th * n) / 2)) * (c.torn ? 1.8 : 1) - 0.02 * near(th, BACK, 1));
+    c.loft('main', 'torso', { from: edge, to: t.m('neckBase', 0.05), rows: 8, cols: 48, lipStart: 0.004, offset: (k) => G + 0.006 * Math.sin(Math.PI * k) });
+    piping(c, 'trim', 'torso', (f) => [edge(f * TAU) + 0.004 / L, f * TAU], G + 0.0012, 0.0026, 72, 3);
+    // the tail, from the point of the hood down between the shoulders (short on a torn one)
+    const root = onHead(c, 0.9, BACK, (g + 0.004) / hs).p, len = (c.torn ? 0.16 : 0.34) * hs;
+    const pts = [0, 0.2, 0.5, 0.8, 1].map((f) => root.clone().add(new Vector3(0.02 * hs * Math.sin(f * 3), -len * f + 0.03 * hs * Math.sin(Math.PI * Math.min(1, f * 2.5)) * (1 - f), -0.035 * hs * Math.sin(Math.PI * Math.min(1, f * 1.4)))));
+    sweep(c.m('main'), pts, (f) => (0.02 - 0.012 * f) * hs, hd, { cols: 7, caps: true });
+  },
+});
+
+/** People of the cloister, the alehouse and the wall. */
+export const MEDIEVAL_PRESETS: Record<string, FlexoidConfig> = {
+  // copies books by day and brews by night, and is prouder of the beer
+  Monk: {
+    features: 'round',
+    build: 'heavy',
+    body: { height: 1.7, shoulders: 0.98, chest: 1.04, waist: 1.14, arms: 0.96, legs: 0.96 },
+    colors: { skin: '#e0b494', hair: '#6a4a30', eyes: '#5a6a4a' },
+    face: { brows: 'thick', eyes: 'round', mouth: 'smile', lines: 'light' },
+    parts: { hair: 'balding', top: 'habit', bottom: 'briefs', boots: 'sandals', neck: 'amulet', hip: 'pouches' },
+  },
+  // took the cross at nineteen, and has not seen home since
+  Crusader: {
+    features: 'square',
+    build: 'athletic',
+    body: { height: 1.84, shoulders: 1.12, chest: 1.1, waist: 0.98, arms: 1.1, legs: 1.08 },
+    colors: { skin: '#d6a585', hair: '#3a2a1c', eyes: '#4a5a6a' },
+    face: { brows: 'thick', eyes: 'narrow', mouth: 'neutral', stubble: 'light', lines: 'light' },
+    condition: 'worn',
+    parts: { hair: 'short', hat: 'greathelm', top: { id: 'hauberk', colors: { tabard: '#e6e1d2', stripe: '#a3262a' } }, bottom: { id: 'breeches', colors: { main: '#4a4038', stocking: '#6a5a44' } }, boots: 'buckled', gloves: 'gauntlets', legs: 'greaves', belt: 'swordbelt', hip: 'scabbard', back: 'shield' },
+  },
+  // keeps the best house on the bridge, and every secret told in it
+  Alewife: {
+    features: 'heart',
+    body: { height: 1.64, bust: 0.5, waist: 0.96, hips: 1.1, shoulders: 0.96 },
+    colors: { skin: '#e3b89a', hair: '#8a4a2a', eyes: '#4a6a4a', mouth: '#a8483e' },
+    face: { lashes: 'full', brows: 'thin', eyes: 'round', mouth: 'smile', lines: 'none' },
+    parts: { hair: 'bun', hat: 'kerchief', top: 'kirtle', bottom: 'briefs', boots: 'lowshoes', hip: 'pouches', belt: 'sash' },
+  },
+  // twenty years on the town wall, and knows every thief by his walk
+  Sergeant: {
+    features: 'hawk',
+    body: { height: 1.78, shoulders: 1.08, chest: 1.06, waist: 1.02, arms: 1.06, legs: 1.02 },
+    colors: { skin: '#c99a78', hair: '#2a2420', eyes: '#3a3a3a' },
+    face: { brows: 'thick', eyes: 'narrow', mouth: 'frown', stubble: 'heavy', lines: 'heavy' },
+    condition: 'worn',
+    parts: { hair: 'short', beard: 'moustache', hat: { id: 'liripipe', colors: { main: '#3a4a6a', trim: '#232c40' } }, top: { id: 'brigandine', colors: { main: '#2f4a6a' } }, bottom: 'hose', boots: 'buckled', gloves: 'gauntlets', arms: 'vambraces', belt: 'swordbelt', hip: 'scabbard' },
+  },
+};
