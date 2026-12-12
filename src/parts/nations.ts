@@ -1,0 +1,232 @@
+import { Matrix4, Vector3 } from 'three';
+import { sweep } from '../core/builder';
+import { DEG, lerp, noise1, TAU } from '../core/math';
+import { lathe } from '../core/prims';
+import type { FlexoidConfig } from '../config';
+import { themed } from './types';
+import { BACK, band, FRONT, HIP_LENGTH, INK, LAYER, near, piping, rivets, skirt, skirtLines, strokes, torsoStrokes, underBriefs, underBriefsCovers } from './util';
+import { armCover, bodice, bustLines, Fit, fitted, fittedSleeves, neckline, torsoCover, vneck } from './tops';
+import { dome, gapOf, lineOf } from './hats';
+import { onHead } from './hair';
+
+const registerPart = themed('historic');
+
+/**
+ * The old nations, each by what a stranger would know it by: here the islands of the east, with their laced armour,
+ * crested helmets, straw hats and dark wraps. Kimono, sash and sandals are in the wardrobe already.
+ */
+
+const LACQUER = { label: 'Lacquered plates', color: '#2a2426', kind: 'metal' as const };
+const LACE = { label: 'Lacing', color: '#a3262a', kind: 'cloth' as const };
+const saw = (x: number) => x - Math.floor(x);
+
+registerPart({
+  id: 'dou',
+  slot: 'top',
+  label: 'Laced cuirass',
+  about: 'A cuirass of lacquered plates laced together in rows with bright silk cord, a skirt of hanging plate panels, a big square guard on each shoulder and close sleeves under them: a warrior of the eastern islands in full harness.',
+  walks: ['guard', 'gentry'],
+  tags: ['armor', 'skirted', 'longsleeve'],
+  channels: { main: LACQUER, lace: LACE, under: { label: 'Sleeves', color: '#2f3a52' }, trim: { label: 'Gilt fittings', color: '#c9a44a', kind: 'metal' }, ink: INK },
+  build(c) {
+    c.whole();
+    const t = c.t.torso, L = t.length, arm = c.t.armL, O = LAYER.top + 0.007;
+    const neck = neckline(c, 0.02), waist = t.m('waist', -0.035), top = t.m('chest', 0.09);
+    underBriefs(c, 'under');
+    // five rows of plates, each lapping over the one below
+    const ROWS = 5, lap = (tt: number) => 0.0034 * (1 - saw(((tt - waist) / (top - waist)) * ROWS));
+    bodice(c, 'main', waist, neck, (_k, _th, tt) => O + (tt < top ? lap(tt) : 0));
+    for (let i = 1; i < ROWS; i++) {
+      const tt = lerp(waist, top, i / ROWS);
+      strokes(c, 'ink', 'torso', O + 0.0038, [[tt, tt, 0, TAU]], { taper: false, width: 0.0015, n: 44 });
+    }
+    // the lacing: cords down the rows, close together at the front and wide at the sides
+    const cords: [number, number, number, number][] = [];
+    for (const d of [-1.9, -1.2, -0.62, -0.2, 0.2, 0.62, 1.2, 1.9]) for (const mid of [FRONT, BACK]) cords.push([waist + 0.012 / L, top - 0.004 / L, mid + d * 0.5, mid + d * 0.5]);
+    strokes(c, 'lace', 'torso', (_th, tt) => O + lap(tt) + 0.0012, cords, { taper: false, width: 0.0042, n: 12 });
+    piping(c, 'trim', 'torso', (f) => [neck(f * TAU) - 0.003 / L, f * TAU], O + 0.0008, 0.0036, 40, 4);
+    rivets(c, 'trim', 'torso', t.m('chest', 0.05), [FRONT - 0.5, FRONT + 0.5], O + 0.003, 0.0072);
+    // the skirt: seven panels of four plates, laced
+    const shape = { top: t.sOf(waist), hem: c.d.hipY - 0.2, offset: O, flare: 0.14, pleats: 0, cols: 56, ...HIP_LENGTH, bloom: 0.004 };
+    skirt(c, 'main', shape);
+    for (const r of [0.24, 0.5, 0.76]) skirt(c, 'lace', { ...shape, range: [r, r + 0.055], extra: 0.0016, lip: 0 });
+    skirt(c, 'trim', { ...shape, range: [0.955, 1], extra: 0.0016 });
+    skirtLines(c, 'ink', shape, [0, 1, 2, 3, 4, 5, 6].map((i) => FRONT + 0.45 + (i * TAU) / 7), [0.04, 1]);
+    band(c, 'lace', 'torso', t.m('waist', -0.055), t.m('waist', -0.015), O + 0.004, 0.004);
+    rivets(c, 'lace', 'torso', t.m('waist', -0.035), [FRONT - 0.2], O + 0.009, 0.013);
+    fittedSleeves(c, 'under', arm.m('wrist', 0.02), fitted(c, O - 0.004, { tight: 0.004, slack: 0.008 }), { ink: 'ink', lip: 0.006, neck });
+    // the shoulder guards: flat boards of six laced rows that hang from the shoulder to the elbow
+    c.sides((side) => {
+      const tube = c.tube('arm', side), a0 = arm.m('shoulder', -0.012), a1 = arm.m('elbow', -0.05);
+      const step = (k: number) => 0.003 * (1 - saw(k * 6));
+      c.loft('main', tube, { from: a0, to: a1, theta: [5 * DEG, 175 * DEG], rows: 18, cols: 12, lipStart: 0.004, lipEnd: 0.004, offset: (k) => O + 0.007 + step(k) });
+      for (const r of [0.16, 0.5, 0.83]) c.loft('lace', tube, { from: lerp(a0, a1, r), to: lerp(a0, a1, r + 0.06), theta: [5 * DEG, 175 * DEG], steps: 2, cols: 12, offset: O + 0.0115 });
+      c.loft('trim', tube, { from: lerp(a0, a1, 0.95), to: a1, theta: [5 * DEG, 175 * DEG], steps: 2, cols: 12, offset: O + 0.011 });
+    });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.035), c.t.torso.m('collar', -0.085)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', 0.02))],
+});
+
+registerPart({
+  id: 'kabuto',
+  slot: 'hat',
+  label: 'Crested war helmet',
+  about: 'A ribbed bowl of lacquered iron with a short peak, a wide guard of laced plates that spreads over the neck and the shoulders, and a tall gilt crescent standing over the brow: the helmet of a warrior of the eastern islands.',
+  walks: ['guard'],
+  channels: { main: LACQUER, lace: LACE, trim: { label: 'Crest & fittings', color: '#c9a44a', kind: 'metal' }, cord: { label: 'Chin cord', color: '#e6e1d2', kind: 'cloth' }, ink: INK },
+  hat: { hair: 'tuck', line: 0.7, hidesEars: true },
+  build(c) {
+    c.whole();
+    const hs = c.d.hs, hd = c.rigid('Head');
+    const line = lineOf(c);
+    const g = gapOf(c, line - 0.03) + 0.004;
+    dome(c, 'main', line - 0.02, g, undefined, 40, 18);
+    const ribs: [number, number, number, number][] = [];
+    for (let i = 0; i < 12; i++) ribs.push([line, 0.97, (i / 12) * TAU, (i / 12) * TAU]);
+    strokes(c, 'ink', 'head', g + 0.0006, ribs, { taper: false, width: 0.0016, n: 10 });
+    piping(c, 'trim', 'head', (f) => [line - 0.015, f * TAU], g + 0.001, 0.0042 * hs, 40, 4);
+    // the peak
+    const PW = 0.85;
+    c.loft('main', 'head', { from: line - 0.075, to: line - 0.01, theta: [FRONT - PW, FRONT + PW], rows: 4, cols: 14, lipStart: 0.003, offset: (k, th) => g + 0.001 + 0.036 * hs * Math.pow(1 - k, 1.5) * Math.cos(((th - FRONT) / PW) * 1.45) });
+    // the neck guard: four laced rows, each wider than the one above
+    const W = 2.0, flare = (k: number, th: number) => g + 0.002 + (0.075 * hs * Math.pow(1 - k, 1.2) + 0.004 * hs * (1 - saw((1 - k) * 4))) * Math.pow(Math.cos(((th - BACK) / W) * 1.1), 0.5);
+    c.loft('main', 'head', { from: line - 0.42, to: line - 0.012, theta: [BACK - W, BACK + W], rows: 16, cols: 32, lipStart: 0.004, offset: flare });
+    for (const r of [0.22, 0.47, 0.72]) c.loft('lace', 'head', { from: line - 0.42 + 0.408 * r, to: line - 0.42 + 0.408 * (r + 0.07), theta: [BACK - W, BACK + W], steps: 2, cols: 32, offset: (k, th) => flare(r + 0.035, th) + 0.0022 + 0 * k });
+    // the crescent, on a stem over the peak
+    const root = onHead(c, line + 0.02, FRONT, (g + 0.006) / hs).p, R = (c.torn ? 0.07 : 0.1) * hs;
+    const horn = Array.from({ length: 13 }, (_, i) => { const a = lerp(-82, c.torn ? 30 : 82, i / 12) * DEG; return root.clone().add(new Vector3(R * Math.sin(a), 0.03 * hs + R * 1.05 * (1 - Math.cos(a)), 0.004 * hs)); });
+    sweep(c.m('trim'), horn, (f): [number, number] => [0.0028 * hs, (0.004 + 0.016 * Math.sin(Math.PI * f)) * hs], hd, { cols: 5, caps: true, up: new Vector3(0, 0, 1) });
+    sweep(c.m('trim'), [root.clone(), root.clone().add(new Vector3(0, 0.034 * hs, 0.004 * hs))], 0.006 * hs, hd, { cols: 5, caps: true });
+    piping(c, 'cord', 'head', (f) => [lerp(line - 0.03, 0.03, Math.sin(Math.PI * f)), FRONT + lerp(-70, 70, f) * DEG], 0.003 * hs, 0.002, 16, 3);
+  },
+});
+
+registerPart({
+  id: 'kasa',
+  slot: 'hat',
+  label: 'Conical straw hat',
+  about: 'A wide shallow cone of woven straw or split bamboo tied under the chin with a cord: shade and shelter for whoever works a field, walks a road or would rather not show a face.',
+  walks: ['labourer', 'traveller', 'townsfolk', 'rogue', 'learned'],
+  channels: { main: { label: 'Straw', color: '#c9a95e', kind: 'straw' }, trim: { label: 'Rings & rim', color: '#8a6a34', kind: 'straw' }, cord: { label: 'Chin cord', color: '#3a2a1c', kind: 'cloth' } },
+  hat: { hair: 'keep', line: 0.8 },
+  build(c) {
+    const hs = c.d.hs, hd = c.rigid('Head');
+    const f0 = onHead(c, 0.8, FRONT, 0).p, b0 = onHead(c, 0.8, BACK, 0).p, crown = onHead(c, 1, FRONT, 0).p;
+    const at = new Matrix4().makeTranslation((f0.x + b0.x) / 2, crown.y - 0.1 * hs, (f0.z + b0.z) / 2 - 0.006 * hs);
+    // (a cone 44 cm across; a dip in its rim where a worn one has been sat on)
+    const R = 0.22 * hs, H = 0.105 * hs, y = (r: number) => 0.03 * hs + H * (1 - r / R);
+    const dent = c.ragged || c.torn ? (q: Vector3, a: number) => void (q.y -= (c.torn ? 0.03 : 0.015) * hs * Math.max(0, Math.cos(a - 2.2)) * (Math.hypot(q.x, q.z) / R)) : undefined;
+    lathe(c.m('main'), [[0, y(0)], [R * 0.5, y(R * 0.5)], [R, y(R)], [R - 0.004, y(R) - 0.006 * hs], [R * 0.5, y(R * 0.5) - 0.008 * hs], [0, y(0) - 0.012 * hs]], at, hd, { cols: 28, warp: dent });
+    for (const r of [0.28, 0.52, 0.76, 0.985]) lathe(c.m('trim'), [[R * r - 0.004 * hs, y(R * r - 0.004 * hs) + 0.0016], [R * r + 0.004 * hs, y(R * r + 0.004 * hs) + 0.0016]], at, hd, { cols: 28, warp: dent });
+    lathe(c.m('trim'), [[0, y(0) + 0.008 * hs], [0.014 * hs, y(0) - 0.002 * hs], [0, y(0) - 0.004 * hs]], at, hd, { cols: 8 });
+    piping(c, 'cord', 'head', (f) => [lerp(0.86, 0.03, Math.sin(Math.PI * f)), FRONT + lerp(-75, 75, f) * DEG], 0.003 * hs, 0.0018, 16, 3);
+  },
+});
+
+registerPart({
+  id: 'shinobi',
+  slot: 'top',
+  label: 'Dark wraps',
+  about: 'A close jacket of dark cotton crossed left over right and tied with a sash, its short skirt tucked flat, the forearms bound tight with strips so that nothing catches or rustles: one who comes over the wall at night.',
+  walks: ['rogue', 'performer', 'traveller'],
+  tags: ['skirted', 'longsleeve', 'fitted'],
+  channels: { main: { label: 'Cloth', color: '#25272e' }, sash: { label: 'Sash', color: '#3a3d47' }, wrap: { label: 'Bindings', color: '#16171b' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.top + 0.002;
+    const fit: Fit = () => O;
+    const neck = vneck(c, 0.085, 0.55), waist = t.m('waist', -0.03);
+    underBriefs(c, 'main');
+    bodice(c, 'main', waist, neck, O);
+    // crossed left over right: the edge runs from the neck to the right of the sash
+    const wrap = FRONT - 0.36;
+    piping(c, 'sash', 'torso', (f) => [lerp(neck(FRONT + 0.3) , waist + 0.02 / L, f), lerp(FRONT + 0.3, wrap, Math.pow(f, 0.8))], O + 0.001, 0.0045, 10, 5);
+    piping(c, 'sash', 'torso', (f) => [neck(lerp(FRONT + 0.3, FRONT + TAU - 0.3, f)) - 0.003 / L, lerp(FRONT + 0.3, FRONT + TAU - 0.3, f)], O + 0.001, 0.0045, 36, 5);
+    torsoStrokes(c, 'ink', (th, tt) => fit(th, tt) + 0.0004, [[t.m('chest', 0.06), t.m('chest', 0.02), 1.35, 0.8], [t.m('waist', 0.07), t.m('waist', 0.03), 1.3, 0.6]]);
+    torsoStrokes(c, 'ink', (th, tt) => fit(th, tt) + 0.0004, [[t.m('waist', 0.08), t.m('waist', 0.04), 1.3, 0.5]], {}, BACK);
+    bustLines(c, 'ink', fit);
+    const shape = { top: t.sOf(waist), hem: c.d.hipY - 0.15, offset: O, flare: 0.04, pleats: 0, cols: 48, ...HIP_LENGTH, bloom: 0.004 };
+    skirt(c, 'main', shape);
+    skirtLines(c, 'ink', shape, [wrap, FRONT + 1.3, BACK], [0.1, 0.95]);
+    band(c, 'sash', 'torso', t.m('waist', -0.055), t.m('waist', 0.01), O + 0.002, 0.005);
+    strokes(c, 'ink', 'torso', O + 0.0075, [[t.m('waist', -0.022), t.m('waist', -0.022), 0, TAU]], { taper: false, width: 0.0014, n: 40 });
+    const end = arm.m('wrist', 0.005);
+    const sl = fitted(c, O, { tight: 0.004, slack: 0.007 });
+    fittedSleeves(c, 'main', end, sl, { ink: 'ink', lip: 0.005, neck });
+    c.sides((side, sgn) => {
+      const tube = c.tube('arm', side), a0 = arm.m('elbow', 0.05), n = c.torn && sgn > 0 ? 2 : 5;
+      for (let i = 0; i < n; i++) {
+        const tw = lerp(a0, end - 0.012 / AL, i / 4), dt = 0.014 / AL;
+        c.loft('wrap', tube, { from: tw - dt, to: tw + dt, steps: 3, offset: (k, th) => sl(th, tw) + 0.0008 + 0.002 * Math.pow(Math.max(0, Math.sin(Math.PI * k)), 0.4) + 0.0006 * noise1(th * 3 + i) });
+      }
+    });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.13)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', 0.005))],
+});
+
+registerPart({
+  id: 'zukin',
+  slot: 'hat',
+  label: 'Night hood',
+  about: 'A dark cloth wound over the head and across the face so that only the eyes show, tied behind with its two ends left hanging: worn with the dark wraps, and by anyone who must not be known.',
+  walks: ['rogue'],
+  channels: { main: { label: 'Cloth', color: '#25272e' }, trim: { label: 'Edges', color: '#16171b' } },
+  hat: { hair: 'hide', line: 0.7, hidesEars: true },
+  build(c) {
+    const hs = c.d.hs, hd = c.rigid('Head');
+    const line = lineOf(c);
+    const g = gapOf(c, line - 0.03) + 0.004;
+    // over the head down to the brow; then across the nose and the mouth, up to under the eyes
+    const BROW = 0.585, CHEEK = 0.4, W = 1.15;
+    const brow = (th: number) => lerp(0.0, BROW, Math.pow(near(th, FRONT, W), 0.5));
+    dome(c, 'main', brow, (k, th) => g + 0.002 * hs * noise1(th * 6 + k * 5), undefined, 40, 18);
+    const face = (th: number) => g + 0.001 + 0.02 * hs * Math.pow(near(th, FRONT, 0.75), 1.6);
+    c.loft('main', 'head', { from: 0.0, to: (th) => CHEEK + 0.05 * (1 - near(th, FRONT, 0.9)), theta: [FRONT - W - 0.1, FRONT + W + 0.1], rows: 10, cols: 22, lipEnd: 0.004, offset: (k, th) => face(th) * (0.6 + 0.4 * Math.sin(Math.PI * Math.min(1, k * 1.4) * 0.5)) });
+    piping(c, 'trim', 'head', (f) => { const th = FRONT - W + 2 * W * f; return [Math.max(brow(th), 0.3), th]; }, g + 0.002, 0.003 * hs, 20, 4);
+    piping(c, 'trim', 'head', (f) => [CHEEK + 0.05 * (1 - near(FRONT - W + 2 * W * f, FRONT, 0.9)), FRONT - W + 2 * W * f], (th) => face(th) + 0.0012, 0.003 * hs, 20, 4);
+    // the knot behind, and its ends
+    const knot = onHead(c, 0.5, BACK, (g + 0.008) / hs).p;
+    sweep(c.m('main'), [knot.clone().add(new Vector3(-0.018 * hs, 0, 0)), knot.clone().add(new Vector3(0.018 * hs, 0, 0))], 0.011 * hs, hd, { cols: 6, caps: true });
+    for (const s of c.torn ? [1] : [1, -1]) sweep(c.m('main'), [knot.clone(), knot.clone().add(new Vector3(s * 0.02 * hs, -0.05 * hs, -0.012 * hs)), knot.clone().add(new Vector3(s * 0.03 * hs, -0.12 * hs, -0.006 * hs))], (): [number, number] => [0.0022 * hs, 0.012 * hs], hd, { cols: 4, caps: true, up: new Vector3(0, 0, 1) });
+  },
+});
+
+/** People of the eastern islands. */
+export const NATIONS_PRESETS: Record<string, FlexoidConfig> = {
+  // serves one house, and would rather die than see it shamed
+  Samurai: {
+    features: 'square',
+    build: 'athletic',
+    body: { height: 1.74, shoulders: 1.1, chest: 1.08, waist: 0.98, arms: 1.06, legs: 1.04 },
+    colors: { skin: '#d9ab82', hair: '#16110e', eyes: '#2e2018' },
+    face: { brows: 'thick', eyes: 'narrow', mouth: 'frown', lines: 'light' },
+    parts: { hair: 'bun', hat: 'kabuto', top: 'dou', bottom: { id: 'trousers', colors: { main: '#2f3a52' } }, boots: 'wrapped', gloves: 'bracers', legs: 'greaves', hip: 'scabbard', belt: 'sash' },
+  },
+  // no lord, no rice, one sword, and a long road
+  Ronin: {
+    features: 'lean',
+    body: { height: 1.78, shoulders: 1.02, chest: 0.98, waist: 0.92, arms: 1.0, legs: 1.02 },
+    colors: { skin: '#cf9f78', hair: '#1c1612', eyes: '#2e2018' },
+    face: { brows: 'thin', eyes: 'narrow', mouth: 'neutral', stubble: 'heavy', lines: 'light' },
+    condition: 'worn',
+    parts: { hair: 'ponytail', hat: 'kasa', top: { id: 'kimono', colors: { main: '#4a4f56' } }, bottom: { id: 'trousers', colors: { main: '#2e3238' } }, boots: 'sandals', hip: 'scabbard', belt: 'sash' },
+  },
+  // was in the room the whole time
+  Shinobi: {
+    features: 'fine',
+    build: 'slight',
+    body: { height: 1.66, bust: 0.3, shoulders: 0.94, waist: 0.88, hips: 0.98, arms: 0.96, legs: 1.02 },
+    colors: { skin: '#d9ab82', hair: '#16110e', eyes: '#3a2a1c' },
+    face: { lashes: 'full', brows: 'thin', eyes: 'narrow', mouth: 'neutral', lines: 'none' },
+    parts: { hair: 'bun', hat: 'zukin', top: 'shinobi', bottom: { id: 'trousers', colors: { main: '#25272e' } }, boots: { id: 'wrapped', colors: { main: '#25272e', cord: '#16171b' } }, gloves: 'fingerless', hip: 'dagger', legs: 'wraps' },
+  },
+  // plants by the moon and harvests before the rain, every year of sixty
+  Planter: {
+    features: 'round',
+    age: 'elder',
+    body: { height: 1.6, shoulders: 0.96, chest: 0.96, waist: 1.0, arms: 0.98, legs: 0.96 },
+    colors: { skin: '#c9966a', hair: '#b9b3a6', eyes: '#2e2018' },
+    face: { brows: 'thin', eyes: 'narrow', mouth: 'smile', lines: 'heavy' },
+    condition: 'worn',
+    parts: { hair: 'balding', beard: 'goatee', hat: 'kasa', top: { id: 'smock', colors: { main: '#5a6a7a' } }, bottom: 'hitched', boots: 'sandals', belt: 'wrap' },
+  },
+};
