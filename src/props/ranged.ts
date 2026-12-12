@@ -17,7 +17,7 @@ function guard(sink: Parameters<typeof box>[0], sk: Parameters<typeof box>[3]): 
 reg({
   id: 'shotgun',
   label: 'Shotgun',
-  about: 'A pump-action shotgun: the wrist of its wooden stock in the fist, a fat barrel over a magazine tube, its muzzle where the `rifle` has its own, the ribbed slide where the other hand is. `AimRifle`, `FireRifle`.',
+  about: 'A pump-action shotgun: the wrist of its wooden stock in the fist, a fat barrel over a magazine tube, its muzzle where the `rifle` has its own, the ribbed slide where the other hand is. `AimRifle`, `FireRifle`, `Rack`.',
   kind: 'weapon',
   ages: ['modern', 'wasteland'],
   channels: { main: { label: 'Barrel & action', color: '#2f3237', kind: 'metal' }, wood: { label: 'Stock & slide', color: '#6b452a', kind: 'plastic' }, trim: { label: 'Tube & bead', color: '#4a4f56', kind: 'metal' } },

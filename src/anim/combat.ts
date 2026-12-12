@@ -658,6 +658,23 @@ export const COMBAT: Record<string, ClipDef> = {
     })(),
   },
 
+  Rack: {
+    label: 'Rack a pump gun',
+    group: 'Ranged',
+    duration: 0.75,
+    loop: false,
+    fn: (() => {
+      // without leaving the aim: the forward hand hauls the slide back a hand's breadth along the barrel and slams it
+      // home, and the gun and the shoulder take the jolt of each end
+      const back = curve([[0, 0], [0.1, 0], [0.25, 1.05], [0.31, 1], [0.46, -0.08], [0.54, 0], [0.75, 0]]);
+      return (p: Pose, t: number) => {
+        const k = back(t), jolt = pulse(t, 0.17, 0.25, 0.29, 0.4) - 0.7 * pulse(t, 0.38, 0.46, 0.5, 0.64);
+        rifle(p, 0, 0.14 * jolt);
+        p.reach('L', { at: [-0.15 + 0.005 * k, 0.07 - 0.005 * k + 0.007 * jolt, 0.55 - 0.095 * k - 0.007 * jolt], space: 'body', elbow: [0.6, -1, 0], roll: 80 });
+      };
+    })(),
+  },
+
   Reload: {
     label: 'Reload',
     group: 'Ranged',
