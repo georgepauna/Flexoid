@@ -363,7 +363,7 @@ export type ClipName =
   | 'Wave' | 'Bow' | 'Talk' | 'TalkLow' | 'TalkClasped' | 'Listen' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Clap' | 'Salute' | 'ThumbsUp' | 'Beckon' | 'Halt' | 'Handshake' | 'HighFive' | 'Phone' | 'Argue' | 'Comfort' | 'Hug'
   | 'Dance' | 'Cheer' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Cry' | 'Facepalm' | 'Yawn' | 'Scared' | 'Shiver' | 'Tired' | 'Flex' | 'Taunt' | 'Defeat' | 'HandsUp'
   | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'PourOut' | 'OfferCup' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride' | 'GlovesOff'
-  | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Spyglass' | 'ReadGauge' | 'Swig' | 'Prune' | 'CarryHung' | 'CarryCrook' | 'SetDownPail' | 'TakeUpPail' | 'CarryShoulder' | 'CarryArms' | 'ShoulderSack' | 'SetDownSack' | 'TugSack' | 'HoldTorch' | 'Umbrella' | 'Strum' | 'Hoe' | 'Mow' | 'Saw'
+  | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Spyglass' | 'ReadGauge' | 'Swig' | 'Prune' | 'CarryHung' | 'CarryCrook' | 'SetDownPail' | 'TakeUpPail' | 'CarryShoulder' | 'CarryArms' | 'ShoulderSack' | 'SetDownSack' | 'TugSack' | 'HoldTorch' | 'Umbrella' | 'Strum' | 'WandCast' | 'Hoe' | 'Mow' | 'Saw'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck' | 'Tackle' | 'ShieldGuard' | 'ShieldBlock' | 'SpearThrust'
   | 'Cast' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'FireRifle' | 'Reload' | 'Channel' | 'Summon'
   | 'DrawSword' | 'SheatheSword' | 'DrawDagger' | 'SheatheDagger' | 'DrawPistol' | 'HolsterPistol' | 'DrawBack' | 'SheatheBack' | 'BeltTake' | 'BeltPut'
@@ -387,15 +387,16 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Attack: { R: { ...handle('one-handed weapon: sword, club, hand axe, or what is to hand'), also: ['sword', 'club', 'hatchet', 'mace', 'truncheon', 'dagger', 'sabre', 'machete', 'bat', 'prybar', 'wrench', 'hammer', 'mallet', 'sickle', 'torch', 'gladius', 'stoneaxe', 'flintknife', 'handaxe'] } },
   Slash: { R: { ...handle('blade'), also: ['sword', 'sabre', 'machete', 'dagger', 'sickle', 'gladius'] } },
   Stab: { R: { ...handle('blade, or a short spear'), also: ['gladius', 'sword', 'dagger', 'sabre', 'spear', 'javelin', 'trident', 'flintknife'] } },
-  SpearThrust: { R: of('spear', handle('spear or staff, the rear fist a third of the way up the shaft'), 'staff', 'trident', 'javelin'), L: second('spear or staff, the lead fist 46 cm nearer the point') },
-  ShieldGuard: { L: of('shield', handle('shield, by the bar behind its boss: the board before the knuckles'), 'scutum'), R: { ...handle('one-handed weapon, low beside the shield'), also: ['sword', 'hatchet', 'mace', 'club', 'sabre', 'machete', 'dagger', 'truncheon'] } },
-  ShieldBlock: { L: of('shield', handle('shield, by the bar behind its boss: thrown up and tipped back'), 'scutum'), R: { ...handle('one-handed weapon, low beside the shield'), also: ['sword', 'hatchet', 'mace', 'club', 'sabre', 'machete', 'dagger', 'truncheon'] } },
-  HoldTorch: { R: of('torch', handle('a light held up before the shoulder, its flame above the fist: torch, candlestick'), 'candle') },
+  SpearThrust: { R: of('spear', handle('spear or staff, the rear fist a third of the way up the shaft'), 'staff', 'trident', 'javelin', 'wizardstaff'), L: second('spear or staff, the lead fist 46 cm nearer the point') },
+  ShieldGuard: { L: of('shield', handle('shield, by the bar behind its boss: the board before the knuckles'), 'scutum', 'kiteshield'), R: { ...handle('one-handed weapon, low beside the shield'), also: ['sword', 'hatchet', 'mace', 'club', 'sabre', 'machete', 'dagger', 'truncheon'] } },
+  ShieldBlock: { L: of('shield', handle('shield, by the bar behind its boss: thrown up and tipped back'), 'scutum', 'kiteshield'), R: { ...handle('one-handed weapon, low beside the shield'), also: ['sword', 'hatchet', 'mace', 'club', 'sabre', 'machete', 'dagger', 'truncheon'] } },
+  HoldTorch: { R: of('torch', handle('a light held up before the shoulder, its flame above the fist: torch, candlestick'), 'candle', 'wizardstaff') },
   Strum: { L: of('lyre', handle('lyre, by the nearer of its two arms: upright against the left of the chest, its strings towards the palm')), R: second('the strings, plucked with the fingertips') },
+  WandCast: { R: of('wand', handle('wand, by its grip: its tip 27 cm out past the thumb, pointed where the spell goes')) },
   Umbrella: { R: of('umbrella', handle('umbrella, by its handle before the chest: the canopy 80 cm up the shaft, over the head')) },
   Smash: { R: of('maul', handle('two-handed weapon: maul, great axe'), 'sledgehammer', 'greataxe', 'greatsword', 'bat'), L: second('two-handed weapon: maul, great axe') },
-  AimPistol: { R: of('pistol', handle('pistol')), L: second('pistol') },
-  FirePistol: { R: of('pistol', handle('pistol')), L: second('pistol') },
+  AimPistol: { R: of('pistol', handle('pistol'), 'revolver'), L: second('pistol') },
+  FirePistol: { R: of('pistol', handle('pistol'), 'revolver'), L: second('pistol') },
   AimRifle: { R: of('rifle', handle('long gun, by its grip')), L: second('long gun, under its fore-end') },
   FireRifle: { R: of('rifle', handle('long gun, by its grip')), L: second('long gun, under its fore-end') },
   Reload: { R: of('rifle', handle('long gun, by its grip')), L: second('long gun, and the magazine that goes into it') },
@@ -415,7 +416,7 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Write: { R: of('pen', item('pen or pencil, in the fingertips with its point down')), L: fixed('the paper, held flat on the desk') },
   TakeNotes: { L: of('board', item('clipboard, pad or slate, lying on the open hand: its back on the palm (1.8 cm under the grip point), its face to the grip\'s +Z and 1 cm under the point, its top to +Y, the hand under its left half'), 'slate', 'datapad'), R: of('pen', item('pen or pencil, in the fingertips with its point down')) },
   Lever: { R: of('prybar', handle('pry bar or iron bar, by its end with the hand on top of it: the claw 72 cm out past the thumb and turned up, to the back of the hand')), L: second('the bar, a forearm along it from the other fist') },
-  CarryHung: { R: { ...of('bucket', handle('a pail, a basket, a lantern or a kettle by the bail or the handle over its top: it hangs straight down from the fist'), 'basket', 'lantern', 'kettle', 'suitcase', 'briefcase', 'shoppingbag', 'toolbox', 'jerrycan', 'amphora'), hangs: true } },
+  CarryHung: { R: { ...of('bucket', handle('a pail, a basket, a lantern or a kettle by the bail or the handle over its top: it hangs straight down from the fist'), 'basket', 'lantern', 'kettle', 'suitcase', 'briefcase', 'shoppingbag', 'toolbox', 'jerrycan', 'amphora', 'firstaid'), hangs: true } },
   CarryCrook: { R: of('basket', second('a basket by its hoop in the crook of this elbow: it is in no hand but hangs from the forearm (`ClipInfo.borne`, `ClipProp.borne`), the hand loosely shut before the ribs')) },
   CarryArms: { R: of('grainsack', second('a tied sack in both arms against the belly: it is in no hand but borne on the chest (`ClipInfo.borne`, `ClipProp.borne`), this arm round its side')), L: second('the sack: this forearm under its foot') },
   SetDownPail: { R: { ...of('bucket', handle('the pail of `CarryHung`, by its bail: stood down beside the foot on that side (`ClipInfo.world`), and the hand off it')), hangs: true, to: PAIL.leave } },
@@ -447,14 +448,14 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   SlateTake: { R: { ...item('datapad or slate out of its sleeve: on the open hand, its back on the palm, its face to the grip\'s +Z and its top to +Y, as `TakeNotes` has one'), from: 0.5 } },
   SlatePut: { R: { ...item('datapad or slate, back into its sleeve'), to: 1.4 } },
   // (what is handed over, thrown and caught is the game's to name: `prefer`)
-  Give: { R: { ...item('what is handed over, on the open hand', 0, 1.1), also: ['loaf', 'apple', 'ball', 'coin', 'sheet', 'key', 'phone'] } },
-  Take: { R: { ...item('what is handed over, taken from under', 0.5), also: ['loaf', 'apple', 'ball', 'coin', 'sheet', 'key', 'phone'] } },
-  Throw: { R: { ...item('what is thrown', 0, 0.58), also: ['ball', 'apple'] } },
+  Give: { R: { ...item('what is handed over, on the open hand', 0, 1.1), also: ['loaf', 'apple', 'ball', 'coin', 'sheet', 'key', 'phone', 'purse', 'stone'] } },
+  Take: { R: { ...item('what is handed over, taken from under', 0.5), also: ['loaf', 'apple', 'ball', 'coin', 'sheet', 'key', 'phone', 'purse', 'stone'] } },
+  Throw: { R: { ...item('what is thrown', 0, 0.58), also: ['ball', 'apple', 'stone', 'grenade'] } },
   Catch: { R: { ...item('what is caught', 0.5), also: ['ball', 'apple'] }, L: second('what is caught') },
   Drink: { R: of('cup', { ...handle('cup or mug, held round'), mouth: true }, 'tankard') },
-  Swig: { R: of('bottle', { ...handle('bottle or flask, by its neck: the mouth 10 cm out past the thumb'), mouth: true }, 'waterskin') },
+  Swig: { R: of('bottle', { ...handle('bottle or flask, by its neck: the mouth 10 cm out past the thumb'), mouth: true }, 'waterskin', 'potion') },
   Eat: { L: of('bowl', item('bowl or plate')), R: of('spoon', { ...handle('spoon, its bowl out past the thumb'), mouth: true }) },
-  Read: { L: of('book', item('book, open on the hand: its spine on the palm (1.8 cm under the grip point), its pages to the grip\'s +Z, their tops to +Y'), 'datapad'), R: second('book: under its other half, and turns the page') },
+  Read: { L: of('book', item('book, open on the hand: its spine on the palm (1.8 cm under the grip point), its pages to the grip\'s +Z, their tops to +Y'), 'datapad', 'spellbook'), R: second('book: under its other half, and turns the page') },
   Phone: { R: of('phone', item('phone or handset')) },
   Interact: { R: fixed('switch, door handle, lid') },
   Type: both(fixed('keyboard or console')),
@@ -617,6 +618,7 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   Knockdown: [struck(0), land(0.72)],
   Die: [struck(0), land(1.05)],
   Cast: [launch(0.8), stepL(0.82, 1.7)],
+  WandCast: [launch(0.86), stepL(0.84, 1.6)],
   Summon: [launch(1.7)],
   Shoot: [steps(0.3), reach(0.5), launch(1.65), steps(2.28)],
   FirePistol: [launch(0)],

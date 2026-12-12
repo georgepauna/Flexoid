@@ -1,0 +1,231 @@
+import { Matrix4, Vector3 } from 'three';
+import { sweep } from '../core/builder';
+import { clamp, DEG, TAU } from '../core/math';
+import { ball, box, cyl, lathe, xf } from '../core/prims';
+import { cut, FLAT, PALM, reg } from './base';
+import { collar } from './field';
+import { bound } from './arms';
+import { BOTTLE, hung } from './house';
+import { grip } from './road';
+
+// What an adventure asks for that a house and a farm do not: a mage's things, a healer's, a purse, a stone to throw.
+
+reg({
+  id: 'wand',
+  label: 'Wand',
+  about: 'A wand of turned wood 34 cm long with a bound grip and a small stone set at its tip, 27 cm out past the thumb. `WandCast`.',
+  kind: 'tool',
+  ages: ['historic'],
+  channels: { main: { label: 'Wood', color: '#5a3a24', kind: 'plastic' }, grip: { label: 'Binding', color: '#2e2018', kind: 'leather' }, trim: { label: 'Rings', color: '#c9a44a', kind: 'metal' }, glow: { label: 'Stone', color: '#7fd6ff', kind: 'glass' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0085 * hand;
+    // (a crooked one once it is worn: it has been sat on)
+    const bend = worn >= 2 ? 0.012 : 0.003;
+    const pts = [-0.07, 0.0, 0.07, 0.14, 0.2, 0.258].map((y, i) => new Vector3(0, y, bend * Math.sin((i / 5) * Math.PI)));
+    sweep(m('main'), pts, (f) => r * (1.15 - 0.6 * f), sk, { cols: 7, caps: true });
+    bound(m('grip'), m('trim'), sk, r * 1.25, -0.06, 0.045, 2);
+    ball(m('main'), xf([0, -0.076, 0], [0, 0, 0], [r * 1.5, r * 1.4, r * 1.5]), sk, { rows: 4, cols: 7 });
+    if (worn < 3) ball(m('glow'), xf([0, 0.27, 0], [0, 0, 0], [0.0085, 0.012, 0.0085]), sk, { rows: 4, cols: 6 });
+    collar(m('trim'), sk, r * 0.62, 0.252, 0.008);
+  },
+});
+
+reg({
+  id: 'wizardstaff',
+  label: 'Wizard\'s staff',
+  about: 'A gnarled staff 1.75 m long, held a little over half-way up, its head a claw of root round a crystal 85 cm above the fist. `HoldTorch` holds it up as a light; `SpearThrust` fights with it.',
+  kind: 'tool',
+  ages: ['historic'],
+  channels: { main: { label: 'Wood', color: '#6b4a2c', kind: 'plastic' }, grip: { label: 'Binding', color: '#3a2a1e', kind: 'leather' }, trim: { label: 'Shoe', color: '#6f767c', kind: 'metal' }, glow: { label: 'Crystal', color: '#7fd6ff', kind: 'glass' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.014 * hand;
+    const pts = [-0.9, -0.6, -0.3, 0, 0.3, 0.55, 0.76].map((y, i) => new Vector3(0.008 * Math.sin(i * 1.9), y, 0.01 * Math.sin(i * 1.3 + 1)).multiplyScalar(i === 3 ? 0 : 1).setY(y));
+    sweep(m('main'), pts, (f) => r * (0.95 + 0.25 * f), sk, { cols: 8, caps: true });
+    bound(m('grip'), m('grip'), sk, r + 0.0015, -0.09, 0.09, 3);
+    cyl(m('trim'), xf([0, -0.905, 0]), r * 0.7, r, 0.05, sk, 8);
+    // three roots that close round the crystal; one has snapped off a staff that has been through it
+    for (let i = 0; i < (worn >= 3 ? 2 : 3); i++) {
+      const a = (i / 3) * TAU + 0.4, cx = Math.cos(a), cz = Math.sin(a);
+      sweep(m('main'), [new Vector3(0, 0.74, 0), new Vector3(0.035 * cx, 0.79, 0.035 * cz), new Vector3(0.042 * cx, 0.85, 0.042 * cz), new Vector3(0.02 * cx, 0.905, 0.02 * cz)], (f) => 0.0085 - 0.004 * f, sk, { cols: 5, caps: true });
+    }
+    lathe(m('glow'), [[0, 0.8], [0.02, 0.83], [0.026, 0.86], [0.014, 0.9], [0, 0.915]], FLAT, sk, { cols: 6 });
+  },
+});
+
+reg({
+  id: 'spellbook',
+  label: 'Spell book',
+  about: 'A thick old book bound in dark leather with metal corners and a clasp, open on the left hand as the `book` is: its spine on the palm, its pages to +Z, a drawn circle on one and close writing on the other. `Read` (preferred).',
+  kind: 'writing',
+  ages: ['historic'],
+  channels: { main: { label: 'Cover', color: '#3a2440', kind: 'leather' }, paper: { label: 'Pages', color: '#e6dcc0' }, lines: { label: 'Writing & signs', color: '#5a2b20', kind: 'felt' }, trim: { label: 'Corners & clasp', color: '#b8923f', kind: 'metal' } },
+  grip: 'item',
+  build({ m, sk, hand, worn }) {
+    const y = 0.03, z = -PALM * hand;
+    for (const s of [-1, 1]) {
+      const half = xf([s * 0.002, y, z], [0, s * -8 * DEG, 0]);
+      box(m('main'), half.clone().multiply(xf([s * 0.08, 0, 0.003])), [0.16, 0.235, 0.006], sk);
+      box(m('paper'), half.clone().multiply(xf([s * 0.075, 0, 0.016])), [0.148, 0.218, 0.02], sk);
+      for (const v of [-1, 1]) if (worn < 3 || v > 0) box(m('trim'), half.clone().multiply(xf([s * 0.148, v * 0.105, 0.003])), [0.028, 0.028, 0.008], sk);
+      const page = half.clone().multiply(xf([s * 0.075, 0, 0.0264]));
+      if (s < 0) {
+        // the sign: two rings and a star of three strokes
+        for (const r of [0.045, 0.03]) lathe(m('lines'), [[r - 0.0022, 0], [r + 0.0022, 0]], page.clone().multiply(xf([0, 0.025, 0], [90 * DEG, 0, 0])), sk, { cols: 14 });
+        for (let i = 0; i < 3; i++) box(m('lines'), page.clone().multiply(xf([0, 0.025, 0], [0, 0, i * 60 * DEG])), [0.056, 0.003, 0.0006], sk);
+        for (let i = 0; i < 2; i++) box(m('lines'), page.clone().multiply(xf([0, -0.055 - i * 0.022, 0])), [0.1, 0.0035, 0.0006], sk);
+      } else for (let i = 0; i < 8; i++) box(m('lines'), page.clone().multiply(xf([i === 7 ? -0.02 : 0, 0.085 - i * 0.024, 0])), [i === 7 ? 0.07 : 0.112, 0.0035, 0.0006], sk);
+    }
+    box(m('main'), xf([0, y, z + 0.004]), [0.016, 0.235, 0.008], sk);
+    box(m('trim'), xf([0.166, y, z + 0.016], [0, -8 * DEG, 0]), [0.012, 0.03, 0.02], sk);
+  },
+});
+
+reg({
+  id: 'potion',
+  label: 'Potion flask',
+  about: 'A round-bellied glass flask with a short neck and a cork, held by the neck as the `bottle` is: its mouth 10 cm out past the thumb, what is in it a mesh of its own (`potion_glow`). `Swig` (preferred).',
+  kind: 'vessel',
+  ages: ['historic'],
+  channels: { main: { label: 'Glass', color: '#bfd6d0', kind: 'glass', opacity: 0.45 }, glow: { label: 'Potion', color: '#c0392b', kind: 'glass' }, trim: { label: 'Cork & cord', color: '#b08a56', kind: 'plastic' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const M = BOTTLE.mouth, n = 0.0152 * clamp(hand, 0.9, 1.1), I = new Matrix4();
+    lathe(m('main'), [[0, -0.16], [0.03, -0.158], [0.055, -0.135], [0.062, -0.105], [0.052, -0.07], [0.03, -0.048], [n * 1.1, -0.03], [n, 0.03], [n, M - 0.014], [n + 0.005, M - 0.012], [n + 0.005, M], [n - 0.003, M]], I, sk, { cols: 14 });
+    // (half drunk once it is worn, a dreg at torn)
+    const top = worn >= 3 ? -0.14 : worn >= 2 ? -0.11 : -0.075;
+    lathe(m('glow'), [[0, -0.155], [0.028, -0.153], [0.051, -0.133], [0.058, -0.105], [0.058 - 0.012 * clamp((top + 0.105) / 0.035, 0, 1), top], [0, top]], I, sk, { cols: 12 });
+    sweep(m('trim'), Array.from({ length: 10 }, (_, i) => new Vector3((n + 0.002) * Math.cos((i / 10) * TAU), M - 0.03, (n + 0.002) * Math.sin((i / 10) * TAU))), 0.0018, sk, { closed: true, cols: 4 });
+    if (worn < 2) cyl(m('trim'), xf([0, M + 0.006, 0]), n - 0.002, n + 0.001, 0.022, sk, 8);
+  },
+});
+
+reg({
+  id: 'stone',
+  label: 'Stone',
+  about: 'A rough stone that fills the hand, 8 cm across, held round in the fingers as the `ball` is. `Throw` (preferred), `Give`.',
+  kind: 'weapon',
+  channels: { main: { label: 'Stone', color: '#7d7f7c', kind: 'plastic' } },
+  grip: 'item',
+  build({ m, sk }) {
+    // a ball knocked out of round: every few degrees a flat
+    ball(m('main'), xf([0.02, 0, 0.032], [0.4, 0.3, 0.2], [0.043, 0.034, 0.038]), sk, { rows: 5, cols: 7, warp: (q) => void q.multiplyScalar(1 / Math.max(0.82, Math.abs(q.x) * 1.05, Math.abs(q.y) * 1.12, Math.abs(q.z) * 1.02)) });
+  },
+});
+
+reg({
+  id: 'grenade',
+  label: 'Grenade',
+  about: 'A grooved iron hand grenade with a lever down its side and a ring through its pin, held round in the fingers as the `ball` is. `Throw` (preferred).',
+  kind: 'weapon',
+  ages: ['modern', 'wasteland', 'scifi'],
+  channels: { main: { label: 'Body', color: '#4a5340', kind: 'metal' }, trim: { label: 'Fuse & lever', color: '#8d9499', kind: 'metal' }, ring: { label: 'Pin ring', color: '#c9c2a8', kind: 'metal' } },
+  grip: 'item',
+  build({ m, sk, worn }) {
+    const at = xf([0.02, 0, 0.034], [0, 0, 0]);
+    lathe(m('main'), [[0, -0.045], [0.02, -0.042], [0.032, -0.024], [0.034, 0], [0.03, 0.026], [0.016, 0.042], [0, 0.044]], at, sk, { cols: 10, warp: (q, a) => void (Math.round((a / TAU) * 20) % 2 && ((q.x *= 0.93), (q.z *= 0.93))) });
+    for (const y of [-0.02, 0.006]) lathe(m('trim'), [[0.0305, y - 0.002], [0.0305, y + 0.002]], at, sk, { cols: 10 });
+    cyl(m('trim'), at.clone().multiply(xf([0, 0.052, 0])), 0.011, 0.011, 0.02, sk, 8);
+    sweep(m('trim'), [new Vector3(0.01, 0.06, 0), new Vector3(0.03, 0.05, 0), new Vector3(0.039, 0.01, 0), new Vector3(0.037, -0.02, 0)].map((p) => p.applyMatrix4(at)), () => [0.0018, 0.007], sk, { cols: 4, caps: true, up: new Vector3(0, 0, 1) });
+    // (the pin is out of one that is torn: not long now)
+    if (worn < 3) lathe(m('ring'), [[0.011, -0.0015], [0.014, 0], [0.011, 0.0015]], at.clone().multiply(xf([-0.022, 0.056, 0], [90 * DEG, 0, 0])), sk, { cols: 10 });
+  },
+});
+
+reg({
+  id: 'revolver',
+  label: 'Revolver',
+  about: 'A six-shot revolver with a wooden grip: the grip in the fist, the cylinder over the trigger and the barrel out ahead of the knuckles (+Z), its muzzle where the `pistol` has its own. `AimPistol`, `FirePistol` (preferred).',
+  kind: 'weapon',
+  ages: ['historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Barrel & cylinder', color: '#3a3d42', kind: 'metal' }, frame: { label: 'Frame', color: '#50545a', kind: 'metal' }, grip: { label: 'Grip', color: '#6b452a', kind: 'plastic' } },
+  grip: 'handle',
+  build({ m, sk, hand }) {
+    const k = hand;
+    // a grip that curves back and swells at the butt, the frame over it
+    sweep(m('grip'), [new Vector3(0, 0.03, 0.004), new Vector3(0, -0.01, -0.006), new Vector3(0, -0.05, -0.018), new Vector3(0, -0.075, -0.022)], (f) => [0.0125 * k * (1 + 0.25 * f), 0.018 * (1 + 0.2 * f)], sk, { cols: 7, caps: true, up: new Vector3(1, 0, 0) });
+    box(m('frame'), xf([0, 0.05, 0.03]), [0.02, 0.044, 0.09], sk);
+    sweep(m('frame'), [new Vector3(0, 0.03, 0.03), new Vector3(0, 0.006, 0.038), new Vector3(0, 0, 0.06), new Vector3(0, 0.012, 0.078), new Vector3(0, 0.03, 0.08)], () => [0.006, 0.0028], sk, { cols: 4, up: new Vector3(1, 0, 0) });
+    box(m('main'), xf([0, 0.02, 0.05], [-20 * DEG, 0, 0]), [0.006, 0.02, 0.006], sk);
+    // the cylinder, fluted; the barrel with a rib and a blade sight; the hammer spur
+    cyl(m('main'), xf([0, 0.056, 0.045], [90 * DEG, 0, 0]), 0.0205, 0.0205, 0.046, sk, 12);
+    for (let i = 0; i < 6; i++) box(m('frame'), xf([0.019 * Math.cos((i / 6) * TAU), 0.056 + 0.019 * Math.sin((i / 6) * TAU), 0.05]), [0.006, 0.006, 0.03], sk);
+    cyl(m('main'), xf([0, 0.062, 0.118], [90 * DEG, 0, 0]), 0.0085, 0.0085, 0.1, sk, 8);
+    box(m('frame'), xf([0, 0.074, 0.112]), [0.005, 0.006, 0.09], sk);
+    box(m('frame'), xf([0, 0.081, 0.158]), [0.003, 0.008, 0.008], sk);
+    box(m('frame'), xf([0, 0.048, 0.118]), [0.006, 0.008, 0.07], sk);
+    box(m('frame'), xf([0, 0.078, -0.022], [35 * DEG, 0, 0]), [0.007, 0.02, 0.008], sk);
+  },
+});
+
+reg({
+  id: 'kiteshield',
+  label: 'Kite shield',
+  about: 'A long shield of planks faced with painted hide, round at the top and drawn down to a point, 1 m high: held by the bar behind its upper half, the board before the back of the hand (+Z), a cross painted on it. `ShieldGuard`, `ShieldBlock`.',
+  kind: 'weapon',
+  ages: ['historic'],
+  channels: { main: { label: 'Field', color: '#2f4a7a', kind: 'leather' }, paint: { label: 'Charge', color: '#e6e1d2', kind: 'plastic' }, trim: { label: 'Rim', color: '#8d9499', kind: 'metal' }, metal: { label: 'Boss & bar', color: '#8d9499', kind: 'metal' }, handle: { label: 'Grip', color: '#4a2f22', kind: 'leather' } },
+  grip: 'handle',
+  wide: true,
+  build({ m, sk, hand, worn }) {
+    const Z = 0.08 * hand, T = 0.012;
+    // the outline, in the board's own plane: x across, y up; the fist is behind the upper third
+    const out: [number, number][] = [];
+    for (let i = 0; i <= 10; i++) out.push([0.27 * Math.cos((i / 10) * Math.PI), 0.12 + 0.2 * Math.sin((i / 10) * Math.PI)]);
+    out.push([-0.25, -0.05], [-0.17, -0.36], [0, -0.68], [0.17, -0.36], [0.25, -0.05]);
+    const face = xf([0, 0, Z + T / 2]);
+    cut(m('main'), sk, out, T, { m: face });
+    const rim = out.map(([x, y]) => new Vector3(x, y, Z + T / 2));
+    sweep(m('trim'), rim, 0.008, sk, { closed: true, cols: 5 });
+    // the charge: a cross, its lower arm long; scraped half away on a shield that is torn
+    box(m('paint'), xf([0, -0.12, Z + T + 0.001]), [0.07, worn >= 3 ? 0.4 : 0.74, 0.002], sk);
+    box(m('paint'), xf([0, 0.1, Z + T + 0.001]), [0.44, 0.07, 0.002], sk);
+    ball(m('metal'), xf([0, 0.1, Z + T], [0, 0, 0], [0.05, 0.05, 0.03]), sk, { rows: 4, cols: 8 });
+    bound(m('handle'), m('metal'), sk, 0.0135 * hand, -0.06, 0.06, 2);
+    for (const s of [-1, 1]) sweep(m('metal'), [new Vector3(0, s * 0.06, 0), new Vector3(0, s * 0.1, Z - 0.004), new Vector3(0, s * 0.2, Z - 0.002)], 0.008, sk, { cols: 5, caps: true });
+  },
+});
+
+reg({
+  id: 'firstaid',
+  label: 'First aid kit',
+  about: 'A hard case with a cross on both faces and two catches, 30 cm long, hung from the fist by the handle on its top: it hangs to +Z, 27 cm from the fist to its foot. `CarryHung` (preferred).',
+  kind: 'load',
+  ages: ['modern', 'scifi', 'wasteland'],
+  channels: { main: { label: 'Case', color: '#c9cfd2', kind: 'plastic' }, paint: { label: 'Cross', color: '#c0392b', kind: 'plastic' }, metal: { label: 'Catches', color: '#8d9499', kind: 'metal' }, handle: { label: 'Grip', color: '#2e3236', kind: 'plastic' } },
+  grip: 'handle',
+  hangs: true,
+  build({ m, sk, hand, worn }) {
+    const W = 0.1, H = 0.22, L = 0.3, DROP = H + 0.05, at = hung(DROP), put = (p: [number, number, number]) => at.clone().multiply(xf(p));
+    box(m('main'), put([0, H / 2, 0]), [W, H, L], sk);
+    box(m('metal'), put([0, H * 0.72, 0]), [W + 0.004, 0.005, L + 0.004], sk);
+    for (const s of [-1, 1]) {
+      if (worn < 3 || s > 0) {
+        box(m('paint'), put([s * (W / 2 + 0.001), H * 0.4, 0]), [0.002, 0.11, 0.036], sk);
+        box(m('paint'), put([s * (W / 2 + 0.001), H * 0.4, 0]), [0.002, 0.036, 0.11], sk);
+      }
+      box(m('metal'), put([W / 2 + 0.004, H * 0.72, s * 0.09]), [0.006, 0.03, 0.024], sk);
+    }
+    grip(m('handle'), m('metal'), sk, at, H, DROP, hand, 0.05);
+  },
+  spots: () => ({ foot: [0, 0, 0.27], up: [0, 0, -1] }),
+});
+
+reg({
+  id: 'purse',
+  label: 'Coin purse',
+  about: 'A small leather purse drawn shut with a cord, heavy with coin: it lies on the open fingers, its neck up. `Give`, `Take` (preferred).',
+  kind: 'token',
+  ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
+  channels: { main: { label: 'Leather', color: '#6b452a', kind: 'leather' }, trim: { label: 'Cord', color: '#c9a86a', kind: 'straw' } },
+  grip: 'item',
+  wide: true,
+  build({ m, sk, worn }) {
+    // (as the apple: what is handed over has its top along the grip's +X, which the giving hand holds upward)
+    const at = xf([-0.012, 0, 0.034], [0, 0, -90 * DEG]);
+    lathe(m('main'), [[0, -0.008], [0.03, -0.006], [0.043, 0.012], [0.04, 0.034], [0.02, 0.052], [0.012, 0.058], [0.022, 0.074], [0.016, 0.076], [0, 0.064]], at, sk, { cols: 10, warp: (q, a) => void (q.y > 0.05 && ((q.x *= 1 + 0.25 * Math.sin(a * 5)), (q.z *= 1 + 0.25 * Math.sin(a * 5)))) });
+    lathe(m('trim'), [[0.013, 0.054], [0.016, 0.057], [0.013, 0.06]], at, sk, { cols: 8 });
+    if (worn < 3) for (const s of [-1, 1]) sweep(m('trim'), [new Vector3(0.014, 0.057, 0), new Vector3(0.03, 0.05, s * 0.012), new Vector3(0.036, 0.03, s * 0.016)].map((p) => p.applyMatrix4(at)), 0.0016, sk, { cols: 4, caps: true });
+  },
+});

@@ -1569,6 +1569,39 @@ export const STORY: Record<string, ClipDef> = {
     })(),
   },
 
+  WandCast: {
+    label: 'Cast with a wand',
+    group: 'Ranged',
+    duration: 1.7,
+    loop: false,
+    fn: (() => {
+      const wind = curve([[0, 0], [0.4, 1], [0.66, 1], [0.8, 0], [1.7, 0]]);
+      const flick = curve([[0, 0], [0.66, 0], [0.84, 1.12], [0.96, 1], [1.25, 1], [1.7, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const w = wind(t), f = flick(t), c = clamp(f, 0, 1), on = Math.max(w, c);
+        // the wand drawn up and back beside the head while its tip writes a small circle, then whipped down to
+        // point: the hips turn first and the wrist is the last to arrive. The free hand goes out behind to balance it
+        const a = t * 14;
+        // (the weight is back over the right foot before the left one comes home)
+        const back = pulse(t, 1.12, 1.3, 1.56, 1.68);
+        p.hips(-0.09 * back, -0.03 - 0.03 * w - 0.03 * c, -0.03 * w + 0.07 * f * (1 - smoothstep(1.02, 1.3, t)) - 0.08 * back, 2 * w + 5 * f, -12 * w + 12 * f, 0);
+        p.spine(-3 * w + 7 * f, -14 * w + 12 * flick(t - 0.05), 0);
+        p.head(-2 + 3 * w, 10 * w - 8 * f, 0);
+        p.arm('R', { ...REST, shrug: 6 * on });
+        const up: V3 = [0.24 + 0.03 * sin(a) * w, 0.3 + 0.03 * cos(a) * w, 0.06];
+        p.reach('R', { at: mix3(up, [0.12, 0.12, 0.52], c), space: 'body', point: 'grip', elbow: [0.8, -0.6, -0.3], mix: on });
+        p.grip('R', { up: mix3([0.25 + 0.3 * sin(a), 1, 0.1 + 0.3 * cos(a)], [0, 0.12, 1], clamp(flick(t - 0.04), 0, 1)), fwd: mix3([0, 0, 1], [0, -1, 0.1], c) });
+        p.fingers('R', 1);
+        p.arm('L', mixArm(REST, { raise: -40, swing: -30, elbow: 30, twist: 20 }, c));
+        p.fingers('L', 0.45);
+        const step = pulse(t, 0.66, 0.84, 1.3, 1.6);
+        p.foot('L', { x: 0.06, z: 0.02 + 0.16 * step, y: hopOver((t - 0.66) / 0.18, 0.05) + hopOver((t - 1.3) / 0.3, 0.04), yaw: 10 });
+        p.foot('R', { x: -0.07, z: -0.04, yaw: 14 + 14 * c, pitch: 18 * c });
+      };
+    })(),
+  },
+
   Shoot: {
     label: 'Shoot',
     group: 'Ranged',

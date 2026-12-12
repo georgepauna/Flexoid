@@ -32,6 +32,8 @@ export type PropId =
   | 'gladius' | 'javelin' | 'trident' | 'scutum' | 'amphora' | 'lyre'
   // prehistoric.ts
   | 'stoneaxe' | 'flintknife' | 'handaxe'
+  // quest.ts
+  | 'wand' | 'wizardstaff' | 'spellbook' | 'potion' | 'stone' | 'grenade' | 'revolver' | 'kiteshield' | 'firstaid' | 'purse'
   // road.ts, craft.ts
   | 'suitcase' | 'briefcase' | 'shoppingbag' | 'toolbox' | 'jerrycan' | 'umbrella' | 'sledgehammer' | 'screwdriver' | 'saw'
   // food.ts, desk.ts, play.ts, tech.ts

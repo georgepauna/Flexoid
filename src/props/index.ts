@@ -18,6 +18,7 @@ import './road';
 import './light';
 import './ancient';
 import './prehistoric';
+import './quest';
 import './play';
 import './tech';
 

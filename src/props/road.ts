@@ -10,7 +10,7 @@ import { hung } from './house';
 // (`CarryHung`). Each is built standing, its foot at 0 and its length along the fist (the builder's z), and turned by `hung`.
 
 /** A handle over the top of a load: a grip in the fist at the origin, a post down to the top at each end of it. `top` is the load's top in its standing frame, `drop` the fist's height there. */
-function grip(handle: Sink, post: Sink, sk: Skin, at: Matrix4, top: number, drop: number, hand: number, half = 0.055): void {
+export function grip(handle: Sink, post: Sink, sk: Skin, at: Matrix4, top: number, drop: number, hand: number, half = 0.055): void {
   cyl(handle, xf([0, 0, 0]), 0.0125 * hand, 0.0125 * hand, 2 * half - 0.012, sk, 8);
   for (const s of [-1, 1]) sweep(post, [new Vector3(0, drop, s * (half - 0.004)), new Vector3(0, drop - 0.004, s * half), new Vector3(0, top, s * (half + 0.006))].map((p) => p.applyMatrix4(at)), 0.0055, sk, { cols: 5 });
 }

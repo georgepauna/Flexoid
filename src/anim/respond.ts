@@ -148,6 +148,7 @@ const ROWS: Record<ClipName, Row[]> = {
 
   // from a distance
   Cast: shot(4),
+  WandCast: shot(4),
   Shoot: shot(5),
   FirePistol: shot(4),
   FireRifle: shot(6),

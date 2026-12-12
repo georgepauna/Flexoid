@@ -269,6 +269,7 @@ const ROWS: Record<ClipName, Rows> = {
   Stunned: [[0, 'dazed', { look: [0.7, 0.4], dart: 0 }], [0.5, 'dazed', { look: [-0.4, 0.7], dart: 0 }], [1, 'out', { amount: 0.5, look: [-0.7, -0.3], dart: 0 }], [1.5, 'dazed', { look: [0.4, -0.6], dart: 0 }]],
 
   // ---- from a distance ----
+  WandCast: [[0, 'focus', FIXED], [0.25, 'stern', { amount: 0.7, ease: 0.2 }], [['launch', -0.1], 'shout', { ease: 0.04 }], [['launch', 0.3], 'stern'], [1.35, 'calm']],
   Cast: [[0, 'focus', FIXED], [0.3, 'strain', { amount: 0.6, ease: 0.2 }], [['launch', -0.1], 'shout', { ease: 0.04 }], [['launch', 0.3], 'stern'], [1.5, 'calm']],
   // one breath held, and let go with the string
   Shoot: [[0, 'focus'], [['reach', 0], 'effort', { amount: 0.5 }], [1, 'focus', FIXED], [['launch', 0], 'calm', { blink: true, dart: 0 }], [['launch', 0.3], 'curious', FIXED], [2.1, 'smug', { amount: 0.6 }]],
