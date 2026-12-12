@@ -4,8 +4,8 @@ import { DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
 import { lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { themed } from './types';
-import { BACK, band, FRONT, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, piping, pleatLines, rivets, skirt, skirtLines, SkirtOpts, strokes, topLayer, torsoStrokes, underBriefs, underBriefsCovers } from './util';
-import { _n, armCover, bodice, bustLines, Fit, fitted, fittedSleeves, neckline, torsoCover, vneck } from './tops';
+import { BACK, band, FRONT, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, skirt, skirtLines, SkirtOpts, strokes, topLayer, torsoStrokes, underBriefs, underBriefsCovers } from './util';
+import { _n, armCover, bodice, bodyLines, bustLines, Fit, fitted, fittedSleeves, Line, neckline, torsoCover, vneck } from './tops';
 import { dome, gapOf, lineOf } from './hats';
 import { onHead } from './hair';
 import { legGap, shinGap } from './gear';
@@ -13,6 +13,8 @@ import { shoulderClear, topGap } from './capes';
 
 const _q = new Vector3();
 import { sleeveGap } from './gloves';
+import { coatCovers, longCoat } from './casual';
+import { buttonRow } from './modern';
 
 const registerPart = themed('historic');
 
@@ -282,6 +284,129 @@ registerPart({
   },
 });
 
+registerPart({
+  id: 'hakama',
+  slot: 'bottom',
+  label: 'Pleated wide trousers',
+  about: 'Trousers cut so wide and pleated so deep that they hang as a skirt to the ankle: knife pleats all round, a stiff board behind at the small of the back, and long ties wound round the waist and knotted at the front. A swordsman, an archer, the keeper of a shrine.',
+  walks: ['guard', 'gentry', 'learned', 'performer'],
+  channels: { main: { label: 'Cloth', color: '#2e3440' }, band: { label: 'Ties', color: '#232832' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, O = LAYER.bottom + 0.002;
+    underBriefs(c, 'main');
+    const top = t.m('belt', 0.06);
+    const shape: SkirtOpts = { top: t.sOf(top), hem: c.torn ? 0.34 : 0.1, offset: O, flare: 0.3, pleats: 10, pleatDepth: 0.034, sharp: true, cols: 60, ...OWN_THIGH, hemFn: c.ragged ? (th) => -0.03 * Math.abs(Math.sin(th * 4.5)) : undefined };
+    skirt(c, 'main', shape);
+    skirtLines(c, 'ink', shape, pleatLines(shape), [0.08, 0.95]);
+    // two legs, for all that: the cloth parts between them from the knee down
+    skirtLines(c, 'ink', shape, [FRONT, BACK], [0.5, 1], 0.018);
+    // the ties, wound twice and knotted in front with their ends hanging, and the board behind
+    band(c, 'band', 'torso', top - 0.05 / L, top + 0.004 / L, O + 0.001, 0.004);
+    strokes(c, 'ink', 'torso', O + 0.0054, [[top - 0.024 / L, top - 0.024 / L, 0, TAU]], { taper: false, width: 0.0013, n: 40 });
+    rivets(c, 'band', 'torso', top - 0.022 / L, [FRONT], O + 0.007, 0.015);
+    if (!c.torn) for (const [a, len] of [[-0.11, 0.17], [0.05, 0.13]]) skirt(c, 'band', { ...shape, theta: [FRONT + a, FRONT + a + 0.07], range: [0, len], extra: 0.005, lip: 0.002, cols: 2 });
+    patch(c, 'main', 'torso', top - 0.012 / L, top + 0.07 / L, BACK - 0.32, BACK + 0.32, O + 0.004, 0.004, 5);
+  },
+  covers: underBriefsCovers,
+});
+
+registerPart({
+  id: 'kurta',
+  slot: 'top',
+  label: 'Kurta',
+  about: 'A loose collarless shirt to the knee, slit up each side from the hem, with a buttoned placket down to the breastbone and a band of needlework round the neck, the placket, the cuffs and the hem. A weaver, a teacher, a guest at a wedding.',
+  walks: ['townsfolk', 'labourer', 'learned', 'gentry'],
+  themes: ['historic', 'modern'],
+  tags: ['skirted', 'longsleeve'],
+  channels: { main: { label: 'Cloth', color: '#e6dcc0' }, trim: { label: 'Needlework', color: '#b8862f' }, buttons: { label: 'Buttons', color: '#d9c9a0', kind: 'plastic' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.top + 0.003;
+    const neck: Line = (th) => t.m('neckBase', -0.004 - 0.035 * Math.pow(near(th, FRONT, 0.35), 1.5));
+    const { fit, shape, waist, sl } = longCoat(c, { length: c.torn ? 0.2 : 0.38, flare: 0.1, neck, O });
+    piping(c, 'trim', 'torso', (f) => [neck(f * TAU) - 0.004 / L, f * TAU], O + 0.0006, 0.004, 40, 4);
+    const top = neck(FRONT) - 0.006 / L, low = t.m('chest', -0.07);
+    ridge(c, 'trim', 'torso', low, top, FRONT, 0.035, (_k, th, tt) => fit(th, tt), 0.002, 20);
+    buttonRow(c, 'buttons', low + 0.02 / L, top - 0.02 / L, 3, FRONT, O + 0.003, 0.0045, 4);
+    bodyLines(c, 'ink', fit, waist + 0.02 / L, { front: 0 });
+    skirtLines(c, 'ink', shape, [0, Math.PI], [0.4, 1], 0.014);
+    skirtLines(c, 'ink', shape, [FRONT - 1.0, FRONT + 1.0, BACK], [0.15, 0.9]);
+    if (!c.ragged) skirt(c, 'trim', { ...shape, range: [0.95, 0.99], extra: 0.0016, lip: 0 });
+    c.sides((side) => {
+      const tube = c.tube('arm', side), w = arm.m('wrist', -0.012);
+      band(c, 'trim', tube, w - 0.03 / AL, w + 0.002 / AL, sl(0, w) + 0.0004, 0.0024);
+    });
+  },
+  covers: coatCovers,
+});
+
+registerPart({
+  id: 'deel',
+  slot: 'top',
+  label: 'Wrap coat with a sash',
+  about: 'A long coat of the grasslands: its front wraps far over to the right and shuts at the collarbone, under the arm and on down the side with loops and knots; a standing collar, deep cuffs and all its edges are faced in a second colour, and a broad bright sash is wound round the waist. A herder, a rider, a wrestler on a feast day.',
+  walks: ['labourer', 'traveller', 'guard', 'townsfolk'],
+  tags: ['outer', 'skirted', 'thicksleeves'],
+  channels: { main: { label: 'Coat', color: '#3a5a8a' }, trim: { label: 'Facings', color: '#d9b84a' }, sash: { label: 'Sash', color: '#c8642a' }, buttons: { label: 'Knots', color: '#e6dfcc' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer - 0.001;
+    const nk = t.m('neckBase', 0.004), neck: Line = () => nk;
+    const { fit, shape, waist, sl } = longCoat(c, { length: c.torn ? 0.36 : 0.56, flare: 0.16, neck, O });
+    band(c, 'trim', 'torso', nk - 0.006 / L, nk + 0.03 / L, O + 0.001, 0.003, { theta: [FRONT + 0.12, FRONT + TAU - 0.12], cols: 30 });
+    // the edge of the overlap: from the throat across the chest to under the right arm, and down the side to the hem
+    const E = Math.PI - 0.28, ch = t.m('chest', -0.075);
+    piping(c, 'trim', 'torso', (f) => [lerp(nk - 0.012 / L, ch, Math.pow(f, 0.7)), lerp(FRONT, E, f)], O + 0.0012, 0.0048, 24, 4);
+    piping(c, 'trim', 'torso', (f) => [lerp(ch, waist, f), E], O + 0.0012, 0.0048, 8, 4);
+    skirt(c, 'trim', { ...shape, theta: [E - 0.035, E + 0.035], range: [0, 0.97], extra: 0.003, lip: 0, cols: 2 });
+    if (!c.torn) skirt(c, 'trim', { ...shape, range: [0.95, 0.99], extra: 0.002, lip: 0 });
+    rivets(c, 'buttons', 'torso', nk - 0.022 / L, [FRONT + 0.07], O + 0.005, 0.0062);
+    rivets(c, 'buttons', 'torso', ch + 0.005 / L, [E - 0.09], O + 0.005, 0.0062);
+    if (!c.ragged) rivets(c, 'buttons', 'torso', lerp(ch, waist, 0.5), [E - 0.06], O + 0.005, 0.0062);
+    // the sash: wound twice, tucked in at the left hip with an end hanging
+    band(c, 'sash', 'torso', t.m('waist', -0.065), t.m('waist', 0.03), O + 0.002, 0.006);
+    strokes(c, 'ink', 'torso', O + 0.0084, [[t.m('waist', -0.018), t.m('waist', -0.014), 0, TAU]], { taper: false, width: 0.0014, n: 40 });
+    if (!c.torn) skirt(c, 'sash', { ...shape, theta: [0.24, 0.38], range: [0, 0.2], extra: 0.006, lip: 0.002, cols: 2 });
+    bodyLines(c, 'ink', fit, waist + 0.02 / L, { front: 0 });
+    skirtLines(c, 'ink', shape, [BACK, FRONT + 1.3, FRONT - 0.5], [0.12, 0.92]);
+    c.sides((side) => {
+      const tube = c.tube('arm', side), w = arm.m('wrist', -0.012);
+      band(c, 'trim', tube, w - 0.09 / AL, w + 0.002 / AL, sl(0, w) + 0.0004, 0.0034);
+    });
+  },
+  covers: coatCovers,
+});
+
+registerPart({
+  id: 'changshan',
+  slot: 'top',
+  label: 'Long gown, fastened at the side',
+  about: 'A long narrow gown with a standing collar: it shuts from the throat across to under the right arm and on down the side with knotted loops, is slit at each side from the knee and has plain narrow sleeves. A scholar, a shopkeeper, a magistrate\'s clerk.',
+  walks: ['learned', 'townsfolk', 'gentry'],
+  tags: ['skirted', 'longsleeve'],
+  channels: { main: { label: 'Gown', color: '#2f4a5a' }, trim: { label: 'Collar & piping', color: '#1c2c36' }, buttons: { label: 'Knots', color: '#c9a44a' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.top + 0.004;
+    const nk = t.m('neckBase', 0.004), neck: Line = () => nk;
+    const { fit, shape, waist, sl } = longCoat(c, { length: c.torn ? 0.48 : 0.76, flare: 0.07, neck, O });
+    band(c, 'trim', 'torso', nk - 0.006 / L, nk + 0.032 / L, O + 0.001, 0.0028, { theta: [FRONT + 0.08, FRONT + TAU - 0.08], cols: 30 });
+    const E = Math.PI - 0.3, ch = t.m('chest', -0.07);
+    const edge = (f: number): [number, number] => [lerp(nk - 0.012 / L, ch, Math.pow(f, 0.6)), lerp(FRONT, E, f)];
+    piping(c, 'trim', 'torso', edge, O + 0.001, 0.0026, 24, 4);
+    piping(c, 'trim', 'torso', (f) => [lerp(ch, waist, f), E], O + 0.001, 0.0026, 8, 4);
+    skirt(c, 'trim', { ...shape, theta: [E - 0.016, E + 0.016], range: [0, 0.55], extra: 0.0024, lip: 0, cols: 2 });
+    // the knots: at the throat, along the edge, and on down the side
+    for (const f of c.ragged ? [0, 0.55] : [0, 0.55, 1]) rivets(c, 'buttons', 'torso', edge(f)[0] - 0.004 / L, [edge(f)[1] + (f ? -0.07 : 0.06)], O + 0.004, 0.0052);
+    rivets(c, 'buttons', 'torso', lerp(ch, waist, 0.6), [E - 0.05], O + 0.004, 0.0052);
+    bodyLines(c, 'ink', fit, waist + 0.02 / L, { front: 0 });
+    skirtLines(c, 'ink', shape, [0, Math.PI], [0.6, 1], 0.014);
+    skirtLines(c, 'ink', shape, [BACK, FRONT + 0.9, FRONT - 0.3], [0.12, 0.92]);
+    c.sides((side) => {
+      const tube = c.tube('arm', side), w = arm.m('wrist', -0.012);
+      strokes(c, 'ink', tube, (th, tt) => sl(th, tt) + 0.0004, [[w - 0.035 / AL, w - 0.035 / AL, 0, TAU]], { taper: false, width: 0.0013, n: 16 });
+    });
+  },
+  covers: coatCovers,
+});
+
 /** People of the eastern islands. */
 registerPart({
   id: 'thawb',
@@ -401,7 +526,7 @@ export const NATIONS_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#cf9f78', hair: '#1c1612', eyes: '#2e2018' },
     face: { brows: 'thin', eyes: 'narrow', mouth: 'neutral', stubble: 'heavy', lines: 'light' },
     condition: 'worn',
-    parts: { hair: 'ponytail', hat: 'kasa', top: { id: 'kimono', colors: { main: '#4a4f56' } }, bottom: { id: 'trousers', colors: { main: '#2e3238' } }, boots: 'sandals', hip: 'scabbard', belt: 'sash' },
+    parts: { hair: 'ponytail', hat: 'kasa', top: { id: 'kimono', colors: { main: '#4a4f56' } }, bottom: 'hakama', boots: 'sandals', hip: 'scabbard', belt: 'sash' },
   },
   // was in the room the whole time
   Shinobi: {
@@ -448,5 +573,30 @@ export const NATIONS_PRESETS: Record<string, FlexoidConfig> = {
     face: { brows: 'thick', mouth: 'neutral', stubble: 'light' },
     condition: 'worn',
     parts: { hair: 'short', beard: 'moustache', hat: 'sombrero', top: { id: 'vest', colors: { main: '#3a2a1e', shirt: '#e6dcc0' } }, bottom: { id: 'trousers', colors: { main: '#4a3a2c' } }, boots: 'cowboy', legs: 'chaps', neck: { id: 'bandana', colors: { main: '#a3262a' } }, belt: 'gunbelt', cape: 'poncho' },
+  },
+  // knows every animal of four hundred by its walk
+  Herder: {
+    features: 'broad',
+    build: 'athletic',
+    colors: { skin: '#c9966a', hair: '#16110e', eyes: '#3a2618' },
+    face: { brows: 'thick', eyes: 'narrow', mouth: 'smile', lines: 'light' },
+    condition: 'worn',
+    parts: { hair: 'short', hat: 'ushanka', top: 'deel', bottom: { id: 'trousers', colors: { main: '#3a3026' } }, boots: 'fur' },
+  },
+  // has failed the examination twice, and teaches those who will pass it
+  Scholar: {
+    features: 'long',
+    build: 'slight',
+    colors: { skin: '#e0b98c', hair: '#16110e', eyes: '#3a2618' },
+    face: { brows: 'thin', eyes: 'narrow', mouth: 'neutral', lines: 'light' },
+    parts: { hair: 'bun', beard: 'goatee', glasses: 'round', top: 'changshan', bottom: { id: 'trousers', colors: { main: '#1c2c36' } }, boots: 'lowshoes' },
+  },
+  // eleven vats, and hands that are never one colour
+  Dyer: {
+    features: 'round',
+    build: 'average',
+    colors: { skin: '#8a5a3c', hair: '#16110e', eyes: '#3a2618' },
+    face: { brows: 'thick', mouth: 'smile', stubble: 'light' },
+    parts: { hair: 'short', beard: 'moustache', hat: 'turban', top: 'kurta', bottom: { id: 'trousers', colors: { main: '#e6dcc0' } }, boots: 'lowshoes' },
   },
 };
