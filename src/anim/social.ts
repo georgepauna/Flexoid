@@ -520,7 +520,7 @@ export const SOCIAL: Record<string, ClipDef> = {
       p.arm('R', { ...REST, wrist: [20 * bite, 0, 0] });
       p.reach('R', { at: [0.0, -0.09, 0.3], elbow: [0.7, -1, 0], roll: -40 });
       // what the fist holds reaches 20 cm past the thumb: that end goes to the mouth, the fist stays off to the side of the chin
-      p.reach('R', { at: [0.15, -0.07, 0.1], space: 'mouth', point: 'grip', elbow: [0.7, -1, 0], mix: bite });
+      p.reachOver('R', { at: [0.15, -0.07, 0.1], space: 'mouth', point: 'grip', elbow: [0.7, -1, 0], mix: bite });
       p.fingers('L', 0.3).fingers('R', 0.7);
       p.grip('L', { up: [0, 1, 0], fwd: [0, 0, 1] }); // the bowl kept level
       p.grip('R', { up: [0.75, 0.35, -0.5], fwd: [0, 0.5, 1], lead: 'up', mix: bite });

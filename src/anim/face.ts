@@ -60,6 +60,9 @@ const ROWS: Record<ClipName, Rows> = {
   StandUp: [[0, 'calm'], [0.25, 'focus', { amount: 0.5, look: DOWN }], [0.6, 'effort', { amount: 0.4 }], [1.2, 'breath'], [1.5, 'calm']],
   Sit: over(3, [0, 'calm'], [0.5, 'curious', { look: [-0.7, 0.1], amount: 0.6 }], [0.75, 'calm'], [1.4, 'smile', { amount: 0.5 }], [2, 'bored', { amount: 0.7 }], [2.6, 'calm', { look: [0.5, -0.3] }]),
   Crouch: over(2, [0, 'wary', { dart: 2 }], [0.5, 'focus', { look: [0.7, 0.1] }], [0.9, 'wary'], [1.4, 'focus', { look: [-0.7, 0.1] }]),
+  KneelBoth: over(2, [0, 'calm', { look: [0, -0.4] }], [0.6, 'peace', { ease: 0.6 }], [1.2, 'calm', { look: [0.2, 0.1], ease: 0.4 }], [1.64, 'sad', { amount: 0.4, look: [0, -0.5], ease: 0.6 }]),
+  Squat: over(2, [0, 'calm', { look: [0.6, 0] }], [0.48, 'curious', { amount: 0.5, look: [0.7, 0.1] }], [1, 'bored', { amount: 0.5, look: [-0.5, -0.1] }], [1.48, 'calm', { look: [-0.6, 0.1], blink: true }]),
+  Wash: [[0, 'calm', { look: [0, -0.6] }], [0.9, 'focus', { amount: 0.5, look: [0, -0.8] }], [2.2, 'asleep', { amount: 0.9, ease: 0.15 }], [2.8, 'puff', { amount: 0.6 }], [3.2, 'asleep', { amount: 0.9, ease: 0.1 }], [4.1, 'breath', { ease: 0.2 }], [4.7, 'calm', { blink: true }]],
   Kneel: over(2, [0, 'calm', { look: DOWN }], [0.6, 'peace', { ease: 0.5 }], [1.3, 'calm', { look: [0, -0.4], ease: 0.3 }], [1.7, 'kind', { amount: 0.6, look: DOWN }]),
   Sleep: over(3, [0, 'asleep'], [1.2, 'peace', { ease: 1 }], [2, 'asleep', { ease: 1 }], [2.6, 'out', { amount: 0.5, ease: 0.8 }]),
   // awake on its back: the eyes go about the ceiling and come back
@@ -82,7 +85,7 @@ const ROWS: Record<ClipName, Rows> = {
   Run: over(8, [0, 'breath'], [1.5, 'effort', { amount: 0.5 }], [2.5, 'puff'], [3.5, 'breath'], [4.5, 'focus'], [5.5, 'puff'], [6.5, 'effort', { amount: 0.6 }]),
   Sprint: over(8, [0, 'effort'], [2, 'strain', { amount: 0.8 }], [3, 'puff'], [4, 'effort'], [5.5, 'shout', { amount: 0.5 }], [6.3, 'strain', { amount: 0.7 }], [7.2, 'puff']),
   March: over(2, [0, 'stern', { amount: 0.6, dart: 0 }], [1, 'focus', { amount: 0.4, dart: 0 }]),
-  Stroll: over(2, [0, 'calm', { look: [0.7, 0.05] }], [1.3, 'curious', { amount: 0.5, look: [0.8, 0.15] }], [2.4, 'smile', { amount: 0.4 }], [3.4, 'calm', { look: [-0.7, 0.05] }], [4.6, 'whistle', { amount: 0.5, look: [-0.5, 0.2] }], [5.6, 'calm', { blink: true }]),
+  Stroll: over(2, [0, 'calm', { look: [0.7, 0.05] }], [0.4, 'curious', { amount: 0.5, look: [0.8, 0.15] }], [0.75, 'smile', { amount: 0.4 }], [1.06, 'calm', { look: [-0.7, 0.05] }], [1.44, 'whistle', { amount: 0.5, look: [-0.5, 0.2] }], [1.75, 'calm', { blink: true }]),
   Sneak: over(4, [0, 'wary', { look: [0.8, 0], dart: 2 }], [1, 'wary', { look: [-0.8, 0], dart: 2 }], [1.9, 'focus', FIXED], [2.6, 'fear', { amount: 0.45, look: [0.6, 0.2] }], [3, 'wary', { look: [0.5, -0.4] }], [3.6, 'focus']),
   Push: over(4, [0, 'effort'], [1, 'strain'], [2, 'puff'], [2.6, 'effort'], [3.4, 'strain', { amount: 0.8 }]),
   Pull: over(4, [0, 'strain', { amount: 0.8 }], [1, 'effort'], [1.8, 'puff'], [2.5, 'strain'], [3.4, 'breath']),

@@ -58,7 +58,7 @@ const shot = (apart: number) => at(apart, struck('Hit'), struck('Knockdown'), st
 
 const ROWS: Record<ClipName, Row[]> = {
   // standing about, getting about: nobody else is needed
-  TPose: [], Idle: [], Sit: [], Crouch: [], Kneel: [], Sleep: [], Lie: [], SitGround: [], Lean: [], ArmsCrossed: [], HandsOnHips: [], Wait: [], Stretch: [], Meditate: [], Stand: [], StandEasy: [], HandsClasped: [], SitDown: [], StandUp: [],
+  TPose: [], Idle: [], Sit: [], Crouch: [], Kneel: [], KneelBoth: [], Squat: [], Wash: [], Sleep: [], Lie: [], SitGround: [], Lean: [], ArmsCrossed: [], HandsOnHips: [], Wait: [], Stretch: [], Meditate: [], Stand: [], StandEasy: [], HandsClasped: [], SitDown: [], StandUp: [],
   Walk: [], Jog: [], Run: [], Sneak: [], Push: [], Carry: [], WalkBack: [], StrafeLeft: [], StrafeRight: [], Sprint: [], TurnLeft: [], TurnRight: [], Limp: [], Pull: [], Shamble: [], March: [], Stroll: [],
   Jump: [], Hop: [], Leap: [], Bound: [], Climb: [], Fall: [], Dodge: [], Land: [], Roll: [], Slide: [], Crawl: [], Swim: [], Tread: [], Hang: [], Mantle: [], ClimbUp: [], Vault: [], Flip: [], Fly: [],
 

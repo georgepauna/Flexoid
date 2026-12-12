@@ -181,6 +181,49 @@ export const STORY: Record<string, ClipDef> = {
     },
   },
 
+  KneelBoth: {
+    label: 'Kneel on both knees',
+    group: 'Basics',
+    duration: 5,
+    loop: true,
+    fn: (p, _t, u) => {
+      const b = sin(u * TAU * 2), s = sin(u * TAU);
+      // both knees down and the thighs upright, the toes tucked under; the hands lie on the thighs and the head is a little bowed
+      p.hips(0.004 * s, -0.5 - 0.004 * b, 0.02, 3, 0, 0);
+      p.spine(2 - 1.5 * b, 0, 0.5 * s);
+      p.head(10 + 0.8 * b, 2 * s, 0);
+      for (const side of ['L', 'R'] as const) {
+        p.arm(side, { ...REST, wrist: [-14, 0, 0], shrug: 1.2 * b });
+        p.reach(side, { at: [0.105, -0.17, 0.13], space: 'hips', elbow: [0.7, -1, -0.5], roll: -70 });
+      }
+      p.fingers('both', 0.25);
+      p.foot('L', { x: 0.085, z: -0.65, pitch: 75, yaw: -3 });
+      p.foot('R', { x: -0.085, z: -0.65, pitch: 75, yaw: -3 });
+    },
+  },
+
+  Squat: {
+    label: 'Squat on the heels',
+    group: 'Basics',
+    duration: 5,
+    loop: true,
+    fn: (p, _t, u) => {
+      const b = sin(u * TAU * 2), look = sin(u * TAU), lead = sin(u * TAU + 0.4);
+      // right down with the heels on the ground and the knees wide: the trunk forward between them to keep the weight over
+      // the feet, the forearms across the knees and the hands hanging. A rest by the road, a talk at a fire
+      p.hips(0.008 * look, -0.63 - 0.005 * b, -0.17, 30, 2 * look, 0);
+      p.spine(14 - 1.5 * b, 6 * look, 0);
+      p.head(-34, 22 * lead, 0);
+      for (const side of ['L', 'R'] as const) {
+        p.arm(side, { ...REST, wrist: [26, 0, 0], shrug: 2 + b });
+        p.reach(side, { at: [0.15, 0.12 + 0.002 * b, 0.5], space: 'hips', elbow: [1, -0.5, 0.1], roll: -30 });
+      }
+      p.fingers('both', 0.3);
+      p.foot('L', { x: 0.17, z: 0.04, yaw: 32 });
+      p.foot('R', { x: -0.17, z: 0.04, yaw: 32 });
+    },
+  },
+
   Sleep: {
     label: 'Sleep',
     group: 'Basics',
@@ -1227,6 +1270,33 @@ export const STORY: Record<string, ClipDef> = {
       p.foot('L', { x: 0.08, z: 0.02, yaw: 14 });
       p.foot('R', { x: -0.08, z: -0.02, yaw: 14 });
     },
+  },
+
+  Wash: {
+    label: 'Wash hands and face',
+    group: 'Act',
+    duration: 5.4,
+    loop: false,
+    fn: (() => {
+      // bent over a basin at the height of the belt: the hands rubbed in the water, brought up full to the face twice, and shaken off
+      const bend = curve([[0, 0], [0.75, 1], [4.3, 1], [5.4, 0]]);
+      const up = curve([[0, 0], [1.9, 0], [2.45, 1], [2.8, 0.7], [3.15, 1], [3.55, 0.9], [4.15, 0], [5.4, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const k = clamp(bend(t), 0, 1), lead = clamp(bend(t + 0.12), 0, 1), f = clamp(up(t), 0, 1), late = clamp(up(t - 0.08), 0, 1);
+        const rub = sin(t * 9) * (1 - f) * k, scrub = sin(t * 11) * f, shake = pulse(t, 4.25, 4.4, 4.8, 5.05) * sin(t * 28);
+        p.hips(0, -0.035 * k, -0.075 * lead, 15 * lead, 0, 0);
+        weigh(p, 0.12 * lead);
+        p.spine(24 * k - 9 * late, 0, 0);
+        p.head(12 * k + 12 * late, 0, 0);
+        for (const [side, sg] of [['L', 1], ['R', -1]] as const) {
+          p.arm(side, { ...REST, wrist: [-18 * k + 16 * shake, 0, 0] });
+          p.reach(side, { at: [0.062 + 0.008 * sg * rub, 0.1, 0.37 + 0.022 * sg * rub], space: 'hips', elbow: [0.35, -1, -0.2], roll: -20, mix: k });
+          p.reachOver(side, { at: [0.088, 0.03 + 0.022 * scrub, 0.075], space: 'mouth', elbow: [1, -0.8, 0.1], roll: 30, mix: f });
+          p.fingers(side, lerp(0.45, 0.12, Math.max(f, 0.6 * k)));
+        }
+      };
+    })(),
   },
 
   Pray: {
