@@ -4,6 +4,7 @@ import { Sink, sweep } from '../core/builder';
 import { DEG } from '../core/math';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
 import { arc, cut, EDGE, reg, rod } from './base';
+import { bail, hung } from './house';
 
 // The things of field, forest, mine and water: what is felled, dug, hewn, caught and watered with.
 
@@ -314,4 +315,30 @@ reg({
     // the shaft runs on down the blade as a rib
     for (const z of [0.004, -0.004]) rod(m('handle'), sk, 0.004, -B - 0.12, -B + 0.27, { r1: r, segs: 6, z, flat: 0.5 });
   },
+});
+
+reg({
+  id: 'seedbag',
+  label: 'Seed bag',
+  about: 'A sower\'s bag of sackcloth hung from the fist by a short strap over its open mouth, heaped with seed corn: it hangs to +Z, 30 cm from the fist to its foot, 20 cm across. The seed is a mesh of its own (`seedbag_seed`). `Sow` (preferred) has it in the left hand; `CarryHung`.',
+  kind: 'load',
+  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Sackcloth', color: '#b59a6a', kind: 'felt' }, trim: { label: 'Strap & hem', color: '#6e5a3c', kind: 'straw' }, seed: { label: 'Seed', color: '#d9b45a', kind: 'felt' } },
+  grip: 'handle',
+  hangs: true,
+  build({ m, sk, hand, worn }) {
+    const H = 0.2, RISE = 0.1, DROP = H + RISE, at = hung(DROP);
+    // a bag that sags: fullest low down, creased in eight, its mouth rolled over
+    const sag = (q: Vector3, a: number) => {
+      const k = 1 + 0.045 * Math.cos(a * 8) * Math.min(1, q.y / 0.05);
+      (q.x *= k), (q.z *= k);
+    };
+    lathe(m('main'), [[0, 0], [0.06, 0.004], [0.098, 0.045], [0.102, 0.1], [0.09, H], [0.082, H], [0.092, 0.1], [0.088, 0.05], [0, 0.03]], at, sk, { cols: 16, warp: sag });
+    lathe(m('trim'), [[0.082, H - 0.012], [0.095, H - 0.008], [0.095, H + 0.004], [0.082, H + 0.006]], at, sk, { cols: 16 });
+    lathe(m('seed'), [[0, H - (worn >= 2 ? 0.05 : 0.015)], [0.05, H - (worn >= 2 ? 0.055 : 0.022)], [0.084, H - 0.05]], at, sk, { cols: 12 });
+    if (worn >= 2) box(m('trim'), at.clone().multiply(xf([0.1, 0.07, 0], [0, 0, 0.1])), [0.004, 0.05, 0.045], sk); // a patch on a bag that has been mended
+    sweep(m('trim'), bail(0.088, RISE), (): [number, number] => [0.003, 0.011], sk, { cols: 4 });
+    cyl(m('trim'), xf(), 0.009 * hand, 0.009 * hand, 0.06, sk, 6);
+  },
+  spots: () => ({ foot: [0, 0, 0.3], up: [0, 0, -1] }),
 });

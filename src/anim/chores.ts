@@ -507,6 +507,67 @@ export const CHORES: Record<string, ClipDef> = {
     })(),
   },
 
+  Paint: {
+    label: 'Paint a wall',
+    group: 'Work',
+    duration: 4.4,
+    loop: true,
+    fn: (() => {
+      // the can hangs from the left fist and is brought up a hand for the brush, which goes down into it, is wiped on
+      // the rim and laid on the wall half a metre ahead: three long strokes, up, down and up, each a brush further right
+      const dip = curve([[0, 0], [0.09, 1], [0.15, 1], [0.19, 0.8], [0.3, 0], [0.9, 0], [1, 0]], true);
+      const high = curve([[0, 0.2], [0.3, 0], [0.46, 1], [0.52, 1], [0.68, 0], [0.72, 0], [0.88, 1], [0.92, 0.9], [1, 0.2]], true);
+      const across = curve([[0, 0], [0.3, 0], [0.5, 0.1], [0.7, 0.5], [0.9, 1], [1, 0]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const d = dip(u), h = high(u), x = across(u), big = tall(p);
+        p.hips(0.02 - 0.03 * x * (1 - d), -0.03 - 0.02 * d + 0.012 * h * (1 - d), -0.02, 3 + 5 * d - 3 * h * (1 - d), 4 - 8 * x * (1 - d) + 6 * d, 0);
+        weigh(p, lerp(-0.25, 0.3, d));
+        p.spine(5 + 9 * d - 7 * h * (1 - d) - 2 * big, 6 * d - 8 * x * (1 - d), 0);
+        p.head(lerp(-10 * h + 4, 26, d), lerp(-8 * x, 12, d), 0);
+        p.arm('L', { ...REST, shrug: 2 + 3 * d });
+        p.reach('L', { at: at('L', [0.2, 0.84 + 0.1 * d, 0.2], p.size), space: 'world', point: 'grip', elbow: [0.9, -0.4, -0.5], roll: -20 });
+        p.grip('L', { fwd: [0, -1, 0], up: [0, 0, 1], lead: 'fwd' });
+        p.arm('R', { ...REST, shrug: 3 + 5 * h * (1 - d) });
+        // over the can the hairs point down into it; on the wall they point up and at it, and lean the way the stroke comes from
+        const wall: V3 = [-0.06 - 0.26 * x, 1.0 + 0.58 * h, 0.4], can: V3 = [0.13, 1.06 - 0.03 * pulse(u, 0.06, 0.1, 0.14, 0.2), 0.29];
+        p.reach('R', { at: at('R', mix3(wall, can, d), p.size), space: 'world', point: 'grip', elbow: [0.8, -0.5, -0.5], roll: -10 });
+        const lean = late1(high, u, 0.02) - late1(high, u, -0.02);
+        p.grip('R', { up: mix3([0, 0.72 - 0.6 * lean, 0.66], [0.3, -0.9, -0.38], d), fwd: mix3([0, -0.66, 0.72], [0, -0.38, 0.9], d) });
+        p.fingers('both', 1);
+        p.foot('L', { x: 0.13, z: 0.1, yaw: 14 });
+        p.foot('R', { x: -0.13, z: -0.06, yaw: 18 });
+      };
+    })(),
+  },
+
+  Sow: {
+    label: 'Sow seed',
+    group: 'Work',
+    duration: 2.4,
+    loop: true,
+    fn: (() => {
+      // the bag hangs from the left fist before the hip; the right hand goes into it, comes out shut on a handful,
+      // is carried back to the left side and flung out flat in a wide sweep to the right, opening as it goes
+      const dip = curve([[0, 0], [0.12, 1], [0.2, 1], [0.34, 0], [0.9, 0], [1, 0]], true);
+      const cast = curve([[0, 0], [0.3, 0], [0.4, 0.06], [0.58, 0.9], [0.68, 1], [0.84, 0.5], [1, 0]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const d = dip(u), k = cast(u), open = pulse(u, 0.46, 0.56, 0.8, 0.92), a = lerp(0.85, -1.3, k);
+        p.hips(0, -0.02 - 0.012 * d, 0, 3 + 2 * d, 10 * (1 - k) * (1 - d) - 14 * k, 0);
+        p.spine(4 + 5 * d, 12 * (1 - k) * (1 - d) - 18 * k + 4 * d, -2 * k);
+        p.head(lerp(0, 20, d), lerp(-16 * k, 14, d), 0);
+        p.arm('L', { ...REST, shrug: 3 });
+        p.reach('L', { at: at('L', [0.21, 1.0, 0.19], p.size), space: 'world', point: 'grip', elbow: [0.9, -0.4, -0.5], roll: -20 });
+        p.grip('L', { fwd: [0, -1, 0], up: [0, 0, 1], lead: 'fwd' });
+        p.arm('R', { ...REST, shrug: 2 + 3 * k });
+        const sweep: V3 = [-0.19 + 0.5 * Math.sin(a), 1.04 + 0.14 * k, 0.04 + 0.5 * Math.cos(a)];
+        p.reach('R', { at: at('R', mix3(sweep, [0.14, 0.99, 0.27], d), p.size), space: 'world', point: 'grip', elbow: [0.7, -0.7, -0.2], roll: lerp(-50, 10, k) });
+        p.fingers('L', 1).fingers('R', lerp(0.85, 0.1, open));
+        p.foot('L', { x: 0.11, z: 0.08, yaw: 12 });
+        p.foot('R', { x: -0.11, z: -0.06, yaw: 14 });
+      };
+    })(),
+  },
+
   Wipe: {
     label: 'Wipe',
     group: 'Work',

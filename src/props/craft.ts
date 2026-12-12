@@ -1,9 +1,10 @@
 import { Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import { DEG } from '../core/math';
-import { box, cyl, xf } from '../core/prims';
+import { box, cyl, lathe, xf } from '../core/prims';
 import { cut, EDGE, reg, rod } from './base';
 import { collar, haft } from './field';
+import { bail, hung } from './house';
 
 // The crafts and the building site: what is made, mended and broken up with.
 
@@ -124,4 +125,46 @@ reg({
     // the hairs, drawn to a point (splayed on a brush that was left standing on them)
     rod(m('paint'), sk, worn >= 2 ? 0.004 : 0.0008, -0.052, -0.03, { r1: 0.0044, segs: 6 });
   },
+});
+
+reg({
+  id: 'wallbrush',
+  label: 'Wall brush',
+  about: 'A flat brush a hand wide for walls, doors and fences: a wooden handle in the fist, a tin band, and a block of hairs out past the thumb, 19 cm in all and loaded with paint; its broad face to the grip\'s +Z. `Paint` (preferred).',
+  kind: 'tool',
+  channels: { main: { label: 'Handle', color: '#b88a4a', kind: 'plastic' }, trim: { label: 'Band', color: '#9aa1a6', kind: 'metal' }, paint: { label: 'Hairs & paint', color: '#d8d2c0', kind: 'felt' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    rod(m('main'), sk, 0.012 * hand, -0.055, 0.06, { r1: 0.014 * hand, segs: 8 });
+    box(m('main'), xf([0, 0.07, 0]), [0.07, 0.03, 0.02], sk);
+    box(m('trim'), xf([0, 0.098, 0]), [0.088, 0.03, 0.024], sk);
+    // the hairs, in three locks so that they read as hairs (worn short and splayed on an old brush)
+    const len = worn >= 2 ? 0.055 : 0.075;
+    for (const i of [-1, 0, 1]) box(m('paint'), xf([i * 0.028, 0.112 + len / 2, 0], [0, 0, i * (worn >= 2 ? -0.1 : -0.02)]), [0.027, len + (i ? 0 : 0.006), 0.018], sk);
+  },
+});
+
+reg({
+  id: 'paintcan',
+  label: 'Paint can',
+  about: 'A tin of paint hung from the fist by its wire bail: it hangs to +Z, 27 cm from the fist to its foot, 17 cm across, a paper label round it and runs of paint down its side. The paint in it is a mesh of its own (`paintcan_paint`). `Paint` (preferred) has it in the left hand; `CarryHung`.',
+  kind: 'vessel',
+  ages: ['historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Tin', color: '#aab2b8', kind: 'metal' }, label: { label: 'Label', color: '#e6dcc0', kind: 'felt' }, paint: { label: 'Paint', color: '#d8d2c0', kind: 'plastic' } },
+  grip: 'handle',
+  hangs: true,
+  build({ m, sk, hand, worn }) {
+    const H = 0.17, R = 0.084, RISE = 0.1, DROP = H + RISE, at = hung(DROP);
+    lathe(m('main'), [[0, 0], [R, 0], [R, H], [R - 0.008, H], [R - 0.01, 0.014], [0, 0.014]], at, sk, { cols: 18 });
+    for (const y of [0.004, H - 0.01]) lathe(m('main'), [[R + 0.0005, y - 0.004], [R + 0.004, y], [R + 0.0005, y + 0.006]], at, sk, { cols: 18 });
+    lathe(m('label'), [[R + 0.0012, 0.03], [R + 0.0012, H - 0.035]], at, sk, { cols: 18 });
+    lathe(m('paint'), [[0, H - 0.03], [R - 0.009, H - 0.03]], at, sk, { cols: 14 });
+    // what has run over the rim and down the side (more of it on a can that has seen some walls)
+    for (const [a, l] of ([[0.6, 0.07], [2.4, 0.045], [4.1, 0.1], [5.2, 0.05]] as const).slice(0, worn >= 2 ? 4 : 2)) {
+      sweep(m('paint'), [0, 0.5, 1].map((f) => new Vector3(Math.cos(a) * (R + 0.002), H + 0.002 - l * f, Math.sin(a) * (R + 0.002)).applyMatrix4(at)), (f) => 0.006 * (1 - 0.5 * f), sk, { cols: 5, caps: true });
+    }
+    sweep(m('main'), bail(R + 0.003, RISE), 0.0024, sk, { cols: 5 });
+    cyl(m('main'), xf(), 0.008 * hand, 0.008 * hand, 0.07, sk, 6);
+  },
+  spots: () => ({ foot: [0, 0, 0.27], up: [0, 0, -1] }),
 });
