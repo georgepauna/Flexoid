@@ -290,3 +290,17 @@ reg({
     ball(m('bite'), xf(worn >= 2 ? [0.02, 0.2, 0.022] : [0, 0.253, 0.004], [0, 0, 0], worn >= 2 ? [0.02, 0.026, 0.016] : [0.012, 0.006, 0.012]), sk, { rows: 4, cols: 8 });
   },
 });
+
+reg({
+  id: 'fork',
+  label: 'Fork',
+  about: 'A table fork of four tines, held as the `spoon` is: the handle in the fist, the tines 23 cm out past the thumb, where a mouth takes what is on them (one tine bent on a fork that is torn). `Eat`.',
+  kind: 'food',
+  channels: { main: { label: 'Metal', color: '#b9bec4', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    rod(m('main'), sk, 0.0065 * hand, -0.07, 0.2, { r1: 0.0042, flat: 0.6 });
+    box(m('main'), xf([0, 0.208, 0.002]), [0.024, 0.02, 0.003], sk);
+    for (let i = 0; i < 4; i++) box(m('main'), xf([(i - 1.5) * 0.0064, 0.236, 0.003], [worn >= 3 && i === 0 ? -0.5 : -0.12, 0, 0]), [0.003, 0.04, 0.0026], sk);
+  },
+});

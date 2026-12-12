@@ -1,4 +1,5 @@
 import { Matrix4, Vector3 } from 'three';
+import { DEG } from '../core/math';
 import { box, cyl, xf } from '../core/prims';
 import { reg } from './base';
 
@@ -77,5 +78,25 @@ reg({
     box(m('trim'), lie.clone().multiply(xf([0.03, 0.012, 0])), [0.003, 0.034, 0.012], sk);
     if (worn < 3) box(m('glow'), lie.clone().multiply(xf([0.018, 0.05, 0.0145])), [0.007, 0.007, 0.0015], sk);
     else box(m('glow'), lie.clone().multiply(xf([0.018, 0.05, 0.0135])), [0.004, 0.004, 0.0015], sk);
+  },
+});
+
+reg({
+  id: 'multitool',
+  label: 'Multitool',
+  about: 'A folding tool opened out as pliers: two flat steel handles in the fist with the edges of the folded blades along them, needle jaws 12 cm past the thumb, and one short blade left unfolded at the butt. `Repair`.',
+  kind: 'tool',
+  ages: ['modern', 'scifi', 'wasteland'],
+  channels: { main: { label: 'Steel', color: '#9aa2a8', kind: 'metal' }, trim: { label: 'Blades', color: '#5d656b', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const w = 0.011 * hand;
+    for (const s of [-1, 1]) {
+      box(m('main'), xf([0, -0.012, s * 0.0105], [s * -0.07, 0, 0]), [w * 1.5, 0.105, 0.009], sk);
+      box(m('trim'), xf([0, -0.012, s * 0.0155], [s * -0.07, 0, 0]), [w * 0.9, 0.092, 0.0025], sk);
+      box(m('main'), xf([0, 0.083, s * 0.0036], [s * 0.05, 0, 0]), [0.0085, 0.075, 0.0062], sk);
+    }
+    cyl(m('main'), xf([0, 0.046, 0], [0, 0, 90 * DEG]), 0.0095, 0.0095, w * 1.5, sk, 8);
+    if (worn < 3) box(m('trim'), xf([0, -0.092, -0.02], [-0.5, 0, 0]), [0.0022, 0.062, 0.011], sk);
   },
 });

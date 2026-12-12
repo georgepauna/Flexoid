@@ -166,7 +166,7 @@ f.gesture('TalkLow');                 // talking from a chair, the hands over th
 
 `Lie` is `Sleep` awake: on the back with the eyes open and the head straight on its pillow, for one who is ill or resting and is talked with.
 
-The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. A hundred and sixty-one things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
+The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. A hundred and sixty-eight things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
 
 `Stir`, `Slice`, `Sweep`, `Wipe`, `Lever` and `Prune` are done at things that have a size of their own: a pot on a stove, a board on a table, a table top, the floor under a broom, the edge of a lid with the claw of a bar under it, two shoots of a hedge. A table is as high for a small cook as for a tall one, so these six are posed in metres where every other clip grows with the body, and `CLIP_INFO[name].world` says where the thing is:
 
@@ -279,7 +279,7 @@ coin.position.copy(two.pinchAt);                      // from the palm out to th
 
 #### The props
 
-A hundred and sixty-one things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
+A hundred and sixty-eight things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
 
 ```ts
 const broom = f.prop('broom');                 // a Group, made for this figure's hand, at its wear level
@@ -299,6 +299,7 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `broom` | a long-handled broom, the bristles 1.17 m down from the fist | fist | `Sweep` |
 | `spoon` | a long wooden cooking spoon | fist | `Stir` |
 | `ladle` | a ladle: a deep bowl on a long handle with a hook at its end | fist | `Stir`, `Eat` (`prefer`) |
+| `fork` | a table fork of four tines (one bent at `torn`) | fist | `Eat` (`prefer`) |
 | `drumstick` | a roast leg of fowl held by the knuckle of its bone (a bite out of it from `worn`, the bone bare at `torn`) | fist | `Eat` (`prefer`) |
 | `knife` | a cook's knife | fist | `Slice` |
 | `wrench` | a spanner, an open jaw and a ring | fist | `Repair`; `Attack` (preferred) |
@@ -307,6 +308,7 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `pen` | a pen or a pencil | pinched, point down | `Write`, `TakeNotes` |
 | `board` | a clipboard with a sheet on it | lying on the open left hand | `TakeNotes` |
 | `book` | a ledger or a logbook, open | on the left palm, the right hand under its other half | `Read` |
+| `newspaper` | a newspaper held open: a headline, columns and a picture, print on the outside too (the top of one page gone at `torn`) | open on the left hand | `Read` (`prefer`) |
 | `sheet` | a loose sheet, a letter or a slip | along the fingers of an open hand | to hand over (`Give`, `Take`) |
 | `key` | one key | pinched by its bow | to hand over, to put in a lock |
 | `keys` | a ring of keys | pinched by the ring | the same |
@@ -318,8 +320,10 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `kettle` | a kettle with a handle over its top | hung from the fist by the handle | `Pour`, with a `cup` in the other hand; `PourOut`, into a cup that is somewhere else; `CarryHung` (preferred) |
 | `shears` | one-hand pruning shears, a little open | both handles in the fist, the blades out past the thumb | `Prune` |
 | `bucket` | a wooden pail of twelve staves and two iron hoops, 27 cm across, water in it | hung from the fist by its bail, 41 cm from the fist to its foot; it hangs straight down whatever the arm does | `CarryHung`; `SetDownPail` and `TakeUpPail` (it stands beside the foot before, or after) |
+| `milkpail` | a tin pail with a rolled rim, milk in it (`milkpail_milk`) | hung from the fist by its bail | `CarryHung`, `SetDownPail`, `TakeUpPail` (`prefer`) |
 | `basket` | a round wicker basket with a hoop handle, 33 cm across, apples in it | the same, 36 cm to its foot; or in no hand, its hoop over the forearm | `CarryHung` (preferred); `CarryCrook`, on the arm |
 | `lantern` | a square candle lantern, four panes under a peaked roof, on a wire bail | the same, 37 cm to its foot | `CarryHung` (preferred) |
+| `oillamp` | a storm lamp: a tank, a glass chimney in a frame of two tubes, a flame (`oillamp_glow`) | hung from the fist by its bail | `CarryHung` (`prefer`) |
 | `sack` | a filled sack of grain, 36 cm wide and half a metre long, striped, tied at the neck | slung over the shoulder: the fist on its neck in front of the collarbone, the sack down the back | `CarryShoulder`; `ShoulderSack` takes it up from the floor and `SetDownSack` stands it there again |
 | `grainsack` | a full sack tied shut, as it stands: 37 cm wide and 61 cm to the tuft over its cord, in the same cloth and stripes | by the cord round its neck, the sack below the fist; it stands on its foot | `CarryArms` (in no hand: borne on the chest), `TugSack` (the world's: it stands before the feet) |
 | `datapad` | a hand slate with a lit screen in rubber bumpers, 10 by 14 cm; the screen is a mesh of its own (`datapad_glow`) | lying on the open left hand, as the clipboard does | `TakeNotes`, `Read` (preferred); `SlateTake` and `SlatePut` take the one the hip part `datapad` keeps |
@@ -363,6 +367,8 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `bat` | a turned wooden bat of 80 cm with a taped grip (nails through its end at `torn`) | both fists, or one | `Smash`, `Attack` (`prefer`) |
 | `sledgehammer` | a long-hafted sledgehammer with a plain steel head | both fists at the end of the haft | `Smash` (`prefer`) |
 | `screwdriver` | a screwdriver with a fluted handle, 13 cm of blade | fist | `Repair` (`prefer`) |
+| `pliers` | pliers with sleeved handles and blunt ribbed jaws | fist, round both handles | `Repair` (`prefer`) |
+| `multitool` | a folding tool opened out as needle pliers, one blade left out at the butt | fist, round both handles | `Repair` (`prefer`) |
 | `suitcase` | a leather suitcase with two straps and capped corners, 52 cm long | hangs from the fist by its handle | `CarryHung` (`prefer`) |
 | `briefcase` | a flat briefcase with a flap and two clasps | hangs from the fist | `CarryHung` (`prefer`) |
 | `shoppingbag` | a paper bag with cord handles, a loaf and greens showing (`shoppingbag_goods`) | hangs from the fist | `CarryHung` (`prefer`) |
@@ -443,6 +449,7 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `crate` | a nailed crate of rough boards with a batten up each corner and a stencilled arrow, made to the measure of the body that carries it | a palm flat on each end, against the belly | `Carry` (`prefer`) |
 | `timber` | 1.9 m of squared timber with the yard's mark at each end (split from `ragged`) | fist round it before the collarbone, the timber back over the shoulder | `CarryShoulder` (`prefer`) |
 | `ropecoil` | a coil of hemp rope 36 cm across, whipped at the top, an end hanging (fewer turns at `torn`) | fist, by its top: it hangs | `CarryHung` (`prefer`) |
+| `cablecoil` | a coil of sheathed cable in two ties, a plug on each end | fist, by its top | `CarryHung` (`prefer`) |
 | `gladius` | a short broad sword: 50 cm of blade with a long point, a wooden guard, a bone grip and a ball pommel | fist | `Stab`, `Slash`, `Attack` (`prefer`) |
 | `javelin` | a heavy javelin of 2 m: a wooden shaft, a block, a long thin iron shank (bent from `ragged`) and a small barbed head | fist a third of the way up | `SpearThrust`, `Stab` (`prefer`) |
 | `trident` | a three-tined fishing spear of 1.9 m, each tine barbed (one bent at `torn`) | fist a third of the way up | `SpearThrust`, `Stab` (`prefer`) |

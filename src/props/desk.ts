@@ -132,3 +132,32 @@ reg({
     box(m('band'), lie.clone().multiply(xf([0, -0.02, 0])), [0.076, 0.022, n * 0.0026 + 0.003], sk);
   },
 });
+
+reg({
+  id: 'newspaper',
+  label: 'Newspaper',
+  about: 'A newspaper held open as the `book` is, its fold on the left palm: two broad pages to +Z with their tops to +Y, a headline over columns on one and a picture on the other (the top of the right page torn away at `torn`). `Read`.',
+  kind: 'writing',
+  ages: ['historic', 'modern', 'wasteland'],
+  channels: { paper: { label: 'Paper', color: '#e4dfcf' }, lines: { label: 'Print', color: '#3b3f4a', kind: 'felt' }, picture: { label: 'Picture', color: '#8d8f8c', kind: 'felt' } },
+  grip: 'item',
+  build({ m, sk, hand, worn }) {
+    const y = 0.07, z = -PALM * hand, W = 0.2, H = 0.31;
+    for (const s of [-1, 1]) {
+      const cutOff = worn >= 3 && s > 0 ? 0.1 : 0, h = H - cutOff;
+      const half = xf([s * 0.002, y - cutOff / 2, z], [0, s * -10 * DEG, 0]);
+      box(m('paper'), half.clone().multiply(xf([s * W / 2, 0, 0.002])), [W, h, 0.004], sk);
+      // the outside, as who stands before the reader sees it: a title across the top and blocks of print
+      box(m('lines'), half.clone().multiply(xf([s * W / 2, h / 2 - 0.03, -0.0004])), [W - 0.04, 0.022, 0.0006], sk);
+      if (s < 0) box(m('picture'), half.clone().multiply(xf([s * W / 2 + 0.03, h / 2 - 0.105, -0.0004])), [0.1, 0.075, 0.0006], sk);
+      for (let col = 0; col < 3; col++) for (let i = s < 0 && col > 0 ? 3 : 0; i < 7; i++) box(m('lines'), half.clone().multiply(xf([s * W / 2 + (col - 1) * 0.058, h / 2 - 0.075 - i * 0.03, -0.0004])), [0.048, 0.01, 0.0006], sk);
+      const page = (x: number, yy: number) => half.clone().multiply(xf([s * W / 2 + x, yy + cutOff / 2, 0.0046]));
+      // the head of the page: a headline on the left, a picture on the right; three columns under each
+      if (s < 0) for (const [yy, w, t] of [[0.132, 0.16, 0.014], [0.108, 0.12, 0.009]]) box(m('lines'), page((w - 0.16) / 2, yy), [w, t, 0.0006], sk);
+      else if (!cutOff) box(m('picture'), page(0.02, 0.105), [0.12, 0.075, 0.0006], sk);
+      else continue;
+      for (let col = 0; col < 3; col++) for (let i = 0; i < 6; i++) box(m('lines'), page((col - 1) * 0.058, 0.07 - (s > 0 ? 0.02 : 0) - i * 0.034), [0.048, 0.012, 0.0006], sk);
+    }
+    if (worn >= 3) for (let col = 0; col < 3; col++) for (let i = 0; i < 4; i++) box(m('lines'), xf([0.002, y - 0.05, z], [0, -10 * DEG, 0]).multiply(xf([W / 2 + (col - 1) * 0.058, 0.03 - i * 0.034, 0.0046])), [0.048, 0.012, 0.0006], sk);
+  },
+});

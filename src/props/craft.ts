@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { sweep } from '../core/builder';
+import { DEG } from '../core/math';
 import { box, cyl, xf } from '../core/prims';
 import { cut, EDGE, reg, rod } from './base';
 import { collar, haft } from './field';
@@ -86,4 +87,25 @@ reg({
     box(m('trim'), xf([0, -CHISEL.edge + 0.006, 0.0032], [0.5, 0, 0]), [0.024, 0.012, 0.0012], sk);
   },
   spots: () => ({ head: [0, CHISEL.head, 0], edge: [0, -CHISEL.edge, 0] }),
+});
+
+reg({
+  id: 'pliers',
+  label: 'Pliers',
+  about: 'A pair of pliers: two sleeved handles in the fist, the joint at the thumb and blunt ribbed jaws 13 cm past it (the sleeve gone from one handle when they are worn). `Repair`.',
+  kind: 'tool',
+  ages: ['historic', 'modern', 'scifi', 'wasteland'],
+  channels: { handle: { label: 'Sleeves', color: '#b8402e', kind: 'rubber' }, main: { label: 'Steel', color: '#8f979d', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0065 * hand;
+    for (const s of [-1, 1]) {
+      // each handle bows out from the joint and comes in again at its end
+      const pts = [-0.085, -0.04, 0.01, 0.05].map((y, i) => new Vector3(0, y, s * [0.011, 0.014, 0.011, 0.003][i]));
+      sweep(m('main'), pts, r * 0.75, sk, { cols: 5, caps: true });
+      if (!(worn >= 2 && s > 0)) sweep(m('handle'), pts.slice(0, 3), r * 1.2, sk, { cols: 6, caps: true });
+      box(m('main'), xf([0, 0.1, s * 0.006], [s * 0.05, 0, 0]), [0.012, 0.07, 0.0105], sk);
+    }
+    cyl(m('main'), xf([0, 0.062, 0], [0, 0, 90 * DEG]), 0.012, 0.012, 0.016, sk, 8);
+  },
 });

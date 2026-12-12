@@ -155,3 +155,33 @@ reg({
   },
   spots: () => ({ foot: [0, 0, COIL.drop], up: [0, 0, -1] }),
 });
+
+reg({
+  id: 'cablecoil',
+  label: 'Coil of cable',
+  about: 'A coil of sheathed cable, 33 cm across, held by its top where two ties bind it, a plug on each of its ends: it hangs to +Z, its foot 35 cm from the fist. `CarryHung`.',
+  kind: 'load',
+  ages: ['modern', 'scifi', 'wasteland'],
+  channels: { main: { label: 'Cable', color: '#26282c', kind: 'rubber' }, trim: { label: 'Ties & plugs', color: '#d9a52a', kind: 'plastic' } },
+  grip: 'handle',
+  hangs: true,
+  build({ m, sk, hand, worn }) {
+    const { r: R, drop: DROP } = COIL, at = hung(DROP), cy = DROP - R - 0.008;
+    for (let i = 0; i < (worn >= 3 ? 5 : 8); i++) {
+      const dx = ((i % 4) - 1.5) * 0.0085 * hand, dr = (Math.floor(i / 4) - 0.5) * 0.02;
+      const pts = Array.from({ length: 20 }, (_, j) => {
+        const a = (j / 20) * TAU, low = 0.5 - 0.5 * Math.cos(a - Math.PI / 2);
+        return new Vector3(dx * (1 + 0.8 * low) + 0.004 * Math.sin(3 * a + i), cy + (R + dr * low) * Math.sin(a) - 0.008 * low * (i % 2), (R + dr * low) * Math.cos(a)).applyMatrix4(at);
+      });
+      sweep(m('main'), pts, 0.007, sk, { cols: 5, closed: true });
+    }
+    for (const s of [-1, 1]) cyl(m('trim'), xf([0, s * 0.058, 0.01]), 0.021 * hand, 0.021 * hand, 0.014, sk, 8);
+    // the two ends, each with its plug (one plug cut off a coil that is worn)
+    for (const s of worn >= 2 ? [1] : [-1, 1]) {
+      const end = [new Vector3(s * 0.012, DROP - 0.02, 0.07), new Vector3(s * 0.03, DROP - 0.1, 0.085), new Vector3(s * 0.034, DROP - 0.17, 0.08)].map((p) => p.applyMatrix4(at));
+      sweep(m('main'), end, 0.007, sk, { cols: 5, caps: true });
+      cyl(m('trim'), xf([s * 0.034, DROP - 0.19, 0.08]).premultiply(at), 0.011, 0.0125, 0.045, sk, 6);
+    }
+  },
+  spots: () => ({ foot: [0, 0, COIL.drop], up: [0, 0, -1] }),
+});

@@ -868,3 +868,51 @@ reg({
     }
   },
 });
+
+reg({
+  id: 'oillamp',
+  label: 'Oil lamp',
+  about: 'A storm lamp: a round tank, a glass chimney in a frame of two tubes and a vented cap, hung from the fist by a wire bail: it hangs to +Z, 36.5 cm from the fist to its foot. The flame is a mesh of its own (`oillamp_glow`): hide it for a lamp that is out. `CarryHung`.',
+  kind: 'light',
+  ages: ['historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Tank & frame', color: '#3f5a6a', kind: 'metal' }, glass: { label: 'Chimney', color: '#f0e6c0', kind: 'glass', opacity: 0.4 }, glow: { label: 'Flame', color: '#ffc24a', kind: 'glow' }, handle: { label: 'Grip', color: '#6e4a2a', kind: 'plastic' } },
+  grip: 'handle',
+  hangs: true,
+  build({ m, sk, hand, worn }) {
+    const TOP = 0.235, RISE = 0.13, DROP = TOP + RISE, at = hung(DROP);
+    lathe(m('main'), [[0, 0], [0.06, 0], [0.066, 0.02], [0.052, 0.05], [0.03, 0.058], [0.034, 0.07], [0.03, 0.076], [0, 0.076]], at, sk, { cols: 12, warp: worn >= 2 ? (q) => void (q.y < 0.05 && q.x > 0.03 && (q.x *= 0.86)) : undefined });
+    lathe(m('glass'), [[0.03, 0.076], [0.048, 0.112], [0.045, 0.16], [0.028, 0.2]], at, sk, worn >= 3 ? { cols: 10, arc: [TAU / 5, TAU] } : { cols: 10 });
+    lathe(m('main'), [[0.029, 0.198], [0.037, 0.203], [0.031, 0.222], [0.013, TOP - 0.002], [0, TOP]], at, sk, { cols: 10 });
+    ball(m('glow'), at.clone().multiply(xf([0, 0.108, 0], [0, 0, 0], [0.012, 0.026, 0.012])), sk, { rows: 6, cols: 8, warp: (q) => void (q.y > 0 && ((q.x *= 1 - 0.6 * q.y), (q.z *= 1 - 0.6 * q.y))) });
+    // the frame: a tube up each side from the tank to the cap, where the bail is hooked on
+    for (const s of [-1, 1]) {
+      sweep(m('main'), [new Vector3(0, s * 0.058, DROP - 0.03), new Vector3(0, s * 0.07, DROP - 0.11), new Vector3(0, s * 0.062, DROP - 0.17), new Vector3(0, s * 0.036, DROP - 0.212)], 0.0055, sk, { cols: 5 });
+      box(m('main'), xf([0, s * 0.05, DROP - 0.205]), [0.01, 0.03, 0.012], sk);
+    }
+    sweep(m('main'), bail(0.062, DROP - 0.2), 0.003, sk, { cols: 5 });
+    cyl(m('handle'), xf(), 0.011 * hand, 0.011 * hand, 0.08, sk, 8);
+  },
+  spots: () => ({ foot: [0, 0, 0.365], up: [0, 0, -1] }),
+});
+
+reg({
+  id: 'milkpail',
+  label: 'Milk pail',
+  about: 'A tin pail with a rolled rim, wider at the top than at the foot, hung from the fist by its bail as the `bucket` is: it hangs to +Z, 41 cm from the fist to its foot. The milk in it is a mesh of its own (`milkpail_milk`): hide it for an empty pail. `CarryHung`, `SetDownPail`, `TakeUpPail`.',
+  kind: 'vessel',
+  ages: ['historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Tin', color: '#aab2b8', kind: 'metal' }, trim: { label: 'Rim, hoop & bail', color: '#7d858b', kind: 'metal' }, handle: { label: 'Grip', color: '#6e4a2a', kind: 'plastic' }, milk: { label: 'Milk', color: '#f2efe4', kind: 'plastic' } },
+  grip: 'handle',
+  hangs: true,
+  build({ m, sk, hand, worn }) {
+    const H = 0.26, R0 = 0.092, R1 = 0.122, RISE = 0.15, DROP = H + RISE, at = hung(DROP);
+    const r = (y: number) => R0 + ((R1 - R0) * y) / H;
+    lathe(m('main'), [[0, 0], [R0, 0], [R1, H], [R1 - 0.006, H], [R0 - 0.005, 0.012], [0, 0.012]], at, sk, { cols: 20, warp: worn >= 2 ? (q, a) => void (q.y > 0.06 && q.y < 0.18 && Math.abs(a - 1) < 0.5 && ((q.x *= 0.9), (q.z *= 0.9))) : undefined });
+    for (const [y, w] of [[0.006, 0.012], [H - 0.012, 0.016]]) lathe(m('trim'), [[r(y) + 0.001, y], [r(y) + 0.006, y + w / 2], [r(y + w) + 0.001, y + w]], at, sk, { cols: 16 });
+    lathe(m('milk'), [[0, H - 0.06], [r(H - 0.06) - 0.007, H - 0.06]], at, sk, { cols: 12 });
+    sweep(m('trim'), bail(R1 + 0.004, RISE), 0.0032, sk, { cols: 5 });
+    for (const s of [-1, 1]) box(m('trim'), xf([0, s * (R1 + 0.003), RISE + 0.012]), [0.018, 0.008, 0.032], sk);
+    cyl(m('handle'), xf(), 0.0125 * hand, 0.0125 * hand, 0.095, sk, 8);
+  },
+  spots: () => ({ foot: [0, 0, 0.41], up: [0, 0, -1] }),
+});
