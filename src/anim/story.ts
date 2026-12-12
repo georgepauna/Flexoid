@@ -1835,6 +1835,33 @@ export const STORY: Record<string, ClipDef> = {
     },
   },
 
+  Preach: {
+    label: 'Preach',
+    group: 'Talk',
+    duration: 7,
+    loop: true,
+    fn: (() => {
+      // both arms go up and out to the whole room and are held there, shaken a little on each word; the right hand
+      // comes down and is carried along the faces, a finger out; then both hands are laid on the breast, and the head bows
+      const wide = curve([[0, 0], [0.1, 0.2], [0.2, 1], [0.44, 1], [0.54, 0], [1, 0]], true);
+      const point = curve([[0, 0], [0.48, 0], [0.56, 1], [0.76, 1], [0.84, 0], [1, 0]], true);
+      return (p: Pose, _t: number, u: number) => {
+        stand(p);
+        const w = clamp(wide(u), 0, 1), pt = clamp(point(u), 0, 1), heart = clamp(1 - w - pt, 0, 1), beat = sin(u * TAU * 9), go = smoothstep(0.54, 0.78, u);
+        p.hips(0, -0.012 - 0.01 * heart, 0, -2 * w + 3 * heart, 10 * pt * (1 - 2 * go), 0);
+        p.spine(-5 * w + 4 * heart, 14 * pt * (1 - 2 * go), 0);
+        p.head(-10 * w + 14 * heart + 2 * beat * w, 12 * pt * (1 - 2 * go), 0);
+        for (const side of ['L', 'R'] as const) {
+          const r = side === 'R' ? pt : 0, up: V3 = [0.4, 0.44 + 0.018 * beat, 0.16], breast: V3 = [side === 'R' ? 0.13 : 0.13, side === 'R' ? 0.12 : 0.05, 0.14];
+          p.arm(side, { ...REST, shrug: 4 * w });
+          const rest = mix3(breast, up, w);
+          p.reach(side, { at: mix3(rest, [lerp(-0.1, 0.26, go), 0.2 + 0.015 * beat, 0.36], r), space: 'body', elbow: [0.9, -0.5, -0.1], roll: lerp(lerp(-25, 60, w), -10, r) });
+          p.fingers(side, lerp(0.15, 1, r), lerp(0.15, 0, r));
+        }
+      };
+    })(),
+  },
+
   Lecture: {
     label: 'Lecture',
     group: 'Talk',

@@ -568,6 +568,65 @@ export const CHORES: Record<string, ClipDef> = {
     })(),
   },
 
+  Haul: {
+    label: 'Haul on a rope',
+    group: 'Work',
+    duration: 1.6,
+    loop: true,
+    fn: (() => {
+      // a rope that runs down from ahead and above to the hip, taken hand over hand: each hand goes up it open, shuts on
+      // it and brings it down past the belly while the body leans back on it; the other does the same half a round later
+      const along = curve([[0, 0], [0.16, 0.5], [0.3, 1], [0.4, 1], [0.86, 0.03], [1, 0]], true);
+      const N: V3 = [0, 1.0, 0.27], F: V3 = [0, 1.22, 0.62];
+      return (p: Pose, _t: number, u: number) => {
+        const v = (u + 0.5) % 1, hL = pulse(u, 0.34, 0.42, 0.84, 0.92), hR = pulse(v, 0.34, 0.42, 0.84, 0.92), rock = Math.cos(2 * TAU * (u - 0.62));
+        p.hips(0, -0.09 - 0.012 * rock, -0.07 - 0.025 * rock, -9 - 3 * rock, 5 * (hL - hR), 0);
+        weigh(p, -0.3 - 0.15 * rock);
+        p.spine(-4 - 3 * rock, 7 * (hL - hR), 0);
+        p.head(4 + 3 * rock, 0, 0);
+        for (const [side, s, h, x] of [['L', along(u), hL, 0.03], ['R', along(v), hR, -0.03]] as const) {
+          p.arm(side, { ...REST, shrug: 3 + 3 * h });
+          // a hand that goes up the rope is off it by a few fingers, to its own side
+          const T = mix3(N, F, s);
+          p.reach(side, { at: at(side, [T[0] + x + Math.sign(x) * 0.035 * (1 - h), T[1], T[2]], p.size), space: 'world', point: 'grip', elbow: [0.6, -0.8, -0.2], roll: -30 });
+          p.grip(side, { up: [0, 0.95, 0.3], fwd: [0, -0.3, 0.95] }); // the fist stands more upright than the rope runs: an arm along its rope has no way to turn
+          p.fingers(side, lerp(0.35, 1, h));
+        }
+        p.foot('L', { x: 0.16, z: 0.16, yaw: 12 });
+        p.foot('R', { x: -0.16, z: -0.1, yaw: 20 });
+      };
+    })(),
+  },
+
+  Plant: {
+    label: 'Plant a seedling',
+    group: 'Work',
+    duration: 4.4,
+    loop: true,
+    fn: (() => {
+      // on both knees at a bed: the left hand brings a seedling from the tray at that side and holds it upright in its
+      // hole, the right draws the earth in round it three times; both hands press it down, twice, and the back comes up
+      const bring = curve([[0, 0], [0.08, 0.1], [0.2, 1], [0.86, 1], [0.94, 0.4], [1, 0]], true);
+      const press = curve([[0, 0], [0.56, 0], [0.63, 1], [0.69, 0.5], [0.75, 1], [0.82, 0.6], [0.9, 0]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const b = clamp(bring(u), 0, 1), pr = clamp(press(u), 0, 1), scoop = pulse(u, 0.2, 0.24, 0.52, 0.58), a = (u - 0.22) * TAU * 3 / 0.32;
+        const down = Math.max(b * 0.85, pr);
+        p.hips(0.03 * (1 - b), -0.5, 0.02, 8 + 6 * down, 6 * (1 - b) - 4 * scoop, 0);
+        p.spine(9 + 11 * down + 3 * pr, 10 * (1 - b) - 5 * scoop, 0);
+        p.head(14 + 4 * down, 16 * (1 - b) - 6 * scoop, 0);
+        p.arm('L', { ...REST, shrug: 3 });
+        const tray: V3 = [0.42, 0.22, 0.2], hole: V3 = [0.05, 0.15, 0.4];
+        p.reach('L', { at: at('L', mix3(mix3(tray, hole, b), [0.09, 0.09, 0.4], pr), p.size), space: 'world', elbow: [0.9, -0.4, -0.2], roll: lerp(-60, -85, pr) });
+        p.arm('R', { ...REST, shrug: 3 });
+        const draw: V3 = [-0.14 - 0.08 * Math.cos(a), 0.11 + 0.03 * Math.max(0, -Math.sin(a)), 0.4 + 0.03 * Math.sin(a)];
+        p.reach('R', { at: at('R', mix3(mix3([-0.2, 0.32, 0.26], draw, scoop), [-0.09, 0.09, 0.4], pr), p.size), space: 'world', elbow: [0.9, -0.4, -0.2], roll: -80 });
+        p.fingers('L', lerp(0.75, 0.1, pr)).fingers('R', lerp(0.3, 0.1, pr));
+        p.foot('L', { x: 0.1, z: -0.65, pitch: 75, yaw: -3 });
+        p.foot('R', { x: -0.1, z: -0.65, pitch: 75, yaw: -3 });
+      };
+    })(),
+  },
+
   Wipe: {
     label: 'Wipe',
     group: 'Work',
