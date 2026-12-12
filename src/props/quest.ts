@@ -2,7 +2,7 @@ import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import { clamp, DEG, TAU } from '../core/math';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
-import { cut, FLAT, PALM, reg } from './base';
+import { cut, FLAT, PALM, reg, ring } from './base';
 import { collar } from './field';
 import { bound } from './arms';
 import { BOTTLE, hung } from './house';
@@ -366,5 +366,147 @@ reg({
     for (let i = 0; i < 7; i++) if (!(worn >= 2 && (i === 1 || i === 4))) box(m('main'), xf([(i - 3) * 0.0068, C - 0.083, 0.063]), [0.0056, 0.01, 0.006], sk);
     box(m('dark'), xf([0, C - 0.0765, 0.0672]), [0.046, 0.0016, 0.0012], sk);
     if (worn >= 2) box(m('dark'), xf([0.014, C + 0.07, 0.02], [0.5, 0.4, 0.3]), [0.0016, 0.012, 0.06], sk);
+  },
+});
+
+reg({
+  id: 'chalice',
+  label: 'Chalice',
+  about: 'A wide cup of gilt metal on a knopped stem and a broad foot, four stones round the knop, held round its cup as the `goblet` is, its mouth up at the same height: an altar, a high table, a prize. `Drink`.',
+  kind: 'vessel',
+  ages: ['ancient', 'historic'],
+  channels: { main: { label: 'Chalice', color: '#d4b04a', kind: 'metal' }, rim: { label: 'Bands', color: '#8f6f24', kind: 'metal' }, glow: { label: 'Stones', color: '#b8203a', kind: 'glass' }, drink: { label: 'Drink', color: '#5a1626', kind: 'plastic' } },
+  grip: 'handle',
+  wide: true,
+  build({ m, sk, hand, worn }) {
+    const k = clamp(hand, 0.88, 1.1), at = xf([0, 0, 0], [0, 0, 0], [k, 1, k]);
+    lathe(m('main'), [[0, -0.135], [0.042, -0.135], [0.04, -0.127], [0.01, -0.112], [0.007, -0.094], [0.017, -0.082], [0.007, -0.07], [0.008, -0.05], [0.024, -0.038], [0.035, 0], [0.042, 0.052], [0.0395, 0.052], [0.032, -0.026], [0, -0.032]], at, sk, { cols: 14, warp: worn >= 3 ? (q, a) => void (q.x *= 1 - 0.1 * Math.max(0, Math.cos(a - 1))) : undefined });
+    sweep(m('rim'), ring(0.053, 0.041 * k, 14), 0.0026, sk, { closed: true, cols: 5 });
+    sweep(m('rim'), ring(-0.128, 0.041 * k, 14), 0.003, sk, { closed: true, cols: 5 });
+    // the stones round the knop (one gone from a chalice that has been pawned and bought back)
+    for (let i = 0; i < 4; i++) if (!(worn >= 2 && i === 1)) ball(m('glow'), xf([Math.cos(i * 90 * DEG + 0.6) * 0.016 * k, -0.082, Math.sin(i * 90 * DEG + 0.6) * 0.016 * k], [0, 0, 0], 0.0055), sk, { rows: 4, cols: 6 });
+    lathe(m('drink'), [[0.0375, 0.03], [0, 0.03]], at, sk, { cols: 14 });
+  },
+  spots: () => ({ foot: [0, -0.135, 0], up: [0, 1, 0], mouth: [0, 0.053, 0] }),
+});
+
+reg({
+  id: 'sceptre',
+  label: 'Sceptre',
+  about: 'A rod of office 60 cm long: a turned shaft with three bands, a pommel under the fist, and a great stone at its head in four claws under a bud of metal, 44 cm out past the thumb. `HoldTorch`.',
+  kind: 'token',
+  ages: ['ancient', 'historic'],
+  channels: { main: { label: 'Shaft & claws', color: '#d4b04a', kind: 'metal' }, grip: { label: 'Grip', color: '#5a1626', kind: 'cloth' }, glow: { label: 'Stone', color: '#3a6fd8', kind: 'glass' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const g = 0.011 * hand, H = 0.44;
+    lathe(m('main'), [[0, -0.115], [0.016, -0.105], [0.016, -0.09], [g * 0.8, -0.078]], new Matrix4(), sk, { cols: 8 });
+    lathe(m('grip'), [[g * 0.8, -0.078], [g, -0.03], [g * 0.9, 0.05]], new Matrix4(), sk, { cols: 8 });
+    lathe(m('main'), [[g * 0.9, 0.05], [0.014, 0.058], [0.008, 0.068], [0.0075, H - 0.05], [0.014, H - 0.04], [0.019, H - 0.02]], new Matrix4(), sk, { cols: 8 });
+    for (const y of [0.16, 0.26]) collar(m('main'), sk, 0.0105, y, 0.012);
+    ball(m('glow'), xf([0, H, 0], [0, 0, 0], [0.024, 0.027, 0.024]), sk, { rows: 6, cols: 8 });
+    // four claws up round the stone (three on one that has been dropped), and the bud over it
+    for (let i = 0; i < 4; i++) {
+      if (worn >= 2 && i === 3) continue;
+      const a = i * 90 * DEG + 0.4;
+      box(m('main'), xf([Math.cos(a) * 0.0235, H - 0.002, Math.sin(a) * 0.0235], [0, -a, 0.12]), [0.004, 0.04, 0.007], sk);
+    }
+    if (worn < 3) lathe(m('main'), [[0.009, H + 0.024], [0.012, H + 0.034], [0.006, H + 0.048], [0, H + 0.056]], new Matrix4(), sk, { cols: 8 });
+  },
+});
+
+reg({
+  id: 'flag',
+  label: 'Flag',
+  about: 'A flag on a staff 1.7 m long with a ball at its top: a cloth 56 cm by 36 flying to one side in soft folds, a band of a second colour along its middle. The fist has the staff 55 cm above its foot and holds it up before the shoulder. `HoldTorch`.',
+  kind: 'tool',
+  channels: { handle: { label: 'Staff', color: '#6e4a2a', kind: 'plastic' }, main: { label: 'Field', color: '#2f5fa8', kind: 'cloth' }, paint: { label: 'Band', color: '#f0ead6', kind: 'cloth' }, trim: { label: 'Ball', color: '#b8923f', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.012 * hand, TOP = 1.15, W = worn >= 3 ? 0.4 : 0.56, H = 0.36;
+    cyl(m('handle'), xf([0, (TOP - 0.55) / 2, 0]), r * 0.9, r, TOP + 0.55, sk, 8);
+    ball(m('trim'), xf([0, TOP + 0.016, 0], [0, 0, 0], 0.02), sk, { rows: 5, cols: 8 });
+    // the cloth: in folds that deepen away from the staff, the far edge hanging a little
+    const fold = (x: number) => 0.05 * x * Math.sin(x * 15);
+    const droop = (x: number) => -0.16 * x * x;
+    const strip = (sink: Parameters<typeof box>[0], y0: number, y1: number, lift = 0) => {
+      const n = 10;
+      for (let i = 0; i < n; i++) {
+        const a = r + (W * i) / n, b = r + (W * (i + 1)) / n, mx = (a + b) / 2;
+        // a torn flag has lost a bite out of its fly
+        if (worn >= 3 && i === n - 1 && y0 < TOP - 0.2) continue;
+        box(sink, xf([mx, (y0 + y1) / 2 + droop(mx), fold(mx) + lift], [0, Math.atan2(fold(a) - fold(b), b - a), Math.atan2(droop(b) - droop(a), b - a)]), [b - a + 0.003, y1 - y0, 0.003], sk);
+      }
+    };
+    const y1 = TOP - 0.01, y0 = y1 - H;
+    strip(m('main'), y0, y1);
+    for (const side of [-1, 1]) strip(m('paint'), y0 + H * 0.38, y1 - H * 0.38, side * 0.0022);
+  },
+});
+
+/** What lies on an open hand: x across the palm, y along the fingers, z up off it. */
+const onPalm = () => new Matrix4().makeBasis(new Vector3(0, 1, 0), new Vector3(0, 0, 1), new Vector3(1, 0, 0)).setPosition(0.003, 0, 0.03);
+
+reg({
+  id: 'orb',
+  label: 'Crystal ball',
+  about: 'A ball of clear crystal 9 cm across in a low brass ring with three feet, on the open hand: a fortune teller\'s table, a wizard\'s shelf, the thing the thieves came for. `Give`, `Take`.',
+  kind: 'token',
+  ages: ['ancient', 'historic'],
+  channels: { main: { label: 'Crystal', color: '#a9d6ea', kind: 'glass' }, trim: { label: 'Ring & feet', color: '#b8923f', kind: 'metal' }, glow: { label: 'What is in it', color: '#f2f6ff', kind: 'glow' } },
+  grip: 'item',
+  build({ m, sk, worn }) {
+    const lie = onPalm(), R = 0.045, H = R + 0.003;
+    ball(m('main'), lie.clone().multiply(xf([0, 0, H], [0, 0, 0], R)), sk, { rows: 8, cols: 12 });
+    // the ring it sits in, flat on the palm, and its three feet
+    sweep(m('trim'), ring(0, 0.031, 12).map((p) => new Vector3(p.x, p.z, 0.013).applyMatrix4(lie)), 0.004, sk, { closed: true, cols: 5 });
+    for (let i = 0; i < 3; i++) ball(m('trim'), lie.clone().multiply(xf([Math.cos(i * 120 * DEG) * 0.031, Math.sin(i * 120 * DEG) * 0.031, 0.005], [0, 0, 0], 0.006)), sk, { rows: 4, cols: 6 });
+    // what swims in it: a wisp near the top (a crack instead across one that was dropped)
+    if (worn < 3) for (const [dx, dy, s] of [[0.012, 0.01, 0.011], [-0.008, 0.016, 0.007], [0.002, -0.014, 0.006]] as const) ball(m('glow'), lie.clone().multiply(xf([dx, dy, H + R * 0.93], [0, 0, 0], [s, s * 0.6, 0.003])), sk, { rows: 3, cols: 6 });
+    else box(m('trim'), lie.clone().multiply(xf([0, 0, H + R * 0.86], [0, 0, 0.6])), [0.05, 0.0014, 0.006], sk);
+  },
+});
+
+reg({
+  id: 'handcuffs',
+  label: 'Handcuffs',
+  about: 'A pair of steel handcuffs lying on the open hand: two rings, each with its lock, joined by three links of chain. `Give`, `Take`.',
+  kind: 'tool',
+  ages: ['modern', 'scifi'],
+  channels: { main: { label: 'Steel', color: '#aab0b6', kind: 'metal' }, trim: { label: 'Locks', color: '#5d6166', kind: 'metal' } },
+  grip: 'item',
+  build({ m, sk, worn }) {
+    const lie = onPalm(), R = 0.031, Z = 0.005;
+    for (const s of [-1, 1]) {
+      const cy = s * 0.047;
+      // one ring stands open on a pair that has been forced
+      const pts = ring(0, R, 14).map((p) => new Vector3(p.x, cy + p.z, Z).applyMatrix4(lie));
+      sweep(m('main'), worn >= 3 && s > 0 ? pts.slice(0, 11) : pts, 0.0032, sk, { closed: !(worn >= 3 && s > 0), cols: 5 });
+      box(m('trim'), lie.clone().multiply(xf([0, cy - s * R, Z])), [0.024, 0.014, 0.009], sk);
+    }
+    for (let i = -1; i <= 1; i++) sweep(m('main'), ring(0, 0.0058, 6).map((p) => (i === 0 ? new Vector3(0, p.x * 1.4, Z + p.z) : new Vector3(p.z, i * 0.0085 + p.x * 1.4, Z)).applyMatrix4(lie)), 0.0013, sk, { closed: true, cols: 4 });
+  },
+});
+
+reg({
+  id: 'dice',
+  label: 'Dice',
+  about: 'Two bone dice of 17 mm on the open hand, their pips drilled and blacked. `Throw`, `Give`, `Take`.',
+  kind: 'token',
+  channels: { main: { label: 'Dice', color: '#e8dfc8', kind: 'plastic' }, trim: { label: 'Pips', color: '#1d1b1a', kind: 'plastic' } },
+  grip: 'item',
+  build({ m, sk, worn }) {
+    const lie = onPalm(), S = 0.017;
+    const die = (x: number, y: number, turn: number, top: [number, number][]) => {
+      const at = lie.clone().multiply(xf([x, y, S / 2], [0, 0, turn]));
+      box(m('main'), at, [S, S, S], sk);
+      for (const [u, v] of top) cyl(m('trim'), at.clone().multiply(xf([u * S * 0.27, v * S * 0.27, S / 2], [90 * DEG, 0, 0])), 0.0016, 0.0016, 0.0008, sk, 6);
+      // the faces that show from the side: a two and a one
+      for (const d of [-1, 1]) cyl(m('trim'), at.clone().multiply(xf([d * S * 0.25, -S / 2, d * S * 0.22], [0, 0, 0])), 0.0016, 0.0016, 0.0008, sk, 6);
+      cyl(m('trim'), at.clone().multiply(xf([S / 2, 0, 0], [0, 0, 90 * DEG])), 0.0016, 0.0016, 0.0008, sk, 6);
+    };
+    die(-0.012, 0.004, 0.3, [[-1, -1], [0, 0], [1, 1], [-1, 1], [1, -1]]);
+    // (an old pair has lost one of the two)
+    if (worn < 3) die(0.014, -0.008, -0.5, [[-1, -1], [0, 0], [1, 1]]);
   },
 });
