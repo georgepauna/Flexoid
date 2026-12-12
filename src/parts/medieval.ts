@@ -4,8 +4,8 @@ import { DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
 import { ball, lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { themed } from './types';
-import { BACK, band, FRONT, HIP_LENGTH, INK, joint, LAYER, near, OWN_THIGH, patch, piping, pleatLines, rivets, shoulderCaps, skirt, skirtLines, strokes, torsoStrokes, underBriefs, underBriefsCovers } from './util';
-import { armCover, bodice, bustLines, Fit, fitted, fittedSleeves, neckline, torsoCover } from './tops';
+import { BACK, band, FRONT, HIP_LENGTH, INK, joint, LAYER, near, OWN_THIGH, patch, piping, pleatLines, rivets, shoulderCaps, skirt, skirtLines, strokes, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
+import { armCover, bodice, bodyLines, bustLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, neckline, torsoCover, vneck } from './tops';
 import { bandFrame, dome, gapOf, lineOf } from './hats';
 import { onHead } from './hair';
 import { topGap } from './capes';
@@ -341,6 +341,40 @@ registerPart({
 });
 
 /** People of the cloister, the alehouse and the wall. */
+registerPart({
+  id: 'openshirt',
+  slot: 'top',
+  label: 'Open shirt',
+  about: 'A full linen shirt worn open to the breastbone with its laces hanging, a broad soft collar and sleeves gathered into the wrist: a deckhand, a duellist, a poet, a smith at the end of the day.',
+  walks: ['labourer', 'rogue', 'traveller', 'performer'],
+  tags: ['ease', 'sleeves', 'lowneck'],
+  channels: { main: { label: 'Linen', color: '#e6dcc6', kind: 'cloth' }, trim: { label: 'Collar & cuffs', color: '#d6cab0', kind: 'cloth' }, lace: { label: 'Laces', color: '#6b5137', kind: 'leather' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, O = LAYER.top + 0.002, ease = torsoEase(c);
+    const DEEP = 0.17, WIDE = 0.42;
+    const neck = vneck(c, DEEP, WIDE), hem = t.m('hips', 0.01);
+    const fit: Fit = (th, tt) => O + ease(th, tt);
+    bodice(c, 'main', hem, neck, (_k, th, tt) => fit(th, tt));
+    collarTrim(c, 'trim', neck, O + 0.001, 0.03);
+    // the lacing: slack across the opening, and its two ends hanging from the bottom of it
+    const at = (h: number) => t.m('neckBase', -0.014 - DEEP + h), half = (h: number) => (WIDE * h) / DEEP;
+    const cross: [number, number, number, number][] = [];
+    for (let i = 0; i < (c.torn ? 1 : 3); i++) {
+      const h0 = 0.02 + 0.04 * i, h1 = h0 + 0.035;
+      for (const s of [1, -1]) cross.push([at(h0), at(h1), FRONT - s * half(h0), FRONT + s * half(h1)]);
+    }
+    strokes(c, 'lace', 'torso', (th, tt) => fit(th, tt) + 0.0015, cross, { taper: false, width: 0.0022, n: 8 });
+    for (const s of [1, -1]) piping(c, 'lace', 'torso', (k) => [at(0.004) - (k * (s > 0 ? 0.075 : 0.055)) / L, FRONT + s * (0.03 + 0.035 * k)], (th, tt) => fit(th, tt) + 0.002, 0.0022, 6, 4);
+    bodyLines(c, 'ink', fit, hem, { front: 0 });
+    // full sleeves, gathered into a band at the wrist
+    const wrist = arm.m('wrist', -0.02);
+    const sl = fitted(c, O, { tight: 0.006, slack: 0.014, folds: 0.006 });
+    fittedSleeves(c, 'main', wrist, sl, { ink: 'ink', neck });
+    cuffs(c, 'trim', wrist, sl(0, wrist) - 0.005, 0.03, 0.004);
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.01), c.t.torso.m('neckBase', -0.21)), ...armCover(c.t.armL.m('wrist', -0.02))],
+});
+
 export const MEDIEVAL_PRESETS: Record<string, FlexoidConfig> = {
   // copies books by day and brews by night, and is prouder of the beer
   Monk: {
@@ -414,5 +448,13 @@ export const MEDIEVAL_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#e8c9a8', hair: '#8a5a2c', eyes: '#4a6a5a' },
     face: { lashes: 'full', brows: 'thin', mouth: 'smile' },
     parts: { hair: 'bun', top: 'cotehardie', bottom: 'briefs', boots: 'lowshoes', hip: 'keys' },
+  },
+  // signed on for one voyage eleven years ago
+  Corsair: {
+    features: 'square',
+    build: 'athletic',
+    colors: { skin: '#b98a62', hair: '#1c1512', eyes: '#3a2a1c' },
+    face: { brows: 'thick', mouth: 'smile', stubble: 'light' },
+    parts: { hair: 'long', hat: { id: 'kerchief', colors: { main: '#8f2a22' } }, glasses: 'eyepatch', top: 'openshirt', bottom: { id: 'breeches', colors: { main: '#2b2f3a' } }, boots: 'buckled', belt: { id: 'sash', colors: { main: '#8f2a22' } }, hip: 'dagger', ears: 'hoop' },
   },
 };

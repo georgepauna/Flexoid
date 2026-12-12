@@ -1703,7 +1703,7 @@ registerPart({
 // ---- masks ------------------------------------------------------------------------
 
 /** How far a mask has to stand off the face to clear the nose: a broad, smooth hump. */
-function noseClear(c: Ctx): Gap {
+export function noseClear(c: Ctx): Gap {
   const head = c.t.head;
   const tn = head.m('nose');
   head.surf(tn, FRONT, _p, _n);
@@ -1743,7 +1743,7 @@ function crownStrap(c: Ctx, channel: string, tFront: number, tBack: number, half
 }
 
 /** The two edges of a hole in a shell over the face: both lie on `mid` outside the holes. */
-function holes(mid: number, list: { at: number; w: number; up: number; down: number }[]): { top: Line; bottom: Line } {
+export function holes(mid: number, list: { at: number; w: number; up: number; down: number }[]): { top: Line; bottom: Line } {
   const k = (th: number, i: number) => Math.sqrt(Math.max(0, 1 - ((th - list[i].at) / list[i].w) ** 2));
   return {
     top: (th) => mid + list.reduce((m, h, i) => Math.max(m, h.up * k(th, i)), 0),
@@ -3695,5 +3695,28 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
       back: 'guitar',
       legs: 'kneebraces',
     },
+  },  // nine kilometres before breakfast, and a number pinned on at the weekend
+  Runner: {
+    features: 'long',
+    build: 'slight',
+    colors: { skin: '#8a5a3c', hair: '#16110e', eyes: '#3a2618' },
+    face: { brows: 'thin', mouth: 'neutral', lines: 'none' },
+    parts: { hair: 'buzz', hat: { id: 'headband', colors: { main: '#f1efe8' } }, top: 'singlet', bottom: 'runshorts', boots: { id: 'sneakers', colors: { main: '#f1efe8', accent: '#e8b23a' } }, arms: 'watch' },
+  },
+  // lifts the anvil twice nightly, three times on Saturdays
+  Strongman: {
+    features: 'broad',
+    build: 'heavy',
+    colors: { skin: '#e2b392', hair: '#2a1c12', eyes: '#4a5a3a' },
+    face: { brows: 'thick', mouth: 'smile' },
+    parts: { beard: 'moustache', top: { id: 'tank', colors: { main: '#f1efe8' } }, bottom: 'tights', boots: { id: 'tall', colors: { main: '#2a1c12' } }, gloves: 'bracers' },
+  },
+  // nobody at the office has noticed the resemblance
+  Hero: {
+    features: 'square',
+    build: 'athletic',
+    colors: { skin: '#d9a57e', hair: '#1c1512', eyes: '#3a5a7a' },
+    face: { brows: 'thick', mouth: 'neutral' },
+    parts: { hair: 'quiff', mask: { id: 'domino', colors: { main: '#3a2f5c', trim: '#3a2f5c', ribbon: '#3a2f5c', gem: '#e6e8ea' } }, top: { id: 'bodysuit', colors: { main: '#2f6f5e', side: '#3a2f5c', glow: '#e6e8ea' } }, bottom: { id: 'tights', colors: { main: '#3a2f5c', tights: '#2f6f5e', band: '#e6e8ea' } }, boots: { id: 'tall', colors: { main: '#3a2f5c' } }, gloves: { id: 'long', colors: { main: '#3a2f5c' } }, cape: { id: 'classic', colors: { main: '#3a2f5c', lining: '#e6e8ea' } } },
   },
 };

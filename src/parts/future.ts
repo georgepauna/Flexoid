@@ -1,9 +1,14 @@
+import { Matrix4, Vector3 } from 'three';
 import { DEG, lerp, smoothstep, TAU } from '../core/math';
+import { ball } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { themed } from './types';
 import { BACK, band, FRONT, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, skirt, skirtLines, SkirtOpts, strokes, torsoEase, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bodyLines, bustLines, Fit, fitted, fittedSleeves, Line, neckline, strapLine, torsoCover, vneck } from './tops';
 import { dome, gapOf, lineOf } from './hats';
+import { hairOffsetAt, onHead } from './hair';
+import { Gap } from './gear';
+import { holes, noseClear } from './modern';
 import { coatCovers, longCoat } from './casual';
 
 const registerPart = themed('scifi');
@@ -567,6 +572,44 @@ registerPart({
 });
 
 /** People of the ships, the stations and the streets under them. */
+registerPart({
+  id: 'faceplate',
+  slot: 'mask',
+  label: 'Face plate',
+  about: 'A smooth moulded face over the whole of the real one, parted along its seams down the cheeks and across the brow, with a light at each temple: an android, a guard nobody is to know, a mannequin that walks.',
+  walks: ['guard', 'rogue', 'performer', 'learned'],
+  tags: ['rigid', 'eyes'],
+  channels: { main: { label: 'Plate', color: '#e6e8ea', kind: 'plastic' }, trim: { label: 'Seams', color: '#2a2e35', kind: 'plastic' }, glow: GLOW },
+  build(c) {
+    const hs = c.d.hs, head = c.t.head, hd = c.rigid('Head');
+    const nose = noseClear(c), te = head.m('eyes'), tn = head.m('nose');
+    const W = 1.2, arc: [number, number] = [FRONT - W, FRONT + W];
+    const dth = (th: number) => Math.abs(th - FRONT) / W;
+    const tTop = Math.min(0.78, head.m('hatLine') + 0.03);
+    const top = (th: number) => tTop - (tTop - te - 0.03) * Math.pow(dth(th), 4);
+    const bot = (th: number) => 0.02 + (te - 0.08) * Math.pow(dth(th), 4);
+    const off: Gap = (th, t) => Math.max(0.007 * hs + 1.05 * nose(th, t), hairOffsetAt(c, t, th) + 0.003 * hs);
+    const H = holes(te, [-0.4, 0.4].map((a) => ({ at: FRONT + a, w: 0.2, up: 0.03, down: 0.026 })));
+    c.loft('main', 'head', { from: bot, to: H.bottom, theta: arc, steps: 12, cols: 44, lipStart: 0.005, offset: (_k, th, t) => off(th, t) });
+    c.loft('main', 'head', { from: H.top, to: top, theta: arc, steps: 9, cols: 44, lipEnd: 0.005, offset: (_k, th, t) => off(th, t) });
+    const over: Gap = (th, t) => off(th, t) + 0.0006 * hs;
+    // where the plates part: across the brow, down each cheek from the corner of the eye, and a slot to speak through
+    piping(c, 'trim', 'head', (k) => [te + 0.15, FRONT + lerp(-0.7, 0.7, k)], over, 0.0013 * hs, 24, 4);
+    for (const s of [1, -1]) {
+      if (c.torn && s < 0) continue;
+      piping(c, 'trim', 'head', (k) => [lerp(te - 0.035, 0.07, k), FRONT + s * lerp(0.62, 0.44, k)], over, 0.0013 * hs, 14, 4);
+    }
+    piping(c, 'trim', 'head', (k) => [tn - 0.115, FRONT + lerp(-0.2, 0.2, k)], over, 0.0018 * hs, 8, 4);
+    // a torn plate is cracked from the brow to the eye
+    if (c.torn) piping(c, 'trim', 'head', (k) => [lerp(tTop - 0.04, te + 0.04, k), FRONT - 0.3 - 0.12 * Math.sin(k * 7)], over, 0.0011 * hs, 10, 4);
+    for (const s of [1, -1]) {
+      const th = FRONT + s * 1.02, o = onHead(c, te + 0.03, th, 0);
+      const p = o.p.addScaledVector(o.n, off(th, te + 0.03) + 0.0004);
+      ball(c.m('glow'), new Matrix4().makeTranslation(p.x, p.y, p.z).scale(new Vector3(0.0045 * hs, 0.0075 * hs, 0.0045 * hs)), hd, { rows: 4, cols: 8 });
+    }
+  },
+});
+
 export const FUTURE_PRESETS: Record<string, FlexoidConfig> = {
   // has the watch, and has had it for three days
   Officer: {
@@ -664,6 +707,14 @@ export const FUTURE_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#c99a78', hair: '#2a2420', eyes: '#4a5a6a' },
     face: { brows: 'thick', eyes: 'narrow', mouth: 'neutral', lines: 'light' },
     parts: { hair: 'buzz', glasses: 'cybervisor', top: 'securityarmor', bottom: { id: 'techpants', colors: { main: '#23272e' } }, boots: 'magboots', gloves: { id: 'short', colors: { main: '#17151a' } }, belt: 'techbelt', hip: 'blaster' },
+  },
+  // was switched on in a warehouse, and has been polite about it ever since
+  Android: {
+    features: 'even',
+    build: 'slight',
+    colors: { skin: '#cfd3d8', hair: '#2a2e35', eyes: '#45d6ff' },
+    face: { brows: 'thin', mouth: 'neutral', lines: 'none' },
+    parts: { hair: 'buzz', mask: 'faceplate', top: { id: 'bodysuit', colors: { side: '#e6e8ea' } }, bottom: 'skinsuit', boots: 'magboots', neck: 'techcollar', arms: 'wristcomp' },
   },
   // took the oath at nineteen, and has kept every word of it but one
   Templar: {

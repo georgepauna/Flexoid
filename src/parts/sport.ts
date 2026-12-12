@@ -1,8 +1,8 @@
 import { smoothstep, TAU } from '../core/math';
 import { themed } from './types';
-import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, LAYER, legCover, near, piping, ridge, rivets, seat, seatCover, skirt, skirtLines, strokes, torsoEase, trouserLegs } from './util';
-import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, torsoCover, vneck } from './tops';
-import { legLines } from './bottoms';
+import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, LAYER, legCover, near, piping, ridge, rivets, seat, seatCover, skirt, skirtLines, strokes, torsoEase, trouserLegs, TRUNK } from './util';
+import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, strapLine, torsoCover, vneck } from './tops';
+import { legLines, outer } from './bottoms';
 import { rings } from './modern';
 
 const registerPart = themed('modern');
@@ -161,4 +161,85 @@ registerPart({
     for (const s of [1, -1]) piping(c, 'main', 'torso', (f) => [top - (0.016 + 0.07 * f) / TL, FRONT + s * (0.04 + 0.06 * f)], B + 0.004, 0.0028, 5, 5);
   },
   covers: (c) => [seatCover(c, c.t.torso.m('belt', 0.035)), ...legCover(giEnd(c))],
+});
+
+registerPart({
+  id: 'singlet',
+  slot: 'top',
+  label: 'Running vest',
+  about: 'A light vest cut away from the shoulders, with a panel of a second colour down each side and a blank bib across the chest: a race, a training run, a hot day.',
+  walks: ['performer', 'townsfolk', 'traveller'],
+  themes: ['modern', 'scifi'],
+  tags: ['lowneck', 'fitted'],
+  channels: { main: { label: 'Fabric', color: '#e8b23a', kind: 'knit' }, panel: { label: 'Side panels', color: '#27457a', kind: 'knit' }, trim: { label: 'Binding', color: '#1d3359' }, bib: { label: 'Bib', color: '#f1efe8', kind: 'cloth' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, O = LAYER.top;
+    const line = strapLine(c, 0.14, 0.07, 0.04), hem = t.m('hips', 0.03);
+    // light cloth that hangs off the chest and stands a little clear at the hem
+    const fit: Fit = (_th, tt) => O + 0.0045 * (1 - smoothstep(t.m('belt', 0.0), t.m('belt', 0.09), tt));
+    bodice(c, 'main', hem, line, (_k, th, tt) => fit(th, tt));
+    for (const a of [TAU, Math.PI]) c.loft('panel', 'torso', { from: () => hem + 0.004 / L, to: (th) => line(th) - 0.014 / L, theta: [a - 0.36, a + 0.36], offset: (_k, th, tt) => fit(th, tt) + 0.0009, rows: 20, cols: 10 });
+    collarTrim(c, 'trim', line, O, 0.011);
+    band(c, 'trim', 'torso', hem, hem + 0.012 / L, O + 0.005, 0.002);
+    // the bib: a blank sheet with two bars where a number would be, gone when the vest is torn
+    const b0 = t.m('ribs', 0.005), b1 = t.m('chest', 0.0);
+    if (!c.torn) {
+      c.loft('bib', 'torso', { from: () => b0, to: () => b1, theta: [FRONT - 0.5, FRONT + 0.5], offset: (_k, th, tt) => fit(th, tt) + 0.0018, rows: 8, cols: 14, lipStart: 0.001, lipEnd: 0.001 });
+      for (const k of [0.36, 0.64]) strokes(c, 'ink', 'torso', (th, tt) => fit(th, tt) + 0.0026, [[b0 + (b1 - b0) * k, b0 + (b1 - b0) * k, FRONT - 0.3, FRONT + 0.3]], { taper: false, width: 0.0035, n: 10 });
+    }
+    bodyLines(c, 'ink', fit, hem + 0.012 / L, { armpit: false });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.03), c.t.torso.m('chest', -0.03))],
+});
+
+const runEnd = (c: Parameters<typeof seat>[0]) => c.t.legL.m('hip', TRUNK + 0.05);
+registerPart({
+  id: 'runshorts',
+  slot: 'bottom',
+  label: 'Running shorts',
+  about: 'Very short light shorts, loose at the hem and cut up at the outside of each leg, bound in a second colour: a track, a road, a beach.',
+  walks: ['performer', 'townsfolk', 'traveller'],
+  themes: ['modern', 'scifi'],
+  tags: ['trousers', 'short'],
+  channels: { main: { label: 'Fabric', color: '#27457a' }, trim: { label: 'Binding & waistband', color: '#e8b23a' }, ink: INK },
+  build(c) {
+    const B = LAYER.bottom, leg = c.t.legL, L = leg.length;
+    const top = seat(c, 'main', B);
+    const end = runEnd(c);
+    const off = (_th: number, t: number) => B + 0.012 * (t / end) ** 2;
+    c.sides((side, sgn) => {
+      const tube = c.tube('leg', side), o = outer(sgn);
+      // the notch at the side that lets the thigh through
+      const cut = (th: number) => end - (0.05 / L) * near(th, o, 0.5);
+      c.loft('main', tube, { from: 0, to: cut, offset: (_k, th, t) => off(th, t), lipEnd: 0.005, rows: 14 });
+      piping(c, 'trim', tube, (k) => [cut(k * TAU) - 0.004 / L, k * TAU], (th, t) => off(th, t) + 0.0012, 0.003, 32, 4);
+      if (!c.ragged) strokes(c, 'ink', tube, (th, t) => off(th, t) + 0.0006, [[leg.m('hip', 0.03), end - 0.06 / L, o, o]], { taper: false, width: 0.0013, n: 8 });
+    });
+    band(c, 'trim', 'torso', top - 0.03, top + 0.002, B, 0.0035);
+  },
+  covers: (c) => [seatCover(c, c.t.torso.m('belt', 0.035)), ...legCover(c.t.legL.m('hip', TRUNK))],
+});
+
+const tightsEnd = (c: Parameters<typeof seat>[0]) => c.t.legL.m('ankle', -0.015);
+registerPart({
+  id: 'tights',
+  slot: 'bottom',
+  label: 'Tights & trunks',
+  about: 'Skin-tight tights to the ankle with short trunks of another colour over them and a broad belt: a strongman, a wrestler, an acrobat, somebody with a cape and a cause.',
+  walks: ['performer', 'guard', 'rogue'],
+  themes: ['historic', 'modern', 'scifi'],
+  tags: ['trousers'],
+  channels: { main: { label: 'Trunks', color: '#7a2f3a', kind: 'knit' }, tights: { label: 'Tights', color: '#d9cfb8', kind: 'knit' }, band: { label: 'Belt', color: '#2a1c12', kind: 'leather' }, ink: INK },
+  build(c) {
+    const U = LAYER.under, leg = c.t.legL, knee = leg.m('knee');
+    const ankle = tightsEnd(c);
+    seat(c, 'tights', U, 0.0);
+    trouserLegs(c, 'tights', ankle, U, 0.003, finer(leg, knee, 26, 0.14), c.torn);
+    const top = seat(c, 'main', U + 0.003, 0.0);
+    trouserLegs(c, 'main', leg.m('hip', TRUNK - 0.03), U + 0.003, 0.004);
+    band(c, 'band', 'torso', top - 0.05, top + 0.004, U + 0.004, 0.0045);
+    for (const d of [-0.046, 0.0]) strokes(c, 'ink', 'torso', () => U + 0.0092, [[top + d, top + d, 0, TAU]], { taper: false, width: 0.0012, n: 40 });
+    c.sides((side, sgn) => legLines(c, 'ink', c.tube('leg', side), sgn, () => U + 0.0006, ankle, { stack: false }));
+  },
+  covers: (c) => [seatCover(c, c.t.torso.m('belt')), ...legCover(tightsEnd(c))],
 });
