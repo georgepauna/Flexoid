@@ -2,7 +2,7 @@ import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import { clamp, DEG, TAU } from '../core/math';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
-import { cut, FLAT, PALM, reg, ring } from './base';
+import { cut, EDGE, FLAT, PALM, reg, ring, rod } from './base';
 import { collar } from './field';
 import { bound } from './arms';
 import { BOTTLE, hung } from './house';
@@ -657,5 +657,65 @@ reg({
       sweep(m('trim'), [new Vector3(-0.012, HANDDRUM.mid + (R + 0.004) * c, (R + 0.004) * s), new Vector3(0.03, HANDDRUM.mid + (R + 0.003) * Math.cos(a + 0.18), (R + 0.003) * Math.sin(a + 0.18))], 0.0022, sk, { cols: 4 });
     }
     sweep(m('main'), [new Vector3(0, -0.055, 0), new Vector3(0, HANDDRUM.mid - R + 0.006, 0)], (f) => 0.0125 * (f < 0.55 ? k : 1), sk, { cols: 8, caps: true });
+  },
+});
+
+/** The hand scales: how far under the fist the beam and the pans hang, and how far out along the beam each pan is. */
+export const SCALES = { beam: -0.07, pan: -0.27, arm: 0.11 };
+
+reg({
+  id: 'scales',
+  label: 'Hand scales',
+  about: 'A merchant\'s balance to hold up: a stirrup in the fist, a beam 22 cm long under it and a shallow pan hung by three chains from each end, the pans 27 cm below the fist at the grip\'s +X and -X (a chain broken and its pan tipped when old). `Weigh`.',
+  kind: 'tool',
+  ages: ['ancient', 'historic', 'wasteland'],
+  channels: { main: { label: 'Beam & pans', color: '#b8923f', kind: 'metal' }, trim: { label: 'Chains', color: '#6e5a2e', kind: 'metal' } },
+  grip: 'handle',
+  wide: true,
+  build({ m, sk, worn }) {
+    const B = SCALES.beam, A = SCALES.arm, P = SCALES.pan;
+    sweep(m('main'), [new Vector3(0, 0.035, 0), new Vector3(0, B, 0)], 0.0045, sk, { cols: 6, caps: true });
+    sweep(m('main'), [new Vector3(-A, B, 0), new Vector3(0, B, 0), new Vector3(A, B, 0)], (f) => 0.003 + 0.0035 * Math.sin(Math.PI * f), sk, { cols: 6, caps: true });
+    for (const s of [-1, 1]) {
+      const x = s * A, tipped = worn >= 3 && s > 0;
+      lathe(m('main'), [[0, -0.012], [0.03, -0.01], [0.052, 0.001], [0.049, 0.003], [0.03, -0.006], [0, -0.008]], xf([x, P, 0], [0, 0, tipped ? 0.5 : 0]), sk, { cols: 12 });
+      for (let i = 0; i < 3; i++) {
+        if (tipped && i === 0) continue;
+        const a = (i * TAU) / 3 + 0.5;
+        sweep(m('trim'), [new Vector3(x, B - 0.003, 0), new Vector3(x + 0.048 * Math.cos(a), P + 0.002, 0.048 * Math.sin(a))], 0.0017, sk, { cols: 3 });
+      }
+    }
+  },
+});
+
+reg({
+  id: 'fan',
+  label: 'Folding fan',
+  about: 'A folding fan held open: eleven thin sticks from a rivet at the top of the fist, and a paper leaf with a painted band spread over them in a wide arc 23 cm high, flat in the plane of the grip\'s +Y and +Z with its face to +X (a stick gone and the leaf torn away at one side when old). `FanSelf`.',
+  kind: 'tool',
+  ages: ['ancient', 'historic', 'modern'],
+  channels: { main: { label: 'Sticks', color: '#3a2a1e', kind: 'plastic' }, leaf: { label: 'Leaf', color: '#e9dfc6', kind: 'cloth' }, trim: { label: 'Painted band', color: '#b33a32', kind: 'cloth' } },
+  grip: 'handle',
+  wide: true,
+  build({ m, sk, worn }) {
+    const R0 = 0.1, R1 = 0.23, SPAN = 72 * DEG, N = 11, PY = 0.03;
+    const at = (r: number, a: number, w = 0): [number, number] => [r * Math.sin(a) + w * Math.cos(a), PY + r * Math.cos(a) - w * Math.sin(a)];
+    const sector = (r0: number, r1: number, a0: number, a1: number): [number, number][] => {
+      const pts: [number, number][] = [];
+      for (let i = 0; i <= 12; i++) pts.push(at(r1, a0 + ((a1 - a0) * i) / 12));
+      for (let i = 12; i >= 0; i--) pts.push(at(r0, a0 + ((a1 - a0) * i) / 12));
+      return pts;
+    };
+    const end = worn >= 3 ? SPAN * 0.5 : SPAN;
+    cut(m('leaf'), sk, sector(R0, R1, -SPAN, end), 0.0016, { m: EDGE });
+    if (worn < 2) cut(m('trim'), sk, sector(R1 - 0.055, R1 - 0.03, -SPAN, end), 0.0024, { m: EDGE });
+    for (let i = 0; i < N; i++) {
+      if (worn >= 3 && i === N - 3) continue;
+      const a = -SPAN + (2 * SPAN * i) / (N - 1), guard = i === 0 || i === N - 1, r = guard ? R1 : R0 + 0.035, w = guard ? 0.0048 : 0.003;
+      cut(m('main'), sk, [at(-0.03, a, -w), at(-0.03, a, w), at(r, a, w), at(r, a, -w)], 0.002, { m: EDGE, z: -0.0018 });
+    }
+    // the ends of the sticks in the fist, and the rivet they turn on
+    rod(m('main'), sk, 0.0085, -0.06, PY - 0.02, { flat: 0.6 });
+    ball(m('trim'), xf([0, PY, 0], [0, 0, 0], [0.0045, 0.005, 0.005]), sk, { rows: 4, cols: 6 });
   },
 });

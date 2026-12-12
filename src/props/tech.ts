@@ -1,6 +1,6 @@
 import { Matrix4, Vector3 } from 'three';
 import { DEG } from '../core/math';
-import { box, cyl, xf } from '../core/prims';
+import { ball, box, cyl, xf } from '../core/prims';
 import { reg } from './base';
 
 // Machines for the hand, of now and of later.
@@ -129,5 +129,25 @@ reg({
     if (worn >= 3) for (const r of [0.4, 2.3, 4.1]) box(m('main'), fwd.clone().multiply(xf([0.009 * Math.cos(r), D + 0.002, 0.009 * Math.sin(r)], [0, -r, 0])), [0.02, 0.0012, 0.0012], sk);
     cyl(m('trim'), xf([0.004, 0.048, 0.006]), 0.006, 0.006, 0.008, sk, 8);
     if (worn < 3) cyl(m('trim'), xf([0.103, 0.05, 0]), 0.011, 0.011, 0.012, sk, 10);
+  },
+});
+
+/** The microphone: how far past the thumb the middle of its head is. */
+export const MICROPHONE = 0.088;
+
+reg({
+  id: 'microphone',
+  label: 'Microphone',
+  about: 'A hand microphone: a tapering body in the fist with a switch under the thumb, and a round wire-mesh head 9 cm out past the thumb (+Y) with a coloured ring under it (the ring gone and the head dented when old). `Announce`.',
+  kind: 'device',
+  ages: ['modern', 'scifi'],
+  channels: { main: { label: 'Body', color: '#2b2d31', kind: 'metal' }, grille: { label: 'Head', color: '#b9bdc2', kind: 'metal' }, trim: { label: 'Ring & switch', color: '#c0392b', kind: 'plastic' } },
+  grip: 'handle',
+  build({ m, sk, worn }) {
+    cyl(m('main'), xf([0, -0.02, 0]), 0.0155, 0.0125, 0.15, sk, 10);
+    cyl(m('main'), xf([0, 0.059, 0]), 0.021, 0.0155, 0.01, sk, 10);
+    ball(m('grille'), xf([0, MICROPHONE, 0], [0, 0, 0], [0.027, worn >= 3 ? 0.023 : 0.028, 0.027]), sk, { rows: 6, cols: 10 });
+    if (worn < 3) cyl(m('trim'), xf([0, 0.067, 0]), 0.0235, 0.0235, 0.006, sk, 12);
+    box(m('trim'), xf([0, 0.02, 0.0145]), [0.007, 0.016, 0.004], sk);
   },
 });

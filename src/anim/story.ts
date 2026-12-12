@@ -3,7 +3,7 @@ import { clamp, lerp, smoothstep, TAU } from '../core/math';
 import { ArmPose, curve, GripAim, Pose, rz } from './pose';
 import { ClipDef, stride, strideThrown } from './gait';
 import { flight, late, settle } from './weight';
-import { CAMERA } from '../props';
+import { CAMERA, MICROPHONE } from '../props';
 
 /**
  * The clips an adventure or story game asks for beyond standing, walking and
@@ -1880,6 +1880,80 @@ export const STORY: Record<string, ClipDef> = {
       p.arm('L', { ...REST });
       p.reach('L', { at: [lerp(0.02, 0.16, out), lerp(-0.1, -0.08, out), lerp(0.31, 0.53, out)], elbow: [0.7, -1, 0], roll: lerp(-50, 0, out) });
       p.fingers('L', lerp(0.45, 0.15, flick)).hand('L', 1 - flick, 0.6);
+    },
+  },
+
+  Announce: {
+    label: 'Speak into a microphone',
+    group: 'Talk',
+    duration: 5,
+    loop: true,
+    fn: (p, _t, u) => {
+      // the microphone at the lips in the right fist, the elbow out; the free hand takes the words to one half of the room
+      // and then the other, and the body goes with it
+      stand(p);
+      const turn = sin(u * TAU), late = sin(u * TAU - 0.35), beat = sin(u * TAU * 4), open = 0.5 + 0.5 * sin(u * TAU * 2 - 0.6);
+      const D: V3 = [0.2, -0.72, 0.62], l = Math.hypot(D[0], D[1], D[2]) * p.size, OUT = MICROPHONE + 0.045;
+      p.hips(0.01 * turn, -0.02, 0, 0, 7 * turn, 0);
+      weigh(p, 0.3 * turn);
+      p.spine(1 + 1.5 * open, 5 * late, 0);
+      p.head(-2 + 1.5 * beat, 8 * late, 0);
+      p.arm('R', { ...REST, shrug: 4 });
+      p.reach('R', { at: [(D[0] * OUT) / l, (D[1] * OUT) / l, (D[2] * OUT) / l], space: 'mouth', point: 'grip', along: [-D[0], -D[1], -D[2]], elbow: [1, -0.6, 0.1], roll: 0 });
+      p.grip('R', { up: 'mouth', fwd: [0, 0.5, 1] });
+      p.arm('L', { ...REST, shrug: 3 * open });
+      p.reach('L', { at: [0.3 + 0.08 * open, -0.16 + 0.12 * open + 0.012 * beat, 0.24 + 0.06 * open], space: 'body', elbow: [0.8, -1, -0.2], roll: 70 });
+      p.fingers('R', 0.9).fingers('L', 0.2 - 0.06 * open);
+    },
+  },
+
+  Weigh: {
+    label: 'Weigh on hand scales',
+    group: 'Work',
+    duration: 4.6,
+    loop: false,
+    fn: (() => {
+      // the scales come up before the chest and hang from the fist; the left hand lays the goods in the nearer pan, the
+      // beam rocks and comes to rest under a level eye, and they are let down again
+      const up = curve([[0, 0], [0.15, 0], [0.85, 1.03], [1.05, 1], [3.7, 1], [4.4, 0], [4.6, 0]]);
+      const put = curve([[0, 0], [0.9, 0], [1.55, 1], [1.8, 1], [2.4, 0], [4.6, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const h = clamp(up(t), 0, 1), lead = clamp(up(t + 0.08), 0, 1), g = clamp(put(t), 0, 1);
+        const rock = t > 1.7 ? Math.exp(-(t - 1.7) * 1.6) * sin((t - 1.7) * TAU * 1.1) : 0;
+        p.hips(0, -0.02 - 0.01 * h, 0, 2 * lead, 0, 0);
+        p.spine(3 * h, 0, 0);
+        p.head(8 * h + 2 * g, -6 * h, 3 * rock);
+        p.arm('R', { ...REST, shrug: 4 * h });
+        p.reach('R', { at: [0.1, 0.06 + 0.006 * rock, 0.34], space: 'body', point: 'grip', elbow: [0.8, -1, 0], roll: 0, mix: h });
+        p.grip('R', { up: [0.16 * rock, 1, 0], fwd: [0, 0, 1], mix: smoothstep(0.1, 0.6, h) });
+        p.arm('L', { ...REST });
+        p.reach('L', { at: [0.02, -0.14 + 0.05 * (1 - g), 0.33], space: 'body', elbow: [0.8, -1, -0.1], roll: -30, mix: g });
+        p.fingers('R', 0.92).fingers('L', lerp(0.3, 0.55 - 0.3 * smoothstep(1.5, 1.75, t), g));
+      };
+    })(),
+  },
+
+  FanSelf: {
+    label: 'Fan oneself',
+    group: 'Feel',
+    duration: 2.4,
+    loop: true,
+    fn: (p, _t, u) => {
+      // a fan held open before the throat, its leaf to the face, beaten quick from the wrist; the chin is up out of the
+      // collar, the weight is on one hip and the free hand on it
+      stand(p);
+      const f = sin(u * TAU * 7), sway = sin(u * TAU), slow = sin(u * TAU * 2);
+      p.hips(0.02 + 0.006 * sway, -0.02, 0, 0, -3, 2);
+      weigh(p, 0.45 + 0.05 * sway);
+      p.spine(-2 + slow, 0, -2);
+      p.head(-9 + 1.5 * slow, 6, 3);
+      p.arm('R', { ...REST, shrug: 3 });
+      p.reach('R', { at: [0.07, -0.04 + 0.004 * f, 0.26], space: 'body', point: 'grip', elbow: [0.6, -1, 0], roll: 0 });
+      p.grip('R', { up: [0.05, 1, -0.12], fwd: [Math.cos(0.42 * f), 0, Math.sin(0.42 * f)] });
+      p.arm('L', { ...REST });
+      p.reach('L', { at: [0.19, -0.33, 0.03], space: 'body', elbow: [1, -0.5, -0.5], roll: -30 });
+      p.fingers('R', 0.85).fingers('L', 0.35);
     },
   },
 
