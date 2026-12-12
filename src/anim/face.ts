@@ -127,6 +127,8 @@ const ROWS: Record<ClipName, Rows> = {
   Run: over(8, [0, 'breath'], [1.5, 'effort', { amount: 0.5 }], [2.5, 'puff'], [3.5, 'breath'], [4.5, 'focus'], [5.5, 'puff'], [6.5, 'effort', { amount: 0.6 }]),
   Sprint: over(8, [0, 'effort'], [2, 'strain', { amount: 0.8 }], [3, 'puff'], [4, 'effort'], [5.5, 'shout', { amount: 0.5 }], [6.3, 'strain', { amount: 0.7 }], [7.2, 'puff']),
   March: over(2, [0, 'stern', { amount: 0.6, dart: 0 }], [1, 'focus', { amount: 0.4, dart: 0 }]),
+  Wade: over(2, [0, 'effort', { amount: 0.4, look: [0, -0.3], dart: 0 }], [0.6, 'breath', { amount: 0.4, look: [0.2, -0.1] }], [1.2, 'doubt', { amount: 0.4, look: [-0.2, -0.5], blink: true }]),
+  Balance: over(2, [0, 'focus', { amount: 0.7, look: [0, -0.8], dart: 0 }], [0.7, 'ooh', { amount: 0.4, look: [0, -0.8], dart: 0 }], [0.95, 'focus', { amount: 0.6, look: [0, -0.75], dart: 0 }], [1.5, 'smile', { amount: 0.3, look: [0, -0.7], blink: true }]),
   Stroll: over(2, [0, 'calm', { look: [0.7, 0.05] }], [0.4, 'curious', { amount: 0.5, look: [0.8, 0.15] }], [0.75, 'smile', { amount: 0.4 }], [1.06, 'calm', { look: [-0.7, 0.05] }], [1.44, 'whistle', { amount: 0.5, look: [-0.5, 0.2] }], [1.75, 'calm', { blink: true }]),
   Sneak: over(4, [0, 'wary', { look: [0.8, 0], dart: 2 }], [1, 'wary', { look: [-0.8, 0], dart: 2 }], [1.9, 'focus', FIXED], [2.6, 'fear', { amount: 0.45, look: [0.6, 0.2] }], [3, 'wary', { look: [0.5, -0.4] }], [3.6, 'focus']),
   Push: over(4, [0, 'effort'], [1, 'strain'], [2, 'puff'], [2.6, 'effort'], [3.4, 'strain', { amount: 0.8 }]),

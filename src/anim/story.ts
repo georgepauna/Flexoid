@@ -404,6 +404,61 @@ export const STORY: Record<string, ClipDef> = {
     })(),
   },
 
+  Wade: {
+    label: 'Wade',
+    group: 'Move',
+    duration: 1.8,
+    loop: true,
+    speed: 0.42,
+    fn: (() => {
+      // through water to the thigh: each leg is lifted high and brought round and forward against it, the trunk leans
+      // into it and turns with the leg, the arms are held up out of the wet and row the air
+      const ST = 0.62;
+      const z = strideThrown(ST, 0.24, 0.3, 0.2, 0.25);
+      const y = curve([[0, 0], [ST, 0], [0.7, 0.1], [0.8, 0.21], [0.9, 0.13], [0.97, 0.02]], true);
+      const pitch = curve([[0, -4], [0.08, 0], [0.4, 0], [ST, 30], [0.72, 44], [0.86, 14], [0.97, -4]], true);
+      const out = curve([[0, 0], [ST, 0], [0.8, 1], [0.97, 0.1]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const a = u * TAU, sw = cos(a);
+        p.hips(0.045 * sin(a - 0.3), -0.05 - 0.014 * cos(2 * a - 0.5), 0, 9, -10 * cos(a), 4 * sin(a));
+        p.spine(10, 14 * cos(a), -4 * sin(a));
+        p.head(-6, -6 * cos(a), 0);
+        p.arm('L', { raise: -36 + 5 * sin(a), swing: 14 - 16 * sw, elbow: 80 + 8 * sw, twist: 24, wrist: [-10, 0, 0], shrug: 6 });
+        p.arm('R', { raise: -36 - 5 * sin(a), swing: 14 + 16 * sw, elbow: 80 - 8 * sw, twist: 24, wrist: [-10, 0, 0], shrug: 6 });
+        p.fingers('both', 0.25);
+        p.foot('L', { x: 0.1 + 0.05 * out(u), z: z(u), y: y(u), pitch: pitch(u), yaw: 12 });
+        p.foot('R', { x: -0.1 - 0.05 * out(u + 0.5), z: z(u + 0.5), y: y(u + 0.5), pitch: pitch(u + 0.5), yaw: 12 });
+      };
+    })(),
+  },
+
+  Balance: {
+    label: 'Balance along a beam',
+    group: 'Move',
+    duration: 2.4,
+    loop: true,
+    speed: 0.23,
+    fn: (() => {
+      // one foot set before the other on a beam, a log or the top of a wall: slow, the arms out wide and tipping
+      // against each sway of the hips, the eyes on the next step
+      const ST = 0.66;
+      const z = strideThrown(ST, 0.2, 0.22, 0.2, 0.25);
+      const y = curve([[0, 0], [ST, 0], [0.74, 0.05], [0.86, 0.06], [0.975, 0.024]], true);
+      const pitch = curve([[0, 8], [0.1, 0], [0.42, 0], [ST, 34], [0.74, 40], [0.9, 22], [0.97, 12]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const a = u * TAU, tip = sin(a + 0.5) + 0.35 * sin(3 * a + 1);
+        p.hips(0.022 * sin(a - 0.3), -0.04 - 0.01 * cos(2 * a - 0.5), 0, 3, -5 * cos(a), 3 * sin(a));
+        p.spine(4, 6 * cos(a), -4 * tip);
+        p.head(16, 0, 2 * tip);
+        p.arm('L', { raise: -14 + 11 * tip, swing: 4, elbow: 12, twist: -20, wrist: [-12, 0, 0], shrug: 4 + 3 * tip });
+        p.arm('R', { raise: -14 - 11 * tip, swing: 4, elbow: 12, twist: -20, wrist: [-12, 0, 0], shrug: 4 - 3 * tip });
+        p.fingers('both', 0.15);
+        p.foot('L', { x: 0.014, z: z(u), y: y(u), pitch: pitch(u), yaw: 7 });
+        p.foot('R', { x: -0.014, z: z(u + 0.5), y: y(u + 0.5), pitch: pitch(u + 0.5), yaw: 7 });
+      };
+    })(),
+  },
+
   Stroll: {
     label: 'Stroll',
     group: 'Move',
