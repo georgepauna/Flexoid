@@ -4,7 +4,7 @@ import { DEG, lerp, noise1, TAU } from '../core/math';
 import { lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { themed } from './types';
-import { BACK, band, FRONT, HIP_LENGTH, INK, LAYER, near, piping, rivets, skirt, skirtLines, strokes, torsoStrokes, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, FRONT, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, piping, pleatLines, rivets, skirt, skirtLines, strokes, torsoStrokes, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bustLines, Fit, fitted, fittedSleeves, neckline, torsoCover, vneck } from './tops';
 import { dome, gapOf, lineOf } from './hats';
 import { onHead } from './hair';
@@ -191,6 +191,107 @@ registerPart({
 });
 
 /** People of the eastern islands. */
+registerPart({
+  id: 'thawb',
+  slot: 'top',
+  label: 'Long robe',
+  about: 'A plain ankle-length robe with long straight sleeves, a low stand collar and a short buttoned opening at the throat: the everyday dress of the desert towns and the roads between them, cool, loose and easily washed.',
+  walks: ['townsfolk', 'traveller', 'learned', 'gentry', 'labourer'],
+  tags: ['outer', 'skirted', 'sleeves'],
+  channels: { main: { label: 'Cloth', color: '#ece6d6' }, trim: { label: 'Collar & placket', color: '#d9d0b8' }, buttons: { label: 'Buttons', color: '#b8923f', kind: 'metal' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer - 0.005;
+    const fit: Fit = () => O;
+    const neck = neckline(c, 0.004), waist = t.m('waist', -0.03);
+    underBriefs(c, 'main');
+    bodice(c, 'main', waist, neck, O);
+    // the collar: a low band standing round the neck, open at the front over the placket
+    c.loft('trim', 'torso', { from: (th) => neck(th) - 0.008 / L, to: (th) => neck(th) + 0.024 / L, theta: [FRONT + 0.1, FRONT + TAU - 0.1], steps: 4, lipEnd: 0.004, offset: (k) => O - 0.001 - 0.004 * k });
+    const p1 = neck(FRONT) - 0.004 / L, p0 = p1 - 0.17 / L;
+    bodice(c, 'trim', p0, () => p1, O + 0.0014, [FRONT - 0.075, FRONT + 0.075], 10, 4);
+    for (let i = 0; i < (c.ragged ? 2 : 3); i++) rivets(c, 'buttons', 'torso', lerp(p0, p1, 0.2 + 0.3 * i), [FRONT], O + 0.003, 0.0048);
+    torsoStrokes(c, 'ink', (th, tt) => fit(th, tt) + 0.0004, [[t.m('chest', 0.07), t.m('chest', 0.03), 1.4, 0.85], [t.m('waist', 0.08), t.m('waist', 0.04), 1.35, 0.7]]);
+    strokes(c, 'ink', 'torso', fit, [[waist + 0.02 / L, t.m('shoulder', -0.03), BACK, BACK]], { taper: false, width: 0.0016 });
+    // one fall of cloth from the chest to the ankle, in a few soft folds
+    const shape = { top: t.sOf(waist), hem: 0.085, offset: O, flare: 0.17, pleats: 5, pleatDepth: 0.022, cols: 48, rows: 16, clear: 0.034, seat: 0.09, bloom: 0.004, ...OWN_THIGH };
+    skirt(c, 'main', shape);
+    skirtLines(c, 'ink', shape, pleatLines(shape), [0.25, 0.92]);
+    if (!c.ragged) skirtLines(c, 'ink', shape, [FRONT - 1.2, FRONT + 1.2, BACK - 1.2, BACK + 1.2], [14.4 / 16, 14.8 / 16], 0.0012);
+    const wrist = arm.m('wrist', -0.005);
+    const sl = fitted(c, O - 0.003, { tight: 0.006, slack: 0.012, folds: 0.004 });
+    fittedSleeves(c, 'main', wrist, sl, { ink: 'ink', neck, lip: 0.007 });
+    c.sides((side) => strokes(c, 'ink', c.tube('arm', side), (th, tt) => sl(th, tt) + 0.0004, [[wrist - 0.03 / AL, wrist - 0.03 / AL, 0, TAU]], { taper: false, width: 0.0012, n: 16 }));
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.03)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', -0.005))],
+});
+
+registerPart({
+  id: 'keffiyeh',
+  slot: 'hat',
+  label: 'Head cloth & cord',
+  about: 'A square of cloth laid over the head and hanging to the shoulders at the sides and the back, held on by a doubled cord round the crown: shade from the sun, and a veil against the sand when its corner is drawn across.',
+  walks: ['traveller', 'townsfolk', 'labourer', 'gentry', 'guard'],
+  channels: { main: { label: 'Cloth', color: '#efe9da' }, trim: { label: 'Border', color: '#b33a32' }, cord: { label: 'Cord', color: '#1d1d21', kind: 'cloth' } },
+  hat: { hair: 'hide', line: 0.7, hidesEars: true },
+  build(c) {
+    const hs = c.d.hs, line = lineOf(c), g = gapOf(c, line - 0.03) + 0.004;
+    // over the crown to the brow; from there the cloth falls past the ears and the nape, standing off more the lower it is
+    const W = 1.05, brow = (th: number) => lerp(0.02, 0.6, Math.pow(near(th, FRONT, W), 0.6));
+    dome(c, 'main', brow, (k, th) => g + 0.002 * hs * noise1(th * 5 + k * 4), undefined, 40, 18);
+    const fall = (k: number, th: number) => g + 0.001 + (0.06 - 0.02 * near(th, BACK, 1)) * hs * Math.pow(1 - k, 1.2) + 0.004 * hs * Math.sin(th * 9) * (1 - k);
+    const low = c.torn ? 0.26 : 0.13;
+    c.loft('main', 'head', { from: (th) => low + 0.05 * near(th, FRONT + W + 0.3, 0.5) + 0.05 * near(th, FRONT + TAU - W - 0.3, 0.5), to: 0.62, theta: [FRONT + W - 0.12, FRONT + TAU - W + 0.12], rows: 12, cols: 30, lipStart: 0.004, offset: fall });
+    if (!c.ragged) piping(c, 'trim', 'head', (f) => [low + 0.012, FRONT + W + (TAU - 2 * W) * f], (th) => fall(0.02, th) + 0.001, 0.0032 * hs, 24, 4);
+    // the cord: two turns side by side
+    for (const dt of [0, 0.045]) piping(c, 'cord', 'head', (f) => [0.71 + dt - 0.05 * near(f * TAU, BACK, 1.4), f * TAU], g + 0.004, 0.0062 * hs, 28, 5);
+  },
+});
+
+registerPart({
+  id: 'fez',
+  slot: 'hat',
+  label: 'Tasselled cap',
+  about: 'A stiff felt cap in the shape of a cut-off cone, flat on top, with a tassel on a cord from its middle: a coffee house, a bazaar, a clerk of an old empire.',
+  walks: ['townsfolk', 'learned', 'gentry', 'performer'],
+  channels: { main: { label: 'Felt', color: '#a3262a', kind: 'felt' }, cord: { label: 'Tassel', color: '#1d1d21', kind: 'cloth' } },
+  hat: { hair: 'tuck', line: 0.84 },
+  build(c) {
+    const hs = c.d.hs, hd = c.rigid('Head');
+    const f0 = onHead(c, 0.84, FRONT, 0).p, b0 = onHead(c, 0.84, BACK, 0).p, top = onHead(c, 1, FRONT, 0).p;
+    const at = new Matrix4().makeTranslation((f0.x + b0.x) / 2, top.y - 0.05 * hs, (f0.z + b0.z) / 2);
+    const R = 0.074 * hs, H = 0.11 * hs, dent = c.torn ? (q: Vector3) => void (q.y > H * 0.6 && q.x > 0 && (q.y -= 0.03 * hs)) : undefined;
+    lathe(c.m('main'), [[R - 0.006 * hs, -0.004 * hs], [R, 0], [R * 0.84, H], [R * 0.6, H + 0.004 * hs], [0, H + 0.005 * hs]], at, hd, { cols: 20, warp: dent });
+    lathe(c.m('cord'), [[0, H + 0.014 * hs], [0.008 * hs, H + 0.008 * hs], [0, H + 0.004 * hs]], at, hd, { cols: 6 });
+    // the cord over the edge of the top, and the tassel hanging at the side
+    const P = (x: number, y: number, z: number) => new Vector3(x, y, z).applyMatrix4(at);
+    sweep(c.m('cord'), [P(0, H + 0.008 * hs, 0), P(R * 0.5, H + 0.009 * hs, -0.01 * hs), P(R * 0.86, H - 0.006 * hs, -0.016 * hs), P(R * 0.95, H * 0.62, -0.018 * hs)], 0.0022 * hs, hd, { cols: 4 });
+    if (!c.ragged) sweep(c.m('cord'), [P(R * 0.95, H * 0.64, -0.018 * hs), P(R * 0.98, H * 0.3, -0.018 * hs)], (f) => (0.005 + 0.004 * f) * hs, hd, { cols: 6, caps: true });
+  },
+});
+
+registerPart({
+  id: 'sombrero',
+  slot: 'hat',
+  label: 'Wide straw hat',
+  about: 'A hat with a high round crown and a very wide brim turned up at its edge, a band of colour round the crown and a cord under the chin: shade for a whole rider under a hard sun.',
+  walks: ['labourer', 'traveller', 'performer', 'townsfolk', 'rogue'],
+  channels: { main: { label: 'Straw', color: '#d6bc7a', kind: 'straw' }, trim: { label: 'Band & edge', color: '#a3262a', kind: 'cloth' }, cord: { label: 'Chin cord', color: '#3a2a1c', kind: 'cloth' } },
+  hat: { hair: 'keep', line: 0.78 },
+  build(c) {
+    const hs = c.d.hs, hd = c.rigid('Head');
+    const f0 = onHead(c, 0.78, FRONT, 0).p, b0 = onHead(c, 0.78, BACK, 0).p, top = onHead(c, 1, FRONT, 0).p;
+    const at = new Matrix4().makeTranslation((f0.x + b0.x) / 2, (f0.y + b0.y) / 2, (f0.z + b0.z) / 2);
+    const r = f0.distanceTo(b0) / 2 + 0.022 * hs, H = top.y - (f0.y + b0.y) / 2 + 0.085 * hs, R = 0.285 * hs;
+    const flop = c.ragged || c.torn ? (q: Vector3, a: number) => void (Math.hypot(q.x, q.z) > r * 1.3 && (q.y -= (c.torn ? 0.05 : 0.022) * hs * Math.max(0, Math.cos(a - 1.1)) * (Math.hypot(q.x, q.z) / R))) : undefined;
+    // the crown, a little pinched in under its round top; the brim, dished and turned up at the edge
+    lathe(c.m('main'), [[r, 0], [r * 0.9, H * 0.55], [r * 0.82, H * 0.86], [r * 0.5, H], [0, H + 0.004 * hs]], at, hd, { cols: 24 });
+    lathe(c.m('main'), [[r - 0.004 * hs, 0.004 * hs], [R * 0.6, -0.012 * hs], [R * 0.9, 0.004 * hs], [R, 0.04 * hs], [R - 0.006 * hs, 0.036 * hs], [R * 0.88, -0.004 * hs], [R * 0.6, -0.02 * hs], [r - 0.004 * hs, -0.006 * hs]], at, hd, { cols: 32, warp: flop });
+    lathe(c.m('trim'), [[r + 0.002 * hs, 0.004 * hs], [r * 0.96 + 0.003 * hs, 0.034 * hs], [r * 0.955, 0.034 * hs], [r, 0.004 * hs]], at, hd, { cols: 24 });
+    if (!c.ragged) lathe(c.m('trim'), [[R - 0.008 * hs, 0.034 * hs], [R + 0.002 * hs, 0.042 * hs], [R - 0.004 * hs, 0.044 * hs]], at, hd, { cols: 32 });
+    piping(c, 'cord', 'head', (f) => [lerp(0.8, 0.02, Math.sin(Math.PI * f)), FRONT + lerp(-80, 80, f) * DEG], 0.003 * hs, 0.0018, 16, 3);
+  },
+});
+
 export const NATIONS_PRESETS: Record<string, FlexoidConfig> = {
   // serves one house, and would rather die than see it shamed
   Samurai: {
@@ -228,5 +329,32 @@ export const NATIONS_PRESETS: Record<string, FlexoidConfig> = {
     face: { brows: 'thin', eyes: 'narrow', mouth: 'smile', lines: 'heavy' },
     condition: 'worn',
     parts: { hair: 'balding', beard: 'goatee', hat: 'kasa', top: { id: 'smock', colors: { main: '#5a6a7a' } }, bottom: 'hitched', boots: 'sandals', belt: 'wrap' },
+  },
+  // knows every well between two seas, and what each of them costs
+  Nomad: {
+    features: 'long',
+    build: 'average',
+    body: { height: 1.79, shoulders: 1.0, chest: 0.98, waist: 0.94, arms: 1.02, legs: 1.04 },
+    colors: { skin: '#b07a52', hair: '#16110e', eyes: '#2e2018' },
+    face: { brows: 'thick', eyes: 'narrow', mouth: 'neutral', lines: 'light' },
+    parts: { hair: 'short', beard: 'full', hat: 'keffiyeh', top: 'thawb', bottom: 'briefs', boots: 'lowshoes', belt: 'sash', hip: 'dagger' },
+  },
+  // pours the same coffee his grandfather poured, at the same corner
+  Coffeeseller: {
+    features: 'round',
+    age: 'elder',
+    build: 'heavy',
+    colors: { skin: '#c69468', hair: '#8f8a80', eyes: '#3a2a1c' },
+    face: { brows: 'thick', mouth: 'smile', lines: 'heavy' },
+    parts: { hair: 'balding', beard: 'moustache', hat: 'fez', top: { id: 'thawb', colors: { main: '#5d6f8a', trim: '#44536a' } }, bottom: 'briefs', boots: 'lowshoes', harness: 'waistapron' },
+  },
+  // rides the fence line from one water tank to the next
+  Vaquero: {
+    features: 'square',
+    build: 'athletic',
+    colors: { skin: '#a8714a', hair: '#1c1512', eyes: '#3a2618' },
+    face: { brows: 'thick', mouth: 'neutral', stubble: 'light' },
+    condition: 'worn',
+    parts: { hair: 'short', beard: 'moustache', hat: 'sombrero', top: { id: 'vest', colors: { main: '#3a2a1e', shirt: '#e6dcc0' } }, bottom: { id: 'trousers', colors: { main: '#4a3a2c' } }, boots: 'cowboy', neck: { id: 'bandana', colors: { main: '#a3262a' } }, belt: 'gunbelt' },
   },
 };
