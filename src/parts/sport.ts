@@ -2,10 +2,12 @@ import { Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import { DEG, lerp, smoothstep, TAU } from '../core/math';
 import { themed } from './types';
-import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skirt, skirtLines, strokes, torsoEase, trouserLegs, TRUNK } from './util';
+import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skinAt, skirt, skirtLines, strokes, torsoEase, trouserLegs, TRUNK } from './util';
 import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, strapLine, torsoCover, vneck } from './tops';
 import { legLines, outer } from './bottoms';
 import { rings } from './modern';
+import { legGap, on, ringOn, slab, strap, waistGap } from './gear';
+import { buckle as wireBuckle } from './boots';
 import { dome, gapOf, lineOf, meridian, overTop } from './hats';
 
 const registerPart = themed('modern');
@@ -476,5 +478,81 @@ registerPart({
     if (!c.ragged) piping(c, 'trim', 'head', (f) => [low(f * TAU) + 0.03, FRONT + 0.5 + (TAU - 1.0) * f], g + 0.0045 * hs, 0.004 * hs, 36, 4);
     // the straps: down before the ears and under the chin (a torn helmet has lost them)
     if (!c.torn) piping(c, 'strap', 'head', (f) => [lerp(low(FRONT + 1.3) + 0.01, 0.03, Math.sin(Math.PI * f)), FRONT + lerp(-75, 75, f) * DEG], 0.003 * hs, 0.0022, 16, 3);
+  },
+});
+
+registerPart({
+  id: 'climbhelmet',
+  slot: 'hat',
+  label: 'Climbing helmet',
+  about: 'A climber\'s helmet: a smooth round shell that comes low behind, a rib over the crown, three vents a side, four clips for a head lamp and straps that fork round the ears to a buckle under the chin.',
+  walks: ['traveller', 'labourer', 'performer'],
+  themes: ['modern', 'scifi'],
+  channels: { main: { label: 'Shell', color: '#d9532c', kind: 'plastic' }, vent: { label: 'Vents & clips', color: '#1f2226', kind: 'plastic' }, strap: { label: 'Straps', color: '#26272b', kind: 'cloth' } },
+  hat: { hair: 'tuck', line: 0.72 },
+  build(c) {
+    c.whole();
+    const hs = c.d.hs, hd = c.rigid('Head'), line = lineOf(c), up = new Vector3(1, 0, 0);
+    const low = (th: number) => line - 0.035 - 0.06 * near(th, BACK, 1.3);
+    const g = gapOf(c, line - 0.1) + 0.011 * hs;
+    dome(c, 'main', low, g, undefined, 36, 16);
+    piping(c, 'main', 'head', (f) => [low(f * TAU) + 0.004, f * TAU], g + 0.001 * hs, 0.0065 * hs, 40, 5);
+    sweep(c.m('main'), overTop(c, line - 0.03, line - 0.08, g + 0.001 * hs), (): [number, number] => [0.017 * hs, 0.006 * hs], hd, { cols: 6, up, caps: true });
+    // vents: three dark slots a side, along the way the shell runs; the lamp clips at the four corners
+    for (const s of [1, -1]) for (const [i, a] of [38, 62, 86].entries()) {
+      if (c.torn && s > 0 && i === 1) continue;
+      sweep(c.m('vent'), meridian(c, FRONT - s * a * DEG, lerp(0.84, 0.8, i / 2), lerp(0.93, 0.9, i / 2), g + 0.0012 * hs, 4), (): [number, number] => [0.0052 * hs, 0.0018 * hs], hd, { cols: 4, up, caps: true });
+    }
+    for (const a of [38, 142, 218, 322]) sweep(c.m('vent'), meridian(c, a * DEG, line - 0.02, line - 0.005, g + 0.002 * hs, 2), (): [number, number] => [0.006 * hs, 0.003 * hs], hd, { cols: 4, up, caps: true });
+    if (!c.torn) for (const d of [-75, 75]) piping(c, 'strap', 'head', (f) => [lerp(low(FRONT + 1.3) + 0.01, 0.03, Math.sin((Math.PI * f) / 2)), FRONT + lerp(d, 0, f) * DEG], 0.003 * hs, 0.0022, 9, 3);
+  },
+});
+
+registerPart({
+  id: 'climbharness',
+  slot: 'harness',
+  label: 'Climbing harness',
+  about: 'A sit harness of webbing: a padded belt high on the hips, a loop round each thigh, a belay loop in front that joins them, two gear loops with a pair of karabiners, and a chalk bag behind.',
+  walks: ['traveller', 'labourer', 'performer'],
+  themes: ['modern', 'scifi', 'wasteland'],
+  channels: { main: { label: 'Webbing', color: '#2f3a55' }, trim: { label: 'Belay & gear loops', color: '#d9532c' }, metal: { label: 'Buckles & karabiners', color: '#b9bec4', kind: 'metal' }, bag: { label: 'Chalk bag', color: '#6a4a8a' } },
+  build(c) {
+    const torso = c.t.torso, leg = c.t.legL, wg = waistGap(c), lg = legGap(c) + 0.001;
+    const tb = torso.tOf(c.d.hipY + 0.09), hw = 0.027 / torso.length, hips = skinAt(torso, tb);
+    const belt = (th: number, off = 0, dt = 0) => on(torso, tb + dt, th, wg(th, tb + dt) + 0.007 + off);
+    strap(c, 'main', torso, tb - hw, tb + hw, (th, t) => wg(th, t) + 0.002, 0.006);
+    const b = belt(FRONT + 0.3);
+    wireBuckle(c.m('metal'), b.p, b.n, new Vector3(0, 1, 0), 0.016, 0.012, hips, 0.0022);
+    // a loop round each thigh, buckled outside, hung from the belt behind by a thin strap
+    const tl = leg.m('hip', 0.105);
+    const fronts: Vector3[] = [];
+    c.sides((side) => {
+      const sgn = side === 'L' ? 1 : -1, tube = c.tube('leg', side), sk = skinAt(tube, tl);
+      strap(c, 'main', tube, tl - 0.022 / leg.length, tl + 0.022 / leg.length, lg, 0.005);
+      const k = on(tube, tl, sgn > 0 ? 10 * DEG : 170 * DEG, lg + 0.005);
+      wireBuckle(c.m('metal'), k.p, k.n, new Vector3(1, 0, 0), 0.011, 0.014, sk, 0.002);
+      const f = on(tube, tl, 90 * DEG - sgn * 0.5, lg + 0.004), r = on(tube, tl, 270 * DEG, lg + 0.004);
+      fronts.push(f.p);
+      const up = belt(BACK - sgn * 0.5, -0.003, -hw);
+      if (!c.torn || sgn > 0) sweep(c.m('main'), [r.p, r.p.clone().lerp(up.p, 0.5).addScaledVector(up.n, 0.012), up.p], () => [0.002, 0.006], (_q, v) => (v < 0.5 ? sk : hips), { cols: 4, up: up.n });
+    });
+    // the belay loop: from the belt down the front to a bridge between the two leg loops
+    const top = belt(FRONT, 0.002), low = fronts[0].clone().add(fronts[1]).multiplyScalar(0.5).addScaledVector(top.n, 0.012);
+    sweep(c.m('main'), [fronts[0], low, fronts[1]], () => [0.003, 0.009], hips, { cols: 4, up: top.n });
+    sweep(c.m('trim'), [top.p.clone().addScaledVector(top.n, 0.002), top.p.clone().lerp(low, 0.5).addScaledVector(top.n, 0.012), low.clone().addScaledVector(top.n, 0.004)], () => [0.0045, 0.012], hips, { cols: 5, up: top.n, caps: true });
+    // a gear loop each side, sagging under the belt, a karabiner or two clipped on it
+    for (const s of [1, -1]) {
+      const a = FRONT + s * 0.95, z = FRONT + s * 1.9, pts = [0, 0.25, 0.5, 0.75, 1].map((f) => belt(lerp(a, z, f), 0.004, -hw - (0.045 / torso.length) * Math.sin(Math.PI * f)).p);
+      sweep(c.m('trim'), pts, 0.0042, hips, { cols: 5 });
+      for (const f of s > 0 || c.ragged ? [0.5] : [0.35, 0.65]) {
+        const q = belt(lerp(a, z, f), 0.01, -hw - (0.045 / torso.length) * Math.sin(Math.PI * f) - 0.03 / torso.length);
+        ringOn(c.m('metal'), q, 0.03, 0.0035, hips, 0.55);
+      }
+    }
+    if (!c.torn) {
+      const q = belt(BACK + 0.25, 0.03, -hw - 0.06 / torso.length);
+      slab(c.m('bag'), q, new Vector3(0, 1, 0), 0.1, 0.13, 0.07, hips, { square: 0.45, taper: -0.2 });
+      sweep(c.m('trim'), [-1, 1].map((s) => q.p.clone().addScaledVector(q.n, 0.02).add(new Vector3(s * 0.05, 0.062, 0))), 0.005, hips, { cols: 4, caps: true });
+    }
   },
 });

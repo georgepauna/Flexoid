@@ -3933,6 +3933,15 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     face: { brows: 'thin', mouth: 'smile' },
     parts: { hair: 'short', hat: 'cyclehelmet', glasses: 'shades', top: 'cyclejersey', bottom: 'cycleshorts', boots: { id: 'sneakers', colors: { main: '#f1efe8' } }, gloves: 'fingerless' },
   },
+  // reads a rock face the way other people read a menu
+  Climber: {
+    features: 'lean',
+    frame: 'feminine',
+    build: 'athletic',
+    colors: { skin: '#c98f6a', hair: '#2a1c14', eyes: '#4a3a2a' },
+    face: { lashes: 'full', brows: 'thin', mouth: 'smile' },
+    parts: { hair: 'ponytail', hat: 'climbhelmet', top: { id: 'tank', colors: { main: '#3f8f8a' } }, bottom: { id: 'leggings', colors: { main: '#2b2e3a' } }, boots: { id: 'sneakers', colors: { main: '#c9c43a' } }, harness: 'climbharness', gloves: 'fingerless' },
+  },
   // first on the court after school and the last to leave it
   Baller: {
     features: 'long',
