@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import { DEG, lerp, smoothstep, TAU } from '../core/math';
 import { themed } from './types';
@@ -8,6 +8,11 @@ import { legLines, outer } from './bottoms';
 import { rings } from './modern';
 import { legGap, on, ringOn, slab, strap, waistGap } from './gear';
 import { buckle as wireBuckle } from './boots';
+import * as B from './boots';
+import * as G from './glasses';
+import { fromFront, hairOffsetAt } from './hair';
+import { curve } from '../anim/pose';
+import { ball, lathe } from '../core/prims';
 import { dome, gapOf, lineOf, meridian, overTop } from './hats';
 
 const registerPart = themed('modern');
@@ -555,4 +560,89 @@ registerPart({
       sweep(c.m('trim'), [-1, 1].map((s) => q.p.clone().addScaledVector(q.n, 0.02).add(new Vector3(s * 0.05, 0.062, 0))), 0.005, hips, { cols: 4, caps: true });
     }
   },
+});
+
+registerPart({
+  id: 'divemask',
+  slot: 'glasses',
+  label: 'Diving mask',
+  about: 'A diver\'s mask: two flat panes in a deep rubber skirt that covers the nose, a broad strap round the back of the head, and a snorkel up the left side from a mouthpiece that hangs by the jaw.',
+  walks: ['traveller', 'labourer', 'performer'],
+  themes: ['modern', 'scifi'],
+  channels: { main: { label: 'Skirt & strap', color: '#1d2126', kind: 'rubber' }, frame: { label: 'Frame', color: '#e0b33a', kind: 'plastic' }, lens: { label: 'Panes', color: '#9fd0dc', kind: 'glass', opacity: 0.3 }, snorkel: { label: 'Snorkel', color: '#e0b33a', kind: 'plastic' } },
+  build(c) {
+    const f = G.fit(c, { wrap: 10, tilt: 2, out: 0.008 });
+    const hs = f.hs, head = c.t.head, hd = c.rigid('Head');
+    const shape: G.Shape = (phi) => G.superellipse(1.12, 0.98, 3.4)(phi);
+    const tube = (channel: string, sgn: number, prof: [number, number][]) =>
+      lathe(c.m(channel), prof.map(([r, y]) => [r, y * hs] as [number, number]), f.M(sgn), hd, {
+        cols: 24,
+        warp: (p, a) => {
+          const k = shape(G.phiOf(sgn, a)) * f.W;
+          p.x *= k;
+          p.z *= k;
+        },
+      });
+    for (const sgn of [1, -1]) {
+      G.lens(c, f, sgn, shape, 'lens', 0.97, 0.001 * hs);
+      tube('frame', sgn, [[1.1, -0.004], [1.1, 0.002], [1.05, 0.004], [0.97, 0.004], [0.95, 0.001]]);
+      // the skirt: back from the frame to the face, flaring where it seals
+      tube('main', sgn, [[1.0, -0.02], [1.24, -0.019], [1.27, -0.012], [1.16, -0.004], [1.1, -0.004]]);
+    }
+    // the pocket over the nose, between and under the panes
+    const a = G.rimAt(f, 1, shape, 0.1 * f.W, 180, -0.006 * hs), b = G.rimAt(f, -1, shape, 0.1 * f.W, 180, -0.006 * hs);
+    const mid = a.clone().lerp(b, 0.5);
+    ball(c.m('main'), new Matrix4().makeScale(0.019 * hs, 0.026 * hs, 0.02 * hs).setPosition(mid.x, mid.y - 0.014 * hs, mid.z + 0.004 * hs), hd, { rows: 6, cols: 10 });
+    // the strap: from the frame over the ears and round the back of the head, over any hair
+    const te = head.m('eyes'), a0 = 56, top = G.earTopT(c);
+    const centre = curve([[a0, te + 0.01], [86, Math.max(te + 0.04, top + 0.05)], [130, top + 0.07], [180, top + 0.06]]);
+    const half = 0.04, off = (th: number, t: number) => Math.max(hairOffsetAt(c, t, th), 0) + 0.0018;
+    c.loft('main', 'head', { from: (th) => centre(fromFront(th)) - half, to: (th) => centre(fromFront(th)) + half, steps: 3, cols: 40, theta: [G.FRONT + a0 * DEG, G.FRONT + (360 - a0) * DEG], offset: (k, th, t) => off(th, t) + 0.0014 * Math.sqrt(Math.max(0, Math.sin(Math.PI * k))) });
+    for (const sgn of [1, -1]) {
+      const th = G.FRONT - sgn * a0 * DEG, t = centre(a0);
+      head.surf(t, th, G._p, G._n);
+      const s = G._p.clone().addScaledVector(G._n, off(th, t) + 0.0006), cup = G.rimAt(f, sgn, shape, 0.22 * f.W, 0, -0.01 * hs);
+      sweep(c.m('main'), [cup, cup.clone().lerp(s, 0.5), s, s.clone().add(new Vector3(0, 0, -0.004 * hs))], () => [half * 0.25 * hs, 0.0014 * hs], hd, { cols: 6, up: G.Y });
+    }
+    // the snorkel, held by the strap on the left: up past the ear to above the crown, down to a mouthpiece by the jaw
+    if (!c.torn) {
+      const at = (deg: number, t: number, out: number) => (head.surf(t, G.FRONT - deg * DEG, G._p, G._n), G._p.clone().addScaledVector(G._n, Math.max(hairOffsetAt(c, t, G.FRONT - deg * DEG), 0) + out * hs));
+      sweep(c.m('snorkel'), [at(38, te - 0.2, 0.03), at(58, te - 0.17, 0.02), at(74, te - 0.02, 0.014), at(80, top + 0.08, 0.014), at(84, 0.93, 0.03), at(86, 1.0, 0.07)], 0.009 * hs, hd, { cols: 7, caps: true });
+      ball(c.m('main'), new Matrix4().makeScale(0.014 * hs, 0.011 * hs, 0.014 * hs).setPosition(at(36, te - 0.2, 0.03)), hd, { rows: 5, cols: 8 });
+    }
+  },
+});
+
+const FINS: B.BootSpec = { off: 0.005, top: 0.03, sole: 0.006, margin: 0.002, toe: 'round', throat: 0.02, crisp: 0.3 };
+
+registerPart({
+  id: 'fins',
+  slot: 'boots',
+  label: 'Swim fins',
+  about: 'A pair of rubber fins: a foot pocket closed over the toes and the heel, and a long stiff blade that widens to a square end, with a rail along each edge and two ribs down it (a corner bitten off one of a torn pair).',
+  walks: ['traveller', 'labourer', 'performer'],
+  themes: ['modern', 'scifi'],
+  channels: { main: { label: 'Foot pocket & rails', color: '#1d2126', kind: 'rubber' }, blade: { label: 'Blade', color: '#e0b33a', kind: 'rubber' } },
+  build(c) {
+    c.sides((side, sgn) => {
+      const sh = B.shoe(c, side, sgn, FINS), { foot } = sh;
+      B.upper(sh, 'main', 24, true);
+      B.sole(sh, 'main');
+      B.shaft(sh, 'main');
+      // the blade runs on from the toes the way the foot points, flat on the ground
+      const tip = foot.ring(0.99).c.clone(), mid = foot.ring(0.5).c.clone();
+      sh.warp(tip);
+      sh.warp(mid);
+      const dir = tip.clone().sub(mid).setY(0).normalize(), out = new Vector3(dir.z, 0, -dir.x), tb = c.rigid(B.sideBone(side, 'Toes'));
+      const LEN = 0.4, y = FINS.sole + 0.012, short = c.torn && sgn > 0 ? 0.82 : 1;
+      const at = (k: number, w = 0, up = 0) => tip.clone().setY(y + up - 0.006 * k).addScaledVector(dir, -0.07 + (LEN + 0.07) * k * short).addScaledVector(out, w);
+      const wide = (k: number) => 0.048 + 0.062 * Math.pow(k, 0.8);
+      sweep(c.m('blade'), [0, 0.2, 0.4, 0.6, 0.8, 1].map((k) => at(k)), (k): [number, number] => [0.0045, wide(k)], tb, { cols: 6, up: new Vector3(0, 1, 0), caps: true });
+      for (const s of [1, -1]) {
+        sweep(c.m('main'), [0, 0.25, 0.5, 0.75, 1].map((k) => at(k, s * wide(k), 0.002)), (k): [number, number] => [0.011 - 0.005 * k, 0.007], tb, { cols: 5, up: new Vector3(0, 1, 0), caps: true });
+        sweep(c.m('main'), [0.2, 0.5, 0.85].map((k) => at(k, s * wide(k) * 0.4, 0.004)), 0.004, tb, { cols: 4, caps: true });
+      }
+    });
+  },
+  covers: (c) => B.bootCovers(c, FINS),
 });

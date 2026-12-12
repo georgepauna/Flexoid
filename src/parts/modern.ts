@@ -3942,6 +3942,14 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     face: { lashes: 'full', brows: 'thin', mouth: 'smile' },
     parts: { hair: 'ponytail', hat: 'climbhelmet', top: { id: 'tank', colors: { main: '#3f8f8a' } }, bottom: { id: 'leggings', colors: { main: '#2b2e3a' } }, boots: { id: 'sneakers', colors: { main: '#c9c43a' } }, harness: 'climbharness', gloves: 'fingerless' },
   },
+  // counts every breath, and has never run short of one
+  Diver: {
+    features: 'even',
+    build: 'athletic',
+    colors: { skin: '#b9825a', hair: '#16110e', eyes: '#3a2618' },
+    face: { brows: 'thick', mouth: 'neutral' },
+    parts: { hair: 'buzz', glasses: 'divemask', top: 'wetsuit', bottom: 'wetsuit', boots: 'fins', back: 'tanks', gloves: 'short' },
+  },
   // first on the court after school and the last to leave it
   Baller: {
     features: 'long',
