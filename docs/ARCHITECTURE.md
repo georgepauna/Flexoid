@@ -51,7 +51,7 @@ FlexoidConfig ──► age, build, frame ──► body sliders ──► Rig (
 | `src/body/shoulder.ts` | the chest-to-arm blend (`shoulderBlend`: the trunk lifted in an arc onto the arm) and the shoulder weights that clothes share with the skin (`shoulderSkin`) |
 | `src/parts/types.ts` | `PartDef`, `Ctx` (the build context), slots, themes, the registry |
 | `src/parts/util.ts`, `gear.ts` | shared garment and strapped-gear helpers (see `PARTS.md`) |
-| `src/parts/*.ts` | the catalogue: one file per slot family, plus `historic.ts`, `modern.ts`, `scifi.ts` and `everyday.ts` (working dress and the everyday presets); `themes.ts` files the core parts under worlds, and everyday things under every world they turn up in; `all.ts` imports everything |
+| `src/parts/*.ts` | the catalogue: one file per slot family, plus `historic.ts`, `modern.ts`, `scifi.ts`, `everyday.ts` (working dress and the everyday presets) and `casual.ts` (the clothes of now); `themes.ts` files the core parts under worlds, and everyday things under every world they turn up in; `all.ts` imports everything |
 | `src/parts/about.ts`, `clash.ts` | what each part is and who wears it, in words (and the `frame` and `weapon` tables); which parts cannot be worn together |
 | `src/parts/tear.ts` | wear and tear (see `WEAR.md`) |
 | `src/limbs.ts`, `src/parts/limbs.ts` | a leg or a hand that is missing: where the stump is, cutting and closing what is worn there (`trimLoft`, `stumpCap`, `amputate`); the false legs and hands and the walking aids (see `PARTS.md`), and what an aid is to whoever poses its arm (`aidFrame`, `aidOf`, `Aid`; `src/anim/aid.ts` lays that arm over the clips, see `ANIMATION.md`) |

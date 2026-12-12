@@ -17,6 +17,7 @@ import './historic';
 import './modern';
 import './scifi';
 import './everyday';
+import './casual';
 import './limbs';
 import './themes';
 import './about';

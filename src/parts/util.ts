@@ -59,7 +59,8 @@ export const BACK = 270 * DEG;
 export function topLayer(c: Ctx): number {
   if (!c.worn.top) return 0;
   if (c.has('top', 'armor')) return LAYER.armor + 0.008;
-  if (c.has('top', 'outer')) return LAYER.outer;
+  // a quilted jacket stands off by its filling ('padded'), and what is worn over it lies on the tubes
+  if (c.has('top', 'outer')) return LAYER.outer + (c.has('top', 'padded') ? 0.008 : 0);
   return LAYER.top;
 }
 

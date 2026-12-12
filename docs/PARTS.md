@@ -146,6 +146,7 @@ Parts never test each other's ids. They read tags:
 |---|---|---|---|
 | top | `sleeves` | long sleeves at shirt thickness | arm gear, gloves |
 | top | `thicksleeves` | long sleeves at jacket thickness | arm gear, gloves |
+| top | `padded` | an `outer` top that stands off by its filling (a quilted jacket) | whatever lies on the top: straps, bags, belts (`topLayer`) |
 | top | `halfsleeves` | sleeves that stop above the elbow | upper-arm gear |
 | top | `cropped` | ends above the waist | belts |
 | top | `outer` | sits at jacket thickness (`topLayer` answers `LAYER.outer`) | everything worn over a top |

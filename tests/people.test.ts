@@ -455,16 +455,14 @@ describe('people', () => {
   });
 
   it('round-trips the everyday presets through JSON', () => {
-    for (const [i, [name, e]] of Object.entries(EVERYDAY_PRESETS).entries()) {
+    // a sample: tests/presets.test.ts builds every preset, and the list grows with every batch of clothes
+    for (const [name, e] of Object.entries(EVERYDAY_PRESETS).filter((_e, i) => i % 3 === 0)) {
       const a = new Flexoid(e.config);
-      const json = JSON.parse(JSON.stringify(a.toJSON())) as FlexoidConfig;
-      if (i % 3 === 0) {
-        const b = new Flexoid(json);
-        expect(b.toJSON(), name).toEqual(a.toJSON());
-        expect(b.stats(), name).toEqual(a.stats());
-        b.dispose();
-      }
+      const b = new Flexoid(JSON.parse(JSON.stringify(a.toJSON())) as FlexoidConfig);
+      expect(b.toJSON(), name).toEqual(a.toJSON());
+      expect(b.stats(), name).toEqual(a.stats());
       a.dispose();
+      b.dispose();
     }
   });
 

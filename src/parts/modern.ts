@@ -39,7 +39,7 @@ const Y = new Vector3(0, 1, 0);
 type Gap = (theta: number, t: number) => number;
 
 /** A flat strip lying down the front of the torso, with no ease: ties, zips, tabs under a jacket. */
-function flatStrip(c: Ctx, channel: string, theta: number, t0: number, t1: number, gap: number, width: (f: number) => number, thick = 0.004): void {
+export function flatStrip(c: Ctx, channel: string, theta: number, t0: number, t1: number, gap: number, width: (f: number) => number, thick = 0.004): void {
   const torso = c.t.torso;
   const pts: Vector3[] = [];
   const skins: Skin[] = [];
@@ -54,14 +54,14 @@ function flatStrip(c: Ctx, channel: string, theta: number, t0: number, t1: numbe
 }
 
 /** One button on the torso. */
-function button(c: Ctx, channel: string, t: number, theta: number, offset: number, size = 0.0065): void {
+export function button(c: Ctx, channel: string, t: number, theta: number, offset: number, size = 0.0065): void {
   const torso = c.t.torso;
   torso.surf(t, theta, _p, _n);
   ball(c.m(channel), facing(_p.clone().addScaledVector(_n, offset), _n, [size, size, size * 0.5]), skinAt(torso, t), { rows: 4, cols: 8 });
 }
 
 /** A row of buttons; a ragged garment has lost one of them. */
-function buttonRow(c: Ctx, channel: string, t0: number, t1: number, count: number, theta: number, offset: number | Gap, size = 0.0065, seed = 0): void {
+export function buttonRow(c: Ctx, channel: string, t0: number, t1: number, count: number, theta: number, offset: number | Gap, size = 0.0065, seed = 0): void {
   const lost = c.ragged ? Math.floor(c.rand(40 + seed) * count) : -1;
   for (let i = 0; i < count; i++) {
     if (i === lost) continue;
@@ -74,7 +74,7 @@ function buttonRow(c: Ctx, channel: string, t0: number, t1: number, count: numbe
  * A neckline cut in a V that is straight in real width (not in angle): closed
  * at height yB, `xTop` metres wide on each side at yT, and `top` elsewhere.
  */
-function vCut(c: Ctx, yB: number, yT: number, xTop: number, top: Line, pow = 1): Line {
+export function vCut(c: Ctx, yB: number, yT: number, xTop: number, top: Line, pow = 1): Line {
   const t = c.t.torso;
   const tB = t.tOf(yB);
   const q = new Vector3();
@@ -97,7 +97,7 @@ function vCut(c: Ctx, yB: number, yT: number, xTop: number, top: Line, pow = 1):
 }
 
 /** A turned-down collar with points at the front: it stands at the neck and its leaf lies on the shoulders. */
-function turnCollar(c: Ctx, channel: string, off: number, o: { gap?: number; leaf?: number; point?: number; roll?: number; spread?: number } = {}): void {
+export function turnCollar(c: Ctx, channel: string, off: number, o: { gap?: number; leaf?: number; point?: number; roll?: number; spread?: number } = {}): void {
   const t = c.t.torso;
   const gap = o.gap ?? 0.1;
   const leaf = o.leaf ?? 0.03;
@@ -114,7 +114,7 @@ function turnCollar(c: Ctx, channel: string, off: number, o: { gap?: number; lea
 }
 
 /** Sleeves like `fittedSleeves`, but with a row density of their own (quilting needs many rows). */
-function sleevesM(c: Ctx, channel: string, to: number, off: Fit, o: { rows?: number; lip?: number; neck?: Line } = {}): void {
+export function sleevesM(c: Ctx, channel: string, to: number, off: Fit, o: { rows?: number; lip?: number; neck?: Line } = {}): void {
   const arm = c.t.armL;
   shoulderCaps(c, channel, (ax) => off(90 * DEG, arm.tOf(Math.max(ax, c.d.shX))) - 0.003, o.neck);
   c.sides((side) => c.loft(channel, c.tube('arm', side), { from: 0, to, offset: (_k, th, t) => off(th, t), lipEnd: o.lip ?? 0.006, rows: o.rows ?? 24 }));
