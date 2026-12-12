@@ -4,7 +4,7 @@ import { curve, Pose } from './pose';
 import { ClipDef, ClipPlace, stride, Workplace } from './gait';
 import { mix3, mixArm, pulse, REST, stand, swung, V3, weigh } from './story';
 import { SLUNG } from '../hold';
-import { BARROW, BIKE, BINOCULARS, BOTTLE, CHAINSAW, GAUGE, JACKHAMMER, GRAINSACK, JUG, MAGNIFIER, PADDLE, SYRINGE, TELESCOPE } from '../props';
+import { BARROW, BIKE, BINOCULARS, BOTTLE, CHAINSAW, EXTINGUISHER, GAUGE, JACKHAMMER, GRAINSACK, JUG, MAGNIFIER, PADDLE, SYRINGE, TELESCOPE } from '../props';
 import { late, settle } from './weight';
 
 /**
@@ -1832,6 +1832,35 @@ export const CHORES: Record<string, ClipDef> = {
         p.foot('R', { x: -0.1, z: -0.04, yaw: 16, pitch: 14 * small * s });
       };
     })(),
+  },
+  Spray: {
+    label: 'Spray an extinguisher',
+    group: 'Work',
+    duration: 3,
+    loop: true,
+    fn: (p: Pose, _t: number, u: number) => {
+      // an extinguisher at a fire low and two metres ahead: the bottle hung from the right fist before the hip, the left
+      // hand on the horn ahead of it and under it, the knees bent and the chest over the work. The hips turn first and
+      // the horn sweeps the foot of the fire from side to side after them; the head keeps back from the heat
+      const hip = sin(u * TAU), aim = 20 * DEG * sin(u * TAU - 0.55), b = sin(2 * u * TAU + 0.4);
+      stand(p);
+      p.hips(0, -0.075 - 0.004 * b, -0.02, 5, 7 * hip, 0);
+      weigh(p, 0.2 * hip);
+      p.spine(9, 5 * sin(u * TAU - 0.3), 0);
+      p.head(-2, 6 * sin(u * TAU - 0.7), 0);
+      // (in metres to the figure's left: the fist, and the horn's grip from it along the aim, to its left and under it)
+      const d: V3 = [sin(aim), 0, cos(aim)], R: V3 = [-0.15 + 0.04 * sin(aim) / 0.34, 0.0 + 0.006 * b, 0.3];
+      const [hx, hy, hz] = EXTINGUISHER.horn, down = EXTINGUISHER.drop - hy;
+      const L: V3 = [R[0] + d[0] * hz + d[2] * hx, R[1] - down, R[2] + d[2] * hz - d[0] * hx];
+      p.arm('R', { ...REST, shrug: 4 });
+      p.arm('L', REST);
+      p.reach('R', { at: [-R[0], R[1], R[2]], space: 'body', point: 'grip', elbow: [0.7, -0.4, -0.6] });
+      p.grip('R', { fwd: [0, -1, 0], up: d, lead: 'fwd' });
+      p.reach('L', { at: L, space: 'body', point: 'grip', elbow: [0.6, -0.5, -0.4] });
+      p.grip('L', { up: d, fwd: [0.5, -0.85, 0], mix: 0.6 }); // (the palm in over the horn, as far as the wrist turns)
+      p.fingers('R', 1);
+      p.fingers('L', 1);
+    },
   },
   CarryHung: {
     label: 'Carry at the side',

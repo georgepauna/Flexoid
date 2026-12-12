@@ -36,6 +36,7 @@ export { BARROW, BIKE } from './loads';
 export { bound, PISTOL, RIFLE } from './arms';
 export { MAGNIFIER, SYRINGE } from './study';
 export { BINOCULARS, FIDDLE, HANDDRUM, SCALES, TOBACCOPIPE, WHISTLE } from './quest';
+export { EXTINGUISHER } from './road';
 export { CAMERA, MICROPHONE } from './tech';
 export { arrow, BOW } from './ranged';
 export { CRATE } from './loads';

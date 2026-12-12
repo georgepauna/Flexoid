@@ -136,6 +136,40 @@ reg({
   spots: () => ({ foot: [0, 0, 0.49], up: [0, 0, -1] }),
 });
 
+/** The extinguisher, standing: how far the fist on its lever is over its foot, and where the other hand has the horn (to the left of the one who carries it, up from the foot, ahead). */
+export const EXTINGUISHER = { drop: 0.5, horn: [0.085, 0.33, 0.14] as [number, number, number] };
+
+reg({
+  id: 'extinguisher',
+  label: 'Fire extinguisher',
+  about: 'A fire extinguisher: a steel bottle under a valve with a gauge, hung from the fist by the lever over its top (it hangs to +Z, 50 cm from the fist to its foot), a hose from the valve round to a horn that points out past the thumb, where the other hand takes it. `Spray`; `CarryHung`.',
+  kind: 'tool',
+  ages: ['modern', 'scifi'],
+  channels: { main: { label: 'Bottle', color: '#b3262a', kind: 'metal' }, band: { label: 'Band', color: '#e6dcc4', kind: 'plastic' }, trim: { label: 'Valve & lever', color: '#8d9499', kind: 'metal' }, hose: { label: 'Hose & horn', color: '#1c1d20', kind: 'rubber' }, handle: { label: 'Grip', color: '#1c1d20', kind: 'plastic' } },
+  grip: 'handle',
+  hangs: true,
+  build({ m, sk, hand, worn }) {
+    const DROP = EXTINGUISHER.drop, R = 0.066, at = hung(DROP), put = (p: [number, number, number], r: [number, number, number] = [0, 0, 0]) => at.clone().multiply(xf(p, r));
+    const v = (x: number, y: number, z: number) => new Vector3(x, y, z).applyMatrix4(at), [hx, hy, hz] = EXTINGUISHER.horn;
+    const dent = (q: Vector3) => void (worn >= 2 && q.x > 0.03 && q.y > 0.1 && q.y < 0.19 && (q.x -= 0.01));
+    lathe(m('main'), [[0, 0.004], [R - 0.008, 0.004], [R, 0.014], [R, 0.33], [R - 0.014, 0.372], [0.024, 0.396], [0.024, 0.41], [0, 0.41]], at, sk, { cols: 14, warp: dent });
+    lathe(m('trim'), [[R - 0.004, 0], [R + 0.003, 0], [R + 0.003, 0.018], [R - 0.004, 0.022]], at, sk, { cols: 14 });
+    lathe(m('band'), [[R - 0.002, 0.19], [R + 0.0025, 0.192], [R + 0.0025, 0.288], [R - 0.002, 0.29]], at, sk, { cols: 14 });
+    // the valve with its gauge, the fixed handle under the fingers and the lever in the fist
+    box(m('trim'), put([0, 0.43, 0]), [0.036, 0.044, 0.04], sk);
+    cyl(m('trim'), put([-0.026, 0.43, 0], [0, 0, 90 * DEG]), 0.016, 0.016, 0.014, sk, 8);
+    box(m('trim'), put([0, 0.457, -0.035]), [0.018, 0.008, 0.11], sk);
+    box(m('trim'), put([0, (0.45 + DROP) / 2, 0.062], [-14 * DEG, 0, 0]), [0.014, DROP - 0.44, 0.01], sk);
+    cyl(m('handle'), xf(), 0.011 * hand, 0.011 * hand, 0.13, sk, 8);
+    // the hose, out of the valve's side and round to the horn; a horn that has been through a fire or two is chipped short
+    sweep(m('hose'), [v(0.016, 0.43, 0), v(0.07, 0.435, 0.005), v(0.1, 0.4, 0.03), v(hx + 0.005, hy + 0.015, hz - 0.06), v(hx, hy, hz - 0.03)], 0.0095, sk, { cols: 6 });
+    sweep(m('handle'), [v(hx, hy, hz - 0.045), v(hx, hy, hz + 0.045)], 0.0135 * hand, sk, { cols: 8, caps: true });
+    const len = worn >= 3 ? 0.07 : 0.12;
+    sweep(m('hose'), [v(hx, hy, hz + 0.04), v(hx, hy, hz + 0.07), v(hx, hy, hz + 0.05 + len)], (f) => 0.016 + 0.03 * f, sk, { cols: 10 });
+  },
+  spots: () => ({ foot: [0, 0, EXTINGUISHER.drop], up: [0, 0, -1] }),
+});
+
 reg({
   id: 'umbrella',
   label: 'Umbrella',
