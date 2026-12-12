@@ -58,7 +58,7 @@ const shot = (apart: number) => at(apart, struck('Hit'), struck('Knockdown'), st
 
 const ROWS: Record<ClipName, Row[]> = {
   // standing about, getting about: nobody else is needed
-  TPose: [], Idle: [], Sit: [], Crouch: [], Kneel: [], KneelBoth: [], Squat: [], SitKnees: [], Faint: [], Hide: [], TieBoot: [], KickBall: [], WaveFlag: [], RollDice: [], Toast: at(TALK, answer('Toast', 0.3)), Bless: at(TALK, answer('Pray', 0.6)), Wake: [], SearchBody: [], Drag: [], Wash: [], Sleep: [], Lie: [], SitGround: [], Lean: [], ArmsCrossed: [], HandsOnHips: [], Wait: [], Stretch: [], Meditate: [], Stand: [], StandEasy: [], HandsClasped: [], SitDown: [], StandUp: [],
+  TPose: [], Idle: [], Sit: [], Crouch: [], Kneel: [], KneelBoth: [], Squat: [], SitKnees: [], Faint: [], Hide: [], TieBoot: [], KickBall: [], WaveFlag: [], RollDice: [], Knead: [], ScrubFloor: [], Greet: at(1.1, answer('Greet', 0.3), answer('Bow', 0.5), answer('Nod', 1)), Kowtow: at(2.6, answer('Nod', 0.6), answer('Beckon', 0.4)), Toast: at(TALK, answer('Toast', 0.3)), Bless: at(TALK, answer('Pray', 0.6)), Wake: [], SearchBody: [], Drag: [], Wash: [], Sleep: [], Lie: [], SitGround: [], Lean: [], ArmsCrossed: [], HandsOnHips: [], Wait: [], Stretch: [], Meditate: [], Stand: [], StandEasy: [], HandsClasped: [], SitDown: [], StandUp: [],
   Walk: [], Jog: [], Run: [], Sneak: [], Push: [], Carry: [], WalkBack: [], StrafeLeft: [], StrafeRight: [], Sprint: [], TurnLeft: [], TurnRight: [], Limp: [], Pull: [], Shamble: [], March: [], Stroll: [], Wounded: [], Skip: [], Drunk: [],
   Jump: [], Hop: [], Leap: [], Bound: [], Climb: [], Fall: [], Dodge: [], Land: [], Roll: [], Slide: [], Crawl: [], Swim: [], Tread: [], Hang: [], Mantle: [], ClimbUp: [], Vault: [], Flip: [], Fly: [],
 

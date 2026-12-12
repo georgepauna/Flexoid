@@ -63,7 +63,7 @@ const SLOW = 0.3;
 export const HELD_UP: Partial<Record<ClipName, string>> = {
   Sleep: 'lies', Lie: 'lies', Crawl: 'on hands and knees', Swim: 'in water', Tread: 'in water', Hang: 'hangs by the hands', Climb: 'on a ladder', Mantle: 'on a ledge', ClimbUp: 'hands on what is climbed', Vault: 'a hand on the thing vaulted',
   Fly: 'flies', Lean: 'against a wall', Push: 'leans on what it pushes', Pull: 'hangs back on what it pulls', Meditate: 'sits', Roll: 'over the ground', Slide: 'on the ground',
-  Die: 'ends lying', Knockdown: 'ends lying', GetUp: 'starts lying', GetUpFront: 'starts lying', Kneel: 'a knee down', KneelBoth: 'both knees down', Hide: 'a knee down', SitKnees: 'sits', Faint: 'ends lying', Wake: 'starts lying', SearchBody: 'both knees down', Drag: 'hangs back on what it drags', Fall: 'falls', SitDown: 'onto a seat', StandUp: 'off a seat',
+  Die: 'ends lying', Knockdown: 'ends lying', GetUp: 'starts lying', GetUpFront: 'starts lying', Kneel: 'a knee down', KneelBoth: 'both knees down', Hide: 'a knee down', SitKnees: 'sits', Faint: 'ends lying', Wake: 'starts lying', SearchBody: 'both knees down', Kowtow: 'both knees down', ScrubFloor: 'both knees down', Drag: 'hangs back on what it drags', Fall: 'falls', SitDown: 'onto a seat', StandUp: 'off a seat',
 };
 
 /** A convex outline round points on the floor (x, z), anticlockwise. */

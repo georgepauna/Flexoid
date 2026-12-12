@@ -1417,6 +1417,99 @@ export const STORY: Record<string, ClipDef> = {
     })(),
   },
 
+  Greet: {
+    label: 'Greet, palms together',
+    group: 'Talk',
+    duration: 2.8,
+    loop: false,
+    fn: (() => {
+      const up = curve([[0, 0], [0.55, 1], [2.1, 1], [2.8, 0]]);
+      const bow = curve([[0, 0], [0.45, 0], [1.1, 1.04], [1.3, 1], [1.7, 1], [2.4, -0.02], [2.8, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const h = clamp(up(t), 0, 1), b = bow(t), lead = bow(t + 0.08);
+        // the palms come together before the breast, and the head and the back go down over them a little, from the hips
+        p.hips(0, -0.01 * b, -0.04 * lead, 8 * lead, 0, 0);
+        p.spine(14 * b, 0, 0);
+        p.head(12 * b, 0, 0);
+        for (const side of ['L', 'R'] as const) {
+          p.arm(side, { ...REST, shrug: 3 * h, wrist: [-55 * h, 0, 0] });
+          p.reach(side, { at: [0.038, 0.03, 0.19], space: 'body', elbow: [1, -0.9, -0.1], mix: h });
+          p.fingers(side, lerp(0.45, 0.04, h));
+        }
+      };
+    })(),
+  },
+
+  Kowtow: {
+    label: 'Kowtow',
+    group: 'Talk',
+    duration: 6,
+    loop: true,
+    fn: (() => {
+      const down = curve([[0, 0], [0.1, 0], [0.4, 1], [0.64, 1], [0.92, 0]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const d = down(u), lead = down(u + 0.02), late = down(u - 0.025);
+        // on both knees: the seat goes back towards the heels, the trunk folds down over the thighs, the hands go flat
+        // on the floor and the forehead down between them; held, and up again the way it came
+        p.hips(0, -0.5 - 0.2 * lead, 0.02 - 0.25 * lead, 3 + 52 * lead, 0, 0);
+        p.spine(2 + 56 * d, 0, 0);
+        p.head(10 + 14 * late, 0, 0);
+        for (const side of ['L', 'R'] as const) {
+          p.arm(side, { ...REST, wrist: [-14 - 40 * late, 0, 0] });
+          p.reach(side, { at: [0.105, -0.17, 0.13], space: 'hips', elbow: [0.7, -1, -0.5], roll: -70 });
+          p.reachOver(side, { at: [0.18, 0.03, 0.44], space: 'world', elbow: [1, -0.3, -0.2], roll: -30, mix: d });
+        }
+        p.fingers('both', lerp(0.25, 0.06, d));
+        p.foot('L', { x: 0.085, z: -0.65, pitch: 75 + 6 * d, yaw: -3 });
+        p.foot('R', { x: -0.085, z: -0.65, pitch: 75 + 6 * d, yaw: -3 });
+      };
+    })(),
+  },
+
+  Knead: {
+    label: 'Knead dough',
+    group: 'Work',
+    duration: 1.8,
+    loop: true,
+    fn: (p, _t, u) => {
+      stand(p);
+      const s = sin(u * TAU), lead = sin(u * TAU + 0.5), late = sin(u * TAU - 0.5), press = Math.max(0, late);
+      // at a table: the heels of both hands push the dough away and down with the weight of the trunk behind them,
+      // and draw it back; the push starts in the hips and arrives in the hands
+      p.hips(0, -0.03 - 0.012 * Math.max(0, lead), 0.02 + 0.03 * lead, 9 + 5 * lead, 0, 0);
+      p.spine(13 + 6 * s, 0, 0);
+      p.head(14 - 2 * s, 0, 0);
+      for (const side of ['L', 'R'] as const) {
+        p.arm(side, { ...REST, shrug: 4 + 3 * press, wrist: [-62 - 8 * press, 0, 0] });
+        p.reach(side, { at: [0.13, 0.95 - 0.02 * press, 0.34 + 0.07 * late], space: 'world', elbow: [1, -0.4, -0.2], roll: -40 });
+        p.fingers(side, 0.28 + 0.2 * Math.max(0, -late));
+      }
+    },
+  },
+
+  ScrubFloor: {
+    label: 'Scrub the floor',
+    group: 'Work',
+    duration: 3.2,
+    loop: true,
+    fn: (p, _t, u) => {
+      const s = sin(u * TAU * 3), lead = sin(u * TAU * 3 + 0.5), late = sin(u * TAU * 3 - 0.5), over = sin(u * TAU);
+      // on both knees and the left hand, the back near level: the right hand scrubs away and back with the shoulder
+      // behind it, and works slowly from one side to the other
+      p.hips(0, -0.5, 0.02 + 0.02 * lead, 42 + 2 * lead, 3 * s, 0);
+      p.spine(34, 7 * s - 4 * over, 0);
+      p.head(-8, -8 * over, 0);
+      p.arm('L', { ...REST, shrug: 5, wrist: [-70, 0, 0] });
+      p.reach('L', { at: [0.17, 0.02, 0.5], space: 'world', elbow: [1, -0.2, -0.3], roll: -60 });
+      p.arm('R', { ...REST, shrug: 3, wrist: [-45, 0, 0] });
+      p.reach('R', { at: [0.1 - 0.09 * over, 0.035, 0.58 + 0.1 * late], space: 'world', elbow: [1, -0.4, -0.2], roll: -50 });
+      p.fingers('L', 0.08).fingers('R', 0.3);
+      p.foot('L', { x: 0.085, z: -0.65, pitch: 75, yaw: -3 });
+      p.foot('R', { x: -0.085, z: -0.65, pitch: 75, yaw: -3 });
+    },
+  },
+
   Strum: {
     label: 'Play the lyre',
     group: 'Act',
