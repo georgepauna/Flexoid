@@ -23,6 +23,7 @@ const ABOUT: Partial<Record<SlotId, Record<string, [Walk[] | null, string]>>> = 
     mohawk: [[R, P, G], 'A crest down the middle of the head with the sides shaved; raiders, punks, a war band.'],
     afro: [null, 'A full, round cloud of tight curls.'],
     ponytail: [null, 'Long hair tied back in a tail; practical, for work or sport.'],
+    wig: [[N, S, P], 'A powdered wig: white hair drawn back off the brow, two rolls of curl over each ear and a short queue down the neck tied with a black bow; judges, gentlemen, footmen, officers of the last century but one.'],
     bun: [null, 'Hair gathered into a knot at the back of the head; tidy, common on older women and on anyone working with food or machines.'],
     pigtails: [null, 'Two tails tied at the sides of the head; children and the young.'],
     braid: [null, 'Long hair in one thick plait down the back, tied at its end; working women, girls, some men of the north.'],

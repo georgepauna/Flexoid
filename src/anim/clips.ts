@@ -439,7 +439,7 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Reap: { R: of('sickle', handle('sickle, its blade out past the thumb and hooked round the stalks')), L: fixed('the stalks, a bunch of them gathered in the fist at the height of the knee') },
   Paint: { R: of('wallbrush', handle('wall brush, its hairs out past the thumb: down into the can, then flat on a wall half a metre ahead')), L: { ...of('paintcan', handle('paint can, by its bail: it hangs from the fist before the left hip')), hangs: true } },
   Sow: { L: { ...of('seedbag', handle('seed bag, by its strap: it hangs from the fist before the left hip')), hangs: true }, R: fixed('the seed: a handful out of the bag, flung wide') },
-  Haul: { R: fixed('a rope that runs down from ahead and above (1.22 m up, 0.62 m ahead) to the belly: taken hand over hand'), L: fixed('the rope, half a round after the other hand') },
+  Haul: { R: fixed('a rope that runs down from ahead and above (through 1.2 m up, 0.38 m ahead) to the belly: taken hand over hand'), L: fixed('the rope, half a round after the other hand') },
   Plant: { L: fixed('a seedling, by its stem: brought from a tray at the left and held upright in its hole, 0.4 m ahead'), R: fixed('the earth, drawn in round the stem and pressed down') },
   ReadMap: { L: of('map', item('map, open on the hand as the book of `Read` is: its fold on the palm, its drawn face to the grip\'s +Z')), R: second('map: under its other half, then off it to point the way') },
   Saw: { R: of('saw', handle('hand saw: the blade out along the knuckles, its teeth down')), L: fixed('the board that is sawn, held down') },

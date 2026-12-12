@@ -428,6 +428,15 @@ registerPart({
 });
 
 export const EMPIRE_PRESETS: Record<string, FlexoidConfig> = {
+  // has heard every excuse there is, most of them twice this morning
+  Magistrate: {
+    features: 'long',
+    age: 'elder',
+    build: 'heavy',
+    colors: { skin: '#e6c0a2', hair: '#8f8a80', eyes: '#4a5a6a' },
+    face: { brows: 'thick', mouth: 'frown', lines: 'heavy' },
+    parts: { hair: 'wig', top: { id: 'coat', colors: { main: '#2a2630', trim: '#1c1a22' } }, bottom: { id: 'breeches', colors: { main: '#2a2630' } }, boots: 'buckled', neck: 'jabot' },
+  },
   // knows every bicycle in the district, and whose it is
   Gendarme: {
     features: 'long',

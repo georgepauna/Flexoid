@@ -577,7 +577,7 @@ export const CHORES: Record<string, ClipDef> = {
       // a rope that runs down from ahead and above to the hip, taken hand over hand: each hand goes up it open, shuts on
       // it and brings it down past the belly while the body leans back on it; the other does the same half a round later
       const along = curve([[0, 0], [0.16, 0.5], [0.3, 1], [0.4, 1], [0.86, 0.03], [1, 0]], true);
-      const N: V3 = [0, 1.0, 0.27], F: V3 = [0, 1.22, 0.62];
+      const N: V3 = [0, 1.0, 0.14], F: V3 = [0, 1.2, 0.38]; // (within the reach of an arm that leans back: one that runs out of arm snaps straight)
       return (p: Pose, _t: number, u: number) => {
         const v = (u + 0.5) % 1, hL = pulse(u, 0.34, 0.42, 0.84, 0.92), hR = pulse(v, 0.34, 0.42, 0.84, 0.92), rock = Math.cos(2 * TAU * (u - 0.62));
         p.hips(0, -0.09 - 0.012 * rock, -0.07 - 0.025 * rock, -9 - 3 * rock, 5 * (hL - hR), 0);

@@ -839,6 +839,41 @@ hairPart(
 );
 
 hairPart(
+  'wig',
+  'Powdered wig',
+  (c) => ({
+    line: hairline(c, { front: 0.79, temple: 0.76, burn: 0.5, ear: 0.58, behind: 0.4, nape: 0.26 }),
+    thick: (_th, t) => 0.013 + 0.006 * smoothstep(0.5, 0.9, t),
+  }),
+  (c, s) => {
+    const hs = c.d.hs, hd = c.rigid('Head'), t0 = 0.4;
+    slicked(c, s, t0);
+    if (c.hoodUp) return;
+    // two rolls of curl over each ear, one above the other, lying front to back (a hat sits down on the upper pair)
+    const curl = (q: Vector3) => {
+      const g = 1 + 0.1 * Math.sin(8 * q.z + 2 * Math.atan2(q.y, q.x));
+      (q.x *= g), (q.y *= g);
+    };
+    for (const a of [-0.15, Math.PI + 0.15]) {
+      for (const [t, r, len] of [[0.61, 0.021, 0.046], [0.47, 0.025, 0.052]] as const) {
+        if (c.hatLine !== null && T(c, t) > c.hatLine - 0.08) continue;
+        const { p, n } = onHead(c, T(c, t), a, 0.012);
+        ball(c.m('main'), stand(p, n, [r * hs, r * 0.9 * hs, len * hs]), hd, { rows: 8, cols: 12, warp: curl });
+      }
+    }
+    // the queue down the neck, tied with a black bow
+    const { p, n } = onHead(c, T(c, t0), BACK, 0);
+    const pts = ([[0, 0, 0.01], [0, -0.012, -0.022], [0, -0.05, -0.036], [0, -0.11, -0.04], [0, -0.165, -0.034]] as const).map(([x, y, z]) => new Vector3(p.x + x * hs, p.y + y * hs, p.z + z * hs));
+    tail(c, pts, 0.017 * hs, _x, (q) => hangSkin(c, q.y), 3);
+    const k = pts[1].clone().lerp(pts[2], 0.25).addScaledVector(n, 0.012 * hs), up = n.clone().add(new Vector3(0, 0.2, 0));
+    for (const sx of [1, -1]) ball(c.m('band'), stand(k.clone().add(new Vector3(sx * 0.03 * hs, 0, 0)), up, [0.03 * hs, 0.007 * hs, 0.019 * hs]), hd, { rows: 5, cols: 8 });
+    ball(c.m('band'), stand(k, up, [0.009 * hs, 0.009 * hs, 0.009 * hs]), hd, { rows: 5, cols: 8 });
+    for (const sx of [1, -1]) strand(c.m('band'), [0, 0.5, 1].map((f) => k.clone().add(new Vector3(sx * 0.012 * hs * (0.4 + f), -0.05 * hs * f, -0.004 * hs * f))), [n, n, n], () => 0.007 * hs, () => 0.0015 * hs, (q: Vector3) => hangSkin(c, q.y), 1);
+  },
+  { main: { label: 'Wig', color: '#e8e4d8', kind: 'hair' }, band: { label: 'Ribbon', color: '#1c1c22', kind: 'cloth' } },
+);
+
+hairPart(
   'bun',
   'Bun',
   tiedScalp,
