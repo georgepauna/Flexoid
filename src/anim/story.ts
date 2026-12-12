@@ -2000,7 +2000,8 @@ export const STORY: Record<string, ClipDef> = {
       weigh(p, 0.3 * sway);
       p.spine(2, 2 * sway, 1.5 * sway);
       p.head(9 + 1.5 * dip, 20, 9);
-      const neck = (k: number, off = 0): V3 => [chin[0] + d[0] * k + top[0] * off, chin[1] + d[1] * k + top[1] * off, chin[2] + d[2] * k + top[2] * off];
+      // (the fiddle and the bow have their own size, whatever the player's)
+      const neck = (k: number, off = 0): V3 => [chin[0] + (d[0] * k + top[0] * off) / p.size, chin[1] + (d[1] * k + top[1] * off) / p.size, chin[2] + (d[2] * k + top[2] * off) / p.size];
       p.arm('L', { ...REST, shrug: 3 });
       p.reach('L', { at: neck(FIDDLE.chin), space: 'body', point: 'grip', elbow: [0.5, -1, 0.1] });
       p.grip('L', { up: d, fwd: top });
@@ -2008,7 +2009,7 @@ export const STORY: Record<string, ClipDef> = {
       // the hair lies on the strings; the fist on the frog is `s` back along the stick from there
       const on = neck(FIDDLE.chin - FIDDLE.bowed, FIDDLE.string + FIDDLE.hair);
       p.arm('R', { ...REST, shrug: 2 });
-      p.reach('R', { at: [-(on[0] - bow[0] * s), on[1] - bow[1] * s, on[2] - bow[2] * s], space: 'body', point: 'grip', elbow: [0.8, -0.7, -0.2] });
+      p.reach('R', { at: [-(on[0] - (bow[0] * s) / p.size), on[1] - (bow[1] * s) / p.size, on[2] - (bow[2] * s) / p.size], space: 'body', point: 'grip', elbow: [0.8, -0.7, -0.2] });
       p.grip('R', { up: bow, fwd: d });
       p.fingers('R', 1);
     },
@@ -2038,6 +2039,61 @@ export const STORY: Record<string, ClipDef> = {
         p.reachOver('R', { at: [(D[0] * OUT) / l, (D[1] * OUT) / l, (D[2] * OUT) / l], space: 'mouth', point: 'grip', along: [-D[0], -D[1], -D[2]], elbow: [1, -0.75, 0.2], roll: 0, mix: m });
         p.grip('R', { up: 'mouth', free: UP, freed: 1 - smoothstep(0.4, 0.6, m), mix: 1 - smoothstep(0.02, 0.25, m) * (1 - smoothstep(0.75, 0.98, m)) });
         p.fingers('R', 0.8).fingers('L', 0.5);
+      };
+    })(),
+  },
+
+  Conduct: {
+    label: 'Conduct',
+    group: 'Act',
+    duration: 3.2,
+    loop: true,
+    fn: (() => {
+      // two bars of four: the baton comes down on the first beat, in across the body on the second, out on the third and
+      // up on the fourth, with a small bounce off each; the other hand, open, asks for more and lets it go again
+      const bx = curve([[0, 0], [0.25, -0.12], [0.5, 0.14], [0.75, 0.05], [0.9, 0], [1, 0]], true);
+      const by = curve([[0, -0.12], [0.12, -0.03], [0.25, -0.06], [0.37, 0], [0.5, -0.04], [0.62, 0.02], [0.75, -0.02], [0.9, 0.12], [1, -0.12]], true);
+      return (p: Pose, _t: number, u: number) => {
+        stand(p);
+        const bar = (u * 2) % 1, x = bx(bar), y = by(bar), swell = 0.5 - 0.5 * cos(u * TAU), sway = sin(u * TAU);
+        p.hips(0.008 * sway, -0.02 + 0.05 * Math.min(0, y), 0, 0, 2 * sway, 0);
+        weigh(p, 0.25 * sway);
+        p.spine(3 - 14 * y, 3 * sway - 10 * x, 0);
+        p.head(2 - 30 * y, 6 * sway, 0);
+        p.arm('R', { ...REST, shrug: 3 + 20 * Math.max(0, y) });
+        p.reach('R', { at: [0.2 + 1.4 * x, 0.2 + 1.5 * y, 0.34], space: 'body', point: 'grip', elbow: [0.9, -0.6, -0.1] });
+        p.grip('R', { up: [0.25 - 1.2 * x, 1 + 2 * y, 0.6], fwd: [0, -0.6, 1] });
+        p.fingers('R', 0.9, 0.5);
+        p.arm('L', { ...REST, shrug: 3 * swell });
+        p.reach('L', { at: [0.24 + 0.08 * swell, 0.0 + 0.2 * swell, 0.26 + 0.06 * swell], space: 'body', elbow: [0.8, -1, -0.2], roll: 75 });
+        p.fingers('L', 0.3 - 0.12 * swell);
+      };
+    })(),
+  },
+
+  PresentArms: {
+    label: 'Present arms',
+    group: 'Basics',
+    duration: 3.6,
+    loop: false,
+    fn: (() => {
+      // a rifle carried across the chest, its muzzle up to the left: it is brought upright before the middle of the body, the
+      // right fist at its grip under the left hand on the fore-end, held there with the chin up, and taken back across
+      const up = curve([[0, 0], [0.25, 0], [0.62, 1.04], [0.75, 1], [2.7, 1], [3.2, 0], [3.6, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const k = up(t), snap = pulse(t, 0.55, 0.64, 0.68, 0.9);
+        p.hips(0, 0.004 - 0.006 * snap, 0.005, -1, 0, 0);
+        p.spine(-3 - 1.5 * k, 0, 0);
+        p.head(3 - 4 * k, 0, 0);
+        p.arm('R', { ...REST, shrug: 2 });
+        p.reach('R', { at: mix3([0.14, -0.2, 0.2], [0, -0.18, 0.25], k), space: 'body', point: 'grip', elbow: [0.9, -0.7, -0.2] });
+        p.arm('L', { ...REST, shrug: 2 + 2 * k });
+        p.reach('L', { at: mix3([0.1, 0.1, 0.24], [0, 0.17, 0.29], k), space: 'body', elbow: [0.8, -0.8, 0], roll: 60 });
+        p.grip('R', { fwd: 'other', up: [0, 0, -1], lead: 'fwd' }); // the barrel lies in the hand above
+        p.fingers('R', 0.9, 0.5).fingers('L', 0.8);
+        p.foot('L', { x: 0.035, z: 0, yaw: 22 });
+        p.foot('R', { x: -0.035, z: 0, yaw: 22 });
       };
     })(),
   },

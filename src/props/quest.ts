@@ -789,3 +789,18 @@ reg({
     rod(m('trim'), sk, 0.0042, 0.086, TOBACCOPIPE, { flat: 0.7, segs: 6 });
   },
 });
+
+reg({
+  id: 'baton',
+  label: 'Conductor\'s baton',
+  about: 'A conductor\'s baton: a thin white stick with a cork grip in the fist, its tip 32 cm out past the thumb (bent when old). `Conduct`.',
+  kind: 'tool',
+  ages: ['historic', 'modern'],
+  channels: { main: { label: 'Stick', color: '#efeadc', kind: 'plastic' }, grip: { label: 'Cork grip', color: '#b98b5a', kind: 'plastic' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const bend = worn >= 3 ? 0.02 : 0;
+    sweep(m('main'), [0.02, 0.12, 0.22, 0.32].map((y, i) => new Vector3(0, y, bend * (i / 3) ** 2)), (f) => 0.0048 - 0.0022 * f, sk, { cols: 6, caps: true });
+    lathe(m('grip'), [[0, -0.045], [0.011 * hand, -0.036], [0.0125 * hand, -0.01], [0.009 * hand, 0.02], [0.0045, 0.034], [0, 0.036]], FLAT, sk, { cols: 8 });
+  },
+});
