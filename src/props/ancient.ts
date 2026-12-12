@@ -34,7 +34,7 @@ reg({
 reg({
   id: 'javelin',
   label: 'Heavy javelin',
-  about: 'A heavy javelin 2 m long: a wooden shaft held a third of the way up, a thick block where the wood ends and a long thin iron shank with a small barbed head, 1.4 m out past the thumb. `SpearThrust`, `Stab`.',
+  about: 'A heavy javelin 2 m long: a wooden shaft held a third of the way up, a thick block where the wood ends and a long thin iron shank with a small barbed head, 1.4 m out past the thumb. `ThrowSpear`, `SpearThrust`, `Stab`.',
   kind: 'weapon',
   ages: ['ancient'],
   channels: { handle: { label: 'Shaft', color: '#8a6b47', kind: 'plastic' }, blade: { label: 'Shank & head', color: '#8d9499', kind: 'metal' }, trim: { label: 'Shoe & rivets', color: '#6f767c', kind: 'metal' }, grip: { label: 'Binding', color: '#4a2f22', kind: 'leather' } },

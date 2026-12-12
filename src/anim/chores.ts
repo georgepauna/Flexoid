@@ -1241,6 +1241,43 @@ export const CHORES: Record<string, ClipDef> = {
       };
     })(),
   },
+  ThrowSpear: {
+    label: 'Throw a spear',
+    group: 'Ranged',
+    duration: 1.5,
+    loop: false,
+    fn: (() => {
+      // the spear lies in the upturned hand beside the ear, its point at the mark: drawn back over the rear foot with
+      // the other arm out at the mark, then the hips come round, the chest after them and the arm last, over a step;
+      // the hand lets go high and ahead and goes on down across the body
+      const REL = 0.66;
+      const hx = curve([[0, -0.25], [0.34, -0.33], [0.5, -0.35], [REL, -0.17], [0.78, 0.02], [1.0, 0.04], [1.5, -0.26]]);
+      const hy = curve([[0, 1.5], [0.34, 1.55], [0.5, 1.56], [REL, 1.74], [0.78, 1.3], [1.0, 0.98], [1.5, 0.79]]);
+      const hz = curve([[0, 0.08], [0.34, -0.3], [0.5, -0.36], [REL, 0.6], [0.78, 0.68], [1.0, 0.5], [1.5, 0.1]]);
+      const yaw = curve([[0, 0], [0.34, -40], [0.5, -48], [0.62, 30], [0.72, 44], [1.0, 36], [1.5, 0]]);
+      const lunge = curve([[0, 0], [0.28, -0.07], [0.42, -0.08], [0.78, 0.18], [1.0, 0.17], [1.5, 0]]);
+      const drop = curve([[0, -0.03], [0.44, -0.07], [0.74, -0.12], [1.0, -0.1], [1.5, -0.03]]);
+      const step = curve([[0, 0.02], [0.42, 0.02], [0.63, 0.44], [1.12, 0.44], [1.4, 0.02], [1.5, 0.02]]);
+      const lift = curve([[0, 0], [0.42, 0], [0.53, 0.08], [0.63, 0], [1.12, 0], [1.26, 0.05], [1.4, 0], [1.5, 0]]);
+      return (p: Pose, t: number) => {
+        const yw = yaw(t), hyw = yaw(t + 0.04), lg = lunge(t), k = clamp(lg / 0.2, 0, 1), back = clamp(-lg / 0.08, 0, 1);
+        const gone = smoothstep(REL, REL + 0.2, t), done = smoothstep(1.05, 1.45, t);
+        p.hips(0, drop(t), lg, 4 + 0.22 * hyw, hyw * 0.45, -0.05 * hyw);
+        p.spine(5 + 0.28 * yw, yw * 0.75, -0.1 * yw);
+        p.head(-6 + 6 * gone, -(hyw * 0.45 + yw * 0.75) * 0.8, 0);
+        // palm up under the shaft, the knuckles to the head, the thumb at the mark; the elbow out and high
+        p.arm('R', { ...REST, shrug: 8 * back + 5 * pulse(t, 0.56, 0.66, 0.76, 1.0) });
+        p.reach('R', { at: at('R', [hx(t), hy(t), hz(t)], p.size), space: 'world', point: 'grip', elbow: [lerp(1, 0.3, done), lerp(0.1, -0.8, gone), lerp(lerp(-0.5, -0.2, gone), -1, done)] });
+        // (let go, it turns over to hang as a hand does: the thumb ahead, the knuckles down)
+        p.grip('R', { up: unit([lerp(0.02, 0.3, gone) * (1 - done), lerp(0.2, -0.6, gone) * (1 - 0.6 * done), 1]), fwd: unit([1 - gone * (0.5 + 0.5 * done), lerp(0.15, -0.8, gone) - 0.2 * done, 0]) });
+        // the other arm out at the mark, then pulled in to the chest as the throw comes through
+        p.arm('L', mixArm(mixArm(REST, { raise: -8, fwd: 70, elbow: 10, twist: 0 }, back), { raise: -50, swing: -40, elbow: 62, twist: -10 }, k * (1 - done)));
+        p.fingers('L', 0.4).fingers('R', lerp(1, 0.3, smoothstep(REL - 0.03, REL + 0.05, t)));
+        p.foot('L', { x: 0.06, z: step(t), y: lift(t), yaw: 8 });
+        p.foot('R', { x: -0.07, z: -0.04 - 0.14 * back, y: 0, pitch: 40 * k * (1 - done), yaw: 30 });
+      };
+    })(),
+  },
   Wipe: {
     label: 'Wipe',
     group: 'Work',
