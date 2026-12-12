@@ -28,7 +28,7 @@ reg({
 reg({
   id: 'keycard',
   label: 'Key card',
-  about: 'A pass card with a stripe and a chip, between thumb and forefinger by one end as the `coin` is, its faces to the two fingers. `Give`, `Take`.',
+  about: 'A pass card with a stripe and a chip, between thumb and forefinger by one end as the `coin` is, its faces to the two fingers. `Swipe`, `Give`, `Take`.',
   kind: 'token',
   ages: ['modern', 'scifi'],
   channels: { main: { label: 'Card', color: '#e9edf0', kind: 'plastic' }, paint: { label: 'Stripe', color: '#2f6fb0', kind: 'plastic' }, trim: { label: 'Chip', color: '#c9a03c', kind: 'metal' } },

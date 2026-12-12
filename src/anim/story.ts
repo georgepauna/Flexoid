@@ -2284,6 +2284,35 @@ export const STORY: Record<string, ClipDef> = {
     })(),
   },
 
+  Swipe: {
+    label: 'Swipe a card',
+    group: 'Act',
+    duration: 1.5,
+    loop: false,
+    fn: (() => {
+      // a card between finger and thumb: out to a reader at chest height, down through its slot in one stroke, a look
+      // for the light, and away
+      const out = curve([[0, 0], [0.42, 1], [0.98, 1], [1.5, 0]]);
+      const down = curve([[0, 0], [0.42, 0], [0.6, 1.05], [0.68, 1], [1.5, 1]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const o = clamp(out(t), 0, 1), d = down(t), b = clamp(out(t + 0.05), 0, 1);
+        p.hips(0, -0.02, 0.02 * b, 2 * b, 4 * b, 0);
+        weigh(p, 0.25 * b);
+        p.spine(3 * b, 6 * b, 0);
+        p.head(4 * o + 5 * d * o, -7 * b, 0);
+        p.arm('R', { ...REST });
+        p.reach('R', { at: [0.14, 0.11 - 0.15 * d, 0.43], space: 'body', point: 'pinch', elbow: [0.7, -1, 0], roll: -60, mix: o });
+        // the card on edge, its long side ahead: the thumb on top, as a hand is held out to be shaken
+        p.grip('R', { up: [0, 1, 0], fwd: [0, 0.15, 1], mix: o });
+        p.fingers('R', 0.62);
+        p.arm('L', mixArm(REST, { raise: -66, swing: -8, elbow: 24, twist: -4 }, b));
+        p.foot('L', { x: 0.06, z: 0.04, yaw: 14 });
+        p.foot('R', { x: -0.06, z: -0.03, yaw: 14 });
+      };
+    })(),
+  },
+
   PullLever: {
     label: 'Pull a lever',
     group: 'Act',
