@@ -14,7 +14,7 @@ import { girdle } from './ancient';
 import { buttonRow, overShoulder, rings } from './modern';
 import { coatCovers, longCoat } from './casual';
 import { onTorso, ribbon, torsoSkin } from './back';
-import { on, plate } from './gear';
+import { on, plate, waistGap } from './gear';
 const Y = new Vector3(0, 1, 0);
 
 const registerPart = themed('historic');
@@ -590,6 +590,37 @@ registerPart({
 });
 
 registerPart({
+  id: 'corset',
+  slot: 'belt',
+  label: 'Laced corset',
+  about: 'A stiff leather corset worn over the shirt or the gown, from the hips to under the breast: boned in upright seams, bound at both edges, cut to a point below the lacing, and laced up the front through brass eyelets over a tongue of cloth.',
+  walks: ['townsfolk', 'performer', 'rogue', 'gentry'],
+  channels: { main: { label: 'Leather', color: '#5a3324', kind: 'leather' }, tongue: { label: 'Tongue', color: '#2e211b' }, lace: { label: 'Lacing', color: '#d9cdb0' }, trim: { label: 'Binding', color: '#2e1d16', kind: 'leather' }, metal: { label: 'Eyelets', color: '#b8923f', kind: 'metal' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, gap = waistGap(c), O = 0.003, T = 0.0045, G = 0.15;
+    // from the top of the hips to under the breast: the lower edge dips to a point in front, the upper one rises behind
+    const y0 = t.tOf(c.d.hipY + 0.07), y1 = t.m('chest', -0.085);
+    const lo = (th: number) => y0 - (0.034 / L) * Math.pow(near(th, FRONT, 0.55), 1.4);
+    const hi = (th: number) => y1 + (0.02 / L) * near(th, BACK, 1.3) + (0.008 / L) * near(th, FRONT, 0.35);
+    const off = (th: number, tt: number) => gap(th, tt) + O;
+    c.loft('main', 'torso', { from: lo, to: hi, steps: 9, cols: 52, offset: (k, th, tt) => off(th, tt) + T * Math.pow(Math.max(0, Math.sin(Math.PI * k)), 0.25) });
+    for (const edge of [lo, hi]) piping(c, 'trim', 'torso', (f) => [edge(f * TAU), f * TAU], (th, tt) => off(th, tt) + T * 0.55, 0.0042, 52, 5);
+    // the bones: a seam over each, closer together at the sides
+    const bones = [0.36, 0.62, 0.92, 1.3, 1.75, 2.3, 2.85].flatMap((a) => [FRONT + a, FRONT - a]);
+    strokes(c, 'ink', 'torso', (th, tt) => off(th, tt) + T + 0.0005, bones.map((a) => [lo(a) + 0.012 / L, hi(a) - 0.012 / L, a, a] as [number, number, number, number]), { taper: false, width: 0.0018 });
+    // laced up the front over the tongue: crossed five times, an eyelet at each end of a cross, a bow at the top
+    const a = lo(FRONT) + 0.02 / L, b = hi(FRONT) - 0.014 / L, n = c.torn ? 3 : 5;
+    c.loft('tongue', 'torso', { from: a - 0.008 / L, to: b + 0.004 / L, steps: 5, cols: 6, theta: [FRONT - G * 0.6, FRONT + G * 0.6], offset: (_k, th, tt) => off(th, tt) + T + 0.0008 });
+    for (let i = 0; i < n; i++) for (const s of [1, -1]) piping(c, 'lace', 'torso', (f) => [lerp(lerp(a, b, i / 5), lerp(a, b, (i + 1) / 5), f), FRONT + s * lerp(-G, G, f)], (th, tt) => off(th, tt) + T + 0.0026, 0.0024, 5, 4);
+    for (let i = 0; i <= n; i++) rivets(c, 'metal', 'torso', lerp(a, b, i / 5), [FRONT - G, FRONT + G], (th, tt) => off(th, tt) + T + 0.001, 0.0048);
+    for (const s of [1, -1]) {
+      strokes(c, 'ink', 'torso', (th, tt) => off(th, tt) + T + 0.0012, [[a - 0.008 / L, b + 0.004 / L, FRONT + s * G * 0.62, FRONT + s * G * 0.62]], { taper: false, width: 0.0016 });
+      if (!c.torn) piping(c, 'lace', 'torso', (f) => [lerp(a, b, n / 5) - (0.04 * f * f) / L, FRONT + s * (0.02 + 0.06 * Math.sin(Math.PI * 0.6 * f))], (th, tt) => off(th, tt) + T + 0.003, 0.0018, 6, 3);
+    }
+  },
+});
+
+registerPart({
   id: 'jestercap',
   slot: 'hat',
   label: 'Fool\'s cap',
@@ -762,6 +793,15 @@ export const MEDIEVAL_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#ecc9a8', hair: '#8a8a8a', eyes: '#5a6a7a' },
     face: { brows: 'thin', mouth: 'smile', lines: 'light' },
     parts: { hat: 'wimple', top: { id: 'habit', colors: { main: '#2a2a30' } }, bottom: 'briefs', boots: 'lowshoes', neck: 'amulet' },
+  },
+  // carries six tankards in two hands and the reckoning in her head
+  Barmaid: {
+    features: 'heart',
+    frame: 'feminine',
+    build: 'average',
+    colors: { skin: '#e8c0a0', hair: '#8a4a26', eyes: '#4a6a4a' },
+    face: { lashes: 'full', brows: 'thin', mouth: 'smile' },
+    parts: { hair: 'long', hat: 'kerchief', top: { id: 'openshirt', colors: { main: '#e6dfcc' } }, belt: 'corset', bottom: { id: 'longskirt', colors: { main: '#3f5a4a' } }, boots: 'lowshoes' },
   },
   // the only one at court who may say it
   Jester: {
