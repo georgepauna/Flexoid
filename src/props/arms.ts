@@ -572,3 +572,34 @@ reg({
     box(m('glow'), xf([0, 0.426, 0]), [0.003, 0.006, 0.012], sk);
   },
 });
+
+reg({
+  id: 'riotshield',
+  label: 'Riot shield',
+  about: 'A tall shield of clear polymer, 95 cm by 54, bowed round the body, in a dark frame with a plain band across it: held by the bar behind its middle, the sheet before the back of the hand (+Z). Crazed from `ragged`, a corner broken off at `torn`. `ShieldGuard`, `ShieldBlock`.',
+  kind: 'weapon',
+  ages: ['modern', 'scifi', 'wasteland'],
+  channels: { main: { label: 'Sheet', color: '#9fb6c4', kind: 'glass' }, trim: { label: 'Frame & cracks', color: '#23262b', kind: 'plastic' }, paint: { label: 'Band', color: '#e6e1d2', kind: 'plastic' }, metal: { label: 'Bar & bolts', color: '#8d9499', kind: 'metal' }, handle: { label: 'Grip', color: '#23262b', kind: 'rubber' } },
+  grip: 'handle',
+  wide: true,
+  build({ m, sk, hand, worn }) {
+    const Z = 0.085 * hand, W = 0.27, H0 = -0.5, H1 = 0.45, T = 0.008, BOW = 0.06, N = 8;
+    // bowed about the upright axis, the edges back towards the bearer: a piece of a wide tube whose axis is behind them
+    const R = (W * W + BOW * BOW) / (2 * BOW), A = Math.asin(W / R), at = xf([0, 0, Z + BOW - R]), zAt = (x: number) => Z + BOW - R + Math.sqrt(R * R - x * x);
+    const topAt = (x: number) => (worn >= 3 && x > 0 ? H1 - 0.22 : H1);
+    for (const [a0, a1, top] of worn >= 3 ? [[-A, 0, H1 - 0.22], [0, A, H1]] : [[-A, A, H1]]) lathe(m('main'), [[R, H0], [R + T, H0], [R + T, top], [R, top]], at, sk, { cols: 12, arc: [90 * DEG + a0, 90 * DEG + a1] });
+    lathe(m('paint'), [[R + T, 0.1], [R + T + 0.002, 0.1], [R + T + 0.002, 0.18], [R + T, 0.18]], at, sk, { cols: 12, arc: [90 * DEG - A * 0.94, 90 * DEG + A * 0.94] });
+    const rim: Vector3[] = [];
+    for (let i = 0; i <= N; i++) rim.push(new Vector3(-W + (i * 2 * W) / N, H0, 0));
+    for (let i = N; i >= 0; i--) rim.push(new Vector3(-W + (i * 2 * W) / N, topAt(-W + (i * 2 * W) / N + 1e-6), 0));
+    for (const p of rim) p.z = zAt(p.x) + T / 2;
+    sweep(m('trim'), rim, 0.009, sk, { closed: true, cols: 5 });
+    if (worn >= 2) for (const [a, b] of [[[-0.2, -0.3], [-0.08, -0.12]], [[-0.08, -0.12], [0.01, -0.1]], [[0.01, -0.1], [0.1, 0.05]], [[-0.08, -0.12], [-0.11, 0.02]]] as [number, number][][]) sweep(m('trim'), [a, b].map(([x, y]) => new Vector3(x, y, zAt(x) + T + 0.003)), 0.0022, sk, { cols: 3, caps: true });
+    // behind: the bar the fist goes round, bolted through the sheet above and below it
+    bound(m('handle'), m('metal'), sk, 0.0135 * hand, -0.06, 0.06, 2);
+    for (const s of [-1, 1]) {
+      sweep(m('metal'), [new Vector3(0, s * 0.06, 0), new Vector3(0, s * 0.1, Z + BOW - 0.012), new Vector3(0, s * 0.2, Z + BOW - 0.006)], 0.008, sk, { cols: 5, caps: true });
+      ball(m('metal'), xf([0, s * 0.2, Z + BOW + T / 2 + 0.002], [0, 0, 0], [0.011, 0.011, 0.006]), sk, { rows: 3, cols: 6 });
+    }
+  },
+});
