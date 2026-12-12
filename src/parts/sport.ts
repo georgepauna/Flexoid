@@ -220,6 +220,65 @@ registerPart({
   covers: (c) => [seatCover(c, c.t.torso.m('belt', 0.035)), ...legCover(c.t.legL.m('hip', TRUNK))],
 });
 
+registerPart({
+  id: 'hoopvest',
+  slot: 'top',
+  label: 'Court vest',
+  about: 'A loose sleeveless vest for the court, cut deep under the arms and long over the hips, with a broad band of a second colour across the chest, a stripe down each side and thick binding at the neck and the armholes: a team, a street game, a summer.',
+  walks: ['performer', 'townsfolk', 'traveller', 'rogue'],
+  themes: ['modern', 'scifi'],
+  tags: ['lowneck', 'ease'],
+  channels: { main: { label: 'Mesh', color: '#7a2f8a', kind: 'knit' }, panel: { label: 'Chest band & side stripes', color: '#f1c232', kind: 'knit' }, trim: { label: 'Binding', color: '#f1efe8', kind: 'knit' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, O = LAYER.top + 0.001;
+    const line = strapLine(c, 0.15, 0.065, 0.03, 0.85), hem = t.m('hips', 0.005);
+    // heavy mesh that hangs straight from the chest, clear of the waist, and swings out a little at the hem
+    const fit: Fit = (th, tt) => O + 0.009 * (1 - smoothstep(t.m('belt', 0.02), t.m('ribs', 0.03), tt)) * (0.75 + 0.25 * Math.sin(th * 4 + 0.6)) + 0.003 * (1 - smoothstep(hem, t.m('belt', 0), tt));
+    bodice(c, 'main', hem, line, (_k, th, tt) => fit(th, tt));
+    for (const a of [TAU, Math.PI]) c.loft('panel', 'torso', { from: () => hem + 0.004 / L, to: (th) => line(th) - 0.016 / L, theta: [a - 0.16, a + 0.16], offset: (_k, th, tt) => fit(th, tt) + 0.0009, rows: 20, cols: 6 });
+    // the band across the chest (not round the back, where a name would go; torn off with the rest of the front)
+    const b0 = t.m('ribs', 0.03), b1 = b0 + 0.075 / L;
+    if (!c.torn) {
+      c.loft('panel', 'torso', { from: () => b0, to: () => b1, theta: [FRONT - 0.95, FRONT + 0.95], offset: (_k, th, tt) => fit(th, tt) + 0.0011, rows: 6, cols: 22 });
+      for (const y of [b0, b1]) strokes(c, 'ink', 'torso', (th, tt) => fit(th, tt) + 0.0016, [[y, y, FRONT - 0.95, FRONT + 0.95]], { taper: false, width: 0.0012, n: 20 });
+    }
+    collarTrim(c, 'trim', line, O + 0.0005, 0.017);
+    band(c, 'trim', 'torso', hem, hem + 0.016 / L, O + 0.0045, 0.0022);
+    bodyLines(c, 'ink', fit, hem + 0.016 / L, { armpit: false });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.005), c.t.torso.m('chest', -0.03))],
+});
+
+const hoopEnd = (c: Parameters<typeof seat>[0]) => c.t.legL.m('knee', -0.035);
+registerPart({
+  id: 'hoopshorts',
+  slot: 'bottom',
+  label: 'Court shorts',
+  about: 'Long baggy shorts to the top of the knee on a broad drawn waistband, a panel of a second colour down the outside of each leg and binding round the hems: under the court vest, or with a tee on a hot day.',
+  walks: ['performer', 'townsfolk', 'traveller', 'rogue'],
+  themes: ['modern', 'scifi'],
+  tags: ['trousers', 'short'],
+  channels: { main: { label: 'Mesh', color: '#7a2f8a', kind: 'knit' }, panel: { label: 'Side panels', color: '#f1c232', kind: 'knit' }, trim: { label: 'Waistband & binding', color: '#f1efe8', kind: 'knit' }, ink: INK },
+  build(c) {
+    const B = LAYER.bottom + 0.001, leg = c.t.legL, L = leg.length, TL = c.t.torso.length;
+    const top = seat(c, 'main', B);
+    const end = hoopEnd(c);
+    // wide legs that stand well off the thigh and hang in a few deep folds
+    const off = (th: number, t: number) => B + 0.02 * (t / end) ** 1.5 + 0.005 * smoothstep(0.3, 1, t / end) * Math.sin(th * 3 + 0.8);
+    trouserLegs(c, 'main', end, (_k, th, t) => off(th, t), 0.009, 30, c.torn);
+    c.sides((side, sgn) => {
+      const tube = c.tube('leg', side), o = outer(sgn);
+      c.loft('panel', tube, { from: leg.m('hip', 0.02), to: end - 0.012 / L, theta: [o - 0.42, o + 0.42], offset: (_k, th, t) => off(th, t) + 0.001, rows: 18, cols: 8 });
+      for (const s of [-1, 1]) strokes(c, 'ink', tube, (th, t) => off(th, t) + 0.0015, [[leg.m('hip', 0.02), end - 0.012 / L, o + s * 0.42, o + s * 0.42]], { taper: false, width: 0.0012, n: 10 });
+      if (!c.ragged) band(c, 'trim', tube, end - 0.014 / L, end, 0, 0.0015, { offset: (_k, th, t) => off(th, t) + 0.0012, steps: 2 });
+      legLines(c, 'ink', tube, sgn, off, end, { stack: false });
+    });
+    band(c, 'trim', 'torso', top - 0.04 / TL, top + 0.002 / TL, B, 0.004);
+    for (const s of [1, -1]) piping(c, 'trim', 'torso', (f) => [top - (0.03 + 0.07 * f) / TL, FRONT + s * (0.03 + 0.05 * f)], B + 0.005, 0.0024, 5, 5);
+  },
+  covers: (c) => [seatCover(c, c.t.torso.m('belt', 0.035)), ...legCover(hoopEnd(c))],
+});
+
 const tightsEnd = (c: Parameters<typeof seat>[0]) => c.t.legL.m('ankle', -0.015);
 registerPart({
   id: 'tights',

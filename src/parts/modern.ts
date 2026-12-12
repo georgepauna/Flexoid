@@ -3833,6 +3833,14 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     face: { brows: 'thin', mouth: 'neutral', lines: 'none' },
     parts: { hair: 'buzz', hat: { id: 'headband', colors: { main: '#f1efe8' } }, top: 'singlet', bottom: 'runshorts', boots: { id: 'sneakers', colors: { main: '#f1efe8', accent: '#e8b23a' } }, arms: 'watch' },
   },
+  // first on the court after school and the last to leave it
+  Baller: {
+    features: 'long',
+    build: 'athletic',
+    colors: { skin: '#6e4530', hair: '#16110e', eyes: '#2e2018' },
+    face: { brows: 'thick', mouth: 'smile' },
+    parts: { hair: 'buzz', hat: { id: 'headband', colors: { main: '#f1efe8' } }, top: 'hoopvest', bottom: 'hoopshorts', boots: { id: 'hightops', colors: { main: '#f1efe8' } }, arms: 'elbowpads' },
+  },
   // out past the break before the sun is up, and late for work again
   Surfer: {
     features: 'long',
