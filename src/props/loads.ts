@@ -185,3 +185,21 @@ reg({
   },
   spots: () => ({ foot: [0, 0, COIL.drop], up: [0, 0, -1] }),
 });
+
+reg({
+  id: 'brick',
+  label: 'Brick',
+  about: 'A fired clay brick, 21 cm long, lying along the open hand with a smear of old mortar on its upper face (broken short when it is worn). `Give`, `Take`, `Throw`.',
+  kind: 'load',
+  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Clay', color: '#a5523a', kind: 'plastic' }, trim: { label: 'Mortar', color: '#b9b3a6', kind: 'felt' } },
+  grip: 'item',
+  build({ m, sk, worn }) {
+    // long way along the fingers, flat on the palm
+    const lie = new Matrix4().makeBasis(new Vector3(0, 1, 0), new Vector3(0, 0, 1), new Vector3(1, 0, 0)).setPosition(0.02, 0, 0.03);
+    const L = worn >= 2 ? 0.17 : 0.21;
+    box(m('main'), lie.clone().multiply(xf([0, (L - 0.21) / 2, 0])), [0.1, L, 0.065], sk);
+    box(m('trim'), lie.clone().multiply(xf([0.01, -0.02, 0.033], [0, 0, 0.2])), [0.06, 0.1, 0.003], sk);
+    box(m('trim'), lie.clone().multiply(xf([-0.0505, -0.01, 0])), [0.003, 0.12, 0.04], sk);
+  },
+});

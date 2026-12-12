@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { clamp, DEG } from '../core/math';
 import { sweep } from '../core/builder';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
-import { reg, ring, rod } from './base';
+import { cut, EDGE, reg, ring, rod } from './base';
 
 // Food, and what it is eaten from.
 
@@ -302,5 +302,91 @@ reg({
     rod(m('main'), sk, 0.0065 * hand, -0.07, 0.2, { r1: 0.0042, flat: 0.6 });
     box(m('main'), xf([0, 0.208, 0.002]), [0.024, 0.02, 0.003], sk);
     for (let i = 0; i < 4; i++) box(m('main'), xf([(i - 1.5) * 0.0064, 0.236, 0.003], [worn >= 3 && i === 0 ? -0.5 : -0.12, 0, 0]), [0.003, 0.04, 0.0026], sk);
+  },
+});
+
+reg({
+  id: 'fryingpan',
+  label: 'Frying pan',
+  about: 'A black iron frying pan by its long handle: the pan out past the thumb, its middle 23 cm from the fist and open to the grip\'s -Z (up, in a fist held knuckles up), an egg in it while it is new. `Attack`.',
+  kind: 'tool',
+  channels: { main: { label: 'Iron', color: '#2b2d30', kind: 'metal' }, handle: { label: 'Handle', color: '#5a3d28', kind: 'plastic' }, white: { label: 'Egg white', color: '#f1efe6', kind: 'plastic' }, yolk: { label: 'Yolk', color: '#e8a52a', kind: 'plastic' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    rod(m('handle'), sk, 0.012 * hand, -0.08, 0.05, { flat: 0.8 });
+    rod(m('main'), sk, 0.007, 0.05, 0.125, { flat: 1.6 });
+    const at = xf([0, 0.23, 0.012], [-90 * DEG, 0, 0]);
+    // the dish: its floor, its sloped wall and the thickness of its rim (knocked out of round when it is done for)
+    lathe(m('main'), [[0, 0], [0.092, 0], [0.112, 0.034], [0.107, 0.035], [0.089, 0.006], [0, 0.006]], at, sk, { cols: 16, warp: worn >= 3 ? (q, a) => void (q.x *= 1 - 0.1 * Math.max(0, Math.cos(a - 1))) : undefined });
+    lathe(m(worn >= 2 ? 'main' : 'white'), [[0, 0.006], [0.046, 0.0065], [0.05, 0.008], [0.044, 0.0105], [0, 0.011]], at.clone().multiply(xf([0.012, 0, -0.008], [0, 0, 0], [1.15, 1, 0.9])), sk, { cols: 10, warp: (q, a) => void (q.x *= 1 + 0.16 * Math.sin(3 * a)) });
+    ball(m(worn >= 2 ? 'main' : 'yolk'), at.clone().multiply(xf([0.02, 0.011, -0.004], [0, 0, 0], [0.017, 0.007, 0.017])), sk, { rows: 4, cols: 8 });
+    if (worn >= 2) {
+      // an empty pan, scraped: the egg is eaten, and the two channels keep a crumb each
+      ball(m('white'), at.clone().multiply(xf([0.05, 0.007, 0.03], [0, 0, 0], [0.008, 0.002, 0.006])), sk, { rows: 2, cols: 5 });
+      ball(m('yolk'), at.clone().multiply(xf([-0.03, 0.007, -0.04], [0, 0, 0], [0.005, 0.002, 0.005])), sk, { rows: 2, cols: 5 });
+    }
+  },
+});
+
+reg({
+  id: 'rollingpin',
+  label: 'Rolling pin',
+  about: 'A wooden rolling pin by one of its handles: 26 cm of roller out past the thumb and the other handle beyond it, floured at the middle. `Attack`.',
+  kind: 'tool',
+  channels: { main: { label: 'Wood', color: '#c9a36b', kind: 'plastic' }, flour: { label: 'Flour', color: '#f1ece0', kind: 'felt' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.012 * hand;
+    for (const y of [-0.01, 0.42]) {
+      rod(m('main'), sk, r, y - 0.05, y + 0.05);
+      ball(m('main'), xf([0, y + (y < 0.2 ? -0.05 : 0.05), 0], [0, 0, 0], [r * 1.15, 0.008, r * 1.15]), sk, { rows: 3, cols: 8 });
+    }
+    lathe(m('main'), [[0, 0.07], [0.028, 0.072], [0.031, 0.085], [0.031, 0.325], [0.028, 0.338], [0, 0.34]], xf([0, 0, 0]), sk, { cols: 12 });
+    // the flour: a dusting round the middle, thinner as the pin is used
+    lathe(m('flour'), [[0.0312, worn >= 2 ? 0.17 : 0.13], [0.0318, 0.2], [0.0312, worn >= 2 ? 0.23 : 0.28]], xf([0, 0, 0]), sk, { cols: 12, arc: [20 * DEG, (worn >= 3 ? 120 : 250) * DEG] });
+  },
+});
+
+reg({
+  id: 'sandwich',
+  label: 'Filled roll',
+  about: 'A long bread roll cut and filled, held in the fist by its end: leaves and a slice of cheese showing along its sides, the bitten end out past the thumb (a bite out of it once it is not new). `Eat`.',
+  kind: 'food',
+  ages: ['historic', 'modern', 'scifi', 'wasteland'],
+  channels: { main: { label: 'Crust', color: '#c98f4a', kind: 'plastic' }, leaf: { label: 'Leaves', color: '#7d9a45', kind: 'felt' }, cheese: { label: 'Cheese', color: '#e8c25a', kind: 'plastic' } },
+  grip: 'handle',
+  build({ m, sk, worn }) {
+    const top = worn >= 3 ? 0.07 : worn >= 2 ? 0.105 : 0.14;
+    // two halves of the roll with the filling between them, standing out past the crust on both sides
+    for (const s of [-1, 1]) lathe(m('main'), [[0, -0.06], [0.022, -0.052], [0.031, -0.02], [0.032, top - 0.05], [0.024, top - 0.012], [0, top]], xf([s * 0.008, 0, 0], [0, 0, 0], [0.55, 1, 1.05]), sk, { cols: 10, arc: s > 0 ? [-90 * DEG, 90 * DEG] : [90 * DEG, 270 * DEG] });
+    box(m('cheese'), xf([0.002, (top - 0.06) / 2, 0]), [0.004, top + 0.035, 0.072], sk);
+    for (let i = 0; i < 4; i++) {
+      const y = -0.04 + ((top + 0.01) * i) / 3.4;
+      if (y > top - 0.03) continue;
+      ball(m('leaf'), xf([-0.003, y, i % 2 ? 0.03 : -0.03], [0.3 * Math.sin(i * 2.2), 0, 0], [0.0035, 0.024, 0.016]), sk, { rows: 3, cols: 6 });
+    }
+    ball(m('leaf'), xf([-0.003, top - 0.03, 0], [0, 0, 0], [0.0035, 0.02, 0.034]), sk, { rows: 3, cols: 6 });
+  },
+});
+
+reg({
+  id: 'fish',
+  label: 'Fish',
+  about: 'A fresh fish the length of a forearm, held by the tail: its head out past the thumb, its back to the grip\'s +Z, a silver belly and a dark eye (the belly slit once it has been cleaned). `Examine`.',
+  kind: 'food',
+  channels: { main: { label: 'Back', color: '#5f7a86', kind: 'plastic' }, belly: { label: 'Belly', color: '#cfd6d4', kind: 'metal' }, fin: { label: 'Fins', color: '#3f5560', kind: 'plastic' }, eye: { label: 'Eye', color: '#17181a', kind: 'glass' } },
+  grip: 'handle',
+  build({ m, sk, worn }) {
+    const body: [number, number][] = [[0, 0.03], [0.011, 0.045], [0.024, 0.1], [0.036, 0.18], [0.038, 0.23], [0.03, 0.29], [0.016, 0.325], [0, 0.335]];
+    const flat = xf([0, 0, 0], [0, 0, 0], [0.42, 1, 1]);
+    // the back half and the belly half meet along the side
+    lathe(m('main'), body, flat, sk, { cols: 8, arc: [0, 180 * DEG] });
+    lathe(m('belly'), body, flat, sk, { cols: 8, arc: [180 * DEG, 360 * DEG] });
+    // the tail the fist is on, the fin on the back and the two under the throat
+    cut(m('fin'), sk, [[0, 0.05], [0.045, -0.055], [0.012, -0.035], [0, -0.045], [-0.012, -0.035], [-0.045, -0.055]], 0.004, { m: EDGE });
+    cut(m('fin'), sk, [[0.03, 0.15], [0.062, 0.17], [0.058, 0.215], [0.034, 0.235]], 0.003, { m: EDGE });
+    cut(m('fin'), sk, [[-0.03, 0.2], [-0.055, 0.19], [-0.036, 0.235]], 0.003, { m: EDGE });
+    for (const s of [-1, 1]) ball(m('eye'), xf([s * 0.0105, 0.295, 0.008], [0, 0, 0], [0.003, 0.006, 0.006]), sk, { rows: 3, cols: 6 });
+    if (worn >= 2) box(m('fin'), xf([0, 0.17, -0.036]), [0.004, 0.11, 0.004], sk);
   },
 });

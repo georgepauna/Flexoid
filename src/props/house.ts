@@ -916,3 +916,20 @@ reg({
   },
   spots: () => ({ foot: [0, 0, 0.41], up: [0, 0, -1] }),
 });
+
+reg({
+  id: 'poker',
+  label: 'Fire poker',
+  about: 'An iron fire poker: a ring to hold it by under the fist, 55 cm of square bar out past the thumb, a point and a hook at its end to turn a log with (the hook to +Z). `Attack`.',
+  kind: 'tool',
+  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Iron', color: '#3a3d41', kind: 'metal' }, trim: { label: 'Burnt end', color: '#6e4a3a', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    rod(m('main'), sk, 0.0075 * hand, -0.07, 0.5, { segs: 4 });
+    sweep(m('main'), Array.from({ length: 9 }, (_, i) => new Vector3(0, -0.092 + 0.022 * Math.cos((i / 8) * TAU), 0.022 * Math.sin((i / 8) * TAU))), 0.005, sk, { cols: 5 });
+    // the end that lives in the fire: the point, and the hook beside it (burnt off short when it is done for)
+    rod(m('trim'), sk, 0.002, 0.5, worn >= 3 ? 0.53 : 0.57, { r1: 0.0075 * hand, segs: 4 });
+    if (worn < 3) sweep(m('trim'), [new Vector3(0, 0.48, 0.004), new Vector3(0, 0.5, 0.03), new Vector3(0, 0.485, 0.05), new Vector3(0, 0.455, 0.052)], 0.0048, sk, { cols: 4, caps: true });
+  },
+});

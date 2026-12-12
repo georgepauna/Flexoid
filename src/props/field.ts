@@ -273,3 +273,23 @@ reg({
     cut(m('edge'), sk, [[0.098, 0.687], [0.118, 0.676], [0.128, 0.64], [0.13, 0.6], [0.126, 0.556], [0.116, 0.532], [0.098, 0.523]], 0.011, { m: EDGE });
   },
 });
+
+reg({
+  id: 'trowel',
+  label: 'Trowel',
+  about: 'A garden trowel: a wooden handle in the fist, a cranked neck and a pointed scoop of a blade 12 to 26 cm past the thumb, hollow to the grip\'s +Z. `Attack`.',
+  kind: 'tool',
+  channels: { handle: { label: 'Handle', color: '#6e4a2a', kind: 'plastic' }, blade: { label: 'Blade', color: '#8f979c', kind: 'metal' }, trim: { label: 'Earth', color: '#4a382a', kind: 'felt' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.013 * hand;
+    rod(m('handle'), sk, r, -0.07, 0.05, { r1: r * 0.85 });
+    ball(m('handle'), xf([0, -0.07, 0], [0, 0, 0], [r * 1.15, r * 0.8, r * 1.15]), sk, { rows: 4, cols: 8 });
+    sweep(m('blade'), [new Vector3(0, 0.05, 0), new Vector3(0, 0.08, 0), new Vector3(0, 0.105, -0.016), new Vector3(0, 0.125, -0.018)], 0.005, sk, { cols: 5, caps: true });
+    // the scoop: a third of a tube drawn to a point (its point worn round on an old one)
+    const tip = worn >= 2 ? 0.245 : 0.265;
+    lathe(m('blade'), [[0.04, 0.115], [0.042, 0.12], [0.042, 0.2], [0.02, tip - 0.012], [0.003, tip], [0.001, tip - 0.004], [0.017, tip - 0.016], [0.039, 0.2], [0.039, 0.122]], xf([0, 0, 0.022]), sk, { cols: 8, arc: [205 * DEG, 335 * DEG] });
+    // what it was last in
+    ball(m('trim'), xf([0.004, 0.2, -0.016], [0, 0, 0], [0.016, 0.03, 0.004]), sk, { rows: 3, cols: 6 });
+  },
+});
