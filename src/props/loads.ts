@@ -192,6 +192,54 @@ reg({
   spots: () => ({ second: [BARROW.apart, 0, 0] }),
 });
 
+/** The bicycle, in metres from the ground under the rider's hips: the middle of its bar, how far apart the fists are on it, the bracket the cranks go round and how long they are. */
+export const BIKE = { bar: [0, 1.02, 0.5] as [number, number, number], apart: 0.42, bracket: [0, 0.27, 0.1] as [number, number, number], crank: 0.17 };
+
+reg({
+  id: 'bicycle',
+  label: 'Bicycle',
+  about: 'A bicycle, sat on and ridden: this fist on the right grip of its bar with the knuckles forward (+Z) and the other grip 42 cm to the left (+Y); the ground is 1.02 m under the bar (+X). A diamond frame, two spoked wheels 68 cm across, a saddle 0.95 m up, a chainwheel at the bracket; its cranks are not drawn, the feet go round where they would be. `Cycle` (preferred).',
+  kind: 'load',
+  ages: ['modern', 'wasteland'],
+  channels: { main: { label: 'Frame', color: '#b8322c', kind: 'metal' }, wheel: { label: 'Tyres', color: '#26262a', kind: 'rubber' }, metal: { label: 'Rims, spokes & bar', color: '#aeb4ba', kind: 'metal' }, trim: { label: 'Saddle & grips', color: '#3a2a22', kind: 'leather' } },
+  grip: 'handle',
+  build({ m, sk, worn }) {
+    // drawn in the rider's world, [to the left, up, forward] from the ground under the hips: the grip's [y, -x, z] from the right fist
+    const [, BY, BZ] = BIKE.bar, HX = BIKE.apart / 2, R = 0.34;
+    const W = (x: number, y: number, z: number) => new Vector3(BY - y, x + HX, z - BZ);
+    const across = (x: number, y: number, z: number) => xf([BY - y, x + HX, z - BZ]);
+    const tube = (ch: string, a: Vector3, b: Vector3, r = 0.016) => sweep(m(ch), [a, b], r, sk, { cols: 6, caps: true });
+    const REAR = [0.34, -0.36], FRONT = [0.34, 0.76], [, PY, PZ] = BIKE.bracket;
+    for (const [y, z] of [REAR, FRONT]) {
+      const rim = (r: number) => Array.from({ length: 21 }, (_, i) => W(0, y + r * Math.sin((i / 20) * TAU), z + r * Math.cos((i / 20) * TAU)));
+      sweep(m('wheel'), rim(R - 0.017), 0.017, sk, { cols: 6 });
+      sweep(m('metal'), rim(R - 0.04), 0.008, sk, { cols: 5 });
+      for (let i = 0; i < (worn >= 3 ? 7 : 10); i++) {
+        const a = (i / 10) * TAU + 0.2;
+        tube('metal', W(i % 2 ? 0.02 : -0.02, y, z), W(0, y + (R - 0.04) * Math.sin(a), z + (R - 0.04) * Math.cos(a)), 0.003);
+      }
+      cyl(m('metal'), across(0, y, z), 0.018, 0.018, 0.1, sk, 8);
+    }
+    // the frame: seat tube, top tube, down tube, head tube; stays to the back wheel and a fork to the front one
+    const seat = W(0, 0.88, -0.07), head = W(0, 0.93, 0.44), neck = W(0, 0.76, 0.5), bb = W(0, PY, PZ);
+    tube('main', bb, seat, 0.017); tube('main', W(0, 0.84, -0.06), W(0, 0.9, 0.45)); tube('main', neck, bb, 0.019); tube('main', head, neck, 0.021);
+    for (const k of [1, -1]) {
+      tube('main', bb, W(k * 0.05, REAR[0], REAR[1]), 0.011);
+      tube('main', W(0, 0.84, -0.06), W(k * 0.05, REAR[0], REAR[1]), 0.009);
+      sweep(m('main'), [neck, W(k * 0.05, 0.62, 0.56), W(k * 0.05, FRONT[0], FRONT[1])], 0.011, sk, { cols: 6, caps: true });
+    }
+    cyl(m('main'), across(0, PY, PZ), 0.026, 0.026, 0.075, sk, 8);
+    cyl(m('metal'), across(-0.048, PY, PZ), 0.095, 0.095, 0.006, sk, 16);
+    // the post and the saddle, the stem and the bar with a grip at each end
+    tube('metal', seat, W(0, 0.93, -0.08), 0.012);
+    ball(m('trim'), xf([BY - 0.935, HX, -0.03 - BZ], [0, 0, 0], [0.022, 0.07, 0.14]), sk, { rows: 5, cols: 8 });
+    sweep(m('metal'), [head, W(0, 0.99, 0.43), W(0, BY, BZ)], 0.012, sk, { cols: 6, caps: true });
+    cyl(m('metal'), across(0, BY, BZ), 0.011, 0.011, BIKE.apart - 0.1, sk, 8);
+    for (const k of [1, -1]) cyl(m('trim'), across(k * HX, BY, BZ), 0.016, 0.016, 0.12, sk, 8);
+  },
+  spots: () => ({ second: [0, BIKE.apart, 0] }),
+});
+
 reg({
   id: 'ropecoil',
   label: 'Coil of rope',

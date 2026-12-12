@@ -284,6 +284,7 @@ const ROWS: Record<ClipName, Rows> = {
   Pump: over(1, [0, 'effort', { amount: 0.55, look: [0, -0.3], dart: 0 }], [0.48, 'breath', { amount: 0.4, look: [0, -0.2], blink: true }]),
   Milk: over(4, [0, 'calm', { look: [0.3, -0.6] }], [1.3, 'focus', { amount: 0.5, look: [0, -0.8] }], [2.4, 'calm', { look: [0.5, -0.3], blink: true }], [3.3, 'breath', { amount: 0.3, look: [0.2, -0.7] }]),
   HangWash: over(1, [0, 'calm', { look: [0.5, -0.8] }], [0.2, 'focus', { amount: 0.6, look: [-0.1, 0.5], dart: 0 }], [0.5, 'calm', { look: [0.3, 0.45] }], [0.78, 'breath', { amount: 0.3, look: [0.4, -0.5], blink: true }]),
+  Cycle: over(8, [0, 'focus', { look: [0, 0.2] }], [2.2, 'effort', { amount: 0.5, look: [0, 0.2] }], [4, 'puff', { amount: 0.5 }], [5.2, 'focus', { look: [0.4, 0.2] }], [6.5, 'grin', { amount: 0.5 }]),
   Fry: over(1, [0, 'calm', { look: [-0.1, -0.8] }], [0.3, 'whistle', { amount: 0.5, look: [-0.1, -0.8] }], [0.55, 'focus', { amount: 0.8, look: [-0.1, -0.7], dart: 0 }], [0.7, 'ooh', { amount: 0.5, look: [-0.1, -0.3] }], [0.84, 'smile', { amount: 0.5, look: [-0.1, -0.8], blink: true }]),
   RollDough: over(1, [0, 'calm', { look: [0, -0.85] }], [0.2, 'effort', { amount: 0.35, look: [0, -0.85], dart: 0 }], [0.6, 'breath', { amount: 0.3, look: [0, -0.8], blink: true }]),
   Reap: over(1, [0, 'calm', { look: [0.2, -0.7] }], [0.3, 'focus', { amount: 0.5, look: [0.1, -0.8], dart: 0 }], [0.52, 'effort', { amount: 0.5, look: [0, -0.8], dart: 0 }], [0.72, 'breath', { amount: 0.4, look: [0.5, -0.6], blink: true }]),

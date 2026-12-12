@@ -4,7 +4,7 @@ import { curve, Pose } from './pose';
 import { ClipDef, ClipPlace, stride, Workplace } from './gait';
 import { mix3, mixArm, pulse, REST, stand, swung, V3, weigh } from './story';
 import { SLUNG } from '../hold';
-import { BARROW, BINOCULARS, BOTTLE, CHAINSAW, GAUGE, JACKHAMMER, GRAINSACK, JUG, MAGNIFIER, PADDLE, SYRINGE, TELESCOPE } from '../props';
+import { BARROW, BIKE, BINOCULARS, BOTTLE, CHAINSAW, GAUGE, JACKHAMMER, GRAINSACK, JUG, MAGNIFIER, PADDLE, SYRINGE, TELESCOPE } from '../props';
 import { late, settle } from './weight';
 
 /**
@@ -1129,6 +1129,32 @@ export const CHORES: Record<string, ClipDef> = {
         p.foot('R', { x: -0.1, z: -0.03, yaw: 12 });
       };
     })(),
+  },
+
+  Cycle: {
+    label: 'Ride a bicycle',
+    group: 'Act',
+    duration: 0.9,
+    loop: true,
+    speed: 5,
+    fn: (p: Pose, _t: number, u: number) => {
+      // on the saddle of a bicycle, leant forward onto the bar: the feet go round on the pedals, one turn of the
+      // cranks to the loop, the hips rocking a little over the leg that pushes, the head up to see the road
+      // (the saddle is higher than the rider's crotch is when standing: the leg is nearly straight at the bottom of the turn)
+      const a = u * TAU, CRANK = BIKE.crank, BB = BIKE.bracket, BAR = BIKE.bar;
+      p.hips(0.008 * Math.sin(a), 0.12, -0.06, 30, 2 * Math.sin(a), 2.5 * Math.sin(a));
+      p.spine(24, -2 * Math.sin(a), -2 * Math.sin(a));
+      p.head(-38, 0, 0);
+      for (const [side, s] of [['L', 1], ['R', -1]] as const) {
+        p.arm(side, { ...REST, shrug: 5 });
+        p.reach(side, { at: at(side, [(s * BIKE.apart) / 2, BAR[1], BAR[2]]), space: 'world', point: 'grip', elbow: [0.9, -0.6, -0.1] });
+        p.grip(side, { up: [-s, 0, 0], fwd: [0, 0, 1] });
+        // (the right pedal is ahead and level as the loop starts, and goes down from there)
+        const th = -a + (s > 0 ? Math.PI : 0);
+        p.foot(side, { x: s * 0.1, y: BB[1] + CRANK * Math.sin(th), z: BB[2] + CRANK * Math.cos(th), pitch: 12 - 10 * Math.cos(th), yaw: 4 });
+      }
+      p.fingers('both', 1);
+    },
   },
 
   Wipe: {
