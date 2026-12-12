@@ -564,7 +564,7 @@ export const EMPIRE_PRESETS: Record<string, FlexoidConfig> = {
     features: 'even',
     body: { height: 1.66, bust: 0.42, shoulders: 0.94, waist: 0.9, hips: 1.02, arms: 0.98, legs: 1.0 },
     colors: { skin: '#dcb490', hair: '#6a4a2c', eyes: '#4a5a6a' },
-    face: { lashes: 'plain', brows: 'thin', mouth: 'neutral', lines: 'light' },
+    face: { lashes: 'full', brows: 'thin', mouth: 'neutral', lines: 'light' },
     parts: { hair: 'bun', hat: 'sunbonnet', top: 'prairiedress', bottom: 'briefs', boots: 'ankle', harness: { id: 'apron', colors: { main: '#e4dcc6', tie: '#cfc6ad', pocket: '#d9d0b8' } } },
   },
   // her first season, her mother's hopes, and a card full of names
