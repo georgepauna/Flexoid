@@ -292,6 +292,55 @@ reg({
   spots: () => ({ tip: [0, DRILL.up, DRILL.tip] }),
 });
 
+/** The breaker: how far along the bar the other fist is, and how far under the bar the point of its steel. */
+export const JACKHAMMER = { apart: 0.28, down: 0.95 };
+
+reg({
+  id: 'jackhammer',
+  label: 'Jackhammer',
+  about: 'A road breaker held by a bar across its top with the backs of the hands up: this fist on one end of the bar, the other 28 cm along it (+Y), the heavy body between them and down from the palms (the grip\'s +X) to a steel whose point is 95 cm under the bar, an air hose off its head (the steel blunted when worn, the hose gone at `torn`). `Jackhammer` (preferred).',
+  kind: 'tool',
+  ages: ['modern', 'wasteland'],
+  channels: { main: { label: 'Body', color: '#c9a02a', kind: 'metal' }, handle: { label: 'Grips', color: '#2a2d33', kind: 'rubber' }, trim: { label: 'Collars & head', color: '#4a4e54', kind: 'metal' }, steel: { label: 'Steel', color: '#8f979d', kind: 'metal' }, hose: { label: 'Hose', color: '#1f2226', kind: 'rubber' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.015 * hand, A = JACKHAMMER.apart, mid = A / 2, v = ([x, y, z]: number[]) => new Vector3(x, y, z);
+    const down = (x: number) => xf([x, mid, 0], [0, 0, -90 * DEG]);
+    rod(m('trim'), sk, 0.011, -0.07, A + 0.07, { segs: 6 });
+    for (const y of [0, A]) rod(m('handle'), sk, r, y - 0.06, y + 0.06, { segs: 8 });
+    box(m('trim'), xf([0.02, mid, 0]), [0.09, 0.1, 0.085], sk);
+    cyl(m('main'), down(0.27), 0.048, 0.044, 0.42, sk, 10);
+    for (const x of [0.1, 0.3, 0.46]) cyl(m('trim'), down(x), 0.052, 0.052, 0.03, sk, 10);
+    cyl(m('trim'), down(0.53), 0.04, 0.026, 0.1, sk, 8);
+    cyl(m('steel'), down(0.74), 0.017, 0.017, 0.34, sk, 6);
+    cyl(m('steel'), down(worn >= 2 ? 0.925 : 0.93), 0.017, worn >= 2 ? 0.01 : 0.002, worn >= 2 ? 0.03 : 0.04, sk, 6);
+    if (worn < 3) sweep(m('hose'), [[0.0, mid, -0.045], [-0.05, mid, -0.11], [0.02, mid + 0.03, -0.2], [0.2, mid + 0.06, -0.26], [0.45, mid + 0.08, -0.3]].map(v), 0.013, sk, { cols: 6, caps: true });
+  },
+  spots: () => ({ second: [0, JACKHAMMER.apart, 0], tip: [JACKHAMMER.down, JACKHAMMER.apart / 2, 0] }),
+});
+
+reg({
+  id: 'plasmacutter',
+  label: 'Plasma cutter',
+  about: 'A hand cutter of a later age in the place of the gas torch: a block of a body over the grip with a power cell at its butt and cooling fins down its back, a head that turns to the grip\'s +Z and a short blade of light from it, 24 cm from the fist and 9 cm off its line. The blade is a mesh of its own (`plasmacutter_glow`; out on one at `torn`). `Weld`.',
+  kind: 'tool',
+  ages: ['scifi', 'wasteland'],
+  channels: { main: { label: 'Body', color: '#d9dcdf', kind: 'plastic' }, handle: { label: 'Grip', color: '#2a2d33', kind: 'rubber' }, trim: { label: 'Head, fins & cell', color: '#4a4e54', kind: 'metal' }, accent: { label: 'Stripe', color: '#e0802a', kind: 'plastic' }, glow: { label: 'Blade of light', color: '#9fe8ff', kind: 'glow' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0145 * hand, v = ([x, y, z]: number[]) => new Vector3(x, y, z);
+    rod(m('handle'), sk, r, -0.055, 0.06, { segs: 8, flat: 1.15 });
+    cyl(m('trim'), xf([0, -0.075, 0]), 0.021, 0.021, 0.04, sk, 8);
+    box(m('main'), xf([0, 0.13, 0]), [0.04, 0.14, 0.05], sk);
+    box(m('accent'), xf([0, 0.13, 0.0255]), [0.041, 0.03, 0.002], sk);
+    for (const y of [0.085, 0.11, 0.135, 0.16, 0.185]) box(m('trim'), xf([0, y, -0.03]), [0.034, 0.008, 0.016], sk);
+    // the head turns to the work, a ring round its nozzle
+    sweep(m('trim'), [[0, 0.2, 0], [0, 0.228, 0.006], [0, 0.24, 0.028], [0, 0.24, 0.056]].map(v), (f) => 0.017 - 0.005 * f, sk, { cols: 6, caps: true });
+    cyl(m('accent'), xf([0, 0.24, 0.05], [90 * DEG, 0, 0]), 0.016, 0.016, 0.008, sk, 8);
+    if (worn < 3) sweep(m('glow'), [[0, 0.24, 0.056], [0, 0.24, 0.09], [0, 0.24, 0.14]].map(v), (f) => 0.008 * (1 - 0.7 * f), sk, { cols: 6, caps: true });
+  },
+});
+
 reg({
   id: 'weldtorch',
   label: 'Welding torch',

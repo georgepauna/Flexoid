@@ -1,7 +1,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import { DEG, TAU } from '../core/math';
-import { box, cyl, xf } from '../core/prims';
+import { ball, box, cyl, xf } from '../core/prims';
 import { reg } from './base';
 import { hung, sackLines } from './house';
 
@@ -123,6 +123,30 @@ reg({
     for (const s of [-1, 1]) box(m('paint'), put([0, mid + s * (LEN / 2 - 0.09), 0]), [W + 0.002, 0.03, T + 0.002], sk);
     if (worn >= 2) box(m('cut'), put([W * 0.12, BACK - 0.11, 0], ), [0.004, 0.22, T + 0.002], sk);
     if (worn >= 3) box(m('cut'), put([W / 2 - 0.006, mid + 0.3, 0]), [0.014, 0.07, T + 0.003], sk);
+  },
+});
+
+reg({
+  id: 'bindle',
+  label: 'Bundle on a stick',
+  about: 'All somebody owns, tied up in a cloth and carried on a stick over the shoulder: the fist round the stick in front of the collarbone, the stick back over the top of the shoulder along +Y and the bundle hanging from its end behind (a patch on the cloth when worn, the stick cracked when old). Where it lies goes with the size of the body it is made for (`body`). `CarryShoulder`.',
+  kind: 'load',
+  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  channels: { handle: { label: 'Stick', color: '#8a6b47', kind: 'plastic' }, main: { label: 'Cloth', color: '#b2452f', kind: 'cloth' }, spot: { label: 'Spots & patch', color: '#ece4d0', kind: 'cloth' } },
+  grip: 'handle',
+  build({ m, sk, hand, body: k, worn }) {
+    const { D, G, crest } = sackLines(k), R = 0.011 * hand, LEN = 1.05, BACK = 0.74;
+    const y = D(crest[0], crest[1] + R + 0.004, crest[2]).normalize(), x = y.clone().cross(new Vector3(0, 1, 0).transformDirection(G)).normalize(), z = x.clone().cross(y);
+    const at = new Matrix4().makeBasis(x, y, z), put = (p: [number, number, number], s?: [number, number, number]) => at.clone().multiply(xf(p, [0, 0, 0], s));
+    cyl(m('handle'), put([0, BACK - LEN / 2, 0]), R, R * 0.85, LEN, sk, 7);
+    if (worn >= 3) box(m('handle'), put([0, BACK - 0.5, R]), [0.004, 0.12, 0.004], sk);
+    // the bundle: a full round of cloth under the end of the stick, its four corners knotted over it
+    const B: [number, number, number] = [0, BACK - 0.09, -0.13];
+    ball(m('main'), put(B, [0.13, 0.125, 0.115]), sk, { rows: 8, cols: 12, warp: (q) => void (q.z > 0.3 && ((q.x *= 1 - 0.5 * (q.z - 0.3)), (q.y *= 1 - 0.5 * (q.z - 0.3)))) });
+    ball(m('main'), put([0, BACK - 0.09, 0.012], [0.03, 0.035, 0.028]), sk, { rows: 5, cols: 8 });
+    for (const [dx, dy] of [[1, 0.6], [-1, 0.6], [0.7, -1], [-0.7, -1]]) sweep(m('main'), [[0, 0, 0.02], [0.03 * dx, 0.03 * dy, 0.05], [0.06 * dx, 0.06 * dy, 0.03]].map(([px, py, pz]) => new Vector3(px, BACK - 0.09 + py, pz).applyMatrix4(at)), (f) => 0.012 * (1 - 0.6 * f), sk, { cols: 5, caps: true });
+    for (const [a, h] of [[0.4, -0.02], [1.9, 0.03], [3.2, -0.04], [4.6, 0.02], [5.6, -0.05]]) ball(m('spot'), put([B[0] + 0.118 * Math.cos(a), B[1] + 0.112 * Math.sin(a), B[2] + h], [0.02, 0.02, 0.02]), sk, { rows: 4, cols: 6 });
+    if (worn >= 2) box(m('spot'), put([0.1, B[1] - 0.05, B[2] - 0.03], [1, 1, 1]), [0.05, 0.05, 0.06], sk);
   },
 });
 

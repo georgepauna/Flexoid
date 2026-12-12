@@ -4,7 +4,7 @@ import { curve, Pose } from './pose';
 import { ClipDef, ClipPlace, Workplace } from './gait';
 import { mix3, mixArm, pulse, REST, stand, swung, V3, weigh } from './story';
 import { SLUNG } from '../hold';
-import { BINOCULARS, BOTTLE, CHAINSAW, GAUGE, GRAINSACK, JUG, MAGNIFIER, PADDLE, SYRINGE, TELESCOPE } from '../props';
+import { BINOCULARS, BOTTLE, CHAINSAW, GAUGE, JACKHAMMER, GRAINSACK, JUG, MAGNIFIER, PADDLE, SYRINGE, TELESCOPE } from '../props';
 import { late, settle } from './weight';
 
 /**
@@ -878,6 +878,33 @@ export const CHORES: Record<string, ClipDef> = {
         p.fingers('R', 1).fingers('L', 0.08);
         p.foot('L', { x: 0.12, z: 0.12, yaw: 8 });
         p.foot('R', { x: -0.14, z: -0.1, yaw: 22 });
+      };
+    })(),
+  },
+
+  Jackhammer: {
+    label: 'Break ground with a jackhammer',
+    group: 'Work',
+    duration: 2.8,
+    loop: true,
+    fn: (() => {
+      // feet apart over the breaker, both fists on its bar with the backs of the hands up, the arms nearly straight
+      // and the weight on it: it hammers and sinks a hand into the ground, is heaved out and set down a little on
+      const sink = curve([[0, 0], [0.08, 0], [0.62, 1], [0.7, 1], [0.84, -0.6], [0.94, 0], [1, 0]], true);
+      return (p: Pose, t: number, u: number) => {
+        const k = sink(u), runs = pulse(u, 0.06, 0.1, 0.64, 0.7), buzz = runs * Math.sin(t * TAU * 9), big = Math.max(0, tall(p));
+        const y = 0.98 - 0.06 * k + 0.004 * buzz;
+        p.hips(0, -0.06 - 0.04 * Math.max(0, k) - 0.03 * big + 0.003 * buzz, -0.05, 9 + 3 * big, 0, 0);
+        p.spine(13 + 5 * Math.max(0, k) + 3 * big, 0, 0);
+        p.head(20 + 1.5 * buzz, 0, 0);
+        for (const [side, s] of [['L', 1], ['R', -1]] as const) {
+          p.arm(side, { ...REST, shrug: 5 + 3 * runs + 1.5 * buzz });
+          p.reach(side, { at: at(side, [s * JACKHAMMER.apart / 2, y, 0.3], p.size), space: 'world', point: 'grip', elbow: [0.9, -0.3, -0.4] });
+          p.grip(side, { up: [-s, 0, 0], fwd: [0, 0, 1] });
+        }
+        p.fingers('both', 1);
+        p.foot('L', { x: 0.17, z: 0.02, yaw: 16 });
+        p.foot('R', { x: -0.17, z: -0.02, yaw: 16 });
       };
     })(),
   },
