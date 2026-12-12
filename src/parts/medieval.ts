@@ -1,13 +1,13 @@
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
-import { DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
+import { clamp, DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
 import { ball, lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { themed } from './types';
-import { BACK, band, FRONT, HIP_LENGTH, INK, joint, LAYER, near, OWN_THIGH, patch, piping, pleatLines, rivets, shoulderCaps, skirt, skirtLines, strokes, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, FRONT, HIP_LENGTH, INK, joint, LAYER, near, OWN_THIGH, patch, piping, pleatLines, rivets, shoulderCaps, skinAt, skirt, skirtLines, strokes, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bodyLines, bustLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, neckline, torsoCover, vneck } from './tops';
-import { bandFrame, dome, gapOf, lineOf } from './hats';
-import { onHead } from './hair';
+import { bandFrame, brim, dome, gapOf, lineOf } from './hats';
+import { curtain, onHead } from './hair';
 import { topGap } from './capes';
 import { girdle } from './ancient';
 import { buttonRow } from './modern';
@@ -375,6 +375,147 @@ registerPart({
   covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.01), c.t.torso.m('neckBase', -0.21)), ...armCover(c.t.armL.m('wrist', -0.02))],
 });
 
+registerPart({
+  id: 'morion',
+  slot: 'hat',
+  label: 'Morion',
+  about: 'A steel helmet with a high comb from front to back and a brim drawn out and up to a point before and behind, a row of rivets round its band: a pikeman, a ship\'s soldier, the guard at a city gate in the age of powder.',
+  walks: ['guard', 'traveller'],
+  channels: { main: { label: 'Steel', color: '#8f969d', kind: 'metal' }, trim: { label: 'Comb, rim & rivets', color: '#b08d3f', kind: 'metal' }, strap: { label: 'Chin strap & lining', color: '#4a3524', kind: 'leather' }, ink: INK },
+  hat: { hair: 'tuck', line: 0.7 },
+  build(c) {
+    const hs = c.d.hs, hd = c.rigid('Head'), line = lineOf(c), g = gapOf(c, line - 0.03) + 0.002;
+    const m = bandFrame(c, line - 0.012, g, { tilt: -3 });
+    const at = (a: number, r: number, y: number) => new Vector3(Math.cos(a) * r, y, Math.sin(a) * r).applyMatrix4(m);
+    const prof: [number, number][] = [[1.03, 0], [1.035, 0.03], [1.0, 0.07], [0.86, 0.108], [0.6, 0.136], [0.3, 0.15], [0, 0.154]];
+    lathe(c.m('main'), prof, m, hd, { cols: 36 });
+    // the brim: narrow at the sides, drawn out and up to a point before and behind (a torn one has one point bent down)
+    brim(c, m, {
+      r1: 1.5, y: (r) => 0.002 - 0.012 * (r - 1), n: 6, cols: 44, edge: 'trim', sweat: 'strap', thick: 0.004,
+      warp: (p, a) => {
+        const k = clamp((Math.hypot(p.x, p.z) - 1) / 0.5, 0, 1), e = Math.pow(Math.abs(Math.sin(a)), 4);
+        p.z *= 1 + 0.3 * k * e;
+        p.x *= 1 - 0.16 * k * (1 - e);
+        p.y += (c.torn && Math.sin(a) < 0 ? -0.03 : 0.062) * k * k * e - 0.012 * k * (1 - e);
+      },
+    });
+    lathe(c.m('trim'), [[1.034, 0.002], [1.05, 0.005], [1.048, 0.024], [1.032, 0.027]], m, hd, { cols: 36 });
+    for (let i = 0; i < 12; i++) ball(c.m('trim'), new Matrix4().makeScale(0.0042 * hs, 0.0042 * hs, 0.0042 * hs).setPosition(at(((i + 0.5) / 12) * TAU, 1.055, 0.014)), hd, { rows: 3, cols: 6 });
+    // the comb: a fin over the crown from the brow to the nape, highest at the top
+    const fin: Vector3[] = [];
+    for (let i = 0; i <= 16; i++) {
+      const a = lerp(0.12, Math.PI - 0.12, i / 16), lift = 0.03 * Math.sin(a);
+      fin.push(new Vector3(0, 0.155 * Math.sin(a) ** 0.8 + lift * 0.5, Math.cos(a) * (1.0 + 0.1 * lift)).applyMatrix4(m));
+    }
+    sweep(c.m('trim'), fin, (f) => [0.0032 * hs, (0.006 + 0.02 * Math.sin(Math.PI * f)) * hs], hd, { cols: 6, up: new Vector3(1, 0, 0), caps: true });
+    if (c.ragged) strokes(c, 'ink', 'head', g + 0.016, [[0.88, 0.82, 0.25, 0.5]], { width: 0.002 });
+    if (!c.torn) piping(c, 'strap', 'head', (f) => [lerp(line - 0.04, 0.05, Math.pow(Math.sin(Math.PI * f), 0.75)), lerp(8, 172, f) * DEG], (th) => 0.004 + 0.002 * near(th, FRONT, 0.5), 0.0034 * hs, 18, 4);
+  },
+});
+
+registerPart({
+  id: 'sallet',
+  slot: 'hat',
+  label: 'Sallet',
+  about: 'A rounded steel helmet that comes down over the ears and low over the nape, open at the face, with a ridge along its crown: an archer, a man-at-arms, a town\'s watch at the end of the middle ages.',
+  walks: ['guard', 'traveller'],
+  channels: { main: { label: 'Steel', color: '#8f969d', kind: 'metal' }, trim: { label: 'Ridge & rim', color: '#5d6166', kind: 'metal' }, ink: INK },
+  hat: { hair: 'hide', hidesEars: true },
+  build(c) {
+    const hs = c.d.hs, head = c.t.head, b = head.m('brow') + 0.045;
+    const g = gapOf(c, 0.2) + 0.003 * hs;
+    // level over the brow, down past the ears, lowest at the nape
+    const edge = (th: number) => lerp(0.15, b, Math.pow(near(th, FRONT, 1.7), 0.35));
+    const tail = (th: number) => 0.05 * hs * near(th, BACK, 1.25);
+    dome(c, 'main', edge, (_k, th, tt) => g + tail(th) * (1 - smoothstep(0.15, 0.5, tt)), undefined, 44, 20);
+    piping(c, 'trim', 'head', (f) => [edge(f * TAU) + 0.004, f * TAU], (th) => g + tail(th) + 0.0008, 0.0034 * hs, 56, 4);
+    piping(c, 'trim', 'head', (f) => (f < 0.5 ? [lerp(b + 0.02, 0.97, f * 2), FRONT] : [lerp(0.97, 0.32, f * 2 - 1), BACK]), g + 0.001, 0.0036 * hs, 24, 4);
+    // the line of the brow plate, and what a blow has left
+    strokes(c, 'ink', 'head', g + 0.0008, [[b + 0.075, b + 0.075, FRONT - 0.75, FRONT + 0.75]], { taper: false, width: 0.0014, n: 16 });
+    if (c.ragged) strokes(c, 'ink', 'head', g + 0.001, [[0.84, 0.72, FRONT + 0.5, FRONT + 0.75], [0.8, 0.74, FRONT + 0.72, FRONT + 0.6]], { width: 0.002 });
+  },
+});
+
+registerPart({
+  id: 'wimple',
+  slot: 'hat',
+  label: 'Wimple & veil',
+  about: 'White linen drawn round the face from the brow to under the chin and down over the throat, with a dark veil over the crown that hangs behind to the shoulders: a nun, a widow, any married woman of the middle ages out of her house.',
+  walks: ['learned', 'townsfolk', 'gentry'],
+  frame: 'feminine',
+  channels: { main: { label: 'Wimple', color: '#efe9dc', kind: 'cloth' }, veil: { label: 'Veil', color: '#2a2a30', kind: 'cloth' }, ink: INK },
+  hat: { hair: 'hide', hidesEars: true },
+  build(c) {
+    const hs = c.d.hs, head = c.t.head, t = c.t.torso, b = head.m('brow') + 0.06, g = 0.0055 * hs;
+    const face = (th: number) => lerp(0, b, Math.pow(near(th, FRONT, 1.15), 0.6));
+    dome(c, 'main', face, g, undefined, 40, 18);
+    // under the chin, and the throat down into the collar
+    c.loft('main', 'head', { from: 0, to: (th) => 0.1 + 0.07 * (1 - near(th, FRONT, 1.0)), theta: [FRONT - 1.15, FRONT + 1.15], offset: g, lipEnd: 0.004, rows: 6, cols: 18 });
+    c.loft('main', 'torso', { from: t.m('neckBase', -0.03), to: Math.min(1, t.m('neckTop', 0.035)), theta: [FRONT - 1.7, FRONT + 1.7], offset: (k) => lerp(topGap(c) + 0.003, 0.012, Math.min(1, k * 2.5)), rows: 8, cols: 26 });
+    // the veil: from behind the brow over the crown, and down the back (to the nape only when it is torn)
+    const vf = (th: number) => lerp(0.24, b + 0.055, Math.pow(near(th, FRONT, 1.5), 0.5));
+    dome(c, 'veil', vf, (k, th) => g + 0.004 * hs + 0.01 * hs * near(th, BACK, 1.6) * (1 - k), undefined, 40, 18);
+    curtain(c, 'veil', { a0: 78, top: 0.3, bottom: () => c.d.shoulderY + (c.torn ? 0.06 : -0.05), gap: (a) => (g + 0.012 * hs + 0.024 * smoothstep(95, 165, a)) / hs, thick: 0.004, hang: 0.25, rows: 8, cols: 30 });
+    strokes(c, 'ink', 'head', g + 0.0008, [[b - 0.02, 0.3, FRONT - 0.95, FRONT - 1.05], [b - 0.02, 0.3, FRONT + 0.95, FRONT + 1.05]], { width: 0.0014 });
+  },
+});
+
+registerPart({
+  id: 'jestercap',
+  slot: 'hat',
+  label: 'Fool\'s cap',
+  about: 'A close hood of two colours with three stuffed horns, one over each ear and one behind, a bell at the tip of each, and a collar cut in points over the shoulders: a jester, a tumbler, the lord of a feast of fools.',
+  walks: ['performer', 'rogue'],
+  channels: { main: { label: 'Hood', color: '#b8323a' }, alt: { label: 'Horns & collar', color: '#e8b23a' }, bell: { label: 'Bells', color: '#d9b648', kind: 'metal' } },
+  hat: { hair: 'tuck', line: 0.76, hidesEars: true },
+  build(c) {
+    const hs = c.d.hs, hd = c.rigid('Head'), t = c.t.torso, line = lineOf(c);
+    const g = gapOf(c, line - 0.03) + 0.004;
+    const open = (th: number) => lerp(0.0, line + 0.02, Math.pow(near(th, FRONT, 1.05), 0.7));
+    dome(c, 'main', open, g, undefined, 40, 18);
+    piping(c, 'alt', 'head', (f) => { const th = FRONT - 1.05 + 2.1 * f; return [open(th), th]; }, g + 0.002, 0.004 * hs, 24, 4);
+    // the horns: out, up and over, each with its bell (a torn cap has lost the bell behind)
+    [0.12, Math.PI - 0.12, BACK].forEach((th, i) => {
+      const root = onHead(c, i < 2 ? 0.8 : 0.88, th, (g + 0.002) / hs).p, out = new Vector3(Math.cos(th), 0, Math.sin(th));
+      const pts = [0, 0.25, 0.5, 0.75, 1].map((f) => root.clone().addScaledVector(out, 0.15 * hs * f).add(new Vector3(0, (0.085 * Math.sin(Math.PI * Math.min(1, f * 1.25)) - 0.1 * f * f) * hs, 0)));
+      sweep(c.m(i === 2 ? 'main' : 'alt'), pts, (f) => (0.027 - 0.019 * f) * hs, hd, { cols: 7, caps: true });
+      if (!(c.torn && i === 2)) ball(c.m('bell'), new Matrix4().makeScale(0.011 * hs, 0.011 * hs, 0.011 * hs).setPosition(pts[4].clone().add(new Vector3(0, -0.008 * hs, 0))), hd, { rows: 5, cols: 8 });
+    });
+    // the collar, cut in long points
+    const G = topGap(c) + 0.006, n = 8;
+    const edge = (th: number) => t.m('neckBase', -0.06 - 0.085 * Math.pow(Math.abs(Math.sin((th * n) / 2)), c.torn ? 0.5 : 1.4));
+    c.loft('alt', 'torso', { from: edge, to: t.m('neckBase', 0.05), rows: 8, cols: 64, lipStart: 0.004, offset: (k) => G + 0.006 * Math.sin(Math.PI * k) });
+  },
+});
+
+registerPart({
+  id: 'ruff',
+  slot: 'neck',
+  label: 'Ruff',
+  about: 'A wheel of starched linen set in deep pleats, standing out round the neck like a plate under the head: a courtier, a magistrate, a merchant sitting for a portrait (limp and broken open once it is torn).',
+  walks: ['gentry', 'learned', 'performer'],
+  channels: { main: { label: 'Linen', color: '#f2ecdc', kind: 'cloth' }, band: { label: 'Neck band', color: '#e3dac4', kind: 'cloth' } },
+  build(c) {
+    const t = c.t.torso, L = t.length, tn = t.m('neckBase', 0.03);
+    const at = (th: number) => { const p = new Vector3(), n = new Vector3(); t.surf(tn, th, p, n); return p; };
+    const f = at(FRONT), b = at(BACK), l = at(0), r = at(Math.PI);
+    const centre = f.clone().add(b).add(l).add(r).multiplyScalar(0.25);
+    const r0 = (f.z - b.z + l.x - r.x) / 4 + 0.006, W = 0.085, N = 14;
+    band(c, 'band', 'torso', tn - 0.014 / L, tn + 0.014 / L, 0.004, 0.003);
+    // the wheel: a flat ring whose outer edge goes up and down in pleats, tipped a little down at the front
+    const m = new Matrix4().makeTranslation(centre.x, centre.y, centre.z).multiply(new Matrix4().makeRotationX(0.14));
+    const limp = c.torn ? 0.035 : c.ragged ? 0.012 : 0;
+    lathe(c.m('main'), [[r0, -0.006], [r0 + W, -0.004], [r0 + W + 0.002, 0], [r0 + W, 0.004], [r0, 0.006]], m, skinAt(t, tn), {
+      cols: N * 6,
+      arc: c.torn ? [FRONT + 0.25, FRONT + TAU - 0.25] : undefined,
+      warp: (q, a) => {
+        const k = (Math.hypot(q.x, q.z) - r0) / W;
+        q.y += 0.014 * k * Math.sin(a * N) - limp * k * k;
+      },
+    });
+  },
+});
+
 export const MEDIEVAL_PRESETS: Record<string, FlexoidConfig> = {
   // copies books by day and brews by night, and is prouder of the beer
   Monk: {
@@ -448,6 +589,48 @@ export const MEDIEVAL_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#e8c9a8', hair: '#8a5a2c', eyes: '#4a6a5a' },
     face: { lashes: 'full', brows: 'thin', mouth: 'smile' },
     parts: { hair: 'bun', top: 'cotehardie', bottom: 'briefs', boots: 'lowshoes', hip: 'keys' },
+  },
+  // has stood at the same gate through three sieges and two mayors
+  Pikeman: {
+    features: 'broad',
+    build: 'average',
+    colors: { skin: '#d9b08c', hair: '#5a3d28', eyes: '#4a5a6a' },
+    face: { brows: 'thick', mouth: 'neutral', stubble: 'light' },
+    parts: { hair: 'short', beard: 'goatee', hat: 'morion', top: { id: 'brigandine', colors: { main: '#6b2f2a' } }, bottom: { id: 'breeches', colors: { main: '#c9a24a' } }, boots: 'buckled', gloves: 'gauntlets', belt: 'swordbelt', hip: 'scabbard' },
+  },
+  // draws a bow a boy could not bend, and complains of his shoulder
+  Bowman: {
+    features: 'lean',
+    build: 'athletic',
+    colors: { skin: '#c99a78', hair: '#3a2a1c', eyes: '#3a4a3a' },
+    face: { brows: 'thick', mouth: 'neutral' },
+    parts: { hair: 'short', hat: 'sallet', top: { id: 'gambeson', colors: { main: '#5c6b4a' } }, bottom: { id: 'hose', colors: { left: '#3a3f47', right: '#3a3f47' } }, boots: 'lowshoes', arms: 'bracer', back: 'quiver', belt: 'swordbelt', hip: 'dagger' },
+  },
+  // keeps the hours, the accounts and the bees
+  Nun: {
+    features: 'round',
+    frame: 'feminine',
+    age: 'elder',
+    build: 'average',
+    colors: { skin: '#ecc9a8', hair: '#8a8a8a', eyes: '#5a6a7a' },
+    face: { brows: 'thin', mouth: 'smile', lines: 'light' },
+    parts: { hat: 'wimple', top: { id: 'habit', colors: { main: '#2a2a30' } }, bottom: 'briefs', boots: 'lowshoes', neck: 'amulet' },
+  },
+  // the only one at court who may say it
+  Jester: {
+    features: 'long',
+    build: 'slight',
+    colors: { skin: '#e2b392', hair: '#8a5a2c', eyes: '#4a6a5a' },
+    face: { brows: 'thin', mouth: 'smile' },
+    parts: { hat: 'jestercap', top: { id: 'doublet', colors: { main: '#e8b23a' } }, bottom: { id: 'hose', colors: { left: '#b8323a', right: '#e8b23a' } }, boots: 'elf', belt: 'sash' },
+  },
+  // has sat for four portraits and paid for none
+  Courtier: {
+    features: 'fine',
+    build: 'slight',
+    colors: { skin: '#ecd0b4', hair: '#2a1c12', eyes: '#4a3a2a' },
+    face: { brows: 'thin', mouth: 'neutral' },
+    parts: { hair: 'short', beard: 'goatee', neck: 'ruff', top: { id: 'doublet', colors: { main: '#231f2b' } }, bottom: { id: 'breeches', colors: { main: '#231f2b' } }, boots: 'buckled', ears: 'drop', belt: 'swordbelt', hip: 'scabbard' },
   },
   // signed on for one voyage eleven years ago
   Corsair: {
