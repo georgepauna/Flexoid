@@ -3,7 +3,7 @@ import { clamp, lerp, smoothstep, TAU } from '../core/math';
 import { ArmPose, curve, GripAim, Pose, rz } from './pose';
 import { ClipDef, stride, strideThrown } from './gait';
 import { flight, late, settle } from './weight';
-import { CAMERA, FIDDLE, MICROPHONE, TOBACCOPIPE } from '../props';
+import { CAMERA, FIDDLE, MICROPHONE, TOBACCOPIPE, WHISTLE } from '../props';
 
 /**
  * The clips an adventure or story game asks for beyond standing, walking and
@@ -2145,6 +2145,35 @@ export const STORY: Record<string, ClipDef> = {
         p.reachOver('R', { at: [(D[0] * OUT) / l, (D[1] * OUT) / l, (D[2] * OUT) / l], space: 'mouth', point: 'grip', along: [-D[0], -D[1], -D[2]], elbow: [1, -0.75, 0.2], roll: 0, mix: m });
         p.grip('R', { up: 'mouth', free: UP, freed: 1 - smoothstep(0.4, 0.6, m), mix: 1 - smoothstep(0.02, 0.25, m) * (1 - smoothstep(0.75, 0.98, m)) });
         p.fingers('R', 0.8).fingers('L', 0.5);
+      };
+    })(),
+  },
+
+  BlowWhistle: {
+    label: 'Blow a whistle',
+    group: 'Act',
+    duration: 2.3,
+    loop: false,
+    fn: (() => {
+      // a whistle in the right fist: up to the lips, a breath in that lifts the chest, one hard blast with the trunk
+      // behind it while the other arm goes up, hand open, to stop whatever it was; then both come down
+      const lips = curve([[0, 0], [0.1, 0], [0.52, 1], [1.5, 1], [2.0, 0], [2.3, 0]]);
+      const up = curve([[0, 0], [0.5, 0], [0.92, 1.04], [1.08, 1], [1.5, 1], [2.1, 0], [2.3, 0]]);
+      const OUT = WHISTLE + 0.004, D: V3 = [0.25, -0.2, 0.9], UP: V3 = [0.05, 0.85, 0.5];
+      return (p: Pose, t: number) => {
+        stand(p);
+        const m = clamp(lips(t), 0, 1), a = up(t), inb = pulse(t, 0.4, 0.6, 0.66, 0.76), blast = pulse(t, 0.72, 0.82, 1.3, 1.5);
+        weigh(p, -0.2 * m);
+        p.hips(0, -0.012 * blast, 0.012 * blast, 0, 0, 0);
+        p.spine(-4 * inb + 5 * blast, 0, 0);
+        p.head(-4 * inb + 3 * blast, 0, 0);
+        p.arm('L', mixArm(REST, { raise: 74, swing: 14, elbow: 16, twist: -8, shrug: 10 }, a));
+        p.arm('R', { ...REST, shrug: 4 * m });
+        p.reach('R', { at: [0.14, -0.08, 0.27], point: 'grip', along: [-UP[0], UP[1], UP[2]], elbow: [0.7, -1, 0], roll: 10, mix: smoothstep(0, 0.6, m) });
+        const l = Math.hypot(D[0], D[1], D[2]) * p.size;
+        p.reachOver('R', { at: [(D[0] * OUT) / l, (D[1] * OUT) / l, (D[2] * OUT) / l], space: 'mouth', point: 'grip', along: [-D[0], -D[1], -D[2]], elbow: [1, -0.6, 0.2], roll: 0, mix: m });
+        p.grip('R', { up: 'mouth', free: UP, freed: 1 - smoothstep(0.4, 0.6, m), mix: 1 - smoothstep(0.02, 0.25, m) * (1 - smoothstep(0.75, 0.98, m)) });
+        p.fingers('R', 0.9).fingers('L', lerp(0.5, 0.04, clamp(a, 0, 1)));
       };
     })(),
   },

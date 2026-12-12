@@ -771,6 +771,29 @@ reg({
 });
 
 /** The tobacco pipe: how far past the thumb the end of its mouthpiece is. */
+export const WHISTLE = 0.052;
+
+reg({
+  id: 'whistle',
+  label: 'Whistle',
+  about: 'A pea whistle of plated brass on a cord: its barrel in the fist, the window on top, the flat mouthpiece 5 cm out past the thumb, the cord in a loop under the hand (a short frayed end on a torn one). `BlowWhistle`.',
+  kind: 'tool',
+  ages: ['historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Whistle', color: '#c9ced3', kind: 'metal' }, dark: { label: 'Window', color: '#17130f', kind: 'plastic' }, trim: { label: 'Cord', color: '#b8402e', kind: 'straw' } },
+  grip: 'handle',
+  build({ m, sk, worn }) {
+    // the barrel lies across the fist under the forefinger, the mouthpiece runs from it out past the thumb
+    cyl(m('main'), xf([0, 0.006, 0.006], [0, 0, 90 * DEG]), 0.0125, 0.0125, 0.02, sk, 10);
+    box(m('main'), xf([0, 0.031, 0.012]), [0.017, WHISTLE - 0.006, 0.0085], sk);
+    box(m('dark'), xf([0, 0.021, 0.0166]), [0.011, 0.007, 0.002], sk);
+    box(m('dark'), xf([0, WHISTLE + 0.0086, 0.012]), [0.012, 0.0012, 0.004], sk);
+    // a ring under the barrel and the cord through it
+    cyl(m('main'), xf([0, -0.009, 0.004], [90 * DEG, 0, 0]), 0.005, 0.005, 0.003, sk, 6);
+    const n = worn >= 3 ? 4 : 14;
+    sweep(m('trim'), Array.from({ length: n }, (_, i) => ((a) => new Vector3(0.05 * Math.sin(a), -0.012 - 0.085 * (1 - Math.cos(a)), 0.004 + 0.01 * Math.sin(a * 2)))((i / 14) * TAU)), 0.0022, sk, { cols: 4, closed: worn < 3 });
+  },
+});
+
 export const TOBACCOPIPE = 0.125;
 
 reg({

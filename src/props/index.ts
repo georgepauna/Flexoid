@@ -35,7 +35,7 @@ export { FLAIL } from './field';
 export { BARROW, BIKE } from './loads';
 export { bound, PISTOL, RIFLE } from './arms';
 export { MAGNIFIER, SYRINGE } from './study';
-export { BINOCULARS, FIDDLE, HANDDRUM, SCALES, TOBACCOPIPE } from './quest';
+export { BINOCULARS, FIDDLE, HANDDRUM, SCALES, TOBACCOPIPE, WHISTLE } from './quest';
 export { CAMERA, MICROPHONE } from './tech';
 export { arrow, BOW } from './ranged';
 export { CRATE } from './loads';
