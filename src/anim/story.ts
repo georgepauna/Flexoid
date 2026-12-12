@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { clamp, lerp, smoothstep, TAU } from '../core/math';
 import { ArmPose, curve, GripAim, Pose, rz } from './pose';
-import { ClipDef, stride } from './gait';
+import { ClipDef, stride, strideThrown } from './gait';
 import { flight, late, settle } from './weight';
 
 /**
@@ -249,6 +249,64 @@ export const STORY: Record<string, ClipDef> = {
         p.fingers('both', 0.3);
         p.foot('L', { x: 0.05, z: z(u), y: y(u), pitch: pitch(u), yaw: 10 });
         p.foot('R', { x: -0.05, z: z(u + 0.5), y: y(u + 0.5), pitch: pitch(u + 0.5), yaw: 10 });
+      };
+    })(),
+  },
+
+  March: {
+    label: 'March',
+    group: 'Move',
+    duration: 1,
+    loop: true,
+    speed: 1.2,
+    fn: (() => {
+      const ST = 0.58;
+      const z = strideThrown(ST, 0.36, 0.45, 0.18, 0.25);
+      // the leg thrown out straight and low with the toe pointed, the foot set down nearly flat
+      const y = curve([[0, 0], [ST, 0], [0.66, 0.03], [0.78, 0.07], [0.9, 0.05], [0.97, 0.012]], true);
+      const pitch = curve([[0, -6], [0.06, 0], [0.36, 0], [0.52, 24], [ST, 50], [0.66, 58], [0.78, 30], [0.9, 12], [0.97, -4]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const a = u * TAU, sw = cos(a);
+        // drilled out of its swagger: the trunk upright and square, the hips hardly rolling, the eyes to the front
+        p.hips(0.02 * sin(a - 0.3), -0.022 - 0.01 * cos(2 * a - 0.35), 0, 1, -6 * cos(a), 2.5 * sin(a));
+        p.spine(-3, 9 * cos(a), -3 * sin(a));
+        p.head(2, -3 * cos(a), 0);
+        // the arms swung straight from the shoulder, to the height of the belt in front, the fists shut
+        p.arm('L', { raise: -79, swing: 6 - 34 * sw, elbow: 5 + 5 * Math.max(0, -sw), twist: -8, shrug: 1.5 * sin(a) });
+        p.arm('R', { raise: -79, swing: 6 + 34 * sw, elbow: 5 + 5 * Math.max(0, sw), twist: -8, shrug: -1.5 * sin(a) });
+        p.fingers('both', 0.9);
+        p.foot('L', { x: 0.045, z: z(u), y: y(u), pitch: pitch(u), yaw: 9 });
+        p.foot('R', { x: -0.045, z: z(u + 0.5), y: y(u + 0.5), pitch: pitch(u + 0.5), yaw: 9 });
+      };
+    })(),
+  },
+
+  Stroll: {
+    label: 'Stroll',
+    group: 'Move',
+    duration: 3.2,
+    loop: true,
+    speed: 0.6,
+    fn: (() => {
+      // two strides of an idle walk to one look about
+      const ST = 0.64;
+      const z = strideThrown(ST, 0.27, 0.44, 0.18, 0.25);
+      const y = curve([[0, 0], [ST, 0], [0.7, 0.03], [0.78, 0.06], [0.87, 0.045], [0.95, 0.02]], true);
+      const pitch = curve([[0, -12], [0.08, 0], [0.38, 0], [0.54, 22], [ST, 52], [0.7, 60], [0.8, 30], [0.9, -4], [0.96, -13]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const g = u * 2, a = g * TAU, w = u * TAU;
+        // the chest out and the weight a little back, the hips rolling as they like; the head goes where the eyes do
+        p.hips(0.03 * sin(a - 0.3), -0.03 - 0.008 * cos(2 * a - 0.35), 0, -2, -7 * cos(a), 4 * sin(a));
+        p.spine(-5, 10 * cos(a), -5 * sin(a));
+        p.head(-3 + 3 * sin(w + 0.6), 17 * sin(w), 2 * sin(a));
+        // the hands behind the back: the left lying in the small of it, the right holding that wrist
+        p.arm('L', { ...REST, shrug: -2 });
+        p.arm('R', { ...REST, shrug: -2 });
+        p.reach('L', { at: [-0.03, 0.035, -0.15], space: 'hips', elbow: [1, -0.2, -0.7], roll: -60 });
+        p.reach('R', { at: [-0.045, 0.075, -0.185], space: 'hips', elbow: [1, -0.2, -0.7], roll: -40 });
+        p.fingers('L', 0.45).fingers('R', 0.75);
+        p.foot('L', { x: 0.05, z: z(g), y: y(g), pitch: pitch(g), yaw: 13 });
+        p.foot('R', { x: -0.05, z: z(g + 0.5), y: y(g + 0.5), pitch: pitch(g + 0.5), yaw: 13 });
       };
     })(),
   },

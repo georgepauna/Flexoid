@@ -358,7 +358,7 @@ const DEFS: Record<string, ClipDef> = { ...BASICS, ...STORY, ...MOVES, ...SOCIAL
 
 export type ClipName =
   | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'Sleep' | 'Lie' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'CheckWatch' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped' | 'SitDown' | 'StandUp'
-  | 'Walk' | 'Jog' | 'Run' | 'Sneak' | 'Push' | 'Carry' | 'WalkBack' | 'StrafeLeft' | 'StrafeRight' | 'Sprint' | 'TurnLeft' | 'TurnRight' | 'Limp' | 'Pull' | 'Shamble'
+  | 'Walk' | 'Jog' | 'Run' | 'Sneak' | 'Push' | 'Carry' | 'WalkBack' | 'StrafeLeft' | 'StrafeRight' | 'Sprint' | 'TurnLeft' | 'TurnRight' | 'Limp' | 'Pull' | 'Shamble' | 'March' | 'Stroll'
   | 'Jump' | 'Hop' | 'Leap' | 'Bound' | 'Climb' | 'Fall' | 'Dodge' | 'Land' | 'Roll' | 'Slide' | 'Crawl' | 'Swim' | 'Tread' | 'Hang' | 'Mantle' | 'ClimbUp' | 'Vault' | 'Flip' | 'Fly'
   | 'Wave' | 'Bow' | 'Talk' | 'TalkLow' | 'TalkClasped' | 'Listen' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Clap' | 'Salute' | 'ThumbsUp' | 'Beckon' | 'Halt' | 'Handshake' | 'HighFive' | 'Phone' | 'Argue' | 'Comfort' | 'Hug'
   | 'Dance' | 'Cheer' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Cry' | 'Facepalm' | 'Yawn' | 'Scared' | 'Shiver' | 'Tired' | 'Flex' | 'Taunt' | 'Defeat' | 'HandsUp'
@@ -533,6 +533,8 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   Run: [stepL(0), stepR(0.38)],
   Sprint: [stepL(0), stepR(0.32)],
   Sneak: [stepL(0), stepR(0.75)],
+  March: [stepL(0), stepR(0.5)],
+  Stroll: [stepL(0), stepR(0.8), stepL(1.6), stepR(2.4)],
   Push: [stepL(0), stepR(0.6)],
   Pull: [stepL(0), stepR(0.65)],
   Carry: [stepL(0), stepR(0.55)],
