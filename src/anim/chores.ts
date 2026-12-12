@@ -765,6 +765,62 @@ export const CHORES: Record<string, ClipDef> = {
     })(),
   },
 
+  Row: {
+    label: 'Row a boat',
+    group: 'Work',
+    duration: 2.6,
+    loop: true,
+    fn: (() => {
+      // on the thwart of a boat, the back to the bow, an oar in each fist, each in a rowlock 0.72 m out to its side:
+      // reach forward with the blades clear, drop them in, pull with the back and then the arms, lift them out
+      const pull = curve([[0, 0], [0.06, 0.03], [0.42, 1], [0.5, 1.02], [0.6, 0.98], [1, 0]], true);
+      const dip = curve([[0, 0.6], [0.06, 1], [0.4, 1], [0.5, 0], [0.9, 0], [1, 0.6]], true);
+      const LOCK: V3 = [0.72, 0.72, 0.34];
+      return (p: Pose, _t: number, u: number) => {
+        const d = 0.512, k = pull(u), w = clamp(dip(u), 0, 1), back = late1(pull, u, -0.04), arms = late1(pull, u, 0.05);
+        p.hips(0, -d + 0.03, -0.07, lerp(10, -10, back), 0, 0);
+        p.spine(lerp(24, -8, back), 0, 0);
+        p.head(lerp(-14, 8, k), 0, 0);
+        for (const [side, s] of [['L', 1], ['R', -1]] as const) {
+          // (in metres from the rower's place, to the left, up and ahead: `at` turns them to the arm's own side)
+          const H: V3 = [s * lerp(0.14, 0.2, arms), 0.71 + 0.11 * w, lerp(0.56, 0.12, arms)];
+          const dir = unit([s * LOCK[0] - H[0], LOCK[1] - H[1], LOCK[2] - H[2]]);
+          p.arm(side, { ...REST, shrug: 3 + 3 * w });
+          p.reach(side, { at: at(side, H), space: 'world', point: 'grip', elbow: [0.5, -0.9, -0.3], roll: -60 });
+          p.grip(side, { up: dir, fwd: [0, -0.15, 1] });
+        }
+        p.fingers('both', 1);
+        p.foot('L', { x: 0.13, z: d + 0.18, yaw: 10, pitch: -22 });
+        p.foot('R', { x: -0.13, z: d + 0.18, yaw: 10, pitch: -22 });
+      };
+    })(),
+  },
+
+  Wring: {
+    label: 'Wring out a cloth',
+    group: 'Work',
+    duration: 3,
+    loop: true,
+    fn: (() => {
+      // a wet cloth gathered to a rope between the two fists before the belly: twisted hard, eased, twisted again,
+      // and shaken out once
+      const tw = curve([[0, 0], [0.1, 0], [0.3, 1], [0.4, 1], [0.5, 0.2], [0.68, 1], [0.78, 1], [0.92, 0], [1, 0]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const k = clamp(tw(u), 0, 1), sh = pulse(u, 0.84, 0.88, 0.94, 0.99) * Math.sin(u * TAU * 10);
+        p.hips(0, -0.03 - 0.01 * k, -0.02, 5, 0, 0);
+        p.spine(10 + 4 * k, 0, 0);
+        p.head(20 - 2 * k, 0, 0);
+        for (const [side, s] of [['L', 1], ['R', -1]] as const) {
+          p.arm(side, { ...REST, shrug: 3 + 5 * k });
+          p.reach(side, { at: [0.15 - 0.015 * k, -0.12 - 0.01 * k + 0.025 * sh, 0.27], space: 'body', elbow: [0.9, -0.5 - 0.2 * k, -0.2], roll: -60 + s * 40 * k });
+        }
+        p.fingers('both', 1);
+        p.foot('L', { x: 0.11, z: 0.03, yaw: 12 });
+        p.foot('R', { x: -0.11, z: -0.03, yaw: 14 });
+      };
+    })(),
+  },
+
   Wipe: {
     label: 'Wipe',
     group: 'Work',

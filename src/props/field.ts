@@ -295,6 +295,30 @@ reg({
   },
 });
 
+/** An oar: how far out past the thumb it lies in its rowlock. */
+export const OAR = { lock: 0.6 };
+
+reg({
+  id: 'oar',
+  label: 'Oar',
+  about: 'An oar for a rowing boat, 2.25 m long: the grip in the fist, a leather collar where it lies in the rowlock 60 cm out past the thumb, and a long flat blade from 1.5 m, its faces to the grip\'s +Z and -Z, the way it is pulled through the water (the paint gone from its tip when worn, the tip split when old). `Row` (preferred) has one in each hand.',
+  kind: 'tool',
+  channels: { handle: { label: 'Loom', color: '#a67c4a', kind: 'plastic' }, main: { label: 'Blade', color: '#8a5f36', kind: 'plastic' }, trim: { label: 'Collar', color: '#4a3323', kind: 'leather' }, band: { label: 'Painted tip', color: '#e9e6df', kind: 'plastic' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.015 * hand, T = 2.1;
+    rod(m('handle'), sk, r, -0.15, 0.1);
+    rod(m('handle'), sk, r * 1.35, 0.1, 1.55, { r1: r * 1.1 });
+    rod(m('trim'), sk, r * 1.55, OAR.lock - 0.07, OAR.lock + 0.07);
+    for (const y of [OAR.lock - 0.075, OAR.lock + 0.075]) rod(m('trim'), sk, r * 1.9, y - 0.008, y + 0.008);
+    const split: [number, number][] = worn >= 3 ? [[0.012, T], [0, T - 0.1], [-0.012, T]] : [];
+    cut(m('main'), sk, [[-0.02, 1.5], [-0.055, 1.62], [-0.07, 1.8], [-0.068, T - 0.04], [-0.045, T], ...split.reverse(), [0.045, T], [0.068, T - 0.04], [0.07, 1.8], [0.055, 1.62], [0.02, 1.5]], 0.011);
+    if (worn < 2) cut(m('band'), sk, [[-0.0695, T - 0.14], [-0.0685, T - 0.04], [-0.0455, T + 0.002], [0.0455, T + 0.002], [0.0685, T - 0.04], [0.0695, T - 0.14]], 0.013);
+    for (const z of [0.004, -0.004]) rod(m('handle'), sk, r, 1.5, 1.9, { r1: 0.004, segs: 6, z, flat: 0.5 });
+  },
+  spots: () => ({ lock: [0, OAR.lock, 0], blade: [0, 1.85, 0] }),
+});
+
 /** How far down from the top fist the middle of a paddle's blade is. */
 export const PADDLE = 1.3;
 
