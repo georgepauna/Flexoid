@@ -76,6 +76,66 @@ registerPart({
 });
 
 registerPart({
+  id: 'lamellar',
+  slot: 'top',
+  label: 'Lamellar coat',
+  about: 'A coat of small iron plates laced in rows that lap upward, to the knee and split before and behind for the saddle, bound in leather at every edge, with short sleeves of the same plates over the sleeves of a tunic and a sash round the waist. Horse archers and lancers of the steppe, the soldiers of the old empires east and west of it.',
+  walks: ['guard', 'traveller'],
+  themes: ['ancient', 'historic'],
+  tags: ['armor', 'skirted', 'longsleeve'],
+  channels: { main: { label: 'Plates', color: '#7b8187', kind: 'metal' }, lace: { ...LACE, color: '#7a2a26' }, under: { label: 'Tunic sleeves', color: '#5a4630' }, trim: { label: 'Leather binding & sash', color: '#4a3323', kind: 'leather' }, ink: INK },
+  build(c) {
+    c.whole();
+    const t = c.t.torso, L = t.length, arm = c.t.armL, O = LAYER.top + 0.006;
+    const neck = neckline(c, 0.012), waist = t.m('waist', -0.035), top = t.m('collar', -0.05);
+    underBriefs(c, 'under');
+    // nine rows of plates on the body, each lapping over the one above it; the plates are staggered row by row
+    const ROWS = 9, COLS = 18, lap = (tt: number) => 0.003 * saw(((tt - waist) / (top - waist)) * ROWS);
+    bodice(c, 'main', waist, neck, (_k, _th, tt) => O + (tt < top ? lap(tt) : 0));
+    const ticks: [number, number, number, number][] = [];
+    for (let i = 0; i < ROWS; i++) {
+      const a = lerp(waist, top, i / ROWS), b = lerp(waist, top, (i + 1) / ROWS);
+      if (i) strokes(c, 'ink', 'torso', O + 0.0034, [[a, a, 0, TAU]], { taper: false, width: 0.0014, n: 44 });
+      for (let j = 0; j < COLS; j++) {
+        const th = ((j + (i % 2) * 0.5) * TAU) / COLS;
+        if (!(c.ragged && (i * 7 + j * 3) % 5 === 0)) ticks.push([a + 0.006 / L, b - 0.004 / L, th, th]);
+      }
+    }
+    strokes(c, 'ink', 'torso', (_th, tt) => O + lap(tt) + 0.0008, ticks, { taper: false, width: 0.001, n: 2 });
+    // a row of lacing through the middle of every other row
+    for (let i = 1; i < ROWS; i += 2) {
+      const tt = lerp(waist, top, (i + 0.5) / ROWS);
+      strokes(c, 'lace', 'torso', O + 0.0032, [[tt, tt, 0, TAU]], { taper: false, width: 0.0022, n: 44 });
+    }
+    piping(c, 'trim', 'torso', (f) => [neck(f * TAU) - 0.004 / L, f * TAU], O + 0.0008, 0.0046, 40, 4);
+    // the skirt: six rows more, open down the front and the back
+    const OPEN = c.torn ? 0.2 : 0.1;
+    const half = { top: t.sOf(waist), hem: c.d.hipY - 0.35, offset: O, flare: 0.16, pleats: 0, cols: 28, rows: 18, ...HIP_LENGTH, bloom: 0.004 };
+    for (const [a, b] of [[FRONT + OPEN, BACK - OPEN], [BACK + OPEN, FRONT + TAU - OPEN]]) {
+      const shape = { ...half, theta: [a, b] as [number, number] };
+      skirt(c, 'main', shape);
+      for (let i = 1; i < 6; i++) skirt(c, 'ink', { ...shape, range: [i / 6, i / 6 + 0.012], extra: 0.0012, lip: 0 });
+      for (const i of [1, 3, 5]) skirt(c, 'lace', { ...shape, range: [(i + 0.45) / 6, (i + 0.45) / 6 + 0.02], extra: 0.0012, lip: 0 });
+      for (let i = 0; i < 6; i++) skirtLines(c, 'ink', shape, Array.from({ length: 8 }, (_v, j) => a + ((j + 0.5 + (i % 2) * 0.5) * (b - a)) / 8.5), [i / 6 + 0.03, (i + 1) / 6 - 0.01], 0.001);
+      if (!c.ragged) skirt(c, 'trim', { ...shape, range: [0.955, 1], extra: 0.0016 });
+      for (const th of [a, b]) skirt(c, 'trim', { ...shape, theta: [th - 0.03, th + 0.03], extra: 0.0016, lip: 0, cols: 2 });
+    }
+    band(c, 'trim', 'torso', t.m('waist', -0.06), t.m('waist', -0.012), O + 0.0045, 0.004);
+    rivets(c, 'trim', 'torso', t.m('waist', -0.036), [FRONT - 0.22], O + 0.0095, 0.014);
+    fittedSleeves(c, 'under', arm.m('wrist', 0.02), fitted(c, O - 0.004, { tight: 0.004, slack: 0.01 }), { ink: 'ink', lip: 0.006, neck });
+    // the sleeves of plates: five rows from the shoulder to over the elbow, bound at the edge
+    c.sides((side) => {
+      const tube = c.tube('arm', side), a0 = arm.m('shoulder', -0.02), a1 = arm.m('elbow', -0.07);
+      c.loft('main', tube, { from: a0, to: a1, rows: 15, cols: 14, lipEnd: 0.005, offset: (k) => O + 0.004 + 0.003 * (1 - saw(k * 5)) });
+      for (let i = 1; i < 5; i++) c.loft('ink', tube, { from: lerp(a0, a1, i / 5 - 0.012), to: lerp(a0, a1, i / 5 + 0.012), steps: 1, cols: 14, offset: O + 0.0078 });
+      c.loft('lace', tube, { from: lerp(a0, a1, 0.48), to: lerp(a0, a1, 0.53), steps: 1, cols: 14, offset: O + 0.0074 });
+      c.loft('trim', tube, { from: lerp(a0, a1, 0.94), to: a1, steps: 2, cols: 14, offset: O + 0.0085 });
+    });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.035), c.t.torso.m('collar', -0.085)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', 0.02))],
+});
+
+registerPart({
   id: 'kabuto',
   slot: 'hat',
   label: 'Crested war helmet',
@@ -1310,6 +1370,15 @@ export const NATIONS_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#e0b98c', hair: '#16110e', eyes: '#3a2618' },
     face: { brows: 'thin', eyes: 'narrow', mouth: 'neutral', lines: 'light' },
     parts: { hair: 'bun', beard: 'goatee', glasses: 'round', top: 'changshan', bottom: { id: 'trousers', colors: { main: '#1c2c36' } }, boots: 'lowshoes' },
+  },
+  // eats in the saddle, sleeps in the saddle, and gets down to shoe the horse
+  Lancer: {
+    features: 'broad',
+    build: 'athletic',
+    body: { height: 1.74, shoulders: 1.04, chest: 1.02, waist: 0.98, arms: 1.0, legs: 0.98 },
+    colors: { skin: '#c99a6a', hair: '#1c1714', eyes: '#3a2618' },
+    face: { brows: 'thick', eyes: 'narrow', mouth: 'neutral', lines: 'light' },
+    parts: { hair: 'short', beard: 'moustache', hat: 'nasalhelm', top: 'lamellar', bottom: { id: 'salwar', colors: { main: '#6a3a2a' } }, boots: 'tall', back: 'quiver' },
   },
   // has read every memorial that reached the capital in thirty years, and answered most of them
   Official: {
