@@ -1074,6 +1074,63 @@ export const CHORES: Record<string, ClipDef> = {
     })(),
   },
 
+  Milk: {
+    label: 'Milk',
+    group: 'Work',
+    duration: 1.5,
+    loop: true,
+    fn: (() => {
+      // on a low stool, knees wide round the pail, the head against the flank: the two fists pull in turn, each a
+      // squeeze from the top of the fist down and a let go
+      const pull = curve([[0, 0], [0.28, 1], [0.4, 1], [0.56, 0], [1, 0]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const d = 0.512, l = pull(u), r = pull(u + 0.5);
+        p.hips(0, -d - 0.08, -0.07, 12, 0, 0);
+        p.spine(26 + 1.5 * (l + r), 3 * (l - r), 0);
+        p.head(-4, -24, 8);
+        for (const [side, s, k] of [['L', 1, l], ['R', -1, r]] as const) {
+          p.arm(side, { ...REST, shrug: 2 + 3 * k });
+          p.reach(side, { at: at(side, [s * 0.1, 0.5 - 0.07 * k, 0.47]), space: 'world', point: 'grip', elbow: [0.9, -0.5, -0.2] });
+          p.grip(side, { up: [0, 1, 0.12], fwd: [0, -0.12, 1] });
+          p.fingers(side, 0.55 + 0.45 * k);
+        }
+        p.foot('L', { x: 0.27, z: d - 0.16, yaw: 34 });
+        p.foot('R', { x: -0.27, z: d - 0.16, yaw: 34 });
+      };
+    })(),
+  },
+
+  HangWash: {
+    label: 'Hang out the washing',
+    group: 'Work',
+    duration: 4,
+    loop: true,
+    fn: (() => {
+      // a piece taken from a basket that stands at the left on something knee high, lifted to a line 1.62 m up and
+      // 0.38 m ahead, held there while the other hand pegs it and smooths it along the line; then down for the next
+      const up = curve([[0, 0], [0.1, 0.02], [0.36, 1], [0.7, 1], [0.92, 0.04], [1, 0]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const k = clamp(up(u), 0, 1), body = clamp(late1(up, u, -0.03), 0, 1), peg = pulse(u, 0.3, 0.44, 0.7, 0.84), smooth = smoothstep(0.52, 0.68, u);
+        const dy = clamp((p.work ?? {}).height ?? 1.62, 1.4, 1.85) - 1.62, big = tall(p);
+        p.hips(0.03 * (1 - body), -0.02 - 0.07 * (1 - body) - 0.02 * Math.max(0, big) * (1 - body), -0.02 * (1 - body), 3 + 12 * (1 - body), 8 * (1 - body), 0);
+        weigh(p, lerp(0.35, 0, body));
+        p.spine(lerp(22, -6, body), lerp(10, 0, body), 0);
+        p.head(lerp(14, -22, k), lerp(14, 2 + 8 * smooth, k), 0);
+        p.arm('R', { ...REST, shrug: 10 * k });
+        p.reach('R', { at: at('R', mix3([0.2, 0.84, 0.36], [-0.13, 1.62 + dy, 0.38], k), p.size), space: 'world', point: 'grip', elbow: [0.9, -0.6, -0.2] });
+        // (the palm to the line and the fingers up: the piece hangs flat from under the hand)
+        p.grip('R', { up: mix3([0.3, 0.3, 0.9], [1, 0.1, 0], k), fwd: mix3([0, -1, 0.2], [0, 1, 0.15], k) });
+        p.fingers('R', lerp(0.7, 0.25, pulse(u, 0.46, 0.52, 0.9, 0.98)));
+        // the peg hand: up to the line beside the other, a push, and a hand's width along
+        p.arm('L', { ...REST, shrug: 8 * peg });
+        p.reach('L', { at: at('L', [0.12 + 0.2 * smooth, 1.63 + dy - 0.015 * pulse(u, 0.44, 0.47, 0.49, 0.53), 0.38], p.size), space: 'world', point: 'grip', elbow: [0.9, -0.6, -0.2], mix: peg });
+        p.fingers('L', 0.75, 0.75, 0.3);
+        p.foot('L', { x: 0.11, z: 0.05, yaw: 16 });
+        p.foot('R', { x: -0.1, z: -0.03, yaw: 12 });
+      };
+    })(),
+  },
+
   Wipe: {
     label: 'Wipe',
     group: 'Work',
