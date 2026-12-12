@@ -598,6 +598,109 @@ registerPart({
   },
 });
 
+registerPart({
+  id: 'thorax',
+  slot: 'top',
+  label: 'Muscle cuirass',
+  about: 'A breast and a back plate of bronze beaten to the shape of the body they cover, hinged at the sides and held by shoulder straps, flaring at the waist over two rows of stiffened linen strips and a short tunic: the citizen in the line of shields, an officer, a hero on a vase.',
+  walks: ['guard', 'gentry'],
+  tags: ['armor', 'skirted', 'halfsleeves'],
+  channels: {
+    main: { label: 'Bronze', color: '#b08a45', kind: 'metal' },
+    trim: { label: 'Rims & studs', color: '#d9bd6a', kind: 'metal' },
+    under: { label: 'Tunic', color: '#e6dcc0' },
+    strap: { label: 'Linen strips', color: '#ece6d6', kind: 'cloth' },
+    ink: INK,
+  },
+  build(c) {
+    c.whole();
+    const t = c.t.torso, L = t.length, A = LAYER.armor - 0.004, U = LAYER.top;
+    const waist = t.m('waist', -0.03);
+    const neck = neckline(c, 0.014);
+    underBriefs(c, 'under');
+    bodice(c, 'under', waist, neck, U);
+    const end = c.t.armL.m('bicep', 0.04);
+    const sl = fitted(c, U, { tight: 0.004, slack: 0.005 });
+    fittedSleeves(c, 'under', end, sl, { ink: 'ink', lip: 0.007, neck });
+    const tunic = { top: t.sOf(waist), hem: c.d.hipY - 0.28, offset: U, flare: 0.05, pleats: 8, pleatDepth: 0.014, cols: 44, ...HIP_LENGTH };
+    skirt(c, 'under', tunic);
+    skirtLines(c, 'ink', tunic, pleatLines(tunic), [0.5, 0.92]);
+    // the shell: one skin of bronze from the belt to the collar, swelling over the breast and flaring out at its foot
+    const g0 = t.m('belt', 0.0), top: Line = (th) => neck(th) - 0.012 / L, chest = t.m('chest', 0.02);
+    const shell: Fit = (th, tt) => {
+      const k = clamp((tt - g0) / (top(th) - g0), 0, 1);
+      const breast = 0.006 * (near(th, FRONT - 0.42, 0.4) + near(th, FRONT + 0.42, 0.4)) * near(tt, chest, 0.07 / L + 0.06);
+      return A - 0.002 + 0.009 * Math.pow(1 - k, 6) + breast - 0.003 * k;
+    };
+    c.loft('main', 'torso', { from: g0, to: top, rows: 30, cols: 48, lipStart: 0.006, lipEnd: 0.006, offset: (_k, th, tt) => shell(th, tt) });
+    piping(c, 'trim', t, (f) => [top(f * TAU), f * TAU], (th, tt) => shell(th, tt) - 0.001, 0.0034, 40, 5);
+    piping(c, 'trim', t, (f) => [g0 + 0.003 / L, f * TAU], (th, tt) => shell(th, tt) + 0.001, 0.0036, 44, 5);
+    // the body drawn on it: the line under each breast, the furrow down the middle, the arch of the ribs, three bands of the belly
+    const on = (th: number, tt: number) => shell(th, tt) + 0.0006;
+    for (const s of [1, -1]) {
+      strokes(c, 'ink', 'torso', on, [[chest - 0.045 / L, chest - 0.062 / L, FRONT + s * 0.1, FRONT + s * 0.5], [chest - 0.062 / L, chest - 0.03 / L, FRONT + s * 0.5, FRONT + s * 0.82]], { width: 0.0026, n: 10 });
+      strokes(c, 'ink', 'torso', on, [[chest - 0.09 / L, t.m('waist', 0.01), FRONT + s * 0.12, FRONT + s * 0.46]], { width: 0.002, n: 10 });
+      for (const d of [0.02, -0.03]) strokes(c, 'ink', 'torso', on, [[t.m('waist', d), t.m('waist', d - 0.004), FRONT + s * 0.05, FRONT + s * 0.3]], { width: 0.0016, n: 6 });
+      strokes(c, 'ink', 'torso', on, [[t.m('chest', -0.02), t.m('waist', 0.02), BACK + s * 0.3, BACK + s * 0.12]], { width: 0.002, n: 8 });
+    }
+    strokes(c, 'ink', 'torso', on, [[t.m('belt', 0.04), chest - 0.03 / L, FRONT, FRONT], [t.m('belt', 0.03), t.m('shoulder', -0.05), BACK, BACK]], { taper: false, width: 0.0016 });
+    // side hinges, and the straps over the shoulders tied down to a stud on each breast
+    for (const side of [0, Math.PI]) for (const d of [0.03, 0.1]) band(c, 'trim', 'torso', t.m('belt', d), t.m('belt', d + 0.022), A, 0, { theta: [side - 0.1, side + 0.1], cols: 3, offset: (_k, th, tt) => shell(th, tt) + 0.002 });
+    for (const s of [1, -1]) {
+      if (c.torn && s < 0) continue;
+      piping(c, 'main', 'torso', (f) => [lerp(top(FRONT + s * 0.5) + 0.004 / L, chest + 0.035 / L, f), FRONT + s * lerp(0.62, 0.4, f)], (th, tt) => shell(th, Math.min(tt, top(th))) + 0.002, 0.008, 6, 5);
+      rivets(c, 'trim', 'torso', chest + 0.03 / L, [FRONT + s * 0.4], (th, tt) => shell(th, tt) + 0.005, 0.007);
+    }
+    // two rows of strips under the flare, the upper lapping the lower
+    const b0 = t.m('belt', 0.012);
+    const strips: SkirtOpts = { top: t.sOf(b0) + 0.012, hem: c.d.hipY - 0.2, offset: A - 0.005, flare: 0.07, pleats: 20, pleatDepth: 0.006, sharp: true, cols: 60, rows: 8, ...HIP_LENGTH, clear: 0.028 };
+    skirt(c, 'strap', strips);
+    skirtLines(c, 'ink', strips, pleatLines(strips), [0.06, 0.98], 0.004);
+    if (!c.ragged) skirt(c, 'trim', { ...strips, range: [0.9, 1], extra: 0.0022, lip: 0 });
+    const upper: SkirtOpts = { ...strips, hem: c.d.hipY - 0.1, extra: 0.005, rows: 8 };
+    skirt(c, 'strap', upper);
+    skirtLines(c, 'ink', upper, pleatLines(upper).map((a) => a + TAU / 40), [0.06, 0.98], 0.0092);
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.085)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('bicep', 0.04))],
+});
+
+registerPart({
+  id: 'corinthian',
+  slot: 'hat',
+  label: 'Closed crested helmet',
+  about: 'A helmet beaten from one sheet of bronze that covers the whole head: almond holes for the eyes, a long guard down the nose, a slit before the mouth, cheeks that nearly meet, and a tall crest of horsehair from the brow to the nape.',
+  walks: ['guard'],
+  channels: { main: { label: 'Bronze', color: '#b08a45', kind: 'metal' }, trim: { label: 'Rims & crest box', color: '#d9bd6a', kind: 'metal' }, crest: { label: 'Crest', color: '#a8322a', kind: 'fur' }, ink: INK },
+  hat: { hair: 'hide', line: 0.7, hidesEars: true },
+  build(c) {
+    const hs = c.d.hs, hd = c.rigid('Head');
+    const line = lineOf(c), g = gapOf(c, line - 0.03) + 0.005;
+    // the skull, down to the brow in front; then the walls: all round the back and the sides to the jaw, and forward
+    // over the cheeks, leaving the eyes, and a slit from the nose guard down
+    const BROW = 0.58;
+    dome(c, 'main', BROW, g, undefined, 44, 18);
+    const SLIT = 0.11, EYE = 0.62, low = c.torn ? 0.12 : 0.04;
+    const wall = (k: number, th: number) => g + 0.001 + 0.01 * hs * Math.pow(1 - k, 2) * (1 - near(th, FRONT, 1.2));
+    for (const s of [1, -1]) {
+      const a0 = FRONT + s * SLIT, a1 = FRONT + s * Math.PI;
+      // (the eye: the top of the wall drops in a curve between the nose guard and the temple)
+      const topOf = (th: number) => { const d = Math.abs(th - FRONT); return BROW + 0.012 - 0.2 * near(d, (SLIT + EYE) / 2 + 0.03, 0.27) * (d < EYE + 0.12 ? 1 : 0); };
+      c.loft('main', 'head', { from: (th) => low + 0.05 * near(Math.abs(th - FRONT), 0, 0.5), to: topOf, theta: s > 0 ? [a0, a1] : [a1, a0], rows: 12, cols: 26, lipStart: 0.005, offset: wall });
+      piping(c, 'trim', 'head', (f) => { const th = FRONT + s * lerp(SLIT + 0.02, EYE + 0.1, f); return [topOf(th) + 0.004, th]; }, g + 0.002, 0.0026 * hs, 14, 4);
+      piping(c, 'trim', 'head', (f) => [lerp(low + 0.05, 0.36, f), FRONT + s * (SLIT + 0.012)], (th) => wall(0.3, th) + 0.001, 0.0026 * hs, 8, 4);
+    }
+    // the nose guard, down from the brow between the eyes
+    c.loft('main', 'head', { from: 0.32, to: BROW + 0.012, theta: [FRONT - 0.085, FRONT + 0.085], rows: 6, cols: 4, lipStart: 0.004, offset: (k) => g + 0.002 + 0.034 * hs * Math.pow(1 - k, 1.2) });
+    piping(c, 'trim', 'head', (f) => [low + 0.012, FRONT + SLIT + 0.05 + (TAU - 2 * SLIT - 0.1) * f], (th) => wall(0.02, th) + 0.001, 0.003 * hs, 30, 4);
+    // the crest
+    const ridgeLine = overTop(c, line + 0.06, line - 0.16, g + 0.006, 20);
+    sweep(c.m('trim'), ridgeLine, (): [number, number] => [0.005 * hs, 0.008 * hs], hd, { caps: true, cols: 5, up: X });
+    const tall = (c.torn ? 0.025 : c.ragged ? 0.04 : 0.055) * hs;
+    const hair = overTop(c, line + 0.05, line - 0.15, g + 0.012 + tall, 20);
+    sweep(c.m('crest'), hair, (f): [number, number] => [0.008 * hs, tall * (0.7 + 0.3 * Math.sin(Math.PI * f))], hd, { caps: true, cols: 8, up: X });
+  },
+});
+
 /** People of the ancient world. */
 export const ANCIENT_PRESETS: Record<string, FlexoidConfig> = {
   // twenty years under the eagle, and the knees to show for it
@@ -670,5 +773,14 @@ export const ANCIENT_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#a8703f', hair: '#16110e', eyes: '#2e2018' },
     face: { brows: 'thick', eyes: 'narrow', mouth: 'neutral', lines: 'none' },
     parts: { hat: 'nemes', bottom: { id: 'shendyt', colors: { belt: '#2f4f8a' } }, boots: 'sandals', neck: 'usekh', arms: 'bracer', back: 'staff' },
+  },
+  // stands in the third rank with his neighbours, as his father did
+  Hoplite: {
+    features: 'square',
+    build: 'athletic',
+    body: { height: 1.76, shoulders: 1.1, chest: 1.1, waist: 0.98, arms: 1.08, legs: 1.08 },
+    colors: { skin: '#c9966a', hair: '#1c1512', eyes: '#3a2a1c' },
+    face: { brows: 'thick', eyes: 'narrow', mouth: 'frown' },
+    parts: { hair: 'short', hat: 'corinthian', top: 'thorax', bottom: 'briefs', boots: 'calcei', legs: { id: 'greaves', colors: { main: '#b08a45', trim: '#5a3a24' } }, back: { id: 'shield', colors: { main: '#b08a45' } } },
   },
 };
