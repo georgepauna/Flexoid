@@ -2,7 +2,7 @@ import { Quaternion, Vector3 } from 'three';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { curve, Pose } from './pose';
 import { ClipDef, ClipPlace, Workplace } from './gait';
-import { mix3, mixArm, pulse, REST, stand, V3, weigh } from './story';
+import { mix3, mixArm, pulse, REST, stand, swung, V3, weigh } from './story';
 import { SLUNG } from '../hold';
 import { BINOCULARS, BOTTLE, GAUGE, GRAINSACK, JUG, MAGNIFIER, PADDLE, SYRINGE, TELESCOPE } from '../props';
 import { late, settle } from './weight';
@@ -705,6 +705,64 @@ export const CHORES: Record<string, ClipDef> = {
       p.foot('L', { x: 0.1, z: 0.05, yaw: 14 });
       p.foot('R', { x: -0.1, z: -0.05, yaw: 14 });
     },
+  },
+
+  Forge: {
+    label: 'Forge on an anvil',
+    group: 'Work',
+    duration: 3.2,
+    loop: true,
+    fn: (() => {
+      // at an anvil 0.76 m up: the tongs in the left fist hold the iron on it, 0.46 m ahead, and the hammer comes down
+      // on the iron three times; then the tongs turn it over a quarter and back for a look, the hammer held clear
+      const blow = curve([[0, 0], [0.4, 1], [0.55, 1.03], [0.68, 0], [0.75, 0.06], [0.85, 0]], true);
+      const T = unit([-0.5, -0.12, 0.55]), P0 = unit([-T[2], 0, T[0]]), P1: V3 = [T[1] * P0[2] - T[2] * P0[1], T[2] * P0[0] - T[0] * P0[2], T[0] * P0[1] - T[1] * P0[0]];
+      return (p: Pose, _t: number, u: number) => {
+        const on = u < 0.7, c = ((u / 0.7) * 3) % 1, h = on ? blow(c) : 0.28 * pulse(u, 0.7, 0.78, 0.9, 1), hl = on ? Math.pow(Math.max(0, blow(c - 0.03)), 0.8) : h;
+        const jolt = on ? pulse(c, 0.64, 0.7, 0.72, 0.86) : 0, turn = pulse(u, 0.72, 0.8, 0.88, 0.97), a = 90 * DEG * turn;
+        const dy = clamp((p.work ?? {}).height ?? 0.76, 0.62, 1) - 0.76, big = bent(p, -dy);
+        p.hips(0, -0.05 + 0.008 * h - 0.012 * jolt - 0.03 * Math.max(0, big), -0.02 * big, 6 + 3 * big, -2 * h, 0);
+        p.spine(14 - 5 * h + 8 * big - 3 * turn, -6 * h + 4 * turn, 0);
+        p.head(18 - 3 * h - 5 * turn, 2 * h + 8 * turn, 0);
+        const B: V3 = [-0.02, 0.78 + dy + 0.05 * turn, 0.46];
+        p.arm('L', { ...REST, shrug: 3 });
+        p.reach('L', { at: at('L', [B[0] - 0.47 * T[0], B[1] - 0.47 * T[1] - 0.004 * jolt, B[2] - 0.47 * T[2]], p.size), space: 'world', point: 'grip', elbow: [0.7, -0.6, -0.4] });
+        p.grip('L', { up: T, fwd: [Math.cos(a) * P0[0] + Math.sin(a) * P1[0], Math.cos(a) * P0[1] + Math.sin(a) * P1[1], Math.cos(a) * P0[2] + Math.sin(a) * P1[2]] });
+        // the hammer's face 23 cm up its haft: down on the iron, up beside the ear
+        p.arm('R', { ...REST, shrug: 6 * h });
+        p.reach('R', { at: at('R', mix3([-0.055, 0.838 + dy, 0.234], [-0.3, 1.34 + 0.6 * dy, 0.2], h), p.size), space: 'world', point: 'grip', elbow: [0.7, -1, -0.2] });
+        p.grip('R', swung(unit(mix3([0.15, -0.1, 0.98], [-0.3, 0.75, -0.55], hl)), [1, 0, 0]));
+        p.fingers('both', 1);
+        p.foot('L', { x: 0.09, z: 0.06, yaw: 14 });
+        p.foot('R', { x: -0.1, z: -0.06, yaw: 22 });
+      };
+    })(),
+  },
+
+  Sew: {
+    label: 'Sew',
+    group: 'Work',
+    duration: 2.4,
+    loop: true,
+    fn: (() => {
+      // the cloth held up before the belly in the left hand; the needle goes in, is drawn out and up to the right as far
+      // as the thread is long, and comes back for the next stitch; the eyes go with it a little
+      const draw = curve([[0, 0], [0.12, -0.12], [0.2, 0], [0.55, 1], [0.64, 1], [0.94, 0.03], [1, 0]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const d = draw(u), out = Math.max(0, d);
+        p.hips(0.01, -0.015, 0, 0, 0, 0);
+        weigh(p, 0.15);
+        p.spine(6 - 2 * out, -3 * out, 0);
+        p.head(20 - 7 * out, -8 * out, 0);
+        p.arm('L', { ...REST, shrug: 4 });
+        p.reach('L', { at: [0.11, -0.05, 0.25], space: 'body', elbow: [0.8, -0.7, -0.2], roll: 50 });
+        p.arm('R', { ...REST, shrug: 3 + 5 * out });
+        p.reach('R', { at: [0.05 + 0.36 * out, 0.04 + 0.11 * out + 0.12 * Math.min(0, d), 0.27], space: 'body', elbow: [0.8, -0.6, -0.3], roll: lerp(-30, 20, out) });
+        p.fingers('L', 0.55).fingers('R', 0.6);
+        p.foot('L', { x: 0.1, z: 0.02, yaw: 12 });
+        p.foot('R', { x: -0.1, z: -0.02, yaw: 14 });
+      };
+    })(),
   },
 
   Wipe: {

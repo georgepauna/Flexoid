@@ -170,6 +170,68 @@ reg({
 });
 
 reg({
+  id: 'tongs',
+  label: 'Smith\'s tongs',
+  about: 'A smith\'s tongs: two iron reins in the fist, the rivet 31 cm out past the thumb and flat jaws to 42 cm, shut on a bar of hot iron that lies on along them to 54 cm. The iron is a mesh of its own (`tongs_glow`): hide it for bare tongs, at a hearth or a fire. `Forge` (preferred) has them in the left hand.',
+  kind: 'tool',
+  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Iron', color: '#3d4148', kind: 'metal' }, glow: { label: 'Hot iron', color: '#ff8a3a', kind: 'glow' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const v = ([x, y, z]: number[]) => new Vector3(x, y, z), g = 0.009 * hand + 0.004;
+    for (const s of [-1, 1]) {
+      // each rein runs from its end through the fist, crosses the other at the rivet and ends in a flat jaw
+      sweep(m('main'), [[0, -0.11, s * (g + 0.004)], [0, 0, s * g], [0, 0.2, s * g * 0.9], [0, 0.31, 0]].map(v), 0.0058, sk, { cols: 5, caps: true });
+      box(m('main'), xf([0, 0.365, -s * 0.0135], [s * 0.03, 0, 0]), [0.026, 0.115, 0.007], sk);
+    }
+    cyl(m('main'), xf([0, 0.31, 0], [90 * DEG, 0, 0]), 0.011, 0.011, 0.026, sk, 8);
+    if (worn < 3) box(m('glow'), xf([0, 0.455, 0]), [0.034, 0.17, 0.019], sk);
+  },
+  spots: () => ({ work: [0, 0.5, 0] }),
+});
+
+reg({
+  id: 'minelamp',
+  label: 'Miner\'s lamp',
+  about: 'A miner\'s safety lamp: a brass tank, a short glass with the flame in it behind three pillars, a tall bonnet of steel gauze and a ring on top, hung from the fist: it hangs to +Z, 31 cm from the fist to its foot. The flame is a mesh of its own (`minelamp_glow`): hide it for a lamp that is out. `CarryHung`.',
+  kind: 'light',
+  ages: ['historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Brass', color: '#b79a54', kind: 'metal' }, trim: { label: 'Bonnet & ring', color: '#5a5d61', kind: 'metal' }, glass: { label: 'Glass', color: '#f0e6c0', kind: 'glass', opacity: 0.4 }, glow: { label: 'Flame', color: '#ffc24a', kind: 'glow' } },
+  grip: 'handle',
+  hangs: true,
+  build({ m, sk, hand, worn }) {
+    const TOP = 0.23, RISE = 0.08, DROP = TOP + RISE, at = hung(DROP);
+    lathe(m('main'), [[0, 0], [0.043, 0], [0.046, 0.008], [0.046, 0.05], [0.036, 0.058], [0, 0.058]], at, sk, { cols: 12 });
+    for (const y of [0.014, 0.04]) lathe(m('main'), [[0.0465, y - 0.004], [0.0495, y], [0.0465, y + 0.004]], at, sk, { cols: 12 });
+    lathe(m('glass'), [[0.03, 0.058], [0.03, 0.105]], at, sk, worn >= 3 ? { cols: 10, arc: [1.2, 6.283] } : { cols: 10 });
+    lathe(m('glow'), [[0, 0.06], [0.009, 0.068], [0.007, 0.082], [0, 0.097]], at, sk, { cols: 6 });
+    for (const a of [0.5, 2.6, 4.7]) sweep(m('main'), [0.056, 0.108].map((y) => new Vector3(Math.cos(a) * 0.037, y, Math.sin(a) * 0.037).applyMatrix4(at)), 0.0036, sk, { cols: 5 });
+    lathe(m('main'), [[0.03, 0.103], [0.041, 0.106], [0.041, 0.116], [0.03, 0.119]], at, sk, { cols: 12 });
+    // the bonnet of gauze, ribbed, under a cap (dented on a lamp that has been dropped)
+    lathe(m('trim'), [[0.03, 0.118], [0.03, 0.2], [0.034, 0.203], [0.034, 0.212], [0.016, TOP - 0.004], [0, TOP]], at, sk, { cols: 12, warp: worn >= 2 ? (q) => void (q.y > 0.14 && q.y < 0.19 && q.x > 0.01 && (q.x *= 0.8)) : undefined });
+    for (const y of [0.14, 0.16, 0.18]) lathe(m('trim'), [[0.0305, y - 0.003], [0.033, y], [0.0305, y + 0.003]], at, sk, { cols: 12 });
+    sweep(m('trim'), bail(0.02, RISE), 0.003, sk, { cols: 5 });
+    cyl(m('trim'), xf(), 0.008 * hand, 0.008 * hand, 0.06, sk, 6);
+  },
+  spots: () => ({ foot: [0, 0, 0.31], up: [0, 0, -1] }),
+});
+
+reg({
+  id: 'needle',
+  label: 'Needle and thread',
+  about: 'A sewing needle pinched in the fingertips, its point down and 3.5 cm under them, with an arm\'s length of thread through its eye that trails away below (a frayed stub of it on a needle at `torn`). Drawn larger than life, as a needle has to be to be seen. `Sew` (preferred).',
+  kind: 'tool',
+  channels: { main: { label: 'Needle', color: '#c9d0d4', kind: 'metal' }, thread: { label: 'Thread', color: '#b2452f', kind: 'felt' } },
+  grip: 'item',
+  pinch: true,
+  build({ m, sk, worn }) {
+    rod(m('main'), sk, 0.0004, -0.035, 0.03, { r1: 0.0019, segs: 5 });
+    const v = ([x, y, z]: number[]) => new Vector3(x, y, z), run = [[0, 0.03, 0], [0.006, 0.05, 0.004], [0.022, 0.05, 0.01], [0.034, 0.0, 0.012], [0.03, -0.09, 0.004], [0.05, -0.2, -0.01], [0.04, -0.3, 0]];
+    sweep(m('thread'), run.slice(0, worn >= 3 ? 4 : 7).map(v), 0.0016, sk, { cols: 4, caps: true });
+  },
+});
+
+reg({
   id: 'weldtorch',
   label: 'Welding torch',
   about: 'A gas torch for welding and cutting: a ribbed grip in the fist under two valve wheels, two brass tubes out past the thumb to a head that turns to the grip\'s +Z, the flame 24 cm from the fist and 9 cm off its line; two hoses leave the butt. The flame is a mesh of its own (`weldtorch_glow`; out on a torch at `torn`). `Weld` (preferred).',

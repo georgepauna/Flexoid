@@ -121,7 +121,7 @@ const ROWS: Record<ClipName, Row[]> = {
   // the thing is a quarter of a second in the air
   Throw: at(3, join('Catch', (when('Throw', 'launch') ?? 0) + 0.25 - (when('Catch', 'reach') ?? 0)), evade('Dodge', 0), struck('Hit')),
   Chop: [], Mine: [], Dig: [], Hammer: [], Chisel: [], Fish: [], Gather: [], Water: [], Repair: [],
-  Hoe: [], Mow: [], Saw: [], Paddle: [], Fiddle: [], Smoke: [], Conduct: [], Reap: [], ReadMap: [], Paint: [], Sow: [], Haul: [], Plant: [], Weld: [], Fry: [], RollDough: [], PresentArms: at(1.6, answer('Salute', 0.4)),
+  Hoe: [], Mow: [], Saw: [], Paddle: [], Fiddle: [], Smoke: [], Conduct: [], Reap: [], ReadMap: [], Paint: [], Sow: [], Haul: [], Plant: [], Weld: [], Fry: [], RollDough: [], Forge: [], Sew: [], PresentArms: at(1.6, answer('Salute', 0.4)),
   Stir: [], Slice: [], Sweep: [], Wipe: [], Write: [], TakeNotes: [], Lever: [], Prune: [], CarryHung: [], CarryCrook: [], SetDownPail: [], TakeUpPail: [], CarryShoulder: [], CarryArms: [], ShoulderSack: [], SetDownSack: [],
   // the other one has the sack's other shoulder and hauls when this one eases: the sack between them, 0.46 m before each
   TugSack: at(0.92, join('TugSack', 0.75)),
