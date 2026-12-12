@@ -1,13 +1,13 @@
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import { clamp, DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
-import { lathe } from '../core/prims';
+import { ball, lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { themed } from './types';
 import { BACK, band, finer, FRONT, legCover, seat, seatCover, trouserLegs, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, skirt, skirtLines, SkirtOpts, strokes, topLayer, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
 import { _n, armCover, bodice, bodyLines, bustLines, collarTrim, strapLine, Fit, fitted, fittedSleeves, Line, neckline, torsoCover, vneck } from './tops';
 import { bandFrame, brim, dome, gapOf, lineOf } from './hats';
-import { onHead } from './hair';
+import { hangSkin, onHead, stand } from './hair';
 import { legGap, shinGap } from './gear';
 import { shoulderClear, topGap } from './capes';
 
@@ -15,6 +15,7 @@ const _q = new Vector3();
 import { sleeveGap } from './gloves';
 import { coatCovers, longCoat } from './casual';
 import { buttonRow } from './modern';
+import { sinew } from './prehistoric';
 
 const registerPart = themed('historic');
 
@@ -810,7 +811,200 @@ registerPart({
   },
 });
 
+/** Teeth along an edge: 0 and 1 by turns, one to a column of a loft of `cols` over `span`, so a cut fringe keeps its points. */
+export const zig = (th: number, th0: number, span: number, cols: number) => Math.abs(Math.round(((th - th0) / span) * cols)) % 2;
+
+registerPart({
+  id: 'fringedshirt',
+  slot: 'top',
+  label: 'Fringed hide shirt',
+  about: 'A long shirt of soft smoked hide to the thigh with long sleeves, a beaded band across the chest and the back, and fringes of cut thongs hanging from that band, round the arms and at the hem: a hunter or a rider of the wide grass.',
+  walks: ['traveller', 'labourer', 'guard', 'townsfolk', 'performer'],
+  tags: ['skirted', 'longsleeve'],
+  channels: { main: { label: 'Hide', color: '#bd9a68', kind: 'leather' }, fringe: { label: 'Fringe', color: '#8a683f', kind: 'leather' }, trim: { label: 'Beaded bands', color: '#2f6a7a' }, bead: { label: 'Beads', color: '#ece4cc', kind: 'plastic' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.top + 0.002;
+    const fit: Fit = () => O;
+    const waist = t.m('waist', -0.03), neck = neckline(c, 0.014);
+    underBriefs(c, 'main');
+    bodice(c, 'main', waist, neck, O);
+    // a slit at the throat, laced with a thong
+    strokes(c, 'ink', 'torso', O + 0.0005, [[neck(FRONT) - 0.01 / L, neck(FRONT) - 0.085 / L, FRONT, FRONT]], { taper: false, width: 0.0022 });
+    for (let i = 0; i < 3; i++) strokes(c, 'fringe', 'torso', O + 0.001, [[neck(FRONT) - (0.022 + 0.022 * i) / L, neck(FRONT) - (0.03 + 0.022 * i) / L, FRONT - 0.07, FRONT + 0.07]], { taper: false, width: 0.0022 });
+    // the band across the chest and the back, and the fringe that hangs from it
+    const yoke = t.m('chest', 0.07), W = 0.95, FC = 26;
+    for (const mid of [FRONT, BACK]) {
+      const th: [number, number] = [mid - W, mid + W];
+      c.loft('fringe', 'torso', { from: (a) => yoke - (0.026 + 0.05 * zig(a, mid - W, 2 * W, FC)) / L, to: yoke - 0.008 / L, theta: th, steps: 3, cols: FC, offset: (k) => O + 0.0012 + 0.003 * (1 - k) });
+      c.loft('trim', 'torso', { from: yoke - 0.012 / L, to: yoke + 0.012 / L, theta: th, steps: 3, cols: 20, lipStart: 0.003, lipEnd: 0.003, offset: () => O + 0.002 });
+      if (!c.ragged) rivets(c, 'bead', 'torso', yoke, [-0.75, -0.45, -0.15, 0.15, 0.45, 0.75].map((d) => mid + d), O + 0.0042, 0.0042);
+    }
+    for (const a of [0, Math.PI]) sinew(c, 'ink', fit, waist + 0.03 / L, t.m('chest', -0.03), a, 5);
+    torsoStrokes(c, 'ink', (th, tt) => fit(th, tt) + 0.0004, [[t.m('waist', 0.07), t.m('waist', 0.03), 1.3, 0.7]]);
+    torsoStrokes(c, 'ink', (th, tt) => fit(th, tt) + 0.0004, [[t.m('waist', 0.08), t.m('waist', 0.04), 1.3, 0.7]], {}, BACK);
+    bustLines(c, 'ink', fit);
+    // the skirt of the shirt, its edge cut into thongs: the fringe is the same hide a little longer, under it
+    const shape = { top: t.sOf(waist), hem: c.d.hipY - 0.2, offset: O, flare: 0.05, pleats: 4, pleatDepth: 0.008, cols: 48, ...HIP_LENGTH, bloom: 0.006 };
+    const cut = (th: number) => (c.torn ? 0.05 : 0.036) * zig(th, 0, TAU, 48);
+    skirt(c, 'fringe', { ...shape, hem: shape.hem - 0.03, offset: O - 0.0015, hemFn: cut });
+    skirt(c, 'main', shape);
+    skirtLines(c, 'ink', shape, [FRONT - 0.7, FRONT + 0.8, BACK - 0.6, BACK + 0.5], [0.3, 0.85]);
+    const wrist = arm.m('wrist', -0.01);
+    const sl = fitted(c, O, { tight: 0.005, slack: 0.008, folds: 0.003 });
+    fittedSleeves(c, 'main', wrist, sl, { ink: 'ink', lip: 0.006, neck });
+    c.sides((side, sgn) => {
+      const tube = c.tube('arm', side), ab = arm.m('bicep', 0.01);
+      if (!(c.torn && sgn > 0)) c.loft('fringe', tube, { from: ab + 0.006 / AL, to: (a) => ab + (0.024 + 0.045 * zig(a, 0, TAU, 24)) / AL, steps: 3, cols: 24, offset: (k, th) => sl(th, ab) + 0.0012 + 0.003 * k });
+      c.loft('trim', tube, { from: ab - 0.011 / AL, to: ab + 0.011 / AL, steps: 3, cols: 16, lipStart: 0.003, lipEnd: 0.003, offset: (_k, th) => sl(th, ab) + 0.002 });
+    });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.07)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', -0.01))],
+});
+
+registerPart({
+  id: 'widegown',
+  slot: 'top',
+  label: 'Wide embroidered gown',
+  about: 'A very wide gown of stiff dyed cloth put on over the head, falling from the shoulders to the shins in deep folds, its open sides gathered over the arms like great sleeves, and the neck and breast worked with a broad panel of pale embroidery: a merchant, an elder or a guest of honour in the towns south of the great desert.',
+  walks: ['gentry', 'learned', 'townsfolk', 'traveller', 'performer'],
+  tags: ['outer', 'skirted', 'halfsleeves'],
+  channels: { main: { label: 'Cloth', color: '#2f5d8a' }, trim: { label: 'Embroidered panel', color: '#ece2c0' }, thread: { label: 'Stitching', color: '#c9a03e' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer - 0.004;
+    const neck = neckline(c, 0.03), waist = t.m('waist', -0.03), chest = t.m('chest', 0.03), FULL = 0.055;
+    // it hangs from the shoulders and the chest and does not go in at the waist
+    const fit: Fit = (_th, tt) => O + FULL * smoothstep(chest, t.m('waist', 0.07), tt);
+    underBriefs(c, 'main');
+    bodice(c, 'main', waist, neck, fit);
+    // the panel: round the neck and down the breast to a blunt point, stitched in rows that follow its edge
+    const PW = 0.36, p0 = neck(FRONT) - 0.2 / L;
+    const edge = (th: number, inset = 0) => p0 + inset / L + (0.15 / L) * Math.pow(Math.min(1, Math.abs(th - FRONT) / PW), 2.2);
+    c.loft('trim', 'torso', { from: (th) => edge(th), to: (th) => neck(th) - 0.001 / L, theta: [FRONT - PW, FRONT + PW], steps: 6, cols: 16, lipStart: 0.003, offset: () => O + 0.0016 });
+    c.loft('trim', 'torso', { from: (th) => neck(th) - 0.03 / L, to: (th) => neck(th) - 0.001 / L, theta: [FRONT + PW - 0.02, FRONT + TAU - PW + 0.02], steps: 3, cols: 30, lipStart: 0.003, offset: () => O + 0.0016 });
+    if (!c.ragged) for (const [inset, w] of [[0.018, 0.9], [0.04, 0.72]] as const) piping(c, 'thread', 'torso', (f) => { const th = FRONT + PW * w * (2 * f - 1); return [edge(th, inset), th]; }, O + 0.002, 0.0034, 18, 4);
+    rivets(c, 'thread', 'torso', neck(FRONT) - 0.05 / L, [FRONT], O + 0.004, 0.006);
+    rivets(c, 'thread', 'torso', neck(FRONT) - 0.095 / L, [FRONT], O + 0.004, 0.0048);
+    torsoStrokes(c, 'ink', (th, tt) => fit(th, tt) + 0.0004, [[t.m('waist', 0.08), t.m('waist', 0.02), 1.4, 0.8]]);
+    strokes(c, 'ink', 'torso', fit, [[waist + 0.02 / L, t.m('shoulder', -0.05), BACK, BACK]], { taper: false, width: 0.0016 });
+    // far more cloth than the body needs: it stands off in deep folds all the way down
+    const shape = { top: t.sOf(t.m('waist', 0.045)), hem: 0.3, offset: O + FULL + 0.002, flare: 0.26, pleats: 7, pleatDepth: 0.03, cols: 56, rows: 16, lip: 0, clear: 0.034, seat: 0.09, bloom: 0.008, ...OWN_THIGH, hemFn: c.torn ? (th: number) => 0.05 * noise1(th * 4) : undefined };
+    skirt(c, 'main', shape);
+    skirtLines(c, 'ink', shape, pleatLines(shape), [0.15, 0.94]);
+    if (!c.ragged) skirtLines(c, 'thread', shape, [FRONT - 1.3, FRONT - 0.65, FRONT, FRONT + 0.65, FRONT + 1.3, BACK - 1.1, BACK - 0.4, BACK + 0.4, BACK + 1.1], [0.955, 0.975], 0.004);
+    // the sides, gathered over the arms as far as the elbow
+    const end = arm.m('elbow', 0.035);
+    const sl = fitted(c, O - 0.003, { tight: 0.01, slack: 0.03, folds: 0.009 });
+    fittedSleeves(c, 'main', end, sl, { ink: 'ink', neck, lip: 0.008 });
+    c.sides((side) => {
+      const tube = c.tube('arm', side), a0 = arm.m('shoulder', 0.03);
+      const bell = (k: number, th: number) => sl(th, lerp(a0, end, k)) + 0.003 + 0.04 * k * k + 0.005 * Math.sin(th * 5 + 1) * k;
+      c.loft('main', tube, { from: a0, to: end + 0.02 / AL, rows: 10, cols: 20, lipEnd: 0.008, offset: bell });
+      if (!c.ragged) c.loft('thread', tube, { from: lerp(a0, end, 0.88), to: lerp(a0, end, 0.94), steps: 2, cols: 20, offset: (k, th) => bell(0.88 + 0.06 * k, th) + 0.0016 });
+    });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.05)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('elbow', 0.035))],
+});
+
+registerPart({
+  id: 'headwrap',
+  slot: 'hat',
+  label: 'Head wrap',
+  about: 'A length of bright printed cloth wound high round the head and tucked in on itself, its two ends tied in a broad knot above the brow: a market woman, a matriarch, anyone in her best on a feast day.',
+  walks: ['townsfolk', 'gentry', 'labourer', 'performer', 'traveller'],
+  frame: 'feminine',
+  channels: { main: { label: 'Cloth', color: '#c9772a' }, trim: { label: 'Printed bands', color: '#2f6a5a' }, ink: INK },
+  hat: { hair: 'tuck', line: 0.66 },
+  build(c) {
+    const hs = c.d.hs, hd = c.rigid('Head'), line = lineOf(c), g = gapOf(c, line - 0.07);
+    const from = line - 0.06, T1 = lerp(from, 1, 0.9), N = 3, LAP = 0.006 * hs;
+    const kOf = (t: number) => clamp((t - from) / (T1 - from), 0, 1);
+    // three broad turns, each higher at the back than at the brow, standing further off the head as they climb
+    const lean = (th: number) => 0.7 * near(th, BACK, 2.2);
+    const phase = (th: number, t: number) => kOf(t) * N + lean(th);
+    const roll = (t: number) => hs * (0.012 + 0.04 * Math.pow(kOf(t), 0.9));
+    const off = (th: number, t: number) => { const ph = phase(th, t); return g + roll(t) + LAP * (ph - Math.floor(ph)); };
+    c.loft('main', 'head', { from, to: T1, rows: 30, cols: 44, lipStart: 0.01, offset: (_k, th, t) => off(th, t) });
+    dome(c, 'main', T1 - 0.015, (k) => g + roll(T1) - 0.012 * hs * k, undefined, 28, 6);
+    // the print: a band along the edge of each turn
+    for (let i = 1; i <= N; i++) {
+      const tOf = (th: number) => from + ((T1 - from) * (i - lean(th) - 0.12)) / N;
+      piping(c, 'trim', 'head', (f) => [clamp(tOf(f * TAU), from + 0.01, T1 - 0.01), f * TAU], (th, t) => off(th, t) + 0.0005, 0.0042 * hs, 40, 4);
+    }
+    // the knot above the brow, and the two ends standing out of it
+    const tb = lerp(from, T1, 0.62), b = onHead(c, tb, FRONT, (off(FRONT, tb) + 0.004) / hs), up = new Vector3(0, 1, 0);
+    ball(c.m('main'), stand(b.p, b.n, [0.024 * hs, 0.012 * hs, 0.018 * hs], up), hd, { rows: 5, cols: 8 });
+    for (const s of c.torn ? [1] : [1, -1]) {
+      const at = (x: number, y: number, z: number) => b.p.clone().add(new Vector3(s * x * hs, y * hs, z * hs));
+      sweep(c.m('main'), [at(0.008, 0.002, 0.004), at(0.04, 0.03, 0.006), at(0.07, c.ragged ? 0.03 : 0.062, -0.006)], (f): [number, number] => [0.005 * hs, (0.014 + 0.02 * f) * hs], hd, { caps: true, cols: 6, up: new Vector3(0, 0, 1) });
+    }
+  },
+});
+
+registerPart({
+  id: 'veilturban',
+  slot: 'hat',
+  label: 'Veiled turban',
+  about: 'A long cloth of deep-dyed cotton wound many times round the head, then drawn across the nose and mouth and under the chin so that only the eyes show, falling to the shoulders behind with its end left hanging on the chest: riders and caravan guards of the deep desert, against the sun and the blown sand.',
+  walks: ['traveller', 'guard', 'rogue', 'labourer'],
+  channels: { main: { label: 'Cloth', color: '#27406b' }, trim: { label: 'Edges', color: '#182a48' }, ink: INK },
+  hat: { hair: 'hide', line: 0.7, hidesEars: true },
+  build(c) {
+    const hs = c.d.hs, hd = c.rigid('Head'), line = lineOf(c), g = gapOf(c, line - 0.03) + 0.004;
+    const BROW = 0.6, TOP = 0.9, CHEEK = 0.42, W = 1.15;
+    // the turns round the brow: four rolls, crossing a little higher on one side
+    const kOf = (t: number) => clamp((t - BROW) / (TOP - BROW), 0, 1);
+    const phase = (th: number, t: number) => kOf(t) * 4 + 0.5 * Math.sin(th - FRONT + 0.6);
+    const wound = (th: number, t: number) => { const ph = phase(th, t); return g + 0.004 + hs * (0.01 + 0.016 * Math.sin(Math.PI * Math.pow(kOf(t), 0.7))) + 0.006 * hs * (ph - Math.floor(ph)); };
+    c.loft('main', 'head', { from: BROW, to: TOP, rows: 28, cols: 44, lipStart: 0.01, offset: (_k, th, t) => wound(th, t) });
+    dome(c, 'main', TOP - 0.02, g + 0.006, undefined, 28, 6);
+    const list: [number, number, number, number][] = [];
+    for (let i = 1; i < 4; i++) for (let j = 0; j < 12; j++) {
+      const a0 = (j / 12) * TAU, a1 = ((j + 1) / 12) * TAU, tOf = (th: number) => BROW + ((TOP - BROW) * (i - 0.5 * Math.sin(th - FRONT + 0.6))) / 4;
+      list.push([tOf(a0) - 0.002, tOf(a1) - 0.002, a0, a1]);
+    }
+    strokes(c, 'ink', 'head', (th, t) => wound(th, t) + 0.001, list, { taper: false, width: 0.0016 * hs, n: 4 });
+    // from under the turns the cloth falls past the ears and the nape to the shoulders
+    const fall = (k: number, th: number) => g + 0.001 + (0.055 - 0.02 * near(th, BACK, 1)) * hs * Math.pow(1 - k, 1.2) + 0.004 * hs * Math.sin(th * 9) * (1 - k);
+    const low = c.torn ? 0.24 : 0.12;
+    c.loft('main', 'head', { from: low, to: BROW + 0.03, theta: [FRONT + W - 0.14, FRONT + TAU - W + 0.14], rows: 12, cols: 30, lipStart: 0.004, offset: fall });
+    // and the veil: across the nose and the mouth, up to under the eyes
+    const face = (th: number) => g + 0.001 + 0.02 * hs * Math.pow(near(th, FRONT, 0.75), 1.6);
+    const top = (th: number) => CHEEK + 0.06 * (1 - near(th, FRONT, 0.9));
+    c.loft('main', 'head', { from: 0.0, to: top, theta: [FRONT - W - 0.1, FRONT + W + 0.1], rows: 10, cols: 22, lipEnd: 0.004, offset: (k, th) => face(th) * (0.6 + 0.4 * Math.sin(Math.PI * Math.min(1, k * 1.4) * 0.5)) });
+    piping(c, 'trim', 'head', (f) => { const th = FRONT - W + 2 * W * f; return [top(th), th]; }, (th) => face(th) + 0.0012, 0.0032 * hs, 20, 4);
+    if (c.ragged) return;
+    // the end of the cloth, left hanging from the jaw onto the chest
+    const e = onHead(c, 0.08, FRONT + 0.75, (g + 0.01) / hs).p, tp: Vector3[] = [];
+    for (let i = 0; i <= 5; i++) { const f = i / 5; tp.push(e.clone().add(new Vector3(-0.012 * hs * f, -0.17 * hs * f, 0.02 * hs * Math.sin(f * 2.2)))); }
+    sweep(c.m('main'), tp, (f): [number, number] => [0.0035 * hs, (0.02 + 0.012 * f) * hs], (p) => hangSkin(c, p.y), { caps: true, cols: 6, up: new Vector3(0, 0, 1) });
+  },
+});
+
 export const NATIONS_PRESETS: Record<string, FlexoidConfig> = {
+  // knows the herd by its dust, and the weather by the herd
+  Plainsrider: {
+    features: 'hawk',
+    body: { height: 1.8, shoulders: 1.02, chest: 1.0, waist: 0.9, arms: 1.0, legs: 1.03 },
+    colors: { skin: '#a8714a', hair: '#16110e', eyes: '#2a1c12' },
+    face: { brows: 'thick', eyes: 'narrow', mouth: 'neutral', lines: 'light' },
+    parts: { hair: 'long', top: 'fringedshirt', bottom: 'hideleggings', boots: 'hideboots', neck: 'toothnecklace', back: 'quiver' },
+  },
+  // sets the price of yams for the whole square, and nobody argues twice
+  Marketqueen: {
+    features: 'round',
+    body: { height: 1.66, bust: 0.62, shoulders: 0.96, waist: 0.98, hips: 1.1, arms: 1.0, legs: 0.97 },
+    colors: { skin: '#5a3a26', hair: '#16110e', eyes: '#2a1c12' },
+    face: { lashes: 'full', brows: 'thin', mouth: 'smile', lines: 'light' },
+    parts: { hair: 'bun', ears: 'hoop', hat: 'headwrap', top: { id: 'widegown', colors: { main: '#a83a5a', trim: '#f0e4c0' } }, bottom: 'briefs', boots: 'lowshoes', neck: 'amulet' },
+  },
+  // forty days across the sand with salt, forty back with gold
+  Saltguard: {
+    features: 'hawk',
+    body: { height: 1.84, shoulders: 1.0, chest: 0.98, waist: 0.9, arms: 1.02, legs: 1.05 },
+    colors: { skin: '#7a5236', hair: '#16110e', eyes: '#3a2a18' },
+    face: { brows: 'thick', eyes: 'narrow', mouth: 'neutral', lines: 'light' },
+    parts: { hair: 'short', hat: 'veilturban', top: { id: 'widegown', colors: { main: '#27406b', trim: '#d9d0b8', thread: '#8a94a8' } }, bottom: 'salwar', boots: 'lowshoes' },
+  },
   // carries her mother's loom songs and her own prices
   Clothseller: {
     features: 'heart',
