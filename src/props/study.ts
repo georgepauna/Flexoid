@@ -184,3 +184,23 @@ reg({
     cyl(m('trim'), put([0, 0, 0]), 0.0105, 0.009, 0.012, sk, 8);
   },
 });
+
+reg({
+  id: 'handmirror',
+  label: 'Hand mirror',
+  about: 'An oval looking glass in a metal frame on a turned handle, the glass above the thumb and facing +Z (cracked once it has been dropped). `Examine` holds it up before the face.',
+  kind: 'tool',
+  ages: ['ancient', 'historic', 'modern'],
+  channels: { handle: { label: 'Handle', color: '#6a3a4a', kind: 'plastic' }, trim: { label: 'Frame', color: '#c9a44a', kind: 'metal' }, main: { label: 'Glass', color: '#cfe0e6', kind: 'glass' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const g = 0.012 * hand, C = 0.115, RX = 0.045, RY = 0.058;
+    lathe(m('handle'), [[0, -0.075], [g * 0.85, -0.07], [g, -0.04], [g * 0.85, 0.01], [g * 0.6, 0.045]], new Matrix4(), sk, { cols: 8 });
+    lathe(m('trim'), [[g * 0.6, 0.043], [g * 0.85, 0.047], [0.005, 0.058]], new Matrix4(), sk, { cols: 8 });
+    sweep(m('trim'), Array.from({ length: 20 }, (_, i) => new Vector3((RX + 0.002) * Math.cos((i / 20) * TAU), C + (RY + 0.002) * Math.sin((i / 20) * TAU), 0)), 0.0042, sk, { closed: true, cols: 5 });
+    // the glass, and its back
+    lathe(m('main'), [[0, 0.0016], [RX, 0.0016], [RX, 0.003], [0, 0.0036]], xf([0, C, 0], [90 * DEG, 0, 0], [1, 1, RY / RX]), sk, { cols: 16 });
+    lathe(m('trim'), [[0, -0.003], [RX, -0.002], [RX, 0.0016], [0, 0.0016]], xf([0, C, 0], [90 * DEG, 0, 0], [1, 1, RY / RX]), sk, { cols: 16 });
+    if (worn >= 2) for (const [x, y, a, l] of [[0.006, 0.01, 0.7, 0.07], [-0.012, -0.012, -0.5, 0.045]]) box(m('trim'), xf([x, C + y, 0.004], [0, 0, a]), [l, 0.0012, 0.0008], sk);
+  },
+});

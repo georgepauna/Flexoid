@@ -933,3 +933,48 @@ reg({
     if (worn < 3) sweep(m('trim'), [new Vector3(0, 0.48, 0.004), new Vector3(0, 0.5, 0.03), new Vector3(0, 0.485, 0.05), new Vector3(0, 0.455, 0.052)], 0.0048, sk, { cols: 4, caps: true });
   },
 });
+
+reg({
+  id: 'scissors',
+  label: 'Scissors',
+  about: 'A pair of scissors, the two loops of its handles in the fist and the blades out past the thumb, a little open: what is cut goes between them 8 cm from the fist, as with the `shears`. `Prune`.',
+  kind: 'tool',
+  channels: { blade: { label: 'Blades', color: '#b9c0c6', kind: 'metal' }, handle: { label: 'Handles', color: '#2b2e33', kind: 'plastic' } },
+  grip: 'handle',
+  build({ m, sk, hand }) {
+    const r = 0.0042 * hand;
+    for (const s of [-1, 1]) {
+      // a loop for the thumb and one for the fingers, each on the shank of the blade across from it
+      sweep(m('handle'), Array.from({ length: 12 }, (_, i) => new Vector3(s * 0.016 + 0.013 * Math.cos((i / 12) * TAU), -0.035 + 0.02 * Math.sin((i / 12) * TAU), 0)), r, sk, { closed: true, cols: 5 });
+      sweep(m('blade'), [new Vector3(s * 0.012, -0.016, 0), new Vector3(s * 0.006, 0.01, 0), new Vector3(0, 0.03, 0)], 0.0034, sk, { cols: 5, caps: true });
+      cut(m('blade'), sk, [[-s * 0.002, 0.026], [s * 0.007, 0.034], [s * 0.011, 0.07], [s * 0.004, 0.135], [s * 0.001, 0.07]], 0.002, { z: s * 0.0011 });
+    }
+    cyl(m('handle'), xf([0, 0.03, 0], [90 * DEG, 0, 0]), 0.0042, 0.0042, 0.007, sk, 8);
+  },
+});
+
+reg({
+  id: 'teapot',
+  label: 'Teapot',
+  about: 'A round china teapot hung from the fist by the cane handle over its top, as the `kettle` is: it hangs to +Z, its spout to +Y, the tip of the spout 16.5 cm ahead of the fist and 11 cm under it, a band of colour round its shoulder (chipped at the spout when it is old). `Pour`, `PourOut`.',
+  kind: 'vessel',
+  channels: { main: { label: 'China', color: '#ece6d6', kind: 'plastic' }, handle: { label: 'Handle', color: '#b08a56', kind: 'plastic' }, trim: { label: 'Band & knob', color: '#2f5a8a', kind: 'plastic' } },
+  grip: 'handle',
+  build({ m, sk, worn }) {
+    const DROP = 0.235, at = hung(DROP);
+    lathe(m('main'), [[0, 0], [0.05, 0], [0.058, 0.006], [0.088, 0.04], [0.09, 0.066], [0.074, 0.098], [0.046, 0.112]], at, sk, { cols: 14 });
+    lathe(m('main'), [[0.047, 0.112], [0.044, 0.119], [0.02, 0.128], [0, 0.129]], at, sk, { cols: 14 });
+    lathe(m('trim'), [[0.0885, 0.078], [0.0905, 0.074], [0.0835, 0.09], [0.0815, 0.09]], at, sk, { cols: 14 });
+    ball(m('trim'), xf([0, 0, DROP - 0.137], [0, 0, 0], [0.011, 0.011, 0.01]), sk, { rows: 5, cols: 8 });
+    const bail = Array.from({ length: 13 }, (_, i) => {
+      const a = (i / 12) * Math.PI, c = Math.cos(a), s = Math.sin(a);
+      return new Vector3(0, 0.07 * Math.sign(c) * Math.pow(Math.abs(c), 0.7), DROP - 0.1 - 0.135 * Math.pow(s, 0.55));
+    });
+    sweep(m('handle'), bail, 0.0052, sk, { cols: 6 });
+    for (const s of [-1, 1]) ball(m('main'), xf([0, s * 0.068, DROP - 0.102], [0, 0, 0], [0.008, 0.008, 0.01]), sk, { rows: 3, cols: 6 });
+    // the spout: an S from low on the belly up to the height of the lid (its lip chipped back on an old one)
+    const spout = [[0.076, 0.03], [0.108, 0.048], [0.132, 0.08], [0.151, 0.108], [worn >= 2 ? 0.158 : 0.165, worn >= 2 ? 0.118 : 0.125]].map(([y, h]) => new Vector3(0, y, DROP - h));
+    sweep(m('main'), spout, (f) => 0.019 - 0.01 * f, sk, { cols: 8 });
+  },
+  spots: () => ({ foot: [0, 0, 0.235], up: [0, 0, -1], spout: [0, 0.165, 0.11] }),
+});

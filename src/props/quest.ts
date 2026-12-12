@@ -320,3 +320,51 @@ reg({
     sweep(m('main'), Array.from({ length: 10 }, (_, i) => new Vector3(-R - 0.008 + 0.008 * Math.cos((i / 10) * TAU), 0.008, 0.008 * Math.sin((i / 10) * TAU)).applyMatrix4(D)), 0.0014, sk, { closed: true, cols: 4 });
   },
 });
+
+reg({
+  id: 'sunsymbol',
+  label: 'Holy symbol',
+  about: 'A rayed disc of brass on a short handle, a stone at its middle, its face to +Z and 13 cm out past the thumb: held up before a congregation, a grave or something that should not be there. `HoldTorch`.',
+  kind: 'token',
+  ages: ['ancient', 'historic'],
+  channels: { main: { label: 'Brass', color: '#c9a44a', kind: 'metal' }, handle: { label: 'Handle', color: '#4a2f22', kind: 'leather' }, glow: { label: 'Stone', color: '#ffe9a0', kind: 'glass' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const g = 0.012 * hand, C = 0.135, R = 0.034, D = xf([0, C, 0], [90 * DEG, 0, 0]);
+    lathe(m('handle'), [[0, -0.075], [g * 0.9, -0.07], [g, -0.03], [g * 0.9, 0.03], [g * 0.6, 0.05]], new Matrix4(), sk, { cols: 8 });
+    lathe(m('main'), [[g * 0.6, 0.048], [g * 0.9, 0.052], [0.005, 0.062], [0.005, C - R]], new Matrix4(), sk, { cols: 8 });
+    lathe(m('main'), [[0, -0.005], [R * 0.8, -0.005], [R, 0], [R * 0.8, 0.005], [0.012, 0.007]], D, sk, { cols: 16 });
+    // the rays, long and short by turns (one broken off a symbol that has seen use)
+    for (let i = 0; i < 12; i++) {
+      if (worn >= 2 && i === 2) continue;
+      const a = (i / 12) * TAU, len = i % 2 ? 0.02 : 0.034;
+      box(m('main'), xf([Math.cos(a) * (R + len / 2), C + Math.sin(a) * (R + len / 2), 0], [0, 0, a - 90 * DEG]), [0.008, len, 0.004], sk);
+    }
+    ball(m('glow'), xf([0, C, 0.006], [0, 0, 0], [0.012, 0.012, 0.006]), sk, { rows: 4, cols: 8 });
+  },
+});
+
+reg({
+  id: 'skull',
+  label: 'Skull',
+  about: 'A human skull without its jaw, held up from below on the fist: its face to +Z and 10 cm out past the thumb, the sockets dark (a crack across the crown and teeth missing on an old one). `Examine`.',
+  kind: 'token',
+  channels: { main: { label: 'Bone', color: '#e3dcc4', kind: 'plastic' }, dark: { label: 'Sockets', color: '#1c1814', kind: 'felt' } },
+  grip: 'handle',
+  build({ m, sk, worn }) {
+    const C = 0.105;
+    // the brain case, the cheeks and the upper jaw under them
+    ball(m('main'), xf([0, C + 0.012, -0.012], [0, 0, 0], [0.066, 0.064, 0.082]), sk, { rows: 8, cols: 12 });
+    ball(m('main'), xf([0, C - 0.03, 0.036], [0, 0, 0], [0.05, 0.04, 0.038]), sk, { rows: 6, cols: 10 });
+    box(m('main'), xf([0, C - 0.066, 0.05]), [0.05, 0.026, 0.034], sk);
+    for (const s of [-1, 1]) {
+      ball(m('dark'), xf([s * 0.024, C - 0.012, 0.062], [0, 0, 0], [0.016, 0.015, 0.01]), sk, { rows: 4, cols: 8 });
+      ball(m('main'), xf([s * 0.047, C - 0.034, 0.03], [0, 0, 0], [0.01, 0.012, 0.03]), sk, { rows: 3, cols: 6 });
+    }
+    ball(m('dark'), xf([0, C - 0.04, 0.073], [0, 0, 0], [0.007, 0.012, 0.005]), sk, { rows: 3, cols: 6 });
+    // the teeth: a row of them, with gaps on an old one
+    for (let i = 0; i < 7; i++) if (!(worn >= 2 && (i === 1 || i === 4))) box(m('main'), xf([(i - 3) * 0.0068, C - 0.083, 0.063]), [0.0056, 0.01, 0.006], sk);
+    box(m('dark'), xf([0, C - 0.0765, 0.0672]), [0.046, 0.0016, 0.0012], sk);
+    if (worn >= 2) box(m('dark'), xf([0.014, C + 0.07, 0.02], [0.5, 0.4, 0.3]), [0.0016, 0.012, 0.06], sk);
+  },
+});

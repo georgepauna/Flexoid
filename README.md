@@ -166,7 +166,7 @@ f.gesture('TalkLow');                 // talking from a chair, the hands over th
 
 `Lie` is `Sleep` awake: on the back with the eyes open and the head straight on its pillow, for one who is ill or resting and is talked with.
 
-The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. A hundred and seventy-five things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
+The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. A hundred and eighty-two things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
 
 `Stir`, `Slice`, `Sweep`, `Wipe`, `Lever` and `Prune` are done at things that have a size of their own: a pot on a stove, a board on a table, a table top, the floor under a broom, the edge of a lid with the claw of a bar under it, two shoots of a hedge. A table is as high for a small cook as for a tall one, so these six are posed in metres where every other clip grows with the body, and `CLIP_INFO[name].world` says where the thing is:
 
@@ -279,7 +279,7 @@ coin.position.copy(two.pinchAt);                      // from the palm out to th
 
 #### The props
 
-A hundred and seventy-five things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
+A hundred and eighty-two things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
 
 ```ts
 const broom = f.prop('broom');                 // a Group, made for this figure's hand, at its wear level
@@ -329,6 +329,13 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `lantern` | a square candle lantern, four panes under a peaked roof, on a wire bail | the same, 37 cm to its foot | `CarryHung` (preferred) |
 | `oillamp` | a storm lamp: a tank, a glass chimney in a frame of two tubes, a flame (`oillamp_glow`) | hung from the fist by its bail | `CarryHung` (`prefer`) |
 | `poker` | an iron fire poker: a ring, a square bar, a point and a hook | fist | `Attack` (`prefer`) |
+| `scissors` | a pair of scissors, a little open | both loops in the fist, the blades out past the thumb | `Prune` (`prefer`) |
+| `teapot` | a round china teapot with a cane handle over its top and a band of colour (chipped at the spout when old) | hung from the fist by the handle | `Pour`, `PourOut` (`prefer`) |
+| `handmirror` | an oval looking glass in a metal frame on a turned handle (cracked once dropped) | fist | `Examine` (`prefer`) |
+| `brush` | a small round paint brush with a brass ferrule, loaded with paint | fingertips, hairs down | `Write` (`prefer`) |
+| `flare` | a hand flare: a card tube burning red and hard from its top, the flame `flare_glow` (a spent one smokes) | fist | `HoldTorch` (`prefer`) |
+| `sunsymbol` | a holy symbol: a rayed disc of brass with a stone at its middle, on a short handle | fist, held up | `HoldTorch` (`prefer`) |
+| `skull` | a human skull without its jaw (cracked, teeth missing when old) | held up from below on the fist | `Examine` (`prefer`) |
 | `sack` | a filled sack of grain, 36 cm wide and half a metre long, striped, tied at the neck | slung over the shoulder: the fist on its neck in front of the collarbone, the sack down the back | `CarryShoulder`; `ShoulderSack` takes it up from the floor and `SetDownSack` stands it there again |
 | `grainsack` | a full sack tied shut, as it stands: 37 cm wide and 61 cm to the tuft over its cord, in the same cloth and stripes | by the cord round its neck, the sack below the fist; it stands on its foot | `CarryArms` (in no hand: borne on the chest), `TugSack` (the world's: it stands before the feet) |
 | `datapad` | a hand slate with a lit screen in rubber bumpers, 10 by 14 cm; the screen is a mesh of its own (`datapad_glow`) | lying on the open left hand, as the clipboard does | `TakeNotes`, `Read` (preferred); `SlateTake` and `SlatePut` take the one the hip part `datapad` keeps |

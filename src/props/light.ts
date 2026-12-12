@@ -44,3 +44,22 @@ reg({
     ball(m('glow'), flame(0.042, 0.0085, top + 0.006), sk, { rows: 5, cols: 6, warp: (q) => void (q.y > 0 && ((q.x *= 1 - 0.7 * q.y), (q.z *= 1 - 0.7 * q.y))) });
   },
 });
+
+reg({
+  id: 'flare',
+  label: 'Hand flare',
+  about: 'A signal flare: a card tube with a cap at its foot, burning red and hard from its top, the flame 12 to 26 cm out past the thumb (a spent one smokes at a charred end). `HoldTorch`.',
+  kind: 'light',
+  ages: ['modern', 'scifi', 'wasteland'],
+  channels: { main: { label: 'Tube', color: '#b8402e', kind: 'plastic' }, trim: { label: 'Cap & band', color: '#e6dcc0', kind: 'plastic' }, glow: { label: 'Flame', color: '#ff5a4a', kind: 'glow' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0125 * hand, top = worn >= 2 ? 0.085 : 0.115;
+    rod(m('main'), sk, r, -0.085, top);
+    rod(m('trim'), sk, r * 1.12, -0.095, -0.075);
+    collar(m('trim'), sk, r + 0.0012, 0.06, 0.012);
+    // it burns down as it goes: a shorter tube and a smaller flame, and at the last only an ember
+    const h = worn >= 3 ? 0.03 : worn >= 2 ? 0.1 : 0.15;
+    ball(m('glow'), flame(h, worn >= 3 ? 0.011 : 0.022, top - 0.004), sk, { rows: 6, cols: 7, warp: lick });
+  },
+});

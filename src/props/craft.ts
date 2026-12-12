@@ -109,3 +109,19 @@ reg({
     cyl(m('main'), xf([0, 0.062, 0], [0, 0, 90 * DEG]), 0.012, 0.012, 0.016, sk, 8);
   },
 });
+
+reg({
+  id: 'brush',
+  label: 'Paint brush',
+  about: 'A small round brush in the fingertips as a pen is held, its hairs down and loaded with paint, a brass ferrule over them: `Write` paints with it as it writes.',
+  kind: 'tool',
+  channels: { main: { label: 'Handle', color: '#7a2f2a', kind: 'plastic' }, trim: { label: 'Ferrule', color: '#c9a44a', kind: 'metal' }, paint: { label: 'Paint', color: '#2f5a8a', kind: 'felt' } },
+  grip: 'item',
+  pinch: true,
+  build({ m, sk, worn }) {
+    rod(m('main'), sk, 0.0026, -0.012, 0.15, { r1: 0.0042, segs: 6 });
+    rod(m('trim'), sk, 0.0044, -0.03, -0.012, { segs: 6 });
+    // the hairs, drawn to a point (splayed on a brush that was left standing on them)
+    rod(m('paint'), sk, worn >= 2 ? 0.004 : 0.0008, -0.052, -0.03, { r1: 0.0044, segs: 6 });
+  },
+});
