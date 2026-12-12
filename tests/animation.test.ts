@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AnimationMixer, Box3, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
 import '../src/node';
 import * as FLEXOID from '../src/index';
-import { BOTTLE, ClipProp, clipsOf, placesOf, describeProps, eyeOf, mouthOf, gripFrame, GAUGE, SCANNER, TELESCOPE, getProp, listProps, makeProp, PROP_IDS, PROP_KINDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody, propHandling, propSpots, Pose } from '../src';
+import { BOTTLE, BOW, ClipProp, clipsOf, placesOf, describeProps, eyeOf, mouthOf, gripFrame, GAUGE, SCANNER, TELESCOPE, getProp, listProps, makeProp, PROP_IDS, PROP_KINDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody, propHandling, propSpots, Pose } from '../src';
 import { BODIES } from './kit';
 import { armTurn, TURN_BONES } from '../src/index';
 
@@ -1141,6 +1141,30 @@ describe('things in hands', () => {
     const f = new Flexoid({}, { faceResolution: 64 });
     expect(f.propsFor('CarryShoulder', { mirror: true }).map((p) => [p.id, p.hand])).toEqual([['sack', 'L']]);
     f.dispose();
+  });
+
+  it('draws the string of a bow with the other hand while an arrow is on it', () => {
+    expect(CLIP_INFO.Shoot.hands).toMatchObject({ L: { prop: 'bow', grip: 'handle' }, R: { grip: 'item', from: 0.5, to: 1.65 } });
+    for (const mirror of [false, true]) {
+      const f = new Flexoid({}, { faceResolution: 64 }), [bow] = f.propsFor('Shoot', { mirror }), who = mirror ? 'mirrored' : 'as drawn';
+      new Group().add(f.object);
+      expect([bow.id, bow.hand, bow.strung], who).toEqual(['bow', mirror ? 'R' : 'L', [0.5, 1.65]]);
+      const cord = bow.object.getObjectByName('bow_cord') as Mesh, shaft = bow.object.getObjectByName('bow_arrow') as Mesh;
+      const at = (t: number) => {
+        f.play('Shoot', { fade: 0, mirror });
+        f.mixer.setTime(t);
+        f.propAt(bow, t).update(0);
+        f.object.updateMatrixWorld(true);
+        return cord.morphTargetInfluences![0];
+      };
+      // braced and bare before the nocking and after the loose; at full draw the nock is at the string hand, the arrow shown
+      expect([at(0.3), shaft.visible], `${who}: before`).toEqual([0, false]);
+      const full = at(1.5), nock = bow.object.localToWorld(new Vector3(...propSpots('bow', { mirror })!.nock).add(new Vector3(0, 0, full * BOW.reach)));
+      expect(full, `${who}: drawn`).toBeGreaterThan(0.7);
+      expect(shaft.visible, who).toBe(true);
+      expect(nock.distanceTo(f.grips[mirror ? 'L' : 'R'].getWorldPosition(new Vector3())), `${who}: the nock at the hand`).toBeLessThan(0.07);
+      expect([at(1.7), shaft.visible], `${who}: after`).toEqual([0, false]);
+    }
   });
 
   it('takes a sack up from the floor onto the shoulder and stands it there again, and carries a tied one in both arms', () => {

@@ -400,7 +400,7 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   AimRifle: { R: of('rifle', handle('long gun, by its grip'), 'huntingrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg'), L: second('long gun, under its fore-end') },
   FireRifle: { R: of('rifle', handle('long gun, by its grip'), 'huntingrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg'), L: second('long gun, under its fore-end') },
   Reload: { R: of('rifle', handle('long gun, by its grip'), 'blastrifle', 'smg'), L: second('long gun, and the magazine that goes into it') },
-  Shoot: { L: handle('bow'), R: item('arrow on the string', 0.5, 1.65) },
+  Shoot: { L: of('bow', handle('bow, by its grip: upright, its string toward the other hand and drawn by it (`ClipProp.strung`), the arrow the bow\'s own')), R: item('the string, hooked by the fingers under the arrow, from the nocking to the loose', 0.5, 1.65) },
   Chop: { R: of('axe', handle('felling axe, held near the end of the haft'), 'fireaxe'), L: second('felling axe, on the haft beside the other fist') },
   Mine: { R: of('pickaxe', handle('pickaxe, held near the end of the haft')), L: second('pickaxe, on the haft beside the other fist') },
   Dig: { R: of('spade', handle('spade or shovel, by the crossbar at its top: the bar in the fist, the shaft out along the knuckles (+Z), a metre to the point of the blade'), 'shovel', 'pitchfork'), L: second('spade or shovel, lower on its shaft') },

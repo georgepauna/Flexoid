@@ -166,7 +166,7 @@ f.gesture('TalkLow');                 // talking from a chair, the hands over th
 
 `Lie` is `Sleep` awake: on the back with the eyes open and the head straight on its pillow, for one who is ill or resting and is talked with.
 
-The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. A hundred and forty-one things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
+The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. A hundred and forty-three things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
 
 `Stir`, `Slice`, `Sweep`, `Wipe`, `Lever` and `Prune` are done at things that have a size of their own: a pot on a stove, a board on a table, a table top, the floor under a broom, the edge of a lid with the claw of a bar under it, two shoots of a hedge. A table is as high for a small cook as for a tall one, so these six are posed in metres where every other clip grows with the body, and `CLIP_INFO[name].world` says where the thing is:
 
@@ -279,7 +279,7 @@ coin.position.copy(two.pinchAt);                      // from the palm out to th
 
 #### The props
 
-A hundred and forty-one things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
+A hundred and forty-three things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
 
 ```ts
 const broom = f.prop('broom');                 // a Group, made for this figure's hand, at its wear level
@@ -382,6 +382,8 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `shotgun` | a pump-action shotgun: a fat barrel over a magazine tube, a ribbed wooden slide (its stock sawn off at `torn`) | fist; other hand on the slide | `AimRifle`, `FireRifle` (`prefer`) |
 | `huntingrifle` | a bolt-action rifle in a long wooden stock, with a sling | fist; other hand under the fore-end | `AimRifle`, `FireRifle` (`prefer`) |
 | `crossbow` | a crossbow spanned and loaded: a wooden tiller, a steel bow 62 cm wide, a stirrup (string and bolt gone at `torn`) | fist; other hand under the tiller | `AimRifle`, `FireRifle` (`prefer`) |
+| `bow` | a hunting bow of 1.44 m with a leather grip and horn tips, braced; its string is drawn by the other hand, the limbs bending, with its own arrow on it (a split limb bound at `torn`) | fist, by the grip; the other hand on the string | `Shoot` |
+| `arrow` | an arrow of 78 cm by itself: a shaft, three feathers, an iron head | fist round the shaft | none: from a quiver, or to hand over (the arrow that is shot is the bow's own) |
 | `blaster` | a beam pistol: a blocky body, cooling fins round a short barrel, a lens at the muzzle | fist | `AimPistol`, `FirePistol` (`prefer`) |
 | `blastrifle` | a beam rifle: a slab-sided body with a glowing cell, a shrouded barrel, a frame stock | fist; other hand under the fore-end | `AimRifle`, `FireRifle`, `Reload` (`prefer`) |
 | `letter` | a letter folded in three and shut with a wax seal (the seal gone from `ragged`) | open hand | `Give`, `Take` (`prefer`) |
@@ -477,6 +479,14 @@ f.propAt(basket);                              // on the forearm; it is turned p
 f.play('Walk');
 f.gesture('CarryCrook');                       // { mirror: true } for the left arm, with propsFor(…, { mirror: true })
 basket.object.removeFromParent();              // off the arm again
+```
+
+A bow is drawn. Its string follows the other hand while an arrow is on it, the limbs bend, and the arrow is the bow's own (`ClipProp.strung`: the seconds between the nocking and the loose). `propAt` every frame is all it asks; with a clip of your own, set `bow.object.userData.strung.on` yourself and the string goes where the other hand's grip is.
+
+```ts
+const [bow] = f.propsFor('Shoot');             // in the left hand; { mirror: true } for a left-handed archer
+f.play('Shoot');
+f.propAt(bow, f.clipTime);                     // every frame: braced, drawn to the corner of the mouth, loosed at the `launch` mark
 ```
 
 For a file played through a mixer of the game's own, `hangPlumb(object, new Quaternion(...borne.quaternion), borne.position, borne.hangs)` after `mixer.update` does what the character does. It hangs and no more: it does not swing with the stride, rest on a lap or a table, or know a fat sleeve, into which the top of the hoop sinks.

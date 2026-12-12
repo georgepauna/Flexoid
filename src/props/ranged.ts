@@ -1,9 +1,10 @@
-import { Vector3 } from 'three';
-import { sweep } from '../core/builder';
-import { DEG } from '../core/math';
-import { ball, box, cyl, xf } from '../core/prims';
+import { Matrix4, Vector3 } from 'three';
+import { Skin } from '../core/bones';
+import { Sink, sweep } from '../core/builder';
+import { DEG, TAU } from '../core/math';
+import { ball, box, cyl, lathe, xf } from '../core/prims';
 import { PISTOL, RIFLE } from './arms';
-import { cut, EDGE, reg } from './base';
+import { cut, EDGE, reg, rod } from './base';
 
 // What is shot with, age by age, in the two frames the clips have: the pistol's and the rifle's.
 
@@ -242,4 +243,67 @@ reg({
     }
   },
   spots: () => ({ muzzle: [0, RIFLE.muzzle[1], 0.505] as [number, number, number], fore: RIFLE.fore }),
+});
+
+/** The bow of `Shoot`: half its length, how far its string is from the grip when braced, how far the arrow is over the middle of the fist, and how far the string comes back at full draw. */
+export const BOW = { half: 0.72, brace: 0.16, nock: 0.046, reach: 0.6 };
+/** Where the tip of a limb goes at full draw: toward the other tip, and back. */
+const BENT = [0.085, 0.14];
+
+/** An arrow from its nock along `at`'s +Y: a shaft, three feathers, a head. */
+export function arrow(shaft: Sink, fletch: Sink, point: Sink, sk: Skin, at: Matrix4, len = 0.78, worn = 0): void {
+  cyl(shaft, at.clone().multiply(xf([0, len / 2, 0])), 0.0055, 0.0055, len, sk, 5);
+  cyl(shaft, at.clone().multiply(xf([0, 0.004, 0])), 0.007, 0.007, 0.012, sk, 5);
+  for (let i = 0; i < (worn >= 3 ? 2 : 3); i++) box(fletch, at.clone().multiply(xf([0, 0.075, 0], [0, (i / 3) * TAU + 0.5, 0])).multiply(xf([0.011, 0, 0], [0, 0, -0.12])), [0.016, 0.085, 0.0016], sk);
+  lathe(point, [[0.006, 0], [0.013, 0.012], [0.009, 0.03], [0, 0.062]], at.clone().multiply(xf([0, len - 0.012, 0])), sk, { cols: 4 });
+}
+
+reg({
+  id: 'bow',
+  label: 'Bow',
+  about: 'A hunting bow of 1.44 m, braced: a leather grip in the fist, the limbs up and down the fist\'s own line, the string 16 cm from the grip to +Z, toward the one who draws it. The string is drawn (`PropDef.draws`): while an arrow is on it (`ClipProp.strung`, `Flexoid.propAt`) the nock goes where the other hand is, up to 60 cm back, the limbs bend, and the arrow lies on the fist; with no arrow on it the string is straight and there is no arrow. `Shoot`.',
+  kind: 'weapon',
+  ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
+  channels: { main: { label: 'Limbs', color: '#8a5a32', kind: 'plastic' }, grip: { label: 'Grip', color: '#4a3020', kind: 'leather' }, trim: { label: 'Tips', color: '#d8cba6', kind: 'plastic' }, cord: { label: 'String', color: '#e6dcc0', kind: 'straw' }, arrow: { label: 'Arrow shaft', color: '#c9a56c', kind: 'plastic' }, fletch: { label: 'Feathers', color: '#b8402e', kind: 'felt' }, point: { label: 'Arrowhead', color: '#8f979c', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const { half: H, brace: B, nock: N } = BOW, bend = (y: number) => B * Math.pow(Math.abs(y) / H, 1.7), n = 20;
+    // the stave: thick and round in the fist, broad and flat down each limb, thin at the tips (a torn one is bound where it split)
+    sweep(m('main'), Array.from({ length: n + 1 }, (_, i) => ((y) => new Vector3(0, y, bend(y)))(-H + (2 * H * i) / n)), (f) => ((u) => [0.0125 + 0.006 * Math.sin(Math.min(1, u * 2.2) * Math.PI) - 0.0055 * u, 0.0125 * hand - 0.0075 * Math.min(1, u * 1.6)])(Math.abs(2 * f - 1)), sk, { cols: 8, caps: true, up: new Vector3(1, 0, 0) });
+    rod(m('grip'), sk, 0.0152 * hand, -0.058, 0.058);
+    for (const s of [-1, 1]) cyl(m('trim'), xf([0, s * (H - 0.012), bend(H - 0.012)], [s * 0.36, 0, 0]), 0.0085, 0.0085, 0.034, sk, 6);
+    if (worn >= 3) cyl(m('grip'), xf([0, 0.36, bend(0.36)], [0.2, 0, 0]), 0.0175, 0.0175, 0.05, sk, 6);
+    // the string from tip to tip through the nocking point, and the thread served round it there
+    sweep(m('cord'), [new Vector3(0, -H + 0.016, B), new Vector3(0, N, B), new Vector3(0, H - 0.016, B)], 0.0028, sk, { cols: 4 });
+    cyl(m('cord'), xf([0, N, B]), 0.0042, 0.0042, 0.07, sk, 5);
+    // the arrow on it, beside the stave over the fist, its head 62 cm out before the bow until it is drawn
+    arrow(m('arrow'), m('fletch'), m('point'), sk, xf([-0.0185, N, B], [-90 * DEG, 0, 0]), 0.78, worn);
+  },
+  draws: {
+    reach: BOW.reach,
+    nock: [0, BOW.nock, BOW.brace],
+    with: ['arrow', 'fletch', 'point'],
+    shift(channel, p, out) {
+      const { half: H, nock: N, reach: R } = BOW, s = Math.sign(p.y);
+      if (channel === 'arrow' || channel === 'fletch' || channel === 'point') return void out.set(0, 0, R);
+      // a limb bends from the grip out, as the square of how far out; the string is straight from each tip to the nock
+      const u = channel === 'cord' && Math.abs(p.y) < H - 0.03 ? 1 : Math.pow(Math.min(1, Math.max(0, (Math.abs(p.y) - 0.1) / (H - 0.1))), 2);
+      const w = channel === 'cord' && Math.abs(p.y) < H - 0.03 ? 1 - Math.abs(p.y - N) / (p.y > N ? H - N : H + N) : 0;
+      out.set(0, -s * BENT[0] * u * (1 - w), BENT[1] * u * (1 - w) + R * w);
+    },
+  },
+  spots: () => ({ nock: [0, BOW.nock, BOW.brace] }),
+});
+
+reg({
+  id: 'arrow',
+  label: 'Arrow',
+  about: 'An arrow of 78 cm by itself, the fist round its shaft a hand from the feathers, its head out past the thumb: what is taken from a quiver or handed over. The arrow that is shot is the `bow`\'s own.',
+  kind: 'weapon',
+  ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
+  channels: { main: { label: 'Shaft', color: '#c9a56c', kind: 'plastic' }, fletch: { label: 'Feathers', color: '#b8402e', kind: 'felt' }, point: { label: 'Head', color: '#8f979c', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, worn }) {
+    arrow(m('main'), m('fletch'), m('point'), sk, xf([0, -0.2, 0]), 0.78, worn);
+  },
 });

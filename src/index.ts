@@ -49,7 +49,7 @@ export type { Reacher } from './anim/reach';
 export type { ClipSource, Stance } from './anim/fit';
 export { closedHand, fingerBones, GRIP_CURL, GRIP_NAMES, gripFrame, HandGrip, handSize, hangPlumb, PINCH, pinchedHand } from './hold';
 export type { Hand, HoldOptions } from './hold';
-export { BOTTLE, BOWL, describeProps, GAUGE, getProp, listProps, makeProp, PALM, PISTOL, propHandling, propPieces, propSpots, PROP_IDS, PROP_KINDS, propFingers, RIFLE, SCANNER, TELESCOPE, WATERINGCAN } from './props';
+export { BOTTLE, BOW, BOWL, describeProps, GAUGE, getProp, listProps, makeProp, PALM, PISTOL, propHandling, propPieces, propSpots, PROP_IDS, PROP_KINDS, propFingers, RIFLE, SCANNER, TELESCOPE, WATERINGCAN } from './props';
 export { eyeOf, mouthOf } from './body/head';
 export type { PropDef, PropDraw, PropId, PropKind, PropOptions } from './props';
 export { bestGrip, graspsFor, gripOn, handled, handledAs, handlingFor, HANDLED_KINDS, ownBox, handlingOf, handLaid, handOn, handOpen, handPads, laidGap, pointFor, spot, thingTurn, weightOf } from './handling';

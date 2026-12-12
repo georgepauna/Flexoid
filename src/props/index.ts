@@ -1,4 +1,4 @@
-import { BufferGeometry, Group, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Group, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { Skin } from '../core/bones';
 import { MeshBuilder, rigid, Sink } from '../core/builder';
 import { clamp } from '../core/math';
@@ -32,6 +32,7 @@ export { collar, haft, WATERINGCAN } from './field';
 export { bound, PISTOL, RIFLE } from './arms';
 export { MAGNIFIER, SYRINGE } from './study';
 export { BINOCULARS } from './quest';
+export { arrow, BOW } from './ranged';
 export { CRATE } from './loads';
 
 export const PROP_IDS = [...DEFS.keys()];
@@ -136,11 +137,25 @@ export function makeProp(id: PropId, o: PropOptions = {}): Group {
     geometry.deleteAttribute('skinWeight');
     if (o.mirror) flip(geometry);
     geometry.computeBoundingSphere();
+    if (def.draws) drawn(geometry, channel, def.draws, !!o.mirror);
     const mesh = new Mesh(geometry, material);
+    if (def.draws?.with?.includes(channel)) mesh.visible = false;
     mesh.name = `${id}_${channel}`;
     mesh.userData.channel = channel;
     mesh.castShadow = mesh.receiveShadow = true;
     g.add(mesh);
   }
+  if (def.draws) g.userData.strung = { on: false, reach: def.draws.reach, nock: [(o.mirror ? -1 : 1) * def.draws.nock[0], def.draws.nock[1], def.draws.nock[2]], with: def.draws.with ?? [] };
   return g;
+}
+
+/** The second shape of a piece of a thing that is drawn (`PropDef.draws`): where each of its points is at full draw, as a morph target. */
+function drawn(g: BufferGeometry, channel: string, d: NonNullable<PropDef['draws']>, mirror: boolean): void {
+  const pos = g.getAttribute('position'), to = new Float32Array(pos.count * 3), p = new Vector3(), out = new Vector3(), s = mirror ? -1 : 1;
+  for (let i = 0; i < pos.count; i++) {
+    d.shift(channel, p.set(s * pos.getX(i), pos.getY(i), pos.getZ(i)), out.set(0, 0, 0));
+    to.set([s * out.x, out.y, out.z], i * 3);
+  }
+  g.morphAttributes.position = [new Float32BufferAttribute(to, 3)];
+  g.morphTargetsRelative = true;
 }

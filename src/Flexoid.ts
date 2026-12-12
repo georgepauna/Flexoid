@@ -20,7 +20,7 @@ import { ClipSource, fitClip, Stance, stanceOf } from './anim/fit';
 import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, handSize, hangPlumb, HoldOptions, pinchedHand, plumb } from './hold';
 import { getProp, makeProp, PropId, propFingers, propSpots } from './props';
 import { graspsFor, Grip, gripOn } from './handling';
-import { smoothstep } from './core/math';
+import { clamp, smoothstep } from './core/math';
 import { Carry, CARRY_NAMES, CarryId, CarryInfo, ClipCarried, ClipCarry, HUNG, Kept, KeptData, mirrorBone, mirrorCarry, mirrorKept, mirrorUse, nearHand, SLEEVED } from './carry';
 import { Expression, shapeFace } from './expression';
 import { bakeGameData, faceSquare, GameBuild, GameData, GameOptions, GamePiece, gameMeshes, gameSettings } from './game/bake';
@@ -98,6 +98,7 @@ export interface PlayOptions {
 const OTHER_SIDE = BONE_NAMES.map((n) => BONE_INDEX[mirrorBone(n)]);
 const _one = new Vector3(1, 1, 1);
 const _plumb = new Quaternion();
+const _draw = new Vector3();
 
 /** A thing a clip was drawn with, made for a body (`Flexoid.propsFor`). */
 export interface ClipProp {
@@ -117,6 +118,8 @@ export interface ClipProp {
    * plays, but for a hand that has a walking aid.
    */
   stands?: { position: [number, number, number]; quaternion: [number, number, number, number] };
+  /** The thing is drawn by the other hand (a bow, `PropDef.draws`): the seconds into the clip between which that hand is on its string and an arrow on it. `propAt` says so to the thing (`userData.strung.on`), and the string follows the hand. */
+  strung?: [number, number];
   /** The thing is in no hand at any time: it only stands where `stands` says (the trivet under the pot of `Stir` over a fire). `hand` and `hold` say nothing then; `propAt` and `standProp` stand it. */
   world?: true;
   /**
@@ -1108,7 +1111,9 @@ export class Flexoid {
       const object = (packed && opts.pack!.make(packed, { mirror })) || this.prop(def.id, { colors: opts.colors?.[def.id], condition: opts.condition, mirror });
       const q = place && new Quaternion().setFromRotationMatrix(((y, z) => new Matrix4().makeBasis(new Vector3().crossVectors(y, z), y, z))(new Vector3(...(place.up ?? [0, 1, 0])).normalize(), new Vector3(...(place.fwd ?? [0, 0, 1])).normalize()));
       const stands = place && q ? { stands: { position: [s * place.at[0], place.at[1], place.at[2]] as [number, number, number], quaternion: [q.x, s * q.y, s * q.z, q.w] as [number, number, number, number] } } : {};
-      out.push({ id: def.id, hand, object, hold: { fingers: propFingers(def), ...(use.hangs || def.hangs ? { hangs: true } : {}) }, ...(use.from !== undefined ? { from: use.from } : {}), ...(use.to !== undefined ? { to: use.to } : {}), ...stands, ...this.borneOn(name, def.id, mirror) });
+      // (a thing that is drawn by the other hand: from when that hand is on it to when it lets go)
+      const pull = def.draws && hands?.[drawn === 'L' ? 'R' : 'L'], strung = pull && pull.from !== undefined ? { strung: [pull.from, pull.to ?? Infinity] as [number, number] } : {};
+      out.push({ id: def.id, hand, object, hold: { fingers: propFingers(def), ...(use.hangs || def.hangs ? { hangs: true } : {}) }, ...(use.from !== undefined ? { from: use.from } : {}), ...(use.to !== undefined ? { to: use.to } : {}), ...stands, ...strung, ...this.borneOn(name, def.id, mirror) });
     }
     // what only stands in the world, made to the measure the place gives: the trivet under a pot over an open fire
     for (const place of placesOf(name, this.work[name]) ?? []) {
@@ -1142,6 +1147,7 @@ export class Flexoid {
    * stood stays where it was stood when the character goes.
    */
   propAt(p: ClipProp, t = 0): this {
+    if (p.strung) p.object.userData.strung.on = t >= p.strung[0] && t < p.strung[1];
     if (p.borne) return p.object.parent === this.getBone(p.borne.bone) ? this : this.bearProp(p);
     if (p.world) return this.stood.has(p.object) && p.object.parent ? this : (this.stood.add(p.object), this.standProp(p));
     const timed = p.from !== undefined || p.to !== undefined, mine = this.holding(p.hand) === p.object;
@@ -1279,6 +1285,17 @@ export class Flexoid {
       else if (aid?.hand === hand) aid.apply();
     }
     if (this.hung.size) this.settleHung();
+    for (const hand of ['L', 'R'] as const) this.held[hand]?.object.userData.strung && this.draw(hand);
+  }
+
+  /** A thing in a hand that is drawn by the other (`PropDef.draws`: a bow): its string as far back as that hand is while an arrow is on it, and straight when none is. */
+  private draw(hand: 'L' | 'R'): void {
+    const object = this.held[hand]!.object, s = object.userData.strung as { on: boolean; reach: number; nock: [number, number, number]; with: string[] };
+    const far = s.on ? clamp((object.worldToLocal(this.grips[hand === 'L' ? 'R' : 'L'].getWorldPosition(_draw)).z - s.nock[2]) / s.reach, 0, 1.2) : 0;
+    for (const mesh of object.children as Mesh[]) {
+      if (mesh.morphTargetInfluences) mesh.morphTargetInfluences[0] = far;
+      if (s.with.includes(mesh.userData.channel)) mesh.visible = s.on;
+    }
   }
 
   /**

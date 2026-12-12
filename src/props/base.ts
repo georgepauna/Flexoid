@@ -41,6 +41,8 @@ export type PropId =
   | 'handbag' | 'oxybottle' | 'fireaxe' | 'drinkinghorn' | 'flowers' | 'giftbox' | 'keycard' | 'datachip'
   // study.ts
   | 'magnifier' | 'testtube' | 'labflask' | 'medbottle' | 'syringe' | 'scalpel' | 'bandage' | 'herbs' | 'binoculars' | 'compass'
+  // ranged.ts, later
+  | 'bow' | 'arrow'
   // loads.ts
   | 'parcel' | 'firewood' | 'crate' | 'timber' | 'ropecoil'
   // road.ts, craft.ts
@@ -85,6 +87,13 @@ export interface PropDef {
   /** Held by a bail or a hoop that turns in the fist: in a hand it hangs straight down, its +Z to the ground, however the arm is (`HoldOptions.hangs`). */
   hangs?: true;
   build(d: PropDraw): void;
+  /**
+   * A part of it is drawn back by the other hand (the string of a bow): its meshes get a second shape (a morph target,
+   * `shift`: how far a point of a channel has gone at full draw, `reach` metres back from `nock`), and `Flexoid` sets
+   * how far it is drawn from where the other hand is, while the thing's `userData.strung.on` is set (`Flexoid.propAt`
+   * sets it from the clip). The channels of `with` are what is on the string, shown only then (an arrow).
+   */
+  draws?: { reach: number; nock: [number, number, number]; with?: string[]; shift(channel: string, p: Vector3, out: Vector3): void };
   /** Points of it by name, in its own frame: what it stands on (`foot`) and the way that is up then (`up`, a direction), where else a hand has it. For a thing that is also stood in the world or borne on the body. */
   spots?(o: { hand: number; body: number }): Record<string, [number, number, number]>;
 }

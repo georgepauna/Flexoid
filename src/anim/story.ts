@@ -1,3 +1,4 @@
+import { Quaternion, Vector3 } from 'three';
 import { clamp, lerp, smoothstep, TAU } from '../core/math';
 import { ArmPose, curve, GripAim, Pose, rz } from './pose';
 import { ClipDef, stride } from './gait';
@@ -12,6 +13,8 @@ import { flight, late, settle } from './weight';
 
 const sin = Math.sin;
 const cos = Math.cos;
+const _chest = new Quaternion();
+const _v = new Vector3();
 
 export type V3 = [number, number, number];
 
@@ -2082,15 +2085,19 @@ export const STORY: Record<string, ClipDef> = {
         const kf = smoothstep(0.1, 0.1 + AIR, t) * (1 - smoothstep(2.08, 2.08 + AIR, t));
         const d = draw(t);
         const loose = smoothstep(1.62, 1.68, t);
-        // side-on to the target: bow arm out along the line of the shot, string hand drawn back to the jaw and let fly
+        // side-on to the target: bow arm out along the line of the shot, string hand drawn back to the corner of the mouth and let fly
         p.hips(0, -0.03 - 0.03 * k + y1 + y2, 0, 0, -70 * k, 0);
         p.spine(-3 * k, -12 * k, -3 * k);
         p.head(0, 78 * k, 0);
         p.arm('L', { ...REST, shrug: 4 * k });
-        p.reach('L', { at: [0.72, 0.17, 0.05], elbow: [0, -1, -0.3], mix: k });
+        // (the bow goes out as the string comes back: the string hand is on it from the nocking, an arm's reach across the chest)
+        p.reach('L', { at: mix3([0.5, 0.15, 0.1], [0.72, 0.185, 0.05], d), point: 'grip', elbow: [0, -1, -0.3], mix: k });
+        // upright, its string to the string hand; after the loose it stays as it was
+        const chest = _chest.copy(p.q.Hips).multiply(p.q.Spine).multiply(p.q.Chest);
+        p.grip('L', { fwd: 'other', free: _v.set(-1, 0.14, 0).applyQuaternion(chest).toArray(), freed: loose, up: [0, 1, 0], lead: 'fwd', mix: k });
         p.arm('R', { ...REST, shrug: 6 * k });
-        // (the string hand starts in front of the chest, as far across as a shoulder brings an arm, and the elbow goes round the outside to come up behind)
-        p.reach('R', { at: mix3([-0.2, 0.14, 0.3], [0.07 + 0.12 * loose, 0.28, 0.03], d), elbow: mix3(mix3([0.3, -1, 0.5], [1, -0.1, 0], smoothstep(0, 0.5, d)), [0.2, 0.35, -1], smoothstep(0.5, 1, d)), mix: k });
+        // (the string hand starts on the string, as far across the chest as a shoulder brings an arm, and the elbow comes up behind as it draws)
+        p.reach('R', { at: mix3([-0.31, 0.15, 0.1], [-0.04 + 0.08 * loose, 0.215, 0.1], d), point: 'grip', elbow: mix3([0.6, -0.7, 0.1], [0.3, 0.3, -1], smoothstep(0, 1, d)), mix: k });
         p.fingers('L', lerp(0.45, 0.9, k)).fingers('R', lerp(lerp(0.45, 0.8, k), 0.1, loose * k));
         const hop = 1.25 * (up1 + up2);
         p.foot('L', { x: lerp(0.06, 0, kf), z: 0.02 + 0.2 * kf, y: hop, pitch: 300 * hop, yaw: lerp(18, -55, kf) });
