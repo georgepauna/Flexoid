@@ -296,6 +296,43 @@ registerPart({
 });
 
 registerPart({
+  id: 'highcape',
+  slot: 'cape',
+  label: 'High-collared cape',
+  about: 'A long black cape to the ankle, lined the colour of blood, with a great collar standing up behind the head to a point either side of it and a chain across the throat: a count in his own castle, a stage villain, the guest nobody invited.',
+  walks: ['gentry', 'performer'],
+  channels: { main: { label: 'Cloth', color: '#17151a' }, lining: { label: 'Lining', color: '#8e1f28' }, clasp: { label: 'Chain', color: '#b9b4a8', kind: 'metal' }, ink: INK },
+  build(c) {
+    const k = cloak(c, 'main', 'lining', { hemY: c.d.ankleY + 0.05, hemW: 0.33, folds: 4, foldDepth: 0.034, lean: 0.025, ink: 'ink', ...(c.ragged ? { hemFn: (a: number) => 1 - 0.06 * Math.abs(Math.sin(a * 11)) } : {}) });
+    const t = c.t.torso;
+    // the collar: as high as the ears behind, cut away to nothing at the throat; a torn one has lost a point
+    for (const [ch, inset] of [['main', 0], ['lining', 0.004]] as const)
+      c.loft(ch, 'torso', {
+        from: t.m('neckBase', -0.006),
+        to: (th) => Math.min(1, t.m('neckBase', 0.03 + 0.085 * Math.pow(near(th, BACK, 1.9), 0.7) + 0.04 * near(th, BACK + 1.05, 0.4) + (c.torn ? 0 : 0.04) * near(th, BACK - 1.05, 0.4))),
+        steps: 8,
+        cols: 34,
+        theta: [FRONT + 0.5, FRONT + 2 * Math.PI - 0.5],
+        lipEnd: inset ? 0 : 0.005,
+        offset: (kk) => k.gap - 0.006 - inset + 0.05 * kk * kk,
+        // (the neck ends where the head begins: the rest of its height is stood on top of that)
+        warp: (p, kk, th) => void (p.y += kk * kk * (0.075 * Math.pow(near(th, BACK, 1.9), 0.7) + 0.035 * near(th, BACK + 1.05, 0.4) + (c.torn ? 0 : 0.035) * near(th, BACK - 1.05, 0.4)) * c.d.hs),
+      });
+    clasp(c, 'clasp', k, 0.017);
+    // the chain, from the clasp to a stud on each shoulder
+    for (const sgn of [1, -1]) {
+      const pts: Vector3[] = [];
+      for (let i = 0; i <= 6; i++) {
+        const th = FRONT + sgn * (0.1 + 0.9 * (i / 6));
+        pts.push(k.yoke(k.edge(th) + (0.014 - 0.024 * Math.sin((Math.PI * i) / 6)) / t.length, th, 0.004, new Vector3()));
+      }
+      sweep(c.m('clasp'), pts, 0.0024, c.rigid('Chest'), { caps: true, cols: 5 });
+      ball(c.m('clasp'), xf([pts[6].x, pts[6].y, pts[6].z], [0, 0, 0], 0.007), c.rigid('Chest'), { rows: 4, cols: 8 });
+    }
+  },
+});
+
+registerPart({
   id: 'capelet',
   slot: 'cape',
   label: 'Capelet',

@@ -570,11 +570,14 @@ describe('catalogue', () => {
     for (const slot of SLOTS) expect(listParts(slot).length, slot).toBeGreaterThan(1);
   });
 
-  for (const slot of SLOTS) {
-    it(`every ${slot} builds a valid mesh, on the usual body and on an extreme one`, () => {
+  // (thirty parts to a test: a slot that keeps growing would otherwise outgrow the time a test has)
+  const RUN = 30;
+  for (const slot of SLOTS) for (let from = 0, all = listParts(slot); from < all.length; from += RUN) {
+    it(`every ${slot} builds a valid mesh, on the usual body and on an extreme one${all.length > RUN ? ` (${from + 1} to ${Math.min(all.length, from + RUN)})` : ''}`, () => {
       // every part on the default body, and on one of the others in turn: between them the parts of a slot see every body
       const others = Object.keys(BODIES).filter((b) => b !== 'default');
-      for (const [i, part] of listParts(slot).entries()) {
+      for (const [j, part] of all.slice(from, from + RUN).entries()) {
+        const i = from + j;
         for (const [bodyName, body] of [['default', BODIES.default], [others[i % others.length], BODIES[others[i % others.length]]]] as const) {
           // a false limb is worn where a limb is gone
           const missing = slot === 'falseleg' ? { leg: 'L' as const } : slot === 'falsehand' ? { hand: 'R' as const } : undefined;

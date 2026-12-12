@@ -4,7 +4,7 @@ import { DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
 import { ball, lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { themed } from './types';
-import { BACK, band, FRONT, HIP_LENGTH, INK, joint, LAYER, near, OWN_THIGH, piping, pleatLines, rivets, shoulderCaps, skirt, skirtLines, strokes, torsoStrokes, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, FRONT, HIP_LENGTH, INK, joint, LAYER, near, OWN_THIGH, patch, piping, pleatLines, rivets, shoulderCaps, skirt, skirtLines, strokes, torsoStrokes, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bustLines, Fit, fitted, fittedSleeves, neckline, torsoCover } from './tops';
 import { bandFrame, dome, gapOf, lineOf } from './hats';
 import { onHead } from './hair';
@@ -217,6 +217,47 @@ registerPart({
 });
 
 registerPart({
+  id: 'witchdress',
+  slot: 'top',
+  label: 'Ragged gown',
+  about: 'A long dark gown that hangs to the ankle in points, every one its own length, laced across a patch of another cloth on the breast and tied with a cord, the sleeves widening past the wrist: a witch, a hedge-wife, a ghost of the moor, whoever lives at the end of the lane.',
+  walks: ['learned', 'rogue', 'performer'],
+  tags: ['outer', 'skirted', 'longsleeve'],
+  channels: { main: { label: 'Gown', color: '#2a2530' }, trim: { label: 'Patch', color: '#5a3a5c' }, cord: { label: 'Lacing & cord', color: '#b9a57c', kind: 'straw' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer - 0.006;
+    const fit: Fit = () => O;
+    const neck = neckline(c, 0.035), waist = t.m('waist', -0.03);
+    underBriefs(c, 'main');
+    bodice(c, 'main', waist, neck, O);
+    // points all round the hem: long teeth of cloth, longer and shorter by turns
+    const points = (th: number) => 0.12 * Math.pow(Math.abs(Math.sin(th * 4.5 + 0.6)), 0.6) + 0.03 * Math.abs(noise1(th * 3.1 + 2));
+    const shape = { top: t.sOf(waist), hem: 0.2, offset: O, flare: 0.15, pleats: 5, pleatDepth: 0.022, cols: 54, rows: 16, clear: 0.032, seat: 0.09, bloom: 0.005, hemFn: points, ...OWN_THIGH };
+    skirt(c, 'main', shape);
+    skirtLines(c, 'ink', shape, pleatLines(shape), [0.2, 0.8]);
+    // the patch on the breast, and the lacing that crosses it
+    const p0 = waist + 0.012 / L, p1 = t.m('chest', 0.012), W = 0.36;
+    patch(c, 'trim', 'torso', p0, p1, FRONT - W, FRONT + W, () => O, 0.002, 6);
+    const n = c.torn ? 2 : 4;
+    for (let i = 0; i < n; i++) {
+      const a = lerp(p0 + 0.008 / L, p1 - 0.03 / L, i / Math.max(1, n - 1)), b = a + 0.022 / L;
+      strokes(c, 'cord', 'torso', O + 0.0034, [[a, b, FRONT - W + 0.03, FRONT + W - 0.03], [a, b, FRONT + W - 0.03, FRONT - W + 0.03]], { taper: false, width: 0.0017, n: 4 });
+    }
+    band(c, 'cord', 'torso', t.m('waist', -0.045), t.m('waist', -0.022), O + 0.004, 0.003);
+    bustLines(c, 'ink', fit);
+    // sleeves that hang open below the forearm from the elbow down
+    const end = arm.m('wrist', 0.01), el = arm.m('elbow');
+    const drip: Fit = (th, tt) => {
+      const k = smoothstep(el - 0.04 / AL, end, tt);
+      return O - 0.002 + 0.006 * k + 0.05 * k * k * Math.pow(near(th, 270 * DEG, 1.4), 1.3);
+    };
+    fittedSleeves(c, 'main', end, drip, { neck, lip: 0.004 });
+    c.sides((side) => strokes(c, 'ink', c.tube('arm', side), drip, [[el + 0.03 / AL, end - 0.03 / AL, 236 * DEG, 250 * DEG], [el + 0.06 / AL, end - 0.02 / AL, 292 * DEG, 300 * DEG]], { width: 0.0028 }));
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.05)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', 0.01))],
+});
+
+registerPart({
   id: 'nasalhelm',
   slot: 'hat',
   label: 'Nasal helm',
@@ -289,6 +330,25 @@ export const MEDIEVAL_PRESETS: Record<string, FlexoidConfig> = {
     parts: { hair: 'bun', hat: 'kerchief', top: 'kirtle', bottom: 'briefs', boots: 'lowshoes', hip: 'pouches', belt: 'sash' },
   },
   // twenty years on the town wall, and knows every thief by his walk
+  // knows what the hens are saying, and charges a penny to tell you
+  Witch: {
+    features: 'hawk',
+    age: 'elder',
+    frame: 'feminine',
+    build: 'slight',
+    colors: { skin: '#d9c7b0', hair: '#8f8a80', eyes: '#4d7a4a' },
+    face: { lashes: 'full', brows: 'thin', mouth: 'smile', lines: 'heavy' },
+    condition: 'worn',
+    parts: { hair: 'long', hat: { id: 'wizard', colors: { main: '#2a2530' } }, top: 'witchdress', bottom: 'briefs', boots: 'buckled', neck: 'amulet', hip: 'pouches' },
+  },
+  // has not been seen at breakfast in three hundred years
+  Vampire: {
+    features: 'long',
+    build: 'slight',
+    colors: { skin: '#d8d4cc', hair: '#17151a', eyes: '#8e1f28' },
+    face: { brows: 'thin', eyes: 'narrow', mouth: 'neutral' },
+    parts: { hair: 'quiff', top: { id: 'vest', colors: { main: '#3a1a22', shirt: '#e9e6df' } }, bottom: { id: 'trousers', colors: { main: '#1c1a1f' } }, boots: 'lowshoes', cape: 'highcape', neck: 'jabot' },
+  },
   // stood in the shield wall at seventeen, and has the nose to show for it
   Huscarl: {
     features: 'square',
