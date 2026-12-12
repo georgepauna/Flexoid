@@ -1430,6 +1430,34 @@ export const STORY: Record<string, ClipDef> = {
     },
   },
 
+  BearStandard: {
+    label: 'Bear a standard',
+    group: 'Act',
+    duration: 5,
+    loop: true,
+    fn: (p, _t, u) => {
+      // a standard borne upright before the right hip, on parade or at the head of a column: the right fist low on the
+      // pole and the left a forearm higher across the body, the back straight and the chin up. The cloth's weight leans
+      // the pole a little forward, and it sways after the breath; the eyes go along the line
+      stand(p);
+      const a = sin(u * TAU), b = sin(u * TAU * 2 + 0.4), after = sin(u * TAU - 0.5);
+      p.hips(0, -0.012 - 0.003 * b, 0, -1, 0, 0);
+      weigh(p, 0.12 * a);
+      p.spine(-3 - 0.6 * b, 1.5 * a, 0);
+      p.head(-4, 3 * after, 0);
+      const lean = 0.05 + 0.015 * after, up: V3 = [0, 1, lean], x = 0.2, z = 0.22, rise = 0.27;
+      p.arm('R', { ...REST, shrug: 3 });
+      p.arm('L', { ...REST, shrug: 4 });
+      p.reach('R', { at: [x, -0.11 + 0.004 * b, z], space: 'body', point: 'grip', elbow: [0.8, -0.6, -0.5] });
+      p.grip('R', { up, fwd: [0, -lean, 1] });
+      // (the left fist is across the body on the same pole: the same place to the figure's right, higher and as far on as the pole leans)
+      p.reach('L', { at: [-x, -0.11 + rise + 0.004 * b, z + lean * rise], space: 'body', point: 'grip', elbow: [0.9, -0.4, -0.2] });
+      p.grip('L', { up, fwd: [0, -lean, 1] });
+      p.fingers('R', 1);
+      p.fingers('L', 1);
+    },
+  },
+
   Toast: {
     label: 'Raise a cup',
     group: 'Talk',
