@@ -168,3 +168,25 @@ reg({
   },
   spots: () => ({ foot: [0, 0, 0.27], up: [0, 0, -1] }),
 });
+
+reg({
+  id: 'weldtorch',
+  label: 'Welding torch',
+  about: 'A gas torch for welding and cutting: a ribbed grip in the fist under two valve wheels, two brass tubes out past the thumb to a head that turns to the grip\'s +Z, the flame 24 cm from the fist and 9 cm off its line; two hoses leave the butt. The flame is a mesh of its own (`weldtorch_glow`; out on a torch at `torn`). `Weld` (preferred).',
+  kind: 'tool',
+  ages: ['modern', 'wasteland', 'scifi'],
+  channels: { main: { label: 'Grip & hoses', color: '#2a2d33', kind: 'plastic' }, trim: { label: 'Tubes & head', color: '#b79a54', kind: 'metal' }, valve: { label: 'Valve wheels', color: '#a83a2a', kind: 'plastic' }, glow: { label: 'Flame', color: '#7fd0ff', kind: 'glow' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.013 * hand, v = ([x, y, z]: number[]) => new Vector3(x, y, z);
+    rod(m('main'), sk, r, -0.06, 0.06, { segs: 8 });
+    for (const y of [-0.035, 0, 0.035]) rod(m('main'), sk, r + 0.002, y - 0.004, y + 0.004, { segs: 8 });
+    box(m('trim'), xf([0, 0.072, 0]), [0.036, 0.022, 0.024], sk);
+    for (const s of [-1, 1]) cyl(m('valve'), xf([s * 0.025, 0.072, 0], [0, 0, 90 * DEG]), 0.012, 0.012, 0.007, sk, 8);
+    for (const x of [-0.009, 0.009]) rod(m('trim'), sk, 0.0065, 0.08, 0.2, { x, segs: 6 });
+    // the head, where the tubes meet and turn to the nozzle
+    sweep(m('trim'), [[0, 0.195, 0], [0, 0.225, 0.006], [0, 0.238, 0.028], [0, 0.24, 0.056]].map(v), (f) => 0.013 - 0.004 * f, sk, { cols: 6, caps: true });
+    if (worn < 3) sweep(m('glow'), [[0, 0.24, 0.056], [0, 0.24, 0.08], [0, 0.24, 0.13]].map(v), (f) => 0.011 * (1 - 0.85 * f), sk, { cols: 6, caps: true });
+    for (const x of [-0.006, 0.006]) sweep(m('main'), [[x, -0.058, 0], [x, -0.1, -0.006], [x * 2.5, -0.15, -0.032]].map(v), 0.0048, sk, { cols: 5, caps: true });
+  },
+});

@@ -2052,6 +2052,43 @@ registerPart({
 });
 
 registerPart({
+  id: 'weldmask',
+  slot: 'mask',
+  label: 'Welding mask',
+  about: 'A welder\'s mask down over the whole face: a deep hard shield from the brow to under the chin with a small dark window before the eyes, hung on a band round the head by a pivot at each temple. A welder, a scrapper, a shipyard.',
+  walks: ['labourer', 'rogue'],
+  themes: ['modern', 'wasteland', 'scifi'],
+  tags: ['rigid', 'eyes'],
+  channels: { main: { label: 'Shield', color: '#3b3f45', kind: 'plastic' }, glass: { label: 'Window', color: '#16261f', kind: 'glass' }, frame: { label: 'Window frame & pivots', color: '#8a8f94', kind: 'metal' }, strap: { label: 'Head band', color: '#2b2622', kind: 'leather' } },
+  build(c) {
+    const hs = c.d.hs, head = c.t.head, hd = c.rigid('Head'), nose = noseClear(c);
+    const te = head.m('eyes'), W = 1.18, arc: [number, number] = [FRONT - W, FRONT + W], dth = (th: number) => Math.abs(th - FRONT) / W;
+    const tTop = Math.min(0.8, head.m('hatLine') + 0.04);
+    const top = (th: number) => tTop - 0.05 * Math.pow(dth(th), 2.4);
+    // a burnt-through corner on a torn one
+    const bot = (th: number) => 0.0 + 0.1 * Math.pow(dth(th), 2.6) + (c.torn ? 0.16 * near(th, FRONT + 0.7, 0.45) : 0);
+    // a shield, not a face: it stands off the nose in one flat curve, with a crease down its middle
+    const off: Gap = (th, t) => Math.max(0.014 * hs + 1.05 * nose(th, t) + 0.01 * hs * near(th, FRONT, 0.5), hairOffsetAt(c, t, th) + 0.004 * hs);
+    c.loft('main', 'head', { from: bot, to: top, theta: arc, steps: 16, cols: 40, lipStart: 0.005, lipEnd: 0.005, offset: (_k, th, t) => off(th, t) });
+    // the window and its frame; three rivets under it
+    c.loft('frame', 'head', { from: te - 0.075, to: te + 0.075, theta: [FRONT - 0.56, FRONT + 0.56], steps: 3, cols: 12, lipStart: 0.002, lipEnd: 0.002, offset: (_k, th, t) => off(th, t) + 0.0028 * hs });
+    c.loft('glass', 'head', { from: te - 0.05, to: te + 0.05, theta: [FRONT - 0.46, FRONT + 0.46], steps: 2, cols: 10, offset: (_k, th, t) => off(th, t) + 0.0046 * hs });
+    for (const a of [-0.4, 0, 0.4]) {
+      const o = onHead(c, te - 0.13, FRONT + a, 0);
+      B.stud(c.m('frame'), o.p.addScaledVector(o.n, off(FRONT + a, te - 0.13) + 0.0008), o.n, 0.0045 * hs, hd);
+    }
+    // the band round the head, and the pivot at each temple
+    const e = head.m('ears');
+    crownStrap(c, 'strap', tTop - 0.03, e + 0.14, 0.0075, 0.0028);
+    for (const sgn of [1, -1]) {
+      headStrap(c, 'strap', [[te + 0.06, sideTh(sgn, 62)], [e + 0.13, sideTh(sgn, 92)], [e + 0.14, sideTh(sgn, 135)], [e + 0.13, sideTh(sgn, 180)]], 0.009, 0.003);
+      const th = sideTh(sgn, 64), o = onHead(c, te + 0.06, th, 0);
+      B.stud(c.m('frame'), o.p.addScaledVector(o.n, off(th, te + 0.06) + 0.001), o.n, 0.0085 * hs, hd);
+    }
+  },
+});
+
+registerPart({
   id: 'hockey',
   slot: 'mask',
   label: 'Goalie mask',
@@ -3803,6 +3840,15 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#c98f62', hair: '#c9a05a', eyes: '#3a6a7a' },
     face: { brows: 'thin', mouth: 'smile', stubble: 'light' },
     parts: { hair: 'long', top: 'wetsuit', bottom: 'wetsuit', neck: 'toothnecklace' },
+  },
+  // can join anything to anything, and has the scars to say so
+  Welder: {
+    features: 'square',
+    build: 'heavy',
+    colors: { skin: '#b98a62', hair: '#2a2420', eyes: '#3a2a1c' },
+    face: { brows: 'thick', mouth: 'neutral', stubble: 'heavy' },
+    condition: 'worn',
+    parts: { hair: 'buzz', mask: 'weldmask', top: 'coverall', bottom: 'coverall', boots: 'workboots', gloves: 'work', harness: 'smithapron' },
   },
   // lifts the anvil twice nightly, three times on Saturdays
   Strongman: {

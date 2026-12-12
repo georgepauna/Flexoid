@@ -627,6 +627,34 @@ export const CHORES: Record<string, ClipDef> = {
     })(),
   },
 
+  Weld: {
+    label: 'Weld',
+    group: 'Work',
+    duration: 5,
+    loop: true,
+    fn: (() => {
+      // bent over a bench with the work 0.9 m up and 0.44 m ahead: one hand flat on it, the torch taken slowly along
+      // the seam from left to right with a small weave; then it is lifted clear, the head comes up to look, and it goes back
+      const run = curve([[0, 0], [0.06, 0], [0.68, 1], [0.8, 1], [0.94, 0.1], [1, 0]], true);
+      const lift = curve([[0, 0.15], [0.06, 0], [0.68, 0], [0.76, 1], [0.86, 1], [0.96, 0.3], [1, 0.15]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const k = run(u), up = clamp(lift(u), 0, 1), w = (1 - up) * Math.sin(u * TAU * 11), dy = tableAt(p.work), big = bent(p, -dy);
+        p.hips(0.02 - 0.03 * k, -0.05 - 0.03 * Math.max(0, big), -0.03 - 0.02 * big, 8 - 3 * up + 3 * big, 3 - 6 * k, 0);
+        weigh(p, lerp(0.2, -0.15, k));
+        p.spine(16 - 8 * up + 8 * big, 4 - 8 * k, 0);
+        p.head(18 - 14 * up, 6 - 12 * k, 0);
+        p.arm('L', { ...REST, wrist: [-50, 0, 0], shrug: 4 });
+        p.reach('L', { at: at('L', [0.26, 0.93 + dy, 0.4], p.size), space: 'world', point: 'grip', elbow: [0.9, -0.5, -0.3], roll: -85 });
+        p.arm('R', { ...REST, shrug: 3 + 2 * up });
+        p.reach('R', { at: at('R', [0.08 - 0.26 * k + 0.006 * w, 1.07 + dy + 0.09 * up, 0.24 + 0.006 * Math.cos(u * TAU * 11) * (1 - up) - 0.04 * up], p.size), space: 'world', point: 'grip', elbow: [0.8, -0.6, -0.4], roll: -20 });
+        p.grip('R', { up: [0.12, -0.28 + 0.3 * up, 0.95], fwd: [0, -0.95, -0.28] });
+        p.fingers('R', 1).fingers('L', 0.1);
+        p.foot('L', { x: 0.12, z: 0.08, yaw: 14 });
+        p.foot('R', { x: -0.12, z: -0.06, yaw: 18 });
+      };
+    })(),
+  },
+
   Wipe: {
     label: 'Wipe',
     group: 'Work',
