@@ -20,7 +20,7 @@ reg({
   label: 'Sword',
   about: 'A straight one-handed sword with a cross guard: the hilt in the fist, 73 cm of blade out past the thumb, its edges to the grip\'s +Z and -Z. `Attack`, `Slash`, `Stab`.',
   kind: 'weapon',
-  ages: ['historic', 'wasteland'],
+  ages: ['ancient', 'historic', 'wasteland'],
   channels: { blade: { label: 'Blade', color: '#c3cace', kind: 'metal' }, fuller: { label: 'Fuller', color: '#7d868c', kind: 'metal' }, hilt: { label: 'Guard & pommel', color: '#a8873f', kind: 'metal' }, grip: { label: 'Grip', color: '#4a2f22', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -170,7 +170,7 @@ reg({
   label: 'Mace',
   about: 'A flanged mace: an iron head of six flanges 46 cm out past the thumb on a banded wooden haft, a lanyard ring at its butt. `Attack` (preferred).',
   kind: 'weapon',
-  ages: ['historic'],
+  ages: ['ancient', 'historic'],
   channels: { handle: { label: 'Haft', color: '#6e4a2a', kind: 'plastic' }, head: { label: 'Head', color: '#565b61', kind: 'metal' }, trim: { label: 'Bands', color: '#9aa1a6', kind: 'metal' }, grip: { label: 'Grip', color: '#3f2c20', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -208,7 +208,7 @@ reg({
   label: 'Dagger',
   about: 'A double-edged dagger with a short cross: 24 cm of blade out past the thumb, its edges to the grip\'s +Z and -Z. `Stab`, `Slash`, `Attack` (preferred).',
   kind: 'weapon',
-  ages: ['historic', 'wasteland'],
+  ages: ['ancient', 'historic', 'wasteland'],
   channels: { blade: { label: 'Blade', color: '#c3cace', kind: 'metal' }, hilt: { label: 'Guard & pommel', color: '#8d9399', kind: 'metal' }, grip: { label: 'Grip', color: '#3f2c20', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -324,7 +324,7 @@ reg({
   label: 'Spear',
   about: 'A spear 2.2 m long: an ash shaft held a third of the way up, a leaf blade on a socket 1.5 m out past the thumb, an iron shoe on its butt. `SpearThrust` (preferred), `Stab`.',
   kind: 'weapon',
-  ages: ['historic', 'wasteland'],
+  ages: ['ancient', 'historic', 'wasteland'],
   channels: { handle: { label: 'Shaft', color: '#8a6b47', kind: 'plastic' }, blade: { label: 'Blade', color: '#c3cace', kind: 'metal' }, trim: { label: 'Socket & shoe', color: '#6f767c', kind: 'metal' }, grip: { label: 'Binding', color: '#4a2f22', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -346,7 +346,7 @@ reg({
   label: 'Quarterstaff',
   about: 'A quarterstaff 1.9 m long, shod with iron at both ends and bound where the hands go, held a third of the way up. `SpearThrust`.',
   kind: 'weapon',
-  ages: ['historic', 'wasteland'],
+  ages: ['ancient', 'historic', 'wasteland'],
   channels: { handle: { label: 'Staff', color: '#7a5a38', kind: 'plastic' }, trim: { label: 'Shoes', color: '#6f767c', kind: 'metal' }, grip: { label: 'Binding', color: '#4a2f22', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -363,7 +363,7 @@ reg({
   label: 'Round shield',
   about: 'A round shield of planks 76 cm across, rimmed in hide with an iron boss, painted in quarters: held by the bar behind the boss, the board before the back of the hand (+Z). `ShieldGuard` (preferred), `ShieldBlock`.',
   kind: 'weapon',
-  ages: ['historic', 'wasteland'],
+  ages: ['ancient', 'historic', 'wasteland'],
   channels: { main: { label: 'Board', color: '#8a6b47', kind: 'plastic' }, paint: { label: 'Quarters', color: '#9c3b2e', kind: 'plastic' }, trim: { label: 'Rim', color: '#4a3020', kind: 'leather' }, metal: { label: 'Boss & bar', color: '#8d9499', kind: 'metal' }, handle: { label: 'Grip', color: '#3f2c20', kind: 'leather' } },
   grip: 'handle',
   wide: true,

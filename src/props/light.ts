@@ -13,7 +13,7 @@ reg({
   label: 'Torch',
   about: 'A burning torch: a wooden stave with a head of pitch-soaked rag bound in wire, the flame 30 to 50 cm out past the thumb. `HoldTorch` (preferred); a club at need.',
   kind: 'light',
-  ages: ['historic', 'wasteland'],
+  ages: ['ancient', 'historic', 'wasteland'],
   channels: { handle: { label: 'Stave', color: '#6e4a2a', kind: 'plastic' }, wrap: { label: 'Rag', color: '#2c2622', kind: 'cloth' }, trim: { label: 'Binding', color: '#7d7468', kind: 'metal' }, glow: { label: 'Flame', color: '#ffb03a', kind: 'glow' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {

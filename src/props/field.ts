@@ -155,7 +155,7 @@ reg({
   label: 'Pitchfork',
   about: 'A hay fork of a metre with three long tines, held by the crossbar at its top as the spade is: hay, straw, dung. `Dig`.',
   kind: 'tool',
-  ages: ['historic', 'modern', 'wasteland'],
+  ages: ['ancient', 'historic', 'modern', 'wasteland'],
   channels: { handle: { label: 'Shaft', color: '#a57a45', kind: 'plastic' }, blade: { label: 'Tines', color: '#6f767c', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -217,7 +217,7 @@ reg({
   label: 'Scythe',
   about: 'A scythe: a snath of 1.4 m held at its top, a peg lower down for the other hand, and a long curved blade at its heel that lies along the ground to +X of the grip, the way the stroke goes. `Mow` (preferred).',
   kind: 'tool',
-  ages: ['historic', 'wasteland'],
+  ages: ['ancient', 'historic', 'wasteland'],
   channels: { handle: { label: 'Snath', color: '#8a6b47', kind: 'plastic' }, blade: { label: 'Blade', color: '#aeb6bb', kind: 'metal' }, trim: { label: 'Ring', color: '#565b61', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -240,7 +240,7 @@ reg({
   label: 'Sickle',
   about: 'A reaping sickle: a short wooden handle and a hooked blade that opens to -Z of the grip, its edge inside the hook. `Slash`, `Attack`.',
   kind: 'tool',
-  ages: ['historic', 'wasteland'],
+  ages: ['ancient', 'historic', 'wasteland'],
   channels: { handle: { label: 'Handle', color: '#6e4a2a', kind: 'plastic' }, blade: { label: 'Blade', color: '#aeb6bb', kind: 'metal' }, trim: { label: 'Ferrule', color: '#565b61', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {

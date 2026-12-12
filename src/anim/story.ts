@@ -1041,6 +1041,31 @@ export const STORY: Record<string, ClipDef> = {
     },
   },
 
+  Strum: {
+    label: 'Play the lyre',
+    group: 'Act',
+    duration: 4,
+    loop: true,
+    fn: (p, _t, u) => {
+      // the lyre upright against the left of the chest, held by its nearer arm; the right hand comes across to the
+      // strings and plucks them, four to the bar, while the body sways to the slow beat and the head leans to listen
+      stand(p);
+      const sway = sin(u * TAU), beat = sin(u * TAU * 4), half = sin(u * TAU * 2);
+      p.hips(0.012 * sway, -0.02, 0, 0, 3 * sway, 0);
+      weigh(p, 0.3 * sway);
+      p.spine(2 + 0.5 * half, -4 + 3 * sway, 2 * sway);
+      p.head(6 + 1.5 * half, 14 - 6 * sway, 5);
+      p.arm('L', { ...REST, shrug: 4 });
+      p.reach('L', { at: [0.2, -0.04 + 0.004 * half, 0.29], space: 'body', point: 'grip', along: [-0.12, 1, 0.1], elbow: [0.7, -1, -0.2] });
+      p.grip('L', { up: [-0.1, 1, 0.12], fwd: [1, 0.1, 0.35] });
+      p.fingers('L', 1);
+      // the plucking hand travels down the strings and back, the fingers curling at each note
+      p.arm('R', { ...REST, shrug: 2 });
+      p.reach('R', { at: [-0.07 + 0.014 * half, -0.1 + 0.035 * sin(u * TAU * 2 - 0.5), 0.365], space: 'body', elbow: [0.6, -1, 0.1], roll: 20 });
+      p.fingers('R', 0.45 + 0.25 * beat);
+    },
+  },
+
   Umbrella: {
     label: 'Under an umbrella',
     group: 'Act',

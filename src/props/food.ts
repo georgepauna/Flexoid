@@ -88,7 +88,7 @@ reg({
   label: 'Waterskin',
   about: 'A leather waterskin with a horn mouth and a stopper on a thong, held by its neck: its mouth 10 cm out past the thumb, its belly under the fist. `Swig` (preferred).',
   kind: 'vessel',
-  ages: ['historic', 'wasteland'],
+  ages: ['ancient', 'historic', 'wasteland'],
   channels: { main: { label: 'Skin', color: '#7a5230', kind: 'leather' }, trim: { label: 'Seam & thong', color: '#3f2c20', kind: 'leather' }, mouth: { label: 'Mouth & stopper', color: '#d8cfae', kind: 'plastic' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
