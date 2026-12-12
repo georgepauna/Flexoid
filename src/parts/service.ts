@@ -3,7 +3,7 @@ import { Skin } from '../core/bones';
 import { sweep } from '../core/builder';
 import { Vector3 } from 'three';
 import { Ctx, themed } from './types';
-import { BACK, band, creases, finer, FRONT, INK, LAYER, near, patch, piping, ridge, seatCover, legCover, strokes, topEase, torsoEase, trouserLegs } from './util';
+import { BACK, band, creases, finer, FRONT, INK, LAYER, near, patch, piping, ridge, rivets, seatCover, legCover, strokes, topEase, torsoEase, trouserLegs } from './util';
 import { armCover, bodyLines, cuffs, Fit, fitted, fittedSleeves, Line, torsoCover } from './tops';
 import { legLines, Off, outer, tailoring } from './bottoms';
 import { BREAST_POCKETS, breastPocket, SEAT_POCKETS } from './pockets';
@@ -12,6 +12,7 @@ import { onTorso, ribbon, torsoSkin } from './back';
 import { topGap } from './capes';
 import { plate, pouch } from './gear';
 import * as H from './hats';
+import { fromFront } from './hair';
 
 const registerPart = themed('modern');
 
@@ -253,6 +254,37 @@ registerPart({
     });
     if (!c.torn) H.hoop(c, 'badge', t0 + 0.035, t0 + 0.2, GAP + 0.003, 0.004, 6, [FRONT - 0.3, FRONT + 0.3]);
     if (!c.ragged) H.hoop(c, 'flap', t0 - 0.3, t0 + 0.005, GAP - 0.004 * hs, 0.003, 18, [BACK - 1.25, BACK + 1.25]);
+  },
+});
+
+registerPart({
+  id: 'riothelmet',
+  slot: 'hat',
+  label: 'Riot helmet',
+  about: 'A public-order helmet: a deep round shell with a thick rim and a flat rib over the crown, a clear visor on two pivots that comes down past the chin, and a padded guard over the nape of the neck.',
+  walks: ['guard'],
+  themes: ['modern', 'scifi'],
+  channels: { main: { label: 'Shell', color: '#20242c', kind: 'plastic' }, visor: { label: 'Visor', color: '#bfd6e0', kind: 'glass', opacity: 0.3 }, flap: { label: 'Nape guard', color: '#15181d' }, metal: { label: 'Pivots', color: '#8d9499', kind: 'metal' } },
+  hat: { hair: 'tuck' },
+  build(c) {
+    const hs = c.d.hs, hd = c.rigid('Head');
+    const t0 = H.lineOf(c) - 0.05;
+    const GAP = H.gapOf(c, t0) + 0.011 * hs;
+    H.dome(c, 'main', t0, GAP, undefined, 36, 16);
+    H.hoop(c, 'main', t0 - 0.012, t0 + 0.03, GAP + 0.002, 0.005, 36);
+    sweep(c.m('main'), H.overTop(c, t0 + 0.07, t0 + 0.07, GAP + 0.001, 14), (): [number, number] => [0.02 * hs, 0.005 * hs], hd, { cols: 6, up: new Vector3(1, 0, 0), caps: true });
+    if (!c.ragged) H.hoop(c, 'flap', t0 - 0.3, t0 + 0.005, GAP - 0.004 * hs, 0.006, 18, [BACK - 1.3, BACK + 1.3]);
+    // the visor: round the face from pivot to pivot, standing well off the nose, down past the chin (gone from a torn helmet)
+    const span = 82, near0 = GAP + 0.005 * hs;
+    if (!c.torn) c.loft('visor', 'head', {
+      from: (th) => 0.04 + 0.3 * smoothstep(50, span, fromFront(th)) ** 1.5,
+      to: t0 + 0.024,
+      theta: [FRONT - span * DEG, FRONT + span * DEG],
+      steps: 9,
+      cols: 40,
+      offset: (_k, th) => lerp(near0, Math.max(near0, 0.062 * hs), Math.cos((Math.min(fromFront(th), span) / span) * 90 * DEG) ** 0.7),
+    });
+    rivets(c, 'metal', 'head', t0 + 0.012, [FRONT - span * DEG, FRONT + span * DEG], GAP + 0.008 * hs, 0.01 * hs);
   },
 });
 
