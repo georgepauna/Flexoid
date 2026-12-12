@@ -9,8 +9,8 @@ const W: Theme = 'wasteland';
 
 /** Where the core catalogue belongs. Hair, beards, underwear and mends go anywhere and are left out. */
 const CORE: Partial<Record<SlotId, Record<string, Theme[]>>> = {
-  hat: { cap: [M, W], beanie: [M, W], beret: [M], tophat: [H, M], cowboy: [H, M, W], wizard: [H], straw: [H, M, W], crown: [H], knight: [H], viking: [H], headband: [M, W], party: [M], catears: [M], goggles: [H, W, S] },
-  glasses: { round: [H, M], square: [M], aviator: [M, W], shades: [M, S], visor: [M, S], monocle: [H], goggles: [H, W, S], eyepatch: [H, W] },
+  hat: { cap: [M, W], beanie: [M, W], beret: [M], tophat: [H, M], cowboy: [H, M, W], wizard: [H], straw: [H, M, W], crown: [H], knight: [H], viking: [H], headband: [M, W], party: [M], catears: [M], goggles: [H, W, S], campaignhat: [H, M], flyingcap: [H, M, W] },
+  glasses: { round: [H, M], square: [M], aviator: [M, W], shades: [M, S], visor: [M, S], monocle: [H], goggles: [H, M, W, S], eyepatch: [H, W] },
   top: { tee: [M, W], longsleeve: [M, W, S], tank: [M, W], crop: [M], hoodie: [M], jacket: [M, W], vest: [H, M, W], coat: [H, M, W], plate: [H], robe: [H], tunic: [H], dress: [H, M] },
   bottom: { shorts: [M, W], jeans: [M, W], cargo: [M, W, S], skirt: [M], longskirt: [H, M], plate: [H] },
   boots: { sneakers: [M], ankle: [H, M], tall: [H, M, W], combat: [M, W, S], cowboy: [H, M, W], sandals: [H, M], plate: [H], fur: [H], elf: [H] },

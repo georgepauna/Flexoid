@@ -481,6 +481,69 @@ registerPart({
 // ---- helmets and regalia --------------------------------------------------------
 
 registerPart({
+  id: 'campaignhat',
+  slot: 'hat',
+  label: 'Campaign hat',
+  about: 'A stiff felt hat with a dead flat brim and a tall crown pinched in four dents to a peak, a leather band round it with a buckle in front: a park ranger, a drill sergeant, a mounted constable, a scout leader.',
+  walks: ['guard', 'traveller'],
+  channels: { main: { label: 'Felt', color: '#8a7350', kind: 'felt' }, band: { label: 'Hat band', color: '#3b2a1e', kind: 'leather' }, buckle: { label: 'Buckle', color: '#c2a04a', kind: 'metal' } },
+  hat: { hair: 'tuck' },
+  build(c) {
+    const hs = c.d.hs, GAP = gapOf(c, lineOf(c)), m = bandFrame(c, lineOf(c), GAP, { tilt: -3 }), hd = c.rigid('Head');
+    // (an old one has lost its stiffening: the brim waves)
+    brim(c, m, { r1: 1.82, y: () => 0.001, n: 6, sweat: 'band', warp: c.ragged ? (p, a) => void (p.y += 0.016 * Math.sin(a * 3 + 1) * clamp((Math.hypot(p.x, p.z) - 1) / 0.8, 0, 1) ** 2) : undefined });
+    // the crown: four dents between front, back and sides, deeper the higher, the top a small peak
+    const H = 0.165;
+    lathe(c.m('main'), [[1.02, 0.002], [1.0, 0.04], [0.9, 0.085], [0.66, 0.122], [0.36, 0.148], [0.12, H - 0.004], [0, H]], m, hd, {
+      cols: 40,
+      warp: (p, a) => {
+        const k = smoothstep(0.035, 0.125, p.y) * (1 - smoothstep(0.15, H, p.y)), dent = Math.pow(Math.abs(Math.sin(2 * a)), 2.2);
+        p.x *= 1 - 0.36 * k * dent; p.z *= 1 - 0.36 * k * dent;
+      },
+    });
+    lathe(c.m('band'), [[1.024, 0.004], [1.032, 0.006], [1.028, 0.026], [1.014, 0.028]], m, hd, { cols: 36 });
+    const b = new Vector3(0, 0.016, 1.036).applyMatrix4(m);
+    if (!c.torn) box(c.m('buckle'), new Matrix4().makeTranslation(b.x, b.y, b.z), [0.016 * hs, 0.013 * hs, 0.004 * hs], hd);
+  },
+});
+
+registerPart({
+  id: 'flyingcap',
+  slot: 'hat',
+  label: 'Flying helmet',
+  about: 'A leather flying helmet: close over the skull in four panels with a seam down the middle, flaps down over the ears, and a strap under the chin with a buckle at one cheek. An aviator in an open cockpit, a racing driver, a motorcycle despatch rider.',
+  walks: ['traveller', 'guard'],
+  channels: { main: { label: 'Leather', color: '#6a4a30', kind: 'leather' }, band: { label: 'Strap & lining', color: '#3a2a1e', kind: 'leather' }, buckle: { label: 'Buckle', color: '#b9b4a8', kind: 'metal' } },
+  hat: { hair: 'hide', hidesEars: true },
+  build(c) {
+    const hs = c.d.hs, hd = c.rigid('Head'), t0 = lineOf(c) - 0.035, GAP = gapOf(c, t0), m = bandFrame(c, t0, GAP, { tilt: -10 });
+    dome(c, 'main', t0, GAP + 0.003 * hs, undefined, 36, 14);
+    // the seam over the top, from brow to nape
+    const P = (x: number, y: number, z: number) => new Vector3(x, y, z).applyMatrix4(m);
+    lathe(c.m('band'), [[1.012, -0.004], [1.022, 0], [1.02, 0.012], [1.008, 0.014]], m, hd, { cols: 36 });
+    // down over the nape between the flaps, close to the skull, and nothing of it in front of the ears
+    const nape = (p: Vector3) => {
+      const r = Math.hypot(p.x, p.z), k = smoothstep(-0.5, 0.0, p.z / r);
+      p.y = lerp(p.y, 0.004, k);
+    };
+    lathe(c.m('main'), [[0.9, -0.1], [0.93, -0.092], [1.0, -0.05], [1.016, 0.006]], m, hd, { cols: 36, warp: nape });
+    // the flaps: down over each ear to the jaw, lower behind than before
+    for (const s of [1, -1]) {
+      ball(c.m('main'), new Matrix4().makeBasis(new Vector3(s, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, s)).setPosition(P(s * 1.0, -0.05, -0.12)).scale(new Vector3(0.012 * hs, 0.068 * hs, 0.058 * hs)), hd, { rows: 6, cols: 10 });
+      ball(c.m('band'), new Matrix4().makeBasis(new Vector3(s, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, s)).setPosition(P(s * 1.06, -0.045, -0.1)).scale(new Vector3(0.006 * hs, 0.02 * hs, 0.02 * hs)), hd, { rows: 4, cols: 8 });
+    }
+    if (c.torn) return;
+    // the strap from flap to flap under the chin (undone and hanging on a ragged one)
+    if (c.ragged) for (const s of [1, -1]) sweep(c.m('band'), [P(s * 1.0, -0.1, -0.06), P(s * 1.02, -0.16, 0.0), P(s * 1.0, -0.2, 0.06)], () => [0.007 * hs, 0.0016 * hs], hd, { cols: 4 });
+    else {
+      sweep(c.m('band'), [P(1.0, -0.1, -0.06), P(0.9, -0.17, 0.12), P(0.5, -0.225, 0.36), P(0, -0.24, 0.44), P(-0.5, -0.225, 0.36), P(-0.9, -0.17, 0.12), P(-1.0, -0.1, -0.06)], () => [0.007 * hs, 0.0016 * hs], hd, { cols: 4 });
+      const b = P(0.93, -0.16, 0.1);
+      box(c.m('buckle'), new Matrix4().makeTranslation(b.x, b.y, b.z), [0.005 * hs, 0.012 * hs, 0.012 * hs], hd);
+    }
+  },
+});
+
+registerPart({
   id: 'crown',
   slot: 'hat',
   label: 'Crown',
