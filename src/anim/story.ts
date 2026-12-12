@@ -1782,6 +1782,107 @@ export const STORY: Record<string, ClipDef> = {
     })(),
   },
 
+  Pet: {
+    label: 'Pet an animal',
+    group: 'Act',
+    duration: 4,
+    loop: false,
+    fn: (() => {
+      // a dog or a goat at the knee: the knees give and the back rounds down to it, the left hand goes to the thigh to
+      // carry the trunk, and the right strokes it three times along the back of its neck
+      const down = curve([[0, 0], [0.2, -0.04], [0.9, 1.03], [1.1, 1], [3.0, 1], [3.7, -0.02], [4, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const c = clamp(down(t), 0, 1), lead = clamp(down(t + 0.08), 0, 1), after = clamp(down(t - 0.1), 0, 1);
+        const ph = clamp((t - 1.05) / 1.95, 0, 0.999) * 3, f = ph - Math.floor(ph);
+        const stroke = c * (smoothstep(0, 0.7, f) - smoothstep(0.7, 1, f)), lift = c * (f > 0.7 ? sin((Math.PI * (f - 0.7)) / 0.3) : 0);
+        p.hips(0, -0.15 * lead, -0.07 * lead, 14 * lead, 0, 0);
+        p.spine(20 * c + 2 * stroke, 0, 0);
+        p.head(4 * after, 0, 0);
+        p.arm('L', { ...REST });
+        // (the places are told from the chest, which is tipped well forward by then)
+        p.reach('L', { at: [0.13, -0.38, 0.22], space: 'body', elbow: [1, -0.5, -0.3], roll: -20, mix: after });
+        p.arm('R', { ...REST, shrug: 3 * c });
+        p.reach('R', { at: [-0.08 + 0.17 * stroke, -0.17 + 0.03 * lift, 0.54 - 0.03 * stroke], space: 'body', elbow: [0.8, -1, -0.2], roll: -60, mix: c });
+        p.fingers('L', lerp(0.3, 0.2, after)).fingers('R', lerp(0.3, 0.18 + 0.1 * stroke, c));
+      };
+    })(),
+  },
+
+  Haggle: {
+    label: 'Haggle',
+    group: 'Talk',
+    duration: 4.8,
+    loop: true,
+    fn: (p, _t, u) => {
+      // the two palms weigh the price against the goods, up and down by turns; then the head goes from side to side, a
+      // hand is flung out at the absurdity of it, and the weighing begins again
+      stand(p);
+      const fling = pulse(u, 0.5, 0.6, 0.74, 0.9), lead = pulse(u + 0.015, 0.5, 0.6, 0.74, 0.9);
+      const s = sin(u * TAU * 2) * (1 - 0.8 * fling), no = fling * sin((u - 0.55) * TAU * 7);
+      p.hips(0.012 * s, -0.02, 0, 1, 2 * s - 4 * lead, 0);
+      weigh(p, 0.3 * s);
+      p.spine(2 + 3 * lead, 3 * s - 5 * lead, -2 * s);
+      p.head(2 - 4 * fling, 9 * no, 5 * s);
+      for (const [side, sg] of [['L', 1], ['R', -1]] as const) {
+        p.arm(side, { ...REST, shrug: 4 + 5 * fling });
+        p.reach(side, { at: [0.17, -0.17 + 0.05 * sg * s, 0.27], space: 'body', elbow: [0.8, -1, -0.1], roll: 75 });
+      }
+      p.reachOver('R', { at: [0.42, -0.1, 0.16], space: 'body', elbow: [0.8, -1, -0.2], roll: 80, mix: fling });
+      p.fingers('both', 0.2);
+    },
+  },
+
+  Lecture: {
+    label: 'Lecture',
+    group: 'Talk',
+    duration: 6,
+    loop: true,
+    fn: (() => {
+      // one hand behind the back, the other with a finger up that beats on each point made; half-way the hand opens and
+      // is offered to the room, and the trunk turns with it to the other half of them
+      const up = curve([[0, 1], [0.38, 1], [0.5, 0], [0.82, 0], [0.94, 1]], true);
+      return (p: Pose, _t: number, u: number) => {
+        stand(p);
+        const f = clamp(up(u), 0, 1), open = 1 - f, lead = 1 - clamp(up(u + 0.012), 0, 1), beat = sin(u * TAU * 5), sway = sin(u * TAU);
+        p.hips(0.01 * sway, -0.015, 0, 0, 5 * sway - 5 * lead, 0);
+        weigh(p, 0.25 * sway);
+        p.spine(1 + 2 * open, 5 * sway - 7 * open, 0);
+        p.head(-2 + 2.5 * beat * f, 7 * sway - 9 * open, 0);
+        p.arm('L', { ...REST });
+        p.reach('L', { at: [0.07, -0.36, -0.13], space: 'body', elbow: [1, -0.4, -0.6], roll: -40 });
+        p.fingers('L', 0.5);
+        p.arm('R', { ...REST, shrug: 3 });
+        p.reach('R', { at: [lerp(0.36, 0.2, f), lerp(-0.12, 0.12 + 0.025 * beat, f), lerp(0.3, 0.26, f)], space: 'body', elbow: [0.7, -1, 0], roll: lerp(75, 0, f) });
+        p.fingers('R', lerp(0.15, 1, f), lerp(0.15, 0, f));
+      };
+    })(),
+  },
+
+  Deal: {
+    label: 'Deal cards',
+    group: 'Act',
+    duration: 1.3,
+    loop: true,
+    fn: (p, _t, u) => {
+      // the deck on the palm before the belly (the right, as every clip with one loose thing has it: with the deck in the
+      // left it plays the other way round); the other hand takes the top card by its edge and a turn of the wrist sends
+      // it out over the table, and the eyes go to the player it is for
+      stand(p);
+      const out = pulse(u, 0.18, 0.5, 0.56, 0.86), flick = pulse(u, 0.34, 0.5, 0.56, 0.7), lead = pulse(u + 0.04, 0.18, 0.5, 0.56, 0.86);
+      p.hips(0, -0.02, 0, 1, 3 * lead, 0);
+      p.spine(5, 4 * out, 0);
+      p.head(9 - 5 * out, 10 * out, 0);
+      p.arm('R', { ...REST, wrist: [10, 0, 0] });
+      p.reach('R', { at: [0.07, -0.16, 0.27], elbow: [0.6, -1, -0.2], roll: 80 });
+      p.fingers('R', 0.3, null, -0.6);
+      p.grip('R', { up: [-1, 0, 0], fwd: [0, 0, 1] });
+      p.arm('L', { ...REST });
+      p.reach('L', { at: [lerp(0.02, 0.16, out), lerp(-0.1, -0.08, out), lerp(0.31, 0.53, out)], elbow: [0.7, -1, 0], roll: lerp(-50, 0, out) });
+      p.fingers('L', lerp(0.45, 0.15, flick)).hand('L', 1 - flick, 0.6);
+    },
+  },
+
   Strum: {
     label: 'Play the lyre',
     group: 'Act',

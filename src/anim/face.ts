@@ -20,7 +20,7 @@ type When = number | [MarkKind, number?, number?];
 type Row = [When, FaceName, More?];
 type Rows = Row[] & { rounds?: number };
 
-/** A short loop's face takes several rounds of it, so that a walk is not the same glance once a second. Times are in rounds. */
+/** A short loop's face takes several rounds of it, so that a walk is not the same glance once a second. Times are in rounds, also where it takes one round (0.5: half-way through the clip); rows without `over` are in seconds. */
 const over = (rounds: number, ...rows: [number, FaceName, More?][]): Rows => Object.assign(rows as Row[], { rounds });
 
 // where the eyes go: [to the character's left, up], each -1 to 1
@@ -78,8 +78,12 @@ const ROWS: Record<ClipName, Rows> = {
   Knead: over(1, [0, 'focus', { amount: 0.5, look: DOWN, dart: 0 }], [0.3, 'effort', { amount: 0.5, look: DOWN, dart: 0 }], [0.7, 'calm', { look: DOWN }]),
   ScrubFloor: over(1, [0, 'effort', { amount: 0.5, look: DOWN, dart: 0 }], [0.45, 'puff', { amount: 0.6, look: [-0.3, -0.8] }], [0.6, 'tired', { amount: 0.5, look: DOWN }], [0.8, 'effort', { amount: 0.6, look: DOWN, dart: 0 }]),
   CarryTray: over(1, [0, 'calm', { look: [0.3, -0.1] }], [0.3, 'kind', { amount: 0.6, look: [0.6, 0] }], [0.55, 'focus', { amount: 0.4, look: [-0.3, -0.5], dart: 0 }], [0.8, 'smile', { amount: 0.4, look: [-0.5, 0] }]),
-  Grind: over(1, [0, 'focus', { amount: 0.5, look: DOWN, dart: 0 }], [1.2, 'effort', { amount: 0.4, look: DOWN, dart: 0 }], [1.7, 'calm', { look: DOWN }], [2.7, 'effort', { amount: 0.4, look: DOWN, dart: 0 }]),
-  Drum: over(1, [0, 'smile', { amount: 0.5, look: [0.3, 0.1] }], [0.9, 'focus', { amount: 0.5, look: [0.5, -0.2], dart: 0 }], [1.7, 'proud', { amount: 0.5, look: [-0.3, 0.1] }], [2.5, 'peace', { amount: 0.6, ease: 0.3 }]),
+  Pet: [[0, 'curious', { amount: 0.6, look: [-0.2, -0.6] }], [0.5, 'kind', { look: DOWN }], [['reach', 0.2], 'smile', { amount: 0.7, look: DOWN, dart: 0 }], [2.4, 'cheer', { amount: 0.5, look: DOWN }], [3.2, 'kind', { amount: 0.6, look: [-0.2, -0.5] }]],
+  Haggle: over(1, [0, 'curious', { amount: 0.6, talk: true, look: [0.2, 0] }], [0.25, 'smug', { amount: 0.5, talk: true }], [0.5, 'disgust', { amount: 0.6, look: [-0.4, 0.2], dart: 0 }], [0.62, 'shout', { amount: 0.5, talk: true, ease: 0.1 }], [0.86, 'kind', { amount: 0.5, talk: true, look: [0.2, 0] }]),
+  Lecture: over(1, [0, 'focus', { amount: 0.5, talk: true, look: [0.4, 0.1] }], [0.2, 'proud', { amount: 0.5, talk: true, look: [-0.2, 0.1] }], [0.42, 'calm', { look: [0, 0.3] }], [0.52, 'kind', { amount: 0.6, talk: true, look: [-0.5, 0] }], [0.84, 'curious', { amount: 0.5, look: [0.3, 0.1] }]),
+  Deal: over(3, [0, 'focus', { amount: 0.5, look: HAND, dart: 0 }], [0.4, 'calm', { look: [0.6, -0.2] }], [1.0, 'focus', { amount: 0.5, look: HAND, dart: 0 }], [1.4, 'smug', { amount: 0.4, look: [0, -0.1] }], [2.0, 'focus', { amount: 0.5, look: HAND, dart: 0 }], [2.4, 'calm', { look: [0.2, -0.2] }]),
+  Grind: [[0, 'focus', { amount: 0.5, look: DOWN, dart: 0 }], [1.2, 'effort', { amount: 0.4, look: DOWN, dart: 0 }], [1.7, 'calm', { look: DOWN }], [2.7, 'effort', { amount: 0.4, look: DOWN, dart: 0 }]],
+  Drum: [[0, 'smile', { amount: 0.5, look: [0.3, 0.1] }], [0.9, 'focus', { amount: 0.5, look: [0.5, -0.2], dart: 0 }], [1.7, 'proud', { amount: 0.5, look: [-0.3, 0.1] }], [2.5, 'peace', { amount: 0.6, ease: 0.3 }]],
   Photograph: [[0, 'curious', { amount: 0.6, look: [0, 0.1] }], [['reach', -0.3], 'focus', { look: [0, 0], dart: 0 }], [1.6, 'breath', { ease: 0.15, look: [0, 0], dart: 0 }], [2.3, 'smile', { amount: 0.5, look: [0, 0] }], [3.3, 'calm', { look: [0, 0.1] }]],
   BlowHorn: [[0, 'focus', { amount: 0.5, look: [-0.3, -0.4] }], [0.9, 'breath', { ease: 0.15 }], [1.3, 'puff', { ease: 0.08, look: [0, 0.2], dart: 0 }], [2.9, 'breath', { ease: 0.15 }], [3.4, 'proud', { amount: 0.6, look: [0, 0.1] }]],
   PlayPipe: over(1, [0, 'puff', { amount: 0.6, look: [0, -0.4], dart: 0 }], [0.3, 'peace', { amount: 0.7, ease: 0.3 }], [0.6, 'puff', { amount: 0.6, look: [0.4, -0.1] }], [0.85, 'kind', { amount: 0.5, look: [-0.3, -0.3] }]),
@@ -313,9 +317,9 @@ const ROWS: Record<ClipName, Rows> = {
   SpearThrust: blow('effort', 'focus', 'stern'),
   ShieldGuard: over(3, [0, 'wary', FIXED], [0.9, 'focus', FIXED], [1.8, 'stern', { amount: 0.6, dart: 0 }], [2.5, 'wary']),
   ShieldBlock: [[0, 'focus', FIXED], [['struck', -0.05], 'wince', { amount: 0.7, ease: 0.03, blink: true }], [0.3, 'strain', { amount: 0.6 }], [0.6, 'stern']],
-  HoldTorch: over(1, [0, 'wary', { look: [0, -0.1] }], [1.2, 'curious', { look: [0.6, 0], amount: 0.6 }], [2.4, 'focus', { look: [0.4, -0.3], dart: 0 }], [3.3, 'wary', { look: [-0.3, 0], blink: true }], [4.4, 'doubt', { look: [-0.7, 0.1], amount: 0.6 }], [5.3, 'calm', { look: [-0.2, -0.1] }]),
-  Strum: over(1, [0, 'calm', { look: [-0.3, -0.5] }], [1.1, 'focus', { look: [-0.4, -0.6], dart: 0 }], [2.2, 'smile', { amount: 0.5, look: [0.2, 0.1] }], [3.1, 'calm', { look: [0.5, 0.2], blink: true }], [3.7, 'focus', { amount: 0.6, look: [-0.3, -0.5] }]),
-  Umbrella: over(1, [0, 'calm', { look: [0, -0.2] }], [1.4, 'bored', { amount: 0.5, look: [-0.3, -0.3] }], [2.5, 'doubt', { amount: 0.6, look: [-0.3, 0.7] }], [3.6, 'wince', { amount: 0.3, look: [-0.2, 0.8], blink: true }], [4.3, 'calm', { look: [0.1, -0.2] }]),
+  HoldTorch: [[0, 'wary', { look: [0, -0.1] }], [1.2, 'curious', { look: [0.6, 0], amount: 0.6 }], [2.4, 'focus', { look: [0.4, -0.3], dart: 0 }], [3.3, 'wary', { look: [-0.3, 0], blink: true }], [4.4, 'doubt', { look: [-0.7, 0.1], amount: 0.6 }], [5.3, 'calm', { look: [-0.2, -0.1] }]],
+  Strum: [[0, 'calm', { look: [-0.3, -0.5] }], [1.1, 'focus', { look: [-0.4, -0.6], dart: 0 }], [2.2, 'smile', { amount: 0.5, look: [0.2, 0.1] }], [3.1, 'calm', { look: [0.5, 0.2], blink: true }], [3.7, 'focus', { amount: 0.6, look: [-0.3, -0.5] }]],
+  Umbrella: [[0, 'calm', { look: [0, -0.2] }], [1.4, 'bored', { amount: 0.5, look: [-0.3, -0.3] }], [2.5, 'doubt', { amount: 0.6, look: [-0.3, 0.7] }], [3.6, 'wince', { amount: 0.3, look: [-0.2, 0.8], blink: true }], [4.3, 'calm', { look: [0.1, -0.2] }]],
   Smash: [[0, 'angry'], [0.3, 'strain', { ease: 0.15 }], [['strike', -0.15], 'rage', { ease: 0.04 }], [['strike', 0.25], 'puff'], [1.45, 'stern']],
   Parry: [[0, 'focus', FIXED], [['struck', -0.04], 'effort', { amount: 0.7, ease: 0.03, blink: true }], [0.45, 'stern']],
   Uppercut: blow('rage', 'focus', 'smug'),
@@ -380,7 +384,7 @@ export function clipFace(name: ClipName, info: { duration: number; loop: boolean
   if (rounds > 1 && !info.loop) throw new Error(`${name}: only a loop's face can take several rounds`);
   const keys = rows.map(([at, face, more]): FaceKey => {
     let t: number;
-    if (typeof at === 'number') t = rounds > 1 ? at * info.duration : at;
+    if (typeof at === 'number') t = rows.rounds !== undefined ? at * info.duration : at;
     else {
       const mark = (info.marks ?? []).filter((m) => m.kind === at[0])[at[2] ?? 0];
       if (!mark) throw new Error(`${name}: its face waits for a '${at[0]}' the clip does not have`);
