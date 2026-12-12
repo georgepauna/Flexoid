@@ -648,6 +648,47 @@ registerPart({
   covers: (c) => [seatCover(c, c.t.torso.m('belt', 0.035)), ...legCover(salwarEnd(c))],
 });
 
+const dhotiEnd = (c: Parameters<typeof seat>[0]) => c.t.legL.m('knee', 0.17);
+
+registerPart({
+  id: 'dhoti',
+  slot: 'bottom',
+  label: 'Draped loincloth to the calf',
+  about: 'One long cloth wound round the hips, drawn up between the legs and tucked in behind, so that it hangs loose round each leg to the calf and falls in a fan of pleats down the front; a coloured border runs along every edge. A farmer, a priest, a clerk, a king, by the cloth and the border.',
+  walks: ['labourer', 'townsfolk', 'learned', 'gentry', 'traveller'],
+  themes: ['ancient', 'historic', 'modern'],
+  tags: ['trousers', 'full'],
+  channels: { main: { label: 'Cloth', color: '#ece4cf' }, band: { label: 'Border', color: '#a8432e' }, ink: INK },
+  build(c) {
+    const B = LAYER.bottom + 0.001, t = c.t.torso, leg = c.t.legL, L = leg.length, TL = t.length;
+    const top = seat(c, 'main', B, 0.045);
+    const end = dhotiEnd(c);
+    // loose all the way down, fullest behind the knee where the cloth is drawn up, a little uneven round the edge
+    const off = (th: number, tt: number) => {
+      const k = clamp(tt / end, 0, 1), full = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(k, 0.8) * 0.92)), 0.6);
+      return B + 0.004 + full * (0.016 + 0.004 * Math.sin(th * 4 + k * 5)) + 0.014 * full * near(th, BACK, 1.4) + 0.008 * k;
+    };
+    trouserLegs(c, 'main', end, (_k, th, tt) => off(th, tt), 0.004, finer(leg, leg.m('knee'), 28, 0.12), c.torn);
+    c.sides((side, sgn) => {
+      const tube = c.tube('leg', side);
+      if (!c.ragged) band(c, 'band', tube, end - 0.024 / L, end - 0.004 / L, off(0, end) + 0.0006, 0.0012);
+      // the folds run down and inward from the hip to where the cloth goes between the legs
+      const inner = sgn > 0 ? Math.PI : 0, folds: [number, number, number, number][] = [];
+      for (let i = 0; i < 5; i++) folds.push([0.1 + 0.11 * i, 0.3 + 0.12 * i, inner + sgn * (1.9 - 0.12 * i), inner + sgn * (0.9 - 0.1 * i)].map((v, j) => (j < 2 ? Math.min(v * end * 1.25, end - 0.03 / L) : v)) as [number, number, number, number]);
+      strokes(c, 'ink', tube, (th, tt) => off(th, tt) + 0.0005, folds, { width: 0.002 });
+    });
+    // the fan of pleats tucked in at the navel, its border down the middle and along its foot
+    const fan: SkirtOpts = { top: t.sOf(top), hem: c.torn ? 0.6 : 0.47, offset: B + 0.012, flare: 0.16, pleats: 5, pleatDepth: 0.02, cols: 14, theta: [FRONT - 0.34, FRONT + 0.34], lip: 0.004, ...OWN_THIGH, hemFn: (th) => -0.05 * (1 - Math.abs(th - FRONT) / 0.34) };
+    skirt(c, 'main', fan);
+    skirt(c, 'band', { ...fan, theta: [FRONT - 0.045, FRONT + 0.045], extra: 0.0016, lip: 0, cols: 2 });
+    if (!c.ragged) skirt(c, 'band', { ...fan, range: [0.9, 0.97], extra: 0.0016, lip: 0 });
+    // rolled over at the waist
+    band(c, 'main', 'torso', top - 0.035 / TL, top + 0.004 / TL, B + 0.002, 0.007);
+    strokes(c, 'ink', 'torso', B + 0.0092, [[top - 0.016 / TL, top - 0.016 / TL, 0, TAU]], { taper: false, width: 0.0013, n: 40 });
+  },
+  covers: (c) => [seatCover(c, c.t.torso.m('belt', 0.045)), ...legCover(dhotiEnd(c))],
+});
+
 registerPart({
   id: 'sarong',
   slot: 'bottom',
@@ -1390,6 +1431,14 @@ export const NATIONS_PRESETS: Record<string, FlexoidConfig> = {
     parts: { hair: 'bun', beard: 'goatee', top: 'crossrobe', bottom: { id: 'trousers', colors: { main: '#1f1a1c' } }, boots: 'lowshoes' },
   },
   // eleven vats, and hands that are never one colour
+  // knows every beast of the herd by its walk, and the hour by its shadow
+  Cowherd: {
+    features: 'lean',
+    build: 'slight',
+    colors: { skin: '#7a4a30', hair: '#16110e', eyes: '#3a2618' },
+    face: { brows: 'thick', mouth: 'neutral', stubble: 'light' },
+    parts: { hair: 'short', beard: 'moustache', hat: { id: 'turban', colors: { main: '#c9862f' } }, bottom: 'dhoti', boots: 'sandals' },
+  },
   Dyer: {
     features: 'round',
     build: 'average',
