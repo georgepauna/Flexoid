@@ -629,3 +629,33 @@ reg({
     for (let i = 0; i < 6; i++) cyl(m('trim'), xf([0, -0.09 + i * 0.036 + (i > 2 ? 0.012 : 0), 0.0092], [90 * DEG, 0, 0]), 0.003, 0.003, 0.0016, sk, 6);
   },
 });
+
+/** The hand drum: how far above the fist the middle of its skin is, and its radius. */
+export const HANDDRUM = { mid: 0.2, r: 0.14 };
+
+reg({
+  id: 'handdrum',
+  label: 'Hand drum',
+  about: 'A shallow drum on a short handle for the left fist: a hoop 28 cm across and 6 cm deep standing above the fist (+Y), a skin laced over it and painted with a ring, its face to the grip\'s -X, which is towards the palm of a left hand, where the right hand beats it (the skin split when old). `Drum`.',
+  kind: 'toy',
+  ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
+  channels: { main: { label: 'Hoop & handle', color: '#7a4e2c', kind: 'plastic' }, skin: { label: 'Skin', color: '#e2d3ad', kind: 'leather' }, trim: { label: 'Lacing & paint', color: '#9a3324', kind: 'leather' } },
+  grip: 'handle',
+  wide: true,
+  build({ m, sk, hand, worn }) {
+    const R = HANDDRUM.r, at = xf([0, HANDDRUM.mid, 0], [0, 0, 90 * DEG]), k = clamp(hand, 0.9, 1.1);
+    lathe(m('main'), [[R - 0.008, 0.028], [R - 0.008, -0.03], [R, -0.03], [R, 0.012]], at, sk, { cols: 18 });
+    // the skin over the hoop and a little down its side; a split one has lost a piece at the edge
+    const arc = worn >= 3 ? { arc: [0.7, 6.0] as [number, number] } : {};
+    lathe(m('skin'), [[R + 0.002, 0.01], [R + 0.002, 0.027], [R - 0.004, 0.031], [0, 0.031]], at, sk, { cols: 18, ...arc });
+    lathe(m('skin'), [[0, 0.028], [R - 0.008, 0.028]], at, sk, { cols: 18, ...arc });
+    lathe(m('trim'), [[R + 0.003, 0.004], [R + 0.0065, 0.006], [R + 0.0065, 0.014], [R + 0.003, 0.016]], at, sk, { cols: 18 });
+    if (worn < 2) lathe(m('trim'), [[0.066, 0.0322], [0.05, 0.0322]], at, sk, { cols: 14 });
+    for (let i = 0; i < 9; i++) {
+      // the lacing: thongs from the edge of the skin back over the hoop
+      const a = (i / 9) * TAU + 0.2, c = Math.cos(a), s = Math.sin(a);
+      sweep(m('trim'), [new Vector3(-0.012, HANDDRUM.mid + (R + 0.004) * c, (R + 0.004) * s), new Vector3(0.03, HANDDRUM.mid + (R + 0.003) * Math.cos(a + 0.18), (R + 0.003) * Math.sin(a + 0.18))], 0.0022, sk, { cols: 4 });
+    }
+    sweep(m('main'), [new Vector3(0, -0.055, 0), new Vector3(0, HANDDRUM.mid - R + 0.006, 0)], (f) => 0.0125 * (f < 0.55 ? k : 1), sk, { cols: 8, caps: true });
+  },
+});

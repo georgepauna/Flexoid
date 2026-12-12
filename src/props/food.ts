@@ -42,6 +42,9 @@ reg({
 });
 
 /** The bowl: how far its rim is over the palm it stands on, and how wide it is there. */
+/** The mortar: how far across, how high its rim and the floor of its hollow are above its foot; and how far the pestle's end is below the fist. */
+export const MORTAR = { across: 0.11, rim: 0.08, floor: 0.03 };
+export const PESTLE = 0.115;
 export const BOWL = { rim: 0.062, across: 0.15, foot: [0, -0.012, 0.02] as [number, number, number] };
 
 reg({
@@ -411,5 +414,35 @@ reg({
     cut(m('fin'), sk, [[-0.03, 0.2], [-0.055, 0.19], [-0.036, 0.235]], 0.003, { m: EDGE });
     for (const s of [-1, 1]) ball(m('eye'), xf([s * 0.0105, 0.295, 0.008], [0, 0, 0], [0.003, 0.006, 0.006]), sk, { rows: 3, cols: 6 });
     if (worn >= 2) box(m('fin'), xf([0, 0.17, -0.036]), [0.004, 0.11, 0.004], sk);
+  },
+});
+
+reg({
+  id: 'mortar',
+  label: 'Mortar',
+  about: 'A stone mortar, 11 cm across and 8 cm high, thick in the wall and standing on a foot, held level from under on the open hand as a bowl is. What is being ground lies in the bottom of it, a mesh of its own (`mortar_food`). With the `pestle`: `Grind`.',
+  kind: 'vessel',
+  channels: { main: { label: 'Stone', color: '#a3a39b', kind: 'plastic' }, trim: { label: 'Rim', color: '#85857e', kind: 'plastic' }, food: { label: 'What is ground', color: '#6a7a3a', kind: 'felt' } },
+  grip: 'item',
+  wide: true,
+  build({ m, sk, worn }) {
+    const at = xf(BOWL.foot), R = MORTAR.across / 2, H = MORTAR.rim;
+    lathe(m('main'), [[0, 0], [0.036, 0], [0.04, 0.007], [0.035, 0.016], [0.048, 0.04], [R, H], [R - 0.013, H], [0.034, 0.045], [0.02, MORTAR.floor], [0, MORTAR.floor - 0.002]], at, sk, { cols: 14 });
+    lathe(m('trim'), [[R - 0.014, H - 0.001], [R - 0.014, H + 0.003], [R + 0.002, H + 0.003], [R + 0.002, H - 0.008]], at, sk, { cols: 14, ...(worn >= 3 ? { arc: [0.5, 6.0] as [number, number] } : {}) });
+    lathe(m('food'), [[0, MORTAR.floor + 0.004], [0.016, MORTAR.floor + 0.003], [0.026, MORTAR.floor + 0.008]], at, sk, { cols: 10 });
+  },
+  spots: () => ({ foot: BOWL.foot, up: [0, 1, 0] }),
+});
+
+reg({
+  id: 'pestle',
+  label: 'Pestle',
+  about: 'A stone pestle 17 cm long: the fist round its thinner end, the heavy rounded end 11 cm down past the little finger (-Y), where it goes into the `mortar`. `Grind`.',
+  kind: 'tool',
+  channels: { main: { label: 'Stone', color: '#8f8f88', kind: 'plastic' } },
+  grip: 'handle',
+  build({ m, sk, hand }) {
+    const k = clamp(hand, 0.9, 1.1);
+    lathe(m('main'), [[0, -PESTLE], [0.012, -PESTLE + 0.004], [0.018, -PESTLE + 0.018], [0.017, -0.075], [0.012 * k, -0.045], [0.0115 * k, 0.04], [0.0135, 0.05], [0.009, 0.058], [0, 0.06]], xf([0, 0, 0]), sk, { cols: 10 });
   },
 });

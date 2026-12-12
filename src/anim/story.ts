@@ -3,6 +3,7 @@ import { clamp, lerp, smoothstep, TAU } from '../core/math';
 import { ArmPose, curve, GripAim, Pose, rz } from './pose';
 import { ClipDef, stride, strideThrown } from './gait';
 import { flight, late, settle } from './weight';
+import { CAMERA } from '../props';
 
 /**
  * The clips an adventure or story game asks for beyond standing, walking and
@@ -10,6 +11,11 @@ import { flight, late, settle } from './weight';
  * things, and a fight from guard to defeat. Same house style as the basics:
  * clear silhouettes, anticipation before a move, a held extreme after it.
  */
+
+/** Where the fist with the pestle is over the mortar on the left palm (`Grind`), and where the right hand meets the skin of the drum (`Drum`); how far the hand comes away before each of its eight beats. */
+const GRIND: V3 = [0.075, -0.02, 0.3];
+const DRUM: V3 = [0.04, 0.1, 0.29];
+const DRUMMED = [1, 0.45, 0.45, 1, 0.45, 1, 0.45, 0.3];
 
 const sin = Math.sin;
 const cos = Math.cos;
@@ -1688,6 +1694,90 @@ export const STORY: Record<string, ClipDef> = {
         p.arm('R', { ...REST, wrist: [-10, 0, 0] });
         p.reach('R', { at: [lerp(0.0, 0.42, c), lerp(-0.17, -0.16, c), lerp(0.32, 0.26, c) + 0.14 * sin(Math.PI * c)], space: 'body', elbow: [0.8, -1, -0.2], roll: lerp(-10, 60, c) });
         p.fingers('L', 0.6).fingers('R', lerp(0.8, 0.08, smoothstep(0.55, 0.95, late)));
+      };
+    })(),
+  },
+
+  Grind: {
+    label: 'Grind in a mortar',
+    group: 'Work',
+    duration: 3.2,
+    loop: true,
+    fn: (p, _t, u) => {
+      // a mortar on the left palm before the belly, the pestle upright in the right fist over it: round and round against
+      // the wall with the weight of the forearm, and twice in the round it is lifted and brought straight down
+      stand(p);
+      const lift = pulse(u, 0.26, 0.4, 0.41, 0.46) + pulse(u, 0.72, 0.86, 0.87, 0.92), a = u * TAU * 4, r = 0.013 * (1 - lift);
+      const land = pulse(u, 0.44, 0.47, 0.48, 0.56) + pulse(u, 0.9, 0.93, 0.94, 1);
+      p.hips(0, -0.03 - 0.004 * land, 0, 0, 0, 0);
+      p.spine(7 + 1.5 * land, 0, 1.5 * sin(u * TAU));
+      p.head(20 + 2 * land, -4, 0);
+      p.arm('L', { ...REST, wrist: [10, 0, 0] });
+      p.reach('L', { at: [0.07, -0.16 - 0.004 * land, 0.27], elbow: [0.6, -1, -0.2], roll: 80 });
+      p.fingers('L', 0.3);
+      p.grip('L', { up: [0, 1, 0], fwd: [0, 0, 1] }); // the mortar kept level
+      p.arm('R', { ...REST, shrug: 3 * lift });
+      p.reach('R', { at: [GRIND[0] + r * cos(a), GRIND[1] + 0.035 * lift - 0.004 * land, GRIND[2] + r * sin(a)], point: 'grip', elbow: [0.8, -1, 0], roll: 0 });
+      p.grip('R', { up: [0.22 * cos(a) * (1 - lift), 1, 0.22 * sin(a) * (1 - lift)], fwd: [0, 0, 1] });
+      p.fingers('R', 0.85);
+    },
+  },
+
+  Drum: {
+    label: 'Beat a hand drum',
+    group: 'Act',
+    duration: 3.2,
+    loop: true,
+    fn: (p, _t, u) => {
+      // the drum held up by its handle before the left shoulder, its skin to the right; the right hand beats it with the
+      // flat of the fingers, eight to the round and three of them hard, and the knees and the head keep the time
+      stand(p);
+      const beat = u * 8, i = Math.floor(beat) % 8, f = beat - Math.floor(beat);
+      const away = (f < 0.5 ? DRUMMED[i] : DRUMMED[(i + 1) % 8]) * Math.abs(cos(Math.PI * f));
+      const sway = sin(u * TAU), bounce = 0.5 - 0.5 * cos(u * TAU * 4), nod = sin(u * TAU * 4 - 0.6);
+      p.hips(0.01 * sway, -0.022 - 0.008 * bounce, 0, 0.5, 2 * sway, 0);
+      weigh(p, 0.3 * sway);
+      p.spine(2 + bounce, 3 + 2 * sway, 1.5 * sway);
+      p.head(4 + 2.5 * nod, 8 - 3 * sway, 3 * sway);
+      p.arm('L', { ...REST, shrug: 4 });
+      p.reach('L', { at: [0.2, -0.08 + 0.004 * nod, 0.27], space: 'body', point: 'grip', elbow: [0.7, -1, -0.1] });
+      p.grip('L', { up: [0.06, 1, 0.05], fwd: [0.3, 0, 1] });
+      p.fingers('L', 1);
+      p.arm('R', { ...REST, shrug: 2 + 2 * away });
+      p.reach('R', { at: [DRUM[0] - 0.075 * away, DRUM[1] + 0.02 * away, DRUM[2] + 0.015 * away], space: 'body', elbow: [0.7, -1, 0.1], roll: 0 });
+      p.fingers('R', 0.12 + 0.12 * away);
+    },
+  },
+
+  Photograph: {
+    label: 'Take a photograph',
+    group: 'Act',
+    duration: 3.8,
+    loop: false,
+    fn: (() => {
+      // a camera in the right fist; it comes up to the eye and the left hand closes on its other end, the elbows out. A breath
+      // held and leant into, the forefinger goes down, and it comes away from the face and down again
+      const up = curve([[0, 0], [0.2, 0], [0.9, 1], [2.6, 1], [3.4, 0], [3.8, 0]]);
+      const lean = curve([[0, 0], [0.5, 0], [1.2, 1], [2.4, 1], [3.2, 0], [3.8, 0]]);
+      const [fx, fy, fz] = CAMERA.finder;
+      return (p: Pose, t: number) => {
+        stand(p);
+        const OUT = Math.max(0.012, p.beforeEye() + 0.002);
+        const v = clamp(up(t), 0, 1), l = lean(t), press = pulse(t, 1.85, 1.95, 2.0, 2.25), arrive = settle(t - 0.9, 2.6, 6);
+        p.headLevel = v;
+        p.hips(0, -0.03 - 0.008 * l, -0.015 * l, 1.5 * l, 0, 0);
+        p.spine(5 * l, 0, 0);
+        p.head(-3 * l - 2 * v, 0, 0);
+        // the eyepiece of the finder stops a finger short of the right eye, or at the lens of what is worn before it
+        p.arm('R', { ...REST, shrug: 5 * v + 3 * arrive });
+        p.reach('R', { at: [fx / p.size, -(fy - 0.025) / p.size, (OUT - fz) / p.size], space: 'eye', point: 'grip', elbow: [1, -0.4 + 0.1 * arrive, 0.1], roll: 0, mix: v });
+        p.grip('R', { up: [0, 1, 0], fwd: [0, 0, 1], mix: smoothstep(0.2, 0.8, v) });
+        p.fingers('R', 0.68 + 0.14 * press);
+        p.arm('L', { ...REST, shrug: 4 * v + 2 * arrive });
+        // (the body is 13 cm wide: its far end comes to just short of the left eye, and the left fist closes on it there)
+        p.reach('L', { at: [0.03 / p.size, -(fy - 0.035) / p.size, (OUT - fz + 0.004) / p.size], space: 'eye', point: 'grip', elbow: [1, -0.4 + 0.1 * arrive, 0.1], roll: 0, mix: v });
+        p.grip('L', { up: [0, 1, 0], fwd: [0, 0, 1], mix: smoothstep(0.2, 0.8, v) });
+        p.fingers('L', 0.3 + 0.3 * v);
       };
     })(),
   },

@@ -100,3 +100,34 @@ reg({
     if (worn < 3) box(m('trim'), xf([0, -0.092, -0.02], [-0.5, 0, 0]), [0.0022, 0.062, 0.011], sk);
   },
 });
+
+/** The camera: where its viewfinder's eyepiece and the middle of its lens are from the grip. */
+export const CAMERA = { finder: [0.062, 0.052, -0.022] as [number, number, number], lens: [0.062, 0, 0.05] as [number, number, number] };
+
+reg({
+  id: 'camera',
+  label: 'Camera',
+  about: 'A hand camera of the roll-film kind: a metal body 13 cm wide, its right end with a leather grip in the right fist, the body to the grip\'s +X, the lens out to +Z, the viewfinder on top in the middle with its eyepiece to the back, a button over the forefinger and a winding knob at the far end (the lens cracked and the knob gone when old). `Photograph`.',
+  kind: 'device',
+  ages: ['modern', 'wasteland'],
+  channels: { main: { label: 'Body & lens', color: '#2b2d31', kind: 'metal' }, wrap: { label: 'Leather', color: '#3a2a1e', kind: 'leather' }, trim: { label: 'Top plate & rings', color: '#b9bdc2', kind: 'metal' }, glass: { label: 'Glass', color: '#9fd0da', kind: 'glass' } },
+  grip: 'handle',
+  wide: true,
+  build({ m, sk, worn }) {
+    const [lx, , lz] = CAMERA.lens, [fx, fy] = CAMERA.finder;
+    box(m('main'), xf([0.05, -0.002, 0]), [0.132, 0.07, 0.04], sk);
+    box(m('wrap'), xf([0.002, -0.004, 0]), [0.04, 0.062, 0.045], sk);
+    box(m('wrap'), xf([0.1, -0.004, 0]), [0.03, 0.062, 0.043], sk);
+    box(m('trim'), xf([0.05, 0.038, 0]), [0.134, 0.012, 0.042], sk);
+    box(m('trim'), xf([fx, fy - 0.004, -0.002]), [0.034, 0.016, 0.04], sk);
+    box(m('glass'), xf([fx, fy - 0.004, 0.0185]), [0.02, 0.009, 0.002], sk);
+    // the lens: a barrel in two steps with a ring, and the glass in it
+    const fwd = xf([lx, -0.004, 0.02], [90 * DEG, 0, 0]), D = lz - 0.02;
+    cyl(m('main'), xf([lx, -0.004, 0.02 + D / 2], [90 * DEG, 0, 0]), 0.029, 0.031, D, sk, 14);
+    cyl(m('trim'), xf([lx, -0.004, 0.02 + D * 0.55], [90 * DEG, 0, 0]), 0.0318, 0.0318, 0.006, sk, 14);
+    cyl(m('glass'), xf([lx, -0.004, 0.02 + D + 0.0008], [90 * DEG, 0, 0]), 0.022, 0.024, 0.0016, sk, 12);
+    if (worn >= 3) for (const r of [0.4, 2.3, 4.1]) box(m('main'), fwd.clone().multiply(xf([0.009 * Math.cos(r), D + 0.002, 0.009 * Math.sin(r)], [0, -r, 0])), [0.02, 0.0012, 0.0012], sk);
+    cyl(m('trim'), xf([0.004, 0.048, 0.006]), 0.006, 0.006, 0.008, sk, 8);
+    if (worn < 3) cyl(m('trim'), xf([0.103, 0.05, 0]), 0.011, 0.011, 0.012, sk, 10);
+  },
+});

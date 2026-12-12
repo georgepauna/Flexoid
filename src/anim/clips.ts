@@ -362,7 +362,7 @@ export type ClipName =
   | 'Jump' | 'Hop' | 'Leap' | 'Bound' | 'Climb' | 'Fall' | 'Dodge' | 'Land' | 'Roll' | 'Slide' | 'Crawl' | 'Swim' | 'Tread' | 'Hang' | 'Mantle' | 'ClimbUp' | 'Vault' | 'Flip' | 'Fly'
   | 'Wave' | 'Bow' | 'Talk' | 'TalkLow' | 'TalkClasped' | 'Listen' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Clap' | 'Salute' | 'ThumbsUp' | 'Beckon' | 'Halt' | 'Handshake' | 'HighFive' | 'Phone' | 'Argue' | 'Comfort' | 'Hug'
   | 'Dance' | 'Cheer' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Cry' | 'Facepalm' | 'Yawn' | 'Scared' | 'Shiver' | 'Tired' | 'Flex' | 'Taunt' | 'Defeat' | 'HandsUp'
-  | 'Sing' | 'Jeer' | 'PickFruit' | 'Feed' | 'CarryTray' | 'BlowHorn' | 'PlayPipe' | 'Greet' | 'Kowtow' | 'Knead' | 'ScrubFloor' | 'WaveFlag' | 'Toast' | 'RollDice' | 'Bless' | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'PourJug' | 'PourOut' | 'OfferCup' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride' | 'GlovesOff'
+  | 'Grind' | 'Drum' | 'Photograph' | 'Sing' | 'Jeer' | 'PickFruit' | 'Feed' | 'CarryTray' | 'BlowHorn' | 'PlayPipe' | 'Greet' | 'Kowtow' | 'Knead' | 'ScrubFloor' | 'WaveFlag' | 'Toast' | 'RollDice' | 'Bless' | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'PourJug' | 'PourOut' | 'OfferCup' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride' | 'GlovesOff'
   | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Chisel' | 'Fish' | 'Gather' | 'Water' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Spyglass' | 'ReadGauge' | 'Swig' | 'Prune' | 'CarryHung' | 'CarryCrook' | 'SetDownPail' | 'TakeUpPail' | 'CarryShoulder' | 'CarryArms' | 'ShoulderSack' | 'SetDownSack' | 'TugSack' | 'HoldTorch' | 'Umbrella' | 'Strum' | 'WandCast' | 'Knock' | 'PressButton' | 'PullLever' | 'WarmHands' | 'Pray' | 'Shout' | 'Whisper' | 'Count' | 'Curtsy' | 'Whistle' | 'Attention' | 'Sneeze' | 'Cough' | 'Examine' | 'Inject' | 'BowDeep' | 'HandOnHeart' | 'Peek' | 'OpenDoor' | 'Binoculars' | 'ReadCompass' | 'Text' | 'Hoe' | 'Mow' | 'Saw'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck' | 'Tackle' | 'ShieldGuard' | 'ShieldBlock' | 'SpearThrust'
   | 'Cast' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'FireRifle' | 'Reload' | 'Channel' | 'Summon'
@@ -397,6 +397,9 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Knead: both(fixed('the dough on the table top, under the heels of the hands')),
   ScrubFloor: { R: of('scrubbrush', item('scrubbing brush, its bristles down under the palm')), L: fixed('the floor, leaned on') },
   CarryTray: { R: of('tray', item('tray, flat on the open hand: the palm under its middle')) },
+  Grind: { L: of('mortar', item('mortar, level on the palm')), R: of('pestle', handle('pestle, its heavy end 11 cm down past the little finger and in the mortar')) },
+  Drum: { L: of('handdrum', handle('hand drum, by its handle: the hoop above the fist, its skin towards the palm')), R: second('the skin of the drum, beaten with the flat of the fingers') },
+  Photograph: { R: of('camera', handle('camera, by the grip at its right end: the body to the left of the fist, the lens forward')), L: second('camera, by its other end') },
   BlowHorn: { R: of('horn', { ...handle('horn, below its mouthpiece: that is 9 cm out past the thumb'), mouth: true }) },
   PlayPipe: { R: of('pipe', { ...handle('pipe, low on it: its mouthpiece 20 cm out past the thumb'), mouth: true }), L: second('pipe, above the right hand') },
   PickFruit: { R: of('apple', item('the fruit that is picked', 1.3)) },
@@ -514,8 +517,8 @@ DEFS.CarryArms.borne = SACK_BORNE;
 DEFS.CarryCrook.borne = BASKET_BORNE;
 DEFS.Carry.borne = CRATE_BORNE;
 // and two are posed to things of their own size that are in the hands, with no place in the world to name
-for (const name of ['Dig', 'Pour', 'PourJug', 'CarryHung', 'CarryCrook', 'Spyglass', 'Binoculars', 'Swig', 'CarryArms'] as const) DEFS[name].sized = true;
-for (const name of ['Spyglass', 'Binoculars', 'Facepalm'] as const) DEFS[name].toEye = true;
+for (const name of ['Dig', 'Pour', 'PourJug', 'CarryHung', 'CarryCrook', 'Spyglass', 'Binoculars', 'Photograph', 'Swig', 'CarryArms'] as const) DEFS[name].sized = true;
+for (const name of ['Spyglass', 'Binoculars', 'Photograph', 'Facepalm'] as const) DEFS[name].toEye = true;
 
 const mark = (kind: MarkKind, bone: BoneName) => (...at: number[]): ClipMark[] => at.map((t) => ({ t, kind, bone }));
 const stepL = mark('step', 'LeftFoot');
@@ -628,6 +631,9 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   ReadGauge: [reach(1.1, 3.05)], // the gauge is up where it measures; and before the eyes, where it is read
   Examine: [reach(0.95)], // the thing is before the eye, until 4.2
   Inject: [reach(1.45)], // the needle is in, until 2.75
+  Photograph: [reach(0.9)], // the camera is at the eye; the picture is taken at 1.95
+  Grind: [strike(1.5), strike(2.98)], // the pestle comes down
+  Drum: [strike(0.2), strike(1.4), strike(2.2)], // the three hard beats of the round
   Binoculars: [reach(0.95)], // the glasses are at the eyes: what they show begins here, and ends at 4.4
   ReadCompass: [reach(0.7)],
   Swig: [reach(0.9)], // the mouth of the bottle is at the lips, until 2.3

@@ -897,7 +897,7 @@ describe('things in hands', () => {
     f.setPart('glasses', null);
     expect(hand(f.getClip('Spyglass'))).toEqual(hand(bare));
     // the palm of `Facepalm` comes down on the glasses and not through them: as much further from the face as they stand before it
-    expect(Flexoid.animations.filter((name) => CLIP_INFO[name].toEye)).toEqual(['Facepalm', 'Spyglass', 'Binoculars']);
+    expect(Flexoid.animations.filter((name) => CLIP_INFO[name].toEye)).toEqual(['Photograph', 'Facepalm', 'Spyglass', 'Binoculars']);
     const palm = (parts: FlexoidConfig['parts']) => {
       const g = new Flexoid({ parts });
       g.play('Facepalm', { fade: 0 });
