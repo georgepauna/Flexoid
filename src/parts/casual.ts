@@ -606,6 +606,34 @@ registerPart({
 });
 
 registerPart({
+  id: 'pothelmet',
+  slot: 'hat',
+  label: 'Covered steel helmet',
+  about: 'A deep steel pot down to the ears with a short rolled rim, under a cloth cover held by a band round it, its chin strap left to hang at one side: a soldier of the middle and the later years of the last century.',
+  walks: ['guard', 'labourer'],
+  themes: ['modern', 'wasteland'],
+  channels: { main: { label: 'Cover', color: '#5d6547', kind: 'cloth' }, trim: { label: 'Band', color: '#3a3f31', kind: 'rubber' }, steel: { label: 'Rim', color: '#454b35', kind: 'metal' }, strap: { label: 'Chin strap', color: '#6b5a3a', kind: 'cloth' } },
+  hat: { hair: 'tuck', line: 0.74 },
+  build(c) {
+    c.whole();
+    const hs = c.d.hs;
+    const line = lineOf(c), deep = line - 0.22;
+    // down to the ears at the sides and the back, cut up over the brow so that the eyes look out under it
+    const low = (th: number) => deep + 0.15 * near(th, FRONT, 1.25);
+    const g = gapOf(c, deep) + 0.008 * hs;
+    // the pot: fuller than the head is, with the cover's slack in a few shallow folds
+    const out = (k: number, th: number) => g + (0.007 * Math.pow(1 - k, 1.6) + 0.0018 * Math.sin(th * 7 + 1) * Math.sin(Math.PI * k)) * hs;
+    dome(c, 'main', low, out, undefined, 40, 20);
+    piping(c, 'steel', 'head', (f) => [low(f * TAU), f * TAU], (th) => out(0, th) + 0.001 * hs, 0.0042 * hs, 40, 4);
+    // the band that holds the cover (slipped at the back of a ragged one)
+    const bandAt = (th: number) => line - 0.02 - (c.ragged ? 0.03 * near(th, BACK, 0.9) : 0);
+    piping(c, 'trim', 'head', (f) => [bandAt(f * TAU), f * TAU], (th) => out((bandAt(th) - low(th)) / (1 - low(th)), th) + 0.0006 * hs, 0.0046 * hs, 40, 4);
+    // the chin strap, undone: hooked up over the rim at one side (lost from a torn one)
+    if (!c.torn) piping(c, 'strap', 'head', (f) => [low(FRONT + 1.5) + 0.004 + 0.05 * Math.sin(Math.PI * f), FRONT + lerp(60, 115, f) * DEG], (th) => out(0.1, th) + 0.003 * hs, 0.0026 * hs, 8, 3);
+  },
+});
+
+registerPart({
   id: 'dinnerjacket',
   slot: 'top',
   label: 'Dinner jacket',

@@ -3333,6 +3333,45 @@ registerPart({
 });
 
 registerPart({
+  id: 'flakvest',
+  slot: 'harness',
+  label: 'Flak vest',
+  about: 'A thick padded vest against splinters, worn over the jacket: quilted in bands, shut down the front under a flap with press studs, a deep pocket at each side of the belly and broad padded straps over the shoulders. A soldier of the middle of the last century, a press photographer, a bomb squad.',
+  walks: ['guard', 'traveller', 'rogue'],
+  themes: ['modern', 'wasteland'],
+  channels: { main: { label: 'Vest', color: '#4f573d' }, pouch: { label: 'Pockets & flap', color: '#454c36' }, stud: { label: 'Press studs', color: '#2a2c25', kind: 'metal' }, ink: INK },
+  build(c) {
+    const d = c.d, t = c.t.torso, TL = t.length, ease = topEase(c);
+    const G = topGap(c) + (c.has('cape') ? 0.016 : 0.004);
+    const t0 = t.tOf(d.chestY - 0.215), tm = t.tOf(d.chestY - 0.04), t1 = t.tOf(d.shoulderY - 0.045);
+    const flat = (th: number, tt: number) => G + 0.01 + ease(th, tt);
+    // all round from the waist to under the arms, then a panel up the chest and one up the back
+    c.loft('main', 'torso', { from: t0, to: tm, steps: 8, cols: 40, lipStart: 0.009, offset: (k, th, tt) => G + 0.01 + ease(th, tt) + 0.003 * Math.sin(Math.PI * Math.min(1, k * 2) * 0.5) });
+    c.loft('main', 'torso', { from: tm - 0.01 / TL, to: t1, theta: [FRONT - 0.8, FRONT + 0.8], steps: 8, cols: 16, lipEnd: 0.009, offset: (k, th, tt) => G + 0.013 + ease(th, tt) });
+    c.loft('main', 'torso', { from: tm - 0.01 / TL, to: t1 + 0.012 / TL, theta: [BACK - 0.86, BACK + 0.86], steps: 8, cols: 16, lipEnd: 0.009, offset: (k, th, tt) => G + 0.013 + ease(th, tt) });
+    const keys = [[-70, -0.05], [-60, -0.022], [-46, 0.01], [-22, 0.05], [22, 0.052], [50, 0.008], [60, -0.022], [64, -0.05]];
+    for (const sgn of [1, -1]) ribbon(c.m('main'), overShoulder(c, sgn, keys, G + 0.006), 0.034, 0.008, torsoSkin(c));
+    // the quilting, in bands round the body (not across the flap)
+    const rows = [0.16, 0.38, 0.6, 0.82].map((f) => lerp(t0, tm, f));
+    rings(c, 'ink', 'torso', rows, (th, tt) => flat(th, tt) + 0.0034, 0.0016, FRONT + 0.2, FRONT + TAU - 0.2);
+    rings(c, 'ink', 'torso', [lerp(tm, t1, 0.3), lerp(tm, t1, 0.62)], (th, tt) => flat(th, tt) + 0.0036, 0.0016, BACK - 0.8, BACK + 0.8);
+    // the flap down the front, a little to the wearer's left, and its studs (two of them gone from a ragged vest)
+    ridge(c, 'pouch', 'torso', t0 + 0.006 / TL, t1 - 0.02 / TL, FRONT + 0.05, 0.11, (_k, th, tt) => flat(th, tt) + 0.0035, 0.003, 30);
+    const studs = [0.08, 0.3, 0.52, 0.74, 0.94].filter((_f, i) => !(c.ragged && (i === 1 || i === 3)));
+    for (const f of studs) rivets(c, 'stud', 'torso', lerp(t0, t1 - 0.02 / TL, f), [FRONT + 0.11], (th, tt) => flat(th, tt) + 0.0062, 0.0085);
+    // a pocket at each side of the belly, under a flap (one torn off a torn vest)
+    const p0 = lerp(t0, tm, 0.1), p1 = lerp(t0, tm, 0.62);
+    for (const s of [1, -1]) {
+      if (c.torn && s < 0) continue;
+      const a = FRONT + s * 0.52 + 0.05;
+      patch(c, 'pouch', 'torso', p0, p1, a - 0.26, a + 0.26, (_k, th, tt) => flat(th, tt) + 0.003, 0.006, 6);
+      patch(c, 'pouch', 'torso', p1 - 0.004 / TL, p1 + 0.03 / TL, a - 0.28, a + 0.28, (_k, th, tt) => flat(th, tt) + 0.0075, 0.003, 3);
+      rivets(c, 'stud', 'torso', p1 + 0.006 / TL, [a], (th, tt) => flat(th, tt) + 0.0115, 0.008);
+    }
+  },
+});
+
+registerPart({
   id: 'suspenders',
   slot: 'harness',
   label: 'Braces',
@@ -3840,6 +3879,24 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#6e4530', hair: '#16110e', eyes: '#2e2018' },
     face: { brows: 'thick', mouth: 'smile' },
     parts: { hair: 'buzz', hat: { id: 'headband', colors: { main: '#f1efe8' } }, top: 'hoopvest', bottom: 'hoopshorts', boots: { id: 'hightops', colors: { main: '#f1efe8' } }, arms: 'elbowpads' },
+  },
+  // eleven months in, one to go, and counting the days on the cover of the helmet
+  Grunt: {
+    features: 'lean',
+    build: 'athletic',
+    colors: { skin: '#c99a72', hair: '#3a2a1c', eyes: '#4a5a3a' },
+    face: { brows: 'thick', eyes: 'narrow', mouth: 'neutral', stubble: 'light' },
+    condition: 'worn',
+    parts: {
+      hair: 'buzz',
+      hat: 'pothelmet',
+      top: { id: 'fieldjacket', colors: { main: '#8e9468' } },
+      bottom: { id: 'cargo', colors: { main: '#8e9468', pocket: '#80865c' } },
+      boots: { id: 'combat', colors: { main: '#2c261d', cap: '#1f1b15' } },
+      harness: 'flakvest',
+      neck: 'dogtags',
+      back: 'rifle',
+    },
   },
   // out past the break before the sun is up, and late for work again
   Surfer: {
