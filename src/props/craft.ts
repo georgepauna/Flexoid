@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import { DEG } from '../core/math';
 import { box, cyl, lathe, xf } from '../core/prims';
-import { cut, EDGE, reg, rod } from './base';
+import { cut, EDGE, PALM, reg, rod } from './base';
 import { collar, haft } from './field';
 import { bail, hung } from './house';
 
@@ -338,6 +338,28 @@ reg({
     sweep(m('trim'), [[0, 0.2, 0], [0, 0.228, 0.006], [0, 0.24, 0.028], [0, 0.24, 0.056]].map(v), (f) => 0.017 - 0.005 * f, sk, { cols: 6, caps: true });
     cyl(m('accent'), xf([0, 0.24, 0.05], [90 * DEG, 0, 0]), 0.016, 0.016, 0.008, sk, 8);
     if (worn < 3) sweep(m('glow'), [[0, 0.24, 0.056], [0, 0.24, 0.09], [0, 0.24, 0.14]].map(v), (f) => 0.008 * (1 - 0.7 * f), sk, { cols: 6, caps: true });
+  },
+});
+
+reg({
+  id: 'rule',
+  label: 'Rule',
+  about: 'A wooden rule 60 cm long with brass ends, marked off in fingers and hands: it lies flat on a table under the flat of the left hand, as the clipboard lies on it, its marked face up against the palm, its length across the palm (+X) and most of it out to the right. `Measure`.',
+  kind: 'tool',
+  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Wood', color: '#d2b06c', kind: 'plastic' }, metal: { label: 'Ends', color: '#b8923e', kind: 'metal' }, lines: { label: 'Marks', color: '#2f2a24', kind: 'felt' } },
+  grip: 'item',
+  build({ m, sk, hand, worn }) {
+    // under the palm of a hand laid on it: its marked face to the palm, 1.8 cm from the grip point, the table at +Z
+    const z = -PALM * hand, LEN = 0.6, W = 0.034, T = 0.005, cx = -0.15, x0 = cx - LEN / 2;
+    box(m('main'), xf([cx, 0, z + T / 2]), [LEN, W, T], sk);
+    for (const s of [-1, 1]) box(m('metal'), xf([cx + s * (LEN / 2 - 0.006), 0, z + T / 2]), [0.013, W + 0.001, T + 0.001], sk);
+    // a mark every 2 cm along the far edge, a long one every 10 (rubbed off the middle of an old rule)
+    for (let i = 1; i < 30; i++) {
+      if (worn >= 2 && i > 11 && i < 17) continue;
+      const long = i % 5 === 0, len = long ? 0.016 : 0.008;
+      box(m('lines'), xf([x0 + i * 0.02, W / 2 - len / 2, z - 0.0002]), [long ? 0.0022 : 0.0014, len, 0.0005], sk);
+    }
   },
 });
 

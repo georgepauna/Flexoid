@@ -1157,6 +1157,38 @@ export const CHORES: Record<string, ClipDef> = {
     },
   },
 
+  Measure: {
+    label: 'Measure and mark',
+    group: 'Work',
+    duration: 4.4,
+    loop: true,
+    fn: (() => {
+      // at a table 0.9 m up: the rule laid down under the flat of the left hand, a tick of the pencil at its far end
+      // and one at its middle, then the rule is lifted on a hand's width for the next and comes back
+      const TICKS = [0.3, 0.5];
+      const px = curve([[0, -0.16], [0.2, -0.16], [0.28, -0.25], [0.36, -0.25], [0.46, -0.06], [0.56, -0.06], [0.68, -0.16], [1, -0.16]]);
+      return (p: Pose, _t: number, u: number) => {
+        const down = 1 - pulse(u, 0.6, 0.7, 0.86, 0.97), on = pulse(u, 0.62, 0.74, 0.84, 0.97);
+        const tick = TICKS.reduce((s, c) => s + dip(u, c, 0.035), 0), at2 = pulse(u, 0.22, 0.28, 0.54, 0.64), look = pulse(u, 0.62, 0.7, 0.82, 0.92);
+        const dy = tableAt(p.work), big = bent(p, -dy);
+        p.hips(0.004, -0.04 - 0.03 * Math.max(0, big), -0.015 - 0.02 * big + 0.01 * at2, 4 + 3 * big + 2 * at2, 0, 0);
+        p.spine(11 + 4 * at2 + 8 * big, -4 * at2 + 3 * look, 0);
+        p.head(25 - 4 * look, -6 * at2 + 8 * look, 0);
+        // the hand lies on the rule: its palm down, the fingers away; the rule's face is 1.3 cm over the grip point
+        p.arm('L', { ...REST, shrug: 3 });
+        p.reach('L', { at: at('L', [0.13, 0.887 + dy + 0.03 * (1 - down), 0.34 + 0.07 * on], p.size), space: 'world', point: 'grip', elbow: [0.8, -0.6, -0.2] });
+        p.grip('L', { up: [0, 0.02 * (1 - down), 1], fwd: [0, -1, 0] });
+        p.fingers('L', 0.04);
+        // the pencil's point at the rule's far edge: a short stroke towards the body at each tick
+        const pen: V3 = [px(u), 0.9 + dy + 0.022 * (1 - at2) + 0.01 * at2 * (1 - tick), 0.366 - 0.012 * tick - 0.07 * (1 - at2)];
+        p.arm('R', { ...REST, wrist: [-12, 8, 0], shrug: 3 });
+        p.reach('R', { at: at('R', pen, p.size), space: 'world', point: 'pinch', tip: PEN, elbow: [0.9, -0.5, -0.2], roll: -35 });
+        p.fingers('R', 0.8, 0.62, 0.5).hand('R', 0.85);
+        p.foot('L', { x: 0.09, z: 0.04, yaw: 12 });
+        p.foot('R', { x: -0.09, z: -0.03, yaw: 16 });
+      };
+    })(),
+  },
   Wipe: {
     label: 'Wipe',
     group: 'Work',

@@ -298,7 +298,7 @@ describe('animation', () => {
     expect(CLIP_INFO.Sweep.hands).toMatchObject({ R: { grip: 'handle' }, L: { grip: 'support' } });
     expect(CLIP_INFO.TakeNotes).toMatchObject({ gesture: 'both', hands: { L: { grip: 'item' }, R: { grip: 'item' } } });
     // the five done at a thing with its own size say where it is, in metres whoever does them
-    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world)).toEqual(['Stir', 'Slice', 'Hoe', 'Mow', 'Saw', 'Sweep', 'Chainsaw', 'Drill', 'Jackhammer', 'Thresh', 'Lay', 'Snip', 'Pump', 'HangWash', 'Cycle', 'Wipe', 'Lever', 'PourOut', 'OfferCup', 'Prune', 'ShoulderSack', 'SetDownSack', 'SetDownPail', 'TakeUpPail', 'TugSack']);
+    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world)).toEqual(['Stir', 'Slice', 'Hoe', 'Mow', 'Saw', 'Sweep', 'Chainsaw', 'Drill', 'Jackhammer', 'Thresh', 'Lay', 'Snip', 'Pump', 'HangWash', 'Cycle', 'Measure', 'Wipe', 'Lever', 'PourOut', 'OfferCup', 'Prune', 'ShoulderSack', 'SetDownSack', 'SetDownPail', 'TakeUpPail', 'TugSack']);
     const place = (name: ClipName, i: number) => new Vector3(...CLIP_INFO[name].world![i].at);
     for (const config of [{ body: { height: 1.52 }, frame: 'feminine' }, { body: { height: 1.98 }, build: 'heavy' }] as FlexoidConfig[]) {
       const f = new Flexoid(config, { faceResolution: 64 });
@@ -615,7 +615,7 @@ describe('things in hands', () => {
       else if (CLIP_INFO[name].borne?.prop === id) expect(grip, `${name}: ${id}`).toBe('support');
       else expect(getProp(id)!.grip, `${name}: ${id}`).toBe(grip);
     }
-    expect(clipsOf('pen').map((c) => c.clip).sort()).toEqual(['TakeNotes', 'Write']);
+    expect(clipsOf('pen').map((c) => c.clip).sort()).toEqual(['Measure', 'TakeNotes', 'Write']);
     expect(clipsOf('key').map((c) => c.clip)).toEqual(['Give', 'Take']);
     expect(clipsOf('trivet')).toEqual([]);
     // a clip drawn with one thing can be played with another that is had the same way: the caller says which it prefers
