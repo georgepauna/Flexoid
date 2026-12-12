@@ -577,3 +577,55 @@ reg({
     }
   },
 });
+
+reg({
+  id: 'tray',
+  label: 'Tray',
+  about: 'A round serving tray 34 cm across, flat on the open hand with the palm under its middle: a rim, a bottle and two glasses standing on it (one glass when old, none when worn out). `CarryTray`.',
+  kind: 'load',
+  channels: { main: { label: 'Tray', color: '#b9bcc0', kind: 'metal' }, glass: { label: 'Bottle & glasses', color: '#5a8a6a', kind: 'glass' }, trim: { label: 'Label & stopper', color: '#e6dcc0' } },
+  grip: 'item',
+  build({ m, sk, worn }) {
+    const lie = onPalm(), R = 0.17, up = (x: number, y: number, z: number) => lie.clone().multiply(xf([x, y, z], [90 * DEG, 0, 0]));
+    lathe(m('main'), [[0, 0], [R - 0.012, 0], [R, 0.006], [R + 0.004, 0.014], [R + 0.001, 0.015], [R - 0.004, 0.008], [R - 0.014, 0.004], [0, 0.004]], up(0, 0, 0), sk, { cols: 20 });
+    // a bottle off the middle, and the glasses beside it
+    lathe(m('glass'), [[0, 0], [0.03, 0], [0.032, 0.01], [0.032, 0.11], [0.022, 0.14], [0.011, 0.16], [0.011, 0.2], [0, 0.2]], up(-0.05, 0.03, 0.004), sk, { cols: 10 });
+    lathe(m('trim'), [[0.0328, 0.04], [0.0335, 0.041], [0.0335, 0.09], [0.0328, 0.091]], up(-0.05, 0.03, 0.004), sk, { cols: 10 });
+    cyl(m('trim'), up(-0.05, 0.03, 0.208), 0.009, 0.008, 0.016, sk, 8);
+    const glass = (x: number, y: number) => lathe(m('glass'), [[0, 0], [0.022, 0], [0.023, 0.003], [0.004, 0.01], [0.004, 0.05], [0.026, 0.075], [0.03, 0.11], [0.028, 0.11], [0.024, 0.078], [0, 0.056]], up(x, y, 0.004), sk, { cols: 10 });
+    if (worn < 3) glass(0.06, 0.05);
+    if (worn < 2) glass(0.045, -0.06);
+  },
+});
+
+reg({
+  id: 'horn',
+  label: 'Signal horn',
+  about: 'A horn to blow: the fist round it below the mouthpiece, which is 9 cm out past the thumb, the horn running on through the hand and curving up to a wide mouth bound with a metal ring (the ring gone and the mouth chipped when old). `BlowHorn`.',
+  kind: 'tool',
+  ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
+  channels: { main: { label: 'Horn', color: '#cdbf9c', kind: 'plastic' }, trim: { label: 'Mouthpiece & rings', color: '#b8923f', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const k = clamp(hand, 0.9, 1.1);
+    const line = [[0, 0.075], [0, 0.02], [0, -0.05], [-0.018, -0.13], [-0.065, -0.2], [-0.14, -0.25], [-0.2, -0.265]].map(([z, y]) => new Vector3(0, y, z));
+    sweep(m('main'), line, (f) => (0.008 + 0.04 * Math.pow(f, 1.7)) * (f < 0.4 ? k : 1), sk, { cols: 10 });
+    sweep(m('trim'), [new Vector3(0, 0.092, 0), new Vector3(0, 0.072, 0)], (f) => 0.0075 + 0.003 * (1 - f), sk, { cols: 8, caps: true });
+    if (worn < 2) sweep(m('trim'), [line[6].clone().add(new Vector3(0, 0.001, 0.006)), line[6].clone().add(new Vector3(0, -0.001, -0.004))], 0.05, sk, { cols: 12 });
+    if (worn < 3) sweep(m('trim'), [new Vector3(0, -0.118, -0.012), new Vector3(0, -0.132, -0.02)], 0.0225, sk, { cols: 10 });
+  },
+});
+
+reg({
+  id: 'pipe',
+  label: 'Pipe',
+  about: 'A wooden pipe to play, 34 cm long: the right fist low on it, the mouthpiece 20 cm out past the thumb, six finger holes down its front and a band at each end (cracked at the foot when old). `PlayPipe`.',
+  kind: 'toy',
+  channels: { main: { label: 'Wood', color: '#8a5a32' }, trim: { label: 'Bands & holes', color: '#2a1c12' } },
+  grip: 'handle',
+  build({ m, sk, worn }) {
+    lathe(m('main'), [[0, -0.14], [0.012, -0.14], [0.0105, -0.12], [0.009, 0.16], [0.0075, 0.185], [0.0055, 0.2], [0, 0.2]], FLAT, sk, { cols: 8 });
+    for (const y of worn >= 3 ? [0.158] : [-0.128, 0.158]) cyl(m('trim'), xf([0, y, 0]), 0.0118, 0.0118, 0.01, sk, 8);
+    for (let i = 0; i < 6; i++) cyl(m('trim'), xf([0, -0.09 + i * 0.036 + (i > 2 ? 0.012 : 0), 0.0092], [90 * DEG, 0, 0]), 0.003, 0.003, 0.0016, sk, 6);
+  },
+});

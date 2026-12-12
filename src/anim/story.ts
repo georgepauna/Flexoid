@@ -1510,6 +1510,83 @@ export const STORY: Record<string, ClipDef> = {
     },
   },
 
+  CarryTray: {
+    label: 'Carry a tray',
+    group: 'Act',
+    duration: 5,
+    loop: true,
+    fn: (p, _t, u) => {
+      // a tray flat on the right hand before the body, the forearm level under it and the elbow at the side; the other
+      // hand behind the back. The body sways a little and the tray does not: the hand stays where it is in the room
+      stand(p);
+      const s = sin(u * TAU), b = sin(u * TAU * 2), look = sin(u * TAU + 0.5);
+      p.hips(0.006 * s, -0.02, 0, 1, 3 * s, 0);
+      weigh(p, 0.2 * s);
+      p.spine(-2, 2 * s, 0);
+      p.head(-2 + b, 12 * look, 0);
+      p.arm('R', { ...REST, shrug: 3, wrist: [-10, 0, 0] });
+      p.reach('R', { at: [0.19, -0.14 + 0.003 * b, 0.32], space: 'body', elbow: [-0.15, -1, -0.2], roll: 90 });
+      p.grip('R', { up: [-1, 0, 0], fwd: [0, 0, 1] }); // the tray level, whatever the forearm does
+      p.fingers('R', 0.1);
+      p.arm('L', { raise: -74, swing: -34, elbow: 74, twist: -60 });
+      p.fingers('L', 0.6);
+    },
+  },
+
+  BlowHorn: {
+    label: 'Blow a horn',
+    group: 'Act',
+    duration: 4,
+    loop: false,
+    fn: (() => {
+      const held = curve([[0, 0], [0.12, 0], [0.62, 1], [3.2, 1], [3.85, 0], [4, 0]]);
+      const lips = curve([[0, 0], [0.4, 0], [0.9, 1], [2.9, 1], [3.3, 0], [4, 0]]);
+      const blow = curve([[0, 0], [0.95, 0], [1.15, -0.4], [1.45, 1], [2.6, 0.92], [2.9, 0], [4, 0]]);
+      const OUT = 0.095, D: V3 = [0.3, 0.28, 0.91];
+      return (p: Pose, t: number) => {
+        stand(p);
+        const h = clamp(held(t), 0, 1), m = clamp(lips(t), 0, 1), k = blow(t), lead = blow(t + 0.08);
+        // the horn comes up the front of the body to the lips; a breath in that lifts the chest, and then the whole body
+        // is behind the note: the feet take the weight, the back arches a little and the horn goes up with the head
+        weigh(p, -0.3 * h);
+        p.hips(0, -0.025 - 0.01 * Math.max(0, lead), 0.015 * lead, -2 * lead, 0, 0);
+        p.spine(-6 * k, 0, 0);
+        p.head(-10 * Math.max(0, k) - 3 * m, 0, 0);
+        p.arm('L', mixArm(REST, { raise: -62, swing: -12, elbow: 44, twist: -8 }, h));
+        p.arm('R', { ...REST, shrug: 4 * h + 4 * Math.max(0, k) });
+        p.reach('R', { at: [0.17, -0.18, 0.3], point: 'grip', along: [-0.25, 0.8, 0.5], elbow: [0.7, -1, 0], roll: 10, mix: h });
+        const l = Math.hypot(D[0], D[1], D[2]) * p.size;
+        p.reachOver('R', { at: [(D[0] * OUT) / l, (D[1] * OUT) / l, (D[2] * OUT) / l], space: 'mouth', point: 'grip', along: [-D[0], -D[1], -D[2]], elbow: [1, -0.4, 0.2], roll: 0, mix: m });
+        p.grip('R', { up: 'mouth', fwd: [0, -1, 0.2], free: [0.25, 0.8, 0.5], freed: 1 - smoothstep(0.4, 0.6, m), mix: 1 - smoothstep(0.02, 0.25, m) * (1 - smoothstep(0.75, 0.98, m)) });
+        p.fingers('R', 0.9).fingers('L', lerp(0.45, 0.6, h));
+      };
+    })(),
+  },
+
+  PlayPipe: {
+    label: 'Play a pipe',
+    group: 'Act',
+    duration: 4,
+    loop: true,
+    fn: (p, _t, u) => {
+      // a pipe held down before the chest from the lips, the right hand low on it and the left above; the fingers go on
+      // its holes, the body sways with the tune and the head and the pipe go with it
+      stand(p);
+      const s = sin(u * TAU), b = sin(u * TAU * 2), late = sin(u * TAU - 0.5);
+      const D: V3 = [0.02, -0.8, 0.6], l = Math.hypot(D[0], D[1], D[2]) * p.size;
+      p.hips(0.008 * s, -0.02 - 0.004 * b, 0, 1, 0, 1.5 * s);
+      weigh(p, 0.25 * s);
+      p.spine(3 + b, 0, 2 * late);
+      p.head(8 + 2 * b, 0, 3 * late);
+      p.arm('R', { ...REST, shrug: 2 });
+      p.reach('R', { at: [(D[0] * 0.2) / l, (D[1] * 0.2) / l, (D[2] * 0.2) / l], space: 'mouth', point: 'grip', along: [-D[0], -D[1], -D[2]], elbow: [1, -0.8, 0.1], roll: 0 });
+      p.grip('R', { up: 'mouth', fwd: [0, 0.5, 1] });
+      p.arm('L', { ...REST, shrug: 2 });
+      p.reach('L', { at: [(D[0] * 0.105) / l, (D[1] * 0.105) / l, (D[2] * 0.105) / l], space: 'mouth', point: 'grip', along: [-D[0], -D[1], -D[2]], elbow: [1, -0.8, 0.1], roll: 0 });
+      p.fingers('R', 0.78 + 0.1 * sin(u * TAU * 6)).fingers('L', 0.78 + 0.1 * sin(u * TAU * 4 + 1));
+    },
+  },
+
   Strum: {
     label: 'Play the lyre',
     group: 'Act',

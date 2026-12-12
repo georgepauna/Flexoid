@@ -362,7 +362,7 @@ export type ClipName =
   | 'Jump' | 'Hop' | 'Leap' | 'Bound' | 'Climb' | 'Fall' | 'Dodge' | 'Land' | 'Roll' | 'Slide' | 'Crawl' | 'Swim' | 'Tread' | 'Hang' | 'Mantle' | 'ClimbUp' | 'Vault' | 'Flip' | 'Fly'
   | 'Wave' | 'Bow' | 'Talk' | 'TalkLow' | 'TalkClasped' | 'Listen' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Clap' | 'Salute' | 'ThumbsUp' | 'Beckon' | 'Halt' | 'Handshake' | 'HighFive' | 'Phone' | 'Argue' | 'Comfort' | 'Hug'
   | 'Dance' | 'Cheer' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Cry' | 'Facepalm' | 'Yawn' | 'Scared' | 'Shiver' | 'Tired' | 'Flex' | 'Taunt' | 'Defeat' | 'HandsUp'
-  | 'Greet' | 'Kowtow' | 'Knead' | 'ScrubFloor' | 'WaveFlag' | 'Toast' | 'RollDice' | 'Bless' | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'PourJug' | 'PourOut' | 'OfferCup' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride' | 'GlovesOff'
+  | 'CarryTray' | 'BlowHorn' | 'PlayPipe' | 'Greet' | 'Kowtow' | 'Knead' | 'ScrubFloor' | 'WaveFlag' | 'Toast' | 'RollDice' | 'Bless' | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'PourJug' | 'PourOut' | 'OfferCup' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride' | 'GlovesOff'
   | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Chisel' | 'Fish' | 'Gather' | 'Water' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Spyglass' | 'ReadGauge' | 'Swig' | 'Prune' | 'CarryHung' | 'CarryCrook' | 'SetDownPail' | 'TakeUpPail' | 'CarryShoulder' | 'CarryArms' | 'ShoulderSack' | 'SetDownSack' | 'TugSack' | 'HoldTorch' | 'Umbrella' | 'Strum' | 'WandCast' | 'Knock' | 'PressButton' | 'PullLever' | 'WarmHands' | 'Pray' | 'Shout' | 'Whisper' | 'Count' | 'Curtsy' | 'Whistle' | 'Attention' | 'Sneeze' | 'Cough' | 'Examine' | 'Inject' | 'BowDeep' | 'HandOnHeart' | 'Peek' | 'OpenDoor' | 'Binoculars' | 'ReadCompass' | 'Text' | 'Hoe' | 'Mow' | 'Saw'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck' | 'Tackle' | 'ShieldGuard' | 'ShieldBlock' | 'SpearThrust'
   | 'Cast' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'FireRifle' | 'Reload' | 'Channel' | 'Summon'
@@ -396,6 +396,9 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   RollDice: { R: of('dice', item('dice, shaken in the fist and cast', 0, 1.12)) },
   Knead: both(fixed('the dough on the table top, under the heels of the hands')),
   ScrubFloor: { R: of('scrubbrush', item('scrubbing brush, its bristles down under the palm')), L: fixed('the floor, leaned on') },
+  CarryTray: { R: of('tray', item('tray, flat on the open hand: the palm under its middle')) },
+  BlowHorn: { R: of('horn', { ...handle('horn, below its mouthpiece: that is 9 cm out past the thumb'), mouth: true }) },
+  PlayPipe: { R: of('pipe', { ...handle('pipe, low on it: its mouthpiece 20 cm out past the thumb'), mouth: true }), L: second('pipe, above the right hand') },
   Bless: { R: of('sunsymbol', handle('a holy thing held out over who is blessed'), 'sceptre', 'wand', 'candle') },
   Strum: { L: of('lyre', handle('lyre, by the nearer of its two arms: upright against the left of the chest, its strings towards the palm')), R: second('the strings, plucked with the fingertips') },
   WandCast: { R: of('wand', handle('wand, by its grip: its tip 27 cm out past the thumb, pointed where the spell goes')) },
