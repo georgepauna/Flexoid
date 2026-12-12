@@ -25,9 +25,11 @@ export type PropId =
   // field.ts: field, forest, mine and water
   | 'axe' | 'pickaxe' | 'rod' | 'wateringcan'
   // arms.ts
-  | 'sword' | 'club' | 'maul' | 'pistol' | 'rifle' | 'hatchet' | 'mace' | 'truncheon' | 'dagger' | 'sabre' | 'machete' | 'greatsword' | 'greataxe' | 'bat'
+  | 'sword' | 'club' | 'maul' | 'pistol' | 'rifle' | 'hatchet' | 'mace' | 'truncheon' | 'dagger' | 'sabre' | 'machete' | 'greatsword' | 'greataxe' | 'bat' | 'spear' | 'staff' | 'shield'
+  // light.ts
+  | 'torch' | 'candle'
   // road.ts, craft.ts
-  | 'suitcase' | 'briefcase' | 'shoppingbag' | 'toolbox' | 'jerrycan' | 'sledgehammer' | 'screwdriver'
+  | 'suitcase' | 'briefcase' | 'shoppingbag' | 'toolbox' | 'jerrycan' | 'umbrella' | 'sledgehammer' | 'screwdriver'
   // food.ts, desk.ts, play.ts, tech.ts
   | 'loaf' | 'apple' | 'bowl' | 'tankard' | 'waterskin' | 'coin' | 'ball' | 'phone';
 

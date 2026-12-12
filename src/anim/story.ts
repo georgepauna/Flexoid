@@ -1020,6 +1020,48 @@ export const STORY: Record<string, ClipDef> = {
 
   // ---- fighting ------------------------------------------------------------------
 
+  HoldTorch: {
+    label: 'Hold up a light',
+    group: 'Act',
+    duration: 6,
+    loop: true,
+    fn: (p, _t, u) => {
+      // a light held up before the right shoulder and out from it, clear of the face and the hair. The eyes go slowly
+      // from one side of the dark to the other; the chest follows them, and the light comes round after the chest
+      stand(p);
+      const look = sin(u * TAU), arm = sin(u * TAU - 0.6), b = sin(u * TAU * 2);
+      p.hips(0, -0.03, 0, 1, 5 * look, 0);
+      weigh(p, 0.25 * look);
+      p.spine(2, 7 * sin(u * TAU - 0.25), 0);
+      p.head(-3 + 1.5 * b, 16 * sin(u * TAU + 0.3), 0);
+      p.arm('R', { ...REST, shrug: 6 });
+      p.reach('R', { at: [0.2 - 0.05 * arm, 0.13 + 0.008 * b, 0.33], space: 'body', point: 'grip', along: [0.05, 1, 0.16], elbow: [0.5, -1, 0.1] });
+      p.grip('R', { up: [-0.05, 1, 0.16], fwd: [0, -0.16, 1] }); // the flame up, and leant a little away from the face
+      p.fingers('R', 1);
+    },
+  },
+
+  Umbrella: {
+    label: 'Under an umbrella',
+    group: 'Act',
+    duration: 5,
+    loop: true,
+    fn: (p, _t, u) => {
+      // the handle in the right fist before the chest, the shaft leant in over the shoulder so that the canopy is over
+      // the head; a look out from under it at the sky, and the canopy tipped a little to the weather
+      stand(p);
+      const a = sin(u * TAU), b = sin(u * TAU * 2), out = pulse(u, 0.5, 0.62, 0.78, 0.92);
+      weigh(p, -0.2 * a);
+      p.spine(1 + 0.6 * b, 2 * a, 0);
+      p.head(-2 - 9 * out, 5 * a + 10 * out, 0);
+      p.arm('R', { ...REST, shrug: 3 });
+      const lean: V3 = [0.15 + 0.02 * a, 1, -0.13 + 0.03 * out];
+      p.reach('R', { at: [0.1, -0.07 + 0.005 * b, 0.25], space: 'body', point: 'grip', along: [-lean[0], lean[1], lean[2]], elbow: [0.4, -1, -0.1] });
+      p.grip('R', { up: lean, fwd: [0, 0.13, 1] });
+      p.fingers('R', 1);
+    },
+  },
+
   Guard: {
     label: 'Guard',
     group: 'Fight',

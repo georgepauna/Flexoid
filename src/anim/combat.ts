@@ -3,6 +3,7 @@ import { ArmPose, curve, Pose } from './pose';
 import { ClipDef } from './gait';
 import { flight, GRAVITY, late, LEG, settle } from './weight';
 import { guard, GUARD_L, GUARD_R, hopOver, mix3, mixArm, pulse, REST, stand, swung, V3 } from './story';
+import { unit } from './chores';
 
 /**
  * The rest of a fight: blades (cut, thrust, two-handed smash, parry), more
@@ -13,6 +14,16 @@ import { guard, GUARD_L, GUARD_R, hopOver, mix3, mixArm, pulse, REST, stand, swu
 const sin = Math.sin;
 const cos = Math.cos;
 const SIDES = ['L', 'R'] as const;
+
+/** Behind a shield: the guard's stance, the shield before the chest on a bent arm, its bar upright in the lead fist and the forearm along its back, and the weapon low beside it. `up` (0..1) throws the shield up and tips it back, against a blow from above. */
+function shielded(p: Pose, b: number, bounce: number, up = 0): void {
+  guard(p, b, bounce);
+  // the forearm across the body behind the board, the back of the hand to the front
+  p.reach('L', { at: [0, 0.01 * b + 0.24 * up, 0.37 + 0.02 * up], space: 'body', point: 'grip', along: [-0.1, 1, -0.5 * up], elbow: [0.7, -1 + 0.2 * up, -0.5] });
+  p.grip('L', { up: [0.1, 1, -0.5 * up], fwd: [0.15, 0.5 * up, 1] });
+  p.reach('R', { at: [0.22, -0.2, 0.04], space: 'body', point: 'grip', elbow: [0.5, -1, -0.4] });
+  p.grip('R', { up: [-0.1, 0.4, 1] });
+}
 
 /**
  * A path through [time, value, speed] keys: where `curve` eases into every key, this goes through each at the speed
@@ -200,6 +211,72 @@ export const COMBAT: Record<string, ClipDef> = {
         p.head(4, 34 + 36 * c, 0);
         p.reach('L', { at: mix3(GUARD_L, [0.06, 0.4, 0.4], c), space: 'body', elbow: mix3([0.3, -1, 0], [1, -0.2, 0.2], c), roll: -70 * c });
         p.reach('R', { at: mix3(GUARD_R, [0.2, -0.02, 0.1], c), space: 'body', elbow: mix3([0.4, -1, 0], [0.6, -1, -0.4], c) });
+      };
+    })(),
+  },
+
+  ShieldGuard: {
+    label: 'Guard behind a shield',
+    group: 'Fight',
+    duration: 2,
+    loop: true,
+    fn: (p, _t, u) => {
+      const b = sin(u * TAU * 2), bounce = 0.5 - 0.5 * cos(u * TAU * 4);
+      shielded(p, b, bounce);
+      p.hipsOffset.z += 0.012 * sin(u * TAU);
+      p.hipsOffset.x += 0.004 * (1 - cos(u * TAU));
+    },
+  },
+
+  ShieldBlock: {
+    label: 'Block with a shield',
+    group: 'Fight',
+    duration: 0.9,
+    loop: false,
+    fn: (() => {
+      // from the guard: the shield thrown up and tipped back to take a blow from above, the knees giving under it
+      const k = curve([[0, 0], [0.14, 1.08], [0.24, 1], [0.48, 0.92], [0.9, 0]]);
+      const sink = curve([[0, 0], [0.16, 0.5], [0.3, 1], [0.5, 0.8], [0.9, 0]]);
+      return (p: Pose, t: number) => {
+        const c = clamp(k(t), 0, 1.08), d = sink(t);
+        shielded(p, 0, 0, c);
+        p.hips(0, -0.1 - 0.04 * d, -0.04 * d, 6 + 3 * d, -28, 0);
+        p.spine(10 + 5 * d, -10 - 4 * c, 0);
+        p.head(4 + 9 * c, 34, 0);
+      };
+    })(),
+  },
+
+  SpearThrust: {
+    label: 'Thrust a spear',
+    group: 'Fight',
+    duration: 1.1,
+    loop: false,
+    fn: (() => {
+      // both hands on the shaft, the rear one a third of the way up it and the lead one up to half a metre nearer the point:
+      // drawn back along its own line, then the hips go in on a step of the lead foot and the arms after them
+      const lean = curve([[0, 0], [0.22, -0.35], [0.5, 1.03], [0.6, 1], [0.76, 0.9], [1.1, 0]]);
+      const go = curve([[0, 0], [0.28, -0.4], [0.47, 1.06], [0.55, 1], [0.76, 0.88], [1.1, 0]]);
+      const APART = 0.46;
+      return (p: Pose, t: number) => {
+        guard(p, 0, 0);
+        const v = lean(t), b = clamp(v, 0, 1), back = clamp(-v, 0, 1), th = go(t);
+        p.hips(0, -0.1 - 0.05 * b, 0.13 * b - 0.04 * back, 6 + 6 * b, -28 - 8 * back + 8 * b, 0);
+        p.spine(10 + 4 * b, -10 - 10 * back + 14 * b, 0);
+        p.head(4, 34 + 6 * back - 12 * b, 0);
+        // the shaft: level, its point a little in towards the middle; the rear fist by the hip, the lead one on its line
+        const dir = unit([0.14, 0.05, 1]);
+        const rear: V3 = [-0.16, -0.2 + 0.03 * th, -0.26 + 0.3 * th];
+        const d = APART - 0.09 * clamp(th, 0, 1); // the shaft runs out through the lead hand as it goes
+        const lead: V3 = [rear[0] + dir[0] * d, rear[1] + dir[1] * d, rear[2] + dir[2] * d];
+        p.arm('R', { ...REST, shrug: 5 });
+        p.arm('L', { ...REST, shrug: 5 });
+        p.reach('R', { at: [-rear[0], rear[1], rear[2]], space: 'body', point: 'grip', along: [-dir[0], dir[1], dir[2]], elbow: [0.6, -0.6, -0.6] });
+        p.reach('L', { at: lead, space: 'body', point: 'grip', along: dir, elbow: [0.4, -1, -0.4] });
+        p.grip('R', { up: dir, fwd: [0, -1, 0] });
+        p.fingers('both', 1);
+        const step = smoothstep(0.24, 0.44, t) * (1 - smoothstep(0.78, 1, t));
+        p.foot('L', { x: 0.04, z: 0.22 + 0.2 * step, y: hopOver((t - 0.24) / 0.2, 0.06) + hopOver((t - 0.78) / 0.22, 0.05), yaw: 0 });
       };
     })(),
   },

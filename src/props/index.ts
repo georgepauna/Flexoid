@@ -15,6 +15,7 @@ import './field';
 import './arms';
 import './craft';
 import './road';
+import './light';
 import './play';
 import './tech';
 

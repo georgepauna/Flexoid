@@ -1,9 +1,9 @@
 import { Matrix4, Vector3 } from 'three';
 import { Skin } from '../core/bones';
 import { Sink, sweep } from '../core/builder';
-import { DEG } from '../core/math';
+import { DEG, TAU } from '../core/math';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
-import { reg } from './base';
+import { reg, rod } from './base';
 import { hung } from './house';
 
 // What is carried on the road and to work: loads with a handle on top, which hang from the fist as a pail does
@@ -134,4 +134,35 @@ reg({
     for (const s of [-1, 1]) box(m('handle'), put([0, H + 0.035 + 0.02, s * 0.064 - 0.0]), [0.014, DROP - H - 0.02, 0.012], sk);
   },
   spots: () => ({ foot: [0, 0, 0.49], up: [0, 0, -1] }),
+});
+
+reg({
+  id: 'umbrella',
+  label: 'Umbrella',
+  about: 'An open umbrella: a crook handle in the fist, the shaft 80 cm out past the thumb to an eight-panelled canopy a metre across, on ribs and stretchers. `Umbrella` (preferred).',
+  kind: 'tool',
+  ages: ['historic', 'modern'],
+  channels: { main: { label: 'Canopy', color: '#2b3038', kind: 'cloth' }, handle: { label: 'Handle', color: '#6e4a2a', kind: 'plastic' }, metal: { label: 'Shaft & ribs', color: '#9aa1a6', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0125 * hand, TOP = 0.8, R = 0.5, rim = TOP - 0.16;
+    // the handle, and the crook under the fist turned towards the knuckles
+    rod(m('handle'), sk, r, -0.1, 0.055);
+    sweep(m('handle'), [[0, -0.095, 0], [0, -0.128, 0.008], [0, -0.15, 0.036], [0, -0.136, 0.066], [0, -0.108, 0.072]].map(([x, y, z]) => new Vector3(x, y, z)), r * 0.94, sk, { cols: 6, caps: true });
+    rod(m('metal'), sk, 0.0055, 0.05, TOP + 0.045, { segs: 6 });
+    cyl(m('metal'), xf([0, 0.07, 0]), r * 0.95, r * 0.95, 0.03, sk, 8);
+    // the canopy: eight flat panels, a thin shell so that it is seen from under as well; one panel is gone from a torn one
+    const dome: [number, number][] = [[0, TOP + 0.004], [0.13, TOP - 0.012], [0.27, TOP - 0.05], [0.4, TOP - 0.105], [R, rim]];
+    const arc: [number, number] | undefined = worn >= 3 ? [TAU / 8, TAU] : undefined;
+    lathe(m('main'), [...dome, ...dome.slice(0, -1).reverse().map(([x, y]): [number, number] => [Math.max(0, x - 0.004), y - 0.007])], xf([0, 0, 0]), sk, arc ? { cols: 8, arc } : { cols: 8 });
+    cyl(m('metal'), xf([0, TOP + 0.012, 0]), 0.012, 0.02, 0.02, sk, 8);
+    // a rib under every seam with a tip at the rim, and a stretcher up to it from the runner on the shaft
+    cyl(m('metal'), xf([0, 0.5, 0]), 0.011, 0.011, 0.03, sk, 8);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * TAU, c = Math.cos(a), z = Math.sin(a), on = (q: number, y: number) => new Vector3(c * q, y, z * q);
+      sweep(m('metal'), dome.map(([x, y]) => on(x, y - 0.009)), 0.0028, sk, { cols: 4 });
+      sweep(m('metal'), [on(0.012, 0.5), on(0.27, TOP - 0.06)], 0.0024, sk, { cols: 4 });
+      ball(m('metal'), xf([c * (R + 0.006), rim - 0.006, z * (R + 0.006)], [0, 0, 0], [0.006, 0.006, 0.006]), sk, { rows: 3, cols: 5 });
+    }
+  },
 });

@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 // (the two-handed ones are held as `Smash` has a haft: both fists together at its end)
 import { Skin } from '../core/bones';
 import { Sink, sweep } from '../core/builder';
-import { DEG } from '../core/math';
+import { DEG, TAU } from '../core/math';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
 import { cut, EDGE, reg, rod } from './base';
 import { collar, haft } from './field';
@@ -316,5 +316,72 @@ reg({
     collar(m('trim'), sk, R(0.2) + 0.0015, 0.2, 0.012);
     // a bat of the wasteland has nails through its end
     if (worn >= 3) for (let k = 0; k < 5; k++) cyl(m('trim'), xf([0, 0.5 + 0.035 * k, 0], [0, k * 1.3, 90 * DEG]), 0.0025, 0.004, 0.11, sk, 5);
+  },
+});
+
+reg({
+  id: 'spear',
+  label: 'Spear',
+  about: 'A spear 2.2 m long: an ash shaft held a third of the way up, a leaf blade on a socket 1.5 m out past the thumb, an iron shoe on its butt. `SpearThrust` (preferred), `Stab`.',
+  kind: 'weapon',
+  ages: ['historic', 'wasteland'],
+  channels: { handle: { label: 'Shaft', color: '#8a6b47', kind: 'plastic' }, blade: { label: 'Blade', color: '#c3cace', kind: 'metal' }, trim: { label: 'Socket & shoe', color: '#6f767c', kind: 'metal' }, grip: { label: 'Binding', color: '#4a2f22', kind: 'leather' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0125 * hand;
+    rod(m('handle'), sk, r, -0.62, 1.2, { r1: r * 0.9, segs: 8 });
+    bound(m('grip'), m('trim'), sk, r + 0.0012, -0.08, 0.56, 2);
+    cyl(m('trim'), xf([0, -0.65, 0]), 0.004, r + 0.002, 0.07, sk, 8);
+    cyl(m('trim'), xf([0, 1.215, 0]), r + 0.003, r * 0.8, 0.09, sk, 8);
+    collar(m('trim'), sk, r + 0.004, 1.175, 0.012);
+    // the leaf: a rib down its middle, the point a little blunted on one that has seen work
+    const tip = worn >= 2 ? 1.49 : 1.51;
+    cut(m('blade'), sk, [[0, tip], [0.022, 1.42], [0.03, 1.36], [0.022, 1.29], [0.008, 1.255], [-0.008, 1.255], [-0.022, 1.29], [-0.03, 1.36], [-0.022, 1.42]], 0.005, { m: EDGE });
+    rod(m('blade'), sk, 0.005, 1.25, 1.46, { r1: 0.0015, segs: 6 });
+  },
+});
+
+reg({
+  id: 'staff',
+  label: 'Quarterstaff',
+  about: 'A quarterstaff 1.9 m long, shod with iron at both ends and bound where the hands go, held a third of the way up. `SpearThrust`.',
+  kind: 'weapon',
+  ages: ['historic', 'wasteland'],
+  channels: { handle: { label: 'Staff', color: '#7a5a38', kind: 'plastic' }, trim: { label: 'Shoes', color: '#6f767c', kind: 'metal' }, grip: { label: 'Binding', color: '#4a2f22', kind: 'leather' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0135 * hand;
+    rod(m('handle'), sk, r, -0.6, 1.3, { segs: 8 });
+    bound(m('grip'), m('trim'), sk, r + 0.0012, -0.08, 0.56, 2);
+    for (const y of [-0.57, 1.27]) cyl(m('trim'), xf([0, y, 0]), r + 0.002, r + 0.002, 0.07, sk, 8);
+    if (worn < 3) for (const y of [-0.5, 1.2]) collar(m('trim'), sk, r + 0.003, y, 0.01);
+  },
+});
+
+reg({
+  id: 'shield',
+  label: 'Round shield',
+  about: 'A round shield of planks 76 cm across, rimmed in hide with an iron boss, painted in quarters: held by the bar behind the boss, the board before the back of the hand (+Z). `ShieldGuard` (preferred), `ShieldBlock`.',
+  kind: 'weapon',
+  ages: ['historic', 'wasteland'],
+  channels: { main: { label: 'Board', color: '#8a6b47', kind: 'plastic' }, paint: { label: 'Quarters', color: '#9c3b2e', kind: 'plastic' }, trim: { label: 'Rim', color: '#4a3020', kind: 'leather' }, metal: { label: 'Boss & bar', color: '#8d9499', kind: 'metal' }, handle: { label: 'Grip', color: '#3f2c20', kind: 'leather' } },
+  grip: 'handle',
+  wide: true,
+  build({ m, sk, hand, worn }) {
+    const R = 0.38, Z = 0.078 * hand, T = 0.014, r = 0.0135 * hand; // the board clear of the back of the hand
+    // turned to face the way the knuckles do: the lathe's axis along +Z
+    const at = xf([0, 0, Z], [90 * DEG, 0, 0]);
+    lathe(m('main'), [[0, 0], [R, 0], [R, T], [0, T + 0.01]], at, sk, { cols: 20 });
+    lathe(m('trim'), [[R - 0.016, -0.003], [R + 0.006, -0.003], [R + 0.006, T + 0.004], [R - 0.016, T + 0.004]], at, sk, { cols: 20 });
+    // two quarters painted, the others left as the wood is; the paint is worn off one of them on a shield that is torn
+    for (const q of worn >= 3 ? [0] : [0, 2]) lathe(m('paint'), [[0.09, T + 0.0088], [R - 0.016, T + 0.0025], [R - 0.016, T], [0.09, T]], at, sk, { cols: 5, arc: [(q * TAU) / 4, ((q + 1) * TAU) / 4] });
+    lathe(m('metal'), [[0.1, T + 0.008], [0.098, T + 0.014], [0.075, T + 0.02], [0.06, T + 0.05], [0.03, T + 0.066], [0, T + 0.07]], at, sk, { cols: 10 });
+    for (let k = 0; k < 6; k++) ball(m('metal'), at.clone().multiply(xf([0.088 * Math.cos(k * 60 * DEG), T + 0.014, 0.088 * Math.sin(k * 60 * DEG)], [0, 0, 0], [0.007, 0.006, 0.007])), sk, { rows: 3, cols: 5 });
+    // behind: an iron bar from rim to rim, stood off the board where the fist goes round it
+    bound(m('handle'), m('metal'), sk, r, -0.06, 0.06, 2);
+    for (const s of [-1, 1]) {
+      sweep(m('metal'), [new Vector3(0, s * 0.06, 0), new Vector3(0, s * 0.1, Z - 0.006), new Vector3(0, s * (R - 0.03), Z - 0.004)], 0.008, sk, { cols: 5, caps: true });
+      if (worn < 2 || s > 0) ball(m('metal'), xf([0, s * (R - 0.05), Z - 0.004], [0, 0, 0], [0.012, 0.012, 0.008]), sk, { rows: 3, cols: 6 });
+    }
   },
 });

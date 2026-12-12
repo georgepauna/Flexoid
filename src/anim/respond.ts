@@ -140,6 +140,8 @@ const ROWS: Record<ClipName, Row[]> = {
   Attack: armed(1.1, duck),
   Slash: armed(1.1, duck),
   Stab: armed(1.15),
+  SpearThrust: armed(1.9),
+  ShieldGuard: [], ShieldBlock: [], HoldTorch: [], Umbrella: [],
   Smash: at(1.1, struck('Knockdown'), struck('Die'), guard('Block'), evade('Dodge')),
   Guard: [], Block: [], Parry: [], Hit: [], HitHead: [], HitGut: [], Die: [], Knockdown: [], GetUp: [], GetUpFront: [], Stunned: [], Stagger: [], Stumble: [], StaggerSide: [], Duck: [],
 
