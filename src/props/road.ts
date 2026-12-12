@@ -166,3 +166,52 @@ reg({
     }
   },
 });
+
+reg({
+  id: 'handbag',
+  label: 'Handbag',
+  about: 'A lady\'s leather handbag with a flap, a clasp and two short handles, 28 cm long, hung from the fist: it hangs to +Z, 31 cm from the fist to its foot. `CarryHung` (preferred).',
+  kind: 'load',
+  ages: ['modern', 'scifi'],
+  channels: { main: { label: 'Leather', color: '#7a2f3a', kind: 'leather' }, trim: { label: 'Flap & handles', color: '#5a212a', kind: 'leather' }, metal: { label: 'Clasp & rings', color: '#c9a03c', kind: 'metal' } },
+  grip: 'handle',
+  hangs: true,
+  build({ m, sk, hand, worn }) {
+    const W = 0.085, H = 0.17, L = 0.28, DROP = 0.31, at = hung(DROP), put = (p: [number, number, number], r: [number, number, number] = [0, 0, 0], s: [number, number, number] = [1, 1, 1]) => at.clone().multiply(xf(p, r, s));
+    // a soft body, wider at the foot than at the mouth, the flap over its top and half down one face
+    ball(m('main'), put([0, H * 0.5, 0], [0, 0, 0], [W * 0.62, H * 0.62, L * 0.56]), sk, { rows: 8, cols: 12, warp: (q) => void ((q.y = Math.max(-0.8, Math.min(0.8, q.y))), q.y > 0 && ((q.x *= 0.78), (q.z *= 0.9))) });
+    box(m('trim'), put([0, H * 0.985, 0]), [W * 0.66, 0.012, L * 0.86], sk);
+    if (worn < 3) box(m('trim'), put([W * 0.36, H * 0.76, 0], [0, 0, 0.16]), [0.008, H * 0.46, L * 0.8], sk);
+    box(m('metal'), put([W * 0.44, H * 0.56, 0]), [0.008, 0.026, 0.034], sk);
+    // two handles in an arch from ring to ring, meeting in the fist
+    cyl(m('trim'), xf([0, 0, 0]), 0.011 * hand, 0.011 * hand, 0.09, sk, 8);
+    for (const s of [-1, 1]) {
+      for (const e of [-1, 1]) sweep(m('trim'), [new Vector3(s * 0.006, DROP, e * 0.04), new Vector3(s * 0.012, DROP - 0.01, e * 0.06), new Vector3(s * 0.028, H + 0.03, e * 0.08), new Vector3(s * 0.03, H - 0.012, e * 0.082)].map((p) => p.applyMatrix4(at)), 0.0052, sk, { cols: 5 });
+      for (const e of [-1, 1]) ball(m('metal'), put([s * 0.031, H - 0.014, e * 0.082], [0, 0, 0], [0.006, 0.009, 0.009]), sk, { rows: 3, cols: 6 });
+    }
+  },
+  spots: () => ({ foot: [0, 0, 0.31], up: [0, 0, -1] }),
+});
+
+reg({
+  id: 'oxybottle',
+  label: 'Air bottle',
+  about: 'A spare bottle of breathing air: a steel cylinder 46 cm long with a valve, a gauge and a carrying handle along its side, hung from the fist: it hangs to +Z, lying along the fist, 21 cm from the fist to its underside. `CarryHung` (preferred).',
+  kind: 'load',
+  ages: ['modern', 'scifi', 'wasteland'],
+  channels: { main: { label: 'Cylinder', color: '#d9a441', kind: 'metal' }, paint: { label: 'Shoulder band', color: '#e9e6df', kind: 'metal' }, metal: { label: 'Valve & handle', color: '#8d9499', kind: 'metal' }, handle: { label: 'Grip', color: '#2e3236', kind: 'plastic' }, glow: { label: 'Gauge', color: '#7be07a', kind: 'glow' } },
+  grip: 'handle',
+  hangs: true,
+  build({ m, sk, hand, worn }) {
+    const R = 0.07, DROP = 0.07 + 2 * R, at = hung(DROP), lie = at.clone().multiply(xf([0, R, 0], [90 * DEG, 0, 0]));
+    // the cylinder lies along the fist (its length on the grip's Y): a round foot one end, a shoulder and a neck the other
+    lathe(m('main'), [[0, -0.2], [R * 0.7, -0.19], [R, -0.16], [R, 0.13], [R * 0.86, 0.17], [0.03, 0.2], [0.024, 0.215], [0, 0.215]], lie, sk, { cols: 14 });
+    lathe(m('paint'), [[R + 0.001, 0.09], [R + 0.001, 0.13], [R * 0.86 + 0.001, 0.17], [R * 0.86, 0.168], [R, 0.128], [R, 0.09]], lie, sk, { cols: 14 });
+    cyl(m('metal'), lie.clone().multiply(xf([0, 0.235, 0])), 0.018, 0.02, 0.045, sk, 8);
+    cyl(m('metal'), lie.clone().multiply(xf([0.03, 0.24, 0], [0, 0, 90 * DEG])), 0.008, 0.008, 0.04, sk, 6);
+    if (worn < 3) cyl(m('glow'), lie.clone().multiply(xf([0, 0.24, 0.03], [90 * DEG, 0, 0])), 0.016, 0.016, 0.012, sk, 10);
+    for (const y of [-0.12, 0.06]) lathe(m('metal'), [[R + 0.004, y - 0.01], [R + 0.004, y + 0.01], [R, y + 0.01], [R, y - 0.01]], lie, sk, { cols: 14 });
+    grip(m('handle'), m('metal'), sk, at, 2 * R, DROP, hand, 0.06);
+  },
+  spots: () => ({ foot: [0, 0, 0.21], up: [0, 0, -1] }),
+});

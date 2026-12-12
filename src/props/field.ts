@@ -253,3 +253,23 @@ reg({
     cut(m('blade'), sk, [...arc(0, 0.215, 0.16, -90, to, 14), ...arc(0.012, 0.222, 0.132, to - 7, -82, 12)], 0.004, { m: EDGE });
   },
 });
+
+reg({
+  id: 'fireaxe',
+  label: 'Fire axe',
+  about: 'A fireman\'s axe, held as the felling `axe` is: a painted head with a broad bit to the grip\'s +Z and a pick behind it, on a haft with a taped grip. `Chop`.',
+  kind: 'tool',
+  ages: ['modern', 'scifi', 'wasteland'],
+  channels: { handle: { label: 'Haft', color: '#d9b25a', kind: 'plastic' }, head: { label: 'Head', color: '#b5302a', kind: 'metal' }, edge: { label: 'Edge & pick point', color: '#c9d0d4', kind: 'metal' }, grip: { label: 'Tape', color: '#23262b', kind: 'cloth' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0145 * hand;
+    haft(m('handle'), sk, r, -0.11, 0.67, { bow: 0.012 });
+    if (worn < 3) rod(m('grip'), sk, r * 1.16, -0.08, 0.07);
+    // the head: the bit to +Z, flaring; the pick to -Z, drawn to a point
+    cut(m('head'), sk, [[-0.03, 0.585], [-0.03, 0.635], [0.02, 0.64], [0.07, 0.662], [0.1, 0.685], [0.1, 0.525], [0.07, 0.548], [0.02, 0.57]], 0.032, { m: EDGE });
+    cut(m('head'), sk, [[-0.03, 0.632], [-0.03, 0.588], [-0.085, 0.598], [-0.085, 0.618]], 0.022, { m: EDGE });
+    cut(m('edge'), sk, [[-0.085, 0.619], [-0.085, 0.597], [worn >= 2 ? -0.118 : -0.135, 0.6]], 0.012, { m: EDGE });
+    cut(m('edge'), sk, [[0.098, 0.687], [0.118, 0.676], [0.128, 0.64], [0.13, 0.6], [0.126, 0.556], [0.116, 0.532], [0.098, 0.523]], 0.011, { m: EDGE });
+  },
+});

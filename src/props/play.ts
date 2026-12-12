@@ -1,6 +1,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { DEG, TAU } from '../core/math';
-import { ball, lathe, xf } from '../core/prims';
+import { sweep } from '../core/builder';
+import { ball, box, cyl, lathe, xf } from '../core/prims';
 import { reg } from './base';
 
 // Music, games and sport.
@@ -43,5 +44,52 @@ reg({
       const turn = new Matrix4().lookAt(new Vector3(), n, new Vector3(0.3, 1, 0.2));
       ball(m('trim'), at.clone().multiply(new Matrix4().makeTranslation(n.x * R * 0.985, n.y * R * 0.985, n.z * R * 0.985)).multiply(turn).multiply(xf([0, 0, 0], [0, 0, 0], [0.034, 0.034, 0.006])), sk, { rows: 3, cols: 5 });
     }
+  },
+});
+
+reg({
+  id: 'flowers',
+  label: 'Bunch of flowers',
+  about: 'A bunch of flowers tied with a ribbon, its stems across the open hand and the heads out past the fingers as the top of the `apple` is. `Give`, `Take`.',
+  kind: 'token',
+  channels: { main: { label: 'Flowers', color: '#d9534a', kind: 'felt' }, paint: { label: 'Second flowers', color: '#f1d04a', kind: 'felt' }, leaf: { label: 'Stems & leaves', color: '#5f8a3f', kind: 'felt' }, trim: { label: 'Ribbon', color: '#e9e6df', kind: 'cloth' } },
+  grip: 'item',
+  build({ m, sk, worn }) {
+    const at = xf([-0.02, 0, 0.028], [0, 0, -90 * DEG]), put = (p: [number, number, number], r: [number, number, number] = [0, 0, 0], s: [number, number, number] | number = 1) => at.clone().multiply(xf(p, r, s));
+    // seven stems from one tie, fanning to their heads; fewer, and hanging, when the bunch is old
+    const n = worn >= 3 ? 4 : 7;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU, out = i === 0 ? 0 : 0.045, x = out * Math.cos(a), z = out * Math.sin(a) * 0.7, top = 0.17 - (i % 3) * 0.012, droop = worn >= 2 ? 0.03 : 0;
+      sweep(m('leaf'), [new Vector3(x * 0.15, -0.09, z * 0.15), new Vector3(x * 0.3, 0.02, z * 0.3), new Vector3(x, top - droop, z)].map((p) => p.applyMatrix4(at)), 0.0028, sk, { cols: 4 });
+      const head = put([x, top - droop, z], [z * 6, 0, -x * 6]);
+      ball(m(i % 2 ? 'paint' : 'main'), head.clone().multiply(xf([0, 0.006, 0], [0, 0, 0], [0.022, 0.011, 0.022])), sk, { rows: 4, cols: 8 });
+      ball(m(i % 2 ? 'main' : 'paint'), head.clone().multiply(xf([0, 0.014, 0], [0, 0, 0], [0.009, 0.007, 0.009])), sk, { rows: 3, cols: 6 });
+    }
+    for (const s of [-1, 1]) ball(m('leaf'), put([s * 0.026, 0.07, 0.004], [0, 0, -s * 0.5], [0.012, 0.04, 0.004]), sk, { rows: 4, cols: 6 });
+    cyl(m('trim'), put([0, 0.0, 0]), 0.0115, 0.0095, 0.02, sk, 8);
+    for (const s of [-1, 1]) ball(m('trim'), put([s * 0.016, 0.0, 0.011], [0, 0, s * 0.5], [0.013, 0.007, 0.003]), sk, { rows: 3, cols: 6 });
+  },
+});
+
+reg({
+  id: 'giftbox',
+  label: 'Gift box',
+  about: 'A present: a box 14 cm square and 9 high in coloured paper, a ribbon crossed over it and tied in a bow on the lid, standing on the open hand. `Give`, `Take`.',
+  kind: 'token',
+  ages: ['historic', 'modern', 'scifi'],
+  channels: { main: { label: 'Paper', color: '#3f7fa8', kind: 'plastic' }, trim: { label: 'Ribbon', color: '#e3c65a', kind: 'cloth' } },
+  grip: 'item',
+  wide: true,
+  build({ m, sk, worn }) {
+    // (it stands on the palm: the palm's normal is the grip's +Z, the box's top is toward it)
+    const S = 0.14, H = 0.09, at = xf([0.01, 0, H / 2 + 0.004]);
+    box(m('main'), at, [S, S, H], sk);
+    box(m('main'), at.clone().multiply(xf([0, 0, H / 2 - 0.012])), [S + 0.006, S + 0.006, 0.026], sk);
+    box(m('trim'), at, [0.02, S + 0.008, H + 0.003], sk);
+    box(m('trim'), at, [S + 0.008, 0.02, H + 0.003], sk);
+    // the bow: two loops and two tails (pulled undone once it has been handled a lot)
+    if (worn < 2) for (const s of [-1, 1]) ball(m('trim'), at.clone().multiply(xf([s * 0.024, 0, H / 2 + 0.012], [0, s * 0.5, 0], [0.024, 0.011, 0.012])), sk, { rows: 4, cols: 8 });
+    for (const s of [-1, 1]) box(m('trim'), at.clone().multiply(xf([s * 0.03, s * 0.03, H / 2 + 0.003], [0, 0, 45 * DEG])), [0.05, 0.014, 0.003], sk);
+    ball(m('trim'), at.clone().multiply(xf([0, 0, H / 2 + 0.01], [0, 0, 0], [0.01, 0.01, 0.009])), sk, { rows: 3, cols: 6 });
   },
 });

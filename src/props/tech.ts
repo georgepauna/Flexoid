@@ -23,3 +23,38 @@ reg({
     cyl(m('trim'), lie.clone().multiply(xf([-0.02, 0.055, -0.0048], [Math.PI / 2, 0, 0])), 0.0065, 0.0065, 0.002, sk, 8);
   },
 });
+
+reg({
+  id: 'keycard',
+  label: 'Key card',
+  about: 'A pass card with a stripe and a chip, between thumb and forefinger by one end as the `coin` is, its faces to the two fingers. `Give`, `Take`.',
+  kind: 'token',
+  ages: ['modern', 'scifi'],
+  channels: { main: { label: 'Card', color: '#e9edf0', kind: 'plastic' }, paint: { label: 'Stripe', color: '#2f6fb0', kind: 'plastic' }, trim: { label: 'Chip', color: '#c9a03c', kind: 'metal' } },
+  grip: 'item',
+  pinch: true,
+  build({ m, sk, worn }) {
+    const at = xf([0, 0.018, 0.012], [worn >= 3 ? 0.06 : 0, 0, 0]);
+    box(m('main'), at, [0.0014, 0.054, 0.086], sk);
+    for (const s of [-1, 1]) box(m('paint'), at.clone().multiply(xf([s * 0.0006, 0.016, 0])), [0.0008, 0.012, 0.086], sk);
+    box(m('trim'), at.clone().multiply(xf([0.0008, -0.008, 0.022])), [0.0008, 0.011, 0.013], sk);
+  },
+});
+
+reg({
+  id: 'datachip',
+  label: 'Data chip',
+  about: 'A small slab of memory with a row of contacts and a light, between thumb and forefinger as the `coin` is: what a courier is paid to carry. `Give`, `Take`.',
+  kind: 'token',
+  ages: ['scifi', 'wasteland'],
+  channels: { main: { label: 'Chip', color: '#2b2e33', kind: 'plastic' }, trim: { label: 'Contacts', color: '#c9a03c', kind: 'metal' }, glow: { label: 'Light', color: '#45d6ff', kind: 'glow' } },
+  grip: 'item',
+  pinch: true,
+  build({ m, sk, worn }) {
+    const at = xf([0, 0.008, 0.006]);
+    box(m('main'), at, [0.0042, 0.03, 0.044], sk);
+    box(m('main'), at.clone().multiply(xf([0, 0, -0.016])), [0.006, 0.032, 0.012], sk);
+    for (let i = 0; i < 4; i++) box(m('trim'), at.clone().multiply(xf([0, -0.009 + i * 0.006, 0.0205])), [0.0046, 0.0036, 0.004], sk);
+    if (worn < 3) box(m('glow'), at.clone().multiply(xf([0, 0.009, -0.016])), [0.0064, 0.005, 0.005], sk);
+  },
+});

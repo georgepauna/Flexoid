@@ -166,7 +166,7 @@ f.gesture('TalkLow');                 // talking from a chair, the hands over th
 
 `Lie` is `Sleep` awake: on the back with the eyes open and the head straight on its pillow, for one who is ill or resting and is talked with.
 
-The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. A hundred and eighteen things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
+The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. A hundred and twenty-six things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
 
 `Stir`, `Slice`, `Sweep`, `Wipe`, `Lever` and `Prune` are done at things that have a size of their own: a pot on a stove, a board on a table, a table top, the floor under a broom, the edge of a lid with the claw of a bar under it, two shoots of a hedge. A table is as high for a small cook as for a tall one, so these six are posed in metres where every other clip grows with the body, and `CLIP_INFO[name].world` says where the thing is:
 
@@ -279,7 +279,7 @@ coin.position.copy(two.pinchAt);                      // from the palm out to th
 
 #### The props
 
-A hundred and eighteen things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
+A hundred and twenty-six things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
 
 ```ts
 const broom = f.prop('broom');                 // a Group, made for this figure's hand, at its wear level
@@ -401,6 +401,14 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `quill` | a goose-feather pen cut to a nib | fingertips, point down | `Write` (`prefer`) |
 | `banner` | a standard on a pole 2.2 m long: a cloth of two colours in three tails from a cross bar, a spear point | fist, held up | `HoldTorch` (`prefer`) |
 | `football` | a ball for kicking, 22 cm across, white with dark patches (flat on one side at `torn`) | open hand | `Throw`, `Give`, `Take` (`prefer`) |
+| `handbag` | a leather handbag with a flap, a clasp and two short handles | fist, it hangs | `CarryHung` (`prefer`) |
+| `oxybottle` | a spare bottle of breathing air: a steel cylinder with a valve, a gauge and a carrying handle | fist, it hangs | `CarryHung` (`prefer`) |
+| `fireaxe` | a fireman's axe: a painted head with a broad bit and a pick behind it, a taped haft | fist; other hand on the haft | `Chop` (`prefer`) |
+| `drinkinghorn` | a horn to drink from, with a metal rim, a band and a capped tip (`drinkinghorn_drink`) | fist, round it under its mouth | `Drink` (`prefer`) |
+| `flowers` | a bunch of flowers tied with a ribbon (fewer, and hanging, as it wears) | open hand | `Give`, `Take` (`prefer`) |
+| `giftbox` | a present in coloured paper, a ribbon crossed over it and tied in a bow | open hand | `Give`, `Take` (`prefer`) |
+| `keycard` | a pass card with a stripe and a chip | fingertips | `Give`, `Take` (`prefer`) |
+| `datachip` | a small slab of memory with contacts and a light | fingertips | `Give`, `Take` (`prefer`) |
 | `gladius` | a short broad sword: 50 cm of blade with a long point, a wooden guard, a bone grip and a ball pommel | fist | `Stab`, `Slash`, `Attack` (`prefer`) |
 | `javelin` | a heavy javelin of 2 m: a wooden shaft, a block, a long thin iron shank (bent from `ragged`) and a small barbed head | fist a third of the way up | `SpearThrust`, `Stab` (`prefer`) |
 | `trident` | a three-tined fishing spear of 1.9 m, each tine barbed (one bent at `torn`) | fist a third of the way up | `SpearThrust`, `Stab` (`prefer`) |

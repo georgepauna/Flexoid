@@ -145,3 +145,25 @@ reg({
   },
   spots: () => ({ foot: [0, -0.12, 0], up: [0, 1, 0], mouth: [0, 0.057, 0] }),
 });
+
+reg({
+  id: 'drinkinghorn',
+  label: 'Drinking horn',
+  about: 'A horn to drink from, held round below its mouth, the mouth up and the point curving away under the hand: a metal rim, a band and a cap on the tip. What is in it is a mesh of its own (`drinkinghorn_drink`). `Drink`.',
+  kind: 'vessel',
+  ages: ['prehistoric', 'ancient', 'historic'],
+  channels: { main: { label: 'Horn', color: '#cdbf9c', kind: 'plastic' }, trim: { label: 'Rim, band & tip', color: '#b8923f', kind: 'metal' }, drink: { label: 'Drink', color: '#c9973a', kind: 'felt' } },
+  grip: 'handle',
+  wide: true,
+  build({ m, sk, hand, worn }) {
+    const k = clamp(hand, 0.9, 1.1);
+    // the horn: straight through the fist, then down and forward in a curve to its point
+    const line = [[0, 0.079], [0, 0.02], [0, -0.04], [0.012, -0.1], [0.045, -0.155], [0.1, -0.195], [0.165, -0.21]].map(([z, y]) => new Vector3(0, y, z));
+    sweep(m('main'), line, (f) => 0.036 * k * (1 - 0.86 * Math.pow(f, 1.3)), sk, { cols: 10 });
+    sweep(m('trim'), ring(0.079, 0.0372 * k, 12), 0.0032, sk, { closed: true, cols: 4 });
+    if (worn < 3) sweep(m('trim'), [new Vector3(0, -0.118, 0.02), new Vector3(0, -0.132, 0.03)], 0.0205 * k, sk, { cols: 10 });
+    sweep(m('trim'), line.slice(5), (f) => 0.0105 * (1 - 0.7 * f), sk, { cols: 6, caps: true });
+    if (worn < 2) lathe(m('drink'), [[0.0335 * k, 0.07], [0, 0.07]], xf([0, 0, 0]), sk, { cols: 10 });
+  },
+  spots: () => ({ foot: [0.0, -0.21, 0.08], up: [0, 1, 0], mouth: [0, 0.079, 0] }),
+});
