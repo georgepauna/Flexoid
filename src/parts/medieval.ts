@@ -554,6 +554,42 @@ registerPart({
 });
 
 registerPart({
+  id: 'motley',
+  slot: 'top',
+  label: 'Motley',
+  about: 'A fool\'s coat in two colours, halved down the middle with each sleeve in the colour of the other side: close in the body, a round neck, big buttons like bells down the front, and a skirt to the hip cut in long points all round. A jester, a tumbler, a player at a fair.',
+  walks: ['performer', 'rogue'],
+  tags: ['skirted', 'longsleeve'],
+  channels: { main: { label: 'One half', color: '#b8323a' }, alt: { label: 'Other half', color: '#e8b23a' }, bell: { label: 'Buttons', color: '#d9b648', kind: 'metal' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.top + 0.001, HALF: [number, number] = [FRONT, BACK];
+    const fit: Fit = () => O;
+    const neck = neckline(c, 0.012), waist = t.m('waist', -0.03);
+    underBriefs(c, 'main');
+    // the body in one colour, the figure's right half laid over it in the other
+    bodice(c, 'main', waist, neck, O);
+    bodice(c, 'alt', waist, neck, O + 0.0011, HALF, 16, 20);
+    strokes(c, 'ink', 'torso', O + 0.0016, [[waist, neck(FRONT) - 0.004 / L, FRONT, FRONT], [waist, neck(BACK) - 0.004 / L, BACK, BACK]], { taper: false, width: 0.0013, n: 14 });
+    bustLines(c, 'ink', fit, { under: false });
+    const n = c.torn ? 1 : c.ragged ? 2 : 3;
+    for (let i = 0; i < n; i++) rivets(c, 'bell', 'torso', lerp(waist + 0.05 / L, neck(FRONT) - 0.045 / L, n > 1 ? i / (n - 1) : 0.5), [FRONT], O + 0.006, 0.011);
+    // the skirt: long points all round, a ragged one has lost the ends of some
+    const points = (th: number) => -0.11 * Math.pow(Math.abs(Math.sin((th - FRONT) * 4)), 0.8) - (c.ragged ? 0.03 * Math.abs(noise1(th * 5 + 1)) : 0);
+    const shape = { top: t.sOf(waist), hem: c.d.hipY - 0.2, offset: O + 0.003, flare: 0.14, pleats: 0, cols: 64, rows: 10, hemFn: points, ...HIP_LENGTH };
+    skirt(c, 'main', shape);
+    skirt(c, 'alt', { ...shape, theta: HALF, extra: 0.0012, cols: 32 });
+    band(c, 'alt', 'torso', waist - 0.012 / L, waist + 0.014 / L, O + 0.0042, 0.003);
+    // sleeves: each in the colour of the other side, the left one laid over; a cuff cut in the body's colour
+    const end = arm.m('wrist', -0.005), sl = fitted(c, O, { tight: 0.003, slack: 0.005 });
+    fittedSleeves(c, 'main', end, sl, { ink: 'ink', lip: 0.004, neck });
+    c.loft('alt', c.tube('arm', 'L'), { from: arm.m('shoulder', 0.018), to: end, offset: (_k, th, tt) => sl(th, tt) + 0.0012, lipEnd: 0.004, rows: 24 });
+    band(c, 'main', c.tube('arm', 'L'), end - 0.03 / AL, end + 0.002 / AL, sl(0, end) + 0.003, 0.003);
+    band(c, 'alt', c.tube('arm', 'R'), end - 0.03 / AL, end + 0.002 / AL, sl(0, end) + 0.003, 0.003);
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.03)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', -0.02))],
+});
+
+registerPart({
   id: 'jestercap',
   slot: 'hat',
   label: 'Fool\'s cap',
@@ -733,7 +769,7 @@ export const MEDIEVAL_PRESETS: Record<string, FlexoidConfig> = {
     build: 'slight',
     colors: { skin: '#e2b392', hair: '#8a5a2c', eyes: '#4a6a5a' },
     face: { brows: 'thin', mouth: 'smile' },
-    parts: { hat: 'jestercap', top: { id: 'doublet', colors: { main: '#e8b23a' } }, bottom: { id: 'hose', colors: { left: '#b8323a', right: '#e8b23a' } }, boots: 'elf', belt: 'sash' },
+    parts: { hat: 'jestercap', top: 'motley', bottom: { id: 'hose', colors: { left: '#e8b23a', right: '#b8323a' } }, boots: 'elf' },
   },
   // has sat for four portraits and paid for none
   Courtier: {
