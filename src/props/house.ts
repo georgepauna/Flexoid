@@ -978,3 +978,47 @@ reg({
   },
   spots: () => ({ foot: [0, 0, 0.235], up: [0, 0, -1], spout: [0, 0.165, 0.11] }),
 });
+
+reg({
+  id: 'scrubbrush',
+  label: 'Scrubbing brush',
+  about: 'A scrubbing brush under the palm: a wooden back 16 cm long with rounded ends, stiff pale bristles below it (splayed and thin on an old one). `ScrubFloor` (preferred), `Wipe`.',
+  kind: 'tool',
+  channels: { main: { label: 'Wood', color: '#a5763f' }, trim: { label: 'Bristles', color: '#d9cfa0', kind: 'straw' } },
+  grip: 'item',
+  build({ m, sk, worn }) {
+    // the back, rounded at its ends, under the palm; the bristles out of its other face in rows
+    ball(m('main'), xf([0.011, 0, 0.03], [0, 0, 0], [0.008, 0.08, 0.03]), sk, { rows: 6, cols: 10, warp: (q) => void ((q.y = Math.sign(q.y) * Math.pow(Math.abs(q.y), 0.6)), (q.x = Math.sign(q.x) * Math.pow(Math.abs(q.x), 0.5))) });
+    const splay = worn >= 2 ? 0.2 : 0.06;
+    for (let i = -3; i <= 3; i++)
+      for (const j of [-1, 0, 1]) {
+        if (worn >= 3 && (i * 7 + j * 3 + 20) % 5 === 0) continue;
+        box(m('trim'), xf([0.028, i * 0.02, 0.03 + j * 0.017], [i * splay * 0.3, 0, -j * splay]), [0.02, 0.017, 0.014], sk);
+      }
+  },
+});
+
+reg({
+  id: 'towel',
+  label: 'Towel',
+  about: 'A towel folded in four, a band of colour near each end: under the palm it wipes (`Wipe`), on the open hand it is handed over (`Give`, `Take`).',
+  kind: 'tool',
+  channels: { main: { label: 'Towel', color: '#e9e4d6' }, stripe: { label: 'Bands', color: '#3f6f8f' } },
+  grip: 'item',
+  build({ m, sk, worn }) {
+    const lay = (ch: string, y: number, hy: number, t: number, z = 0.06) =>
+      ball(m(ch), xf([0.014, y, 0.03], [0, 0, 0], [t, hy, z]), sk, {
+        rows: 6,
+        cols: 12,
+        warp(q) {
+          q.y = Math.sign(q.y) * Math.pow(Math.abs(q.y), 0.4);
+          q.z = Math.sign(q.z) * Math.pow(Math.abs(q.z), 0.4);
+          q.x = Math.sign(q.x) * Math.pow(Math.abs(q.x), 0.6) + (worn >= 2 ? 0.2 * Math.sin(q.y * 5) * Math.sin(q.z * 4) : 0);
+        },
+      });
+    lay('main', 0, 0.095, 0.013);
+    for (const y of [-0.066, 0.066]) lay('stripe', y, 0.008, 0.0136, 0.0605);
+    // the fold shows as a second edge along one side
+    lay('main', 0, 0.093, 0.006, 0.064);
+  },
+});

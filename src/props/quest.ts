@@ -510,3 +510,70 @@ reg({
     if (worn < 3) die(0.014, -0.008, -0.5, [[-1, -1], [0, 0], [1, 1]]);
   },
 });
+
+reg({
+  id: 'pocketwatch',
+  label: 'Pocket watch',
+  about: 'A watch in a round gilt case on the open hand, its white dial up with two black hands, the winding crown and its ring towards the fingers and a few links of chain trailing to the wrist (the glass gone and one hand left when old). `Give`, `Take`.',
+  kind: 'device',
+  ages: ['historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Case & chain', color: '#c9a44a', kind: 'metal' }, trim: { label: 'Dial', color: '#f1ece0', kind: 'plastic' }, hands: { label: 'Hands', color: '#1d1b1a', kind: 'metal' } },
+  grip: 'item',
+  build({ m, sk, worn }) {
+    const lie = onPalm(), R = 0.024, up = (x: number, y: number, z: number, turn = 0) => lie.clone().multiply(xf([x, y, z], [90 * DEG, 0, 0])).multiply(xf([0, 0, 0], [0, turn, 0]));
+    lathe(m('main'), [[0, 0], [R - 0.003, 0], [R, 0.003], [R, 0.008], [R - 0.002, 0.0105], [R - 0.004, 0.0105], [R - 0.004, 0.009], [0, 0.009]], up(0, 0, 0), sk, { cols: 16 });
+    cyl(m('trim'), up(0, 0, 0.0092), R - 0.0045, R - 0.0045, 0.0008, sk, 14);
+    // the hands at ten past ten, the crown and the ring the chain is on
+    box(m('hands'), up(0, 0, 0.0102, 60 * DEG).multiply(xf([0, 0, 0.006])), [0.0016, 0.0006, 0.012], sk);
+    if (worn < 3) box(m('hands'), up(0, 0, 0.0102, -60 * DEG).multiply(xf([0, 0, 0.0085])), [0.0014, 0.0006, 0.017], sk);
+    cyl(m('main'), lie.clone().multiply(xf([0, R + 0.004, 0.0055])), 0.0035, 0.0035, 0.008, sk, 8);
+    sweep(m('main'), ring(0, 0.0065, 10).map((q) => new Vector3(q.x, q.z + R + 0.014, 0.0055).applyMatrix4(lie)), 0.0011, sk, { closed: true, cols: 4 });
+    const chain = [[0.004, R + 0.02, 0.004], [0.02, R + 0.012, 0.002], [0.03, R - 0.012, 0.0016], [0.032, -0.012, 0.0016], [0.026, -0.036, 0.0016], [0.012, -0.056, 0.0016]].map(([x, y, z]) => new Vector3(x, y, z).applyMatrix4(lie));
+    sweep(m('main'), chain, 0.0014, sk, { cols: 4, caps: true });
+  },
+});
+
+reg({
+  id: 'cards',
+  label: 'Deck of cards',
+  about: 'A deck of playing cards squared up on the open hand, the top card turned a little and face up with one red pip (a thin and dog-eared deck when old). `Give`, `Take`.',
+  kind: 'toy',
+  channels: { main: { label: 'Cards', color: '#efe9d8', kind: 'plastic' }, back: { label: 'Backs', color: '#2f4a7a', kind: 'plastic' }, trim: { label: 'Pip', color: '#b02a2a', kind: 'plastic' } },
+  grip: 'item',
+  build({ m, sk, worn }) {
+    const lie = onPalm(), W = 0.058, H = 0.088, T = worn >= 2 ? 0.009 : 0.016;
+    box(m('main'), lie.clone().multiply(xf([0, 0, T / 2])), [W, H, T], sk);
+    box(m('back'), lie.clone().multiply(xf([0, 0, 0.0004])), [W + 0.0008, H + 0.0008, 0.0008], sk);
+    const top = lie.clone().multiply(xf([0.004, 0.003, T + 0.0006], [0, 0, 0.22]));
+    box(m('main'), top, [W, H, 0.0008], sk);
+    // a diamond in the middle and a small one in two corners
+    const pip = (x: number, y: number, s: number) => box(m('trim'), top.clone().multiply(xf([x, y, 0.0006], [0, 0, 45 * DEG])), [s, s, 0.0004], sk);
+    pip(0, 0, 0.013);
+    pip(-W / 2 + 0.009, H / 2 - 0.011, 0.005);
+    pip(W / 2 - 0.009, -H / 2 + 0.011, 0.005);
+  },
+});
+
+reg({
+  id: 'badge',
+  label: 'Badge and papers',
+  about: 'A leather wallet open on the hand: a metal shield with a boss in its upper half, a card with a few lines on it in the lower (the card gone when old). Shown at a door, a gate, a cordon. `Give`, `Take`.',
+  kind: 'token',
+  ages: ['modern', 'scifi', 'wasteland', 'historic'],
+  channels: { main: { label: 'Wallet', color: '#2a2320', kind: 'leather' }, metal: { label: 'Shield', color: '#c9a44a', kind: 'metal' }, trim: { label: 'Card', color: '#e9e4d6', kind: 'plastic' }, ink: { label: 'Print', color: '#2f3a52', kind: 'plastic' } },
+  grip: 'item',
+  build({ m, sk, worn }) {
+    const lie = onPalm(), W = 0.074, H = 0.118;
+    box(m('main'), lie.clone().multiply(xf([0, 0, 0.003])), [W, H, 0.006], sk);
+    // the fold across its middle
+    box(m('main'), lie.clone().multiply(xf([0, 0, 0.0066])), [W, 0.004, 0.0016], sk);
+    const sh: [number, number][] = [[-0.021, 0.022], [-0.008, 0.019], [0, 0.026], [0.008, 0.019], [0.021, 0.022], [0.021, 0.002], [0.013, -0.016], [0, -0.025], [-0.013, -0.016], [-0.021, 0.002]];
+    cut(m('metal'), sk, sh, 0.003, { m: lie.clone().multiply(xf([0, 0.03, 0.0075])) });
+    cyl(m('metal'), lie.clone().multiply(xf([0, 0.031, 0.0095], [90 * DEG, 0, 0])), 0.008, 0.008, 0.002, sk, 10);
+    if (worn < 3) {
+      box(m('trim'), lie.clone().multiply(xf([0, -0.03, 0.0064])), [W - 0.014, 0.04, 0.0008], sk);
+      box(m('ink'), lie.clone().multiply(xf([-0.018, -0.03, 0.007])), [0.018, 0.024, 0.0004], sk);
+      for (const y of [-0.022, -0.03, -0.038]) box(m('ink'), lie.clone().multiply(xf([0.012, y, 0.007])), [0.026, 0.0022, 0.0004], sk);
+    }
+  },
+});

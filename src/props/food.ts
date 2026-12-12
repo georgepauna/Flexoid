@@ -216,6 +216,29 @@ reg({
 });
 
 reg({
+  id: 'tincan',
+  label: 'Tin can',
+  about: 'An opened tin held round as the `cup` is, its rim at the height of the cup\'s mouth: ribbed, a paper label round it, the lid cut and bent back (the label gone and a dent in it when old). Soup by a fire, water in a ruin. `Drink`.',
+  kind: 'vessel',
+  ages: ['modern', 'wasteland', 'scifi'],
+  channels: { main: { label: 'Tin', color: '#aeb3b6', kind: 'metal' }, trim: { label: 'Label', color: '#b5462f' }, fill: { label: 'What is in it', color: '#7a4a26' } },
+  grip: 'handle',
+  wide: true,
+  build({ m, sk, hand, worn }) {
+    const k = clamp(hand, 0.88, 1.1), at = xf([0, 0, 0], [0, 0, 0], [k, 1, k]), R = 0.034;
+    const dent = worn >= 2 ? (q: Vector3, a: number) => void (q.x *= 1 - 0.14 * Math.max(0, Math.cos(a - 0.6)) * (q.y > -0.03 && q.y < 0.03 ? 1 : 0.2)) : undefined;
+    const prof: [number, number][] = [[0, -0.058], [R, -0.058], [R + 0.0012, -0.055], [R, -0.052]];
+    for (const y of [-0.04, -0.03, 0.02, 0.03]) prof.push([R, y - 0.004], [R + 0.001, y], [R, y + 0.004]);
+    prof.push([R, 0.042], [R + 0.0012, 0.045], [R, 0.048], [R - 0.002, 0.048], [R - 0.002, 0.036], [0, 0.036]);
+    lathe(m('main'), prof, at, sk, { cols: 14, warp: dent });
+    if (worn < 2) lathe(m('trim'), [[R + 0.0006, -0.024], [R + 0.0014, -0.023], [R + 0.0014, 0.013], [R + 0.0006, 0.014]], at, sk, { cols: 14 });
+    lathe(m('fill'), [[R - 0.003, 0.0365], [0, 0.0375]], at, sk, { cols: 10 });
+    // the lid, cut round and bent up on what is left of it
+    cyl(m('main'), xf([0, 0.062, -(R - 0.004) * k], [-72 * DEG, 0, 0], [k, 1, 1]), R - 0.004, R - 0.004, 0.0012, sk, 12);
+  },
+});
+
+reg({
   id: 'papercup',
   label: 'Paper cup',
   about: 'A paper cup of coffee with a lid and a card sleeve, held round as the `cup` is, the sip hole of its lid up at the height of the cup\'s mouth. `Drink`.',
