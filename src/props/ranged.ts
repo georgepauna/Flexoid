@@ -307,3 +307,56 @@ reg({
     arrow(m('main'), m('fletch'), m('point'), sk, xf([0, -0.2, 0]), 0.78, worn);
   },
 });
+
+reg({
+  id: 'raygun',
+  label: 'Ray pistol',
+  about: 'A ray pistol of the rocket age: a round body like a bulb over the grip, a fin along its back, a long thin barrel through three rings to a lit emitter where the `pistol` has its muzzle. `AimPistol`, `FirePistol`.',
+  kind: 'weapon',
+  ages: ['scifi'],
+  channels: { main: { label: 'Body', color: '#b8402e', kind: 'metal' }, frame: { label: 'Grip & barrel', color: '#c9ced3', kind: 'metal' }, trim: { label: 'Rings & fin', color: '#d9b04a', kind: 'metal' }, glow: { label: 'Emitter', color: '#9dff7a', kind: 'glow' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const [, Y, Z] = PISTOL.muzzle;
+    box(m('frame'), xf([0, -0.014, -0.006], [-16 * DEG, 0, 0]), [0.025 * hand, 0.104, 0.036], sk);
+    sweep(m('frame'), [new Vector3(0, 0.03, 0.028), new Vector3(0, 0.004, 0.038), new Vector3(0, 0.012, 0.08), new Vector3(0, 0.034, 0.084)], () => [0.006, 0.003], sk, { cols: 4, up: new Vector3(1, 0, 0) });
+    // the bulb, the fin on its back, the barrel and its rings, the emitter (dark on a torn one)
+    ball(m('main'), xf([0, Y, 0.012], [0, 0, 0], [0.03, 0.034, 0.058]), sk, { rows: 6, cols: 10 });
+    cut(m('trim'), sk, [[-0.05, Y + 0.02], [-0.064, Y + 0.062], [-0.02, Y + 0.046], [0.02, Y + 0.03]], 0.005, { m: EDGE });
+    cyl(m('frame'), xf([0, Y, 0.105], [90 * DEG, 0, 0]), 0.0065, 0.009, 0.1, sk, 7);
+    for (let i = 0; i < 3; i++) cyl(m('trim'), xf([0, Y, 0.078 + i * 0.026], [90 * DEG, 0, 0]), 0.017 - i * 0.003, 0.017 - i * 0.003, 0.005, sk, 8);
+    ball(m(worn >= 3 ? 'frame' : 'glow'), xf([0, Y, Z - 0.006], [0, 0, 0], 0.0105), sk, { rows: 4, cols: 8 });
+    if (worn >= 3) box(m('glow'), xf([0.0305, Y, 0.012]), [0.002, 0.008, 0.014], sk);
+  },
+  spots: () => ({ muzzle: PISTOL.muzzle }),
+});
+
+reg({
+  id: 'plasmarifle',
+  label: 'Plasma rifle',
+  about: 'A heavy energy rifle held as a long gun is: a slab of a body with a lit cell in its side, a barrel of two rails with a coil between them, a shoulder brace, its bolt of plasma leaving where the `rifle` has its muzzle. `AimRifle`, `FireRifle`.',
+  kind: 'weapon',
+  ages: ['scifi'],
+  channels: { main: { label: 'Body', color: '#4a5560', kind: 'metal' }, frame: { label: 'Grip & brace', color: '#1e2126', kind: 'plastic' }, trim: { label: 'Rails & coil', color: '#aab2b8', kind: 'metal' }, glow: { label: 'Cell & muzzle', color: '#ff8a3a', kind: 'glow' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const [, Y, Z] = RIFLE.muzzle;
+    box(m('frame'), xf([0, -0.012, -0.004], [-18 * DEG, 0, 0]), [0.03 * hand, 0.1, 0.04], sk);
+    guard(m('frame'), sk);
+    // the brace: a bar back to a padded plate
+    box(m('frame'), xf([0, 0.05, -0.2]), [0.022, 0.022, 0.26], sk);
+    box(m('frame'), xf([0, 0.022, -0.335]), [0.04, 0.12, 0.022], sk);
+    // the body, stepped down toward the muzzle, with the cell in its side (gone dark and cracked on a torn one)
+    cut(m('main'), sk, [[-0.09, 0.034], [-0.09, 0.1], [0.06, 0.112], [0.2, 0.1], [0.3, 0.092], [0.3, 0.04], [0.14, 0.026]], 0.05, { m: EDGE });
+    for (const s of [-1, 1]) if (worn < 3 || s > 0) box(m('glow'), xf([s * 0.0255, 0.07, 0.03]), [0.002, 0.03, 0.11], sk);
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) box(m('frame'), xf([s * 0.026, 0.07, -0.012 + i * 0.028]), [0.003, 0.034, 0.005], sk);
+    box(m('frame'), xf([0, 0.04, RIFLE.fore[2]]), [0.044, 0.03, 0.13], sk);
+    // two rails to the muzzle, the coil wound between them, the mouth lit
+    for (const dy of [-0.016, 0.016]) box(m('trim'), xf([0, Y + dy, 0.5]), [0.018, 0.008, 0.42], sk);
+    for (let i = 0; i < 7; i++) cyl(m('trim'), xf([0, Y, 0.36 + i * 0.045], [90 * DEG, 0, 0]), 0.0115, 0.0115, 0.014, sk, 7);
+    cyl(m('glow'), xf([0, Y, 0.5], [90 * DEG, 0, 0]), 0.006, 0.006, 0.4, sk, 6);
+    box(m('main'), xf([0, Y, Z - 0.022]), [0.03, 0.048, 0.03], sk);
+    cyl(m('glow'), xf([0, Y, Z - 0.004], [90 * DEG, 0, 0]), 0.009, 0.009, 0.006, sk, 7);
+  },
+  spots: () => ({ muzzle: RIFLE.muzzle, fore: RIFLE.fore }),
+});

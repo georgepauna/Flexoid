@@ -474,3 +474,101 @@ reg({
     collar(m('trim'), sk, r + 0.004, 1.285, 0.02);
   },
 });
+
+reg({
+  id: 'cutlass',
+  label: 'Cutlass',
+  about: 'A short heavy sea sword: 58 cm of broad blade out past the thumb, a little curved, its edge to the grip\'s +Z, and a solid shell of a guard round the fist. A sailor, a pirate, a boarding party. `Slash`, `Attack`, `Stab` (preferred).',
+  kind: 'weapon',
+  ages: ['historic'],
+  channels: { blade: { label: 'Blade', color: '#bfc6ca', kind: 'metal' }, hilt: { label: 'Shell guard', color: '#3a3d42', kind: 'metal' }, grip: { label: 'Grip', color: '#4a3020', kind: 'leather' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.013 * hand, back = (y: number) => -0.014 - 0.045 * ((y - 0.09) / 0.58) ** 2;
+    bound(m('grip'), m('grip'), sk, r, -0.08, 0.07, 4);
+    // the shell: a dished plate before the knuckles from the cross down to the pommel (dented on a torn one)
+    cut(m('hilt'), sk, [[-0.03, 0.074], [0.05, 0.08], [0.066, 0.05], [0.07, -0.02], [0.056, -0.07], [0.02, -0.094], [-0.012, -0.09], [0.03, -0.06], [0.044, -0.02], [0.04, 0.04], [0.02, 0.062], [-0.03, 0.062]], worn >= 3 ? 0.05 : 0.062, { m: EDGE });
+    ball(m('hilt'), xf([0, -0.092, -0.002], [0, 0, 0], [0.016, 0.014, 0.018]), sk, { rows: 4, cols: 8 });
+    const ys = [0.085, 0.2, 0.34, 0.47, 0.57], edge = ys.map((y, i) => [back(y) + 0.046 + 0.004 * Math.sin((i / 4) * Math.PI) - (worn >= 2 && i === 2 ? 0.005 : 0), y] as [number, number]);
+    cut(m('blade'), sk, [...edge, [back(0.67) + 0.012, 0.665], ...ys.slice().reverse().map((y) => [back(y), y] as [number, number])], 0.0075, { m: EDGE });
+    // the fuller, as a line of the guard's colour down the flat
+    for (const s of [-1, 1]) box(m('hilt'), xf([s * 0.004, 0.3, -0.012], [0.07, 0, 0]), [0.0012, 0.34, 0.005], sk);
+  },
+});
+
+reg({
+  id: 'scimitar',
+  label: 'Scimitar',
+  about: 'A long deeply curved sabre of the east: 80 cm of blade out past the thumb, narrow at the cross and broadening towards a clipped point, its edge to the grip\'s +Z, a straight cross and a hooked pommel. `Slash`, `Attack` (preferred).',
+  kind: 'weapon',
+  ages: ['historic'],
+  channels: { blade: { label: 'Blade', color: '#c9d0d3', kind: 'metal' }, hilt: { label: 'Cross & pommel', color: '#c9a44a', kind: 'metal' }, grip: { label: 'Grip', color: '#2a1e3a', kind: 'leather' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0128 * hand, back = (y: number) => -0.012 - 0.15 * Math.max(0, (y - 0.09) / 0.8) ** 2.2;
+    bound(m('grip'), m('hilt'), sk, r, -0.075, 0.07, 3);
+    // a straight cross with a langet up the blade, and the pommel hooked to the edge's side
+    box(m('hilt'), xf([0, 0.078, 0.004]), [0.02, 0.012, 0.13], sk);
+    box(m('hilt'), xf([0, 0.105, 0.004]), [0.012, 0.05, 0.02], sk);
+    sweep(m('hilt'), [new Vector3(0, -0.07, 0), new Vector3(0, -0.092, 0.006), new Vector3(0, -0.1, 0.03)], (f) => r * (1.15 - 0.3 * f), sk, { cols: 7, caps: true });
+    const ys = [0.085, 0.24, 0.42, 0.58, 0.72, 0.8, 0.86], wide = [0.026, 0.029, 0.034, 0.042, 0.05, 0.05, 0.03];
+    cut(m('blade'), sk, [...ys.map((y, i) => [back(y) + wide[i] - (worn >= 2 && i === 3 ? 0.005 : 0), y] as [number, number]), [back(0.9) + 0.004, 0.9], ...ys.slice().reverse().map((y) => [back(y), y] as [number, number])], 0.006, { m: EDGE });
+  },
+});
+
+reg({
+  id: 'throwknife',
+  label: 'Throwing knife',
+  about: 'A small knife made to be thrown, all of one piece of steel: a leaf of a blade 13 cm out past the thumb, a flat grip wound with cord, a ring at its end. `Throw`, `Stab`, `Attack` (preferred).',
+  kind: 'weapon',
+  channels: { blade: { label: 'Steel', color: '#aeb6bb', kind: 'metal' }, grip: { label: 'Cord', color: '#7a2f2a', kind: 'straw' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    cut(m('blade'), sk, [[-0.006, -0.06], [0.006, -0.06], [0.007, 0.05], [0.018, 0.09], [0.012, 0.15], [0, worn >= 3 ? 0.165 : 0.185], [-0.012, 0.15], [-0.018, 0.09], [-0.007, 0.05]], 0.004, { m: EDGE });
+    for (let i = 0; i < 6; i++) box(m('grip'), xf([0, -0.05 + i * 0.017, 0], [0, 0, 0.25]), [0.0075 * hand, 0.011, 0.017 * hand], sk);
+    sweep(m('blade'), Array.from({ length: 10 }, (_, i) => new Vector3(0, -0.075 + 0.014 * Math.cos((i / 10) * TAU), 0.014 * Math.sin((i / 10) * TAU))), 0.003, sk, { cols: 4, closed: true });
+  },
+});
+
+reg({
+  id: 'arcblade',
+  label: 'Arc blade',
+  about: 'A cutting arc carried in a frame: a dark alloy spine 62 cm out past the thumb with an emitter at its root and one at its tip, and a blade of light strung between them along the edge, to the grip\'s +Z. The light is a mesh of its own (`arcblade_glow`): hide it for one that is off. `Slash`, `Attack`, `Stab` (preferred).',
+  kind: 'weapon',
+  ages: ['scifi'],
+  channels: { main: { label: 'Spine', color: '#2b2f36', kind: 'metal' }, trim: { label: 'Emitters & guard', color: '#8f979c', kind: 'metal' }, grip: { label: 'Grip', color: '#1b1d21', kind: 'plastic' }, glow: { label: 'Arc', color: '#7df0ff', kind: 'glow' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0135 * hand;
+    rod(m('grip'), sk, r, -0.085, 0.065, { flat: 1.2 });
+    for (let i = 0; i < 4; i++) collar(m('trim'), sk, r + 0.0015, -0.06 + i * 0.034, 0.006);
+    box(m('trim'), xf([0, 0.078, 0.006]), [0.03, 0.022, 0.07], sk);
+    // the spine: a bar along the back with three ribs reaching toward the edge, cut away between them
+    cut(m('main'), sk, [[-0.022, 0.09], [-0.006, 0.09], [-0.004, 0.2], [0.006, 0.215], [-0.004, 0.23], [-0.004, 0.36], [0.006, 0.375], [-0.004, 0.39], [-0.004, 0.52], [0.008, 0.56], [0.012, 0.64], [-0.004, 0.71], [-0.022, 0.66]], 0.011, { m: EDGE });
+    // the two emitters and the arc between them, a little bowed; a torn one flickers out half way
+    box(m('trim'), xf([0, 0.108, 0.014]), [0.02, 0.03, 0.026], sk);
+    box(m('trim'), xf([0, 0.655, 0.016], [0.25, 0, 0]), [0.018, 0.026, 0.02], sk);
+    const top = worn >= 3 ? 0.4 : 0.648;
+    cut(m('glow'), sk, [[0.012, 0.12], [0.03, 0.14], [0.036, 0.36], [0.033, Math.min(top, 0.58)], [0.02, top], [0.012, top]], 0.005, { m: EDGE });
+  },
+});
+
+reg({
+  id: 'shockbaton',
+  label: 'Shock baton',
+  about: 'A guard\'s baton of 50 cm with a ribbed grip and a hand stop, its striking end ringed with three contact bands and two prongs, lit while it is charged (`shockbaton_glow`, a mesh of its own). `Attack` (preferred).',
+  kind: 'weapon',
+  ages: ['modern', 'scifi', 'wasteland'],
+  channels: { main: { label: 'Stick', color: '#22252a', kind: 'plastic' }, grip: { label: 'Grip', color: '#15171a', kind: 'plastic' }, trim: { label: 'Contacts', color: '#9aa1a6', kind: 'metal' }, glow: { label: 'Charge', color: '#8ad8ff', kind: 'glow' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0138 * hand;
+    rod(m('main'), sk, 0.0125, 0.06, 0.4);
+    bound(m('grip'), m('grip'), sk, r, -0.09, 0.06, 7);
+    collar(m('main'), sk, r + 0.009, 0.068, 0.012);
+    for (const y of [0.3, 0.335, 0.37]) collar(m('trim'), sk, 0.0145, y, 0.012);
+    for (const [i, y] of [0.3175, 0.3525].entries()) if (worn < 3 || i) collar(m('glow'), sk, 0.0135, y, 0.014);
+    for (const s of [-1, 1]) box(m('trim'), xf([0, 0.415, s * 0.007]), [0.004, 0.034, 0.004], sk);
+    box(m('glow'), xf([0, 0.426, 0]), [0.003, 0.006, 0.012], sk);
+  },
+});

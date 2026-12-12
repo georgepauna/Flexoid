@@ -384,9 +384,9 @@ const of = (prop: PropId, use: HandUse, ...also: PropId[]): HandUse => ({ ...use
 /** What the hands have hold of, clip by clip. Where a clip is not listed its hands are empty; the pocket clips say theirs, and their marks, where they are made (pockets.ts). */
 const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   // (a blow is struck with what the fighter has: the thing drawn from the outfit, or the one the game names with `prefer`; none is made unasked)
-  Attack: { R: { ...handle('one-handed weapon: sword, club, hand axe, or what is to hand'), also: ['sword', 'club', 'hatchet', 'mace', 'truncheon', 'dagger', 'sabre', 'machete', 'bat', 'prybar', 'wrench', 'hammer', 'mallet', 'sickle', 'torch', 'gladius', 'stoneaxe', 'flintknife', 'handaxe', 'katana', 'rapier', 'warhammer', 'cleaver'] } },
-  Slash: { R: { ...handle('blade'), also: ['sword', 'sabre', 'machete', 'dagger', 'sickle', 'gladius', 'katana', 'rapier'] } },
-  Stab: { R: { ...handle('blade, or a short spear'), also: ['gladius', 'sword', 'dagger', 'sabre', 'spear', 'javelin', 'trident', 'flintknife', 'rapier', 'katana', 'halberd'] } },
+  Attack: { R: { ...handle('one-handed weapon: sword, club, hand axe, or what is to hand'), also: ['sword', 'club', 'hatchet', 'mace', 'truncheon', 'dagger', 'sabre', 'machete', 'bat', 'prybar', 'wrench', 'hammer', 'mallet', 'sickle', 'torch', 'gladius', 'stoneaxe', 'flintknife', 'handaxe', 'katana', 'rapier', 'warhammer', 'cleaver', 'cutlass', 'scimitar', 'throwknife', 'arcblade', 'shockbaton', 'stoneclub'] } },
+  Slash: { R: { ...handle('blade'), also: ['sword', 'sabre', 'machete', 'dagger', 'sickle', 'gladius', 'katana', 'rapier', 'cutlass', 'scimitar', 'arcblade'] } },
+  Stab: { R: { ...handle('blade, or a short spear'), also: ['gladius', 'sword', 'dagger', 'sabre', 'spear', 'javelin', 'trident', 'flintknife', 'rapier', 'katana', 'halberd', 'cutlass', 'throwknife', 'arcblade'] } },
   SpearThrust: { R: of('spear', handle('spear or staff, the rear fist a third of the way up the shaft'), 'staff', 'trident', 'javelin', 'wizardstaff', 'halberd'), L: second('spear or staff, the lead fist 46 cm nearer the point') },
   ShieldGuard: { L: of('shield', handle('shield, by the bar behind its boss: the board before the knuckles'), 'scutum', 'kiteshield'), R: { ...handle('one-handed weapon, low beside the shield'), also: ['sword', 'hatchet', 'mace', 'club', 'sabre', 'machete', 'dagger', 'truncheon'] } },
   ShieldBlock: { L: of('shield', handle('shield, by the bar behind its boss: thrown up and tipped back'), 'scutum', 'kiteshield'), R: { ...handle('one-handed weapon, low beside the shield'), also: ['sword', 'hatchet', 'mace', 'club', 'sabre', 'machete', 'dagger', 'truncheon'] } },
@@ -395,10 +395,10 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   WandCast: { R: of('wand', handle('wand, by its grip: its tip 27 cm out past the thumb, pointed where the spell goes')) },
   Umbrella: { R: of('umbrella', handle('umbrella, by its handle before the chest: the canopy 80 cm up the shaft, over the head')) },
   Smash: { R: of('maul', handle('two-handed weapon: maul, great axe'), 'sledgehammer', 'greataxe', 'greatsword', 'bat'), L: second('two-handed weapon: maul, great axe') },
-  AimPistol: { R: of('pistol', handle('pistol'), 'revolver', 'blaster', 'flintlock'), L: second('pistol') },
-  FirePistol: { R: of('pistol', handle('pistol'), 'revolver', 'blaster', 'flintlock'), L: second('pistol') },
-  AimRifle: { R: of('rifle', handle('long gun, by its grip'), 'huntingrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg'), L: second('long gun, under its fore-end') },
-  FireRifle: { R: of('rifle', handle('long gun, by its grip'), 'huntingrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg'), L: second('long gun, under its fore-end') },
+  AimPistol: { R: of('pistol', handle('pistol'), 'revolver', 'blaster', 'flintlock', 'raygun'), L: second('pistol') },
+  FirePistol: { R: of('pistol', handle('pistol'), 'revolver', 'blaster', 'flintlock', 'raygun'), L: second('pistol') },
+  AimRifle: { R: of('rifle', handle('long gun, by its grip'), 'huntingrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle'), L: second('long gun, under its fore-end') },
+  FireRifle: { R: of('rifle', handle('long gun, by its grip'), 'huntingrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle'), L: second('long gun, under its fore-end') },
   Reload: { R: of('rifle', handle('long gun, by its grip'), 'blastrifle', 'smg'), L: second('long gun, and the magazine that goes into it') },
   Shoot: { L: of('bow', handle('bow, by its grip: upright, its string toward the other hand and drawn by it (`ClipProp.strung`), the arrow the bow\'s own')), R: item('the string, hooked by the fingers under the arrow, from the nocking to the loose', 0.5, 1.65) },
   Chop: { R: of('axe', handle('felling axe, held near the end of the haft'), 'fireaxe'), L: second('felling axe, on the haft beside the other fist') },
@@ -457,7 +457,7 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   // (what is handed over, thrown and caught is the game's to name: `prefer`)
   Give: { R: { ...item('what is handed over, on the open hand', 0, 1.1), also: ['loaf', 'apple', 'ball', 'coin', 'sheet', 'key', 'phone', 'purse', 'stone', 'letter', 'football', 'flowers', 'giftbox', 'keycard', 'datachip', 'bandage', 'herbs'] } },
   Take: { R: { ...item('what is handed over, taken from under', 0.5), also: ['loaf', 'apple', 'ball', 'coin', 'sheet', 'key', 'phone', 'purse', 'stone', 'letter', 'football', 'flowers', 'giftbox', 'keycard', 'datachip', 'bandage', 'herbs'] } },
-  Throw: { R: { ...item('what is thrown', 0, 0.58), also: ['ball', 'apple', 'stone', 'grenade', 'football'] } },
+  Throw: { R: { ...item('what is thrown', 0, 0.58), also: ['ball', 'apple', 'stone', 'grenade', 'football', 'throwknife'] } },
   Catch: { R: { ...item('what is caught', 0.5), also: ['ball', 'apple'] }, L: second('what is caught') },
   Drink: { R: of('cup', { ...handle('cup or mug, held round'), mouth: true }, 'tankard', 'goblet', 'drinkinghorn') },
   Swig: { R: of('bottle', { ...handle('bottle or flask, by its neck: the mouth 10 cm out past the thumb'), mouth: true }, 'waterskin', 'potion', 'medbottle', 'labflask') },

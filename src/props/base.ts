@@ -43,6 +43,8 @@ export type PropId =
   | 'magnifier' | 'testtube' | 'labflask' | 'medbottle' | 'syringe' | 'scalpel' | 'bandage' | 'herbs' | 'binoculars' | 'compass'
   // ranged.ts and food.ts, later
   | 'bow' | 'arrow' | 'jug' | 'chisel'
+  // arms of every age, later: arms.ts, prehistoric.ts, ranged.ts
+  | 'cutlass' | 'scimitar' | 'throwknife' | 'arcblade' | 'shockbaton' | 'stoneclub' | 'raygun' | 'plasmarifle'
   // loads.ts
   | 'parcel' | 'firewood' | 'crate' | 'timber' | 'ropecoil'
   // road.ts, craft.ts

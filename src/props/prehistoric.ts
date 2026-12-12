@@ -66,3 +66,22 @@ reg({
     cut(m('edge'), sk, [[-0.034, 0.02], [-0.03, 0.055], [-0.033, 0.07], [-0.024, 0.1], [-0.012, 0.128], [0, tip], [0.014, 0.125], [0.026, 0.098], [0.031, 0.072], [0.03, 0.05], [0.034, 0.02], [0.02, 0.0], [-0.02, 0.0]], 0.012, { m: EDGE });
   },
 });
+
+reg({
+  id: 'stoneclub',
+  label: 'Stone-headed club',
+  about: 'A club with a round river stone bound into the fork of a branch with rawhide, 40 cm out past the thumb: what breaks a skull or a marrow bone. `Attack` (preferred).',
+  kind: 'weapon',
+  ages: ['prehistoric'],
+  channels: { handle: { label: 'Branch', color: '#7d5a36', kind: 'plastic' }, head: { label: 'Stone', color: '#8a8f92', kind: 'plastic' }, trim: { label: 'Rawhide', color: '#d6c8a4', kind: 'straw' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.015 * hand;
+    haft(m('handle'), sk, r, -0.1, 0.36, { bow: 0.012, swell: 1.2 });
+    // the stone, a little longer than it is round, a flake off it once it has seen work; the two arms of the fork up its sides
+    ball(m('head'), xf([0, 0.4, 0], [0.2, 0, 0], [0.046, 0.058, 0.05]), sk, { rows: 6, cols: 10, warp: worn >= 2 ? (q) => void (q.z > 0.6 && q.y > 0 && (q.z = 0.6)) : undefined });
+    for (const s of [-1, 1]) sweep(m('handle'), [new Vector3(0, 0.34, 0), new Vector3(s * 0.04, 0.38, 0), new Vector3(s * 0.047, 0.42, 0)], (f) => 0.012 - 0.004 * f, sk, { cols: 6, caps: true });
+    lashing(m('trim'), sk, 0.05, 0.385, 0.034, 5);
+    lashing(m('trim'), sk, r + 0.004, 0.33, 0.03);
+  },
+});

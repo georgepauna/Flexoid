@@ -166,7 +166,7 @@ f.gesture('TalkLow');                 // talking from a chair, the hands over th
 
 `Lie` is `Sleep` awake: on the back with the eyes open and the head straight on its pillow, for one who is ill or resting and is talked with.
 
-The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. A hundred and forty-five things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
+The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. A hundred and fifty-three things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
 
 `Stir`, `Slice`, `Sweep`, `Wipe`, `Lever` and `Prune` are done at things that have a size of their own: a pot on a stove, a board on a table, a table top, the floor under a broom, the edge of a lid with the claw of a bar under it, two shoots of a hedge. A table is as high for a small cook as for a tall one, so these six are posed in metres where every other clip grows with the body, and `CLIP_INFO[name].world` says where the thing is:
 
@@ -279,7 +279,7 @@ coin.position.copy(two.pinchAt);                      // from the palm out to th
 
 #### The props
 
-A hundred and forty-five things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
+A hundred and fifty-three things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
 
 ```ts
 const broom = f.prop('broom');                 // a Group, made for this figure's hand, at its wear level
@@ -385,6 +385,14 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `crossbow` | a crossbow spanned and loaded: a wooden tiller, a steel bow 62 cm wide, a stirrup (string and bolt gone at `torn`) | fist; other hand under the tiller | `AimRifle`, `FireRifle` (`prefer`) |
 | `bow` | a hunting bow of 1.44 m with a leather grip and horn tips, braced; its string is drawn by the other hand, the limbs bending, with its own arrow on it (a split limb bound at `torn`) | fist, by the grip; the other hand on the string | `Shoot` |
 | `arrow` | an arrow of 78 cm by itself: a shaft, three feathers, an iron head | fist round the shaft | none: from a quiver, or to hand over (the arrow that is shot is the bow's own) |
+| `cutlass` | a short heavy sea sword: 58 cm of broad blade, a little curved, and a solid shell of a guard round the fist | fist | `Slash`, `Attack`, `Stab` (`prefer`) |
+| `scimitar` | a long deeply curved sabre, narrow at the cross and broad before its clipped point, a straight cross and a hooked pommel | fist | `Slash`, `Attack` (`prefer`) |
+| `throwknife` | a small knife all of one piece of steel: a leaf of a blade, a grip wound with cord, a ring at its end | fist | `Throw`, `Stab`, `Attack` (`prefer`) |
+| `arcblade` | a cutting arc in a frame: a dark alloy spine of 62 cm with an emitter at its root and its tip and a blade of light between them (a mesh of its own; half of it out at `torn`) | fist | `Slash`, `Attack`, `Stab` (`prefer`) |
+| `shockbaton` | a guard's baton of 50 cm, three contact bands and two prongs at its striking end, lit while it is charged | fist | `Attack` (`prefer`) |
+| `stoneclub` | a river stone bound into the fork of a branch with rawhide | fist | `Attack` (`prefer`) |
+| `raygun` | a ray pistol of the rocket age: a bulb of a body with a fin, a thin barrel through three rings, a lit emitter | fist | `AimPistol`, `FirePistol` (`prefer`) |
+| `plasmarifle` | a heavy energy rifle: a slab of a body with a lit cell, two rails with a coil between them, a shoulder brace | fist, the other hand under the fore-end | `AimRifle`, `FireRifle` (`prefer`) |
 | `blaster` | a beam pistol: a blocky body, cooling fins round a short barrel, a lens at the muzzle | fist | `AimPistol`, `FirePistol` (`prefer`) |
 | `blastrifle` | a beam rifle: a slab-sided body with a glowing cell, a shrouded barrel, a frame stock | fist; other hand under the fore-end | `AimRifle`, `FireRifle`, `Reload` (`prefer`) |
 | `letter` | a letter folded in three and shut with a wax seal (the seal gone from `ragged`) | open hand | `Give`, `Take` (`prefer`) |
