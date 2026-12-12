@@ -1496,7 +1496,7 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
   Philosopher: {
     theme: A,
     walk: 'learned',
-    about: 'An old teacher who holds his lessons in the colonnade: a plain undyed tunic, a worn wool cloak, a long beard and bare shins.',
+    about: 'An old teacher who holds his lessons in the colonnade: a plain undyed tunic, a worn wool mantle over one shoulder, a long beard and bare shins.',
     config: {
       features: 'long',
       age: 'elder',
@@ -1511,7 +1511,7 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
         top: { id: 'chiton', colors: { main: '#e2dccb', trim: '#8f8672' } },
         bottom: 'briefs',
         boots: 'sandals',
-        cape: { id: 'woolcloak', colors: { main: '#8a7a5e' } },
+        cape: { id: 'mantle', colors: { main: '#a8997a', trim: '#6f5f48' } },
       },
     },
   },
