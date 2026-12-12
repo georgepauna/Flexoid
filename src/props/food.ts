@@ -167,3 +167,32 @@ reg({
   },
   spots: () => ({ foot: [0.0, -0.21, 0.08], up: [0, 1, 0], mouth: [0, 0.079, 0] }),
 });
+
+/** The jug of `PourJug`: its lip from the fist, out along the knuckles and up; and how far under the fist it stands. */
+export const JUG = { ahead: 0.19, above: 0.085, foot: 0.12 };
+
+reg({
+  id: 'jug',
+  label: 'Jug',
+  about: 'An earthenware jug with a pinched lip, 20 cm tall, by the handle at its back: upright in the fist, its belly out along the knuckles (+Z), the lip 19 cm from the fist and 8.5 cm over it. What is in it is a mesh of its own (`jug_drink`). `PourJug`.',
+  kind: 'vessel',
+  channels: { main: { label: 'Glazed clay', color: '#a8623a', kind: 'plastic' }, trim: { label: 'Slip bands', color: '#e6d6b0', kind: 'plastic' }, drink: { label: 'What is in it', color: '#7fa6bf', kind: 'plastic' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const at = xf([0, -JUG.foot, 0.105]);
+    // the lip pinched out to the front; a chip out of the rim of a torn one
+    const lip = (q: Vector3, a: number) => {
+      const up = clamp((q.y - 0.165) / 0.04, 0, 1);
+      q.z += 0.032 * up * Math.pow(Math.max(0, Math.sin(a)), 8);
+      if (worn >= 3 && q.y > 0.19 && Math.cos(a - 3.6) > 0.9) q.y -= 0.014;
+    };
+    lathe(m('main'), [[0, 0], [0.05, 0], [0.056, 0.012], [0.074, 0.05], [0.078, 0.085], [0.068, 0.125], [0.048, 0.158], [0.045, 0.178], [0.054, 0.205], [0.049, 0.205], [0.041, 0.178], [0.043, 0.16], [0, 0.15]], at, sk, { cols: 16, warp: lip });
+    lathe(m('trim'), [[0.0769, 0.062], [0.0795, 0.085], [0.0745, 0.105]], at, sk, { cols: 16 });
+    sweep(m('trim'), ring(0.203, 0.0525, 14).map((p) => (lip(p, Math.atan2(p.z, p.x)), p.applyMatrix4(at))), 0.0034, sk, { closed: true, cols: 4 });
+    lathe(m('drink'), [[0.042, worn >= 2 ? 0.15 : 0.172], [0, worn >= 2 ? 0.15 : 0.172]], at, sk, { cols: 10 });
+    // the handle: out of the neck, down through the fist, back into the belly
+    sweep(m('main'), [[0.068, 0.058], [0.074, 0.02], [0.05, 0], [-0.04, 0], [-0.07, 0.012], [-0.078, 0.036]].map(([y, z]) => new Vector3(0, y, z)), (f) => [0.008, (0.0105 + 0.003 * Math.sin(f * Math.PI)) * hand], sk, { cols: 6, caps: true, up: new Vector3(1, 0, 0) });
+  },
+  // what it stands on, the way that is up, and its lip: where the water leaves it
+  spots: () => ({ foot: [0, -JUG.foot, 0.105], up: [0, 1, 0], spout: [0, JUG.above, JUG.ahead] }),
+});

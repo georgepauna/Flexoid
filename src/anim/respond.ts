@@ -125,7 +125,7 @@ const ROWS: Record<ClipName, Row[]> = {
   // the other one has the sack's other shoulder and hauls when this one eases: the sack between them, 0.46 m before each
   TugSack: at(0.92, join('TugSack', 0.75)),
   // (poured into the cup in the other hand. Into a cup a second flexoid holds out would be an answer here: no clip holds one out and keeps it there yet)
-  Pour: [],
+  Pour: [], PourJug: [],
   // the cup is out before the kettle is over it, and stays until the stream is cut off: the two 0.85 m apart
   PourOut: at(CUP.apart, join('OfferCup', -0.15)),
   OfferCup: at(CUP.apart, join('PourOut', 0.15)),
