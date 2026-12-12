@@ -977,7 +977,121 @@ registerPart({
   },
 });
 
+registerPart({
+  id: 'haori',
+  slot: 'top',
+  label: 'Open over-jacket',
+  about: 'A loose jacket to the thigh worn open over a wrapped robe and its sash, the two front bands hanging straight and held across the chest by a pair of tied cords, with deep square sleeves and a round badge between the shoulders: a merchant, the master of a school, a man of rank out of his armour.',
+  walks: ['gentry', 'learned', 'townsfolk', 'performer'],
+  tags: ['outer', 'skirted', 'longsleeve', 'thicksleeves'],
+  channels: { main: { label: 'Jacket', color: '#2b3038' }, trim: { label: 'Front bands', color: '#1c2026' }, under: { label: 'Robe beneath', color: '#8a94a0' }, sash: { label: 'Sash', color: '#6a2a32' }, cord: { label: 'Ties & badge', color: '#e6dcc0' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer - 0.002, U = O - 0.004;
+    const GAP = 0.24, open: [number, number] = [FRONT + GAP, FRONT + TAU - GAP];
+    const waist = t.m('waist', -0.035), nk = t.m('neckBase', -0.004), neck: Line = () => nk;
+    underBriefs(c, 'under');
+    // the robe beneath, as much of it as the open front shows: wrapped left over right, a sash round it
+    const inner = vneck(c, 0.1, 0.5), W = GAP + 0.3;
+    bodice(c, 'under', waist, inner, U, [FRONT - W, FRONT + W], 24, 16);
+    collarTrim(c, 'under', inner, U - 0.001, 0.02);
+    strokes(c, 'ink', 'torso', U + 0.0008, [[inner(FRONT) - 0.01 / L, waist + 0.04 / L, FRONT + 0.02, FRONT + 0.2]], { taper: false, width: 0.0016, n: 8 });
+    const shape = { top: t.sOf(waist), hem: c.d.hipY - (c.torn ? 0.12 : 0.2), offset: O, flare: 0.04, cols: 44, ...HIP_LENGTH, bloom: 0.01, stiff: 0.12, pleats: 0, rows: 14, hemFn: c.ragged ? (th: number) => -0.02 * Math.abs(Math.sin(th * 3.5)) : undefined };
+    skirt(c, 'under', { ...shape, theta: [FRONT - W, FRONT + W], extra: U - O, cols: 14 });
+    c.loft('sash', 'torso', { from: t.m('waist', -0.05), to: t.m('waist', 0.03), theta: [FRONT - GAP - 0.1, FRONT + GAP + 0.1], steps: 4, cols: 10, offset: (k) => U + 0.0006 + 0.003 * Math.sqrt(Math.max(0, Math.sin(Math.PI * k))) });
+    // the jacket: nothing shuts it, so the body and the skirt both stop short of the front
+    bodice(c, 'main', waist, neck, O, open, 30);
+    skirt(c, 'main', { ...shape, theta: open });
+    // the band that runs up one front, round the neck and down the other
+    for (const s of [1, -1]) {
+      const e = FRONT + s * (GAP + 0.045);
+      ridge(c, 'trim', 'torso', waist, nk, e, 0.05, O + 0.0006, 0.003, 30);
+      skirt(c, 'trim', { ...shape, theta: [e - 0.05, e + 0.05], extra: 0.0028, lip: 0, cols: 2 });
+    }
+    c.loft('trim', 'torso', { from: nk - 0.03 / L, to: nk + 0.006 / L, theta: open, steps: 4, cols: 30, lipEnd: 0.004, offset: (k) => O + 0.001 + 0.004 * Math.sin(Math.PI * k) });
+    // the two cords, tied in the middle, their ends hanging
+    const tie = t.m('chest', -0.035);
+    for (const s of [1, -1]) piping(c, 'cord', 'torso', (f) => [tie - (0.012 * Math.sin(Math.PI * f * 0.5)) / L, FRONT + s * (GAP + 0.02) * (1 - f)], O + 0.0036, 0.0026, 6, 5);
+    rivets(c, 'cord', 'torso', tie - 0.012 / L, [FRONT], O + 0.004, 0.009);
+    if (!c.torn) for (const s of [1, -1]) piping(c, 'cord', 'torso', (f) => [tie - (0.016 + 0.05 * f) / L, FRONT + s * 0.03 * f], O + 0.004, (f) => (f > 0.75 ? 0.0046 : 0.0024), 5, 5);
+    // the badge between the shoulders, and the seam down the back
+    rivets(c, 'cord', 'torso', t.m('chest', 0.075), [BACK], O + 0.0006, 0.024);
+    strokes(c, 'ink', 'torso', O + 0.0005, [[waist + 0.02 / L, t.m('chest', 0.03), BACK, BACK]], { taper: false, width: 0.0016 });
+    skirtLines(c, 'ink', shape, [0, Math.PI, BACK], [0.1, 0.9], 0.006);
+    // sleeves that hang square below the forearm
+    const end = arm.m('wrist', -0.06), b0 = arm.m('shoulder', 0.07);
+    const wide: Fit = (th, tt) => {
+      const k = Math.pow(smoothstep(b0, end, tt), 0.7);
+      return O - 0.006 + 0.014 * k + 0.075 * k * Math.pow(near(th, 250 * DEG, 1.3), 1.2);
+    };
+    fittedSleeves(c, 'main', end, wide, { neck, lip: 0.008 });
+    c.sides((side) => {
+      const tube = c.tube('arm', side);
+      strokes(c, 'ink', tube, wide, [[arm.m('shoulder', 0.016), arm.m('shoulder', 0.016), 0, TAU]], { taper: false, width: 0.002, n: 16 });
+      strokes(c, 'ink', tube, wide, [[arm.m('bicep', 0.0), end - 0.05 / AL, 232 * DEG, 248 * DEG], [arm.m('elbow', -0.02), end - 0.045 / AL, 300 * DEG, 285 * DEG], [arm.m('bicep', 0.03), arm.m('elbow', 0.07), 185 * DEG, 205 * DEG]], { width: 0.003 });
+      if (!c.ragged) rivets(c, 'cord', tube, arm.m('bicep', 0.02), [180 * DEG], (th, tt) => wide(th, tt) + 0.0006, 0.011);
+    });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.035), c.t.torso.m('collar', -0.03)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', -0.06))],
+});
+
+registerPart({
+  id: 'wrapper',
+  slot: 'bottom',
+  label: 'Printed wrapper',
+  about: 'Two yards of wax-printed cloth wrapped round the hips to the calf and tucked in on itself at the side, its print in big blocks of a second colour between plain borders: a market woman, a farmer on a feast day, a dancer.',
+  walks: ['townsfolk', 'labourer', 'performer', 'traveller'],
+  themes: ['ancient', 'historic', 'modern'],
+  channels: { main: { label: 'Cloth', color: '#1f4f8a' }, trim: { label: 'Print', color: '#e8a02a' }, edge: { label: 'Borders', color: '#f0e4c0' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, O = LAYER.bottom + 0.002;
+    underBriefs(c, 'main');
+    const top = t.m('belt', 0.05), SIDE = 0.35;
+    const shape: SkirtOpts = { top: t.sOf(top), hem: c.torn ? 0.5 : 0.3, offset: O, flare: 0.03, pleats: 0, cols: 48, ...OWN_THIGH, hemFn: c.ragged ? (th) => -0.03 * Math.abs(Math.sin(th * 3)) : undefined };
+    skirt(c, 'main', shape);
+    // the print: two rows of blocks, each row set off from the other, and a small one between
+    const N = 6;
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * TAU + 0.2;
+      skirt(c, 'trim', { ...shape, theta: [a, a + 0.5], range: [0.14, 0.4], extra: 0.0012, lip: 0, cols: 5 });
+      skirt(c, 'trim', { ...shape, theta: [a + TAU / N / 2, a + TAU / N / 2 + 0.5], range: [0.52, 0.78], extra: 0.0012, lip: 0, cols: 5 });
+      skirt(c, 'edge', { ...shape, theta: [a + 0.17, a + 0.33], range: [0.22, 0.32], extra: 0.0022, lip: 0, cols: 2 });
+      skirt(c, 'edge', { ...shape, theta: [a + TAU / N / 2 + 0.17, a + TAU / N / 2 + 0.33], range: [0.6, 0.7], extra: 0.0022, lip: 0, cols: 2 });
+    }
+    skirt(c, 'edge', { ...shape, range: [0.44, 0.48], extra: 0.0012, lip: 0 });
+    if (!c.ragged) skirt(c, 'edge', { ...shape, range: [0.88, 0.97], extra: 0.0012, lip: 0 });
+    // the free end, lapped over on the left hip, with its own border down the edge
+    skirt(c, 'main', { ...shape, theta: [SIDE, SIDE + 0.55], extra: 0.004, lip: 0.003, cols: 6 });
+    skirt(c, 'edge', { ...shape, theta: [SIDE, SIDE + 0.07], extra: 0.0052, lip: 0, cols: 2 });
+    skirtLines(c, 'ink', shape, [SIDE + 0.55], [0.02, 1], 0.012);
+    skirtLines(c, 'ink', shape, [FRONT + 0.5, BACK - 0.3, BACK + 0.8], [0.15, 0.85]);
+    // rolled over at the waist, and the corner tucked in where it laps
+    band(c, 'main', 'torso', top - 0.04 / L, top + 0.004 / L, O + 0.002, 0.008);
+    strokes(c, 'ink', 'torso', O + 0.0102, [[top - 0.018 / L, top - 0.018 / L, 0, TAU]], { taper: false, width: 0.0013, n: 40 });
+    rivets(c, 'main', 'torso', top - 0.02 / L, [SIDE + 0.1], O + 0.009, 0.016);
+  },
+  covers: underBriefsCovers,
+});
+
 export const NATIONS_PRESETS: Record<string, FlexoidConfig> = {
+  // keeps the tea house and three generations of its secrets
+  Teamaster: {
+    features: 'long',
+    age: 'elder',
+    build: 'slight',
+    body: { height: 1.68, shoulders: 0.96, chest: 0.96, waist: 0.96, arms: 0.98, legs: 0.98 },
+    colors: { skin: '#d9b08a', hair: '#8f8a80', eyes: '#2e2018' },
+    face: { brows: 'thin', eyes: 'narrow', mouth: 'smile', lines: 'heavy' },
+    parts: { hair: 'bun', beard: 'goatee', top: 'haori', bottom: { id: 'hakama', colors: { main: '#5a5f52', band: '#44483e' } }, boots: 'sandals' },
+  },
+  // sells cloth by the armful and advice for nothing
+  Marketwoman: {
+    features: 'round',
+    build: 'heavy',
+    body: { height: 1.64, bust: 0.6, shoulders: 0.96, waist: 1.0, hips: 1.1, arms: 1.0, legs: 0.97 },
+    colors: { skin: '#4f3222', hair: '#16110e', eyes: '#2a1c12' },
+    face: { lashes: 'full', brows: 'thin', mouth: 'smile', lines: 'light' },
+    parts: { hair: 'bun', ears: 'hoop', hat: { id: 'headwrap', colors: { main: '#e8a02a', trim: '#1f4f8a' } }, top: { id: 'crop', colors: { main: '#f0e4c0' } }, bottom: 'wrapper', boots: 'lowshoes', neck: 'amulet' },
+  },
   // knows the herd by its dust, and the weather by the herd
   Plainsrider: {
     features: 'hawk',
