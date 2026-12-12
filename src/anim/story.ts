@@ -1320,6 +1320,103 @@ export const STORY: Record<string, ClipDef> = {
     },
   },
 
+  WaveFlag: {
+    label: 'Wave a flag',
+    group: 'Act',
+    duration: 2.4,
+    loop: true,
+    fn: (p, _t, u) => {
+      // a flag held up before the shoulder by its staff and swung from side to side over the head: the hips go first, the chest
+      // after them and the staff last, leaning the way it is going; the other fist on the hip
+      stand(p);
+      const lead = sin(u * TAU + 0.5), mid = sin(u * TAU + 0.25), sw = sin(u * TAU), b = sin(u * TAU * 2);
+      p.hips(0, -0.03 - 0.008 * b, 0, 0, -4 * lead, 0);
+      weigh(p, -0.45 * lead);
+      p.spine(-3, -6 * mid, 0);
+      p.head(-10, -8 * sw, 0);
+      p.arm('R', { ...REST, shrug: 10 });
+      p.reach('R', { at: [0.2 + 0.14 * sw, 0.15, 0.34], space: 'body', point: 'grip', along: [0.42 * sw, 1, 0.14], elbow: [0.5, -1, 0.1] });
+      p.grip('R', { up: [0.42 * sw, 1, 0.14], fwd: [0, -0.14, 1] });
+      p.fingers('R', 1);
+      p.arm('L', { raise: -48, swing: -16, elbow: 74, twist: -14 });
+      p.fingers('L', 0.8);
+    },
+  },
+
+  Toast: {
+    label: 'Raise a cup',
+    group: 'Talk',
+    duration: 2.6,
+    loop: false,
+    fn: (() => {
+      const k = curve([[0, 0], [0.55, 1], [1.7, 1], [2.6, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = clamp(k(t), 0, 1), hail = pulse(t, 0.7, 0.9, 1.1, 1.4);
+        // the cup lifted out towards somebody at the height of the eyes, a little higher on the word, and down again:
+        // upright all the way, the weight on one foot and the chest open to them
+        weigh(p, -0.4 * v);
+        p.spine(-3 * v - 2 * hail, -4 * v, 0);
+        p.head(-5 * v - 4 * hail, 0, 0);
+        p.arm('L', mixArm(REST, { raise: -64, swing: -10, elbow: 30, twist: -8 }, v));
+        p.arm('R', { ...REST, wrist: [10, 0, 0], shrug: 5 * v });
+        p.reach('R', { at: [0.16, 0.18 + 0.05 * hail, 0.4], space: 'chest', elbow: [0.8, -0.8, 0.1], mix: v });
+        p.grip('R', { up: [0, 1, 0], fwd: [0, 0, 1] });
+        p.fingers('R', lerp(0.45, 0.7, smoothstep(0, 0.2, t)));
+      };
+    })(),
+  },
+
+  RollDice: {
+    label: 'Roll dice',
+    group: 'Act',
+    duration: 2.4,
+    loop: false,
+    fn: (() => {
+      const shake = curve([[0, 0], [0.25, 1], [0.85, 1], [1.02, 0], [2.4, 0]]);
+      const cast = curve([[0, 0], [0.85, 0], [1.15, 1], [1.8, 1], [2.3, 0], [2.4, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const s = clamp(shake(t), 0, 1), c = clamp(cast(t), 0, 1), rattle = s * sin(t * 28);
+        // the dice shaken in the fist beside the ear, then the knees give and they are cast low and forward off the
+        // opening hand, and it stays down to see what they show
+        p.hips(0, -0.03 - 0.14 * c, 0.02 * c, 4 + 10 * c, 6 * s - 8 * c, 0);
+        p.spine(4 + 16 * c, 8 * s - 10 * c, 0);
+        p.head(2 + 10 * c, -6 * s, 0);
+        p.arm('L', mixArm(REST, { raise: -56, swing: 10, elbow: 50, twist: -6 }, c));
+        p.arm('R', { ...REST, wrist: [20 * s - 30 * c, 0, 0], shrug: 6 * s });
+        p.reach('R', { at: [0.2, 0.025 * rattle, 0.22 + 0.02 * rattle], space: 'chest', elbow: [0.9, -0.6, -0.2], mix: s });
+        p.reachOver('R', { at: [0.1, -0.5, 0.45], space: 'body', elbow: [0.6, -0.8, -0.2], roll: 40, mix: c });
+        p.fingers('L', 0.4).fingers('R', lerp(lerp(0.45, 0.95, smoothstep(0, 0.2, t)), lerp(0.08, 0.45, smoothstep(1.9, 2.4, t)), smoothstep(1.08, 1.16, t)));
+      };
+    })(),
+  },
+
+  Bless: {
+    label: 'Bless',
+    group: 'Talk',
+    duration: 4,
+    loop: false,
+    fn: (() => {
+      const k = curve([[0, 0], [0.8, 1], [3.1, 1], [4, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = clamp(k(t), 0, 1), a = smoothstep(1.0, 2.9, t) * TAU;
+        // a holy thing held out high over who is blessed and drawn slowly once round, the other hand open before the
+        // body, the head a little bowed to them
+        p.spine(-2 * v, 0, 0);
+        p.head(5 * v, 0, 0);
+        p.arm('R', { ...REST, shrug: 5 * v });
+        p.reach('R', { at: [0.12 + 0.07 * sin(a), 0.14 + 0.07 * (1 - cos(a)), 0.42], space: 'body', point: 'grip', along: [0.08, 1, 0.14], elbow: [0.6, -1, 0.1], mix: v });
+        p.grip('R', { up: [0.08, 1, 0.14], fwd: [0, -0.14, 1] });
+        p.fingers('R', 1);
+        p.arm('L', { ...REST, wrist: [10 * v, 0, 0] });
+        p.reach('L', { at: [-0.02, -0.1, 0.13], space: 'chest', elbow: [1, -0.5, -0.3], roll: 50, mix: v });
+        p.fingers('L', lerp(0.45, 0.12, v));
+      };
+    })(),
+  },
+
   Strum: {
     label: 'Play the lyre',
     group: 'Act',

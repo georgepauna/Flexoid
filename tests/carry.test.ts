@@ -1368,7 +1368,7 @@ describe('things kept on the body', () => {
     expect(f.getClip('HoldItem').userData.mirrored).toBeUndefined();
     expect(left.getClip('HoldItem').userData.mirrored).toBe(true);
     // which clips go with the hand that has the thing: one hand's alone, with a loose thing in it from the start
-    expect(Flexoid.animations.filter((n) => itemHand(n)).sort()).toEqual(['HoldItem', 'Phone', 'Text', 'ReadCompass', 'Give', 'Throw', 'SlatePut', ...POCKETS.map(([name]) => `${name}Put`)].sort());
+    expect(Flexoid.animations.filter((n) => itemHand(n)).sort()).toEqual(['HoldItem', 'Phone', 'Text', 'ReadCompass', 'Give', 'Throw', 'RollDice', 'SlatePut', ...POCKETS.map(([name]) => `${name}Put`)].sort());
     for (const n of Flexoid.animations) if (itemHand(n)) expect(itemHand(n), n).toBe('R');
     // out of the bag with the left hand: held in the left, and put in the left trouser pocket
     const phone = new Group();
