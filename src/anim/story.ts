@@ -1188,6 +1188,116 @@ export const STORY: Record<string, ClipDef> = {
     },
   },
 
+  Shout: {
+    label: 'Shout',
+    group: 'Feel',
+    duration: 2.6,
+    loop: false,
+    fn: (() => {
+      // a breath in that lifts the chest, then the whole body goes forward behind the voice, a hand cupped at the mouth
+      const k = curve([[0, 0], [0.5, -0.3], [0.86, 1.06], [1.05, 1], [1.8, 0.94], [2.6, 0]]);
+      const up = curve([[0, 0], [0.3, 0], [0.74, 1], [1.85, 1], [2.6, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = k(t), lead = k(t + 0.07), h = clamp(up(t), 0, 1), c = clamp(v, 0, 1);
+        p.hips(0, -0.02 - 0.02 * c, 0.05 * lead, 5 * lead, 0, 0);
+        weigh(p, 0.2 * lead);
+        p.spine(10 * v, 0, 0);
+        p.head(-13 * v, 0, 0);
+        p.arm('R', { ...REST, shrug: 8 * h, wrist: [-20 * h, 0, 0] });
+        p.reach('R', { at: [0.085, 0.215, 0.19 + 0.05 * c], space: 'body', elbow: [1, -0.45, 0], roll: 20, mix: h });
+        p.fingers('R', lerp(0.45, 0.16, h));
+        p.arm('L', mixArm(REST, { raise: -58, swing: -24, elbow: 34, twist: -6 }, c));
+        p.fingers('L', lerp(0.45, 0.9, c));
+        p.foot('L', { x: 0.08, z: 0.06, yaw: 14 });
+        p.foot('R', { x: -0.08, z: -0.06, yaw: 16 });
+      };
+    })(),
+  },
+
+  Whisper: {
+    label: 'Whisper',
+    group: 'Talk',
+    duration: 3.4,
+    loop: false,
+    fn: (() => {
+      // a look round, then over to somebody at the left side: the hips stay, the chest and the head lean across, and
+      // the right hand comes up flat beside the mouth to keep the words in
+      const k = curve([[0, 0], [0.5, 0], [1.05, 1.04], [1.25, 1], [2.6, 1], [3.4, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = clamp(k(t), 0, 1), lead = clamp(k(t + 0.08), 0, 1), round = pulse(t, 0.05, 0.22, 0.38, 0.55), say = sin(t * 9) * v;
+        p.hips(0.035 * lead, -0.02 - 0.015 * lead, 0, 1, -4 * lead, -2 * lead);
+        weigh(p, 0.5 * lead);
+        p.spine(5 * v, -6 * v, -9 * v);
+        p.head(6 * v + 1.2 * say, 26 * round - 22 * v, -8 * v);
+        p.arm('R', { ...REST, shrug: 6 * v, wrist: [-16 * v, 0, 0] });
+        p.reach('R', { at: [0.06 - 0.02 * v, 0.25, 0.15], space: 'body', elbow: [1, -0.7, 0], roll: 30, mix: clamp(k(t - 0.05), 0, 1) });
+        p.fingers('R', lerp(0.45, 0.08, v));
+        p.arm('L', mixArm(REST, { raise: -64, swing: -6, elbow: 26, twist: -4 }, v));
+        p.foot('L', { x: 0.08, z: 0.02, yaw: 16 });
+        p.foot('R', { x: -0.08, z: -0.02, yaw: 12 });
+      };
+    })(),
+  },
+
+  Count: {
+    label: 'Count them',
+    group: 'Talk',
+    duration: 3.6,
+    loop: false,
+    fn: (() => {
+      // a finger out over a row of things ahead, dipped at each of four from the right to the left, the head and the
+      // lips going with it; then the hand drops with the sum
+      const up = curve([[0, 0], [0.45, 1], [2.9, 1], [3.6, 0]]);
+      const along = curve([[0, 0], [0.6, 0], [0.9, 0.33], [1.2, 0.33], [1.5, 0.67], [1.8, 0.67], [2.1, 1], [3.6, 1]]);
+      const dip = (t: number) => pulse(t, 0.48, 0.58, 0.62, 0.78) + pulse(t, 1.08, 1.18, 1.22, 1.38) + pulse(t, 1.68, 1.78, 1.82, 1.98) + pulse(t, 2.28, 2.38, 2.42, 2.6);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const k = clamp(up(t), 0, 1), b = clamp(up(t + 0.06), 0, 1), a = along(t), d = dip(t);
+        p.hips(0, -0.02, 0.02 * b, 2 * b, 3 * b + 3 * a * b, 0);
+        weigh(p, 0.2 * b);
+        p.spine(3 * b, 4 * b + 5 * a * b, 0);
+        p.head(2 * k + 5 * d, (-12 + 22 * a) * k, 0);
+        p.arm('R', { ...REST, shrug: 4 * k, wrist: [-8 * d, 0, 0] });
+        p.reach('R', { at: [0.2 - 0.24 * a, 0.1 - 0.035 * d, 0.46], space: 'body', elbow: [0.6, -1, 0], mix: k });
+        p.fingers('R', lerp(0.45, 1, k), lerp(0.45, 0, k));
+        p.arm('L', mixArm(REST, { raise: -52, swing: -12, elbow: 74, twist: 30 }, b));
+        p.fingers('L', lerp(0.45, 0.7, b));
+        p.foot('L', { x: 0.07, z: 0.04, yaw: 14 });
+        p.foot('R', { x: -0.07, z: -0.03, yaw: 14 });
+      };
+    })(),
+  },
+
+  Curtsy: {
+    label: 'Curtsy',
+    group: 'Talk',
+    duration: 2.8,
+    loop: false,
+    fn: (() => {
+      // the right foot goes back behind the left on its toe, both knees give, the hands hold the skirt out at the
+      // sides and the head dips; up again as lightly
+      const k = curve([[0, 0], [0.5, 0], [1.1, 1.05], [1.3, 1], [1.7, 1], [2.3, -0.04], [2.8, 0]]);
+      const hold = curve([[0, 0], [0.5, 1], [2.1, 1], [2.8, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = k(t), d = clamp(v, 0, 1), o = clamp(hold(t), 0, 1);
+        const back = smoothstep(0.3, 0.62, t) * (1 - smoothstep(2.15, 2.5, t));
+        p.hips(0.03 * back, -0.02 - 0.13 * d, -0.03 * d, 4 * d, 0, 0);
+        weigh(p, 1.3 * (pulse(t, 0.12, 0.3, 0.6, 0.8) + pulse(t, 2.0, 2.15, 2.5, 2.68)) + 0.5 * back);
+        p.spine(7 * d, 0, 0);
+        p.head(16 * d, 0, 3 * d);
+        for (const side of ['L', 'R'] as const) {
+          p.arm(side, mixArm(REST, { raise: -52, swing: -4, elbow: 26, twist: -30, wrist: [-14, 0, 0] }, o));
+          p.fingers(side, lerp(0.45, 0.8, o));
+        }
+        p.foot('L', { x: 0.06, z: 0.03, yaw: 18 });
+        p.foot('R', { x: -0.06 + 0.1 * back, z: -0.24 * back, y: 0.16 * back * (1 - back), yaw: 24 + 8 * back, pitch: 38 * back });
+      };
+    })(),
+  },
+
   Umbrella: {
     label: 'Under an umbrella',
     group: 'Act',

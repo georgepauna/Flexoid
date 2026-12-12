@@ -112,6 +112,7 @@ const ROWS: Record<ClipName, Row[]> = {
 
   // things handled
   Knock: [], PressButton: [], PullLever: [], WarmHands: [], Pray: [],
+  Shout: at(6, answer('Wave', 0.6), answer('Shrug', 0.8)), Whisper: at(0.55, answer('Listen', 0.2), answer('Nod', 2.2)), Count: [], Curtsy: at(1.4, answer('Bow', 0.4), answer('Nod', 1)),
   PickUp: [], Lift: [], Interact: [], Drink: [], Swig: [], Eat: [], Read: [], Type: [], Catch: [], Take: [], Search: [], Drive: [], Ride: [], GlovesOff: [],
   Give: at(0.95, join('Take'), answer('ShakeHead', 0.6)),
   // the thing is a quarter of a second in the air
