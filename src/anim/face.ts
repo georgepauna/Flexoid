@@ -120,6 +120,8 @@ const ROWS: Record<ClipName, Rows> = {
   Meditate: over(3, [0, 'peace', { ease: 0.6 }], [1.1, 'asleep', { amount: 0.7, ease: 1.2 }], [1.9, 'peace', { ease: 1.2 }], [2.6, 'calm', { amount: 0.5, ease: 0.8 }]),
   Stand: over(2, [0, 'neutral'], [0.4, 'calm'], [0.8, 'curious', { look: [0.6, 0.1], amount: 0.5 }], [1, 'neutral'], [1.4, 'stern', { amount: 0.5 }], [1.7, 'calm']),
   StandEasy: over(2, [0.35, 'smile', { amount: 0.5 }], [0.7, 'calm', { look: [-0.6, 0.2] }], [0.9, 'calm'], [1.3, 'bored', { amount: 0.5 }], [1.6, 'curious', { amount: 0.5, look: [0.5, 0.3] }], [1.8, 'calm']),
+  AtEase: over(2, [0.3, 'stern', { amount: 0.5 }], [0.8, 'calm', { look: [0.5, 0.1] }], [1.2, 'proud', { amount: 0.5 }], [1.7, 'calm', { look: [-0.4, 0.1] }]),
+  Captive: over(2, [0.2, 'sad', { amount: 0.6, look: DOWN }], [0.7, 'wary', { amount: 0.6, look: [0.6, 0.1] }], [1.0, 'strain', { amount: 0.4, look: DOWN, dart: 0 }], [1.5, 'tired', { amount: 0.6, look: DOWN, blink: true }]),
   HandsClasped: over(2, [0.4, 'proud', { amount: 0.7 }], [0.9, 'calm', { look: DOWN }], [1.2, 'kind', { amount: 0.6 }], [1.6, 'calm']),
 
   // ---- getting about on foot ----

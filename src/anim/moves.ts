@@ -1,7 +1,7 @@
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ArmPose, curve, FootPose, Pose } from './pose';
 import { ClipDef, PoseFn, SPRINT, stride } from './gait';
-import { hopOver, mix3, mixArm, pulse, REST, stand } from './story';
+import { hopOver, mix3, mixArm, pulse, REST, stand, weigh } from './story';
 import { flight, late, settle } from './weight';
 import { track } from './combat';
 
@@ -118,6 +118,15 @@ export function turned(c: number, pitch: number, tuck: number): Trunk {
 }
 
 const FALLING: ArmPose = { raise: 12, fwd: 14, elbow: 52, twist: 40, shrug: 8 };
+
+/** Both hands behind the back at the top of the seat: one in the other (`cross` 0), or wrist over wrist as if tied (1). */
+function behind(p: Pose, cross: number, b: number, tug = 0): void {
+  p.arm('L', { ...REST, shrug: 3 + b + 4 * cross + 3 * tug });
+  p.arm('R', { ...REST, shrug: 3 + b + 4 * cross - 2 * tug });
+  p.reach('L', { at: [0.02 - 0.03 * cross, 0.03 + 0.01 * tug, -0.15], space: 'hips', elbow: [1, -0.25, -0.55], roll: 60 });
+  p.reach('R', { at: [lerp(0.04, 0.01, cross), lerp(0.02, 0.055, cross) - 0.01 * tug, lerp(-0.17, -0.195, cross)], space: 'hips', elbow: [1, -0.25, -0.55], roll: 60 });
+  p.fingers('L', lerp(0.4, 0.75, cross)).fingers('R', lerp(0.7, 0.75, cross));
+}
 
 export const MOVES: Record<string, ClipDef> = {
   // ---- standing about ------------------------------------------------------------
@@ -305,6 +314,43 @@ export const MOVES: Record<string, ClipDef> = {
       p.fingers('L', 0.35).fingers('R', 0.7);
       p.foot('L', { x: 0.04, z: 0.01, yaw: 14 });
       p.foot('R', { x: -0.04, z: -0.01, yaw: 12 });
+    },
+  },
+
+  AtEase: {
+    label: 'At ease',
+    group: 'Basics',
+    duration: 6,
+    loop: true,
+    fn: (p, _t, u) => {
+      const b = sin(u * TAU * 2), s = sin(u * TAU);
+      // a sentry, a butler, an officer watching a drill: the feet apart, the chest up, one hand in the other behind the
+      // back, and a slow rock from heel to toe
+      p.hips(0.005 * s, -0.01, 0.006 * s, -1, 0, 0);
+      p.spine(-2 - 1.2 * b, 1.5 * s, 0);
+      p.head(-1 + 0.8 * b, 5 * sin(u * TAU + 0.6), 0);
+      behind(p, 0, b);
+      p.foot('L', { x: 0.09, z: 0, yaw: 14 });
+      p.foot('R', { x: -0.09, z: 0, yaw: 14 });
+    },
+  },
+
+  Captive: {
+    label: 'Captive',
+    group: 'Basics',
+    duration: 5,
+    loop: true,
+    fn: (p, _t, u) => {
+      const b = sin(u * TAU * 2), s = sin(u * TAU), tug = Math.pow(Math.max(0, sin(u * TAU * 3 + 1)), 6);
+      // the wrists tied behind the back: the shoulders drawn back by it and the head down, the weight shifted from one
+      // foot to the other, and now and then a pull at the cord
+      p.hips(0.012 * s, -0.02, -0.004, 2, 3 * s, 0);
+      weigh(p, 0.3 * s);
+      p.spine(5 - 1.2 * b, -2 * s - 3 * tug, 0);
+      p.head(14 + 2 * b, -8 * s, 0);
+      behind(p, 1, b, tug);
+      p.foot('L', { x: 0.06, z: 0.01, yaw: 12 });
+      p.foot('R', { x: -0.06, z: -0.01, yaw: 12 });
     },
   },
 
