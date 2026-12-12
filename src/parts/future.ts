@@ -1,7 +1,7 @@
 import { DEG, lerp, smoothstep, TAU } from '../core/math';
 import type { FlexoidConfig } from '../config';
 import { themed } from './types';
-import { BACK, band, FRONT, HIP_LENGTH, INK, LAYER, near, patch, piping, ridge, rivets, skirt, skirtLines, strokes, torsoEase, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, FRONT, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, skirt, skirtLines, strokes, torsoEase, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bodyLines, bustLines, Fit, fitted, fittedSleeves, Line, neckline, strapLine, torsoCover } from './tops';
 import { dome, gapOf, lineOf } from './hats';
 
@@ -208,6 +208,147 @@ registerPart({
   covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.04), c.t.torso.m('collar', -0.085)), ...armCover(c.t.armL.m('bicep', 0.03))],
 });
 
+registerPart({
+  id: 'labtunic',
+  slot: 'top',
+  label: 'Researcher\'s tunic',
+  about: 'A long pale tunic to the middle of the thigh that shuts down one side under a seam of light, with a round stand collar, a pocket of instruments on the sleeve and a lit tag on the breast: a researcher, a ship\'s doctor, a keeper of an archive.',
+  walks: ['learned', 'gentry'],
+  tags: ['outer', 'skirted', 'longsleeve'],
+  channels: { main: { label: 'Tunic', color: '#dfe6ea' }, trim: { label: 'Collar, cuffs & pocket', color: '#7fa3b8' }, glow: { ...GLOW, label: 'Seam & tag' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer - 0.006;
+    const fit: Fit = () => O;
+    const neck: Line = (th) => t.m('neckBase', 0.012 - 0.008 * near(th, FRONT, 0.3)), waist = t.m('waist', -0.03);
+    underBriefs(c, 'main');
+    bodice(c, 'main', waist, neck, O);
+    c.loft('trim', 'torso', { from: (th) => neck(th) - 0.008 / L, to: (th) => neck(th) + 0.026 / L, steps: 4, lipEnd: 0.004, offset: (k) => O - 0.001 - 0.004 * k });
+    const shape = { top: t.sOf(waist), hem: c.d.hipY - 0.3, offset: O, flare: 0.06, pleats: 0, cols: 48, ...HIP_LENGTH, bloom: 0.004 };
+    skirt(c, 'main', shape);
+    if (!c.ragged) skirt(c, 'trim', { ...shape, range: [0.93, 1], extra: 0.0014, lip: 0 });
+    // the closing: off to the wearer's right, from the collar to the hem; it glows unless the cell is dead
+    const edge = FRONT - 0.34, top = neck(edge) - 0.008 / L;
+    ridge(c, 'main', 'torso', waist, top, edge, 0.035, () => O, 0.0022, 30);
+    skirt(c, 'main', { ...shape, theta: [edge - 0.035, edge + 0.035], range: [0, 0.99], extra: 0.0022, lip: 0, cols: 2 });
+    if (!c.torn) {
+      strokes(c, 'glow', 'torso', O + 0.0036, [[waist, top, edge, edge]], { taper: false, width: 0.008, n: 20 });
+      skirt(c, 'glow', { ...shape, theta: [edge - 0.014, edge + 0.014], range: [0, 0.6], extra: 0.0036, lip: 0, cols: 1 });
+    }
+    const bt = t.m('chest', 0.02);
+    patch(c, 'trim', 'torso', bt - 0.022 / L, bt + 0.022 / L, FRONT + 0.3, FRONT + 0.75, () => O, 0.0022, 3);
+    strokes(c, 'glow', 'torso', O + 0.003, [[bt, bt, FRONT + 0.38, FRONT + 0.67]], { taper: false, width: 0.012, n: 4 });
+    bustLines(c, 'ink', fit);
+    bodyLines(c, 'ink', fit, waist + 0.02 / L, { front: 0.0 });
+    skirtLines(c, 'ink', shape, [BACK, FRONT + 1.5, FRONT - 1.5], [0.15, 0.92]);
+    const end = arm.m('wrist', -0.008);
+    const sl = fitted(c, O - 0.003, { tight: 0.003, slack: 0.006, folds: 0.003 });
+    fittedSleeves(c, 'main', end, sl, { ink: 'ink', lip: 0.005, neck });
+    c.sides((side, sgn) => {
+      const tube = c.tube('arm', side);
+      band(c, 'trim', tube, end - 0.04 / AL, end + 0.003 / AL, sl(0, end) + 0.0006, 0.0028);
+      // the pocket on the left sleeve, three styli in it
+      if (sgn > 0) {
+        const p0 = arm.m('bicep', -0.03), p1 = arm.m('bicep', 0.04);
+        patch(c, 'trim', tube, p0, p1, 60 * DEG, 120 * DEG, (_k, th, tt) => sl(th, tt) + 0.001, 0.003, 4);
+        for (let i = 0; i < (c.ragged ? 1 : 3); i++) strokes(c, i === 1 ? 'glow' : 'ink', tube, (th, tt) => sl(th, tt) + 0.0046, [[p0 - 0.012 / AL, p0 + 0.03 / AL, (75 + i * 15) * DEG, (75 + i * 15) * DEG]], { taper: false, width: 0.003, n: 4 });
+      }
+    });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.03)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', -0.008))],
+});
+
+registerPart({
+  id: 'envoyrobe',
+  slot: 'top',
+  label: 'Envoy\'s robe',
+  about: 'A robe of state to the ankle under a long stole of a second colour that hangs before and behind, with a high open collar standing behind the head, a lit clasp at the throat and deep banded sleeves: an envoy between worlds, a councillor, the speaker of a house.',
+  walks: ['gentry', 'learned'],
+  tags: ['outer', 'skirted', 'thicksleeves'],
+  channels: { main: { label: 'Robe', color: '#3a2f52' }, stole: { label: 'Stole & collar', color: '#c9b37a' }, trim: { label: 'Bands', color: '#8a7a4a', kind: 'metal' }, glow: { ...GLOW, label: 'Clasp', color: '#ffd27a' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer - 0.004;
+    const fit: Fit = () => O;
+    const neck = neckline(c, 0.01), waist = t.m('waist', -0.03);
+    underBriefs(c, 'main');
+    bodice(c, 'main', waist, neck, O);
+    const shape = { top: t.sOf(waist), hem: 0.07, offset: O, flare: 0.2, pleats: 6, pleatDepth: 0.026, cols: 48, rows: 16, clear: 0.034, seat: 0.09, bloom: 0.005, ...OWN_THIGH };
+    skirt(c, 'main', shape);
+    skirtLines(c, 'ink', shape, pleatLines(shape), [0.2, 0.92]);
+    if (!c.ragged) skirt(c, 'trim', { ...shape, range: [14.6 / 16, 15.2 / 16], extra: 0.0016, lip: 0 });
+    // the stole: on the skirt's own columns and as long as it is, so that it folds as the robe does
+    const W = 0.36, SW = (3 * TAU) / shape.cols;
+    for (const mid of [FRONT, BACK]) {
+      bodice(c, 'stole', waist, neck, O + 0.003, [mid - W, mid + W], 20, 8);
+      skirt(c, 'stole', { ...shape, theta: [mid - SW, mid + SW], range: [0, c.torn && mid === FRONT ? 0.6 : 0.9], extra: 0.005, lip: 0.004, cols: 6 });
+      for (const s of [-1, 1]) strokes(c, 'trim', 'torso', O + 0.0062, [[waist, t.m('shoulder', -0.06), mid + s * (W - 0.03), mid + s * (W - 0.03)]], { taper: false, width: 0.004, n: 14 });
+    }
+    // the collar: a fan standing behind the head, open in front; the clasp where it closes
+    c.loft('stole', 'torso', { from: (th) => neck(th) - 0.01 / L, to: (th) => t.m('neckBase', 0.03 + 0.085 * Math.pow(near(th, BACK, 1.5), 0.8)), theta: [FRONT + 0.55, FRONT + TAU - 0.55], steps: 7, cols: 30, lipEnd: 0.005, offset: (k, th) => O + 0.002 + 0.03 * k * k * near(th, BACK, 1.9) });
+    rivets(c, 'glow', 'torso', neck(FRONT) - 0.014 / L, [FRONT], O + 0.006, c.torn ? 0.006 : 0.011);
+    band(c, 'trim', 'torso', t.m('waist', -0.045), t.m('waist', -0.015), O + 0.0045, 0.003);
+    bodyLines(c, 'ink', fit, waist + 0.02 / L, { front: 0 });
+    // sleeves that open into a deep cuff, banded twice
+    const end = arm.m('wrist', 0.0), el = arm.m('elbow');
+    const bell: Fit = (th, tt) => { const k = smoothstep(el - 0.06 / AL, end, tt); return O - 0.002 + 0.012 * k + 0.045 * Math.pow(k, 1.6) * Math.pow(near(th, 270 * DEG, 1.5), 1.3); };
+    fittedSleeves(c, 'main', end, bell, { neck, lip: 0.008 });
+    c.sides((side) => {
+      const tube = c.tube('arm', side);
+      for (const d of c.ragged ? [0.03] : [0.03, 0.06]) band(c, 'trim', tube, end - (d + 0.012) / AL, end - d / AL, 0, 0, { offset: (_k, th, tt) => bell(th, tt) + 0.0016, steps: 2 });
+      strokes(c, 'ink', tube, bell, [[el + 0.02 / AL, end - 0.07 / AL, 240 * DEG, 252 * DEG]], { width: 0.003 });
+    });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.085)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', 0))],
+});
+
+registerPart({
+  id: 'scoutarmor',
+  slot: 'top',
+  label: 'Scout armour',
+  about: 'Light armour to move far and fast in: one moulded plate over the chest and one over the back joined by straps, a single guard on the left shoulder, a lit band on the collar and a dark under-suit with ribbed joints: a pathfinder, a courier under fire, a ranger of a new world.',
+  walks: ['guard', 'traveller', 'rogue'],
+  tags: ['armor', 'longsleeve'],
+  channels: { main: { label: 'Plates', color: '#b8b09a', kind: 'plastic' }, accent: { label: 'Straps & marks', color: '#c2532f' }, under: UNDER, glow: GLOW, ink: INK },
+  build(c) {
+    c.whole();
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, U = LAYER.top, O = LAYER.top + 0.007;
+    const neck: Line = (th) => t.m('neckBase', 0.014 - 0.008 * near(th, FRONT, 0.3));
+    const hem = t.m('hips', 0.02);
+    const fit: Fit = () => U;
+    c.loft('under', 'torso', { from: hem, to: neck, offset: U, lipStart: 0.006, lipEnd: 0.004, rows: 30 });
+    for (const d of [-0.03, 0, 0.03]) strokes(c, 'ink', 'torso', U + 0.0005, [[t.m('waist', d), t.m('waist', d), 0, TAU]], { taper: false, width: 0.0014, n: 40 });
+    // the plates: chest and back, each a shield that stops short of the arms and the belly
+    const p0 = t.m('waist', 0.03), p1 = t.m('chest', 0.085);
+    for (const mid of [FRONT, BACK]) {
+      const W = mid === FRONT ? 0.95 : 0.85;
+      c.loft('main', 'torso', { from: (th) => p0 + (0.05 * Math.pow(Math.abs(th - mid) / W, 2)) / L, to: (th) => p1 - (0.03 * Math.pow(Math.abs(th - mid) / W, 2)) / L, theta: [mid - W, mid + W], rows: 12, cols: 20, lipStart: 0.005, lipEnd: 0.005, offset: (k, th) => O + 0.006 * Math.sin(Math.PI * Math.min(1, k * 1.1)) * near(th, mid, W * 1.4) });
+      strokes(c, 'ink', 'torso', O + 0.0066, [[p0 + 0.03 / L, p1 - 0.02 / L, mid, mid]], { taper: false, width: 0.0016 });
+      if (!(c.torn && mid === BACK)) strokes(c, 'accent', 'torso', O + 0.0062, [[t.m('chest', 0.03), t.m('chest', 0.03), mid + 0.25, mid + 0.6]], { taper: false, width: 0.007, n: 6 });
+    }
+    // straps over the shoulders and round the ribs hold the two together
+    for (const s of [1, -1]) {
+      for (const mid of [FRONT, BACK]) patch(c, 'accent', 'torso', p1 - 0.02 / L, t.m('collar', -0.004), mid + s * 0.46, mid + s * 0.7, () => U + 0.0008, 0.003, 6);
+      patch(c, 'accent', 'torso', t.m('waist', 0.075), t.m('waist', 0.105), FRONT + s * 0.85, FRONT + s * (Math.PI - 0.75), () => U + 0.0008, 0.003, 3);
+    }
+    c.loft('under', 'torso', { from: (th) => neck(th) - 0.008 / L, to: t.m('neckBase', 0.04), steps: 4, lipEnd: 0.004, offset: (k) => U + 0.001 + 0.003 * Math.sin(Math.PI * k) });
+    if (!c.torn) piping(c, 'glow', 'torso', (f) => [t.m('neckBase', 0.024), FRONT + 0.5 + (TAU - 1.0) * f], U + 0.0065, 0.0024, 30, 4);
+    bustLines(c, 'ink', fit);
+    const end = arm.m('wrist', 0.008);
+    const sl = fitted(c, U, { tight: 0.003, slack: 0.003 });
+    fittedSleeves(c, 'under', end, sl, { ink: 'ink', lip: 0.004, neck });
+    c.sides((side, sgn) => {
+      const tube = c.tube('arm', side), el = arm.m('elbow');
+      for (const d of [-0.02, 0, 0.02]) strokes(c, 'ink', tube, (th, tt) => sl(th, tt) + 0.0005, [[el + d / AL, el + d / AL, 0, TAU]], { taper: false, width: 0.0013, n: 14 });
+      band(c, 'main', tube, end - 0.07 / AL, end - 0.01 / AL, sl(0, end) + 0.001, 0.004);
+      if (sgn > 0) {
+        const a0 = arm.m('shoulder', -0.02), a1 = arm.m('bicep', 0.0);
+        c.loft('main', tube, { from: a0, to: a1, theta: [-10 * DEG, 190 * DEG], rows: 10, cols: 14, lipStart: 0.005, lipEnd: 0.005, offset: (k) => O + 0.004 + 0.009 * Math.sin(Math.PI * Math.min(1, k * 1.3)) });
+        c.loft('accent', tube, { from: lerp(a0, a1, 0.88), to: a1, theta: [-10 * DEG, 190 * DEG], steps: 2, cols: 14, offset: O + 0.0092 });
+      }
+    });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.03), c.t.torso.m('collar', -0.02)), ...armCover(c.t.armL.m('wrist', 0.008))],
+});
+
 /** People of the ships, the stations and the streets under them. */
 export const FUTURE_PRESETS: Record<string, FlexoidConfig> = {
   // has the watch, and has had it for three days
@@ -245,5 +386,32 @@ export const FUTURE_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#6a4630', hair: '#16110e', eyes: '#3a2a1c' },
     face: { brows: 'thick', eyes: 'narrow', mouth: 'frown', stubble: 'heavy', lines: 'light' },
     parts: { hair: 'buzz', glasses: 'cybervisor', top: 'tacvest', bottom: 'techpants', boots: 'magboots', gloves: 'fingerless', hip: 'blaster', belt: 'techbelt', arms: 'wristcomp' },
+  },
+  // has not seen a sky in four years, and has not noticed
+  Researcher: {
+    features: 'fine',
+    frame: 'feminine',
+    build: 'slight',
+    colors: { skin: '#c9966a', hair: '#1c1512', eyes: '#3a2a1c' },
+    face: { lashes: 'full', brows: 'thin', mouth: 'neutral' },
+    parts: { hair: 'bun', glasses: 'round', top: 'labtunic', bottom: { id: 'leggings', colors: { main: '#3a4650', stripe: '#7fa3b8' } }, boots: 'ankle', hip: 'datapad' },
+  },
+  // speaks for nine worlds, and listens for a tenth
+  Envoy: {
+    features: 'long',
+    age: 'elder',
+    build: 'average',
+    colors: { skin: '#8a5a3c', hair: '#c9c4b8', eyes: '#3a2a1c' },
+    face: { brows: 'thin', mouth: 'neutral', lines: 'light' },
+    parts: { hair: 'short', top: 'envoyrobe', bottom: 'briefs', boots: 'ankle' },
+  },
+  // three days ahead of the column, and glad of it
+  Pathfinder: {
+    features: 'square',
+    build: 'athletic',
+    colors: { skin: '#d9a57e', hair: '#6a4a2c', eyes: '#4a6a5a' },
+    face: { brows: 'thick', mouth: 'neutral', stubble: 'light' },
+    condition: 'worn',
+    parts: { hair: 'short', glasses: 'visor', top: 'scoutarmor', bottom: 'cargo', boots: 'combat', back: 'backpack', hip: 'blaster' },
   },
 };
