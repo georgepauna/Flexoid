@@ -980,6 +980,68 @@ export const CHORES: Record<string, ClipDef> = {
     })(),
   },
 
+  Snip: {
+    label: 'Cut cloth with scissors',
+    group: 'Work',
+    duration: 3.2,
+    loop: true,
+    fn: (() => {
+      // at a table 0.9 m up: the left hand flat on the cloth, the scissors under the right going away from the cutter
+      // along a line, four bites of a hand's width; then the cut piece is smoothed and the scissors come back
+      const BITES = [0.3, 0.75, 1.2, 1.65];
+      return (p: Pose, t: number, u: number) => {
+        const shut = BITES.reduce((s, c) => s + dip(t, c, 0.12), 0);
+        const on = BITES.reduce((s, c) => s + smoothstep(c - 0.2, c + 0.1, t), 0) / BITES.length, back = smoothstep(0.66, 0.92, u);
+        const go = on * (1 - back), smooth = pulse(u, 0.6, 0.7, 0.84, 0.95);
+        const dy = tableAt(p.work), big = bent(p, -dy);
+        p.hips(-0.006, -0.04 - 0.03 * Math.max(0, big), -0.015 - 0.02 * big + 0.012 * go, 4 + 3 * big + 2 * go, 0, 0);
+        p.spine(11 + 4 * go + 8 * big, -3 + 4 * smooth, 0);
+        p.head(24 - 3 * go, 2 - 8 * smooth, 0);
+        p.arm('L', { ...REST, wrist: [-24, 0, 0], shrug: 3 });
+        p.reach('L', { at: at('L', [0.13 + 0.05 * smooth, 0.945 + dy, 0.36 + 0.08 * Math.sin(Math.PI * smooth)], p.size), space: 'world', point: 'grip', elbow: [0.8, -0.6, -0.2], roll: -80 });
+        p.fingers('L', 0.12);
+        // the lower blade slides on the table; the fist opens and shuts on the loops
+        p.arm('R', { ...REST, shrug: 3 });
+        p.reach('R', { at: at('R', [-0.06, 0.955 + dy + 0.006 * (1 - shut), lerp(0.2, 0.4, go)], p.size), space: 'world', point: 'grip', elbow: [0.9, -0.6, -0.4] });
+        p.grip('R', { up: [0.06, -0.06, 1], fwd: [-1, 0, 0.06] });
+        p.fingers('R', 0.7 + 0.3 * shut);
+        p.foot('L', { x: 0.09, z: 0.04, yaw: 12 });
+        p.foot('R', { x: -0.09, z: -0.03, yaw: 16 });
+      };
+    })(),
+  },
+
+  Pump: {
+    label: 'Work a pump handle',
+    group: 'Work',
+    duration: 1.8,
+    loop: true,
+    fn: (() => {
+      // the handle of a pump or a smith's bellows: a bar that comes toward the figure from a pivot 1.05 m up and 1 m
+      // ahead, a bar across its end going between 1.3 m and 0.8 m up; borne down with the back, let up easier, a fist on
+      // each end of the bar, the backs of the hands up
+      const dn = curve([[0, 0], [0.34, 1], [0.44, 1.02], [0.86, 0.04], [1, 0]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const k = dn(u), kb = late1(dn, u, -0.03), a = lerp(25, -27, k) * DEG, d: V3 = [0, -Math.sin(a), Math.cos(a)], big = tall(p);
+        const on = (r: number): V3 => [0, 1.05 - r * d[1], 1 - r * d[2]];
+        p.hips(0, -0.03 - 0.07 * kb - 0.03 * Math.max(0, big), -0.02 * kb, 4 + 8 * kb + 3 * big, 0, 0);
+        p.spine(6 + 15 * kb + 5 * big, 0, 0);
+        p.head(8 - 4 * kb, 0, 0);
+        const e: V3 = [0.8, -0.7, -0.3];
+        p.arm('R', { ...REST, shrug: 8 * (1 - k) });
+        p.arm('L', { ...REST, shrug: 8 * (1 - k) });
+        const end = on(0.6);
+        for (const [side, s] of [['L', 1], ['R', -1]] as const) {
+          p.reach(side, { at: at(side, [s * 0.14, end[1], end[2]], p.size), space: 'world', point: 'grip', elbow: e });
+          p.grip(side, { up: [-s, 0, 0], fwd: d });
+        }
+        p.fingers('both', 1);
+        p.foot('L', { x: 0.1, z: 0.1, yaw: 10 });
+        p.foot('R', { x: -0.11, z: -0.08, yaw: 22 });
+      };
+    })(),
+  },
+
   Wipe: {
     label: 'Wipe',
     group: 'Work',
