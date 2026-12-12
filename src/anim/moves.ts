@@ -465,6 +465,37 @@ export const MOVES: Record<string, ClipDef> = {
     })(),
   },
 
+  Drag: {
+    label: 'Drag',
+    group: 'Move',
+    duration: 1.5,
+    loop: true,
+    speed: 0.5,
+    heading: 180,
+    fn: (() => {
+      const ST = 0.64;
+      const z = stride(ST, 0.24, 0.32, [[0.82, 0.0], [0.94, 0.2]]);
+      const y = curve([[0, 0], [ST, 0], [0.76, 0.06], [0.9, 0.035]], true);
+      const pitch = curve([[0, 20], [0.12, 0], [0.42, 0], [ST, -16], [0.76, 0], [0.9, 20]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const a = u * TAU, heave = cos(2 * a);
+        // bent over a weight that lies on the ground and going backwards with it, a heave to a step: the hips well back,
+        // the hands low on it out ahead of the knees, the arms straight
+        p.hips(0.02 * sin(a), -0.22 - 0.02 * heave, -0.22, 30 - 4 * heave, 5 * cos(a), 0);
+        p.spine(26 + 3 * heave, -6 * cos(a), 0);
+        p.head(-18, 6 * sin(a), 0);
+        for (const side of SIDES) {
+          p.arm(side, { ...REST, shrug: 8 });
+          p.reach(side, { at: [0.1, 0.52 + 0.015 * heave, 0.46 + 0.025 * heave], space: 'world', elbow: [0.4, -1, 0] });
+        }
+        p.fingers('both', 1);
+        const foot = (v: number, x: number) => ({ x, z: 0.1 - z(v), y: y(v), pitch: pitch(v), yaw: 14 });
+        p.foot('L', foot(u, 0.09));
+        p.foot('R', foot(u + 0.5, -0.09));
+      };
+    })(),
+  },
+
   Shamble: {
     label: 'Shamble',
     group: 'Move',

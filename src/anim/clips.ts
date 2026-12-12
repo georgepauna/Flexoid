@@ -357,7 +357,7 @@ const BASICS: Record<string, ClipDef> = {
 const DEFS: Record<string, ClipDef> = { ...BASICS, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...HANDLE, ...POCKETS };
 
 export type ClipName =
-  | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'KneelBoth' | 'Squat' | 'SitKnees' | 'Faint' | 'Hide' | 'TieBoot' | 'KickBall' | 'Wash' | 'Sleep' | 'Lie' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'CheckWatch' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped' | 'SitDown' | 'StandUp'
+  | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'KneelBoth' | 'Squat' | 'SitKnees' | 'Faint' | 'Hide' | 'Wake' | 'SearchBody' | 'Drag' | 'TieBoot' | 'KickBall' | 'Wash' | 'Sleep' | 'Lie' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'CheckWatch' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped' | 'SitDown' | 'StandUp'
   | 'Walk' | 'Jog' | 'Run' | 'Sneak' | 'Push' | 'Carry' | 'WalkBack' | 'StrafeLeft' | 'StrafeRight' | 'Sprint' | 'TurnLeft' | 'TurnRight' | 'Limp' | 'Pull' | 'Shamble' | 'March' | 'Stroll' | 'Wounded' | 'Skip' | 'Drunk'
   | 'Jump' | 'Hop' | 'Leap' | 'Bound' | 'Climb' | 'Fall' | 'Dodge' | 'Land' | 'Roll' | 'Slide' | 'Crawl' | 'Swim' | 'Tread' | 'Hang' | 'Mantle' | 'ClimbUp' | 'Vault' | 'Flip' | 'Fly'
   | 'Wave' | 'Bow' | 'Talk' | 'TalkLow' | 'TalkClasped' | 'Listen' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Clap' | 'Salute' | 'ThumbsUp' | 'Beckon' | 'Halt' | 'Handshake' | 'HighFive' | 'Phone' | 'Argue' | 'Comfort' | 'Hug'
@@ -475,6 +475,7 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Carry: { R: { ...second('load carried against the belly, a palm flat on each end: hang it on the Chest bone, or ask for the crate, which is borne there (`ClipInfo.borne`)'), also: ['crate'] }, L: second('load carried against the belly: the other end') },
   Push: both(fixed('what is pushed')),
   Pull: both(fixed('rope or handle')),
+  Drag: both(fixed('what is dragged, where the hands close on it')),
   Drive: both(fixed('steering wheel')),
   Ride: both(fixed('reins')),
 };
@@ -543,6 +544,7 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   KickBall: [kick(0.5), stepR(0.97)],
   Push: [stepL(0), stepR(0.6)],
   Pull: [stepL(0), stepR(0.65)],
+  Drag: [stepL(0), stepR(0.75)],
   Carry: [stepL(0), stepR(0.55)],
   WalkBack: [stepL(0), stepR(0.55)],
   StrafeLeft: [stepL(0), stepR(0.4)],

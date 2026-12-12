@@ -245,6 +245,35 @@ export const STORY: Record<string, ClipDef> = {
     },
   },
 
+  Wake: {
+    label: 'Wake',
+    group: 'Basics',
+    duration: 4.6,
+    loop: false,
+    holds: true,
+    fn: (() => {
+      const up = curve([[0, 0], [1.0, 0], [1.25, 0.08], [1.75, 0.8], [2.05, 1.03], [2.3, 1], [4.6, 1]]);
+      const rub = curve([[0, 0], [2.1, 0], [2.6, 1], [3.5, 1], [4.0, 0], [4.6, 0]]);
+      const LAID: ArmPose = { raise: -58, swing: -14, elbow: 6, twist: 30 };
+      return (p: Pose, t: number) => {
+        const sit = clamp(up(t), 0, 1.03), r = clamp(rub(t), 0, 1), stir = pulse(t, 0.1, 0.5, 0.8, 1.2), b = sin(t * 2.1);
+        // on the back as Sleep leaves it: the head rolls over, the body gathers and sits up off the left hand, the right
+        // hand rubs the eyes, and it looks about; it ends sitting on the ground
+        p.hips(0, -1.0 + 0.03 * sit, -0.5 + 0.02 * sit, -88 + 72 * sit, 0, 0);
+        p.spine(-1.2 * b * (1 - sit) + 20 * sit + 5 * stir, 0, 0);
+        p.head(-4 + 14 * sit + 8 * r, 26 * (1 - smoothstep(0.2, 1.0, t)) + 24 * smoothstep(3.9, 4.4, t), 0);
+        p.arm('L', { ...mixArm(LAID, REST, clamp(sit, 0, 1)), wrist: [-60 * smoothstep(0.3, 0.75, sit), 0, 0] });
+        p.reach('L', { at: [0.33, 0.035, -0.74], space: 'world', elbow: [1, -0.2, -0.6], mix: smoothstep(0.3, 0.75, sit) });
+        p.arm('R', { ...REST, wrist: [20 * (1 - r), 0, 0] });
+        p.reach('R', { at: [0.02, -0.22, 0.15 + 0.006 * b], space: 'chest', elbow: [1, -0.2, -0.5] });
+        p.reachOver('R', { at: [0.03 + 0.008 * sin(t * 11), 0.075, 0.085], space: 'mouth', elbow: [0.9, -0.5, 0.2], roll: 50, mix: r });
+        p.fingers('L', lerp(0.3, 0.1, clamp(sit, 0, 1))).fingers('R', lerp(0.25, 0.6, r));
+        p.foot('L', { x: 0.07, z: lerp(0.67, 0.56, clamp(sit, 0, 1)), pitch: lerp(-72, -48, clamp(sit, 0, 1)), yaw: lerp(28, 12, clamp(sit, 0, 1)) });
+        p.foot('R', { x: -0.06, z: lerp(0.63, 0.6, clamp(sit, 0, 1)), pitch: lerp(-70, -62, clamp(sit, 0, 1)), yaw: lerp(32, 14, clamp(sit, 0, 1)) });
+      };
+    })(),
+  },
+
   Hide: {
     label: 'Hide',
     group: 'Basics',
@@ -1474,6 +1503,35 @@ export const STORY: Record<string, ClipDef> = {
         p.fingers('both', lerp(0.3, 0.75, h));
         p.foot('L', { x: 0.06 - 0.04 * k, z: 0.02, yaw: lerp(18, 6, k) });
         p.foot('R', { x: -0.06 + 0.04 * k, z: -0.02 - 1.08 * bk, y: 0.07 * lift, pitch: 75 * smoothstep(0.1, 0.6, bk), yaw: lerp(14, 4, k) });
+      };
+    })(),
+  },
+
+  SearchBody: {
+    label: 'Search a body',
+    group: 'Act',
+    duration: 5,
+    loop: true,
+    fn: (() => {
+      const along = curve([[0, -1], [0.3, 0], [0.5, 1], [0.62, 0.3], [0.9, 0.3]], true);
+      const found = curve([[0, 0], [0.56, 0], [0.66, 1], [0.8, 1], [0.9, 0]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const s = along(u), f = clamp(found(u), 0, 1), b = sin(u * TAU * 2);
+        // on both knees over somebody who lies there, bent well forward: the hands pat along them from one side to the
+        // other, the right one comes up with what it has found, that is looked at, and the hands go back to it
+        p.hips(0.02 * s, -0.5 - 0.004 * b, 0.02, 22 - 9 * f, 7 * s, 0);
+        p.spine(30 - 15 * f - 1.5 * b, 9 * s, 0);
+        p.head(12 - 4 * f, 10 * s - 12 * f, 0);
+        for (const side of ['L', 'R'] as const) {
+          const sg = side === 'L' ? 1 : -1;
+          const tap = (1 - f) * Math.max(0, sin(u * TAU * 7 + (sg > 0 ? 0 : Math.PI)));
+          p.arm(side, { ...REST, wrist: [-30, 0, 0], shrug: 3 });
+          p.reach(side, { at: [0.17 + sg * 0.15 * s, 0.2 + 0.035 * tap, 0.58], space: 'world', elbow: [0.9, -0.5, -0.1], roll: -40 });
+        }
+        p.reachOver('R', { at: [0.03, -0.06, 0.3], space: 'chest', elbow: [0.9, -0.6, 0.1], roll: 10, mix: f });
+        p.fingers('L', 0.2).fingers('R', 0.2 + 0.5 * f);
+        p.foot('L', { x: 0.085, z: -0.65, pitch: 75, yaw: -3 });
+        p.foot('R', { x: -0.085, z: -0.65, pitch: 75, yaw: -3 });
       };
     })(),
   },
