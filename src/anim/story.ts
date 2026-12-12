@@ -1066,6 +1066,128 @@ export const STORY: Record<string, ClipDef> = {
     },
   },
 
+  Knock: {
+    label: 'Knock',
+    group: 'Act',
+    duration: 2.2,
+    loop: false,
+    fn: (() => {
+      // the fist comes up before the face, raps three times, and the head goes over to listen for an answer
+      const up = curve([[0, 0], [0.42, 1], [1.45, 1], [2.2, 0]]);
+      const rap = (t: number) => pulse(t, 0.5, 0.6, 0.62, 0.74) + pulse(t, 0.76, 0.86, 0.88, 1.0) + pulse(t, 1.02, 1.12, 1.14, 1.3);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const k = clamp(up(t), 0, 1), b = clamp(up(t + 0.06), 0, 1), r = rap(t), hear = pulse(t, 1.2, 1.5, 1.8, 2.1);
+        p.hips(0, -0.02, 0.025 * b, 2 * b, 5 * b, 0);
+        weigh(p, 0.3 * b);
+        p.spine(3 * b + 1.5 * r, 7 * b, 0);
+        p.head(2 * k, -6 * b + 16 * hear, 7 * hear);
+        p.arm('R', { ...REST, shrug: 4 * k, wrist: [-12 * r, 0, 0] });
+        p.reach('R', { at: [0.15, 0.2, 0.33 + 0.07 * r], space: 'body', elbow: [0.7, -1, 0], roll: -60, mix: k });
+        p.fingers('R', lerp(0.45, 1, k));
+        p.arm('L', mixArm(REST, { raise: -64, swing: -10, elbow: 30, twist: -6 }, b));
+        p.foot('L', { x: 0.06, z: 0.05, yaw: 14 });
+        p.foot('R', { x: -0.06, z: -0.04, yaw: 14 });
+      };
+    })(),
+  },
+
+  PressButton: {
+    label: 'Press a button',
+    group: 'Act',
+    duration: 1.3,
+    loop: false,
+    fn: (() => {
+      // a finger out to a button at chest height, a short push, and away
+      const k = curve([[0, 0], [0.34, 0.86], [0.5, 1.06], [0.62, 1], [0.78, 0.9], [1.3, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = k(t), c = clamp(v, 0, 1), b = clamp(k(t + 0.05), 0, 1);
+        p.hips(0, -0.02, 0.02 * b, 2 * b, 4 * b, 0);
+        weigh(p, 0.25 * b);
+        p.spine(3 * b, 6 * b, 0);
+        p.head(4 * c, -6 * b, 0);
+        p.arm('R', { ...REST, wrist: [-10 * c, 0, 0] });
+        p.reach('R', { at: [0.13, 0.02, 0.27 + 0.17 * v], space: 'body', elbow: [0.6, -1, 0], roll: -80, mix: clamp(v * 1.4, 0, 1) });
+        p.fingers('R', lerp(0.45, 0.72, c));
+        p.arm('L', mixArm(REST, { raise: -66, swing: -8, elbow: 24, twist: -4 }, b));
+        p.foot('L', { x: 0.06, z: 0.04, yaw: 14 });
+        p.foot('R', { x: -0.06, z: -0.03, yaw: 14 });
+      };
+    })(),
+  },
+
+  PullLever: {
+    label: 'Pull a lever',
+    group: 'Act',
+    duration: 3,
+    loop: false,
+    fn: (() => {
+      // up to a handle above the shoulder, the fist closes on it, and the whole body comes down and back with it
+      const up = curve([[0, 0], [0.5, 1], [2.0, 1], [3, 0]]);
+      const pull = curve([[0, 0], [0.62, 0], [0.82, -0.08], [1.1, 1.06], [1.3, 1], [1.8, 1], [3, 0.9]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const k = clamp(up(t), 0, 1), d = pull(t), dc = clamp(d, 0, 1), lead = clamp(pull(t + 0.07), 0, 1);
+        p.hips(0, -0.02 - 0.09 * lead, 0.03 * k - 0.07 * lead, 2 * k + 8 * lead, 6 * k - 4 * lead, 0);
+        weigh(p, 0.3 * k - 0.4 * lead);
+        p.spine(-4 * k + 14 * lead, 8 * k - 4 * dc, 0);
+        p.head(-10 * k + 14 * dc, -6 * k, 0);
+        p.arm('R', { ...REST, shrug: 10 * k * (1 - dc) });
+        p.reach('R', { at: [0.17, 0.36 - 0.5 * d, 0.36 - 0.06 * dc], space: 'body', elbow: [0.5, -1, -0.2], roll: -70, mix: k });
+        p.fingers('R', lerp(0.4, 1, clamp((t - 0.45) / 0.15, 0, 1) * (1 - clamp((t - 1.9) / 0.2, 0, 1))));
+        p.arm('L', mixArm(REST, { raise: -58, swing: -20, elbow: 46, twist: -8 }, Math.max(0.5 * k, lead)));
+        p.foot('L', { x: 0.07, z: 0.07, yaw: 14 });
+        p.foot('R', { x: -0.07, z: -0.06, yaw: 16 });
+      };
+    })(),
+  },
+
+  WarmHands: {
+    label: 'Warm the hands',
+    group: 'Basics',
+    duration: 5,
+    loop: true,
+    fn: (p, _t, u) => {
+      // at a fire: both palms out low to it, turned over now and then and rubbed together once a round, the weight
+      // going from foot to foot as it does on a cold night
+      stand(p);
+      const s = sin(u * TAU), q = sin(u * TAU * 2), rub = pulse(u, 0.55, 0.62, 0.8, 0.88), r = sin(u * TAU * 12) * rub;
+      p.hips(0.014 * s, -0.035, 0.02, 4, 2 * s, 0);
+      weigh(p, 0.35 * s);
+      p.spine(9 + q, 2 * s, 0);
+      p.head(8 + 2 * q, -3 * s, 0);
+      for (const [side, sg] of [['L', 1], ['R', -1]] as const) {
+        const turn = pulse(u, sg > 0 ? 0.12 : 0.2, sg > 0 ? 0.2 : 0.28, 0.38, 0.46);
+        p.arm(side, { ...REST, shrug: 5 + 2 * q, wrist: [-28 * (1 - rub), 0, 0] });
+        p.reach(side, { at: [lerp(0.13, 0.058, rub), lerp(-0.13, -0.04, rub) + 0.014 * sg * r, lerp(0.4, 0.3, rub) + 0.012 * q * (1 - rub)], space: 'body', elbow: [lerp(0.8, 0.5, rub), -1, -0.1 * rub], roll: lerp(-90, 70, turn) * (1 - rub) });
+        p.fingers(side, 0.18 + 0.08 * q);
+      }
+      p.foot('L', { x: 0.08, z: 0.02, yaw: 14 });
+      p.foot('R', { x: -0.08, z: -0.02, yaw: 14 });
+    },
+  },
+
+  Pray: {
+    label: 'Pray',
+    group: 'Feel',
+    duration: 6,
+    loop: true,
+    fn: (p, _t, u) => {
+      // standing, the palms together before the breast and the head bowed over them; it breathes, and that is all
+      stand(p);
+      const b = sin(u * TAU * 2), s = sin(u * TAU);
+      p.hips(0.004 * s, -0.012, 0, 1, 0, 0);
+      p.spine(5 - b, 0, 0.6 * s);
+      p.head(22 + 1.5 * b, 0, 1.5 * s);
+      for (const [side, sg] of [['L', 1], ['R', -1]] as const) {
+        p.arm(side, { ...REST, shrug: 3 + b, wrist: [-55, 0, 0] });
+        p.reach(side, { at: [0.038, 0.015 + 0.003 * b, 0.2], space: 'body', elbow: [1, -0.9, -0.1], roll: sg * 0 });
+        p.fingers(side, 0.04);
+      }
+    },
+  },
+
   Umbrella: {
     label: 'Under an umbrella',
     group: 'Act',
