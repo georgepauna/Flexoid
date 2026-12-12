@@ -22,12 +22,14 @@ import './quest';
 import './ranged';
 import './play';
 import './tech';
+import './study';
 
 export * from './base';
 export { BOTTLE, DATAPAD, GAUGE, GRAINSACK, SCANNER, TELESCOPE } from './house';
 export { BOWL } from './food';
 export { collar, haft, WATERINGCAN } from './field';
 export { bound, PISTOL, RIFLE } from './arms';
+export { MAGNIFIER, SYRINGE } from './study';
 
 export const PROP_IDS = [...DEFS.keys()];
 

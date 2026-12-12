@@ -4,7 +4,7 @@ import { curve, Pose } from './pose';
 import { ClipDef, ClipPlace, Workplace } from './gait';
 import { mix3, mixArm, pulse, REST, stand, V3, weigh } from './story';
 import { SLUNG } from '../hold';
-import { BOTTLE, GAUGE, GRAINSACK, TELESCOPE } from '../props';
+import { BOTTLE, GAUGE, GRAINSACK, MAGNIFIER, SYRINGE, TELESCOPE } from '../props';
 import { late, settle } from './weight';
 
 /**
@@ -688,6 +688,69 @@ export const CHORES: Record<string, ClipDef> = {
       };
     })(),
   },
+  Examine: {
+    label: 'Hold a thing up and look closely at it',
+    group: 'Act',
+    duration: 5.2,
+    loop: false,
+    fn: (() => {
+      // a glass, a vial or a flask in the right fist: brought up before the face and the head goes in to it; it is taken
+      // slowly to one side and back as the eyes follow, tilted once (what is that?), nodded at, and let down. Its face
+      // is turned to the eye the whole time (`fwd: 'eye'`)
+      const up = curve([[0, 0], [0.2, 0], [0.95, 1], [4.2, 1], [4.95, 0], [5.2, 0]]);
+      const pan = curve([[0, 0], [1.2, 0], [2.0, 1], [2.9, -0.7], [3.5, 0], [5.2, 0]]);
+      const chest = late(pan, 0.08), head = late(pan, 0.05);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = clamp(up(t), 0, 1), s = pan(t);
+        const arrive = settle(t - 0.95, 2.4, 5);
+        const tilt = pulse(t, 3.45, 3.65, 3.85, 4.05), nod = pulse(t, 3.95, 4.1, 4.15, 4.35);
+        // the body goes in to the thing: the seat back a little under a chest that leans to it
+        p.hips(0, -0.03 - 0.004 * v, -0.012 * v, 0, 1.2 * s * v, 0);
+        weigh(p, 0.25 * v);
+        p.spine(8 * v, 2.5 * chest(t) * v, 0);
+        p.head(3 * v + 6 * nod, 4 * head(t) * v, 7 * tilt);
+        p.arm('L', mixArm(REST, { raise: -62, swing: -12, elbow: 34, twist: -8 }, v));
+        p.arm('R', { ...REST, shrug: 5 * v + 3 * arrive });
+        p.reach('R', { at: [0.04 + 0.06 * s, 0.33 + 0.01 * arrive, 0.33], point: 'grip', elbow: [1, -0.8, -0.1], roll: 40, mix: v });
+        p.grip('R', { fwd: 'eye', face: MAGNIFIER.face, up: [0.25 * tilt - 0.1 * s, 1, 0], lead: 'fwd', mix: smoothstep(0.15, 0.75, v) });
+        p.fingers('R', 0.8).fingers('L', lerp(0.42, 0.5, v));
+      };
+    })(),
+  },
+
+  Inject: {
+    label: 'Give oneself an injection',
+    group: 'Act',
+    duration: 4.4,
+    loop: false,
+    fn: (() => {
+      // the left arm comes forward and in, its shoulder turned to the hand; the syringe in the right fist goes over to
+      // it point first, waits a breath, goes in at the upper arm, is pressed home, comes out, and both arms go down
+      const ready = curve([[0, 0], [0.8, 1], [3.4, 1], [4.2, 0], [4.4, 0]]);
+      const into = curve([[0, 0], [1.15, 0], [1.45, 1], [2.75, 1], [3.0, 0], [4.4, 0]]);
+      // (which way the needle points, and where its point goes in: the outside of the left upper arm, a hand under the shoulder)
+      const DIR: V3 = unit([-0.8, -0.2, -0.55]), IN: V3 = [-0.25, 0.17, 0.06];
+      return (p: Pose, t: number) => {
+        stand(p);
+        const r = clamp(ready(t), 0, 1), k = clamp(into(t), 0, 1), press = pulse(t, 1.6, 2.3, 2.4, 2.7), wince = pulse(t, 1.35, 1.5, 1.7, 2.2);
+        weigh(p, -0.25 * r);
+        p.hips(0, -0.03, 0, 0, -3 * r, 0);
+        p.spine(4 * r + 1.5 * wince, 7 * r, -2 * r);
+        p.head(14 * r - 4 * wince, 24 * r, 5 * r);
+        p.arm('L', mixArm(REST, { raise: -62, swing: 8, elbow: 44, twist: 14 }, r));
+        p.fingers('L', lerp(0.42, 0.85 + 0.1 * wince, r));
+        // the fist is the needle's length back from where its point is, and a hand's width further while it waits
+        const back = SYRINGE.tip + 0.055 * (1 - k) - 0.004 * press;
+        p.arm('R', { ...REST, shrug: 4 * r });
+        p.reach('R', { at: [IN[0] - DIR[0] * back, IN[1] - DIR[1] * back, IN[2] - DIR[2] * back], point: 'grip', elbow: [1, -0.6, 0.2], roll: 20, mix: r });
+        // (a reach has its x out to the hand's own side, a grip to the body's left)
+        p.grip('R', { up: [-DIR[0], DIR[1], DIR[2]], mix: smoothstep(0.2, 0.8, r) });
+        p.fingers('R', 0.9);
+      };
+    })(),
+  },
+
   Swig: {
     label: 'Swig from a bottle',
     group: 'Act',
