@@ -570,6 +570,35 @@ export const SOCIAL: Record<string, ClipDef> = {
     })(),
   },
 
+  ReadMap: {
+    label: 'Read a map',
+    group: 'Act',
+    duration: 6,
+    loop: true,
+    fn: (() => {
+      // (the map lies open on the hands as the book of `Read` does)
+      const U: V3 = [-0.1, 0.66, 0.74], F: V3 = [0.07, 0.75, -0.66], X: V3 = [-0.99, 0, -0.14], MID: V3 = [-0.01, 0, 0.27];
+      return (p: Pose, _t: number, u: number) => {
+        const a = u * TAU;
+        const on = (x: number, y: number, z = 0): V3 => [MID[0] + (X[0] * x + U[0] * y + F[0] * z) / p.size, MID[1] + (X[1] * x + U[1] * y + F[1] * z) / p.size, MID[2] + (X[2] * x + U[2] * y + F[2] * z) / p.size];
+        // the eyes on the map; up and to the left for a landmark, and down again to find it; then the right hand comes
+        // off the map and points the way, the head going after it, and goes back under its half
+        const look = pulse(u, 0.14, 0.2, 0.3, 0.38), way = pulse(u, 0.52, 0.62, 0.8, 0.9);
+        p.hips(0.02 + 0.008 * sin(a), -0.03, 0, 0, 6 * look - 3 * way, 2);
+        p.spine(6 - 4 * look - 5 * way, 8 * look - 4 * way, 0);
+        p.head(24 - 28 * look - 24 * way, 22 * look - 6 * way, 0);
+        p.arm('L', { ...REST, wrist: [35, 0, 0], shrug: 3 });
+        p.reach('L', { at: at('L', on(0, -0.03, 0.002)), space: 'body', point: 'grip', elbow: [0.7, -1, -0.1], roll: 72 });
+        p.grip('L', { up: U, fwd: F });
+        p.arm('R', { ...REST, wrist: mix3([35, 0, 0], [0, 0, 0], way), shrug: 3 + 4 * way });
+        p.reach('R', { at: mix3(at('R', on(0.1, -0.045, 0.016)), [0.16, 0.14, 0.62], way), space: 'body', point: 'grip', elbow: [0.7, -1, -0.1], roll: lerp(72, -50, way) });
+        p.fingers('L', 0, null, -0.8).fingers('R', 0.85 * way, 0, 0.15 + 0.4 * way);
+        p.foot('L', { x: 0.09, z: 0.04, yaw: 22 });
+        p.foot('R', { x: -0.05, z: -0.02, yaw: 12 });
+      };
+    })(),
+  },
+
   Type: {
     label: 'Type',
     group: 'Act',

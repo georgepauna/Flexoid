@@ -374,6 +374,36 @@ export const CHORES: Record<string, ClipDef> = {
     })(),
   },
 
+  Reap: {
+    label: 'Reap with a sickle',
+    group: 'Work',
+    duration: 2,
+    loop: true,
+    fn: (() => {
+      // bent to the corn: the left hand has a bunch of stalks at the height of the knee, the sickle goes out wide round the
+      // far side of them and is drawn back through them to the reaper's side; the bunch is laid away to the left, and
+      // the hand comes back for the next
+      const out = curve([[0, 0], [0.22, 0], [0.44, 1], [0.5, 1], [0.66, -0.12], [0.78, 0], [1, 0]], true);
+      const lay = curve([[0, 0], [0.64, 0], [0.84, 1], [0.92, 1], [1, 0]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const o = out(u), l = lay(u), wide = pulse(u, 0.22, 0.32, 0.36, 0.46), big = tall(p);
+        p.hips(0.02, -0.2 - 0.03 * Math.max(0, big), -0.1, 24 + 4 * big, 6 - 6 * o + 6 * l, 0);
+        weigh(p, lerp(0.2, 0.35, l));
+        p.spine(34 + 6 * big + 3 * o, 4 - 8 * o + 8 * l, 0);
+        p.head(-14, 4, 0);
+        p.arm('L', { ...REST, shrug: 3 });
+        p.reach('L', { at: at('L', mix3([0.1, 0.44, 0.5], [0.46, 0.42, 0.28], l), p.size), space: 'world', point: 'grip', elbow: [0.9, -0.3, -0.5], roll: -20 });
+        p.arm('R', { ...REST, shrug: 4 });
+        const blade = mix3([-0.3, 0.42, 0.3], [-0.12, 0.36, 0.72], o);
+        p.reach('R', { at: at('R', [blade[0] - 0.12 * wide, blade[1], blade[2]], p.size), space: 'world', point: 'grip', elbow: [0.9, -0.3, -0.6], roll: 0 });
+        p.grip('R', { up: [1, 0.1, 0.3], fwd: [0, -0.3, 1] }); // the hook of the blade towards the stalks
+        p.fingers('both', 1);
+        p.foot('L', { x: 0.14, z: 0.2, yaw: 14 });
+        p.foot('R', { x: -0.14, z: -0.1, yaw: 16 });
+      };
+    })(),
+  },
+
   Paddle: {
     label: 'Paddle a boat',
     group: 'Work',
