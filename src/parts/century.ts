@@ -1,14 +1,18 @@
-import { DEG, TAU } from '../core/math';
+import { DEG, lerp, smoothstep, TAU } from '../core/math';
+import { sweep } from '../core/builder';
+import { lathe } from '../core/prims';
 import type { Skin } from '../core/bones';
 import { themed } from './types';
-import { BACK, band, FRONT, INK, LAYER, near, patch, piping, ridge, rivets, skirt, skirtLines, strokes } from './util';
-import { bodyLines, Line } from './tops';
+import { BACK, band, creases, finer, FRONT, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skirt, skirtLines, strokes } from './util';
+import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, torsoCover, vneck } from './tops';
+import { legLines, Off, tailoring } from './bottoms';
+import { FRONT_POCKETS } from './pockets';
 import { buttonRow, overShoulder, turnCollar } from './modern';
 import { coatCovers, longCoat } from './casual';
 import { ribbon, torsoSkin } from './back';
 import { on, slab, Y } from './gear';
 import { topGap } from './capes';
-import { dome, gapOf, lineOf } from './hats';
+import { bandFrame, dome, gapOf, lineOf } from './hats';
 import { Vector3 } from 'three';
 
 const registerPart = themed('modern');
@@ -152,5 +156,98 @@ registerPart({
     c.loft('main', 'head', { from: line - 0.01, to: up, rows: 5, cols: 40, lipStart: 0.004, lipEnd: 0.004, offset: (k) => g + 0.003 + 0.002 * k });
     piping(c, 'trim', 'head', (f) => [up(f * TAU), f * TAU], g + 0.0055, 0.0022 * hs, 36, 4);
     if (!c.ragged) rivets(c, 'buttons', 'head', line + 0.045, [FRONT - 0.07, FRONT + 0.07], g + 0.006, 0.0036 * hs);
+  },
+});
+
+/** The lower deck: a rating's jumper, bell-bottoms and round cap, as navies wore them for a hundred years. */
+registerPart({
+  id: 'sailorjumper',
+  slot: 'top',
+  label: 'Sailor\'s jumper',
+  about: 'A serge jumper pulled on over the head: a V neck over a striped vest, a broad collar that lies on the shoulders and hangs square down the back with tapes round its edge, a dark silk tied at the point of the V, and plain sleeves to a buttoned cuff. A rating on a quay, a gun crew, a liberty boat, a recruiting poster.',
+  walks: ['guard', 'labourer', 'traveller'],
+  themes: ['modern', 'historic'],
+  tags: ['longsleeve'],
+  channels: { main: { label: 'Serge', color: '#1f2a44', kind: 'felt' }, collar: { label: 'Collar', color: '#2f4f86' }, trim: { label: 'Tapes', color: '#f1efe8' }, shirt: { label: 'Vest', color: '#f1efe8', kind: 'knit' }, scarf: { label: 'Silk', color: '#17171b' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, O = LAYER.top + 0.001;
+    const fit: Fit = () => O + 0.002;
+    const neck = vneck(c, 0.115, 0.62), hem = t.m('hips', 0.01), v = neck(FRONT);
+    // the vest in the V, three stripes across it
+    const high = neckline(c, 0.004);
+    bodice(c, 'shirt', v - 0.03 / L, high, O - 0.0012, [FRONT - 0.85, FRONT + 0.85], 8, 16);
+    for (let i = 0; i < 3; i++) strokes(c, 'collar', 'torso', O - 0.0006, [[v + (0.024 + 0.03 * i) / L, v + (0.024 + 0.03 * i) / L, FRONT - 0.1 - 0.1 * i, FRONT + 0.1 + 0.1 * i]], { taper: false, width: 0.005, n: 6 });
+    bodice(c, 'main', hem, neck, (_k, th, tt) => fit(th, tt));
+    band(c, 'main', 'torso', hem, hem + 0.03 / L, O + 0.0034, 0.003);
+    bodyLines(c, 'ink', fit, hem, { front: 0 });
+    // the collar: along the V in front, square down the back to the shoulder blades, two rows of tape round its edge
+    collarTrim(c, 'collar', neck, O + 0.0026, 0.05);
+    const c0 = t.m('chest', 0.005), c1 = t.m('neckBase', -0.012), W = 1.0, CO: Off = () => O + 0.0032;
+    patch(c, 'collar', 'torso', c0, c1, BACK - W, BACK + W, CO, 0.0028, 9);
+    if (!c.torn) for (const d of [0.014, 0.032]) {
+      const lo = c0 + d / L, w = W - d * 6;
+      strokes(c, 'trim', 'torso', O + 0.0085, [[lo, lo, BACK - w, BACK + w], [lo, c1 - 0.01 / L, BACK - w, BACK - w], [lo, c1 - 0.01 / L, BACK + w, BACK + w]], { taper: false, width: 0.0034, n: 12 });
+    }
+    // the silk: a knot at the point of the V and two ends under it
+    rivets(c, 'scarf', 'torso', v - 0.012 / L, [FRONT], O + 0.0046, 0.012);
+    if (!c.ragged) strokes(c, 'scarf', 'torso', O + 0.0042, [[v - 0.02 / L, v - 0.085 / L, FRONT - 0.015, FRONT - 0.09], [v - 0.02 / L, v - 0.075 / L, FRONT + 0.015, FRONT + 0.08]], { width: 0.008, n: 6 });
+    const end = arm.m('wrist', -0.005), sl = fitted(c, O, { tight: 0.004, slack: 0.007 });
+    fittedSleeves(c, 'main', end, sl, { ink: 'ink', lip: 0.004, neck });
+    cuffs(c, 'main', end, sl(0, end) + 0.0008, 0.045, 0.0026);
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.01), c.t.torso.m('collar', -0.03)), ...armCover(c.t.armL.m('wrist', -0.02))],
+});
+
+registerPart({
+  id: 'bellbottoms',
+  slot: 'bottom',
+  keeps: FRONT_POCKETS,
+  tags: ['trousers'],
+  label: 'Bell-bottoms',
+  about: 'Serge trousers cut close on the thigh and wide from the knee down, so that they roll up over the knee to scrub a deck, with a broad buttoned flap across the front in place of a fly. A rating\'s, and any deckhand\'s after him.',
+  walks: ['guard', 'labourer', 'traveller'],
+  themes: ['modern', 'historic'],
+  channels: { main: { label: 'Serge', color: '#1f2a44', kind: 'felt' }, buckle: { label: 'Buttons', color: '#1a1a1e', kind: 'plastic' }, ink: INK },
+  build(c) {
+    const top = seat(c, 'main', LAYER.bottom), leg = c.t.legL, L = leg.length, TL = c.t.torso.length;
+    const knee = leg.m('knee', 0.01), fold = creases(leg, knee, BACK, 0.003), end = leg.m('ankle', -0.03);
+    // close to the knee, then out in a bell that covers the shoe behind
+    const off: Off = (_k, th, t) => LAYER.bottom + 0.001 + 0.004 * smoothstep(0.08, 0.5, t / end) + fold(th, t) + (0.05 + 0.014 * near(th, BACK, 1.4)) * Math.pow(smoothstep(knee - 0.04, end, t), 1.4);
+    const rows = finer(leg, knee, 26, 0.14);
+    c.sides((side, sgn) => {
+      const tube = c.tube('leg', side), to = end - (c.ragged ? 0.05 * c.rand(sgn > 0 ? 11 : 12) : 0) / L;
+      c.loft('main', tube, { from: 0, to, offset: off, lipEnd: 0.008, rows });
+      legLines(c, 'ink', tube, sgn, (th, t) => off(0, th, t), to, { stack: false });
+    });
+    tailoring(c, 'main', top, LAYER.bottom, { loops: false, back: false, ink: 'ink' });
+    // the flap: a seam down each side of the front and across under it, buttons up the sides
+    const f0 = top - 0.115 / TL, w = 0.52;
+    strokes(c, 'ink', 'torso', LAYER.bottom + 0.0012, [[f0, top - 0.01 / TL, FRONT - w, FRONT - w], [f0, top - 0.01 / TL, FRONT + w, FRONT + w], [f0, f0, FRONT - w, FRONT + w]], { taper: false, width: 0.0013, n: 10 });
+    const n = c.ragged ? 2 : 3;
+    for (let i = 0; i < n; i++) rivets(c, 'buckle', 'torso', lerp(f0 + 0.02 / TL, top - 0.025 / TL, i / (n - 1)), [FRONT - w + 0.07, FRONT + w - 0.07], LAYER.bottom + 0.0016, 0.0058);
+    band(c, 'main', 'torso', top - 0.03, top - 0.004, LAYER.bottom + 0.0006, 0.0024);
+  },
+  covers: (c) => [seatCover(c, c.t.torso.m('belt', 0.035)), ...legCover(c.t.legL.m('ankle', c.ragged ? -0.08 : -0.03))],
+});
+
+registerPart({
+  id: 'sailorcap',
+  slot: 'hat',
+  label: 'Sailor\'s cap',
+  about: 'A round cap with no peak: a stiff band, a flat top wider than the band, and a ribbon round it whose two ends hang at the back. A rating\'s cap, worn square on the head.',
+  walks: ['guard', 'labourer', 'traveller'],
+  themes: ['modern', 'historic'],
+  channels: { main: { label: 'Cloth', color: '#f1efe8', kind: 'felt' }, band: { label: 'Ribbon', color: '#17171b' }, ink: INK },
+  hat: { hair: 'tuck' },
+  build(c) {
+    const hs = c.d.hs, hd = c.rigid('Head'), t0 = lineOf(c) - 0.012, m = bandFrame(c, t0, gapOf(c, t0), { tilt: -4 });
+    const sag = (p: Vector3) => void (p.y -= (c.ragged ? 0.012 : 0.003) * smoothstep(1.05, 1.25, Math.hypot(p.x, p.z)));
+    lathe(c.m('main'), [[1.0, -0.004], [1.012, 0], [1.014, 0.034], [1.2, 0.052], [1.24, 0.062], [1.2, 0.072], [0.6, 0.079], [0, 0.08]], m, hd, { cols: 36, warp: sag });
+    lathe(c.m('band'), [[1.016, 0.003], [1.024, 0.006], [1.024, 0.03], [1.016, 0.033]], m, hd, { cols: 36 });
+    if (c.torn) return;
+    // the ends of the ribbon, hanging at the back from a flat bow
+    const P = (x: number, y: number, z: number) => new Vector3(x, y, z).applyMatrix4(m);
+    for (const s of [1, -1]) sweep(c.m('band'), [P(s * 0.04, 0.018, -1.04), P(s * 0.1, -0.03, -1.16), P(s * 0.15, -0.11, -1.22)], () => [0.009 * hs, 0.0014 * hs], hd, { cols: 4 });
+    for (const s of [1, -1]) sweep(c.m('band'), [P(0, 0.018, -1.035), P(s * 0.16, 0.024, -1.0)], () => [0.009 * hs, 0.002 * hs], hd, { cols: 4 });
   },
 });

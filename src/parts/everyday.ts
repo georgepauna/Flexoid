@@ -1498,6 +1498,19 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
       parts: { hair: 'balding', hat: 'cap', top: { id: 'tracktop', colors: { main: '#1f6b4a', trim: '#174f37' } }, bottom: { id: 'joggers', colors: { main: '#2b2e33', rib: '#232629' } }, boots: 'sneakers' },
     },
   },
+  Rating: {
+    theme: M,
+    walk: 'guard',
+    about: 'A rating of a navy of the last century: a serge jumper with its broad collar, bell-bottoms and a round cap with a ribbon.',
+    config: {
+      features: 'square',
+      age: 'adult',
+      build: 'athletic',
+      colors: { skin: '#d9a982', hair: '#3a2a1c', eyes: '#56708c' },
+      face: { mouth: 'neutral', brows: 'soft' },
+      parts: { hair: 'short', hat: 'sailorcap', top: 'sailorjumper', bottom: 'bellbottoms', boots: { id: 'oxfords', colors: { main: '#17171b' } } },
+    },
+  },
   Conscript: {
     theme: M,
     walk: 'guard',
