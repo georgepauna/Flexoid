@@ -344,7 +344,7 @@ reg({
 reg({
   id: 'staff',
   label: 'Quarterstaff',
-  about: 'A quarterstaff 1.9 m long, shod with iron at both ends and bound where the hands go, held a third of the way up. `SpearThrust`.',
+  about: 'A quarterstaff 1.9 m long, shod with iron at both ends and bound where the hands go, held a third of the way up. `StaffStrike`, `SpearThrust`.',
   kind: 'weapon',
   ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
   channels: { handle: { label: 'Staff', color: '#7a5a38', kind: 'plastic' }, trim: { label: 'Shoes', color: '#6f767c', kind: 'metal' }, grip: { label: 'Binding', color: '#4a2f22', kind: 'leather' } },

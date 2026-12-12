@@ -384,6 +384,50 @@ export const COMBAT: Record<string, ClipDef> = {
     })(),
   },
 
+  StaffStrike: {
+    label: 'Strike with a staff',
+    group: 'Fight',
+    duration: 1.2,
+    loop: false,
+    fn: (() => {
+      // a staff in both fists, the rear one a third of the way up it: its top is carried up and back over the rear
+      // shoulder, then the lead hand throws it forward and down as the rear one pulls in to the hip, over a step, and
+      // the top comes down on a head. Where the rear fist is from the body (to the left, up, ahead) and where the staff points
+      const KEYS: [number, V3, V3][] = [
+        [0, [-0.16, -0.2, -0.1], [0.14, 0.4, 1]],
+        [0.16, [-0.15, -0.18, -0.08], [0.12, 0.7, 0.8]],
+        [0.34, [-0.13, -0.2, -0.05], [0.1, 0.9, 0.3]],
+        [0.42, [-0.13, -0.2, -0.04], [0.1, 0.9, 0.38]],
+        [0.56, [-0.14, -0.17, 0.03], [0.1, 0.33, 1]],
+        [0.64, [-0.14, -0.18, 0.03], [0.1, 0.28, 1]],
+        [0.8, [-0.15, -0.19, 0.0], [0.1, 0.36, 1]],
+        [1.2, [-0.16, -0.2, -0.1], [0.14, 0.4, 1]],
+      ];
+      const path = (i: 1 | 2) => [0, 1, 2].map((k) => curve(KEYS.map((key) => [key[0], key[i][k]] as [number, number])));
+      const fist = path(1), shaft = path(2);
+      const lean = curve([[0, 0], [0.3, -0.4], [0.55, 1.03], [0.65, 1], [0.82, 0.9], [1.2, 0]]);
+      const APART = 0.46;
+      return (p: Pose, t: number) => {
+        guard(p, 0, 0);
+        const v = lean(t), b = clamp(v, 0, 1), back = clamp(-v, 0, 1);
+        p.hips(0, -0.1 - 0.04 * b, 0.1 * b - 0.04 * back, 6 + 5 * b, -28 - 8 * back + 10 * b, 0);
+        p.spine(10 + 6 * b - 6 * back, -10 - 12 * back + 14 * b, 0);
+        p.head(4 - 4 * back, 34 + 8 * back - 12 * b, 0);
+        const up = pulse(t, 0.1, 0.3, 0.44, 0.58); // the lead elbow out while the staff is up
+        const dir = unit([shaft[0](t), shaft[1](t), shaft[2](t)]), rear: V3 = [fist[0](t), fist[1](t), fist[2](t)];
+        const lead: V3 = [rear[0] + dir[0] * APART, rear[1] + dir[1] * APART, rear[2] + dir[2] * APART];
+        p.arm('R', { ...REST, shrug: 5 + 6 * back });
+        p.arm('L', { ...REST, shrug: 5 + 8 * back });
+        p.reach('R', { at: [-rear[0], rear[1], rear[2]], space: 'body', point: 'grip', along: [-dir[0], dir[1], dir[2]], elbow: [0.6, -0.6, -0.6] });
+        p.reach('L', { at: lead, space: 'body', point: 'grip', along: dir, elbow: [lerp(0.5, 0.9, up), lerp(-1, -0.5, up), -0.4] });
+        p.grip('R', swung(dir, [1, 0, 0], 1));
+        p.fingers('both', 1);
+        const step = smoothstep(0.32, 0.52, t) * (1 - smoothstep(0.86, 1.1, t));
+        p.foot('L', { x: 0.04, z: 0.22 + 0.2 * step, y: hopOver((t - 0.32) / 0.2, 0.06) + hopOver((t - 0.86) / 0.24, 0.05), yaw: 0 });
+      };
+    })(),
+  },
+
   // ---- fists and feet ------------------------------------------------------------
 
   Uppercut: {
