@@ -3,7 +3,7 @@ import { Skin } from '../core/bones';
 import { Sink, sweep } from '../core/builder';
 import { DEG } from '../core/math';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
-import { cut, EDGE, reg, rod } from './base';
+import { arc, cut, EDGE, reg, rod } from './base';
 
 // The things of field, forest, mine and water: what is felled, dug, hewn, caught and watered with.
 
@@ -120,4 +120,136 @@ reg({
     lathe(m('trim'), [[0.011, -0.004], [0.034, 0.018], [0.034, 0.022], [0, 0.03]], rose, sk, { cols: 10 });
   },
   spots: () => ({ foot: [0, -0.19, 0.14], up: [0, 1, 0], rose: WATERINGCAN.rose }),
+});
+
+/** The frame a spade is drawn in, standing on its point: up its shaft is the grip's -Z, its width along Y (`Dig` has the crossbar in the fist). */
+const DUG = new Matrix4().makeBasis(new Vector3(0, 1, 0), new Vector3(0, 0, -1), new Vector3(-1, 0, 0));
+/** The crossbar at the top of a digging tool, in the fist, and its shaft down to `to` (negative, in `DUG`). */
+function dShaft(handle: Parameters<typeof rod>[0], sk: Skin, r: number, to: number): void {
+  rod(handle, sk, r * 1.1, -0.07, 0.07);
+  for (const y of [-0.07, 0.07]) ball(handle, xf([0, y, 0], [0, 0, 0], [r * 1.25, r * 0.9, r * 1.25]), sk, { rows: 4, cols: 8 });
+  cyl(handle, DUG.clone().multiply(xf([0, to / 2, 0])), r * 1.15, r, -to, sk, 8);
+}
+
+reg({
+  id: 'shovel',
+  label: 'Shovel',
+  about: 'A round-pointed shovel of a metre with a dished blade, held by the crossbar at its top as the spade is: for loose earth, gravel, coal, snow. `Dig`.',
+  kind: 'tool',
+  channels: { handle: { label: 'Shaft', color: '#a57a45', kind: 'plastic' }, blade: { label: 'Blade', color: '#6f767c', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0135 * hand;
+    dShaft(m('handle'), sk, r, -0.72);
+    cyl(m('blade'), DUG.clone().multiply(xf([0, -0.74, 0])), r * 1.3, r * 1.7, 0.12, sk, 8);
+    // the blade: round at the point, its sides turned up a little; a bite out of the edge of one that is worn through
+    const edge: [number, number][] = [[-0.1, -0.76], [0.1, -0.76], [0.115, -0.86], [0.1, -0.94], ...(worn >= 2 ? ([[0.07, -0.975], [0.05, -0.955], [0.035, -0.992]] as [number, number][]) : ([[0.06, -0.985]] as [number, number][])), [0, -1], [-0.06, -0.985], [-0.1, -0.94], [-0.115, -0.86]];
+    cut(m('blade'), sk, edge, 0.005, { m: DUG, z: 0.006 });
+    for (const s of [-1, 1]) box(m('blade'), DUG.clone().multiply(xf([s * 0.108, -0.85, 0.0], [0, 0, s * 0.05])), [0.006, 0.17, 0.02], sk);
+    box(m('blade'), DUG.clone().multiply(xf([0, -0.84, 0.0105])), [0.02, 0.16, 0.005], sk);
+  },
+});
+
+reg({
+  id: 'pitchfork',
+  label: 'Pitchfork',
+  about: 'A hay fork of a metre with three long tines, held by the crossbar at its top as the spade is: hay, straw, dung. `Dig`.',
+  kind: 'tool',
+  ages: ['historic', 'modern', 'wasteland'],
+  channels: { handle: { label: 'Shaft', color: '#a57a45', kind: 'plastic' }, blade: { label: 'Tines', color: '#6f767c', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0135 * hand;
+    dShaft(m('handle'), sk, r, -0.7);
+    cyl(m('blade'), DUG.clone().multiply(xf([0, -0.715, 0])), r * 1.3, r * 1.5, 0.09, sk, 8);
+    box(m('blade'), DUG.clone().multiply(xf([0, -0.765, 0])), [0.15, 0.014, 0.012], sk);
+    // three tines, a little hollow, the middle one the longest; one is bent on a fork that has met a stone
+    for (const i of [-1, 0, 1]) {
+      const bend = worn >= 2 && i === 1 ? 0.03 : 0, end = i ? -0.985 : -1;
+      sweep(m('blade'), [[i * 0.07, -0.765, 0], [i * 0.072, -0.85, 0.012], [i * 0.07 + bend, end, 0.004]].map(([x, y, z]) => new Vector3(x, y, z).applyMatrix4(DUG)), (f) => 0.0052 * (1 - 0.65 * f), sk, { cols: 5 });
+    }
+  },
+});
+
+reg({
+  id: 'rake',
+  label: 'Rake',
+  about: 'A garden rake: a long stick held near its top as the broom is, an iron head of twelve teeth 1.17 m down from the fist. `Sweep`.',
+  kind: 'tool',
+  channels: { handle: { label: 'Stick', color: '#b98b4e', kind: 'plastic' }, head: { label: 'Head & teeth', color: '#6f767c', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.013 * hand;
+    rod(m('handle'), sk, r, -1.07, 0.1);
+    ball(m('handle'), xf([0, 0.1, 0], [0, 0, 0], [r, r * 0.8, r]), sk, { rows: 4, cols: 8 });
+    cyl(m('head'), xf([0, -1.06, 0]), r + 0.003, r + 0.003, 0.06, sk, 8);
+    box(m('head'), xf([0, -1.095, 0]), [0.4, 0.016, 0.014], sk);
+    for (const s of [-1, 1]) sweep(m('head'), [new Vector3(0, -1.04, 0), new Vector3(s * 0.11, -1.09, 0)], 0.004, sk, { cols: 4 });
+    // the teeth, towards the knuckles' side and down; a worn rake has lost two
+    for (let i = 0; i < 12; i++) {
+      if (worn >= 2 && (i === 3 || i === 9)) continue;
+      cyl(m('head'), xf([-0.187 + i * 0.034, -1.135, 0.004], [0.12, 0, 0]), 0.0018, 0.0036, 0.075, sk, 4);
+    }
+  },
+});
+
+reg({
+  id: 'hoe',
+  label: 'Hoe',
+  about: 'A draw hoe: a long stick held near its top, a broad iron blade on a bent neck 1.17 m down from the fist, turned back towards the one who works it. `Hoe` (preferred).',
+  kind: 'tool',
+  channels: { handle: { label: 'Stick', color: '#b98b4e', kind: 'plastic' }, head: { label: 'Blade', color: '#6f767c', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.013 * hand;
+    rod(m('handle'), sk, r, -1.1, 0.1);
+    ball(m('handle'), xf([0, 0.1, 0], [0, 0, 0], [r, r * 0.8, r]), sk, { rows: 4, cols: 8 });
+    cyl(m('head'), xf([0, -1.08, 0]), r + 0.003, r + 0.003, 0.07, sk, 8);
+    // the neck swans out and back to the blade, which hangs from it square to the stick, to its underside (-Z)
+    sweep(m('head'), [[0, -1.1, 0], [0, -1.15, 0.012], [0, -1.175, 0], [0, -1.17, -0.03]].map(([x, y, z]) => new Vector3(x, y, z)), 0.006, sk, { cols: 5 });
+    const blade = new Matrix4().makeBasis(new Vector3(1, 0, 0), new Vector3(0, 0, -1), new Vector3(0, 1, 0)).setPosition(0, -1.17, -0.02);
+    cut(m('head'), sk, [[-0.065, 0], [0.065, 0], [0.078, 0.14], ...(worn >= 2 ? ([[0.03, 0.142], [0.015, 0.125]] as [number, number][]) : []), [-0.078, 0.14]], 0.005, { m: blade });
+  },
+});
+
+reg({
+  id: 'scythe',
+  label: 'Scythe',
+  about: 'A scythe: a snath of 1.4 m held at its top, a peg lower down for the other hand, and a long curved blade at its heel that lies along the ground to +X of the grip, the way the stroke goes. `Mow` (preferred).',
+  kind: 'tool',
+  ages: ['historic', 'wasteland'],
+  channels: { handle: { label: 'Snath', color: '#8a6b47', kind: 'plastic' }, blade: { label: 'Blade', color: '#aeb6bb', kind: 'metal' }, trim: { label: 'Ring', color: '#565b61', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.014 * hand, HEEL = -1.3;
+    haft(m('handle'), sk, r, HEEL, 0.1, { swell: 1, bow: 0.05 });
+    // a peg for the lower hand, and one at the top under the upper
+    cyl(m('handle'), xf([0, -0.46, 0.06], [90 * DEG, 0, 0]), r * 0.85, r * 0.85, 0.11, sk, 8);
+    cyl(m('handle'), xf([0, 0.07, 0.05], [90 * DEG, 0, 0]), r * 0.85, r * 0.85, 0.09, sk, 8);
+    collar(m('trim'), sk, r + 0.004, HEEL + 0.03, 0.03);
+    // the blade, flat to the ground the snath is held over at about 40 degrees: out to +X and curving forward to its point
+    const flat = new Matrix4().makeBasis(new Vector3(1, 0, 0), new Vector3(0, -0.766, 0.643), new Vector3(0, -0.643, -0.766)).setPosition(0, HEEL, 0);
+    const tip: [number, number] = worn >= 2 ? [0.66, 0.0] : [0.74, -0.03];
+    cut(m('blade'), sk, [[-0.02, 0.03], [0.02, 0.075], [0.25, 0.09], [0.5, 0.062], tip, [0.5, 0.012], [0.25, 0.03], [0.02, 0.012]], 0.004, { m: flat });
+    cut(m('blade'), sk, [[0.02, 0.07], [0.25, 0.085], [0.5, 0.058], [0.5, 0.05], [0.25, 0.076], [0.02, 0.062]], 0.009, { m: flat });
+  },
+});
+
+reg({
+  id: 'sickle',
+  label: 'Sickle',
+  about: 'A reaping sickle: a short wooden handle and a hooked blade that opens to -Z of the grip, its edge inside the hook. `Slash`, `Attack`.',
+  kind: 'tool',
+  ages: ['historic', 'wasteland'],
+  channels: { handle: { label: 'Handle', color: '#6e4a2a', kind: 'plastic' }, blade: { label: 'Blade', color: '#aeb6bb', kind: 'metal' }, trim: { label: 'Ferrule', color: '#565b61', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0135 * hand;
+    rod(m('handle'), sk, r, -0.07, 0.055, { r1: r * 1.15 });
+    ball(m('handle'), xf([0, -0.07, 0], [0, 0, 0], [r * 1.25, r, r * 1.25]), sk, { rows: 4, cols: 8 });
+    collar(m('trim'), sk, r + 0.002, 0.05, 0.016);
+    // the hook: three quarters of a ring, thick at the tang and drawn to a point (broken short on one that is worn out)
+    const to = worn >= 2 ? 120 : 165;
+    cut(m('blade'), sk, [...arc(0, 0.215, 0.16, -90, to, 14), ...arc(0.012, 0.222, 0.132, to - 7, -82, 12)], 0.004, { m: EDGE });
+  },
 });

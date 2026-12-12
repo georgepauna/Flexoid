@@ -23,13 +23,13 @@ export type PropId =
   // house.ts: the first thirty-one, what the clips of a house and its yard were drawn with
   | 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'mallet' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack' | 'grainsack' | 'datapad' | 'pot' | 'telescope' | 'gauge' | 'bottle' | 'scanner' | 'trivet'
   // field.ts: field, forest, mine and water
-  | 'axe' | 'pickaxe' | 'rod' | 'wateringcan'
+  | 'axe' | 'pickaxe' | 'rod' | 'wateringcan' | 'shovel' | 'pitchfork' | 'rake' | 'hoe' | 'scythe' | 'sickle'
   // arms.ts
   | 'sword' | 'club' | 'maul' | 'pistol' | 'rifle' | 'hatchet' | 'mace' | 'truncheon' | 'dagger' | 'sabre' | 'machete' | 'greatsword' | 'greataxe' | 'bat' | 'spear' | 'staff' | 'shield'
   // light.ts
   | 'torch' | 'candle'
   // road.ts, craft.ts
-  | 'suitcase' | 'briefcase' | 'shoppingbag' | 'toolbox' | 'jerrycan' | 'umbrella' | 'sledgehammer' | 'screwdriver'
+  | 'suitcase' | 'briefcase' | 'shoppingbag' | 'toolbox' | 'jerrycan' | 'umbrella' | 'sledgehammer' | 'screwdriver' | 'saw'
   // food.ts, desk.ts, play.ts, tech.ts
   | 'loaf' | 'apple' | 'bowl' | 'tankard' | 'waterskin' | 'coin' | 'ball' | 'phone';
 

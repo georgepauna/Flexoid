@@ -73,6 +73,24 @@ export const at = (side: 'L' | 'R', v: V3, size = 1): V3 => [((side === 'L' ? 1 
  * to a tall body, so it bends its back and its knees to it, and a small one stands straight at it.
  */
 const tall = (p: Pose) => clamp((p.size - 0.963) / 0.11, -1, 1.5);
+/**
+ * Both fists on a long stick, as a broom is held: the right near its top, the left `apart` down it. The top fist is
+ * over [`over[0]`, `over[1]`] (to the left, ahead) at the height the stick's length puts it, with the tool's head at
+ * `head`; all in metres from the figure's place. Gives the way the stick runs, from the top to the head.
+ */
+function onStick(p: Pose, over: [number, number], head: V3, stick: number, apart: number, o: { elbowR?: V3; elbowL?: V3; fwd?: V3 } = {}): V3 {
+  const top: V3 = [over[0], head[1] + Math.sqrt(Math.max(0.01, stick * stick - (head[0] - over[0]) ** 2 - (head[2] - over[1]) ** 2)), over[1]];
+  const dir = unit([head[0] - top[0], head[1] - top[1], head[2] - top[2]]);
+  p.arm('R', { ...REST, shrug: 5 });
+  p.reach('R', { at: at('R', top, p.size), space: 'world', point: 'grip', elbow: o.elbowR ?? [0.9, -0.3, -0.5], roll: -10 });
+  p.arm('L', { ...REST, shrug: 3 });
+  p.reach('L', { at: at('L', [top[0] + dir[0] * apart, top[1] + dir[1] * apart, top[2] + dir[2] * apart], p.size), space: 'world', point: 'grip', elbow: o.elbowL ?? [0.9, -0.5, -0.3], roll: -70 });
+  p.grip('R', { up: [-dir[0], -dir[1], -dir[2]], fwd: o.fwd ?? [0, 0, 1] });
+  p.fingers('both', 1);
+  return dir;
+}
+/** A looping curve a moment late: what follows what leads. */
+const late1 = (f: (u: number) => number, u: number, by: number) => f((((u - by) % 1) + 1) % 1);
 /** The same where the work is `drop` metres lower than the clip was drawn at (`Workplace.height`): a lower top is as a taller body. */
 const bent = (p: Pose, drop: number) => clamp((p.size - 0.963) / 0.11 + drop / 0.085, -1, 2.6);
 
@@ -256,6 +274,88 @@ export const CHORES: Record<string, ClipDef> = {
         p.fingers('R', 1);
         p.foot('L', { x: 0.08, z: 0.04, yaw: 12 });
         p.foot('R', { x: -0.09, z: -0.03, yaw: 18 });
+      };
+    })(),
+  },
+
+  Hoe: {
+    label: 'Hoe',
+    group: 'Work',
+    duration: 1.9,
+    loop: true,
+    fn: (() => {
+      // a draw hoe: lifted out ahead, let fall into the ground, and drawn back through it towards the feet
+      const high = curve([[0, 0], [0.3, 1], [0.44, 1.05], [0.56, 0], [1, 0]], true);
+      const out = curve([[0, 0], [0.3, 0.85], [0.46, 1], [0.56, 0.92], [1, 0]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const h = Math.max(0, high(u)), o = out(u), bite = pulse(u, 0.5, 0.56, 0.62, 0.8);
+        const head: V3 = [0.06, 0.03 + 0.36 * h, lerp(0.42, 0.84, o)];
+        onStick(p, [-0.06, 0.26 - 0.05 * o], head, 1.17, 0.38);
+        const big = tall(p);
+        // the back goes down with the blade and pulls it home; the weight is on the front foot for the stroke
+        p.hips(0, -0.05 - 0.035 * (1 - h) - 0.03 * Math.max(0, big), -0.02 - 0.02 * big, 5 + 7 * (1 - h) + 3 * big, 6, 0);
+        weigh(p, lerp(-0.3, 0.3, o));
+        p.spine(9 + 12 * (1 - h) + 4 * bite + 8 * big, 5, 0);
+        p.head(16 - 6 * h, 6, 0);
+        p.foot('L', { x: 0.12, z: 0.14, yaw: 20 });
+        p.foot('R', { x: -0.12, z: -0.12, yaw: 12 });
+      };
+    })(),
+  },
+
+  Mow: {
+    label: 'Mow with a scythe',
+    group: 'Work',
+    duration: 2.4,
+    loop: true,
+    fn: (() => {
+      // the blade goes round in an arc just over the ground, from the side the snath is held on across the front, the
+      // whole trunk turning with it; then it is carried back a little higher, and half a step is taken
+      const round = curve([[0, 0], [0.12, 0.04], [0.5, 1], [0.6, 1.03], [1, 0]], true);
+      const lift = curve([[0, 0.3], [0.1, 0], [0.5, 0], [0.7, 1], [0.9, 0.7], [1, 0.3]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const k = round(u), a = lerp(-62, 48, k) * DEG; // from the right of the mower round to the left
+        const head: V3 = [Math.sin(a) * 0.92, 0.05 + 0.09 * lift(u), 0.3 + Math.cos(a) * 0.92];
+        // (the blade lies square to the snath and points the way it goes)
+        onStick(p, [-0.3 + 0.14 * k, 0.2 + 0.05 * k], head, 1.3, 0.46, { elbowR: [0.8, -0.4, -0.6], elbowL: [0.9, -0.6, 0.1], fwd: [Math.sin(a), 0, Math.cos(a)] });
+        const big = tall(p);
+        p.hips(0, -0.07 - 0.03 * Math.max(0, big), -0.02, 6 + 3 * big, lerp(-26, 22, k), 0);
+        weigh(p, lerp(-0.45, 0.45, k));
+        p.spine(12 + 6 * big, lerp(-16, 14, late1(round, u, 0.04)), 0);
+        p.head(12, lerp(8, -6, k), 0);
+        p.foot('L', { x: 0.16, z: 0.1, yaw: 26 });
+        p.foot('R', { x: -0.16, z: -0.06, yaw: 16 });
+      };
+    })(),
+  },
+
+  Saw: {
+    label: 'Saw',
+    group: 'Work',
+    duration: 1.5,
+    loop: true,
+    fn: (() => {
+      // at a board on a trestle: one hand holds it down, the other drives the saw forward and down through it and
+      // draws it back, two strokes to a loop, the second a little shorter
+      const push = curve([[0, 0], [0.16, 1], [0.22, 1.02], [0.5, 0]], true); // driven fast, drawn back slower
+      return (p: Pose, _t: number, u: number) => {
+        const s = (u * 2) % 1, far = u < 0.5 ? 1 : 0.92, k = push(s * 0.5) * far;
+        p.hips(-0.01, -0.1, -0.05 + 0.012 * k, 10, 6 - 5 * k, 0);
+        p.spine(24 + 3 * k, -6 + 9 * push(s * 0.5 - 0.02) * far, 0);
+        p.head(16, 4 - 3 * k, 0);
+        // the saw goes along its own line, which slopes down and away at 25 degrees
+        const line: V3 = [0, -0.42, 0.91];
+        const from: V3 = [-0.14, 0.88, 0.2];
+        p.arm('R', { ...REST, shrug: 4 });
+        p.reach('R', { at: at('R', [from[0], from[1] + line[1] * 0.24 * k, from[2] + line[2] * 0.24 * k], p.size), space: 'world', point: 'grip', elbow: [0.6, -0.5, -1], roll: -20 });
+        p.grip('R', { up: [0, 0.91, 0.42], fwd: line });
+        p.fingers('R', 1);
+        // the flat of the other hand on the board, beside the cut
+        p.arm('L', { ...REST, wrist: [-35, 0, 0], shrug: 3 });
+        p.reach('L', { at: at('L', [0.1, 0.76, 0.44], p.size), space: 'world', point: 'grip', elbow: [0.8, -0.6, -0.2], roll: -75 });
+        p.fingers('L', 0.3, 0.3, 0.3);
+        p.foot('L', { x: 0.09, z: 0.12, yaw: 10 });
+        p.foot('R', { x: -0.1, z: -0.12, yaw: 30 });
       };
     })(),
   },
