@@ -3511,6 +3511,15 @@ registerPart({
 
 /** Ready-made present-day characters built from the parts above (plus a few from the base set). */
 export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
+  // knows the door, the knock and the name of the trumpet player
+  Flapper: {
+    features: 'heart',
+    build: 'slight',
+    body: { height: 1.66, bust: 0.36, shoulders: 0.92, waist: 0.9, hips: 0.96, arms: 1.0, legs: 1.02 },
+    colors: { skin: '#f0d2b6', hair: '#1c1714', eyes: '#3a4a5a' },
+    face: { lashes: 'full', brows: 'thin', mouth: 'smile', lines: 'none' },
+    parts: { hair: 'bob', ears: 'drop', top: 'flapperdress', bottom: 'briefs', boots: { id: 'heels', colors: { main: '#1c1714' } }, neck: 'necklace', gloves: 'long' },
+  },
   // third one in, last one out, and counts the seconds in the wash-down
   Decon: {
     features: 'square',

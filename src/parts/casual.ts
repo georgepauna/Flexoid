@@ -1,6 +1,6 @@
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { Ctx, themed } from './types';
-import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skirt, skirtLines, strokes, torsoEase, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skirt, skirtLines, SkirtOpts, strokes, torsoEase, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers, zig } from './util';
 import { armCover, bodice, bodyLines, bustLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, openFront, strapLine, torsoCover, vneck } from './tops';
 import { legLines, outer, tailoring } from './bottoms';
 import { BREAST_POCKETS, breastPocket } from './pockets';
@@ -770,4 +770,36 @@ registerPart({
     c.sides((side) => rivets(c, 'buttons', c.tube('arm', side), wrist - 0.03 / AL, [205 * DEG, 235 * DEG], (th, tt) => sl(th, tt) + 0.001, 0.004));
   },
   covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.03)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', -0.005))],
+});
+
+registerPart({
+  id: 'flapperdress',
+  slot: 'top',
+  label: 'Fringed dance dress',
+  about: 'A straight sleeveless dress that hangs from two narrow straps past a waist it takes no notice of, with a sash low on the hips, bands of beading and a deep fringe at a hem above the knee: a dance floor, a cocktail, a back room with a band in it.',
+  walks: ['performer', 'gentry', 'townsfolk'],
+  themes: ['modern', 'historic'],
+  frame: 'feminine',
+  tags: ['skirted', 'lowneck'],
+  channels: { main: { label: 'Silk', color: '#1f3a4a' }, trim: { label: 'Sash & beading', color: '#c9a44a' }, fringe: { label: 'Fringe', color: '#16282f' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, O = LAYER.top, FULL = 0.022;
+    const waist = t.m('waist', -0.03), line = strapLine(c, 0.13, 0.075, c.torn ? 0.06 : 0.11);
+    // a tube from the breast down: it does not go in at the waist
+    const fit: Fit = (_th, tt) => O + FULL * smoothstep(t.m('chest', -0.03), t.m('waist', 0.05), tt);
+    underBriefs(c, 'main');
+    bodice(c, 'main', waist, line, (_k, th, tt) => fit(th, tt));
+    collarTrim(c, 'trim', line, O - 0.0006, 0.007);
+    if (!c.ragged) strokes(c, 'trim', 'torso', (th, tt) => fit(th, tt) + 0.0006, [[t.m('chest', -0.08), t.m('chest', -0.08), FRONT - 0.9, FRONT + 0.9], [t.m('chest', -0.1), t.m('chest', -0.1), FRONT - 0.8, FRONT + 0.8]], { taper: false, width: 0.003, n: 16 });
+    const shape: SkirtOpts = { top: t.sOf(t.m('waist', 0.03)), hem: 0.56, offset: O + FULL + 0.005, flare: 0.01, pleats: 0, cols: 48, rows: 24, lip: 0, bloom: 0, split: 0.07 };
+    // the fringe is cut in points, and hangs from under the hem
+    skirt(c, 'fringe', { ...shape, hem: shape.hem - 0.035, offset: shape.offset - 0.0015, lip: 0, hemFn: (th) => (c.ragged ? 0.02 : 0.05) * zig(th, 0, TAU, 48) });
+    skirt(c, 'main', shape);
+    skirt(c, 'trim', { ...shape, range: [0.3, 0.42], extra: 0.006, lip: 0.003 });
+    if (!c.ragged) for (const r of [[0.8, 0.83], [0.9, 0.93]] as [number, number][]) skirt(c, 'trim', { ...shape, range: r, extra: 0.0014, lip: 0 });
+    if (!c.torn) skirt(c, 'trim', { ...shape, theta: [0.2, 0.5], range: [0.4, 0.72], extra: 0.007, lip: 0.002, cols: 4 });
+    skirtLines(c, 'ink', shape, [FRONT - 0.9, FRONT + 0.9, BACK], [0.45, 0.78]);
+    bustLines(c, 'ink', () => O, { under: false });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('chest', -0.03)), ...underBriefsCovers(c)],
 });

@@ -4,7 +4,7 @@ import { clamp, DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
 import { ball, lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { themed } from './types';
-import { BACK, band, finer, FRONT, legCover, seat, seatCover, trouserLegs, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, skirt, skirtLines, SkirtOpts, strokes, topLayer, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, finer, FRONT, legCover, seat, seatCover, trouserLegs, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, skirt, skirtLines, SkirtOpts, strokes, topLayer, torsoEase, torsoStrokes, underBriefs, zig, underBriefsCovers } from './util';
 import { _n, armCover, bodice, bodyLines, bustLines, collarTrim, strapLine, Fit, fitted, fittedSleeves, Line, neckline, torsoCover, vneck } from './tops';
 import { bandFrame, brim, dome, gapOf, lineOf } from './hats';
 import { hangSkin, onHead, stand } from './hair';
@@ -810,9 +810,6 @@ registerPart({
     }
   },
 });
-
-/** Teeth along an edge: 0 and 1 by turns, one to a column of a loft of `cols` over `span`, so a cut fringe keeps its points. */
-export const zig = (th: number, th0: number, span: number, cols: number) => Math.abs(Math.round(((th - th0) / span) * cols)) % 2;
 
 registerPart({
   id: 'fringedshirt',

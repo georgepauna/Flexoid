@@ -337,6 +337,9 @@ export function joint(c: Ctx, channel: string, tube: Tube | TubeName, at: number
   strokes(c, channel, tb, offset, list, { width: o.width });
 }
 
+/** Teeth along an edge: 0 and 1 by turns, one to a column of a loft of `cols` over `span`, so a cut fringe keeps its points. */
+export const zig = (th: number, th0: number, span: number, cols: number) => Math.abs(Math.round(((th - th0) / span) * cols)) % 2;
+
 // ---- trousers ----------------------------------------------------------------
 
 /** Pelvis shell from the crotch up to the waistband; returns the waist t. */
