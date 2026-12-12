@@ -3511,6 +3511,31 @@ registerPart({
 
 /** Ready-made present-day characters built from the parts above (plus a few from the base set). */
 export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
+  // has watched a fortune change hands eleven times tonight and not blinked once
+  Croupier: {
+    features: 'long',
+    body: { height: 1.8, shoulders: 0.98, chest: 0.96, waist: 0.9, arms: 1.0, legs: 1.03 },
+    colors: { skin: '#d9b08c', hair: '#1c1714', eyes: '#3a4a3a' },
+    face: { brows: 'thin', eyes: 'narrow', mouth: 'neutral', lines: 'light' },
+    parts: { hair: 'quiff', top: 'dinnerjacket', bottom: { id: 'slacks', colors: { main: '#1b1c20' } }, boots: { id: 'oxfords', colors: { main: '#141416' } }, neck: { id: 'bowtie', colors: { main: '#141416' } } },
+  },
+  // heard a noise downstairs, and is nearly sure it was the cat
+  Sleepwalker: {
+    features: 'round',
+    body: { height: 1.72, shoulders: 0.96, chest: 0.98, waist: 1.04, hips: 1.0, arms: 0.98, legs: 0.98 },
+    colors: { skin: '#eccaa8', hair: '#8a6a44', eyes: '#5a6a4a' },
+    face: { brows: 'thick', mouth: 'neutral', stubble: 'light', lines: 'light' },
+    parts: { hair: 'balding', top: 'pyjamas', bottom: 'pyjamabottoms' },
+  },
+  // forty lengths before the pool opens, every day since she was nine
+  Swimmer: {
+    features: 'heart',
+    build: 'athletic',
+    body: { height: 1.74, bust: 0.4, shoulders: 1.04, waist: 0.9, hips: 0.98, arms: 1.03, legs: 1.04 },
+    colors: { skin: '#c99a72', hair: '#3a2a1c', eyes: '#3a5a6a' },
+    face: { lashes: 'full', brows: 'thin', mouth: 'smile', lines: 'none' },
+    parts: { hair: 'bun', top: 'swimsuit' },
+  },
   // knows where every book is, and who has not brought one back
   Librarian: {
     features: 'long',

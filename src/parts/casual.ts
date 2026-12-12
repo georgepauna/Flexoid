@@ -1,7 +1,7 @@
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { Ctx, themed } from './types';
 import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skirt, skirtLines, strokes, torsoEase, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
-import { armCover, bodice, bodyLines, bustLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, openFront, strapLine, torsoCover } from './tops';
+import { armCover, bodice, bodyLines, bustLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, openFront, strapLine, torsoCover, vneck } from './tops';
 import { legLines, outer, tailoring } from './bottoms';
 import { BREAST_POCKETS, breastPocket } from './pockets';
 import { button, buttonRow, rings, sleevesM, turnCollar } from './modern';
@@ -603,4 +603,130 @@ registerPart({
     piping(c, 'trim', 'head', (f) => [line - 0.085, f * TAU], (th) => out(0, th), 0.003 * hs, 40, 4);
     piping(c, 'strap', 'head', (f) => [lerp(line - 0.04, 0.03, Math.sin(Math.PI * f)), FRONT + lerp(-72, 72, f) * DEG], 0.003 * hs, 0.0024, 16, 3);
   },
+});
+
+registerPart({
+  id: 'dinnerjacket',
+  slot: 'top',
+  label: 'Dinner jacket',
+  about: 'A black evening jacket with a broad shawl collar faced in satin and a single button, over a white shirt front closed with dark studs and a pleated sash round the waist: a casino, an opera, a head waiter, a spy at a party.',
+  walks: ['gentry', 'performer', 'townsfolk'],
+  themes: ['modern', 'historic'],
+  tags: ['outer', 'open', 'ease', 'thicksleeves'],
+  channels: { main: { label: 'Cloth', color: '#1b1c20', kind: 'felt' }, trim: { label: 'Satin facings', color: '#30323b', kind: 'cloth' }, shirt: { label: 'Shirt', color: '#f1f1ee' }, sash: { label: 'Waist sash', color: '#30323b' }, buttons: { label: 'Button & studs', color: '#111214', kind: 'plastic' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer, gap = 0.26, ease = torsoEase(c);
+    const hem = t.m('hips', -0.015), waist = t.m('waist', 0.0);
+    const fit: Fit = (th, tt) => O + ease(th, tt);
+    openFront(c, { hem, gap, offset: O, sleeveTo: arm.m('wrist', -0.01), sleeveOffset: O - 0.004, collar: 0, ease, rows: 26, shirtFront: gap + 0.5 });
+    // the shawl collar: one unbroken roll from the nape down to the button
+    turnCollar(c, 'trim', O + 0.001, { gap: gap + 0.02, leaf: 0.06, point: 0.0, roll: 0.015, spread: 1.0 });
+    rivets(c, 'buttons', 'torso', waist, [FRONT + gap + 0.045], (a, tt) => fit(a, tt) + 0.003, 0.0075);
+    // the sash across the shirt between the fronts, in three pleats, and the studs above it
+    c.loft('sash', 'torso', { from: waist - 0.045 / L, to: waist + 0.03 / L, theta: [FRONT - gap - 0.14, FRONT + gap + 0.14], steps: 6, cols: 14, offset: (k) => O - 0.004 + 0.0012 * Math.abs(Math.sin(Math.PI * 3 * k)) });
+    for (const k of [1, 2]) strokes(c, 'ink', 'torso', O - 0.0028, [[waist + (-0.045 + 0.025 * k) / L, waist + (-0.045 + 0.025 * k) / L, FRONT - gap, FRONT + gap]], { taper: false, width: 0.0012, n: 8 });
+    if (!c.torn) for (let i = 0; i < 3; i++) rivets(c, 'buttons', 'torso', t.m('chest', 0.03 - 0.05 * i), [FRONT], O - 0.003, 0.0042);
+    // a satin band at each cuff, a breast pocket line and the seam down the back
+    c.sides((side) => band(c, 'trim', c.tube('arm', side), arm.m('wrist', -0.01) - 0.035 / AL, arm.m('wrist', -0.01) - 0.004 / AL, O - 0.003, 0.0012));
+    const bp = t.m('chest', 0.01);
+    strokes(c, 'ink', 'torso', (a, tt) => fit(a, tt) + 0.0006, [[bp, bp, FRONT + gap + 0.24, FRONT + gap + 0.5]], { taper: false, width: 0.0016, n: 6 });
+    strokes(c, 'ink', 'torso', fit, [[t.m('shoulder', -0.04), hem + 0.01 / L, BACK, BACK]], { taper: false, width: 0.0014, n: 14 });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.035), c.t.torso.m('collar', -0.025)), ...armCover(c.t.armL.m('wrist', -0.012))],
+});
+
+const PYJAMA = { main: { label: 'Cotton', color: '#bcd0e2' }, stripe: { label: 'Stripes', color: '#6f8fb3' }, trim: { label: 'Piping & cord', color: '#2f4a6f' } };
+
+registerPart({
+  id: 'pyjamas',
+  slot: 'top',
+  label: 'Pyjama jacket',
+  about: 'A loose striped sleeping jacket with a flat notched collar, four buttons, a breast pocket and piped edges, worn outside the trousers: bedtime, a sickroom, a doorstep at midnight.',
+  walks: ['townsfolk', 'gentry'],
+  tags: ['ease', 'longsleeve'],
+  channels: { ...PYJAMA, buttons: { label: 'Buttons', color: '#eef0f2', kind: 'plastic' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.top + 0.003, ease = torsoEase(c);
+    // cut straight from the chest: it does not follow the waist in
+    const fit: Fit = (th, tt) => O + ease(th, tt) + 0.009 * smoothstep(t.m('chest', -0.02), t.m('waist', 0.02), tt);
+    const neck = vneck(c, 0.085, 0.5), hem = t.m('hips', 0.0), edge = FRONT + 0.035;
+    bodice(c, 'main', hem, neck, (_k, th, tt) => fit(th, tt));
+    turnCollar(c, 'main', O + 0.001, { gap: 0.13, leaf: 0.04, point: 0.034, roll: 0.008, spread: 1.0 });
+    const list: [number, number, number, number][] = [];
+    for (let i = 0; i < 18; i++) {
+      // the stripes: to the shoulder at the front and the back, to under the arm at the sides
+      const th = ((i + 0.5) / 18) * TAU, side = Math.abs(Math.cos(th)) > 0.75;
+      list.push([hem + 0.012 / L, side ? t.m('chest', -0.05) : neck(th) - 0.012 / L, th, th]);
+    }
+    for (const [t0, t1, th] of list) c.loft('stripe', 'torso', { from: () => t0, to: () => t1, theta: [th - 0.045, th + 0.045], rows: 14, cols: 2, offset: (_k, a, tt) => fit(a, tt) + 0.0007 });
+    piping(c, 'trim', 'torso', (f) => [lerp(hem + 0.008 / L, neck(edge) - 0.004 / L, f), edge], (th, tt) => fit(th, tt) + 0.0008, 0.0028, 14, 4);
+    piping(c, 'trim', 'torso', (f) => [hem + 0.008 / L, f * TAU], (th, tt) => fit(th, tt) + 0.0008, 0.0028, 40, 4);
+    buttonRow(c, 'buttons', hem + 0.06 / L, neck(FRONT) - 0.03 / L, 4, FRONT, (a, tt) => fit(a, tt) + 0.002, 0.0055, 3);
+    if (!c.torn) {
+      const th = FRONT + 0.55, p1 = t.m('chest', 0.0), p0 = t.m('chest', -0.085);
+      patch(c, 'main', 'torso', p0, p1, th - 0.15, th + 0.15, (_k, a, tt) => fit(a, tt), 0.003, 4);
+      strokes(c, 'trim', 'torso', (a, tt) => fit(a, tt) + 0.0034, [[p1 - 0.008 / L, p1 - 0.008 / L, th - 0.14, th + 0.14]], { taper: false, width: 0.003, n: 6 });
+    }
+    const wrist = arm.m('wrist', -0.015);
+    const sl = fitted(c, O - 0.001, { tight: 0.003, slack: 0.012, folds: 0.004 });
+    fittedSleeves(c, 'main', wrist, sl, { ink: 'ink', lip: 0.006, neck });
+    c.sides((side) => {
+      const tube = c.tube('arm', side), lines: [number, number, number, number][] = [];
+      for (let i = 0; i < 5; i++) lines.push([arm.m('bicep', -0.05), wrist - 0.04 / AL, (i + 0.5) * (TAU / 5), (i + 0.5) * (TAU / 5)]);
+      for (const [t0, t1, th] of lines) c.loft('stripe', tube, { from: t0, to: t1, theta: [th - 0.13, th + 0.13], rows: 14, cols: 2, offset: (_k, a, tt) => sl(a, tt) + 0.0007 });
+      piping(c, 'trim', tube, (f) => [wrist - 0.028 / AL, f * TAU], (th, tt) => sl(th, tt) + 0.0008, 0.0028, 16, 4);
+    });
+    bodyLines(c, 'ink', fit, hem + 0.014 / L);
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.0), c.t.torso.m('collar', -0.07)), ...armCover(c.t.armL.m('wrist', -0.015))],
+});
+
+const pyjamaEnd = (c: Ctx) => c.t.legL.m('ankle', -0.035);
+
+registerPart({
+  id: 'pyjamabottoms',
+  slot: 'bottom',
+  label: 'Pyjama trousers',
+  about: 'Loose striped sleeping trousers on a drawstring, straight in the leg to the ankle with a piped hem: the other half of the pyjama jacket.',
+  walks: ['townsfolk', 'gentry'],
+  tags: ['trousers', 'full'],
+  channels: { ...PYJAMA, ink: INK },
+  build(c) {
+    const B = LAYER.bottom + 0.001, leg = c.t.legL, LL = leg.length, TL = c.t.torso.length;
+    const top = seat(c, 'main', B + 0.003), end = pyjamaEnd(c), knee = leg.m('knee');
+    const off = (th: number, t: number) => B + 0.007 + 0.007 * smoothstep(0, knee, t) + 0.002 * Math.sin(th * 3 + t * 9);
+    trouserLegs(c, 'main', end, (_k, th, t) => off(th, t), 0.005, finer(leg, knee, 28, 0.12), c.torn);
+    c.sides((side) => {
+      const tube = c.tube('leg', side), lines: [number, number, number, number][] = [];
+      for (let i = 0; i < 7; i++) lines.push([leg.m('knee', -0.24), end - 0.03 / LL, (i + 0.5) * (TAU / 7), (i + 0.5) * (TAU / 7)]);
+      for (const [t0, t1, th] of lines) c.loft('stripe', tube, { from: t0, to: t1, theta: [th - 0.09, th + 0.09], rows: 16, cols: 2, offset: (_k, a, t) => off(a, t) + 0.0007 });
+      if (!c.ragged) piping(c, 'trim', tube, (f) => [end - 0.02 / LL, f * TAU], (th, t) => off(th, t) + 0.0008, 0.0028, 18, 4);
+    });
+    band(c, 'trim', 'torso', top - 0.02 / TL, top + 0.002 / TL, B + 0.003, 0.003);
+    for (const s of [1, -1]) piping(c, 'trim', 'torso', (f) => [top - (0.016 + 0.07 * f) / TL, FRONT + s * (0.04 + 0.05 * f)], B + 0.007, 0.0024, 5, 5);
+  },
+  covers: (c) => [seatCover(c, c.t.torso.m('belt', 0.035)), ...legCover(pyjamaEnd(c))],
+});
+
+registerPart({
+  id: 'swimsuit',
+  slot: 'top',
+  label: 'Swimsuit',
+  about: 'A one-piece racing swimsuit, cut high on the leg and low under the arms and down the back, with narrow straps and a panel of a second colour down each side: a pool, a beach, a lifeguard off duty.',
+  walks: ['performer', 'townsfolk', 'traveller'],
+  frame: 'feminine',
+  tags: ['lowneck', 'fitted', 'hips'],
+  channels: { main: { label: 'Fabric', color: '#1f4f8a', kind: 'knit' }, panel: { label: 'Side panels', color: '#e04a3a', kind: 'knit' }, trim: { label: 'Binding', color: '#f1efe8' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, O = LAYER.under + 0.0012;
+    const line = strapLine(c, 0.15, 0.085, c.torn ? 0.1 : 0.17), low = t.m('belt', 0.0);
+    // (no legs to it: the seat alone, cut at the crease of the hip)
+    seat(c, 'main', O, 0);
+    bodice(c, 'main', low, line, O);
+    for (const a of [TAU, Math.PI]) c.loft('panel', 'torso', { from: () => low + 0.004 / L, to: (th) => line(th) - 0.012 / L, theta: [a - 0.3, a + 0.3], offset: () => O + 0.0008, rows: 18, cols: 8 });
+    collarTrim(c, 'trim', line, O - 0.0008, 0.008);
+    bustLines(c, 'ink', () => O);
+    strokes(c, 'ink', 'torso', O + 0.0004, [[low + 0.01 / L, t.m('chest', -0.06), FRONT, FRONT]], { taper: false, width: 0.0012, n: 10 });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('belt', 0.0), c.t.torso.m('chest', -0.05)), seatCover(c, c.t.torso.m('belt'))],
 });

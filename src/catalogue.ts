@@ -538,7 +538,8 @@ export function validateConfig(input: unknown, theme?: Theme | null): { config: 
     parts[slot] = null;
     delete worn[slot];
   }
-  if (!worn.bottom) {
+  // (a top that clothes the hips itself, a swimsuit, is enough below the waist)
+  if (!worn.bottom && !worn.top?.tags?.includes('hips')) {
     note('parts.bottom', 'nothing worn below the waist', (isObj(given) ? given.bottom : undefined) ?? null, 'briefs');
     parts.bottom = 'briefs';
   }

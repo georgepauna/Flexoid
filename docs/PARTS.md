@@ -173,6 +173,7 @@ Parts never test each other's ids. They read tags:
 | harness | `shoulder` | puts a plate on one shoulder | `CLASHES`: not with a shoulders piece |
 | harness | `apron` | an apron hangs from the waist | belts: `waistGap` makes room, so every belt goes on over it |
 | top, bottom | `onepiece` | the top and the legs of one suit; the two share an id | `randomPerson`: the top brings its legs, in its colours, and the legs are not picked alone |
+| top | `hips` | it clothes the hips itself (a swimsuit) | `validateConfig`: no `briefs` put under it when nothing else is worn below the waist |
 | any | `weapon` | is a weapon or carries one (set from the `WEAPONS` table in `about.ts`) | `randomPerson`: only guards, rogues, travellers and gentry go armed; a game that wants an unarmed crowd |
 
 The eight from `closed` to `shoulder` are read by no part: they feed `CLASHES` in `src/parts/clash.ts`, the list of what cannot be worn together (`{ a: [slot, tag?], b: [slot, tag?], drop, why }`). `validateConfig` applies it and `describeCatalogue` reports it. A clash is for two parts that cannot share a body, seen on a sheet; when one part can make room for the other, do that in `build` instead.
