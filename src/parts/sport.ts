@@ -1,0 +1,164 @@
+import { smoothstep, TAU } from '../core/math';
+import { themed } from './types';
+import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, LAYER, legCover, near, piping, ridge, rivets, seat, seatCover, skirt, skirtLines, strokes, torsoEase, trouserLegs } from './util';
+import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, torsoCover, vneck } from './tops';
+import { legLines } from './bottoms';
+import { rings } from './modern';
+
+const registerPart = themed('modern');
+
+/**
+ * What is worn to play, to train and to fight by rules: kit that says which side somebody is on. The shorts, the
+ * track pants, the vest top and the shoes they go with are older parts (`shorts`, `joggers`, `tank`, `sneakers`).
+ */
+
+registerPart({
+  id: 'tracktop',
+  slot: 'top',
+  label: 'Track jacket',
+  about: 'A zipped jersey jacket with a stand collar, a band of the second colour across the chest and two round each arm, ribbed at the hem and the wrists: a warm-up, a touchline, a walk to the shop.',
+  walks: ['townsfolk', 'performer', 'traveller', 'rogue', 'labourer'],
+  themes: ['modern', 'scifi', 'wasteland'],
+  tags: ['ease', 'sleeves'],
+  channels: { main: { label: 'Jersey', color: '#27457a', kind: 'knit' }, stripe: { label: 'Bands', color: '#e9e6df', kind: 'knit' }, trim: { label: 'Ribbing', color: '#1d3359', kind: 'knit' }, zip: { label: 'Zip', color: '#c9ccd0', kind: 'metal' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.top + 0.003, ease = torsoEase(c);
+    const fit: Fit = (th, tt) => O + ease(th, tt);
+    const hem = t.m('hips', 0.035);
+    const neck: Line = (th) => t.m('neckBase', 0.002 - 0.014 * near(th, FRONT, 0.5));
+    bodice(c, 'main', hem, neck, (_k, th, tt) => fit(th, tt));
+    band(c, 'trim', 'torso', hem, hem + 0.045 / L, O, 0.004, { offset: (k, th, tt) => fit(th, tt) - 0.001 + 0.004 * Math.sqrt(Math.max(0, Math.sin(Math.PI * k))) });
+    // the band across the chest and the back, broken by the zip
+    const c0 = t.m('chest', 0.0), c1 = c0 + 0.05 / L;
+    if (!c.torn) band(c, 'stripe', 'torso', c0, c1, O, 0.001, { offset: (_k, th, tt) => fit(th, tt) + 0.0012, steps: 3 });
+    // a stand collar, open a finger at the throat
+    c.loft('trim', 'torso', { from: (th) => neck(th) - 0.01 / L, to: t.m('neckBase', 0.045), theta: [FRONT + 0.09, FRONT + TAU - 0.09], steps: 5, lipEnd: 0.005, offset: (k) => O - 0.002 + 0.004 * Math.sin(Math.PI * Math.min(1, k * 1.05)) ** 0.6 });
+    const z1 = neck(FRONT) - 0.002 / L;
+    ridge(c, 'main', 'torso', hem, z1, FRONT, 0.06, (_k, th, tt) => fit(th, tt) + 0.0012, 0.002, 70);
+    strokes(c, 'zip', 'torso', (th, tt) => fit(th, tt) + 0.0036, [[hem + 0.004 / L, z1, FRONT, FRONT]], { taper: false, width: 0.003, n: 40 });
+    for (const s of [1, -1]) piping(c, 'ink', 'torso', (f) => [t.m('belt', 0.03) + (0.08 * (f - 0.5)) / L, FRONT + s * (0.6 + 0.14 * f)], (th, tt) => fit(th, tt) + 0.0006, 0.0018, 6, 4);
+    bodyLines(c, 'ink', fit, hem + 0.045 / L, { front: 0 });
+    const wrist = arm.m('wrist', -0.012);
+    const sl = fitted(c, O - 0.001, { tight: 0.004, slack: 0.006, folds: 0.0035 });
+    fittedSleeves(c, 'main', wrist, sl, { ink: 'ink', neck });
+    cuffs(c, 'trim', wrist, sl(0, wrist) - 0.001, 0.04, 0.004);
+    c.sides((side, sgn) => {
+      if (c.torn && sgn < 0) return;
+      const tube = c.tube('arm', side), b = arm.m('bicep', -0.02);
+      for (const k of [0, 1]) band(c, 'stripe', tube, b + (k * 0.03) / AL, b + (k * 0.03 + 0.018) / AL, 0, 0, { offset: (_k, th, tt) => sl(th, tt) + 0.0012, steps: 2 });
+    });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.035), c.t.torso.m('collar', -0.02)), ...armCover(c.t.armL.m('wrist', -0.012))],
+});
+
+registerPart({
+  id: 'jersey',
+  slot: 'top',
+  label: 'Team shirt',
+  about: 'A short-sleeved football shirt in broad upright stripes of two colours, with a ribbed round collar and sleeve ends: a team, a terrace of supporters, a kick-about in the park.',
+  walks: ['townsfolk', 'performer', 'labourer', 'traveller'],
+  themes: ['modern', 'scifi'],
+  tags: ['ease', 'halfsleeves'],
+  channels: { main: { label: 'Shirt', color: '#c2302c', kind: 'knit' }, stripe: { label: 'Stripes', color: '#f1efe8', kind: 'knit' }, trim: { label: 'Collar & sleeve ends', color: '#1f2328', kind: 'knit' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, O = LAYER.top, ease = torsoEase(c);
+    const fit: Fit = (th, tt) => O + 0.001 + ease(th, tt);
+    const neck = neckline(c, -0.004);
+    const hem = t.m('hips', 0.02);
+    bodice(c, 'main', hem, neck, (_k, th, tt) => fit(th, tt));
+    band(c, 'main', 'torso', hem, hem + 0.02 / L, O + 0.0015, 0.002);
+    // stripes on the chest and the back, not under the arms where the sleeves join (one of them gone from a torn one)
+    for (const k of [0, 1, 3, 4, 5, 7]) {
+      if (c.torn && k === 1) continue;
+      const th = FRONT + (k * TAU) / 8;
+      bodice(c, 'stripe', hem + 0.021 / L, (a) => neck(a) - 0.004 / L, (_k, a, tt) => fit(a, tt) + 0.0013, [th - 0.19, th + 0.19], 40, 12);
+    }
+    collarTrim(c, 'trim', neck, O + 0.0015, 0.016);
+    bodyLines(c, 'ink', fit, hem);
+    const end = c.t.armL.m('bicep', 0.035);
+    const sl = fitted(c, O, { tight: 0.003, slack: 0.003 });
+    fittedSleeves(c, 'main', end, sl, { ink: 'ink', neck });
+    if (!c.ragged) cuffs(c, 'trim', end, sl(0, end) + 0.0006, 0.02, 0.0026);
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.02), c.t.torso.m('collar', -0.02)), ...armCover(c.t.armL.m('bicep', 0.035))],
+});
+
+registerPart({
+  id: 'gi',
+  slot: 'top',
+  label: 'Training jacket',
+  about: 'A heavy cotton jacket for the mat: crossed left over right with a thick stitched lapel, short wide sleeves, a skirt to the top of the thigh, and a coloured belt knotted in front that says how far its wearer has come.',
+  walks: ['performer', 'learned', 'townsfolk', 'guard'],
+  themes: ['historic', 'modern', 'scifi'],
+  tags: ['outer', 'skirted', 'sleeves'],
+  channels: { main: { label: 'Cotton', color: '#eeeade', kind: 'cloth' }, under: { label: 'Vest beneath', color: '#d9d4c4', kind: 'knit' }, belt: { label: 'Belt', color: '#23262b', kind: 'cloth' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer - 0.004;
+    const fit: Fit = () => O;
+    const waist = t.m('waist', -0.035);
+    const neck = vneck(c, 0.15, 0.5), inner = vneck(c, 0.07, 0.42);
+    bodice(c, 'under', neck(FRONT) - 0.03 / L, inner, O - 0.007, [FRONT - 0.5, FRONT + 0.5], 12, 12);
+    bodice(c, 'main', waist, neck, O, undefined, 30);
+    // the lapel: a thick band round the neck, on down across the body to the belt
+    collarTrim(c, 'main', neck, O + 0.001, 0.03);
+    const wrap = FRONT + 0.55, v0 = neck(FRONT) - 0.012 / L;
+    piping(c, 'main', 'torso', (f) => [v0 + (waist + 0.02 / L - v0) * f, FRONT + 0.02 + (wrap - FRONT - 0.02) * f], O + 0.001, 0.0075, 10, 6);
+    for (const d of [-0.006, 0.006]) strokes(c, 'ink', 'torso', O + 0.0062, [[v0, waist + 0.03 / L, FRONT + 0.02 + d / 0.15, wrap + d / 0.15]], { taper: false, width: 0.0012, n: 12 });
+    strokes(c, 'ink', 'torso', fit, [[waist + 0.03 / L, t.m('shoulder', -0.02), BACK, BACK]], { taper: false, width: 0.0018 });
+    strokes(c, 'ink', 'torso', fit, [[t.m('waist', 0.1), t.m('waist', 0.04), FRONT - 0.9, FRONT - 0.3], [t.m('chest', 0.06), t.m('chest', 0.02), BACK - 0.9, BACK - 0.4]], { width: 0.0026 });
+    // the skirt, slit at the sides, its hem stitched twice
+    const shape = { top: t.sOf(waist), hem: c.d.hipY - 0.13, offset: O, flare: 0.04, cols: 44, ...HIP_LENGTH, bloom: 0.01, stiff: 0.2, pleats: 5, pleatDepth: 0.005, rows: 14 };
+    skirt(c, 'main', shape);
+    skirtLines(c, 'ink', shape, [0, Math.PI], [5 / 14, 1], 0.004);
+    if (!c.ragged) skirtLines(c, 'ink', shape, [FRONT - 0.7, FRONT + 0.2, BACK - 0.5, BACK + 0.5], [12 / 14, 12.4 / 14], 0.0012);
+    // the belt, wound twice and knotted, its two ends hanging
+    const b0 = t.m('waist', -0.05), b1 = t.m('waist', -0.012), bm = (b0 + b1) / 2;
+    band(c, 'belt', 'torso', b0, b1, O + 0.001, 0.005);
+    rings(c, 'ink', 'torso', [bm], O + 0.0064, 0.0012);
+    rivets(c, 'belt', 'torso', bm, [FRONT], O + 0.009, 0.015);
+    for (const s of [1, -1]) {
+      if (c.torn && s < 0) continue;
+      piping(c, 'belt', 'torso', (f) => [bm - (0.006 + 0.1 * f) / L, FRONT + s * (0.03 + 0.2 * f)], O + 0.011, 0.0065, 5, 5);
+    }
+    // short wide sleeves, to the middle of the forearm
+    const end = arm.m('wrist', -0.09), b = arm.m('shoulder', 0.07);
+    const wide: Fit = (th, tt) => O - 0.006 + 0.016 * Math.pow(smoothstep(b, end, tt), 0.7) + 0.012 * smoothstep(b, end, tt) * near(th, 250 * (Math.PI / 180), 1.3);
+    fittedSleeves(c, 'main', end, wide, { neck, lip: 0.007 });
+    c.sides((side) => {
+      const tube = c.tube('arm', side);
+      strokes(c, 'ink', tube, wide, [[arm.m('shoulder', 0.016), arm.m('shoulder', 0.016), 0, TAU]], { taper: false, width: 0.002, n: 16 });
+      if (!c.ragged) strokes(c, 'ink', tube, (th, tt) => wide(th, tt) + 0.0004, [[end - 0.03 / AL, end - 0.03 / AL, 0, TAU]], { taper: false, width: 0.0013, n: 16 });
+    });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.035), c.t.torso.m('collar', -0.11)), ...armCover(c.t.armL.m('wrist', -0.09))],
+});
+
+const giEnd = (c: Parameters<typeof seat>[0]) => c.t.legL.m('ankle', -0.09);
+registerPart({
+  id: 'gipants',
+  slot: 'bottom',
+  label: 'Training trousers',
+  about: 'Wide straight cotton trousers on a drawstring, ending above the ankle so nothing catches a foot, with a doubled patch over each knee: worn under the training jacket, or alone with bare feet.',
+  walks: ['performer', 'learned', 'townsfolk', 'guard', 'labourer'],
+  themes: ['historic', 'modern', 'scifi'],
+  tags: ['trousers'],
+  channels: { main: { label: 'Cotton', color: '#eeeade', kind: 'cloth' }, ink: INK },
+  build(c) {
+    const B = LAYER.bottom, leg = c.t.legL, L = leg.length, TL = c.t.torso.length;
+    const top = seat(c, 'main', B);
+    const end = giEnd(c), knee = leg.m('knee', 0.01);
+    const fold = creases(leg, knee, BACK, 0.003);
+    const off = (th: number, t: number) => B + 0.002 + 0.013 * smoothstep(0.05, 0.6, t / end) + (t > 0 ? fold(th, t) : 0);
+    trouserLegs(c, 'main', end, (_k, th, t) => off(th, t), 0.008, finer(leg, knee, 26, 0.14), c.torn);
+    c.sides((side, sgn) => {
+      const tube = c.tube('leg', side);
+      legLines(c, 'ink', tube, sgn, off, end, { stack: false });
+      // the knee patch: its stitching above and below the knee, on the front
+      if (!c.ragged) for (const d of [-0.085, 0.075]) strokes(c, 'ink', tube, (th, t) => off(th, t) + 0.0005, [[knee + d / L, knee + d / L, FRONT - 1.1, FRONT + 1.1]], { taper: false, width: 0.0012, n: 12 });
+      strokes(c, 'ink', tube, (th, t) => off(th, t) + 0.0005, [[end - 0.025 / L, end - 0.025 / L, 0, TAU]], { taper: false, width: 0.0012, n: 16 });
+    });
+    band(c, 'main', 'torso', top - 0.03 / TL, top + 0.002 / TL, B, 0.003);
+    for (const s of [1, -1]) piping(c, 'main', 'torso', (f) => [top - (0.016 + 0.07 * f) / TL, FRONT + s * (0.04 + 0.06 * f)], B + 0.004, 0.0028, 5, 5);
+  },
+  covers: (c) => [seatCover(c, c.t.torso.m('belt', 0.035)), ...legCover(giEnd(c))],
+});
