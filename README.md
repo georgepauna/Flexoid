@@ -166,7 +166,7 @@ f.gesture('TalkLow');                 // talking from a chair, the hands over th
 
 `Lie` is `Sleep` awake: on the back with the eyes open and the head straight on its pillow, for one who is ill or resting and is talked with.
 
-The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. Two hundred and thirty-one things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
+The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. Two hundred and thirty-four things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
 
 `Stir`, `Slice`, `Sweep`, `Wipe`, `Lever` and `Prune` are done at things that have a size of their own: a pot on a stove, a board on a table, a table top, the floor under a broom, the edge of a lid with the claw of a bar under it, two shoots of a hedge. A table is as high for a small cook as for a tall one, so these six are posed in metres where every other clip grows with the body, and `CLIP_INFO[name].world` says where the thing is:
 
@@ -280,7 +280,7 @@ coin.position.copy(two.pinchAt);                      // from the palm out to th
 
 #### The props
 
-Two hundred and thirty-one things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
+Two hundred and thirty-four things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
 
 ```ts
 const broom = f.prop('broom');                 // a Group, made for this figure's hand, at its wear level
@@ -463,6 +463,8 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `shockbaton` | a guard's baton of 50 cm, three contact bands and two prongs at its striking end, lit while it is charged | fist | `Attack` (`prefer`) |
 | `stoneclub` | a river stone bound into the fork of a branch with rawhide | fist | `Attack` (`prefer`) |
 | `raygun` | a ray pistol of the rocket age: a bulb of a body with a fin, a thin barrel through three rings, a lit emitter | fist | `AimPistol`, `FirePistol` (`prefer`) |
+| `stungun` | a stun gun in the pistol's frame: a blocky body with a rail, a cartridge of two darts at its front, two prongs, a charge light (dark at `torn`) | fist | `AimPistol`, `FirePistol` (`prefer`) |
+| `harpoon` | a hand harpoon of 1.9 m: an iron shank in a socket, a head of one long barb, its line down the shaft to a coil at the butt (gone at `torn`) | fist a third of the way up | `ThrowSpear`, `SpearThrust`, `Stab` (`prefer`) |
 | `plasmarifle` | a heavy energy rifle: a slab of a body with a lit cell, two rails with a coil between them, a shoulder brace | fist, the other hand under the fore-end | `AimRifle`, `FireRifle` (`prefer`) |
 | `blaster` | a beam pistol: a blocky body, cooling fins round a short barrel, a lens at the muzzle | fist | `AimPistol`, `FirePistol` (`prefer`) |
 | `blastrifle` | a beam rifle: a slab-sided body with a glowing cell, a shrouded barrel, a frame stock | fist; other hand under the fore-end | `AimRifle`, `FireRifle`, `Reload` (`prefer`) |
@@ -504,6 +506,7 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `compass` | a brass pocket compass 6 cm across, its lid stood open, a needle over a marked card under glass | open hand | `ReadCompass` |
 | `parcel` | a parcel in brown paper tied with string, 36 by 32 by 24 cm, a label and two stamps on its face (the stamps gone from `ragged`) | both arms, against the belly; or a fist through the loop of its string | `CarryArms` (`prefer`) |
 | `firewood` | an armful of split logs stood on end, half a metre long, bound with two cords and a loop to lift it by (two logs fewer at `torn`) | both arms, against the belly; or a fist through the loop | `CarryArms` (`prefer`) |
+| `kindling` | a faggot of brushwood stood on end: thirty thin sticks half a metre long in two green withies, twigs out of the top (fewer sticks from `ragged`) | both arms, against the belly; or a fist through the loop | `CarryArms` (`prefer`) |
 | `crate` | a nailed crate of rough boards with a batten up each corner and a stencilled arrow, made to the measure of the body that carries it | a palm flat on each end, against the belly | `Carry` (`prefer`) |
 | `timber` | 1.9 m of squared timber with the yard's mark at each end (split from `ragged`) | fist round it before the collarbone, the timber back over the shoulder | `CarryShoulder` (`prefer`) |
 | `ropecoil` | a coil of hemp rope 36 cm across, whipped at the top, an end hanging (fewer turns at `torn`) | fist, by its top: it hangs | `CarryHung` (`prefer`) |

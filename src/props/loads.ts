@@ -342,3 +342,29 @@ reg({
     box(m('trim'), lie.clone().multiply(xf([-0.0505, -0.01, 0])), [0.003, 0.12, 0.04], sk);
   },
 });
+
+reg({
+  id: 'kindling',
+  label: 'Faggot of sticks',
+  about: 'A faggot of brushwood to light a fire with: thirty thin sticks half a metre long stood on end, bound with two green withies, a few twigs standing out of the top (fewer sticks on a worn one). In the frame the firewood has: it hangs from a fist by its loop, stands on its foot, and is carried in both arms against the belly (`CarryArms`).',
+  kind: 'load',
+  channels: { main: { label: 'Sticks', color: '#7a5a3a', kind: 'felt' }, cut: { label: 'Cut ends', color: '#d9b98a', kind: 'plastic' }, trim: { label: 'Withies', color: '#5c6b3a', kind: 'straw' } },
+  grip: 'handle',
+  build({ m, sk, worn }) {
+    const { h: H, top: T } = FAGGOT;
+    // one stick in the middle and three rings round it, each its own length, thickness and lean
+    let i = 0;
+    for (const [ring, count] of [[0, 1], [0.042, 6], [0.084, 10], [0.124, 13]]) for (let k = 0; k < count; k++, i++) {
+      if (worn >= 2 && i % (worn >= 3 ? 4 : 7) === 3) continue;
+      const a = (k / count) * TAU + ring * 21, r = 0.0125 + 0.004 * ((i * 7) % 3), len = H - ((i * 5) % 4) * 0.03;
+      const at = xf([ring * Math.cos(a), -T - H + len / 2, ring * Math.sin(a)], [((i % 3) - 1) * 0.035, a, (((i * 3) % 5) - 2) * 0.018]);
+      cyl(m('main'), at, r * 0.75, r, len, sk, 5);
+      for (const s of [-1, 1]) cyl(m('cut'), at.clone().multiply(xf([0, s * (len / 2 + 0.001), 0])), r * (s > 0 ? 0.66 : 0.88), r * (s > 0 ? 0.66 : 0.88), 0.003, sk, 5);
+      // a twig forks off every fifth stick near its top
+      if (i % 5 === 1) sweep(m('main'), [new Vector3(r * 0.5, len / 2 - 0.12, 0).applyMatrix4(at), new Vector3(0.035, len / 2 - 0.03, 0.01).applyMatrix4(at), new Vector3(0.05, len / 2 + 0.05, 0.02).applyMatrix4(at)], 0.0042, sk, { cols: 4, caps: true });
+    }
+    for (const y of [-T - 0.11, -T - H + 0.12]) sweep(m('trim'), Array.from({ length: 12 }, (_, j) => new Vector3(0.146 * Math.cos((j / 12) * TAU), y, 0.146 * Math.sin((j / 12) * TAU))), 0.006, sk, { cols: 5, closed: true });
+    sweep(m('trim'), [new Vector3(0.146, -T - 0.11, 0), new Vector3(0.1, -T - 0.03, 0), ...loop(0.045, T, 6), new Vector3(-0.1, -T - 0.03, 0), new Vector3(-0.146, -T - 0.11, 0)], 0.0045, sk, { cols: 5 });
+  },
+  spots: () => ({ foot: [0, -FAGGOT.top - FAGGOT.h, 0], up: [0, 1, 0], middle: [0, -FAGGOT.top - FAGGOT.h / 2, 0] }),
+});

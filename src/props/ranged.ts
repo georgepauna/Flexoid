@@ -3,7 +3,7 @@ import { Skin } from '../core/bones';
 import { Sink, sweep } from '../core/builder';
 import { DEG, TAU } from '../core/math';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
-import { PISTOL, RIFLE } from './arms';
+import { bound, PISTOL, RIFLE } from './arms';
 import { cut, EDGE, reg, rod } from './base';
 
 // What is shot with, age by age, in the two frames the clips have: the pistol's and the rifle's.
@@ -359,4 +359,54 @@ reg({
     cyl(m('glow'), xf([0, Y, Z - 0.004], [90 * DEG, 0, 0]), 0.009, 0.009, 0.006, sk, 7);
   },
   spots: () => ({ muzzle: RIFLE.muzzle, fore: RIFLE.fore }),
+});
+
+reg({
+  id: 'harpoon',
+  label: 'Harpoon',
+  about: 'A hand harpoon 1.9 m long: a wooden shaft held a third of the way up, an iron shank in a socket with a head of one long barb, and a line made fast under the head, laid back down the shaft in three turns to a coil at the butt (gone from a torn one). `ThrowSpear`, `SpearThrust`, `Stab`.',
+  kind: 'weapon',
+  ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
+  channels: { handle: { label: 'Shaft', color: '#8a6b47', kind: 'plastic' }, blade: { label: 'Shank & barb', color: '#8d9499', kind: 'metal' }, trim: { label: 'Line', color: '#d8cba6', kind: 'straw' }, grip: { label: 'Binding', color: '#4a2f22', kind: 'leather' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0125 * hand;
+    rod(m('handle'), sk, r, -0.6, 0.78, { segs: 8 });
+    bound(m('grip'), m('grip'), sk, r + 0.0012, -0.07, 0.07, 2);
+    cyl(m('blade'), xf([0, 0.8, 0]), r + 0.003, 0.008, 0.1, sk, 8);
+    sweep(m('blade'), [new Vector3(0, 0.84, 0), new Vector3(0, 1.21, 0)], 0.0062, sk, { cols: 6, caps: true });
+    // the head: a point, and one long barb swept back on the side of the grip's -Z
+    cut(m('blade'), sk, [[0, 1.36], [0.024, 1.235], [0.008, 1.2], [-0.008, 1.2], [-0.062, 1.08], [-0.026, 1.24]], 0.009, { m: EDGE });
+    // the line: round the shank under the head, down the shaft in three turns, a coil of it hung at the butt
+    const R = r + 0.0045, n = 36;
+    sweep(m('trim'), Array.from({ length: n + 1 }, (_, i) => ((f) => new Vector3(R * Math.cos(f * 3 * TAU), 1.17 - 1.67 * f, R * Math.sin(f * 3 * TAU)))(i / n)), 0.0034, sk, { cols: 4 });
+    cyl(m('trim'), xf([0, 1.17, 0]), 0.0105, 0.0105, 0.018, sk, 7);
+    if (worn < 3) for (const [i, rr] of [0.062, 0.055, 0.066].entries()) sweep(m('trim'), Array.from({ length: 14 }, (_, k) => new Vector3(rr * Math.sin((k / 14) * TAU), -0.5 - rr * 0.9 + rr * Math.cos((k / 14) * TAU), R + 0.004 + i * 0.007)), 0.0034, sk, { cols: 4, closed: true });
+  },
+});
+
+reg({
+  id: 'stungun',
+  label: 'Stun gun',
+  about: 'A stun gun in the pistol\'s frame: a blocky body over the grip with a rail along its top, a cartridge of two darts at its front where the `pistol` has its muzzle, two bare prongs under it and a charge light at the back (dark on a torn one). `AimPistol`, `FirePistol`.',
+  kind: 'weapon',
+  ages: ['modern', 'scifi'],
+  channels: { main: { label: 'Body', color: '#e0b33a', kind: 'plastic' }, frame: { label: 'Grip & cartridge', color: '#25282c', kind: 'plastic' }, trim: { label: 'Darts & prongs', color: '#c9ced3', kind: 'metal' }, glow: { label: 'Charge light', color: '#7ad1ff', kind: 'glow' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const [, Y, Z] = PISTOL.muzzle;
+    box(m('frame'), xf([0, -0.014, -0.006], [-16 * DEG, 0, 0]), [0.027 * hand, 0.104, 0.04], sk);
+    sweep(m('frame'), [new Vector3(0, 0.03, 0.028), new Vector3(0, 0.004, 0.038), new Vector3(0, 0.012, 0.08), new Vector3(0, 0.034, 0.084)], () => [0.006, 0.003], sk, { cols: 4, up: new Vector3(1, 0, 0) });
+    // the body, the rail on it, a dark panel each side; the cartridge is a block of its own at the front
+    box(m('main'), xf([0, Y - 0.004, 0.045]), [0.034, 0.05, 0.16], sk);
+    box(m('frame'), xf([0, Y + 0.024, 0.05]), [0.018, 0.008, 0.14], sk);
+    for (const s of [-1, 1]) box(m('frame'), xf([s * 0.0172, Y - 0.006, 0.03]), [0.002, 0.026, 0.06], sk);
+    box(m('frame'), xf([0, Y - 0.004, Z - 0.022]), [0.038, 0.044, 0.04], sk);
+    for (const s of [-1, 1]) {
+      cyl(m('trim'), xf([s * 0.009, Y + 0.004, Z - 0.004], [90 * DEG, 0, 0]), 0.0042, 0.0042, 0.008, sk, 6);
+      cyl(m('trim'), xf([s * 0.014, Y - 0.02, Z + 0.002], [90 * DEG, 0, 0]), 0.0022, 0.0022, 0.014, sk, 5);
+    }
+    ball(m(worn >= 3 ? 'frame' : 'glow'), xf([0, Y + 0.008, -0.036], [0, 0, 0], [0.007, 0.007, 0.004]), sk, { rows: 3, cols: 6 });
+  },
+  spots: () => ({ muzzle: PISTOL.muzzle }),
 });
