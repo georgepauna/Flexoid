@@ -344,7 +344,98 @@ registerPart({
   },
 });
 
+registerPart({
+  id: 'cloche',
+  slot: 'hat',
+  label: 'Bell hat',
+  about: 'A close bell of felt pulled down to the brows and over the ears, with a brim no wider than a finger turned down all round and a broad ribbon with a flat bow at one side: a dance hall, a motor car, a shop girl on her day off.',
+  walks: ['townsfolk', 'gentry', 'performer'],
+  themes: ['historic', 'modern'],
+  frame: 'feminine',
+  channels: { main: { label: 'Felt', color: '#5a2a3a', kind: 'felt' }, band: { label: 'Ribbon', color: '#1c1714' }, ink: INK },
+  hat: { hair: 'tuck' },
+  build(c) {
+    const hs = c.d.hs, hd = c.rigid('Head');
+    const t0 = lineOf(c) - 0.04, GAP = gapOf(c, t0), m = bandFrame(c, t0, GAP, { tilt: -8 }), H = 0.15;
+    brim(c, m, { r1: 1.16, y: (r) => -0.004 - 0.22 * (r - 1), n: 4, sweat: 'main', cols: 40, warp: (p: Vector3, a: number) => void (p.y += (c.ragged ? 0.008 : 0) * Math.sin(a * 5)) });
+    lathe(c.m('main'), [[1.02, -0.004], [1.035, 0.03], [1.02, 0.075], [0.9, 0.118], [0.62, H - 0.008], [0.25, H], [0, H + 0.001]], m, hd, { cols: 36 });
+    lathe(c.m('band'), [[1.024, 0.004], [1.048, 0.008], [1.05, 0.04], [1.036, 0.046]], m, hd, { cols: 36 });
+    if (c.torn) return;
+    // the bow, flat against the left side
+    const at = (a: number, r: number, y: number) => new Vector3(Math.cos(a) * r, y, Math.sin(a) * r).applyMatrix4(m);
+    const out = new Vector3(1, 0, 0);
+    for (const s of [1, -1]) ball(c.m('band'), facing(at(s * 0.2, 1.066, 0.026 + s * 0.004), out, [0.026 * hs, 0.013 * hs, 0.006 * hs]), hd, { rows: 4, cols: 8 });
+    ball(c.m('band'), facing(at(0, 1.075, 0.026), out, [0.008 * hs, 0.016 * hs, 0.007 * hs]), hd, { rows: 4, cols: 6 });
+  },
+});
+
+registerPart({
+  id: 'kepi',
+  slot: 'hat',
+  label: 'Kepi',
+  about: 'A low cloth cap with a flat round top that tips forward over a short square peak, a band of another colour, a chin strap buttoned above the peak and a small badge: a soldier of the last century but one, a gendarme, a postman, a station master.',
+  walks: ['guard', 'labourer', 'townsfolk'],
+  themes: ['historic', 'modern'],
+  channels: { main: { label: 'Cloth', color: '#2f3f5c', kind: 'felt' }, band: { label: 'Band', color: '#8c2f2f', kind: 'felt' }, brim: { label: 'Peak & strap', color: '#15151a', kind: 'leather' }, badge: { label: 'Badge & buttons', color: '#c9a44a', kind: 'metal' } },
+  hat: { hair: 'tuck' },
+  build(c) {
+    const hs = c.d.hs, hd = c.rigid('Head'), t0 = lineOf(c) - 0.03, GAP = gapOf(c, t0), m = bandFrame(c, t0, GAP), H = 0.1;
+    // the top tips forward: high at the back and low over the peak, and a crushed one sags
+    const tip = (p: Vector3) => {
+      const k = clamp(p.y / H, 0, 1), r = Math.max(1, Math.hypot(p.x, p.z));
+      p.y -= (0.03 + (c.ragged ? 0.014 : 0)) * k * k * (0.5 + (0.5 * p.z) / r);
+      p.z += 0.1 * k;
+    };
+    lathe(c.m('main'), [[0.99, -0.003], [1.016, 0], [1.012, 0.04], [0.965, H - 0.006], [0.95, H], [0.9, H - 0.006], [0.5, H - 0.01], [0, H - 0.01]], m, hd, { cols: 36, warp: tip });
+    lathe(c.m('band'), [[1.018, 0.001], [1.034, 0.004], [1.03, 0.034], [1.014, 0.036]], m, hd, { cols: 36, warp: tip });
+    peak(c, 'brim', t0, GAP, { r1: 1.42, reach: 52, slope: 0.06, droop: 0.01, lift: 0.004 });
+    const at = (a: number, r: number, y: number) => new Vector3(Math.cos(a) * r, y, Math.sin(a) * r).applyMatrix4(m);
+    const out = (a: number) => new Vector3(Math.cos(a), 0, Math.sin(a));
+    sweep(c.m('brim'), Array.from({ length: 11 }, (_, i) => at(FRONT - 0.8 + 0.16 * i, 1.046, 0.01)), 0.0042 * hs, hd, { cols: 5 });
+    for (const s of [1, -1]) ball(c.m('badge'), facing(at(FRONT + s * 0.8, 1.05, 0.011), out(FRONT + s * 0.8), [0.008 * hs, 0.008 * hs, 0.004 * hs]), hd, { rows: 4, cols: 8 });
+    if (!c.ragged) ball(c.m('badge'), facing(at(FRONT, 1.07, 0.058), new Vector3(0, -0.1, 1).normalize(), [0.015 * hs, 0.018 * hs, 0.004 * hs]), hd, { rows: 4, cols: 10 });
+  },
+});
+
+registerPart({
+  id: 'boonie',
+  slot: 'hat',
+  label: 'Bush hat',
+  about: 'A soft cloth hat with a flat round crown and a floppy brim all round, a band stitched down in loops for tucking leaves into, and a cord that hangs behind the neck: a patrol in the jungle, an angler, a gardener, a tourist in the sun.',
+  walks: ['guard', 'traveller', 'labourer'],
+  themes: ['modern', 'wasteland'],
+  channels: { main: { label: 'Cloth', color: '#5a6642' }, band: { label: 'Band & cord', color: '#3a4230' }, ink: INK },
+  hat: { hair: 'tuck' },
+  build(c) {
+    const hs = c.d.hs, hd = c.rigid('Head');
+    const t0 = lineOf(c) - 0.02, GAP = gapOf(c, t0), m = bandFrame(c, t0, GAP, { tilt: -3 }), H = 0.105;
+    const flop = (p: Vector3, a: number) => {
+      const k = clamp((Math.hypot(p.x, p.z) - 1) / 0.4, 0, 1);
+      p.y += (0.014 * Math.sin(a * 3 + 0.6) - (c.ragged ? 0.03 : 0.008)) * k * k;
+    };
+    brim(c, m, { r1: 1.4, y: (r) => -0.004 - 0.09 * (r - 1), n: 6, sweat: 'band', warp: flop, cols: 40 });
+    lathe(c.m('main'), [[1.02, -0.004], [1.03, 0.03], [1.0, 0.08], [0.93, H - 0.004], [0.6, H], [0, H + 0.002]], m, hd, { cols: 36 });
+    lathe(c.m('band'), [[1.024, 0.006], [1.04, 0.01], [1.04, 0.03], [1.03, 0.034]], m, hd, { cols: 36 });
+    const at = (a: number, r: number, y: number) => new Vector3(Math.cos(a) * r, y, Math.sin(a) * r).applyMatrix4(m);
+    // the stitches that make the band a row of loops
+    for (let i = 0; i < 14; i++) sweep(c.m('ink'), [at((i * TAU) / 14, 1.046, 0.009), at((i * TAU) / 14, 1.046, 0.031)], 0.0012 * hs, hd, { cols: 4 });
+    if (c.torn) return;
+    // the cord, pushed back off the chin
+    const B = FRONT + Math.PI;
+    sweep(c.m('band'), [at(B - 0.7, 1.0, -0.004), at(B - 0.45, 1.08, -0.05), at(B, 1.16, -0.085), at(B + 0.45, 1.08, -0.05), at(B + 0.7, 1.0, -0.004)], 0.0022 * hs, hd, { cols: 5 });
+    ball(c.m('band'), facing(at(B, 1.17, -0.085), new Vector3(0, 0, -1), [0.007 * hs, 0.007 * hs, 0.006 * hs]), hd, { rows: 4, cols: 6 });
+  },
+});
+
 export const EMPIRE_PRESETS: Record<string, FlexoidConfig> = {
+  // knows every bicycle in the district, and whose it is
+  Gendarme: {
+    features: 'long',
+    body: { height: 1.8, shoulders: 1.02, waist: 1.0, arms: 1.0, legs: 1.02 },
+    colors: { skin: '#e2bc98', hair: '#2a2420', eyes: '#4a4238' },
+    face: { brows: 'thick', mouth: 'neutral', lines: 'light' },
+    parts: { hair: 'short', beard: 'moustache', hat: 'kepi', top: { id: 'fieldtunic', colors: { main: '#2f3f5c' } }, bottom: { id: 'trousers', colors: { main: '#2a3550' } }, boots: 'tall', belt: 'swordbelt', gloves: { id: 'short', colors: { main: '#e9e4d6' } } },
+  },
   // takes up the whole of a doorway and most of a conversation
   Belle: {
     features: 'heart',

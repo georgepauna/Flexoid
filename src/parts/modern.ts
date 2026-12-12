@@ -3512,13 +3512,29 @@ registerPart({
 /** Ready-made present-day characters built from the parts above (plus a few from the base set). */
 export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
   // knows the door, the knock and the name of the trumpet player
+  // makes four people's rations into a pie, and a pie into a Sunday
+  Homemaker: {
+    features: 'round',
+    body: { height: 1.64, bust: 0.45, shoulders: 0.94, waist: 0.94, hips: 1.02, arms: 0.98, legs: 0.98 },
+    colors: { skin: '#eccaa8', hair: '#6a4226', eyes: '#4a5a4a' },
+    face: { lashes: 'full', brows: 'thin', mouth: 'smile', lines: 'light' },
+    parts: { hair: 'bun', top: 'teadress', bottom: 'briefs', boots: 'lowshoes', harness: { id: 'waistapron', colors: { main: '#f1ece0' } } },
+  },
+  // has been watching this bend of the river since Tuesday
+  Scout: {
+    features: 'lean',
+    body: { height: 1.76, shoulders: 1.0, waist: 0.96, arms: 1.0, legs: 1.0 },
+    colors: { skin: '#b98a62', hair: '#1c1714', eyes: '#3a3a2a' },
+    face: { brows: 'thick', mouth: 'neutral', lines: 'light' },
+    parts: { hair: 'buzz', hat: 'boonie', top: { id: 'fieldjacket', colors: { main: '#5a6642' } }, bottom: { id: 'cargo', colors: { main: '#4f5a3a' } }, boots: 'combat', harness: 'webbing', neck: 'dogtags', hip: 'canteen' },
+  },
   Flapper: {
     features: 'heart',
     build: 'slight',
     body: { height: 1.66, bust: 0.36, shoulders: 0.92, waist: 0.9, hips: 0.96, arms: 1.0, legs: 1.02 },
     colors: { skin: '#f0d2b6', hair: '#1c1714', eyes: '#3a4a5a' },
     face: { lashes: 'full', brows: 'thin', mouth: 'smile', lines: 'none' },
-    parts: { hair: 'bob', ears: 'drop', top: 'flapperdress', bottom: 'briefs', boots: { id: 'heels', colors: { main: '#1c1714' } }, neck: 'necklace', gloves: 'long' },
+    parts: { hair: 'bob', hat: 'cloche', ears: 'drop', top: 'flapperdress', bottom: 'briefs', boots: { id: 'heels', colors: { main: '#1c1714' } }, neck: 'necklace', gloves: 'long' },
   },
   // third one in, last one out, and counts the seconds in the wash-down
   Decon: {

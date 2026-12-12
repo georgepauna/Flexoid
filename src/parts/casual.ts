@@ -773,6 +773,40 @@ registerPart({
 });
 
 registerPart({
+  id: 'teadress',
+  slot: 'top',
+  label: 'Tea dress',
+  about: 'A light cotton dress with a small pale collar on a V neck, short sleeves with a turned cuff, buttons down the bodice to a narrow belt at the natural waist, and a skirt that flares to the middle of the calf: a kitchen, a queue at the grocer, a dance in the village hall, a railway platform in wartime.',
+  walks: ['townsfolk', 'labourer', 'gentry'],
+  themes: ['modern', 'historic'],
+  frame: 'feminine',
+  tags: ['skirted', 'halfsleeves'],
+  channels: { main: { label: 'Cotton', color: '#5f7f8f' }, trim: { label: 'Collar, cuffs & belt', color: '#efe8d8' }, button: { label: 'Buttons & buckle', color: '#d9d2c0', kind: 'plastic' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.top + 0.001;
+    const waist = t.m('waist', -0.03), neck = vneck(c, 0.085, 0.5);
+    underBriefs(c, 'main');
+    bodice(c, 'main', waist, neck, O);
+    collarTrim(c, 'trim', neck, O + 0.0006, 0.024);
+    bustLines(c, 'ink', () => O, { under: false });
+    const v = neck(FRONT);
+    if (!c.torn) for (let i = 0; i < 3; i++) rivets(c, 'button', 'torso', lerp(waist + 0.045 / L, v - 0.03 / L, i / 2), [FRONT], O + 0.002, 0.0065);
+    strokes(c, 'ink', 'torso', O + 0.0005, [[waist + 0.02 / L, v - 0.005 / L, FRONT, FRONT]], { taper: false, width: 0.0014, n: 8 });
+    band(c, 'trim', 'torso', waist - 0.012 / L, waist + 0.02 / L, O + 0.002, 0.003);
+    if (!c.ragged) rivets(c, 'button', 'torso', waist + 0.004 / L, [FRONT], O + 0.006, 0.012);
+    // the skirt: cut on the flare, to the calf
+    const shape: SkirtOpts = { top: t.sOf(waist), hem: c.torn ? 0.52 : 0.4, offset: O + 0.004, flare: 0.2, pleats: 10, pleatDepth: 0.008, cols: 48, rows: 16, hemFn: c.ragged ? (th) => -0.03 * Math.abs(Math.sin(th * 3.5)) : undefined };
+    skirt(c, 'main', shape);
+    skirtLines(c, 'ink', shape, [FRONT - 0.7, FRONT + 0.7, BACK - 0.6, BACK + 0.6], [0.1, 0.94]);
+    // short sleeves, the cuff turned back
+    const end = arm.m('elbow', -0.1), sl = fitted(c, O, { tight: 0.004, slack: 0.008 });
+    fittedSleeves(c, 'main', end, sl, { ink: 'ink', lip: 0.004, neck });
+    c.sides((side) => band(c, 'trim', c.tube('arm', side), end - 0.022 / AL, end + 0.002 / AL, sl(0, end) + 0.002, 0.003));
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('chest', 0.03)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('elbow', -0.1))],
+});
+
+registerPart({
   id: 'flapperdress',
   slot: 'top',
   label: 'Fringed dance dress',
