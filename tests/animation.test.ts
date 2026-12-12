@@ -298,7 +298,7 @@ describe('animation', () => {
     expect(CLIP_INFO.Sweep.hands).toMatchObject({ R: { grip: 'handle' }, L: { grip: 'support' } });
     expect(CLIP_INFO.TakeNotes).toMatchObject({ gesture: 'both', hands: { L: { grip: 'item' }, R: { grip: 'item' } } });
     // the five done at a thing with its own size say where it is, in metres whoever does them
-    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world)).toEqual(['Stir', 'Slice', 'Hoe', 'Mow', 'Saw', 'Sweep', 'Wipe', 'Lever', 'PourOut', 'OfferCup', 'Prune', 'ShoulderSack', 'SetDownSack', 'SetDownPail', 'TakeUpPail', 'TugSack']);
+    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world)).toEqual(['Stir', 'Slice', 'Hoe', 'Mow', 'Saw', 'Sweep', 'Chainsaw', 'Drill', 'Wipe', 'Lever', 'PourOut', 'OfferCup', 'Prune', 'ShoulderSack', 'SetDownSack', 'SetDownPail', 'TakeUpPail', 'TugSack']);
     const place = (name: ClipName, i: number) => new Vector3(...CLIP_INFO[name].world![i].at);
     for (const config of [{ body: { height: 1.52 }, frame: 'feminine' }, { body: { height: 1.98 }, build: 'heavy' }] as FlexoidConfig[]) {
       const f = new Flexoid(config, { faceResolution: 64 });

@@ -4,7 +4,7 @@ import { curve, Pose } from './pose';
 import { ClipDef, ClipPlace, Workplace } from './gait';
 import { mix3, mixArm, pulse, REST, stand, swung, V3, weigh } from './story';
 import { SLUNG } from '../hold';
-import { BINOCULARS, BOTTLE, GAUGE, GRAINSACK, JUG, MAGNIFIER, PADDLE, SYRINGE, TELESCOPE } from '../props';
+import { BINOCULARS, BOTTLE, CHAINSAW, GAUGE, GRAINSACK, JUG, MAGNIFIER, PADDLE, SYRINGE, TELESCOPE } from '../props';
 import { late, settle } from './weight';
 
 /**
@@ -817,6 +817,67 @@ export const CHORES: Record<string, ClipDef> = {
         p.fingers('both', 1);
         p.foot('L', { x: 0.11, z: 0.03, yaw: 12 });
         p.foot('R', { x: -0.11, z: -0.03, yaw: 14 });
+      };
+    })(),
+  },
+
+  Chainsaw: {
+    label: 'Cut with a chainsaw',
+    group: 'Work',
+    duration: 3.6,
+    loop: true,
+    fn: (() => {
+      // feet wide, the saw before the right hip with its bar ahead and a little down: it goes down through a log
+      // 0.7 m ahead, shaking in the hands while it cuts, and is lifted back with a look at the cut
+      const down = curve([[0, 0], [0.1, 0.05], [0.6, 1], [0.68, 1], [0.82, 0.1], [1, 0]], true);
+      return (p: Pose, t: number, u: number) => {
+        const k = down(u), cuts = pulse(u, 0.08, 0.14, 0.6, 0.68), buzz = cuts * Math.sin(t * TAU * 9), big = Math.max(0, tall(p));
+        p.hips(0.01, -0.07 - 0.045 * k - 0.02 * big, -0.03, 8 + 5 * k, -8, 0);
+        weigh(p, 0.15 + 0.1 * k);
+        p.spine(11 + 7 * k + 3 * big, -6, 0);
+        p.head(16 + 4 * k - 8 * pulse(u, 0.72, 0.8, 0.9, 0.98), 5, 0);
+        const R: V3 = [-0.17, 0.96 - 0.17 * k + 0.002 * buzz, 0.21 + 0.02 * k];
+        // the way the bar points, what is up for the saw (square to the bar, in the upright plane) and its left side
+        const F = unit([0.1, -0.2 - 0.12 * k, 1]), U = unit([-F[1] * F[0], 1 - F[1] * F[1], -F[1] * F[2]]);
+        const X: V3 = [U[1] * F[2] - U[2] * F[1], U[2] * F[0] - U[0] * F[2], U[0] * F[1] - U[1] * F[0]];
+        const L: V3 = [R[0] + CHAINSAW.up * U[0] + CHAINSAW.ahead * F[0], R[1] + CHAINSAW.up * U[1] + CHAINSAW.ahead * F[1], R[2] + CHAINSAW.up * U[2] + CHAINSAW.ahead * F[2]];
+        p.arm('R', { ...REST, shrug: 3 });
+        p.reach('R', { at: at('R', R, p.size), space: 'world', point: 'grip', elbow: [0.8, -0.5, -0.6] });
+        p.grip('R', { up: U, fwd: F });
+        // the left fist on top of the hoop, the thumb to the right
+        p.arm('L', { ...REST, shrug: 4 });
+        p.reach('L', { at: at('L', L, p.size), space: 'world', point: 'grip', elbow: [0.8, -0.6, -0.2] });
+        p.grip('L', { up: [-X[0], -X[1], -X[2]], fwd: F });
+        p.fingers('both', 1);
+        p.foot('L', { x: 0.16, z: 0.14, yaw: 10 });
+        p.foot('R', { x: -0.16, z: -0.1, yaw: 24 });
+      };
+    })(),
+  },
+
+  Drill: {
+    label: 'Drill a hole',
+    group: 'Work',
+    duration: 3,
+    loop: true,
+    fn: (() => {
+      // at a wall half a metre ahead: the left hand flat on it, the drill at the height of the chest and square to
+      // the wall; the weight goes in behind it while the bit goes in, and it is drawn out
+      const into = curve([[0, 0], [0.12, 0.1], [0.6, 1], [0.7, 1], [0.82, 0], [1, 0]], true);
+      return (p: Pose, t: number, u: number) => {
+        const k = into(u), buzz = pulse(u, 0.1, 0.16, 0.7, 0.76) * Math.sin(t * TAU * 9);
+        p.hips(0, -0.03, -0.03 + 0.03 * k, 3 + 3 * k, -10, 0);
+        weigh(p, lerp(-0.1, 0.3, k));
+        p.spine(4 + 4 * k, -8, 0);
+        p.head(5, -6, 0);
+        p.arm('L', { ...REST, wrist: [-60, 0, 0], shrug: 3 });
+        p.reach('L', { at: at('L', [0.2, 1.3, 0.45], p.size), space: 'world', point: 'grip', elbow: [0.9, -0.6, -0.2], roll: -20 });
+        p.arm('R', { ...REST, shrug: 3 + 3 * k });
+        p.reach('R', { at: at('R', [-0.12, 1.2 + 0.0015 * buzz, 0.21 + 0.07 * k], p.size), space: 'world', point: 'grip', elbow: [0.6, -0.8, -0.4] });
+        p.grip('R', { up: [0, 1, 0], fwd: [0, 0, 1] });
+        p.fingers('R', 1).fingers('L', 0.08);
+        p.foot('L', { x: 0.12, z: 0.12, yaw: 8 });
+        p.foot('R', { x: -0.14, z: -0.1, yaw: 22 });
       };
     })(),
   },

@@ -231,6 +231,67 @@ reg({
   },
 });
 
+/** The chainsaw: where its front handle is from the middle of the rear fist (up the grip, and out along the knuckles). */
+export const CHAINSAW = { up: 0.15, ahead: 0.31 };
+/** The power drill: how far over the middle of the fist its bit lies, and how far out along the knuckles its point is. */
+export const DRILL = { up: 0.065, tip: 0.26 };
+
+reg({
+  id: 'chainsaw',
+  label: 'Chainsaw',
+  about: 'A chainsaw: the rear handle in the fist, the engine ahead of it under a hoop of a front handle for the other hand (15 cm up the grip, 31 cm out along the knuckles), and a guide bar with its chain out to 82 cm (+Z). The chain is gone from one at `torn`. `Chainsaw` (preferred).',
+  kind: 'tool',
+  ages: ['modern', 'wasteland'],
+  channels: { main: { label: 'Body', color: '#c9772a', kind: 'plastic' }, trim: { label: 'Covers & guard', color: '#2a2d33', kind: 'plastic' }, handle: { label: 'Handles', color: '#3a3d42', kind: 'rubber' }, bar: { label: 'Guide bar', color: '#b9c0c4', kind: 'metal' }, chain: { label: 'Chain', color: '#4a4e54', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.014 * hand, v = ([x, y, z]: number[]) => new Vector3(x, y, z);
+    // the rear handle: the bar in the fist, closed to a loop by the engine's tail above and the guard below
+    rod(m('handle'), sk, r, -0.06, 0.06, { segs: 8 });
+    box(m('trim'), xf([0, 0.07, 0.06]), [0.032, 0.026, 0.15], sk);
+    box(m('trim'), xf([0, -0.068, 0.07]), [0.03, 0.018, 0.17], sk);
+    box(m('main'), xf([0, 0.0, 0.25]), [0.11, 0.17, 0.24], sk);
+    box(m('trim'), xf([0, 0.098, 0.24]), [0.09, 0.03, 0.18], sk);
+    cyl(m('trim'), xf([0.058, -0.005, 0.25], [0, 0, 90 * DEG]), 0.06, 0.06, 0.014, sk, 10);
+    cyl(m('main'), xf([0.068, -0.005, 0.25], [0, 0, 90 * DEG]), 0.022, 0.022, 0.012, sk, 8);
+    // the front handle, a hoop over the body, and the hand guard before it
+    sweep(m('handle'), [[-0.085, -0.07, 0.3], [-0.092, 0.08, 0.3], [-0.05, CHAINSAW.up, CHAINSAW.ahead], [0.05, CHAINSAW.up, CHAINSAW.ahead], [0.092, 0.08, 0.3], [0.085, -0.07, 0.3]].map(v), 0.011, sk, { cols: 6, caps: true });
+    box(m('trim'), xf([0, 0.15, 0.385], [-0.35, 0, 0]), [0.1, 0.085, 0.008], sk);
+    // the bar, and the chain round it with a cutter every few links
+    cut(m('bar'), sk, [[0.36, 0.034], [0.775, 0.03], [0.812, 0], [0.775, -0.03], [0.36, -0.034]], 0.006, { m: EDGE });
+    if (worn < 3) {
+      cut(m('chain'), sk, [[0.36, 0.042], [0.78, 0.038], [0.824, 0], [0.78, -0.038], [0.36, -0.042]], 0.0034, { m: EDGE });
+      for (let i = 0; i < 9; i++) for (const s of [-1, 1]) box(m('chain'), xf([0, s * (0.0445 - 0.0005 * i), 0.385 + i * 0.048 + (s > 0 ? 0 : 0.024)]), [0.006, 0.009, 0.014], sk);
+    }
+  },
+  spots: () => ({ second: [0, CHAINSAW.up, CHAINSAW.ahead], tip: [0, 0, 0.82] }),
+});
+
+reg({
+  id: 'drill',
+  label: 'Power drill',
+  about: 'A cordless drill: a pistol grip in the fist over a block of a battery, the body out along the knuckles 6.5 cm over the fist, a chuck and a bit whose point is 26 cm out (+Z; the bit snapped short on one at `torn`). `Drill` (preferred); `Repair`.',
+  kind: 'tool',
+  ages: ['modern', 'scifi', 'wasteland'],
+  channels: { main: { label: 'Body', color: '#2f6f8a', kind: 'plastic' }, handle: { label: 'Grip', color: '#2a2d33', kind: 'rubber' }, trim: { label: 'Battery & trigger', color: '#1f2226', kind: 'plastic' }, chuck: { label: 'Chuck & bit', color: '#aab2b8', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.016 * hand, Y = DRILL.up, Z = xf([0, 0, 0], [90 * DEG, 0, 0]);
+    rod(m('handle'), sk, r, -0.062, Y - 0.02, { segs: 8, flat: 1.2 });
+    box(m('trim'), xf([0, -0.085, 0.012]), [0.052, 0.042, 0.09], sk);
+    box(m('trim'), xf([0, 0.018, 0.022]), [0.012, 0.028, 0.014], sk);
+    // the body, a barrel along the knuckles with a collar for the clutch, then the chuck and the bit
+    const along = (z: number) => xf([0, Y, z]).multiply(Z);
+    cyl(m('main'), along(0.03), 0.031, 0.031, 0.15, sk, 10);
+    cyl(m('main'), along(-0.05), 0.026, 0.031, 0.014, sk, 10);
+    cyl(m('trim'), along(0.112), 0.033, 0.033, 0.02, sk, 10);
+    cyl(m('chuck'), along(0.147), 0.022, 0.013, 0.05, sk, 8);
+    const bit = worn >= 3 ? 0.03 : DRILL.tip - 0.172;
+    cyl(m('chuck'), along(0.172 + bit / 2), 0.0042, 0.0042, bit, sk, 6);
+  },
+  spots: () => ({ tip: [0, DRILL.up, DRILL.tip] }),
+});
+
 reg({
   id: 'weldtorch',
   label: 'Welding torch',
