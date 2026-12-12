@@ -3,7 +3,7 @@ import { clamp, lerp, smoothstep, TAU } from '../core/math';
 import { ArmPose, curve, GripAim, Pose, rz } from './pose';
 import { ClipDef, stride, strideThrown } from './gait';
 import { flight, late, settle } from './weight';
-import { CAMERA, FIDDLE, MICROPHONE } from '../props';
+import { CAMERA, FIDDLE, MICROPHONE, TOBACCOPIPE } from '../props';
 
 /**
  * The clips an adventure or story game asks for beyond standing, walking and
@@ -2012,6 +2012,34 @@ export const STORY: Record<string, ClipDef> = {
       p.grip('R', { up: bow, fwd: d });
       p.fingers('R', 1);
     },
+  },
+
+  Smoke: {
+    label: 'Smoke a pipe',
+    group: 'Act',
+    duration: 6,
+    loop: true,
+    fn: (() => {
+      // a pipe by its stem in the right fist before the chest, the weight on one leg; it comes to the lips, a draw lifts
+      // the chest, it comes away, and the smoke is let out slowly with the head a little back
+      const lips = curve([[0, 0], [0.8, 0], [1.5, 1], [2.9, 1], [3.6, 0], [6, 0]]);
+      const OUT = TOBACCOPIPE + 0.004, D: V3 = [0.22, -0.42, 0.88], UP: V3 = [0.05, 0.85, 0.5];
+      return (p: Pose, t: number) => {
+        stand(p);
+        const m = clamp(lips(t), 0, 1), draw = pulse(t, 1.7, 2.3, 2.5, 2.9), out = pulse(t, 3.5, 4.0, 4.8, 5.5);
+        weigh(p, -0.4);
+        p.hips(-0.02, -0.03, 0, 0, -3, 0);
+        p.spine(1 - 2.5 * draw + 2 * out, -2, 0);
+        p.head(4 + 5 * m * (1 - draw) - 9 * out, 3 * m - 5 * out, 0);
+        p.arm('L', mixArm(REST, { raise: -64, swing: -10, elbow: 38, twist: -8 }, 0.6));
+        p.arm('R', { ...REST, shrug: 3 * m });
+        p.reach('R', { at: [0.14, 0.05, 0.29], point: 'grip', along: [-UP[0], UP[1], UP[2]], elbow: [0.7, -1, 0], roll: 10 });
+        const l = Math.hypot(D[0], D[1], D[2]) * p.size;
+        p.reachOver('R', { at: [(D[0] * OUT) / l, (D[1] * OUT) / l, (D[2] * OUT) / l], space: 'mouth', point: 'grip', along: [-D[0], -D[1], -D[2]], elbow: [1, -0.75, 0.2], roll: 0, mix: m });
+        p.grip('R', { up: 'mouth', free: UP, freed: 1 - smoothstep(0.4, 0.6, m), mix: 1 - smoothstep(0.02, 0.25, m) * (1 - smoothstep(0.75, 0.98, m)) });
+        p.fingers('R', 0.8).fingers('L', 0.5);
+      };
+    })(),
   },
 
   Knock: {

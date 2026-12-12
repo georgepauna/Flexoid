@@ -32,7 +32,7 @@ export { CHISEL } from './craft';
 export { collar, haft, PADDLE, WATERINGCAN } from './field';
 export { bound, PISTOL, RIFLE } from './arms';
 export { MAGNIFIER, SYRINGE } from './study';
-export { BINOCULARS, FIDDLE, HANDDRUM, SCALES } from './quest';
+export { BINOCULARS, FIDDLE, HANDDRUM, SCALES, TOBACCOPIPE } from './quest';
 export { CAMERA, MICROPHONE } from './tech';
 export { arrow, BOW } from './ranged';
 export { CRATE } from './loads';

@@ -769,3 +769,23 @@ reg({
     box(m('hair'), xf([H, 0.297, 0]), [0.0022, worn >= 3 ? 0.58 : 0.59, worn >= 3 ? 0.006 : 0.01], sk);
   },
 });
+
+/** The tobacco pipe: how far past the thumb the end of its mouthpiece is. */
+export const TOBACCOPIPE = 0.125;
+
+reg({
+  id: 'tobaccopipe',
+  label: 'Tobacco pipe',
+  about: 'A briar pipe to smoke, 22 cm long: the fist on its stem, the bowl under the little finger and open to the knuckles (+Z) with an ember in it, the stem out past the thumb to a dark mouthpiece 12.5 cm away (cold, and its rim chipped, when old). `Smoke`.',
+  kind: 'token',
+  ages: ['historic', 'modern'],
+  channels: { main: { label: 'Bowl & stem', color: '#6a3a22', kind: 'plastic' }, trim: { label: 'Mouthpiece', color: '#17130f', kind: 'plastic' }, glow: { label: 'Ember', color: '#ff8a3a', kind: 'glass' } },
+  grip: 'handle',
+  build({ m, sk, worn }) {
+    const up = xf([0, -0.07, 0], [90 * DEG, 0, 0], [1.3, 1.3, 1.3]), rim = worn >= 3 ? 0.019 : 0.024;
+    lathe(m('main'), [[0, -0.022], [0.014, -0.02], [0.019, -0.005], [0.019, rim - 0.004], [0.016, rim], [0.013, rim - 0.002], [0.012, 0.008], [0, 0.006]], up, sk, { cols: 12 });
+    if (worn < 3) lathe(m('glow'), [[0, 0.0145], [0.0125, 0.0125]], up, sk, { cols: 10 });
+    sweep(m('main'), [new Vector3(0, -0.055, -0.016), new Vector3(0, 0, -0.004), new Vector3(0, 0.09, 0)], (f) => 0.0062 - 0.002 * f, sk, { cols: 6 });
+    rod(m('trim'), sk, 0.0042, 0.086, TOBACCOPIPE, { flat: 0.7, segs: 6 });
+  },
+});
