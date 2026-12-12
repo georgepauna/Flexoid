@@ -3796,6 +3796,14 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     face: { brows: 'thin', mouth: 'neutral', lines: 'none' },
     parts: { hair: 'buzz', hat: { id: 'headband', colors: { main: '#f1efe8' } }, top: 'singlet', bottom: 'runshorts', boots: { id: 'sneakers', colors: { main: '#f1efe8', accent: '#e8b23a' } }, arms: 'watch' },
   },
+  // out past the break before the sun is up, and late for work again
+  Surfer: {
+    features: 'long',
+    build: 'athletic',
+    colors: { skin: '#c98f62', hair: '#c9a05a', eyes: '#3a6a7a' },
+    face: { brows: 'thin', mouth: 'smile', stubble: 'light' },
+    parts: { hair: 'long', top: 'wetsuit', bottom: 'wetsuit', neck: 'toothnecklace' },
+  },
   // lifts the anvil twice nightly, three times on Saturdays
   Strongman: {
     features: 'broad',

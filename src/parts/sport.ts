@@ -1,6 +1,6 @@
-import { smoothstep, TAU } from '../core/math';
+import { lerp, smoothstep, TAU } from '../core/math';
 import { themed } from './types';
-import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, LAYER, legCover, near, piping, ridge, rivets, seat, seatCover, skirt, skirtLines, strokes, torsoEase, trouserLegs, TRUNK } from './util';
+import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skirt, skirtLines, strokes, torsoEase, trouserLegs, TRUNK } from './util';
 import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, strapLine, torsoCover, vneck } from './tops';
 import { legLines, outer } from './bottoms';
 import { rings } from './modern';
@@ -242,4 +242,80 @@ registerPart({
     c.sides((side, sgn) => legLines(c, 'ink', c.tube('leg', side), sgn, () => U + 0.0006, ankle, { stack: false }));
   },
   covers: (c) => [seatCover(c, c.t.torso.m('belt')), ...legCover(tightsEnd(c))],
+});
+
+const WETSUIT = {
+  main: { label: 'Neoprene', color: '#1d2228', kind: 'plastic' },
+  panel: { label: 'Panels', color: '#2f6f9a', kind: 'plastic' },
+  trim: { label: 'Seals & knee pads', color: '#101215', kind: 'plastic' },
+  metal: { label: 'Zip', color: '#a9adb3', kind: 'metal' },
+  ink: INK,
+} as const;
+
+registerPart({
+  id: 'wetsuit',
+  slot: 'top',
+  label: 'Wetsuit',
+  about: 'The top of a full wetsuit, close as a skin: a chevron and the flanks in a second colour, the forearms too, a stand collar, and a zip down the spine with a long cord to pull it up by. A surfer, a diver, a lifeboat crew. Wear the wetsuit legs with it.',
+  walks: ['performer', 'traveller', 'labourer'],
+  tags: ['fitted', 'sleeves', 'onepiece'],
+  channels: WETSUIT,
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.top;
+    const fit: Fit = () => O;
+    const hem = t.m('hips', 0.012), neck: Line = () => t.m('neckBase', -0.004);
+    bodice(c, 'main', hem, neck, O);
+    // the flanks, and a chevron across the chest that runs into them
+    const pit = t.m('chest', 0.02);
+    for (const side of [0, Math.PI]) c.loft('panel', 'torso', { from: () => hem + 0.006 / L, to: () => pit, theta: [side - 0.42, side + 0.42], offset: O + 0.0012, rows: 16, cols: 8, lipStart: 0.001, lipEnd: 0.001 });
+    const vee = (th: number) => t.m('chest', -0.005) - (0.05 / L) * near(th, FRONT, 1.0);
+    if (!c.torn) c.loft('panel', 'torso', { from: vee, to: (th) => vee(th) + 0.034 / L, theta: [FRONT - 1.16, FRONT + 1.16], offset: O + 0.0012, rows: 2, cols: 24, lipStart: 0.001, lipEnd: 0.001 });
+    c.loft('trim', 'torso', { from: t.m('neckBase', -0.02), to: t.m('neckBase', 0.024), steps: 5, cols: 24, lipEnd: 0.003, offset: (k) => lerp(O + 0.001, 0.006, k) });
+    // the zip down the spine and its cord, which hangs to the small of the back
+    const z0 = t.m('waist', 0.0), z1 = t.m('neckBase', -0.022);
+    piping(c, 'metal', 'torso', (f) => [lerp(z0, z1, f), BACK], O + 0.0006, 0.0028, 16, 4);
+    strokes(c, 'ink', 'torso', O + 0.0007, [[z0, z1, BACK - 0.05, BACK - 0.04], [z0, z1, BACK + 0.05, BACK + 0.04]], { taper: false, width: 0.0013, n: 12 });
+    if (!c.ragged) piping(c, 'trim', 'torso', (f) => [lerp(z1 - 0.005 / L, z0 + 0.03 / L, f), BACK + 0.09 + 0.03 * Math.sin(f * 3)], O + 0.0022, (f) => (f > 0.86 ? 0.0055 : 0.0022), 10, 5);
+    // seams: round each shoulder to the armpit, and across the small of the back
+    for (const s of [1, -1]) strokes(c, 'ink', 'torso', O + 0.0007, [[t.m('neckBase', -0.03), pit, FRONT + s * 0.35, FRONT + s * 1.05], [t.m('neckBase', -0.03), pit, BACK - s * 0.4, BACK - s * 1.05]], { taper: false, width: 0.0015, n: 12 });
+    bodyLines(c, 'ink', fit, hem, { front: 0, armpit: false });
+    const wrist = arm.m('wrist', -0.004), sl = fitted(c, O, { tight: 0.001, slack: 0.002, folds: 0.0015 });
+    fittedSleeves(c, 'main', wrist, sl, { ink: 'ink', neck });
+    c.sides((side) => {
+      const tube = c.tube('arm', side), e = arm.m('elbow', 0.03);
+      c.loft('panel', tube, { from: e, to: wrist - 0.03 / AL, rows: 10, offset: (_k, th, tt) => sl(th, tt) + 0.001 });
+      strokes(c, 'ink', tube, (th, tt) => sl(th, tt) + 0.0016, [[e, e, 0, TAU]], { taper: false, width: 0.0014, n: 14 });
+    });
+    if (!c.ragged) cuffs(c, 'trim', wrist, sl(0, wrist) + 0.0004, 0.03, 0.002);
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.012), c.t.torso.m('neckBase', -0.02)), ...armCover(c.t.armL.m('wrist', -0.004))],
+});
+
+registerPart({
+  id: 'wetsuit',
+  slot: 'bottom',
+  label: 'Wetsuit legs',
+  about: 'The legs of the wetsuit: close to the ankle, the colour of the flanks carried down the outside of the thigh, a ribbed pad over each knee and a seal at each ankle.',
+  walks: ['performer', 'traveller', 'labourer'],
+  tags: ['trousers', 'onepiece', 'fitted'],
+  channels: WETSUIT,
+  build(c) {
+    const leg = c.t.legL, L = leg.length, U = LAYER.bottom;
+    seat(c, 'main', U);
+    const end = leg.m('ankle', -0.02), knee = leg.m('knee', 0.01), rows = finer(leg, knee, 26, 0.14);
+    const fit: Fit = () => U + 0.0004;
+    c.sides((side, sgn) => {
+      const tube = c.tube('leg', side), o = outer(sgn);
+      c.loft('main', tube, { from: 0, to: end, offset: U + 0.0004, lipEnd: 0.004, rows });
+      c.loft('panel', tube, { from: leg.m('hip', 0.03), to: leg.m('knee', -0.1), theta: [o - 0.5, o + 0.5], cols: 6, rows: 12, offset: U + 0.0015, lipEnd: 0.001 });
+      legLines(c, 'ink', tube, sgn, fit, end, { knee: false });
+      // the pad over the knee, ribbed across
+      if (!c.torn || sgn > 0) {
+        patch(c, 'trim', tube, leg.m('knee', -0.07), leg.m('knee', 0.065), FRONT - 0.8, FRONT + 0.8, U + 0.0008, 0.0035, 8);
+        strokes(c, 'ink', tube, U + 0.0046, [-0.035, -0.005, 0.03].map((d): [number, number, number, number] => [leg.m('knee', d), leg.m('knee', d), FRONT - 0.5, FRONT + 0.5]), { taper: false, width: 0.0014, n: 8 });
+      }
+      if (!c.ragged) band(c, 'trim', tube, end - 0.03 / L, end + 0.002 / L, U + 0.0008, 0.002);
+    });
+  },
+  covers: (c) => [seatCover(c, c.t.torso.m('belt', 0.035)), ...legCover(c.t.legL.m('ankle', -0.02))],
 });
