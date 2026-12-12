@@ -166,7 +166,7 @@ f.gesture('TalkLow');                 // talking from a chair, the hands over th
 
 `Lie` is `Sleep` awake: on the back with the eyes open and the head straight on its pillow, for one who is ill or resting and is talked with.
 
-The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. Two hundred and twenty-six things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
+The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. Two hundred and twenty-nine things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
 
 `Stir`, `Slice`, `Sweep`, `Wipe`, `Lever` and `Prune` are done at things that have a size of their own: a pot on a stove, a board on a table, a table top, the floor under a broom, the edge of a lid with the claw of a bar under it, two shoots of a hedge. A table is as high for a small cook as for a tall one, so these six are posed in metres where every other clip grows with the body, and `CLIP_INFO[name].world` says where the thing is:
 
@@ -280,7 +280,7 @@ coin.position.copy(two.pinchAt);                      // from the palm out to th
 
 #### The props
 
-Two hundred and twenty-six things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
+Two hundred and twenty-nine things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
 
 ```ts
 const broom = f.prop('broom');                 // a Group, made for this figure's hand, at its wear level
@@ -365,6 +365,9 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `plasmacutter` | a hand cutter of a later age: a block of a body with fins and a power cell, a head turned down, a short blade of light (`plasmacutter_glow`; out at `torn`) | fist on the grip, as the welding torch | `Weld` |
 | `wheelbarrow` | a wheelbarrow with a tub of earth (empty at `torn`): two shafts down to one wheel 1.27 m ahead, two legs that clear the ground while it is wheeled | a fist on each handle, 56 cm apart, 0.62 m up beside the hips | `Barrow` |
 | `bicycle` | a bicycle: a diamond frame, two spoked wheels 68 cm across, a saddle 0.95 m up, a chainwheel; its cranks are not drawn, the feet go round where they would be | sat on: a fist on each grip of its bar, 42 cm apart, 1.02 m up and half a metre ahead of the hips | `Cycle` |
+| `ladder` | a wooden ladder of nine rungs, 2.6 m long (one rung mended at `ragged`, one lost at `torn`) | on a shoulder: one rail on it with the fist round it, the other out beyond the shoulder | `CarryShoulder` |
+| `waxtablet` | a writing tablet of two wooden leaves hinged with thongs, dark wax in each with lines scratched in it | open on the left hand, as the clipboard | `TakeNotes` |
+| `stylus` | a bronze stylus: a point to scratch wax with, a flat end to smooth it | in the fingertips, point down | `TakeNotes`, with the `waxtablet` |
 | `bindle` | a bundle tied in a spotted cloth on the end of a stick (patched when worn) | fist on the stick before the collarbone, the bundle behind the shoulder | `CarryShoulder` |
 | `tongs` | a smith's tongs: two iron reins, a rivet and flat jaws 42 cm out, shut on a bar of hot iron (`tongs_glow`: hide it for bare tongs; gone at `torn`) | fist on the reins, the jaws out past the thumb | `Forge` (left hand) |
 | `minelamp` | a miner's safety lamp: a brass tank, the flame behind a short glass and three pillars (`minelamp_glow`), a tall ribbed bonnet of gauze, a ring on top; it hangs 31 cm from the fist | fist on the ring's grip, hanging | `CarryHung` |

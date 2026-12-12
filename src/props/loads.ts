@@ -127,6 +127,33 @@ reg({
 });
 
 reg({
+  id: 'ladder',
+  label: 'Ladder',
+  about: 'A wooden ladder of nine rungs, 2.6 m long, carried on a shoulder: one rail lies on the shoulder with the fist round it in front of the collarbone, as the `timber` does, and the other is out beyond the shoulder at the same height; rather more of it behind than before. Where it lies goes with the size of the body it is made for (`body`). `CarryShoulder`.',
+  kind: 'load',
+  channels: { main: { label: 'Rails', color: '#c2a06a', kind: 'plastic' }, rung: { label: 'Rungs', color: '#a8824e', kind: 'plastic' }, paint: { label: 'Marks', color: '#b8402e', kind: 'felt' } },
+  grip: 'handle',
+  build({ m, sk, hand, body: k, worn }) {
+    const { D, G, crest } = sackLines(k), W = 0.026 * hand, T = 0.05 * hand, LEN = 2.6, BACK = 1.4, OUT = 0.36;
+    // the frame the timber has: along the rail from the fist back over the shoulder, and level across to the other rail
+    const y = D(crest[0], crest[1] + T / 2 + 0.004, crest[2]).normalize(), x = y.clone().cross(new Vector3(0, 1, 0).transformDirection(G)).normalize(), z = x.clone().cross(y);
+    const at = new Matrix4().makeBasis(x, y, z), put = (p: [number, number, number], r?: [number, number, number]) => at.clone().multiply(xf(p, r));
+    const mid = BACK - LEN / 2;
+    for (const o of [0, -OUT]) {
+      box(m('main'), put([o, mid, 0]), [W, LEN, T], sk);
+      box(m('paint'), put([o, mid - LEN / 2 + 0.05, 0]), [W + 0.002, 0.1, T + 0.002], sk);
+    }
+    // nine rungs, 28 cm apart; a worn ladder has one mended with a batten, a torn one has lost one
+    for (let i = 0; i < 9; i++) {
+      const at = mid + (i - 4) * 0.28;
+      if (worn >= 3 && i === 6) continue;
+      if (worn >= 2 && i === 2) box(m('rung'), put([-OUT / 2, at, 0.006]), [OUT, 0.03, 0.012], sk);
+      else cyl(m('rung'), put([-OUT / 2, at, 0], [0, 0, 90 * DEG]), 0.013, 0.013, OUT + W, sk, 6);
+    }
+  },
+});
+
+reg({
   id: 'bindle',
   label: 'Bundle on a stick',
   about: 'All somebody owns, tied up in a cloth and carried on a stick over the shoulder: the fist round the stick in front of the collarbone, the stick back over the top of the shoulder along +Y and the bundle hanging from its end behind (a patch on the cloth when worn, the stick cracked when old). Where it lies goes with the size of the body it is made for (`body`). `CarryShoulder`.',

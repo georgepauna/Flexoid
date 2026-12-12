@@ -828,6 +828,50 @@ reg({
   },
 });
 
+reg({
+  id: 'waxtablet',
+  label: 'Wax tablet',
+  kind: 'writing',
+  about: 'A writing tablet of two wooden leaves hinged with thongs, each hollowed and filled with dark wax that a stylus scratches and smooths again: it lies open on the left hand as the clipboard does, the hand under its left leaf, for `TakeNotes` in an age before paper; the `stylus` goes with it.',
+  ages: ['ancient', 'historic'],
+  channels: { main: { label: 'Wood', color: '#9a7446', kind: 'plastic' }, face: { label: 'Wax', color: '#2f2a26', kind: 'plastic' }, lines: { label: 'Writing', color: '#b9a98a', kind: 'felt' }, cord: { label: 'Thongs', color: '#6a4a30', kind: 'leather' } },
+  grip: 'item',
+  build({ m, sk, hand, worn }) {
+    // where the clipboard is, the wax as far under the grip point as the board's paper: two leaves side by side, 2 mm between them
+    const z = -PALM * hand, f = z + 0.0084, W = 0.112, H = 0.17;
+    for (const s of [-1, 1]) {
+      const x = 0.05 + s * (W / 2 + 0.001);
+      box(m('main'), xf([x, 0.02, z + 0.0035]), [W, H, 0.007], sk);
+      for (const k of [-1, 1]) {
+        box(m('main'), xf([x + k * (W / 2 - 0.006), 0.02, z + 0.0055]), [0.012, H, 0.011], sk);
+        box(m('main'), xf([x, 0.02 + k * (H / 2 - 0.006), z + 0.0055]), [W - 0.02, 0.012, 0.011], sk);
+      }
+      box(m('face'), xf([x, 0.02, z + 0.0076]), [W - 0.022, H - 0.022, 0.0016], sk);
+      // lines scratched in the wax: the left leaf full, the right one half written (smoothed over when it is worn)
+      const n = s < 0 ? 6 : worn >= 2 ? 1 : 3;
+      written(m('lines'), sk, x, 0.02 + H / 2 - 0.03, W - 0.04, n, 0.02, f + 0.0003);
+    }
+    for (const y of [-0.035, 0.075]) cyl(m('cord'), xf([0.05, y, z + 0.008], [0, 0, 90 * DEG]), 0.0028, 0.0028, 0.022, sk, 5);
+  },
+});
+
+reg({
+  id: 'stylus',
+  label: 'Stylus',
+  kind: 'writing',
+  about: 'A bronze stylus in the fingertips, point down: a point to scratch wax with and a flat end to smooth it out again. `TakeNotes` with the `waxtablet`, and `Write`.',
+  ages: ['ancient', 'historic'],
+  channels: { main: { label: 'Bronze', color: '#a8813e', kind: 'metal' } },
+  grip: 'item',
+  pinch: true,
+  build({ m, sk }) {
+    rod(m('main'), sk, 0.0026, -0.02, 0.092, { segs: 6 });
+    rod(m('main'), sk, 0.0006, -0.035, -0.02, { r1: 0.0026, segs: 6 });
+    for (const y of [0.03, 0.036]) rod(m('main'), sk, 0.0036, y, y + 0.003, { segs: 6 });
+    box(m('main'), xf([0, 0.1, 0]), [0.011, 0.018, 0.0016], sk);
+  },
+});
+
 const KIND: Record<string, PropKind> = { broom: 'tool', spoon: 'tool', knife: 'tool', cloth: 'tool', pen: 'writing', board: 'writing', book: 'writing', sheet: 'writing', key: 'token', keys: 'token', wrench: 'tool', cup: 'vessel', slate: 'writing', hammer: 'tool', mallet: 'tool', spade: 'tool', prybar: 'tool', kettle: 'vessel', shears: 'tool', bucket: 'vessel', basket: 'load', lantern: 'light', sack: 'load', grainsack: 'load', datapad: 'device', pot: 'vessel', telescope: 'device', gauge: 'device', bottle: 'vessel', scanner: 'device', trivet: 'stand' };
 const AGES: Record<string, Theme[]> = { pen: ['modern', 'scifi', 'wasteland'], board: ['modern', 'scifi', 'wasteland'], wrench: ['modern', 'scifi', 'wasteland'], slate: ['historic'], prybar: ['historic', 'modern', 'scifi', 'wasteland'], datapad: ['scifi'], telescope: ['historic', 'wasteland'], gauge: ['modern', 'scifi', 'wasteland'], scanner: ['scifi'] };
 for (const def of DEFS.values()) (def.kind ??= KIND[def.id]), (def.ages ??= AGES[def.id]);
