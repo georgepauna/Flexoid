@@ -253,6 +253,29 @@ registerPart({
 });
 
 registerPart({
+  id: 'scrubcap',
+  slot: 'hat',
+  label: 'Scrub cap',
+  about: 'A close cloth cap that covers the hair to the brow and the nape, a little full at the back and tied there with two tapes: an operating theatre, a clean room, a kitchen that is inspected.',
+  walks: ['learned', 'labourer'],
+  themes: ['modern', 'scifi'],
+  channels: { main: { label: 'Cloth', color: '#4f9d98', kind: 'cloth' }, trim: { label: 'Band & tapes', color: '#42857f', kind: 'cloth' } },
+  hat: { hair: 'tuck', line: 0.72 },
+  build(c) {
+    const hs = c.d.hs, line = lineOf(c), low = (th: number) => line - 0.03 - 0.1 * near(th, BACK, 1.5), GAP = gapOf(c, line - 0.13);
+    // the cloth lies on the head in front and stands off it in a soft bag at the back
+    const out = (k: number, th: number) => GAP + 0.002 * hs + 0.014 * hs * near(th, BACK, 1.3) * Math.sin(Math.PI * Math.min(1, k * 1.2)) ** 0.8 + 0.0012 * hs * Math.sin(th * 9) * Math.sin(Math.PI * k);
+    dome(c, 'main', low, out, undefined, 36, 16);
+    piping(c, 'trim', 'head', (f) => [low(f * TAU) + 0.012, f * TAU], (th) => out(0.05, th) + 0.001 * hs, 0.0048 * hs, 36, 4);
+    // the tapes, tied at the back with their ends hanging (one of them gone from a torn cap)
+    for (const s of [1, -1]) {
+      if (c.torn && s < 0) continue;
+      piping(c, 'trim', 'head', (f) => [low(BACK) + 0.012 - 0.09 * f, BACK + s * (0.04 + 0.1 * f)], (th) => out(0.05, th) + 0.003 * hs, 0.003 * hs, 6, 3);
+    }
+  },
+});
+
+registerPart({
   id: 'blazer',
   slot: 'top',
   label: 'Blazer',
@@ -360,6 +383,41 @@ export function longCoat(c: Ctx, o: { length: number; flare: number; neck: Line;
   return { fit: () => O, shape, waist, sl };
 }
 export const coatCovers = (c: Ctx) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.03)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', -0.012))];
+
+registerPart({
+  id: 'surgeongown',
+  slot: 'top',
+  label: 'Surgical gown',
+  about: 'A plain gown to the shin that covers the whole front and closes down the back, tied at the nape and at the waist, with long sleeves into knitted cuffs: a surgeon, a scrub nurse, a vet, somebody who must not touch anything.',
+  walks: ['learned', 'labourer'],
+  themes: ['modern', 'scifi'],
+  tags: ['outer', 'skirted', 'sleeves'],
+  channels: { main: { label: 'Gown', color: '#4f9d98', kind: 'cloth' }, trim: { label: 'Neck binding & tapes', color: '#42857f', kind: 'cloth' }, cuff: { label: 'Cuffs', color: '#e9e6df', kind: 'knit' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, O = LAYER.outer - 0.004;
+    const neck: Line = (th) => t.m('neckBase', -0.002 - 0.012 * near(th, FRONT, 0.6));
+    const { fit, shape, waist, sl } = longCoat(c, { length: c.torn ? 0.4 : 0.64, flare: 0.06, neck, O });
+    collarTrim(c, 'trim', neck, O + 0.0005, 0.012);
+    // it laps over down the back, a hand to one side of the spine
+    const edge = BACK + 0.14;
+    ridge(c, 'main', 'torso', waist, neck(edge) - 0.01 / L, edge, 0.05, (_k, th, tt) => fit(th, tt), 0.0024, 30);
+    skirt(c, 'main', { ...shape, theta: [edge - 0.035, edge + 0.035], range: [0, 0.97], extra: 0.0026, lip: 0, cols: 2 });
+    // the tapes: round the waist to a bow at the back, and two ends at the nape (the bow gone from a ragged gown)
+    const w0 = waist + 0.012 / L;
+    band(c, 'trim', 'torso', w0, w0 + 0.014 / L, O + 0.0006, 0.002, { cols: 40 });
+    for (const s of [1, -1]) {
+      piping(c, 'trim', 'torso', (f) => [neck(BACK) - (0.004 + 0.07 * f) / L, BACK + s * (0.04 + 0.05 * f)], O + 0.003, 0.0024, 5, 4);
+      if (c.ragged) continue;
+      piping(c, 'trim', 'torso', (f) => [w0 + (0.007 + 0.03 * Math.sin(Math.PI * f)) / L, BACK + s * 0.16 * Math.sin(Math.PI * f * 0.5) * (f < 0.5 ? 1 : 2 - 2 * f) * 2], O + 0.004, 0.0026, 8, 4);
+      piping(c, 'trim', 'torso', (f) => [w0 + (0.006 - 0.07 * f) / L, BACK + s * (0.02 + 0.05 * f)], O + 0.0045, 0.0024, 5, 4);
+    }
+    bodyLines(c, 'ink', fit, waist + 0.03 / L, { front: 0 });
+    skirtLines(c, 'ink', shape, [FRONT + 1.5, FRONT - 1.5, FRONT + 0.4], [0.1, 0.9]);
+    const wrist = arm.m('wrist', -0.012);
+    cuffs(c, 'cuff', wrist, sl(0, wrist) - 0.001, 0.05, 0.004);
+  },
+  covers: coatCovers,
+});
 
 registerPart({
   id: 'raincoat',
