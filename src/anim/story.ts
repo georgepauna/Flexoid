@@ -1504,6 +1504,27 @@ export const STORY: Record<string, ClipDef> = {
     })(),
   },
 
+  Text: {
+    label: 'Write a message on a phone',
+    group: 'Talk',
+    duration: 4,
+    loop: true,
+    fn: (p, _t, u) => {
+      // a phone on the fingers before the chest and the head down over it: the thumb goes in a burst, stops while what
+      // came back is read, and goes again; the weight is on one leg, as it is for anybody who is somewhere else
+      stand(p);
+      const b = sin(u * TAU), tap = Math.max(0, sin(u * TAU * 10)) * pulse(u, 0.04, 0.1, 0.5, 0.56), read = pulse(u, 0.58, 0.68, 0.9, 0.98);
+      weigh(p, 0.4);
+      p.hips(0.004 * b, -0.02, 0, 0, 0, 0);
+      p.spine(6 + 0.6 * b, 0, 0);
+      p.head(27 - 4 * read, -4, 2 * b);
+      p.arm('R', { ...REST, shrug: 2, wrist: [-14, 0, 0] });
+      p.reach('R', { at: [0.03, 0.06, 0.27], elbow: [0.5, -1, 0], roll: 78 });
+      p.fingers('R', 0.3, 0.26, 0.25 + 0.35 * tap);
+      p.arm('L', { ...REST, raise: -66, elbow: 34 });
+    },
+  },
+
   Umbrella: {
     label: 'Under an umbrella',
     group: 'Act',

@@ -363,7 +363,7 @@ export type ClipName =
   | 'Wave' | 'Bow' | 'Talk' | 'TalkLow' | 'TalkClasped' | 'Listen' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Clap' | 'Salute' | 'ThumbsUp' | 'Beckon' | 'Halt' | 'Handshake' | 'HighFive' | 'Phone' | 'Argue' | 'Comfort' | 'Hug'
   | 'Dance' | 'Cheer' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Cry' | 'Facepalm' | 'Yawn' | 'Scared' | 'Shiver' | 'Tired' | 'Flex' | 'Taunt' | 'Defeat' | 'HandsUp'
   | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'PourOut' | 'OfferCup' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride' | 'GlovesOff'
-  | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Spyglass' | 'ReadGauge' | 'Swig' | 'Prune' | 'CarryHung' | 'CarryCrook' | 'SetDownPail' | 'TakeUpPail' | 'CarryShoulder' | 'CarryArms' | 'ShoulderSack' | 'SetDownSack' | 'TugSack' | 'HoldTorch' | 'Umbrella' | 'Strum' | 'WandCast' | 'Knock' | 'PressButton' | 'PullLever' | 'WarmHands' | 'Pray' | 'Shout' | 'Whisper' | 'Count' | 'Curtsy' | 'Whistle' | 'Attention' | 'Sneeze' | 'Cough' | 'Examine' | 'Inject' | 'BowDeep' | 'HandOnHeart' | 'Peek' | 'OpenDoor' | 'Hoe' | 'Mow' | 'Saw'
+  | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Fish' | 'Gather' | 'Water' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Spyglass' | 'ReadGauge' | 'Swig' | 'Prune' | 'CarryHung' | 'CarryCrook' | 'SetDownPail' | 'TakeUpPail' | 'CarryShoulder' | 'CarryArms' | 'ShoulderSack' | 'SetDownSack' | 'TugSack' | 'HoldTorch' | 'Umbrella' | 'Strum' | 'WandCast' | 'Knock' | 'PressButton' | 'PullLever' | 'WarmHands' | 'Pray' | 'Shout' | 'Whisper' | 'Count' | 'Curtsy' | 'Whistle' | 'Attention' | 'Sneeze' | 'Cough' | 'Examine' | 'Inject' | 'BowDeep' | 'HandOnHeart' | 'Peek' | 'OpenDoor' | 'Binoculars' | 'ReadCompass' | 'Text' | 'Hoe' | 'Mow' | 'Saw'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck' | 'Tackle' | 'ShieldGuard' | 'ShieldBlock' | 'SpearThrust'
   | 'Cast' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'FireRifle' | 'Reload' | 'Channel' | 'Summon'
   | 'DrawSword' | 'SheatheSword' | 'DrawDagger' | 'SheatheDagger' | 'DrawPistol' | 'HolsterPistol' | 'DrawBack' | 'SheatheBack' | 'BeltTake' | 'BeltPut'
@@ -429,6 +429,9 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   ReadGauge: { R: of('gauge', handle('hand gauge, meter or scanner, by its grip: the dial or the screen 11 cm out past the thumb, its face to the reader'), 'scanner') },
   Examine: { R: of('magnifier', handle('magnifying glass, or a vial or a flask held up to the light: what is looked at 10 cm out past the thumb and turned to the eye'), 'testtube', 'labflask', 'potion', 'medbottle') },
   Inject: { R: of('syringe', handle('syringe: its needle 12 cm out past the thumb, into the other upper arm')) },
+  Binoculars: { R: of('binoculars', handle('binoculars, round the right barrel: the eyepieces 7 cm out past the thumb, the other barrel 11 cm to the left')), L: second('binoculars, round the left barrel') },
+  ReadCompass: { R: of('compass', item('compass, flat on the open palm before the belly: its face up')) },
+  Text: { R: of('phone', item('phone, lying along the fingers of the open hand before the chest, its screen up to the face')) },
   Spyglass: { R: of('telescope', handle('hand telescope, round its barrel: the eyepiece 16 cm out past the thumb, the big glass the other way')) },
   Pour: { R: of('kettle', handle('kettle or teapot, hung from the fist by the handle over its top: it hangs down the forearm, its spout out past the thumb')), L: of('cup', handle('cup, held round and upright')) },
   PourOut: { R: of('kettle', handle('kettle or teapot, hung from the fist by the handle over its top, as in `Pour`: tipped over a cup that stands on a table or is held out by somebody else (`ClipInfo.world`)')) },
@@ -497,8 +500,8 @@ DEFS.OfferCup.world = PLACED.OfferCup();
 DEFS.CarryArms.borne = SACK_BORNE;
 DEFS.CarryCrook.borne = BASKET_BORNE;
 // and two are posed to things of their own size that are in the hands, with no place in the world to name
-for (const name of ['Dig', 'Pour', 'CarryHung', 'CarryCrook', 'Spyglass', 'Swig', 'CarryArms'] as const) DEFS[name].sized = true;
-for (const name of ['Spyglass', 'Facepalm'] as const) DEFS[name].toEye = true;
+for (const name of ['Dig', 'Pour', 'CarryHung', 'CarryCrook', 'Spyglass', 'Binoculars', 'Swig', 'CarryArms'] as const) DEFS[name].sized = true;
+for (const name of ['Spyglass', 'Binoculars', 'Facepalm'] as const) DEFS[name].toEye = true;
 
 const mark = (kind: MarkKind, bone: BoneName) => (...at: number[]): ClipMark[] => at.map((t) => ({ t, kind, bone }));
 const stepL = mark('step', 'LeftFoot');
@@ -598,6 +601,8 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   ReadGauge: [reach(1.1, 3.05)], // the gauge is up where it measures; and before the eyes, where it is read
   Examine: [reach(0.95)], // the thing is before the eye, until 4.2
   Inject: [reach(1.45)], // the needle is in, until 2.75
+  Binoculars: [reach(0.95)], // the glasses are at the eyes: what they show begins here, and ends at 4.4
+  ReadCompass: [reach(0.7)],
   Swig: [reach(0.9)], // the mouth of the bottle is at the lips, until 2.3
   SetDownPail: [release(PAIL.leave)], // its foot is on the ground and the hand comes off the bail
   TakeUpPail: [reach(PAIL.take)], // the fist closes on the bail of the pail that stands there
@@ -663,7 +668,7 @@ const GESTURES: [ClipName, GesturePart][] = [
   // the trunk goes with the arm that draws: the hand is on the hilt whatever the gait under it does with the body
   ...over('upper', 'DrawSword', 'SheatheSword', 'DrawDagger', 'SheatheDagger', 'DrawPistol', 'HolsterPistol', 'DrawBack', 'SheatheBack', 'BeltTake', 'BeltPut', 'SlateTake', 'SlatePut'),
   // and with the arm that has a glass at the eye or a bottle at the lips: the back and the head go with it, and the thing stays where they have it
-  ...over('upper', 'Spyglass', 'ReadGauge', 'Swig', 'Examine'),
+  ...over('upper', 'Spyglass', 'ReadGauge', 'Swig', 'Examine', 'Binoculars', 'ReadCompass'),
   // and with the arm that goes into a pocket or a bag; what was taken out is held up in one hand as the walk goes on
   ...over('upper', 'PocketTake', 'PocketPut', 'BackPocketTake', 'BackPocketPut', 'BreastPocketTake', 'BreastPocketPut', 'CoatPocketTake', 'CoatPocketPut', 'PouchTake', 'PouchPut', 'BagTake', 'BagPut', 'PackTake', 'PackPut'),
   ...over('both', 'CarryArms', 'Talk', 'TalkLow', 'TalkClasped', 'Listen', 'Argue', 'Shrug', 'Clap', 'Phone', 'Cheer', 'Think', 'Angry', 'Yawn', 'Taunt', 'Flex', 'Scared', 'Cry', 'Eat', 'Read', 'Throw', 'Catch', 'Guard', 'Block', 'AimPistol', 'FirePistol', 'TakeNotes', 'GlovesOff'),

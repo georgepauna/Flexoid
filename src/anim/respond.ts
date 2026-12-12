@@ -130,7 +130,8 @@ const ROWS: Record<ClipName, Row[]> = {
   PourOut: at(CUP.apart, join('OfferCup', -0.15)),
   OfferCup: at(CUP.apart, join('PourOut', 0.15)),
   // whoever stands by wants to know at what: once the glass is at the eye they look out the same way
-  Examine: [], Inject: [],
+  Examine: [], Inject: [], ReadCompass: [], Text: [],
+  Binoculars: at(TALK, answer('LookAround', 1.2)),
   ReadGauge: [], // a reading is the reader's own business
   Spyglass: at(TALK, answer('LookAround', 1.2)),
 

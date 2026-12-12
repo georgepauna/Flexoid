@@ -4,7 +4,7 @@ import { curve, Pose } from './pose';
 import { ClipDef, ClipPlace, Workplace } from './gait';
 import { mix3, mixArm, pulse, REST, stand, V3, weigh } from './story';
 import { SLUNG } from '../hold';
-import { BOTTLE, GAUGE, GRAINSACK, MAGNIFIER, SYRINGE, TELESCOPE } from '../props';
+import { BINOCULARS, BOTTLE, GAUGE, GRAINSACK, MAGNIFIER, SYRINGE, TELESCOPE } from '../props';
 import { late, settle } from './weight';
 
 /**
@@ -747,6 +747,66 @@ export const CHORES: Record<string, ClipDef> = {
         // (a reach has its x out to the hand's own side, a grip to the body's left)
         p.grip('R', { up: [-DIR[0], DIR[1], DIR[2]], mix: smoothstep(0.2, 0.8, r) });
         p.fingers('R', 0.9);
+      };
+    })(),
+  },
+
+  Binoculars: {
+    label: 'Look through binoculars',
+    group: 'Act',
+    duration: 5.6,
+    loop: false,
+    fn: (() => {
+      // field glasses in the right fist; the left comes to its barrel as they go up to the eyes, the elbows out. A long look,
+      // leant into, then the whole trunk goes slowly round along the far line and stops; they come down and the arms let go
+      const up = curve([[0, 0], [0.25, 0], [0.95, 1], [4.4, 1], [5.2, 0], [5.6, 0]]);
+      const aim = curve([[0, 0], [1.6, 0], [3.2, 16], [4.4, 16], [5.3, 0], [5.6, 0]]);
+      const chest = late(aim, 0.07), head = late(aim, 0.13);
+      const lean = curve([[0, 0], [0.4, 0], [1.1, 1], [4.3, 1], [5.1, 0], [5.6, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        // the fists before the eyes: the eyepieces stop a finger short of them, or at the lenses of what is worn before them
+        const OUT = BINOCULARS.eye + Math.max(0.012, p.beforeEye() + 0.002);
+        const v = clamp(up(t), 0, 1), l = lean(t), arrive = settle(t - 0.95, 2.6, 6);
+        p.headLevel = v;
+        p.hips(0, -0.03 - 0.006 * l, -0.025 * l, 1.5 * l, 0.26 * aim(t), 0);
+        weigh(p, 0.02 * aim(t - 0.04));
+        p.spine(8 * l, 0.36 * chest(t), 0);
+        p.head(-8 * l - 2 * v, 0.38 * head(t), 0);
+        // (each fist is round a barrel, and a barrel is further out than the eyepiece that is stepped in from it)
+        for (const side of ['R', 'L'] as const) {
+          p.arm(side, { ...REST, shrug: 6 * v + 3 * arrive });
+          p.reach(side, { at: [BINOCULARS.inset / p.size, 0, OUT / p.size], space: 'eye', point: 'grip', elbow: [1, -0.3 + 0.1 * arrive, 0.2], roll: 20, mix: v });
+          p.fingers(side, 0.62).hand(side, 1, 0, 0.35);
+        }
+        // (their +Z is down when they are level: that is what puts the other barrel, at their +X, to the left)
+        p.grip('R', { up: 'eye', face: BINOCULARS.face, fwd: [0, -1, 0], mix: smoothstep(0.2, 0.8, v) });
+      };
+    })(),
+  },
+
+  ReadCompass: {
+    label: 'Read a compass',
+    group: 'Act',
+    duration: 5,
+    loop: false,
+    fn: (() => {
+      // the compass comes up on the open palm before the belly and the head goes down to it; the whole body turns a little
+      // one way and back the other until the needle sits, then the head comes up along the heading and the hand goes down
+      const up = curve([[0, 0], [0.7, 1], [4.0, 1], [4.7, 0], [5, 0]]);
+      const turn = curve([[0, 0], [1.0, 0], [1.9, -9], [2.9, 7], [3.5, 4], [4.4, 4], [5, 0]]);
+      const chest = late(turn, 0.07);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = clamp(up(t), 0, 1), look = pulse(t, 0.3, 0.8, 3.4, 3.8), ahead = pulse(t, 3.6, 4.0, 4.4, 4.8);
+        p.hips(0, -0.025, 0, 0, 0.3 * turn(t), 0);
+        weigh(p, 0.02 * turn(t));
+        p.spine(5 * look, 0.4 * chest(t), 0);
+        p.head(24 * look - 4 * ahead, 0.3 * chest(t) + 6 * ahead, 0);
+        p.arm('R', { ...REST, wrist: [-8 * v, 0, 0] });
+        p.reach('R', { at: [0.07, -0.1, 0.3], elbow: [0.3, -1, 0], roll: 80, mix: v });
+        p.fingers('R', lerp(0.45, 0.14, v));
+        p.arm('L', mixArm(REST, { raise: -64, swing: -8, elbow: 30, twist: -6 }, v));
       };
     })(),
   },

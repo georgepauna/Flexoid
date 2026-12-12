@@ -897,7 +897,7 @@ describe('things in hands', () => {
     f.setPart('glasses', null);
     expect(hand(f.getClip('Spyglass'))).toEqual(hand(bare));
     // the palm of `Facepalm` comes down on the glasses and not through them: as much further from the face as they stand before it
-    expect(Flexoid.animations.filter((name) => CLIP_INFO[name].toEye)).toEqual(['Facepalm', 'Spyglass']);
+    expect(Flexoid.animations.filter((name) => CLIP_INFO[name].toEye)).toEqual(['Facepalm', 'Spyglass', 'Binoculars']);
     const palm = (parts: FlexoidConfig['parts']) => {
       const g = new Flexoid({ parts });
       g.play('Facepalm', { fade: 0 });
@@ -2018,7 +2018,7 @@ describe('gestures over a gait', () => {
 
   it('names the clips whose arms and head read over a gait, and which of them', () => {
     const named = Flexoid.animations.filter((n) => CLIP_INFO[n].gesture);
-    expect(named.length).toBe(78);
+    expect(named.length).toBe(80);
     for (const n of named) {
       expect(PARTS, n).toContain(CLIP_INFO[n].gesture);
       expect(CLIP_INFO[n].speed, `${n}: a gait is what is under a gesture, not one`).toBeUndefined();

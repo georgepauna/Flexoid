@@ -261,3 +261,62 @@ reg({
     for (const k of tails) strip(k === 0 ? m('paint') : m('main'), k * (W / 3) - W / 6 + 0.012, k * (W / 3) + W / 6 - 0.012, y0 - 0.14, y0);
   },
 });
+
+/** The binoculars: how far past the grip the eyepieces end, how far in from the barrel that is held the eyepiece of that side is, and where the middle of that eyepiece is (what `Binoculars` puts to the eye). */
+export const BINOCULARS = { eye: 0.066, inset: 0.022, face: [0.022, 0.066, 0] as [number, number, number] };
+
+reg({
+  id: 'binoculars',
+  label: 'Binoculars',
+  about: 'Field glasses of the old stepped kind: two wide barrels 11 cm apart with the big glasses at their far ends, the eyepieces set in towards each other, a bridge with a focus wheel between. The right fist is round the right barrel, the eyepieces 7 cm out past the thumb (+Y), the other barrel at +X and the bridge on the side of -Z, which is up when they are level. `Binoculars` brings them to the eyes in both hands.',
+  kind: 'tool',
+  ages: ['historic', 'modern', 'scifi', 'wasteland'],
+  channels: { main: { label: 'Body', color: '#2b2e33', kind: 'metal' }, wrap: { label: 'Grips', color: '#3a2a1e', kind: 'leather' }, trim: { label: 'Rings & wheel', color: '#8d9399', kind: 'metal' }, glass: { label: 'Glass', color: '#9fd0da', kind: 'glass' } },
+  grip: 'handle',
+  wide: true,
+  build({ m, sk, worn }) {
+    const E = BINOCULARS.eye, IN = BINOCULARS.inset, W = 0.11;
+    for (const s of [0, 1]) {
+      const x = s * W, ex = s ? W - IN : IN;
+      // the barrel that is held, the step in to the eyepiece, and the eyepiece with its cup
+      lathe(m('main'), [[0.024, -0.092], [0.029, -0.09], [0.029, -0.078], [0.027, -0.074], [0.027, -0.004], [0.024, 0.002], [0, 0.004]], xf([x, 0, 0]), sk, { cols: 12 });
+      box(m('main'), xf([(x + ex) / 2, 0.004, 0]), [IN + 0.03, 0.016, 0.036], sk);
+      lathe(m('main'), [[0.019, 0.008], [0.017, 0.012], [0.015, E - 0.02], [0.0185, E - 0.016], [0.0185, E], [0.012, E]], xf([ex, 0, 0]), sk, { cols: 10 });
+      lathe(m('trim'), [[0.0292, -0.08], [0.0308, -0.079], [0.0308, -0.073], [0.0275, -0.072]], xf([x, 0, 0]), sk, { cols: 12 });
+      if (worn < 3) lathe(m('wrap'), [[0.0272, -0.066], [0.0286, -0.064], [0.0286, -0.012], [0.0272, -0.01]], xf([x, 0, 0]), sk, { cols: 12 });
+      // (one big glass is gone from a pair that has been through too much)
+      if (!(worn >= 3 && s)) cyl(m('glass'), xf([x, -0.088, 0]), 0.0245, 0.0245, 0.002, sk, 12);
+      cyl(m('glass'), xf([ex, E - 0.003, 0]), 0.012, 0.012, 0.002, sk, 10);
+    }
+    // the bridge between the two, the hinge pin through it and the wheel that focuses them
+    // (on the side that is up when they are at the eyes: -Z)
+    box(m('main'), xf([W / 2, -0.03, -0.004]), [W - 0.05, 0.02, 0.012], sk);
+    cyl(m('trim'), xf([W / 2, -0.02, -0.006]), 0.006, 0.006, 0.07, sk, 8);
+    cyl(m('trim'), xf([W / 2, 0.022, -0.006]), 0.011, 0.011, 0.014, sk, 10);
+  },
+});
+
+reg({
+  id: 'compass',
+  label: 'Compass',
+  about: 'A brass pocket compass 6 cm across with its lid stood open, a needle over a marked card under the glass: it lies flat on the open palm, its face up. `ReadCompass` turns the body until the needle sits.',
+  kind: 'tool',
+  ages: ['historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Case', color: '#b98a35', kind: 'metal' }, face: { label: 'Card', color: '#ece4cf' }, lines: { label: 'Marks', color: '#1d1a17' }, needle: { label: 'Needle', color: '#b8322a', kind: 'metal' }, glass: { label: 'Glass', color: '#cfe0e0', kind: 'glass', opacity: 0.3 } },
+  grip: 'item',
+  build({ m, sk, worn }) {
+    // (a drum whose face is to +Z, out of the palm: the lathes are turned about that line)
+    const D = xf([0.012, 0, -0.006], [90 * DEG, 0, 0]), R = 0.03, put = (p: [number, number, number], r: [number, number, number] = [0, 0, 0]) => D.clone().multiply(xf(p, r));
+    lathe(m('main'), [[0, 0], [R - 0.002, 0], [R, 0.002], [R, 0.014], [R - 0.003, 0.0155], [R - 0.003, 0.006], [0, 0.006]], D, sk, { cols: 14 });
+    cyl(m('face'), put([0, 0.0066, 0]), R - 0.0035, R - 0.0035, 0.001, sk, 14);
+    for (let i = 0; i < 8; i++) box(m('lines'), put([0, 0.0074, 0], [0, (i * TAU) / 8, 0]).multiply(xf([R - 0.008, 0, 0])), [i % 2 ? 0.004 : 0.007, 0.0006, 0.0014], sk);
+    // the needle: off north in one that has been knocked about
+    box(m('needle'), put([0, 0.0092, 0], [0, worn >= 2 ? 0.9 : 0.35, 0]), [0.004, 0.0008, 0.04], sk);
+    cyl(m('main'), put([0, 0.0094, 0]), 0.003, 0.003, 0.002, sk, 6);
+    if (worn < 3) cyl(m('glass'), put([0, 0.0135, 0]), R - 0.0035, R - 0.0035, 0.0008, sk, 14);
+    // the lid, stood open on its hinge at the side away from the wrist, and the ring it hangs by
+    cyl(m('main'), put([R + 0.0035, 0.014 + R, 0], [0, 0, 90 * DEG]), R, R, 0.003, sk, 14);
+    cyl(m('main'), put([R + 0.001, 0.014, 0], [90 * DEG, 0, 0]), 0.003, 0.003, 0.03, sk, 6);
+    sweep(m('main'), Array.from({ length: 10 }, (_, i) => new Vector3(-R - 0.008 + 0.008 * Math.cos((i / 10) * TAU), 0.008, 0.008 * Math.sin((i / 10) * TAU)).applyMatrix4(D)), 0.0014, sk, { closed: true, cols: 4 });
+  },
+});
