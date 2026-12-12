@@ -354,6 +354,30 @@ registerPart({
   },
 });
 
+registerPart({
+  id: 'chain',
+  slot: 'belt',
+  label: 'Chain belt',
+  about: 'A length of heavy chain slung low on one hip and shut with a padlock, its loose end hanging beside it: a raider, a punk, a cultist of the wastes, a prisoner who kept what held him.',
+  walks: ['rogue', 'labourer', 'performer'],
+  channels: { main: { label: 'Chain', color: '#8f9296', kind: 'metal' }, lock: { label: 'Padlock', color: '#b08a3a', kind: 'metal' } },
+  build(c) {
+    // a length of chain slung low on one hip and shut with a padlock, its loose end hanging beside it
+    const at = belt(c, 'main', { y: c.d.hipY + 0.065, width: 0.007, thick: 0.003, drop: 0.03, dropAt: 0 });
+    for (let i = 0; i < 36; i++) {
+      const a = at((i * TAU) / 36, 0.002);
+      ringOn(c.m('main'), a, 0.0155, 0.0034, hipSkin(c, a.p), i % 2 ? 0.22 : 0.66);
+    }
+    const b = at(FRONT, 0, -0.016), sk = hipSkin(c, b.p);
+    slab(c.m('lock'), b, Y, 0.03, 0.03, 0.009, sk, { square: 0.6, rows: 6, cols: 10 });
+    ringOn(c.m('lock'), at(FRONT, 0.003, 0.004), 0.009, 0.0028, sk, 1.2);
+    for (let j = 1; j <= 4; j++) {
+      const a = at(FRONT + 0.3, 0.002, -j * 0.021);
+      ringOn(c.m('main'), a, 0.008, 0.0032, hipSkin(c, a.p), j % 2 ? 1.8 : 0.5);
+    }
+  },
+});
+
 // ---- harnesses ---------------------------------------------------------------------
 
 /** A loop slung from one shoulder to the far side of the body. Returns a locator along it. */

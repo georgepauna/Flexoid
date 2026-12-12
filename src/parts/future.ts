@@ -1,10 +1,10 @@
 import { Matrix4, Vector3 } from 'three';
-import { DEG, lerp, smoothstep, TAU } from '../core/math';
+import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ball } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { themed } from './types';
 import { BACK, band, FRONT, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, skirt, skirtLines, SkirtOpts, strokes, torsoEase, underBriefs, underBriefsCovers } from './util';
-import { armCover, bodice, bodyLines, bustLines, Fit, fitted, fittedSleeves, Line, neckline, strapLine, torsoCover, vneck } from './tops';
+import { armCover, bodice, bodyLines, bustLines, collarTrim, Fit, fitted, fittedSleeves, Line, neckline, strapLine, torsoCover, vneck } from './tops';
 import { dome, gapOf, lineOf } from './hats';
 import { hairOffsetAt, onHead } from './hair';
 import { Gap } from './gear';
@@ -885,7 +885,101 @@ registerPart({
   covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.035), c.t.torso.m('collar', -0.03)), ...armCover(c.t.armL.m('wrist', -0.01))],
 });
 
+registerPart({
+  id: 'housegown',
+  slot: 'top',
+  label: 'Great-collared gown',
+  about: 'A close gown to the floor with a deep narrow neck, long sleeves, a girdle of plate with a lit stone, and a great ribbed collar that stands up and out behind the head like a fan: the heir of a great house, a regent, a guest nobody dares to seat low.',
+  walks: ['gentry', 'performer'],
+  frame: 'feminine',
+  tags: ['outer', 'skirted', 'sleeves', 'lowneck'],
+  channels: { main: { label: 'Gown', color: '#5a1f2a' }, trim: { label: 'Collar & edging', color: '#d9c48a' }, plate: { label: 'Girdle', color: '#b89a52', kind: 'metal' }, glow: { ...GLOW, label: 'Stone', color: '#7fe0ff' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, O = LAYER.outer - 0.006;
+    const fit: Fit = () => O;
+    const neck = vneck(c, 0.12, 0.42), waist = t.m('waist', -0.03);
+    underBriefs(c, 'main');
+    bodice(c, 'main', waist, neck, O);
+    collarTrim(c, 'trim', neck, O + 0.0006, 0.012);
+    bustLines(c, 'ink', fit, { under: false });
+    const shape: SkirtOpts = { top: t.sOf(waist), hem: c.torn ? 0.2 : 0.04, offset: O, flare: 0.16, pleats: 6, pleatDepth: 0.02, cols: 48, rows: 16, clear: 0.034, seat: 0.09, bloom: 0.004, hemFn: c.ragged ? (th) => 0.04 * Math.abs(Math.sin(th * 2.5)) : undefined, ...OWN_THIGH };
+    skirt(c, 'main', shape);
+    skirtLines(c, 'ink', shape, pleatLines(shape), [0.15, 0.94]);
+    if (!c.ragged) skirt(c, 'trim', { ...shape, range: [0.955, 1], extra: 0.0016, lip: 0.002 });
+    // the great collar: it stands behind the head and spreads past the shoulders, ribbed like a fan (broken short when torn)
+    const H = c.torn ? 0.08 : 0.23, SPAN = 0.75;
+    const foot: Line = (th) => neck(th) - 0.012 / L, top: Line = (th) => t.m('neckBase', 0.02 + H * Math.pow(near(th, BACK, 2.1), 0.6));
+    const out = (k: number, th: number) => O + 0.003 + (0.03 + 0.13 * near(th, BACK, 2.3)) * k * k;
+    c.loft('trim', 'torso', { from: foot, to: top, theta: [FRONT + SPAN, FRONT + TAU - SPAN], steps: 8, cols: 36, lipEnd: 0.005, offset: out });
+    const rib: Fit = (th, tt) => out(clamp((tt - foot(th)) / (top(th) - foot(th)), 0, 1), th) + 0.0012;
+    for (let i = -3; i <= 3; i++) strokes(c, 'ink', 'torso', rib, [[foot(BACK + i * 0.38) + 0.03 / L, top(BACK + i * 0.38) - 0.012 / L, BACK + i * 0.38, BACK + i * 0.38]], { taper: false, width: 0.0016, n: 8 });
+    band(c, 'plate', 'torso', t.m('waist', -0.05), t.m('waist', -0.012), O + 0.004, 0.003);
+    rivets(c, 'glow', 'torso', t.m('waist', -0.031), [FRONT], O + 0.009, c.torn ? 0.006 : 0.012);
+    const sl = fitted(c, O - 0.003, { tight: 0.005, slack: 0.006 });
+    fittedSleeves(c, 'main', arm.m('wrist', 0.01), sl, { ink: 'ink', neck, lip: 0.005 });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('chest', 0)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', 0.01))],
+});
+
+registerPart({
+  id: 'cultrobe',
+  slot: 'top',
+  label: 'Scrap-cult robe',
+  about: 'A long rough robe with wide sleeves and a frayed hem, a stripe of paint daubed down its front, a rope round the waist, and plates of scrap metal riveted on over the breast and one arm: a preacher of the wastes, a keeper of dead machines, the one who rings the bell at the reactor.',
+  walks: ['learned', 'rogue', 'traveller'],
+  themes: ['wasteland', 'scifi'],
+  tags: ['outer', 'skirted', 'thicksleeves'],
+  channels: { main: { label: 'Robe', color: '#6a2f24' }, paint: { label: 'Painted stripe', color: '#d9cfae' }, rope: { label: 'Rope', color: '#a08a5a' }, plate: { label: 'Scrap plates', color: '#7d7f80', kind: 'metal' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, arm = c.t.armL, AL = arm.length, O = LAYER.outer - 0.004;
+    const neck = vneck(c, 0.06, 0.6), waist = t.m('waist', -0.03);
+    underBriefs(c, 'main');
+    bodice(c, 'main', waist, neck, O);
+    collarTrim(c, 'main', neck, O + 0.0008, 0.02);
+    const fray = (th: number) => (c.torn ? 0.07 : 0.035) * Math.abs(Math.sin(th * 3.5)) + 0.012 * Math.abs(Math.sin(th * 11));
+    const shape: SkirtOpts = { top: t.sOf(waist), hem: 0.12, offset: O, flare: 0.2, pleats: 5, pleatDepth: 0.022, cols: 48, rows: 16, clear: 0.034, seat: 0.09, bloom: 0.004, hemFn: fray, ...OWN_THIGH };
+    skirt(c, 'main', shape);
+    skirtLines(c, 'ink', shape, pleatLines(shape), [0.15, 0.9]);
+    const SW = TAU / 48;
+    // the stripe: daubed on down the front, and worn away with the robe
+    if (!c.torn) {
+      bodice(c, 'paint', waist, neck, O + 0.0012, [FRONT - 0.1, FRONT + 0.1], 16, 4);
+      skirt(c, 'paint', { ...shape, theta: [FRONT - SW, FRONT + SW], range: [0, c.ragged ? 0.55 : 0.85], extra: 0.0016, lip: 0, cols: 2 });
+    }
+    band(c, 'rope', 'torso', t.m('waist', -0.04), t.m('waist', -0.015), O + 0.005, 0.006);
+    skirt(c, 'rope', { ...shape, theta: [0.3, 0.3 + 2 * SW], range: [0, 0.34], extra: 0.006, lip: 0.003, cols: 2, pleats: 0 });
+    // the scrap: a plate over the breast, held by four rivets
+    c.loft('plate', 'torso', { from: t.m('chest', -0.07), to: t.m('chest', 0.035), theta: [FRONT - 0.42, FRONT + 0.42], steps: 3, cols: 8, lipStart: 0.004, lipEnd: 0.004, offset: O + 0.005 });
+    for (const y of [-0.055, 0.02]) rivets(c, 'ink', 'torso', t.m('chest', y), [FRONT - 0.36, FRONT + 0.36], O + 0.0095, 0.004);
+    // sleeves that widen to the wrist
+    const end = arm.m('wrist', -0.01), el = arm.m('elbow');
+    const bell: Fit = (th, tt) => { const k = smoothstep(el - 0.06 / AL, end, tt); return O - 0.002 + 0.01 * k + 0.03 * Math.pow(k, 1.6) * Math.pow(near(th, 270 * DEG, 1.5), 1.3); };
+    fittedSleeves(c, 'main', end, bell, { ink: 'ink', neck, lip: 0.008 });
+    if (!c.torn) band(c, 'plate', c.tube('arm', 'L'), el - 0.2 / AL, el - 0.09 / AL, 0, 0, { offset: (_k, th, tt) => bell(th, tt) + 0.004, steps: 2 });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('chest', 0.03)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', -0.01))],
+});
+
 export const FUTURE_PRESETS: Record<string, FlexoidConfig> = {
+  // was taught to count in ships
+  Heiress: {
+    features: 'fine',
+    build: 'slight',
+    body: { height: 1.74, bust: 0.4, shoulders: 0.94, waist: 0.88, hips: 0.98, arms: 1.0, legs: 1.03 },
+    colors: { skin: '#c99a76', hair: '#17131a', eyes: '#5a7a8a' },
+    face: { lashes: 'full', brows: 'thin', mouth: 'neutral', lines: 'none' },
+    parts: { hair: 'bun', ears: 'drop', top: 'housegown', bottom: 'briefs', boots: 'heels', neck: 'choker' },
+  },
+  // rings the bell at the reactor, and has never asked what answers
+  Bellringer: {
+    features: 'lean',
+    age: 'elder',
+    body: { height: 1.8, shoulders: 0.96, waist: 0.94, arms: 1.02, legs: 1.0 },
+    colors: { skin: '#b08a6a', hair: '#8a8780', eyes: '#3a3a30' },
+    face: { brows: 'thick', mouth: 'frown', lines: 'heavy' },
+    condition: 'ragged',
+    parts: { hair: 'balding', beard: 'full', top: 'cultrobe', bottom: 'briefs', boots: 'wrapped', belt: 'chain', neck: 'amulet', arms: 'wraps' },
+  },
   // six weeks out of the academy, and the watch is hers tonight
   Ensign: {
     features: 'fine',
