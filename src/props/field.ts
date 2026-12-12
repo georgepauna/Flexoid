@@ -393,3 +393,21 @@ reg({
   },
   spots: () => ({ foot: [0, 0, 0.3], up: [0, 0, -1] }),
 });
+
+reg({
+  id: 'skinningknife',
+  label: 'Skinning knife',
+  about: 'A hunter\'s skinning knife: a short blade of 11 cm with a deep belly and an upswept point, its edge to +Z, in a horn grip with a brass bolster (the point snapped off a torn one). `Slice` (preferred) cuts with it; `Stab` and `Attack` use it as a dagger.',
+  kind: 'tool',
+  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  channels: { handle: { label: 'Grip', color: '#4a3524', kind: 'plastic' }, blade: { label: 'Blade', color: '#b9bec2', kind: 'metal' }, trim: { label: 'Bolster', color: '#b08d4a', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.012 * hand;
+    haft(m('handle'), sk, r, -0.062, 0.046, { swell: 1.12, bow: 0.004 });
+    rod(m('trim'), sk, r * 1.22, 0.042, 0.054);
+    rod(m('trim'), sk, r * 1.1, -0.068, -0.06);
+    const point: [number, number][] = worn >= 3 ? [[0.033, 0.138], [0.002, 0.13]] : [[0.031, 0.143], [0.014, 0.163], [-0.004, 0.17]];
+    cut(m('blade'), sk, [[-0.012, 0.052], [0.012, 0.052], [0.024, 0.07], [0.035, 0.095], [0.038, 0.12], ...point, [-0.014, 0.13], [-0.015, 0.09]], 0.0042, { m: EDGE });
+  },
+});

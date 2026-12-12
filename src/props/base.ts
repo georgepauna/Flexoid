@@ -31,13 +31,13 @@ export type PropId =
   // ancient.ts
   | 'gladius' | 'javelin' | 'trident' | 'scutum' | 'amphora' | 'lyre'
   // prehistoric.ts
-  | 'stoneaxe' | 'flintknife' | 'handaxe'
+  | 'stoneaxe' | 'flintknife' | 'skinningknife' | 'handaxe'
   // quest.ts
   | 'wand' | 'wizardstaff' | 'spellbook' | 'potion' | 'stone' | 'grenade' | 'revolver' | 'kiteshield' | 'firstaid' | 'purse'
   // ranged.ts, and what came later to desk.ts and food.ts
   | 'shotgun' | 'huntingrifle' | 'crossbow' | 'blaster' | 'blastrifle' | 'letter' | 'scroll' | 'map' | 'plate' | 'goblet'
   // later still, into the files of their kinds
-  | 'katana' | 'rapier' | 'warhammer' | 'halberd' | 'flintlock' | 'musket' | 'smg' | 'cleaver' | 'mop' | 'quill' | 'banner' | 'football'
+  | 'katana' | 'rapier' | 'warhammer' | 'halberd' | 'flintlock' | 'musket' | 'smg' | 'cleaver' | 'mop' | 'quill' | 'banner' | 'football' | 'basketball'
   | 'handbag' | 'oxybottle' | 'fireaxe' | 'drinkinghorn' | 'flowers' | 'giftbox' | 'keycard' | 'datachip'
   // study.ts
   | 'magnifier' | 'testtube' | 'labflask' | 'medbottle' | 'syringe' | 'scalpel' | 'bandage' | 'herbs' | 'binoculars' | 'compass'
@@ -46,7 +46,7 @@ export type PropId =
   // arms of every age, later: arms.ts, prehistoric.ts, ranged.ts
   | 'cutlass' | 'scimitar' | 'throwknife' | 'arcblade' | 'shockbaton' | 'stoneclub' | 'raygun' | 'plasmarifle'
   // everyday things, later: food.ts, tech.ts, desk.ts
-  | 'wineglass' | 'papercup' | 'hipflask' | 'ladle' | 'drumstick' | 'radio' | 'banknotes' | 'fryingpan' | 'rollingpin' | 'sandwich' | 'fish' | 'poker' | 'trowel' | 'brick' | 'flare' | 'sunsymbol' | 'skull' | 'handmirror' | 'brush' | 'scissors' | 'teapot' | 'chalice' | 'sceptre' | 'flag' | 'orb' | 'handcuffs' | 'dice' | 'scrubbrush' | 'towel' | 'tincan' | 'pocketwatch' | 'cards' | 'badge' | 'tray' | 'horn' | 'pipe' | 'handdrum' | 'mortar' | 'pestle' | 'camera' | 'microphone' | 'scales' | 'fan' | 'fiddle' | 'fiddlebow' | 'paddle' | 'tobaccopipe' | 'baton' | 'wallbrush' | 'paintcan' | 'seedbag' | 'weldtorch' | 'wheelbarrow' | 'bicycle' | 'waxtablet' | 'stylus' | 'ladder' | 'rule' | 'dumbbell' | 'harpoon' | 'stungun' | 'kindling' | 'whistle' | 'flail' | 'masontrowel' | 'bindle' | 'jackhammer' | 'plasmacutter' | 'chainsaw' | 'drill' | 'oar' | 'tongs' | 'minelamp' | 'needle' | 'riotshield' | 'fork' | 'pliers' | 'multitool' | 'oillamp' | 'milkpail' | 'cablecoil' | 'newspaper'
+  | 'wineglass' | 'papercup' | 'hipflask' | 'ladle' | 'drumstick' | 'radio' | 'banknotes' | 'fryingpan' | 'rollingpin' | 'sandwich' | 'fish' | 'poker' | 'trowel' | 'brick' | 'flare' | 'beacon' | 'sunsymbol' | 'skull' | 'handmirror' | 'brush' | 'scissors' | 'teapot' | 'chalice' | 'sceptre' | 'flag' | 'orb' | 'handcuffs' | 'dice' | 'scrubbrush' | 'towel' | 'tincan' | 'pocketwatch' | 'cards' | 'badge' | 'tray' | 'horn' | 'pipe' | 'handdrum' | 'mortar' | 'pestle' | 'camera' | 'microphone' | 'scales' | 'fan' | 'fiddle' | 'fiddlebow' | 'paddle' | 'tobaccopipe' | 'baton' | 'wallbrush' | 'paintcan' | 'seedbag' | 'weldtorch' | 'wheelbarrow' | 'bicycle' | 'waxtablet' | 'stylus' | 'ladder' | 'rule' | 'dumbbell' | 'harpoon' | 'stungun' | 'kindling' | 'whistle' | 'flail' | 'masontrowel' | 'bindle' | 'jackhammer' | 'plasmacutter' | 'chainsaw' | 'drill' | 'oar' | 'tongs' | 'minelamp' | 'needle' | 'riotshield' | 'fork' | 'pliers' | 'multitool' | 'oillamp' | 'milkpail' | 'cablecoil' | 'newspaper'
   // loads.ts
   | 'parcel' | 'firewood' | 'crate' | 'timber' | 'ropecoil'
   // road.ts, craft.ts

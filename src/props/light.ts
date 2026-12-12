@@ -1,3 +1,5 @@
+import { Vector3 } from 'three';
+import { sweep } from '../core/builder';
 import { ball, cyl, lathe, xf } from '../core/prims';
 import { reg, rod } from './base';
 import { collar } from './field';
@@ -23,6 +25,30 @@ reg({
     for (const y of [0.272, 0.3, 0.335]) collar(m('trim'), sk, 0.0335, y, 0.006);
     if (worn < 2) collar(m('trim'), sk, r + 0.002, -0.1, 0.012);
     ball(m('glow'), flame(0.2, 0.042, 0.33), sk, { rows: 6, cols: 7, warp: lick });
+  },
+});
+
+reg({
+  id: 'beacon',
+  label: 'Beacon',
+  about: 'A hand beacon: a ribbed grip under a collar and a lamp in a wire cage, 9 to 15 cm out past the thumb, that can be held up or stood on its foot. The lamp is a mesh of its own (`beacon_glow`): hide it for a beacon that is off. `HoldTorch`.',
+  kind: 'light',
+  ages: ['modern', 'scifi', 'wasteland'],
+  channels: { main: { label: 'Grip', color: '#d9862b', kind: 'plastic' }, trim: { label: 'Collar & cage', color: '#3a3d42', kind: 'metal' }, glow: { label: 'Lamp', color: '#ff7a2a', kind: 'glow' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0135 * hand;
+    rod(m('main'), sk, r, -0.075, 0.07);
+    for (const y of [-0.045, -0.02, 0.005, 0.03]) collar(m('main'), sk, r + 0.0012, y, 0.008);
+    lathe(m('trim'), [[0, -0.088], [0.03, -0.088], [0.03, -0.078], [r, -0.072]], xf([0, 0, 0]), sk, { cols: 10 });
+    lathe(m('trim'), [[r, 0.062], [0.027, 0.074], [0.03, 0.09], [0.026, 0.094], [0, 0.094]], xf([0, 0, 0]), sk, { cols: 10 });
+    ball(m('glow'), xf([0, 0.12, 0], [0, 0, 0], [0.023, 0.03, 0.023]), sk, { rows: 6, cols: 8 });
+    // the cage: four wires over the lamp (one gone from a beacon that has been dropped too often) and a ring round them
+    for (let i = 0; i < (worn >= 3 ? 3 : 4); i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.4, x = Math.cos(a), z = Math.sin(a);
+      sweep(m('trim'), [new Vector3(0.027 * x, 0.09, 0.027 * z), new Vector3(0.029 * x, 0.125, 0.029 * z), new Vector3(0.02 * x, 0.15, 0.02 * z), new Vector3(0, 0.157, 0)], 0.003, sk, { cols: 4 });
+    }
+    collar(m('trim'), sk, 0.0285, 0.122, 0.004);
   },
 });
 

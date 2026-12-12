@@ -166,7 +166,7 @@ f.gesture('TalkLow');                 // talking from a chair, the hands over th
 
 `Lie` is `Sleep` awake: on the back with the eyes open and the head straight on its pillow, for one who is ill or resting and is talked with.
 
-The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. Two hundred and thirty-six things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
+The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. Two hundred and thirty-nine things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
 
 `Stir`, `Slice`, `Sweep`, `Wipe`, `Lever` and `Prune` are done at things that have a size of their own: a pot on a stove, a board on a table, a table top, the floor under a broom, the edge of a lid with the claw of a bar under it, two shoots of a hedge. A table is as high for a small cook as for a tall one, so these six are posed in metres where every other clip grows with the body, and `CLIP_INFO[name].world` says where the thing is:
 
@@ -280,7 +280,7 @@ coin.position.copy(two.pinchAt);                      // from the palm out to th
 
 #### The props
 
-Two hundred and thirty-six things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
+Two hundred and thirty-nine things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
 
 ```ts
 const broom = f.prop('broom');                 // a Group, made for this figure's hand, at its wear level
@@ -334,6 +334,7 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `teapot` | a round china teapot with a cane handle over its top and a band of colour (chipped at the spout when old) | hung from the fist by the handle | `Pour`, `PourOut` (`prefer`) |
 | `handmirror` | an oval looking glass in a metal frame on a turned handle (cracked once dropped) | fist | `Examine` (`prefer`) |
 | `brush` | a small round paint brush with a brass ferrule, loaded with paint | fingertips, hairs down | `Write` (`prefer`) |
+| `beacon` | a hand beacon: a ribbed grip under a lamp in a wire cage, the lamp `beacon_glow` | fist | `HoldTorch` |
 | `flare` | a hand flare: a card tube burning red and hard from its top, the flame `flare_glow` (a spent one smokes) | fist | `HoldTorch` (`prefer`) |
 | `sunsymbol` | a holy symbol: a rayed disc of brass with a stone at its middle, on a short handle | fist, held up | `HoldTorch` (`prefer`) |
 | `skull` | a human skull without its jaw (cracked, teeth missing when old) | held up from below on the fist | `Examine` (`prefer`) |
@@ -440,6 +441,7 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `candle` | a candle in a brass stick with a drip pan and a round foot (burnt down from `ragged`), the flame `candle_glow` | fist | `HoldTorch` (`prefer`) |
 | `umbrella` | an open umbrella a metre across: eight panels on ribs and stretchers, a crook handle (a panel gone at `torn`) | fist | `Umbrella` |
 | `stoneaxe` | a hafted stone axe: a ground flint head lashed into a wooden haft with sinew (chipped from `ragged`) | fist | `Attack` (`prefer`) |
+| `skinningknife` | a hunter's skinning knife: a short deep-bellied blade with an upswept point in a horn grip (the point snapped at `torn`) | fist | `Slice` (`prefer`), `Stab`, `Attack` |
 | `flintknife` | a leaf of knapped flint in a short wooden grip | fist | `Slice`, `Stab`, `Attack` (`prefer`) |
 | `handaxe` | a teardrop of flint flaked to an edge all round, held by its butt | fist | `Hammer`, `Attack` (`prefer`) |
 | `wand` | a wand of turned wood with a bound grip and a small stone at its tip, 27 cm past the thumb (crooked from `ragged`, the stone gone at `torn`) | fist | `WandCast` |
@@ -486,6 +488,7 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `mop` | a string mop on a long stick (fewer strands as it wears) | both fists, as the broom | `Sweep` (`prefer`) |
 | `quill` | a goose-feather pen cut to a nib | fingertips, point down | `Write` (`prefer`) |
 | `banner` | a standard on a pole 2.2 m long: a cloth of two colours in three tails from a cross bar, a spear point | fist, held up | `HoldTorch` (`prefer`) |
+| `basketball` | a ball for the hoop, 24 cm across, orange with black seams (flat on one side at `torn`) | open hand | `Throw`, `Give`, `Take` |
 | `football` | a ball for kicking, 22 cm across, white with dark patches (flat on one side at `torn`) | open hand | `Throw`, `Give`, `Take` (`prefer`) |
 | `dumbbell` | a dumbbell: a short bar with a six-sided weight at each end, 27 cm over all | fist round the bar, one in each hand | `Curl` |
 | `handbag` | a leather handbag with a flap, a clasp and two short handles | fist, it hangs | `CarryHung` (`prefer`) |

@@ -112,3 +112,30 @@ reg({
     }
   },
 });
+
+reg({
+  id: 'basketball',
+  label: 'Basketball',
+  about: 'A ball for the hoop, 24 cm across, pebbled orange with black seams, lying on the open hand as the `football` does (gone soft and flat on one side at `torn`). `Throw`, `Give`.',
+  kind: 'toy',
+  ages: ['modern', 'scifi', 'wasteland'],
+  channels: { main: { label: 'Ball', color: '#c8642a', kind: 'rubber' }, trim: { label: 'Seams', color: '#1d1a18', kind: 'rubber' } },
+  grip: 'item',
+  wide: true,
+  build({ m, sk, worn }) {
+    const R = 0.12, at = xf([0.02, 0, R - 0.012]), flat = worn >= 3;
+    ball(m('main'), at.clone().multiply(xf([0, 0, 0], [0, 0, 0], R)), sk, { rows: 10, cols: 14, warp: flat ? (q) => void (q.z < -0.7 && (q.z = -0.7)) : undefined });
+    // the seams: two rings square to each other, and one bowed in towards the middle on each side
+    const ring = (f: (a: number) => [number, number, number]) => {
+      const pts: Vector3[] = [];
+      for (let i = 0; i < 20; i++) {
+        const [x, y, z] = f((i / 20) * Math.PI * 2);
+        pts.push(new Vector3(x * R * 1.004, y * R * 1.004, Math.max(z, flat ? -0.7 : -1) * R * 1.004).applyMatrix4(at));
+      }
+      sweep(m('trim'), pts, 0.0028, sk, { cols: 4, closed: true });
+    };
+    ring((a) => [Math.cos(a), Math.sin(a), 0]);
+    ring((a) => [0, Math.cos(a), Math.sin(a)]);
+    for (const s of [-1, 1]) ring((a) => [s * 0.56, 0.83 * Math.cos(a), 0.83 * Math.sin(a)]);
+  },
+});
