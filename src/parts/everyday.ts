@@ -1498,6 +1498,19 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
       parts: { hair: 'balding', hat: 'cap', top: { id: 'tracktop', colors: { main: '#1f6b4a', trim: '#174f37' } }, bottom: { id: 'joggers', colors: { main: '#2b2e33', rib: '#232629' } }, boots: 'sneakers' },
     },
   },
+  Bosun: {
+    theme: M,
+    walk: 'labourer',
+    about: 'A boatswain ashore between ships: a pea coat with the collar up over a roll-neck, a knitted cap, sea boots, and a voice that carries the length of a quay.',
+    config: {
+      features: 'heavy',
+      age: 'adult',
+      build: 'heavy',
+      colors: { skin: '#c9966e', hair: '#6a6a6a', eyes: '#56708c' },
+      face: { mouth: 'neutral', brows: 'thick', lines: 'light' },
+      parts: { hair: 'short', beard: 'full', hat: { id: 'beanie', colors: { main: '#2b3442' } }, top: 'peacoat', bottom: { id: 'slacks', colors: { main: '#2a2d33' } }, boots: { id: 'wellies', colors: { main: '#1d1f22' } } },
+    },
+  },
   Rating: {
     theme: M,
     walk: 'guard',

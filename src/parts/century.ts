@@ -98,6 +98,38 @@ registerPart({
 });
 
 registerPart({
+  id: 'peacoat',
+  slot: 'top',
+  label: 'Pea coat',
+  about: 'A short double-breasted coat of thick navy wool, cut to the hip: a broad collar that turns up against the wind, two rows of big buttons, a slanted hand pocket each side and a button on the cuff. A watch on deck, a docker, a fisherman ashore, anyone on a cold quay.',
+  walks: ['labourer', 'traveller', 'guard', 'townsfolk'],
+  themes: ['historic', 'modern', 'wasteland'],
+  tags: ['outer', 'skirted', 'thicksleeves'],
+  channels: { main: { label: 'Wool', color: '#232a3a' }, trim: { label: 'Collar', color: '#2e3850' }, buttons: { label: 'Buttons', color: '#a8966a', kind: 'metal' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, O = LAYER.outer + 0.002;
+    const neck: Line = (th) => t.m('neckBase', -0.004 - 0.06 * Math.pow(near(th, FRONT, 0.5), 1.2));
+    const { fit, shape, waist, sl } = longCoat(c, { length: c.torn ? 0.06 : 0.11, flare: 0.1, neck, O });
+    turnCollar(c, 'trim', O + 0.001, { gap: 0.16, leaf: 0.075, point: 0.07, roll: 0.018, spread: 1.1 });
+    // the front edge lapped well over to one side, and three buttons a row (one row a button short on a ragged coat)
+    const edge = FRONT - 0.4, top = neck(edge) - 0.01 / L;
+    ridge(c, 'main', 'torso', waist, top, edge, 0.04, (_k, th, tt) => fit(th, tt), 0.003, 40);
+    skirt(c, 'main', { ...shape, theta: [edge - 0.04, edge + 0.04], range: [0, 0.98], extra: 0.003, lip: 0, cols: 2 });
+    for (const s of [1, -1]) buttonRow(c, 'buttons', waist - 0.005 / L, t.m('chest', -0.02), c.ragged && s > 0 ? 2 : 3, FRONT + s * 0.27, O + 0.0036, 0.0125, s + 3);
+    // a slanted welt pocket each side, a seam down the back to a short vent
+    for (const s of [1, -1]) strokes(c, 'ink', 'torso', (th, tt) => fit(th, tt) + 0.0006, [[waist - 0.012 / L, waist + 0.05 / L, FRONT + s * 0.62, FRONT + s * 0.86]], { taper: false, width: 0.0034 });
+    skirtLines(c, 'ink', shape, [BACK], [0.2, 0.96]);
+    bodyLines(c, 'ink', fit, waist + 0.02 / L, { front: 0.0 });
+    c.sides((side) => {
+      const tube = c.tube('arm', side), w = arm.m('wrist', -0.012);
+      strokes(c, 'ink', tube, sl(0, w) + 0.0006, [[w - 0.06 / arm.length, w - 0.06 / arm.length, 0, TAU]], { taper: false, width: 0.0014, n: 14 });
+      if (!c.torn) rivets(c, 'buttons', tube, w - 0.03 / arm.length, [90 * DEG], sl(0, w) + 0.004, 0.0058);
+    });
+  },
+  covers: coatCovers,
+});
+
+registerPart({
   id: 'webbing',
   slot: 'harness',
   label: 'Webbing & pouches',
