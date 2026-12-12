@@ -1587,6 +1587,111 @@ export const STORY: Record<string, ClipDef> = {
     },
   },
 
+  Sing: {
+    label: 'Sing',
+    group: 'Feel',
+    duration: 6,
+    loop: true,
+    fn: (() => {
+      const swell = curve([[0, 0], [0.22, 1], [0.4, 0.5], [0.62, 1.05], [0.78, 0.7], [0.92, 0]], true);
+      return (p: Pose, _t: number, u: number) => {
+        stand(p);
+        const k = swell(u), lead = swell(u + 0.02), late = swell(u - 0.03), s = sin(u * TAU);
+        // the chest lifts and opens on the long notes and the head goes back with it; one hand lies on the breast, the
+        // other opens out from the body as the note grows and comes home as it ends
+        p.hips(0.006 * s, -0.025 + 0.008 * lead, 0, -2 * lead, 3 * s, 0);
+        weigh(p, 0.2 * s);
+        p.spine(-5 * k, 3 * s, 0);
+        p.head(-8 * late + 2, 6 * s, 2 * s);
+        p.arm('L', { ...REST, shrug: 2 + 2 * k, wrist: [-10, 0, 0] });
+        p.reach('L', { at: [0.03, -0.09, 0.12], space: 'chest', elbow: [1, -0.6, -0.2], roll: 50 });
+        p.arm('R', mixArm(REST, { raise: -52, swing: -30, elbow: 38, twist: -50 }, late));
+        p.fingers('L', 0.15).fingers('R', lerp(0.45, 0.12, late));
+      };
+    })(),
+  },
+
+  Jeer: {
+    label: 'Jeer',
+    group: 'Feel',
+    duration: 2.8,
+    loop: false,
+    fn: (() => {
+      const k = curve([[0, 0], [0.4, -0.25], [0.75, 1.06], [0.95, 1], [2.0, 0.94], [2.8, 0]]);
+      const up = curve([[0, 0], [0.25, 0], [0.7, 1], [2.05, 1], [2.8, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const v = k(t), lead = k(t + 0.07), h = clamp(up(t), 0, 1), c = clamp(v, 0, 1);
+        const shake = h * sin((t - 0.7) * TAU * 2.4) * (1 - smoothstep(1.9, 2.3, t));
+        // the body goes forward behind the voice, a hand cupped at the mouth, and the other fist is shaken overhead
+        p.hips(0, -0.02 - 0.02 * c, 0.05 * lead, 6 * lead, 0, 0);
+        weigh(p, 0.2 * lead);
+        p.spine(9 * v, -4 * c, 0);
+        p.head(-11 * v, 0, 0);
+        p.arm('L', { ...REST, shrug: 8 * h, wrist: [-20 * h, 0, 0] });
+        p.reach('L', { at: [0.085, 0.215, 0.19 + 0.05 * c], space: 'body', elbow: [1, -0.45, 0], roll: 20, mix: h });
+        p.arm('R', { ...REST, shrug: 10 * h });
+        p.reach('R', { at: [0.3, 0.47 + 0.05 * shake, 0.1 + 0.04 * shake], space: 'body', elbow: [1, -0.5, -0.3], roll: 0, mix: h });
+        p.fingers('L', lerp(0.45, 0.16, h)).fingers('R', lerp(0.45, 1, h));
+        p.foot('L', { x: 0.08, z: 0.08, yaw: 14 });
+        p.foot('R', { x: -0.08, z: -0.06, yaw: 16 });
+      };
+    })(),
+  },
+
+  PickFruit: {
+    label: 'Pick fruit',
+    group: 'Work',
+    duration: 3.4,
+    loop: false,
+    fn: (() => {
+      const up = curve([[0, 0], [0.25, 0], [0.95, 1.03], [1.15, 1], [1.45, 1], [2.1, 0], [3.4, 0]]);
+      const have = curve([[0, 0], [1.5, 0], [2.2, 1], [2.8, 1], [3.4, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const r = up(t), c = clamp(r, 0, 1), lead = clamp(up(t + 0.1), 0, 1), h = clamp(have(t), 0, 1);
+        const pluck = pulse(t, 1.22, 1.3, 1.34, 1.5);
+        // up onto the toes under a branch, the eyes on the fruit and the hand after them; a turn of the wrist and a
+        // small tug, and it comes down before the chest to be looked at
+        p.hips(0, -0.03 + 0.05 * lead, 0.02 * lead, -2 * lead, 0, 0);
+        p.spine(-7 * c + 4 * h, -5 * c, -3 * c);
+        p.head(-26 * lead + 14 * h, -8 * lead, 0);
+        p.arm('L', mixArm(REST, { raise: -62, swing: -8, elbow: 30, twist: -8 }, lead));
+        p.arm('R', { ...REST, shrug: 12 * c, wrist: [-10 * c, 0, 30 * pluck] });
+        p.reach('R', { at: [0.13, 0.33 - 0.03 * pluck, 0.26], space: 'head', elbow: [1, -0.3, 0.2], roll: 30 + 40 * pluck, mix: c });
+        p.reachOver('R', { at: [0.1, -0.06, 0.3], space: 'chest', elbow: [0.6, -1, 0], roll: 70, mix: h });
+        p.fingers('R', lerp(0.45, lerp(0.15, 0.6, smoothstep(1.15, 1.3, t)), Math.max(c, h)));
+        p.foot('L', { x: 0.07, z: 0.03, yaw: 16, pitch: 24 * lead });
+        p.foot('R', { x: -0.07, z: 0.0, yaw: 14, pitch: 24 * lead });
+      };
+    })(),
+  },
+
+  Feed: {
+    label: 'Scatter feed',
+    group: 'Work',
+    duration: 2.6,
+    loop: true,
+    fn: (() => {
+      const cast = curve([[0, 0], [0.12, -0.2], [0.4, 1.05], [0.5, 1], [0.62, 1], [0.95, 0]], true);
+      return (p: Pose, _t: number, u: number) => {
+        stand(p);
+        const k = cast(u), lead = cast(u + 0.03), late = cast(u - 0.04), c = clamp(late, 0, 1);
+        // a handful taken at the left hip and cast out low to the right in a long sweep, the body turning with it
+        // and the hand opening at the end of it
+        p.hips(0, -0.04 - 0.01 * c, 0.01, 4, -9 + 20 * lead, 0);
+        weigh(p, 0.3 - 0.6 * clamp(lead, 0, 1));
+        p.spine(8, -8 + 18 * k, 0);
+        p.head(8, -6 + 14 * late, 0);
+        p.arm('L', { ...REST, shrug: 3 });
+        p.reach('L', { at: [0.11, -0.2, 0.2], space: 'body', elbow: [0.9, -1, -0.2], roll: 60 }); // the bowl or the apron held up, with the feed in it
+        p.arm('R', { ...REST, wrist: [-10, 0, 0] });
+        p.reach('R', { at: [lerp(0.0, 0.42, c), lerp(-0.17, -0.16, c), lerp(0.32, 0.26, c) + 0.14 * sin(Math.PI * c)], space: 'body', elbow: [0.8, -1, -0.2], roll: lerp(-10, 60, c) });
+        p.fingers('L', 0.6).fingers('R', lerp(0.8, 0.08, smoothstep(0.55, 0.95, late)));
+      };
+    })(),
+  },
+
   Strum: {
     label: 'Play the lyre',
     group: 'Act',
