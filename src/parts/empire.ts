@@ -1,12 +1,12 @@
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import type { Skin } from '../core/bones';
-import { clamp, DEG, smoothstep, TAU } from '../core/math';
+import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ball, facing, lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { themed } from './types';
 import { BACK, band, FRONT, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, rivets, skirt, skirtLines, SkirtOpts, strokes, underBriefs, underBriefsCovers } from './util';
-import { armCover, bodice, bodyLines, bustLines, Fit, fitted, fittedSleeves, Line, openFront, torsoCover } from './tops';
+import { armCover, bodice, bodyLines, bustLines, collarTrim, Fit, fitted, fittedSleeves, Line, neckline, openFront, torsoCover } from './tops';
 import { buttonRow, turnCollar } from './modern';
 import { torsoSkin } from './back';
 import { slab, sling, slingStrap, Y } from './gear';
@@ -231,6 +231,87 @@ registerPart({
     for (const s of [1, -1]) sweep(c.m('band'), [P(s * 1.03, 0.004, 0.2), P(s * 1.02, -0.08, 0.26), P(s * 0.86, -0.165, 0.34), P(s * 0.4, -0.225, 0.44), P(0, -0.236, 0.47)], () => [0.007 * hs, 0.0014 * hs], hd, { cols: 4 });
     for (const s of [1, -1]) ball(c.m('band'), facing(P(s * 0.2, -0.238, 0.52), new Vector3(0, -0.3, 1).normalize(), [0.017 * hs, 0.009 * hs, 0.005 * hs], s * 0.3), hd, { rows: 4, cols: 8 });
     ball(c.m('band'), facing(P(0, -0.238, 0.54), new Vector3(0, -0.3, 1).normalize(), [0.006 * hs, 0.007 * hs, 0.005 * hs]), hd, { rows: 4, cols: 6 });
+  },
+});
+
+registerPart({
+  id: 'prairiedress',
+  slot: 'top',
+  label: 'Prairie dress',
+  about: 'A calico work dress shut to a small band at the throat: a yoke across the breast with a frill along its seam, buttons down to a band at the waist, long sleeves gathered into a cuff, and a full skirt to the ankle that ends in a deep gathered flounce: a homesteader, a schoolmistress of a one-room school, a wagon on the trail.',
+  walks: ['townsfolk', 'labourer', 'traveller'],
+  frame: 'feminine',
+  tags: ['skirted', 'longsleeve'],
+  channels: { main: { label: 'Calico', color: '#6f84a0' }, trim: { label: 'Collar, frill & cuffs', color: '#e9e2d0' }, button: { label: 'Buttons', color: '#d9d2c0', kind: 'plastic' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.top + 0.001;
+    const waist = t.m('waist', -0.03), neck = neckline(c, 0.006), yoke = t.m('chest', 0.05);
+    underBriefs(c, 'main');
+    bodice(c, 'main', waist, neck, O);
+    collarTrim(c, 'trim', neck, O + 0.0006, 0.02);
+    bustLines(c, 'ink', () => O, { under: false });
+    // the yoke: a seam across the breast and round the back, a frill standing off it (gone when it is torn)
+    strokes(c, 'ink', 'torso', O + 0.0005, [[yoke, yoke, FRONT - 1.5, FRONT + 1.5], [yoke, yoke, BACK - 1.5, BACK + 1.5]], { taper: false, width: 0.0014, n: 14 });
+    if (!c.torn) band(c, 'trim', 'torso', yoke - 0.02 / L, yoke + 0.004 / L, O + 0.003, 0.004);
+    const v = neck(FRONT), n = c.ragged ? 3 : 5;
+    for (let i = 0; i < n; i++) rivets(c, 'button', 'torso', lerp(waist + 0.04 / L, v - 0.03 / L, i / (n - 1)), [FRONT], O + 0.006, 0.0058);
+    strokes(c, 'ink', 'torso', O + 0.0005, [[waist + 0.02 / L, v - 0.005 / L, FRONT + 0.05, FRONT + 0.05]], { taper: false, width: 0.0014, n: 8 });
+    band(c, 'main', 'torso', waist - 0.014 / L, waist + 0.02 / L, O + 0.003, 0.003);
+    // the skirt: full, to the ankle, with a flounce gathered onto it under a band of the trim
+    const shape: SkirtOpts = { top: t.sOf(waist), hem: c.torn ? 0.3 : 0.13, offset: O + 0.004, flare: 0.24, pleats: 12, pleatDepth: 0.01, cols: 56, rows: 18, hemFn: c.ragged ? (th) => -0.035 * Math.abs(Math.sin(th * 3.5)) : undefined };
+    skirt(c, 'main', shape);
+    skirtLines(c, 'ink', shape, pleatLines(shape), [0.08, 0.74]);
+    if (!c.torn) {
+      skirt(c, 'main', { ...shape, range: [0.76, 1], extra: 0.007, pleats: 26, pleatDepth: 0.011, cols: 78 });
+      skirt(c, 'trim', { ...shape, range: [0.745, 0.775], extra: 0.012, lip: 0 });
+    }
+    // long sleeves, full above a cuff
+    const end = arm.m('wrist', -0.005), el = arm.m('elbow');
+    const sl: Fit = (_th, tt) => O + 0.003 + 0.012 * smoothstep(el - 0.1 / AL, end - 0.07 / AL, tt) * smoothstep(end, end - 0.035 / AL, tt);
+    fittedSleeves(c, 'main', end, sl, { ink: 'ink', lip: 0.004, neck });
+    c.sides((side) => band(c, 'trim', c.tube('arm', side), end - 0.036 / AL, end + 0.002 / AL, O + 0.0045, 0.003));
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.03)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', -0.02))],
+});
+
+registerPart({
+  id: 'sunbonnet',
+  slot: 'hat',
+  label: 'Sunbonnet',
+  about: 'A cloth sunbonnet: a deep stitched brim like a scoop round the face, a full soft crown gathered behind it, a curtain of cloth over the nape against the sun, and two ties knotted under the chin: a homestead, a hayfield, a wagon seat, a garden at noon.',
+  walks: ['townsfolk', 'labourer', 'traveller'],
+  frame: 'feminine',
+  channels: { main: { label: 'Calico', color: '#d9d0b8', kind: 'cloth' }, band: { label: 'Binding & ties', color: '#6f84a0', kind: 'cloth' }, ink: INK },
+  hat: { hair: 'hide' },
+  build(c) {
+    const hs = c.d.hs, hd = c.rigid('Head'), t0 = lineOf(c) - 0.02, GAP = gapOf(c, t0), m = bandFrame(c, t0, GAP, { tilt: -16 });
+    const limp = c.ragged ? 1 : 0;
+    // a scoop: straight forward past the face and down past the cheeks, nothing at the nape
+    const scoop = (p: Vector3) => {
+      const r = Math.hypot(p.x, p.z), k = clamp((r - 1) / 0.7, 0, 1), fz = p.z / r, fore = smoothstep(-0.3, 0.55, fz), side = 1 - Math.abs(fz);
+      const rr = 1 + (r - 1) * (0.04 + 0.5 * fore);
+      p.x *= (rr / r) * (1 - 0.06 * k * fore);
+      p.z = (p.z * rr) / r + 0.72 * fore * k;
+      p.y += k * (-(0.17 + 0.03 * limp) * side * fore - 0.02 * (1 - fore) + (0.01 - 0.03 * limp) * fore);
+    };
+    brim(c, m, { r1: 1.7, y: (r) => -0.004 - 0.012 * (r - 1), n: 8, sweat: 'band', warp: scoop, cols: 48 });
+    // the crown: a bag gathered into the brim, full behind
+    const T = 0.118, bag = (p: Vector3) => void ((p.z -= 0.24 * smoothstep(0.015, 0.075, p.y) * smoothstep(0.35, -0.8, p.z)), (p.y -= (0.012 + 0.014 * limp) * smoothstep(0.5, 1, p.y / T) * smoothstep(0.2, -0.6, p.z)));
+    lathe(c.m('main'), [[1.02, -0.004], [1.03, 0.03], [1.0, 0.066], [0.84, 0.096], [0.5, T - 0.003], [0, T]], m, hd, { cols: 40, warp: bag });
+    lathe(c.m('band'), [[1.03, 0], [1.038, 0.004], [1.036, 0.016], [1.026, 0.019]], m, hd, { cols: 36 });
+    if (c.torn) return;
+    // the curtain: from the band down over the nape, and nothing of it in front of the ears
+    const nape = (p: Vector3) => {
+      const r = Math.hypot(p.x, p.z), fz = p.z / r, k = smoothstep(-0.55, 0.05, fz), rr = lerp(r, 1.0, k);
+      p.x *= rr / r; p.z *= rr / r; p.y = lerp(p.y, 0.002, k);
+      p.y -= 0.006 * Math.abs(Math.sin(Math.atan2(p.x, p.z) * 7)) * (1 - k);
+    };
+    lathe(c.m('main'), [[1.24, -0.115 - 0.01 * limp], [1.14, -0.075], [1.06, -0.03], [1.02, 0.004]], m, hd, { cols: 40, warp: nape });
+    // the ties down each cheek to a knot under the chin, two ends hanging
+    const P = (x: number, y: number, z: number) => new Vector3(x, y, z).applyMatrix4(m);
+    for (const s of [1, -1]) sweep(c.m('band'), [P(s * 1.03, 0.004, 0.2), P(s * 1.02, -0.08, 0.26), P(s * 0.86, -0.165, 0.34), P(s * 0.4, -0.225, 0.44), P(0, -0.236, 0.47)], () => [0.006 * hs, 0.0014 * hs], hd, { cols: 4 });
+    ball(c.m('band'), facing(P(0, -0.238, 0.5), new Vector3(0, -0.3, 1).normalize(), [0.008 * hs, 0.008 * hs, 0.006 * hs]), hd, { rows: 4, cols: 6 });
+    for (const s of [1, -1]) sweep(c.m('band'), [P(0, -0.24, 0.5), P(s * 0.08, -0.275, 0.52), P(s * 0.12, -0.32, 0.5)], () => [0.006 * hs, 0.0014 * hs], hd, { cols: 4 });
   },
 });
 
@@ -477,6 +558,14 @@ export const EMPIRE_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#e0b090', hair: '#b9b3a6', eyes: '#4a5a6a' },
     face: { brows: 'thick', mouth: 'frown', lines: 'heavy' },
     parts: { hair: 'short', beard: 'chops', hat: 'bicorne', top: 'tailcoat', bottom: { id: 'breeches', colors: { main: '#e6dfcc' } }, boots: 'tall', neck: 'jabot', hip: 'scabbard' },
+  },
+  // a quarter section, a sod house, and the nearest neighbour a day off
+  Homesteader: {
+    features: 'even',
+    body: { height: 1.66, bust: 0.42, shoulders: 0.94, waist: 0.9, hips: 1.02, arms: 0.98, legs: 1.0 },
+    colors: { skin: '#dcb490', hair: '#6a4a2c', eyes: '#4a5a6a' },
+    face: { lashes: 'plain', brows: 'thin', mouth: 'neutral', lines: 'light' },
+    parts: { hair: 'bun', hat: 'sunbonnet', top: 'prairiedress', bottom: 'briefs', boots: 'ankle', harness: { id: 'apron', colors: { main: '#e4dcc6', tie: '#cfc6ad', pocket: '#d9d0b8' } } },
   },
   // her first season, her mother's hopes, and a card full of names
   Debutante: {
