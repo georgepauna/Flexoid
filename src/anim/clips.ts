@@ -362,7 +362,7 @@ export type ClipName =
   | 'Jump' | 'Hop' | 'Leap' | 'Bound' | 'Climb' | 'Fall' | 'Dodge' | 'Land' | 'Roll' | 'Slide' | 'Crawl' | 'Swim' | 'Tread' | 'Hang' | 'Mantle' | 'ClimbUp' | 'Vault' | 'Flip' | 'Fly'
   | 'Wave' | 'Bow' | 'Talk' | 'TalkLow' | 'TalkClasped' | 'Listen' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Clap' | 'Salute' | 'ThumbsUp' | 'Beckon' | 'Halt' | 'Handshake' | 'HighFive' | 'Phone' | 'Argue' | 'Comfort' | 'Hug'
   | 'Dance' | 'Cheer' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Cry' | 'Facepalm' | 'Yawn' | 'Scared' | 'Shiver' | 'Tired' | 'Flex' | 'Taunt' | 'Defeat' | 'HandsUp'
-  | 'Announce' | 'Weigh' | 'FanSelf' | 'Pet' | 'Haggle' | 'Lecture' | 'Deal' | 'Grind' | 'Drum' | 'Fiddle' | 'Smoke' | 'Conduct' | 'PresentArms' | 'ReadMap' | 'Paint' | 'Sow' | 'Haul' | 'Plant' | 'Preach' | 'Weld' | 'Fry' | 'RollDough' | 'Jackhammer' | 'Chainsaw' | 'Drill' | 'Row' | 'Wring' | 'Forge' | 'Sew' | 'ShowPapers' | 'Photograph' | 'Sing' | 'Jeer' | 'PickFruit' | 'Feed' | 'CarryTray' | 'BlowHorn' | 'PlayPipe' | 'Greet' | 'Kowtow' | 'Knead' | 'ScrubFloor' | 'WaveFlag' | 'Toast' | 'RollDice' | 'Bless' | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'PourJug' | 'PourOut' | 'OfferCup' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride' | 'GlovesOff'
+  | 'Announce' | 'Weigh' | 'FanSelf' | 'Pet' | 'Haggle' | 'Lecture' | 'Deal' | 'Grind' | 'Drum' | 'Fiddle' | 'Smoke' | 'Conduct' | 'PresentArms' | 'ReadMap' | 'Paint' | 'Sow' | 'Haul' | 'Plant' | 'Preach' | 'Weld' | 'Fry' | 'RollDough' | 'Thresh' | 'Lay' | 'Jackhammer' | 'Chainsaw' | 'Drill' | 'Row' | 'Wring' | 'Forge' | 'Sew' | 'ShowPapers' | 'Photograph' | 'Sing' | 'Jeer' | 'PickFruit' | 'Feed' | 'CarryTray' | 'BlowHorn' | 'PlayPipe' | 'Greet' | 'Kowtow' | 'Knead' | 'ScrubFloor' | 'WaveFlag' | 'Toast' | 'RollDice' | 'Bless' | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'PourJug' | 'PourOut' | 'OfferCup' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride' | 'GlovesOff'
   | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Chisel' | 'Fish' | 'Gather' | 'Water' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Spyglass' | 'ReadGauge' | 'Swig' | 'Prune' | 'CarryHung' | 'CarryCrook' | 'SetDownPail' | 'TakeUpPail' | 'CarryShoulder' | 'CarryArms' | 'ShoulderSack' | 'SetDownSack' | 'TugSack' | 'HoldTorch' | 'Umbrella' | 'Strum' | 'WandCast' | 'Knock' | 'PressButton' | 'PullLever' | 'WarmHands' | 'Pray' | 'Shout' | 'Whisper' | 'Count' | 'Curtsy' | 'Whistle' | 'Attention' | 'Sneeze' | 'Cough' | 'Examine' | 'Inject' | 'BowDeep' | 'HandOnHeart' | 'Peek' | 'OpenDoor' | 'Binoculars' | 'ReadCompass' | 'Text' | 'Hoe' | 'Mow' | 'Saw' | 'Paddle' | 'Reap'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck' | 'Tackle' | 'ShieldGuard' | 'ShieldBlock' | 'ShieldBash' | 'Lunge' | 'SpearThrust'
   | 'Cast' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'FireRifle' | 'Reload' | 'Channel' | 'Summon'
@@ -449,6 +449,8 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Chainsaw: { R: of('chainsaw', handle('chainsaw, by its rear handle: the bar out along the knuckles and a little down, through a log 0.7 m ahead')), L: second('chainsaw, by the hoop of its front handle: 15 cm up the rear grip and 31 cm ahead of it') },
   Drill: { R: of('drill', handle('power drill, by its pistol grip: the bit out along the knuckles, 6.5 cm over the fist, into a wall half a metre ahead')), L: fixed('the wall, leaned on beside the hole') },
   Jackhammer: { R: of('jackhammer', handle('jackhammer, by one end of the bar across its top, the back of the hand up: the steel straight down from the palms, its point 95 cm under the bar')), L: second('jackhammer, by the other end of the bar, 28 cm along it') },
+  Thresh: { R: of('flail', handle('flail, held 24 cm up from the end of its staff: the staff 1.05 m out past the thumb, the beater on from there')), L: second('flail, on the end of the staff under the other fist') },
+  Lay: { R: of('masontrowel', handle('mason\'s trowel: its blade 11 to 31 cm past the thumb, flat on a wall top 0.9 m up and 0.46 m ahead, then on edge against its face'), 'trowel'), L: of('brick', item('brick, held from above: the hand over it, its long way across the body'), 'stone') },
   Fry: { R: of('fryingpan', handle('frying pan, by its long handle: the pan ahead of the fist on a stove 0.9 m up, open upward')), L: fixed('the edge of the stove, leaned on') },
   RollDough: { R: of('rollingpin', handle('rolling pin, by one handle: the roller out past the thumb across a table 0.9 m up')), L: second('rolling pin, by its other handle, 33 cm from the first') },
   ShowPapers: { R: of('badge', item('badge, pass or paper, on the open hand: held up before the shoulder with its face to whoever asks'), 'letter', 'keycard', 'sheet', 'banknotes') },
@@ -531,6 +533,8 @@ const WORKPLACES: Partial<Record<ClipName, ClipPlace[]>> = {
   Hoe: [{ thing: 'ground: where the hoe bites', at: [0.06, 0, 0.8] }, { thing: 'ground: where it is drawn to', at: [0.06, 0, 0.42] }],
   Mow: [{ thing: 'grass: where a stroke of the scythe begins', at: [-0.81, 0, 0.73] }, { thing: 'grass: where it ends', at: [0.68, 0, 0.92] }],
   Chainsaw: [{ thing: 'log on a trestle or a felled trunk: where the bar goes down through it, from 0.8 m up to 0.6 m', at: [-0.08, 0.7, 0.7] }],
+  Thresh: [{ thing: 'floor: the sheaves under the beater', at: [-0.05, 0, 1.45] }],
+  Lay: [{ thing: 'wall: the top of the course that is laid on', at: [0, 0.9, 0.46] }],
   Jackhammer: [{ thing: 'ground that is broken: where the steel goes in', at: [0, 0, 0.3] }],
   Drill: [{ thing: 'wall, post or door: where the bit goes in', at: [-0.12, 1.265, 0.5] }],
   Saw: [{ thing: 'board on a trestle, 0.72 m up: where the saw goes through it', at: [-0.14, 0.72, 0.5] }],
@@ -655,6 +659,7 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   Dig: [strike(0.4), launch(1.24)], // the spade bites, and the load is thrown off it
   Hammer: [strike(0.54)],
   Forge: [strike(0.51, 1.25, 2.0)],
+  Thresh: [strike(1.1)],
   Chisel: [strike(0.54)],
   Stir: [strike(2.84, 3.1)], // the spoon knocked on the rim of the pot
   Lever: [strike(0.76, 1.8)], // the bar is borne down on: the thing creaks, and then gives

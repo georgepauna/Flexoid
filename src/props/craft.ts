@@ -342,6 +342,26 @@ reg({
 });
 
 reg({
+  id: 'masontrowel',
+  label: "Mason's trowel",
+  about: 'A bricklayer\'s trowel: a wooden handle in the fist, a cranked neck and a flat pointed blade 11 to 31 cm past the thumb, 3 cm to the grip\'s +Z of the handle (the knuckles\' side, so the blade is under the fist as it spreads), a little mortar on it. `Lay` (preferred).',
+  kind: 'tool',
+  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  channels: { handle: { label: 'Handle', color: '#7a5230', kind: 'plastic' }, blade: { label: 'Blade', color: '#9aa1a6', kind: 'metal' }, trim: { label: 'Mortar', color: '#b9b3a6', kind: 'felt' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0135 * hand;
+    rod(m('handle'), sk, r, -0.07, 0.05, { r1: r * 0.82 });
+    cyl(m('blade'), xf([0, 0.052, 0]), r * 0.9, r * 0.8, 0.012, sk, 8);
+    sweep(m('blade'), [new Vector3(0, 0.05, 0), new Vector3(0, 0.08, 0), new Vector3(0, 0.1, 0.026), new Vector3(0, 0.125, 0.03)], 0.005, sk, { cols: 5, caps: true });
+    // the blade: a long diamond, its heel round and its point worn blunt on an old one
+    const tip = worn >= 2 ? 0.28 : 0.31;
+    cut(m('blade'), sk, [[-0.03, 0.11], [0.03, 0.11], [0.056, 0.142], [0.012, tip - 0.01], [0, tip], [-0.012, tip - 0.01], [-0.056, 0.142]], 0.003, { z: 0.03 });
+    box(m('trim'), xf([0.006, 0.2, 0.026], [0, 0, 0.2]), [0.04, 0.09, 0.006], sk);
+  },
+});
+
+reg({
   id: 'weldtorch',
   label: 'Welding torch',
   about: 'A gas torch for welding and cutting: a ribbed grip in the fist under two valve wheels, two brass tubes out past the thumb to a head that turns to the grip\'s +Z, the flame 24 cm from the fist and 9 cm off its line; two hoses leave the butt. The flame is a mesh of its own (`weldtorch_glow`; out on a torch at `torn`). `Weld` (preferred).',

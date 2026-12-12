@@ -8,6 +8,9 @@ import { bail, hung } from './house';
 
 // The things of field, forest, mine and water: what is felled, dug, hewn, caught and watered with.
 
+/** The flail: how far past the thumb its staff runs, how long its beater is, and the way that lies from the staff's end ([y, z] of the grip). */
+export const FLAIL = { staff: 1.05, beater: 0.5, turn: [0.8, -0.6] };
+
 /** A haft along +Y from `y0` to `y1`, oval in section (wider along the prop's Z, the way a blow goes), with a swell at its butt. */
 export function haft(sink: Sink, sk: Skin, r: number, y0: number, y1: number, o: { swell?: number; bow?: number } = {}): void {
   const n = 7, swell = o.swell ?? 1.25, bow = o.bow ?? 0;
@@ -210,6 +213,30 @@ reg({
     sweep(m('head'), [[0, -1.1, 0], [0, -1.15, 0.012], [0, -1.175, 0], [0, -1.17, -0.03]].map(([x, y, z]) => new Vector3(x, y, z)), 0.006, sk, { cols: 5 });
     const blade = new Matrix4().makeBasis(new Vector3(1, 0, 0), new Vector3(0, 0, -1), new Vector3(0, 1, 0)).setPosition(0, -1.17, -0.02);
     cut(m('head'), sk, [[-0.065, 0], [0.065, 0], [0.078, 0.14], ...(worn >= 2 ? ([[0.03, 0.142], [0.015, 0.125]] as [number, number][]) : []), [-0.078, 0.14]], 0.005, { m: blade });
+  },
+});
+
+reg({
+  id: 'flail',
+  label: 'Threshing flail',
+  about: 'A threshing flail, held near the end of its staff: the staff runs 1.05 m out past the thumb, and a beater of half a metre hangs from its end on a leather thong, turned 37° back from the staff (to the grip\'s -Z) so that it lies flat on the floor when the staff comes down. The other hand is on the staff under the fist. `Thresh` (preferred).',
+  kind: 'tool',
+  ages: ['ancient', 'historic'],
+  channels: { handle: { label: 'Staff & beater', color: '#b08a52', kind: 'plastic' }, trim: { label: 'Thongs', color: '#5a3d26', kind: 'leather' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0135 * hand;
+    rod(m('handle'), sk, r, -0.3, FLAIL.staff, { r1: r * 0.85 });
+    // a cap of hide on the end of each stick, and the thong through both (knotted short on an old flail)
+    const end = new Vector3(0, FLAIL.staff, 0), d = new Vector3(0, FLAIL.turn[0], FLAIL.turn[1]);
+    const gap = worn >= 2 ? 0.035 : 0.05, a = end.clone().addScaledVector(d, gap);
+    const along = new Matrix4().makeRotationX(Math.atan2(d.z, d.y)).setPosition(a);
+    cyl(m('trim'), xf([0, FLAIL.staff - 0.03, 0]), r + 0.003, r + 0.002, 0.06, sk, 8);
+    cyl(m('trim'), along.clone().multiply(xf([0, 0.03, 0])), 0.019, 0.02, 0.06, sk, 8);
+    sweep(m('trim'), [end.clone().add(new Vector3(0, -0.01, 0)), end.clone().add(new Vector3(0.012, gap * 0.5, -0.01)), a.clone().addScaledVector(d, 0.01)], 0.005, sk, { cols: 5 });
+    sweep(m('trim'), [end.clone().add(new Vector3(0, -0.01, 0)), end.clone().add(new Vector3(-0.012, gap * 0.5, -0.006)), a.clone().addScaledVector(d, 0.01)], 0.005, sk, { cols: 5 });
+    // the beater: shorter and thicker than the staff, a little thicker still at its far end
+    cyl(m('handle'), along.clone().multiply(xf([0, FLAIL.beater / 2, 0])), 0.021, 0.017, FLAIL.beater, sk, 8);
   },
 });
 

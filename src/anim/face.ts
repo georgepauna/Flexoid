@@ -277,6 +277,8 @@ const ROWS: Record<ClipName, Rows> = {
   Chainsaw: over(1, [0, 'focus', { amount: 0.6, look: [-0.1, -0.7], dart: 0 }], [0.1, 'strain', { amount: 0.5, look: [-0.1, -0.75], dart: 0 }], [0.66, 'breath', { amount: 0.4, look: [-0.1, -0.7] }], [0.76, 'curious', { amount: 0.5, look: [-0.1, -0.5], blink: true }]),
   Drill: over(1, [0, 'focus', { amount: 0.6, look: [-0.3, -0.2], dart: 0 }], [0.14, 'effort', { amount: 0.5, look: [-0.3, -0.2], dart: 0 }], [0.72, 'calm', { look: [-0.3, -0.2], blink: true }]),
   Jackhammer: over(1, [0, 'focus', { amount: 0.6, look: [0, -0.9], dart: 0 }], [0.08, 'strain', { amount: 0.7, look: [0, -0.9], dart: 0 }], [0.68, 'effort', { amount: 0.6, look: [0, -0.8] }], [0.9, 'breath', { amount: 0.5, look: [0, -0.8], blink: true }]),
+  Thresh: stroke('effort'),
+  Lay: over(1, [0, 'focus', { look: [-0.3, -0.7], dart: 0 }], [1.3, 'focus', { amount: 0.8, look: [0.2, -0.7], dart: 0 }], [2.1, 'effort', { amount: 0.3, look: [0.15, -0.75], dart: 0 }], [3.4, 'breath', { amount: 0.3, look: [0.3, -0.5], blink: true }]),
   Fry: over(1, [0, 'calm', { look: [-0.1, -0.8] }], [0.3, 'whistle', { amount: 0.5, look: [-0.1, -0.8] }], [0.55, 'focus', { amount: 0.8, look: [-0.1, -0.7], dart: 0 }], [0.7, 'ooh', { amount: 0.5, look: [-0.1, -0.3] }], [0.84, 'smile', { amount: 0.5, look: [-0.1, -0.8], blink: true }]),
   RollDough: over(1, [0, 'calm', { look: [0, -0.85] }], [0.2, 'effort', { amount: 0.35, look: [0, -0.85], dart: 0 }], [0.6, 'breath', { amount: 0.3, look: [0, -0.8], blink: true }]),
   Reap: over(1, [0, 'calm', { look: [0.2, -0.7] }], [0.3, 'focus', { amount: 0.5, look: [0.1, -0.8], dart: 0 }], [0.52, 'effort', { amount: 0.5, look: [0, -0.8], dart: 0 }], [0.72, 'breath', { amount: 0.4, look: [0.5, -0.6], blink: true }]),

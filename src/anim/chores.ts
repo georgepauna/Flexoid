@@ -909,6 +909,77 @@ export const CHORES: Record<string, ClipDef> = {
     })(),
   },
 
+  Thresh: {
+    label: 'Thresh with a flail',
+    group: 'Work',
+    duration: 1.7,
+    loop: true,
+    fn: (() => {
+      // the staff goes up and back over the right shoulder, slowly, and is brought down with the back and the knees:
+      // it stops short over the floor and the beater at its end lies down flat on the sheaves, 1.2 to 1.7 m ahead
+      const sw = curve([[0, 0], [0.4, 1], [0.5, 1.03], [0.59, 0.72], [0.66, 0], [0.74, 0.07], [0.86, 0]], true);
+      // (the trunk goes down evenly; the fists gather speed into the blow)
+      const trunk = curve([[0, 0], [0.4, 1], [0.5, 1.03], [0.66, 0], [0.74, 0.07], [0.86, 0]], true);
+      const give = curve([[0, 0], [0.62, 0], [0.7, 1], [0.88, 0]], true);
+      return (p: Pose, _t: number, u: number) => {
+        // the legs and the back lead, the fists follow, the staff is a little behind them
+        const body = clamp(trunk(u + 0.025), 0, 1.03), h = clamp(sw(u), 0, 1.03), hl = clamp(sw(u - 0.03), 0, 1.03), big = tall(p);
+        p.hips(0, -0.1 * (1 - body) - 0.025 * give(u) - 0.03 * Math.max(0, big), -0.05 * (1 - body), 4 + 15 * (1 - body) + 3 * big, -5 * body, 0);
+        weigh(p, lerp(0.3, -0.2, body));
+        p.spine(lerp(30, -8, body) + 5 * big, -6 * body, 0);
+        p.head(lerp(-14, 8, body), 4 * body, 0);
+        const a = lerp(-37, 118, hl) * DEG, dir: V3 = [-0.03 * hl, Math.sin(a), Math.cos(a)];
+        const R: V3 = mix3([-0.05, 0.7, 0.34], [-0.04, 1.5, 0.16], h);
+        R[2] += 0.12 * Math.sin(Math.PI * clamp(h, 0, 1)); // out round the chest on the way up, so the lower fist is not driven behind the ribs
+        p.arm('R', { ...REST, shrug: 12 * h });
+        p.arm('L', { ...REST, shrug: 10 * h });
+        const pole: V3 = [lerp(0.5, 1, h), lerp(-1, 0.2, h), lerp(0, 0.3, h)];
+        p.reach('R', { at: at('R', R, p.size), space: 'world', point: 'grip', elbow: pole });
+        p.reach('L', { at: at('L', [R[0] - 0.24 * dir[0], R[1] - 0.24 * dir[1], R[2] - 0.24 * dir[2]], p.size), space: 'world', point: 'grip', elbow: pole });
+        p.grip('R', swung(unit(dir), [1, 0, 0]));
+        p.fingers('both', 1);
+        p.foot('L', { x: 0.11, z: 0.12, yaw: 12 });
+        p.foot('R', { x: -0.11, z: -0.1, yaw: 24 });
+      };
+    })(),
+  },
+
+  Lay: {
+    label: 'Lay bricks',
+    group: 'Work',
+    duration: 4,
+    loop: true,
+    fn: (() => {
+      // at a wall 0.9 m up and 0.46 m ahead: the trowel spreads a bed of mortar along its top; the brick, held from
+      // above in the left hand, is set down on it and worked home; the trowel cuts off what is squeezed out of the joint
+      const spread = curve([[0, 0], [0.06, 0], [0.3, 1], [0.4, 1], [0.52, 0.5], [1, 0.5]], false);
+      const down = curve([[0, 0], [0.3, 0], [0.5, 1], [0.84, 1], [0.97, 0], [1, 0]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const s = spread(u), d = down(u), work = pulse(u, 0.5, 0.56, 0.62, 0.7), scrape = pulse(u, 0.52, 0.6, 0.86, 0.96), run = smoothstep(0.62, 0.82, u);
+        const dy = clamp((p.work ?? {}).height ?? 0.9, 0.6, 1.2) - 0.9, big = bent(p, -dy);
+        p.hips(0.012 * d - 0.01 * (1 - s), -0.03 - 0.02 * d - 0.03 * Math.max(0, big), -0.015 * big, 5 + 3 * d + 3 * big, 3 * d - 4 * (1 - d) * s, 0);
+        weigh(p, lerp(-0.2, 0.25, d));
+        p.spine(10 + 5 * d + 7 * big, 4 * d - 5 * (1 - d) * s, 0);
+        p.head(16 + 2 * d, lerp(-10, 10, d) , 0);
+        // the brick: waiting by the left hip, then down on the bed, pressed and wriggled
+        const wr = work * Math.sin(u * 4 * Math.PI * 12);
+        p.arm('L', { ...REST, shrug: 2 });
+        p.reach('L', { at: at('L', mix3([0.33, 1.08 + dy, 0.2], [0.17 + 0.004 * wr, 1.0 + dy - 0.008 * work, 0.48], d), p.size), space: 'world', point: 'grip', elbow: [0.8, -0.3, -0.5] });
+        p.grip('L', { up: [0, -0.12, 1], fwd: [-1, 0.1 * (1 - d), 0] });
+        p.fingers('L', 0.35);
+        // the trowel: its blade flat along the top, from the right to the middle; then up on edge against the face under the brick
+        const flat: V3 = mix3([-0.34, 0.99 + dy, 0.24], [-0.1, 0.985 + dy, 0.26], s), edge: V3 = [lerp(-0.3, -0.04, run), 0.9 + dy, 0.37];
+        const a = lerp(28, 40, s) * DEG;
+        p.arm('R', { ...REST, shrug: 3 });
+        p.reach('R', { at: at('R', mix3(flat, edge, scrape), p.size), space: 'world', point: 'grip', elbow: [0.8, -0.6, -0.3] });
+        p.grip('R', { up: unit(mix3([Math.sin(a), -0.1, Math.cos(a)], [1, 0.12, 0.1], scrape)), fwd: unit(mix3([0, -1, -0.1], [0, 0, 1], scrape)) });
+        p.fingers('R', 1);
+        p.foot('L', { x: 0.1, z: 0.04, yaw: 14 });
+        p.foot('R', { x: -0.11, z: -0.04, yaw: 20 });
+      };
+    })(),
+  },
+
   Wipe: {
     label: 'Wipe',
     group: 'Work',
