@@ -264,6 +264,7 @@ registerPart({
   label: 'Nasal helm',
   about: 'A conical iron helm made of four plates under riveted bands, with a brow band and a bar down over the nose, a leather strap under the chin: a spearman of the shield wall, a raider from the sea, a knight of the first castles.',
   walks: ['guard', 'traveller'],
+  themes: ['historic', 'ancient'],
   channels: { main: { label: 'Iron', color: '#878e95', kind: 'metal' }, trim: { label: 'Bands, nasal & rivets', color: '#5d6166', kind: 'metal' }, strap: { label: 'Chin strap', color: '#4a3524', kind: 'leather' }, ink: INK },
   hat: { hair: 'tuck', line: 0.7 },
   build(c) {

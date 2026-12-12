@@ -598,3 +598,24 @@ describe('catalogue', () => {
     }
   });
 });
+
+describe('names', () => {
+  it('gives every part of a slot and every thing an id of its own', async () => {
+    // a second part under an id replaces the first without a word (the registry is a map, and a module read again
+    // must be able to say its parts again), so it is the sources that are counted
+    const { readdirSync, readFileSync } = await import('node:fs');
+    const twice = (dir: string, re: RegExp) => {
+      const seen = new Map<string, string>(), out: string[] = [];
+      for (const file of readdirSync(dir).filter((f) => f.endsWith('.ts'))) {
+        for (const m of readFileSync(`${dir}/${file}`, 'utf8').matchAll(re)) {
+          const key = m.slice(1).reverse().join(' ');
+          if (seen.has(key)) out.push(`${key}: ${seen.get(key)} and ${file}`);
+          seen.set(key, file);
+        }
+      }
+      return out;
+    };
+    expect(twice('src/parts', /^(?:registerPart|register)\(\{\r?\n  id: '(\w+)',\r?\n  slot: '(\w+)'/gm)).toEqual([]);
+    expect(twice('src/props', /^reg\(\{\r?\n  id: '(\w+)'/gm)).toEqual([]);
+  });
+});

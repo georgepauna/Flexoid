@@ -16,7 +16,6 @@ import { cloak, shoulderClear, topGap } from './capes';
 import { digit, handScale, PALM, sideBone, sleeveGap } from './gloves';
 import { strap } from './boots';
 import { curve } from '../anim/pose';
-import { noseClear } from './modern';
 
 const registerPart = themed('ancient');
 
@@ -868,29 +867,6 @@ registerPart({
     strokes(c, 'ink', 'head', g + 0.0012, [[line + 0.05, line + 0.05, 0, TAU]], { taper: false, width: 0.0014, n: 40 });
     // a dent or two in one that has stopped something
     if (c.ragged) strokes(c, 'ink', 'head', g + 0.004, [[line + 0.2, line + 0.12, FRONT + 0.5, FRONT + 0.8], [line + 0.16, line + 0.1, FRONT + 0.75, FRONT + 0.62]], { width: 0.002 });
-  },
-});
-
-registerPart({
-  id: 'nasalhelm',
-  slot: 'hat',
-  label: 'Helmet with a nose guard',
-  about: 'A pointed iron helmet riveted together of four plates on a frame, a band round the brow and a bar down over the nose: a warrior of the north, a horseman of the steppe, a guard at a king\'s hall.',
-  walks: ['guard', 'traveller'],
-  themes: ['ancient', 'historic'],
-  channels: { main: { label: 'Iron', color: '#8f969d', kind: 'metal' }, trim: { label: 'Frame & band', color: '#b8923f', kind: 'metal' }, ink: INK },
-  hat: { hair: 'tuck', line: 0.7 },
-  build(c) {
-    const hs = c.d.hs, head = c.t.head, line = lineOf(c), g = gapOf(c, line - 0.03) + 0.003;
-    const up = (k: number) => g + 0.034 * hs * Math.pow(k, 2.4);
-    dome(c, 'main', line - 0.02, (k) => up(k), undefined, 40, 20);
-    hoop(c, 'trim', line - 0.03, line + 0.04, g + 0.0012, 0.003, 40);
-    // the frame: four ribs from the band to the point
-    for (let i = 0; i < 4; i++) piping(c, 'trim', 'head', (f) => [lerp(line + 0.03, 0.995, f), FRONT + (i * TAU) / 4], (_th, tt) => up(clamp((tt - line + 0.02) / (1 - line + 0.02), 0, 1)) + 0.001, 0.0038 * hs, 14, 4);
-    rivets(c, 'trim', 'head', line + 0.005, c.ragged ? [FRONT + 0.6, FRONT - 0.6, BACK] : [FRONT + 0.6, FRONT - 0.6, FRONT + 1.4, FRONT - 1.4, BACK + 0.6, BACK - 0.6], g + 0.004, 0.0042 * hs);
-    // the bar over the nose, standing clear of it (bent aside on a torn one)
-    const nose = noseClear(c), bend = c.torn ? 0.12 : 0;
-    c.loft('main', 'head', { from: head.m('nose') - 0.02, to: line - 0.02, theta: [FRONT - 0.085 + bend, FRONT + 0.085 + bend], rows: 8, cols: 3, lipStart: 0.004, offset: (_k, th, tt) => Math.max(g, 0.005 * hs + 1.05 * nose(th, tt)) });
   },
 });
 
