@@ -112,3 +112,23 @@ reg({
     cutFlat(m('main'), sk, [[0, 0.03], [0.014, 0.05], [0.022, 0.09], ...bite.reverse(), [0.024, 0.14], [0.012, 0.19], [0, 0.2], [-0.008, 0.17], [-0.011, 0.1], [-0.006, 0.05]]);
   },
 });
+
+reg({
+  id: 'banknotes',
+  label: 'Banknotes',
+  about: 'A wad of banknotes folded once and held by a band, lying along the fingers of the open hand as the `letter` does: a wage, a bribe, a ransom. `Give`, `Take`.',
+  kind: 'token',
+  ages: ['historic', 'modern', 'wasteland'],
+  channels: { paper: { label: 'Notes', color: '#b9c9a6' }, lines: { label: 'Print', color: '#4f6a4a', kind: 'felt' }, band: { label: 'Band', color: '#b8402e' } },
+  grip: 'item',
+  build({ m, sk, worn }) {
+    const lie = new Matrix4().makeBasis(new Vector3(0, 1, 0), new Vector3(0, 0, 1), new Vector3(1, 0, 0)).setPosition(0.006, 0, 0.03);
+    // a thinner wad when it is worn, and its top notes fanned out of true
+    const n = worn >= 3 ? 2 : worn >= 2 ? 3 : 5;
+    for (let i = 0; i < n; i++) box(m('paper'), lie.clone().multiply(xf([0.002 * Math.sin(i * 2.1), 0.003 * Math.cos(i * 1.7), (i - (n - 1) / 2) * 0.0026], [0, 0, 0.03 * Math.sin(i * 3.3)])), [0.072, 0.15, 0.0022], sk);
+    const top = ((n - 1) / 2) * 0.0026 + 0.0013;
+    box(m('lines'), lie.clone().multiply(xf([0, 0, top])), [0.058, 0.13, 0.0006], sk);
+    box(m('paper'), lie.clone().multiply(xf([0, 0.03, top + 0.0003])), [0.03, 0.04, 0.0006], sk);
+    box(m('band'), lie.clone().multiply(xf([0, -0.02, 0])), [0.076, 0.022, n * 0.0026 + 0.003], sk);
+  },
+});

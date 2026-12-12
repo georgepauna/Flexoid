@@ -166,7 +166,7 @@ f.gesture('TalkLow');                 // talking from a chair, the hands over th
 
 `Lie` is `Sleep` awake: on the back with the eyes open and the head straight on its pillow, for one who is ill or resting and is talked with.
 
-The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. A hundred and fifty-three things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
+The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. A hundred and sixty things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
 
 `Stir`, `Slice`, `Sweep`, `Wipe`, `Lever` and `Prune` are done at things that have a size of their own: a pot on a stove, a board on a table, a table top, the floor under a broom, the edge of a lid with the claw of a bar under it, two shoots of a hedge. A table is as high for a small cook as for a tall one, so these six are posed in metres where every other clip grows with the body, and `CLIP_INFO[name].world` says where the thing is:
 
@@ -279,7 +279,7 @@ coin.position.copy(two.pinchAt);                      // from the palm out to th
 
 #### The props
 
-A hundred and fifty-three things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
+A hundred and sixty things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
 
 ```ts
 const broom = f.prop('broom');                 // a Group, made for this figure's hand, at its wear level
@@ -298,6 +298,8 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | --- | --- | --- | --- |
 | `broom` | a long-handled broom, the bristles 1.17 m down from the fist | fist | `Sweep` |
 | `spoon` | a long wooden cooking spoon | fist | `Stir` |
+| `ladle` | a ladle: a deep bowl on a long handle with a hook at its end | fist | `Stir`, `Eat` (`prefer`) |
+| `drumstick` | a roast leg of fowl held by the knuckle of its bone (a bite out of it from `worn`, the bone bare at `torn`) | fist | `Eat` (`prefer`) |
 | `knife` | a cook's knife | fist | `Slice` |
 | `wrench` | a spanner, an open jaw and a ring | fist | `Repair`; `Attack` (preferred) |
 | `cup` | a tin cup or a mug without an ear | round, in the clip's own fingers | `Drink`; `Pour`; `OfferCup`, held out to be filled |
@@ -331,6 +333,7 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `apple` | an apple with its stalk and a leaf (a bite out of it from `ragged`) | round in the fingers | `Give`, `Take`, `Throw`, `Catch` (`prefer`) |
 | `bowl` | a turned wooden bowl, 15 cm across; what is in it is a mesh of its own (`bowl_food`) | level on the open left hand, its foot on the fingers | `Eat` |
 | `coin` | one coin with a stamped boss | pinched | `Give`, `Take` (`prefer`) |
+| `banknotes` | a wad of notes in a paper band | open hand | `Give`, `Take` (`prefer`) |
 | `axe` | a felling axe, the head 60 cm out past the thumb, a bright ground edge (nicked from `ragged`) | fist near the end of the haft, the other hand beside it | `Chop` |
 | `pickaxe` | a miner's pick, 54 cm from point to chisel end, 70 cm out past the thumb | fist near the end of the haft, the other hand beside it | `Mine` |
 | `rod` | a fishing rod of split cane, 1.7 m, with brass ferrules, rings and a wooden reel; the line runs up the rod and no further | fist on the cork, the other hand at the reel | `Fish` |
@@ -342,7 +345,11 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `rifle` | a self-loading rifle with a curved magazine and a wooden stock, the muzzle 74 cm ahead of the knuckles (`RIFLE.muzzle`; taped stock from `ragged`) | fist on the pistol grip, the other hand under the fore-end | `AimRifle`, `FireRifle`, `Reload` |
 | `ball` | a stitched leather ball of 9 cm | round in the fingers | `Throw`, `Catch`, `Give`, `Take` (`prefer`) |
 | `phone` | a slab of a phone, 14.5 cm, a screen on one side and a lens on the other (cracked from `ragged`) | along the fingers, flat to the palm | `Phone` (at the ear, its foot towards the mouth); `Give`, `Take` (`prefer`) |
+| `radio` | a handset radio with a stub aerial, a grille and a key on its side | along the fingers, flat to the palm | `Phone`, `Give`, `Take` (`prefer`) |
 | `tankard` | a wooden tankard of staves with two hoops and a head of froth (`tankard_drink`) | held round | `Drink` (`prefer`) |
+| `wineglass` | a glass on a thin stem and a foot, wine in it (`wineglass_drink`) | held round its bowl | `Drink`, `OfferCup` (`prefer`) |
+| `papercup` | a paper cup with a lid and a sleeve | held round | `Drink` (`prefer`) |
+| `hipflask` | a flat metal flask with a screw cap | fist, mouth up | `Swig` (`prefer`) |
 | `jug` | an earthenware jug with a pinched lip and a band of slip, 20 cm tall, what is in it a mesh of its own (a chip out of the rim at `torn`) | fist, by the handle at its back | `PourJug`, with a `cup` in the other hand |
 | `waterskin` | a leather waterskin with a horn mouth and a stopper on a thong (slack from `ragged`) | by its neck, the mouth 10 cm out past the thumb | `Swig` (`prefer`) |
 | `hatchet` | a one-handed axe with a bearded head, 36 cm | fist | `Attack` (`prefer`) |

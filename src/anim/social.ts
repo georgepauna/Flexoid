@@ -518,9 +518,12 @@ export const SOCIAL: Record<string, ClipDef> = {
       p.arm('L', { ...REST, wrist: [10, 0, 0] });
       p.reach('L', { at: [0.07, -0.14, 0.27], elbow: [0.6, -1, -0.2], roll: 80 });
       p.arm('R', { ...REST, wrist: [20 * bite, 0, 0] });
-      p.reach('R', { at: mix3([0.0, -0.09, 0.3], [0.05, 0.26, 0.2], bite), elbow: [0.7, -1, 0], roll: lerp(-40, 60, bite) });
+      p.reach('R', { at: [0.0, -0.09, 0.3], elbow: [0.7, -1, 0], roll: -40 });
+      // what the fist holds reaches 20 cm past the thumb: that end goes to the mouth, the fist stays off to the side of the chin
+      p.reach('R', { at: [0.15, -0.07, 0.1], space: 'mouth', point: 'grip', elbow: [0.7, -1, 0], mix: bite });
       p.fingers('L', 0.3).fingers('R', 0.7);
       p.grip('L', { up: [0, 1, 0], fwd: [0, 0, 1] }); // the bowl kept level
+      p.grip('R', { up: [0.75, 0.35, -0.5], fwd: [0, 0.5, 1], lead: 'up', mix: bite });
       p.foot('L', { x: 0.07, z: 0.02, yaw: 18 });
       p.foot('R', { x: -0.07, z: -0.02, yaw: 14 });
     },

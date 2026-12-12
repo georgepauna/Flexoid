@@ -58,3 +58,24 @@ reg({
     if (worn < 3) box(m('glow'), at.clone().multiply(xf([0, 0.009, -0.016])), [0.0064, 0.005, 0.005], sk);
   },
 });
+
+reg({
+  id: 'radio',
+  label: 'Radio handset',
+  about: 'A two-way radio: a thick handset with a stub of an aerial, a speaker grille, a knob and a talk key on its side, lying along the fingers as the `phone` does. At the ear and the mouth in `Phone`; handed over with `Give`.',
+  kind: 'device',
+  ages: ['modern', 'scifi', 'wasteland'],
+  channels: { main: { label: 'Case', color: '#2e3338', kind: 'plastic' }, trim: { label: 'Grille & knobs', color: '#8d9399', kind: 'metal' }, glow: { label: 'Light', color: '#ff5a3a', kind: 'glow' } },
+  grip: 'item',
+  build({ m, sk, worn }) {
+    const lie = new Matrix4().makeBasis(new Vector3(0, 1, 0), new Vector3(0, 0, 1), new Vector3(1, 0, 0)).setPosition(0.013, 0, 0.018);
+    box(m('main'), lie, [0.058, 0.118, 0.028], sk);
+    // the aerial and a knob on its top, the grille on its face, the key on its side, a light (out on a torn one)
+    cyl(m('main'), lie.clone().multiply(xf([-0.018, 0.1, 0])), 0.0055, 0.0065, 0.085, sk, 6);
+    cyl(m('trim'), lie.clone().multiply(xf([0.016, 0.068, 0])), 0.008, 0.008, 0.018, sk, 7);
+    for (let i = 0; i < 4; i++) box(m('trim'), lie.clone().multiply(xf([0, 0.03 - i * 0.012, 0.0145])), [0.04, 0.005, 0.0015], sk);
+    box(m('trim'), lie.clone().multiply(xf([0.03, 0.012, 0])), [0.003, 0.034, 0.012], sk);
+    if (worn < 3) box(m('glow'), lie.clone().multiply(xf([0.018, 0.05, 0.0145])), [0.007, 0.007, 0.0015], sk);
+    else box(m('glow'), lie.clone().multiply(xf([0.018, 0.05, 0.0135])), [0.004, 0.004, 0.0015], sk);
+  },
+});

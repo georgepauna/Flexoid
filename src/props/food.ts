@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { clamp, DEG } from '../core/math';
 import { sweep } from '../core/builder';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
-import { reg, ring } from './base';
+import { reg, ring, rod } from './base';
 
 // Food, and what it is eaten from.
 
@@ -195,4 +195,98 @@ reg({
   },
   // what it stands on, the way that is up, and its lip: where the water leaves it
   spots: () => ({ foot: [0, -JUG.foot, 0.105], up: [0, 1, 0], spout: [0, JUG.above, JUG.ahead] }),
+});
+
+reg({
+  id: 'wineglass',
+  label: 'Wine glass',
+  about: 'A stemmed glass with wine in it, held round its bowl as the `cup` is, its mouth up at the same height, the stem and a round foot under the hand. What is in it is a mesh of its own (`wineglass_drink`). `Drink`, `OfferCup`.',
+  kind: 'vessel',
+  ages: ['historic', 'modern', 'scifi'],
+  channels: { main: { label: 'Glass', color: '#d6e6e6', kind: 'glass', opacity: 0.4 }, drink: { label: 'Wine', color: '#6b1f2a', kind: 'plastic' } },
+  grip: 'handle',
+  wide: true,
+  build({ m, sk, hand, worn }) {
+    const k = clamp(hand, 0.88, 1.1), at = xf([0, 0, 0], [0, 0, 0], [k, 1, k]);
+    // foot, stem, and a bowl that closes a little to its mouth (a chip out of the rim of a torn one)
+    lathe(m('main'), [[0, -0.12], [0.034, -0.12], [0.03, -0.115], [0.005, -0.108], [0.0045, -0.05], [0.012, -0.04], [0.03, -0.02], [0.038, 0.01], [0.0345, 0.057], [0.033, 0.057], [0.036, 0.01], [0.028, -0.018], [0, -0.034]], at, sk, { cols: 12, warp: worn >= 3 ? (q, a) => void (q.y > 0.04 && Math.cos(a - 1) > 0.8 && (q.y -= 0.012)) : undefined });
+    lathe(m('drink'), [[0, -0.03], [0.027, -0.016], [0.0345, 0.008], [0.035, worn >= 2 ? 0.012 : 0.024], [0, worn >= 2 ? 0.012 : 0.024]], at, sk, { cols: 12 });
+  },
+  spots: () => ({ foot: [0, -0.12, 0], up: [0, 1, 0], mouth: [0, 0.057, 0] }),
+});
+
+reg({
+  id: 'papercup',
+  label: 'Paper cup',
+  about: 'A paper cup of coffee with a lid and a card sleeve, held round as the `cup` is, the sip hole of its lid up at the height of the cup\'s mouth. `Drink`.',
+  kind: 'vessel',
+  ages: ['modern', 'scifi', 'wasteland'],
+  channels: { main: { label: 'Cup', color: '#f1ede2' }, trim: { label: 'Sleeve', color: '#a8794a' }, lid: { label: 'Lid', color: '#2b2e33', kind: 'plastic' } },
+  grip: 'handle',
+  wide: true,
+  build({ m, sk, hand, worn }) {
+    const k = clamp(hand, 0.88, 1.1), at = xf([0, 0, 0], [0, 0, 0], [k, 1, k]);
+    // (a torn one has been squeezed in on one side)
+    const crush = worn >= 3 ? (q: Vector3, a: number) => void (q.x *= 1 - 0.16 * Math.max(0, Math.cos(a - 0.6)) * (q.y > -0.02 ? 1 : 0.3)) : undefined;
+    lathe(m('main'), [[0, -0.055], [0.027, -0.055], [0.0365, 0.046], [0, 0.046]], at, sk, { cols: 12, warp: crush });
+    lathe(m('trim'), [[0.0308, -0.026], [0.0318, -0.026], [0.0358, 0.022], [0.0348, 0.022]], at, sk, { cols: 12, warp: crush });
+    if (worn < 2) lathe(m('lid'), [[0.0385, 0.044], [0.0385, 0.05], [0.034, 0.054], [0.032, 0.058], [0, 0.056]], at, sk, { cols: 12 });
+    else lathe(m('lid'), [[0.034, 0.04], [0, 0.04]], at, sk, { cols: 12 });
+    if (worn < 2) box(m('main'), xf([0, 0.0575, 0.024 * k]), [0.012, 0.002, 0.006], sk);
+  },
+  spots: () => ({ foot: [0, -0.055, 0], up: [0, 1, 0], mouth: [0, 0.057, 0] }),
+});
+
+reg({
+  id: 'hipflask',
+  label: 'Hip flask',
+  about: 'A flat metal flask curved to the hip, in the fist as the `bottle`\'s neck is: its screw cap off and hanging by a chain, its mouth 10 cm out past the thumb. `Swig`.',
+  kind: 'vessel',
+  ages: ['historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Flask', color: '#aab2b8', kind: 'metal' }, trim: { label: 'Band & cap', color: '#4a3020', kind: 'leather' } },
+  grip: 'handle',
+  wide: true,
+  build({ m, sk, worn }) {
+    // flat to the palm, as broad as the fist is high; a dent in one that has been dropped
+    const flat = xf([0.006, 0, 0], [0, 0, 0], [0.3, 1, 1]), dent = worn >= 2 ? (q: Vector3, a: number) => void (q.y < -0.01 && q.y > -0.05 && Math.cos(a - 0.4) > 0.6 && ((q.x *= 0.86), (q.z *= 0.86))) : undefined;
+    lathe(m('main'), [[0, -0.066], [0.036, -0.066], [0.043, -0.058], [0.044, 0.04], [0.036, 0.056], [0.014, 0.066], [0, 0.066]], flat, sk, { cols: 14, warp: dent });
+    lathe(m('trim'), [[0.0445, -0.03], [0.0455, -0.03], [0.0455, 0.02], [0.0445, 0.02]], flat, sk, { cols: 14 });
+    cyl(m('main'), xf([0.006, 0.082, 0]), 0.0085, 0.0085, 0.036, sk, 8);
+    // the cap, hanging from its chain down the back
+    sweep(m('main'), [new Vector3(0.006, 0.07, -0.012), new Vector3(0.008, 0.05, -0.04), new Vector3(0.008, 0.02, -0.05)], 0.0016, sk, { cols: 4 });
+    cyl(m('trim'), xf([0.008, 0.01, -0.05]), 0.011, 0.011, 0.016, sk, 8);
+  },
+  spots: () => ({ foot: [0.006, -0.066, 0], up: [0, 1, 0], mouth: [0.006, 0.1, 0] }),
+});
+
+reg({
+  id: 'ladle',
+  label: 'Ladle',
+  about: 'An iron ladle: a flat handle with a hook at its end in the fist, a deep round bowl where the `spoon` has its own, 23 cm from the fist, open toward the hand that holds it. `Stir`, `Eat`.',
+  kind: 'tool',
+  channels: { main: { label: 'Iron', color: '#4d5257', kind: 'metal' }, trim: { label: 'Rivet & hook', color: '#8f979c', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    rod(m('main'), sk, 0.008 * hand, -0.075, 0.2, { flat: 0.5 });
+    sweep(m('trim'), [new Vector3(0, -0.075, 0), new Vector3(0, -0.092, 0.004), new Vector3(0, -0.094, 0.02), new Vector3(0, -0.08, 0.026)], 0.0038, sk, { cols: 5, caps: true });
+    // the bowl: riveted to the end of the handle, standing off it to +Z (dented once it has seen work)
+    lathe(m('main'), [[0, 0], [0.018, 0.003], [0.031, 0.014], [0.036, 0.034], [0.0335, 0.034], [0.029, 0.016], [0, 0.007]], xf([0, 0.248, 0.03], [Math.PI, 0, 0]), sk, { cols: 12, warp: worn >= 2 ? (q, a) => void (q.x *= 1 - 0.14 * Math.max(0, Math.cos(a - 2))) : undefined });
+    cyl(m('trim'), xf([0, 0.205, 0.004], [90 * DEG, 0, 0]), 0.0045, 0.0045, 0.008, sk, 6);
+  },
+});
+
+reg({
+  id: 'drumstick',
+  label: 'Meat on the bone',
+  about: 'A roast leg of fowl by the knuckle of its bone: the meat out past the thumb, thickest 15 cm from the fist, where a mouth takes it (a bite out of it once it is not new, the bone bare at `torn`). `Eat` (preferred).',
+  kind: 'food',
+  channels: { main: { label: 'Roast skin', color: '#a8622e', kind: 'plastic' }, trim: { label: 'Bone', color: '#e9e0c6', kind: 'plastic' }, bite: { label: 'Meat', color: '#d9b48a', kind: 'felt' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    rod(m('trim'), sk, 0.0075 * hand, -0.05, worn >= 3 ? 0.2 : 0.09);
+    for (const s of [-1, 1]) ball(m('trim'), xf([s * 0.007, -0.055, 0], [0, 0, 0], 0.0105), sk, { rows: 4, cols: 8 });
+    if (worn >= 3) return void ball(m('main'), xf([0, 0.09, 0], [0, 0, 0], [0.016, 0.022, 0.014]), sk, { rows: 4, cols: 8 }), void ball(m('bite'), xf([0.004, 0.2, 0], [0, 0, 0], [0.011, 0.008, 0.011]), sk, { rows: 4, cols: 8 });
+    sweep(m('main'), [0.07, 0.1, 0.15, 0.2, 0.235, 0.25].map((y) => new Vector3(0, y, 0.006 * Math.sin((y - 0.07) * 14))), (f) => 0.012 + 0.03 * Math.sin(Math.min(1, f * 1.35) * Math.PI * 0.62), sk, { cols: 9, caps: true });
+    ball(m('bite'), xf(worn >= 2 ? [0.02, 0.2, 0.022] : [0, 0.253, 0.004], [0, 0, 0], worn >= 2 ? [0.02, 0.026, 0.016] : [0.012, 0.006, 0.012]), sk, { rows: 4, cols: 8 });
+  },
 });

@@ -45,6 +45,8 @@ export type PropId =
   | 'bow' | 'arrow' | 'jug' | 'chisel'
   // arms of every age, later: arms.ts, prehistoric.ts, ranged.ts
   | 'cutlass' | 'scimitar' | 'throwknife' | 'arcblade' | 'shockbaton' | 'stoneclub' | 'raygun' | 'plasmarifle'
+  // everyday things, later: food.ts, tech.ts, desk.ts
+  | 'wineglass' | 'papercup' | 'hipflask' | 'ladle' | 'drumstick' | 'radio' | 'banknotes'
   // loads.ts
   | 'parcel' | 'firewood' | 'crate' | 'timber' | 'ropecoil'
   // road.ts, craft.ts
