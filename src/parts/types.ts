@@ -69,9 +69,9 @@ export const SLOT_ABOUT: Record<SlotId, string> = {
 };
 
 /** The kinds of world a part belongs in. A part with no theme goes anywhere. */
-export const THEMES = ['historic', 'modern', 'scifi', 'wasteland'] as const;
+export const THEMES = ['ancient', 'historic', 'modern', 'scifi', 'wasteland'] as const;
 export type Theme = (typeof THEMES)[number];
-export const THEME_LABELS: Record<Theme, string> = { historic: 'Historic & fantasy', modern: 'Present day', scifi: 'Sci-fi', wasteland: 'Wasteland' };
+export const THEME_LABELS: Record<Theme, string> = { ancient: 'Ancient world', historic: 'Historic & fantasy', modern: 'Present day', scifi: 'Sci-fi', wasteland: 'Wasteland' };
 
 /**
  * Walks of life: who would wear a part. A part lists the ones it suits; with no list it suits anyone,

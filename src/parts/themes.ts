@@ -1,5 +1,6 @@
 import { getPart, SlotId, Theme } from './types';
 
+const A: Theme = 'ancient';
 const H: Theme = 'historic';
 const M: Theme = 'modern';
 const S: Theme = 'scifi';
@@ -32,25 +33,30 @@ for (const [slot, ids] of Object.entries(CORE) as [SlotId, Record<string, Theme[
 /**
  * Everyday things that turn up in more worlds than the batch they were made with: these are added to what a part
  * already has. `historic` reaches as far as the age of steam: bib overalls, braces, work boots, leather work gloves
- * and a smith's or driver's goggles are at home there; what has a zip or a reflective band is not.
+ * and a smith's or driver's goggles are at home there; what has a zip or a reflective band is not. `ancient` takes
+ * from the historic wardrobe what was already old then: cloaks, sandals, wraps, a sword on a baldric, a shepherd's crook.
  */
 const ALSO: Partial<Record<SlotId, Record<string, Theme[]>>> = {
-  hat: { bandana: [H, W], hardhat: [S, W], bucket: [W], ushanka: [W], beanie: [S] },
+  hat: { bandana: [H, W], hardhat: [S, W], bucket: [W], ushanka: [W], beanie: [S], straw: [A], crown: [A], circlet: [A], kerchief: [A], turban: [A] },
   glasses: { safety: [S, W] },
-  top: { tee: [S], tank: [S], shirt: [S], labcoat: [S], flannel: [W], hoodie: [W], parka: [W, S] },
-  bottom: { slacks: [S], overalls: [H, W] },
-  boots: { workboots: [H, S, W], wellies: [W], sneakers: [S] },
-  gloves: { work: [H, S, W], latex: [S] },
-  neck: { lanyard: [S], gaiter: [S, W] },
-  back: { backpack: [S], duffel: [S, W], messenger: [S, W] },
-  belt: { toolbelt: [S, W] },
-  cape: { shawl: [M, W] },
-  harness: { suspenders: [H, W] },
-  arms: { watch: [S, W], armband: [M, W] },
-  shoulders: { rank: [M] },
-  legs: { kneepads: [S] },
-  mask: { surgical: [S], respirator: [S, W], gasmask: [W] },
-  hip: { tools: [S, W], wrench: [S, W], flashlight: [S, W], radio: [S, W], canteen: [W], keys: [S, W], fannypack: [W], pouches: [W], lantern: [W] },
+  top: { tee: [S], tank: [S], shirt: [S], labcoat: [S], flannel: [W], hoodie: [W], parka: [W, S], tunic: [A], robe: [A] },
+  bottom: { slacks: [S], overalls: [H, W], loincloth: [A], longskirt: [A] },
+  boots: { workboots: [H, S, W], wellies: [W], sneakers: [S], sandals: [A], wrapped: [A] },
+  gloves: { work: [H, S, W], latex: [S], bracers: [A] },
+  neck: { lanyard: [S], gaiter: [S, W], scarf: [A], necklace: [A], amulet: [A], chain: [A], torc: [A] },
+  back: { backpack: [S], duffel: [S, W], messenger: [S, W], quiver: [A], sword: [A], shield: [A], bedroll: [A], bow: [A], staff: [A], lute: [A] },
+  belt: { toolbelt: [S, W], wrap: [A], heavy: [A], sash: [A], swordbelt: [A] },
+  cape: { shawl: [M, W, A], classic: [A], capelet: [A], tattered: [A], hooded: [A], woolcloak: [A] },
+  harness: { suspenders: [H, W], guard: [A], baldric: [A], apron: [A], waistapron: [A], smithapron: [A] },
+  arms: { watch: [S, W], armband: [M, W], wraps: [A], bracer: [A], vambraces: [A] },
+  shoulders: { rank: [M], pauldrons: [A], mantle: [A] },
+  legs: { kneepads: [S], wraps: [A], greaves: [A] },
+  mask: { surgical: [S], respirator: [S, W], gasmask: [W], veil: [A] },
+  hip: { tools: [S, W], wrench: [S, W], flashlight: [S, W], radio: [S, W], canteen: [W], keys: [S, W], fannypack: [W], pouches: [W], lantern: [W, A], scabbard: [A], dagger: [A], horn: [A] },
+  wear: { patched: [A], stitched: [A], battered: [A] },
+  falseleg: { pegleg: [A] },
+  falsehand: { hook: [A], woodhand: [A] },
+  aid: { stick: [A], crook: [A], crutch: [A] },
 };
 
 for (const [slot, ids] of Object.entries(ALSO) as [SlotId, Record<string, Theme[]>][]) {

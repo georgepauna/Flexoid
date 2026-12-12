@@ -20,6 +20,7 @@ import { rings } from './modern';
  * keeps a station running. Filed under the worlds they fit, not under one.
  */
 
+const A: Theme = 'ancient';
 const H: Theme = 'historic';
 const M: Theme = 'modern';
 const S: Theme = 'scifi';
@@ -1256,6 +1257,94 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
         boots: 'combat',
         neck: 'dogtags',
         belt: { id: 'utility', colors: { main: '#3a3f31', pouch: '#4c533e' } },
+      },
+    },
+  },
+  Potter: {
+    theme: A,
+    walk: 'labourer',
+    about: 'A potter from the street of kilns: a pinned linen tunic gone grey with slip, a cloth apron at the waist, bare arms and sandals.',
+    config: {
+      features: 'broad',
+      age: 'adult',
+      build: 'athletic',
+      frame: 'masculine',
+      condition: 'worn',
+      colors: { skin: '#c48f63', hair: '#1e1611', eyes: '#3a2a1c' },
+      face: { brows: 'thick', mouth: 'smile', stubble: 'light' },
+      parts: {
+        hair: 'short',
+        beard: 'full',
+        top: { id: 'chiton', colors: { main: '#d6cdb8', trim: '#8a5a3a' } },
+        bottom: 'briefs',
+        boots: 'sandals',
+        harness: { id: 'waistapron', colors: { main: '#9a8468' } },
+        arms: 'wraps',
+      },
+    },
+  },
+  Matron: {
+    theme: A,
+    walk: 'townsfolk',
+    about: 'The mistress of a town house on her way to the market: a long saffron peplos with a pale border, a shawl, a necklace and her hair pinned up.',
+    config: {
+      features: 'round',
+      age: 'adult',
+      build: 'heavy',
+      frame: 'feminine',
+      colors: { skin: '#e2b48e', hair: '#3a2416', eyes: '#4a3a2a', mouth: '#a8524a' },
+      face: { brows: 'thin', mouth: 'smile', lashes: 'full' },
+      parts: {
+        hair: 'bun',
+        top: { id: 'peplos', colors: { main: '#d9a23a', trim: '#f3ead0' } },
+        bottom: 'briefs',
+        boots: { id: 'calcei', colors: { main: '#8a5a3a' } },
+        cape: { id: 'shawl', colors: { main: '#7a3a4a' } },
+        neck: 'necklace',
+        ears: 'drop',
+      },
+    },
+  },
+  Philosopher: {
+    theme: A,
+    walk: 'learned',
+    about: 'An old teacher who holds his lessons in the colonnade: a plain undyed tunic, a worn wool cloak, a long beard and bare shins.',
+    config: {
+      features: 'long',
+      age: 'elder',
+      build: 'slight',
+      frame: 'masculine',
+      condition: 'worn',
+      colors: { skin: '#dcae88', hair: '#cfcabd', eyes: '#56708c' },
+      face: { brows: 'thick', mouth: 'neutral' },
+      parts: {
+        hair: 'balding',
+        beard: 'long',
+        top: { id: 'chiton', colors: { main: '#e2dccb', trim: '#8f8672' } },
+        bottom: 'briefs',
+        boots: 'sandals',
+        cape: { id: 'woolcloak', colors: { main: '#8a7a5e' } },
+      },
+    },
+  },
+  Weaver: {
+    theme: A,
+    walk: 'labourer',
+    about: 'A weaver from a workshop by the river: a narrow sheath of pleated linen with a faded sash, a bead collar for feast days and bare feet in sandals.',
+    config: {
+      features: 'fine',
+      age: 'adult',
+      build: 'slight',
+      frame: 'feminine',
+      colors: { skin: '#a8703f', hair: '#16110e', eyes: '#2e2018', mouth: '#8a4238' },
+      face: { brows: 'thin', mouth: 'neutral', lashes: 'full' },
+      parts: {
+        hair: 'plaits',
+        top: { id: 'kalasiris', colors: { sash: '#3f7a8a', trim: '#c9a44a' } },
+        bottom: 'briefs',
+        boots: 'sandals',
+        neck: 'usekh',
+        arms: 'bracer',
       },
     },
   },

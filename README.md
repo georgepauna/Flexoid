@@ -27,33 +27,33 @@ hero.update(deltaSeconds);
 
 - **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, hands modelled in one piece with knuckles, a ball of the thumb and fingernails that grow and take paint (`body.nails`, `colors.nails`), with 32 sliders for build, proportions, posture and face on top. Four words make ordinary people of it instead: an `age` (child, adult, elder), a `build` (slight, average, athletic, heavy, heroic), a `frame` (masculine, feminine) and `features` (ten kinds of face, from square to fine) set the sliders, the lines of the face, an elder's grey hair and bent back (see [Ordinary people](#ordinary-people)). Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. The body is one continuous skin: the trunk parts at the crotch into the legs and runs on down to the toes as a single surface, with a seat that has two cheeks and a fold under them (`body.seat` for how full: over 1 the cheeks round out and stand out higher up), a crease at the groin and a tendon at the heel; an arm is sewn into the trunk it comes out of, a hand into its forearm and a foot into its toes, vertex to vertex, so shoulders, hips, wrists, ankles and toes have no edge to open in any pose.
 - **Skeleton** – 79 bones, 52 of them with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes, two `Hem` bones carry the cloth of a long skirt, robe or coat below the knee, ten more lay the cloth of a skirt, a robe or an apron on thighs that are lifted under it and hang it plumb from the knees (`LAP_BONES`: a seat, a squat; every clip turns them, and they are still while a figure stands or walks), four keep the skin of a shoulder whole under an arm that is lifted and turned (`TURN_BONES`: `Deltoid` points where the arm points, `ArmTwist` has half of the arm's turn about its own length; the character sets them from the upper arm each frame, and every clip has them baked), seven helper bones carry what a hand moves on the body (a scabbard laid level for the draw), and a grip point in each hand (`LeftGrip`, `RightGrip`) takes whatever the character holds.
-- **Parts** – 23 slots and 322 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers four kinds of world: historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
+- **Parts** – 23 slots and 336 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers five kinds of world: the ancient world (Rome, Greece and the Nile), historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
 
-  | Slot | Core | Historic & fantasy | Present day | Sci-fi | Everyday |
-  |---|---|---|---|---|---|
-  | `hair` | buzz, short, quiff, spiky, bob, long, ponytail, bun, mohawk, afro, pigtails, braid, plaits, balding | – | – | – | – |
-  | `beard` | moustache, goatee, full, long, chops | – | – | – | – |
-  | `hat` | cap, beanie, beret, tophat, cowboy, wizard, straw, crown, knight, viking, headband, party, catears, goggles | tricorn, turban, kerchief, coif, kettle, circlet, feathered | hardhat, combat, fedora, ushanka, bucket, headphones, bandana, motorcycle | spacehelmet, cyberhelm, pilot, commset | toque, flatcap, utilitycap, peaked, eyeshade, firehelmet |
-  | `glasses` | round, square, aviator, shades, visor, monocle, goggles, eyepatch | – | safety | cybervisor, hud, optics | – |
-  | `ears` | stud, hoop, drop | – | – | – | – |
-  | `mask` | – | plague, veil, domino | surgical, bandit, respirator, gasmask, balaclava, hockey | rebreather, facevisor, cybermask | – |
-  | `top` | tee, longsleeve, tank, crop, hoodie, jacket, vest, coat, duster, plate, robe, tunic, dress | gambeson, doublet, hauberk, peasant, smock, kimono | shirt, suit, parka, bomber, labcoat, flannel, hivis | spacesuit, bodysuit, exo, cyberjacket, flightsuit | polo, rollneck, puffer, denim, chefcoat, scrubs, jumpsuit, coverall, dutyshirt, fieldjacket, turnout |
-  | `bottom` | briefs, shorts, jeans, cargo, skirt, longskirt, plate | breeches, trousers, hitched, hose, kilt, loincloth | slacks, joggers, overalls | eva, skinsuit, exolegs, techpants | leggings, jumpsuit, coverall, turnouttrousers |
-  | `boots` | sneakers, ankle, tall, combat, cowboy, sandals, plate, fur, elf | buckled, clogs, lowshoes, wrapped | oxfords, workboots, hightops, wellies, heels | magboots, sabatons, runner | – |
-  | `gloves` | short, long, gauntlets, fingerless, mittens, boxing, bracers | – | work, tactical, latex | cyberhand, eva, datagloves | – |
-  | `cape` | classic, capelet, tattered, royal, woolcloak, hooded | furcloak, shawl | – | – | – |
-  | `neck` | choker, scarf, tie, bowtie, necklace, bandana | amulet, chain, jabot, gorget, torc | dogtags, lanyard, shemagh, gaiter | techcollar, hoses | – |
-  | `shoulders` | – | pauldrons, mantle, epaulettes | pads, tire | rank, powerpads, launcher, cowl | – |
-  | `back` | backpack, quiver, wings, sword, shield | bedroll, bow, staff, lute, axe | rifle, messenger, skateboard, duffel, guitar | jetpack, tanks, powerpack, antenna, carbine | – |
-  | `belt` | utility, gunbelt, wrap, heavy | sash, swordbelt | toolbelt, dress | techbelt | – |
-  | `hip` | – | scabbard, dagger, pouches, potions, lantern, horn | holster, radio, canteen, tools, flashlight, fannypack, keys, wrench | blaster, cells, datapad, grenades | – |
-  | `harness` | bandolier, straps, guard | baldric | platecarrier, suspenders | core, exoframe | apron, waistapron, smithapron, workvest, stabvest |
-  | `arms` | wraps, bracer, spiked, pads, rig | vambraces | watch, smartband, elbowpads | armband, wristcomp, exoarms, shieldgen | garters |
-  | `legs` | kneepads, shinguards, thighrig, wraps, scavenger | greaves | kneebraces | exostruts, thrusters | – |
-  | `wear` | patched, stitched, taped, battered | – | – | – | – |
-  | `falseleg` | pegleg, scrapleg, pylon, blade, cyberleg | – | – | – | – |
-  | `falsehand` | hook, splithook, woodhand, ironhand, prosthand, cyberhand | – | – | – | – |
-  | `aid` | cane, stick, crook, crutch, elbowcrutch | – | – | – | – |
+  | Slot | Core | Ancient world | Historic & fantasy | Present day | Sci-fi | Everyday |
+  |---|---|---|---|---|---|---|
+  | `hair` | – | buzz, short, quiff, spiky, bob, long, ponytail, bun, mohawk, afro, pigtails, braid, plaits, balding | – | – | – | – |
+  | `beard` | moustache, goatee, full, long, chops | – | – | – | – | – |
+  | `hat` | cap, beanie, beret, tophat, cowboy, wizard, straw, crown, knight, viking, headband, party, catears, goggles | laurel, nemes, galea | tricorn, turban, kerchief, coif, kettle, circlet, feathered | hardhat, combat, fedora, ushanka, bucket, headphones, bandana, motorcycle | spacehelmet, cyberhelm, pilot, commset | toque, flatcap, utilitycap, peaked, eyeshade, firehelmet |
+  | `glasses` | round, square, aviator, shades, visor, monocle, goggles, eyepatch | – | – | safety | cybervisor, hud, optics | – |
+  | `ears` | stud, hoop, drop | – | – | – | – | – |
+  | `mask` | – | – | plague, veil, domino | surgical, bandit, respirator, gasmask, balaclava, hockey | rebreather, facevisor, cybermask | – |
+  | `top` | tee, longsleeve, tank, crop, hoodie, jacket, vest, coat, duster, plate, robe, tunic, dress | tunica, chiton, peplos, toga, lorica, kalasiris | gambeson, doublet, hauberk, peasant, smock, kimono | shirt, suit, parka, bomber, labcoat, flannel, hivis | spacesuit, bodysuit, exo, cyberjacket, flightsuit | polo, rollneck, puffer, denim, chefcoat, scrubs, jumpsuit, coverall, dutyshirt, fieldjacket, turnout |
+  | `bottom` | briefs, shorts, jeans, cargo, skirt, longskirt, plate | shendyt, braccae | breeches, trousers, hitched, hose, kilt, loincloth | slacks, joggers, overalls | eva, skinsuit, exolegs, techpants | leggings, jumpsuit, coverall, turnouttrousers |
+  | `boots` | sneakers, ankle, tall, combat, cowboy, sandals, plate, fur, elf | calcei | buckled, clogs, lowshoes, wrapped | oxfords, workboots, hightops, wellies, heels | magboots, sabatons, runner | – |
+  | `gloves` | short, long, gauntlets, fingerless, mittens, boxing, bracers | cestus | – | work, tactical, latex | cyberhand, eva, datagloves | – |
+  | `cape` | classic, capelet, tattered, royal, woolcloak, hooded | – | furcloak, shawl | – | – | – |
+  | `neck` | choker, scarf, tie, bowtie, necklace, bandana | usekh | amulet, chain, jabot, gorget, torc | dogtags, lanyard, shemagh, gaiter | techcollar, hoses | – |
+  | `shoulders` | – | – | pauldrons, mantle, epaulettes | pads, tire | rank, powerpads, launcher, cowl | – |
+  | `back` | backpack, quiver, wings, sword, shield | – | bedroll, bow, staff, lute, axe | rifle, messenger, skateboard, duffel, guitar | jetpack, tanks, powerpack, antenna, carbine | – |
+  | `belt` | utility, gunbelt, wrap, heavy | – | sash, swordbelt | toolbelt, dress | techbelt | – |
+  | `hip` | – | – | scabbard, dagger, pouches, potions, lantern, horn | holster, radio, canteen, tools, flashlight, fannypack, keys, wrench | blaster, cells, datapad, grenades | – |
+  | `harness` | bandolier, straps, guard | – | baldric | platecarrier, suspenders | core, exoframe | apron, waistapron, smithapron, workvest, stabvest |
+  | `arms` | wraps, bracer, spiked, pads, rig | – | vambraces | watch, smartband, elbowpads | armband, wristcomp, exoarms, shieldgen | garters |
+  | `legs` | kneepads, shinguards, thighrig, wraps, scavenger | – | greaves | kneebraces | exostruts, thrusters | – |
+  | `wear` | patched, stitched, taped, battered | – | – | – | – | – |
+  | `falseleg` | pegleg, scrapleg, pylon, blade, cyberleg | – | – | – | – | – |
+  | `falsehand` | hook, splithook, woodhand, ironhand, prosthand, cyberhand | – | – | – | – | – |
+  | `aid` | cane, stick, crook, crutch, elbowcrutch | – | – | – | – | – |
 
   `mask` goes on the face, `shoulders` over the top, `hip` hangs from the belt (or brings a strap of its own). Gear (`belt`, `harness`, `arms`, `legs`, `shoulders`, `hip`) is strapped on over the clothes and measures what is worn under it, so any piece goes with any outfit; `wear` is the mending a hard life leaves behind (patches, stitches, tape), and where there is no cloth the same mends go on the skin. `falseleg`, `falsehand` and `aid` are for a limb that is missing and for leaning on: see *A limb missing*.
 
@@ -72,7 +72,7 @@ hero.update(deltaSeconds);
   - historic and fantasy: `Adventurer`, `Wizard`, `Knight`, `Royal`, `Viking`, `Ranger`, `Orc`, `Woodsman`, `Footman`, `Duelist`, `Reaver`, `PlagueDoctor`, `Caravaneer`
   - sci-fi: `Astronaut`, `Trooper`, `Netrunner`, `Pilot`, `Cyborg`, `Salvager`
 
-  Twenty-four of them are the people who keep a place running (`EVERYDAY_PRESETS`, each with its world, walk of life and a line about it; `PRESET_GROUPS[i].everyday`): `Miller`, `Farmer`, `Smith`, `Innkeeper`, `Carter`; `Technician`, `Tender`, `Medic`, `Clerk`, `Hauler`; `Shopkeeper`, `Nurse`, `Driver`, `Schoolkid`, `Pensioner`, `Cook`, `Commuter`, `Jogger`, `Constable`, `Firefighter`, `Paramedic`, `Soldier`; `Trader`, `Grower`.
+  Twenty-eight of them are the people who keep a place running (`EVERYDAY_PRESETS`, each with its world, walk of life and a line about it; `PRESET_GROUPS[i].everyday`): `Miller`, `Farmer`, `Smith`, `Innkeeper`, `Carter`; `Technician`, `Tender`, `Medic`, `Clerk`, `Hauler`; `Shopkeeper`, `Nurse`, `Driver`, `Schoolkid`, `Pensioner`, `Cook`, `Commuter`, `Jogger`, `Constable`, `Firefighter`, `Paramedic`, `Soldier`; `Trader`, `Grower`; `Potter`, `Matron`, `Philosopher`, `Weaver`.
 
   `randomConfig(seed)` makes more.
 - **Animations** – 207 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, a hand into a pocket, a pouch or a bag and out with what was in it, tool work, the work of a kitchen, a broom and a desk, melee from guard to knockdown and back up, drawing a sword, a dagger or a pistol and putting it away, a canteen, a flashlight or a radio lifted off the belt and hung back, a datapad slid out of its sleeve onto the open hand, a pail, a basket or a lantern carried hanging from one hand, a sack over a shoulder, a spyglass put to the eye, a gauge held up and read, a swig from a bottle, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). A wave, a phone call or a nod can be laid over a walk or a run (see [A gesture over a gait](#a-gesture-over-a-gait)). Capes swing with the motion; fingers relax, point and make fists.
@@ -1233,11 +1233,11 @@ new Flexoid({ missing: { hand: 'R', handAt: 'forearm' }, parts: { falsehand: 'ho
 f.setMissing({ leg: 'R', legAt: 'thigh' });   // and f.setMissing(null), f.getMissing()
 ```
 
-| | Historic & fantasy | Present day | Sci-fi | Wasteland |
-|---|---|---|---|---|
-| `falseleg` | `pegleg` | `pylon` (a socket, a pylon and a foot), `blade` | `cyberleg`, `blade` | `scrapleg`, `pegleg` |
-| `falsehand` | `hook`, `woodhand` (carved, stiff), `ironhand` | `splithook`, `prosthand` | `cyberhand`, `splithook` | `hook`, `ironhand` |
-| `aid` | `crutch`, `cane`, `stick` (a walking staff), `crook` (a shepherd's) | `elbowcrutch`, `cane` | `elbowcrutch`, `cane` | `crutch`, `cane`, `stick` |
+| | Ancient world | Historic & fantasy | Present day | Sci-fi | Wasteland |
+|---|---|---|---|---|---|
+| `falseleg` | `pegleg` | `pegleg` | `pylon` (a socket, a pylon and a foot), `blade` | `cyberleg`, `blade` | `scrapleg`, `pegleg` |
+| `falsehand` | `hook`, `woodhand` | `hook`, `woodhand` (carved, stiff), `ironhand` | `splithook`, `prosthand` | `cyberhand`, `splithook` | `hook`, `ironhand` |
+| `aid` | `crutch`, `stick`, `crook` | `crutch`, `cane`, `stick` (a walking staff), `crook` (a shepherd's) | `elbowcrutch`, `cane` | `elbowcrutch`, `cane` | `crutch`, `cane`, `stick` |
 
 - **The leg** ends below the knee (`legAt: 'shin'`, the default) or above it (`'thigh'`), the arm at the `wrist` or half way up the `forearm`. The body ends in a closed stump; the trouser leg (and with `forearm` the sleeve) is cut there and closed over it, and no boot or glove is worn on that side. Skirts, coat tails and capes hang as they did.
 - **The skeleton is the same** and every clip plays. A false leg hangs on the leg's own bones: a peg, a pipe or a blade stands where the sole was, under the ankle; `pylon` and `cyberleg` have a foot on the foot's bones that rolls from heel to toe; above the knee there is a hinge where the knee was. The gaits are not rewritten for one leg: `Limp` is the walk that suits, and with no false leg the stump walks on air.

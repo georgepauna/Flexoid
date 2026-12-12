@@ -11,7 +11,7 @@ export const EAR_STONE = (color: string) => ({ label: 'Stone', color, kind: 'gla
 /** Worn in one ear: what a part of this slot offers beside the pair. */
 export const ONE_EAR: NonNullable<PartDef['variants']> = { left: { label: 'In the left ear only' }, right: { label: 'In the right ear only' } };
 /** Jewellery is worn wherever people have had metal and a stone; nobody out in the waste keeps it in an ear. */
-const WORLDS: Theme[] = ['historic', 'modern', 'scifi'];
+const WORLDS: Theme[] = ['ancient', 'historic', 'modern', 'scifi'];
 const DOWN = new Vector3(0, -1, 0);
 
 /** An ear that wears something, as `earFrame` has it, with `P` a point of its outline (towards the rim, up, out of its face; the ear's own units), where its lobe is pierced and the faces of the lobe there. */

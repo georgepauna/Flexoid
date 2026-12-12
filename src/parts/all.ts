@@ -14,6 +14,7 @@ import './back';
 import './gear';
 import './wear';
 import './historic';
+import './ancient';
 import './modern';
 import './scifi';
 import './everyday';
