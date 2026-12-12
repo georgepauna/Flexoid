@@ -1,16 +1,21 @@
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import { clamp, DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
-import { ball, lathe } from '../core/prims';
+import { ball, facing, lathe } from '../core/prims';
+import { Skin } from '../core/bones';
 import type { FlexoidConfig } from '../config';
 import { themed } from './types';
-import { BACK, band, FRONT, HIP_LENGTH, INK, joint, LAYER, near, OWN_THIGH, patch, piping, pleatLines, rivets, shoulderCaps, skinAt, skirt, skirtLines, strokes, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
-import { armCover, bodice, bodyLines, bustLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, neckline, torsoCover, vneck } from './tops';
+import { BACK, band, FRONT, HIP_LENGTH, INK, joint, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, shoulderCaps, skinAt, skirt, skirtLines, strokes, topEase, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
+import { armCover, bodice, bodyLines, bustLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, torsoCover, vneck } from './tops';
 import { bandFrame, brim, dome, gapOf, lineOf } from './hats';
 import { curtain, onHead } from './hair';
 import { topGap } from './capes';
 import { girdle } from './ancient';
-import { buttonRow } from './modern';
+import { buttonRow, overShoulder, rings } from './modern';
+import { coatCovers, longCoat } from './casual';
+import { onTorso, ribbon, torsoSkin } from './back';
+import { on, plate } from './gear';
+const Y = new Vector3(0, 1, 0);
 
 const registerPart = themed('historic');
 
@@ -415,6 +420,93 @@ registerPart({
 });
 
 registerPart({
+  id: 'buffcoat',
+  slot: 'top',
+  label: 'Buff coat',
+  about: 'A coat of thick oiled hide, the colour of straw, to the middle of the thigh with full skirts, closed down the front with clasps, a plain linen collar falling over it, deep cuffs and a sash round the waist knotted at the hip. It turns a sword cut: a trooper of horse in the age of pike and shot wears it alone or under a breast and back.',
+  walks: ['guard', 'traveller'],
+  tags: ['outer', 'skirted', 'sleeves'],
+  channels: { main: { label: 'Buff hide', color: '#c9a45c', kind: 'leather' }, trim: { label: 'Cuffs & front edge', color: '#b08a45', kind: 'leather' }, collar: { label: 'Linen collar', color: '#efeadb', kind: 'cloth' }, sash: { label: 'Sash', color: '#8c2a2a', kind: 'cloth' }, metal: { label: 'Clasps', color: '#b8b2a0', kind: 'metal' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, O = LAYER.outer - 0.003;
+    const neck: Line = (th) => t.m('neckBase', -0.004 - 0.014 * near(th, FRONT, 0.5));
+    const { fit, shape, waist, sl } = longCoat(c, { length: c.torn ? 0.2 : 0.3, flare: 0.22, neck, O });
+    // the front edge laps over, with a clasp every hand's width (some gone from a ragged coat)
+    ridge(c, 'trim', 'torso', waist, neck(FRONT) - 0.012 / L, FRONT, 0.06, (_k, th, tt) => fit(th, tt), 0.0022, 30);
+    skirt(c, 'trim', { ...shape, theta: [FRONT - 0.04, FRONT + 0.04], range: [0, 0.97], extra: 0.0022, lip: 0, cols: 2 });
+    const n0 = neck(FRONT) - 0.03 / L;
+    for (let i = 0; i < 6; i++) if (!(c.ragged && (i === 1 || i === 4))) rivets(c, 'metal', 'torso', lerp(waist + 0.02 / L, n0, i / 5), [FRONT - 0.03, FRONT + 0.03], O + 0.0034, 0.0062);
+    // a falling band: broad over the shoulders, its two points on the chest
+    const fall: Line = (th) => neck(th) - (0.06 + 0.045 * near(th, FRONT, 0.5)) / L;
+    c.loft('collar', 'torso', { from: fall, to: (th) => neck(th) + 0.004 / L, rows: 6, cols: 40, offset: (k, th, tt) => fit(th, tt) + 0.003 + 0.002 * Math.sin(Math.PI * k), lipStart: 0.003 });
+    strokes(c, 'ink', 'torso', (th, tt) => fit(th, tt) + 0.0048, [[fall(FRONT) + 0.004 / L, neck(FRONT), FRONT, FRONT]], { taper: false, width: 0.0014, n: 4 });
+    // the sash, twice round, knotted over the left hip with two ends hanging
+    const w0 = waist + 0.004 / L;
+    band(c, 'sash', 'torso', w0, w0 + 0.05 / L, O + 0.0012, 0.004, { cols: 40 });
+    strokes(c, 'ink', 'torso', O + 0.0056, [[w0 + 0.026 / L, w0 + 0.024 / L, 0, TAU]], { taper: false, width: 0.0012, n: 40 });
+    const kn = on(t, w0 + 0.025 / L, FRONT + 1.05, O + 0.006);
+    ball(c.m('sash'), facing(kn.p, kn.n, [0.02, 0.022, 0.012]), torsoSkin(c), { rows: 5, cols: 8 });
+    if (!c.torn) for (const s of [0, 1]) skirt(c, 'sash', { ...shape, theta: [FRONT + 0.95 + s * 0.13, FRONT + 1.05 + s * 0.13], range: [0, 0.5 + 0.18 * s], extra: 0.004, lip: 0, cols: 2 });
+    bodyLines(c, 'ink', fit, waist + 0.06 / L, { front: 0 });
+    skirtLines(c, 'ink', shape, [FRONT + 1.57, FRONT - 1.57, BACK], [0.12, 0.98], 0.0022);
+    const wrist = arm.m('wrist', -0.012);
+    cuffs(c, 'trim', wrist, sl(0, wrist) - 0.001, 0.075, 0.0055);
+  },
+  covers: coatCovers,
+});
+
+registerPart({
+  id: 'cuirass',
+  slot: 'harness',
+  label: 'Breast and back',
+  about: 'A breastplate and a backplate of blackened or bright steel over the coat, buckled together over the shoulders and at the sides: the breast comes to a ridge down the middle and flares at the waist, and two tassets of narrow lames hang from it over the thighs. Pikemen and troopers of horse, a town guard on parade, a conqueror far from home.',
+  walks: ['guard'],
+  tags: ['armor'],
+  channels: { main: { label: 'Steel', color: '#8a9096', kind: 'metal' }, strap: { label: 'Straps', color: '#4a3323', kind: 'leather' }, stud: { label: 'Rivets & buckles', color: '#c9b27a', kind: 'metal' }, ink: INK },
+  build(c) {
+    const d = c.d, t = c.t.torso, TL = t.length, ease = topEase(c);
+    const G = topGap(c) + (c.has('cape') ? 0.016 : 0.004);
+    const t0 = t.m('waist', -0.03), t1 = t.tOf(d.shoulderY - 0.06);
+    // the breast swells to a ridge down the middle, deepest over the belly; the back is plainer
+    const peak = (th: number, tt: number) => 0.012 * near(th, FRONT, 0.5) * (1 - 0.5 * smoothstep(t0, t1, tt));
+    const front = (th: number, tt: number) => G + 0.008 + ease(th, tt) + peak(th, tt);
+    const back = (th: number, tt: number) => G + 0.008 + ease(th, tt);
+    const scoop = (mid: number, deep: number): Line => (th) => t1 - (deep / TL) * near(th, mid, 0.55);
+    c.loft('main', 'torso', { from: t0, to: scoop(FRONT, 0.05), theta: [FRONT - 1.5, FRONT + 1.5], rows: 20, cols: 30, lipEnd: 0.006, offset: (_k, th, tt) => front(th, tt) });
+    c.loft('main', 'torso', { from: t0, to: scoop(BACK, 0.02), theta: [BACK - 1.6, BACK + 1.6], rows: 20, cols: 30, lipEnd: 0.006, offset: (_k, th, tt) => back(th, tt) });
+    strokes(c, 'ink', 'torso', (th, tt) => front(th, tt) + 0.0006, [[t0 + 0.02 / TL, t1 - 0.07 / TL, FRONT, FRONT]], { taper: false, width: 0.0014, n: 10 });
+    // a turned flange round the waist, and the edge of the neck and the arm openings turned too
+    c.loft('main', 'torso', { from: t0 - 0.018 / TL, to: t0 + 0.004 / TL, steps: 3, cols: 44, lipStart: 0.004, offset: (k, th, tt) => (near(th, FRONT, 1.5) > 0.02 ? front(th, tt) : back(th, tt)) + 0.011 * (1 - k) });
+    rings(c, 'main', 'torso', [t0 + 0.012 / TL], (th, tt) => back(th, tt) + peak(th, tt) + 0.003, 0.004);
+    // straps over the shoulders and one each side, each with its buckle
+    const keys = [[-70, -0.06], [-60, -0.022], [-46, 0.01], [-22, 0.05], [22, 0.052], [50, 0.008], [60, -0.022], [64, -0.06]];
+    const sk = torsoSkin(c);
+    for (const sgn of [1, -1]) {
+      if (c.torn && sgn < 0) continue;
+      const pts = overShoulder(c, sgn, keys, G + 0.006);
+      ribbon(c.m('strap'), pts, 0.02, 0.004, sk);
+      const q = pts[Math.round(pts.length * 0.24)];
+      plate(c.m('stud'), { p: q.p.clone().addScaledVector(q.n, 0.003), n: q.n }, Y, 0.026, 0.022, 0.004, sk(q.p).slice() as Skin);
+    }
+    for (const s of [1, -1]) {
+      const a = onTorso(c, FRONT + s * 1.55, d.chestY - 0.13, G + 0.012);
+      plate(c.m('stud'), a, Y, 0.022, 0.03, 0.004, sk(a.p).slice() as Skin);
+    }
+    rivets(c, 'stud', 'torso', t1 - 0.085 / TL, [FRONT - 0.42, FRONT + 0.42], (th, tt) => front(th, tt) + 0.002, 0.007);
+    // the tassets: a panel of five lames over the front of each thigh (one lost from a torn harness)
+    for (const s of [1, -1]) {
+      if (c.torn && s > 0) continue;
+      const a = FRONT + s * 0.5;
+      const lame = { top: t.sOf(t0) - 0.012, hem: d.hipY - 0.2, offset: front(a, t0) + 0.006, flare: 0.3, clear: 0.03, rows: 15, cols: 10, theta: [a - 0.42, a + 0.42] as [number, number], lip: 0.005 };
+      skirt(c, 'main', lame);
+      for (let i = 1; i < 5; i++) skirt(c, 'ink', { ...lame, range: [i / 5 - 0.012, i / 5 + 0.012], extra: 0.0012, lip: 0 });
+      for (const th of [a - 0.3, a + 0.3]) skirt(c, 'stud', { ...lame, theta: [th - 0.03, th + 0.03], range: [0.05, 0.12], extra: 0.003, lip: 0, cols: 2, rows: 60 });
+      if (!c.ragged) skirt(c, 'stud', { ...lame, theta: [a - 0.035, a + 0.035], range: [0.88, 0.95], extra: 0.003, lip: 0, cols: 2, rows: 60 });
+    }
+  },
+});
+
+registerPart({
   id: 'sallet',
   slot: 'hat',
   label: 'Sallet',
@@ -590,6 +682,24 @@ export const MEDIEVAL_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#e8c9a8', hair: '#8a5a2c', eyes: '#4a6a5a' },
     face: { lashes: 'full', brows: 'thin', mouth: 'smile' },
     parts: { hair: 'bun', top: 'cotehardie', bottom: 'briefs', boots: 'lowshoes', hip: 'keys' },
+  },
+  // lost the estate at cards, kept the hat
+  Cavalier: {
+    features: 'heart',
+    build: 'average',
+    body: { height: 1.78, shoulders: 1.0, chest: 0.98, waist: 0.96, arms: 1.0, legs: 1.02 },
+    colors: { skin: '#e8c4a0', hair: '#3a2618', eyes: '#3a2618' },
+    face: { brows: 'thin', mouth: 'smile', lines: 'none' },
+    parts: { hair: 'long', beard: 'goatee', hat: 'feathered', top: 'buffcoat', bottom: { id: 'breeches', colors: { main: '#3a3f5a' } }, boots: 'tall', gloves: 'gauntlets', harness: 'baldric', hip: 'scabbard' },
+  },
+  // rode in with the news and has not been asked to sit down yet
+  Dragoon: {
+    features: 'long',
+    build: 'athletic',
+    body: { height: 1.8, shoulders: 1.04, chest: 1.02, waist: 0.96, arms: 1.0, legs: 1.02 },
+    colors: { skin: '#e3b890', hair: '#6a4426', eyes: '#3a4a5a' },
+    face: { brows: 'thick', mouth: 'neutral', lines: 'light' },
+    parts: { hair: 'long', beard: 'goatee', hat: 'morion', top: 'buffcoat', harness: 'cuirass', bottom: { id: 'breeches', colors: { main: '#5a4a3a' } }, boots: 'tall', gloves: 'gauntlets', belt: 'swordbelt', hip: 'scabbard' },
   },
   // has stood at the same gate through three sieges and two mayors
   Pikeman: {
