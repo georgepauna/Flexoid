@@ -3,7 +3,7 @@ import { clamp, lerp, smoothstep, TAU } from '../core/math';
 import { ArmPose, curve, GripAim, Pose, rz } from './pose';
 import { ClipDef, stride, strideThrown } from './gait';
 import { flight, late, settle } from './weight';
-import { CAMERA, MICROPHONE } from '../props';
+import { CAMERA, FIDDLE, MICROPHONE } from '../props';
 
 /**
  * The clips an adventure or story game asks for beyond standing, walking and
@@ -17,6 +17,8 @@ const GRIND: V3 = [0.075, -0.02, 0.3];
 const DRUM: V3 = [0.04, 0.1, 0.29];
 const DRUMMED = [1, 0.45, 0.45, 1, 0.45, 1, 0.45, 0.3];
 
+/** `Fiddle`: the way the neck of the fiddle runs from the chin, the way its belly faces and the way the bow lies across it (to its tip), as the player has them (left is +X), and where the end under the jaw is from the chest. */
+const FIDDLED: Record<'d' | 'top' | 'bow' | 'chin', V3> = { d: [0.6, -0.05, 0.8], top: [-0.169, 0.968, 0.188], bow: [0.783, 0.247, -0.572], chin: [0.07, 0.25, 0.1] };
 const sin = Math.sin;
 const cos = Math.cos;
 const _chest = new Quaternion();
@@ -1979,6 +1981,36 @@ export const STORY: Record<string, ClipDef> = {
       p.arm('R', { ...REST, shrug: 2 });
       p.reach('R', { at: [-0.07 + 0.014 * half, -0.1 + 0.035 * sin(u * TAU * 2 - 0.5), 0.365], space: 'body', elbow: [0.6, -1, 0.1], roll: 20 });
       p.fingers('R', 0.45 + 0.25 * beat);
+    },
+  },
+
+  Fiddle: {
+    label: 'Play the fiddle',
+    group: 'Act',
+    duration: 3.2,
+    loop: true,
+    fn: (p, _t, u) => {
+      // the fiddle on the left collar bone under the jaw, its neck in the left fist out ahead and to the left; the bow goes
+      // out across the strings and back four times to the round, the first the longest, and the body rocks to it
+      stand(p);
+      const { d, top, bow, chin } = FIDDLED;
+      const sway = sin(u * TAU), beat = u * 4, i = Math.floor(beat) % 4, f = beat - Math.floor(beat);
+      const s = 0.12 + (i === 0 ? 0.3 : 0.2) * (0.5 - 0.5 * cos(TAU * f)), dip = sin(u * TAU * 4);
+      p.hips(0.01 * sway, -0.02 - 0.005 * dip, 0, 0, 2 * sway, 0);
+      weigh(p, 0.3 * sway);
+      p.spine(2, 2 * sway, 1.5 * sway);
+      p.head(9 + 1.5 * dip, 20, 9);
+      const neck = (k: number, off = 0): V3 => [chin[0] + d[0] * k + top[0] * off, chin[1] + d[1] * k + top[1] * off, chin[2] + d[2] * k + top[2] * off];
+      p.arm('L', { ...REST, shrug: 3 });
+      p.reach('L', { at: neck(FIDDLE.chin), space: 'body', point: 'grip', elbow: [0.5, -1, 0.1] });
+      p.grip('L', { up: d, fwd: top });
+      p.fingers('L', 1);
+      // the hair lies on the strings; the fist on the frog is `s` back along the stick from there
+      const on = neck(FIDDLE.chin - FIDDLE.bowed, FIDDLE.string + FIDDLE.hair);
+      p.arm('R', { ...REST, shrug: 2 });
+      p.reach('R', { at: [-(on[0] - bow[0] * s), on[1] - bow[1] * s, on[2] - bow[2] * s], space: 'body', point: 'grip', elbow: [0.8, -0.7, -0.2] });
+      p.grip('R', { up: bow, fwd: d });
+      p.fingers('R', 1);
     },
   },
 

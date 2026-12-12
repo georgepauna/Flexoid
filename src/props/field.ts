@@ -293,3 +293,25 @@ reg({
     ball(m('trim'), xf([0.004, 0.2, -0.016], [0, 0, 0], [0.016, 0.03, 0.004]), sk, { rows: 3, cols: 6 });
   },
 });
+
+/** How far down from the top fist the middle of a paddle's blade is. */
+export const PADDLE = 1.3;
+
+reg({
+  id: 'paddle',
+  label: 'Paddle',
+  about: 'A long wooden paddle for a raft, a canoe or a punt, 1.65 m from end to end: a shaft with a knob over the top fist and a long blade, its middle 1.3 m down from the fist (-Y) and its faces to the grip\'s +Z and -Z, the way it is pulled through the water (the paint gone from its tip when worn, the tip split when old). `Paddle`.',
+  kind: 'tool',
+  channels: { handle: { label: 'Shaft', color: '#a67c4a', kind: 'plastic' }, main: { label: 'Blade', color: '#8a5f36', kind: 'plastic' }, band: { label: 'Painted tip', color: '#b33a32', kind: 'plastic' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.015 * hand, B = PADDLE;
+    rod(m('handle'), sk, r, -B + 0.26, 0.07);
+    ball(m('handle'), xf([0, 0.075, 0], [0, 0, 0], [r * 1.5, r * 1.1, r * 1.5]), sk, { rows: 4, cols: 8 });
+    const split: [number, number][] = worn >= 3 ? [[-0.014, -B - 0.27], [0, -B - 0.17], [0.014, -B - 0.27]] : [];
+    cut(m('main'), sk, [[-0.02, -B + 0.27], [-0.07, -B + 0.14], [-0.088, -B - 0.02], [-0.085, -B - 0.2], [-0.05, -B - 0.27], ...split, [0.05, -B - 0.27], [0.085, -B - 0.2], [0.088, -B - 0.02], [0.07, -B + 0.14], [0.02, -B + 0.27]], 0.012);
+    if (worn < 2) cut(m('band'), sk, [[-0.0875, -B - 0.15], [-0.0865, -B - 0.2], [-0.051, -B - 0.272], [0.051, -B - 0.272], [0.0865, -B - 0.2], [0.0875, -B - 0.15]], 0.014);
+    // the shaft runs on down the blade as a rib
+    for (const z of [0.004, -0.004]) rod(m('handle'), sk, 0.004, -B - 0.12, -B + 0.27, { r1: r, segs: 6, z, flat: 0.5 });
+  },
+});

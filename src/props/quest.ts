@@ -719,3 +719,53 @@ reg({
     ball(m('trim'), xf([0, PY, 0], [0, 0, 0], [0.0045, 0.005, 0.005]), sk, { rows: 4, cols: 6 });
   },
 });
+
+/** A fiddle from the fist on its neck: how far towards the chin the strings are bowed and how far off the neck's line they are there, how far the end under the jaw is, and how far off its stick the hair of the bow is. */
+export const FIDDLE = { bowed: 0.25, string: 0.032, chin: 0.42, hair: 0.016 };
+
+reg({
+  id: 'fiddle',
+  label: 'Fiddle',
+  about: 'A fiddle of four strings, 55 cm from scroll to tail: the left fist round its neck, the scroll and pegs out past the thumb (+Y), the waisted body down past the little finger with its end 42 cm away under the jaw, the belly and the strings to the knuckles (+Z) (a string gone when old). `Fiddle`, with the `fiddlebow`.',
+  kind: 'tool',
+  ages: ['historic', 'modern'],
+  channels: { main: { label: 'Body & neck', color: '#7a4526', kind: 'plastic' }, top: { label: 'Belly & bridge', color: '#b9783c', kind: 'plastic' }, trim: { label: 'Fingerboard & pegs', color: '#241a16', kind: 'plastic' }, string: { label: 'Strings', color: '#d9d4c4', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const half: [number, number][] = [[0.015, -0.09], [0.055, -0.1], [0.075, -0.14], [0.072, -0.19], [0.05, -0.225], [0.048, -0.265], [0.075, -0.295], [0.095, -0.34], [0.088, -0.39], [0.05, -0.42]];
+    const outline = (k: number): [number, number][] => [...half, ...half.map(([x, y]) => [-x, y] as [number, number]).reverse()].map(([x, y]) => [x * k, -0.255 + (y + 0.255) * (0.5 + k / 2)]);
+    cut(m('main'), sk, outline(1), 0.036, { z: -0.009 });
+    cut(m('top'), sk, outline(0.9), 0.004, { z: 0.0105 });
+    // the neck in the fist, the peg box and the scroll past it
+    rod(m('main'), sk, 0.0115 * hand, -0.1, 0.06, { flat: 0.85, z: -0.002 });
+    box(m('main'), xf([0, 0.085, -0.004]), [0.02, 0.055, 0.022], sk);
+    cyl(m('main'), xf([0, 0.122, -0.008], [0, 0, 90 * DEG]), 0.014, 0.014, 0.022, sk, 10);
+    for (const [x, y] of [[0.022, 0.07], [-0.022, 0.083], [0.022, 0.096], [-0.022, 0.109]]) cyl(m('trim'), xf([x, y, -0.004], [0, 0, 90 * DEG]), 0.0035, 0.005, 0.03, sk, 6);
+    box(m('trim'), xf([0, -0.09, 0.0125], [-0.02, 0, 0]), [0.024, 0.3, 0.006], sk);
+    box(m('trim'), xf([0, -0.375, 0.017], [0.06, 0, 0]), [0.024, 0.085, 0.006], sk);
+    box(m('top'), xf([0, -0.3, 0.022]), [0.042, 0.004, 0.024], sk);
+    for (let i = 0; i < 4; i++) {
+      if (worn >= 3 && i === 2) continue;
+      const x = (i - 1.5) * 0.0085;
+      sweep(m('string'), [new Vector3(x * 0.6, 0.058, 0.017), new Vector3(x, -0.3, 0.035), new Vector3(x * 0.8, -0.34, 0.022)], 0.001, sk, { cols: 3 });
+    }
+  },
+});
+
+reg({
+  id: 'fiddlebow',
+  label: 'Fiddle bow',
+  about: 'The bow of a fiddle: a thin stick 66 cm long with the fist on its frog, the stick 60 cm out past the thumb (+Y) to a small head, and a ribbon of hair 1.6 cm off it to the palm side (+X), which is what lies on the strings. `Fiddle`.',
+  kind: 'tool',
+  ages: ['historic', 'modern'],
+  channels: { main: { label: 'Stick', color: '#5a2f1c', kind: 'plastic' }, trim: { label: 'Frog & head', color: '#1e1814', kind: 'plastic' }, hair: { label: 'Hair', color: '#e6dfc8', kind: 'cloth' } },
+  grip: 'handle',
+  build({ m, sk, worn }) {
+    const H = FIDDLE.hair;
+    // (the stick bows towards its hair in the middle)
+    sweep(m('main'), Array.from({ length: 7 }, (_, i) => new Vector3(0.006 * Math.sin((i / 6) * Math.PI), -0.06 + 0.66 * (i / 6), 0)), (f) => 0.0048 - 0.0014 * f, sk, { cols: 6, caps: true });
+    box(m('trim'), xf([H / 2, -0.005, 0]), [H + 0.004, 0.05, 0.013], sk);
+    box(m('trim'), xf([H / 2, 0.598, 0]), [H + 0.004, 0.02, 0.01], sk);
+    box(m('hair'), xf([H, 0.297, 0]), [0.0022, worn >= 3 ? 0.58 : 0.59, worn >= 3 ? 0.006 : 0.01], sk);
+  },
+});

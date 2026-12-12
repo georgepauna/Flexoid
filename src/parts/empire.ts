@@ -258,7 +258,7 @@ registerPart({
     strokes(c, 'ink', 'torso', O + 0.0005, seams, { taper: false, width: 0.0014, n: 10 });
     bustLines(c, 'ink', () => O, { under: false });
     // the bell: it hangs from the hips on its hoops, and still gives to a knee, so that its wearer can sit down in it
-    const shape: SkirtOpts = { top: t.sOf(waist), hem: c.torn ? 0.16 : 0.03, offset: O + 0.006, flare: 0.95, bloom: 0.05, stiff: 0.25, pleats: 14, pleatDepth: 0.012, cols: 56, rows: 18, clear: 0.05, hemFn: c.ragged ? (th) => -0.03 * Math.abs(Math.sin(th * 3.5)) : undefined };
+    const shape: SkirtOpts = { top: t.sOf(waist), hem: c.torn ? 0.16 : 0.03, offset: O + 0.006, flare: 0.95, bloom: 0.05, stiff: 0.3, pleats: 14, pleatDepth: 0.012, cols: 56, rows: 18, clear: 0.05, hemFn: c.ragged ? (th) => -0.03 * Math.abs(Math.sin(th * 3.5)) : undefined };
     skirt(c, 'main', shape);
     for (const r of (c.ragged ? [[0.62, 0.66]] : [[0.36, 0.4], [0.62, 0.66], [0.93, 1]]) as [number, number][]) skirt(c, 'trim', { ...shape, range: r, extra: 0.004, lip: 0.003 });
     skirtLines(c, 'ink', shape, pleatLines(shape), [0.05, 0.92]);

@@ -4,7 +4,7 @@ import { curve, Pose } from './pose';
 import { ClipDef, ClipPlace, Workplace } from './gait';
 import { mix3, mixArm, pulse, REST, stand, V3, weigh } from './story';
 import { SLUNG } from '../hold';
-import { BINOCULARS, BOTTLE, GAUGE, GRAINSACK, JUG, MAGNIFIER, SYRINGE, TELESCOPE } from '../props';
+import { BINOCULARS, BOTTLE, GAUGE, GRAINSACK, JUG, MAGNIFIER, PADDLE, SYRINGE, TELESCOPE } from '../props';
 import { late, settle } from './weight';
 
 /**
@@ -80,13 +80,13 @@ const tall = (p: Pose) => clamp((p.size - 0.963) / 0.11, -1, 1.5);
  * over [`over[0]`, `over[1]`] (to the left, ahead) at the height the stick's length puts it, with the tool's head at
  * `head`; all in metres from the figure's place. Gives the way the stick runs, from the top to the head.
  */
-function onStick(p: Pose, over: [number, number], head: V3, stick: number, apart: number, o: { elbowR?: V3; elbowL?: V3; fwd?: V3 } = {}): V3 {
+function onStick(p: Pose, over: [number, number], head: V3, stick: number, apart: number, o: { elbowR?: V3; elbowL?: V3; fwd?: V3; rollL?: number } = {}): V3 {
   const top: V3 = [over[0], head[1] + Math.sqrt(Math.max(0.01, stick * stick - (head[0] - over[0]) ** 2 - (head[2] - over[1]) ** 2)), over[1]];
   const dir = unit([head[0] - top[0], head[1] - top[1], head[2] - top[2]]);
   p.arm('R', { ...REST, shrug: 5 });
   p.reach('R', { at: at('R', top, p.size), space: 'world', point: 'grip', elbow: o.elbowR ?? [0.9, -0.3, -0.5], roll: -10 });
   p.arm('L', { ...REST, shrug: 3 });
-  p.reach('L', { at: at('L', [top[0] + dir[0] * apart, top[1] + dir[1] * apart, top[2] + dir[2] * apart], p.size), space: 'world', point: 'grip', elbow: o.elbowL ?? [0.9, -0.5, -0.3], roll: -70 });
+  p.reach('L', { at: at('L', [top[0] + dir[0] * apart, top[1] + dir[1] * apart, top[2] + dir[2] * apart], p.size), space: 'world', point: 'grip', elbow: o.elbowL ?? [0.9, -0.5, -0.3], roll: o.rollL ?? -70 });
   p.grip('R', { up: [-dir[0], -dir[1], -dir[2]], fwd: o.fwd ?? [0, 0, 1] });
   p.fingers('both', 1);
   return dir;
@@ -370,6 +370,31 @@ export const CHORES: Record<string, ClipDef> = {
         p.head(12, lerp(8, -6, k), 0);
         p.foot('L', { x: 0.16, z: 0.1, yaw: 26 });
         p.foot('R', { x: -0.16, z: -0.06, yaw: 16 });
+      };
+    })(),
+  },
+
+  Paddle: {
+    label: 'Paddle a boat',
+    group: 'Work',
+    duration: 2.2,
+    loop: true,
+    fn: (() => {
+      // standing in a canoe or on a raft, the paddle upright at the left side: the blade goes in ahead, is pulled back
+      // past the feet with the trunk turning after it, comes out behind and is swung forward wide and clear of the water
+      const pull = curve([[0, 0], [0.08, 0.04], [0.5, 1], [0.58, 1.02], [1, 0]], true);
+      const lift = curve([[0, 0.2], [0.08, 0], [0.48, 0], [0.62, 0.8], [0.84, 1], [1, 0.2]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const k = pull(u), up = lift(u);
+        const head: V3 = [0.4 + 0.1 * up, -0.1 + 0.14 * up, lerp(0.7, -0.2, k)];
+        // (the top hand is the far end of a lever: it goes forward as the blade comes back)
+        onStick(p, [0.14, lerp(0.2, 0.34, k)], head, PADDLE, 0.52, { elbowR: [0.9, -0.5, -0.4], elbowL: [0.9, -0.5, -0.3], rollL: -20 });
+        p.hips(0.02, -0.06 - 0.015 * sin(Math.PI * k), 0, 5, lerp(14, -6, k), 0);
+        weigh(p, lerp(0.4, 0.15, k));
+        p.spine(lerp(13, 5, k), lerp(14, -6, late1(pull, u, 0.04)), -2);
+        p.head(lerp(8, 0, k), lerp(-8, 4, k), 0);
+        p.foot('L', { x: 0.15, z: 0.12, yaw: 18 });
+        p.foot('R', { x: -0.15, z: -0.08, yaw: 14 });
       };
     })(),
   },
