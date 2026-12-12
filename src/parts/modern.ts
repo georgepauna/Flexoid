@@ -6,7 +6,7 @@ import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ball, box, cyl, facing, lathe, sheet, xf } from '../core/prims';
 import { makeRing, Tube } from '../core/tube';
 import { Ctx, Side, themed } from './types';
-import { BACK, band, creases, finer, FRONT, frontLayer, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, shoulderCaps, skinAt, skirt, skirtLines, spread, strokes, topEase, topLayer, torsoEase, torsoStrokes } from './util';
+import { BACK, band, creases, finer, FRONT, frontLayer, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, shoulderCaps, skinAt, skirt, SkirtOpts, skirtLines, spread, strokes, topEase, topLayer, torsoEase, torsoStrokes } from './util';
 import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, openFront, rolled, rolledTo, sleeveRolls, strapLine, torsoCover } from './tops';
 import { buckle as beltPlate, legLines, Off, outer, tailoring } from './bottoms';
 import { beltPouch, BREAST_POCKET, BREAST_POCKETS, breastPocket, FRONT_POCKETS, INSIDE_POCKETS, insidePocket, keepAt, SEAT_POCKETS } from './pockets';
@@ -3368,6 +3368,58 @@ registerPart({
       patch(c, 'pouch', 'torso', p1 - 0.004 / TL, p1 + 0.03 / TL, a - 0.28, a + 0.28, (_k, th, tt) => flat(th, tt) + 0.0075, 0.003, 3);
       rivets(c, 'stud', 'torso', p1 + 0.006 / TL, [a], (th, tt) => flat(th, tt) + 0.0115, 0.008);
     }
+  },
+});
+
+registerPart({
+  id: 'tabard',
+  slot: 'harness',
+  label: "Cleaner's tabard",
+  about: 'A sleeveless overall of two panels, front and back, hung from the shoulders and tied at each side of the waist, bound round every edge, with one wide pocket across the belly split in two. Cleaners, dinner ladies, shop staff, care workers, volunteers at a stall.',
+  walks: ['labourer', 'townsfolk'],
+  themes: ['modern'],
+  channels: { main: { label: 'Cloth', color: '#4a7fa8' }, trim: { label: 'Binding & ties', color: '#e6e9ec' }, pocket: { label: 'Pocket', color: '#447599' }, ink: INK },
+  build(c) {
+    const d = c.d, t = c.t.torso, TL = t.length, ease = topEase(c);
+    const G = topGap(c) + (c.has('cape') ? 0.016 : 0.004);
+    // over trousers the panels hang on to the top of the thigh; over a skirt, a dress or coat tails they stop at the hips
+    const hangs = c.skirts.length === 0 && !c.has('top', 'skirted');
+    const t0 = hangs ? t.m('belt', 0.03) : t.tOf(d.hipY + 0.03), tw = t.tOf(d.chestY - 0.17), t1 = t.tOf(d.shoulderY - 0.05);
+    const flat = (th: number, tt: number) => G + 0.006 + ease(th, tt);
+    const HALF = 0.84;
+    // the two panels, scooped at the neck (deeper in front), each bound down its edges, along the hem and round the scoop
+    for (const [mid, deep] of [[FRONT, 0.075], [BACK, 0.035]]) {
+      const top: Line = (th) => t1 - (deep / TL) * near(th, mid, 0.6);
+      c.loft('main', 'torso', { from: t0, to: top, theta: [mid - HALF, mid + HALF], rows: 28, cols: 18, lipStart: 0.004, lipEnd: 0.004, offset: (_k, th, tt) => flat(th, tt) });
+      for (const s of [1, -1]) ridge(c, 'trim', 'torso', t0, t1, mid + s * (HALF - 0.03), 0.035, (_k, th, tt) => flat(th, tt) + 0.0012, 0.002, 30);
+      if (hangs) {
+        const panel: SkirtOpts = { top: t.sOf(t0) + 0.004, hem: d.hipY - (c.ragged ? 0.11 : 0.14), offset: flat(mid, t0) + 0.001, flare: 0.03, clear: 0.03, rows: 10, cols: 18, theta: [mid - HALF, mid + HALF], lip: 0.004, hemFn: c.torn ? (th) => 0.03 * Math.sin(th * 9) : undefined };
+        skirt(c, 'main', panel);
+        for (const s of [1, -1]) skirt(c, 'trim', { ...panel, theta: [mid + s * (HALF - 0.03) - 0.035, mid + s * (HALF - 0.03) + 0.035], extra: 0.0014, lip: 0, cols: 2 });
+        if (!c.ragged) skirt(c, 'trim', { ...panel, range: [0.9, 1], extra: 0.0016, lip: 0, rows: 60 });
+      } else rings(c, 'trim', 'torso', [t0 + 0.007 / TL], (th, tt) => flat(th, tt) + 0.0016, 0.0055, mid - HALF, mid + HALF);
+      const pts: Pt[] = [];
+      for (let i = 0; i <= 24; i++) {
+        const th = mid - 0.7 + (1.4 * i) / 24;
+        pts.push(on(t, top(th) - 0.006 / TL, th, flat(th, top(th)) + 0.0016));
+      }
+      ribbon(c.m('trim'), pts, 0.0065, 0.002, torsoSkin(c));
+    }
+    const keys = [[-70, -0.055], [-60, -0.022], [-46, 0.01], [-22, 0.05], [22, 0.052], [50, 0.008], [60, -0.022], [64, -0.055]];
+    for (const sgn of [1, -1]) ribbon(c.m('main'), overShoulder(c, sgn, keys, G + 0.004), 0.03, 0.004, torsoSkin(c));
+    // a tie at each side of the waist, in a small knot (a torn tabard flaps loose on one side)
+    for (const s of [1, -1]) {
+      if (c.torn && s < 0) continue;
+      const side = FRONT + s * Math.PI / 2;
+      c.loft('trim', 'torso', { from: tw - 0.009 / TL, to: tw + 0.009 / TL, theta: [side - (Math.PI / 2 - HALF) - 0.06, side + (Math.PI / 2 - HALF) + 0.06], steps: 3, cols: 10, offset: (k, th, tt) => G + 0.003 + ease(th, tt) + 0.0016 * Math.sin(Math.PI * k) });
+      const kn = on(t, tw, side, G + 0.006 + ease(side, tw));
+      ball(c.m('trim'), facing(kn.p, kn.n, [0.009, 0.011, 0.006]), torsoSkin(c), { rows: 5, cols: 8 });
+    }
+    // the pocket across the belly, stitched down the middle
+    const p0 = lerp(t0, tw, hangs ? 0.06 : 0.22), p1 = lerp(t0, tw, 0.92);
+    patch(c, 'pocket', 'torso', p0, p1, FRONT - 0.52, FRONT + 0.52, (_k, th, tt) => flat(th, tt) + 0.002, 0.004, 6);
+    rings(c, 'trim', 'torso', [p1 - 0.004 / TL], (th, tt) => flat(th, tt) + 0.0062, 0.0045, FRONT - 0.52, FRONT + 0.52);
+    if (!c.ragged) strokes(c, 'ink', 'torso', (th, tt) => flat(th, tt) + 0.0066, [[p0 + 0.006 / TL, p1 - 0.012 / TL, FRONT, FRONT]], { taper: false, width: 0.0014, n: 8 });
   },
 });
 
