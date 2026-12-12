@@ -1,10 +1,10 @@
 import { Quaternion, Vector3 } from 'three';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { curve, Pose } from './pose';
-import { ClipDef, ClipPlace, Workplace } from './gait';
+import { ClipDef, ClipPlace, stride, Workplace } from './gait';
 import { mix3, mixArm, pulse, REST, stand, swung, V3, weigh } from './story';
 import { SLUNG } from '../hold';
-import { BINOCULARS, BOTTLE, CHAINSAW, GAUGE, JACKHAMMER, GRAINSACK, JUG, MAGNIFIER, PADDLE, SYRINGE, TELESCOPE } from '../props';
+import { BARROW, BINOCULARS, BOTTLE, CHAINSAW, GAUGE, JACKHAMMER, GRAINSACK, JUG, MAGNIFIER, PADDLE, SYRINGE, TELESCOPE } from '../props';
 import { late, settle } from './weight';
 
 /**
@@ -1038,6 +1038,38 @@ export const CHORES: Record<string, ClipDef> = {
         p.fingers('both', 1);
         p.foot('L', { x: 0.1, z: 0.1, yaw: 10 });
         p.foot('R', { x: -0.11, z: -0.08, yaw: 22 });
+      };
+    })(),
+  },
+
+  Barrow: {
+    label: 'Wheel a barrow',
+    group: 'Move',
+    duration: 1.1,
+    loop: true,
+    speed: 0.9,
+    fn: (() => {
+      const ST = 0.62;
+      const z = stride(ST, 0.28, 0.44, [[0.8, 0.04], [0.93, 0.3]]);
+      const y = curve([[0, 0], [ST, 0], [0.72, 0.06], [0.82, 0.05], [0.93, 0.025]], true);
+      const pitch = curve([[0, -10], [0.09, 0], [0.33, 0], [0.5, 16], [ST, 46], [0.72, 28], [0.86, -4], [0.95, -12]], true);
+      const along: V3 = [0, -Math.sin(BARROW.slope), Math.cos(BARROW.slope)], under: V3 = [0, -Math.cos(BARROW.slope), -Math.sin(BARROW.slope)];
+      return (p: Pose, _t: number, u: number) => {
+        const a = u * TAU, big = tall(p);
+        // the handles lifted at arm's length beside the hips and held level there: the wheel stays on the ground, so
+        // the hands do not go up and down with the steps; the back leans into it a little, the eyes are on the way ahead
+        p.hips(0.025 * Math.sin(a - 0.3), -0.05 - 0.01 * Math.cos(2 * a - 0.35) - 0.03 * Math.max(0, big), -0.02, 7 + 3 * big, -4 * Math.cos(a), 3 * Math.sin(a));
+        p.spine(8 + 4 * big, 3 * Math.cos(a), -2 * Math.sin(a));
+        p.head(-8 - 3 * big, -2 * Math.cos(a), 0);
+        for (const [side, s] of [['L', 1], ['R', -1]] as const) {
+          p.arm(side, { ...REST, shrug: -3 });
+          p.reach(side, { at: at(side, [(s * BARROW.apart) / 2, BARROW.grip, 0.1], p.size), space: 'world', point: 'grip', elbow: [0.5, -0.2, -0.9] });
+          p.grip(side, { up: along, fwd: under });
+        }
+        p.fingers('both', 1);
+        const foot = (v: number, x: number) => ({ x, z: z(v), y: y(v), pitch: pitch(v), yaw: 10 });
+        p.foot('L', foot(u, 0.07));
+        p.foot('R', foot(u + 0.5, -0.07));
       };
     })(),
   },

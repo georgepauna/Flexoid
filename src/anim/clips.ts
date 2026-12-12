@@ -358,7 +358,7 @@ const DEFS: Record<string, ClipDef> = { ...BASICS, ...STORY, ...MOVES, ...SOCIAL
 
 export type ClipName =
   | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'KneelBoth' | 'Squat' | 'SitKnees' | 'Faint' | 'Hide' | 'Wake' | 'SearchBody' | 'Drag' | 'TieBoot' | 'KickBall' | 'Wash' | 'Sleep' | 'Lie' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'CheckWatch' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped' | 'SitDown' | 'StandUp'
-  | 'Walk' | 'Jog' | 'Run' | 'Sneak' | 'Push' | 'Carry' | 'WalkBack' | 'StrafeLeft' | 'StrafeRight' | 'Sprint' | 'TurnLeft' | 'TurnRight' | 'Limp' | 'Pull' | 'Shamble' | 'March' | 'Wade' | 'Balance' | 'Stroll' | 'Wounded' | 'Skip' | 'Drunk'
+  | 'Walk' | 'Jog' | 'Run' | 'Sneak' | 'Push' | 'Carry' | 'WalkBack' | 'StrafeLeft' | 'StrafeRight' | 'Sprint' | 'TurnLeft' | 'TurnRight' | 'Limp' | 'Pull' | 'Shamble' | 'March' | 'Barrow' | 'Wade' | 'Balance' | 'Stroll' | 'Wounded' | 'Skip' | 'Drunk'
   | 'Jump' | 'Hop' | 'Leap' | 'Bound' | 'Climb' | 'Fall' | 'Dodge' | 'Land' | 'Roll' | 'Slide' | 'Crawl' | 'Swim' | 'Tread' | 'Hang' | 'Mantle' | 'ClimbUp' | 'Vault' | 'Flip' | 'Fly'
   | 'Wave' | 'Bow' | 'Talk' | 'TalkLow' | 'TalkClasped' | 'Listen' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Clap' | 'Salute' | 'ThumbsUp' | 'Beckon' | 'Halt' | 'Handshake' | 'HighFive' | 'Phone' | 'Argue' | 'Comfort' | 'Hug'
   | 'Dance' | 'Cheer' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Cry' | 'Facepalm' | 'Yawn' | 'Scared' | 'Shiver' | 'Tired' | 'Flex' | 'Taunt' | 'Defeat' | 'HandsUp'
@@ -453,6 +453,7 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Lay: { R: of('masontrowel', handle('mason\'s trowel: its blade 11 to 31 cm past the thumb, flat on a wall top 0.9 m up and 0.46 m ahead, then on edge against its face'), 'trowel'), L: of('brick', item('brick, held from above: the hand over it, its long way across the body'), 'stone') },
   Snip: { R: of('scissors', handle('scissors, the back of the hand up: the blades out past the thumb and away from the cutter, the lower one on the table'), 'shears'), L: fixed('the cloth on the table, held flat beside the cut') },
   Pump: both(fixed('the bar across the end of the handle of a pump or a bellows, 28 cm between the fists, the backs of the hands up')),
+  Barrow: { R: of('wheelbarrow', handle('wheelbarrow, by its right handle with the thumb forward: the fists 0.62 m up beside the hips, its wheel on the ground 1.3 m ahead')), L: second('the other handle, 56 cm to the left') },
   Fry: { R: of('fryingpan', handle('frying pan, by its long handle: the pan ahead of the fist on a stove 0.9 m up, open upward')), L: fixed('the edge of the stove, leaned on') },
   RollDough: { R: of('rollingpin', handle('rolling pin, by one handle: the roller out past the thumb across a table 0.9 m up')), L: second('rolling pin, by its other handle, 33 cm from the first') },
   ShowPapers: { R: of('badge', item('badge, pass or paper, on the open hand: held up before the shoulder with its face to whoever asks'), 'letter', 'keycard', 'sheet', 'banknotes') },
@@ -600,6 +601,7 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   Pull: [stepL(0), stepR(0.65)],
   Drag: [stepL(0), stepR(0.75)],
   Carry: [stepL(0), stepR(0.55)],
+  Barrow: [stepL(0), stepR(0.55)],
   WalkBack: [stepL(0), stepR(0.55)],
   StrafeLeft: [stepL(0), stepR(0.4)],
   StrafeRight: [stepR(0), stepL(0.4)],

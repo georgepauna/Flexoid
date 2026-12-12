@@ -32,6 +32,7 @@ export { CHISEL } from './craft';
 export { collar, haft, OAR, PADDLE, WATERINGCAN } from './field';
 export { CHAINSAW, DRILL, JACKHAMMER } from './craft';
 export { FLAIL } from './field';
+export { BARROW } from './loads';
 export { bound, PISTOL, RIFLE } from './arms';
 export { MAGNIFIER, SYRINGE } from './study';
 export { BINOCULARS, FIDDLE, HANDDRUM, SCALES, TOBACCOPIPE } from './quest';

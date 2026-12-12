@@ -152,6 +152,46 @@ reg({
 
 const COIL = { r: 0.165, drop: 0.35 };
 
+/** The wheelbarrow: how far apart its handles are, and how high the fists have them when its wheel is on the ground and its legs are off it. */
+export const BARROW = { apart: 0.56, grip: 0.62, slope: 19.7 * DEG };
+
+reg({
+  id: 'wheelbarrow',
+  label: 'Wheelbarrow',
+  about: 'A wheelbarrow, lifted by its handles and wheeled: this fist on the right handle with the thumb forward, the other handle 56 cm to the left (the grip\'s +X); the shafts run on from the fists (+Y) down to one wheel 1.27 m ahead, with a tub of earth on them and two legs under it that clear the ground while it is carried. With the fists 0.62 m up and the shafts sloping 19.7° down, the wheel is on the ground. `Barrow` (preferred).',
+  kind: 'load',
+  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Tub', color: '#4f7a4a', kind: 'metal' }, frame: { label: 'Shafts & legs', color: '#9a7646', kind: 'plastic' }, wheel: { label: 'Tyre', color: '#2a2a2c', kind: 'rubber' }, metal: { label: 'Rim & fittings', color: '#8d9399', kind: 'metal' }, load: { label: 'Load', color: '#5a4332', kind: 'felt' } },
+  grip: 'handle',
+  build({ m, sk, worn }) {
+    // drawn along the shafts: [to the left, square up from the shafts, along them] is the grip's [x, -z, y]
+    const F = (x: number, n: number, s: number) => new Vector3(x, s, -n), A = BARROW.apart, cx = A / 2, AX = 1.275;
+    for (const x of [0, A]) {
+      const k = x ? -1 : 1;
+      sweep(m('frame'), [F(x, 0, -0.1), F(x, 0, 0.32), F(cx - k * 0.075, 0, AX + 0.02)], 0.017, sk, { cols: 6, caps: true });
+      sweep(m('wheel'), [F(x, 0, -0.105), F(x, 0, 0.06)], 0.02, sk, { cols: 6, caps: true });
+      // a leg under the tub, straight down as the barrow is carried, braced back to the shaft
+      const sx = x + k * 0.07;
+      sweep(m('frame'), [F(sx, -0.01, 0.52), F(sx, -0.32, 0.63)], 0.014, sk, { cols: 5, caps: true });
+      sweep(m('frame'), [F(sx, -0.24, 0.6), F(sx + k * 0.02, -0.01, 0.82)], 0.01, sk, { cols: 5, caps: true });
+    }
+    sweep(m('frame'), [F(0.07, -0.31, 0.63), F(A - 0.07, -0.31, 0.63)], 0.011, sk, { cols: 5, caps: true });
+    // the wheel: a tyre on a rim, an axle through the ends of the shafts
+    const across = (s: number) => xf([cx, s, 0], [0, 0, 90 * DEG]);
+    cyl(m('wheel'), across(AX), 0.19, 0.19, 0.055, sk, 18);
+    cyl(m('metal'), across(AX), 0.125, 0.125, 0.062, sk, 14);
+    cyl(m('metal'), across(AX), 0.022, 0.022, 0.2, sk, 8);
+    // the tub: a floor on the shafts, sides that lean out, a front that leans forward (dented in when it is old)
+    box(m('main'), xf([cx, 0.76, -0.035]), [0.4, 0.56, 0.02], sk);
+    for (const k of [1, -1]) box(m('main'), xf([cx + k * 0.245, 0.76, -0.14], [0, k * 20 * DEG, 0]), [0.018, 0.6, 0.24], sk);
+    box(m('main'), xf([cx, 1.1, -0.15], [-28 * DEG, 0, 0]), [0.5, 0.018, 0.27], sk);
+    box(m('main'), xf([cx, 0.47, -0.13], [12 * DEG, 0, 0]), [0.5, 0.018, 0.2], sk);
+    for (const k of [1, -1]) cyl(m('metal'), xf([cx + k * 0.292, 0.76, -0.255]), 0.011, 0.011, 0.62, sk, 6);
+    if (worn < 3) ball(m('load'), xf([cx, 0.78, -0.2], [0, 0, 0], [0.21, 0.27, worn >= 2 ? 0.07 : 0.11]), sk, { rows: 6, cols: 10 });
+  },
+  spots: () => ({ second: [BARROW.apart, 0, 0] }),
+});
+
 reg({
   id: 'ropecoil',
   label: 'Coil of rope',

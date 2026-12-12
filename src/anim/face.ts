@@ -133,6 +133,7 @@ const ROWS: Record<ClipName, Rows> = {
   Sneak: over(4, [0, 'wary', { look: [0.8, 0], dart: 2 }], [1, 'wary', { look: [-0.8, 0], dart: 2 }], [1.9, 'focus', FIXED], [2.6, 'fear', { amount: 0.45, look: [0.6, 0.2] }], [3, 'wary', { look: [0.5, -0.4] }], [3.6, 'focus']),
   Push: over(4, [0, 'effort'], [1, 'strain'], [2, 'puff'], [2.6, 'effort'], [3.4, 'strain', { amount: 0.8 }]),
   Pull: over(4, [0, 'strain', { amount: 0.8 }], [1, 'effort'], [1.8, 'puff'], [2.5, 'strain'], [3.4, 'breath']),
+  Barrow: over(6, [0, 'effort', { amount: 0.4 }], [1.4, 'focus', { look: [0, -0.3] }], [2.6, 'puff', { amount: 0.5 }], [3.6, 'focus'], [4.7, 'effort', { amount: 0.5, look: [0, -0.4] }], [5.5, 'breath']),
   Carry: over(6, [0, 'effort', { amount: 0.5 }], [1.5, 'puff', { amount: 0.7 }], [2.5, 'focus'], [3.5, 'effort', { amount: 0.6 }], [4.6, 'breath'], [5.4, 'focus', { look: DOWN }]),
   WalkBack: over(5, [0, 'wary', FIXED], [1.5, 'focus'], [2.4, 'wary', { look: [0.6, -0.3] }], [3, 'worried', { amount: 0.6 }], [4, 'wary', { look: [-0.6, -0.3] }], [4.5, 'focus']),
   StrafeLeft: over(6, [0, 'focus', FIXED], [1.5, 'wary', { look: [0.8, 0] }], [2.3, 'focus', FIXED], [4, 'stern', { look: [0.5, 0] }], [5, 'focus']),
