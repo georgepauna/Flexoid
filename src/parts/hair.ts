@@ -1201,6 +1201,29 @@ hairPart(
 );
 
 hairPart(
+  'nilewig',
+  'Braided wig',
+  (c) => ({
+    line: hairline(c, { front: 0.68, temple: 0.66, burn: 0.56, ear: 0.56, behind: 0.56, nape: 0.56, overEars: true }),
+    thick: drapedThick(0.02, BOB_GAP, 52),
+    curtain: { a0: 52, top: 0.6, gap: 0.027 },
+  }),
+  (c, s) => {
+    const d = c.d;
+    // a fringe cut dead level over the brows, every braid of it the same
+    for (let i = 0; i < 11; i++) {
+      const sa = lerp(-52, 52, i / 10);
+      lock(c, s, { t0: 0.95, th0: FRONT + sa * 0.8 * DEG, t1: 0.635, th1: FRONT + sa * DEG, w: 0.019, h: 0.009, root: 0.6, tip: 0.012, segs: 6 });
+    }
+    if (c.hoodUp) return;
+    // the sides and back to the shoulders, cut as level, in many narrow braids of one length
+    const bottom = d.shoulderY + 0.035;
+    curtain(c, 'main', { a0: 52, top: T(c, 0.62), bottom: () => bottom + 0.012 * d.hs, cols: 40, rows: 6, gap: BOB_GAP, ...underHat(c), thick: 0.024, curl: 0.02, hang: T(c, 0.5) });
+    hangRing(c, s, 34, 52, { w: 0.014, gap: BOB_GAP, top: T(c, 0.62), hang: T(c, 0.5), curl: 0.02, segs: 7 }, () => bottom, 0);
+  },
+);
+
+hairPart(
   'long',
   'Long',
   (c) => {

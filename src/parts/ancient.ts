@@ -1010,7 +1010,7 @@ export const ANCIENT_PRESETS: Record<string, FlexoidConfig> = {
     body: { height: 1.7, shoulders: 0.96, chest: 0.94, waist: 0.92, arms: 0.9, legs: 0.94 },
     colors: { skin: '#b07a4e', hair: '#16110e', eyes: '#2e2018' },
     face: { brows: 'thin', eyes: 'round', mouth: 'neutral', lines: 'none' },
-    parts: { hair: 'bob', bottom: 'shendyt', boots: 'sandals', neck: 'usekh', arms: 'bracer', belt: null },
+    parts: { hair: 'nilewig', bottom: 'shendyt', boots: 'sandals', neck: 'usekh', arms: 'bracer', belt: null },
   },
   // forty fights, and still has both ears
   Gladiator: {
@@ -1091,6 +1091,6 @@ export const ANCIENT_PRESETS: Record<string, FlexoidConfig> = {
     body: { height: 1.66, bust: 0.35, waist: 0.82, hips: 1.04 },
     colors: { skin: '#b9825a', hair: '#14100e', eyes: '#3a2a1c', mouth: '#9a4a3a' },
     face: { lashes: 'full', brows: 'thin', eyes: 'tall', mouth: 'smile' },
-    parts: { hair: 'long', top: { id: 'kalasiris', colors: { main: '#efe8d6' } }, bottom: 'briefs', boots: 'sandals', neck: 'usekh', arms: 'armlets', legs: 'anklets' },
+    parts: { hair: 'nilewig', top: { id: 'kalasiris', colors: { main: '#efe8d6' } }, bottom: 'briefs', boots: 'sandals', neck: 'usekh', arms: 'armlets', legs: 'anklets' },
   },
 };

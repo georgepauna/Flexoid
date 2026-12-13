@@ -29,6 +29,7 @@ const ABOUT: Partial<Record<SlotId, Record<string, [Walk[] | null, string]>>> = 
     braid: [null, 'Long hair in one thick plait down the back, tied at its end; working women, girls, some men of the north.'],
     plaits: [null, 'Hair parted in the middle and worn in two plaits that hang forward over the shoulders; girls and young women, farm and market folk.'],
     bob: [null, 'Straight hair cut level at the jaw.'],
+    nilewig: [[N, S, P], 'A heavy wig of many narrow braids, cut dead level over the brows and at the shoulders; the nobles, scribes and priests of the river kingdoms, men and women alike.'],
     long: [null, 'Loose hair falling past the shoulders.'],
     balding: [null, 'A bald crown with short hair left round the sides and back; middle-aged and old men.'],
   },
