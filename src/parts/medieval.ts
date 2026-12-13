@@ -507,6 +507,42 @@ registerPart({
 });
 
 registerPart({
+  id: 'bascinet',
+  slot: 'hat',
+  label: 'Bascinet',
+  about: 'A helmet drawn up to a point, close down the cheeks and the nape, with a curtain of mail from its edge to the shoulders and a visor on two pivots that swells to a blunt snout: slits to see through, a few holes to breathe through on its right side. A knight or a man-at-arms of the fourteenth century. A torn one has lost its visor and shows the face.',
+  walks: ['guard'],
+  channels: { main: { label: 'Steel', color: '#8f969d', kind: 'metal' }, visor: { label: 'Visor', color: '#a2a8ae', kind: 'metal' }, trim: { label: 'Rim & pivots', color: '#b8923f', kind: 'metal' }, mail: { label: 'Mail', color: '#7c8288', kind: 'mail' }, ink: { ...INK, label: 'Sights & breaths' } },
+  hat: { hair: 'hide', line: 0.7, hidesEars: true },
+  build(c) {
+    c.whole();
+    const hs = c.d.hs, head = c.t.head, b = head.m('brow') + 0.05;
+    const g = gapOf(c, 0.25) + 0.006 * hs;
+    // open round the face from the brow to the jaw, down over the ears and the nape, and drawn up to a point behind the crown
+    const edge = (th: number) => lerp(0.03, b, Math.pow(near(th, FRONT, 1.25), 0.45));
+    const point = (th: number, tt: number) => 0.055 * hs * Math.pow(smoothstep(0.62, 1, tt), 1.6) * (1 + 0.5 * near(th, BACK, 1.4));
+    const off = (th: number, tt: number) => g + point(th, tt);
+    dome(c, 'main', edge, (_k, th, tt) => off(th, tt), undefined, 44, 24);
+    piping(c, 'trim', 'head', (f) => [edge(f * TAU) + 0.004, f * TAU], g + 0.0008, 0.0034 * hs, 56, 4);
+    // the mail: round the neck and the throat, and hanging from the helmet's edge onto the shoulders
+    const tr = c.t.torso;
+    c.loft('mail', 'torso', { from: tr.m('neckBase', -0.02), to: 1, offset: (k) => lerp(topGap(c) + 0.004, 0.014, Math.min(1, k * 2.5)), rows: 10, cols: 26 });
+    curtain(c, 'mail', { a0: 52, top: 0.32, bottom: () => c.d.shoulderY + (c.ragged ? 0.04 : 0.012), gap: (a) => (g + 0.004 * hs + 0.016 * smoothstep(95, 165, a)) / hs, thick: 0.004, hang: 0.2, rows: 8, cols: 30 });
+    if (c.torn) return;
+    // the visor: a plate over the face that swells out to a snout below the eyes
+    const W = 1.12, v0 = 0.02, v1 = b + 0.05, eyes = 0.47;
+    const snout = (k: number, th: number) => g + 0.005 * hs + 0.062 * hs * Math.pow(near(th, FRONT, 0.95), 1.6) * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(k, 1.35))), 0.8);
+    c.loft('visor', 'head', { from: v0, to: v1, theta: [FRONT - W, FRONT + W], rows: 20, cols: 26, lipStart: 0.004, lipEnd: 0.004, offset: snout });
+    const at = (t: number) => (th: number) => snout((t - v0) / (v1 - v0), th);
+    for (const s of [1, -1]) {
+      strokes(c, 'ink', 'head', (th) => at(eyes)(th) + 0.0008, [[eyes, eyes, FRONT + s * 0.1, FRONT + s * 0.62]], { taper: false, width: 0.006 * hs, n: 10 });
+      rivets(c, 'trim', 'head', b + 0.01, [FRONT + s * (W - 0.06)], g + 0.007 * hs, 0.009 * hs);
+    }
+    for (let i = 0; i < (c.ragged ? 2 : 3); i++) rivets(c, 'ink', 'head', 0.33 - i * 0.06, [0.16, 0.3, 0.44].map((d) => FRONT - d - (i % 2) * 0.06), at(0.33 - i * 0.06), 0.0036 * hs);
+  },
+});
+
+registerPart({
   id: 'sallet',
   slot: 'hat',
   label: 'Sallet',
