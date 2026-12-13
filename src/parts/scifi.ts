@@ -2865,6 +2865,22 @@ export const SCIFI_PRESETS: Record<string, FlexoidConfig> = {
       hip: { id: 'cells', colors: { glow: '#35d0c2' } },
     },
   },
+  // flies six drones at once from a chair in a van, and has not seen daylight this week
+  Rigger: {
+    features: 'lean',
+    body: { height: 1.76, shoulders: 1.0, chest: 0.98, waist: 0.94, arms: 0.96 },
+    colors: { skin: '#8a5a3c', hair: '#16110e', eyes: '#3a2618' },
+    face: { brows: 'thick', eyes: 'narrow', mouth: 'neutral', stubble: 'light', lines: 'light' },
+    parts: {
+      hair: 'buzz',
+      ears: { id: 'neuraljack', colors: { light: '#7dff5a' } },
+      top: 'armhoodie',
+      bottom: 'techpants',
+      boots: { id: 'runner', colors: { glow: '#7dff5a' } },
+      gloves: 'datagloves',
+      arms: { id: 'wristcomp', colors: { glow: '#7dff5a' } },
+    },
+  },
   Pilot: {
     features: 'long',
     body: { height: 1.76, shoulders: 1.0, chest: 0.98, legLength: 1.03, jaw: 0.96 },

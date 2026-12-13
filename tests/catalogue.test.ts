@@ -84,9 +84,12 @@ describe('look', () => {
       return b;
     };
     const worn = (ears: unknown, more: Partial<FlexoidConfig> = {}) => new Flexoid({ ...more, parts: { hair: 'bun', bottom: 'jeans', ears, ...more.parts } } as FlexoidConfig);
-    expect(listParts('ears').map((p) => p.id)).toEqual(['stud', 'hoop', 'drop']);
+    // three jewels that hang in the lobe, and one thing that is seated in the ear itself
+    const JEWELS = ['stud', 'hoop', 'drop'];
+    expect(listParts('ears').map((p) => p.id)).toEqual([...JEWELS, 'neuraljack']);
     expect(listParts('ears', 'wasteland')).toEqual([]);
     for (const { id, channels, variants } of listParts('ears')) {
+      const hung = JEWELS.includes(id);
       expect(channels.main.kind, id).toBe('metal');
       expect(Object.keys(variants!), id).toEqual(['left', 'right']);
       const both = worn(id), b = box(both, 'ears'), ear = box(both, 'body', /^body_ear$/);
@@ -94,7 +97,7 @@ describe('look', () => {
       // one in each ear, the same on both sides, hung from the foot of the ear and no higher than its middle
       expect(b.x[0] + b.x[1], id).toBeCloseTo(0, 4);
       expect(b.x[1], id).toBeGreaterThan(0.06);
-      expect(b.y[1], id).toBeLessThan((ear.y[0] + ear.y[1]) / 2);
+      if (hung) expect(b.y[1], id).toBeLessThan((ear.y[0] + ear.y[1]) / 2);
       expect(b.y[1], id).toBeGreaterThan(ear.y[0]);
       expect(b.y[0], id).toBeGreaterThan(ear.y[0] - 0.035);
       // the left ear is the one at +x
@@ -107,8 +110,8 @@ describe('look', () => {
       }
       // a jewel is made in one size: on a small ear and a big one it is as wide and as long (its stone, or the ring; a post is as long as the lobe is thick), and hangs where the lobe is
       const [small, big] = [0.75, 1.3].map((earSize) => worn({ id, variant: 'left' }, { body: { earSize } })), jewel = channels.stone ? /stone/ : /main/, s = box(small, 'ears', jewel), l = box(big, 'ears', jewel);
-      for (const k of ['x', 'y', 'z'] as const) expect(l[k][1] - l[k][0], `${id} ${k}`).toBeCloseTo(s[k][1] - s[k][0], 3);
-      expect(l.y[1], id).toBeLessThan(s.y[1] - 0.004);
+      if (hung) for (const k of ['x', 'y', 'z'] as const) expect(l[k][1] - l[k][0], `${id} ${k}`).toBeCloseTo(s[k][1] - s[k][0], 3);
+      if (hung) expect(l.y[1], id).toBeLessThan(s.y[1] - 0.004);
       small.dispose();
       big.dispose();
       // a helm over the ears: nothing is drawn, and the earrings are still what the character has

@@ -120,3 +120,33 @@ registerPart({
     }
   },
 });
+
+registerPart({
+  id: 'neuraljack',
+  slot: 'ears',
+  label: 'Neural jack',
+  themes: ['scifi'],
+  about: 'A socket seated in the ear with a lit ring round its port, held by a hook over the top of the ear, and a lead plugged into it that hangs to the jaw with a capped end: the way in for those who work with their eyes shut. Runners, riggers, pilots, anyone who rents out their head. A torn one has lost its lead, and the port is open.',
+  walks: ['rogue', 'learned', 'labourer', 'guard', 'performer'],
+  channels: { main: EAR_METAL('#8d949c'), light: { label: 'Ring', color: '#45d6ff', kind: 'glow' }, cable: { label: 'Lead', color: '#23262b', kind: 'rubber' } },
+  variants: ONE_EAR,
+  build(c) {
+    const hd = c.rigid('Head');
+    for (const e of lobes(c)) {
+      const s = e.U, at = e.P(0.004, 0.001, 0.0045), seat = stand(at, e.out, [s, s, s], e.up);
+      // the housing: a low drum in the bowl of the ear, a lit ring on its face and the port in the middle of it
+      jewel(c.m('main'), 0.019 * s, () => lathe(c.m('main'), [[0, 0], [0.0088, 0], [0.0094, 0.0012], [0.0092, 0.0038], [0.0074, 0.005], [0.0034, 0.005], [0.003, 0.0034], [0, 0.0034]], seat, hd, { cols: ROUND }), [2], SIX);
+      jewel(c.m('light'), 0.015 * s, () => lathe(c.m('light'), [[0.0042, 0.0049], [0.0048, 0.0058], [0.0064, 0.0058], [0.007, 0.0049]], seat, hd, { cols: ROUND }), [1], SIX);
+      // a hook over the top of the ear, down behind it
+      const hook = [e.P(0.004, 0.0085, 0.006), e.P(0.001, 0.022, 0.006), e.P(0.006, 0.0335, 0.003), e.P(0.0155, 0.031, -0.003), e.P(0.019, 0.018, -0.006)];
+      jewel(c.m('main'), 0.03 * s, () => sweep(c.m('main'), hook, 0.0017 * s, hd, { cols: 5, caps: true }));
+      if (c.torn) continue;
+      // the lead: a plug in the port, and a hand's breadth of cable let down behind the lobe to a capped end
+      const tip = at.clone().addScaledVector(e.out, 0.011 * s);
+      jewel(c.m('main'), 0.01 * s, () => lathe(c.m('main'), [[0, 0.003], [0.0027, 0.003], [0.0029, 0.0085], [0.002, 0.0098], [0, 0.0098]], seat, hd, { cols: ROUND }), [2], SIX);
+      const lead = [tip.clone().addScaledVector(e.out, -0.002 * s), tip.clone().addScaledVector(e.out, 0.004 * s).addScaledVector(DOWN, 0.004 * s), e.P(0.006, -0.016, 0.014), e.P(0.011, -0.029, 0.006), e.P(0.013, -0.04, 0.0), e.P(0.012, -0.049, -0.002)];
+      jewel(c.m('cable'), 0.05 * s, () => sweep(c.m('cable'), lead, 0.0019 * s, hd, { cols: 5, caps: true }));
+      jewel(c.m('main'), 0.008 * s, () => ball(c.m('main'), stand(e.P(0.012, -0.052, -0.002), DOWN, [0.0028 * s, 0.0042 * s, 0.0028 * s], e.out), hd, { rows: 4, cols: ROUND }), [2], SIX);
+    }
+  },
+});
