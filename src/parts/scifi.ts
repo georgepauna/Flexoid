@@ -19,7 +19,7 @@ import { armCover, bodice, bustLines, collarTrim, cuffs, Fit, fitted, fittedSlee
 import { bent, block as cut, holster, holsterFrame, pocket } from './things';
 import { DATAPAD, drawProp, PALM as HELD_PALM } from '../props';
 import { Ctx, themed } from './types';
-import { BACK, band, creases, finer, FRONT, INK, LAYER, legCover, near, patch, ridge, seat, seatCover, trouserLegs, piping, shoulderCaps, shoulderLift, skinAt, Stroke, strokes, topEase, topLayer, torsoEase, torsoStrokes } from './util';
+import { BACK, band, creases, finer, FRONT, INK, LAYER, legCover, near, patch, ridge, rivets, seat, seatCover, trouserLegs, piping, shoulderCaps, shoulderLift, skinAt, Stroke, strokes, topEase, topLayer, torsoEase, torsoStrokes } from './util';
 
 const registerPart = themed('scifi');
 
@@ -814,6 +814,100 @@ registerPart({
         [knee + 0.065 / L, leg.m('calf', 0.03), legAng(sgn, -1.2), legAng(sgn, -1.5)],
       ], 0.0015);
       if (!c.ragged) band(c, 'trim', tube, end - 0.026 / L, end, O, 0.0024);
+    });
+  },
+  covers: (c) => [seatCover(c, c.t.torso.m('belt', 0.035)), ...legCover(c.t.legL.m('ankle', -0.02))],
+});
+
+const RECLAIM = {
+  main: { label: 'Suit', color: '#9a8a68', kind: 'knit' },
+  panel: { label: 'Pads & ribbing', color: '#3f3b34', kind: 'rubber' },
+  tube: { label: 'Tubes', color: '#24221f', kind: 'rubber' },
+  trim: { label: 'Fittings', color: '#a89a7c', kind: 'metal' },
+  ink: INK,
+} as const;
+
+registerPart({
+  id: 'reclaimsuit',
+  slot: 'top',
+  label: 'Reclaim suit',
+  about: 'The top of a sealed suit for a world without water: a close quilted weave with ribbed rubber over the belly and the back, a catch unit on the chest, and tubes that run from it over the collar bone to the mouth, round the ribs and down the arms. Every drop a body gives off is caught and drunk again. A torn one has lost the drinking tube. Worn with its own legs.',
+  walks: ['traveller', 'labourer', 'guard'],
+  themes: ['scifi', 'wasteland'],
+  tags: ['fitted', 'longsleeve'],
+  channels: RECLAIM,
+  build(c) {
+    const t = c.t.torso, arm = c.t.armL, AL = arm.length, O = LAYER.top;
+    const fit: Fit = () => O;
+    const neck: Line = () => t.m('neckBase', 0.03);
+    c.loft('main', 'torso', { from: t.m('hips', 0.02), to: neck, offset: O, lipStart: 0.004, lipEnd: 0.004, rows: 32 });
+    band(c, 'panel', 'torso', t.m('neckBase', 0.004), t.m('neckBase', 0.032), O, 0.0035);
+    // ribbed rubber where the body bends: over the belly and up the spine; hard pads on the chest
+    bellows(c, 'panel', 'torso', t.m('waist', -0.05), t.m('waist', 0.07), O + 0.0003, 0.003, 0.013, { theta: [FRONT - 0.75, FRONT + 0.75], cols: 10 });
+    bellows(c, 'panel', 'torso', t.m('waist', -0.03), t.m('chest', 0.02), O + 0.0003, 0.003, 0.016, { theta: [BACK - 0.3, BACK + 0.3], cols: 5 });
+    for (const s of [1, -1]) panel(c, 'panel', 'torso', t.m('chest', -0.045), t.m('chest', 0.06), FRONT + s * 0.5 - 0.42, FRONT + s * 0.5 + 0.42, O, { thick: 0.004, bevel: 0.008, cols: 6, rows: 5 });
+    // the quilting of the weave: rows round the flanks
+    const quilt: Stroke[] = [];
+    for (let i = 0; i < 6; i++) for (const s of [1, -1]) quilt.push([t.m('waist', -0.04 + i * 0.04), t.m('waist', -0.04 + i * 0.04), FRONT + s * 0.85, FRONT + s * 2.7]);
+    strokes(c, 'ink', 'torso', O + 0.0012, quilt, { taper: false, width: 0.0016, n: 14 });
+    bustLines(c, 'ink', fit);
+    // the catch unit on the left of the chest, capped, and the tubes out of it: up over the collar bone to the mouth,
+    // and round under the arm to the spine
+    const U = FRONT + 0.5, R = 0.0095;
+    panel(c, 'tube', 'torso', t.m('chest', -0.03), t.m('chest', 0.04), U - 0.2, U + 0.2, O + 0.004, { thick: 0.007, bevel: 0.006, cols: 4, rows: 3 });
+    rivets(c, 'trim', 'torso', t.m('chest', 0.005), [U], O + 0.011, 0.008);
+    if (!c.torn) piping(c, 'tube', 'torso', (f) => [lerp(t.m('chest', 0.04), t.m('neckBase', 0.03), f), U - 0.32 * smoothstep(0.2, 1, f)], (th, tt) => O + 0.004 + R * 0.6 + 0.004 * (1 - near(tt, t.m('chest', 0.04), 0.06)), R, 12, 6);
+    piping(c, 'tube', 'torso', (f) => [lerp(t.m('chest', -0.03), t.m('waist', 0.06), smoothstep(0, 0.7, f)), lerp(U, BACK, f) + (BACK < U ? TAU * f : 0)], O + R * 0.6, R, 22, 6);
+    rivets(c, 'trim', 'torso', t.m('waist', 0.06), [BACK], O + 0.01, 0.0095);
+    if (!c.torn) rivets(c, 'trim', 'torso', t.m('neckBase', 0.026), [U - 0.32], O + 0.011, 0.0085);
+    const end = arm.m('wrist', 0.012);
+    const sl = fitted(c, O, { tight: 0.002, slack: 0.002 });
+    fittedSleeves(c, 'main', end, sl, { lip: 0.003, neck });
+    c.sides((side) => {
+      const tube = c.tube('arm', side);
+      const g: Gap = (th, tt) => sl(th, tt);
+      // a pad on the shoulder, ribbing in the crook of the elbow, a tube down the outside of the arm, a sealed cuff
+      panel(c, 'panel', tube, arm.m('shoulder', 0.025), arm.m('bicep', -0.005), 20 * DEG, 160 * DEG, g, { thick: 0.004, bevel: 0.008, cols: 6, rows: 4 });
+      bellows(c, 'panel', tube, arm.m('elbow', -0.035), arm.m('elbow', 0.035), (th, tt) => sl(th, tt) + 0.0003, 0.0026, 0.012, { cols: 12 });
+      piping(c, 'tube', tube, (f) => [lerp(arm.m('bicep', -0.005), end - 0.03 / AL, f), 90 * DEG + 0.3 * Math.sin(f * Math.PI)], (th, tt) => sl(th, tt) + 0.0045 + 0.004 * near(tt, arm.m('elbow'), 0.14), 0.0076, 16, 6);
+      rivets(c, 'trim', tube, arm.m('bicep', -0.005), [90 * DEG], (th, tt) => sl(th, tt) + 0.009, 0.0085);
+      if (!c.ragged) band(c, 'panel', tube, end - 0.03 / AL, end, sl(0, end), 0.003);
+    });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.03), c.t.torso.m('collar', -0.01)), ...armCover(c.t.armL.m('wrist', 0.012))],
+});
+
+registerPart({
+  id: 'reclaimsuit',
+  slot: 'bottom',
+  label: 'Reclaim suit legs',
+  about: 'The legs of the reclaim suit: the same close weave, hard pads on the knees with ribbing behind them, a tube down the outside of each thigh to a pump at the heel of the calf that the walking works. Worn with its own top.',
+  walks: ['traveller', 'labourer', 'guard'],
+  themes: ['scifi', 'wasteland'],
+  tags: ['trousers'],
+  channels: RECLAIM,
+  build(c) {
+    const t = c.t.torso, leg = c.t.legL, L = leg.length, O = LAYER.bottom - 0.0025;
+    const top = seat(c, 'main', O);
+    const end = leg.m('ankle', -0.02), knee = leg.m('knee');
+    trouserLegs(c, 'main', end, O, 0.004);
+    band(c, 'panel', 'torso', top - 0.03, top - 0.002, O, 0.003);
+    lines(c, 'ink', 'torso', O + 0.0006, [[t.m('crotch', 0.03), top - 0.032, FRONT, FRONT], [t.m('crotch', 0.03), top - 0.032, BACK, BACK]], 0.0015);
+    c.sides((side, sgn) => {
+      const tube = c.tube('leg', side), o = legAng(sgn, 0);
+      panel(c, 'panel', tube, knee - 0.05 / L, knee + 0.055 / L, FRONT - 0.65, FRONT + 0.65, O, { thick: 0.005, bevel: 0.007, cols: 6, rows: 6 });
+      bellows(c, 'panel', tube, knee - 0.035 / L, knee + 0.035 / L, O + 0.0003, 0.0026, 0.011, { theta: [BACK - 1.0, BACK + 1.0], cols: 6 });
+      // the tube: down the outside of the thigh, round behind the knee's pad and into the pump on the calf
+      const calf = leg.m('calf', -0.02);
+      piping(c, 'tube', tube, (f) => [lerp(leg.m('hip', 0.03), calf, f), legAng(sgn, 0.05 - 0.75 * smoothstep(0.45, 1, f))], O + 0.005, 0.0085, 18, 6);
+      rivets(c, 'trim', tube, leg.m('hip', 0.03), [o], O + 0.009, 0.009);
+      if (!c.torn) panel(c, 'tube', tube, calf - 0.005 / L, calf + 0.07 / L, legAng(sgn, -0.7) - 0.3, legAng(sgn, -0.7) + 0.3, O, { thick: 0.008, bevel: 0.008, cols: 4, rows: 3 });
+      // quilting on the thigh, and a seam down the inside
+      const q: Stroke[] = [];
+      for (let i = 0; i < 4; i++) q.push([leg.m('hip', 0.07 + i * 0.045), leg.m('hip', 0.07 + i * 0.045), legAng(sgn, 0.5), legAng(sgn, 2.2)]);
+      q.push([leg.m('hip', 0.05), end - 0.03 / L, legAng(sgn, Math.PI), legAng(sgn, Math.PI)]);
+      lines(c, 'ink', tube, O + 0.0012, q, 0.0016);
+      if (!c.ragged) band(c, 'panel', tube, end - 0.028 / L, end, O, 0.0026);
     });
   },
   covers: (c) => [seatCover(c, c.t.torso.m('belt', 0.035)), ...legCover(c.t.legL.m('ankle', -0.02))],
@@ -2986,6 +3080,27 @@ export const SCIFI_PRESETS: Record<string, FlexoidConfig> = {
       gloves: 'datagloves',
       back: 'toolarms',
       belt: 'utility',
+    },
+  },
+  // has not seen open water in her life, and would not trust it if she did
+  Dunewalker: {
+    features: 'hawk',
+    frame: 'feminine',
+    build: 'athletic',
+    body: { height: 1.72, bust: 0.32, shoulders: 0.98, waist: 0.9, hips: 1.0, legs: 1.04 },
+    colors: { skin: '#a9714a', hair: '#1c1512', eyes: '#3f7a9a', mouth: '#8a4a3a' },
+    face: { lashes: 'full', brows: 'thick', eyes: 'narrow', mouth: 'neutral', lines: 'light' },
+    condition: 'worn',
+    parts: {
+      hair: 'ponytail',
+      glasses: 'goggles',
+      top: 'reclaimsuit',
+      bottom: 'reclaimsuit',
+      boots: { id: 'combat', colors: { main: '#4a4034' } },
+      gloves: { id: 'fingerless', colors: { main: '#3f3b34' } },
+      cape: { id: 'hooded', colors: { main: '#7a6a4e', lining: '#5a4e3a' } },
+      belt: 'utility',
+      hip: 'pouches',
     },
   },
   // sends the drone round the corner first, and has never yet been wrong to
