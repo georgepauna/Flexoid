@@ -1294,6 +1294,34 @@ registerPart({
   covers: (c) => B.bootCovers(c, LOAFERS),
 });
 
+const SLIPPERS: B.BootSpec = { off: 0.0105, top: 0.012, topFn: (th) => -0.012 * near(th, FRONT, 1.3), sole: 0.009, margin: 0.0015, toe: 'round', throat: 0.05, shaftOff: (k) => B.SHAFT + 0.002 + 0.002 * (1 - k), crisp: 0.9 };
+registerPart({
+  id: 'slippers',
+  slot: 'boots',
+  label: 'Slippers',
+  about: 'Soft padded house slippers: a quilted cloth upper on a thin flat sole, a thick roll of fleece round the opening and a tuft of it on the instep. For the landing at night, the hospital ward, the old man who has not been out of doors since the autumn. A worn pair has lost its tufts.',
+  walks: ['townsfolk', 'learned'],
+  themes: ['modern'],
+  channels: { main: { label: 'Cloth', color: '#7a3f46' }, sole: { label: 'Sole', color: '#3a2f2a', kind: 'cloth' }, fur: { label: 'Fleece', color: '#e6dccb', kind: 'fur' } },
+  build(c) {
+    const s = SLIPPERS;
+    c.sides((side, sgn) => {
+      const sh = B.shoe(c, side, sgn, s), { ft } = sh;
+      B.upper(sh, 'main');
+      B.sole(sh, 'sole');
+      B.shaft(sh, 'main');
+      B.collar(sh, 'fur', 0.0105, 0.0015);
+      // the quilting: two rows sewn across the vamp and one down its middle
+      for (const z of [0.118, 0.15]) B.seam(sh, 'sole', (f) => [sh.fz(z + 0.012 * Math.sin(Math.PI * f)), (90 + lerp(-62, 62, f)) * DEG], 0.0005, 0.0015, 12);
+      B.seam(sh, 'sole', (f) => [sh.fz(lerp(0.1, 0.172, f)), 90 * DEG], 0.0005, 0.0015, 6);
+      if (c.ragged || c.torn) return;
+      const row = B.footRow(sh, 0.086 * ft, 0.004, 0.006);
+      ball(c.m('fur'), xf(row.a.clone().lerp(row.b, 0.5).toArray(), [0, 0, 0], [0.019 * ft, 0.014 * ft, 0.019 * ft]), row.skin, { rows: 5, cols: 8 });
+    });
+  },
+  covers: (c) => B.bootCovers(c, SLIPPERS),
+});
+
 const HIGHTOPS: B.BootSpec = {
   off: 0.0085,
   top: 0.105,
@@ -3973,7 +4001,7 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     body: { height: 1.72, shoulders: 0.96, chest: 0.98, waist: 1.04, hips: 1.0, arms: 0.98, legs: 0.98 },
     colors: { skin: '#eccaa8', hair: '#8a6a44', eyes: '#5a6a4a' },
     face: { brows: 'thick', mouth: 'neutral', stubble: 'light', lines: 'light' },
-    parts: { hair: 'balding', top: 'pyjamas', bottom: 'pyjamabottoms' },
+    parts: { hair: 'balding', top: 'pyjamas', bottom: 'pyjamabottoms', boots: 'slippers' },
   },
   // forty lengths before the pool opens, every day since she was nine
   Swimmer: {
@@ -4000,7 +4028,7 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     build: 'heavy',
     colors: { skin: '#d9a982', hair: '#5a4a3a', eyes: '#3a2a1c' },
     face: { brows: 'thick', mouth: 'frown', stubble: 'light', lines: 'light' },
-    parts: { hair: 'balding', top: 'dressinggown', bottom: { id: 'joggers', colors: { main: '#6a7a8a' } }, boots: 'lowshoes' },
+    parts: { hair: 'balding', top: 'dressinggown', bottom: { id: 'joggers', colors: { main: '#6a7a8a' } }, boots: { id: 'slippers', colors: { main: '#3f5a7a' } } },
   },
   // sings the last act tonight, and has a train at midnight
   Soprano: {
