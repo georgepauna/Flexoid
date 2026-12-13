@@ -6,7 +6,7 @@ import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ball, box, cyl, facing, lathe, sheet, xf } from '../core/prims';
 import { makeRing, Tube } from '../core/tube';
 import { Ctx, Side, themed } from './types';
-import { BACK, band, creases, finer, FRONT, frontLayer, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, shoulderCaps, skinAt, skirt, SkirtOpts, skirtLines, spread, strokes, topEase, topLayer, torsoEase, torsoStrokes } from './util';
+import { BACK, band, creases, finer, FRONT, frontLayer, HIP_LENGTH, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, shoulderCaps, skinAt, skirt, SkirtOpts, skirtLines, spread, strokes, topEase, topLayer, torsoEase, torsoStrokes } from './util';
 import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, openFront, rolled, rolledTo, sleeveRolls, strapLine, torsoCover } from './tops';
 import { buckle as beltPlate, legLines, Off, outer, tailoring } from './bottoms';
 import { beltPouch, BREAST_POCKET, BREAST_POCKETS, breastPocket, FRONT_POCKETS, INSIDE_POCKETS, insidePocket, keepAt, SEAT_POCKETS } from './pockets';
@@ -1121,6 +1121,99 @@ registerPart({
     });
   },
   covers: (c) => B.bootCovers(c, workSpec(c)),
+});
+
+registerPart({
+  id: 'clownsuit',
+  slot: 'top',
+  label: 'Clown\'s blouse',
+  about: 'A circus clown\'s blouse, far too big: a loose body spotted with small dots, three pompoms down the front, a frill of two rolls round the neck and one at each wrist, and a short full skirt standing out over the hips (a pompom lost when ragged, two when torn).',
+  walks: ['performer'],
+  tags: ['skirted', 'longsleeve'],
+  channels: { main: { label: 'Blouse', color: '#f0e6c8' }, dot: { label: 'Dots', color: '#d2452f' }, pom: { label: 'Pompoms', color: '#2f6fb0', kind: 'fur' }, frill: { label: 'Frills', color: '#f6f2ea' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.top + 0.011;
+    const neck = neckline(c, 0.014), waist = t.m('waist', -0.035);
+    bodice(c, 'main', waist, neck, O);
+    // dots, front and back, in rows that do not line up
+    const top = neck(FRONT) - 0.05 / L;
+    for (let i = 0; i < 3; i++) {
+      const tt = lerp(waist + 0.04 / L, top, i / 2), a = i % 2 ? [0.55, 1.6, BACK - FRONT - 0.5, BACK - FRONT + 0.5] : [1.05, BACK - FRONT, 2.3];
+      rivets(c, 'dot', 'torso', tt, a.flatMap((d) => (d > 2.9 ? [FRONT + d] : [FRONT + d, FRONT - d])), O + 0.0004, 0.016);
+    }
+    const n = c.torn ? 1 : c.ragged ? 2 : 3;
+    for (let i = 0; i < n; i++) {
+      const tt = lerp(waist + 0.035 / L, top + 0.012 / L, n > 1 ? i / (n - 1) : 0.5), a = on(t, tt, FRONT, O + 0.014);
+      ball(c.m('pom'), new Matrix4().makeScale(0.026, 0.026, 0.024).setPosition(a.p), skinAt(t, tt), { rows: 6, cols: 9 });
+    }
+    for (const [d, r] of [[0.006, 0.0125], [-0.016, 0.0105]] as const) piping(c, 'frill', 'torso', (f) => [neck(f * TAU) - d / L, f * TAU], O + 0.006 - d * 0.3, r, 44, 6);
+    const shape = { top: t.sOf(waist), hem: c.d.hipY - 0.1, offset: O + 0.002, flare: 0.45, pleats: 0, cols: 48, rows: 8, ...HIP_LENGTH };
+    skirt(c, 'main', shape);
+    if (!c.ragged) skirt(c, 'dot', { ...shape, range: [0.9, 0.995], extra: 0.0016, lip: 0 });
+    band(c, 'frill', 'torso', waist - 0.012 / L, waist + 0.014 / L, O + 0.003, 0.006);
+    skirtLines(c, 'ink', shape, [FRONT - 0.9, FRONT + 0.9, BACK - 0.6, BACK + 0.6], [0.2, 0.9]);
+    const end = arm.m('wrist', -0.012), sl = fitted(c, O - 0.003, { tight: 0.006, slack: 0.012 });
+    fittedSleeves(c, 'main', end, sl, { ink: 'ink', lip: 0.004, neck });
+    c.sides((side) => {
+      const tube = c.tube('arm', side);
+      band(c, 'frill', tube, end - 0.034 / AL, end + 0.004 / AL, sl(0, end) + 0.002, 0.011);
+      rivets(c, 'dot', tube, arm.m('elbow', -0.07), [FRONT + 0.3, BACK + 0.3], (th, tt) => sl(th, tt) + 0.0004, 0.014);
+    });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.035), c.t.torso.m('collar', -0.03)), ...armCover(c.t.armL.m('wrist', -0.02))],
+});
+
+registerPart({
+  id: 'clownnose',
+  slot: 'mask',
+  label: 'Clown\'s nose',
+  about: 'A round red nose on the end of the real one, with a spot of shine painted on it.',
+  walks: ['performer'],
+  channels: { main: { label: 'Nose', color: '#d2362c', kind: 'rubber' }, shine: { label: 'Shine', color: '#f6d9cf', kind: 'rubber' } },
+  build(c) {
+    const hs = c.d.hs, f = faceInfo(c), hd = c.rigid('Head'), r = 0.021 * hs;
+    const at = new Vector3(0, f.nose.y + 0.002 * hs, f.nose.z - 0.004 * hs);
+    ball(c.m('main'), new Matrix4().makeScale(r, r, r).setPosition(at), hd, { rows: 8, cols: 12 });
+    ball(c.m('shine'), new Matrix4().makeScale(r * 0.3, r * 0.22, r * 0.12).setPosition(at.x + r * 0.42, at.y + r * 0.45, at.z + r * 0.72), hd, { rows: 4, cols: 6 });
+  },
+});
+
+const CLOWNSHOES: B.BootSpec = { off: 0.012, top: 0.02, sole: 0.013, margin: 0.008, heel: 0.006, toe: 'round', throat: 0.02, crisp: 0.3 };
+registerPart({
+  id: 'clownshoes',
+  slot: 'boots',
+  label: 'Clown\'s shoes',
+  about: 'Long shoes half as long again as the foot, low and wide, swelling to a round bulb of a toe in a second colour, with a welt and a big bow of lace (the bow gone from one of a torn pair).',
+  walks: ['performer'],
+  channels: { main: { label: 'Leather', color: '#c8392f', kind: 'leather' }, cap: { label: 'Toe', color: '#f0d24a', kind: 'leather' }, sole: { label: 'Sole', color: '#2a1d16', kind: 'rubber' }, laces: { label: 'Bow', color: '#f6f2ea' } },
+  build(c) {
+    c.sides((side, sgn) => {
+      const sh = B.shoe(c, side, sgn, CLOWNSHOES), { foot, ft } = sh;
+      B.upper(sh, 'main', 22, true);
+      B.sole(sh, 'sole');
+      B.welt(sh, 'laces', 0.0024);
+      B.shaft(sh, 'main');
+      // the bulb: out past the toes the way the foot points, its own slab of sole under it, and a neck from the vamp to it
+      const tip = foot.ring(0.99).c.clone(), mid = foot.ring(0.5).c.clone();
+      sh.warp(tip);
+      sh.warp(mid);
+      const dir = tip.clone().sub(mid).setY(0).normalize(), tb = c.rigid(B.sideBone(side, 'Toes'));
+      const turn = new Matrix4().lookAt(new Vector3(), dir.clone().negate(), new Vector3(0, 1, 0));
+      const put = (d: number, y: number, s: [number, number, number]) => new Matrix4().makeTranslation(tip.x + dir.x * d, y, tip.z + dir.z * d).multiply(turn).multiply(new Matrix4().makeScale(...s));
+      ball(c.m('main'), put(0.0, 0.036 * ft, [0.05 * ft, 0.03 * ft, 0.07 * ft]), tb, { rows: 7, cols: 10 });
+      ball(c.m('cap'), put(0.065 * ft, 0.046 * ft, [0.062 * ft, 0.044 * ft, 0.064 * ft]), tb, { rows: 8, cols: 12 });
+      ball(c.m('sole'), put(0.04 * ft, 0.008, [0.062 * ft, 0.009, 0.1 * ft]), tb, { rows: 5, cols: 12 });
+      if (c.torn && sgn > 0) return;
+      // the bow on the instep: two loops and a knot
+      const k = foot.ring(0.55).c.clone();
+      sh.warp(k);
+      k.y += 0.034 * ft;
+      const fb = c.rigid(B.sideBone(side, 'Foot')), out = new Vector3(dir.z, 0, -dir.x);
+      for (const s of [1, -1]) sweep(c.m('laces'), [k, k.clone().addScaledVector(out, s * 0.045).add(new Vector3(0, 0.022, 0)), k.clone().addScaledVector(out, s * 0.07).add(new Vector3(0, 0.006, 0)), k.clone().addScaledVector(out, s * 0.042).add(new Vector3(0, -0.01, 0)), k], () => [0.0045, 0.009], fb, { cols: 5, up: dir });
+      ball(c.m('laces'), new Matrix4().makeScale(0.012, 0.01, 0.012).setPosition(k), fb, { rows: 4, cols: 6 });
+    });
+  },
+  covers: (c) => B.bootCovers(c, CLOWNSHOES),
 });
 
 const platformSpec = (c: Ctx): B.BootSpec => ({
@@ -3999,6 +4092,14 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#ead9cf', hair: '#121016', eyes: '#5a6a7a' },
     face: { lashes: 'full', brows: 'thin', mouth: 'neutral' },
     parts: { hair: 'long', top: { id: 'duster', colors: { main: '#17161a', trim: '#2a1420', shirt: '#3a1420', buttons: '#b9bdc4' } }, bottom: { id: 'leggings', colors: { main: '#141317', stripe: '#3a1420', band: '#141317' } }, belt: { id: 'corset', colors: { main: '#3a1420' } }, boots: 'platforms', neck: 'choker', gloves: 'fingerless' },
+  },
+  // has fallen off the same chair four hundred times, and means to make it five
+  Clown: {
+    features: 'round',
+    build: 'average',
+    colors: { skin: '#f1e4d8', hair: '#4aa36a', eyes: '#3d5a6a' },
+    face: { brows: 'thick', mouth: 'smile' },
+    parts: { hair: 'afro', mask: 'clownnose', top: 'clownsuit', bottom: { id: 'salwar', colors: { main: '#7a3f9a' } }, boots: 'clownshoes', gloves: { id: 'short', colors: { main: '#f6f2ea' } } },
   },
   // counts every breath, and has never run short of one
   Diver: {
