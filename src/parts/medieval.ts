@@ -554,6 +554,37 @@ registerPart({
 });
 
 registerPart({
+  id: 'pilgrimhat',
+  slot: 'hat',
+  label: 'Pilgrim\'s hat',
+  about: 'A broad hat of grey felt with a low round crown, its brim turned up hard in front and wide over the neck against sun and rain, a cord round the crown and a scallop shell sewn on the upturned brim: the badge of the long road (the brim fallen and the shell lost when torn).',
+  walks: ['traveller', 'learned', 'townsfolk'],
+  channels: { main: { label: 'Felt', color: '#7d776b', kind: 'felt' }, band: { label: 'Cord', color: '#3a2a1c', kind: 'cloth' }, shell: { label: 'Shell', color: '#e9dfc8', kind: 'plastic' } },
+  hat: { hair: 'tuck' },
+  build(c) {
+    const hs = c.d.hs, GAP = gapOf(c, lineOf(c)), m = bandFrame(c, lineOf(c), GAP, { tilt: -4 }), hd = c.rigid('Head');
+    const up = c.torn ? 0.02 : 0.105;
+    const turned = (p: Vector3, a: number) => {
+      const r = Math.hypot(p.x, p.z), k = clamp((r - 1) / 0.75, 0, 1), front = Math.max(0, Math.sin(a)) ** 2;
+      // the front goes up and in against the crown; the back and the sides droop a little
+      p.y += up * front * k ** 1.2 - 0.022 * (1 - front) * k * k;
+      const rr = r * (1 - 0.2 * front * k * (up / 0.105));
+      p.x = Math.cos(a) * rr;
+      p.z = Math.sin(a) * rr;
+    };
+    brim(c, m, { r1: 1.75, y: () => 0.002, n: 8, warp: turned });
+    lathe(c.m('main'), [[1.025, 0.004], [1.0, 0.05], [0.93, 0.095], [0.75, 0.125], [0.45, 0.14], [0, 0.145]], m, hd, { cols: 32 });
+    lathe(c.m('band'), [[1.03, 0.008], [1.04, 0.013], [1.03, 0.026], [1.012, 0.03]], m, hd, { cols: 32 });
+    if (!c.torn) {
+      const at = new Vector3(0, 0.002, 1.62);
+      turned(at, Math.PI / 2);
+      at.applyMatrix4(m);
+      ball(c.m('shell'), new Matrix4().makeRotationX(-50 * DEG).setPosition(at.x, at.y - 0.006 * hs, at.z + 0.006 * hs).multiply(new Matrix4().makeScale(0.021 * hs, 0.022 * hs, 0.006 * hs)), hd, { rows: 5, cols: 9, warp: (q) => void (q.y < 0 && (q.x *= 1 + 0.5 * q.y)) });
+    }
+  },
+});
+
+registerPart({
   id: 'motley',
   slot: 'top',
   label: 'Motley',
@@ -718,6 +749,14 @@ export const MEDIEVAL_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#e0b494', hair: '#6a4a30', eyes: '#5a6a4a' },
     face: { brows: 'thick', eyes: 'round', mouth: 'smile', lines: 'light' },
     parts: { hair: 'balding', top: 'habit', bottom: 'briefs', boots: 'sandals', neck: 'amulet', hip: 'pouches' },
+  },
+  // has worn out three pairs of shoes on the way, and prays for the fourth
+  Pilgrim: {
+    features: 'long',
+    build: 'slight',
+    colors: { skin: '#d2a37e', hair: '#7a6a58', eyes: '#5a5a48' },
+    face: { brows: 'thick', mouth: 'neutral', lines: 'light' },
+    parts: { hair: 'long', beard: 'full', hat: 'pilgrimhat', top: { id: 'habit', colors: { main: '#6e675a' } }, bottom: 'briefs', boots: 'wrapped', neck: 'amulet', hip: 'pouches' },
   },
   // took the cross at nineteen, and has not seen home since
   Crusader: {
