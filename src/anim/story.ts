@@ -3,7 +3,7 @@ import { clamp, lerp, smoothstep, TAU } from '../core/math';
 import { ArmPose, curve, GripAim, Pose, rz } from './pose';
 import { ClipDef, stride, strideThrown } from './gait';
 import { flight, late, settle } from './weight';
-import { CAMERA, FIDDLE, MICROPHONE, TOBACCOPIPE, WHISTLE } from '../props';
+import { BLOWPIPE, CAMERA, FIDDLE, MICROPHONE, TOBACCOPIPE, WHISTLE } from '../props';
 
 /**
  * The clips an adventure or story game asks for beyond standing, walking and
@@ -1674,6 +1674,37 @@ export const STORY: Record<string, ClipDef> = {
         p.reachOver('R', { at: [(D[0] * OUT) / l, (D[1] * OUT) / l, (D[2] * OUT) / l], space: 'mouth', point: 'grip', along: [-D[0], -D[1], -D[2]], elbow: [1, -0.4, 0.2], roll: 0, mix: m });
         p.grip('R', { up: 'mouth', fwd: [0, -1, 0.2], free: [0.25, 0.8, 0.5], freed: 1 - smoothstep(0.4, 0.6, m), mix: 1 - smoothstep(0.02, 0.25, m) * (1 - smoothstep(0.75, 0.98, m)) });
         p.fingers('R', 0.9).fingers('L', lerp(0.45, 0.6, h));
+      };
+    })(),
+  },
+
+  BlowDart: {
+    label: 'Blow a dart',
+    group: 'Ranged',
+    duration: 2.6,
+    loop: false,
+    fn: (() => {
+      const held = curve([[0, 0], [0.08, 0], [0.5, 1], [1.7, 1], [2.3, 0], [2.6, 0]]);
+      const lips = curve([[0, 0], [0.3, 0], [0.75, 1], [1.5, 1], [1.95, 0], [2.6, 0]]);
+      const blow = curve([[0, 0], [0.78, 0], [1.02, -0.5], [1.12, -0.5], [1.19, 1], [1.3, 0.5], [1.6, 0], [2.6, 0]]);
+      const D: V3 = [0.03, -0.03, 1];
+      return (p: Pose, t: number) => {
+        stand(p);
+        const h = clamp(held(t), 0, 1), m = clamp(lips(t), 0, 1), k = blow(t);
+        // the pipe comes up from the hip to the lips and the other hand takes it a forearm further out; it is laid on
+        // the mark, a breath is drawn that lifts the chest, and the dart goes on one hard puff from the belly
+        weigh(p, -0.2 * h);
+        p.hips(0, -0.03 * h, 0.012 * Math.max(0, k), 2 * h, -6 * h, 0);
+        p.spine(3 * h + 5 * k, 4 * h, 0);
+        p.head(-2 * m, 2 * h, 0);
+        p.arm('L', mixArm(REST, { raise: -40, swing: 10, elbow: 50, twist: -8 }, h));
+        p.arm('R', { ...REST, shrug: 4 * h });
+        p.reach('R', { at: [0.17, -0.12, 0.3], point: 'grip', along: [-0.15, 0.6, 0.78], elbow: [0.7, -1, 0], roll: 10, mix: h });
+        const l = Math.hypot(D[0], D[1], D[2]) * p.size, on = (d: number): V3 => [(D[0] * d) / l, (D[1] * d) / l, (D[2] * d) / l];
+        p.reachOver('R', { at: on(BLOWPIPE.mouth + 0.005), space: 'mouth', point: 'grip', along: [-D[0], -D[1], -D[2]], elbow: [1, -0.5, 0.2], roll: 0, mix: m });
+        p.grip('R', { up: 'mouth', fwd: [0, -1, 0.2], free: [-0.15, 0.6, 0.78], freed: 1 - smoothstep(0.4, 0.6, m), mix: 1 - smoothstep(0.02, 0.25, m) * (1 - smoothstep(0.75, 0.98, m)) });
+        p.reachOver('L', { at: on(BLOWPIPE.mouth + BLOWPIPE.fore), space: 'mouth', point: 'grip', elbow: [1, -0.7, 0.1], roll: 0, mix: smoothstep(0.35, 1, m) });
+        p.fingers('R', 0.9).fingers('L', lerp(0.4, 0.8, m));
       };
     })(),
   },

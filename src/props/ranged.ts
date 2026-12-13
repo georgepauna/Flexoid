@@ -410,3 +410,23 @@ reg({
   },
   spots: () => ({ muzzle: PISTOL.muzzle }),
 });
+
+/** The blowpipe: how far its mouth end is out past the thumb, and how far the other hand holds it down the pipe from the fist. */
+export const BLOWPIPE = { mouth: 0.09, fore: 0.3 };
+
+reg({
+  id: 'blowpipe',
+  label: 'Blowpipe',
+  about: 'A hunter\'s blowpipe: a straight tube of cane 1.4 m long, bound with cord in three places, a mouthpiece 9 cm out past the thumb and the pipe running on the other way through the fist, a tuft of down tied near its far end (the end split and shorter on a torn one). `BlowDart`.',
+  kind: 'weapon',
+  ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
+  channels: { main: { label: 'Cane', color: '#a8834a', kind: 'plastic' }, trim: { label: 'Mouthpiece & bindings', color: '#3a2a1c', kind: 'cloth' }, tuft: { label: 'Down', color: '#e6dcc0', kind: 'fur' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0115 * hand, far = worn >= 3 ? -1.14 : -1.31;
+    rod(m('main'), sk, r, far, BLOWPIPE.mouth - 0.012, { r1: r * 1.08 });
+    lathe(m('trim'), [[r * 0.6, BLOWPIPE.mouth], [r * 1.5, BLOWPIPE.mouth - 0.004], [r * 1.25, BLOWPIPE.mouth - 0.028], [r, BLOWPIPE.mouth - 0.03]], xf([0, 0, 0]), sk, { cols: 8 });
+    for (const y of [-0.12, -0.62, -1.08]) rod(m('trim'), sk, r * 1.2, y - 0.02, y + 0.02);
+    if (worn < 2) ball(m('tuft'), xf([0, -1.11, r + 0.012], [0, 0, 0], [0.012, 0.03, 0.014]), sk, { rows: 4, cols: 6 });
+  },
+});
