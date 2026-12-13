@@ -71,6 +71,49 @@ reg({
 });
 
 reg({
+  id: 'sniperrifle',
+  label: 'Sniper rifle',
+  about: 'A heavy bolt-action rifle for the long shot: a straight stock with a raised cheek piece and a pistol grip in the fist, a box magazine before the trigger, a thick barrel with a slotted brake at the muzzle, a long telescopic sight on two rings over the action, and a bipod folded forward under the fore-end (a worn one has lost a leg of it, a torn one its sight\'s front cap). The muzzle where the `rifle` has its own. `AimProne`, `FireProne` and the other long-gun clips.',
+  kind: 'weapon',
+  ages: ['modern', 'wasteland', 'scifi'],
+  channels: { main: { label: 'Barrel & action', color: '#2e3136', kind: 'metal' }, stock: { label: 'Stock', color: '#59664f', kind: 'plastic' }, trim: { label: 'Sight & bipod', color: '#1c1e22', kind: 'metal' }, lens: { label: 'Lens', color: '#7fb6d9', kind: 'plastic' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    box(m('stock'), xf([0, -0.014, -0.004], [-18 * DEG, 0, 0]), [0.03 * hand, 0.1, 0.042], sk);
+    // the stock: straight back from the grip to a butt pad, a cheek piece raised on it, and the fore-end under the barrel
+    cut(m('stock'), sk, [[-0.05, 0.03], [-0.05, 0.078], [-0.36, 0.078], [-0.36, -0.05], [-0.31, -0.054], [-0.14, 0.004]], 0.038, { m: EDGE });
+    box(m('stock'), xf([0, 0.09, -0.2]), [0.032, 0.022, 0.15], sk);
+    box(m('trim'), xf([0, 0.014, -0.366]), [0.04, 0.134, 0.014], sk);
+    cut(m('stock'), sk, [[-0.07, 0.03], [-0.07, 0.066], [0.46, 0.062], [0.48, 0.048], [0.46, 0.03], [0.12, 0.022]], 0.044, { m: EDGE });
+    guard(m('main'), sk);
+    box(m('main'), xf([0, -0.014, 0.15], [8 * DEG, 0, 0]), [0.026, 0.07, 0.05], sk);
+    // the action and its bolt, the heavy barrel and the brake with its slots
+    cyl(m('main'), xf([0, 0.078, 0.03], [90 * DEG, 0, 0]), 0.0155, 0.0155, 0.22, sk, 8);
+    sweep(m('main'), [new Vector3(0, 0.08, -0.03), new Vector3(-0.032, 0.072, -0.032), new Vector3(-0.048, 0.04, -0.036)], 0.0055, sk, { cols: 5 });
+    cyl(m('main'), xf([-0.049, 0.034, -0.037]), 0.01, 0.01, 0.016, sk, 7);
+    cyl(m('main'), xf([0, RIFLE.muzzle[1] + 0.006, 0.42], [90 * DEG, 0, 0]), 0.0105, 0.013, 0.58, sk, 8);
+    cyl(m('main'), xf([0, RIFLE.muzzle[1] + 0.006, RIFLE.muzzle[2] - 0.035], [90 * DEG, 0, 0]), 0.0165, 0.0165, 0.07, sk, 8);
+    for (const z of [-0.05, -0.03, -0.01]) box(m('trim'), xf([0, RIFLE.muzzle[1] + 0.006, RIFLE.muzzle[2] + z]), [0.035, 0.008, 0.008], sk);
+    // the sight: a tube swelling to a bell at each end, two rings, a turret on top and one at the side
+    const sy = 0.128;
+    lathe(m('trim'), [[0, -0.15], [0.016, -0.15], [0.016, -0.1], [0.0125, -0.085], [0.0125, 0.06], [0.021, 0.085], [0.021, 0.17], [0, 0.17]], xf([0, sy, 0.04], [90 * DEG, 0, 0]), sk, { cols: 10 });
+    lathe(m('lens'), [[0, 0], [0.0185, 0], [0.0185, 0.002], [0, 0.002]], xf([0, sy, 0.04 + (worn >= 3 ? 0.162 : 0.1705)], [90 * DEG, 0, 0]), sk, { cols: 10 });
+    lathe(m('lens'), [[0, 0], [0.0135, 0], [0.0135, -0.002], [0, -0.002]], xf([0, sy, 0.04 - 0.1505], [90 * DEG, 0, 0]), sk, { cols: 10 });
+    for (const z of [-0.04, 0.07]) box(m('main'), xf([0, sy - 0.022, z]), [0.03, 0.05, 0.016], sk);
+    cyl(m('trim'), xf([0, sy + 0.02, 0.016]), 0.0095, 0.0095, 0.018, sk, 8);
+    cyl(m('trim'), xf([-0.02, sy, 0.016], [0, 0, 90 * DEG]), 0.0095, 0.0095, 0.018, sk, 8);
+    // the bipod: a block under the fore-end and two legs folded forward along the barrel, a foot on each
+    box(m('trim'), xf([0, 0.024, 0.46]), [0.04, 0.02, 0.03], sk);
+    for (const s of [-1, 1]) {
+      if (worn >= 2 && s > 0) continue;
+      cyl(m('trim'), xf([s * 0.016, 0.018, 0.57], [90 * DEG, 0, 0]), 0.005, 0.005, 0.2, sk, 6);
+      box(m('trim'), xf([s * 0.016, 0.016, 0.675]), [0.012, 0.012, 0.018], sk);
+    }
+  },
+  spots: () => ({ muzzle: RIFLE.muzzle, fore: RIFLE.fore }),
+});
+
+reg({
   id: 'crossbow',
   label: 'Crossbow',
   about: 'A crossbow spanned and loaded: a wooden tiller held as a long gun is, a steel bow 62 cm wide across its end, the string back on the nut with a bolt before it, a stirrup at the nose. Its bolt leaves where the `rifle` has its muzzle. `AimRifle`, `FireRifle`.',

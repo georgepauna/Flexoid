@@ -35,7 +35,7 @@ export type PropId =
   // quest.ts
   | 'wand' | 'wizardstaff' | 'spellbook' | 'potion' | 'stone' | 'grenade' | 'revolver' | 'kiteshield' | 'firstaid' | 'purse'
   // ranged.ts, and what came later to desk.ts and food.ts
-  | 'shotgun' | 'huntingrifle' | 'crossbow' | 'blaster' | 'blastrifle' | 'letter' | 'scroll' | 'map' | 'plate' | 'goblet'
+  | 'shotgun' | 'huntingrifle' | 'sniperrifle' | 'crossbow' | 'blaster' | 'blastrifle' | 'letter' | 'scroll' | 'map' | 'plate' | 'goblet'
   // later still, into the files of their kinds
   | 'katana' | 'rapier' | 'warhammer' | 'halberd' | 'flintlock' | 'musket' | 'smg' | 'cleaver' | 'mop' | 'quill' | 'banner' | 'football' | 'basketball'
   | 'handbag' | 'oxybottle' | 'fireaxe' | 'drinkinghorn' | 'flowers' | 'giftbox' | 'keycard' | 'datachip'
