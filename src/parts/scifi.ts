@@ -1742,6 +1742,50 @@ registerPart({
 });
 
 registerPart({
+  id: 'drone',
+  slot: 'shoulders',
+  label: 'Shoulder drone',
+  about: 'A drone the size of two fists docked on the left shoulder: a pod with one lit eye in front, a ducted rotor out on each side, a fin and a whip aerial behind, clipped to a post on a saddle that is strapped front and back. It goes up when it is sent and comes back to its post. Scouts, surveyors, couriers, anybody who wants eyes round the corner. A torn one has lost a rotor.',
+  walks: ['guard', 'rogue', 'learned', 'traveller', 'labourer'],
+  channels: {
+    main: { label: 'Shell', color: '#d5dade', kind: 'plastic' },
+    trim: { label: 'Dock & ducts', color: '#262a30', kind: 'metal' },
+    strap: { label: 'Straps', color: '#2c2e2b', kind: 'cloth' },
+    glow: { ...GLOW, label: 'Eye' },
+  },
+  build(c) {
+    const d = c.d, t = c.t.torso, hs = d.hs, chest = c.rigid('Chest'), G = topLayer(c);
+    // on the left: a saddle on the shoulder strapped front and back, a post on it, and the drone clipped to the post
+    const x0 = Math.max(d.shX - 0.006, 0.085 * hs + 0.094), k = 1.3, big = (mm: Matrix4) => mm.multiply(new Matrix4().makeScale(k, k, k));
+    for (const a of [FRONT - 0.95, BACK + 0.95]) strip(c, 'strap', 'torso', (f) => [lerp(t.m('chest', -0.03), t.m('collar', 0.004), f), a + (a < Math.PI ? -0.22 : 0.22) * f], G + 0.001, 0.012, 10, 0.0034);
+    strip(c, 'strap', 'torso', (f) => [t.m('chest', -0.03), lerp(FRONT - 0.95, BACK + 0.95 - TAU, f)], G + 0.001, 0.011, 12, 0.0034);
+    const saddle: Pt = { p: new Vector3(x0, d.shoulderY + 0.05 + G * 0.7, -0.012), n: new Vector3(0.3, 1, -0.05).normalize() };
+    slab(c.m('trim'), saddle, Z, 0.085, 0.12, 0.02, chest, { square: 0.8, rows: 5, cols: 10 });
+    const base = new Vector3(x0 + 0.004, d.shoulderY + 0.07 + G * 0.7, -0.016);
+    lathe(c.m('trim'), [[0.016, 0], [0.016, 0.006], [0.008, 0.012], [0.008, 0.04], [0.013, 0.046], [0, 0.046]], at3(base), chest, { cols: 10 });
+    const m = at3(base.clone().add(new Vector3(0, 0.046 + 0.028 * k, 0.008))).multiply(new Matrix4().makeRotationX(-0.1));
+    const P0 = inFrame(m), P = (x: number, y: number, z: number) => P0(x * k, y * k, z * k);
+    // the pod, a darker belly where it sits on the post, and the eye in its nose
+    chamfer(c.m('main'), sized(m, 0.04 * k, 0.03 * k, 0.062 * k), chest, 0.9, 8, 12);
+    chamfer(c.m('trim'), sized(m.clone().multiply(new Matrix4().makeTranslation(0, -0.02 * k, -0.004 * k)), 0.03 * k, 0.014 * k, 0.046 * k), chest, 0.8, 4, 10);
+    lathe(c.m('trim'), [[0.019, -0.004], [0.021, 0.004], [0.015, 0.008], [0.015, 0.002]], big(at3(P(0, 0.002, 0.058)).multiply(ROT_X)), chest, { cols: 12 });
+    lathe(c.m(lit(c, 'trim')), [[0.0145, 0.003], [0.011, 0.0085], [0, 0.0105]], big(at3(P(0, 0.002, 0.058)).multiply(ROT_X)), chest, { cols: 12 });
+    // a duct on each side with its rotor in it, on a short arm
+    for (const s of [1, -1]) {
+      if (c.torn && s > 0) continue;
+      const at = big(at3(P(s * 0.078, 0.004, 0.0)));
+      sweep(c.m('trim'), [P(s * 0.036, 0.0, 0.0), P(s * 0.05, 0.004, 0.0)], 0.006 * k, chest, { cols: 6, caps: true });
+      lathe(c.m('trim'), [[0.03, -0.011], [0.034, -0.006], [0.034, 0.006], [0.03, 0.011], [0.0275, 0.006], [0.0275, -0.006]], at, chest, { cols: 16 });
+      lathe(c.m('main'), [[0, -0.007], [0.007, -0.006], [0.007, 0.006], [0, 0.009]], at, chest, { cols: 8 });
+      for (let i = 0; i < 3; i++) box(c.m('trim'), at.clone().multiply(new Matrix4().makeRotationY((i / 3) * TAU + 0.4 * s)).multiply(new Matrix4().makeRotationX(0.3)).multiply(new Matrix4().makeTranslation(0.017, 0, 0)), [0.022, 0.0018, 0.008], chest);
+    }
+    // a fin and a whip aerial behind
+    chamfer(c.m('main'), sized(m.clone().multiply(new Matrix4().makeTranslation(0, 0.028 * k, -0.05 * k)), 0.004 * k, 0.022 * k, 0.024 * k), chest, 0.6, 4, 6);
+    if (!c.ragged) sweep(c.m('trim'), [P(0.012, 0.026, -0.04), P(0.014, 0.07, -0.06), P(0.016, 0.115, -0.09)], (f) => 0.0022 - 0.0008 * f, chest, { cols: 5, caps: true });
+  },
+});
+
+registerPart({
   id: 'cowl',
   slot: 'shoulders',
   label: 'Armoured cowl',
@@ -2863,6 +2907,24 @@ export const SCIFI_PRESETS: Record<string, FlexoidConfig> = {
       neck: { id: 'hoses', colors: { accent: '#35d0c2', glow: '#ff3fa4' } },
       arms: { id: 'wristcomp', colors: { glow: '#ff3fa4' } },
       hip: { id: 'cells', colors: { glow: '#35d0c2' } },
+    },
+  },
+  // sends the drone round the corner first, and has never yet been wrong to
+  Spotter: {
+    features: 'hawk',
+    frame: 'feminine',
+    body: { height: 1.7, bust: 0.36, shoulders: 0.96, waist: 0.88, hips: 1.02, legs: 1.04 },
+    colors: { skin: '#b97d56', hair: '#16110e', eyes: '#3a2a20', mouth: '#8a4238' },
+    face: { lashes: 'full', brows: 'thin', eyes: 'narrow', mouth: 'neutral', lines: 'light' },
+    parts: {
+      hair: 'ponytail',
+      glasses: 'visor',
+      top: 'cyberjacket',
+      bottom: { id: 'cargo', colors: { main: '#3a4048' } },
+      boots: 'runner',
+      shoulders: 'drone',
+      belt: 'utility',
+      arms: 'wristcomp',
     },
   },
   // flies six drones at once from a chair in a van, and has not seen daylight this week
