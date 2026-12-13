@@ -2369,6 +2369,36 @@ registerPart({
   },
 });
 
+registerPart({
+  id: 'sporran',
+  slot: 'hip',
+  keeps: { pouchR: ITEM },
+  label: 'Sporran',
+  about: 'A pouch worn in front below the belt, where a kilt has no pocket: stiff leather under a rounded flap with a stud, hung on two short straps, three tassels down its face (one gone from a ragged one, all from a torn). With the kilt, or over any skirt or tunic that lacks a pocket.',
+  walks: ['guard', 'traveller', 'townsfolk', 'gentry', 'performer'],
+  channels: {
+    strap: { label: 'Belt & straps', color: '#3b2b1f', kind: 'leather' },
+    pouch: { label: 'Pouch', color: '#5a4230', kind: 'leather' },
+    flap: { label: 'Flap', color: '#3f2c20', kind: 'leather' },
+    metal: { label: 'Stud & tassel caps', color: '#c2c6cc', kind: 'metal' },
+    tassel: { label: 'Tassels', color: '#d8d2c4', kind: 'fur' },
+  },
+  build(c) {
+    const at = hipHang(c, 'strap', FRONT, 0.03);
+    for (const da of [-0.14, 0.14]) hanger(c, 'strap', at, FRONT + da, 0.007);
+    const a = hung(c, at, FRONT, -0.105, 0.004);
+    const sk = hipSkin(c, a.p);
+    pouch(c, 'pouch', 'flap', 'metal', a, Y, 0.12, 0.11, 0.04, sk);
+    beltPouch(c, a, 0.11, 0.04);
+    if (c.torn) return;
+    for (const s of c.ragged ? [-1, 0] : [-1, 0, 1]) {
+      const p = a.p.clone().add(new Vector3(s * 0.03, -0.026 - (s ? 0 : 0.008), 0)).addScaledVector(a.n, 0.043);
+      ball(c.m('metal'), new Matrix4().makeScale(0.0075, 0.0075, 0.0075).setPosition(p.x, p.y + 0.02, p.z), sk, { rows: 4, cols: 8 });
+      ball(c.m('tassel'), new Matrix4().makeScale(0.0085, 0.022, 0.0085).setPosition(p), sk, { rows: 5, cols: 8 });
+    }
+  },
+});
+
 /** Bottle outlines, as [radius, height] from the bottom up to the lip; the last entry is where the cork sits. */
 const FLASKS: [number, number][][] = [
   [[0, -0.026], [0.017, -0.024], [0.025, -0.01], [0.024, 0.005], [0.013, 0.019], [0.0085, 0.025], [0.0085, 0.039], [0.011, 0.041], [0.011, 0.044]],

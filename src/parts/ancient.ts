@@ -15,7 +15,7 @@ import { onTorso } from './back';
 import { cloak, shoulderClear, topGap } from './capes';
 import { digit, handScale, PALM, sideBone, sleeveGap } from './gloves';
 import { strap } from './boots';
-import { armGap } from './gear';
+import { armGap, shinGap } from './gear';
 import { curve } from '../anim/pose';
 
 const registerPart = themed('ancient');
@@ -600,6 +600,46 @@ registerPart({
       }
       // tied round at the top and above the wrist
       for (const t of [t0 + 0.02 / AL, t1 - 0.018 / AL]) band(c, 'strap', tube, t - 0.005 / AL, t + 0.005 / AL, g + 0.0085, 0.002);
+    });
+  },
+});
+
+registerPart({
+  id: 'armlets',
+  slot: 'arms',
+  label: 'Armlets',
+  about: 'A broad band of gold round each upper arm with a raised rim and a stone set in it, and two thin bangles at each wrist: riches worn where they can be seen, from the Nile to the northern halls. A torn pair is one armlet short.',
+  walks: ['gentry', 'performer', 'guard', 'learned'],
+  channels: { main: { label: 'Bands', color: '#d9b04a', kind: 'metal' }, trim: { label: 'Rims & bangles', color: '#b8892e', kind: 'metal' }, gem: { label: 'Stones', color: '#2f7a9a', kind: 'glass' } },
+  build(c) {
+    const arm = c.t.armL, AL = arm.length;
+    c.sides((side, sgn) => {
+      const tube = c.tube('arm', side);
+      const g = armGap(c) - 0.001, gw = armGap(c, true) - 0.001;
+      for (const m of c.ragged ? [0.03] : [0.022, 0.04]) band(c, 'trim', tube, arm.m('wrist', -m), arm.m('wrist', -m - 0.009), gw, 0.0035);
+      if (c.torn && sgn > 0) return;
+      const t = arm.m('bicep', 0.01), hw = 0.019 / AL;
+      band(c, 'main', tube, t - hw, t + hw, g, 0.003);
+      for (const s of [-1, 1]) band(c, 'trim', tube, t + s * hw - 0.004 / AL, t + s * hw + 0.004 / AL, g + 0.0012, 0.0036);
+      rivets(c, 'gem', tube, t, [90 * DEG], g + 0.0034, 0.0085);
+    });
+  },
+});
+
+registerPart({
+  id: 'anklets',
+  slot: 'legs',
+  label: 'Anklets',
+  about: 'Two rings of metal above each ankle, one broad and one thin, that knock together at a step: a dancer, a bride, a temple servant, anyone barefoot or sandalled with something to show. A ragged pair has only the broad rings.',
+  walks: ['performer', 'gentry', 'townsfolk'],
+  channels: { main: { label: 'Rings', color: '#d9b04a', kind: 'metal' }, trim: { label: 'Thin rings', color: '#b8892e', kind: 'metal' } },
+  build(c) {
+    const leg = c.t.legL, L = leg.length;
+    c.sides((side) => {
+      const tube = c.tube('leg', side), g = shinGap(c) + 0.0005;
+      const t = leg.m('ankle', -0.052);
+      band(c, 'main', tube, t - 0.008 / L, t + 0.008 / L, g, 0.0042);
+      if (!c.ragged) band(c, 'trim', tube, t - 0.02 / L, t - 0.013 / L, g, 0.0034);
     });
   },
 });
