@@ -395,6 +395,7 @@ const ROWS: Record<ClipName, Rows> = {
   AimProne: over(2, [0, 'focus', FIXED], [0.9, 'stern', FIXED], [1.5, 'focus', { dart: 0, amount: 0.7 }]),
   AimKneel: over(2, [0, 'focus', FIXED], [0.8, 'stern', FIXED], [1.4, 'focus', { dart: 0, amount: 0.7 }]),
   AimRifle: over(2, [0, 'focus', FIXED], [0.8, 'stern', FIXED], [1.4, 'focus', { dart: 0, amount: 0.7 }]),
+  DropProne: [[0, 'stern'], [0.3, 'effort'], [0.9, 'strain', { amount: 0.6 }], [1.35, 'focus', { dart: 0 }]],
   FireProne: over(8, [0, 'effort', { amount: 0.5, dart: 0 }], [3, 'stern', { amount: 0.6, dart: 0 }], [5, 'focus', { amount: 0.7, dart: 0 }], [7, 'effort', FIXED]),
   FireKneel: over(8, [0, 'effort', { amount: 0.6, dart: 0 }], [3, 'stern', { amount: 0.6, dart: 0 }], [5, 'effort', { amount: 0.7, dart: 0 }], [7, 'effort', FIXED]),
   FireRifle: over(8, [0, 'effort', { amount: 0.6, dart: 0 }], [3, 'rage', { amount: 0.6, dart: 0 }], [5, 'shout', { amount: 0.7, dart: 0 }], [7, 'effort', FIXED]),

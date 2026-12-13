@@ -1652,7 +1652,7 @@ describe('the moments of a clip', () => {
 
   it('put a footfall where a foot comes down, and nowhere else', () => {
     // lying, sitting, in the water, in the air or on a ladder there is no floor to come down on
-    const NO_FLOOR: ClipName[] = ['Sleep', 'Lie', 'Sit', 'SitGround', 'Meditate', 'Crouch', 'Kneel', 'Drive', 'Ride', 'Cycle', 'Crawl', 'Swim', 'Tread', 'Hang', 'Fly', 'Fall', 'Climb', 'Mantle', 'Die', 'Knockdown', 'GetUp', 'Gather'];
+    const NO_FLOOR: ClipName[] = ['Sleep', 'Lie', 'Sit', 'SitGround', 'Meditate', 'Crouch', 'Kneel', 'Drive', 'Ride', 'Cycle', 'Crawl', 'Swim', 'Tread', 'Hang', 'Fly', 'Fall', 'Climb', 'Mantle', 'Die', 'Knockdown', 'GetUp', 'DropProne', 'Gather'];
     for (const name of Flexoid.animations) {
       if (name === 'TPose' || NO_FLOOR.includes(name)) continue;
       const info = CLIP_INFO[name];
