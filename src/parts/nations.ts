@@ -1,14 +1,14 @@
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import { clamp, DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
-import { ball, lathe } from '../core/prims';
+import { ball, facing, lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { themed } from './types';
 import { BACK, band, finer, FRONT, legCover, seat, seatCover, trouserLegs, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, skirt, skirtLines, SkirtOpts, strokes, topLayer, torsoEase, torsoStrokes, underBriefs, zig, underBriefsCovers } from './util';
 import { _n, armCover, bodice, bodyLines, bustLines, collarTrim, strapLine, Fit, fitted, fittedSleeves, Line, neckline, torsoCover, vneck } from './tops';
 import { bandFrame, brim, dome, gapOf, lineOf } from './hats';
 import { hangSkin, onHead, stand } from './hair';
-import { legGap, shinGap } from './gear';
+import { belt, hipSkin, legGap, shinGap } from './gear';
 import { shoulderClear, topGap } from './capes';
 
 const _q = new Vector3();
@@ -1280,6 +1280,37 @@ registerPart({
     });
   },
   covers: (c) => BT.bootCovers(c, CLOTHSHOES),
+});
+
+registerPart({
+  id: 'obi',
+  slot: 'belt',
+  label: 'Broad sash with a bow',
+  about: 'A stiff sash a hand and a half broad, wound high round the waist over a robe and tied at the back in a flat bow: a pad for the knot, a wing to each side and two ends hanging under it. A thin cord is tied over its middle to hold it (lost from a ragged one; a torn one has lost a wing of the bow as well).',
+  walks: ['gentry', 'townsfolk', 'performer', 'learned'],
+  themes: ['historic'],
+  channels: { main: { label: 'Sash', color: '#8a2f3a', kind: 'cloth' }, bow: { label: 'Bow', color: '#a8404a', kind: 'cloth' }, cord: { label: 'Cord', color: '#e0c060', kind: 'cloth' }, ink: INK },
+  build(c) {
+    const y = c.d.hipY + 0.15;
+    const at = belt(c, 'main', { y, width: 0.13, thick: 0.0055, extra: 0.002 });
+    // the folds of it, one near each edge
+    for (const dy of [0.045, -0.045]) sweep(c.m('ink'), Array.from({ length: 41 }, (_, i) => at((i / 40) * TAU, 0.0006, dy).p), 0.0011, hipSkin(c, at(0, 0, dy).p), { cols: 3 });
+    if (!c.ragged) {
+      sweep(c.m('cord'), Array.from({ length: 40 }, (_, i) => at((i / 40) * TAU, 0.003, 0).p), 0.0075, hipSkin(c, at(0, 0, 0).p), { cols: 5, closed: true });
+      const k = at(FRONT, 0.004, 0);
+      ball(c.m('cord'), facing(k.p, k.n, [0.02, 0.014, 0.012]), hipSkin(c, k.p), { rows: 4, cols: 8 });
+    }
+    // the bow, flat on the back
+    const b = at(BACK, 0.004, 0.012), sk = hipSkin(c, b.p), side = new Vector3(0, 1, 0).cross(b.n).normalize();
+    ball(c.m('bow'), facing(b.p.clone().addScaledVector(b.n, 0.012), b.n, [0.05, 0.062, 0.024]), sk, { rows: 6, cols: 10 });
+    for (const s of c.torn ? [1] : [1, -1]) {
+      const w = b.p.clone().addScaledVector(side, s * 0.082).addScaledVector(b.n, 0.006).add(new Vector3(0, 0.012, 0));
+      ball(c.m('bow'), facing(w, b.n, [0.058, 0.048, 0.02], -s * 0.22), sk, { rows: 6, cols: 10, warp: (q) => void (q.y *= 1 + 0.3 * s * q.x) });
+      const e = b.p.clone().addScaledVector(side, s * 0.03).addScaledVector(b.n, 0.004).add(new Vector3(0, -0.105, 0));
+      ball(c.m('bow'), facing(e, b.n, [0.03, 0.07, 0.01], s * 0.1), sk, { rows: 5, cols: 8 });
+    }
+    sweep(c.m('ink'), [b.p.clone().add(new Vector3(0, 0.05, 0)).addScaledVector(b.n, 0.031), b.p.clone().addScaledVector(b.n, 0.037), b.p.clone().add(new Vector3(0, -0.05, 0)).addScaledVector(b.n, 0.031)], 0.0012, sk, { cols: 3 });
+  },
 });
 
 export const NATIONS_PRESETS: Record<string, FlexoidConfig> = {
