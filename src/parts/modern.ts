@@ -1599,6 +1599,27 @@ registerPart({
 });
 
 registerPart({
+  id: 'pillbox',
+  slot: 'hat',
+  label: 'Pillbox hat',
+  about: 'A small stiff round hat with a flat top, worn level and a little forward: a band of a second colour round its foot, a metal badge at the front. Cabin crew, a bellhop, an usher, a smart woman of sixty years ago (the crown crushed in at one side when torn).',
+  walks: ['townsfolk', 'gentry', 'performer'],
+  channels: { main: { label: 'Felt', color: '#27344f', kind: 'felt' }, trim: { label: 'Band', color: '#b8323a', kind: 'cloth' }, badge: { label: 'Badge', color: '#c9a44a', kind: 'metal' } },
+  hat: { hair: 'tuck', line: 0.86 },
+  build(c) {
+    const hs = c.d.hs, hd = c.rigid('Head');
+    const f0 = onHead(c, 0.86, FRONT, 0).p, b0 = onHead(c, 0.86, BACK, 0).p, top = onHead(c, 1, FRONT, 0).p;
+    const at = new Matrix4().makeTranslation((f0.x + b0.x) / 2, top.y - 0.038 * hs, (f0.z + b0.z) / 2 + 0.008 * hs).multiply(new Matrix4().makeRotationX(5 * DEG));
+    const R = 0.079 * hs, H = 0.062 * hs, dent = c.torn ? (q: Vector3) => void (q.y > H * 0.5 && q.x > 0.02 * hs && (q.y -= 0.022 * hs)) : undefined;
+    lathe(c.m('main'), [[R - 0.006 * hs, -0.004 * hs], [R, 0], [R * 0.985, H - 0.004 * hs], [R * 0.95, H], [R * 0.5, H + 0.003 * hs], [0, H + 0.0035 * hs]], at, hd, { cols: 22, warp: dent });
+    lathe(c.m('trim'), [[R, 0.001 * hs], [R + 0.0022 * hs, 0.003 * hs], [R + 0.002 * hs, 0.019 * hs], [R * 0.995, 0.021 * hs]], at, hd, { cols: 22 });
+    // the stitched edge of the top, and the badge
+    if (!c.torn) lathe(c.m('trim'), [[R * 0.955, H - 0.003 * hs], [R * 0.972, H + 0.0015 * hs], [R * 0.93, H + 0.003 * hs]], at, hd, { cols: 22 });
+    if (!c.ragged) ball(c.m('badge'), at.clone().multiply(new Matrix4().makeTranslation(0, H * 0.62, R * 0.985)).multiply(new Matrix4().makeScale(0.013 * hs, 0.01 * hs, 0.004 * hs)), hd, { rows: 4, cols: 8 });
+  },
+});
+
+registerPart({
   id: 'ushanka',
   slot: 'hat',
   label: 'Fur hat',
@@ -4100,6 +4121,15 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#f1e4d8', hair: '#4aa36a', eyes: '#3d5a6a' },
     face: { brows: 'thick', mouth: 'smile' },
     parts: { hair: 'afro', mask: 'clownnose', top: 'clownsuit', bottom: { id: 'salwar', colors: { main: '#7a3f9a' } }, boots: 'clownshoes', gloves: { id: 'short', colors: { main: '#f6f2ea' } } },
+  },
+  // can pour coffee through turbulence and smile at the same passenger for nine hours
+  Purser: {
+    features: 'heart',
+    frame: 'feminine',
+    build: 'average',
+    colors: { skin: '#d9a57f', hair: '#2a1a12', eyes: '#3a2a1e' },
+    face: { lashes: 'full', brows: 'thin', mouth: 'smile' },
+    parts: { hair: 'bun', hat: 'pillbox', top: 'blazer', bottom: 'pencilskirt', boots: { id: 'heels', colors: { main: '#1d2333' } }, neck: { id: 'bandana', colors: { main: '#b8323a', trim: '#efe9da' } }, gloves: { id: 'short', colors: { main: '#f2efe6' } } },
   },
   // counts every breath, and has never run short of one
   Diver: {
