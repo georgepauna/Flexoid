@@ -386,6 +386,25 @@ export const bail = (half: number, rise: number, n = 14) =>
     return new Vector3(0, half * Math.sign(c) * Math.pow(Math.abs(c), 0.8), rise * (1 - Math.pow(s, 0.6)));
   });
 
+/** The wooden pail the bucket is: how high, and its half width at the foot and at the rim. */
+export const PAIL = { h: 0.26, r0: 0.105, r1: 0.135 };
+
+/** A pail of twelve staves and two hoops with water in it (`main`, `trim`, `water`), standing at `at` with y up from its foot; `k` its size against the bucket's. */
+export function pail(m: (channel: string) => Sink, sk: Skin, at: Matrix4, worn: number, k = 1): void {
+  const H = PAIL.h * k, R0 = PAIL.r0 * k, R1 = PAIL.r1 * k;
+  const r = (y: number) => R0 + ((R1 - R0) * y) / H;
+  // a groove between each two staves, and one chipped at the rim when it is worn
+  const stave = (q: Vector3, a: number) => {
+    const i = Math.round((a / TAU) * 24), n = Math.floor(i / 2);
+    if (i % 2 && Math.hypot(q.x, q.z) > R0 - 0.02 * k) (q.x *= 0.965), (q.z *= 0.965);
+    if (worn >= 2 && n === 4 && q.y > H - 0.01) q.y -= 0.02;
+    if (worn >= 3 && n === 9 && q.y > H - 0.01) q.y -= 0.035;
+  };
+  lathe(m('main'), [[0, 0], [R0, 0], [R1, H], [R1 - 0.012, H], [R0 - 0.008, 0.02], [0, 0.02]], at, sk, { cols: 24, warp: stave });
+  for (const [y, w] of [[0.045 * k, 0.02], [0.185 * k, 0.022]]) lathe(m('trim'), [[r(y) + 0.001, y], [r(y) + 0.005, y], [r(y + w) + 0.005, y + w], [r(y + w) + 0.001, y + w]], at, sk, { cols: 12 });
+  lathe(m('water'), [[0, H - 0.05], [r(H - 0.05) - 0.011, H - 0.05]], at, sk, { cols: 12 });
+}
+
 reg({
   id: 'bucket',
   label: 'Bucket',
@@ -394,18 +413,8 @@ reg({
   grip: 'handle',
   hangs: true,
   build({ m, sk, hand, worn }) {
-    const H = 0.26, R0 = 0.105, R1 = 0.135, RISE = 0.15, DROP = H + RISE, at = hung(DROP);
-    const r = (y: number) => R0 + ((R1 - R0) * y) / H;
-    // twelve staves with a groove between each two, and one chipped at the rim when it is worn
-    const stave = (q: Vector3, a: number) => {
-      const i = Math.round((a / TAU) * 24), k = Math.floor(i / 2);
-      if (i % 2 && Math.hypot(q.x, q.z) > R0 - 0.02) (q.x *= 0.965), (q.z *= 0.965);
-      if (worn >= 2 && k === 4 && q.y > H - 0.01) q.y -= 0.02;
-      if (worn >= 3 && k === 9 && q.y > H - 0.01) q.y -= 0.035;
-    };
-    lathe(m('main'), [[0, 0], [R0, 0], [R1, H], [R1 - 0.012, H], [R0 - 0.008, 0.02], [0, 0.02]], at, sk, { cols: 24, warp: stave });
-    for (const [y, w] of [[0.045, 0.02], [0.185, 0.022]]) lathe(m('trim'), [[r(y) + 0.001, y], [r(y) + 0.005, y], [r(y + w) + 0.005, y + w], [r(y + w) + 0.001, y + w]], at, sk, { cols: 12 });
-    lathe(m('water'), [[0, H - 0.05], [r(H - 0.05) - 0.011, H - 0.05]], at, sk, { cols: 12 });
+    const { h: H, r1: R1 } = PAIL, RISE = 0.15, DROP = H + RISE, at = hung(DROP);
+    pail(m, sk, at, worn);
     // the bail, from an ear at the front to one at the back, and the wooden grip the fist has at its top
     sweep(m('trim'), bail(R1 + 0.004, RISE), 0.0035, sk, { cols: 5 });
     for (const s of [-1, 1]) box(m('trim'), xf([0, s * (R1 + 0.003), RISE + 0.012]), [0.02, 0.008, 0.036], sk);

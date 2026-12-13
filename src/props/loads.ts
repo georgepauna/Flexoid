@@ -3,7 +3,7 @@ import { sweep } from '../core/builder';
 import { DEG, TAU } from '../core/math';
 import { ball, box, cyl, sheet, xf } from '../core/prims';
 import { reg } from './base';
-import { hung, sackLines } from './house';
+import { hung, PAIL, pail, sackLines } from './house';
 
 // What is carried and is no bag: loads for the arms, the belly and the shoulder, in the frames the sacks have, so that
 // the clips drawn with a sack carry these too (`CarryArms`, `Carry`, `CarryShoulder`, `CarryHung`).
@@ -212,6 +212,40 @@ reg({
     for (const [dx, dy] of [[1, 0.6], [-1, 0.6], [0.7, -1], [-0.7, -1]]) sweep(m('main'), [[0, 0, 0.02], [0.03 * dx, 0.03 * dy, 0.05], [0.06 * dx, 0.06 * dy, 0.03]].map(([px, py, pz]) => new Vector3(px, BACK - 0.09 + py, pz).applyMatrix4(at)), (f) => 0.012 * (1 - 0.6 * f), sk, { cols: 5, caps: true });
     for (const [a, h] of [[0.4, -0.02], [1.9, 0.03], [3.2, -0.04], [4.6, 0.02], [5.6, -0.05]]) ball(m('spot'), put([B[0] + 0.118 * Math.cos(a), B[1] + 0.112 * Math.sin(a), B[2] + h], [0.02, 0.02, 0.02]), sk, { rows: 4, cols: 6 });
     if (worn >= 2) box(m('spot'), put([0.1, B[1] - 0.05, B[2] - 0.03], [1, 1, 1]), [0.05, 0.05, 0.06], sk);
+  },
+});
+
+reg({
+  id: 'carrypole',
+  label: 'Carrying pole',
+  about: 'A bowed pole over one shoulder with a pail of water roped under each end, its top on the shoulder and as much of it before as behind: the fist round it in front of the collarbone, as the `timber` has it, and the pails hanging plumb at knee height, one ahead and one behind. The water is a mesh of its own (`carrypole_water`): hide it for empty pails. Where it lies goes with the size of the body it is made for (`body`). `CarryShoulder`.',
+  kind: 'load',
+  ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
+  channels: { handle: { label: 'Pole', color: '#a8824e', kind: 'plastic' }, main: { label: 'Staves', color: '#9a6f3f', kind: 'plastic' }, trim: { label: 'Hoops', color: '#4a4f55', kind: 'metal' }, rope: { label: 'Ropes', color: '#cdb98a', kind: 'straw' }, water: { label: 'Water', color: '#6f9fb8', kind: 'glass', opacity: 0.75 } },
+  grip: 'handle',
+  build({ m, sk, hand, body: k, worn }) {
+    const { D, G, crest } = sackLines(k), R = 0.016 * hand, LEN = 1.36, S = 0.8, E = 0.03, TILT = -12 * DEG;
+    // a bow with its top on the shoulder: the front of it comes down through the fist, the back goes down behind as far
+    const c = D(crest[0], crest[1] + R + 0.004, crest[2]), far = c.length(), y = c.clone().normalize(), lean = new Vector3(0, 1, 0).transformDirection(G), x = y.clone().cross(lean).normalize();
+    // (plumb as the one who carries it stands: the fist of `CarryShoulder` is tipped back from the frame the sack is drawn in)
+    const up = lean.clone().applyAxisAngle(x, TILT), back = y.clone().addScaledVector(up, -y.dot(up)).normalize(), fall = (y.dot(up) * far) / (Math.hypot(far, E) - E), run = Math.sqrt(1 - fall * fall);
+    const line = Array.from({ length: 17 }, (_, i) => { const s = (i / 8 - 1) * (LEN / 2); return c.clone().addScaledVector(back, s * run).addScaledVector(up, -fall * (Math.hypot(s, E) - E)); });
+    sweep(m('handle'), line, (f) => R * (1 - 0.3 * Math.abs(2 * f - 1)), sk, { cols: 8, caps: true });
+    if (worn >= 3) sweep(m('rope'), [line[11], line[12]], R + 0.004, sk, { cols: 8 });
+    // a pail plumb under each end: a notch and a turn of rope on the pole, three cords down to the rim
+    const side = up.clone().cross(x).normalize(), H = PAIL.h * S, RIM = PAIL.r1 * S, DROP = 0.42;
+    for (const e of [0, 16]) {
+      const top = line[e === 0 ? 1 : 15].clone(), foot = top.clone().addScaledVector(up, -(DROP + H));
+      box(m('rope'), new Matrix4().makeBasis(x, up, side).setPosition(top), [2 * R + 0.004, 2 * R + 0.004, 0.018], sk);
+      pail(m, sk, new Matrix4().makeBasis(x, up, side).setPosition(foot), e ? worn : 0, S);
+      const knot = top.clone().addScaledVector(up, -0.16);
+      sweep(m('rope'), [top, knot], 0.006, sk, { cols: 5 });
+      ball(m('rope'), xf(knot.toArray(), [0, 0, 0], [0.012, 0.012, 0.012]), sk, { rows: 4, cols: 6 });
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * TAU + 0.5, rim = foot.clone().addScaledVector(up, H - 0.012).addScaledVector(x, RIM * Math.cos(a)).addScaledVector(side, RIM * Math.sin(a));
+        sweep(m('rope'), [knot, rim], 0.004, sk, { cols: 4 });
+      }
+    }
   },
 });
 
