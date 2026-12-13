@@ -684,6 +684,29 @@ export const COMBAT: Record<string, ClipDef> = {
     })(),
   },
 
+  AimProne: {
+    label: 'Aim rifle, lying',
+    group: 'Ranged',
+    duration: 4,
+    loop: true,
+    fn: (p, _t, u) => {
+      // flat on the front behind the gun, the legs apart and the feet turned out flat, the chest up on both elbows and
+      // the butt in the shoulder: the steadiest a long gun is held, and the least there is to see. Only the breath moves.
+      const b = sin(u * TAU * 2);
+      p.hips(0.02, -0.935, 0.45, 85, 5, 0);
+      p.spine(-27 - 0.6 * b, -4, 0);
+      p.head(-38, 10, -6);
+      p.arm('L', { ...REST, shrug: 6 });
+      p.arm('R', { ...REST, shrug: 10 });
+      p.reach('R', { at: [0.11, 0.0 + 0.002 * b, 0.3], space: 'body', elbow: [1, -1, -0.3] });
+      p.reach('L', { at: [-0.12, 0.005 + 0.002 * b, 0.66], space: 'body', elbow: [0.5, -1, -0.1], roll: 80 });
+      p.fingers('R', 0.9, 0.5).fingers('L', 0.7);
+      p.grip('R', { fwd: 'other', up: [0, 1, 0], lead: 'fwd' });
+      p.foot('L', { x: 0.2, z: -0.56, y: 0.03, pitch: 132, yaw: 14, free: 1 });
+      p.foot('R', { x: -0.16, z: -0.58, y: 0.03, pitch: 132, yaw: 10, free: 1 });
+    },
+  },
+
   FireRifle: {
     label: 'Fire rifle',
     group: 'Ranged',

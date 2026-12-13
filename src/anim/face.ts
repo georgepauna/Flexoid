@@ -392,6 +392,7 @@ const ROWS: Record<ClipName, Rows> = {
   Shoot: [[0, 'focus'], [['reach', 0], 'effort', { amount: 0.5 }], [1, 'focus', FIXED], [['launch', 0], 'calm', { blink: true, dart: 0 }], [['launch', 0.3], 'curious', FIXED], [2.1, 'smug', { amount: 0.6 }]],
   AimPistol: over(2, [0, 'focus', FIXED], [0.8, 'stern', FIXED], [1.4, 'angry', { amount: 0.5, dart: 0 }]),
   FirePistol: [[0, 'wince', { amount: 0.5, ease: 0.02 }], [0.15, 'focus', FIXED]],
+  AimProne: over(2, [0, 'focus', FIXED], [0.9, 'stern', FIXED], [1.5, 'focus', { dart: 0, amount: 0.7 }]),
   AimKneel: over(2, [0, 'focus', FIXED], [0.8, 'stern', FIXED], [1.4, 'focus', { dart: 0, amount: 0.7 }]),
   AimRifle: over(2, [0, 'focus', FIXED], [0.8, 'stern', FIXED], [1.4, 'focus', { dart: 0, amount: 0.7 }]),
   FireKneel: over(8, [0, 'effort', { amount: 0.6, dart: 0 }], [3, 'stern', { amount: 0.6, dart: 0 }], [5, 'effort', { amount: 0.7, dart: 0 }], [7, 'effort', FIXED]),

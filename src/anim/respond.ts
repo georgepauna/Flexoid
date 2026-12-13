@@ -168,6 +168,7 @@ const ROWS: Record<ClipName, Row[]> = {
   // held at gunpoint
   AimPistol: at(3, answer('HandsUp', 0.4), answer('Scared', 0.4), answer('Halt', 0.5)),
   AimRifle: at(4, answer('HandsUp', 0.4), answer('Scared', 0.4), answer('Halt', 0.5)),
+  AimProne: at(8, answer('Hide', 0.4), answer('Scared', 0.4), answer('Dodge', 0.5)),
   AimKneel: at(4, answer('HandsUp', 0.4), answer('Scared', 0.4), answer('Halt', 0.5)),
   Rack: at(4, answer('HandsUp', 0.4), answer('Scared', 0.4)),
   Reload: [], ReloadPistol: [], Channel: [],
