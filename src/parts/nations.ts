@@ -837,6 +837,50 @@ registerPart({
 });
 
 registerPart({
+  id: 'embshirt',
+  slot: 'top',
+  label: 'Embroidered shirt',
+  about: 'A loose linen shirt worn outside the trousers, slit at the throat, with bands of bright needlework down both sides of the slit, round the neck, across the top of each sleeve, round the cuffs and along the hem, a row of cross stitches in a second colour on every band. A village on a feast day, a wedding, a dancer, a shepherd in his best. A ragged one has lost the stitches; a torn one the hem band.',
+  walks: ['townsfolk', 'labourer', 'performer'],
+  themes: ['historic', 'modern'],
+  tags: ['ease', 'sleeves'],
+  channels: { main: { label: 'Linen', color: '#efe8d6' }, band: { label: 'Needlework', color: '#a3282e' }, stitch: { label: 'Cross stitches', color: '#1c1a1c' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, O = LAYER.top, ease = torsoEase(c, 0.4);
+    const fit: Fit = (th, tt) => O + ease(th, tt);
+    const neck: Line = (th) => t.m('neckBase', -0.01 - 0.06 * Math.pow(near(th, FRONT, 0.2), 2));
+    const hem = t.m('hips', -0.01);
+    c.loft('main', 'torso', { from: hem, to: neck, offset: (_k, th, tt) => fit(th, tt), lipStart: 0.007, lipEnd: 0.006, rows: 34, cols: 40 });
+    const dots = !c.ragged && !c.torn;
+    // round the neck, and down each side of the slit to the bottom of the breast
+    collarTrim(c, 'band', neck, O + 0.0012, 0.013);
+    const s0 = t.m('chest', -0.09), s1 = neck(FRONT + 0.3) - 0.004 / L;
+    for (const s of [1, -1]) {
+      const mid = FRONT + s * 0.2;
+      patch(c, 'band', 'torso', s0, s1, mid - 0.1, mid + 0.1, (_k, th, tt) => fit(th, tt) + 0.0006, 0.002, 8);
+      if (dots) for (let i = 0; i < 6; i++) rivets(c, 'stitch', 'torso', lerp(s0, s1, 0.08 + 0.168 * i), [mid], (th, tt) => fit(th, tt) + 0.0032, 0.0048);
+    }
+    // along the hem
+    if (!c.torn) {
+      band(c, 'band', 'torso', hem + 0.006 / L, hem + 0.036 / L, O + ease(FRONT, hem) + 0.0008, 0.002);
+      if (dots) rivets(c, 'stitch', 'torso', hem + 0.021 / L, Array.from({ length: 18 }, (_, i) => (i / 18) * TAU), (th, tt) => fit(th, tt) + 0.0034, 0.0048);
+    }
+    bodyLines(c, 'ink', fit, t.m('hips', 0.05), { front: 0.0 });
+    // full sleeves: a band across the top of each and a broad one for a cuff
+    const end = c.t.armL.m('wrist', -0.01), AL = c.t.armL.length, arm = c.t.armL;
+    const sl = fitted(c, O - 0.001, { tight: 0.002, slack: 0.009 });
+    fittedSleeves(c, 'main', end, sl, { ink: 'ink', neck });
+    c.sides((side) => {
+      const tube = c.tube('arm', side), top = arm.m('shoulder', 0.085);
+      band(c, 'band', tube, top - 0.02 / AL, top + 0.02 / AL, sl(0, top) + 0.0008, 0.002);
+      band(c, 'band', tube, end - 0.05 / AL, end + 0.003 / AL, sl(0, end) + 0.0008, 0.0026);
+      if (dots) for (const tt of [top, end - 0.024 / AL]) rivets(c, 'stitch', tube, tt, Array.from({ length: 8 }, (_, i) => (i / 8) * TAU), (th, a) => sl(th, a) + 0.0036, 0.0046);
+    });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', -0.01), c.t.torso.m('collar', -0.02)), ...armCover(c.t.armL.m('wrist', -0.01))],
+});
+
+registerPart({
   id: 'dirndl',
   slot: 'top',
   label: 'Laced bodice and full skirt',
@@ -1433,6 +1477,15 @@ export const NATIONS_PRESETS: Record<string, FlexoidConfig> = {
     parts: { hair: 'bun', ears: 'hoop', top: 'sari', bottom: 'briefs', boots: 'lowshoes', neck: 'amulet' },
   },
   // up before the cows, and first on the floor at the dance
+  // has danced at every wedding in the valley, his own among them
+  Reveller: {
+    features: 'broad',
+    build: 'athletic',
+    body: { height: 1.76, shoulders: 1.02, chest: 1.0, waist: 0.96, arms: 1.0, legs: 1.0 },
+    colors: { skin: '#d9a982', hair: '#2a211b', eyes: '#4a3a2a' },
+    face: { brows: 'thick', mouth: 'smile', lines: 'light' },
+    parts: { hair: 'short', beard: 'moustache', top: 'embshirt', bottom: { id: 'trousers', colors: { main: '#26242a' } }, boots: { id: 'tall', colors: { main: '#1c1714' } }, belt: { id: 'sash', colors: { main: '#a3282e' } } },
+  },
   Dairymaid: {
     features: 'round',
     body: { height: 1.64, bust: 0.6, shoulders: 0.94, waist: 0.9, hips: 1.06, arms: 0.98, legs: 0.98 },
