@@ -166,7 +166,7 @@ f.gesture('TalkLow');                 // talking from a chair, the hands over th
 
 `Lie` is `Sleep` awake: on the back with the eyes open and the head straight on its pillow, for one who is ill or resting and is talked with.
 
-The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. Two hundred and fifty-five things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
+The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. Two hundred and fifty-six things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
 
 `Stir`, `Slice`, `Sweep`, `Wipe`, `Lever` and `Prune` are done at things that have a size of their own: a pot on a stove, a board on a table, a table top, the floor under a broom, the edge of a lid with the claw of a bar under it, two shoots of a hedge. A table is as high for a small cook as for a tall one, so these six are posed in metres where every other clip grows with the body, and `CLIP_INFO[name].world` says where the thing is:
 
@@ -280,7 +280,7 @@ coin.position.copy(two.pinchAt);                      // from the palm out to th
 
 #### The props
 
-Two hundred and fifty-five things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
+Two hundred and fifty-six things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
 
 ```ts
 const broom = f.prop('broom');                 // a Group, made for this figure's hand, at its wear level
@@ -525,6 +525,7 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `compass` | a brass pocket compass 6 cm across, its lid stood open, a needle over a marked card under glass | open hand | `ReadCompass` |
 | `holoprojector` | a flat drum on the palm throwing a cone of light with a small world and its ring in it | open hand | `ReadCompass`, `Give`, `Take` |
 | `laptop` | a laptop held open on the left hand and forearm, 30 cm wide, keys up and the lit screen standing at its far edge (cracked from `ragged`, keys lost at `torn`) | open hand | `TakeNotes` |
+| `blanket` | a thick wool blanket folded in three fat folds, 44 by 27 by 21 cm, stripes across both ends and a fringe, in two carrying straps with a handle (a corner hangs out from `ragged`, a patch at `torn`) | both arms, against the belly; or a fist through the handle | `CarryArms` (`prefer`) |
 | `parcel` | a parcel in brown paper tied with string, 36 by 32 by 24 cm, a label and two stamps on its face (the stamps gone from `ragged`) | both arms, against the belly; or a fist through the loop of its string | `CarryArms` (`prefer`) |
 | `firewood` | an armful of split logs stood on end, half a metre long, bound with two cords and a loop to lift it by (two logs fewer at `torn`) | both arms, against the belly; or a fist through the loop | `CarryArms` (`prefer`) |
 | `kindling` | a faggot of brushwood stood on end: thirty thin sticks half a metre long in two green withies, twigs out of the top (fewer sticks from `ragged`) | both arms, against the belly; or a fist through the loop | `CarryArms` (`prefer`) |

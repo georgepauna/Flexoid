@@ -48,7 +48,7 @@ export type PropId =
   // everyday things, later: food.ts, tech.ts, desk.ts
   | 'wineglass' | 'papercup' | 'hipflask' | 'ladle' | 'drumstick' | 'radio' | 'banknotes' | 'fryingpan' | 'rollingpin' | 'sandwich' | 'fish' | 'poker' | 'trowel' | 'brick' | 'flare' | 'beacon' | 'sunsymbol' | 'skull' | 'handmirror' | 'brush' | 'scissors' | 'teapot' | 'chalice' | 'sceptre' | 'flag' | 'orb' | 'handcuffs' | 'dice' | 'scrubbrush' | 'towel' | 'tincan' | 'pocketwatch' | 'cards' | 'badge' | 'tray' | 'horn' | 'pipe' | 'handdrum' | 'mortar' | 'pestle' | 'camera' | 'microphone' | 'scales' | 'fan' | 'fiddle' | 'fiddlebow' | 'paddle' | 'tobaccopipe' | 'baton' | 'wallbrush' | 'paintcan' | 'seedbag' | 'weldtorch' | 'wheelbarrow' | 'bicycle' | 'waxtablet' | 'stylus' | 'ladder' | 'rule' | 'dumbbell' | 'harpoon' | 'blowpipe' | 'stungun' | 'kindling' | 'whistle' | 'prayerbeads' | 'flail' | 'masontrowel' | 'bindle' | 'jackhammer' | 'plasmacutter' | 'chainsaw' | 'drill' | 'oar' | 'tongs' | 'minelamp' | 'needle' | 'riotshield' | 'fork' | 'pliers' | 'multitool' | 'oillamp' | 'milkpail' | 'cablecoil' | 'newspaper'
   // loads.ts
-  | 'parcel' | 'firewood' | 'crate' | 'timber' | 'ropecoil'
+  | 'parcel' | 'blanket' | 'firewood' | 'crate' | 'timber' | 'ropecoil'
   // road.ts, craft.ts
   | 'suitcase' | 'briefcase' | 'shoppingbag' | 'toolbox' | 'jerrycan' | 'extinguisher' | 'umbrella' | 'sledgehammer' | 'screwdriver' | 'saw'
   // food.ts, desk.ts, play.ts, tech.ts

@@ -39,6 +39,44 @@ reg({
   spots: () => ({ foot: [0, -PARCEL.top - PARCEL.h, 0], up: [0, 1, 0], middle: [0, -PARCEL.top - PARCEL.h / 2, 0] }),
 });
 
+const BLANKET = { w: 0.44, h: 0.27, d: 0.21, top: 0.05, folds: 3 };
+
+reg({
+  id: 'blanket',
+  label: 'Blanket',
+  about: 'A thick wool blanket folded and held by two carrying straps with a handle between them: 44 cm wide, 27 high and 21 thick, three fat folds with round backs, stripes woven across both ends and a fringe at the open edge (a worn one has a corner hanging out of the straps, a torn one a patch). In the frame the parcel has: it hangs from a fist by the handle, stands on its foot, and is carried in both arms against the belly (`CarryArms`).',
+  kind: 'load',
+  channels: { main: { label: 'Wool', color: '#b9a98a', kind: 'felt' }, band: { label: 'Stripes', color: '#8a3a2e', kind: 'felt' }, trim: { label: 'Straps', color: '#5a3d26', kind: 'leather' } },
+  grip: 'handle',
+  build({ m, sk, worn }) {
+    const { w: W, h: H, d: D, top: T, folds: N } = BLANKET, cy = -T - H / 2, t = D / N, r = t / 2 - 0.004;
+    // each fold a slab with a round back at its top and its foot, where the cloth turns, the folds a little out of line
+    for (let i = 0; i < N; i++) {
+      const z = -D / 2 + t * (i + 0.5), dx = (i - 1) * 0.012, h = H - 2 * r - (i % 2) * 0.014, y0 = -T - H + r;
+      box(m('main'), xf([dx, y0 + h / 2, z]), [W, h, 2 * r], sk);
+      for (const y of [y0, y0 + h]) cyl(m('main'), xf([dx, y, z], [0, 0, 90 * DEG]), r, r, W, sk, 10);
+      // the stripes near both ends, a broad one and a narrow, round every fold
+      for (const s of [-1, 1]) for (const [k, sw] of [0.034, 0.014].entries()) {
+        const x = dx + s * (W / 2 - 0.045 - k * 0.042);
+        box(m('band'), xf([x, y0 + h / 2, z]), [sw, h, 2 * r + 0.003], sk);
+        for (const y of [y0, y0 + h]) cyl(m('band'), xf([x, y, z], [0, 0, 90 * DEG]), r + 0.0015, r + 0.0015, sw, sk, 10);
+      }
+    }
+    // the fringe of the open edge, along the top of the front fold
+    for (let i = 0; i < 14; i++) box(m('main'), xf([-W / 2 + 0.025 + (i / 13) * (W - 0.05) + 0.012, -T - 0.014 - 0.02, D / 2 + 0.004], [0, 0, ((i * 7) % 5 - 2) * 0.08]), [0.007, 0.04, 0.005], sk);
+    // a corner that has slipped out of the straps and hangs
+    if (worn >= 2) box(m('main'), xf([0, -T - H + 0.07, D / 2 + 0.008], [0.1, 0, 0.25]), [0.12, 0.13, 0.012], sk);
+    if (worn >= 3) box(m('band'), xf([0.02, cy - 0.03, D / 2 - 0.002], [0, 0, 0.2]), [0.09, 0.07, 0.006], sk);
+    // two straps round it with a buckle each, and the handle from one to the other
+    for (const x of [-0.1, 0.1]) {
+      box(m('trim'), xf([x, cy, 0]), [0.03, H + 0.008, D + 0.012], sk);
+      box(m('trim'), xf([x, cy + 0.05, D / 2 + 0.009]), [0.044, 0.034, 0.007], sk);
+    }
+    sweep(m('trim'), [new Vector3(0.1, -T + 0.004, 0), ...loop(0.065, T, 8), new Vector3(-0.1, -T + 0.004, 0)], 0.008, sk, { cols: 6 });
+  },
+  spots: () => ({ foot: [0, -BLANKET.top - BLANKET.h, 0], up: [0, 1, 0], middle: [0, -BLANKET.top - BLANKET.h / 2, 0] }),
+});
+
 const FAGGOT = { h: 0.52, top: 0.05 };
 
 reg({
