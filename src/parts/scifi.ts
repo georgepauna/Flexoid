@@ -1,4 +1,4 @@
-import { Matrix4, Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3 } from 'three';
 import { faceInfo } from '../body/body';
 import type { FlexoidConfig } from '../config';
 import { FINGERS, Skin } from '../core/bones';
@@ -1614,6 +1614,7 @@ registerPart({
 function chamfer(sink: Sink, m: Matrix4, skin: Skin, k = 0.78, rows = 8, cols = 12): void {
   ball(sink, m, skin, { rows, cols, warp: (q) => void q.multiplyScalar(1 / Math.max(Math.abs(q.x), Math.abs(q.y), Math.abs(q.z), k)) });
 }
+const _qq = new Quaternion();
 const at3 = (p: Vector3): Matrix4 => new Matrix4().makeTranslation(p.x, p.y, p.z);
 const sized = (m: Matrix4, x: number, y: number, z: number): Matrix4 => m.clone().scale(new Vector3(x, y, z));
 const ROT_X = new Matrix4().makeRotationX(90 * DEG);
@@ -2169,6 +2170,64 @@ registerPart({
       const gm = facing(end.p.clone().addScaledVector(end.n, 0.004), end.n);
       lathe(c.m('metal'), [[0.019, -0.004], [0.019, 0.006], [0.015, 0.009], [0, 0.009]], gm.clone().multiply(new Matrix4().makeRotationX(90 * DEG)), chest, { cols: 10 });
       lathe(c.m('accent'), [[0.014, 0.0095], [0, 0.0095]], gm.clone().multiply(new Matrix4().makeRotationX(90 * DEG)), chest, { cols: 10 });
+    }
+  },
+});
+
+registerPart({
+  id: 'toolarms',
+  slot: 'back',
+  label: 'Tool arms',
+  about: 'An engineer\'s rig: a power pack on the back with two jointed arms that stand up from it and come forward over the shoulders, a three-fingered claw on the left one and a cutting torch on the right, each with a ram along its upper length. For the yard, the hull and the reactor hall, where two hands are never enough. A torn rig has lost the torch arm at the elbow.',
+  walks: ['labourer', 'learned', 'guard'],
+  themes: ['scifi', 'wasteland'],
+  channels: {
+    main: { label: 'Pack & arms', color: '#c4882a', kind: 'metal' },
+    metal: { label: 'Joints & tools', color: '#8d949c', kind: 'metal' },
+    trim: { label: 'Rams & vents', color: '#22252b', kind: 'metal' },
+    strap: { label: 'Straps', color: '#2c2e2b', kind: 'cloth' },
+    glow: { ...GLOW, color: '#ffb03a', label: 'Torch & lamp' },
+  },
+  build(c) {
+    const d = c.d, chest = c.rigid('Chest'), k = backScale(c), z0 = backStand(c);
+    packStraps(c, 'strap', 'metal');
+    const C = new Vector3(0, d.chestY + 0.005, -(z0 + 0.045));
+    chamfer(c.m('main'), sized(at3(C), 0.1 * k, 0.13, 0.04), chest, 0.78, 8, 12);
+    chamfer(c.m('trim'), sized(at3(C.clone().add(new Vector3(0, -0.02, -0.036))), 0.07 * k, 0.07, 0.012), chest, 0.7, 5, 8);
+    for (const y of [-0.045, -0.02, 0.005]) box(c.m('metal'), at3(C.clone().add(new Vector3(0, y, -0.05))), [0.11 * k, 0.006, 0.004], chest);
+    lathe(c.m(lit(c, 'trim')), [[0.011, 0], [0.008, 0.005], [0, 0.006]], at3(C.clone().add(new Vector3(0, 0.085, -0.041))).multiply(new Matrix4().makeRotationX(-90 * DEG)), chest, { cols: 8 });
+    const joint = (p: Vector3, r: number) => ball(c.m('metal'), xf(p.toArray(), [0, 0, 0], [r, r, r]), chest, { rows: 6, cols: 10 });
+    for (const s of [1, -1]) {
+      // a turret on the pack's shoulder, an upper length up and out over the body's shoulder, a forearm forward and down
+      const base = C.clone().add(new Vector3(s * 0.075 * k, 0.12, 0.0));
+      const elbow = new Vector3(s * (d.shX + 0.065), d.shoulderY + 0.2, -0.05);
+      const tip = new Vector3(s * (d.shX + 0.12), d.shoulderY + 0.05, 0.14);
+      lathe(c.m('metal'), [[0.036, 0], [0.036, 0.014], [0.026, 0.024], [0, 0.024]], at3(base.clone().add(new Vector3(0, -0.012, 0))), chest, { cols: 10 });
+      joint(base.clone().add(new Vector3(0, 0.02, 0)), 0.029);
+      const up = base.clone().add(new Vector3(0, 0.02, 0));
+      sweep(c.m('main'), [up, elbow], (): [number, number] => [0.02, 0.027], chest, { cols: 8, caps: true });
+      // the ram: from a lug on the turret to a lug two thirds up the length
+      const dir = elbow.clone().sub(up).normalize(), side = new Vector3(0, 0, -1);
+      const r0 = up.clone().addScaledVector(side, 0.046).addScaledVector(dir, 0.01), r1 = up.clone().lerp(elbow, 0.68).addScaledVector(side, 0.034);
+      sweep(c.m('trim'), [r0, r0.clone().lerp(r1, 0.55)], 0.013, chest, { cols: 6, caps: true });
+      sweep(c.m('metal'), [r0.clone().lerp(r1, 0.5), r1], 0.0075, chest, { cols: 5, caps: true });
+      joint(elbow, 0.033);
+      if (c.torn && s < 0) continue;
+      sweep(c.m('main'), [elbow, tip], (f): [number, number] => [0.018 - 0.003 * f, 0.023 - 0.005 * f], chest, { cols: 8, caps: true });
+      joint(tip, 0.024);
+      const fwd = tip.clone().sub(elbow).normalize();
+      if (s > 0) {
+        // the claw: three fingers, each bent in at its tip
+        for (let i = 0; i < 3; i++) {
+          const a = (i / 3) * TAU + 0.5, out = new Vector3(Math.cos(a), Math.sin(a), 0).applyQuaternion(facing(new Vector3(), fwd).decompose(new Vector3(), _qq, new Vector3()) && _qq);
+          sweep(c.m('metal'), [tip.clone().addScaledVector(out, 0.012), tip.clone().addScaledVector(fwd, 0.04).addScaledVector(out, 0.042), tip.clone().addScaledVector(fwd, 0.085).addScaledVector(out, 0.036), tip.clone().addScaledVector(fwd, 0.105).addScaledVector(out, 0.012)], (f) => 0.0095 - 0.004 * f, chest, { cols: 5, caps: true });
+        }
+      } else {
+        // the torch: a barrel, a nozzle, and the flame's seat lit
+        const tm = facing(tip, fwd).multiply(new Matrix4().makeRotationX(90 * DEG));
+        lathe(c.m('trim'), [[0.019, 0.012], [0.019, 0.07], [0.012, 0.08], [0.012, 0.11], [0.008, 0.118]], tm, chest, { cols: 8 });
+        lathe(c.m(lit(c, 'metal', 1)), [[0.0078, 0.118], [0.0045, 0.13], [0, 0.135]], tm, chest, { cols: 6 });
+      }
     }
   },
 });
@@ -2907,6 +2966,26 @@ export const SCIFI_PRESETS: Record<string, FlexoidConfig> = {
       neck: { id: 'hoses', colors: { accent: '#35d0c2', glow: '#ff3fa4' } },
       arms: { id: 'wristcomp', colors: { glow: '#ff3fa4' } },
       hip: { id: 'cells', colors: { glow: '#35d0c2' } },
+    },
+  },
+  // four hands on the job, and the two that are hers are the ones holding the tea
+  Shipwright: {
+    features: 'broad',
+    frame: 'feminine',
+    build: 'athletic',
+    body: { height: 1.72, bust: 0.34, shoulders: 1.02, waist: 0.94, hips: 1.0, arms: 1.04 },
+    colors: { skin: '#c98f68', hair: '#7a2f1c', eyes: '#4a5a3a', mouth: '#9a4a3c' },
+    face: { lashes: 'full', brows: 'thick', mouth: 'smile' },
+    condition: 'worn',
+    parts: {
+      hair: 'ponytail',
+      glasses: 'optics',
+      top: 'flightsuit',
+      bottom: 'techpants',
+      boots: 'magboots',
+      gloves: 'datagloves',
+      back: 'toolarms',
+      belt: 'utility',
     },
   },
   // sends the drone round the corner first, and has never yet been wrong to
