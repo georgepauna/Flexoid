@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { Skin } from '../core/bones';
 import { angDiff, clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
+import { sweep } from '../core/builder';
 import { ball, box, facing, lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { Ctx, registerPart, Theme, Walk } from './types';
@@ -12,7 +13,7 @@ import { onTorso, Pt, ribbon, torsoSkin } from './back';
 import { armGap, frame, on, pouch, strap, waistGap } from './gear';
 import { topGap } from './capes';
 import { bandFrame, dome, gapOf, hoop, lineOf } from './hats';
-import { fromFront, hairOffsetAt, onHead } from './hair';
+import { fromFront, hairOffsetAt, onHead, stand } from './hair';
 import { rings } from './modern';
 
 /**
@@ -266,6 +267,51 @@ registerPart({
     // the button where the panels meet
     c.t.head.surf(1, 0, _p, _n);
     ball(c.m('button'), facing(_p.clone().add(new Vector3(0, GAP - 0.006 * hs + 0.002, 0)), Y, [0.0085 * hs, 0.0085 * hs, 0.004 * hs]), hd, { rows: 4, cols: 8 });
+  },
+});
+
+registerPart({
+  id: 'minerscap',
+  slot: 'hat',
+  label: "Miner's cap",
+  about: 'A soft cloth cap with a stiff leather front and a small oil lamp hooked on it, the flame at the spout; pitmen, tunnellers, cave guides before the helmet.',
+  walks: ['labourer'],
+  themes: [H, W],
+  channels: {
+    main: { label: 'Cloth', color: '#4a4640', kind: 'cloth' },
+    brim: { label: 'Peak & lamp plate', color: '#2b241d', kind: 'leather' },
+    band: { label: 'Sweatband', color: '#2a231c', kind: 'leather' },
+    lamp: { label: 'Lamp', color: '#b08a45', kind: 'metal' },
+    flame: { label: 'Flame', color: '#ffc75a', kind: 'glow' },
+  },
+  hat: { hair: 'tuck' },
+  build(c) {
+    const hs = c.d.hs;
+    const hd = c.rigid('Head');
+    const t0 = lineOf(c) - 0.03;
+    const GAP = gapOf(c, t0);
+    // a round crown with a little slack in it, gathered into a band
+    const slack = (k: number) => Math.pow(Math.sin(Math.PI * clamp(k * 1.15, 0, 1)), 0.7);
+    dome(c, 'main', t0 + 0.035, (k) => GAP + 0.001 + 0.009 * hs * slack(k), (q, k) => void (q.y -= 0.005 * hs * smoothstep(0.6, 1, k)), 40, 14);
+    c.loft('main', 'head', { from: t0, to: t0 + 0.05, steps: 2, cols: 36, offset: GAP + 0.003 });
+    c.loft('band', 'head', { from: t0 + 0.001, to: t0 + 0.04, steps: 2, cols: 32, offset: GAP - 0.004 });
+    peak(c, 'brim', t0, GAP + 0.003, { r1: 1.3, reach: 46, slope: 0.03, droop: 0.01, lift: 0.001 });
+    // the stiff plate the lamp hangs on, stitched to the front of the crown
+    const at = onHead(c, t0 + 0.105, FRONT, 0);
+    const out = at.n.clone().setY(at.n.y * 0.35).normalize();
+    const side = new Vector3().crossVectors(Y, out).normalize();
+    const up = new Vector3().crossVectors(out, side);
+    const base = at.p.clone().addScaledVector(at.n, GAP + 0.008 * hs);
+    const F = (x: number, y: number, z: number) => base.clone().addScaledVector(side, x * hs).addScaledVector(up, y * hs).addScaledVector(out, z * hs);
+    box(c.m('brim'), facing(F(0, -0.004, 0.002), out, [1, 1, 1]), [0.03 * hs, 0.036 * hs, 0.003 * hs], hd);
+    if (c.torn) return; // the lamp is lost down the pit, the plate and its hook stay
+    // the lamp: a small can with a hinged lid, a hook at the back, a spout up and forward with the wick burning at its end
+    const r = 0.014 * hs;
+    lathe(c.m('lamp'), [[0, 0], [0.9, 0], [1, 0.12], [1, 0.78], [0.8, 0.9], [0.86, 0.94], [0.5, 1.06], [0.14, 1.1], [0.14, 1.22], [0, 1.24]], stand(F(0, -0.02, 0.02), up, [r, 0.03 * hs, r]), hd, { cols: 12 });
+    sweep(c.m('lamp'), [F(0, 0.012, 0.012), F(0, 0.022, 0.006), F(0, 0.02, 0.001)], (): [number, number] => [0.0028 * hs, 0.0012 * hs], hd, { cols: 4, up: side, caps: true });
+    const tip = F(0, 0.012, 0.062);
+    sweep(c.m('lamp'), [F(0, -0.012, 0.03), F(0, 0, 0.048), tip], (f) => (0.0058 - 0.002 * f) * hs, hd, { cols: 8, caps: true });
+    ball(c.m('flame'), stand(tip.clone().addScaledVector(up, 0.002 * hs), up.clone().addScaledVector(out, 0.25).normalize(), [0.0055 * hs, 0.02 * hs, 0.0055 * hs]), hd, { rows: 6, cols: 8, warp: (q) => void (q.x *= 1 - 0.75 * Math.max(0, q.y), (q.z *= 1 - 0.75 * Math.max(0, q.y))) });
   },
 });
 
@@ -866,6 +912,29 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
         boots: 'buckled',
         harness: 'apron',
         hip: 'pouches',
+      },
+    },
+  },
+  Pitman: {
+    theme: H,
+    walk: 'labourer',
+    about: 'A coal miner coming off shift, black to the eyes: a cloth cap with an oil lamp hooked on its front, a waistcoat over rolled sleeves, heavy boots.',
+    config: {
+      features: 'broad',
+      age: 'adult',
+      build: 'slight',
+      frame: 'masculine',
+      condition: 'ragged',
+      colors: { skin: '#e3b596', hair: '#2e2620', eyes: '#6d8296' },
+      face: { brows: 'thick', mouth: 'neutral', stubble: 'heavy' },
+      parts: {
+        hair: 'short',
+        beard: 'moustache',
+        hat: 'minerscap',
+        top: { id: 'vest', colors: { main: '#3d3a36', shirt: '#b9b2a2' } },
+        bottom: { id: 'trousers', colors: { main: '#4a443c' } },
+        boots: { id: 'workboots', colors: { main: '#2b241d' } },
+        neck: { id: 'bandana', colors: { main: '#8a2f28' } },
       },
     },
   },
