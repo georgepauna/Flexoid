@@ -542,6 +542,15 @@ export const EMPIRE_PRESETS: Record<string, FlexoidConfig> = {
     face: { lashes: 'full', brows: 'thin', mouth: 'neutral', lines: 'none' },
     parts: { hair: 'bun', hat: 'mobcap', top: { id: 'kirtle', colors: { main: '#3a3f4a' } }, bottom: 'briefs', boots: 'lowshoes', harness: { id: 'waistapron', colors: { main: '#f1ece0' } } },
   },
+  // has not looked at his own cards yet, and has already won
+  Gambler: {
+    features: 'long',
+    build: 'slight',
+    body: { height: 1.8, shoulders: 0.96, chest: 0.94, waist: 0.9, arms: 1.0, legs: 1.03 },
+    colors: { skin: '#d9b08c', hair: '#1c1714', eyes: '#3a4a4a' },
+    face: { brows: 'thin', eyes: 'narrow', mouth: 'smile', lines: 'light' },
+    parts: { hair: 'short', beard: 'moustache', hat: { id: 'cowboy', colors: { main: '#1e1b1a', band: '#7a2f28' } }, top: { id: 'vest', colors: { main: '#5a1f2a', shirt: '#f1ece0' } }, bottom: { id: 'trousers', colors: { main: '#1c1a1f' } }, boots: { id: 'cowboy', colors: { main: '#231915' } }, neck: 'stringtie', belt: 'gunbelt' },
+  },
   // files eight hundred words a day from wherever the column halts, and counts the flies
   Correspondent: {
     features: 'long',

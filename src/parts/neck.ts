@@ -192,6 +192,37 @@ registerPart({
 });
 
 registerPart({
+  id: 'stringtie',
+  slot: 'neck',
+  label: 'String tie',
+  about: 'A braided cord round the collar, drawn up under the chin by an oval slide with a stone set in it, its two ends hanging a hand and a half down the shirt front and tipped with metal. A card player on a river boat, a rancher dressed for town, a preacher, a lawman on a Sunday. A ragged one has lost a tip; a torn one hangs by one end.',
+  walks: ['gentry', 'rogue', 'townsfolk', 'performer'],
+  themes: ['historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Cord', color: '#1c1a1c', kind: 'leather' }, band: { label: 'Collar', color: '#f2efe8' }, metal: { label: 'Slide & tips', color: '#b9b4a8', kind: 'metal' }, gem: { label: 'Stone', color: '#3f9aa8', kind: 'plastic' } },
+  build(c) {
+    const t = c.t.torso;
+    const g = Math.max(frontLayer(c) + 0.007, 0.011);
+    neckBand(c, 'band', 0.003, 0.004, 0.026);
+    neckBand(c, 'main', 0.0075, 0.003, 0.008);
+    const t0 = t.m('neckBase', -0.016), s = skinAt(t, t0);
+    const at = on(c, t0, FRONT, g), dir = _n.clone().setY(0.12).normalize();
+    // the slide: an oval plate with a stone in a raised rim
+    ball(c.m('metal'), facing(at, dir, [0.013, 0.017, 0.005]), s, { rows: 5, cols: 12 });
+    ball(c.m('gem'), facing(at.clone().addScaledVector(dir, 0.003), dir, [0.0075, 0.011, 0.004]), s, { rows: 4, cols: 10 });
+    // the two ends, lying on the shirt and spreading as they fall, each with its tip
+    for (const sgn of [1, -1]) {
+      if (c.torn && sgn < 0) continue;
+      const len = 0.15 - (sgn > 0 ? 0 : 0.012), n = 8;
+      const pts = Array.from({ length: n + 1 }, (_, i) => on(c, t0 - (i / n) * (t.m('neckBase', 0) - t.m('neckBase', -len)), FRONT + sgn * (0.02 + 0.09 * (i / n)), g - 0.002 + 0.002 * (1 - i / n)));
+      sweep(c.m('main'), pts, 0.0034, s, { cols: 5, caps: true });
+      if (c.ragged && sgn < 0) continue;
+      const a = pts[n], b = a.clone().add(a.clone().sub(pts[n - 1]).normalize().multiplyScalar(0.024));
+      sweep(c.m('metal'), [a, b], (f) => 0.0042 * (1 - 0.6 * f * f), s, { cols: 6, caps: true });
+    }
+  },
+});
+
+registerPart({
   id: 'necklace',
   slot: 'neck',
   label: 'Necklace',
