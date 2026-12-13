@@ -14,7 +14,7 @@ import { armGap, frame, on, pouch, strap, waistGap } from './gear';
 import { topGap } from './capes';
 import { bandFrame, dome, gapOf, hoop, lineOf } from './hats';
 import { fromFront, hairOffsetAt, onHead, stand } from './hair';
-import { rings } from './modern';
+import { neckLoop, rings } from './modern';
 
 /**
  * What people wear to work: aprons, a flat cap, scrubs, and the one-piece suits and vest of a crew that
@@ -737,6 +737,55 @@ registerPart({
 });
 
 registerPart({
+  id: 'stethoscope',
+  slot: 'neck',
+  label: 'Stethoscope',
+  about: 'A stethoscope slung round the back of the neck, the chest piece down one side and the ear tubes down the other; doctors, nurses, ship and field medics.',
+  walks: ['learned'],
+  themes: [M, S, W],
+  channels: {
+    main: { label: 'Tubing', color: '#22252b', kind: 'rubber' },
+    metal: { label: 'Chest piece & ear tubes', color: '#b9bdc2', kind: 'metal' },
+    tips: { label: 'Ear tips & diaphragm', color: '#e6e2d6', kind: 'plastic' },
+  },
+  build(c) {
+    const t = c.t.torso, L = t.length;
+    const lo = t.m('chest', -0.035);
+    const N = 64, CUT = 0.36;
+    const { pts, skins, g } = neckLoop(c, lo, 0.0055, N, 3);
+    // the loop, opened in front: from the end on the left, round the nape, to the end on the right
+    const i0 = Math.ceil(((FRONT + CUT) / TAU) * N), n = Math.floor(((TAU - 2 * CUT) / TAU) * N);
+    const idx = Array.from({ length: n + 1 }, (_v, k) => (i0 + k) % N);
+    const ease = topEase(c);
+    const hang = (side: number, across: number, down: number, lift = 0) => {
+      const th = FRONT + side * (CUT + across), tt = lo - down / L;
+      return on(t, tt, th, g + ease(th, tt) + lift).p;
+    };
+    const low = skinAt(t, lo);
+    // (theta grows from the left side round the front to the right, so the first end is the one on the right)
+    const endR = [hang(1, 0, 0.012), hang(1, -0.02, 0.03)], endL = [hang(-1, 0, 0.012), hang(-1, -0.02, 0.035), hang(-1, -0.03, 0.06)];
+    const path = [...endR.reverse(), ...idx.map((i) => pts[i].p), ...endL];
+    const sk = [low, low, ...idx.map((i) => skins[i]), low, low, low];
+    sweep(c.m('main'), path, 0.0046, (_q, f) => sk[Math.min(sk.length - 1, Math.round(f * (sk.length - 1)))], { cols: 6, caps: true });
+    // the chest piece on the left: a stem, a drum, the pale diaphragm facing out (lost from a torn one)
+    if (!c.torn) {
+      const at = on(t, lo - 0.085 / L, FRONT - CUT + 0.035, g + ease(FRONT - CUT + 0.035, lo - 0.085 / L) + 0.004);
+      sweep(c.m('metal'), [hang(-1, -0.03, 0.058, 0.001), hang(-1, -0.033, 0.072, 0.003), at.p.clone().addScaledVector(at.n, 0.004)], 0.0032, low, { cols: 5, caps: true });
+      lathe(c.m('metal'), [[0, 0], [0.55, 0], [1, 0.25], [1, 0.8], [0.88, 1], [0, 1]], stand(at.p, at.n, [0.023, 0.012, 0.023]), low, { cols: 14 });
+      lathe(c.m('tips'), [[0, 0.9], [0.8, 0.9], [0.74, 1.1], [0, 1.14]], stand(at.p, at.n, [0.023, 0.012, 0.023]), low, { cols: 14 });
+    }
+    // the ear tubes on the right: sprung apart from a yoke, bent in at the tips
+    for (const s of [1, -1]) {
+      if (c.ragged && s < 0) continue;
+      const w = 0.16 * s;
+      const tube = [hang(1, -0.02, 0.028, 0.001), hang(1, -0.02 + w * 0.3, 0.05, 0.002), hang(1, -0.02 + w, 0.1, 0.002), hang(1, -0.02 + w * 0.95, 0.128, 0.004)];
+      sweep(c.m('metal'), tube, 0.0034, low, { cols: 5, caps: true });
+      ball(c.m('tips'), facing(hang(1, -0.02 + w * 0.88, 0.136, 0.006), Y, 0.008), low, { rows: 5, cols: 8 });
+    }
+  },
+});
+
+registerPart({
   id: 'hazmat',
   slot: 'bottom',
   label: 'Hazard suit legs',
@@ -1266,6 +1315,29 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
         bottom: { id: 'slacks', colors: { main: '#1b2238' } },
         boots: { id: 'oxfords', colors: { main: '#17181b' } },
         neck: { id: 'tie', colors: { main: '#1b2238' } },
+        arms: 'watch',
+      },
+    },
+  },
+  Doctor: {
+    theme: M,
+    walk: 'learned',
+    about: 'A family doctor at the end of a long surgery: a white coat over a shirt, round glasses, a stethoscope slung round her neck.',
+    config: {
+      features: 'long',
+      age: 'adult',
+      build: 'average',
+      frame: 'feminine',
+      condition: 'pristine',
+      colors: { skin: '#e8c3a4', hair: '#6b4a2e', eyes: '#4d6a4a' },
+      face: { lashes: 'full', mouth: 'neutral', brows: 'thin' },
+      parts: {
+        hair: 'bob',
+        glasses: 'round',
+        top: { id: 'labcoat', colors: { shirt: '#8fb0c9' } },
+        bottom: { id: 'slacks', colors: { main: '#3a3f4a' } },
+        boots: { id: 'loafers', colors: { main: '#3a2a20' } },
+        neck: 'stethoscope',
         arms: 'watch',
       },
     },
