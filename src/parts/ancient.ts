@@ -92,6 +92,29 @@ registerPart({
   covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.085)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('bicep', 0.05))],
 });
 
+// the pinned tunic of the Greek street, to the knee, or (`long`) to the ankle in finer and deeper folds
+function chitonOf(c: Ctx, long: boolean): void {
+  const t = c.t.torso, L = t.length, O = LAYER.top;
+  const waist = t.m('waist', -0.03);
+  const fit = bloused(c, O, waist, 0.011);
+  const line = strapLine(c, 0.105, 0.045, 0.03);
+  underBriefs(c, 'main');
+  bodice(c, 'main', waist, line, (_k, th, tt) => fit(th, tt));
+  shoulderPins(c, 'pins', line, O + 0.002);
+  // the cloth falls from the pins in long folds that the belt gathers
+  const lines: [number, number, number, number][] = [];
+  for (const a of [0.2, 0.48, 0.78, 1.1]) lines.push([waist + 0.045 / L, t.m('chest', 0.03 + 0.05 * (1 - a)), a, a * 0.86 + 0.04]);
+  torsoStrokes(c, 'ink', (th, tt) => fit(th, tt) + 0.0004, lines, { width: 0.0017 });
+  torsoStrokes(c, 'ink', (th, tt) => fit(th, tt) + 0.0004, lines.slice(1), { width: 0.0017 }, BACK);
+  bustLines(c, 'ink', fit, { under: false });
+  const shape = { top: t.sOf(waist), hem: long ? c.d.ankleY + 0.045 : c.d.hipY - 0.34, offset: O, flare: long ? 0.075 : 0.05, pleats: long ? 15 : 11, pleatDepth: 0.012, cols: 48, ...HIP_LENGTH, bloom: 0.011 };
+  skirt(c, 'main', shape);
+  skirt(c, 'trim', { ...shape, range: [long ? 0.95 : 0.9, 1], extra: 0.0022 });
+  skirt(c, 'trim', { ...shape, range: long ? [0.92, 0.931] : [0.84, 0.862], extra: 0.0014, lip: 0 });
+  skirtLines(c, 'ink', shape, pleatLines(shape), [0.2, long ? 0.9 : 0.82]);
+  band(c, 'trim', 'torso', t.m('waist', -0.048), t.m('waist', -0.012), O + 0.001, 0.0045);
+}
+
 registerPart({
   id: 'chiton',
   slot: 'top',
@@ -100,27 +123,19 @@ registerPart({
   walks: ['townsfolk', 'learned', 'traveller', 'performer', 'labourer'],
   tags: ['skirted', 'lowneck'],
   channels: { main: { label: 'Linen', color: '#efe8d6' }, trim: { label: 'Border & belt', color: '#2f5a8a' }, pins: { label: 'Shoulder pins', color: '#c9a44a', kind: 'metal' }, ink: INK },
-  build(c) {
-    const t = c.t.torso, L = t.length, O = LAYER.top;
-    const waist = t.m('waist', -0.03);
-    const fit = bloused(c, O, waist, 0.011);
-    const line = strapLine(c, 0.105, 0.045, 0.03);
-    underBriefs(c, 'main');
-    bodice(c, 'main', waist, line, (_k, th, tt) => fit(th, tt));
-    shoulderPins(c, 'pins', line, O + 0.002);
-    // the cloth falls from the pins in long folds that the belt gathers
-    const lines: [number, number, number, number][] = [];
-    for (const a of [0.2, 0.48, 0.78, 1.1]) lines.push([waist + 0.045 / L, t.m('chest', 0.03 + 0.05 * (1 - a)), a, a * 0.86 + 0.04]);
-    torsoStrokes(c, 'ink', (th, tt) => fit(th, tt) + 0.0004, lines, { width: 0.0017 });
-    torsoStrokes(c, 'ink', (th, tt) => fit(th, tt) + 0.0004, lines.slice(1), { width: 0.0017 }, BACK);
-    bustLines(c, 'ink', fit, { under: false });
-    const shape = { top: t.sOf(waist), hem: c.d.hipY - 0.34, offset: O, flare: 0.05, pleats: 11, pleatDepth: 0.012, cols: 48, ...HIP_LENGTH, bloom: 0.011 };
-    skirt(c, 'main', shape);
-    skirt(c, 'trim', { ...shape, range: [0.9, 1], extra: 0.0022 });
-    skirt(c, 'trim', { ...shape, range: [0.84, 0.862], extra: 0.0014, lip: 0 });
-    skirtLines(c, 'ink', shape, pleatLines(shape), [0.2, 0.82]);
-    band(c, 'trim', 'torso', t.m('waist', -0.048), t.m('waist', -0.012), O + 0.001, 0.0045);
-  },
+  build: (c) => chitonOf(c, false),
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.11)), ...underBriefsCovers(c)],
+});
+
+registerPart({
+  id: 'longchiton',
+  slot: 'top',
+  label: 'Long chiton',
+  about: 'The pinned tunic let down to the ankle: fine linen in many narrow folds, a brooch on each shoulder, a band at the waist and a patterned border above the feet. A charioteer at the games, a player of the lyre, an elder of the council, a priest at the altar.',
+  walks: ['gentry', 'learned', 'performer', 'townsfolk'],
+  tags: ['skirted', 'lowneck'],
+  channels: { main: { label: 'Linen', color: '#efe8d6' }, trim: { label: 'Border & belt', color: '#8a3a2e' }, pins: { label: 'Shoulder pins', color: '#c9a44a', kind: 'metal' }, ink: INK },
+  build: (c) => chitonOf(c, true),
   covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.11)), ...underBriefsCovers(c)],
 });
 
@@ -961,6 +976,15 @@ export const ANCIENT_PRESETS: Record<string, FlexoidConfig> = {
       hip: 'scabbard',
       legs: 'greaves',
     },
+  },
+  // holds four horses with one hand at the turn, and has never looked back to see who fell
+  Charioteer: {
+    features: 'long',
+    build: 'athletic',
+    body: { height: 1.76, shoulders: 1.0, chest: 0.98, waist: 0.9, arms: 1.03, legs: 1.02 },
+    colors: { skin: '#c99a72', hair: '#2a211b', eyes: '#4a3a2a' },
+    face: { brows: 'thick', mouth: 'neutral', lines: 'none' },
+    parts: { hair: 'short', hat: { id: 'headband', colors: { main: '#8a3a2e' } }, top: 'longchiton', bottom: 'briefs', boots: 'sandals' },
   },
   // speaks for an hour without notes, and votes as he is paid to
   Horseman: {
