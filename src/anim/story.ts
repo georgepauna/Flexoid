@@ -2982,6 +2982,59 @@ export const STORY: Record<string, ClipDef> = {
     })(),
   },
 
+  FistSalute: {
+    label: 'Fist to the chest',
+    group: 'Talk',
+    duration: 2.4,
+    loop: false,
+    fn: (() => {
+      // the heels come together and the back straightens; the right fist comes up and across and lands on the left of the
+      // chest, which gives a little under it; held with the chin up, and down again
+      const up = curve([[0, 0], [0.18, 0.05], [0.5, 1], [1.6, 1], [2.4, 0]]);
+      const tall = curve([[0, 0], [0.35, 1], [1.7, 1], [2.4, 0]]);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const h = clamp(up(t), 0, 1), s = tall(t), thump = 0.012 * settle(t - 0.5, 2.6, 7);
+        p.hips(0, -0.02 + 0.012 * s, -0.004 * s - thump, -1.5 * s, 0, 0);
+        p.spine(-4 * s + 60 * thump, 0, 0);
+        p.head(-5 * s + 3 * pulse(t, 0.4, 0.5, 0.56, 0.8), 0, 0);
+        p.arm('R', { ...REST, shrug: 4 * h });
+        p.reach('R', { at: [-0.05, 0.075, 0.112 + 0.05 * (1 - h) - thump], space: 'body', elbow: [1, -0.25, 0.1], roll: -35, mix: h });
+        p.fingers('R', lerp(0.45, 1, clamp(up(t + 0.2), 0, 1)));
+        p.arm('L', mixArm(REST, { raise: -80, swing: 0, elbow: 8, twist: 0 }, s));
+        p.fingers('L', lerp(0.45, 0.8, s));
+      };
+    })(),
+  },
+
+  CountFingers: {
+    label: 'Count on the fingers',
+    group: 'Talk',
+    duration: 4.4,
+    loop: false,
+    fn: (() => {
+      // the left hand comes up open before the chest; the right forefinger goes to its fingers one after the other, four
+      // of them, the head nodding each off and the lips going with it; then a look up with the sum and the hands down
+      const up = curve([[0, 0], [0.55, 1], [3.5, 1], [4.4, 0]]);
+      const along = curve([[0, 0], [0.7, 0], [1.0, 0.33], [1.4, 0.33], [1.7, 0.67], [2.1, 0.67], [2.4, 1], [4.4, 1]]);
+      const dip = (t: number) => pulse(t, 0.55, 0.68, 0.72, 0.9) + pulse(t, 1.25, 1.38, 1.42, 1.6) + pulse(t, 1.95, 2.08, 2.12, 2.3) + pulse(t, 2.65, 2.78, 2.82, 3.0);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const k = clamp(up(t), 0, 1), b = clamp(up(t + 0.08), 0, 1), a = along(t), d = dip(t), sum = pulse(t, 3.0, 3.3, 3.6, 4.1);
+        p.hips(0, -0.02, 0.01 * b, 1.5 * b, 2 * b, 0);
+        weigh(p, 0.2 * b);
+        p.spine(4 * b - 3 * sum, 3 * b, 0);
+        p.head((14 + 3 * d) * k * (1 - sum) - 4 * sum, 6 * k * (1 - sum), 0);
+        p.arm('L', { ...REST, shrug: 3 * k });
+        p.reach('L', { at: [0.13, -0.02, 0.25], space: 'body', elbow: [0.7, -1, -0.2], roll: 80, mix: k });
+        p.fingers('L', lerp(0.45, 0.04, k), null, lerp(0.3, 0, k));
+        p.arm('R', { ...REST, shrug: 3 * k, wrist: [-10 * d, 0, 0] });
+        p.reach('R', { at: [0.15 - 0.06 * a, 0.075 - 0.035 * d, 0.29], space: 'body', elbow: [1, -0.4, 0], roll: -40, mix: k });
+        p.fingers('R', lerp(0.45, 1, k), lerp(0.45, 0, k));
+      };
+    })(),
+  },
+
   Peek: {
     label: 'Peek round a corner',
     group: 'Act',
