@@ -20,6 +20,7 @@ reg({
   kind: 'load',
   channels: { main: { label: 'Paper', color: '#b08a5a', kind: 'felt' }, trim: { label: 'String', color: '#e6dcc0', kind: 'straw' }, paint: { label: 'Label & stamps', color: '#efe8d6', kind: 'felt' } },
   grip: 'handle',
+  thick: 0.01,
   build({ m, sk, worn }) {
     const { w: W, h: H, d: D, top: T } = PARCEL, cy = -T - H / 2;
     box(m('main'), xf([0, cy, 0]), [W, H, D], sk);
@@ -48,6 +49,7 @@ reg({
   kind: 'load',
   channels: { main: { label: 'Wool', color: '#b9a98a', kind: 'felt' }, band: { label: 'Stripes', color: '#8a3a2e', kind: 'felt' }, trim: { label: 'Straps', color: '#5a3d26', kind: 'leather' } },
   grip: 'handle',
+  thick: 0.014,
   build({ m, sk, worn }) {
     const { w: W, h: H, d: D, top: T, folds: N } = BLANKET, cy = -T - H / 2, t = D / N, r = t / 2 - 0.004;
     // each fold a slab with a round back at its top and its foot, where the cloth turns, the folds a little out of line
@@ -86,6 +88,7 @@ reg({
   kind: 'load',
   channels: { main: { label: 'Bark', color: '#6b4a30', kind: 'felt' }, cut: { label: 'Split wood', color: '#d9b98a', kind: 'plastic' }, trim: { label: 'Cord', color: '#8a7a55', kind: 'straw' } },
   grip: 'handle',
+  thick: 0.01,
   build({ m, sk, worn }) {
     const { h: H, top: T } = FAGGOT;
     // one log in the middle and six round it, each a little longer or shorter and turned its own way; a worn bundle is two short
@@ -346,6 +349,7 @@ reg({
   kind: 'load',
   channels: { main: { label: 'Rope', color: '#c2a878', kind: 'straw' }, trim: { label: 'Whipping', color: '#8a6f45', kind: 'straw' } },
   grip: 'handle',
+  thick: 0.035,
   hangs: true,
   build({ m, sk, hand, worn }) {
     const { r: R, drop: DROP } = COIL, at = hung(DROP), cy = DROP - R - 0.008;
@@ -375,6 +379,7 @@ reg({
   ages: ['modern', 'scifi', 'wasteland'],
   channels: { main: { label: 'Cable', color: '#26282c', kind: 'rubber' }, trim: { label: 'Ties & plugs', color: '#d9a52a', kind: 'plastic' } },
   grip: 'handle',
+  thick: 0.035,
   hangs: true,
   build({ m, sk, hand, worn }) {
     const { r: R, drop: DROP } = COIL, at = hung(DROP), cy = DROP - R - 0.008;
@@ -407,6 +412,7 @@ reg({
   ages: ['prehistoric', 'ancient', 'historic', 'modern', 'wasteland'],
   channels: { main: { label: 'Cords', color: '#b9a67c', kind: 'straw' }, shade: { label: 'Folds', color: '#6f6248', kind: 'cloth' }, trim: { label: 'Weights', color: '#6a6e72', kind: 'metal' } },
   grip: 'handle',
+  thick: 0.03,
   hangs: true,
   build({ m, sk, hand, worn }) {
     const { drop: DROP, r: R } = NET, at = hung(DROP), LOBES = 5;
@@ -461,6 +467,7 @@ reg({
   kind: 'load',
   channels: { main: { label: 'Sticks', color: '#7a5a3a', kind: 'felt' }, cut: { label: 'Cut ends', color: '#d9b98a', kind: 'plastic' }, trim: { label: 'Withies', color: '#5c6b3a', kind: 'straw' } },
   grip: 'handle',
+  thick: 0.01,
   build({ m, sk, worn }) {
     const { h: H, top: T } = FAGGOT;
     // one stick in the middle and three rings round it, each its own length, thickness and lean

@@ -86,7 +86,13 @@ export interface PropDef {
   grip: 'handle' | 'item';
   /** A small thing between thumb and forefinger (`Flexoid.hold` with `fingers: 'pinch'`). */
   pinch?: true;
-  /** Wider than a fist closes on: the hand is left to the clip that holds it (`fingers: false`), which has the fingers round it. */
+  /**
+   * How thick it is where the fist has it, for a hand of an adult's size, metres: round, or `[across, deep]` (its X,
+   * its Z). Left out, it is measured on the thing (`girthIn`): said for one that has more by the hand than what the
+   * fist is on (a trigger guard, a basket hilt).
+   */
+  thick?: number | readonly [number, number];
+  /** The hand is left to the clip that holds it (`fingers: false`), which has the fingers on it its own way: two hands on a camera, a glass put to the eye. */
   wide?: true;
   /** Held by a bail or a hoop that turns in the fist: in a hand it hangs straight down, its +Z to the ground, however the arm is (`HoldOptions.hangs`). */
   hangs?: true;

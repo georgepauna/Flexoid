@@ -22,6 +22,7 @@ reg({
   ages: ['modern', 'wasteland'],
   channels: { main: { label: 'Barrel & action', color: '#2f3237', kind: 'metal' }, wood: { label: 'Stock & slide', color: '#6b452a', kind: 'plastic' }, trim: { label: 'Tube & bead', color: '#4a4f56', kind: 'metal' } },
   grip: 'handle',
+  thick: [0.03, 0.043],
   build({ m, sk, hand, worn }) {
     // the stock in one piece: its wrist through the fist, the butt back and down; sawn short on a torn one
     box(m('wood'), xf([0, -0.012, -0.004], [-22 * DEG, 0, 0]), [0.03 * hand, 0.096, 0.04], sk);
@@ -49,6 +50,7 @@ reg({
   ages: ['historic', 'modern', 'wasteland'],
   channels: { main: { label: 'Barrel & bolt', color: '#35383d', kind: 'metal' }, wood: { label: 'Stock', color: '#7a5230', kind: 'plastic' }, trim: { label: 'Bands & sling', color: '#8a7a55', kind: 'leather' } },
   grip: 'handle',
+  thick: [0.03, 0.043],
   build({ m, sk, hand, worn }) {
     box(m('wood'), xf([0, -0.012, -0.004], [-22 * DEG, 0, 0]), [0.03 * hand, 0.096, 0.04], sk);
     // one piece of wood from the butt plate to two thirds up the barrel
@@ -78,6 +80,7 @@ reg({
   ages: ['modern', 'wasteland', 'scifi'],
   channels: { main: { label: 'Barrel & action', color: '#2e3136', kind: 'metal' }, stock: { label: 'Stock', color: '#59664f', kind: 'plastic' }, trim: { label: 'Sight & bipod', color: '#1c1e22', kind: 'metal' }, lens: { label: 'Lens', color: '#7fb6d9', kind: 'plastic' } },
   grip: 'handle',
+  thick: [0.03, 0.043],
   build({ m, sk, hand, worn }) {
     box(m('stock'), xf([0, -0.014, -0.004], [-18 * DEG, 0, 0]), [0.03 * hand, 0.1, 0.042], sk);
     // the stock: straight back from the grip to a butt pad, a cheek piece raised on it, and the fore-end under the barrel
@@ -121,6 +124,7 @@ reg({
   ages: ['historic'],
   channels: { main: { label: 'Tiller', color: '#6b452a', kind: 'plastic' }, metal: { label: 'Bow & fittings', color: '#6f767c', kind: 'metal' }, cord: { label: 'String & binding', color: '#d8cba6', kind: 'straw' }, bolt: { label: 'Bolt', color: '#8a6a3c', kind: 'plastic' } },
   grip: 'handle',
+  thick: [0.03, 0.045],
   wide: true,
   build({ m, sk, hand, worn }) {
     const Y = RIFLE.muzzle[1], BOW = 0.62;
@@ -154,6 +158,7 @@ reg({
   ages: ['scifi'],
   channels: { main: { label: 'Body', color: '#c9ced3', kind: 'metal' }, frame: { label: 'Grip & fins', color: '#2e3238', kind: 'metal' }, trim: { label: 'Panels', color: '#d9742b', kind: 'plastic' }, glow: { label: 'Lens & lights', color: '#63e6ff', kind: 'glass' } },
   grip: 'handle',
+  thick: [0.026, 0.04],
   build({ m, sk, hand, worn }) {
     const [, Y, Z] = PISTOL.muzzle;
     box(m('frame'), xf([0, -0.012, -0.004], [-14 * DEG, 0, 0]), [0.026 * hand, 0.108, 0.038], sk);
@@ -184,6 +189,7 @@ reg({
   ages: ['scifi'],
   channels: { main: { label: 'Body', color: '#c9ced3', kind: 'metal' }, frame: { label: 'Grip, stock & shroud', color: '#2e3238', kind: 'metal' }, trim: { label: 'Panels', color: '#d9742b', kind: 'plastic' }, glow: { label: 'Cell & lens', color: '#63e6ff', kind: 'glass' } },
   grip: 'handle',
+  thick: [0.027, 0.04],
   build({ m, sk, hand, worn }) {
     const [, Y, Z] = RIFLE.muzzle;
     box(m('frame'), xf([0, -0.014, -0.004], [-16 * DEG, 0, 0]), [0.027 * hand, 0.1, 0.038], sk);
@@ -216,6 +222,7 @@ reg({
   ages: ['historic'],
   channels: { wood: { label: 'Stock', color: '#6b452a', kind: 'plastic' }, main: { label: 'Barrel & lock', color: '#4a4f56', kind: 'metal' }, trim: { label: 'Brass', color: '#b8923f', kind: 'metal' } },
   grip: 'handle',
+  thick: [0.026, 0.046],
   build({ m, sk, hand, worn }) {
     const [, Y, Z] = PISTOL.muzzle;
     sweep(m('wood'), [new Vector3(0, -0.082, -0.03), new Vector3(0, -0.04, -0.016), new Vector3(0, 0.01, -0.002), new Vector3(0, 0.042, 0.03), new Vector3(0, 0.048, 0.11)], (f) => [0.013 * hand * (1.15 - 0.3 * f), 0.019 - 0.004 * f], sk, { cols: 7, caps: true, up: new Vector3(1, 0, 0) });
@@ -239,6 +246,7 @@ reg({
   ages: ['historic'],
   channels: { wood: { label: 'Stock', color: '#6b452a', kind: 'plastic' }, main: { label: 'Barrel & lock', color: '#4a4f56', kind: 'metal' }, trim: { label: 'Brass', color: '#b8923f', kind: 'metal' } },
   grip: 'handle',
+  thick: [0.03, 0.043],
   build({ m, sk, hand, worn }) {
     const Y = RIFLE.muzzle[1], END = 0.92;
     box(m('wood'), xf([0, -0.012, -0.004], [-22 * DEG, 0, 0]), [0.03 * hand, 0.096, 0.04], sk);
@@ -264,6 +272,7 @@ reg({
   ages: ['modern', 'wasteland'],
   channels: { main: { label: 'Body & barrel', color: '#2f3237', kind: 'metal' }, grip: { label: 'Grips', color: '#4a3524', kind: 'plastic' }, trim: { label: 'Magazine & stock', color: '#4a4f56', kind: 'metal' } },
   grip: 'handle',
+  thick: [0.027, 0.04],
   build({ m, sk, hand, worn }) {
     const Y = RIFLE.muzzle[1];
     box(m('grip'), xf([0, -0.014, -0.004], [-16 * DEG, 0, 0]), [0.027 * hand, 0.1, 0.038], sk);
@@ -364,6 +373,7 @@ reg({
   ages: ['scifi'],
   channels: { main: { label: 'Body', color: '#b8402e', kind: 'metal' }, frame: { label: 'Grip & barrel', color: '#c9ced3', kind: 'metal' }, trim: { label: 'Rings & fin', color: '#d9b04a', kind: 'metal' }, glow: { label: 'Emitter', color: '#9dff7a', kind: 'glow' } },
   grip: 'handle',
+  thick: [0.025, 0.038],
   build({ m, sk, hand, worn }) {
     const [, Y, Z] = PISTOL.muzzle;
     box(m('frame'), xf([0, -0.014, -0.006], [-16 * DEG, 0, 0]), [0.025 * hand, 0.104, 0.036], sk);
@@ -387,6 +397,7 @@ reg({
   ages: ['scifi'],
   channels: { main: { label: 'Body', color: '#4a5560', kind: 'metal' }, frame: { label: 'Grip & brace', color: '#1e2126', kind: 'plastic' }, trim: { label: 'Rails & coil', color: '#aab2b8', kind: 'metal' }, glow: { label: 'Cell & muzzle', color: '#ff8a3a', kind: 'glow' } },
   grip: 'handle',
+  thick: [0.03, 0.043],
   build({ m, sk, hand, worn }) {
     const [, Y, Z] = RIFLE.muzzle;
     box(m('frame'), xf([0, -0.012, -0.004], [-18 * DEG, 0, 0]), [0.03 * hand, 0.1, 0.04], sk);
@@ -441,6 +452,7 @@ reg({
   ages: ['modern', 'scifi'],
   channels: { main: { label: 'Body', color: '#e0b33a', kind: 'plastic' }, frame: { label: 'Grip & cartridge', color: '#25282c', kind: 'plastic' }, trim: { label: 'Darts & prongs', color: '#c9ced3', kind: 'metal' }, glow: { label: 'Charge light', color: '#7ad1ff', kind: 'glow' } },
   grip: 'handle',
+  thick: [0.027, 0.038],
   build({ m, sk, hand, worn }) {
     const [, Y, Z] = PISTOL.muzzle;
     box(m('frame'), xf([0, -0.014, -0.006], [-16 * DEG, 0, 0]), [0.027 * hand, 0.104, 0.04], sk);

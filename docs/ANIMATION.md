@@ -13,7 +13,7 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 | `src/anim/clips.ts` | the basic set, the `ClipName` union, `CLIP_INFO`, `CLIP_GROUPS`, per-clip finger defaults (`HANDS`), what each clip's hands hold (`HELD`, with the library's prop for it where there is one; `clipsOf(prop)` reads it back), each clip's moments (`MARKS`), what the sitting clips sit on (`SEATS`), which clips read over a gait (`GESTURES`), the cape solver, key thinning, grip tracks, `bakeClip` |
 | `src/anim/contact.ts` | `SeatInfo`, `ClipContacts`; `seatContacts` works out where a body touches its seat from the solved frames (`boneFrames`: every bone's place and turn for a frame) |
 | `src/anim/layer.ts` | gestures over a gait: `upperBody` / `lowerBody` (a clip's tracks split by bone), `Gestures` (lays one over whatever a mixer plays, by weight) |
-| `src/hold.ts` | the grip points: where they sit in the hand and which way they face (`gripFrame`), the closed hand (`closedHand`, `HandGrip`), how big a body's hand is (`handSize`) |
+| `src/hold.ts` | the grip points: where they sit in the hand and which way they face (`gripFrame`), the closed hand (`closedHand`, `HandGrip`) and the fist fitted to what is in it (`fistOn`), how big a body's hand is (`handSize`) |
 | `src/props/` | the props the work clips were drawn with (`makeProp`, `PropDef`): each in the held thing's frame, one mesh a colour channel |
 | `src/anim/story.ts` | adventure and story clips: sneaking, carrying, talking, feeling, handling things, a fight from guard to defeat; `REST`, `mixArm` |
 | `src/anim/moves.ts` | getting around: strafes, turns, sprint, limp, roll, slide, crawl, swim, hang, mantle, vault, sitting and waiting poses |

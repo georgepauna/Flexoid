@@ -94,6 +94,7 @@ reg({
   ages: ['modern', 'wasteland', 'scifi'],
   channels: { main: { label: 'Slide', color: '#2f3237', kind: 'metal' }, frame: { label: 'Frame', color: '#3d4148', kind: 'metal' }, grip: { label: 'Grip plates', color: '#5a3d28', kind: 'plastic' } },
   grip: 'handle',
+  thick: [0.029, 0.042],
   build({ m, sk, hand }) {
     const k = hand;
     // the grip, raked back a little, with a plate either side; the frame along under the slide, a guard round the trigger
@@ -127,6 +128,7 @@ reg({
   ages: ['modern', 'wasteland'],
   channels: { main: { label: 'Action & barrel', color: '#2f3237', kind: 'metal' }, wood: { label: 'Stock & fore-end', color: '#7a5230', kind: 'plastic' }, trim: { label: 'Magazine & sights', color: '#4a4f56', kind: 'metal' } },
   grip: 'handle',
+  thick: [0.027, 0.04],
   build({ m, sk, hand, worn }) {
     // the grip in the fist, raked; the receiver over it, the barrel out of it with a gas tube above and a sight at the muzzle
     box(m('wood'), xf([0, -0.014, -0.004], [-16 * DEG, 0, 0]), [0.027 * hand, 0.1, 0.038], sk);
@@ -229,6 +231,7 @@ reg({
   ages: ['historic'],
   channels: { blade: { label: 'Blade', color: '#c3cace', kind: 'metal' }, hilt: { label: 'Guard', color: '#b79a54', kind: 'metal' }, grip: { label: 'Grip', color: '#241a15', kind: 'leather' } },
   grip: 'handle',
+  thick: 0.03,
   build({ m, sk, hand, worn }) {
     const r = 0.013 * hand, back = (y: number) => -0.012 - 0.07 * ((y - 0.09) / 0.78) ** 2;
     bound(m('grip'), m('hilt'), sk, r, -0.08, 0.07, 5);
@@ -349,7 +352,6 @@ reg({
   ages: ['prehistoric', 'ancient', 'historic'],
   channels: { main: { label: 'Hide', color: '#d9cdb4', kind: 'leather' }, paint: { label: 'Patches', color: '#3f2a1e', kind: 'leather' }, trim: { label: 'Laced strips', color: '#8a5a38', kind: 'leather' }, handle: { label: 'Stick', color: '#6b4a2e', kind: 'plastic' }, fur: { label: 'Tuft', color: '#2a2019', kind: 'fur' } },
   grip: 'handle',
-  wide: true,
   build({ m, sk, hand, worn }) {
     const R = 0.38, SX = 0.62, SY = 1.3, Z = 0.05 * hand, r = 0.0125 * hand;
     // a round, shallow dish drawn out into an oval, its hollow toward the fist
@@ -375,7 +377,7 @@ reg({
   ages: ['wasteland', 'modern'],
   channels: { main: { label: 'Paint', color: '#b5382e', kind: 'metal' }, border: { label: 'Border & bar', color: '#e6e2d8', kind: 'metal' }, back: { label: 'Bare metal & bolts', color: '#8a8d90', kind: 'metal' }, grip: { label: 'Pipe & tape', color: '#2b2d30', kind: 'rubber' } },
   grip: 'handle',
-  wide: true,
+  thick: 0.026,
   build({ m, sk, hand, worn }) {
     const R = 0.31, Z = 0.05 * hand, r = 0.013 * hand;
     // (a lathe of eight sides, turned to stand on a flat)
@@ -439,7 +441,6 @@ reg({
   ages: ['ancient', 'historic', 'wasteland'],
   channels: { main: { label: 'Board', color: '#8a6b47', kind: 'plastic' }, paint: { label: 'Quarters', color: '#9c3b2e', kind: 'plastic' }, trim: { label: 'Rim', color: '#4a3020', kind: 'leather' }, metal: { label: 'Boss & bar', color: '#8d9499', kind: 'metal' }, handle: { label: 'Grip', color: '#3f2c20', kind: 'leather' } },
   grip: 'handle',
-  wide: true,
   build({ m, sk, hand, worn }) {
     const R = 0.38, Z = 0.078 * hand, T = 0.014, r = 0.0135 * hand; // the board clear of the back of the hand
     // turned to face the way the knuckles do: the lathe's axis along +Z
@@ -556,6 +557,7 @@ reg({
   ages: ['historic'],
   channels: { blade: { label: 'Blade', color: '#bfc6ca', kind: 'metal' }, hilt: { label: 'Shell guard', color: '#3a3d42', kind: 'metal' }, grip: { label: 'Grip', color: '#4a3020', kind: 'leather' } },
   grip: 'handle',
+  thick: 0.03,
   build({ m, sk, hand, worn }) {
     const r = 0.013 * hand, back = (y: number) => -0.014 - 0.045 * ((y - 0.09) / 0.58) ** 2;
     bound(m('grip'), m('grip'), sk, r, -0.08, 0.07, 4);
@@ -654,7 +656,6 @@ reg({
   ages: ['modern', 'scifi', 'wasteland'],
   channels: { main: { label: 'Sheet', color: '#9fb6c4', kind: 'glass' }, trim: { label: 'Frame & cracks', color: '#23262b', kind: 'plastic' }, paint: { label: 'Band', color: '#e6e1d2', kind: 'plastic' }, metal: { label: 'Bar & bolts', color: '#8d9499', kind: 'metal' }, handle: { label: 'Grip', color: '#23262b', kind: 'rubber' } },
   grip: 'handle',
-  wide: true,
   build({ m, sk, hand, worn }) {
     const Z = 0.085 * hand, W = 0.27, H0 = -0.5, H1 = 0.45, T = 0.008, BOW = 0.06, N = 8;
     // bowed about the upright axis, the edges back towards the bearer: a piece of a wide tube whose axis is behind them

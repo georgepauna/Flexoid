@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AnimationMixer, Box3, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
+import { AnimationMixer, Box3, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
 import '../src/node';
 import * as FLEXOID from '../src/index';
 import { BOTTLE, BOW, ClipProp, clipsOf, placesOf, describeProps, eyeOf, mouthOf, gripFrame, GAUGE, SCANNER, TELESCOPE, getProp, listProps, makeProp, PROP_IDS, PROP_KINDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody, propHandling, propSpots, Pose } from '../src';
@@ -562,6 +562,38 @@ describe('things in hands', () => {
     expect(fingers(f, 'R')).toEqual(fingers(plain, 'R'));
   });
 
+  it('closes the fist as far as the thing in it is thick, and has a thick thing against the palm', () => {
+    const f = new Flexoid({}, { faceResolution: 64 });
+    const fist = (id: PropId) => FLEXOID.fistOn(f.rig, 'R', f.prop(id).userData.girth);
+    // a prop says what the fist is on: measured where the hand takes it, or as it says (a pistol's grip, not its guard)
+    expect(f.prop('broom').userData.girth.map((v: number) => +v.toFixed(3))).toEqual([-0.013, 0.013, -0.013, 0.013]);
+    const guard = f.prop('pistol').userData.girth as number[];
+    expect(guard[3] - guard[2]).toBeCloseTo(0.042, 3);
+    expect(f.prop('pen').userData.girth).toBeUndefined();
+    // the thinner the thing the further the fingers close, and none of them is left open on a handle
+    const curls = (['scalpel', 'broom', 'bottle', 'medbottle', 'cup'] as PropId[]).map((id) => fist(id).curl);
+    for (let i = 1; i < curls.length; i++) expect(curls[i], `${i}`).toBeLessThan(curls[i - 1]);
+    expect(curls[0]).toBeGreaterThan(0.85);
+    expect(curls[4]).toBeGreaterThan(0.35);
+    expect(curls[4]).toBeLessThan(0.55);
+    // a handle is at the grip point, where the clips have it; a cup is off it, against the palm, the same way in either hand
+    f.hold(f.prop('broom'), 'R');
+    expect(f.holding('R')!.position.length()).toBe(0);
+    const cup = f.prop('cup');
+    f.hold(cup, 'R');
+    expect(cup.position.x).toBeGreaterThan(0.012);
+    expect(cup.position.x).toBeLessThan(0.025);
+    f.hold(cup, 'L');
+    expect(cup.position.x).toBeLessThan(-0.012);
+    // a thing of the game's own is measured when it is taken, and may be told
+    const stick = new Mesh(new CylinderGeometry(0.008, 0.008, 0.3));
+    f.hold(stick, 'R');
+    expect(stick.userData.girth[1] - stick.userData.girth[0]).toBeCloseTo(0.016, 2);
+    const thin = fingerBones('R').map((b) => f.getBone(b).quaternion.clone());
+    f.hold(stick, 'R', { thick: 0.06 });
+    expect(fingerBones('R').some((b, i) => f.getBone(b).quaternion.angleTo(thin[i]) > 0.3)).toBe(true);
+  });
+
   it('makes the things the work clips were drawn with, for the hand that has them', () => {
     // every prop of the library builds: a group named for it, one mesh a colour channel, of a size a hand has (a rod, a pike), and says what it is for
     for (const def of listProps()) {
@@ -587,7 +619,9 @@ describe('things in hands', () => {
     expect(describeProps().find((p) => p.id === 'pistol')).toMatchObject({ kind: 'weapon', ages: ['modern', 'wasteland', 'scifi'] });
     // the list of ids is every prop there is, the last one registered too
     expect(PROP_IDS).toEqual(describeProps().map((p) => p.id));
-    expect(describeProps().find((p) => p.id === 'cup')).toMatchObject({ grip: 'handle', fingers: false, channels: { main: { kind: 'metal' } } });
+    // (a cup is in the fist, which opens as wide as it is; a spyglass is left to the clip that puts it to the eye)
+    expect(describeProps().find((p) => p.id === 'cup')).toMatchObject({ grip: 'handle', fingers: true, channels: { main: { kind: 'metal' } } });
+    expect(describeProps().find((p) => p.id === 'telescope')).toMatchObject({ grip: 'handle', fingers: false });
     // what has a bail says that it hangs
     expect(describeProps().filter((p) => p.hangs).map((p) => p.id)).toEqual(['bucket', 'basket', 'lantern', 'oillamp', 'milkpail', 'seedbag', 'paintcan', 'minelamp', 'suitcase', 'briefcase', 'shoppingbag', 'tote', 'toolbox', 'jerrycan', 'extinguisher', 'handbag', 'oxybottle', 'amphora', 'firstaid', 'prayerbeads', 'ropecoil', 'cablecoil', 'castnet']);
     // in a colour of the caller's, and the other way round for the other hand
@@ -761,7 +795,7 @@ describe('things in hands', () => {
       expect(usual.propsFor('Hammer', { prefer: ['mallet'] }).map((p) => [p.id, p.hand])).toEqual([['mallet', 'R']]);
       usual.play('Idle', { fade: 0 });
     }
-    expect(usual.propsFor('Drink').map((p) => [p.id, p.hand, p.hold.fingers])).toEqual([['cup', 'R', false]]);
+    expect(usual.propsFor('Drink').map((p) => [p.id, p.hand, p.hold.fingers])).toEqual([['cup', 'R', true]]);
     expect(usual.propsFor('TakeNotes', { prefer: ['slate'] }).map((p) => p.id)).toEqual(['slate', 'pen']);
     expect(usual.propsFor('Attack').map((p) => p.id)).toEqual([]);
     expect(usual.propsFor('Attack', { prefer: ['prybar', 'slate'] }).map((p) => [p.id, p.hand])).toEqual([['prybar', 'R']]);

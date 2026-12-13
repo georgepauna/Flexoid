@@ -23,6 +23,7 @@ reg({
   ages: ['historic', 'modern', 'wasteland'],
   channels: { main: { label: 'Case', color: '#7a5230', kind: 'leather' }, trim: { label: 'Straps & corners', color: '#4a3020', kind: 'leather' }, metal: { label: 'Buckles & locks', color: '#b79a54', kind: 'metal' }, handle: { label: 'Grip', color: '#3f2c20', kind: 'leather' } },
   grip: 'handle',
+  thick: 0.025,
   hangs: true,
   build({ m, sk, hand, worn }) {
     const W = 0.15, H = 0.36, L = 0.52, DROP = H + 0.05, at = hung(DROP), put = (p: [number, number, number], r: [number, number, number] = [0, 0, 0]) => at.clone().multiply(xf(p, r));
@@ -48,6 +49,7 @@ reg({
   ages: ['modern', 'scifi'],
   channels: { main: { label: 'Case', color: '#3a2a22', kind: 'leather' }, trim: { label: 'Flap & edging', color: '#241a15', kind: 'leather' }, metal: { label: 'Clasps', color: '#c2b280', kind: 'metal' }, handle: { label: 'Grip', color: '#241a15', kind: 'leather' } },
   grip: 'handle',
+  thick: 0.025,
   hangs: true,
   build({ m, sk, hand, worn }) {
     const W = 0.085, H = 0.3, L = 0.42, DROP = H + 0.04, at = hung(DROP), put = (p: [number, number, number]) => at.clone().multiply(xf(p));
@@ -97,6 +99,7 @@ reg({
   ages: ['modern', 'scifi', 'wasteland'],
   channels: { main: { label: 'Canvas', color: '#e6dfc8', kind: 'felt' }, trim: { label: 'Handles & base', color: '#2f4a6a', kind: 'felt' }, mark: { label: 'Print', color: '#c2352e', kind: 'felt' } },
   grip: 'handle',
+  thick: [0.014, 0.026],
   hangs: true,
   build({ m, sk, hand, worn }) {
     const W = 0.11, H = 0.34, L = 0.36, DROP = H + 0.16, at = hung(DROP), put = (p: [number, number, number], r: [number, number, number] = [0, 0, 0], s: [number, number, number] | number = 1) => at.clone().multiply(xf(p, r, s));
@@ -158,6 +161,7 @@ reg({
   ages: ['modern', 'wasteland', 'scifi'],
   channels: { main: { label: 'Can', color: '#5a6642', kind: 'metal' }, trim: { label: 'Seam & cap', color: '#3d4630', kind: 'metal' }, handle: { label: 'Grip', color: '#3d4630', kind: 'metal' } },
   grip: 'handle',
+  thick: 0.022,
   hangs: true,
   build({ m, sk, hand, worn }) {
     const W = 0.16, H = 0.42, L = 0.34, DROP = H + 0.07, at = hung(DROP), put = (p: [number, number, number], r: [number, number, number] = [0, 0, 0]) => at.clone().multiply(xf(p, r));
@@ -186,6 +190,7 @@ reg({
   ages: ['modern', 'scifi'],
   channels: { main: { label: 'Bottle', color: '#b3262a', kind: 'metal' }, band: { label: 'Band', color: '#e6dcc4', kind: 'plastic' }, trim: { label: 'Valve & lever', color: '#8d9499', kind: 'metal' }, hose: { label: 'Hose & horn', color: '#1c1d20', kind: 'rubber' }, handle: { label: 'Grip', color: '#1c1d20', kind: 'plastic' } },
   grip: 'handle',
+  thick: 0.022,
   hangs: true,
   build({ m, sk, hand, worn }) {
     const DROP = EXTINGUISHER.drop, R = 0.066, at = hung(DROP), put = (p: [number, number, number], r: [number, number, number] = [0, 0, 0]) => at.clone().multiply(xf(p, r));

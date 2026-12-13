@@ -43,6 +43,10 @@ interface Cell {
   /** Test props put where the clip will find them, before it plays: `kept` on carry points (`{ "pocketR": "phone" }`), `has` in the hands with the fingers left to the clip (a small thing, `userData.pinch`, between two of them). */
   kept?: Partial<Record<CarryId, string>>;
   has?: { L?: string; R?: string };
+  /** Things of the library put in the hands as `Flexoid.hold` takes them when nothing is said (the fist closed on a handle, a pinch, or the hand left to the clip), whatever clip plays: to look at a grip. */
+  holds?: { L?: PropId; R?: PropId };
+  /** With `holds`: the fist closed on it whatever the thing says of itself (a cup, which a clip has in fingers of its own). */
+  fist?: boolean;
   /** Show it the way a game gets it: exported to GLB, loaded back with three's GLTFLoader, and played with a plain mixer; an object passes `ExportOptions`. */
   glb?: boolean | ExportOptions;
   /** A gesture laid over the clip (its arms and head), and how far into it. */
@@ -211,6 +215,9 @@ for (const [i, cell] of spec.cells.entries()) {
       const thing = cell.take?.[hand] && f.thing(cell.take[hand]!);
       // as a clip's own take has it: a handle in the closed fist, a slate on the hand as the clip shapes it
       if (thing) f.hold(thing, hand, { fingers: !SLEEVED.includes(thing.name) });
+      // a thing of the library's, taken as `hold` takes it when nothing is said
+      const lib = cell.holds?.[hand];
+      if (lib) f.hold(f.prop(lib), hand, cell.fist ? { fingers: true } : {});
       const has = PROPS[cell.has?.[hand] ?? '']?.();
       if (has) f.hold(has, hand, { fingers: has.userData.pinch ? 'pinch' : false });
     }

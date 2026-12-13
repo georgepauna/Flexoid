@@ -105,6 +105,7 @@ reg({
   ages: ['historic', 'modern', 'wasteland'],
   channels: { main: { label: 'Can', color: '#6f8a86', kind: 'metal' }, trim: { label: 'Rims & rose', color: '#b79a54', kind: 'metal' }, handle: { label: 'Grip', color: '#4a3524', kind: 'leather' } },
   grip: 'handle',
+  thick: [0.028, 0.026],
   build({ m, sk, hand, worn }) {
     const H = 0.2, R = 0.1, Z = 0.14, at = xf([0, -0.19, Z]), dent = (q: Vector3) => void (worn >= 2 && q.x > 0.05 && q.y > 0.06 && q.y < 0.14 && (q.x -= 0.012));
     // the can, a little wider at its foot, with a rolled rim and a half lid over its front
@@ -420,6 +421,7 @@ reg({
   ages: ['ancient', 'historic', 'wasteland'],
   channels: { main: { label: 'Steel', color: '#6f757b', kind: 'metal' } },
   grip: 'handle',
+  thick: [0.012, 0.019],
   build({ m, sk, hand, worn }) {
     const r = 0.012 * hand, Z = 0.042 * hand, X = new Vector3(1, 0, 0);
     // the back bar in the fist, round each end, and the straight edge that strikes

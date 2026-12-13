@@ -17,7 +17,7 @@ import { shadeFrom, shadeOcclusion } from './core/occlusion';
 import { actingHand, bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipMark, ClipName, hangs, isHanded, itemHand, marksPassed, mouthHand, placesOf, swings, Workplace } from './anim/clips';
 import { gestureBones, GestureOptions, Gestures, halvesOf } from './anim/layer';
 import { ClipSource, fitClip, Stance, stanceOf } from './anim/fit';
-import { closedHand, GRIP_NAMES, gripFrame, Hand, HandGrip, handSize, hangPlumb, HoldOptions, pinchedHand, plumb } from './hold';
+import { closedHand, Fist, fistOn, Girth, girthIn, girthOf, GRIP_NAMES, gripFrame, Hand, HandGrip, handSize, hangPlumb, HoldOptions, pinchedHand, plumb } from './hold';
 import { getProp, makeProp, PropId, propFingers, propSpots } from './props';
 import { graspsFor, Grip, gripOn } from './handling';
 import { clamp, smoothstep } from './core/math';
@@ -62,6 +62,13 @@ interface Parked {
 }
 /** Every character's own object: what is in one of them (a hand, a holster) is not somewhere in the scene to go back to. */
 const bodies = new WeakSet<Object3D>();
+/** What a fist closes on of a thing: as asked, as the thing says, or as it is found to be on its meshes (and kept on it). */
+function girthFor(object: Object3D, thick: HoldOptions['thick'], hand: number): Girth | null {
+  if (thick !== undefined) return typeof thick === 'number' || thick.length === 2 ? girthOf(thick as number | readonly [number, number]) : (thick as Girth);
+  if (object.userData.girth === undefined) object.userData.girth = girthIn(object, hand);
+  return (object.userData.girth as Girth | null) ?? null;
+}
+
 function inBody(o: Object3D): boolean {
   for (let p: Object3D | null = o; p; p = p.parent) if (bodies.has(p)) return true;
   return false;
@@ -72,6 +79,9 @@ interface Held {
   object: Object3D;
   fingers: HandGrip | null;
   grip: Grip | null;
+  /** In a fist closed to its own thickness (`fistOn`): the girth, and the fist of this body on it. */
+  girth: Girth | null;
+  fist: Fist | null;
   at: Vector3;
   turn: Quaternion;
   into: { t: number; len: number; at: Vector3; turn: Quaternion } | null;
@@ -933,10 +943,12 @@ export class Flexoid {
     // a thing that says how it is taken is held so: as asked, or by the first of its grasps this hand may use
     const usual = opts.fingers === undefined || opts.fingers === true, grasp = usual && !opts.grip ? graspsFor(object, hand)[0] : null;
     const grip = usual ? (opts.grip ?? (grasp ? gripOn(this.rig, hand, object, grasp) : null)) : null;
-    const fingers = opts.fingers === false ? null : new HandGrip(this.object, hand, opts.fingers === 'pinch' ? 'pinch' : 'closed', grip?.fingers ?? null);
+    // a fist is closed as far as the thing in it is thick: as said, as the thing says, or as it is found to be
+    const girth = usual && !grip ? girthFor(object, opts.thick, handSize(this.rig)) : null, fist = girth && fistOn(this.rig, hand, girth);
+    const fingers = opts.fingers === false ? null : new HandGrip(this.object, hand, opts.fingers === 'pinch' ? 'pinch' : 'closed', grip?.fingers ?? fist?.fingers ?? null);
     const loose = this.loose[hand];
     if (loose) fingers ? fingers.after(loose.fingers) : loose.fingers.release(), delete this.loose[hand];
-    const h: Held = (this.held[hand] = { object, fingers, grip, at: new Vector3(), turn: new Quaternion(), into: null, free: free ? { at: new Vector3(), turn: new Quaternion() } : null, from, hangs: !grip && (opts.hangs ?? !!getProp(object.userData.prop)?.hangs) });
+    const h: Held = (this.held[hand] = { object, fingers, grip, girth, fist, at: new Vector3(), turn: new Quaternion(), into: null, free: free ? { at: new Vector3(), turn: new Quaternion() } : null, from, hangs: !grip && (opts.hangs ?? !!getProp(object.userData.prop)?.hangs) });
     if (was) {
       node.updateWorldMatrix(true, false);
       h.into = { t: 0, len: opts.ease!, at: new Vector3(), turn: new Quaternion() };
@@ -960,6 +972,7 @@ export class Flexoid {
     h.at.set(0, 0, 0);
     h.turn.identity();
     if (h.fingers?.how === 'pinch') h.at.copy(h.fingers.pinchAt);
+    else if (h.fist) h.at.fromArray(h.fist.at);
     else if (h.grip) {
       // the hand on the thing, turned round: the thing from the hand, and from the grip point on that
       const back = node.quaternion.clone().invert();
@@ -1489,6 +1502,7 @@ export class Flexoid {
       // a thing held by a grasp is held by it again, with the hand this body has
       const h = this.held[hand];
       if (h?.grip) (h.grip = gripOn(this.rig, hand, h.object, h.grip.grasp, h.grip.spin, h.grip.roll, h.grip.lift)), h.fingers && (h.fingers.fingers = h.grip.fingers);
+      if (h?.girth && h.fingers) h.fingers.fingers = (h.fist = fistOn(this.rig, hand, h.girth)).fingers;
       h?.fingers?.refresh();
       if (this.aidGrip?.hand === hand) this.aidGrip.refresh();
       if (h) this.lay(hand);

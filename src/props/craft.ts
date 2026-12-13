@@ -49,6 +49,7 @@ reg({
   kind: 'tool',
   channels: { handle: { label: 'Handle', color: '#8a5a32', kind: 'plastic' }, blade: { label: 'Blade', color: '#b9c0c4', kind: 'metal' }, trim: { label: 'Rivets', color: '#b79a54', kind: 'metal' } },
   grip: 'handle',
+  thick: [0.026, 0.038],
   build({ m, sk, hand, worn }) {
     const r = 0.013 * hand;
     // the handle: the bar the fist closes on, and a loop of wood round the fingers before it
@@ -198,6 +199,7 @@ reg({
   ages: ['historic', 'modern', 'wasteland'],
   channels: { main: { label: 'Brass', color: '#b79a54', kind: 'metal' }, trim: { label: 'Bonnet & ring', color: '#5a5d61', kind: 'metal' }, glass: { label: 'Glass', color: '#f0e6c0', kind: 'glass', opacity: 0.4 }, glow: { label: 'Flame', color: '#ffc24a', kind: 'glow' } },
   grip: 'handle',
+  thick: [0.014, 0.02],
   hangs: true,
   build({ m, sk, hand, worn }) {
     const TOP = 0.23, RISE = 0.08, DROP = TOP + RISE, at = hung(DROP);

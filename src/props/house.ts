@@ -214,7 +214,6 @@ reg({
   about: 'A tin cup or a mug without an ear, held round, its mouth up: `Drink`.',
   channels: { main: { label: 'Cup', color: '#d9d4c4', kind: 'metal' }, rim: { label: 'Rim', color: '#2f4a6b', kind: 'metal' }, drink: { label: 'Drink', color: '#6b4a2b', kind: 'plastic' } },
   grip: 'handle',
-  wide: true,
   build({ m, sk, hand, worn }) {
     const k = clamp(hand, 0.88, 1.1);
     const at = xf([0, 0, 0], [0, 0, 0], [k, 1, k]);
@@ -673,6 +672,7 @@ reg({
   about: 'A stout brass spyglass of two draws, 30 cm drawn out, held round its leather-bound barrel: the eyepiece ends 16 cm out past the thumb (+Y), the big glass 14 cm the other way. `Spyglass` brings the eyepiece to the eye.',
   channels: { main: { label: 'Tubes', color: '#b98a35', kind: 'metal' }, wrap: { label: 'Binding', color: '#5a3622', kind: 'leather' }, trim: { label: 'Rings & eyepiece', color: '#3d3226', kind: 'metal' }, glass: { label: 'Glass', color: '#9fd0da', kind: 'glass' } },
   grip: 'handle',
+  // (`Spyglass` has the hand round it and puts its eyepiece to the eye to the millimetre: the fist is the clip's)
   wide: true,
   build({ m, sk, worn }) {
     const E = TELESCOPE.eye, F = -TELESCOPE.far, I = new Matrix4();
@@ -994,6 +994,7 @@ reg({
   kind: 'tool',
   channels: { blade: { label: 'Blades', color: '#b9c0c6', kind: 'metal' }, handle: { label: 'Handles', color: '#2b2e33', kind: 'plastic' } },
   grip: 'handle',
+  thick: [0.03, 0.008],
   build({ m, sk, hand }) {
     const r = 0.0042 * hand;
     for (const s of [-1, 1]) {

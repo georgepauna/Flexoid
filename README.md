@@ -195,11 +195,14 @@ A figure is built with empty hands: tools, weapons, cups and phones are yours, o
 
 ```ts
 f.hold(hammer, 'R');                       // parented to the right grip; the fingers close round it whatever clip plays
+f.hold(club, 'R', { thick: 0.05 });        // a fist as far closed as the thing is thick (round, [across, deep], or left out: measured)
 f.hold(phone, 'L', { fingers: false });    // the hand left to the clip: a thing on an open palm
 f.hold(coin, 'L', { fingers: 'pinch' });   // between thumb and forefinger, out at the fingertips: a coin, a key, a note
 f.release('R');                            // gives the hammer back
 CLIP_INFO.Chop.hands;                      // { R: { thing: 'felling axe, …', grip: 'handle' }, L: { thing: …, grip: 'support' } }
 ```
+
+**The fist fits what is in it.** Each finger closes until it is on the thing: all the way round a scalpel, as a fist round a haft, half open round a bottle or a cup, and the thumb lies over the fingers or, on a thing too wide for that, on the thing. A handle is in the hollow of the fist at the grip point, where the clips have it; a thing too thick for the hollow (from about 4 cm) lies against the palm instead, so it is a little off the grip point (a cup, 2 cm). What the fist closes on is the thing's *girth* where the hand takes it: `thick` if you say it, else `object.userData.girth` (a `Girth`; a prop of the library has it), else it is measured on the thing's meshes the first time it is held (`girthIn`: what lies within 2 cm of its origin along the handle and within 5.5 cm of that line) and kept there. `fistOn(f.rig, hand, girth)` gives the finger rotations and where the thing is, for a hand you shape yourself.
 
 A thing can also say how it is handled, and the hand goes to it instead of the thing to the hand:
 
@@ -267,7 +270,7 @@ The clips drawn for a tool or a weapon turn the grip point themselves, so the th
 
 Two-handed tools go on the right hand and are held near the end of the haft (`Chop`, `Mine`, `Smash`), a spade by its top with the blade down (`Dig`), a long gun by its grip, a bow in the left hand. A load carried in both arms (`Carry`) is better hung on the `Chest` bone.
 
-A game that plays the exported file has no Flexoid object, and needs none: the grip points and their tracks are in the file. Add the prop to the node, and keep the fingers closed with the helper the class itself uses (the closed hand is stored on the grip node):
+A game that plays the exported file has no Flexoid object, and needs none: the grip points and their tracks are in the file. Add the prop to the node, and keep the fingers closed with the helper the class itself uses (the closed hand is stored on the grip node: the fist on a handle 3 cm thick, which is not fitted to what you put in it; for a fitted one give `HandGrip` the `fingers` of `fistOn`, worked out where there is a Flexoid, and put the thing at its `at`):
 
 ```ts
 import { HandGrip } from 'flexoid';

@@ -2,7 +2,7 @@ import { Box3, Matrix4, Mesh, Object3D, Quaternion, Vector3 } from 'three';
 import { BONE_INDEX, BoneName, PHALANGES } from './core/bones';
 import { Rig } from './core/rig';
 import { Pose, Solver } from './anim/pose';
-import { fingerBones, GRIP_CURL, GRIP_THUMB, gripFrame, Hand } from './hold';
+import { fingerBones, fistOn, girthOf, gripFrame, Hand } from './hold';
 
 /**
  * How a thing is handled, said by the thing: where a thumb and the fingers take it, where it is eaten or drunk from,
@@ -417,10 +417,11 @@ export function gripOn(rig: Rig, hand: Hand, thing: Object3D | null, grasp: Gras
     // the grip point of the hand on the handle, its axes along the handle's
     out.quaternion.copy(frame).multiply(_q.copy(g.quaternion).invert());
     out.position.copy(at).sub(g.position.clone().applyQuaternion(out.quaternion));
-    // a thicker handle is closed round less far
-    const thick = grasp?.thick ?? 0.03, curl = Math.max(0.5, Math.min(GRIP_CURL, GRIP_CURL - (thick / (hd(rig) || 1) - 0.03) * 5.5));
-    out.fingers = handPads(rig, hand, { curl, thumb: GRIP_THUMB, oppose: 1 }).q;
-    out.open = handPads(rig, hand, { curl: curl - 0.4, thumb: 0.1, oppose: 0.7, span: 0.4 }).q;
+    // the fist as far closed as the handle is thick, and a handle too thick for the hollow of it against the palm (`fistOn`)
+    const fist = fistOn(rig, hand, girthOf(grasp?.thick ?? 0.03));
+    out.position.sub(_m.fromArray(fist.at).applyQuaternion(frame));
+    out.fingers = fist.fingers;
+    out.open = handPads(rig, hand, { curl: fist.curl - 0.3, thumb: 0.1, oppose: 0.7, span: 0.4 }).q;
     return out;
   }
   const mirror = hand === 'L' && !grasp.hand, up = v3(how?.up, [0, 1, 0]).normalize();

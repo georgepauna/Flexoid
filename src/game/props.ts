@@ -1,6 +1,7 @@
 import { BufferGeometry, Group, Mesh, MeshStandardMaterial, Texture } from 'three';
 import { CLIP_INFO, ClipName } from '../anim/clips';
 import type { Condition } from '../config';
+import { girthOf } from '../hold';
 import { getProp, PropId, propPieces } from '../props';
 import { bakeGameData, GameData, GameOptions, gameMeshes, GamePiece } from './bake';
 import { packGame, unpackGame } from './pack';
@@ -124,6 +125,9 @@ export class PropPack {
     g.userData.prop = p.id;
     g.userData.packed = true;
     if (getProp(p.id)?.pinch) g.userData.pinch = true;
+    // (what the fist closes on, where the prop says it: else it is measured on the mesh when a hand takes it)
+    const thick = getProp(p.id)?.thick;
+    if (thick) g.userData.girth = girthOf(thick).map((v) => v * p.hand);
     // (the same mesh seen the other way round: three.js turns the faces of what is scaled so)
     if (opts.mirror) (g.userData.mirrored = true), (mesh.scale.x = -1);
     mesh.castShadow = mesh.receiveShadow = true;

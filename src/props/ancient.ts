@@ -89,7 +89,7 @@ reg({
   ages: ['ancient'],
   channels: { main: { label: 'Face', color: '#9c2f2a', kind: 'leather' }, paint: { label: 'Painted bands', color: '#d9b04a', kind: 'plastic' }, trim: { label: 'Binding', color: '#b8923f', kind: 'metal' }, metal: { label: 'Boss & bar', color: '#8d9499', kind: 'metal' }, handle: { label: 'Grip', color: '#4a2f22', kind: 'leather' } },
   grip: 'handle',
-  wide: true,
+  thick: 0.027,
   build({ m, sk, hand, worn }) {
     const R = 0.46, HALF = 0.525, T = 0.012, A = 40 * DEG, Z = 0.085 * hand;
     // a slice of a cylinder that stands along the fist (+Y), its middle before the knuckles
@@ -120,6 +120,7 @@ reg({
   ages: ['ancient', 'historic'],
   channels: { main: { label: 'Clay', color: '#b5653a', kind: 'plastic' }, paint: { label: 'Painted band', color: '#3a2a22', kind: 'plastic' }, trim: { label: 'Rope', color: '#b59a6a', kind: 'straw' }, handle: { label: 'Stopper', color: '#6e5a3c', kind: 'plastic' } },
   grip: 'handle',
+  thick: [0.022, 0.028],
   hangs: true,
   build({ m, sk, hand, worn }) {
     const H = 0.5, DROP = H + 0.16, at = hung(DROP);

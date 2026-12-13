@@ -3,6 +3,7 @@ import { Skin } from '../core/bones';
 import { MeshBuilder, rigid, Sink } from '../core/builder';
 import { clamp } from '../core/math';
 import { CONDITIONS } from '../config';
+import { girthIn, girthOf } from '../hold';
 import { makeMaterial } from '../materials';
 import type { Handling } from '../handling';
 import type { Theme } from '../parts/types';
@@ -152,6 +153,8 @@ export function makeProp(id: PropId, o: PropOptions = {}): Group {
     mesh.castShadow = mesh.receiveShadow = true;
     g.add(mesh);
   }
+  // what the fist closes on: as the thing says, else as it is found to be where the hand takes it
+  if (def.grip === 'handle') g.userData.girth = def.thick ? girthOf(def.thick).map((v) => v * (o.hand ?? 1)) : girthIn(g, o.hand ?? 1);
   if (def.draws) g.userData.strung = { on: false, reach: def.draws.reach, nock: [(o.mirror ? -1 : 1) * def.draws.nock[0], def.draws.nock[1], def.draws.nock[2]], with: def.draws.with ?? [] };
   return g;
 }

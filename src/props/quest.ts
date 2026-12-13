@@ -141,6 +141,7 @@ reg({
   ages: ['historic', 'modern', 'wasteland'],
   channels: { main: { label: 'Barrel & cylinder', color: '#3a3d42', kind: 'metal' }, frame: { label: 'Frame', color: '#50545a', kind: 'metal' }, grip: { label: 'Grip', color: '#6b452a', kind: 'plastic' } },
   grip: 'handle',
+  thick: [0.026, 0.044],
   build({ m, sk, hand }) {
     const k = hand;
     // a grip that curves back and swells at the butt, the frame over it
@@ -167,7 +168,6 @@ reg({
   ages: ['historic'],
   channels: { main: { label: 'Field', color: '#2f4a7a', kind: 'leather' }, paint: { label: 'Charge', color: '#e6e1d2', kind: 'plastic' }, trim: { label: 'Rim', color: '#8d9499', kind: 'metal' }, metal: { label: 'Boss & bar', color: '#8d9499', kind: 'metal' }, handle: { label: 'Grip', color: '#4a2f22', kind: 'leather' } },
   grip: 'handle',
-  wide: true,
   build({ m, sk, hand, worn }) {
     const Z = 0.08 * hand, T = 0.012;
     // the outline, in the board's own plane: x across, y up; the fist is behind the upper third
@@ -195,6 +195,7 @@ reg({
   ages: ['modern', 'scifi', 'wasteland'],
   channels: { main: { label: 'Case', color: '#c9cfd2', kind: 'plastic' }, paint: { label: 'Cross', color: '#c0392b', kind: 'plastic' }, metal: { label: 'Catches', color: '#8d9499', kind: 'metal' }, handle: { label: 'Grip', color: '#2e3236', kind: 'plastic' } },
   grip: 'handle',
+  thick: 0.025,
   hangs: true,
   build({ m, sk, hand, worn }) {
     const W = 0.1, H = 0.22, L = 0.3, DROP = H + 0.05, at = hung(DROP), put = (p: [number, number, number]) => at.clone().multiply(xf(p));
@@ -377,7 +378,6 @@ reg({
   ages: ['ancient', 'historic'],
   channels: { main: { label: 'Chalice', color: '#d4b04a', kind: 'metal' }, rim: { label: 'Bands', color: '#8f6f24', kind: 'metal' }, glow: { label: 'Stones', color: '#b8203a', kind: 'glass' }, drink: { label: 'Drink', color: '#5a1626', kind: 'plastic' } },
   grip: 'handle',
-  wide: true,
   build({ m, sk, hand, worn }) {
     const k = clamp(hand, 0.88, 1.1), at = xf([0, 0, 0], [0, 0, 0], [k, 1, k]);
     lathe(m('main'), [[0, -0.135], [0.042, -0.135], [0.04, -0.127], [0.01, -0.112], [0.007, -0.094], [0.017, -0.082], [0.007, -0.07], [0.008, -0.05], [0.024, -0.038], [0.035, 0], [0.042, 0.052], [0.0395, 0.052], [0.032, -0.026], [0, -0.032]], at, sk, { cols: 14, warp: worn >= 3 ? (q, a) => void (q.x *= 1 - 0.1 * Math.max(0, Math.cos(a - 1))) : undefined });
@@ -671,7 +671,6 @@ reg({
   ages: ['ancient', 'historic', 'wasteland'],
   channels: { main: { label: 'Beam & pans', color: '#b8923f', kind: 'metal' }, trim: { label: 'Chains', color: '#6e5a2e', kind: 'metal' } },
   grip: 'handle',
-  wide: true,
   build({ m, sk, worn }) {
     const B = SCALES.beam, A = SCALES.arm, P = SCALES.pan;
     sweep(m('main'), [new Vector3(0, 0.035, 0), new Vector3(0, B, 0)], 0.0045, sk, { cols: 6, caps: true });
@@ -696,7 +695,6 @@ reg({
   ages: ['ancient', 'historic', 'modern'],
   channels: { main: { label: 'Sticks', color: '#3a2a1e', kind: 'plastic' }, leaf: { label: 'Leaf', color: '#e9dfc6', kind: 'cloth' }, trim: { label: 'Painted band', color: '#b33a32', kind: 'cloth' } },
   grip: 'handle',
-  wide: true,
   build({ m, sk, worn }) {
     const R0 = 0.1, R1 = 0.23, SPAN = 72 * DEG, N = 11, PY = 0.03;
     const at = (r: number, a: number, w = 0): [number, number] => [r * Math.sin(a) + w * Math.cos(a), PY + r * Math.cos(a) - w * Math.sin(a)];

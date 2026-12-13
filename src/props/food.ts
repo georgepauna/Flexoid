@@ -73,7 +73,6 @@ reg({
   ages: ['historic', 'wasteland'],
   channels: { main: { label: 'Staves', color: '#9a6f3f', kind: 'plastic' }, trim: { label: 'Hoops', color: '#4a4f55', kind: 'metal' }, drink: { label: 'Drink', color: '#e8dcc0', kind: 'felt' } },
   grip: 'handle',
-  wide: true,
   build({ m, sk, hand, worn }) {
     const k = Math.min(1.1, Math.max(0.9, hand)), at = xf([0, 0, 0], [0, 0, 0], [k, 1, k]);
     // staves with a groove between each two, a little wider at the foot
@@ -94,6 +93,7 @@ reg({
   ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
   channels: { main: { label: 'Skin', color: '#7a5230', kind: 'leather' }, trim: { label: 'Seam & thong', color: '#3f2c20', kind: 'leather' }, mouth: { label: 'Mouth & stopper', color: '#d8cfae', kind: 'plastic' } },
   grip: 'handle',
+  thick: [0.024, 0.036],
   build({ m, sk, hand, worn }) {
     const n = 0.0155 * Math.min(1.1, Math.max(0.9, hand)), flat = xf([0, 0, 0], [0, 0, 0], [0.62, 1, 1]);
     // the bag, slack when it is nearly empty: a pear under the fist, flatter across the palm
@@ -138,7 +138,6 @@ reg({
   ages: ['ancient', 'historic'],
   channels: { main: { label: 'Goblet', color: '#c9a44a', kind: 'metal' }, rim: { label: 'Bands', color: '#8f6f24', kind: 'metal' }, drink: { label: 'Drink', color: '#6b1f2a', kind: 'plastic' } },
   grip: 'handle',
-  wide: true,
   build({ m, sk, hand, worn }) {
     const k = clamp(hand, 0.88, 1.1), at = xf([0, 0, 0], [0, 0, 0], [k, 1, k]);
     lathe(m('main'), [[0, -0.12], [0.036, -0.12], [0.034, -0.112], [0.01, -0.1], [0.008, -0.06], [0.014, -0.052], [0.027, -0.04], [0.034, 0], [0.0365, 0.056], [0.034, 0.056], [0.031, -0.03], [0, -0.036]], at, sk, { cols: 12, warp: worn >= 3 ? (q, a) => void (q.x *= 1 - 0.12 * Math.max(0, Math.cos(a - 1)) * (q.y > 0 ? 1 : 0)) : undefined });
@@ -157,7 +156,6 @@ reg({
   ages: ['prehistoric', 'ancient', 'historic'],
   channels: { main: { label: 'Horn', color: '#cdbf9c', kind: 'plastic' }, trim: { label: 'Rim, band & tip', color: '#b8923f', kind: 'metal' }, drink: { label: 'Drink', color: '#c9973a', kind: 'felt' } },
   grip: 'handle',
-  wide: true,
   build({ m, sk, hand, worn }) {
     const k = clamp(hand, 0.9, 1.1);
     // the horn: straight through the fist, then down and forward in a curve to its point
@@ -181,6 +179,7 @@ reg({
   kind: 'vessel',
   channels: { main: { label: 'Glazed clay', color: '#a8623a', kind: 'plastic' }, trim: { label: 'Slip bands', color: '#e6d6b0', kind: 'plastic' }, drink: { label: 'What is in it', color: '#7fa6bf', kind: 'plastic' } },
   grip: 'handle',
+  thick: [0.016, 0.023],
   build({ m, sk, hand, worn }) {
     const at = xf([0, -JUG.foot, 0.105]);
     // the lip pinched out to the front; a chip out of the rim of a torn one
@@ -208,7 +207,6 @@ reg({
   ages: ['historic', 'modern', 'scifi'],
   channels: { main: { label: 'Glass', color: '#d6e6e6', kind: 'glass', opacity: 0.4 }, drink: { label: 'Wine', color: '#6b1f2a', kind: 'plastic' } },
   grip: 'handle',
-  wide: true,
   build({ m, sk, hand, worn }) {
     const k = clamp(hand, 0.88, 1.1), at = xf([0, 0, 0], [0, 0, 0], [k, 1, k]);
     // foot, stem, and a bowl that closes a little to its mouth (a chip out of the rim of a torn one)
@@ -226,7 +224,6 @@ reg({
   ages: ['modern', 'wasteland', 'scifi'],
   channels: { main: { label: 'Tin', color: '#aeb3b6', kind: 'metal' }, trim: { label: 'Label', color: '#b5462f' }, fill: { label: 'What is in it', color: '#7a4a26' } },
   grip: 'handle',
-  wide: true,
   build({ m, sk, hand, worn }) {
     const k = clamp(hand, 0.88, 1.1), at = xf([0, 0, 0], [0, 0, 0], [k, 1, k]), R = 0.034;
     const dent = worn >= 2 ? (q: Vector3, a: number) => void (q.x *= 1 - 0.14 * Math.max(0, Math.cos(a - 0.6)) * (q.y > -0.03 && q.y < 0.03 ? 1 : 0.2)) : undefined;
@@ -249,7 +246,6 @@ reg({
   ages: ['modern', 'scifi', 'wasteland'],
   channels: { main: { label: 'Cup', color: '#f1ede2' }, trim: { label: 'Sleeve', color: '#a8794a' }, lid: { label: 'Lid', color: '#2b2e33', kind: 'plastic' } },
   grip: 'handle',
-  wide: true,
   build({ m, sk, hand, worn }) {
     const k = clamp(hand, 0.88, 1.1), at = xf([0, 0, 0], [0, 0, 0], [k, 1, k]);
     // (a torn one has been squeezed in on one side)
@@ -271,7 +267,6 @@ reg({
   ages: ['historic', 'modern', 'wasteland'],
   channels: { main: { label: 'Flask', color: '#aab2b8', kind: 'metal' }, trim: { label: 'Band & cap', color: '#4a3020', kind: 'leather' } },
   grip: 'handle',
-  wide: true,
   build({ m, sk, worn }) {
     // flat to the palm, as broad as the fist is high; a dent in one that has been dropped
     const flat = xf([0.006, 0, 0], [0, 0, 0], [0.3, 1, 1]), dent = worn >= 2 ? (q: Vector3, a: number) => void (q.y < -0.01 && q.y > -0.05 && Math.cos(a - 0.4) > 0.6 && ((q.x *= 0.86), (q.z *= 0.86))) : undefined;
