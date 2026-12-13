@@ -1,7 +1,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import { DEG, TAU } from '../core/math';
-import { ball, box, cyl, xf } from '../core/prims';
+import { ball, box, cyl, sheet, xf } from '../core/prims';
 import { reg } from './base';
 import { hung, sackLines } from './house';
 
@@ -361,6 +361,45 @@ reg({
     }
   },
   spots: () => ({ foot: [0, 0, COIL.drop], up: [0, 0, -1] }),
+});
+
+const NET = { drop: 0.56, r: 0.094 };
+
+reg({
+  id: 'castnet',
+  label: 'Casting net',
+  about: 'A round casting net gathered up and hung from the fist by its middle, the hand line in a few turns at the top: the folds swell towards the foot, where the lead weights of its rim hang together. It hangs to +Z, its foot 56 cm from the fist. A worn one has a rent in it, an old one has lost weights. `CarryHung`.',
+  kind: 'load',
+  ages: ['prehistoric', 'ancient', 'historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Cords', color: '#b9a67c', kind: 'straw' }, shade: { label: 'Folds', color: '#6f6248', kind: 'cloth' }, trim: { label: 'Weights', color: '#6a6e72', kind: 'metal' } },
+  grip: 'handle',
+  hangs: true,
+  build({ m, sk, hand, worn }) {
+    const { drop: DROP, r: R } = NET, at = hung(DROP), LOBES = 5;
+    // gathered: thin under the fist, widest a quarter of the way up from the foot, drawn in a little by the weights
+    const rad = (v: number, a: number) => (0.015 * hand + (R - 0.015) * Math.pow(Math.sin(Math.PI * Math.pow(1 - v, 0.62) * 0.86), 1.3)) * (1 + 0.13 * Math.cos(LOBES * a + 2.2 * v) * (1 - v));
+    const P = (v: number, a: number, out = 0) => new Vector3((rad(v, a) + out) * Math.cos(a), v * (DROP - 0.03), (rad(v, a) + out) * Math.sin(a)).applyMatrix4(at);
+    const hint = new Vector3();
+    sheet(m('shade'), 18, 30, (u, v, o) => { o.copy(P(v, u * TAU, v < 0.01 ? -rad(0, u * TAU) * 0.7 : 0)); hint.set(Math.cos(u * TAU), 0, Math.sin(u * TAU)).transformDirection(at); }, () => sk, () => hint, true);
+    // the mesh: cords wound down both ways over the folds, a few gone where it is rent
+    const N = 9;
+    for (let i = 0; i < N; i++)
+      for (const s of [1, -1]) {
+        if (worn >= 2 && s > 0 && (i === 3 || i === 4)) continue;
+        sweep(m('main'), Array.from({ length: 15 }, (_, j) => P(1 - (j / 14) * 0.97, (i / N) * TAU + s * (j / 14) * 2.4, 0.003)), 0.0038, sk, { cols: 5, caps: true });
+      }
+    // the rim rope and its weights, bunched at the foot
+    sweep(m('main'), Array.from({ length: 20 }, (_, j) => P(0.035 + 0.02 * Math.sin(j * 1.9), (j / 20) * TAU, 0.004)), 0.005, sk, { cols: 5, closed: true });
+    for (let i = 0; i < 10; i++) {
+      if (worn >= 3 && i % 3 === 1) continue;
+      const a = (i / 10) * TAU + 0.2;
+      ball(m('trim'), new Matrix4().makeScale(0.011, 0.015, 0.011).setPosition(P(0.012 + 0.012 * (i % 2), a, 0.006)), sk, { rows: 5, cols: 7 });
+    }
+    // the hand line: three turns under the fist and an end
+    for (let i = 0; i < 3; i++) sweep(m('main'), Array.from({ length: 12 }, (_, j) => new Vector3(0.024 * hand * Math.cos((j / 12) * TAU), DROP - 0.045 - 0.011 * i, 0.024 * hand * Math.sin((j / 12) * TAU)).applyMatrix4(at)), 0.005, sk, { cols: 5, closed: true });
+    sweep(m('main'), [new Vector3(0.022, DROP - 0.07, 0.01), new Vector3(0.05, DROP - 0.13, 0.02), new Vector3(0.058, DROP - 0.21, 0.012)].map((p) => p.applyMatrix4(at)), 0.005, sk, { cols: 5, caps: true });
+  },
+  spots: () => ({ foot: [0, 0, NET.drop], up: [0, 0, -1] }),
 });
 
 reg({
