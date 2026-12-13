@@ -413,6 +413,29 @@ registerPart({
 });
 
 registerPart({
+  id: 'scrimcloak',
+  slot: 'cape',
+  label: 'Scrim cloak',
+  about: 'A short cloak of camouflage netting hung with strips of torn cloth, three ragged layers one over the other from the shoulders to the thigh, tied at the throat with a cord: it breaks up the line of the shoulders and the back of whoever lies still under it. A marksman on a ridge, a scout at the edge of a wood, a hunter who waits.',
+  walks: ['guard', 'rogue', 'traveller'],
+  themes: ['modern', 'wasteland', 'scifi'],
+  channels: { main: { label: 'Scrim', color: '#5f6e48', kind: 'camo' }, lining: { label: 'Netting', color: '#3a4230' }, clasp: { label: 'Cord', color: '#6b6248', kind: 'leather' }, ink: INK },
+  build(c) {
+    const d = c.d;
+    // strips of uneven length with gaps cut deep between them, narrower the higher the layer
+    const strips = (n: number, seed: number, deep: number) => (a: number) => {
+      const x = (a + 1) * n + 0.3 * Math.sin(a * 9 + seed);
+      const i = Math.floor(x), f = x - i;
+      return 1 - 0.03 - deep * hash(i + seed) - 0.2 * Math.pow(Math.abs(f - 0.5) * 2, 3) - 0.02 * noise1(a * 23 + seed);
+    };
+    const k = cloak(c, 'main', 'lining', { hemY: d.hipY - (c.torn ? 0.02 : 0.14), hemW: 0.33, folds: 6, foldDepth: 0.024, lean: 0.02, hemFn: strips(6.5, 7, 0.2), cols: 34, ink: 'ink' });
+    cloak(c, 'main', 'lining', { hemY: d.hipY + 0.12, hemW: 0.28, folds: 5, foldDepth: 0.012, lean: 0.025, hemFn: strips(5.5, 31, 0.24), cols: 26, noYoke: true, over: 0.012 });
+    if (!c.torn) cloak(c, 'main', 'lining', { hemY: d.chestY + 0.02, hemW: 0.22, folds: 3, foldDepth: 0.006, lean: 0.03, hemFn: strips(4.5, 53, 0.26), cols: 20, noYoke: true, over: 0.024 });
+    clasp(c, 'clasp', k, 0.009);
+  },
+});
+
+registerPart({
   id: 'royal',
   slot: 'cape',
   label: 'Royal mantle',

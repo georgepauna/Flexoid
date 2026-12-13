@@ -4324,6 +4324,15 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     face: { brows: 'thick', mouth: 'neutral' },
     parts: { hair: 'buzz', hat: { id: 'boonie', colors: { main: '#5a6040' } }, top: { id: 'camojacket', colors: { main: '#5f6e48', pocket: '#4f5c3c' } }, bottom: { id: 'camotrousers', colors: { main: '#5f6e48', pocket: '#4f5c3c' } }, boots: 'combat', neck: 'dogtags' },
   },
+  // has lain on this ridge since before first light, and has moved twice
+  Marksman: {
+    features: 'square',
+    build: 'athletic',
+    body: { height: 1.8, shoulders: 1.04, chest: 1.02, waist: 0.94, arms: 1.02, legs: 1.02 },
+    colors: { skin: '#b98a64', hair: '#2a211b', eyes: '#4a5a4a' },
+    face: { brows: 'thick', eyes: 'narrow', mouth: 'neutral', stubble: 'light', lines: 'light' },
+    parts: { hair: 'buzz', hat: { id: 'boonie', colors: { main: '#5a6040' } }, top: { id: 'camojacket', colors: { main: '#5f6e48', pocket: '#4f5c3c' } }, bottom: { id: 'camotrousers', colors: { main: '#5f6e48', pocket: '#4f5c3c' } }, boots: 'combat', gloves: 'fingerless', cape: 'scrimcloak', neck: { id: 'gaiter', colors: { main: '#4f5c3c' } } },
+  },
   // counts every breath, and has never run short of one
   Diver: {
     features: 'even',
