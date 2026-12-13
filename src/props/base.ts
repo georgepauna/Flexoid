@@ -29,7 +29,7 @@ export type PropId =
   // light.ts
   | 'torch' | 'candle'
   // ancient.ts
-  | 'hideshield' | 'stabspear' | 'gem' | 'egg' | 'bone' | 'powercell' | 'tinderbox' | 'laptop' | 'longbow' | 'tote' | 'gladius' | 'javelin' | 'trident' | 'scutum' | 'amphora' | 'lyre'
+  | 'hideshield' | 'stabspear' | 'gem' | 'egg' | 'bone' | 'powercell' | 'tinderbox' | 'laptop' | 'longbow' | 'tote' | 'signshield' | 'gladius' | 'javelin' | 'trident' | 'scutum' | 'amphora' | 'lyre'
   // prehistoric.ts
   | 'stoneaxe' | 'flintknife' | 'skinningknife' | 'firesteel' | 'handaxe'
   // quest.ts

@@ -368,6 +368,35 @@ reg({
 });
 
 reg({
+  id: 'signshield',
+  label: 'Road-sign shield',
+  about: 'An eight-sided road sign off its post, 60 cm across, carried as a shield: painted sheet with a pale border and a blank bar where the word was, a length of pipe bolted across its back for the fist. Scraped to the metal from `ragged`, holed at `torn`. `ShieldGuard`, `ShieldBlock`, `ShieldBash`.',
+  kind: 'weapon',
+  ages: ['wasteland', 'modern'],
+  channels: { main: { label: 'Paint', color: '#b5382e', kind: 'metal' }, border: { label: 'Border & bar', color: '#e6e2d8', kind: 'metal' }, back: { label: 'Bare metal & bolts', color: '#8a8d90', kind: 'metal' }, grip: { label: 'Pipe & tape', color: '#2b2d30', kind: 'rubber' } },
+  grip: 'handle',
+  wide: true,
+  build({ m, sk, hand, worn }) {
+    const R = 0.31, Z = 0.05 * hand, r = 0.013 * hand;
+    // (a lathe of eight sides, turned to stand on a flat)
+    const at = xf([0, 0, Z], [90 * DEG, 0, 0]).multiply(xf([0, 0, 0], [0, 22.5 * DEG, 0]));
+    lathe(m('back'), [[0, 0], [R, 0], [R, 0.004], [0, 0.004]], at, sk, { cols: 8 });
+    lathe(m('main'), [[0, 0.004], [R * 0.985, 0.004], [R * 0.985, 0.0058], [0, 0.0058]], at, sk, { cols: 8 });
+    lathe(m('border'), [[R * 0.84, 0.0058], [R * 0.95, 0.0058], [R * 0.95, 0.0072], [R * 0.84, 0.0072]], at, sk, { cols: 8 });
+    box(m('border'), xf([0, 0, Z + 0.0064]), [0.36, 0.1, 0.0016], sk);
+    // the pipe through the fist, a bracket to the sheet above and below it, the bolt heads showing in front
+    rod(m('grip'), sk, r, -0.12, 0.12, { segs: 8 });
+    for (const y of [-0.105, 0.105]) {
+      box(m('back'), xf([0, y, Z / 2]), [0.03, 0.012, Z], sk);
+      cyl(m('back'), xf([0, y, Z + 0.008], [90 * DEG, 0, 0]), 0.009, 0.009, 0.004, sk, 6);
+    }
+    // where it has been dragged and hit: paint gone to the metal, and holes through it
+    if (worn >= 2) for (const [x, y, a, b, t] of [[-0.13, 0.14, 0.06, 0.02, 0.5], [0.15, -0.1, 0.05, 0.018, -0.4], [0.02, -0.2, 0.07, 0.016, 0.1], [0.14, 0.17, 0.03, 0.03, 0]]) ball(m('back'), xf([x, y, Z + 0.0062], [0, 0, t], [a, b, 0.0022]), sk, { rows: 3, cols: 8 });
+    if (worn >= 3) for (const [x, y] of [[-0.08, -0.1], [0.1, 0.07], [-0.16, 0.02]]) cyl(m('grip'), xf([x, y, Z + 0.0068], [90 * DEG, 0, 0]), 0.011, 0.011, 0.0022, sk, 7);
+  },
+});
+
+reg({
   id: 'stabspear',
   label: 'Stabbing spear',
   about: 'A short spear for one hand, 1.2 m long: a stout shaft held at its middle and a long broad blade a third of its length, bound on with hide (the point blunted from `ragged`). Kept in the fist and thrust, not thrown. `Stab`, beside a shield in `ShieldGuard`.',
