@@ -4,7 +4,7 @@ import { GRIP_NAMES, gripFrame, Hand } from '../hold';
 import { ClipCarried, Kept, mirrorBone, mirrorUse, underTails } from '../carry';
 import { Rig } from '../core/rig';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
-import { curve, Frame, GripAim, Pose, Solver, threaded } from './pose';
+import { aimGrip, curve, Frame, Pose, Solver, threaded } from './pose';
 import { ClipDef, ClipInfo, ClipMark, ClipPlace, HandUse, JOG, leapFrom, MarkKind, PoseFn, RUN, SPRINT, strideThrown, Workplace } from './gait';
 import { mannerOf, paced, paceOf } from './manner';
 import { SeatInfo, seatContacts, turnArms } from './contact';
@@ -718,7 +718,7 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   Weigh: [reachL(1.6)], // the goods are in the pan, and the beam rocks until about 3.4
   Pet: [reach(1.05)], // the hand is on the animal, and strokes it until 3.0
   Photograph: [reach(0.9)], // the camera is at the eye; the picture is taken at 1.95
-  Grind: [strike(1.5), strike(2.98)], // the pestle comes down
+  Grind: [strike(1.48), strike(2.98)], // the pestle comes down
   Drum: [strike(0.2), strike(1.4), strike(2.2)], // the three hard beats of the round
   Binoculars: [reach(0.95)], // the glasses are at the eyes: what they show begins here, and ends at 4.4
   ReadCompass: [reach(0.7)],
@@ -730,7 +730,7 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   Spyglass: [reach(1.0)], // the glass is at the eye: what it shows begins here, and ends when the head comes off it at 4.5
   Slice: [strike(0.3, 0.66, 1.02, 1.38, 1.74)], // the knife through to the board
   Hoe: [strike(0.97)], // the blade on its way into the ground, at its fastest
-  Mow: [strike(0.7)],
+  Mow: [strike(0.66)],
   Reap: [strike(1.2)], // the blade through the stalks // the blade through the grass at its fastest
   Saw: [strike(0.15, 0.9)], // each stroke at its fastest through the wood
   Sweep: [mark('strike', 'LeftHand')(0.4, 1.7)], // the broom at its fastest across the floor, where the dust flies
@@ -1099,30 +1099,6 @@ function eyeAt(frame: Frame, rig: Rig, side: 'L' | 'R', eye: Vector3, at: Vector
   return at.add(_y.copy(eye).sub(rig.joints.Head).setX(side === 'L' ? eye.x : -eye.x).multiplyScalar(rig.K).applyQuaternion(_qe));
 }
 
-/** The grip's turn (in the character's space) that points a held thing the way the clip asks, from the way the hand holds it by itself. `eye`: the way from the grip to the eye on its side. */
-/** `other` is the way to the other hand; `eye` the way to the eye on the hand's side and how far it is, in metres. */
-function aimGrip(aim: GripAim, held: Quaternion, other: Vector3, side: 'L' | 'R', eye: Vector3 | null = null): Quaternion {
-  // (on the flat of the hand a thing is a quarter turn round from how a fist has it: its face where the palm faces)
-  const nat = aim.flat ? held.clone().multiply(_q.setFromAxisAngle(_y.set(0, 1, 0), (side === 'L' ? -1 : 1) * (Math.PI / 2) * clamp(aim.flat, 0, 1))) : held;
-  const turned = (to: Vector3 | null): Quaternion => {
-    const dir = (v: GripAim['up']) => (v === undefined ? null : v === 'eye' || v === 'mouth' ? (to ? (aim.free ? to.clone().normalize().lerp(_z.set(...aim.free).normalize(), clamp(aim.freed ?? 0, 0, 1)).normalize() : to.clone().normalize()) : null) : v === 'other' ? (aim.free ? other.clone().lerp(_z.set(...aim.free).normalize(), clamp(aim.freed ?? 0, 0, 1)).normalize() : other.clone()) : new Vector3(...v).normalize());
-    const up = dir(aim.up);
-    const fwd = dir(aim.fwd);
-    const q = nat.clone();
-    if (up && fwd) {
-      if (aim.lead === 'fwd') up.addScaledVector(fwd, -up.dot(fwd)).normalize();
-      else fwd.addScaledVector(up, -fwd.dot(up)).normalize();
-      q.setFromRotationMatrix(_m.makeBasis(_y.crossVectors(up, fwd), up, fwd));
-    } else if (up) q.setFromUnitVectors(_y.set(0, 1, 0).applyQuaternion(nat), up).multiply(nat);
-    else if (fwd) q.setFromUnitVectors(_z.set(0, 0, 1).applyQuaternion(nat), fwd).multiply(nat);
-    return q;
-  };
-  let q = turned(eye);
-  // a dial over the fist: it is the dial that faces the eye, and where the dial is depends on how the thing is turned
-  if (eye && aim.face) for (let i = 0; i < 4; i++) q = turned(new Vector3(...aim.face).applyQuaternion(q).negate().add(eye));
-  return nat.clone().slerp(q, clamp(aim.mix ?? 1, 0, 1));
-}
-
 /**
  * A left-hander does these the other way round: the clips drawn with something in a hand or taken from the body, and
  * the fight. The rest are the same for everyone (a handshake is with the right hand, a turn to the left goes left).
@@ -1291,6 +1267,7 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
   // a clip that draws or puts away is baked for the place this outfit keeps the thing, or where one is usually kept
   const use = carry ? clipCarry(carry, rig, kept) : null;
   const solver = new Solver(rig, name !== 'TPose', use ? { kept: use.kept, grips: rest, under: swept ? underTails(use.kept.id) : undefined } : null);
+  for (const h of ['L', 'R'] as const) solver.holds[mirror ? (h === 'L' ? 'R' : 'L') : h] = def.hands?.[h]?.grip === 'handle';
   const swing = hipSwing(def, rig, kept);
   const grips: Record<'L' | 'R', Quaternion[]> = { L: [], R: [] };
   const hq = { L: new Quaternion(), R: new Quaternion() };
@@ -1313,10 +1290,13 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
   const as = (h: Hand): Hand => (mirror ? (h === 'L' ? 'R' : 'L') : h), acts = aid && actingHand(name, rig);
   let eyes: Vector3 | undefined, lips: Vector3 | undefined;
   const aided = aid && aidLayer(def, rig, aid, { name, frames: n, pose, write, idle: () => write(0, DEFS.Idle, HANDS.Idle, false), solve: () => solver.solve(pose), hand, acts: acts && as(acts), uses: !!aid && !!def.hands?.[as(aid.hand)] });
+  // (a hand comes round to its thing over a few frames, `Solver.step`: a loop is run in from its last frames, and ends as it begins)
+  solver.step = dt;
+  if (def.loop && (solver.holds.L || solver.holds.R)) for (let i = Math.max(0, n - 10); i < n - 1; i++) write(i), solver.solve(pose);
   for (let i = 0; i < n; i++) {
     write(i);
     aided?.(i);
-    const frame = solver.solve(pose);
+    const frame = def.loop && i === n - 1 && i > 0 && (solver.holds.L || solver.holds.R) && !aided ? { ...frames[0], q: frames[0].q.map((q) => q.clone()), hips: frames[0].hips.clone() } : solver.solve(pose);
     frames.push(frame);
     if (!pose.grips.L && !pose.grips.R) continue;
     for (const side of ['L', 'R'] as const) gripAt(frame, rig, side, rest[side].position, hq[side], at[side]);

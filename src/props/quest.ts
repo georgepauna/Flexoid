@@ -290,10 +290,10 @@ reg({
       cyl(m('glass'), xf([ex, E - 0.003, 0]), 0.012, 0.012, 0.002, sk, 10);
     }
     // the bridge between the two, the hinge pin through it and the wheel that focuses them
-    // (on the side that is up when they are at the eyes: -Z)
-    box(m('main'), xf([W / 2, -0.03, -0.004]), [W - 0.05, 0.02, 0.012], sk);
-    cyl(m('trim'), xf([W / 2, -0.02, -0.006]), 0.006, 0.006, 0.07, sk, 8);
-    cyl(m('trim'), xf([W / 2, 0.022, -0.006]), 0.011, 0.011, 0.014, sk, 10);
+    // (on the side that is up when they are at the eyes, the other barrel to the left: +Z)
+    box(m('main'), xf([W / 2, -0.03, 0.004]), [W - 0.05, 0.02, 0.012], sk);
+    cyl(m('trim'), xf([W / 2, -0.02, 0.006]), 0.006, 0.006, 0.07, sk, 8);
+    cyl(m('trim'), xf([W / 2, 0.022, 0.006]), 0.011, 0.011, 0.014, sk, 10);
   },
 });
 

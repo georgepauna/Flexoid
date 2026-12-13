@@ -26,7 +26,8 @@ describe('animation', () => {
         }
       }
     }
-  });
+    // (every clip of every body, each hand turned to its thing: with the other files running beside it this is over a minute)
+  }, 120000);
 
   it('files every clip in a group and has the staples games ask for', () => {
     for (const name of Flexoid.animations) expect(CLIP_GROUPS, name).toContain(CLIP_INFO[name].group);
@@ -1561,7 +1562,9 @@ describe('things in hands', () => {
       expect(dig.at.y + dig.z.y, what('Dig')).toBeLessThan(0.15);
       expect(gripAt(f, 'R', 'Drink', 0).y.y, what('Drink')).toBeGreaterThan(0.99);
       expect(gripAt(f, 'R', 'Drink', 1.3).y.z, what('Drink')).toBeLessThan(-0.5);
-      // and back to rest when a clip that does not turn it takes over
+      // and back to rest when a clip that does not turn it takes over (a blade still in its scabbard lies as the scabbard
+      // does, whatever the hand: where a hand can come round to its thing it does, and the grip is left hardly turned)
+      gripAt(f, 'R', 'DrawSword', 0);
       const rest = new Quaternion().copy(f.grips.R.quaternion);
       f.stop();
       f.play('Idle', { fade: 0 });

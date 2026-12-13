@@ -17,7 +17,7 @@ import { shadeFrom, shadeOcclusion } from './core/occlusion';
 import { actingHand, bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipMark, ClipName, hangs, isHanded, itemHand, marksPassed, mouthHand, placesOf, swings, Workplace } from './anim/clips';
 import { gestureBones, GestureOptions, Gestures, halvesOf } from './anim/layer';
 import { ClipSource, fitClip, Stance, stanceOf } from './anim/fit';
-import { closedHand, Fist, fistOn, Girth, girthIn, girthOf, GRIP_NAMES, gripFrame, Hand, HandGrip, handSize, hangPlumb, HoldOptions, pinchedHand, plumb } from './hold';
+import { closedHand, Fist, HANG_CANT, fistOn, Girth, girthIn, girthOf, GRIP_NAMES, gripFrame, Hand, HandGrip, handSize, hangPlumb, HoldOptions, levelBar, Levelled, pinchedHand, plumb, undoLevel } from './hold';
 import { getProp, makeProp, PropId, propFingers, propSpots } from './props';
 import { graspsFor, Grip, gripOn } from './handling';
 import { clamp, smoothstep } from './core/math';
@@ -82,6 +82,8 @@ interface Held {
   /** In a fist closed to its own thickness (`fistOn`): the girth, and the fist of this body on it. */
   girth: Girth | null;
   fist: Fist | null;
+  /** The forearm turned for the bail of a thing that hangs (`levelBar`). */
+  level?: Levelled;
   at: Vector3;
   turn: Quaternion;
   into: { t: number; len: number; at: Vector3; turn: Quaternion } | null;
@@ -981,8 +983,10 @@ export class Flexoid {
       h.turn.premultiply(back);
     }
     const k = h.into ? smoothstep(0, 1, h.into.t / h.into.len) : 1, at = h.free?.at ?? h.object.position, turn = h.free?.turn ?? h.object.quaternion;
-    // (what hangs from the hand, a pail by its bail, hangs straight down from it whatever the arm and the trunk have just done)
-    const to = h.hangs ? plumb(node, h.turn, _plumb) : h.turn;
+    // (what hangs from the hand, a pail by its bail, hangs straight down from it whatever the arm and the trunk have just done,
+    // and the forearm is turned to have the bar level in the fist)
+    if (h.hangs) h.level = levelBar(this.bones[hand === 'L' ? 'LeftLowerArm' : 'RightLowerArm'], this.bones[hand === 'L' ? 'LeftHand' : 'RightHand'], node, hand === 'R', h.level ?? null, k);
+    const to = h.hangs ? plumb(node, h.turn, _plumb, HANG_CANT) : h.turn;
     if (h.into) at.lerpVectors(h.into.at, h.at, k), turn.slerpQuaternions(h.into.turn, to, k);
     else at.copy(h.at), turn.copy(to);
   }
@@ -998,6 +1002,7 @@ export class Flexoid {
     if (!h) return null;
     if (ease > 0 && h.fingers) this.loose[hand] = { fingers: h.fingers, w: 1, rate: 1 / ease };
     else h.fingers?.release();
+    if (h.level) undoLevel(this.bones[hand === 'L' ? 'LeftLowerArm' : 'RightLowerArm'], this.bones[hand === 'L' ? 'LeftHand' : 'RightHand'], h.level);
     // (one the scene has taken out of the hand meanwhile stays where the scene put it)
     if (!h.free && h.object.parent === this.grips[hand]) h.from ? h.from.attach(h.object) : h.object.removeFromParent();
     delete this.held[hand];

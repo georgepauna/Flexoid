@@ -1,4 +1,4 @@
-import { Quaternion, Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3 } from 'three';
 import { wristStrain, anklePoint, ankleTurn, ANKLE_TURN, forearmTurn, hipRoll, shoulderWrung, clampFoot, clampForearm, clampNeck, clampShoulder, clampSpine, eased, leastReach, limiting, rangeOf } from './limits';
 import { BONE_DEFS, BONE_NAMES, BONE_PARENT, BoneName, FINGERS } from '../core/bones';
 import type { Aside, Kept } from '../carry';
@@ -283,8 +283,9 @@ export class Pose {
 
   /**
    * Which way the thing in a hand points, for a clip drawn for a tool or a weapon: the arms are placed by
-   * their hands and the wrist does not know what it holds, so the grip point turns in the hand instead.
-   * It moves no bone: the clip is the same with empty hands.
+   * their hands and the wrist does not know what it holds. The hand that has the thing in its fist is turned to
+   * it by the solver, forearm and wrist as far as they go (`Solver.holds`), with the grip point where it was;
+   * what is left over is the grip point's turn in the hand.
    */
   grip(side: 'L' | 'R', aim: GripAim): this {
     this.grips[side] = aim;
@@ -398,6 +399,20 @@ const ELBOW: readonly number[] = [0.35, -1, -0.3];
 /** How far the forearm turns, and the wrist bends, to lay a hand along a handle (radians). */
 const ROLL = 2;
 /** How often a hand that cannot turn far enough to stand its thing on a spot is moved towards where it can (`Reach.plant`), and how far each time (reference metres). */
+/** How far the grip point may come off its place when a hand is turned to the thing it has (`Solver.holds`), reference metres. */
+const LAY_OFF = 0.004;
+/** The least bend such a turn leaves an elbow that had as much (radians). */
+const LAY_BENT = 0.45;
+/** The most the upper arm is turned for it (radians): the hand is turned to the thing, the arm is not swung round for the hand. */
+const LAY_ARM = 0.7;
+/** And the furthest the wrist is moved for it, round the grip point that stays (reference metres). */
+const LAY_WRIST = 0.09;
+/** How far the forearm's share of a turn may be moved to ease the wrist of a hand that is turned to its thing (radians). */
+const LAY_SHARE = 0.5;
+/** The turn up to which a hand follows the thing it has all the way, and the turn from which it does not follow at all (radians). */
+const LAY_MOST = [140 * DEG, 175 * DEG];
+/** How fast a hand comes round to the thing it has (radians a second). */
+const LAY_RATE = 480 * DEG;
 const PLANT_PASSES = 6, PLANT_STEP = 0.04;
 const WRIST = 1.2;
 /** A thumb opposed all the way: degrees its first bone swings under the palm, stands out from it at a span of 1 and turns about itself, and how much less of its own curl that bone then has. */
@@ -460,6 +475,34 @@ export function basisQuat(x: Vector3, y: Vector3, z: Vector3): Quaternion {
   return q.normalize();
 }
 
+const _m = new Matrix4();
+/** The grip's turn (in the character's space) that points a held thing the way the clip asks, from the way the hand holds it by itself. `eye`: the way from the grip to the eye on its side. */
+/** `other` is the way to the other hand; `eye` the way to the eye on the hand's side and how far it is, in metres. */
+export function aimGrip(aim: GripAim, held: Quaternion, other: Vector3, side: 'L' | 'R', eye: Vector3 | null = null): Quaternion {
+  // (on the flat of the hand a thing is a quarter turn round from how a fist has it: its face where the palm faces)
+  const nat = aim.flat ? held.clone().multiply(_q.setFromAxisAngle(_y.set(0, 1, 0), (side === 'L' ? -1 : 1) * (Math.PI / 2) * clamp(aim.flat, 0, 1))) : held;
+  const turned = (to: Vector3 | null): Quaternion => {
+    const dir = (v: GripAim['up']) => (v === undefined ? null : v === 'eye' || v === 'mouth' ? (to ? (aim.free ? to.clone().normalize().lerp(_z.set(...aim.free).normalize(), clamp(aim.freed ?? 0, 0, 1)).normalize() : to.clone().normalize()) : null) : v === 'other' ? (aim.free ? other.clone().lerp(_z.set(...aim.free).normalize(), clamp(aim.freed ?? 0, 0, 1)).normalize() : other.clone()) : new Vector3(...v).normalize());
+    const up = dir(aim.up);
+    const fwd = dir(aim.fwd);
+    const q = nat.clone();
+    if (up && fwd) {
+      if (aim.lead === 'fwd') up.addScaledVector(fwd, -up.dot(fwd)).normalize();
+      else fwd.addScaledVector(up, -fwd.dot(up)).normalize();
+      q.setFromRotationMatrix(_m.makeBasis(_y.crossVectors(up, fwd), up, fwd));
+    } else if (up) q.setFromUnitVectors(_y.set(0, 1, 0).applyQuaternion(nat), up).multiply(nat);
+    else if (fwd) q.setFromUnitVectors(_z.set(0, 0, 1).applyQuaternion(nat), fwd).multiply(nat);
+    return q;
+  };
+  let q = turned(eye);
+  // a dial over the fist: it is the dial that faces the eye, and where the dial is depends on how the thing is turned
+  // (only what the dial is off to the side of the line that is turned to the eye is taken from the way there: how far along that line it is
+  // changes nothing of where the line points, and taken off as well it leaves next to nothing to aim by where the dial is at the eye)
+  const yEye = aim.up === 'eye' || aim.up === 'mouth';
+  if (eye && aim.face) for (let i = 0; i < 6; i++) q = turned(new Vector3(aim.face[0], yEye ? 0 : aim.face[1], yEye ? aim.face[2] : 0).applyQuaternion(q).negate().add(eye));
+  return nat.clone().slerp(q, clamp(aim.mix ?? 1, 0, 1));
+}
+
 /** Turns Pose controls into bone rotations for one specific skeleton. */
 export class Solver {
   private K: number;
@@ -470,6 +513,18 @@ export class Solver {
   private lips: Vector3;
   private toesY: number;
   private stoop: number;
+  /**
+   * The hands that have a thing in a fist in the clip being solved. Where the clip says which way that thing points
+   * (`Pose.grip`), such a hand is turned to it: the forearm and the wrist lay the fist along the handle as far as
+   * each goes, the grip point staying where it was, and only what a body cannot do is left for the thing to be
+   * turned in the fist.
+   */
+  holds: Record<'L' | 'R', boolean> = { L: false, R: false };
+  /** With `holds`: the time from one solved frame to the next, in seconds: a hand is turned to its thing no faster than a wrist turns. 0: each frame by itself. */
+  step = 0;
+  private laid: Record<'L' | 'R', Quaternion | null> = { L: null, R: null };
+  /** No frame solved yet: the first has its hands on their things outright. */
+  private fresh = true;
 
   /**
    * `posture: false` leaves out the body's stoop: the T-pose is the same for everyone. `carry` is the place on the
@@ -670,10 +725,19 @@ export class Solver {
 
     // arms sent to a point: two-bone IK from the shoulder to the wrist
     const took = { L: false, R: false };
+    const lays: (() => void)[] = [];
+    // an arm as it is posed by now: its joints and its grip point
+    const armAt = (side: 'L' | 'R') => {
+      const P = side === 'L' ? 'Left' : 'Right', q = (bone: string) => p.q[(P + bone) as BoneName], off = (bone: string) => this.off[(P + bone) as BoneName];
+      const shoulderW = chestQ.clone().multiply(q('Shoulder'));
+      const root = chestP.clone().add(_v.copy(off('Shoulder')).applyQuaternion(chestQ)).add(_v.copy(off('UpperArm')).applyQuaternion(shoulderW));
+      const upperW = shoulderW.clone().multiply(q('UpperArm')), lowerW = upperW.clone().multiply(q('LowerArm')), handW = lowerW.clone().multiply(q('Hand'));
+      const elbow = root.clone().add(_v.copy(off('LowerArm')).applyQuaternion(upperW)), wrist = elbow.clone().add(_v.copy(off('Hand')).applyQuaternion(lowerW));
+      return { root, elbow, wrist, handW, grip: wrist.clone().add(_v.copy(this.handPoint(side, false)).applyQuaternion(handW)) };
+    };
     for (const side of ['L', 'R'] as const) {
       const first = side === 'L' ? p.reachL : p.reachR;
       const list = (first ? [first, ...p.over[side]] : p.over[side]).filter((r) => (r.mix ?? 1) > 0);
-      if (!list.length) continue;
       const s = side === 'L' ? 1 : -1;
       const P = side === 'L' ? 'Left' : 'Right';
       const posed = p.q[(P + 'Hand') as BoneName].clone(); // the wrist as `arm` gave it
@@ -925,6 +989,80 @@ export class Solver {
         p.q[(P + 'LowerArm') as BoneName].slerp(ql, mix);
         p.q[(P + 'Hand') as BoneName].slerp(qh, mix);
       };
+      // a hand with a thing the clip aims is turned to it, once both arms are where the clip has them (`holds`)
+      // (not one that has the thing on its flat: there the clip has laid the palm under it)
+      if (this.holds[side] && ((p.grips[side] && !p.grips[side]!.flat) || this.laid[side]))
+        lays.push(() => {
+          const was = this.laid[side];
+          this.laid[side] = null;
+          if (took[side]) return;
+          const aim = (p.grips[side] && !p.grips[side]!.flat ? p.grips[side] : null) ?? { mix: 0 }, local = this.handPoint(side, false), turn = this.points[side]!.turn;
+          const now = armAt(side), other = armAt(side === 'L' ? 'R' : 'L').grip.sub(now.grip).normalize();
+          const to = aim.up === 'eye' || aim.fwd === 'eye' || aim.up === 'mouth' || aim.fwd === 'mouth' ? new Vector3() : null;
+          if (to) {
+            const neckW = chestQ.clone().multiply(p.q.Neck), headW = neckW.clone().multiply(p.q.Head);
+            const at = aim.up === 'eye' || aim.fwd === 'eye' ? to.copy(this.eye).setX(this.eye.x * s) : to.copy(this.lips);
+            at.applyQuaternion(headW).add(chestP).add(_v.copy(this.off.Neck).applyQuaternion(chestQ)).add(_v.copy(this.off.Head).applyQuaternion(neckW)).sub(now.grip).multiplyScalar(this.K);
+          }
+          // the hand that has the thing as the clip wants it, in the fist or on the flat of the hand
+          const want = aimGrip(aim, now.handW.clone().multiply(turn), other, side, to);
+          if (aim.flat) want.multiply(_q.setFromAxisAngle(AY, s * (Math.PI / 2) * clamp(aim.flat, 0, 1)));
+          want.multiply(_q.copy(turn).invert());
+          // a turn a hand can make is made whole; one it cannot (half way round and more: a blade swung back over the shoulder,
+          // a thing still in what keeps it) is left to the fist, and between the two it is shared, so that nothing jumps
+          const far = now.handW.angleTo(want);
+          // (and on an arm that is nearly straight the hand is left as it is: see `LAY_BENT`)
+          const bent = now.elbow.clone().sub(now.root).angleTo(now.wrist.clone().sub(now.elbow));
+          want.copy(now.handW.clone().slerp(want, (1 - clamp(aim.stowed ?? 0, 0, 1)) * (1 - smoothstep(LAY_MOST[0], LAY_MOST[1], far)) * smoothstep(LAY_BENT * 0.6, LAY_BENT * 1.4, bent)));
+          // the elbow stays on the side it is
+          const e = now.elbow.clone().sub(now.root).applyQuaternion(chestQ.clone().invert());
+          const pole = [e.x * s, e.y, e.z];
+          const handInv = now.handW.clone().invert(), lowerNow = now.handW.clone().multiply(_q.copy(p.q[(P + 'Hand') as BoneName]).invert()), lowerInv = lowerNow.clone().invert();
+          const upperNow = shoulderW.clone().multiply(p.q[(P + 'UpperArm') as BoneName]);
+          const lie = (to: Quaternion, k: number) => {
+            const hand = now.handW.clone().slerp(to, k), handW = hand.clone(), ql = new Quaternion(), qh = new Quaternion();
+            // (the forearm's turn goes on from the one it has by what the hand is turned about it: worked out afresh it would
+            // come out the other way round where the hand is half a turn from the forearm)
+            const more = lowerInv.clone().multiply(hand).multiply(handInv).multiply(lowerNow);
+            const near = 2 * forearmTurn(p.q[(P + 'LowerArm') as BoneName]) * DEG + 2 * Math.atan2(more.x * Math.sign(more.w || 1), Math.abs(more.w));
+            let got!: ReturnType<typeof bend>, over = false;
+            for (let i = 0; i < 4; i++) {
+              got = bend(now.grip.clone().sub(_v.copy(local).applyQuaternion(handW)), pole);
+              // (the hand's turn about the forearm as the arm is bent now, on the side of the whole turn that `near` is)
+              const rel = got.upperW.clone().multiply(_q.setFromAxisAngle(AY, -s * got.flex)).invert().multiply(hand), turn = 2 * Math.atan2(rel.x, rel.w);
+              const roll = clamp(turn + 2 * Math.PI * Math.round((near - turn) / (2 * Math.PI)), -ROLL, ROLL), part = shared(got, hand, roll);
+              ql.copy(part.ql), qh.copy(part.qh);
+              // (a wrist eased by turning the forearm a long way round under the hand is another hold of the thing, not this one come further)
+              over = limiting.on && (clampForearm(side === 'R', ql, qh, true, 0) || Math.abs(2 * forearmTurn(part.ql) * DEG - roll) > LAY_SHARE);
+              handW.copy(got.upperW).multiply(ql).multiply(qh);
+            }
+            // (nor is the arm drawn out straight for it: a straight arm has no side for its elbow, and turns over at a touch)
+            return { got, ql, qh, handW, over: over || got.flex < Math.min(bent, LAY_BENT) - 0.01 || got.upperW.angleTo(upperNow) > LAY_ARM || got.wrist.distanceTo(now.wrist) > LAY_WRIST || got.wrist.clone().add(_v.copy(local).applyQuaternion(handW)).distanceTo(now.grip) > LAY_OFF };
+          };
+          // and no faster than a wrist turns: the clip may flick the thing round in a frame, the hand comes after it
+          // (the turn it is given, in the forearm's own frame, from the one it was given the frame before)
+          const given = lowerInv.clone().multiply(want).multiply(handInv).multiply(lowerNow);
+          if (this.step > 0 && !this.fresh) {
+            const from = was ?? new Quaternion(), gap = from.angleTo(given);
+            given.copy(from.slerp(given, Math.min(1, (LAY_RATE * this.step) / Math.max(gap, 1e-6))));
+          }
+          // as far as a forearm turns and a wrist bends, and as leaves the thing where it is (an arm at its length cannot
+          // bring the wrist round): what is past that is not held at the end of the range, it is left to the fist
+          const held = (j: number) => lie(lowerNow.clone().multiply(_q2.identity().slerp(given, j)).multiply(lowerInv).multiply(now.handW), 1);
+          let laid = held(1);
+          if (laid.over) {
+            let j = 0;
+            for (let i = 0, hi = 1; i < 8; i++) held((j + hi) / 2).over ? (hi = (j + hi) / 2) : (j = (j + hi) / 2);
+            given.copy(new Quaternion().slerp(given, j));
+            laid = held(1);
+          }
+          if ((globalThis as any).LAYDBG) console.log(side, 'far', (far / DEG).toFixed(0), 'bent', (bent / DEG).toFixed(0), 'given', (2 * Math.acos(Math.min(1, Math.abs(given.w))) / DEG).toFixed(0), 'over', laid.over, 'flex', (laid.got.flex / DEG).toFixed(0), 'up', (laid.got.upperW.angleTo(upperNow) / DEG).toFixed(0), 'wrist', (laid.got.wrist.distanceTo(now.wrist) * 100).toFixed(1));
+          if (2 * Math.acos(Math.min(1, Math.abs(given.w))) < 0.01) return;
+          this.laid[side] = given.clone();
+          set(laid.got.upperW, laid.ql, laid.qh, 1);
+          took[side] = true;
+        });
+      if (!list.length) continue;
       if (list.length === 1 && list[0].plant) {
         const { got, handW, roll } = planting(list[0]);
         const { ql, qh } = shared(got, handW, roll);
@@ -987,6 +1125,8 @@ export class Solver {
       if (strain > 0) clampForearm(side === 'R', ql, qh);
       set(got.upperW, ql, qh, weight);
     }
+    for (const lay of lays) lay();
+    this.fresh = false;
     this.apart(p, chestQ, chestP);
     if (limiting.on)
       for (const [P, side, right] of [['Left', 'L', false], ['Right', 'R', true]] as const) {

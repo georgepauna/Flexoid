@@ -3,6 +3,7 @@ import { BONE_INDEX, BoneName, FINGERS, PHALANGES } from './core/bones';
 import { DEG, smoothstep } from './core/math';
 import { Rig } from './core/rig';
 import { Pose, Solver } from './anim/pose';
+import { clampForearm } from './anim/limits';
 
 /**
  * Things in hands. Each hand carries a grip point, an empty node named
@@ -341,18 +342,76 @@ export interface HoldOptions {
  */
 export const SLUNG = 19 * DEG;
 
-const _down = new Vector3(0, -1, 0), _hz = new Vector3(), _hw = new Quaternion(), _hr = new Quaternion(), _none = new Quaternion();
+const _down = new Vector3(0, -1, 0), _hz = new Vector3(), _hy = new Vector3(), _hd = new Vector3(), _hw = new Quaternion(), _hr = new Quaternion(), _none = new Quaternion();
+
+/** How far the grip of a bail cants in the fist that has it: past this the thing does not hang plumb, it is held out. */
+export const HANG_CANT = 32 * DEG;
 
 /**
- * How a thing that hangs from `node` (a grip point) is turned in it so that its +Z is straight down: by the shortest
- * way from how the hand has it otherwise (`rest`), written to `out`. The bones must be posed.
+ * How a thing that hangs from `node` (a grip point) is turned in it so that its +Z is down, written to `out`: from how
+ * the hand has it otherwise (`rest`). In a fist (`cant` given) it turns about its own handle (its Y), which is what a
+ * bail does in a hand, and the handle cants in the fist by no more than `cant` for the rest: it stays in the hollow of
+ * the hand and does not come to lie across the fingers. With none it turns the shortest way to plumb, as a hoop over a
+ * forearm does. The bones must be posed.
  */
-export function plumb(node: Object3D, rest: Quaternion, out: Quaternion): Quaternion {
+export function plumb(node: Object3D, rest: Quaternion, out: Quaternion, cant = Infinity): Quaternion {
   node.updateWorldMatrix(true, false);
   node.getWorldQuaternion(_hw);
   out.copy(_hw).multiply(rest);
-  _hr.setFromUnitVectors(_hz.set(0, 0, 1).applyQuaternion(out), _down);
-  return out.premultiply(_hr).premultiply(_hw.invert());
+  if (cant < Infinity) {
+    // about the handle first: its +Z as near down as that gets it
+    _hy.set(0, 1, 0).applyQuaternion(out);
+    _hd.copy(_down).addScaledVector(_hy, -_down.dot(_hy));
+    if (_hd.lengthSq() > 1e-8) out.premultiply(_hr.setFromUnitVectors(_hz.set(0, 0, 1).applyQuaternion(out), _hd.normalize()));
+  }
+  _hz.set(0, 0, 1).applyQuaternion(out);
+  const left = _hz.angleTo(_down);
+  if (left > 1e-5) out.premultiply(_hr.setFromAxisAngle(_hd.crossVectors(_hz, _down).normalize(), Math.min(left, cant)));
+  return out.premultiply(_hw.invert());
+}
+
+/** How far off level the bar of a bail may lie in a fist before the forearm is turned for it (`levelBar`). */
+export const HANG_LEVEL = 12 * DEG;
+/** A forearm turned for the bail in its fist: what was written to its two bones, and what they were before. */
+export interface Levelled { lower: Quaternion; hand: Quaternion; lowerWas: Quaternion; handWas: Quaternion }
+const _la = new Vector3(), _ly = new Vector3(), _lc = new Vector3(), _lq = new Quaternion(), _lx = new Vector3(1, 0, 0);
+/**
+ * The hand that has a thing by its bail holds the bar level, as a hand does: a lantern held up is held palm down.
+ * The forearm is turned about itself (its bone and the hand's, half each, as far as a forearm turns) until the
+ * fist's own line is within `HANG_LEVEL` of level; the thing then hangs plumb from it (`hangPlumb`). Call it every
+ * frame after the bones are posed and before `hangPlumb`, with what it returned the last time: `Flexoid` does, for
+ * what it holds with `hangs`. `k`: 0..1, how far (a thing on its way into the hand). `undo` puts the bones back.
+ */
+export function levelBar(lower: Object3D, hand: Object3D, grip: Object3D, right: boolean, last: Levelled | null = null, k = 1): Levelled {
+  // (a mixer writes a bone only when its value changes: what is still as this left it is put back first)
+  undoLevel(lower, hand, last);
+  const s = last ?? { lower: new Quaternion(), hand: new Quaternion(), lowerWas: new Quaternion(), handWas: new Quaternion() };
+  s.lowerWas.copy(lower.quaternion), s.handWas.copy(hand.quaternion);
+  grip.updateWorldMatrix(true, false);
+  _la.setFromMatrixColumn(lower.matrixWorld, 0).normalize();
+  _ly.setFromMatrixColumn(grip.matrixWorld, 1).normalize();
+  // how high the bar's one end is over the other as the forearm turns: c + A cos(turn - at)
+  const along = _ly.dot(_la), c = along * _la.y, p = _ly.y - c, q = _lc.crossVectors(_la, _ly).y, A = Math.hypot(p, q), at = Math.atan2(q, p), most = Math.sin(HANG_LEVEL);
+  let turn = 0;
+  if (Math.abs(_ly.y) > most && A > 1e-5) {
+    const r = (Math.sign(_ly.y) * most - c) / A, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+    if (Math.abs(r) <= 1) {
+      const a = wrap(at + Math.acos(r)), b = wrap(at - Math.acos(r));
+      turn = Math.abs(a) < Math.abs(b) ? a : b;
+    } else turn = wrap(r > 1 ? at : at + Math.PI);
+  }
+  if (turn * k !== 0) {
+    _lq.setFromAxisAngle(_lx, (turn * k) / 2);
+    lower.quaternion.multiply(_lq);
+    hand.quaternion.premultiply(_lq);
+    clampForearm(right, lower.quaternion, hand.quaternion, true, 0);
+  }
+  s.lower.copy(lower.quaternion), s.hand.copy(hand.quaternion);
+  return s;
+}
+/** The two bones of a forearm as they were before `levelBar` turned them, where nothing has posed them since. */
+export function undoLevel(lower: Object3D, hand: Object3D, last: Levelled | null): void {
+  if (last && lower.quaternion.equals(last.lower) && hand.quaternion.equals(last.hand)) lower.quaternion.copy(last.lowerWas), hand.quaternion.copy(last.handWas);
 }
 
 /**
@@ -364,6 +423,7 @@ export function plumb(node: Object3D, rest: Quaternion, out: Quaternion): Quater
 export function hangPlumb(object: Object3D, rest: Quaternion = _none, at?: readonly [number, number, number], spot?: readonly [number, number, number]): void {
   if (!object.parent) return;
   // (`rest` may be the caller's scratch: read before the thing's own turn is written)
-  plumb(object.parent, rest, object.quaternion);
+  // (in a fist the handle stays in the fist; over a bone it hangs free)
+  plumb(object.parent, rest, object.quaternion, at && spot ? Infinity : HANG_CANT);
   if (at && spot) object.position.set(...spot).applyQuaternion(object.quaternion).negate().add(_hz.set(...at));
 }

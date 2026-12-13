@@ -356,7 +356,7 @@ export const CHORES: Record<string, ClipDef> = {
     fn: (() => {
       // the blade goes round in an arc just over the ground, from the side the snath is held on across the front, the
       // whole trunk turning with it; then it is carried back a little higher, and half a step is taken
-      const round = curve([[0, 0], [0.12, 0.04], [0.5, 1], [0.6, 1.03], [1, 0]], true);
+      const round = curve([[0, 0], [0.12, 0.04], [0.46, 1], [0.58, 1.03], [1, 0]], true);
       const lift = curve([[0, 0.3], [0.1, 0], [0.5, 0], [0.7, 1], [0.9, 0.7], [1, 0.3]], true);
       return (p: Pose, _t: number, u: number) => {
         const k = round(u), a = lerp(-62, 48, k) * DEG; // from the right of the mower round to the left
@@ -1628,8 +1628,9 @@ export const CHORES: Record<string, ClipDef> = {
           p.reach(side, { at: [BINOCULARS.inset / p.size, 0, OUT / p.size], space: 'eye', point: 'grip', elbow: [1, -0.3 + 0.1 * arrive, 0.2], roll: 20, mix: v });
           p.fingers(side, 0.62).hand(side, 1, 0, 0.35);
         }
-        // (their +Z is down when they are level: that is what puts the other barrel, at their +X, to the left)
-        p.grip('R', { up: 'eye', face: BINOCULARS.face, fwd: [0, -1, 0], mix: smoothstep(0.2, 0.8, v) });
+        // (their +Z is up when they are level: that is what puts the other barrel, at their +X, before the left eye,
+        // and the knuckles of the fist over the barrel it is round)
+        p.grip('R', { up: 'eye', face: BINOCULARS.face, fwd: [0, 1, 0], mix: smoothstep(0.2, 0.8, v) });
       };
     })(),
   },
