@@ -123,6 +123,33 @@ function proneRifle(p: Pose, b: number, kick: number): void {
   p.foot('R', { x: -0.16, z: -0.58, y: 0.03, pitch: 132, yaw: 10, free: 1 });
 }
 
+/** Down from the standing aim to the lying one in 1.6 s (`t` in seconds); run backwards it is the way up again. */
+const dropProne = (() => {
+  // half way: caught on the forward hand, the body a low plank on that hand and the toes, the gun held clear of the dirt
+  const plank = (p: Pose): void => {
+    p.hips(0.02, -0.6, 0.3, 64, 0, 0);
+    p.spine(-8, -4, 0);
+    p.head(-34, 10, 0);
+    p.arm('L', { ...REST, shrug: 8 });
+    p.arm('R', { ...REST, shrug: 8 });
+    p.reach('L', { at: [0.2, 0.04, 0.98], space: 'world', elbow: [0.9, 0.1, -0.5] });
+    p.reach('R', { at: [0.15, 0.0, 0.26], space: 'body', elbow: [1, -0.6, -0.4] });
+    p.fingers('R', 0.9, 0.5).fingers('L', 0.1);
+    p.grip('R', { fwd: [0, 0.25, 1], up: [0, 1, 0], lead: 'fwd' });
+  };
+  return (p: Pose, t: number): void => {
+    // the gun comes out of the aim as the knees give; the left hand goes down ahead and takes the weight, the feet
+    // are shot back one after the other, and the body is let down behind the gun, the hand coming back to the fore-end
+    const down = smoothstep(0.08, 0.72, t), lie = smoothstep(0.78, 1.5, t);
+    rifle(p, 0, 0, smoothstep(0, 0.3, t) * 0.6);
+    mixPose(p, plank, down);
+    mixPose(p, (q) => proneRifle(q, 0, 0), lie);
+    const kR = smoothstep(0.22, 0.56, t), kL = smoothstep(0.44, 0.76, t), laid = smoothstep(0.95, 1.5, t);
+    p.foot('L', { x: lerp(0.06, 0.2, smoothstep(0.75, 1.3, t)), z: lerp(0.2, -0.56, kL), y: hopOver(kL, 0.05) + 0.03 * laid, pitch: lerp(lerp(0, 72, smoothstep(0.22, 0.6, t)), 132, laid), yaw: lerp(0, 14, kL), free: laid });
+    p.foot('R', { x: lerp(-0.08, -0.16, kR), z: lerp(-0.22, -0.58, kR), y: hopOver(kR, 0.05) + 0.03 * laid, pitch: lerp(lerp(10, 72, smoothstep(0.1, 0.5, t)), 132, laid), yaw: lerp(50, 10, kR), free: laid });
+  };
+})();
+
 export const COMBAT: Record<string, ClipDef> = {
   // ---- blades --------------------------------------------------------------------
 
@@ -717,30 +744,18 @@ export const COMBAT: Record<string, ClipDef> = {
     group: 'Ranged',
     duration: 1.6,
     loop: false,
+    fn: dropProne,
+  },
+
+  RiseProne: {
+    label: 'Up from prone, with a rifle',
+    group: 'Ranged',
+    duration: 1.9,
+    loop: false,
     fn: (() => {
-      // half way: caught on the forward hand, the body a low plank on that hand and the toes, the gun held clear of the dirt
-      const plank = (p: Pose): void => {
-        p.hips(0.02, -0.6, 0.3, 64, 0, 0);
-        p.spine(-8, -4, 0);
-        p.head(-34, 10, 0);
-        p.arm('L', { ...REST, shrug: 8 });
-        p.arm('R', { ...REST, shrug: 8 });
-        p.reach('L', { at: [0.2, 0.04, 0.98], space: 'world', elbow: [0.9, 0.1, -0.5] });
-        p.reach('R', { at: [0.15, 0.0, 0.26], space: 'body', elbow: [1, -0.6, -0.4] });
-        p.fingers('R', 0.9, 0.5).fingers('L', 0.1);
-        p.grip('R', { fwd: [0, 0.25, 1], up: [0, 1, 0], lead: 'fwd' });
-      };
-      return (p: Pose, t: number) => {
-        // the gun comes out of the aim as the knees give; the left hand goes down ahead and takes the weight, the feet
-        // are shot back one after the other, and the body is let down behind the gun, the hand coming back to the fore-end
-        const down = smoothstep(0.08, 0.72, t), lie = smoothstep(0.78, 1.5, t);
-        rifle(p, 0, 0, smoothstep(0, 0.3, t) * 0.6);
-        mixPose(p, plank, down);
-        mixPose(p, (q) => proneRifle(q, 0, 0), lie);
-        const kR = smoothstep(0.22, 0.56, t), kL = smoothstep(0.44, 0.76, t), laid = smoothstep(0.95, 1.5, t);
-        p.foot('L', { x: lerp(0.06, 0.2, smoothstep(0.75, 1.3, t)), z: lerp(0.2, -0.56, kL), y: hopOver(kL, 0.05) + 0.03 * laid, pitch: lerp(lerp(0, 72, smoothstep(0.22, 0.6, t)), 132, laid), yaw: lerp(0, 14, kL), free: laid });
-        p.foot('R', { x: lerp(-0.08, -0.16, kR), z: lerp(-0.22, -0.58, kR), y: hopOver(kR, 0.05) + 0.03 * laid, pitch: lerp(lerp(10, 72, smoothstep(0.1, 0.5, t)), 132, laid), yaw: lerp(50, 10, kR), free: laid });
-      };
+      // the same way back, slower where the body is pushed up off the ground: hand down, knees under, feet under, and up into the aim
+      const back = curve([[0, 1.6], [0.25, 1.45], [0.8, 0.85], [1.45, 0.25], [1.9, 0]]);
+      return (p: Pose, t: number) => dropProne(p, back(t));
     })(),
   },
 

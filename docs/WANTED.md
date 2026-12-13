@@ -332,3 +332,4 @@ Kept as a log, newest last; the ticks above say the same thing in place.
 - 2026-12-13: hair `nilewig` (`hair.ts`): a heavy wig of narrow braids cut level at the brows and the shoulders; the Scribe and the Dancer wear it. 543 parts.
 - 2026-12-13: top `bandages` and bottom `bandagelegs` (`medieval.ts`; `wound` draws the turns): linen wound round the body, the arms and the legs; preset `Mummy`. 545 parts, 233 presets.
 - 2026-12-13: clip `DropProne` (`combat.ts`, Ranged, 1.6 s): from the standing aim down onto the forward hand, the feet shot back one after the other, and let down behind the gun into `AimProne` (`mixPose` through a low plank). 333 clips. Ticks that were due: sari, veilturban, kaftan with salwar, bottle and glass.
+- 2026-12-13: clip `RiseProne` (`combat.ts`, Ranged, 1.9 s): `dropProne` run backwards on its own timing, slower where the body is pushed up: from `AimProne` up into the standing aim. 334 clips.

@@ -165,6 +165,7 @@ const ROWS: Record<ClipName, Row[]> = {
   FireRifle: shot(6),
   FireKneel: shot(6),
   FireProne: shot(8),
+  RiseProne: at(8, answer('Scared', 0.5), answer('Dodge', 0.6)),
   DropProne: at(8, answer('Duck', 0.4), answer('Hide', 0.4)),
   Summon: shot(4),
   // held at gunpoint
