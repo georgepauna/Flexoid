@@ -12,7 +12,7 @@ import * as B from './boots';
 import * as G from './glasses';
 import { fromFront, hairOffsetAt } from './hair';
 import { curve } from '../anim/pose';
-import { ball, lathe } from '../core/prims';
+import { ball, box, facing, lathe } from '../core/prims';
 import { dome, gapOf, lineOf, meridian, overTop } from './hats';
 
 const registerPart = themed('modern');
@@ -584,6 +584,69 @@ registerPart({
       sweep(c.m('trim'), [-1, 1].map((s) => q.p.clone().addScaledVector(q.n, 0.02).add(new Vector3(s * 0.05, 0.062, 0))), 0.005, hips, { cols: 4, caps: true });
     }
   },
+});
+
+const skiSpec = (c: Parameters<typeof seat>[0]): B.BootSpec => ({
+  off: 0.014,
+  top: Math.min(0.24, c.d.legL * 0.56),
+  sole: 0.03,
+  margin: 0.01,
+  lift: 0.002,
+  toe: 'cap',
+  throat: 0.02,
+  shaftOff: (k) => B.SHAFT + 0.007 + 0.003 * (1 - k),
+  crisp: 0.16,
+});
+registerPart({
+  id: 'skiboots',
+  slot: 'boots',
+  label: 'Ski boots',
+  about: 'Hard plastic shells to the middle of the shin over a padded liner, shut with buckles across the foot and the cuff and a broad strap at the top, on a flat sole with a ledge at toe and heel for a binding; skiers, mountain troops, and the walk they give a body.',
+  walks: ['traveller', 'performer', 'guard'],
+  themes: ['modern', 'scifi'],
+  tags: ['tall'],
+  channels: {
+    main: { label: 'Shell', color: '#d8dade', kind: 'plastic' },
+    cuff: { label: 'Cuff', color: '#c2352e', kind: 'plastic' },
+    liner: { label: 'Liner', color: '#22252b', kind: 'felt' },
+    strap: { label: 'Straps', color: '#1b1d22', kind: 'plastic' },
+    metal: { label: 'Buckles', color: '#b9bdc2', kind: 'metal' },
+    sole: { label: 'Sole', color: '#17181b', kind: 'rubber' },
+  },
+  build(c) {
+    const s = skiSpec(c);
+    c.sides((side, sgn) => {
+      const sh = B.shoe(c, side, sgn, s), { leg } = sh;
+      B.upper(sh, 'main', 19);
+      B.sole(sh, 'sole');
+      B.shaft(sh, 'main', 0, { cols: 14 });
+      // the cuff: a second shell over the shaft from the ankle up, and the liner standing out of it
+      B.shaftBand(sh, 'cuff', 0.045, s.top - 0.004, 0.003, 0.002, { steps: 8 });
+      B.shaftBand(sh, 'liner', s.top - 0.01, s.top + 0.022, -0.002, 0.007, { steps: 5 });
+      // a buckle: a strap a third of the way round and a lever plate on the outside
+      const plate = (p: Vector3, n: Vector3, sk: ReturnType<typeof skinAt>) => {
+        box(c.m('metal'), facing(p, n, [1, 1, 1]), [0.034, 0.015, 0.006], sk);
+      };
+      const P = new Vector3(), N = new Vector3();
+      for (const [i, h] of [0.085, s.top * 0.62].entries()) {
+        // (a torn boot has lost its top buckle)
+        if (c.torn && i === 1 && sgn > 0) continue;
+        B.shaftSeam(sh, 'strap', (f) => [h, sh.ang(lerp(-60, 70, f) * DEG)], 0.0052, 0.004, 10);
+        const t = leg.m('ankle', -h);
+        plate(B.onShaft(sh, t, sh.ang(25 * DEG), 0.0075, P, N).clone(), N, skinAt(leg, t));
+      }
+      // the broad strap round the top
+      B.shaftBand(sh, 'strap', s.top - 0.045, s.top - 0.014, 0.0052, 0.0016, { steps: 4 });
+      // two more across the foot
+      for (const [i, z] of [0.08, 0.118].entries()) {
+        if (c.ragged && i === 1 && sgn < 0) continue;
+        B.seam(sh, 'strap', (f) => [sh.fz(z), sh.ang(lerp(20, 150, f) * DEG)], 0.002, 0.004, 8);
+        B.onUpper(sh, sh.fz(z), sh.ang(42 * DEG), 0.0045, P, N);
+        box(c.m('metal'), facing(P.clone(), N, [1, 1, 1], Math.PI / 2), [0.03, 0.014, 0.006], skinAt(sh.foot, sh.fz(z)));
+      }
+    });
+  },
+  covers: (c) => B.bootCovers(c, skiSpec(c)),
 });
 
 registerPart({

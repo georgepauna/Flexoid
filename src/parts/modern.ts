@@ -4178,6 +4178,14 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     face: { lashes: 'full', brows: 'thin', mouth: 'smile' },
     parts: { hair: 'ponytail', hat: 'climbhelmet', top: { id: 'tank', colors: { main: '#3f8f8a' } }, bottom: { id: 'leggings', colors: { main: '#2b2e3a' } }, boots: { id: 'sneakers', colors: { main: '#c9c43a' } }, harness: 'climbharness', gloves: 'fingerless' },
   },
+  // first lift up, last lift down, and soup from a flask in between
+  Skier: {
+    features: 'round',
+    build: 'athletic',
+    colors: { skin: '#e8b99a', hair: '#c9a05a', eyes: '#4a6a8a' },
+    face: { brows: 'thin', mouth: 'smile' },
+    parts: { hair: 'short', hat: { id: 'beanie', colors: { main: '#c2352e', cuff: '#e8e4da' } }, glasses: { id: 'goggles', colors: { main: '#1b1d22', lens: '#d98a2b', pad: '#1b1d22' } }, top: { id: 'puffer', colors: { main: '#2f5fa8' } }, bottom: { id: 'cargo', colors: { main: '#22252b', pocket: '#2c3038' } }, boots: 'skiboots', gloves: { id: 'mittens', colors: { main: '#22252b' } } },
+  },
   // has a favourite graveyard, and opinions on the others
   Goth: {
     features: 'fine',
