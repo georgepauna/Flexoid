@@ -70,7 +70,7 @@ interface PanelOpts {
 }
 
 /** A hard panel on a tube: a flat face with bevelled edges that sink into whatever is under it. */
-function panel(c: Ctx, channel: string, tube: Tube | TubeName, t0: number, t1: number, th0: number, th1: number, base: number | Gap, o: PanelOpts = {}): void {
+export function panel(c: Ctx, channel: string, tube: Tube | TubeName, t0: number, t1: number, th0: number, th1: number, base: number | Gap, o: PanelOpts = {}): void {
   const tb = tubeOf(c, tube);
   const g = gapFn(base);
   const thick = o.thick ?? 0.005;
@@ -1105,14 +1105,14 @@ function faceOff(c: Ctx, span = 70, front?: number): (theta: number) => number {
 /** How far the tip of the nose stands out of the head tube. */
 const noseTip = (c: Ctx): number => noseAt(c, faceInfo(c).nose.y);
 /** A muzzle: room for the nose and lips inside a closed face. */
-function muzzle(c: Ctx, base: number, extra = 0.005): Gap {
+export function muzzle(c: Ctx, base: number, extra = 0.005): Gap {
   const head = c.t.head;
   const tip = noseTip(c) + extra * c.d.hs;
   const te = head.m('eyes');
   return (th, t) => base + tip * Math.pow(near(th, FRONT, 0.75), 0.8) * smoothstep(0, 0.14, t) * (1 - smoothstep(te - 0.02, te + 0.1, t));
 }
 /** A strap round the back of the head at head t, from `a0` degrees either side of the front, lying on the hair. */
-function headStrap(c: Ctx, channel: string, t: number, a0: number, halfW = 0.007): void {
+export function headStrap(c: Ctx, channel: string, t: number, a0: number, halfW = 0.007): void {
   const hs = c.d.hs;
   const pts: Vector3[] = [];
   for (let i = 0; i <= 26; i++) {

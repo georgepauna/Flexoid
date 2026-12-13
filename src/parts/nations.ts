@@ -7,7 +7,7 @@ import { themed } from './types';
 import { BACK, band, finer, FRONT, legCover, seat, seatCover, trouserLegs, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, skirt, skirtLines, SkirtOpts, strokes, topLayer, torsoEase, torsoStrokes, underBriefs, zig, underBriefsCovers } from './util';
 import { _n, armCover, bodice, bodyLines, bustLines, collarTrim, strapLine, Fit, fitted, fittedSleeves, Line, neckline, torsoCover, vneck } from './tops';
 import { bandFrame, brim, dome, gapOf, lineOf } from './hats';
-import { hangSkin, onHead, stand } from './hair';
+import { fromFront, hangSkin, onHead, stand } from './hair';
 import { belt, hipSkin, legGap, shinGap } from './gear';
 import { shoulderClear, topGap } from './capes';
 
@@ -17,6 +17,7 @@ import * as BT from './boots';
 import { coatCovers, longCoat } from './casual';
 import { buttonRow } from './modern';
 import { sinew } from './prehistoric';
+import { headStrap, muzzle, panel } from './scifi';
 
 const registerPart = themed('historic');
 
@@ -1310,6 +1311,33 @@ registerPart({
       ball(c.m('bow'), facing(e, b.n, [0.03, 0.07, 0.01], s * 0.1), sk, { rows: 5, cols: 8 });
     }
     sweep(c.m('ink'), [b.p.clone().add(new Vector3(0, 0.05, 0)).addScaledVector(b.n, 0.031), b.p.clone().addScaledVector(b.n, 0.037), b.p.clone().add(new Vector3(0, -0.05, 0)).addScaledVector(b.n, 0.031)], 0.0012, sk, { cols: 3 });
+  },
+});
+
+registerPart({
+  id: 'faceguard',
+  slot: 'mask',
+  label: 'War mask',
+  about: 'A half-mask of lacquered iron from the bridge of the nose to under the chin, worked into a scowling face: a nose of its own, deep lines down the cheeks, a mouth open on a row of gilt teeth, and red cords that tie it round the head. It keeps a blade off the face and puts another man\'s face on its wearer. A torn one has lost its teeth.',
+  walks: ['guard'],
+  themes: ['historic'],
+  tags: ['rigid'],
+  channels: { main: { label: 'Lacquer', color: '#7a1f1c', kind: 'metal' }, mouth: { label: 'Mouth', color: '#1c0f0e', kind: 'plastic' }, teeth: { label: 'Teeth', color: '#d9b04a', kind: 'metal' }, strap: { label: 'Cords', color: '#b5302a', kind: 'cloth' }, ink: INK },
+  build(c) {
+    const head = c.t.head, hs = c.d.hs, tn = head.m('nose'), tm = head.m('mouth');
+    const shell = muzzle(c, 0.0055 * hs, 0.006);
+    // from under the chin to the bridge of the nose, cut away under the cheekbones
+    const top = (th: number) => tn + 0.08 - 0.075 * smoothstep(20, 68, fromFront(th));
+    c.loft('main', 'head', { from: 0.03, to: top, theta: [FRONT - 1.45, FRONT + 1.45], steps: 9, cols: 34, lipStart: 0.005, lipEnd: 0.005, offset: (_k, th, t) => shell(th, t) });
+    // the nose, the mouth and what is in it
+    panel(c, 'main', 'head', tn - 0.035, tn + 0.07, FRONT - 0.13, FRONT + 0.13, shell, { thick: 0.007 * hs, bevel: 0.006, cols: 4, rows: 8 });
+    panel(c, 'mouth', 'head', tm - 0.012, tm + 0.034, FRONT - 0.36, FRONT + 0.36, shell, { thick: 0.0016 * hs, bevel: 0.004, cols: 8 });
+    if (!c.torn) for (const t of [tm + 0.027, tm - 0.005]) rivets(c, 'teeth', 'head', t, (c.ragged ? [-0.24, -0.08, 0.16] : [-0.24, -0.12, 0, 0.12, 0.24]).map((d) => FRONT + d), (th) => shell(th, t) + 0.0014 * hs, 0.0075 * hs);
+    // the scowl: two lines from the nose down round the mouth, and two under each eye
+    const lines: [number, number, number, number][] = [];
+    for (const s of [1, -1]) lines.push([tn + 0.02, tm - 0.02, FRONT + s * 0.2, FRONT + s * 0.52], [tn + 0.045, tn - 0.01, FRONT + s * 0.42, FRONT + s * 0.78], [tn + 0.02, tn - 0.04, FRONT + s * 0.6, FRONT + s * 0.92]);
+    strokes(c, 'ink', 'head', (th, t) => shell(th, t) + 0.0009, lines, { width: 0.0032 });
+    headStrap(c, 'strap', tn - 0.02, 80);
   },
 });
 
