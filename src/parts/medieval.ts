@@ -5,7 +5,7 @@ import { ball, facing, lathe } from '../core/prims';
 import { Skin } from '../core/bones';
 import type { FlexoidConfig } from '../config';
 import { themed } from './types';
-import { BACK, band, FRONT, HIP_LENGTH, INK, joint, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, shoulderCaps, skinAt, skirt, skirtLines, strokes, topEase, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, finer, FRONT, HIP_LENGTH, INK, joint, LAYER, legCover, near, seat, seatCover, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, shoulderCaps, skinAt, skirt, skirtLines, strokes, topEase, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bodyLines, bustLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, torsoCover, vneck } from './tops';
 import { bandFrame, brim, dome, gapOf, lineOf } from './hats';
 import { curtain, onHead } from './hair';
@@ -261,6 +261,68 @@ registerPart({
     c.sides((side) => strokes(c, 'ink', c.tube('arm', side), drip, [[el + 0.03 / AL, end - 0.03 / AL, 236 * DEG, 250 * DEG], [el + 0.06 / AL, end - 0.02 / AL, 292 * DEG, 300 * DEG]], { width: 0.0028 }));
   },
   covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.05)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', 0.01))],
+});
+
+// the turns of a bandage round a tube from `t0` to `t1`: the edge of each turn drawn as a line that climbs once round
+function wound(c: Parameters<typeof underBriefs>[0], channel: string, tube: Parameters<typeof strokes>[2], t0: number, t1: number, turns: number, offset: number | ((theta: number, t: number) => number), back = false): void {
+  const step = (t1 - t0) / turns, list: [number, number, number, number][] = [];
+  for (let i = 0; i < turns; i++) list.push(back ? [t0 + (i + 1) * step, t0 + i * step, 0, TAU] : [t0 + i * step, t0 + (i + 1) * step, 0, TAU]);
+  strokes(c, channel, tube, offset, list, { taper: false, width: 0.0055, n: 28 });
+}
+
+registerPart({
+  id: 'bandages',
+  slot: 'top',
+  label: 'Bandages',
+  about: 'Strips of old linen wound round the body from the hips to the throat and down both arms to the wrists, turn over turn, a few crossing the other way, an end hanging loose at the hip. What was laid in a tomb and has got up again; or a patient from a burns ward, or somebody who does not wish to be seen. A torn one has come off one arm below the elbow.',
+  walks: ['rogue', 'performer'],
+  themes: ['historic', 'modern', 'wasteland'],
+  tags: ['skintight', 'sleeves'],
+  channels: { main: { label: 'Linen', color: '#d6cbb0', kind: 'cloth' }, edge: { label: 'Edges of the turns', color: '#a8997a', kind: 'cloth' } },
+  build(c) {
+    const t = c.t.torso, O = LAYER.top - 0.002, arm = c.t.armL;
+    const neck: Line = () => t.m('neckBase', 0.012);
+    const hem = t.m('hips', 0.0);
+    c.loft('main', 'torso', { from: hem, to: neck, offset: O, lipStart: 0.004, lipEnd: 0.004, rows: 34 });
+    wound(c, 'edge', 'torso', hem + 0.01, neck(0) - 0.02, 10, O + 0.0002);
+    wound(c, 'edge', 'torso', t.m('waist', -0.02), t.m('chest', 0.06), 3, O + 0.0002, true);
+    const sl = fitted(c, O - 0.001, { tight: 0.001, slack: 0.001 });
+    c.sides((side, sgn) => {
+      const end = c.torn && sgn < 0 ? arm.m('elbow', 0.03) : arm.m('wrist', -0.004);
+      const tube = c.tube('arm', side);
+      c.loft('main', tube, { from: 0.02, to: end, offset: (_k, th, tt) => sl(th, tt), lipEnd: 0.004, rows: 30 });
+      wound(c, 'edge', tube, arm.m('shoulder', 0.05), end - 0.01, c.torn && sgn < 0 ? 5 : 10, (th, tt) => sl(th, tt) + 0.0002);
+    });
+    // a loose end hanging from the last turn at the hip (two on a ragged one)
+    for (const [th, len] of c.ragged || c.torn ? [[FRONT + 1.2, 0.2], [FRONT - 0.8, 0.13]] : [[FRONT + 1.2, 0.16]]) {
+      const a = on(t, hem + 0.02, th, O + 0.002);
+      ribbon(c.m('main'), [0, 0.5, 1].map((f) => ({ p: a.p.clone().add(new Vector3(a.n.x * 0.012 * Math.sin(f * Math.PI), -len * f, a.n.z * 0.012 * Math.sin(f * Math.PI))), n: a.n })), 0.018, 0.0022, torsoSkin(c));
+    }
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.0), c.t.torso.m('collar', -0.005)), ...armCover(c.t.armL.m(c.torn ? 'elbow' : 'wrist', -0.004))],
+});
+
+registerPart({
+  id: 'bandagelegs',
+  slot: 'bottom',
+  label: 'Bandaged legs',
+  about: 'The same strips of old linen wound round the hips and down both legs to the ankles, turn over turn. With the bandages of the body it makes the whole figure from the tomb. A torn one has come off one leg below the knee.',
+  walks: ['rogue', 'performer'],
+  themes: ['historic', 'modern', 'wasteland'],
+  tags: ['trousers'],
+  channels: { main: { label: 'Linen', color: '#d6cbb0', kind: 'cloth' }, edge: { label: 'Edges of the turns', color: '#a8997a', kind: 'cloth' } },
+  build(c) {
+    const U = LAYER.under + 0.001, leg = c.t.legL;
+    const top = seat(c, 'main', U, 0.0);
+    wound(c, 'edge', 'torso', 0.03, top - 0.01, 4, U + 0.0002);
+    c.sides((side, sgn) => {
+      const end = c.torn && sgn > 0 ? leg.m('knee', 0.04) : leg.m('ankle', -0.012);
+      const tube = c.tube('leg', side);
+      c.loft('main', tube, { from: 0, to: end, offset: U, lipEnd: 0.004, rows: finer(leg, leg.m('knee'), 26, 0.14) });
+      wound(c, 'edge', tube, leg.m('hip', 0.09), end - 0.01, c.torn && sgn > 0 ? 5 : 12, U + 0.0002);
+    });
+  },
+  covers: (c) => [seatCover(c, c.t.torso.m('belt')), ...legCover(c.t.legL.m(c.torn ? 'knee' : 'ankle', -0.012))],
 });
 
 registerPart({
@@ -823,6 +885,17 @@ export const MEDIEVAL_PRESETS: Record<string, FlexoidConfig> = {
     face: { lashes: 'full', brows: 'thin', mouth: 'smile', lines: 'heavy' },
     condition: 'worn',
     parts: { hair: 'long', hat: { id: 'wizard', colors: { main: '#2a2530' } }, top: 'witchdress', bottom: 'stockings', boots: 'buckled', neck: 'amulet', hip: 'pouches' },
+  },
+  // was a keeper of the seal once, and would like his heart back
+  Mummy: {
+    features: 'long',
+    age: 'elder',
+    build: 'slight',
+    body: { height: 1.74, shoulders: 0.96, chest: 0.92, waist: 0.88, arms: 0.96, legs: 0.98 },
+    colors: { skin: '#b9bec7', hair: '#3a3530', eyes: '#c9a44a' },
+    face: { brows: 'thin', eyes: 'narrow', mouth: 'open', lines: 'heavy' },
+    condition: 'ragged',
+    parts: { top: 'bandages', bottom: 'bandagelegs', hat: { id: 'headwrap', colors: { main: '#d6cbb0' } }, gloves: { id: 'handwraps', colors: { main: '#d6cbb0' } }, neck: 'usekh' },
   },
   // has not been seen at breakfast in three hundred years
   Vampire: {
