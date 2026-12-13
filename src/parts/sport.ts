@@ -313,6 +313,30 @@ registerPart({
   covers: (c) => [seatCover(c, c.t.torso.m('belt')), ...legCover(tightsEnd(c))],
 });
 
+registerPart({
+  id: 'stockings',
+  slot: 'bottom',
+  label: 'Striped stockings',
+  about: 'Hooped stockings to the top of the leg under short gathered drawers with a ribbon at each hem: a witch under her ragged dress, a circus girl, a doll, a pirate\'s cabin boy.',
+  walks: ['performer', 'rogue', 'townsfolk'],
+  themes: ['historic', 'modern', 'wasteland'],
+  tags: ['trousers'],
+  channels: { main: { label: 'Stockings', color: '#e2ddcf', kind: 'stripe' }, under: { label: 'Drawers', color: '#e9e3d4', kind: 'cloth' }, band: { label: 'Ribbons', color: '#7a2f3a', kind: 'cloth' }, ink: INK },
+  build(c) {
+    const U = LAYER.under, leg = c.t.legL, knee = leg.m('knee'), hem = leg.m('hip', TRUNK + 0.03);
+    const ankle = tightsEnd(c);
+    seat(c, 'main', U, 0.0);
+    trouserLegs(c, 'main', ankle, U, 0.003, finer(leg, knee, 26, 0.14), c.torn);
+    // the drawers: gathered, so they stand off the leg and pucker above the ribbon
+    const puff = (k: number, th: number) => U + 0.004 + 0.006 * Math.sin(Math.PI * Math.min(1, k * 1.1)) * (0.75 + 0.25 * Math.sin(th * 9));
+    seat(c, 'under', U + 0.004, 0.0);
+    trouserLegs(c, 'under', hem, puff, 0.005);
+    c.sides((side) => band(c, 'band', c.tube('leg', side), hem - 0.016 / leg.length, hem + 0.002 / leg.length, U + 0.0045, 0.003));
+    c.sides((side, sgn) => legLines(c, 'ink', c.tube('leg', side), sgn, () => U + 0.0006, ankle, { stack: false }));
+  },
+  covers: (c) => [seatCover(c, c.t.torso.m('belt')), ...legCover(tightsEnd(c))],
+});
+
 const WETSUIT = {
   main: { label: 'Neoprene', color: '#1d2228', kind: 'plastic' },
   panel: { label: 'Panels', color: '#2f6f9a', kind: 'plastic' },

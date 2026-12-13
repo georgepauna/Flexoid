@@ -822,7 +822,7 @@ export const MEDIEVAL_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#d9c7b0', hair: '#8f8a80', eyes: '#4d7a4a' },
     face: { lashes: 'full', brows: 'thin', mouth: 'smile', lines: 'heavy' },
     condition: 'worn',
-    parts: { hair: 'long', hat: { id: 'wizard', colors: { main: '#2a2530' } }, top: 'witchdress', bottom: 'briefs', boots: 'buckled', neck: 'amulet', hip: 'pouches' },
+    parts: { hair: 'long', hat: { id: 'wizard', colors: { main: '#2a2530' } }, top: 'witchdress', bottom: 'stockings', boots: 'buckled', neck: 'amulet', hip: 'pouches' },
   },
   // has not been seen at breakfast in three hundred years
   Vampire: {
