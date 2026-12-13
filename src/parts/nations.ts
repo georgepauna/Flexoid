@@ -837,6 +837,58 @@ registerPart({
 });
 
 registerPart({
+  id: 'wraprobe',
+  slot: 'top',
+  label: 'Wrapped robe',
+  about: 'One great cloth and nothing else: wound round the body from under the right arm to the ankle, its end carried up across the chest and thrown over the left shoulder to hang down the back, the right shoulder and arm left bare. Woven in broad bands of colour with a narrow stripe between. An elder at the council, a chief, a trader on a feast day. A ragged one has frayed at the hem; a torn one is short.',
+  walks: ['gentry', 'townsfolk', 'learned', 'traveller'],
+  themes: ['ancient', 'historic'],
+  tags: ['skirted', 'fitted'],
+  channels: { main: { label: 'Cloth', color: '#c9772a' }, trim: { label: 'Broad bands', color: '#2f6a4a' }, stripe: { label: 'Narrow stripes', color: '#1c1a1f' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, O = LAYER.top;
+    const waist = t.m('belt', 0.06);
+    underBriefs(c, 'main');
+    const shape: SkirtOpts = { top: t.sOf(waist), hem: c.torn ? 0.3 : 0.05, offset: O + 0.001, flare: 0.08, pleats: 0, cols: 56, ...OWN_THIGH, hemFn: c.ragged ? (th) => -0.022 * Math.abs(Math.sin(th * 4)) : undefined };
+    skirt(c, 'main', shape);
+    // woven bands: two broad ones and a narrow stripe either side of each
+    for (const [a, b] of [[0.3, 0.42], [0.66, 0.78]]) {
+      if (c.torn && a > 0.5) continue;
+      skirt(c, 'trim', { ...shape, range: [a, b], extra: 0.0012 });
+      for (const e of [a - 0.035, b + 0.015]) skirt(c, 'stripe', { ...shape, range: [e, e + 0.02], extra: 0.0012 });
+    }
+    if (!c.ragged) skirt(c, 'stripe', { ...shape, range: [0.955, 1], extra: 0.0014 });
+    skirtLines(c, 'ink', shape, [FRONT - 1.0, FRONT - 0.3, FRONT + 0.5, BACK - 0.6, BACK + 0.5], [0.08, 0.9]);
+    // round the body: up to the armpit on the right, over the shoulder on the left
+    const strap = strapLine(c, 0.02, 0.0, 0.0), low = t.m('chest', 0.065), high = t.m('collar', 0.0), mid = (high + low) / 2, amp = (high - low) / 2;
+    const top: Line = (th) => Math.min(mid + amp * Math.cos(th), strap(th));
+    const W: Fit = (th, tt) => O + 0.003 + 0.0018 * Math.sin(th * 3 + tt * 40);
+    c.loft('main', 'torso', { from: waist - 0.02 / L, to: top, rows: 18, cols: 56, lipEnd: 0.005, offset: (_k, th, tt) => W(th, tt) });
+    bustLines(c, 'ink', () => O + 0.003, { under: false });
+    // the end of the cloth: a broad band on the slant over the wrap, its bands across it
+    const half = 0.075 / L, m2 = t.m('waist', 0.09), a2 = (high - t.m('waist', -0.05)) / 2;
+    const lo: Line = (th) => m2 + a2 * Math.cos(th) - half, hi: Line = (th) => Math.min(m2 + a2 * Math.cos(th) + half, strap(th));
+    const E: Fit = (th, tt) => W(th, tt) + 0.005;
+    c.loft('main', 'torso', { from: lo, to: hi, rows: 8, cols: 56, lipStart: 0.005, lipEnd: 0.004, offset: (_k, th, tt) => E(th, tt) });
+    c.loft('trim', 'torso', { from: (th) => lerp(lo(th), hi(th), 0.3), to: (th) => lerp(lo(th), hi(th), 0.62), rows: 2, cols: 56, offset: (_k, th, tt) => E(th, tt) + 0.0012 });
+    for (const f of [0.2, 0.68]) c.loft('stripe', 'torso', { from: (th) => lerp(lo(th), hi(th), f), to: (th) => lerp(lo(th), hi(th), f + 0.06), rows: 1, cols: 56, offset: (_k, th, tt) => E(th, tt) + 0.0012 });
+    const folds: [number, number, number, number][] = [];
+    for (const [a, b] of [[FRONT - 0.9, FRONT + 0.2], [FRONT + 0.3, FRONT + 1.2], [BACK - 0.9, BACK + 0.9]]) folds.push([lerp(lo(a), hi(a), 0.9), lerp(lo(b), hi(b), 0.9), a, b]);
+    strokes(c, 'ink', 'torso', (th, tt) => E(th, tt) + 0.0006, folds, { width: 0.0018, n: 12 });
+    // and what hangs from the left shoulder down the back, to the seat
+    const a0 = TAU - 1.2, a1 = TAU - 0.3, foot = t.m('hips', c.ragged ? 0.05 : -0.04);
+    c.loft('main', 'torso', { from: foot, to: (th) => lo(th) + 0.03 / L, theta: [a0, a1], rows: 10, cols: 10, lipStart: 0.004, tear: false, offset: (_k, th, tt) => E(th, tt) + 0.007 + 0.0016 * Math.sin(th * 9) });
+    if (!c.ragged) {
+      c.loft('trim', 'torso', { from: foot + 0.035 / L, to: foot + 0.095 / L, theta: [a0, a1], rows: 2, cols: 10, offset: (_k, th, tt) => E(th, tt) + 0.0084 + 0.0016 * Math.sin(th * 9) });
+      for (const e of [0.012, 0.11]) c.loft('stripe', 'torso', { from: foot + e / L, to: foot + (e + 0.014) / L, theta: [a0, a1], rows: 1, cols: 10, offset: (_k, th, tt) => E(th, tt) + 0.0084 + 0.0016 * Math.sin(th * 9) });
+    }
+    strokes(c, 'ink', 'torso', (th, tt) => E(th, tt) + 0.0086, [a0 + 0.3, a0 + 0.6].map((a): [number, number, number, number] => [foot + 0.13 / L, lo(a), a, a]), { width: 0.0016, n: 10 });
+    strokes(c, 'ink', 'torso', (th, tt) => E(th, tt) + 0.0086, [a0, a1].map((a): [number, number, number, number] => [foot, lo(a), a, a]), { taper: false, width: 0.002, n: 12 });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.05), c.t.torso.m('chest', 0.06)), ...underBriefsCovers(c)],
+});
+
+registerPart({
   id: 'embshirt',
   slot: 'top',
   label: 'Embroidered shirt',
@@ -1617,6 +1669,16 @@ export const NATIONS_PRESETS: Record<string, FlexoidConfig> = {
     face: { brows: 'thick', mouth: 'neutral', stubble: 'light' },
     condition: 'worn',
     parts: { hair: 'short', beard: 'moustache', hat: 'sombrero', top: { id: 'vest', colors: { main: '#3a2a1e', shirt: '#e6dcc0' } }, bottom: { id: 'trousers', colors: { main: '#4a3a2c' } }, boots: 'cowboy', legs: 'chaps', neck: { id: 'bandana', colors: { main: '#a3262a' } }, belt: 'gunbelt', cape: 'poncho' },
+  },
+  // has heard every quarrel in the town twice over, and still lets both sides finish
+  Elder: {
+    features: 'broad',
+    age: 'elder',
+    build: 'average',
+    body: { height: 1.76, shoulders: 1.0, chest: 1.0, waist: 1.04 },
+    colors: { skin: '#5a3a26', hair: '#b9b3a6', eyes: '#2a1c12' },
+    face: { brows: 'thick', mouth: 'neutral', lines: 'heavy' },
+    parts: { hair: 'buzz', beard: 'full', top: 'wraprobe', bottom: 'briefs', boots: 'sandals', neck: { id: 'necklace', colors: { main: '#d9b04a', gem: '#a8322e' } }, arms: 'armlets' },
   },
   // knows every animal of four hundred by its walk
   Herder: {
