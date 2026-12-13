@@ -166,7 +166,7 @@ f.gesture('TalkLow');                 // talking from a chair, the hands over th
 
 `Lie` is `Sleep` awake: on the back with the eyes open and the head straight on its pillow, for one who is ill or resting and is talked with.
 
-The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. Two hundred and forty-four things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
+The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. Two hundred and forty-six things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
 
 `Stir`, `Slice`, `Sweep`, `Wipe`, `Lever` and `Prune` are done at things that have a size of their own: a pot on a stove, a board on a table, a table top, the floor under a broom, the edge of a lid with the claw of a bar under it, two shoots of a hedge. A table is as high for a small cook as for a tall one, so these six are posed in metres where every other clip grows with the body, and `CLIP_INFO[name].world` says where the thing is:
 
@@ -280,7 +280,7 @@ coin.position.copy(two.pinchAt);                      // from the palm out to th
 
 #### The props
 
-Two hundred and forty-four things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
+Two hundred and forty-six things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
 
 ```ts
 const broom = f.prop('broom');                 // a Group, made for this figure's hand, at its wear level
@@ -453,6 +453,8 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `stone` | a rough stone that fills the hand | fingers | `Throw`, `Give` (`prefer`) |
 | `grenade` | a grooved hand grenade with its lever and pin ring (the pin out at `torn`) | fingers | `Throw` (`prefer`) |
 | `revolver` | a six-shot revolver with a wooden grip, its muzzle where the pistol's is | fist | `AimPistol`, `FirePistol` (`prefer`) |
+| `hideshield` | a tall oval shield of stiff hide in the beast's own patches, 1 m high, a tufted stick down its back and two rows of laced strips | fist, on the stick behind it | `ShieldGuard`, `ShieldBlock`, `ShieldBash` (`prefer`) |
+| `stabspear` | a short spear for one hand, 1.2 m: a stout shaft and a long broad blade bound on with hide | fist, at its middle | `Stab` (`prefer`); beside a shield in `ShieldGuard` |
 | `kiteshield` | a long shield round at the top and drawn to a point, 1 m high, a cross painted on it | fist, on the bar behind it | `ShieldGuard`, `ShieldBlock` (`prefer`) |
 | `riotshield` | a tall bowed shield of clear polymer in a dark frame, a plain band across it (crazed from `ragged`, a corner gone at `torn`) | fist, by the bar behind it | `ShieldGuard`, `ShieldBlock` (`prefer`) |
 | `firstaid` | a hard first aid case with a cross on both faces and two catches | fist, it hangs | `CarryHung` (`prefer`) |

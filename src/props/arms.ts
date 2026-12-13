@@ -342,6 +342,50 @@ reg({
 });
 
 reg({
+  id: 'hideshield',
+  label: 'Hide shield',
+  about: 'A tall oval shield of stiff hide, 1 m high and 47 cm across, in the beast\'s own patches: a stick down its back through two loops, held in the fist, its top standing out over the rim with a tuft of fur (gone from `ragged`), and two rows of lighter strips laced down the middle. `ShieldGuard`, `ShieldBlock`, `ShieldBash`.',
+  kind: 'weapon',
+  ages: ['prehistoric', 'ancient', 'historic'],
+  channels: { main: { label: 'Hide', color: '#d9cdb4', kind: 'leather' }, paint: { label: 'Patches', color: '#3f2a1e', kind: 'leather' }, trim: { label: 'Laced strips', color: '#8a5a38', kind: 'leather' }, handle: { label: 'Stick', color: '#6b4a2e', kind: 'plastic' }, fur: { label: 'Tuft', color: '#2a2019', kind: 'fur' } },
+  grip: 'handle',
+  wide: true,
+  build({ m, sk, hand, worn }) {
+    const R = 0.38, SX = 0.62, SY = 1.3, Z = 0.05 * hand, r = 0.0125 * hand;
+    // a round, shallow dish drawn out into an oval, its hollow toward the fist
+    const at = xf([0, 0, Z], [90 * DEG, 0, 0], [SX, 1, SY]);
+    lathe(m('main'), [[0, 0.016], [R * 0.7, 0.01], [R, 0], [R, 0.006], [R * 0.7, 0.018], [0, 0.024]], at, sk, { cols: 22 });
+    const face = (x: number, y: number) => Z + 0.006 + 0.018 * (1 - Math.min(1, Math.pow(x / (R * SX), 2) + Math.pow(y / (R * SY), 2)));
+    // the patches of the hide, as they fell
+    for (const [x, y, a, b, t] of [[-0.11, 0.2, 0.075, 0.12, 0.4], [0.12, 0.02, 0.06, 0.1, -0.3], [-0.1, -0.24, 0.07, 0.09, 0.2], [0.1, -0.3, 0.045, 0.07, 0.5], [0.1, 0.3, 0.04, 0.06, -0.5]]) ball(m('paint'), xf([x, y, face(x, y) - 0.0025], [0, 0, t], [a, b, 0.0045]), sk, { rows: 4, cols: 10 });
+    // strips laced through slits either side of the stick
+    for (const s of [-1, 1]) for (let i = 0; i < 11; i++) if (worn < 3 || (i + (s > 0 ? 1 : 0)) % 3) box(m('trim'), xf([s * 0.03, -0.35 + i * 0.07, face(0.03, -0.35 + i * 0.07) + 0.0005]), [0.03, 0.02, 0.004], sk);
+    // the stick: through the fist, tied to the hide above and below it
+    rod(m('handle'), sk, r, -0.53, 0.64, { r1: r * 0.8, segs: 8 });
+    for (const y of [-0.4, 0.4]) sweep(m('trim'), [new Vector3(-0.03, y, Z + 0.006), new Vector3(0, y, -r - 0.003), new Vector3(0.03, y, Z + 0.006)], () => [0.003, 0.012], sk, { cols: 4, caps: true, up: new Vector3(0, 1, 0) });
+    if (worn < 2) ball(m('fur'), xf([0, 0.67, 0], [0, 0, 0], [0.034, 0.06, 0.034]), sk, { rows: 6, cols: 8 });
+  },
+});
+
+reg({
+  id: 'stabspear',
+  label: 'Stabbing spear',
+  about: 'A short spear for one hand, 1.2 m long: a stout shaft held at its middle and a long broad blade a third of its length, bound on with hide (the point blunted from `ragged`). Kept in the fist and thrust, not thrown. `Stab`, beside a shield in `ShieldGuard`.',
+  kind: 'weapon',
+  ages: ['prehistoric', 'ancient', 'historic'],
+  channels: { handle: { label: 'Shaft', color: '#7a5636', kind: 'plastic' }, blade: { label: 'Blade', color: '#aeb4b6', kind: 'metal' }, grip: { label: 'Binding', color: '#3f2a1e', kind: 'leather' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0125 * hand, tip = worn >= 2 ? 0.8 : 0.83;
+    rod(m('handle'), sk, r, -0.38, 0.45, { r1: r * 0.85, segs: 8 });
+    ball(m('handle'), xf([0, -0.385, 0], [0, 0, 0], [r * 1.45, 0.022, r * 1.45]), sk, { rows: 4, cols: 8 });
+    cyl(m('grip'), xf([0, 0.43, 0]), r * 0.9 + 0.0025, r * 0.9 + 0.0025, 0.09, sk, 8);
+    cut(m('blade'), sk, [[0, tip], [0.02, 0.74], [0.034, 0.62], [0.03, 0.53], [0.01, 0.465], [-0.01, 0.465], [-0.03, 0.53], [-0.034, 0.62], [-0.02, 0.74]], 0.006, { m: EDGE });
+    rod(m('blade'), sk, 0.0055, 0.47, 0.78, { r1: 0.0015, segs: 6 });
+  },
+});
+
+reg({
   id: 'staff',
   label: 'Quarterstaff',
   about: 'A quarterstaff 1.9 m long, shod with iron at both ends and bound where the hands go, held a third of the way up. `StaffStrike`, `SpearThrust`.',
