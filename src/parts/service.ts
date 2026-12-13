@@ -329,5 +329,12 @@ const inCamo = (slot: 'top' | 'bottom', of: string, id: string, label: string, a
   const def = getPart(slot, of)!;
   registerPart({ ...def, id, label, about, channels: { ...def.channels, main: { ...def.channels.main, color, kind: 'camo' }, pocket: { ...def.channels.pocket, color: pocket } } });
 };
+// and in hooped cloth, by the kind alone
+const inStripes = (slot: 'top' | 'bottom', of: string, id: string, label: string, about: string): void => {
+  const def = getPart(slot, of)!;
+  registerPart({ ...def, id, label, about, channels: { ...def.channels, main: { ...def.channels.main, label: 'Striped cloth', color: '#e2ddcf', kind: 'stripe' }, ...(def.channels.trim ? { trim: { ...def.channels.trim, label: 'Neck, cuffs & hem', color: '#cfc9b8', kind: 'cloth' } } : {}), ...(def.channels.band ? { band: { ...def.channels.band, color: '#cfc9b8' } } : {}) } });
+};
+inStripes('top', 'longsleeve', 'stripedshirt', 'Striped shirt', 'A plain pull-on shirt with long sleeves in cloth hooped light and dark, a hand\'s width from band to band: a convict\'s issue, a bather\'s costume of a hundred years ago, a sailor ashore, a burglar in a drawing.');
+inStripes('bottom', 'trousers', 'stripedtrousers', 'Striped trousers', 'The work trousers in the same hooped cloth as the striped shirt: with it a convict\'s suit; by themselves a pirate\'s or a clown\'s.');
 inCamo('top', 'fieldjacket', 'camojacket', 'Camouflage jacket', 'The field jacket in cloth printed to break up a shape, three tones of one colour in blotches: green for the woods, sand for the desert, grey for a city. A soldier in the field, a hunter, a militiaman.', '#6f7550', '#5a6040');
 inCamo('bottom', 'cargo', 'camotrousers', 'Camouflage trousers', 'The cargo trousers in the same printed cloth as the camouflage jacket: big pockets on the thighs, a web belt. Jungle fatigues with the jacket, half a militia with a vest.', '#6f7550', '#5a6040');

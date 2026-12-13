@@ -204,6 +204,22 @@ const PATTERNS: Partial<Record<MatKind, Pattern>> = {
       o.b = a * (1 - 0.6 * dark + 0.06 * pale);
     },
   },
+  stripe: {
+    repeat: 1,
+    ink: { n: 2, per: [4, 7], len: [70, 150], width: 1.3, angle: UP + 0.5, spread: 0.35, gap: 7.5, bow: 0.05 },
+    dark: 0.8,
+    wear: { n: 3, per: [1, 3], len: [30, 70], width: 1.6, angle: UP, spread: 0.7, gap: 8 },
+    light: 0.1,
+    base(u, v, o) {
+      // cloth woven in hoops: the channel's colour and a blue-black band of the same width, 5 cm from band to band,
+      // their edges a little unsteady as a brush would leave them
+      const f = fr(v * 5 + 0.012 * Math.sin(u * 6 * Math.PI * 2)), band = ss(0.03, 0.06, f) * (1 - ss(0.47, 0.5, f));
+      const a = 0.92 + wash(u, v, 7, 0.1);
+      o.r = a * (1 - 0.8 * band);
+      o.g = a * (1 - 0.78 * band);
+      o.b = a * (1 - 0.7 * band);
+    },
+  },
   denim: {
     repeat: 2,
     ink: { n: 3, per: [4, 7], len: [60, 140], width: 1.3, angle: UP + 0.4, spread: 0.3, gap: 7, bow: 0.05 },

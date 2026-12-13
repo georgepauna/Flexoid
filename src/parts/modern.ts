@@ -4160,6 +4160,15 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     face: { lashes: 'full', brows: 'thin', mouth: 'smile' },
     parts: { hair: 'bun', hat: 'pillbox', top: 'blazer', bottom: 'pencilskirt', boots: { id: 'heels', colors: { main: '#1d2333' } }, neck: { id: 'bandana', colors: { main: '#b8323a', trim: '#efe9da' } }, gloves: { id: 'short', colors: { main: '#f2efe6' } } },
   },
+  // counts the days on the wall in fives, and has stopped believing the count
+  Convict: {
+    features: 'lean',
+    build: 'average',
+    colors: { skin: '#c99a78', hair: '#2a2420', eyes: '#4a4a52' },
+    face: { brows: 'thick', mouth: 'frown', stubble: 'heavy', lines: 'light' },
+    condition: 'worn',
+    parts: { hair: 'buzz', hat: { id: 'beanie', colors: { main: '#d6d0c0' } }, top: 'stripedshirt', bottom: 'stripedtrousers', boots: 'lowshoes' },
+  },
   // sits in a tree from four in the morning and calls it a holiday
   Deerhunter: {
     features: 'heavy',
