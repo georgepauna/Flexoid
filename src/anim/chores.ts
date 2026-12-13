@@ -1833,6 +1833,34 @@ export const CHORES: Record<string, ClipDef> = {
       };
     })(),
   },
+  StrikeLight: {
+    label: 'Strike a light',
+    group: 'Work',
+    duration: 3.2,
+    loop: true,
+    fn: (() => {
+      // down on one knee over the tinder: the flint held still in the left hand a hand above it, the steel in the right
+      // struck down its edge three times, each stroke from the shoulder and stopped short; then the head goes down to
+      // the tinder and a long breath is blown into it
+      const stroke = (u: number, at: number) => pulse(u, at - 0.07, at - 0.012, at, at + 0.05) - 0.55 * pulse(u, at - 0.16, at - 0.09, at - 0.07, at - 0.02);
+      const blow = curve([[0, 0], [0.66, 0], [0.76, 1], [0.92, 1], [1, 0]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const k = stroke(u, 0.14) + stroke(u, 0.34) + stroke(u, 0.54), b = clamp(blow(u), 0, 1), br = sin(u * TAU * 2);
+        p.hips(-0.01, -0.515 - 0.003 * br - 0.02 * b, 0.02 * b, 8 + 10 * b, -6, 0);
+        p.spine(18 + 12 * b + 1.5 * k, -4 + 2 * k, 0);
+        p.head(14 + 10 * b, -6 * (1 - b), 0);
+        p.arm('L', { ...REST, shrug: 3 });
+        p.arm('R', { ...REST, shrug: 4 + 3 * Math.max(0, -k) });
+        p.reach('L', { at: [-0.07, -0.25, 0.4], space: 'hips', elbow: [0.8, -0.3, -0.4], roll: 30 });
+        p.reach('R', { at: [0.2 - 0.01 * k, -0.15 - 0.075 * k, 0.41 + 0.035 * k], space: 'hips', point: 'grip', elbow: [0.9, -0.2, -0.5] });
+        p.grip('R', { up: [0.9, 0.1, 0.4], fwd: [0.1, -0.8 - 0.2 * k, 0.6], mix: 0.7 });
+        p.fingers('L', 0.75).fingers('R', 1);
+        p.foot('L', { x: 0.02, z: 0.47, yaw: 6 });
+        p.foot('R', { x: -0.02, z: -0.65, pitch: 75, yaw: 4 });
+      };
+    })(),
+  },
+
   Spray: {
     label: 'Spray an extinguisher',
     group: 'Work',

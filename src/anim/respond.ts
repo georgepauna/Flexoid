@@ -122,7 +122,7 @@ const ROWS: Record<ClipName, Row[]> = {
   Throw: at(3, join('Catch', (when('Throw', 'launch') ?? 0) + 0.25 - (when('Catch', 'reach') ?? 0)), evade('Dodge', 0), struck('Hit')),
   Chop: [], Mine: [], Dig: [], Hammer: [], Chisel: [], Fish: [], Gather: [], Water: [], Repair: [],
   Hoe: [], Mow: [], Saw: [], Paddle: [], Fiddle: [], Smoke: [], Conduct: [], Reap: [], ReadMap: [], Paint: [], Sow: [], Haul: [], Plant: [], Weld: [], Fry: [], RollDough: [], Cycle: [], Curl: [], Measure: [], Pitch: [], Milk: [], HangWash: [], Barrow: [], Snip: [], Pump: [], Thresh: [], Lay: [], Jackhammer: [], Chainsaw: [], Drill: [], Row: [], Wring: [], Forge: [], Sew: [], PresentArms: at(1.6, answer('Salute', 0.4)),
-  Stir: [], Slice: [], Sweep: [], Wipe: [], Write: [], TakeNotes: [], Lever: [], Prune: [], CarryHung: [], Spray: [], CarryCrook: [], SetDownPail: [], TakeUpPail: [], CarryShoulder: [], CarryArms: [], ShoulderSack: [], SetDownSack: [],
+  Stir: [], Slice: [], Sweep: [], Wipe: [], Write: [], TakeNotes: [], Lever: [], Prune: [], CarryHung: [], Spray: [], StrikeLight: [], CarryCrook: [], SetDownPail: [], TakeUpPail: [], CarryShoulder: [], CarryArms: [], ShoulderSack: [], SetDownSack: [],
   // the other one has the sack's other shoulder and hauls when this one eases: the sack between them, 0.46 m before each
   TugSack: at(0.92, join('TugSack', 0.75)),
   // (poured into the cup in the other hand. Into a cup a second flexoid holds out would be an answer here: no clip holds one out and keeps it there yet)

@@ -411,3 +411,21 @@ reg({
     cut(m('blade'), sk, [[-0.012, 0.052], [0.012, 0.052], [0.024, 0.07], [0.035, 0.095], [0.038, 0.12], ...point, [-0.014, 0.13], [-0.015, 0.09]], 0.0042, { m: EDGE });
   },
 });
+
+reg({
+  id: 'firesteel',
+  label: 'Fire steel',
+  about: 'A fire steel: a bar of hard steel bent round into a long loop, the fist through it and its flat striking edge before the knuckles (+Z), the ends curled back in two scrolls (rusted through at one scroll when torn). Struck down a flint held in the other hand it throws sparks. `StrikeLight`.',
+  kind: 'tool',
+  ages: ['ancient', 'historic', 'wasteland'],
+  channels: { main: { label: 'Steel', color: '#6f757b', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.012 * hand, Z = 0.042 * hand, X = new Vector3(1, 0, 0);
+    // the back bar in the fist, round each end, and the straight edge that strikes
+    const loop = [[-0.05, 0], [-0.062, 0.012], [-0.058, Z - 0.006], [-0.045, Z], [0.045, Z], [0.058, Z - 0.006], [0.062, 0.012], [0.05, 0]].map(([y, z]) => new Vector3(0, y, z));
+    sweep(m('main'), [...loop, loop[0]], (): [number, number] => [0.0055, 0.011], sk, { cols: 6, up: X });
+    rod(m('main'), sk, r * 0.5, -0.05, 0.05);
+    for (const s of worn >= 3 ? [1] : [1, -1]) sweep(m('main'), [new Vector3(0, s * 0.05, 0), new Vector3(0, s * 0.066, -0.006), new Vector3(0, s * 0.07, -0.02), new Vector3(0, s * 0.058, -0.026)], (f): [number, number] => [0.0036 - 0.0015 * f, 0.007 - 0.003 * f], sk, { cols: 5, up: X });
+  },
+});
