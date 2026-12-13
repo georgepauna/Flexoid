@@ -357,7 +357,7 @@ const BASICS: Record<string, ClipDef> = {
 const DEFS: Record<string, ClipDef> = { ...BASICS, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...HANDLE, ...POCKETS };
 
 export type ClipName =
-  | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'KneelBoth' | 'Squat' | 'SitKnees' | 'Faint' | 'Hide' | 'Wake' | 'SearchBody' | 'Drag' | 'TieBoot' | 'KickBall' | 'Wash' | 'Sleep' | 'Lie' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'CheckWatch' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped' | 'AtEase' | 'Captive' | 'SitDown' | 'StandUp'
+  | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'KneelBoth' | 'Squat' | 'SitKnees' | 'Faint' | 'Hide' | 'Wake' | 'SearchBody' | 'Cuff' | 'Cuffed' | 'Drag' | 'TieBoot' | 'KickBall' | 'Wash' | 'Sleep' | 'Lie' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'CheckWatch' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped' | 'AtEase' | 'Captive' | 'SitDown' | 'StandUp'
   | 'Walk' | 'Jog' | 'Run' | 'Sneak' | 'Push' | 'Carry' | 'WalkBack' | 'StrafeLeft' | 'StrafeRight' | 'Sprint' | 'TurnLeft' | 'TurnRight' | 'Limp' | 'Pull' | 'Shamble' | 'March' | 'Barrow' | 'Wade' | 'Balance' | 'Stroll' | 'Wounded' | 'Skip' | 'Drunk'
   | 'Jump' | 'Hop' | 'Leap' | 'Bound' | 'Climb' | 'Fall' | 'Dodge' | 'Land' | 'Roll' | 'Slide' | 'Crawl' | 'Swim' | 'Tread' | 'Hang' | 'Mantle' | 'ClimbUp' | 'Vault' | 'Flip' | 'Fly'
   | 'Wave' | 'Bow' | 'Talk' | 'TalkLow' | 'TalkClasped' | 'Listen' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Clap' | 'Salute' | 'ThumbsUp' | 'Beckon' | 'Halt' | 'Handshake' | 'HighFive' | 'Phone' | 'Argue' | 'Comfort' | 'Hug'
@@ -497,6 +497,7 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Prune: { R: of('shears', handle('pruning shears, the blades out past the thumb and across what is cut, 8 cm from the fist'), 'scissors'), L: fixed('the shoot that is cut, taken by its tip, nearer than the cut; the cutting goes with the hand and is dropped') },
   ReadGauge: { R: of('gauge', handle('hand gauge, meter or scanner, by its grip: the dial or the screen 11 cm out past the thumb, its face to the reader'), 'scanner') },
   Examine: { R: of('magnifier', handle('magnifying glass, or a vial or a flask held up to the light: what is looked at 10 cm out past the thumb and turned to the eye'), 'testtube', 'labflask', 'potion', 'medbottle', 'fish', 'skull', 'handmirror') },
+  Cuff: { R: of('handcuffs', item('handcuffs, on the open hand: clapped onto the wrists somebody holds out (`ClipInfo.world`)', 0, 1.74)), L: fixed('the forearm of the one who is cuffed') },
   Inject: { R: of('syringe', handle('syringe: its needle 12 cm out past the thumb, into the other upper arm'), 'injector') },
   Binoculars: { R: of('binoculars', handle('binoculars, round the right barrel: the eyepieces 7 cm out past the thumb, the other barrel 11 cm to the left')), L: second('binoculars, round the left barrel') },
   ReadCompass: { R: of('compass', item('compass, flat on the open palm before the belly: its face up'), 'holoprojector') },
@@ -711,6 +712,7 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   OfferCup: [reach(0.75)], // the cup is out where it is filled, until 3.3
   ReadGauge: [reach(1.1, 3.05)], // the gauge is up where it measures; and before the eyes, where it is read
   Examine: [reach(0.95)], // the thing is before the eye, until 4.2
+  Cuff: [reachL(0.6), reach(1.1), release(1.74)], // a ring on the first wrist at 1.1, on the second at 1.74
   Inject: [reach(1.45)], // the needle is in, until 2.75
   Weigh: [reachL(1.6)], // the goods are in the pan, and the beam rocks until about 3.4
   Pet: [reach(1.05)], // the hand is on the animal, and strokes it until 3.0

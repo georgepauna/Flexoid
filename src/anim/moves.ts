@@ -354,6 +354,28 @@ export const MOVES: Record<string, ClipDef> = {
     },
   },
 
+  Cuffed: {
+    label: 'Cuffed',
+    group: 'Basics',
+    duration: 5,
+    loop: true,
+    fn: (p, _t, u) => {
+      const b = sin(u * TAU * 2), s = sin(u * TAU), tug = Math.pow(Math.max(0, sin(u * TAU * 3 + 1)), 6);
+      // the wrists locked together low in front, where they were held out to be: the shoulders let down and the head
+      // with them, the weight shifted from foot to foot, and now and then the hands pulled apart as far as the chain goes
+      p.hips(0.01 * s, -0.02, -0.004, 1, 2 * s, 0);
+      weigh(p, 0.3 * s);
+      p.spine(6 - 1.2 * b, -2 * s, 0);
+      p.head(15 + 2 * b, -7 * s, 0);
+      p.arm('L', { ...REST, shrug: 2 + b + 2 * tug, wrist: [8, 0, 0] });
+      p.arm('R', { ...REST, shrug: 2 + b + 2 * tug, wrist: [8, 0, 0] });
+      for (const side of ['L', 'R'] as const) p.reach(side, { at: [0.085 + 0.012 * tug, -0.02 + 0.004 * b, 0.17], space: 'hips', elbow: [1, -0.5, -0.4], roll: -70 });
+      p.fingers('both', 0.72);
+      p.foot('L', { x: 0.06, z: 0.01, yaw: 12 });
+      p.foot('R', { x: -0.06, z: -0.01, yaw: 12 });
+    },
+  },
+
   Stretch: {
     label: 'Stretch',
     group: 'Basics',

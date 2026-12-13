@@ -470,7 +470,7 @@ reg({
 reg({
   id: 'handcuffs',
   label: 'Handcuffs',
-  about: 'A pair of steel handcuffs lying on the open hand: two rings, each with its lock, joined by three links of chain. `Give`, `Take`.',
+  about: 'A pair of steel handcuffs lying on the open hand: two rings, each with its lock, joined by three links of chain. `Cuff` (preferred), `Give`, `Take`.',
   kind: 'tool',
   ages: ['modern', 'scifi'],
   channels: { main: { label: 'Steel', color: '#aab0b6', kind: 'metal' }, trim: { label: 'Locks', color: '#5d6166', kind: 'metal' } },

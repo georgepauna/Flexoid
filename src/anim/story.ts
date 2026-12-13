@@ -2523,6 +2523,36 @@ export const STORY: Record<string, ClipDef> = {
     })(),
   },
 
+  Cuff: {
+    label: 'Put handcuffs on somebody',
+    group: 'Act',
+    duration: 3,
+    loop: false,
+    fn: (() => {
+      // the other one stands 80 cm off with the wrists held out low (`Cuffed`): the left hand takes the nearer forearm and
+      // holds it, the right brings the cuffs over, claps one ring down on a wrist and the other on the second, and lets go
+      const hold = curve([[0, 0], [0.15, 0], [0.6, 1], [2.3, 1], [2.75, 0], [3, 0]]);
+      const over = curve([[0, 0], [0.45, 0], [0.95, 1], [1.95, 1], [2.45, 0], [3, 0]]);
+      const across = curve([[0, 0], [1.25, 0], [1.6, 1], [3, 1]]);
+      const clap = (t: number) => pulse(t, 0.98, 1.08, 1.12, 1.3) + pulse(t, 1.62, 1.72, 1.76, 1.95);
+      const lean = late(hold, -0.06);
+      return (p: Pose, t: number) => {
+        stand(p);
+        const h = clamp(hold(t), 0, 1), o = clamp(over(t), 0, 1), x = across(t), c = clap(t), l = clamp(lean(t), 0, 1);
+        p.hips(0, -0.03 - 0.02 * l, 0.03 * l, 3 * l, 0, 0);
+        p.spine(11 * l + 1.5 * c, -3 * l + 5 * x * o, 0);
+        p.head(14 * l, -4 * x * o, 0);
+        p.arm('L', { ...REST, shrug: 3 * h });
+        p.arm('R', { ...REST, shrug: 4 * o });
+        p.reach('L', { at: [0.085, 1.0, 0.5], space: 'world', elbow: [1, -0.6, -0.2], roll: -50, mix: h });
+        p.reach('R', { at: [lerp(0.05, -0.05, x), 1.02 + 0.035 * (1 - c) + 0.05 * Math.sin(Math.PI * x) * (1 - x) * 4 * x, 0.6], space: 'world', elbow: [1, -0.7, -0.2], roll: -60, mix: o });
+        p.fingers('L', lerp(0.45, 0.75, h)).fingers('R', lerp(0.5, 0.3, o));
+        p.foot('L', { x: 0.07, z: 0.1 * smoothstep(0.1, 0.5, t), y: hopOver(smoothstep(0.1, 0.5, t), 0.03), yaw: 10 });
+        p.foot('R', { x: -0.08, z: -0.06, yaw: 16 });
+      };
+    })(),
+  },
+
   SearchBody: {
     label: 'Search a body',
     group: 'Act',
