@@ -5,7 +5,7 @@ import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ball, facing, lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { themed } from './types';
-import { BACK, band, FRONT, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, rivets, skirt, skirtLines, SkirtOpts, strokes, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, FRONT, INK, LAYER, near, torsoEase, OWN_THIGH, patch, piping, pleatLines, rivets, skirt, skirtLines, SkirtOpts, strokes, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bodyLines, bustLines, collarTrim, Fit, fitted, fittedSleeves, Line, neckline, openFront, torsoCover } from './tops';
 import { buttonRow, turnCollar } from './modern';
 import { torsoSkin } from './back';
@@ -451,6 +451,48 @@ registerPart({
 });
 
 registerPart({
+  id: 'bibshirt',
+  slot: 'top',
+  label: 'Bib-front shirt',
+  about: 'A wool pullover shirt with a panel buttoned across the chest by a row of buttons down each side of it, a small fall collar, and full sleeves gathered into buttoned cuffs: worn on its own as a blouse by a horse soldier, a fireman, a teamster, a riverboat hand. Piped round the bib; a ragged one has the bib hanging open at one corner.',
+  walks: ['guard', 'labourer', 'traveller'],
+  themes: ['historic', 'wasteland'],
+  tags: ['ease', 'sleeves'],
+  channels: { main: { label: 'Wool', color: '#2f3f5c' }, bib: { label: 'Bib', color: '#2a3852' }, trim: { label: 'Piping, collar & cuffs', color: '#d9b85a' }, buttons: { label: 'Buttons', color: '#c9a94a', kind: 'metal' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, O = LAYER.top, ease = torsoEase(c);
+    const fit: Fit = (th, tt) => O + ease(th, tt);
+    const neck: Line = (th) => t.m('neckBase', -0.012 - 0.022 * near(th, FRONT, 0.45));
+    const hem = t.m('hips', 0.02);
+    c.loft('main', 'torso', { from: hem, to: neck, offset: (_k, th, tt) => fit(th, tt), lipStart: 0.007, lipEnd: 0.006, rows: 30 });
+    // the bib: a shield from the collar bones to the bottom of the ribs, narrower at its foot, piped all round
+    const b0 = t.m('ribs', -0.035), b1 = neck(FRONT) - 0.012 / L, half = (tt: number) => lerp(0.42, 0.66, smoothstep(b0, b1, tt));
+    const loose = c.ragged || c.torn;
+    c.loft('bib', 'torso', { from: b0, to: b1, theta: [FRONT - 0.66, FRONT + 0.66], rows: 34, cols: 28, lipStart: 0.003, lipEnd: 0.003, offset: (_k, th, tt) => (Math.abs(th - FRONT) > half(tt) ? -0.004 : fit(th, tt) + 0.004 + (loose ? 0.012 * smoothstep(b1 - 0.07 / L, b1, tt) * smoothstep(0.2, 0.6, FRONT - th) : 0)) });
+    for (const s of [1, -1]) piping(c, 'trim', 'torso', (f) => { const tt = lerp(b0, b1, f); return [tt, FRONT + s * half(tt)]; }, (th, tt) => fit(th, tt) + 0.0035, 0.0048, 14);
+    piping(c, 'trim', 'torso', (f) => [b0, FRONT + lerp(-half(b0), half(b0), f)], (th, tt) => fit(th, tt) + 0.0035, 0.0048, 8);
+    for (const s of [1, -1]) {
+      if (loose && s < 0) continue;
+      for (let i = 0; i < 5; i++) { const tt = lerp(b0, b1, 0.12 + 0.19 * i); rivets(c, 'buttons', 'torso', tt, [FRONT + s * (half(tt) - 0.12)], (th, a) => fit(th, a) + 0.0066, 0.0058); }
+    }
+    turnCollar(c, 'trim', O, { gap: 0.1, leaf: 0.026, point: 0.03, roll: 0.01 });
+    bodyLines(c, 'ink', fit, t.m('hips', 0.05), { front: 0.0 });
+    const yoke = t.m('shoulder', -0.05);
+    strokes(c, 'ink', 'torso', fit, [[yoke, yoke, BACK - 1.05, BACK + 1.05]], { taper: false, width: 0.002, n: 12 });
+    // full sleeves to a buttoned cuff
+    const end = c.t.armL.m('wrist', -0.01), AL = c.t.armL.length;
+    const sl = fitted(c, O - 0.001, { tight: 0.002, slack: 0.006 });
+    fittedSleeves(c, 'main', end, sl, { ink: 'ink', neck });
+    c.sides((side) => {
+      const tube = c.tube('arm', side);
+      band(c, 'trim', tube, end - 0.045 / AL, end + 0.003 / AL, sl(0, end) + 0.0008, 0.003);
+      rivets(c, 'buttons', tube, end - 0.022 / AL, [-90 * DEG], sl(0, end) + 0.0045, 0.0046);
+    });
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.02), c.t.torso.m('collar', -0.02)), ...armCover(c.t.armL.m('wrist', -0.01))],
+});
+
+registerPart({
   id: 'kepi',
   slot: 'hat',
   label: 'Kepi',
@@ -551,6 +593,16 @@ export const EMPIRE_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#e0b090', hair: '#b9b3a6', eyes: '#4a5a6a' },
     face: { brows: 'thick', mouth: 'frown', lines: 'heavy' },
     parts: { hair: 'short', beard: 'moustache', hat: { id: 'peaked', colors: { main: '#1f2a44' } }, top: 'dresstunic', bottom: { id: 'slacks', colors: { main: '#1f2a44' } }, boots: { id: 'oxfords', colors: { main: '#141416' } }, gloves: { id: 'short', colors: { main: '#efece4' } } },
+  },
+  // forty miles since reveille, and the dust has got into the coffee again
+  Bluecoat: {
+    features: 'long',
+    build: 'athletic',
+    body: { height: 1.78, shoulders: 1.0, chest: 0.98, waist: 0.92, arms: 1.0, legs: 1.03 },
+    colors: { skin: '#c9966c', hair: '#6b4a2e', eyes: '#4a5a6a' },
+    face: { brows: 'thick', mouth: 'neutral', stubble: 'light', lines: 'light' },
+    condition: 'worn',
+    parts: { hair: 'short', beard: 'moustache', hat: 'kepi', top: 'bibshirt', bottom: { id: 'trousers', colors: { main: '#6f8fb0' } }, boots: { id: 'tall', colors: { main: '#231915' } }, gloves: { id: 'gauntlets', colors: { main: '#c9b48a' } }, belt: 'gunbelt' },
   },
   // has not looked at his own cards yet, and has already won
   Gambler: {
