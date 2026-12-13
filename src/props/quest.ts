@@ -1,6 +1,6 @@
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
-import { clamp, DEG, TAU } from '../core/math';
+import { clamp, DEG, smoothstep, TAU } from '../core/math';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
 import { cut, EDGE, FLAT, PALM, reg, ring, rod } from './base';
 import { collar } from './field';
@@ -749,6 +749,82 @@ reg({
       const x = (i - 1.5) * 0.0085;
       sweep(m('string'), [new Vector3(x * 0.6, 0.058, 0.017), new Vector3(x, -0.3, 0.035), new Vector3(x * 0.8, -0.34, 0.022)], 0.001, sk, { cols: 3 });
     }
+  },
+});
+
+/** A lute or a guitar from the fist on its neck: how far down the strings the other hand plays them, how far off the neck's line they are there, and how far the middle of the body is. */
+export const LUTE = { played: 0.42, string: 0.018, middle: 0.38 };
+
+/** Strings from the nut at `y0` to the bridge at `y1` (`w0` and `w1` across), `z` off the face at the bridge, and on over it to the tail piece; `gone` is left out. */
+function strings(sink: Parameters<typeof rod>[0], sk: Parameters<typeof rod>[1], n: number, y0: number, y1: number, w0: number, w1: number, z0: number, z: number, gone = -1): void {
+  for (let i = 0; i < n; i++) {
+    if (i === gone) continue;
+    const f = i / (n - 1) - 0.5;
+    sweep(sink, [new Vector3(f * w0, y0, z0), new Vector3(f * w1, y1, z), new Vector3(f * w1, y1 - 0.012, z - 0.008)], 0.0011, sk, { cols: 3 });
+  }
+}
+
+reg({
+  id: 'lute',
+  label: 'Lute',
+  about: 'A lute played: the left fist round its neck, the pegbox cranked back past the thumb (+Y), the ribbed bowl down past the little finger with its end 60 cm away, the soundboard with its rose and the six strings to the knuckles (+Z) (a string gone when old). Held across the belly, the other hand on the strings 42 cm down from the fist. `PlayLute`.',
+  kind: 'tool',
+  ages: ['historic'],
+  channels: { main: { label: 'Bowl', color: '#7a4a26', kind: 'plastic' }, top: { label: 'Soundboard', color: '#e0c48a', kind: 'plastic' }, trim: { label: 'Neck, pegs & bridge', color: '#2e2219', kind: 'plastic' }, string: { label: 'Strings', color: '#efe9d6', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const Y0 = -0.4, HW = 0.15, HL = 0.2, DEEP = 0.13;
+    const taper = (q: Vector3) => { const up = smoothstep(0.05, 1, q.y); q.x *= 1 - 0.68 * up; if (q.y > 0) q.y *= 1.3; return up; };
+    // a half pear: narrow to the neck, flat where the soundboard goes, and its staves ridged
+    const pear = (q: Vector3) => {
+      const up = taper(q);
+      if (q.z > 0) q.z *= 0.03;
+      else q.z *= (1 - 0.5 * up) * (1 - 0.035 * Math.cos(Math.atan2(q.z, q.x) * 14));
+    };
+    ball(m('main'), xf([0, Y0, 0.004], [0, 0, 0], [HW, HL, DEEP]), sk, { rows: 12, cols: 28, warp: pear });
+    ball(m('top'), xf([0, Y0, 0.0065], [0, 0, 0], [HW - 0.004, HL - 0.004, 0.003]), sk, { rows: 8, cols: 20, warp: (q) => void taper(q) });
+    // the rose, the bridge, and the neck in the fist with its pegbox cranked back
+    ball(m('trim'), xf([0, -0.35, 0.0085], [0, 0, 0], [0.036, 0.036, 0.0025]), sk, { rows: 3, cols: 12 });
+    ball(m('top'), xf([0, -0.35, 0.0095], [0, 0, 0], [0.014, 0.014, 0.002]), sk, { rows: 3, cols: 8 });
+    box(m('trim'), xf([0, -0.52, 0.014]), [0.085, 0.012, 0.01], sk);
+    rod(m('trim'), sk, 0.0135 * hand, -0.165, 0.1, { flat: 0.75, z: -0.002 });
+    box(m('top'), xf([0, 0.1, 0.006]), [0.03, 0.005, 0.007], sk);
+    sweep(m('trim'), [new Vector3(0, 0.098, -0.004), new Vector3(0, 0.13, -0.03), new Vector3(0, 0.2, -0.1)], (f): [number, number] => [0.017 - 0.004 * f, 0.011], sk, { cols: 6, caps: true, up: new Vector3(1, 0, 0) });
+    for (let i = 0; i < 6; i++) { const s = i % 2 ? 1 : -1, f = 0.2 + 0.13 * i; cyl(m('trim'), xf([s * 0.024, 0.125 + 0.075 * f, -0.025 - 0.075 * f], [0, 0, 90 * DEG]), 0.0035, 0.0055, 0.034, sk, 6); }
+    strings(m('string'), sk, 6, 0.1, -0.52, 0.022, 0.06, 0.0105, 0.021, worn >= 3 ? 4 : -1);
+  },
+});
+
+reg({
+  id: 'guitar',
+  label: 'Guitar',
+  about: 'An acoustic guitar played: the left fist round its neck, the head and its six pegs past the thumb (+Y), the waisted body down past the little finger with its end 62 cm away, the top with its sound hole and the strings to the knuckles (+Z) (a string gone and the top scratched when old). Held across the belly as the `lute` is, the other hand on the strings 42 cm down from the fist. `PlayLute`.',
+  kind: 'tool',
+  ages: ['modern', 'wasteland'],
+  channels: { main: { label: 'Sides & neck', color: '#6a3b22', kind: 'plastic' }, top: { label: 'Top', color: '#d9a55c', kind: 'plastic' }, trim: { label: 'Fingerboard, bridge & guard', color: '#221a17', kind: 'plastic' }, metal: { label: 'Pegs & frets', color: '#c9ccd0', kind: 'metal' }, string: { label: 'Strings', color: '#e9e4d2', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    // the outline of half the body from the neck down: the upper bout, the waist, the lower bout
+    const half: [number, number][] = [[0.03, -0.14], [0.1, -0.15], [0.135, -0.19], [0.14, -0.24], [0.122, -0.29], [0.118, -0.33], [0.145, -0.39], [0.182, -0.46], [0.186, -0.53], [0.16, -0.59], [0.095, -0.62]];
+    const outline = (k: number): [number, number][] => [...half, [0, -0.622] as [number, number], ...half.map(([x, y]) => [-x, y] as [number, number]).reverse()].map(([x, y]) => [x * k, -0.38 + (y + 0.38) * k]);
+    cut(m('main'), sk, outline(1), 0.095, { z: -0.045 });
+    cut(m('top'), sk, outline(0.975), 0.004, { z: 0.004 });
+    // the sound hole in its ring, the guard under it, the bridge
+    ball(m('trim'), xf([0, -0.3, 0.0065], [0, 0, 0], [0.052, 0.052, 0.0012]), sk, { rows: 3, cols: 14 });
+    ball(m('main'), xf([0, -0.3, 0.007], [0, 0, 0], [0.043, 0.043, 0.0014]), sk, { rows: 3, cols: 14 });
+    if (worn < 3) cut(m('trim'), sk, [[-0.05, -0.31], [-0.1, -0.34], [-0.115, -0.4], [-0.07, -0.43], [-0.045, -0.37]], 0.002, { z: 0.0075 });
+    box(m('trim'), xf([0, -0.5, 0.0095]), [0.15, 0.026, 0.008], sk);
+    box(m('top'), xf([0, -0.497, 0.0155]), [0.075, 0.004, 0.005], sk);
+    if (worn >= 2) for (const [x, y, r] of [[0.09, -0.52, 0.5], [0.11, -0.44, -0.3], [-0.06, -0.56, 0.9]]) box(m('main'), xf([x, y, 0.0062], [0, 0, r]), [0.05, 0.003, 0.001], sk);
+    // the neck in the fist, the fingerboard with its frets on to the sound hole, and the head
+    rod(m('main'), sk, 0.0145 * hand, -0.16, 0.13, { flat: 0.8, z: -0.004 });
+    box(m('main'), xf([0, -0.15, -0.03]), [0.04, 0.04, 0.06], sk);
+    box(m('trim'), xf([0, -0.06, 0.0085]), [0.046, 0.39, 0.006], sk);
+    for (let i = 0; i < 12; i++) box(m('metal'), xf([0, 0.125 - 0.38 * (1 - Math.pow(0.5, (i + 1) / 12)) * 2, 0.012]), [0.046, 0.0022, 0.002], sk);
+    box(m('top'), xf([0, 0.133, 0.011]), [0.046, 0.005, 0.008], sk);
+    cut(m('main'), sk, [[-0.024, 0.13], [0.024, 0.13], [0.034, 0.16], [0.032, 0.27], [0.012, 0.285], [-0.012, 0.285], [-0.032, 0.27], [-0.034, 0.16]], 0.016, { z: -0.008, m: new Matrix4().makeRotationX(-0.16).setPosition(0, 0.002, 0.02) });
+    for (let i = 0; i < 6; i++) { const s = i < 3 ? 1 : -1, y = 0.175 + 0.038 * (i % 3); cyl(m('metal'), xf([s * 0.042, y, -0.012 - 0.16 * (y - 0.13)], [0, 0, 90 * DEG]), 0.006, 0.004, 0.022, sk, 6); }
+    strings(m('string'), sk, 6, 0.133, -0.497, 0.036, 0.056, 0.016, 0.019, worn >= 3 ? 1 : -1);
   },
 });
 

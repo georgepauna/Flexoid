@@ -3,7 +3,7 @@ import { clamp, lerp, smoothstep, TAU } from '../core/math';
 import { ArmPose, curve, GripAim, Pose, rz } from './pose';
 import { ClipDef, stride, strideThrown } from './gait';
 import { flight, late, settle } from './weight';
-import { BLOWPIPE, CAMERA, FIDDLE, MICROPHONE, TOBACCOPIPE, WHISTLE } from '../props';
+import { BLOWPIPE, CAMERA, FIDDLE, LUTE, MICROPHONE, TOBACCOPIPE, WHISTLE } from '../props';
 
 /**
  * The clips an adventure or story game asks for beyond standing, walking and
@@ -19,6 +19,13 @@ const DRUMMED = [1, 0.45, 0.45, 1, 0.45, 1, 0.45, 0.3];
 
 /** `Fiddle`: the way the neck of the fiddle runs from the chin, the way its belly faces and the way the bow lies across it (to its tip), as the player has them (left is +X), and where the end under the jaw is from the chest. */
 const FIDDLED: Record<'d' | 'top' | 'bow' | 'chin', V3> = { d: [0.6, -0.05, 0.8], top: [-0.169, 0.968, 0.188], bow: [0.783, 0.247, -0.572], chin: [0.07, 0.25, 0.1] };
+/** `PlayLute`: the way the neck of the lute runs up to the fist, the way its strings face and the way down across them, as the player has them (left is +X), and where the middle of its body is from the chest. */
+const LUTED = ((): Record<'d' | 'top' | 'across' | 'mid', V3> => {
+  const d = new Vector3(0.87, 0.42, 0.22).normalize(), top = new Vector3(-0.1, 0.3, 0.95), across = new Vector3();
+  top.addScaledVector(d, -top.dot(d)).normalize();
+  across.crossVectors(d, top);
+  return { d: d.toArray(), top: top.toArray(), across: across.toArray(), mid: [-0.09, -0.1, 0.26] };
+})();
 const sin = Math.sin;
 const cos = Math.cos;
 const _chest = new Quaternion();
@@ -2186,6 +2193,35 @@ export const STORY: Record<string, ClipDef> = {
       p.arm('R', { ...REST, shrug: 2 });
       p.reach('R', { at: [-0.07 + 0.014 * half, -0.1 + 0.035 * sin(u * TAU * 2 - 0.5), 0.365], space: 'body', elbow: [0.6, -1, 0.1], roll: 20 });
       p.fingers('R', 0.45 + 0.25 * beat);
+    },
+  },
+
+  PlayLute: {
+    label: 'Play the lute',
+    group: 'Act',
+    duration: 4,
+    loop: true,
+    fn: (p, _t, u) => {
+      // a lute or a guitar across the belly, its neck up to the left in the left fist; the right hand goes down across the
+      // strings and back twice to the beat, the body sways to the bar and the head goes from the left hand to the hall
+      stand(p);
+      const { d, top, across, mid } = LUTED;
+      const sway = sin(u * TAU), beat = sin(u * TAU * 4), stroke = sin(u * TAU * 8);
+      p.hips(0.022 * sway, -0.025 - 0.008 * beat, 0, 0, 5 * sway, 0);
+      weigh(p, 0.45 * sway);
+      p.spine(3 + 1.2 * beat, 5 * sway, 3 * sway);
+      p.head(8 + 3 * beat + 6 * Math.max(0, -sway), 16 * (0.3 - sway), 4 * sway);
+      // (the instrument has its own size, whatever the player's)
+      const on = (k: number, off = 0, side = 0): V3 => [mid[0] + (d[0] * k + top[0] * off + across[0] * side) / p.size, mid[1] + (d[1] * k + top[1] * off + across[1] * side) / p.size, mid[2] + (d[2] * k + top[2] * off + across[2] * side) / p.size];
+      p.arm('L', { ...REST, shrug: 3 });
+      p.reach('L', { at: on(LUTE.middle), space: 'body', point: 'grip', elbow: [0.4, -1, 0.1] });
+      p.grip('L', { up: d, fwd: top });
+      p.fingers('L', 0.9 + 0.08 * beat);
+      // the playing hand: the fingertips on the strings, the forearm over the edge of the body
+      const s = on(LUTE.middle - LUTE.played, LUTE.string + 0.05, -0.05 + 0.03 * stroke);
+      p.arm('R', { ...REST, shrug: 2 });
+      p.reach('R', { at: [-s[0], s[1], s[2]], space: 'body', elbow: [0.9, -0.5, -0.3], roll: 10 + 8 * stroke });
+      p.fingers('R', 0.5 + 0.15 * stroke);
     },
   },
 

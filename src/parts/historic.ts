@@ -3547,6 +3547,22 @@ registerPart({
 /** Original characters dressed from this file, mixed with the base catalogue. */
 export const HISTORIC_PRESETS: Record<string, FlexoidConfig> = {
   // a forester who lives in what he made himself
+  // knows forty songs, thirty of them about the same girl, and is owed supper in every inn on the road
+  Minstrel: {
+    features: 'long',
+    build: 'slight',
+    body: { height: 1.76, shoulders: 0.95, waist: 0.92, legs: 1.03 },
+    colors: { skin: '#e8c3a2', hair: '#3a2416', eyes: '#3f6a8a' },
+    face: { brows: 'thin', mouth: 'smile', lines: 'none' },
+    parts: {
+      hair: 'long',
+      hat: { id: 'feathered', colors: { main: '#7a2a3a', feather: '#e6d9b0' } },
+      top: { id: 'doublet', colors: { main: '#7a2a3a', slash: '#d9b24a' } },
+      bottom: { id: 'hose', colors: { left: '#d9b24a', right: '#7a2a3a' } },
+      boots: 'lowshoes',
+      back: 'lute',
+    },
+  },
   Woodsman: {
     features: 'square',
     body: { height: 1.8, shoulders: 1.04, chest: 1.0, waist: 0.94, arms: 1.05, legs: 1.02, jaw: 1.02, noseSize: 1.1 },
