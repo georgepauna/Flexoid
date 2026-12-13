@@ -542,6 +542,14 @@ export const EMPIRE_PRESETS: Record<string, FlexoidConfig> = {
     face: { lashes: 'full', brows: 'thin', mouth: 'neutral', lines: 'none' },
     parts: { hair: 'bun', hat: 'mobcap', top: { id: 'kirtle', colors: { main: '#3a3f4a' } }, bottom: 'briefs', boots: 'lowshoes', harness: { id: 'waistapron', colors: { main: '#f1ece0' } } },
   },
+  // files eight hundred words a day from wherever the column halts, and counts the flies
+  Correspondent: {
+    features: 'long',
+    build: 'slight',
+    colors: { skin: '#e6b99a', hair: '#6b4a2e', eyes: '#4a5a6a' },
+    face: { brows: 'thin', mouth: 'neutral', stubble: 'light' },
+    parts: { hair: 'short', glasses: 'round', top: 'bushjacket', bottom: { id: 'shorts', colors: { main: '#c2b085', band: '#b09c6c' } }, boots: { id: 'ankle', colors: { main: '#6b4a2e' } }, neck: { id: 'bandana', colors: { main: '#7a2f28' } }, hip: 'canteen' },
+  },
   // has measured a river nobody at home believes in
   Surveyor: {
     features: 'square',

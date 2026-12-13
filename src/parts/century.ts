@@ -2,7 +2,7 @@ import { DEG, lerp, smoothstep, TAU } from '../core/math';
 import { sweep } from '../core/builder';
 import { lathe } from '../core/prims';
 import type { Skin } from '../core/bones';
-import { themed } from './types';
+import { Ctx, themed } from './types';
 import { BACK, band, creases, finer, FRONT, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skirt, skirtLines, strokes } from './util';
 import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, torsoCover, vneck } from './tops';
 import { legLines, Off, tailoring } from './bottoms';
@@ -22,6 +22,39 @@ const registerPart = themed('modern');
  * conscript. Generic: no nation's cut, badge or colour; the channels take any of them.
  */
 
+// the service tunic of the century, in wool to the wrist and the throat, or (`open`) in drill with the collar open and the sleeves cut short
+function serviceTunic(c: Ctx, open: boolean): void {
+  const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer - 0.002;
+  // (the open one lies back from the throat in a V)
+  const neck: Line = (th) => t.m('neckBase', open ? -0.004 - 0.075 * Math.pow(near(th, FRONT, 0.42), 1.3) : 0.0 - 0.02 * near(th, FRONT, 0.4));
+  const end = open ? arm.m('elbow', -0.07) : arm.m('wrist', -0.012);
+  const { fit, shape, waist, sl } = longCoat(c, { length: 0.15, flare: 0.05, neck, O, sleeve: end });
+  turnCollar(c, 'trim', O + 0.001, open ? { gap: 0.2, leaf: 0.04, point: 0.045, roll: 0.008 } : { gap: 0.07, leaf: 0.034, point: 0.03, roll: 0.01 });
+  const top = neck(FRONT) - 0.012 / L;
+  ridge(c, 'main', 'torso', waist, top, FRONT, 0.06, (_k, th, tt) => fit(th, tt), 0.0022, 40);
+  buttonRow(c, 'buttons', waist + 0.05 / L, top - 0.015 / L, c.ragged ? 3 : 4, FRONT, O + 0.0036, 0.006, 2);
+  // breast pockets with a box pleat and a pointed flap; skirt pockets under the belt
+  for (const s of [1, -1]) {
+    const mid = FRONT + s * 0.52, p0 = t.m('chest', -0.07), p1 = t.m('chest', 0.012);
+    patch(c, 'main', 'torso', p0, p1, mid - 0.22, mid + 0.22, (_k, th, tt) => fit(th, tt) + 0.0008, 0.0026, 5);
+    patch(c, 'trim', 'torso', p1 - 0.03 / L, p1 + 0.006 / L, mid - 0.24, mid + 0.24, (_k, th, tt) => fit(th, tt) + 0.003, 0.002, 3);
+    strokes(c, 'ink', 'torso', O + 0.004, [[p0 + 0.004 / L, p1 - 0.03 / L, mid, mid]], { taper: false, width: 0.0014, n: 6 });
+    rivets(c, 'buttons', 'torso', p1 - 0.02 / L, [mid], O + 0.0056, 0.0042);
+    if (!(c.torn && s < 0)) skirt(c, 'trim', { ...shape, theta: [mid + s * 0.1 - 0.26, mid + s * 0.1 + 0.26], range: [0.28, 0.42], extra: 0.003, lip: 0.002, cols: 4 });
+    skirt(c, 'main', { ...shape, theta: [mid + s * 0.1 - 0.24, mid + s * 0.1 + 0.24], range: [0.42, 0.86], extra: 0.0018, lip: 0.002, cols: 4 });
+  }
+  band(c, 'strap', 'torso', t.m('waist', -0.05), t.m('waist', -0.012), O + 0.002, 0.004);
+  rivets(c, 'buttons', 'torso', t.m('waist', -0.031), [FRONT], O + 0.0065, 0.014);
+  bodyLines(c, 'ink', fit, waist + 0.02 / L, { front: 0.0 });
+  skirtLines(c, 'ink', shape, [BACK, FRONT + 1.5, FRONT - 1.5], [0.2, 0.95]);
+  c.sides((side) => {
+    const tube = c.tube('arm', side), w = end - (open ? 0.022 : 0.038) / AL;
+    patch(c, 'trim', tube, arm.m('shoulder', -0.02), arm.m('shoulder', 0.05), 70 * DEG, 110 * DEG, (_k, th, tt) => sl(th, tt) + 0.003, 0.003, 4);
+    rivets(c, 'buttons', tube, arm.m('shoulder', -0.012), [90 * DEG], sl(0, 0) + 0.0075, 0.0044);
+    strokes(c, 'ink', tube, (th, tt) => sl(th, tt) + 0.0004, [[w, w, 0, TAU]], { taper: false, width: 0.0013, n: 16 });
+  });
+}
+
 registerPart({
   id: 'fieldtunic',
   slot: 'top',
@@ -31,36 +64,21 @@ registerPart({
   themes: ['modern', 'wasteland'],
   tags: ['outer', 'skirted', 'thicksleeves'],
   channels: { main: { label: 'Wool', color: '#6b6a47' }, trim: { label: 'Collar & flaps', color: '#5d5c3d' }, strap: { label: 'Belt', color: '#5a3a24', kind: 'leather' }, buttons: { label: 'Buttons & buckle', color: '#b8923f', kind: 'metal' }, ink: INK },
-  build(c) {
-    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer - 0.002;
-    const neck: Line = (th) => t.m('neckBase', 0.0 - 0.02 * near(th, FRONT, 0.4));
-    const { fit, shape, waist, sl } = longCoat(c, { length: 0.15, flare: 0.05, neck, O });
-    turnCollar(c, 'trim', O + 0.001, { gap: 0.07, leaf: 0.034, point: 0.03, roll: 0.01 });
-    const top = neck(FRONT) - 0.012 / L;
-    ridge(c, 'main', 'torso', waist, top, FRONT, 0.06, (_k, th, tt) => fit(th, tt), 0.0022, 40);
-    buttonRow(c, 'buttons', waist + 0.05 / L, top - 0.015 / L, c.ragged ? 3 : 4, FRONT, O + 0.0036, 0.006, 2);
-    // breast pockets with a box pleat and a pointed flap; skirt pockets under the belt
-    for (const s of [1, -1]) {
-      const mid = FRONT + s * 0.52, p0 = t.m('chest', -0.07), p1 = t.m('chest', 0.012);
-      patch(c, 'main', 'torso', p0, p1, mid - 0.22, mid + 0.22, (_k, th, tt) => fit(th, tt) + 0.0008, 0.0026, 5);
-      patch(c, 'trim', 'torso', p1 - 0.03 / L, p1 + 0.006 / L, mid - 0.24, mid + 0.24, (_k, th, tt) => fit(th, tt) + 0.003, 0.002, 3);
-      strokes(c, 'ink', 'torso', O + 0.004, [[p0 + 0.004 / L, p1 - 0.03 / L, mid, mid]], { taper: false, width: 0.0014, n: 6 });
-      rivets(c, 'buttons', 'torso', p1 - 0.02 / L, [mid], O + 0.0056, 0.0042);
-      if (!(c.torn && s < 0)) skirt(c, 'trim', { ...shape, theta: [mid + s * 0.1 - 0.26, mid + s * 0.1 + 0.26], range: [0.28, 0.42], extra: 0.003, lip: 0.002, cols: 4 });
-      skirt(c, 'main', { ...shape, theta: [mid + s * 0.1 - 0.24, mid + s * 0.1 + 0.24], range: [0.42, 0.86], extra: 0.0018, lip: 0.002, cols: 4 });
-    }
-    band(c, 'strap', 'torso', t.m('waist', -0.05), t.m('waist', -0.012), O + 0.002, 0.004);
-    rivets(c, 'buttons', 'torso', t.m('waist', -0.031), [FRONT], O + 0.0065, 0.014);
-    bodyLines(c, 'ink', fit, waist + 0.02 / L, { front: 0.0 });
-    skirtLines(c, 'ink', shape, [BACK, FRONT + 1.5, FRONT - 1.5], [0.2, 0.95]);
-    c.sides((side) => {
-      const tube = c.tube('arm', side), w = arm.m('wrist', -0.05);
-      patch(c, 'trim', tube, arm.m('shoulder', -0.02), arm.m('shoulder', 0.05), 70 * DEG, 110 * DEG, (_k, th, tt) => sl(th, tt) + 0.003, 0.003, 4);
-      rivets(c, 'buttons', tube, arm.m('shoulder', -0.012), [90 * DEG], sl(0, 0) + 0.0075, 0.0044);
-      strokes(c, 'ink', tube, (th, tt) => sl(th, tt) + 0.0004, [[w, w, 0, TAU]], { taper: false, width: 0.0013, n: 16 });
-    });
-  },
+  build: (c) => serviceTunic(c, false),
   covers: coatCovers,
+});
+
+registerPart({
+  id: 'bushjacket',
+  slot: 'top',
+  label: 'Bush jacket',
+  about: 'The service tunic cut for the heat in pale cotton drill: the collar open at the throat, the sleeves ending above the elbow, four flapped pockets and a belt over it. Khaki drill: a garrison in the tropics, a desert column, a surveyor, a game warden, a war correspondent.',
+  walks: ['guard', 'traveller', 'learned', 'gentry'],
+  themes: ['historic', 'modern', 'wasteland'],
+  tags: ['outer', 'skirted', 'sleeves'],
+  channels: { main: { label: 'Drill', color: '#c9b78a' }, trim: { label: 'Collar & flaps', color: '#bba878' }, strap: { label: 'Belt', color: '#b09c6c' }, buttons: { label: 'Buttons & buckle', color: '#8a7a52', kind: 'plastic' }, ink: INK },
+  build: (c) => serviceTunic(c, true),
+  covers: (c) => coatCovers(c, c.t.armL.m('elbow', -0.07)),
 });
 
 registerPart({
