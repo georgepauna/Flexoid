@@ -167,7 +167,7 @@ const ROWS: Record<ClipName, Row[]> = {
   AimPistol: at(3, answer('HandsUp', 0.4), answer('Scared', 0.4), answer('Halt', 0.5)),
   AimRifle: at(4, answer('HandsUp', 0.4), answer('Scared', 0.4), answer('Halt', 0.5)),
   Rack: at(4, answer('HandsUp', 0.4), answer('Scared', 0.4)),
-  Reload: [], Channel: [],
+  Reload: [], ReloadPistol: [], Channel: [],
 
   // from where the body keeps things, and back
   DrawSword: [], SheatheSword: [], DrawDagger: [], SheatheDagger: [], DrawPistol: [], HolsterPistol: [], DrawBack: [], SheatheBack: [], BeltTake: [], BeltPut: [], SlateTake: [], SlatePut: [],

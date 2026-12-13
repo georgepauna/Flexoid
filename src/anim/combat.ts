@@ -686,6 +686,32 @@ export const COMBAT: Record<string, ClipDef> = {
     },
   },
 
+  ReloadPistol: {
+    label: 'Reload a pistol',
+    group: 'Ranged',
+    duration: 1.7,
+    loop: false,
+    fn: (() => {
+      // off the aim and back before the chest with the muzzle up, the eyes down on it; the other hand to the belt for a
+      // magazine (or a cell), up under the grip with it and home with the heel of the hand; and out on aim again
+      const AIM: V3 = [0.04, 0.168, 0.595], BELT: V3 = [0.2, -0.3, 0.02], UNDER: V3 = [-0.075, -0.02, 0.27];
+      return (p: Pose, t: number) => {
+        const d = pulse(t, 0.1, 0.34, 1.2, 1.55), g = pulse(t, 0.02, 0.42, 0.58, 0.85), u = pulse(t, 0.6, 0.9, 1.2, 1.55);
+        const slap = pulse(t, 0.88, 0.95, 0.97, 1.08);
+        pistol(p, 0, 0);
+        p.head(4 + 13 * d, -5 * d, 0);
+        p.spine(6 - 2 * d, -3 * d, 0);
+        p.reach('R', { at: mix3([0.025, 0.2, 0.6], [0.1, 0.1 + 0.012 * slap, 0.32], d), space: 'body', elbow: [0.5, -1, 0] });
+        p.grip('R', { fwd: [0, 0.6 * d + 0.06 * slap, 1], up: [0, 1, 0], lead: 'fwd' });
+        const at = mix3(mix3(AIM, BELT, g), UNDER, u);
+        // (on the way out the hand keeps under and outside the one with the pistol, and closes on it at the end)
+        const clear = pulse(t, 1.2, 1.34, 1.42, 1.58);
+        p.reach('L', { at: [at[0] + 0.035 * clear, at[1] + 0.022 * slap - 0.035 * clear, at[2]], space: 'body', elbow: [0.6, -1, 0], roll: 4 + 50 * u });
+        p.fingers('L', lerp(0.62, 0.95, g) - 0.45 * u);
+      };
+    })(),
+  },
+
   Channel: {
     label: 'Channel',
     group: 'Ranged',

@@ -392,6 +392,7 @@ const ROWS: Record<ClipName, Rows> = {
   AimRifle: over(2, [0, 'focus', FIXED], [0.8, 'stern', FIXED], [1.4, 'focus', { dart: 0, amount: 0.7 }]),
   FireRifle: over(8, [0, 'effort', { amount: 0.6, dart: 0 }], [3, 'rage', { amount: 0.6, dart: 0 }], [5, 'shout', { amount: 0.7, dart: 0 }], [7, 'effort', FIXED]),
   Rack: [[0, 'focus', FIXED], [0.16, 'effort', { amount: 0.5, ease: 0.05, dart: 0 }], [0.5, 'stern', FIXED]],
+  ReloadPistol: [[0, 'focus', { look: [0, -0.4] }], [['reach', 0], 'effort', { amount: 0.35, look: [0.1, -0.7] }], [['release', 0.1], 'stern', { look: [0, -0.5] }], [1.4, 'focus', FIXED]],
   Reload: [[0, 'focus', { look: [0, -0.7] }], [['reach', 0], 'effort', { amount: 0.4, look: [0.2, -0.8] }], [['release', 0.2], 'stern'], [1.5, 'focus', FIXED]],
   Channel: over(3, [0, 'strain', { amount: 0.6 }], [1, 'peace', { amount: 0.8, ease: 0.3 }], [1.6, 'effort'], [2.3, 'focus', FIXED]),
   Summon: [[0, 'focus'], [0.5, 'strain', { ease: 0.3 }], [['launch', -0.15], 'shout', { ease: 0.05 }], [['launch', 0.3], 'ooh'], [2.3, 'proud']],
