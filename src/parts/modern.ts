@@ -1426,6 +1426,22 @@ registerPart({
   covers: (c) => B.bootCovers(c, { ...wellySpec(c), top: c.torn ? 0.1 : wellySpec(c).top }),
 });
 
+/** A low-cut shoe on a made `shoe`: a vamp over the toes, a cup round the heel, and a low quarter joining them each side. The instep is bare. */
+export function lowCut(sh: B.Shoe, channel: string): void {
+  B.shell(sh, channel, 0, { from: (th) => sh.fz(lerp(0.078, 0.126, Math.pow(Math.max(0, Math.sin(th)), 2.2))), to: sh.fz(B.TOE_END), theta: B.UNDER, cols: 12, rows: 12, lipStart: 0.003 });
+  B.shell(sh, channel, 0, { from: sh.fz(B.TOE_END), to: 1, rows: 24 });
+  B.shell(sh, channel, 0, { from: 0, to: (th) => sh.fz(lerp(0.012, -0.034, smoothstep(0.1, 0.9, Math.sin(th)))), cols: 12, rows: 8, lipEnd: 0.003 });
+  for (const [a0, a1] of [[-45, 14], [166, 225]]) B.shell(sh, channel, 0, { from: sh.fz(-0.01), to: sh.fz(0.095), theta: [a0 * DEG, a1 * DEG], cols: 4, rows: 10 });
+}
+/** What a `lowCut` shoe hides of the foot: the toes go inside the vamp. */
+export const lowCutCovers = (c: Ctx) => {
+  const from = c.t.footL.tOf(0.132 * (c.d.toesZ / 0.11));
+  return [
+    { tube: 'footL' as const, from, to: 1 },
+    { tube: 'footR' as const, from, to: 1 },
+  ];
+};
+
 const HEELS: B.BootSpec = { off: 0.0052, top: 0, sole: 0.011, margin: 0.002, heel: 0.014, toe: 'round', crisp: 0.3 };
 registerPart({
   id: 'heels',
@@ -1442,11 +1458,7 @@ registerPart({
       const sh = B.shoe(c, side, sgn, HEELS);
       const { foot } = sh;
       B.sole(sh, 'sole');
-      // a low-cut vamp over the toes, a cup round the heel, and a low quarter joining them each side
-      B.shell(sh, 'main', 0, { from: (th) => sh.fz(lerp(0.078, 0.126, Math.pow(Math.max(0, Math.sin(th)), 2.2))), to: sh.fz(B.TOE_END), theta: B.UNDER, cols: 12, rows: 12, lipStart: 0.003 });
-      B.shell(sh, 'main', 0, { from: sh.fz(B.TOE_END), to: 1, rows: 24 });
-      B.shell(sh, 'main', 0, { from: 0, to: (th) => sh.fz(lerp(0.012, -0.034, smoothstep(0.1, 0.9, Math.sin(th)))), cols: 12, rows: 8, lipEnd: 0.003 });
-      for (const [a0, a1] of [[-45, 14], [166, 225]]) B.shell(sh, 'main', 0, { from: sh.fz(-0.01), to: sh.fz(0.095), theta: [a0 * DEG, a1 * DEG], cols: 4, rows: 10 });
+      lowCut(sh, 'main');
       // a strap over the instep, buttoned on the outside (a torn pair has lost one)
       if (c.torn && sgn < 0) return;
       const z0 = sh.fz(0.04);
@@ -1456,14 +1468,32 @@ registerPart({
       B.stud(c.m('buckle'), _p.clone().addScaledVector(_n, HEELS.off + 0.002), _n.clone(), 0.0048, c.rigid(sh.footBone));
     });
   },
-  // the instep stays bare; the toes go inside the vamp
-  covers: (c) => {
-    const from = c.t.footL.tOf(0.132 * (c.d.toesZ / 0.11));
-    return [
-      { tube: 'footL', from, to: 1 },
-      { tube: 'footR', from, to: 1 },
-    ];
+  covers: lowCutCovers,
+});
+
+const FLATS: B.BootSpec = { off: 0.005, top: 0, sole: 0.0055, margin: 0.0015, toe: 'round', crisp: 0.4 };
+registerPart({
+  id: 'flats',
+  slot: 'boots',
+  label: 'Flats',
+  about: 'Flat slip-on shoes cut low: a short rounded vamp over the toes, a cup round the heel, a thin sole with no heel to it and a small flat bow on the vamp. The shoe for a day on the feet, in an office, a shop or a school. A torn pair has lost a bow.',
+  walks: ['townsfolk', 'learned', 'gentry', 'performer'],
+  themes: ['modern'],
+  channels: { main: { label: 'Leather', color: '#2a2426', kind: 'leather' }, sole: { label: 'Sole', color: '#8a6f55', kind: 'leather' }, trim: { label: 'Bow', color: '#2a2426', kind: 'leather' } },
+  build(c) {
+    c.sides((side, sgn) => {
+      const sh = B.shoe(c, side, sgn, FLATS), { foot, ft } = sh;
+      B.sole(sh, 'sole');
+      lowCut(sh, 'main');
+      if (c.torn && sgn > 0) return;
+      // the bow: two flat loops and a knot, behind the toes on the middle of the vamp
+      foot.surf(sh.fz(0.142), sh.ang(90 * DEG), _p, _n);
+      const at = _p.clone().addScaledVector(_n, FLATS.off + 0.003), skin = c.rigid(sh.footBone);
+      for (const s of [-1, 1]) ball(c.m('trim'), xf([at.x + s * 0.011 * ft, at.y, at.z], [0, 0, s * 0.25], [0.0105 * ft, 0.0034, 0.0075 * ft]), skin, { rows: 4, cols: 8 });
+      ball(c.m('trim'), xf(at.toArray(), [0, 0, 0], [0.0042 * ft, 0.0046, 0.0058 * ft]), skin, { rows: 4, cols: 6 });
+    });
   },
+  covers: lowCutCovers,
 });
 
 // ---- hats -------------------------------------------------------------------------
@@ -4020,6 +4050,14 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#c99a72', hair: '#3a2a1c', eyes: '#3a5a6a' },
     face: { lashes: 'full', brows: 'thin', mouth: 'smile', lines: 'none' },
     parts: { hair: 'bun', top: 'swimsuit' },
+  },
+  // signs you in, finds you a badge, and knows which lift is working
+  Receptionist: {
+    features: 'heart',
+    body: { height: 1.68, bust: 0.42, waist: 0.86, hips: 1.04, shoulders: 0.9 },
+    colors: { skin: '#c68e68', hair: '#2a1a12', eyes: '#3f2f22', mouth: '#a84a4a' },
+    face: { lashes: 'full', brows: 'thin', eyes: 'tall', mouth: 'smile', lines: 'none' },
+    parts: { hair: 'bob', top: { id: 'blouse', colors: { main: '#dfe7ea' } }, bottom: { id: 'pencilskirt', colors: { main: '#34405a' } }, boots: 'flats', neck: { id: 'lanyard', colors: { main: '#2f7a5a' } }, arms: 'watch' },
   },
   // knows where every book is, and who has not brought one back
   Librarian: {
