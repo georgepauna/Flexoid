@@ -294,3 +294,4 @@ Kept as a log, newest last; the ticks above say the same thing in place.
 - 2026-12-13: two presets for parts nobody wore: `Clansman` (`historic.ts`: the kilt and the sporran) and `Dancer` (`ancient.ts`: armlets and anklets). 216 presets.
 - 2026-12-13: a broad sash tied in a bow at the back (`obi`, a belt, `nations.ts`). 523 parts.
 - 2026-12-13: `AimKneel` (`combat.ts`, Ranged, loop 3 s; not on the list as such, the nearer half of `AimProne`): `AimRifle` on one knee, for every long gun. 328 clips.
+- 2026-12-13: `FireKneel` (`combat.ts`, Ranged, loop 0.3 s): the shot that goes with `AimKneel`, one round a loop as `FireRifle`, the trunk taking the kick (`kneelRifle` is the pose of both). 329 clips.
