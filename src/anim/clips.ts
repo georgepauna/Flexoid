@@ -365,7 +365,7 @@ export type ClipName =
   | 'Announce' | 'Weigh' | 'FanSelf' | 'Pet' | 'Haggle' | 'Lecture' | 'Deal' | 'Grind' | 'Drum' | 'Fiddle' | 'Smoke' | 'Conduct' | 'PresentArms' | 'ReadMap' | 'Paint' | 'Sow' | 'Haul' | 'Plant' | 'Preach' | 'Weld' | 'Fry' | 'RollDough' | 'Cycle' | 'Curl' | 'Bat' | 'Measure' | 'Pitch' | 'Milk' | 'HangWash' | 'Snip' | 'Pump' | 'Thresh' | 'Lay' | 'Jackhammer' | 'Chainsaw' | 'Drill' | 'Row' | 'Wring' | 'Forge' | 'Sew' | 'ShowPapers' | 'Photograph' | 'Sing' | 'Jeer' | 'PickFruit' | 'Feed' | 'CarryTray' | 'BlowHorn' | 'BlowDart' | 'BlowWhistle' | 'PlayPipe' | 'Greet' | 'Kowtow' | 'Knead' | 'ScrubFloor' | 'WaveFlag' | 'BearStandard' | 'Toast' | 'RollDice' | 'Bless' | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'PourJug' | 'PourOut' | 'OfferCup' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride' | 'GlovesOff'
   | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Chisel' | 'Fish' | 'Gather' | 'Water' | 'Spray' | 'StrikeLight' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Spyglass' | 'ReadGauge' | 'Swig' | 'Prune' | 'CarryHung' | 'CarryCrook' | 'SetDownPail' | 'TakeUpPail' | 'CarryShoulder' | 'CarryArms' | 'ShoulderSack' | 'SetDownSack' | 'TugSack' | 'HoldTorch' | 'Umbrella' | 'Strum' | 'WandCast' | 'Knock' | 'PressButton' | 'Swipe' | 'PullLever' | 'WarmHands' | 'Pray' | 'TellBeads' | 'Shout' | 'Whisper' | 'Count' | 'Curtsy' | 'Whistle' | 'Attention' | 'Sneeze' | 'Cough' | 'Examine' | 'Inject' | 'BowDeep' | 'HandOnHeart' | 'Peek' | 'OpenDoor' | 'Binoculars' | 'ReadCompass' | 'Text' | 'Hoe' | 'Mow' | 'Saw' | 'Paddle' | 'Reap'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'GreatSlash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck' | 'Tackle' | 'ShieldGuard' | 'ShieldBlock' | 'ShieldBash' | 'Lunge' | 'SpearThrust' | 'SpearGuard' | 'StaffStrike'
-  | 'Cast' | 'ThrowSpear' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'AimKneel' | 'AimProne' | 'FireRifle' | 'FireKneel' | 'Rack' | 'Reload' | 'ReloadPistol' | 'Channel' | 'Summon'
+  | 'Cast' | 'ThrowSpear' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'AimKneel' | 'AimProne' | 'FireRifle' | 'FireKneel' | 'FireProne' | 'Rack' | 'Reload' | 'ReloadPistol' | 'Channel' | 'Summon'
   | 'DrawSword' | 'SheatheSword' | 'DrawDagger' | 'SheatheDagger' | 'DrawPistol' | 'HolsterPistol' | 'DrawBack' | 'SheatheBack' | 'BeltTake' | 'BeltPut'
   | 'HoldItem' | 'PocketTake' | 'PocketPut' | 'BackPocketTake' | 'BackPocketPut' | 'BreastPocketTake' | 'BreastPocketPut' | 'CoatPocketTake' | 'CoatPocketPut'
   | 'PouchTake' | 'PouchPut' | 'BagTake' | 'BagPut' | 'PackTake' | 'PackPut' | 'SlateTake' | 'SlatePut';
@@ -426,6 +426,7 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   AimKneel: { R: of('rifle', handle('long gun, by its grip: on one knee'), 'huntingrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle'), L: second('long gun, under its fore-end') },
   AimRifle: { R: of('rifle', handle('long gun, by its grip'), 'huntingrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle'), L: second('long gun, under its fore-end') },
   AimProne: { R: of('huntingrifle', handle('long gun, by its grip: lying on the front, up on both elbows'), 'rifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle'), L: second('long gun, under its fore-end') },
+  FireProne: { R: of('huntingrifle', handle('long gun, by its grip: lying on the front, up on both elbows'), 'rifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle'), L: second('long gun, under its fore-end') },
   FireKneel: { R: of('rifle', handle('long gun, by its grip: on one knee'), 'huntingrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle'), L: second('long gun, under its fore-end') },
   FireRifle: { R: of('rifle', handle('long gun, by its grip'), 'huntingrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle'), L: second('long gun, under its fore-end') },
   Rack: { R: of('shotgun', handle('pump gun, by its grip, at the aim')), L: second('the slide under the barrel: hauled back 9 cm and shoved home') },
@@ -764,6 +765,7 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   FirePistol: [launch(0)],
   FireRifle: [launch(0)],
   FireKneel: [launch(0)],
+  FireProne: [launch(0)],
   ReloadPistol: [reachL(0.45), releaseL(0.95)], // a hand to the belt for the magazine, and the magazine home
   Reload: [reachL(0.45), releaseL(0.85)], // a hand to the belt for the magazine, and the magazine home
 };

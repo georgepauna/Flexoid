@@ -103,6 +103,25 @@ function kneelRifle(p: Pose, b: number, kick: number): void {
   p.foot('R', { x: -0.02, z: -0.65, pitch: 75, yaw: 4 });
 }
 
+/**
+ * `rifle` lying down: flat on the front behind the gun, the legs apart and the feet laid back, the chest up on both
+ * elbows and the butt in the shoulder. The steadiest a long gun is held, and the least there is to see; only the breath
+ * moves, and `kick` goes into the shoulder and lifts the muzzle.
+ */
+function proneRifle(p: Pose, b: number, kick: number): void {
+  p.hips(0.02, -0.935, 0.45 - 0.006 * kick, 85, 5, 0);
+  p.spine(-27 - 0.6 * b - 1.5 * kick, -4 - 2 * kick, 0);
+  p.head(-46 - 3 * kick, 10, -6);
+  p.arm('L', { ...REST, shrug: 6 });
+  p.arm('R', { ...REST, shrug: 10 + 5 * kick });
+  p.reach('R', { at: [0.11, 0.002 * b + 0.006 * kick, 0.3 - 0.025 * kick], space: 'body', elbow: [1, -1, -0.3] });
+  p.reach('L', { at: [-0.12, 0.005 + 0.002 * b + 0.028 * kick, 0.66 - 0.025 * kick], space: 'body', elbow: [0.5, -1, -0.1], roll: 80 });
+  p.fingers('R', 0.9, 0.5).fingers('L', 0.7);
+  p.grip('R', { fwd: 'other', up: [0, 1, 0], lead: 'fwd' });
+  p.foot('L', { x: 0.2, z: -0.56, y: 0.03, pitch: 132, yaw: 14, free: 1 });
+  p.foot('R', { x: -0.16, z: -0.58, y: 0.03, pitch: 132, yaw: 10, free: 1 });
+}
+
 export const COMBAT: Record<string, ClipDef> = {
   // ---- blades --------------------------------------------------------------------
 
@@ -689,22 +708,19 @@ export const COMBAT: Record<string, ClipDef> = {
     group: 'Ranged',
     duration: 4,
     loop: true,
-    fn: (p, _t, u) => {
-      // flat on the front behind the gun, the legs apart and the feet turned out flat, the chest up on both elbows and
-      // the butt in the shoulder: the steadiest a long gun is held, and the least there is to see. Only the breath moves.
-      const b = sin(u * TAU * 2);
-      p.hips(0.02, -0.935, 0.45, 85, 5, 0);
-      p.spine(-27 - 0.6 * b, -4, 0);
-      p.head(-38, 10, -6);
-      p.arm('L', { ...REST, shrug: 6 });
-      p.arm('R', { ...REST, shrug: 10 });
-      p.reach('R', { at: [0.11, 0.0 + 0.002 * b, 0.3], space: 'body', elbow: [1, -1, -0.3] });
-      p.reach('L', { at: [-0.12, 0.005 + 0.002 * b, 0.66], space: 'body', elbow: [0.5, -1, -0.1], roll: 80 });
-      p.fingers('R', 0.9, 0.5).fingers('L', 0.7);
-      p.grip('R', { fwd: 'other', up: [0, 1, 0], lead: 'fwd' });
-      p.foot('L', { x: 0.2, z: -0.56, y: 0.03, pitch: 132, yaw: 14, free: 1 });
-      p.foot('R', { x: -0.16, z: -0.58, y: 0.03, pitch: 132, yaw: 10, free: 1 });
-    },
+    fn: (p, _t, u) => proneRifle(p, sin(u * TAU * 2), 0),
+  },
+
+  FireProne: {
+    label: 'Fire rifle, lying',
+    group: 'Ranged',
+    duration: 0.3,
+    loop: true,
+    fn: (() => {
+      // one round a loop, as `FireRifle`: the ground holds the body, so the kick goes into the shoulder and lifts the muzzle
+      const kick = curve([[0, 0], [0.15, 1], [0.5, 0.3], [0.8, 0]], true);
+      return (p: Pose, _t: number, u: number) => proneRifle(p, 0, kick(u));
+    })(),
   },
 
   FireRifle: {
