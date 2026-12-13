@@ -792,7 +792,7 @@ export const MEDIEVAL_PRESETS: Record<string, FlexoidConfig> = {
     build: 'slight',
     colors: { skin: '#d2a37e', hair: '#7a6a58', eyes: '#5a5a48' },
     face: { brows: 'thick', mouth: 'neutral', lines: 'light' },
-    parts: { hair: 'long', beard: 'full', hat: 'pilgrimhat', top: { id: 'habit', colors: { main: '#6e675a' } }, bottom: 'briefs', boots: 'wrapped', neck: 'amulet', hip: 'pouches' },
+    parts: { hair: 'long', beard: 'full', hat: 'pilgrimhat', top: { id: 'habit', colors: { main: '#6e675a' } }, bottom: 'briefs', boots: 'wrapped', neck: 'amulet', hip: 'pouches', back: 'scrip' },
   },
   // took the cross at nineteen, and has not seen home since
   Crusader: {

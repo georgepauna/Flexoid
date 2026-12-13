@@ -3039,6 +3039,48 @@ registerPart({
 });
 
 registerPart({
+  id: 'scrip',
+  slot: 'back',
+  label: 'Scrip',
+  about: 'A small soft bag of leather on a strap across the body, at the left hip: a flap over it shut with a wooden toggle, a badge pinned to the flap. A pilgrim\'s, a shepherd\'s, a pedlar\'s, a messenger\'s on foot.',
+  walks: ['traveller', 'labourer', 'learned', 'rogue'],
+  themes: ['ancient', 'historic', 'wasteland'],
+  channels: {
+    main: { label: 'Bag', color: '#7a5a3a', kind: 'leather' },
+    flap: { label: 'Flap', color: '#5a3e26', kind: 'leather' },
+    strap: { label: 'Strap', color: '#4a3524', kind: 'leather' },
+    trim: { label: 'Toggle, badge & buckle', color: '#c9b78a', kind: 'metal' },
+  },
+  build(c) {
+    baldric(c, 'strap', 'trim', 0.012);
+    const gap = topGap(c) + (c.has('cape') ? 0.03 : 0.006);
+    const a = onTorso(c, 322 * DEG, c.d.spineY - 0.03, gap);
+    const sk = torsoSkin(c)(a.p).slice() as Skin;
+    const L = local(a);
+    const hw = 0.1, hh = 0.09, dp = 0.032;
+    // a pouch: gathered at the top, full and round at the bottom
+    const shape = (q: Vector3) => {
+      q.set(spow(q.x, 0.7), spow(q.y, 0.75), spow(q.z, 0.8));
+      q.x *= 1 - 0.22 * Math.max(0, q.y);
+      q.z *= 1 + 0.25 * Math.max(0, -q.y);
+    };
+    ball(c.m('main'), L.m.clone().multiply(xf([0, 0, dp], [0, 0, 0], [hw, hh, dp])), sk, { rows: 10, cols: 16, warp: shape });
+    // the flap, over the top and down the front to a rounded point (a torn one has lost its lower half)
+    const fh = c.torn ? 0.34 : 0.62;
+    ball(c.m('flap'), L.m.clone().multiply(xf([0, hh * (1 - fh) + 0.004, dp + 0.004], [0, 0, 0], [hw * 0.96, hh * fh, dp * 1.08])), sk, { rows: 8, cols: 16, warp: (q) => {
+      q.set(spow(q.x, 0.7), spow(q.y, 0.8), spow(q.z, 0.8));
+      q.x *= 1 - 0.3 * Math.max(0, -q.y) ** 2;
+    } });
+    const face = (x: number, y: number, lift: number) => L.P(x, y, dp * 2.12 + lift);
+    if (c.torn) return;
+    // the toggle through its loop at the point of the flap, and the badge above it (lost from a ragged one)
+    ball(c.m('trim'), frame({ p: face(0, -0.012, 0.001), n: a.n }, Y).multiply(xf([0, 0, 0], [0, 0, 0], [0.022, 0.007, 0.007])), sk, { rows: 4, cols: 8 });
+    sweep(c.m('strap'), [face(0, -0.03, -0.008), face(0, -0.012, 0.006), face(0, 0.004, -0.002)], 0.0022, sk, { cols: 4, caps: true });
+    if (!c.ragged) lathe(c.m('trim'), [[0, 0], [1, 0], [0.9, 0.6], [0.5, 1], [0, 1.1]], stand(face(0.035, 0.045, -0.001), a.n, [0.015, 0.005, 0.015]), sk, { cols: 10 });
+  },
+});
+
+registerPart({
   id: 'skateboard',
   slot: 'back',
   label: 'Skateboard',
