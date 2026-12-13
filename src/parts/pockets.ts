@@ -73,6 +73,8 @@ type Where = Parameters<typeof keepIn>[4] & {
   lean?: [number, number];
   /** The hand is the one of the other side: a breast pocket, the inside of a coat. */
   across?: boolean;
+  /** Whose side the place is, where it is on the middle of the body and its x says nothing: a pouch worn in front. */
+  side?: Side;
 };
 
 /**
@@ -80,7 +82,7 @@ type Where = Parameters<typeof keepIn>[4] & {
  * the part does not keep that place, or has placed it already (the first pouch on a side is the one a hand goes to).
  */
 export function keepAt(c: Ctx, ids: Partial<Record<Side, CarryId>>, bone: BoneName, mouth: { p: Vector3; n: Vector3 }, o: Where = {}): void {
-  const side: Side = mouth.p.x > 0 ? 'L' : 'R';
+  const side: Side = o.side ?? (mouth.p.x > 0 ? 'L' : 'R');
   const id = ids[side];
   if (!id || !c.part?.keeps?.[id] || c.kept.some((k) => k.id === id)) return;
   const down = o.down ?? new Vector3((o.lean?.[0] ?? 0) * (side === 'L' ? -1 : 1), -1, o.lean?.[1] ?? 0);
@@ -130,7 +132,7 @@ export function beltPouch(c: Ctx, at: { p: Vector3; n: Vector3 }, h: number, d: 
   const up = new Vector3(0, 1, 0).addScaledVector(at.n, -at.n.y).normalize();
   const p = at.p.clone().addScaledVector(up, h / 2).addScaledVector(at.n, d * 0.55);
   const deep = o.deep ?? -0.02;
-  const arm = deep > 0 ? { over: 0, down: undefined } : acrossTo(c, p, at.n);
+  const arm = deep > 0 ? { over: 0, down: undefined } : acrossTo(c, p, at.n, o.side);
   keepAt(c, POUCH, 'Hips', { p, n: at.n }, { tilt: 6, down: arm.down, ...o, over: arm.over, deep: lerp(deep, -0.03, arm.over) });
 }
 
@@ -139,9 +141,9 @@ export function beltPouch(c: Ctx, at: { p: Vector3; n: Vector3 }, h: number, d: 
  * where the elbow is with the hand at the waist and along the body, and `over`, how far it lies across the
  * mouth and not down in it: 1 on the front of the body, 0 from the side of the hip back, where the arm hangs over it.
  */
-export function acrossTo(c: Ctx, p: Vector3, n: Vector3): { down: Vector3; over: number } {
+export function acrossTo(c: Ctx, p: Vector3, n: Vector3, side?: Side): { down: Vector3; over: number } {
   const d = c.rig.dims;
-  const elbow = new Vector3(Math.sign(p.x) * (d.shX + 0.15), d.shoulderY - 0.2, -0.03);
+  const elbow = new Vector3((side ? (side === 'L' ? 1 : -1) : Math.sign(p.x)) * (d.shX + 0.15), d.shoulderY - 0.2, -0.03);
   const a = p.clone().sub(elbow);
   a.y *= 0.5;
   a.normalize().addScaledVector(n, -a.dot(n)).normalize();

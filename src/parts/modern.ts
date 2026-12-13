@@ -3310,6 +3310,50 @@ registerPart({
 // ---- glasses ----------------------------------------------------------------------
 
 registerPart({
+  id: 'nightvision',
+  slot: 'glasses',
+  label: 'Night-vision goggles',
+  about: 'Two short tubes before the eyes on a housing between them, each with a ring to focus it and a lens that glows green, held to the face by a padded cup and a strap round the head: a patrol after dark, a raid, a watcher on a roof. A torn pair has one dead tube.',
+  walks: ['guard', 'rogue'],
+  themes: ['modern', 'scifi', 'wasteland'],
+  channels: {
+    main: { label: 'Tubes & housing', color: '#2e332c', kind: 'plastic' },
+    ring: { label: 'Focus rings', color: '#1a1c1a', kind: 'rubber' },
+    lens: { label: 'Lenses', color: '#7dff9a', kind: 'glow' },
+    pad: { label: 'Eye cups', color: '#141414', kind: 'rubber' },
+    strap: { label: 'Strap', color: '#3a4030', kind: 'cloth' },
+  },
+  build(c) {
+    const f = G.fit(c, { wrap: 2, tilt: 0, out: 0.004 });
+    const hs = f.hs, head = c.t.head, hd = c.rigid('Head'), R = 0.72 * f.W;
+    const tube = (channel: string, sgn: number, prof: [number, number][]) => lathe(c.m(channel), prof.map(([r, y]) => [r * R, y * hs] as [number, number]), f.M(sgn), hd, { cols: 14 });
+    for (const sgn of [1, -1]) {
+      tube('pad', sgn, [[0.8, -0.012], [1.12, -0.011], [1.16, -0.006], [1.0, 0.004], [0.8, 0.004]]);
+      tube('main', sgn, [[0.86, 0.002], [0.86, 0.04], [0.98, 0.043], [0.98, 0.07], [0.8, 0.072]]);
+      tube('ring', sgn, [[0.99, 0.046], [1.06, 0.048], [1.06, 0.064], [0.99, 0.066]]);
+      tube(c.torn && sgn < 0 ? 'ring' : 'lens', sgn, [[0, 0.0705], [0.8, 0.0705], [0.8, 0.0725], [0, 0.0735]]);
+    }
+    // the housing between the tubes, with a knob on top
+    const a = f.P(1, -f.W * 0.9, 0, 0.03 * hs), b = f.P(-1, -f.W * 0.9, 0, 0.03 * hs), mid = a.clone().lerp(b, 0.5);
+    box(c.m('main'), new Matrix4().lookAt(new Vector3(), f.N(1).clone().add(f.N(-1)).normalize(), G.Y).setPosition(mid), [a.distanceTo(b) + 0.012 * hs, 0.03 * hs, 0.04 * hs], hd);
+    cyl(c.m('ring'), new Matrix4().makeTranslation(mid.x, mid.y + 0.02 * hs, mid.z), 0.007 * hs, 0.007 * hs, 0.012 * hs, hd, 8);
+    // the strap: from the cups over the ears and round the back of the head, over any hair
+    const te = head.m('eyes'), a0 = 50;
+    const centre = curve([[a0, te + 0.012], [86, Math.max(te + 0.04, G.earTopT(c) + 0.05)], [130, G.earTopT(c) + 0.07], [180, G.earTopT(c) + 0.06]]);
+    const half = 0.04;
+    const off = (th: number, t: number) => Math.max(hairOffsetAt(c, t, th), 0) + 0.0018;
+    c.loft('strap', 'head', { from: (th) => centre(fromFront(th)) - half, to: (th) => centre(fromFront(th)) + half, steps: 3, cols: 40, theta: [FRONT + a0 * DEG, FRONT + (360 - a0) * DEG], offset: (k, th, t) => off(th, t) + 0.0012 * Math.sqrt(Math.max(0, Math.sin(Math.PI * k))) });
+    for (const sgn of [1, -1]) {
+      const th = FRONT - sgn * a0 * DEG, t = centre(a0);
+      head.surf(t, th, G._p, G._n);
+      const s = G._p.clone().addScaledVector(G._n, off(th, t) + 0.0006);
+      const cup = f.P(sgn, f.W * 0.86, 0, -0.004 * hs);
+      sweep(c.m('strap'), [cup, cup.clone().lerp(s, 0.5), s, s.clone().add(new Vector3(0, 0, -0.004 * hs))], () => [half * 0.25 * hs, 0.0012 * hs], hd, { cols: 6, up: G.Y });
+    }
+  },
+});
+
+registerPart({
   id: 'safety',
   slot: 'glasses',
   label: 'Safety glasses',

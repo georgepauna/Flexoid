@@ -2389,7 +2389,8 @@ registerPart({
     const a = hung(c, at, FRONT, -0.105, 0.004);
     const sk = hipSkin(c, a.p);
     pouch(c, 'pouch', 'flap', 'metal', a, Y, 0.12, 0.11, 0.04, sk);
-    beltPouch(c, a, 0.11, 0.04);
+    // on the middle of the body, and the right hand's to go to
+    beltPouch(c, a, 0.11, 0.04, { side: 'R' });
     if (c.torn) return;
     for (const s of c.ragged ? [-1, 0] : [-1, 0, 1]) {
       const p = a.p.clone().add(new Vector3(s * 0.03, -0.026 - (s ? 0 : 0.008), 0)).addScaledVector(a.n, 0.043);
