@@ -370,6 +370,15 @@ export const PRESETS: Record<string, FlexoidConfig> = {
     condition: 'worn',
     parts: { hair: 'buzz', hat: 'goggles', top: 'scrapcuirass', bottom: 'cargo', boots: 'combat', gloves: 'fingerless', neck: { id: 'bandana', colors: { main: '#6a5a3a' } }, belt: 'heavy' },
   },
+  // goes into the hot zone for what was left there, in a suit that was yellow once and is mostly tape now
+  Liquidator: {
+    features: 'long',
+    build: 'slight',
+    colors: { skin: '#d9b08c', hair: '#4a4038', eyes: '#5a6a5a' },
+    face: { brows: 'thin', mouth: 'neutral', stubble: 'heavy', lines: 'light' },
+    condition: 'ragged',
+    parts: { hair: 'buzz', mask: 'gasmask', top: { id: 'hazmat', colors: { main: '#b8a23a', tape: '#6a6d72' } }, bottom: { id: 'hazmat', colors: { main: '#b8a23a', tape: '#6a6d72' } }, boots: { id: 'wellies', colors: { main: '#2a2c30' } }, gloves: 'work', belt: 'heavy', back: 'backpack' },
+  },
   ...MODERN_PRESETS,
   ...HISTORIC_PRESETS,
   ...MEDIEVAL_PRESETS,
@@ -389,7 +398,7 @@ const everyday = (theme: Theme) => Object.keys(EVERYDAY_PRESETS).filter((n) => E
 /** The presets by the kind of world they come from, for menus. `everyday` are the ordinary people among the names. */
 export const PRESET_GROUPS: { theme: Theme; label: string; names: string[]; everyday: string[] }[] = (
   [
-    { theme: 'wasteland', label: 'Wasteland', names: ['Outlaw', 'Scrapper', 'Bruiser', 'Gunslinger', 'Mechanic', 'Nomad', 'Scavenger'] },
+    { theme: 'wasteland', label: 'Wasteland', names: ['Outlaw', 'Scrapper', 'Bruiser', 'Gunslinger', 'Mechanic', 'Nomad', 'Scavenger', 'Liquidator'] },
     { theme: 'modern', label: 'Present day', names: ['Street', 'Biker', 'Detective', 'Athlete', 'Hiker', 'Boxer', 'Cowboy', ...Object.keys(MODERN_PRESETS)] },
     { theme: 'historic', label: 'Historic & fantasy', names: ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(HISTORIC_PRESETS), ...Object.keys(MEDIEVAL_PRESETS), ...Object.keys(NATIONS_PRESETS), ...Object.keys(EMPIRE_PRESETS)] },
     { theme: 'scifi', label: 'Sci-fi', names: [...Object.keys(SCIFI_PRESETS), ...Object.keys(FUTURE_PRESETS)] },
