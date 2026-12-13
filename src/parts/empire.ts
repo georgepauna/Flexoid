@@ -542,6 +542,16 @@ export const EMPIRE_PRESETS: Record<string, FlexoidConfig> = {
     face: { lashes: 'full', brows: 'thin', mouth: 'neutral', lines: 'none' },
     parts: { hair: 'bun', hat: 'mobcap', top: { id: 'kirtle', colors: { main: '#3a3f4a' } }, bottom: 'briefs', boots: 'lowshoes', harness: { id: 'waistapron', colors: { main: '#f1ece0' } } },
   },
+  // has not heard a shot fired since he was a lieutenant, and has a medal for every year of it
+  Colonel: {
+    features: 'square',
+    age: 'elder',
+    build: 'heavy',
+    body: { height: 1.8, shoulders: 1.06, chest: 1.08, waist: 1.1, arms: 1.0, legs: 1.0 },
+    colors: { skin: '#e0b090', hair: '#b9b3a6', eyes: '#4a5a6a' },
+    face: { brows: 'thick', mouth: 'frown', lines: 'heavy' },
+    parts: { hair: 'short', beard: 'moustache', hat: { id: 'peaked', colors: { main: '#1f2a44' } }, top: 'dresstunic', bottom: { id: 'slacks', colors: { main: '#1f2a44' } }, boots: { id: 'oxfords', colors: { main: '#141416' } }, gloves: { id: 'short', colors: { main: '#efece4' } } },
+  },
   // has not looked at his own cards yet, and has already won
   Gambler: {
     features: 'long',

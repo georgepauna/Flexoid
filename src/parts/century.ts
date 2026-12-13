@@ -82,6 +82,54 @@ registerPart({
 });
 
 registerPart({
+  id: 'dresstunic',
+  slot: 'top',
+  label: 'Dress tunic',
+  about: 'The tunic of the parade ground and the ballroom: buttoned to a stand collar with one row of bright buttons, piped down the front and round the cuffs, a board of braid on each shoulder, cords looped from the right shoulder to the breast, two rows of medal ribbons on the left and a belt of cloth. An officer at a review, a guard at a palace gate, an attaché, a bandmaster. A ragged one has lost its cords; a torn one its ribbons as well.',
+  walks: ['guard', 'gentry'],
+  themes: ['historic', 'modern'],
+  tags: ['outer', 'skirted', 'thicksleeves'],
+  channels: { main: { label: 'Cloth', color: '#1f2a44' }, trim: { label: 'Collar & cuffs', color: '#8a1f28' }, piping: { label: 'Piping', color: '#d9b85a' }, braid: { label: 'Braid & cords', color: '#d9b85a', kind: 'metal' }, ribbons: { label: 'Ribbons', color: '#a8404a' }, strap: { label: 'Belt', color: '#e9e6df' }, buttons: { label: 'Buttons & buckle', color: '#d9b85a', kind: 'metal' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, arm = c.t.armL, AL = arm.length, O = LAYER.outer - 0.002;
+    const neck: Line = () => t.m('neckBase', 0.004);
+    const end = arm.m('wrist', -0.012);
+    const { fit, shape, waist, sl } = longCoat(c, { length: 0.15, flare: 0.04, neck, O, sleeve: end });
+    // the stand collar, closed at the throat, piped along its top
+    band(c, 'trim', 'torso', t.m('neckBase', 0.0), t.m('neckBase', 0.034), O + 0.0005, 0.003);
+    band(c, 'piping', 'torso', t.m('neckBase', 0.031), t.m('neckBase', 0.038), O + 0.002, 0.0025);
+    // the front edge piped, one row of buttons beside it
+    const top = neck(FRONT) - 0.006 / L;
+    ridge(c, 'piping', 'torso', t.m('belt', -0.1), top, FRONT + 0.05, 0.02, (_k, th, tt) => fit(th, tt), 0.0022, 40);
+    buttonRow(c, 'buttons', waist + 0.05 / L, top - 0.018 / L, c.ragged ? 6 : 7, FRONT - 0.02, O + 0.0036, 0.0062, 2);
+    // the belt and its plate
+    band(c, 'strap', 'torso', t.m('waist', -0.052), t.m('waist', -0.008), O + 0.002, 0.004);
+    rivets(c, 'buttons', 'torso', t.m('waist', -0.03), [FRONT], O + 0.0065, 0.016);
+    // ribbons in two rows on the left breast, every other one of the braid's colour
+    if (!c.torn) for (let row = 0; row < 2; row++) for (let i = 0; i < 3; i++) {
+      const p1 = t.m('chest', 0.024 - row * 0.026), th = FRONT - 0.36 - i * 0.16;
+      patch(c, (i + row) % 2 ? 'braid' : 'ribbons', 'torso', p1 - 0.021 / L, p1, th - 0.074, th + 0.074, (_k, a, tt) => fit(a, tt) + 0.0012, 0.0016, 2);
+    }
+    // cords from the right shoulder, two loops of them to the second button
+    if (!c.ragged && !c.torn) for (const [sag, r] of [[0.03, 0.0032], [0.06, 0.0028]]) {
+      const t0 = t.m('collar', -0.012), t1 = top - 0.07 / L;
+      piping(c, 'braid', 'torso', (f) => [lerp(t0, t1, f) - (sag / L) * Math.sin(Math.PI * f), FRONT + lerp(0.95, 0.06, f)], (th, tt) => fit(th, tt) + 0.003, r, 14);
+    }
+    bodyLines(c, 'ink', fit, waist + 0.02 / L, { front: 0.0 });
+    skirtLines(c, 'ink', shape, [BACK, FRONT + 1.5, FRONT - 1.5], [0.2, 0.95]);
+    // shoulder boards with a button, and deep cuffs piped along their top
+    c.sides((side) => {
+      const tube = c.tube('arm', side);
+      patch(c, 'braid', tube, arm.m('shoulder', -0.024), arm.m('shoulder', 0.045), 66 * DEG, 114 * DEG, (_k, th, tt) => sl(th, tt) + 0.0035, 0.004, 4);
+      rivets(c, 'buttons', tube, arm.m('shoulder', -0.016), [90 * DEG], sl(0, 0) + 0.009, 0.0044);
+      band(c, 'trim', tube, end - 0.07 / AL, end + 0.003 / AL, sl(0, end) + 0.0012, 0.003);
+      band(c, 'piping', tube, end - 0.078 / AL, end - 0.068 / AL, sl(0, end) + 0.002, 0.0025);
+    });
+  },
+  covers: coatCovers,
+});
+
+registerPart({
   id: 'greatcoat',
   slot: 'top',
   label: 'Greatcoat',
