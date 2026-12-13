@@ -3962,6 +3962,15 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     face: { brows: 'thick', mouth: 'neutral', lines: 'light' },
     parts: { hair: 'buzz', hat: 'boonie', top: { id: 'fieldjacket', colors: { main: '#5a6642' } }, bottom: { id: 'cargo', colors: { main: '#4f5a3a' } }, boots: 'combat', harness: 'webbing', neck: 'dogtags', hip: 'canteen' },
   },
+  // has the step scrubbed and the washing out before the street is awake, and knows everything that happens in it
+  Housewife: {
+    features: 'round',
+    build: 'average',
+    body: { height: 1.63, bust: 0.56, shoulders: 0.94, waist: 1.0, hips: 1.08, arms: 1.02, legs: 0.97 },
+    colors: { skin: '#eccaa8', hair: '#6b4a2e', eyes: '#4a5a4a' },
+    face: { lashes: 'full', brows: 'soft', mouth: 'neutral', lines: 'light' },
+    parts: { hair: 'bun', hat: { id: 'kerchief', colors: { main: '#a8404a', trim: '#8a2f3a' } }, top: { id: 'teadress', colors: { main: '#7f96a8' } }, bottom: 'briefs', boots: 'lowshoes', harness: { id: 'tabard', colors: { main: '#d9c9a0', trim: '#a8404a', pocket: '#cdbb8e' } } },
+  },
   Flapper: {
     features: 'heart',
     build: 'slight',
