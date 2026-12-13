@@ -10,6 +10,7 @@ export const bareNails = (skin: string): string => '#' + new Color(skin).lerp(NA
 // outlines, so the lighting model stays simple and exports as plain glTF PBR.
 const LOOK: Record<MatKind, { roughness: number; metalness: number }> = {
   cloth: { roughness: 0.95, metalness: 0 },
+  camo: { roughness: 0.95, metalness: 0 },
   denim: { roughness: 0.95, metalness: 0 },
   knit: { roughness: 1, metalness: 0 },
   felt: { roughness: 1, metalness: 0 },

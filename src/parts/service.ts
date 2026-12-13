@@ -2,7 +2,7 @@ import { DEG, lerp, smoothstep, TAU } from '../core/math';
 import { Skin } from '../core/bones';
 import { sweep } from '../core/builder';
 import { Vector3 } from 'three';
-import { Ctx, themed } from './types';
+import { Ctx, getPart, themed } from './types';
 import { BACK, band, creases, finer, FRONT, INK, LAYER, near, patch, piping, ridge, rivets, seatCover, legCover, strokes, topEase, torsoEase, trouserLegs } from './util';
 import { armCover, bodyLines, cuffs, Fit, fitted, fittedSleeves, Line, torsoCover } from './tops';
 import { legLines, Off, outer, tailoring } from './bottoms';
@@ -323,3 +323,11 @@ registerPart({
     }
   },
 });
+
+// The same cuts in printed cloth: what a part is made of is its channel's kind, so these are parts of their own.
+const inCamo = (slot: 'top' | 'bottom', of: string, id: string, label: string, about: string, color: string, pocket: string): void => {
+  const def = getPart(slot, of)!;
+  registerPart({ ...def, id, label, about, channels: { ...def.channels, main: { ...def.channels.main, color, kind: 'camo' }, pocket: { ...def.channels.pocket, color: pocket } } });
+};
+inCamo('top', 'fieldjacket', 'camojacket', 'Camouflage jacket', 'The field jacket in cloth printed to break up a shape, three tones of one colour in blotches: green for the woods, sand for the desert, grey for a city. A soldier in the field, a hunter, a militiaman.', '#6f7550', '#5a6040');
+inCamo('bottom', 'cargo', 'camotrousers', 'Camouflage trousers', 'The cargo trousers in the same printed cloth as the camouflage jacket: big pockets on the thighs, a web belt. Jungle fatigues with the jacket, half a militia with a vest.', '#6f7550', '#5a6040');

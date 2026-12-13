@@ -188,6 +188,22 @@ const PATTERNS: Partial<Record<MatKind, Pattern>> = {
       grey(o, 0.9 + wash(u, v, 7, 0.13));
     },
   },
+  camo: {
+    repeat: 1,
+    ink: { n: 2, per: [4, 7], len: [70, 150], width: 1.3, angle: UP + 0.5, spread: 0.35, gap: 7.5, bow: 0.05 },
+    dark: 0.8,
+    wear: { n: 3, per: [1, 3], len: [30, 70], width: 1.6, angle: UP, spread: 0.7, gap: 8 },
+    light: 0.1,
+    base(u, v, o) {
+      // cloth printed to break up a shape: the channel's colour in three tones, big hard-edged blotches of a dark one
+      // (gone a little brown) and smaller ones of a pale one over the middle tone
+      const dark = ss(0.555, 0.575, fbm(u, v, 3, 3, 71)), pale = ss(0.6, 0.62, fbm(u, v, 5, 4, 97)) * (1 - dark);
+      const a = 0.8 + wash(u, v, 7, 0.08);
+      o.r = a * (1 - 0.5 * dark + 0.22 * pale);
+      o.g = a * (1 - 0.53 * dark + 0.2 * pale);
+      o.b = a * (1 - 0.6 * dark + 0.06 * pale);
+    },
+  },
   denim: {
     repeat: 2,
     ink: { n: 3, per: [4, 7], len: [60, 140], width: 1.3, angle: UP + 0.4, spread: 0.3, gap: 7, bow: 0.05 },

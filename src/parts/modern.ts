@@ -4131,6 +4131,22 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     face: { lashes: 'full', brows: 'thin', mouth: 'smile' },
     parts: { hair: 'bun', hat: 'pillbox', top: 'blazer', bottom: 'pencilskirt', boots: { id: 'heels', colors: { main: '#1d2333' } }, neck: { id: 'bandana', colors: { main: '#b8323a', trim: '#efe9da' } }, gloves: { id: 'short', colors: { main: '#f2efe6' } } },
   },
+  // sits in a tree from four in the morning and calls it a holiday
+  Deerhunter: {
+    features: 'heavy',
+    build: 'heavy',
+    colors: { skin: '#d8a888', hair: '#6a4a30', eyes: '#4a5a4a' },
+    face: { brows: 'thick', mouth: 'neutral' },
+    parts: { hair: 'short', beard: 'full', hat: { id: 'cap', colors: { main: '#e8721c', brim: '#c95f14' } }, top: 'camojacket', bottom: 'camotrousers', boots: 'workboots', gloves: 'fingerless' },
+  },
+  // walks first, and hears the forest go quiet before anyone else does
+  Pointman: {
+    features: 'lean',
+    build: 'athletic',
+    colors: { skin: '#9a6a48', hair: '#1a1410', eyes: '#3a2a1e' },
+    face: { brows: 'thick', mouth: 'neutral' },
+    parts: { hair: 'buzz', hat: { id: 'boonie', colors: { main: '#5a6040' } }, top: { id: 'camojacket', colors: { main: '#5f6e48', pocket: '#4f5c3c' } }, bottom: { id: 'camotrousers', colors: { main: '#5f6e48', pocket: '#4f5c3c' } }, boots: 'combat', neck: 'dogtags' },
+  },
   // counts every breath, and has never run short of one
   Diver: {
     features: 'even',
