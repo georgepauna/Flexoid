@@ -4211,6 +4211,14 @@ export const MODERN_PRESETS: Record<string, FlexoidConfig> = {
     face: { brows: 'thin', mouth: 'smile' },
     parts: { hair: 'short', hat: 'cyclehelmet', glasses: 'shades', top: 'cyclejersey', bottom: 'cycleshorts', boots: { id: 'sneakers', colors: { main: '#f1efe8' } }, gloves: 'fingerless' },
   },
+  // knows which lights can be jumped and which kitchens are slow
+  Deliverer: {
+    features: 'lean',
+    build: 'slight',
+    colors: { skin: '#a8714a', hair: '#16110e', eyes: '#2a1c12' },
+    face: { brows: 'thin', mouth: 'neutral', stubble: 'light' },
+    parts: { hair: 'short', hat: 'cyclehelmet', top: { id: 'hoodie', colors: { main: '#3a3f4a', pocket: '#343944' } }, bottom: { id: 'joggers', colors: { main: '#22252b' } }, boots: { id: 'sneakers', colors: { main: '#e8e4da' } }, gloves: 'fingerless', back: 'courierbox' },
+  },
   // reads a rock face the way other people read a menu
   Climber: {
     features: 'lean',

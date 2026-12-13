@@ -1964,6 +1964,39 @@ function packStraps(c: Ctx, strapCh: string, metalCh: string): void {
 }
 
 registerPart({
+  id: 'courierbox',
+  slot: 'back',
+  label: 'Courier box',
+  about: 'A square insulated box as broad as the back and deeper than a pack, carried on two shoulder straps: a zipped lid, a blank panel and a reflective band behind. Whoever brings hot food, cold medicine or a parcel through traffic on two wheels or on foot.',
+  walks: ['labourer', 'traveller'],
+  themes: ['modern', 'scifi', 'wasteland'],
+  channels: {
+    main: { label: 'Box', color: '#e2702a', kind: 'plastic' },
+    trim: { label: 'Zip, edges & buckle', color: '#22252b', kind: 'plastic' },
+    panel: { label: 'Panel', color: '#f1efe8', kind: 'plastic' },
+    accent: { label: 'Reflective band', color: '#d9e14a', kind: 'plastic' },
+    strap: { label: 'Straps & handle', color: '#1f2022', kind: 'cloth' },
+  },
+  build(c) {
+    const d = c.d, chest = c.rigid('Chest'), k = backScale(c), z0 = backStand(c);
+    packStraps(c, 'strap', 'trim');
+    const W = 0.185 * k, H = 0.2, D = 0.135;
+    const C = new Vector3(0, d.chestY + 0.0, -(z0 + D));
+    const back = new Vector3(0, 0, -1), at = (x: number, y: number, z: number) => C.clone().add(new Vector3(x * W, y * H, z * D));
+    chamfer(c.m('main'), sized(at3(C), W, H, D), chest, 0.63, 14, 20);
+    // the lid: a zip round the box a hand below the top, and a welt round the foot
+    box(c.m('trim'), at3(at(0, 0.7, 0)), [2 * W + 0.005, 0.009, 2 * D + 0.005], chest);
+    box(c.m('trim'), at3(at(0, -0.93, 0)), [2 * W + 0.005, 0.026, 2 * D + 0.005], chest);
+    // behind: the blank panel, and the band that shows in headlights (half peeled off a torn box)
+    slab(c.m('panel'), { p: at(0, 0.18, -1).add(new Vector3(0, 0, -0.001)), n: back }, Y, W * 1.3, H * 0.62, 0.004, chest, { square: 0.9, rows: 4, cols: 8 });
+    slab(c.m('accent'), { p: at(c.torn ? 0.4 : 0, -0.5, -1).add(new Vector3(0, 0, -0.001)), n: back }, Y, W * (c.torn ? 0.9 : 1.7), 0.036, 0.003, chest, { square: 0.9, rows: 3, cols: 8 });
+    for (const s of [1, -1]) slab(c.m('accent'), { p: at(s, -0.5, 0).add(new Vector3(s * 0.001, 0, 0)), n: new Vector3(s, 0, 0) }, Y, D * 1.5, 0.036, 0.003, chest, { square: 0.9, rows: 3, cols: 8 });
+    // a grab handle on the lid
+    sweep(c.m('strap'), [at(-0.3, 1, 0), at(-0.24, 1, 0).add(new Vector3(0, 0.03, 0)), at(0.24, 1, 0).add(new Vector3(0, 0.03, 0)), at(0.3, 1, 0)], (): [number, number] => [0.012, 0.003], chest, { cols: 6, caps: true, up: new Vector3(0, 0, 1) });
+  },
+});
+
+registerPart({
   id: 'jetpack',
   slot: 'back',
   label: 'Jump pack',
