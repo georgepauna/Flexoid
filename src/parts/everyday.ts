@@ -1845,7 +1845,7 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
   Firefighter: {
     theme: M,
     walk: 'labourer',
-    about: 'A firefighter in turnout gear: a helmet with a long neck brim, a heavy banded coat and overtrousers, rubber boots and work gloves.',
+    about: 'A firefighter in turnout gear: a helmet with a long neck brim, a heavy banded coat and overtrousers, rubber boots and work gloves, an air cylinder on her back.',
     config: {
       features: 'broad',
       age: 'adult',
@@ -1861,6 +1861,7 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
         bottom: 'turnouttrousers',
         boots: { id: 'wellies', colors: { main: '#1d1e20' } },
         gloves: 'work',
+        back: 'breathingset',
       },
     },
   },

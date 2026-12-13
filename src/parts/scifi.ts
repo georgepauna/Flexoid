@@ -4,7 +4,7 @@ import type { FlexoidConfig } from '../config';
 import { FINGERS, Skin } from '../core/bones';
 import { LoftOpts, Sink, sweep } from '../core/builder';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
-import { ball, box, cyl, lathe, xf } from '../core/prims';
+import { ball, box, cyl, facing, lathe, xf } from '../core/prims';
 import { TubeName } from '../core/rig';
 import { Tube } from '../core/tube';
 import { backScale, baldric, Pt, ribbon, slung, stand as backStand, torsoSkin } from './back';
@@ -2076,6 +2076,56 @@ registerPart({
       : [new Vector3(0.02, my + 0.012, mz), new Vector3(0.05, my + 0.035, mz + 0.015), sh, new Vector3(end.p.x + 0.012, lerp(sh.y, end.p.y, 0.5), end.p.z + 0.016), end.p];
     hose(c.m('strap'), keys, 0.0085, chest);
     if (!c.torn) port(c.m('metal'), end.p.clone().addScaledVector(end.n, -0.004), new Vector3(0.1, 0.6, 1).normalize(), 0.011, 0.012, chest, 10);
+  },
+});
+
+registerPart({
+  id: 'breathingset',
+  slot: 'back',
+  label: 'Breathing set',
+  about: 'One air cylinder on a backplate, its valve at the foot: two cradle bands hold it, a reducer sits under the valve, and a hose comes up over the left shoulder to a gauge on the chest strap. A firefighter going into smoke, a rescue crew in a mine, a worker in a tank that has not been aired. A torn one has its hose hanging loose.',
+  walks: ['labourer', 'guard'],
+  themes: ['modern', 'scifi', 'wasteland'],
+  channels: {
+    main: { label: 'Cylinder', color: '#d9b521', kind: 'metal' },
+    metal: { label: 'Valve, bands & gauge', color: '#9aa0a8', kind: 'metal' },
+    trim: { label: 'Backplate', color: '#22252b', kind: 'plastic' },
+    strap: { label: 'Straps & hose', color: '#2c2e2b', kind: 'rubber' },
+    accent: { label: 'Cylinder neck', color: '#f1efe8', kind: 'metal' },
+  },
+  build(c) {
+    const d = c.d, t = c.t.torso, chest = c.rigid('Chest'), k = backScale(c), z0 = backStand(c);
+    packStraps(c, 'strap', 'metal');
+    const C = new Vector3(0, d.chestY - 0.01, -(z0 + 0.012));
+    chamfer(c.m('trim'), sized(at3(C), 0.085 * k, 0.19, 0.014), chest, 0.8, 6, 10);
+    // the cylinder upside down, a painted shoulder at its neck, in two bands on the plate
+    const r = 0.056 * Math.sqrt(k), tm = at3(C.clone().add(new Vector3(0, 0.02, -(r + 0.016))));
+    lathe(c.m('main'), [[0, 0.21], [r * 0.6, 0.204], [r * 0.92, 0.185], [r, 0.16], [r, -0.13], [r * 0.985, -0.132]], tm, chest, { cols: 16 });
+    lathe(c.m('accent'), [[r, -0.13], [r * 0.9, -0.165], [r * 0.55, -0.19], [r * 0.3, -0.196]], tm, chest, { cols: 16 });
+    for (const y of [0.1, -0.08]) {
+      lathe(c.m('metal'), [[r + 0.0005, y - 0.013], [r + 0.0035, y - 0.011], [r + 0.0035, y + 0.011], [r + 0.0005, y + 0.013]], tm, chest, { cols: 16 });
+      box(c.m('metal'), at3(C.clone().add(new Vector3(r + 0.006, 0.02 + y, -(r + 0.016)))), [0.012, 0.03, 0.022], chest);
+    }
+    // the valve with its hand wheel, the reducer under it, and the hose over the left shoulder to the gauge
+    const vy = C.y + 0.02 - 0.196, vz = C.z - (r + 0.016);
+    lathe(c.m('metal'), [[r * 0.3, 0], [r * 0.3, -0.022], [r * 0.2, -0.026], [0, -0.026]], at3(new Vector3(0, vy, vz)), chest, { cols: 8 });
+    lathe(c.m('trim'), [[0, 0], [0.02, 0], [0.022, 0.006], [0.02, 0.012], [0, 0.012]], at3(new Vector3(-0.022, vy - 0.014, vz)).multiply(new Matrix4().makeRotationZ(90 * DEG)), chest, { cols: 8 });
+    chamfer(c.m('metal'), sized(at3(new Vector3(0.012, vy - 0.034, vz + 0.01)), 0.026, 0.014, 0.022), chest, 0.75, 5, 8);
+    const G = overTop2(c, 0.012);
+    const end = on(t, t.m('chest', -0.04), FRONT - 0.5, G(FRONT - 0.5, t.m('chest', -0.04)));
+    const sh = new Vector3(d.shX - 0.075, d.shoulderY + 0.07 + (c.worn.top ? topLayer(c) : 0.004), -0.01);
+    const side = r + 0.014, hz = C.z - 0.02, ts = t.m('chest', -0.04);
+    // down the front it lies on the chest
+    const mid = (f: number, a: number) => { const tt = lerp(ts, t.m('collar', 0.008), f); return on(t, tt, FRONT - a, G(FRONT - a, tt) + 0.004).p; };
+    const keys = c.torn
+      ? [new Vector3(0.036, vy - 0.034, vz + 0.01), new Vector3(side, vy - 0.03, hz), new Vector3(side + 0.01, vy - 0.12, hz), new Vector3(side - 0.01, vy - 0.2, hz - 0.01)]
+      : [new Vector3(0.036, vy - 0.034, vz + 0.01), new Vector3(side, vy - 0.01, hz), new Vector3(side, C.y + 0.1, hz), new Vector3(sh.x - 0.006, sh.y - 0.012, sh.z - 0.04), sh, mid(0.72, 0.6), mid(0.35, 0.56), end.p];
+    hose(c.m('strap'), keys, 0.008, chest);
+    if (!c.torn) {
+      const gm = facing(end.p.clone().addScaledVector(end.n, 0.004), end.n);
+      lathe(c.m('metal'), [[0.019, -0.004], [0.019, 0.006], [0.015, 0.009], [0, 0.009]], gm.clone().multiply(new Matrix4().makeRotationX(90 * DEG)), chest, { cols: 10 });
+      lathe(c.m('accent'), [[0.014, 0.0095], [0, 0.0095]], gm.clone().multiply(new Matrix4().makeRotationX(90 * DEG)), chest, { cols: 10 });
+    }
   },
 });
 
