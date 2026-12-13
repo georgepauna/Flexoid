@@ -1381,6 +1381,15 @@ export const NATIONS_PRESETS: Record<string, FlexoidConfig> = {
     face: { brows: 'thick', mouth: 'neutral', stubble: 'light' },
     parts: { hair: 'short', hat: { id: 'beret', colors: { main: '#22304a' } }, top: 'breton', bottom: { id: 'trousers', colors: { main: '#2a3040' } }, boots: 'lowshoes', neck: { id: 'bandana', colors: { main: '#a3262a' } } },
   },
+  // forty years a master, and still walks the deck before he will sign for the cargo
+  Skipper: {
+    features: 'square',
+    build: 'heavy',
+    age: 'elder',
+    colors: { skin: '#d6a585', hair: '#d8d4c8', eyes: '#3f5f72' },
+    face: { brows: 'thick', eyes: 'narrow', mouth: 'neutral', lines: 'heavy' },
+    parts: { hair: 'short', beard: 'full', hat: { id: 'peaked', colors: { main: '#1b2238', panel: '#16192a' } }, top: 'peacoat', bottom: { id: 'slacks', colors: { main: '#1b2030' } }, boots: 'lowshoes', neck: { id: 'bandana', colors: { main: '#e6dcc0' } } },
+  },
   // has read the sky wrong twice in forty years, and remembers both
   Trawlerman: {
     features: 'broad',
