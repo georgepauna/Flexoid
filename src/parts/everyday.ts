@@ -1501,6 +1501,28 @@ export const EVERYDAY_PRESETS: Record<string, EverydayPreset> = {
       },
     },
   },
+  Baker: {
+    theme: M,
+    walk: 'labourer',
+    about: 'A baker at four in the morning, flour to the elbows: a white cap tied at the back, a tee, a bib apron, pale trousers.',
+    config: {
+      features: 'round',
+      age: 'adult',
+      build: 'average',
+      frame: 'feminine',
+      condition: 'worn',
+      colors: { skin: '#c98f66', hair: '#3a2418', eyes: '#3a2618' },
+      face: { lashes: 'full', brows: 'soft', mouth: 'smile' },
+      parts: {
+        hair: 'bun',
+        hat: { id: 'scrubcap', colors: { main: '#f1efe8', trim: '#e0ddd2' } },
+        top: { id: 'tee', colors: { main: '#f1efe8' } },
+        bottom: { id: 'slacks', colors: { main: '#cfc9b8' } },
+        boots: { id: 'sneakers', colors: { main: '#e8e4da' } },
+        harness: { id: 'apron', colors: { main: '#e9e6dc', tie: '#d6d2c6', pocket: '#dedacd' } },
+      },
+    },
+  },
   Waiter: {
     theme: M,
     walk: 'townsfolk',
