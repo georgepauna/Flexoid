@@ -1384,6 +1384,46 @@ export const STORY: Record<string, ClipDef> = {
     })(),
   },
 
+  Bat: {
+    label: 'Swing a bat',
+    group: 'Act',
+    duration: 2.4,
+    loop: true,
+    fn: (() => {
+      // 0 in the stance, side on with the bat up behind the rear shoulder; 1 at the ball, the arms long; 2 wrapped round the front shoulder
+      const sw = curve([[0, 0], [0.34, 0], [0.44, -0.12], [0.5, 0.05], [0.565, 1], [0.66, 1.9], [0.74, 2.04], [0.82, 1.95], [1, 0]], true);
+      // the front foot is picked up as the hands go back, and put down a little nearer the ball before they come through
+      const lift = curve([[0, 0], [0.36, 0], [0.42, 0.045], [0.49, 0], [0.84, 0], [0.9, 0.03], [0.96, 0], [1, 0]], true);
+      const step = curve([[0, 0], [0.36, 0], [0.49, 1], [0.84, 1], [0.96, 0], [1, 0]], true);
+      // the weight: back over the rear foot for the stride, then driven onto the front one
+      const shift = curve([[0, -0.03], [0.28, -0.04], [0.36, -0.12], [0.45, -0.13], [0.51, -0.05], [0.58, 0.05], [0.76, 0.06], [0.84, -0.02], [0.88, -0.11], [0.95, -0.1], [1, -0.03]], true);
+      const via = (a: V3, b: V3, c: V3, s: number): V3 => (s < 1 ? mix3(a, b, smoothstep(0, 1, s)) : mix3(b, c, smoothstep(1, 2, s)));
+      const num = (a: number, b: number, c: number, s: number) => (s < 1 ? lerp(a, b, clamp(s, -0.2, 1)) : lerp(b, c, Math.min(1.1, s - 1)));
+      return (p: Pose, _t: number, u: number) => {
+        // the hips open first, the chest after them, the hands last
+        const sh = sw(u + 0.02), s = sw(u), sa = sw(u - 0.012);
+        const k1 = clamp(sa, 0, 1), k2 = clamp(sa - 1, 0, 1);
+        const hy = num(-70, -8, 22, sh), cy = num(-20, 6, 30, s);
+        p.hips(0.01, -0.07 - 0.03 * k1 + 0.02 * k2, shift(u), 6 + 3 * k1, hy, 0);
+        p.spine(8 + 4 * k1 - 4 * k2, cy, 0);
+        // the eyes stay on where the ball comes from
+        p.head(2, clamp(-(hy + cy) * 0.85, -70, 70), 0);
+        p.arm('L', { ...REST, shrug: 5 });
+        p.arm('R', { ...REST, shrug: 6 + 4 * (1 - k1) });
+        // (in the chest's own frame, so the trunk carries the hands round; x is to each arm's own side)
+        p.reach('R', { at: via([0.17, 0.08, 0.14], [0.07, -0.07, 0.47], [-0.14, 0.12, 0.3], sa), space: 'chest', elbow: [0.7, -1, -0.1] });
+        p.reach('L', { at: via([-0.07, -0.02, 0.2], [0.03, -0.11, 0.44], [0.08, 0.05, 0.35], sa), space: 'chest', elbow: [0.6, -1, 0] });
+        p.fingers('both', 1);
+        // the bat: up and back in the stance, lagging level behind the hands, square across the plate at the ball, on round to behind the other shoulder
+        const up = sa < 0.5 ? mix3([-0.2, 0.9, -0.38], [-0.45, 0.15, -0.88], smoothstep(0, 0.5, sa)) : sa < 1 ? mix3([-0.45, 0.15, -0.88], [-0.99, -0.06, 0.1], smoothstep(0.5, 1, sa)) : sa < 1.5 ? mix3([-0.99, -0.06, 0.1], [0.1, 0.2, 0.97], smoothstep(1, 1.5, sa)) : mix3([0.1, 0.2, 0.97], [0.72, 0.55, -0.42], smoothstep(1.5, 2, sa));
+        p.grip('R', swung(up, [0, 1, 0]));
+        const open = smoothstep(0.3, 1.2, sh);
+        p.foot('L', { x: 0.03, z: 0.16 + 0.1 * step(u), y: lift(u), yaw: -62 + 34 * open });
+        p.foot('R', { x: -0.03, z: -0.2, yaw: 78 - 62 * open, pitch: 34 * smoothstep(0.5, 1.2, sh) });
+      };
+    })(),
+  },
+
   // ---- fighting ------------------------------------------------------------------
 
   HoldTorch: {

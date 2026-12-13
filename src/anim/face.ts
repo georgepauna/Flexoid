@@ -249,6 +249,7 @@ const ROWS: Record<ClipName, Rows> = {
   Drink: [[0, 'calm'], [0.6, 'sip', { ease: 0.1 }], [1.9, 'breath', { amount: 0.8 }], [2.3, 'smile', { amount: 0.6 }]],
   Swig: [[0, 'calm', { look: [-0.3, -0.5], dart: 0 }], [['reach', -0.25], 'sip', { ease: 0.1 }], [2.5, 'breath'], [3.0, 'curious', { amount: 0.6, look: [-0.45, -0.7], dart: 0 }], [3.55, 'smug', { amount: 0.5 }]],
   // watches it go
+  Bat: [[0, 'focus', FIXED], [['strike', -0.2], 'effort', { ease: 0.04 }], [['strike', 0.25], 'curious', { look: [0, 0.4], dart: 0 }], [2.05, 'calm']],
   Throw: [[0, 'focus', FIXED], [['launch', -0.15], 'effort', { ease: 0.04 }], [['launch', 0.2], 'curious', { look: [0, 0.3], dart: 0 }], [1.1, 'calm']],
   // the mouth opens as the hand comes up to it
   Eat: [[0.5, 'bite', { ease: 0.1, look: HAND }], [0.95, 'chew'], [1.2, 'neutral'], [1.45, 'chew'], [1.7, 'neutral'], [1.95, 'chew'], [2.15, 'smile', { amount: 0.5, look: HAND }]],

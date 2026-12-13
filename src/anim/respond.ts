@@ -119,6 +119,7 @@ const ROWS: Record<ClipName, Row[]> = {
   Give: at(0.95, join('Take'), answer('ShakeHead', 0.6)),
   ShowPapers: at(1.1, answer('Nod', 1.4), answer('ShakeHead', 1.4)),
   // the thing is a quarter of a second in the air
+  Bat: at(2.5, evade('Dodge'), struck('Hit')),
   Throw: at(3, join('Catch', (when('Throw', 'launch') ?? 0) + 0.25 - (when('Catch', 'reach') ?? 0)), evade('Dodge', 0), struck('Hit')),
   Chop: [], Mine: [], Dig: [], Hammer: [], Chisel: [], Fish: [], Gather: [], Water: [], Repair: [],
   Hoe: [], Mow: [], Saw: [], Paddle: [], Fiddle: [], Smoke: [], Conduct: [], Reap: [], ReadMap: [], Paint: [], Sow: [], Haul: [], Plant: [], Weld: [], Fry: [], RollDough: [], Cycle: [], Curl: [], Measure: [], Pitch: [], Milk: [], HangWash: [], Barrow: [], Snip: [], Pump: [], Thresh: [], Lay: [], Jackhammer: [], Chainsaw: [], Drill: [], Row: [], Wring: [], Forge: [], Sew: [], PresentArms: at(1.6, answer('Salute', 0.4)),

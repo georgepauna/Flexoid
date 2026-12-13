@@ -303,7 +303,7 @@ reg({
 reg({
   id: 'bat',
   label: 'Bat',
-  about: 'A turned wooden bat of 80 cm, thick towards its end, with a taped grip and a knob: swung with both hands. `Smash` (preferred), `Attack`.',
+  about: 'A turned wooden bat of 80 cm, thick towards its end, with a taped grip and a knob: swung with both hands. `Bat`, `Smash` (preferred), `Attack`.',
   kind: 'weapon',
   ages: ['modern', 'wasteland'],
   channels: { main: { label: 'Wood', color: '#c9a56a', kind: 'plastic' }, grip: { label: 'Tape', color: '#2b2e33', kind: 'felt' }, trim: { label: 'Ring & nails', color: '#8d9399', kind: 'metal' } },
