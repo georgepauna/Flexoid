@@ -2527,6 +2527,30 @@ export const STORY: Record<string, ClipDef> = {
     },
   },
 
+  TellBeads: {
+    label: 'Tell beads',
+    group: 'Feel',
+    duration: 6,
+    loop: true,
+    fn: (p, _t, u) => {
+      // standing with the head bowed over a string of beads: the right fist before the breast with the string over its
+      // fingers, the thumb passing one bead at each beat, the left hand open under the fist, the loop lying through its palm. It rocks a very little
+      stand(p);
+      const b = sin(u * TAU * 2), s = sin(u * TAU), beat = Math.max(0, sin(u * TAU * 6)) ** 3;
+      p.hips(0.004 * s, -0.012, 0, 1, 0, 0);
+      weigh(p, 0.08 * s);
+      p.spine(6 - b, 0, 0.6 * s);
+      p.head(20 + 1.5 * b, -2, 1.5 * s);
+      p.arm('R', { ...REST, shrug: 3 + b });
+      p.reach('R', { at: [0.05, -0.03 + 0.003 * b, 0.22], space: 'body', point: 'grip', elbow: [1, -0.9, -0.1] });
+      p.grip('R', { fwd: [0, -1, 0], up: [0.85, 0.3, 0.4], lead: 'fwd' });
+      p.fingers('R', 0.8 - 0.12 * beat);
+      p.arm('L', { ...REST, shrug: 2, wrist: [-20, 0, 0] });
+      p.reach('L', { at: [0.07, -0.2 + 0.003 * b, 0.2], space: 'body', elbow: [1, -0.8, -0.1], roll: 60 });
+      p.fingers('L', 0.3);
+    },
+  },
+
   Shout: {
     label: 'Shout',
     group: 'Feel',

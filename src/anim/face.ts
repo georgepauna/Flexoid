@@ -239,6 +239,7 @@ const ROWS: Record<ClipName, Rows> = {
   Whisper: [[0, 'wary', { look: [0.7, 0] }], [0.55, 'focus', { look: [-0.7, 0] }], [1.1, 'smile', { amount: 0.4, look: [-0.8, 0] }], [2.7, 'calm']],
   Count: [[0, 'calm'], [0.4, 'focus', { look: [0.3, -0.1] }], [1.5, 'doubt', { amount: 0.4, look: [-0.1, -0.1] }], [2.5, 'focus', { look: [-0.3, -0.1] }], [3.0, 'smile', { amount: 0.5 }]],
   Curtsy: [[0, 'calm'], [0.5, 'smile', { amount: 0.5 }], [1.1, 'calm', { look: [0, -0.6] }], [2.2, 'smile', { amount: 0.7 }]],
+  TellBeads: over(6, [0, 'calm', { look: [0, -0.7], dart: 0 }], [1.5, 'focus', { amount: 0.3, look: [0, -0.7], dart: 0 }], [3, 'calm', { look: [0.1, -0.6], blink: true }], [4.5, 'kind', { amount: 0.4, look: [0, -0.7], dart: 0 }]),
   Pray: over(1, [0, 'calm', { look: [0, -0.7], dart: 0 }], [0.5, 'focus', { amount: 0.3, look: [0, -0.7], dart: 0 }]),
   Interact: [[0, 'focus', { amount: 0.5 }], [['reach', -0.05], 'focus', { look: [-0.2, -0.3], dart: 0 }], [['release', 0.1], 'calm']],
   ShowPapers: [[0, 'neutral'], [['reach', -0.3], 'stern', { amount: 0.6, look: [0, 0.05], dart: 0 }], [['reach', 0.5], 'bored', { amount: 0.5, look: [0, 0.05] }], [2.4, 'calm', { look: [-0.3, -0.4], blink: true }]],

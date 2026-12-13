@@ -827,3 +827,25 @@ reg({
     lathe(m('grip'), [[0, -0.045], [0.011 * hand, -0.036], [0.0125 * hand, -0.01], [0.009 * hand, 0.02], [0.0045, 0.034], [0, 0.036]], FLAT, sk, { cols: 8 });
   },
 });
+
+reg({
+  id: 'prayerbeads',
+  label: 'Prayer beads',
+  about: 'A string of prayer beads over the fingers of the fist: a loop of wooden beads that hangs to +Z, 23 cm from the fist to a larger bead and a tassel under it (a few beads gone from a worn string, the tassel from a torn one). `TellBeads`.',
+  kind: 'tool',
+  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Beads', color: '#6e4a2a', kind: 'plastic' }, trim: { label: 'Great bead', color: '#b08d4a', kind: 'metal' }, cord: { label: 'Cord & tassel', color: '#8a2f2a', kind: 'cloth' } },
+  grip: 'handle',
+  hangs: true,
+  build({ m, sk, worn }) {
+    // a loop in the plane of the fist's own axis, hanging from the fingers
+    const N = 26, at = (i: number) => new Vector3(0, 0.05 * Math.sin((i / N) * TAU), 0.115 - 0.115 * Math.cos((i / N) * TAU));
+    sweep(m('cord'), Array.from({ length: N }, (_, i) => at(i)), 0.0016, sk, { cols: 4, closed: true });
+    for (let i = 2; i < N - 1; i++) {
+      if (i === N / 2 || (worn >= 2 && (i === 6 || i === 7 || i === 19))) continue;
+      ball(m('main'), xf([0, at(i).y, at(i).z], [0, 0, 0], 0.0068), sk, { rows: 4, cols: 6 });
+    }
+    ball(m('trim'), xf([0, 0, 0.236], [0, 0, 0], [0.0105, 0.0105, 0.012]), sk, { rows: 5, cols: 8 });
+    if (worn < 3) lathe(m('cord'), [[0.0035, 0], [0.007, 0.012], [0.011, 0.06], [0, 0.062]], xf([0, 0, 0.246], [90 * DEG, 0, 0]), sk, { cols: 7 });
+  },
+});
