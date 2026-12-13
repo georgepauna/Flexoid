@@ -1740,6 +1740,7 @@ export class Flexoid {
     const pieces: GamePiece[] | null = this.game ? [] : null;
     const seen = new Set<string>();
     const covers: Cover[] = [];
+    c.covered = covers;
     // A part is drawn again only when it changed or something it asked about the outfit did (`Ctx.reads`);
     // the game build is baked from every piece each time
     const keep = !pieces;

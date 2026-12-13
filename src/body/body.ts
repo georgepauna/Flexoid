@@ -380,6 +380,21 @@ export const CLEFT = { depth: 0.015, width: 0.02, valley: 0.008 };
  * stomach, navel, spine, shoulder blades and the cleft of the seat. Every bump stays under the
  * thinnest clothing layer, so garments still cover it.
  */
+/**
+ * The relief the body is drawn with on a tube (muscle, the bust, the ankle bones): it moves a point of the tube's own
+ * surface to where the skin is. For what lies on the bare skin and has to stay on it (`marks`).
+ */
+export function skinForm(c: Ctx, tube: TubeName): (p: Vector3, theta: number, t: number) => void {
+  if (tube === 'torso') {
+    const w = anatomy(c).warp;
+    return (p, theta, t) => w(p, 0, theta, t);
+  }
+  const sgn = tube.endsWith('R') ? -1 : 1;
+  if (tube.startsWith('arm')) return armAnatomy(c, sgn);
+  if (tube.startsWith('leg')) return ((a, b) => (p: Vector3) => (a(p), b(p)))(legAnatomy(c, sgn), malleoli(c, sgn));
+  return () => {};
+}
+
 function anatomy(c: Ctx): { warp: (p: Vector3, k: number, theta: number, t: number) => void; soft: (p: Vector3) => void } {
   const d = c.d;
   const P = c.rig.params;

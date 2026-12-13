@@ -218,6 +218,7 @@ All helpers in the part files are exported; reuse them before writing a new one,
 | `hair.ts` | scalp and hairline (`drawScalp`, `hairline`, `tuck`, `underHat`; a `Scalp` with `top` and `bare` leaves the crown bald), locks and strands (`lock`, `strand`, `curtain`, `tail`, `puffs`, `hangLock`) |
 | `glasses.ts` | lens shapes (`ROUND`, `SQUARE`, `WAYFARER`, `AVIATOR`), `fit`, `lens`, `rimPath`, `temple`, `pads`, `wireFrame`, `acetateFrame` |
 | `ears.ts` | `lobes(c)` (the ears that wear something: none under what covers them, one for the variants `ONE_EAR`; each with its frame, `P(back, up, out)` in the ear's own outline, the pierced `hole` and the `front` and `behind` of the lobe there), `jewel(sink, reads, draw, rows, cols)`, `EAR_METAL`, `EAR_STONE` |
+| `marks.ts` | `skinLines(c, channel, tube, strokes, width)` (lines on the skin from (t, theta) to (t, theta): cut to where the body is bare, a ring round a limb only if the limb is bare there), `skinPatch(c, channel, tube, from, to, theta)` (a patch of paint, left out if anything covers part of it), `bare(c, tube, lo, hi)` (the bare stretches of a tube), `ON_SKIN`. The slot is the last in `SLOTS`, so `c.under` holds every cover; both helpers put their points through `skinForm` (the body's own muscle and bust), which is why a mark does not sink into a chest |
 | `neck.ts` | `on`, `strip`, `neckBand` |
 | `capes.ts` | `cloak`, `clasp`, `capeSkin`, `backLine`, `calfHem`, `topGap`, `shoulderClear` |
 | `wear.ts` | `sewnPatch`, `mend`, `taped`, `ticks` |

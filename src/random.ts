@@ -31,7 +31,7 @@ function hsl(h: number, s: number, l: number): string {
 }
 
 /** How often each slot is left empty in a random character. */
-const EMPTY_CHANCE: Record<SlotId, number> = { hair: 0.06, beard: 0.72, hat: 0.5, glasses: 0.68, top: 0.03, bottom: 0, boots: 0.08, gloves: 0.6, cape: 0.72, neck: 0.72, back: 0.75, belt: 0.45, harness: 0.7, arms: 0.6, legs: 0.6, mask: 0.85, shoulders: 0.8, hip: 0.6, wear: 0.65, falseleg: 1, falsehand: 1, aid: 1, ears: 0.8 };
+const EMPTY_CHANCE: Record<SlotId, number> = { hair: 0.06, beard: 0.72, hat: 0.5, glasses: 0.68, top: 0.03, bottom: 0, boots: 0.08, gloves: 0.6, cape: 0.72, neck: 0.72, back: 0.75, belt: 0.45, harness: 0.7, arms: 0.6, legs: 0.6, mask: 0.85, shoulders: 0.8, hip: 0.6, wear: 0.65, falseleg: 1, falsehand: 1, aid: 1, ears: 0.8, marks: 1 };
 
 export interface RandomOptions extends Person {
   /** Dress the character from one kind of world. */
@@ -81,7 +81,8 @@ const STONES = ['#e9e4d6', '#8a1c2a', '#2f8a7a', '#2c5fa8', '#c8862a', '#1c1c22'
 function randomEars(seed: number, theme: Theme | null | undefined, often: number, single = 0.1): PartSelection | string | null {
   const r = rng(Math.imul(seed + 17, 0x2c1b3c6d) ^ 0x297a2d39);
   const any = r(), which = r(), one = r(), side = r(), set = r(), stone = r(), silver = r();
-  const options = listParts('ears', theme);
+  // (the jewels that hang in a lobe: what else is worn in an ear is not put there by chance)
+  const options = listParts('ears', theme).filter((p) => p.tags?.includes('jewel'));
   if (!options.length || any >= often) return null;
   const def = options[Math.floor(which * options.length)], sel: PartSelection = { id: def.id }, colors: Record<string, string> = {};
   if (one < single) sel.variant = side < 0.5 ? 'left' : 'right';
@@ -148,7 +149,7 @@ function drawConfig(seed: number, opts: RandomOptions): FlexoidConfig {
   const parts: FlexoidConfig['parts'] = {};
   for (const slot of SLOTS) {
     // what is for a missing limb takes no draw, nor do earrings, which have a stream of their own: a seed gives the character it always gave
-    if (isLimbSlot(slot) || slot === 'ears') continue;
+    if (isLimbSlot(slot) || slot === 'ears' || slot === 'marks') continue;
     const options = listParts(slot, opts.theme);
     if (!options.length || r() < EMPTY_CHANCE[slot]) {
       parts[slot] = null;
@@ -233,7 +234,7 @@ const AGE_ODDS: Record<Walk, Odds<Age>> = {
   performer: { adult: 0.8, elder: 0.1, child: 0.1 },
 };
 /** How often an ordinary person wears something in a slot, and what each walk of life changes about that. */
-const WORN: Record<SlotId, number> = { hair: 0.96, beard: 0.35, hat: 0.3, glasses: 0.12, top: 1, bottom: 1, boots: 1, gloves: 0.1, cape: 0.04, neck: 0.25, back: 0.1, belt: 0.45, harness: 0.12, arms: 0.15, legs: 0.05, mask: 0.02, shoulders: 0.02, hip: 0.3, wear: 0.1, falseleg: 0, falsehand: 0, aid: 0, ears: 0.35 };
+const WORN: Record<SlotId, number> = { hair: 0.96, beard: 0.35, hat: 0.3, glasses: 0.12, top: 1, bottom: 1, boots: 1, gloves: 0.1, cape: 0.04, neck: 0.25, back: 0.1, belt: 0.45, harness: 0.12, arms: 0.15, legs: 0.05, mask: 0.02, shoulders: 0.02, hip: 0.3, wear: 0.1, falseleg: 0, falsehand: 0, aid: 0, ears: 0.35, marks: 0 };
 const WORN_BY: Record<Walk, Partial<Record<SlotId, number>>> = {
   labourer: { hat: 0.45, gloves: 0.3, harness: 0.4, belt: 0.5, hip: 0.4, wear: 0.25, ears: 0.2 },
   townsfolk: { neck: 0.3 },
@@ -354,7 +355,7 @@ export function randomPerson(seed: number = Math.floor(Math.random() * 2 ** 31),
   const worn: Partial<Record<SlotId, PartDef>> = {};
   const parts: FlexoidConfig['parts'] = {};
   for (const slot of SLOTS) {
-    if (isLimbSlot(slot) || slot === 'ears') continue;
+    if (isLimbSlot(slot) || slot === 'ears' || slot === 'marks') continue;
     const wear = r() < chance(slot);
     const all = listParts(slot, theme).filter((p) => (armed || !p.tags?.includes('weapon')) && (slot !== 'bottom' || !p.tags?.includes('onepiece')));
     // everyone is dressed: where a walk of life has nothing of its own in this world, anything that anyone wears will do

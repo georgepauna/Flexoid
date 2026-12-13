@@ -369,7 +369,7 @@ export const PREHISTORIC_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#b9845c', hair: '#2a1c12', eyes: '#3a2a1c' },
     face: { brows: 'thick', eyes: 'narrow', mouth: 'neutral', stubble: 'heavy', lines: 'light' },
     condition: 'worn',
-    parts: { hair: 'long', beard: 'full', hat: 'featherband', top: 'hidetunic', bottom: 'hideleggings', boots: 'hideboots', neck: 'toothnecklace', back: 'bow', gloves: 'handwraps', hip: 'horn' },
+    parts: { hair: 'long', beard: 'full', hat: 'featherband', top: 'hidetunic', bottom: 'hideleggings', boots: 'hideboots', neck: 'toothnecklace', back: 'bow', gloves: 'handwraps', hip: 'horn', marks: { id: 'warpaint', colors: { main: '#b5532a' } } },
   },
   // knows every root on the hill and which ones not to eat
   Gatherer: {

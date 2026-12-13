@@ -4,6 +4,7 @@ import './beards';
 import './hats';
 import './glasses';
 import './ears';
+import './marks';
 import './tops';
 import './bottoms';
 import './boots';

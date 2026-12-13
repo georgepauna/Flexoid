@@ -12,7 +12,7 @@ import { LIMB_SLOTS, stumpCap, Stump, trimLoft } from '../limbs';
 
 const ONE = new Vector3(1, 1, 1);
 
-export const SLOTS = ['hair', 'beard', 'hat', 'glasses', 'top', 'bottom', 'boots', 'gloves', 'cape', 'neck', 'back', 'belt', 'harness', 'arms', 'legs', 'mask', 'shoulders', 'hip', 'wear', 'falseleg', 'falsehand', 'aid', 'ears'] as const;
+export const SLOTS = ['hair', 'beard', 'hat', 'glasses', 'top', 'bottom', 'boots', 'gloves', 'cape', 'neck', 'back', 'belt', 'harness', 'arms', 'legs', 'mask', 'shoulders', 'hip', 'wear', 'falseleg', 'falsehand', 'aid', 'ears', 'marks'] as const;
 export type SlotId = (typeof SLOTS)[number];
 
 export const SLOT_LABELS: Record<SlotId, string> = {
@@ -39,6 +39,7 @@ export const SLOT_LABELS: Record<SlotId, string> = {
   falsehand: 'False hand',
   aid: 'Walking aid',
   ears: 'Earrings',
+  marks: 'Skin marks',
 };
 
 /** What each slot is for, in a sentence. */
@@ -66,6 +67,7 @@ export const SLOT_ABOUT: Record<SlotId, string> = {
   falsehand: 'What stands in for a missing hand (`missing.hand`): a hook, a carved or an iron hand, a machine. Drawn only where a hand is missing.',
   aid: 'Something to lean on, in one hand: a crutch, a cane. For anyone, with a leg missing or not.',
   ears: 'Jewellery in the lobes of the ears: in both, or in one (a variant).',
+  marks: 'What is on the skin itself, where it is bare: the seams of a made body, paint.',
 };
 
 /** The kinds of world a part belongs in. A part with no theme goes anywhere. */
@@ -336,9 +338,16 @@ export class Ctx {
   set hoodUp(v: boolean) {
     this.head.hoodUp = v;
   }
+  /** What of the body the parts built so far cover (`Flexoid` builds the slots in their order, and `marks` is the last). */
+  covered: Cover[] = [];
+  /** The same, for a part that draws on the skin and stops where the clothes begin: it is drawn again when what is covered changes. */
+  get under(): Cover[] {
+    this.reads.set('under', JSON.stringify(this.covered));
+    return this.covered;
+  }
   /** Whether every answer in `reads` (as `[...c.reads]` of an earlier build) would be the same now. */
   same(reads: [string, unknown][]): boolean {
-    for (const [k, v] of reads) if ((k === 'skirts' ? JSON.stringify(this.hung) : k in this.head ? this.head[k as keyof typeof this.head] : this.outfit[k as SlotId]) !== v) return false;
+    for (const [k, v] of reads) if ((k === 'skirts' ? JSON.stringify(this.hung) : k === 'under' ? JSON.stringify(this.covered) : k in this.head ? this.head[k as keyof typeof this.head] : this.outfit[k as SlotId]) !== v) return false;
     return true;
   }
   private memos = new Map<string, { value: unknown; reads: Map<string, unknown> }>();

@@ -1250,6 +1250,16 @@ export const FUTURE_PRESETS: Record<string, FlexoidConfig> = {
     face: { brows: 'thin', mouth: 'neutral', lines: 'none' },
     parts: { hair: 'buzz', mask: 'faceplate', top: { id: 'bodysuit', colors: { side: '#e6e8ea' } }, bottom: 'skinsuit', boots: 'magboots', neck: 'techcollar', arms: 'wristcomp' },
   },
+  // was switched on eleven days ago, and is still deciding what it thinks of rain
+  Synthetic: {
+    features: 'even',
+    build: 'slight',
+    frame: 'feminine',
+    body: { height: 1.7, bust: 0.3, shoulders: 0.94, waist: 0.88, hips: 1.0 },
+    colors: { skin: '#cfd3d8', hair: '#e9edf2', eyes: '#45d6ff', mouth: '#9aa3ad' },
+    face: { lashes: 'full', brows: 'thin', eyes: 'tall', mouth: 'neutral', lines: 'none' },
+    parts: { hair: 'bob', top: { id: 'tank', colors: { main: '#e6e8ea' } }, bottom: { id: 'shorts', colors: { main: '#3a4048' } }, marks: 'panels' },
+  },
   // walks deck four from end to end, and knows which doors to knock on twice
   Proctor: {
     features: 'square',
