@@ -829,7 +829,7 @@ export const MEDIEVAL_PRESETS: Record<string, FlexoidConfig> = {
     body: { height: 1.78, shoulders: 1.0, chest: 0.98, waist: 0.96, arms: 1.0, legs: 1.02 },
     colors: { skin: '#e8c4a0', hair: '#3a2618', eyes: '#3a2618' },
     face: { brows: 'thin', mouth: 'smile', lines: 'none' },
-    parts: { hair: 'long', beard: 'goatee', hat: 'feathered', top: 'buffcoat', bottom: { id: 'breeches', colors: { main: '#3a3f5a' } }, boots: 'tall', gloves: 'gauntlets', harness: 'baldric', hip: 'scabbard' },
+    parts: { hair: 'long', beard: 'goatee', hat: 'feathered', top: 'buffcoat', bottom: { id: 'breeches', colors: { main: '#3a3f5a' } }, boots: 'buckettops', gloves: 'gauntlets', harness: 'baldric', hip: 'scabbard' },
   },
   // rode in with the news and has not been asked to sit down yet
   Dragoon: {

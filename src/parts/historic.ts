@@ -1007,6 +1007,48 @@ registerPart({
 // ---- boots -----------------------------------------------------------------------------
 
 const BUCKLED: BootSpec = { off: 0.008, top: 0.052, sole: 0.008, margin: 0.003, heel: 0.022, toe: 'cap', throat: 0.03, shaftOff: (k) => SHAFT + 0.002 * (1 - k), crisp: 0.28 };
+const bucketSpec = (c: Ctx): BootSpec => ({ off: 0.008, top: c.d.legL - 0.1, sole: 0.01, margin: 0.003, heel: 0.03, toe: 'round', throat: 0.03, shaftOff: (k) => SHAFT + 0.004 * (1 - k), crisp: 0.24 });
+registerPart({
+  id: 'buckettops',
+  slot: 'boots',
+  label: 'Bucket-top boots',
+  about: 'A horseman\'s boots of soft heavy leather with a high heel: the top stands out from the leg in a wide funnel below the knee, lined in a paler leather, and a broad spur leather lies over the instep. A cavalier, a musketeer, a highwayman (one top fallen in on itself when torn).',
+  walks: ['guard', 'gentry', 'rogue', 'traveller'],
+  tags: ['tall'],
+  channels: {
+    main: { label: 'Leather', color: '#4a3524', kind: 'leather' },
+    cuff: { label: 'Funnel top', color: '#5a4230', kind: 'leather' },
+    lining: { label: 'Lining', color: '#b89a6a', kind: 'leather' },
+    sole: { label: 'Sole & heel', color: '#221b17', kind: 'leather' },
+    strap: { label: 'Spur leather', color: '#33251a', kind: 'leather' },
+    buckle: { label: 'Buckle', color: '#b9a25a', kind: 'metal' },
+  },
+  build(c) {
+    const s = bucketSpec(c);
+    c.sides((side, sgn) => {
+      const sh = shoe(c, side, sgn, s);
+      const { leg } = sh;
+      upper(sh, 'main');
+      bootSole(sh, 'sole');
+      welt(sh, 'sole');
+      heelLines(sh, 'strap', [0.3, 0.6], 0.001);
+      shaft(sh, 'main');
+      // the funnel: out from the leg more and more to its lip, the lining showing inside it
+      const wide = c.torn && sgn > 0 ? 0.012 : 0.042, from = leg.m('ankle', -s.top - 0.012), to = leg.m('ankle', -s.top + 0.13);
+      const flare = (k: number) => 0.004 + wide * Math.pow(1 - Math.min(1, k), 1.5);
+      shaft(sh, 'cuff', flare, { from, to, steps: 8, lipStart: 0.004, lipEnd: 0.008, rows: undefined });
+      shaft(sh, 'lining', (k) => flare(k) - 0.004, { from, to: leg.m('ankle', -s.top + 0.03), steps: 3, lipStart: 0, lipEnd: 0, rows: undefined });
+      heelCounter(sh, 'main', 0.0, -0.04, 0.0018);
+      for (const a of [1, -1]) seam(sh, 'main', (f) => [sh.fz(lerp(0.02, 0.082, f)), (90 - a * lerp(86, 0, f * f)) * DEG], 0.0003, 0.0013, 8);
+      // the spur leather: a broad butterfly over the instep, and a strap under the foot
+      shaftBand(sh, 'strap', 0.02, 0.07, 0.0016, 0.003, { steps: 4 });
+      const nrm = new Vector3(), at = onShaft(sh, leg.m('ankle', -0.045), sh.ang(60 * DEG), 0.006, new Vector3(), nrm);
+      wireBuckle(c.m('buckle'), at, nrm, new Vector3(0, 1, 0), 0.011, 0.02, skinAt(leg, leg.m('ankle', -0.045)), 0.0016);
+    });
+  },
+  covers: (c) => bootCovers(c, bucketSpec(c)),
+});
+
 registerPart({
   id: 'buckled',
   slot: 'boots',
