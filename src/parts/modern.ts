@@ -1265,6 +1265,35 @@ registerPart({
   covers: (c) => B.bootCovers(c, platformSpec(c)),
 });
 
+const LOAFERS: B.BootSpec = { off: 0.0075, top: 0.02, topFn: (th) => -0.012 * near(th, FRONT, 1.2), sole: 0.006, margin: 0.003, heel: 0.011, toe: 'round', throat: 0.045, shaftOff: (k) => B.SHAFT - 0.001 + 0.001 * (1 - k), crisp: 0.4 };
+registerPart({
+  id: 'loafers',
+  slot: 'boots',
+  label: 'Loafers',
+  about: 'Low leather slip-ons with no laces: a raised seam round the top of the toes, a strap across the instep with a slot cut in it, a low stacked heel. Offices, campuses, weekends, and anyone who will not bend to tie a shoe.',
+  walks: ['gentry', 'learned', 'townsfolk'],
+  channels: { main: { label: 'Leather', color: '#5a2f1e', kind: 'leather' }, sole: { label: 'Sole & heel', color: '#231915', kind: 'leather' }, strap: { label: 'Strap', color: '#4a2516', kind: 'leather' }, ink: INK },
+  build(c) {
+    const s = LOAFERS;
+    c.sides((side, sgn) => {
+      const sh = B.shoe(c, side, sgn, s), { ft } = sh;
+      B.upper(sh, 'main');
+      B.sole(sh, 'sole');
+      B.welt(sh, 'sole', 0.002);
+      B.shaft(sh, 'main');
+      B.collar(sh, 'main', 0.003, 0.0004);
+      B.heelCounter(sh, 'main', -0.03, -0.05, 0.0016);
+      B.seam(sh, 'main', (f) => [sh.fz(0.108 + 0.05 * Math.sin(Math.PI * f)), (90 + lerp(-60, 60, f)) * DEG], 0.0006, 0.0019, 16);
+      if (c.torn && sgn > 0) return;
+      const zB = 0.094 * ft;
+      B.shell(sh, 'strap', 0.0026, { from: sh.foot.tOf(zB - 0.012 * ft), to: sh.foot.tOf(zB + 0.012 * ft), theta: [20 * DEG, 160 * DEG], cols: 10, rows: 3, lipStart: 0.002, lipEnd: 0.002 });
+      const row = B.footRow(sh, zB, 0.009, 0.0034);
+      sweep(c.m('ink'), [row.a, row.b], 0.0016, row.skin, { cols: 4, caps: true });
+    });
+  },
+  covers: (c) => B.bootCovers(c, LOAFERS),
+});
+
 const HIGHTOPS: B.BootSpec = {
   off: 0.0085,
   top: 0.105,

@@ -13,6 +13,7 @@ import { shoulderClear, topGap } from './capes';
 
 const _q = new Vector3();
 import { sleeveGap } from './gloves';
+import * as BT from './boots';
 import { coatCovers, longCoat } from './casual';
 import { buttonRow } from './modern';
 import { sinew } from './prehistoric';
@@ -1225,6 +1226,60 @@ registerPart({
     rivets(c, 'main', 'torso', top - 0.02 / L, [SIDE + 0.1], O + 0.009, 0.016);
   },
   covers: underBriefsCovers,
+});
+
+const MOCCASINS: BT.BootSpec = { off: 0.0062, top: 0.024, sole: 0.003, margin: 0.0006, toe: 'round', throat: 0.03, shaftOff: (k) => BT.SHAFT + 0.0012 * (1 - k), crisp: 0.6 };
+registerPart({
+  id: 'moccasins',
+  slot: 'boots',
+  label: 'Moccasins',
+  about: 'Soft shoes of one piece of hide with no hard sole: the hide is gathered up round the foot into a puckered seam that runs round the top of the toes, a cuff is folded down at the ankle under a thong, and a few beads are sewn on the instep (none on one of a torn pair). Woodland and plain, hunters and camp.',
+  walks: ['traveller', 'labourer', 'townsfolk', 'rogue'],
+  themes: ['prehistoric', 'historic'],
+  channels: { main: { label: 'Hide', color: '#b08a5a', kind: 'leather' }, cuff: { label: 'Cuff', color: '#c9a878', kind: 'leather' }, seam: { label: 'Seam & thong', color: '#5a3f28', kind: 'leather' }, beads: { label: 'Beads', color: '#2f7a9a', kind: 'plastic' } },
+  build(c) {
+    const s = MOCCASINS;
+    c.sides((side, sgn) => {
+      const sh = BT.shoe(c, side, sgn, s), { ft } = sh;
+      BT.upper(sh, 'main');
+      BT.sole(sh, 'main');
+      BT.shaft(sh, 'main');
+      // the gathered seam round the toes, from one side of the instep to the other
+      BT.seam(sh, 'seam', (f) => [sh.fz(0.098 + 0.056 * Math.sin(Math.PI * f)), (90 + lerp(-64, 64, f)) * DEG], 0.0008, 0.002, 16);
+      BT.shaftBand(sh, 'cuff', s.top - 0.022, s.top + 0.003, 0.0012, 0.0034, { steps: 4 });
+      BT.shaftBand(sh, 'seam', s.top - 0.029, s.top - 0.023, 0.0016, 0.0016, { steps: 3 });
+      if (c.torn && sgn > 0) return;
+      for (const [z, w] of [[0.106, 0.009], [0.122, 0.006], [0.136, 0]] as const) {
+        const row = BT.footRow(sh, z * ft, w, 0.0012);
+        for (const e of w ? [row.a, row.b] : [row.a]) BT.stud(c.m('beads'), e, row.n, 0.0036 * ft, row.skin);
+      }
+    });
+  },
+  covers: (c) => BT.bootCovers(c, MOCCASINS),
+});
+
+const CLOTHSHOES: BT.BootSpec = { off: 0.006, top: 0.02, topFn: (th) => -0.01 * near(th, FRONT, 1.2), sole: 0.016, margin: 0.005, toe: 'round', throat: 0.05, shaftOff: (k) => BT.SHAFT - 0.001 + 0.001 * (1 - k), crisp: 0.5 };
+registerPart({
+  id: 'clothshoes',
+  slot: 'boots',
+  label: 'Cloth shoes',
+  about: 'Low slip-on shoes of dark cloth on a thick pale sole, cut low over the instep and bound round the opening: light, quiet and cheap, for the street, the workshop and the training yard.',
+  walks: ['townsfolk', 'labourer', 'learned', 'performer', 'rogue'],
+  themes: ['historic', 'modern'],
+  channels: { main: { label: 'Cloth', color: '#1c1b20' }, sole: { label: 'Sole', color: '#e6dfcc', kind: 'cloth' }, trim: { label: 'Binding', color: '#2e2c34' } },
+  build(c) {
+    const s = CLOTHSHOES;
+    c.sides((side, sgn) => {
+      const sh = BT.shoe(c, side, sgn, s);
+      BT.upper(sh, 'main');
+      BT.sole(sh, 'sole');
+      BT.welt(sh, 'sole', 0.0022);
+      BT.shaft(sh, 'main');
+      BT.collar(sh, 'trim', 0.0028, 0.0004);
+      if (!c.torn) BT.seam(sh, 'trim', (f) => [sh.fz(lerp(0.075, 0.13, f)), 90 * DEG], 0.0005, 0.0014, 6);
+    });
+  },
+  covers: (c) => BT.bootCovers(c, CLOTHSHOES),
 });
 
 export const NATIONS_PRESETS: Record<string, FlexoidConfig> = {
