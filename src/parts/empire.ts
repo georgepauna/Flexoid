@@ -592,7 +592,7 @@ export const EMPIRE_PRESETS: Record<string, FlexoidConfig> = {
     body: { height: 1.8, shoulders: 1.06, chest: 1.08, waist: 1.1, arms: 1.0, legs: 1.0 },
     colors: { skin: '#e0b090', hair: '#b9b3a6', eyes: '#4a5a6a' },
     face: { brows: 'thick', mouth: 'frown', lines: 'heavy' },
-    parts: { hair: 'short', beard: 'moustache', hat: { id: 'peaked', colors: { main: '#1f2a44' } }, top: 'dresstunic', bottom: { id: 'slacks', colors: { main: '#1f2a44' } }, boots: { id: 'oxfords', colors: { main: '#141416' } }, gloves: { id: 'short', colors: { main: '#efece4' } } },
+    parts: { hair: 'short', beard: 'moustache', hat: { id: 'peaked', colors: { main: '#1f2a44' } }, top: 'dresstunic', bottom: { id: 'slacks', colors: { main: '#1f2a44' } }, boots: { id: 'oxfords', colors: { main: '#141416' } }, gloves: { id: 'short', colors: { main: '#efece4' } }, harness: 'medals' },
   },
   // forty miles since reveille, and the dust has got into the coffee again
   Bluecoat: {
@@ -605,6 +605,17 @@ export const EMPIRE_PRESETS: Record<string, FlexoidConfig> = {
     parts: { hair: 'short', beard: 'moustache', hat: 'kepi', top: 'bibshirt', bottom: { id: 'trousers', colors: { main: '#6f8fb0' } }, boots: { id: 'tall', colors: { main: '#231915' } }, gloves: { id: 'gauntlets', colors: { main: '#c9b48a' } }, belt: 'gunbelt' },
   },
   // has not looked at his own cards yet, and has already won
+  // has not drawn in four years, and means to keep it so till the cattle are sold
+  Sheriff: {
+    features: 'square',
+    age: 'elder',
+    build: 'average',
+    body: { height: 1.82, shoulders: 1.04, chest: 1.02, waist: 1.02, arms: 1.0, legs: 1.02 },
+    colors: { skin: '#c99a74', hair: '#8f8a80', eyes: '#4a5a6a' },
+    face: { brows: 'thick', eyes: 'narrow', mouth: 'neutral', lines: 'heavy' },
+    condition: 'worn',
+    parts: { hair: 'short', beard: 'moustache', hat: { id: 'cowboy', colors: { main: '#c9b68c', band: '#3a2a1c' } }, top: { id: 'vest', colors: { main: '#3a2f28', shirt: '#d9d2bf' } }, bottom: { id: 'trousers', colors: { main: '#4a4038' } }, boots: { id: 'cowboy', colors: { main: '#4a2f1c' } }, neck: 'stringtie', belt: 'gunbelt', harness: 'starbadge' },
+  },
   Gambler: {
     features: 'long',
     build: 'slight',

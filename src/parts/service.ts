@@ -1,7 +1,7 @@
 import { DEG, lerp, smoothstep, TAU } from '../core/math';
 import { Skin } from '../core/bones';
 import { sweep } from '../core/builder';
-import { Vector3 } from 'three';
+import { Matrix4, Vector3 } from 'three';
 import { Ctx, getPart, themed } from './types';
 import { BACK, band, creases, finer, FRONT, INK, LAYER, near, patch, piping, ridge, rivets, seatCover, legCover, strokes, topEase, torsoEase, trouserLegs } from './util';
 import { armCover, bodyLines, cuffs, Fit, fitted, fittedSleeves, Line, torsoCover } from './tops';
@@ -10,11 +10,14 @@ import { BREAST_POCKETS, breastPocket, SEAT_POCKETS } from './pockets';
 import { button, buttonRow, overShoulder, rings, turnCollar } from './modern';
 import { onTorso, ribbon, torsoSkin } from './back';
 import { topGap } from './capes';
-import { plate, pouch } from './gear';
+import { frame, plate, pouch } from './gear';
 import * as H from './hats';
-import { fromFront } from './hair';
+import { fromFront, stand } from './hair';
+import { ball, box, lathe } from '../core/prims';
 
 const registerPart = themed('modern');
+/** A star's first point is turned to stand straight up. */
+const STAR_TURN = -18 * DEG;
 
 /**
  * The uniformed services of now: the shirt of a constable, a guard or an ambulance crew, a stab vest over it, a
@@ -320,6 +323,54 @@ registerPart({
     for (const s of [1, -1]) {
       const q = onTorso(c, FRONT + s * 0.98, d.chestY - 0.1, G + 0.006);
       plate(c.m('buckle'), q, Y, 0.024, 0.034, 0.004, sk(q.p).slice() as Skin);
+    }
+  },
+});
+
+registerPart({
+  id: 'starbadge',
+  slot: 'harness',
+  label: 'Star badge',
+  about: 'A tin star pinned on the left of the chest: five points with a ball on each, a raised boss in the middle. A sheriff, a marshal, a deputy sworn in that morning; whoever the town has decided the law is. A torn one has lost two of its balls.',
+  walks: ['guard'],
+  themes: ['historic', 'modern', 'wasteland'],
+  channels: { main: { label: 'Star', color: '#c9ccd0', kind: 'metal' }, trim: { label: 'Boss & balls', color: '#8d9298', kind: 'metal' } },
+  build(c) {
+    const d = c.d, sk = torsoSkin(c);
+    const a = onTorso(c, FRONT - 0.42, d.chestY + 0.07, topGap(c) + 0.002), skin = sk(a.p).slice() as Skin;
+    const M = stand(a.p, a.n, [1, 1, 1], Y).multiply(new Matrix4().makeRotationY(STAR_TURN));
+    const R = 0.034;
+    lathe(c.m('main'), [[0, 0], [R, 0], [R, 0.003], [R * 0.5, 0.0065], [0, 0.0065]], M, skin, { cols: 10, warp: (q, ang) => void (Math.round((ang / TAU) * 10) % 2 && ((q.x *= 0.45), (q.z *= 0.45))) });
+    lathe(c.m('trim'), [[0.011, 0.005], [0.011, 0.008], [0.006, 0.0095], [0, 0.0095]], M, skin, { cols: 10 });
+    for (let i = 0; i < 5; i++) {
+      if (c.torn && (i === 1 || i === 3)) continue;
+      const ang = (i / 5) * TAU;
+      ball(c.m('trim'), M.clone().multiply(new Matrix4().makeTranslation(Math.cos(ang) * R, 0.003, Math.sin(ang) * R)).scale(new Vector3(0.0052, 0.0045, 0.0052)), skin, { rows: 4, cols: 6 });
+    }
+  },
+});
+
+registerPart({
+  id: 'medals',
+  slot: 'harness',
+  label: 'Medals',
+  about: 'A row of three medals on the left of the chest: a bar, three short ribbons and a disc under each. An old soldier on parade day, a general, a veteran at the door of the hall. A torn row has lost one.',
+  walks: ['guard', 'gentry'],
+  themes: ['historic', 'modern', 'scifi'],
+  channels: { ribbon: { label: 'Ribbons', color: '#a8322e', kind: 'cloth' }, stripe: { label: 'Stripes & middle ribbon', color: '#2f4f8a', kind: 'cloth' }, metal: { label: 'Bar & medals', color: '#d0a94a', kind: 'metal' } },
+  build(c) {
+    const d = c.d, sk = torsoSkin(c);
+    const a = onTorso(c, FRONT - 0.42, d.chestY + 0.09, topGap(c) + 0.002), skin = sk(a.p).slice() as Skin;
+    const F = frame(a, Y), put = (x: number, y: number, z: number) => F.clone().multiply(new Matrix4().makeTranslation(x, y, z));
+    box(c.m('metal'), put(0, 0, 0.002), [0.078, 0.007, 0.004], skin);
+    for (let i = -1; i <= 1; i++) {
+      if (c.torn && i === 1) continue;
+      const x = i * 0.025;
+      box(c.m(i ? 'ribbon' : 'stripe'), put(x, -0.02, 0.0018), [0.02, 0.034, 0.003], skin);
+      box(c.m(i ? 'stripe' : 'ribbon'), put(x, -0.02, 0.0022), [0.005, 0.034, 0.003], skin);
+      // the disc hangs flat under its ribbon, a boss raised on it
+      const disc = put(x, -0.048, 0.001).multiply(new Matrix4().makeRotationX(90 * DEG));
+      lathe(c.m('metal'), [[0, 0], [0.0125, 0], [0.0125, 0.003], [0.008, 0.0045], [0, 0.0045]], disc, skin, { cols: i ? 12 : 8 });
     }
   },
 });
