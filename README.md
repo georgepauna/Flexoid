@@ -166,7 +166,7 @@ f.gesture('TalkLow');                 // talking from a chair, the hands over th
 
 `Lie` is `Sleep` awake: on the back with the eyes open and the head straight on its pillow, for one who is ill or resting and is talked with.
 
-The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. Two hundred and fifty-three things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
+The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. Two hundred and fifty-four things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
 
 `Stir`, `Slice`, `Sweep`, `Wipe`, `Lever` and `Prune` are done at things that have a size of their own: a pot on a stove, a board on a table, a table top, the floor under a broom, the edge of a lid with the claw of a bar under it, two shoots of a hedge. A table is as high for a small cook as for a tall one, so these six are posed in metres where every other clip grows with the body, and `CLIP_INFO[name].world` says where the thing is:
 
@@ -280,7 +280,7 @@ coin.position.copy(two.pinchAt);                      // from the palm out to th
 
 #### The props
 
-Two hundred and fifty-three things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
+Two hundred and fifty-four things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
 
 ```ts
 const broom = f.prop('broom');                 // a Group, made for this figure's hand, at its wear level
@@ -432,6 +432,7 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `suitcase` | a leather suitcase with two straps and capped corners, 52 cm long | hangs from the fist by its handle | `CarryHung` (`prefer`) |
 | `briefcase` | a flat briefcase with a flap and two clasps | hangs from the fist | `CarryHung` (`prefer`) |
 | `shoppingbag` | a paper bag with cord handles, a loaf and greens showing (`shoppingbag_goods`) | hangs from the fist | `CarryHung` (`prefer`) |
+| `tote` | a slack canvas tote with webbing handles, a darker base and a print on each side (a handle torn out and the print worn off at `torn`) | hangs from the fist | `CarryHung` |
 | `toolbox` | a steel toolbox with a ridged lid and two latches | hangs from the fist by its bar | `CarryHung` (`prefer`) |
 | `jerrycan` | a pressed steel fuel can of 20 litres with a capped spout | hangs from the fist | `CarryHung` (`prefer`) |
 | `extinguisher` | a fire extinguisher: a steel bottle under a valve and a lever, a hose round to a horn for the other hand (the horn chipped short at `torn`) | hangs from the fist by its lever | `Spray`, `CarryHung` (`prefer`) |

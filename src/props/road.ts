@@ -90,6 +90,45 @@ reg({
 });
 
 reg({
+  id: 'tote',
+  label: 'Tote bag',
+  about: 'A canvas tote with two webbing handles and a darker base, something printed on its side, slack and half full: it hangs to +Z, 50 cm from the fist to its foot. `CarryHung`.',
+  kind: 'load',
+  ages: ['modern', 'scifi', 'wasteland'],
+  channels: { main: { label: 'Canvas', color: '#e6dfc8', kind: 'felt' }, trim: { label: 'Handles & base', color: '#2f4a6a', kind: 'felt' }, mark: { label: 'Print', color: '#c2352e', kind: 'felt' } },
+  grip: 'handle',
+  hangs: true,
+  build({ m, sk, hand, worn }) {
+    const W = 0.11, H = 0.34, L = 0.36, DROP = H + 0.16, at = hung(DROP), put = (p: [number, number, number], r: [number, number, number] = [0, 0, 0], s: [number, number, number] | number = 1) => at.clone().multiply(xf(p, r, s));
+    // soft sides, squarer than a ball: full at the bottom where the load lies, pinched flat toward the mouth
+    const sq = (v: number, e: number) => Math.sign(v) * Math.pow(Math.abs(v), e);
+    const bag = (ch: string, y0: number, y1: number, grow: number) => ball(m(ch), put([0, H / 2, 0], [0, 0, 0], [W / 2 + grow, H / 2, L / 2 + grow]), sk, { rows: 10, cols: 16, warp: (q) => {
+      q.set(sq(q.x, 0.5), sq(q.y, 0.35), sq(q.z, 0.4));
+      const k = (q.y + 1) / 2;
+      q.x *= 1 - 0.62 * k * k;
+      q.z *= 0.9 + 0.1 * k;
+      q.y = -1 + 2 * (y0 + (y1 - y0) * k);
+    } });
+    bag('main', 0, 1, 0);
+    bag('trim', 0, 0.22, 0.002);
+    // the print on both broad sides: a block and two lines (worn down to a scrap on a torn one)
+    const on = (s: number, k: number, z: number, h: number, l: number) => box(m('mark'), put([s * ((W / 2) * (1 - 0.62 * k * k) + 0.0006), H * k, z], [0, 0, s * 0.2 * k]), [0.003, h, l], sk);
+    for (const s of [-1, 1]) {
+      if (worn < 3) on(s, 0.58, 0, 0.09, 0.12);
+      for (const k of worn >= 3 ? [0.4] : [0.4, 0.34]) on(s, k, 0, 0.012, k > 0.37 ? 0.16 : 0.1);
+    }
+    // a handle from each broad side up to the fist, sewn down a hand below the mouth
+    for (const s of [-1, 1]) {
+      if (worn >= 3 && s < 0) continue;
+      const x = (y: number) => s * (W * 0.2) * Math.min(1, (DROP - y) / 0.14) + (y < H ? s * 0.012 : 0);
+      sweep(m('trim'), [[H - 0.1, -0.075], [H - 0.01, -0.075], [H + 0.08, -0.05], [DROP, -0.012], [DROP, 0.012], [H + 0.08, 0.05], [H - 0.01, 0.075], [H - 0.1, 0.075]].map(([y, z]) => new Vector3(x(y), y, z).applyMatrix4(at)), (): [number, number] => [0.011, 0.0022], sk, { cols: 4, caps: true, up: new Vector3(0, 0, 1) });
+    }
+    cyl(m('trim'), xf(), 0.008 * hand, 0.008 * hand, 0.05, sk, 6);
+  },
+  spots: () => ({ foot: [0, 0, 0.5], up: [0, 0, -1] }),
+});
+
+reg({
   id: 'toolbox',
   label: 'Toolbox',
   about: 'A steel toolbox with a ridged lid and two latches, 44 cm long, hung from the fist by the bar over its lid: it hangs to +Z, 25 cm from the fist to its foot. `CarryHung` (preferred).',
