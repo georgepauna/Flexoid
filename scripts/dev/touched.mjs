@@ -20,7 +20,8 @@ const AREAS = [
   [/^(package-lock\.json|tsconfig\.json|vitest\.config\.\w+|tests\/kit\.ts)$/, [ALL]],
   // clothes: a file of one slot is that slot built, a file of many is the catalogue built
   [/^src\/parts\/(\w+)\.ts$/, (m) => ({ tops: slots('top'), bottoms: slots('bottom'), boots: slots('boots'), hats: slots('hat'), hair: slots('hair'), beards: slots('beard'), glasses: slots('glasses'), ears: slots('ears'), gloves: slots('gloves'), neck: slots('neck'), back: slots('back'), capes: [...slots('cape'), 'cloth'], limbs: [...slots('falseleg', 'falsehand', 'aid'), 'limbs'], gear: slots('arms', 'belt', 'harness', 'legs', 'neck') })[m[1]]],
-  [/^src\/parts\/(historic|medieval|nations|empire|future|ancient|prehistoric|modern|scifi|everyday|casual|sport|century|service|wear|tear|util|types|all)\.ts$/, ['catalogue: catalogue', 'catalogue: look', 'wear']],
+  // (a part of any file may keep a thing: the test that every part that says so gives the point; the sporran went eight releases without)
+  [/^src\/parts\/(historic|medieval|nations|empire|future|ancient|prehistoric|modern|scifi|everyday|casual|sport|century|service|wear|tear|util|types|all)\.ts$/, ['catalogue: catalogue', 'catalogue: look', 'wear', 'carry: things kept on the body: gives a carry point']],
   // (a preset named as another is hides it, and only the presets tests see that)
   [/^src\/parts\/(historic|medieval|nations|empire|future|ancient|prehistoric|modern|scifi)\.ts$/, ['presets', 'people: people: draws a face']],
   [/^src\/parts\/util\.ts$/, ['cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: leaves the front of a coat']],
@@ -81,7 +82,7 @@ for (const f of readdirSync('tests').filter((f) => f.endsWith('.test.ts'))) {
   const has = new Map();
   let of = null;
   for (const line of readFileSync(`tests/${f}`, 'utf8').split('\n')) {
-    const d = /^describe\((['"])(.*)\1, /.exec(line), t = /^\s+it(?:\.\w+(?:\([^)]*\))?)?\((['"`])(.*?)(?:\$\{|%s|\1)/.exec(line);
+    const d = /^describe\((['"])(.*)\1, /.exec(line), t = /^\s+it(?:\.\w+(?:\((?:[^()]|\([^()]*\))*\))?)?\((['"`])(.*?)(?:\$\{|%s|\1)/.exec(line);
     if (d) has.set(d[2], (of = []));
     else if (t && of) of.push(t[2]);
   }
