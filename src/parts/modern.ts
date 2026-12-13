@@ -2376,9 +2376,9 @@ registerPart({
 // ---- shoulders --------------------------------------------------------------------
 
 /** How far out the covering of the upper arm reaches, whatever the top is. */
-const upperArmGap = (c: Ctx): number => Math.max(armGap(c), c.has('top', 'sleeved') ? topLayer(c) + 0.004 : 0);
+export const upperArmGap = (c: Ctx): number => Math.max(armGap(c), c.has('top', 'sleeved') ? topLayer(c) + 0.004 : 0);
 
-const shoulderMix = (side: Side): Skin => {
+export const shoulderMix = (side: Side): Skin => {
   const pre = side === 'L' ? 'Left' : 'Right';
   return mixSkin([(pre + 'Deltoid') as BoneName, 0.6], [(pre + 'Shoulder') as BoneName, 0.4]);
 };

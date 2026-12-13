@@ -2,20 +2,21 @@ import { Matrix4, Vector3 } from 'three';
 import { FINGERS, Skin } from '../core/bones';
 import { sweep } from '../core/builder';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
-import { ball, facing } from '../core/prims';
+import { ball, facing, sheet } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { Ctx, themed } from './types';
 import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, joint, LAYER, legCover, near, OWN_THIGH, piping, pleatLines, ridge, rivets, seat, seatCover, skinAt, skirt, skirtLines, SkirtOpts, spread, strokes, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bustLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, strapLine, torsoCover } from './tops';
 import { legLines, outer } from './bottoms';
-import { bootCovers, BootSpec, collar as bootCollar, onShaft, seam, SHAFT, shaft, shaftBand, shaftSeam, shoe, sole as bootSole, upper, welt } from './boots';
+import { bootCovers, BootSpec, collar as bootCollar, onShaft, seam, SHAFT, shaft, shaftBand, shaftSeam, shoe, sole as bootSole, stud, upper, welt } from './boots';
 import { dome, gapOf, hoop, lineOf, overTop } from './hats';
 import { fromFront, hairOffsetAt, hangSkin, onHead, stand } from './hair';
 import { onTorso } from './back';
 import { cloak, shoulderClear, topGap } from './capes';
 import { digit, handScale, PALM, sideBone, sleeveGap } from './gloves';
 import { strap } from './boots';
-import { armGap, shinGap } from './gear';
+import { armGap, mixSkin, shinGap, sling, slingStrap, strap as gearStrap } from './gear';
+import { upperArmGap } from './modern';
 import { curve } from '../anim/pose';
 
 const registerPart = themed('ancient');
@@ -620,6 +621,55 @@ registerPart({
 });
 
 registerPart({
+  id: 'shoulderguard',
+  slot: 'shoulders',
+  label: 'Shoulder guard',
+  about: 'One tall plate of bronze on the left shoulder alone, strapped across the chest and round the arm: it stands up past the ear and leans away from the head, so that a turn of the shoulder puts it between a blow and the neck. The fighter with the net and the fork, who carries no shield. A torn one has been cut down to half its height.',
+  walks: ['performer', 'guard', 'rogue'],
+  channels: { main: { label: 'Plate', color: '#b08a45', kind: 'metal' }, trim: { label: 'Rim & rivets', color: '#d9bd6a', kind: 'metal' }, strap: { label: 'Straps', color: '#5a3d26', kind: 'leather' } },
+  build(c) {
+    const d = c.d, arm = c.t.armL, A = upperArmGap(c);
+    // the foot of the plate goes with the arm; the top stands with the collar bone, or it would swing out as the arm comes down
+    const skins = spread(0, 1, 9).map((h) => mixSkin(['LeftDeltoid', lerp(0.5, 0.08, h)], ['LeftShoulder', lerp(0.5, 0.92, h)])), sk = (h: number) => skins[Math.round(clamp(h, 0, 1) * 8)];
+    const Rr = arm.ring(arm.m('shoulder')).r[2] + A + 0.012, tilt = 0.5, span = 80 * DEG, tall = c.torn ? 0.06 : 0.14;
+    const C = new Vector3(d.shX + 0.012, d.shoulderY - 0.03, 0);
+    const L = new Vector3(Math.cos(tilt), -Math.sin(tilt), 0), U = new Vector3(Math.sin(tilt), Math.cos(tilt), 0), Z = new Vector3(0, 0, 1), UP = new Vector3(0.12, 1, 0).normalize();
+    const radial = (phi: number) => U.clone().multiplyScalar(Math.cos(phi)).addScaledVector(Z, Math.sin(phi));
+    // v runs up the plate: from round the upper arm, in over the point of the shoulder, and up and out beside the head, highest over the top
+    const at = (phi: number, v: number, dr: number) =>
+      C.clone().addScaledVector(L, 0.09 - 0.1 * v).addScaledVector(radial(phi * (1 - 0.12 * v)), Rr + dr + 0.012 * v * v).addScaledVector(UP, tall * Math.pow(v, 1.5) * Math.pow(Math.cos(phi * 0.9), 0.8));
+    const K = 9, rows = 22, hint = new Vector3(), hOf = (u: number) => { const j = Math.round(u * 2 * K) % (2 * K); return j >= K ? 1 - (j - K) / (K - 1) : j / (K - 1); };
+    sheet(
+      c.m('main'),
+      rows,
+      2 * K,
+      (u, v, out) => {
+        const j = Math.round(u * 2 * K) % (2 * K), inner = j >= K, h = inner ? 1 - (j - K) / (K - 1) : j / (K - 1);
+        const phi = lerp(span, -span, v), th = 0.006 * Math.min(1, 6 * Math.min(v, 1 - v));
+        out.copy(at(phi, h, inner ? -th : 0));
+        hint.copy(radial(phi)).multiplyScalar(inner ? -1 : 1).addScaledVector(L, (0.5 - h) * 0.6);
+      },
+      (_p, u) => sk(hOf(u)),
+      () => hint,
+      true,
+    );
+    // a rolled rim up the front edge, over the top and down the back, and a ridge beaten up the middle
+    const rim = [...spread(0, 1, 7).map((v) => at(span, v, -0.002)), ...spread(span, -span, 18).slice(1, -1).map((phi) => at(phi, 1, -0.002)), ...spread(1, 0, 7).map((v) => at(-span, v, -0.002))];
+    sweep(c.m('trim'), rim, 0.0052, (_q, f) => sk(4 * Math.min(f, 1 - f)), { cols: 6, caps: true });
+    sweep(c.m('trim'), spread(span, -span, 16).map((phi) => at(phi, 0, -0.001)), 0.0046, sk(0), { cols: 5, caps: true });
+    sweep(c.m('main'), spread(0.12, 0.9, 8).map((v) => at(0, v, 0.001)), 0.0058, (_q, f) => sk(lerp(0.12, 0.9, f)), { cols: 5, caps: true });
+    for (const phi of [-52 * DEG, -26 * DEG, 26 * DEG, 52 * DEG]) stud(c.m('trim'), at(phi, 0.2, 0.001), radial(phi), 0.0056, sk(0.2));
+    // one strap across the chest and under the right arm, one round the upper arm
+    const sl = sling(c, { hi: d.shoulderY + 0.02, lo: d.chestY - 0.03, top: 8 * DEG });
+    slingStrap(c, 'strap', sl, 0.015);
+    const ta = arm.m('shoulder', 0.1);
+    gearStrap(c, 'strap', arm, ta - 0.013, ta + 0.013, A, 0.004);
+    const b = sl(FRONT + 8 * DEG, 0.005);
+    stud(c.m('trim'), b.p, b.n, 0.0075, c.rigid('Chest'));
+  },
+});
+
+registerPart({
   id: 'armlets',
   slot: 'arms',
   label: 'Armlets',
@@ -1028,6 +1078,22 @@ export const ANCIENT_PRESETS: Record<string, FlexoidConfig> = {
       shoulders: 'pauldrons',
       legs: 'greaves',
       arms: 'manica',
+    },
+  },
+  // fights with a net and a fork and no shield; the plate on his shoulder is all he has for one
+  Netfighter: {
+    features: 'lean',
+    body: { height: 1.8, shoulders: 1.12, chest: 1.1, waist: 0.92, arms: 1.16, legs: 1.14 },
+    colors: { skin: '#b07f58', hair: '#2a1c12', eyes: '#4a3a28' },
+    face: { brows: 'angry', eyes: 'narrow', mouth: 'neutral', stubble: 'light', lines: 'light' },
+    condition: 'worn',
+    parts: {
+      hair: 'buzz',
+      bottom: { id: 'loincloth', colors: { main: '#e4d9bf', trim: '#8a2f2a' } },
+      boots: 'wrapped',
+      belt: 'heavy',
+      shoulders: 'shoulderguard',
+      arms: 'wraps',
     },
   },
   // serves the temple on the hill and reads the smoke
