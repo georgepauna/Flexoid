@@ -646,6 +646,29 @@ export const COMBAT: Record<string, ClipDef> = {
     fn: (p, _t, u) => rifle(p, sin(u * TAU * 2), 0),
   },
 
+  AimKneel: {
+    label: 'Aim rifle, kneeling',
+    group: 'Ranged',
+    duration: 3,
+    loop: true,
+    fn: (p, _t, u) => {
+      // `AimRifle` on one knee: the right knee down and the body sat back over that heel, the left foot ahead, the
+      // long gun in the shoulder and level, steadier and a smaller mark than standing
+      const b = sin(u * TAU * 2);
+      p.hips(-0.01, -0.515 - 0.003 * b, 0, 5, -20, 0);
+      p.spine(9 + 0.5 * b, -12, 0);
+      p.head(8, 30, -8);
+      p.arm('L', { ...REST, shrug: 4 });
+      p.arm('R', { ...REST, shrug: 8 });
+      p.reach('R', { at: [0.13, 0.05, 0.17], space: 'body', elbow: [1, -0.5, -0.2] });
+      p.reach('L', { at: [-0.15, 0.07, 0.55], space: 'body', elbow: [0.6, -1, 0], roll: 80 });
+      p.fingers('R', 0.9, 0.5).fingers('L', 0.7);
+      p.grip('R', { fwd: 'other', up: [0, 1, 0], lead: 'fwd' });
+      p.foot('L', { x: 0.02, z: 0.47, yaw: 6 });
+      p.foot('R', { x: -0.02, z: -0.65, pitch: 75, yaw: 4 });
+    },
+  },
+
   FireRifle: {
     label: 'Fire rifle',
     group: 'Ranged',
