@@ -3674,4 +3674,24 @@ export const HISTORIC_PRESETS: Record<string, FlexoidConfig> = {
       shoulders: { id: 'epaulettes', colors: { main: '#c9a94e', board: '#2f6a6a' } },
     },
   },
+  // knows every stone of the glen, and whose grandfather stole which cow from whom
+  Clansman: {
+    features: 'heavy',
+    build: 'athletic',
+    body: { height: 1.84, shoulders: 1.12, chest: 1.12, arms: 1.1, legs: 1.08, jaw: 1.1 },
+    colors: { skin: '#e8b79a', hair: '#a8481e', eyes: '#4a6a7a' },
+    face: { brows: 'thick', eyes: 'narrow', mouth: 'neutral', lines: 'light' },
+    parts: {
+      hair: 'long',
+      beard: 'full',
+      hat: { id: 'beret', colors: { main: '#22304a' } },
+      top: { id: 'tunic', colors: { main: '#d9cfb8' } },
+      bottom: { id: 'kilt', colors: { main: '#2f4a3a', stripe: '#8a2f2a' } },
+      boots: 'lowshoes',
+      belt: 'heavy',
+      hip: 'sporran',
+      legs: 'wraps',
+      back: 'shield',
+    },
+  },
 };

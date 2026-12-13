@@ -1060,4 +1060,13 @@ export const ANCIENT_PRESETS: Record<string, FlexoidConfig> = {
     face: { brows: 'thick', eyes: 'narrow', mouth: 'frown' },
     parts: { hair: 'short', hat: 'corinthian', top: 'thorax', bottom: 'briefs', boots: 'calcei', legs: { id: 'greaves', colors: { main: '#b08a45', trim: '#5a3a24' } }, back: { id: 'shield', colors: { main: '#b08a45' } } },
   },
+  // dances at the feast of the flood, and is paid in bread, beer and looks
+  Dancer: {
+    features: 'heart',
+    build: 'slight',
+    body: { height: 1.66, bust: 0.35, waist: 0.82, hips: 1.04 },
+    colors: { skin: '#b9825a', hair: '#14100e', eyes: '#3a2a1c', mouth: '#9a4a3a' },
+    face: { lashes: 'full', brows: 'thin', eyes: 'tall', mouth: 'smile' },
+    parts: { hair: 'long', top: { id: 'kalasiris', colors: { main: '#efe8d6' } }, bottom: 'briefs', boots: 'sandals', neck: 'usekh', arms: 'armlets', legs: 'anklets' },
+  },
 };
