@@ -5,7 +5,7 @@ import { ball, facing, lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { themed } from './types';
 import { BACK, band, finer, FRONT, legCover, seat, seatCover, trouserLegs, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, skirt, skirtLines, SkirtOpts, strokes, topLayer, torsoEase, torsoStrokes, underBriefs, zig, underBriefsCovers } from './util';
-import { _n, armCover, bodice, bodyLines, bustLines, collarTrim, strapLine, Fit, fitted, fittedSleeves, Line, neckline, torsoCover, vneck } from './tops';
+import { _n, armCover, bodice, openFront, bodyLines, bustLines, collarTrim, strapLine, Fit, fitted, fittedSleeves, Line, neckline, torsoCover, vneck } from './tops';
 import { bandFrame, brim, dome, gapOf, lineOf } from './hats';
 import { fromFront, hangSkin, onHead, stand } from './hair';
 import { belt, hipSkin, legGap, shinGap } from './gear';
@@ -610,6 +610,45 @@ registerPart({
     });
   },
   covers: coatCovers,
+});
+
+registerPart({
+  id: 'yelek',
+  slot: 'top',
+  label: 'Embroidered waistcoat',
+  about: 'A short waistcoat that ends at the ribs and never meets in front, its edges and its fronts worked in couched braid, over a loose shirt; boatmen, bazaar porters, dancers, mountain guards.',
+  walks: ['townsfolk', 'labourer', 'traveller', 'rogue', 'performer'],
+  tags: ['outer', 'open', 'sleeves'],
+  channels: { main: { label: 'Waistcoat', color: '#7a2230', kind: 'felt' }, thread: { label: 'Braid', color: '#d9b24a' }, shirt: { label: 'Shirt', color: '#efe8d6' }, ink: INK },
+  build(c) {
+    const t = c.t.torso, L = t.length, O = LAYER.outer - 0.0015, gap = 0.24;
+    const hem = t.m('ribs', -0.025);
+    const from = (th: number) => fromFront(th) * DEG;
+    // cut away for the arms, and the fronts fall back from the throat in a curve
+    const line: Line = (th) => t.m('collar', 0.01 - 0.13 * (near(th, 0, 1.0) + near(th, Math.PI, 1.0)) - 0.14 * Math.max(0, 1 - from(th) / 0.75) - 0.012 * near(th, BACK, 0.9));
+    const ease = (th: number, tt: number) => 0.008 * (near(th, 0, 1.25) + near(th, Math.PI, 1.25)) * smoothstep(t.m('chest', -0.02), t.m('chest', 0.05), tt);
+    openFront(c, { hem, gap, offset: O, line, shirtSleeves: c.t.armL.m('wrist', -0.012), rows: 26, ease });
+    const fit = (th: number, tt: number) => O + ease(th, tt) + 0.0012;
+    // braid along every edge: the hem, both fronts, the neck and armholes
+    piping(c, 'thread', 'torso', (f) => [hem + 0.009 / L, lerp(FRONT + gap, FRONT + TAU - gap, f)], fit, 0.0055, 40, 5);
+    piping(c, 'thread', 'torso', (f) => { const th = lerp(FRONT + gap, FRONT + TAU - gap, f); return [line(th) - 0.009 / L, th]; }, fit, 0.005, 48, 5);
+    for (const s of [1, -1]) {
+      const th = FRONT + s * (gap + 0.012);
+      piping(c, 'thread', 'torso', (f) => [lerp(hem + 0.009 / L, line(th) - 0.009 / L, f), th], fit, 0.0055, 10, 5);
+      // a second line of braid inside the edge, and roundels up each front, fewer when the thread has pulled
+      const a = FRONT + s * (gap + 0.085), y0 = hem + 0.03 / L, y1 = Math.min(line(a) - 0.03 / L, hem + 0.2 / L);
+      piping(c, 'thread', 'torso', (f) => [lerp(y0, y1, f), a + s * 0.03 * Math.sin(f * Math.PI)], fit, 0.0036, 10, 5);
+      const n = c.torn ? 1 : c.ragged ? 2 : 4;
+      for (let k = 0; k < n; k++) rivets(c, 'thread', 'torso', lerp(y0, y1, (k + 0.5) / 4), [a + s * (0.1 + 0.03 * Math.sin(((k + 0.5) / 4) * Math.PI))], fit(a, y0) + 0.0004, 0.0085);
+    }
+    // and a pointed figure between the shoulder blades
+    if (!c.torn) {
+      const y = lerp(hem, t.m('shoulder', -0.04), 0.5);
+      strokes(c, 'thread', 'torso', fit, [[y - 0.07 / L, y + 0.07 / L, BACK - 0.26, BACK], [y + 0.07 / L, y - 0.07 / L, BACK, BACK + 0.26], [y - 0.07 / L, y - 0.07 / L, BACK - 0.26, BACK + 0.26]], { taper: false, width: 0.0065, n: 8 });
+      rivets(c, 'thread', 'torso', y - 0.012 / L, [BACK], fit(BACK, y) + 0.0006, 0.01);
+    }
+  },
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.035), c.t.torso.m('collar', -0.025)), ...armCover(c.t.armL.m('wrist', -0.012))],
 });
 
 const salwarEnd = (c: Parameters<typeof seat>[0]) => c.t.legL.m('ankle', -0.03);
@@ -1444,6 +1483,14 @@ export const NATIONS_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#a8714a', hair: '#16110e', eyes: '#2a1c12' },
     face: { brows: 'thin', mouth: 'neutral' },
     parts: { hair: 'short', hat: 'kasa', top: { id: 'tank', colors: { main: '#e6dcc0' } }, bottom: 'sarong', neck: { id: 'scarf', colors: { main: '#e0a23a' } } },
+  },
+  // carries a merchant's whole stock up from the quay on his back, and knows every alley of the bazaar
+  Porter: {
+    features: 'broad',
+    build: 'athletic',
+    colors: { skin: '#c49266', hair: '#1c1512', eyes: '#3a2414' },
+    face: { brows: 'thick', mouth: 'smile', stubble: 'light' },
+    parts: { hair: 'short', beard: 'moustache', hat: 'fez', top: 'yelek', bottom: { id: 'salwar', colors: { main: '#2f4a6a' } }, boots: 'lowshoes', belt: { id: 'sash', colors: { main: '#c9a44a' } } },
   },
   // forty years at one bench, and still measures twice
   Tailor: {
