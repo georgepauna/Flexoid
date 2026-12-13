@@ -2,6 +2,7 @@ import { Matrix4, Vector3 } from 'three';
 import { DEG } from '../core/math';
 import { ball, box, cyl, xf } from '../core/prims';
 import { reg } from './base';
+import { SYRINGE } from './study';
 
 // Machines for the hand, of now and of later.
 
@@ -129,6 +130,50 @@ reg({
     if (worn >= 3) for (const r of [0.4, 2.3, 4.1]) box(m('main'), fwd.clone().multiply(xf([0.009 * Math.cos(r), D + 0.002, 0.009 * Math.sin(r)], [0, -r, 0])), [0.02, 0.0012, 0.0012], sk);
     cyl(m('trim'), xf([0.004, 0.048, 0.006]), 0.006, 0.006, 0.008, sk, 8);
     if (worn < 3) cyl(m('trim'), xf([0.103, 0.05, 0]), 0.011, 0.011, 0.012, sk, 10);
+  },
+});
+
+reg({
+  id: 'injector',
+  label: 'Injector',
+  about: 'A needleless injector: a ribbed barrel in the fist with a trigger under the forefinger, a glass vial of the dose at its back and a flat nozzle 12 cm out past the thumb, where the syringe has its point (the vial empty from `ragged`). `Inject` puts it to the other arm.',
+  kind: 'device',
+  ages: ['scifi', 'modern'],
+  channels: { main: { label: 'Barrel', color: '#d9dde0', kind: 'plastic' }, trim: { label: 'Nozzle & trigger', color: '#3f6fb0', kind: 'plastic' }, glass: { label: 'Vial', color: '#cfe0e0', kind: 'glass', opacity: 0.4 }, glow: { label: 'Dose', color: '#58e0a8', kind: 'glow' } },
+  grip: 'handle',
+  build({ m, sk, worn }) {
+    cyl(m('main'), xf([0, 0.005, 0]), 0.0145, 0.0145, 0.1, sk, 10);
+    for (const y of [-0.025, -0.005, 0.015, 0.035]) cyl(m('main'), xf([0, y, 0]), 0.0158, 0.0158, 0.006, sk, 10);
+    cyl(m('main'), xf([0, 0.075, 0]), 0.0145, 0.008, 0.04, sk, 10);
+    cyl(m('trim'), xf([0, SYRINGE.tip - 0.012, 0]), 0.008, 0.008, 0.02, sk, 8);
+    cyl(m('trim'), xf([0, SYRINGE.tip - 0.002, 0]), 0.011, 0.011, 0.004, sk, 10);
+    box(m('trim'), xf([0, 0.03, 0.018], [-12 * DEG, 0, 0]), [0.008, 0.03, 0.01], sk);
+    // the vial stands out of the back, under the heel of the hand
+    cyl(m('glass'), xf([0, -0.068, 0]), 0.0115, 0.0115, 0.046, sk, 10);
+    if (worn < 2) cyl(m('glow'), xf([0, -0.07, 0]), 0.0085, 0.0085, 0.034, sk, 8);
+    cyl(m('trim'), xf([0, -0.093, 0]), 0.0125, 0.0125, 0.005, sk, 10);
+  },
+});
+
+reg({
+  id: 'holoprojector',
+  label: 'Hologram projector',
+  about: 'A hologram projector that lies on the open palm: a low disc with a ring of emitters and a lens in its middle, and over it the picture it throws, a small world with a ring round it in a cone of light. The picture is meshes of its own (`holoprojector_glow`, `holoprojector_beam`): hide them for a projector that is off (a dead emitter and a flickered-out ring when old). `ReadCompass`, `Give`, `Take`.',
+  kind: 'device',
+  ages: ['scifi'],
+  channels: { main: { label: 'Disc', color: '#3a3f47', kind: 'metal' }, trim: { label: 'Emitters', color: '#9aa3ad', kind: 'metal' }, glow: { label: 'Picture', color: '#6fe0f0', kind: 'glow' }, beam: { label: 'Light', color: '#6fd8e8', kind: 'glass', opacity: 0.18 } },
+  grip: 'item',
+  build({ m, sk, worn }) {
+    // (a drum whose face is to +Z, out of the palm, as the compass is)
+    const D = xf([0.012, 0, -0.006], [90 * DEG, 0, 0]), R = 0.036, put = (p: [number, number, number], r: [number, number, number] = [0, 0, 0], s: number | [number, number, number] = 1) => D.clone().multiply(xf(p, r, s));
+    cyl(m('main'), put([0, 0.006, 0]), R, R + 0.003, 0.012, sk, 14);
+    cyl(m('trim'), put([0, 0.0125, 0]), R - 0.004, R - 0.002, 0.003, sk, 14);
+    for (let i = 0; i < (worn >= 2 ? 5 : 6); i++) box(m('trim'), put([0, 0.013, 0], [0, (i * Math.PI) / 3, 0]).multiply(xf([R - 0.009, 0.002, 0])), [0.008, 0.004, 0.006], sk);
+    cyl(m('glow'), put([0, 0.0145, 0]), 0.011, 0.013, 0.003, sk, 10);
+    // the picture: a world and its ring, standing in a cone of light
+    cyl(m('beam'), put([0, 0.075, 0]), 0.062, 0.012, 0.12, sk, 12);
+    ball(m('glow'), put([0, 0.1, 0], [0, 0, 0], 0.026), sk, { rows: 7, cols: 10 });
+    if (worn < 3) cyl(m('glow'), put([0, 0.1, 0], [22 * DEG, 0, 12 * DEG]), 0.043, 0.043, 0.002, sk, 16);
   },
 });
 
