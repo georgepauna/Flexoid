@@ -849,3 +849,99 @@ reg({
     if (worn < 3) lathe(m('cord'), [[0.0035, 0], [0.007, 0.012], [0.011, 0.06], [0, 0.062]], xf([0, 0, 0.246], [90 * DEG, 0, 0]), sk, { cols: 7 });
   },
 });
+
+// ---- small finds: what is in the chest, the nest, the grave and the machine ----
+
+reg({
+  id: 'gem',
+  label: 'Gem',
+  about: 'A cut jewel the size of a small egg, held round in the fingers as the `apple` is: a flat table, a crown of facets, a girdle and a point (a corner chipped off an old one). `Give`, `Take`.',
+  kind: 'token',
+  channels: { main: { label: 'Stone', color: '#c23a4a', kind: 'glass', opacity: 0.86 }, glow: { label: 'Fire in it', color: '#ff9aa8', kind: 'glow' } },
+  grip: 'item',
+  build({ m, sk, worn }) {
+    const at = xf([0.016, 0, 0.034], [0, 0, -90 * DEG], [1.5, 1.5, 1.5]);
+    lathe(m('main'), [[0, -0.028], [0.024, 0.003], [0.024, 0.007], [0.015, 0.018], [0, 0.018]], at, sk, { cols: 6, warp: (q) => void (worn >= 3 && q.x > 0.012 && q.y > 0 && (q.x = 0.012)) });
+    // the light caught in the middle of it
+    ball(m('glow'), at.clone().multiply(xf([0, 0.002, 0], [0, 0, 0], [0.006, 0.006, 0.006])), sk, { rows: 3, cols: 5 });
+  },
+});
+
+reg({
+  id: 'egg',
+  label: 'Egg',
+  about: 'A big speckled egg, 7 cm, held round in the fingers with its blunt end to the palm: from a nest, a coop or something that will want it back (cracked across when old). `Give`, `Take`, `Throw`.',
+  kind: 'food',
+  channels: { main: { label: 'Shell', color: '#e6dcc4', kind: 'plastic' }, trim: { label: 'Speckles & crack', color: '#7a5a3c', kind: 'plastic' } },
+  grip: 'item',
+  build({ m, sk, worn }) {
+    const at = xf([0.012, 0, 0.03], [0, 0, -90 * DEG]);
+    const egg: [number, number][] = [[0, -0.031], [0.014, -0.027], [0.024, -0.014], [0.026, 0], [0.022, 0.016], [0.013, 0.03], [0, 0.036]];
+    lathe(m('main'), egg, at, sk, { cols: 10 });
+    for (const [a, y, r] of [[0.4, 0.012, 0.0042], [1.9, -0.006, 0.005], [3.1, 0.018, 0.0036], [4.2, -0.014, 0.0044], [5.3, 0.004, 0.0038], [2.6, -0.02, 0.003]]) {
+      const R = 0.0262 * Math.sqrt(Math.max(0.1, 1 - Math.pow((y - 0.002) / 0.034, 2))) - 0.0012;
+      ball(m('trim'), at.clone().multiply(xf([R * Math.cos(a), y, R * Math.sin(a)], [0, 0, 0], [r, r, r])), sk, { rows: 3, cols: 5 });
+    }
+    if (worn >= 3) sweep(m('trim'), [[0.2, 0.02], [0.6, 0.008], [0.9, 0.014], [1.3, 0.002], [1.7, 0.01]].map(([a, y]) => new Vector3(0.0262 * Math.cos(a), y, 0.0262 * Math.sin(a)).applyMatrix4(at)), 0.0012, sk, { cols: 3 });
+  },
+});
+
+reg({
+  id: 'bone',
+  label: 'Bone',
+  about: 'A long bone 24 cm from knob to knob, lying across the open hand: for a dog, a shaman, a stew, or the one who digs where he should not (one knob broken off an old one). `Give`, `Take`, `Throw`.',
+  kind: 'token',
+  channels: { main: { label: 'Bone', color: '#e3dac2', kind: 'plastic' }, trim: { label: 'Joint lines & marrow', color: '#8a6a52', kind: 'plastic' } },
+  grip: 'item',
+  wide: true,
+  build({ m, sk, worn }) {
+    const at = xf([0.006, 0, 0.026]);
+    lathe(m('main'), [[0, -0.1], [0.011, -0.1], [0.008, -0.06], [0.0075, 0], [0.008, 0.06], [0.011, 0.1], [0, 0.1]], at, sk, { cols: 8 });
+    for (const s of worn >= 3 ? [-1] : [-1, 1]) for (const d of [-1, 1]) ball(m('main'), at.clone().multiply(xf([d * 0.008, s * 0.108, 0], [0, 0, 0], [0.012, 0.014, 0.012])), sk, { rows: 5, cols: 8 });
+    // a dark line where each end was joined on, and the marrow where one has broken off
+    for (const s of [-1, 1]) lathe(m('trim'), [[0.0088, s * 0.074 - 0.003], [0.0112, s * 0.074], [0.0088, s * 0.074 + 0.003]], at, sk, { cols: 8 });
+    if (worn >= 3) cyl(m('trim'), at.clone().multiply(xf([0, 0.1005, 0])), 0.007, 0.007, 0.002, sk, 8);
+  },
+});
+
+reg({
+  id: 'powercell',
+  label: 'Power cell',
+  about: 'A power cell as long as a hand and as thick as a wrist, lying across the open palm: a ribbed casing between two metal caps, a contact stud on one and a strip of light down its side that says what is left in it (dark on a spent one). `Give`, `Take`.',
+  kind: 'device',
+  ages: ['modern', 'scifi', 'wasteland'],
+  channels: { main: { label: 'Casing', color: '#2f3a44', kind: 'plastic' }, trim: { label: 'Caps & stud', color: '#b9bdc4', kind: 'metal' }, glow: { label: 'Charge', color: '#7dffb0', kind: 'glow' }, warn: { label: 'Band', color: '#e0a020', kind: 'plastic' } },
+  grip: 'item',
+  wide: true,
+  build({ m, sk, worn }) {
+    const at = xf([0.004, 0, 0.034]), R = 0.024, H = 0.058;
+    lathe(m('main'), [[0, -H], [R, -H], [R, H], [0, H]], at, sk, { cols: 12 });
+    for (const y of [-0.026, 0, 0.026]) lathe(m('main'), [[R, y - 0.006], [R + 0.0022, y - 0.004], [R + 0.0022, y + 0.004], [R, y + 0.006]], at, sk, { cols: 12 });
+    for (const s of [-1, 1]) lathe(m('trim'), [[0, s * (H + 0.006)], [R - 0.004, s * (H + 0.006)], [R + 0.0015, s * (H + 0.001)], [R + 0.0015, s * (H - 0.008)], [R, s * (H - 0.01)]].map(([r, y]) => [r, y] as [number, number]), at, sk, { cols: 12, flip: s > 0 });
+    cyl(m('trim'), at.clone().multiply(xf([0, H + 0.011, 0])), 0.008, 0.008, 0.01, sk, 8);
+    lathe(m('warn'), [[R + 0.0005, -0.044], [R + 0.0012, -0.042], [R + 0.0012, -0.036], [R + 0.0005, -0.034]], at, sk, { cols: 12 });
+    // the strip faces up off the palm (+Z); three of its four bars are lit on one that has been used
+    const lit = worn >= 3 ? 0 : worn >= 2 ? 3 : 4;
+    for (let i = 0; i < lit; i++) box(m('glow'), at.clone().multiply(xf([0, -0.02 + i * 0.016, R + 0.0015])), [0.011, 0.011, 0.003], sk);
+  },
+});
+
+reg({
+  id: 'tinderbox',
+  label: 'Tinderbox',
+  about: 'A round tin 7 cm across on the open hand, its lid on, a ring to lift it by and a dent or two: char cloth, a flint and a steel inside, and a fire wherever its owner stops (the lid gone from an old one, and the tinder showing). `Give`, `Take`.',
+  kind: 'tool',
+  ages: ['ancient', 'historic', 'wasteland'],
+  channels: { main: { label: 'Tin', color: '#8a8f94', kind: 'metal' }, trim: { label: 'Lid ring & rim', color: '#b08d45', kind: 'metal' }, tinder: { label: 'Tinder', color: '#2a2420', kind: 'felt' } },
+  grip: 'item',
+  build({ m, sk, worn }) {
+    const lie = onPalm().multiply(xf([0, 0, 0], [90 * DEG, 0, 0])), R = 0.035;
+    lathe(m('main'), [[0, 0], [R - 0.002, 0], [R, 0.002], [R, 0.022], [R - 0.0025, 0.022], [R - 0.0025, 0.004], [0, 0.004]], lie, sk, { cols: 16 });
+    lathe(m('trim'), [[R - 0.003, 0.02], [R + 0.0012, 0.02], [R + 0.0012, 0.024], [R - 0.003, 0.024]], lie, sk, { cols: 16 });
+    // a corner of char cloth caught under the lid; all of it, where the lid has gone
+    if (worn >= 3) return void cyl(m('tinder'), lie.clone().multiply(xf([0, 0.014, 0])), R - 0.003, R - 0.003, 0.012, sk, 12);
+    ball(m('tinder'), lie.clone().multiply(xf([R + 0.002, 0.019, 0.006], [0, 0, 0], [0.006, 0.0035, 0.009])), sk, { rows: 3, cols: 6 });
+    lathe(m('main'), [[R + 0.0018, 0.019], [R + 0.0018, 0.03], [R - 0.004, 0.033], [0, 0.034]], lie, sk, { cols: 16 });
+    sweep(m('trim'), Array.from({ length: 9 }, (_, i) => new Vector3(0.011 * Math.cos((i / 8) * Math.PI), 0.034 + 0.01 * Math.sin((i / 8) * Math.PI), 0).applyMatrix4(lie)), 0.0017, sk, { cols: 4, caps: true });
+  },
+});
