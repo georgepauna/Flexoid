@@ -196,3 +196,36 @@ reg({
     box(m('trim'), xf([0, 0.02, 0.0145]), [0.007, 0.016, 0.004], sk);
   },
 });
+
+reg({
+  id: 'laptop',
+  label: 'Laptop',
+  about: 'A laptop held open on the left hand and forearm as the clipboard is: its base on the palm with the keys to +Z, the hinge at the far edge (+Y) and the lit screen standing up from it, 30 cm wide. `TakeNotes`, the other hand at its keys (give that hand no pen).',
+  kind: 'device',
+  ages: ['modern', 'scifi', 'wasteland'],
+  wide: true,
+  channels: { main: { label: 'Case', color: '#9aa0a8', kind: 'metal' }, keys: { label: 'Keys & bezel', color: '#1b1d22', kind: 'plastic' }, glow: { label: 'Screen', color: '#bfe3ff', kind: 'glow' }, lines: { label: 'What is on it', color: '#2d5f8f', kind: 'plastic' } },
+  grip: 'item',
+  build({ m, sk, hand, worn }) {
+    const W = 0.3, D = 0.2, T = 0.013, cx = 0.07, z = -0.018 * hand;
+    box(m('main'), xf([cx, 0, z + T / 2]), [W, D, T], sk);
+    // four rows of keys and a pad under them (a torn one has lost keys)
+    for (let r = 0; r < 4; r++) for (let k = 0; k < 11; k++) {
+      if (worn >= 3 && (r * 5 + k * 3) % 7 === 0) continue;
+      box(m('keys'), xf([cx + (k - 5) * 0.024, 0.07 - r * 0.021, z + T + 0.001]), [0.02, 0.017, 0.003], sk);
+    }
+    box(m('keys'), xf([cx, -0.052, z + T + 0.0004]), [0.085, 0.05, 0.0012], sk);
+    // the lid, open past upright; its inner face is the screen
+    const lid = xf([cx, D / 2, z + T], [70 * DEG, 0, 0]);
+    const on = (x: number, y: number, w: number, h: number, ch: string, lift: number) => box(m(ch), lid.clone().multiply(xf([x, y, 0.003 + lift])), [w, h, 0.001], sk);
+    box(m('main'), lid.clone().multiply(xf([0, D / 2, -0.001])), [W, D, 0.007], sk);
+    cyl(m('keys'), xf([cx, D / 2, z + T], [0, 0, 90 * DEG]), 0.006, 0.006, W * 0.7, sk, 8);
+    on(0, D / 2, W - 0.006, D - 0.006, 'keys', 0);
+    on(0, D / 2 + 0.003, W - 0.024, D - 0.03, 'glow', 0.0006);
+    // a window with a title bar, lines of text, a picture beside them
+    on(0, D - 0.03, W - 0.05, 0.012, 'lines', 0.0012);
+    for (const [i, len] of [0.13, 0.1, 0.12, 0.07, 0.11].entries()) on(-0.115 + len / 2, D - 0.055 - i * 0.017, len, 0.006, 'lines', 0.0012);
+    on(0.085, D / 2 - 0.012, 0.075, 0.075, 'lines', 0.0012);
+    if (worn >= 2) for (const [x, y, w, a] of [[0.03, 0.06, 0.12, 0.5], [0.05, 0.05, 0.08, -0.9], [0.0, 0.075, 0.07, 2.2]]) box(m('keys'), lid.clone().multiply(xf([x, y, 0.0048], [0, 0, a])), [w, 0.0016, 0.0006], sk);
+  },
+});
