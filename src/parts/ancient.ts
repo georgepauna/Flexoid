@@ -15,6 +15,7 @@ import { onTorso } from './back';
 import { cloak, shoulderClear, topGap } from './capes';
 import { digit, handScale, PALM, sideBone, sleeveGap } from './gloves';
 import { strap } from './boots';
+import { armGap } from './gear';
 import { curve } from '../anim/pose';
 
 const registerPart = themed('ancient');
@@ -574,6 +575,36 @@ registerPart({
 });
 
 registerPart({
+  id: 'manica',
+  slot: 'arms',
+  label: 'Arm guard',
+  about: 'A guard for the sword arm alone, from under the shoulder to the wrist: narrow curved plates that lap over each other like a lobster\'s tail, riveted down the outside to the padded sleeve they ride on. The other arm is bare. A torn one has lost the plates above the elbow.',
+  walks: ['performer', 'guard', 'rogue'],
+  channels: { main: { label: 'Plates', color: '#8f8a7c', kind: 'metal' }, trim: { label: 'Plate edges', color: '#5a564c', kind: 'metal' }, pad: { label: 'Padded sleeve', color: '#b89a6a', kind: 'cloth' }, rivets: { label: 'Rivets', color: '#c9a44a', kind: 'metal' }, strap: { label: 'Ties', color: '#3a2a1c', kind: 'leather' } },
+  build(c) {
+    const arm = c.t.armL, AL = arm.length;
+    c.sides((side, sgn) => {
+      if (sgn > 0) return;
+      const tube = c.tube('arm', side);
+      const g = Math.max(armGap(c, true), armGap(c)) + 0.002;
+      const t0 = arm.m('shoulder', 0.085), t1 = arm.m('wrist', -0.012), N = 8;
+      // the sleeve shows at both ends and between plates that have gone
+      c.loft('pad', tube, { from: t0 - 0.012 / AL, to: t1 + 0.008 / AL, rows: 30, lipStart: 0.004, lipEnd: 0.003, offset: (k) => g + 0.0012 * Math.abs(Math.sin(k * N * Math.PI)) });
+      for (let i = 0; i < N; i++) {
+        if (c.torn ? i > 0 && i < 4 : c.ragged && i === 2) continue;
+        // each plate laps over the one below it, its lower edge standing proud
+        const a = lerp(t0, t1, i / N), b = lerp(t0, t1, (i + 1.16) / N), top = i ? 0 : 0.004;
+        c.loft('main', tube, { from: a, to: Math.min(b, t1), steps: 5, lipStart: 0.003, lipEnd: 0.008, offset: (k) => g + 0.003 + top * (1 - k) + 0.011 * k * k * k });
+        piping(c, 'trim', tube, (u) => [Math.min(b, t1), u * TAU], g + 0.0125, 0.0034, 20, 5);
+        rivets(c, 'rivets', tube, lerp(a, b, 0.62), [105 * DEG, 165 * DEG], g + 0.0075, 0.0042);
+      }
+      // tied round at the top and above the wrist
+      for (const t of [t0 + 0.02 / AL, t1 - 0.018 / AL]) band(c, 'strap', tube, t - 0.005 / AL, t + 0.005 / AL, g + 0.0085, 0.002);
+    });
+  },
+});
+
+registerPart({
   id: 'usekh',
   slot: 'neck',
   label: 'Broad collar',
@@ -932,7 +963,7 @@ export const ANCIENT_PRESETS: Record<string, FlexoidConfig> = {
       belt: 'heavy',
       shoulders: 'pauldrons',
       legs: 'greaves',
-      arms: 'wraps',
+      arms: 'manica',
     },
   },
   // serves the temple on the hill and reads the smoke
