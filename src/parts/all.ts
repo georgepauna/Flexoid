@@ -29,5 +29,4 @@ import './everyday';
 import './casual';
 import './service';
 import './limbs';
-import './themes';
 import './about';

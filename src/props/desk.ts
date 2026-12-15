@@ -3,6 +3,7 @@ import { sweep } from '../core/builder';
 import { DEG } from '../core/math';
 import { box, cyl, xf } from '../core/prims';
 import { cut, PALM, reg } from './base';
+import { filed } from '../parts/worlds';
 
 const cutFlat = (sink: Parameters<typeof cut>[0], sk: Parameters<typeof cut>[1], pts: [number, number][]) => cut(sink, sk, pts, 0.0012);
 
@@ -29,7 +30,7 @@ reg({
   label: 'Letter',
   about: 'A letter folded in three and shut with a wax seal, lying along the fingers of the open hand as the `sheet` does: handed over with `Give` and `Take`.',
   kind: 'writing',
-  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  ...filed('ancient medieval-modern wasteland'),
   channels: { paper: { label: 'Paper', color: '#e9e0c6' }, lines: { label: 'Address', color: '#3b3f4a', kind: 'felt' }, seal: { label: 'Seal', color: '#a3262a', kind: 'plastic' } },
   grip: 'item',
   build({ m, sk, worn }) {
@@ -47,7 +48,7 @@ reg({
   label: 'Scroll',
   about: 'A scroll unrolled between its two rods, open on the left hand as the `book` is: the written face to +Z, one roll at the top (+Y) and one at the bottom, a knob at each end of a rod. `Read` (preferred).',
   kind: 'writing',
-  ages: ['ancient', 'historic'],
+  ...filed('ancient medieval renaissance'),
   channels: { paper: { label: 'Parchment', color: '#e3d5a8' }, lines: { label: 'Writing', color: '#4a2f22', kind: 'felt' }, main: { label: 'Rods', color: '#6b452a', kind: 'plastic' } },
   grip: 'item',
   build({ m, sk, hand, worn }) {
@@ -70,7 +71,7 @@ reg({
   label: 'Map',
   about: 'A map folded once and opened out, 36 cm wide, held as the `book` is with its drawn face to +Z: a coast, a road dotted across it to a cross, a compass star in the corner. `Read` (preferred).',
   kind: 'writing',
-  ages: ['historic', 'modern', 'wasteland'],
+  ...filed('renaissance-modern wasteland'),
   channels: { paper: { label: 'Paper', color: '#e3d5a8' }, lines: { label: 'Drawing', color: '#4a3a2a', kind: 'felt' }, paint: { label: 'Sea & mark', color: '#a3262a', kind: 'felt' } },
   grip: 'item',
   build({ m, sk, hand, worn }) {
@@ -99,7 +100,7 @@ reg({
   label: 'Quill',
   about: 'A goose-feather pen cut to a nib, in the fingertips with its point down as the `pen` is, the feather standing 20 cm above the hand. `Write`, `TakeNotes`.',
   kind: 'writing',
-  ages: ['ancient', 'historic'],
+  ...filed('ancient medieval-steam'),
   channels: { main: { label: 'Feather', color: '#e9e4d6', kind: 'cloth' }, tip: { label: 'Shaft & nib', color: '#c9b98a', kind: 'plastic' }, ink: { label: 'Ink', color: '#1c1a22', kind: 'felt' } },
   grip: 'item',
   pinch: true,
@@ -118,7 +119,7 @@ reg({
   label: 'Banknotes',
   about: 'A wad of banknotes folded once and held by a band, lying along the fingers of the open hand as the `letter` does: a wage, a bribe, a ransom. `Give`, `Take`.',
   kind: 'token',
-  ages: ['historic', 'modern', 'wasteland'],
+  ...filed('steam-modern wasteland'),
   channels: { paper: { label: 'Notes', color: '#b9c9a6' }, lines: { label: 'Print', color: '#4f6a4a', kind: 'felt' }, band: { label: 'Band', color: '#b8402e' } },
   grip: 'item',
   build({ m, sk, worn }) {
@@ -138,7 +139,7 @@ reg({
   label: 'Newspaper',
   about: 'A newspaper held open as the `book` is, its fold on the left palm: two broad pages to +Z with their tops to +Y, a headline over columns on one and a picture on the other (the top of the right page torn away at `torn`). `Read`.',
   kind: 'writing',
-  ages: ['historic', 'modern', 'wasteland'],
+  ...filed('steam-modern wasteland'),
   channels: { paper: { label: 'Paper', color: '#e4dfcf' }, lines: { label: 'Print', color: '#3b3f4a', kind: 'felt' }, picture: { label: 'Picture', color: '#8d8f8c', kind: 'felt' } },
   grip: 'item',
   build({ m, sk, hand, worn }) {

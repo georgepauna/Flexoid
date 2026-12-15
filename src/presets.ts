@@ -1,5 +1,6 @@
 import { FlexoidConfig } from './config';
 import { Theme } from './parts/types';
+import { Among, asked, belongs, themesOf, WORLD_IDS, WorldId, WORLDS } from './parts/worlds';
 import { HISTORIC_PRESETS } from './parts/historic';
 import { MEDIEVAL_PRESETS } from './parts/medieval';
 import { NATIONS_PRESETS } from './parts/nations';
@@ -393,16 +394,55 @@ export const PRESETS: Record<string, FlexoidConfig> = {
 
 export const PRESET_NAMES = Object.keys(PRESETS);
 
-const everyday = (theme: Theme) => Object.keys(EVERYDAY_PRESETS).filter((n) => EVERYDAY_PRESETS[n].theme === theme);
+/** The worlds of the presets that are not of the first world of their theme (the stone age, classical antiquity, medieval Europe, the present day, sci-fi, the wasteland). A new preset of the Nile or of anything `historic` but medieval Europe gets its name here. */
+const AT: Partial<Record<WorldId, string>> = {
+  nile: 'Scribe Dancer Weaver Pharaoh',
+  norse: 'Viking Reaver Huscarl',
+  fantasy: 'Wizard Orc Witch Adventurer Ranger',
+  caravan: 'Caravaneer Wayfinder Coffeeseller Porter Spicer Saltguard',
+  steppe: 'Herder Lancer',
+  eastasia: 'Samurai Ronin Shinobi Teamaster Scholar Official Tailor Planter',
+  southasia: 'Cowherd Dyer Clothseller',
+  southseas: 'Boatman',
+  africa: 'Marketwoman Marketqueen Elder',
+  americas: 'Plainsrider',
+  renaissance: 'Duelist PlagueDoctor Pikeman Cavalier Courtier Dragoon',
+  sail: 'Corsair Commodore Fusilier Magistrate Debutante Governess Reveller Dairymaid Miller Farmer',
+  frontier: 'Sheriff Gambler Homesteader Bluecoat Vaquero',
+  gaslight: 'Belle Housemaid Banker Pitman Innkeeper',
+  gothic: 'Mummy Vampire',
+  interwar: 'Colonel Gendarme Correspondent Skipper Deckhand Flapper',
+  modern: 'Surveyor Trawlerman',
+};
+const FIRST: Record<Theme, WorldId> = { prehistoric: 'stoneage', ancient: 'classical', historic: 'medieval', modern: 'modern', scifi: 'scifi', wasteland: 'wasteland' };
+const BY_THEME: [Theme, string[]][] = [
+  ['wasteland', ['Outlaw', 'Scrapper', 'Bruiser', 'Gunslinger', 'Mechanic', 'Nomad', 'Scavenger', 'Liquidator']],
+  ['modern', ['Street', 'Biker', 'Detective', 'Athlete', 'Hiker', 'Boxer', 'Cowboy', ...Object.keys(MODERN_PRESETS)]],
+  ['historic', ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(HISTORIC_PRESETS), ...Object.keys(MEDIEVAL_PRESETS), ...Object.keys(NATIONS_PRESETS), ...Object.keys(EMPIRE_PRESETS)]],
+  ['scifi', [...Object.keys(SCIFI_PRESETS), ...Object.keys(FUTURE_PRESETS)]],
+  ['ancient', Object.keys(ANCIENT_PRESETS)],
+  ['prehistoric', Object.keys(PREHISTORIC_PRESETS)],
+];
+for (const [theme, names] of BY_THEME) names.push(...Object.keys(EVERYDAY_PRESETS).filter((n) => EVERYDAY_PRESETS[n].theme === theme && !names.includes(n)));
+const worldOf = (name: string, theme: Theme): WorldId => (Object.keys(AT) as WorldId[]).find((w) => AT[w]!.split(' ').includes(name)) ?? FIRST[theme];
 
-/** The presets by the kind of world they come from, for menus. `everyday` are the ordinary people among the names. */
-export const PRESET_GROUPS: { theme: Theme; label: string; names: string[]; everyday: string[] }[] = (
-  [
-    { theme: 'wasteland', label: 'Wasteland', names: ['Outlaw', 'Scrapper', 'Bruiser', 'Gunslinger', 'Mechanic', 'Nomad', 'Scavenger', 'Liquidator'] },
-    { theme: 'modern', label: 'Present day', names: ['Street', 'Biker', 'Detective', 'Athlete', 'Hiker', 'Boxer', 'Cowboy', ...Object.keys(MODERN_PRESETS)] },
-    { theme: 'historic', label: 'Historic & fantasy', names: ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(HISTORIC_PRESETS), ...Object.keys(MEDIEVAL_PRESETS), ...Object.keys(NATIONS_PRESETS), ...Object.keys(EMPIRE_PRESETS)] },
-    { theme: 'scifi', label: 'Sci-fi', names: [...Object.keys(SCIFI_PRESETS), ...Object.keys(FUTURE_PRESETS)] },
-    { theme: 'ancient', label: 'Ancient world', names: Object.keys(ANCIENT_PRESETS) },
-    { theme: 'prehistoric', label: 'Stone age', names: Object.keys(PREHISTORIC_PRESETS) },
-  ] as const
-).map((g) => ({ ...g, names: [...g.names, ...everyday(g.theme)], everyday: everyday(g.theme) }));
+/**
+ * The presets by the world they are most at home in, oldest world first, for menus. `theme` is the theme the world's
+ * eras come to, as it was when the presets were listed by theme. `everyday` are the ordinary people among the names.
+ */
+export const PRESET_GROUPS: { world: WorldId; theme: Theme; label: string; names: string[]; everyday: string[] }[] = WORLD_IDS.map((world) => {
+  const names = BY_THEME.flatMap(([theme, all]) => all.filter((n) => worldOf(n, theme) === world));
+  return { world, theme: themesOf(WORLDS[world].eras)![0], label: WORLDS[world].label, names, everyday: names.filter((n) => n in EVERYDAY_PRESETS) };
+}).filter((g) => g.names.length);
+
+/**
+ * The groups of presets that belong among what is asked: those of a theme, as ever; of a world by name; or, for an era
+ * or a culture, of every world that has it.
+ */
+export function presetGroupsIn(among: Among): typeof PRESET_GROUPS {
+  const a = asked(among);
+  if (!a) return PRESET_GROUPS;
+  if (typeof among === 'string') return PRESET_GROUPS.filter((g) => g.theme === among);
+  if (among?.world && among.era == null && among.culture == null) return PRESET_GROUPS.filter((g) => g.world === among.world);
+  return PRESET_GROUPS.filter((g) => belongs({ eras: [...WORLDS[g.world].eras], ...(WORLDS[g.world].cultures.length ? { cultures: [...WORLDS[g.world].cultures] } : {}) }, { ...a, genres: 'all' }));
+}

@@ -7,6 +7,7 @@ import { Condition, CONDITIONS } from '../config';
 import { SLUNG } from '../hold';
 import { makeMaterial } from '../materials';
 import type { ChannelDef, Theme } from '../parts/types';
+import { Among, belongs, erasIn, erasOf, Filed, themesOf } from '../parts/worlds';
 import type { Handling } from '../handling';
 
 /**
@@ -72,14 +73,14 @@ export interface PropDraw {
   across: number;
 }
 
-export interface PropDef {
+export interface PropDef extends Filed {
   id: PropId;
   label: string;
   /** What it is, in a line, for a catalogue. */
   about: string;
   /** What it is for. A thing made before there were kinds has its from a table (`house.ts`). */
   kind?: PropKind;
-  /** The worlds it belongs in, as a part's `themes`; left out for a thing of any age. */
+  /** The themes its eras come to, as a part's `themes`, filled in when it is registered; a thing written with `ages` and no eras gets its eras from them. Where it belongs is its `eras`, `cultures` and `genres`, as a part's (`...filed('sail europe')`); with none it is of any age. */
   ages?: Theme[];
   channels: Record<string, ChannelDef>;
   /** 'handle': the fist closes round it. 'item': it lies in the fingers or on the palm as the clip has them. */
@@ -130,10 +131,14 @@ export const propFingers = (def: PropDef): boolean | 'pinch' => (def.pinch ? 'pi
 export const PALM = 0.018;
 
 export const DEFS = new Map<PropId, PropDef>();
-export const reg = (def: PropDef) => void DEFS.set(def.id, def);
+export const reg = (def: PropDef) => {
+  if (!def.eras && !def.also) def.eras = erasOf(def.ages);
+  def.ages = themesOf(erasIn(def));
+  DEFS.set(def.id, def);
+};
 export const getProp = (id: string): PropDef | undefined => DEFS.get(id as PropId);
-/** The things of the library, in the order of the catalogue: all of them, or those of a kind, or those at home in a world. */
-export const listProps = (o: { kind?: PropKind; age?: Theme } = {}): PropDef[] => [...DEFS.values()].filter((p) => (!o.kind || p.kind === o.kind) && (!o.age || !p.ages || p.ages.includes(o.age)));
+/** The things of the library, in the order of the catalogue: all of them, or those of a kind, or those at home in a theme (`age`) or in a world, an era, a culture (`among: { world: 'norse' }`). */
+export const listProps = (o: { kind?: PropKind; age?: Theme; among?: Among } = {}): PropDef[] => [...DEFS.values()].filter((p) => (!o.kind || p.kind === o.kind) && belongs(p, o.among ?? o.age));
 
 /** A rod along +Y from y0 to y1. */
 export function rod(sink: Sink, sk: Skin, r: number, y0: number, y1: number, o: { x?: number; z?: number; r1?: number; segs?: number; flat?: number } = {}): void {

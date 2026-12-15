@@ -8,6 +8,7 @@ import { Tube } from '../core/tube';
 import { buckle, byIndex, LaceRow, lacing, strap, stud } from './boots';
 import { Cover, Ctx, registerPart, Side } from './types';
 import { band, LAYER, patch, piping, skinAt } from './util';
+import { filed } from './worlds';
 
 export const X = new Vector3(1, 0, 0);
 export const Y = new Vector3(0, 1, 0);
@@ -263,6 +264,7 @@ export function gloveCovers(c: Ctx, len: number, hands = true): Cover[] {
 registerPart({
   id: 'short',
   slot: 'gloves',
+  ...filed('renaissance-modern'),
   label: 'Short gloves',
   channels: {
     main: { label: 'Leather', color: '#5b4130', kind: 'leather' },
@@ -293,6 +295,7 @@ export const longLen = (c: Ctx) => c.d.wristX - c.d.elbowX + 0.07;
 registerPart({
   id: 'long',
   slot: 'gloves',
+  ...filed('renaissance-modern'),
   label: 'Long gloves',
   tags: ['cuffed'],
   channels: {
@@ -330,6 +333,7 @@ export const GAUNTLET_LEN = 0.15;
 registerPart({
   id: 'gauntlets',
   slot: 'gloves',
+  ...filed('medieval renaissance europe'),
   label: 'Gauntlets',
   tags: ['cuffed'],
   channels: {
@@ -411,6 +415,7 @@ registerPart({
 registerPart({
   id: 'fingerless',
   slot: 'gloves',
+  ...filed('modern wasteland'),
   label: 'Fingerless gloves',
   // (it lies on the bare hand, which is drawn without what would come through it)
   tags: ['onhand'],
@@ -459,6 +464,7 @@ registerPart({
 registerPart({
   id: 'mittens',
   slot: 'gloves',
+  ...filed('prehistoric medieval-modern'),
   label: 'Mittens',
   channels: {
     main: { label: 'Wool', color: '#8a3d35', kind: 'knit' },
@@ -529,6 +535,7 @@ registerPart({
 registerPart({
   id: 'boxing',
   slot: 'gloves',
+  ...filed('modern'),
   label: 'Boxing gloves',
   channels: {
     main: { label: 'Glove', color: '#7c2a26', kind: 'leather' },
@@ -595,6 +602,7 @@ export const bracerSpan = (c: Ctx) => {
 registerPart({
   id: 'bracers',
   slot: 'gloves',
+  ...filed('prehistoric ancient medieval renaissance wasteland'),
   label: 'Bracers',
   tags: ['cuffed'],
   channels: {

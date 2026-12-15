@@ -9,6 +9,7 @@ import { shoulderSkin, ShoulderSkin } from '../body/shoulder';
 import { hipSkin, HipSkin } from '../body/hip';
 import { Limb, Tears } from './tear';
 import { LIMB_SLOTS, stumpCap, Stump, trimLoft } from '../limbs';
+import { Among, Asked, asked, belongs, erasIn, erasOf, Filed, Theme, themesOf } from './worlds';
 
 const ONE = new Vector3(1, 1, 1);
 
@@ -70,10 +71,8 @@ export const SLOT_ABOUT: Record<SlotId, string> = {
   marks: 'What is on the skin itself, where it is bare: the seams of a made body, paint.',
 };
 
-/** The kinds of world a part belongs in. A part with no theme goes anywhere. */
-export const THEMES = ['prehistoric', 'ancient', 'historic', 'modern', 'scifi', 'wasteland'] as const;
-export type Theme = (typeof THEMES)[number];
-export const THEME_LABELS: Record<Theme, string> = { prehistoric: 'Stone age', ancient: 'Ancient world', historic: 'Historic & fantasy', modern: 'Present day', scifi: 'Sci-fi', wasteland: 'Wasteland' };
+export { THEMES, THEME_LABELS } from './worlds';
+export type { Theme } from './worlds';
 
 /**
  * Walks of life: who would wear a part. A part lists the ones it suits; with no list it suits anyone,
@@ -112,7 +111,8 @@ export interface Cover {
   to: number;
 }
 
-export interface PartDef {
+/** A part says where it belongs with `eras`, `cultures` and `genres` (see `worlds.ts`; `...filed('sail europe')` writes them); with none it goes anywhere. */
+export interface PartDef extends Filed {
   id: string;
   slot: SlotId;
   label: string;
@@ -123,7 +123,7 @@ export interface PartDef {
   hat?: { line?: number; hair?: 'keep' | 'tuck' | 'hide'; hidesEars?: boolean };
   /** Tags other parts can react to (e.g. "hood", "longsleeve"). */
   tags?: string[];
-  /** The worlds it belongs in (see THEMES); leave out for a part that goes anywhere. */
+  /** The themes its eras come to, filled in when it is registered. A part written with themes and no eras gets the eras from them (`historic` is the five from `medieval` to `machine`). */
   themes?: Theme[];
   /** One plain sentence: what it looks like and who would wear it. Read by people and by language models choosing parts. */
   about?: string;
@@ -481,6 +481,8 @@ for (const s of SLOTS) REGISTRY.set(s, new Map());
 
 /** Add a part to the catalogue. Your own parts register the same way. */
 export function registerPart(def: PartDef): PartDef {
+  if (!def.eras && !def.also) def.eras = erasOf(def.themes);
+  def.themes = themesOf(erasIn(def));
   REGISTRY.get(def.slot)!.set(def.id, def);
   return def;
 }
@@ -492,8 +494,9 @@ export const themed =
   (...themes: Theme[]) =>
   (def: PartDef): PartDef =>
     registerPart({ themes, ...def });
-/** The parts of a slot; with a theme, only those that belong in it (or anywhere). */
-export function listParts(slot: SlotId, theme?: Theme | null): PartDef[] {
+/** The parts of a slot; with a theme, a world or an era, culture and genres (`{ world: 'norse' }`), only those that belong there. */
+export function listParts(slot: SlotId, among?: Among | Asked): PartDef[] {
   const all = [...REGISTRY.get(slot)!.values()];
-  return theme ? all.filter((p) => !p.themes || p.themes.includes(theme)) : all;
+  const a = among && typeof among === 'object' && 'eras' in among ? among : asked(among);
+  return a ? all.filter((p) => belongs(p, a)) : all;
 }

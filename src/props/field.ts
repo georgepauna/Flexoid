@@ -5,6 +5,7 @@ import { DEG } from '../core/math';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
 import { arc, cut, EDGE, reg, rod } from './base';
 import { bail, hung } from './house';
+import { filed } from '../parts/worlds';
 
 // The things of field, forest, mine and water: what is felled, dug, hewn, caught and watered with.
 
@@ -102,7 +103,7 @@ reg({
   label: 'Watering can',
   about: 'A tin watering can, held by the upright handle at its back: the can is ahead of the knuckles (+Z), 20 cm across, its spout out to a rose 47 cm from the fist. Tipped forward it pours. `Water`.',
   kind: 'vessel',
-  ages: ['historic', 'modern', 'wasteland'],
+  ...filed('steam-modern wasteland'),
   channels: { main: { label: 'Can', color: '#6f8a86', kind: 'metal' }, trim: { label: 'Rims & rose', color: '#b79a54', kind: 'metal' }, handle: { label: 'Grip', color: '#4a3524', kind: 'leather' } },
   grip: 'handle',
   thick: [0.028, 0.026],
@@ -160,7 +161,7 @@ reg({
   label: 'Pitchfork',
   about: 'A hay fork of a metre with three long tines, held by the crossbar at its top as the spade is: hay, straw, dung. `Pitch`, `Dig`.',
   kind: 'tool',
-  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  ...filed('ancient medieval-modern wasteland'),
   channels: { handle: { label: 'Shaft', color: '#a57a45', kind: 'plastic' }, blade: { label: 'Tines', color: '#6f767c', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -222,7 +223,7 @@ reg({
   label: 'Threshing flail',
   about: 'A threshing flail, held near the end of its staff: the staff runs 1.05 m out past the thumb, and a beater of half a metre hangs from its end on a leather thong, turned 37° back from the staff (to the grip\'s -Z) so that it lies flat on the floor when the staff comes down. The other hand is on the staff under the fist. `Thresh` (preferred).',
   kind: 'tool',
-  ages: ['ancient', 'historic'],
+  ...filed('ancient medieval-steam'),
   channels: { handle: { label: 'Staff & beater', color: '#b08a52', kind: 'plastic' }, trim: { label: 'Thongs', color: '#5a3d26', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -246,7 +247,7 @@ reg({
   label: 'Scythe',
   about: 'A scythe: a snath of 1.4 m held at its top, a peg lower down for the other hand, and a long curved blade at its heel that lies along the ground to +X of the grip, the way the stroke goes. `Mow` (preferred).',
   kind: 'tool',
-  ages: ['ancient', 'historic', 'wasteland'],
+  ...filed('ancient medieval-machine wasteland'),
   channels: { handle: { label: 'Snath', color: '#8a6b47', kind: 'plastic' }, blade: { label: 'Blade', color: '#aeb6bb', kind: 'metal' }, trim: { label: 'Ring', color: '#565b61', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -269,7 +270,7 @@ reg({
   label: 'Sickle',
   about: 'A reaping sickle: a short wooden handle and a hooked blade that opens to -Z of the grip, its edge inside the hook. `Slash`, `Attack`.',
   kind: 'tool',
-  ages: ['ancient', 'historic', 'wasteland'],
+  ...filed('ancient medieval-machine wasteland'),
   channels: { handle: { label: 'Handle', color: '#6e4a2a', kind: 'plastic' }, blade: { label: 'Blade', color: '#aeb6bb', kind: 'metal' }, trim: { label: 'Ferrule', color: '#565b61', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -288,7 +289,7 @@ reg({
   label: 'Fire axe',
   about: 'A fireman\'s axe, held as the felling `axe` is: a painted head with a broad bit to the grip\'s +Z and a pick behind it, on a haft with a taped grip. `Chop`.',
   kind: 'tool',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   channels: { handle: { label: 'Haft', color: '#d9b25a', kind: 'plastic' }, head: { label: 'Head', color: '#b5302a', kind: 'metal' }, edge: { label: 'Edge & pick point', color: '#c9d0d4', kind: 'metal' }, grip: { label: 'Tape', color: '#23262b', kind: 'cloth' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -374,7 +375,7 @@ reg({
   label: 'Seed bag',
   about: 'A sower\'s bag of sackcloth hung from the fist by a short strap over its open mouth, heaped with seed corn: it hangs to +Z, 30 cm from the fist to its foot, 20 cm across. The seed is a mesh of its own (`seedbag_seed`). `Sow` (preferred) has it in the left hand; `CarryHung`.',
   kind: 'load',
-  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  ...filed('ancient medieval-modern wasteland'),
   channels: { main: { label: 'Sackcloth', color: '#b59a6a', kind: 'felt' }, trim: { label: 'Strap & hem', color: '#6e5a3c', kind: 'straw' }, seed: { label: 'Seed', color: '#d9b45a', kind: 'felt' } },
   grip: 'handle',
   hangs: true,
@@ -400,7 +401,7 @@ reg({
   label: 'Skinning knife',
   about: 'A hunter\'s skinning knife: a short blade of 11 cm with a deep belly and an upswept point, its edge to +Z, in a horn grip with a brass bolster (the point snapped off a torn one). `Slice` (preferred) cuts with it; `Stab` and `Attack` use it as a dagger.',
   kind: 'tool',
-  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  ...filed('ancient medieval-modern wasteland'),
   channels: { handle: { label: 'Grip', color: '#4a3524', kind: 'plastic' }, blade: { label: 'Blade', color: '#b9bec2', kind: 'metal' }, trim: { label: 'Bolster', color: '#b08d4a', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -418,7 +419,7 @@ reg({
   label: 'Fire steel',
   about: 'A fire steel: a bar of hard steel bent round into a long loop, the fist through it and its flat striking edge before the knuckles (+Z), the ends curled back in two scrolls (rusted through at one scroll when torn). Struck down a flint held in the other hand it throws sparks. `StrikeLight`.',
   kind: 'tool',
-  ages: ['ancient', 'historic', 'wasteland'],
+  ...filed('ancient medieval-steam wasteland'),
   channels: { main: { label: 'Steel', color: '#6f757b', kind: 'metal' } },
   grip: 'handle',
   thick: [0.012, 0.019],

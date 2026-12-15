@@ -7,6 +7,7 @@ import { curve } from '../anim/pose';
 import { Ctx, registerPart } from './types';
 import { topLayer } from './util';
 import { fromFront, hairOffsetAt, hangSkin, noseAt, stand } from './hair';
+import { filed } from './worlds';
 
 export const FRONT = 90 * DEG;
 export const Y = new Vector3(0, 1, 0);
@@ -304,6 +305,7 @@ export const HINGE = { label: 'Hinges', color: '#b9bcc2', kind: 'metal' as const
 registerPart({
   id: 'round',
   slot: 'glasses',
+  ...filed('sail-modern'),
   label: 'Round glasses',
   channels: { main: METAL('#8c7440'), lens: CLEAR, tips: { ...TIPS, color: '#4a2f1c' }, pads: PADS },
   build(c) {
@@ -314,6 +316,7 @@ registerPart({
 registerPart({
   id: 'square',
   slot: 'glasses',
+  ...filed('modern'),
   label: 'Square glasses',
   channels: { main: { label: 'Frame', color: '#1b1b1e', kind: 'plastic' }, lens: CLEAR, hinge: HINGE },
   build(c) {
@@ -324,6 +327,7 @@ registerPart({
 registerPart({
   id: 'aviator',
   slot: 'glasses',
+  ...filed('modern wasteland'),
   label: 'Aviators',
   channels: { main: METAL('#b9a05a'), lens: { label: 'Lenses', color: '#3b4a2c', kind: 'glass', opacity: 0.72 }, tips: TIPS, pads: PADS },
   build(c) {
@@ -334,6 +338,7 @@ registerPart({
 registerPart({
   id: 'shades',
   slot: 'glasses',
+  ...filed('modern scifi'),
   label: 'Sunglasses',
   channels: { main: { label: 'Frame', color: '#111113', kind: 'plastic' }, lens: { label: 'Lenses', color: '#0c0f12', kind: 'glass', opacity: 0.93 }, hinge: HINGE },
   build(c) {
@@ -344,6 +349,7 @@ registerPart({
 registerPart({
   id: 'visor',
   slot: 'glasses',
+  ...filed('modern scifi'),
   label: 'Sport visor',
   channels: {
     main: { label: 'Frame', color: '#17181b', kind: 'plastic' },
@@ -395,6 +401,7 @@ registerPart({
 registerPart({
   id: 'monocle',
   slot: 'glasses',
+  ...filed('steam machine europe'),
   label: 'Monocle',
   channels: { main: METAL('#b9a05a'), lens: CLEAR, cord: { label: 'Cord', color: '#15151a', kind: 'cloth' } },
   build(c) {
@@ -437,6 +444,7 @@ registerPart({
 registerPart({
   id: 'goggles',
   slot: 'glasses',
+  ...filed('steam-modern scifi wasteland'),
   label: 'Goggles',
   channels: {
     main: { label: 'Frames', color: '#8c8f94', kind: 'metal' },
@@ -505,6 +513,7 @@ registerPart({
 registerPart({
   id: 'eyepatch',
   slot: 'glasses',
+  ...filed('medieval-machine wasteland'),
   label: 'Eyepatch',
   channels: { main: { label: 'Patch', color: '#17161a', kind: 'leather' }, strap: { label: 'Cord', color: '#17161a', kind: 'leather' } },
   build(c) {

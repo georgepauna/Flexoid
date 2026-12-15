@@ -4,7 +4,7 @@ import { clamp, DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
 import { ball, facing, lathe } from '../core/prims';
 import { Skin } from '../core/bones';
 import type { FlexoidConfig } from '../config';
-import { themed } from './types';
+import { registerPart } from './types';
 import { BACK, band, finer, FRONT, HIP_LENGTH, INK, joint, LAYER, legCover, near, seat, seatCover, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, shoulderCaps, skinAt, skirt, skirtLines, strokes, topEase, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bodyLines, bustLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, torsoCover, vneck } from './tops';
 import { bandFrame, brim, dome, gapOf, lineOf } from './hats';
@@ -15,9 +15,9 @@ import { buttonRow, overShoulder, rings } from './modern';
 import { coatCovers, longCoat } from './casual';
 import { onTorso, ribbon, torsoSkin } from './back';
 import { on, plate, waistGap } from './gear';
+import { filed } from './worlds';
 const Y = new Vector3(0, 1, 0);
 
-const registerPart = themed('historic');
 
 /**
  * The middle ages, beside what `historic.ts` has of them: the cloister, the alehouse and the man-at-arms. Wool and
@@ -27,6 +27,7 @@ const registerPart = themed('historic');
 registerPart({
   id: 'habit',
   slot: 'top',
+  ...filed('medieval-machine europe'),
   label: 'Monk\'s habit',
   about: 'A long habit of coarse wool to the ankle with wide sleeves, a dark scapular hanging before and behind over it to the hem, the cowl lying in a roll round the neck, and a knotted rope for a belt: a monk, a friar, a hermit, a keeper of books.',
   walks: ['learned', 'traveller'],
@@ -71,6 +72,7 @@ registerPart({
 registerPart({
   id: 'kirtle',
   slot: 'top',
+  ...filed('medieval renaissance europe'),
   label: 'Laced kirtle',
   about: 'A woollen kirtle with a close bodice laced up the front over a linen shift, the shift showing at the square neck and in long sleeves, and a full skirt to the ankle: a townswoman, an alewife, a farmer\'s daughter on a feast day.',
   walks: ['townsfolk', 'labourer', 'performer', 'gentry'],
@@ -114,6 +116,7 @@ registerPart({
 registerPart({
   id: 'brigandine',
   slot: 'top',
+  ...filed('medieval renaissance europe'),
   label: 'Brigandine',
   about: 'A coat of small iron plates riveted inside a covering of dyed canvas, so that only the rows of rivet heads show, buckled down the front, with a short skirt of the same and mail sleeves to the elbow: a man-at-arms, a town guard, a sellsword who has done well.',
   walks: ['guard', 'rogue', 'traveller'],
@@ -163,6 +166,7 @@ registerPart({
 registerPart({
   id: 'greathelm',
   slot: 'hat',
+  ...filed('medieval europe'),
   label: 'Great helm',
   about: 'A flat-topped helm of riveted iron plates that shuts in the whole head, with a slit to see through, holes to breathe through on one side and a brass cross laid over the face: a knight of the crusades in the charge.',
   walks: ['guard'],
@@ -196,6 +200,7 @@ registerPart({
 registerPart({
   id: 'liripipe',
   slot: 'hat',
+  ...filed('medieval europe'),
   label: 'Hood & tail',
   about: 'A woollen hood that frames the face and covers the shoulders in a short cape with a cut edge, its point drawn out into a long tail that hangs down the back: anyone out of doors in the middle ages, from a ploughman to a poacher.',
   walks: ['labourer', 'traveller', 'rogue', 'townsfolk', 'guard'],
@@ -225,6 +230,7 @@ registerPart({
 registerPart({
   id: 'witchdress',
   slot: 'top',
+  ...filed('medieval renaissance fantasy'),
   label: 'Ragged gown',
   about: 'A long dark gown that hangs to the ankle in points, every one its own length, laced across a patch of another cloth on the breast and tied with a cord, the sleeves widening past the wrist: a witch, a hedge-wife, a ghost of the moor, whoever lives at the end of the lane.',
   walks: ['learned', 'rogue', 'performer'],
@@ -273,10 +279,10 @@ function wound(c: Parameters<typeof underBriefs>[0], channel: string, tube: Para
 registerPart({
   id: 'bandages',
   slot: 'top',
+  ...filed('medieval-modern wasteland horror'),
   label: 'Bandages',
   about: 'Strips of old linen wound round the body from the hips to the throat and down both arms to the wrists, turn over turn, a few crossing the other way, an end hanging loose at the hip. What was laid in a tomb and has got up again; or a patient from a burns ward, or somebody who does not wish to be seen. A torn one has come off one arm below the elbow.',
   walks: ['rogue', 'performer'],
-  themes: ['historic', 'modern', 'wasteland'],
   tags: ['skintight', 'sleeves'],
   channels: { main: { label: 'Linen', color: '#d6cbb0', kind: 'cloth' }, edge: { label: 'Edges of the turns', color: '#a8997a', kind: 'cloth' } },
   build(c) {
@@ -305,10 +311,10 @@ registerPart({
 registerPart({
   id: 'bandagelegs',
   slot: 'bottom',
+  ...filed('medieval-modern wasteland horror'),
   label: 'Bandaged legs',
   about: 'The same strips of old linen wound round the hips and down both legs to the ankles, turn over turn. With the bandages of the body it makes the whole figure from the tomb. A torn one has come off one leg below the knee.',
   walks: ['rogue', 'performer'],
-  themes: ['historic', 'modern', 'wasteland'],
   tags: ['trousers'],
   channels: { main: { label: 'Linen', color: '#d6cbb0', kind: 'cloth' }, edge: { label: 'Edges of the turns', color: '#a8997a', kind: 'cloth' } },
   build(c) {
@@ -328,10 +334,10 @@ registerPart({
 registerPart({
   id: 'nasalhelm',
   slot: 'hat',
+  ...filed('ancient | medieval europe norse'),
   label: 'Nasal helm',
   about: 'A conical iron helm made of four plates under riveted bands, with a brow band and a bar down over the nose, a leather strap under the chin: a spearman of the shield wall, a raider from the sea, a knight of the first castles.',
   walks: ['guard', 'traveller'],
-  themes: ['historic', 'ancient'],
   channels: { main: { label: 'Iron', color: '#878e95', kind: 'metal' }, trim: { label: 'Bands, nasal & rivets', color: '#5d6166', kind: 'metal' }, strap: { label: 'Chin strap', color: '#4a3524', kind: 'leather' }, ink: INK },
   hat: { hair: 'tuck', line: 0.7 },
   build(c) {
@@ -372,6 +378,7 @@ registerPart({
 registerPart({
   id: 'cotehardie',
   slot: 'top',
+  ...filed('medieval europe'),
   label: 'Cotehardie',
   about: 'A gown cut close to the body from the neck to the hips and buttoned all the way down the front, with a wide low neck, tight sleeves buttoned from the elbow to the wrist, a belt of metal plaques slung low on the hips and a full skirt to the ankle: a merchant\'s wife, a courtier, a squire at a feast.',
   walks: ['gentry', 'townsfolk', 'performer'],
@@ -412,6 +419,7 @@ registerPart({
 registerPart({
   id: 'openshirt',
   slot: 'top',
+  ...filed('renaissance sail europe'),
   label: 'Open shirt',
   about: 'A full linen shirt worn open to the breastbone with its laces hanging, a broad soft collar and sleeves gathered into the wrist: a deckhand, a duellist, a poet, a smith at the end of the day.',
   walks: ['labourer', 'rogue', 'traveller', 'performer'],
@@ -446,6 +454,7 @@ registerPart({
 registerPart({
   id: 'morion',
   slot: 'hat',
+  ...filed('renaissance europe'),
   label: 'Morion',
   about: 'A steel helmet with a high comb from front to back and a brim drawn out and up to a point before and behind, a row of rivets round its band: a pikeman, a ship\'s soldier, the guard at a city gate in the age of powder.',
   walks: ['guard', 'traveller'],
@@ -484,6 +493,7 @@ registerPart({
 registerPart({
   id: 'buffcoat',
   slot: 'top',
+  ...filed('renaissance sail europe'),
   label: 'Buff coat',
   about: 'A coat of thick oiled hide, the colour of straw, to the middle of the thigh with full skirts, closed down the front with clasps, a plain linen collar falling over it, deep cuffs and a sash round the waist knotted at the hip. It turns a sword cut: a trooper of horse in the age of pike and shot wears it alone or under a breast and back.',
   walks: ['guard', 'traveller'],
@@ -520,6 +530,7 @@ registerPart({
 registerPart({
   id: 'cuirass',
   slot: 'harness',
+  ...filed('renaissance sail europe'),
   label: 'Breast and back',
   about: 'A breastplate and a backplate of blackened or bright steel over the coat, buckled together over the shoulders and at the sides: the breast comes to a ridge down the middle and flares at the waist, and two tassets of narrow lames hang from it over the thighs. Pikemen and troopers of horse, a town guard on parade, a conqueror far from home.',
   walks: ['guard'],
@@ -571,6 +582,7 @@ registerPart({
 registerPart({
   id: 'bascinet',
   slot: 'hat',
+  ...filed('medieval europe'),
   label: 'Bascinet',
   about: 'A helmet drawn up to a point, close down the cheeks and the nape, with a curtain of mail from its edge to the shoulders and a visor on two pivots that swells to a blunt snout: slits to see through, a few holes to breathe through on its right side. A knight or a man-at-arms of the fourteenth century. A torn one has lost its visor and shows the face.',
   walks: ['guard'],
@@ -607,6 +619,7 @@ registerPart({
 registerPart({
   id: 'sallet',
   slot: 'hat',
+  ...filed('medieval renaissance europe'),
   label: 'Sallet',
   about: 'A rounded steel helmet that comes down over the ears and low over the nape, open at the face, with a ridge along its crown: an archer, a man-at-arms, a town\'s watch at the end of the middle ages.',
   walks: ['guard', 'traveller'],
@@ -630,6 +643,7 @@ registerPart({
 registerPart({
   id: 'wimple',
   slot: 'hat',
+  ...filed('medieval europe'),
   label: 'Wimple & veil',
   about: 'White linen drawn round the face from the brow to under the chin and down over the throat, with a dark veil over the crown that hangs behind to the shoulders: a nun, a widow, any married woman of the middle ages out of her house.',
   walks: ['learned', 'townsfolk', 'gentry'],
@@ -654,6 +668,7 @@ registerPart({
 registerPart({
   id: 'pilgrimhat',
   slot: 'hat',
+  ...filed('medieval renaissance europe'),
   label: 'Pilgrim\'s hat',
   about: 'A broad hat of grey felt with a low round crown, its brim turned up hard in front and wide over the neck against sun and rain, a cord round the crown and a scallop shell sewn on the upturned brim: the badge of the long road (the brim fallen and the shell lost when torn).',
   walks: ['traveller', 'learned', 'townsfolk'],
@@ -685,6 +700,7 @@ registerPart({
 registerPart({
   id: 'motley',
   slot: 'top',
+  ...filed('medieval renaissance europe'),
   label: 'Motley',
   about: 'A fool\'s coat in two colours, halved down the middle with each sleeve in the colour of the other side: close in the body, a round neck, big buttons like bells down the front, and a skirt to the hip cut in long points all round. A jester, a tumbler, a player at a fair.',
   walks: ['performer', 'rogue'],
@@ -721,6 +737,7 @@ registerPart({
 registerPart({
   id: 'houppelande',
   slot: 'top',
+  ...filed('medieval renaissance europe'),
   label: 'Fur-trimmed gown',
   about: 'A long full gown of heavy cloth to the ankle, girdled high and falling in deep folds: fur at the standing collar, down the front edge, round the hem and in broad cuffs. A merchant who has done well, an alderman, a lord at home, a lady in winter.',
   walks: ['gentry', 'learned', 'townsfolk'],
@@ -754,6 +771,7 @@ registerPart({
 registerPart({
   id: 'corset',
   slot: 'belt',
+  ...filed('renaissance-steam europe'),
   label: 'Laced corset',
   about: 'A stiff leather corset worn over the shirt or the gown, from the hips to under the breast: boned in upright seams, bound at both edges, cut to a point below the lacing, and laced up the front through brass eyelets over a tongue of cloth.',
   walks: ['townsfolk', 'performer', 'rogue', 'gentry'],
@@ -785,6 +803,7 @@ registerPart({
 registerPart({
   id: 'jestercap',
   slot: 'hat',
+  ...filed('medieval renaissance europe'),
   label: 'Fool\'s cap',
   about: 'A close hood of two colours with three stuffed horns, one over each ear and one behind, a bell at the tip of each, and a collar cut in points over the shoulders: a jester, a tumbler, the lord of a feast of fools.',
   walks: ['performer', 'rogue'],
@@ -813,6 +832,7 @@ registerPart({
 registerPart({
   id: 'ruff',
   slot: 'neck',
+  ...filed('renaissance europe'),
   label: 'Ruff',
   about: 'A wheel of starched linen set in deep pleats, standing out round the neck like a plate under the head: a courtier, a magistrate, a merchant sitting for a portrait (limp and broken open once it is torn).',
   walks: ['gentry', 'learned', 'performer'],

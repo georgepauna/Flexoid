@@ -5,7 +5,7 @@ import { sweep } from '../core/builder';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ball, box, cyl, facing, lathe, sheet, xf } from '../core/prims';
 import { makeRing, Tube } from '../core/tube';
-import { Ctx, Side, themed } from './types';
+import { Ctx, Side, registerPart } from './types';
 import { BACK, band, creases, finer, FRONT, frontLayer, HIP_LENGTH, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, shoulderCaps, skinAt, skirt, SkirtOpts, skirtLines, spread, strokes, topEase, topLayer, torsoEase, torsoStrokes } from './util';
 import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, openFront, rolled, rolledTo, sleeveRolls, strapLine, torsoCover } from './tops';
 import { buckle as beltPlate, legLines, Off, outer, tailoring } from './bottoms';
@@ -23,8 +23,8 @@ import { curve } from '../anim/pose';
 import { faceInfo } from '../body/body';
 import { shoulderClear, topGap } from './capes';
 import { armGap, belt, frame, hipSkin, jointPad, legGap, mixSkin, on, PAD_CHANNELS, plate, plateBuckle, pouch, slab, sling, slingStrap, strap, waistGap } from './gear';
+import { filed } from './worlds';
 
-const registerPart = themed('modern');
 
 /**
  * Present day: office, street, building site, squad and what is left after it
@@ -234,6 +234,7 @@ function peplumLines(c: Ctx, channel: string, o: Peplum, angles: number[], range
 registerPart({
   id: 'shirt',
   slot: 'top',
+  ...filed('steam machine europe | modern scifi'),
   keeps: BREAST_POCKET,
   label: 'Button-up shirt',
   tags: ['ease', 'sleeved', 'sleeves'],
@@ -292,6 +293,7 @@ registerPart({
 registerPart({
   id: 'suit',
   slot: 'top',
+  ...filed('machine europe | modern'),
   keeps: { ...BREAST_POCKET, ...INSIDE_POCKETS },
   label: 'Suit jacket',
   tags: ['outer', 'ease', 'sleeved', 'thicksleeves'],
@@ -394,6 +396,7 @@ registerPart({
 registerPart({
   id: 'parka',
   slot: 'top',
+  ...filed('modern scifi wasteland'),
   label: 'Parka',
   tags: ['outer', 'ease', 'sleeved', 'thicksleeves'],
   channels: {
@@ -518,6 +521,7 @@ registerPart({
 registerPart({
   id: 'bomber',
   slot: 'top',
+  ...filed('modern'),
   label: 'Flight blouson',
   tags: ['outer', 'ease', 'sleeved', 'thicksleeves'],
   channels: {
@@ -592,6 +596,7 @@ registerPart({
 registerPart({
   id: 'labcoat',
   slot: 'top',
+  ...filed('modern scifi'),
   keeps: BREAST_POCKET,
   label: 'Lab coat',
   tags: ['outer', 'open', 'skirted', 'swept', 'sleeved', 'thicksleeves'],
@@ -646,6 +651,7 @@ registerPart({
 registerPart({
   id: 'flannel',
   slot: 'top',
+  ...filed('modern wasteland'),
   keeps: BREAST_POCKETS,
   label: 'Plaid overshirt',
   tags: ['outer', 'open', 'ease', 'halfsleeves'],
@@ -713,6 +719,7 @@ registerPart({
 registerPart({
   id: 'hivis',
   slot: 'top',
+  ...filed('modern'),
   label: 'Safety vest',
   tags: ['outer', 'sleeved', 'sleeves'],
   channels: {
@@ -785,6 +792,7 @@ const frayed = (c: Ctx, sgn: number, max: number): number => (c.ragged ? max * c
 registerPart({
   id: 'slacks',
   slot: 'bottom',
+  ...filed('machine europe | modern scifi'),
   keeps: FRONT_POCKETS,
   tags: ['trousers'],
   label: 'Suit trousers',
@@ -835,6 +843,7 @@ registerPart({
 registerPart({
   id: 'joggers',
   slot: 'bottom',
+  ...filed('modern'),
   tags: ['bulky'],
   label: 'Track pants',
   channels: {
@@ -902,6 +911,7 @@ registerPart({
 registerPart({
   id: 'overalls',
   slot: 'bottom',
+  ...filed('steam machine europe frontier | modern wasteland'),
   keeps: { ...FRONT_POCKETS, ...SEAT_POCKETS },
   tags: ['trousers'],
   label: 'Bib overalls',
@@ -1034,6 +1044,7 @@ const OXFORDS: B.BootSpec = {
 registerPart({
   id: 'oxfords',
   slot: 'boots',
+  ...filed('steam machine europe | modern'),
   label: 'Oxford shoes',
   channels: {
     main: { label: 'Leather', color: '#2a1a12', kind: 'leather' },
@@ -1082,6 +1093,7 @@ const workSpec = (c: Ctx): B.BootSpec => ({
 registerPart({
   id: 'workboots',
   slot: 'boots',
+  ...filed('steam-modern scifi wasteland'),
   label: 'Work boots',
   tags: ['tall'],
   channels: {
@@ -1126,6 +1138,7 @@ registerPart({
 registerPart({
   id: 'clownsuit',
   slot: 'top',
+  ...filed('modern'),
   label: 'Clown\'s blouse',
   about: 'A circus clown\'s blouse, far too big: a loose body spotted with small dots, three pompoms down the front, a frill of two rolls round the neck and one at each wrist, and a short full skirt standing out over the hips (a pompom lost when ragged, two when torn).',
   walks: ['performer'],
@@ -1166,6 +1179,7 @@ registerPart({
 registerPart({
   id: 'clownnose',
   slot: 'mask',
+  ...filed('modern'),
   label: 'Clown\'s nose',
   about: 'A round red nose on the end of the real one, with a spot of shine painted on it.',
   walks: ['performer'],
@@ -1182,6 +1196,7 @@ const CLOWNSHOES: B.BootSpec = { off: 0.012, top: 0.02, sole: 0.013, margin: 0.0
 registerPart({
   id: 'clownshoes',
   slot: 'boots',
+  ...filed('modern'),
   label: 'Clown\'s shoes',
   about: 'Long shoes half as long again as the foot, low and wide, swelling to a round bulb of a toe in a second colour, with a welt and a big bow of lace (the bow gone from one of a torn pair).',
   walks: ['performer'],
@@ -1231,6 +1246,7 @@ const platformSpec = (c: Ctx): B.BootSpec => ({
 registerPart({
   id: 'platforms',
   slot: 'boots',
+  ...filed('modern'),
   label: 'Platform boots',
   about: 'Tall black boots on a slab of sole four fingers thick, ridged round its edge, with a blunt capped toe and four buckled straps up the shaft (the top strap of one is gone when torn). The foot stands in the slab, not on it: the figure is no taller for them.',
   tags: ['tall'],
@@ -1269,6 +1285,7 @@ const LOAFERS: B.BootSpec = { off: 0.0075, top: 0.02, topFn: (th) => -0.012 * ne
 registerPart({
   id: 'loafers',
   slot: 'boots',
+  ...filed('modern'),
   label: 'Loafers',
   about: 'Low leather slip-ons with no laces: a raised seam round the top of the toes, a strap across the instep with a slot cut in it, a low stacked heel. Offices, campuses, weekends, and anyone who will not bend to tie a shoe.',
   walks: ['gentry', 'learned', 'townsfolk'],
@@ -1298,10 +1315,10 @@ const SLIPPERS: B.BootSpec = { off: 0.0105, top: 0.012, topFn: (th) => -0.012 * 
 registerPart({
   id: 'slippers',
   slot: 'boots',
+  ...filed('modern'),
   label: 'Slippers',
   about: 'Soft padded house slippers: a quilted cloth upper on a thin flat sole, a thick roll of fleece round the opening and a tuft of it on the instep. For the landing at night, the hospital ward, the old man who has not been out of doors since the autumn. A worn pair has lost its tufts.',
   walks: ['townsfolk', 'learned'],
-  themes: ['modern'],
   channels: { main: { label: 'Cloth', color: '#7a3f46' }, sole: { label: 'Sole', color: '#3a2f2a', kind: 'cloth' }, fur: { label: 'Fleece', color: '#e6dccb', kind: 'fur' } },
   build(c) {
     const s = SLIPPERS;
@@ -1336,6 +1353,7 @@ const HIGHTOPS: B.BootSpec = {
 registerPart({
   id: 'hightops',
   slot: 'boots',
+  ...filed('modern'),
   label: 'High-tops',
   channels: {
     main: { label: 'Upper', color: '#b3312b' },
@@ -1390,6 +1408,7 @@ const wellySpec = (c: Ctx): B.BootSpec => ({
 registerPart({
   id: 'wellies',
   slot: 'boots',
+  ...filed('modern wasteland'),
   label: 'Rubber boots',
   tags: ['tall'],
   channels: {
@@ -1446,6 +1465,7 @@ const HEELS: B.BootSpec = { off: 0.0052, top: 0, sole: 0.011, margin: 0.002, hee
 registerPart({
   id: 'heels',
   slot: 'boots',
+  ...filed('machine europe | modern'),
   label: 'Court shoes',
   channels: {
     main: { label: 'Leather', color: '#8c1d27', kind: 'leather' },
@@ -1475,10 +1495,10 @@ const FLATS: B.BootSpec = { off: 0.005, top: 0, sole: 0.0055, margin: 0.0015, to
 registerPart({
   id: 'flats',
   slot: 'boots',
+  ...filed('modern'),
   label: 'Flats',
   about: 'Flat slip-on shoes cut low: a short rounded vamp over the toes, a cup round the heel, a thin sole with no heel to it and a small flat bow on the vamp. The shoe for a day on the feet, in an office, a shop or a school. A torn pair has lost a bow.',
   walks: ['townsfolk', 'learned', 'gentry', 'performer'],
-  themes: ['modern'],
   channels: { main: { label: 'Leather', color: '#2a2426', kind: 'leather' }, sole: { label: 'Sole', color: '#8a6f55', kind: 'leather' }, trim: { label: 'Bow', color: '#2a2426', kind: 'leather' } },
   build(c) {
     c.sides((side, sgn) => {
@@ -1516,6 +1536,7 @@ function crack(c: Ctx, channel: string, theta: number, t0: number, t1: number, o
 registerPart({
   id: 'hardhat',
   slot: 'hat',
+  ...filed('modern scifi wasteland'),
   label: 'Hard hat',
   channels: {
     main: { label: 'Shell', color: '#f0c419', kind: 'plastic' },
@@ -1569,6 +1590,7 @@ registerPart({
 registerPart({
   id: 'combat',
   slot: 'hat',
+  ...filed('modern'),
   label: 'Combat helmet',
   channels: {
     main: { label: 'Cover', color: '#5d6547' },
@@ -1637,6 +1659,7 @@ registerPart({
 registerPart({
   id: 'fedora',
   slot: 'hat',
+  ...filed('machine europe | modern'),
   label: 'Fedora',
   channels: { main: { label: 'Felt', color: '#4a4640', kind: 'felt' }, band: { label: 'Ribbon', color: '#1d1b1a' } },
   hat: { hair: 'tuck' },
@@ -1688,6 +1711,7 @@ registerPart({
 registerPart({
   id: 'pillbox',
   slot: 'hat',
+  ...filed('modern'),
   label: 'Pillbox hat',
   about: 'A small stiff round hat with a flat top, worn level and a little forward: a band of a second colour round its foot, a metal badge at the front. Cabin crew, a bellhop, an usher, a smart woman of sixty years ago (the crown crushed in at one side when torn).',
   walks: ['townsfolk', 'gentry', 'performer'],
@@ -1709,6 +1733,7 @@ registerPart({
 registerPart({
   id: 'ushanka',
   slot: 'hat',
+  ...filed('medieval-machine steppe | modern wasteland'),
   label: 'Fur hat',
   channels: { main: { label: 'Crown', color: '#4b4035', kind: 'leather' }, fur: { label: 'Fur', color: '#8a6a45', kind: 'fur' }, cord: { label: 'Ties', color: '#2a2019' } },
   hat: { hair: 'tuck' },
@@ -1749,6 +1774,7 @@ registerPart({
 registerPart({
   id: 'bucket',
   slot: 'hat',
+  ...filed('modern wasteland'),
   label: 'Bucket hat',
   channels: { main: { label: 'Cloth', color: '#7c8a5e' }, band: { label: 'Sweatband', color: '#2f3326' }, stitch: { label: 'Stitching', color: '#c9c9a8' }, eyelets: { label: 'Eyelets', color: '#b5b09a', kind: 'metal' } },
   hat: { hair: 'tuck' },
@@ -1781,6 +1807,7 @@ registerPart({
 registerPart({
   id: 'headphones',
   slot: 'hat',
+  ...filed('modern'),
   label: 'Headphones',
   channels: {
     main: { label: 'Cups', color: '#d9502e', kind: 'plastic' },
@@ -1843,6 +1870,7 @@ registerPart({
 registerPart({
   id: 'bandana',
   slot: 'hat',
+  ...filed('sail-modern wasteland'),
   label: 'Head scarf',
   channels: { main: { label: 'Cloth', color: '#a3262c' }, trim: { label: 'Border', color: '#efe9da' } },
   hat: { hair: 'tuck' },
@@ -1877,6 +1905,7 @@ registerPart({
 registerPart({
   id: 'motorcycle',
   slot: 'hat',
+  ...filed('modern'),
   label: 'Full-face helmet',
   tags: ['closed', 'sealed'],
   channels: {
@@ -2004,6 +2033,7 @@ export function holes(mid: number, list: { at: number; w: number; up: number; do
 registerPart({
   id: 'surgical',
   slot: 'mask',
+  ...filed('modern scifi'),
   label: 'Face mask',
   channels: {
     main: { label: 'Mask', color: '#8cc3d4' },
@@ -2047,6 +2077,7 @@ registerPart({
 registerPart({
   id: 'bandit',
   slot: 'mask',
+  ...filed('modern'),
   label: 'Bandit scarf',
   tags: ['wrap'],
   channels: {
@@ -2110,6 +2141,7 @@ registerPart({
 registerPart({
   id: 'respirator',
   slot: 'mask',
+  ...filed('modern scifi wasteland'),
   label: 'Respirator',
   tags: ['rigid'],
   channels: {
@@ -2166,6 +2198,7 @@ registerPart({
 registerPart({
   id: 'gasmask',
   slot: 'mask',
+  ...filed('machine modern wasteland'),
   label: 'Gas mask',
   tags: ['rigid', 'eyes'],
   channels: {
@@ -2254,6 +2287,7 @@ registerPart({
 registerPart({
   id: 'balaclava',
   slot: 'mask',
+  ...filed('modern'),
   label: 'Balaclava',
   tags: ['wrap'],
   hat: { hair: 'hide', hidesEars: true },
@@ -2304,10 +2338,10 @@ registerPart({
 registerPart({
   id: 'weldmask',
   slot: 'mask',
+  ...filed('modern scifi wasteland'),
   label: 'Welding mask',
   about: 'A welder\'s mask down over the whole face: a deep hard shield from the brow to under the chin with a small dark window before the eyes, hung on a band round the head by a pivot at each temple. A welder, a scrapper, a shipyard.',
   walks: ['labourer', 'rogue'],
-  themes: ['modern', 'wasteland', 'scifi'],
   tags: ['rigid', 'eyes'],
   channels: { main: { label: 'Shield', color: '#3b3f45', kind: 'plastic' }, glass: { label: 'Window', color: '#16261f', kind: 'glass' }, frame: { label: 'Window frame & pivots', color: '#8a8f94', kind: 'metal' }, strap: { label: 'Head band', color: '#2b2622', kind: 'leather' } },
   build(c) {
@@ -2341,6 +2375,7 @@ registerPart({
 registerPart({
   id: 'hockey',
   slot: 'mask',
+  ...filed('modern'),
   label: 'Goalie mask',
   tags: ['rigid', 'eyes'],
   channels: {
@@ -2416,6 +2451,7 @@ export const shoulderMix = (side: Side): Skin => {
 registerPart({
   id: 'pads',
   slot: 'shoulders',
+  ...filed('modern'),
   label: 'Shoulder pads',
   channels: {
     main: { label: 'Shells', color: '#d9d6cd', kind: 'plastic' },
@@ -2487,6 +2523,7 @@ registerPart({
 registerPart({
   id: 'tire',
   slot: 'shoulders',
+  ...filed('modern'),
   label: 'Tyre pauldron',
   channels: {
     main: { label: 'Tyre', color: '#27282b', kind: 'rubber' },
@@ -2611,6 +2648,7 @@ const ahead = (L: ReturnType<typeof local>): Vector3 => {
 registerPart({
   id: 'holster',
   slot: 'hip',
+  ...filed('modern'),
   label: 'Hip holster',
   keeps: { hipR: 'pistol' },
   channels: {
@@ -2649,6 +2687,7 @@ registerPart({
 registerPart({
   id: 'radio',
   slot: 'hip',
+  ...filed('modern scifi wasteland'),
   label: 'Handheld radio',
   keeps: { hipL: 'radio' },
   channels: {
@@ -2697,6 +2736,7 @@ registerPart({
 registerPart({
   id: 'canteen',
   slot: 'hip',
+  ...filed('steam-modern wasteland'),
   label: 'Canteen',
   keeps: { hipR: 'canteen' },
   channels: {
@@ -2753,6 +2793,7 @@ registerPart({
 registerPart({
   id: 'tools',
   slot: 'hip',
+  ...filed('modern scifi wasteland'),
   label: 'Tool pouch, hammer & wrench',
   keeps: { hipR: 'wrench' },
   channels: {
@@ -2813,6 +2854,7 @@ registerPart({
 registerPart({
   id: 'flashlight',
   slot: 'hip',
+  ...filed('modern scifi wasteland'),
   label: 'Flashlight',
   keeps: { hipL: 'flashlight' },
   channels: {
@@ -2859,6 +2901,7 @@ registerPart({
 registerPart({
   id: 'fannypack',
   slot: 'hip',
+  ...filed('modern wasteland'),
   keeps: { pouchL: ITEM },
   label: 'Belt bag',
   channels: {
@@ -2903,6 +2946,7 @@ registerPart({
 registerPart({
   id: 'keys',
   slot: 'hip',
+  ...filed('modern scifi wasteland'),
   label: 'Keys on a chain',
   keeps: { hipL: 'keys' },
   channels: {
@@ -2990,6 +3034,7 @@ export function wrenchLoop(c: Ctx, h: Hip, th: number, ch: { loop: string; stud:
 registerPart({
   id: 'wrench',
   slot: 'hip',
+  ...filed('modern scifi wasteland'),
   label: 'Wrench in a belt loop',
   keeps: { hipR: 'wrench' },
   channels: {
@@ -3009,6 +3054,7 @@ const spow = (x: number, p: number): number => Math.sign(x) * Math.pow(Math.abs(
 registerPart({
   id: 'rifle',
   slot: 'back',
+  ...filed('modern'),
   label: 'Slung rifle',
   channels: {
     main: { label: 'Receiver & barrel', color: '#2f3134', kind: 'metal' },
@@ -3045,6 +3091,7 @@ registerPart({
 registerPart({
   id: 'messenger',
   slot: 'back',
+  ...filed('modern scifi wasteland'),
   keeps: { sideL: ITEM },
   label: 'Messenger bag',
   channels: {
@@ -3099,10 +3146,10 @@ registerPart({
 registerPart({
   id: 'scrip',
   slot: 'back',
+  ...filed('ancient medieval-sail wasteland'),
   label: 'Scrip',
   about: 'A small soft bag of leather on a strap across the body, at the left hip: a flap over it shut with a wooden toggle, a badge pinned to the flap. A pilgrim\'s, a shepherd\'s, a pedlar\'s, a messenger\'s on foot.',
   walks: ['traveller', 'labourer', 'learned', 'rogue'],
-  themes: ['ancient', 'historic', 'wasteland'],
   channels: {
     main: { label: 'Bag', color: '#7a5a3a', kind: 'leather' },
     flap: { label: 'Flap', color: '#5a3e26', kind: 'leather' },
@@ -3141,6 +3188,7 @@ registerPart({
 registerPart({
   id: 'skateboard',
   slot: 'back',
+  ...filed('modern'),
   label: 'Skateboard',
   channels: {
     main: { label: 'Deck', color: '#b9743a', kind: 'plastic' },
@@ -3178,6 +3226,7 @@ registerPart({
 registerPart({
   id: 'duffel',
   slot: 'back',
+  ...filed('modern scifi wasteland'),
   label: 'Duffel bag',
   channels: {
     main: { label: 'Canvas', color: '#6f7f8c' },
@@ -3213,6 +3262,7 @@ registerPart({
 registerPart({
   id: 'guitar',
   slot: 'back',
+  ...filed('modern'),
   label: 'Guitar case',
   channels: {
     main: { label: 'Case', color: '#26282c' },
@@ -3275,6 +3325,7 @@ export function neckLoop(c: Ctx, lo: number, lift = 0.004, n = 32, pow = 1.35): 
 registerPart({
   id: 'dogtags',
   slot: 'neck',
+  ...filed('modern'),
   label: 'Dog tags',
   channels: {
     main: { label: 'Chain', color: '#a9acb0', kind: 'metal' },
@@ -3303,6 +3354,7 @@ registerPart({
 registerPart({
   id: 'lanyard',
   slot: 'neck',
+  ...filed('modern scifi'),
   label: 'Lanyard & pass',
   channels: {
     main: { label: 'Ribbon', color: '#2f5fa8' },
@@ -3336,6 +3388,7 @@ registerPart({
 registerPart({
   id: 'shemagh',
   slot: 'neck',
+  ...filed('modern'),
   label: 'Desert scarf',
   channels: {
     main: { label: 'Cloth', color: '#b8ac8a' },
@@ -3372,6 +3425,7 @@ registerPart({
 registerPart({
   id: 'gaiter',
   slot: 'neck',
+  ...filed('modern scifi wasteland'),
   label: 'Neck gaiter',
   channels: {
     main: { label: 'Cloth', color: '#8a8f6a' },
@@ -3412,10 +3466,10 @@ registerPart({
 registerPart({
   id: 'nightvision',
   slot: 'glasses',
+  ...filed('modern scifi wasteland'),
   label: 'Night-vision goggles',
   about: 'Two short tubes before the eyes on a housing between them, each with a ring to focus it and a lens that glows green, held to the face by a padded cup and a strap round the head: a patrol after dark, a raid, a watcher on a roof. A torn pair has one dead tube.',
   walks: ['guard', 'rogue'],
-  themes: ['modern', 'scifi', 'wasteland'],
   channels: {
     main: { label: 'Tubes & housing', color: '#2e332c', kind: 'plastic' },
     ring: { label: 'Focus rings', color: '#1a1c1a', kind: 'rubber' },
@@ -3456,6 +3510,7 @@ registerPart({
 registerPart({
   id: 'safety',
   slot: 'glasses',
+  ...filed('modern scifi wasteland'),
   label: 'Safety glasses',
   channels: {
     main: { label: 'Frame', color: '#e9b31d', kind: 'plastic' },
@@ -3493,6 +3548,7 @@ const glovedCovers = (c: Ctx, len: number) => GL.gloveCovers(c, len).filter((v) 
 registerPart({
   id: 'work',
   slot: 'gloves',
+  ...filed('steam-modern scifi wasteland'),
   label: 'Work gloves',
   channels: {
     main: { label: 'Leather', color: '#c9a25a', kind: 'leather' },
@@ -3520,6 +3576,7 @@ registerPart({
 registerPart({
   id: 'tactical',
   slot: 'gloves',
+  ...filed('modern'),
   label: 'Tactical gloves',
   channels: {
     main: { label: 'Fabric', color: '#2b2d2f' },
@@ -3548,6 +3605,7 @@ registerPart({
 registerPart({
   id: 'latex',
   slot: 'gloves',
+  ...filed('modern scifi'),
   label: 'Exam gloves',
   channels: {
     main: { label: 'Glove', color: '#4a86d6', kind: 'rubber' },
@@ -3569,10 +3627,10 @@ registerPart({
 registerPart({
   id: 'scrapcuirass',
   slot: 'top',
+  ...filed('scifi wasteland'),
   label: 'Scrap plate cuirass',
   about: 'Armour beaten out of what was lying about: a breastplate cut from a boiler, a painted panel off a road machine bolted over the belly, a back of two overlapping sheets and a single plate on the left shoulder, all of it riveted to a hide jerkin and held shut with straps down the right side. A raider, a caravan guard, a settlement\'s only soldier.',
   walks: ['guard', 'rogue', 'labourer'],
-  themes: ['wasteland', 'scifi'],
   tags: ['armor'],
   channels: { main: { label: 'Plates', color: '#948a7c', kind: 'metal' }, sign: { label: 'Painted panel', color: '#c9a02a', kind: 'metal' }, paint: { label: 'Stripe', color: '#1f1d1b', kind: 'plastic' }, under: { label: 'Jerkin', color: '#3a2c22', kind: 'leather' }, strap: { label: 'Straps', color: '#2e241a', kind: 'leather' }, rivet: { label: 'Bolts & buckles', color: '#b9b4a8', kind: 'metal' }, ink: INK },
   build(c) {
@@ -3621,6 +3679,7 @@ export function overShoulder(c: Ctx, sgn: number, keys: number[][], gap: number)
 registerPart({
   id: 'platecarrier',
   slot: 'harness',
+  ...filed('modern'),
   label: 'Plate carrier',
   channels: {
     main: { label: 'Carrier', color: '#5b634a' },
@@ -3671,10 +3730,10 @@ registerPart({
 registerPart({
   id: 'flakvest',
   slot: 'harness',
+  ...filed('modern wasteland'),
   label: 'Flak vest',
   about: 'A thick padded vest against splinters, worn over the jacket: quilted in bands, shut down the front under a flap with press studs, a deep pocket at each side of the belly and broad padded straps over the shoulders. A soldier of the middle of the last century, a press photographer, a bomb squad.',
   walks: ['guard', 'traveller', 'rogue'],
-  themes: ['modern', 'wasteland'],
   channels: { main: { label: 'Vest', color: '#4f573d' }, pouch: { label: 'Pockets & flap', color: '#454c36' }, stud: { label: 'Press studs', color: '#2a2c25', kind: 'metal' }, ink: INK },
   build(c) {
     const d = c.d, t = c.t.torso, TL = t.length, ease = topEase(c);
@@ -3710,10 +3769,10 @@ registerPart({
 registerPart({
   id: 'tabard',
   slot: 'harness',
+  ...filed('modern'),
   label: "Cleaner's tabard",
   about: 'A sleeveless overall of two panels, front and back, hung from the shoulders and tied at each side of the waist, bound round every edge, with one wide pocket across the belly split in two. Cleaners, dinner ladies, shop staff, care workers, volunteers at a stall.',
   walks: ['labourer', 'townsfolk'],
-  themes: ['modern'],
   channels: { main: { label: 'Cloth', color: '#4a7fa8' }, trim: { label: 'Binding & ties', color: '#e6e9ec' }, pocket: { label: 'Pocket', color: '#447599' }, ink: INK },
   build(c) {
     const d = c.d, t = c.t.torso, TL = t.length, ease = topEase(c);
@@ -3762,6 +3821,7 @@ registerPart({
 registerPart({
   id: 'suspenders',
   slot: 'harness',
+  ...filed('steam-modern wasteland'),
   label: 'Braces',
   channels: {
     main: { label: 'Elastic', color: '#8c2f2a' },
@@ -3794,6 +3854,7 @@ registerPart({
 registerPart({
   id: 'toolbelt',
   slot: 'belt',
+  ...filed('modern scifi wasteland'),
   keeps: { pouchL: ITEM, pouchR: ITEM },
   label: 'Tool belt',
   channels: {
@@ -3838,6 +3899,7 @@ registerPart({
 registerPart({
   id: 'dress',
   slot: 'belt',
+  ...filed('modern'),
   label: 'Dress belt',
   channels: {
     main: { label: 'Leather', color: '#211b17', kind: 'leather' },
@@ -3864,6 +3926,7 @@ const wristGap = (c: Ctx): number => Math.max(armGap(c, true), c.has('top', 'sle
 registerPart({
   id: 'watch',
   slot: 'arms',
+  ...filed('modern scifi wasteland'),
   label: 'Wristwatch',
   channels: {
     strap: { label: 'Strap', color: '#3b2b1f', kind: 'leather' },
@@ -3897,6 +3960,7 @@ registerPart({
 registerPart({
   id: 'smartband',
   slot: 'arms',
+  ...filed('modern'),
   label: 'Fitness band',
   channels: {
     main: { label: 'Band', color: '#1e2024', kind: 'rubber' },
@@ -3920,6 +3984,7 @@ registerPart({
 registerPart({
   id: 'elbowpads',
   slot: 'arms',
+  ...filed('modern'),
   label: 'Elbow pads',
   channels: PAD_CHANNELS,
   build(c) {
@@ -3938,6 +4003,7 @@ registerPart({
 registerPart({
   id: 'kneebraces',
   slot: 'legs',
+  ...filed('modern'),
   label: 'Knee braces',
   channels: {
     strap: { label: 'Cuffs', color: '#27292c' },

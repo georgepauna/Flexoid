@@ -6,6 +6,7 @@ import { DEG, TAU } from '../core/math';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
 import { cut, EDGE, reg, rod } from './base';
 import { collar, haft } from './field';
+import { filed } from '../parts/worlds';
 
 // Arms: what blows are struck and shots are fired with. Each is a generic archetype of its kind.
 
@@ -20,7 +21,7 @@ reg({
   label: 'Sword',
   about: 'A straight one-handed sword with a cross guard: the hilt in the fist, 73 cm of blade out past the thumb, its edges to the grip\'s +Z and -Z. `Attack`, `Slash`, `Stab`.',
   kind: 'weapon',
-  ages: ['ancient', 'historic', 'wasteland'],
+  ...filed('ancient medieval renaissance wasteland'),
   channels: { blade: { label: 'Blade', color: '#c3cace', kind: 'metal' }, fuller: { label: 'Fuller', color: '#7d868c', kind: 'metal' }, hilt: { label: 'Guard & pommel', color: '#a8873f', kind: 'metal' }, grip: { label: 'Grip', color: '#4a2f22', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -65,7 +66,7 @@ reg({
   label: 'Maul',
   about: 'A two-handed war maul: a long haft with an iron-bound block of a head 82 cm out past the thumb, its faces to the grip\'s +Z and -Z. The other hand is on the haft beside the fist. `Smash`.',
   kind: 'weapon',
-  ages: ['historic', 'wasteland'],
+  ...filed('medieval renaissance wasteland'),
   channels: { handle: { label: 'Haft', color: '#8a6238', kind: 'plastic' }, head: { label: 'Head', color: '#565b61', kind: 'metal' }, trim: { label: 'Bands & faces', color: '#9aa1a6', kind: 'metal' }, grip: { label: 'Binding', color: '#3f2c20', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -91,7 +92,7 @@ reg({
   label: 'Pistol',
   about: 'A self-loading pistol: the grip in the fist, the slide over it with its muzzle 16 cm ahead of the knuckles (+Z), sights on top. The other hand closes over the fist. `AimPistol`, `FirePistol`.',
   kind: 'weapon',
-  ages: ['modern', 'wasteland', 'scifi'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Slide', color: '#2f3237', kind: 'metal' }, frame: { label: 'Frame', color: '#3d4148', kind: 'metal' }, grip: { label: 'Grip plates', color: '#5a3d28', kind: 'plastic' } },
   grip: 'handle',
   thick: [0.029, 0.042],
@@ -125,7 +126,7 @@ reg({
   label: 'Rifle',
   about: 'A self-loading rifle with a box magazine and a wooden stock: the pistol grip in the fist, the stock back to the shoulder (-Z), the muzzle 74 cm ahead of the knuckles; the other hand under the fore-end. `AimRifle`, `FireRifle`, `Reload`.',
   kind: 'weapon',
-  ages: ['modern', 'wasteland'],
+  ...filed('modern wasteland'),
   channels: { main: { label: 'Action & barrel', color: '#2f3237', kind: 'metal' }, wood: { label: 'Stock & fore-end', color: '#7a5230', kind: 'plastic' }, trim: { label: 'Magazine & sights', color: '#4a4f56', kind: 'metal' } },
   grip: 'handle',
   thick: [0.027, 0.04],
@@ -172,7 +173,7 @@ reg({
   label: 'Mace',
   about: 'A flanged mace: an iron head of six flanges 46 cm out past the thumb on a banded wooden haft, a lanyard ring at its butt. `Attack` (preferred).',
   kind: 'weapon',
-  ages: ['ancient', 'historic'],
+  ...filed('ancient medieval renaissance'),
   channels: { handle: { label: 'Haft', color: '#6e4a2a', kind: 'plastic' }, head: { label: 'Head', color: '#565b61', kind: 'metal' }, trim: { label: 'Bands', color: '#9aa1a6', kind: 'metal' }, grip: { label: 'Grip', color: '#3f2c20', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -193,7 +194,7 @@ reg({
   label: 'Truncheon',
   about: 'A turned wooden truncheon of 42 cm with a ribbed grip and a wrist cord. `Attack` (preferred).',
   kind: 'weapon',
-  ages: ['historic', 'modern', 'wasteland'],
+  ...filed('steam-modern wasteland'),
   channels: { main: { label: 'Stick', color: '#3a2a22', kind: 'plastic' }, grip: { label: 'Grip & cord', color: '#1f1814', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand }) {
@@ -210,7 +211,7 @@ reg({
   label: 'Dagger',
   about: 'A double-edged dagger with a short cross: 24 cm of blade out past the thumb, its edges to the grip\'s +Z and -Z. `Stab`, `Slash`, `Attack` (preferred).',
   kind: 'weapon',
-  ages: ['ancient', 'historic', 'wasteland'],
+  ...filed('ancient medieval-sail wasteland'),
   channels: { blade: { label: 'Blade', color: '#c3cace', kind: 'metal' }, hilt: { label: 'Guard & pommel', color: '#8d9399', kind: 'metal' }, grip: { label: 'Grip', color: '#3f2c20', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -228,7 +229,7 @@ reg({
   label: 'Sabre',
   about: 'A curved single-edged sabre with a knuckle bow: 78 cm of blade out past the thumb, its edge to the grip\'s +Z, its point swept back. `Slash`, `Attack`, `Stab` (preferred).',
   kind: 'weapon',
-  ages: ['historic'],
+  ...filed('sail-machine'),
   channels: { blade: { label: 'Blade', color: '#c3cace', kind: 'metal' }, hilt: { label: 'Guard', color: '#b79a54', kind: 'metal' }, grip: { label: 'Grip', color: '#241a15', kind: 'leather' } },
   grip: 'handle',
   thick: 0.03,
@@ -249,7 +250,7 @@ reg({
   label: 'Machete',
   about: 'A broad machete, heavy towards its tip: 47 cm of blade out past the thumb, its edge to the grip\'s +Z. For brush, and for a fight. `Slash`, `Attack` (preferred).',
   kind: 'weapon',
-  ages: ['modern', 'wasteland'],
+  ...filed('modern wasteland'),
   channels: { blade: { label: 'Blade', color: '#8d9399', kind: 'metal' }, edge: { label: 'Edge', color: '#c9d0d4', kind: 'metal' }, grip: { label: 'Grip', color: '#2b2e33', kind: 'plastic' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -267,7 +268,7 @@ reg({
   label: 'Greatsword',
   about: 'A two-handed sword: a long grip for both fists, a wide cross, 1.05 m of blade out past the thumb with its edges to the grip\'s +Z and -Z. `GreatSlash`, `Smash` (preferred).',
   kind: 'weapon',
-  ages: ['historic'],
+  ...filed('medieval renaissance europe'),
   channels: { blade: { label: 'Blade', color: '#c3cace', kind: 'metal' }, fuller: { label: 'Fuller', color: '#7d868c', kind: 'metal' }, hilt: { label: 'Guard & pommel', color: '#8d9399', kind: 'metal' }, grip: { label: 'Grip', color: '#4a2f22', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -289,7 +290,7 @@ reg({
   label: 'Great axe',
   about: 'A two-handed war axe: one broad crescent blade 78 cm out past the thumb, its edge to the grip\'s +Z, a spike behind it and langets down the haft. `Smash` (preferred).',
   kind: 'weapon',
-  ages: ['historic', 'wasteland'],
+  ...filed('medieval europe norse | wasteland'),
   channels: { handle: { label: 'Haft', color: '#6e4a2a', kind: 'plastic' }, head: { label: 'Head', color: '#565b61', kind: 'metal' }, edge: { label: 'Edge', color: '#c9d0d4', kind: 'metal' }, grip: { label: 'Binding', color: '#3f2c20', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -308,7 +309,7 @@ reg({
   label: 'Bat',
   about: 'A turned wooden bat of 80 cm, thick towards its end, with a taped grip and a knob: swung with both hands. `Bat`, `Smash` (preferred), `Attack`.',
   kind: 'weapon',
-  ages: ['modern', 'wasteland'],
+  ...filed('modern wasteland'),
   channels: { main: { label: 'Wood', color: '#c9a56a', kind: 'plastic' }, grip: { label: 'Tape', color: '#2b2e33', kind: 'felt' }, trim: { label: 'Ring & nails', color: '#8d9399', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -327,7 +328,7 @@ reg({
   label: 'Spear',
   about: 'A spear 2.2 m long: an ash shaft held a third of the way up, a leaf blade on a socket 1.5 m out past the thumb, an iron shoe on its butt. `SpearThrust` (preferred), `Stab`.',
   kind: 'weapon',
-  ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
+  ...filed('prehistoric ancient medieval renaissance wasteland'),
   channels: { handle: { label: 'Shaft', color: '#8a6b47', kind: 'plastic' }, blade: { label: 'Blade', color: '#c3cace', kind: 'metal' }, trim: { label: 'Socket & shoe', color: '#6f767c', kind: 'metal' }, grip: { label: 'Binding', color: '#4a2f22', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -349,7 +350,7 @@ reg({
   label: 'Hide shield',
   about: 'A tall oval shield of stiff hide, 1 m high and 47 cm across, in the beast\'s own patches: a stick down its back through two loops, held in the fist, its top standing out over the rim with a tuft of fur (gone from `ragged`), and two rows of lighter strips laced down the middle. `ShieldGuard`, `ShieldBlock`, `ShieldBash`.',
   kind: 'weapon',
-  ages: ['prehistoric', 'ancient', 'historic'],
+  ...filed('prehistoric ancient | medieval-steam africa southseas'),
   channels: { main: { label: 'Hide', color: '#d9cdb4', kind: 'leather' }, paint: { label: 'Patches', color: '#3f2a1e', kind: 'leather' }, trim: { label: 'Laced strips', color: '#8a5a38', kind: 'leather' }, handle: { label: 'Stick', color: '#6b4a2e', kind: 'plastic' }, fur: { label: 'Tuft', color: '#2a2019', kind: 'fur' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -374,7 +375,7 @@ reg({
   label: 'Road-sign shield',
   about: 'An eight-sided road sign off its post, 60 cm across, carried as a shield: painted sheet with a pale border and a blank bar where the word was, a length of pipe bolted across its back for the fist. Scraped to the metal from `ragged`, holed at `torn`. `ShieldGuard`, `ShieldBlock`, `ShieldBash`.',
   kind: 'weapon',
-  ages: ['wasteland', 'modern'],
+  ...filed('modern wasteland'),
   channels: { main: { label: 'Paint', color: '#b5382e', kind: 'metal' }, border: { label: 'Border & bar', color: '#e6e2d8', kind: 'metal' }, back: { label: 'Bare metal & bolts', color: '#8a8d90', kind: 'metal' }, grip: { label: 'Pipe & tape', color: '#2b2d30', kind: 'rubber' } },
   grip: 'handle',
   thick: 0.026,
@@ -403,7 +404,7 @@ reg({
   label: 'Stabbing spear',
   about: 'A short spear for one hand, 1.2 m long: a stout shaft held at its middle and a long broad blade a third of its length, bound on with hide (the point blunted from `ragged`). Kept in the fist and thrust, not thrown. `Stab`, beside a shield in `ShieldGuard`.',
   kind: 'weapon',
-  ages: ['prehistoric', 'ancient', 'historic'],
+  ...filed('prehistoric ancient | medieval-steam africa'),
   channels: { handle: { label: 'Shaft', color: '#7a5636', kind: 'plastic' }, blade: { label: 'Blade', color: '#aeb4b6', kind: 'metal' }, grip: { label: 'Binding', color: '#3f2a1e', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -421,7 +422,7 @@ reg({
   label: 'Quarterstaff',
   about: 'A quarterstaff 1.9 m long, shod with iron at both ends and bound where the hands go, held a third of the way up. `StaffStrike`, `SpearThrust`.',
   kind: 'weapon',
-  ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
+  ...filed('prehistoric ancient medieval-steam wasteland'),
   channels: { handle: { label: 'Staff', color: '#7a5a38', kind: 'plastic' }, trim: { label: 'Shoes', color: '#6f767c', kind: 'metal' }, grip: { label: 'Binding', color: '#4a2f22', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -438,7 +439,7 @@ reg({
   label: 'Round shield',
   about: 'A round shield of planks 76 cm across, rimmed in hide with an iron boss, painted in quarters: held by the bar behind the boss, the board before the back of the hand (+Z). `ShieldGuard` (preferred), `ShieldBlock`.',
   kind: 'weapon',
-  ages: ['ancient', 'historic', 'wasteland'],
+  ...filed('ancient wasteland | medieval europe norse'),
   channels: { main: { label: 'Board', color: '#8a6b47', kind: 'plastic' }, paint: { label: 'Quarters', color: '#9c3b2e', kind: 'plastic' }, trim: { label: 'Rim', color: '#4a3020', kind: 'leather' }, metal: { label: 'Boss & bar', color: '#8d9499', kind: 'metal' }, handle: { label: 'Grip', color: '#3f2c20', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -465,7 +466,7 @@ reg({
   label: 'Curved long sword',
   about: 'A long single-edged sword with a gentle curve, a small round guard and a grip long enough for two hands, bound in crossed cord: the hilt in the fist, 72 cm of blade out past the thumb, its edge to the grip\'s +Z. `Attack`, `Slash`, `Stab`.',
   kind: 'weapon',
-  ages: ['historic'],
+  ...filed('medieval-steam eastasia'),
   channels: { blade: { label: 'Blade', color: '#cfd5d8', kind: 'metal' }, fuller: { label: 'Temper line', color: '#9aa3a8', kind: 'metal' }, hilt: { label: 'Guard & cap', color: '#3a3326', kind: 'metal' }, grip: { label: 'Grip binding', color: '#23262e', kind: 'cloth' }, trim: { label: 'Grip under the cord', color: '#e6e1d2', kind: 'plastic' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -487,7 +488,7 @@ reg({
   label: 'Rapier',
   about: 'A long thin thrusting sword with a cup over the hand, two long quillons and a knuckle bow: the hilt in the fist, 95 cm of blade out past the thumb. `Stab` (preferred), `Attack`, `Slash`.',
   kind: 'weapon',
-  ages: ['historic'],
+  ...filed('renaissance sail europe'),
   channels: { blade: { label: 'Blade', color: '#c9cfd3', kind: 'metal' }, hilt: { label: 'Cup, bow & pommel', color: '#b8923f', kind: 'metal' }, grip: { label: 'Grip', color: '#2e2018', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -509,7 +510,7 @@ reg({
   label: 'War hammer',
   about: 'A horseman\'s hammer: a small square iron face with a long beak behind it and a spike on top, 50 cm out past the thumb on a haft plated with iron strips. `Attack` (preferred).',
   kind: 'weapon',
-  ages: ['historic'],
+  ...filed('medieval renaissance europe'),
   channels: { handle: { label: 'Haft', color: '#5a3d28', kind: 'plastic' }, head: { label: 'Head', color: '#565b61', kind: 'metal' }, trim: { label: 'Strips & bands', color: '#9aa1a6', kind: 'metal' }, grip: { label: 'Grip', color: '#2e2018', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -532,7 +533,7 @@ reg({
   label: 'Halberd',
   about: 'A halberd 2.3 m long: an axe blade, a hook behind it and a long spike above, on a shaft plated with iron strips and held a third of the way up as the `spear` is. `SpearThrust` (preferred), `Stab`.',
   kind: 'weapon',
-  ages: ['historic'],
+  ...filed('medieval renaissance europe'),
   channels: { handle: { label: 'Shaft', color: '#6e4a2a', kind: 'plastic' }, blade: { label: 'Head', color: '#c3cace', kind: 'metal' }, trim: { label: 'Strips & shoe', color: '#6f767c', kind: 'metal' }, grip: { label: 'Binding', color: '#4a2f22', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -554,7 +555,7 @@ reg({
   label: 'Cutlass',
   about: 'A short heavy sea sword: 58 cm of broad blade out past the thumb, a little curved, its edge to the grip\'s +Z, and a solid shell of a guard round the fist. A sailor, a pirate, a boarding party. `Slash`, `Attack`, `Stab` (preferred).',
   kind: 'weapon',
-  ages: ['historic'],
+  ...filed('sail steam europe'),
   channels: { blade: { label: 'Blade', color: '#bfc6ca', kind: 'metal' }, hilt: { label: 'Shell guard', color: '#3a3d42', kind: 'metal' }, grip: { label: 'Grip', color: '#4a3020', kind: 'leather' } },
   grip: 'handle',
   thick: 0.03,
@@ -576,7 +577,7 @@ reg({
   label: 'Scimitar',
   about: 'A long deeply curved sabre of the east: 80 cm of blade out past the thumb, narrow at the cross and broadening towards a clipped point, its edge to the grip\'s +Z, a straight cross and a hooked pommel. `Slash`, `Attack` (preferred).',
   kind: 'weapon',
-  ages: ['historic'],
+  ...filed('medieval-steam mideast southasia'),
   channels: { blade: { label: 'Blade', color: '#c9d0d3', kind: 'metal' }, hilt: { label: 'Cross & pommel', color: '#c9a44a', kind: 'metal' }, grip: { label: 'Grip', color: '#2a1e3a', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -610,7 +611,7 @@ reg({
   label: 'Arc blade',
   about: 'A cutting arc carried in a frame: a dark alloy spine 62 cm out past the thumb with an emitter at its root and one at its tip, and a blade of light strung between them along the edge, to the grip\'s +Z. The light is a mesh of its own (`arcblade_glow`): hide it for one that is off. `Slash`, `Attack`, `Stab` (preferred).',
   kind: 'weapon',
-  ages: ['scifi'],
+  ...filed('scifi'),
   channels: { main: { label: 'Spine', color: '#2b2f36', kind: 'metal' }, trim: { label: 'Emitters & guard', color: '#8f979c', kind: 'metal' }, grip: { label: 'Grip', color: '#1b1d21', kind: 'plastic' }, glow: { label: 'Arc', color: '#7df0ff', kind: 'glow' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -633,7 +634,7 @@ reg({
   label: 'Shock baton',
   about: 'A guard\'s baton of 50 cm with a ribbed grip and a hand stop, its striking end ringed with three contact bands and two prongs, lit while it is charged (`shockbaton_glow`, a mesh of its own). `Attack` (preferred).',
   kind: 'weapon',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Stick', color: '#22252a', kind: 'plastic' }, grip: { label: 'Grip', color: '#15171a', kind: 'plastic' }, trim: { label: 'Contacts', color: '#9aa1a6', kind: 'metal' }, glow: { label: 'Charge', color: '#8ad8ff', kind: 'glow' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -653,7 +654,7 @@ reg({
   label: 'Riot shield',
   about: 'A tall shield of clear polymer, 95 cm by 54, bowed round the body, in a dark frame with a plain band across it: held by the bar behind its middle, the sheet before the back of the hand (+Z). Crazed from `ragged`, a corner broken off at `torn`. `ShieldGuard`, `ShieldBlock`.',
   kind: 'weapon',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Sheet', color: '#9fb6c4', kind: 'glass' }, trim: { label: 'Frame & cracks', color: '#23262b', kind: 'plastic' }, paint: { label: 'Band', color: '#e6e1d2', kind: 'plastic' }, metal: { label: 'Bar & bolts', color: '#8d9499', kind: 'metal' }, handle: { label: 'Grip', color: '#23262b', kind: 'rubber' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {

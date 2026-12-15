@@ -5,6 +5,7 @@ import { ball, box, lathe } from '../core/prims';
 import { curve } from '../anim/pose';
 import { Ctx, registerPart } from './types';
 import { curtain, fromFront, hairOffsetAt, maxHairAt, noseAt, onHead, stand } from './hair';
+import { filed } from './worlds';
 
 export const FRONT = 90 * DEG;
 export const BACK = 270 * DEG;
@@ -144,6 +145,7 @@ export function rivets(c: Ctx, channel: string, n: number, at: (i: number) => [n
 registerPart({
   id: 'cap',
   slot: 'hat',
+  ...filed('modern wasteland'),
   label: 'Baseball cap',
   channels: {
     main: { label: 'Crown', color: '#27405e', kind: 'cloth' },
@@ -205,6 +207,7 @@ registerPart({
 registerPart({
   id: 'beanie',
   slot: 'hat',
+  ...filed('modern scifi wasteland'),
   label: 'Beanie',
   channels: { main: { label: 'Knit', color: '#3d4347', kind: 'knit' }, cuff: { label: 'Cuff', color: '#353a3e', kind: 'knit' } },
   hat: { hair: 'tuck', line: 0.68 },
@@ -239,6 +242,7 @@ registerPart({
 registerPart({
   id: 'beret',
   slot: 'hat',
+  ...filed('machine europe | modern'),
   label: 'Beret',
   channels: { main: { label: 'Wool felt', color: '#5a1f28', kind: 'felt' }, band: { label: 'Binding', color: '#1c1a19', kind: 'leather' } },
   hat: { hair: 'tuck', line: 0.71 },
@@ -268,6 +272,7 @@ registerPart({
 registerPart({
   id: 'tophat',
   slot: 'hat',
+  ...filed('steam machine europe | modern'),
   label: 'Top hat',
   channels: { main: { label: 'Silk plush', color: '#17181c', kind: 'felt' }, band: { label: 'Band & binding', color: '#6b2a34', kind: 'cloth' } },
   hat: { hair: 'tuck' },
@@ -332,6 +337,7 @@ registerPart({
 registerPart({
   id: 'cowboy',
   slot: 'hat',
+  ...filed('steam machine frontier | modern wasteland'),
   label: 'Cowboy hat',
   channels: { main: { label: 'Felt', color: '#7a6048', kind: 'felt' }, band: { label: 'Hat band', color: '#2e211b', kind: 'leather' }, buckle: { label: 'Buckle', color: '#b9b4a8', kind: 'metal' } },
   hat: { hair: 'tuck' },
@@ -382,6 +388,7 @@ registerPart({
 registerPart({
   id: 'wizard',
   slot: 'hat',
+  ...filed('medieval renaissance fantasy'),
   label: 'Wizard hat',
   channels: { main: { label: 'Felt', color: '#2c2a4a', kind: 'felt' }, band: { label: 'Band', color: '#3a2a20', kind: 'leather' }, buckle: { label: 'Buckle', color: '#b89a55', kind: 'metal' } },
   hat: { hair: 'tuck' },
@@ -443,6 +450,7 @@ registerPart({
 registerPart({
   id: 'straw',
   slot: 'hat',
+  ...filed('ancient medieval-modern wasteland'),
   label: 'Straw hat',
   channels: { main: { label: 'Straw', color: '#d8bd7c', kind: 'straw' }, band: { label: 'Ribbon', color: '#2a2a30', kind: 'cloth' } },
   hat: { hair: 'tuck' },
@@ -483,6 +491,7 @@ registerPart({
 registerPart({
   id: 'campaignhat',
   slot: 'hat',
+  ...filed('steam machine frontier europe | modern'),
   label: 'Campaign hat',
   about: 'A stiff felt hat with a dead flat brim and a tall crown pinched in four dents to a peak, a leather band round it with a buckle in front: a park ranger, a drill sergeant, a mounted constable, a scout leader.',
   walks: ['guard', 'traveller'],
@@ -510,6 +519,7 @@ registerPart({
 registerPart({
   id: 'flyingcap',
   slot: 'hat',
+  ...filed('machine modern wasteland'),
   label: 'Flying helmet',
   about: 'A leather flying helmet: close over the skull in four panels with a seam down the middle, flaps down over the ears, and a strap under the chin with a buckle at one cheek. An aviator in an open cockpit, a racing driver, a motorcycle despatch rider.',
   walks: ['traveller', 'guard'],
@@ -546,6 +556,7 @@ registerPart({
 registerPart({
   id: 'crown',
   slot: 'hat',
+  ...filed('ancient medieval-sail'),
   label: 'Crown',
   channels: {
     main: { label: 'Gold', color: '#c9a544', kind: 'metal' },
@@ -595,6 +606,7 @@ registerPart({
 registerPart({
   id: 'knight',
   slot: 'hat',
+  ...filed('medieval renaissance europe'),
   label: 'Knight helm',
   tags: ['closed'],
   channels: { main: { label: 'Steel', color: '#9aa1aa', kind: 'metal' }, trim: { label: 'Brass trim', color: '#a8873f', kind: 'metal' }, plume: { label: 'Plume', color: '#8e1f28', kind: 'fur' } },
@@ -654,6 +666,7 @@ registerPart({
 registerPart({
   id: 'viking',
   slot: 'hat',
+  ...filed('medieval norse'),
   label: 'Viking helmet',
   channels: { main: { label: 'Iron', color: '#7d848b', kind: 'metal' }, trim: { label: 'Bands', color: '#8e7a4d', kind: 'metal' }, horn: { label: 'Horns', color: '#d8cdb4', kind: 'plastic' } },
   hat: { hair: 'tuck', line: 0.7 },
@@ -692,6 +705,7 @@ registerPart({
 registerPart({
   id: 'headband',
   slot: 'hat',
+  ...filed('modern wasteland'),
   label: 'Headband',
   channels: { main: { label: 'Cloth', color: '#8e1f28', kind: 'cloth' } },
   hat: { hair: 'keep' },
@@ -717,6 +731,7 @@ registerPart({
 registerPart({
   id: 'party',
   slot: 'hat',
+  ...filed('modern'),
   label: 'Party hat',
   channels: { main: { label: 'Cone', color: '#2f7fa8', kind: 'plastic' }, trim: { label: 'Foil trim', color: '#c9a544', kind: 'metal' }, strap: { label: 'Elastic', color: '#e8e6e0', kind: 'rubber' } },
   hat: { hair: 'keep' },
@@ -752,6 +767,7 @@ registerPart({
 registerPart({
   id: 'catears',
   slot: 'hat',
+  ...filed('modern'),
   label: 'Cat ears',
   channels: { main: { label: 'Fur', color: '#1f1f24', kind: 'fur' }, inner: { label: 'Inner ear', color: '#c98b96', kind: 'cloth' }, band: { label: 'Headband', color: '#141416', kind: 'plastic' } },
   hat: { hair: 'keep' },
@@ -788,6 +804,7 @@ registerPart({
 registerPart({
   id: 'goggles',
   slot: 'hat',
+  ...filed('steam machine scifi wasteland'),
   label: 'Goggles, pushed up',
   channels: {
     main: { label: 'Frames', color: '#8c8f94', kind: 'metal' },

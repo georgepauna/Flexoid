@@ -6,9 +6,10 @@ import { CarryId, ITEM } from './carry';
 import { bareNails } from './materials';
 import { CLASHES, findClashes } from './parts/clash';
 import { getPart, listParts, MatKind, PartDef, SLOT_ABOUT, SLOT_LABELS, SlotId, SLOTS, Theme, THEME_LABELS, THEMES, Walk, WALK_ABOUT, WALK_LABELS, WALKS } from './parts/types';
+import { Among, asked, belongs, Culture, CULTURE_ABOUT, CULTURE_LABELS, CULTURES, culturesIn, Era, ERA_ABOUT, ERA_LABELS, ERAS, erasIn, Genre, GENRE_ABOUT, GENRE_LABELS, GENRES, genresIn, labelOf, WORLD_IDS, WorldId, WORLDS } from './parts/worlds';
 import { AGE_ABOUT, AGES, BUILD_ABOUT, BUILDS, FEATURES, FEATURES_ABOUT, FRAME_ABOUT, FRAMES, Person } from './person';
 import { EVERYDAY_PRESETS } from './parts/everyday';
-import { PRESET_GROUPS } from './presets';
+import { presetGroupsIn } from './presets';
 import './parts/all';
 
 // ---- the catalogue as plain data ---------------------------------------------------
@@ -18,6 +19,11 @@ export interface CataloguePart {
   label: string;
   /** What it looks like and who would wear it. */
   about: string;
+  /** When it belongs (every era, for a part that goes anywhere), whose dress it is (none: anyone's) and the kind of story it is only found in (none: any). */
+  eras: Era[];
+  cultures: Culture[];
+  genres: Genre[];
+  /** The six themes its eras come to. */
   themes: Theme[];
   /** The walks of life it suits; empty: nobody wears it by chance. */
   walks: Walk[];
@@ -40,11 +46,18 @@ export interface ClashSide {
 }
 
 export interface Catalogue {
-  /** The world this catalogue is narrowed to, or null for everything. */
+  /** The theme this catalogue is narrowed to, or null: for everything, or for a world or an era asked by name (`among` says which). */
   theme: Theme | null;
+  /** What it is narrowed to, in words: 'Everything', a theme's or a world's label, or the eras and cultures asked. */
+  among: string;
   /** How to write a config, in a few sentences. */
   how: string[];
   themes: { id: Theme; label: string }[];
+  /** When, where and in what kind of story a part belongs, and the worlds that name a few of them together. `standing` worlds dress a whole person from their own wardrobe; the others borrow most of it from what anyone wears. */
+  eras: { id: Era; label: string; about: string }[];
+  cultures: { id: Culture; label: string; about: string }[];
+  genres: { id: Genre; label: string; about: string }[];
+  worlds: { id: WorldId; label: string; eras: Era[]; cultures: Culture[]; genres: Genre[]; parts: number; own: number; standing: boolean }[];
   walks: { id: Walk; label: string; about: string }[];
   /** Who the character is, in four words: each sets where the body sliders (and for age, face lines and hair) start. */
   person: { key: keyof Person; about: string; default: string; options: { id: string; about: string }[] }[];
@@ -59,7 +72,7 @@ export interface Catalogue {
   /** Parts that cannot be worn together: any id of `a` with any id of `b`; `drops` names the slot that gives way. */
   clashes: { a: ClashSide; b: ClashSide; drops: SlotId; why: string }[];
   /** Ready-made characters, as worked examples: `PRESETS[name]` is the config. */
-  presets: { name: string; theme: Theme; walk?: Walk; about?: string }[];
+  presets: { name: string; world: WorldId; theme: Theme; walk?: Walk; about?: string }[];
 }
 
 const MISSING_ABOUT: Catalogue['missing'] = [
@@ -99,6 +112,9 @@ const describePart = (p: PartDef): CataloguePart => ({
   id: p.id,
   label: p.label,
   about: p.about ?? p.label + '.',
+  eras: [...(erasIn(p) ?? ERAS)],
+  cultures: [...(culturesIn(p) ?? [])],
+  genres: [...(genresIn(p) ?? [])],
   themes: p.themes ? [...p.themes] : [...THEMES],
   walks: p.walks ? [...p.walks] : [...WALKS],
   ...(p.frame ? { frame: p.frame } : {}),
@@ -108,21 +124,37 @@ const describePart = (p: PartDef): CataloguePart => ({
   channels: Object.fromEntries(Object.entries(p.channels).map(([k, c]) => [k, { label: c.label, color: c.color, kind: c.kind ?? 'cloth' }])),
 });
 
-const clashSide = ([slot, tag]: [SlotId, string?], theme?: Theme | null): ClashSide => ({
+const clashSide = ([slot, tag]: [SlotId, string?], theme?: Among): ClashSide => ({
   slot,
   ...(tag ? { tag } : {}),
   ids: listParts(slot, theme).filter((p) => !tag || p.tags?.includes(tag)).map((p) => p.id),
 });
 
 /**
+ * What a world holds: the parts filed in it (those that go anywhere are not counted), how many of them are its own
+ * (they name one of its cultures or genres; for a world of an era alone, all of them), and whether it stands: its own
+ * wardrobe has something for the body and for the legs, the head or the feet, a dozen pieces in all, so its people do
+ * not look like the people of the world next door.
+ */
+export function worldHolds(id: WorldId): { parts: number; own: number; standing: boolean } {
+  const w = WORLDS[id];
+  const named: readonly string[] = [...w.cultures, ...w.genres];
+  const all = SLOTS.flatMap((s) => listParts(s, { world: id })).filter((p) => erasIn(p) || culturesIn(p) || genresIn(p));
+  const own = named.length ? all.filter((p) => [...(culturesIn(p) ?? []), ...(genresIn(p) ?? [])].some((x) => named.includes(x))) : all;
+  const has = (...slots: SlotId[]) => own.some((p) => slots.includes(p.slot));
+  return { parts: all.length, own: own.length, standing: own.length >= 12 && has('top') && has('bottom', 'hat', 'boots') };
+}
+
+/**
  * Everything a character can be made of, as plain JSON: the slots and their parts (with a sentence each on
  * what the part looks like and who would wear it), the body sliders, face options, palette and wear levels.
- * Pass a theme for one kind of world. Made to be handed to a language model, or to any tool that picks parts
- * without seeing them.
+ * Pass a theme for one kind of world, or a world, an era, a culture (`{ world: 'norse' }`, `{ era: 'sail', culture: 'europe' }`).
+ * Made to be handed to a language model, or to any tool that picks parts without seeing them.
  */
-export function describeCatalogue(theme?: Theme | null): Catalogue {
+export function describeCatalogue(theme?: Among): Catalogue {
   return {
-    theme: theme ?? null,
+    theme: typeof theme === 'string' ? theme : null,
+    among: labelOf(theme),
     how: [
       'A character is a FlexoidConfig: { age, build, frame, body, colors, face, parts, condition }. Every section and every key in it is optional.',
       'age, build, frame and features say who it is in four words, and set the body, the shape and the lines of the face and (for an elder) grey hair to match. Left out, the body is the adult comic-book hero with even features: for ordinary people say build "average", "slight" or "heavy", and give each a kind of face of their own.',
@@ -135,8 +167,13 @@ export function describeCatalogue(theme?: Theme | null): Catalogue {
       'A place that keeps "item" is a pocket, a pouch or a bag: empty, for a small thing of the game\'s own (a phone, a purse, a tool) that the pocket clips take out and put back. Such a part stays as it is on a left-hander; { id, mirror: true } wears it the other way round.',
       'missing: { leg: "L" } or { hand: "R" } (or both) takes a leg or a hand away: the body and the clothes end at a closed stump. The slots falseleg and falsehand are what is worn there instead (empty: a bare stump), and aid is a crutch or a cane; nobody has any of this unless the config says so.',
       'validateConfig(config, theme) repairs a config and lists what it changed; configSchema(theme) is a JSON Schema for answers.',
+      'Where a theme is taken, a world can be given instead ({ world: "norse" }), or an era, a culture and genres apart ({ era: "sail", culture: "europe" }). A part with no culture is worn by anyone; a part with a genre is offered only where that genre is asked for.',
     ],
     themes: THEMES.map((id) => ({ id, label: THEME_LABELS[id] })),
+    eras: ERAS.map((id) => ({ id, label: ERA_LABELS[id], about: ERA_ABOUT[id] })),
+    cultures: CULTURES.map((id) => ({ id, label: CULTURE_LABELS[id], about: CULTURE_ABOUT[id] })),
+    genres: GENRES.map((id) => ({ id, label: GENRE_LABELS[id], about: GENRE_ABOUT[id] })),
+    worlds: WORLD_IDS.map((id) => ({ id, label: WORLDS[id].label, eras: [...WORLDS[id].eras], cultures: [...WORLDS[id].cultures], genres: [...WORLDS[id].genres], ...worldHolds(id) })),
     walks: WALKS.map((id) => ({ id, label: WALK_LABELS[id], about: WALK_ABOUT[id] })),
     person: PERSON.map((w) => ({ key: w.key, about: w.about, default: w.default, options: w.options.map((id) => ({ id, about: w.each[id] })) })),
     slots: SLOTS.map((id) => ({ id, label: SLOT_LABELS[id], about: SLOT_ABOUT[id], parts: listParts(id, theme).map(describePart) })),
@@ -153,10 +190,10 @@ export function describeCatalogue(theme?: Theme | null): Catalogue {
     conditions: CONDITIONS.map((id) => ({ id, about: CONDITION_ABOUT[id] })),
     missing: MISSING_ABOUT,
     clashes: CLASHES.map((c) => ({ a: clashSide(c.a, theme), b: clashSide(c.b, theme), drops: c[c.drop][0], why: c.why })).filter((c) => c.a.ids.length && c.b.ids.length),
-    presets: PRESET_GROUPS.filter((g) => !theme || g.theme === theme).flatMap((g) =>
+    presets: presetGroupsIn(theme).flatMap((g) =>
       g.names.map((name) => {
         const e = EVERYDAY_PRESETS[name];
-        return e ? { name, theme: g.theme, walk: e.walk, about: e.about } : { name, theme: g.theme };
+        return e ? { name, world: g.world, theme: g.theme, walk: e.walk, about: e.about } : { name, world: g.world, theme: g.theme };
       }),
     ),
   };
@@ -167,10 +204,11 @@ export function describeCatalogue(theme?: Theme | null): Catalogue {
  * part ("id: what it is. [who wears it] {colour channels}"), then the sliders, the face, the palette, wear
  * and what cannot be worn together.
  */
-export function catalogueText(theme?: Theme | null): string {
+export function catalogueText(theme?: Among): string {
   const cat = describeCatalogue(theme);
   const out: string[] = [];
-  out.push(`# Flexoid wardrobe${theme ? ': ' + THEME_LABELS[theme] : ''}`, '', ...cat.how, '');
+  out.push(`# Flexoid wardrobe${asked(theme) ? ': ' + cat.among : ''}`, '', ...cat.how, '');
+  out.push('## Worlds', 'id: label (eras; cultures; genres). Starred: it dresses a whole person from a wardrobe of its own.', ...cat.worlds.map((w) => `- ${w.id}${w.standing ? '*' : ''}: ${w.label} (${[w.eras.join(', '), w.cultures.join(', '), w.genres.join(', ')].filter(Boolean).join('; ')})`), '');
   out.push('## Walks of life', 'In [brackets] after a part: who would wear it. No brackets: anyone.', ...cat.walks.map((w) => `- ${w.id}: ${w.about}`), '');
   out.push('## Who');
   for (const w of cat.person) out.push(`${w.key} (default ${w.default}): ${w.about}`, ...w.options.map((o) => `- ${o.id}: ${o.about}`));
@@ -244,7 +282,7 @@ const choice = (options: readonly string[], description: string): Schema => ({ t
  * With `parts: 'list'` what is worn is a list of pieces and an empty slot is one that is not named.
  * Pass whatever comes back through `validateConfig`, which clamps, clears the "none" and "", takes either form and reports.
  */
-export function configSchema(theme?: Theme | null, opts: SchemaOptions = {}): Schema {
+export function configSchema(theme?: Among, opts: SchemaOptions = {}): Schema {
   const colors = opts.colors ?? 'main';
   const sliders = BODY_PARAMS.filter((p) => opts.sliders?.includes(p.key));
   const slot = (id: SlotId): Schema => {
@@ -288,7 +326,7 @@ export function configSchema(theme?: Theme | null, opts: SchemaOptions = {}): Sc
       ...(opts.limbs ? { missing: obj(Object.fromEntries(MISSING_ABOUT.map((m) => [m.key, choice(m.default ? m.options : ['none', ...m.options], m.about)])), 'A limb that is not there; "none" for a leg or a hand that is.') } : {}),
       condition: choice(CONDITIONS, 'How used the whole outfit is. ' + CONDITIONS.map((c) => `${c}: ${CONDITION_ABOUT[c]}`).join(' ')),
     },
-    `A Flexoid character${theme ? ` for a ${THEME_LABELS[theme].toLowerCase()} world` : ''}.`,
+    `A Flexoid character${asked(theme) ? ` for a ${labelOf(theme).toLowerCase()} world` : ''}.`,
   );
 }
 
@@ -324,7 +362,7 @@ function hexOf(v: unknown): string | null {
  * `parts` may be a list of `{ slot, id, … }` as well (`configSchema`'s 'list' form): what comes back has it by slot, and
  * an entry whose id is no part of the slot it names goes to the one slot that has such a part.
  */
-export function validateConfig(input: unknown, theme?: Theme | null): { config: FlexoidConfig; changes: ConfigChange[] } {
+export function validateConfig(input: unknown, theme?: Among): { config: FlexoidConfig; changes: ConfigChange[] } {
   const changes: ConfigChange[] = [];
   const note = (path: string, problem: string, was: unknown, now?: unknown) => changes.push({ path, problem, was, now });
   const config: FlexoidConfig = {};
@@ -444,7 +482,7 @@ export function validateConfig(input: unknown, theme?: Theme | null): { config: 
       if (unset(id) || plain(id) === 'none') return;
       const named = typeof e.slot === 'string' ? SLOTS.find((s) => plain(s) === plain(e.slot as string)) : undefined;
       // an id that is no part of the slot named, and a part of one other only, is worn there
-      const home = named && partOf(named, id) ? [] : SLOTS.filter((s) => partOf(s, id) && (!theme || !partOf(s, id)!.themes || partOf(s, id)!.themes!.includes(theme)));
+      const home = named && partOf(named, id) ? [] : SLOTS.filter((s) => partOf(s, id) && belongs(partOf(s, id)!, theme));
       const slot = home.length === 1 ? home[0] : named;
       if (!slot) return void note(`${path}.slot`, 'unknown slot', e.slot);
       if (slot !== e.slot) note(`${path}.slot`, named && slot !== named ? `${id} is worn in the slot ${slot}` : 'spelling repaired', e.slot, slot);
@@ -482,8 +520,8 @@ export function validateConfig(input: unknown, theme?: Theme | null): { config: 
       continue;
     }
     if (def.id !== want) note(path, 'id repaired', want, def.id);
-    if (theme && def.themes && !def.themes.includes(theme)) {
-      note(path, `not a ${THEME_LABELS[theme].toLowerCase()} part`, def.id, null);
+    if (!belongs(def, theme)) {
+      note(path, `not a ${labelOf(theme).toLowerCase()} part`, def.id, null);
       parts[slot] = null;
       continue;
     }

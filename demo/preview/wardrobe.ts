@@ -2,12 +2,13 @@
 import * as THREE from 'three';
 import {
   AGES, BODY_PARAMS, BodyParams, BUILDS, ClipName, CLIP_INFO, CONDITIONS, FACE_NAMES, FACE_OPTIONS, FaceName, FaceOptions, FEATURES, Flexoid, FRAMES, getPart, HAIR_TONE_NAMES, HAIR_TONES, listParts,
-  PRESETS, randomPerson, recolor, SKIN_TONE_NAMES, SKIN_TONES, SLOT_LABELS, SLOTS, SlotId, Theme, THEME_LABELS, THEMES,
+  PRESETS, recolor, SKIN_TONE_NAMES, SKIN_TONES, SLOT_LABELS, SLOTS, SlotId,
 } from '../../src';
 import { PROPS } from '../props';
 import { shared } from './actor';
 import type { App, View } from './app';
-import { choice, CLIP_LIST, clipChips, clipItem, PRESET_LIST, presetChips, presetItem, randomise, setPreset, stepClip, stepPreset, stepWear, stepWorld } from './lists';
+import { anything, filterLabel, filterMenu, holds, randomise, setting } from './filter';
+import { choice, CLIP_LIST, clipChips, clipItem, PRESET_LIST, presetChips, presetItem, setPreset, stepClip, stepPreset, stepWear, stepWorld } from './lists';
 import { drawn } from './stage';
 import { Action, el, Item, Menu, Strip } from './ui';
 
@@ -27,8 +28,6 @@ export class Wardrobe implements View {
   private spin = false;
   private face = false;
   private lift = 0;
-  /** The wardrobe narrowed to one world (null: everything). */
-  private theme: Theme | null = null;
   private seed = 1;
   private queue = new Map<string, () => void>();
   private thumbs: Record<string, string> = {};
@@ -174,7 +173,7 @@ export class Wardrobe implements View {
     return [
       { keys: ['a'], label: app.paused ? 'Play' : 'Pause', run: () => app.pause(), on: app.paused },
       { keys: ['b'], label: `Speed ${app.speed}×`, run: () => app.slower(), on: app.speed !== 1 },
-      { keys: ['x'], label: 'Random', run: () => randomise(a, this.theme) },
+      { keys: ['x'], label: setting() ? `Random: ${filterLabel()}` : 'Random', run: () => randomise(a), on: !!setting() },
       { keys: ['y'], label: `Wear: ${a.flex.getCondition()}`, run: () => stepWear(a) },
       app.paused ? { keys: ['l1', 'r1'], label: 'Frame', repeat: true, run: (d) => this.stepFrame(d) } : { keys: ['l1', 'r1'], label: 'Clip', repeat: true, run: (d) => stepClip(a, d) },
       { keys: ['left', 'right'], label: 'Preset', repeat: true, run: (d) => stepPreset(a, d) },
@@ -193,8 +192,9 @@ export class Wardrobe implements View {
     const app = this.app, a = this.actor, f = a.flex;
     const items: Item[] = [
       presetItem(a),
-      { kind: 'do', label: 'Random outfit', value: this.theme ? THEME_LABELS[this.theme] : '', run: () => randomise(a, this.theme) },
-      { kind: 'do', label: 'Random ordinary person', run: () => a.setConfig(randomPerson(Math.floor(Math.random() * 1e9), { theme: this.theme ?? THEMES[Math.floor(Math.random() * THEMES.length)], walk: 'townsfolk' })) },
+      { kind: 'do', label: 'Random', value: filterLabel(), run: () => randomise(a) },
+      { kind: 'sub', label: 'Random from', value: `${holds().parts} parts`, menu: () => filterMenu(a, () => app.changed()) },
+      { kind: 'do', label: 'Random from everything', run: () => anything(a) },
       { kind: 'do', label: 'New colourway', run: () => a.setConfig(recolor(a.config, ++this.seed), a.preset) },
       choice('Condition', CONDITIONS, f.getCondition(), (c) => a.change((x) => x.setCondition(c), true)),
       { kind: 'sub', label: 'Outfit', menu: () => this.outfit() },
@@ -224,19 +224,18 @@ export class Wardrobe implements View {
 
   private outfit(): Menu {
     const a = this.actor, f = a.flex;
-    const themes: (Theme | null)[] = [null, ...THEMES];
     return {
       title: 'Outfit',
       items: [
-        choice('Wardrobe', themes, this.theme, (t) => ((this.theme = t), this.app.changed()), (t) => (t ? THEME_LABELS[t] : 'Everything')),
+        { kind: 'sub', label: 'Wardrobe', value: `${filterLabel()}  ·  ${holds().parts} parts`, menu: () => filterMenu(a, () => this.app.changed()) },
         ...SLOTS.map((slot): Item => {
-          const parts = [null, ...listParts(slot, this.theme)];
+          const parts = [null, ...listParts(slot, setting())];
           const cur = f.getPart(slot)?.id ?? null;
           const i = Math.max(0, parts.findIndex((p) => (p?.id ?? null) === cur));
           const set = (p: (typeof parts)[number]) => this.later(`part.${slot}`, () => a.change((x) => x.setPart(slot, p ? p.id : null)));
           return {
             kind: 'pick',
-            label: SLOT_LABELS[slot],
+            label: `${SLOT_LABELS[slot]}  ·  ${parts.length - 1}`,
             value: getPart(slot, cur)?.label ?? '–',
             step: (d) => set(parts[(i + d + parts.length) % parts.length]),
             list: () => parts.map((p) => ({ label: p?.label ?? 'None', current: (p?.id ?? null) === cur, pick: () => set(p) })),

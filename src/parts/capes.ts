@@ -5,6 +5,7 @@ import { angDiff, clamp, DEG, hash, lerp, noise1, smoothstep } from '../core/mat
 import { ball, facing, lathe, sheet, xf } from '../core/prims';
 import { Ctx, registerPart } from './types';
 import { BACK, FRONT, INK, near, topLayer } from './util';
+import { filed } from './worlds';
 
 export const _p = new Vector3();
 export const _n = new Vector3();
@@ -265,6 +266,7 @@ export const calfHem = (c: Ctx) => c.d.ankleY + c.d.legL * 0.5;
 registerPart({
   id: 'classic',
   slot: 'cape',
+  ...filed('ancient medieval-sail'),
   label: 'Classic cape',
   channels: { main: { label: 'Cloth', color: '#a3282e' }, lining: { label: 'Lining', color: '#e9c46a' }, clasp: { label: 'Clasp', color: '#d9b45a', kind: 'metal' } , ink: INK },
   build(c) {
@@ -298,6 +300,7 @@ registerPart({
 registerPart({
   id: 'highcape',
   slot: 'cape',
+  ...filed('horror'),
   label: 'High-collared cape',
   about: 'A long black cape to the ankle, lined the colour of blood, with a great collar standing up behind the head to a point either side of it and a chain across the throat: a count in his own castle, a stage villain, the guest nobody invited.',
   walks: ['gentry', 'performer'],
@@ -335,6 +338,7 @@ registerPart({
 registerPart({
   id: 'capelet',
   slot: 'cape',
+  ...filed('ancient medieval-steam'),
   label: 'Capelet',
   channels: { main: { label: 'Cloth', color: '#2f5d50' }, lining: { label: 'Lining', color: '#d8cfa8' }, clasp: { label: 'Toggles', color: '#c9b37a', kind: 'metal' } , ink: INK },
   build(c) {
@@ -377,6 +381,7 @@ registerPart({
 registerPart({
   id: 'tattered',
   slot: 'cape',
+  ...filed('prehistoric ancient medieval-machine wasteland'),
   label: 'Tattered cloak',
   channels: { main: { label: 'Cloth', color: '#4b4a44' }, lining: { label: 'Inside', color: '#33322e' }, clasp: { label: 'Cord', color: '#8a7a5c', kind: 'leather' } , ink: INK },
   build(c) {
@@ -415,10 +420,10 @@ registerPart({
 registerPart({
   id: 'scrimcloak',
   slot: 'cape',
+  ...filed('modern scifi wasteland'),
   label: 'Scrim cloak',
   about: 'A short cloak of camouflage netting hung with strips of torn cloth, three ragged layers one over the other from the shoulders to the thigh, tied at the throat with a cord: it breaks up the line of the shoulders and the back of whoever lies still under it. A marksman on a ridge, a scout at the edge of a wood, a hunter who waits.',
   walks: ['guard', 'rogue', 'traveller'],
-  themes: ['modern', 'wasteland', 'scifi'],
   channels: { main: { label: 'Scrim', color: '#5f6e48', kind: 'camo' }, lining: { label: 'Netting', color: '#3a4230' }, clasp: { label: 'Cord', color: '#6b6248', kind: 'leather' }, ink: INK },
   build(c) {
     const d = c.d;
@@ -438,6 +443,7 @@ registerPart({
 registerPart({
   id: 'royal',
   slot: 'cape',
+  ...filed('medieval-sail europe'),
   label: 'Royal mantle',
   channels: {
     main: { label: 'Velvet', color: '#7a1f3d' },
@@ -507,6 +513,7 @@ export function hoodedCloak(c: Ctx): Cloak {
 registerPart({
   id: 'woolcloak',
   slot: 'cape',
+  ...filed('ancient medieval-steam wasteland'),
   label: 'Wool cloak, hood down',
   channels: { main: { label: 'Wool', color: '#6f6453' }, lining: { label: 'Inside', color: '#3f392f' }, clasp: { label: 'Pin', color: '#9a8560', kind: 'metal' }, ink: INK },
   build(c) {
@@ -572,6 +579,7 @@ registerPart({
 registerPart({
   id: 'hooded',
   slot: 'cape',
+  ...filed('ancient medieval-sail wasteland'),
   label: 'Hooded cloak',
   tags: ['hood-up'],
   channels: { main: { label: 'Cloth', color: '#3c4a3a' }, lining: { label: 'Lining', color: '#262b25' }, clasp: { label: 'Clasp', color: '#b9a27a', kind: 'metal' } , ink: INK },

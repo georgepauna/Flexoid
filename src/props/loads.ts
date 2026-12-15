@@ -4,6 +4,7 @@ import { DEG, TAU } from '../core/math';
 import { ball, box, cyl, sheet, xf } from '../core/prims';
 import { reg } from './base';
 import { hung, PAIL, pail, sackLines } from './house';
+import { filed } from '../parts/worlds';
 
 // What is carried and is no bag: loads for the arms, the belly and the shoulder, in the frames the sacks have, so that
 // the clips drawn with a sack carry these too (`CarryArms`, `Carry`, `CarryShoulder`, `CarryHung`).
@@ -199,7 +200,7 @@ reg({
   label: 'Bundle on a stick',
   about: 'All somebody owns, tied up in a cloth and carried on a stick over the shoulder: the fist round the stick in front of the collarbone, the stick back over the top of the shoulder along +Y and the bundle hanging from its end behind (a patch on the cloth when worn, the stick cracked when old). Where it lies goes with the size of the body it is made for (`body`). `CarryShoulder`.',
   kind: 'load',
-  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  ...filed('ancient medieval-modern wasteland'),
   channels: { handle: { label: 'Stick', color: '#8a6b47', kind: 'plastic' }, main: { label: 'Cloth', color: '#b2452f', kind: 'cloth' }, spot: { label: 'Spots & patch', color: '#ece4d0', kind: 'cloth' } },
   grip: 'handle',
   build({ m, sk, hand, body: k, worn }) {
@@ -223,7 +224,7 @@ reg({
   label: 'Carrying pole',
   about: 'A bowed pole over one shoulder with a pail of water roped under each end, its top on the shoulder and as much of it before as behind: the fist round it in front of the collarbone, as the `timber` has it, and the pails hanging plumb at knee height, one ahead and one behind. The water is a mesh of its own (`carrypole_water`): hide it for empty pails. Where it lies goes with the size of the body it is made for (`body`). `CarryShoulder`.',
   kind: 'load',
-  ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
+  ...filed('prehistoric ancient medieval-machine wasteland'),
   channels: { handle: { label: 'Pole', color: '#a8824e', kind: 'plastic' }, main: { label: 'Staves', color: '#9a6f3f', kind: 'plastic' }, trim: { label: 'Hoops', color: '#4a4f55', kind: 'metal' }, rope: { label: 'Ropes', color: '#cdb98a', kind: 'straw' }, water: { label: 'Water', color: '#6f9fb8', kind: 'glass', opacity: 0.75 } },
   grip: 'handle',
   build({ m, sk, hand, body: k, worn }) {
@@ -262,7 +263,7 @@ reg({
   label: 'Wheelbarrow',
   about: 'A wheelbarrow, lifted by its handles and wheeled: this fist on the right handle with the thumb forward, the other handle 56 cm to the left (the grip\'s +X); the shafts run on from the fists (+Y) down to one wheel 1.27 m ahead, with a tub of earth on them and two legs under it that clear the ground while it is carried. With the fists 0.62 m up and the shafts sloping 19.7° down, the wheel is on the ground. `Barrow` (preferred).',
   kind: 'load',
-  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  ...filed('ancient medieval-modern wasteland'),
   channels: { main: { label: 'Tub', color: '#4f7a4a', kind: 'metal' }, frame: { label: 'Shafts & legs', color: '#9a7646', kind: 'plastic' }, wheel: { label: 'Tyre', color: '#2a2a2c', kind: 'rubber' }, metal: { label: 'Rim & fittings', color: '#8d9399', kind: 'metal' }, load: { label: 'Load', color: '#5a4332', kind: 'felt' } },
   grip: 'handle',
   build({ m, sk, worn }) {
@@ -302,7 +303,7 @@ reg({
   label: 'Bicycle',
   about: 'A bicycle, sat on and ridden: this fist on the right grip of its bar with the knuckles forward (+Z) and the other grip 42 cm to the left (+Y); the ground is 1.02 m under the bar (+X). A diamond frame, two spoked wheels 68 cm across, a saddle 0.95 m up, a chainwheel at the bracket; its cranks are not drawn, the feet go round where they would be. `Cycle` (preferred).',
   kind: 'load',
-  ages: ['modern', 'wasteland'],
+  ...filed('modern wasteland'),
   channels: { main: { label: 'Frame', color: '#b8322c', kind: 'metal' }, wheel: { label: 'Tyres', color: '#26262a', kind: 'rubber' }, metal: { label: 'Rims, spokes & bar', color: '#aeb4ba', kind: 'metal' }, trim: { label: 'Saddle & grips', color: '#3a2a22', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, worn }) {
@@ -376,7 +377,7 @@ reg({
   label: 'Coil of cable',
   about: 'A coil of sheathed cable, 33 cm across, held by its top where two ties bind it, a plug on each of its ends: it hangs to +Z, its foot 35 cm from the fist. `CarryHung`.',
   kind: 'load',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Cable', color: '#26282c', kind: 'rubber' }, trim: { label: 'Ties & plugs', color: '#d9a52a', kind: 'plastic' } },
   grip: 'handle',
   thick: 0.035,
@@ -409,7 +410,7 @@ reg({
   label: 'Casting net',
   about: 'A round casting net gathered up and hung from the fist by its middle, the hand line in a few turns at the top: the folds swell towards the foot, where the lead weights of its rim hang together. It hangs to +Z, its foot 56 cm from the fist. A worn one has a rent in it, an old one has lost weights. `CarryHung`.',
   kind: 'load',
-  ages: ['prehistoric', 'ancient', 'historic', 'modern', 'wasteland'],
+  ...filed('prehistoric ancient medieval-modern wasteland'),
   channels: { main: { label: 'Cords', color: '#b9a67c', kind: 'straw' }, shade: { label: 'Folds', color: '#6f6248', kind: 'cloth' }, trim: { label: 'Weights', color: '#6a6e72', kind: 'metal' } },
   grip: 'handle',
   thick: 0.03,
@@ -447,7 +448,7 @@ reg({
   label: 'Brick',
   about: 'A fired clay brick, 21 cm long, lying along the open hand with a smear of old mortar on its upper face (broken short when it is worn). `Give`, `Take`, `Throw`.',
   kind: 'load',
-  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  ...filed('ancient medieval-modern wasteland'),
   channels: { main: { label: 'Clay', color: '#a5523a', kind: 'plastic' }, trim: { label: 'Mortar', color: '#b9b3a6', kind: 'felt' } },
   grip: 'item',
   build({ m, sk, worn }) {

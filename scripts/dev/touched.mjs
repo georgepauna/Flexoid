@@ -23,11 +23,11 @@ const AREAS = [
   // (a part of any file may keep a thing: the test that every part that says so gives the point; the sporran went eight releases without)
   [/^src\/parts\/(historic|medieval|nations|empire|future|ancient|prehistoric|modern|scifi|everyday|casual|sport|century|service|wear|tear|util|types|all)\.ts$/, ['catalogue: catalogue', 'catalogue: look', 'wear', 'carry: things kept on the body: gives a carry point']],
   // (a preset named as another is hides it, and only the presets tests see that)
-  [/^src\/parts\/(historic|medieval|nations|empire|future|ancient|prehistoric|modern|scifi)\.ts$/, ['presets', 'people: people: draws a face']],
+  [/^src\/parts\/(historic|medieval|nations|empire|future|ancient|prehistoric|modern|scifi)\.ts$/, ['presets', 'worlds', 'people: people: draws a face']],
   [/^src\/parts\/util\.ts$/, ['cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: leaves the front of a coat']],
-  [/^src\/parts\/(everyday|casual|sport|century|service|themes|about|clash|all)\.ts$/, ['presets', 'people: people: has ordinary people', 'people: people: draws the people', 'limbs: a limb missing: is in the catalogue']],
+  [/^src\/parts\/(everyday|casual|sport|century|service|worlds|about|clash|all)\.ts$/, ['presets', 'worlds', 'people: people: has ordinary people', 'people: people: draws the people', 'limbs: a limb missing: is in the catalogue']],
   [/^src\/parts\/(pockets|things)\.ts$|^src\/carry\.ts$|^src\/anim\/(carry|handle|pockets)\.ts$/, ['carry']],
-  [/^src\/(config|presets|random|catalogue)\.ts$/, ['presets', 'limbs: a limb missing: is in the catalogue']],
+  [/^src\/(config|presets|random|catalogue)\.ts$/, ['presets', 'worlds', 'limbs: a limb missing: is in the catalogue']],
   [/^src\/person\.ts$/, ['people: people']],
   [/^src\/limbs\.ts$/, ['limbs']],
   [/^src\/hold\.ts$/, ['animation: things in hands', 'limbs: a limb missing: holds nothing', 'perform: flexoids that sit, handle things and say when they are done']],

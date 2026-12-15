@@ -12,6 +12,7 @@ import { beltPouch } from './pockets';
 import { ITEM } from '../carry';
 import { Ctx, registerPart, Side } from './types';
 import { BACK, FRONT, INK, LAYER, piping, rivets, skinAt, skirt, spread, topEase, topLayer } from './util';
+import { filed } from './worlds';
 
 /**
  * Gear: everything strapped on over the clothes. Belts with pouches and
@@ -213,6 +214,7 @@ export function plateBuckle(c: Ctx, channel: string, at: Pt, w: number, h: numbe
 registerPart({
   id: 'utility',
   slot: 'belt',
+  ...filed('modern scifi wasteland'),
   keeps: { pouchL: ITEM, pouchR: ITEM },
   label: 'Utility belt',
   channels: {
@@ -246,6 +248,7 @@ registerPart({
 registerPart({
   id: 'gunbelt',
   slot: 'belt',
+  ...filed('steam machine frontier | modern wasteland'),
   label: 'Gun belt & holster',
   keeps: { thighR: 'pistol' },
   channels: {
@@ -302,6 +305,7 @@ registerPart({
 registerPart({
   id: 'wrap',
   slot: 'belt',
+  ...filed('prehistoric ancient medieval-steam wasteland'),
   keeps: { pouchR: ITEM },
   label: 'Hip wrap',
   channels: {
@@ -331,6 +335,7 @@ registerPart({
 registerPart({
   id: 'heavy',
   slot: 'belt',
+  ...filed('prehistoric ancient medieval-steam wasteland'),
   label: 'Studded belt',
   channels: {
     main: { label: 'Belt', color: '#28211d', kind: 'leather' },
@@ -398,6 +403,7 @@ export function slingStrap(c: Ctx, channel: string, at: (theta: number) => Pt, h
 registerPart({
   id: 'bandolier',
   slot: 'harness',
+  ...filed('steam-modern wasteland'),
   label: 'Bandolier',
   channels: {
     main: { label: 'Strap', color: '#4a3524', kind: 'leather' },
@@ -434,6 +440,7 @@ registerPart({
 registerPart({
   id: 'straps',
   slot: 'harness',
+  ...filed('wasteland'),
   label: 'Harness',
   channels: {
     main: { label: 'Straps', color: '#2d2823', kind: 'leather' },
@@ -514,6 +521,7 @@ export function shoulderGuard(c: Ctx, side: Side, main: string, trim: string, sp
 registerPart({
   id: 'guard',
   slot: 'harness',
+  ...filed('ancient medieval renaissance wasteland'),
   label: 'Shoulder guard',
   tags: ['shoulder'],
   channels: {
@@ -622,6 +630,7 @@ export const WRAP = { label: 'Wraps', color: '#cdc2a5', kind: 'cloth' } as const
 registerPart({
   id: 'wraps',
   slot: 'arms',
+  ...filed('prehistoric ancient medieval-steam wasteland'),
   label: 'Forearm wraps',
   channels: { main: WRAP, ink: INK },
   build(c) {
@@ -633,6 +642,7 @@ registerPart({
 registerPart({
   id: 'bracer',
   slot: 'arms',
+  ...filed('prehistoric ancient medieval renaissance wasteland'),
   label: 'Bracer & armband',
   channels: {
     main: { label: 'Leather', color: '#4a3524', kind: 'leather' },
@@ -649,6 +659,7 @@ registerPart({
 registerPart({
   id: 'spiked',
   slot: 'arms',
+  ...filed('wasteland'),
   label: 'Spiked cuffs',
   channels: {
     main: { label: 'Leather', color: '#231d1a', kind: 'leather' },
@@ -663,6 +674,7 @@ registerPart({
 registerPart({
   id: 'pads',
   slot: 'arms',
+  ...filed('modern wasteland'),
   label: 'Elbow pads',
   channels: {
     main: { label: 'Pads', color: '#33363b', kind: 'rubber' },
@@ -678,6 +690,7 @@ registerPart({
 registerPart({
   id: 'rig',
   slot: 'arms',
+  ...filed('wasteland'),
   label: 'Armoured arm',
   channels: {
     main: { label: 'Plates', color: '#8b5a2b', kind: 'metal' },
@@ -766,6 +779,7 @@ export const PAD_CHANNELS = {
 registerPart({
   id: 'kneepads',
   slot: 'legs',
+  ...filed('modern scifi wasteland'),
   label: 'Knee pads',
   channels: PAD_CHANNELS,
   build(c) {
@@ -776,6 +790,7 @@ registerPart({
 registerPart({
   id: 'shinguards',
   slot: 'legs',
+  ...filed('wasteland'),
   label: 'Shin guards',
   channels: {
     main: { label: 'Plates', color: '#7d8087', kind: 'metal' },
@@ -795,6 +810,7 @@ registerPart({
 registerPart({
   id: 'thighrig',
   slot: 'legs',
+  ...filed('modern scifi wasteland'),
   label: 'Thigh pouch',
   channels: {
     main: { label: 'Straps', color: '#2d2823', kind: 'leather' },
@@ -809,6 +825,7 @@ registerPart({
 registerPart({
   id: 'wraps',
   slot: 'legs',
+  ...filed('prehistoric ancient medieval-machine wasteland'),
   label: 'Shin wraps',
   channels: { main: WRAP, ink: INK },
   build(c) {
@@ -820,6 +837,7 @@ registerPart({
 registerPart({
   id: 'scavenger',
   slot: 'legs',
+  ...filed('wasteland'),
   label: 'Mismatched kit',
   channels: {
     main: { label: 'Knee pad', color: '#33363b', kind: 'rubber' },
@@ -845,6 +863,7 @@ registerPart({
 registerPart({
   id: 'choker',
   slot: 'neck',
+  ...filed('modern'),
   label: 'Choker',
   channels: {
     main: { label: 'Band', color: '#1c1917', kind: 'leather' },

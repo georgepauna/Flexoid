@@ -5,6 +5,7 @@ import { DEG, TAU } from '../core/math';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
 import { bound, PISTOL, RIFLE } from './arms';
 import { cut, EDGE, reg, rod } from './base';
+import { filed } from '../parts/worlds';
 
 // What is shot with, age by age, in the two frames the clips have: the pistol's and the rifle's.
 
@@ -19,7 +20,7 @@ reg({
   label: 'Shotgun',
   about: 'A pump-action shotgun: the wrist of its wooden stock in the fist, a fat barrel over a magazine tube, its muzzle where the `rifle` has its own, the ribbed slide where the other hand is. `AimRifle`, `FireRifle`, `Rack`.',
   kind: 'weapon',
-  ages: ['modern', 'wasteland'],
+  ...filed('modern wasteland'),
   channels: { main: { label: 'Barrel & action', color: '#2f3237', kind: 'metal' }, wood: { label: 'Stock & slide', color: '#6b452a', kind: 'plastic' }, trim: { label: 'Tube & bead', color: '#4a4f56', kind: 'metal' } },
   grip: 'handle',
   thick: [0.03, 0.043],
@@ -47,7 +48,7 @@ reg({
   label: 'Hunting rifle',
   about: 'A bolt-action rifle in a long wooden stock: its wrist in the fist, the bolt handle out to the right over the trigger, a long thin barrel with a blade sight, the muzzle where the `rifle` has its own. `AimRifle`, `FireRifle`.',
   kind: 'weapon',
-  ages: ['historic', 'modern', 'wasteland'],
+  ...filed('steam-modern wasteland'),
   channels: { main: { label: 'Barrel & bolt', color: '#35383d', kind: 'metal' }, wood: { label: 'Stock', color: '#7a5230', kind: 'plastic' }, trim: { label: 'Bands & sling', color: '#8a7a55', kind: 'leather' } },
   grip: 'handle',
   thick: [0.03, 0.043],
@@ -77,7 +78,7 @@ reg({
   label: 'Sniper rifle',
   about: 'A heavy bolt-action rifle for the long shot: a straight stock with a raised cheek piece and a pistol grip in the fist, a box magazine before the trigger, a thick barrel with a slotted brake at the muzzle, a long telescopic sight on two rings over the action, and a bipod folded forward under the fore-end (a worn one has lost a leg of it, a torn one its sight\'s front cap). The muzzle where the `rifle` has its own. `AimProne`, `FireProne` and the other long-gun clips.',
   kind: 'weapon',
-  ages: ['modern', 'wasteland', 'scifi'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Barrel & action', color: '#2e3136', kind: 'metal' }, stock: { label: 'Stock', color: '#59664f', kind: 'plastic' }, trim: { label: 'Sight & bipod', color: '#1c1e22', kind: 'metal' }, lens: { label: 'Lens', color: '#7fb6d9', kind: 'plastic' } },
   grip: 'handle',
   thick: [0.03, 0.043],
@@ -121,7 +122,7 @@ reg({
   label: 'Crossbow',
   about: 'A crossbow spanned and loaded: a wooden tiller held as a long gun is, a steel bow 62 cm wide across its end, the string back on the nut with a bolt before it, a stirrup at the nose. Its bolt leaves where the `rifle` has its muzzle. `AimRifle`, `FireRifle`.',
   kind: 'weapon',
-  ages: ['historic'],
+  ...filed('medieval renaissance'),
   channels: { main: { label: 'Tiller', color: '#6b452a', kind: 'plastic' }, metal: { label: 'Bow & fittings', color: '#6f767c', kind: 'metal' }, cord: { label: 'String & binding', color: '#d8cba6', kind: 'straw' }, bolt: { label: 'Bolt', color: '#8a6a3c', kind: 'plastic' } },
   grip: 'handle',
   thick: [0.03, 0.045],
@@ -155,7 +156,7 @@ reg({
   label: 'Blaster pistol',
   about: 'A beam pistol: a blocky body over the grip, a power cell under a short barrel ringed with cooling fins, a lens at the muzzle (where the `pistol` has its own) and a charge light on each side. `AimPistol`, `FirePistol`.',
   kind: 'weapon',
-  ages: ['scifi'],
+  ...filed('scifi'),
   channels: { main: { label: 'Body', color: '#c9ced3', kind: 'metal' }, frame: { label: 'Grip & fins', color: '#2e3238', kind: 'metal' }, trim: { label: 'Panels', color: '#d9742b', kind: 'plastic' }, glow: { label: 'Lens & lights', color: '#63e6ff', kind: 'glass' } },
   grip: 'handle',
   thick: [0.026, 0.04],
@@ -186,7 +187,7 @@ reg({
   label: 'Blaster rifle',
   about: 'A beam rifle: a long slab-sided body with a power cell before the trigger, a shrouded barrel with a lens at its end (where the `rifle` has its muzzle), an open frame stock and a sight block on top. `AimRifle`, `FireRifle`, `Reload`.',
   kind: 'weapon',
-  ages: ['scifi'],
+  ...filed('scifi'),
   channels: { main: { label: 'Body', color: '#c9ced3', kind: 'metal' }, frame: { label: 'Grip, stock & shroud', color: '#2e3238', kind: 'metal' }, trim: { label: 'Panels', color: '#d9742b', kind: 'plastic' }, glow: { label: 'Cell & lens', color: '#63e6ff', kind: 'glass' } },
   grip: 'handle',
   thick: [0.027, 0.04],
@@ -219,7 +220,7 @@ reg({
   label: 'Flintlock pistol',
   about: 'A single-shot pistol of the age of sail: a curved wooden stock with a brass cap on its butt, the lock with its cock and pan on the right, a round barrel to where the `pistol` has its muzzle, a ramrod under it. `AimPistol`, `FirePistol`.',
   kind: 'weapon',
-  ages: ['historic'],
+  ...filed('sail steam'),
   channels: { wood: { label: 'Stock', color: '#6b452a', kind: 'plastic' }, main: { label: 'Barrel & lock', color: '#4a4f56', kind: 'metal' }, trim: { label: 'Brass', color: '#b8923f', kind: 'metal' } },
   grip: 'handle',
   thick: [0.026, 0.046],
@@ -243,7 +244,7 @@ reg({
   label: 'Musket',
   about: 'A long smooth-bore musket: a wooden stock from the butt to the muzzle held by three brass bands, a flint lock on the right, a ramrod under the barrel, held as the `rifle` is with its muzzle a little further out. `AimRifle`, `FireRifle`.',
   kind: 'weapon',
-  ages: ['historic'],
+  ...filed('renaissance-steam'),
   channels: { wood: { label: 'Stock', color: '#6b452a', kind: 'plastic' }, main: { label: 'Barrel & lock', color: '#4a4f56', kind: 'metal' }, trim: { label: 'Brass', color: '#b8923f', kind: 'metal' } },
   grip: 'handle',
   thick: [0.03, 0.043],
@@ -269,7 +270,7 @@ reg({
   label: 'Submachine gun',
   about: 'A short automatic gun: a tube of a body with a straight magazine down before the trigger, a perforated jacket round a stub of barrel, a folding wire stock, held as the `rifle` is but ending 50 cm ahead of the fist. `AimRifle`, `FireRifle`, `Reload`.',
   kind: 'weapon',
-  ages: ['modern', 'wasteland'],
+  ...filed('modern wasteland'),
   channels: { main: { label: 'Body & barrel', color: '#2f3237', kind: 'metal' }, grip: { label: 'Grips', color: '#4a3524', kind: 'plastic' }, trim: { label: 'Magazine & stock', color: '#4a4f56', kind: 'metal' } },
   grip: 'handle',
   thick: [0.027, 0.04],
@@ -311,13 +312,13 @@ export function arrow(shaft: Sink, fletch: Sink, point: Sink, sk: Skin, at: Matr
 }
 
 // one stave for both bows: `H` is half its length, `long` the plain round stave of a longbow
-const bowOf = (id: 'bow' | 'longbow', label: string, about: string, ages: NonNullable<Parameters<typeof reg>[0]['ages']>, H: number, long: boolean) =>
+const bowOf = (id: 'bow' | 'longbow', label: string, about: string, at: string, H: number, long: boolean) =>
   reg({
     id,
     label,
     about,
     kind: 'weapon',
-    ages,
+    ...filed(at),
     channels: { main: { label: 'Limbs', color: '#8a5a32', kind: 'plastic' }, grip: { label: 'Grip', color: '#4a3020', kind: 'leather' }, trim: { label: 'Tips', color: '#d8cba6', kind: 'plastic' }, cord: { label: 'String', color: '#e6dcc0', kind: 'straw' }, arrow: { label: 'Arrow shaft', color: '#c9a56c', kind: 'plastic' }, fletch: { label: 'Feathers', color: '#b8402e', kind: 'felt' }, point: { label: 'Arrowhead', color: '#8f979c', kind: 'metal' } },
     grip: 'handle',
     build({ m, sk, hand, worn }) {
@@ -349,15 +350,15 @@ const bowOf = (id: 'bow' | 'longbow', label: string, about: string, ages: NonNul
     spots: () => ({ nock: [0, BOW.nock, BOW.brace] }),
   });
 
-bowOf('bow', 'Bow', 'A hunting bow of 1.44 m, braced: a leather grip in the fist, the limbs up and down the fist\'s own line, the string 16 cm from the grip to +Z, toward the one who draws it. The string is drawn (`PropDef.draws`): while an arrow is on it (`ClipProp.strung`, `Flexoid.propAt`) the nock goes where the other hand is, up to 60 cm back, the limbs bend, and the arrow lies on the fist; with no arrow on it the string is straight and there is no arrow. `Shoot`.', ['prehistoric', 'ancient', 'historic', 'wasteland'], BOW.half, false);
-bowOf('longbow', 'Longbow', 'A war bow as tall as its archer, 1.84 m of plain round stave with horn at the tips, braced and drawn as the `bow` is and by the same hands: the grip in the fist, the string 16 cm to +Z, the arrow its own. `Shoot`.', ['ancient', 'historic', 'wasteland'], 0.92, true);
+bowOf('bow', 'Bow', 'A hunting bow of 1.44 m, braced: a leather grip in the fist, the limbs up and down the fist\'s own line, the string 16 cm from the grip to +Z, toward the one who draws it. The string is drawn (`PropDef.draws`): while an arrow is on it (`ClipProp.strung`, `Flexoid.propAt`) the nock goes where the other hand is, up to 60 cm back, the limbs bend, and the arrow lies on the fist; with no arrow on it the string is straight and there is no arrow. `Shoot`.', 'prehistoric ancient medieval renaissance wasteland', BOW.half, false);
+bowOf('longbow', 'Longbow', 'A war bow as tall as its archer, 1.84 m of plain round stave with horn at the tips, braced and drawn as the `bow` is and by the same hands: the grip in the fist, the string 16 cm to +Z, the arrow its own. `Shoot`.', 'ancient medieval renaissance wasteland', 0.92, true);
 
 reg({
   id: 'arrow',
   label: 'Arrow',
   about: 'An arrow of 78 cm by itself, the fist round its shaft a hand from the feathers, its head out past the thumb: what is taken from a quiver or handed over. The arrow that is shot is the `bow`\'s own.',
   kind: 'weapon',
-  ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
+  ...filed('prehistoric ancient medieval renaissance wasteland'),
   channels: { main: { label: 'Shaft', color: '#c9a56c', kind: 'plastic' }, fletch: { label: 'Feathers', color: '#b8402e', kind: 'felt' }, point: { label: 'Head', color: '#8f979c', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, worn }) {
@@ -370,7 +371,7 @@ reg({
   label: 'Ray pistol',
   about: 'A ray pistol of the rocket age: a round body like a bulb over the grip, a fin along its back, a long thin barrel through three rings to a lit emitter where the `pistol` has its muzzle. `AimPistol`, `FirePistol`.',
   kind: 'weapon',
-  ages: ['scifi'],
+  ...filed('scifi'),
   channels: { main: { label: 'Body', color: '#b8402e', kind: 'metal' }, frame: { label: 'Grip & barrel', color: '#c9ced3', kind: 'metal' }, trim: { label: 'Rings & fin', color: '#d9b04a', kind: 'metal' }, glow: { label: 'Emitter', color: '#9dff7a', kind: 'glow' } },
   grip: 'handle',
   thick: [0.025, 0.038],
@@ -394,7 +395,7 @@ reg({
   label: 'Plasma rifle',
   about: 'A heavy energy rifle held as a long gun is: a slab of a body with a lit cell in its side, a barrel of two rails with a coil between them, a shoulder brace, its bolt of plasma leaving where the `rifle` has its muzzle. `AimRifle`, `FireRifle`.',
   kind: 'weapon',
-  ages: ['scifi'],
+  ...filed('scifi'),
   channels: { main: { label: 'Body', color: '#4a5560', kind: 'metal' }, frame: { label: 'Grip & brace', color: '#1e2126', kind: 'plastic' }, trim: { label: 'Rails & coil', color: '#aab2b8', kind: 'metal' }, glow: { label: 'Cell & muzzle', color: '#ff8a3a', kind: 'glow' } },
   grip: 'handle',
   thick: [0.03, 0.043],
@@ -425,7 +426,7 @@ reg({
   label: 'Harpoon',
   about: 'A hand harpoon 1.9 m long: a wooden shaft held a third of the way up, an iron shank in a socket with a head of one long barb, and a line made fast under the head, laid back down the shaft in three turns to a coil at the butt (gone from a torn one). `ThrowSpear`, `SpearThrust`, `Stab`.',
   kind: 'weapon',
-  ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
+  ...filed('prehistoric ancient medieval-machine wasteland'),
   channels: { handle: { label: 'Shaft', color: '#8a6b47', kind: 'plastic' }, blade: { label: 'Shank & barb', color: '#8d9499', kind: 'metal' }, trim: { label: 'Line', color: '#d8cba6', kind: 'straw' }, grip: { label: 'Binding', color: '#4a2f22', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -449,7 +450,7 @@ reg({
   label: 'Stun gun',
   about: 'A stun gun in the pistol\'s frame: a blocky body over the grip with a rail along its top, a cartridge of two darts at its front where the `pistol` has its muzzle, two bare prongs under it and a charge light at the back (dark on a torn one). `AimPistol`, `FirePistol`.',
   kind: 'weapon',
-  ages: ['modern', 'scifi'],
+  ...filed('modern scifi'),
   channels: { main: { label: 'Body', color: '#e0b33a', kind: 'plastic' }, frame: { label: 'Grip & cartridge', color: '#25282c', kind: 'plastic' }, trim: { label: 'Darts & prongs', color: '#c9ced3', kind: 'metal' }, glow: { label: 'Charge light', color: '#7ad1ff', kind: 'glow' } },
   grip: 'handle',
   thick: [0.027, 0.038],
@@ -479,7 +480,7 @@ reg({
   label: 'Blowpipe',
   about: 'A hunter\'s blowpipe: a straight tube of cane 1.4 m long, bound with cord in three places, a mouthpiece 9 cm out past the thumb and the pipe running on the other way through the fist, a tuft of down tied near its far end (the end split and shorter on a torn one). `BlowDart`.',
   kind: 'weapon',
-  ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
+  ...filed('prehistoric ancient wasteland | medieval-machine americas southseas'),
   channels: { main: { label: 'Cane', color: '#a8834a', kind: 'plastic' }, trim: { label: 'Mouthpiece & bindings', color: '#3a2a1c', kind: 'cloth' }, tuft: { label: 'Down', color: '#e6dcc0', kind: 'fur' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {

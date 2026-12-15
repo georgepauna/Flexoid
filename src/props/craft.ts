@@ -5,6 +5,7 @@ import { box, cyl, lathe, xf } from '../core/prims';
 import { cut, EDGE, PALM, reg, rod } from './base';
 import { collar, haft } from './field';
 import { bail, hung } from './house';
+import { filed } from '../parts/worlds';
 
 // The crafts and the building site: what is made, mended and broken up with.
 
@@ -29,7 +30,7 @@ reg({
   label: 'Screwdriver',
   about: 'A screwdriver with a fluted handle in the fist and 13 cm of blade out past the thumb. `Repair` (preferred).',
   kind: 'tool',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   channels: { handle: { label: 'Handle', color: '#b8402e', kind: 'plastic' }, main: { label: 'Blade', color: '#aab2b8', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, hand }) {
@@ -96,7 +97,7 @@ reg({
   label: 'Pliers',
   about: 'A pair of pliers: two sleeved handles in the fist, the joint at the thumb and blunt ribbed jaws 13 cm past it (the sleeve gone from one handle when they are worn). `Repair`.',
   kind: 'tool',
-  ages: ['historic', 'modern', 'scifi', 'wasteland'],
+  ...filed('steam-modern scifi wasteland'),
   channels: { handle: { label: 'Sleeves', color: '#b8402e', kind: 'rubber' }, main: { label: 'Steel', color: '#8f979d', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -150,7 +151,7 @@ reg({
   label: 'Paint can',
   about: 'A tin of paint hung from the fist by its wire bail: it hangs to +Z, 27 cm from the fist to its foot, 17 cm across, a paper label round it and runs of paint down its side. The paint in it is a mesh of its own (`paintcan_paint`). `Paint` (preferred) has it in the left hand; `CarryHung`.',
   kind: 'vessel',
-  ages: ['historic', 'modern', 'wasteland'],
+  ...filed('steam-modern wasteland'),
   channels: { main: { label: 'Tin', color: '#aab2b8', kind: 'metal' }, label: { label: 'Label', color: '#e6dcc0', kind: 'felt' }, paint: { label: 'Paint', color: '#d8d2c0', kind: 'plastic' } },
   grip: 'handle',
   hangs: true,
@@ -175,7 +176,7 @@ reg({
   label: 'Smith\'s tongs',
   about: 'A smith\'s tongs: two iron reins in the fist, the rivet 31 cm out past the thumb and flat jaws to 42 cm, shut on a bar of hot iron that lies on along them to 54 cm. The iron is a mesh of its own (`tongs_glow`): hide it for bare tongs, at a hearth or a fire. `Forge` (preferred) has them in the left hand.',
   kind: 'tool',
-  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  ...filed('ancient medieval-modern wasteland'),
   channels: { main: { label: 'Iron', color: '#3d4148', kind: 'metal' }, glow: { label: 'Hot iron', color: '#ff8a3a', kind: 'glow' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -196,7 +197,7 @@ reg({
   label: 'Miner\'s lamp',
   about: 'A miner\'s safety lamp: a brass tank, a short glass with the flame in it behind three pillars, a tall bonnet of steel gauze and a ring on top, hung from the fist: it hangs to +Z, 31 cm from the fist to its foot. The flame is a mesh of its own (`minelamp_glow`): hide it for a lamp that is out. `CarryHung`.',
   kind: 'light',
-  ages: ['historic', 'modern', 'wasteland'],
+  ...filed('steam-modern wasteland'),
   channels: { main: { label: 'Brass', color: '#b79a54', kind: 'metal' }, trim: { label: 'Bonnet & ring', color: '#5a5d61', kind: 'metal' }, glass: { label: 'Glass', color: '#f0e6c0', kind: 'glass', opacity: 0.4 }, glow: { label: 'Flame', color: '#ffc24a', kind: 'glow' } },
   grip: 'handle',
   thick: [0.014, 0.02],
@@ -243,7 +244,7 @@ reg({
   label: 'Chainsaw',
   about: 'A chainsaw: the rear handle in the fist, the engine ahead of it under a hoop of a front handle for the other hand (15 cm up the grip, 31 cm out along the knuckles), and a guide bar with its chain out to 82 cm (+Z). The chain is gone from one at `torn`. `Chainsaw` (preferred).',
   kind: 'tool',
-  ages: ['modern', 'wasteland'],
+  ...filed('modern wasteland'),
   channels: { main: { label: 'Body', color: '#c9772a', kind: 'plastic' }, trim: { label: 'Covers & guard', color: '#2a2d33', kind: 'plastic' }, handle: { label: 'Handles', color: '#3a3d42', kind: 'rubber' }, bar: { label: 'Guide bar', color: '#b9c0c4', kind: 'metal' }, chain: { label: 'Chain', color: '#4a4e54', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -274,7 +275,7 @@ reg({
   label: 'Power drill',
   about: 'A cordless drill: a pistol grip in the fist over a block of a battery, the body out along the knuckles 6.5 cm over the fist, a chuck and a bit whose point is 26 cm out (+Z; the bit snapped short on one at `torn`). `Drill` (preferred); `Repair`.',
   kind: 'tool',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Body', color: '#2f6f8a', kind: 'plastic' }, handle: { label: 'Grip', color: '#2a2d33', kind: 'rubber' }, trim: { label: 'Battery & trigger', color: '#1f2226', kind: 'plastic' }, chuck: { label: 'Chuck & bit', color: '#aab2b8', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -302,7 +303,7 @@ reg({
   label: 'Jackhammer',
   about: 'A road breaker held by a bar across its top with the backs of the hands up: this fist on one end of the bar, the other 28 cm along it (+Y), the heavy body between them and down from the palms (the grip\'s +X) to a steel whose point is 95 cm under the bar, an air hose off its head (the steel blunted when worn, the hose gone at `torn`). `Jackhammer` (preferred).',
   kind: 'tool',
-  ages: ['modern', 'wasteland'],
+  ...filed('modern wasteland'),
   channels: { main: { label: 'Body', color: '#c9a02a', kind: 'metal' }, handle: { label: 'Grips', color: '#2a2d33', kind: 'rubber' }, trim: { label: 'Collars & head', color: '#4a4e54', kind: 'metal' }, steel: { label: 'Steel', color: '#8f979d', kind: 'metal' }, hose: { label: 'Hose', color: '#1f2226', kind: 'rubber' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -326,7 +327,7 @@ reg({
   label: 'Plasma cutter',
   about: 'A hand cutter of a later age in the place of the gas torch: a block of a body over the grip with a power cell at its butt and cooling fins down its back, a head that turns to the grip\'s +Z and a short blade of light from it, 24 cm from the fist and 9 cm off its line. The blade is a mesh of its own (`plasmacutter_glow`; out on one at `torn`). `Weld`.',
   kind: 'tool',
-  ages: ['scifi', 'wasteland'],
+  ...filed('scifi wasteland'),
   channels: { main: { label: 'Body', color: '#d9dcdf', kind: 'plastic' }, handle: { label: 'Grip', color: '#2a2d33', kind: 'rubber' }, trim: { label: 'Head, fins & cell', color: '#4a4e54', kind: 'metal' }, accent: { label: 'Stripe', color: '#e0802a', kind: 'plastic' }, glow: { label: 'Blade of light', color: '#9fe8ff', kind: 'glow' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -348,7 +349,7 @@ reg({
   label: 'Rule',
   about: 'A wooden rule 60 cm long with brass ends, marked off in fingers and hands: it lies flat on a table under the flat of the left hand, as the clipboard lies on it, its marked face up against the palm, its length across the palm (+X) and most of it out to the right. `Measure`.',
   kind: 'tool',
-  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  ...filed('ancient medieval-modern wasteland'),
   channels: { main: { label: 'Wood', color: '#d2b06c', kind: 'plastic' }, metal: { label: 'Ends', color: '#b8923e', kind: 'metal' }, lines: { label: 'Marks', color: '#2f2a24', kind: 'felt' } },
   grip: 'item',
   build({ m, sk, hand, worn }) {
@@ -370,7 +371,7 @@ reg({
   label: "Mason's trowel",
   about: 'A bricklayer\'s trowel: a wooden handle in the fist, a cranked neck and a flat pointed blade 11 to 31 cm past the thumb, 3 cm to the grip\'s +Z of the handle (the knuckles\' side, so the blade is under the fist as it spreads), a little mortar on it. `Lay` (preferred).',
   kind: 'tool',
-  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  ...filed('ancient medieval-modern wasteland'),
   channels: { handle: { label: 'Handle', color: '#7a5230', kind: 'plastic' }, blade: { label: 'Blade', color: '#9aa1a6', kind: 'metal' }, trim: { label: 'Mortar', color: '#b9b3a6', kind: 'felt' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -390,7 +391,7 @@ reg({
   label: 'Welding torch',
   about: 'A gas torch for welding and cutting: a ribbed grip in the fist under two valve wheels, two brass tubes out past the thumb to a head that turns to the grip\'s +Z, the flame 24 cm from the fist and 9 cm off its line; two hoses leave the butt. The flame is a mesh of its own (`weldtorch_glow`; out on a torch at `torn`). `Weld` (preferred).',
   kind: 'tool',
-  ages: ['modern', 'wasteland', 'scifi'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Grip & hoses', color: '#2a2d33', kind: 'plastic' }, trim: { label: 'Tubes & head', color: '#b79a54', kind: 'metal' }, valve: { label: 'Valve wheels', color: '#a83a2a', kind: 'plastic' }, glow: { label: 'Flame', color: '#7fd0ff', kind: 'glow' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {

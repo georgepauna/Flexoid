@@ -3,6 +3,7 @@ import { sweep } from '../core/builder';
 import { ball, xf } from '../core/prims';
 import { cut, EDGE, reg } from './base';
 import { haft } from './field';
+import { filed } from '../parts/worlds';
 
 // What the stone age has in its hands: flint knapped to an edge, bound to wood with sinew and pitch.
 
@@ -19,7 +20,7 @@ reg({
   label: 'Stone axe',
   about: 'A hafted stone axe: a ground flint head lashed with sinew into the split end of a wooden haft, 30 cm out past the thumb, its edge to the grip\'s +Z. `Attack` (preferred).',
   kind: 'weapon',
-  ages: ['prehistoric'],
+  ...filed('prehistoric'),
   channels: { handle: { label: 'Haft', color: '#8a6238', kind: 'plastic' }, head: { label: 'Flint', color: '#5f6468', kind: 'plastic' }, edge: { label: 'Knapped edge', color: '#a9b0b3', kind: 'plastic' }, trim: { label: 'Sinew', color: '#d6c8a4', kind: 'straw' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -38,7 +39,7 @@ reg({
   label: 'Flint knife',
   about: 'A leaf of knapped flint 12 cm long set in a short wooden grip with pitch and sinew, its edge to +Z: `Slice` (preferred) cuts with it, `Stab` and `Attack` (preferred) use it as a dagger.',
   kind: 'tool',
-  ages: ['prehistoric'],
+  ...filed('prehistoric'),
   channels: { handle: { label: 'Grip', color: '#7a5230', kind: 'plastic' }, blade: { label: 'Flint', color: '#8d9296', kind: 'plastic' }, trim: { label: 'Sinew', color: '#d6c8a4', kind: 'straw' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -56,7 +57,7 @@ reg({
   label: 'Hand axe',
   about: 'A teardrop of flint the size of a hand, flaked to an edge all round and held by its thick butt with the point out past the thumb: the oldest tool there is. `Hammer` and `Attack` (preferred).',
   kind: 'tool',
-  ages: ['prehistoric'],
+  ...filed('prehistoric'),
   channels: { main: { label: 'Flint', color: '#6f7477', kind: 'plastic' }, edge: { label: 'Flaked edge', color: '#a9b0b3', kind: 'plastic' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -72,7 +73,7 @@ reg({
   label: 'Stone-headed club',
   about: 'A club with a round river stone bound into the fork of a branch with rawhide, 40 cm out past the thumb: what breaks a skull or a marrow bone. `Attack` (preferred).',
   kind: 'weapon',
-  ages: ['prehistoric'],
+  ...filed('prehistoric'),
   channels: { handle: { label: 'Branch', color: '#7d5a36', kind: 'plastic' }, head: { label: 'Stone', color: '#8a8f92', kind: 'plastic' }, trim: { label: 'Rawhide', color: '#d6c8a4', kind: 'straw' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {

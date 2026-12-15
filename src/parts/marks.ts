@@ -6,6 +6,7 @@ import { DEG, lerp, TAU } from '../core/math';
 import type { TubeName } from '../core/rig';
 import { Ctx, registerPart } from './types';
 import { BACK, FRONT, skinAt, Stroke } from './util';
+import { filed } from './worlds';
 
 const _p = new Vector3(), _n = new Vector3();
 
@@ -101,8 +102,8 @@ export function seams(c: Ctx, channel: string): void {
 registerPart({
   id: 'panels',
   slot: 'marks',
+  ...filed('scifi'),
   label: 'Panel seams',
-  themes: ['scifi'],
   about: 'The seams of a body that was made and not born: a line round every joint where one shell meets the next, one down the breastbone and one across the belly where the trunk opens, and on the face a line from under each eye down to the jaw. With a pale or a grey skin it is an android; the clothes hide most of it, as they are meant to.',
   walks: ['labourer', 'guard', 'learned', 'townsfolk', 'performer', 'rogue'],
   channels: { main: { label: 'Seams', color: '#2b3138', kind: 'plastic' } },
@@ -112,8 +113,8 @@ registerPart({
 registerPart({
   id: 'joints',
   slot: 'marks',
+  ...filed('scifi'),
   label: 'Exposed joints',
-  themes: ['scifi'],
   about: 'A made body whose shells stop short of the joints: at the elbows, the wrists, the knees, the ankles and round the waist the dark ribbed sleeve of the workings shows between them, with every seam of the shells drawn as well. A cheaper android than the one with a whole skin, a labourer, a soldier, a thing nobody was meant to take for a person.',
   walks: ['labourer', 'guard', 'rogue', 'performer'],
   channels: { main: { label: 'Seams', color: '#2b3138', kind: 'plastic' }, joint: { label: 'Joints', color: '#3a4048', kind: 'rubber' } },
@@ -139,8 +140,8 @@ registerPart({
 registerPart({
   id: 'warpaint',
   slot: 'marks',
+  ...filed('prehistoric ancient medieval renaissance wasteland'),
   label: 'War paint',
-  themes: ['prehistoric', 'ancient', 'historic', 'wasteland'],
   about: 'Paint put on with two fingers before a fight or a feast: two bars across each cheek and one down the brow, two bands round each upper arm and two slashes over each side of the chest. Ochre, woad, soot or engine grease; what the clothes cover does not show.',
   walks: ['guard', 'rogue', 'labourer', 'performer', 'traveller'],
   channels: { main: { label: 'Paint', color: '#a3262a', kind: 'cloth' } },

@@ -6,6 +6,7 @@ import { cut, EDGE, reg, rod } from './base';
 import { collar } from './field';
 import { bound } from './arms';
 import { hung } from './house';
+import { filed } from '../parts/worlds';
 
 // What the ancient world has in its hands: the arms of a legion and an arena, a jar in a rope sling, a lyre.
 
@@ -14,7 +15,7 @@ reg({
   label: 'Short sword',
   about: 'A short broad stabbing sword: 50 cm of blade out past the thumb with a long point, a wooden guard and a ball pommel, its edges to the grip\'s +Z and -Z. `Stab` (preferred), `Slash`, `Attack`.',
   kind: 'weapon',
-  ages: ['ancient', 'historic'],
+  ...filed('ancient mediterranean'),
   channels: { blade: { label: 'Blade', color: '#c3cace', kind: 'metal' }, hilt: { label: 'Guard & pommel', color: '#7a5230', kind: 'plastic' }, grip: { label: 'Grip', color: '#e0d6bd', kind: 'plastic' }, trim: { label: 'Fittings', color: '#b8923f', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -36,7 +37,7 @@ reg({
   label: 'Heavy javelin',
   about: 'A heavy javelin 2 m long: a wooden shaft held a third of the way up, a thick block where the wood ends and a long thin iron shank with a small barbed head, 1.4 m out past the thumb. `ThrowSpear`, `SpearThrust`, `Stab`.',
   kind: 'weapon',
-  ages: ['ancient'],
+  ...filed('ancient'),
   channels: { handle: { label: 'Shaft', color: '#8a6b47', kind: 'plastic' }, blade: { label: 'Shank & head', color: '#8d9499', kind: 'metal' }, trim: { label: 'Shoe & rivets', color: '#6f767c', kind: 'metal' }, grip: { label: 'Binding', color: '#4a2f22', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -61,7 +62,7 @@ reg({
   label: 'Trident',
   about: 'A three-pronged fishing spear 1.9 m long on an ash shaft, held a third of the way up, its barbed tines in one plane 1.3 m out past the thumb: a fisherman, a net fighter of the arena, a god of the sea. `SpearThrust` (preferred), `Stab`.',
   kind: 'weapon',
-  ages: ['ancient', 'historic'],
+  ...filed('ancient medieval-steam'),
   channels: { handle: { label: 'Shaft', color: '#8a6b47', kind: 'plastic' }, blade: { label: 'Tines', color: '#a9b0b5', kind: 'metal' }, trim: { label: 'Socket & shoe', color: '#6f767c', kind: 'metal' }, grip: { label: 'Binding', color: '#4a2f22', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -86,7 +87,7 @@ reg({
   label: 'Tall shield',
   about: 'A tall curved shield of glued planks faced with painted hide, 1.05 m high and 60 cm across, bound in bronze at top and bottom with an iron boss: held by the bar behind the boss, the board before the back of the hand (+Z). `ShieldGuard`, `ShieldBlock`.',
   kind: 'weapon',
-  ages: ['ancient'],
+  ...filed('ancient'),
   channels: { main: { label: 'Face', color: '#9c2f2a', kind: 'leather' }, paint: { label: 'Painted bands', color: '#d9b04a', kind: 'plastic' }, trim: { label: 'Binding', color: '#b8923f', kind: 'metal' }, metal: { label: 'Boss & bar', color: '#8d9499', kind: 'metal' }, handle: { label: 'Grip', color: '#4a2f22', kind: 'leather' } },
   grip: 'handle',
   thick: 0.027,
@@ -117,7 +118,7 @@ reg({
   label: 'Slung amphora',
   about: 'A two-handled clay jar with a narrow neck and a pointed foot, carried in a rope sling through its handles: it hangs to +Z, 66 cm from the fist to its foot, 27 cm across the belly. `CarryHung`.',
   kind: 'vessel',
-  ages: ['ancient', 'historic'],
+  ...filed('ancient medieval'),
   channels: { main: { label: 'Clay', color: '#b5653a', kind: 'plastic' }, paint: { label: 'Painted band', color: '#3a2a22', kind: 'plastic' }, trim: { label: 'Rope', color: '#b59a6a', kind: 'straw' }, handle: { label: 'Stopper', color: '#6e5a3c', kind: 'plastic' } },
   grip: 'handle',
   thick: [0.022, 0.028],
@@ -145,7 +146,7 @@ reg({
   label: 'Lyre',
   about: 'A lyre of seven strings: a round sound box with two curved arms and a cross bar, 64 cm high, held by the nearer arm with the left hand, its other arm towards the palm (-Z), the strings and the skin of the box to -X, where the right hand plucks them. `Strum`.',
   kind: 'tool',
-  ages: ['ancient', 'historic'],
+  ...filed('ancient medieval'),
   channels: { main: { label: 'Sound box', color: '#8a5a30', kind: 'plastic' }, handle: { label: 'Arms & bar', color: '#c9a86a', kind: 'plastic' }, trim: { label: 'Strings & pegs', color: '#e6e1d2', kind: 'metal' }, paint: { label: 'Skin face', color: '#d9c9a0', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {

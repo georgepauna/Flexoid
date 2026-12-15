@@ -4,7 +4,7 @@ import { sweep } from '../core/builder';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ball, facing, sheet } from '../core/prims';
 import type { FlexoidConfig } from '../config';
-import { Ctx, themed } from './types';
+import { Ctx, registerPart } from './types';
 import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, joint, LAYER, legCover, near, OWN_THIGH, piping, pleatLines, ridge, rivets, seat, seatCover, skinAt, skirt, skirtLines, SkirtOpts, spread, strokes, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bustLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, strapLine, torsoCover } from './tops';
 import { legLines, outer } from './bottoms';
@@ -18,14 +18,14 @@ import { strap } from './boots';
 import { armGap, mixSkin, shinGap, sling, slingStrap, strap as gearStrap } from './gear';
 import { upperArmGap } from './modern';
 import { curve } from '../anim/pose';
+import { filed } from './worlds';
 
-const registerPart = themed('ancient');
 
 /**
  * The ancient world, from the Nile to the northern frontier: draped and pinned cloth, belted tunics, a soldier's
  * banded armour, a pleated linen kilt. Nothing here is tailored; what gives a garment its shape is a belt, a pin
  * at the shoulder and the way the cloth is wound. The slots it has nothing of its own for are filled from the
- * core and the historic wardrobe in `themes.ts`.
+ * core and the historic wardrobe, which are filed under `ancient` as well.
  */
 
 const _p = new Vector3();
@@ -62,6 +62,7 @@ export function girdle(c: Ctx, channel: string, at: number, off: number, r = 0.0
 registerPart({
   id: 'tunica',
   slot: 'top',
+  ...filed('ancient mediterranean'),
   label: 'Belted tunic',
   about: 'A knee-length wool tunic with short loose sleeves and two dyed stripes from shoulder to hem, bloused over a cord belt: what nearly everyone in an ancient town works and walks in.',
   walks: ['labourer', 'townsfolk', 'traveller', 'rogue', 'guard'],
@@ -119,6 +120,7 @@ function chitonOf(c: Ctx, long: boolean): void {
 registerPart({
   id: 'chiton',
   slot: 'top',
+  ...filed('ancient mediterranean'),
   label: 'Pinned chiton',
   about: 'A sleeveless knee-length tunic of light linen, pinned with a brooch on each shoulder and belted with a band, a patterned border at the hem: the dress of the Greek street, of a messenger, a potter or a young philosopher.',
   walks: ['townsfolk', 'learned', 'traveller', 'performer', 'labourer'],
@@ -131,6 +133,7 @@ registerPart({
 registerPart({
   id: 'longchiton',
   slot: 'top',
+  ...filed('ancient mediterranean'),
   label: 'Long chiton',
   about: 'The pinned tunic let down to the ankle: fine linen in many narrow folds, a brooch on each shoulder, a band at the waist and a patterned border above the feet. A charioteer at the games, a player of the lyre, an elder of the council, a priest at the altar.',
   walks: ['gentry', 'learned', 'performer', 'townsfolk'],
@@ -143,6 +146,7 @@ registerPart({
 registerPart({
   id: 'peplos',
   slot: 'top',
+  ...filed('ancient mediterranean'),
   label: 'Peplos',
   about: 'A long sleeveless gown of one length of wool, folded over at the top so a second layer hangs to the waist, pinned on both shoulders and girdled: a woman of the ancient town, a priestess, a figure from a vase.',
   walks: ['townsfolk', 'gentry', 'learned', 'performer'],
@@ -177,6 +181,7 @@ registerPart({
 registerPart({
   id: 'toga',
   slot: 'top',
+  ...filed('ancient mediterranean'),
   label: 'Toga',
   about: 'A long white tunic under a great length of wool wound round the body, over the left shoulder and arm and across the chest, with a coloured border: a citizen of rank, a magistrate, a senator.',
   walks: ['gentry', 'learned'],
@@ -217,6 +222,7 @@ registerPart({
 registerPart({
   id: 'lorica',
   slot: 'top',
+  ...filed('ancient mediterranean'),
   label: 'Banded cuirass',
   about: 'Armour of overlapping iron hoops round the body and curved plates over the shoulders, tied with brass fittings, worn on a red tunic with a studded belt and a fringe of leather strips: the soldier of an ancient legion.',
   walks: ['guard'],
@@ -290,6 +296,7 @@ registerPart({
 registerPart({
   id: 'kalasiris',
   slot: 'top',
+  ...filed('ancient nile'),
   label: 'Linen sheath',
   about: 'A narrow ankle-length dress of finely pleated white linen on two broad straps, with a long coloured sash knotted in front: a woman of the Nile, from a weaver to a queen.',
   walks: ['townsfolk', 'gentry', 'performer', 'learned', 'labourer'],
@@ -326,6 +333,7 @@ registerPart({
 registerPart({
   id: 'shendyt',
   slot: 'bottom',
+  ...filed('ancient nile'),
   label: 'Linen kilt',
   about: 'A wrapped kilt of pleated white linen that ends above the knee, with a stiff panel hanging in front from a knotted belt: field hands, scribes and soldiers of the Nile, and the men who rule them.',
   walks: ['labourer', 'townsfolk', 'learned', 'gentry', 'guard', 'performer'],
@@ -359,6 +367,7 @@ const braccaeEnd = (c: Ctx) => c.t.legL.m('ankle', -0.035);
 registerPart({
   id: 'braccae',
   slot: 'bottom',
+  ...filed('ancient'),
   label: 'Tied trousers',
   about: 'Loose wool trousers held up by a drawstring and tied in at the ankle with a thong: the northern tribes wear them, and the soldiers and riders who learnt from the cold.',
   walks: ['labourer', 'traveller', 'guard', 'rogue', 'townsfolk'],
@@ -399,6 +408,7 @@ const CALCEI: BootSpec = { off: 0.006, top: 0.125, sole: 0.007, margin: 0.003, t
 registerPart({
   id: 'calcei',
   slot: 'boots',
+  ...filed('ancient mediterranean'),
   label: 'Thonged boots',
   about: 'Closed boots of soft leather to above the ankle on a thin flat sole, bound round the foot and the ankle with long thongs knotted in front: the outdoor shoe of the ancient town.',
   walks: ['townsfolk', 'gentry', 'learned', 'guard', 'traveller', 'labourer', 'rogue', 'performer'],
@@ -431,6 +441,7 @@ registerPart({
 registerPart({
   id: 'laurel',
   slot: 'hat',
+  ...filed('ancient mediterranean'),
   label: 'Laurel wreath',
   about: 'A wreath of leaves bound on a stem, open over the brow and tied with a ribbon behind: a victor, a poet, a general on his day.',
   walks: ['gentry', 'performer', 'learned'],
@@ -473,6 +484,7 @@ registerPart({
 registerPart({
   id: 'nemes',
   slot: 'hat',
+  ...filed('ancient nile'),
   label: 'Striped headcloth',
   about: 'A stiff striped cloth bound across the brow with a band, standing out in a wing behind each ear and hanging in two lappets on the chest: the Nile court, its kings and its statues.',
   walks: ['gentry', 'learned', 'performer'],
@@ -525,6 +537,7 @@ registerPart({
 registerPart({
   id: 'galea',
   slot: 'hat',
+  ...filed('ancient mediterranean'),
   label: 'Crested helmet',
   about: 'An iron helmet with a brow band, hinged cheek pieces, a broad guard over the neck and a crest of dyed horsehair from front to back: a soldier or an officer of an ancient army.',
   walks: ['guard'],
@@ -560,6 +573,7 @@ registerPart({
 registerPart({
   id: 'cestus',
   slot: 'gloves',
+  ...filed('ancient mediterranean'),
   label: 'Fist thongs',
   about: 'Long leather thongs wound round the fist and halfway up the forearm, with a hard band across the knuckles: a boxer of the arena.',
   walks: ['performer', 'rogue'],
@@ -593,6 +607,7 @@ registerPart({
 registerPart({
   id: 'manica',
   slot: 'arms',
+  ...filed('ancient mediterranean'),
   label: 'Arm guard',
   about: 'A guard for the sword arm alone, from under the shoulder to the wrist: narrow curved plates that lap over each other like a lobster\'s tail, riveted down the outside to the padded sleeve they ride on. The other arm is bare. A torn one has lost the plates above the elbow.',
   walks: ['performer', 'guard', 'rogue'],
@@ -623,6 +638,7 @@ registerPart({
 registerPart({
   id: 'shoulderguard',
   slot: 'shoulders',
+  ...filed('ancient mediterranean'),
   label: 'Shoulder guard',
   about: 'One tall plate of bronze on the left shoulder alone, strapped across the chest and round the arm: it stands up past the ear and leans away from the head, so that a turn of the shoulder puts it between a blow and the neck. The fighter with the net and the fork, who carries no shield. A torn one has been cut down to half its height.',
   walks: ['performer', 'guard', 'rogue'],
@@ -672,6 +688,7 @@ registerPart({
 registerPart({
   id: 'armlets',
   slot: 'arms',
+  ...filed('ancient'),
   label: 'Armlets',
   about: 'A broad band of gold round each upper arm with a raised rim and a stone set in it, and two thin bangles at each wrist: riches worn where they can be seen, from the Nile to the northern halls. A torn pair is one armlet short.',
   walks: ['gentry', 'performer', 'guard', 'learned'],
@@ -694,6 +711,7 @@ registerPart({
 registerPart({
   id: 'anklets',
   slot: 'legs',
+  ...filed('ancient'),
   label: 'Anklets',
   about: 'Two rings of metal above each ankle, one broad and one thin, that knock together at a step: a dancer, a bride, a temple servant, anyone barefoot or sandalled with something to show. A ragged pair has only the broad rings.',
   walks: ['performer', 'gentry', 'townsfolk'],
@@ -712,6 +730,7 @@ registerPart({
 registerPart({
   id: 'usekh',
   slot: 'neck',
+  ...filed('ancient nile'),
   label: 'Broad collar',
   about: 'A wide collar of beads in bright rows that covers the shoulders and the top of the chest, a row of drops along its edge: Nile finery for anyone who can afford it.',
   walks: ['gentry', 'learned', 'performer', 'townsfolk'],
@@ -737,6 +756,7 @@ registerPart({
 registerPart({
   id: 'thorax',
   slot: 'top',
+  ...filed('ancient mediterranean'),
   label: 'Muscle cuirass',
   about: 'A breast and a back plate of bronze beaten to the shape of the body they cover, hinged at the sides and held by shoulder straps, flaring at the waist over two rows of stiffened linen strips and a short tunic: the citizen in the line of shields, an officer, a hero on a vase.',
   walks: ['guard', 'gentry'],
@@ -803,6 +823,7 @@ registerPart({
 registerPart({
   id: 'corinthian',
   slot: 'hat',
+  ...filed('ancient mediterranean'),
   label: 'Closed crested helmet',
   about: 'A helmet beaten from one sheet of bronze that covers the whole head: almond holes for the eyes, a long guard down the nose, a slit before the mouth, cheeks that nearly meet, and a tall crest of horsehair from the brow to the nape.',
   walks: ['guard'],
@@ -840,6 +861,7 @@ registerPart({
 registerPart({
   id: 'mantle',
   slot: 'cape',
+  ...filed('ancient mediterranean'),
   label: 'Mantle over one shoulder',
   about: 'A great rectangle of wool wound round the body over whatever is worn: over the left shoulder and down that arm, across the back, under the right arm and across the chest, a border along its edge and its end falling to the knee. A philosopher, a prophet, an elder, a citizen in the street.',
   channels: { main: { label: 'Wool', color: '#c9b48a' }, trim: { label: 'Border', color: '#7a3b2e' }, ink: INK },
@@ -871,6 +893,7 @@ registerPart({
 registerPart({
   id: 'pinnedcloak',
   slot: 'cape',
+  ...filed('ancient'),
   label: 'Cloak pinned at the shoulder',
   about: 'A square of heavy wool thrown round the body and pinned with a round brooch on the right shoulder: it hangs to the knee down the back and over the left side, and leaves the right arm free. A soldier off duty, a rider, a herdsman, a messenger on the road.',
   channels: { main: { label: 'Wool', color: '#8a3a2e' }, lining: { label: 'Inside', color: '#6a2c24' }, trim: { label: 'Border', color: '#d9c08a' }, clasp: { label: 'Brooch', color: '#c9a44a', kind: 'metal' }, ink: INK },
@@ -900,6 +923,7 @@ registerPart({
 registerPart({
   id: 'stola',
   slot: 'top',
+  ...filed('ancient mediterranean'),
   label: 'Stola and palla',
   about: 'A long gown girdled high under the breast, its short sleeves caught along the arm with pins, a border at its foot, and over it a broad wrap brought from the left shoulder across the body to the right hip and round the back: a married woman of the ancient city, a matron at her door, a lady in a litter.',
   walks: ['townsfolk', 'gentry', 'learned'],
@@ -939,6 +963,7 @@ registerPart({
 registerPart({
   id: 'linothorax',
   slot: 'top',
+  ...filed('ancient mediterranean'),
   label: 'Linen cuirass',
   about: 'A corselet of many layers of glued linen, stiff as a board: a tube round the body with a dyed band at its waist and its top, a yoke over the shoulders whose two flaps come forward and are tied down on the breast, and a row of stiff strips below it over a short tunic: a spearman of the ancient cities, a marine, an archer who can afford no bronze.',
   walks: ['guard', 'traveller'],
@@ -989,6 +1014,7 @@ registerPart({
 registerPart({
   id: 'pilos',
   slot: 'hat',
+  ...filed('ancient mediterranean'),
   label: 'Conical cap helmet',
   about: 'A plain helmet of beaten bronze in the shape of a felt cap: a tall rounded cone open at the face and the ears, with a narrow rolled rim: light infantry, a sailor of a war galley, a traveller who expects trouble.',
   walks: ['guard', 'traveller', 'labourer'],

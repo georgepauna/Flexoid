@@ -3,7 +3,7 @@ import { sweep } from '../core/builder';
 import { clamp, DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
 import { ball, facing, lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
-import { themed } from './types';
+import { registerPart } from './types';
 import { BACK, band, finer, FRONT, legCover, seat, seatCover, trouserLegs, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, skirt, skirtLines, SkirtOpts, strokes, topLayer, torsoEase, torsoStrokes, underBriefs, zig, underBriefsCovers } from './util';
 import { _n, armCover, bodice, openFront, bodyLines, bustLines, collarTrim, strapLine, Fit, fitted, fittedSleeves, Line, neckline, torsoCover, vneck } from './tops';
 import { bandFrame, brim, dome, gapOf, lineOf } from './hats';
@@ -18,8 +18,8 @@ import { coatCovers, longCoat } from './casual';
 import { buttonRow } from './modern';
 import { sinew } from './prehistoric';
 import { headStrap, muzzle, panel } from './scifi';
+import { filed } from './worlds';
 
-const registerPart = themed('historic');
 
 /**
  * The old nations, each by what a stranger would know it by: here the islands of the east, with their laced armour,
@@ -33,6 +33,7 @@ const saw = (x: number) => x - Math.floor(x);
 registerPart({
   id: 'dou',
   slot: 'top',
+  ...filed('medieval-sail eastasia'),
   label: 'Laced cuirass',
   about: 'A cuirass of lacquered plates laced together in rows with bright silk cord, a skirt of hanging plate panels, a big square guard on each shoulder and close sleeves under them: a warrior of the eastern islands in full harness.',
   walks: ['guard', 'gentry'],
@@ -80,10 +81,10 @@ registerPart({
 registerPart({
   id: 'lamellar',
   slot: 'top',
+  ...filed('ancient medieval renaissance steppe eastasia'),
   label: 'Lamellar coat',
   about: 'A coat of small iron plates laced in rows that lap upward, to the knee and split before and behind for the saddle, bound in leather at every edge, with short sleeves of the same plates over the sleeves of a tunic and a sash round the waist. Horse archers and lancers of the steppe, the soldiers of the old empires east and west of it.',
   walks: ['guard', 'traveller'],
-  themes: ['ancient', 'historic'],
   tags: ['armor', 'skirted', 'longsleeve'],
   channels: { main: { label: 'Plates', color: '#7b8187', kind: 'metal' }, lace: { ...LACE, color: '#7a2a26' }, under: { label: 'Tunic sleeves', color: '#5a4630' }, trim: { label: 'Leather binding & sash', color: '#4a3323', kind: 'leather' }, ink: INK },
   build(c) {
@@ -140,6 +141,7 @@ registerPart({
 registerPart({
   id: 'kabuto',
   slot: 'hat',
+  ...filed('medieval-sail eastasia'),
   label: 'Crested war helmet',
   about: 'A ribbed bowl of lacquered iron with a short peak, a wide guard of laced plates that spreads over the neck and the shoulders, and a tall gilt crescent standing over the brow: the helmet of a warrior of the eastern islands.',
   walks: ['guard'],
@@ -174,6 +176,7 @@ registerPart({
 registerPart({
   id: 'kasa',
   slot: 'hat',
+  ...filed('medieval-machine eastasia southseas'),
   label: 'Conical straw hat',
   about: 'A wide shallow cone of woven straw or split bamboo tied under the chin with a cord: shade and shelter for whoever works a field, walks a road or would rather not show a face.',
   walks: ['labourer', 'traveller', 'townsfolk', 'rogue', 'learned'],
@@ -196,6 +199,7 @@ registerPart({
 registerPart({
   id: 'shinobi',
   slot: 'top',
+  ...filed('medieval-sail eastasia'),
   label: 'Dark wraps',
   about: 'A close jacket of dark cotton crossed left over right and tied with a sash, its short skirt tucked flat, the forearms bound tight with strips so that nothing catches or rustles: one who comes over the wall at night.',
   walks: ['rogue', 'performer', 'traveller'],
@@ -236,6 +240,7 @@ registerPart({
 registerPart({
   id: 'zukin',
   slot: 'hat',
+  ...filed('medieval-sail eastasia'),
   label: 'Night hood',
   about: 'A dark cloth wound over the head and across the face so that only the eyes show, tied behind with its two ends left hanging: worn with the dark wraps, and by anyone who must not be known.',
   walks: ['rogue'],
@@ -263,6 +268,7 @@ registerPart({
 registerPart({
   id: 'chaps',
   slot: 'legs',
+  ...filed('steam machine frontier'),
   label: 'Chaps',
   about: 'Leather leggings over the trousers from the hip to the instep, open down the back of the leg and strapped across it, each with a fringed wing standing off down its outer side under a row of conchos: a rider among thorn and cattle.',
   walks: ['labourer', 'traveller'],
@@ -302,9 +308,9 @@ registerPart({
 registerPart({
   id: 'poncho',
   slot: 'cape',
+  ...filed('sail-machine americas frontier | modern wasteland'),
   label: 'Poncho',
   about: 'A blanket with a slit for the head: it lies on the shoulders and over the upper arms and hangs to a point at the front and at the back, bands of a second colour woven across it and a fringe along its edge. A herdsman of the high plains, a rider in the rain, a drifter who keeps one hand out of sight.',
-  themes: ['historic', 'modern', 'wasteland'],
   channels: { main: { label: 'Wool', color: '#8a5a3a' }, trim: { label: 'Bands & fringe', color: '#d9c9a0' }, ink: INK },
   build(c) {
     const t = c.t.torso, d = c.d, gap = topGap(c) + 0.012, clear = shoulderClear(c, gap);
@@ -350,6 +356,7 @@ registerPart({
 registerPart({
   id: 'hakama',
   slot: 'bottom',
+  ...filed('medieval-steam eastasia'),
   label: 'Pleated wide trousers',
   about: 'Trousers cut so wide and pleated so deep that they hang as a skirt to the ankle: knife pleats all round, a stiff board behind at the small of the back, and long ties wound round the waist and knotted at the front. A swordsman, an archer, the keeper of a shrine.',
   walks: ['guard', 'gentry', 'learned', 'performer'],
@@ -376,10 +383,10 @@ registerPart({
 registerPart({
   id: 'kurta',
   slot: 'top',
+  ...filed('medieval-modern southasia'),
   label: 'Kurta',
   about: 'A loose collarless shirt to the knee, slit up each side from the hem, with a buttoned placket down to the breastbone and a band of needlework round the neck, the placket, the cuffs and the hem. A weaver, a teacher, a guest at a wedding.',
   walks: ['townsfolk', 'labourer', 'learned', 'gentry'],
-  themes: ['historic', 'modern'],
   tags: ['skirted', 'longsleeve'],
   channels: { main: { label: 'Cloth', color: '#e6dcc0' }, trim: { label: 'Needlework', color: '#b8862f' }, buttons: { label: 'Buttons', color: '#d9c9a0', kind: 'plastic' }, ink: INK },
   build(c) {
@@ -405,6 +412,7 @@ registerPart({
 registerPart({
   id: 'deel',
   slot: 'top',
+  ...filed('medieval-machine steppe'),
   label: 'Wrap coat with a sash',
   about: 'A long coat of the grasslands: its front wraps far over to the right and shuts at the collarbone, under the arm and on down the side with loops and knots; a standing collar, deep cuffs and all its edges are faced in a second colour, and a broad bright sash is wound round the waist. A herder, a rider, a wrestler on a feast day.',
   walks: ['labourer', 'traveller', 'guard', 'townsfolk'],
@@ -441,6 +449,7 @@ registerPart({
 registerPart({
   id: 'changshan',
   slot: 'top',
+  ...filed('sail-machine eastasia'),
   label: 'Long gown, fastened at the side',
   about: 'A long narrow gown with a standing collar: it shuts from the throat across to under the right arm and on down the side with knotted loops, is slit at each side from the knee and has plain narrow sleeves. A scholar, a shopkeeper, a magistrate\'s clerk.',
   walks: ['learned', 'townsfolk', 'gentry'],
@@ -474,6 +483,7 @@ registerPart({
 registerPart({
   id: 'thawb',
   slot: 'top',
+  ...filed('medieval-machine mideast'),
   label: 'Long robe',
   about: 'A plain ankle-length robe with long straight sleeves, a low stand collar and a short buttoned opening at the throat: the everyday dress of the desert towns and the roads between them, cool, loose and easily washed.',
   walks: ['townsfolk', 'traveller', 'learned', 'gentry', 'labourer'],
@@ -508,6 +518,7 @@ registerPart({
 registerPart({
   id: 'keffiyeh',
   slot: 'hat',
+  ...filed('medieval-machine mideast'),
   label: 'Head cloth & cord',
   about: 'A square of cloth laid over the head and hanging to the shoulders at the sides and the back, held on by a doubled cord round the crown: shade from the sun, and a veil against the sand when its corner is drawn across.',
   walks: ['traveller', 'townsfolk', 'labourer', 'gentry', 'guard'],
@@ -530,6 +541,7 @@ registerPart({
 registerPart({
   id: 'fez',
   slot: 'hat',
+  ...filed('sail-machine mideast'),
   label: 'Tasselled cap',
   about: 'A stiff felt cap in the shape of a cut-off cone, flat on top, with a tassel on a cord from its middle: a coffee house, a bazaar, a clerk of an old empire.',
   walks: ['townsfolk', 'learned', 'gentry', 'performer'],
@@ -552,6 +564,7 @@ registerPart({
 registerPart({
   id: 'sombrero',
   slot: 'hat',
+  ...filed('sail-machine frontier'),
   label: 'Wide straw hat',
   about: 'A hat with a high round crown and a very wide brim turned up at its edge, a band of colour round the crown and a cord under the chin: shade for a whole rider under a hard sun.',
   walks: ['labourer', 'traveller', 'performer', 'townsfolk', 'rogue'],
@@ -575,6 +588,7 @@ registerPart({
 registerPart({
   id: 'kaftan',
   slot: 'top',
+  ...filed('medieval-steam mideast'),
   label: 'Kaftan with a sash',
   about: 'A long coat to the calf that shuts down the middle of the breast with rows of braid and knots, faced along its front and its hem in a second colour, with deep cuffs and a broad sash wound round the waist, its end hanging. A merchant of the bazaar, a court official, a caravan master in his best.',
   walks: ['gentry', 'townsfolk', 'learned', 'traveller'],
@@ -615,6 +629,7 @@ registerPart({
 registerPart({
   id: 'yelek',
   slot: 'top',
+  ...filed('renaissance-steam mideast'),
   label: 'Embroidered waistcoat',
   about: 'A short waistcoat that ends at the ribs and never meets in front, its edges and its fronts worked in couched braid, over a loose shirt; boatmen, bazaar porters, dancers, mountain guards.',
   walks: ['townsfolk', 'labourer', 'traveller', 'rogue', 'performer'],
@@ -655,10 +670,10 @@ const salwarEnd = (c: Parameters<typeof seat>[0]) => c.t.legL.m('ankle', -0.03);
 registerPart({
   id: 'salwar',
   slot: 'bottom',
+  ...filed('medieval-modern mideast southasia steppe'),
   label: 'Full gathered trousers',
   about: 'Trousers cut very full from a drawstring at the waist and gathered close into a band at each ankle, so that the cloth hangs in folds over it: the dress of half the world from the plains to the sea, under a tunic, a kaftan or nothing but a sash.',
   walks: ['townsfolk', 'labourer', 'traveller', 'gentry', 'performer'],
-  themes: ['historic', 'modern'],
   tags: ['trousers', 'full'],
   channels: { main: { label: 'Cloth', color: '#e6dcc0' }, band: { label: 'Ankle bands & cord', color: '#b8862f' }, ink: INK },
   build(c) {
@@ -694,10 +709,10 @@ const dhotiEnd = (c: Parameters<typeof seat>[0]) => c.t.legL.m('knee', 0.17);
 registerPart({
   id: 'dhoti',
   slot: 'bottom',
+  ...filed('ancient medieval-modern southasia'),
   label: 'Draped loincloth to the calf',
   about: 'One long cloth wound round the hips, drawn up between the legs and tucked in behind, so that it hangs loose round each leg to the calf and falls in a fan of pleats down the front; a coloured border runs along every edge. A farmer, a priest, a clerk, a king, by the cloth and the border.',
   walks: ['labourer', 'townsfolk', 'learned', 'gentry', 'traveller'],
-  themes: ['ancient', 'historic', 'modern'],
   tags: ['trousers', 'full'],
   channels: { main: { label: 'Cloth', color: '#ece4cf' }, band: { label: 'Border', color: '#a8432e' }, ink: INK },
   build(c) {
@@ -733,10 +748,10 @@ registerPart({
 registerPart({
   id: 'sarong',
   slot: 'bottom',
+  ...filed('ancient medieval-modern southseas southasia'),
   label: 'Wrapped cloth to the ankle',
   about: 'A length of patterned cloth wrapped round the hips and rolled over at the waist to hold it, its free edge falling in a fold down the front, to the ankle: a boatman, a planter, a market woman, anyone at home in a hot country.',
   walks: ['labourer', 'townsfolk', 'traveller'],
-  themes: ['ancient', 'historic', 'modern'],
   channels: { main: { label: 'Cloth', color: '#2f5a6a' }, trim: { label: 'Bands', color: '#e0a23a' }, ink: INK },
   build(c) {
     const t = c.t.torso, L = t.length, O = LAYER.bottom + 0.002;
@@ -761,10 +776,10 @@ registerPart({
 registerPart({
   id: 'knotjacket',
   slot: 'top',
+  ...filed('steam-modern eastasia'),
   label: 'Knot-buttoned jacket',
   about: 'A plain hip-length jacket with a standing collar, shut down the front with five loops of braid over knots of cord, its cuffs turned back in a second colour: a shopkeeper, a teacher of the fist, a clerk on his day off.',
   walks: ['townsfolk', 'learned', 'labourer', 'performer'],
-  themes: ['historic', 'modern'],
   tags: ['ease', 'sleeves'],
   channels: { main: { label: 'Cloth', color: '#27344f' }, trim: { label: 'Collar & cuffs', color: '#e6dcc0' }, buttons: { label: 'Braid & knots', color: '#1a1d26' }, ink: INK },
   build(c) {
@@ -795,10 +810,10 @@ registerPart({
 registerPart({
   id: 'sari',
   slot: 'top',
+  ...filed('ancient medieval-modern southasia'),
   label: 'Sari',
   about: 'A short close blouse, and one long cloth with a woven border: wrapped round the hips to the ankle, pleated in a fan at the front, then carried up across the body and thrown over the left shoulder to hang down the back: a market woman, a bride, a queen, by the cloth and its border.',
   walks: ['townsfolk', 'gentry', 'performer', 'traveller'],
-  themes: ['ancient', 'historic', 'modern'],
   frame: 'feminine',
   tags: ['skirted', 'halfsleeves', 'fitted'],
   channels: { main: { label: 'Sari cloth', color: '#b02a4a' }, trim: { label: 'Border', color: '#d9a93a' }, blouse: { label: 'Blouse', color: '#2f6a5a' }, ink: INK },
@@ -839,10 +854,10 @@ registerPart({
 registerPart({
   id: 'wraprobe',
   slot: 'top',
+  ...filed('ancient | medieval-machine africa'),
   label: 'Wrapped robe',
   about: 'One great cloth and nothing else: wound round the body from under the right arm to the ankle, its end carried up across the chest and thrown over the left shoulder to hang down the back, the right shoulder and arm left bare. Woven in broad bands of colour with a narrow stripe between. An elder at the council, a chief, a trader on a feast day. A ragged one has frayed at the hem; a torn one is short.',
   walks: ['gentry', 'townsfolk', 'learned', 'traveller'],
-  themes: ['ancient', 'historic'],
   tags: ['skirted', 'fitted'],
   channels: { main: { label: 'Cloth', color: '#c9772a' }, trim: { label: 'Broad bands', color: '#2f6a4a' }, stripe: { label: 'Narrow stripes', color: '#1c1a1f' }, ink: INK },
   build(c) {
@@ -891,10 +906,10 @@ registerPart({
 registerPart({
   id: 'embshirt',
   slot: 'top',
+  ...filed('sail-modern europe'),
   label: 'Embroidered shirt',
   about: 'A loose linen shirt worn outside the trousers, slit at the throat, with bands of bright needlework down both sides of the slit, round the neck, across the top of each sleeve, round the cuffs and along the hem, a row of cross stitches in a second colour on every band. A village on a feast day, a wedding, a dancer, a shepherd in his best. A ragged one has lost the stitches; a torn one the hem band.',
   walks: ['townsfolk', 'labourer', 'performer'],
-  themes: ['historic', 'modern'],
   tags: ['ease', 'sleeves'],
   channels: { main: { label: 'Linen', color: '#efe8d6' }, band: { label: 'Needlework', color: '#a3282e' }, stitch: { label: 'Cross stitches', color: '#1c1a1c' }, ink: INK },
   build(c) {
@@ -935,10 +950,10 @@ registerPart({
 registerPart({
   id: 'dirndl',
   slot: 'top',
+  ...filed('sail-modern europe'),
   label: 'Laced bodice and full skirt',
   about: 'A white blouse with a wide neck and short puffed sleeves, a stiff bodice over it cut low and square and laced up the front through a row of eyelets, and a full gathered skirt to the calf with a ribbon above its hem: a dairymaid, an innkeeper\'s daughter, a feast day in the hills. An apron goes over it.',
   walks: ['townsfolk', 'labourer', 'performer'],
-  themes: ['historic', 'modern'],
   frame: 'feminine',
   tags: ['skirted', 'lowneck', 'halfsleeves', 'fitted'],
   channels: { main: { label: 'Bodice', color: '#2f4a3a' }, skirt: { label: 'Skirt', color: '#8a2a34' }, shirt: { label: 'Blouse', color: '#f1ece0' }, trim: { label: 'Ribbon & edging', color: '#d9c27a' }, lace: { label: 'Lacing', color: '#e6dcc0', kind: 'cloth' }, stud: { label: 'Eyelets', color: '#b9b4a2', kind: 'metal' }, ink: INK },
@@ -985,10 +1000,10 @@ registerPart({
 registerPart({
   id: 'breton',
   slot: 'top',
+  ...filed('steam machine europe | modern'),
   label: 'Striped jersey',
   about: 'A close knitted jersey with a wide boat neck, striped round the body and the arms and plain across the shoulders: a deckhand, a fisherman ashore, an onion seller, a painter by the harbour.',
   walks: ['labourer', 'traveller', 'townsfolk', 'performer'],
-  themes: ['historic', 'modern'],
   tags: ['ease', 'sleeves'],
   channels: { main: { label: 'Knit', color: '#ece6d6', kind: 'knit' }, stripe: { label: 'Stripes', color: '#22304a', kind: 'knit' }, ink: INK },
   build(c) {
@@ -1022,10 +1037,10 @@ registerPart({
 registerPart({
   id: 'souwester',
   slot: 'hat',
+  ...filed('steam machine europe | modern'),
   label: 'Sou\'wester',
   about: 'An oilskin hat for foul weather: a round seamed crown and a brim turned up short at the front and let down long over the back of the neck, so that the rain runs off behind the collar: a fisherman, a lifeboatman, a pilot at the harbour mouth.',
   walks: ['labourer', 'traveller'],
-  themes: ['historic', 'modern'],
   channels: { main: { label: 'Oilskin', color: '#d9a520', kind: 'leather' }, band: { label: 'Lining', color: '#3a3326' }, ink: INK },
   hat: { hair: 'tuck' },
   build(c) {
@@ -1052,6 +1067,7 @@ registerPart({
 registerPart({
   id: 'fringedshirt',
   slot: 'top',
+  ...filed('medieval-steam americas frontier'),
   label: 'Fringed hide shirt',
   about: 'A long shirt of soft smoked hide to the thigh with long sleeves, a beaded band across the chest and the back, and fringes of cut thongs hanging from that band, round the arms and at the hem: a hunter or a rider of the wide grass.',
   walks: ['traveller', 'labourer', 'guard', 'townsfolk', 'performer'],
@@ -1099,6 +1115,7 @@ registerPart({
 registerPart({
   id: 'widegown',
   slot: 'top',
+  ...filed('medieval-machine africa mideast'),
   label: 'Wide embroidered gown',
   about: 'A very wide gown of stiff dyed cloth put on over the head, falling from the shoulders to the shins in deep folds, its open sides gathered over the arms like great sleeves, and the neck and breast worked with a broad panel of pale embroidery: a merchant, an elder or a guest of honour in the towns south of the great desert.',
   walks: ['gentry', 'learned', 'townsfolk', 'traveller', 'performer'],
@@ -1143,6 +1160,7 @@ registerPart({
 registerPart({
   id: 'headwrap',
   slot: 'hat',
+  ...filed('medieval-machine africa'),
   label: 'Head wrap',
   about: 'A length of bright printed cloth wound high round the head and tucked in on itself, its two ends tied in a broad knot above the brow: a market woman, a matriarch, anyone in her best on a feast day.',
   walks: ['townsfolk', 'gentry', 'labourer', 'performer', 'traveller'],
@@ -1178,6 +1196,7 @@ registerPart({
 registerPart({
   id: 'veilturban',
   slot: 'hat',
+  ...filed('medieval-machine mideast africa'),
   label: 'Veiled turban',
   about: 'A long cloth of deep-dyed cotton wound many times round the head, then drawn across the nose and mouth and under the chin so that only the eyes show, falling to the shoulders behind with its end left hanging on the chest: riders and caravan guards of the deep desert, against the sun and the blown sand.',
   walks: ['traveller', 'guard', 'rogue', 'labourer'],
@@ -1218,10 +1237,10 @@ registerPart({
 registerPart({
   id: 'crossrobe',
   slot: 'top',
+  ...filed('ancient medieval-sail eastasia'),
   label: 'Cross-collared robe',
   about: 'A robe to the ankle that crosses left over right under a broad collar band, with an under-robe showing at the throat, sleeves so wide that their mouths hang to the knee, a broad sash and two ribbons falling from it down the front. An official at court, a scholar of the old books, a priest at an altar.',
   walks: ['gentry', 'learned', 'townsfolk'],
-  themes: ['ancient', 'historic'],
   tags: ['outer', 'skirted', 'longsleeve', 'thicksleeves'],
   channels: { main: { label: 'Robe', color: '#7a2f2a', kind: 'cloth' }, trim: { label: 'Collar band, cuffs & hem', color: '#1f1a1c', kind: 'cloth' }, under: { label: 'Under-robe', color: '#ece4d0', kind: 'cloth' }, sash: { label: 'Sash & ribbons', color: '#c9a44a', kind: 'cloth' }, ink: INK },
   build(c) {
@@ -1272,6 +1291,7 @@ registerPart({
 registerPart({
   id: 'haori',
   slot: 'top',
+  ...filed('medieval-steam eastasia'),
   label: 'Open over-jacket',
   about: 'A loose jacket to the thigh worn open over a wrapped robe and its sash, the two front bands hanging straight and held across the chest by a pair of tied cords, with deep square sleeves and a round badge between the shoulders: a merchant, the master of a school, a man of rank out of his armour.',
   walks: ['gentry', 'learned', 'townsfolk', 'performer'],
@@ -1329,10 +1349,10 @@ registerPart({
 registerPart({
   id: 'wrapper',
   slot: 'bottom',
+  ...filed('ancient medieval-modern africa'),
   label: 'Printed wrapper',
   about: 'Two yards of wax-printed cloth wrapped round the hips to the calf and tucked in on itself at the side, its print in big blocks of a second colour between plain borders: a market woman, a farmer on a feast day, a dancer.',
   walks: ['townsfolk', 'labourer', 'performer', 'traveller'],
-  themes: ['ancient', 'historic', 'modern'],
   channels: { main: { label: 'Cloth', color: '#1f4f8a' }, trim: { label: 'Print', color: '#e8a02a' }, edge: { label: 'Borders', color: '#f0e4c0' }, ink: INK },
   build(c) {
     const t = c.t.torso, L = t.length, O = LAYER.bottom + 0.002;
@@ -1368,10 +1388,10 @@ const MOCCASINS: BT.BootSpec = { off: 0.0062, top: 0.024, sole: 0.003, margin: 0
 registerPart({
   id: 'moccasins',
   slot: 'boots',
+  ...filed('prehistoric | medieval-steam americas frontier'),
   label: 'Moccasins',
   about: 'Soft shoes of one piece of hide with no hard sole: the hide is gathered up round the foot into a puckered seam that runs round the top of the toes, a cuff is folded down at the ankle under a thong, and a few beads are sewn on the instep (none on one of a torn pair). Woodland and plain, hunters and camp.',
   walks: ['traveller', 'labourer', 'townsfolk', 'rogue'],
-  themes: ['prehistoric', 'historic'],
   channels: { main: { label: 'Hide', color: '#b08a5a', kind: 'leather' }, cuff: { label: 'Cuff', color: '#c9a878', kind: 'leather' }, seam: { label: 'Seam & thong', color: '#5a3f28', kind: 'leather' }, beads: { label: 'Beads', color: '#2f7a9a', kind: 'plastic' } },
   build(c) {
     const s = MOCCASINS;
@@ -1398,10 +1418,10 @@ const CLOTHSHOES: BT.BootSpec = { off: 0.006, top: 0.02, topFn: (th) => -0.01 * 
 registerPart({
   id: 'clothshoes',
   slot: 'boots',
+  ...filed('medieval-modern eastasia'),
   label: 'Cloth shoes',
   about: 'Low slip-on shoes of dark cloth on a thick pale sole, cut low over the instep and bound round the opening: light, quiet and cheap, for the street, the workshop and the training yard.',
   walks: ['townsfolk', 'labourer', 'learned', 'performer', 'rogue'],
-  themes: ['historic', 'modern'],
   channels: { main: { label: 'Cloth', color: '#1c1b20' }, sole: { label: 'Sole', color: '#e6dfcc', kind: 'cloth' }, trim: { label: 'Binding', color: '#2e2c34' } },
   build(c) {
     const s = CLOTHSHOES;
@@ -1421,10 +1441,10 @@ registerPart({
 registerPart({
   id: 'obi',
   slot: 'belt',
+  ...filed('medieval-machine eastasia'),
   label: 'Broad sash with a bow',
   about: 'A stiff sash a hand and a half broad, wound high round the waist over a robe and tied at the back in a flat bow: a pad for the knot, a wing to each side and two ends hanging under it. A thin cord is tied over its middle to hold it (lost from a ragged one; a torn one has lost a wing of the bow as well).',
   walks: ['gentry', 'townsfolk', 'performer', 'learned'],
-  themes: ['historic'],
   channels: { main: { label: 'Sash', color: '#8a2f3a', kind: 'cloth' }, bow: { label: 'Bow', color: '#a8404a', kind: 'cloth' }, cord: { label: 'Cord', color: '#e0c060', kind: 'cloth' }, ink: INK },
   build(c) {
     const y = c.d.hipY + 0.15;
@@ -1452,10 +1472,10 @@ registerPart({
 registerPart({
   id: 'faceguard',
   slot: 'mask',
+  ...filed('medieval-sail eastasia'),
   label: 'War mask',
   about: 'A half-mask of lacquered iron from the bridge of the nose to under the chin, worked into a scowling face: a nose of its own, deep lines down the cheeks, a mouth open on a row of gilt teeth, and red cords that tie it round the head. It keeps a blade off the face and puts another man\'s face on its wearer. A torn one has lost its teeth.',
   walks: ['guard'],
-  themes: ['historic'],
   tags: ['rigid'],
   channels: { main: { label: 'Lacquer', color: '#7a1f1c', kind: 'metal' }, mouth: { label: 'Mouth', color: '#1c0f0e', kind: 'plastic' }, teeth: { label: 'Teeth', color: '#d9b04a', kind: 'metal' }, strap: { label: 'Cords', color: '#b5302a', kind: 'cloth' }, ink: INK },
   build(c) {

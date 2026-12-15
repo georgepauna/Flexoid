@@ -2,7 +2,7 @@ import { Matrix4, Vector3 } from 'three';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ball, facing } from '../core/prims';
 import type { FlexoidConfig } from '../config';
-import { themed } from './types';
+import { registerPart } from './types';
 import { BACK, band, FRONT, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, skirt, skirtLines, SkirtOpts, strokes, torsoEase, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bodyLines, bustLines, collarTrim, Fit, fitted, fittedSleeves, Line, neckline, strapLine, torsoCover, vneck } from './tops';
 import { dome, gapOf, lineOf } from './hats';
@@ -11,8 +11,8 @@ import { Gap } from './gear';
 import { holes, noseClear } from './modern';
 import { coatCovers, longCoat } from './casual';
 import { onTorso, torsoSkin } from './back';
+import { filed } from './worlds';
 
-const registerPart = themed('scifi');
 
 /**
  * More of the future, beside `scifi.ts`: what is worn on the bridge of a ship, in a boarding action, on a job
@@ -27,6 +27,7 @@ const UNDER = { label: 'Under-suit', color: '#23272e', kind: 'knit' as const };
 registerPart({
   id: 'officertunic',
   slot: 'top',
+  ...filed('scifi'),
   label: 'Officer\'s tunic',
   about: 'A close tunic that shuts to one side under a piped flap, with a high collar carrying rank pips, a yoke of a second colour across the shoulders, a lit badge on the breast and banded cuffs: an officer on the bridge of a ship or a station.',
   walks: ['gentry', 'guard', 'learned'],
@@ -67,6 +68,7 @@ registerPart({
 registerPart({
   id: 'marinearmor',
   slot: 'top',
+  ...filed('scifi'),
   label: 'Marine armour',
   about: 'Heavy boarding armour: a breastplate in three lapped plates with a lit bar across it, a ridged gorget, broad shoulder plates, forearm guards and short thigh plates, all over a dark under-suit: a marine at an airlock, a guard who expects to be shot at.',
   walks: ['guard'],
@@ -111,6 +113,7 @@ registerPart({
 registerPart({
   id: 'marinehelmet',
   slot: 'hat',
+  ...filed('scifi'),
   label: 'Marine helmet',
   about: 'A sealed helmet with a jutting face, a lit sight in the shape of a T, vents on the cheeks and a marked stripe before and behind the crown: worn with the marine armour, by whoever goes through the door first.',
   walks: ['guard'],
@@ -142,6 +145,7 @@ registerPart({
 registerPart({
   id: 'stealthsuit',
   slot: 'top',
+  ...filed('scifi'),
   label: 'Stealth suit',
   about: 'A skin-tight suit top of matt black weave, quilted in panels over the chest and shoulders, with a high neck and thin lines of light along the seams that go dark when it matters: an infiltrator, an assassin, a courier of things nobody carried.',
   walks: ['rogue', 'performer'],
@@ -182,10 +186,10 @@ registerPart({
 registerPart({
   id: 'tacvest',
   slot: 'top',
+  ...filed('modern scifi wasteland'),
   label: 'Cropped tactical vest',
   about: 'A short armoured vest that stops above the waist, with three pouches across the front, webbing on the back, a status light on the breast and a fitted shirt under it: private security, a street enforcer, a bounty hunter between jobs.',
   walks: ['guard', 'rogue', 'traveller', 'labourer'],
-  themes: ['scifi', 'modern', 'wasteland'],
   tags: ['halfsleeves', 'padded'],
   channels: { main: { label: 'Vest', color: '#3a3f47', kind: 'leather' }, shirt: { label: 'Shirt', color: '#8a2f2f', kind: 'knit' }, strap: { label: 'Webbing & pouches', color: '#26292f' }, glow: { ...GLOW, label: 'Status light' }, ink: INK },
   build(c) {
@@ -218,6 +222,7 @@ registerPart({
 registerPart({
   id: 'labtunic',
   slot: 'top',
+  ...filed('scifi'),
   label: 'Researcher\'s tunic',
   about: 'A long pale tunic to the middle of the thigh that shuts down one side under a seam of light, with a round stand collar, a pocket of instruments on the sleeve and a lit tag on the breast: a researcher, a ship\'s doctor, a keeper of an archive.',
   walks: ['learned', 'gentry'],
@@ -267,6 +272,7 @@ registerPart({
 registerPart({
   id: 'envoyrobe',
   slot: 'top',
+  ...filed('scifi'),
   label: 'Envoy\'s robe',
   about: 'A robe of state to the ankle under a long stole of a second colour that hangs before and behind, with a high open collar standing behind the head, a lit clasp at the throat and deep banded sleeves: an envoy between worlds, a councillor, the speaker of a house.',
   walks: ['gentry', 'learned'],
@@ -310,6 +316,7 @@ registerPart({
 registerPart({
   id: 'scoutarmor',
   slot: 'top',
+  ...filed('scifi'),
   label: 'Scout armour',
   about: 'Light armour to move far and fast in: one moulded plate over the chest and one over the back joined by straps, a single guard on the left shoulder, a lit band on the collar and a dark under-suit with ribbed joints: a pathfinder, a courier under fire, a ranger of a new world.',
   walks: ['guard', 'traveller', 'rogue'],
@@ -359,6 +366,7 @@ registerPart({
 registerPart({
   id: 'medicarmor',
   slot: 'top',
+  ...filed('scifi'),
   label: "Medic's armour",
   about: 'White armour that is seen from far off: a moulded plate over the chest and one over the back with three narrow plates under each down to the belt, a round guard on each shoulder and one along each forearm, the left with a lit strip to read by. A broad band of colour runs down the left of the chest and round the right arm, and three sealed cells ride between the shoulder blades. A medic of the line, a rescue crew, a ship\'s surgeon sent down with the landing party.',
   walks: ['learned', 'guard'],
@@ -418,6 +426,7 @@ registerPart({
 registerPart({
   id: 'corpsuit',
   slot: 'top',
+  ...filed('scifi'),
   label: 'Corporate suit',
   about: 'A dark jacket to the hip cut close, shut slantwise from the right of a tall stand collar to the left hip under a piped edge with three lit studs, the mark of the house on the breast: somebody on the forty-first floor, a negotiator, a clean kind of threat.',
   walks: ['gentry', 'learned', 'townsfolk'],
@@ -453,6 +462,7 @@ registerPart({
 registerPart({
   id: 'lighthoodie',
   slot: 'top',
+  ...filed('scifi'),
   label: 'Light-strip hoodie',
   about: 'A dark hooded top with a line of light sewn round the hem, down the outside of each sleeve and round the edge of the hood that lies on the back: a street after rain, a courier who wants to be seen, a kid who does not.',
   walks: ['townsfolk', 'rogue', 'performer', 'traveller'],
@@ -490,6 +500,7 @@ registerPart({
 registerPart({
   id: 'asymcoat',
   slot: 'top',
+  ...filed('scifi'),
   label: 'Asymmetrical coat',
   about: 'A coat cut on the slant: to the thigh on the right and to the calf on the left, where a long panel hangs from the hip, shut far over to one side by three buckled straps under a collar that stands to the jaw: a fixer, a duellist of the lower city, somebody who is paid to be remembered.',
   walks: ['rogue', 'gentry', 'traveller', 'performer'],
@@ -534,6 +545,7 @@ registerPart({
 registerPart({
   id: 'securityarmor',
   slot: 'top',
+  ...filed('scifi'),
   label: 'Security armour',
   about: 'The armour of a company\'s own guards: a hard cuirass all round the ribs, cut away under the arms, three lapped plates over the belly, a stiff collar, a cap on each shoulder and a guard on each forearm over a dark under-suit, with a lit bar on the breast where a name would be and a slanted stripe in the company\'s colour: a lobby, a checkpoint, a picket line.',
   walks: ['guard'],
@@ -584,10 +596,10 @@ registerPart({
 registerPart({
   id: 'orderrobe',
   slot: 'top',
+  ...filed('medieval renaissance europe | scifi'),
   label: 'Robe over armour',
   about: 'The dress of a fighting order: a long sleeveless robe crossed over the chest and bound with a wide sash, its cowl lying on the shoulders, worn over armour that shows where the cloth stops: a plate at the throat, a guard on each shoulder and plated arms. A warrior monk, a templar of a far world, a keeper of an old oath.',
   walks: ['guard', 'learned', 'traveller'],
-  themes: ['scifi', 'historic'],
   tags: ['armor', 'skirted', 'longsleeve'],
   channels: { main: { label: 'Robe', color: '#7a5a3a' }, sash: { label: 'Sash & edging', color: '#3a2a20' }, plate: { label: 'Armour', color: '#9aa0a6', kind: 'metal' }, under: UNDER, ink: INK },
   build(c) {
@@ -635,6 +647,7 @@ registerPart({
 registerPart({
   id: 'faceplate',
   slot: 'mask',
+  ...filed('scifi'),
   label: 'Face plate',
   about: 'A smooth moulded face over the whole of the real one, parted along its seams down the cheeks and across the brow, with a light at each temple: an android, a guard nobody is to know, a mannequin that walks.',
   walks: ['guard', 'rogue', 'performer', 'learned'],
@@ -673,6 +686,7 @@ registerPart({
 registerPart({
   id: 'patroljacket',
   slot: 'top',
+  ...filed('scifi'),
   label: 'Patrol jacket',
   about: 'The short jacket of a station\'s police: shut up the front under a covered flap, a stiff stand collar, a band that shows in the dark round the chest and each upper arm, a numbered plate on the left breast, a call box with its light on the right shoulder and a tab on each shoulder: a beat on the concourse, a customs gate, a knock on a cabin door.',
   walks: ['guard', 'townsfolk'],
@@ -718,6 +732,7 @@ registerPart({
 registerPart({
   id: 'patrolhelm',
   slot: 'hat',
+  ...filed('scifi'),
   label: 'Patrol helmet',
   about: 'An open duty helmet: a round shell down over the ears and the nape, a band of squares round it, a bar of light over the brow and a ridge along the crown: station police, port security, whoever answers the alarm.',
   walks: ['guard'],
@@ -741,10 +756,10 @@ registerPart({
 registerPart({
   id: 'mercrig',
   slot: 'top',
+  ...filed('scifi wasteland'),
   label: 'Mercenary\'s rig',
   about: 'Armour bought a piece at a time: a scarred breastplate strapped over a padded sleeveless jacket, one big plate on the left shoulder and none on the right, a studded strap slung across the chest, a guard on the left forearm and a wrap on the right, the shirt under it rolled above the elbows: a gun for hire, a bounty hunter, a caravan\'s guard.',
   walks: ['guard', 'rogue', 'traveller'],
-  themes: ['scifi', 'wasteland'],
   tags: ['armor', 'halfsleeves', 'padded'],
   channels: { main: { label: 'Padded jacket', color: '#5a4a38', kind: 'leather' }, plate: { label: 'Plates', color: '#7d8388', kind: 'metal' }, shirt: { label: 'Shirt', color: '#3a3f38', kind: 'knit' }, strap: { label: 'Straps & wrap', color: '#2a231c', kind: 'leather' }, accent: { label: 'Paint', color: '#b8402e' }, ink: INK },
   build(c) {
@@ -800,6 +815,7 @@ registerPart({
 registerPart({
   id: 'pressuresuit',
   slot: 'top',
+  ...filed('scifi'),
   label: 'Pressure suit',
   about: 'The top of a soft pressure suit: thick cloth blown a little round, a hard ring at the neck for a helmet to lock to, bellows at the shoulders and the elbows, a box on the chest with two hose couplings and a light, a harness strap over each shoulder and a locking ring at each wrist: a crew at launch and at landing, a pilot of anything that flies high, whoever is sent down to a deck that leaks.',
   walks: ['labourer', 'traveller', 'learned'],
@@ -840,6 +856,7 @@ registerPart({
 registerPart({
   id: 'ensignjacket',
   slot: 'top',
+  ...filed('scifi'),
   label: 'Ensign\'s jacket',
   about: 'A short close jacket cut off at the waist, its front lapped over to one side and shut along a piped edge from the shoulder down, with a stand collar, a board on each shoulder, a ring round each cuff and one lit pip of rank on the breast: the youngest officer on a bridge, a cadet on a first cruise, a courier with sealed orders.',
   walks: ['guard', 'learned', 'gentry'],
@@ -876,6 +893,7 @@ registerPart({
 registerPart({
   id: 'admiralcoat',
   slot: 'top',
+  ...filed('scifi'),
   label: 'Admiral\'s long coat',
   about: 'A long coat of command to below the knee, shut to a tall stiff collar with two piped edges running down its front, a broad belt with a lit clasp, heavy boards on the shoulders and three rings of rank round each cuff: the flag officer of a fleet, the governor of a station, the one whose word moves ships.',
   walks: ['guard', 'gentry'],
@@ -908,10 +926,10 @@ registerPart({
 registerPart({
   id: 'hardsuit',
   slot: 'top',
+  ...filed('scifi wasteland'),
   label: 'Miner\'s hard suit',
   about: 'The upper half of a suit for work in rock and vacuum: a thick shell with a broad neck ring, a lamp box on the chest, a striped band round the chest and each upper arm, ribbed joints at the elbows and scuffed plates on the shoulders: an ore face on an asteroid, a salvage crew, a tunnel under a dome.',
   walks: ['labourer', 'traveller'],
-  themes: ['scifi', 'wasteland'],
   tags: ['outer', 'thicksleeves'],
   channels: { main: { label: 'Shell', color: '#c98a2a' }, plate: { label: 'Plates & neck ring', color: '#6a6f78', kind: 'metal' }, joint: { label: 'Joints & lamp box', color: '#1d1f24', kind: 'rubber' }, accent: { label: 'Striped band', color: '#e8e2c8', kind: 'plastic' }, glow: { ...GLOW, label: 'Lamp', color: '#fff2c2' }, ink: INK },
   build(c) {
@@ -948,6 +966,7 @@ registerPart({
 registerPart({
   id: 'housegown',
   slot: 'top',
+  ...filed('scifi'),
   label: 'Great-collared gown',
   about: 'A close gown to the floor with a deep narrow neck, long sleeves, a girdle of plate with a lit stone, and a great ribbed collar that stands up and out behind the head like a fan: the heir of a great house, a regent, a guest nobody dares to seat low.',
   walks: ['gentry', 'performer'],
@@ -984,10 +1003,10 @@ registerPart({
 registerPart({
   id: 'cultrobe',
   slot: 'top',
+  ...filed('scifi wasteland'),
   label: 'Scrap-cult robe',
   about: 'A long rough robe with wide sleeves and a frayed hem, a stripe of paint daubed down its front, a rope round the waist, and plates of scrap metal riveted on over the breast and one arm: a preacher of the wastes, a keeper of dead machines, the one who rings the bell at the reactor.',
   walks: ['learned', 'rogue', 'traveller'],
-  themes: ['wasteland', 'scifi'],
   tags: ['outer', 'skirted', 'thicksleeves'],
   channels: { main: { label: 'Robe', color: '#6a2f24' }, paint: { label: 'Painted stripe', color: '#d9cfae' }, rope: { label: 'Rope', color: '#a08a5a' }, plate: { label: 'Scrap plates', color: '#7d7f80', kind: 'metal' }, ink: INK },
   build(c) {
@@ -1023,10 +1042,10 @@ registerPart({
 registerPart({
   id: 'armhoodie',
   slot: 'top',
+  ...filed('scifi wasteland'),
   label: 'Armoured hoodie',
   about: 'A heavy hooded top with plates strapped on over it: two across the chest on a webbing band, a row of three down the spine, a cap on each shoulder and a guard along each forearm, all scuffed. A ganger, a courier through a bad district, a guard nobody is paying enough.',
   walks: ['rogue', 'guard', 'traveller', 'labourer'],
-  themes: ['scifi', 'wasteland'],
   tags: ['outer', 'ease', 'thicksleeves'],
   channels: { main: { label: 'Fleece', color: '#3a3f38', kind: 'knit' }, trim: { label: 'Ribbing & cords', color: '#2a2e29', kind: 'knit' }, plate: { label: 'Plates', color: '#8a8f94', kind: 'metal' }, strap: { label: 'Webbing', color: '#1d1f1c', kind: 'cloth' }, ink: INK },
   build(c) {

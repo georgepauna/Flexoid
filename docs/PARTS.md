@@ -5,10 +5,9 @@ A part is one piece a character can wear in one slot: a jacket, a pair of boots,
 ## Anatomy of a part
 
 ```ts
-import { themed } from './types';
+import { registerPart } from './types';
+import { filed } from './worlds';
 import { LAYER, INK, strokes, FRONT } from './util';
-
-const registerPart = themed('modern');          // or `registerPart` from './types' for a part that fits any world
 
 registerPart({
   id: 'gilet',
@@ -36,7 +35,7 @@ registerPart({
 - **`build(c)`** may be called twice for one build (the tear system sometimes asks for a second go), so it must not keep state between calls.
 - **`covers(c)`** lists stretches of body tube the part hides completely. The body is not drawn there: fewer triangles, and no skin poking through when the cloth stretches. Tops, bottoms, boots and gloves should always declare them (`torsoCover`, `armCover`, `seatCover`, `legCover`, `bootCovers`, `gloveCovers` do the usual cases). Only claim what is hidden from every angle and in every pose.
 - **`hat`** (hats, and masks that cover the head): `{ hair: 'keep' | 'tuck' | 'hide', line?, hidesEars? }`. `tuck` flattens hair under the hat line, `hide` removes it.
-- **`themes`**: the worlds a part belongs in (`historic`, `modern`, `scifi`, `wasteland`); leave it out for a part that goes anywhere. `themed('scifi')` returns a `registerPart` that files everything under one theme. The core catalogue is themed in one table, `src/parts/themes.ts`.
+- **Where it belongs**: `...filed('sail europe')` after the slot, in the words of `src/parts/worlds.ts`: its eras (one, several, or a stretch: `medieval-steam`), the culture whose dress it is, and a genre if it is only found in one kind of story. Leave the era out for a part that goes anywhere (hair, an apron), the culture out for what anyone wears (a cloak, a belt, work trousers); a genre (`fantasy`, `horror`) keeps a part out of every world that does not ask for it. What was one tradition's dress and is anybody's now is filed twice, with a bar: `filed('steam machine europe | modern wasteland')`. Tailored western dress from the age of sail to the machine age is `europe`, so that it is not drawn for the south seas; the frontier is `frontier`, and its world takes `europe` as well. Every part states its own filing: there is no table to add to. The six themes (`def.themes`) are filled in from the eras.
 - **`about`** and **`walks`**: one plain sentence saying what the part looks like and who would wear it, and the walks of life it suits (`WALKS` in `types.ts`: `labourer`, `townsfolk`, `learned`, `gentry`, `guard`, `rogue`, `traveller`, `performer`). Leave `walks` out for something anyone wears; `[]` means nobody wears it by chance. They are what a tool or a language model reads instead of looking (`describeCatalogue`), so write for a reader who cannot see the part: shape, material, what stands out, then the people. Both live in one table, `src/parts/about.ts`, keyed by slot and id; a part may also carry them itself.
 
 A new part file must be imported from `src/parts/all.ts`. After adding parts, update the table and the counts in `README.md` (`python3 scripts/dev/parts-table.py` prints the table).
@@ -198,7 +197,7 @@ Three fields say who a part is for. No part reads them: the catalogue hands them
 - `walks` – the walks of life that wear it (`WALKS`). Left out: anyone. `[]`: nobody by chance (the briefs).
 - `frame` – `'masculine'` or `'feminine'` where a part is mostly worn on one (a dress, a kilt, heels). `randomPerson` picks it for the other one time in ten.
 
-A part can carry them in its own definition, as the ones in `everyday.ts` do; `about.ts` fills in whatever a definition leaves out from its tables (`ABOUT`, `FRAME`). `themes.ts` ends with `ALSO`, which files everyday things made with one batch (work gloves, a lanyard, a tool belt) under the other worlds they turn up in. `npx tsx scripts/dev/walks.ts scifi labourer` lists what a walk of life can wear in a world: a walk with nothing in `top`, `bottom` or `boots` is dressed by `randomPerson` from what anyone in that world wears, and in any other slot goes without.
+A part can carry them in its own definition, as the ones in `everyday.ts` do; `about.ts` fills in whatever a definition leaves out from its tables (`ABOUT`, `FRAME`). An everyday thing made with one batch (work gloves, a lanyard, a tool belt) is filed under every era it turns up in. `npx tsx scripts/dev/worlds.ts norse` lists what a world holds, which of it is its own, and a dozen of its people; `npx tsx scripts/dev/walks.ts scifi labourer` lists what a walk of life can wear in a world: a walk with nothing in `top`, `bottom` or `boots` is dressed by `randomPerson` from what anyone in that world wears, and in any other slot goes without.
 
 ## Where the helpers are
 
@@ -272,11 +271,11 @@ Every part is built at four wear levels. Read `WEAR.md`; the short version:
 2. `npx vitest run -t "every <slot>"` passes (valid mesh on every body, and worn out).
 3. A contact sheet (see `DEVELOPMENT.md`): three angles, three bodies, `Idle` / `TPose` / an action clip, three wear levels, with the things it must coexist with. Looked at, not just rendered.
 4. `npx tsx scripts/dev/stray.ts <slot>/<id>` finds nothing far from the body.
-5. Tags, themes, covers and 3–6 channels with sensible defaults are in place; the README table is updated.
+5. Tags, the filing (`filed`: eras, culture, genre), covers and 3–6 channels with sensible defaults are in place; the README table is updated.
    If the part looks at the rest of the outfit: put it on, then change what it looks at with `setPart`, and compare with a fresh build of the same configuration.
 6. A sentence and the walks of life, in the definition or in `src/parts/about.ts` (`npx vitest run -t "says of every part"` fails without the sentence), a `frame` if it is mostly worn on one, a line in `WEAPONS` if it is one, and a row in `CLASHES` if a sheet shows it cannot be worn with something. A new hair is picked by `randomPerson` like any other part unless `HAIR_ODDS` in `src/random.ts` says who wears it.
 7. If it keeps a thing: `keeps`, `c.keep`, and a sheet of it full, empty (`"out": ["hipL"]` on the cell) and through the clip that draws from it on a small, a heavy and a stooped body. If it has a pocket, a pouch or a bag: `keeps` with `ITEM`, a helper from `pockets.ts` at its mouth, and a sheet of the take through it. `npx vitest run -t "things kept on the body"` checks every carrier on every body.
-8. For a batch: one or two presets in `src/presets.ts` (or the theme file's `*_PRESETS`) that show it off, filed in `PRESET_GROUPS`.
+8. For a batch: one or two presets in `src/presets.ts` (or the theme file's `*_PRESETS`) that show it off, filed in `PRESET_GROUPS` (a preset of the Nile, or of anything `historic` but medieval Europe, has its name under its world in `AT` in `src/presets.ts`; the others go to the first world of their theme).
 
 ## Pitfalls found the hard way
 

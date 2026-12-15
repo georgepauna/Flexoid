@@ -617,7 +617,7 @@ describe('things in hands', () => {
     expect(arms).toContain('sword');
     expect(arms).not.toContain('pistol');
     expect(arms).not.toContain('broom');
-    expect(describeProps().find((p) => p.id === 'pistol')).toMatchObject({ kind: 'weapon', ages: ['modern', 'wasteland', 'scifi'] });
+    expect(describeProps().find((p) => p.id === 'pistol')).toMatchObject({ kind: 'weapon', ages: ['modern', 'scifi', 'wasteland'], eras: ['modern', 'scifi', 'wasteland'] });
     // the list of ids is every prop there is, the last one registered too
     expect(PROP_IDS).toEqual(describeProps().map((p) => p.id));
     // (a cup is in the fist, which opens as wide as it is; a spyglass is left to the clip that puts it to the eye)

@@ -3,6 +3,7 @@ import { DEG } from '../core/math';
 import { ball, box, cyl, xf } from '../core/prims';
 import { reg } from './base';
 import { SYRINGE } from './study';
+import { filed } from '../parts/worlds';
 
 // Machines for the hand, of now and of later.
 
@@ -11,7 +12,7 @@ reg({
   label: 'Phone',
   about: 'A slab of a phone, 14.5 cm long: it lies along the fingers of the hand, flat to the palm, its screen away from it. At the ear in `Phone`; out of a pocket with `PocketTake`.',
   kind: 'device',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Case', color: '#2b2e33', kind: 'plastic' }, screen: { label: 'Screen', color: '#5d7f96', kind: 'glass' }, trim: { label: 'Buttons & lens', color: '#8d9399', kind: 'metal' } },
   grip: 'item',
   build({ m, sk, worn }) {
@@ -31,7 +32,7 @@ reg({
   label: 'Key card',
   about: 'A pass card with a stripe and a chip, between thumb and forefinger by one end as the `coin` is, its faces to the two fingers. `Swipe`, `Give`, `Take`.',
   kind: 'token',
-  ages: ['modern', 'scifi'],
+  ...filed('modern scifi'),
   channels: { main: { label: 'Card', color: '#e9edf0', kind: 'plastic' }, paint: { label: 'Stripe', color: '#2f6fb0', kind: 'plastic' }, trim: { label: 'Chip', color: '#c9a03c', kind: 'metal' } },
   grip: 'item',
   pinch: true,
@@ -48,7 +49,7 @@ reg({
   label: 'Data chip',
   about: 'A small slab of memory with a row of contacts and a light, between thumb and forefinger as the `coin` is: what a courier is paid to carry. `Give`, `Take`.',
   kind: 'token',
-  ages: ['scifi', 'wasteland'],
+  ...filed('scifi wasteland'),
   channels: { main: { label: 'Chip', color: '#2b2e33', kind: 'plastic' }, trim: { label: 'Contacts', color: '#c9a03c', kind: 'metal' }, glow: { label: 'Light', color: '#45d6ff', kind: 'glow' } },
   grip: 'item',
   pinch: true,
@@ -66,7 +67,7 @@ reg({
   label: 'Radio handset',
   about: 'A two-way radio: a thick handset with a stub of an aerial, a speaker grille, a knob and a talk key on its side, lying along the fingers as the `phone` does. At the ear and the mouth in `Phone`; handed over with `Give`.',
   kind: 'device',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Case', color: '#2e3338', kind: 'plastic' }, trim: { label: 'Grille & knobs', color: '#8d9399', kind: 'metal' }, glow: { label: 'Light', color: '#ff5a3a', kind: 'glow' } },
   grip: 'item',
   build({ m, sk, worn }) {
@@ -87,7 +88,7 @@ reg({
   label: 'Multitool',
   about: 'A folding tool opened out as pliers: two flat steel handles in the fist with the edges of the folded blades along them, needle jaws 12 cm past the thumb, and one short blade left unfolded at the butt. `Repair`.',
   kind: 'tool',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Steel', color: '#9aa2a8', kind: 'metal' }, trim: { label: 'Blades', color: '#5d656b', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -110,7 +111,7 @@ reg({
   label: 'Camera',
   about: 'A hand camera of the roll-film kind: a metal body 13 cm wide, its right end with a leather grip in the right fist, the body to the grip\'s +X, the lens out to +Z, the viewfinder on top in the middle with its eyepiece to the back, a button over the forefinger and a winding knob at the far end (the lens cracked and the knob gone when old). `Photograph`.',
   kind: 'device',
-  ages: ['modern', 'wasteland'],
+  ...filed('modern wasteland'),
   channels: { main: { label: 'Body & lens', color: '#2b2d31', kind: 'metal' }, wrap: { label: 'Leather', color: '#3a2a1e', kind: 'leather' }, trim: { label: 'Top plate & rings', color: '#b9bdc2', kind: 'metal' }, glass: { label: 'Glass', color: '#9fd0da', kind: 'glass' } },
   grip: 'handle',
   wide: true,
@@ -138,7 +139,7 @@ reg({
   label: 'Injector',
   about: 'A needleless injector: a ribbed barrel in the fist with a trigger under the forefinger, a glass vial of the dose at its back and a flat nozzle 12 cm out past the thumb, where the syringe has its point (the vial empty from `ragged`). `Inject` puts it to the other arm.',
   kind: 'device',
-  ages: ['scifi', 'modern'],
+  ...filed('modern scifi'),
   channels: { main: { label: 'Barrel', color: '#d9dde0', kind: 'plastic' }, trim: { label: 'Nozzle & trigger', color: '#3f6fb0', kind: 'plastic' }, glass: { label: 'Vial', color: '#cfe0e0', kind: 'glass', opacity: 0.4 }, glow: { label: 'Dose', color: '#58e0a8', kind: 'glow' } },
   grip: 'handle',
   build({ m, sk, worn }) {
@@ -160,7 +161,7 @@ reg({
   label: 'Hologram projector',
   about: 'A hologram projector that lies on the open palm: a low disc with a ring of emitters and a lens in its middle, and over it the picture it throws, a small world with a ring round it in a cone of light. The picture is meshes of its own (`holoprojector_glow`, `holoprojector_beam`): hide them for a projector that is off (a dead emitter and a flickered-out ring when old). `ReadCompass`, `Give`, `Take`.',
   kind: 'device',
-  ages: ['scifi'],
+  ...filed('scifi'),
   channels: { main: { label: 'Disc', color: '#3a3f47', kind: 'metal' }, trim: { label: 'Emitters', color: '#9aa3ad', kind: 'metal' }, glow: { label: 'Picture', color: '#6fe0f0', kind: 'glow' }, beam: { label: 'Light', color: '#6fd8e8', kind: 'glass', opacity: 0.18 } },
   grip: 'item',
   build({ m, sk, worn }) {
@@ -185,7 +186,7 @@ reg({
   label: 'Microphone',
   about: 'A hand microphone: a tapering body in the fist with a switch under the thumb, and a round wire-mesh head 9 cm out past the thumb (+Y) with a coloured ring under it (the ring gone and the head dented when old). `Announce`.',
   kind: 'device',
-  ages: ['modern', 'scifi'],
+  ...filed('modern scifi'),
   channels: { main: { label: 'Body', color: '#2b2d31', kind: 'metal' }, grille: { label: 'Head', color: '#b9bdc2', kind: 'metal' }, trim: { label: 'Ring & switch', color: '#c0392b', kind: 'plastic' } },
   grip: 'handle',
   build({ m, sk, worn }) {
@@ -202,7 +203,7 @@ reg({
   label: 'Laptop',
   about: 'A laptop held open on the left hand and forearm as the clipboard is: its base on the palm with the keys to +Z, the hinge at the far edge (+Y) and the lit screen standing up from it, 30 cm wide. `TakeNotes`, the other hand at its keys (give that hand no pen).',
   kind: 'device',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   wide: true,
   channels: { main: { label: 'Case', color: '#9aa0a8', kind: 'metal' }, keys: { label: 'Keys & bezel', color: '#1b1d22', kind: 'plastic' }, glow: { label: 'Screen', color: '#bfe3ff', kind: 'glow' }, lines: { label: 'What is on it', color: '#2d5f8f', kind: 'plastic' } },
   grip: 'item',

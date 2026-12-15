@@ -5,6 +5,7 @@ import { lerp, smoothstep, TAU } from '../core/math';
 import { ball, facing, sheet } from '../core/prims';
 import { Ctx, registerPart } from './types';
 import { BACK, band, FRONT, frontLayer, INK, near, piping, skinAt, strokes, topEase, topLayer } from './util';
+import { filed } from './worlds';
 
 export const _p = new Vector3();
 export const _n = new Vector3();
@@ -42,6 +43,7 @@ export function neckBand(c: Ctx, channel: string, base: number, height = 0.003, 
 registerPart({
   id: 'scarf',
   slot: 'neck',
+  ...filed('ancient medieval-modern wasteland'),
   label: 'Scarf',
   channels: { main: { label: 'Wool', color: '#c94f3d', kind: 'knit' }, trim: { label: 'Fringe', color: '#f0e6d0', kind: 'knit' }, ink: INK },
   build(c) {
@@ -97,6 +99,7 @@ registerPart({
 registerPart({
   id: 'tie',
   slot: 'neck',
+  ...filed('machine europe | modern'),
   label: 'Tie',
   channels: {
     main: { label: 'Silk', color: '#2f4f8f' },
@@ -156,6 +159,7 @@ registerPart({
 registerPart({
   id: 'bowtie',
   slot: 'neck',
+  ...filed('steam machine europe | modern'),
   label: 'Bow tie',
   channels: { main: { label: 'Silk', color: '#8c2338' }, band: { label: 'Collar', color: '#f2efe8' }, ink: INK },
   build(c) {
@@ -194,10 +198,10 @@ registerPart({
 registerPart({
   id: 'stringtie',
   slot: 'neck',
+  ...filed('steam machine frontier | modern wasteland'),
   label: 'String tie',
   about: 'A braided cord round the collar, drawn up under the chin by an oval slide with a stone set in it, its two ends hanging a hand and a half down the shirt front and tipped with metal. A card player on a river boat, a rancher dressed for town, a preacher, a lawman on a Sunday. A ragged one has lost a tip; a torn one hangs by one end.',
   walks: ['gentry', 'rogue', 'townsfolk', 'performer'],
-  themes: ['historic', 'modern', 'wasteland'],
   channels: { main: { label: 'Cord', color: '#1c1a1c', kind: 'leather' }, band: { label: 'Collar', color: '#f2efe8' }, metal: { label: 'Slide & tips', color: '#b9b4a8', kind: 'metal' }, gem: { label: 'Stone', color: '#3f9aa8', kind: 'plastic' } },
   build(c) {
     const t = c.t.torso;
@@ -225,6 +229,7 @@ registerPart({
 registerPart({
   id: 'necklace',
   slot: 'neck',
+  ...filed('ancient medieval-modern'),
   label: 'Necklace',
   channels: { main: { label: 'Chain', color: '#d6b85a', kind: 'metal' }, gem: { label: 'Pendant', color: '#3fb7a1', kind: 'plastic' } },
   build(c) {
@@ -280,6 +285,7 @@ registerPart({
 registerPart({
   id: 'bandana',
   slot: 'neck',
+  ...filed('sail-modern wasteland'),
   label: 'Bandana',
   channels: { main: { label: 'Cloth', color: '#b8402e' }, trim: { label: 'Border', color: '#f2e8cf' }, ink: INK },
   build(c) {

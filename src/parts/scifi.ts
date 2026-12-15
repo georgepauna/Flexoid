@@ -18,10 +18,10 @@ import { gapOf, hoop, meridian, overTop } from './hats';
 import { armCover, bodice, bustLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, torsoCover } from './tops';
 import { bent, block as cut, holster, holsterFrame, pocket } from './things';
 import { DATAPAD, drawProp, PALM as HELD_PALM } from '../props';
-import { Ctx, themed } from './types';
+import { Ctx, registerPart } from './types';
 import { BACK, band, creases, finer, FRONT, INK, LAYER, legCover, near, patch, ridge, rivets, seat, seatCover, trouserLegs, piping, shoulderCaps, shoulderLift, skinAt, Stroke, strokes, topEase, topLayer, torsoEase, torsoStrokes } from './util';
+import { filed } from './worlds';
 
-const registerPart = themed('scifi');
 
 /**
  * Science fiction: space suits, powered armour, cyberpunk street wear and the
@@ -184,6 +184,7 @@ function legOver(c: Ctx, low = false): number {
 registerPart({
   id: 'spacesuit',
   slot: 'top',
+  ...filed('scifi'),
   label: 'EVA suit',
   tags: ['armor', 'thicksleeves'],
   channels: {
@@ -289,6 +290,7 @@ registerPart({
 registerPart({
   id: 'bodysuit',
   slot: 'top',
+  ...filed('scifi'),
   label: 'Pilot bodysuit',
   tags: ['skintight', 'sleeves'],
   channels: {
@@ -370,6 +372,7 @@ const xfm = (p: [number, number, number], rz: number, s: [number, number, number
 registerPart({
   id: 'exo',
   slot: 'top',
+  ...filed('scifi'),
   label: 'Exo armour',
   tags: ['armor', 'thicksleeves'],
   channels: {
@@ -502,6 +505,7 @@ registerPart({
 registerPart({
   id: 'cyberjacket',
   slot: 'top',
+  ...filed('scifi'),
   label: 'Cyber jacket',
   tags: ['outer', 'open', 'thicksleeves'],
   channels: {
@@ -588,6 +592,7 @@ registerPart({
 registerPart({
   id: 'flightsuit',
   slot: 'top',
+  ...filed('scifi'),
   keeps: BREAST_POCKETS,
   label: 'Flight suit',
   tags: ['ease', 'sleeves'],
@@ -713,6 +718,7 @@ const legArc = (sgn: number, mid: number, half: number): [number, number] => [le
 registerPart({
   id: 'eva',
   slot: 'bottom',
+  ...filed('scifi'),
   label: 'EVA suit legs',
   tags: ['bulky'],
   channels: {
@@ -775,6 +781,7 @@ registerPart({
 registerPart({
   id: 'skinsuit',
   slot: 'bottom',
+  ...filed('scifi'),
   label: 'Pilot bodysuit legs',
   tags: ['trousers'],
   channels: {
@@ -830,10 +837,10 @@ const RECLAIM = {
 registerPart({
   id: 'reclaimsuit',
   slot: 'top',
+  ...filed('scifi wasteland'),
   label: 'Reclaim suit',
   about: 'The top of a sealed suit for a world without water: a close quilted weave with ribbed rubber over the belly and the back, a catch unit on the chest, and tubes that run from it over the collar bone to the mouth, round the ribs and down the arms. Every drop a body gives off is caught and drunk again. A torn one has lost the drinking tube. Worn with its own legs.',
   walks: ['traveller', 'labourer', 'guard'],
-  themes: ['scifi', 'wasteland'],
   tags: ['fitted', 'longsleeve'],
   channels: RECLAIM,
   build(c) {
@@ -880,10 +887,10 @@ registerPart({
 registerPart({
   id: 'reclaimsuit',
   slot: 'bottom',
+  ...filed('scifi wasteland'),
   label: 'Reclaim suit legs',
   about: 'The legs of the reclaim suit: the same close weave, hard pads on the knees with ribbing behind them, a tube down the outside of each thigh to a pump at the heel of the calf that the walking works. Worn with its own top.',
   walks: ['traveller', 'labourer', 'guard'],
-  themes: ['scifi', 'wasteland'],
   tags: ['trousers'],
   channels: RECLAIM,
   build(c) {
@@ -916,6 +923,7 @@ registerPart({
 registerPart({
   id: 'exolegs',
   slot: 'bottom',
+  ...filed('scifi'),
   label: 'Exo legs',
   tags: ['bulky'],
   channels: {
@@ -987,6 +995,7 @@ registerPart({
 registerPart({
   id: 'techpants',
   slot: 'bottom',
+  ...filed('scifi'),
   keeps: { ...FRONT_POCKETS, ...SEAT_POCKETS },
   label: 'Tech cargo trousers',
   tags: ['bulky'],
@@ -1061,6 +1070,7 @@ const magSpec = (c: Ctx): BootSpec => ({ off: 0.013, top: Math.min(0.17, c.d.leg
 registerPart({
   id: 'magboots',
   slot: 'boots',
+  ...filed('scifi'),
   label: 'Mag boots',
   tags: ['tall'],
   channels: {
@@ -1101,6 +1111,7 @@ const sabatonSpec = (c: Ctx): BootSpec => ({ off: 0.013, top: Math.min(0.2, c.d.
 registerPart({
   id: 'sabatons',
   slot: 'boots',
+  ...filed('scifi'),
   label: 'Exo boots',
   tags: ['tall'],
   channels: {
@@ -1156,6 +1167,7 @@ const RUNNER: BootSpec = {
 registerPart({
   id: 'runner',
   slot: 'boots',
+  ...filed('scifi'),
   label: 'Light runners',
   channels: {
     main: { label: 'Knit', color: '#2a2d35', kind: 'knit' },
@@ -1242,6 +1254,7 @@ function cracks(c: Ctx, channel: string, tube: Tube | TubeName, off: number | Ga
 registerPart({
   id: 'spacehelmet',
   slot: 'hat',
+  ...filed('scifi'),
   label: 'Bubble helmet',
   tags: ['closed', 'sealed'],
   channels: {
@@ -1322,6 +1335,7 @@ registerPart({
 registerPart({
   id: 'cyberhelm',
   slot: 'hat',
+  ...filed('scifi'),
   label: 'Trooper helmet',
   tags: ['closed', 'sealed'],
   channels: {
@@ -1374,6 +1388,7 @@ registerPart({
 registerPart({
   id: 'pilot',
   slot: 'hat',
+  ...filed('scifi'),
   label: 'Flight helmet',
   channels: {
     main: { label: 'Shell', color: '#dedbd1', kind: 'plastic' },
@@ -1429,6 +1444,7 @@ registerPart({
 registerPart({
   id: 'commset',
   slot: 'hat',
+  ...filed('scifi'),
   label: 'Comms headset',
   channels: {
     main: { label: 'Band & cups', color: '#2b2e35', kind: 'plastic' },
@@ -1471,6 +1487,7 @@ registerPart({
 registerPart({
   id: 'rebreather',
   slot: 'mask',
+  ...filed('scifi'),
   label: 'Rebreather',
   tags: ['rigid'],
   channels: {
@@ -1526,6 +1543,7 @@ registerPart({
 registerPart({
   id: 'facevisor',
   slot: 'mask',
+  ...filed('scifi'),
   label: 'Face shield',
   tags: ['rigid'],
   channels: {
@@ -1566,6 +1584,7 @@ registerPart({
 registerPart({
   id: 'cybermask',
   slot: 'mask',
+  ...filed('scifi'),
   label: 'Plated half-mask',
   tags: ['rigid'],
   channels: {
@@ -1607,6 +1626,7 @@ registerPart({
 registerPart({
   id: 'cybervisor',
   slot: 'glasses',
+  ...filed('scifi'),
   label: 'Scanner visor',
   channels: {
     main: { label: 'Band', color: '#17181b', kind: 'plastic' },
@@ -1637,6 +1657,7 @@ registerPart({
 registerPart({
   id: 'hud',
   slot: 'glasses',
+  ...filed('scifi'),
   label: 'HUD eyepiece',
   channels: {
     main: { label: 'Ear piece & arm', color: '#2b2e35', kind: 'plastic' },
@@ -1671,6 +1692,7 @@ registerPart({
 registerPart({
   id: 'optics',
   slot: 'glasses',
+  ...filed('scifi'),
   label: 'Tri-lens optics',
   channels: {
     main: { label: 'Housings', color: '#4a515c', kind: 'metal' },
@@ -1716,6 +1738,7 @@ const ROT_X = new Matrix4().makeRotationX(90 * DEG);
 registerPart({
   id: 'rank',
   slot: 'shoulders',
+  ...filed('modern scifi'),
   label: 'Rank slides & badge',
   channels: {
     main: { label: 'Slides', color: '#1f2a44' },
@@ -1760,6 +1783,7 @@ registerPart({
 registerPart({
   id: 'powerpads',
   slot: 'shoulders',
+  ...filed('scifi'),
   label: 'Power pauldrons',
   channels: {
     main: { label: 'Plates', color: '#66727f', kind: 'metal' },
@@ -1795,6 +1819,7 @@ registerPart({
 registerPart({
   id: 'launcher',
   slot: 'shoulders',
+  ...filed('scifi'),
   label: 'Shoulder launcher',
   channels: {
     main: { label: 'Pod', color: '#59616d', kind: 'metal' },
@@ -1839,6 +1864,7 @@ registerPart({
 registerPart({
   id: 'drone',
   slot: 'shoulders',
+  ...filed('scifi'),
   label: 'Shoulder drone',
   about: 'A drone the size of two fists docked on the left shoulder: a pod with one lit eye in front, a ducted rotor out on each side, a fin and a whip aerial behind, clipped to a post on a saddle that is strapped front and back. It goes up when it is sent and comes back to its post. Scouts, surveyors, couriers, anybody who wants eyes round the corner. A torn one has lost a rotor.',
   walks: ['guard', 'rogue', 'learned', 'traveller', 'labourer'],
@@ -1883,6 +1909,7 @@ registerPart({
 registerPart({
   id: 'cowl',
   slot: 'shoulders',
+  ...filed('scifi'),
   label: 'Armoured cowl',
   channels: {
     main: { label: 'Plates', color: '#4a515c', kind: 'metal' },
@@ -1954,6 +1981,7 @@ export function blasterGun(c: Ctx, metal: string, grip: string, lamp: string, M:
 registerPart({
   id: 'blaster',
   slot: 'hip',
+  ...filed('scifi'),
   label: 'Holstered blaster',
   keeps: { hipR: 'pistol' },
   channels: {
@@ -1980,6 +2008,7 @@ registerPart({
 registerPart({
   id: 'cells',
   slot: 'hip',
+  ...filed('scifi'),
   label: 'Power cells',
   channels: {
     main: { label: 'Carrier', color: '#2c2e33', kind: 'plastic' },
@@ -2013,6 +2042,7 @@ const SLEEVE_CANT = 38;
 registerPart({
   id: 'datapad',
   slot: 'hip',
+  ...filed('scifi'),
   label: 'Datapad',
   keeps: { hipL: 'datapad' },
   channels: {
@@ -2051,6 +2081,7 @@ registerPart({
 registerPart({
   id: 'grenades',
   slot: 'hip',
+  ...filed('scifi'),
   label: 'Pulse grenades',
   channels: {
     main: { label: 'Casings', color: '#4f5a48', kind: 'metal' },
@@ -2105,10 +2136,10 @@ function packStraps(c: Ctx, strapCh: string, metalCh: string): void {
 registerPart({
   id: 'courierbox',
   slot: 'back',
+  ...filed('modern scifi wasteland'),
   label: 'Courier box',
   about: 'A square insulated box as broad as the back and deeper than a pack, carried on two shoulder straps: a zipped lid, a blank panel and a reflective band behind. Whoever brings hot food, cold medicine or a parcel through traffic on two wheels or on foot.',
   walks: ['labourer', 'traveller'],
-  themes: ['modern', 'scifi', 'wasteland'],
   channels: {
     main: { label: 'Box', color: '#e2702a', kind: 'plastic' },
     trim: { label: 'Zip, edges & buckle', color: '#22252b', kind: 'plastic' },
@@ -2138,6 +2169,7 @@ registerPart({
 registerPart({
   id: 'jetpack',
   slot: 'back',
+  ...filed('scifi'),
   label: 'Jump pack',
   channels: {
     main: { label: 'Shell', color: '#d8d5cc', kind: 'metal' },
@@ -2176,6 +2208,7 @@ registerPart({
 registerPart({
   id: 'tanks',
   slot: 'back',
+  ...filed('scifi'),
   label: 'Air tanks',
   channels: {
     main: { label: 'Tanks', color: '#d9a521', kind: 'metal' },
@@ -2221,10 +2254,10 @@ registerPart({
 registerPart({
   id: 'breathingset',
   slot: 'back',
+  ...filed('modern scifi wasteland'),
   label: 'Breathing set',
   about: 'One air cylinder on a backplate, its valve at the foot: two cradle bands hold it, a reducer sits under the valve, and a hose comes up over the left shoulder to a gauge on the chest strap. A firefighter going into smoke, a rescue crew in a mine, a worker in a tank that has not been aired. A torn one has its hose hanging loose.',
   walks: ['labourer', 'guard'],
-  themes: ['modern', 'scifi', 'wasteland'],
   channels: {
     main: { label: 'Cylinder', color: '#d9b521', kind: 'metal' },
     metal: { label: 'Valve, bands & gauge', color: '#9aa0a8', kind: 'metal' },
@@ -2271,10 +2304,10 @@ registerPart({
 registerPart({
   id: 'toolarms',
   slot: 'back',
+  ...filed('scifi wasteland'),
   label: 'Tool arms',
   about: 'An engineer\'s rig: a power pack on the back with two jointed arms that stand up from it and come forward over the shoulders, a three-fingered claw on the left one and a cutting torch on the right, each with a ram along its upper length. For the yard, the hull and the reactor hall, where two hands are never enough. A torn rig has lost the torch arm at the elbow.',
   walks: ['labourer', 'learned', 'guard'],
-  themes: ['scifi', 'wasteland'],
   channels: {
     main: { label: 'Pack & arms', color: '#c4882a', kind: 'metal' },
     metal: { label: 'Joints & tools', color: '#8d949c', kind: 'metal' },
@@ -2329,6 +2362,7 @@ registerPart({
 registerPart({
   id: 'powerpack',
   slot: 'back',
+  ...filed('scifi'),
   label: 'Reactor pack',
   channels: {
     main: { label: 'Housing', color: '#59616d', kind: 'metal' },
@@ -2370,6 +2404,7 @@ registerPart({
 registerPart({
   id: 'antenna',
   slot: 'back',
+  ...filed('scifi'),
   label: 'Field radio',
   channels: {
     main: { label: 'Radio', color: '#55604c', kind: 'metal' },
@@ -2420,6 +2455,7 @@ registerPart({
 registerPart({
   id: 'carbine',
   slot: 'back',
+  ...filed('scifi'),
   label: 'Slung carbine',
   channels: {
     main: { label: 'Receiver & shroud', color: '#59616d', kind: 'metal' },
@@ -2460,6 +2496,7 @@ const cuffOver = (c: Ctx, min: number): number => Math.max(min, armOver(c, true,
 registerPart({
   id: 'cyberhand',
   slot: 'gloves',
+  ...filed('scifi'),
   label: 'Powered gauntlets',
   tags: ['cuffed'],
   channels: {
@@ -2503,6 +2540,7 @@ registerPart({
 registerPart({
   id: 'eva',
   slot: 'gloves',
+  ...filed('scifi'),
   label: 'EVA gloves',
   tags: ['cuffed'],
   channels: {
@@ -2541,6 +2579,7 @@ registerPart({
 registerPart({
   id: 'datagloves',
   slot: 'gloves',
+  ...filed('scifi'),
   label: 'Data gloves',
   tags: ['onhand'],
   channels: {
@@ -2586,6 +2625,7 @@ registerPart({
 registerPart({
   id: 'techcollar',
   slot: 'neck',
+  ...filed('scifi'),
   label: 'Tech collar',
   channels: {
     main: { label: 'Collar', color: '#8e969f', kind: 'metal' },
@@ -2611,6 +2651,7 @@ registerPart({
 registerPart({
   id: 'hoses',
   slot: 'neck',
+  ...filed('scifi'),
   label: 'Cable collar',
   channels: {
     main: { label: 'Cables', color: '#2b2e33', kind: 'rubber' },
@@ -2653,6 +2694,7 @@ registerPart({
 registerPart({
   id: 'techbelt',
   slot: 'belt',
+  ...filed('scifi'),
   label: 'Tech belt',
   channels: {
     main: { label: 'Belt', color: '#2c2e33', kind: 'rubber' },
@@ -2689,6 +2731,7 @@ registerPart({
 registerPart({
   id: 'core',
   slot: 'harness',
+  ...filed('scifi'),
   label: 'Chest reactor',
   channels: {
     main: { label: 'Straps', color: '#2c2e2b', kind: 'cloth' },
@@ -2731,6 +2774,7 @@ registerPart({
 registerPart({
   id: 'exoframe',
   slot: 'harness',
+  ...filed('scifi'),
   label: 'Lifting frame',
   channels: {
     main: { label: 'Struts', color: '#c2a02a', kind: 'metal' },
@@ -2783,6 +2827,7 @@ registerPart({
 registerPart({
   id: 'armband',
   slot: 'arms',
+  ...filed('modern scifi wasteland'),
   label: 'Duty armband',
   channels: {
     main: { label: 'Band', color: '#c8452f' },
@@ -2825,6 +2870,7 @@ registerPart({
 registerPart({
   id: 'wristcomp',
   slot: 'arms',
+  ...filed('scifi'),
   label: 'Wrist computer',
   channels: {
     main: { label: 'Casing', color: '#3a3f48', kind: 'plastic' },
@@ -2874,6 +2920,7 @@ function pivot(c: Ctx, tube: Tube, tt: number, theta: number, G: number, r: numb
 registerPart({
   id: 'exoarms',
   slot: 'arms',
+  ...filed('scifi'),
   label: 'Arm struts',
   channels: {
     main: { label: 'Struts', color: '#c2a02a', kind: 'metal' },
@@ -2900,6 +2947,7 @@ registerPart({
 registerPart({
   id: 'shieldgen',
   slot: 'arms',
+  ...filed('scifi'),
   label: 'Shield projector',
   channels: {
     main: { label: 'Bracer', color: '#59616d', kind: 'metal' },
@@ -2942,6 +2990,7 @@ registerPart({
 registerPart({
   id: 'exostruts',
   slot: 'legs',
+  ...filed('scifi'),
   label: 'Leg struts',
   channels: {
     main: { label: 'Struts', color: '#c2a02a', kind: 'metal' },
@@ -2971,6 +3020,7 @@ registerPart({
 registerPart({
   id: 'thrusters',
   slot: 'legs',
+  ...filed('scifi'),
   label: 'Calf thrusters',
   channels: {
     main: { label: 'Pods', color: '#d8d5cc', kind: 'metal' },

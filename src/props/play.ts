@@ -3,6 +3,7 @@ import { DEG, TAU } from '../core/math';
 import { sweep } from '../core/builder';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
 import { reg } from './base';
+import { filed } from '../parts/worlds';
 
 // Music, games and sport.
 
@@ -27,7 +28,7 @@ reg({
   label: 'Football',
   about: 'A ball for kicking, 22 cm across, white with dark patches, lying on the open hand as the `ball` does but too big to close the fingers on. `Throw`, `Give`.',
   kind: 'toy',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Ball', color: '#f1efe8', kind: 'leather' }, trim: { label: 'Patches', color: '#23262e', kind: 'leather' } },
   grip: 'item',
   wide: true,
@@ -76,7 +77,7 @@ reg({
   label: 'Gift box',
   about: 'A present: a box 14 cm square and 9 high in coloured paper, a ribbon crossed over it and tied in a bow on the lid, standing on the open hand. `Give`, `Take`.',
   kind: 'token',
-  ages: ['historic', 'modern', 'scifi'],
+  ...filed('steam-modern scifi'),
   channels: { main: { label: 'Paper', color: '#3f7fa8', kind: 'plastic' }, trim: { label: 'Ribbon', color: '#e3c65a', kind: 'cloth' } },
   grip: 'item',
   wide: true,
@@ -99,7 +100,7 @@ reg({
   label: 'Dumbbell',
   about: 'A dumbbell: a short knurled bar in the fist with a six-sided weight at each end, 27 cm over all, along the thumb (+Y). One in each hand: `Curl`.',
   kind: 'tool',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Weights', color: '#2b2d31', kind: 'rubber' }, metal: { label: 'Bar', color: '#b4b9be', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, worn }) {
@@ -118,7 +119,7 @@ reg({
   label: 'Basketball',
   about: 'A ball for the hoop, 24 cm across, pebbled orange with black seams, lying on the open hand as the `football` does (gone soft and flat on one side at `torn`). `Throw`, `Give`.',
   kind: 'toy',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Ball', color: '#c8642a', kind: 'rubber' }, trim: { label: 'Seams', color: '#1d1a18', kind: 'rubber' } },
   grip: 'item',
   wide: true,

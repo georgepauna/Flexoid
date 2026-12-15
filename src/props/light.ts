@@ -3,6 +3,7 @@ import { sweep } from '../core/builder';
 import { ball, cyl, lathe, xf } from '../core/prims';
 import { reg, rod } from './base';
 import { collar } from './field';
+import { filed } from '../parts/worlds';
 
 // Lights carried in the fist, the flame above it (`HoldTorch`). A flame is a mesh of its own (`<id>_glow`): hide it for a light that is out.
 
@@ -15,7 +16,7 @@ reg({
   label: 'Torch',
   about: 'A burning torch: a wooden stave with a head of pitch-soaked rag bound in wire, the flame 30 to 50 cm out past the thumb. `HoldTorch` (preferred); a club at need.',
   kind: 'light',
-  ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
+  ...filed('prehistoric ancient medieval-steam wasteland'),
   channels: { handle: { label: 'Stave', color: '#6e4a2a', kind: 'plastic' }, wrap: { label: 'Rag', color: '#2c2622', kind: 'cloth' }, trim: { label: 'Binding', color: '#7d7468', kind: 'metal' }, glow: { label: 'Flame', color: '#ffb03a', kind: 'glow' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -33,7 +34,7 @@ reg({
   label: 'Beacon',
   about: 'A hand beacon: a ribbed grip under a collar and a lamp in a wire cage, 9 to 15 cm out past the thumb, that can be held up or stood on its foot. The lamp is a mesh of its own (`beacon_glow`): hide it for a beacon that is off. `HoldTorch`.',
   kind: 'light',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Grip', color: '#d9862b', kind: 'plastic' }, trim: { label: 'Collar & cage', color: '#3a3d42', kind: 'metal' }, glow: { label: 'Lamp', color: '#ff7a2a', kind: 'glow' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -57,7 +58,7 @@ reg({
   label: 'Candlestick',
   about: 'A candle in a brass stick: the stem in the fist, a drip pan over it and the flame 22 cm out past the thumb, a round foot under the hand to stand it on. `HoldTorch`.',
   kind: 'light',
-  ages: ['historic', 'modern', 'wasteland'],
+  ...filed('medieval-modern wasteland'),
   channels: { main: { label: 'Stick', color: '#b79a54', kind: 'metal' }, wax: { label: 'Candle', color: '#ece4cf', kind: 'plastic' }, glow: { label: 'Flame', color: '#ffc24a', kind: 'glow' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -76,7 +77,7 @@ reg({
   label: 'Hand flare',
   about: 'A signal flare: a card tube with a cap at its foot, burning red and hard from its top, the flame 12 to 26 cm out past the thumb (a spent one smokes at a charred end). `HoldTorch`.',
   kind: 'light',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Tube', color: '#b8402e', kind: 'plastic' }, trim: { label: 'Cap & band', color: '#e6dcc0', kind: 'plastic' }, glow: { label: 'Flame', color: '#ff5a4a', kind: 'glow' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {

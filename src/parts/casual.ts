@@ -1,13 +1,13 @@
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
-import { Ctx, themed } from './types';
+import { Ctx, registerPart } from './types';
 import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skirt, skirtLines, SkirtOpts, strokes, torsoEase, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers, zig } from './util';
 import { armCover, bodice, bodyLines, bustLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, openFront, strapLine, torsoCover, vneck } from './tops';
 import { legLines, outer, tailoring } from './bottoms';
 import { BREAST_POCKETS, breastPocket } from './pockets';
 import { button, buttonRow, rings, sleevesM, turnCollar } from './modern';
 import { dome, gapOf, lineOf } from './hats';
+import { filed } from './worlds';
 
-const registerPart = themed('modern');
 
 /**
  * What people wear now when nothing is asked of them, and what the commonest trades put on: the wardrobe a street,
@@ -17,10 +17,10 @@ const registerPart = themed('modern');
 registerPart({
   id: 'polo',
   slot: 'top',
+  ...filed('modern scifi'),
   label: 'Polo shirt',
   about: 'A short-sleeved knit shirt with a soft turned collar, three buttons at the throat and ribbed sleeve ends: a shop floor, a golf course, a day off.',
   walks: ['townsfolk', 'labourer', 'gentry', 'traveller'],
-  themes: ['modern', 'scifi'],
   tags: ['ease', 'halfsleeves'],
   channels: { main: { label: 'Piqué', color: '#2f6b5a', kind: 'knit' }, trim: { label: 'Collar & sleeve ends', color: '#e9edf0', kind: 'knit' }, buttons: { label: 'Buttons', color: '#d9d4c4', kind: 'plastic' }, ink: INK },
   build(c) {
@@ -47,10 +47,10 @@ registerPart({
 registerPart({
   id: 'rollneck',
   slot: 'top',
+  ...filed('modern scifi wasteland'),
   label: 'Roll-neck jumper',
   about: 'A close knitted jumper with a rolled collar up to the chin, ribbed at the wrists and the hem: a sailor, a student, a thief in a film.',
   walks: ['townsfolk', 'learned', 'rogue', 'traveller', 'performer'],
-  themes: ['modern', 'scifi', 'wasteland'],
   tags: ['ease', 'sleeves'],
   channels: { main: { label: 'Knit', color: '#2b2e33', kind: 'knit' }, trim: { label: 'Collar & ribbing', color: '#25282c', kind: 'knit' }, ink: INK },
   build(c) {
@@ -82,10 +82,10 @@ registerPart({
 registerPart({
   id: 'puffer',
   slot: 'top',
+  ...filed('modern scifi wasteland'),
   label: 'Puffer jacket',
   about: 'A quilted down jacket zipped to a stand collar, in fat horizontal tubes, with elastic at the wrists and the hem: a cold street, a school run, a mountain car park.',
   walks: ['townsfolk', 'labourer', 'traveller', 'rogue'],
-  themes: ['modern', 'scifi', 'wasteland'],
   tags: ['outer', 'padded', 'ease', 'thicksleeves'],
   channels: { main: { label: 'Shell', color: '#c2532f' }, trim: { label: 'Collar lining & binding', color: '#2b2e33' }, zip: { label: 'Zip', color: '#b8b4a8', kind: 'metal' }, ink: INK },
   build(c) {
@@ -126,10 +126,10 @@ registerPart({
 registerPart({
   id: 'denim',
   slot: 'top',
+  ...filed('modern wasteland'),
   label: 'Denim jacket',
   about: 'A short denim jacket worn open over a tee, with two buttoned breast pockets, a pointed collar and stitched seams down the front: anyone young, and anyone who was once.',
   walks: ['townsfolk', 'labourer', 'rogue', 'traveller', 'performer'],
-  themes: ['modern', 'wasteland'],
   keeps: BREAST_POCKETS,
   tags: ['outer', 'open', 'ease', 'thicksleeves'],
   channels: { main: { label: 'Denim', color: '#4f6f96', kind: 'denim' }, trim: { label: 'Collar & cuffs', color: '#46638a', kind: 'denim' }, shirt: { label: 'Tee', color: '#e7e3da' }, buttons: { label: 'Buttons', color: '#b79a54', kind: 'metal' }, ink: INK },
@@ -161,10 +161,10 @@ registerPart({
 registerPart({
   id: 'chefcoat',
   slot: 'top',
+  ...filed('modern scifi'),
   label: "Chef's coat",
   about: 'A white double-breasted cook\'s jacket with two rows of knot buttons, a low stand collar and the cuffs turned back: a cook at the pass of any kitchen that has one.',
   walks: ['labourer', 'townsfolk'],
-  themes: ['modern', 'scifi'],
   tags: ['outer', 'ease', 'thicksleeves'],
   channels: { main: { label: 'Cotton', color: '#f1efe8' }, trim: { label: 'Piping & cuffs', color: '#dcd8cc' }, buttons: { label: 'Knot buttons', color: '#2b2e33', kind: 'felt' }, ink: INK },
   build(c) {
@@ -199,10 +199,10 @@ registerPart({
 registerPart({
   id: 'leggings',
   slot: 'bottom',
+  ...filed('modern scifi'),
   label: 'Leggings',
   about: 'Close stretch leggings to the ankle with a wide waistband and a stripe down each side: a run, a gym, a sofa.',
   walks: ['townsfolk', 'performer', 'traveller'],
-  themes: ['modern', 'scifi'],
   frame: 'feminine',
   tags: ['trousers'],
   channels: { main: { label: 'Stretch', color: '#2b2e33', kind: 'knit' }, stripe: { label: 'Side stripe', color: '#c2532f', kind: 'knit' }, band: { label: 'Waistband', color: '#232629', kind: 'knit' }, ink: INK },
@@ -232,10 +232,10 @@ registerPart({
 registerPart({
   id: 'toque',
   slot: 'hat',
+  ...filed('modern'),
   label: "Chef's toque",
   about: 'A tall white pleated cook\'s hat that billows over a stiff band: the head of a kitchen, and whoever wants to look it.',
   walks: ['labourer'],
-  themes: ['modern'],
   channels: { main: { label: 'Crown', color: '#f1efe8' }, band: { label: 'Band', color: '#e4e1d6' } },
   hat: { hair: 'tuck', line: 0.7 },
   build(c) {
@@ -255,10 +255,10 @@ registerPart({
 registerPart({
   id: 'scrubcap',
   slot: 'hat',
+  ...filed('modern scifi'),
   label: 'Scrub cap',
   about: 'A close cloth cap that covers the hair to the brow and the nape, a little full at the back and tied there with two tapes: an operating theatre, a clean room, a kitchen that is inspected.',
   walks: ['learned', 'labourer'],
-  themes: ['modern', 'scifi'],
   channels: { main: { label: 'Cloth', color: '#4f9d98', kind: 'cloth' }, trim: { label: 'Band & tapes', color: '#42857f', kind: 'cloth' } },
   hat: { hair: 'tuck', line: 0.72 },
   build(c) {
@@ -278,10 +278,10 @@ registerPart({
 registerPart({
   id: 'blazer',
   slot: 'top',
+  ...filed('modern scifi'),
   label: 'Blazer',
   about: 'A single-breasted jacket with notched lapels, two buttons and patch pockets, worn open over a shirt: an office, a school, a dinner, anyone who was told to look smart.',
   walks: ['townsfolk', 'gentry', 'learned', 'performer', 'traveller'],
-  themes: ['modern', 'scifi'],
   tags: ['outer', 'open', 'ease', 'thicksleeves'],
   channels: { main: { label: 'Cloth', color: '#27344f', kind: 'felt' }, trim: { label: 'Lapels', color: '#222d45', kind: 'felt' }, shirt: { label: 'Shirt', color: '#eef0f2' }, buttons: { label: 'Buttons', color: '#c9a44a', kind: 'metal' }, ink: INK },
   build(c) {
@@ -309,10 +309,10 @@ registerPart({
 registerPart({
   id: 'blouse',
   slot: 'top',
+  ...filed('steam machine europe | modern'),
   label: 'Blouse',
   about: 'A light blouse with a small collar, a row of little buttons and full sleeves gathered into a cuff below the elbow, tucked in at the waist: a desk, a classroom, a Sunday.',
   walks: ['townsfolk', 'gentry', 'learned', 'performer'],
-  themes: ['modern', 'historic'],
   frame: 'feminine',
   tags: ['ease', 'longsleeve'],
   channels: { main: { label: 'Cloth', color: '#e9e2ef' }, trim: { label: 'Collar & cuffs', color: '#d6cde0' }, buttons: { label: 'Buttons', color: '#b9a8c9', kind: 'plastic' }, ink: INK },
@@ -345,10 +345,10 @@ registerPart({
 registerPart({
   id: 'sundress',
   slot: 'top',
+  ...filed('modern'),
   label: 'Sundress',
   about: 'A light cotton dress on two narrow straps, close to the waist and flared to the knee, a band of another colour at the hem: a hot day, a garden, a seafront.',
   walks: ['townsfolk', 'performer', 'traveller', 'gentry'],
-  themes: ['modern'],
   frame: 'feminine',
   tags: ['skirted', 'lowneck', 'fitted'],
   channels: { main: { label: 'Cotton', color: '#e6b83f' }, trim: { label: 'Straps & hem band', color: '#f4efe2' }, ink: INK },
@@ -387,10 +387,10 @@ export const coatCovers = (c: Ctx, sleeve = c.t.armL.m('wrist', -0.012)) => [tor
 registerPart({
   id: 'surgeongown',
   slot: 'top',
+  ...filed('modern scifi'),
   label: 'Surgical gown',
   about: 'A plain gown to the shin that covers the whole front and closes down the back, tied at the nape and at the waist, with long sleeves into knitted cuffs: a surgeon, a scrub nurse, a vet, somebody who must not touch anything.',
   walks: ['learned', 'labourer'],
-  themes: ['modern', 'scifi'],
   tags: ['outer', 'skirted', 'sleeves'],
   channels: { main: { label: 'Gown', color: '#4f9d98', kind: 'cloth' }, trim: { label: 'Neck binding & tapes', color: '#42857f', kind: 'cloth' }, cuff: { label: 'Cuffs', color: '#e9e6df', kind: 'knit' }, ink: INK },
   build(c) {
@@ -422,10 +422,10 @@ registerPart({
 registerPart({
   id: 'raincoat',
   slot: 'top',
+  ...filed('modern wasteland'),
   label: 'Raincoat',
   about: 'A waterproof coat to the thigh, shut to the chin under a storm flap with press studs, its hood lying on the shoulders and a strap at each cuff: a wet street, a harbour, a school run.',
   walks: ['townsfolk', 'labourer', 'traveller', 'learned'],
-  themes: ['modern', 'wasteland'],
   tags: ['outer', 'skirted', 'thicksleeves'],
   channels: { main: { label: 'Oilcloth', color: '#e0b020', kind: 'plastic' }, trim: { label: 'Flap, hood lining & straps', color: '#b88a12', kind: 'plastic' }, buttons: { label: 'Studs', color: '#d9dcdf', kind: 'metal' }, ink: INK },
   build(c) {
@@ -455,10 +455,10 @@ registerPart({
 registerPart({
   id: 'trenchcoat',
   slot: 'top',
+  ...filed('machine europe | modern wasteland'),
   label: 'Trench coat',
   about: 'A belted double-breasted coat to the knee with wide lapels, shoulder straps, a storm flap across the back and a buckled belt: an officer of the old wars, a private eye, a reporter in the rain.',
   walks: ['guard', 'gentry', 'learned', 'rogue', 'traveller', 'townsfolk'],
-  themes: ['modern', 'wasteland'],
   tags: ['outer', 'skirted', 'thicksleeves'],
   channels: { main: { label: 'Gabardine', color: '#b39a6c' }, trim: { label: 'Collar, belt & straps', color: '#a08858' }, buttons: { label: 'Buttons & buckle', color: '#4a3a28', kind: 'plastic' }, ink: INK },
   build(c) {
@@ -493,10 +493,10 @@ registerPart({
 registerPart({
   id: 'cardigan',
   slot: 'top',
+  ...filed('machine europe | modern'),
   label: 'Cardigan',
   about: 'A knitted jacket worn open over a shirt, ribbed down its two front edges, at the hem and the cuffs, with four buttons and two small pockets: a librarian, a grandfather, a teacher in a cold classroom.',
   walks: ['townsfolk', 'learned', 'gentry'],
-  themes: ['modern', 'historic'],
   tags: ['outer', 'open', 'ease', 'sleeves'],
   channels: { main: { label: 'Knit', color: '#8a4a3a', kind: 'knit' }, trim: { label: 'Ribbing', color: '#6f3a2e', kind: 'knit' }, shirt: { label: 'Shirt', color: '#eef0f2' }, buttons: { label: 'Buttons', color: '#3a2a1e', kind: 'plastic' }, ink: INK },
   build(c) {
@@ -523,10 +523,10 @@ registerPart({
 registerPart({
   id: 'dressinggown',
   slot: 'top',
+  ...filed('steam machine europe | modern'),
   label: 'Dressing gown',
   about: 'A soft wrapped gown to the calf with a broad rolled collar in another colour, turned-back cuffs, two pockets and a cord knotted at the waist with its ends hanging: a late breakfast, a hotel corridor, a house on fire at three in the morning.',
   walks: ['townsfolk', 'gentry'],
-  themes: ['modern', 'historic'],
   tags: ['outer', 'skirted', 'thicksleeves'],
   channels: { main: { label: 'Cloth', color: '#4a2a3a', kind: 'felt' }, trim: { label: 'Collar & cuffs', color: '#c9a44a', kind: 'felt' }, cord: { label: 'Cord', color: '#c9a44a', kind: 'cloth' }, ink: INK },
   build(c) {
@@ -558,10 +558,10 @@ registerPart({
 registerPart({
   id: 'eveninggown',
   slot: 'top',
+  ...filed('modern scifi'),
   label: 'Evening gown',
   about: 'A long close gown on two narrow straps, cut low at the back, falling straight from the hip to the floor and open up one side to above the knee, a line of beading at the neck: an opera, an embassy, a table at which too much is being wagered.',
   walks: ['gentry', 'performer'],
-  themes: ['modern', 'scifi'],
   frame: 'feminine',
   tags: ['skirted', 'lowneck', 'fitted'],
   channels: { main: { label: 'Satin', color: '#7a1f2e' }, trim: { label: 'Beading', color: '#d9c27a', kind: 'metal' }, ink: INK },
@@ -588,10 +588,10 @@ registerPart({
 registerPart({
   id: 'pencilskirt',
   slot: 'bottom',
+  ...filed('machine europe | modern'),
   label: 'Pencil skirt',
   about: 'A narrow skirt from the waist to just below the knee, close over the hip, with a waistband, two darts and a short vent at the back of the hem: an office, a courtroom, a newsroom.',
   walks: ['townsfolk', 'learned', 'gentry'],
-  themes: ['modern'],
   frame: 'feminine',
   channels: { main: { label: 'Cloth', color: '#2c3344', kind: 'felt' }, band: { label: 'Waistband', color: '#232a38', kind: 'felt' }, ink: INK },
   build(c) {
@@ -612,10 +612,10 @@ const chinosEnd = (c: Ctx) => c.t.legL.m('ankle', -0.03);
 registerPart({
   id: 'chinos',
   slot: 'bottom',
+  ...filed('modern scifi'),
   label: 'Chinos',
   about: 'Straight cotton twill trousers with slant pockets, belt loops and a button at the waist, a little short over the shoe: the trousers of anyone who is neither at work nor at a wedding.',
   walks: ['townsfolk', 'gentry', 'learned', 'labourer', 'traveller', 'performer'],
-  themes: ['modern', 'scifi'],
   tags: ['trousers'],
   channels: { main: { label: 'Twill', color: '#b9a37a' }, buttons: { label: 'Button', color: '#6a5a40', kind: 'plastic' }, ink: INK },
   build(c) {
@@ -643,10 +643,10 @@ registerPart({
 registerPart({
   id: 'steelhelmet',
   slot: 'hat',
+  ...filed('machine europe | modern wasteland'),
   label: 'Steel helmet',
   about: 'A shallow steel bowl with a wide brim all round, painted drab and held by a strap under the chin: a soldier in the trenches of the first great war, an air-raid warden in the second.',
   walks: ['guard', 'labourer'],
-  themes: ['modern', 'wasteland'],
   channels: { main: { label: 'Painted steel', color: '#5d6547', kind: 'metal' }, trim: { label: 'Rim', color: '#454b35', kind: 'metal' }, strap: { label: 'Chin strap', color: '#6b4a30', kind: 'leather' } },
   hat: { hair: 'tuck', line: 0.74 },
   build(c) {
@@ -666,10 +666,10 @@ registerPart({
 registerPart({
   id: 'pothelmet',
   slot: 'hat',
+  ...filed('machine europe | modern wasteland'),
   label: 'Covered steel helmet',
   about: 'A deep steel pot down to the ears with a short rolled rim, under a cloth cover held by a band round it, its chin strap left to hang at one side: a soldier of the middle and the later years of the last century.',
   walks: ['guard', 'labourer'],
-  themes: ['modern', 'wasteland'],
   channels: { main: { label: 'Cover', color: '#5d6547', kind: 'cloth' }, trim: { label: 'Band', color: '#3a3f31', kind: 'rubber' }, steel: { label: 'Rim', color: '#454b35', kind: 'metal' }, strap: { label: 'Chin strap', color: '#6b5a3a', kind: 'cloth' } },
   hat: { hair: 'tuck', line: 0.74 },
   build(c) {
@@ -694,10 +694,10 @@ registerPart({
 registerPart({
   id: 'dinnerjacket',
   slot: 'top',
+  ...filed('machine europe | modern'),
   label: 'Dinner jacket',
   about: 'A black evening jacket with a broad shawl collar faced in satin and a single button, over a white shirt front closed with dark studs and a pleated sash round the waist: a casino, an opera, a head waiter, a spy at a party.',
   walks: ['gentry', 'performer', 'townsfolk'],
-  themes: ['modern', 'historic'],
   tags: ['outer', 'open', 'ease', 'thicksleeves'],
   channels: { main: { label: 'Cloth', color: '#1b1c20', kind: 'felt' }, trim: { label: 'Satin facings', color: '#30323b', kind: 'cloth' }, shirt: { label: 'Shirt', color: '#f1f1ee' }, sash: { label: 'Waist sash', color: '#30323b' }, buttons: { label: 'Button & studs', color: '#111214', kind: 'plastic' }, ink: INK },
   build(c) {
@@ -726,6 +726,7 @@ const PYJAMA = { main: { label: 'Cotton', color: '#bcd0e2' }, stripe: { label: '
 registerPart({
   id: 'pyjamas',
   slot: 'top',
+  ...filed('modern'),
   label: 'Pyjama jacket',
   about: 'A loose striped sleeping jacket with a flat notched collar, four buttons, a breast pocket and piped edges, worn outside the trousers: bedtime, a sickroom, a doorstep at midnight.',
   walks: ['townsfolk', 'gentry'],
@@ -772,6 +773,7 @@ const pyjamaEnd = (c: Ctx) => c.t.legL.m('ankle', -0.035);
 registerPart({
   id: 'pyjamabottoms',
   slot: 'bottom',
+  ...filed('modern'),
   label: 'Pyjama trousers',
   about: 'Loose striped sleeping trousers on a drawstring, straight in the leg to the ankle with a piped hem: the other half of the pyjama jacket.',
   walks: ['townsfolk', 'gentry'],
@@ -797,6 +799,7 @@ registerPart({
 registerPart({
   id: 'swimsuit',
   slot: 'top',
+  ...filed('modern'),
   label: 'Swimsuit',
   about: 'A one-piece racing swimsuit, cut high on the leg and low under the arms and down the back, with narrow straps and a panel of a second colour down each side: a pool, a beach, a lifeguard off duty.',
   walks: ['performer', 'townsfolk', 'traveller'],
@@ -820,10 +823,10 @@ registerPart({
 registerPart({
   id: 'cassock',
   slot: 'top',
+  ...filed('renaissance-machine europe | modern'),
   label: 'Cassock',
   about: 'A close black robe to the ankle, buttoned from the throat to the hem, with a standing collar that shows a square of white at the front, narrow sleeves and a broad sash tied at the left hip: a parish priest, a chaplain, a seminary.',
   walks: ['learned', 'townsfolk', 'traveller'],
-  themes: ['modern', 'historic'],
   tags: ['outer', 'skirted', 'sleeves'],
   channels: { main: { label: 'Cloth', color: '#1d1d22', kind: 'felt' }, collar: { label: 'Collar tab', color: '#f1f1ee' }, sash: { label: 'Sash', color: '#2a2a33' }, buttons: { label: 'Buttons', color: '#3a3a44', kind: 'plastic' }, ink: INK },
   build(c) {
@@ -861,10 +864,10 @@ registerPart({
 registerPart({
   id: 'teadress',
   slot: 'top',
+  ...filed('machine europe | modern'),
   label: 'Tea dress',
   about: 'A light cotton dress with a small pale collar on a V neck, short sleeves with a turned cuff, buttons down the bodice to a narrow belt at the natural waist, and a skirt that flares to the middle of the calf: a kitchen, a queue at the grocer, a dance in the village hall, a railway platform in wartime.',
   walks: ['townsfolk', 'labourer', 'gentry'],
-  themes: ['modern', 'historic'],
   frame: 'feminine',
   tags: ['skirted', 'halfsleeves'],
   channels: { main: { label: 'Cotton', color: '#5f7f8f' }, trim: { label: 'Collar, cuffs & belt', color: '#efe8d8' }, button: { label: 'Buttons & buckle', color: '#d9d2c0', kind: 'plastic' }, ink: INK },
@@ -895,10 +898,10 @@ registerPart({
 registerPart({
   id: 'flapperdress',
   slot: 'top',
+  ...filed('machine europe'),
   label: 'Fringed dance dress',
   about: 'A straight sleeveless dress that hangs from two narrow straps past a waist it takes no notice of, with a sash low on the hips, bands of beading and a deep fringe at a hem above the knee: a dance floor, a cocktail, a back room with a band in it.',
   walks: ['performer', 'gentry', 'townsfolk'],
-  themes: ['modern', 'historic'],
   frame: 'feminine',
   tags: ['skirted', 'lowneck'],
   channels: { main: { label: 'Silk', color: '#1f3a4a' }, trim: { label: 'Sash & beading', color: '#c9a44a' }, fringe: { label: 'Fringe', color: '#16282f' }, ink: INK },

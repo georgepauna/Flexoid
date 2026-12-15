@@ -7,6 +7,7 @@ import { girthIn, girthOf } from '../hold';
 import { makeMaterial } from '../materials';
 import type { Handling } from '../handling';
 import type { Theme } from '../parts/types';
+import { Culture, culturesIn, Era, erasIn, Genre, genresIn } from '../parts/worlds';
 import { DEFS, listProps, PropDef, propFingers, PropId, PropKind, PropOptions } from './base';
 // Importing a file registers its things, and the order here is the order of the catalogue.
 import './house';
@@ -46,8 +47,8 @@ export { CRATE } from './loads';
 export const PROP_IDS = [...DEFS.keys()];
 
 /** The props as plain JSON, for a tool or a model that picks one without seeing it: what each is, how a hand has it, and its colours. `clipsOf(id)` says which clips were drawn with it. */
-export const describeProps = (): { id: PropId; label: string; about: string; kind?: PropKind; ages?: Theme[]; grip: PropDef['grip']; fingers: boolean | 'pinch'; hangs?: true; channels: Record<string, { label: string; color: string; kind: string }> }[] =>
-  listProps().map((p) => ({ id: p.id, label: p.label, about: p.about, ...(p.kind ? { kind: p.kind } : {}), ...(p.ages ? { ages: p.ages } : {}), grip: p.grip, fingers: propFingers(p), ...(p.hangs ? { hangs: true as const } : {}), channels: Object.fromEntries(Object.entries(p.channels).map(([k, c]) => [k, { label: c.label, color: c.color, kind: c.kind ?? 'cloth' }])) }));
+export const describeProps = (): { id: PropId; label: string; about: string; kind?: PropKind; ages?: Theme[]; eras?: Era[]; cultures?: Culture[]; genres?: Genre[]; grip: PropDef['grip']; fingers: boolean | 'pinch'; hangs?: true; channels: Record<string, { label: string; color: string; kind: string }> }[] =>
+  listProps().map((p) => ({ id: p.id, label: p.label, about: p.about, ...(p.kind ? { kind: p.kind } : {}), ...(p.ages ? { ages: p.ages, eras: erasIn(p) } : {}), ...(culturesIn(p) ? { cultures: culturesIn(p) } : {}), ...(genresIn(p) ? { genres: genresIn(p) } : {}), grip: p.grip, fingers: propFingers(p), ...(p.hangs ? { hangs: true as const } : {}), channels: Object.fromEntries(Object.entries(p.channels).map(([k, c]) => [k, { label: c.label, color: c.color, kind: c.kind ?? 'cloth' }])) }));
 
 /** A geometry the other way round, left for right, its faces still outward. */
 function flip(g: BufferGeometry): void {

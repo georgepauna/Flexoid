@@ -10,6 +10,7 @@ import { armGap, legGap } from './gear';
 import { block } from './things';
 import { band, BACK, FRONT, ridge, rivets } from './util';
 import { Ctx, registerPart, Side } from './types';
+import { filed } from './worlds';
 
 /**
  * What is worn in place of a leg or a hand that is missing (`config.missing`), and what is leant on. A false limb
@@ -107,7 +108,7 @@ function footShell(c: Ctx, channel: string, side: Side, offset: number): void {
 registerPart({
   id: 'pegleg',
   slot: 'falseleg',
-  themes: ['historic', 'wasteland'],
+  ...filed('prehistoric ancient medieval-machine wasteland'),
   walks: [],
   label: 'Peg leg',
   about: 'A turned wooden peg with an iron tip, in a leather cup strapped over the stump; sailors, old soldiers, beggars.',
@@ -132,7 +133,7 @@ registerPart({
 registerPart({
   id: 'scrapleg',
   slot: 'falseleg',
-  themes: ['wasteland'],
+  ...filed('wasteland'),
   walks: [],
   label: 'Scrap leg',
   about: 'A length of pipe bolted to a block of tyre tread, in a cup cut from a tyre and taped on; wasteland survivors.',
@@ -160,7 +161,7 @@ registerPart({
 registerPart({
   id: 'pylon',
   slot: 'falseleg',
-  themes: ['modern'],
+  ...filed('modern'),
   walks: [],
   label: 'Prosthetic leg',
   about: 'A moulded socket on a steel pylon with a rubber foot that rolls from heel to toe; anyone today.',
@@ -184,7 +185,7 @@ registerPart({
 registerPart({
   id: 'blade',
   slot: 'falseleg',
-  themes: ['modern', 'scifi'],
+  ...filed('modern scifi'),
   walks: [],
   label: 'Running blade',
   about: 'A sprung carbon blade, curved like a C, under a dark socket; runners, and anyone who likes the look.',
@@ -212,7 +213,7 @@ registerPart({
 registerPart({
   id: 'cyberleg',
   slot: 'falseleg',
-  themes: ['scifi'],
+  ...filed('scifi'),
   walks: [],
   label: 'Cybernetic leg',
   about: 'A machine leg in the shape of the one it replaces: plates over dark joints, a lit seam down the shin; spacers, soldiers, anyone who can pay.',
@@ -315,7 +316,7 @@ function handShell(c: Ctx, channel: string, s: HandSite, grow: number, stiff = f
 registerPart({
   id: 'hook',
   slot: 'falsehand',
-  themes: ['historic', 'wasteland'],
+  ...filed('ancient medieval-machine wasteland'),
   walks: [],
   label: 'Hook',
   about: 'An iron hook on a boss, in a leather cup strapped to the forearm; sailors, pirates, old soldiers.',
@@ -337,7 +338,7 @@ registerPart({
 registerPart({
   id: 'splithook',
   slot: 'falsehand',
-  themes: ['modern', 'scifi'],
+  ...filed('modern scifi'),
   walks: [],
   label: 'Split hook',
   about: 'Two steel fingers that open and close against a rubber band, on a moulded cuff; working people today.',
@@ -359,7 +360,7 @@ registerPart({
 registerPart({
   id: 'woodhand',
   slot: 'falsehand',
-  themes: ['historic'],
+  ...filed('prehistoric ancient medieval-machine'),
   walks: [],
   label: 'Carved hand',
   about: 'A hand carved from one piece of wood, fingers and all, in a leather cup; it holds nothing, but fills a glove or a sleeve.',
@@ -380,7 +381,7 @@ registerPart({
 registerPart({
   id: 'ironhand',
   slot: 'falsehand',
-  themes: ['historic', 'wasteland'],
+  ...filed('medieval renaissance wasteland'),
   walks: [],
   label: 'Iron hand',
   about: 'A hand of riveted iron plates with jointed fingers that close on a hilt, on a leather cuff; a knight or a mercenary who kept fighting.',
@@ -406,7 +407,7 @@ registerPart({
 registerPart({
   id: 'prosthand',
   slot: 'falsehand',
-  themes: ['modern'],
+  ...filed('modern'),
   walks: [],
   label: 'Prosthetic hand',
   about: 'A powered hand in a smooth glove, its fingers opening and closing, on a pale moulded cuff; anyone today.',
@@ -429,7 +430,7 @@ registerPart({
 registerPart({
   id: 'cyberhand',
   slot: 'falsehand',
-  themes: ['scifi'],
+  ...filed('scifi'),
   walks: [],
   label: 'Cybernetic hand',
   about: 'A machine hand: plated fingers on dark joints, a plate over the back with a light in it; spacers, soldiers, anyone who can pay.',
@@ -520,7 +521,7 @@ registerPart({
 registerPart({
   id: 'stick',
   slot: 'aid',
-  themes: ['historic', 'wasteland'],
+  ...filed('prehistoric ancient medieval-machine wasteland'),
   walks: [],
   label: 'Walking staff',
   about: "A rough staff to its keeper's brow, held on the shaft: a burl at its head, a binding where the hand has it, an iron foot; an elder, a wanderer, a pilgrim.",
@@ -545,7 +546,7 @@ registerPart({
 registerPart({
   id: 'crook',
   slot: 'aid',
-  themes: ['historic'],
+  ...filed('ancient medieval-steam'),
   walks: [],
   label: "Shepherd's crook",
   about: "A shepherd's crook, taller than its keeper: a long straight shaft held below the head, a horn hook turned forward at the top, a collar under it and an iron foot.",
@@ -569,7 +570,7 @@ registerPart({
 registerPart({
   id: 'crutch',
   slot: 'aid',
-  themes: ['historic', 'wasteland'],
+  ...filed('prehistoric ancient medieval-machine wasteland'),
   walks: [],
   label: 'Crutch',
   about: 'A wooden crutch: two rails from a padded rest under the arm, a grip between them, one leg to the ground; on the side of a missing or a bad leg.',
@@ -596,7 +597,7 @@ registerPart({
 registerPart({
   id: 'elbowcrutch',
   slot: 'aid',
-  themes: ['modern', 'scifi'],
+  ...filed('modern scifi'),
   walks: [],
   label: 'Elbow crutch',
   about: 'A light metal crutch with a moulded grip and a cuff round the forearm; on the side of a missing or a bad leg.',

@@ -66,7 +66,7 @@ hero.update(deltaSeconds);
 
   **Skin marks** are a slot too, `marks`: what is on the skin itself. `panels` (`scifi`) draws the seams of a made body, a line round every joint, down the breastbone and the back, across the belly, and from under each eye to the jaw: with a pale or a grey skin it is an android. `joints` (`scifi`) is the same body with its shells stopped short of the joints: a dark ribbed sleeve (`joint`) shows at the elbows, the wrists, the knees, the ankles and round the waist. `warpaint` (`prehistoric`, `ancient`, `historic`, `wasteland`) is two bars across each cheek, one down the brow, two bands round each upper arm and two slashes on each side of the chest, in one colour (`main`). They all lie on the bare skin, over its muscle, and stop where the clothes begin: a line that runs in under a hem ends there, and a patch that would be half covered is left out. People drawn by chance do not get them.
 
-  Every part carries the **themes** it belongs in (`historic`, `modern`, `scifi`, `wasteland`; a tee is at home in three, an apron and hair in all of them; `historic` reaches from the middle ages to the age of steam, so bib overalls, braces, work boots and a driver's goggles are in it beside the mail and the robes) and the **walks of life** that wear it (`labourer`, `townsfolk`, `learned`, `gentry`, `guard`, `rogue`, `traveller`, `performer`). `listParts(slot, theme)` narrows the catalogue to one world, `randomConfig(seed, { theme })` dresses a random character from it, and `randomConfig(seed, { theme, walk })` draws one of that world's ordinary people.
+  Every part says **where it belongs**: its eras (`medieval`, `sail`, `modern` … ten of them), the culture whose dress it is (`europe`, `eastasia`, `frontier` … twelve; none for what anyone wears) and, for a wizard's hat or a mummy's bandages, the genre it is only found in (`fantasy`, `horror`); and the **walks of life** that wear it (`labourer`, `townsfolk`, `learned`, `gentry`, `guard`, `rogue`, `traveller`, `performer`). A **world** names a few of these together (`norse`, `sail`, `frontier`, `gothic` … twenty-three). `listParts(slot, { world: 'sail' })` narrows the catalogue to one, `randomConfig(seed, { world: 'sail' })` dresses a random character from it, and `randomConfig(seed, { world: 'sail', walk: 'guard' })` draws one of that world's ordinary people. The six **themes** the library began with (`prehistoric`, `ancient`, `historic`, `modern`, `scifi`, `wasteland`) are still taken wherever a world is; see [Worlds](#worlds).
 
 - **Look** – inked and hand-painted, after the comic-book games: flat colour brushed on in visible washes, black pen hatching, and shading that is painted rather than lit. Every mesh carries baked vertex colours (`COLOR_0` in the export): creases, the undersides of forms and the contact shadows between pieces (under the chin, inside a collar, beneath a belt or a pauldron) are darkened and cooled, so the figure keeps its drawn look under flat lighting in any engine. One small tiling texture per material kind (cloth, denim, knit, leather, metal, skin, hair …) is generated in code and shared between parts. The face has its own painted texture with brush-pen lines: heavy lashes, solid brows, the nose and its wing, lips, optional beard shadow, and as much cheekbone, frown and furrow as `face.lines` asks for. Colours stay plain material colours, so recolouring is instant. Light it flat: a bright environment and a weak key light suit it better than a strong sun. `InkRenderer` adds the outlines on screen (see below).
 - **Presets** – 59 ready-made characters in `PRESETS`, listed by world in `PRESET_GROUPS`:
@@ -286,7 +286,7 @@ coin.position.copy(two.pinchAt);                      // from the palm out to th
 
 #### The props
 
-Two hundred and sixty-one things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and the worlds it is at home in (`ages`, as a part's `themes`; none for a thing of any age), and `listProps({ kind: 'weapon', age: 'historic' })` picks by them. [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
+Two hundred and sixty-one things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and where it is at home (`eras`, `cultures` and `genres`, as a part's; none for a thing of any age), and `listProps({ kind: 'weapon', among: { world: 'eastasia' } })` picks by them (`age: 'historic'` still takes a theme, and `ages` still lists a thing's themes). [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
 
 ```ts
 const broom = f.prop('broom');                 // a Group, made for this figure's hand, at its wear level
@@ -1363,7 +1363,93 @@ interface FlexoidConfig {
 }
 ```
 
-`BODY_PARAMS` lists every slider with its range; `listParts(slot)` lists the catalogue with each part's channels and themes, and `listParts(slot, 'scifi')` only the parts that belong in one kind of world (`THEMES`, `THEME_LABELS`).
+`BODY_PARAMS` lists every slider with its range; `listParts(slot)` lists the catalogue with each part's channels and where it belongs, and `listParts(slot, { world: 'norse' })` or `listParts(slot, 'scifi')` only the parts of one world.
+
+### Worlds
+
+A part, a preset and a thing each say where they belong in three ways that do not depend on one another. The ids are shared with libraries that make the rest of such a world (its buildings), so that a game can ask each for `norse` and get people and houses that go together.
+
+| Era | | What it holds |
+|---|---|---|
+| `prehistoric` | Stone age | Before towns: hide, fur, bone and stone. |
+| `ancient` | Ancient world | The first cities and the old empires, to the fall of the last of them. |
+| `medieval` | Middle ages | Castle, abbey, village and market town: mail, wool, the long bow. |
+| `renaissance` | Renaissance | Pike and shot, merchants and printers: doublet, ruff, morion, buff coat. |
+| `sail` | Age of sail | Ocean ships, colonies, powder and wigs: tricorn, breeches, line coat, to the last wars fought in line. |
+| `steam` | Age of steam | Railways, mills, gaslight, the settling of new country: top hat, crinoline, duster, bib overalls. |
+| `machine` | Machine age | Motor cars, wireless, aeroplanes, the two great wars and the years between: cloche, greatcoat, flying cap. |
+| `modern` | Present day | The world as it is now. |
+| `scifi` | Sci-fi | What is to come. |
+| `wasteland` | Wasteland | After the fall. |
+
+| Culture | | What it holds |
+|---|---|---|
+| `europe` | Europe | Western and central Europe, and the tailored dress that went out from it. |
+| `norse` | The north | The cold coasts of the north: fur, iron, long halls. |
+| `mediterranean` | Mediterranean | Greece, Rome and the shores after them. |
+| `nile` | The Nile | The river kingdoms. |
+| `mideast` | Desert cities | The Middle East and North Africa: robes and headcloths. |
+| `steppe` | The steppe | The grasslands of inner Asia: riders, felt, laced armour. |
+| `eastasia` | East Asia | Wrapped robes, lacquer, straw hats. |
+| `southasia` | South Asia | Draped and wrapped cloth. |
+| `southseas` | The south seas | South-east Asia and the Pacific. |
+| `africa` | South of the desert | Africa south of the Sahara: printed and dyed cloth. |
+| `americas` | First peoples of the Americas | Hide, beadwork, woven wool. |
+| `frontier` | Frontier | Settlers in new country: ranch, mining camp, a hat and a gun belt. |
+
+| Genre | | What it holds |
+|---|---|---|
+| `fantasy` | Fantasy | Magic and other peoples: a staff that glows, pointed shoes, wings. |
+| `horror` | Horror | What should be dead and is not: the bandages of the mummy, the vampire. |
+
+- **No era**: it belongs in every era (hair, an apron). **No culture**: anyone wears it (a wool cloak, sandals, a belt). A culture says "this is the dress of that tradition", so a crested war helmet is not drawn for a European knight.
+- **A genre is the other way round**: a part with one is offered only where that genre is asked for. A circlet is history; a staff with a glowing crystal is `fantasy`.
+- A thing can be filed twice: a top hat is Europe's in the ages of steam and the machine, and anyone's today (`filed('steam machine europe | modern')`).
+
+A **world** is a name for a few of them (`WORLDS`, `WORLD_IDS`). Those marked `·` have only a few pieces of their own so far and wear the rest from what anyone wore in their day (`worldHolds(id)` counts, and says whether a world `standing`s on a wardrobe of its own; `npx tsx scripts/dev/worlds.ts` prints the table, and with a world's id what it holds and a dozen of its people).
+
+| World |  | Eras | Cultures | Genres |
+| --- | --- | --- | --- | --- |
+| `stoneage` | Stone age | prehistoric |  |  |
+| `classical` | Classical antiquity | ancient | mediterranean |  |
+| `nile` · | Kingdoms of the Nile | ancient | nile |  |
+| `firstcities` · | The first cities | ancient | mideast |  |
+| `medieval` | Medieval Europe | medieval | europe |  |
+| `norse` · | The Norse north | medieval | norse |  |
+| `fantasy` | Fantasy realm | medieval, renaissance | europe | fantasy |
+| `caravan` · | Desert cities and caravans | medieval, renaissance, sail | mideast |  |
+| `steppe` · | Riders of the steppe | medieval, renaissance | steppe |  |
+| `eastasia` | Feudal East Asia | medieval, renaissance, sail | eastasia |  |
+| `southasia` · | Kingdoms of South Asia | medieval, renaissance, sail | southasia |  |
+| `southseas` · | The south seas | medieval, renaissance, sail, steam | southseas |  |
+| `africa` · | Kingdoms south of the desert | medieval, renaissance, sail | africa |  |
+| `americas` · | First peoples of the Americas | medieval, renaissance, sail, steam | americas |  |
+| `renaissance` | Renaissance cities | renaissance | europe, mediterranean |  |
+| `sail` | Age of sail | sail | europe |  |
+| `frontier` | Frontier | steam | frontier, europe |  |
+| `gaslight` | Gaslight and industry | steam | europe |  |
+| `gothic` | Gothic horror | steam | europe | horror |
+| `interwar` | Between the wars | machine |  |  |
+| `modern` | Present day | modern |  |  |
+| `scifi` | Sci-fi | scifi |  |  |
+| `wasteland` | Wasteland | wasteland |  |  |
+
+Whatever takes a theme takes a world, or an era, a culture and genres apart:
+
+```ts
+listParts('hat', { world: 'eastasia' });                    // a world by name
+listParts('top', { era: 'sail', culture: 'mideast' });      // or its three parts, each one or several
+listParts('back', { world: 'medieval', genres: ['fantasy'] });   // beside a world they take the place of the world's own
+randomConfig(seed, { world: 'norse', walk: 'guard' });      // a northern warrior, and nothing from the far side of the earth
+randomConfig(seed, { era: 'machine' });                      // every culture of the machine age, but each person from one
+describeCatalogue({ world: 'gaslight' }); catalogueText({ world: 'gaslight' }); configSchema({ world: 'gaslight' }); validateConfig(config, { world: 'gaslight' });
+```
+
+A world that names its cultures has them at home together (the frontier has its own dress and the tailors the settlers brought). One that names none (`interwar`, `modern`, an era by itself) holds every culture, and `randomConfig` keeps each person to one: the seed draws it, most often none, which is what anyone wears (`randomWardrobe(seed, opts)` says which). With nothing asked, anything goes with anything, as it always did.
+
+The six themes (`THEMES`, `THEME_LABELS`) are still taken everywhere, and mean what they meant: `historic` is the five eras from `medieval` to `machine` together, each of the others the era of its name, with no culture and no genre left out. A part's `themes` is filled in from its eras; a part of your own written with `themes` and no `eras` gets its eras from them.
+
+A part of your own says where it belongs with `eras`, `cultures` and `genres`, or in words: `registerPart({ id, slot, ...filed('medieval-steam eastasia'), … })` (a stretch of eras with a hyphen; a word that is none of them is an error).
 
 ### Ordinary people
 
@@ -1372,7 +1458,7 @@ Left alone, the body is the comic-book hero. Most of the people in a town are no
 ```ts
 new Flexoid({ age: 'elder', build: 'slight', frame: 'feminine', features: 'fine', parts: { hair: 'bun', top: 'longsleeve', bottom: 'longskirt' } });
 new Flexoid(PRESETS.Smith);                                   // one of the seventeen everyday presets
-new Flexoid(randomConfig(seed, { theme: 'scifi', walk: 'labourer' }));   // someone who works on the station
+new Flexoid(randomConfig(seed, { world: 'scifi', walk: 'labourer' }));   // someone who works on the station
 hero.setPerson({ build: 'heavy', features: 'round' });   // the sliders start again; a new kind of face alone resets only the face
 ```
 
@@ -1385,7 +1471,7 @@ Under the kinds are the sliders of the `Face` group, for a face nobody else has:
 
 The four words only move where the sliders start (`personBody({ age, build, frame, features })` returns the values, `personFace` the face options): anything a config sets under `body`, `face` or `colors` still wins, and a config with none of the four builds what it always did.
 
-`randomConfig(seed, { theme, walk, age, build, frame, features })` draws an ordinary person once it is given a walk of life or any of the four words (`randomPerson` is the same generator by name). Ages and builds fall as they do in such a crowd (guards are fit adults; one townsperson in five is old, one in eight a child), skin runs evenly over the eight tones with hair and eyes to go with it, clothes are the ones that walk of life wears in that world and are kept as such people keep them, a one-piece suit comes with its own legs, nothing clashes, and only guards, rogues, travellers and gentry go armed (parts that are or carry a weapon have the `weapon` tag). Everyone drawn gets a face of their own: a kind of face (`randomFeatures(seed, frame)`) and, around it, a shape nobody else has (`randomFace(seed, base)`). Both depend on the seed alone, so a seed keeps its clothes, colours and build whatever face it is given. The same seed and options always give the same person. Without a walk of life or a word about the person it is the generator it always was, any body in anything, now with a face of its own as well.
+`randomConfig(seed, { world, walk, age, build, frame, features })` (or `theme`, or `era` and `culture`) draws an ordinary person once it is given a walk of life or any of the four words (`randomPerson` is the same generator by name). Ages and builds fall as they do in such a crowd (guards are fit adults; one townsperson in five is old, one in eight a child), skin runs evenly over the eight tones with hair and eyes to go with it, clothes are the ones that walk of life wears in that world and are kept as such people keep them, a one-piece suit comes with its own legs, nothing clashes, and only guards, rogues, travellers and gentry go armed (parts that are or carry a weapon have the `weapon` tag). Everyone drawn gets a face of their own: a kind of face (`randomFeatures(seed, frame)`) and, around it, a shape nobody else has (`randomFace(seed, base)`). Both depend on the seed alone, so a seed keeps its clothes, colours and build whatever face it is given. The same seed and options always give the same person. Without a walk of life or a word about the person it is the generator it always was, any body in anything, now with a face of its own as well.
 
 ### Choosing parts without seeing them
 
@@ -1402,7 +1488,7 @@ const { config, changes } = validateConfig(answer, 'historic');
 const person = new Flexoid(config);
 ```
 
-- **`describeCatalogue(theme?)`** returns every slot with its parts (for one world, or all of them): id, label, themes, tags, colour channels with their defaults, the walks of life a part suits (`labourer`, `townsfolk`, `learned`, `gentry`, `guard`, `rogue`, `traveller`, `performer`; `WALKS`), the frame that mostly wears it where one does, and one sentence saying what it looks like and who would wear it. With them come the ages, builds and frames (`person`), the body sliders (range, default and what each does), the face options, the palette with its skin and hair tones, the four conditions, the parts that cannot be worn together, and the names of the presets as worked examples, the everyday ones with their walk of life and a line about who they are.
+- **`describeCatalogue(theme?)`** returns every slot with its parts (for one world, or all of them; `theme` is a theme or `{ world }`, as everywhere), with the eras, cultures, genres and worlds and what each world holds: id, label, eras, cultures, genres, themes, tags, colour channels with their defaults, the walks of life a part suits (`labourer`, `townsfolk`, `learned`, `gentry`, `guard`, `rogue`, `traveller`, `performer`; `WALKS`), the frame that mostly wears it where one does, and one sentence saying what it looks like and who would wear it. With them come the ages, builds and frames (`person`), the body sliders (range, default and what each does), the face options, the palette with its skin and hair tones, the four conditions, the parts that cannot be worn together, and the names of the presets as worked examples, the everyday ones with their walk of life and a line about who they are.
 - **`catalogueText(theme?)`** is that catalogue as a block of text, one line per part: 14–23 KB for one world against 37–68 KB of JSON.
 - **`configSchema(theme?, { colors, sliders, limbs, parts })`** is a JSON Schema for a `FlexoidConfig` limited to that world's parts, built to be accepted as a strict response format: no optional keys, no unions, no numeric bounds. Every key is therefore required, `"none"` is the id for an empty slot, `""` the colour for "keep the default" and `-1` the slider for "the usual value"; slider ranges are in the descriptions. An answer always gives `age`, `build`, `frame` and `features`, which is enough to get a town of different bodies and faces; `sliders: ['height', 'belly']` asks for those sliders as well (none by default). `colors: 'none'` asks for part ids only, `'main'` (the default) for the main colour of each piece, `'all'` for every channel. `parts: 'list'` asks for what is worn as a list of pieces, `[{ slot, id, colors }]`, with nothing said about a slot that stays empty: a model that is asked about every slot tends to put something in every slot, and its people come out wearing a hat, a scarf, gloves, a cape and a mask all at once. The slot's description says which ids are whose; nothing in a strict format can hold a model to it, so `validateConfig` puts a part named with the wrong slot into the one that has it. `parts: 'union'` is the same list with one shape for each slot under `anyOf`, for a format that takes unions (a grammar made from the schema does). `wornParts(config)` is a config's outfit as such a list, for the examples in a prompt.
 - **`validateConfig(config, theme?)`** takes anything and returns a config that builds what it says, with the list of what was changed (`{ path, problem, was, now }`): an age, build or frame that is not one of the choices, unknown keys, slots and part ids (an id that only differs in spelling, or is the part's label, is repaired), parts from another world, sliders out of range, colours that are not colours, an empty `bottom`, and parts that cannot be worn together (`CLASHES`: a rigid mask under a closed helmet, glasses over a mask with eye pieces, a beard under a wrapped cloth mask, a shoulder guard on a shoulder that already carries a piece). A config that needs nothing comes back with no changes. `new Flexoid(config)` itself stays forgiving, as before: it silently skips what it does not know. `parts` may be a list as `configSchema` asks for one; the config that comes back has it by slot.

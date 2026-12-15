@@ -5,7 +5,7 @@ import { angDiff, clamp, DEG, lerp, noise1, smoothstep, TAU } from '../core/math
 import { ball, box, cyl, facing, lathe, sheet, xf } from '../core/prims';
 import { Tube } from '../core/tube';
 import type { FlexoidConfig } from '../config';
-import { Ctx, Cover, Side, themed } from './types';
+import { Ctx, Cover, Side, registerPart } from './types';
 import { ITEM } from '../carry';
 import type { CarryId } from '../carry';
 import { beltPouch } from './pockets';
@@ -22,8 +22,8 @@ import { strip } from './neck';
 import { earTopT, fit, thetaAtX } from './glasses';
 import { faceInfo } from '../body/body';
 import { armGap, belt, BeltAt, legGap, shinGap, strap, hipSkin, mixSkin, on, plateBuckle, pouch, slab, waistGap, Y } from './gear';
+import { filed } from './worlds';
 
-const registerPart = themed('historic');
 
 /**
  * Historical and fantasy wear: padded jacks and mail, doublets and wrap
@@ -94,6 +94,7 @@ function knotAndTails(c: Ctx, channel: string, t: number, theta: number, off: nu
 registerPart({
   id: 'gambeson',
   slot: 'top',
+  ...filed('medieval renaissance europe'),
   label: 'Gambeson',
   tags: ['outer', 'skirted', 'longsleeve', 'thicksleeves'],
   channels: {
@@ -181,6 +182,7 @@ registerPart({
 registerPart({
   id: 'doublet',
   slot: 'top',
+  ...filed('renaissance europe'),
   label: 'Doublet',
   tags: ['outer', 'longsleeve', 'thicksleeves'],
   channels: {
@@ -274,6 +276,7 @@ registerPart({
 registerPart({
   id: 'hauberk',
   slot: 'top',
+  ...filed('medieval europe norse'),
   label: 'Hauberk & tabard',
   tags: ['outer', 'skirted', 'ease', 'longsleeve', 'thicksleeves'],
   channels: {
@@ -354,6 +357,7 @@ registerPart({
 registerPart({
   id: 'peasant',
   slot: 'top',
+  ...filed('medieval-sail europe'),
   label: 'Laced shirt & jerkin',
   tags: ['outer', 'open', 'ease', 'halfsleeves'],
   variants: rolled(['outer', 'open', 'ease', 'halfsleeves']),
@@ -437,6 +441,7 @@ registerPart({
 registerPart({
   id: 'smock',
   slot: 'top',
+  ...filed('medieval-steam europe'),
   label: 'Smock',
   tags: ['skirted', 'ease', 'longsleeve'],
   channels: {
@@ -495,6 +500,7 @@ registerPart({
 registerPart({
   id: 'kimono',
   slot: 'top',
+  ...filed('medieval-machine eastasia'),
   label: 'Wrap robe',
   tags: ['outer', 'skirted', 'longsleeve', 'thicksleeves'],
   channels: {
@@ -621,6 +627,7 @@ const stockingState = (c: Ctx, sgn: number): 'up' | 'down' | 'gone' => (c.torn &
 registerPart({
   id: 'breeches',
   slot: 'bottom',
+  ...filed('renaissance-steam europe'),
   label: 'Knee breeches',
   tags: ['trousers', 'full'],
   channels: {
@@ -714,6 +721,7 @@ const trousersEnd = (c: Ctx) => c.t.legL.m('ankle', -0.03);
 registerPart({
   id: 'trousers',
   slot: 'bottom',
+  ...filed('medieval-machine'),
   label: 'Work trousers',
   tags: ['trousers'],
   channels: {
@@ -765,6 +773,7 @@ const HOLE = 0.036;
 registerPart({
   id: 'hitched',
   slot: 'bottom',
+  ...filed('medieval-steam europe'),
   label: 'Long skirt, hitched up',
   frame: 'feminine',
   channels: {
@@ -800,6 +809,7 @@ registerPart({
 registerPart({
   id: 'hose',
   slot: 'bottom',
+  ...filed('medieval renaissance europe'),
   label: 'Parti-coloured hose',
   channels: {
     left: { label: 'Left leg', color: '#8c2f2a', kind: 'knit' },
@@ -872,6 +882,7 @@ registerPart({
 registerPart({
   id: 'kilt',
   slot: 'bottom',
+  ...filed('medieval-steam europe'),
   label: 'War kilt',
   channels: {
     main: { label: 'Wool', color: '#3f5a45', kind: 'cloth' },
@@ -950,6 +961,7 @@ const CLOUT = 0.1;
 registerPart({
   id: 'loincloth',
   slot: 'bottom',
+  ...filed('prehistoric ancient | medieval-sail americas africa southseas'),
   label: 'Loincloth',
   channels: {
     main: { label: 'Cloth panels', color: '#7a4a32', kind: 'cloth' },
@@ -1011,6 +1023,7 @@ const bucketSpec = (c: Ctx): BootSpec => ({ off: 0.008, top: c.d.legL - 0.1, sol
 registerPart({
   id: 'buckettops',
   slot: 'boots',
+  ...filed('renaissance sail europe'),
   label: 'Bucket-top boots',
   about: 'A horseman\'s boots of soft heavy leather with a high heel: the top stands out from the leg in a wide funnel below the knee, lined in a paler leather, and a broad spur leather lies over the instep. A cavalier, a musketeer, a highwayman (one top fallen in on itself when torn).',
   walks: ['guard', 'gentry', 'rogue', 'traveller'],
@@ -1052,6 +1065,7 @@ registerPart({
 registerPart({
   id: 'buckled',
   slot: 'boots',
+  ...filed('renaissance-steam europe'),
   label: 'Buckled shoes',
   channels: {
     main: { label: 'Leather', color: '#2b2320', kind: 'leather' },
@@ -1091,6 +1105,7 @@ const CLOGS: BootSpec = { off: 0.0125, top: 0.006, sole: 0.019, margin: 0.0006, 
 registerPart({
   id: 'clogs',
   slot: 'boots',
+  ...filed('medieval-machine europe'),
   label: 'Clogs',
   channels: {
     main: { label: 'Wood', color: '#b9925c', kind: 'plastic' },
@@ -1125,6 +1140,7 @@ const LOWSHOES: BootSpec = { off: 0.0072, top: 0.03, sole: 0.0055, margin: 0.002
 registerPart({
   id: 'lowshoes',
   slot: 'boots',
+  ...filed('medieval-machine'),
   label: 'Low work shoes',
   channels: {
     main: { label: 'Leather', color: '#5a4230', kind: 'leather' },
@@ -1160,6 +1176,7 @@ const wrapSpec = (c: Ctx, sgn: number): BootSpec => {
 registerPart({
   id: 'wrapped',
   slot: 'boots',
+  ...filed('prehistoric ancient medieval-steam'),
   label: 'Foot wraps',
   channels: {
     main: { label: 'Wraps', color: '#b9a98a', kind: 'cloth' },
@@ -1250,6 +1267,7 @@ const inBand = (m: Matrix4, a: number, r: number, y: number): Vector3 => new Vec
 registerPart({
   id: 'tricorn',
   slot: 'hat',
+  ...filed('sail europe'),
   label: 'Tricorn',
   channels: {
     main: { label: 'Felt', color: '#2b2623', kind: 'felt' },
@@ -1314,6 +1332,7 @@ registerPart({
 registerPart({
   id: 'turban',
   slot: 'hat',
+  ...filed('ancient medieval-machine mideast southasia'),
   label: 'Turban',
   channels: {
     main: { label: 'Wound cloth', color: '#cdb98f', kind: 'cloth' },
@@ -1420,6 +1439,7 @@ function mailRows(c: Ctx, ink: string, tube: Tube | string, off: number | Fit, t
 registerPart({
   id: 'kerchief',
   slot: 'hat',
+  ...filed('ancient | medieval-machine europe'),
   label: 'Kerchief',
   frame: 'feminine',
   channels: {
@@ -1485,6 +1505,7 @@ registerPart({
 registerPart({
   id: 'coif',
   slot: 'hat',
+  ...filed('medieval europe norse'),
   label: 'Mail coif',
   channels: {
     main: { label: 'Mail', color: '#8d949b', kind: 'mail' },
@@ -1546,6 +1567,7 @@ registerPart({
 registerPart({
   id: 'kettle',
   slot: 'hat',
+  ...filed('medieval renaissance europe'),
   label: 'Kettle helmet',
   channels: {
     main: { label: 'Steel', color: '#8f969d', kind: 'metal' },
@@ -1605,6 +1627,7 @@ registerPart({
 registerPart({
   id: 'circlet',
   slot: 'hat',
+  ...filed('ancient medieval renaissance'),
   label: 'Circlet',
   channels: {
     main: { label: 'Metal', color: '#c9a94e', kind: 'metal' },
@@ -1652,6 +1675,7 @@ registerPart({
 registerPart({
   id: 'feathered',
   slot: 'hat',
+  ...filed('medieval renaissance europe'),
   label: 'Feathered cap',
   channels: {
     main: { label: 'Felt', color: '#3f6a3a', kind: 'felt' },
@@ -1743,6 +1767,7 @@ function headKnot(c: Ctx, channel: string, t: number, off: number, len: number):
 registerPart({
   id: 'plague',
   slot: 'mask',
+  ...filed('renaissance sail europe'),
   label: 'Beaked mask',
   tags: ['rigid', 'eyes'],
   channels: {
@@ -1840,6 +1865,7 @@ registerPart({
 registerPart({
   id: 'veil',
   slot: 'mask',
+  ...filed('ancient medieval-machine mideast southasia'),
   label: 'Face veil',
   tags: ['drape'],
   channels: {
@@ -1905,6 +1931,7 @@ registerPart({
 registerPart({
   id: 'domino',
   slot: 'mask',
+  ...filed('renaissance sail europe'),
   label: 'Domino mask',
   channels: {
     main: { label: 'Mask', color: '#1e1b26', kind: 'leather' },
@@ -1995,6 +2022,7 @@ function crossStraps(c: Ctx, channel: string, metal: string, y: number): void {
 registerPart({
   id: 'pauldrons',
   slot: 'shoulders',
+  ...filed('ancient | medieval renaissance europe'),
   label: 'Pauldrons',
   channels: {
     main: { label: 'Plate', color: '#8b9299', kind: 'metal' },
@@ -2048,6 +2076,7 @@ registerPart({
 registerPart({
   id: 'mantle',
   slot: 'shoulders',
+  ...filed('prehistoric ancient | medieval norse steppe'),
   label: 'Fur mantle',
   channels: {
     fur: { label: 'Fur', color: '#6b5a48', kind: 'fur' },
@@ -2114,6 +2143,7 @@ registerPart({
 registerPart({
   id: 'epaulettes',
   slot: 'shoulders',
+  ...filed('sail steam europe'),
   label: 'Epaulettes',
   channels: {
     main: { label: 'Lace', color: '#c9a94e', kind: 'metal' },
@@ -2253,6 +2283,7 @@ export function sheathed(c: Ctx, sheath: string, metal: string, grip: string, o:
 registerPart({
   id: 'scabbard',
   slot: 'hip',
+  ...filed('ancient medieval-steam'),
   label: 'Sword & scabbard',
   keeps: { hipL: 'sword' },
   channels: {
@@ -2288,6 +2319,7 @@ registerPart({
 registerPart({
   id: 'dagger',
   slot: 'hip',
+  ...filed('ancient medieval-sail'),
   label: 'Dagger',
   keeps: { hipR: 'dagger' },
   channels: {
@@ -2316,6 +2348,7 @@ registerPart({
 registerPart({
   id: 'pouches',
   slot: 'hip',
+  ...filed('prehistoric medieval-steam wasteland'),
   keeps: { pouchR: ITEM },
   label: 'Purse & satchel',
   channels: {
@@ -2372,6 +2405,7 @@ registerPart({
 registerPart({
   id: 'sporran',
   slot: 'hip',
+  ...filed('medieval-machine europe'),
   keeps: { pouchR: ITEM },
   label: 'Sporran',
   about: 'A pouch worn in front below the belt, where a kilt has no pocket: stiff leather under a rounded flap with a stud, hung on two short straps, three tassels down its face (one gone from a ragged one, all from a torn). With the kilt, or over any skirt or tunic that lacks a pocket.',
@@ -2410,6 +2444,7 @@ const FLASKS: [number, number][][] = [
 registerPart({
   id: 'potions',
   slot: 'hip',
+  ...filed('medieval renaissance fantasy'),
   label: 'Potion flasks',
   channels: {
     strap: { label: 'Belt & loops', color: '#3b2b1f', kind: 'leather' },
@@ -2462,6 +2497,7 @@ registerPart({
 registerPart({
   id: 'lantern',
   slot: 'hip',
+  ...filed('ancient medieval-steam wasteland'),
   label: 'Lantern',
   channels: {
     strap: { label: 'Belt & loop', color: '#3b2b1f', kind: 'leather' },
@@ -2507,6 +2543,7 @@ registerPart({
 registerPart({
   id: 'horn',
   slot: 'hip',
+  ...filed('prehistoric ancient | medieval norse'),
   label: 'Drinking horn',
   channels: {
     strap: { label: 'Belt & loops', color: '#3b2b1f', kind: 'leather' },
@@ -2563,6 +2600,7 @@ const along = (M: Matrix4, pts: [number, number, number][]): Vector3[] => pts.ma
 registerPart({
   id: 'bedroll',
   slot: 'back',
+  ...filed('prehistoric ancient medieval-machine'),
   label: 'Bedroll & tin cup',
   channels: {
     main: { label: 'Blanket', color: '#6f7d4f', kind: 'cloth' },
@@ -2625,6 +2663,7 @@ const BACKN = new Vector3(0, 0, -1);
 registerPart({
   id: 'bow',
   slot: 'back',
+  ...filed('prehistoric ancient medieval renaissance'),
   label: 'Longbow',
   channels: {
     main: { label: 'Stave', color: '#8a5a2c', kind: 'plastic' },
@@ -2669,6 +2708,7 @@ registerPart({
 registerPart({
   id: 'staff',
   slot: 'back',
+  ...filed('prehistoric ancient medieval renaissance fantasy'),
   label: 'Crystal staff',
   channels: {
     main: { label: 'Wood', color: '#5a4030', kind: 'plastic' },
@@ -2717,6 +2757,7 @@ registerPart({
 registerPart({
   id: 'lute',
   slot: 'back',
+  ...filed('ancient medieval renaissance'),
   label: 'Lute',
   channels: {
     main: { label: 'Bowl', color: '#7a4a26', kind: 'plastic' },
@@ -2795,6 +2836,7 @@ registerPart({
 registerPart({
   id: 'axe',
   slot: 'back',
+  ...filed('medieval europe norse'),
   label: 'Battle axe',
   channels: {
     main: { label: 'Haft', color: '#5a4030', kind: 'plastic' },
@@ -2895,6 +2937,7 @@ function neckCord(c: Ctx, channel: string, r: number, dropTo = -0.075): Pt {
 registerPart({
   id: 'amulet',
   slot: 'neck',
+  ...filed('prehistoric ancient medieval-machine'),
   label: 'Amulet',
   channels: {
     cord: { label: 'Cord', color: '#2e2219', kind: 'leather' },
@@ -2941,6 +2984,7 @@ registerPart({
 registerPart({
   id: 'chain',
   slot: 'neck',
+  ...filed('ancient medieval-sail'),
   label: 'Chain of office',
   channels: {
     main: { label: 'Links', color: '#c9a44a', kind: 'metal' },
@@ -3014,6 +3058,7 @@ registerPart({
 registerPart({
   id: 'jabot',
   slot: 'neck',
+  ...filed('sail europe'),
   label: 'Lace jabot',
   channels: {
     main: { label: 'Lace', color: '#f2ecdc', kind: 'cloth' },
@@ -3061,6 +3106,7 @@ registerPart({
 registerPart({
   id: 'gorget',
   slot: 'neck',
+  ...filed('renaissance sail europe'),
   label: 'Gorget',
   channels: {
     main: { label: 'Plate', color: '#8d9299', kind: 'metal' },
@@ -3110,6 +3156,7 @@ registerPart({
 registerPart({
   id: 'torc',
   slot: 'neck',
+  ...filed('ancient | medieval norse'),
   label: 'Torc',
   channels: {
     main: { label: 'Twisted ring', color: '#c9a44a', kind: 'metal' },
@@ -3152,6 +3199,7 @@ registerPart({
 registerPart({
   id: 'furcloak',
   slot: 'cape',
+  ...filed('prehistoric | medieval renaissance norse steppe'),
   label: 'Fur-collared cloak',
   channels: {
     main: { label: 'Wool', color: '#3d4a3a', kind: 'cloth' },
@@ -3208,6 +3256,7 @@ registerPart({
 registerPart({
   id: 'shawl',
   slot: 'cape',
+  ...filed('ancient medieval-modern wasteland'),
   label: 'Shawl',
   frame: 'feminine',
   channels: {
@@ -3269,6 +3318,7 @@ registerPart({
 registerPart({
   id: 'sash',
   slot: 'belt',
+  ...filed('ancient medieval-steam'),
   label: 'Sash',
   channels: {
     main: { label: 'Cloth', color: '#a8322a', kind: 'cloth' },
@@ -3320,6 +3370,7 @@ registerPart({
 registerPart({
   id: 'swordbelt',
   slot: 'belt',
+  ...filed('ancient medieval-steam'),
   label: 'Ring belt',
   channels: {
     main: { label: 'Belt', color: '#4a3020', kind: 'leather' },
@@ -3367,6 +3418,7 @@ registerPart({
 registerPart({
   id: 'baldric',
   slot: 'harness',
+  ...filed('ancient renaissance sail'),
   label: 'Baldric',
   channels: {
     main: { label: 'Strap', color: '#5a2e22', kind: 'leather' },
@@ -3437,6 +3489,7 @@ registerPart({
 registerPart({
   id: 'vambraces',
   slot: 'arms',
+  ...filed('ancient | medieval renaissance europe'),
   label: 'Vambraces',
   channels: {
     main: { label: 'Plate', color: '#8d9299', kind: 'metal' },
@@ -3493,6 +3546,7 @@ registerPart({
 registerPart({
   id: 'greaves',
   slot: 'legs',
+  ...filed('ancient | medieval renaissance europe | medieval-sail eastasia'),
   label: 'Greaves',
   channels: {
     main: { label: 'Plate', color: '#8d9299', kind: 'metal' },

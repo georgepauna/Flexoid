@@ -7,6 +7,7 @@ import { Ctx, Cover, registerPart } from './types';
 import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, OWN_THIGH, joint, LAYER, near, patch, piping, pleatLines, ridge, rivets, shoulderCaps, skinAt, skirt, skirtLines, spread, strokes, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
 import { buckle } from './bottoms';
 import { INSIDE_POCKETS, insidePocket } from './pockets';
+import { filed } from './worlds';
 
 export type Line = (theta: number) => number;
 export const _p = new Vector3();
@@ -271,6 +272,7 @@ export function buttons(c: Ctx, channel: string, t0: number, t1: number, count: 
 registerPart({
   id: 'tee',
   slot: 'top',
+  ...filed('modern scifi wasteland'),
   label: 'T-shirt',
   tags: ['ease', 'halfsleeves'],
   channels: { main: { label: 'Fabric', color: '#d9534a' }, trim: { label: 'Collar', color: '#f2efe8', kind: 'knit' }, ink: INK },
@@ -296,6 +298,7 @@ registerPart({
 registerPart({
   id: 'longsleeve',
   slot: 'top',
+  ...filed('modern scifi wasteland'),
   label: 'Sweater',
   tags: ['ease', 'sleeves'],
   channels: { main: { label: 'Knit', color: '#4f7f8a', kind: 'knit' }, trim: { label: 'Ribbing', color: '#3a626b', kind: 'knit' }, ink: INK },
@@ -321,6 +324,7 @@ registerPart({
 registerPart({
   id: 'tank',
   slot: 'top',
+  ...filed('modern scifi wasteland'),
   label: 'Tank top',
   tags: ['lowneck', 'fitted'],
   channels: { main: { label: 'Fabric', color: '#e8e4dc', kind: 'knit' }, trim: { label: 'Binding', color: '#c9c3b6' }, ink: INK },
@@ -351,6 +355,7 @@ registerPart({
 registerPart({
   id: 'crop',
   slot: 'top',
+  ...filed('modern'),
   label: 'Crop top',
   tags: ['cropped', 'fitted'],
   channels: { main: { label: 'Fabric', color: '#e3a23c' }, trim: { label: 'Trim', color: '#f4e9d2' }, ink: INK },
@@ -387,6 +392,7 @@ registerPart({
 registerPart({
   id: 'hoodie',
   slot: 'top',
+  ...filed('modern wasteland'),
   label: 'Hoodie',
   tags: ['outer', 'ease', 'thicksleeves'],
   channels: { main: { label: 'Fleece', color: '#5b6b8c', kind: 'knit' }, trim: { label: 'Ribbing & cords', color: '#e6e2d8', kind: 'knit' }, pocket: { label: 'Pocket', color: '#52617f', kind: 'knit' }, ink: INK },
@@ -522,6 +528,7 @@ export function openFront(
 registerPart({
   id: 'jacket',
   slot: 'top',
+  ...filed('machine europe | modern wasteland'),
   keeps: INSIDE_POCKETS,
   label: 'Bomber jacket',
   tags: ['outer', 'open', 'ease', 'thicksleeves'],
@@ -566,6 +573,7 @@ registerPart({
 registerPart({
   id: 'vest',
   slot: 'top',
+  ...filed('steam machine europe | modern wasteland'),
   label: 'Waistcoat',
   tags: ['outer', 'open', 'sleeves'],
   channels: { main: { label: 'Vest', color: '#6e3b2f' }, shirt: { label: 'Shirt', color: '#efe9dc' }, trim: { label: 'Buttons', color: '#d2b56a', kind: 'metal' }, ink: INK },
@@ -590,6 +598,7 @@ registerPart({
 registerPart({
   id: 'coat',
   slot: 'top',
+  ...filed('renaissance-machine europe | modern wasteland'),
   keeps: INSIDE_POCKETS,
   label: 'Long coat',
   tags: ['outer', 'open', 'skirted', 'swept', 'thicksleeves'],
@@ -619,9 +628,9 @@ registerPart({
 registerPart({
   id: 'duster',
   slot: 'top',
+  ...filed('steam machine frontier | modern wasteland'),
   keeps: INSIDE_POCKETS,
   label: 'Duster coat',
-  themes: ['historic', 'modern', 'wasteland'],
   walks: ['traveller', 'rogue', 'labourer'],
   about: 'A long, light coat of canvas to the middle of the calf, open in front, with a broad collar and a half belt behind; drovers, coach drivers, drifters, anyone a long time on a dusty road.',
   tags: ['outer', 'open', 'skirted', 'swept', 'sleeved', 'thicksleeves'],
@@ -662,6 +671,7 @@ registerPart({
 registerPart({
   id: 'plate',
   slot: 'top',
+  ...filed('medieval renaissance europe'),
   label: 'Plate armour',
   tags: ['armor', 'skirted'],
   channels: {
@@ -780,6 +790,7 @@ registerPart({
 registerPart({
   id: 'robe',
   slot: 'top',
+  ...filed('ancient medieval renaissance'),
   label: 'Robe',
   tags: ['outer', 'skirted', 'thicksleeves'],
   channels: { main: { label: 'Cloth', color: '#4a3a7a' }, trim: { label: 'Trim', color: '#d9b95a' }, sash: { label: 'Sash', color: '#8c2f3f' }, ink: INK },
@@ -852,6 +863,7 @@ registerPart({
 registerPart({
   id: 'tunic',
   slot: 'top',
+  ...filed('ancient medieval'),
   label: 'Tunic',
   tags: ['skirted', 'halfsleeves'],
   variants: rolled(['skirted', 'halfsleeves']),
@@ -921,6 +933,7 @@ registerPart({
 registerPart({
   id: 'dress',
   slot: 'top',
+  ...filed('medieval-machine europe | modern'),
   label: 'Dress',
   tags: ['skirted', 'lowneck', 'fitted'],
   channels: { main: { label: 'Fabric', color: '#c2456b' }, trim: { label: 'Ribbon & hem', color: '#f3e3c8' }, ink: INK },

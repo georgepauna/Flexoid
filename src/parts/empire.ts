@@ -4,7 +4,7 @@ import type { Skin } from '../core/bones';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ball, facing, lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
-import { themed } from './types';
+import { registerPart } from './types';
 import { BACK, band, FRONT, INK, LAYER, near, torsoEase, OWN_THIGH, patch, piping, pleatLines, rivets, skirt, skirtLines, SkirtOpts, strokes, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bodyLines, bustLines, collarTrim, Fit, fitted, fittedSleeves, Line, neckline, openFront, torsoCover } from './tops';
 import { buttonRow, turnCollar } from './modern';
@@ -12,8 +12,8 @@ import { torsoSkin } from './back';
 import { slab, sling, slingStrap, Y } from './gear';
 import { bandFrame, brim, gapOf, lineOf } from './hats';
 import { peak } from './everyday';
+import { filed } from './worlds';
 
-const registerPart = themed('historic');
 
 /**
  * Powder and empire: the hundred and fifty years in which armies wore bright wool, stood in lines and fired by
@@ -23,6 +23,7 @@ const registerPart = themed('historic');
 registerPart({
   id: 'linecoat',
   slot: 'top',
+  ...filed('sail steam europe'),
   label: 'Line infantry coat',
   about: 'A wool coatee shut to a standing collar and cut off square at the waist in front, with short tails behind whose corners are turned back to show the lining. Collar, cuffs, shoulder wings and turnbacks are in a facing colour, a bar of lace lies across the chest at each button, and two broad pale belts cross on the breast under a brass plate: the foot soldier of the age of the musket, of any army.',
   walks: ['guard'],
@@ -72,6 +73,7 @@ registerPart({
 registerPart({
   id: 'shako',
   slot: 'hat',
+  ...filed('sail steam europe'),
   label: 'Shako',
   about: 'A tall stiff cap of felt, a little wider at its flat top than at the head, bound in leather round both ends, with a short peak, a brass plate on the front and a woollen tuft standing above it: the infantry of the line, a drummer, a cadet on parade.',
   walks: ['guard', 'performer'],
@@ -96,10 +98,10 @@ registerPart({
 registerPart({
   id: 'tailcoat',
   slot: 'top',
+  ...filed('sail steam europe | modern'),
   label: 'Tail coat',
   about: 'A coat cut away square at the waist in front and left open over a waistcoat, with a high turned collar and broad lapels, two rows of buttons that are only for show, and two long tails behind to the back of the knee: an officer ashore, a dandy, a lawyer, a conductor, a bridegroom of two centuries.',
   walks: ['gentry', 'learned', 'performer', 'townsfolk'],
-  themes: ['historic', 'modern'],
   tags: ['outer', 'open', 'thicksleeves'],
   channels: { main: { label: 'Coat', color: '#22304a', kind: 'felt' }, trim: { label: 'Collar & lapels', color: '#1a2438', kind: 'felt' }, shirt: { label: 'Waistcoat', color: '#e6dcc0' }, buttons: { label: 'Buttons', color: '#c9a44a', kind: 'metal' }, ink: INK },
   build(c) {
@@ -130,6 +132,7 @@ registerPart({
 registerPart({
   id: 'empiredress',
   slot: 'top',
+  ...filed('sail europe'),
   label: 'High-waisted gown',
   about: 'A light gown with a wide low neck and short puffed sleeves, a ribbon tied close under the breast, and from there one long fall of cloth to the ankle with a border at its foot: a ball, a walk in a park, a daughter to be married off.',
   walks: ['gentry', 'townsfolk', 'performer'],
@@ -167,6 +170,7 @@ registerPart({
 registerPart({
   id: 'bicorne',
   slot: 'hat',
+  ...filed('sail europe'),
   label: 'Bicorne',
   about: 'A cocked hat with its brim pinned up flat before and behind, so that it stands in a crescent with a point over each shoulder, bound with braid, a cockade and a loop of lace on the front: an admiral, a marshal, an ambassador, a gendarme.',
   walks: ['guard', 'gentry'],
@@ -204,6 +208,7 @@ registerPart({
 registerPart({
   id: 'bonnet',
   slot: 'hat',
+  ...filed('sail steam europe'),
   label: 'Bonnet',
   about: 'A bonnet of straw or stiffened cloth: a soft crown over the back of the head and a deep brim that stands forward round the face and comes down past the cheeks, a ribbon round the crown tied in a bow under the chin: a governess, a farmer\'s wife at market, a lady in an open carriage.',
   walks: ['townsfolk', 'gentry', 'traveller'],
@@ -237,6 +242,7 @@ registerPart({
 registerPart({
   id: 'prairiedress',
   slot: 'top',
+  ...filed('steam frontier'),
   label: 'Prairie dress',
   about: 'A calico work dress shut to a small band at the throat: a yoke across the breast with a frill along its seam, buttons down to a band at the waist, long sleeves gathered into a cuff, and a full skirt to the ankle that ends in a deep gathered flounce: a homesteader, a schoolmistress of a one-room school, a wagon on the trail.',
   walks: ['townsfolk', 'labourer', 'traveller'],
@@ -277,6 +283,7 @@ registerPart({
 registerPart({
   id: 'sunbonnet',
   slot: 'hat',
+  ...filed('steam frontier'),
   label: 'Sunbonnet',
   about: 'A cloth sunbonnet: a deep stitched brim like a scoop round the face, a full soft crown gathered behind it, a curtain of cloth over the nape against the sun, and two ties knotted under the chin: a homestead, a hayfield, a wagon seat, a garden at noon.',
   walks: ['townsfolk', 'labourer', 'traveller'],
@@ -319,6 +326,7 @@ registerPart({
 registerPart({
   id: 'crinoline',
   slot: 'top',
+  ...filed('steam europe'),
   label: 'Crinoline gown',
   about: 'A gown over a hooped petticoat: a close pointed bodice with a deep frill round a wide neck, sleeves that open in a flounce below the elbow, and a great bell of a skirt to the floor in three tiers, which stands off the legs and sways as one piece: a ballroom, a parlour, a plantation porch.',
   walks: ['gentry', 'performer'],
@@ -360,10 +368,10 @@ registerPart({
 registerPart({
   id: 'pithhelmet',
   slot: 'hat',
+  ...filed('steam machine europe | modern'),
   label: 'Sun helmet',
   about: 'A light domed helmet covered in pale cloth, with a brim that slopes down all round and longer over the neck, a folded scarf round the crown and a small vent on top: an expedition, a survey, a garrison in a hot country.',
   walks: ['traveller', 'guard', 'learned', 'gentry'],
-  themes: ['historic', 'modern'],
   channels: { main: { label: 'Cloth cover', color: '#d9cfb4', kind: 'felt' }, band: { label: 'Scarf & lining', color: '#8a7a56', kind: 'cloth' }, trim: { label: 'Vent', color: '#b8923f', kind: 'metal' }, ink: INK },
   hat: { hair: 'tuck' },
   build(c) {
@@ -392,6 +400,7 @@ registerPart({
 registerPart({
   id: 'mobcap',
   slot: 'hat',
+  ...filed('sail steam europe'),
   label: 'Mob cap',
   about: 'A soft round cap of white linen gathered onto a band, full enough to take all the hair, with a frill standing out round the face and the neck and a ribbon tied in a bow at the front: a housemaid, a cook, a grandmother, a lady at home in the morning.',
   walks: ['labourer', 'townsfolk', 'gentry'],
@@ -428,10 +437,10 @@ registerPart({
 registerPart({
   id: 'cloche',
   slot: 'hat',
+  ...filed('machine europe'),
   label: 'Bell hat',
   about: 'A close bell of felt pulled down to the brows and over the ears, with a brim no wider than a finger turned down all round and a broad ribbon with a flat bow at one side: a dance hall, a motor car, a shop girl on her day off.',
   walks: ['townsfolk', 'gentry', 'performer'],
-  themes: ['historic', 'modern'],
   frame: 'feminine',
   channels: { main: { label: 'Felt', color: '#5a2a3a', kind: 'felt' }, band: { label: 'Ribbon', color: '#1c1714' }, ink: INK },
   hat: { hair: 'tuck' },
@@ -453,10 +462,10 @@ registerPart({
 registerPart({
   id: 'bibshirt',
   slot: 'top',
+  ...filed('steam frontier | wasteland'),
   label: 'Bib-front shirt',
   about: 'A wool pullover shirt with a panel buttoned across the chest by a row of buttons down each side of it, a small fall collar, and full sleeves gathered into buttoned cuffs: worn on its own as a blouse by a horse soldier, a fireman, a teamster, a riverboat hand. Piped round the bib; a ragged one has the bib hanging open at one corner.',
   walks: ['guard', 'labourer', 'traveller'],
-  themes: ['historic', 'wasteland'],
   tags: ['ease', 'sleeves'],
   channels: { main: { label: 'Wool', color: '#2f3f5c' }, bib: { label: 'Bib', color: '#2a3852' }, trim: { label: 'Piping, collar & cuffs', color: '#d9b85a' }, buttons: { label: 'Buttons', color: '#c9a94a', kind: 'metal' }, ink: INK },
   build(c) {
@@ -495,10 +504,10 @@ registerPart({
 registerPart({
   id: 'kepi',
   slot: 'hat',
+  ...filed('steam machine europe | modern'),
   label: 'Kepi',
   about: 'A low cloth cap with a flat round top that tips forward over a short square peak, a band of another colour, a chin strap buttoned above the peak and a small badge: a soldier of the last century but one, a gendarme, a postman, a station master.',
   walks: ['guard', 'labourer', 'townsfolk'],
-  themes: ['historic', 'modern'],
   channels: { main: { label: 'Cloth', color: '#2f3f5c', kind: 'felt' }, band: { label: 'Band', color: '#8c2f2f', kind: 'felt' }, brim: { label: 'Peak & strap', color: '#15151a', kind: 'leather' }, badge: { label: 'Badge & buttons', color: '#c9a44a', kind: 'metal' } },
   hat: { hair: 'tuck' },
   build(c) {
@@ -523,10 +532,10 @@ registerPart({
 registerPart({
   id: 'boonie',
   slot: 'hat',
+  ...filed('modern wasteland'),
   label: 'Bush hat',
   about: 'A soft cloth hat with a flat round crown and a floppy brim all round, a band stitched down in loops for tucking leaves into, and a cord that hangs behind the neck: a patrol in the jungle, an angler, a gardener, a tourist in the sun.',
   walks: ['guard', 'traveller', 'labourer'],
-  themes: ['modern', 'wasteland'],
   channels: { main: { label: 'Cloth', color: '#5a6642' }, band: { label: 'Band & cord', color: '#3a4230' }, ink: INK },
   hat: { hair: 'tuck' },
   build(c) {

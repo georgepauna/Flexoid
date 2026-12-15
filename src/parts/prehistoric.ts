@@ -3,7 +3,7 @@ import { sweep } from '../core/builder';
 import { clamp, DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
 import { ball, facing } from '../core/prims';
 import type { FlexoidConfig } from '../config';
-import { Ctx, themed } from './types';
+import { Ctx, registerPart } from './types';
 import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, joint, LAYER, legCover, near, OWN_THIGH, piping, ridge, rivets, seat, seatCover, skinAt, skirt, skirtLines, SkirtOpts, strokes, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bustLines, Fit, fitted, fittedSleeves, Line, neckline, strapLine, torsoCover } from './tops';
 import { legLines, outer } from './bottoms';
@@ -13,13 +13,13 @@ import { hairOffsetAt, onHead, stand } from './hair';
 import { shoulderClear, topGap } from './capes';
 import { handScale, PALM, sleeveGap } from './gloves';
 import { girdle } from './ancient';
+import { filed } from './worlds';
 
-const registerPart = themed('prehistoric');
 
 /**
  * The stone age: hide scraped and sewn with sinew, fur turned out at the edges, thongs for belts and bindings, bone
  * and tooth for ornament. No cloth, no metal, no straight hem: every edge here is the edge of a skin. The rest of
- * a stone-age figure (loincloth, fur cloak and boots, wraps, a bow) is filed under the world in `themes.ts`.
+ * a stone-age figure (loincloth, fur cloak and boots, wraps, a bow) is filed under `prehistoric` as well.
  */
 
 const _p = new Vector3();
@@ -51,6 +51,7 @@ export function sinew(c: Ctx, ink: string, off: Fit, t0: number, t1: number, the
 registerPart({
   id: 'hidetunic',
   slot: 'top',
+  ...filed('prehistoric'),
   label: 'One-shoulder hide',
   about: 'A single hide worn over the left shoulder and under the right arm, the fur left on along its top edge, belted with a thong, its lower edge the ragged edge of the skin at mid-thigh: a hunter of the stone age.',
   walks: ['labourer', 'guard', 'traveller', 'rogue', 'townsfolk'],
@@ -83,6 +84,7 @@ registerPart({
 registerPart({
   id: 'hideshirt',
   slot: 'top',
+  ...filed('prehistoric'),
   label: 'Hide shirt',
   about: 'A pull-over shirt of two hides sewn at the shoulders and sides with sinew, short loose sleeves, a fur collar and a slit neck closed with a bone toggle, belted with a thong: winter wear at the edge of the ice.',
   walks: ['labourer', 'townsfolk', 'learned', 'gentry', 'traveller', 'guard', 'performer'],
@@ -121,6 +123,7 @@ registerPart({
 registerPart({
   id: 'furwrap',
   slot: 'top',
+  ...filed('prehistoric'),
   label: 'Fur wrap',
   about: 'A band of fur wound round the chest and tied behind with a thong, one end of the skin hanging at the side: what is worn at the fire when the day is warm.',
   walks: ['labourer', 'townsfolk', 'performer', 'rogue', 'traveller'],
@@ -147,6 +150,7 @@ registerPart({
 registerPart({
   id: 'hideskirt',
   slot: 'bottom',
+  ...filed('prehistoric'),
   label: 'Hide wrap',
   about: 'A hide wrapped round the hips to the knee and held by a thong, its overlap edged with the fur and its lower edge left as the skin was: anyone of the stone age, at any season.',
   walks: ['labourer', 'townsfolk', 'learned', 'gentry', 'performer', 'traveller'],
@@ -174,6 +178,7 @@ const leggingsEnd = (c: Ctx) => c.t.legL.m('ankle', -0.03);
 registerPart({
   id: 'hideleggings',
   slot: 'bottom',
+  ...filed('prehistoric | medieval-steam americas'),
   label: 'Bound leggings',
   about: 'Close leggings of soft hide sewn up the outside with sinew and bound from the knee to the ankle with crossed thongs, a fur band at the waist: for the hunt, the cold and the long walk.',
   walks: ['labourer', 'guard', 'traveller', 'rogue', 'townsfolk', 'learned', 'gentry', 'performer'],
@@ -213,6 +218,7 @@ const HIDEBOOT: BootSpec = { off: 0.007, top: 0.16, sole: 0.006, margin: 0.003, 
 registerPart({
   id: 'hideboots',
   slot: 'boots',
+  ...filed('prehistoric | medieval-steam americas'),
   label: 'Hide boots',
   about: 'Bags of soft hide drawn up round the foot and the ankle, fur turned out at the top, bound on with a thong crossed over the instep: the first shoe there was.',
   walks: ['labourer', 'townsfolk', 'learned', 'gentry', 'guard', 'rogue', 'traveller', 'performer'],
@@ -241,6 +247,7 @@ registerPart({
 registerPart({
   id: 'featherband',
   slot: 'hat',
+  ...filed('prehistoric | medieval-steam americas'),
   label: 'Feather band',
   about: 'A band of hide round the brow with a few long feathers standing behind one ear and a row of small bones sewn on: a good hunter, or somebody who wants to be taken for one.',
   walks: ['guard', 'traveller', 'performer', 'gentry', 'rogue', 'townsfolk'],
@@ -271,6 +278,7 @@ registerPart({
 registerPart({
   id: 'antlers',
   slot: 'hat',
+  ...filed('prehistoric'),
   label: 'Antler headdress',
   about: 'A cap of fur with the ears of the beast still on it and a pair of branching antlers, tied under the chin with a thong: the one who speaks with the herds and the dead.',
   walks: ['learned', 'performer', 'gentry'],
@@ -302,6 +310,7 @@ registerPart({
 registerPart({
   id: 'handwraps',
   slot: 'gloves',
+  ...filed('prehistoric'),
   label: 'Hide hand wraps',
   about: 'Strips of soft hide wound round the palm and the wrist, the fingers free: for the knapper, the scraper of skins and the cold morning.',
   walks: ['labourer', 'guard', 'traveller', 'rogue'],
@@ -326,6 +335,7 @@ registerPart({
 registerPart({
   id: 'toothnecklace',
   slot: 'neck',
+  ...filed('prehistoric | medieval-steam americas southseas'),
   label: 'Tooth necklace',
   about: 'A thong round the neck strung with the teeth and claws of what was killed, the biggest in the middle, small bone beads between: every one is a story told at the fire.',
   walks: ['guard', 'traveller', 'rogue', 'performer', 'gentry', 'learned', 'labourer'],

@@ -5,6 +5,7 @@ import { Ctx, registerPart } from './types';
 import { BACK, band, creases, finer, FRONT, INK, joint, LAYER, legCover, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, seat, seatCover, skinAt, skirt, skirtLines, Stroke, strokes, trouserLegs, TRUNK, underBriefs, underBriefsCovers } from './util';
 import { Tube } from '../core/tube';
 import { FRONT_POCKETS, keepOn, SEAT_POCKETS } from './pockets';
+import { filed } from './worlds';
 
 /** Leg-tube angle of the outer side of a leg (sgn +1 = left leg). */
 export const outer = (sgn: number) => (sgn > 0 ? 0 : 180 * DEG);
@@ -86,6 +87,7 @@ registerPart({
 registerPart({
   id: 'shorts',
   slot: 'bottom',
+  ...filed('modern wasteland'),
   keeps: { ...FRONT_POCKETS, ...SEAT_POCKETS },
   tags: ['trousers', 'short'],
   label: 'Shorts',
@@ -137,6 +139,7 @@ registerPart({
 registerPart({
   id: 'jeans',
   slot: 'bottom',
+  ...filed('modern wasteland'),
   keeps: { ...FRONT_POCKETS, ...SEAT_POCKETS },
   tags: ['trousers'],
   label: 'Jeans',
@@ -197,6 +200,7 @@ export function buckle(c: Ctx, channel: string, t: number, offset: number, size 
 registerPart({
   id: 'cargo',
   slot: 'bottom',
+  ...filed('modern scifi wasteland'),
   keeps: SEAT_POCKETS,
   tags: ['bulky'],
   label: 'Cargo trousers',
@@ -273,6 +277,7 @@ registerPart({
 registerPart({
   id: 'skirt',
   slot: 'bottom',
+  ...filed('modern'),
   label: 'Pleated skirt',
   channels: { main: { label: 'Fabric', color: '#8c3f5a' }, band: { label: 'Waistband & straps', color: '#5e2a3d', kind: 'leather' }, buckle: { label: 'Buckles', color: '#c9b37a', kind: 'metal' }, ink: INK },
   build(c) {
@@ -302,6 +307,7 @@ registerPart({
 registerPart({
   id: 'longskirt',
   slot: 'bottom',
+  ...filed('ancient medieval-modern'),
   label: 'Long skirt',
   channels: { main: { label: 'Fabric', color: '#3d5a6e' }, band: { label: 'Waistband & hem', color: '#d9c7a0' }, buckle: { label: 'Clasp', color: '#c9b37a', kind: 'metal' }, ink: INK },
   build(c) {
@@ -327,6 +333,7 @@ registerPart({
 registerPart({
   id: 'plate',
   slot: 'bottom',
+  ...filed('medieval renaissance europe'),
   label: 'Plate legs',
   tags: ['bulky', 'armor'],
   channels: {

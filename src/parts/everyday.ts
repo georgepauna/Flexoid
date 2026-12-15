@@ -15,6 +15,7 @@ import { topGap } from './capes';
 import { bandFrame, dome, gapOf, hoop, lineOf } from './hats';
 import { fromFront, hairOffsetAt, onHead, stand } from './hair';
 import { neckLoop, rings } from './modern';
+import { filed } from './worlds';
 
 /**
  * What people wear to work: aprons, a flat cap, scrubs, and the one-piece suits and vest of a crew that
@@ -185,11 +186,11 @@ registerPart({
 registerPart({
   id: 'smithapron',
   slot: 'harness',
+  ...filed('ancient medieval-modern wasteland'),
   label: 'Leather apron',
   about: 'A long, heavy leather apron with riveted corners; smiths, farriers, tanners, welders.',
   walks: ['labourer'],
   tags: ['apron'],
-  themes: [H, M, W],
   channels: {
     main: { label: 'Hide', color: '#6a4a33', kind: 'leather' },
     tie: { label: 'Straps', color: '#3a2a1e', kind: 'leather' },
@@ -228,10 +229,10 @@ export function peak(c: Ctx, channel: string, t0: number, gap: number, o: { r1?:
 registerPart({
   id: 'flatcap',
   slot: 'hat',
+  ...filed('steam machine europe | modern wasteland'),
   label: 'Flat cap',
   about: 'A low wool cap pulled forward onto a short peak; farm hands, dockers, carters, old men.',
   walks: ['labourer', 'townsfolk', 'traveller'],
-  themes: [H, M, W],
   channels: {
     main: { label: 'Tweed', color: '#6b5d4a', kind: 'felt' },
     brim: { label: 'Peak', color: '#5a4d3c', kind: 'felt' },
@@ -273,10 +274,10 @@ registerPart({
 registerPart({
   id: 'minerscap',
   slot: 'hat',
+  ...filed('steam machine europe frontier | wasteland'),
   label: "Miner's cap",
   about: 'A soft cloth cap with a stiff leather front and a small oil lamp hooked on it, the flame at the spout; pitmen, tunnellers, cave guides before the helmet.',
   walks: ['labourer'],
-  themes: [H, W],
   channels: {
     main: { label: 'Cloth', color: '#4a4640', kind: 'cloth' },
     brim: { label: 'Peak & lamp plate', color: '#2b241d', kind: 'leather' },
@@ -318,10 +319,10 @@ registerPart({
 registerPart({
   id: 'utilitycap',
   slot: 'hat',
+  ...filed('modern scifi wasteland'),
   label: 'Utility cap',
   about: 'A flat-topped work cap with a short peak, an ear flap turned up round the back and a badge; station crew, mechanics, militia.',
   walks: ['labourer', 'townsfolk', 'guard'],
-  themes: [S, M, W],
   channels: {
     main: { label: 'Crown', color: '#4d5a66', kind: 'cloth' },
     brim: { label: 'Peak', color: '#3f4a55', kind: 'cloth' },
@@ -349,10 +350,10 @@ registerPart({
 registerPart({
   id: 'peaked',
   slot: 'hat',
+  ...filed('steam machine europe | modern wasteland'),
   label: 'Peaked cap',
   about: 'A stiff round cap with a coloured band, a glossy peak, a cord across it and a badge; station masters, postmen, conductors, harbour officers.',
   walks: ['townsfolk', 'guard', 'learned'],
-  themes: [H, M, W],
   channels: {
     main: { label: 'Crown', color: '#27324a', kind: 'felt' },
     panel: { label: 'Cap band & piping', color: '#7a1f2a', kind: 'cloth' },
@@ -387,10 +388,10 @@ registerPart({
 registerPart({
   id: 'eyeshade',
   slot: 'hat',
+  ...filed('steam machine europe frontier | modern wasteland'),
   label: 'Eyeshade',
   about: 'A band round the head with a green see-through peak over the eyes; clerks, telegraphists, bookkeepers, card dealers.',
   walks: ['learned', 'townsfolk'],
-  themes: [H, M, W],
   channels: {
     main: { label: 'Shade', color: '#2f8a5a', kind: 'glass', opacity: 0.6 },
     band: { label: 'Band', color: '#3a2a1e', kind: 'leather' },
@@ -411,10 +412,10 @@ registerPart({
 registerPart({
   id: 'garters',
   slot: 'arms',
+  ...filed('steam-modern wasteland'),
   label: 'Sleeve garters',
   about: 'A sprung band round each upper arm that holds a shirt sleeve up off the wrist; clerks, telegraphists, barmen, card dealers.',
   walks: ['learned', 'townsfolk', 'performer'],
-  themes: [H, M, W],
   channels: {
     main: { label: 'Bands', color: '#1c1917', kind: 'cloth' },
     metal: { label: 'Clasps', color: '#b9a36a', kind: 'metal' },
@@ -441,11 +442,11 @@ registerPart({
 registerPart({
   id: 'scrubs',
   slot: 'top',
+  ...filed('modern scifi'),
   keeps: BREAST_POCKET,
   label: 'Scrub top',
   about: 'A loose V-necked tunic with short sleeves and three pockets; nurses, medics, orderlies, lab hands.',
   walks: ['learned', 'labourer', 'townsfolk'],
-  themes: [M, S],
   tags: ['ease', 'halfsleeves'],
   channels: { main: { label: 'Fabric', color: '#4f9d98' }, trim: { label: 'Neck binding & pockets', color: '#42857f' }, ink: INK },
   build(c) {
@@ -483,10 +484,10 @@ const JUMPSUIT = {
 registerPart({
   id: 'jumpsuit',
   slot: 'top',
+  ...filed('scifi'),
   label: 'Crew jumpsuit',
   about: 'The top of a fitted one-piece crew suit: a stand collar, a front zip, darker flanks, a name strip; station and ship crew of every trade. Wear the jumpsuit legs with it.',
   walks: ['labourer', 'townsfolk', 'learned', 'guard', 'traveller'],
-  themes: [S],
   tags: ['ease', 'sleeves', 'onepiece'],
   channels: { ...JUMPSUIT, patch: { label: 'Name strip & arm patch', color: '#d9d4c4', kind: 'cloth' }, metal: { label: 'Zip', color: '#a9adb3', kind: 'metal' } },
   build(c) {
@@ -534,11 +535,11 @@ registerPart({
 registerPart({
   id: 'jumpsuit',
   slot: 'bottom',
+  ...filed('scifi'),
   keeps: { ...FRONT_POCKETS, ...SEAT_POCKETS },
   label: 'Crew jumpsuit legs',
   about: 'The legs of the crew jumpsuit: slim, with a dark stripe down the outside and a cuff at the ankle.',
   walks: ['labourer', 'townsfolk', 'learned', 'guard', 'traveller'],
-  themes: [S],
   tags: ['trousers', 'onepiece'],
   channels: JUMPSUIT,
   build(c) {
@@ -577,11 +578,11 @@ const COVERALL = {
 registerPart({
   id: 'coverall',
   slot: 'top',
+  ...filed('modern scifi wasteland'),
   keeps: BREAST_POCKETS,
   label: 'Work coverall',
   about: 'The top of a roomy boiler suit: an open collar, a zip, flapped chest pockets, reflective bands; mechanics, haulers, dock and maintenance crews. Wear the coverall legs with it.',
   walks: ['labourer'],
-  themes: [S, M, W],
   tags: ['ease', 'sleeves', 'onepiece'],
   channels: COVERALL,
   build(c) {
@@ -637,11 +638,11 @@ registerPart({
 registerPart({
   id: 'coverall',
   slot: 'bottom',
+  ...filed('modern scifi wasteland'),
   keeps: { ...FRONT_POCKETS, ...SEAT_POCKETS },
   label: 'Work coverall legs',
   about: 'The legs of the work coverall: baggy, with thigh pockets, doubled knees and a reflective band on each shin.',
   walks: ['labourer'],
-  themes: [S, M, W],
   tags: ['bulky', 'onepiece'],
   channels: COVERALL,
   build(c) {
@@ -693,10 +694,10 @@ const taped = (c: Ctx, tube: Parameters<Ctx['loft']>[1], t0: number, t1: number,
 registerPart({
   id: 'hazmat',
   slot: 'top',
+  ...filed('modern scifi wasteland'),
   label: 'Hazard suit top',
   about: 'The top of a loose sealed suit of coated cloth: a storm flap taped down over the zip, a high collar ring, every seam taped and the cuffs sealed at the wrist, gathered on elastic at the waist: a spill, a plague ward, a reactor hall, a crime scene. Wear the hazard suit legs and hood with it.',
   walks: ['labourer', 'learned', 'guard'],
-  themes: [S, M, W],
   tags: ['ease', 'sleeves', 'onepiece'],
   channels: HAZMAT,
   build(c) {
@@ -739,10 +740,10 @@ registerPart({
 registerPart({
   id: 'stethoscope',
   slot: 'neck',
+  ...filed('modern scifi wasteland'),
   label: 'Stethoscope',
   about: 'A stethoscope slung round the back of the neck, the chest piece down one side and the ear tubes down the other; doctors, nurses, ship and field medics.',
   walks: ['learned'],
-  themes: [M, S, W],
   channels: {
     main: { label: 'Tubing', color: '#22252b', kind: 'rubber' },
     metal: { label: 'Chest piece & ear tubes', color: '#b9bdc2', kind: 'metal' },
@@ -788,10 +789,10 @@ registerPart({
 registerPart({
   id: 'hazmat',
   slot: 'bottom',
+  ...filed('modern scifi wasteland'),
   label: 'Hazard suit legs',
   about: 'The legs of the hazard suit: loose coated cloth to the ankle, taped down the outside of each leg and round the knee, with a sealed cuff that goes over the boot.',
   walks: ['labourer', 'learned', 'guard'],
-  themes: [S, M, W],
   tags: ['bulky', 'onepiece'],
   channels: HAZMAT,
   build(c) {
@@ -814,10 +815,10 @@ registerPart({
 registerPart({
   id: 'hazmathood',
   slot: 'hat',
+  ...filed('modern scifi wasteland'),
   label: 'Hazard hood',
   about: 'The hood of the hazard suit: coated cloth over the whole head and down onto the collar, with a wide clear window taped in before the face and a round filter low at one side of it.',
   walks: ['labourer', 'learned', 'guard'],
-  themes: [S, M, W],
   channels: { main: HAZMAT.main, tape: HAZMAT.tape, visor: { label: 'Window', color: '#bfe3ea', kind: 'glass', opacity: 0.34 }, filter: { label: 'Filter', color: '#22242a', kind: 'rubber' }, ink: INK },
   hat: { hair: 'hide', line: 0.7, hidesEars: true },
   build(c) {
@@ -849,10 +850,10 @@ registerPart({
 registerPart({
   id: 'workvest',
   slot: 'harness',
+  ...filed('modern scifi wasteland'),
   label: 'Utility vest',
   about: 'A sleeveless vest covered in pockets, worn open over anything, with reflective strips; technicians, surveyors, loaders, fishers.',
   walks: ['labourer', 'townsfolk', 'traveller', 'learned'],
-  themes: [S, M, W],
   channels: {
     main: { label: 'Shell', color: '#6d7466', kind: 'cloth' },
     pocket: { label: 'Pockets', color: '#5a6055', kind: 'cloth' },

@@ -4,8 +4,8 @@ import { addGeometry, Sink, sweep } from '../core/builder';
 import { clamp, DEG, TAU } from '../core/math';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
 import { SLUNG } from '../hold';
-import type { Theme } from '../parts/types';
 import { arc, circle, cut, DEFS, EDGE, FLAT, PALM, PropKind, reg, ring, rod } from './base';
+import { filed } from '../parts/worlds';
 
 // The things of a house and its yard: what is cooked, cleaned, written and carried with.
 
@@ -842,7 +842,7 @@ reg({
   label: 'Wax tablet',
   kind: 'writing',
   about: 'A writing tablet of two wooden leaves hinged with thongs, each hollowed and filled with dark wax that a stylus scratches and smooths again: it lies open on the left hand as the clipboard does, the hand under its left leaf, for `TakeNotes` in an age before paper; the `stylus` goes with it.',
-  ages: ['ancient', 'historic'],
+  ...filed('ancient medieval'),
   channels: { main: { label: 'Wood', color: '#9a7446', kind: 'plastic' }, face: { label: 'Wax', color: '#2f2a26', kind: 'plastic' }, lines: { label: 'Writing', color: '#b9a98a', kind: 'felt' }, cord: { label: 'Thongs', color: '#6a4a30', kind: 'leather' } },
   grip: 'item',
   build({ m, sk, hand, worn }) {
@@ -869,7 +869,7 @@ reg({
   label: 'Stylus',
   kind: 'writing',
   about: 'A bronze stylus in the fingertips, point down: a point to scratch wax with and a flat end to smooth it out again. `TakeNotes` with the `waxtablet`, and `Write`.',
-  ages: ['ancient', 'historic'],
+  ...filed('ancient medieval'),
   channels: { main: { label: 'Bronze', color: '#a8813e', kind: 'metal' } },
   grip: 'item',
   pinch: true,
@@ -882,8 +882,8 @@ reg({
 });
 
 const KIND: Record<string, PropKind> = { broom: 'tool', spoon: 'tool', knife: 'tool', cloth: 'tool', pen: 'writing', board: 'writing', book: 'writing', sheet: 'writing', key: 'token', keys: 'token', wrench: 'tool', cup: 'vessel', slate: 'writing', hammer: 'tool', mallet: 'tool', spade: 'tool', prybar: 'tool', kettle: 'vessel', shears: 'tool', bucket: 'vessel', basket: 'load', lantern: 'light', sack: 'load', grainsack: 'load', datapad: 'device', pot: 'vessel', telescope: 'device', gauge: 'device', bottle: 'vessel', scanner: 'device', trivet: 'stand' };
-const AGES: Record<string, Theme[]> = { pen: ['modern', 'scifi', 'wasteland'], board: ['modern', 'scifi', 'wasteland'], wrench: ['modern', 'scifi', 'wasteland'], slate: ['historic'], prybar: ['historic', 'modern', 'scifi', 'wasteland'], datapad: ['scifi'], telescope: ['historic', 'wasteland'], gauge: ['modern', 'scifi', 'wasteland'], scanner: ['scifi'] };
-for (const def of DEFS.values()) (def.kind ??= KIND[def.id]), (def.ages ??= AGES[def.id]);
+const AT: Record<string, string> = { pen: 'modern scifi wasteland', board: 'modern scifi wasteland', wrench: 'modern scifi wasteland', slate: 'medieval-machine', prybar: 'steam-modern scifi wasteland', datapad: 'scifi', telescope: 'sail-machine wasteland', gauge: 'modern scifi wasteland', scanner: 'scifi' };
+for (const def of DEFS.values()) (def.kind ??= KIND[def.id]), AT[def.id] && reg(Object.assign(def, filed(AT[def.id])));
 
 reg({
   id: 'cleaver',
@@ -905,7 +905,7 @@ reg({
   label: 'Mop',
   about: 'A string mop on a long stick, held as the `broom` is with its head of wet strands 1.17 m down from the fist. `Sweep`.',
   kind: 'tool',
-  ages: ['historic', 'modern', 'scifi', 'wasteland'],
+  ...filed('steam-modern scifi wasteland'),
   channels: { handle: { label: 'Stick', color: '#b98b4e', kind: 'plastic' }, head: { label: 'Clamp', color: '#6f767c', kind: 'metal' }, bristle: { label: 'Strands', color: '#d9d4c4', kind: 'cloth' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -927,7 +927,7 @@ reg({
   label: 'Oil lamp',
   about: 'A storm lamp: a round tank, a glass chimney in a frame of two tubes and a vented cap, hung from the fist by a wire bail: it hangs to +Z, 36.5 cm from the fist to its foot. The flame is a mesh of its own (`oillamp_glow`): hide it for a lamp that is out. `CarryHung`.',
   kind: 'light',
-  ages: ['historic', 'modern', 'wasteland'],
+  ...filed('steam-modern wasteland'),
   channels: { main: { label: 'Tank & frame', color: '#3f5a6a', kind: 'metal' }, glass: { label: 'Chimney', color: '#f0e6c0', kind: 'glass', opacity: 0.4 }, glow: { label: 'Flame', color: '#ffc24a', kind: 'glow' }, handle: { label: 'Grip', color: '#6e4a2a', kind: 'plastic' } },
   grip: 'handle',
   hangs: true,
@@ -953,7 +953,7 @@ reg({
   label: 'Milk pail',
   about: 'A tin pail with a rolled rim, wider at the top than at the foot, hung from the fist by its bail as the `bucket` is: it hangs to +Z, 41 cm from the fist to its foot. The milk in it is a mesh of its own (`milkpail_milk`): hide it for an empty pail. `CarryHung`, `SetDownPail`, `TakeUpPail`.',
   kind: 'vessel',
-  ages: ['historic', 'modern', 'wasteland'],
+  ...filed('steam-modern wasteland'),
   channels: { main: { label: 'Tin', color: '#aab2b8', kind: 'metal' }, trim: { label: 'Rim, hoop & bail', color: '#7d858b', kind: 'metal' }, handle: { label: 'Grip', color: '#6e4a2a', kind: 'plastic' }, milk: { label: 'Milk', color: '#f2efe4', kind: 'plastic' } },
   grip: 'handle',
   hangs: true,
@@ -975,7 +975,7 @@ reg({
   label: 'Fire poker',
   about: 'An iron fire poker: a ring to hold it by under the fist, 55 cm of square bar out past the thumb, a point and a hook at its end to turn a log with (the hook to +Z). `Attack`.',
   kind: 'tool',
-  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  ...filed('ancient medieval-modern wasteland'),
   channels: { main: { label: 'Iron', color: '#3a3d41', kind: 'metal' }, trim: { label: 'Burnt end', color: '#6e4a3a', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {

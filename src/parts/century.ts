@@ -2,7 +2,7 @@ import { DEG, lerp, smoothstep, TAU } from '../core/math';
 import { sweep } from '../core/builder';
 import { lathe } from '../core/prims';
 import type { Skin } from '../core/bones';
-import { Ctx, themed } from './types';
+import { Ctx, registerPart } from './types';
 import { BACK, band, creases, finer, FRONT, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skirt, skirtLines, strokes } from './util';
 import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, torsoCover, vneck } from './tops';
 import { legLines, Off, tailoring } from './bottoms';
@@ -14,8 +14,8 @@ import { on, slab, Y } from './gear';
 import { topGap } from './capes';
 import { bandFrame, dome, gapOf, lineOf } from './hats';
 import { Vector3 } from 'three';
+import { filed } from './worlds';
 
-const registerPart = themed('modern');
 
 /**
  * The twentieth century in uniform: what the armies of its two great wars and the long watch after them put on a
@@ -58,10 +58,10 @@ function serviceTunic(c: Ctx, open: boolean): void {
 registerPart({
   id: 'fieldtunic',
   slot: 'top',
+  ...filed('machine europe | modern wasteland'),
   label: 'Field tunic',
   about: 'A wool service tunic buttoned to a fall collar, with four flapped pockets, shoulder straps and a leather belt over it, its skirt to the top of the thigh: the soldier of the first half of the century, of any army.',
   walks: ['guard', 'labourer', 'traveller'],
-  themes: ['modern', 'wasteland'],
   tags: ['outer', 'skirted', 'thicksleeves'],
   channels: { main: { label: 'Wool', color: '#6b6a47' }, trim: { label: 'Collar & flaps', color: '#5d5c3d' }, strap: { label: 'Belt', color: '#5a3a24', kind: 'leather' }, buttons: { label: 'Buttons & buckle', color: '#b8923f', kind: 'metal' }, ink: INK },
   build: (c) => serviceTunic(c, false),
@@ -71,10 +71,10 @@ registerPart({
 registerPart({
   id: 'bushjacket',
   slot: 'top',
+  ...filed('steam machine europe | modern wasteland'),
   label: 'Bush jacket',
   about: 'The service tunic cut for the heat in pale cotton drill: the collar open at the throat, the sleeves ending above the elbow, four flapped pockets and a belt over it. Khaki drill: a garrison in the tropics, a desert column, a surveyor, a game warden, a war correspondent.',
   walks: ['guard', 'traveller', 'learned', 'gentry'],
-  themes: ['historic', 'modern', 'wasteland'],
   tags: ['outer', 'skirted', 'sleeves'],
   channels: { main: { label: 'Drill', color: '#c9b78a' }, trim: { label: 'Collar & flaps', color: '#bba878' }, strap: { label: 'Belt', color: '#b09c6c' }, buttons: { label: 'Buttons & buckle', color: '#8a7a52', kind: 'plastic' }, ink: INK },
   build: (c) => serviceTunic(c, true),
@@ -84,10 +84,10 @@ registerPart({
 registerPart({
   id: 'dresstunic',
   slot: 'top',
+  ...filed('steam machine europe | modern'),
   label: 'Dress tunic',
   about: 'The tunic of the parade ground and the ballroom: buttoned to a stand collar with one row of bright buttons, piped down the front and round the cuffs, a board of braid on each shoulder, cords looped from the right shoulder to the breast, two rows of medal ribbons on the left and a belt of cloth. An officer at a review, a guard at a palace gate, an attaché, a bandmaster. A ragged one has lost its cords; a torn one its ribbons as well.',
   walks: ['guard', 'gentry'],
-  themes: ['historic', 'modern'],
   tags: ['outer', 'skirted', 'thicksleeves'],
   channels: { main: { label: 'Cloth', color: '#1f2a44' }, trim: { label: 'Collar & cuffs', color: '#8a1f28' }, piping: { label: 'Piping', color: '#d9b85a' }, braid: { label: 'Braid & cords', color: '#d9b85a', kind: 'metal' }, ribbons: { label: 'Ribbons', color: '#a8404a' }, strap: { label: 'Belt', color: '#e9e6df' }, buttons: { label: 'Buttons & buckle', color: '#d9b85a', kind: 'metal' }, ink: INK },
   build(c) {
@@ -132,10 +132,10 @@ registerPart({
 registerPart({
   id: 'greatcoat',
   slot: 'top',
+  ...filed('steam machine europe | modern wasteland'),
   label: 'Greatcoat',
   about: 'A heavy double-breasted wool coat to the calf with a deep collar that turns up to the ears, two rows of metal buttons, turned-back cuffs and a half belt behind: a sentry in winter, a retreat through snow, a railway platform at dawn.',
   walks: ['guard', 'traveller', 'labourer', 'gentry'],
-  themes: ['historic', 'modern', 'wasteland'],
   tags: ['outer', 'skirted', 'thicksleeves'],
   channels: { main: { label: 'Wool', color: '#5a6068' }, trim: { label: 'Collar & cuffs', color: '#4a5058' }, buttons: { label: 'Buttons', color: '#b8923f', kind: 'metal' }, ink: INK },
   build(c) {
@@ -166,10 +166,10 @@ registerPart({
 registerPart({
   id: 'peacoat',
   slot: 'top',
+  ...filed('steam machine europe | modern wasteland'),
   label: 'Pea coat',
   about: 'A short double-breasted coat of thick navy wool, cut to the hip: a broad collar that turns up against the wind, two rows of big buttons, a slanted hand pocket each side and a button on the cuff. A watch on deck, a docker, a fisherman ashore, anyone on a cold quay.',
   walks: ['labourer', 'traveller', 'guard', 'townsfolk'],
-  themes: ['historic', 'modern', 'wasteland'],
   tags: ['outer', 'skirted', 'thicksleeves'],
   channels: { main: { label: 'Wool', color: '#232a3a' }, trim: { label: 'Collar', color: '#2e3850' }, buttons: { label: 'Buttons', color: '#a8966a', kind: 'metal' }, ink: INK },
   build(c) {
@@ -198,10 +198,10 @@ registerPart({
 registerPart({
   id: 'webbing',
   slot: 'harness',
+  ...filed('machine europe | modern wasteland'),
   label: 'Webbing & pouches',
   about: 'A soldier\'s load on canvas straps: a broad belt, braces over both shoulders crossed behind, two ammunition pouches each side of the buckle and a haversack on the left hip.',
   walks: ['guard'],
-  themes: ['modern', 'wasteland'],
   channels: { main: { label: 'Canvas', color: '#8f8a5c' }, metal: { label: 'Buckles & studs', color: '#b8923f', kind: 'metal' } },
   build(c) {
     const d = c.d, t = c.t.torso, gap = topGap(c) + 0.004, skin = torsoSkin(c);
@@ -237,10 +237,10 @@ registerPart({
 registerPart({
   id: 'sidecap',
   slot: 'hat',
+  ...filed('machine europe | modern wasteland'),
   label: 'Side cap',
   about: 'A soft folding cap like an upturned boat, worn tilted over one eyebrow, its turned-up sides piped in a second colour: off duty, in barracks, on leave.',
   walks: ['guard', 'labourer', 'performer'],
-  themes: ['modern', 'wasteland'],
   channels: { main: { label: 'Wool', color: '#6b6a47' }, trim: { label: 'Piping', color: '#b8923f' }, buttons: { label: 'Buttons', color: '#b8923f', kind: 'metal' }, ink: INK },
   hat: { hair: 'tuck', line: 0.74 },
   build(c) {
@@ -261,10 +261,10 @@ registerPart({
 registerPart({
   id: 'sailorjumper',
   slot: 'top',
+  ...filed('steam machine europe | modern'),
   label: 'Sailor\'s jumper',
   about: 'A serge jumper pulled on over the head: a V neck over a striped vest, a broad collar that lies on the shoulders and hangs square down the back with tapes round its edge, a dark silk tied at the point of the V, and plain sleeves to a buttoned cuff. A rating on a quay, a gun crew, a liberty boat, a recruiting poster.',
   walks: ['guard', 'labourer', 'traveller'],
-  themes: ['modern', 'historic'],
   tags: ['longsleeve'],
   channels: { main: { label: 'Serge', color: '#1f2a44', kind: 'felt' }, collar: { label: 'Collar', color: '#2f4f86' }, trim: { label: 'Tapes', color: '#f1efe8' }, shirt: { label: 'Vest', color: '#f1efe8', kind: 'knit' }, scarf: { label: 'Silk', color: '#17171b' }, ink: INK },
   build(c) {
@@ -299,12 +299,12 @@ registerPart({
 registerPart({
   id: 'bellbottoms',
   slot: 'bottom',
+  ...filed('steam machine europe | modern'),
   keeps: FRONT_POCKETS,
   tags: ['trousers'],
   label: 'Bell-bottoms',
   about: 'Serge trousers cut close on the thigh and wide from the knee down, so that they roll up over the knee to scrub a deck, with a broad buttoned flap across the front in place of a fly. A rating\'s, and any deckhand\'s after him.',
   walks: ['guard', 'labourer', 'traveller'],
-  themes: ['modern', 'historic'],
   channels: { main: { label: 'Serge', color: '#1f2a44', kind: 'felt' }, buckle: { label: 'Buttons', color: '#1a1a1e', kind: 'plastic' }, ink: INK },
   build(c) {
     const top = seat(c, 'main', LAYER.bottom), leg = c.t.legL, L = leg.length, TL = c.t.torso.length;
@@ -331,10 +331,10 @@ registerPart({
 registerPart({
   id: 'sailorcap',
   slot: 'hat',
+  ...filed('steam machine europe | modern'),
   label: 'Sailor\'s cap',
   about: 'A round cap with no peak: a stiff band, a flat top wider than the band, and a ribbon round it whose two ends hang at the back. A rating\'s cap, worn square on the head.',
   walks: ['guard', 'labourer', 'traveller'],
-  themes: ['modern', 'historic'],
   channels: { main: { label: 'Cloth', color: '#f1efe8', kind: 'felt' }, band: { label: 'Ribbon', color: '#17171b' }, ink: INK },
   hat: { hair: 'tuck' },
   build(c) {

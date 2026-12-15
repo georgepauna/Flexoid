@@ -164,7 +164,7 @@ describe('people', () => {
     // and so are the presets
     const used = new Set(Object.values(PRESETS).map((c) => c.features ?? 'even'));
     expect(used.size).toBe(FEATURES.length);
-    for (const g of PRESET_GROUPS) expect(new Set(g.names.map((n) => PRESETS[n].features ?? 'even')).size, g.label).toBeGreaterThanOrEqual(6);
+    for (const theme of THEMES) expect(new Set(PRESET_GROUPS.filter((g) => g.theme === theme).flatMap((g) => g.names).map((n) => PRESETS[n].features ?? 'even')).size, theme).toBeGreaterThanOrEqual(6);
   });
 
   it('gives a body with a bust two rounded forms on the chest, which clothes lie over', () => {
@@ -427,8 +427,8 @@ describe('people', () => {
 
   it('has ordinary people ready-made in every world', () => {
     const cat = describeCatalogue();
+    for (const theme of THEMES) expect(PRESET_GROUPS.filter((g) => g.theme === theme).flatMap((g) => g.everyday).length, theme).toBeGreaterThan(1);
     for (const group of PRESET_GROUPS) {
-      expect(group.everyday.length, group.label).toBeGreaterThan(1);
       for (const name of group.everyday) {
         const e = EVERYDAY_PRESETS[name];
         expect(PRESETS[name]).toBe(e.config);

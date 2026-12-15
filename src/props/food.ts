@@ -3,6 +3,7 @@ import { clamp, DEG } from '../core/math';
 import { sweep } from '../core/builder';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
 import { cut, EDGE, reg, ring, rod } from './base';
+import { filed } from '../parts/worlds';
 
 // Food, and what it is eaten from.
 
@@ -70,7 +71,7 @@ reg({
   label: 'Tankard',
   about: 'A wooden tankard of staves with two hoops, held round, its mouth up: 13 cm tall. What is in it is a mesh of its own (`tankard_drink`). `Drink` (preferred).',
   kind: 'vessel',
-  ages: ['historic', 'wasteland'],
+  ...filed('medieval-steam wasteland'),
   channels: { main: { label: 'Staves', color: '#9a6f3f', kind: 'plastic' }, trim: { label: 'Hoops', color: '#4a4f55', kind: 'metal' }, drink: { label: 'Drink', color: '#e8dcc0', kind: 'felt' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -90,7 +91,7 @@ reg({
   label: 'Waterskin',
   about: 'A leather waterskin with a horn mouth and a stopper on a thong, held by its neck: its mouth 10 cm out past the thumb, its belly under the fist. `Swig` (preferred).',
   kind: 'vessel',
-  ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
+  ...filed('prehistoric ancient medieval-steam wasteland'),
   channels: { main: { label: 'Skin', color: '#7a5230', kind: 'leather' }, trim: { label: 'Seam & thong', color: '#3f2c20', kind: 'leather' }, mouth: { label: 'Mouth & stopper', color: '#d8cfae', kind: 'plastic' } },
   grip: 'handle',
   thick: [0.024, 0.036],
@@ -135,7 +136,7 @@ reg({
   label: 'Goblet',
   about: 'A metal goblet: a deep cup on a stem and a wide foot, held round its cup as the `cup` is, its mouth up at the same height. `Drink`, `OfferCup`.',
   kind: 'vessel',
-  ages: ['ancient', 'historic'],
+  ...filed('ancient medieval-sail'),
   channels: { main: { label: 'Goblet', color: '#c9a44a', kind: 'metal' }, rim: { label: 'Bands', color: '#8f6f24', kind: 'metal' }, drink: { label: 'Drink', color: '#6b1f2a', kind: 'plastic' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -153,7 +154,7 @@ reg({
   label: 'Drinking horn',
   about: 'A horn to drink from, held round below its mouth, the mouth up and the point curving away under the hand: a metal rim, a band and a cap on the tip. What is in it is a mesh of its own (`drinkinghorn_drink`). `Drink`.',
   kind: 'vessel',
-  ages: ['prehistoric', 'ancient', 'historic'],
+  ...filed('prehistoric ancient medieval'),
   channels: { main: { label: 'Horn', color: '#cdbf9c', kind: 'plastic' }, trim: { label: 'Rim, band & tip', color: '#b8923f', kind: 'metal' }, drink: { label: 'Drink', color: '#c9973a', kind: 'felt' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -204,7 +205,7 @@ reg({
   label: 'Wine glass',
   about: 'A stemmed glass with wine in it, held round its bowl as the `cup` is, its mouth up at the same height, the stem and a round foot under the hand. What is in it is a mesh of its own (`wineglass_drink`). `Drink`, `OfferCup`.',
   kind: 'vessel',
-  ages: ['historic', 'modern', 'scifi'],
+  ...filed('sail-modern scifi'),
   channels: { main: { label: 'Glass', color: '#d6e6e6', kind: 'glass', opacity: 0.4 }, drink: { label: 'Wine', color: '#6b1f2a', kind: 'plastic' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -221,7 +222,7 @@ reg({
   label: 'Tin can',
   about: 'An opened tin held round as the `cup` is, its rim at the height of the cup\'s mouth: ribbed, a paper label round it, the lid cut and bent back (the label gone and a dent in it when old). Soup by a fire, water in a ruin. `Drink`.',
   kind: 'vessel',
-  ages: ['modern', 'wasteland', 'scifi'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Tin', color: '#aeb3b6', kind: 'metal' }, trim: { label: 'Label', color: '#b5462f' }, fill: { label: 'What is in it', color: '#7a4a26' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -243,7 +244,7 @@ reg({
   label: 'Paper cup',
   about: 'A paper cup of coffee with a lid and a card sleeve, held round as the `cup` is, the sip hole of its lid up at the height of the cup\'s mouth. `Drink`.',
   kind: 'vessel',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Cup', color: '#f1ede2' }, trim: { label: 'Sleeve', color: '#a8794a' }, lid: { label: 'Lid', color: '#2b2e33', kind: 'plastic' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -264,7 +265,7 @@ reg({
   label: 'Hip flask',
   about: 'A flat metal flask curved to the hip, in the fist as the `bottle`\'s neck is: its screw cap off and hanging by a chain, its mouth 10 cm out past the thumb. `Swig`.',
   kind: 'vessel',
-  ages: ['historic', 'modern', 'wasteland'],
+  ...filed('steam-modern wasteland'),
   channels: { main: { label: 'Flask', color: '#aab2b8', kind: 'metal' }, trim: { label: 'Band & cap', color: '#4a3020', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, worn }) {
@@ -373,7 +374,7 @@ reg({
   label: 'Filled roll',
   about: 'A long bread roll cut and filled, held in the fist by its end: leaves and a slice of cheese showing along its sides, the bitten end out past the thumb (a bite out of it once it is not new). `Eat`.',
   kind: 'food',
-  ages: ['historic', 'modern', 'scifi', 'wasteland'],
+  ...filed('steam-modern scifi wasteland'),
   channels: { main: { label: 'Crust', color: '#c98f4a', kind: 'plastic' }, leaf: { label: 'Leaves', color: '#7d9a45', kind: 'felt' }, cheese: { label: 'Cheese', color: '#e8c25a', kind: 'plastic' } },
   grip: 'handle',
   build({ m, sk, worn }) {

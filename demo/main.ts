@@ -41,6 +41,11 @@ import {
   Person,
   personBody,
   PRESET_GROUPS,
+  belongs,
+  WORLD_IDS,
+  WorldId,
+  worldHolds,
+  WORLDS,
   PRESETS,
   randomConfig,
   recolor,
@@ -77,7 +82,7 @@ interface Saved {
   tab?: string;
   spin?: boolean;
   ink?: boolean;
-  theme?: Theme | null;
+  world?: WorldId | null;
   walk?: Walk | null;
   /** The level of the game build shown; null or missing: the full build. */
   build?: number | null;
@@ -121,7 +126,7 @@ function start(resumed: Saved): void {
   };
   setFace(flex);
   // which world the wardrobe is narrowed to (null: everything)
-  let theme: Theme | null = saved.theme && THEMES.includes(saved.theme) ? saved.theme : null;
+  let world: WorldId | null = saved.world && WORLD_IDS.includes(saved.world) ? saved.world : null;
   // whose clothes Random picks (null: anything on anybody)
   let walk: Walk | null = saved.walk && WALKS.includes(saved.walk) ? saved.walk : null;
   // the same character as a game build, made in a worker and shown in place of the full one
@@ -135,13 +140,13 @@ function start(resumed: Saved): void {
     clearTimeout(saveTimer);
     saveTimer = window.setTimeout(() => {
       try {
-        localStorage.setItem(STORE, JSON.stringify({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme, walk, build: level, face: alive }));
+        localStorage.setItem(STORE, JSON.stringify({ config: flex.toJSON(), anim, tab, spin, ink: inked, world, walk, build: level, face: alive }));
       } catch {
         /* storage is a convenience only */
       }
     }, 300);
   };
-  hot?.snapshot?.(() => ({ config: flex.toJSON(), anim, tab, spin, ink: inked, theme, walk, build: level, face: alive }));
+  hot?.snapshot?.(() => ({ config: flex.toJSON(), anim, tab, spin, ink: inked, world, walk, build: level, face: alive }));
 
   // ---- stage -------------------------------------------------------------------
   const stage = $('stage');
@@ -682,23 +687,21 @@ function start(resumed: Saved): void {
   }
 
   const CONDITION_LABELS: Record<Condition, string> = { pristine: 'Pristine', worn: 'Worn', ragged: 'Ragged', torn: 'Torn' };
-  /** Narrows every list of parts to one kind of world, and the Random button with it. */
+  /** Narrows every list of parts to one world, and the Random button with it. The worlds with a wardrobe of their own first; the rest borrow most of theirs from what anyone wears. */
   function themeCard(): HTMLElement {
-    const set = (t: Theme | null) => {
-      theme = t;
+    const set = (w: WorldId | null) => {
+      world = w;
       paintPanel();
       persist();
     };
+    const chip = (w: WorldId) => el('button', { class: 'chip', type: 'button', title: `${worldHolds(w).parts} parts, ${worldHolds(w).own} its own`, ariaPressed: String(world === w), onclick: () => set(w) }, WORLDS[w].label);
     return card(
       'Wardrobe',
-      theme ? THEME_LABELS[theme] : 'Everything',
-      el(
-        'div',
-        { class: 'chips' },
-        el('button', { class: 'chip', type: 'button', ariaPressed: String(!theme), onclick: () => set(null) }, 'Everything'),
-        ...THEMES.map((t) => el('button', { class: 'chip', type: 'button', ariaPressed: String(theme === t), onclick: () => set(t) }, THEME_LABELS[t])),
-      ),
-      el('p', { class: 'hint' }, 'Shows only the pieces that belong in that kind of world. Random dresses the character from the same wardrobe.'),
+      world ? WORLDS[world].label : 'Everything',
+      el('div', { class: 'chips' }, el('button', { class: 'chip', type: 'button', ariaPressed: String(!world), onclick: () => set(null) }, 'Everything'), ...WORLD_IDS.filter((w) => worldHolds(w).standing).map(chip)),
+      el('p', { class: 'hint' }, 'Shows only the pieces that belong in that world. Random dresses the character from the same wardrobe, and in a world of many peoples keeps each to the dress of one.'),
+      el('div', { class: 'chips' }, ...WORLD_IDS.filter((w) => !worldHolds(w).standing).map(chip)),
+      el('p', { class: 'hint' }, 'These have only a few pieces of their own so far, and wear the rest from what anyone wore in their day.'),
     );
   }
   /** Who the Random button makes: anything at all, or one of the ordinary people of a walk of life. */
@@ -812,7 +815,7 @@ function start(resumed: Saved): void {
       el('button', { class: 'chip', type: 'button', ariaPressed: String(!sel), onclick: () => choose(null) }, 'None'),
       // the piece being worn stays listed even when it is from another world
       ...listParts(slot)
-        .filter((p) => !theme || !p.themes || p.themes.includes(theme) || p.id === sel?.id)
+        .filter((p) => !world || belongs(p, { world }) || p.id === sel?.id)
         .map((p) => el('button', { class: 'chip', type: 'button', title: p.about ?? '', ariaPressed: String(sel?.id === p.id), onclick: () => choose(p.id) }, p.label)),
     );
     const kids: Node[] = [chips];
@@ -1086,7 +1089,7 @@ function start(resumed: Saved): void {
     if (preset.value) apply(PRESETS[preset.value]);
     preset.value = '';
   };
-  $('btn-random').onclick = () => apply(randomConfig(undefined, { theme, ...(walk ? { walk } : {}) }));
+  $('btn-random').onclick = () => apply(randomConfig(undefined, { world, ...(walk ? { walk } : {}) }));
 
   const claude = (window as any).claude;
   const downloads: Promise<any> = claude?.use ? Promise.resolve(claude.use('downloads')).catch(() => null) : Promise.resolve(null);

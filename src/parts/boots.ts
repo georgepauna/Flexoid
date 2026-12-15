@@ -6,6 +6,7 @@ import { ball, box, facing } from '../core/prims';
 import { makeRing, Tube } from '../core/tube';
 import { Cover, Ctx, registerPart, Side } from './types';
 import { BACK, FRONT, LAYER, near, ridge, skinAt } from './util';
+import { filed } from './worlds';
 
 // ---- hardware shared with the gloves -------------------------------------------
 
@@ -695,6 +696,7 @@ export const SNEAKERS: BootSpec = {
 registerPart({
   id: 'sneakers',
   slot: 'boots',
+  ...filed('modern scifi'),
   label: 'Sneakers',
   channels: {
     main: { label: 'Canvas', color: '#d4d0c5' },
@@ -730,6 +732,7 @@ export const ANKLE: BootSpec = { off: 0.008, top: 0.1, sole: 0.009, margin: 0.00
 registerPart({
   id: 'ankle',
   slot: 'boots',
+  ...filed('sail-modern'),
   label: 'Ankle boots',
   channels: {
     main: { label: 'Leather', color: '#4a3424', kind: 'leather' },
@@ -769,6 +772,7 @@ export const tallSpec = (c: Ctx): BootSpec => ({ off: 0.008, top: c.d.legL - 0.0
 registerPart({
   id: 'tall',
   slot: 'boots',
+  ...filed('medieval-modern wasteland'),
   label: 'Tall boots',
   tags: ['tall'],
   channels: {
@@ -819,6 +823,7 @@ export const combatSpec = (c: Ctx): BootSpec => ({
 registerPart({
   id: 'combat',
   slot: 'boots',
+  ...filed('modern scifi wasteland'),
   label: 'Combat boots',
   tags: ['tall'],
   channels: {
@@ -872,6 +877,7 @@ export const cowboySpec = (c: Ctx): BootSpec => ({
 registerPart({
   id: 'cowboy',
   slot: 'boots',
+  ...filed('steam machine frontier | modern wasteland'),
   label: 'Cowboy boots',
   tags: ['tall'],
   channels: {
@@ -914,6 +920,7 @@ export const SANDALS: BootSpec = { off: 0.0025, top: 0, sole: 0.02, margin: 0.00
 registerPart({
   id: 'sandals',
   slot: 'boots',
+  ...filed('ancient medieval-modern'),
   label: 'Sandals',
   channels: {
     main: { label: 'Straps', color: '#684930', kind: 'leather' },
@@ -976,6 +983,7 @@ export const plateSpec = (c: Ctx): BootSpec => ({ off: 0.014, top: c.d.legL - 0.
 registerPart({
   id: 'plate',
   slot: 'boots',
+  ...filed('medieval renaissance europe'),
   label: 'Plate greaves',
   tags: ['tall'],
   channels: {
@@ -1046,6 +1054,7 @@ export const furSpec = (c: Ctx): BootSpec => ({ off: 0.014, top: Math.min(0.17, 
 registerPart({
   id: 'fur',
   slot: 'boots',
+  ...filed('prehistoric | medieval renaissance norse steppe'),
   label: 'Fur boots',
   tags: ['tall'],
   channels: {
@@ -1118,6 +1127,7 @@ export const ELF: BootSpec = {
 registerPart({
   id: 'elf',
   slot: 'boots',
+  ...filed('medieval renaissance fantasy'),
   label: 'Elf shoes',
   tags: ['tall'],
   channels: {

@@ -2,7 +2,7 @@ import { DEG, lerp, smoothstep, TAU } from '../core/math';
 import { Skin } from '../core/bones';
 import { sweep } from '../core/builder';
 import { Matrix4, Vector3 } from 'three';
-import { Ctx, getPart, themed } from './types';
+import { Ctx, getPart, PartDef, registerPart } from './types';
 import { BACK, band, creases, finer, FRONT, INK, LAYER, near, patch, piping, ridge, rivets, seatCover, legCover, strokes, topEase, torsoEase, trouserLegs } from './util';
 import { armCover, bodyLines, cuffs, Fit, fitted, fittedSleeves, Line, torsoCover } from './tops';
 import { legLines, Off, outer, tailoring } from './bottoms';
@@ -14,8 +14,8 @@ import { frame, plate, pouch } from './gear';
 import * as H from './hats';
 import { fromFront, stand } from './hair';
 import { ball, box, lathe } from '../core/prims';
+import { filed } from './worlds';
 
-const registerPart = themed('modern');
 /** A star's first point is turned to stand straight up. */
 const STAR_TURN = -18 * DEG;
 
@@ -50,10 +50,10 @@ export function epaulettes(c: Ctx, channel: string, buttons: string, fit: Fit): 
 registerPart({
   id: 'dutyshirt',
   slot: 'top',
+  ...filed('modern scifi'),
   label: 'Duty shirt',
   about: 'A short-sleeved uniform shirt with shoulder straps, two flapped breast pockets, a plain shield on the left one and a name strip on the right: a constable, a guard at a door, an ambulance crew, by its colour.',
   walks: ['guard', 'labourer', 'traveller'],
-  themes: ['modern', 'scifi'],
   keeps: BREAST_POCKETS,
   tags: ['ease', 'halfsleeves'],
   channels: { main: { label: 'Fabric', color: '#a9c1dc' }, trim: { label: 'Collar, straps & flaps', color: '#9ab3cf' }, badge: { label: 'Shield', color: '#c9ccd0', kind: 'metal' }, strip: { label: 'Name strip', color: '#1f2a44' }, buttons: { label: 'Buttons', color: '#3a465a', kind: 'plastic' }, ink: INK },
@@ -92,10 +92,10 @@ registerPart({
 registerPart({
   id: 'fieldjacket',
   slot: 'top',
+  ...filed('modern scifi wasteland'),
   label: 'Field jacket',
   about: 'A soldier\'s field jacket: four flapped bellows pockets, shoulder straps, a covered front, a drawcord at the waist and tabbed cuffs. A conscript, a veteran in his old one, a hunter.',
   walks: ['guard', 'labourer', 'traveller', 'rogue'],
-  themes: ['modern', 'wasteland', 'scifi'],
   keeps: BREAST_POCKETS,
   tags: ['outer', 'ease', 'thicksleeves'],
   channels: { main: { label: 'Cloth', color: '#5b634a' }, pocket: { label: 'Pockets & straps', color: '#525a42' }, buttons: { label: 'Buttons', color: '#343829', kind: 'plastic' }, ink: INK },
@@ -145,10 +145,10 @@ function reflective(c: Ctx, tube: Parameters<typeof band>[2], t0: number, t1: nu
 registerPart({
   id: 'turnout',
   slot: 'top',
+  ...filed('modern scifi'),
   label: 'Turnout coat',
   about: 'A firefighter\'s turnout coat: heavy quilted cloth with a storm flap closed by clasps, a high collar, a radio pocket, and bright bands with a silver stripe round the chest, the hem and the sleeves.',
   walks: ['labourer', 'guard'],
-  themes: ['modern', 'scifi'],
   tags: ['outer', 'padded', 'ease', 'thicksleeves'],
   channels: { main: { label: 'Shell', color: '#3b3a36' }, bands: { label: 'Bands', color: '#d9de3c' }, stripe: { label: 'Stripe', color: '#c9ccd0', kind: 'metal' }, clasps: { label: 'Clasps', color: '#8d9499', kind: 'metal' }, trim: { label: 'Collar lining & pocket', color: '#2b2a27' }, ink: INK },
   build(c) {
@@ -193,10 +193,10 @@ registerPart({
 registerPart({
   id: 'turnouttrousers',
   slot: 'bottom',
+  ...filed('modern scifi'),
   label: 'Turnout trousers',
   about: 'A firefighter\'s overtrousers: heavy and roomy, with padded knees and a bright band with a silver stripe above each ankle, cut to go over the boots.',
   walks: ['labourer', 'guard'],
-  themes: ['modern', 'scifi'],
   keeps: SEAT_POCKETS,
   tags: ['bulky'],
   channels: { main: { label: 'Shell', color: '#3b3a36' }, bands: { label: 'Bands', color: '#d9de3c' }, stripe: { label: 'Stripe', color: '#c9ccd0', kind: 'metal' }, pad: { label: 'Knee pads', color: '#2b2a27', kind: 'leather' }, ink: INK },
@@ -227,10 +227,10 @@ registerPart({
 registerPart({
   id: 'firehelmet',
   slot: 'hat',
+  ...filed('modern scifi'),
   label: 'Fire helmet',
   about: 'A firefighter\'s helmet: a deep shell with a comb over the crown, a brim that runs out long over the neck, a plain shield on its front and a cloth flap down to the collar.',
   walks: ['labourer', 'guard'],
-  themes: ['modern', 'scifi'],
   channels: { main: { label: 'Shell', color: '#c9a227', kind: 'plastic' }, badge: { label: 'Front shield', color: '#b3372b', kind: 'leather' }, flap: { label: 'Neck flap', color: '#3b3a36' }, band: { label: 'Harness', color: '#26272b' } },
   hat: { hair: 'tuck' },
   build(c) {
@@ -263,10 +263,10 @@ registerPart({
 registerPart({
   id: 'riothelmet',
   slot: 'hat',
+  ...filed('modern scifi'),
   label: 'Riot helmet',
   about: 'A public-order helmet: a deep round shell with a thick rim and a flat rib over the crown, a clear visor on two pivots that comes down past the chin, and a padded guard over the nape of the neck.',
   walks: ['guard'],
-  themes: ['modern', 'scifi'],
   channels: { main: { label: 'Shell', color: '#20242c', kind: 'plastic' }, visor: { label: 'Visor', color: '#bfd6e0', kind: 'glass', opacity: 0.3 }, flap: { label: 'Nape guard', color: '#15181d' }, metal: { label: 'Pivots', color: '#8d9499', kind: 'metal' } },
   hat: { hair: 'tuck' },
   build(c) {
@@ -294,10 +294,10 @@ registerPart({
 registerPart({
   id: 'stabvest',
   slot: 'harness',
+  ...filed('modern scifi'),
   label: 'Stab vest',
   about: 'A covert-thin protective vest worn over the shirt: a front and a back panel on wide shoulder straps, closed at the sides, with a radio pouch on the chest, a pouch at the belly and a blank strip for a name.',
   walks: ['guard'],
-  themes: ['modern', 'scifi'],
   channels: { main: { label: 'Cover', color: '#1f232b' }, pouch: { label: 'Pouches', color: '#2a2f39' }, strap: { label: 'Side straps', color: '#15181d' }, patch: { label: 'Name strip', color: '#d9dde2', kind: 'felt' }, buckle: { label: 'Fastenings', color: '#0f1114', kind: 'plastic' } },
   build(c) {
     const d = c.d, t = c.t.torso, ease = topEase(c);
@@ -330,10 +330,10 @@ registerPart({
 registerPart({
   id: 'starbadge',
   slot: 'harness',
+  ...filed('steam machine frontier | modern wasteland'),
   label: 'Star badge',
   about: 'A tin star pinned on the left of the chest: five points with a ball on each, a raised boss in the middle. A sheriff, a marshal, a deputy sworn in that morning; whoever the town has decided the law is. A torn one has lost two of its balls.',
   walks: ['guard'],
-  themes: ['historic', 'modern', 'wasteland'],
   channels: { main: { label: 'Star', color: '#c9ccd0', kind: 'metal' }, trim: { label: 'Boss & balls', color: '#8d9298', kind: 'metal' } },
   build(c) {
     const d = c.d, sk = torsoSkin(c);
@@ -353,10 +353,10 @@ registerPart({
 registerPart({
   id: 'medals',
   slot: 'harness',
+  ...filed('steam-modern scifi'),
   label: 'Medals',
   about: 'A row of three medals on the left of the chest: a bar, three short ribbons and a disc under each. An old soldier on parade day, a general, a veteran at the door of the hall. A torn row has lost one.',
   walks: ['guard', 'gentry'],
-  themes: ['historic', 'modern', 'scifi'],
   channels: { ribbon: { label: 'Ribbons', color: '#a8322e', kind: 'cloth' }, stripe: { label: 'Stripes & middle ribbon', color: '#2f4f8a', kind: 'cloth' }, metal: { label: 'Bar & medals', color: '#d0a94a', kind: 'metal' } },
   build(c) {
     const d = c.d, sk = torsoSkin(c);
@@ -376,16 +376,18 @@ registerPart({
 });
 
 // The same cuts in printed cloth: what a part is made of is its channel's kind, so these are parts of their own.
-const inCamo = (slot: 'top' | 'bottom', of: string, id: string, label: string, about: string, color: string, pocket: string): void => {
-  const def = getPart(slot, of)!;
+// (filed for itself: the cloth has its own time, whatever the cut's)
+const cut = (slot: 'top' | 'bottom', of: string, at: string): PartDef => ({ ...getPart(slot, of)!, themes: undefined, eras: undefined, cultures: undefined, genres: undefined, also: undefined, ...filed(at) });
+const inCamo = (slot: 'top' | 'bottom', of: string, at: string, id: string, label: string, about: string, color: string, pocket: string): void => {
+  const def = cut(slot, of, at);
   registerPart({ ...def, id, label, about, channels: { ...def.channels, main: { ...def.channels.main, color, kind: 'camo' }, pocket: { ...def.channels.pocket, color: pocket } } });
 };
 // and in hooped cloth, by the kind alone
-const inStripes = (slot: 'top' | 'bottom', of: string, id: string, label: string, about: string): void => {
-  const def = getPart(slot, of)!;
+const inStripes = (slot: 'top' | 'bottom', of: string, at: string, id: string, label: string, about: string): void => {
+  const def = cut(slot, of, at);
   registerPart({ ...def, id, label, about, channels: { ...def.channels, main: { ...def.channels.main, label: 'Striped cloth', color: '#e2ddcf', kind: 'stripe' }, ...(def.channels.trim ? { trim: { ...def.channels.trim, label: 'Neck, cuffs & hem', color: '#cfc9b8', kind: 'cloth' } } : {}), ...(def.channels.band ? { band: { ...def.channels.band, color: '#cfc9b8' } } : {}) } });
 };
-inStripes('top', 'longsleeve', 'stripedshirt', 'Striped shirt', 'A plain pull-on shirt with long sleeves in cloth hooped light and dark, a hand\'s width from band to band: a convict\'s issue, a bather\'s costume of a hundred years ago, a sailor ashore, a burglar in a drawing.');
-inStripes('bottom', 'trousers', 'stripedtrousers', 'Striped trousers', 'The work trousers in the same hooped cloth as the striped shirt: with it a convict\'s suit; by themselves a pirate\'s or a clown\'s.');
-inCamo('top', 'fieldjacket', 'camojacket', 'Camouflage jacket', 'The field jacket in cloth printed to break up a shape, three tones of one colour in blotches: green for the woods, sand for the desert, grey for a city. A soldier in the field, a hunter, a militiaman.', '#6f7550', '#5a6040');
-inCamo('bottom', 'cargo', 'camotrousers', 'Camouflage trousers', 'The cargo trousers in the same printed cloth as the camouflage jacket: big pockets on the thighs, a web belt. Jungle fatigues with the jacket, half a militia with a vest.', '#6f7550', '#5a6040');
+inStripes('top', 'longsleeve', 'modern', 'stripedshirt', 'Striped shirt', 'A plain pull-on shirt with long sleeves in cloth hooped light and dark, a hand\'s width from band to band: a convict\'s issue, a bather\'s costume of a hundred years ago, a sailor ashore, a burglar in a drawing.');
+inStripes('bottom', 'trousers', 'sail-machine europe', 'stripedtrousers', 'Striped trousers', 'The work trousers in the same hooped cloth as the striped shirt: with it a convict\'s suit; by themselves a pirate\'s or a clown\'s.');
+inCamo('top', 'fieldjacket', 'modern scifi wasteland', 'camojacket', 'Camouflage jacket', 'The field jacket in cloth printed to break up a shape, three tones of one colour in blotches: green for the woods, sand for the desert, grey for a city. A soldier in the field, a hunter, a militiaman.', '#6f7550', '#5a6040');
+inCamo('bottom', 'cargo', 'modern', 'camotrousers', 'Camouflage trousers', 'The cargo trousers in the same printed cloth as the camouflage jacket: big pockets on the thighs, a web belt. Jungle fatigues with the jacket, half a militia with a vest.', '#6f7550', '#5a6040');

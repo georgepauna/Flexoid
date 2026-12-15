@@ -3,15 +3,15 @@ import { Sink, sweep } from '../core/builder';
 import { DEG, TAU } from '../core/math';
 import { ball, lathe } from '../core/prims';
 import { earFrame, LOBE } from '../body/head';
-import { Ctx, PartDef, registerPart, Theme } from './types';
+import { Ctx, PartDef, registerPart } from './types';
 import { stand } from './hair';
+import { filed } from './worlds';
 
 export const EAR_METAL = (color = '#c9a13c') => ({ label: 'Metal', color, kind: 'metal' as const });
 export const EAR_STONE = (color: string) => ({ label: 'Stone', color, kind: 'glass' as const });
 /** Worn in one ear: what a part of this slot offers beside the pair. */
 export const ONE_EAR: NonNullable<PartDef['variants']> = { left: { label: 'In the left ear only' }, right: { label: 'In the right ear only' } };
-/** Jewellery is worn wherever people have had metal and a stone; nobody out in the waste keeps it in an ear. */
-const WORLDS: Theme[] = ['ancient', 'historic', 'modern', 'scifi'];
+// (jewellery is worn wherever people have had metal and a stone; nobody out in the waste keeps it in an ear)
 const DOWN = new Vector3(0, -1, 0);
 
 /** An ear that wears something, as `earFrame` has it, with `P` a point of its outline (towards the rim, up, out of its face; the ear's own units), where its lobe is pierced and the faces of the lobe there. */
@@ -52,8 +52,8 @@ const ROUND = 12, SIX = [0, 2, 4, 6, 8, 10], FOUR = [0, 3, 6, 9];
 registerPart({
   id: 'stud',
   slot: 'ears',
+  ...filed('ancient medieval-modern scifi'),
   label: 'Ear studs',
-  themes: WORLDS,
   tags: ['jewel'],
   about: 'A small stone in a round metal setting on each earlobe; anyone who wears a little jewellery every day.',
   channels: { main: EAR_METAL(), stone: EAR_STONE('#e9e4d6') },
@@ -76,8 +76,8 @@ export const HOOP = { turn: -35, lean: 12 };
 registerPart({
   id: 'hoop',
   slot: 'ears',
+  ...filed('ancient medieval-modern scifi'),
   label: 'Hoop earrings',
-  themes: WORLDS,
   tags: ['jewel'],
   about: 'A plain metal ring through each earlobe, a thumb wide; market women, sailors, fortune tellers, anyone young in town.',
   channels: { main: EAR_METAL() },
@@ -104,8 +104,8 @@ registerPart({
 registerPart({
   id: 'drop',
   slot: 'ears',
+  ...filed('ancient medieval-modern scifi'),
   label: 'Drop earrings',
-  themes: WORLDS,
   tags: ['jewel'],
   about: 'A stone shaped like a drop, hung under each earlobe on a short metal link; for an evening, a court or a stage.',
   channels: { main: EAR_METAL(), stone: EAR_STONE('#8a1c2a') },
@@ -127,8 +127,8 @@ registerPart({
 registerPart({
   id: 'neuraljack',
   slot: 'ears',
+  ...filed('scifi'),
   label: 'Neural jack',
-  themes: ['scifi'],
   about: 'A socket seated in the ear with a lit ring round its port, held by a hook over the top of the ear, and a lead plugged into it that hangs to the jaw with a capped end: the way in for those who work with their eyes shut. Runners, riggers, pilots, anyone who rents out their head. A torn one has lost its lead, and the port is open.',
   walks: ['rogue', 'learned', 'labourer', 'guard', 'performer'],
   channels: { main: EAR_METAL('#8d949c'), light: { label: 'Ring', color: '#45d6ff', kind: 'glow' }, cable: { label: 'Lead', color: '#23262b', kind: 'rubber' } },

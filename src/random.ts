@@ -4,6 +4,7 @@ import { FACE_OPTIONS, FaceOptions } from './body/body';
 import { Condition, FlexoidConfig, HAIR_TONES, PartSelection, SKIN_TONES } from './config';
 import { findClashes } from './parts/clash';
 import { getPart, listParts, PartDef, SlotId, SLOTS, Theme, Walk } from './parts/types';
+import { Asked, asked, Culture, CULTURES, Setting } from './parts/worlds';
 import { Age, AGES, BodyFrame, Build, BUILDS, Features, FEATURES, FRAMES, Person, personBody } from './person';
 
 /** Small seedable generator (mulberry32). */
@@ -33,8 +34,8 @@ function hsl(h: number, s: number, l: number): string {
 /** How often each slot is left empty in a random character. */
 const EMPTY_CHANCE: Record<SlotId, number> = { hair: 0.06, beard: 0.72, hat: 0.5, glasses: 0.68, top: 0.03, bottom: 0, boots: 0.08, gloves: 0.6, cape: 0.72, neck: 0.72, back: 0.75, belt: 0.45, harness: 0.7, arms: 0.6, legs: 0.6, mask: 0.85, shoulders: 0.8, hip: 0.6, wear: 0.65, falseleg: 1, falsehand: 1, aid: 1, ears: 0.8, marks: 1 };
 
-export interface RandomOptions extends Person {
-  /** Dress the character from one kind of world. */
+export interface RandomOptions extends Person, Setting {
+  /** Dress the character from one kind of world: one of the six themes. A `world`, or an `era`, a `culture` and `genres`, say it more closely and are taken instead where given. */
   theme?: Theme | null;
   /** Dress it for a walk of life. With this, or an age, build, frame or features, the result is an ordinary person of that kind. */
   walk?: Walk;
@@ -45,10 +46,31 @@ export interface RandomOptions extends Person {
   missing?: boolean | Missing;
 }
 
+/** The dress of a culture alone: what makes somebody one of its people. */
+const DRESS: SlotId[] = ['top', 'bottom'];
+
+/**
+ * What a random character is dressed from. A theme is the whole of it, as ever. A world, or an era, that names no
+ * culture has people of every culture in it, but each of them keeps to one: the seed draws it (by how much each has to
+ * wear there, most often none, which is what anyone wears), and the parts are that culture's and anyone's.
+ */
+export function randomWardrobe(seed: number, opts: Pick<RandomOptions, 'theme' | keyof Setting> = {}): Asked | null {
+  const where = asked({ world: opts.world, era: opts.era, culture: opts.culture, genres: opts.genres });
+  if (!where) return asked(opts.theme);
+  if (where.cultures.length) return where;
+  const dressed = (own: Culture | null) => (['top', 'bottom', 'boots'] as SlotId[]).every((s) => listParts(s, { ...where, own }).some((p) => p.walks?.length !== 0));
+  const plain = new Set(DRESS.flatMap((s) => listParts(s, { ...where, own: null })));
+  const odds = [null, ...CULTURES].map((own) => (!dressed(own) ? 0 : own ? DRESS.flatMap((s) => listParts(s, { ...where, own })).filter((p) => !plain.has(p)).length : plain.size));
+  const r = rng(Math.imul(seed + 1, 0x9e3779b1) ^ 0x51ed270b);
+  let x = r() * odds.reduce((a, b) => a + b, 0);
+  const i = odds.findIndex((o) => (x -= o) < 0);
+  return { ...where, own: i > 0 ? CULTURES[i - 1] : null };
+}
+
 const isLimbSlot = (slot: SlotId): boolean => (LIMB_SLOTS as readonly string[]).includes(slot);
 
 /** What a random character with a limb missing has: the limbs, and what is worn and carried for them. Drawn from a stream of its own, so the rest of the character is the one its seed always gave. */
-export function randomMissing(seed: number, opts: Pick<RandomOptions, 'theme' | 'missing'> = {}): { missing: Missing; parts: Partial<Record<SlotId, string | null>> } | null {
+export function randomMissing(seed: number, opts: Pick<RandomOptions, 'theme' | 'missing' | keyof Setting> = {}, among: Asked | null = randomWardrobe(seed, opts)): { missing: Missing; parts: Partial<Record<SlotId, string | null>> } | null {
   if (!opts.missing) return null;
   const r = rng(Math.imul(seed + 11, 0x27d4eb2f) ^ 0x165667b1);
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
@@ -60,13 +82,13 @@ export function randomMissing(seed: number, opts: Pick<RandomOptions, 'theme' | 
   const missing = cleanMissing(opts.missing === true ? drawn : opts.missing);
   if (!missing) return null;
   const of = (slot: SlotId, bare: number) => {
-    const options = listParts(slot, opts.theme);
+    const options = listParts(slot, among);
     const none = r() < bare, id = options.length ? pick(options).id : null;
     return none ? null : id;
   };
   const leg = of('falseleg', 0.2), hand = of('falsehand', 0.3), aid = of('aid', 0.45);
   // nobody stands on one leg for long with nothing to lean on
-  const lean = listParts('aid', opts.theme).find((p) => p.tags?.includes('crutch'))?.id ?? null;
+  const lean = listParts('aid', among).find((p) => p.tags?.includes('crutch'))?.id ?? null;
   return { missing, parts: { falseleg: missing.leg ? leg : null, falsehand: missing.hand ? hand : null, aid: missing.leg ? (leg ? aid : (lean ?? aid)) : null } };
 }
 
@@ -78,11 +100,11 @@ const STONES = ['#e9e4d6', '#8a1c2a', '#2f8a7a', '#2c5fa8', '#c8862a', '#1c1c22'
  * the rest and are drawn from a stream of their own, as what is for a missing limb is, so that a seed gives the
  * character it always gave. `single` is how many of the wearers have one ear done and not both.
  */
-function randomEars(seed: number, theme: Theme | null | undefined, often: number, single = 0.1): PartSelection | string | null {
+function randomEars(seed: number, among: Asked | null, often: number, single = 0.1): PartSelection | string | null {
   const r = rng(Math.imul(seed + 17, 0x2c1b3c6d) ^ 0x297a2d39);
   const any = r(), which = r(), one = r(), side = r(), set = r(), stone = r(), silver = r();
   // (the jewels that hang in a lobe: what else is worn in an ear is not put there by chance)
-  const options = listParts('ears', theme).filter((p) => p.tags?.includes('jewel'));
+  const options = listParts('ears', among).filter((p) => p.tags?.includes('jewel'));
   if (!options.length || any >= often) return null;
   const def = options[Math.floor(which * options.length)], sel: PartSelection = { id: def.id }, colors: Record<string, string> = {};
   if (one < single) sel.variant = side < 0.5 ? 'left' : 'right';
@@ -109,7 +131,7 @@ export function randomConfig(seed: number = Math.floor(Math.random() * 2 ** 31),
 }
 
 function drawConfig(seed: number, opts: RandomOptions): FlexoidConfig {
-  const r = rng(seed);
+  const r = rng(seed), among = randomWardrobe(seed, opts);
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
   // a small palette of related hues keeps the outfit from looking like confetti
   const base = r();
@@ -150,7 +172,7 @@ function drawConfig(seed: number, opts: RandomOptions): FlexoidConfig {
   for (const slot of SLOTS) {
     // what is for a missing limb takes no draw, nor do earrings, which have a stream of their own: a seed gives the character it always gave
     if (isLimbSlot(slot) || slot === 'ears' || slot === 'marks') continue;
-    const options = listParts(slot, opts.theme);
+    const options = listParts(slot, among);
     if (!options.length || r() < EMPTY_CHANCE[slot]) {
       parts[slot] = null;
       continue;
@@ -162,7 +184,7 @@ function drawConfig(seed: number, opts: RandomOptions): FlexoidConfig {
     if (main && !main.color.startsWith('@') && (!main.kind || ['cloth', 'denim', 'knit', 'felt', 'leather'].includes(main.kind)) && r() < 0.85) colors.main = cloth();
     parts[slot] = Object.keys(colors).length ? { id: def.id, colors } : def.id;
   }
-  parts.ears = randomEars(seed, opts.theme, 1 - EMPTY_CHANCE.ears);
+  parts.ears = randomEars(seed, among, 1 - EMPTY_CHANCE.ears);
   // most people look after their clothes; a few have been through something
   const w = r();
   const condition = w < 0.4 ? 'pristine' : w < 0.75 ? 'worn' : w < 0.92 ? 'ragged' : 'torn';
@@ -289,7 +311,10 @@ export function randomPerson(seed: number = Math.floor(Math.random() * 2 ** 31),
     for (const k of keys) if ((x -= odds[k]!) < 0) return k;
     return keys[keys.length - 1];
   };
-  const { theme } = opts;
+  const among = randomWardrobe(seed, opts);
+  // (what is asked for one era alone, and whether hair comes out of a bottle there)
+  const only = among?.eras.length === 1 ? among.eras[0] : null;
+  const bottled = !among || !among.eras.length || among.eras.some((e) => e === 'modern' || e === 'scifi' || e === 'wasteland');
   const walk = opts.walk ?? 'townsfolk';
   // all are drawn even when an option overrides one, so giving one of them does not change the others
   const drawn = { age: weigh(AGE_ODDS[walk]), frame: pick(FRAMES), build: weigh(BUILD_ODDS[walk]), young: weigh<Build>({ average: 3, slight: 1.5, heavy: 1 }) };
@@ -328,7 +353,7 @@ export function randomPerson(seed: number = Math.floor(Math.random() * 2 ** 31),
   const greying = r(), dyed = r(), bottle = pick(HAIR_TONES.slice(9));
   let hair = HAIR_TONES[+weigh(natural)];
   if (age === 'elder' ? greying < 0.9 : age === 'adult' && greying < 0.07) hair = greying < (age === 'elder' ? 0.3 : 0.02) ? HAIR_TONES[7] : HAIR_TONES[8];
-  else if (age === 'adult' && theme !== 'historic' && dyed < (walk === 'performer' || walk === 'rogue' ? 0.15 : 0.02)) hair = bottle;
+  else if (age === 'adult' && bottled && dyed < (walk === 'performer' || walk === 'rogue' ? 0.15 : 0.02)) hair = bottle;
   const eyes = pick(r() < (tone >= 4 ? 0.92 : 0.5) ? BROWN_EYES : LIGHT_EYES);
 
   // a small palette, as in `randomConfig`, in the dyes working clothes come in; those who dress to be seen use the whole wheel
@@ -350,14 +375,14 @@ export function randomPerson(seed: number = Math.floor(Math.random() * 2 ** 31),
     if (slot === 'hair') return age === 'elder' && man ? 0.82 : man ? 0.94 : 1;
     if (age === 'child' && (slot === 'mask' || slot === 'shoulders' || slot === 'cape')) return 0;
     const p = WORN_BY[walk][slot] ?? WORN[slot];
-    return slot === 'glasses' && age === 'elder' ? p + 0.25 : slot === 'wear' && theme === 'wasteland' ? p + 0.25 : p;
+    return slot === 'glasses' && age === 'elder' ? p + 0.25 : slot === 'wear' && only === 'wasteland' ? p + 0.25 : p;
   };
   const worn: Partial<Record<SlotId, PartDef>> = {};
   const parts: FlexoidConfig['parts'] = {};
   for (const slot of SLOTS) {
     if (isLimbSlot(slot) || slot === 'ears' || slot === 'marks') continue;
     const wear = r() < chance(slot);
-    const all = listParts(slot, theme).filter((p) => (armed || !p.tags?.includes('weapon')) && (slot !== 'bottom' || !p.tags?.includes('onepiece')));
+    const all = listParts(slot, among).filter((p) => (armed || !p.tags?.includes('weapon')) && (slot !== 'bottom' || !p.tags?.includes('onepiece')));
     // everyone is dressed: where a walk of life has nothing of its own in this world, anything that anyone wears will do
     const dress = slot === 'top' || slot === 'bottom' || slot === 'boots';
     const fits = (p: PartDef) => !p.frame || p.frame === frame;
@@ -386,7 +411,7 @@ export function randomPerson(seed: number = Math.floor(Math.random() * 2 ** 31),
   }
   for (const { drop } of findClashes(worn)) parts[drop] = null;
   // women's ears mostly, a few men's (one ear as often as two) and fewer children's, and none under what covers the ears
-  parts.ears = worn.hat?.hat?.hidesEars ? null : randomEars(seed, theme, chance('ears') * (man ? 0.2 : 1) * (age === 'child' ? 0.35 : 1), man ? 0.5 : 0.06);
+  parts.ears = worn.hat?.hat?.hidesEars ? null : randomEars(seed, among, chance('ears') * (man ? 0.2 : 1) * (age === 'child' ? 0.35 : 1), man ? 0.5 : 0.06);
   const jaw = typeof parts.beard === 'string' && getPart('beard', parts.beard)?.tags?.includes('jaw');
   face.stubble = man && age !== 'child' && !jaw && shadow < 0.3 ? (shadow < 0.18 ? 'light' : 'heavy') : 'none';
 
@@ -394,7 +419,7 @@ export function randomPerson(seed: number = Math.floor(Math.random() * 2 ** 31),
   let level = KEPT[walk].findIndex((_, i, odds) => kept < odds.slice(0, i + 1).reduce((a, b) => a + b, 0));
   if (level < 0) level = 1;
   // nothing stays new for long out there
-  if (theme === 'wasteland' && slip < 0.6) level = Math.min(3, level + 1);
+  if (only === 'wasteland' && slip < 0.6) level = Math.min(3, level + 1);
   return less({ age, build, frame, features, condition: WORSE[level], body, face, parts, colors: { skin: SKIN_TONES[tone], hair, eyes } }, seed, opts);
 }
 

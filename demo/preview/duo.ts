@@ -5,7 +5,8 @@ import { BoneName, ClipMark, ClipName, CLIP_GROUPS, CLIP_INFO, LEADS, reachEnd, 
 import { PROPS } from '../props';
 import type { Actor } from './actor';
 import type { App, View } from './app';
-import { choice, presetItem, randomise, stepPreset } from './lists';
+import { filterLabel, filterMenu, randomise } from './filter';
+import { choice, presetItem, stepPreset } from './lists';
 import { gridFloor } from './stage';
 import { Action, el, Item, Menu, Option } from './ui';
 
@@ -438,6 +439,7 @@ export class Duo implements View {
     const items: Item[] = [
       choice('Has the pad', [0, 1], app.active, (i) => ((app.active = i), app.changed()), (i) => 'AB'[i]),
       presetItem(me, `Preset of ${me.tag}`),
+      { kind: 'sub', label: 'Random from', value: filterLabel(), menu: () => filterMenu(me, () => app.changed()) },
       { kind: 'pick', label: 'A does', value: CLIP_INFO[this.lead].label, step: (d) => this.set(LEADS[(LEADS.indexOf(this.lead) + d + LEADS.length) % LEADS.length]), list: () => this.leads() },
       { kind: 'pick', label: 'B responds', value: `${CLIP_INFO[this.response.clip].label} · ${AS[this.response.as]}`, step: (d) => this.set(this.lead, (this.pick + d + RESPONSES[this.lead].length) % RESPONSES[this.lead].length), list: () => this.responses() },
       choice(`Right hand of ${me.tag}`, props, me.props.R ?? '', (p) => (me.setProps({ ...me.props, R: p || undefined }), this.restart(), app.changed()), (p) => p || 'Empty'),

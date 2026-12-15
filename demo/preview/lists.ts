@@ -1,9 +1,9 @@
 // The presets and the clips in the order they are flicked through, and the menu rows and steps that choose among them.
-import { ClipName, CLIP_GROUPS, CLIP_INFO, CONDITIONS, Flexoid, PRESET_GROUPS, PRESETS, randomConfig, Theme } from '../../src';
+import { ClipName, CLIP_GROUPS, CLIP_INFO, CONDITIONS, Flexoid, PRESET_GROUPS, PRESETS, WorldId } from '../../src';
 import type { Actor } from './actor';
 import type { Chip, Item, Option } from './ui';
 
-export const PRESET_LIST: { name: string; theme: Theme; world: string }[] = PRESET_GROUPS.flatMap((g) => g.names.map((name) => ({ name, theme: g.theme, world: g.label })));
+export const PRESET_LIST: { name: string; world: WorldId; label: string }[] = PRESET_GROUPS.flatMap((g) => g.names.map((name) => ({ name, world: g.world, label: g.label })));
 export const CLIP_LIST: ClipName[] = CLIP_GROUPS.flatMap((g) => Flexoid.animations.filter((n) => CLIP_INFO[n].group === g));
 
 /** Chips with a heading before each group, and which chip is which entry. */
@@ -17,7 +17,7 @@ function grouped<T>(list: T[], group: (t: T) => string, label: (t: T) => string,
   }
   return { chips, at };
 }
-export const presetChips = () => grouped(PRESET_LIST, (p) => p.world, (p) => p.name, true);
+export const presetChips = () => grouped(PRESET_LIST, (p) => p.label, (p) => p.name, true);
 export const clipChips = () => grouped(CLIP_LIST, (c) => CLIP_INFO[c].group, (c) => CLIP_INFO[c].label, false);
 
 const wrap = (i: number, n: number) => ((i % n) + n) % n;
@@ -32,16 +32,12 @@ export function stepPreset(actor: Actor, d: number): void {
 /** To the first preset of the next world, or of the one before. */
 export function stepWorld(actor: Actor, d: number): void {
   const i = Math.max(0, PRESET_LIST.findIndex((p) => p.name === actor.preset));
-  const g = PRESET_GROUPS.findIndex((x) => x.theme === PRESET_LIST[i].theme);
+  const g = PRESET_GROUPS.findIndex((x) => x.world === PRESET_LIST[i].world);
   setPreset(actor, PRESET_GROUPS[wrap(g + d, PRESET_GROUPS.length)].names[0]);
 }
 export function stepClip(actor: Actor, d: number): void {
   actor.gesture(null);
   actor.play(CLIP_LIST[wrap(CLIP_LIST.indexOf(actor.chosen) + d, CLIP_LIST.length)]);
-}
-let seed = Math.floor(Math.random() * 1e6);
-export function randomise(actor: Actor, theme?: Theme | null): void {
-  actor.setConfig(randomConfig(++seed, { theme }));
 }
 export function stepWear(actor: Actor, d = 1): void {
   actor.change((f) => f.setCondition(CONDITIONS[wrap(CONDITIONS.indexOf(f.getCondition()) + d, CONDITIONS.length)]), true);

@@ -4,6 +4,7 @@ import { clamp, DEG, TAU } from '../core/math';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
 import { cut, EDGE, reg, rod } from './base';
 import { BOTTLE } from './house';
+import { filed } from '../parts/worlds';
 
 // Medicine and study: what a healer, a surgeon, an alchemist and somebody on the trail of something have in the hand.
 
@@ -21,7 +22,7 @@ reg({
   label: 'Magnifying glass',
   about: 'A round lens 8 cm across in a brass ring on a turned handle, the lens above the thumb and facing +Z. `Examine` holds it up before the eye and looks through it.',
   kind: 'tool',
-  ages: ['historic', 'modern'],
+  ...filed('sail-modern'),
   channels: { handle: { label: 'Handle', color: '#4a3524', kind: 'plastic' }, trim: { label: 'Ring', color: '#c29a45', kind: 'metal' }, main: { ...GLASS, label: 'Lens' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -41,7 +42,7 @@ reg({
   label: 'Test tube',
   about: 'A glass tube 15 cm long with a round foot, in the fist by its middle, what is in it a mesh of its own (`testtube_glow`). `Examine` holds it up to the light.',
   kind: 'vessel',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   channels: { main: GLASS, glow: { label: 'What is in it', color: '#6fd06a', kind: 'glass' }, trim: { label: 'Stopper', color: '#b08a56', kind: 'plastic' } },
   grip: 'handle',
   build({ m, sk, worn }) {
@@ -58,7 +59,7 @@ reg({
   label: 'Flask',
   about: 'A cone of glass with a flat foot and a straight neck, held by the neck as the `bottle` is, its mouth 10 cm out past the thumb; what is in it a mesh of its own (`labflask_glow`). `Examine` (swirled against the light), `Swig`.',
   kind: 'vessel',
-  ages: ['historic', 'modern', 'scifi', 'wasteland'],
+  ...filed('renaissance-modern scifi wasteland'),
   channels: { main: GLASS, glow: { label: 'What is in it', color: '#4f8fd6', kind: 'glass' }, lines: { label: 'Marks', color: '#e9edf0' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -81,7 +82,7 @@ reg({
   label: 'Medicine bottle',
   about: 'A small brown bottle with a paper label and a stopper, round in the fist, its mouth 10 cm out past the thumb as the `bottle` has it. `Swig`, `Examine`.',
   kind: 'vessel',
-  ages: ['historic', 'modern', 'wasteland'],
+  ...filed('steam-modern wasteland'),
   channels: { main: { label: 'Glass', color: '#6a4424', kind: 'glass', opacity: 0.8 }, paint: { label: 'Label', color: '#e6dcc0' }, lines: { label: 'Writing', color: '#3a2a1c' }, trim: { label: 'Stopper', color: '#b08a56', kind: 'plastic' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -102,7 +103,7 @@ reg({
   label: 'Syringe',
   about: 'A glass barrel with a dose in it, a steel needle out past the thumb (its point 12 cm from the grip) and the plunger under the heel of the hand. `Inject` puts it into the other arm.',
   kind: 'tool',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   channels: { main: GLASS, glow: { label: 'Dose', color: '#e0c04a', kind: 'glass' }, trim: { label: 'Needle & plunger', color: '#b9c0c6', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, worn }) {
@@ -127,7 +128,7 @@ reg({
   label: 'Scalpel',
   about: 'A flat steel handle and a small blade with a curved belly, its edge to +Z, 17 cm from end to point. `Slice`.',
   kind: 'tool',
-  ages: ['historic', 'modern', 'scifi'],
+  ...filed('steam-modern scifi'),
   channels: { handle: { label: 'Handle', color: '#8d9399', kind: 'metal' }, blade: { label: 'Blade', color: '#d0d6da', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk }) {
@@ -165,7 +166,7 @@ reg({
   label: 'Bunch of herbs',
   about: 'Sprigs of a healing herb tied with a cord, the stems across the open hand and the leaves out past the fingers as the `flowers` lie. Dry and fewer as it wears. `Give`, `Take`.',
   kind: 'token',
-  ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
+  ...filed('prehistoric ancient medieval-steam wasteland'),
   channels: { leaf: { label: 'Leaves', color: '#6f8f4a', kind: 'felt' }, main: { label: 'Flower heads', color: '#b79ad0', kind: 'felt' }, trim: { label: 'Stems & cord', color: '#8a7447', kind: 'cloth' } },
   grip: 'item',
   build({ m, sk, worn }) {
@@ -190,7 +191,7 @@ reg({
   label: 'Hand mirror',
   about: 'An oval looking glass in a metal frame on a turned handle, the glass above the thumb and facing +Z (cracked once it has been dropped). `Examine` holds it up before the face.',
   kind: 'tool',
-  ages: ['ancient', 'historic', 'modern'],
+  ...filed('ancient medieval-modern'),
   channels: { handle: { label: 'Handle', color: '#6a3a4a', kind: 'plastic' }, trim: { label: 'Frame', color: '#c9a44a', kind: 'metal' }, main: { label: 'Glass', color: '#cfe0e6', kind: 'glass' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {

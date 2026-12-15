@@ -8,6 +8,7 @@ import { ITEM } from '../carry';
 import { keepAt } from './pockets';
 import { Ctx, registerPart } from './types';
 import { FRONT, topEase } from './util';
+import { filed } from './worlds';
 
 export const _p = new Vector3();
 export const _n = new Vector3();
@@ -146,6 +147,7 @@ export function slung(c: Ctx, depth: number, lift: number, angle: number, x = 0)
 registerPart({
   id: 'backpack',
   slot: 'back',
+  ...filed('modern scifi wasteland'),
   keeps: { packL: ITEM, packR: ITEM },
   label: 'Backpack',
   channels: {
@@ -294,6 +296,7 @@ registerPart({
 registerPart({
   id: 'quiver',
   slot: 'back',
+  ...filed('prehistoric ancient medieval renaissance'),
   label: 'Quiver',
   channels: {
     main: { label: 'Leather', color: '#6b4426', kind: 'leather' },
@@ -424,6 +427,7 @@ export function wing(c: Ctx, sgn: number, z0: number, k: number): void {
 registerPart({
   id: 'wings',
   slot: 'back',
+  ...filed('medieval-machine fantasy'),
   label: 'Wings',
   channels: { main: { label: 'Coverts', color: '#f3efe6' }, tips: { label: 'Flight feathers', color: '#d9d2c3' } },
   build(c) {
@@ -437,6 +441,7 @@ registerPart({
 registerPart({
   id: 'sword',
   slot: 'back',
+  ...filed('ancient medieval renaissance wasteland'),
   label: 'Sheathed sword',
   keeps: { backR: 'sword' },
   channels: {
@@ -512,6 +517,7 @@ registerPart({
 registerPart({
   id: 'shield',
   slot: 'back',
+  ...filed('ancient | medieval europe norse'),
   label: 'Round shield',
   channels: {
     main: { label: 'Face', color: '#2f4f7a' },

@@ -1,7 +1,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import { DEG, lerp, smoothstep, TAU } from '../core/math';
-import { themed } from './types';
+import { registerPart } from './types';
 import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skinAt, skirt, skirtLines, strokes, torsoEase, trouserLegs, TRUNK } from './util';
 import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, strapLine, torsoCover, vneck } from './tops';
 import { legLines, outer } from './bottoms';
@@ -14,8 +14,8 @@ import { fromFront, hairOffsetAt } from './hair';
 import { curve } from '../anim/pose';
 import { ball, box, facing, lathe } from '../core/prims';
 import { dome, gapOf, lineOf, meridian, overTop } from './hats';
+import { filed } from './worlds';
 
-const registerPart = themed('modern');
 
 /**
  * What is worn to play, to train and to fight by rules: kit that says which side somebody is on. The shorts, the
@@ -25,10 +25,10 @@ const registerPart = themed('modern');
 registerPart({
   id: 'tracktop',
   slot: 'top',
+  ...filed('modern scifi wasteland'),
   label: 'Track jacket',
   about: 'A zipped jersey jacket with a stand collar, a band of the second colour across the chest and two round each arm, ribbed at the hem and the wrists: a warm-up, a touchline, a walk to the shop.',
   walks: ['townsfolk', 'performer', 'traveller', 'rogue', 'labourer'],
-  themes: ['modern', 'scifi', 'wasteland'],
   tags: ['ease', 'sleeves'],
   channels: { main: { label: 'Jersey', color: '#27457a', kind: 'knit' }, stripe: { label: 'Bands', color: '#e9e6df', kind: 'knit' }, trim: { label: 'Ribbing', color: '#1d3359', kind: 'knit' }, zip: { label: 'Zip', color: '#c9ccd0', kind: 'metal' }, ink: INK },
   build(c) {
@@ -64,10 +64,10 @@ registerPart({
 registerPart({
   id: 'jersey',
   slot: 'top',
+  ...filed('modern scifi'),
   label: 'Team shirt',
   about: 'A short-sleeved football shirt in broad upright stripes of two colours, with a ribbed round collar and sleeve ends: a team, a terrace of supporters, a kick-about in the park.',
   walks: ['townsfolk', 'performer', 'labourer', 'traveller'],
-  themes: ['modern', 'scifi'],
   tags: ['ease', 'halfsleeves'],
   channels: { main: { label: 'Shirt', color: '#c2302c', kind: 'knit' }, stripe: { label: 'Stripes', color: '#f1efe8', kind: 'knit' }, trim: { label: 'Collar & sleeve ends', color: '#1f2328', kind: 'knit' }, ink: INK },
   build(c) {
@@ -96,10 +96,10 @@ registerPart({
 registerPart({
   id: 'gi',
   slot: 'top',
+  ...filed('steam machine eastasia | modern scifi'),
   label: 'Training jacket',
   about: 'A heavy cotton jacket for the mat: crossed left over right with a thick stitched lapel, short wide sleeves, a skirt to the top of the thigh, and a coloured belt knotted in front that says how far its wearer has come.',
   walks: ['performer', 'learned', 'townsfolk', 'guard'],
-  themes: ['historic', 'modern', 'scifi'],
   tags: ['outer', 'skirted', 'sleeves'],
   channels: { main: { label: 'Cotton', color: '#eeeade', kind: 'cloth' }, under: { label: 'Vest beneath', color: '#d9d4c4', kind: 'knit' }, belt: { label: 'Belt', color: '#23262b', kind: 'cloth' }, ink: INK },
   build(c) {
@@ -147,10 +147,10 @@ const giEnd = (c: Parameters<typeof seat>[0]) => c.t.legL.m('ankle', -0.09);
 registerPart({
   id: 'gipants',
   slot: 'bottom',
+  ...filed('steam machine eastasia | modern scifi'),
   label: 'Training trousers',
   about: 'Wide straight cotton trousers on a drawstring, ending above the ankle so nothing catches a foot, with a doubled patch over each knee: worn under the training jacket, or alone with bare feet.',
   walks: ['performer', 'learned', 'townsfolk', 'guard', 'labourer'],
-  themes: ['historic', 'modern', 'scifi'],
   tags: ['trousers'],
   channels: { main: { label: 'Cotton', color: '#eeeade', kind: 'cloth' }, ink: INK },
   build(c) {
@@ -176,10 +176,10 @@ registerPart({
 registerPart({
   id: 'singlet',
   slot: 'top',
+  ...filed('modern scifi'),
   label: 'Running vest',
   about: 'A light vest cut away from the shoulders, with a panel of a second colour down each side and a blank bib across the chest: a race, a training run, a hot day.',
   walks: ['performer', 'townsfolk', 'traveller'],
-  themes: ['modern', 'scifi'],
   tags: ['lowneck', 'fitted'],
   channels: { main: { label: 'Fabric', color: '#e8b23a', kind: 'knit' }, panel: { label: 'Side panels', color: '#27457a', kind: 'knit' }, trim: { label: 'Binding', color: '#1d3359' }, bib: { label: 'Bib', color: '#f1efe8', kind: 'cloth' }, ink: INK },
   build(c) {
@@ -206,10 +206,10 @@ const runEnd = (c: Parameters<typeof seat>[0]) => c.t.legL.m('hip', TRUNK + 0.05
 registerPart({
   id: 'runshorts',
   slot: 'bottom',
+  ...filed('modern scifi'),
   label: 'Running shorts',
   about: 'Very short light shorts, loose at the hem and cut up at the outside of each leg, bound in a second colour: a track, a road, a beach.',
   walks: ['performer', 'townsfolk', 'traveller'],
-  themes: ['modern', 'scifi'],
   tags: ['trousers', 'short'],
   channels: { main: { label: 'Fabric', color: '#27457a' }, trim: { label: 'Binding & waistband', color: '#e8b23a' }, ink: INK },
   build(c) {
@@ -233,10 +233,10 @@ registerPart({
 registerPart({
   id: 'hoopvest',
   slot: 'top',
+  ...filed('modern scifi'),
   label: 'Court vest',
   about: 'A loose sleeveless vest for the court, cut deep under the arms and long over the hips, with a broad band of a second colour across the chest, a stripe down each side and thick binding at the neck and the armholes: a team, a street game, a summer.',
   walks: ['performer', 'townsfolk', 'traveller', 'rogue'],
-  themes: ['modern', 'scifi'],
   tags: ['lowneck', 'ease'],
   channels: { main: { label: 'Mesh', color: '#7a2f8a', kind: 'knit' }, panel: { label: 'Chest band & side stripes', color: '#f1c232', kind: 'knit' }, trim: { label: 'Binding', color: '#f1efe8', kind: 'knit' }, ink: INK },
   build(c) {
@@ -263,10 +263,10 @@ const hoopEnd = (c: Parameters<typeof seat>[0]) => c.t.legL.m('knee', -0.035);
 registerPart({
   id: 'hoopshorts',
   slot: 'bottom',
+  ...filed('modern scifi'),
   label: 'Court shorts',
   about: 'Long baggy shorts to the top of the knee on a broad drawn waistband, a panel of a second colour down the outside of each leg and binding round the hems: under the court vest, or with a tee on a hot day.',
   walks: ['performer', 'townsfolk', 'traveller', 'rogue'],
-  themes: ['modern', 'scifi'],
   tags: ['trousers', 'short'],
   channels: { main: { label: 'Mesh', color: '#7a2f8a', kind: 'knit' }, panel: { label: 'Side panels', color: '#f1c232', kind: 'knit' }, trim: { label: 'Waistband & binding', color: '#f1efe8', kind: 'knit' }, ink: INK },
   build(c) {
@@ -293,10 +293,10 @@ const tightsEnd = (c: Parameters<typeof seat>[0]) => c.t.legL.m('ankle', -0.015)
 registerPart({
   id: 'tights',
   slot: 'bottom',
+  ...filed('steam machine europe | modern scifi'),
   label: 'Tights & trunks',
   about: 'Skin-tight tights to the ankle with short trunks of another colour over them and a broad belt: a strongman, a wrestler, an acrobat, somebody with a cape and a cause.',
   walks: ['performer', 'guard', 'rogue'],
-  themes: ['historic', 'modern', 'scifi'],
   tags: ['trousers'],
   channels: { main: { label: 'Trunks', color: '#7a2f3a', kind: 'knit' }, tights: { label: 'Tights', color: '#d9cfb8', kind: 'knit' }, band: { label: 'Belt', color: '#2a1c12', kind: 'leather' }, ink: INK },
   build(c) {
@@ -316,10 +316,10 @@ registerPart({
 registerPart({
   id: 'stockings',
   slot: 'bottom',
+  ...filed('steam machine europe | modern wasteland'),
   label: 'Striped stockings',
   about: 'Hooped stockings to the top of the leg under short gathered drawers with a ribbon at each hem: a witch under her ragged dress, a circus girl, a doll, a pirate\'s cabin boy.',
   walks: ['performer', 'rogue', 'townsfolk'],
-  themes: ['historic', 'modern', 'wasteland'],
   tags: ['trousers'],
   channels: { main: { label: 'Stockings', color: '#e2ddcf', kind: 'stripe' }, under: { label: 'Drawers', color: '#e9e3d4', kind: 'cloth' }, band: { label: 'Ribbons', color: '#7a2f3a', kind: 'cloth' }, ink: INK },
   build(c) {
@@ -348,6 +348,7 @@ const WETSUIT = {
 registerPart({
   id: 'wetsuit',
   slot: 'top',
+  ...filed('modern'),
   label: 'Wetsuit',
   about: 'The top of a full wetsuit, close as a skin: a chevron and the flanks in a second colour, the forearms too, a stand collar, and a zip down the spine with a long cord to pull it up by. A surfer, a diver, a lifeboat crew. Wear the wetsuit legs with it.',
   walks: ['performer', 'traveller', 'labourer'],
@@ -387,6 +388,7 @@ registerPart({
 registerPart({
   id: 'wetsuit',
   slot: 'bottom',
+  ...filed('modern'),
   label: 'Wetsuit legs',
   about: 'The legs of the wetsuit: close to the ankle, the colour of the flanks carried down the outside of the thigh, a ribbed pad over each knee and a seal at each ankle.',
   walks: ['performer', 'traveller', 'labourer'],
@@ -424,10 +426,10 @@ const cycleEnd = (c: Parameters<typeof seat>[0]) => c.t.legL.m('knee', -0.075);
 registerPart({
   id: 'cyclejersey',
   slot: 'top',
+  ...filed('modern scifi'),
   label: 'Cycling jersey',
   about: 'A skin-tight jersey with a short zipped collar, a zip down the whole front, dark panels down the sides, a band of colour across the chest, sleeves to just above the elbow that end in grippers, and three pockets across the small of the back. A road rider, a courier, a club run on a Sunday morning.',
   walks: ['traveller', 'performer', 'townsfolk'],
-  themes: ['modern', 'scifi'],
   tags: ['halfsleeves'],
   channels: { ...CYCLE, stripe: { label: 'Chest band', color: '#f1efe8', kind: 'knit' } },
   build(c) {
@@ -460,10 +462,10 @@ registerPart({
 registerPart({
   id: 'cycleshorts',
   slot: 'bottom',
+  ...filed('modern scifi'),
   label: 'Cycling shorts',
   about: 'Skin-tight shorts to just above the knee with a panel of another colour down the outside of each leg and a gripper band at each end: worn with the jersey, or under anything at all by whoever rides far.',
   walks: ['traveller', 'performer', 'townsfolk'],
-  themes: ['modern', 'scifi'],
   tags: ['trousers', 'short'],
   channels: { ...CYCLE, main: { ...CYCLE.main, color: '#1f2328' }, panel: { ...CYCLE.panel, color: '#c2302c' } },
   build(c) {
@@ -484,10 +486,10 @@ registerPart({
 registerPart({
   id: 'cyclehelmet',
   slot: 'hat',
+  ...filed('modern scifi'),
   label: 'Cycling helmet',
   about: 'A light helmet of five thick ribs that run from the brow to a point behind the head, open between them to let the air through, with a stripe round its rim and straps that meet under the chin.',
   walks: ['traveller', 'performer', 'townsfolk'],
-  themes: ['modern', 'scifi'],
   channels: { main: { label: 'Shell', color: '#f1efe8', kind: 'plastic' }, vent: { label: 'Vents & liner', color: '#1f2226', kind: 'plastic' }, trim: { label: 'Stripe', color: '#c2302c', kind: 'plastic' }, strap: { label: 'Straps', color: '#26272b', kind: 'cloth' } },
   hat: { hair: 'tuck', line: 0.72 },
   build(c) {
@@ -513,10 +515,10 @@ registerPart({
 registerPart({
   id: 'climbhelmet',
   slot: 'hat',
+  ...filed('modern scifi'),
   label: 'Climbing helmet',
   about: 'A climber\'s helmet: a smooth round shell that comes low behind, a rib over the crown, three vents a side, four clips for a head lamp and straps that fork round the ears to a buckle under the chin.',
   walks: ['traveller', 'labourer', 'performer'],
-  themes: ['modern', 'scifi'],
   channels: { main: { label: 'Shell', color: '#d9532c', kind: 'plastic' }, vent: { label: 'Vents & clips', color: '#1f2226', kind: 'plastic' }, strap: { label: 'Straps', color: '#26272b', kind: 'cloth' } },
   hat: { hair: 'tuck', line: 0.72 },
   build(c) {
@@ -540,10 +542,10 @@ registerPart({
 registerPart({
   id: 'climbharness',
   slot: 'harness',
+  ...filed('modern scifi wasteland'),
   label: 'Climbing harness',
   about: 'A sit harness of webbing: a padded belt high on the hips, a loop round each thigh, a belay loop in front that joins them, two gear loops with a pair of karabiners, and a chalk bag behind.',
   walks: ['traveller', 'labourer', 'performer'],
-  themes: ['modern', 'scifi', 'wasteland'],
   channels: { main: { label: 'Webbing', color: '#2f3a55' }, trim: { label: 'Belay & gear loops', color: '#d9532c' }, metal: { label: 'Buckles & karabiners', color: '#b9bec4', kind: 'metal' }, bag: { label: 'Chalk bag', color: '#6a4a8a' } },
   build(c) {
     const torso = c.t.torso, leg = c.t.legL, wg = waistGap(c), lg = legGap(c) + 0.001;
@@ -600,10 +602,10 @@ const skiSpec = (c: Parameters<typeof seat>[0]): B.BootSpec => ({
 registerPart({
   id: 'skiboots',
   slot: 'boots',
+  ...filed('modern scifi'),
   label: 'Ski boots',
   about: 'Hard plastic shells to the middle of the shin over a padded liner, shut with buckles across the foot and the cuff and a broad strap at the top, on a flat sole with a ledge at toe and heel for a binding; skiers, mountain troops, and the walk they give a body.',
   walks: ['traveller', 'performer', 'guard'],
-  themes: ['modern', 'scifi'],
   tags: ['tall'],
   channels: {
     main: { label: 'Shell', color: '#d8dade', kind: 'plastic' },
@@ -652,10 +654,10 @@ registerPart({
 registerPart({
   id: 'divemask',
   slot: 'glasses',
+  ...filed('modern scifi'),
   label: 'Diving mask',
   about: 'A diver\'s mask: two flat panes in a deep rubber skirt that covers the nose, a broad strap round the back of the head, and a snorkel up the left side from a mouthpiece that hangs by the jaw.',
   walks: ['traveller', 'labourer', 'performer'],
-  themes: ['modern', 'scifi'],
   channels: { main: { label: 'Skirt & strap', color: '#1d2126', kind: 'rubber' }, frame: { label: 'Frame', color: '#e0b33a', kind: 'plastic' }, lens: { label: 'Panes', color: '#9fd0dc', kind: 'glass', opacity: 0.3 }, snorkel: { label: 'Snorkel', color: '#e0b33a', kind: 'plastic' } },
   build(c) {
     const f = G.fit(c, { wrap: 10, tilt: 2, out: 0.008 });
@@ -705,10 +707,10 @@ const FINS: B.BootSpec = { off: 0.005, top: 0.03, sole: 0.006, margin: 0.002, to
 registerPart({
   id: 'fins',
   slot: 'boots',
+  ...filed('modern scifi'),
   label: 'Swim fins',
   about: 'A pair of rubber fins: a foot pocket closed over the toes and the heel, and a long stiff blade that widens to a square end, with a rail along each edge and two ribs down it (a corner bitten off one of a torn pair).',
   walks: ['traveller', 'labourer', 'performer'],
-  themes: ['modern', 'scifi'],
   channels: { main: { label: 'Foot pocket & rails', color: '#1d2126', kind: 'rubber' }, blade: { label: 'Blade', color: '#e0b33a', kind: 'rubber' } },
   build(c) {
     c.sides((side, sgn) => {

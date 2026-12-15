@@ -5,6 +5,7 @@ import { DEG, TAU } from '../core/math';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
 import { reg, rod } from './base';
 import { hung } from './house';
+import { filed } from '../parts/worlds';
 
 // What is carried on the road and to work: loads with a handle on top, which hang from the fist as a pail does
 // (`CarryHung`). Each is built standing, its foot at 0 and its length along the fist (the builder's z), and turned by `hung`.
@@ -20,7 +21,7 @@ reg({
   label: 'Suitcase',
   about: 'A leather suitcase with two straps and capped corners, 52 cm long, hung from the fist by the handle on its top: it hangs to +Z, 41 cm from the fist to its foot, its length along the fist. `CarryHung` (preferred).',
   kind: 'load',
-  ages: ['historic', 'modern', 'wasteland'],
+  ...filed('steam-modern wasteland'),
   channels: { main: { label: 'Case', color: '#7a5230', kind: 'leather' }, trim: { label: 'Straps & corners', color: '#4a3020', kind: 'leather' }, metal: { label: 'Buckles & locks', color: '#b79a54', kind: 'metal' }, handle: { label: 'Grip', color: '#3f2c20', kind: 'leather' } },
   grip: 'handle',
   thick: 0.025,
@@ -46,7 +47,7 @@ reg({
   label: 'Briefcase',
   about: 'A flat briefcase with a flap and two clasps, 42 cm long, hung from the fist by its handle: it hangs to +Z, 34 cm from the fist to its foot. `CarryHung` (preferred).',
   kind: 'load',
-  ages: ['modern', 'scifi'],
+  ...filed('modern scifi'),
   channels: { main: { label: 'Case', color: '#3a2a22', kind: 'leather' }, trim: { label: 'Flap & edging', color: '#241a15', kind: 'leather' }, metal: { label: 'Clasps', color: '#c2b280', kind: 'metal' }, handle: { label: 'Grip', color: '#241a15', kind: 'leather' } },
   grip: 'handle',
   thick: 0.025,
@@ -68,7 +69,7 @@ reg({
   label: 'Shopping bag',
   about: 'A paper bag with two cord handles, a loaf and some greens showing at its top: it hangs to +Z, 43 cm from the fist to its foot. What is in it is a mesh of its own (`shoppingbag_goods`). `CarryHung` (preferred).',
   kind: 'load',
-  ages: ['modern'],
+  ...filed('modern'),
   channels: { main: { label: 'Bag', color: '#c9a97a', kind: 'felt' }, trim: { label: 'Handles & fold', color: '#8a6a44', kind: 'felt' }, goods: { label: 'Shopping', color: '#7d9a45', kind: 'felt' } },
   grip: 'handle',
   hangs: true,
@@ -96,7 +97,7 @@ reg({
   label: 'Tote bag',
   about: 'A canvas tote with two webbing handles and a darker base, something printed on its side, slack and half full: it hangs to +Z, 50 cm from the fist to its foot. `CarryHung`.',
   kind: 'load',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Canvas', color: '#e6dfc8', kind: 'felt' }, trim: { label: 'Handles & base', color: '#2f4a6a', kind: 'felt' }, mark: { label: 'Print', color: '#c2352e', kind: 'felt' } },
   grip: 'handle',
   thick: [0.014, 0.026],
@@ -136,7 +137,7 @@ reg({
   label: 'Toolbox',
   about: 'A steel toolbox with a ridged lid and two latches, 44 cm long, hung from the fist by the bar over its lid: it hangs to +Z, 25 cm from the fist to its foot. `CarryHung` (preferred).',
   kind: 'load',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Box', color: '#a83a2c', kind: 'metal' }, trim: { label: 'Latches & edges', color: '#9aa0a4', kind: 'metal' }, handle: { label: 'Grip', color: '#2b2e33', kind: 'rubber' } },
   grip: 'handle',
   hangs: true,
@@ -158,7 +159,7 @@ reg({
   label: 'Fuel can',
   about: 'A pressed steel fuel can of 20 litres with a cross stamped in each side and a capped spout, hung from the fist by the bar on its top: it hangs to +Z, 49 cm from the fist to its foot. `CarryHung` (preferred).',
   kind: 'vessel',
-  ages: ['modern', 'wasteland', 'scifi'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Can', color: '#5a6642', kind: 'metal' }, trim: { label: 'Seam & cap', color: '#3d4630', kind: 'metal' }, handle: { label: 'Grip', color: '#3d4630', kind: 'metal' } },
   grip: 'handle',
   thick: 0.022,
@@ -187,7 +188,7 @@ reg({
   label: 'Fire extinguisher',
   about: 'A fire extinguisher: a steel bottle under a valve with a gauge, hung from the fist by the lever over its top (it hangs to +Z, 50 cm from the fist to its foot), a hose from the valve round to a horn that points out past the thumb, where the other hand takes it. `Spray`; `CarryHung`.',
   kind: 'tool',
-  ages: ['modern', 'scifi'],
+  ...filed('modern scifi'),
   channels: { main: { label: 'Bottle', color: '#b3262a', kind: 'metal' }, band: { label: 'Band', color: '#e6dcc4', kind: 'plastic' }, trim: { label: 'Valve & lever', color: '#8d9499', kind: 'metal' }, hose: { label: 'Hose & horn', color: '#1c1d20', kind: 'rubber' }, handle: { label: 'Grip', color: '#1c1d20', kind: 'plastic' } },
   grip: 'handle',
   thick: 0.022,
@@ -219,7 +220,7 @@ reg({
   label: 'Umbrella',
   about: 'An open umbrella: a crook handle in the fist, the shaft 80 cm out past the thumb to an eight-panelled canopy a metre across, on ribs and stretchers. `Umbrella` (preferred).',
   kind: 'tool',
-  ages: ['historic', 'modern'],
+  ...filed('sail-modern'),
   channels: { main: { label: 'Canopy', color: '#2b3038', kind: 'cloth' }, handle: { label: 'Handle', color: '#6e4a2a', kind: 'plastic' }, metal: { label: 'Shaft & ribs', color: '#9aa1a6', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -250,7 +251,7 @@ reg({
   label: 'Handbag',
   about: 'A lady\'s leather handbag with a flap, a clasp and two short handles, 28 cm long, hung from the fist: it hangs to +Z, 31 cm from the fist to its foot. `CarryHung` (preferred).',
   kind: 'load',
-  ages: ['modern', 'scifi'],
+  ...filed('modern scifi'),
   channels: { main: { label: 'Leather', color: '#7a2f3a', kind: 'leather' }, trim: { label: 'Flap & handles', color: '#5a212a', kind: 'leather' }, metal: { label: 'Clasp & rings', color: '#c9a03c', kind: 'metal' } },
   grip: 'handle',
   hangs: true,
@@ -276,7 +277,7 @@ reg({
   label: 'Air bottle',
   about: 'A spare bottle of breathing air: a steel cylinder 46 cm long with a valve, a gauge and a carrying handle along its side, hung from the fist: it hangs to +Z, lying along the fist, 21 cm from the fist to its underside. `CarryHung` (preferred).',
   kind: 'load',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Cylinder', color: '#d9a441', kind: 'metal' }, paint: { label: 'Shoulder band', color: '#e9e6df', kind: 'metal' }, metal: { label: 'Valve & handle', color: '#8d9499', kind: 'metal' }, handle: { label: 'Grip', color: '#2e3236', kind: 'plastic' }, glow: { label: 'Gauge', color: '#7be07a', kind: 'glow' } },
   grip: 'handle',
   hangs: true,

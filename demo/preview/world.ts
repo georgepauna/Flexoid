@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { BoneName, ClipMark, ClipName, CLIP_INFO, Locomotion, Solid } from '../../src';
 import type { Actor } from './actor';
 import type { App, View } from './app';
-import { presetItem, randomise, stepPreset } from './lists';
+import { filterLabel, filterMenu, randomise } from './filter';
+import { presetItem, stepPreset } from './lists';
 import { floorLabel, gridFloor, SKY } from './stage';
 import { Ledges, Load, Tower } from './climb';
 import { Doing } from './doing';
@@ -511,7 +512,8 @@ export class World implements View {
       title: 'World',
       items: [
         presetItem(a),
-        { kind: 'do', label: 'Random outfit', run: () => randomise(a) },
+        { kind: 'do', label: 'Random', value: filterLabel(), run: () => randomise(a) },
+        { kind: 'sub', label: 'Random from', value: filterLabel(), menu: () => filterMenu(a, () => app.changed()) },
         { kind: 'toggle', label: 'Show forces', on: this.show, flip: () => ((this.show = !this.show), app.changed()) },
         { kind: 'toggle', label: 'Other flexoids', on: this.others.on, flip: () => (this.others.set(!this.others.on), app.changed()) },
         { kind: 'toggle', label: 'Show room', on: this.others.room, flip: () => ((this.others.room = !this.others.room), app.changed()) },

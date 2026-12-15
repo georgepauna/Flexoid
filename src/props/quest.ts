@@ -7,6 +7,7 @@ import { collar } from './field';
 import { bound } from './arms';
 import { BOTTLE, hung } from './house';
 import { grip } from './road';
+import { filed } from '../parts/worlds';
 
 // What an adventure asks for that a house and a farm do not: a mage's things, a healer's, a purse, a stone to throw.
 
@@ -15,7 +16,7 @@ reg({
   label: 'Wand',
   about: 'A wand of turned wood 34 cm long with a bound grip and a small stone set at its tip, 27 cm out past the thumb. `WandCast`.',
   kind: 'tool',
-  ages: ['historic'],
+  ...filed('medieval-machine fantasy'),
   channels: { main: { label: 'Wood', color: '#5a3a24', kind: 'plastic' }, grip: { label: 'Binding', color: '#2e2018', kind: 'leather' }, trim: { label: 'Rings', color: '#c9a44a', kind: 'metal' }, glow: { label: 'Stone', color: '#7fd6ff', kind: 'glass' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -36,7 +37,7 @@ reg({
   label: 'Wizard\'s staff',
   about: 'A gnarled staff 1.75 m long, held a little over half-way up, its head a claw of root round a crystal 85 cm above the fist. `HoldTorch` holds it up as a light; `SpearThrust` fights with it.',
   kind: 'tool',
-  ages: ['historic'],
+  ...filed('medieval renaissance fantasy'),
   channels: { main: { label: 'Wood', color: '#6b4a2c', kind: 'plastic' }, grip: { label: 'Binding', color: '#3a2a1e', kind: 'leather' }, trim: { label: 'Shoe', color: '#6f767c', kind: 'metal' }, glow: { label: 'Crystal', color: '#7fd6ff', kind: 'glass' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -59,7 +60,7 @@ reg({
   label: 'Spell book',
   about: 'A thick old book bound in dark leather with metal corners and a clasp, open on the left hand as the `book` is: its spine on the palm, its pages to +Z, a drawn circle on one and close writing on the other. `Read` (preferred).',
   kind: 'writing',
-  ages: ['historic'],
+  ...filed('medieval renaissance fantasy'),
   channels: { main: { label: 'Cover', color: '#3a2440', kind: 'leather' }, paper: { label: 'Pages', color: '#e6dcc0' }, lines: { label: 'Writing & signs', color: '#5a2b20', kind: 'felt' }, trim: { label: 'Corners & clasp', color: '#b8923f', kind: 'metal' } },
   grip: 'item',
   build({ m, sk, hand, worn }) {
@@ -87,7 +88,7 @@ reg({
   label: 'Potion flask',
   about: 'A round-bellied glass flask with a short neck and a cork, held by the neck as the `bottle` is: its mouth 10 cm out past the thumb, what is in it a mesh of its own (`potion_glow`). `Swig` (preferred).',
   kind: 'vessel',
-  ages: ['historic'],
+  ...filed('medieval renaissance fantasy'),
   channels: { main: { label: 'Glass', color: '#bfd6d0', kind: 'glass', opacity: 0.45 }, glow: { label: 'Potion', color: '#c0392b', kind: 'glass' }, trim: { label: 'Cork & cord', color: '#b08a56', kind: 'plastic' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -119,7 +120,7 @@ reg({
   label: 'Grenade',
   about: 'A grooved iron hand grenade with a lever down its side and a ring through its pin, held round in the fingers as the `ball` is. `Throw` (preferred).',
   kind: 'weapon',
-  ages: ['modern', 'wasteland', 'scifi'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Body', color: '#4a5340', kind: 'metal' }, trim: { label: 'Fuse & lever', color: '#8d9499', kind: 'metal' }, ring: { label: 'Pin ring', color: '#c9c2a8', kind: 'metal' } },
   grip: 'item',
   build({ m, sk, worn }) {
@@ -138,7 +139,7 @@ reg({
   label: 'Revolver',
   about: 'A six-shot revolver with a wooden grip: the grip in the fist, the cylinder over the trigger and the barrel out ahead of the knuckles (+Z), its muzzle where the `pistol` has its own. `AimPistol`, `FirePistol` (preferred).',
   kind: 'weapon',
-  ages: ['historic', 'modern', 'wasteland'],
+  ...filed('steam-modern wasteland'),
   channels: { main: { label: 'Barrel & cylinder', color: '#3a3d42', kind: 'metal' }, frame: { label: 'Frame', color: '#50545a', kind: 'metal' }, grip: { label: 'Grip', color: '#6b452a', kind: 'plastic' } },
   grip: 'handle',
   thick: [0.026, 0.044],
@@ -165,7 +166,7 @@ reg({
   label: 'Kite shield',
   about: 'A long shield of planks faced with painted hide, round at the top and drawn down to a point, 1 m high: held by the bar behind its upper half, the board before the back of the hand (+Z), a cross painted on it. `ShieldGuard`, `ShieldBlock`.',
   kind: 'weapon',
-  ages: ['historic'],
+  ...filed('medieval europe norse'),
   channels: { main: { label: 'Field', color: '#2f4a7a', kind: 'leather' }, paint: { label: 'Charge', color: '#e6e1d2', kind: 'plastic' }, trim: { label: 'Rim', color: '#8d9499', kind: 'metal' }, metal: { label: 'Boss & bar', color: '#8d9499', kind: 'metal' }, handle: { label: 'Grip', color: '#4a2f22', kind: 'leather' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -192,7 +193,7 @@ reg({
   label: 'First aid kit',
   about: 'A hard case with a cross on both faces and two catches, 30 cm long, hung from the fist by the handle on its top: it hangs to +Z, 27 cm from the fist to its foot. `CarryHung` (preferred).',
   kind: 'load',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Case', color: '#c9cfd2', kind: 'plastic' }, paint: { label: 'Cross', color: '#c0392b', kind: 'plastic' }, metal: { label: 'Catches', color: '#8d9499', kind: 'metal' }, handle: { label: 'Grip', color: '#2e3236', kind: 'plastic' } },
   grip: 'handle',
   thick: 0.025,
@@ -218,7 +219,7 @@ reg({
   label: 'Coin purse',
   about: 'A small leather purse drawn shut with a cord, heavy with coin: it lies on the open fingers, its neck up. `Give`, `Take` (preferred).',
   kind: 'token',
-  ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
+  ...filed('prehistoric ancient medieval-steam wasteland'),
   channels: { main: { label: 'Leather', color: '#6b452a', kind: 'leather' }, trim: { label: 'Cord', color: '#c9a86a', kind: 'straw' } },
   grip: 'item',
   wide: true,
@@ -236,7 +237,7 @@ reg({
   label: 'Banner',
   about: 'A standard on a pole 2.2 m long with a spear point: a cloth of two colours hangs from a cross bar, its lower edge cut in three tails. The fist has the pole 70 cm above its foot, and holds it up before the shoulder. `HoldTorch` (preferred).',
   kind: 'tool',
-  ages: ['ancient', 'historic', 'wasteland'],
+  ...filed('ancient medieval-steam wasteland'),
   channels: { handle: { label: 'Pole', color: '#6e4a2a', kind: 'plastic' }, main: { label: 'Field', color: '#a3262a', kind: 'cloth' }, paint: { label: 'Stripe', color: '#e3c65a', kind: 'cloth' }, trim: { label: 'Point & fittings', color: '#b8923f', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -271,7 +272,7 @@ reg({
   label: 'Binoculars',
   about: 'Field glasses of the old stepped kind: two wide barrels 11 cm apart with the big glasses at their far ends, the eyepieces set in towards each other, a bridge with a focus wheel between. The right fist is round the right barrel, the eyepieces 7 cm out past the thumb (+Y), the other barrel at +X and the bridge on the side of -Z, which is up when they are level. `Binoculars` brings them to the eyes in both hands.',
   kind: 'tool',
-  ages: ['historic', 'modern', 'scifi', 'wasteland'],
+  ...filed('steam-modern scifi wasteland'),
   channels: { main: { label: 'Body', color: '#2b2e33', kind: 'metal' }, wrap: { label: 'Grips', color: '#3a2a1e', kind: 'leather' }, trim: { label: 'Rings & wheel', color: '#8d9399', kind: 'metal' }, glass: { label: 'Glass', color: '#9fd0da', kind: 'glass' } },
   grip: 'handle',
   wide: true,
@@ -302,7 +303,7 @@ reg({
   label: 'Compass',
   about: 'A brass pocket compass 6 cm across with its lid stood open, a needle over a marked card under the glass: it lies flat on the open palm, its face up. `ReadCompass` turns the body until the needle sits.',
   kind: 'tool',
-  ages: ['historic', 'modern', 'wasteland'],
+  ...filed('renaissance-modern wasteland'),
   channels: { main: { label: 'Case', color: '#b98a35', kind: 'metal' }, face: { label: 'Card', color: '#ece4cf' }, lines: { label: 'Marks', color: '#1d1a17' }, needle: { label: 'Needle', color: '#b8322a', kind: 'metal' }, glass: { label: 'Glass', color: '#cfe0e0', kind: 'glass', opacity: 0.3 } },
   grip: 'item',
   build({ m, sk, worn }) {
@@ -327,7 +328,7 @@ reg({
   label: 'Holy symbol',
   about: 'A rayed disc of brass on a short handle, a stone at its middle, its face to +Z and 13 cm out past the thumb: held up before a congregation, a grave or something that should not be there. `HoldTorch`.',
   kind: 'token',
-  ages: ['ancient', 'historic'],
+  ...filed('ancient medieval renaissance'),
   channels: { main: { label: 'Brass', color: '#c9a44a', kind: 'metal' }, handle: { label: 'Handle', color: '#4a2f22', kind: 'leather' }, glow: { label: 'Stone', color: '#ffe9a0', kind: 'glass' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -375,7 +376,7 @@ reg({
   label: 'Chalice',
   about: 'A wide cup of gilt metal on a knopped stem and a broad foot, four stones round the knop, held round its cup as the `goblet` is, its mouth up at the same height: an altar, a high table, a prize. `Drink`.',
   kind: 'vessel',
-  ages: ['ancient', 'historic'],
+  ...filed('ancient medieval-sail'),
   channels: { main: { label: 'Chalice', color: '#d4b04a', kind: 'metal' }, rim: { label: 'Bands', color: '#8f6f24', kind: 'metal' }, glow: { label: 'Stones', color: '#b8203a', kind: 'glass' }, drink: { label: 'Drink', color: '#5a1626', kind: 'plastic' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -395,7 +396,7 @@ reg({
   label: 'Sceptre',
   about: 'A rod of office 60 cm long: a turned shaft with three bands, a pommel under the fist, and a great stone at its head in four claws under a bud of metal, 44 cm out past the thumb. `HoldTorch`.',
   kind: 'token',
-  ages: ['ancient', 'historic'],
+  ...filed('ancient medieval-sail'),
   channels: { main: { label: 'Shaft & claws', color: '#d4b04a', kind: 'metal' }, grip: { label: 'Grip', color: '#5a1626', kind: 'cloth' }, glow: { label: 'Stone', color: '#3a6fd8', kind: 'glass' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -452,7 +453,7 @@ reg({
   label: 'Crystal ball',
   about: 'A ball of clear crystal 9 cm across in a low brass ring with three feet, on the open hand: a fortune teller\'s table, a wizard\'s shelf, the thing the thieves came for. `Give`, `Take`.',
   kind: 'token',
-  ages: ['ancient', 'historic'],
+  ...filed('ancient medieval-machine'),
   channels: { main: { label: 'Crystal', color: '#a9d6ea', kind: 'glass' }, trim: { label: 'Ring & feet', color: '#b8923f', kind: 'metal' }, glow: { label: 'What is in it', color: '#f2f6ff', kind: 'glow' } },
   grip: 'item',
   build({ m, sk, worn }) {
@@ -472,7 +473,7 @@ reg({
   label: 'Handcuffs',
   about: 'A pair of steel handcuffs lying on the open hand: two rings, each with its lock, joined by three links of chain. `Cuff` (preferred), `Give`, `Take`.',
   kind: 'tool',
-  ages: ['modern', 'scifi'],
+  ...filed('modern scifi'),
   channels: { main: { label: 'Steel', color: '#aab0b6', kind: 'metal' }, trim: { label: 'Locks', color: '#5d6166', kind: 'metal' } },
   grip: 'item',
   build({ m, sk, worn }) {
@@ -516,7 +517,7 @@ reg({
   label: 'Pocket watch',
   about: 'A watch in a round gilt case on the open hand, its white dial up with two black hands, the winding crown and its ring towards the fingers and a few links of chain trailing to the wrist (the glass gone and one hand left when old). `Give`, `Take`.',
   kind: 'device',
-  ages: ['historic', 'modern', 'wasteland'],
+  ...filed('sail-modern wasteland'),
   channels: { main: { label: 'Case & chain', color: '#c9a44a', kind: 'metal' }, trim: { label: 'Dial', color: '#f1ece0', kind: 'plastic' }, hands: { label: 'Hands', color: '#1d1b1a', kind: 'metal' } },
   grip: 'item',
   build({ m, sk, worn }) {
@@ -559,7 +560,7 @@ reg({
   label: 'Badge and papers',
   about: 'A leather wallet open on the hand: a metal shield with a boss in its upper half, a card with a few lines on it in the lower (the card gone when old). Shown at a door, a gate, a cordon. `Give`, `Take`.',
   kind: 'token',
-  ages: ['modern', 'scifi', 'wasteland', 'historic'],
+  ...filed('steam-modern scifi wasteland'),
   channels: { main: { label: 'Wallet', color: '#2a2320', kind: 'leather' }, metal: { label: 'Shield', color: '#c9a44a', kind: 'metal' }, trim: { label: 'Card', color: '#e9e4d6', kind: 'plastic' }, ink: { label: 'Print', color: '#2f3a52', kind: 'plastic' } },
   grip: 'item',
   build({ m, sk, worn }) {
@@ -603,7 +604,7 @@ reg({
   label: 'Signal horn',
   about: 'A horn to blow: the fist round it below the mouthpiece, which is 9 cm out past the thumb, the horn running on through the hand and curving up to a wide mouth bound with a metal ring (the ring gone and the mouth chipped when old). `BlowHorn`.',
   kind: 'tool',
-  ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
+  ...filed('prehistoric ancient medieval-steam wasteland'),
   channels: { main: { label: 'Horn', color: '#cdbf9c', kind: 'plastic' }, trim: { label: 'Mouthpiece & rings', color: '#b8923f', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -638,7 +639,7 @@ reg({
   label: 'Hand drum',
   about: 'A shallow drum on a short handle for the left fist: a hoop 28 cm across and 6 cm deep standing above the fist (+Y), a skin laced over it and painted with a ring, its face to the grip\'s -X, which is towards the palm of a left hand, where the right hand beats it (the skin split when old). `Drum`.',
   kind: 'toy',
-  ages: ['prehistoric', 'ancient', 'historic', 'wasteland'],
+  ...filed('prehistoric ancient medieval-steam wasteland'),
   channels: { main: { label: 'Hoop & handle', color: '#7a4e2c', kind: 'plastic' }, skin: { label: 'Skin', color: '#e2d3ad', kind: 'leather' }, trim: { label: 'Lacing & paint', color: '#9a3324', kind: 'leather' } },
   grip: 'handle',
   wide: true,
@@ -668,7 +669,7 @@ reg({
   label: 'Hand scales',
   about: 'A merchant\'s balance to hold up: a stirrup in the fist, a beam 22 cm long under it and a shallow pan hung by three chains from each end, the pans 27 cm below the fist at the grip\'s +X and -X (a chain broken and its pan tipped when old). `Weigh`.',
   kind: 'tool',
-  ages: ['ancient', 'historic', 'wasteland'],
+  ...filed('ancient medieval-steam wasteland'),
   channels: { main: { label: 'Beam & pans', color: '#b8923f', kind: 'metal' }, trim: { label: 'Chains', color: '#6e5a2e', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, worn }) {
@@ -692,7 +693,7 @@ reg({
   label: 'Folding fan',
   about: 'A folding fan held open: eleven thin sticks from a rivet at the top of the fist, and a paper leaf with a painted band spread over them in a wide arc 23 cm high, flat in the plane of the grip\'s +Y and +Z with its face to +X (a stick gone and the leaf torn away at one side when old). `FanSelf`.',
   kind: 'tool',
-  ages: ['ancient', 'historic', 'modern'],
+  ...filed('ancient medieval-modern'),
   channels: { main: { label: 'Sticks', color: '#3a2a1e', kind: 'plastic' }, leaf: { label: 'Leaf', color: '#e9dfc6', kind: 'cloth' }, trim: { label: 'Painted band', color: '#b33a32', kind: 'cloth' } },
   grip: 'handle',
   build({ m, sk, worn }) {
@@ -726,7 +727,7 @@ reg({
   label: 'Fiddle',
   about: 'A fiddle of four strings, 55 cm from scroll to tail: the left fist round its neck, the scroll and pegs out past the thumb (+Y), the waisted body down past the little finger with its end 42 cm away under the jaw, the belly and the strings to the knuckles (+Z) (a string gone when old). `Fiddle`, with the `fiddlebow`.',
   kind: 'tool',
-  ages: ['historic', 'modern'],
+  ...filed('renaissance-modern'),
   channels: { main: { label: 'Body & neck', color: '#7a4526', kind: 'plastic' }, top: { label: 'Belly & bridge', color: '#b9783c', kind: 'plastic' }, trim: { label: 'Fingerboard & pegs', color: '#241a16', kind: 'plastic' }, string: { label: 'Strings', color: '#d9d4c4', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -767,7 +768,7 @@ reg({
   label: 'Lute',
   about: 'A lute played: the left fist round its neck, the pegbox cranked back past the thumb (+Y), the ribbed bowl down past the little finger with its end 60 cm away, the soundboard with its rose and the six strings to the knuckles (+Z) (a string gone when old). Held across the belly, the other hand on the strings 42 cm down from the fist. `PlayLute`.',
   kind: 'tool',
-  ages: ['historic'],
+  ...filed('medieval-sail'),
   channels: { main: { label: 'Bowl', color: '#7a4a26', kind: 'plastic' }, top: { label: 'Soundboard', color: '#e0c48a', kind: 'plastic' }, trim: { label: 'Neck, pegs & bridge', color: '#2e2219', kind: 'plastic' }, string: { label: 'Strings', color: '#efe9d6', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -798,7 +799,7 @@ reg({
   label: 'Guitar',
   about: 'An acoustic guitar played: the left fist round its neck, the head and its six pegs past the thumb (+Y), the waisted body down past the little finger with its end 62 cm away, the top with its sound hole and the strings to the knuckles (+Z) (a string gone and the top scratched when old). Held across the belly as the `lute` is, the other hand on the strings 42 cm down from the fist. `PlayLute`.',
   kind: 'tool',
-  ages: ['modern', 'wasteland'],
+  ...filed('modern wasteland'),
   channels: { main: { label: 'Sides & neck', color: '#6a3b22', kind: 'plastic' }, top: { label: 'Top', color: '#d9a55c', kind: 'plastic' }, trim: { label: 'Fingerboard, bridge & guard', color: '#221a17', kind: 'plastic' }, metal: { label: 'Pegs & frets', color: '#c9ccd0', kind: 'metal' }, string: { label: 'Strings', color: '#e9e4d2', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -831,7 +832,7 @@ reg({
   label: 'Fiddle bow',
   about: 'The bow of a fiddle: a thin stick 66 cm long with the fist on its frog, the stick 60 cm out past the thumb (+Y) to a small head, and a ribbon of hair 1.6 cm off it to the palm side (+X), which is what lies on the strings. `Fiddle`.',
   kind: 'tool',
-  ages: ['historic', 'modern'],
+  ...filed('renaissance-modern'),
   channels: { main: { label: 'Stick', color: '#5a2f1c', kind: 'plastic' }, trim: { label: 'Frog & head', color: '#1e1814', kind: 'plastic' }, hair: { label: 'Hair', color: '#e6dfc8', kind: 'cloth' } },
   grip: 'handle',
   build({ m, sk, worn }) {
@@ -852,7 +853,7 @@ reg({
   label: 'Whistle',
   about: 'A pea whistle of plated brass on a cord: its barrel in the fist, the window on top, the flat mouthpiece 5 cm out past the thumb, the cord in a loop under the hand (a short frayed end on a torn one). `BlowWhistle`.',
   kind: 'tool',
-  ages: ['historic', 'modern', 'wasteland'],
+  ...filed('steam-modern wasteland'),
   channels: { main: { label: 'Whistle', color: '#c9ced3', kind: 'metal' }, dark: { label: 'Window', color: '#17130f', kind: 'plastic' }, trim: { label: 'Cord', color: '#b8402e', kind: 'straw' } },
   grip: 'handle',
   build({ m, sk, worn }) {
@@ -875,7 +876,7 @@ reg({
   label: 'Tobacco pipe',
   about: 'A briar pipe to smoke, 22 cm long: the fist on its stem, the bowl under the little finger and open to the knuckles (+Z) with an ember in it, the stem out past the thumb to a dark mouthpiece 12.5 cm away (cold, and its rim chipped, when old). `Smoke`.',
   kind: 'token',
-  ages: ['historic', 'modern'],
+  ...filed('sail-modern'),
   channels: { main: { label: 'Bowl & stem', color: '#6a3a22', kind: 'plastic' }, trim: { label: 'Mouthpiece', color: '#17130f', kind: 'plastic' }, glow: { label: 'Ember', color: '#ff8a3a', kind: 'glass' } },
   grip: 'handle',
   build({ m, sk, worn }) {
@@ -892,7 +893,7 @@ reg({
   label: 'Conductor\'s baton',
   about: 'A conductor\'s baton: a thin white stick with a cork grip in the fist, its tip 32 cm out past the thumb (bent when old). `Conduct`.',
   kind: 'tool',
-  ages: ['historic', 'modern'],
+  ...filed('steam-modern'),
   channels: { main: { label: 'Stick', color: '#efeadc', kind: 'plastic' }, grip: { label: 'Cork grip', color: '#b98b5a', kind: 'plastic' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
@@ -907,7 +908,7 @@ reg({
   label: 'Prayer beads',
   about: 'A string of prayer beads over the fingers of the fist: a loop of wooden beads that hangs to +Z, 23 cm from the fist to a larger bead and a tassel under it (a few beads gone from a worn string, the tassel from a torn one). `TellBeads`.',
   kind: 'tool',
-  ages: ['ancient', 'historic', 'modern', 'wasteland'],
+  ...filed('ancient medieval-modern wasteland'),
   channels: { main: { label: 'Beads', color: '#6e4a2a', kind: 'plastic' }, trim: { label: 'Great bead', color: '#b08d4a', kind: 'metal' }, cord: { label: 'Cord & tassel', color: '#8a2f2a', kind: 'cloth' } },
   grip: 'handle',
   hangs: true,
@@ -983,7 +984,7 @@ reg({
   label: 'Power cell',
   about: 'A power cell as long as a hand and as thick as a wrist, lying across the open palm: a ribbed casing between two metal caps, a contact stud on one and a strip of light down its side that says what is left in it (dark on a spent one). `Give`, `Take`.',
   kind: 'device',
-  ages: ['modern', 'scifi', 'wasteland'],
+  ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Casing', color: '#2f3a44', kind: 'plastic' }, trim: { label: 'Caps & stud', color: '#b9bdc4', kind: 'metal' }, glow: { label: 'Charge', color: '#7dffb0', kind: 'glow' }, warn: { label: 'Band', color: '#e0a020', kind: 'plastic' } },
   grip: 'item',
   wide: true,
@@ -1005,7 +1006,7 @@ reg({
   label: 'Tinderbox',
   about: 'A round tin 7 cm across on the open hand, its lid on, a ring to lift it by and a dent or two: char cloth, a flint and a steel inside, and a fire wherever its owner stops (the lid gone from an old one, and the tinder showing). `Give`, `Take`.',
   kind: 'tool',
-  ages: ['ancient', 'historic', 'wasteland'],
+  ...filed('ancient medieval-steam wasteland'),
   channels: { main: { label: 'Tin', color: '#8a8f94', kind: 'metal' }, trim: { label: 'Lid ring & rim', color: '#b08d45', kind: 'metal' }, tinder: { label: 'Tinder', color: '#2a2420', kind: 'felt' } },
   grip: 'item',
   build({ m, sk, worn }) {
