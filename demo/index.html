@@ -33,6 +33,7 @@
         <summary><span id="export-sum"></span></summary>
         <div class="chips" id="export-groups" role="group" aria-label="Animation groups in the downloaded file"></div>
       </details>
+      <div class="cast" id="cast"></div>
     </div>
     <nav class="tabs" id="tabs" role="tablist" aria-label="Sections"></nav>
     <div class="scroll" id="content"></div>
@@ -48,6 +49,32 @@
       <button type="button" class="btn" id="json-copy">Copy</button>
       <button type="button" class="btn primary" id="json-apply">Apply</button>
       <button type="submit" class="btn" id="json-close">Close</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="cast-open" aria-labelledby="cast-open-title">
+  <form method="dialog">
+    <h2 id="cast-open-title">Open a cast</h2>
+    <p>A cast is a file of named people: <code>{ "people": [ { "name", "preset", "mood", "with" } ] }</code>, or a name for every whole config. It stays in this browser; nothing is sent anywhere.</p>
+    <label class="btn file">Choose a file…<input type="file" id="cast-file" accept=".json,application/json" class="sr"></label>
+    <textarea id="cast-paste" spellcheck="false" aria-label="Cast JSON" placeholder="…or paste the file's text here"></textarea>
+    <p class="error" id="cast-open-error" role="alert"></p>
+    <div class="row two">
+      <button type="button" class="btn primary" id="cast-open-go">Open</button>
+      <button type="submit" class="btn">Cancel</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="cast-export" aria-labelledby="cast-export-title">
+  <form method="dialog">
+    <h2 id="cast-export-title">Export the cast</h2>
+    <p id="cast-export-sum"></p>
+    <textarea id="cast-export-text" spellcheck="false" readonly aria-label="The cast file"></textarea>
+    <p class="error" id="cast-export-error" role="alert"></p>
+    <div class="row">
+      <button type="button" class="btn" id="cast-export-copy">Copy</button>
+      <button type="button" class="btn primary" id="cast-export-save">Download</button>
+      <button type="submit" class="btn">Close</button>
     </div>
   </form>
 </dialog>

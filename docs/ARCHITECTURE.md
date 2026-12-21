@@ -81,7 +81,7 @@ FlexoidConfig ──► age, build, frame ──► body sliders ──► Rig (
 | `src/handling.ts` | how a thing says it is handled (`handled`, `Handling`: grasps by spots for the thumb and the fingers or by a handle, the point it is eaten or drunk from, its base, whether it is carried level, its weight, its box, the ways it lies, named spots, its seats; `spot`, `weightOf`), the pads of a rig's own hand at a curl (`handPads`, `handOpen`), where the hand has to be for the pads to lie on the spots (`gripOn`, `bestGrip`), and how the thing is turned for a carry, a mouth or a table (`thingTurn`, `handOn`); `Flexoid.hold` sets a thing in the hand by a `Grip`, `world/perform.ts` does the rest |
 | `src/expression.ts` | the moving face: the shapes over the head grid (`headShapes`) and the eyes' own (`eyeShapes`), laid on the meshes with what rides the jaw and the lips (`shapeFace`), the named expressions (`EXPRESSIONS`), what a clip asks of the face (`FaceTrack`, `faceAt`), and `Expression`, which wears all that, looks about, blinks and talks, on a Flexoid or on a loaded file |
 | `src/export.ts`, `src/node.ts` | GLB/glTF export; shims that make it work in Node |
-| `demo/` | the Workshop (`main.ts`), the contact-sheet page (`sheet.ts`) and the plain props it puts in hands (`props.ts`) |
+| `demo/` | the Workshop (`main.ts`, and `castfile.ts` for the cast files it tunes), the contact-sheet page (`sheet.ts`) and the plain props it puts in hands (`props.ts`) |
 
 ## The rig
 

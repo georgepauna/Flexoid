@@ -61,6 +61,7 @@ import {
   WALKS,
   InkRenderer,
 } from '../src';
+import { CastFile, CastKept, CastPerson, castConfig, changed as tuned, keepCast, keptCast, readCast, sayer, writeCast } from './castfile';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { class?: string } = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] => {
@@ -71,6 +72,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
   e.append(...kids);
   return e;
 };
+const plain = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const hot = (window as any).claude?.hot;
 const STORE = 'flexoid-workshop-2';
@@ -88,6 +90,10 @@ interface Saved {
   build?: number | null;
   /** The face acts what the clips ask, blinks and looks about. */
   face?: boolean;
+  /** Head and shoulders, in place of the whole figure. */
+  bust?: boolean;
+  /** A cast open to be tuned, with whoever was. */
+  cast?: CastKept;
 }
 function load(): Saved {
   try {
@@ -117,6 +123,20 @@ function start(resumed: Saved): void {
   let alive = saved.face ?? true;
   let held: FaceName | null = null;
   let watch = false;
+  // a cast open to be tuned (demo/castfile.ts): its people, and who of them is on the stage
+  let cast: CastFile | null = null;
+  let who: CastPerson | null = null;
+  if (saved.cast) {
+    try {
+      ({ cast, at: who } = keptCast(saved.cast, PRESETS));
+      if (!who?.now) who = null;
+    } catch {
+      /* a cast that no longer reads is let go */
+    }
+  }
+  const faceOf = (mood: string | null | undefined): FaceName | null => (mood && (FACE_NAMES as readonly string[]).includes(mood) ? (mood as FaceName) : null);
+  held = faceOf(who?.now?.mood);
+  let bust = saved.bust ?? false;
   const setFace = (f: Flexoid): void => {
     const e = f.expression;
     e.acting = e.blinking = e.wandering = alive;
@@ -134,19 +154,28 @@ function start(resumed: Saved): void {
   let twin: Flexoid | null = null;
   let twinConfig = '';
 
+  // whoever of a cast is on the stage is the character as it is now
+  const stash = (): void => {
+    if (who?.now) who.now.config = plain(flex.toJSON());
+  };
+  const state = (): Saved => {
+    stash();
+    return { config: flex.toJSON(), anim, tab, spin, ink: inked, world, walk, build: level, face: alive, bust, ...(cast ? { cast: keepCast(cast, who) } : {}) };
+  };
   let saveTimer = 0;
   const persist = () => {
     refine();
     clearTimeout(saveTimer);
     saveTimer = window.setTimeout(() => {
       try {
-        localStorage.setItem(STORE, JSON.stringify({ config: flex.toJSON(), anim, tab, spin, ink: inked, world, walk, build: level, face: alive }));
+        localStorage.setItem(STORE, JSON.stringify(state()));
       } catch {
         /* storage is a convenience only */
       }
+      if (castMark() !== castSig) paintCast();
     }, 300);
   };
-  hot?.snapshot?.(() => ({ config: flex.toJSON(), anim, tab, spin, ink: inked, world, walk, build: level, face: alive }));
+  hot?.snapshot?.(state);
 
   // ---- stage -------------------------------------------------------------------
   const stage = $('stage');
@@ -284,13 +313,16 @@ function start(resumed: Saved): void {
     marker.position.y = h;
     if (!force && Math.abs(h - framedHeight) < 0.02) return;
     const dir = camera.position.clone().sub(controls.target);
-    if (force) dir.set(0.55, 0.16, 1).normalize();
+    if (force) dir.set(bust ? 0.3 : 0.55, bust ? 0.04 : 0.16, 1).normalize();
     else dir.normalize();
-    const aspect = camera.aspect;
-    const dist = (h * 1.35) / Math.tan((camera.fov * Math.PI) / 360) / (aspect < 0.8 ? aspect * 2.3 : 1.95);
-    controls.target.set(0, h * 0.5, 0);
+    const aspect = camera.aspect, tan = Math.tan((camera.fov * Math.PI) / 360);
+    // a bust: from the chest to over the crown, as a game that shows who is speaking has them
+    // and in the upper part of the stage, over the clips
+    const head = flex.rig.dims.hh * flex.rig.K, seen = bust ? Math.max(head * 4.3, (head * 3.6) / aspect) : 0;
+    const dist = bust ? seen / 2 / tan : (h * 1.35) / tan / (aspect < 0.8 ? aspect * 2.3 : 1.95);
+    controls.target.set(0, bust ? h + head * 0.5 - seen / 2 : h * 0.5, 0);
     camera.position.copy(controls.target).addScaledVector(dir, dist);
-    controls.minDistance = h * 0.6;
+    controls.minDistance = bust ? dist * 0.4 : h * 0.6;
     controls.maxDistance = h * 6;
     framedHeight = h;
   }
@@ -455,6 +487,24 @@ function start(resumed: Saved): void {
             },
           },
           'Ink',
+        ),
+        el(
+          'button',
+          {
+            class: 'chip',
+            type: 'button',
+            ariaPressed: String(bust),
+            title: 'Head and shoulders, as a game shows whoever is speaking',
+            onclick: () => {
+              bust = !bust;
+              // face on, whichever way the table had turned
+              if (bust) turntable.rotation.y = 0;
+              frame(true);
+              paintMotion();
+              persist();
+            },
+          },
+          'Bust',
         ),
         el(
           'button',
@@ -1086,7 +1136,14 @@ function start(resumed: Saved): void {
     ...PRESET_GROUPS.map((g) => el('optgroup', { label: g.label }, ...g.names.map((n) => el('option', { value: n }, n)))),
   );
   preset.onchange = () => {
-    if (preset.value) apply(PRESETS[preset.value]);
+    if (preset.value) {
+      apply(PRESETS[preset.value]);
+      // whoever of a cast is on the stage is like this preset from now on
+      if (cast?.shape === 'list' && who?.now) {
+        who.now.preset = preset.value;
+        paintCast();
+      }
+    }
     preset.value = '';
   };
   $('btn-random').onclick = () => apply(randomConfig(undefined, { world, ...(walk ? { walk } : {}) }));
@@ -1181,6 +1238,209 @@ function start(resumed: Saved): void {
     }
   };
 
+  // ---- cast -------------------------------------------------------------------
+  // A file of named people (demo/castfile.ts): each is put on the stage and tuned with everything above, and the file
+  // is written back as it came but for whoever changed.
+  const castEl = $('cast');
+  let castSig = '';
+  let closing = 0;
+  const castMark = (): string => (cast ? cast.people.map((p) => (tuned(p) ? 1 : 0)).join('') + (who?.name ?? '') : '');
+  function showPerson(p: CastPerson): void {
+    if (!cast || p.problem) return;
+    stash();
+    who = p;
+    if (p.now) apply(plain(p.now.config));
+    else {
+      apply(castConfig(cast, p, PRESETS));
+      const config = plain(flex.toJSON());
+      p.now = { preset: p.preset, mood: p.mood, config, shown: plain(config) };
+    }
+    held = faceOf(p.now.mood);
+    shown().forEach(setFace);
+    paintMotion();
+    paintCast();
+  }
+  function closeCast(): void {
+    clearTimeout(closing);
+    closing = 0;
+    cast = who = null;
+    held = null;
+    shown().forEach(setFace);
+    paintMotion();
+    paintCast();
+    persist();
+  }
+  function paintCast(): void {
+    stash();
+    castSig = castMark();
+    castEl.classList.toggle('open', !!cast);
+    if (!cast) {
+      castEl.replaceChildren('Cast: ', el('button', { class: 'linkish', type: 'button', onclick: askCast }, 'open a file of people to tune…'));
+      return;
+    }
+    const c = cast, n = c.people.filter(tuned).length, t = who?.now;
+    const moods = t?.mood && !faceOf(t.mood) ? [t.mood, ...FACE_NAMES] : FACE_NAMES;
+    castEl.replaceChildren(
+      el(
+        'div',
+        { class: 'cast-head' },
+        el('strong', { title: c.file }, c.file),
+        el('span', { class: 'count' }, n ? `${n} of ${c.people.length} changed` : `${c.people.length} people`),
+        el('button', { class: 'chip go', type: 'button', title: 'The file again, with whoever changed', onclick: exportCast }, 'Export'),
+        el(
+          'button',
+          {
+            class: 'chip',
+            type: 'button',
+            title: 'Put the cast away',
+            onclick: () => {
+              // what was tuned goes with it: ask once, on the button itself
+              if (!n || closing) return closeCast();
+              closing = window.setTimeout(() => ((closing = 0), paintCast()), 4000);
+              paintCast();
+            },
+          },
+          closing ? `Drop ${n === 1 ? 'the change' : `${n} changes`}?` : 'Close',
+        ),
+      ),
+      el(
+        'div',
+        { class: 'chips mini people', role: 'group', ariaLabel: 'People of the cast' },
+        ...c.people.map((p) => el('button', { class: tuned(p) ? 'chip changed' : 'chip', type: 'button', ariaPressed: String(p === who), disabled: !!p.problem, title: p.problem ?? (tuned(p) ? 'Changed' : ''), onclick: () => showPerson(p) }, p.name)),
+      ),
+      el(
+        'div',
+        { class: 'cast-who' },
+        ...(!who || !t
+          ? ['Nobody of this cast can be shown.']
+          : [
+              ...(c.shape === 'list' ? [el('span', {}, t.preset ? 'Like ' : 'A config of their own', ...(t.preset ? [el('b', { title: 'Pick another from Presets' }, t.preset)] : []))] : []),
+              ...(c.shape === 'list'
+                ? [
+                    el('span', {}, 'rests in'),
+                    el(
+                      'label',
+                      { class: 'select', title: 'The face they wear when nothing else is asked of it' },
+                      el(
+                        'select',
+                        {
+                          ariaLabel: 'Resting face',
+                          onchange: (e: Event) => {
+                            t.mood = (e.target as HTMLSelectElement).value || null;
+                            held = faceOf(t.mood);
+                            shown().forEach(setFace);
+                            paintMotion();
+                            paintCast();
+                            persist();
+                          },
+                        },
+                        ...(t.mood ? [] : [el('option', { value: '', selected: true }, 'none said')]),
+                        ...moods.map((m) => el('option', { value: m, selected: m === t.mood }, faceOf(m) ? m : `${m} (not a face)`)),
+                      ),
+                    ),
+                  ]
+                : []),
+              ...(tuned(who)
+                ? [
+                    el(
+                      'button',
+                      {
+                        class: 'linkish',
+                        type: 'button',
+                        title: 'As the file has them',
+                        onclick: () => {
+                          const p = who!;
+                          p.now = null;
+                          showPerson(p);
+                        },
+                      },
+                      `Revert ${who.name}`,
+                    ),
+                  ]
+                : []),
+            ]),
+      ),
+    );
+  }
+
+  const castOpen = $<HTMLDialogElement>('cast-open');
+  const castPaste = $<HTMLTextAreaElement>('cast-paste');
+  const castFile = $<HTMLInputElement>('cast-file');
+  const castOpenError = $('cast-open-error');
+  function askCast(): void {
+    castPaste.value = '';
+    castOpenError.textContent = '';
+    castOpen.showModal();
+  }
+  function openCast(text: string, file: string): void {
+    try {
+      if (!text.trim()) throw new Error('there is nothing in it');
+      const next = readCast(text, file, PRESETS);
+      cast = next;
+      who = null;
+      const first = next.people.find((p) => !p.problem), bad = next.people.filter((p) => p.problem);
+      if (first) showPerson(first);
+      else paintCast();
+      castOpen.close();
+      toast(`${file}: ${next.people.length} people.${bad.length ? ` Not shown: ${bad.map((p) => `${p.name} (${p.problem})`).join(', ')}.` : ''}`);
+    } catch (e: any) {
+      castOpenError.textContent = `That does not read as a cast: ${e.message}.`;
+    }
+  }
+  castFile.onchange = async () => {
+    const f = castFile.files?.[0];
+    castFile.value = '';
+    if (f) openCast(await f.text(), f.name);
+  };
+  $('cast-open-go').onclick = () => openCast(castPaste.value, 'cast.json');
+
+  const castExport = $<HTMLDialogElement>('cast-export');
+  const castText = $<HTMLTextAreaElement>('cast-export-text');
+  const castExportError = $('cast-export-error');
+  let say: ReturnType<typeof sayer> | null = null;
+  function exportCast(): void {
+    if (!cast) return;
+    stash();
+    try {
+      // a second character says each config back, so that what is written is tried before it is given
+      const out = writeCast(cast, PRESETS, (say ??= sayer()));
+      castText.value = out.text;
+      $('cast-export-sum').textContent = out.changed.length
+        ? `${cast.file} with ${out.changed.join(', ')} as tuned here. ${out.changed.length < cast.people.length ? 'Everyone else is as they came.' : ''} Put it back where it came from.`
+        : `Nobody was changed: this is ${cast.file} as it came.`;
+      castExportError.textContent = out.flaws.length ? `Written as near as could be, and not exactly: ${out.flaws.join(', ')}. Look at them after the file is back.` : '';
+      castExport.showModal();
+    } catch (e: any) {
+      toast('Export failed: ' + (e?.message ?? e));
+    }
+  }
+  $('cast-export-copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(castText.value);
+      toast('Cast copied.');
+    } catch {
+      castText.select();
+      castExportError.textContent = 'Copying is blocked here. The text is selected: press Ctrl/Cmd+C.';
+    }
+  };
+  $('cast-export-save').onclick = async () => {
+    const name = cast?.file ?? 'cast.json';
+    try {
+      const cap = await downloads;
+      if (cap) await cap.save({ filename: name, data: strToU8(castText.value) });
+      else if (claude?.use) return void (castExportError.textContent = 'Saving files is not available in this view. Use Copy.');
+      else {
+        const a = el('a', { href: URL.createObjectURL(new Blob([castText.value], { type: 'application/json' })), download: name });
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      }
+      toast(`Saved ${name}.`);
+    } catch (e: any) {
+      toast(e?.code === 'declined' ? 'Download cancelled.' : 'Saving failed: ' + (e?.message ?? e));
+    }
+  };
+
+  paintCast();
   paintTabs();
   paintPanel(true);
   if (level === null) paintBuild();
@@ -1209,6 +1469,7 @@ function start(resumed: Saved): void {
   // dev / test hook
   (window as any).flexoid = flex;
   (window as any).flexoidGame = () => twin;
+  (window as any).flexoidCast = () => cast;
 }
 
 if (hot?.ready) hot.ready(start);

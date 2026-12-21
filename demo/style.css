@@ -116,6 +116,20 @@ body {
 .export-opts summary:hover { color: var(--ink); }
 .export-opts .chips { margin-top: 8px; }
 .export-opts .chip { font-size: 12px; padding: 6px 9px; }
+.cast { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+.cast.open { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--bg); }
+.cast-head { display: flex; align-items: baseline; gap: 8px; }
+.cast-head strong { color: var(--ink); font: 700 15px/1.1 var(--display); font-stretch: 85%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cast-head .count { flex: 1; white-space: nowrap; }
+.cast-head .chip.go { background: var(--ink); border-color: var(--ink); color: var(--panel); font-weight: 600; }
+.cast .people .chip { position: relative; }
+.cast .people .chip.changed::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
+.cast .people .chip:disabled { opacity: 0.45; cursor: not-allowed; text-decoration: line-through; }
+.cast-who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 26px; }
+.cast-who b { color: var(--ink); font-weight: 600; }
+.cast-who .select { display: inline-block; width: 104px; }
+.cast-who .select select { padding: 5px 24px 5px 8px; font-size: 12px; }
+.cast-who .linkish { margin-left: auto; }
 .tabs { display: flex; gap: 2px; padding: 0 16px; border-bottom: 1px solid var(--line); }
 .tabs button {
   appearance: none; border: 0; background: none; color: var(--muted); cursor: pointer;
@@ -195,7 +209,11 @@ dialog textarea {
   color: var(--ink); background: var(--chip); border: 1px solid var(--line); border-radius: 8px; padding: 10px;
 }
 dialog .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+dialog .row.two { grid-template-columns: repeat(2, 1fr); }
 dialog .error { color: #c62828; min-height: 1.2em; margin: 6px 0 0; }
+dialog .btn.file { display: block; text-align: center; margin-bottom: 8px; }
+dialog .btn.file:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+#cast-paste { height: min(30vh, 200px); }
 
 #toast {
   position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
