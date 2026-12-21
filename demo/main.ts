@@ -20,6 +20,7 @@ import {
   CONDITION_ABOUT,
   CONDITIONS,
   exportGLB,
+  EXPRESSION_FAMILIES,
   FACE_NAMES,
   FaceName,
   FACE_OPTIONS,
@@ -90,6 +91,8 @@ interface Saved {
   build?: number | null;
   /** The face acts what the clips ask, blinks and looks about. */
   face?: boolean;
+  /** The body goes with an expression that is held (`BODY_LANGUAGE`). */
+  body?: boolean;
   /** Head and shoulders, in place of the whole figure. */
   bust?: boolean;
   /** A cast open to be tuned, with whoever was. */
@@ -123,6 +126,8 @@ function start(resumed: Saved): void {
   let alive = saved.face ?? true;
   let held: FaceName | null = null;
   let watch = false;
+  // the body goes with the expression held: its bearing, and a tremble or a sigh
+  let body = saved.body ?? true;
   // a cast open to be tuned (demo/castfile.ts): its people, and who of them is on the stage
   let cast: CastFile | null = null;
   let who: CastPerson | null = null;
@@ -142,8 +147,16 @@ function start(resumed: Saved): void {
     e.acting = e.blinking = e.wandering = alive;
     e.talking = talk;
     e.face = held;
+    f.bearing.follow = body;
     if (!watch) e.lookAt(null);
   };
+  // the expressions to choose from, by kind
+  const faceOptions = (chosen: string | null): HTMLElement[] =>
+    Object.entries(EXPRESSION_FAMILIES).map(([family, names]) => {
+      const group = el('optgroup', { label: family });
+      group.append(...names.map((n) => el('option', { value: n, selected: chosen === n }, n)));
+      return group;
+    });
   setFace(flex);
   // which world the wardrobe is narrowed to (null: everything)
   let world: WorldId | null = saved.world && WORLD_IDS.includes(saved.world) ? saved.world : null;
@@ -160,7 +173,7 @@ function start(resumed: Saved): void {
   };
   const state = (): Saved => {
     stash();
-    return { config: flex.toJSON(), anim, tab, spin, ink: inked, world, walk, build: level, face: alive, bust, ...(cast ? { cast: keepCast(cast, who) } : {}) };
+    return { config: flex.toJSON(), anim, tab, spin, ink: inked, world, walk, build: level, face: alive, body, bust, ...(cast ? { cast: keepCast(cast, who) } : {}) };
   };
   let saveTimer = 0;
   const persist = () => {
@@ -583,8 +596,24 @@ function start(resumed: Saved): void {
               },
             },
             el('option', { value: '', selected: held === null }, 'Clip’s face'),
-            ...FACE_NAMES.map((n) => el('option', { value: n, selected: held === n }, n)),
+            ...faceOptions(held),
           ),
+        ),
+        el(
+          'button',
+          {
+            class: 'chip',
+            type: 'button',
+            ariaPressed: String(body),
+            title: 'The body goes with the expression held: a bowed head with shame, a start with a fright',
+            onclick: () => {
+              body = !body;
+              shown().forEach(setFace);
+              paintMotion();
+              persist();
+            },
+          },
+          'Body',
         ),
       ),
     );
@@ -1279,7 +1308,7 @@ function start(resumed: Saved): void {
       return;
     }
     const c = cast, n = c.people.filter(tuned).length, t = who?.now;
-    const moods = t?.mood && !faceOf(t.mood) ? [t.mood, ...FACE_NAMES] : FACE_NAMES;
+    const stray = t?.mood && !faceOf(t.mood) ? t.mood : null;
     castEl.replaceChildren(
       el(
         'div',
@@ -1335,7 +1364,8 @@ function start(resumed: Saved): void {
                           },
                         },
                         ...(t.mood ? [] : [el('option', { value: '', selected: true }, 'none said')]),
-                        ...moods.map((m) => el('option', { value: m, selected: m === t.mood }, faceOf(m) ? m : `${m} (not a face)`)),
+                        ...(stray ? [el('option', { value: stray, selected: true }, `${stray} (not a face)`)] : []),
+                        ...faceOptions(t.mood),
                       ),
                     ),
                   ]

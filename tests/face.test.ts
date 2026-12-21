@@ -3,7 +3,7 @@ import { SkinnedMesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '../src/node';
 import { PRESETS, SPEECH_PACE, speechOf } from '../src/index';
-import { CLIP_INFO, ClipName, exportGLB, Expression, EXPRESSIONS, EYE_SHAPES, FACE_NAMES, FACE_SHAPES, FACES, faceAt, FaceTrack, Flexoid, GAZE } from '../src/index';
+import { CLIP_INFO, ClipName, exportGLB, Expression, EXPRESSION_FAMILIES, EXPRESSIONS, EYE_SHAPES, FACE_NAMES, FACE_SHAPES, FACES, faceAt, FaceTrack, Flexoid, GAZE, GLANCES } from '../src/index';
 
 /** The same file with its pictures left out of the JSON: Node decodes none, and three's loader would stop at the first. */
 function noPictures(glb: ArrayBuffer): ArrayBuffer {
@@ -42,6 +42,97 @@ describe('expressions', () => {
       }
     const mix = (n: (typeof FACE_NAMES)[number]) => JSON.stringify(Object.entries(EXPRESSIONS[n]).sort());
     expect(new Set(FACE_NAMES.map(mix)).size).toBe(FACE_NAMES.length);
+  });
+
+  it('have names a file can hold, and each its one family', () => {
+    for (const name of FACE_NAMES) expect(name, 'lower case, and short of sixteen bytes').toMatch(/^[a-z]{1,15}$/);
+    const listed = Object.values(EXPRESSION_FAMILIES).flat();
+    expect(listed).toEqual(FACE_NAMES);
+    for (const [family, names] of Object.entries(EXPRESSION_FAMILIES)) expect(names.length, family).toBeGreaterThan(2);
+    // where the eyes go under one is a place eyes can go
+    for (const [name, g] of Object.entries(GLANCES)) {
+      expect(FACE_NAMES, name).toContain(name);
+      for (const v of g.look ?? []) expect(Math.abs(v), name).toBeLessThanOrEqual(1);
+      expect(g.hold ?? 0.75, name).toBeGreaterThan(0);
+      expect(g.hold ?? 0.75, name).toBeLessThanOrEqual(1);
+      expect(g.dart ?? 1, name).toBeGreaterThanOrEqual(0);
+      expect(g.blinks ?? 1, name).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('are worn on the side of the face: a brow cocked, a corner up, one eye shut, the eyes aside', () => {
+    const f = new Flexoid({}, { faceResolution: 64 });
+    const face = f.expression, u = mm(f), head = part(f, 'body_head'), at = head.geometry.getAttribute('position');
+    face.blinking = face.wandering = face.acting = false;
+    // the shapes of one side move that side: the character's left is +X
+    const reach = (name: string, left: boolean, axis = 1) => {
+      const s = shape(head, name);
+      let most = 0;
+      for (let i = 0; i < at.count; i++) if (at.getX(i) > 0 === left && Math.abs(at.getX(i)) > 4 * u) most = Math.max(most, axis < 0 ? Math.hypot(s[i * 3], s[i * 3 + 1], s[i * 3 + 2]) : s[i * 3 + axis]);
+      return most / u;
+    };
+    expect(reach('browLeft', true), 'a brow cocked goes up, millimetres').toBeGreaterThan(4);
+    expect(reach('browLeft', false), 'and the other one does not').toBeLessThan(0.5);
+    expect(reach('browRight', false)).toBeGreaterThan(4);
+    expect(reach('smirkLeft', true), 'a corner of the mouth up').toBeGreaterThan(4);
+    expect(reach('smirkLeft', false)).toBeLessThan(1.5);
+    expect(reach('winkLeft', false, -1), 'a wink is one eye').toBeLessThan(0.2);
+    expect(reach('winkLeft', true, -1)).toBeGreaterThan(3);
+    expect(reach('winkRight', true, -1)).toBeLessThan(0.2);
+
+    const wear = (name: (typeof FACE_NAMES)[number], side: 'L' | 'R' = 'L') => {
+      face.face = name;
+      face.side = side;
+      face.settle();
+      return face.shown;
+    };
+    expect(wear('wink').shapes.winkLeft).toBe(1);
+    expect(face.shown.shapes.winkRight).toBe(0);
+    expect(face.shown.shapes.smirkLeft).toBeCloseTo(EXPRESSIONS.wink.smirkLeft, 5);
+    // a face of the other side: the same wink, with the other eye
+    expect(wear('wink', 'R').shapes.winkRight).toBe(1);
+    expect(face.shown.shapes.winkLeft).toBe(0);
+    expect(face.shown.shapes.smirkRight).toBeCloseTo(EXPRESSIONS.wink.smirkLeft, 5);
+    expect(face.shown.shapes.browLeft, 'the brow that was the right one').toBeCloseTo(EXPRESSIONS.wink.browRight, 5);
+    // lids that are shut are shut once: a wink under a blink lets go
+    face.eyes = 1;
+    face.settle();
+    expect(face.shown.shapes.blink).toBe(1);
+    expect(face.shown.shapes.winkRight).toBe(0);
+    face.eyes = 0;
+
+    // eyes that an expression sends off: down in shame, aside when it would rather not say, to the face's own side
+    expect(wear('ashamed').look.y).toBeCloseTo(GLANCES.ashamed!.look![1], 3);
+    expect(wear('evasive').look.x).toBeCloseTo(GLANCES.evasive!.look![0], 3);
+    expect(wear('evasive', 'R').look.x).toBeCloseTo(-GLANCES.evasive!.look![0], 3);
+    // less of the expression, less of the look
+    face.amount = 0.5;
+    expect(wear('ashamed').look.y).toBeCloseTo(0.5 * GLANCES.ashamed!.look![1], 3);
+    face.amount = 1;
+    // not where the eyes are kept on a point, nor where it is not wanted
+    f.play('TPose', { fade: 0 });
+    f.update(0);
+    f.object.updateMatrixWorld(true);
+    face.lookAt(f.getBone('Head').localToWorld(face.eyeAt.clone()).add(new Vector3(0, 0, 1)));
+    expect(Math.abs(wear('ashamed').look.y)).toBeLessThan(0.01);
+    face.lookAt(null);
+    face.glancing = false;
+    expect(Math.abs(wear('ashamed').look.y)).toBeLessThan(0.01);
+    face.glancing = true;
+
+    // and they come back now and then to whoever is there
+    const live = new Expression(f.object, 5);
+    live.blinking = false;
+    live.face = 'evasive';
+    let away = 0, here = 0;
+    for (let i = 0; i < 60 * 40; i++) {
+      live.update(1 / 60);
+      if (live.shown.look.x > 0.45) away++;
+      else if (live.shown.look.x < 0.3) here++;
+    }
+    expect(away, 'mostly away').toBeGreaterThan(here);
+    expect(here, 'and back at times').toBeGreaterThan(60);
+    f.dispose();
   });
 
   it('keep the iris in front of the white wherever the eyes look, and the lids off the ball however they narrow', () => {
@@ -135,8 +226,8 @@ describe('the face a clip asks for', () => {
       const said = (k: (typeof track.keys)[number]) => JSON.stringify({ ...k, t: 0, blink: false });
       track.keys.forEach((k, i) => (i || (info.loop && track.keys.length > 1)) && expect(said(k), `${name}: key ${i} says something new`).not.toBe(said(track.keys[(i || track.keys.length) - 1])));
     }
-    // and there is no expression that nothing ever wears
-    expect(FACE_NAMES.filter((n) => !asked.has(n))).toEqual([]);
+    // (the clips wear a part of the table: the rest is a story's, to ask for by name)
+    expect(asked.size).toBeGreaterThan(40);
     // a blow's face is on at the blow, a wince at the moment of being struck
     const punch = CLIP_INFO.Punch, hit = punch.marks!.find((m) => m.kind === 'strike')!.t;
     expect(faceAt(punch.face, hit, false)!.face).toBe('effort');

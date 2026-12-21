@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { BoneName, CarryId, Cast, CLIP_INFO, HandledKind, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , Workplace } from '../src';
+import { BearingName, BoneName, CarryId, Cast, CLIP_INFO, HandledKind, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , Workplace } from '../src';
 import { PROP_IDS, PropPack, propPackData } from '../src';
 import { clutter, furniture, KINDS, PROPS, SETS } from './props';
 
@@ -67,7 +67,13 @@ interface Cell {
    * eyes look (`look`, each -1..1: to the character's left, up), single shapes by hand (`shapes`), or the face the
    * cell's clip asks for at the cell's time (`act`).
    */
-  face?: { mouth?: number; eyes?: number; as?: FaceName; amount?: number; look?: [number, number]; shapes?: Partial<Record<FaceShape, number>>; mood?: FaceName; act?: boolean | number };
+  face?: { mouth?: number; eyes?: number; as?: FaceName; amount?: number; side?: 'L' | 'R'; look?: [number, number]; shapes?: Partial<Record<FaceShape, number>>; mood?: FaceName; act?: boolean | number };
+  /**
+   * An expression with the body language that goes with it (`BODY_LANGUAGE`), settled: `express: 'ashamed'`. Or a
+   * bearing alone (`bearing: 'slump'`). `side` as the face's.
+   */
+  express?: FaceName;
+  bearing?: BearingName;
   /** With `head`: `yaw` and `pitch` are counted from where the head faces, not from the figure's front. */
   faceOn?: boolean;
   /** Aim at the face wherever the pose has put the head, from this many head heights away, instead of `y` and `dist`. */
@@ -329,6 +335,16 @@ for (const [i, cell] of spec.cells.entries()) {
     if (cell.clutter === 'marked') things.getObjectByName('wall')!.userData.noInk = true;
     scene.add(things);
   }
+  if (cell.express || cell.bearing) {
+    const face = f.expression;
+    face.blinking = face.wandering = false;
+    face.side = cell.face?.side ?? 'L';
+    if (cell.express) f.express(cell.express, { body: true });
+    f.bearing.as = cell.bearing ?? null;
+    face.settle();
+    f.bearing.settle(face);
+    f.object.updateMatrixWorld(true);
+  }
   if (cell.face) {
     // a game build is baked again for its face: before the paint is held, and a worker's build waited for
     const face = cell.glb ? new Expression((window as any).__gltf.scene) : f.expression;
@@ -336,8 +352,9 @@ for (const [i, cell] of spec.cells.entries()) {
     face.blinking = face.wandering = false;
     face.mouth = cell.face.mouth ?? 0;
     face.eyes = cell.face.eyes ?? 0;
-    face.face = cell.face.as ?? null;
+    face.face = cell.face.as ?? cell.express ?? null;
     face.amount = cell.face.amount ?? 1;
+    face.side = cell.face.side ?? 'L';
     face.mood = cell.face.mood ?? 'neutral';
     if (cell.face.look) [face.look.x, face.look.y] = cell.face.look;
     Object.assign(face.shapes, cell.face.shapes ?? {});

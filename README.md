@@ -79,7 +79,7 @@ hero.update(deltaSeconds);
 
   `randomConfig(seed)` makes more.
 - **Animations** – 339 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, a hand into a pocket, a pouch or a bag and out with what was in it, tool work, the work of a kitchen, a broom and a desk, melee from guard to knockdown and back up, drawing a sword, a dagger or a pistol and putting it away, a canteen, a flashlight or a radio lifted off the belt and hung back, a datapad slid out of its sleeve onto the open hand, a pail, a basket or a lantern carried hanging from one hand, a sack over a shoulder, a spyglass put to the eye, a gauge held up and read, a swig from a bottle, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). A wave, a phone call or a nod can be laid over a walk or a run (see [A gesture over a gait](#a-gesture-over-a-gait)). Capes swing with the motion; fingers relax, point and make fists.
-- **A face that moves** – 43 expressions by name (`grin`, `rage`, `wince`, `fear` …), eyes that glance about and can be kept on a point, blinks, and a mouth that talks, by twelve shapes on the head and irises that turn. Every clip says what its face does while it plays: a punch grits its teeth as it lands, a walk looks about and whistles, a sleeper's mouth falls open. Touch `f.expression` once and the character acts; in the Workshop under **Face**, **Talk** and **Eyes**, and in an exported file all the same (see [A face that moves](#a-face-that-moves)).
+- **A face that moves** – 165 expressions by name (`grin`, `wry`, `evasive`, `grief`, `resolve`, `stunned` …), eyes that glance about and can be kept on a point, blinks, and a mouth that talks, by twenty shapes on the head (a brow cocked, a smirk and a wink among them) and irises that turn. The body can go with the face: `f.express('ashamed', { body: true })` bows the head, `'startled'` starts back (see [Body language](#body-language)). Every clip says what its face does while it plays: a punch grits its teeth as it lands, a walk looks about and whistles, a sleeper's mouth falls open. Touch `f.expression` once and the character acts; in the Workshop under **Face**, **Talk**, **Eyes** and **Body**, and in an exported file all the same (see [A face that moves](#a-face-that-moves)).
 - **Export** – `.glb` with meshes, skeleton, textures, tangents, the animation clips you pick (all of them by default) and, if you ask, the face shapes.
 - **A build for games** – the same character as one mesh with one texture, at four levels of detail: from the full build baked whole for close-ups down to 2,500 triangles for a crowd, what clothes cover left out, and clips that can be shared between bodies: see [For games](#for-games-one-mesh-one-texture).
 
@@ -1191,20 +1191,67 @@ face.lookAt(camera.position);   // the eyes keep to a point of the scene, as far
 face.look.x = 0.6;              // or say where: x to the character's own left, y up, each -1 to 1
 face.shapes.browUp = 1;         // any single shape by hand, on top of the rest
 face.acting = false;            // leave the clips' faces out; face.wandering = false keeps the eyes still
+face.side = 'R';                // which side this face smirks, winks and looks away on (default 'L'): give the people of a scene different ones
+face.glancing = false;          // keep the eyes where they are told, whatever the expression would do with them
+
+f.express('evasive', { body: true });   // the face, and the body with it: the same as face.face, plus the bearing that goes with it
 ```
 
-**Expressions.** `EXPRESSIONS` (and `FACE_NAMES`) has 43, each a mix of the shapes, drawn at full strength as a comic draws them; `amount` tones one down.
+**Expressions.** `EXPRESSIONS` (and `FACE_NAMES`) has 165, each a mix of the shapes, drawn at full strength as a comic draws them; `amount` tones one down. `EXPRESSION_FAMILIES` has them by kind, for a list to choose from:
 
 | | |
 |---|---|
-| at ease | `neutral`, `calm`, `smile`, `grin`, `laugh`, `cheer`, `smug`, `proud`, `kind`, `curious`, `doubt` |
-| low | `sad`, `cry`, `worried`, `tired`, `bored` |
-| eyes shut | `asleep`, `peace`, `out`, `yawn` |
-| hard | `stern`, `focus`, `angry`, `rage`, `shout`, `disgust` |
-| at work | `effort`, `strain`, `puff`, `breath`, `cold` |
-| hurt | `wince`, `pain`, `dazed` |
-| startled | `surprise`, `shock`, `fear`, `wary` |
-| the mouth at something | `whistle`, `ooh`, `sip`, `chew`, `bite` |
+| at ease | `neutral`, `calm`, `content`, `smile`, `warm`, `fond`, `tender`, `kind`, `grateful`, `polite`, `greet`, `grin`, `chuckle`, `laugh`, `cheer`, `delight`, `glee`, `eager`, `relish`, `hopeful`, `relieved`, `flattered`, `dreamy`, `proud`, `triumph`, `smug` |
+| with a twist | `smirk`, `amused`, `wry`, `rueful`, `dry`, `deadpan`, `stifle`, `sly`, `tease`, `wink` |
+| a mind at work | `listen`, `intent`, `interest`, `curious`, `intrigued`, `thinking`, `ponder`, `consider`, `puzzled`, `confused`, `doubt`, `skeptic`, `recall`, `realise`, `reading`, `peer`, `rote`, `blank` |
+| on guard | `wary`, `guarded`, `suspicious`, `evasive`, `uneasy`, `nervous`, `hesitant`, `caught`, `sheepish`, `shy`, `abashed`, `sorry`, `guilty`, `ashamed`, `hush` |
+| low | `sad`, `wistful`, `letdown`, `hurt`, `troubled`, `worried`, `concern`, `pity`, `plead`, `lost`, `grief`, `brave`, `tearful`, `cry`, `sob`, `despair`, `dread`, `resigned`, `tired`, `weary`, `numb`, `bored`, `pout`, `sulk` |
+| eyes shut | `asleep`, `peace`, `out`, `yawn`, `savour` |
+| set and hot | `firm`, `resolve`, `stern`, `focus`, `grim`, `warn`, `reproach`, `blame`, `defiant`, `stubborn`, `miffed`, `indignant`, `impatient`, `fedup`, `annoyed`, `bitter`, `contempt`, `scorn`, `disgust`, `appalled`, `glare`, `menace`, `seethe`, `angry`, `snarl`, `rage`, `command`, `shout` |
+| taken aback | `oh`, `surprise`, `startled`, `amazed`, `wonder`, `awe`, `disbelief`, `stunned`, `shock`, `alarm`, `urgent`, `steady`, `fear`, `panic`, `horror`, `terror` |
+| the body | `effort`, `strain`, `grit`, `puff`, `breath`, `sigh`, `cold`, `sleepy`, `dizzy`, `ill`, `sick`, `sour` |
+| struck | `wince`, `pain`, `dazed` |
+| the mouth | `whistle`, `ooh`, `kiss`, `sip`, `chew`, `bite`, `sing`, `call` |
+
+They are there to be asked for by name by whoever tells the story: a line of dialogue says `wry` or `grief` and the face wears it while the line is said. The clips wear a part of them; the quiet ones (`listen`, `rote`, `deadpan`, `guarded`, `firm`) are for a head on a screen that talks and waits. Three things go with an expression besides its shapes:
+
+- **A side.** A smirk, a cocked brow and a wink are on one side, and so is the way eyes slide off. The table is written for the left; `face.side = 'R'` wears all of it the other way round.
+- **A glance** (`GLANCES`). Under some expressions the eyes go somewhere by themselves: up and aside in `thinking`, to the floor in `ashamed`, off to the side in `evasive`, and they come back now and then to whoever is there. `stunned` and `numb` stare and hardly blink, `nervous` darts. A point given to `lookAt`, a clip's own look and `face.glancing = false` each go before it.
+- **A bearing** (`BODY_LANGUAGE`), if you ask for the body: see [Body language](#body-language).
+
+`npx tsx scripts/dev/expressions.ts out.json low --preset Knight --yaw 20` writes a contact sheet of a family (or of the names you give) to look at; `--body` shows each with its body language.
+
+#### Body language
+
+The body can say what the face says. A **bearing** is a posture of the trunk, the shoulders and the head laid over whatever clip plays (the legs, the arms and the hands go on as the clip has them), and each expression names the one that goes with it, how much of it, and a small motion where the feeling has one:
+
+```ts
+f.express('ashamed', { body: true });   // the head goes down as the face falls; null gives the clip its own face and body back
+f.express('startled', { body: 0.6 });   // a number is how much of the body: a quiet person's says less
+f.express('wry');                       // the face alone: the body stays as it was told last
+
+f.bearing.follow = true;                // or once, and every face.face = … from then on takes the body with it
+f.bearing.as = 'slump';                 // a bearing of this person's own, held whatever the face does (f.bearing.amount for how much)
+f.bearing.moving = false;               // postures without the tremble, the laugh and the sigh
+```
+
+It is off until asked for, and a character that never asks is posed exactly as before. It comes on after the face and settles as a weight does; let go, it eases off and the bones are the clip's again. It stays inside what a spine, a neck and a shoulder do, and a head turned to someone by a scene (`turnHead`, a `Performer`) sits on top of it.
+
+| Bearing (`BEARINGS`) | | goes with |
+|---|---|---|
+| `easy` | as the clip has it | `calm`, `deadpan`, `rote`, `stunned` |
+| `open`, `tall`, `lifted` | the chest open; drawn up to full height; the face lifted | `smile`, `grin`; `proud`, `defiant`, `indignant`, `contempt`; `laugh`, `awe`, `cheer` |
+| `forward`, `peering` | leaning in to someone; to something small or far | `eager`, `concern`, `plead`, `urgent`; `peer`, `relish` |
+| `cocked`, `aside`, `askance` | the head on one side; turned off; turned off with the eyes left behind | `curious`, `puzzled`, `fond`, `wry`; `thinking`, `evasive`, `wistful`; `sly`, `skeptic`, `suspicious` |
+| `back`, `recoil` | drawn back, chin in; thrown back and half turned away | `wary`, `doubt`, `disgust`; `fear`, `horror`, `shock` |
+| `bowed`, `slump`, `sag` | the head down; all of it let down; what a breath out leaves | `ashamed`, `grief`, `reading`; `sad`, `sob`, `despair`; `tired`, `resigned`, `relieved` |
+| `hunched`, `tucked`, `shrugged` | drawn in small; the head ducked into a shoulder; who can say | `cold`, `nervous`, `pain`; `shy`, `sheepish`; `rueful` |
+| `squared`, `looming` | set, the chin down; bearing down on someone | `resolve`, `stern`, `firm`; `menace`, `angry`, `glare` |
+| `away` | turned from them, shoulder first | `sulk`, `hurt`, `bitter` |
+
+The motions: `tremble` (`fear`, `rage`, `nervous`), `shiver` (`cold`), `chuckle` and `laugh`, `sob`, `pant` (`puff`, `breath`), `reel` (`dizzy`, `dazed`) go on for as long as the expression does; a `sigh` (`relieved`, `resigned`, `weary`), a `start` (`startled`, `shock`, `caught`), a small `nod` (`greet`, `firm`, `grateful`) and a `huff` (`indignant`, `miffed`) are made once as it comes on. `BODY_LANGUAGE[name]` is the row of an expression, plain data like the rest: `{ as: 'bowed', much: 0.8 }`. A posture is eight numbers in degrees (`POSTURE`: `nod`, `turn`, `tilt` of the head, `lean`, `twist`, `sway` of the chest, `shrug`, `hunch` of the shoulders), turned in the body's own frame, the waist and the neck taking a little under half; that is all a game with a skeleton of its own needs to do the same.
+
+A bearing is not a gesture: `f.gesture('Shrug')` or `f.gesture('Nod')` lays a clip's arms and head over what plays, and goes well on top of one.
 
 **The face of a clip.** Each of the 339 clips carries what its face does while it plays: which expression from when, where the eyes go, when the mouth talks (`CLIP_INFO[name].face`, a list of keys in seconds). They hang on the clip's own moments where it has them: `Punch` sets its face, grits its teeth 0.13 s before the `strike` and eases off after; `Jump` winces at the `land`; a hand that goes to a pocket takes the eyes there first; `Read` runs the eyes along the lines. A short loop's face takes several rounds of the clip (`rounds`), so `Walk`, a second long, glances aside every few seconds and not at every other step. `f.update(dt)` wears the face of the clip that plays, or of a gesture laid over it. What you set yourself goes first: `face` over the clip's expression, and `mouth`, `eyes` and `shapes` on top of either. A look the clip gives the eyes (down at the pocket) goes before `lookAt`, unless you say `lookAt(point, true)`.
 
@@ -1221,6 +1268,10 @@ face.acting = false;            // leave the clips' faces out; face.wandering = 
 | `sneer` | the upper lip off the lower, the wings of the nose up |
 | `browUp`, `browDown`, `browSad` | the brows up; down and together; their inner ends up |
 | `squint`, `wide` | the lower lids up and the cheeks under them; the upper lids drawn back |
+| `browLeft`, `browRight` | that brow alone up in an arch, the other a little down: a brow cocked (left is the character's own) |
+| `smirkLeft`, `smirkRight` | that corner of the mouth alone up and back, the mouth a little its way |
+| `press`, `pout` | the lips pressed together and rolled in thin; the lower lip pushed up and out, the chin bunched |
+| `winkLeft`, `winkRight` | that eye alone shut, the cheek under it up |
 
 | On `body_eye` | |
 |---|---|

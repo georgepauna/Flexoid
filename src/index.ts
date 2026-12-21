@@ -61,9 +61,11 @@ export type { Grasp, Grip, HandleGrasp, HandledKind, Handling, HandShape, KindBo
 export { CARRY_IDS, CARRY_NAMES, carryPoints, carryTurn, HUNG, ITEM, mirrorCarry, mirrorKept, nearHand, SLEEVED } from './carry';
 export type { Carry, CarryId, CarryInfo, ClipCarried, ClipCarry, Kept } from './carry';
 export { usualCarry } from './anim/carry';
-export { Expression, EXPRESSIONS, EYE_SHAPES, FACE_NAMES, FACE_SHAPES, GAZE, HEAD_SHAPES, SPEECH_PACE, eyeShapes, faceAt, headShapes, shapeFace, speechOf } from './expression';
+export { Expression, EXPRESSIONS, EXPRESSION_FAMILIES, EYE_SHAPES, FACE_NAMES, GLANCES, FACE_SHAPES, GAZE, HEAD_SHAPES, SPEECH_PACE, eyeShapes, faceAt, headShapes, shapeFace, speechOf } from './expression';
 export type { Sound } from './expression';
-export type { EyeShape, FaceKey, FaceName, FaceShape, FaceMeshes, FaceTrack, HeadShape } from './expression';
+export { Bearing, BEARINGS, BEARING_NAMES, BODY_LANGUAGE, ONSET_LENGTH, POSTURE } from './bearing';
+export type { BearingName, BodyLanguage, Motion, Onset, Posture } from './bearing';
+export type { EyeShape, FaceFamily, FaceKey, FaceName, Glance, FaceShape, FaceMeshes, FaceTrack, HeadShape } from './expression';
 export type { ExportOptions } from './export';
 export { PRESETS, PRESET_NAMES, PRESET_GROUPS, presetGroupsIn } from './presets';
 export { EVERYDAY_PRESETS } from './parts/everyday';

@@ -20,6 +20,14 @@ import { FE, FM, FN, HH, LID_GAP, HeadGrid } from './body/head';
  *   browSad    their inner ends rise, the outer ones sink
  *   squint     the lower lids come up, the upper ones a little down
  *   wide       the upper lids draw back
+ *   browLeft, browRight    that brow alone goes up in an arch, the other a little down: a brow cocked
+ *   smirkLeft, smirkRight  that corner of the mouth alone goes up and back, and the mouth a little its way
+ *   press      the lips are pressed together and rolled in, thin: something held back
+ *   pout       the lower lip is pushed up and out, and the chin bunches under it
+ *   winkLeft, winkRight    that eye alone shuts, the cheek under it coming up
+ *
+ * Left is the character's own left. A face has a side of its own (`Expression.side`): on a face of the other side
+ * an expression's one-sided shapes are worn the other way round, so a cast does not all smirk alike.
  *
  * On the eyes, whose irises are discs of their own on the white:
  *
@@ -29,7 +37,7 @@ import { FE, FM, FN, HH, LID_GAP, HeadGrid } from './body/head';
  * `Expression` drives them: a named expression (`EXPRESSIONS`), the playing clip's own (`act`), eyes that look
  * about and at things, blinks, and a mouth that talks. Nothing is rebuilt and no clip is touched.
  */
-export const HEAD_SHAPES = ['mouthOpen', 'blink', 'smile', 'frown', 'stretch', 'pucker', 'sneer', 'browUp', 'browDown', 'browSad', 'squint', 'wide'] as const;
+export const HEAD_SHAPES = ['mouthOpen', 'blink', 'smile', 'frown', 'stretch', 'pucker', 'sneer', 'browUp', 'browDown', 'browSad', 'squint', 'wide', 'browLeft', 'browRight', 'smirkLeft', 'smirkRight', 'press', 'pout', 'winkLeft', 'winkRight'] as const;
 /**
  * The shapes of the eyes: where they look (left is the character's own), and an iris drawn small. The last four set
  * a small iris right on an eye that is turned: each is worn as much as `irisSmall` times the look it is named for.
@@ -40,7 +48,9 @@ export type HeadShape = (typeof HEAD_SHAPES)[number];
 export type EyeShape = (typeof EYE_SHAPES)[number];
 export type FaceShape = (typeof FACE_SHAPES)[number];
 /** The shapes of the mouth: what a covered mouth does less of, and what lies on the lips goes along with. */
-const MOUTH_SHAPES: HeadShape[] = ['smile', 'frown', 'stretch', 'pucker', 'sneer'];
+const MOUTH_SHAPES: HeadShape[] = ['smile', 'frown', 'stretch', 'pucker', 'sneer', 'smirkLeft', 'smirkRight', 'press', 'pout'];
+/** The shapes of one side, each with its twin of the other. */
+const TWINS: [HeadShape, HeadShape][] = [['browLeft', 'browRight'], ['smirkLeft', 'smirkRight'], ['winkLeft', 'winkRight']];
 const STIFF = new Set(['metal', 'plastic', 'glass', 'glow']);
 
 // the chin drops this far with the mouth wide open, on a life-size head: a shout, a yawn, a laugh from the belly
@@ -156,11 +166,11 @@ export function headShapes(g: HeadGrid): Record<HeadShape, Float32Array> {
   const R = g.eye.radius;
   const RL = R + LID_GAP * U;
   /** `to`: where the lower and the upper edge go, given where they are (heights) and the fold over the upper one. `shut`: they meet, and the dark between them folds away. */
-  const lids = (out: Float32Array, to: (yL: number, yU: number, yFold: number) => [number, number], shut: boolean) => {
+  const lids = (out: Float32Array, to: (yL: number, yU: number, yFold: number) => [number, number], shut: boolean, side = 0) => {
     for (let j = 0; j < cols; j++) {
       if (Math.abs(g.ang[j]) >= 90) continue;
       const xe = X[row.lidU * cols + j];
-      if (Math.abs((Math.abs(xe) - g.eye.xc) / g.eye.w) >= 1) continue;
+      if (Math.abs((Math.abs(xe) - g.eye.xc) / g.eye.w) >= 1 || (side && xe * side < 0)) continue;
       const C = xe >= 0 ? g.eye.centreL : g.eye.centreR;
       const ball = (x: number, y: number, r: number) => {
         const rr = r * r - (x - C.x) * (x - C.x) - (y - C.y) * (y - C.y);
@@ -211,6 +221,9 @@ export function headShapes(g: HeadGrid): Record<HeadShape, Float32Array> {
   lids(S.squint, (yL, yU) => [lerp(yL, yU, 0.4), lerp(yL, yU, 0.9)], false);
   // (the upper lid goes up under its own fold, most of the way to it)
   lids(S.wide, (yL, yU, yFold) => [yL - 0.06 * (yU - yL), yU + 0.85 * Math.max(0, yFold - yU)], false);
+  // a wink: one eye shut, and squeezed, so the lids meet higher than in a blink
+  lids(S.winkLeft, (yL, yU) => [lerp(yL, yU, 0.32), lerp(yL, yU, 0.32)], true, 1);
+  lids(S.winkRight, (yL, yU) => [lerp(yL, yU, 0.32), lerp(yL, yU, 0.32)], true, -1);
 
   // ---- skin: the features slide over the skull, each by so much to the side, up and out ----
   const wm = g.mouth.w, ym = FM * HH, yN = FN * HH, ye = g.eye.ye, xc = g.eye.xc;
@@ -249,6 +262,12 @@ export function headShapes(g: HeadGrid): Record<HeadShape, Float32Array> {
         // (knit: down hard at the inner ends, which come together and stand out, and the tails a little up: a slant)
         move(S.browDown, -sgn * 0.0026 * inner * ss(0.0015, 0.008, ax) * br, (0.0012 * tail - Math.min(room, 0.001 + 0.0068 * inner)) * br, 0.0008 * inner * br);
         move(S.browSad, -sgn * 0.0012 * (1 - ss(0, 0.6, t)) * ss(0.0015, 0.008, ax) * br, (0.0075 * (1 - ss(0, 0.62, t)) - Math.min(room, 0.0028 * tail)) * br, 0);
+        // one brow cocked: up in an arch, most at its middle and tail, and the other one a little down and in
+        const arch = 0.0088 * br * (0.5 + 0.5 * ss(0.05, 0.55, t)), sink = Math.min(room, 0.0006 + 0.0022 * inner) * br;
+        move(sgn > 0 ? S.browLeft : S.browRight, 0, arch, 0);
+        move(sgn > 0 ? S.browRight : S.browLeft, -sgn * 0.0008 * inner * ss(0.0015, 0.008, ax) * br, -sink, 0);
+        // a wink draws that brow down a little over the eye
+        move(sgn > 0 ? S.winkLeft : S.winkRight, 0, -Math.min(room, 0.0018) * br * (1 - 0.5 * tail), 0);
       }
 
       // ---- mouth: what the corners do, the lips between them follow by how far along they are ----
@@ -273,9 +292,25 @@ export function headShapes(g: HeadGrid): Record<HeadShape, Float32Array> {
         move(S.sneer, 0, 0.0036 * lip * bare * Math.exp(-Math.pow(Math.max(0, dy) / 0.015, 2)) + 0.0026 * g2(ax - 0.0125 * noseW, 0.007, y - yN - 0.005, 0.008) + 0.0018 * g2(ax - 0.024, 0.011, y - yN - 0.014, 0.012), 0.0009 * g2(ax - 0.013 * noseW, 0.006, y - ye + 0.014, 0.008));
         // (and the row between the lips is the dark between them)
         if (i === row.lineM) S.sneer[o + 2] -= 0.004 * U * bare * fw;
+        // a smirk: one corner up, out and back as in a smile and a little further, the cheek over it rising, and the
+        // whole mouth drawn a little that way; the other corner stays
+        for (const [out, side] of [[S.smirkLeft, 1], [S.smirkRight, -1]] as const) {
+          const on = ss(-0.3 * wm, 0.5 * wm, x * side);
+          move(out, (sgn * 0.0066 * out2 * on + side * 0.0014 * Math.exp(-Math.pow(ax / (1.3 * wm), 2))) * vs, (0.0098 * out1 * vs + 0.003 * g2(ax - 0.036 * wide, 0.02, y - 0.07, 0.018)) * on, (-0.0022 * corner + 0.0032 * apple) * on);
+        }
+        // pressed: the lips rolled in against each other, half as thick, a little wider and flat against the teeth,
+        // and the chin up under them
+        const flat = g2(x, 0.95 * wm, dy, 0.011);
+        move(S.press, sgn * 0.0022 * out3 * vt, -0.7 * dy * flat + 0.0014 * g2(x, 0.014, y - 0.02, 0.01), -0.0018 * flat - 0.0018 * corner);
+        // a pout: the lower lip up and out over the upper, which it pushes up a little; the chin bunched, the
+        // corners down and in
+        const under = g2(x, 0.017, dy + 0.0065, 0.008), over = g2(x, 0.016, dy - 0.005, 0.007), boss = g2(x, 0.015, y - 0.02, 0.011);
+        move(S.pout, -sgn * 0.003 * (k < 1 ? k : Math.exp(-Math.pow((ax - wm) / 0.016, 2))) * vp, 0.0052 * under + 0.0016 * over + 0.003 * boss - 0.0034 * out1 * vf, 0.0062 * under + 0.002 * over + 0.0016 * boss);
       }
       // narrowed eyes push the cheeks up under them
       move(S.squint, 0, 0.0016 * g2(ax - xc, 0.02, y - ye + 0.024, 0.011), 0.0008 * g2(ax - xc, 0.018, y - ye + 0.022, 0.009));
+      // and so does an eye that winks, on its own side
+      move(sgn > 0 ? S.winkLeft : S.winkRight, 0, 0.0024 * g2(ax - xc, 0.02, y - ye + 0.024, 0.011), 0.001 * g2(ax - xc, 0.018, y - ye + 0.022, 0.009));
     }
   }
   return S;
@@ -483,62 +518,294 @@ type Mix = Partial<Record<HeadShape | 'irisSmall', number>>;
 /**
  * The expressions a face can be asked for by name, each a mix of the shapes. `blink` in a mix is how far the eyes
  * are shut while it lasts (blinks come on top), `mouthOpen` how far the mouth hangs open (talking comes on top).
+ * A one-sided shape is written for the left; the face's own `side` says which side it is worn on.
+ * `EXPRESSION_FAMILIES` groups them for a list, `GLANCES` says where the eyes go under one, and what the body does
+ * with one is `BODY_LANGUAGE` (`bearing.ts`).
  */
 export const EXPRESSIONS = {
   neutral: {},
   // ---- at ease ----
   calm: { smile: 0.12, blink: 0.06 },
+  content: { smile: 0.35, blink: 0.3, squint: 0.2 },
   smile: { smile: 0.7, squint: 0.25 },
-  grin: { smile: 1, mouthOpen: 0.2, squint: 0.4, browUp: 0.15 },
-  laugh: { smile: 1, mouthOpen: 0.75, squint: 0.6, blink: 0.55, browUp: 0.3 },
-  smug: { smile: 0.5, squint: 0.3, blink: 0.22, browDown: 0.3 },
-  proud: { smile: 0.4, browUp: 0.3, blink: 0.18 },
-  curious: { browUp: 0.55, wide: 0.25 },
+  warm: { smile: 0.65, browSad: 0.3, squint: 0.45, blink: 0.1 },
+  fond: { smile: 0.5, browSad: 0.6, blink: 0.3, squint: 0.25 },
+  tender: { smile: 0.3, browSad: 0.85, blink: 0.15, squint: 0.2 },
   kind: { browSad: 0.6, smile: 0.4, blink: 0.12 },
+  grateful: { smile: 0.45, browSad: 0.65, blink: 0.5, browUp: 0.3 },
+  polite: { smile: 0.35, browUp: 0.4, press: 0.35 },
+  greet: { smile: 0.75, browUp: 0.6, wide: 0.1, mouthOpen: 0.1 },
+  grin: { smile: 1, mouthOpen: 0.2, squint: 0.4, browUp: 0.15 },
+  chuckle: { smile: 0.85, mouthOpen: 0.32, squint: 0.6, blink: 0.3, browUp: 0.1 },
+  laugh: { smile: 1, mouthOpen: 0.75, squint: 0.6, blink: 0.55, browUp: 0.3 },
   cheer: { smile: 0.8, mouthOpen: 0.85, browUp: 0.6, wide: 0.2 },
+  delight: { smile: 0.9, mouthOpen: 0.45, browUp: 0.7, wide: 0.35, squint: 0.15 },
+  glee: { smile: 1, mouthOpen: 0.5, squint: 0.75, browUp: 0.5 },
+  eager: { smile: 0.6, browUp: 0.5, wide: 0.3, mouthOpen: 0.12 },
+  relish: { smile: 0.8, squint: 0.6, browDown: 0.35, mouthOpen: 0.1 },
+  hopeful: { browUp: 0.5, browSad: 0.45, smile: 0.3, wide: 0.15 },
+  relieved: { browUp: 0.3, browSad: 0.4, blink: 0.45, mouthOpen: 0.15, smile: 0.3 },
+  flattered: { smile: 0.5, browUp: 0.5, browSad: 0.3, blink: 0.2 },
+  dreamy: { smile: 0.25, blink: 0.4, browUp: 0.25 },
+  proud: { smile: 0.4, browUp: 0.3, blink: 0.18 },
+  triumph: { smile: 0.9, mouthOpen: 0.35, browDown: 0.3, squint: 0.35 },
+  smug: { smile: 0.5, squint: 0.3, blink: 0.22, browDown: 0.3 },
+  // ---- with a twist: one corner, one brow ----
+  smirk: { smirkLeft: 1, squint: 0.2 },
+  amused: { smile: 0.45, smirkLeft: 0.5, squint: 0.45, browUp: 0.3 },
+  wry: { smirkLeft: 0.8, browRight: 0.7, blink: 0.2 },
+  rueful: { smirkLeft: 0.55, browSad: 0.7, blink: 0.3, press: 0.4 },
+  dry: { smirkLeft: 0.3, press: 0.45, browLeft: 0.55, blink: 0.25 },
+  deadpan: { press: 0.5, browUp: 0.3, blink: 0.2 },
+  stifle: { press: 0.9, smile: 0.55, squint: 0.5, browUp: 0.3 },
+  sly: { smirkLeft: 0.7, squint: 0.55, browDown: 0.3, blink: 0.15 },
+  tease: { smile: 0.5, smirkLeft: 0.5, browLeft: 0.8, squint: 0.2 },
+  wink: { winkLeft: 1, smile: 0.5, smirkLeft: 0.45, browRight: 0.3 },
+  // ---- a mind at work ----
+  listen: { browUp: 0.3, wide: 0.1 },
+  intent: { browDown: 0.35, wide: 0.25 },
+  interest: { browUp: 0.5, smile: 0.2, wide: 0.2 },
+  curious: { browUp: 0.55, wide: 0.25 },
+  intrigued: { browLeft: 0.9, squint: 0.25, smirkLeft: 0.3 },
+  thinking: { browDown: 0.3, press: 0.5, squint: 0.2, browLeft: 0.25 },
+  ponder: { browDown: 0.4, pucker: 0.5, squint: 0.25 },
+  consider: { browLeft: 0.5, pucker: 0.35, pout: 0.4, squint: 0.2 },
+  puzzled: { browDown: 0.55, browLeft: 0.7, squint: 0.3, mouthOpen: 0.1, pucker: 0.2 },
+  confused: { browSad: 0.55, browLeft: 0.75, mouthOpen: 0.18, squint: 0.1 },
   doubt: { browUp: 0.7, frown: 0.6, pucker: 0.25 },
+  skeptic: { browLeft: 1, squint: 0.4, press: 0.5, frown: 0.3 },
+  recall: { browUp: 0.3, blink: 0.3, smile: 0.08 },
+  realise: { browUp: 0.8, wide: 0.6, mouthOpen: 0.15, irisSmall: 0.2 },
+  reading: { blink: 0.25, browDown: 0.22 },
+  peer: { squint: 0.8, browDown: 0.5, stretch: 0.25 },
+  rote: { blink: 0.32, frown: 0.1 },
+  blank: { blink: 0.1, mouthOpen: 0.05 },
+  // ---- on guard, and caught out ----
+  wary: { browDown: 0.3, browSad: 0.3, wide: 0.35, frown: 0.15 },
+  guarded: { browDown: 0.3, press: 0.65, blink: 0.1 },
+  suspicious: { browDown: 0.6, squint: 0.7, browLeft: 0.4, press: 0.4 },
+  evasive: { smile: 0.2, press: 0.55, browUp: 0.35, blink: 0.15 },
+  uneasy: { browSad: 0.6, press: 0.45, wide: 0.15, frown: 0.15 },
+  nervous: { browSad: 0.6, browUp: 0.4, stretch: 0.4, wide: 0.3, smile: 0.12 },
+  hesitant: { browSad: 0.45, browUp: 0.3, mouthOpen: 0.12, pout: 0.3 },
+  caught: { press: 0.9, browUp: 0.5, wide: 0.3 },
+  sheepish: { smile: 0.4, press: 0.5, browUp: 0.5, browSad: 0.5 },
+  shy: { smile: 0.35, browSad: 0.35, blink: 0.35 },
+  abashed: { browSad: 0.7, press: 0.65, smile: 0.2, blink: 0.3 },
+  sorry: { browSad: 0.9, browUp: 0.4, press: 0.4, frown: 0.2 },
+  guilty: { browSad: 0.75, press: 0.5, frown: 0.3, blink: 0.25 },
+  ashamed: { browSad: 0.9, frown: 0.45, press: 0.4, blink: 0.3 },
+  hush: { pucker: 0.5, browUp: 0.4, squint: 0.25 },
   // ---- low ----
   sad: { browSad: 0.9, frown: 0.8, blink: 0.18 },
-  cry: { browSad: 1, frown: 0.8, stretch: 0.6, mouthOpen: 0.3, squint: 0.7, blink: 0.6 },
+  wistful: { smile: 0.15, browSad: 0.55, blink: 0.35, browUp: 0.15 },
+  letdown: { browSad: 0.5, frown: 0.55, blink: 0.3, press: 0.35 },
+  hurt: { browSad: 0.8, browDown: 0.35, frown: 0.4, squint: 0.35, press: 0.3 },
+  troubled: { browSad: 0.4, browDown: 0.45, frown: 0.25, blink: 0.12 },
   worried: { browSad: 0.75, frown: 0.3, wide: 0.15 },
+  concern: { browSad: 0.6, browDown: 0.3, press: 0.25, squint: 0.15 },
+  pity: { browSad: 0.85, frown: 0.3, squint: 0.25, press: 0.3 },
+  plead: { browSad: 1, browUp: 0.5, wide: 0.35, mouthOpen: 0.12 },
+  lost: { browSad: 0.5, browUp: 0.35, mouthOpen: 0.12, wide: 0.2 },
+  grief: { browSad: 1, blink: 0.4, press: 0.75, frown: 0.4, pucker: 0.15 },
+  brave: { browSad: 0.8, smile: 0.3, press: 0.5, blink: 0.2 },
+  tearful: { browSad: 0.9, squint: 0.4, frown: 0.5, pout: 0.5, blink: 0.25 },
+  cry: { browSad: 1, frown: 0.8, stretch: 0.6, mouthOpen: 0.3, squint: 0.7, blink: 0.6 },
+  sob: { browSad: 1, frown: 0.6, stretch: 0.8, mouthOpen: 0.5, squint: 0.9, blink: 0.8 },
+  despair: { browSad: 1, frown: 0.7, mouthOpen: 0.2, blink: 0.35, stretch: 0.3 },
+  dread: { browSad: 0.8, browUp: 0.3, wide: 0.5, frown: 0.3, press: 0.3, irisSmall: 0.3 },
+  resigned: { browSad: 0.5, blink: 0.45, press: 0.35, browUp: 0.2 },
   tired: { blink: 0.5, browSad: 0.3, frown: 0.2 },
+  weary: { blink: 0.62, browSad: 0.5, frown: 0.3, mouthOpen: 0.08 },
+  numb: { blink: 0.3, mouthOpen: 0.1, frown: 0.12 },
   bored: { blink: 0.38, frown: 0.25, browDown: 0.1 },
+  pout: { pout: 1, browSad: 0.4, browDown: 0.15 },
+  sulk: { pout: 0.8, browDown: 0.5, frown: 0.3, blink: 0.15 },
   // ---- eyes shut ----
   asleep: { blink: 1, mouthOpen: 0.07, browSad: 0.1 },
   peace: { blink: 1, smile: 0.2 },
   out: { blink: 1, mouthOpen: 0.18, browSad: 0.25 },
   yawn: { mouthOpen: 1, blink: 0.9, squint: 0.5, browUp: 0.35, pucker: 0.25 },
-  // ---- hot ----
+  savour: { smile: 0.4, blink: 0.85, browUp: 0.3, press: 0.3 },
+  // ---- set, and hot ----
+  firm: { browDown: 0.35, press: 0.6, smile: 0.12 },
+  resolve: { press: 0.8, browDown: 0.4, squint: 0.25 },
   stern: { browDown: 0.5, frown: 0.2 },
   focus: { browDown: 0.45, squint: 0.3, frown: 0.12 },
-  angry: { browDown: 1, squint: 0.4, frown: 0.5, sneer: 0.35 },
-  rage: { browDown: 1, sneer: 0.8, stretch: 0.6, mouthOpen: 0.65, squint: 0.3, irisSmall: 0.4 },
-  shout: { browDown: 0.7, mouthOpen: 0.9, stretch: 0.3, sneer: 0.3, squint: 0.2 },
+  grim: { browDown: 0.55, frown: 0.55, press: 0.65, blink: 0.12 },
+  warn: { browDown: 0.55, browSad: 0.25, wide: 0.35, press: 0.3 },
+  reproach: { browDown: 0.25, browSad: 0.4, press: 0.45, frown: 0.25 },
+  blame: { browDown: 0.7, browSad: 0.35, frown: 0.5, squint: 0.3 },
+  defiant: { browDown: 0.5, press: 0.6, pout: 0.4, wide: 0.15 },
+  stubborn: { browDown: 0.6, pout: 0.5, press: 0.3 },
+  miffed: { browDown: 0.4, pucker: 0.6, blink: 0.3, browLeft: 0.3 },
+  indignant: { browUp: 0.5, browDown: 0.3, mouthOpen: 0.3, wide: 0.3, frown: 0.3 },
+  impatient: { browDown: 0.5, press: 0.45, blink: 0.2, frown: 0.25, browLeft: 0.35 },
+  fedup: { blink: 0.4, browUp: 0.55, press: 0.4, frown: 0.3 },
+  annoyed: { browDown: 0.6, squint: 0.35, press: 0.45, sneer: 0.15 },
+  bitter: { browDown: 0.4, squint: 0.5, sneer: 0.3, frown: 0.4, smirkLeft: 0.2 },
+  contempt: { smirkLeft: 0.6, sneer: 0.5, blink: 0.35, browLeft: 0.45 },
+  scorn: { sneer: 0.8, smirkLeft: 0.6, squint: 0.4, mouthOpen: 0.15, browDown: 0.3 },
   disgust: { sneer: 1, browDown: 0.55, squint: 0.45, frown: 0.5 },
+  appalled: { browUp: 0.5, browDown: 0.4, wide: 0.5, sneer: 0.5, mouthOpen: 0.25, frown: 0.4 },
+  glare: { browDown: 0.9, wide: 0.4, press: 0.4, irisSmall: 0.35 },
+  menace: { browDown: 0.8, smile: 0.4, squint: 0.5, irisSmall: 0.4 },
+  seethe: { browDown: 1, squint: 0.6, press: 1, sneer: 0.25, irisSmall: 0.3 },
+  angry: { browDown: 1, squint: 0.4, frown: 0.5, sneer: 0.35 },
+  snarl: { sneer: 1, browDown: 0.9, mouthOpen: 0.3, stretch: 0.4, squint: 0.4 },
+  rage: { browDown: 1, sneer: 0.8, stretch: 0.6, mouthOpen: 0.65, squint: 0.3, irisSmall: 0.4 },
+  command: { browDown: 0.5, mouthOpen: 0.4, stretch: 0.2, wide: 0.15 },
+  shout: { browDown: 0.7, mouthOpen: 0.9, stretch: 0.3, sneer: 0.3, squint: 0.2 },
+  // ---- taken aback ----
+  oh: { browUp: 0.6, wide: 0.3, mouthOpen: 0.15, pucker: 0.3 },
+  surprise: { browUp: 1, wide: 1, mouthOpen: 0.32, pucker: 0.4, irisSmall: 0.45 },
+  startled: { browUp: 0.9, wide: 0.9, mouthOpen: 0.15, stretch: 0.3, irisSmall: 0.6 },
+  amazed: { browUp: 1, wide: 0.8, mouthOpen: 0.5, smile: 0.3 },
+  wonder: { browUp: 0.5, wide: 0.4, mouthOpen: 0.15, smile: 0.2 },
+  awe: { browUp: 0.7, browSad: 0.3, wide: 0.6, mouthOpen: 0.3 },
+  disbelief: { browLeft: 0.6, browDown: 0.3, mouthOpen: 0.25, squint: 0.2, wide: 0.1 },
+  stunned: { wide: 0.6, mouthOpen: 0.14, browUp: 0.2, irisSmall: 0.3 },
+  shock: { browUp: 1, browSad: 0.3, wide: 1, mouthOpen: 0.8, pucker: 0.2, irisSmall: 1 },
+  alarm: { browUp: 0.6, browDown: 0.3, wide: 0.8, mouthOpen: 0.35, irisSmall: 0.5 },
+  urgent: { browDown: 0.3, browSad: 0.5, wide: 0.5, mouthOpen: 0.3, stretch: 0.25 },
+  steady: { wide: 0.6, browSad: 0.7, browUp: 0.3, press: 0.85, irisSmall: 0.4 },
+  fear: { browUp: 0.7, browSad: 0.9, wide: 1, stretch: 0.7, mouthOpen: 0.25, irisSmall: 0.8 },
+  panic: { browSad: 0.9, browUp: 0.5, wide: 0.9, mouthOpen: 0.4, stretch: 0.4, irisSmall: 0.7 },
+  horror: { browUp: 0.6, browSad: 1, wide: 1, mouthOpen: 0.55, stretch: 0.5, sneer: 0.2, irisSmall: 1 },
+  terror: { browUp: 0.8, browSad: 1, wide: 1, mouthOpen: 0.9, stretch: 0.8, irisSmall: 1 },
   // ---- the body at work ----
   effort: { browDown: 0.75, squint: 0.6, stretch: 0.85, sneer: 0.4, mouthOpen: 0.08 },
   strain: { browDown: 1, squint: 0.85, blink: 0.35, stretch: 1, sneer: 0.6, mouthOpen: 0.14 },
+  grit: { browDown: 0.6, browSad: 0.3, squint: 0.6, stretch: 0.5, press: 0.4 },
   puff: { pucker: 0.75, mouthOpen: 0.15, browSad: 0.35, blink: 0.12 },
   breath: { mouthOpen: 0.22, browSad: 0.15 },
+  sigh: { blink: 0.6, mouthOpen: 0.18, pucker: 0.35, browUp: 0.3, browSad: 0.2 },
   cold: { stretch: 0.65, browSad: 0.6, squint: 0.35, mouthOpen: 0.1 },
+  sleepy: { blink: 0.7, browUp: 0.3, mouthOpen: 0.06 },
+  dizzy: { blink: 0.4, browSad: 0.4, browLeft: 0.3, mouthOpen: 0.2, squint: 0.2 },
+  ill: { browSad: 0.6, blink: 0.45, frown: 0.35, mouthOpen: 0.1, squint: 0.2 },
+  sick: { browSad: 0.6, sneer: 0.4, frown: 0.5, blink: 0.3, press: 0.3 },
+  sour: { pucker: 0.6, squint: 0.8, browDown: 0.6, sneer: 0.4, blink: 0.3 },
   // ---- struck ----
   wince: { browDown: 0.8, browSad: 0.4, squint: 1, blink: 0.75, stretch: 0.9, sneer: 0.5, mouthOpen: 0.1 },
   pain: { browSad: 0.8, browDown: 0.5, squint: 0.8, blink: 0.45, stretch: 0.7, mouthOpen: 0.55, sneer: 0.3 },
   dazed: { blink: 0.45, mouthOpen: 0.18, browSad: 0.5, browUp: 0.2 },
-  // ---- taken aback ----
-  surprise: { browUp: 1, wide: 1, mouthOpen: 0.32, pucker: 0.4, irisSmall: 0.45 },
-  shock: { browUp: 1, browSad: 0.3, wide: 1, mouthOpen: 0.8, pucker: 0.2, irisSmall: 1 },
-  fear: { browUp: 0.7, browSad: 0.9, wide: 1, stretch: 0.7, mouthOpen: 0.25, irisSmall: 0.8 },
-  wary: { browDown: 0.3, browSad: 0.3, wide: 0.35, frown: 0.15 },
   // ---- the mouth at something ----
   whistle: { pucker: 1, browUp: 0.3 },
   ooh: { pucker: 0.7, mouthOpen: 0.25, browUp: 0.6, wide: 0.3 },
+  kiss: { pucker: 1, blink: 0.7, browUp: 0.15, pout: 0.3 },
   sip: { pucker: 0.8, blink: 0.3 },
   chew: { pucker: 0.35, mouthOpen: 0.12, squint: 0.1 },
   bite: { mouthOpen: 0.6, browUp: 0.2 },
+  sing: { mouthOpen: 0.5, browUp: 0.5, browSad: 0.3, pucker: 0.2 },
+  call: { mouthOpen: 0.7, browUp: 0.5, pucker: 0.2, wide: 0.15 },
 } satisfies Record<string, Mix>;
 export type FaceName = keyof typeof EXPRESSIONS;
 export const FACE_NAMES = Object.keys(EXPRESSIONS) as FaceName[];
+
+/** The expressions by kind, in the order of the table: each family runs from the name given here to the next one's. */
+const FAMILY_FROM = {
+  'at ease': 'neutral',
+  'with a twist': 'smirk',
+  'a mind at work': 'listen',
+  'on guard': 'wary',
+  low: 'sad',
+  'eyes shut': 'asleep',
+  'set and hot': 'firm',
+  'taken aback': 'oh',
+  'the body': 'effort',
+  struck: 'wince',
+  'the mouth': 'whistle',
+} satisfies Record<string, FaceName>;
+export type FaceFamily = keyof typeof FAMILY_FROM;
+/** Every expression in one family, for a list to choose from. */
+export const EXPRESSION_FAMILIES = (() => {
+  const starts = Object.entries(FAMILY_FROM).map(([family, first]) => [family, FACE_NAMES.indexOf(first)] as const);
+  return Object.fromEntries(starts.map(([family, at], i) => [family, FACE_NAMES.slice(at, starts[i + 1]?.[1])])) as Record<FaceFamily, FaceName[]>;
+})();
+
+/**
+ * What the eyes do by themselves under an expression, where nothing else has them (a clip's own look, a point they
+ * are kept on): thought looks up and aside, shame at the floor, a mind made up straight at whoever it is.
+ */
+export interface Glance {
+  /** Where they go, each -1 to 1: to the face's own side (`Expression.side`), and up. */
+  look?: [number, number];
+  /** How much of the time they are there, the rest back where they were looking (default 0.75): eyes that never come back are a mask. */
+  hold?: number;
+  /** How restless they are, as `FaceKey.dart`: 0 a fixed stare, 1 as anyone's, 3 darting about. */
+  dart?: number;
+  /** How often they blink beside the usual (default 1): 0 not at all. */
+  blinks?: number;
+}
+export const GLANCES: Partial<Record<FaceName, Glance>> = {
+  dreamy: { look: [0.3, 0.5], hold: 0.85, dart: 0.4 },
+  relish: { dart: 0.4 },
+  sly: { look: [0.6, 0], hold: 0.7 },
+  listen: { dart: 0.4 },
+  intent: { dart: 0.2 },
+  thinking: { look: [0.5, 0.45], hold: 0.8, dart: 0.5 },
+  ponder: { look: [-0.35, -0.5], hold: 0.8, dart: 0.4 },
+  consider: { look: [0.4, -0.2], hold: 0.6 },
+  puzzled: { look: [0.5, -0.15], hold: 0.6, dart: 1.3 },
+  confused: { dart: 1.8 },
+  skeptic: { look: [0.5, 0], hold: 0.8, dart: 0.5 },
+  recall: { look: [0.45, 0.4], hold: 0.8, dart: 0.4 },
+  realise: { dart: 0, blinks: 0.3 },
+  reading: { look: [0, -0.7], hold: 1, dart: 0.6 },
+  peer: { dart: 0.3 },
+  rote: { dart: 0, blinks: 0.6 },
+  blank: { dart: 0, blinks: 0.3 },
+  suspicious: { look: [0.55, 0], hold: 0.85, dart: 0.4 },
+  evasive: { look: [0.7, -0.15], hold: 0.75, dart: 1.5 },
+  uneasy: { dart: 2 },
+  nervous: { dart: 3, blinks: 2 },
+  hesitant: { look: [0.3, -0.3], hold: 0.5 },
+  caught: { look: [0.2, -0.6], hold: 0.9, blinks: 0.5 },
+  sheepish: { look: [0.6, -0.2], hold: 0.6 },
+  shy: { look: [0.4, -0.5], hold: 0.7 },
+  abashed: { look: [0.2, -0.7], hold: 0.85 },
+  sorry: { dart: 0.4 },
+  guilty: { look: [0.5, -0.5], hold: 0.8 },
+  ashamed: { look: [0, -0.8], hold: 0.95 },
+  wistful: { look: [0.4, 0.1], hold: 0.85, dart: 0.3 },
+  letdown: { look: [0.2, -0.4], hold: 0.6 },
+  hurt: { look: [0.5, -0.2], hold: 0.6 },
+  troubled: { look: [0.15, -0.55], hold: 0.7 },
+  concern: { dart: 0.4 },
+  plead: { dart: 0.3 },
+  lost: { dart: 2.2 },
+  grief: { look: [0.1, -0.7], hold: 0.9, dart: 0.3 },
+  tearful: { look: [0, -0.4], hold: 0.5 },
+  despair: { look: [0, -0.5], hold: 0.8, dart: 0.3 },
+  dread: { dart: 0.3, blinks: 0.5 },
+  resigned: { look: [0.2, -0.5], hold: 0.7 },
+  weary: { look: [0, -0.3], hold: 0.6, dart: 0.5 },
+  numb: { dart: 0, blinks: 0.25 },
+  sulk: { look: [0.7, -0.2], hold: 0.85 },
+  firm: { dart: 0.3 },
+  resolve: { dart: 0.2 },
+  warn: { dart: 0.2 },
+  reproach: { dart: 0, blinks: 0.5 },
+  miffed: { look: [0.6, 0.1], hold: 0.6 },
+  fedup: { look: [0.3, 0.9], hold: 0.5 },
+  bitter: { look: [0.6, -0.1], hold: 0.6 },
+  contempt: { look: [0, -0.3], hold: 0.8, dart: 0.3 },
+  glare: { dart: 0, blinks: 0.3 },
+  menace: { dart: 0, blinks: 0.3 },
+  seethe: { dart: 0.2, blinks: 0.5 },
+  wonder: { dart: 0.5 },
+  awe: { look: [0, 0.5], hold: 1, dart: 0.3, blinks: 0.4 },
+  stunned: { dart: 0, blinks: 0 },
+  steady: { dart: 0.3 },
+  panic: { dart: 3, blinks: 1.5 },
+  horror: { dart: 0, blinks: 0 },
+  terror: { dart: 0, blinks: 0 },
+  sleepy: { look: [0, -0.3], hold: 0.8, dart: 0.3 },
+  dizzy: { dart: 2.5 },
+  ill: { look: [0, -0.3], hold: 0.7, dart: 0.5 },
+  sick: { look: [0.3, -0.5], hold: 0.7 },
+};
 
 /** One moment of what a clip asks of the face: from `t` seconds into the clip until the next. */
 export interface FaceKey {
@@ -592,6 +859,11 @@ function chance(seed: number): () => number {
 }
 
 const MIX: (keyof Mix)[] = [...HEAD_SHAPES, 'irisSmall'];
+// each number of a mix as a face of the other side wears it
+const OTHER = MIX.map((n) => {
+  const twin = TWINS.find((t) => t.includes(n as HeadShape));
+  return twin ? MIX.indexOf(twin[twin[0] === n ? 1 : 0]) : MIX.indexOf(n);
+});
 const _m = new Matrix4(), _v = new Vector3();
 
 /**
@@ -619,6 +891,14 @@ export class Expression {
   acting = true;
   /** The eyes move about by themselves, in small jumps, as anyone's do. */
   wandering = true;
+  /** The eyes go where an expression sends them by itself (`GLANCES`): aside in thought, down in shame. */
+  glancing = true;
+  /**
+   * The side a face does one-sided things on: the corner a smirk goes up at, the brow that is cocked, the eye that
+   * winks, and the side the eyes slide away to. Expressions are written for the left; a face of the right wears them
+   * the other way round. Give the people of a scene different ones.
+   */
+  side: 'L' | 'R' = 'L';
   /** Where the eyes are told to look, each -1 to 1: `x` to the character's left, `y` up. A clip's own look and `lookAt` go before it. */
   readonly look = { x: 0, y: 0 };
   /** Where the eyes are in the head bone's own space, metres at the character's size: what `lookAt` measures from. A Flexoid sets it. */
@@ -636,7 +916,7 @@ export class Expression {
   private worn = new Float32Array(MIX.length); // the expression as it is on the face now
   private cue: FaceKey | null = null;
   private playing: { clip: object | null; time: number; round: number } = { clip: null, time: 0, round: 0 };
-  private gaze = { x: 0, y: 0, ox: 0, oy: 0, wait: 0.5, lost: 0 };
+  private gaze = { x: 0, y: 0, ox: 0, oy: 0, wait: 0.5, lost: 0, away: true, of: '' };
   private target: Vector3 | null = null;
   private firm = false;
   private head: Object3D | null = null;
@@ -744,7 +1024,7 @@ export class Expression {
     const ask = EXPRESSIONS[name] as Mix, rest = EXPRESSIONS[this.mood] as Mix, held = name === 'neutral' ? 0 : much;
     const tau = this.face ? 0.08 : (cue?.ease ?? 0.08);
     for (let k = 0; k < MIX.length; k++) {
-      const goal = (ask[MIX[k]] ?? 0) * held + (rest[MIX[k]] ?? 0) * (1 - held);
+      const from = MIX[this.side === 'R' ? OTHER[k] : k], goal = (ask[from] ?? 0) * held + (rest[from] ?? 0) * (1 - held);
       // (a face lets go more slowly than it takes hold)
       this.worn[k] = now ? goal : this.worn[k] + (goal - this.worn[k]) * (1 - Math.exp(-dt / (goal > this.worn[k] ? tau : 1.8 * tau + 0.05)));
     }
@@ -787,8 +1067,9 @@ export class Expression {
     // ---- lids: shut fast, open slower ----
     let lids = 0;
     const l = this.lid;
+    const glance = this.glancing && held > 0 ? GLANCES[name] : undefined;
     if (l.t < 0 && this.blinking) {
-      l.wait -= dt;
+      l.wait -= dt * (glance?.blinks ?? 1);
       if (l.wait <= 0) l.t = 0;
     }
     if (l.t >= 0) {
@@ -815,10 +1096,15 @@ export class Expression {
       z.lost = Math.max(Math.abs(x), Math.abs(y)) > (z.lost ? 1.15 : 1.6) ? 1 : 0;
       if (!z.lost) (tx = x), (ty = y), (hold = true);
     }
-    const dart = cue?.dart ?? 1;
+    const dart = cue?.dart ?? glance?.dart ?? 1, own = hold || cue?.look ? undefined : glance?.look;
+    // (eyes that an expression sends off go there as it begins)
+    if (z.of !== name) (z.of = name), (z.away = true), own && (z.wait = Math.max(z.wait, 0.7));
+    if (own && z.away) (tx += (this.side === 'R' ? -1 : 1) * own[0] * held), (ty += own[1] * held);
     if (this.wandering && dart > 0) {
       z.wait -= dt * (hold ? 0.6 : 1) * Math.max(0.5, dart);
       if (z.wait <= 0) {
+        // and come back now and then to whoever is there
+        if (own) z.away = this.rand() < (glance?.hold ?? 0.75);
         // mostly back to where they were looking, or near it; now and then well aside
         const r = this.rand(), far = (hold ? 0.12 : r < 0.4 ? 0 : r < 0.85 ? 0.3 : 0.7) * Math.min(1.5, dart), a = this.rand() * 2 * Math.PI;
         z.ox = far * Math.cos(a);
@@ -827,7 +1113,7 @@ export class Expression {
         // a long jump takes a blink with it
         if (far > 0.5 && this.rand() < 0.5) this.blink();
       }
-    } else z.ox = z.oy = 0;
+    } else (z.ox = z.oy = 0), (z.away = true);
     let gx = clamp(tx + z.ox, -1, 1), gy = clamp(ty + z.oy, -1, 1);
     // (as far to the side as they go, eyes do not also go as far up as they go)
     const far = Math.hypot(gx, gy) / 1.15, quick = now ? 1 : 1 - Math.exp(-dt / 0.028);
@@ -847,9 +1133,16 @@ export class Expression {
     const shut = clamp(Math.max(worn('blink') + 0.3 * Math.max(0, -z.y), this.shown.eyes), 0, 1);
     o.blink = shut;
     // (lids that shut, shut: what holds them apart or narrows them lets go as they do)
-    o.squint = clamp(worn('squint'), 0, 1) * (1 - shut);
-    o.wide = clamp(worn('wide') + 0.35 * Math.max(0, z.y), 0, 1) * (1 - shut);
-    for (const n of ['smile', 'frown', 'stretch', 'pucker', 'sneer', 'browUp', 'browDown', 'browSad', 'irisSmall'] as const) o[n] = clamp(worn(n), 0, 1);
+    // (and an eye that winks is shut by the wink alone: under a blink it lets go too)
+    o.winkLeft = clamp(worn('winkLeft'), 0, 1) * (1 - shut);
+    o.winkRight = clamp(worn('winkRight'), 0, 1) * (1 - shut);
+    const open = (1 - shut) * (1 - Math.max(o.winkLeft, o.winkRight));
+    o.squint = clamp(worn('squint'), 0, 1) * open;
+    o.wide = clamp(worn('wide') + 0.35 * Math.max(0, z.y), 0, 1) * open;
+    for (const n of ['smile', 'frown', 'stretch', 'pucker', 'sneer', 'browUp', 'browDown', 'browSad', 'browLeft', 'browRight', 'smirkLeft', 'smirkRight', 'irisSmall'] as const) o[n] = clamp(worn(n), 0, 1);
+    // (lips pressed together, or pushed out, give as the mouth opens to speak)
+    o.press = clamp(worn('press'), 0, 1) * (1 - 0.7 * this.said);
+    o.pout = clamp(worn('pout'), 0, 1) * (1 - 0.5 * this.said);
     // (a line's own lips over the expression's: round for an o, wide for an e)
     o.pucker = clamp(o.pucker + 0.75 * this.lips.round, 0, 1);
     o.stretch = clamp(o.stretch + 0.5 * this.lips.wide, 0, 1);

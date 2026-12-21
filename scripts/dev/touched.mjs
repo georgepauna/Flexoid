@@ -38,7 +38,8 @@ const AREAS = [
   [/^src\/ink\.ts$/, ['catalogue: ink in a game scene']],
   [/^src\/core\/bust\.ts$/, ['people: people: gives a body with a bust', 'game: live changes: keeps what hangs over a skirt']],
   [/^src\/body\/hand\.ts$/, ['people: a bare hand', 'animation: things in hands', 'perform: things that say how they are handled']],
-  [/^src\/body\/head\.ts$|^src\/expression\.ts$/, ['face', 'export: a face that moves', 'people: people: gives people faces', 'people: people: draws a face']],
+  [/^src\/body\/head\.ts$|^src\/expression\.ts$/, ['face', 'bearing', 'export: a face that moves', 'people: people: gives people faces', 'people: people: draws a face']],
+  [/^src\/bearing\.ts$/, ['bearing']],
   // files and game builds
   [/^src\/export\.ts$/, ['export', 'face: the face a clip asks for: comes back out', 'limbs: a limb missing: is a game build', 'carry: things kept on the body: writes the carry points']],
   [/^src\/game\/props\.ts$/, ['game: a pack of props']],

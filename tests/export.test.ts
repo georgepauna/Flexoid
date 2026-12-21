@@ -39,7 +39,7 @@ describe('a face that moves', () => {
   const drop = (m: SkinnedMesh) => (m.morphTargetDictionary && 'mouthOpen' in m.morphTargetDictionary ? -shape(m, 'mouthOpen').reduce((lo, v, i) => (i % 3 === 1 ? Math.min(lo, v) : lo), 0) : 0);
 
   const SHAPES_OF_HEAD = Object.fromEntries(HEAD_SHAPES.map((n, i) => [n, i]));
-  const MOUTH = ['mouthOpen', 'smile', 'frown', 'stretch', 'pucker', 'sneer'];
+  const MOUTH = ['mouthOpen', 'smile', 'frown', 'stretch', 'pucker', 'sneer', 'smirkLeft', 'smirkRight', 'press', 'pout'];
 
   it('builds no shapes until they are asked for, then those of the head on the head and of the eyes on the eyes, and keeps them through a rebuild', () => {
     const f = new Flexoid(PRESETS.Farmer, { faceResolution: 64 });

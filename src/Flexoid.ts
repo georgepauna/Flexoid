@@ -22,7 +22,8 @@ import { getProp, makeProp, PropId, propFingers, propSpots } from './props';
 import { graspsFor, Grip, gripOn } from './handling';
 import { clamp, smoothstep } from './core/math';
 import { Carry, CARRY_NAMES, CarryId, CarryInfo, ClipCarried, ClipCarry, HUNG, Kept, KeptData, mirrorBone, mirrorCarry, mirrorKept, mirrorUse, nearHand, SLEEVED } from './carry';
-import { Expression, shapeFace } from './expression';
+import { Expression, FaceName, shapeFace } from './expression';
+import { Bearing } from './bearing';
 import { bakeGameData, faceSquare, GameBuild, GameData, GameOptions, GamePiece, gameMeshes, gameSettings } from './game/bake';
 import type { PropPack } from './game/props';
 import { ClipData, clipData, clipOf } from './game/pack';
@@ -227,6 +228,7 @@ export class Flexoid {
    */
   readonly firmly: Record<Hand, boolean> = { L: false, R: false };
   private live: Expression | null = null;
+  private carriage: Bearing | null = null;
   private layer: Gestures | null = null;
   /** What each gesture laid over was asked with, by its clip. */
   private laid = new Map<AnimationClip, { name: ClipName; opts: GestureOptions & { mirror?: boolean } }>();
@@ -836,6 +838,8 @@ export class Flexoid {
       if (b.w === b.to) b.to || a.stop(), this.blend.delete(a);
     }
     this.mixer.update(dt);
+    // body language over the clip, before the hands are settled on what they hold
+    this.carriage?.update(dt, this.live);
     for (const hand of ['L', 'R'] as const) {
       // a thing on its way into the hand, and fingers on their way open
       const into = this.held[hand]?.into, l = this.loose[hand];
@@ -901,6 +905,30 @@ export class Flexoid {
       this.live.refresh();
     }
     return this.live;
+  }
+
+  /**
+   * Body language: a posture of the trunk, the shoulders and the head over whatever plays, with the small motions of
+   * a feeling (`bearing.ts`). It does nothing until asked: `bearing.follow = true` has the body go with every
+   * expression the face is told to wear (`BODY_LANGUAGE`), `bearing.as = 'slump'` holds one of the person's own.
+   */
+  get bearing(): Bearing {
+    return (this.carriage ??= new Bearing(this.object, this.object.id));
+  }
+
+  /**
+   * Wear an expression whatever plays (`null`: the clip's own again), as `expression.face` does, and say in the same
+   * breath whether the body goes with it: `body: true` and it takes up the bearing and the motions of that
+   * expression (a bowed head with `ashamed`, a start with `startled`), a number for more or less of them, and
+   * left out the body stays as it was told last.
+   */
+  express(face: FaceName | null, opts: { amount?: number; body?: boolean | number } = {}): void {
+    const e = this.expression;
+    e.face = face;
+    e.amount = opts.amount ?? 1;
+    if (opts.body === undefined) return;
+    this.bearing.follow = !!opts.body;
+    this.bearing.much = typeof opts.body === 'number' ? opts.body : 1;
   }
 
   /** Lay the face shapes over the meshes that carry them: the built ones, or the pieces of a game build before they are baked. */
