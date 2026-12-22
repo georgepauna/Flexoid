@@ -10,7 +10,7 @@ import { Ctx, Cover, Side, registerPart } from './types';
 import { ITEM } from '../carry';
 import type { CarryId } from '../carry';
 import { beltPouch } from './pockets';
-import { BACK, band, creases, finer, FRONT, frontLayer, HIP_LENGTH, INK, OWN_THIGH, joint, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skinAt, outsideThighs, skirt, skirtLines, SkirtOpts, pleatLines, spread, Stroke, strokes, topEase, topLayer, torsoEase, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, creases, finer, FRONT, frontLayer, HIP_LENGTH, INK, OWN_THIGH, joint, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skinAt, outsideThighs, skirt, skirtLines, slipFlare, SkirtOpts, pleatLines, spread, Stroke, strokes, topEase, topLayer, torsoEase, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bodyLines, buttons, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, rolled, rolledTo, sleeveRolls, torsoCover, vneck } from './tops';
 import { legLines, outer } from './bottoms';
 import { backScale, baldric, onTorso, Pt, ribbon, slung, stand as backStand, torsoSkin } from './back';
@@ -587,7 +587,7 @@ registerPart({
 // ---- bottoms ---------------------------------------------------------------------------
 
 /** A point on a skirt made with `skirt()`: the same arithmetic, for whatever hangs against the cloth. */
-function onSkirt(c: Ctx, o: SkirtOpts, theta: number, y: number, lift = 0): Pt {
+export function onSkirt(c: Ctx, o: SkirtOpts, theta: number, y: number, lift = 0): Pt {
   const torso = c.t.torso;
   const widest = torso.m('hips');
   const hipsY = torso.sOf(widest);
@@ -788,10 +788,12 @@ registerPart({
     underBriefs(c, 'main');
     const top = torso.m('belt', 0.035);
     const slip = c.has('top', 'skirted');
+    const flare = slip ? slipFlare(c, 0.13, 0.3) : 0.38;
+    if (flare === null) return;
     // caught up at the left hip and tucked into the waistband, out of the mud and out of the way of the work
     const AT = FRONT - 0.85;
     const up = (th: number) => 0.43 * Math.pow(near(th, AT, 1.3), 1.25);
-    const shape: SkirtOpts = { top: torso.sOf(top), hem: 0.13, offset: LAYER.bottom, flare: slip ? 0.3 : 0.38, pleats: 7, pleatDepth: slip ? 0.012 : 0.03, cols: 56, clear: slip ? 0.006 : undefined, ...OWN_THIGH, hemFn: (th) => -up(th) };
+    const shape: SkirtOpts = { top: torso.sOf(top), hem: 0.13, offset: LAYER.bottom, flare, pleats: 7, pleatDepth: slip ? 0.012 : 0.03, cols: 56, clear: slip ? 0.006 : undefined, ...OWN_THIGH, hemFn: (th) => -up(th) };
     skirt(c, 'main', shape);
     if (!c.ragged) skirt(c, 'band', { ...shape, range: [0.94, 1], extra: 0.003 });
     band(c, 'band', 'torso', top - 0.04, top + 0.004, LAYER.bottom, 0.0045);
@@ -1987,7 +1989,7 @@ registerPart({
 // ---- shoulders -------------------------------------------------------------------------
 
 /** Gap for things worn on an arm over whatever sleeve is there, including the sleeves in this file. */
-function armGapH(c: Ctx, fore = false): number {
+export function armGapH(c: Ctx, fore = false): number {
   let g = armGap(c, fore);
   const top = c.worn.top;
   if (!top) return g;
@@ -2166,7 +2168,7 @@ registerPart({
 // ---- hip -------------------------------------------------------------------------------
 
 /** Where hip gear hangs from: the belt that is worn or, failing that, a narrow strap of its own slung towards `dropAt`. */
-function hipHang(c: Ctx, channel: string, dropAt: number, drop = 0.03): BeltAt {
+export function hipHang(c: Ctx, channel: string, dropAt: number, drop = 0.03): BeltAt {
   const y = c.d.hipY + 0.072;
   if (!c.has('belt')) return belt(c, channel, { y, width: 0.024, drop, dropAt, thick: 0.004 });
   const torso = c.t.torso;
@@ -2178,7 +2180,7 @@ function hipHang(c: Ctx, channel: string, dropAt: number, drop = 0.03): BeltAt {
 }
 
 /** A point hanging `dy` below the belt line: on the hip, and clear of a coat or tunic skirt if one is worn. */
-function hung(c: Ctx, at: BeltAt, th: number, dy: number, lift = 0): Pt {
+export function hung(c: Ctx, at: BeltAt, th: number, dy: number, lift = 0): Pt {
   const skirted = c.has('top', 'skirted') ? 0.02 * smoothstep(0, -0.08, dy) : 0;
   // the hips stop a little way down: below that it hangs straight, off whichever is wider, belt line or hip
   const a = at(th, lift, 0);
@@ -2189,7 +2191,7 @@ function hung(c: Ctx, at: BeltAt, th: number, dy: number, lift = 0): Pt {
 }
 
 /** What hangs down over a skirt lies on it as it flares: a point moved straight out until it stands `off` clear of every skirt worn. */
-function overSkirts(c: Ctx, p: Vector3, off: number): Vector3 {
+export function overSkirts(c: Ctx, p: Vector3, off: number): Vector3 {
   const r = hyp(p.x, p.z), need = offSkirts(c, Math.atan2(p.z, p.x), p.y);
   if (need && need + off > r) (p.x *= (need + off) / r), (p.z *= (need + off) / r);
   return p;
@@ -2208,7 +2210,7 @@ function offSkirts(c: Ctx, th: number, y: number): number {
 }
 
 /** A loop of strap over the belt: what a scabbard, a pouch or a flask actually hangs from. Returns its lower end. */
-function hanger(c: Ctx, channel: string, at: BeltAt, th: number, halfW = 0.009): Pt {
+export function hanger(c: Ctx, channel: string, at: BeltAt, th: number, halfW = 0.009): Pt {
   const a = at(th, 0.0015, 0.02);
   const b = at(th, 0.0045, 0);
   const d = at(th, 0.0015, -0.022);
@@ -2218,7 +2220,7 @@ function hanger(c: Ctx, channel: string, at: BeltAt, th: number, halfW = 0.009):
 }
 
 /** A strap from one point to another, sagging a little. */
-function dropStrap(c: Ctx, channel: string, a: Vector3, b: Vector3, out: Vector3, skin: Skin | ((p: Vector3, f: number) => Skin), halfW = 0.007): void {
+export function dropStrap(c: Ctx, channel: string, a: Vector3, b: Vector3, out: Vector3, skin: Skin | ((p: Vector3, f: number) => Skin), halfW = 0.007): void {
   const across = new Vector3().crossVectors(b.clone().sub(a), out).normalize();
   sweep(c.m(channel), [a, a.clone().lerp(b, 0.5).addScaledVector(out, 0.004), b], () => [halfW, 0.002], skin, { cols: 4, up: across });
 }

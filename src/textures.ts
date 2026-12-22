@@ -232,6 +232,26 @@ const PATTERNS: Partial<Record<MatKind, Pattern>> = {
       o.b = a * (1 - 0.7 * band);
     },
   },
+  check: {
+    repeat: 2,
+    ink: { n: 2, per: [4, 7], len: [60, 130], width: 1.3, angle: UP + 0.5, spread: 0.35, gap: 7.5, bow: 0.05 },
+    dark: 0.7,
+    wear: { n: 3, per: [1, 3], len: [30, 70], width: 1.6, angle: UP, spread: 0.7, gap: 8 },
+    light: 0.1,
+    base(u, v, o) {
+      // wool woven in checks, 6 cm from one to the next (two to the tile, so that a closed loop of a half tile meets):
+      // the channel's colour, a broad dark band along either way of the cloth, darkest where two cross, a thin line of
+      // the same down the middle of what is left between them, and a pale thread down the middle of the band
+      const one = (x: number, y: number) => {
+        const f = fr(x * 2 + 0.014 * Math.sin(y * 4 * Math.PI * 2)), at = (c: number, w: number) => 1 - ss(w - 0.012, w + 0.012, Math.abs(f - c));
+        return 0.5 * at(0.28, 0.17) - 0.34 * at(0.28, 0.018) + 0.34 * at(0.76, 0.022);
+      };
+      const a = 0.96 + wash(u, v, 7, 0.08), d = one(u, v), e = one(v, u);
+      o.r = a * (1 - d) * (1 - e);
+      o.g = a * (1 - 1.04 * d) * (1 - 1.04 * e);
+      o.b = a * (1 - 1.06 * d) * (1 - 1.06 * e);
+    },
+  },
   denim: {
     repeat: 2,
     ink: { n: 3, per: [4, 7], len: [60, 140], width: 1.3, angle: UP + 0.4, spread: 0.3, gap: 7, bow: 0.05 },

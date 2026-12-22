@@ -6,6 +6,7 @@ import { MEDIEVAL_PRESETS } from './parts/medieval';
 import { NATIONS_PRESETS } from './parts/nations';
 import { EMPIRE_PRESETS } from './parts/empire';
 import { ANCIENT_PRESETS } from './parts/ancient';
+import { IRONAGE_PRESETS } from './parts/ironage';
 import { PREHISTORIC_PRESETS } from './parts/prehistoric';
 import { MODERN_PRESETS } from './parts/modern';
 import { SCIFI_PRESETS } from './parts/scifi';
@@ -386,6 +387,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
   ...NATIONS_PRESETS,
   ...EMPIRE_PRESETS,
   ...ANCIENT_PRESETS,
+  ...IRONAGE_PRESETS,
   ...PREHISTORIC_PRESETS,
   ...SCIFI_PRESETS,
   ...FUTURE_PRESETS,
@@ -397,7 +399,7 @@ export const PRESET_NAMES = Object.keys(PRESETS);
 /** The worlds of the presets that are not of the first world of their theme (the stone age, classical antiquity, medieval Europe, the present day, sci-fi, the wasteland). A new preset of the Nile, of iron-age Europe or of anything `historic` but medieval Europe gets its name here. */
 const AT: Partial<Record<WorldId, string>> = {
   nile: 'Scribe Dancer Weaver Pharaoh',
-  ironage: 'Northman',
+  ironage: 'Northman Chieftain ClanMother Shieldman Seer Bard Crofter Spinner Cattlethief Salttrader',
   norse: 'Viking Reaver Huscarl',
   fantasy: 'Wizard Orc Witch Adventurer Ranger',
   caravan: 'Caravaneer Wayfinder Coffeeseller Porter Spicer Saltguard',
@@ -421,7 +423,7 @@ const BY_THEME: [Theme, string[]][] = [
   ['modern', ['Street', 'Biker', 'Detective', 'Athlete', 'Hiker', 'Boxer', 'Cowboy', ...Object.keys(MODERN_PRESETS)]],
   ['historic', ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(HISTORIC_PRESETS), ...Object.keys(MEDIEVAL_PRESETS), ...Object.keys(NATIONS_PRESETS), ...Object.keys(EMPIRE_PRESETS)]],
   ['scifi', [...Object.keys(SCIFI_PRESETS), ...Object.keys(FUTURE_PRESETS)]],
-  ['ancient', Object.keys(ANCIENT_PRESETS)],
+  ['ancient', [...Object.keys(ANCIENT_PRESETS), ...Object.keys(IRONAGE_PRESETS)]],
   ['prehistoric', Object.keys(PREHISTORIC_PRESETS)],
 ];
 for (const [theme, names] of BY_THEME) names.push(...Object.keys(EVERYDAY_PRESETS).filter((n) => EVERYDAY_PRESETS[n].theme === theme && !names.includes(n)));

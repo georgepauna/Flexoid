@@ -149,6 +149,13 @@ describe('worlds', () => {
     }
     // the worlds the six themes began as all stand
     for (const id of ['stoneage', 'classical', 'medieval', 'modern', 'scifi', 'wasteland'] as const) expect(worldHolds(id).standing, id).toBe(true);
+    // and so does the village north of Rome, that wore what anyone wore until it had a wardrobe of its own
+    expect(worldHolds('ironage')).toMatchObject({ standing: true });
+    for (const [slot, id] of [['top', 'checkedtunic'], ['top', 'tubedress'], ['bottom', 'checkedtrousers'], ['boots', 'hideshoes'], ['hat', 'cheekhelm'], ['back', 'longshield']] as const) {
+      const p = getPart(slot, id)!;
+      expect(belongs(p, { world: 'ironage' }), `${slot}/${id}`).toBe(true);
+      for (const world of ['classical', 'nile', 'medieval', 'norse'] as const) expect(belongs(p, { world }), `${slot}/${id} in ${world}`).toBe(false);
+    }
     const part = cat.slots.find((s) => s.id === 'hat')!.parts.find((p) => p.id === 'tophat')!;
     expect(part).toMatchObject({ eras: ['steam', 'machine', 'modern'], cultures: ['europe'], genres: [], themes: ['historic', 'modern'] });
     const norse = describeCatalogue({ world: 'norse' });

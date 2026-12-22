@@ -104,7 +104,7 @@ export function bodice(c: Ctx, channel: string, hem: number, neck: StrapLine, of
 }
 
 /** A cord round each armhole of a cut. */
-function rims(c: Ctx, channel: string, cut: Cut, off: Fit, radius: number): void {
+export function rims(c: Ctx, channel: string, cut: Cut, off: Fit, radius: number): void {
   const at = shoulderPoint(c), held = c.held(c.t.torso), N = 40;
   for (const rim of cut.rims) {
     const pts: Vector3[] = [], skins: Skin[] = [];

@@ -61,6 +61,22 @@ const WEAVES: Partial<Record<MatKind, Weave>> = {
       o.r = a * (1 - 0.8 * band), o.g = a * (1 - 0.78 * band), o.b = a * (1 - 0.7 * band);
     },
   },
+  check: {
+    repeat: 1,
+    drape: 2.6,
+    at(u, v, o) {
+      // a two-and-two twill of thick wool: a thread is dark or not by which of the bands it lies in, and what shows is
+      // the thread that lies on top, so that a crossing of two bands is solid and the rest of a band half and half
+      const n = 200;
+      woven(u, v, n, (x, y) => ((x + y) & 3) < 2, _w);
+      const f = fr((_w.warp ? u : v) * 4), dark = f > 0.11 && f < 0.45 && !(f > 0.262 && f < 0.298) ? 0.62 : f > 0.738 && f < 0.782 ? 0.5 : 0;
+      const fibre = noise(u, v, 220, 60, 33) - 0.5;
+      o.h = 0.1 * _w.h + 0.07 * fibre;
+      o.rough = 0.98;
+      const a = 0.84 + 0.12 * _w.h + 0.08 * fibre + 0.04 * (fbm(u, v, 3, 3, 7) - 0.5);
+      o.r = a * (1 - dark), o.g = a * (1 - 1.04 * dark), o.b = a * (1 - 1.07 * dark);
+    },
+  },
   denim: {
     repeat: 4,
     drape: 3,
