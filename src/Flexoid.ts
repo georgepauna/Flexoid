@@ -27,7 +27,8 @@ import { clamp, smoothstep } from './core/math';
 import { Carry, CARRY_NAMES, CarryId, CarryInfo, ClipCarried, ClipCarry, HUNG, Kept, KeptData, mirrorBone, mirrorCarry, mirrorKept, mirrorUse, nearHand, SLEEVED } from './carry';
 import { Expression, FaceName, shapeFace } from './expression';
 import { Bearing } from './bearing';
-import { bakeGameData, faceSquare, GameBuild, GameData, GameOptions, GamePiece, gameMeshes, gameSettings } from './game/bake';
+import { bakeGameData, faceSquare, GameBuild, GameData, GameOptions, GamePiece, GameMesh, gameSettings } from './game/bake';
+import { handBack, meshesOf, shadowSort } from './game/lend';
 import type { PropPack } from './game/props';
 import { ClipData, clipData, clipOf } from './game/pack';
 import { Aid, aidOf, amputate, cleanMissing, LIMB_SLOTS, Missing, stumpCovers, stumpsOf } from './limbs';
@@ -62,7 +63,8 @@ const GAME_MESHES = ['game_opaque', 'game_glass', 'game_face'] as const;
 interface Parked {
   data: GameData;
   meshes?: Map<string, SkinnedMesh>;
-  baked?: Map<string, BufferGeometry>;
+  baked?: Map<string, GameMesh>;
+  share?: boolean;
 }
 /** Every character's own object: what is in one of them (a hand, a holster) is not somewhere in the scene to go back to. */
 const bodies = new WeakSet<Object3D>();
@@ -280,7 +282,9 @@ export class Flexoid {
   private out = new Set<CarryId>();
   private things = new Map<CarryId, Group>();
   /** On a game build: the things that are out as the bake made them, by carry point. */
-  private baked = new Map<string, BufferGeometry>();
+  private baked = new Map<string, GameMesh>();
+  /** The build shown is lent: other characters made of the same data show the same meshes (`fromGameData` with `share`). */
+  private sharing = false;
   /** The painted shading of each mesh as it was made; the shadows between pieces are laid over it again at every change. */
   private base = new WeakMap<BufferGeometry, Float32Array>();
   private rigKey = '';
@@ -361,7 +365,8 @@ export class Flexoid {
    * `setLevel` shows another. Only the level shown is built until another is asked for; a `data` that carries the
    * others (`GameData.further`) has them at hand.
    */
-  constructor(config: FlexoidConfig = {}, opts: { faceResolution?: number; game?: GameOptions | GameOptions[] | boolean; worker?: BuildWorker; out?: CarryId[]; data?: GameData } = {}) {
+  constructor(config: FlexoidConfig = {}, opts: { faceResolution?: number; game?: GameOptions | GameOptions[] | boolean; worker?: BuildWorker; out?: CarryId[]; data?: GameData; share?: boolean } = {}) {
+    this.sharing = !!(opts.share && opts.data);
     if (opts.worker && !opts.game) throw new Error('A worker makes game builds: pass `game` as well (the full build changes in place)');
     if (opts.data && !opts.game) throw new Error('A build that is given is a game build: pass `game` as it was made with');
     // the kept things that are out from the first build on: what a worker is told of the character it builds for
@@ -380,7 +385,7 @@ export class Flexoid {
       });
       this.game = this.ladder[0].game;
       this.faceSize = this.ladder[0].face;
-      builds.slice(1).forEach((data, i) => this.parked.set(i + 1, { data }));
+      builds.slice(1).forEach((data, i) => this.parked.set(i + 1, { data, share: this.sharing }));
     } else if (opts.faceResolution) this.faceSize = opts.faceResolution;
     this.object.name = 'Flexoid';
     bodies.add(this.object);
@@ -448,11 +453,17 @@ export class Flexoid {
    * (`Flexoid.gameData(config, game, undefined, 'all')`), or the first draw builds the character again without its sword.
    * A build that carries further levels gives a character with all of them (`levels`, `setLevel`), the first shown;
    * one that carries clips plays those as they were kept.
+   *
+   * `share: true` is for a crowd of few looks: every character made so of the same `data` (the same object) shows the
+   * same geometry, materials and texture, which are on the card once, however many there are. Skeleton, clips, face
+   * and things are each one's own. The last of them to be disposed of takes the meshes with it, and one that is
+   * changed (`setPart`, `setColor`) gets a build of its own and leaves the others as they are. What is done to a
+   * material or a colour buffer by hand is done to all of them.
    */
-  static fromGameData(data: GameData, opts: { worker?: BuildWorker } = {}): Flexoid {
+  static fromGameData(data: GameData, opts: { worker?: BuildWorker; share?: boolean } = {}): Flexoid {
     const from = data.source, builds = [data, ...(data.further ?? [])];
     if (builds.some((d) => !d.source)) throw new Error('This game build does not say what it was made from (it is from before `source`): make it again with Flexoid.gameData');
-    return new Flexoid(from!.config, { game: builds.map((d) => d.source!.game), out: from!.out as CarryId[], worker: opts.worker, data });
+    return new Flexoid(from!.config, { game: builds.map((d) => d.source!.game), out: from!.out as CarryId[], worker: opts.worker, share: opts.share, data });
   }
 
   /**
@@ -1020,6 +1031,7 @@ export class Flexoid {
     const head = of('body_head')[0];
     if (!this.headGrid || !head) return;
     shapeFace(this.headGrid, this.rig.K, { head, eye: of('body_eye')[0], beard: of('beard_'), worn: [...of('hat_'), ...of('mask_')] });
+    for (const mesh of this.meshes.values()) shadowSort(mesh);
     // where the eyes are, for a look at something: between the two, as the head bone has them
     const { centreL: e } = this.headGrid.eye, at = this.rig.joints.Head;
     this.live?.eyeAt.set(0, (e.y - at.y) * this.rig.K, (e.z + this.headGrid.eye.radius - at.z) * this.rig.K);
@@ -1737,7 +1749,7 @@ export class Flexoid {
         meshes.set(key, mesh);
       }
       this.parked.set(was.at, { data: this.data, meshes, baked: this.baked });
-    } else for (const g of this.baked.values()) g.dispose();
+    } else for (const t of this.baked.values()) if (handBack(t.geometry)) t.geometry.dispose();
     this.data = data;
     this.shown = { rev, at: this.at };
     this.gameStats = data.stats;
@@ -1751,13 +1763,13 @@ export class Flexoid {
       }
       this.baked = next.baked!;
     } else {
-      const built = gameMeshes(data);
+      const built = meshesOf(data, !!next.share);
       for (const [key, m] of [['game_opaque', built.opaque], ['game_glass', built.glass], ['game_face', built.face]] as const) {
         if (m) this.place(key, m.geometry, m.material);
         else this.drop(key);
       }
       // the things that are out: `refreshThings`, which every build ends with, hangs them on their groups
-      this.baked = new Map(built.things.map((t) => [t.id, t.geometry]));
+      this.baked = new Map(built.things.map((t) => [t.id, t]));
     }
     if (data.eye) this.live?.eyeAt.fromArray(data.eye);
     this.live?.refresh();
@@ -1772,7 +1784,7 @@ export class Flexoid {
 
   private discard(p: Parked): void {
     for (const mesh of p.meshes?.values() ?? []) this.disposeMesh(mesh);
-    for (const g of p.baked?.values() ?? []) g.dispose();
+    for (const t of p.baked?.values() ?? []) if (handBack(t.geometry)) t.geometry.dispose();
   }
 
   private drop(key: string): void {
@@ -1852,7 +1864,7 @@ export class Flexoid {
         if (of(d) !== of(given)) throw new Error('The further levels of the game build given are of another character than the first');
       }
       this.takeAid();
-      this.show({ data: given });
+      this.show({ data: given, share: this.sharing });
       // the clips that came with it are baked for this skeleton and these carry points, and its own while it has them
       if (given.clips?.length) this.own = { rig: this.rigVersion, kept: this.keptVersion, aid: this.aidVersion, eyes: this.eyes.join(), clips: new Map(given.clips.map((c) => [c.name + (c.mirror ? '~' : ''), clipOf(c)])) };
       this.refreshThings(null);
@@ -2135,10 +2147,10 @@ export class Flexoid {
     const at = this.carry[id]!;
     if (this.otherWay(id, at.slot)) g.userData.mirrored = true;
     else delete g.userData.mirrored;
-    // one mesh on the figure's atlas, in its material; until a worker's build has brought it, the pieces as drawn
-    const baked = this.game && this.baked.get(id), figure = this.meshes.get('game_opaque');
-    if (baked && figure) {
-      const mesh = new Mesh(baked, figure.material);
+    // one mesh on the figure's atlas, in a material like its own; until a worker's build has brought it, the pieces as drawn
+    const baked = this.game && this.baked.get(id);
+    if (baked) {
+      const mesh = new Mesh(baked.geometry, baked.material);
       mesh.name = `thing_${at.holds}`;
       mesh.castShadow = mesh.receiveShadow = true;
       g.add(mesh);
@@ -2282,9 +2294,12 @@ export class Flexoid {
       this.meshes.set(key, mesh);
     }
     cullFigure(mesh);
+    shadowSort(mesh);
   }
 
   private disposeMesh(mesh: SkinnedMesh): void {
+    // (what others still show stays)
+    if (!handBack(mesh.geometry)) return;
     mesh.geometry.dispose();
     const m = mesh.material as MeshStandardMaterial;
     // a game build's atlas is its own and goes with it; tiles and painted faces are shared between characters
@@ -2312,7 +2327,7 @@ export class Flexoid {
     this.mixer.stopAllAction();
     for (const mesh of this.meshes.values()) this.disposeMesh(mesh);
     this.meshes.clear();
-    for (const g of this.baked.values()) g.dispose();
+    for (const t of this.baked.values()) if (handBack(t.geometry)) t.geometry.dispose();
     for (const p of this.parked.values()) this.discard(p);
     this.parked.clear();
     for (const g of this.things.values()) this.scrap(g);

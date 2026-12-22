@@ -9,6 +9,8 @@ import { AtlasInput, Rect, sharpAtlas } from './atlas';
 import { CoverMesh, Field, TOUCH, Touch, findCovered, lyingOn, settle } from './hidden';
 import { Lie, thin } from './simplify';
 import { INK_ID } from '../ink';
+import { copyOf } from './lend';
+import { hatched } from '../textures';
 import type { ClipData } from './pack';
 import { smoothstep, hyp } from '../core/math';
 
@@ -100,6 +102,20 @@ export interface GameOptions {
    * level 1, hoops and drops at level 2 as well, none at level 3. 0, the default of level 0, shows them all.
    */
   smallest?: number;
+  /**
+   * How strong the pen's hatching on cloth, leather and metal is, from 0 (none) to 1 (as the full build has it, the
+   * default at every level). On light, plain cloth seen from some way off its marks can read as dirt. The lines round
+   * the pieces, the pen lines of hair and fur and those of the face are not touched.
+   */
+  hatch?: number;
+  /**
+   * Channels of a part that are one surface with its ground: `InkRenderer` draws no line between them. By slot, as
+   * `{ bottom: ['stripe'] }` for the stripes of pyjamas, which have a line down both sides otherwise and at a distance
+   * more line than cloth. The ground is the channel `main`, or the part's first where it has none.
+   */
+  oneSurface?: Record<string, string[]>;
+  /** Say which vertices are of which colour channel (`GameArrays.channels`), so that a game can colour a sash or a cap for a player without another bake (`tintGame`). Default false. */
+  channels?: boolean;
 }
 
 /** Side of the face's square in an atlas with bands: 0.31 of the atlas, and half of one of 256 px, where 80 px is too few for eyes and a mouth. */
@@ -110,8 +126,8 @@ export function gameSettings(o: GameOptions, detail = 1): Required<GameOptions> 
   const lod = o.lod ?? 1;
   const set: Required<GameOptions> =
     lod === 0
-      ? { lod, triangles: 0, tolerance: 0.0002, atlas: 2048, bones: 'all', detail, lines: 'ink', sharp: true, face: false, thing: 0, smallest: 0 }
-      : { lod, triangles: [8000, 5000, 2500][lod - 1], tolerance: Infinity, atlas: [1024, 512, 256][lod - 1], bones: 'all', detail: 0.5, lines: false, sharp: false, face: false, thing: [400, 250, 120][lod - 1], smallest: [0.004, 0.012, 0.03][lod - 1] };
+      ? { lod, triangles: 0, tolerance: 0.0002, atlas: 2048, bones: 'all', detail, lines: 'ink', sharp: true, face: false, thing: 0, smallest: 0, hatch: 1, oneSurface: {}, channels: false }
+      : { lod, triangles: [8000, 5000, 2500][lod - 1], tolerance: Infinity, atlas: [1024, 512, 256][lod - 1], bones: 'all', detail: 0.5, lines: false, sharp: false, face: false, thing: [400, 250, 120][lod - 1], smallest: [0.004, 0.012, 0.03][lod - 1], hatch: 1, oneSurface: {}, channels: false };
   for (const k of Object.keys(o) as (keyof GameOptions)[]) if (o[k] !== undefined) (set as Record<string, unknown>)[k] = o[k];
   return set;
 }
@@ -145,10 +161,10 @@ export interface GameMesh {
 export interface GameBuild {
   opaque: GameMesh;
   glass: GameMesh | null;
-  /** With `face`: the head, the eyes and what rides on the jaw and the lips, with the face shapes; drawn with the material of `opaque`. */
+  /** With `face`: the head, the eyes and what rides on the jaw and the lips, with the face shapes; its material is a copy of that of `opaque`, on the same textures. */
   face: GameMesh | null;
-  /** The kept things that are out, by carry point: each one stiff mesh in the thing's own frame, drawn with the material of `opaque`. */
-  things: { id: string; geometry: BufferGeometry }[];
+  /** The kept things that are out, by carry point: each one stiff mesh in the thing's own frame; one material for them, a copy of that of `opaque`. */
+  things: ({ id: string } & GameMesh)[];
   /**
    * Triangles drawn, triangles of the build it was made from, and those left out as hidden; the
    * furthest the thinning moved the surface (metres); and the pixels one repeat of an inked tile
@@ -173,6 +189,16 @@ export interface GameArrays {
   /** At levels 0 and 1: what the shapes that do anything of the kind do to the normals and to the colours of the skin, by the same names. A cheek that swells is seen by the light on it, not by its outline; further off it is not seen. */
   turns: Record<string, Float32Array> | null;
   tints: Record<string, Float32Array> | null;
+  /** With `channels`: the vertices of each colour channel, by the name its mesh has in the full build (`bottom_stripe`, `body_skin`). */
+  channels?: Record<string, GameChannel>;
+}
+/** The vertices of one colour channel in a mesh of a game build, and the colour they have. */
+export interface GameChannel {
+  /** Runs of vertices: the first and how many, two numbers a run (most channels are one run). */
+  at: number[];
+  /** The channel's colour, linear; and what it is darkened by for a metal, or a tile that has no place in the atlas. What a vertex's colour has beside these two is its painted shade. */
+  color: [number, number, number];
+  grey: number;
 }
 /**
  * A game build as plain arrays: all of the work done, nothing of three.js in it. So it can be
@@ -468,6 +494,8 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     shownOf.set(p, ix);
     return ix;
   };
+  // a tile as the full build has it, or with its hatching drawn lighter
+  const tileData = (map: DataTexture) => (opts.hatch < 1 ? hatched(map.name, Math.max(0, opts.hatch)) : null) ?? (map.image.data as Uint8Array);
   const all = pieces.filter((p) => (opts.lines === 'ink' || !p.ink) && p.geometry.index && p.geometry.index.count && shown(p).length);
   const arr = (p: GamePiece, name: string) => p.geometry.getAttribute(name).array as ArrayLike<number>;
   // shapes laid over the pieces (`shapeFace`) go with their vertices
@@ -875,7 +903,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
             let e = seen.get(key);
             if (!e) {
               seen.set(key, (e = { extU: 0, extV: 0 }));
-              input.tiles.push({ key, data: map.image.data as Uint8Array, size: map.image.width, extU: 0, extV: 0, ...look });
+              input.tiles.push({ key, data: tileData(map), size: map.image.width, extU: 0, extV: 0, ...look });
             }
             const uv = arr(p, 'uv'), ix = thinned.idx[i];
             for (let k = 0; k < ix.length; k += 3) {
@@ -913,7 +941,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     const map = p.material.map as DataTexture | null;
     if (!map || p.sink.uniqueUV || !map.image?.data) return null;
     const key = map.name || map.uuid;
-    if (!tiles.has(key)) tiles.set(key, { data: map.image.data as Uint8Array, size: map.image.width, ext: 0, area: 0 });
+    if (!tiles.has(key)) tiles.set(key, { data: tileData(map), size: map.image.width, ext: 0, area: 0 });
     return key;
   };
   used.forEach((p, i) => {
@@ -1032,8 +1060,14 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
   // which surface a vertex belongs to, for `InkRenderer`: it draws a line where two meet, as between the
   // meshes of the full build. Skin and face are one; 128 marks what has its lines painted on already
   const surfaces = new Map<string, number>();
+  // (a channel that is to be one surface with its part's ground has the ground's number)
+  const ground = (key: string): string => {
+    const cut = key.indexOf('_'), slot = key.slice(0, cut + 1);
+    if (!opts.oneSurface[key.slice(0, cut)]?.includes(key.slice(cut + 1))) return key;
+    return used.some((p) => p.key === slot + 'main') ? slot + 'main' : used.find((p) => p.key.startsWith(slot))!.key;
+  };
   const surface = (key: string): number => {
-    const name = key === 'body_head' ? 'body_skin' : key;
+    const name = key === 'body_head' ? 'body_skin' : ground(key);
     let id = surfaces.get(name);
     if (id === undefined) surfaces.set(name, (id = surfaces.size % 126));
     return id + (key === 'body_head' || key === 'body_ear' || key === 'body_earIn' || key === 'hair_main' ? 128 : 0);
@@ -1043,6 +1077,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
   const faced: typeof out | null = shapeNames.length ? { pos: [], nor: [], uv: [], col: [], si: [], sw: [], idx: [], ink: [], moved: shapeNames.map(() => []), turned: shapeNames.map(() => []), tinted: shapeNames.map(() => []) } : null;
   // a thing is welded by itself: no skin, and glass on it (there is none yet) would be drawn solid
   const things = new Map<string, { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[]; ink: number[] }>();
+  const channels = new Map<object, Record<string, GameChannel>>();
   used.forEach((p, i) => {
     const ix = thinned.idx[i];
     if (!ix.length) return;
@@ -1058,6 +1093,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     const inkId = isGlass ? 0 : surface(p.key), neck = p.key === 'body_skin';
     const o = mine ?? (isGlass ? glass : faced && moves(p).length ? faced : out);
     const tex = mine ?? (o === faced ? faced! : out);
+    const first = o.pos.length / 3;
     const atRest = new Map<number, number>(), atBend = new Map<number, number>();
     const ofNeck = (v: number) => [0, 1, 2, 3].reduce((w, b) => w + (si[v * 4 + b] === BONE_INDEX.Head || si[v * 4 + b] === BONE_INDEX.Neck ? sw[v * 4 + b] : 0), 0);
     const at2 = sharp?.where[i] ?? null;
@@ -1151,6 +1187,11 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
         o.idx.push(n);
       }
     }
+    // (a piece is welded in one go: its vertices are one run)
+    if (opts.channels) {
+      const list = channels.get(o) ?? channels.set(o, {}).get(o)!;
+      (list[p.key] ??= { at: [], color: [tint.r, tint.g, tint.b], grey }).at.push(first, o.pos.length / 3 - first);
+    }
   });
 
   const arrays = (o: typeof glass & { ink?: number[] }, uv: number[] | null, alpha: boolean): GameArrays => {
@@ -1174,6 +1215,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
       shapes: shapes.length ? Object.fromEntries(shapes) : null,
       turns: turns.length ? Object.fromEntries(turns) : null,
       tints: tints.length ? Object.fromEntries(tints) : null,
+      ...(channels.has(o) ? { channels: channels.get(o)! } : {}),
     };
   };
   const rigid = (o: { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[]; ink: number[] }): GameArrays => ({
@@ -1188,6 +1230,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     shapes: null,
     turns: null,
     tints: null,
+    ...(channels.has(o) ? { channels: channels.get(o)! } : {}),
   });
   const apart = [...things].filter(([, o]) => o.idx.length).map(([id, o]) => ({ id, arrays: rigid(o) }));
   return {
@@ -1204,6 +1247,30 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     small: sharp?.side ?? 0,
     stats: { triangles: (out.idx.length + glass.idx.length + (faced?.idx.length ?? 0)) / 3, from, hidden: hiddenCount, worst: thinned.worst, tile: Math.round(r), ...(apart.length ? { things: apart.reduce((n, t) => n + t.arrays.index.length / 3, 0) } : {}) },
   };
+}
+
+/**
+ * The colours of a mesh of a game build made with `channels`, with some of its channels in other colours, by the names
+ * `GameArrays.channels` has: `tintGame(data.opaque, { cape_main: '#2f6fb0' })`. A new array, for a geometry of the
+ * caller's own; the painted shade stays. A channel the mesh does not have is passed over (a figure's channels may be
+ * spread over its meshes). The colour goes on as it is given: what a worn part's colour loses to dust is not taken off it.
+ */
+export function tintGame(a: GameArrays, colors: Record<string, string | number>): Uint16Array {
+  if (!a.channels) throw new Error('This game build does not say which vertices are of which channel: make it with `channels: true`');
+  const out = a.color.slice(), size = out.length / (a.position.length / 3), to = new Color();
+  for (const [key, color] of Object.entries(colors)) {
+    const ch = a.channels[key];
+    if (!ch) continue;
+    const now = to.set(color).toArray(), had = ch.color.map((c) => c * ch.grey);
+    for (let r = 0; r < ch.at.length; r += 2)
+      for (let v = ch.at[r] * size, end = v + ch.at[r + 1] * size; v < end; v += size) {
+        // the shade is what is over the channel's colour; of a part of the colour that is all but nothing it is read off the others
+        const shade = had.map((h, c) => (h > 0.004 ? a.color[v + c] / 65535 / h : -1)), said = shade.filter((s) => s >= 0);
+        const mean = said.length ? said.reduce((s, x) => s + x, 0) / said.length : 1;
+        for (let c = 0; c < 3; c++) out[v + c] = Math.max(0, Math.min(65535, Math.round((shade[c] < 0 ? mean : shade[c]) * now[c] * ch.grey * 65535)));
+      }
+  }
+  return out;
 }
 
 /** Every buffer of a game build, to hand it to another thread without copying. */
@@ -1280,7 +1347,16 @@ export function gameMeshes(d: GameData): GameBuild {
   }
   const glass: GameMesh | null = d.glass && {
     geometry: geometry(d.glass),
-    material: new MeshStandardMaterial({ name: 'flexoid_game_glass', vertexColors: true, transparent: true, depthWrite: false, roughness: 0.12, metalness: 0.1, side: DoubleSide }),
+    material: new MeshStandardMaterial({ name: 'flexoid_game_glass', vertexColors: true, transparent: true, depthWrite: false, forceSinglePass: true, roughness: 0.12, metalness: 0.1, side: DoubleSide }),
   };
-  return { opaque: { geometry: geometry(d.opaque), material }, glass, face: d.face ? { geometry: geometry(d.face), material } : null, things: (d.things ?? []).map((t) => ({ id: t.id, geometry: geometry(t.arrays) })), stats: d.stats };
+  // The face has shapes and a thing has no skin, and one material for them and the figure would have its program looked
+  // up at every draw (see `shadowSort`): each has a copy, on the same textures, that goes when the figure's does.
+  const copy = () => {
+    const m = material.clone();
+    copyOf.set(m, material);
+    material.addEventListener('dispose', () => m.dispose());
+    return m;
+  };
+  const stiff = d.things?.length ? copy() : null;
+  return { opaque: { geometry: geometry(d.opaque), material }, glass, face: d.face ? { geometry: geometry(d.face), material: copy() } : null, things: (d.things ?? []).map((t) => ({ id: t.id, geometry: geometry(t.arrays), material: stiff! })), stats: d.stats };
 }

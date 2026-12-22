@@ -80,6 +80,8 @@ export function makeMaterial(name: string, kind: MatKind, color: string, opts: M
   if (tx) m.map = tx.map;
   if (kind === 'glass' && opacity < 1) {
     m.transparent = true;
+    // drawn once, both faces together: three.js draws a pane's back and front apart otherwise, and sets the material up anew for each, every frame
+    m.forceSinglePass = true;
     // dusty glass lets less through
     m.opacity = Math.min(1, opacity + 0.06 * wear);
     m.depthWrite = false;

@@ -10,7 +10,7 @@ import { Tube } from '../core/tube';
 import { backScale, baldric, onTorso, Pt, ribbon, slung, smooth as along, stand as backStand, torsoSkin } from './back';
 import { topGap } from './capes';
 import { digit, fingerLame, gloveCovers, GROW, hand as handGlove, handScale, PALM, sideBone } from './gloves';
-import { BootSpec, bootCovers, collar, HEEL_END, heelCounter, lugs, onShaft, onUpper, rimLine, shaft, shaftBand, shaftGap, shell, shoe, sole as bootSole, soleTop, TOE_END, toeCap, treadBars, UNDER, upper } from './boots';
+import { BootSpec, bootCovers, collar, heelCounter, lugs, onShaft, onUpper, rimLine, shaft, shaftBand, shaftGap, shell, shoe, sole as bootSole, soleTop, toeCap, treadBars, UNDER, upper } from './boots';
 import { legLines, tailoring } from './bottoms';
 import { BREAST_POCKETS, breastPocket, FRONT_POCKETS, SEAT_POCKETS } from './pockets';
 import { armGap, belt, frame, Gap, hipSkin, legGap, mixSkin, on, shinGap, slab, strap as gearStrap, waistGap, Y } from './gear';
@@ -1132,9 +1132,7 @@ registerPart({
       // three broad lames over the foot and a hard toe
       const lame = (tt: number) => 0.005 * (1 - ((tt * 4) % 1)) * smoothstep(0.26, 0.32, tt) * (1 - smoothstep(0.74, 0.76, tt));
       const plates = (o: Partial<LoftOpts>) => shell(sh, 'main', 0, { rows: 38, offset: (_k, _th, tt) => s.off + lame(tt), ...o });
-      plates({ from: 0, to: sh.fz(HEEL_END) });
-      plates({ from: sh.fz(HEEL_END), to: sh.fz(TOE_END), theta: UNDER, cols: 12 });
-      plates({ from: sh.fz(TOE_END), to: 1 });
+      plates({ from: 0, to: 1 });
       toeCap(sh, 'trim', 0.13, 0.004, 22);
       heelCounter(sh, 'trim', 0.0, -0.04, 0.0035);
       bootSole(sh, 'sole');

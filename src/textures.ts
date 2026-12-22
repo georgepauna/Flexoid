@@ -422,13 +422,16 @@ const UNWORN = new Set<MatKind>(['skin', 'hair', 'eye', 'glass', 'glow']);
 /**
  * The shared inked texture of a material kind, or null for smooth kinds (glass,
  * plastic, eyes). `wear` 1..3 gives the same drawing with use on it: scuffs,
- * stains and frayed threads on cloth, scratches and rust on metal.
+ * stains and frayed threads on cloth, scratches and rust on metal. `hatch` is how
+ * strong the pen's hatching is, from 0 (none) to 1; hair and fur, which are drawn
+ * with the pen and not shaded with it, keep theirs.
  */
-export function getTextures(kind: MatKind, wear = 0): TextureSet | null {
+export function getTextures(kind: MatKind, wear = 0, hatch = 1): TextureSet | null {
+  if (kind === 'hair' || kind === 'fur') hatch = 1;
   const level = UNWORN.has(kind) ? 0 : Math.min(3, Math.max(0, Math.round(wear)));
   const p = PATTERNS[kind] ?? (level ? SCUFFED : undefined);
   if (!p) return null;
-  const key = level ? `${kind}:${level}` : kind;
+  const key = (level ? `${kind}:${level}` : kind) + (hatch < 1 ? `~${hatch}` : '');
   let set = CACHE.get(key);
   if (set) return set;
   const n = SIZE * SIZE;
@@ -448,7 +451,7 @@ export function getTextures(kind: MatKind, wear = 0): TextureSet | null {
       const i = y * SIZE + x;
       let up = worn ? (p.light ?? 0.2) * worn[i] : 0;
       // ink is mixed by eye, not in linear light: otherwise a pen line dries to mid grey
-      let down = ink && ink[i] ? Math.pow(1 - (p.dark ?? 0.5) * ink[i], 2.2) : 1;
+      let down = ink && ink[i] ? Math.pow(1 - hatch * (p.dark ?? 0.5) * ink[i], 2.2) : 1;
       let sr = 1, sg = 1, sb = 1;
       if (level) {
         const u = (x + 0.5) / SIZE, v = (y + 0.5) / SIZE;
@@ -478,6 +481,12 @@ export function getTextures(kind: MatKind, wear = 0): TextureSet | null {
   set.map.name = level ? `${kind}_ink_${level}` : `${kind}_ink`;
   CACHE.set(key, set);
   return set;
+}
+
+/** The tile a texture of `getTextures` is of (told by its name) with its hatching as strong as `hatch`; null for a texture that is no such tile. */
+export function hatched(name: string, hatch: number): Uint8Array | null {
+  const m = /^(\w+)_ink(?:_(\d))?$/.exec(name);
+  return (m && (getTextures(m[1] as MatKind, +(m[2] ?? 0), hatch)?.map.image.data as Uint8Array | undefined)) ?? null;
 }
 
 /** Tiles per UV unit for a kind (1 when it has no texture). */

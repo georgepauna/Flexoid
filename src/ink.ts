@@ -5,6 +5,7 @@ import {
   DoubleSide,
   Frustum,
   HalfFloatType,
+  IUniform,
   InstancedMesh,
   Material,
   Matrix3,
@@ -23,6 +24,7 @@ import {
   Texture,
   UnsignedIntType,
   Vector2,
+  Vector3,
   Vector4,
   WebGLRenderer,
   WebGLRenderTarget,
@@ -40,6 +42,39 @@ export interface InkOptions {
   creases?: number;
   /** Lines drawn into the hollows of a surface (between muscles, in folds of cloth): 0 = none … 1 = heavy. */
   valleys?: number;
+  /** How many samples a pixel of the picture has: 4 smooths its edges, 0 is for a weak card. The lines have a smoothing of their own. */
+  samples?: number;
+  /**
+   * Lines that get lighter with distance: as drawn up to `from` metres from the camera, and `least` of that (0 to 1)
+   * from `to` metres on. Left out or null, a line is as black at any distance, and a crowd far off is more line than colour.
+   */
+  fade?: { from: number; to: number; least: number } | null;
+  /**
+   * Called in every frame when the picture is drawn and the lines are not laid on it yet: a place to make a glow of
+   * it, or to draw over it. `picture` is what the scene was drawn into: linear, half floats, not tone mapped. A
+   * texture that is returned takes its place under the lines. The render target need not be put back.
+   */
+  onPicture?: ((picture: WebGLRenderTarget, renderer: WebGLRenderer) => Texture | void) | null;
+  /** A finish of one's own in the last pass. */
+  finish?: InkFinish | null;
+}
+/**
+ * GLSL that is run on every pixel between the ink and the tone mapping. `code` changes `vec3 rgb`, the picture with
+ * its lines on, linear; it may read `vUv` (0 to 1 over the screen), `edge` (how much of a line is here, 0 to 1) and
+ * `col` (the picture without lines). `pars` goes before `main`: uniforms and functions. Nothing it uses may be
+ * called as something of the pass is (`uTexel`, `tColor`, `lin`, …): a prefix of one's own sees to that.
+ */
+export interface InkFinish {
+  code: string;
+  pars?: string;
+  uniforms?: Record<string, IUniform>;
+}
+/** How the vertices of a material bent in its own shader (`onBeforeCompile`) are moved, for the ink pass to move them as well: see `InkRenderer.bend`. */
+export interface InkBend {
+  /** GLSL that changes `vec3 transformed`, where `#include <begin_vertex>` has set it: before the bones. */
+  code: string;
+  pars?: string;
+  uniforms?: Record<string, IUniform>;
 }
 
 /**
@@ -68,6 +103,7 @@ varying vec2 vCut;
 attribute float INK_IDS;
 varying float vId;
 #endif
+//PARS
 void main() {
   #ifdef USE_CUT
   vCut = (uMapMatrix * vec3(uv, 1.0)).xy;
@@ -87,6 +123,7 @@ void main() {
   #include <defaultnormal_vertex>
   #include <begin_vertex>
   #include <morphtarget_vertex>
+  //BEND
   #include <skinning_vertex>
   #include <project_vertex>
   vN = normalize(transformedNormal);
@@ -118,6 +155,8 @@ void main() {
   id = (mod(uId * 255.0 - 1.0 + own - 128.0 * painted, 126.0) + 1.0 + 128.0 * painted) / 255.0;
 #endif
   if (id < 0.5) id += step(0.08, vQuiet) * 128.0 / 255.0;
+  // (128 alone: what nothing has a line against)
+  if (abs(uId * 255.0 - 128.0) < 0.5) id = uId;
   gl_FragColor = uId > 0.0 ? vec4(n * 0.5 + 0.5, id) : vec4(0.0);
 }`;
 
@@ -142,12 +181,18 @@ uniform float uValley;
 uniform float uProj;
 uniform vec3 uInk;
 uniform vec4 uWhere;
+uniform vec3 uFade;
 varying vec2 vUv;
+//PARS
 
 // alpha holds the surface id (1..127), plus 128 where hollows are not to be drawn
 float sid(float a) {
   float v = a * 255.0;
   return v - 128.0 * step(127.5, v);
+}
+// 128 alone is no surface: a thing that has no lines and gives nothing else one
+bool bare(float a) {
+  return abs(a * 255.0 - 128.0) < 0.5;
 }
 
 float lin(float d) {
@@ -169,12 +214,16 @@ float stroke(vec4 i0) {
   vec3 n0 = i0.rgb * 2.0 - 1.0;
   float inner = 0.0;
   float outer = 0.0;
+  if (bare(i0.a)) return 0.0;
+#ifdef FADE
+  float near = i0.a > 0.002 ? z0 : 1e9;
+#endif
   for (int k = 0; k < 8; k++) {
     vec2 dir = way(k);
     vec2 uv = vUv + dir * uTexel * uThick;
     vec4 s = texture2D(tInk, uv);
     // (between two places with nothing on them there is no line)
-    if (max(s.a, i0.a) >= 0.002) {
+    if (max(s.a, i0.a) >= 0.002 && !bare(s.a)) {
       // where two materials meet
       float e = step(0.5, abs(sid(s.a) - sid(i0.a)));
       // and else a step in depth: one thing in front of another; grazing surfaces are given slack
@@ -190,7 +239,12 @@ float stroke(vec4 i0) {
     }
     // the outer silhouette is heavier: look further out for the edge of the figure
     vec4 so = texture2D(tInk, vUv + dir * uTexel * uThick * uSil);
-    outer += step(0.002, abs(step(0.002, so.a) - step(0.002, i0.a)));
+    if (!bare(so.a)) outer += step(0.002, abs(step(0.002, so.a) - step(0.002, i0.a)));
+#ifdef FADE
+    // (the line round a figure lies half on what is behind it: it is as far off as the figure)
+    if (s.a > 0.002) near = min(near, lin(texture2D(tDepth, uv).x));
+    if (so.a > 0.002) near = min(near, lin(texture2D(tDepth, vUv + dir * uTexel * uThick * uSil).x));
+#endif
   }
   // a pixel that only just touches an edge gets a lighter stroke: cheap anti-aliasing
   float edge = smoothstep(0.4, 3.2, max(inner, outer));
@@ -217,6 +271,9 @@ float stroke(vec4 i0) {
     float v = step(5.5, n) * smoothstep(0.12, 0.2, -div / max(n, 1.0));
     edge = max(edge, uValley * v);
   }
+#ifdef FADE
+  edge *= mix(1.0, uFade.z, smoothstep(uFade.x, max(uFade.y, uFade.x + 1e-3), near));
+#endif
   return edge;
 }
 
@@ -226,13 +283,14 @@ void main() {
   bool among = all(greaterThanEqual(vUv, uWhere.xy)) && all(lessThanEqual(vUv, uWhere.zw));
   float edge = among ? stroke(texture2D(tInk, vUv)) : 0.0;
   vec3 rgb = mix(col.rgb, uInk, edge);
+  //FINISH
   gl_FragColor = vec4(rgb, max(col.a, edge));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 
-/** What the ink pass makes of an object. 'ink': it gets lines. 'mask': it gets none, and hides the lines of what is behind it. 'skip': it is not there. */
-export type InkRole = 'ink' | 'mask' | 'skip';
+/** What the ink pass makes of an object. 'ink': it gets lines. 'mask': it gets none, and hides the lines of what is behind it. 'clear': a mask that what is behind it has no outline round either. 'skip': it is not there. */
+export type InkRole = 'ink' | 'mask' | 'clear' | 'skip';
 
 /** Drawn blended, or without writing depth: a beam, a glow, glass, a blob shadow, a decal. */
 const sheer = (m: Material | Material[]): boolean => (Array.isArray(m) ? m.every(sheer) : m.transparent || !m.depthWrite);
@@ -244,22 +302,24 @@ const sheer = (m: Material | Material[]): boolean => (Array.isArray(m) ? m.every
  * - Anything that is not a mesh (a sprite, points, a line) is skipped.
  * - A mesh drawn see-through (`transparent`, or `depthWrite` off) is skipped, unless it is skinned (a figure's
  *   lens keeps its rim) or asks for ink itself with `userData.noInk = false` or a `userData.ink` name.
- * - A solid mesh under `noInk` is a mask: no lines on it, none through it.
+ * - A solid mesh under `noInk` is a mask: no lines on it, none through it. What it stands before is outlined where it
+ *   covers it, as against any backdrop; with `noInk: 'clear'` it is not, which is for what is small and solid (sparks,
+ *   confetti, a shell): the outline round each would hide it.
  * - Every other mesh is inked.
  */
-export function inkRole(o: Object3D, noInk = !!o.userData.noInk): InkRole {
+export function inkRole(o: Object3D, noInk: boolean | 'clear' = o.userData.noInk === 'clear' ? 'clear' : !!o.userData.noInk): InkRole {
   const mesh = o as Mesh;
   if (!mesh.isMesh) return 'skip';
   const asked = o.userData.noInk === false || typeof o.userData.ink === 'string';
   if (sheer(mesh.material) && (noInk || !(asked || (o as SkinnedMesh).isSkinnedMesh))) return 'skip';
-  return noInk ? 'mask' : 'ink';
+  return noInk === 'clear' ? 'clear' : noInk ? 'mask' : 'ink';
 }
 
 /** The role of everything in a scene that is drawn and visible. `userData.noInk` on an object covers all that is under it, until one of them says `false`. */
 export function inkRoles(root: Object3D, into = new Map<Object3D, InkRole>()): Map<Object3D, InkRole> {
-  const walk = (o: Object3D, noInk: boolean) => {
+  const walk = (o: Object3D, noInk: boolean | 'clear') => {
     if (!o.visible) return;
-    if (o.userData.noInk !== undefined) noInk = !!o.userData.noInk;
+    if (o.userData.noInk !== undefined) noInk = o.userData.noInk === 'clear' ? 'clear' : !!o.userData.noInk;
     if ((o as Mesh).material) into.set(o, inkRole(o, noInk));
     for (const child of o.children) walk(child, noInk);
   };
@@ -309,6 +369,9 @@ function spread(where: Vector4, mesh: Mesh, camera: Camera): void {
  * them as one surface with no line between them, and set `userData.inkValleys = false` on a mesh whose lines are
  * already drawn in its texture (a Flexoid's face). A mesh cut out by its texture (`alphaTest` and a `map`) is
  * outlined along the cut.
+ *
+ * Every option can be changed while it runs (`ink.set({ samples: 0 })`). For a finish of one's own (a glow, a grade,
+ * darker corners) there are `onPicture` and `finish`; for meshes that a shader bends, `bend`.
  */
 export class InkRenderer {
   enabled = true;
@@ -322,7 +385,9 @@ export class InkRenderer {
   private roles = new Map<Object3D, InkRole>();
   private counts = new WeakMap<object, number>();
   private size = new Vector2(1, 1);
-  private thickness: number;
+  private options: Required<InkOptions>;
+  private bends = new WeakMap<Material, InkBend>();
+  private benders = new WeakMap<ShaderMaterial, InkBend>();
   private clear = new Color();
   private swapped: [Mesh, Material | Material[]][] = [];
   private hidden = new Map<Material, boolean>();
@@ -332,8 +397,8 @@ export class InkRenderer {
     private renderer: WebGLRenderer,
     options: InkOptions = {},
   ) {
-    this.thickness = options.thickness ?? 1.1;
-    this.color = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
+    const o = (this.options = { color: '#140f0c', thickness: 1.1, silhouette: 2, creases: 0.6, valleys: 0.85, samples: 4, fade: null, onPicture: null, finish: null });
+    this.color = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: o.samples });
     this.ink = new WebGLRenderTarget(1, 1, { minFilter: NearestFilter, magFilter: NearestFilter });
     this.ink.depthTexture = new DepthTexture(1, 1, UnsignedIntType);
     this.post = new ShaderMaterial({
@@ -349,17 +414,63 @@ export class InkRenderer {
         uNear: { value: 0.1 },
         uFar: { value: 100 },
         uThick: { value: 1 },
-        uSil: { value: options.silhouette ?? 2 },
-        uCrease: { value: options.creases ?? 0.6 },
-        uValley: { value: options.valleys ?? 0.85 },
+        uSil: { value: o.silhouette },
+        uCrease: { value: o.creases },
+        uValley: { value: o.valleys },
         uProj: { value: 1000 },
-        uInk: { value: new Color(options.color ?? '#140f0c') },
+        uInk: { value: new Color(o.color) },
+        uFade: { value: new Vector3() },
         uWhere: { value: new Vector4(0, 0, 1, 1) },
       },
     });
     this.quad = new Mesh(new PlaneGeometry(2, 2), this.post);
     this.quad.frustumCulled = false;
     this.quadScene.add(this.quad);
+    this.set(options);
+  }
+
+  /** Change options while it runs: those that are named, the others stay as they are. `finish` and turning `fade` on or off compile the last pass anew, at the next frame. */
+  set(options: InkOptions): this {
+    const o = this.options, was = { ...o }, u = this.post.uniforms;
+    for (const k of Object.keys(options) as (keyof InkOptions)[]) if (options[k] !== undefined && k in o) (o as Record<string, unknown>)[k] = options[k];
+    u.uInk.value.set(o.color);
+    u.uSil.value = o.silhouette;
+    u.uCrease.value = o.creases;
+    u.uValley.value = o.valleys;
+    u.uThick.value = o.thickness * this.renderer.getPixelRatio();
+    if (o.fade) u.uFade.value.set(o.fade.from, o.fade.to, o.fade.least);
+    if (o.samples !== was.samples) {
+      this.color.samples = o.samples;
+      // (made again with them when it is next drawn into)
+      this.color.dispose();
+    }
+    if (!!o.fade !== !!was.fade) {
+      if (o.fade) this.post.defines.FADE = '';
+      else delete this.post.defines.FADE;
+      this.post.needsUpdate = true;
+    }
+    if (o.finish !== was.finish) {
+      for (const k of Object.keys(was.finish?.uniforms ?? {})) delete u[k];
+      const taken = Object.keys(o.finish?.uniforms ?? {}).find((k) => k in u);
+      if (taken) throw (o.finish = null), new Error(`InkRenderer: a uniform of the finish is called \`${taken}\`, as one of the pass's own is`);
+      Object.assign(u, o.finish?.uniforms);
+      this.post.fragmentShader = POST_FRAG.replace('//PARS', () => o.finish?.pars ?? '').replace('//FINISH', () => (o.finish ? `{\n${o.finish.code}\n}` : ''));
+      this.post.needsUpdate = true;
+    }
+    return this;
+  }
+
+  /**
+   * Tell the ink pass how a material moves its vertices, where a shader of one's own bends the mesh (grass in the
+   * wind, a flag): the pass draws every mesh with a material of its own, and unbent the lines would be where the
+   * mesh was. The same GLSL and the same uniform objects as in the material's `onBeforeCompile`; null takes it back.
+   *
+   *   ink.bend(grass, { pars: 'uniform float uTime;', code: 'transformed.x += sin(uTime + position.y) * uv.y;', uniforms });
+   */
+  bend(material: Material, how: InkBend | null): this {
+    if (how) this.bends.set(material, how);
+    else this.bends.delete(material);
+    return this;
   }
 
   /** Size in CSS pixels; the renderer's pixel ratio is applied on top. */
@@ -371,7 +482,7 @@ export class InkRenderer {
     this.color.setSize(w, h);
     this.ink.setSize(w, h);
     this.post.uniforms.uTexel.value.set(1 / w, 1 / h);
-    this.post.uniforms.uThick.value = this.thickness * pr;
+    this.post.uniforms.uThick.value = this.options.thickness * pr;
   }
 
   /** How many surfaces a mesh is split into by its `INK_ID` attribute (1 without one). */
@@ -392,18 +503,20 @@ export class InkRenderer {
     let m = this.mats.get(o);
     // the shader reads the attribute under the name the geometry has it
     const split = inkIds(o);
-    if (!m || (m.defines.INK_IDS ?? null) !== split) {
+    const src = (Array.isArray(o.material) ? o.material[0] : o.material) as Material & { map?: Texture | null };
+    const bend = this.bends.get(src);
+    if (!m || (m.defines.INK_IDS ?? null) !== split || this.benders.get(m) !== bend) {
       m?.dispose();
       m = new ShaderMaterial({
-        vertexShader: INK_VERT,
+        vertexShader: INK_VERT.replace('//PARS', () => bend?.pars ?? '').replace('//BEND', () => (bend ? `{\n${bend.code}\n}` : '')),
         fragmentShader: INK_FRAG,
-        uniforms: { uId: { value: 0 }, uQuiet: { value: -1 }, uMap: { value: null }, uCut: { value: 0 }, uMapMatrix: { value: new Matrix3() } },
+        uniforms: { uId: { value: 0 }, uQuiet: { value: -1 }, uMap: { value: null }, uCut: { value: 0 }, uMapMatrix: { value: new Matrix3() }, ...bend?.uniforms },
         blending: NoBlending,
         defines: split ? { INK_IDS: split } : {},
       });
       this.mats.set(o, m);
+      if (bend) this.benders.set(m, bend);
     }
-    const src = (Array.isArray(o.material) ? o.material[0] : o.material) as Material & { map?: Texture | null };
     m.side = Array.isArray(o.material) ? DoubleSide : (src.side ?? DoubleSide);
     m.uniforms.uId.value = id / 255;
     m.uniforms.uQuiet.value = (o.userData.inkQuiet as number | undefined) ?? -1;
@@ -449,7 +562,7 @@ export class InkRenderer {
         }
         continue;
       }
-      let id = 0;
+      let id = role === 'clear' ? 128 : 0;
       if (role === 'ink') {
         const key = (mesh.userData.ink as string | undefined) ?? mesh.uuid;
         id = ids.get(key) ?? 0;
@@ -492,6 +605,7 @@ export class InkRenderer {
     where.set(where.x - pen * uTexel.value.x, where.y - pen * uTexel.value.y, where.z + pen * uTexel.value.x, where.w + pen * uTexel.value.y);
 
     // 3. ink the picture
+    this.post.uniforms.tColor.value = this.options.onPicture?.(this.color, r) ?? this.color.texture;
     const cam = camera as PerspectiveCamera;
     this.post.uniforms.uNear.value = cam.near;
     this.post.uniforms.uFar.value = cam.far;

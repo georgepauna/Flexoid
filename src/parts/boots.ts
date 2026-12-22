@@ -242,9 +242,6 @@ export function onUpper(sh: Shoe, t: number, theta: number, extra: number, out: 
 
 /** All of a foot shell that can show above the sole; its columns line up with a full turn of 16. */
 export const UNDER: [number, number] = [-45 * DEG, 225 * DEG];
-/** Reference z of the last ring before each rounded end of the foot. */
-export const HEEL_END = -0.05;
-export const TOE_END = 0.185;
 
 /** A shell of the foot that sits down into the sole: the upper, or with a range a panel sewn onto it. */
 export function shell(sh: Shoe, channel: string, extra: number, o: Partial<LoftOpts>): void {
@@ -261,12 +258,12 @@ export function shell(sh: Shoe, channel: string, extra: number, o: Partial<LoftO
   });
 }
 
-/** The shoe upper. Between the rounded ends its underside is buried in the sole, so it is left out. */
-export function upper(sh: Shoe, channel: string, rows = 24, whole = false): void {
-  if (whole) return shell(sh, channel, 0, { from: 0, to: 1, rows });
-  shell(sh, channel, 0, { from: 0, to: sh.fz(HEEL_END), rows });
-  shell(sh, channel, 0, { from: sh.fz(HEEL_END), to: sh.fz(TOE_END), rows, theta: UNDER, cols: 12 });
-  shell(sh, channel, 0, { from: sh.fz(TOE_END), to: 1, rows });
+/**
+ * The shoe upper, in one piece from heel to toe: thinned, pieces that end where the next begins keep other lines than
+ * it does, and the upper opened across the toe. (Its underside is buried in the sole; a game build leaves that out.)
+ */
+export function upper(sh: Shoe, channel: string, rows = 24): void {
+  shell(sh, channel, 0, { from: 0, to: 1, rows });
 }
 
 /** A slab under the foot following its outline. `layer` picks part of its thickness (outsole, footbed). */
@@ -649,8 +646,7 @@ export function bootCovers(c: Ctx, s: BootSpec): Cover[] {
 
 /** A cap sewn over the toes; z is on the reference foot. */
 export function toeCap(sh: Shoe, channel: string, z: number, extra = 0.0022, rows = 30): void {
-  shell(sh, channel, extra, { from: sh.fz(z), to: sh.fz(TOE_END), theta: UNDER, cols: 12, rows, lipStart: 0.003 });
-  shell(sh, channel, extra, { from: sh.fz(TOE_END), to: 1, rows });
+  shell(sh, channel, extra, { from: sh.fz(z), to: 1, rows, lipStart: 0.003 });
 }
 
 /** A stiffener sewn round the back of the heel, cut back towards the top. */
@@ -1000,9 +996,7 @@ registerPart({
       // segmented sabaton: overlapping lames from the instep to the toe
       const lame = (t: number) => 0.0045 * (1 - ((t * 7) % 1)) * smoothstep(0.28, 0.34, t) * (1 - smoothstep(0.9, 1, t));
       const plates = (o: Partial<LoftOpts>) => shell(sh, 'main', 0, { rows: 38, offset: (_k, _th, t) => s.off + lame(t), ...o });
-      plates({ from: 0, to: sh.fz(HEEL_END) });
-      plates({ from: sh.fz(HEEL_END), to: sh.fz(TOE_END), theta: UNDER, cols: 12 });
-      plates({ from: sh.fz(TOE_END), to: 1 });
+      plates({ from: 0, to: 1 });
       sole(sh, 'sole');
       // a rivet at each end of every lame
       for (let i = 2; i < 7; i++) {
@@ -1140,7 +1134,7 @@ registerPart({
     c.sides((side, sgn) => {
       const sh = shoe(c, side, sgn, ELF);
       const { foot } = sh;
-      upper(sh, 'main', 30, true);
+      upper(sh, 'main', 30);
       sole(sh, 'sole');
       shaft(sh, 'main');
       // blanket-stitched cuff, the centre seam along the toe and a stitched sole

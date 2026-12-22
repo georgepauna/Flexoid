@@ -3,6 +3,7 @@ import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { BONE_NAMES, BONE_PARENT, CLOTH_BONES, HANG_BONES, HELPER_BONES, LAP_BONES, TURN_BONES } from './core/bones';
 import { Flexoid } from './Flexoid';
 import { ClipName } from './anim/clips';
+import { firstOf } from './game/lend';
 import { INK_ID } from './ink';
 import { GRIP_NAMES } from './hold';
 import { hyp } from './core/math';
@@ -509,6 +510,13 @@ export async function exportGLTF(flexoid: Flexoid, options: ExportOptions = {}):
       mat.normalScale.y = Math.abs(mat.normalScale.y);
       tangentMeshes.push(mesh);
     });
+  // a game build's face and its things are drawn with copies of the figure's material: one in the file
+  root.traverse((o) => {
+    const mesh = o as Mesh, own = mesh.isMesh && mesh.material;
+    if (!own || firstOf(mesh) === own) return;
+    mesh.material = firstOf(mesh);
+    swaps.push(() => void (mesh.material = own));
+  });
   const skinned = root.children.filter((o) => (o as SkinnedMesh).isSkinnedMesh && o.visible) as SkinnedMesh[];
   const prune = (options.bones ?? (flexoid.gameOptions?.bones === 'few' ? 'used' : 'all')) === 'used';
   const ready = prepare(flexoid, skinned, !!options.merge && !flexoid.gameOptions, !!options.quantize, prune);

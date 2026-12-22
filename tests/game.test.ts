@@ -253,7 +253,10 @@ describe('game build', () => {
       expect(f.stats().triangles, what('budget')).toBeLessThanOrEqual(budget);
       // the shapes are on the face alone: the rest of the figure pays nothing for them, and no vertex is there twice
       expect(named(f, 'game_opaque').geometry.morphAttributes.position, what('the figure has no shapes')).toBeUndefined();
-      expect(mesh().material, what('one material')).toBe(named(f, 'game_opaque').material);
+      // (a copy of the figure's material, or three.js looks the program up again at every draw: `shadowSort`)
+      const own = mesh().material as MeshStandardMaterial, figure = named(f, 'game_opaque').material as MeshStandardMaterial;
+      expect(own, what('a material of its own')).not.toBe(figure);
+      expect(own.map, what('one texture')).toBe(figure.map);
       expect(mesh().geometry.getAttribute('position').count, what('vertices of the face')).toBeLessThan(whole / 4);
       expect(mesh().geometry.getAttribute('position').count + named(f, 'game_opaque').geometry.getAttribute('position').count, what('vertices in all')).toBeLessThan(whole * 1.2);
       // each moves a little of the head and nothing below the neck
@@ -1195,7 +1198,7 @@ describe('levels', () => {
     // the sword in the hand is the far level's, on its picture
     const blade = sword.children[0] as Mesh;
     expect(blade.geometry.index!.array).toBe(back.further![1].things![0].arrays.index);
-    expect(blade.material).toBe(far.find((m) => m.name === 'game_opaque')!.material);
+    expect((blade.material as MeshStandardMaterial).map).toBe((far.find((m) => m.name === 'game_opaque')!.material as MeshStandardMaterial).map);
     check(f, 'Footman at its third level');
 
     // and back: the very meshes it had, their textures never let go

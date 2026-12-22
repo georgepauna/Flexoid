@@ -715,7 +715,7 @@ registerPart({
   build(c) {
     c.sides((side, sgn) => {
       const sh = B.shoe(c, side, sgn, FINS), { foot } = sh;
-      B.upper(sh, 'main', 24, true);
+      B.upper(sh, 'main', 24);
       B.sole(sh, 'main');
       B.shaft(sh, 'main');
       // the blade runs on from the toes the way the foot points, flat on the ground

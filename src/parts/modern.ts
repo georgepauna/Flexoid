@@ -1204,7 +1204,7 @@ registerPart({
   build(c) {
     c.sides((side, sgn) => {
       const sh = B.shoe(c, side, sgn, CLOWNSHOES), { foot, ft } = sh;
-      B.upper(sh, 'main', 22, true);
+      B.upper(sh, 'main', 22);
       B.sole(sh, 'sole');
       B.welt(sh, 'laces', 0.0024);
       B.shaft(sh, 'main');
@@ -1447,8 +1447,7 @@ registerPart({
 
 /** A low-cut shoe on a made `shoe`: a vamp over the toes, a cup round the heel, and a low quarter joining them each side. The instep is bare. */
 export function lowCut(sh: B.Shoe, channel: string): void {
-  B.shell(sh, channel, 0, { from: (th) => sh.fz(lerp(0.078, 0.126, Math.pow(Math.max(0, Math.sin(th)), 2.2))), to: sh.fz(B.TOE_END), theta: B.UNDER, cols: 12, rows: 12, lipStart: 0.003 });
-  B.shell(sh, channel, 0, { from: sh.fz(B.TOE_END), to: 1, rows: 24 });
+  B.shell(sh, channel, 0, { from: (th) => sh.fz(lerp(0.078, 0.126, Math.pow(Math.max(0, Math.sin(th)), 2.2))), to: 1, rows: 20, lipStart: 0.003 });
   B.shell(sh, channel, 0, { from: 0, to: (th) => sh.fz(lerp(0.012, -0.034, smoothstep(0.1, 0.9, Math.sin(th)))), cols: 12, rows: 8, lipEnd: 0.003 });
   for (const [a0, a1] of [[-45, 14], [166, 225]]) B.shell(sh, channel, 0, { from: sh.fz(-0.01), to: sh.fz(0.095), theta: [a0 * DEG, a1 * DEG], cols: 4, rows: 10 });
 }
