@@ -1371,8 +1371,16 @@ describe('things kept on the body', () => {
     expect(f.getClip('HoldItem').userData.mirrored).toBeUndefined();
     expect(left.getClip('HoldItem').userData.mirrored).toBe(true);
     // which clips go with the hand that has the thing: one hand's alone, with a loose thing in it from the start
-    expect(Flexoid.animations.filter((n) => itemHand(n)).sort()).toEqual(['HoldItem', 'Phone', 'Text', 'ReadCompass', 'Give', 'ShowPapers', 'Throw', 'RollDice', 'CarryTray', 'Deal', 'SlatePut', 'Swipe', ...POCKETS.map(([name]) => `${name}Put`)].sort());
-    for (const n of Flexoid.animations) if (itemHand(n)) expect(itemHand(n), n).toBe('R');
+    expect(Flexoid.animations.filter((n) => itemHand(n)).sort()).toEqual(['HoldItem', 'Phone', 'Text', 'ReadCompass', 'Give', 'ShowPapers', 'Throw', 'RollDice', 'CarryTray', 'Deal', 'SlatePut', 'Swipe', 'Dribble', 'Scry', ...POCKETS.map(([name]) => `${name}Put`)].sort());
+    // (a ball of crystal lies on the left palm, and the right hand goes over it)
+    for (const n of Flexoid.animations) if (itemHand(n)) expect(itemHand(n), n).toBe(n === 'Scry' ? 'L' : 'R');
+    const orb = new Group();
+    for (const [hand, mirror] of [['L', false], ['R', true]] as const) {
+      f.hold(orb, hand);
+      expect(f.play('Scry', { fade: 0 }).getClip(), `an orb in ${hand}`).toBe(f.getClip('Scry', mirror));
+      expect(f.play('Dribble', { fade: 0 }).getClip(), `a ball in ${hand}`).toBe(f.getClip('Dribble', !mirror));
+      f.release(hand);
+    }
     // out of the bag with the left hand: held in the left, and put in the left trouser pocket
     const phone = new Group();
     f.stow(phone, 'sideL');

@@ -1,5 +1,6 @@
 import type { BoneName } from '../core/bones';
 import { CUP } from './chores';
+import { SLUNG_OVER, WALTZ } from './company';
 import { ROPE_THROWS } from './roped';
 import { CLIP_INFO, ClipName, MarkKind } from './clips';
 
@@ -59,7 +60,7 @@ const shot = (apart: number) => at(apart, struck('Hit'), struck('Knockdown'), st
 
 const ROWS: Record<ClipName, Row[]> = {
   // standing about, getting about: nobody else is needed
-  TPose: [], Idle: [], AtEase: [], Captive: [], Cuffed: [], Cuff: at(0.8, answer('Cuffed', 0)), Sit: [], Crouch: [], Kneel: [], KneelBoth: [], Squat: [], SitKnees: [], Faint: [], Hide: [], TieBoot: [], KickBall: [], WaveFlag: [], BearStandard: at(3, answer('Salute', 0.8)), RollDice: [], PickFruit: [], Feed: [], Sing: at(2.2, answer('Listen', 0.3), answer('Clap', 3.2)), Jeer: at(0.95, answer('Angry', 0.4), answer('Sad', 0.5), answer('Shrug', 0.6)), CarryTray: [], PlayPipe: [], Grind: [], Drum: [], Photograph: [], Pet: [], Deal: [], Weigh: [], FanSelf: [], Announce: at(2.5, answer('Listen', 0.5), answer('Clap', 3), answer('Cheer', 3.2)), Lecture: at(1.6, answer('Nod', 2), answer('Think', 1.5)), Preach: at(3, answer('Listen', 0.5), answer('Pray', 5.6)), Haggle: at(TALK, answer('Haggle', 0.6), answer('Shrug', 1.2), answer('ShakeHead', 1)), BlowHorn: at(1.5, answer('LookAround', 1), answer('Startled', 0.3)), Knead: [], ScrubFloor: [], Greet: at(1.1, answer('Greet', 0.3), answer('Bow', 0.5), answer('Nod', 1)), Kowtow: at(2.6, answer('Nod', 0.6), answer('Beckon', 0.4)), Toast: at(TALK, answer('Toast', 0.3)), Bless: at(TALK, answer('Pray', 0.6)), Wake: [], SearchBody: [], Drag: [], Wash: [], Sleep: [], Lie: [], SitGround: [], Lean: [], ArmsCrossed: [], HandsOnHips: [], Wait: [], Stretch: [], Meditate: [], Stand: [], StandEasy: [], HandsClasped: [], SitDown: [], StandUp: [],
+  TPose: [], Idle: [], AtEase: [], Captive: [], Cuffed: [], Cuff: at(0.8, answer('Cuffed', 0)), Sit: [], Crouch: [], Kneel: [], KneelBoth: [], Squat: [], SitKnees: [], SitFloorCross: [], Faint: [], Hide: [], TieBoot: [], KickBall: [], WaveFlag: [], BearStandard: at(3, answer('Salute', 0.8)), RollDice: [], PickFruit: [], Feed: [], Sing: at(2.2, answer('Listen', 0.3), answer('Clap', 3.2)), Jeer: at(0.95, answer('Angry', 0.4), answer('Sad', 0.5), answer('Shrug', 0.6)), CarryTray: [], PlayPipe: [], Grind: [], Drum: [], Photograph: [], Pet: [], Deal: [], Weigh: [], FanSelf: [], Announce: at(2.5, answer('Listen', 0.5), answer('Clap', 3), answer('Cheer', 3.2)), Lecture: at(1.6, answer('Nod', 2), answer('Think', 1.5)), Preach: at(3, answer('Listen', 0.5), answer('Pray', 5.6)), Haggle: at(TALK, answer('Haggle', 0.6), answer('Shrug', 1.2), answer('ShakeHead', 1)), BlowHorn: at(1.5, answer('LookAround', 1), answer('Startled', 0.3)), Knead: [], ScrubFloor: [], Greet: at(1.1, answer('Greet', 0.3), answer('Bow', 0.5), answer('Nod', 1)), Kowtow: at(2.6, answer('Nod', 0.6), answer('Beckon', 0.4)), Toast: at(TALK, answer('Toast', 0.3)), Bless: at(TALK, answer('Pray', 0.6)), Wake: [], SearchBody: [], Drag: [], Wash: [], Sleep: [], Lie: [], SitGround: [], Lean: [], ArmsCrossed: [], HandsOnHips: [], Wait: [], Stretch: [], Meditate: [], Stand: [], StandEasy: [], HandsClasped: [], SitDown: [], StandUp: [],
   Amble: [], Saunter: [], Walk: [], Stride: [], Jog: [], Run: [], Dash: [], Bounding: [], Soaring: [], Sneak: [], Push: [], Carry: [], WalkBack: [], StrafeLeft: [], StrafeRight: [], Sprint: [], TurnLeft: [], TurnRight: [], Limp: [], Pull: [], Shamble: [], March: [], Wade: [], Balance: [], Stroll: [], Wounded: [], Skip: [], Drunk: [],
   Jump: [], JumpHigh: [], Hop: [], HopHigh: [], Leap: [], LeapHigh: [], Bound: [], BoundHigh: [], Soar: [], SoarHigh: [], Climb: [], Fall: [], Dodge: [], Land: [], Roll: [], Slide: [], Crawl: [], Swim: [], Tread: [], Hang: [], Mantle: [], ClimbUp: [], Vault: [], Flip: [], Fly: [],
 
@@ -123,7 +124,11 @@ const ROWS: Record<ClipName, Row[]> = {
   Bat: at(2.5, evade('Dodge'), struck('Hit')),
   Throw: at(3, join('Catch', (when('Throw', 'launch') ?? 0) + 0.25 - (when('Catch', 'reach') ?? 0)), evade('Dodge', 0), struck('Hit')),
   Chop: [], Mine: [], Dig: [], Hammer: [], Chisel: [], Fish: [], Gather: [], Water: [], Repair: [],
-  Lead: [], ThrowHook: [], Hose: [], CastNet: [], Lasso: at(4.6, answer('Stumble', ROPE_THROWS.noose + 1), answer('Startled', ROPE_THROWS.noose + 0.6), evade('Dodge')),
+  ClimbRope: [], Rappel: [], ZipLine: [], Parachute: [], Ski: [], Skate: [], Dive: [], RidePillion: [], Mount: [], Dismount: [], DriveCart: [],
+  Waltz: at(WALTZ.apart, join('WaltzFollow', 0)), WaltzFollow: at(WALTZ.apart, join('Waltz', 0)), CarryBody: at(SLUNG_OVER, join('CarriedBody', 0)), CarriedBody: at(SLUNG_OVER, join('CarryBody', 0)), Dress: [], RingDance: [], FolkDance: at(1.6, answer('FolkDance', 0), answer('Clap', 0.4), answer('Laugh', 0.6)),
+  Auction: at(3, answer('Nod', 1), answer('ShakeHead', 1.4), answer('Think', 0.5)), MimeWall: at(2, answer('Laugh', 1), answer('Clap', 1.5)), Fold: [], Shear: [],
+  Lead: [], Span: [], Ramrod: [], SwapCell: [], SetBeacon: [], Scry: at(1.1, answer('Listen'), answer('Startled', 0.4)), Dribble: [], Juggle: at(2.2, answer('Clap', 0.6), answer('Laugh', 0.6)),
+  ThrowHook: [], Hose: [], CastNet: [], Lasso: at(4.6, answer('Stumble', ROPE_THROWS.noose + 1), answer('Startled', ROPE_THROWS.noose + 0.6), evade('Dodge')),
   Hoe: [], Mow: [], Saw: [], Paddle: [], Fiddle: [], PlayLute: [], Smoke: [], Conduct: [], Reap: [], ReadMap: [], Paint: [], Sow: [], Haul: [], Plant: [], Weld: [], Fry: [], RollDough: [], Cycle: [], Curl: [], Measure: [], Pitch: [], Milk: [], HangWash: [], Barrow: [], Snip: [], Pump: [], Thresh: [], Lay: [], Jackhammer: [], Chainsaw: [], Drill: [], Row: [], Wring: [], Forge: [], Sew: [], PresentArms: at(1.6, answer('Salute', 0.4)),
   Stir: [], Slice: [], Sweep: [], Wipe: [], Write: [], TakeNotes: [], Lever: [], Prune: [], CarryHung: [], Spray: [], StrikeLight: [], CarryCrook: [], SetDownPail: [], TakeUpPail: [], CarryShoulder: [], CarryArms: [], ShoulderSack: [], SetDownSack: [],
   // the other one has the sack's other shoulder and hauls when this one eases: the sack between them, 0.46 m before each
@@ -186,6 +191,7 @@ const ROWS: Record<ClipName, Row[]> = {
   ViewIdle: [], ViewRaise: [], ViewLower: [], ViewAim: [], ViewUnaim: [], ViewFire: [], ViewFireAim: [], ViewRack: [], ViewRackAim: [], ViewReload: [], ViewReloadEmpty: [], ViewShellIn: [], ViewShell: [], ViewShellOut: [], ViewSprintIn: [], ViewSprint: [], ViewSprintOut: [], ViewMelee: [], ViewThrow: [], ViewInject: [], ViewPlant: [],
 
   // from where the body keeps things, and back
+  DrawCut: at(1.15, struck('HitGut', 'Hips'), struck('Hit', 'Chest'), struck('Knockdown', 'Chest'), evade('Stagger'), guard('Parry')),
   DrawSword: [], SheatheSword: [], DrawDagger: [], SheatheDagger: [], DrawPistol: [], HolsterPistol: [], DrawBack: [], SheatheBack: [], BeltTake: [], BeltPut: [], SlateTake: [], SlatePut: [],
   HoldItem: [], PocketTake: [], PocketPut: [], BackPocketTake: [], BackPocketPut: [], BreastPocketTake: [], BreastPocketPut: [], CoatPocketTake: [], CoatPocketPut: [],
   PouchTake: [], PouchPut: [], BagTake: [], BagPut: [], PackTake: [], PackPut: [],

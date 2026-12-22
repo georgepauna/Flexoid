@@ -6,19 +6,10 @@ import { GunSpot, handOn } from '../anim/view';
 import { smoothstep } from '../core/math';
 import { GunId, propParts, PropMove } from '../props';
 import { GUNS } from '../props/gundata';
+import { keyed } from '../works';
 
 const _eye = new Vector3(), _at = new Vector3(), _way = new Vector3(), _q = new Quaternion(), _m = new Matrix4(), _n = new Matrix4(), _one = new Vector3(1, 1, 1), _s = new Vector3();
 const BACK = new Vector3(0, 0, -1), ABOUT = new Quaternion(0, 1, 0, 0);
-
-/** How far of its way a part is at `t`: straight from key to key. */
-function keyed(keys: [number, number][], t: number): number {
-  let i = 0;
-  while (i < keys.length && keys[i][0] <= t) i++;
-  if (!i) return keys[0][1];
-  if (i === keys.length) return keys[i - 1][1];
-  const [a, x] = keys[i - 1], [b, y] = keys[i];
-  return x + ((y - x) * (t - a)) / (b - a);
-}
 
 /**
  * The moving parts of a gun (or a grenade, a charge) as a clip has them `t` seconds in (`ClipInfo.works`): every part

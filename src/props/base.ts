@@ -55,6 +55,8 @@ export type PropId =
   | 'suitcase' | 'briefcase' | 'shoppingbag' | 'toolbox' | 'jerrycan' | 'extinguisher' | 'umbrella' | 'sledgehammer' | 'screwdriver' | 'saw'
   // cords.ts
   | 'whip' | 'leadrope' | 'sling' | 'lasso' | 'grapplinghook' | 'climbingrope' | 'firehose' | 'reins'
+  // standing.ts, and more for craft.ts and light.ts
+  | 'bellows' | 'anvil' | 'minecart' | 'cellport' | 'nails' | 'stonehammer' | 'stonechisel' | 'ritetorch' | 'skipole' | 'gavel' | 'sheepshears' | 'linen'
   // food.ts, desk.ts, play.ts, tech.ts
   // guns.ts
   | GunId | 'fraggrenade' | 'smokegrenade' | 'flashgrenade' | 'breachcharge'
@@ -77,6 +79,14 @@ export interface PropMove {
   turn?: [number, number, number];
   /** Not shown until it is used: a shell that is brought to the gun. */
   loose?: true;
+  /** Where a hand has it, as it lies on the thing: the thing's own frame, the grip point at `at`, that hand's grip `up` and `fwd` along these. Said for a part a clip puts in a hand (`GunWork.held`). */
+  hand?: { at: [number, number, number]; up: [number, number, number]; fwd?: [number, number, number] };
+  /**
+   * It does not slide or turn but bends the thing itself (the leather of a bellows, the arms of a crossbow): how far a
+   * point of a channel has gone at the end of its way. The thing's meshes get a second shape for it (a morph target
+   * named for the part), and it has no node. A thing out of a pack is as it was drawn.
+   */
+  shift?(channel: string, p: Vector3, out: Vector3): void;
 }
 
 /**
@@ -169,6 +179,8 @@ export interface PropDef extends Filed {
   wide?: true;
   /** Held by a bail or a hoop that turns in the fist: in a hand it hangs straight down, its +Z to the ground, however the arm is (`HoldOptions.hangs`). */
   hangs?: true;
+  /** For a thing that is made to measure: how high it is where nobody says (default 0.4), metres. */
+  tall?: number;
   build(d: PropDraw): void;
   /**
    * A part of it is drawn back by the other hand (the string of a bow): its meshes get a second shape (a morph target,
@@ -199,7 +211,7 @@ export interface PropOptions {
   plain?: boolean;
   /** The other way round, left for right: for the other hand, as a left-hander has it (a board with the hand under its other half). */
   mirror?: boolean;
-  /** For a thing that is made to measure and stands in the world (a trivet): how high it stands (0.4; 0.1 to 1.1), and how wide the pot is that stands on it (0.26; 0.16 to 0.5). Metres, whoever uses it. */
+  /** For a thing that is made to measure and stands in the world (a trivet): how high it stands (0.4; 0.1 to 1.5), and how wide the pot is that stands on it (0.26; 0.16 to 0.5). Metres, whoever uses it. */
   tall?: number;
   across?: number;
 }

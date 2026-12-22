@@ -132,3 +132,30 @@ reg({
   },
   spots: () => ({ foot: [0, 0, 0.504], up: [0, 0, -1] }),
 });
+
+reg({
+  id: 'ritetorch',
+  label: 'Ceremonial torch',
+  about: 'A torch for a temple, a procession or a coronation: a staff of dark wood 1.25 m long with bands of gilt, the fist a hand\'s breadth over its middle, and at its head an open bowl of gilt metal in six petals with a tall clear flame in it, 62 to 95 cm out past the thumb. The flame is a mesh of its own (`ritetorch_glow`). `HoldTorch`, `BearStandard`.',
+  kind: 'light',
+  ...filed('ancient medieval-sail fantasy'),
+  channels: { handle: { label: 'Staff', color: '#3f2a20', kind: 'plastic' }, trim: { label: 'Gilt', color: '#d0a63e', kind: 'metal' }, coal: { label: 'In the bowl', color: '#2a2320', kind: 'felt' }, glow: { label: 'Flame', color: '#ffd069', kind: 'glow' } },
+  grip: 'handle',
+  thick: 0.029,
+  build({ m, sk, hand, worn }) {
+    const r = 0.0138 * hand, H = 0.5;
+    rod(m('handle'), sk, r * 1.05, -0.72, H, { r1: r * 0.86 });
+    lathe(m('trim'), [[0, -0.745], [0.02, -0.735], [0.021, -0.71], [r * 1.05, -0.695]], xf([0, 0, 0]), sk, { cols: 9 });
+    for (const y of [-0.45, -0.085, 0.085, 0.3]) collar(m('trim'), sk, r + 0.0022, y, 0.014);
+    // a knop, a neck, and the bowl opening out of it
+    lathe(m('trim'), [[r, H - 0.06], [0.024, H - 0.035], [0.027, H - 0.02], [0.017, H], [0.015, H + 0.012], [0.03, H + 0.03], [0.05, H + 0.062], [0.058, H + 0.1], [0.052, H + 0.1], [0.044, H + 0.07], [0, H + 0.05]], xf([0, 0, 0]), sk, { cols: 12 });
+    // six petals round the rim, turned out at the top; one is gone from a torn one
+    for (let i = 0; i < 6; i++) {
+      if (worn >= 3 && i === 2) continue;
+      const a = (i / 6) * Math.PI * 2, at = (rr: number, y: number) => new Vector3(rr * Math.cos(a), H + y, rr * Math.sin(a));
+      sweep(m('trim'), [at(0.045, 0.05), at(0.06, 0.09), at(0.064, 0.125), at(0.078, 0.155)], (f) => [0.021 * (1 - 0.85 * f * f), 0.003], sk, { cols: 4, caps: true, up: new Vector3(Math.cos(a), 0, Math.sin(a)) });
+    }
+    ball(m('coal'), xf([0, H + 0.072, 0], [0, 0, 0], [0.045, 0.016, 0.045]), sk, { rows: 4, cols: 9 });
+    ball(m('glow'), flame(0.27, 0.05, H + 0.085), sk, { rows: 7, cols: 8, warp: lick });
+  },
+});

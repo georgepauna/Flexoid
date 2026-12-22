@@ -29,6 +29,7 @@ import './study';
 import './loads';
 import './guns';
 import './cords';
+import './standing';
 
 export * from './base';
 export { coiled, cordTube } from './cords';
@@ -75,7 +76,7 @@ export function drawProp(id: PropId, at: Matrix4, sk: Skin, to: (channel: string
   // (what is kept on a body is one piece with its moving parts, and has no cord hanging from it)
   const none = new Sink();
   const m = (ch: string) => own.get(ch) ?? (own.set(ch, new Sink()), own.get(ch)!);
-  def.build({ m, part: (name) => (cordParts(def)[name] ? () => none : m), sk, hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.hand ?? 1, 0.7, 1.25), worn: o.worn ?? 1, tall: 0.4, across: 0.26 });
+  def.build({ m, part: (name) => (cordParts(def)[name] ? () => none : m), sk, hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.hand ?? 1, 0.7, 1.25), worn: o.worn ?? 1, tall: def.tall ?? 0.4, across: 0.26 });
   const turn = new Matrix3().getNormalMatrix(at), v = new Vector3();
   for (const [ch, s] of own) {
     const t = to(ch), first = t.count;
@@ -104,7 +105,7 @@ export function propPieces(id: PropId, o: PropOptions = {}): { channel: string; 
   const b = new MeshBuilder();
   const worn = Math.max(0, CONDITIONS.indexOf(o.condition ?? 'worn'));
   // (a part that moves has pieces of its own: `part/channel`)
-  def.build({ m: (ch) => b.sink(ch), part: (name) => (def.moves?.[name] || cordParts(def)[name] ? (ch) => b.sink(`${name}/${ch}`) : (ch) => b.sink(ch)), sk: rigid('RightHand'), plain: !!o.plain, hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.body ?? o.hand ?? 1, 0.7, 1.25), worn, tall: clamp(o.tall ?? 0.4, 0.1, 1.1), across: clamp(o.across ?? 0.26, 0.16, 0.5) });
+  def.build({ m: (ch) => b.sink(ch), part: (name) => ((def.moves?.[name] && !def.moves[name].shift) || cordParts(def)[name] ? (ch) => b.sink(`${name}/${ch}`) : (ch) => b.sink(ch)), sk: rigid('RightHand'), plain: !!o.plain, hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.body ?? o.hand ?? 1, 0.7, 1.25), worn, tall: clamp(o.tall ?? def.tall ?? 0.4, 0.1, 1.5), across: clamp(o.across ?? 0.26, 0.16, 0.5) });
   const mats = new Map<string, MeshStandardMaterial>();
   const mat = (key: string) => {
     const ch = key.slice(key.indexOf('/') + 1);
@@ -155,13 +156,16 @@ export function makeProp(id: PropId, o: PropOptions = {}): Group {
   g.userData.prop = id;
   if (def.pinch) g.userData.pinch = true;
   if (o.mirror) g.userData.mirrored = true;
-  const nodes = partNodes(id, g, !!o.mirror), cords: Record<string, Mesh[]> = {};
+  const nodes = partNodes(id, g, !!o.mirror, o.tall), cords: Record<string, Mesh[]> = {}, bends = Object.entries(def.moves ?? {}).filter(([, mv]) => mv.shift);
+  if (bends.length) g.userData.bends = bends.map(([name]) => name);
   for (const { channel, part, geometry, material } of propPieces(id, o)) {
     geometry.deleteAttribute('skinIndex');
     geometry.deleteAttribute('skinWeight');
     if (o.mirror) flip(geometry);
     geometry.computeBoundingSphere();
     if (def.draws) drawn(geometry, channel, def.draws, !!o.mirror);
+    // (what bends it is a second shape of the thing itself, not of a part that moves on it)
+    if (bends.length && !part) for (const [name, mv] of bends) drawn(geometry, channel, { shift: mv.shift! }, !!o.mirror, name);
     const mesh = new Mesh(geometry, material);
     if (def.draws?.with?.includes(channel)) mesh.visible = false;
     mesh.name = `${id}_${channel}`;
@@ -185,10 +189,12 @@ export function hangCords(id: PropId, g: Object3D, meshes: Record<string, Mesh[]
 }
 
 /** The nodes of a prop's moving parts, put into its group: each at its place, knowing its way (`userData.moves`). */
-export function partNodes(id: PropId, g: Object3D, mirror = false): Record<string, Object3D> {
-  const s = mirror ? -1 : 1, out: Record<string, Object3D> = {};
+export function partNodes(id: PropId, g: Object3D, mirror = false, tall?: number): Record<string, Object3D> {
+  // (a thing made higher than it is drawn is that much larger all over, and so is where its parts are)
+  const s = mirror ? -1 : 1, out: Record<string, Object3D> = {}, own = DEFS.get(id)?.tall, k = own && tall ? clamp(tall, 0.1, 1.5) / own : 1;
   for (const [name, mv] of Object.entries(DEFS.get(id)?.moves ?? {})) {
-    const n = (out[name] = new Object3D()), way: PropMove = { ...mv, at: [s * mv.at[0], mv.at[1], mv.at[2]] };
+    if (mv.shift) continue;
+    const n = (out[name] = new Object3D()), way: PropMove = { ...mv, at: [s * k * mv.at[0], k * mv.at[1], k * mv.at[2]] };
     if (mv.slide) way.slide = [s * mv.slide[0], mv.slide[1], mv.slide[2]];
     if (mv.turn) way.turn = [mv.turn[0], s * mv.turn[1], s * mv.turn[2]];
     n.name = name;
@@ -204,9 +210,17 @@ const _turn = new Euler();
 /**
  * A moving part of a prop, `k` of its way from where it lies at rest (0) to the end (1): the bolt back, the trigger
  * pulled, the magazine down out of its well. Returns its node (a part that hangs somewhere else by now, a magazine in
- * a hand, is found by `propParts` before it goes), or null where the prop has no such part.
+ * a hand, is found by `propParts` before it goes), the thing itself for a part that bends it (`PropMove.shift`), or
+ * null where the prop has no such part.
  */
 export function propPart(prop: Object3D, name: string, k: number): Object3D | null {
+  if ((prop.userData.bends as string[] | undefined)?.includes(name)) {
+    prop.traverse((o) => {
+      const at = (o as Mesh).morphTargetDictionary?.[name];
+      if (at !== undefined) (o as Mesh).morphTargetInfluences![at] = k;
+    });
+    return prop;
+  }
   const n = prop.children.find((c) => c.name === name && c.userData.moves), mv = n?.userData.moves as PropMove | undefined;
   if (!n || !mv) return null;
   const [x, y, z] = mv.slide ?? [0, 0, 0], [a, b, c] = mv.turn ?? [0, 0, 0], D = (Math.PI / 180) * k;
@@ -218,12 +232,14 @@ export function propPart(prop: Object3D, name: string, k: number): Object3D | nu
 export const propParts = (prop: Object3D): Record<string, Object3D> => Object.fromEntries(prop.children.filter((c) => c.userData.moves).map((c) => [c.name, c]));
 
 /** The second shape of a piece of a thing that is drawn (`PropDef.draws`): where each of its points is at full draw, as a morph target. */
-function drawn(g: BufferGeometry, channel: string, d: NonNullable<PropDef['draws']>, mirror: boolean): void {
+function drawn(g: BufferGeometry, channel: string, d: Pick<NonNullable<PropDef['draws']>, 'shift'>, mirror: boolean, name = ''): void {
   const pos = g.getAttribute('position'), to = new Float32Array(pos.count * 3), p = new Vector3(), out = new Vector3(), s = mirror ? -1 : 1;
   for (let i = 0; i < pos.count; i++) {
     d.shift(channel, p.set(s * pos.getX(i), pos.getY(i), pos.getZ(i)), out.set(0, 0, 0));
     to.set([s * out.x, out.y, out.z], i * 3);
   }
-  g.morphAttributes.position = [new Float32BufferAttribute(to, 3)];
+  const shape = new Float32BufferAttribute(to, 3);
+  shape.name = name;
+  (g.morphAttributes.position ??= []).push(shape);
   g.morphTargetsRelative = true;
 }

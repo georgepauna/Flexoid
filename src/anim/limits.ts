@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import type { BoneName } from '../core/bones';
-import { hyp } from '../core/math';
+import { hyp, smoothstep } from '../core/math';
 
 /**
  * How far a human body bends, joint by joint, in degrees: what a supple, trained body reaches, and a margin of a
@@ -27,7 +27,7 @@ import { hyp } from '../core/math';
  * | | `side` | -48 | 48 | 20 to the thumb, 40 to the little finger |
  * | hip (thigh on the pelvis) | `flex`: forward + / back - | -45 | 140, 118 with the knee straight | 125 knee bent, 90 straight, 25 back |
  * | | `out`: away from the other leg + / across - | -40 | 68 | 50 out, 30 across |
- * | | `roll`: the thigh about itself, knee out + | -60 | 65 | 45, 50 |
+ * | | `roll`: the thigh about itself, knee out + | -60 | 65, 88 with the thigh up and the knee bent (`rollMost`: sat cross-legged, where a bent knee lets the shin turn as well) | 45, 50 |
  * | knee | `flex` | -3 | 160 | 0 to 150, 160 sat on the heels |
  * | | `side`: it is a hinge | -3 | 3 | 0 |
  * | ankle | `point`: toes down + / up - | -42 | 68 | 55 down, 30 up (38 in a deep squat) |
@@ -62,6 +62,8 @@ export const JOINT_LIMITS: Range[] = [
 ];
 /** With the knee straighter than `STRAIGHT` degrees the back of the thigh stops the hip here. */
 export const STRAIGHT = 35, HIP_STRAIGHT = 118;
+/** How far out a thigh turns about itself, degrees, by how far it is up (`flex`) and the knee bent: the ligaments that stop it are slack in a hip that is bent, and a bent knee lets the shin go further yet. */
+export const rollMost = (flex: number, knee: number): number => 65 + 23 * smoothstep(55, 80, flex) * smoothstep(60, 95, knee);
 const RANGE = new Map(JOINT_LIMITS.map((r) => [`${r.joint} ${r.what}`, r]));
 /** The range of one turn of one joint. */
 export const rangeOf = (joint: string, what: string): Range => RANGE.get(`${joint} ${what}`)!;
@@ -162,9 +164,10 @@ export function measure(get: (bone: BoneName) => Quaternion, out: Turn[] = []): 
     _a.copy(bone('UpperLeg'));
     _d.set(0, -1, 0).applyQuaternion(_a);
     const flexRange = rangeOf('hip', 'flex');
-    put('hip', side, 'flex', Math.atan2(_d.z, -_d.y) * DEG, knee < STRAIGHT ? { ...flexRange, max: HIP_STRAIGHT } : flexRange);
+    const flex = Math.atan2(_d.z, -_d.y) * DEG;
+    put('hip', side, 'flex', flex, knee < STRAIGHT ? { ...flexRange, max: HIP_STRAIGHT } : flexRange);
     put('hip', side, 'out', Math.asin(Math.min(1, Math.max(-1, _d.x))) * DEG);
-    put('hip', side, 'roll', apartAbout(_a, AY, m)[0]);
+    put('hip', side, 'roll', apartAbout(_a, AY, m)[0], { ...rangeOf('hip', 'roll'), max: rollMost(flex, knee) });
     put('knee', side, 'flex', knee), put('knee', side, 'side', kneeSide);
     apartAbout(bone('Foot'), AY, m);
     put('ankle', side, 'point', m[1]), put('ankle', side, 'roll', m[3]), put('ankle', side, 'turn', m[0]);
@@ -357,6 +360,8 @@ export function easeWrist(right: boolean, hand: Quaternion): boolean {
 export const forearmTurn = (lower: Quaternion): number => apartAbout(lower, AX, m)[0];
 /** How far a thigh is turned about itself against the pelvis, degrees, knee out +: the left leg's, or the right's seen as the left. */
 export const hipRoll = (thigh: Quaternion, right: boolean): number => apartAbout(right ? mirrored(thigh, _b) : thigh, AY, m)[0];
+/** How far a thigh is up against the pelvis, degrees: forward +. */
+export const hipFlex = (thigh: Quaternion): number => (_d.set(0, -1, 0).applyQuaternion(thigh), Math.atan2(_d.z, -_d.y) * DEG);
 /** How far a foot is pointed against its shin, degrees: toes down +, up -. */
 export const anklePoint = (foot: Quaternion): number => apartAbout(foot, AY, m)[1];
 /**

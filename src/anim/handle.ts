@@ -1,10 +1,10 @@
 import { BONE_NAMES, HelperBone } from '../core/bones';
-import { lerp, smoothstep } from '../core/math';
+import { clamp, lerp, smoothstep } from '../core/math';
 import type { Hand } from '../hold';
 import { HUNG, SLEEVED } from '../carry';
 import { ArmPose, curve, FootPose, Pose, Reach, rx, ry, rz, ypr } from './pose';
 import { ClipDef } from './gait';
-import { guardArmed, hopOver, mix3, mixArm, pulse, REST, stand, V3, weigh } from './story';
+import { guardArmed, hopOver, mix3, mixArm, pulse, REST, stand, swung, V3, weigh } from './story';
 import { pistol } from './combat';
 
 /**
@@ -17,7 +17,7 @@ import { pistol } from './combat';
 const _to = new Pose();
 const _moved = new Pose(), _hung = new Pose();
 const ARM = ['Shoulder', 'UpperArm', 'LowerArm', 'Hand'] as const;
-const FOOT = ['x', 'y', 'z', 'pitch', 'yaw', 'free'] as const;
+const FOOT = ['x', 'y', 'z', 'pitch', 'yaw', 'free', 'knee'] as const;
 const SIDES = ['L', 'R'] as const;
 
 /**
@@ -443,6 +443,46 @@ export const HANDLE: Record<string, ClipDef> = {
     carry: { hand: 'R', points: ['hipL'], holds: ['sword'] },
     into: 'Guard',
     fn: (p, t) => sword(p, t, 0),
+  },
+  DrawCut: {
+    label: 'Draw and cut',
+    group: 'Fight',
+    duration: 1.7,
+    loop: false,
+    carry: { hand: 'R', points: ['hipL'], holds: ['sword'] },
+    into: 'Guard',
+    fn: (() => {
+      // the blade is not brought to a guard and then used: it leaves the mouth of the scabbard already on its way, goes flat across
+      // in front of the chest over a long step, and is held there a moment before it comes back to the guard
+      const x = curve([[0, 0], [0.12, 0.1], [0.32, 0.36], [0.4, 0.44], [0.58, 0.66], [0.7, 0.72], [1.7, 0.72]]);
+      const swing = curve([[0, 0], [0.5, 0], [0.58, 0.18], [0.66, 0.88], [0.72, 1.04], [0.86, 1], [1.7, 1]]);
+      const A: V3 = [-0.1, 0.02, 0.5], B: V3 = [0.12, 0.13, 0.68], C: V3 = [0.5, 0.16, 0.34];
+      const cut = (p: Pose, t: number) => {
+        const s = swing(t), on = clamp(s, 0, 1), two = mix3(mix3(A, B, on), mix3(B, C, on), on);
+        stand(p);
+        p.hips(0, -0.17 * smoothstep(0.42, 0.7, t), 0.16 * smoothstep(0.42, 0.76, t), 8, lerp(20, -26, on), 0);
+        p.spine(9, lerp(18, -30, s), 0);
+        p.head(-6, lerp(-20, 44, on), 0);
+        p.arm('R', { ...REST, shrug: 5 });
+        p.reach('R', { at: two, space: 'body', elbow: [lerp(0.4, 0.7, on), -1, -0.2], roll: lerp(-62, -30, on) });
+        p.grip('R', swung(mix3(mix3([0.95, -0.12, 0.2], [0.35, 0, 1.2], on), mix3([0.35, 0, 1.2], [-0.72, 0.1, 0.7], on), on), [0, -1, 0]));
+        // the other hand has drawn the scabbard back from the blade, and stays with it
+        p.arm('L', mixArm(REST, { raise: -58, swing: -26, elbow: 74, twist: 6 }, 1));
+        p.fingers('R', 1).fingers('L', 0.8);
+        p.foot('L', { x: 0.07, z: 0.02 + 0.55 * smoothstep(0.42, 0.66, t), y: hopOver((t - 0.42) / 0.24, 0.06), yaw: 4 });
+        p.foot('R', { x: -0.1, z: -0.13 * smoothstep(0.3, 0.5, t), yaw: 34, pitch: 30 * on });
+      };
+      return (p: Pose, t: number) => {
+        sword(p, x(t), 0);
+        const k = smoothstep(0.42, 0.62, t);
+        if (k > 0) mixPose(p, (o) => cut(o, t), k);
+        const home = smoothstep(1.16, 1.6, t);
+        if (home > 0) {
+          mixPose(p, (o) => guardArmed(o), home);
+          p.footL.y = Math.max(p.footL.y, hopOver((t - 1.2) / 0.32, 0.05));
+        }
+      };
+    })(),
   },
   SheatheSword: {
     label: 'Sheathe sword',

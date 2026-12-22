@@ -4,7 +4,9 @@ import { BONE_COUNT, BONE_INDEX, BONE_NAMES, BONE_PARENT, BoneName, Skin, TURN_B
 import { armTurn } from '../core/turn';
 import { Rig } from '../core/rig';
 import { Tube } from '../core/tube';
-import { gripFrame } from '../hold';
+import { gripFrame, Hand } from '../hold';
+import type { TossWay } from '../works';
+import type { ClipToss } from './gait';
 import { Frame } from './pose';
 
 type V3 = [number, number, number];
@@ -66,6 +68,34 @@ export function boneFrames(frame: Frame, rig: Rig): { at: Vector3[]; q: Quaterni
     q[i] = q[p].clone().multiply(frame.q[i]);
   });
   return { at, q };
+}
+
+/**
+ * The two ends of each way of a clip's tossed things (`ClipInfo.tossed`) on one body: where the grip point of the hand
+ * that lets go is as it does, and that of the hand that has it next, with their turns, in the character's space.
+ */
+export function tossWays(tossed: ClipToss[], rig: Rig, frames: Frame[], times: ArrayLike<number>, grips: Record<Hand, (Quaternion | undefined)[]>, duration: number): TossWay[][] {
+  const at = (hand: Hand, t: number): TossWay['a'] => {
+    const when = t > duration + 1e-6 ? t - duration : t;
+    let i = 0;
+    while (i < times.length - 1 && times[i + 1] <= when + 1e-6) i++;
+    const f = i < frames.length - 1 ? Math.min(Math.max((when - times[i]) / (times[i + 1] - times[i]), 0), 1) : 0, rest = gripFrame(rig, hand), h = BONE_INDEX[hand === 'L' ? 'LeftHand' : 'RightHand'];
+    const one = (k: number) => {
+      const b = boneFrames(frames[k], rig), q = b.q[h].clone().multiply(grips[hand][k] ?? rest.quaternion), p = rest.position.clone().multiplyScalar(rig.K).applyQuaternion(b.q[h]).add(b.at[h]);
+      return { p, q };
+    };
+    const a = one(i), b = f > 0 ? one(i + 1) : a;
+    return [...a.p.lerp(b.p, f).toArray(), ...a.q.slerp(b.q, f).toArray()] as TossWay['a'];
+  };
+  return tossed.map((toss) => {
+    // (the hand that lets go is the one that had it last)
+    let hand = toss.hand;
+    return toss.ways.map((w) => {
+      const way: TossWay = { ...w, a: at(hand, w.from), b: at(w.into, w.to) };
+      hand = w.into;
+      return way;
+    });
+  });
 }
 
 const _p = new Vector3();

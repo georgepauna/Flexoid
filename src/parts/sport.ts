@@ -1,7 +1,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import { DEG, lerp, smoothstep, TAU } from '../core/math';
-import { registerPart } from './types';
+import { Ctx, registerPart } from './types';
 import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skinAt, skirt, skirtLines, strokes, torsoEase, trouserLegs, TRUNK } from './util';
 import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, strapLine, torsoCover, vneck } from './tops';
 import { legLines, outer } from './bottoms';
@@ -588,6 +588,9 @@ registerPart({
   },
 });
 
+/** How far off the ice the sole of a skate is. */
+const SKATE = 0.05;
+const skateSpec = (c: Ctx): B.BootSpec => ({ off: 0.0085, top: Math.min(0.13, c.d.legL * 0.34), sole: 0.012 + SKATE, margin: 0.004, lift: SKATE, toe: 'round', throat: 0.022, fit: B.SHAFT, shaftOff: () => B.SHAFT + 0.004, crisp: 0.24 });
 const skiSpec = (c: Parameters<typeof seat>[0]): B.BootSpec => ({
   off: 0.014,
   top: Math.min(0.24, c.d.legL * 0.56),
@@ -599,6 +602,41 @@ const skiSpec = (c: Parameters<typeof seat>[0]): B.BootSpec => ({
   shaftOff: (k) => B.SHAFT + 0.007 + 0.003 * (1 - k),
   crisp: 0.16,
 });
+/** The two boots, shell and cuff; `more` is told of each, for what is under it. */
+function hardBoots(c: Ctx, s: B.BootSpec, more?: (sh: B.Shoe, side: 'L' | 'R', sgn: number) => void): void {
+  c.sides((side, sgn) => {
+    const sh = B.shoe(c, side, sgn, s), { leg } = sh;
+    B.upper(sh, 'main', 19);
+    B.sole(sh, 'sole');
+    B.shaft(sh, 'main', 0, { cols: 14 });
+    // the cuff: a second shell over the shaft from the ankle up, and the liner standing out of it
+    B.shaftBand(sh, 'cuff', 0.045, s.top - 0.004, 0.003, 0.002, { steps: 8 });
+    B.shaftBand(sh, 'liner', s.top - 0.01, s.top + 0.022, -0.002, 0.007, { steps: 5 });
+    // a buckle: a strap a third of the way round and a lever plate on the outside
+    const plate = (p: Vector3, n: Vector3, sk: ReturnType<typeof skinAt>) => {
+      box(c.m('metal'), facing(p, n, [1, 1, 1]), [0.034, 0.015, 0.006], sk);
+    };
+    const P = new Vector3(), N = new Vector3();
+    for (const [i, h] of [0.085, s.top * 0.62].entries()) {
+      // (a torn boot has lost its top buckle)
+      if (c.torn && i === 1 && sgn > 0) continue;
+      B.shaftSeam(sh, 'strap', (f) => [h, sh.ang(lerp(-60, 70, f) * DEG)], 0.0052, 0.004, 10);
+      const t = leg.m('ankle', -h);
+      plate(B.onShaft(sh, t, sh.ang(25 * DEG), 0.0075, P, N).clone(), N, skinAt(leg, t));
+    }
+    // the broad strap round the top
+    B.shaftBand(sh, 'strap', s.top - 0.045, s.top - 0.014, 0.0052, 0.0016, { steps: 4 });
+    // two more across the foot
+    for (const [i, z] of [0.08, 0.118].entries()) {
+      if (c.ragged && i === 1 && sgn < 0) continue;
+      B.seam(sh, 'strap', (f) => [sh.fz(z), sh.ang(lerp(20, 150, f) * DEG)], 0.002, 0.004, 8);
+      B.onUpper(sh, sh.fz(z), sh.ang(42 * DEG), 0.0045, P, N);
+      box(c.m('metal'), facing(P.clone(), N, [1, 1, 1], Math.PI / 2), [0.03, 0.014, 0.006], skinAt(sh.foot, sh.fz(z)));
+    }
+    more?.(sh, side, sgn);
+  });
+}
+
 registerPart({
   id: 'skiboots',
   slot: 'boots',
@@ -615,40 +653,72 @@ registerPart({
     metal: { label: 'Buckles', color: '#b9bdc2', kind: 'metal' },
     sole: { label: 'Sole', color: '#17181b', kind: 'rubber' },
   },
+  build: (c) => hardBoots(c, skiSpec(c)),
+  covers: (c) => B.bootCovers(c, skiSpec(c)),
+});
+
+/** The same boots standing on something: the sole so far up. */
+const raised = (c: Ctx, up: number): B.BootSpec => ({ ...skiSpec(c), sole: 0.022 + up, lift: up });
+registerPart({
+  id: 'skis',
+  slot: 'boots',
+  ...filed('modern scifi'),
+  label: 'Skis',
+  about: 'A pair of skis with the boots in their bindings: 1.65 m of ski under each foot, a little waisted, the tips turned up. They go where the foot goes: for a clip that keeps the feet flat (`Ski`, `Idle`), not for a walk.',
+  walks: ['traveller', 'performer'],
+  tags: ['tall'],
+  channels: {
+    main: { label: 'Shell', color: '#2b2f36', kind: 'plastic' },
+    cuff: { label: 'Cuff', color: '#d8dade', kind: 'plastic' },
+    liner: { label: 'Liner', color: '#22252b', kind: 'felt' },
+    strap: { label: 'Straps', color: '#1b1d22', kind: 'plastic' },
+    metal: { label: 'Buckles & edges', color: '#b9bdc2', kind: 'metal' },
+    sole: { label: 'Sole', color: '#17181b', kind: 'rubber' },
+    ski: { label: 'Skis', color: '#c2352e', kind: 'plastic' },
+    bind: { label: 'Bindings', color: '#3a3e45', kind: 'plastic' },
+  },
   build(c) {
-    const s = skiSpec(c);
+    hardBoots(c, raised(c, 0.02), (sh, side) => {
+      const sk = c.rigid(B.sideBone(side, 'Foot')), a = sh.foot.ring(0.2).c.clone(), dir = sh.foot.ring(0.6).c.clone().sub(a).setY(0).normalize(), out = new Vector3(dir.z, 0, -dir.x), k = sh.ft, up = new Vector3(0, 1, 0);
+      const at = (z: number, y: number) => a.clone().setY(y).addScaledVector(dir, z * k);
+      // (the middle of the boot is over the narrowest of it)
+      const line: [number, number, number][] = [[-0.7, 0.012, 0.043], [-0.68, 0.0095, 0.048], [-0.4, 0.0095, 0.043], [0.05, 0.0105, 0.036], [0.5, 0.0095, 0.045], [0.72, 0.011, 0.052], [0.82, 0.03, 0.05], [0.89, 0.062, 0.04], [0.93, 0.09, 0.018]];
+      sweep(c.m('ski'), line.map(([z, y]) => at(z, y)), (f): [number, number] => { const g = f * (line.length - 1), i = Math.min(Math.floor(g), line.length - 2); return [lerp(0.0075, 0.005, f), lerp(line[i][2], line[i + 1][2], g - i)]; }, sk, { cols: 8, up, caps: true });
+      for (const [z, l] of [[0.2 * 0.9, 0.07], [-0.085, 0.09]]) box(c.m('bind'), new Matrix4().makeBasis(out, up, dir).setPosition(at(z, 0.024)), [0.058, 0.026, l], sk);
+      for (const w of [1, -1]) sweep(c.m('metal'), [-0.6, -0.2, 0.25, 0.68].map((z, i) => at(z, 0.0045).addScaledVector(out, w * [0.047, 0.04, 0.04, 0.05][i])), 0.0035, sk, { cols: 4, caps: true });
+    });
+  },
+  covers: (c) => B.bootCovers(c, raised(c, 0.02)),
+});
+registerPart({
+  id: 'iceskates',
+  slot: 'boots',
+  ...filed('modern scifi'),
+  label: 'Ice skates',
+  about: 'A pair of skates: hard laced boots to over the ankle on two posts and a steel blade the length of the foot, its toe rounded up. `Skate`.',
+  walks: ['traveller', 'performer'],
+  tags: ['tall'],
+  channels: {
+    main: { label: 'Leather', color: '#22252b', kind: 'leather' },
+    trim: { label: 'Laces', color: '#e8e6df' },
+    sole: { label: 'Sole', color: '#3a2a20', kind: 'leather' },
+    metal: { label: 'Blade', color: '#c3cad0', kind: 'metal' },
+  },
+  build(c) {
+    const s = skateSpec(c);
     c.sides((side, sgn) => {
-      const sh = B.shoe(c, side, sgn, s), { leg } = sh;
+      const sh = B.shoe(c, side, sgn, s), sk = c.rigid(B.sideBone(side, 'Foot')), a = sh.foot.ring(0.2).c.clone(), dir = sh.foot.ring(0.6).c.clone().sub(a).setY(0).normalize(), k = sh.ft, up = new Vector3(0, 1, 0), out = new Vector3(dir.z, 0, -dir.x);
       B.upper(sh, 'main', 19);
       B.sole(sh, 'sole');
       B.shaft(sh, 'main', 0, { cols: 14 });
-      // the cuff: a second shell over the shaft from the ankle up, and the liner standing out of it
-      B.shaftBand(sh, 'cuff', 0.045, s.top - 0.004, 0.003, 0.002, { steps: 8 });
-      B.shaftBand(sh, 'liner', s.top - 0.01, s.top + 0.022, -0.002, 0.007, { steps: 5 });
-      // a buckle: a strap a third of the way round and a lever plate on the outside
-      const plate = (p: Vector3, n: Vector3, sk: ReturnType<typeof skinAt>) => {
-        box(c.m('metal'), facing(p, n, [1, 1, 1]), [0.034, 0.015, 0.006], sk);
-      };
-      const P = new Vector3(), N = new Vector3();
-      for (const [i, h] of [0.085, s.top * 0.62].entries()) {
-        // (a torn boot has lost its top buckle)
-        if (c.torn && i === 1 && sgn > 0) continue;
-        B.shaftSeam(sh, 'strap', (f) => [h, sh.ang(lerp(-60, 70, f) * DEG)], 0.0052, 0.004, 10);
-        const t = leg.m('ankle', -h);
-        plate(B.onShaft(sh, t, sh.ang(25 * DEG), 0.0075, P, N).clone(), N, skinAt(leg, t));
-      }
-      // the broad strap round the top
-      B.shaftBand(sh, 'strap', s.top - 0.045, s.top - 0.014, 0.0052, 0.0016, { steps: 4 });
-      // two more across the foot
-      for (const [i, z] of [0.08, 0.118].entries()) {
-        if (c.ragged && i === 1 && sgn < 0) continue;
-        B.seam(sh, 'strap', (f) => [sh.fz(z), sh.ang(lerp(20, 150, f) * DEG)], 0.002, 0.004, 8);
-        B.onUpper(sh, sh.fz(z), sh.ang(42 * DEG), 0.0045, P, N);
-        box(c.m('metal'), facing(P.clone(), N, [1, 1, 1], Math.PI / 2), [0.03, 0.014, 0.006], skinAt(sh.foot, sh.fz(z)));
-      }
+      B.shaftBand(sh, 'main', s.top - 0.02, s.top + 0.004, 0.003, 0.003, { steps: 4 });
+      B.lacing(c, 'trim', null, B.laceRows(sh, 0.112 * sh.ft, s.top - 0.012, 0.016, 0.02), { r: 0.0021, lift: 0.0036, bow: 0.02 });
+      const at = (z: number, y: number) => a.clone().setY(y).addScaledVector(dir, z * k);
+      sweep(c.m('metal'), ([[-0.1, 0.014], [-0.085, 0.0118], [0.0, 0.0112], [0.14, 0.0118], [0.178, 0.018], [0.196, 0.03]] as const).map(([z, y]) => at(z, y)), (): [number, number] => [0.011, 0.0042], sk, { cols: 6, up, caps: true });
+      for (const [z, l] of [[-0.045, 0.05], [0.11, 0.055]]) box(c.m('metal'), new Matrix4().makeBasis(out, up, dir).setPosition(at(z, SKATE * 0.58)), [0.012, SKATE * 0.9, l * k], sk);
     });
   },
-  covers: (c) => B.bootCovers(c, skiSpec(c)),
+  covers: (c) => B.bootCovers(c, skateSpec(c)),
 });
 
 registerPart({

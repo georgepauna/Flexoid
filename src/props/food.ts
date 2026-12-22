@@ -28,10 +28,11 @@ reg({
 reg({
   id: 'apple',
   label: 'Apple',
-  about: 'An apple with its stalk and a leaf, held round in the fingers. `Eat`, `Throw`, `Catch`, `Give`.',
+  about: 'An apple with its stalk and a leaf, held round in the fingers. `Eat`, `Throw`, `Catch`, `Give`, three of them in `Juggle`.',
   kind: 'food',
   channels: { main: { label: 'Skin', color: '#b8402e', kind: 'plastic' }, trim: { label: 'Stalk', color: '#4a3524', kind: 'plastic' }, leaf: { label: 'Leaf & bite', color: '#7d9a45', kind: 'felt' } },
   grip: 'item',
+  spots: () => ({ middle: [0.012, 0, 0.03], side: [0.051, 0, 0.03] }),
   build({ m, sk, worn }) {
     const at = xf([0.012, 0, 0.03], [0, 0, -90 * DEG]);
     lathe(m('main'), [[0, -0.03], [0.012, -0.034], [0.03, -0.026], [0.039, -0.004], [0.037, 0.016], [0.024, 0.031], [0.008, 0.031], [0, 0.024]], at, sk, { cols: 12 });

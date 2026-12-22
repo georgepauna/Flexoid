@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import { DEG } from '../core/math';
-import { box, cyl, lathe, xf } from '../core/prims';
+import { ball, box, cyl, lathe, xf } from '../core/prims';
 import { cut, EDGE, PALM, reg, rod } from './base';
 import { collar, haft } from './field';
 import { bail, hung } from './house';
@@ -405,5 +405,101 @@ reg({
     sweep(m('trim'), [[0, 0.195, 0], [0, 0.225, 0.006], [0, 0.238, 0.028], [0, 0.24, 0.056]].map(v), (f) => 0.013 - 0.004 * f, sk, { cols: 6, caps: true });
     if (worn < 3) sweep(m('glow'), [[0, 0.24, 0.056], [0, 0.24, 0.08], [0, 0.24, 0.13]].map(v), (f) => 0.011 * (1 - 0.85 * f), sk, { cols: 6, caps: true });
     for (const x of [-0.006, 0.006]) sweep(m('main'), [[x, -0.058, 0], [x, -0.1, -0.006], [x * 2.5, -0.15, -0.032]].map(v), 0.0048, sk, { cols: 5, caps: true });
+  },
+});
+
+reg({
+  id: 'stonehammer',
+  label: 'Mason\'s hammer',
+  about: 'A mason\'s hammer for cutting stone: a short ash haft and a square block of iron as long as it is deep, its two faces to +Z and -Z, 26 cm up from the fist as the mallet\'s are. `Chisel`, with the `stonechisel`; a blow at need.',
+  kind: 'tool',
+  ...filed('ancient medieval-modern'),
+  channels: { handle: { label: 'Haft', color: '#b08a58', kind: 'plastic' }, head: { label: 'Head', color: '#565c62', kind: 'metal' }, trim: { label: 'Faces & wedge', color: '#9aa0a6', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const y = 0.262, z = 0.055;
+    rod(m('handle'), sk, 0.0138 * hand, -0.075, 0.285, { r1: 0.0125, flat: 1.3 });
+    box(m('head'), xf([0, y, 0]), [0.056, 0.056, 2 * z - 0.016], sk);
+    // the corners taken off towards each face, the faces worn bright (and mushroomed on an old one)
+    for (const s of [-1, 1]) {
+      lathe(m('head'), [[0.0396, 0], [0.034, 0.008], [0, 0.008]], xf([0, y, s * (z - 0.008)], [s * 90 * DEG, 0, 0]).multiply(xf([0, 0, 0], [0, 45 * DEG, 0])), sk, { cols: 4 });
+      box(m('trim'), xf([0, y, s * (z + 0.0006)]), [0.044, 0.044, 0.002], sk);
+      if (worn >= 2) box(m('trim'), xf([s * 0.012, y + 0.02, s * (z - 0.002)], [0, 0, 0.3]), [0.028, 0.012, 0.006], sk);
+    }
+    box(m('trim'), xf([0, 0.2895, 0], [0, 0.2, 0]), [0.004, 0.01, 0.022], sk);
+  },
+  spots: () => ({ face: [0, 0.262, 0.055] }),
+});
+
+reg({
+  id: 'stonechisel',
+  label: 'Mason\'s chisel',
+  about: 'A chisel for stone: an eight-sided bar of steel through the fist with no handle to it, its struck end 8 cm over the fist and burred over by the hammer, drawn out below to a broad edge with teeth, 13.5 cm under it. Held as the carpenter\'s `chisel` is. `Chisel`, with the `stonehammer`.',
+  kind: 'tool',
+  ...filed('ancient medieval-modern'),
+  channels: { main: { label: 'Bar', color: '#5d646b', kind: 'metal' }, trim: { label: 'Edge & struck end', color: '#b4bac0', kind: 'metal' } },
+  grip: 'handle',
+  build({ m, sk, hand, worn }) {
+    const r = 0.0125 * hand;
+    lathe(m('main'), [[r, -0.09], [r * 1.02, -0.02], [r * 1.02, 0.05], [r * 0.96, CHISEL.head - 0.01]], xf([0, 0, 0], [0, 22.5 * DEG, 0]), sk, { cols: 8 });
+    lathe(m('trim'), [[r * 0.96, CHISEL.head - 0.01], [r * (worn >= 2 ? 1.35 : 1.12), CHISEL.head - 0.004], [r * 0.8, CHISEL.head], [0, CHISEL.head]], xf([0, 0, 0]), sk, { cols: 9 });
+    cut(m('main'), sk, [[-r, -0.088], [r, -0.088], [0.017, -0.108], [0.02, -0.122], [-0.02, -0.122], [-0.017, -0.108]], 0.011);
+    // the teeth of the edge; one or two are gone from an old one
+    for (let i = 0; i < 5; i++) if (!(worn >= 3 && i === 1)) cut(m('trim'), sk, [[-0.02 + i * 0.008, -0.1215], [-0.012 + i * 0.008, -0.1215], [-0.0135 + i * 0.008, -CHISEL.edge], [-0.0185 + i * 0.008, -CHISEL.edge]], 0.0055);
+  },
+  spots: () => ({ head: [0, CHISEL.head, 0], edge: [0, -CHISEL.edge, 0] }),
+});
+
+reg({
+  id: 'nails',
+  label: 'Nails',
+  about: 'A handful of forged nails 7 cm long on the open palm, lying every way, their heads four-sided. `Give`, `Take`.',
+  kind: 'tool',
+  ...filed('ancient medieval-modern wasteland'),
+  channels: { main: { label: 'Shanks', color: '#4d5359', kind: 'metal' }, trim: { label: 'Heads', color: '#80878e', kind: 'metal' } },
+  grip: 'item',
+  build({ m, sk, worn }) {
+    // each where it lies (across the palm, along it), the way it points and how high it is on the others
+    const lie: [number, number, number, number][] = [[0.004, 0.006, 20, 0], [-0.008, -0.012, 58, 0], [0.018, -0.004, -28, 0.003], [0.002, 0.018, 96, 0.005], [-0.006, 0, 142, 0.007], [0.02, 0.012, 74, 0.009], [0.008, -0.016, -62, 0.0095], [0.006, 0.004, 8, 0.0135], [-0.002, 0.01, 121, 0.016]];
+    for (const [i, [x, y, a, up]] of lie.entries()) {
+      const at = xf([x, y, -PALM + 0.005 + up], [0, 0, a * DEG]).multiply(xf([0, 0, 0], [0, i % 2 ? 0.14 : -0.1, 0]));
+      const bend = worn >= 3 && i % 3 === 0 ? 0.012 : 0;
+      sweep(m('main'), [new Vector3(-0.034, bend, 0), new Vector3(-0.006, 0, 0), new Vector3(0.033, 0, 0)].map((p) => p.applyMatrix4(at)), (f) => 0.0008 + 0.0026 * f, sk, { cols: 4, caps: true });
+      ball(m('trim'), at.clone().multiply(xf([0.035, 0, 0], [0, 0, 0], [0.003, 0.0072, 0.0072])), sk, { rows: 2, cols: 4 });
+    }
+  },
+});
+
+reg({
+  id: 'gavel',
+  label: 'Gavel',
+  about: 'A small turned hammer of a hard wood, a barrel of a head with a bead round each end: an auctioneer\'s, a judge\'s. Its faces to +Z and -Z. `Auction`, `Hammer`.',
+  kind: 'tool',
+  ...filed('medieval-modern modern'),
+  channels: { main: { label: 'Wood', color: '#6b3a22', kind: 'plastic' }, trim: { label: 'Bands', color: '#c29a4a', kind: 'metal' } },
+  grip: 'handle',
+  thick: 0.022,
+  build({ m, sk, hand }) {
+    lathe(m('main'), [[0.004, -0.085], [0.0125, -0.078], [0.0115, -0.05], [0.0095, 0.0], [0.0085, 0.08], [0.0075, 0.15]].map(([r, y]) => [r * hand, y] as [number, number]), xf([0, 0, 0]), sk, { cols: 8 });
+    lathe(m('main'), [[0.004, -0.052], [0.026, -0.05], [0.03, -0.043], [0.027, -0.036], [0.031, -0.02], [0.032, 0], [0.031, 0.02], [0.027, 0.036], [0.03, 0.043], [0.026, 0.05], [0.004, 0.052]], xf([0, 0.165, 0], [90 * DEG, 0, 0]), sk, { cols: 12 });
+    cyl(m('trim'), xf([0, 0.165, 0], [90 * DEG, 0, 0]), 0.0335, 0.0335, 0.012, sk, 12);
+  },
+});
+
+reg({
+  id: 'sheepshears',
+  label: 'Sheep shears',
+  about: 'Hand shears of one piece of spring steel: a bow behind the fist, the two shanks through it, and two broad three-cornered blades 16 cm long that close past each other as the hand is shut. `Shear`.',
+  kind: 'tool',
+  ...filed('ancient medieval-modern wasteland'),
+  channels: { main: { label: 'Steel', color: '#6d747b', kind: 'metal' }, blade: { label: 'Blades', color: '#b4bcc2', kind: 'metal' }, grip: { label: 'Binding', color: '#7a5a3a', kind: 'leather' } },
+  grip: 'handle',
+  build({ m, sk, hand }) {
+    const w = 0.0135 * hand, bow = Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * 250 * DEG - 35 * DEG; return new Vector3(0, -0.105 - 0.026 * Math.sin(a), 0.026 * Math.cos(a)); });
+    sweep(m('main'), [new Vector3(0, 0.055, w), new Vector3(0, -0.06, w), ...bow, new Vector3(0, -0.06, -w), new Vector3(0, 0.055, -w)], () => [0.0075, 0.0036], sk, { cols: 6, caps: true, up: new Vector3(1, 0, 0) });
+    for (const s of [1, -1]) {
+      sweep(m('grip'), [-0.045, 0, 0.04].map((y) => new Vector3(0, y, s * w)), () => [0.0095, 0.0055], sk, { cols: 6, caps: true, up: new Vector3(1, 0, 0) });
+      cut(m('blade'), sk, [[-0.004, 0.05], [0.006, 0.05], [0.03, 0.075], [0.022, 0.12], [0.004, 0.215], [-0.006, 0.21]].map(([z, y]) => [s * z, y] as [number, number]), 0.0034, { m: EDGE, z: s * 0.0018 });
+    }
   },
 });

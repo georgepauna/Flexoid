@@ -31,7 +31,7 @@ interface Trunk {
  * trunk's own down and forward (leg lengths; 1 down is a straight leg), and
  * `pitch` is the foot's own (+ = pointed).
  */
-function legFrom(side: 'L' | 'R', hips: Trunk, leg: { down: number; fwd?: number; out?: number; pitch?: number; yaw?: number }): Required<FootPose> {
+export function legFrom(side: 'L' | 'R', hips: Trunk, leg: { down: number; fwd?: number; out?: number; pitch?: number; yaw?: number }): Required<FootPose> {
   const a = hips.pitch * DEG;
   const f = leg.fwd ?? 0;
   return {
@@ -41,12 +41,13 @@ function legFrom(side: 'L' | 'R', hips: Trunk, leg: { down: number; fwd?: number
     pitch: hips.pitch + (leg.pitch ?? 0),
     yaw: leg.yaw ?? 0,
     free: 1,
+    knee: 0,
   };
 }
 
 function footMix(a: FootPose, b: FootPose, k: number): FootPose {
   const m = (ka: keyof FootPose) => lerp(a[ka] ?? 0, b[ka] ?? 0, k);
-  return { x: m('x'), y: m('y'), z: m('z'), pitch: m('pitch'), yaw: m('yaw'), free: m('free') };
+  return { x: m('x'), y: m('y'), z: m('z'), pitch: m('pitch'), yaw: m('yaw'), free: m('free'), knee: m('knee') };
 }
 
 /** Arms folded across the chest. */
@@ -424,6 +425,31 @@ export const MOVES: Record<string, ClipDef> = {
     })(),
   },
 
+  SitFloorCross: {
+    label: 'Sit cross-legged',
+    group: 'Basics',
+    duration: 8,
+    loop: true,
+    fn: (() => {
+      const look = looks(8, [0.6, -18, 2], [2.8, 4, -10], [4.6, 20, 4], [6.8, -2, 0]), rock = shifts(8, [2.5, 1], [6.5, 0]);
+      return (p: Pose, _t: number, u: number) => {
+        const b = breath(u, 3), w = rock(u).k;
+        // on the floor with the shins crossed before the seat, each foot on its edge under the other knee, and the knees out
+        // and low; the back a little round, the forearms on the thighs and the hands hanging together before the ankles
+        p.hips(0.004 * w, -0.895 - 0.002 * b, -0.1, -6, 0, 0);
+        p.spine(17 - 1.8 * b + 3 * w, 0, 1.5 * w);
+        p.head(-6 + 0.8 * b - 2 * w, 0, 2 - 4 * w);
+        for (const side of SIDES) {
+          p.arm(side, { ...REST, wrist: [16, 0, 0], shrug: 1 + b });
+          p.reach(side, { at: [0.12, 0.13 + 0.002 * b, 0.31], space: 'hips', elbow: [1, -0.5, -0.4], roll: -56 });
+        }
+        p.fingers('both', 0.32);
+        p.foot('L', { x: -0.25, y: 0.02, z: 0.38, pitch: 20, yaw: -50, free: 1, knee: 80 });
+        p.foot('R', { x: 0.25, y: 0.02, z: 0.28, pitch: 20, yaw: -50, free: 1, knee: 80 });
+        lookWith(p, look(u), 0.22, 0);
+      };
+    })(),
+  },
   Meditate: {
     label: 'Meditate',
     group: 'Basics',

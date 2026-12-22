@@ -14,7 +14,7 @@ const sin = Math.sin, cos = Math.cos;
 export const ROPE_ENDS = {
   halter: [-0.42, 1.28, -0.95] as V3, neck: [0, 1.42, 4.6] as V3, edge: [0, 4.4, 3.1] as V3, hose: [-0.42, 0.035, -2.1] as V3, water: [0.1, 0.32, 3.5] as V3,
   /** The bit of the mount of `Ride`, either side; and the ring of its harness before the dash of a cart, `DriveCart`. */
-  bit: [0.075, 1.36, 1.16] as V3,
+  bit: [0.075, 1.36, 1.16] as V3, ring: [0.17, 0.86, 1.12] as V3,
 };
 /** When the hand lets go in each of the throws, seconds. */
 export const ROPE_THROWS = { stone: 2.02, noose: 2.62, hook: 2.3, net: 1.34 };

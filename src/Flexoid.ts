@@ -21,13 +21,14 @@ import { bareNails, makeMaterial, weathered } from './materials';
 import { shadeFrom, shadeOcclusion } from './core/occlusion';
 import { skyShade } from './core/sky';
 import { actingHand, ARMED, bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipName, hangs, isHanded, itemHand, mouthHand, placesOf, swings, Workplace } from './anim/clips';
-import { type ClipWhirl, whirlAt } from './anim/gait';
+import { type ClipPlace, type ClipToss, type ClipWhirl, type GunWork, whirlAt } from './anim/gait';
 import { gestureBones, GestureOptions, Gestures, halvesOf } from './anim/layer';
 import { ClipSource, fitClip } from './anim/fit';
 import { Hand, handSize, hangPlumb, HoldOptions } from './hold';
 import { getProp, GunId, makeProp, PropId, propFingers, propSpots } from './props';
 import { CarryId, ClipCarried, ClipCarry, HUNG, Kept, KeptData, mirrorBone, mirrorCarry, mirrorKept, mirrorUse, nearHand, SLEEVED } from './carry';
 import { Figure, StartOptions } from './figure';
+import { tossAt, tossed, TossWay, workParts } from './works';
 import { bakeGameData, GamePiece } from './game/bake';
 import { faceSquare, fits, GameData, GameOptions, gameSettings, levelsOf } from './game/data';
 import { shadowSort } from './game/lend';
@@ -111,6 +112,12 @@ export interface ClipProp {
   cords?: { name: string; at: [number, number, number]; from?: number; time?: number; holds?: true; lets?: true; again?: [number, number] }[];
   /** The clip whirls one of its cords (`ClipInfo.whirl`), the other way round for a left-hander. */
   whirl?: ClipWhirl & { mirrored?: true };
+  /** What the clip does with the parts of it (`ClipInfo.works`): `propAt` moves them, and has them in the hand that takes them. */
+  works?: GunWork[];
+  /** The clip lets go of it and has it again (`ClipInfo.tossed`): the hand that has it first, and its ways through the air on this body. `propAt` has it where it is. */
+  tossed?: { hand: Hand; ways: TossWay[]; middle: [number, number, number]; r: number; duration: number; loop: boolean };
+  /** It stands beside the character and goes where the character goes (`ClipPlace.goes`): `propAt` puts it into the character's own object. */
+  goes?: true;
   /** The thing is in no hand at any time: it only stands where `stands` says (the trivet under the pot of `Stir` over a fire). `hand` and `hold` say nothing then; `propAt` and `standProp` stand it. */
   world?: true;
   /**
@@ -865,32 +872,50 @@ export class Flexoid extends Figure<ClipName> {
    * released when the clip is over, never disposed of.
    */
   propsFor(name: ClipName, opts: { mirror?: boolean; colors?: Partial<Record<PropId, Record<string, string>>>; condition?: Condition; prefer?: PropId[]; pack?: PropPack; keys?: Partial<Record<PropId, string>> } = {}): ClipProp[] {
-    const hands = CLIP_INFO[name]?.hands, mirror = this.mirrors(name, opts), out: ClipProp[] = [];
+    const hands = CLIP_INFO[name]?.hands, mirror = this.mirrors(name, opts), out: ClipProp[] = [], tosses = CLIP_INFO[name]?.tossed ?? [];
+    const worked = (id: PropId): Pick<ClipProp, 'works'> => ((works) => (works?.length ? { works } : {}))(CLIP_INFO[name].works?.filter((w) => w.prop === id));
+    // what is let go of and had again: each thing of its own, its ways through the air as they were baked for this body
+    tosses.forEach((toss, i) => {
+      const id = opts.prefer?.find((x) => toss.also?.includes(x)) ?? toss.prop, def = getProp(id)!, told = this.getClip(name, mirror).userData as { tossed: ClipToss[]; ways: TossWay[][] };
+      const packed = opts.pack?.keyFor(id, handSize(this.rig), opts.keys?.[id]), spots = propSpots(id, { hand: handSize(this.rig), mirror }) ?? {}, middle = spots.middle ?? [0, 0, 0], side = spots.side ?? middle;
+      const object = (packed && opts.pack!.make(packed, { mirror })) || this.prop(id, { colors: opts.colors?.[id], condition: opts.condition, mirror });
+      out.push({ id, hand: told.tossed[i].hand, object, hold: { fingers: propFingers(def) }, tossed: { hand: told.tossed[i].hand, ways: told.ways[i], middle, r: Math.hypot(side[0] - middle[0], side[1] - middle[1], side[2] - middle[2]), duration: CLIP_INFO[name].duration, loop: CLIP_INFO[name].loop } });
+    });
     for (const drawn of ['L', 'R'] as const) {
       const use = hands?.[drawn], other = opts.prefer?.find((id) => use?.also?.includes(id)), def = getProp(other ?? use?.prop ?? '');
-      if (!use || !def) continue;
+      if (!use || !def || tosses.some((x) => x.prop === def.id || x.also?.includes(def.id))) continue;
       const hand = mirror ? (drawn === 'L' ? 'R' : 'L') : drawn;
       // a thing of the world's: where the clip has it stand, the other way round with the clip (none is made where the game said the thing is its own: `Workplace`)
       // (and a thing the clip takes up from the world or leaves in it: where it stands before, or after)
-      const place = use.grip === 'fixed' || use.from !== undefined || use.to !== undefined ? placesOf(name, this.work[name])?.find((w) => w.prop === def.id) : undefined, s = mirror ? -1 : 1;
+      const place = use.grip === 'fixed' || use.from !== undefined || use.to !== undefined ? placesOf(name, this.work[name])?.find((w) => w.prop === def.id && (w.hand ?? drawn) === drawn) : undefined, s = mirror ? -1 : 1;
       if (use.grip === 'fixed' && !place && this.work[name]) continue;
       const packed = opts.pack?.keyFor(def.id, handSize(this.rig), opts.keys?.[def.id]);
       const object = (packed && opts.pack!.make(packed, { mirror })) || this.prop(def.id, { colors: opts.colors?.[def.id], condition: opts.condition, mirror });
       const q = place && new Quaternion().setFromRotationMatrix(((y, z) => new Matrix4().makeBasis(new Vector3().crossVectors(y, z), y, z))(new Vector3(...(place.up ?? [0, 1, 0])).normalize(), new Vector3(...(place.fwd ?? [0, 0, 1])).normalize()));
-      const stands = place && q ? { stands: { position: [s * place.at[0], place.at[1], place.at[2]] as [number, number, number], quaternion: [q.x, s * q.y, s * q.z, q.w] as [number, number, number, number] } } : {};
+      const stands = place && q ? { stands: { position: this.placed(place, s), quaternion: [q.x, s * q.y, s * q.z, q.w] as [number, number, number, number] } } : {};
       // (a thing that is drawn by the other hand: from when that hand is on it to when it lets go)
       // (and a cord the other hand has part of the way along: as long as that hand has it)
       const pull = (def.draws || Object.values(def.cords ?? {}).some((c) => c.other !== undefined)) && hands?.[drawn === 'L' ? 'R' : 'L'], strung = pull && (pull.from !== undefined || !def.draws) ? { strung: [pull.from ?? 0, pull.to ?? Infinity] as [number, number] } : {};
-      out.push({ id: def.id, hand, object, hold: { fingers: propFingers(def), ...(use.hangs || def.hangs ? { hangs: true } : {}) }, ...(use.from !== undefined ? { from: use.from } : {}), ...(use.to !== undefined ? { to: use.to } : {}), ...stands, ...strung, ...this.cordEnds(name, def.id, mirror), ...this.borneOn(name, def.id, mirror) });
+      out.push({ id: def.id, hand, object, hold: { fingers: propFingers(def), ...(use.hangs || def.hangs ? { hangs: true } : {}) }, ...(use.from !== undefined ? { from: use.from } : {}), ...(use.to !== undefined ? { to: use.to } : {}), ...stands, ...(place?.goes ? { goes: true as const } : {}), ...strung, ...this.cordEnds(name, def.id, mirror), ...worked(def.id), ...this.borneOn(name, def.id, mirror) });
     }
     // what only stands in the world, made to the measure the place gives: the trivet under a pot over an open fire
     for (const place of placesOf(name, this.work[name]) ?? []) {
       if (!place.prop || (['L', 'R'] as const).some((h) => hands?.[h]?.prop === place.prop)) continue;
-      const s = mirror ? -1 : 1, object = this.prop(place.prop, { colors: opts.colors?.[place.prop], condition: opts.condition, mirror, ...place.made });
+      const s = mirror ? -1 : 1, object = this.prop(place.prop, { colors: opts.colors?.[place.prop], condition: opts.condition, mirror, ...this.measured(place) });
       const q = new Quaternion().setFromRotationMatrix(((y, z) => new Matrix4().makeBasis(new Vector3().crossVectors(y, z), y, z))(new Vector3(...(place.up ?? [0, 1, 0])).normalize(), new Vector3(...(place.fwd ?? [0, 0, 1])).normalize()));
-      out.push({ id: place.prop, hand: mirror ? 'R' : 'L', object, hold: { fingers: false }, world: true, stands: { position: [s * place.at[0], place.at[1], place.at[2]], quaternion: [q.x, s * q.y, s * q.z, q.w] }, ...this.cordEnds(name, place.prop, mirror) });
+      out.push({ id: place.prop, hand: mirror ? 'R' : 'L', object, hold: { fingers: false }, world: true, stands: { position: this.placed(place, s), quaternion: [q.x, s * q.y, s * q.z, q.w] }, ...(place.goes ? { goes: true as const } : {}), ...worked(place.prop), ...this.cordEnds(name, place.prop, mirror) });
     }
     return out;
+  }
+
+  /** Where a place of a clip is for this body, the other way round with `s` -1, and what stands there made to its measure: one of the body's grows with it (`ClipPlace.body`). */
+  private placed(place: ClipPlace, s: number): [number, number, number] {
+    const k = place.body ? this.rig.K / 0.9632 : 1;
+    return [s * place.at[0] * k, place.at[1] * k, place.at[2] * k];
+  }
+  private measured(place: ClipPlace): ClipPlace['made'] {
+    const k = place.body ? this.rig.K / 0.9632 : 1, { tall, across } = place.made ?? {};
+    return { ...(tall !== undefined ? { tall: tall * k } : {}), ...(across !== undefined ? { across: across * k } : {}) };
   }
 
   /** Where a clip has the far ends of a thing's cords, if it says so (`ClipPlace.end`). */
@@ -925,6 +950,15 @@ export class Flexoid extends Figure<ClipName> {
   propAt(p: ClipProp, t = 0): this {
     if (p.strung && p.object.userData.strung) p.object.userData.strung.on = t >= p.strung[0] && t < p.strung[1];
     if (p.strung || p.cords || p.whirl) this.cordsAt(p, t);
+    if (p.tossed) return this.tossedAt(p, t);
+    this.putProp(p, t);
+    // (its parts once it is where it is: what a hand has of it is placed in the thing's own space)
+    if (p.works) workParts(p.object, p.works, t, this.grips, p.hand === 'L' ? 'R' : 'L');
+    return this;
+  }
+
+  /** The thing itself where it is at `t`: in the hand, on the body, or stood where the clip has it. */
+  private putProp(p: ClipProp, t: number): this {
     if (p.borne) return p.object.parent === this.getBone(p.borne.bone) ? this : this.bearProp(p);
     if (p.world) return this.stood.has(p.object) && p.object.parent ? this : (this.stood.add(p.object), this.standProp(p));
     const timed = p.from !== undefined || p.to !== undefined, mine = this.holding(p.hand) === p.object;
@@ -936,6 +970,22 @@ export class Flexoid extends Figure<ClipName> {
     if (this.stood.has(p.object) && p.object.parent) return this;
     this.stood.add(p.object);
     return this.standProp(p);
+  }
+
+  /** A thing the clip lets go of and has again: in the hand that has it, or on its way there. */
+  private tossedAt(p: ClipProp, t: number): this {
+    const { ways, middle, r, duration, loop } = p.tossed!, is = tossAt(p.tossed!, t, duration, loop), had = (['L', 'R'] as const).find((h) => this.holding(h) === p.object);
+    if (!ways.length) return this;
+    if ('hand' in is) {
+      if (had === is.hand) return this;
+      if (had) this.release(had);
+      return this.hold(p.object, is.hand, p.hold), this;
+    }
+    if (had) this.release(had);
+    if (p.object.parent !== this.object) this.object.add(p.object);
+    tossed(is.way, is.u, middle, r, p.object.position, p.object.quaternion);
+    p.object.scale.set(1, 1, 1);
+    return this;
   }
 
   /** The cords of a clip's thing, `t` seconds into it: in the other hand while that has them, their ends fast where the clip has them, or thrown there when it is time. */
@@ -1000,14 +1050,16 @@ export class Flexoid extends Figure<ClipName> {
    */
   standProp(p: ClipProp): this {
     const parent = this.object.parent;
-    if (!p.stands || !parent) return this;
+    if (!p.stands || (!parent && !p.goes)) return this;
     this.object.updateMatrix();
     p.object.position.fromArray(p.stands.position);
     p.object.quaternion.fromArray(p.stands.quaternion);
     p.object.scale.set(1, 1, 1);
+    // (what goes with the character is the character's own)
+    if (p.goes) return this.object.add(p.object), this;
     p.object.updateMatrix();
     p.object.applyMatrix4(this.object.matrix);
-    parent.add(p.object);
+    parent!.add(p.object);
     if (cordsOf(p.object).length) this.roped.add(p.object);
     return this;
   }

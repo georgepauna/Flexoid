@@ -2,7 +2,7 @@ import { Matrix4, Vector3 } from 'three';
 import { DEG, TAU } from '../core/math';
 import { sweep } from '../core/builder';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
-import { reg } from './base';
+import { reg, rod } from './base';
 import { filed } from '../parts/worlds';
 
 // Music, games and sport.
@@ -21,6 +21,7 @@ reg({
     for (const [i, turn] of ([[0, 0, 0], [90 * DEG, 0, 0], [0, 0, 90 * DEG]] as [number, number, number][]).entries())
       lathe(m('trim'), [[R + 0.0006, -0.0035], [R + 0.0022, 0], [R + 0.0006, 0.0035]], xf(at, turn), sk, { cols: 14, ...(worn >= 3 && i === 2 ? { arc: [0, 0.7 * TAU] as [number, number] } : {}) });
   },
+  spots: () => ({ middle: [0.02, 0, 0.032], side: [0.065, 0, 0.032] }),
 });
 
 reg({
@@ -138,5 +139,25 @@ reg({
     ring((a) => [Math.cos(a), Math.sin(a), 0]);
     ring((a) => [0, Math.cos(a), Math.sin(a)]);
     for (const s of [-1, 1]) ring((a) => [s * 0.56, 0.83 * Math.cos(a), 0.83 * Math.sin(a)]);
+  },
+  spots: () => ({ middle: [0.02, 0, 0.108], side: [0.14, 0, 0.108] }),
+});
+
+reg({
+  id: 'skipole',
+  label: 'Ski pole',
+  about: 'A ski pole of 1.2 m by its grip, the point down at -Y: a strap over the fist, a round basket a hand above the point. One in each hand. `Ski`.',
+  kind: 'tool',
+  ...filed('modern scifi'),
+  channels: { main: { label: 'Shaft', color: '#c9ced3', kind: 'metal' }, grip: { label: 'Grip & basket', color: '#1b1d22', kind: 'rubber' }, strap: { label: 'Strap', color: '#c2352e' } },
+  grip: 'handle',
+  thick: 0.03,
+  build({ m, sk, hand }) {
+    rod(m('grip'), sk, 0.0145 * hand, -0.07, 0.055, { r1: 0.0165 * hand });
+    ball(m('grip'), xf([0, 0.058, 0], [0, 0, 0], [0.019 * hand, 0.012, 0.019 * hand]), sk, { rows: 5, cols: 8 });
+    rod(m('main'), sk, 0.0052, -1.1, -0.06, { r1: 0.0078 });
+    rod(m('main'), sk, 0.0024, -1.14, -1.09, { r1: 0.005, segs: 6 });
+    lathe(m('grip'), [[0.006, -0.012], [0.012, -0.012], [0.046, -0.004], [0.049, 0.002], [0.044, 0.004], [0.012, 0.006], [0.006, 0.006]], xf([0, -1.03, 0]), sk, { cols: 12 });
+    sweep(m('strap'), [new Vector3(0, 0.05, -0.012), new Vector3(0, 0.03, -0.05 * hand), new Vector3(0, -0.03, -0.058 * hand), new Vector3(0, -0.07, -0.04 * hand)], () => [0.008, 0.0018], sk, { cols: 4, caps: true, up: new Vector3(1, 0, 0) });
   },
 });

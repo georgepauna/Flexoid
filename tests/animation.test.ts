@@ -302,7 +302,7 @@ describe('animation', () => {
     expect(CLIP_INFO.Sweep.hands).toMatchObject({ R: { grip: 'handle' }, L: { grip: 'support' } });
     expect(CLIP_INFO.TakeNotes).toMatchObject({ gesture: 'both', hands: { L: { grip: 'item' }, R: { grip: 'item' } } });
     // the ones done at a thing with its own size say where it is, in metres whoever does them (what is only the far end of a rope is not one)
-    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world?.some((w) => !w.end))).toEqual(['Stir', 'Slice', 'Hoe', 'Mow', 'Saw', 'Sweep', 'Chainsaw', 'Drill', 'Jackhammer', 'Thresh', 'Lay', 'Snip', 'Pump', 'HangWash', 'Cycle', 'Measure', 'Pitch', 'Wipe', 'Lever', 'PourOut', 'OfferCup', 'Prune', 'ShoulderSack', 'SetDownSack', 'SetDownPail', 'TakeUpPail', 'TugSack']);
+    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world?.some((w) => !w.end))).toEqual(['Push', 'Stir', 'Slice', 'Hoe', 'Mow', 'Saw', 'Sweep', 'Forge', 'Chainsaw', 'Drill', 'Jackhammer', 'Thresh', 'Lay', 'Snip', 'Pump', 'HangWash', 'Cycle', 'Measure', 'Pitch', 'Wipe', 'Lever', 'PourOut', 'OfferCup', 'Prune', 'ShoulderSack', 'SetDownSack', 'SetDownPail', 'TakeUpPail', 'TugSack', 'Span', 'Ramrod', 'SwapCell', 'SetBeacon', 'Auction', 'MimeWall', 'Fold', 'Shear']);
     const place = (name: ClipName, i: number) => new Vector3(...CLIP_INFO[name].world![i].at);
     for (const config of [{ body: { height: 1.52 }, frame: 'feminine' }, { body: { height: 1.98 }, build: 'heavy' }] as FlexoidConfig[]) {
       const f = new Flexoid(config, { faceResolution: 64 });
@@ -1703,7 +1703,7 @@ describe('the moments of a clip', () => {
 
   it('put a footfall where a foot comes down, and nowhere else', () => {
     // lying, sitting, in the water, in the air or on a ladder there is no floor to come down on
-    const NO_FLOOR: ClipName[] = ['Sleep', 'Lie', 'Sit', 'SitGround', 'Meditate', 'Crouch', 'Kneel', 'Drive', 'Ride', 'Cycle', 'Crawl', 'Swim', 'Tread', 'Hang', 'Fly', 'Fall', 'Climb', 'Mantle', 'Die', 'Knockdown', 'GetUp', 'DropProne', 'RiseProne', 'Gather'];
+    const NO_FLOOR: ClipName[] = ['ClimbRope', 'Rappel', 'ZipLine', 'Parachute', 'Dive', 'Mount', 'Dismount', 'SitFloorCross', 'RidePillion', 'DriveCart', 'CarriedBody', 'Sleep', 'Lie', 'Sit', 'SitGround', 'Meditate', 'Crouch', 'Kneel', 'Drive', 'Ride', 'Cycle', 'Crawl', 'Swim', 'Tread', 'Hang', 'Fly', 'Fall', 'Climb', 'Mantle', 'Die', 'Knockdown', 'GetUp', 'DropProne', 'RiseProne', 'Gather'];
     for (const name of Flexoid.animations) {
       if (name === 'TPose' || NO_FLOOR.includes(name)) continue;
       const info = CLIP_INFO[name];
@@ -1900,7 +1900,7 @@ describe('somewhere to sit', () => {
   const bone = (f: Flexoid, name: (typeof BONE_NAMES)[number]) => f.bones[name].getWorldPosition(new Vector3());
 
   it('says which clips sit and on what, and nothing of a clip that stands', () => {
-    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].seat).sort()).toEqual([...SITS, 'Write', 'Row', 'Milk', 'Cycle'].sort()); // and one at a desk, which has a test of its own, and one on a thwart
+    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].seat).sort()).toEqual([...SITS, 'Write', 'Row', 'Milk', 'Cycle', 'SitFloorCross', 'RidePillion', 'DriveCart'].sort()); // and one at a desk, which has a test of its own, one on a thwart, one behind a rider
     expect(SITS.map((n) => CLIP_INFO[n].seat!.on)).toEqual(['chair', 'ground', 'chair', 'saddle']);
     for (const n of SITS) expect(CLIP_INFO[n].seat!.thing.length, n).toBeGreaterThan(10);
     expect(SITS.filter((n) => CLIP_INFO[n].seat!.wheel)).toEqual(['Drive']);
@@ -2104,7 +2104,7 @@ describe('gestures over a gait', () => {
 
   it('names the clips whose arms and head read over a gait, and which of them', () => {
     const named = Flexoid.animations.filter((n) => CLIP_INFO[n].gesture);
-    expect(named.length).toBe(86);
+    expect(named.length).toBe(87);
     for (const n of named) {
       expect(PARTS, n).toContain(CLIP_INFO[n].gesture);
       expect(CLIP_INFO[n].speed, `${n}: a gait is what is under a gesture, not one`).toBeUndefined();

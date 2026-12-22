@@ -284,7 +284,7 @@ const REIN = { long: 1.02, off: 1.2, hand: 0.2 };
 reg({
   id: 'reins',
   label: 'Reins',
-  about: 'A pair of leather reins held in both hands: from the left fist one goes ahead to the bit, and the other across to the right hand (20 cm along it) and from there to the bit on that side; the ends hang down over the withers. Where the bit is, is the mount\'s: `cordOf(reins, \'near\').tie(horse, …)` and `\'off\'`. `Ride`.',
+  about: 'A pair of leather reins held in both hands: from the left fist one goes ahead to the bit, and the other across to the right hand (20 cm along it) and from there to the bit on that side; the ends hang down over the withers. Where the bit is, is the mount\'s: `cordOf(reins, \'near\').tie(horse, …)` and `\'off\'`. `DriveCart`, `Ride`.',
   kind: 'tool',
   ...filed('ancient medieval-modern wasteland'),
   channels: { main: { label: 'Leather', color: '#4a2f1f', kind: 'leather' }, trim: { label: 'Buckles', color: '#b0893e', kind: 'metal' } },

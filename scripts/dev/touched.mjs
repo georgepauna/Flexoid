@@ -34,6 +34,7 @@ const AREAS = [
   [/^src\/limbs\.ts$/, ['limbs']],
   [/^src\/hold\.ts$/, ['animation: things in hands', 'limbs: a limb missing: holds nothing', 'perform: flexoids that sit, handle things and say when they are done']],
   [/^src\/(cord|props\/cords|anim\/roped)\.ts$/, ['cord']],
+  [/^src\/(works|props\/standing|anim\/worked)\.ts$/, ['worked']],
   [/^src\/props\//,['animation: things in hands', 'animation: animation: cooks, cleans', 'game: a pack of props']],
   [/^src\/handling\.ts$/, ['perform: things that say how they are handled', 'perform: things the scene has, and what the cast tells of them', 'perform: hands that show']],
   // skin, paint and ink
@@ -55,7 +56,7 @@ const AREAS = [
   [/^src\/(play|cel|ink|paint|cull|hold|handling|expression|bearing|carry|style|person)\.ts$|^src\/game\/(data|lend|pack)\.ts$|^src\/core\/face\.ts$|^src\/anim\/(pose|limits|gait|fit|manner|reach)\.ts$|^src\/world\/legs\.ts$/, ['play']],
   [/^src\/game\/(?!(props|arms)\.ts)|^src\/worker\.ts$/, ['game', 'export: export', 'limbs: a limb missing: is a game build']],
   // clips, and what is laid over them
-  [/^src\/anim\/(clips|chores|combat|moves|social|story|pose|fit|motion|gait|going|manner|afoot|bodily|living)\.ts$/, ['style: the style of a character', 'animation', 'limits', 'face: the face a clip asks for', 'cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: goes into a place on one side']],
+  [/^src\/anim\/(clips|chores|combat|moves|social|story|pose|fit|motion|gait|going|manner|afoot|bodily|living|worked|afield|company)\.ts$/, ['style: the style of a character', 'animation', 'limits', 'face: the face a clip asks for', 'cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: goes into a place on one side']],
   [/^src\/anim\/aid\.ts$|^scripts\/dev\/aid\.ts$/, ['limbs: a limb missing']],
   [/^src\/anim\/contact\.ts$/, ['animation: somewhere to sit', 'animation: the moments of a clip']],
   [/^src\/anim\/face\.ts$/, ['face']],

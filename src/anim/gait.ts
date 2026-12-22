@@ -84,6 +84,12 @@ export interface ClipPlace {
   again?: [number, number];
   /** Where that prop is made to measure (a trivet as high as the hearth was told): how high, and for how wide a pot (`PropOptions`). */
   made?: { tall?: number; across?: number };
+  /** The place is one of the body and not of the world: `at` and `made` grow with whoever plays the clip (what is pushed, at the height of the hands that push). */
+  body?: true;
+  /** Whose it is, where both hands have a thing of the same kind with a place of its own (the spent cell and the new one). */
+  hand?: 'L' | 'R';
+  /** The thing goes where the character goes (a cart that is pushed), and is not left standing where the clip began. */
+  goes?: true;
 }
 
 /**
@@ -149,15 +155,33 @@ export interface Workplace {
 }
 
 /**
- * What a part of the gun does while a clip plays (`PropDef.moves`, by name): `keys` how far of its way it is at each
+ * What a part of a thing does while a clip plays (`PropDef.moves`, by name): `keys` how far of its way it is at each
  * moment; `held` from when to when the other hand has it (a magazine on its way out, a new one in), and `gone` while it
- * is nowhere to be seen. `workGun` does it to a gun.
+ * is nowhere to be seen. `workGun` does it to a gun. With `prop` it is a part of that thing of the clip's own (the handle
+ * of a bellows, the ramrod of a musket), and `Flexoid.propAt` does it; `hand` is then the hand that has it, where that
+ * is not the one the thing is not in.
  */
 export interface GunWork {
+  prop?: PropId;
+  hand?: 'L' | 'R';
   part: string;
   keys?: [t: number, k: number][];
   held?: [from: number, to: number][];
   gone?: [from: number, to: number][];
+}
+
+/**
+ * A thing that leaves the hand while the clip plays and comes back to one: a ball that is bounced, balls that are
+ * juggled. It is in `hand` as the clip begins, and each of `ways` has it in the air from one moment to another (past
+ * the end of a loop: into its next round) and then `into` a hand; by way of the floor with `bounce`, turning over
+ * `spin` times. Where the hands are at those moments is worked out for each body as the clip is baked, and
+ * `Flexoid.propAt` has the thing between them.
+ */
+export interface ClipToss {
+  prop: PropId;
+  also?: PropId[];
+  hand: 'L' | 'R';
+  ways: { from: number; to: number; into: 'L' | 'R'; bounce?: true; spin?: number }[];
 }
 
 export interface ClipInfo {
@@ -188,6 +212,8 @@ export interface ClipInfo {
   world?: ClipPlace[];
   /** The clip whirls a cord of the thing it is done with. */
   whirl?: ClipWhirl;
+  /** The things the clip lets go of and has again (`propsFor` makes each of them). */
+  tossed?: ClipToss[];
   /** On a baked clip: what it was baked for, where the character was told (`Flexoid.workAt`). `world` and the `desk` of its `contacts` are then where that puts them. */
   work?: Workplace;
   /**
@@ -224,7 +250,7 @@ export interface ClipInfo {
   mirrored?: boolean;
   /** Its hands are on a gun with parts of its own (`GUN_IDS`), and it is baked for the one the character has (`Flexoid.armed`). */
   armed?: true;
-  /** What the parts of the gun in its hands do meanwhile (`workGun`). */
+  /** What the parts of the gun in its hands do meanwhile (`workGun`), or those of a thing of the clip's own (`GunWork.prop`). */
   works?: GunWork[];
   /** What the clip asks of the face while it plays: expressions, where the eyes go, a mouth at words (face.ts). `Expression.act` wears it. */
   face?: FaceTrack;

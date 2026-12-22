@@ -1,7 +1,7 @@
 import { Bone, Quaternion, Vector3 } from 'three';
 import type { BoneName } from '../core/bones';
 import type { Hand } from '../hold';
-import { ankleTurn, ANKLE_TURN, hipRoll, easeWrist, forearmTakes, clampFoot, clampForearm, clampNeck, clampSpine, eased, HIP_STRAIGHT, limiting, rangeOf, STRAIGHT, wristStrain } from '../anim/limits';
+import { ankleTurn, ANKLE_TURN, hipRoll, easeWrist, forearmTakes, clampFoot, clampForearm, clampNeck, clampSpine, eased, HIP_STRAIGHT, limiting, rangeOf, rollMost, STRAIGHT, wristStrain } from '../anim/limits';
 import { elbowOf, Reacher, reachClear, reachEnd, reachTo } from '../anim/reach';
 
 /** What the run-time posing here needs of a character: a `Flexoid` is one. */
@@ -376,7 +376,7 @@ export function clampHip(right: boolean, thigh: Quaternion, knee: number): boole
   // (past straight up it is the nearer end of the range it goes to)
   if (flex < (most + fr.min - 360) / 2) flex += 360;
   const out = Math.asin(Math.min(1, Math.max(-1, hd.x))) * DEG;
-  const f1 = eased(flex, fr.min, most), o1 = eased(out, or.min, or.max), r1 = eased(roll, rr.min, rr.max);
+  const f1 = eased(flex, fr.min, most), o1 = eased(out, or.min, or.max), r1 = eased(roll, rr.min, rollMost(flex, knee));
   if (Math.abs(f1 - flex) + Math.abs(o1 - out) + Math.abs(r1 - roll) < 1e-4) return false;
   hd.set(Math.sin(o1 / DEG), -Math.cos(o1 / DEG) * Math.cos(f1 / DEG), Math.cos(o1 / DEG) * Math.sin(f1 / DEG));
   t.setFromUnitVectors(DOWN, hd).multiply(tw.setFromAxisAngle(AY, r1 / DEG));

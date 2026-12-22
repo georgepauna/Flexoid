@@ -117,6 +117,9 @@ reg({
   spots: () => ({ muzzle: RIFLE.muzzle, fore: RIFLE.fore }),
 });
 
+/** A crossbow: how wide its bow is, where the string is on the nut and where between the ends of the bow when it is let go, and the far end of the stirrup it is stood on. */
+export const CROSSBOW = { wide: 0.62, nut: 0.21, slack: 0.56, foot: 0.785 };
+
 reg({
   id: 'crossbow',
   label: 'Crossbow',
@@ -127,8 +130,8 @@ reg({
   grip: 'handle',
   thick: [0.03, 0.045],
   wide: true,
-  build({ m, sk, hand, worn }) {
-    const Y = RIFLE.muzzle[1], BOW = 0.62;
+  build({ m, part, sk, hand, worn }) {
+    const Y = RIFLE.muzzle[1], BOW = CROSSBOW.wide;
     box(m('main'), xf([0, -0.008, -0.004], [-20 * DEG, 0, 0]), [0.03 * hand, 0.09, 0.04], sk);
     cut(m('main'), sk, [[-0.06, 0.028], [-0.06, Y], [0.66, Y], [0.66, 0.04], [0.3, 0.022], [0.12, 0.03]], 0.04, { m: EDGE });
     cut(m('main'), sk, [[-0.06, 0.028], [-0.06, 0.07], [-0.33, 0.06], [-0.33, -0.03], [-0.29, -0.034], [-0.16, 0.0]], 0.036, { m: EDGE });
@@ -141,14 +144,27 @@ reg({
     for (const s of [-1, 1]) sweep(m('metal'), limb(s), (f) => [0.006 - 0.002 * f, 0.016 - 0.006 * f], sk, { cols: 4, caps: true, up: new Vector3(0, 1, 0) });
     box(m('cord'), xf([0, Y - 0.006, 0.636]), [0.046, 0.05, 0.03], sk);
     if (span) for (const s of [-1, 1]) sweep(m('cord'), [new Vector3(s * BOW / 2, Y + 0.002, tipZ), new Vector3(0, Y + 0.008, 0.21)], 0.002, sk, { cols: 4 });
-    sweep(m('metal'), [new Vector3(-0.03, Y - 0.01, 0.66), new Vector3(-0.034, Y - 0.01, 0.72), new Vector3(0, Y - 0.01, 0.745), new Vector3(0.034, Y - 0.01, 0.72), new Vector3(0.03, Y - 0.01, 0.66)], 0.004, sk, { cols: 5 });
+    sweep(m('metal'), [new Vector3(-0.022, Y - 0.01, 0.652), new Vector3(-0.052, Y - 0.01, 0.69), new Vector3(-0.055, Y - 0.01, 0.75), new Vector3(0, Y - 0.01, CROSSBOW.foot), new Vector3(0.055, Y - 0.01, 0.75), new Vector3(0.052, Y - 0.01, 0.69), new Vector3(0.022, Y - 0.01, 0.652)], 0.004, sk, { cols: 5 });
     if (span) {
-      cyl(m('bolt'), xf([0, Y + 0.008, 0.45], [90 * DEG, 0, 0]), 0.0045, 0.0045, 0.46, sk, 6);
-      cyl(m('metal'), xf([0, Y + 0.008, 0.7], [90 * DEG, 0, 0]), 0.001, 0.007, 0.04, sk, 4);
-      for (const a of [0, 90]) box(m('cord'), xf([0, Y + 0.008, 0.25], [0, 0, a * DEG]), [0.02, 0.0015, 0.05], sk);
+      const b = part('bolt');
+      cyl(b('bolt'), xf([0, Y + 0.008, 0.45], [90 * DEG, 0, 0]), 0.0045, 0.0045, 0.46, sk, 6);
+      cyl(b('metal'), xf([0, Y + 0.008, 0.7], [90 * DEG, 0, 0]), 0.001, 0.007, 0.04, sk, 4);
+      for (const a of [0, 90]) box(b('cord'), xf([0, Y + 0.008, 0.25], [0, 0, a * DEG]), [0.02, 0.0015, 0.05], sk);
     }
   },
-  spots: () => ({ muzzle: RIFLE.muzzle, fore: RIFLE.fore }),
+  moves: {
+    bolt: { about: 'the bolt in its groove', at: [0, RIFLE.muzzle[1] + 0.008, 0.45], hand: { at: [0, RIFLE.muzzle[1] + 0.012, 0.34], up: [0, 0, 1], fwd: [0, -1, 0] } },
+    slack: {
+      about: 'the string let go: 0 back on the nut, 1 straight across between the ends of the bow, which has gone forward',
+      at: [0, RIFLE.muzzle[1], 0.21],
+      shift(channel, p, out) {
+        const Y = RIFLE.muzzle[1], f = Math.min(Math.abs(p.x) / (CROSSBOW.wide / 2), 1.05);
+        if (channel === 'metal' && p.y > Y - 0.03) out.z = 0.07 * f * f;
+        if (channel === 'cord' && p.y > Y - 0.004 && p.z < 0.6) out.z = 0.07 + (1 - Math.min(f, 1)) * 0.28;
+      },
+    },
+  },
+  spots: () => ({ muzzle: RIFLE.muzzle, fore: RIFLE.fore, nose: [0, RIFLE.muzzle[1] - 0.01, CROSSBOW.foot] }),
 });
 
 reg({
@@ -239,6 +255,9 @@ reg({
   spots: () => ({ muzzle: PISTOL.muzzle }),
 });
 
+/** A musket stood on its butt: where that ends, where the middle of its ramrod is and how long it is, where a fist has that, and the line and the mouth of its barrel. */
+export const MUSKET = { butt: -0.349, rod: [0, RIFLE.muzzle[1] - 0.03, 0.5] as [number, number, number], long: 0.66, hold: 0.775, bore: RIFLE.muzzle[1] + 0.004, mouth: 0.92 };
+
 reg({
   id: 'musket',
   label: 'Musket',
@@ -248,7 +267,7 @@ reg({
   channels: { wood: { label: 'Stock', color: '#6b452a', kind: 'plastic' }, main: { label: 'Barrel & lock', color: '#4a4f56', kind: 'metal' }, trim: { label: 'Brass', color: '#b8923f', kind: 'metal' } },
   grip: 'handle',
   thick: [0.03, 0.043],
-  build({ m, sk, hand, worn }) {
+  build({ m, part, sk, hand, worn }) {
     const Y = RIFLE.muzzle[1], END = 0.92;
     box(m('wood'), xf([0, -0.012, -0.004], [-22 * DEG, 0, 0]), [0.03 * hand, 0.096, 0.04], sk);
     cut(m('wood'), sk, [[-0.06, 0.03], [-0.06, 0.08], [-0.2, 0.066], [-0.34, 0.05], [-0.34, -0.07], [-0.3, -0.074], [-0.16, -0.006]], 0.038, { m: EDGE });
@@ -256,13 +275,15 @@ reg({
     cut(m('wood'), sk, [[-0.07, 0.032], [-0.07, Y - 0.004], [END - 0.1, Y - 0.006], [END - 0.1, Y - 0.03], [0.14, 0.022], [0.1, 0.03]], 0.036, { m: EDGE });
     guard(m('trim'), sk);
     cyl(m('main'), xf([0, Y + 0.004, 0.42], [90 * DEG, 0, 0]), 0.0085, 0.0115, END - 0.02 + 0.1, sk, 8);
-    cyl(m('trim'), xf([0, Y - 0.03, 0.5], [90 * DEG, 0, 0]), 0.0032, 0.0032, 0.66, sk, 5);
+    cyl(part('ramrod')('trim'), xf([0, MUSKET.rod[1], MUSKET.rod[2]], [90 * DEG, 0, 0]), 0.0034, 0.0034, MUSKET.long, sk, 5);
+    cyl(part('ramrod')('trim'), xf([0, MUSKET.rod[1], MUSKET.rod[2] + MUSKET.long / 2 - 0.006], [90 * DEG, 0, 0]), 0.0062, 0.0042, 0.012, sk, 6);
     for (const z of worn >= 3 ? [0.3, 0.55] : [0.3, 0.55, 0.78]) box(m('trim'), xf([0, Y - 0.012, z]), [0.04, 0.046, 0.016], sk);
     box(m('main'), xf([-0.02, 0.06, 0.03]), [0.004, 0.026, 0.11], sk);
     box(m('main'), xf([-0.024, 0.086, -0.004], [-0.3, 0, 0]), [0.006, 0.04, 0.012], sk);
     box(m('main'), xf([-0.024, 0.08, 0.06], [0.25, 0, 0]), [0.006, 0.028, 0.01], sk);
   },
-  spots: () => ({ muzzle: [0, RIFLE.muzzle[1] + 0.004, 0.94] as [number, number, number], fore: RIFLE.fore }),
+  moves: { ramrod: { about: 'the ramrod: in its pipes under the barrel, or drawn all the way out ahead of them', at: MUSKET.rod, slide: [0, 0, 0.68], hand: { at: [0, MUSKET.rod[1], MUSKET.hold], up: [0, 0, 1], fwd: [0, 1, 0] } } },
+  spots: () => ({ muzzle: [0, RIFLE.muzzle[1] + 0.004, 0.94] as [number, number, number], fore: RIFLE.fore, butt: [0, -0.01, MUSKET.butt] as [number, number, number] }),
 });
 
 reg({

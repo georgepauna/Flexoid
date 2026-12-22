@@ -30,7 +30,7 @@ export type { FaceOptions } from './body/body';
 export { CLIP_INFO, CLIP_GROUPS, actingHand, bakeClip, clipsOf, isHanded, itemHand, lapOf, marksPassed, mouthHand, placesOf, whirlAt, whirlTurn } from './anim/clips';
 export { gestureBones, Gestures, gesturesClash, lowerBody, upperBody } from './anim/layer';
 export type { GestureOptions, GesturePart } from './anim/layer';
-export type { ClipName, ClipInfo, ClipGroup, ClipMark, ClipPlace, ClipContacts, ClipWhirl, GunWork, HandUse, MarkKind, SeatInfo, Workplace } from './anim/clips';
+export type { ClipName, ClipInfo, ClipGroup, ClipMark, ClipPlace, ClipContacts, ClipToss, ClipWhirl, GunWork, HandUse, MarkKind, SeatInfo, Workplace } from './anim/clips';
 export { Pose, Solver, curve, threaded } from './anim/pose';
 export type { ArmPose, FootPose, GripAim, Reach } from './anim/pose';
 export { cullFigure } from './cull';

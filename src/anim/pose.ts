@@ -1,5 +1,5 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
-import { wristStrain, anklePoint, ankleTurn, ANKLE_TURN, forearmTurn, hipRoll, shoulderWrung, clampFoot, clampForearm, clampNeck, clampShoulder, clampSpine, eased, leastReach, limiting, rangeOf } from './limits';
+import { wristStrain, anklePoint, ankleTurn, ANKLE_TURN, forearmTurn, hipFlex, hipRoll, rollMost, shoulderWrung, clampFoot, clampForearm, clampNeck, clampShoulder, clampSpine, eased, leastReach, limiting, rangeOf } from './limits';
 import { BONE_DEFS, BONE_NAMES, BONE_PARENT, BoneName, FINGERS } from '../core/bones';
 import type { Aside, Kept } from '../carry';
 import { GRIP_LEAN, gripFrame, pinchedHand } from '../hold';
@@ -136,6 +136,8 @@ export interface FootPose {
    * toes or the heel, and the toes stay straight.
    */
   free?: number;
+  /** Degrees the knee is swung out about the line from the hip to the ankle, from where the foot's yaw has it (sat cross-legged, the feet under the other knees): as far as the hip turns. */
+  knee?: number;
 }
 
 /** Where a held thing points, in the character's space (x to its left, y up, z ahead); 'other' is towards the other hand's grip, 'eye' towards the eye on the hand's own side (`eyeOf`), 'mouth' towards the lips (`mouthOf`). */
@@ -175,8 +177,8 @@ export class Pose {
   q = {} as Record<BoneName, Quaternion>;
   /** Hips offset from rest in leg lengths. */
   hipsOffset = new Vector3();
-  footL: Required<FootPose> = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0 };
-  footR: Required<FootPose> = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0 };
+  footL: Required<FootPose> = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0, knee: 0 };
+  footR: Required<FootPose> = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0, knee: 0 };
   /** Finger curl per hand, 0..1. */
   curl = { L: 0.26, R: 0.26 };
   /** 0..1: the fingers hook into a mouth the hand lies over (a place it leaves across its own length), where the clip is at such a place. */
@@ -235,8 +237,8 @@ export class Pose {
   reset(): this {
     for (const n of BONE_NAMES) this.q[n].identity();
     this.hipsOffset.set(0, 0, 0);
-    this.footL = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0 };
-    this.footR = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0 };
+    this.footL = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0, knee: 0 };
+    this.footR = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0, knee: 0 };
     this.curl.L = this.curl.R = 0.26;
     this.hook.L = this.hook.R = 0;
     this.reachL = this.reachR = null;
@@ -369,7 +371,7 @@ export class Pose {
   }
   foot(side: 'L' | 'R', f: FootPose): this {
     const t = side === 'L' ? this.footL : this.footR;
-    Object.assign(t, { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0 }, f);
+    Object.assign(t, { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0, knee: 0 }, f);
     return this;
   }
 
@@ -625,7 +627,7 @@ export class Solver {
       const yawQ = ry(s * f.yaw);
       // an ankle folds no further than it does: where the shin comes too far over the foot the heel is let up (and
       // a foot pointed past what it points is let back), about the same point of the sole, and the leg is solved again
-      let lift = 0, swivel = 0;
+      let lift = 0, swivel = s * (f.knee ?? 0) * DEG;
       for (let pass = 0; ; pass++) {
         const pitch = f.pitch + lift;
         const footQ = yawQ.clone().multiply(rx(pitch));
@@ -673,7 +675,7 @@ export class Solver {
         p.q[(P + 'Toes') as BoneName].copy(rx(-Math.max(0, up - droop) * (1 - free)));
         if (!limiting.on || pass === 5) break;
         const point = anklePoint(p.q[(P + 'Foot') as BoneName]), range = rangeOf('ankle', 'point'), want = eased(point, range.min, range.max);
-        const roll = hipRoll(p.q[(P + 'UpperLeg') as BoneName], side === 'R'), turn = rangeOf('hip', 'roll'), back = eased(roll, turn.min, turn.max) - roll;
+        const roll = hipRoll(p.q[(P + 'UpperLeg') as BoneName], side === 'R'), turn = rangeOf('hip', 'roll'), out = f.knee ? rollMost(hipFlex(p.q[(P + 'UpperLeg') as BoneName]), flex / DEG) : turn.max, back = eased(roll, turn.min, out) - roll;
         // a foot turned further from its knee than an ankle turns: the thigh turns in its socket after it, as far as the hip goes
         const round = ankleTurn(p.q[(P + 'Foot') as BoneName]);
         // (no further than where the hip begins to ease to its own end, or the two would take turns)
