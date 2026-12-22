@@ -1636,7 +1636,7 @@ registerPart({
     gem: { label: 'Gem', color: '#3a7fb8', kind: 'glass' },
     accent: { label: 'Small stones', color: '#e6e1d2', kind: 'glass' },
   },
-  hat: { hair: 'keep' },
+  hat: { hair: 'keep', band: [-0.06, 0] },
   build(c) {
     const hs = c.d.hs;
     const hd = c.rigid('Head');

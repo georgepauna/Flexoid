@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACESFilmicToneMapping, AgXToneMapping, BufferGeometry, DirectionalLight, Group, Line, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, NoToneMapping, Object3D, Points, ReinhardToneMapping, Scene, ShaderChunk, ShaderLib, SkinnedMesh, Sprite } from 'three';
+import { ACESFilmicToneMapping, AgXToneMapping, Box3, BufferGeometry, Vector3, DirectionalLight, Group, Line, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, NoToneMapping, Object3D, Points, ReinhardToneMapping, Scene, ShaderChunk, ShaderLib, SkinnedMesh, Sprite } from 'three';
 import '../src/node';
 import { BONE_NAMES, catalogueText, describeCatalogue, exportGLB, Flexoid, FlexoidConfig, getPart, heldShader, inkRole, inkRoles, listParts, PaintHold, PRESETS, SLOTS, unAces, validateConfig } from '../src';
 import { BODIES, check } from './kit';
@@ -125,6 +125,44 @@ describe('look', () => {
     const torn = worn('drop', { condition: 'torn' });
     expect(torn.getMeshes('ears').map((m) => m.name)).toEqual(['ears_main']);
     torn.dispose();
+  });
+
+  it('gives a hairstyle sliders of its own', () => {
+    const made = (hair: any, more: FlexoidConfig = {}) => new Flexoid({ ...more, parts: { top: 'tee', bottom: 'jeans', ...more.parts, hair } });
+    /** The box round the hair, and what it weighs in vertices. */
+    const size = (f: Flexoid) => {
+      const b = new Box3();
+      f.object.traverse((o: any) => o.isMesh && o.name.startsWith('hair_') && (o.geometry.computeBoundingBox(), b.union(o.geometry.boundingBox)));
+      return b;
+    };
+    // longer hair comes further down, and stays on the back; nothing said is the cut as it is
+    const cut = made('long'), same = made({ id: 'long', shape: { length: 1 } }), longer = made({ id: 'long', shape: { length: 1.5 } });
+    expect(size(same)).toEqual(size(cut));
+    expect(same.toJSON().parts!.hair).toBe('long');
+    expect(size(longer).min.y).toBeLessThan(size(cut).min.y - 0.08);
+    expect(longer.toJSON().parts!.hair).toEqual({ id: 'long', shape: { length: 1.5 } });
+    // the slider is moved on the figure as it stands, and a hat over fuller hair is made again with it
+    const hatted = made({ id: 'afro' }, { parts: { hat: 'headband' } }), girth = () => size(hatted).getSize(new Vector3()).x, was = girth();
+    hatted.setPart('hair', { id: 'afro', shape: { volume: 1.6 } });
+    expect(girth()).toBeGreaterThan(was + 0.03);
+    // a value past its end is brought back, a name the style has not is dropped, and the check of a config says so
+    const odd = made({ id: 'buzz', shape: { volume: 9, wave: 2, length: NaN } });
+    expect(odd.toJSON().parts!.hair).toEqual({ id: 'buzz', shape: { volume: 1.8 } });
+    const { config, changes } = validateConfig({ parts: { bottom: 'jeans', hair: { id: 'buzz', shape: { volume: 9, wave: 2 } }, top: { id: 'tee', shape: { length: 2 } } } });
+    expect(config.parts).toEqual({ bottom: 'jeans', hair: { id: 'buzz', shape: { volume: 1.8 } }, top: 'tee' });
+    expect(changes.map((c) => c.path).sort()).toEqual(['parts.hair.shape.volume', 'parts.hair.shape.wave', 'parts.top.shape.length']);
+    // every style has some, each with its ends round its base, and builds with all of them at either
+    for (const p of listParts('hair')) {
+      const sliders = Object.entries(p.shape!);
+      expect(sliders.length, p.id).toBeGreaterThan(0);
+      for (const [k, s] of sliders) expect(s.min <= s.base && s.base <= s.max, `${p.id} ${k}`).toBe(true);
+      const end = { shape: Object.fromEntries(sliders.map(([k, s], i) => [k, i % 2 ? s.min : s.max])) };
+      const f = made({ id: p.id, ...end });
+      check(f, `${p.id} ${JSON.stringify(end)}`);
+      f.dispose();
+    }
+    expect(describeCatalogue().slots.find((s) => s.id === 'hair')!.parts.find((p) => p.id === 'bob')!.shape!.wave).toMatchObject({ min: 0, default: 0 });
+    for (const f of [cut, same, longer, hatted, odd]) f.dispose();
   });
 
   it('makes a top another way when asked by name: sleeves rolled to the elbow, and half sleeves to what else is worn', () => {

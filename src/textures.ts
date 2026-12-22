@@ -308,7 +308,8 @@ const PATTERNS: Partial<Record<MatKind, Pattern>> = {
     wear: { n: 16, per: [1, 3], len: [70, 180], width: 2.6, angle: UP, spread: 0.1, gap: 7, bow: 0.04 },
     light: 0.6,
     base(u, v, o) {
-      grey(o, 0.82 + 0.1 * (noise(u, v, 16, 2, 5) - 0.5));
+      // (strands: broad ones, and fine ones over them)
+      grey(o, 0.82 + 0.12 * (noise(u, v, 16, 2, 5) - 0.5) + 0.13 * (noise(u, v, 56, 2, 9) - 0.5));
     },
   },
   fur: {

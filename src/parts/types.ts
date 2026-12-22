@@ -121,7 +121,7 @@ export interface PartDef extends Filed {
   build(c: Ctx): void;
   covers?(c: Ctx): Cover[];
   /** Hats, and masks that cover the head: where it sits and how it treats hair. */
-  hat?: { line?: number; hair?: 'keep' | 'tuck' | 'hide'; hidesEars?: boolean; low?: number };
+  hat?: { line?: number; hair?: 'keep' | 'tuck' | 'hide'; hidesEars?: boolean; low?: number; band?: [number, number] };
   /** Tags other parts can react to (e.g. "hood", "longsleeve"). */
   tags?: string[];
   /** The themes its eras come to, filled in when it is registered. A part written with themes and no eras gets the eras from them (`historic` is the five from `medieval` to `machine`). */
@@ -142,6 +142,33 @@ export interface PartDef extends Filed {
    * the wear level at which the part is made so of itself, asked or not (a shirt worn `ragged` has its sleeves rolled).
    */
   variants?: Record<string, { label: string; tags?: string[]; from?: number }>;
+  /** Sliders of its own, by name (`PartSelection.shape`): how far each goes and where it stands when nothing is said. */
+  shape?: Record<string, PartShape>;
+  /** As it is worn, what its sliders were set to (`wornAs`); never on a definition. */
+  shaped?: Record<string, number>;
+}
+
+/** A slider a part offers. */
+export interface PartShape {
+  label: string;
+  min: number;
+  max: number;
+  base: number;
+  /** What it does, in a few words. */
+  about: string;
+}
+
+/** What of `asked` a part takes: the sliders it has, within their ends and to two places, and only those moved off their base. */
+export function shapeOf(def: PartDef, asked: unknown): Record<string, number> | undefined {
+  if (!def.shape || !asked || typeof asked !== 'object') return undefined;
+  const out: Record<string, number> = {};
+  for (const [k, s] of Object.entries(def.shape)) {
+    const v = (asked as Record<string, unknown>)[k];
+    if (typeof v !== 'number' || !isFinite(v)) continue;
+    const at = Math.round(Math.min(s.max, Math.max(s.min, v)) * 100) / 100;
+    if (at !== s.base) out[k] = at;
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 /** The way a part is made: the variant asked for where it offers it, else the one it takes of itself at this wear level (0 pristine to 3 torn), else null. */
@@ -152,14 +179,17 @@ export function madeAs(def: PartDef, asked: string | null | undefined, level: nu
 }
 
 const AS = new WeakMap<PartDef, Map<string, PartDef>>();
-/** A part as it is worn in a variant, for the other parts to ask about: itself, or the same with the variant's tags. One object a part and a variant, so that a build knows when what it asked about has changed. */
-export function wornAs(def: PartDef, variant: string | null | undefined): PartDef {
+/** A part as it is worn in a variant or shaped by its sliders, for the other parts to ask about: itself, or the same with the variant's tags and what the sliders say. One object a part and a variant, so that a build knows when what it asked about has changed. */
+export function wornAs(def: PartDef, variant: string | null | undefined, shaped?: Record<string, number>): PartDef {
   const tags = variant ? def.variants?.[variant]?.tags : undefined;
-  if (!tags) return def;
+  if (!tags && !shaped) return def;
+  const key = (tags ? variant : '') + (shaped ? JSON.stringify(Object.entries(shaped).sort()) : '');
   let by = AS.get(def);
   if (!by) AS.set(def, (by = new Map()));
-  let as = by.get(variant!);
-  if (!as) by.set(variant!, (as = { ...def, tags }));
+  // (a slider being dragged leaves one behind for every place it passes)
+  if (by.size > 300) by.clear();
+  let as = by.get(key);
+  if (!as) by.set(key, (as = { ...def, ...(tags ? { tags } : {}), ...(shaped ? { shaped } : {}) }));
   return as;
 }
 

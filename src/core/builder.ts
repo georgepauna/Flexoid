@@ -29,6 +29,8 @@ export class Sink {
   relief = 1;
   /** The contact shadows between the pieces of a figure do not fall from this mesh on itself (`shadeOcclusion`): a face, which has its own paint under a nose and a brow. */
   ownShade = false;
+  /** How light a vertex is painted, over what its hollows and ridges give it (by vertex; 1 where nothing is said): the parting between two locks of hair. */
+  tones: number[] = [];
   /** Every grid drawn into this sink, as (first vertex, rows, columns) triples: what the game build thins row by row. */
   grids: number[] = [];
   /** Vertex ranges (start, end) of cloth that hangs free of the body and so hides nothing for good: skirts, cloaks. */
@@ -694,7 +696,13 @@ export class MeshBuilder {
       if (rep !== 1) for (let i = 0; i < uv.length; i++) uv[i] *= rep;
       geometry.setAttribute('uv', new BufferAttribute(uv, 2));
       const amount = paint ? paint(channel) : 0;
-      if (amount > 0) geometry.setAttribute('color', new BufferAttribute(paintShading(s.pos, s.nor, s.idx, nv, amount, s.relief), 3));
+      if (amount > 0) {
+        const col = paintShading(s.pos, s.nor, s.idx, nv, amount, s.relief);
+        s.tones.forEach((v, i) => {
+          for (let k = i * 3; k < i * 3 + 3; k++) col[k] = Math.min(1, col[k] * v);
+        });
+        geometry.setAttribute('color', new BufferAttribute(col, 3));
+      }
       geometry.setAttribute('skinIndex', new BufferAttribute(new Uint16Array(s.si), 4));
       geometry.setAttribute('skinWeight', new BufferAttribute(new Float32Array(s.sw), 4));
       geometry.setIndex(new BufferAttribute(nv > 65535 ? new Uint32Array(s.idx) : new Uint16Array(s.idx), 1));

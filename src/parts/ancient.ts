@@ -464,7 +464,7 @@ registerPart({
   about: 'A wreath of leaves bound on a stem, open over the brow and tied with a ribbon behind: a victor, a poet, a general on his day.',
   walks: ['gentry', 'performer', 'learned'],
   channels: { main: { label: 'Leaves', color: '#5f7a3a', kind: 'cloth' }, stem: { label: 'Stem', color: '#6b5335', kind: 'leather' }, tie: { label: 'Ribbon', color: '#b5472e', kind: 'cloth' } },
-  hat: { hair: 'keep' },
+  hat: { hair: 'keep', band: [-0.045, 0.01] },
   build(c) {
     const hs = c.d.hs, hd = c.rigid('Head');
     const t0 = c.t.head.m('hatLine') - 0.015;

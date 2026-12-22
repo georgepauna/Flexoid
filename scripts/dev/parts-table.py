@@ -2,8 +2,6 @@
 """Print the README's parts table (slot by theme file) and the part count, read from src/parts/*.ts.
 
   python3 scripts/dev/parts-table.py        (run from the repository root)
-
-Hair is registered through a helper and shows as "–": fill that row in by hand.
 """
 import glob
 import os
@@ -16,6 +14,9 @@ for f in sorted(glob.glob('src/parts/*.ts')):
     col = name if name in cols else 'everyday' if name in ('casual', 'service', 'sport') else 'modern' if name == 'century' else 'historic' if name in ('medieval', 'nations') else 'scifi' if name == 'future' else 'core'
     for m in re.finditer(r"registerPart\(\{\n  id: '([^']+)',\n  slot: '([^']+)',", open(f, encoding='utf-8').read()):
         cols[col].setdefault(m.group(2), []).append(m.group(1))
+    # (hairstyles are registered through a helper)
+    for m in re.finditer(r"^hairPart\(\s*'(\w+)'", open(f, encoding='utf-8').read(), re.M):
+        cols['core'].setdefault('hair', []).append(m.group(1))
 print('  | Slot | Core | Stone age | Ancient world | Historic & fantasy | Present day | Sci-fi | Everyday |')
 print('  |---|---|---|---|---|---|---|---|')
 total = 0
@@ -23,4 +24,4 @@ for sl in SLOTS:
     row = [', '.join(cols[c].get(sl, [])) or '–' for c in cols]
     total += sum(len(cols[c].get(sl, [])) for c in cols)
     print(f"  | `{sl}` | " + ' | '.join(row) + ' |')
-print(f"{total} parts (plus hair)")
+print(f"{total} parts")

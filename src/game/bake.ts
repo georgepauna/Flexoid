@@ -1023,7 +1023,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     const name = key === 'body_head' ? 'body_skin' : key;
     let id = surfaces.get(name);
     if (id === undefined) surfaces.set(name, (id = surfaces.size % 126));
-    return id + (key === 'body_head' || key === 'body_ear' || key === 'body_earIn' ? 128 : 0);
+    return id + (key === 'body_head' || key === 'body_ear' || key === 'body_earIn' || key === 'hair_main' ? 128 : 0);
   };
   const glass = { pos: [] as number[], nor: [] as number[], col: [] as number[], si: [] as number[], sw: [] as number[], idx: [] as number[], moved: shapeNames.map(() => [] as number[]) };
   // what the face shapes move is welded by itself: a shape is paid for by every vertex of the mesh it is on

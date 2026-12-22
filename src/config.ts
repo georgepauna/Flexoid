@@ -27,6 +27,12 @@ export interface PartSelection {
    */
   variant?: string;
   /**
+   * Sliders of the part's own, by the names it offers (`listParts(slot)`: `shape`): `{ id: 'long', shape: { length: 1.3,
+   * wave: 1.5 } }` is hair that falls further and waves more. One left out stays as the part is made; one the part does
+   * not offer is dropped, and a value past its ends is brought back to them.
+   */
+  shape?: Record<string, number>;
+  /**
    * False: worn without the things it keeps: an empty scabbard, an empty holster. The carry points are there all the
    * same (`flexoid.carry`), for a sword or a pistol of your own. Default true.
    */

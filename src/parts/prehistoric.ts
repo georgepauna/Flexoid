@@ -252,7 +252,7 @@ registerPart({
   about: 'A band of hide round the brow with a few long feathers standing behind one ear and a row of small bones sewn on: a good hunter, or somebody who wants to be taken for one.',
   walks: ['guard', 'traveller', 'performer', 'gentry', 'rogue', 'townsfolk'],
   channels: { main: { ...HIDE, label: 'Band' }, feather: { label: 'Feathers', color: '#d9d2c0', kind: 'cloth' }, tip: { label: 'Feather tips', color: '#2e2620', kind: 'cloth' }, bone: BONE },
-  hat: { hair: 'keep' },
+  hat: { hair: 'keep', band: [-0.04, 0.02] },
   build(c) {
     const hs = c.d.hs, hd = c.rigid('Head');
     const t0 = c.t.head.m('hatLine') - 0.04;

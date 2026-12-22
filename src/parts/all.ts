@@ -1,5 +1,6 @@
 // Importing a module registers its parts.
 import './hair';
+import './hairstyles';
 import './beards';
 import './hats';
 import './glasses';

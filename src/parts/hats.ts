@@ -711,7 +711,7 @@ registerPart({
   ...filed('modern wasteland'),
   label: 'Headband',
   channels: { main: { label: 'Cloth', color: '#8e1f28', kind: 'cloth' } },
-  hat: { hair: 'keep' },
+  hat: { hair: 'keep', band: [-0.045, 0.025] },
   build(c) {
     const hs = c.d.hs;
     const hd = c.rigid('Head');
@@ -815,7 +815,7 @@ registerPart({
     pad: { label: 'Padding', color: '#3a2a20', kind: 'leather' },
     strap: { label: 'Strap', color: '#2a2a2e', kind: 'cloth' },
   },
-  hat: { hair: 'keep' },
+  hat: { hair: 'keep', band: [-0.062, 0.002] },
   build(c) {
     const hs = c.d.hs;
     const hd = c.rigid('Head');

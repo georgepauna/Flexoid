@@ -27,11 +27,11 @@ hero.update(deltaSeconds);
 
 - **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, hands modelled in one piece with knuckles, a ball of the thumb and fingernails that grow and take paint (`body.nails`, `colors.nails`), with 32 sliders for build, proportions, posture and face on top. Four words make ordinary people of it instead: an `age` (child, adult, elder), a `build` (slight, average, athletic, heavy, heroic), a `frame` (masculine, feminine) and `features` (ten kinds of face, from square to fine) set the sliders, the lines of the face, an elder's grey hair and bent back (see [Ordinary people](#ordinary-people)). Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. The body is one continuous skin: the trunk parts at the crotch into the legs and runs on down to the toes as a single surface, with a seat that has two cheeks and a fold under them (`body.seat` for how full: over 1 the cheeks round out and stand out higher up), a crease at the groin and a tendon at the heel; an arm is sewn into the trunk it comes out of, a hand into its forearm and a foot into its toes, vertex to vertex, so shoulders, hips, wrists, ankles and toes have no edge to open in any pose.
 - **Skeleton** – 79 bones, 52 of them with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes, two `Hem` bones carry the cloth of a long skirt, robe or coat below the knee, ten more lay the cloth of a skirt, a robe or an apron on thighs that are lifted under it and hang it plumb from the knees (`LAP_BONES`: a seat, a squat; every clip turns them, and they are still while a figure stands or walks), four keep the skin of a shoulder whole under an arm that is lifted and turned (`TURN_BONES`: `Deltoid` points where the arm points, `ArmTwist` has half of the arm's turn about its own length; the character sets them from the upper arm each frame, and every clip has them baked), seven helper bones carry what a hand moves on the body (a scabbard laid level for the draw), and a grip point in each hand (`LeftGrip`, `RightGrip`) takes whatever the character holds.
-- **Parts** – 24 slots and 558 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers six kinds of world: the stone age, the ancient world (Rome, Greece and the Nile), historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
+- **Parts** – 24 slots and 578 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers six kinds of world: the stone age, the ancient world (Rome, Greece and the Nile), historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
 
   | Slot | Core | Stone age | Ancient world | Historic & fantasy | Present day | Sci-fi | Everyday |
   |---|---|---|---|---|---|---|---|
-  | `hair` | – | – | – | – | – | – | – |
+  | `hair` | buzz, balding, short, sidepart, undercut, quiff, spiky, flattop, bowl, pixie, curls, afro, mohawk, mullet, sidecut, tonsure, topknot, bun, chignon, spacebuns, puffs, ponytail, halfup, pigtails, braid, sidebraid, plaits, crownbraid, cornrows, locs, bob, long, ringlets, nilewig, beehive, wig | – | – | – | – | – | – |
   | `beard` | moustache, goatee, full, long, chops | – | – | – | – | – | – |
   | `hat` | shako, bicorne, bonnet, sunbonnet, pithhelmet, mobcap, cloche, kepi, boonie, cap, beanie, beret, tophat, bowler, cowboy, wizard, straw, campaignhat, flyingcap, crown, knight, viking, headband, party, catears, goggles | featherband, antlers | laurel, nemes, galea, corinthian, pilos | tricorn, turban, kerchief, coif, kettle, circlet, feathered, greathelm, liripipe, nasalhelm, morion, bascinet, sallet, wimple, pilgrimhat, jestercap, kabuto, kasa, zukin, keffiyeh, fez, sombrero, souwester, headwrap, veilturban | sidecap, sailorcap, hardhat, combat, fedora, pillbox, ushanka, bucket, headphones, bandana, motorcycle | marinehelmet, patrolhelm, spacehelmet, cyberhelm, pilot, commset | toque, scrubcap, steelhelmet, pothelmet, flatcap, minerscap, utilitycap, peaked, eyeshade, hazmathood, firehelmet, riothelmet, cyclehelmet, climbhelmet |
   | `glasses` | round, square, aviator, shades, visor, monocle, goggles, eyepatch | – | – | – | nightvision, safety | cybervisor, hud, optics | divemask |
@@ -61,6 +61,22 @@ hero.update(deltaSeconds);
   The last column is everyday working dress: aprons, a flat cap and a utility cap, scrubs, a crew jumpsuit and a work coverall (each a top with legs to match), a vest of pockets.
 
   A part can be made **another way**, asked for by name: `{ id: 'shirt', variant: 'rolled' }` is the shirt with its sleeves rolled to the elbow, and `peasant` and `tunic` are made so too (the tunic's short sleeve is then a longer one, rolled). Colours, condition and the rest stay as they are, a name the part does not offer is dropped, and the other parts treat a rolled shirt as one with half sleeves: a watch sits on the skin and a long glove goes up to the roll. `listParts` and `describeCatalogue` say which parts have `variants`; the Workshop shows them as a row "Made" on the part's card. The roll is the first of them; a shirt worn `ragged` rolls its sleeves of itself, as it always did, and a sleeve torn off at `torn` has no roll.
+
+  **Hairstyles have sliders of their own.** `{ id: 'long', shape: { length: 1.4, wave: 2, part: 0.6 } }` is the long hair, longer, wavier and parted to one side. Which a style has is what makes sense on it (`listParts('hair')`, `describeCatalogue` and the catalogue's text say so, with the ends of each):
+
+  | Slider | From … to (as cut) | What it does |
+  |---|---|---|
+  | `length` | 0.5 … 1.6 (1) | how long it is; past the shoulders it lies on the chest and the back, over what is worn |
+  | `volume` | 0.4 … 1.8 (1) | flat and thin to thick and full; the size of a bun, a puff or a plait |
+  | `line` | -1 … 1 (0) | the hairline, low on the brow to well back |
+  | `locks` | 0.6 … 1.6 (1) | many fine locks to a few broad ones |
+  | `mess` | 0 … 2 (1) | combed smooth to just out of bed |
+  | `wave` | 0 … 2.5 (1; `bob` 0) | straight to wavy; how wide the ringlets wind |
+  | `part` | -1 … 1 (0) | where it is parted, or to which side it is combed |
+  | `fringe` | 0.5 … 1.6 (1) | how far it comes down over the brow |
+  | `tie` | -1 … 1 (0) | how high up it is tied |
+
+  One left out stays as the style is cut, a value past its end is brought back to it, and hats, bands and straps sit on the hair as it then is. In the Workshop they are under the colours of the Hair panel.
 
   **Earrings** are a slot of their own, `ears`: a `stud` (a stone in a round setting), a plain `hoop` and a `drop` (a stone hung under the lobe on a link), for `historic`, `modern` and `scifi`, with the metal on `main` and the stone on `stone`. They are worn in both ears, or in one: `{ id: 'hoop', variant: 'left' }` (the character's own left) or `'right'`. They hang from the lobe of whatever ear the sliders give (`earSize`, `earPoint`) and are one size on all of them, nothing is drawn under a helm or a hood that covers the ears, at `torn` the stone is gone from its setting, and they do not swing. People drawn by chance wear them from a stream of draws of their own, so every seed still gives who it gave: women more than men, gentry and performers most, a man as often in one ear as in two. In a game build see `smallest`, below. A fourth part of the slot is not a jewel: `neuraljack` (`scifi`), a socket seated in the ear with a lit ring and a lead; people drawn by chance get the jewels only (the tag `jewel`).
 
@@ -1408,6 +1424,7 @@ interface FlexoidConfig {
            lashes: 'plain' | 'full' };                     // the upper lid: one thin line, or a heavy lash line with a wing
   parts?: { [slot]: 'id' | { id, colors?: { [channel]: '#hex' }, condition?,
                              variant?,                      // made another way: 'rolled' on shirt, peasant, tunic; 'left' or 'right' for an earring in one ear
+                             shape?: { [slider]: number },  // a hairstyle's own sliders: { length: 1.3, wave: 2 }
                              filled?, mirror? } | null };   // a scabbard worn empty, or on the other hip
   condition?: 'pristine' | 'worn' | 'ragged' | 'torn';   // how used the outfit is; a part can override it
   detail?: number;              // mesh density, 0.6 (low) … 1 … 1.6 (close-ups)

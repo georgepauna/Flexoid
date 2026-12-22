@@ -8,7 +8,7 @@ import { armTurn } from './core/turn';
 import { buildBody, DEFAULT_FACE, FaceOptions } from './body/body';
 import { beforeEyes, eyeTexture, faceTextures, faceTexturesSliced, FM, HeadGrid } from './body/head';
 import { tuckCollar, tuckLegs, tuckWaist } from './parts/tuck';
-import { Cover, Ctx, getPart, madeAs, PartDef, SlotId, SLOTS, wornAs } from './parts/types';
+import { Cover, Ctx, getPart, madeAs, PartDef, shapeOf, SlotId, SLOTS, wornAs } from './parts/types';
 import { uncover } from './parts/tear';
 import { bustSpan, INK } from './parts/util';
 import { grime } from './core/weather';
@@ -582,9 +582,10 @@ export class Flexoid {
     for (const s of SLOTS) {
       const sel = this.parts[s];
       if (!sel) parts[s] = null;
-      else if ((sel.colors && Object.keys(sel.colors).length) || sel.condition || sel.variant || sel.filled === false || sel.mirror !== undefined) {
+      else if ((sel.colors && Object.keys(sel.colors).length) || sel.condition || sel.variant || sel.shape || sel.filled === false || sel.mirror !== undefined) {
         const out: PartSelection = { id: sel.id };
         if (sel.variant) out.variant = sel.variant;
+        if (sel.shape) out.shape = { ...sel.shape };
         if (sel.colors && Object.keys(sel.colors).length) out.colors = { ...sel.colors };
         if (sel.condition) out.condition = sel.condition;
         if (sel.filled === false) out.filled = false;
@@ -1388,6 +1389,8 @@ export class Flexoid {
       if (sel && typeof v === 'object' && v && v.filled === false) sel.filled = false;
       if (sel && typeof v === 'object' && v && typeof v.variant === 'string' && getPart(slot, sel.id)?.variants?.[v.variant]) sel.variant = v.variant;
       if (sel && typeof v === 'object' && v && typeof v.mirror === 'boolean') sel.mirror = v.mirror;
+      const def = sel && typeof v === 'object' && v?.shape ? getPart(slot, sel.id) : undefined, shape = def && shapeOf(def, (v as PartSelection).shape);
+      if (shape) sel!.shape = shape;
       if (sel && sel.id !== 'none' && getPart(slot, sel.id)) this.parts[slot] = sel;
       else delete this.parts[slot];
     }
@@ -1711,7 +1714,7 @@ export class Flexoid {
       if (sel && def) {
         worn.push([slot, def, sel]);
         // (as it is worn: in a variant that says tags of its own, the others ask about those)
-        c.worn[slot] = wornAs(def, madeAs(def, sel.variant, this.wearLevel(slot, sel)));
+        c.worn[slot] = wornAs(def, madeAs(def, sel.variant, this.wearLevel(slot, sel)), sel.shape);
       }
     }
     const hat = c.worn.hat?.hat;
@@ -1812,7 +1815,7 @@ export class Flexoid {
       // a part that keeps things is drawn again when one of them comes or goes
       c.mirrored = !!sel.mirror;
       const limbs = c.stumps.length || LIMB_SLOTS.includes(slot as (typeof LIMB_SLOTS)[number]) ? ` ${JSON.stringify(this.missing)} ${c.mirrored}` : '';
-      const sig = `${def.id} ${c.variant ?? ''} ${level} ${c.detail}${limbs}` + (def.keeps ? ` ${c.filled} ${flip} ${Object.keys(def.keeps).filter((id) => c.out.has(id as CarryId))}` : '');
+      const sig = `${def.id} ${c.variant ?? ''} ${sel.shape ? JSON.stringify(sel.shape) : ''} ${level} ${c.detail}${limbs}` + (def.keeps ? ` ${c.filled} ${flip} ${Object.keys(def.keeps).filter((id) => c.out.has(id as CarryId))}` : '');
       const kept = this.built.get(slot);
       if (kept && kept.def === def && kept.sig === sig && c.same(kept.reads)) {
         covers.push(...kept.covers);
@@ -2189,7 +2192,7 @@ export class Flexoid {
       // (nor does the pen go into the bends of the neck, under the jaw and at the shoulder: they are no creases)
       if (key === 'body_skin') mesh.userData.inkQuiet = BONE_INDEX.Neck;
       // the face has its lines painted on
-      if (key === 'body_head' || key === 'body_ear' || key === 'body_earIn') mesh.userData.inkValleys = false;
+      if (key === 'body_head' || key === 'body_ear' || key === 'body_earIn' || key === 'hair_main') mesh.userData.inkValleys = false;
       mesh.bind(this.skeleton, new Matrix4());
       this.object.add(mesh);
       this.meshes.set(key, mesh);

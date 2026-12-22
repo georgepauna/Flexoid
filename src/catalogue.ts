@@ -5,7 +5,7 @@ import { CONDITION_ABOUT, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, HAIR_TONE_
 import { CarryId, ITEM } from './carry';
 import { bareNails } from './materials';
 import { CLASHES, findClashes } from './parts/clash';
-import { getPart, listParts, MatKind, PartDef, SLOT_ABOUT, SLOT_LABELS, SlotId, SLOTS, Theme, THEME_LABELS, THEMES, Walk, WALK_ABOUT, WALK_LABELS, WALKS } from './parts/types';
+import { getPart, listParts, MatKind, PartDef, shapeOf, SLOT_ABOUT, SLOT_LABELS, SlotId, SLOTS, Theme, THEME_LABELS, THEMES, Walk, WALK_ABOUT, WALK_LABELS, WALKS } from './parts/types';
 import { Among, asked, belongs, Culture, CULTURE_ABOUT, CULTURE_LABELS, CULTURES, culturesIn, Era, ERA_ABOUT, ERA_LABELS, ERAS, erasIn, Genre, GENRE_ABOUT, GENRE_LABELS, GENRES, genresIn, labelOf, WORLD_IDS, WorldId, WORLDS } from './parts/worlds';
 import { AGE_ABOUT, AGES, BUILD_ABOUT, BUILDS, FEATURES, FEATURES_ABOUT, FRAME_ABOUT, FRAMES, Person } from './person';
 import { EVERYDAY_PRESETS } from './parts/everyday';
@@ -34,6 +34,8 @@ export interface CataloguePart {
   keeps?: Partial<Record<CarryId, string>>;
   /** Other ways it is made, by the name to ask for (`{ id, variant }`), each in a few words: `{ rolled: 'Sleeves rolled to the elbow' }`. Left out: it is made one way. */
   variants?: Record<string, string>;
+  /** Sliders of its own, by the name to ask for (`{ id, shape: { length: 1.3 } }`). Left out: it has none. */
+  shape?: Record<string, { label: string; min: number; max: number; default: number; about: string }>;
   /** The colours that can be set, with their defaults ("@skin", "@hair": follows the character). */
   channels: Record<string, { label: string; color: string; kind: MatKind }>;
 }
@@ -121,6 +123,7 @@ const describePart = (p: PartDef): CataloguePart => ({
   tags: [...(p.tags ?? [])],
   ...(p.keeps ? { keeps: { ...p.keeps } } : {}),
   ...(p.variants ? { variants: Object.fromEntries(Object.entries(p.variants).map(([name, v]) => [name, v.label])) } : {}),
+  ...(p.shape ? { shape: Object.fromEntries(Object.entries(p.shape).map(([name, { label, min, max, base, about }]) => [name, { label, min, max, default: base, about }])) } : {}),
   channels: Object.fromEntries(Object.entries(p.channels).map(([k, c]) => [k, { label: c.label, color: c.color, kind: c.kind ?? 'cloth' }])),
 });
 
@@ -160,6 +163,7 @@ export function describeCatalogue(theme?: Among): Catalogue {
       'age, build, frame and features say who it is in four words, and set the body, the shape and the lines of the face and (for an elder) grey hair to match. Left out, the body is the adult comic-book hero with even features: for ordinary people say build "average", "slight" or "heavy", and give each a kind of face of their own.',
       'parts maps a slot to a part id, or to { id, colors: { channel: "#rrggbb" } } to recolour it. null or "none" leaves the slot empty. Ids are unique within a slot only.',
       'A part that says a variant is also made that way: { id: "shirt", variant: "rolled" } has its sleeves rolled to the elbow. Colours and everything else stay as they are.',
+      'A part that says a shape (the hairstyles do) has sliders of its own: { id: "long", shape: { length: 1.3, wave: 1.5 } }. One left out stays as the part is made.',
       'body holds sliders, for what the four words do not say: one left out keeps the value they give it.',
       'Colours are six-digit hex strings. A channel left out, or given as "", keeps the default listed here.',
       'condition is how used the whole outfit is.',
@@ -221,7 +225,8 @@ export function catalogueText(theme?: Among): string {
       const own = Object.entries(p.keeps ?? {}).filter(([, what]) => what !== ITEM), places = Object.entries(p.keeps ?? {}).filter(([, what]) => what === ITEM);
       const keeps = (own.length ? ` (keeps ${own.map(([at, what]) => `${what} at ${at}`).join(', ')})` : '') + (places.length ? ` (a place for a small thing at ${places.map(([at]) => at).join(', ')})` : '');
       const made = p.variants ? ` (variant ${Object.entries(p.variants).map(([name, what]) => `"${name}": ${what.toLowerCase()}`).join('; ')})` : '';
-      out.push(`- ${p.id}: ${p.about}${who}${keeps}${made} {${Object.keys(p.channels).join(', ')}}`);
+      const shape = p.shape ? ` (shape ${Object.entries(p.shape).map(([name, s]) => `${name} ${s.min} to ${s.max}, ${s.default}`).join('; ')})` : '';
+      out.push(`- ${p.id}: ${p.about}${who}${keeps}${made}${shape} {${Object.keys(p.channels).join(', ')}}`);
     }
   }
   out.push('', '## Body sliders', 'key: lowest to highest (default without age, build, frame or features). What it does.', ...cat.body.map((b) => `- ${b.key}: ${b.min} to ${b.max} (${b.default}). ${b.about}`));
@@ -527,7 +532,7 @@ export function validateConfig(input: unknown, theme?: Among): { config: Flexoid
     }
     const sel: PartSelection = { id: def.id };
     if (isObj(v)) {
-      for (const key of Object.keys(v)) if (!['id', 'colors', 'condition', 'variant', 'filled', 'mirror'].includes(key)) note(`${path}.${key}`, 'unknown key', v[key]);
+      for (const key of Object.keys(v)) if (!['id', 'colors', 'condition', 'variant', 'shape', 'filled', 'mirror'].includes(key)) note(`${path}.${key}`, 'unknown key', v[key]);
       if (v.colors != null && !isObj(v.colors)) note(`${path}.colors`, 'not an object', v.colors);
       for (const [ch, col] of Object.entries(isObj(v.colors) ? v.colors : {})) {
         if (unset(col)) continue;
@@ -550,6 +555,19 @@ export function validateConfig(input: unknown, theme?: Among): { config: Flexoid
       if (!unset(v.variant)) {
         if (typeof v.variant === 'string' && def.variants?.[v.variant]) sel.variant = v.variant;
         else note(`${path}.variant`, def.variants ? `${def.id} is made as ${Object.keys(def.variants).join(', ')}, or as it is` : `${def.id} is made one way`, v.variant);
+      }
+      if (!unset(v.shape)) {
+        if (!isObj(v.shape)) note(`${path}.shape`, 'not an object', v.shape);
+        else {
+          for (const [k, n] of Object.entries(v.shape)) {
+            const s = def.shape?.[k];
+            if (!s) note(`${path}.shape.${k}`, def.shape ? `${def.id} has the sliders ${Object.keys(def.shape).join(', ')}` : `${def.id} has no sliders`, n);
+            else if (typeof n !== 'number' || !isFinite(n)) note(`${path}.shape.${k}`, 'not a number', n);
+            else if (n < s.min || n > s.max) note(`${path}.shape.${k}`, `outside ${s.min} to ${s.max}`, n, Math.min(s.max, Math.max(s.min, n)));
+          }
+          const shape = shapeOf(def, v.shape);
+          if (shape) sel.shape = shape;
+        }
       }
       // only a part that keeps something can be worn the other way round, and only one with a thing of its own empty
       for (const key of ['filled', 'mirror'] as const) {

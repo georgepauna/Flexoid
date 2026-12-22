@@ -16,7 +16,7 @@ export { Tube } from './core/tube';
 export { MeshBuilder, Sink, loft, sweep, addGrid, addGeometry, rigid } from './core/builder';
 export type { LoftOpts, SweepOpts } from './core/builder';
 export { ball, lathe, box, cyl, sheet, xf, facing } from './core/prims';
-export { SLOTS, SLOT_LABELS, SLOT_ABOUT, THEMES, THEME_LABELS, WALKS, WALK_LABELS, WALK_ABOUT, Ctx, registerPart, themed, getPart, listParts, madeAs } from './parts/types';
+export { SLOTS, SLOT_LABELS, SLOT_ABOUT, THEMES, THEME_LABELS, WALKS, WALK_LABELS, WALK_ABOUT, Ctx, registerPart, themed, getPart, listParts, madeAs, shapeOf } from './parts/types';
 export type { SlotId, PartDef, ChannelDef, MatKind, Cover, Theme, Walk } from './parts/types';
 export { ERAS, ERA_LABELS, ERA_ABOUT, CULTURES, CULTURE_LABELS, CULTURE_ABOUT, GENRES, GENRE_LABELS, GENRE_ABOUT, WORLDS, WORLD_IDS, HISTORIC, filed, filings, asked, belongs, erasIn, culturesIn, genresIn, themesOf, erasOf, labelOf } from './parts/worlds';
 export type { Era, Culture, Genre, World, WorldId, Filed, Setting, Among, Asked } from './parts/worlds';

@@ -35,7 +35,7 @@ export const napeSide = (c: Ctx): number =>
  * on the surface of that, or a little under the head's own skin.
  */
 export function napeBlend(c: Ctx, from: number): Nape {
-  const { t, d } = c, hs = d.hs, cz = -0.011, field = ringField(t.head, 0.05 * hs), top = 0.045 * hs;
+  const { t, d } = c, hs = d.hs, cz = CZ, field = ringField(t.head, 0.05 * hs), top = 0.045 * hs;
   const lo = t.head.sOf(0) - top;
   const q = new Vector3();
   /** How far from the head the neck begins to turn out to it, by the way it faces. */
@@ -139,6 +139,46 @@ export function napeBlend(c: Ctx, from: number): Nape {
       s[BONE_INDEX.Head] += w;
     },
   };
+}
+
+/**
+ * How far the bare skin of the neck stands out from the line `x = 0, z = CZ` at a height, by the way it faces (`Math.atan2(z - CZ, x)`):
+ * hair that goes down over the nape lies on this, not on the skull, which is deep inside it there.
+ */
+export const CZ = -0.011;
+export function napeSkin(c: Ctx): (y: number, az: number) => number {
+  return c.memo('nape:out', () => {
+    const torso = c.t.torso, from = torso.m('neckTop', -0.055), nape = napeBlend(c, from), COLS = 40, ROWS = 24;
+    const bare = (p: Vector3, th: number, tt: number) => void (torso.pos(Math.min(1, tt), th, p).y += Math.max(0, tt - 1) * torso.length);
+    const p = new Vector3(), Y: Float64Array[] = [], R: Float64Array[] = [], A = new Float64Array(COLS + 1);
+    // (from the left side round the back to the right; the last rows go in under the skin of the head and are left out)
+    for (let j = 0; j <= COLS; j++) {
+      const th = 0.35 - (j / COLS) * (Math.PI + 0.7), ys = new Float64Array(ROWS), rs = new Float64Array(ROWS);
+      for (let i = 0; i < ROWS; i++) {
+        nape.place(p, th, lerp(from, 1, (LAST * i) / (ROWS - 1)), bare);
+        (ys[i] = p.y), (rs[i] = Math.hypot(p.x, p.z - CZ));
+        if (i === ROWS >> 1) A[j] = -Math.atan2(p.z - CZ, p.x);
+      }
+      if (j && A[j] < A[j - 1]) A[j] += Math.PI * 2;
+      Y.push(ys), R.push(rs);
+    }
+    const column = (j: number, y: number): number => {
+      const ys = Y[j], rs = R[j];
+      if (y > ys[ROWS - 1]) return 0;
+      let i = ROWS - 2;
+      while (i > 0 && ys[i] > y) i--;
+      return lerp(rs[i], rs[i + 1], clamp((y - ys[i]) / Math.max(1e-6, ys[i + 1] - ys[i]), 0, 1));
+    };
+    return (y, az) => {
+      let a = -az;
+      if (a < A[0] - 1) a += Math.PI * 2;
+      if (a < A[0] || a > A[COLS]) return 0;
+      let j = 0;
+      while (j < COLS - 1 && A[j + 1] < a) j++;
+      const k = (a - A[j]) / Math.max(1e-6, A[j + 1] - A[j]), u = column(j, y), v = column(j + 1, y);
+      return u && v ? lerp(u, v, k) : Math.max(u, v) && lerp(u, v, k);
+    };
+  });
 }
 
 /** The angles its outline is noted at. */

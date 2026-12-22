@@ -883,8 +883,9 @@ function start(resumed: Saved): void {
     const sel = flex.getPart(slot);
     const def = sel ? getPart(slot, sel.id) : undefined;
     const choose = (id: string | null) => {
-      const keep = flex.getPart(slot)?.condition;
-      flex.setPart(slot, id && keep ? { id, condition: keep } : id);
+      // (its wear goes over to the next piece, and so do the sliders that piece has too)
+      const was = flex.getPart(slot);
+      flex.setPart(slot, id && (was?.condition || was?.shape) ? { id, condition: was.condition, shape: was.shape } : id);
       paintPanel();
       changed();
     };
@@ -967,8 +968,45 @@ function start(resumed: Saved): void {
         );
       }
       kids.push(el('div', { class: 'colors' }, ...rows));
+      if (def.shape) kids.push(...shapeSliders(slot, def.shape));
     }
     return card(SLOT_LABELS[slot], def?.label ?? 'None', ...kids);
+  }
+
+  /** The sliders a part has of its own (a hairstyle's length, its volume, its waves). */
+  function shapeSliders(slot: SlotId, shape: NonNullable<ReturnType<typeof listParts>[number]['shape']>): HTMLElement[] {
+    let due: Record<string, number> | null = null;
+    const now = flex.getPart(slot)?.shape ?? {};
+    const reset = el('button', { class: 'linkish', type: 'button', hidden: !Object.keys(now).length, onclick: () => {
+      const { shape: _, ...rest } = flex.getPart(slot)!;
+      flex.setPart(slot, rest);
+      paintPanel();
+      changed();
+    } }, 'reset sliders');
+    return [
+      ...Object.entries(shape).map(([key, s]) => {
+        const id = `s-${slot}-${key}`, value = now[key] ?? s.base;
+        const out = el('output', { htmlFor: id as any }, value.toFixed(2));
+        const input = el('input', { type: 'range', id, min: String(s.min), max: String(s.max), step: '0.01', value: String(value) });
+        input.oninput = () => {
+          out.textContent = Number(input.value).toFixed(2);
+          // rebuild at most once per frame while dragging
+          if (!due) {
+            due = {};
+            requestAnimationFrame(() => {
+              const sel = flex.getPart(slot);
+              if (sel) flex.setPart(slot, { ...sel, shape: { ...sel.shape, ...due } });
+              due = null;
+              reset.hidden = !flex.getPart(slot)?.shape;
+              changed();
+            });
+          }
+          due[key] = Number(input.value);
+        };
+        return el('div', { class: 'slider', title: s.about }, el('label', { htmlFor: id }, s.label), input, out);
+      }),
+      reset,
+    ];
   }
 
   // (`bare`: a first swatch that takes the colour off again, for what the palette may leave out)
