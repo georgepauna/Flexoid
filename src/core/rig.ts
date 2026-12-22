@@ -96,7 +96,8 @@ function chain3(a: BoneName, b: BoneName, c: BoneName, w1: (s: number) => number
 }
 
 export function buildRig(input?: Partial<BodyParams>): Rig {
-  const P = resolveBody(input);
+  // (whose sliders may go how far is the character's business: a rig takes a caricature's as well)
+  const P = resolveBody(input, undefined, true);
   const { bust, belly } = P;
   // The house style is heroic comic-book anatomy: at the neutral sliders the
   // figure already has broad shoulders, a deep chest, a tight waist, long legs
@@ -376,8 +377,8 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
 
   // ---- arm (left) --------------------------------------------------------------
   const a = P.arms * 1.14;
-  // forearms like a dock worker's
-  const fa = 1.23;
+  // forearms like a dock worker's; thicker or thinner still, the elbow and the wrist go some of the way with them
+  const fo = P.forearms, fa = 1.23 * fo, fe = Math.pow(fo, 0.5), fw = Math.pow(fo, 0.35);
   const a6 = Math.pow(a, 0.6);
   const ad = Math.pow(a, 0.9);
   // the cap of the shoulder grows outwards with the arm, far less upwards or into the armpit: its top stays level with the collar bone
@@ -410,10 +411,10 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
       // biceps in front, triceps behind
       muscle(0.15 * AL, [0.039 * a6, 0.039 * a6, 0.039 * a6, 0.039 * a6], 0.085 * AL, [0.048 * a, 0.046 * a, 0.045 * a, 0.044 * a]),
       ak(0.235 * AL, 0.039 * a6, 0.039 * a6, 0.039 * a6, 0.039 * a6),
-      ak(0.27 * AL, 0.04 * a6, 0.041 * a6, 0.04 * a6, 0.041 * a6),
+      ak(0.27 * AL, 0.04 * a6 * fe, 0.041 * a6 * fe, 0.04 * a6 * fe, 0.041 * a6 * fe),
       muscle(0.325 * AL, [0.04 * a6, 0.041 * a6, 0.04 * a6, 0.041 * a6], 0.055 * AL, [0.041 * a6 * fa, 0.041 * a6 * fa, 0.04 * a6 * fa, 0.042 * a6 * fa]),
       ak(0.42 * AL, 0.035 * a6 * fa, 0.035 * a6 * fa, 0.033 * a6 * fa, 0.034 * a6 * fa),
-      ak(0.5 * AL, 0.033 * a6, 0.033 * a6, 0.025 * a6, 0.025 * a6),
+      ak(0.5 * AL, 0.033 * a6 * fw, 0.033 * a6 * fw, 0.025 * a6 * fw, 0.025 * a6 * fw),
       // the wrist is a flat oval, no thicker than the hand it runs into
       ak(0.52 * AL, 0.032 * a6, 0.032 * a6, 0.0215 * a6, 0.0215 * a6),
       ak(0.555 * AL, 0, 0, 0, 0),

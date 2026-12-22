@@ -68,6 +68,12 @@ export interface FlexoidConfig {
   frame?: BodyFrame;
   features?: Features;
   body?: Partial<BodyParams>;
+  /**
+   * The sliders in `body` may go further than a person's: a nose like a cucumber, ears like a bat's, forearms like
+   * hams (`BODY_PARAMS`: `wide`). What is worn is made to fit, as ever; at the far ends expect a layer to look
+   * through another now and then. Default false: a slider past its ends is brought back to them.
+   */
+  caricature?: boolean;
   colors?: Partial<Palette>;
   face?: Partial<FaceOptions>;
   parts?: Partial<Record<SlotId, PartSelection | string | null>>;

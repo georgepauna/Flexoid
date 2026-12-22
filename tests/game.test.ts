@@ -5,7 +5,7 @@ import '../src/node';
 import { spread, SWINGS, swings, swung } from '../src/game/bake';
 import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
 import { Lie, thin, ThinMesh } from '../src/game/simplify';
-import { BONE_NAMES, BuildWorker, CARRY_NAMES, CarryId, CONDITIONS, exportGLB, EYE_SHAPES, FACE_SHAPES, HEAD_SHAPES, Flexoid, FlexoidConfig, gameBuffers, gameMeshes, gameSettings, INK_ID, localWorker, makeProp, packGame, packProps, PRESETS, PropPack, propPackData, clipProps, randomConfig, rng, SCANNER, SlotId, SLOTS, unpackGame, unpackProps } from '../src';
+import { BONE_NAMES, BuildWorker, CARRY_NAMES, CarryId, CONDITIONS, exportGLB, EYE_SHAPES, FACE_SHAPES, HEAD_SHAPES, Flexoid, FlexoidConfig, gameBuffers, gameMeshes, gameSettings, INK_ID, localWorker, makeProp, packGame, packProps, PRESETS, PropPack, propPackData, clipProps, randomConfig, rng, SCANNER, SlotId, SLOTS, tintGame, unpackGame, unpackProps } from '../src';
 import { BODIES, check, side } from './kit';
 
 describe('game build', () => {
@@ -826,6 +826,87 @@ function print(f: Flexoid): string {
   }
   return h.digest('hex');
 }
+
+describe('what a game asks of a build', () => {
+  const SLEEPER: FlexoidConfig = { parts: { hair: 'short', top: 'tee', bottom: { id: 'pyjamabottoms', colors: { main: '#a9bccb', stripe: '#5f86ad' } }, boots: 'slippers' } };
+
+  it('gives what differs in kind materials of their own, for body, face and shadows', () => {
+    const f = new Flexoid(SLEEPER, { game: { lod: 2, face: true } });
+    const get = (n: string) => f.object.getObjectByName(n) as SkinnedMesh, body = get('game_opaque'), face = get('game_face');
+    const A = body.material as MeshStandardMaterial, B = face.material as MeshStandardMaterial;
+    expect(A).not.toBe(B);
+    expect(A.map).toBe(B.map);
+    expect(body.customDepthMaterial && face.customDepthMaterial).toBeTruthy();
+    expect(body.customDepthMaterial).not.toBe(face.customDepthMaterial);
+    // and the same ones on the next figure
+    const g = new Flexoid(SLEEPER, { game: { lod: 3 } });
+    expect((g.object.getObjectByName('game_opaque') as Mesh).customDepthMaterial).toBe(body.customDepthMaterial);
+  });
+
+  it('shares one build among several figures until the last of them goes', () => {
+    const data = Flexoid.gameData(SLEEPER, { lod: 3, face: true });
+    const [a, b, own] = [Flexoid.fromGameData(data, { share: true }), Flexoid.fromGameData(data, { share: true }), Flexoid.fromGameData(data)];
+    const mesh = (f: Flexoid) => f.object.getObjectByName('game_opaque') as SkinnedMesh;
+    expect(mesh(a).geometry).toBe(mesh(b).geometry);
+    expect(mesh(a).material).toBe(mesh(b).material);
+    expect(mesh(a).skeleton).not.toBe(mesh(b).skeleton);
+    expect(mesh(own).geometry).not.toBe(mesh(a).geometry);
+    let gone = 0;
+    const geometry = mesh(a).geometry;
+    geometry.addEventListener('dispose', () => gone++);
+    // one that is changed goes its own way, and the other keeps what it has
+    a.setPart('bottom', 'shorts');
+    expect(mesh(a).geometry).not.toBe(geometry);
+    expect(mesh(b).geometry).toBe(geometry);
+    expect(gone).toBe(0);
+    a.dispose();
+    expect(gone).toBe(0);
+    b.dispose();
+    expect(gone).toBe(1);
+  });
+
+  it('names the vertices of every channel, for another colour without another bake', () => {
+    const o = { lod: 2 as const, channels: true, oneSurface: { bottom: ['stripe'] } };
+    const data = Flexoid.gameData(SLEEPER, o), arrays = data.opaque!, count = arrays.position.length / 3, ch = arrays.channels!;
+    const hits = new Uint8Array(count);
+    for (const c of Object.values(ch)) for (let i = 0; i < c.at.length; i += 2) for (let v = c.at[i]; v < c.at[i] + c.at[i + 1]; v++) hits[v]++;
+    expect(hits.every((n) => n === 1), 'each vertex is of one channel').toBe(true);
+    // as good as baked in that colour, and the build itself is left as it was
+    const red = tintGame(arrays, { bottom_main: '#c02020' }), was = arrays.color.slice();
+    const real = Flexoid.gameData({ parts: { ...SLEEPER.parts, bottom: { id: 'pyjamabottoms', colors: { main: '#c02020', stripe: '#5f86ad' } } } }, o).opaque!;
+    expect(real.color.length).toBe(red.length);
+    let far = 0;
+    for (let i = 0; i < red.length; i++) far = Math.max(far, Math.abs(red[i] - real.color[i]));
+    expect(far / 65535).toBeLessThan(0.002);
+    expect(arrays.color).toEqual(was);
+    // the stripes are one surface with their cloth, only when asked
+    const id = (d: typeof data, k: string) => d.opaque!.inkId![d.opaque!.channels![k].at[0]] & 127;
+    expect(id(data, 'bottom_stripe')).toBe(id(data, 'bottom_main'));
+    const apart = Flexoid.gameData(SLEEPER, { lod: 2, channels: true });
+    expect(id(apart, 'bottom_stripe')).not.toBe(id(apart, 'bottom_main'));
+    expect(unpackGame(packGame(data)).opaque!.channels).toEqual(ch);
+    expect(Flexoid.gameData(SLEEPER, { lod: 2 }).opaque!.channels).toBeUndefined();
+  });
+
+  it('closes the toe of a shoe, however few triangles it has', () => {
+    // over the toes every edge of the upper has a triangle on either side: where it is made of two pieces, each is
+    // thinned by itself, and a slit opens between them
+    const data = Flexoid.gameData({ parts: { ...SLEEPER.parts, bottom: 'shorts' } }, { lod: 2, channels: true }), { position: p, index, channels } = data.opaque!;
+    const at = channels!.boots_main.at, own = (v: number) => at.some((a, i) => i % 2 === 0 && v >= a && v < a + at[i + 1]);
+    const { dims: d, K } = Flexoid.fromGameData(data).rig, spot = (v: number) => [0, 1, 2].map((k) => Math.round(p[v * 3 + k] * 1e4)).join();
+    const edges = new Map<string, { n: number; y: number }>();
+    for (let t = 0; t < index.length; t += 3) for (let k = 0; k < 3; k++) {
+      const a = index[t + k], b = index[t + ((k + 1) % 3)], key = [spot(a), spot(b)].sort().join(' ');
+      if (!own(a) || Math.min(p[a * 3 + 2], p[b * 3 + 2]) < 0.8 * d.toesZ * K || spot(a) === spot(b)) continue;
+      const e = edges.get(key) ?? { n: 0, y: Math.min(p[a * 3 + 1], p[b * 3 + 1]) / K };
+      e.n++;
+      edges.set(key, e);
+    }
+    expect(edges.size).toBeGreaterThan(10);
+    // (down in the sole it is left out)
+    expect([...edges].filter(([, e]) => e.n === 1 && e.y > 0.03)).toEqual([]);
+  });
+});
 
 describe('live changes', () => {
   it('changes step by step into the character a fresh build of the same configuration gives', () => {

@@ -1,5 +1,5 @@
 import { cleanMissing, HAND_CUTS, LEG_CUTS, LIMB_SLOTS, Missing } from './limbs';
-import { BODY_PARAMS, BodyParams } from './core/params';
+import { BODY_PARAMS, BodyParams, sliderRange } from './core/params';
 import { DEFAULT_FACE, FACE_OPTIONS, FaceOptions } from './body/body';
 import { CONDITION_ABOUT, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, HAIR_TONE_NAMES, HAIR_TONES, Palette, PartSelection, SKIN_TONE_NAMES, SKIN_TONES } from './config';
 import { CarryId, ITEM } from './carry';
@@ -64,7 +64,7 @@ export interface Catalogue {
   /** Who the character is, in four words: each sets where the body sliders (and for age, face lines and hair) start. */
   person: { key: keyof Person; about: string; default: string; options: { id: string; about: string }[] }[];
   slots: { id: SlotId; label: string; about: string; parts: CataloguePart[] }[];
-  body: { key: keyof BodyParams; label: string; group: string; min: number; max: number; default: number; about: string }[];
+  body: { key: keyof BodyParams; label: string; group: string; min: number; max: number; /** How far it goes with `caricature: true`, where that is further. */ wide?: [number, number]; default: number; about: string }[];
   face: { key: keyof FaceOptions; options: string[]; default: string; about: string }[];
   /** The colours of the person. `tones` are the ready-made ones, named; any hex colour is allowed. */
   colors: { key: keyof Palette; default: string; about: string; tones?: { name: string; color: string }[] }[];
@@ -169,6 +169,7 @@ export function describeCatalogue(theme?: Among): Catalogue {
       'condition is how used the whole outfit is.',
       'A part that keeps something (keeps, as { place: thing }) is worn with it in place: a sword in the scabbard. { id, filled: false } wears it empty; leftHanded: true puts what is kept on the other side and the weapon in the left hand.',
       'A place that keeps "item" is a pocket, a pouch or a bag: empty, for a small thing of the game\'s own (a phone, a purse, a tool) that the pocket clips take out and put back. Such a part stays as it is on a left-hander; { id, mirror: true } wears it the other way round.',
+      'caricature: true lets the body sliders go further than a person\'s, as far as each one\'s "wide" says: for a comic figure, not for an ordinary one.',
       'missing: { leg: "L" } or { hand: "R" } (or both) takes a leg or a hand away: the body and the clothes end at a closed stump. The slots falseleg and falsehand are what is worn there instead (empty: a bare stump), and aid is a crutch or a cane; nobody has any of this unless the config says so.',
       'validateConfig(config, theme) repairs a config and lists what it changed; configSchema(theme) is a JSON Schema for answers.',
       'Where a theme is taken, a world can be given instead ({ world: "norse" }), or an era, a culture and genres apart ({ era: "sail", culture: "europe" }). A part with no culture is worn by anyone; a part with a genre is offered only where that genre is asked for.',
@@ -181,7 +182,7 @@ export function describeCatalogue(theme?: Among): Catalogue {
     walks: WALKS.map((id) => ({ id, label: WALK_LABELS[id], about: WALK_ABOUT[id] })),
     person: PERSON.map((w) => ({ key: w.key, about: w.about, default: w.default, options: w.options.map((id) => ({ id, about: w.each[id] })) })),
     slots: SLOTS.map((id) => ({ id, label: SLOT_LABELS[id], about: SLOT_ABOUT[id], parts: listParts(id, theme).map(describePart) })),
-    body: BODY_PARAMS.map((p) => ({ key: p.key, label: p.label, group: p.group, min: p.min, max: p.max, default: p.def, about: p.about })),
+    body: BODY_PARAMS.map((p) => ({ key: p.key, label: p.label, group: p.group, min: p.min, max: p.max, ...(p.wide ? { wide: p.wide } : {}), default: p.def, about: p.about })),
     face: (Object.keys(FACE_OPTIONS) as (keyof FaceOptions)[]).map((key) => ({ key, options: [...FACE_OPTIONS[key]], default: DEFAULT_FACE[key], about: FACE_ABOUT[key] })),
     colors: [
       { key: 'skin', default: DEFAULT_PALETTE.skin, about: COLOR_ABOUT.skin, tones: tones(SKIN_TONES, SKIN_TONE_NAMES) },
@@ -375,7 +376,7 @@ export function validateConfig(input: unknown, theme?: Among): { config: Flexoid
     note('', 'not a config object', input, {});
     return { config: { parts: { bottom: 'briefs' } }, changes };
   }
-  for (const k of Object.keys(input)) if (!['age', 'build', 'frame', 'features', 'body', 'colors', 'face', 'parts', 'condition', 'detail', 'leftHanded', 'missing'].includes(k)) note(k, 'unknown key', input[k]);
+  for (const k of Object.keys(input)) if (!['age', 'build', 'frame', 'features', 'body', 'caricature', 'colors', 'face', 'parts', 'condition', 'detail', 'leftHanded', 'missing'].includes(k)) note(k, 'unknown key', input[k]);
   for (const w of PERSON) {
     const v = input[w.key];
     if (unset(v)) continue;
@@ -401,8 +402,8 @@ export function validateConfig(input: unknown, theme?: Among): { config: Flexoid
     if (typeof v !== 'number' || !isFinite(v)) return void note(path, 'not a number', v);
     // -1: the usual value for the age, build, frame and features
     if (v === -1) return;
-    const c = Math.min(spec.max, Math.max(spec.min, v));
-    if (c !== v) note(path, `out of range ${spec.min} to ${spec.max}`, v, c);
+    const [min, max] = sliderRange(spec, input.caricature === true), c = Math.min(max, Math.max(min, v));
+    if (c !== v) note(path, `out of range ${min} to ${max}`, v, c);
     body[spec.key] = c;
   });
   if (input.body != null && isObj(input.body)) config.body = body;
@@ -429,6 +430,10 @@ export function validateConfig(input: unknown, theme?: Among): { config: Flexoid
   if (!unset(input.condition)) {
     if (CONDITIONS.includes(input.condition as never)) config.condition = input.condition as FlexoidConfig['condition'];
     else note('condition', `not one of ${CONDITIONS.join(', ')}`, input.condition);
+  }
+  if (input.caricature != null) {
+    if (typeof input.caricature !== 'boolean') note('caricature', 'not true or false', input.caricature);
+    else if (input.caricature) config.caricature = true;
   }
   if (input.leftHanded != null) {
     if (typeof input.leftHanded !== 'boolean') note('leftHanded', 'not true or false', input.leftHanded);

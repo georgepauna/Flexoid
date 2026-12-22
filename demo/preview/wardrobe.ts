@@ -1,7 +1,7 @@
 // The fitting room: one character on a turntable, dressed and played through its clips.
 import * as THREE from 'three';
 import {
-  AGES, BODY_PARAMS, BodyParams, BUILDS, ClipName, CLIP_INFO, CONDITIONS, FACE_NAMES, FACE_OPTIONS, FaceName, FaceOptions, FEATURES, Flexoid, FRAMES, getPart, HAIR_TONE_NAMES, HAIR_TONES, listParts,
+  AGES, BODY_PARAMS, sliderRange, BodyParams, BUILDS, ClipName, CLIP_INFO, CONDITIONS, FACE_NAMES, FACE_OPTIONS, FaceName, FaceOptions, FEATURES, Flexoid, FRAMES, getPart, HAIR_TONE_NAMES, HAIR_TONES, listParts,
   PRESETS, recolor, SKIN_TONE_NAMES, SKIN_TONES, SLOT_LABELS, SLOTS, SlotId,
 } from '../../src';
 import { PROPS } from '../props';
@@ -274,12 +274,13 @@ export class Wardrobe implements View {
       person('Frame', 'frame', FRAMES),
       person('Features', 'features', FEATURES),
       { kind: 'toggle', label: 'Left-handed', on: f.isLeftHanded, flip: () => a.change((x) => x.setLeftHanded(!x.isLeftHanded)) },
+      { kind: 'toggle', label: 'Caricature', on: f.isCaricature, flip: () => a.change((x) => x.setCaricature(!x.isCaricature)) },
     ];
     let group = '';
     for (const p of BODY_PARAMS) {
       if (p.group !== group) items.push({ kind: 'head', label: (group = p.group) });
-      const step = Math.max(0.01, +((p.max - p.min) / 32).toFixed(2));
-      items.push({ kind: 'range', label: p.label, value: body[p.key], min: p.min, max: p.max, step, set: (v) => this.later(`body.${p.key}`, () => a.change((x) => x.setBody({ [p.key]: v } as Partial<BodyParams>))), show: (v) => v.toFixed(2) });
+      const [min, max] = sliderRange(p, f.isCaricature), step = Math.max(0.01, +((max - min) / 32).toFixed(2));
+      items.push({ kind: 'range', label: p.label, value: body[p.key], min, max, step, set: (v) => this.later(`body.${p.key}`, () => a.change((x) => x.setBody({ [p.key]: v } as Partial<BodyParams>))), show: (v) => v.toFixed(2) });
     }
     return { title: 'Body', items };
   }

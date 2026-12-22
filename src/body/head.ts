@@ -132,12 +132,14 @@ const EYE_SCALE = 1.17;
  * Where an eye lies on a face 0.235 m high: its middle from the middle of the face, half its width (`w0`: the half
  * width of its shape) and its size against that shape. The sliders say how big the eyes are and how far apart, and a
  * broad face has them further apart; but their inner corners are never in the nose, nor their outer ones round the
- * side of the head: on a narrow face the biggest eyes are as big as there is room for.
+ * side of the head: on a narrow face the biggest eyes are as big as there is room for. A caricature's (over 1.3) take
+ * some more room either way, and grow taller where they can grow no wider (`tall`: their height against that shape).
  */
-export function eyePlace(P: BodyParams, w0 = EYE_SHAPE.round[0]): { xc: number; w: number; es: number } {
-  const IN = 0.0115, out = 0.055 * lerp(1, P.faceWidth, 0.8), k = w0 * (1 - 0.1 * ss(1.12, 1.4, P.cheeks));
+export function eyePlace(P: BodyParams, w0 = EYE_SHAPE.round[0]): { xc: number; w: number; es: number; tall: number } {
+  const more = clamp((P.eyeSize - 1.3) / 0.5, 0, 1);
+  const IN = 0.0115 - 0.002 * more, out = (0.055 + 0.0065 * more) * lerp(1, P.faceWidth, 0.8), k = w0 * (1 - 0.1 * ss(1.12, 1.4, P.cheeks));
   const es = Math.min(EYE_SCALE * P.eyeSize, (out - IN) / (2 * k)), w = k * es;
-  return { xc: Math.max(Math.min(0.0326 * P.eyeSpacing * lerp(1, P.faceWidth, 0.6), out - w), w + IN), w, es };
+  return { xc: Math.max(Math.min(0.0326 * P.eyeSpacing * lerp(1, P.faceWidth, 0.6), out - w), w + IN), w, es, tall: lerp(es, EYE_SCALE * P.eyeSize, 0.7 * more) };
 }
 
 /**
@@ -278,7 +280,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
   const round = ss(1.12, 1.4, P0.cheeks);
   // how deep the eyes are set: deeper on a hard face, hardly at all on a round one
   const set = (1 - 0.5 * round) * lerp(0.6, 1.6, ss(0.85, 1.15, P0.jaw));
-  const { xc, w, es } = eyePlace(P0, w0), hu = hu0 * es * (1 + 0.2 * round), hl = hl0 * es * (1 + 0.1 * round);
+  const { xc, w, es, tall } = eyePlace(P0, w0), hu = hu0 * tall * (1 + 0.2 * round), hl = hl0 * tall * (1 + 0.1 * round);
   // (and so has any wide-open eye, or it is all white and stares)
   const iris = 1 + Math.min(0.3, 0.25 * Math.max(0, es - 1) + 0.1 * round);
   // (a broad face has its eyes and cheekbones further apart)
@@ -432,7 +434,8 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
   // the underside to the lip: it is a surface of its own, which a height over the face cannot be, and the nostrils are
   // places on it.
   // (heights over the chin and widths at U = 1; depths from the face's middle line at the foot of the nose and at its root)
-  const nk = 0.75 + 0.25 * ns; // a big nose is longer more than it is wider
+  // a big nose is longer more than it is wider (a caricature's is thick as well, or it is a thorn)
+  const nk = 0.75 + 0.25 * ns + 0.3 * Math.max(0, ns - 1.49);
   const yS = NOSE_FOOT, yT = noseTipY(P0.noseBridge), yNas = (FE + 0.03) * HH;
   const zS = midZ(yS), zNas = midZ(yNas) + 0.0006 * (1 - snub) * U, zT = zS + NOSE * ns * U;
   const smax = (p: number, q: number, k: number) => {
@@ -443,12 +446,13 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
   const tX = 0.0068 * noseW * nk, tY = 0.0076 * nk, tZ = 0.0092 * nk;
   // (the ridge: from the top of the tip to the root)
   // (it ends in a round over the tip, of radius rD; yD is where that round begins)
-  const hump = (0.0004 * (1 - snub) + 0.0046 * hook) * ns, sag = (0.0009 + 0.0016 * soft + 0.005 * snub) * (1 - hook) * ns, rD = 0.0045 * nk;
+  const hump = (0.0004 * (1 - snub) + 0.0046 * hook) * ns, sag = (0.0009 + 0.0016 * soft + 0.005 * snub) * (1 - hook) * Math.min(ns, 1.5), rD = 0.0045 * nk;
   let slopeD = 1.3, yD = yT, zD = zT;
   for (let n = 0; n < 3; n++) {
     yD = yT + slopeD * rD;
     zD = zT - (0.0003 + 0.5 * slopeD * slopeD * rD) * U;
-    slopeD = ((zD - zNas) / U + 6.75 * sag) / (yNas - yD);
+    // (a caricature's no steeper than so: the round would begin over the root)
+    slopeD = Math.min(lerp(6, 2.4, ss(1.49, 1.65, ns)), ((zD - zNas) / U + 6.75 * sag) / (yNas - yD));
   }
   const upper = (x: number, y: number): number => {
     // the ridge: straight, sagging (a snub nose) or over a hump (a hooked one); round on top, and its sides slopes that
@@ -728,7 +732,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
       }
     // ---- nose ----
     // (as far to either side as the biggest nose comes out of the cheeks)
-    const xn = Math.abs(X[row.tip * cols + j]), xLim = 0.03 * Math.max(1, Math.pow(ns, 1.3));
+    const xn = Math.abs(X[row.tip * cols + j]), xLim = Math.min(0.052, 0.03 * Math.max(1, Math.pow(ns, 1.3)));
     if (front && xn < xLim) {
       const edge = 1 - ss(xLim - 0.005, xLim, xn);
       for (let n = 0, i = row.lipT; n < TN; n++) {

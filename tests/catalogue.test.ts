@@ -320,6 +320,10 @@ describe('ink in a game scene', () => {
     const visor = sheer();
     visor.userData.ink = 'helmet';
     expect(inkRole(visor)).toBe('ink');
+    // sparks: solid, and nothing behind them has a line round them; so is what hangs under what says it
+    const sparks = new Group().add(solid());
+    sparks.userData.noInk = 'clear';
+    expect(inkRoles(sparks).get(sparks.children[0] as Mesh)).toBe('clear');
   });
 
   it('keeps every part of a figure inked, glass and all, live and in a file', async () => {

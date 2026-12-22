@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { Box3, MeshStandardMaterial, SkinnedMesh, Vector3 } from 'three';
+import { Box3, BufferAttribute, MeshStandardMaterial, SkinnedMesh, Vector3 } from 'three';
 import '../src/node';
 import * as FLEXOID from '../src/index';
-import { AGES, BODY_PARAMS, BONE_NAMES, buildRig, BUILDS, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, FACE_OPTIONS, FEATURES, findClashes, Flexoid, FlexoidConfig, FRAMES, getPart, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, SKIN_TONES, SlotId, SLOTS, THEMES, validateConfig, WALKS } from '../src';
+import { AGES, BODY_PARAMS, BONE_NAMES, buildRig, BUILDS, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, FACE_OPTIONS, FEATURES, findClashes, Flexoid, FlexoidConfig, FRAMES, getPart, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, resolveBody, SKIN_TONES, sliderRange, SlotId, SLOTS, THEMES, validateConfig, WALKS } from '../src';
 import { check } from './kit';
 
 describe('people', () => {
@@ -580,6 +580,35 @@ describe('people', () => {
     const skirted = men.filter((c) => ['longskirt', 'skirt'].includes(typeof c.parts!.bottom === 'string' ? c.parts!.bottom : (c.parts!.bottom?.id ?? '')));
     expect(skirted.length).toBeLessThan(men.length * 0.2);
     expect(count((c) => JSON.stringify(c.parts)).size).toBeGreaterThan(220);
+  });
+});
+
+describe('a caricature', () => {
+  it('goes further than a person on request, and back again', () => {
+    const body = { noseSize: 2.4, earSize: 2, forearms: 1.8, chest: 9 };
+    expect(resolveBody(body)).toMatchObject({ noseSize: 1.75, earSize: 1.6, forearms: 1.25, chest: 1.45 });
+    for (const p of BODY_PARAMS) if (p.wide) expect(p.wide[0] <= p.min && p.wide[1] >= p.max, p.key).toBe(true);
+    const f = new Flexoid({ caricature: true, body, parts: { hair: 'short', top: 'tee', bottom: 'jeans', glasses: 'round' } }, { faceResolution: 64 });
+    check(f, 'caricature');
+    expect(f.getBody()).toMatchObject({ noseSize: 2.4, earSize: 2, forearms: 1.8, chest: 1.65 });
+    expect(f.toJSON().caricature).toBe(true);
+    f.setCaricature(false);
+    expect(f.getBody()).toMatchObject({ noseSize: 1.75, earSize: 1.6, forearms: 1.25, chest: 1.45 });
+    expect('caricature' in f.toJSON()).toBe(false);
+    expect(validateConfig({ caricature: true, body: { earSize: 2.5 }, parts: { bottom: 'jeans' } }).changes).toEqual([]);
+    expect(validateConfig({ body: { earSize: 2.5 }, parts: { bottom: 'jeans' } }).config.body).toEqual({ earSize: 1.6 });
+  });
+
+  it('keeps every shape of face whole at the ends of its sliders', () => {
+    const wide = (k: string, end: 0 | 1) => sliderRange(BODY_PARAMS.find((p) => p.key === k)!, true)[end];
+    for (const noseBridge of [-1, 0, 1]) for (const end of [0, 1] as const) {
+      const body = Object.fromEntries(['eyeSize', 'noseSize', 'noseWidth', 'jaw', 'chin', 'cheeks', 'lips', 'mouthWidth', 'faceWidth'].map((k) => [k, wide(k, end)]));
+      const f = new Flexoid({ caricature: true, body: { ...body, noseBridge }, parts: { hair: 'bald', top: 'tee', bottom: 'jeans' } }, { faceResolution: 64 });
+      const head = f.getMeshes('body').find((m) => m.name === 'body_head')!, box = new Box3().setFromBufferAttribute(head.geometry.getAttribute('position') as BufferAttribute), z = f.rig.dims.headZ * f.rig.K;
+      // (no nose is longer than half the head is high: a form that came apart shoots metres out of the face)
+      expect(box.max.z - z, `${noseBridge} ${end}`).toBeLessThan(0.9 * f.rig.dims.hh * f.rig.K);
+      expect(box.max.z - z).toBeGreaterThan(0.3 * f.rig.dims.hh * f.rig.K);
+    }
   });
 });
 

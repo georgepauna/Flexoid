@@ -6,6 +6,7 @@ import {
   AGE_ABOUT,
   AGES,
   BODY_PARAMS,
+  sliderRange,
   BodyParams,
   BUILD_ABOUT,
   BUILDS,
@@ -1109,7 +1110,8 @@ function start(resumed: Saved): void {
     const id = 'p-' + spec.key;
     const value = flex.getBody()[spec.key];
     const out = el('output', { htmlFor: id as any }, value.toFixed(2));
-    const input = el('input', { type: 'range', id, min: String(spec.min), max: String(spec.max), step: '0.01', value: String(value) });
+    const [min, max] = sliderRange(spec, flex.isCaricature);
+    const input = el('input', { type: 'range', id, min: String(min), max: String(max), step: '0.01', value: String(value) });
     input.oninput = () => {
       out.textContent = Number(input.value).toFixed(2);
       // rebuild at most once per frame while dragging
@@ -1125,6 +1127,9 @@ function start(resumed: Saved): void {
     };
     return el('div', { class: 'slider' }, el('label', { htmlFor: id }, spec.label), input, out);
   }
+  /** Sliders that go as far as a caricature's; off again, what is past a person's ends comes back to them. */
+  const caricature = () =>
+    el('button', { class: 'chip', type: 'button', ariaPressed: String(flex.isCaricature), title: 'Lets the sliders go further than a person’s', onclick: () => { flex.setCaricature(!flex.isCaricature); paintPanel(); changed(); } }, 'caricature');
   const sliders = (group: string) => BODY_PARAMS.filter((p) => p.group === group).map(slider);
   const resetLink = (group?: string) =>
     el(
@@ -1188,7 +1193,7 @@ function start(resumed: Saved): void {
       card('Skin', '', el('div', { class: 'colors' }, paletteRow('Tone', 'skin', SKIN_TONES))),
       // (how long they are is a slider under Proportions)
       card('Nails', '', el('div', { class: 'colors' }, paletteRow('Polish', 'nails', ['#b3122b', '#e0457b', '#f2a4b8', '#7a1f3d', '#3a1d5c', '#2f6f8f', '#1c1c20', '#f1e9dc'], 'Unpainted'))),
-      el('section', { class: 'card' }, el('header', {}, el('h2', {}, 'Build'), resetLink('Build')), ...sliders('Build')),
+      el('section', { class: 'card' }, el('header', {}, el('h2', {}, 'Build'), resetLink('Build')), ...sliders('Build'), el('div', { class: 'color-row' }, el('span', {}, 'Range'), el('div', { class: 'chips' }, caricature()))),
       el('section', { class: 'card' }, el('header', {}, el('h2', {}, 'Proportions'), resetLink('Proportions')), ...sliders('Proportions')),
     ];
   }

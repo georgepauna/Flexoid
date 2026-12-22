@@ -222,6 +222,7 @@ export class Flexoid {
   private blend = new Map<AnimationAction, { w: number; to: 0 | 1; rate: number }>();
   private current: { name: ClipName; opts: PlayOptions } | null = null;
   private leftHanded = false;
+  private caricature = false;
   private missing: Missing | null = null;
   /** The hand a walking aid is in, kept closed on it while it holds nothing else. */
   private aidGrip: HandGrip | null = null;
@@ -411,7 +412,8 @@ export class Flexoid {
     );
     this.mixer = new AnimationMixer(this.object);
     this.person = personOf(config);
-    this.body = resolveBody(config.body, personBody(this.person));
+    this.caricature = config.caricature === true;
+    this.body = resolveBody(config.body, personBody(this.person), this.caricature);
     this.palette = { ...DEFAULT_PALETTE, ...personColors(this.person), ...config.colors };
     this.face = { ...DEFAULT_FACE, ...personFace(this.person), ...config.face };
     this.detail = config.detail ?? 1;
@@ -480,7 +482,8 @@ export class Flexoid {
   /** Replace the whole look. Missing sections fall back to defaults. */
   setConfig(config: FlexoidConfig): this {
     this.person = personOf(config);
-    this.body = resolveBody(config.body, personBody(this.person));
+    this.caricature = config.caricature === true;
+    this.body = resolveBody(config.body, personBody(this.person), this.caricature);
     this.palette = { ...DEFAULT_PALETTE, ...personColors(this.person), ...config.colors };
     this.face = { ...DEFAULT_FACE, ...personFace(this.person), ...config.face };
     this.detail = config.detail ?? 1;
@@ -518,8 +521,17 @@ export class Flexoid {
 
   /** Change body sliders, e.g. setBody({ height: 1.9, shoulders: 1.2 }). */
   setBody(params: Partial<BodyParams>): this {
-    this.body = resolveBody({ ...this.body, ...params });
+    this.body = resolveBody({ ...this.body, ...params }, undefined, this.caricature);
     return this.rebuild();
+  }
+
+  /** Let the body sliders go as far as a caricature's (`config.caricature`), or bring them back to a person's. */
+  setCaricature(on: boolean): this {
+    this.caricature = on;
+    return this.setBody({});
+  }
+  get isCaricature(): boolean {
+    return this.caricature;
   }
 
   /** Wear a part, or pass null to take the slot off. */
@@ -622,7 +634,7 @@ export class Flexoid {
         parts[s] = out;
       } else parts[s] = sel.id;
     }
-    return { ...this.person, body: { ...this.body }, colors: { ...this.palette }, face: { ...this.face }, parts, condition: this.condition, detail: this.detail, ...(this.leftHanded ? { leftHanded: true } : {}), ...(this.missing ? { missing: { ...this.missing } } : {}) };
+    return { ...this.person, body: { ...this.body }, colors: { ...this.palette }, face: { ...this.face }, parts, condition: this.condition, detail: this.detail, ...(this.caricature ? { caricature: true } : {}), ...(this.leftHanded ? { leftHanded: true } : {}), ...(this.missing ? { missing: { ...this.missing } } : {}) };
   }
 
   /** A bone to parent props to (weapons in a hand, a pet on a shoulder…). */

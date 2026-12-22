@@ -2,7 +2,7 @@ export { Flexoid } from './Flexoid';
 export type { PlayOptions, BuildWorker, ClipProp, MixPart } from './Flexoid';
 export type { FlexoidConfig, PartSelection, Palette, Condition } from './config';
 export { DEFAULT_PALETTE, SKIN_TONES, HAIR_TONES, SKIN_TONE_NAMES, HAIR_TONE_NAMES, CONDITIONS, CONDITION_ABOUT } from './config';
-export { BODY_PARAMS, DEFAULT_BODY, resolveBody } from './core/params';
+export { BODY_PARAMS, DEFAULT_BODY, resolveBody, sliderRange } from './core/params';
 export { AGES, BUILDS, FRAMES, FEATURES, AGE_ABOUT, BUILD_ABOUT, FRAME_ABOUT, FEATURES_ABOUT, personBody, personFace } from './person';
 export type { Person, Age, Build, BodyFrame, Features } from './person';
 export type { BodyParams, ParamSpec } from './core/params';
