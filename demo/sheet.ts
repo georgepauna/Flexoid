@@ -84,6 +84,8 @@ interface Cell {
   head?: number;
   /** With `head`: how far up the head it aims, in head heights over its bone (0.36: the bridge of the nose; 0.12 is the mouth). */
   headAt?: number;
+  /** Seen from between the figure's own eyes, as `FirstPerson` has it (with `game: { only: 'arms' }`): `yaw` and `pitch` are where they look (degrees to its left, down), `fov` the upright angle of view. */
+  eyes?: boolean;
   /** Aim at a hand wherever the pose has put it, from this many hand lengths away (`handDist`, default 4), instead of `y` and `dist`; `yaw` and `pitch` are the figure's. */
   hand?: 'L' | 'R';
   /** Aims at the middle of the library's thing in that hand (`props`), from the side it faces (its +Z) wherever the clip has turned it, `handDist` hand lengths away; `yaw` and `pitch` turn from there. With `"hide": "^body|^hair"` and the like for what is in the way. */
@@ -478,6 +480,16 @@ for (const [i, cell] of spec.cells.entries()) {
   dist *= Math.tan((15 * Math.PI) / 180) / Math.tan(((cell.fov ?? 30) * Math.PI) / 360);
   cam.position.set(tx + Math.sin(yaw) * Math.cos(pitch) * dist, ty + Math.sin(pitch) * dist, tz + Math.cos(yaw) * Math.cos(pitch) * dist);
   cam.lookAt(tx, ty, tz);
+  if (cell.eyes) {
+    const eye = f.eyePoint();
+    cam.near = 0.01;
+    cam.updateProjectionMatrix();
+    cam.position.copy(eye);
+    yaw = ((cell.yaw ?? 0) * Math.PI) / 180;
+    pitch = ((cell.pitch ?? 0) * Math.PI) / 180;
+    cam.lookAt(eye.x + Math.sin(yaw) * Math.cos(pitch), eye.y - Math.sin(pitch), eye.z + Math.cos(yaw) * Math.cos(pitch));
+    ground.visible = false;
+  }
   if (cell.roll) cam.rotateZ((cell.roll * Math.PI) / 180);
   const cx = (i % spec.cols) * spec.w;
   const cy = (rows - 1 - Math.floor(i / spec.cols)) * spec.h;

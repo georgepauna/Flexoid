@@ -101,6 +101,7 @@ export { handClear, handEnd, handTo, leanTrunk, stepEnd, stepTo, turnChest, turn
 export type { Framed } from './world/legs';
 export { meeting, MEETS, Met, Rooms, steer } from './world/room';
 export type { MeetEvent, Meeting, Passing } from './world/room';
+export { FirstPerson } from './world/firstperson';
 export { LadderClimb, LedgeClimb } from './world/climb';
 export { Carrier } from './world/carry';
 export { Planter } from './world/plant';

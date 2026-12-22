@@ -9,7 +9,7 @@ import { armTurn } from './core/turn';
 import { buildBody, DEFAULT_FACE, FaceOptions } from './body/body';
 import { beardHairs } from './body/whisker';
 import { eyed, flowing } from './flesh';
-import { beforeEyes, irisRho, eyeTexture, faceTextures, faceTexturesSliced, FM, HeadGrid } from './body/head';
+import { beforeEyes, eyeOf, irisRho, eyeTexture, faceTextures, faceTexturesSliced, FM, HeadGrid } from './body/head';
 import { tuckCollar, tuckLegs, tuckWaist } from './parts/tuck';
 import { Cover, Ctx, getPart, madeAs, MatKind, PartDef, shapeOf, SlotId, SLOTS, wornAs } from './parts/types';
 import { clothOf, Trunk } from './parts/lie';
@@ -820,6 +820,17 @@ export class Flexoid {
    */
   contacts(name: ClipName): ClipContacts | null {
     return (this.getClip(name).userData.contacts as ClipContacts | undefined) ?? null;
+  }
+
+  /**
+   * The point between the two eyes as the head is now, in the space `object` stands in when `world` (default), or in
+   * the character's own: where the camera of who plays it goes (`FirstPerson`).
+   */
+  eyePoint(out = new Vector3(), world = true): Vector3 {
+    const eye = eyeOf(this.rig), head = this.rig.joints.Head, K = this.rig.K;
+    this.object.updateWorldMatrix(true, true);
+    out.set(0, (eye.y - head.y) * K, (eye.z - head.z) * K).applyMatrix4(this.bones.Head.matrixWorld);
+    return world ? out : this.object.worldToLocal(out);
   }
 
   play(name: ClipName, opts: PlayOptions = {}): AnimationAction {

@@ -47,7 +47,8 @@ const AREAS = [
   // files and game builds
   [/^src\/export\.ts$/, ['export', 'face: the face a clip asks for: comes back out', 'limbs: a limb missing: is a game build', 'carry: things kept on the body: writes the carry points']],
   [/^src\/game\/props\.ts$/, ['game: a pack of props']],
-  [/^src\/game\/(?!props\.ts)|^src\/worker\.ts$/, ['game', 'export: export', 'limbs: a limb missing: is a game build']],
+  [/^src\/(game\/arms|world\/firstperson)\.ts$/, ['firstperson']],
+  [/^src\/game\/(?!(props|arms)\.ts)|^src\/worker\.ts$/, ['game', 'export: export', 'limbs: a limb missing: is a game build']],
   // clips, and what is laid over them
   [/^src\/anim\/(clips|chores|combat|moves|social|story|pose|fit|motion|gait|going|manner|afoot|bodily|living)\.ts$/, ['style: the style of a character', 'animation', 'limits', 'face: the face a clip asks for', 'cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: goes into a place on one side']],
   [/^src\/anim\/aid\.ts$|^scripts\/dev\/aid\.ts$/, ['limbs: a limb missing']],

@@ -1796,6 +1796,7 @@ At every level the result is one mesh, `game_opaque`, and a second, `game_glass`
 | `smallest` | 0.004 | the smallest jewel that is still shown, in metres across: 0.004, 0.012 and 0.03 at levels 1 to 3, `0` for all of them (level 0). An earring reads as so big (a stud 9 mm, a hoop 21 mm, a drop 20 mm): under this it is left out whole, and otherwise it is kept as its plainest solid whatever else the budget takes (a stud 24 triangles an ear, a hoop 36 less what is inside the lobe, a drop 20). So studs are there at level 1, hoops and drops at level 2 as well, and none at level 3. The fingernails of a bare hand read as long as they are (19 mm cut short) and go the same way at level 3; a finger keeps its four corners where its width reads (22 mm), at levels 1 and 2, and is three-sided at level 3 |
 | `hatch` | 1 | how strong the pen's hatching and the marks of wear are in the picture, 0 to 1. On light, plain cloth a few metres off they repeat and read as dirt: 0.3 keeps a trace, 0 leaves the cloth clean. Hair and fur keep theirs, and the shading in the vertex colours stays |
 | `oneSurface` | `{}` | channels that are one surface with their part's `main`, by slot: `{ bottom: ['stripe'] }` draws no ink line round the stripes of pyjamas |
+| `only` | `'all'` | `'arms'`: the two arms alone, for a first-person view ([below](#ones-own-arms)) |
 | `channels` | `false` | `true` lists which vertices each colour is of, to change it without another bake ([below](#another-colour-without-another-bake)) |
 
 Everything else is as before: the same config builds the same character every time, the bones keep their names, `setPart`, `setColor`, `setBody` and the four wear levels all work (a change bakes the whole character again: about 0.5 s, 0.7–1 s at level 0; with a worker, below, off the page's thread), and `InkRenderer` draws its lines between the pieces of the one mesh as it does between the meshes of the full build. The grip points, `hold`, gestures over a gait, a clip's moments and seat, and `PaintHold` are the same at every level. The levels are skinned to the same bones, so an engine can hang them on one skeleton and switch by distance; Flexoid builds one level per character and does not switch them itself.
@@ -1821,6 +1822,24 @@ Level 1 against the full build at detail 0.6:
 Quantized, the same four are 287–340 KB at level 2 and 159–207 KB at level 3. (The Salvager is the one of the four with a bust: the cloth over it is kept as fine at low detail as at full, or one layer shows through the next, so her full build loses less to a lower `detail` than the others.) Twenty clips add about 0.9 MB to a file (0.5 MB with `bones: 'few'`), unless they are shared (below). `npx tsx scripts/dev/game-report.ts --lod 0` prints these tables for any presets and level.
 
 What levels 1 to 3 give up: drawn lines and anything finer than their triangles; metal's shine, a lamp's glow and the face's normal map; and at low budgets the holes of torn cloth can close and a contact shadow becomes a flat tone. What level 0 costs: as many triangles as a full build nearly, and a 2048 px texture for each character (22 MB on a graphics card with its mipmaps, uncompressed).
+
+### One's own arms
+
+What a player sees of themselves in a first-person game is a build of its own: `only: 'arms'` keeps the two arms as the outfit dresses them (sleeves, gloves, what is on the wrists), cut across the upper arm and closed there. It is one mesh on one 1024 px texture, at the density of a close-up (11,000 to 24,000 triangles; with `lod: 1` at most 8,000), and a whole character for everything else: the skeleton, the clips, `hold`, packs, workers and `clipsFrom` are the figure's.
+
+```ts
+import { FirstPerson, Flexoid } from 'flexoid';
+
+const arms = new Flexoid(config, { game: { only: 'arms' } });   // the same config as the figure the others see
+const view = new FirstPerson(arms);
+camera.add(view.object);
+scene.add(camera);                                              // a camera's children are drawn only where it is in the scene
+arms.hold(arms.prop('rifle'), 'R');
+arms.play('AimRifle');
+view.update(dt);                                                // every frame, in place of arms.update(dt)
+```
+
+`FirstPerson` keeps the point between the character's eyes (`arms.eyePoint()`) on the camera, whatever clip plays. Sway, bob and recoil are the game's to put on `view.object`. The eyes are 10 to 60 cm from the hands: give the camera a near plane of 0.02 or less, or draw the view in a pass of its own over a cleared depth buffer, which also keeps the gun out of the walls.
 
 ### Changing a game build without a stall
 

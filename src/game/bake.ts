@@ -9,6 +9,7 @@ import { AtlasInput, Rect, sharpAtlas } from './atlas';
 import { CoverMesh, Field, TOUCH, Touch, findCovered, lyingOn, settle } from './hidden';
 import { Lie, thin } from './simplify';
 import { INK_ID } from '../ink';
+import { armPieces, closeArms } from './arms';
 import { copyOf } from './lend';
 import { hatched } from '../textures';
 import type { ClipData } from './pack';
@@ -116,6 +117,13 @@ export interface GameOptions {
   oneSurface?: Record<string, string[]>;
   /** Say which vertices are of which colour channel (`GameArrays.channels`), so that a game can colour a sash or a cap for a player without another bake (`tintGame`). Default false. */
   channels?: boolean;
+  /**
+   * 'arms': the two arms alone as the outfit dresses them, cut across the upper arm and closed there, for a camera at the
+   * figure's own eyes (`src/game/arms.ts`, `FirstPerson`). The skeleton is the whole figure's, and so are the clips. A
+   * triangle budget is then all the arms'. The level is 0 unless one is given, on one
+   * texture of 1024 px (`sharp: true` adds the two that say what shines and glows). Default 'all'.
+   */
+  only?: 'all' | 'arms';
 }
 
 /** Side of the face's square in an atlas with bands: 0.31 of the atlas, and half of one of 256 px, where 80 px is too few for eyes and a mouth. */
@@ -123,11 +131,13 @@ export const faceSquare = (atlas: number) => Math.round(atlas * (atlas <= 256 ? 
 
 /** Every option filled in: the level's set, then what was given. `detail` is the character's own. */
 export function gameSettings(o: GameOptions, detail = 1): Required<GameOptions> {
-  const lod = o.lod ?? 1;
+  const lod = o.lod ?? (o.only === 'arms' ? 0 : 1);
   const set: Required<GameOptions> =
     lod === 0
-      ? { lod, triangles: 0, tolerance: 0.0002, atlas: 2048, bones: 'all', detail, lines: 'ink', sharp: true, face: false, thing: 0, smallest: 0, hatch: 1, oneSurface: {}, channels: false }
-      : { lod, triangles: [8000, 5000, 2500][lod - 1], tolerance: Infinity, atlas: [1024, 512, 256][lod - 1], bones: 'all', detail: 0.5, lines: false, sharp: false, face: false, thing: [400, 250, 120][lod - 1], smallest: [0.004, 0.012, 0.03][lod - 1], hatch: 1, oneSurface: {}, channels: false };
+      ? { lod, triangles: 0, tolerance: 0.0002, atlas: 2048, bones: 'all', detail, lines: 'ink', sharp: true, face: false, thing: 0, smallest: 0, hatch: 1, oneSurface: {}, channels: false, only: 'all' }
+      : { lod, triangles: [8000, 5000, 2500][lod - 1], tolerance: Infinity, atlas: [1024, 512, 256][lod - 1], bones: 'all', detail: 0.5, lines: false, sharp: false, face: false, thing: [400, 250, 120][lod - 1], smallest: [0.004, 0.012, 0.03][lod - 1], hatch: 1, oneSurface: {}, channels: false, only: 'all' };
+  // (a third of the picture is arms, but only a tenth of the figure is: half the side holds them as finely, and in one picture)
+  if (o.only === 'arms' && lod === 0) (set.atlas = 1024), (set.sharp = false);
   for (const k of Object.keys(o) as (keyof GameOptions)[]) if (o[k] !== undefined) (set as Record<string, unknown>)[k] = o[k];
   return set;
 }
@@ -475,6 +485,8 @@ export function swung(pos: ArrayLike<number>, si: ArrayLike<number>, sw: ArrayLi
 /** The whole bake, as plain arrays. `joints`: where each bone turns (three numbers a bone), for the poses a thinned surface is held to (`swings`). */
 export function bakeGameData(pieces: GamePiece[], K: number, options: GameOptions = {}, joints?: ArrayLike<number>): GameData {
   const opts = gameSettings(options);
+  // (a cut goes through triangles and is closed with more: room is left for them)
+  if (opts.only === 'arms' && joints) return closeArms(bakeGameData(armPieces(pieces, joints), K, { ...opts, only: 'all', face: false, triangles: Math.floor(opts.triangles * 0.96) }, joints), joints);
   const poses = joints && (!opts.triangles || opts.triangles >= HELD) ? swings(joints) : [];
   const A = opts.atlas;
   // a small thing that reads smaller than this build shows goes whole (`Sink.small`): its triangles are not among a piece's
