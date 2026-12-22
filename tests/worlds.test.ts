@@ -156,6 +156,13 @@ describe('worlds', () => {
       expect(belongs(p, { world: 'ironage' }), `${slot}/${id}`).toBe(true);
       for (const world of ['classical', 'nile', 'medieval', 'norse'] as const) expect(belongs(p, { world }), `${slot}/${id} in ${world}`).toBe(false);
     }
+    // the north too, which had a horned helmet and little else
+    expect(worldHolds('norse')).toMatchObject({ standing: true });
+    for (const [slot, id] of [['top', 'braidtunic'], ['top', 'aprondress'], ['bottom', 'boundtrousers'], ['boots', 'flapshoes'], ['hat', 'furcap'], ['cape', 'wolfpelt'], ['arms', 'armrings']] as const) {
+      const p = getPart(slot, id)!;
+      expect(belongs(p, { world: 'norse' }), `${slot}/${id}`).toBe(true);
+      for (const world of ['ironage', 'medieval', 'steppe', 'fantasy'] as const) expect(belongs(p, { world }), `${slot}/${id} in ${world}`).toBe(false);
+    }
     const part = cat.slots.find((s) => s.id === 'hat')!.parts.find((p) => p.id === 'tophat')!;
     expect(part).toMatchObject({ eras: ['steam', 'machine', 'modern'], cultures: ['europe'], genres: [], themes: ['historic', 'modern'] });
     const norse = describeCatalogue({ world: 'norse' });
@@ -163,7 +170,9 @@ describe('worlds', () => {
     expect(norse.slots.find((s) => s.id === 'hat')!.parts.map((p) => p.id)).toEqual(listParts('hat', { world: 'norse' }).map((p) => p.id));
     expect(norse.presets.map((p) => p.name)).toEqual(PRESET_GROUPS.find((g) => g.world === 'norse')!.names);
     expect(catalogueText({ world: 'norse' })).toContain('# Flexoid wardrobe: The Norse north');
-    expect(catalogueText()).toContain('- norse: The Norse north (medieval; norse)');
+    // (starred: it stands)
+    expect(catalogueText()).toContain('- norse*: The Norse north (medieval; norse)');
+    expect(catalogueText()).toContain('- steppe: Riders of the steppe (medieval, renaissance; steppe)');
     const schema = configSchema({ world: 'eastasia' }, { colors: 'none' }) as { properties: { parts: { properties: Record<string, { enum: string[] }> } } };
     expect(schema.properties.parts.properties.hat.enum).toEqual([...listParts('hat', { world: 'eastasia' }).map((p) => p.id), 'none']);
     expect(validateConfig({ parts: { hat: 'tricorn', top: 'kimono', bottom: 'hakama' } }, { world: 'eastasia' }).changes.map((c) => c.path)).toEqual(['parts.hat']);

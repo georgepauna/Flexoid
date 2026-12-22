@@ -28,7 +28,7 @@ import { filed } from './worlds';
 
 const _n = new Vector3();
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0);
-const BRONZE = '#b8873f', GOLD = '#d0a53e';
+export const BRONZE = '#b8873f', GOLD = '#d0a53e';
 
 /** A leather belt at the waist of a tunic, run through a ring in front, its end hanging down over the skirt. */
 function ringBelt(c: Ctx, strap: string, metal: string, off: number, shape: SkirtOpts, half = 0.018): void {
@@ -43,7 +43,7 @@ function ringBelt(c: Ctx, strap: string, metal: string, off: number, shape: Skir
 }
 
 /** A slit at the throat, bound along both edges and tied with a thong. */
-function throatSlit(c: Ctx, trim: string, thong: string, neck: Line, fit: Fit, deep = 0.075): void {
+export function throatSlit(c: Ctx, trim: string, thong: string, neck: Line, fit: Fit, deep = 0.075): void {
   const t = c.t.torso, L = t.length, hi = neck(FRONT) - 0.006 / L, lo = hi - deep / L;
   ridge(c, trim, t, lo - 0.012 / L, hi + 0.004 / L, FRONT, 0.08, (_k, th, tt) => fit(th, tt) + 0.0006, 0.0014, 8);
   strokes(c, 'ink', t, (th, tt) => fit(th, tt) + 0.0026, [[lo, hi + 0.004 / L, FRONT, FRONT]], { taper: false, width: 0.0034, n: 8 });
@@ -57,7 +57,7 @@ function throatSlit(c: Ctx, trim: string, thong: string, neck: Line, fit: Fit, d
 }
 
 /** The folds a bloused wool body falls in: the pull lines of a tunic above its belt, front and back. */
-function woolFolds(c: Ctx, fit: Fit): void {
+export function woolFolds(c: Ctx, fit: Fit): void {
   const t = c.t.torso, off: Fit = (th, tt) => fit(th, tt) + 0.0004;
   torsoStrokes(c, 'ink', off, [[t.m('waist', 0.075), t.m('waist', 0.032), 1.3, 0.72], [t.m('waist', 0.105), t.m('waist', 0.08), 1.08, 0.3], [t.m('chest', 0.07), t.m('chest', 0.03), 1.38, 0.85]]);
   torsoStrokes(c, 'ink', off, [[t.m('waist', 0.08), t.m('waist', 0.04), 1.3, 0.7], [t.m('chest', 0.06), t.m('chest', 0.03), 1.3, 0.8]], {}, BACK);
@@ -700,7 +700,7 @@ registerPart({
 registerPart({
   id: 'lyre',
   slot: 'back',
-  ...filed('ancient europe'),
+  ...filed('ancient europe | medieval norse'),
   label: 'Lyre',
   about: 'A harp to hold on the knee: a hollow round-bottomed body, two arms carved into the heads of birds that look away from one another, a yoke across with a peg for every string and six strings of gut, slung on the back by a woven strap. The singer of the hall, who knows whose grandfather did what.',
   walks: ['performer'],

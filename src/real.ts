@@ -1,5 +1,5 @@
 import type { MatKind } from './parts/types';
-import { cells, fbm, fr, h2, noise, normalsFromHeight, sat, ss, strokes, tex, TextureSet, toSRGB } from './textures';
+import { braided, cells, fbm, fr, h2, noise, normalsFromHeight, sat, ss, strokes, tex, TextureSet, toSRGB } from './textures';
 
 /**
  * Tiles for the realistic end of the style dial: what a material is made of, thread by thread and pore by pore, as
@@ -74,6 +74,19 @@ const WEAVES: Partial<Record<MatKind, Weave>> = {
       o.h = 0.1 * _w.h + 0.07 * fibre;
       o.rough = 0.98;
       const a = 0.84 + 0.12 * _w.h + 0.08 * fibre + 0.04 * (fbm(u, v, 3, 3, 7) - 0.5);
+      o.r = a * (1 - dark), o.g = a * (1 - 1.04 * dark), o.b = a * (1 - 1.07 * dark);
+    },
+  },
+  braid: {
+    repeat: 4,
+    drape: 0.8,
+    at(u, v, o) {
+      // cords laid side by side, each a run of slanting stitches; the pattern is two threads changing places
+      const n = 40, x = u * n + 0.2 * (noise(u, v, 9, 24, 31) - 0.5), cord = 1 - Math.pow(Math.abs(2 * fr(x) - 1), 2.4), slant = (Math.floor(x) & 1) ? 1 : -1;
+      const st = 1 - Math.pow(Math.abs(2 * fr(v * 60 + slant * 0.6 * fr(x)) - 1), 3), dark = 0.62 * braided(u, v), fibre = noise(u, v, 180, 60, 33) - 0.5;
+      o.h = 0.1 * cord * (0.55 + 0.45 * st) + 0.03 * fibre;
+      o.rough = 0.92;
+      const a = 0.8 + 0.14 * cord * (0.5 + 0.5 * st) + 0.06 * fibre;
       o.r = a * (1 - dark), o.g = a * (1 - 1.04 * dark), o.b = a * (1 - 1.07 * dark);
     },
   },

@@ -183,6 +183,12 @@ function wash(u: number, v: number, seed: number, amount: number): number {
 const grey = (o: Texel, a: number) => (o.r = o.g = o.b = a);
 const UP = Math.PI / 2;
 
+/** How dark a band woven on tablets is at a place of its tile (0 … 1): a net of lozenges, two to the tile either way, with a smaller lozenge in each, its edges in steps. */
+export function braided(u: number, v: number): number {
+  const N = 14, at = (x: number) => Math.abs((Math.floor(fr(x * 2) * N) + 0.5) / N - 0.5), d = at(u) + at(v);
+  return Math.max(1 - ss(0.07, 0.1, Math.abs(d - 0.5)), 1 - ss(0.13, 0.16, d));
+}
+
 /**
  * The comic look: flat painted colour with soft tonal blotches, hand-drawn
  * hatching and a few worn highlights. No fine weave or grain: lines carry the
@@ -250,6 +256,21 @@ const PATTERNS: Partial<Record<MatKind, Pattern>> = {
       o.r = a * (1 - d) * (1 - e);
       o.g = a * (1 - 1.04 * d) * (1 - 1.04 * e);
       o.b = a * (1 - 1.06 * d) * (1 - 1.06 * e);
+    },
+  },
+  braid: {
+    repeat: 4,
+    ink: { n: 2, per: [2, 4], len: [30, 70], width: 1.2, angle: UP + 0.8, spread: 0.3, gap: 8 },
+    dark: 0.6,
+    wear: { n: 3, per: [1, 3], len: [20, 50], width: 1.6, angle: UP, spread: 0.7, gap: 8 },
+    light: 0.1,
+    base(u, v, o) {
+      // a band woven on tablets: lozenges 3 cm across with a smaller one in each (two to the tile, so that a closed loop
+      // of a half tile meets), in steps of a thread and a half, dark on the channel's colour
+      const a = 0.97 + wash(u, v, 13, 0.06), d = 0.7 * braided(u, v);
+      o.r = a * (1 - d);
+      o.g = a * (1 - 1.05 * d);
+      o.b = a * (1 - 1.08 * d);
     },
   },
   denim: {

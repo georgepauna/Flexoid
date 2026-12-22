@@ -16,7 +16,7 @@ import type { Cover, Ctx, MatKind, SlotId } from './types';
  */
 
 /** How readily a material tears (0: it does not, it only gets scratched and stained). */
-export const SOFT: Partial<Record<MatKind, number>> = { cloth: 1, camo: 1, stripe: 1, check: 1, denim: 0.9, knit: 1, felt: 0.85, straw: 0.8, fur: 0.6, leather: 0.45 };
+export const SOFT: Partial<Record<MatKind, number>> = { cloth: 1, camo: 1, stripe: 1, check: 1, braid: 1, denim: 0.9, knit: 1, felt: 0.85, straw: 0.8, fur: 0.6, leather: 0.45 };
 /** Slots whose cloth tears without being asked. */
 const AUTO = new Set<SlotId>(['top', 'bottom', 'cape']);
 

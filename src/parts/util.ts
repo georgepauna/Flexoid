@@ -587,11 +587,11 @@ export function seat(c: Ctx, channel: string, offset: number, rise = 0.035): num
 }
 
 /** Both trouser legs from inside the hip down to a point on the leg tube. */
-export function trouserLegs(c: Ctx, channel: string, to: number, offset: number | ((k: number, theta: number, t: number, sgn: number) => number), lip = 0.006, rows: number | ((t: number) => number) = 26, tear?: boolean): void {
+export function trouserLegs(c: Ctx, channel: string, to: number | ((sgn: number) => number), offset: number | ((k: number, theta: number, t: number, sgn: number) => number), lip = 0.006, rows: number | ((t: number) => number) = 26, tear?: boolean): void {
   c.sides((side, sgn) =>
     c.loft(channel, c.tube('leg', side), {
       from: 0,
-      to,
+      to: typeof to === 'function' ? to(sgn) : to,
       offset: typeof offset === 'function' ? (k, th, t) => offset(k, th, t, sgn) : offset,
       lipEnd: lip,
       rows,

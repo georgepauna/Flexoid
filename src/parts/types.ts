@@ -95,7 +95,7 @@ export const WALK_ABOUT: Record<Walk, string> = {
 };
 
 /** How a colour channel is shaded. */
-export type MatKind = 'cloth' | 'camo' | 'stripe' | 'check' | 'denim' | 'knit' | 'felt' | 'straw' | 'leather' | 'rubber' | 'metal' | 'mail' | 'skin' | 'hair' | 'fur' | 'glass' | 'plastic' | 'eye' | 'glow';
+export type MatKind = 'cloth' | 'camo' | 'stripe' | 'check' | 'braid' | 'denim' | 'knit' | 'felt' | 'straw' | 'leather' | 'rubber' | 'metal' | 'mail' | 'skin' | 'hair' | 'fur' | 'glass' | 'plastic' | 'eye' | 'glow';
 
 export interface ChannelDef {
   label: string;
