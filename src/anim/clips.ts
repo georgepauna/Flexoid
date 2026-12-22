@@ -349,6 +349,9 @@ const twoHanded = (thing: string) => ({ R: handle(thing), L: second(thing) });
 /** Drawn with this prop of the library's (`props.ts`). */
 const of = (prop: PropId, use: HandUse, ...also: PropId[]): HandUse => ({ ...use, prop, ...(also.length ? { also } : {}) });
 
+/** The long guns whose parts move (`props/guns.ts`): held as the `rifle` is. */
+const LONG_GUNS: PropId[] = ['carbine', 'compactsmg', 'lmg', 'pumpgun', 'marksman'];
+
 /** What the hands have hold of, clip by clip. Where a clip is not listed its hands are empty; the pocket clips say theirs, and their marks, where they are made (pockets.ts). */
 const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   // (a blow is struck with what the fighter has: the thing drawn from the outfit, or the one the game names with `prefer`; none is made unasked)
@@ -390,19 +393,19 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   StaffStrike: { R: of('staff', handle('staff or pole arm, the rear fist a third of the way up the shaft: its top comes down from over the shoulder onto a head'), 'wizardstaff', 'halberd', 'spear'), L: second('the same shaft, the lead fist 46 cm nearer the top') },
   GreatSlash: { R: of('greatsword', handle('two-handed sword or great axe, the fist under the cross: its edge goes round level, at the height of the chest'), 'greataxe', 'halberd'), L: second('the same grip, a fist nearer the pommel') },
   Smash: { R: of('maul', handle('two-handed weapon: maul, great axe'), 'sledgehammer', 'greataxe', 'greatsword', 'bat'), L: second('two-handed weapon: maul, great axe') },
-  AimPistol: { R: of('pistol', handle('pistol'), 'revolver', 'blaster', 'flintlock', 'raygun', 'stungun'), L: second('pistol') },
-  FirePistol: { R: of('pistol', handle('pistol'), 'revolver', 'blaster', 'flintlock', 'raygun', 'stungun'), L: second('pistol') },
-  AimKneel: { R: of('rifle', handle('long gun, by its grip: on one knee'), 'huntingrifle', 'sniperrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle'), L: second('long gun, under its fore-end') },
-  AimRifle: { R: of('rifle', handle('long gun, by its grip'), 'huntingrifle', 'sniperrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle'), L: second('long gun, under its fore-end') },
-  AimProne: { R: of('sniperrifle', handle('long gun, by its grip: lying on the front, up on both elbows'), 'huntingrifle', 'rifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle'), L: second('long gun, under its fore-end') },
-  DropProne: { R: of('sniperrifle', handle('long gun, by its grip: taken down from the standing aim onto the ground'), 'huntingrifle', 'rifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle'), L: second('long gun, under its fore-end') },
-  RiseProne: { R: of('sniperrifle', handle('long gun, by its grip: brought up off the ground into the standing aim'), 'huntingrifle', 'rifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle'), L: second('long gun, under its fore-end') },
-  FireProne: { R: of('sniperrifle', handle('long gun, by its grip: lying on the front, up on both elbows'), 'huntingrifle', 'rifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle'), L: second('long gun, under its fore-end') },
-  FireKneel: { R: of('rifle', handle('long gun, by its grip: on one knee'), 'huntingrifle', 'sniperrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle'), L: second('long gun, under its fore-end') },
-  FireRifle: { R: of('rifle', handle('long gun, by its grip'), 'huntingrifle', 'sniperrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle'), L: second('long gun, under its fore-end') },
-  Rack: { R: of('shotgun', handle('pump gun, by its grip, at the aim')), L: second('the slide under the barrel: hauled back 9 cm and shoved home') },
-  ReloadPistol: { R: of('pistol', handle('pistol, drawn back before the chest with its muzzle up'), 'blaster', 'raygun', 'stungun'), L: second('the pistol, and the magazine or the cell that goes up into its grip') },
-  Reload: { R: of('rifle', handle('long gun, by its grip'), 'blastrifle', 'smg'), L: second('long gun, and the magazine that goes into it') },
+  AimPistol: { R: of('pistol', handle('pistol'), 'revolver', 'blaster', 'flintlock', 'raygun', 'stungun', 'sidearm'), L: second('pistol') },
+  FirePistol: { R: of('pistol', handle('pistol'), 'revolver', 'blaster', 'flintlock', 'raygun', 'stungun', 'sidearm'), L: second('pistol') },
+  AimKneel: { R: of('rifle', handle('long gun, by its grip: on one knee'), 'huntingrifle', 'sniperrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle', ...LONG_GUNS), L: second('long gun, under its fore-end') },
+  AimRifle: { R: of('rifle', handle('long gun, by its grip'), 'huntingrifle', 'sniperrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle', ...LONG_GUNS), L: second('long gun, under its fore-end') },
+  AimProne: { R: of('sniperrifle', handle('long gun, by its grip: lying on the front, up on both elbows'), 'huntingrifle', 'rifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle', ...LONG_GUNS), L: second('long gun, under its fore-end') },
+  DropProne: { R: of('sniperrifle', handle('long gun, by its grip: taken down from the standing aim onto the ground'), 'huntingrifle', 'rifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle', ...LONG_GUNS), L: second('long gun, under its fore-end') },
+  RiseProne: { R: of('sniperrifle', handle('long gun, by its grip: brought up off the ground into the standing aim'), 'huntingrifle', 'rifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle', ...LONG_GUNS), L: second('long gun, under its fore-end') },
+  FireProne: { R: of('sniperrifle', handle('long gun, by its grip: lying on the front, up on both elbows'), 'huntingrifle', 'rifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle', ...LONG_GUNS), L: second('long gun, under its fore-end') },
+  FireKneel: { R: of('rifle', handle('long gun, by its grip: on one knee'), 'huntingrifle', 'sniperrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle', ...LONG_GUNS), L: second('long gun, under its fore-end') },
+  FireRifle: { R: of('rifle', handle('long gun, by its grip'), 'huntingrifle', 'sniperrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle', ...LONG_GUNS), L: second('long gun, under its fore-end') },
+  Rack: { R: of('shotgun', handle('pump gun, by its grip, at the aim'), 'pumpgun'), L: second('the slide under the barrel: hauled back 9 cm and shoved home') },
+  ReloadPistol: { R: of('pistol', handle('pistol, drawn back before the chest with its muzzle up'), 'blaster', 'raygun', 'stungun', 'sidearm'), L: second('the pistol, and the magazine or the cell that goes up into its grip') },
+  Reload: { R: of('rifle', handle('long gun, by its grip'), 'blastrifle', 'smg', 'carbine', 'compactsmg', 'lmg', 'marksman'), L: second('long gun, and the magazine that goes into it') },
   Shoot: { L: of('bow', handle('bow, by its grip: upright, its string toward the other hand and drawn by it (`ClipProp.strung`), the arrow the bow\'s own'), 'longbow'), R: item('the string, hooked by the fingers under the arrow, from the nocking to the loose', 0.5, 1.65) },
   Chop: { R: of('axe', handle('felling axe, held near the end of the haft'), 'fireaxe'), L: second('felling axe, on the haft beside the other fist') },
   Mine: { R: of('pickaxe', handle('pickaxe, held near the end of the haft')), L: second('pickaxe, on the haft beside the other fist') },

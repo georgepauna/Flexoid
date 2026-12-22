@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute, Group, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { BufferGeometry, Euler, Float32BufferAttribute, Group, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
 import { Skin } from '../core/bones';
 import { MeshBuilder, rigid, Sink } from '../core/builder';
 import { clamp } from '../core/math';
@@ -8,7 +8,7 @@ import { makeMaterial } from '../materials';
 import type { Handling } from '../handling';
 import type { Theme } from '../parts/types';
 import { Culture, culturesIn, Era, erasIn, Genre, genresIn } from '../parts/worlds';
-import { DEFS, listProps, PropDef, propFingers, PropId, PropKind, PropOptions } from './base';
+import { DEFS, listProps, PropDef, propFingers, PropId, PropKind, PropMove, PropOptions } from './base';
 // Importing a file registers its things, and the order here is the order of the catalogue.
 import './house';
 import './food';
@@ -26,6 +26,7 @@ import './play';
 import './tech';
 import './study';
 import './loads';
+import './guns';
 
 export * from './base';
 export { BOTTLE, DATAPAD, GAUGE, GRAINSACK, SCANNER, TELESCOPE } from './house';
@@ -43,6 +44,8 @@ export { BLOWPIPE } from './ranged';
 export { CAMERA, MICROPHONE } from './tech';
 export { arrow, BOW } from './ranged';
 export { CRATE } from './loads';
+export { GUNS, GUN_IDS } from './guns';
+export type { Gun } from './guns';
 
 export const PROP_IDS = [...DEFS.keys()];
 
@@ -66,7 +69,9 @@ export function drawProp(id: PropId, at: Matrix4, sk: Skin, to: (channel: string
   const def = DEFS.get(id);
   if (!def) throw new Error(`no such prop: ${id}`);
   const own = new Map<string, Sink>();
-  def.build({ m: (ch) => own.get(ch) ?? (own.set(ch, new Sink()), own.get(ch)!), sk, hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.hand ?? 1, 0.7, 1.25), worn: o.worn ?? 1, tall: 0.4, across: 0.26 });
+  // (what is kept on a body is one piece with its moving parts)
+  const m = (ch: string) => own.get(ch) ?? (own.set(ch, new Sink()), own.get(ch)!);
+  def.build({ m, part: () => m, sk, hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.hand ?? 1, 0.7, 1.25), worn: o.worn ?? 1, tall: 0.4, across: 0.26 });
   const turn = new Matrix3().getNormalMatrix(at), v = new Vector3();
   for (const [ch, s] of own) {
     const t = to(ch), first = t.count;
@@ -89,20 +94,25 @@ export function drawProp(id: PropId, at: Matrix4, sk: Skin, to: (channel: string
  * thing stiff on the right hand still on it. What `makeProp` makes its meshes of, and what a pack of props is baked
  * from (`game/props.ts`). The geometries and materials are the caller's to dispose of.
  */
-export function propPieces(id: PropId, o: PropOptions = {}): { channel: string; geometry: BufferGeometry; material: MeshStandardMaterial; sink: Sink }[] {
+export function propPieces(id: PropId, o: PropOptions = {}): { channel: string; part?: string; geometry: BufferGeometry; material: MeshStandardMaterial; sink: Sink }[] {
   const def = DEFS.get(id);
   if (!def) throw new Error(`no such prop: ${id}`);
   const b = new MeshBuilder();
   const worn = Math.max(0, CONDITIONS.indexOf(o.condition ?? 'worn'));
-  def.build({ m: (ch) => b.sink(ch), sk: rigid('RightHand'), hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.body ?? o.hand ?? 1, 0.7, 1.25), worn, tall: clamp(o.tall ?? 0.4, 0.1, 1.1), across: clamp(o.across ?? 0.26, 0.16, 0.5) });
+  // (a part that moves has pieces of its own: `part/channel`)
+  def.build({ m: (ch) => b.sink(ch), part: (name) => (def.moves?.[name] ? (ch) => b.sink(`${name}/${ch}`) : (ch) => b.sink(ch)), sk: rigid('RightHand'), plain: !!o.plain, hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.body ?? o.hand ?? 1, 0.7, 1.25), worn, tall: clamp(o.tall ?? 0.4, 0.1, 1.1), across: clamp(o.across ?? 0.26, 0.16, 0.5) });
   const mats = new Map<string, MeshStandardMaterial>();
-  const mat = (ch: string) => {
+  const mat = (key: string) => {
+    const ch = key.slice(key.indexOf('/') + 1);
     let mm = mats.get(ch);
     const cd = def.channels[ch];
     if (!mm) mats.set(ch, (mm = makeMaterial(`${id}_${ch}`, cd.kind ?? 'cloth', o.colors?.[ch] ?? cd.color, { opacity: cd.opacity ?? 1, wear: worn, surface: o.surface })));
     return mm;
   };
-  return [...b.build(1, (ch) => mat(ch).userData.uvRepeat ?? 1, (ch) => mat(ch).userData.paint ?? 0)].map(({ channel, geometry, sink }) => ({ channel, geometry, material: mat(channel), sink }));
+  return [...b.build(1, (ch) => mat(ch).userData.uvRepeat ?? 1, (ch) => mat(ch).userData.paint ?? 0)].map(({ channel, geometry, sink }) => {
+    const cut = channel.indexOf('/');
+    return { channel: channel.slice(cut + 1), ...(cut < 0 ? {} : { part: channel.slice(0, cut) }), geometry, material: mat(channel), sink };
+  });
 }
 
 /**
@@ -141,7 +151,8 @@ export function makeProp(id: PropId, o: PropOptions = {}): Group {
   g.userData.prop = id;
   if (def.pinch) g.userData.pinch = true;
   if (o.mirror) g.userData.mirrored = true;
-  for (const { channel, geometry, material } of propPieces(id, o)) {
+  const nodes = partNodes(id, g, !!o.mirror);
+  for (const { channel, part, geometry, material } of propPieces(id, o)) {
     geometry.deleteAttribute('skinIndex');
     geometry.deleteAttribute('skinWeight');
     if (o.mirror) flip(geometry);
@@ -152,13 +163,47 @@ export function makeProp(id: PropId, o: PropOptions = {}): Group {
     mesh.name = `${id}_${channel}`;
     mesh.userData.channel = channel;
     mesh.castShadow = mesh.receiveShadow = true;
-    g.add(mesh);
+    if (part) (mesh.name = `${id}_${part}_${channel}`), nodes[part].add(mesh.translateX(-nodes[part].position.x).translateY(-nodes[part].position.y).translateZ(-nodes[part].position.z));
+    else g.add(mesh);
   }
   // what the fist closes on: as the thing says, else as it is found to be where the hand takes it
   if (def.grip === 'handle') g.userData.girth = def.thick ? girthOf(def.thick).map((v) => v * (o.hand ?? 1)) : girthIn(g, o.hand ?? 1);
   if (def.draws) g.userData.strung = { on: false, reach: def.draws.reach, nock: [(o.mirror ? -1 : 1) * def.draws.nock[0], def.draws.nock[1], def.draws.nock[2]], with: def.draws.with ?? [] };
   return g;
 }
+
+/** The nodes of a prop's moving parts, put into its group: each at its place, knowing its way (`userData.moves`). */
+export function partNodes(id: PropId, g: Object3D, mirror = false): Record<string, Object3D> {
+  const s = mirror ? -1 : 1, out: Record<string, Object3D> = {};
+  for (const [name, mv] of Object.entries(DEFS.get(id)?.moves ?? {})) {
+    const n = (out[name] = new Object3D()), way: PropMove = { ...mv, at: [s * mv.at[0], mv.at[1], mv.at[2]] };
+    if (mv.slide) way.slide = [s * mv.slide[0], mv.slide[1], mv.slide[2]];
+    if (mv.turn) way.turn = [mv.turn[0], s * mv.turn[1], s * mv.turn[2]];
+    n.name = name;
+    n.position.fromArray(way.at);
+    n.userData.moves = way;
+    n.visible = !mv.loose;
+    g.add(n);
+  }
+  return out;
+}
+
+const _turn = new Euler();
+/**
+ * A moving part of a prop, `k` of its way from where it lies at rest (0) to the end (1): the bolt back, the trigger
+ * pulled, the magazine down out of its well. Returns its node (a part that hangs somewhere else by now, a magazine in
+ * a hand, is found by `propParts` before it goes), or null where the prop has no such part.
+ */
+export function propPart(prop: Object3D, name: string, k: number): Object3D | null {
+  const n = prop.children.find((c) => c.name === name && c.userData.moves), mv = n?.userData.moves as PropMove | undefined;
+  if (!n || !mv) return null;
+  const [x, y, z] = mv.slide ?? [0, 0, 0], [a, b, c] = mv.turn ?? [0, 0, 0], D = (Math.PI / 180) * k;
+  n.position.set(mv.at[0] + x * k, mv.at[1] + y * k, mv.at[2] + z * k);
+  n.quaternion.setFromEuler(_turn.set(a * D, b * D, c * D));
+  return n;
+}
+/** The moving parts of a prop that are on it now, by name. */
+export const propParts = (prop: Object3D): Record<string, Object3D> => Object.fromEntries(prop.children.filter((c) => c.userData.moves).map((c) => [c.name, c]));
 
 /** The second shape of a piece of a thing that is drawn (`PropDef.draws`): where each of its points is at full draw, as a morph target. */
 function drawn(g: BufferGeometry, channel: string, d: NonNullable<PropDef['draws']>, mirror: boolean): void {

@@ -612,8 +612,12 @@ describe('things in hands', () => {
       expect(g.name).toBe(def.id);
       expect(g.userData.prop).toBe(def.id);
       expect(!!g.userData.pinch, def.id).toBe(!!def.pinch);
-      expect(g.children.map((c) => c.name).sort(), def.id).toEqual(Object.keys(def.channels).map((ch) => `${def.id}_${ch}`).sort());
-      for (const mesh of g.children as Mesh[]) {
+      // (a part that moves has meshes of its own in its node, in the thing's channels)
+      const meshes: Mesh[] = [];
+      g.traverse((o) => (o as Mesh).isMesh && meshes.push(o as Mesh));
+      expect([...new Set(meshes.map((c) => c.userData.channel))].sort(), def.id).toEqual(Object.keys(def.channels).sort());
+      if (!def.moves) expect(g.children.map((c) => c.name).sort(), def.id).toEqual(Object.keys(def.channels).map((ch) => `${def.id}_${ch}`).sort());
+      for (const mesh of meshes) {
         const p = mesh.geometry.getAttribute('position');
         expect(p.count, mesh.name).toBeGreaterThan(3);
         for (let i = 0; i < p.count; i++) expect(Math.hypot(p.getX(i), p.getY(i), p.getZ(i)), mesh.name).toBeLessThan(2.6);

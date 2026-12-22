@@ -187,7 +187,7 @@ f.gesture('TalkLow');                 // talking from a chair, the hands over th
 
 `Lie` is `Sleep` awake: on the back with the eyes open and the head straight on its pillow, for one who is ill or resting and is talked with.
 
-The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. Two hundred and sixty-two things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
+The clips are posed for what they hold: tools, weapons, phones, steering wheels and mounts are yours to attach, and they fit. Two hundred and seventy-two things (a broom, a pen, a book, a cup, a spade, a kettle, a pail, a basket, a lantern, a sack, a datapad, a cooking pot, a hand telescope, a bottle, an axe, a pickaxe, a fishing rod, a watering can, a sword, a club, a maul, a pistol, a rifle, a phone, a loaf, an apple, a ball…) come with the library, drawn the way the figures are. [Things in hands](#things-in-hands) has the grip points, what each clip holds and the props.
 
 `Stir`, `Slice`, `Sweep`, `Wipe`, `Lever` and `Prune` are done at things that have a size of their own: a pot on a stove, a board on a table, a table top, the floor under a broom, the edge of a lid with the claw of a bar under it, two shoots of a hedge. A table is as high for a small cook as for a tall one, so these six are posed in metres where every other clip grows with the body, and `CLIP_INFO[name].world` says where the thing is:
 
@@ -304,7 +304,7 @@ coin.position.copy(two.pinchAt);                      // from the palm out to th
 
 #### The props
 
-Two hundred and sixty-two things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and where it is at home (`eras`, `cultures` and `genres`, as a part's; none for a thing of any age), and `listProps({ kind: 'weapon', among: { world: 'eastasia' } })` picks by them (`age: 'historic'` still takes a theme, and `ages` still lists a thing's themes). [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
+Two hundred and seventy-two things are made by the library itself, in the same inked style as the figures and out of nothing but code: what the clips were drawn with, and a few small things to hand over. Each says what it is for (`kind`: a tool, a weapon, a vessel, food …) and where it is at home (`eras`, `cultures` and `genres`, as a part's; none for a thing of any age), and `listProps({ kind: 'weapon', among: { world: 'eastasia' } })` picks by them (`age: 'historic'` still takes a theme, and `ages` still lists a thing's themes). [`docs/WANTED.md`](docs/WANTED.md) is the list of what is to come.
 
 ```ts
 const broom = f.prop('broom');                 // a Group, made for this figure's hand, at its wear level
@@ -526,6 +526,16 @@ clipsOf('pen');                                // [{ clip: 'Write', hand: 'R' },
 | `flintlock` | a single-shot flintlock pistol: a curved stock with a brass cap, cock and pan, a ramrod (the cock down from `ragged`) | fist | `AimPistol`, `FirePistol` (`prefer`) |
 | `musket` | a long musket stocked to the muzzle, three brass bands, a flint lock, a ramrod | fist; other hand under the fore-end | `AimRifle`, `FireRifle` (`prefer`) |
 | `smg` | a submachine gun: a tube body, a straight magazine, a perforated jacket, a wire stock (gone at `torn`) | fist; other hand on the fore grip | `AimRifle`, `FireRifle`, `Reload` (`prefer`) |
+| `carbine` | a short automatic rifle of today: a stock on a tube, a slotted fore-end, a curved magazine, an open dot sight; [its parts move](#guns-that-work) | fist; other hand under the fore-end | `AimRifle`, `FireRifle`, `Reload`, `AimKneel`, `AimProne` (`prefer`) |
+| `compactsmg` | a boxy submachine gun of today: a straight magazine ahead of the trigger, a folding frame of a stock (gone at `torn`), a cocking knob, an open dot sight; its parts move | fist; other hand under the fore-end | `AimRifle`, `FireRifle`, `Reload`, `AimKneel`, `AimProne` (`prefer`) |
+| `lmg` | a belt-fed light machine gun: the belt in a box under it, a carrying handle, a folded bipod, an open dot sight; its parts move | fist; other hand under the fore-end | `AimRifle`, `FireRifle`, `Reload`, `AimKneel`, `AimProne` (`prefer`) |
+| `pumpgun` | a pump shotgun of today in black furniture, spare cartridges in a rack on its left, a ghost ring; its parts move, and it brings a `shell` | fist; other hand on the pump | `AimRifle`, `FireRifle`, `Rack` (`prefer`) |
+| `marksman` | a long self-loading rifle: a straight magazine, a raised cheek piece, a telescopic sight one looks through; its parts move | fist; other hand under the fore-end | `AimRifle`, `FireRifle`, `Reload`, `AimKneel`, `AimProne` (`prefer`) |
+| `sidearm` | a self-loading pistol of today: a squared slide, a moulded frame, three dots to aim by; its parts move | fist, the other hand over it | `AimPistol`, `FirePistol`, `ReloadPistol` (`prefer`) |
+| `fraggrenade` | a round steel hand grenade with a yellow band; the pin and the lever move (gone at `torn`) | fist, the fuse past the thumb | yours to throw |
+| `smokegrenade` | a smoke grenade: a can with a coloured band; the pin and the lever move | fist, the fuse past the thumb | yours to throw |
+| `flashgrenade` | a flash grenade in a six-sided cage with holes; the pin and the lever move | fist, the fuse past the thumb | yours to throw |
+| `breachcharge` | a breaching charge: two blocks strapped to a plate with a sticky face, a box with a switch and a lamp, a handle across the back; the switch moves | fist on the handle, the face away (+Z) | yours to stick to a door |
 | `cleaver` | a butcher's cleaver: a broad square blade with a hole to hang it by | fist | `Slice`, `Attack` (`prefer`) |
 | `mop` | a string mop on a long stick (fewer strands as it wears) | both fists, as the broom | `Sweep` (`prefer`) |
 | `quill` | a goose-feather pen cut to a nib | fingertips, point down | `Write` (`prefer`) |
@@ -723,6 +733,40 @@ for (const p of f.propsFor('TakeNotes', { pack, prefer: ['slate'] })) f.hold(p.o
 ```
 
 `clipProps(clips, also)` lists the props those clips are drawn with (with `also`, what `prefer` can ask for as well). An entry of `propPackData` is a prop's id, or `{ id, key, colors, condition, hand, body }` for one in other colours, worn, or made for another size of hand; `options` are a game build's (`lod`, `atlas`). `propsFor(name, { pack })` takes what the pack has out of it and makes the rest as ever; `keys: { book: 'ledger' }` says which where a prop is there more than once, and without it the one made for the hand nearest the figure's is taken. `pack.make(key, { mirror })` gives one directly. Twenty-six props are 1.3 MiB at level 2 (an atlas of 512, a prop thinned to 250 triangles) and 4.4 MiB at level 1, open in a millisecond or three, and a prop out of a pack is one draw call. What it gives up: a packed prop's colours and wear are baked in, no part of it can be hidden (the water in the pail), and the object is the pack's own, to release and never to dispose of (`pack.dispose()` frees them all).
+
+#### Guns that work
+
+Six guns (`GUN_IDS`: `carbine`, `compactsmg`, `lmg`, `pumpgun`, `marksman`, `sidearm`), three grenades and the breaching charge have parts that move, each a node of its own in the thing's group. They are named alike: `magazine`, `bolt` (the slide of the sidearm), `handle` (the charging handle, the cocking knob, the pump), `trigger`; `shell` on the pump gun, which is not shown until it is used; `pin` and `lever` on a grenade, `switch` on the charge.
+
+```ts
+import { GUNS, propPart, propParts, propSpots } from 'flexoid';
+
+const gun = f.prop('carbine');        // or pack.make('carbine')
+f.hold(gun, 'R');
+propPart(gun, 'bolt', 1);             // all the way back; 0 is home
+propPart(gun, 'trigger', 0.6);
+const mag = propParts(gun).magazine;  // a node: attach it to a hand, or drop it
+propSpots('carbine')!.muzzle;         // [0, 0.07, 0.62]
+```
+
+| Spot (`propSpots`) | In the gun's own frame, metres: the grip in the fist at the origin, +Y up, +Z the muzzle's way, +X its left |
+| --- | --- |
+| `muzzle` | where the shot leaves |
+| `port`, `throw` | the ejection port, and the way a case goes out of it (a direction) |
+| `magazine`, `well`, `out` | the magazine where a hand has it, the mouth it goes up into, and the way it leaves (a direction) |
+| `fore`, `forward` | the other hand, and the way that hand's line lies there (a direction) |
+| `handle` | where a hand takes what cocks it |
+| `eye`, `look` | the eye behind the sights and the way it looks through them (a direction): with the camera there the sight line is the middle of the picture |
+| `butt` | the middle of the butt plate |
+
+In a pack each part is a mesh of the pack's one material, so a gun in the hands of who plays is 4 or 5 draw calls. For everybody else's, ask for it `whole`: one mesh, without its screws, grooves and bevels, 430 to 1,100 triangles.
+
+```ts
+const near = propPackData(['carbine', 'sidearm', 'fraggrenade'], { lod: 0, atlas: 1024, sharp: false });
+const far = propPackData([{ id: 'carbine', whole: true }, { id: 'sidearm', whole: true }], { lod: 2 });
+```
+
+`npx tsx scripts/dev/guns.ts` prints what each costs. The dot of a sight is a disc on the sight line, 1.1 mm across: a game that draws its own hides the channel. The telescopic sight does not magnify.
 
 ### Things kept on the body
 

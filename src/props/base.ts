@@ -20,6 +20,7 @@ import type { Handling } from '../handling';
  * A prop has its own size, whoever holds it: the clips are drawn for a broom of this length and a pot of this
  * height. Only what the hand closes round (a stick, a cup) goes a little with the size of the hand (`hand`).
  */
+export type GunId = 'carbine' | 'compactsmg' | 'lmg' | 'pumpgun' | 'marksman' | 'sidearm';
 export type PropId =
   // house.ts: the first thirty-one, what the clips of a house and its yard were drawn with
   | 'broom' | 'spoon' | 'knife' | 'cloth' | 'pen' | 'board' | 'book' | 'sheet' | 'key' | 'keys' | 'wrench' | 'cup' | 'slate' | 'hammer' | 'mallet' | 'spade' | 'prybar' | 'kettle' | 'shears' | 'bucket' | 'basket' | 'lantern' | 'sack' | 'grainsack' | 'datapad' | 'pot' | 'telescope' | 'gauge' | 'bottle' | 'scanner' | 'trivet'
@@ -53,16 +54,37 @@ export type PropId =
   // road.ts, craft.ts
   | 'suitcase' | 'briefcase' | 'shoppingbag' | 'toolbox' | 'jerrycan' | 'extinguisher' | 'umbrella' | 'sledgehammer' | 'screwdriver' | 'saw'
   // food.ts, desk.ts, play.ts, tech.ts
+  // guns.ts
+  | GunId | 'fraggrenade' | 'smokegrenade' | 'flashgrenade' | 'breachcharge'
   | 'loaf' | 'apple' | 'bowl' | 'tankard' | 'waterskin' | 'coin' | 'ball' | 'injector' | 'holoprojector' | 'phone';
 
 /** What a thing is for: what a catalogue is asked by (`listProps({ kind })`). */
 export const PROP_KINDS = ['tool', 'weapon', 'vessel', 'food', 'light', 'writing', 'load', 'device', 'token', 'toy', 'stand'] as const;
 export type PropKind = (typeof PROP_KINDS)[number];
 
+/**
+ * A part of a prop that moves (`PropDef.moves`): it is a node of its own in the prop's group, named for it, at `at`,
+ * drawn in the prop's own frame as it lies at rest. `propPart(prop, name, k)` moves it `k` (0..1) of its way.
+ */
+export interface PropMove {
+  about: string;
+  /** Where its node is, and what it turns about: the prop's frame, metres. */
+  at: [number, number, number];
+  /** How far it slides at the end of its way (metres), and how far it is turned (degrees about x, y, z). */
+  slide?: [number, number, number];
+  turn?: [number, number, number];
+  /** Not shown until it is used: a shell that is brought to the gun. */
+  loose?: true;
+}
+
 /** What a prop is drawn with: a sink a colour channel, and how big the hand is that will hold it (1: an adult's). */
 export interface PropDraw {
   m(channel: string): Sink;
+  /** The sinks of a part that moves (`PropDef.moves`), channel by channel. */
+  part(name: string): (channel: string) => Sink;
   sk: Skin;
+  /** For a figure some way off (`PropOptions.plain`): without what is under a centimetre, for the props that ask. */
+  plain?: boolean;
   hand: number;
   /** How big the one who has it is against the usual body of 1.75 m: what a thing that lies on the body is draped by (a sack over a shoulder). */
   body: number;
@@ -105,6 +127,8 @@ export interface PropDef extends Filed {
    * sets it from the clip). The channels of `with` are what is on the string, shown only then (an arrow).
    */
   draws?: { reach: number; nock: [number, number, number]; with?: string[]; shift(channel: string, p: Vector3, out: Vector3): void };
+  /** The parts of it that move, by name: a magazine, a bolt. Each is drawn through `d.part(name)`. */
+  moves?: Record<string, PropMove>;
   /** Points of it by name, in its own frame: what it stands on (`foot`) and the way that is up then (`up`, a direction), where else a hand has it. For a thing that is also stood in the world or borne on the body. */
   spots?(o: { hand: number; body: number }): Record<string, [number, number, number]>;
 }
@@ -119,6 +143,8 @@ export interface PropOptions {
   /** A colour a channel, over the prop's own. */
   colors?: Record<string, string>;
   condition?: Condition;
+  /** Without its screws, grooves and bevels, for a figure some way off: a third of the triangles. The guns of `guns.ts` know it. */
+  plain?: boolean;
   /** The other way round, left for right: for the other hand, as a left-hander has it (a board with the hand under its other half). */
   mirror?: boolean;
   /** For a thing that is made to measure and stands in the world (a trivet): how high it stands (0.4; 0.1 to 1.1), and how wide the pot is that stands on it (0.26; 0.16 to 0.5). Metres, whoever uses it. */

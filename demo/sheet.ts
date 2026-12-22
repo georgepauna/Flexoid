@@ -5,7 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BearingName, BoneName, CarryId, Cast, CLIP_INFO, HandledKind, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , Workplace } from '../src';
 import { forest } from './forest';
-import { PROP_IDS, PropPack, propPackData, styleScene } from '../src';
+import { makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
 import { clutter, furniture, KINDS, PROPS, SETS } from './props';
 
 const packs = new Map<number, PropPack>();
@@ -86,6 +86,8 @@ interface Cell {
   headAt?: number;
   /** Seen from between the figure's own eyes, as `FirstPerson` has it (with `game: { only: 'arms' }`): `yaw` and `pitch` are where they look (degrees to its left, down), `fov` the upright angle of view. */
   eyes?: boolean;
+  /** A thing of the library's by itself, no figure: its moving parts `at` so much of their way (0..1), `yaw` 0 from its front (+Z), `dist` in its own lengths (1.6). `through`: from its `eye` spot along its sight line instead. */
+  lone?: { id: PropId; at?: Record<string, number>; pack?: 1 | 2 | 3 | 'near'; whole?: boolean; through?: boolean };
   /** Aim at a hand wherever the pose has put it, from this many hand lengths away (`handDist`, default 4), instead of `y` and `dist`; `yaw` and `pitch` are the figure's. */
   hand?: 'L' | 'R';
   /** Aims at the middle of the library's thing in that hand (`props`), from the side it faces (its +Z) wherever the clip has turned it, `handDist` hand lengths away; `yaw` and `pitch` turn from there. With `"hide": "^body|^hair"` and the like for what is in the way. */
@@ -480,6 +482,21 @@ for (const [i, cell] of spec.cells.entries()) {
   dist *= Math.tan((15 * Math.PI) / 180) / Math.tan(((cell.fov ?? 30) * Math.PI) / 360);
   cam.position.set(tx + Math.sin(yaw) * Math.cos(pitch) * dist, ty + Math.sin(pitch) * dist, tz + Math.cos(yaw) * Math.cos(pitch) * dist);
   cam.lookAt(tx, ty, tz);
+  if (cell.lone) {
+    const { id, at = {}, pack, whole, through } = cell.lone, one = pack ? new PropPack(propPackData([{ id, whole }], pack === 'near' ? { lod: 0, atlas: 1024, sharp: false } : { lod: pack })).make(id)! : makeProp(id);
+    f.object.visible = ground.visible = false;
+    for (const [name, k] of Object.entries(at)) propPart(one, name, k)!.visible = true;
+    scene.add(one);
+    const box = new THREE.Box3().setFromObject(one), mid = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()).length();
+    dist = (cell.dist ?? 1.6) * size;
+    [tx, ty, tz] = [mid.x + ((cell as any).x ?? 0) * size, mid.y + (cell.y ?? 0) * size, mid.z + ((cell as any).z ?? 0) * size];
+    cam.near = 0.005;
+    cam.updateProjectionMatrix();
+    cam.position.set(tx + Math.sin(yaw) * Math.cos(pitch) * dist, ty + Math.sin(pitch) * dist, tz + Math.cos(yaw) * Math.cos(pitch) * dist);
+    cam.lookAt(tx, ty, tz);
+    const eye = through && propSpots(id)!.eye;
+    if (eye) cam.position.fromArray(eye), cam.lookAt(eye[0], eye[1], eye[2] + 1);
+  }
   if (cell.eyes) {
     const eye = f.eyePoint();
     cam.near = 0.01;

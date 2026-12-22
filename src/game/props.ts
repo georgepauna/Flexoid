@@ -1,8 +1,8 @@
-import { BufferGeometry, Group, Mesh, MeshStandardMaterial, Texture } from 'three';
+import { BufferGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Texture } from 'three';
 import { CLIP_INFO, ClipName } from '../anim/clips';
 import type { Condition } from '../config';
 import { girthOf } from '../hold';
-import { getProp, PropId, propPieces } from '../props';
+import { getProp, partNodes, PropId, propPieces } from '../props';
 import { bakeGameData, GameData, GameOptions, gameMeshes, GamePiece } from './bake';
 import { packGame, unpackGame } from './pack';
 
@@ -33,6 +33,10 @@ export interface PropAsk {
   /** The size of the hand, and of the body, it is made for, against those of an adult of 1.75 m (default 1, as `makeProp`). */
   hand?: number;
   body?: number;
+  /** A prop with moving parts (`PropDef.moves`) as one mesh, its parts where they lie at rest: one draw call, for a gun in somebody else's hands. A part that is only shown when it is used (`PropMove.loose`) is left out. */
+  whole?: boolean;
+  /** Without its smallest pieces (`PropOptions.plain`): what goes with `whole`, and its default there. */
+  plain?: boolean;
 }
 
 /** A pack of props as plain arrays (`packProps` makes one block of bytes of it). */
@@ -40,7 +44,7 @@ export interface PropPackData {
   /** The bake: no figure in it, every prop a thing of its own (`GameData.things`, by its key). */
   game: GameData;
   /** What is in it: by key, which prop of the library's, and the hand and body it was made for. */
-  props: { key: string; id: PropId; hand: number; body: number }[];
+  props: { key: string; id: PropId; hand: number; body: number; whole?: boolean }[];
 }
 
 /**
@@ -63,8 +67,8 @@ export function propPackData(asks: (PropId | PropAsk)[], options: GameOptions = 
   for (const ask of asks) {
     const a: PropAsk = typeof ask === 'string' ? { id: ask } : ask, key = a.key ?? a.id;
     if (props.some((p) => p.key === key)) throw new Error(`Two props called "${key}" in one pack: give one of them a key`);
-    for (const p of propPieces(a.id, a)) pieces.push({ key: `${a.id}_${p.channel}`, geometry: p.geometry, material: p.material, sink: p.sink, ink: false, thing: key });
-    props.push({ key, id: a.id, hand: a.hand ?? 1, body: a.body ?? a.hand ?? 1 });
+    for (const p of propPieces(a.id, { ...a, plain: a.plain ?? a.whole })) if (!(a.whole && p.part && getProp(a.id)?.moves?.[p.part].loose)) pieces.push({ key: `${a.id}_${p.channel}`, geometry: p.geometry, material: p.material, sink: p.sink, ink: false, thing: p.part && !a.whole ? `${key}/${p.part}` : key });
+    props.push({ key, id: a.id, hand: a.hand ?? 1, body: a.body ?? a.hand ?? 1, ...(a.whole ? { whole: true } : {}) });
   }
   const game = bakeGameData(pieces, 1, options);
   for (const p of pieces) p.geometry.dispose(), p.material.dispose();
@@ -82,12 +86,12 @@ export function unpackProps(bytes: ArrayBuffer | Uint8Array): PropPackData {
 
 /**
  * A pack of props opened: its atlas, its one material and the mesh of every prop are made here, once. `make` then
- * gives a prop as a new group with one mesh in it, which shares the pack's geometry and material: nothing is built,
+ * gives a prop as a new group with one mesh in it (and one more for each part that moves, `propPart`), which shares the pack's geometry and material: nothing is built,
  * and nothing of it is the caller's to dispose of (`dispose` of the pack when the game is done with all of them).
  */
 export class PropPack {
   readonly material: MeshStandardMaterial;
-  private readonly made = new Map<string, { id: PropId; hand: number; body: number; geometry: BufferGeometry }>();
+  private readonly made = new Map<string, { id: PropId; hand: number; body: number; geometry: BufferGeometry; parts: Record<string, BufferGeometry> | null }>();
 
   constructor(readonly data: PropPackData) {
     const built = gameMeshes(data.game);
@@ -96,7 +100,12 @@ export class PropPack {
     built.opaque.geometry.dispose();
     for (const t of built.things) {
       const p = data.props.find((q) => q.key === t.id);
-      if (p) this.made.set(t.id, { id: p.id, hand: p.hand, body: p.body, geometry: t.geometry });
+      if (p) this.made.set(t.id, { id: p.id, hand: p.hand, body: p.body, geometry: t.geometry, parts: p.whole ? null : {} });
+    }
+    // (a part that moves is a thing of its own in the bake: `gun/magazine`)
+    for (const t of built.things) {
+      const cut = t.id.lastIndexOf('/'), of = cut > 0 && !this.made.has(t.id) ? this.made.get(t.id.slice(0, cut)) : null;
+      if (of?.parts) of.parts[t.id.slice(cut + 1)] = t.geometry;
     }
   }
 
@@ -132,6 +141,16 @@ export class PropPack {
     if (opts.mirror) (g.userData.mirrored = true), (mesh.scale.x = -1);
     mesh.castShadow = mesh.receiveShadow = true;
     g.add(mesh);
+    if (p.parts && Object.keys(p.parts).length)
+      for (const [name, node] of Object.entries(partNodes(p.id, g, opts.mirror))) {
+        const part: Object3D | null = p.parts[name] ? new Mesh(p.parts[name], this.material) : null;
+        if (!part) continue;
+        part.name = `${key}_${name}`;
+        part.castShadow = part.receiveShadow = true;
+        if (opts.mirror) part.scale.x = -1;
+        node.add(part);
+        part.position.copy(node.position).negate();
+      }
     return g;
   }
 
@@ -141,7 +160,7 @@ export class PropPack {
   }
 
   dispose(): void {
-    for (const p of this.made.values()) p.geometry.dispose();
+    for (const p of this.made.values()) [p.geometry, ...Object.values(p.parts ?? {})].forEach((g) => g.dispose());
     for (const t of [this.material.map, this.material.normalMap, this.material.roughnessMap, this.material.emissiveMap]) t?.dispose();
     this.material.dispose();
     this.made.clear();
