@@ -1,3 +1,4 @@
+import { breath, shifts, shiftWith } from './living';
 import { clamp, DEG, lerp, smoothstep, TAU, hyp } from '../core/math';
 import { ArmPose, curve, Pose, rx, rz } from './pose';
 import { ClipDef } from './gait';
@@ -236,23 +237,28 @@ export const SOCIAL: Record<string, ClipDef> = {
   Cry: {
     label: 'Cry',
     group: 'Feel',
-    duration: 3,
+    duration: 4.5,
     loop: true,
-    fn: (p, _t, u) => {
-      const a = u * TAU;
-      const sob = Math.pow(Math.abs(sin(a * 2)), 3) * (0.6 + 0.4 * sin(a));
-      // face in the hands, shoulders jerking
-      p.hips(0, -0.06, -0.02, 8, 0, 0);
-      p.spine(26 + 5 * sob, 0, 0);
-      p.head(34 + 3 * sob, 0, 0);
-      for (const side of SIDES) {
-        p.arm(side, { ...REST, shrug: 10 + 6 * sob, wrist: [-10, 0, 0] });
-        p.reach(side, { at: [0.045, 0.02, 0.16], space: 'head', elbow: [0.25, -1, 0.3], roll: 80 });
-      }
-      p.fingers('both', 0.15);
-      p.foot('L', { x: 0.02, z: 0.0, yaw: 4 });
-      p.foot('R', { x: -0.02, z: -0.01, yaw: 2 });
-    },
+    fn: (() => {
+      // the face in the hands: sobs that come in bunches, each a jerk up through the shoulders and a slower fall, a breath
+      // caught between them, and one that goes right down to the knees
+      const SOBS = [0.2, 0.62, 1.0, 1.75, 2.12, 2.46, 2.8, 3.7], sob = (t: number) => SOBS.reduce((n, s, i) => n + (0.7 + 0.3 * sin(i * 2.4)) * pulse(t, s, s + 0.07, s + 0.09, s + 0.36), 0);
+      const deep = curve([[0, 0.2], [1.6, 0.1], [2.7, 1], [3.2, 0.9], [4.1, 0], [4.5, 0.2]], true), sway = shifts(4.5, [1.4, 0.4], [3.6, -0.3]);
+      return (p: Pose, t: number, u: number) => {
+        const k = sob(t), after = sob(t - 0.05), d = deep(u), s = sway(u);
+        p.hips(0, -0.06 - 0.05 * d - 0.008 * after, -0.02 - 0.03 * d, 8 + 5 * d, 0, 0);
+        p.spine(25 + 10 * d - 5 * k, 3 * s.k, 0);
+        p.head(33 + 4 * d + 5 * after, 0, 3 * s.k);
+        for (const side of SIDES) {
+          p.arm(side, { ...REST, shrug: 8 + 11 * k, wrist: [-10, 0, 0] });
+          p.reach(side, { at: [0.045, 0.02, 0.16], space: 'head', elbow: [0.25, -1, 0.3], roll: 80 });
+        }
+        p.fingers('both', 0.15);
+        p.foot('L', { x: 0.02, z: 0.0, yaw: 4 });
+        p.foot('R', { x: -0.02, z: -0.01, yaw: 2 });
+        shiftWith(p, s);
+      };
+    })(),
   },
 
   GlovesOff: {
@@ -354,47 +360,51 @@ export const SOCIAL: Record<string, ClipDef> = {
   Scared: {
     label: 'Scared',
     group: 'Feel',
-    duration: 2,
+    duration: 4,
     loop: true,
-    fn: (p, _t, u) => {
-      const a = u * TAU;
-      const tr = sin(a * 14);
-      // shrunk down behind raised arms, knees together, shaking
-      p.hips(0.004 * tr, -0.3, -0.12, 14, -8, 0);
-      p.spine(24 + tr, -6, 0);
-      p.head(20, 10 + 6 * sin(a), 0);
-      for (const side of SIDES) {
-        p.arm(side, { ...REST, shrug: 16 + tr });
-        p.reach(side, { at: [0.1, 0.16 + 0.004 * tr, 0.17], space: 'head', elbow: [0.4, -0.6, 1], roll: 60 });
-      }
-      p.fingers('both', 0.4);
-      p.foot('L', { x: 0.0, z: 0.05, yaw: -4 });
-      p.foot('R', { x: -0.02, z: -0.12, yaw: 0, pitch: 26 });
-    },
+    fn: (() => {
+      // shrunk down behind raised arms, knees together, shaking; a look over them on one side, and a flinch back down
+      const peek = curve([[0, 0], [0.24, 0], [0.36, 1], [0.5, 1], [0.545, -0.55], [0.66, -0.3], [0.9, 0], [1, 0]]);
+      return (p: Pose, _t: number, u: number) => {
+        const k = peek(u), up = clamp(k, 0, 1), down = clamp(-k, 0, 1), shake = 0.7 + 0.3 * sin(u * TAU * 3) - 0.4 * up + 0.8 * down, tr = shake * sin(u * TAU * 29), b = breath(u, 4);
+        p.hips(0.004 * tr, -0.3 + 0.045 * up - 0.08 * down, -0.12 - 0.05 * down, 14, -8 + 6 * up - 8 * down, 0);
+        p.spine(24 + tr - 9 * up + 9 * down - 1.5 * b, -6 + 8 * up - 9 * down, 0);
+        p.head(20 - 13 * up + 6 * down, 10 + 14 * up - 6 * down, 0);
+        for (const side of SIDES) {
+          p.arm(side, { ...REST, shrug: 16 + tr - 4 * up });
+          p.reach(side, { at: [0.1 + 0.025 * up - 0.02 * down, 0.16 + 0.004 * tr - 0.05 * up + 0.02 * down, 0.17 + 0.02 * up], space: 'head', elbow: [0.4, -0.6, 1], roll: 60 });
+        }
+        p.fingers('both', 0.4);
+        p.foot('L', { x: 0.0, z: 0.05, yaw: -4 });
+        p.foot('R', { x: -0.02, z: -0.12, yaw: 0, pitch: 26 });
+      };
+    })(),
   },
 
   Shiver: {
     label: 'Shiver',
     group: 'Feel',
-    duration: 1.6,
+    duration: 4.8,
     loop: true,
-    fn: (p, _t, u) => {
-      const a = u * TAU;
-      const tr = sin(a * 16);
-      // hugging the arms, shoulders up round the ears, teeth chattering
-      const sway = sin(a);
-      p.hips(0.014 * sway + 0.003 * tr, -0.08 - 0.006 * Math.abs(sway), 0, 6, 0, 1.5 * sway);
-      p.spine(16 + 0.8 * tr, 0, -2 * sway);
-      p.head(12, 2 * tr, sway);
-      p.arm('L', { ...REST, shrug: 16 + tr });
-      p.arm('R', { ...REST, shrug: 16 + tr });
-      // each hand on the other arm, not past it
-      p.reach('L', { at: [-0.1, 0.04, 0.22], elbow: [0.4, -1, 0.4] });
-      p.reach('R', { at: [-0.1, -0.05, 0.18], elbow: [0.4, -1, 0.4] });
-      p.fingers('both', 0.5);
-      p.foot('L', { x: 0.01, z: 0.01, yaw: 2 });
-      p.foot('R', { x: -0.02, z: -0.01, yaw: 0 });
-    },
+    fn: (() => {
+      // hugging the arms, shoulders up round the ears, teeth chattering: it comes in fits, and the weight goes from foot to foot to be moving at all
+      const fit = curve([[0, 0.5], [0.1, 1], [0.24, 0.8], [0.36, 0.25], [0.5, 0.3], [0.58, 1.2], [0.7, 0.9], [0.84, 0.3], [1, 0.5]], true), foot = shifts(4.8, [0.4, 0.8], [1.6, -0.8], [2.7, 0.7], [3.8, -0.7]);
+      return (p: Pose, _t: number, u: number) => {
+        const k = fit(u), tr = k * sin(u * TAU * 48), w = foot(u), rub = 0.018 * sin(u * TAU * 7) * (1 - 0.5 * k);
+        p.hips(0.003 * tr, -0.08 - 0.02 * k, 0, 6 + 2 * k, 0, 0);
+        p.spine(14 + 0.8 * tr + 5 * k, -3 * w.k, 0);
+        p.head(10 + 3 * k, 2 * tr - 3 * w.k, 0);
+        p.arm('L', { ...REST, shrug: 12 + 5 * k + tr });
+        p.arm('R', { ...REST, shrug: 12 + 5 * k + tr });
+        // each hand on the other arm, not past it, and rubbing it
+        p.reach('L', { at: [-0.1, 0.04 + rub, 0.22], elbow: [0.4, -1, 0.4] });
+        p.reach('R', { at: [-0.1, -0.05 - rub, 0.18], elbow: [0.4, -1, 0.4] });
+        p.fingers('both', 0.5);
+        p.foot('L', { x: 0.01, z: 0.01, yaw: 2 });
+        p.foot('R', { x: -0.02, z: -0.01, yaw: 0 });
+        shiftWith(p, { k: w.k, dip: 1.4 * w.dip });
+      };
+    })(),
   },
 
   Tired: {
@@ -778,11 +788,13 @@ export const SOCIAL: Record<string, ClipDef> = {
         p.arm('L', { ...REST, shrug: 12 * (1 - k) });
         p.arm('R', { ...REST, shrug: 14 * (1 - k) });
         const pole: [number, number, number] = [lerp(1, 0.5, k), lerp(0.2, -1, k), lerp(0.3, 0, k)];
-        p.reach('R', { at: mix3([0.07, 0.5, 0.02], [0.06, -0.1, 0.5], k), elbow: pole });
-        p.reach('L', { at: mix3([0.05, 0.46, 0.06], [0.04, -0.16, 0.47], k), elbow: pole });
+        const kk = clamp(k, 0, 1), haft = unit(kk < 0.5 ? mix3([0, 0.3, -0.95], [0, 0.85, 0.5], kk * 2) : mix3([0, 0.85, 0.5], [0, -0.35, 0.94], kk * 2 - 1));
+        // (the left fist beside the right one on the haft, towards its end, whichever way that is)
+        const H = mix3([0.02, 0.5, 0.02], [0.02, -0.1, 0.5], k);
+        p.reach('R', { at: H, elbow: pole });
+        p.reach('L', { at: [-H[0], H[1] - 0.095 * haft[1], H[2] - 0.095 * haft[2]], elbow: pole });
         p.fingers('both', 1);
-        const kk = clamp(k, 0, 1);
-        p.grip('R', swung(kk < 0.5 ? mix3([0, 0.3, -0.95], [0, 0.85, 0.5], kk * 2) : mix3([0, 0.85, 0.5], [0, -0.35, 0.94], kk * 2 - 1), [1, 0, 0]));
+        p.grip('R', swung(haft, [1, 0, 0]));
         p.foot('L', { x: 0.1, z: 0.1, yaw: 14 });
         p.foot('R', { x: -0.1, z: -0.08, yaw: 24 });
       };

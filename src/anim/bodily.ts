@@ -77,7 +77,7 @@ const rms = (v: number[]) => Math.sqrt(v.reduce((a, b) => a + b * b, 0) / v.leng
  */
 export function bodily(def: ClipDef, n: number, dt: number, write: (i: number) => Pose): ((p: Pose, i: number) => void) | null {
   if (def.speed || def.turn || def.ends || def.body === 0) return null;
-  const loop = !!def.loop, T = (n - 1) * dt, more = def.body ?? 1;
+  const loop = !!def.loop, T = (n - 1) * dt, more = def.body ?? (def.carry ? 0.5 : def.world ? 0.6 : 1); // (a hand that has to find a place gets a quieter body under it)
   const hands = { L: [] as Vector3[], R: [] as Vector3[] }, low: number[] = [], lain: number[] = [], own: number[][] = [];
   for (let i = 0; i < n; i++) {
     const p = write(i);

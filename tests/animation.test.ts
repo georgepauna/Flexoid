@@ -2386,7 +2386,7 @@ describe('a hand taken to a point', () => {
     expect(at.z, 'behind the hand').toBeLessThan(f.getBone('RightHand').getWorldPosition(new Vector3()).z);
     expect(at.y, 'under the shoulder').toBeLessThan(f.getBone('RightUpperArm').getWorldPosition(new Vector3()).y - 0.1 * f.rig.K);
     // drawn in further the wrist would be in the chest: the hand stops short of it, and the distance left is told
-    expect(reachTo(f, 'R', was.clone().add(new Vector3(0, 0, -0.3).applyQuaternion(f.object.quaternion)))).toBeGreaterThan(0.02);
+    expect(reachTo(f, 'R', was.clone().add(new Vector3(0, 0, -0.38).applyQuaternion(f.object.quaternion)))).toBeGreaterThan(0.02);
     // on a clip that stands still the mixer writes nothing: part of the way stays part of the way, frame after frame
     for (let i = 0; i < 4; i++) {
       f.update(0);

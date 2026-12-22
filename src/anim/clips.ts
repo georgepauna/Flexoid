@@ -14,6 +14,7 @@ import type { GesturePart } from './layer';
 import type { PropId } from '../props';
 import { pulse, STORY, swung, weigh } from './story';
 import { breath, looks, lookWith, shifts, shiftWith } from './living';
+import { AFOOT } from './afoot';
 import { MOVES } from './moves';
 import { SOCIAL } from './social';
 import { BASKET_BORNE, CHORES, CRATE_BORNE, deskAt, PAIL, SACK_BORNE, SACK_SHOULDER, SACK_STANDS, SACK_TIMES, SACK_TUGGED, WORKPLACES as PLACED } from './chores';
@@ -99,7 +100,7 @@ const BASICS: Record<string, ClipDef> = {
     duration: 8,
     loop: true,
     fn: (() => {
-      const look = looks(8, [0.5, -3, 0], [1.7, 24, 3], [3.4, 2, -1], [5.3, -22, 1], [7.1, 8, 0]), weight = shifts(8, [3.1, 0.5], [6.7, 0]);
+      const look = looks(8, [0.5, -3, 0], [1.7, 20, 3], [3.4, 2, -1], [5.3, -18, 1], [7.1, 8, 0]), weight = shifts(8, [3.1, 0.5], [6.7, 0]);
       return (p: Pose, _t: number, u: number) => {
         const b = breath(u, 3), w = weight(u);
         // weight on the right leg, hip thrown out; the left leg stands off to the side. Now and then it goes half-way over, and back
@@ -113,7 +114,7 @@ const BASICS: Record<string, ClipDef> = {
         p.foot('L', { x: 0.115, z: 0.07, yaw: 30 });
         p.foot('R', { x: -0.055, z: -0.025, yaw: 14 });
         shiftWith(p, w);
-        lookWith(p, look(u));
+        lookWith(p, look(u), 0.2, 0.05);
       };
     })(),
   },
@@ -320,7 +321,7 @@ const BASICS: Record<string, ClipDef> = {
   },
 };
 
-const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...HANDLE, ...POCKETS };
+const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...HANDLE, ...POCKETS };
 
 export type ClipName =
   | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'KneelBoth' | 'Squat' | 'SitKnees' | 'Faint' | 'Hide' | 'Wake' | 'SearchBody' | 'Cuff' | 'Cuffed' | 'Drag' | 'TieBoot' | 'KickBall' | 'Wash' | 'Sleep' | 'Lie' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'CheckWatch' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped' | 'AtEase' | 'Captive' | 'SitDown' | 'StandUp'

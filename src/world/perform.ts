@@ -2371,7 +2371,8 @@ export class Performer {
         arm.short = 0;
         continue;
       }
-      if (arm.gap <= GAP * K) {
+      // (told that it falls short it is not there again for a hair's breadth: a body that breathes and looks about would have it told over and over)
+      if (arm.gap <= GAP * K * (arm.short >= 0.25 && !arm.then && !arm.fail ? 0.5 : 1)) {
         arm.short = 0;
         // (a frame of no time calls nothing)
         if (arm.then && dt > 0) tell(hand, arm.then), (arm.then = null);

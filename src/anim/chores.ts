@@ -1,3 +1,4 @@
+import { breath, looks, lookWith, shifts, shiftWith } from './living';
 import { Quaternion, Vector3 } from 'three';
 import { clamp, DEG, lerp, smoothstep, TAU, hyp } from '../core/math';
 import { curve, Pose } from './pose';
@@ -805,11 +806,14 @@ export const CHORES: Record<string, ClipDef> = {
       // a wet cloth gathered to a rope between the two fists before the belly: twisted hard, eased, twisted again,
       // and shaken out once
       const tw = curve([[0, 0], [0.1, 0], [0.3, 1], [0.4, 1], [0.5, 0.2], [0.68, 1], [0.78, 1], [0.92, 0], [1, 0]], true);
+      const weight = shifts(3, [0.15, 0.35], [1.6, -0.35]);
       return (p: Pose, _t: number, u: number) => {
         const k = clamp(tw(u), 0, 1), sh = pulse(u, 0.84, 0.88, 0.94, 0.99) * Math.sin(u * TAU * 10);
-        p.hips(0, -0.03 - 0.01 * k, -0.02, 5, 0, 0);
-        p.spine(10 + 4 * k, 0, 0);
-        p.head(20 - 2 * k, 0, 0);
+        const w = weight(u), way = u < 0.5 ? 1 : -1;
+        // (the whole of it goes into the twist: the shoulders turn with the one fist and the hips against them)
+        p.hips(0, -0.03 - 0.025 * k, -0.02, 5 + 2 * k, -3 * way * k, 0);
+        p.spine(9 + 7 * k, 7 * way * k, 3 * way * k);
+        p.head(20 - 4 * k, -4 * way * k, 0);
         for (const [side, s] of [['L', 1], ['R', -1]] as const) {
           p.arm(side, { ...REST, shrug: 3 + 5 * k });
           p.reach(side, { at: [0.15 - 0.015 * k, -0.12 - 0.01 * k + 0.025 * sh, 0.27], space: 'body', elbow: [0.9, -0.5 - 0.2 * k, -0.2], roll: -60 + s * 40 * k });
@@ -817,6 +821,7 @@ export const CHORES: Record<string, ClipDef> = {
         p.fingers('both', 1);
         p.foot('L', { x: 0.11, z: 0.03, yaw: 12 });
         p.foot('R', { x: -0.11, z: -0.03, yaw: 14 });
+        shiftWith(p, w);
       };
     })(),
   },
@@ -1305,6 +1310,7 @@ export const CHORES: Record<string, ClipDef> = {
     group: 'Work',
     duration: 3.6,
     loop: true,
+    body: 0, // (it leans on the other hand)
     fn: (p, _t, u) => {
       const a = u * TAU;
       // a cloth under the flat of the hand, taken in long ovals over a table top, with the other hand leaned on it;
@@ -1896,57 +1902,70 @@ export const CHORES: Record<string, ClipDef> = {
     group: 'Act',
     duration: 4,
     loop: true,
-    fn: (p: Pose, _t: number, u: number) => {
+    body: 0, // (it is taken up and set down as it stands at the start of the loop: nothing may be laid under it there)
+    fn: (() => {
+      const look = looks(4, [0.9, -12, -3], [2.2, 9, 1], [3.0, 0, 0]), weight = shifts(4, [0.7, 0.42], [2.3, 0.22]);
+      return (p: Pose, _t: number, u: number) => {
       // a pail, a basket or a lantern hung from the right fist: the arm long and far enough out for what hangs to clear the
       // knee (a pail's half-width is the same beside a child's leg, so the arm is out by an angle that knows the body's size),
       // the shoulder drawn down by it, the trunk a little off it and the other arm out for the balance. Over a gait, as a
       // gesture, it is the arm alone; the fist keeps the thing hanging straight down
-      const a = sin(u * TAU), b = sin(2 * u * TAU + 0.6);
+      const a = 0.5 + 0.5 * breath(u, 1), b = sin(2 * u * TAU + 0.6);
       // (the fist 15 cm clear of the thigh: the thigh's side is about 0.2 of the body's size out, the shoulder 0.185, the arm 0.62 long)
       const out = Math.asin(clamp((0.15 + 0.0175 * p.size) / (0.62 * p.size), 0.1, 0.5)) / DEG;
       stand(p);
       p.hips(0.008, -0.034 - 0.003 * a, 0, 0, -2, 0);
-      weigh(p, 0.22);
+      shiftWith(p, weight(u), 0.008);
       p.spine(1 + 0.5 * a, 2, -4 - 0.5 * a);
       p.head(-1, -2, 3);
       p.arm('L', { ...REST, raise: -65 + 1.5 * a, elbow: 26, swing: -2 });
       p.arm('R', { raise: -80 + out, swing: 2 + 1.2 * b, elbow: 9, twist: -6, shrug: -9 });
       p.grip('R', { fwd: [0, -1, 0], up: [0, 0, 1], lead: 'fwd' });
       p.fingers('R', 1);
-    },
+        lookWith(p, look(u), 0.2, 0);
+      };
+    })(),
   },
   CarryCrook: {
     label: 'Carry on the arm',
     group: 'Act',
     duration: 4,
     loop: true,
-    fn: (p: Pose, _t: number, u: number) => {
+    body: 0, // (it is taken up and set down as it stands at the start of the loop: nothing may be laid under it there)
+    fn: (() => {
+      const look = looks(4, [0.8, -10, -8], [2.0, 10, 0], [3.0, 0, 0]), weight = shifts(4, [0.7, 0.4], [2.3, 0.2]);
+      return (p: Pose, _t: number, u: number) => {
       // a basket by its hoop in the crook of the right elbow: the elbow out from the side and a little forward, far enough
       // for the basket to hang clear of the hip (its half-width is the same beside a child, so the reach is not all the
       // body's), the forearm up and in before the ribs with the hand loosely shut, the trunk a little off the weight
       // and the other arm easy. Over a gait, as a gesture, it is the arm alone; the basket hangs plumb from the forearm
-      const a = sin(u * TAU), b = sin(2 * u * TAU + 0.6), wide = 0.03 * (1 / p.size - 1);
+      const a = 0.5 + 0.5 * breath(u, 1), b = sin(2 * u * TAU + 0.6), wide = 0.03 * (1 / p.size - 1);
       stand(p);
       p.hips(0.01, -0.03 - 0.003 * a, 0, 0, -2, 0);
-      weigh(p, 0.2);
+      shiftWith(p, weight(u), 0.008);
       p.spine(1 + 0.4 * a, 3, -3 - 0.4 * a);
       p.head(-1, -3, 2);
       p.arm('L', { ...REST, raise: -67 + 1.2 * a, elbow: 28, swing: -3 });
       p.arm('R', { raise: -62, swing: 22, elbow: 100, twist: -20, shrug: -5, wrist: [0, 12, 0] });
       p.reach('R', { at: [0.2 + wide, 0.04 + 0.004 * b, 0.285 + 0.003 * a], space: 'chest', elbow: [1, -0.75, -0.1] });
       p.fingers('R', 0.45);
-    },
+        lookWith(p, look(u), 0.2, 0);
+      };
+    })(),
   },
   CarryArms: {
     label: 'Carry in both arms',
     group: 'Act',
     duration: 4,
     loop: true,
-    fn: (p: Pose, _t: number, u: number) => {
+    body: 0, // (it is taken up and set down as it stands at the start of the loop: nothing may be laid under it there)
+    fn: (() => {
+      const look = looks(4, [0.9, 8, 0], [2.6, -6, 2], [3.0, 0, 0]), weight = shifts(4, [0.6, 0.2], [2.2, 0]);
+      return (p: Pose, _t: number, u: number) => {
       // a full sack upright against the belly, in no hand: it is borne on the chest (`SACK_BORNE`), its foot before the
       // belt on the left forearm and the right arm round its side, the trunk leant back from it and the head clear of
       // its top. Over a gait, as a gesture, it is both arms, and the sack goes as the chest does
-      const a = sin(u * TAU), b = sin(2 * u * TAU + 0.6);
+      const a = 0.5 + 0.5 * breath(u, 1), b = sin(2 * u * TAU + 0.6);
       stand(p);
       p.hips(0, -0.036 - 0.004 * a, -0.022, -5, 0, 0);
       p.spine(-6 + 0.6 * a, 0, 0);
@@ -1957,7 +1976,10 @@ export const CHORES: Record<string, ClipDef> = {
       p.reach('L', { at: [-0.035, -0.46 + 0.004 * b, 0.3], elbow: [0.7, -0.5, -0.5], roll: 80 });
       p.reach('R', { at: [0.2, -0.26 + 0.004 * b, 0.345], elbow: [0.9, -0.5, -0.2], roll: 20 });
       p.fingers('L', 0.3).fingers('R', 0.38);
-    },
+        shiftWith(p, weight(u), 0.008);
+        lookWith(p, look(u), 0.2, 0);
+      };
+    })(),
   },
   ShoulderSack: {
     label: 'Sack onto the shoulder',
@@ -2099,15 +2121,18 @@ export const CHORES: Record<string, ClipDef> = {
     group: 'Act',
     duration: 4,
     loop: true,
-    fn: (p: Pose, _t: number, u: number) => {
+    body: 0, // (it is taken up and set down as it stands at the start of the loop: nothing may be laid under it there)
+    fn: (() => {
+      const look = looks(4, [0.8, 11, 0], [2.4, -4, -3], [3.0, 0, 0]), weight = shifts(4, [0.7, 0.2], [2.3, 0.1]);
+      return (p: Pose, _t: number, u: number) => {
       // a sack slung over the right shoulder, its neck in the fist in front of the collarbone and its weight on the back: the
       // trunk bowed under it and a little off to the other side, the head brought up again to look ahead and off the neck of
       // the sack, the elbow down by the ribs. The sack is fixed in the fist and the fist to the chest, so it lies on the back
       // however the trunk goes: over a gait, as a gesture, it is this arm
-      const a = sin(u * TAU), b = sin(2 * u * TAU + 0.6);
+      const a = 0.5 + 0.5 * breath(u, 1), b = sin(2 * u * TAU + 0.6);
       stand(p);
       p.hips(0.006, -0.03 - 0.004 * a, -0.018, 7, 0, 0);
-      weigh(p, 0.1);
+      shiftWith(p, weight(u), 0.008);
       p.spine(2 + 0.7 * a, 0, -2.5);
       p.head(-5.5 - 0.4 * a, 3, -2);
       p.arm('L', { ...REST, raise: -66 + 1.2 * a, swing: 4 + 1.5 * b, elbow: 28 });
@@ -2116,6 +2141,8 @@ export const CHORES: Record<string, ClipDef> = {
       const chest = _chest.copy(p.q.Hips).multiply(p.q.Spine).multiply(p.q.Chest);
       p.grip('R', { up: _v.set(0, sin(SLUNG), -cos(SLUNG)).applyQuaternion(chest).toArray(), fwd: _v.set(0, cos(SLUNG), sin(SLUNG)).applyQuaternion(chest).toArray() });
       p.fingers('R', 1);
-    },
+        lookWith(p, look(u), 0.2, 0);
+      };
+    })(),
   },
 };

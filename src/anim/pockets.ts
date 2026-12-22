@@ -1,3 +1,4 @@
+import { breath, shifts, shiftWith } from './living';
 import { lerp, smoothstep, TAU } from '../core/math';
 import { CarryId, ITEM } from '../carry';
 import type { Hand } from '../hold';
@@ -267,12 +268,16 @@ export const POCKETS: Record<string, ClipDef> = {
     duration: 4,
     loop: true,
     hands: { R: { thing: 'what was taken out, or is to be put away: phone, flask, purse, tool', grip: 'item' } },
-    fn: (p, _t, u) => {
-      const a = Math.sin(u * TAU);
+    fn: (() => {
+      const weight = shifts(4, [1.3, 0.25], [3.3, 0]);
+      return (p: Pose, _t: number, u: number) => {
+      const a = -1.5 * breath(u, 1);
       heldItem(p, 1 - 0.25 * Math.max(0, Math.sin(u * TAU * 2)) * (u > 0.5 ? 1 : 0));
       p.q.Spine.multiply(rx(0.8 * a));
       p.q.Chest.multiply(rx(0.8 * a));
-    },
+      shiftWith(p, weight(u), 0.006);
+      };
+    })(),
   },
   ...pair('Pocket', 'trouser pocket', ['Take from pocket', 'Put in pocket'], 'pocketR', front, FRONT, [0.3, 1], [1.6, 1.8]),
   ...pair('BackPocket', 'back pocket', ['Take from back pocket', 'Put in back pocket'], 'seatR', seat, SEAT, [0.2, 0.5], [1.75, 1.95]),

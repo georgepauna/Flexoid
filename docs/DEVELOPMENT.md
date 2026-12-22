@@ -108,6 +108,17 @@ Beside `cols`, `w`, `h`, `bg` and `cells` a spec may set a game's light in place
 
 The lamp's shadows are the Workshop's own (the same map and bias), so a sheet shows a face as the Workshop does. A sheet is one page load: more than about 30 cells, or a dozen game builds, and it does not finish in the 30 s `shot.cjs` waits; split it.
 
+**Clips, quickly.** `scripts/reel.cjs` renders strips of clips, twelve moments a row and six rows a sheet, with one lighter figure (no ink) that goes through all of them: 6 clips take about 15 s, all 351 a minute and a half in two halves side by side. The place to look at a change to many clips; the sheets above are for the look of one.
+
+```bash
+node scripts/reel.cjs /tmp/reel Limp,Sneak,Guard --yaw 80
+node scripts/reel.cjs /tmp/work group:Work --yaw 30 --config Knight
+```
+
+It writes the sheets into that directory and prints which clips are on each. `--n`, `--rows`, `--w`, `--h`, `--dist` and `--y` set the rest.
+
+`npx tsx scripts/dev/life.ts [Clip …]` prints how alive clips are: how far the hips go, how much the hips, chest and head turn, whether the two arms are twins, how much of the clip stands dead still and how hard it stops. A clip under 2 cm and 8 degrees had better be somebody at attention.
+
 A hard sun at noon is about `"tone": "aces", "key": 7, "env": 0.8, "keyPos": [3, 6, 2.5]`, a low one with little sky `"key": 4, "env": 0.35`, dusk `"key": 0.5, "env": 0.12, "keyPos": [5, 1.5, 2.5]`. A sheet with a row of figures as they are and a row with `"paint": true` shows what `PaintHold` does there; a file loaded with `glb` casts no shadow, as in a game that has not set `castShadow`.
 
 Keep cells at least 400 × 640 so details survive, and do close-ups of small things (a watch, a buckle, a face).

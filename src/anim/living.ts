@@ -1,7 +1,9 @@
 import { Quaternion } from 'three';
-import { clamp } from '../core/math';
+import { clamp, TAU } from '../core/math';
 import { rz, type Pose } from './pose';
 import { settle } from './weight';
+
+type V3 = [number, number, number];
 
 /**
  * What a body does that does nothing: for the clips somebody stands, sits or waits in. No part of it is a sine. A look goes
@@ -81,4 +83,27 @@ export function weigh(p: Pose, k: number): void {
   p.q.Spine.multiply(rz(-3.5 * k));
   p.q.Chest.multiply(rz(-3.5 * k));
   p.q.Neck.multiply(rz(2 * k));
+}
+
+/**
+ * Light on the feet: laid over a stance (`guard`) that is held through a loop, as somebody stands who may be hit. The knees
+ * give and take, never twice as deep; the weight goes from the front foot to the back one and the heels with it, the
+ * shoulders roll against that and the head stays off the line of a blow. All of it is nothing at the start of the loop, where
+ * a draw ends and a blow begins. Gives what the hands add to where they are held, `[to the left, up, ahead]` of each.
+ */
+export function lively(p: Pose, u: number, k = 1): { L: V3; R: V3 } {
+  const a = u * TAU, s = Math.sin, c = Math.cos;
+  const bob = (0.5 - 0.5 * c(3 * a)) * (0.72 + 0.28 * c(a)), rock = s(a) * 0.8 + s(2 * a) * 0.3, side = 0.6 * s(2 * a) + 0.4 * (c(a) - 1) * s(a), roll = s(2 * a - 0.5) + s(0.5);
+  p.hipsOffset.x += k * 0.014 * side;
+  p.hipsOffset.y -= k * 0.026 * bob;
+  p.hipsOffset.z += k * 0.034 * rock;
+  turnBy(p, 'Hips', k * 3.5 * rock), turnBy(p, 'Chest', -k * 5.5 * roll);
+  p.q.Chest.multiply(rz(-k * 3 * side));
+  nodBy(p, 'Neck', 0, k * 3 * roll), nodBy(p, 'Head', k * 1.5 * bob, k * 1.5 * roll);
+  p.q.Head.multiply(rz(k * 3 * side));
+  p.footL.pitch += k * 9 * Math.max(0, 0.6 * (1 - bob) - 0.6 * c(a)) * s(a / 2) ** 2;
+  p.footR.pitch += k * 7 * (bob - 0.4 * rock) * s(a / 2) ** 2;
+  // the fists go round a little place of their own, each in its own time
+  const go = (by: number, n: number): V3 => [k * 0.012 * (s(n * a - by) + s(by)), k * (0.014 * (c(3 * a - by) - c(by)) + 0.008 * s(a)), k * 0.02 * (s(n * a - by - 0.8) + s(by + 0.8))];
+  return { L: go(0.4, 2), R: go(1.1, 1) };
 }

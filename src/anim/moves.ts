@@ -59,27 +59,6 @@ function crossArms(p: Pose, b: number): void {
   p.fingers('both', 0.35);
 }
 
-/** Sidestepping: `dir` +1 to the figure's left. The feet take turns and never cross. */
-function strafe(dir: 1 | -1): PoseFn {
-  const ST = 0.56;
-  const xs = stride(ST, 0.2, 0.2, [[0.78, 0.0], [0.92, 0.17]]);
-  const y = curve([[0, 0], [ST, 0], [0.72, 0.09], [0.86, 0.07], [0.95, 0.02]], true);
-  return (p, _t, u) => {
-    const a = u * TAU;
-    p.hips(dir * 0.02 * sin(a), -0.13 - 0.015 * cos(2 * a), 0, 7, 0, -dir * (3 + 2 * sin(a)));
-    p.spine(9, 0, -dir * 2);
-    p.head(-9, 0, 0);
-    // hands up and ready, as for anything that needs sidestepping
-    p.arm('L', { raise: -58, swing: 14 + 4 * sin(2 * a), elbow: 80, twist: 10, shrug: 3 });
-    p.arm('R', { raise: -58, swing: 14 - 4 * sin(2 * a), elbow: 80, twist: 10, shrug: 3 });
-    p.fingers('both', 0.6);
-    const ul = u + (dir > 0 ? 0 : 0.5);
-    const ur = u + (dir > 0 ? 0.5 : 0);
-    p.foot('L', { x: 0.2 + dir * xs(ul), y: y(ul), z: 0.02, yaw: 8, pitch: 60 * y(ul) });
-    p.foot('R', { x: -0.2 + dir * xs(ur), y: y(ur), z: -0.02, yaw: 8, pitch: 60 * y(ur) });
-  };
-}
-
 /** A quarter turn on the spot: `dir` +1 to the left. The character is turned by the game; the feet hold their ground, then step round ahead of it. */
 function turn(dir: 1 | -1, D: number): PoseFn {
   const HX = 0.1; // hip joint from the middle, in leg lengths
@@ -281,15 +260,15 @@ export const MOVES: Record<string, ClipDef> = {
     duration: 9,
     loop: true,
     fn: (() => {
-      const look = looks(9, [1.2, 16, 1], [3.6, 0, -2], [5.6, -14, 1], [8.0, 0, 0]), weight = shifts(9, [4.1, 0.45], [7.8, -0.2]);
+      const look = looks(9, [1.2, 16, 1], [3.6, 0, -2], [5.6, -14, 1], [8.0, 0, 0]), weight = shifts(9, [4.1, 0.4], [7.8, -0.1]);
       return (p: Pose, _t: number, u: number) => {
         const b = breath(u, 3), w = weight(u);
         // somebody in a crowd with nothing to do: feet under the hips, arms hanging, the breath, a look about and the weight eased from leg to leg
         p.hips(0, -0.012 - 0.002 * b, 0, 1, -2, 0);
         p.spine(1 - 1.6 * b, 2, 0);
         p.head(2 + 0.9 * b, 0, -1);
-        p.arm('L', { raise: -79 - 0.6 * b, swing: 1 + 3 * w.k, elbow: 12 + 1.5 * b, twist: -4, shrug: 1.8 * b });
-        p.arm('R', { raise: -80 - 0.6 * b, swing: 3 - 3 * w.k, elbow: 15 + 1.5 * b, twist: -6, shrug: 1.8 * b });
+        p.arm('L', { raise: -79 - 0.6 * b, swing: 1 + 1.5 * w.k, elbow: 12 + b, twist: -4, shrug: 1.5 * b });
+        p.arm('R', { raise: -80 - 0.6 * b, swing: 3 - 1.5 * w.k, elbow: 15 + b, twist: -6, shrug: 1.5 * b });
         p.fingers('both', 0.32);
         p.foot('L', { x: 0.035, z: 0.015, yaw: 13 });
         p.foot('R', { x: -0.035, z: -0.015, yaw: 10 });
@@ -305,15 +284,15 @@ export const MOVES: Record<string, ClipDef> = {
     duration: 9,
     loop: true,
     fn: (() => {
-      const look = looks(9, [0.8, -18, 0], [3.2, 6, -5], [5.2, 18, 2], [7.6, -4, 0]), weight = shifts(9, [3.8, -0.6], [7.4, 0]);
+      const look = looks(9, [0.8, -17, 0], [3.2, 5, -5], [5.2, 15, 2], [7.6, -4, 0]), weight = shifts(9, [3.8, -0.3], [7.4, 0]);
       return (p: Pose, _t: number, u: number) => {
         const b = breath(u, 3), w = weight(u);
         // the weight settled on the left leg (Idle has it on the right), the right one loose out in front; the shoulders tip the other way
         p.hips(0.062, -0.028 - 0.002 * b, 0, 1, 5, 6.5);
         p.spine(2 - 1.6 * b, -4, -8);
         p.head(1 + 0.9 * b, -2, 2);
-        p.arm('L', { raise: -77, swing: -3 + 3 * w.k, elbow: 12 + 1.5 * b, twist: -4, shrug: 1.7 * b });
-        p.arm('R', { raise: -80, swing: 5 - 3 * w.k, elbow: 20 + 1.5 * b, twist: -2, shrug: 1.7 * b - 1 });
+        p.arm('L', { raise: -77, swing: -3 + 1.5 * w.k, elbow: 12 + b, twist: -4, shrug: 1.7 * b });
+        p.arm('R', { raise: -80, swing: 5 - 1.5 * w.k, elbow: 20 + b, twist: -2, shrug: 1.7 * b - 1 });
         p.fingers('both', 0.34);
         p.foot('L', { x: 0.03, z: -0.015, yaw: 10 });
         p.foot('R', { x: -0.085, z: 0.07, yaw: 24 });
@@ -331,9 +310,9 @@ export const MOVES: Record<string, ClipDef> = {
     fn: (() => {
       const look = looks(8, [1.0, 13, 0], [3.0, 0, -7], [4.6, -12, 2], [6.8, 0, 0]);
       return (p: Pose, _t: number, u: number) => {
-        // waiting politely: one hand over the other, low in front, and a rock up onto the toes and back on the heels, once, when nobody looks
+        // waiting politely: one hand over the other, low in front, and once, when nobody looks, a rock forward over the toes and back over the heels
         const b = breath(u, 3), toes = pulse(u, 0.3, 0.37, 0.4, 0.47), heels = pulse(u, 0.43, 0.48, 0.5, 0.58), x = 0.012 * sin(u * TAU);
-        p.hips(x, -0.012 + 0.022 * toes, 0.02 * toes - 0.016 * heels, 0.5 + 1.5 * heels, 0, 1.2 * sin(u * TAU));
+        p.hips(x, -0.012 + 0.003 * toes, 0.026 * toes - 0.02 * heels, 0.5 + 1.5 * heels, 0, 1.2 * sin(u * TAU));
         p.spine(1 - 1.5 * b - 2 * toes + 2 * heels, 0, -1.6 * sin(u * TAU));
         p.head(3 + 0.9 * b, 0, 0);
         p.arm('L', { ...REST, shrug: 2 + b, wrist: [10, 0, 0] });
@@ -341,8 +320,8 @@ export const MOVES: Record<string, ClipDef> = {
         p.reach('L', { at: [0.01, -0.03, 0.15], space: 'hips', elbow: [1, -0.5, -0.4], roll: -40 });
         p.reach('R', { at: [0.045, 0.0, 0.175], space: 'hips', elbow: [1, -0.5, -0.4], roll: -40 });
         p.fingers('L', 0.35).fingers('R', 0.7);
-        p.foot('L', { x: 0.04, z: 0.01, yaw: 14, pitch: 14 * toes });
-        p.foot('R', { x: -0.04, z: -0.01, yaw: 12, pitch: 14 * toes });
+        p.foot('L', { x: 0.04, z: 0.01, yaw: 14 });
+        p.foot('R', { x: -0.04, z: -0.01, yaw: 12 });
         lookWith(p, look(u), 0.2, 0);
       };
     })(),
@@ -357,14 +336,14 @@ export const MOVES: Record<string, ClipDef> = {
       const look = looks(8, [1.2, 17, 0], [3.6, 0, 1], [5.2, -17, 0], [7.2, 0, 0]);
       return (p: Pose, _t: number, u: number) => {
         // a sentry, a butler, an officer watching a drill: the feet apart, the chest up, one hand in the other behind the
-        // back; the eyes go along the line and back, and once it rocks up off its heels
+        // back; the eyes go along the line and back, and once it rocks forward over its toes
         const b = breath(u, 3), toes = pulse(u, 0.34, 0.4, 0.43, 0.5), s = sin(u * TAU);
-        p.hips(0.01 * s, -0.01 + 0.02 * toes, 0.018 * toes, -1, 0, s);
+        p.hips(0.01 * s, -0.01 + 0.003 * toes, 0.024 * toes, -1, 0, s);
         p.spine(-2 - 1.5 * b, 0, -1.5 * s);
         p.head(-1 + 0.9 * b, 0, 0);
         behind(p, 0, b);
-        p.foot('L', { x: 0.09, z: 0, yaw: 14, pitch: 13 * toes });
-        p.foot('R', { x: -0.09, z: 0, yaw: 14, pitch: 13 * toes });
+        p.foot('L', { x: 0.09, z: 0, yaw: 14 });
+        p.foot('R', { x: -0.09, z: 0, yaw: 14 });
         lookWith(p, look(u), 0.18, 0);
       };
     })(),
@@ -468,159 +447,9 @@ export const MOVES: Record<string, ClipDef> = {
 
   // ---- on foot --------------------------------------------------------------------
 
-  WalkBack: {
-    label: 'Walk back',
-    group: 'Move',
-    duration: 1.1,
-    loop: true,
-    speed: 0.76,
-    heading: 180,
-    fn: (() => {
-      const ST = 0.62;
-      // the walk run the other way: the planted foot is carried forward under the body, and the toes land first
-      const z = stride(ST, 0.28, 0.32, [[0.8, 0.0], [0.93, 0.24]]);
-      const y = curve([[0, 0], [ST, 0], [0.74, 0.07], [0.86, 0.06], [0.95, 0.02]], true);
-      const pitch = curve([[0, 16], [0.1, 0], [0.42, 0], [ST, -12], [0.74, 4], [0.9, 18]], true);
-      return (p: Pose, _t: number, u: number) => {
-        const a = u * TAU;
-        p.hips(0.03 * sin(a - 0.3), -0.05 - 0.012 * cos(2 * a), 0, 3, 5 * cos(a), 3 * sin(a));
-        p.spine(5, -7 * cos(a), -3 * sin(a));
-        p.head(-4, 0, 0);
-        const sw = 14 * cos(a);
-        p.arm('L', { raise: -70, swing: -4 + sw, elbow: 28, twist: -8 });
-        p.arm('R', { raise: -70, swing: -4 - sw, elbow: 28, twist: -8 });
-        p.fingers('both', 0.45);
-        const foot = (v: number, x: number) => ({ x, z: -z(v), y: y(v), pitch: pitch(v), yaw: 12 });
-        p.foot('L', foot(u, 0.04));
-        p.foot('R', foot(u + 0.5, -0.04));
-      };
-    })(),
-  },
-
-  StrafeLeft: { label: 'Strafe left', group: 'Move', duration: 0.8, loop: true, speed: 0.77, heading: 90, fn: strafe(1) },
-  StrafeRight: { label: 'Strafe right', group: 'Move', duration: 0.8, loop: true, speed: 0.77, heading: -90, fn: strafe(-1) },
 
   TurnLeft: { label: 'Turn left', group: 'Move', duration: 0.8, loop: false, turn: 90, fn: turn(1, 0.8) },
   TurnRight: { label: 'Turn right', group: 'Move', duration: 0.8, loop: false, turn: -90, fn: turn(-1, 0.8) },
-
-  Limp: {
-    label: 'Limp',
-    group: 'Move',
-    duration: 1.3,
-    loop: true,
-    speed: 0.54,
-    fn: (() => {
-      const ST = 0.64;
-      const z = stride(ST, 0.22, 0.3, [[0.82, 0.0], [0.94, 0.2]]);
-      const y = curve([[0, 0], [ST, 0], [0.76, 0.07], [0.9, 0.04]], true);
-      const pitch = curve([[0, -6], [0.08, 0], [0.4, 0], [ST, 34], [0.78, 16], [0.92, -6]], true);
-      // the bad leg is on the ground for as short a time as it can be, and takes a short stiff step
-      const BAD = 0.4;
-      const zb = stride(BAD, 0.12, 0.205, [[0.7, 0.0], [0.9, 0.1]]);
-      const yb = curve([[0, 0], [BAD, 0], [0.6, 0.03], [0.85, 0.02]], true);
-      return (p: Pose, _t: number, u: number) => {
-        const a = u * TAU;
-        const v = (u + 0.38) % 1;
-        const on = pulse(v, 0.0, 0.1, BAD - 0.1, BAD);
-        // the body drops onto it and lurches off it again
-        p.hips(0.02 - 0.04 * on, -0.05 - 0.05 * on, 0, 8, -4 * cos(a), 7 * on);
-        p.spine(12, 5 * cos(a), -9 * on);
-        p.head(10, 0, -4 * on);
-        p.arm('L', { raise: -54 + 14 * on, swing: 10 * cos(a), elbow: 40, twist: -8 });
-        p.arm('R', { ...REST, wrist: [20, 0, 0], shrug: 6 * on });
-        p.reach('R', { at: [0.15, -0.12, 0.1], space: 'hips', elbow: [1, -0.4, -0.5] });
-        p.fingers('L', 0.5).fingers('R', 0.3);
-        p.foot('L', { x: 0.05, z: z(u), y: y(u), pitch: pitch(u), yaw: 10 });
-        p.foot('R', { x: -0.07, z: zb(v), y: yb(v), pitch: 0, yaw: 26 });
-      };
-    })(),
-  },
-
-  Pull: {
-    label: 'Pull',
-    group: 'Move',
-    duration: 1.3,
-    loop: true,
-    speed: 0.58,
-    heading: 180,
-    fn: (() => {
-      const ST = 0.64;
-      const z = stride(ST, 0.24, 0.32, [[0.82, 0.0], [0.94, 0.2]]);
-      const y = curve([[0, 0], [ST, 0], [0.76, 0.07], [0.9, 0.04]], true);
-      const pitch = curve([[0, 20], [0.12, 0], [0.42, 0], [ST, -16], [0.76, 0], [0.9, 20]], true);
-      return (p: Pose, _t: number, u: number) => {
-        const a = u * TAU;
-        // dragging a load backwards: hanging off it on straight arms, heels dug in
-        p.hips(0.02 * sin(a), -0.24 - 0.015 * cos(2 * a), -0.1, -16, 5 * cos(a), 0);
-        p.spine(4, -6 * cos(a), 0);
-        p.head(8, 0, 0);
-        for (const side of SIDES) {
-          p.arm(side, { ...REST, shrug: 8 });
-          p.reach(side, { at: [0.1, -0.2 + 0.01 * cos(2 * a), 0.6], space: 'body', elbow: [0.4, -1, 0] });
-        }
-        p.fingers('both', 1);
-        const foot = (v: number, x: number) => ({ x, z: 0.1 - z(v), y: y(v), pitch: pitch(v), yaw: 14 });
-        p.foot('L', foot(u, 0.07));
-        p.foot('R', foot(u + 0.5, -0.07));
-      };
-    })(),
-  },
-
-  Drag: {
-    label: 'Drag',
-    group: 'Move',
-    duration: 1.5,
-    loop: true,
-    speed: 0.5,
-    heading: 180,
-    fn: (() => {
-      const ST = 0.64;
-      const z = stride(ST, 0.24, 0.32, [[0.82, 0.0], [0.94, 0.2]]);
-      const y = curve([[0, 0], [ST, 0], [0.76, 0.06], [0.9, 0.035]], true);
-      const pitch = curve([[0, 20], [0.12, 0], [0.42, 0], [ST, -16], [0.76, 0], [0.9, 20]], true);
-      return (p: Pose, _t: number, u: number) => {
-        const a = u * TAU, heave = cos(2 * a);
-        // bent over a weight that lies on the ground and going backwards with it, a heave to a step: the hips well back,
-        // the hands low on it out ahead of the knees, the arms straight
-        p.hips(0.02 * sin(a), -0.22 - 0.02 * heave, -0.22, 30 - 4 * heave, 5 * cos(a), 0);
-        p.spine(26 + 3 * heave, -6 * cos(a), 0);
-        p.head(-18, 6 * sin(a), 0);
-        for (const side of SIDES) {
-          p.arm(side, { ...REST, shrug: 8 });
-          p.reach(side, { at: [0.1, 0.52 + 0.015 * heave, 0.46 + 0.025 * heave], space: 'world', elbow: [0.4, -1, 0] });
-        }
-        p.fingers('both', 1);
-        const foot = (v: number, x: number) => ({ x, z: 0.1 - z(v), y: y(v), pitch: pitch(v), yaw: 14 });
-        p.foot('L', foot(u, 0.09));
-        p.foot('R', foot(u + 0.5, -0.09));
-      };
-    })(),
-  },
-
-  Shamble: {
-    label: 'Shamble',
-    group: 'Move',
-    duration: 1.8,
-    loop: true,
-    speed: 0.33,
-    fn: (() => {
-      const ST = 0.7;
-      const z = stride(ST, 0.2, 0.28, [[0.85, 0.0], [0.95, 0.17]]);
-      const y = curve([[0, 0], [ST, 0], [0.8, 0.05], [0.92, 0.03]], true);
-      return (p: Pose, _t: number, u: number) => {
-        const a = u * TAU;
-        // the undead walk: arms out, head lolling, one foot dragged after the other
-        p.hips(0.05 * sin(a), -0.07 - 0.02 * cos(2 * a), 0, 8, -9 * cos(a), 8 * sin(a));
-        p.spine(14, 8 * cos(a), -10 * sin(a));
-        p.head(8 + 4 * sin(2 * a), 6 * sin(a), 24);
-        p.arm('L', { raise: -14 + 5 * sin(a), fwd: 72, elbow: 22, twist: 0, wrist: [40, 0, 0] });
-        p.arm('R', { raise: -32 - 5 * sin(a + 1), fwd: 66, elbow: 40, twist: 0, wrist: [50, 0, 0] });
-        p.fingers('both', 0.3);
-        p.foot('L', { x: 0.06, z: z(u), y: y(u), pitch: 80 * y(u), yaw: 16 });
-        p.foot('R', { x: -0.08, z: z(u + 0.5), y: 0.25 * y(u + 0.5), pitch: 0, yaw: -8 });
-      };
-    })(),
-  },
 
   // ---- over, under and through ---------------------------------------------------
 
@@ -772,19 +601,21 @@ export const MOVES: Record<string, ClipDef> = {
     duration: 1.6,
     loop: true,
     fn: (p, _t, u) => {
-      const a = u * TAU;
-      // upright in the water: hands sculling out and in, legs circling
-      p.hips(0, 0.02 * sin(2 * a), 0, 4, 0, 0);
-      p.spine(2, 0, 0);
-      p.head(-10, 0, 0);
-      const scull = 24 * sin(2 * a);
-      p.arm('L', { raise: -34, fwd: scull, swing: 20, elbow: 38, twist: -30 });
-      p.arm('R', { raise: -34, fwd: 24 * sin(2 * a - 0.5), swing: 20, elbow: 38, twist: -30 });
+      const a = u * TAU, up = sin(2 * a), after = sin(2 * a - 0.8);
+      // upright in the water: the hands press down and out and slice in again, the legs circling one after the other; the
+      // body comes up with each press and sinks between them, and is turned a little by whichever leg kicks
+      p.hips(0.02 * sin(a), 0.035 * up, 0.01 * after, 6 + 3 * after, 7 * cos(a), 4 * sin(a));
+      p.spine(3 - 4 * after, -9 * cos(a - 0.3), -5 * sin(a - 0.2));
+      p.head(-11 + 3 * after, 3 * cos(a), 2 * sin(a));
+      for (const side of SIDES) {
+        const by = side === 'L' ? 0 : 0.5, sc = sin(2 * a - by), flat = cos(2 * a - by);
+        p.arm(side, { raise: -36 - 9 * flat, fwd: 30 * sc, swing: 20, elbow: 42 - 12 * sc, twist: -30 + 16 * flat, wrist: [-12 * flat, 0, 0], shrug: 3 - 3 * up });
+      }
       p.fingers('both', 0.05);
       for (const side of SIDES) {
         const g = side === 'L' ? 1 : -1;
         const ph = a + (g > 0 ? 0 : Math.PI);
-        p.foot(side, { x: g * (0.12 + 0.07 * cos(ph)), y: 0.2 + 0.08 * sin(ph), z: 0.06 * sin(ph), pitch: 35, yaw: 20, free: 1 });
+        p.foot(side, { x: g * (0.13 + 0.1 * cos(ph)), y: 0.21 + 0.12 * sin(ph), z: 0.02 + 0.13 * sin(ph - 0.7), pitch: 35 + 20 * cos(ph), yaw: 20 + 8 * cos(ph), free: 1 });
       }
     },
   },
@@ -794,20 +625,25 @@ export const MOVES: Record<string, ClipDef> = {
     group: 'Traverse',
     duration: 3,
     loop: true,
-    fn: (p, _t, u) => {
-      const sway = sin(u * TAU);
-      // by the hands from a ledge (2.2 m up at 1.75 m tall), feet clear of the ground
-      p.hips(0, 0.3, -0.04 + 0.03 * sway, 4 + 3 * sway, 0, 0);
-      p.spine(-4, 0, 0);
-      p.head(-22, 12 * sin(u * TAU * 2), 0);
-      for (const side of SIDES) {
-        p.arm(side, { ...REST, shrug: 16 });
-        p.reach(side, { at: [0.2, 2.16, 0.1], space: 'world', elbow: [1, 0, 0.3], roll: -80 });
-      }
-      p.fingers('both', 0.9);
-      p.foot('L', { x: 0.02, y: 0.3, z: -0.02 + 0.05 * sway, pitch: 38, yaw: 8, free: 1 });
-      p.foot('R', { x: -0.03, y: 0.36, z: -0.1 + 0.06 * sway, pitch: 50, yaw: 8, free: 1 });
-    },
+    fn: (() => {
+      const look = looks(3, [0.4, 20, -4], [1.5, -18, 4], [2.6, 0, 0]);
+      return (p: Pose, _t: number, u: number) => {
+        // by the hands from a ledge (2.2 m up at 1.75 m tall), feet clear of the ground: the body swings under them like
+        // the weight it is, the legs a little after the hips, and a knee drawn up as if there were a hold for it
+        const a = u * TAU, sway = sin(a), legs1 = sin(a - 0.7), feet1 = sin(a - 1.2), side = sin(a + 0.8), knee = pulse(u, 0.42, 0.56, 0.66, 0.84);
+        p.hips(0.03 * side, 0.3 - 0.006 * cos(2 * a), -0.04 + 0.05 * sway, 4 + 7 * legs1, 4 * side, 3 * side);
+        p.spine(-4 - 4 * legs1, -3 * side, -3 * side);
+        p.head(-20 - 2 * sway, 0, 0);
+        for (const s of SIDES) {
+          p.arm(s, { ...REST, shrug: 16 + (s === 'L' ? 3 : -3) * side });
+          p.reach(s, { at: [0.2, 2.16, 0.1], space: 'world', elbow: [1, 0, 0.3], roll: -80 });
+        }
+        p.fingers('both', 0.9);
+        p.foot('L', { x: 0.02 + 0.05 * side, y: 0.3 + 0.09 * knee, z: -0.02 + 0.09 * feet1 + 0.12 * knee, pitch: 38 + 8 * feet1 - 14 * knee, yaw: 8, free: 1 });
+        p.foot('R', { x: -0.03 + 0.05 * side, y: 0.35 + 0.02 * feet1, z: -0.1 + 0.1 * feet1, pitch: 50 + 9 * feet1, yaw: 8, free: 1 });
+        lookWith(p, look(u), 0.12, 0);
+      };
+    })(),
   },
 
   Mantle: {
@@ -958,17 +794,18 @@ export const MOVES: Record<string, ClipDef> = {
     loop: true,
     speed: 6,
     fn: (p, _t, u) => {
-      const a = u * TAU;
-      // flat out through the air behind one fist, a knee bent, riding the gusts
-      const hips = { y: 0.2 + 0.03 * sin(a), z: 0, pitch: 76 + 2 * sin(a + 1) };
-      p.hips(0, hips.y, 0, hips.pitch, 0, 3 * sin(a));
-      p.spine(-10, 0, 0);
-      p.head(-58, 0, 0);
-      p.arm('R', { raise: 80, fwd: 6, elbow: 4, twist: 0, shrug: 12 });
-      p.arm('L', { raise: -76, swing: -12, elbow: 20 + 4 * sin(2 * a), twist: -8 });
+      const a = u * TAU, bank = sin(a), after = sin(a - 0.6), last = sin(a - 1.1);
+      // flat out through the air behind one fist, a knee bent, riding the gusts: it banks a little to one side and the
+      // other, the chest first and the legs last, and the free arm trims it
+      const hips = { y: 0.2 + 0.05 * sin(a + 0.8), z: 0, pitch: 76 + 3 * sin(a + 1.6) };
+      p.hips(0.05 * after, hips.y, 0, hips.pitch, 0, 7 * after);
+      p.spine(-10 - 2 * sin(a + 1.6), 5 * bank, 4 * bank);
+      p.head(-58, -5 * bank, -7 * after);
+      p.arm('R', { raise: 80 + 2 * bank, fwd: 6, elbow: 4 + 3 * (1 + after), twist: 0, shrug: 12 });
+      p.arm('L', { raise: -74 + 8 * bank, swing: -12 - 3 * after, elbow: 20 + 5 * last, twist: -8, wrist: [8 * last, 0, 0] });
       p.fingers('both', 1);
-      p.foot('L', legFrom('L', hips, { down: 0.99, fwd: 0.02, out: 0.02, pitch: 70 }));
-      p.foot('R', legFrom('R', hips, { down: 0.86 + 0.02 * sin(a), fwd: 0.16, out: 0.03, pitch: 70 }));
+      p.foot('L', legFrom('L', hips, { down: 0.99, fwd: 0.02 + 0.03 * last, out: 0.02 + 0.02 * last, pitch: 70 }));
+      p.foot('R', legFrom('R', hips, { down: 0.86 + 0.03 * after, fwd: 0.16 + 0.02 * last, out: 0.03 - 0.02 * last, pitch: 70 }));
     },
   },
 };

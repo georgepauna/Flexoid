@@ -96,20 +96,25 @@ const ease = (k: number) => k * k * (3 - 2 * k);
 const heal = (k: number, gap: number, rate: number) => (k >= 1 ? 0 : (1 - k) ** 3 * (gap * (1 + 3 * k + 6 * k * k) + rate * k * (1 + 3 * k)));
 
 /** The hips at a moment of the stride: everything about them that the legs hang from. */
-interface Hips { y: number; pitch: number; yaw: number; roll: number; x: number }
+export interface Hips { y: number; pitch: number; yaw: number; roll: number; x: number }
 
 /**
  * The pose of a way of going, from its numbers. The body's `Manner` shortens the stride of the old and the heavy
  * (`paceOf`, and the speed with it), keeps an old one's knees, arms and turns down, and sets a heavy one's feet wider and rolls it more.
  */
 export function going(g: Going): PoseFn {
+  return worn(g, legs(g));
+}
+
+/** Where the hips and a foot are through the stride (the foot's height, place and pitch; the other is half a stride on), for a pace (`paceOf`). `z` is how far ahead of their place on the ground the hips are held (a pull leans back, a push into it). */
+export function legs(g: Going, z = 0): (pace: number) => { hips: (u: number) => Hips; foot: (u: number) => [y: number, z: number, pitch: number] } {
   const S = g.down, runs = S < 0.5, T = g.time;
   /** How far the foot goes back while it is down. */
   const back = (g.speed * S * T) / LEG;
   const air = runs ? (0.5 - S) * T : 0, G = GRAVITY / LEG;
   const heel = curve([[0, g.heel[0]], [S * (runs ? 0.16 : 0.12), 0], [S * g.heel[1], 0], [S * lerp(g.heel[1], 1, 0.5), g.heel[2] * 0.36], [S, g.heel[2]], [S + 0.03, g.heel[2] * 1.06]]);
 
-  const moves = paced((k) => {
+  return paced((k) => {
     const old = clamp((1 - k) / 0.24, 0, 1), less = 1 - 0.3 * old, far = back * k, front = far * g.ahead, ground = (u: number) => front - (far * u) / S;
     // the hips' height: over the foot in a walk, highest as the legs pass; in a run a spring to the moment the foot leaves and a flight between
     const top = g.ride, low = g.ride - g.sink;
@@ -137,7 +142,7 @@ export function going(g: Going): PoseFn {
       const p = h.pitch * DEG, w = h.yaw * DEG, r = h.roll * DEG;
       // (its place in the pelvis, rolled, tipped and turned: to the left, down)
       const x = HIP_OUT * Math.cos(r) + HIP_DOWN * Math.sin(r), y = HIP_OUT * Math.sin(r) - HIP_DOWN * Math.cos(r);
-      return [h.y + y * Math.cos(p) + HIP_DOWN, y * Math.sin(p) * Math.cos(w) - x * Math.sin(w)];
+      return [h.y + y * Math.cos(p) + HIP_DOWN, z + y * Math.sin(p) * Math.cos(w) - x * Math.sin(w)];
     };
     // the foot's spot on the floor and its pitch, from the ankle and back again: it turns about the ball with the heel up, about the heel with the toes up
     const about = (pitch: number): [number, number] => {
@@ -212,9 +217,13 @@ export function going(g: Going): PoseFn {
       };
       join();
     }
-    return { hips, foot, less, old };
+    return { hips, foot };
   });
+}
 
+/** Those legs under a body that goes easily: the turns of the trunk, the swing of the arms, a head that stays on the road. */
+function worn(g: Going, moves: ReturnType<typeof legs>): PoseFn {
+  const S = g.down, runs = S < 0.5;
   return (p: Pose, _t: number, u: number) => {
     const m = p.manner, k = paceOf(m), { hips, foot } = moves(k);
     const h = hips(u), a = u * TAU, cos = Math.cos;
@@ -241,6 +250,21 @@ export function going(g: Going): PoseFn {
     p.foot('L', { x: wide, z: lz, y: ly, pitch: lp, yaw: out });
     p.foot('R', { x: -wide, z: rz, y: ry, pitch: rp, yaw: out });
   };
+}
+
+/** A row whose leg is on the ground at both ends of its swing, whatever the height of the hips: the thigh and the knee as the foot lands and as it leaves, worked out from where the hips are. For the ways of going that are not upright. */
+export function fitted(g: Going, z = 0): Going {
+  const far = (g.speed * g.down * g.time) / LEG, front = far * g.ahead, p = g.lean[0] * DEG;
+  const at = (gone: number, pitch: number, low: number): [number, number] => {
+    const q = pitch * DEG, up = pitch >= 0, y = up ? BALL_UP : 0, s = up ? BALL : -HEEL;
+    const ay = y + (ANKLE - y) * Math.cos(q) + s * Math.sin(q), az = gone + s + (ANKLE - y) * Math.sin(q) - s * Math.cos(q);
+    const dy = 1 + ANKLE + low - HIP_DOWN * Math.cos(p) + HIP_DOWN - ay, dz = az - z + HIP_DOWN * Math.sin(p), d = Math.min(hyp(dy, dz), 0.985);
+    const thigh = Math.atan2(dz, dy) + Math.acos((THIGH * THIGH + d * d - SHIN * SHIN) / (2 * THIGH * d)), knee = Math.PI - Math.acos((THIGH * THIGH + SHIN * SHIN - d * d) / (2 * THIGH * SHIN));
+    return [thigh / DEG, knee / DEG];
+  };
+  const [t0, k0] = at(front, g.heel[0], g.ride - g.sink), [t1, k1] = at(front - far, g.heel[2], g.ride - 0.6 * g.sink), t = [...g.thigh] as Going['thigh'], k = [...g.knee] as Going['knee'];
+  t[0] = t0, t[1] = t1, k[0] = k0, k[1] = k1;
+  return { ...g, thigh: t, knee: k };
 }
 
 /** The clips of going on foot: a way of going at a speed, each (`Locomotion` blends the two next to the speed it is at). */
