@@ -117,7 +117,7 @@ export interface Forest {
 
 export function forest(style: StyleOption): Forest {
   const s = resolveStyle(style), kind = surfaceKind(s.surface), real = photoOf(s.surface), flat = kind === 'flat', r = rng(4242), group = new THREE.Group(), away: { dispose(): void }[] = [];
-  const mist = new THREE.Color(kind === 'real' ? '#8d9c92' : flat ? '#3f7f86' : '#4c8783'), deep = new THREE.Color(kind === 'real' ? '#39443c' : flat ? '#17464d' : '#173c3f');
+  const mist = new THREE.Color(kind === 'real' ? '#7d8f82' : flat ? '#2f6f78' : '#3a7472'), deep = new THREE.Color(kind === 'real' ? '#26322a' : flat ? '#113a42' : '#102f33');
   const paint = (color: string, o: { map?: THREE.Texture; side?: THREE.Side; far?: number; bump?: number } = {}) => {
     const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).lerp(mist, o.far ?? 0), map: flat ? null : (o.map ?? null), roughness: 1, side: o.side ?? THREE.FrontSide });
     if (o.map && real) (m.bumpMap = o.map), (m.bumpScale = o.bump ?? 4);
@@ -153,7 +153,7 @@ export function forest(style: StyleOption): Forest {
   away.push(dome.geometry, dome.material);
 
   // the ground: a trodden path with grass either side of it, rising a little to the trees
-  const land = new THREE.PlaneGeometry(26, 26, 130, 130).rotateX(-Math.PI / 2), at = land.attributes.position, tint = new Float32Array(at.count * 3), P = [new THREE.Color(kind === 'real' ? '#5b4a35' : flat ? '#94754c' : '#7a6143'), new THREE.Color(kind === 'real' ? '#3b4424' : flat ? '#3f7a45' : '#3c5f35')], col = new THREE.Color();
+  const land = new THREE.PlaneGeometry(26, 26, 130, 130).rotateX(-Math.PI / 2), at = land.attributes.position, tint = new Float32Array(at.count * 3), P = [new THREE.Color(kind === 'real' ? '#54442f' : flat ? '#836843' : '#6b553b'), new THREE.Color(kind === 'real' ? '#3b4424' : flat ? '#2f6b40' : '#2f5230')], col = new THREE.Color();
   const height = (x: number, z: number) => {
     const off = Math.hypot(x * 0.95, Math.max(0, Math.abs(z) - 1.2) * 0.35), rise = THREE.MathUtils.smoothstep(off, 1.0, 5);
     return 0.55 * rise + (0.03 * Math.sin(x * 2.3 + z) + 0.03 * Math.sin(z * 3.1 - x * 1.4)) * THREE.MathUtils.smoothstep(off, 0.9, 1.6) - 0.004;
@@ -198,7 +198,7 @@ export function forest(style: StyleOption): Forest {
   }
 
   // leaves in masses: over the clearing, and as bushes at its edge
-  const leaf = blade(0.12, 0.034, 0.7, 3), greens = kind === 'real' ? ['#33402a', '#3c4a2c', '#2a3524'] : flat ? ['#2f7a4a', '#1f5f45', '#3f8f4c'] : ['#2f6242', '#254f3b', '#47753f'];
+  const leaf = blade(0.12, 0.034, 0.7, 3), greens = kind === 'real' ? ['#2f4322', '#3c5226', '#25361e'] : flat ? ['#24683f', '#184f3a', '#347c42'] : ['#27573a', '#1c4231', '#3c6a36'];
   const mass = (places: { at: THREE.Vector3; r: THREE.Vector3; n: number; far?: number; size: number }[], shade: number) => {
     const total = places.reduce((a, p) => a + p.n, 0), mesh = new THREE.InstancedMesh(leaf, paint('#ffffff', { side: THREE.DoubleSide }), total), o = new THREE.Object3D(), c = new THREE.Color(), u = new THREE.Vector3();
     let k = 0;
@@ -233,19 +233,19 @@ export function forest(style: StyleOption): Forest {
   for (let i = 0; i < 13; i++) {
     const x = (i / 12 - 0.5) * 9.5, w = 0.5 + 0.35 * r(), z = -2.7 - 1.3 * r() + (Math.abs(x) > 2 ? 0.8 : 0);
     if (Math.abs(x) < 0.9) continue;
-    bushes.push({ at: V(x, height(x, z) + w * 0.45, z), r: V(w, w * 0.75, w * 0.6), n: flat ? 480 : 700, size: 1.0, far: 0.16 });
+    bushes.push({ at: V(x, height(x, z) + w * 0.45, z), r: V(w, w * 0.75, w * 0.6), n: flat ? 480 : 700, size: 1.0, far: 0.08 });
   }
   // (and a thicket behind them, so that no bare ground runs off into the mist)
   for (let i = 0; i < 16; i++) {
     const x = (i / 15 - 0.5) * 13, w = 0.7 + 0.4 * r(), z = -4.6 - 0.8 * r();
-    bushes.push({ at: V(x, height(x, z) + w * 0.35, z), r: V(w, w * 0.8, w * 0.6), n: flat ? 240 : 420, size: 1.3, far: 0.42 });
+    bushes.push({ at: V(x, height(x, z) + w * 0.35, z), r: V(w, w * 0.8, w * 0.6), n: flat ? 240 : 420, size: 1.3, far: 0.3 });
   }
   heart(crowns, greens[1]), heart(bushes, greens[1]);
   mass(crowns, 0.8), mass(bushes, 0.9);
 
   // ferns, grass and stones at the edge of the path
-  const plant = paint(kind === 'real' ? '#4d6330' : flat ? '#3c8a48' : '#48773f', { side: THREE.DoubleSide }), ferns: THREE.BufferGeometry[] = [];
-  for (const [x, z, w] of [[-1.25, 0.55, 0.52], [-1.7, 0.95, 0.62], [1.4, 0.7, 0.55], [1.85, 0.15, 0.62], [-1.0, -0.75, 0.42], [1.05, -1.1, 0.42], [-2.2, 0.2, 0.7], [2.3, 0.9, 0.7], [-1.35, 1.45, 0.5], [1.5, 1.5, 0.5], [-0.7, -1.9, 0.4], [0.8, -2.2, 0.4]] as const) ferns.push(fern(r, w, kind === 'real' ? 1 : 0.35).translate(x, height(x, z) - 0.02, z));
+  const plant = paint(kind === 'real' ? '#4a6a2c' : flat ? '#347c42' : '#3f7038', { side: THREE.DoubleSide }), ferns: THREE.BufferGeometry[] = [];
+  for (const [x, z, w] of [[-0.95, 1.0, 0.5], [1.02, 1.15, 0.5], [-1.25, 0.55, 0.52], [-1.7, 0.95, 0.62], [1.4, 0.7, 0.55], [1.85, 0.15, 0.62], [-1.0, -0.75, 0.42], [1.05, -1.1, 0.42], [-2.2, 0.2, 0.7], [2.3, 0.9, 0.7], [-1.35, 1.45, 0.5], [1.5, 1.5, 0.5], [-0.7, -1.9, 0.4], [0.8, -2.2, 0.4]] as const) ferns.push(fern(r, w, kind === 'real' ? 1 : 0.35).translate(x, height(x, z) - 0.02, z));
   put(mergeGeometries(ferns)!, plant, { cast: true });
   const grass = blade(0.13, 0.0065, 0.9, 3), tufts = kind === 'real' ? 5200 : 2600, sward = new THREE.InstancedMesh(grass, paint('#ffffff', { side: THREE.DoubleSide }), tufts), o = new THREE.Object3D(), c = new THREE.Color();
   for (let i = 0, k = 0; k < tufts && i < 60000; i++) {
@@ -278,8 +278,8 @@ export function forest(style: StyleOption): Forest {
   sparks.frustumCulled = false;
   group.add(sparks);
   // the lantern: its light, and the bloom of it in the damp air
-  const lamp = new THREE.PointLight('#ffae4a', 0, 6, 1.1), bloom = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: '#ffa51e', transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
-  bloom.scale.setScalar(1.15), (bloom.visible = false), (bloom.userData.noInk = true);
+  const lamp = new THREE.PointLight('#ffae4a', 0, 6, 1.1), bloom = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: '#ffa51e', transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }));
+  bloom.scale.setScalar(1.5), (bloom.visible = false), (bloom.userData.noInk = true);
   group.add(lamp, bloom);
   away.push(fly, glow, sparks.material, bloom.material);
 
@@ -293,14 +293,14 @@ export function forest(style: StyleOption): Forest {
       lamp.intensity = lit * (1 + 0.05 * Math.sin(t * 9) * Math.sin(t * 5.3 + 1));
     },
     light(at) {
-      lit = at ? (kind === 'real' ? 1.5 : flat ? 0.6 : 0.9) : 0;
+      lit = at ? (kind === 'real' ? 1.7 : flat ? 0.7 : 1.0) : 0;
       // (a little before the glass: from inside it, it would burn out the lantern itself)
       if (at) lamp.position.copy(at).add(V(0.05, 0.02, 0.2)), bloom.position.copy(at);
       bloom.visible = !!at;
       lamp.intensity = lit;
     },
     dress(scene, key, rim) {
-      scene.fog = kind === 'real' ? new THREE.Fog(mist, 4.5, 17) : null;
+      scene.fog = kind === 'real' ? new THREE.Fog(mist, 4.8, 19) : null;
       scene.environmentIntensity *= kind === 'real' ? 0.6 : flat ? 0.85 : 0.75;
       key.intensity *= kind === 'real' ? 0.55 : 0.85;
       key.color.set(kind === 'real' ? '#e8efe6' : '#ffeed2');

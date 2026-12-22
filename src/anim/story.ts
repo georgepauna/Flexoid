@@ -1329,9 +1329,9 @@ export const STORY: Record<string, ClipDef> = {
       p.head(-2 + 0.8 * b, 0, -2);
       lookWith(p, { ...look, yaw: 1.4 * look.yaw }, 0.4, 0.3);
       p.arm('L', { ...REST, raise: -62 + 1.5 * b, elbow: 24, swing: -4 });
-      p.arm('R', { ...REST, shrug: 8 - 2 * tire });
+      p.arm('R', { ...REST, shrug: 12 - 3 * tire });
       // (the bar of the bail level in the fist, thumb inward: what hangs from it finds its own plumb)
-      p.reach('R', { at: [0.33 - 0.03 * arm, 0.25 + 0.008 * b - 0.02 * tire, 0.2 - 0.02 * Math.abs(arm)], space: 'body', point: 'grip', along: [-1, 0.05, 0.3], elbow: [0.6, -1, -0.1] });
+      p.reach('R', { at: [0.34 - 0.03 * arm, 0.34 + 0.008 * b - 0.02 * tire, 0.2 - 0.02 * Math.abs(arm)], space: 'body', point: 'grip', along: [-1, 0.05, 0.3], elbow: [0.6, -1, -0.1] });
       p.fingers('R', 1);
       };
     })(),

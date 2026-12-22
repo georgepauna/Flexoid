@@ -95,18 +95,18 @@ reg({
 reg({
   id: 'hurricane',
   label: 'Hurricane lantern',
-  about: 'A big hurricane lantern in brass: a wide tank with its filler cap, a bellied glass behind a crossed wire guard, an air tube down either side and a chimney in steps, hung from the fist by a tall wire bail: it hangs to +Z, 47 cm from the fist to its foot. The light in the glass is a mesh of its own (`hurricane_glow`): hide it for a lantern that is out. `RaiseLantern` (preferred), `CarryHung`.',
+  about: 'A big hurricane lantern in brass: a wide tank with its filler cap, a bellied glass behind a crossed wire guard, an air tube down either side and a chimney in steps, hung from the fist by a tall wire bail: it hangs to +Z, 50 cm from the fist to its foot. The light in the glass is a mesh of its own (`hurricane_glow`): hide it for a lantern that is out. `RaiseLantern` (preferred), `CarryHung`.',
   kind: 'light',
   ...filed('steam-modern wasteland'),
-  channels: { main: { label: 'Tank & frame', color: '#8a6a3a', kind: 'metal' }, trim: { label: 'Bail & guard', color: '#5f4a2c', kind: 'metal' }, glass: { label: 'Glass', color: '#ffc65c', kind: 'glass', opacity: 0.42 }, glow: { label: 'Light', color: '#ffc04a', kind: 'glow' } },
+  channels: { main: { label: 'Tank & frame', color: '#8a6a3a', kind: 'metal' }, trim: { label: 'Bail & guard', color: '#5f4a2c', kind: 'metal' }, glass: { label: 'Glass', color: '#ffb83a', kind: 'glass', opacity: 0.5 }, glow: { label: 'Light', color: '#ffc23a', kind: 'glow' } },
   grip: 'handle',
   hangs: true,
   build({ m, sk, hand, worn }) {
-    const TOP = 0.315, RISE = 0.155, DROP = TOP + RISE, at = hung(DROP), P = (side: number, y: number, front = 0) => new Vector3(front, y, side).applyMatrix4(at);
+    const BIG = 1.2, TOP = 0.315, RISE = 0.105, DROP = TOP + RISE, big = xf([0, 0, 0], [0, 0, 0], BIG), at = big.clone().multiply(hung(DROP)), P = (side: number, y: number, front = 0) => new Vector3(front, y, side).applyMatrix4(at);
     const dent = worn >= 2 ? { warp: (q: Vector3) => void (q.y < 0.05 && q.x > 0.05 && (q.x *= 0.9)) } : {};
     // the tank: a foot ring, a seam round its widest, a shoulder up to the burner; the filler cap in front
     lathe(m('main'), [[0, 0], [0.074, 0], [0.078, 0.006], [0.074, 0.012], [0.082, 0.02], [0.085, 0.03], [0.082, 0.038], [0.066, 0.052], [0.044, 0.058], [0.044, 0.072], [0.05, 0.076], [0.05, 0.084], [0.03, 0.088], [0, 0.088]], at, sk, { cols: 20, ...dent });
-    lathe(m('trim'), [[0.0, 0.052], [0.014, 0.052], [0.015, 0.064], [0, 0.066]], hung(DROP).multiply(xf([0.055, 0, 0])), sk, { cols: 8 });
+    lathe(m('trim'), [[0.0, 0.052], [0.014, 0.052], [0.015, 0.064], [0, 0.066]], at.clone().multiply(xf([0.055, 0, 0])), sk, { cols: 8 });
     // the glass and the light in it
     lathe(m('glass'), [[0.036, 0.085], [0.054, 0.115], [0.058, 0.142], [0.052, 0.17], [0.036, 0.205]], at, sk, worn >= 3 ? { cols: 14, arc: [1.2, Math.PI * 2] } : { cols: 14 });
     ball(m('glow'), at.clone().multiply(xf([0, 0.138, 0], [0, 0, 0], [0.037, 0.05, 0.037])), sk, { rows: 8, cols: 8, warp: lick });
@@ -114,21 +114,21 @@ reg({
     lathe(m('main'), [[0.036, 0.202], [0.052, 0.206], [0.053, 0.213], [0.04, 0.22], [0.038, 0.244], [0.05, 0.25], [0.05, 0.257], [0.034, 0.264], [0.03, 0.288], [0.036, 0.293], [0.03, 0.303], [0.012, TOP], [0, TOP]], at, sk, { cols: 18 });
     for (const s of [-1, 1]) {
       // an air tube down either side, from under the chimney out round the glass into the tank
-      sweep(m('main'), [P(s * 0.036, 0.262), P(s * 0.07, 0.262), P(s * 0.088, 0.24), P(s * 0.09, 0.15), P(s * 0.088, 0.075), P(s * 0.074, 0.04)], 0.0078, sk, { cols: 7 });
+      sweep(m('main'), [P(s * 0.036, 0.262), P(s * 0.07, 0.262), P(s * 0.088, 0.24), P(s * 0.09, 0.15), P(s * 0.088, 0.075), P(s * 0.074, 0.04)], 0.0094, sk, { cols: 7 });
       ball(m('trim'), at.clone().multiply(xf([0, 0.225, s * 0.094], [0, 0, 0], [0.01, 0.01, 0.007])), sk, { rows: 4, cols: 6 });
       // the guard: two wires crossed before the glass and two behind it
       if (worn < 3 || s > 0) for (const z of [-1, 1]) sweep(m('trim'), Array.from({ length: 7 }, (_, i) => {
         const f = i / 6, x = s * 0.05 * (1 - 2 * f), y = 0.092 + 0.108 * f, r = 0.047 + 0.016 * Math.sin(Math.PI * f);
         return P(x, y, z * Math.sqrt(Math.max(0, r * r - x * x * 0.8)));
-      }), 0.0019, sk, { cols: 4 });
+      }), 0.0022, sk, { cols: 4 });
     }
     for (const y of [0.09, 0.2]) lathe(m('trim'), [[0.05, y - 0.003], [0.053, y], [0.05, y + 0.003]], at, sk, { cols: 16 });
     // the bail, from the studs on the tubes up to the fist
     sweep(m('trim'), Array.from({ length: 15 }, (_, i) => {
       const a = (i / 14) * Math.PI, c = Math.cos(a), h = Math.pow(Math.sin(a), 0.6);
-      return new Vector3(0, 0.098 * Math.sign(c) * Math.pow(Math.abs(c), 0.7), (DROP - 0.225) * (1 - h));
-    }), 0.0032, sk, { cols: 5 });
+      return new Vector3(0, 0.098 * Math.sign(c) * Math.pow(Math.abs(c), 0.7), (DROP - 0.225) * (1 - h)).multiplyScalar(BIG);
+    }), 0.0036, sk, { cols: 5 });
     cyl(m('trim'), xf(), 0.0095 * hand, 0.0095 * hand, 0.075, sk, 8);
   },
-  spots: () => ({ foot: [0, 0, 0.47], up: [0, 0, -1] }),
+  spots: () => ({ foot: [0, 0, 0.504], up: [0, 0, -1] }),
 });

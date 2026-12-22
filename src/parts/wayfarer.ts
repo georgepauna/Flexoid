@@ -46,7 +46,7 @@ registerPart({
   },
   build(c) {
     const t = c.t.torso, L = t.length, arm = c.t.armL, O = LAYER.outer + 0.001, S = LAYER.top - 0.003, ease = torsoEase(c);
-    const hem = t.m('hips', -0.052), beltT = t.m('belt', 0.01), gap = 0.44;
+    const hem = t.m('hips', -0.085), beltT = t.m('belt', 0.01), gap = 0.44;
     // it hangs from the chest and stands off below: a box, not a skin
     const box = (th: number, tt: number) => {
       const down = smoothstep(t.m('chest', -0.06), hem, tt);
@@ -56,7 +56,7 @@ registerPart({
     // the shirt: loose, bloused over the belt, its tails cut up at the middle
     const blouse: Fit = (th, tt) => S + 0.0035 * Math.exp(-((((tt - beltT) * L - 0.04) / 0.025) ** 2)) * (0.7 + 0.3 * Math.sin(th * 9 + 2)) - 0.002 * Math.exp(-((((tt - beltT) * L) / 0.016) ** 2)) + 0.013 * smoothstep(beltT, beltT - 0.045 / L, tt);
     const throat: Line = (th) => t.m('neckBase', -0.006 - 0.05 * near(th, FRONT, 0.3));
-    const tails: Line = (th) => t.m('hips', -0.03 + 0.042 * near(th, FRONT, 0.2) ** 1.2);
+    const tails: Line = (th) => t.m('hips', -0.045 + 0.042 * near(th, FRONT, 0.2) ** 1.2);
     c.loft('shirt', 'torso', { from: tails, to: throat, theta: [FRONT - gap - 0.42, FRONT + gap + 0.42], lipEnd: 0, offset: (_k, th, tt) => blouse(th, tt), rows: 40, cols: 20, lipStart: 0.005 });
     strokes(c, 'ink', 'torso', blouse, [
       [t.m('chest', 0.0), t.m('waist', 0.035), FRONT - 0.3, FRONT - 0.05], [t.m('waist', 0.05), t.m('waist', 0.0), FRONT + 0.32, FRONT + 0.05],
@@ -87,7 +87,7 @@ registerPart({
     for (const s of [1, -1]) {
       const th = FRONT + s * 0.94;
       flapPocket(c, { bag: 'pocket', ink: 'ink', button: 'buttons' }, t.m('chest', -0.075), t.m('chest', 0.012), th, 0.25, fit, 0.34);
-      if (!(c.torn && s < 0)) flapPocket(c, { bag: 'pocket', ink: 'ink', button: 'buttons' }, hem + 0.026 / L, t.m('belt', -0.012), FRONT + s * 1.02, 0.33, fit, 0.3);
+      if (!(c.torn && s < 0)) flapPocket(c, { bag: 'pocket', ink: 'ink', button: 'buttons' }, hem + 0.026 / L, t.m('belt', -0.03), FRONT + s * 1.02, 0.33, fit, 0.3);
     }
     buttonRow(c, 'buttons', hem + 0.06 / L, t.m('chest', -0.03), 4, FRONT + gap + 0.075, (th, tt) => fit(th, tt) + 0.0026, 0.0068, 2);
     bodyLines(c, 'ink', fit, hem + 0.02 / L, { front: gap + 0.2 });
@@ -103,7 +103,7 @@ registerPart({
     if (up) sleeveRolls(c, 'lining', 'ink', end, wide - 0.001, 1.7);
     else if (!c.ragged) cuffs(c, 'pocket', end, wide - 0.001, 0.036, 0.0045);
   },
-  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.03), c.t.torso.m('collar', -0.045)), ...armCover(c.variant === 'rolled' ? c.t.armL.m('elbow', 0.02) : c.t.armL.m('wrist', -0.018))],
+  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.0), c.t.torso.m('collar', -0.045)), ...armCover(c.variant === 'rolled' ? c.t.armL.m('elbow', 0.02) : c.t.armL.m('wrist', -0.018))],
 });
 
 registerPart({
@@ -237,8 +237,8 @@ registerPart({
 
 export const WAYFARER_PRESETS: Record<string, FlexoidConfig> = {
   Wayfarer: {
-    age: 'adult', build: 'slight', frame: 'masculine', features: 'round', condition: 'worn',
-    body: { height: 1.68, headSize: 1.15, noseSize: 0.95 },
+    age: 'adult', build: 'slight', frame: 'masculine', features: 'even', condition: 'worn',
+    body: { height: 1.68, headSize: 1.15, noseSize: 0.88, noseBridge: -0.15, cheeks: 1.16, faceWidth: 1.03, chin: 0.88, eyeSize: 1.06 },
     colors: { skin: '#dba27c', hair: '#4a2c1a', brows: '#3a2114', eyes: '#6b4526', mouth: '#b0604e' },
     face: { mouth: 'smile', brows: 'thick' },
     parts: {

@@ -1394,7 +1394,7 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
         const ho = lerp(lerp(g.hole[a], g.hole[b], fj), lerp(g.hole[c2], g.hole[d2], fj), fi);
         if (un > 0.02 || ho > 0.01) {
           // (what faces down, not the lower half of a wing; and deepest under the tip)
-          const k = ss(0.5, 0.85, un) * (1 - 0.6 * flat) * lerp(0.7, 1, noseK) * lerp(0.55, 1, bell((x / (0.0075 * noseW)) ** 2)), n = ss(0.03, 0.3, ho) * (1 - flat);
+          const k = ss(0.5, 0.85, un) * (1 - 0.6 * Math.max(flat, 0.6 * tale)) * lerp(0.7, 1, noseK) * lerp(0.55, 1, bell((x / (0.0075 * noseW)) ** 2)), n = ss(0.03, 0.3, ho) * (1 - flat) * (1 - 0.35 * tale);
           r *= (1 - 0.22 * k) * (1 - 0.9 * n);
           gC *= (1 - 0.34 * k) * (1 - 0.95 * n);
           bC *= (1 - 0.36 * k) * (1 - 0.95 * n);
