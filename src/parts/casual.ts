@@ -1,3 +1,5 @@
+import { Vector3 } from 'three';
+import { sweep } from '../core/builder';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { Ctx, registerPart } from './types';
 import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skirt, skirtLines, SkirtOpts, strokes, torsoEase, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers, zig } from './util';
@@ -6,6 +8,7 @@ import { legLines, outer, tailoring } from './bottoms';
 import { BREAST_POCKETS, breastPocket } from './pockets';
 import { button, buttonRow, rings, sleevesM, turnCollar } from './modern';
 import { dome, gapOf, lineOf } from './hats';
+import * as BT from './boots';
 import { filed } from './worlds';
 
 
@@ -383,6 +386,28 @@ export function longCoat(c: Ctx, o: { length: number; flare: number; neck: Line;
   return { fit: () => O, shape, waist, sl };
 }
 export const coatCovers = (c: Ctx, sleeve = c.t.armL.m('wrist', -0.012)) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('collar', -0.03)), ...underBriefsCovers(c), ...armCover(sleeve)];
+
+const Z = new Vector3(0, 0, 1);
+const FLIPFLOP: BT.BootSpec = { off: 0.0024, top: 0, sole: 0.019, margin: 0.0045, toe: 'round', crisp: 0.24 };
+registerPart({
+  id: 'flipflops',
+  slot: 'boots',
+  ...filed('modern wasteland'),
+  label: 'Flip-flops',
+  about: 'A slab of foam in two colours and a rubber strap that forks from between the toes: for the beach, the pool, the shower at the gym and the bins at night. You hear them before you see them.',
+  walks: ['townsfolk', 'traveller', 'performer', 'rogue', 'labourer', 'gentry', 'learned'],
+  channels: { main: { label: 'Straps', color: '#1f3f6a', kind: 'rubber' }, sole: { label: 'Foam', color: '#e6e0d2', kind: 'rubber' }, top: { label: 'Footbed', color: '#3a7a9a', kind: 'rubber' } },
+  build(c) {
+    c.sides((side, sgn) => {
+      const sh = BT.shoe(c, side, sgn, FLIPFLOP), { foot } = sh, H = FLIPFLOP.sole, k = sh.ft, toe = sgn > 0 ? 180 - 63 : 63, hb = c.rigid(sh.footBone), tb = c.rigid(side === 'L' ? 'LeftToes' : 'RightToes'), p = new Vector3(), n = new Vector3(), at = (z: number, a: number, e = 0.0034) => { foot.surf(sh.fz(z), a * DEG, p, n); return p.clone().addScaledVector(n, e); };
+      BT.sole(sh, 'sole', [0, 0.72]); BT.sole(sh, 'top', [0.72, 1]);
+      const post = at(0.1285, toe, 0.004);
+      sweep(c.m('main'), [new Vector3(post.x, H - 0.004, post.z), post.clone().add(new Vector3(0, 0.003, -0.002))], 0.0048 * k, tb, { cols: 7, caps: true });
+      // the fork: narrow at the toes, a finger wide over the instep, into the sole at both sides
+      for (const e of [1, -1]) { if (c.torn && sgn > 0 && e > 0) continue; const end = e > 0 ? 2 : 178, qs = [0, 0.18, 0.38, 0.58, 0.78, 1].map((f) => at(lerp(0.129, 0.034, Math.pow(f, 0.85)), lerp(toe, end, Math.pow(f, 1.15)), 0.0034)); qs.push(new Vector3(qs[5].x, H * 0.7, qs[5].z)); sweep(c.m('main'), qs, (f): [number, number] => [(0.0055 + 0.0055 * Math.sin(Math.PI * Math.min(1, f * 0.95))) * k, 0.0024], (_p, f) => (f < 0.2 ? tb : hb), { cols: 6, caps: true, up: Z }); }
+    });
+  },
+});
 
 registerPart({
   id: 'surgeongown',

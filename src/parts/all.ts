@@ -36,6 +36,7 @@ import './prehistoric';
 import './modern';
 import './scifi';
 import './future';
+import './otherfolk';
 import './everyday';
 import './casual';
 import './service';

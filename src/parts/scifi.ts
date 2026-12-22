@@ -3058,6 +3058,52 @@ registerPart({
 
 // ---- presets ---------------------------------------------------------------------------
 
+registerPart({
+  id: 'gravharness',
+  slot: 'harness',
+  ...filed('scifi'),
+  label: 'Lift harness',
+  about: 'Webbing over the shoulders and round the hips that carries four lift discs, two behind the shoulder blades and two at the hips, each with a ring of light on its underside, and a dial on the breastbone to say how much you would like to weigh: for riggers, cargo hands, and people who jump off things.',
+  walks: ['labourer', 'traveller', 'rogue', 'guard'],
+  channels: { main: { label: 'Webbing', color: '#2c2e2b' }, metal: { label: 'Discs & dial', color: '#8e969f', kind: 'metal' }, accent: { label: 'Markings', color: '#e0b020', kind: 'plastic' }, trim: { label: 'Brackets & buckles', color: '#22252b', kind: 'metal' }, glow: GLOW },
+  build(c) {
+    const t = c.t.torso, L = t.length, G = overTop2(c), chest = c.rigid('Chest'), hips = c.rigid('Hips'), lift = shoulderLift(c), tc = t.m('chest', 0.0), wg = waistGap(c), tb = t.tOf(c.d.hipY + 0.085), W = (th: number, tt: number) => wg(th, tt) + 0.002;
+    // two straps over the shoulders, crossing behind, one round the ribs, and a wide belt
+    for (const s of [1, -1]) {
+      strip(c, 'main', 'torso', (f) => [lerp(tc, t.m('collar', 0.008), f), FRONT + s * lerp(0.08, 1.0, Math.pow(f, 0.8))], G, 0.015, 14, 0.0036);
+      strip(c, 'main', 'torso', (f) => [lerp(tc - 0.02 / L, t.m('collar', 0.008), f), BACK - s * lerp(-0.1, 1.0, Math.pow(f, 0.8))], G, 0.015, 14, 0.0036);
+      strip(c, 'main', 'torso', (f) => [lerp(tb + 0.02 / L, tc, f), FRONT + s * lerp(0.34, 0.05, f)], (th, tt) => Math.max(G(th, tt), lerp(W(th, tb), G(th, tc), smoothstep(tb, tc, tt))), 0.013, 14, 0.0034);
+      strip(c, 'main', 'torso', (f) => [lerp(tb + 0.02 / L, tc - 0.02 / L, f), BACK + s * lerp(0.5, 0.05, f)], (th, tt) => Math.max(G(th, tt), lerp(W(th, tb), G(th, tc), smoothstep(tb, tc, tt))), 0.013, 14, 0.0034);
+    }
+    gearStrap(c, 'main', t, tb - 0.026 / L, tb + 0.026 / L, W, 0.0065);
+    const bk = on(t, tb, FRONT, W(FRONT, tb) + 0.008);
+    block(c.m('trim'), bk, Y, 0.05, 0.046, 0.007, hips, 0.8);
+    // the dial
+    const cp = on(t, tc, FRONT, G(FRONT, tc) + lift(FRONT, tc) + 0.004), cm = stand(cp.p, cp.n, [1, 1, 1], Y);
+    lathe(c.m('trim'), [[0.046, -0.004], [0.046, 0.009], [0.04, 0.013], [0.036, 0.013]], cm, chest, { cols: 8 });
+    lathe(c.m(lit(c, 'trim')), [[0.037, 0.0115], [0.026, 0.0135], [0.024, 0.0125]], cm, chest, { cols: 20 });
+    lathe(c.m('metal'), [[0.0245, 0.011], [0.0225, 0.021], [0.018, 0.024], [0, 0.024]], cm, chest, { cols: 14 });
+    const F = frame(cp, Y, 0.0255);
+    box(c.m('accent'), F.clone().multiply(new Matrix4().makeRotationZ(-0.7)).multiply(new Matrix4().makeTranslation(0, 0.01, 0)), [0.0056, 0.018, 0.004], chest);
+    const bp = on(t, tc - 0.01 / L, BACK, G(BACK, tc) + 0.004);
+    block(c.m('trim'), bp, Y, 0.075, 0.07, 0.012, chest, 0.8);
+    // a disc: a flat drum on a bracket, its lit ring downwards
+    const disc = (at: Vector3, out: Vector3, from: Vector3, r: number, skin: Skin, dead: boolean, n: number) => {
+      const up = Y.clone().addScaledVector(out, 0.28).normalize(), m = stand(at, up, [r, r, r], out);
+      sweep(c.m('trim'), [from, from.clone().lerp(at, 0.5).add(new Vector3(0, 0.006, 0)), at.clone().addScaledVector(out, -r * 0.5)], (): [number, number] => [0.013, 0.0075], skin, { cols: 6, caps: true, up: new Vector3().crossVectors(out, Y).normalize() });
+      lathe(c.m('metal'), [[0.3, -0.36], [0.62, -0.36], [0.68, -0.28], [0.98, -0.2], [1, 0], [0.92, 0.18], [0.5, 0.3], [0.42, 0.42], [0, 0.44]], m, skin, { cols: 22 });
+      lathe(c.m(dead ? 'trim' : lit(c, 'trim', n)), [[1.0, -0.16], [1.025, -0.23], [0.9, -0.36], [0.69, -0.3]], m, skin, { cols: 22 });
+      lathe(c.m('accent'), [[0.95, 0.12], [0.955, 0.15], [0.78, 0.245], [0.76, 0.22]], m, skin, { cols: 22 });
+    };
+    for (const s of [1, -1]) {
+      const a = on(t, t.m('chest', 0.03), BACK + s * 0.42, G(BACK, tc) + 0.002), o = new Vector3(s * 0.5, 0, -1).normalize();
+      disc(a.p.clone().addScaledVector(o, 0.1), o, a.p, 0.078, chest, c.torn && s > 0, 1 + s);
+      const h = on(t, tb, s > 0 ? 0.0 - 0.35 : Math.PI + 0.35, W(0, tb) + 0.004), q = h.n.clone().setY(0).normalize();
+      if (!(c.torn && s < 0)) disc(h.p.clone().addScaledVector(q, 0.092).add(new Vector3(0, 0.014, 0)), q, h.p, 0.066, hips, false, 4 + s);
+    }
+  },
+});
+
 export const SCIFI_PRESETS: Record<string, FlexoidConfig> = {
   Astronaut: {
     body: { height: 1.8, shoulders: 1.04, chest: 1.02, jaw: 1.04 },

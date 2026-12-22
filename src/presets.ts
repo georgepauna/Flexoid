@@ -21,6 +21,7 @@ import { PREHISTORIC_PRESETS } from './parts/prehistoric';
 import { MODERN_PRESETS } from './parts/modern';
 import { SCIFI_PRESETS } from './parts/scifi';
 import { FUTURE_PRESETS } from './parts/future';
+import { OTHERFOLK_PRESETS } from './parts/otherfolk';
 import { EVERYDAY_PRESETS } from './parts/everyday';
 
 /** Ready-made characters. Use them as-is or as starting points. */
@@ -411,6 +412,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
   ...PREHISTORIC_PRESETS,
   ...SCIFI_PRESETS,
   ...FUTURE_PRESETS,
+  ...OTHERFOLK_PRESETS,
   ...Object.fromEntries(Object.entries(EVERYDAY_PRESETS).map(([name, p]) => [name, p.config])),
 };
 
@@ -422,10 +424,10 @@ const AT: Partial<Record<WorldId, string>> = {
   firstcities: 'Cornerking Wallbreaker Moonpriest Bullharper Tabletscribe Brickcarrier Donkeydriver Sealthief',
   ironage: 'Northman Chieftain ClanMother Shieldman Seer Bard Crofter Spinner Cattlethief Salttrader',
   norse: 'Viking Reaver Huscarl Jarl Stemsman Seeress Wolfshead Skald Netmender Keykeeper Exile Furtrader',
-  fantasy: 'Wizard Orc Witch Adventurer Ranger',
+  fantasy: 'Wizard Orc Witch Adventurer Ranger Tuskdoorman Hornedseer',
   caravan: 'Caravaneer Wayfinder Coffeeseller Porter Spicer Saltguard Gatecaptain Sanddancer Storyteller Roadmaster Rugseller Wellwoman Muleteer',
   steppe: 'Herder Lancer Hundredcaptain Eaglehunter Horsefiddler Tentmistress',
-  eastasia: 'Samurai Ronin Shinobi Teamaster Scholar Official Tailor Planter',
+  eastasia: 'Samurai Ronin Shinobi Teamaster Scholar Official Tailor Planter Mountainporter',
   southasia: 'Cowherd Dyer Clothseller Princeling Fortguard Templedancer Wanderingteacher',
   southseas: 'Boatman Reefchief Clubbearer Shipmistress Starpilot Netfisher Barkbeater Wreckpicker Drumdancer',
   africa: 'Marketwoman Marketqueen Elder Quiltrider Lionhunter Harpkeeper Veiledking Cattleherd Indigodyer Nightpoacher Masquedancer',
@@ -442,7 +444,7 @@ const FIRST: Record<Theme, WorldId> = { prehistoric: 'stoneage', ancient: 'class
 const BY_THEME: [Theme, string[]][] = [
   ['wasteland', ['Outlaw', 'Scrapper', 'Bruiser', 'Gunslinger', 'Mechanic', 'Nomad', 'Scavenger', 'Liquidator']],
   ['modern', ['Street', 'Biker', 'Detective', 'Athlete', 'Hiker', 'Boxer', 'Cowboy', ...Object.keys(MODERN_PRESETS)]],
-  ['historic', ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(HISTORIC_PRESETS), ...Object.keys(MEDIEVAL_PRESETS), ...Object.keys(NORSE_PRESETS), ...Object.keys(SOUTHSEAS_PRESETS), ...Object.keys(AFRICA_PRESETS), ...Object.keys(SOUTHASIA_PRESETS), ...Object.keys(STEPPE_PRESETS), ...Object.keys(AMERICAS_PRESETS), ...Object.keys(CARAVAN_PRESETS), ...Object.keys(NATIONS_PRESETS), ...Object.keys(EMPIRE_PRESETS), ...Object.keys(WAYFARER_PRESETS)]],
+  ['historic', ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(OTHERFOLK_PRESETS), ...Object.keys(HISTORIC_PRESETS), ...Object.keys(MEDIEVAL_PRESETS), ...Object.keys(NORSE_PRESETS), ...Object.keys(SOUTHSEAS_PRESETS), ...Object.keys(AFRICA_PRESETS), ...Object.keys(SOUTHASIA_PRESETS), ...Object.keys(STEPPE_PRESETS), ...Object.keys(AMERICAS_PRESETS), ...Object.keys(CARAVAN_PRESETS), ...Object.keys(NATIONS_PRESETS), ...Object.keys(EMPIRE_PRESETS), ...Object.keys(WAYFARER_PRESETS)]],
   ['scifi', [...Object.keys(SCIFI_PRESETS), ...Object.keys(FUTURE_PRESETS)]],
   ['ancient', [...Object.keys(ANCIENT_PRESETS), ...Object.keys(IRONAGE_PRESETS), ...Object.keys(FIRSTCITIES_PRESETS), ...Object.keys(NILE_PRESETS)]],
   ['prehistoric', Object.keys(PREHISTORIC_PRESETS)],

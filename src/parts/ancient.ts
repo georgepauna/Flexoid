@@ -8,7 +8,7 @@ import { Ctx, registerPart } from './types';
 import { armholeSeam, topEase, topLayer, BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, joint, LAYER, legCover, near, OWN_THIGH, piping, pleatLines, ridge, rivets, seat, seatCover, shoulderCaps, shoulderLift, shoulderPoint, skinAt, sleeveTube, skirt, skirtLines, SkirtOpts, spread, strokes, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bustLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, overLeft, overShoulder, strapLine, StrapLine, torsoCover } from './tops';
 import { legLines, outer } from './bottoms';
-import { bootCovers, BootSpec, collar as bootCollar, onShaft, seam, SHAFT, shaft, shaftBand, shaftSeam, shoe, sole as bootSole, stud, upper, welt } from './boots';
+import { bootCovers, BootSpec, collar as bootCollar, onShaft, seam, SHAFT, shaft, shaftBand, shaftSeam, shoe, sole as bootSole, stud, upper, welt, footEdge } from './boots';
 import { dome, gapOf, hoop, lineOf, overTop } from './hats';
 import { curtain, fromFront, hairOffsetAt, hangSkin, onHead, stand } from './hair';
 import { onTorso } from './back';
@@ -16,7 +16,7 @@ import { cloak, shoulderClear, topGap } from './capes';
 import { drape } from './drape';
 import { digit, handScale, PALM, sideBone, sleeveGap } from './gloves';
 import { strap } from './boots';
-import { armGap, mixSkin, shinGap, sling, slingStrap, strap as gearStrap } from './gear';
+import { armGap, mixSkin, shinGap, sling, slingStrap, strap as gearStrap, legGap, on } from './gear';
 import { upperArmGap } from './modern';
 import { curve } from '../anim/pose';
 import { filed } from './worlds';
@@ -423,6 +423,71 @@ registerPart({
 });
 
 const CALCEI: BootSpec = { off: 0.006, top: 0.125, sole: 0.007, margin: 0.003, toe: 'round', throat: 0.022, shaftOff: () => SHAFT + 0.0012, crisp: 0.3 };
+const STRAPPED: BootSpec = { off: 0.0024, top: 0, sole: 0.0105, margin: 0.0035, toe: 'round', crisp: 0.24 };
+registerPart({
+  id: 'strapsandals',
+  slot: 'boots',
+  ...filed('ancient'),
+  label: 'Sandals strapped to the knee',
+  about: 'A plain sole and two very long thongs: up between the toes, over the instep, round the heel, then crossing and crossing again up the calf to a knot under the knee. For a messenger, a hunter, a dancer, a young man who thinks well of his legs.',
+  walks: ['traveller', 'performer', 'guard', 'townsfolk', 'rogue', 'gentry', 'labourer', 'learned'],
+  channels: { main: { label: 'Thongs', color: '#7a4a2c', kind: 'leather' }, sole: { label: 'Sole', color: '#b08a5a', kind: 'leather' }, edge: { label: 'Under-sole', color: '#4a3020', kind: 'leather' } },
+  build(c) {
+    const gap = legGap(c, true) + 0.0028, high = Math.min(0.31, c.d.legL - 0.06) * (c.torn ? 0.55 : 1);
+    c.sides((side, sgn) => {
+      const sh = shoe(c, side, sgn, STRAPPED), { foot, leg } = sh, H = STRAPPED.sole, hb = c.rigid(sh.footBone), tb = c.rigid(side === 'L' ? 'LeftToes' : 'RightToes'), k = sh.ft, toe = sgn > 0 ? 180 - 63 : 63, p = new Vector3(), n = new Vector3(), at = (z: number, a: number, e = 0.003) => { foot.surf(sh.fz(z), a * DEG, p, n); return p.clone().addScaledVector(n, e); };
+      bootSole(sh, 'edge', [0, 0.5]); bootSole(sh, 'sole', [0.5, 1]);
+      const post = at(0.1285, toe, 0.0036);
+      sweep(c.m('main'), [new Vector3(post.x, H - 0.003, post.z), post], 0.004 * k, tb, { cols: 6, caps: true });
+      seam(sh, 'main', (f) => [sh.fz(lerp(0.1285, 0.058, f)), lerp(toe, 90, Math.pow(f, 1.4)) * DEG], 0.0026, 0.0044 * k, 12);
+      for (const [z0, z1] of [[0.098, 0.098], [0.066, 0.046]]) seam(sh, 'main', (f) => [sh.fz(lerp(z0, z1, Math.abs(2 * f - 1))), lerp(4, 176, f) * DEG], 0.0026, 0.0044 * k, 14);
+      // round the heel, and up to the ankle on both sides
+      const h0 = 0.014, theta = (e: number, f: number) => FRONT + e * f * Math.PI * (c.torn ? 2 : 4), tt = (f: number) => leg.m('ankle', -lerp(h0, high, f)), centre = new Vector3(c.d.hipX * sgn, 0.05, -0.006 * k), cup = spread(-24, 204, 13).map((a) => { const dir = new Vector3(Math.cos(a * DEG) * sgn, 0, -Math.sin(a * DEG)); return footEdge(sh, centre, dir, new Vector3()).addScaledVector(dir, 0.0024); });
+      sweep(c.m('main'), [at(0.048, sgn > 0 ? 14 : 166), ...cup, at(0.048, sgn > 0 ? 166 : 14)], 0.004, hb, { cols: 6, caps: true });
+      // the crossings: before and behind, higher and higher
+      for (const e of [1, -1]) sweep(c.m('main'), spread(0, 1, 56).map((f) => on(leg, tt(f), theta(e, f), gap + (e > 0 ? 0.0022 : 0) * Math.pow(Math.cos(theta(e, f) - FRONT), 2)).p), 0.0038, (_p, f) => skinAt(leg, tt(f)), { cols: 6, caps: true });
+      if (c.torn) return;
+      const top = tt(1), q = on(leg, top, FRONT, gap + 0.004), s = skinAt(leg, top);
+      band(c, 'main', leg, top - 0.0062 / leg.length, top + 0.0062 / leg.length, gap - 0.001, 0.0042);
+      ball(c.m('main'), facing(q.p, q.n, [0.0105, 0.0092, 0.0075]), s, { rows: 4, cols: 8 });
+      for (const x of [-1, 1]) sweep(c.m('main'), [q.p.clone(), q.p.clone().add(new Vector3(x * 0.012, -0.016, 0.004)), q.p.clone().add(new Vector3(x * 0.017, -0.046, 0.001))], 0.0034, s, { cols: 5, caps: true });
+    });
+  },
+});
+
+const OPENWORK: BootSpec = { off: 0.003, top: 0, sole: 0.0155, margin: 0.004, toe: 'round', crisp: 0.26 };
+registerPart({
+  id: 'openboots',
+  slot: 'boots',
+  ...filed('ancient mediterranean'),
+  label: 'Open-work marching boots',
+  about: 'One piece of ox hide cut into a net of straps and laced up the front over the instep and the ankle, on a thick sole of three layers studded with iron nails: cool, dry again in an hour, good for twenty miles a day, and heard two streets away.',
+  walks: ['guard', 'traveller', 'labourer', 'rogue'],
+  channels: { main: { label: 'Straps', color: '#8a5630', kind: 'leather' }, sole: { label: 'Sole', color: '#3f2a1c', kind: 'leather' }, inner: { label: 'Insole', color: '#a87c4c', kind: 'leather' }, nail: { label: 'Nails', color: '#8f8a80', kind: 'metal' }, lace: { label: 'Lace', color: '#2e2018', kind: 'leather' } },
+  build(c) {
+    const gap = legGap(c, true) + 0.0018, flat = (k: number) => Math.pow(Math.max(0, Math.sin(Math.PI * k)), 0.35);
+    c.sides((side, sgn) => {
+      const sh = shoe(c, side, sgn, OPENWORK), { foot, leg } = sh, H = OPENWORK.sole, LL = leg.length, hb = c.rigid(sh.footBone), floor = (p: Vector3) => { if (p.y < H * 0.6) p.y = H * 0.6; }, UP = 0.118;
+      bootSole(sh, 'sole', [0, 0.74]); bootSole(sh, 'inner', [0.74, 1]);
+      // the nails: seen at the edge of the sole, where they stand proud
+      for (let i = 0; i < 16; i++) { if (c.ragged && i % 3 === 1) continue; const a = (i / 16) * TAU, dir = new Vector3(Math.cos(a), 0, Math.sin(a)), e = footEdge(sh, new Vector3(c.d.hipX * sgn, H * 0.5, 0.045 * sh.ft), dir, new Vector3()).addScaledVector(dir, OPENWORK.margin! + 0.0004); ball(c.m('nail'), facing(e.setY(H * 0.34), dir, [0.0048, 0.0048, 0.0026]), hb, { rows: 3, cols: 7 }); }
+      // straps over the foot, and the wall round the heel they are cut from
+      for (const [i, [z0, z1]] of ([[0.119, 0.134], [0.093, 0.109], [0.066, 0.083], [0.038, 0.056]] as const).entries()) if (!(c.torn && i === 1 && sgn > 0)) c.loft('main', foot, { from: sh.fz(z0), to: sh.fz(z1), steps: 3, cols: 16, offset: (k) => 0.0012 + 0.0027 * flat(k), warp: floor });
+      const ring = (h: number, a: number) => { const dir = new Vector3(Math.cos(a) * sgn, 0, -Math.sin(a)); return { p: footEdge(sh, new Vector3(c.d.hipX * sgn, Math.max(h, 0.012), 0), dir, new Vector3()).addScaledVector(dir, 0.0022), n: dir }; };
+      for (const o of [1, -1]) sheet(c.m('main'), 4, 18, (u, v, q) => { const a = lerp(-0.6, Math.PI + 0.6, u), r = ring(lerp(H * 0.7, 0.05 - 0.018 * Math.pow(Math.abs(2 * u - 1), 3), v), a); q.copy(r.p).addScaledVector(r.n, o > 0 ? 0.0024 : 0); }, () => hb, new Vector3(0, 0, -o));
+      // straps round the ankle, held together by uprights behind and at the sides
+      for (const h of [0.018, 0.048, 0.078, 0.108]) { if (c.torn && h > 0.09) continue; const t = leg.m('ankle', -h); band(c, 'main', leg, t - 0.0078 / LL, t + 0.0078 / LL, gap, 0.0032); }
+      for (const a of [0, 180, 270]) { const top = c.torn ? 0.08 : UP, foot0 = ring(0.034, (sgn > 0 ? a : 180 - a) * DEG), up = spread(0.004, top, 6).map((h) => on(leg, leg.m('ankle', -h), a * DEG, gap + 0.0016).p), low = foot0.p.clone().addScaledVector(foot0.n, 0.003); sweep(c.m('main'), [low, low.clone().lerp(up[0], 0.5).addScaledVector(foot0.n, 0.003), ...up], (): [number, number] => [0.0068, 0.0019], (_p, f) => (f < 0.2 ? hb : skinAt(leg, leg.m('ankle', -lerp(0.004, top, (f - 0.25) / 0.75)))), { cols: 6, caps: true, up: a === 270 ? new Vector3(1, 0, 0) : new Vector3(0, 0, 1) }); }
+      // the lace up the front
+      seam(sh, 'lace', (f) => [sh.fz(lerp(0.13, 0.036, f)), 90 * DEG], 0.0034, 0.0042, 12);
+      sweep(c.m('lace'), spread(0.0, c.torn ? 0.08 : UP, 30).map((h) => on(leg, leg.m('ankle', -h), FRONT + 0.15 * Math.sin((h - 0.003) * (TAU / 0.06)), gap + 0.0042).p), 0.004, (_p, f) => skinAt(leg, leg.m('ankle', -UP * f)), { cols: 6, caps: true });
+      if (c.torn) return;
+      const q = on(leg, leg.m('ankle', -UP), FRONT, gap + 0.006), s = skinAt(leg, leg.m('ankle', -UP));
+      for (const x of [-1, 1]) sweep(c.m('lace'), [q.p.clone(), q.p.clone().add(new Vector3(x * 0.014, 0.006, 0.005)), q.p.clone().add(new Vector3(x * 0.02, -0.018, 0.005))], 0.0034, s, { cols: 5, caps: true });
+    });
+  },
+});
+
 registerPart({
   id: 'calcei',
   slot: 'boots',
@@ -1085,7 +1150,7 @@ export const ANCIENT_PRESETS: Record<string, FlexoidConfig> = {
       hat: 'galea',
       top: 'lorica',
       bottom: { id: 'braccae', colors: { main: '#7a3a2e' } },
-      boots: 'calcei',
+      boots: 'openboots',
       neck: { id: 'scarf', colors: { main: '#9a2f2a' } },
       back: 'shield',
       belt: 'swordbelt',

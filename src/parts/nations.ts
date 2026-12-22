@@ -1431,6 +1431,34 @@ registerPart({
 });
 
 const CLOTHSHOES: BT.BootSpec = { off: 0.006, top: 0.02, topFn: (th) => -0.01 * near(th, FRONT, 1.2), sole: 0.016, margin: 0.005, toe: 'round', throat: 0.05, shaftOff: (k) => BT.SHAFT - 0.001 + 0.001 * (1 - k), crisp: 0.5 };
+const TABI: BT.BootSpec = { off: 0.0044, top: 0.072, sole: 0.0125, margin: 0.004, toe: 'round', throat: 0.03, fit: BT.SHAFT, crisp: 0.36 };
+registerPart({
+  id: 'strawsandals',
+  slot: 'boots',
+  ...filed('medieval-steam eastasia'),
+  label: 'Straw sandals over split-toed socks',
+  about: 'Socks of white cotton with a stall of its own for the great toe, hooked shut at the heel, and over them sandals plaited of rice straw whose cords go through between the toes, along the foot and twice round the ankle: worn out in three days, and a copper buys the next pair.',
+  walks: ['traveller', 'labourer', 'guard', 'townsfolk', 'rogue', 'performer', 'learned', 'gentry'],
+  channels: { main: { label: 'Socks', color: '#ece6d8' }, sole: { label: 'Straw sole', color: '#c9ab68', kind: 'straw' }, cord: { label: 'Straw cords', color: '#b08f4e', kind: 'straw' }, ink: { ...INK, label: 'Split & hooks' } },
+  build(c) {
+    const s = TABI;
+    c.sides((side, sgn) => {
+      const sh = BT.shoe(c, side, sgn, s), toe = sgn > 0 ? 180 - 62 : 62, k = sh.ft;
+      BT.upper(sh, 'main'); BT.sole(sh, 'sole'); BT.welt(sh, 'cord', 0.0042); BT.shaft(sh, 'main'); BT.collar(sh, 'main', 0.0024, 0.0004);
+      // the split, from the tip back to where the cord goes in
+      BT.seam(sh, 'ink', (f) => [sh.fz(lerp(0.162, 0.122, f)), toe * DEG], 0.0003, 0.0022, 8);
+      BT.shaftSeam(sh, 'ink', (f) => [lerp(0.022, 0.07, f), BACK + 0.4], 0.0006, 0.0016, 8);
+      if (!c.ragged) for (const h of [0.026, 0.06]) BT.shaftSeam(sh, 'ink', (f) => [h, BACK + lerp(0.26, 0.54, f)], 0.0012, 0.0019, 4);
+      BT.seam(sh, 'cord', (f) => [sh.fz(lerp(0.124, 0.078, f)), lerp(toe, 90, Math.pow(f, 1.3)) * DEG], 0.0036, 0.0045 * k, 12);
+      for (const [z0, z1] of [[0.096, 0.062], [0.08, 0.03]]) if (!(c.torn && z1 > 0.03 && sgn > 0)) BT.seam(sh, 'cord', (f) => [sh.fz(lerp(z0, z1, Math.abs(2 * f - 1))), lerp(3, 177, f) * DEG], 0.0036, 0.0044 * k, 22);
+      if (c.torn) return;
+      for (const h of [0.03, 0.045]) BT.shaftSeam(sh, 'cord', (f) => [h + 0.004 * Math.cos(f * TAU), f * TAU], 0.0022, 0.0038, 26);
+      for (const x of [-0.16, 0.16]) BT.shaftSeam(sh, 'cord', (f) => [lerp(0.04, 0.018, f), FRONT + x * f * 1.9], 0.0056, 0.0034, 5);
+    });
+  },
+  covers: (c) => BT.bootCovers(c, TABI),
+});
+
 registerPart({
   id: 'clothshoes',
   slot: 'boots',
@@ -1659,7 +1687,7 @@ export const NATIONS_PRESETS: Record<string, FlexoidConfig> = {
     colors: { skin: '#cf9f78', hair: '#1c1612', eyes: '#2e2018' },
     face: { brows: 'thin', eyes: 'narrow', mouth: 'neutral', stubble: 'heavy', lines: 'light' },
     condition: 'worn',
-    parts: { hair: 'ponytail', hat: 'kasa', top: { id: 'kimono', colors: { main: '#4a4f56' } }, bottom: 'hakama', boots: 'sandals', hip: 'scabbard', belt: 'sash' },
+    parts: { hair: 'ponytail', hat: 'kasa', top: { id: 'kimono', colors: { main: '#4a4f56' } }, bottom: 'hakama', boots: 'strawsandals', hip: 'scabbard', belt: 'sash' },
   },
   // was in the room the whole time
   Shinobi: {

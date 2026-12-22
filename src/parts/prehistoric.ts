@@ -1,11 +1,11 @@
 import { Vector3 } from 'three';
 import { sweep } from '../core/builder';
-import { clamp, DEG, lerp, noise1, smoothstep } from '../core/math';
-import { ball, facing } from '../core/prims';
+import { clamp, DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
+import { ball, facing, lathe, xf } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { drawLoop, drop, hangs, loop } from './lie';
 import { Ctx, registerPart } from './types';
-import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, joint, LAYER, legCover, near, OWN_THIGH, piping, ridge, rivets, seat, seatCover, skinAt, skirt, skirtLines, SkirtOpts, strokes, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, joint, LAYER, legCover, near, OWN_THIGH, piping, ridge, rivets, seat, seatCover, skinAt, skirt, skirtLines, SkirtOpts, strokes, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers, spread } from './util';
 import { armCover, bodice, bustLines, Fit, fitted, fittedSleeves, Line, neckline, oneStrap, strapLine, torsoCover } from './tops';
 import { legLines, outer } from './bottoms';
 import { bootCovers, BootSpec, seam, SHAFT, shaft, shaftBand, shaftSeam, shoe, sole as bootSole, upper } from './boots';
@@ -13,6 +13,8 @@ import { dome, gapOf, hoop, lineOf } from './hats';
 import { hairOffsetAt, onHead, stand } from './hair';
 import { handScale, PALM, sleeveGap } from './gloves';
 import { girdle } from './ancient';
+import { hanger, hipHang, hung } from './historic';
+import { frame } from './gear';
 import { filed } from './worlds';
 
 
@@ -354,6 +356,30 @@ registerPart({
         ball(c.m('bead'), facing(b, l.out[k + 1], 0.0046), hangs(c, b), { rows: 3, cols: 6 });
       }
     }
+  },
+});
+
+registerPart({
+  id: 'hidepouch',
+  slot: 'hip',
+  ...filed('prehistoric ancient'),
+  label: 'Hide pouch on a thong',
+  about: 'A round bag of soft hide drawn shut with a thong and hung from another at the hip, a bone toggle to hold it, a flint blade pushed through behind: tinder, a lump of ochre, dried meat, a stone that was too pretty to leave.',
+  walks: ['labourer', 'traveller', 'learned', 'townsfolk', 'guard', 'rogue', 'performer', 'gentry'],
+  channels: { strap: { ...THONG, label: 'Thongs' }, main: { label: 'Hide', color: '#b08a5a', kind: 'leather' }, bone: { ...BONE, label: 'Toggle' }, flint: { label: 'Flint', color: '#5f6468', kind: 'plastic' }, grip: { label: 'Bound grip', color: '#5a3a24', kind: 'leather' } },
+  build(c) {
+    const at = hipHang(c, 'strap', 0, 0.02), th = 14 * DEG, h = hanger(c, 'strap', at, th, 0.0055), a = hung(c, at, th, -0.112, 0.03), sk = c.rigid('LeftBelt'), out = a.n.clone().setY(0).normalize(), side = new Vector3().crossVectors(new Vector3(0, 1, 0), out).normalize(), P = (x: number, y: number, o = 0) => a.p.clone().addScaledVector(side, x).addScaledVector(out, o).add(new Vector3(0, y, 0));
+    // round below, gathered at the neck, the edge standing up over the thong
+    ball(c.m('main'), frame({ p: P(0, -0.006), n: out }, new Vector3(0, 1, 0)).multiply(xf([0, 0, 0], [0, 0, 0], [0.044, 0.05, 0.031])), sk, { rows: 9, cols: 16, warp: (q) => { const k = smoothstep(0.25, 0.95, q.y), w = Math.cos(Math.atan2(q.z, q.x) * 7); q.x *= 1 - 0.6 * k + 0.05 * w * k; q.z *= 1 - 0.55 * k + 0.05 * w * k; } });
+    lathe(c.m('main'), [[0.42, -0.1], [0.4, 0], [0.62, 0.55], [0.8, 0.9], [0.5, 0.8], [0, 0.5]], frame({ p: P(0, 0.035), n: new Vector3(0, 1, 0) }, out).multiply(xf([0, 0, 0], [90 * DEG, 0, 0], [0.032, 0.026, 0.025])), sk, { cols: 14 });
+    sweep(c.m('strap'), spread(0, TAU * (11 / 12), 12).map((q) => P(Math.cos(q) * 0.0165, 0.037, Math.sin(q) * 0.0125)), 0.0036, sk, { closed: true, cols: 5 });
+    sweep(c.m('strap'), [h.p.clone().add(new Vector3(0, 0.004, 0)), P(0.004, 0.075, -0.006), P(0.0, 0.04, 0.008)], 0.0036, sk, { cols: 5, caps: true });
+    if (!c.torn) { sweep(c.m('strap'), [P(0.006, 0.037, 0.013), P(0.012, 0.012, 0.028), P(0.01, -0.016, 0.035)], 0.003, sk, { cols: 5, caps: true }); sweep(c.m('bone'), [P(-0.008, -0.018, 0.036), P(0.01, -0.02, 0.038), P(0.028, -0.018, 0.034)], (f) => 0.0042 + 0.0024 * Math.abs(2 * f - 1), sk, { cols: 7, caps: true }); }
+    if (c.ragged) return;
+    // the blade, behind it
+    const b = hung(c, at, th - 32 * DEG, -0.03, 0.012), d = new Vector3(0, -1, 0).addScaledVector(b.n, 0.08).normalize(), w = new Vector3().crossVectors(d, b.n).normalize(), B = (y: number) => b.p.clone().addScaledVector(d, y);
+    sweep(c.m('grip'), [B(-0.045), B(-0.02), B(0.012)], (): [number, number] => [0.0105, 0.0078], sk, { cols: 8, caps: true, up: w });
+    sweep(c.m('flint'), [B(0.008), B(0.045), B(0.082), B(0.112)], (f): [number, number] => [0.0165 * Math.pow(Math.max(0.02, 1 - f * f), 0.7), 0.0044 * (1 - 0.6 * f)], sk, { cols: 6, caps: true, up: w });
   },
 });
 
