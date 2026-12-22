@@ -17,6 +17,7 @@ const LOOK: Record<MatKind, { roughness: number; metalness: number }> = {
   camo: { roughness: 0.95, metalness: 0 },
   stripe: { roughness: 0.95, metalness: 0 },
   check: { roughness: 1, metalness: 0 },
+  braid: { roughness: 1, metalness: 0 },
   denim: { roughness: 0.95, metalness: 0 },
   knit: { roughness: 1, metalness: 0 },
   felt: { roughness: 1, metalness: 0 },

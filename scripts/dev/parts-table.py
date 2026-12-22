@@ -11,7 +11,7 @@ SLOTS = ['hair', 'beard', 'hat', 'glasses', 'ears', 'mask', 'top', 'bottom', 'bo
 cols = {'core': {}, 'prehistoric': {}, 'ancient': {}, 'historic': {}, 'modern': {}, 'scifi': {}, 'everyday': {}}
 for f in sorted(glob.glob('src/parts/*.ts')):
     name = os.path.basename(f)[:-3]
-    col = name if name in cols else 'everyday' if name in ('casual', 'service', 'sport', 'wayfarer') else 'modern' if name == 'century' else 'ancient' if name == 'ironage' else 'historic' if name in ('medieval', 'nations') else 'scifi' if name == 'future' else 'core'
+    col = name if name in cols else 'everyday' if name in ('casual', 'service', 'sport', 'wayfarer') else 'modern' if name == 'century' else 'ancient' if name == 'ironage' else 'historic' if name in ('medieval', 'nations', 'norse') else 'scifi' if name == 'future' else 'core'
     for m in re.finditer(r"registerPart\(\{\n  id: '([^']+)',\n  slot: '([^']+)',", open(f, encoding='utf-8').read()):
         cols[col].setdefault(m.group(2), []).append(m.group(1))
     # (hairstyles are registered through a helper)

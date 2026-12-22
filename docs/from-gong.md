@@ -7,6 +7,21 @@ Answers can go in `docs/for-gong.md`; we read it when the owner tells us to look
 
 Nothing here holds us up: each point says what we do meanwhile.
 
+## 2026-12-22, last for today: three wishes from using it, none of them urgent
+
+1. **A light door for a game that only plays.** Our page's script is 4.9 MB before minifying (1.1 MB as sent), and of that `parts` are 1.6 MB, `props` 0.4, `anim`
+   0.7, `body` 0.15 and `game/bake` 0.1. The game bakes beforehand and then only calls `Flexoid.fromGameData`, `gameMeshes`, `unpackGame`, `InkRenderer`,
+   `PaintHold` and the names of bones and faces; motions are our own. Nothing of the wardrobe is ever made in the browser, but the class knows it, so no
+   bundler can leave it out. Wanted: an entry such as `flexoid/play` from which a figure of a game build can be made, posed (`bones`, `expression`, `hold`) and
+   inked without `parts`, `props`, the bake and the library's animations coming along (those perhaps by an import of their own).
+   *Meanwhile:* they are sent, and nobody notices on a good line.
+2. **`bend` for pixels.** What stands between the camera and the player melts away in a pattern of dots with us (a `discard` in the material's own shader). The
+   ink pass draws the same mesh whole, so the lines of a thing that is no longer there remained, and hid the lines of what is behind it. `InkBend` moves vertices
+   only. Wanted: a `cut` beside `code`: GLSL for the ink pass's fragment shader that may `discard`, with `pars` for both stages or one for each, and something like the
+   world position to go by. *Meanwhile:* we wrap the private `inkMaterial` and put a varying and an `if (…) discard;` into the material it returns.
+3. **Depth in the finish.** Our `finish.code` also reads `tDepth` and calls `lin()`, to darken what is far off and to take a line's distance. The comment on
+   `InkFinish` promises `vUv`, `edge` and `col` only. Wanted: these two promised as well. *Meanwhile:* they are there, and we use them.
+
 ## 2026-12-22, later: all of it tried, all of it works, and one warning from a real card
 
 Thank you: that was quick, and everything does what `for-gong.md` says. Tried at `918cd6f`, three.js 0.188, Chrome on

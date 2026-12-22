@@ -23,6 +23,7 @@ import './century';
 import './empire';
 import './ancient';
 import './ironage';
+import './norse';
 import './prehistoric';
 import './modern';
 import './scifi';

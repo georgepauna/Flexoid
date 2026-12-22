@@ -1572,7 +1572,7 @@ hairPart(
  * A plait down a path: lobes laid over each other to left and right, growing slimmer to a tie and a tuft below it.
  * `side` is the direction the strands cross in.
  */
-export function plait(c: Ctx, path: Vector3[], r: number, side: Vector3, skinAt: (p: Vector3) => Skin, loose = true): void {
+export function plait(c: Ctx, path: Vector3[], r: number, side: Vector3, skinAt: (p: Vector3) => Skin, loose = true, channel = 'main'): void {
   const base = smooth(path, 3);
   // (a curve through a few points cuts the corner over the shoulder: each point of it is put clear of what is worn there)
   if (loose) for (const p of base) clearOf(c, p, 0.9 * wornOver(c) + 0.8 * r);
@@ -1598,10 +1598,10 @@ export function plait(c: Ctx, path: Vector3[], r: number, side: Vector3, skinAt:
     at(f, q).addScaledVector(side, sgn * rr * 0.3);
     // each lobe leans across the plait towards the next
     const up = tan.clone().multiplyScalar(-1).addScaledVector(side, -sgn * 0.62).normalize();
-    ball(c.m('main'), stand(q, up, [rr * 0.74, (len / N) * 0.98, rr * 0.66], side), (p) => skinAt(p), { rows: 5, cols: 8 });
+    ball(c.m(channel), stand(q, up, [rr * 0.74, (len / N) * 0.98, rr * 0.66], side), (p) => skinAt(p), { rows: 5, cols: 8 });
   }
   // (few triangles leave gaps between the lobes: a cord down the middle closes them)
-  if (thinned(c)) sweep(c.m('main'), base.filter((_, i) => i % 3 === 0 || i === n - 1), (f) => r * 0.85 * (1 - 0.34 * f), skinAt, { cols: 5 });
+  if (thinned(c)) sweep(c.m(channel), base.filter((_, i) => i % 3 === 0 || i === n - 1), (f) => r * 0.85 * (1 - 0.34 * f), skinAt, { cols: 5 });
   if (!loose) return;
   const end = base[n - 1];
   tan.copy(end).sub(base[n - 2]).normalize();
