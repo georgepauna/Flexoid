@@ -672,7 +672,7 @@ describe('things in hands', () => {
     expect(makeProp('datapad', { condition: 'torn' }).children.map((m) => m.name)).toEqual(makeProp('datapad').children.map((m) => m.name));
     expect(clipsOf('prybar').map((c) => c.clip).sort()).toEqual(['Attack', 'Lever']);
     expect(clipsOf('kettle').map((c) => c.clip).sort()).toEqual(['CarryHung', 'Pour', 'PourOut']);
-    expect(clipsOf('lantern').map((c) => [c.clip, c.hand])).toEqual([['CarryHung', 'R']]);
+    expect(clipsOf('lantern').map((c) => [c.clip, c.hand])).toEqual([['RaiseLantern', 'R'], ['CarryHung', 'R']]);
     // made for a body: its hands' size, its outfit's wear, and for the hands that play the clip
     const small = new Flexoid({ body: { height: 1.52, hands: 0.9 }, condition: 'ragged' }, { faceResolution: 64 });
     const usual = new Flexoid({}, { faceResolution: 64 });
@@ -2097,7 +2097,7 @@ describe('gestures over a gait', () => {
 
   it('names the clips whose arms and head read over a gait, and which of them', () => {
     const named = Flexoid.animations.filter((n) => CLIP_INFO[n].gesture);
-    expect(named.length).toBe(80);
+    expect(named.length).toBe(81);
     for (const n of named) {
       expect(PARTS, n).toContain(CLIP_INFO[n].gesture);
       expect(CLIP_INFO[n].speed, `${n}: a gait is what is under a gesture, not one`).toBeUndefined();
