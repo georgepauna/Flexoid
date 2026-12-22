@@ -86,6 +86,8 @@ function occlusion(geometries: BufferGeometry[], K: number, amount: number): Sha
   const others = own.length ? field(geometries.filter((g) => !g.userData.ownShade), V, box) : null;
   return (g, each) => {
     const at = g.userData.ownShade ? others : all;
+    // (skin has its hollows painted deep already: with all of this over them, the crook under a jaw is a bruise)
+    const most = g.userData.bareSkin ? 0.42 : 0.62;
     const p = g.getAttribute('position').array as ArrayLike<number>;
     const n = g.getAttribute('normal').array as ArrayLike<number>;
     for (let i = 0; i < p.length; i += 3) {
@@ -100,7 +102,7 @@ function occlusion(geometries: BufferGeometry[], K: number, amount: number): Sha
       const mid = at(x + a * 4.5 * V, y + b * 4.5 * V, z + d * 4.5 * V);
       const far = at(x + a * 7.5 * V, y + b * 7.5 * V, z + d * 7.5 * V);
       let o = (1.5 * near + 1.3 * mid + 1.0 * far - 0.06) * amount;
-      o = o < 0 ? 0 : o > 0.62 ? 0.62 : o;
+      o = o < 0 ? 0 : o > most ? most : o;
       each(i, 1 - o * 1.04, 1 - o * 1.08, 1 - o * 0.96);
     }
   };

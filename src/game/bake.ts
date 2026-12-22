@@ -1041,10 +1041,11 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     const tint = p.material.color;
     const mine = p.thing && !p.home ? (things.get(p.thing) ?? things.set(p.thing, { pos: [], nor: [], uv: [], col: [], idx: [], ink: [] }).get(p.thing)!) : null;
     const isGlass = p.material.transparent && !mine;
-    const inkId = isGlass ? 0 : surface(p.key);
+    const inkId = isGlass ? 0 : surface(p.key), neck = p.key === 'body_skin';
     const o = mine ?? (isGlass ? glass : faced && moves(p).length ? faced : out);
     const tex = mine ?? (o === faced ? faced! : out);
-    const at = new Map<number, number>();
+    const atRest = new Map<number, number>(), atBend = new Map<number, number>();
+    const ofNeck = (v: number) => [0, 1, 2, 3].reduce((w, b) => w + (si[v * 4 + b] === BONE_INDEX.Head || si[v * 4 + b] === BONE_INDEX.Neck ? sw[v * 4 + b] : 0), 0);
     const at2 = sharp?.where[i] ?? null;
     const block: Rect | null = at2 ? (at2.kind === 'tile' ? sharp!.tile : at2.kind === 'square' ? sharp!.square : sharp!.plain).get(at2.key)! : null;
     const stripKey = isGlass || sharp ? null : tileOf(p);
@@ -1058,8 +1059,11 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
       let shift = 0, down = 0;
       if (strip || tiled) shift = Math.floor(Math.min(uv[ix[k] * 2], uv[ix[k + 1] * 2], uv[ix[k + 2] * 2]) / MAG + 1e-6);
       if (tiled) down = Math.floor(Math.min(uv[ix[k] * 2 + 1], uv[ix[k + 1] * 2 + 1], uv[ix[k + 2] * 2 + 1]) + 1e-6);
+      // nor are hollows drawn on the neck: its bends into the head and the shoulders are no creases. (A whole triangle or none of it: a surface's number cannot run from one to another across it)
+      const bend = neck && Math.min(ofNeck(ix[k]), ofNeck(ix[k + 1]), ofNeck(ix[k + 2])) > 0.08;
       for (let c = 0; c < 3; c++) {
         const v = ix[k + c];
+        const at = bend ? atBend : atRest;
         const key = tiled ? (v * 64 + (((shift % 64) + 64) % 64)) * 64 + (((down % 64) + 64) % 64) : v * 64 + ((shift % 64) + 64) % 64;
         let n = at.get(key);
         if (n === undefined) {
@@ -1114,7 +1118,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
             (o as typeof glass).sw.push(_q[b]);
           }
           if (!isGlass) {
-            tex.ink.push(inkId);
+            tex.ink.push(bend ? inkId + 128 : inkId);
             if (block && tiled) tex.uv.push((block.x + Math.min(block.w - 0.5, (uv[v * 2] - shift) * r)) / A, (block.y + Math.min(block.h - 0.5, (uv[v * 2 + 1] - down) * r)) / A);
             else if (block && at2!.kind === 'square') tex.uv.push((block.x + uv[v * 2] * at2!.side) / A, (block.y + uv[v * 2 + 1] * at2!.side) / A);
             else if (block) tex.uv.push((block.x + block.w / 2) / A, (block.y + block.h / 2) / A);

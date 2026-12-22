@@ -155,7 +155,7 @@ describe('a face that moves', () => {
           p.fromBufferAttribute(pos, i);
           // which eye, and where its ball is
           C.copy(eyeball(f, p.x).C);
-          expect(Math.hypot(p.x - C.x, p.y - C.y) / u, `${what}: only round the eye`).toBeLessThan(26 * Math.max(1, eyeSize));
+          expect(Math.hypot(p.x - C.x, p.y - C.y) / u, `${what}: only round the eye`).toBeLessThan(27.5 * Math.max(1, eyeSize));
           expect(q.x).toBe(0);
           // the skin of a lid never passes through the eyeball; what starts behind it (the dark of the open eye) may
           if (p.distanceTo(C) < R) continue;

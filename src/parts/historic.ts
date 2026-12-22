@@ -15,7 +15,7 @@ import { legLines, outer } from './bottoms';
 import { backScale, baldric, onTorso, Pt, ribbon, slung, stand as backStand, torsoSkin } from './back';
 import { bootCovers, BootSpec, buckle as wireBuckle, byIndex, collar as bootCollar, footRow, heelCounter, heelLines, junction, laceRows, lacing, onShaft, seam, SHAFT, shaft, shaftBand, shell, shoe, sole as bootSole, stud, tongue, UNDER, upper, welt } from './boots';
 import { bandFrame, brim, dome, gapOf, lineOf } from './hats';
-import { curtain, fromFront, hairline, hairOffsetAt, hangSkin, napeAt, noseAt, onHead, overHair, stand, T } from './hair';
+import { curtain, fromFront, hairline, hairOffsetAt, hangSkin, napeAt, lipsAt, noseAt, onHead, overHair, stand, T } from './hair';
 import { curve } from '../anim/pose';
 import { capeSkin, cloak, shoulderClear, topGap } from './capes';
 import { drape, drapeSheet } from './drape';
@@ -1740,7 +1740,8 @@ function faceGap(c: Ctx, base: number, spreadBy = 1): Fit {
   const n = new Vector3();
   return (th, t) => {
     head.surf(t, th, p, n);
-    return base + noseAt(c, head.sOf(t), p.x / spreadBy);
+    const y = head.sOf(t);
+    return base + Math.max(noseAt(c, y, p.x / spreadBy), lipsAt(c, y, p.x / spreadBy));
   };
 }
 

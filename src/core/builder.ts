@@ -636,7 +636,7 @@ export function paintShading(pos: ArrayLike<number>, nor: ArrayLike<number>, idx
     const under = ny < 0 ? Math.pow(-ny, 1.5) : 0;
     // (`relief`: how much the surface's own hollows and ridges are painted; a face has its own paint for them)
     // (skin, which is painted more strongly, is never black: the deepest hollow on it, behind a jaw, still takes light)
-    const dark = Math.min(relief > 1 ? 0.5 : 1, sat(((0.34 * hollow + 0.26 * crease) * relief + 0.24 * under) * amount));
+    const dark = Math.min(relief > 1 ? 0.36 : 1, sat(((0.34 * hollow + 0.26 * crease) * relief + 0.24 * under) * amount));
     const lit = (0.16 * ridge * relief + 0.04 * Math.max(0, ny)) * amount;
     const v = sat(0.84 * (1 - dark) + lit + 0.16 * (1 - amount));
     // shadows lean cool, as painted ones do
@@ -699,6 +699,7 @@ export class MeshBuilder {
       geometry.setAttribute('skinWeight', new BufferAttribute(new Float32Array(s.sw), 4));
       geometry.setIndex(new BufferAttribute(nv > 65535 ? new Uint32Array(s.idx) : new Uint16Array(s.idx), 1));
       if (s.ownShade) geometry.userData.ownShade = true;
+      if (s.relief > 1) geometry.userData.bareSkin = true;
       // generous static bounds: the mesh is animated by bones
       geometry.boundingSphere = new Sphere(new Vector3(0, 1 * scale, 0), 2.5 * scale);
       out.push({ channel, geometry, sink: s });

@@ -51,6 +51,9 @@ const INK_VERT = /* glsl */ `
 #include <morphtarget_pars_vertex>
 #include <skinning_pars_vertex>
 varying vec3 vN;
+// a bone near which hollows are not to be drawn (-1: none), it and the one after it, and how much of a place is theirs
+uniform float uQuiet;
+varying float vQuiet;
 #ifdef USE_CUT
 uniform mat3 uMapMatrix;
 varying vec2 vCut;
@@ -63,6 +66,10 @@ void main() {
   #ifdef USE_CUT
   vCut = (uMapMatrix * vec3(uv, 1.0)).xy;
   #endif
+  vQuiet = 0.0;
+#ifdef USE_SKINNING
+  if (uQuiet >= 0.0) vQuiet = dot(skinWeight, vec4(lessThan(abs(skinIndex - uQuiet - 0.5), vec4(0.9))));
+#endif
   #include <morphinstance_vertex>
 #ifdef INK_IDS
   vId = INK_IDS;
@@ -81,6 +88,7 @@ void main() {
 
 const INK_FRAG = /* glsl */ `
 uniform float uId;
+varying float vQuiet;
 varying vec3 vN;
 #ifdef USE_CUT
 uniform sampler2D uMap;
@@ -103,6 +111,7 @@ void main() {
   float painted = step(127.5, own);
   id = (mod(uId * 255.0 - 1.0 + own - 128.0 * painted, 126.0) + 1.0 + 128.0 * painted) / 255.0;
 #endif
+  if (id < 0.5) id += step(0.08, vQuiet) * 128.0 / 255.0;
   gl_FragColor = uId > 0.0 ? vec4(n * 0.5 + 0.5, id) : vec4(0.0);
 }`;
 
@@ -335,7 +344,7 @@ export class InkRenderer {
       m = new ShaderMaterial({
         vertexShader: INK_VERT,
         fragmentShader: INK_FRAG,
-        uniforms: { uId: { value: 0 }, uMap: { value: null }, uCut: { value: 0 }, uMapMatrix: { value: new Matrix3() } },
+        uniforms: { uId: { value: 0 }, uQuiet: { value: -1 }, uMap: { value: null }, uCut: { value: 0 }, uMapMatrix: { value: new Matrix3() } },
         blending: NoBlending,
         defines: split ? { INK_IDS: split } : {},
       });
@@ -344,6 +353,7 @@ export class InkRenderer {
     const src = (Array.isArray(o.material) ? o.material[0] : o.material) as Material & { map?: Texture | null };
     m.side = Array.isArray(o.material) ? DoubleSide : (src.side ?? DoubleSide);
     m.uniforms.uId.value = id / 255;
+    m.uniforms.uQuiet.value = (o.userData.inkQuiet as number | undefined) ?? -1;
     // a card cut out by its texture is cut out here too, or its whole rectangle would be outlined
     const cut = src.alphaTest > 0 ? (src.map ?? null) : null;
     if ('USE_CUT' in m.defines !== !!cut) {

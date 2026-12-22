@@ -28,7 +28,7 @@ export const LID_GAP = 0.0015;
 /** How far along the line of the mouth, from its middle to a corner, the lips themselves reach. */
 const LIP_REACH = 0.92;
 /** The iris, against half the width of the eye; and how far out it lies in the eye's texture, as a share of the angle the texture spans. */
-const IRIS = 0.53, IRIS_AT = 0.247;
+const IRIS = 0.55, IRIS_AT = 0.247;
 /**
  * The iris is a disc of its own that lies on the white, so that it can go where the eye looks and the white, with the
  * shade the lids leave on it, stays where it is. The disc is on the ball; the white lies under it: by `WHITE_UNDER` at
@@ -43,7 +43,7 @@ const irisRho = (size: number) => Math.pow(IRIS_AT * (1 + Math.round(clamp(size 
 /** How far under the ball the white lies, `al` off the eye's line of sight: deep as far as an iris with its rim `rim` off that line gets when the eye turns, shallow past that. */
 const whiteUnder = (al: number, R: number, rim: number, U: number) => lerp(WHITE_DEEP * R, WHITE_UNDER * U, ss(rim + 20 * DEG, rim + 30 * DEG, al));
 /** How far the tip of a nose of the usual size stands out of the face, and the foot of a nose on the lip, as a height over the chin. */
-const NOSE = 0.0215, NOSE_FOOT = FN * HH - 0.0025;
+const NOSE = 0.0198, NOSE_FOOT = FN * HH - 0.0025;
 /** The height of a nose's tip over the chin: turned up, or hooked and hanging. */
 const noseTipY = (bridge: number) => (FN + 0.037 + 0.012 * Math.max(0, -bridge) - 0.018 * Math.max(0, bridge)) * HH;
 /** The arch the teeth stand in, which the lips lie on: how far it carries the face out along the skull's normal. */
@@ -115,13 +115,13 @@ const _n = new Vector3();
 
 const EYE_SHAPE: Record<FaceOptions['eyes'], [number, number, number]> = {
   // drawn a size up from life: big, readable eyes carry a comic face
-  round: [0.0148, 0.0088, 0.006],
+  round: [0.0148, 0.0084, 0.006],
   tall: [0.0146, 0.0102, 0.0066],
   sleepy: [0.0148, 0.0062, 0.0054],
   narrow: [0.0146, 0.0066, 0.0047],
 };
 /** An eye is this much bigger than its shape says, at a slider of 1. */
-const EYE_SCALE = 1.1;
+const EYE_SCALE = 1.17;
 
 /**
  * Where an eye lies on a face 0.235 m high: its middle from the middle of the face, half its width (`w0`: the half
@@ -280,7 +280,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
   const ye = FE * HH;
   const ym = FM * HH;
   // a narrow jaw carries a smaller mouth
-  const wm = 0.029 * lerp(1, P0.jaw, 0.7) * P0.mouthWidth;
+  const wm = 0.0272 * lerp(1, P0.jaw, 0.7) * P0.mouthWidth;
   const noseW = lerp(1, P0.noseWidth, 0.9);
   // the nose in profile: scooped and turned up, or high and hooked
   const snub = Math.max(0, -P0.noseBridge), hook = Math.max(0, P0.noseBridge);
@@ -291,7 +291,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
   const chin = lerp(0.72, 1.36, (P0.chin - 0.6) / 0.8);
   const open = face.mouth === 'open';
   // (at rest the line rises a little to the corners, as a pleasant face's does)
-  const cv = face.mouth === 'smile' ? 0.0068 : face.mouth === 'frown' ? -0.0036 : 0.0014;
+  const cv = face.mouth === 'smile' ? 0.0068 : face.mouth === 'frown' ? -0.0036 : 0.0013;
   const tOf = (f: number) => head.tOf(chinY + f * d.hh);
   const baseX = (f: number, theta: number) => {
     head.surf(tOf(f), theta, _p, _n);
@@ -373,6 +373,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
   // The broad forms of a face (brow, sockets, cheeks, the arch of the teeth, the chin), at a place on the head and so far
   // round it: out along the skull's normal (returned) and straight forward (left in `bz`).
   let bz = 0;
+  const yN0 = FN * HH + 0.0063, aged = face.lines === 'aged' ? 1 : face.lines === 'heavy' ? 0.5 : 0;
   const broad = (x: number, y: number, a: number): number => {
     const ax = Math.abs(x), ex = ax - xc, ey = y - ye;
     let dn = 0, dz = 0;
@@ -380,7 +381,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
     const tb = clamp((ax - 0.006) / 0.052, 0, 1);
     const yb = ye + 0.0252 + browUp + 0.003 * Math.sin(Math.PI * Math.pow(tb, 0.8)) - 0.0035 * tb * tb;
     dn += 0.002 * browK * Math.exp(-((y - yb) * (y - yb)) / (0.0125 * 0.0125)) * ss(0.002, 0.02, ax) * (1 - ss(0.04, 0.068, ax));
-    dn += 0.0012 * browK * g2(x, 0.012, y - (ye + 0.027), 0.0095);
+    dn += 0.0019 * browK * g2(x, 0.013, y - (ye + 0.027), 0.0095);
     // (the smoothest forehead still turns at the brow: a line of bone over the eye, and the lid lies back under it)
     dn += 0.0011 * Math.exp(-((y - yb + 0.002) * (y - yb + 0.002)) / (0.0065 * 0.0065)) * ss(0.004, 0.02, ax) * (1 - ss(0.042, 0.066, ax));
     // (its outer end, where the forehead turns to the temple: the widest a face is seen from the front quarter)
@@ -397,15 +398,18 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
     // cheekbone: measured round the head, or it is a groove all the way to the ear)
     dn -= 0.0012 * Math.exp(-Math.pow((Math.abs(a) - 62) / 13, 2) - Math.pow((ey + 0.008) / 0.017, 2));
     // the cheekbone, below the outer corner of the eye, and the cheek falling in under it
-    dn += 0.0012 * g2(ax - 0.047 * wide, 0.02, y - 0.082, 0.018);
-    dn -= 0.0016 * (1 - 0.65 * soft) * hollow * g2(ax - 0.046 * wide, 0.017, y - 0.05, 0.022);
+    dn += 0.0027 * (1 - 0.6 * round) * g2(ax - 0.049 * wide, 0.018, y - 0.0835, 0.0135);
+    dn -= 0.0024 * (1 - 0.5 * soft) * hollow * g2(ax - 0.047 * wide, 0.016, y - 0.052, 0.02);
+    // (the cheek ends in a fold that runs from the wing of the nose out past the corner of the mouth: hardly there on the young)
+    const fx = ax - 0.0165 * noseW - (yN0 - y) * 0.5;
+    dn -= (0.0005 + 0.0011 * aged) * (1 - 0.7 * round) * Math.exp(-Math.pow(fx / (fx > 0 ? 0.0035 : 0.007), 2)) * ss(ym - 0.012, ym + 0.006, y) * (1 - ss(yN0, yN0 + 0.007, y));
     // full cheeks: an apple under each eye
     if (cheeks > 1) dn += 0.007 * (cheeks - 1) * g2(ax - 0.039 * wide, 0.021, y - 0.068, 0.024);
     // the teeth stand in an arch, and the lips lie on it
     dn += teeth(x, y);
     // the groove under the lower lip, then the chin: a small ball
-    dn -= 0.0022 * lerp(0.55, 1, Math.min(1.4, chin)) * g2(x, 0.017, y - (ym - 0.0155), 0.0075);
-    dn += 0.0052 * chin * (1 - 0.3 * soft) * g2(x, 0.015, y - 0.0125, 0.0135);
+    dn -= 0.0026 * lerp(0.55, 1, Math.min(1.4, chin)) * g2(x, 0.017, y - (ym - 0.0165), 0.0065);
+    dn += 0.0058 * chin * (1 - 0.3 * soft) * g2(x, 0.0155, y - 0.0135, 0.0125);
     bz = dz;
     return dn;
   };
@@ -424,16 +428,16 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
   // (heights over the chin and widths at U = 1; depths from the face's middle line at the foot of the nose and at its root)
   const nk = 0.75 + 0.25 * ns; // a big nose is longer more than it is wider
   const yS = NOSE_FOOT, yT = noseTipY(P0.noseBridge), yNas = (FE + 0.03) * HH;
-  const zS = midZ(yS), zNas = midZ(yNas) - 0.0008 * U, zT = zS + NOSE * ns * U;
+  const zS = midZ(yS), zNas = midZ(yNas) + 0.0006 * (1 - snub) * U, zT = zS + NOSE * ns * U;
   const smax = (p: number, q: number, k: number) => {
     const h = Math.max(0, k - Math.abs(p - q)) / k;
     return Math.max(p, q) + 0.25 * h * h * k;
   };
   // (the tip: the end of an egg, so wide, so high and so deep)
-  const tX = 0.0056 * noseW * nk, tY = 0.006 * nk, tZ = 0.0085 * nk;
+  const tX = 0.0068 * noseW * nk, tY = 0.0076 * nk, tZ = 0.0092 * nk;
   // (the ridge: from the top of the tip to the root)
   // (it ends in a round over the tip, of radius rD; yD is where that round begins)
-  const hump = (0.0004 * (1 - snub) + 0.0046 * hook) * ns, sag = (0.0042 + 0.0034 * snub) * (1 - hook) * ns, rD = 0.003 * nk;
+  const hump = (0.0004 * (1 - snub) + 0.0046 * hook) * ns, sag = (0.0009 + 0.0016 * soft + 0.005 * snub) * (1 - hook) * ns, rD = 0.0045 * nk;
   let slopeD = 1.3, yD = yT, zD = zT;
   for (let n = 0; n < 3; n++) {
     yD = yT + slopeD * rD;
@@ -463,7 +467,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
   // (underneath it rises to the tip: a nose turned up shows more of that, a hooked one none. Across, it is a keel:
   // lowest along the middle, where the tip stands on the lip, and rising either way to the rim of a wing. One plain
   // surface that faces down all over, for the same reason.)
-  const tanB = 0.3 + 0.2 * snub - 0.26 * hook, cosB = 1 / Math.hypot(1, tanB);
+  const tanB = 0.4 + 0.12 * snub - 0.34 * hook, cosB = 1 / Math.hypot(1, tanB);
   const floor = (ax: number, w: number) => tanB * w * (1 - 0.2 * ss(0.004 * noseW, 0.011 * noseW, ax)) + 0.0028 * nk * ss(0.002 * noseW, 0.0105 * noseW * nk, ax);
   // (the tip again, as what it is underneath: the egg's end stood on the underside, round where it turns in to it. As
   // wide all the way down: narrower under the tip it overhangs, and the columns of the grid cannot follow a wall that
@@ -474,15 +478,15 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
   const bX = 0.0108 * noseW * nk, bY = 0.0065 * nk, bZ = 0.0205 * Math.max(ns, 0.05), bV = 0.0035 * nk, bW = -0.003;
   // (a small nose has small wings, or it is three buttons in a row)
   const na = Math.min(1, Math.pow(Math.max(ns, 0.05), 0.8)) * nk;
-  const aX = (0.0056 * nk + 0.0036 * na) * noseW, aV = 0.0046 * na, aW = 0.002 * ns, aRx = 0.0036 * noseW * na, aRv = 0.005 * na, aRw = 0.0075 * na;
+  const aX = (0.0058 * nk + 0.0044 * na * (1 - 0.35 * Math.max(0, noseW - 1))) * noseW, aV = 0.0052 * na, aW = 0.0022 * ns, broadK = Math.max(1, noseW), aRx = 0.0041 * noseW * Math.sqrt(broadK) * na, aRv = 0.0058 * broadK * na, aRw = 0.0084 * na;
   // (how far inside the lower nose a place is; `up`: how far inside the upper. Where its sides turn in underneath
   // they are round: a big round under the tip, a smaller one along the rim of a wing.)
   const lower = (x: number, v: number, w: number, up: number): number => {
     const ax = Math.abs(x);
     const tip = 0.0085 * nk * (1 - Math.hypot(ax / tX, Math.max(0, v - vT) / tY, Math.max(0, w - tW) / tZ));
     const body = bY * (1 - Math.hypot(Math.pow(Math.pow(ax / bX, 1.15) + Math.pow(Math.abs(w - bW) / bZ, 1.15), 1 / 1.15), (v - bV) / bY));
-    const ala = 0.0042 * na * (1 - Math.hypot((ax - aX) / aRx, (v - aV) / aRv, (w - aW) / aRw));
-    const n = smax(smax(smax(up, tip, 0.003), body, 0.0035), ala, 0.0045), f = (v - floor(ax, w)) * cosB;
+    const ala = 0.0048 * na * (1 - Math.hypot((ax - aX) / aRx, (v - aV) / aRv, (w - aW) / aRw));
+    const n = smax(smax(smax(up, tip, 0.003), body, 0.0035), ala, 0.0045 * broadK), f = (v - floor(ax, w)) * cosB;
     const r = lerp(0.0052, 0.0028, ss(0.0035 * noseW, 0.009 * noseW, ax)) * nk;
     return Math.max(r, Math.min(n, f)) - Math.hypot(Math.max(r - n, 0), Math.max(r - f, 0));
   };
@@ -544,7 +548,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
       // upper lip: a bow with two peaks and a dip between them, and from the peaks a long taper to the corners
       // (the red of the lips stops short of the corners, and the line runs on alone into the cheek)
       const am = Math.min(1, Math.abs(sm) / LIP_REACH);
-      tU = (am < 0.24 ? 1 - 0.13 * Math.pow(Math.cos((Math.PI / 2) * (am / 0.24)), 1.5) : Math.pow(1 - Math.pow((am - 0.24) / 0.76, 1.35), 0.85));
+      tU = (am < 0.25 ? 1 - 0.24 * Math.pow(Math.cos((Math.PI / 2) * (am / 0.25)), 1.4) : Math.pow(1 - Math.pow((am - 0.25) / 0.75, 1.3), 0.95));
       const gap = open ? 0.0075 * Math.pow(1 - sm * sm, 0.8) : 0;
       const yU = lineY + 0.0003;
       const yM = lineY - gap * 0.5;
@@ -553,9 +557,9 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
       set(A.lineU, yU);
       set(A.lineM, yM);
       set(A.lineL, yL);
-      set(A.lipT, yU + 0.0004 + 0.0061 * lips * (1 + 0.2 * soft) * tU);
+      set(A.lipT, yU + 0.0004 + 0.0072 * lips * (0.86 + 0.29 * soft) * tU);
       // (the lower edge of the lower lip is level across the middle, whatever the line does, and comes up to it at the ends)
-      const yL0 = -0.35 * cv - 0.0008 - 0.0072 * lips * (1 + 0.15 * soft), toLine = Math.pow(am, 1.8);
+      const yL0 = -0.35 * cv - 0.0008 - 0.0092 * lips * (0.9 + 0.2 * soft), toLine = Math.pow(am, 2.3);
       set(A.lipB, Math.min(yL - 0.0004, lerp(yL0, yL - 0.0004, toLine)));
       // the nose tip hangs lower than its row would sit: lower still on a hooked nose, and hardly on one turned up
       const xt = baseX(NOM[A.tip], theta);
@@ -596,7 +600,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
         // skin under the nose comes forward to it, and from there is a plane that faces down to the line between the
         // lips, with a small bead in the middle. The lower one is a fuller cushion: its top is a shelf under the upper
         // lip, and it rolls under into the groove over the chin with no border to speak of.
-        const upper = plump * (0.0034 + 0.0007 * Math.exp(-(sM * sM) / (0.18 * 0.18))) * tap, lower = plump * 0.003 * Math.pow(tap, 1.4);
+        const upper = plump * (0.0034 + 0.0007 * Math.exp(-(sM * sM) / (0.18 * 0.18))) * tap, lower = plump * 0.0038 * Math.pow(tap, 1.3);
         const rimU = 0.88 * upper, rimL = 0.12 * lower;
         // (from its border the upper lip goes down and back to the line: a plane that faces a little down, and is seen)
         // (fullest a quarter of the way down from the border, and round there: seen from the side a lip is no wedge)
@@ -1009,9 +1013,11 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
   const heavy = face.lines === 'heavy' || aged ? 1 : 0;
   const lined = face.lines === 'none' ? 0 : 1;
   // lips are skin with blood in it: lean towards the mouth colour, keep the skin's lightness in mind
-  const lipK = (0.7 + 0.12 * soft) * lerp(0.72, 1, ss(0.6, 1, g.look.lips));
+  // (on dark skin less of it shows: what is a blush on fair skin would be lipstick there)
+  const lipK = (0.5 + 0.28 * soft) * lerp(0.72, 1, ss(0.6, 1, g.look.lips)) * lerp(0.6, 1, ss(0.02, 0.24, 0.3 * skin.r + 0.6 * skin.g + 0.1 * skin.b));
   const lr = lerp(skin.r, lipC.r, lipK), lg = lerp(skin.g, lipC.g, lipK), lb = lerp(skin.b, lipC.b, lipK);
-  const lum = 0.3 * skin.r + 0.6 * skin.g + 0.1 * skin.b;
+  // (where an eye lies in its socket, a nose has its sides and a cheek its hollow: how deep a colourist lays the shade)
+  const deep = lerp(1, 0.75, soft) * (1 - 0.45 * round);
 
   const g2 = (dx: number, sx: number, dy: number, sy: number) => Math.exp(-(dx * dx) / (sx * sx) - (dy * dy) / (sy * sy));
   // the pen: a slightly unsteady hand
@@ -1019,7 +1025,8 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
   // a brush pen, not a fineliner: the lines have to read from across a room
   const PW = 1.2;
   const pen = (d: number, wd: number) => 1 - ss(wd * PW - 0.00016, wd * PW + 0.00016, Math.abs(d + wob));
-  const span1 = (v: number, a0: number, a1: number, soft: number) => ss(a0, a0 + soft, v) * (1 - ss(a1 - soft, a1, v));
+  // (a stroke is pressed in the middle and lifted at either end: it tapers, it does not fade)
+  const stroke = (d: number, wd: number, v: number, a0: number, a1: number) => (v <= a0 || v >= a1 ? 0 : pen(d, wd * Math.pow(Math.sin((Math.PI * (v - a0)) / (a1 - a0)), 0.7)) * ss(0, 0.12, Math.min(v - a0, a1 - v) / (a1 - a0)));
 
   // which column each texel lies in (u is not uniform in columns), and how many columns one texel spans
   const colAt = new Float32Array(S);
@@ -1072,7 +1079,7 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
       let h = 0.5;
       if (fine > 0.02 && fw > 0.01) h += 0.02 * fine * (pores(sa * 620, y * 620) - 0.6);
       if (fw > 0.01) {
-        const blush = fw * ((0.5 + 0.5 * Math.max(0, cheeks - 1)) * g2(axc - 0.043, 0.02, y - 0.089 + 0.016 * Math.max(0, cheeks - 1), 0.02) + 0.25 * g2(x, 0.011, y - yN - 0.0093, 0.011) + 0.2 * g2(x, 0.02, y - 0.016, 0.014));
+        const blush = fw * ((0.75 + 0.5 * Math.max(0, cheeks - 1)) * g2(axc - 0.043, 0.02, y - 0.089 + 0.016 * Math.max(0, cheeks - 1), 0.02) + 0.45 * g2(x, 0.012, y - yN - 0.0093, 0.011) + 0.2 * g2(x, 0.02, y - 0.016, 0.014));
         gC *= 1 - 0.2 * blush;
         bC *= 1 - 0.24 * blush;
         // deep-set and shadowed only on a hard face: on any other the sockets are a light wash, or the eyes look bruised
@@ -1081,46 +1088,68 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
         gC *= 1 - 0.3 * sock;
         bC *= 1 - 0.3 * sock;
         // ---- painted light and shade: the planes of the face, as a colourist would block them in ----
+        const nx = ax / noseW, turnA = Math.abs(lerp(ang[j0], ang[j1 === 0 ? j0 : j1], fj));
         const lit =
           fw *
-          (0.1 * g2(x, 0.0055, y - (yN + 0.03), 0.022) +
-            0.09 * g2(axc - 0.041, 0.013, y - 0.097, 0.0075) +
-            0.07 * g2(x, 0.032, y - (ye + 0.052), 0.016) +
-            0.07 * g2(x, 0.011, y - 0.02, 0.008));
+          (0.13 * (0.4 + 0.6 * noseK) * Math.exp(-Math.pow(nx / 0.0036, 2)) * ss(yN + 0.004, yN + 0.014, y) * (1 - ss(ye - 0.01, ye + 0.006, y)) +
+            0.1 * noseK * g2(x, 0.0045, y - (yN + 0.0095), 0.0042) +
+            0.11 * g2(axc - 0.041, 0.014, y - 0.093, 0.0085) +
+            0.08 * g2(x, 0.034, y - (ye + 0.05), 0.017) +
+            0.09 * g2(x, 0.011, y - 0.0175, 0.0075) +
+            // the light on the lid's fold under the brow, and the edge of skin over the border of the lip
+            0.06 * g2(ax - xc - 0.004, 0.012, y - (ye + 0.0135 + g.eye.browUp), 0.0035));
         const shade =
           fw *
-          (0.1 * g2(x, 0.013, y - (yM - 0.0165), 0.0045) +
-            (heavy ? 0.16 : 0.09) * (1 - 0.6 * soft) * hollow * g2(axc - 0.047, 0.014, y - 0.057, 0.017) +
-            (heavy ? 0.12 : 0.03) * g2(ax - 0.0125 * noseW, 0.005, y - (yN + 0.02), 0.016) +
-            0.22 * (1 - ss(0.002, 0.02, y)));
-        r = r * (1 + lit) * (1 - 0.62 * shade);
-        gC = gC * (1 + lit) * (1 - 0.95 * shade);
-        bC = bC * (1 + 0.9 * lit) * (1 - 0.9 * shade);
+          (0.17 * g2(x, 0.0125, y - (yM - 0.0165), 0.0042) +
+            (heavy ? 0.18 : 0.12) * (1 - 0.45 * soft) * hollow * g2(axc - 0.05, 0.014, y - 0.058, 0.017) +
+            // either side of the nose, from the corner of the eye down to the wing; and the groove round the wing
+            (heavy ? 0.17 : 0.13) * deep * noseK * (x > 0 ? 1.15 : 0.9) * g2(nx - 0.0118, 0.0052, y - (yN + 0.023), 0.021) +
+            0.16 * deep * g2(ax - (xc - w) + 0.0015, 0.0055, y - (ye + 0.0095), 0.0085) +
+            0.15 * lerp(0.6, 1, noseK) * Math.min(1, 1.15 / noseW) * Math.exp(-Math.pow((Math.hypot((nx - 0.0092) / 0.0068, (y - yN - 0.0028) / 0.0082) - 1) / 0.36, 2)) * ss(0.009, 0.0145, nx) * ss(yN - 0.0035, yN + 0.001, y) +
+            // the dent over the lip, the corners of the mouth, the temples, and the side of the face going away under the cheekbone
+            0.07 * g2(x, 0.0026, y - (yM + 0.0135), 0.0045) +
+            0.12 * g2(ax - wm - 0.0015, 0.0042, y - yM, 0.0042) +
+            0.07 * Math.exp(-Math.pow((turnA - 62) / 15, 2)) * g2(0, 1, y - ye - 0.018, 0.026) +
+            0.1 * (1 - 0.6 * round) * ss(44, 76, turnA) * (1 - ss(0.066, 0.094, y)) +
+            0.24 * (1 - ss(0.002, 0.02, y)));
+        r = r * (1 + lit) * (1 - 0.6 * shade);
+        gC = gC * (1 + lit) * (1 - 1.02 * shade);
+        bC = bC * (1 + 0.9 * lit) * (1 - 0.98 * shade);
 
         // ---- lips ----
         const sM = x / wm;
         if (Math.abs(sM) < 1.08) {
           const edge = 1 - ss(0.9, 1.06, Math.abs(sM));
-          const band = ss(row.lipB - 0.45, row.lipB + 0.5, gi) * (1 - ss(row.lipT - 0.5, row.lipT + 0.45, gi));
+          const band = ss(row.lipB - 0.7, row.lipB + 1.1, gi) * (1 - ss(row.lipT - 0.6, row.lipT + 0.5, gi));
           const m = band * edge;
           if (m > 0) {
             const crease = vnoise(sa * 3400, y * 120, 3);
             const v = 0.86 + 0.2 * crease;
             // darker towards the line between the lips, lighter on the lower lip's belly
             const toLine = 1 - clamp(Math.abs(gi - row.lineM) / 3.2, 0, 1);
-            // the upper lip faces down, so it is drawn in shadow; the lower one catches the light
-            const k = v * (1 - 0.3 * toLine * toLine) * (gi > row.lineM ? 0.8 : 1.06);
+            // the upper lip faces down, so it is drawn in shadow; the lower one catches the light, on a cushion either side of its middle
+            const belly = Math.exp(-Math.pow((gi - lerp(row.lipB, row.lineL, 0.56)) / (0.24 * (row.lineL - row.lipB)), 2)) * (Math.exp(-Math.pow((Math.abs(sM) - 0.2) / 0.2, 2)) + 0.25 * Math.exp(-Math.pow(sM / 0.5, 2)));
+            const k = v * (1 - 0.34 * toLine * toLine) * (gi > row.lineM ? 0.78 : 1.0) * (1 - 0.18 * ss(0.5, 1, Math.abs(sM))) * (1 + (0.16 + 0.2 * soft) * belly);
             r = lerp(r, lr * k, m);
             gC = lerp(gC, lg * k, m);
             bC = lerp(bC, lb * k, m);
             h += m * (0.16 * (crease - 0.5) + 0.05);
           }
-          const line = ss(row.lineL - 0.4, row.lineL - 0.05, gi) * (1 - ss(row.lineU + 0.1, row.lineU + 0.45, gi)) * (1 - ss(1.0, 1.12, Math.abs(sM)));
+          const line = ss(row.lineL - 0.4, row.lineL - 0.05, gi) * (1 - ss(row.lineU + 0.1, row.lineU + 0.45, gi)) * (1 - ss(0.94, 1.1, Math.abs(sM))) * (1 - 0.25 * Math.exp(-Math.pow((Math.abs(sM) - 0.5) / 0.22, 2)));
           if (line > 0) {
-            r = lerp(r, lipC.r * 0.03, line);
+            r = lerp(r, lipC.r * 0.05, line);
             gC = lerp(gC, lipC.g * 0.015, line);
             bC = lerp(bC, lipC.b * 0.015, line);
             h -= 0.2 * line;
+          }
+          // The upper teeth, on the wall that runs back from under the upper lip: seen when the mouth opens, and out of
+          // sight under the lip when it is shut.
+          const teeth = ss(row.lineM + 0.42, row.lineM + 0.56, gi) * (1 - ss(row.lineU - 0.2, row.lineU - 0.08, gi)) * (1 - ss(0.5, 0.78, Math.abs(sM)));
+          if (teeth > 0) {
+            const tooth = 1 - 0.3 * (1 - ss(0.02, 0.09, Math.min(fr(ax / 0.0072), 1 - fr(ax / 0.0072)))), k = tooth * (1 - 0.55 * ss(0.15, 0.75, Math.abs(sM)));
+            r = lerp(r, 0.72 * k, teeth);
+            gC = lerp(gC, 0.67 * k, teeth);
+            bC = lerp(bC, 0.58 * k, teeth);
           }
         }
         // ---- under the nose: its own shadow, with an edge where the tip turns in, and the dark of the nostrils ----
@@ -1140,9 +1169,13 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
           const inX = 1 - ss(0.94, 1.03, Math.abs(sE));
           const pocket = ss(row.lidL + 0.2, row.lidL + 0.75, gi) * (1 - ss(row.lidU - 0.75, row.lidU - 0.2, gi)) * inX;
           if (pocket > 0) {
-            r = lerp(r, 0.05, pocket);
-            gC = lerp(gC, 0.012, pocket);
-            bC = lerp(bC, 0.012, pocket);
+            // (dark under the upper lid; along the lower one, and in the inner corner, it is the wet pink of the lid's own
+            // rim, and behind that the white, or the ball seems to stop short of the lid beside the iris)
+            const rim = Math.max(1 - ss(row.lidL + 1.1, row.lidL + 1.5, gi), 1 - ss(-0.97, -0.86, sE)) * (1 - 0.75 * full * ss(0.1, 0.8, sE));
+            const eyeW = 1 - ss(row.lidL + 2, row.lidL + 2.6, gi);
+            r = lerp(r, lerp(lerp(0.05, 0.42, eyeW), skin.r * 0.52, rim), pocket);
+            gC = lerp(gC, lerp(lerp(0.012, 0.39, eyeW), skin.g * 0.3, rim), pocket);
+            bC = lerp(bC, lerp(0.012 + 0.368 * eyeW, skin.b * 0.3, rim), pocket);
           }
           // the upper lid is one heavy brush line, thickest at the outer corner, where it runs on into a short wing
           const out = clamp(sE * 0.5 + 0.5, 0, 1.2);
@@ -1153,6 +1186,11 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
           r = lerp(r, 0.009, lash);
           gC = lerp(gC, 0.006, lash);
           bC = lerp(bC, 0.006, lash);
+          // the rim of the lower lid is wet and light
+          const wet = 0.5 * Math.exp(-Math.pow((gi - row.lidL + 0.75) / 0.5, 2)) * inX * (1 - 0.5 * full * ss(0, 0.8, sE));
+          r *= 1 + 0.16 * wet;
+          gC *= 1 + 0.06 * wet;
+          bC *= 1 + 0.08 * wet;
           const crease = Math.exp(-Math.pow((gi - row.crease) / 0.34, 2)) * (1 - ss(0.55, 0.95, Math.abs(sE)));
           r *= 1 - 0.3 * crease;
           gC *= 1 - 0.38 * crease;
@@ -1163,16 +1201,17 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
         if (face.brows !== 'none' && ax > 0.004 && ax < 0.06) {
           const t = clamp((ax - 0.0075) / 0.045, 0, 1);
           const yb = ye + 0.0196 + lift + (0.0052 + 0.0014 * soft) * Math.sin(Math.PI * Math.pow(t, 1.2)) * (1 - 0.35 * t) - 0.0028 * t * t + tilt * 0.0042 * (0.45 - t) - (tilt < 0 ? 0.001 : 0);
-          const th = lerp(0.0066, 0.002, Math.pow(t, 1.25)) * thick;
+          const th = lerp(0.0062, 0.0014, Math.pow(t, 1.3)) * lerp(0.62, 1, ss(0, 0.22, t)) * thick;
           const dist = Math.abs(y - yb) / th;
           if (dist < 1.3) {
-            const body = (1 - ss(0.45, 1.15, dist)) * ss(0.0, 0.1, t) * (1 - ss(0.9, 1.0, t)) * ss(0.0045, 0.009, ax);
+            // (it begins in single hairs, and is full a quarter of the way out)
+            const body = (1 - ss(0.4, 1.2, dist)) * lerp(0.42, 1, ss(0, 0.26, t)) * (1 - ss(0.9, 1.0, t)) * ss(0.0045, 0.0105, ax);
             // hairs lean outwards: stretch the noise along a slanted direction
             const hair = vnoise(sa * 2600 + y * 1500 * (x > 0 ? 1 : -1), y * 420, 4);
-            const m = (1 - Math.pow(1 - clamp(body * (1.0 + 0.5 * hair) * (1 - 0.15 * t), 0, 1), 2.2)) * fw;
-            r = lerp(r, brow.r * 0.22, m);
-            gC = lerp(gC, brow.g * 0.2, m);
-            bC = lerp(bC, brow.b * 0.2, m);
+            const m = (1 - Math.pow(1 - clamp(body * (0.62 + 0.75 * hair) * (1 - 0.1 * t), 0, 1), 2)) * fw;
+            r = lerp(r, brow.r * 0.34, m);
+            gC = lerp(gC, brow.g * 0.31, m);
+            bC = lerp(bC, brow.b * 0.31, m);
             h += m * 0.2 * (hair - 0.3);
           }
         }
@@ -1197,41 +1236,38 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
         gC *= 1 - 0.16 * side;
         bC *= 1 - 0.16 * side;
         if (heavy) {
-          ink = Math.max(ink, 0.7 * pen(ax - xl, 0.0008) * span1(y, 0.07, 0.099, 0.012));
+          ink = Math.max(ink, (aged ? 0.42 * (1 - 0.8 * soft) : 0.6) * stroke(ax - xl, 0.0008, y, 0.066, 0.099));
           // the fold from nose to mouth
-          ink = Math.max(ink, 0.8 * pen(ax - 0.0165 * noseW - (yN + 0.0063 - y) * 0.5, 0.001) * span1(y, yN - 0.0157, yN + 0.0043, 0.008));
-          // two short hatch strokes below the cheekbone
-          // (one, and short: two long ones side by side are a scar)
-          ink = Math.max(ink, 0.4 * pen(ax - xl - 0.0045, 0.0007) * span1(y, 0.076, 0.089, 0.006));
+          ink = Math.max(ink, (0.75 - 0.25 * soft) * stroke(ax - 0.0165 * noseW - (yN + 0.0063 - y) * 0.5, 0.001, y, yN - 0.0157, yN + 0.0043));
           // jaw hatching
           const hatch = fr((y + ax * 0.9) / 0.0052);
-          ink = Math.max(ink, 0.6 * (1 - ss(0.1, 0.2, Math.abs(hatch - 0.5))) * ss(0.4, 0.75, g2(axc - 0.06, 0.008, y - 0.041, 0.013)));
+          if (!aged) ink = Math.max(ink, 0.45 * (1 - ss(0.07, 0.17, Math.abs(hatch - 0.5))) * ss(0.4, 0.75, g2(axc - 0.06, 0.008, y - 0.041, 0.013)));
           // frown ticks between the brows
-          ink = Math.max(ink, 0.85 * pen(ax - 0.0042 - (y - ye - 0.016) * 0.25, 0.0009) * span1(y, ye + 0.014, ye + 0.028, 0.004));
+          ink = Math.max(ink, (0.8 - 0.45 * soft) * stroke(ax - 0.0042 - (y - ye - 0.016) * 0.25, 0.0009, y, ye + 0.014, ye + 0.028));
           // one broken line across the forehead
-          ink = Math.max(ink, 0.65 * pen(y - ye - 0.045 - 0.002 * Math.cos(x * 60), 0.0009) * span1(x, -0.03, 0.024, 0.012) * ss(0.35, 0.5, vnoise(x * 190, 3, 12)));
+          ink = Math.max(ink, (0.6 - 0.25 * soft) * stroke(y - ye - 0.045 - 0.002 * Math.cos(x * 60), 0.0009, x, -0.03, 0.024));
           // under the eyes
-          ink = Math.max(ink, 0.7 * pen(y - (ye - 0.0135) - 30 * (ax - xc) * (ax - xc), 0.0008) * span1(ax, xc - 0.011, xc + 0.011, 0.006));
+          ink = Math.max(ink, 0.7 * stroke(y - (ye - 0.0135) - 30 * (ax - xc) * (ax - xc), 0.0008, ax, xc - 0.011, xc + 0.011));
         }
         if (aged) {
           // old age: crow's feet fanning from the outer corner of the eye
           const x0 = xc + w + 0.0035;
-          for (let q = -1; q <= 1; q++) ink = Math.max(ink, 0.75 * pen(y - ye - 0.0012 - q * (0.003 + 0.42 * (ax - x0)), 0.0008) * span1(ax, x0, x0 + 0.0105 - 0.002 * Math.abs(q), 0.004));
+          for (let q = -1; q <= 1; q++) ink = Math.max(ink, 0.75 * stroke(y - ye - 0.0012 - q * (0.003 + 0.42 * (ax - x0)), 0.0008, ax, x0, x0 + 0.0105 - 0.002 * Math.abs(q)));
           // bags: a second, lower arc under each eye
-          ink = Math.max(ink, 0.65 * pen(y - (ye - 0.0195) - 20 * (ax - xc) * (ax - xc), 0.0008) * span1(ax, xc - 0.012, xc + 0.013, 0.006));
+          ink = Math.max(ink, 0.45 * stroke(y - (ye - 0.0195) - 20 * (ax - xc) * (ax - xc), 0.0008, ax, xc - 0.012, xc + 0.013));
           // two long furrows across the forehead, above and below the broken one
           for (const [fy, seed] of [[0.036, 21], [0.055, 22]] as const)
-            ink = Math.max(ink, 0.7 * pen(y - ye - fy - 0.0016 * Math.cos(x * 55 + seed), 0.0009) * span1(x, -0.036, 0.036, 0.014) * ss(0.22, 0.38, vnoise(x * 150, seed, 12)));
+            ink = Math.max(ink, (0.6 - 0.25 * soft) * stroke(y - ye - fy - 0.0016 * Math.cos(x * 55 + seed), 0.0009, x, -0.036, 0.036));
           // the fold that runs down from each corner of the mouth, and a crease in the cheek beside it
-          ink = Math.max(ink, 0.75 * pen(ax - wm - 0.0035 - (yM - y) * 0.22, 0.0009) * span1(y, yM - 0.017, yM - 0.001, 0.005));
-          ink = Math.max(ink, 0.6 * pen(ax - 0.034 - (yN - y) * 0.3, 0.0009) * span1(y, yM - 0.006, yN + 0.004, 0.008));
+          ink = Math.max(ink, (0.45 - 0.2 * soft) * stroke(ax - wm - 0.0035 - (yM - y) * 0.22, 0.0007, y, yM - 0.017, yM - 0.001));
+          ink = Math.max(ink, 0.4 * (1 - 0.7 * soft) * stroke(ax - 0.034 - (yN - y) * 0.3, 0.0009, y, yM - 0.006, yN + 0.004));
         }
         // the nose: on a hard face its shadow side is a line from the bridge down. (On any other the nose is told by its
         // own shade: a short stroke beside it floats on the cheek, and is a scratch.)
         const nl = (0.0064 + 0.0012 * Math.sin((y - yN - 0.009) * 60)) * noseW;
-        if (heavy) ink = Math.max(ink, 0.9 * pen(x - nl, 0.001) * span1(y, yN + 0.012, ye - 0.008, 0.01));
+        if (heavy && !aged) ink = Math.max(ink, 0.5 * stroke(x - nl, 0.0008, y, yN + 0.012, ye - 0.008));
         // under the lower lip, and the chin
-        ink = Math.max(ink, (0.7 - 0.5 * soft) * chinK * pen(y - yM + 0.0172 - 14 * x * x, 0.0008) * span1(x, -0.0095, 0.0095, 0.006));
+        if (heavy) ink = Math.max(ink, (0.6 - 0.45 * soft) * chinK * stroke(y - yM + 0.0172 - 14 * x * x, 0.0008, x, -0.0095, 0.0095));
         // outline the lips
         if (Math.abs(sM) < 1.08) {
           const edge = 1 - ss(0.9, 1.06, Math.abs(sM));
@@ -1262,7 +1298,6 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
           h += 0.1 * m * stub * (dots - 0.4);
         }
       }
-      void lum;
       if (ink > 0) {
         // colours are mixed in linear light, where nine parts black to one of skin is still a mid grey: press harder
         const k = 1 - Math.pow(1 - Math.min(1, ink), 3);
@@ -1310,7 +1345,7 @@ export function eyeTexture(irisColor: string, irisSize = 1): DataTexture {
   const iris = new Color(irisColor);
   // texture radius 0.5 ↔ the whole angle the texture spans (`eye.cap`); rho = (angle / cap)^0.6 / 2
   const rIris = Math.pow(IRIS_AT * (1 + big), 0.6) * 0.5;
-  const rPupil = rIris * 0.44;
+  const rPupil = rIris * 0.56;
   for (let y = 0; y < S; y++)
     for (let x = 0; x < S; x++) {
       const u = (x + 0.5) / S - 0.5;

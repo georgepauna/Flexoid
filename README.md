@@ -1299,7 +1299,7 @@ In any other engine they are ordinary blend shapes, and the table above and `EXP
 
 - Behind a mask or a helmet's chin bar the mouth only stirs (40% of the way), enough to tell who is speaking; glass and a microphone hide nothing.
 - Whatever a hat or a mask puts within a finger's breadth of the jaw rides on it, so the chin never comes through a strap, and cloth and leather there go with the lips as well; steel and plastic take the jaw alone. Make your own straps close to the skin and your own shells well clear of it.
-- The two sides of a face move together: there is no wink and no single raised brow. Talking is the jaw at work over the expression's mouth, not a set of visemes, and there are no teeth: the open mouth is a dark shape, as in a comic panel.
+- Only a brow, a corner of the mouth and an eye have shapes of their own for each side (`browLeft`, `smirkRight`, `winkLeft` …). Talking is the jaw at work over the expression's mouth, not a set of visemes. An open mouth shows the edge of the upper teeth over a dark hollow, as in a comic panel; there is no tongue.
 - The eyes turn by shapes, which is exact at a full look and at none and within half a millimetre between; they do not turn the head.
 - At levels 2 and 3 of the game build a face is a few hundred vertices: an expression reads at the distance those levels are made for, and from close up a shut eye shows the eyeball at its corners.
 
@@ -1337,6 +1337,7 @@ Shadows that lights cast are never outlined: the lines come from shapes, not fro
 | `noInk = false` | Lines after all: on a see-through mesh that should have them (a glass bottle), or on one thing inside a `noInk` level. |
 | `ink = 'name'` | Meshes with the same name are one surface, with no line where they meet (a Flexoid's skin and head). On a see-through mesh it also asks for lines. |
 | `inkValleys = false` | No lines in the hollows of this mesh: a Flexoid's face has them painted on. |
+| `inkQuiet = index` | The same for the part of a skinned mesh that hangs on that bone of its skeleton or the next: a Flexoid's neck, whose bends are no creases. |
 
 `inkRoles(scene)` gives what the pass will make of every object without drawing anything, `'ink'`, `'mask'` (no lines, but hides them) or `'skip'`, for the day a line turns up where none was wanted.
 
@@ -1913,6 +1914,6 @@ npm run typecheck
 - Wear is built in, not a slider: changing a piece's condition draws it again. Torn cloth is cut along the mesh, so a rip is as fine as the mesh is (raise `detail` for close-ups), holes sit in fixed places per garment, and skirts and cloaks fray at the hem but get no holes.
 - Ink outlines are drawn by `InkRenderer` at render time and do not travel inside the GLB.
 - The colours are painted for flat, strong light and Neutral tone mapping. Under a hard sun and a filmic tone mapping they wash out and go grey unless the figures are given to a `PaintHold`, which is three.js only (see [In a game's own light](#in-a-games-own-light)).
-- The face moves by 21 shapes (`expression`), the same on both sides: no wink, no visemes, no teeth, and the head does not follow the eyes. The cut of the mouth and the brows is still chosen at build time (`face`). The shapes move the surface without re-aiming its normals, which flat light forgives.
+- The face moves by 21 shapes (`expression`), a few of them for one side alone: no visemes, no tongue, and the head does not follow the eyes. The cut of the mouth and the brows is still chosen at build time (`face`). The shapes move the surface without re-aiming its normals, which flat light forgives.
 - Levels 1 to 3 of the game build are for the distance games show people at: no drawn lines, one matte material, and coarser shapes the lower the level. A close-up wants level 0 or the full build, and level 0 is nearly as heavy as the full build in everything but draw calls.
 - Capes are driven by baked bone motion, not live cloth simulation; in an engine you can replace the four `Cape` bones' animation with physics.

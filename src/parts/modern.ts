@@ -18,7 +18,7 @@ import { holster, mouth as pouchMouth, pistol, pocket } from './things';
 import * as H from './hats';
 import * as G from './glasses';
 import * as GL from './gloves';
-import { napeAt, fromFront, hairOffsetAt, onHead, overHair, stand } from './hair';
+import { lipsAt, napeAt, fromFront, hairOffsetAt, onHead, overHair, stand } from './hair';
 import { curve } from '../anim/pose';
 import { faceInfo } from '../body/body';
 import { topGap } from './capes';
@@ -1988,7 +1988,13 @@ export function noseClear(c: Ctx): Gap {
   const tn = head.m('nose');
   head.surf(tn, FRONT, _p, _n);
   const out = Math.max(0, faceInfo(c).nose.z - _p.z);
-  return (th, t) => out * Math.exp(-(((th - FRONT) / 0.36) ** 2)) * (t < tn ? smoothstep(tn - 0.14, tn - 0.005, t) : 1 - smoothstep(tn + 0.03, tn + 0.17, t));
+  // (as far up as it is thick there: a hooked one stands out most half way up; and the lips under it)
+  const up = 0.05 * Math.max(0, c.rig.params.noseBridge);
+  return (th, t) =>
+    Math.max(
+      out * Math.exp(-(((th - FRONT) / 0.36) ** 2)) * (t < tn ? smoothstep(tn - 0.14, tn - 0.005, t) : 1 - smoothstep(tn + 0.03 + up, tn + 0.17 + up, t)),
+      lipsAt(c, head.sOf(t), (th - FRONT) * 0.07 * c.d.hs),
+    );
 }
 
 /** The brow ridge and the rims of the eye sockets stand proud of the head's own surface too. */

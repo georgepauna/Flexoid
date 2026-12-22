@@ -245,8 +245,8 @@ export function neckMuscle(P: BodyParams, top: number): (y: number, a: number) =
     const f = lengthOn(y, y0, y1);
     let h = k * (cord(y, a) + back(y, a));
     h += (0.0012 + 0.0035 * man * k) * spot(y, y0 + (y1 - y0) * 0.52, 0.011, a, 90, 17);
-    // the hollow over the collar bone, between the cord and the shoulder
-    h -= 0.0022 * k * (spot(y, y0 + 0.016, 0.018, a, 28, 18) + spot(y, y0 + 0.016, 0.018, a, 152, 18));
+    // the hollow over the collar bone, between the cord and the shoulder (wide and slight: a deep one is inked in as a mole)
+    h -= 0.001 * k * (spot(y, y0 + 0.016, 0.022, a, 28, 26) + spot(y, y0 + 0.016, 0.022, a, 152, 26));
     // (nothing where a shoulder strap lies)
     return h * f * smoothstep(0.04, 0.095, y);
   };

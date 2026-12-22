@@ -6,7 +6,7 @@ import { faceInfo } from '../body/body';
 import { curve } from '../anim/pose';
 import { Ctx, registerPart } from './types';
 import { topLayer } from './util';
-import { fromFront, hairOffsetAt, hangSkin, noseAt, overHair, stand } from './hair';
+import { browEnd, fromFront, hairOffsetAt, hangSkin, noseAt, overHair, stand } from './hair';
 import { filed } from './worlds';
 
 export const FRONT = 90 * DEG;
@@ -125,7 +125,7 @@ export function clearHead(c: Ctx, p: Vector3, clear: number): Vector3 {
     head.surf(t, theta, _p, _n);
     theta += Math.atan2(p.z - cz, p.x) - Math.atan2(_p.z - cz, _p.x);
   }
-  const rs = Math.hypot(_p.x, _p.z - cz) + clear;
+  const rs = Math.hypot(_p.x, _p.z - cz) + browEnd(c, t, theta) + clear;
   const rp = Math.hypot(p.x, p.z - cz);
   if (rp < rs) {
     p.x *= rs / rp;

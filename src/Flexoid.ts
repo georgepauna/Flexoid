@@ -2186,6 +2186,8 @@ export class Flexoid {
       mesh.frustumCulled = false;
       // skin and face are one surface: no ink line where they meet
       if (key === 'body_skin' || key === 'body_head') mesh.userData.ink = 'skin';
+      // (nor does the pen go into the bends of the neck, under the jaw and at the shoulder: they are no creases)
+      if (key === 'body_skin') mesh.userData.inkQuiet = BONE_INDEX.Neck;
       // the face has its lines painted on
       if (key === 'body_head' || key === 'body_ear' || key === 'body_earIn') mesh.userData.inkValleys = false;
       mesh.bind(this.skeleton, new Matrix4());

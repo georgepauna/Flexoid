@@ -171,14 +171,21 @@ export function hairOffsetAt(c: Ctx, t: number, theta: number): number {
  * goes over it in one line, where the hair itself starts with a step.
  */
 export function overHair(c: Ctx, t: number, theta: number, wide = 0.13): number {
-  if (!scalpOf(c)) return 0;
+  const bone = browEnd(c, t, theta);
+  if (!scalpOf(c)) return bone;
   let sum = 0;
   for (let i = -2; i <= 2; i++) {
     let m = 0;
     for (const j of [-1, 0, 1]) m = Math.max(m, hairOffsetAt(c, clamp(t + 0.02 * j, 0, 1), theta + (i / 2 + j) * wide));
     sum += m;
   }
-  return sum / 5;
+  return Math.max(bone, sum / 5);
+}
+
+/** How far the outer end of the brow stands out of the head's tube, where the forehead turns to the temple: a cord or the arm of a pair of glasses goes over it. */
+export function browEnd(c: Ctx, t: number, theta: number): number {
+  const U = c.d.hh / 0.229, a = fromFront(theta) - 46, y = (c.t.head.sOf(t) - c.d.chinY) / U - 0.1205;
+  return 0.0036 * U * Math.exp(-((a / 16) ** 2) - (y / 0.021) ** 2);
 }
 
 /** The thickest the worn hair gets around the head at height t. */
@@ -505,8 +512,16 @@ export function noseAt(c: Ctx, y: number, x = 0): number {
   const yBase = yTip - 0.05 * c.d.hh;
   const k = y >= yTip ? clamp((y - yTip) / Math.max(1e-5, yRoot - yTip), 0, 1.3) : clamp((yTip - y) / (yTip - yBase), 0, 1);
   const out = y >= yTip ? (Math.pow(1 - Math.min(1, k), 1.1) + 0.04) * (1 - smoothstep(1, 1.3, k)) : 1 - Math.pow(k, 2.4);
-  const wide = (y >= yTip ? lerp(0.0125, 0.008, Math.pow(Math.min(1, k), 0.7)) : 0.0135) * U * clamp(tip / (0.024 * U), 0.6, 1.5);
-  return tip * out * Math.exp(-Math.pow(Math.abs(x) / wide, 2.2));
+  const wide = (y >= yTip ? lerp(0.0125, 0.008, Math.pow(Math.min(1, k), 0.7)) : 0.0135) * U * clamp(tip / (0.024 * U), 0.6, 1.5) * Math.max(1, c.rig.params.noseWidth);
+  // (a hooked nose stands furthest out half way up)
+  const hook = 0.0062 * U * Math.max(0, c.rig.params.noseBridge) * Math.exp(-((((y - c.d.chinY) / c.d.hh - 0.388) / 0.048) ** 2));
+  return (tip * out + hook) * Math.exp(-Math.pow(Math.abs(x) / wide, 2.2));
+}
+
+/** How far the lips stand out of the head at height y and at x off the middle: a mask clears them as it does the nose. */
+export function lipsAt(c: Ctx, y: number, x = 0): number {
+  const U = c.d.hh / 0.229, P = c.rig.params, h = (y - c.d.chinY) / U - 0.0435;
+  return (0.0025 + 0.003 * P.lips) * U * Math.exp(-((h / (h < 0 ? 0.012 : 0.017)) ** 2) - Math.pow(Math.abs(x) / (0.024 * P.mouthWidth * U), 4));
 }
 
 /** Point on the head, pushed out along the normal (head units). */

@@ -47,20 +47,24 @@ export function napeBlend(c: Ctx, from: number): Nape {
   const land = (): Float64Array => {
     const e = new Float64Array(N), at = new Vector3();
     for (let j = 0; j < N; j++) {
-      const inside = (tt: number) => {
+      const gap = (tt: number) => {
         torso.pos(Math.min(1, tt), (j / N) * Math.PI * 2, at).y += Math.max(0, tt - 1) * torso.length;
         const r = Math.hypot(at.x, at.z - cz) || 1, dx = at.x / r, dz = (at.z - cz) / r, k = reach(dz);
-        return field(q.set(at.x + dx * k, at.y, at.z + dz * k)) + SINK <= 0;
+        return field(q.set(at.x + dx * k, at.y, at.z + dz * k)) + SINK;
       };
-      let a = from, b = HIGH;
-      for (let i = 1; i <= 20; i++) {
-        b = lerp(from, HIGH, i / 20);
-        if (inside(b)) break;
-        a = b;
+      // (behind the ear of a face with full cheeks a column may pass the head by a hair: it ends where it is nearest, or it
+      // would run on to the crown and take its neighbours up with it)
+      let a = from, b = HIGH, near = Infinity, hit = false;
+      for (let i = 1; i <= 20 && !hit; i++) {
+        const m = lerp(from, HIGH, i / 20), g = gap(m);
+        if ((hit = g <= 0)) b = m;
+        else if (g < near) (near = g), (e[j] = m);
+        if (!hit) a = m;
       }
+      if (!hit) continue;
       for (let i = 0; i < 7; i++) {
         const m = (a + b) / 2;
-        if (inside(m)) b = m;
+        if (gap(m) <= 0) b = m;
         else a = m;
       }
       e[j] = b;

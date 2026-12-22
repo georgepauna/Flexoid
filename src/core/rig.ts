@@ -310,7 +310,8 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   // a narrow jaw also comes to more of a point, a wide one is squarer at the chin. A slight face is a V from under the
   // eyes down (but no narrower than a face can be), unless its cheeks are full: then it is round, a child's.
   const jt = jw < 1 ? Math.max(0.72, Math.pow(jw, lerp(1.8, 1.1, smoothstep(1.15, 1.35, P.cheeks)))) : Math.pow(jw, 1.1);
-  const jf = (f: number) => lerp(jt, 1, smoothstep(0.02, jw < 1 ? 0.44 : 0.36, f));
+  // (and a jaw that is not a slight one has its corners: the face comes down broad to them and only then in to the chin)
+  const jf = (f: number) => lerp(jt, 1, smoothstep(0.02, jw < 1 ? 0.44 : 0.36, f)) * (1 + 0.055 * smoothstep(0.9, 1.02, jw) * (1 - 0.9 * smoothstep(1.02, 1.16, jw)) * (1 - smoothstep(1.15, 1.35, P.cheeks)) * Math.exp(-Math.pow((f - 0.1) / 0.075, 2)));
   const SKULL: [number, number, number, number, number, number, number][] = [
     // The cranium is an egg. Below the ears the rings are the jaw alone, each a D: round in front, and ending
     // close behind its widest plane (rounded into the neck, not flat, or there is a notch under the ear). That plane goes back as it goes up, so the corners of the Ds make the line
