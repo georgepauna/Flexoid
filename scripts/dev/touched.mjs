@@ -27,7 +27,7 @@ const AREAS = [
   [/^src\/parts\/(util|floor|tuck)\.ts$/, ['cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: leaves the front of a coat']],
   [/^src\/parts\/(everyday|casual|sport|century|service|worlds|about|clash|all)\.ts$/, ['presets', 'worlds', 'people: people: has ordinary people', 'people: people: draws the people', 'limbs: a limb missing: is in the catalogue']],
   // (the style's tiles and its dial; what the inked ones look like is asked elsewhere)
-  [/^src\/(style|real)\.ts$/, ['style']],
+  [/^src\/(style|real|anim\/calm)\.ts$/, ['style']],
   [/^src\/parts\/(pockets|things)\.ts$|^src\/carry\.ts$|^src\/anim\/(carry|handle|pockets)\.ts$/, ['carry']],
   [/^src\/(config|presets|random|catalogue)\.ts$/, ['presets', 'worlds', 'limbs: a limb missing: is in the catalogue']],
   [/^src\/person\.ts$/, ['people: people']],
@@ -49,7 +49,7 @@ const AREAS = [
   [/^src\/game\/props\.ts$/, ['game: a pack of props']],
   [/^src\/game\/(?!props\.ts)|^src\/worker\.ts$/, ['game', 'export: export', 'limbs: a limb missing: is a game build']],
   // clips, and what is laid over them
-  [/^src\/anim\/(clips|chores|combat|moves|social|story|pose|fit|motion|gait|going|manner|afoot|bodily|living)\.ts$/, ['animation', 'limits', 'face: the face a clip asks for', 'cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: goes into a place on one side']],
+  [/^src\/anim\/(clips|chores|combat|moves|social|story|pose|fit|motion|gait|going|manner|afoot|bodily|living)\.ts$/, ['style: the style of a character', 'animation', 'limits', 'face: the face a clip asks for', 'cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: goes into a place on one side']],
   [/^src\/anim\/aid\.ts$|^scripts\/dev\/aid\.ts$/, ['limbs: a limb missing']],
   [/^src\/anim\/contact\.ts$/, ['animation: somewhere to sit', 'animation: the moments of a clip']],
   [/^src\/anim\/face\.ts$/, ['face']],

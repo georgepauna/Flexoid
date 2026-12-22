@@ -13,6 +13,8 @@ export interface Style {
   surface: number;
   /** Folds and seams: modelled in the cloth and sewn at 0, drawn with the pen at 0.7. */
   lines: number;
+  /** How it moves: a person's narrower stance, straighter legs and hanging arms at 0, the comic's broad poses at 0.7. */
+  motion: number;
 }
 export const STYLES = { realistic: 0, semirealistic: 0.35, inked: 0.7 } as const;
 export type StyleName = keyof typeof STYLES;
@@ -29,13 +31,13 @@ const INKED = STYLES.inked;
 const num = (v: unknown, or: number): number => (typeof v === 'number' && isFinite(v) ? Math.min(1, Math.max(0, v)) : or);
 /** Every part of a style, from any way of saying it; the house style for what makes no sense. */
 export function resolveStyle(s?: StyleOption | null): Style {
-  if (s && typeof s === 'object') return { shape: num(s.shape, INKED), surface: num(s.surface, INKED), lines: num(s.lines, INKED) };
+  if (s && typeof s === 'object') return { shape: num(s.shape, INKED), surface: num(s.surface, INKED), lines: num(s.lines, INKED), motion: num(s.motion, INKED) };
   const v = typeof s === 'string' ? (STYLES[s] ?? INKED) : num(s, INKED);
-  return { shape: v, surface: v, lines: v };
+  return { shape: v, surface: v, lines: v, motion: v };
 }
 /** A style as a configuration says it: nothing for the house style, a number where its parts agree. */
 export function styleJSON(s: Style): { style?: StyleOption } {
-  if (s.shape === s.surface && s.surface === s.lines) return s.shape === INKED ? {} : { style: s.shape };
+  if (s.shape === s.surface && s.surface === s.lines && s.lines === s.motion) return s.shape === INKED ? {} : { style: s.shape };
   return { style: { ...s } };
 }
 /** How real a part of a style is, 1 to 0: 0 from the house style on. */

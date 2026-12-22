@@ -25,6 +25,7 @@ import { POCKETS } from './pockets';
 import { clipCarry } from './carry';
 import { aidLayer } from './aid';
 import { bodily } from './bodily';
+import { calming } from './calm';
 import type { Aid } from '../limbs';
 import { clipFace, mirrorFace } from './face';
 import { eyeOf, mouthOf } from '../body/head';
@@ -1217,8 +1218,9 @@ export function actingHand(name: ClipName, rig: Rig): Hand | null {
  * `beforeEye`: how far what the figure wears stands before its left and its right eye, in metres
  * (`Flexoid.beforeEye`), for a clip that brings a thing or a hand to the eye (`toEye`); where anything is, the clip
  * says what it was baked for (`userData.beforeEye`).
+ * `calm`: 0..1, how far the clip is taken from the comic's broad poses to a person's (`calming`); it says so (`userData.calm`).
  */
-export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[] = [], mirror = false, swept = false, aid: Aid | null = null, work: Workplace | null = null, beforeEye: [number, number] = [0, 0]): AnimationClip {
+export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[] = [], mirror = false, swept = false, aid: Aid | null = null, work: Workplace | null = null, beforeEye: [number, number] = [0, 0], calm = 0): AnimationClip {
   const def = DEFS[name];
   if (!def) throw new Error(`Unknown animation "${name}"`);
   const carry = def.carry && mirror ? mirrorUse(def.carry) : def.carry;
@@ -1251,6 +1253,7 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
   };
   // and the body put behind what the arms do
   const under = aid ? null : bodily(def, n, dt, (i) => (write(i), pose));
+  const eased = calm > 0 && name !== 'TPose' && !aid ? calming(def, calm, n, (i) => (write(i), pose)) : null;
   const hand = (frame: Frame, side: 'L' | 'R') => {
     const q = new Quaternion(), at = new Vector3();
     gripAt(frame, rig, side, _zero, q, at);
@@ -1262,10 +1265,11 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
   const aided = aid && aidLayer(def, rig, aid, { name, frames: n, pose, write, idle: () => write(0, DEFS.Idle, HANDS.Idle, false), solve: () => solver.solve(pose), hand, acts: acts && as(acts), uses: !!aid && !!def.hands?.[as(aid.hand)] });
   // (a hand comes round to its thing over a few frames, `Solver.step`: a loop is run in from its last frames, and ends as it begins)
   solver.step = dt;
-  if (def.loop && (solver.holds.L || solver.holds.R)) for (let i = Math.max(0, n - 10); i < n - 1; i++) write(i), under?.(pose, i), solver.solve(pose);
+  if (def.loop && (solver.holds.L || solver.holds.R)) for (let i = Math.max(0, n - 10); i < n - 1; i++) write(i), under?.(pose, i), eased?.(pose), solver.solve(pose);
   for (let i = 0; i < n; i++) {
     write(i);
     under?.(pose, def.loop && i === n - 1 ? 0 : i);
+    eased?.(pose);
     aided?.(i);
     const frame = def.loop && i === n - 1 && i > 0 && (solver.holds.L || solver.holds.R) && !aided ? { ...frames[0], q: frames[0].q.map((q) => q.clone()), hips: frames[0].hips.clone() } : solver.solve(pose);
     frames.push(frame);
@@ -1373,6 +1377,7 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
   // a gait whose stride follows the body goes at this body's speed
   if (def.paced && def.speed) clip.userData.speed = def.speed * paceOf(pose.manner);
   if (def.toEye && (beforeEye[0] || beforeEye[1])) clip.userData.beforeEye = [...beforeEye];
+  if (calm > 0) clip.userData.calm = calm;
   // and for a clip that sits, where this body's seat, feet and hands are
   if (def.seat) clip.userData.contacts = seatContacts(clip.userData.seat as SeatInfo, rig, frames);
   // and for one that draws or puts away, which place it was given

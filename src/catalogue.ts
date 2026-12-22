@@ -438,7 +438,7 @@ export function validateConfig(input: unknown, theme?: Among): { config: Flexoid
     else if (input.caricature) config.caricature = true;
   }
   if (!unset(input.style)) {
-    const s = input.style, parts = ['shape', 'surface', 'lines'];
+    const s = input.style, parts = ['shape', 'surface', 'lines', 'motion'];
     if (typeof s === 'string') {
       if (s in STYLES) config.style = s as StyleName;
       else note('style', `not one of ${STYLE_NAMES.join(', ')}`, s);

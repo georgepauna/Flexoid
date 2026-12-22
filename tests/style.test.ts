@@ -1,7 +1,7 @@
 import '../src/node';
 import { describe, expect, it } from 'vitest';
-import { DataTexture, MeshStandardMaterial, SkinnedMesh } from 'three';
-import { exportGLB, Flexoid, FlexoidConfig, packGame, resolveStyle, STYLE_NAMES, STYLES, styledBody, styleScene, unpackGame, validateConfig } from '../src';
+import { Vector3, DataTexture, MeshStandardMaterial, SkinnedMesh } from 'three';
+import { BoneName, ClipName, weightFaults, exportGLB, Flexoid, FlexoidConfig, packGame, resolveStyle, STYLE_NAMES, STYLES, styledBody, styleScene, unpackGame, validateConfig } from '../src';
 
 const LOOK: FlexoidConfig = { build: 'average', parts: { hair: 'short', top: 'shirt', bottom: 'jeans', boots: 'sneakers' } };
 const small = { faceResolution: 64 };
@@ -15,9 +15,9 @@ const sound = (f: Flexoid) => {
 
 describe('the style of a character', () => {
   it('is said by name, by number or part by part, and is the inked one where nothing is said', () => {
-    expect(resolveStyle()).toEqual({ shape: 0.7, surface: 0.7, lines: 0.7 });
+    expect(resolveStyle()).toEqual({ shape: 0.7, surface: 0.7, lines: 0.7, motion: 0.7 });
     expect(resolveStyle('realistic')).toEqual(resolveStyle(0));
-    expect(resolveStyle({ surface: 0 })).toEqual({ shape: 0.7, surface: 0, lines: 0.7 });
+    expect(resolveStyle({ surface: 0 })).toEqual({ shape: 0.7, surface: 0, lines: 0.7, motion: 0.7 });
     expect(resolveStyle('nonsense' as never)).toEqual(resolveStyle('inked'));
     expect(STYLE_NAMES.map((n) => STYLES[n])).toEqual([0, 0.35, 0.7]);
     const { config, changes } = validateConfig({ style: 1.4, parts: { bottom: 'jeans' } });
@@ -37,6 +37,39 @@ describe('the style of a character', () => {
     f.setStyle('realistic');
     expect(f.getBody()).toEqual(body);
     f.dispose();
+  });
+
+  it('moves as a person does towards 0: closer and straighter, the arms hanging, in the same time and to the same place', () => {
+    const f = new Flexoid({}, small);
+    const at = (clip: ClipName, bone: BoneName, t = 1) => {
+      f.play(clip, { fade: 0 }).time = t;
+      f.update(0);
+      f.object.updateMatrixWorld(true);
+      return f.getBone(bone).getWorldPosition(new Vector3());
+    };
+    const wide = (clip: ClipName, bone: 'Foot' | 'Hand') => at(clip, `Left${bone}`).x - at(clip, `Right${bone}`).x;
+    const was = { feet: wide('Idle', 'Foot'), hands: wide('Idle', 'Hand'), hips: at('Idle', 'Hips').y, seat: at('Sit', 'Hips').y, walk: f.getClip('Walk') };
+    f.setStyle({ motion: 0 });
+    expect(wide('Idle', 'Foot')).toBeLessThan(was.feet - 0.03);
+    expect(wide('Idle', 'Hand')).toBeLessThan(was.hands - 0.04);
+    expect(at('Idle', 'Hips').y).toBeGreaterThan(was.hips + 0.003);
+    // who sits, sits where the chair is, and a gait goes as fast as it went
+    expect(at('Sit', 'Hips').y).toBeCloseTo(was.seat, 5);
+    const walk = f.getClip('Walk');
+    expect([walk.duration, walk.userData.speed]).toEqual([was.walk.duration, was.walk.userData.speed]);
+    for (const clip of ['Idle', 'Cheer', 'Slash', 'Shoot'] as const) expect(weightFaults(f, clip), clip).toEqual([]);
+    // clips are lent only to one who moves alike, and what plays is baked again when the style changes
+    const other = new Flexoid({}, small).clipsFrom(f);
+    expect(other.getClip('Wave').userData.calm).toBeUndefined();
+    expect(f.getClip('Wave').userData.calm).toBe(1);
+    other.setStyle({ motion: 0 });
+    expect(other.getClip('Wave').userData.calm).toBe(1);
+    const a = f.play('Idle', { fade: 0 });
+    f.setStyle('inked');
+    expect(f.renewed(a)).not.toBe(a);
+    expect(wide('Idle', 'Foot')).toBeCloseTo(was.feet, 6);
+    f.dispose();
+    other.dispose();
   });
 
   it('changes what things are made of, and back again to the very same build', () => {

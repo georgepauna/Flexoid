@@ -24,7 +24,7 @@ function apart(p1: Vector3, q1: Vector3, p2: Vector3, q2: Vector3): number {
 }
 
 const only = process.argv.slice(2) as ClipName[];
-const f = new Flexoid({}, { faceResolution: 64 });
+const f = new Flexoid({ style: { motion: Number(process.env.STYLE ?? 0.7) } }, { faceResolution: 64 }); // STYLE=0: as the clips move in that style (`style.ts`)
 if (process.env.WORK) for (const name of only) f.workAt(name, JSON.parse(process.env.WORK)); // WORK='{"height":0.4}': the clips named done at that (`Flexoid.workAt`)
 const K = f.rig.K, at = (b: string) => f.bones[b as BoneName].getWorldPosition(new Vector3());
 const rows: { name: string; deep: number; what: string; t: number; share: number }[] = [];

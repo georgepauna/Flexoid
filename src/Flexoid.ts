@@ -551,9 +551,16 @@ export class Flexoid {
     return { ...this.style };
   }
   private restyle(style?: StyleOption): void {
+    const was = this.calm;
     this.style = resolveStyle(style);
+    this.calmMoved ||= was !== this.calm;
     // what was drawn in another style is no use to this one
     this.built.clear();
+  }
+  /** How far its clips are taken from the comic's poses to a person's (`calming`). */
+  private calmMoved = false;
+  private get calm(): number {
+    return Math.round(realOf(this.style.motion) * 100) / 100;
   }
   /** The body the skeleton and the skin are made for: the sliders, in the proportions of the style. */
   private figure(): BodyParams {
@@ -686,7 +693,7 @@ export class Flexoid {
     const key = this.clipKey(name, mirror);
     let clip = this.clips.get(key);
     if (!clip) {
-      clip = this.ownClip(name, mirror) ?? this.borrowed(name, mirror) ?? bakeClip(name, this.rig, undefined, this.kept, mirror, this.swept, this.aid, this.work[name], this.beforeEye);
+      clip = this.ownClip(name, mirror) ?? this.borrowed(name, mirror) ?? bakeClip(name, this.rig, undefined, this.kept, mirror, this.swept, this.aid, this.work[name], this.beforeEye, this.calm);
       this.clips.set(key, clip);
     }
     return clip;
@@ -704,7 +711,7 @@ export class Flexoid {
   /** A clip that came with the build, while it is still of this body, of where this outfit keeps its things, of its walking aid and of what the work is done at. */
   private ownClip(name: ClipName, mirror: boolean): AnimationClip | null {
     const o = this.own, clip = (o && o.rig === this.rigVersion && o.kept === this.keptVersion && o.aid === this.aidVersion && o.eyes === this.eyes.join() && o.clips.get(name + (mirror ? '~' : ''))) || null;
-    return clip && JSON.stringify(clip.userData?.work ?? null) === JSON.stringify(this.work[name] ?? null) ? clip : null;
+    return clip && (clip.userData?.calm ?? 0) === this.calm && JSON.stringify(clip.userData?.work ?? null) === JSON.stringify(this.work[name] ?? null) ? clip : null;
   }
 
   /**
@@ -757,11 +764,12 @@ export class Flexoid {
     const clip = this.lent.getClip(name, mirror);
     // (one that brings a hand to the eye is the other's only where the two wear as much before their eyes)
     if (clip && info.toEye && ((clip.userData.beforeEye as number[] | undefined) ?? [0, 0]).join() !== this.beforeEye.join()) return null;
-    return clip ? fitClip(clip, this.lent.stance, this.stance) : null;
+    // (nor is one that moves in another style)
+    return clip && ((clip.userData.calm as number | undefined) ?? 0) === this.calm ? fitClip(clip, this.lent.stance, this.stance) : null;
   }
   /** A clip is baked for the skeleton and, if it takes a thing from the body or is a gait that swings what hangs at a hip, for where this outfit keeps its things; and for the walking aid, if there is one. */
   private clipKey(name: ClipName, mirror: boolean): string {
-    return name + (mirror ? '~' : '') + '#' + this.rigVersion + '/' + this.lentVersion + (CLIP_INFO[name].carry || swings(name) ? '.' + this.keptVersion : '') + (this.aid ? '&' + this.aidVersion : '') + (CLIP_INFO[name].toEye ? '^' + this.eyes : '') + (this.work[name] ? '@' + JSON.stringify(this.work[name]) : '');
+    return name + (mirror ? '~' : '') + (this.calm ? '=' + this.calm : '') + '#' + this.rigVersion + '/' + this.lentVersion + (CLIP_INFO[name].carry || swings(name) ? '.' + this.keptVersion : '') + (this.aid ? '&' + this.aidVersion : '') + (CLIP_INFO[name].toEye ? '^' + this.eyes : '') + (this.work[name] ? '@' + JSON.stringify(this.work[name]) : '');
   }
   /** `live`: for what is about to play, which also goes by what the hands have now. */
   private mirrors(name: ClipName, opts?: { mirror?: boolean }, live = false): boolean {
@@ -2117,8 +2125,8 @@ export class Flexoid {
   /** A new skeleton, or a thing kept elsewhere: what plays is baked again for it. */
   private settle(newRig: boolean): void {
     const playing = (kind: 'carry' | 'toEye') => [this.current?.name, ...this.gestures].some((name) => name && CLIP_INFO[name][kind]);
-    const moved = this.aidMoved || (this.keptMoved && playing('carry')) || (this.eyesMoved && playing('toEye'));
-    this.keptMoved = this.aidMoved = this.eyesMoved = false;
+    const moved = this.aidMoved || (this.keptMoved && playing('carry')) || (this.eyesMoved && playing('toEye')) || this.calmMoved;
+    this.calmMoved = this.keptMoved = this.aidMoved = this.eyesMoved = false;
     if (newRig || moved) this.rebake();
   }
 

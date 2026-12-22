@@ -38,7 +38,7 @@ const only = args.filter((a) => a !== '--asked') as ClipName[];
 const BODIES: [string, FlexoidConfig][] = [['usual', {}], ['small', { body: { height: 1.2, headSize: 1.6, legLength: 0.8, belly: 0.6 } }]];
 const rows: { name: string; worst: number; lines: string[] }[] = [];
 for (const [body, config] of BODIES) {
-  const f = new Flexoid(config, { faceResolution: 64 });
+  const f = new Flexoid({ ...config, style: { motion: Number(process.env.STYLE ?? 0.7) } }, { faceResolution: 64 }); // STYLE=0: as the clips move in that style (`style.ts`)
   for (const name of only.length ? only : Flexoid.animations) {
     if (name === 'TPose') continue;
     if (process.env.WORK) f.workAt(name, JSON.parse(process.env.WORK)); // WORK='{"height":0.4}': the clip done at that (`Flexoid.workAt`)

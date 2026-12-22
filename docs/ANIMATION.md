@@ -14,6 +14,7 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 | `src/anim/afoot.ts` | the other ways of going on foot, on the same legs: backwards, sideways, low, lame, dragging a leg, with a load or against one; `legs` and `fitted` in `going.ts` are what they are made with |
 | `src/anim/living.ts` | what a body does that does nothing, for clips somebody stands or waits in: `breath`, `looks` and `lookWith`, `shifts` and `shiftWith`, `lively` (a fighter's stance) |
 | `src/anim/bodily.ts` | the body behind the arms: hips, trunk and knees laid under every clip that leaves them still, as it is baked (below) |
+| `src/anim/calm.ts` | the clips as a person moves, for a character in a realistic style: laid over the pose as it is baked |
 | `src/anim/clips.ts` | the basic set, the `ClipName` union, `CLIP_INFO`, `CLIP_GROUPS`, per-clip finger defaults (`HANDS`), what each clip's hands hold (`HELD`, with the library's prop for it where there is one; `clipsOf(prop)` reads it back), each clip's moments (`MARKS`), what the sitting clips sit on (`SEATS`), which clips read over a gait (`GESTURES`), the cape solver, key thinning, grip tracks, `bakeClip` |
 | `src/anim/contact.ts` | `SeatInfo`, `ClipContacts`; `seatContacts` works out where a body touches its seat from the solved frames (`boneFrames`: every bone's place and turn for a frame) |
 | `src/anim/hang.ts` | gravity on what hangs: `Swing` (every weight on one body, a step at a time), `swingAll` (a clip's frames gone through with it) |
@@ -248,6 +249,10 @@ The solver ends every frame with `apart` (`pose.ts`): where a forearm, a palm, t
 `npx tsx scripts/dev/glitch.ts Walk` (or `go 1.28` through `Locomotion`, `go+feet` with the `Planter` too) lists the hardest changes of speed of each bone and when: a snap in a loop, a knee that jumps, a foot let go late show as one moment far over the rest.
 
 `npx tsx scripts/dev/hands.ts` lists, for every clip, how deep one arm is in the other and when; a new clip with both hands near each other should be under about 2 cm there, and is looked at close up: a sheet cell takes `"z": 0.36` (and `"x"`, `"y"`, in body heights) to put the camera on hands held out in front.
+
+## The clips in a realistic style
+
+Clips are drawn once, for the comic. For a character whose style has `motion` under 0.7, `calming` (`src/anim/calm.ts`) takes each pose towards a person's as it is baked: feet closer, hips less thrown out and knees straighter where the clip is on its feet all through, the spine turned a third less (not where a thing with a handle is wielded: that comes out of the back), an arm that hangs let down to the side. It never changes a time, a step's length, a gait's speed or where a hand that is at something goes, and it leaves clips that sit alone. A clip needs nothing for it; one to be calmed less has its group in `GROUPS`. `STYLE=0` before `body.ts`, `limits.ts` and `hands.ts` measures the clips that way: they must be as clean as the drawn ones, and a new clip is measured both ways. `userData.calm` says how far a clip was taken; one is only lent (`clipsFrom`) to a character that moves alike.
 
 ## Gaits, and what is taken out of them
 

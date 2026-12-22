@@ -1463,7 +1463,7 @@ interface FlexoidConfig {
                                 // jaw, faceWidth, cheeks, chin, eyeSize, eyeSpacing, eyeTilt, noseSize,
                                 // noseWidth, noseBridge, lips, mouthWidth, earSize, earPoint,
                                 // nails (0 cut short .. 1 very long), forearms
-  style?: 'realistic' | 'semirealistic' | 'inked' | number | { shape, surface, lines };   // see "Style"
+  style?: 'realistic' | 'semirealistic' | 'inked' | number | { shape, surface, lines, motion };   // see "Style"
   caricature?: boolean;         // the sliders may go further than a person's: see "Caricature"
   colors?: { skin, hair, eyes, brows, mouth, nails };   // nails: painted; left out, unpainted
   face?: { mouth: 'neutral' | 'smile' | 'frown' | 'open';
@@ -1497,13 +1497,14 @@ f.setStyle({ surface: 0 });            // only what things are made of; proporti
 styleScene(f.getStyle(), { renderer, scene, key, rim, ink });   // light, tone mapping and ink to go with it
 ```
 
-The dial moves three things, and each can be set by itself (`Style`):
+The dial moves four things, and each can be set by itself (`Style`):
 
 | | At 0 | At 0.7 |
 |---|---|---|
 | `shape` | a person's proportions: narrower shoulders, smaller hands, feet and eyes, a lid that lies over the iris | the comic's |
 | `surface` | skin with pores and blotches, woven cloth that wrinkles, grained leather, steel that mirrors, wet eyes, hair in strands | painted, with hatching |
 | `lines` | seams sewn in the cloth's own colour, folds modelled in it | drawn with the pen |
+| `motion` | feet closer, knees straighter, arms that hang, a quieter trunk; every clip lasts as long, goes as fast and reaches as far as at 0.7 | the comic's broad poses |
 
 What cannot be half one thing changes at a point: grain and strands come in below 0.42, folds and seams at 0.4 and below. `getBody()` gives the sliders as they were set, whatever the style makes of them. Clothes, clips, faces and wear all work as ever, at every place on the dial, and so do files (`exportGLB`) and [game builds](#for-games-one-mesh-one-texture), which get two more pictures the size of the atlas: relief, and what is rough and what is metal (not at 256 px). Give everyone in a scene the same style, and light it with `styleScene`: a real surface under the comic's flat light looks like plastic. The scene needs an environment (`scene.environment`), or metal has nothing to mirror.
 
