@@ -104,6 +104,7 @@ export { meeting, MEETS, Met, Rooms, steer } from './world/room';
 export type { MeetEvent, Meeting, Passing } from './world/room';
 export { Aimer } from './world/aim';
 export type { Aiming } from './world/aim';
+export { REVIVE } from './anim/downed';
 export { BLIND_COVER } from './anim/soldier';
 export { FirstPerson, workGun } from './world/firstperson';
 export { LadderClimb, LedgeClimb } from './world/climb';

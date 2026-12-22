@@ -48,7 +48,7 @@ const AREAS = [
   [/^src\/export\.ts$/, ['export', 'face: the face a clip asks for: comes back out', 'limbs: a limb missing: is a game build', 'carry: things kept on the body: writes the carry points']],
   [/^src\/game\/props\.ts$/, ['game: a pack of props']],
   [/^src\/(game\/arms|world\/firstperson)\.ts$/, ['firstperson']],
-  [/^src\/(world\/aim|anim\/(soldier|view))\.ts$/, ['soldier', 'firstperson', 'limits', 'animation']],
+  [/^src\/(world\/aim|anim\/(soldier|downed|view))\.ts$/, ['soldier', 'firstperson', 'limits', 'animation']],
   [/^src\/props\/gundata\.ts$/, ['firstperson', 'soldier']],
   [/^src\/game\/(?!(props|arms)\.ts)|^src\/worker\.ts$/, ['game', 'export: export', 'limbs: a limb missing: is a game build']],
   // clips, and what is laid over them

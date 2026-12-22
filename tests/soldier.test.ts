@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Object3D, Vector3 } from 'three';
 import '../src/node';
-import { Aimer, CLIP_INFO, ClipName, Flexoid, GUN_IDS, handOnGun, Locomotion, makeProp, withinLimits } from '../src';
+import { Aimer, CLIP_INFO, ClipName, Flexoid, GUN_IDS, handOnGun, Locomotion, makeProp, REVIVE, withinLimits } from '../src';
 
 const at = (o: Object3D, v: readonly number[] = [0, 0, 0]) => (o.updateWorldMatrix(true, false), new Vector3(...v).applyMatrix4(o.matrixWorld));
 const D = Math.PI / 180;
@@ -83,5 +83,60 @@ describe('a gun held on its target', () => {
     const of = (n: ClipName) => CLIP_INFO[n].marks!.filter((m) => m.kind !== 'step');
     expect(of('ThrowGun')).toEqual(of('ViewThrow'));
     expect(of('PlantCharge')).toEqual(of('ViewPlant'));
+  });
+});
+
+describe('down but alive', () => {
+  it('starts and ends each of its clips where the next one is', () => {
+    const f = new Flexoid({}, { game: { lod: 3 } });
+    const pose = (clip: ClipName, t: number) => {
+      f.play(clip, { fade: 0 });
+      f.update(t);
+      f.object.updateMatrixWorld(true);
+      return (['Hips', 'Chest', 'Head', 'LeftHand', 'RightHand', 'LeftFoot', 'RightFoot'] as const).map((b) => at(f.bones[b]));
+    };
+    const near = (a: Vector3[], b: Vector3[], what: string, most = 0.04) => a.forEach((v, i) => expect(v.distanceTo(b[i]), `${what}: ${i}`).toBeLessThan(most));
+    const down = pose('DownAim', 0), stood = pose('GetUp', CLIP_INFO.GetUp.duration);
+    near(pose('DownFall', CLIP_INFO.DownFall.duration), down, 'shot down');
+    for (const clip of ['DownFire', 'DownRise', 'ReviveTake'] as const) near(pose(clip, 0), down, clip);
+    for (const clip of ['DownRise', 'ReviveTake', 'ReviveGive'] as const) near(pose(clip, CLIP_INFO[clip].duration), stood, `${clip} ends standing`, 0.06);
+  });
+
+  it('keeps the pistol level on what is ahead, dragging along with the foot and the hand on their spots of the ground', () => {
+    const f = new Flexoid({}, { game: { lod: 3 } }), gun = makeProp('sidearm'), clip = f.getClip('DownDrag'), v = clip.userData.speed as number, dt = 1 / 60;
+    f.hold(gun, 'R', { fingers: false });
+    f.play('DownDrag', { fade: 0 });
+    f.update(0);
+    // (backwards: on the ground a foot goes ahead of the body as fast as that goes back)
+    let still = 0, slid = 0, last = at(f.bones.RightFoot);
+    for (let i = 0; i < 96; i++) {
+      f.update(dt);
+      const now = at(f.bones.RightFoot), step = now.z - last.z;
+      if (step > 0 && now.y < 0.12) still++, (slid = Math.max(slid, Math.abs(step - v * f.rig.K * dt)));
+      last = now;
+      expect(new Vector3(0, 0, 1).transformDirection((f.object.updateMatrixWorld(true), gun.matrixWorld)).angleTo(new Vector3(0, 0, 1)) / D).toBeLessThan(2);
+    }
+    expect(still).toBeGreaterThan(50);
+    expect(slid).toBeLessThan(0.002);
+  });
+
+  it('is brought up by the hand of the one who gives, at the same marks, whatever the size of the two', () => {
+    for (const [ha, hb] of [[1.75, 1.75], [1.6, 1.9], [1.9, 1.6]]) {
+      const a = new Flexoid({ body: { height: ha } }, { game: { lod: 3 } }), b = new Flexoid({ body: { height: hb } }, { game: { lod: 3 } });
+      a.object.position.set(REVIVE.left, 0, REVIVE.ahead);
+      a.object.rotation.y = (REVIVE.yaw * Math.PI) / 180;
+      a.play('ReviveGive', { fade: 0 });
+      b.play('ReviveTake', { fade: 0 });
+      const time = (n: ClipName, kind: string, bone: string) => CLIP_INFO[n].marks!.filter((m) => m.kind === kind && m.bone === bone).pop()!.t;
+      const [on, off] = [time('ReviveGive', 'reach', 'LeftHand'), time('ReviveGive', 'release', 'LeftHand')];
+      expect([time('ReviveTake', 'reach', 'LeftHand'), time('ReviveTake', 'release', 'LeftHand')]).toEqual([on, off]);
+      expect(CLIP_INFO.ReviveTake.duration).toBe(CLIP_INFO.ReviveGive.duration);
+      for (let t = 0; t < off; t += 1 / 30) {
+        a.update(1 / 30), b.update(1 / 30);
+        if (t > on && t < off - 0.05) expect(at(a.grips.L).distanceTo(at(b.grips.L)), `${ha} ${hb} at ${t.toFixed(2)}`).toBeLessThan(0.06);
+        // the needle is at the chest
+        if (Math.abs(t - 1.5) < 0.02) expect(at(a.grips.R).distanceTo(at(b.bones.Chest)), `${ha} ${hb}`).toBeLessThan(0.4);
+      }
+    }
   });
 });

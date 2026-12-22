@@ -28,6 +28,7 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 | `src/anim/combat.ts` | melee and ranged: slash, stab, parry, knockdown, get up, aim, fire, reload, cast, channel |
 | `src/anim/view.ts` | one's own hands before one's own eyes (group `View`): the gun posed as a thing, frame by frame in metres from between the eyes, and the hands sent to where they are on it (`handOn`), for whichever gun `Workplace.gun` names; what the gun's parts do meanwhile (`works`) |
 | `src/anim/soldier.ts` | the same guns in the hands of a whole figure: held on a target with the hips ahead, leant out of cover, blind over it, a throw and a radio with the other hand, a door kicked in or blown |
+| `src/anim/downed.ts` | down but alive with a pistol: shot down, waiting, firing, dragging along, getting up alone, and the two of a revival on one clock (`RV`) and one path for the hands that hold each other (`clasp`) |
 | `src/anim/handle.ts` | a thing taken from the body and put back: `draw` (the builder), `away` (a draw backwards), `mixPose`, the eight draws, and `BeltTake` / `BeltPut` for what hangs on the belt |
 | `src/anim/pockets.ts` | a hand into a pocket, a pouch or a bag: `stash` (the builder), `pair` (a take and its put, with their marks and hands), `heldItem` and `HoldItem`, and the fourteen clips |
 | `src/anim/face.ts` | what each clip asks of the face while it plays: `FACES` (rows for every clip), the helpers its rows are written with (`over`, `blow`, `stroke`, `fetch`, `lines`), `clipFace` (the rows in the clip's own seconds), `mirrorFace` |

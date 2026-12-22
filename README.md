@@ -140,14 +140,14 @@ Changes are live. A change draws again only the pieces it touches: the rest of t
 | Group | Clips |
 | --- | --- |
 | Basics | `Idle` `Sit` `SitDown` `StandUp` `Crouch` `Kneel` `KneelBoth` `Squat` `SitKnees` `Hide` `Wake` `Sleep` `Lie` `SitGround` `Lean` `ArmsCrossed` `HandsOnHips` `Wait` `CheckWatch` `Stand` `StandEasy` `HandsClasped` `AtEase` `Captive` `Cuffed` `WarmHands` `Attention` `PresentArms` `Stretch` `Meditate` (and `TPose`) |
-| Move | `Amble` `Saunter` `Walk` `Stride` `Jog` `Run` `Dash` `Sprint` `Bounding` `Soaring` `Sneak` `WalkBack` `StrafeLeft` `StrafeRight` `TurnLeft` `TurnRight` `Push` `Pull` `Carry` `Limp` `Shamble` `March` `Barrow` `Wade` `Balance` `Stroll` `Wounded` `Skip` `Drunk` `Drag` |
+| Move | `Amble` `Saunter` `Walk` `Stride` `Jog` `Run` `Dash` `Sprint` `Bounding` `Soaring` `Sneak` `WalkBack` `StrafeLeft` `StrafeRight` `TurnLeft` `TurnRight` `Push` `Pull` `Carry` `Limp` `Shamble` `March` `Barrow` `Wade` `Balance` `Stroll` `Wounded` `Skip` `Drunk` `Drag` `DownDrag` |
 | Traverse | `Jump` `JumpHigh` `Hop` `HopHigh` `Leap` `LeapHigh` `Bound` `BoundHigh` `Soar` `SoarHigh` `Fall` `Land` `Dodge` `Roll` `Slide` `Vault` `Flip` `Crawl` `Climb` `Hang` `Mantle` `ClimbUp` `Swim` `Tread` `Fly` |
 | Talk | `Wave` `Greet` `Kowtow` `Toast` `Bless` `Bow` `Talk` `TalkLow` `TalkClasped` `Listen` `Nod` `ShakeHead` `Shrug` `Point` `Clap` `Salute` `ThumbsUp` `Beckon` `Halt` `Handshake` `HighFive` `Phone` `Argue` `Comfort` `Hug` `Whisper` `Count` `Curtsy` `BowDeep` `HandOnHeart` `FistSalute` `CountFingers` `Text` `Whistle` `Haggle` `Lecture` `Preach` `Announce` |
 | Feel | `Dance` `Sing` `Jeer` `Cheer` `Think` `LookAround` `Laugh` `Sad` `Angry` `Startled` `Cry` `Facepalm` `Yawn` `Scared` `Shiver` `Tired` `Flex` `Taunt` `Defeat` `HandsUp` `Pray` `TellBeads` `Shout` `Faint` `Sneeze` `Cough` `FanSelf` |
-| Act | `PickUp` `Lift` `Interact` `SearchBody` `Cuff` `WaveFlag` `BearStandard` `RollDice` `CarryTray` `BlowHorn` `BlowWhistle` `PlayPipe` `Drum` `Fiddle` `PlayLute` `Smoke` `Conduct` `Photograph` `Pet` `Deal` `Knock` `OpenDoor` `Peek` `PressButton` `Swipe` `PullLever` `ShowPapers` `Give` `Take` `Drink` `Swig` `Pour` `PourJug` `PourOut` `OfferCup` `Spyglass` `ReadGauge` `Examine` `Inject` `Binoculars` `ReadCompass` `Throw` `Eat` `Read` `ReadMap` `Type` `Catch` `Bat` `Search` `Drive` `Ride` `Cycle` `Curl` `GlovesOff` `HoldTorch` `RaiseLantern` `Umbrella` `Strum` `HoldItem` `PocketTake` `PocketPut` `BackPocketTake` `BackPocketPut` `BreastPocketTake` `BreastPocketPut` `CoatPocketTake` `CoatPocketPut` `PouchTake` `PouchPut` `BagTake` `BagPut` `PackTake` `PackPut` `BeltTake` `BeltPut` `SlateTake` `SlatePut` `CarryHung` `CarryCrook` `SetDownPail` `TakeUpPail` `CarryShoulder` `CarryArms` `ShoulderSack` `SetDownSack` `TugSack` `Wash` `TieBoot` `KickBall` |
+| Act | `PickUp` `Lift` `Interact` `SearchBody` `Cuff` `WaveFlag` `BearStandard` `RollDice` `CarryTray` `BlowHorn` `BlowWhistle` `PlayPipe` `Drum` `Fiddle` `PlayLute` `Smoke` `Conduct` `Photograph` `Pet` `Deal` `Knock` `OpenDoor` `Peek` `PressButton` `Swipe` `PullLever` `ShowPapers` `Give` `Take` `Drink` `Swig` `Pour` `PourJug` `PourOut` `OfferCup` `Spyglass` `ReadGauge` `Examine` `Inject` `Binoculars` `ReadCompass` `Throw` `Eat` `Read` `ReadMap` `Type` `Catch` `Bat` `Search` `Drive` `Ride` `Cycle` `Curl` `GlovesOff` `HoldTorch` `RaiseLantern` `Umbrella` `Strum` `HoldItem` `PocketTake` `PocketPut` `BackPocketTake` `BackPocketPut` `BreastPocketTake` `BreastPocketPut` `CoatPocketTake` `CoatPocketPut` `PouchTake` `PouchPut` `BagTake` `BagPut` `PackTake` `PackPut` `BeltTake` `BeltPut` `SlateTake` `SlatePut` `CarryHung` `CarryCrook` `SetDownPail` `TakeUpPail` `CarryShoulder` `CarryArms` `ShoulderSack` `SetDownSack` `TugSack` `Wash` `TieBoot` `KickBall` `ReviveGive` `ReviveTake` |
 | Work | `Chop` `Mine` `Dig` `Hammer` `Chisel` `Fish` `Gather` `Water` `Spray` `StrikeLight` `Repair` `Stir` `Knead` `Grind` `Weigh` `ScrubFloor` `PickFruit` `Feed` `Slice` `Sweep` `Hoe` `Mow` `Reap` `Sow` `Plant` `Saw` `Paddle` `Haul` `Paint` `Weld` `Fry` `RollDough` `Forge` `Sew` `Row` `Wring` `Chainsaw` `Drill` `Jackhammer` `Thresh` `Lay` `Snip` `Pump` `Milk` `HangWash` `Measure` `Pitch` `Wipe` `Write` `TakeNotes` `Lever` `Prune` |
-| Fight | `Attack` `Guard` `Punch` `Kick` `Uppercut` `Roundhouse` `Slash` `Stab` `Lunge` `Smash` `GreatSlash` `Block` `Parry` `ShieldGuard` `ShieldBlock` `ShieldBash` `SpearGuard` `SpearThrust` `StaffStrike` `Duck` `Shove` `Tackle` `Hit` `HitHead` `HitGut` `Stagger` `Stumble` `StaggerSide` `Stunned` `Knockdown` `GetUp` `GetUpFront` `Die` `DrawSword` `SheatheSword` `DrawDagger` `SheatheDagger` `DrawBack` `SheatheBack` `KickDoor` |
-| Ranged | `Cast` `ThrowSpear` `BlowDart` `WandCast` `Channel` `Summon` `Shoot` `AimPistol` `FirePistol` `AimRifle` `AimKneel` `AimProne` `DropProne` `RiseProne` `FireRifle` `FireKneel` `FireProne` `Rack` `Reload` `ReloadPistol` `DrawPistol` `HolsterPistol` `AimGun` `FireGun` `LeanLeft` `LeanRight` `BlindFire` `ThrowGun` `RadioGun` `PlantCharge` |
+| Fight | `Attack` `Guard` `Punch` `Kick` `Uppercut` `Roundhouse` `Slash` `Stab` `Lunge` `Smash` `GreatSlash` `Block` `Parry` `ShieldGuard` `ShieldBlock` `ShieldBash` `SpearGuard` `SpearThrust` `StaffStrike` `Duck` `Shove` `Tackle` `Hit` `HitHead` `HitGut` `Stagger` `Stumble` `StaggerSide` `Stunned` `Knockdown` `GetUp` `GetUpFront` `Die` `DrawSword` `SheatheSword` `DrawDagger` `SheatheDagger` `DrawBack` `SheatheBack` `KickDoor` `DownFall` `DownRise` |
+| Ranged | `Cast` `ThrowSpear` `BlowDart` `WandCast` `Channel` `Summon` `Shoot` `AimPistol` `FirePistol` `AimRifle` `AimKneel` `AimProne` `DropProne` `RiseProne` `FireRifle` `FireKneel` `FireProne` `Rack` `Reload` `ReloadPistol` `DrawPistol` `HolsterPistol` `AimGun` `FireGun` `LeanLeft` `LeanRight` `BlindFire` `ThrowGun` `RadioGun` `PlantCharge` `DownAim` `DownFire` |
 | View | `ViewIdle` `ViewRaise` `ViewLower` `ViewAim` `ViewUnaim` `ViewFire` `ViewFireAim` `ViewRack` `ViewRackAim` `ViewReload` `ViewReloadEmpty` `ViewShellIn` `ViewShell` `ViewShellOut` `ViewSprintIn` `ViewSprint` `ViewSprintOut` `ViewMelee` `ViewThrow` `ViewInject` `ViewPlant` (one's own hands, for [a camera at the eyes](#ones-own-arms)) |
 
 ```ts
@@ -912,7 +912,7 @@ A left-hander's file has the clips for the left hand under the usual names. A fi
 
 ### Moments in a clip
 
-A game hangs things on moments: the footstep on the footfall, the damage on the blow, the item changing hands as the hand closes on it. `CLIP_INFO[name].marks` lists them, in order and in seconds, for the 122 clips that have any:
+A game hangs things on moments: the footstep on the footfall, the damage on the blow, the item changing hands as the hand closes on it. `CLIP_INFO[name].marks` lists them, in order and in seconds, for the 205 clips that have any:
 
 ```ts
 CLIP_INFO.Walk.marks;     // [{ t: 0, kind: 'step', bone: 'LeftFoot' }, { t: 0.52, kind: 'step', bone: 'RightFoot' }]
@@ -1000,7 +1000,7 @@ f.play('Run');                        // through a change of gait,
 f.gesture(null);                      // until it is told to end
 ```
 
-`CLIP_INFO[name].gesture` marks the 78 clips that read well this way, each looked at over `Walk` and `Run`, and says which of the clip is laid over:
+`CLIP_INFO[name].gesture` marks the 85 clips that read well this way, each looked at over `Walk` and `Run`, and says which of the clip is laid over:
 
 | `gesture` | Laid over | Clips |
 | --- | --- | --- |
@@ -1008,7 +1008,7 @@ f.gesture(null);                      // until it is told to end
 | `'R'` | the right arm, the neck and the head; the left arm goes on swinging | `Wave` `Point` `Salute` `ThumbsUp` `Beckon` `Halt` `HighFive` `Facepalm` `LookAround` `Give` `Take` `Drink` `HoldItem` `RaiseLantern` `CarryHung` `CarryCrook` `CarryShoulder` |
 | `'both'` | both arms, the neck and the head | `CarryArms` `Talk` `TalkLow` `TalkClasped` `Listen` `Argue` `Shrug` `Clap` `Phone` `Cheer` `Think` `Angry` `Yawn` `Taunt` `Flex` `Scared` `Cry` `Eat` `Read` `Throw` `Catch` `Guard` `Block` `AimPistol` `FirePistol` `TakeNotes` `GlovesOff` |
 | `'head'` | the neck and the head | `Nod` `ShakeHead` |
-| `'upper'` | both arms, the neck and the head, and the spine and the chest with them | `DrawSword` `SheatheSword` `DrawDagger` `SheatheDagger` `DrawPistol` `HolsterPistol` `DrawBack` `SheatheBack`, `BeltTake` `BeltPut`, `SlateTake` `SlatePut`, `Spyglass` `ReadGauge` `Swig` `Examine` `Binoculars` `ReadCompass`, and the fourteen clips into a pocket, a pouch or a bag |
+| `'upper'` | both arms, the neck and the head, and the spine and the chest with them | `DrawSword` `SheatheSword` `DrawDagger` `SheatheDagger` `DrawPistol` `HolsterPistol` `DrawBack` `SheatheBack`, `BeltTake` `BeltPut`, `SlateTake` `SlatePut`, `Spyglass` `ReadGauge` `Swig` `Examine` `Binoculars` `ReadCompass`, `AimGun` `FireGun` `ThrowGun` `RadioGun`, and the fourteen clips into a pocket, a pouch or a bag |
 
 The options are `fade` (seconds to come in and to go out, 0.25), `loop`, `speed`, `part` (`'L'`, `'R'`, `'both'`, `'head'` or `'upper'`, to lay any clip over, or another part of these) and `hold` (seconds into a clip that plays once at which it stays as it is: a salute kept up, a hand held out, until `f.gesture(null)`, from where it plays out). A gesture that does not loop starts to let go a fade before its end and is gone as it ends; `f.gesturing` names the one in place (the newest), `f.gestures` all of them.
 
@@ -1074,6 +1074,31 @@ reachEnd(flexoid, 'R'); // after the last one
 ```
 
 The grip point goes to the point, the hand keeps the turn the clip gave it and the elbow the side it was on; `weight` from 0 to 1 eases the reach in and out, and past the arm's length the arm is straight toward the point. The arm stays one a body has: its joints within their ranges, no part of it in its own trunk or head, a hand that swings far round its shoulder going by the front. A point it cannot get to that way leaves the hand short, and `reachTo` gives back by how much. The clip's marks say when (`reach`, `release`, `strike`). Arms only. `Give` and `Take` are made for each other: start the `Take` 0.6 s after the `Give`, take both hands to the point between them, and move the thing from one hand to the other at the `Give`'s `release`.
+
+### Down, and brought back
+
+One who is shot down but alive goes on with a pistol: `DownFall` (from standing, 1.35 s, `land` at 0.7) ends where `DownAim` waits, sat back on the left hand with the pistol up. `DownFire` is a round from there, `DownDrag` goes along backwards at 0.3 m/s (`heading` 180: turn the figure's back to where it wants to go) with the pistol still ahead, `DownRise` gets up alone in 2.3 s.
+
+`ReviveGive` and `ReviveTake` are one act of two, 4.9 s, started in the same frame, the one who gives stood beside the other as `REVIVE` says:
+
+```ts
+import { REVIVE } from 'flexoid';
+
+const { left, ahead, yaw } = REVIVE;                                   // 0.68 to its left, 0.14 behind its spot, turned to face it
+giver.position.copy(downed.localToWorld(new THREE.Vector3(left, 0, ahead)));
+giver.rotation.y = downed.rotation.y + (yaw * Math.PI) / 180;
+give.play('ReviveGive'); take.play('ReviveTake');                      // take: from DownAim
+```
+
+| Seconds | `ReviveGive` | `ReviveTake` |
+| --- | --- | --- |
+| 0.75 | `reach`, left hand: laid on them | |
+| 1.35 | `reach`, right hand: the injector at the chest | `struck` |
+| 1.95 | `release`, right hand | |
+| 2.75 | `reach`, left hand: hand in hand | `reach`, left hand |
+| 4.3 | `release`, left hand: both stand | `release`, left hand |
+
+Either can be broken off by playing something else (`DownAim`, `Idle`) with a fade; a revival that takes longer in the game plays both slower (`speed`). Both hands are on the same path between the two, so they hold each other within a few centimetres on bodies from 1.6 to 1.9 m.
 
 ### Two together
 

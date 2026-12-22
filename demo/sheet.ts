@@ -5,7 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BearingName, BoneName, CarryId, Cast, CLIP_INFO, HandledKind, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , Workplace } from '../src';
 import { forest } from './forest';
-import { Aimer, FirstPerson, makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
+import { REVIVE, Aimer, FirstPerson, makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
 import { clutter, furniture, KINDS, PROPS, SETS } from './props';
 
 const packs = new Map<number, PropPack>();
@@ -66,6 +66,8 @@ interface Cell {
   work?: Workplace;
   /** A second figure facing this one from `apart` metres ahead, as `RESPONSES` stands the two: in its own clip at the cell's `time` (or its own), with the clip's things, told `work` if its clip is done at a place. */
   with?: { config?: FlexoidConfig | string; anim: ClipName; apart: number; time?: number; work?: Workplace };
+  /** A second figure beside this one as the two of a revival stand (`REVIVE`), in its own clip at the cell's `time`, with that clip's things. */
+  beside?: { config?: FlexoidConfig | string; anim: ClipName };
   /**
    * The moving face, held still: `mouth` and `eyes` 0..1, an expression by name (`as`, and how much of it), where the
    * eyes look (`look`, each -1..1: to the character's left, up), single shapes by hand (`shapes`), the face the
@@ -347,6 +349,15 @@ for (const [i, cell] of spec.cells.entries()) {
     if (cell.set === 'desk') set.scale.setScalar(f.rig.K); // a desk is as big as its seat, and that as who sits on it; the rest have their own size
     if (cell.set === 'desk' && cell.work?.height) set.position.y = (f.contacts(cell.anim!)?.desk?.[1] ?? 0.74 * f.rig.K) - 0.74 * f.rig.K;
     scene.add(set);
+  }
+  if (cell.beside) {
+    const o = new Flexoid(typeof cell.beside.config === 'string' ? PRESETS[cell.beside.config] : (cell.beside.config ?? {}), cell.game ? { game: cell.game } : {});
+    o.object.position.set(REVIVE.left, 0, REVIVE.ahead);
+    o.object.rotation.y = (REVIVE.yaw * Math.PI) / 180;
+    o.play(cell.beside.anim, { fade: 0 });
+    o.update(cell.time ?? 0);
+    for (const p of o.propsFor(cell.beside.anim)) o.propAt(p, cell.time ?? 0);
+    scene.add(o.object);
   }
   if (cell.with) {
     const o = new Flexoid(typeof cell.with.config === 'string' ? PRESETS[cell.with.config] : (cell.with.config ?? {}));

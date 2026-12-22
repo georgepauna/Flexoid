@@ -26,6 +26,8 @@ const SIDES = ['L', 'R'] as const;
  */
 export function mixPose(p: Pose, to: (p: Pose) => void, k: number): Pose {
   const o = _to.reset();
+  // (posed for the same body, at the same thing)
+  (o.size = p.size), (o.work = p.work), (o.manner = p.manner), (o.lens = p.lens);
   to(o);
   for (const n of BONE_NAMES) p.q[n].slerp(o.q[n], k);
   p.hipsOffset.lerp(o.hipsOffset, k);

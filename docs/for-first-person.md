@@ -8,7 +8,7 @@ A first-person shooter asked for five things. This page says for each what was b
 | 2 | Guns that work, grenades, a breaching charge | done |
 | 3 | First-person clips | done |
 | 4 | Third-person clips and layers | done |
-| 5 | Downed and revived | not yet |
+| 5 | Downed and revived | done |
 
 ## 1. First-person arms
 
@@ -92,3 +92,17 @@ For the rifle on the move it is a layer and not clips: `AimGun` over whatever `L
 - **Cost**: the aimer is two bones and two world-matrix updates of the trunk; not timed on a handheld. For players far off leave it out below some distance: the gun is then up to 20 degrees off.
 - **Checked.** By test: the hands on all six guns in the five clips that aim; the barrel within 0.05 degrees of the line over Idle, Walk, Sneak, WalkBack, both strafes and Run at six aims, and honest about what it cannot reach; no spine out of its range; the leans move the head more than 25 cm (clips) and 10 cm (layer); marks equal to the view clips'. `limits.ts` prints within, `body.ts` no fault. By eye: each clip from two to four sides, and the layer over four gaits, at 35 up, 45 down, 45 left and leant both ways.
 - **Weak, or not checked.** To the right of straight ahead the waist gives only about 5 degrees over a gait: turn the figure. Up is 35 degrees at most, 25 crouched. At 45 down the back bends for all of it, which reads as a stoop. The forearm in `BlindFire` asks 11 degrees more than one turns, and the solver holds it. The crown of the head stands a few centimetres over a 1.12 m cover. The kick of `FireGun` is in the clip; use `AimGun` and your own if you want one everywhere. A charge or a grenade is let go by you, at the mark. The hand on the radio is at the shoulder, whatever the outfit wears there.
+
+## 5. Downed and revived
+
+Commit: "Down but alive, and brought back: a pistol from the ground, dragging along, a revival of two".
+
+`DownFall` → `DownAim` (loop) with `DownFire` and `DownDrag` (loop, 0.3 m/s backwards) → `DownRise` alone, or `ReviveTake` with `ReviveGive` beside it. The README has the placing and the marks of the two side by side ("Down, and brought back").
+
+- **The pistol** is the `sidearm` (`f.hold(gun, 'R', { fingers: false })`); `DownFire` moves its trigger and slide through `workGun(gun, CLIP_INFO.DownFire.works, f.playTime)`. It stays in the right hand through the revival. `ReviveGive` has the injector in its right hand from 0.8 to 2.3 s: take the gun out of it for that long, or put it on the back.
+- **Checked.** By test: each clip starts and ends where the next one is (4 cm); the pistol within 2 degrees of level all through `DownDrag`, its foot not sliding; the two hands of a revival within 6 cm from 2.75 to 4.25 s for pairs of 1.75 and 1.75, 1.6 and 1.9, 1.9 and 1.6 m; equal marks and length. `limits.ts` within, `body.ts` no fault. By eye: all six as strips from one side, the pair from two sides at seven moments.
+- **Weak, or not checked.** Backwards is the only way it drags itself. An `Aimer` over `DownAim` was not tried: turned at the waist, the hand that props the body comes off the ground. A long gun has no downed clip. The needle is at the chest whatever the outfit wears there. On a slope nothing puts the two at one height. A rag doll that ends lying has `GetUp` to go on from, not `DownAim`: fade over, or play `DownFall` in its place.
+
+## The whole of it
+
+What was measured here was measured on a desktop in Node and in a software renderer. Nothing of these five was run on a handheld, in a WebView or over a network.
