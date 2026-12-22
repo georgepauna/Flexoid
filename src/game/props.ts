@@ -3,7 +3,8 @@ import { CLIP_INFO, ClipName } from '../anim/clips';
 import type { Condition } from '../config';
 import { girthOf } from '../hold';
 import { getProp, partNodes, PropId, propPieces } from '../props';
-import { bakeGameData, GameData, GameOptions, gameMeshes, GamePiece } from './bake';
+import { bakeGameData, GamePiece } from './bake';
+import { GameData, GameOptions, gameMeshes } from './data';
 import { packGame, unpackGame } from './pack';
 
 /**

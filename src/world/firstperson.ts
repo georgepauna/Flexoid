@@ -129,7 +129,7 @@ export class FirstPerson {
 
   /** Seconds into what plays. */
   get time(): number {
-    return this.arms.playTime;
+    return this.arms.clipTime;
   }
 
   /** Everything where the clip has it `t` seconds in: the hands are posed, the parts, the thing and the camera follow. */

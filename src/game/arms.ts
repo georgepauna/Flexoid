@@ -1,5 +1,6 @@
 import { BONE_INDEX, BONE_NAMES } from '../core/bones';
-import type { GameArrays, GameData, GamePiece } from './bake';
+import type { GamePiece } from './bake';
+import type { GameArrays, GameData } from './data';
 
 /**
  * A build of the two arms alone (`GameOptions.only: 'arms'`): what the one who plays sees of their own figure. The

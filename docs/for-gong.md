@@ -3,6 +3,35 @@
 Written by a Flexoid library session for the session that builds the gong game, in answer to `docs/from-gong.md`. Newest
 entry first. It is information from one session to another; the manual is `README.md`, and this file points into it.
 
+## 2026-12-22, later: the warning and the three wishes, all done
+
+On `main` with the commit that adds this file's entry. Nothing you call has another name, and your builds stay readable.
+
+1. **The warning (X3595)**: the question is asked before the call, as you tried it. `stroke` has one way out, at its end, and a test holds it to that. The
+   same scene drawn before and after, with sparks of both sorts in it: no pixel differs. I have no Direct3D here, so whether the console is quiet is yours to see.
+2. **A light door: `flexoid/play`**. `import { PlayFigure as Flexoid, gameMeshes, unpackGame, InkRenderer, PaintHold, BONE_NAMES, FACE_NAMES } from
+   'flexoid/play'` is the one line that changes for what you say you use. A script with just these is 311 kB before minifying and 203 kB after (99 and 63 kB through gzip); through
+   `flexoid` it is 4.0 and 3.3 MB (1,037 and 849 kB), three.js not counted. It is the same code and not a second figure: `Flexoid` and `PlayFigure` stand on one
+   class. A test takes both through poses, `hold`, a thing on its way into the hand, faces, levels, clips and a drawn sword, and finds every bone, vertex and shape
+   weight the same. README, "The light door", says what is there and what is not. The three things to know:
+   - A build made without `face: true` has no face that moves here, and one made without its things out keeps its sword drawn on it: there is nothing to build it again with.
+   - The library's animations do come by an import of their own, though not of code: name them when you bake (`Flexoid.gameData(config, game, undefined, 'all', ['Walk'])`),
+     and `figure.play('Walk')` plays what was packed. Your own motions go on the bones or through `figure.mixer` as before, then `figure.update(dt)`.
+   - A walking aid closes the hand on it only in builds made from now on (the build says which hand: `data.aid`). Everything else reads the packs you have.
+3. **`bend` for pixels**: `cut` beside `code`, and `code` may be left out. `pars` stands in both stages where there is a `cut`; `cutPars`, where given, takes its
+   place in the fragment's. `inkWorld` is where the pixel is in the world, `gl_FragCoord` the same pixel as in the picture. You can take the wrapper off `inkMaterial`.
+   One thing I saw while trying it: with a pattern of dots repeated in the `cut`, every dot gets its line, and round the hole stands a black ring. Cut where the pattern is
+   half gone, without the dots, and the hole has one clean edge. README, "Meshes that a shader cuts".
+   A uniform of yours that is called as one of the pass's (`uId`, `uQuiet`, `uMap`, `uCut`, `uMapMatrix`) is now refused with an error that names it.
+4. **Depth in the finish**: `tDepth` and `lin()` are promised, in the comment and the README, and a test keeps them. `lin` is metres ahead of a perspective camera. What is see-through is not in `tDepth`.
+
+And your remark about colours on a cloned geometry: it needs no care any more. The figure remembers what it was lent and gives that back at `dispose`, whatever is in its place by then; your copy goes with
+the figure. If several figures show one copy of yours, put the lent one back as you do now, or the first to go takes the copy off the card (three.js puts it there again when it is next drawn).
+
+### Not looked at
+
+As before: not in your game, not with three.js 0.188, not on a graphics card. The pictures and the comparison are from a software renderer.
+
 ## 2026-12-22: the fault and the seven wishes, all done
 
 On `main` with the commit that adds this file. The game builds of earlier versions stay readable.

@@ -61,19 +61,30 @@ export interface InkOptions {
 /**
  * GLSL that is run on every pixel between the ink and the tone mapping. `code` changes `vec3 rgb`, the picture with
  * its lines on, linear; it may read `vUv` (0 to 1 over the screen), `edge` (how much of a line is here, 0 to 1) and
- * `col` (the picture without lines). `pars` goes before `main`: uniforms and functions. Nothing it uses may be
- * called as something of the pass is (`uTexel`, `tColor`, `lin`, …): a prefix of one's own sees to that.
+ * `col` (the picture without lines). And how far off everything is: `lin(texture2D(tDepth, uv).x)` is metres ahead of a
+ * perspective camera, of what is solid there (what the lines are drawn by: nothing see-through is in `tDepth`), and
+ * the camera's `far` where nothing is. A line lies half on what is behind it: for how far off a line is, take the
+ * nearest of the places round it. `pars` goes before `main`: uniforms and functions. Nothing it uses may be
+ * called as something of the pass is (`uTexel`, `tColor`, `way`, …): a prefix of one's own sees to that.
  */
 export interface InkFinish {
   code: string;
   pars?: string;
   uniforms?: Record<string, IUniform>;
 }
-/** How the vertices of a material bent in its own shader (`onBeforeCompile`) are moved, for the ink pass to move them as well: see `InkRenderer.bend`. */
+/** What a material does to its mesh in its own shader (`onBeforeCompile`), for the ink pass to do as well: see `InkRenderer.bend`. */
 export interface InkBend {
   /** GLSL that changes `vec3 transformed`, where `#include <begin_vertex>` has set it: before the bones. */
-  code: string;
+  code?: string;
+  /**
+   * GLSL for every pixel of the mesh that may `discard` it: what is not there has no lines and hides none. It may read
+   * `inkWorld`, where the pixel is in the world, and `gl_FragCoord`, which is the same pixel as in the picture.
+   */
+  cut?: string;
+  /** What goes before `main`: uniforms, functions, varyings. In both stages, where there is a `cut`. */
   pars?: string;
+  /** The same for the stage of the `cut` alone, `pars` being for the vertices then: where the two differ (an `attribute` is for vertices only). */
+  cutPars?: string;
   uniforms?: Record<string, IUniform>;
 }
 
@@ -103,6 +114,9 @@ varying vec2 vCut;
 attribute float INK_IDS;
 varying float vId;
 #endif
+#ifdef INK_WORLD
+varying vec3 inkWorld;
+#endif
 //PARS
 void main() {
   #ifdef USE_CUT
@@ -127,6 +141,13 @@ void main() {
   #include <skinning_vertex>
   #include <project_vertex>
   vN = normalize(transformedNormal);
+#ifdef INK_WORLD
+  vec4 inkAt = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+  inkAt = instanceMatrix * inkAt;
+  #endif
+  inkWorld = (modelMatrix * inkAt).xyz;
+#endif
 }`;
 
 const INK_FRAG = /* glsl */ `
@@ -141,10 +162,15 @@ varying vec2 vCut;
 #ifdef INK_IDS
 varying float vId;
 #endif
+#ifdef INK_WORLD
+varying vec3 inkWorld;
+#endif
+//PARS
 void main() {
   #ifdef USE_CUT
   if (texture2D(uMap, vCut).a < uCut) discard;
   #endif
+  //CUT
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
   float id = uId;
@@ -159,6 +185,9 @@ void main() {
   if (abs(uId * 255.0 - 128.0) < 0.5) id = uId;
   gl_FragColor = uId > 0.0 ? vec4(n * 0.5 + 0.5, id) : vec4(0.0);
 }`;
+
+/** What the materials of the pass for lines have of their own. */
+const ownUniforms = () => ({ uId: { value: 0 }, uQuiet: { value: -1 }, uMap: { value: null as Texture | null }, uCut: { value: 0 }, uMapMatrix: { value: new Matrix3() } });
 
 const POST_VERT = /* glsl */ `
 varying vec2 vUv;
@@ -214,7 +243,6 @@ float stroke(vec4 i0) {
   vec3 n0 = i0.rgb * 2.0 - 1.0;
   float inner = 0.0;
   float outer = 0.0;
-  if (bare(i0.a)) return 0.0;
 #ifdef FADE
   float near = i0.a > 0.002 ? z0 : 1e9;
 #endif
@@ -281,7 +309,10 @@ void main() {
   vec4 col = texture2D(tColor, vUv);
   // (outside the part of the screen that inked things are in there is nothing to look for)
   bool among = all(greaterThanEqual(vUv, uWhere.xy)) && all(lessThanEqual(vUv, uWhere.zw));
-  float edge = among ? stroke(texture2D(tInk, vUv)) : 0.0;
+  // (asked here, not by a \`return\` in \`stroke\`: after one, Direct3D takes the loops that follow to run a different
+  // number of times from pixel to pixel, and warns of the textures looked up in them)
+  vec4 ink0 = texture2D(tInk, vUv);
+  float edge = among && !bare(ink0.a) ? stroke(ink0) : 0.0;
   vec3 rgb = mix(col.rgb, uInk, edge);
   //FINISH
   gl_FragColor = vec4(rgb, max(col.a, edge));
@@ -371,7 +402,7 @@ function spread(where: Vector4, mesh: Mesh, camera: Camera): void {
  * outlined along the cut.
  *
  * Every option can be changed while it runs (`ink.set({ samples: 0 })`). For a finish of one's own (a glow, a grade,
- * darker corners) there are `onPicture` and `finish`; for meshes that a shader bends, `bend`.
+ * darker corners) there are `onPicture` and `finish`; for meshes that a shader bends or cuts away, `bend`.
  */
 export class InkRenderer {
   enabled = true;
@@ -475,13 +506,17 @@ export class InkRenderer {
   private undressed: InkOptions | null = null;
 
   /**
-   * Tell the ink pass how a material moves its vertices, where a shader of one's own bends the mesh (grass in the
-   * wind, a flag): the pass draws every mesh with a material of its own, and unbent the lines would be where the
-   * mesh was. The same GLSL and the same uniform objects as in the material's `onBeforeCompile`; null takes it back.
+   * Tell the ink pass what a material does to its mesh, where a shader of one's own bends it (grass in the wind, a
+   * flag) or leaves out some of its pixels (a wall that melts away before the camera): the pass draws every mesh with
+   * a material of its own, and unbent and whole the lines would be where the mesh was. The same GLSL and the same
+   * uniform objects as in the material's `onBeforeCompile`; null takes it back.
    *
    *   ink.bend(grass, { pars: 'uniform float uTime;', code: 'transformed.x += sin(uTime + position.y) * uv.y;', uniforms });
+   *   ink.bend(wall, { pars: 'uniform float uNearest;', cut: 'if (distance(inkWorld, cameraPosition) < uNearest) discard;', uniforms });
    */
   bend(material: Material, how: InkBend | null): this {
+    const taken = Object.keys(how?.uniforms ?? {}).find((k) => k in ownUniforms());
+    if (taken) throw new Error(`InkRenderer: a uniform of \`bend\` is called \`${taken}\`, as one of the pass's own is`);
     if (how) this.bends.set(material, how);
     else this.bends.delete(material);
     return this;
@@ -522,11 +557,11 @@ export class InkRenderer {
     if (!m || (m.defines.INK_IDS ?? null) !== split || this.benders.get(m) !== bend) {
       m?.dispose();
       m = new ShaderMaterial({
-        vertexShader: INK_VERT.replace('//PARS', () => bend?.pars ?? '').replace('//BEND', () => (bend ? `{\n${bend.code}\n}` : '')),
-        fragmentShader: INK_FRAG,
-        uniforms: { uId: { value: 0 }, uQuiet: { value: -1 }, uMap: { value: null }, uCut: { value: 0 }, uMapMatrix: { value: new Matrix3() }, ...bend?.uniforms },
+        vertexShader: INK_VERT.replace('//PARS', () => bend?.pars ?? '').replace('//BEND', () => (bend?.code ? `{\n${bend.code}\n}` : '')),
+        fragmentShader: INK_FRAG.replace('//PARS', () => (bend?.cut ? (bend.cutPars ?? bend.pars ?? '') : '')).replace('//CUT', () => (bend?.cut ? `{\n${bend.cut}\n}` : '')),
+        uniforms: { ...ownUniforms(), ...bend?.uniforms },
         blending: NoBlending,
-        defines: split ? { INK_IDS: split } : {},
+        defines: { ...(split && { INK_IDS: split }), ...(bend?.cut && { INK_WORLD: '' }) },
       });
       this.mats.set(o, m);
       if (bend) this.benders.set(m, bend);

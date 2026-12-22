@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ACESFilmicToneMapping, AgXToneMapping, Box3, BufferGeometry, Vector3, DirectionalLight, Group, Line, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, NoToneMapping, Object3D, Points, ReinhardToneMapping, Scene, ShaderChunk, ShaderLib, SkinnedMesh, Sprite } from 'three';
+import { ACESFilmicToneMapping, AgXToneMapping, Box3, BufferGeometry, Vector3, DirectionalLight, Group, Line, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, NoToneMapping, Object3D, Points, ReinhardToneMapping, Scene, ShaderChunk, ShaderLib, ShaderMaterial, SkinnedMesh, Sprite, WebGLRenderer } from 'three';
 import '../src/node';
-import { BONE_NAMES, catalogueText, describeCatalogue, exportGLB, Flexoid, FlexoidConfig, getPart, heldShader, inkRole, inkRoles, listParts, PaintHold, PRESETS, SLOTS, unAces, validateConfig } from '../src';
+import { BONE_NAMES, catalogueText, describeCatalogue, exportGLB, Flexoid, FlexoidConfig, getPart, heldShader, InkRenderer, inkRole, inkRoles, listParts, PaintHold, PRESETS, SLOTS, unAces, validateConfig } from '../src';
 import { BODIES, check } from './kit';
 import { standoff, through } from '../scripts/dev/through';
 
@@ -351,6 +351,46 @@ describe('ink in a game scene', () => {
       f.dispose();
     }
     expect(glass, 'a lens among them').toBeGreaterThan(0);
+  });
+
+  it('does to a mesh what its own shader does: bends it, and leaves out what that leaves out', () => {
+    const ink = new InkRenderer({ getPixelRatio: () => 1 } as WebGLRenderer), of = (m: Mesh) => (ink as unknown as { inkMaterial(o: Mesh, id: number): ShaderMaterial }).inkMaterial(m, 3);
+    const wall = solid(), plain = of(wall), uGone = { value: 2 };
+    expect('INK_WORLD' in plain.defines).toBe(false);
+    ink.bend(wall.material, { pars: 'uniform float uGone;', cut: 'if (distance(inkWorld, cameraPosition) < uGone) discard;', uniforms: { uGone } });
+    const cut = of(wall), main = (s: string) => s.slice(s.indexOf('void main'));
+    expect(cut).not.toBe(plain);
+    expect('INK_WORLD' in cut.defines).toBe(true);
+    // (the caller's own uniform, before anything is written; the vertices are where they were)
+    expect(cut.uniforms.uGone).toBe(uGone);
+    expect(main(cut.fragmentShader).indexOf('discard;\n}')).toBeLessThan(main(cut.fragmentShader).indexOf('gl_FragColor'));
+    for (const stage of [cut.vertexShader, cut.fragmentShader]) expect(stage.match(/uniform float uGone;/g)?.length).toBe(1);
+    expect(of(wall)).toBe(cut);
+    // bent as well, with something only a vertex can have
+    ink.bend(wall.material, { pars: 'attribute float sway; varying float vSway;', code: 'vSway = sway; transformed.x += sway;', cutPars: 'varying float vSway;', cut: 'if (vSway > 0.5) discard;' });
+    const both = of(wall);
+    expect(both.vertexShader).toContain('transformed.x += sway;');
+    expect(both.fragmentShader).toContain('varying float vSway;');
+    expect(both.fragmentShader).not.toContain('attribute');
+    // only bent: nothing of it is in the other stage
+    ink.bend(wall.material, { pars: 'attribute float sway;', code: 'transformed.x += sway;' });
+    expect(of(wall).fragmentShader).toBe(plain.fragmentShader);
+    expect(() => ink.bend(wall.material, { cut: 'discard;', uniforms: { uCut: { value: 1 } } })).toThrow(/uCut/);
+    ink.bend(wall.material, null);
+    expect(of(wall).fragmentShader).toBe(plain.fragmentShader);
+    ink.dispose();
+  });
+
+  it('promises a finish the depth, and gives Direct3D no loop to warn of', () => {
+    const ink = new InkRenderer({ getPixelRatio: () => 1 } as WebGLRenderer, { finish: { code: 'rgb *= 1.0 - 0.5 * smoothstep(20.0, 60.0, lin(texture2D(tDepth, vUv).x));' } });
+    const { fragmentShader: s, uniforms } = (ink as unknown as { post: ShaderMaterial }).post, at = s.indexOf('void main'), stroke = s.slice(s.indexOf('float stroke('), at);
+    for (const has of ['uniform sampler2D tDepth;', 'float lin(float d)', 'varying vec2 vUv;']) expect(s.slice(0, at).split(has).length, has).toBe(2);
+    for (const has of ['vec4 col = ', 'float edge = ', 'vec3 rgb = ', '0.5 * smoothstep(20.0']) expect(s.slice(at).split(has).length, has).toBe(2);
+    expect(uniforms.tDepth.value.isDepthTexture).toBe(true);
+    // (one way out of what has loops with textures looked up in them, and that at its end: warning X3595)
+    expect(stroke.match(/\breturn\b/g)?.length).toBe(1);
+    expect(stroke.trimEnd().endsWith('return edge;\n}')).toBe(true);
+    ink.dispose();
   });
 
   it('reads a whole scene: no ink on a group covers what is in it, and what is hidden is not there', () => {

@@ -861,8 +861,18 @@ describe('what a game asks of a build', () => {
     expect(gone).toBe(0);
     a.dispose();
     expect(gone).toBe(0);
+    // in colours of its own, on a copy that is still there when it goes: what was lent is given back, and the picture the others show stays
+    const c = Flexoid.fromGameData(data, { share: true }), own2 = (mesh(c).geometry = mesh(c).geometry.clone()), picture = (mesh(b).material as MeshStandardMaterial).map!;
+    const went: string[] = [];
+    own2.addEventListener('dispose', () => went.push('copy'));
+    picture.addEventListener('dispose', () => went.push('picture'));
+    c.dispose();
+    expect(went).toEqual(['copy']);
+    expect(gone).toBe(0);
     b.dispose();
     expect(gone).toBe(1);
+    // (told twice: by the body and by the face that is on it too)
+    expect([...new Set(went)]).toEqual(['copy', 'picture']);
   });
 
   it('names the vertices of every channel, for another colour without another bake', () => {

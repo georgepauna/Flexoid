@@ -1476,7 +1476,7 @@ Shadows that lights cast are never outlined: the lines come from shapes, not fro
 ink.set({
   // every frame, when the picture is drawn and the lines are not on it yet: linear, half floats
   onPicture: (picture, renderer) => { bloom.render(renderer, picture.texture); },   // return a texture to have it under the lines instead
-  // GLSL on `vec3 rgb` (linear) between the ink and the tone mapping; `vUv`, `edge` (how much line is here) and `col` are there to read
+  // GLSL on `vec3 rgb` (linear) between the ink and the tone mapping; `vUv`, `edge` (how much line is here), `col` and the depth are there to read
   finish: {
     pars: 'uniform sampler2D myGlow; uniform float myDark;',
     uniforms: { myGlow: { value: bloom.texture }, myDark: { value: 0.5 } },
@@ -1487,7 +1487,21 @@ ink.set({
 
 The uniforms are your own objects: change their `value` as you like. `finish: null` takes it out again.
 
+How far off a place is, for a haze or a line that fades: `lin(texture2D(tDepth, uv).x)` is metres ahead of a perspective camera, of what is solid there (nothing see-through is in `tDepth`), and the camera's `far` where nothing is. A line lies half on what is behind it, so for the distance of a line take the nearest of the places round it.
+
 **Meshes that a shader bends** (grass, a flag) are drawn by the pass for lines in a material of its own, so it has to be told how: `ink.bend(material, { pars: 'uniform float uTime;', code: 'transformed.x += sin(uTime + position.y) * uv.y;', uniforms })`, with the GLSL and the uniforms of the material's own `onBeforeCompile`. It is run after the shapes and before the bones.
+
+**Meshes that a shader cuts** (a wall that melts away before the camera, by a `discard` in its material) are told the same way, or their lines stay behind and hide those of what is behind them. `cut` is GLSL that may `discard`; `inkWorld` is where the pixel is in the world, and `gl_FragCoord` is the same pixel as in the picture:
+
+```ts
+ink.bend(wall.material, {
+  pars: 'uniform vec3 uHero; uniform float uHole;',      // before `main`, in both stages; `cutPars` is for the stage of the `cut` alone
+  cut: 'if (distance(inkWorld, uHero) < uHole * 0.85) discard;',
+  uniforms,                                              // the material's own
+});
+```
+
+Where the material goes away in a pattern of dots, do not repeat the dots here: each would have its line, and together they are a black ring. Cut where the pattern is half, as above, and the hole has one clean edge.
 
 ### What it costs to draw
 
@@ -2017,7 +2031,7 @@ const data = unpackGame(bytes);
 const crowd = Array.from({ length: 26 }, () => Flexoid.fromGameData(data, { share: true }));
 ```
 
-Each has a skeleton, clips, a face and things of its own; what is on the graphics card is there once. `dispose` gives back what is lent, and only the last to go frees it. One that is changed (`setPart`, `setColor`) builds meshes of its own and leaves the others alone. Whatever is done to a material by hand is done to all of them. The levels of a build made with several are shared as well. `share` is about the same `data` object: unpack a file once, not once a figure.
+Each has a skeleton, clips, a face and things of its own; what is on the graphics card is there once. `dispose` gives back what is lent, and only the last to go frees it. One that is changed (`setPart`, `setColor`) builds meshes of its own and leaves the others alone. Whatever is done to a material by hand is done to all of them. What you put in place of a lent geometry (a copy in other colours, below) goes with the figure, and what was lent is given back all the same. The levels of a build made with several are shared as well. `share` is about the same `data` object: unpack a file once, not once a figure.
 
 #### Another colour without another bake
 
@@ -2031,6 +2045,29 @@ mesh.geometry.setAttribute('color', new BufferAttribute(red, 3, true));
 ```
 
 It is what a bake in that colour would have (within a hundredth of a per cent on the pyjamas it was measured on), shading, wear and all. A face (`data.face`) and a thing have lists of their own.
+
+#### The light door: a game that only shows builds
+
+A game whose builds are made beforehand, by a script or a tool of its own, never makes a hat in the browser. `flexoid/play` is the way in for such a game: the figure of a build with all it does, and none of what makes one (the wardrobe, the props, the bake, the library's clips).
+
+```ts
+import { InkRenderer, PlayFigure, unpackGame } from 'flexoid/play';
+
+const figure = PlayFigure.fromGameData(unpackGame(bytes), { share: true });
+scene.add(figure.object);
+figure.bones.Head.rotation.y = 0.4;     // a motion of your own on the bones …
+figure.play('Walk');                    // … or a clip that was kept with the build, or an AnimationClip of yours
+figure.expression.face = 'grin';
+figure.hold(sword, 'R');
+figure.update(dt);                      // every frame, after the bones are turned
+```
+
+What such a game's script has of Flexoid is then 203 kB minified (63 kB through gzip) where through `flexoid` it is 3.3 MB (849 kB), three.js not counted. `PlayFigure` and `Flexoid` stand on the same class (`Figure`, `src/figure.ts`), so this is not a second, simpler figure: bones, `skeleton`, `mixer`, `grips` and `hold` with all that goes with it, `carry`, `thing` and `stow`, `expression`, `express` and `bearing`, `levels` and `setLevel`, `stats` and `dispose` are the same code. `import { PlayFigure as Flexoid } from 'flexoid/play'` is all that changes for a game that calls `fromGameData` and these.
+
+- It is not changed: there is no `setPart`, `setColor` or `setBody`. Another colour is `tintGame`, which is there.
+- What the build was made without, it does not have. For a face that moves make the build with `face: true`, for a sword that is drawn with `'all'` things out, for clips of the library's name them: `Flexoid.gameData(config, { lod: 2, face: true }, undefined, 'all', ['Walk', 'DrawSword'])`. They play as they do for a `Flexoid`: crossed over, their moments told (`onMark`), the sword drawn and put away, their face worn. There is no `gesture`, `mix` or `Locomotion` here.
+- `hold` closes the hand on a thing by its thickness, or as the thing says (`userData.handling`). The library's props are not known by name: where one is held some other way than in the fist, say so (`{ fingers: 'pinch' }`, `{ hangs: true }`).
+- Also there: `gameMeshes`, `tintGame`, `InkRenderer`, `PaintHold`, `styleScene`, `cullFigure`, `Expression`, `BONE_NAMES`, `FACE_NAMES`, `EXPRESSIONS`, `CARRY_IDS`. A page may use both doors: they share what they have in common.
 
 ### Several levels on one skeleton
 
@@ -2158,8 +2195,8 @@ src/core      tubes, mesh builder, skeleton, body parameters, rig
 src/body      body, sculpted head, face and eye textures
 src/parts     the part catalogue (one file per slot family, plus historic.ts, modern.ts, scifi.ts, everyday.ts), wear and tear (tear.ts)
 src/anim      pose controls, leg and arm IK, the clips (clips.ts, story.ts, moves.ts, social.ts, combat.ts), cape solver, fitting a clip to another body (fit.ts)
-src/game      the game build: what is hidden (hidden.ts), thinning to a budget (simplify.ts), atlas and welding (bake.ts), builds for another thread (serve.ts)
-src/          Flexoid class, materials, inked textures, ink renderer, the paint under a game's light (paint.ts), export, presets, random, ages and builds (person.ts), the catalogue as data (catalogue.ts), things in hands (hold.ts) and the props that come with the library (props.ts), the moving face (expression.ts) and what each clip asks of it (anim/face.ts), the build worker's script (worker.ts)
+src/game      the game build: what is hidden (hidden.ts), thinning to a budget (simplify.ts), atlas and welding (bake.ts), a build that is made and its meshes (data.ts), builds for another thread (serve.ts)
+src/          Flexoid class and what it stands on (figure.ts), the light door (play.ts), materials, inked textures, ink renderer, the paint under a game's light (paint.ts), export, presets, random, ages and builds (person.ts), the catalogue as data (catalogue.ts), things in hands (hold.ts) and the props that come with the library (props.ts), the moving face (expression.ts) and what each clip asks of it (anim/face.ts), the build worker's script (worker.ts)
 demo/         the Flexoid Workshop customizer, the contact-sheet page and its test props, the preview page for handhelds (demo/preview)
 android/      the app round the preview page: a WebView, the pad, and fetching the latest build
 scripts/      command-line export, contact sheets (shot.cjs), dev helpers (scripts/dev)

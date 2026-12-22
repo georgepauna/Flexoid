@@ -31,7 +31,7 @@ import { bodily } from './bodily';
 import { calming } from './calm';
 import type { Aid } from '../limbs';
 import { clipFace, mirrorFace } from './face';
-import { eyeOf, mouthOf } from '../body/head';
+import { eyeOf, mouthOf } from '../core/face';
 
 import type { ClipGroup } from './gait';
 export type { ClipInfo, ClipGroup, ClipMark, ClipPlace, GunWork, HandUse, MarkKind, Workplace } from './gait';

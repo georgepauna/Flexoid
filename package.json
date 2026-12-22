@@ -49,6 +49,10 @@
       "types": "./dist/types/index.d.ts",
       "import": "./dist/flexoid.js"
     },
+    "./play": {
+      "types": "./dist/types/play.d.ts",
+      "import": "./dist/play.js"
+    },
     "./node": {
       "types": "./dist/types/node.d.ts",
       "import": "./dist/node.js"
