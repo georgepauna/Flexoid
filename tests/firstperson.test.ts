@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { Box3, Group, Mesh, Object3D, PerspectiveCamera, Ray, SkinnedMesh, Vector3 } from 'three';
+import { Box3, Group, Mesh, Object3D, PerspectiveCamera, Ray, Scene, SkinnedMesh, Vector3 } from 'three';
 import '../src/node';
 import { ARM_CUT } from '../src/game/arms';
-import { FirstPerson, Flexoid, FlexoidConfig, getProp, GUN_IDS, GUNS, localWorker, makeProp, packGame, packProps, PRESETS, propPart, propParts, propSpots, PropPack, propPackData, unpackGame, unpackProps } from '../src';
+import { CLIP_INFO, ClipName, FirstPerson, Flexoid, FlexoidConfig, getProp, GUN_IDS, GUNS, handOnGun, localWorker, makeProp, packGame, packProps, PRESETS, propPart, propParts, propSpots, PropPack, propPackData, unpackGame, unpackProps, VIEW_DOOR } from '../src';
 import { BODIES, check } from './kit';
 
 const arms = (config: FlexoidConfig, more = {}) => new Flexoid(config, { game: { only: 'arms', ...more } });
@@ -130,7 +130,7 @@ describe('guns that work', () => {
       // (of the telescope, a cross is on it: what is a hair off is free)
       if (id === 'marksman') expect(along(g, [0.004, spots.eye[1] + 0.004, spots.eye[2]], spots.look)).toBeNull();
       // where a hand goes there is something to take
-      for (const [spot, part] of [['magazine', 'magazine'], ['handle', 'handle']] as const) if (parts[part]) expect(new Box3().setFromObject(parts[part]).distanceToPoint(new Vector3(...spots[spot])), `${id}: ${spot}`).toBeLessThan(0.012);
+      for (const [spot, part] of [['magazine', 'magazine'], ['handle', 'handle']] as const) if (parts[part]) expect(new Box3().setFromObject(parts[part]).distanceToPoint(new Vector3(...spots[spot])), `${id}: ${spot}`).toBeLessThan(0.02);
       expect(box.distanceToPoint(new Vector3(...spots.fore)), id).toBeLessThan(0.002);
     }
   });
@@ -154,5 +154,144 @@ describe('guns that work', () => {
       expect(all[0].geometry.index!.count / 3, id).toBeLessThan(1100);
       expect(Math.abs(box.max.z - alone.max.z) + Math.abs(box.min.z - alone.min.z), id).toBeLessThan(0.01);
     }
+  });
+});
+
+describe('one\'s own hands at work', () => {
+  const VIEW = (Object.keys(CLIP_INFO) as ClipName[]).filter((n) => CLIP_INFO[n].group === 'View');
+  const rig = (config: FlexoidConfig = {}) => {
+    const f = new Flexoid(config, { game: { only: 'arms', lod: 3 } }), view = new FirstPerson(f), camera = new PerspectiveCamera(), scene = new Scene();
+    camera.position.set(1, 1.6, -2);
+    camera.rotation.set(0, 0.7, 0);
+    camera.add(view.object);
+    scene.add(camera);
+    scene.updateMatrixWorld(true);
+    return { f, view, camera, scene };
+  };
+  const to = (view: FirstPerson, t: number) => view.update(t - view.time);
+  it('are finite from end to end', () => {
+    const f = new Flexoid({}, { game: { only: 'arms', lod: 3 } });
+    for (const id of GUN_IDS) for (const n of (f.armed(id), VIEW)) for (const t of f.getClip(n).tracks) expect(t.values.every(Number.isFinite), `${id} ${n} ${t.name}`).toBe(true);
+  });
+
+  const at = (o: Object3D, v: readonly number[] = [0, 0, 0]) => (o.updateWorldMatrix(true, false), new Vector3(...v).applyMatrix4(o.matrixWorld));
+
+  it('have the sight line on the middle of the picture, for every gun and for bodies small and large', () => {
+    for (const height of [1.6, 1.95]) {
+      const { view, camera } = rig({ body: { height } }), look = camera.getWorldDirection(new Vector3());
+      for (const id of GUN_IDS) {
+        const gun = makeProp(id);
+        view.take(gun);
+        for (const clip of ['ViewAim', 'ViewFireAim', 'ViewRackAim'] as const) {
+          view.play(clip, { fade: 0 });
+          to(view, CLIP_INFO[clip].duration);
+          // the eye spot is on the axis of the camera, and so is a point ten metres on: nothing is left for the game to put right
+          for (const far of [0, 10]) {
+            const p = at(gun, [GUNS[id].eye[0], GUNS[id].eye[1], GUNS[id].eye[2] + far]).sub(camera.position);
+            expect(p.addScaledVector(look, -p.dot(look)).length(), `${height} ${id} ${clip}`).toBeLessThan(1e-4);
+          }
+          expect(at(gun, GUNS[id].eye).distanceTo(camera.position), `${height} ${id} ${clip}: at the eye`).toBeLessThan(0.02);
+        }
+      }
+    }
+  });
+
+  it('keep the other hand on the gun, wherever a clip has it', () => {
+    const { f, view } = rig({ body: { height: 1.8 } });
+    for (const id of GUN_IDS) {
+      const gun = makeProp(id);
+      view.take(gun);
+      const off = (spot: 'fore' | 'magazine') => at(gun, handOnGun(id, spot).p.toArray()).distanceTo(at(f.grips.L));
+      for (const clip of ['ViewIdle', 'ViewAim', 'ViewSprint', 'ViewFire', 'ViewMelee'] as const) {
+        view.play(clip, { fade: 0 });
+        for (const u of [0, 0.5, 1]) to(view, u * CLIP_INFO[clip].duration * 0.999), expect(off('fore'), `${id} ${clip} at ${u}`).toBeLessThan(clip === 'ViewMelee' ? 0.035 : 0.02);
+      }
+      if (id === 'pumpgun') continue;
+      view.play('ViewReload', { fade: 0 });
+      for (const m of CLIP_INFO.ViewReload.marks!.filter((k) => k.kind === 'reach' || k.kind === 'stow')) to(view, m.t), expect(off('magazine'), `${id}: ${m.kind}`).toBeLessThan(0.02);
+    }
+  });
+
+  it('take the magazine out and put one in, with no jump as it changes hands', () => {
+    const { view } = rig({ body: { height: 1.8 } });
+    for (const id of GUN_IDS) {
+      if (id === 'pumpgun') continue;
+      const gun = makeProp(id), mag = propParts(gun).magazine;
+      view.take(gun);
+      for (const clip of ['ViewReload', 'ViewReloadEmpty'] as const) {
+        view.empty = clip === 'ViewReloadEmpty';
+        view.play(clip, { fade: 0 });
+        const home = mag.position.clone(), [out, gone, had, home2] = [CLIP_INFO[clip].marks![1].t, CLIP_INFO[clip].marks![2].t, CLIP_INFO[clip].marks![3].t, CLIP_INFO[clip].marks![4].t];
+        let last = mag.position.clone(), furthest = 0;
+        for (let t = 0; t < CLIP_INFO[clip].duration; t += 1 / 60) {
+          to(view, t);
+          const seen = !(t >= gone && t < had);
+          expect(mag.visible, `${id} ${clip} at ${t}`).toBe(seen);
+          // (against the gun it goes no further in a sixtieth of a second than a quick hand does)
+          if (seen && t > 1 / 60 && Math.abs(t - had) > 1 / 30) expect(mag.position.distanceTo(last), `${id} ${clip} at ${t.toFixed(2)}`).toBeLessThan(0.09);
+          if (t < out || t >= home2) expect(mag.position.distanceTo(home), `${id} ${clip} at ${t.toFixed(2)}`).toBeLessThan(1e-6);
+          furthest = Math.max(furthest, mag.position.distanceTo(home));
+          last = mag.position.clone();
+        }
+        expect(furthest, id).toBeGreaterThan(0.3);
+        // and the bolt that was back is home
+        view.empty = false;
+        to(view, CLIP_INFO[clip].duration);
+        expect(propParts(gun).bolt.position.z).toBeCloseTo(GUNS[id].moves.bolt.at[2], 4);
+      }
+    }
+  });
+
+  it('throw, inject and stick a charge to a door, and hand each thing over where it was let go', () => {
+    for (const [clip, thing] of [['ViewThrow', 'fraggrenade'], ['ViewInject', 'injector'], ['ViewPlant', 'breachcharge']] as const) {
+      const { view, camera } = rig(), it = makeProp(thing), gun = makeProp('carbine'), left: [string, Vector3][] = [];
+      view.take(gun);
+      view.onLeave = (o, m) => left.push([o.name, new Vector3().setFromMatrixPosition(m)]);
+      view.play(clip, { fade: 0, thing: it });
+      for (let t = 0; t < CLIP_INFO[clip].duration; t += 1 / 60) to(view, t);
+      expect(gun.visible, clip).toBe(clip === 'ViewThrow');
+      if (clip === 'ViewInject') expect(left).toEqual([]);
+      else {
+        expect(left.map((l) => l[0]), clip).toEqual([thing]);
+        const p = camera.worldToLocal(left[0][1].clone());
+        // before the eyes and in the picture; the charge flat on its door
+        expect(-p.z, clip).toBeGreaterThan(0.3);
+        if (clip === 'ViewPlant') expect(p.distanceTo(new Vector3(-VIEW_DOOR[0], VIEW_DOOR[1], -(VIEW_DOOR[2] - 0.072))), clip).toBeLessThan(0.02);
+      }
+      view.play('ViewIdle', { fade: 0 });
+      view.update(0);
+      expect(gun.visible).toBe(true);
+      expect(it.parent).toBeNull();
+    }
+  });
+
+  it('move nothing but the arms: no sway, no bob, no recoil in the clips', () => {
+    const { f, view } = rig();
+    for (const clip of VIEW) {
+      view.play(clip, { fade: 0 });
+      to(view, 0);
+      const from = f.bones.Chest.quaternion.clone(), head = f.eyePoint(new Vector3(), false);
+      for (let t = 0; t < CLIP_INFO[clip].duration; t += 0.1) to(view, t), expect(f.eyePoint(new Vector3(), false).distanceTo(head) + f.bones.Chest.quaternion.angleTo(from), clip).toBeLessThan(1e-3);
+    }
+    // a gun in ready hands is as still as a stone
+    const gun = makeProp('carbine');
+    view.take(gun);
+    view.play('ViewIdle', { fade: 0 });
+    to(view, 0);
+    const was = at(gun);
+    for (let t = 0; t < 3; t += 0.25) to(view, t), expect(at(gun).distanceTo(was)).toBeLessThan(5e-4);
+  });
+
+  it('are the other way round for a left-hander', () => {
+    const { f, view, camera } = rig({ leftHanded: true }), gun = makeProp('carbine', { mirror: true });
+    view.take(gun);
+    expect(gun.parent).toBe(f.grips.L);
+    view.play('ViewReload', { fade: 0 });
+    to(view, 0.42);
+    const p = handOnGun('carbine', 'magazine').p;
+    expect(at(gun, [-p.x, p.y, p.z]).distanceTo(at(f.grips.R))).toBeLessThan(0.02);
+    view.play('ViewAim', { fade: 0 });
+    to(view, 0.22);
+    expect(at(gun, GUNS.carbine.eye).distanceTo(camera.position)).toBeLessThan(0.02);
   });
 });

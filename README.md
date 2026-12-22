@@ -148,6 +148,7 @@ Changes are live. A change draws again only the pieces it touches: the rest of t
 | Work | `Chop` `Mine` `Dig` `Hammer` `Chisel` `Fish` `Gather` `Water` `Spray` `StrikeLight` `Repair` `Stir` `Knead` `Grind` `Weigh` `ScrubFloor` `PickFruit` `Feed` `Slice` `Sweep` `Hoe` `Mow` `Reap` `Sow` `Plant` `Saw` `Paddle` `Haul` `Paint` `Weld` `Fry` `RollDough` `Forge` `Sew` `Row` `Wring` `Chainsaw` `Drill` `Jackhammer` `Thresh` `Lay` `Snip` `Pump` `Milk` `HangWash` `Measure` `Pitch` `Wipe` `Write` `TakeNotes` `Lever` `Prune` |
 | Fight | `Attack` `Guard` `Punch` `Kick` `Uppercut` `Roundhouse` `Slash` `Stab` `Lunge` `Smash` `GreatSlash` `Block` `Parry` `ShieldGuard` `ShieldBlock` `ShieldBash` `SpearGuard` `SpearThrust` `StaffStrike` `Duck` `Shove` `Tackle` `Hit` `HitHead` `HitGut` `Stagger` `Stumble` `StaggerSide` `Stunned` `Knockdown` `GetUp` `GetUpFront` `Die` `DrawSword` `SheatheSword` `DrawDagger` `SheatheDagger` `DrawBack` `SheatheBack` |
 | Ranged | `Cast` `ThrowSpear` `BlowDart` `WandCast` `Channel` `Summon` `Shoot` `AimPistol` `FirePistol` `AimRifle` `AimKneel` `AimProne` `DropProne` `RiseProne` `FireRifle` `FireKneel` `FireProne` `Rack` `Reload` `ReloadPistol` `DrawPistol` `HolsterPistol` |
+| View | `ViewIdle` `ViewRaise` `ViewLower` `ViewAim` `ViewUnaim` `ViewFire` `ViewFireAim` `ViewRack` `ViewRackAim` `ViewReload` `ViewReloadEmpty` `ViewShellIn` `ViewShell` `ViewShellOut` `ViewSprintIn` `ViewSprint` `ViewSprintOut` `ViewMelee` `ViewThrow` `ViewInject` `ViewPlant` (one's own hands, for [a camera at the eyes](#ones-own-arms)) |
 
 ```ts
 import { Flexoid, CLIP_INFO, CLIP_GROUPS } from 'flexoid';
@@ -1869,7 +1870,7 @@ What levels 1 to 3 give up: drawn lines and anything finer than their triangles;
 
 ### One's own arms
 
-What a player sees of themselves in a first-person game is a build of its own: `only: 'arms'` keeps the two arms as the outfit dresses them (sleeves, gloves, what is on the wrists), cut across the upper arm and closed there. It is one mesh on one 1024 px texture, at the density of a close-up (11,000 to 24,000 triangles; with `lod: 1` at most 8,000), and a whole character for everything else: the skeleton, the clips, `hold`, packs, workers and `clipsFrom` are the figure's.
+What a player sees of themselves in a first-person game is a build of its own: `only: 'arms'` keeps the two arms as the outfit dresses them (sleeves, gloves, what is on the wrists), cut across the upper arm and closed there. It is one mesh on one 1024 px texture, at the density of a close-up (11,000 to 24,000 triangles; with `lod: 1` at most 8,000), and a whole character for everything else: the skeleton, the clips, `hold`, packs and workers are the figure's.
 
 ```ts
 import { FirstPerson, Flexoid } from 'flexoid';
@@ -1878,12 +1879,39 @@ const arms = new Flexoid(config, { game: { only: 'arms' } });   // the same conf
 const view = new FirstPerson(arms);
 camera.add(view.object);
 scene.add(camera);                                              // a camera's children are drawn only where it is in the scene
-arms.hold(arms.prop('rifle'), 'R');
-arms.play('AimRifle');
+
+view.take(pack.make('carbine')!);                               // one of GUN_IDS, or null for empty hands
+view.play('ViewRaise');
 view.update(dt);                                                // every frame, in place of arms.update(dt)
 ```
 
-`FirstPerson` keeps the point between the character's eyes (`arms.eyePoint()`) on the camera, whatever clip plays. Sway, bob and recoil are the game's to put on `view.object`. The eyes are 10 to 60 cm from the hands: give the camera a near plane of 0.02 or less, or draw the view in a pass of its own over a cleared depth buffer, which also keeps the gun out of the walls.
+`FirstPerson` keeps the point between the character's eyes (`arms.eyePoint()`) on the camera, moves the parts of the gun as the clip has them (the bolt with the shot, the magazine in the hand that takes it out), and in the sights lays the gun's sight line on the middle of the picture. Sway, bob and recoil are the game's to put on `view.object`: the clips have none, and the figure under them stands still.
+
+| Clip | | Seconds |
+| --- | --- | --- |
+| `ViewIdle` | the gun ready at the hip; loops and does not move | |
+| `ViewRaise`, `ViewLower` | up from under the picture; down out of it (`holds`) | 0.45, 0.35 |
+| `ViewAim`, `ViewUnaim` | the eye behind the sights, and back; `ViewAim` holds there until something else plays | 0.22 |
+| `ViewFire`, `ViewFireAim` | one round: the trigger and the bolt, `launch` at 0. For a burst play it again at the gun's own rate | 0.2 |
+| `ViewRack`, `ViewRackAim` | the pump back (`reach` 0.21) and home (`stow` 0.4); on another gun, the handle that cocks it | 0.55 |
+| `ViewReload` | a round left: `reach` 0.42 the hand on the magazine, `take` 0.5 it is out, `release` 0.95 let go under the picture, `take` 1.05 a new one, `stow` 1.56 it is home | 2.1 |
+| `ViewReloadEmpty` | the same with the bolt back, then `reach` 1.98 the handle and `stow` 2.18 the bolt home | 2.75 |
+| `ViewShellIn`, `ViewShell`, `ViewShellOut` | the pump gun turned over, one cartridge a loop (`stow` 0.56), and back | 0.4, 0.76, 0.4 |
+| `ViewSprintIn`, `ViewSprint`, `ViewSprintOut` | the gun across the body on the run | 0.25, loop, 0.22 |
+| `ViewMelee` | the butt across the picture; a pistol with the fist (`strike` 0.24) | 0.7 |
+| `ViewThrow` | a grenade with the other hand, the gun low in its own: `take` 0.4, `reach` 0.72 the pin, `launch` 1.2 | 1.75 |
+| `ViewInject` | an injector to the left forearm (`reach` 0.78, `release` 1.4); the gun is out of sight, so lower it first | 2.1 |
+| `ViewPlant` | a charge pressed flat onto a door half a metre ahead (`VIEW_DOOR`): `reach` 0.8, `release` 1.02, `reach` 1.47 its switch; the gun is out of sight | 2.3 |
+
+The moments come through `arms.onMark` as any clip's do. A thing beside the gun is given with the clip, and handed back where it was let go:
+
+```ts
+view.onLeave = (thing, at, clip) => { … };                      // at: its matrix in the scene; throw it, or leave it on the door
+view.play('ViewThrow', { thing: pack.make('fraggrenade')! });
+view.empty = true;                                              // the last round is gone: the bolt stays back until ViewReloadEmpty
+```
+
+The `View` clips are baked for the gun in the hands (`arms.armed('carbine')`, which `take` calls), so the hand is on that gun's own fore-end and magazine; each is baked once for each gun, as it is first played. A left-hander has all of it the other way round: make the gun with `mirror`. The eyes are 10 to 60 cm from the hands: give the camera a near plane of 0.02 or less, or draw the view in a pass of its own over a cleared depth buffer, which also keeps the gun out of the walls. `workGun(gun, CLIP_INFO[name].works, t, grip)` does the moving parts alone, for a game that plays the clips through a mixer of its own.
 
 ### Changing a game build without a stall
 

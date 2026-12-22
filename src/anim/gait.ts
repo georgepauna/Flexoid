@@ -6,9 +6,9 @@ import type { SeatInfo } from './contact';
 import type { GesturePart } from './layer';
 import type { ClipCarry } from '../carry';
 import type { FaceTrack } from '../expression';
-import type { PropId } from '../props';
+import type { GunId, PropId } from '../props';
 
-export type ClipGroup = 'Basics' | 'Move' | 'Traverse' | 'Talk' | 'Feel' | 'Act' | 'Work' | 'Fight' | 'Ranged';
+export type ClipGroup = 'Basics' | 'Move' | 'Traverse' | 'Talk' | 'Feel' | 'Act' | 'Work' | 'Fight' | 'Ranged' | 'View';
 
 /** What a hand has hold of in a clip, for a game that puts the thing in it (see `Flexoid.hold`). */
 export interface HandUse {
@@ -103,6 +103,20 @@ export interface Workplace {
    * 0.6 ahead, on the cook's side of the middle; `ahead` puts it somewhere else.
    */
   fire?: number;
+  /** The `View` clips and those that aim: the gun they are played with (`carbine` as drawn), for the hands to be on its own fore-end and magazine and the eye behind its own sights. */
+  gun?: GunId;
+}
+
+/**
+ * What a part of the gun does while a clip plays (`PropDef.moves`, by name): `keys` how far of its way it is at each
+ * moment; `held` from when to when the other hand has it (a magazine on its way out, a new one in), and `gone` while it
+ * is nowhere to be seen. `workGun` does it to a gun.
+ */
+export interface GunWork {
+  part: string;
+  keys?: [t: number, k: number][];
+  held?: [from: number, to: number][];
+  gone?: [from: number, to: number][];
 }
 
 export interface ClipInfo {
@@ -165,6 +179,10 @@ export interface ClipInfo {
   fine?: boolean;
   /** On a baked clip: it was baked the other way round, left for right, as a left-hander does it. Hands, marks and carry are those of the mirrored clip. */
   mirrored?: boolean;
+  /** Its hands are on a gun with parts of its own (`GUN_IDS`), and it is baked for the one the character has (`Flexoid.armed`). */
+  armed?: true;
+  /** What the parts of the gun in its hands do meanwhile (`workGun`). */
+  works?: GunWork[];
   /** What the clip asks of the face while it plays: expressions, where the eyes go, a mouth at words (face.ts). `Expression.act` wears it. */
   face?: FaceTrack;
 }

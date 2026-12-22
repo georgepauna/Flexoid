@@ -5,7 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BearingName, BoneName, CarryId, Cast, CLIP_INFO, HandledKind, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , Workplace } from '../src';
 import { forest } from './forest';
-import { makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
+import { FirstPerson, makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
 import { clutter, furniture, KINDS, PROPS, SETS } from './props';
 
 const packs = new Map<number, PropPack>();
@@ -86,6 +86,9 @@ interface Cell {
   headAt?: number;
   /** Seen from between the figure's own eyes, as `FirstPerson` has it (with `game: { only: 'arms' }`): `yaw` and `pitch` are where they look (degrees to its left, down), `fov` the upright angle of view. */
   eyes?: boolean;
+  /** With `eyes`: the gun in its hands, worked as the clip works it (`FirstPerson`), seen by the camera that carries the view. `yaw` and `pitch` then say nothing. `thing`: what the clip handles beside it. */
+  gun?: PropId;
+  handles?: PropId;
   /** A thing of the library's by itself, no figure: its moving parts `at` so much of their way (0..1), `yaw` 0 from its front (+Z), `dist` in its own lengths (1.6). `through`: from its `eye` spot along its sight line instead. */
   lone?: { id: PropId; at?: Record<string, number>; pack?: 1 | 2 | 3 | 'near'; whole?: boolean; through?: boolean };
   /** Aim at a hand wherever the pose has put it, from this many hand lengths away (`handDist`, default 4), instead of `y` and `dist`; `yaw` and `pitch` are the figure's. */
@@ -497,7 +500,31 @@ for (const [i, cell] of spec.cells.entries()) {
     const eye = through && propSpots(id)!.eye;
     if (eye) cam.position.fromArray(eye), cam.lookAt(eye[0], eye[1], eye[2] + 1);
   }
-  if (cell.eyes) {
+  if (cell.eyes && (cell.gun || cell.handles)) {
+    const view = new FirstPerson(f), near = { lod: 0 as const, atlas: 1024, sharp: false };
+    const packed = (id: PropId) => new PropPack(propPackData([{ id, condition: 'pristine' }], near)).make(id)!;
+    if (cell.gun) view.take(packed(cell.gun));
+    view.play(cell.anim!, { fade: 0, ...(cell.handles ? { thing: packed(cell.handles) } : {}) });
+    view.onLeave = (thing, at) => {
+      at.decompose(thing.position, thing.quaternion, thing.scale);
+      scene.add(thing);
+    };
+    cam.near = 0.01;
+    cam.updateProjectionMatrix();
+    cam.position.set(0, 1.6, 0);
+    cam.rotation.set(0, Math.PI, 0);
+    cam.add(view.object);
+    scene.add(cam);
+    cam.updateMatrixWorld(true);
+    view.update(0);
+    // (step by step, for what is let go on the way to be let go where it was)
+    for (let t = 0; t < (cell.time ?? 0) - 1e-6; ) {
+      const dt = Math.min(1 / 30, (cell.time ?? 0) - t);
+      view.update(dt);
+      t += dt;
+    }
+    ground.visible = false;
+  } else if (cell.eyes) {
     const eye = f.eyePoint();
     cam.near = 0.01;
     cam.updateProjectionMatrix();

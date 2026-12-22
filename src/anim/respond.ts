@@ -175,6 +175,8 @@ const ROWS: Record<ClipName, Row[]> = {
   AimKneel: at(4, answer('HandsUp', 0.4), answer('Scared', 0.4), answer('Halt', 0.5)),
   Rack: at(4, answer('HandsUp', 0.4), answer('Scared', 0.4)),
   Reload: [], ReloadPistol: [], Channel: [],
+  // (one's own hands before one's own eyes: what others see of it is the whole figure's clip, and that has the answers)
+  ViewIdle: [], ViewRaise: [], ViewLower: [], ViewAim: [], ViewUnaim: [], ViewFire: [], ViewFireAim: [], ViewRack: [], ViewRackAim: [], ViewReload: [], ViewReloadEmpty: [], ViewShellIn: [], ViewShell: [], ViewShellOut: [], ViewSprintIn: [], ViewSprint: [], ViewSprintOut: [], ViewMelee: [], ViewThrow: [], ViewInject: [], ViewPlant: [],
 
   // from where the body keeps things, and back
   DrawSword: [], SheatheSword: [], DrawDagger: [], SheatheDagger: [], DrawPistol: [], HolsterPistol: [], DrawBack: [], SheatheBack: [], BeltTake: [], BeltPut: [], SlateTake: [], SlatePut: [],

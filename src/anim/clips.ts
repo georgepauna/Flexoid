@@ -19,6 +19,7 @@ import { MOVES } from './moves';
 import { SOCIAL } from './social';
 import { BASKET_BORNE, CHORES, CRATE_BORNE, deskAt, PAIL, SACK_BORNE, SACK_SHOULDER, SACK_STANDS, SACK_TIMES, SACK_TUGGED, WORKPLACES as PLACED } from './chores';
 import { COMBAT, track } from './combat';
+import { VIEW, VIEW_MARKS } from './view';
 import { flight, GRAVITY, LEG, settle } from './weight';
 import { HANDLE } from './handle';
 import { POCKETS } from './pockets';
@@ -31,7 +32,7 @@ import { clipFace, mirrorFace } from './face';
 import { eyeOf, mouthOf } from '../body/head';
 
 import type { ClipGroup } from './gait';
-export type { ClipInfo, ClipGroup, ClipMark, ClipPlace, HandUse, MarkKind, Workplace } from './gait';
+export type { ClipInfo, ClipGroup, ClipMark, ClipPlace, GunWork, HandUse, MarkKind, Workplace } from './gait';
 export { marksPassed } from './gait';
 export type { ClipContacts, SeatInfo } from './contact';
 
@@ -322,7 +323,7 @@ const BASICS: Record<string, ClipDef> = {
   },
 };
 
-const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...HANDLE, ...POCKETS };
+const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...HANDLE, ...POCKETS, ...VIEW };
 
 export type ClipName =
   | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'KneelBoth' | 'Squat' | 'SitKnees' | 'Faint' | 'Hide' | 'Wake' | 'SearchBody' | 'Cuff' | 'Cuffed' | 'Drag' | 'TieBoot' | 'KickBall' | 'Wash' | 'Sleep' | 'Lie' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'CheckWatch' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped' | 'AtEase' | 'Captive' | 'SitDown' | 'StandUp'
@@ -334,11 +335,14 @@ export type ClipName =
   | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Chisel' | 'Fish' | 'Gather' | 'Water' | 'Spray' | 'StrikeLight' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Spyglass' | 'ReadGauge' | 'Swig' | 'Prune' | 'CarryHung' | 'CarryCrook' | 'SetDownPail' | 'TakeUpPail' | 'CarryShoulder' | 'CarryArms' | 'ShoulderSack' | 'SetDownSack' | 'TugSack' | 'HoldTorch' | 'RaiseLantern' | 'Umbrella' | 'Strum' | 'WandCast' | 'Knock' | 'PressButton' | 'Swipe' | 'PullLever' | 'WarmHands' | 'Pray' | 'TellBeads' | 'Shout' | 'Whisper' | 'Count' | 'Curtsy' | 'Whistle' | 'Attention' | 'Sneeze' | 'Cough' | 'Examine' | 'Inject' | 'BowDeep' | 'HandOnHeart' | 'FistSalute' | 'CountFingers' | 'Peek' | 'OpenDoor' | 'Binoculars' | 'ReadCompass' | 'Text' | 'Hoe' | 'Mow' | 'Saw' | 'Paddle' | 'Reap'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'GreatSlash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck' | 'Tackle' | 'ShieldGuard' | 'ShieldBlock' | 'ShieldBash' | 'Lunge' | 'SpearThrust' | 'SpearGuard' | 'StaffStrike'
   | 'Cast' | 'ThrowSpear' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'AimKneel' | 'AimProne' | 'FireRifle' | 'FireKneel' | 'FireProne' | 'DropProne' | 'RiseProne' | 'Rack' | 'Reload' | 'ReloadPistol' | 'Channel' | 'Summon'
+  | 'ViewIdle' | 'ViewRaise' | 'ViewLower' | 'ViewAim' | 'ViewUnaim' | 'ViewFire' | 'ViewFireAim' | 'ViewRack' | 'ViewRackAim' | 'ViewReload' | 'ViewReloadEmpty' | 'ViewShellIn' | 'ViewShell' | 'ViewShellOut' | 'ViewSprintIn' | 'ViewSprint' | 'ViewSprintOut' | 'ViewMelee' | 'ViewThrow' | 'ViewInject' | 'ViewPlant'
   | 'DrawSword' | 'SheatheSword' | 'DrawDagger' | 'SheatheDagger' | 'DrawPistol' | 'HolsterPistol' | 'DrawBack' | 'SheatheBack' | 'BeltTake' | 'BeltPut'
   | 'HoldItem' | 'PocketTake' | 'PocketPut' | 'BackPocketTake' | 'BackPocketPut' | 'BreastPocketTake' | 'BreastPocketPut' | 'CoatPocketTake' | 'CoatPocketPut'
   | 'PouchTake' | 'PouchPut' | 'BagTake' | 'BagPut' | 'PackTake' | 'PackPut' | 'SlateTake' | 'SlatePut';
 
 export const CLIP_INFO = DEFS as Record<ClipName, ClipInfo>;
+/** The clips that are baked for the gun a character has (`ClipInfo.armed`). */
+export const ARMED = (Object.keys(DEFS) as ClipName[]).filter((name) => DEFS[name].armed);
 
 const handle = (thing: string): HandUse => ({ thing, grip: 'handle' });
 const item = (thing: string, from?: number, to?: number): HandUse => ({ thing, grip: 'item', ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}) });
@@ -404,6 +408,11 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   FireKneel: { R: of('rifle', handle('long gun, by its grip: on one knee'), 'huntingrifle', 'sniperrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle', ...LONG_GUNS), L: second('long gun, under its fore-end') },
   FireRifle: { R: of('rifle', handle('long gun, by its grip'), 'huntingrifle', 'sniperrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle', ...LONG_GUNS), L: second('long gun, under its fore-end') },
   Rack: { R: of('shotgun', handle('pump gun, by its grip, at the aim'), 'pumpgun'), L: second('the slide under the barrel: hauled back 9 cm and shoved home') },
+  // what one sees of one's own hands (view.ts): the gun is the one the character was told (`Flexoid.armed`)
+  ...Object.fromEntries((Object.keys(VIEW) as ClipName[]).map((n) => [n, { R: of('carbine', handle('gun, by its grip'), ...LONG_GUNS.slice(1), 'sidearm'), L: handle('gun, by its fore-end: and what the clip has that hand take, a magazine, a shell') }])),
+  ViewThrow: { R: of('carbine', handle('gun, by its grip'), ...LONG_GUNS.slice(1), 'sidearm'), L: { ...of('fraggrenade', handle('grenade'), 'smokegrenade', 'flashgrenade'), from: 0.4, to: 1.2 } },
+  ViewInject: { R: of('injector', handle('injector')), L: handle('nothing: the arm it goes into') },
+  ViewPlant: { R: { ...of('breachcharge', handle('breaching charge, by the handle on its back')), to: 1.02 }, L: handle('the edge of the charge, and its switch') },
   ReloadPistol: { R: of('pistol', handle('pistol, drawn back before the chest with its muzzle up'), 'blaster', 'raygun', 'stungun', 'sidearm'), L: second('the pistol, and the magazine or the cell that goes up into its grip') },
   Reload: { R: of('rifle', handle('long gun, by its grip'), 'blastrifle', 'smg', 'carbine', 'compactsmg', 'lmg', 'marksman'), L: second('long gun, and the magazine that goes into it') },
   Shoot: { L: of('bow', handle('bow, by its grip: upright, its string toward the other hand and drawn by it (`ClipProp.strung`), the arrow the bow\'s own'), 'longbow'), R: item('the string, hooked by the fingers under the arrow, from the nocking to the loose', 0.5, 1.65) },
@@ -742,6 +751,7 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   ReloadPistol: [reachL(0.45), releaseL(0.95)], // a hand to the belt for the magazine, and the magazine home
   Reload: [reachL(0.45), releaseL(0.85)], // a hand to the belt for the magazine, and the magazine home
 };
+for (const [name, marks] of Object.entries(VIEW_MARKS)) DEFS[name].marks = marks;
 for (const [name, marks] of Object.entries(MARKS)) DEFS[name].marks = marks.flat().sort((a, b) => a.t - b.t);
 
 /** What the seated clips sit on. Where that is depends on the body: `bakeClip` works it out for each (`clip.userData.contacts`). */
@@ -779,7 +789,7 @@ for (const [name, part] of GESTURES) DEFS[name].gesture = part;
 for (const name of Object.keys(DEFS)) DEFS[name].face = clipFace(name as ClipName, DEFS[name]);
 
 /** The groups the clips are sorted into, in display order. */
-export const CLIP_GROUPS: ClipGroup[] = ['Basics', 'Move', 'Traverse', 'Talk', 'Feel', 'Act', 'Work', 'Fight', 'Ranged'];
+export const CLIP_GROUPS: ClipGroup[] = ['Basics', 'Move', 'Traverse', 'Talk', 'Feel', 'Act', 'Work', 'Fight', 'Ranged', 'View'];
 
 const FPS = 30;
 const CAPE = ['Cape1', 'Cape2', 'Cape3', 'Cape4'] as const;
@@ -1186,6 +1196,7 @@ export function actingHand(name: ClipName, rig: Rig): Hand | null {
     const pose = new Pose(), solver = new Solver(rig, true, null), q = new Quaternion();
     pose.manner = mannerOf(rig.params);
     pose.size = rig.K;
+    pose.eyeX = eyeOf(rig).x;
     const wrists = (of: ClipDef, t: number) => {
       pose.reset();
       of.fn(pose, t, t / of.duration);
@@ -1231,6 +1242,7 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
   const pose = new Pose();
   pose.manner = mannerOf(rig.params);
   pose.size = rig.K;
+  pose.eyeX = eyeOf(rig).x;
   if (work) pose.work = work;
   pose.lens = mirror ? [beforeEye[1], beforeEye[0]] : beforeEye;
   const n = Math.max(2, Math.round(def.duration * FPS * (def.fine ? 2 : 1)) + 1);

@@ -44,8 +44,8 @@ export { BLOWPIPE } from './ranged';
 export { CAMERA, MICROPHONE } from './tech';
 export { arrow, BOW } from './ranged';
 export { CRATE } from './loads';
-export { GUNS, GUN_IDS } from './guns';
-export type { Gun } from './guns';
+export { GUNS, GUN_IDS } from './gundata';
+export type { Gun } from './gundata';
 
 export const PROP_IDS = [...DEFS.keys()];
 

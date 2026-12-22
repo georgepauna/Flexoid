@@ -4,6 +4,7 @@ import { addGeometry, Sink, sweep } from '../core/builder';
 import { DEG, TAU } from '../core/math';
 import { box, cyl, lathe, xf } from '../core/prims';
 import { filed } from '../parts/worlds';
+import { CHARGE_FACE, GUNS, V, Y } from './gundata';
 import { circle, EDGE, FLAT, GunId, PropDef, PropDraw, PropMove, reg } from './base';
 
 /**
@@ -24,52 +25,6 @@ import { circle, EDGE, FLAT, GunId, PropDef, PropDraw, PropMove, reg } from './b
  *   eye, look           the eye behind the sights, and the way it looks through them (a direction): the sight line
  *   butt                the middle of the butt plate
  */
-type V = [number, number, number];
-export interface Gun {
-  long: boolean;
-  muzzle: V;
-  port: V;
-  magazine: V;
-  well: V;
-  out: V;
-  fore: V;
-  handle: V;
-  eye: V;
-  butt: V;
-  moves: Record<string, PropMove>;
-}
-const Y = 0.07;
-const trigger = (z = 0.07, y = 0.034): PropMove => ({ about: 'the trigger, pulled', at: [0, y, z], turn: [22, 0, 0] });
-const bolt = (z: number, back: number, y = Y): PropMove => ({ about: 'the bolt behind the ejection port, back', at: [0, y, z], slide: [0, 0, -back] });
-const magazine = (at: V, out: V, about = 'the magazine, down out of its well'): PropMove => ({ about, at, slide: [out[0] * 0.2, out[1] * 0.2, out[2] * 0.2] });
-
-export const GUNS: Record<GunId, Gun> = {
-  carbine: {
-    long: true, muzzle: [0, Y, 0.62], port: [-0.021, Y + 0.004, 0.115], magazine: [0, -0.075, 0.176], well: [0, 0.01, 0.15], out: [0, -0.985, 0.17], fore: [0, 0.04, 0.35], handle: [0, 0.098, -0.06], eye: [0, 0.146, -0.11], butt: [0, 0.05, -0.3],
-    moves: { magazine: magazine([0, -0.05, 0.165], [0, -0.985, 0.17]), bolt: bolt(0.115, 0.07), handle: { about: 'the charging handle over the stock, back', at: [0, 0.098, -0.055], slide: [0, 0, -0.07] }, trigger: trigger() },
-  },
-  compactsmg: {
-    long: true, muzzle: [0, Y, 0.43], port: [-0.021, Y + 0.004, 0.12], magazine: [0, -0.1, 0.165], well: [0, 0, 0.165], out: [0, -1, 0], fore: [0, 0.036, 0.3], handle: [0.036, 0.098, 0.25], eye: [0, 0.146, -0.11], butt: [0, 0.055, -0.27],
-    moves: { magazine: magazine([0, -0.07, 0.165], [0, -1, 0]), bolt: bolt(0.12, 0.06), handle: { about: 'the cocking knob on the left over the fore-end, back', at: [0.02, 0.098, 0.25], slide: [0, 0, -0.07] }, trigger: trigger() },
-  },
-  lmg: {
-    long: true, muzzle: [0, Y + 0.004, 0.78], port: [-0.026, 0.05, 0.13], magazine: [0.01, -0.07, 0.17], well: [0, 0.012, 0.17], out: [0.1, -0.995, 0], fore: [0, 0.036, 0.38], handle: [-0.05, 0.062, 0.2], eye: [0, 0.166, -0.11], butt: [0, 0.05, -0.33],
-    moves: { magazine: magazine([0.01, -0.05, 0.17], [0.1, -0.995, 0], 'the box of the belt, down off the gun'), bolt: bolt(0.13, 0.07, 0.05), handle: { about: 'the cocking handle on the right, back', at: [-0.036, 0.062, 0.2], slide: [0, 0, -0.1] }, trigger: trigger() },
-  },
-  pumpgun: {
-    long: true, muzzle: [0, Y + 0.004, 0.72], port: [-0.021, Y + 0.002, 0.11], magazine: [0, 0.018, 0.13], well: [0, 0.03, 0.14], out: [0, -0.7, -0.71], fore: [0, 0.036, 0.36], handle: [0, 0.036, 0.36], eye: [0, 0.118, -0.12], butt: [0, 0.03, -0.32],
-    moves: { bolt: bolt(0.11, 0.08), handle: { about: 'the pump, back along the tube', at: [0, 0.04, 0.36], slide: [0, 0, -0.09] }, trigger: trigger(), shell: { about: 'one cartridge at the loading gate, up into the tube', at: [0, 0.018, 0.13], slide: [0, 0.018, 0.07], loose: true } },
-  },
-  marksman: {
-    long: true, muzzle: [0, Y, 0.78], port: [-0.022, Y + 0.004, 0.125], magazine: [0, -0.06, 0.17], well: [0, 0.006, 0.165], out: [0, -0.995, 0.1], fore: [0, 0.038, 0.38], handle: [0, 0.098, -0.05], eye: [0, 0.148, -0.11], butt: [0, 0.045, -0.33],
-    moves: { magazine: magazine([0, -0.04, 0.168], [0, -0.995, 0.1]), bolt: bolt(0.125, 0.08), handle: { about: 'the charging handle over the stock, back', at: [0, 0.098, -0.045], slide: [0, 0, -0.08] }, trigger: trigger() },
-  },
-  sidearm: {
-    long: false, muzzle: [0, 0.062, 0.166], port: [-0.013, 0.07, 0.07], magazine: [0, -0.068, -0.016], well: [0, -0.062, -0.015], out: [0, -0.978, -0.208], fore: [0, -0.012, 0.03], handle: [0, 0.068, -0.02], eye: [0, 0.0865, -0.34], butt: [0, -0.06, -0.02],
-    moves: { magazine: magazine([0, -0.066, -0.016], [0, -0.978, -0.208], 'the magazine, down out of the grip'), bolt: { about: 'the slide, back over the fist', at: [0, 0.064, 0.058], slide: [0, 0, -0.036] }, trigger: trigger(0.05, 0.032) },
-  },
-};
-export const GUN_IDS = Object.keys(GUNS) as GunId[];
 const points = (id: GunId) => () => {
   const g = GUNS[id];
   return { muzzle: g.muzzle, port: g.port, throw: [-0.86, 0.48, -0.17] as V, magazine: g.magazine, well: g.well, out: g.out, fore: g.fore, forward: (g.long ? [0, 0, 1] : [0, 1, 0]) as V, handle: g.handle, eye: g.eye, look: [0, 0, 1] as V, butt: g.butt };
@@ -282,7 +237,7 @@ gun({
 gun({
   id: 'lmg',
   label: 'Light machine gun',
-  about: 'A belt-fed light machine gun of today: a deep receiver under a hinged cover, the belt in a box hung under it, a heavy barrel with a carrying handle, a folded bipod, an open dot sight. The box, the bolt, the cocking handle on the right and the trigger move. `AimRifle`, the `View` clips.',
+  about: 'A belt-fed light machine gun of today: a deep receiver under a hinged cover, the belt in a box hung under it, a heavy barrel with a carrying handle, a folded bipod, an open dot sight. The box, the bolt, the cocking handle on the left and the trigger move. `AimRifle`, the `View` clips.',
   ...LONG,
   channels: { ...CHANNELS, mag: { label: 'Belt box', color: '#5a6048', kind: 'plastic' as const }, ...DOT },
   moves: GUNS.lmg.moves,
@@ -313,20 +268,20 @@ gun({
       box(m('grip'), xf([s * 0.028, 0.023, 0.432]), [0.012, 0.012, 0.02], sk);
     }
     brake(d, 0.0165, 0.725, 0.78, Y + 0.004);
-    // the box, its lid and its ribs, and the end of the belt going up into the feed on the left
+    // the box, its lid and its ribs, and the end of the belt going up into the feed on the right
     const b = d.part('magazine')('mag'), br = d.part('magazine')('brass');
-    block(b, sk, [[0.105, 0], [0.235, 0], [0.238, -0.095], [0.225, -0.108], [0.115, -0.108], [0.102, -0.095]], 0.072, { x: 0.01, bevel: 0.004 });
-    block(b, sk, rect(0.1, 0.24, -0.004, 0.006), 0.076, { x: 0.01 });
-    for (const s of [-1, 1]) for (const z of [0.135, 0.17, 0.205]) block(b, sk, rect(z - 0.007, z + 0.007, -0.092, -0.016), 0.004, { x: 0.01 + s * 0.037 });
+    block(b, sk, [[0.105, 0], [0.235, 0], [0.238, -0.095], [0.225, -0.108], [0.115, -0.108], [0.102, -0.095]], 0.072, { x: -0.01, bevel: 0.004 });
+    block(b, sk, rect(0.1, 0.24, -0.004, 0.006), 0.076, { x: -0.01 });
+    for (const s of [-1, 1]) for (const z of [0.135, 0.17, 0.205]) block(b, sk, rect(z - 0.007, z + 0.007, -0.092, -0.016), 0.004, { x: -0.01 + s * 0.037 });
     for (let i = 0; i < 5; i++) {
-      const a = i / 4, x = 0.05 - 0.028 * a * a, y = 0.004 + 0.074 * a;
+      const a = i / 4, x = -0.05 + 0.028 * a * a, y = 0.004 + 0.074 * a;
       bar(br, sk, 0.0055, 0.135, 0.185, y, { x, segs: 8 });
       bar(br, sk, 0.0035, 0.185, 0.2, y, { x, r1: 0.0012, segs: 8 });
-      box(d.part('magazine')('trim'), xf([x + 0.001, y, 0.15]), [0.011, 0.013, 0.007], sk);
+      box(d.part('magazine')('trim'), xf([x - 0.001, y, 0.15]), [0.011, 0.013, 0.007], sk);
     }
     const h = d.part('handle')('trim');
-    box(h, xf([-0.026, 0.062, 0.2]), [0.012, 0.01, 0.026], sk);
-    cyl(h, xf([-0.043, 0.062, 0.2], [0, 0, 90 * DEG]), 0.0065, 0.0055, 0.026, sk, 10);
+    box(h, xf([0.026, 0.068, 0.235]), [0.012, 0.01, 0.026], sk);
+    cyl(h, xf([0.043, 0.068, 0.235], [0, 0, 90 * DEG]), 0.0065, 0.0055, 0.026, sk, 10);
     dot(d, 0.03, 0.166, 0.119);
     // a solid stock, hollowed under
     block(m('frame'), sk, [[-0.075, 0.088], [-0.32, 0.094], [-0.32, -0.032], [-0.29, -0.034], [-0.235, 0.02], [-0.12, 0.034], [-0.075, 0.032]], 0.038, { bevel: 0.004 });
@@ -554,8 +509,6 @@ gun({
   spots: thrown(-0.073, 0.066),
 });
 
-/** Where the face of a breaching charge is from the fist on its handle: against the door. */
-export const CHARGE = { face: 0.072 };
 gun({
   id: 'breachcharge',
   label: 'Breaching charge',
@@ -567,7 +520,7 @@ gun({
   thick: 0.026,
   moves: { switch: { about: 'the switch on the box, thrown', at: [-0.008, 0.08, 0.02], turn: [-50, 0, 0] } },
   build(d) {
-    const { m, sk, worn } = d, F = CHARGE.face;
+    const { m, sk, worn } = d, F = CHARGE_FACE;
     block(m('main'), sk, [[-0.1, -0.13], [0.1, -0.13], [0.11, -0.12], [0.11, 0.12], [0.1, 0.13], [-0.1, 0.13], [-0.11, 0.12], [-0.11, -0.12]], 0.012, { m: FLAT.clone().premultiply(xf([0, 0, F - 0.008])), bevel: 0.002 });
     box(m('block'), xf([0, 0, F - 0.001]), [0.2, 0.24, 0.002], sk);
     for (const s of [-1, 1]) {
@@ -584,5 +537,5 @@ gun({
     cyl(sw('trim'), xf([-0.008, 0.088, F - 0.055], [70 * DEG, 0, 0]), 0.0028, 0.0035, 0.02, sk, 8);
     for (const s of [-1, 1]) if (worn < 3 || s > 0) sweep(m('wire'), [new Vector3(s * 0.024, 0.075, F - 0.046), new Vector3(s * 0.04, 0.066, F - 0.058), new Vector3(s * 0.055, 0.03, F - 0.052), new Vector3(s * 0.066, 0.012, F - 0.043)], () => [0.0022, 0.0022], sk, { cols: 6, caps: true });
   },
-  spots: () => ({ face: [0, 0, CHARGE.face] as V, foot: [0, -0.13, CHARGE.face - 0.03] as V, up: [0, 1, 0] as V, lamp: [0.016, 0.099, CHARGE.face - 0.05] as V, switch: [-0.008, 0.094, CHARGE.face - 0.06] as V }),
+  spots: () => ({ face: [0, 0, CHARGE_FACE] as V, foot: [0, -0.13, CHARGE_FACE - 0.03] as V, up: [0, 1, 0] as V, lamp: [0.016, 0.099, CHARGE_FACE - 0.05] as V, switch: [-0.008, 0.094, CHARGE_FACE - 0.06] as V }),
 });

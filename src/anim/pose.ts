@@ -209,6 +209,8 @@ export class Pose {
   manner: Manner = NO_MANNER;
   /** How big the body is against the 1.75 m that lengths are given for (the rig's `K`), for a clip done at a thing that has its own size: set once by whoever bakes, and left alone by `reset`. */
   size = 1;
+  /** How far each eye is from the middle (reference metres, `eyeOf`), for a clip that has things before both of them: set once by whoever bakes. */
+  eyeX = 0;
   /** What the clip is done at, where the character was told (`Flexoid.workAt`): set once by whoever bakes, and left alone by `reset`. */
   work: Workplace = {};
   /**

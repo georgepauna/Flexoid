@@ -6,7 +6,7 @@ A first-person shooter asked for five things. This page says for each what was b
 |---|---|---|
 | 1 | First-person arms | done |
 | 2 | Guns that work, grenades, a breaching charge | done |
-| 3 | First-person clips | not yet |
+| 3 | First-person clips | done |
 | 4 | Third-person clips and layers | not yet |
 | 5 | Downed and revived | not yet |
 
@@ -48,3 +48,25 @@ propSpots('carbine');              // muzzle, port, throw, magazine, well, out, 
 - **Colours**: every channel can be given in the pack (`{ id: 'carbine', colors: { main: '#…' } }`). `condition: 'pristine'` takes off the rust that `worn`, the default, puts on metal.
 - **Checked.** By test: each part moves alone and comes home, one material a channel, the muzzle is the foremost point and clear, nothing stands in the sight line, a hand's spots are on what they name; the same out of a pack, both ways round. By eye: each gun from three sides, through its sights, with its parts moved, near and whole, and in the Operator's hands in `AimRifle` and `AimPistol`.
 - **Weak, or not checked.** The telescopic sight is a real tube with a cross and does not magnify; it shows a circle about 11 degrees across from its `eye`, so a game that zooms wants a picture of its own there. The dot of the open sights is a disc of 1.1 mm: at 1080p it is a red dot with an ink ring round it, at 360p the ink covers it. A glow is only a colour in a pack without `sharp`. Not seen in a game's night light, nor on a handheld. The spent case is not a prop; `port` and `throw` say where one would go. The lmg has no cover that opens.
+
+## 3. First-person clips
+
+Commit: "One's own hands at work: 21 clips for a camera at the eyes, and the gun's parts with them".
+
+The table of clips with their moments is in the README ("One's own arms"). The calls:
+
+```ts
+view.take(gun);                       // a gun out of a pack or from arms.prop(id); null for none. Returns the one before
+view.play('ViewReload');              // returns the AnimationAction; fades in over 0.08 s
+view.play('ViewThrow', { thing });    // thing: the grenade, the injector, the charge
+view.onLeave = (thing, at, clip) => …;
+view.empty = true;                    // after the last round
+arms.onMark = (mark, clip) => …;      // the moments, as for any clip
+view.update(dt);
+```
+
+- **A usual round of them**: `ViewRaise` → `ViewIdle` → `ViewAim` (stays) → `ViewFireAim` for each round → `ViewUnaim` → `ViewIdle`. After a clip that ends at the hip play `ViewIdle`; after `ViewFireAim` play `ViewAim` with `{ at: 0.22 }`, or let the last frame of `ViewFireAim` stand: it is the same pose.
+- **Sights**: exact. Whatever the arms leave (0.1 mm on the bodies tried) `FirstPerson` takes off, within a rounding error of the camera's axis, for all six guns on bodies of 1.6 and 1.95 m.
+- **Cost**: nothing beyond the arms and the gun. A clip is baked the first time it is played with a gun, 10 to 40 ms each on a desktop, so play each once behind a loading screen, or `arms.getClip(name)` for each after `view.take(gun)`. All 21 are kept for every gun played.
+- **Checked.** By test: every clip finite for every gun; the sight line; the other hand within 2 cm of its place on every gun (3.5 cm in the pistol's blow); the magazine leaves and comes home with no jump and is gone only while it is out of the picture; what is thrown or stuck is handed over in the picture and the charge flat on its door; nothing but the arms moves; a left-hander. `limits.ts` prints within. By eye, as the Operator: every clip on one gun or more, and `ViewIdle`, `ViewFireAim` and `ViewSprint` on all six.
+- **Weak, or not checked.** Between two clips the hands cross-fade as joints do, so for 0.08 s the other hand can stand a centimetre off the gun; use the `In` and `Out` clips where there is one. A body under about 1.55 m was not tried: its arms are short for a gun that is not. `ViewThrow` draws the pin while the fist hides most of it. In `ViewReload` the hand is out of the picture for half a second. The bolt of the lmg goes to and fro as the others' do, though such a gun fires from an open bolt. The finger on the trigger bends with the clip and is not solved onto it.

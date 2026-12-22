@@ -22,11 +22,11 @@ import { celled } from './cel';
 import { bareNails, makeMaterial, weathered } from './materials';
 import { shadeFrom, shadeOcclusion } from './core/occlusion';
 import { skyShade } from './core/sky';
-import { actingHand, bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipMark, ClipName, hangs, isHanded, itemHand, marksPassed, mouthHand, placesOf, swings, Workplace } from './anim/clips';
+import { actingHand, ARMED, bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipMark, ClipName, hangs, isHanded, itemHand, marksPassed, mouthHand, placesOf, swings, Workplace } from './anim/clips';
 import { gestureBones, GestureOptions, Gestures, halvesOf } from './anim/layer';
 import { ClipSource, fitClip, Stance, stanceOf } from './anim/fit';
 import { closedHand, Fist, HANG_CANT, fistOn, Girth, girthIn, girthOf, GRIP_NAMES, gripFrame, Hand, HandGrip, handSize, hangPlumb, HoldOptions, levelBar, Levelled, pinchedHand, plumb, undoLevel } from './hold';
-import { getProp, makeProp, PropId, propFingers, propSpots } from './props';
+import { getProp, GunId, makeProp, PropId, propFingers, propSpots } from './props';
 import { graspsFor, Grip, gripOn } from './handling';
 import { clamp, smoothstep } from './core/math';
 import { Carry, CARRY_NAMES, CarryId, CarryInfo, ClipCarried, ClipCarry, HUNG, Kept, KeptData, mirrorBone, mirrorCarry, mirrorKept, mirrorUse, nearHand, SLEEVED } from './carry';
@@ -740,6 +740,23 @@ export class Flexoid {
     this.rebake();
     return this;
   }
+  /**
+   * The gun this character has, for the clips that put its hands on one (`CLIP_INFO[name].armed`: the `View` clips and
+   * those of a gun held on its target): baked for that gun's own fore-end, magazine and sights. As `workAt(name, { gun })`
+   * for each of them. A clip is baked once for each gun it is played with and kept. `null`: as drawn, for the carbine.
+   */
+  armed(gun: GunId | null): this {
+    let changed = false;
+    for (const name of ARMED) {
+      const had = this.work[name], { gun: _was, ...rest } = had ?? {}, now = { ...rest, ...(gun ? { gun } : {}) };
+      if ((had?.gun ?? null) === gun) continue;
+      changed = true;
+      if (Object.keys(now).length) this.work[name] = now;
+      else delete this.work[name];
+    }
+    if (changed) this.rebake();
+    return this;
+  }
   /** What the character was told a clip is done at (`workAt`), or null. */
   workOf(name: ClipName): Workplace | null {
     return this.work[name] ?? null;
@@ -942,6 +959,10 @@ export class Flexoid {
   }
 
   /** The clip the whole body plays (a one-shot that has run out is still it, held at its end). */
+  /** Seconds into what is `playing` (0 where nothing is). */
+  get playTime(): number {
+    return this.action?.time ?? 0;
+  }
   get playing(): ClipName | null {
     return this.current?.name ?? null;
   }
