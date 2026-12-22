@@ -65,6 +65,7 @@
   ],
   "sideEffects": [
     "./src/parts/*.ts",
+    "./src/props/*.ts",
     "./src/node.ts",
     "./src/worker.ts",
     "./dist/*.js"

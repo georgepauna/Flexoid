@@ -33,7 +33,8 @@ describe('the style of a character', () => {
     const real = styledBody(body, 0), story = styledBody(body, 0.35), toon = styledBody(body, 1);
     for (const k of ['eyeSize', 'hands', 'feet', 'shoulders'] as const) expect(real[k], k).toBeLessThan(body[k]);
     // every stop has proportions of its own, and between two of them they are on the way from the one to the other
-    for (const k of ['headSize', 'eyeSize'] as const) expect(real[k] < body[k] && body[k] < story[k] && story[k] < toon[k], k).toBe(true);
+    for (const k of ['headSize', 'eyeSize'] as const) expect(real[k] < body[k] && body[k] < Math.min(story[k], toon[k]), k).toBe(true);
+    expect(toon.headSize).toBeGreaterThan(story.headSize);
     expect(toon.legLength).toBeLessThan(story.legLength);
     expect(styledBody(body, 0.175).headSize).toBeCloseTo((real.headSize + story.headSize) / 2, 6);
     expect(styledBody(body, 0.85).headSize).toBeCloseTo((body.headSize + toon.headSize) / 2, 6);

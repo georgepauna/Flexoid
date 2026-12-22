@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AnimationMixer, Box3, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
 import '../src/node';
@@ -595,6 +596,12 @@ describe('things in hands', () => {
     const thin = fingerBones('R').map((b) => f.getBone(b).quaternion.clone());
     f.hold(stick, 'R', { thick: 0.06 });
     expect(fingerBones('R').some((b, i) => f.getBone(b).quaternion.angleTo(thin[i]) > 0.3)).toBe(true);
+  });
+
+  it('keeps the files that register things by being imported, whatever a bundler makes of them', () => {
+    // (twenty-eight things were gone from every built page while `src/props` was not on this list, and in no test)
+    const { sideEffects } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { sideEffects: string[] };
+    for (const dir of ['parts', 'props']) expect(sideEffects, dir).toContain(`./src/${dir}/*.ts`);
   });
 
   it('makes the things the work clips were drawn with, for the hand that has them', () => {
