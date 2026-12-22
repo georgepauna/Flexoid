@@ -318,8 +318,8 @@ describe('game build', () => {
   });
 
   it('has four levels, each a ready set of options that can still be given one by one', () => {
-    expect(gameSettings({})).toEqual({ lod: 1, triangles: 8000, tolerance: Infinity, atlas: 1024, bones: 'all', detail: 0.5, lines: false, sharp: false, face: false, thing: 400, smallest: 0.004 });
-    expect(gameSettings({ lod: 0 }, 0.8)).toEqual({ lod: 0, triangles: 0, tolerance: 0.0002, atlas: 2048, bones: 'all', detail: 0.8, lines: 'ink', sharp: true, face: false, thing: 0, smallest: 0 });
+    expect(gameSettings({})).toEqual({ lod: 1, triangles: 8000, tolerance: Infinity, atlas: 1024, bones: 'all', detail: 0.5, lines: false, sharp: false, face: false, thing: 400, smallest: 0.004, hatch: 1, oneSurface: {}, channels: false });
+    expect(gameSettings({ lod: 0 }, 0.8)).toEqual({ lod: 0, triangles: 0, tolerance: 0.0002, atlas: 2048, bones: 'all', detail: 0.8, lines: 'ink', sharp: true, face: false, thing: 0, smallest: 0, hatch: 1, oneSurface: {}, channels: false });
     expect([2, 3].map((lod) => gameSettings({ lod: lod as 2 }).thing)).toEqual([250, 120]);
     expect([2, 3].map((lod) => gameSettings({ lod: lod as 2 }).smallest)).toEqual([0.012, 0.03]);
     expect(gameSettings({ lod: 2, thing: 90 }).thing).toBe(90);
@@ -441,7 +441,7 @@ describe('game build', () => {
       expect(sword.children.map((c) => c.name), what).toEqual(['thing_sword']);
       const thing = sword.children[0] as Mesh;
       expect(thing, what).not.toBeInstanceOf(SkinnedMesh);
-      expect(thing.material, `${what}: drawn with the figure's picture`).toBe(figure.material);
+      expect((thing.material as MeshStandardMaterial).map, `${what}: drawn with the figure's picture`).toBe((figure.material as MeshStandardMaterial).map);
       const n = thing.geometry.index!.count / 3;
       expect(n, what).toBeLessThanOrEqual(set.thing);
       expect(n, what).toBeGreaterThan(set.thing * 0.9);
@@ -489,7 +489,7 @@ describe('game build', () => {
     const thing = far.thing('backR')!.children[0] as Mesh;
     expect(thing.name).toBe('thing_sword');
     expect(thing.geometry.index!.count / 3).toBe(far.stats().game!.things);
-    expect(thing.material).toBe(far.getMeshes('game' as any)[0].material);
+    expect((thing.material as MeshStandardMaterial).map).toBe((far.getMeshes('game' as any)[0].material as MeshStandardMaterial).map);
     for (const f of [whole, full, far]) f.dispose();
   });
 
