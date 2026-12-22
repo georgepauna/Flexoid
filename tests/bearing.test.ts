@@ -134,7 +134,8 @@ describe('body language', () => {
     expect(f.bearing.shown.nod).toBeCloseTo(BEARINGS.slump.nod, 1);
     // the turn taken off, the slump is as it was; the slump taken off, the clip
     for (let i = 0; i < 30; i++) frame(0);
-    expect(Math.abs(ahead(f).x)).toBeLessThan(0.08);
+    // (as the clip has it: somebody idle looks about)
+    expect(Math.abs(ahead(f).x - ahead(plain).x)).toBeLessThan(0.08);
     f.bearing.as = null;
     for (let i = 0; i < 150; i++) frame(0);
     expect(apart(turns(f), turns(plain))).toBeLessThan(1e-3);

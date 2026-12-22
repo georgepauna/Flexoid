@@ -259,7 +259,7 @@ export class Carrier {
     const up = this.stage === 'held' ? 1 : ease((t - LIFTS) / 0.7), near_ = this.stage === 'held' ? 1 : ease((t - LIFTS - 0.3) / 0.4);
     // the hands come to its sides from outside it, and close on it
     const on = this.stage === 'held' ? 1 : ease((t - 0.06) / 0.22), wide = this.stage === 'held' ? 0 : (1 - ease((t - 0.3) / 0.28)) * 0.09 * K;
-    leanTrunk(f, root, (3 + 11 * this.load) * up + this.lean, 0);
+    leanTrunk(f, root, (3 + 12 * this.load) * up + this.lean, 0);
     f.getBone('Hips').updateWorldMatrix(true, true);
     // against the belly, its bottom at the hips; a thing that is hugged sits higher, against the chest, and no lower than the thighs let it
     const hug = this.way === 'hug', size = this.size, R = f.rig.params;

@@ -381,6 +381,14 @@ export class Ragdoll {
       P[end].at.x += (up.x / flat) * TOPPLE * s * STEP * STEP;
       P[end].at.z += (up.z / flat) * TOPPLE * s * STEP * STEP;
     }
+    // and a trunk that sits upright on its hips goes over too, the way it leans (against a wall it stays, once the time is up)
+    if (this.toppled < TOPPLE_FOR && this.age > 0.5) {
+      const up = a.copy(P[CHEST].at).sub(P[HIPS].at), flat = hyp(up.x, up.z), hips = P[HIPS].at;
+      if (up.y > 0.6 * up.length() && flat > 1e-6 && hips.y - ground.ground(hips.x, hips.z, hips.y) < P[HIPS].radius + 0.05 * s) {
+        standing = true;
+        for (const i of [CHEST, HEAD]) (P[i].at.x += (up.x / flat) * TOPPLE * s * STEP * STEP), (P[i].at.z += (up.z / flat) * TOPPLE * s * STEP * STEP);
+      }
+    }
     if (standing) this.toppled += STEP;
     this.pinned();
     const energy = () => P.reduce((sum, p, i) => sum + p.at.distanceToSquared(this.prev[i]) / this.w[i], 0);
