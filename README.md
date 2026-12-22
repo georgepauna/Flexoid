@@ -146,8 +146,8 @@ Changes are live. A change draws again only the pieces it touches: the rest of t
 | Feel | `Dance` `Sing` `Jeer` `Cheer` `Think` `LookAround` `Laugh` `Sad` `Angry` `Startled` `Cry` `Facepalm` `Yawn` `Scared` `Shiver` `Tired` `Flex` `Taunt` `Defeat` `HandsUp` `Pray` `TellBeads` `Shout` `Faint` `Sneeze` `Cough` `FanSelf` |
 | Act | `PickUp` `Lift` `Interact` `SearchBody` `Cuff` `WaveFlag` `BearStandard` `RollDice` `CarryTray` `BlowHorn` `BlowWhistle` `PlayPipe` `Drum` `Fiddle` `PlayLute` `Smoke` `Conduct` `Photograph` `Pet` `Deal` `Knock` `OpenDoor` `Peek` `PressButton` `Swipe` `PullLever` `ShowPapers` `Give` `Take` `Drink` `Swig` `Pour` `PourJug` `PourOut` `OfferCup` `Spyglass` `ReadGauge` `Examine` `Inject` `Binoculars` `ReadCompass` `Throw` `Eat` `Read` `ReadMap` `Type` `Catch` `Bat` `Search` `Drive` `Ride` `Cycle` `Curl` `GlovesOff` `HoldTorch` `RaiseLantern` `Umbrella` `Strum` `HoldItem` `PocketTake` `PocketPut` `BackPocketTake` `BackPocketPut` `BreastPocketTake` `BreastPocketPut` `CoatPocketTake` `CoatPocketPut` `PouchTake` `PouchPut` `BagTake` `BagPut` `PackTake` `PackPut` `BeltTake` `BeltPut` `SlateTake` `SlatePut` `CarryHung` `CarryCrook` `SetDownPail` `TakeUpPail` `CarryShoulder` `CarryArms` `ShoulderSack` `SetDownSack` `TugSack` `Wash` `TieBoot` `KickBall` |
 | Work | `Chop` `Mine` `Dig` `Hammer` `Chisel` `Fish` `Gather` `Water` `Spray` `StrikeLight` `Repair` `Stir` `Knead` `Grind` `Weigh` `ScrubFloor` `PickFruit` `Feed` `Slice` `Sweep` `Hoe` `Mow` `Reap` `Sow` `Plant` `Saw` `Paddle` `Haul` `Paint` `Weld` `Fry` `RollDough` `Forge` `Sew` `Row` `Wring` `Chainsaw` `Drill` `Jackhammer` `Thresh` `Lay` `Snip` `Pump` `Milk` `HangWash` `Measure` `Pitch` `Wipe` `Write` `TakeNotes` `Lever` `Prune` |
-| Fight | `Attack` `Guard` `Punch` `Kick` `Uppercut` `Roundhouse` `Slash` `Stab` `Lunge` `Smash` `GreatSlash` `Block` `Parry` `ShieldGuard` `ShieldBlock` `ShieldBash` `SpearGuard` `SpearThrust` `StaffStrike` `Duck` `Shove` `Tackle` `Hit` `HitHead` `HitGut` `Stagger` `Stumble` `StaggerSide` `Stunned` `Knockdown` `GetUp` `GetUpFront` `Die` `DrawSword` `SheatheSword` `DrawDagger` `SheatheDagger` `DrawBack` `SheatheBack` |
-| Ranged | `Cast` `ThrowSpear` `BlowDart` `WandCast` `Channel` `Summon` `Shoot` `AimPistol` `FirePistol` `AimRifle` `AimKneel` `AimProne` `DropProne` `RiseProne` `FireRifle` `FireKneel` `FireProne` `Rack` `Reload` `ReloadPistol` `DrawPistol` `HolsterPistol` |
+| Fight | `Attack` `Guard` `Punch` `Kick` `Uppercut` `Roundhouse` `Slash` `Stab` `Lunge` `Smash` `GreatSlash` `Block` `Parry` `ShieldGuard` `ShieldBlock` `ShieldBash` `SpearGuard` `SpearThrust` `StaffStrike` `Duck` `Shove` `Tackle` `Hit` `HitHead` `HitGut` `Stagger` `Stumble` `StaggerSide` `Stunned` `Knockdown` `GetUp` `GetUpFront` `Die` `DrawSword` `SheatheSword` `DrawDagger` `SheatheDagger` `DrawBack` `SheatheBack` `KickDoor` |
+| Ranged | `Cast` `ThrowSpear` `BlowDart` `WandCast` `Channel` `Summon` `Shoot` `AimPistol` `FirePistol` `AimRifle` `AimKneel` `AimProne` `DropProne` `RiseProne` `FireRifle` `FireKneel` `FireProne` `Rack` `Reload` `ReloadPistol` `DrawPistol` `HolsterPistol` `AimGun` `FireGun` `LeanLeft` `LeanRight` `BlindFire` `ThrowGun` `RadioGun` `PlantCharge` |
 | View | `ViewIdle` `ViewRaise` `ViewLower` `ViewAim` `ViewUnaim` `ViewFire` `ViewFireAim` `ViewRack` `ViewRackAim` `ViewReload` `ViewReloadEmpty` `ViewShellIn` `ViewShell` `ViewShellOut` `ViewSprintIn` `ViewSprint` `ViewSprintOut` `ViewMelee` `ViewThrow` `ViewInject` `ViewPlant` (one's own hands, for [a camera at the eyes](#ones-own-arms)) |
 
 ```ts
@@ -1036,7 +1036,29 @@ mixer.update(dt);
 
 `Gestures` plays the gesture's own bones as one more action, so much heavier than what is under it that it takes them over. Nothing about the actions under it changes, and they may cross-fade as they like meanwhile. For an engine that masks by clip instead, `upperBody(clip, part)` and `lowerBody(clip, part)` give the two halves as clips of their own, and `gestureBones(part)` the bone names.
 
-The arms are laid over as they hang from the chest, so a hand that goes to the head arrives (a phone at the ear, a salute, a palm on the face), and a hand that went to the hip does not: the hips are the gait's, which is why `Wave` gives only its right arm. A draw has to find a hilt on the belt, so it takes the trunk above the hips along (`'upper'`): the hand is on a sword at the hip or across the back whatever the gait, and within a few centimetres of a pistol on the thigh, which swings with the leg. The pistol keeps its aim over a walk, a run or a strafe, pointing where the body faces. The same goes for a pocket: the hand is in it over any gait. What hangs on the belt hangs still while a hand is at it: under `BeltTake` and `BeltPut` the gait's swing of it is the gesture's to hold. The rifle clips, `Punch` and `Cast` are not among the 68: they are drawn out of a turned stance, and over a body that faces ahead they point 30° to 40° to one side.
+The arms are laid over as they hang from the chest, so a hand that goes to the head arrives (a phone at the ear, a salute, a palm on the face), and a hand that went to the hip does not: the hips are the gait's, which is why `Wave` gives only its right arm. A draw has to find a hilt on the belt, so it takes the trunk above the hips along (`'upper'`): the hand is on a sword at the hip or across the back whatever the gait, and within a few centimetres of a pistol on the thigh, which swings with the leg. The pistol keeps its aim over a walk, a run or a strafe, pointing where the body faces. The same goes for a pocket: the hand is in it over any gait. What hangs on the belt hangs still while a hand is at it: under `BeltTake` and `BeltPut` the gait's swing of it is the gesture's to hold. The rifle clips (`AimRifle` and its kin), `Punch` and `Cast` are not among them: they are drawn out of a turned stance, and over a body that faces ahead they point 30° to 40° to one side. `AimGun` is the long gun, or the pistol, for a gait.
+
+### A gun held on its target
+
+`AimGun`, `FireGun`, `RadioGun` and `ThrowGun` are drawn with the hips ahead and lie over any gait; an `Aimer` then turns the trunk at the waist, arms, gun and head with it, until the barrel is on the line it is told:
+
+```ts
+import { Aimer } from 'flexoid';
+
+flexoid.armed('carbine').hold(gun, 'R', { fingers: false });    // the hands on this gun's own fore-end
+flexoid.gesture('AimGun');                                      // over Locomotion, Walk, Sneak, Crouch, StrafeLeft …
+const aim = new Aimer(flexoid);                                 // new Aimer(flexoid, 'L') for a left-hander
+
+go.update(dt, speed);
+flexoid.update(dt);
+aim.yaw = 10; aim.pitch = -15;                                  // degrees to the left of where it faces, and up
+aim.lean = 0;                                                   // degrees leant out to its left, or with a minus to its right; the barrel stays
+aim.update();                                                   // after flexoid.update, before a Planter's
+```
+
+The gait puts up to 20° into a gun that is only laid over it; with the aimer it is on the line to a tenth of a degree while the waist can follow, which is 60° to the left, 50° down and 35° up standing or walking, 25° up in a crouch, and only 5° to the right, for the chest is turned that way already. Past that `aim.short` says by how many degrees it misses: turn the figure towards what it aims at. `aim.weight` (0 to 1) eases it in and out.
+
+Standing at a corner there are clips for it with the feet and the hips in it: `LeanLeft` and `LeanRight` have the head and the gun some 30 cm out past the edge; the aimer goes over them too. `BlindFire` is down behind cover 1.12 m high (`BLIND_COVER`, for 1.75 m) with the gun over the top, a round a loop. `ThrowGun` and `PlantCharge` have the moments of `ViewThrow` and `ViewPlant`, so what one player sees of their own hands and what the others see of them go together; `KickDoor` lands at 0.52 s, 0.7 m ahead at the height of a lock.
 
 ### A hand to a point
 

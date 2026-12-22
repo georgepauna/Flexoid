@@ -228,6 +228,10 @@ const upset = balance.hit({ bone: 'Chest', at, blow: { dir, speed, mass } }, bra
 What it does not do: the catch steps are clips, the same two out and two home whatever the push; a blow has no height in it but the bone's; the limits are one set of
 numbers for every build but for height; a body that is carrying only drops the thing.
 
+### A gun on its target (`Aimer`, `src/world/aim.ts`)
+
+Laid over a clip, or a gesture over a gait, that has a gun in the hands with the hips ahead (`AimGun`). It reads which way the barrel points from the grip point, works out the turn in the scene that brings it, upright, onto the line asked for (`yaw`, `pitch`, and `lean` about the line itself), and gives half of that to `Spine` and the rest to `Chest`: arms, gun, neck and head hang on the chest and go along, so the hands stay on the gun and the eye behind it, and what the hips of a gait put in is taken out in the same step. `clampSpine` has the last word, and what it takes back is `short`. The two bones are kept as `legs.ts` keeps what it lays on (`clipsOwn`, `madeOf`), so it goes before a `Planter` (which needs only the hips) and not together with `leanTrunk` or `turnChest`, which want the same bones. `npx tsx scripts/dev/aim.ts Walk,Sneak` prints how far the barrel is off over a gait, with and without.
+
 ### Rag doll (`Ragdoll`, `src/world/ragdoll.ts`)
 
 A flexoid that is out is handed to a small physics of its own. Eighteen points sit on the rig's joints (hips, chest,

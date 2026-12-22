@@ -22,17 +22,17 @@ export interface Frame3 {
   q: Quaternion;
 }
 /** A frame from its place, and the ways its +Z and (as nearly as may be) its +Y point. */
-const fr = (p: V3, fwd: V3 = [0, 0, 1], up: V3 = [0, 1, 0]): Frame3 => {
+export const fr = (p: V3, fwd: V3 = [0, 0, 1], up: V3 = [0, 1, 0]): Frame3 => {
   const z = new Vector3(...fwd).normalize(), y = new Vector3(...up);
   y.addScaledVector(z, -y.dot(z)).normalize();
   return { p: new Vector3(...p), q: new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3().crossVectors(y, z), y, z)) };
 };
-const on = (a: Frame3, b: Frame3): Frame3 => ({ p: b.p.clone().applyQuaternion(a.q).add(a.p), q: a.q.clone().multiply(b.q) });
-const moved = (a: Frame3, d: V3, k = 1): Frame3 => ({ p: a.p.clone().addScaledVector(new Vector3(...d), k), q: a.q });
+export const on = (a: Frame3, b: Frame3): Frame3 => ({ p: b.p.clone().applyQuaternion(a.q).add(a.p), q: a.q.clone().multiply(b.q) });
+export const moved = (a: Frame3, d: V3, k = 1): Frame3 => ({ p: a.p.clone().addScaledVector(new Vector3(...d), k), q: a.q });
 
-type Key = [t: number, frame: Frame3];
+export type Key = [t: number, frame: Frame3];
 /** Through frames at their times: the place on one smooth curve, the turn from each to the next. */
-function path(keys: Key[]): (t: number) => Frame3 {
+export function path(keys: Key[]): (t: number) => Frame3 {
   const [x, y, z] = [0, 1, 2].map((c) => curve(keys.map(([t, f]) => [t, f.p.getComponent(c)] as [number, number])));
   return (t) => {
     let i = 0;
@@ -106,7 +106,7 @@ function looks(g: Gun, size = 1): Looks {
 /** The pouches on the belt, under the picture on the left: where a magazine, a shell or a grenade comes from. */
 const BELT = fr([0.17, -0.52, 0.14], [0.1, -0.35, 1], [0, 1, 0.3]);
 
-const gunOf = (p: Pose): GunId => p.work.gun ?? 'carbine';
+export const gunOf = (p: Pose): GunId => p.work.gun ?? 'carbine';
 
 /** The body under the arms: standing and still, the left shoulder brought forward for a long gun, the head level. */
 function still(p: Pose, long: boolean): void {
@@ -115,10 +115,10 @@ function still(p: Pose, long: boolean): void {
   p.headLevel = 1;
   p.arm('L', { raise: -70, elbow: 20, shrug: 6 }).arm('R', { raise: -70, elbow: 20, shrug: 4 });
 }
-/** The hand of that side with its grip point at a frame, for what is in it to lie so: before the eyes, in metres. */
-function hand(p: Pose, side: 'L' | 'R', f: Frame3, elbow: V3, roll = 0): void {
+/** The hand of that side with its grip point at a frame, for what is in it to lie so: before the eyes, in metres; or from the chest and square to the world ('body'), or from the floor under the figure. */
+export function hand(p: Pose, side: 'L' | 'R', f: Frame3, elbow: V3, roll = 0, space: 'view' | 'body' | 'world' = 'view'): void {
   const s = side === 'L' ? 1 : -1, K = p.size, y = new Vector3(0, 1, 0).applyQuaternion(f.q), z = new Vector3(0, 0, 1).applyQuaternion(f.q);
-  p.reach(side, { at: [(s * f.p.x) / K - p.eyeX, f.p.y / K, f.p.z / K], space: 'eye', point: 'grip', elbow, roll });
+  p.reach(side, { at: [(s * f.p.x) / K, f.p.y / K, f.p.z / K], space, point: 'grip', elbow, roll });
   p.grip(side, { up: y.toArray(), fwd: z.toArray(), lead: 'fwd' });
 }
 /** Both hands on a gun at `g`: the first round its grip with a finger on the trigger (`pull` 0..1, or off it: -1), the other at `l`. */

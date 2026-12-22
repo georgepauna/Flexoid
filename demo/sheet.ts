@@ -5,7 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BearingName, BoneName, CarryId, Cast, CLIP_INFO, HandledKind, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , Workplace } from '../src';
 import { forest } from './forest';
-import { FirstPerson, makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
+import { Aimer, FirstPerson, makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
 import { clutter, furniture, KINDS, PROPS, SETS } from './props';
 
 const packs = new Map<number, PropPack>();
@@ -86,6 +86,8 @@ interface Cell {
   headAt?: number;
   /** Seen from between the figure's own eyes, as `FirstPerson` has it (with `game: { only: 'arms' }`): `yaw` and `pitch` are where they look (degrees to its left, down), `fov` the upright angle of view. */
   eyes?: boolean;
+  /** The gun in its hands put on a line (`Aimer`), over whatever plays: degrees to its left, up, and leant over. */
+  aim?: { yaw?: number; pitch?: number; lean?: number };
   /** With `eyes`: the gun in its hands, worked as the clip works it (`FirstPerson`), seen by the camera that carries the view. `yaw` and `pitch` then say nothing. `thing`: what the clip handles beside it. */
   gun?: PropId;
   handles?: PropId;
@@ -485,6 +487,12 @@ for (const [i, cell] of spec.cells.entries()) {
   dist *= Math.tan((15 * Math.PI) / 180) / Math.tan(((cell.fov ?? 30) * Math.PI) / 360);
   cam.position.set(tx + Math.sin(yaw) * Math.cos(pitch) * dist, ty + Math.sin(pitch) * dist, tz + Math.cos(yaw) * Math.cos(pitch) * dist);
   cam.lookAt(tx, ty, tz);
+  if (cell.aim) {
+    f.object.updateMatrixWorld(true);
+    const aimer = new Aimer(f);
+    Object.assign(aimer, cell.aim);
+    aimer.update();
+  }
   if (cell.lone) {
     const { id, at = {}, pack, whole, through } = cell.lone, one = pack ? new PropPack(propPackData([{ id, whole }], pack === 'near' ? { lod: 0, atlas: 1024, sharp: false } : { lod: pack })).make(id)! : makeProp(id);
     f.object.visible = ground.visible = false;

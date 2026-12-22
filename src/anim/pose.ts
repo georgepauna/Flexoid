@@ -57,11 +57,14 @@ export interface Reach {
    * are further from the neck than `K` says): [0, 0, 0.3] is 30 cm straight before that eye. For a glass held up to it.
    * 'mouth': the same from the middle of the lips (`mouthOf`), for what is drunk from.
    *
+   * 'view': from the middle between the two eyes, wherever the head has them, but square to the world as 'body' is: for a
+   * gun looked along, which points where it points however the head is laid over its stock.
+   *
    * 'carry': from the place on the body where the thing the clip is about is kept (`ClipInfo.carry`), in that thing's
    * own axes and not mirrored. There it is the hand's grip point that goes to the spot, not the wrist, and the forearm
    * and the wrist turn the hand to lie along the handle: [0, 0, 0] is the hand closed on a hilt in its scabbard.
    */
-  space?: 'world' | 'hips' | 'chest' | 'head' | 'eye' | 'mouth' | 'body' | 'carry';
+  space?: 'world' | 'hips' | 'chest' | 'head' | 'eye' | 'mouth' | 'view' | 'body' | 'carry';
   /**
    * Which point of the hand goes to the spot: its wrist (the default), its grip point ('grip': where it has a handle,
    * `Flexoid.grips`) or the tips of thumb and forefinger where they pinch a small thing ('pinch'). For a hand on a thing
@@ -209,8 +212,6 @@ export class Pose {
   manner: Manner = NO_MANNER;
   /** How big the body is against the 1.75 m that lengths are given for (the rig's `K`), for a clip done at a thing that has its own size: set once by whoever bakes, and left alone by `reset`. */
   size = 1;
-  /** How far each eye is from the middle (reference metres, `eyeOf`), for a clip that has things before both of them: set once by whoever bakes. */
-  eyeX = 0;
   /** What the clip is done at, where the character was told (`Flexoid.workAt`): set once by whoever bakes, and left alone by `reset`. */
   work: Workplace = {};
   /**
@@ -794,13 +795,14 @@ export class Solver {
           target.add(chestP);
           if (then) target.lerp(then, away);
         }
-        else if (space === 'head' || space === 'eye' || space === 'mouth') {
+        else if (space === 'head' || space === 'eye' || space === 'mouth' || space === 'view') {
           const neckW = chestQ.clone().multiply(p.q.Neck);
           const headW = neckW.clone().multiply(p.q.Head);
           const headP = chestP.clone().add(_v.copy(this.off.Neck).applyQuaternion(chestQ)).add(_v.copy(this.off.Head).applyQuaternion(neckW));
           if (space === 'eye') target.add(_v.copy(this.eye).setX(this.eye.x * s));
           else if (space === 'mouth') target.add(this.lips);
-          target.applyQuaternion(headW).add(headP);
+          if (space === 'view') target.add(_v.copy(this.eye).setX(0).applyQuaternion(headW)).add(headP);
+          else target.applyQuaternion(headW).add(headP);
         }
         return target;
       };

@@ -7,7 +7,7 @@ A first-person shooter asked for five things. This page says for each what was b
 | 1 | First-person arms | done |
 | 2 | Guns that work, grenades, a breaching charge | done |
 | 3 | First-person clips | done |
-| 4 | Third-person clips and layers | not yet |
+| 4 | Third-person clips and layers | done |
 | 5 | Downed and revived | not yet |
 
 ## 1. First-person arms
@@ -70,3 +70,25 @@ view.update(dt);
 - **Cost**: nothing beyond the arms and the gun. A clip is baked the first time it is played with a gun, 10 to 40 ms each on a desktop, so play each once behind a loading screen, or `arms.getClip(name)` for each after `view.take(gun)`. All 21 are kept for every gun played.
 - **Checked.** By test: every clip finite for every gun; the sight line; the other hand within 2 cm of its place on every gun (3.5 cm in the pistol's blow); the magazine leaves and comes home with no jump and is gone only while it is out of the picture; what is thrown or stuck is handed over in the picture and the charge flat on its door; nothing but the arms moves; a left-hander. `limits.ts` prints within. By eye, as the Operator: every clip on one gun or more, and `ViewIdle`, `ViewFireAim` and `ViewSprint` on all six.
 - **Weak, or not checked.** Between two clips the hands cross-fade as joints do, so for 0.08 s the other hand can stand a centimetre off the gun; use the `In` and `Out` clips where there is one. A body under about 1.55 m was not tried: its arms are short for a gun that is not. `ViewThrow` draws the pin while the fist hides most of it. In `ViewReload` the hand is out of the picture for half a second. The bolt of the lmg goes to and fro as the others' do, though such a gun fires from an open bolt. The finger on the trigger bends with the clip and is not solved onto it.
+
+## 4. Third-person clips and layers
+
+Commit: "A gun held on its target over any gait, leant out of cover, and what else soldiers do with one".
+
+For the rifle on the move it is a layer and not clips: `AimGun` over whatever `Locomotion` or a gait does, with an `Aimer` that puts the barrel on a line. The README has the calls ("A gun held on its target"). `AimRifle` itself was not usable for it: it is drawn out of a stance turned by 32 degrees.
+
+| Wanted | Is |
+|---|---|
+| held on target, walking, crouch-walking, strafing, aim up and down | `gesture('AimGun')` over `Walk`, `Sneak`, `StrafeLeft` …, and `Aimer.yaw`, `.pitch` |
+| firing on the move | `gesture('FireGun')`, a round every 0.3 s, `{ speed }` for another rate |
+| leaning out left and right | standing: `LeanLeft`, `LeanRight` (fade in 0.2); on the move or crouched: `Aimer.lean`, up to 22 |
+| blind over cover | `BlindFire` |
+| throwing with a rifle in the other hand | `ThrowGun`, whole or as a gesture: `take` 0.4, `reach` 0.72 (the pin), `launch` 1.2 |
+| the radio | `RadioGun`, whole or as a gesture |
+| a door kicked in | `KickDoor`: `strike` 0.52 on the right foot |
+| a charge planted | `PlantCharge`: `reach` 0.8, `release` 1.02, `reach` 1.47, as `ViewPlant` |
+
+- **Order in a frame**: `Locomotion.update`, `flexoid.update`, `aim.update`, `Planter.update`. After `flexoid.armed(id)` hold the gun with `{ fingers: false }`: the clips have a finger on the trigger, and a closed fist would hide it.
+- **Cost**: the aimer is two bones and two world-matrix updates of the trunk; not timed on a handheld. For players far off leave it out below some distance: the gun is then up to 20 degrees off.
+- **Checked.** By test: the hands on all six guns in the five clips that aim; the barrel within 0.05 degrees of the line over Idle, Walk, Sneak, WalkBack, both strafes and Run at six aims, and honest about what it cannot reach; no spine out of its range; the leans move the head more than 25 cm (clips) and 10 cm (layer); marks equal to the view clips'. `limits.ts` prints within, `body.ts` no fault. By eye: each clip from two to four sides, and the layer over four gaits, at 35 up, 45 down, 45 left and leant both ways.
+- **Weak, or not checked.** To the right of straight ahead the waist gives only about 5 degrees over a gait: turn the figure. Up is 35 degrees at most, 25 crouched. At 45 down the back bends for all of it, which reads as a stoop. The forearm in `BlindFire` asks 11 degrees more than one turns, and the solver holds it. The crown of the head stands a few centimetres over a 1.12 m cover. The kick of `FireGun` is in the clip; use `AimGun` and your own if you want one everywhere. A charge or a grenade is let go by you, at the mark. The hand on the radio is at the shoulder, whatever the outfit wears there.
