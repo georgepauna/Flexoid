@@ -52,4 +52,5 @@ Every design is an original, generic archetype (a space suit, a gambeson, a park
 
 - No licence has been chosen for this project; do not add one unasked.
 - Keep the parts table and the counts in `README.md` true when parts are added (`python3 scripts/dev/parts-table.py`).
-- The Workshop demo is also published by hand as a hosted page from `dist-demo/`; rebuilding it does not update that page.
+- **Finished work ships without asking** (the owner's standing wish, 2026-12-22): once the whole suite has passed, commit, push to `main`, republish the Workshop and see that the preview app gets the build.
+- The Workshop demo is also published by hand as a hosted page from `dist-demo/`; rebuilding it does not update that page. The preview app fetches its page from GitHub Pages, which the `preview` workflow fills on a push to `main`; its APK is a file on a GitHub release and is only built by hand (`docs/DEVELOPMENT.md`).
