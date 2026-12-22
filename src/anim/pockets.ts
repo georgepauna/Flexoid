@@ -171,7 +171,7 @@ const coat = stash({
   shoulder: 14,
   weight: 0.3,
   look: [30, 10],
-  steady: [-0.07, 0.05, -0.12],
+  steady: [-0.09, 0.12, -0.1],
 });
 
 const pouch = stash({

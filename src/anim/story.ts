@@ -840,7 +840,7 @@ export const STORY: Record<string, ClipDef> = {
         p.spine(4 + 17 * v - 3.5 * j, 5 * w.k, 2 * w.k);
         p.head(-7 + 15 * late - 5 * jl, 7 * w.k, 3 * w.k);
         p.arm('L', { ...REST, shrug: 3 + 9 * jl, wrist: [20, 0, 0] });
-        p.reach('L', { at: [-0.02, -0.26, 0.17], elbow: [1, -0.4, -0.3] });
+        p.reach('L', { at: [0.05, -0.18, 0.18], elbow: [1, -0.4, -0.3] });
         // the other hand goes to the thigh as the body comes down on it
         p.arm('R', { raise: -58, swing: -14 + 8 * late, elbow: 42 + 7 * jl, twist: -8, shrug: 3 + 9 * jl });
         p.reach('R', { at: [0.165, -0.16, 0.12], space: 'hips', elbow: [1, -0.3, -0.5], roll: -70, mix: smoothstep(0.35, 0.85, late) });
@@ -3082,20 +3082,20 @@ export const STORY: Record<string, ClipDef> = {
     group: 'Fight',
     duration: 2.4,
     loop: true,
-    body: 0.4,
+    body: 0,
     fn: (() => {
       // braced behind crossed forearms, the chin tucked: the weight set and set again from foot to foot, the arms drawn in
       // tighter as it goes down, and once let open a hand's breadth to see what is coming
-      const peek = curve([[0, 0], [0.52, 0], [0.6, 1], [0.72, 1], [0.79, -0.08], [0.88, 0], [1, 0]]);
+      const peek = curve([[0, 0], [0.52, 0], [0.6, 1], [0.72, 1], [0.82, 0], [1, 0]]);
       return (p: Pose, _t: number, u: number) => {
         const a = u * TAU, k = peek(u), tight = 0.5 - 0.5 * cos(2 * a - 0.6), b = breath(u, 3);
-        p.hips(0.012 * sin(a), -0.14 - 0.018 * tight + 0.012 * k, -0.05 + 0.024 * sin(a - 0.5), 8 + 2 * tight, -14 + 2 * sin(a), 1.5 * sin(a));
-        p.spine(14 + 3 * tight - 5 * k + b, -6 - 2 * sin(a - 0.4), -2 * sin(a));
+        p.hips(0.012 * sin(a), -0.14 - 0.018 * tight + 0.012 * k, -0.05 + 0.024 * sin(a - 0.5), 8 + 2 * tight, -14, 1.5 * sin(a));
+        p.spine(14 + 3 * tight - 5 * k + b, -6, -2 * sin(a));
         p.head(12 + 2 * tight - 9 * k, 20 + 2 * sin(a - 0.4), 0);
         p.arm('L', { ...REST, shrug: 10 + 3 * tight - 3 * k });
         p.arm('R', { ...REST, shrug: 12 + 3 * tight - 3 * k });
         p.reach('L', { at: [-0.04 + 0.035 * k, 0.31 - 0.03 * k, 0.27 - 0.01 * tight], space: 'body', elbow: [0.5, -1, 0.1] });
-        p.reach('R', { at: [-0.022 + 0.03 * k, 0.26 - 0.055 * k, 0.31 - 0.01 * tight + 0.01 * k], space: 'body', elbow: [0.5, -1, 0.1] });
+        p.reach('R', { at: [-0.025 + 0.02 * k, 0.255 - 0.055 * k, 0.31 - 0.01 * tight + 0.01 * k], space: 'body', elbow: [0.5, -1, 0.1] });
         p.fingers('both', 1);
         p.foot('L', { x: 0.06, z: 0.16, yaw: 6 });
         p.foot('R', { x: -0.08, z: -0.2, yaw: 44, pitch: 10 + 5 * sin(a) });

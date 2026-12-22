@@ -789,10 +789,10 @@ export const SOCIAL: Record<string, ClipDef> = {
         p.arm('R', { ...REST, shrug: 14 * (1 - k) });
         const pole: [number, number, number] = [lerp(1, 0.5, k), lerp(0.2, -1, k), lerp(0.3, 0, k)];
         const kk = clamp(k, 0, 1), haft = unit(kk < 0.5 ? mix3([0, 0.3, -0.95], [0, 0.85, 0.5], kk * 2) : mix3([0, 0.85, 0.5], [0, -0.35, 0.94], kk * 2 - 1));
-        // (the left fist beside the right one on the haft, towards its end, whichever way that is)
-        const H = mix3([0.02, 0.5, 0.02], [0.02, -0.1, 0.5], k);
+        // (the left fist on the haft beside the right one, towards the head, whichever way that is)
+        const H = mix3([0.05, 0.5, 0.02], [0.05, -0.1, 0.5], k);
         p.reach('R', { at: H, elbow: pole });
-        p.reach('L', { at: [-H[0], H[1] - 0.095 * haft[1], H[2] - 0.095 * haft[2]], elbow: pole });
+        p.reach('L', { at: [0.02, H[1] + 0.1 * haft[1], H[2] + 0.1 * haft[2]], elbow: pole });
         p.fingers('both', 1);
         p.grip('R', swung(haft, [1, 0, 0]));
         p.foot('L', { x: 0.1, z: 0.1, yaw: 14 });
