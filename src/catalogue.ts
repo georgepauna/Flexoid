@@ -4,6 +4,7 @@ import { DEFAULT_FACE, FACE_OPTIONS, FaceOptions } from './body/body';
 import { CONDITION_ABOUT, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, HAIR_TONE_NAMES, HAIR_TONES, Palette, PartSelection, SKIN_TONE_NAMES, SKIN_TONES } from './config';
 import { CarryId, ITEM } from './carry';
 import { bareNails } from './materials';
+import { STYLE_NAMES, StyleName, STYLES } from './style';
 import { CLASHES, findClashes } from './parts/clash';
 import { getPart, listParts, MatKind, PartDef, shapeOf, SLOT_ABOUT, SLOT_LABELS, SlotId, SLOTS, Theme, THEME_LABELS, THEMES, Walk, WALK_ABOUT, WALK_LABELS, WALKS } from './parts/types';
 import { Among, asked, belongs, Culture, CULTURE_ABOUT, CULTURE_LABELS, CULTURES, culturesIn, Era, ERA_ABOUT, ERA_LABELS, ERAS, erasIn, Genre, GENRE_ABOUT, GENRE_LABELS, GENRES, genresIn, labelOf, WORLD_IDS, WorldId, WORLDS } from './parts/worlds';
@@ -170,6 +171,7 @@ export function describeCatalogue(theme?: Among): Catalogue {
       'A part that keeps something (keeps, as { place: thing }) is worn with it in place: a sword in the scabbard. { id, filled: false } wears it empty; leftHanded: true puts what is kept on the other side and the weapon in the left hand.',
       'A place that keeps "item" is a pocket, a pouch or a bag: empty, for a small thing of the game\'s own (a phone, a purse, a tool) that the pocket clips take out and put back. Such a part stays as it is on a left-hander; { id, mirror: true } wears it the other way round.',
       'caricature: true lets the body sliders go further than a person\'s, as far as each one\'s "wide" says: for a comic figure, not for an ordinary one.',
+      'style is how realistic or how drawn the character is, 0 to 1 or by name: "realistic" (0), "semirealistic" (0.35) or "inked" (0.7, the comic, and the default). Give everyone in a scene the same one.',
       'missing: { leg: "L" } or { hand: "R" } (or both) takes a leg or a hand away: the body and the clothes end at a closed stump. The slots falseleg and falsehand are what is worn there instead (empty: a bare stump), and aid is a crutch or a cane; nobody has any of this unless the config says so.',
       'validateConfig(config, theme) repairs a config and lists what it changed; configSchema(theme) is a JSON Schema for answers.',
       'Where a theme is taken, a world can be given instead ({ world: "norse" }), or an era, a culture and genres apart ({ era: "sail", culture: "europe" }). A part with no culture is worn by anyone; a part with a genre is offered only where that genre is asked for.',
@@ -376,7 +378,7 @@ export function validateConfig(input: unknown, theme?: Among): { config: Flexoid
     note('', 'not a config object', input, {});
     return { config: { parts: { bottom: 'briefs' } }, changes };
   }
-  for (const k of Object.keys(input)) if (!['age', 'build', 'frame', 'features', 'body', 'caricature', 'colors', 'face', 'parts', 'condition', 'detail', 'leftHanded', 'missing'].includes(k)) note(k, 'unknown key', input[k]);
+  for (const k of Object.keys(input)) if (!['age', 'build', 'frame', 'features', 'body', 'caricature', 'style', 'colors', 'face', 'parts', 'condition', 'detail', 'leftHanded', 'missing'].includes(k)) note(k, 'unknown key', input[k]);
   for (const w of PERSON) {
     const v = input[w.key];
     if (unset(v)) continue;
@@ -434,6 +436,30 @@ export function validateConfig(input: unknown, theme?: Among): { config: Flexoid
   if (input.caricature != null) {
     if (typeof input.caricature !== 'boolean') note('caricature', 'not true or false', input.caricature);
     else if (input.caricature) config.caricature = true;
+  }
+  if (!unset(input.style)) {
+    const s = input.style, parts = ['shape', 'surface', 'lines'];
+    if (typeof s === 'string') {
+      if (s in STYLES) config.style = s as StyleName;
+      else note('style', `not one of ${STYLE_NAMES.join(', ')}`, s);
+    } else if (typeof s === 'number' || isObj(s)) {
+      const range = (v: unknown, path: string): number | undefined => {
+        if (typeof v !== 'number' || !isFinite(v)) return void note(path, 'not a number', v);
+        const c = Math.min(1, Math.max(0, v));
+        if (c !== v) note(path, 'outside 0 to 1', v, c);
+        return c;
+      };
+      if (typeof s === 'number') config.style = range(s, 'style');
+      else {
+        const out: Record<string, number> = {};
+        for (const [k, v] of Object.entries(s)) {
+          if (!parts.includes(k)) { note(`style.${k}`, 'unknown key', v); continue; }
+          const c = range(v, `style.${k}`);
+          if (c !== undefined) out[k] = c;
+        }
+        if (Object.keys(out).length) config.style = out;
+      }
+    } else note('style', 'not a name, a number or an object', s);
   }
   if (input.leftHanded != null) {
     if (typeof input.leftHanded !== 'boolean') note('leftHanded', 'not true or false', input.leftHanded);

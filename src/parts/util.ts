@@ -1,14 +1,14 @@
 import { Vector3 } from 'three';
 import { BONE_COUNT, BONE_INDEX, LAP_BEND, LAP_TURN, Skin } from '../core/bones';
 import { LoftOpts } from '../core/builder';
-import { clamp, DEG, lerp, smoothstep, TAU, hyp } from '../core/math';
-import { loft, sweep } from '../core/builder';
+import { clamp, DEG, hash, lerp, smoothstep, TAU, hyp } from '../core/math';
+import { addGrid, loft, sweep } from '../core/builder';
 import { ball, facing, sheet } from '../core/prims';
 import { Dims, TubeName } from '../core/rig';
 import { makeRing, Ring, Tube } from '../core/tube';
-import { Cover, Ctx, SlotId } from './types';
+import { Cover, Ctx, PartDef, SlotId } from './types';
 import { shoulderBlend } from '../body/shoulder';
-import { CAP, capped, crossings, laid, lay, runOn } from './floor';
+import { CAP, capped, crossings, laid, lay, runOn, under, weaveAt } from './floor';
 
 /**
  * How far each clothing layer sits from the skin (reference metres). Keeping
@@ -450,6 +450,8 @@ export function shoulderCaps(c: Ctx, channel: string, offset: number | ((ax: num
 
 /** The channel that carries a garment's drawn seams and fold lines. */
 export const INK = { label: 'Seams & folds', color: '#1b1613', kind: 'felt' } as const;
+/** The channel of a part whose cloth its inked lines run in: the first that is no ink. */
+export const clothUnder = (def: PartDef): string | null => Object.keys(def.channels).find((k) => def.channels[k].color !== INK.color) ?? null;
 
 export type Stroke = [t0: number, t1: number, theta0: number, theta1: number];
 export interface StrokeOpts {
@@ -478,6 +480,7 @@ export function strokes(c: Ctx, channel: string, tube: Tube | TubeName, offset: 
   const off = typeof offset === 'function' ? offset : () => offset as number;
   list.forEach(([t0, t1, a0, a1], i) => {
     const arc = Math.abs(a1 - a0) * 0.06 + Math.abs(t1 - t0) * tb.length;
+    if (c.modelled && taper) return fold(c, tb, off, [t0, t1, a0, a1], arc, bow * (i % 2 ? -1 : 1), i);
     const n = o.n ?? Math.max(4, Math.min(14, Math.round(arc / 0.012)));
     const b = bow * (i % 2 ? -1 : 1);
     piping(
@@ -492,6 +495,56 @@ export function strokes(c: Ctx, channel: string, tube: Tube | TubeName, offset: 
       o.facets,
     );
   });
+}
+
+const FOLD = [-1, -0.7, -0.42, -0.16, 0.1, 0.36, 0.66, 1];
+/**
+ * The same stroke as a fold of the cloth itself: a low ridge with a trough along one side, wide where it starts and
+ * run out at its end. It is a strip of the piece under it (its colour, its weights), and lies in it at both edges.
+ */
+function fold(c: Ctx, tb: Tube, off: (theta: number, t: number) => number, [t0, t1, a0, a1]: Stroke, arc: number, bow: number, i: number): void {
+  const mid = under(c.floors, tb, (a0 + a1) / 2, (t0 + t1) / 2, off((a0 + a1) / 2, (t0 + t1) / 2));
+  if (!mid || arc < 0.03) return;
+  const sink = mid.sink, n = Math.max(5, Math.min(12, Math.round(arc / 0.011))), nc = FOLD.length, held = c.held(tb);
+  const half = clamp(0.24 * arc, 0.007, 0.021), high = 0.17 * half * (0.8 + 0.4 * hash(i * 7.3 + t0 * 91)), side = i % 2 ? -1 : 1, L = Math.abs(tb.length);
+  const P = new Float32Array((n + 1) * nc * 3), H = new Float32Array(P.length), skins: Skin[] = [], tone: number[] = [], at: number[] = [];
+  for (let r = 0; r <= n; r++) {
+    const f = r / n, t = lerp(t0, t1, f) + bow * Math.sin(Math.PI * f), th = lerp(a0, a1, f);
+    // across the way it runs, on the cloth: metres along the tube and round it
+    tb.surf(t, th, _p, _n);
+    tb.surf(t, th + 0.02, _q, _e);
+    const R = Math.max(0.01, _q.distanceTo(_p) / 0.02), dt = (t1 - t0) * L + bow * L * Math.PI * Math.cos(Math.PI * f), da = (a1 - a0) * R, len = hyp(dt, da) || 1;
+    const grow = smoothstep(0, 0.3, f) * Math.pow(1 - f, 0.8) * 1.25, w = half * (0.35 + 0.65 * grow);
+    for (let j = 0; j < nc; j++) {
+      const u = FOLD[j], tt = t - ((da / len) * u * w) / L, aa = th + ((dt / len) * u * w) / R, o = off(aa, tt), v = r * nc + j;
+      tb.surf(tt, aa, _p, _n);
+      const s = skinAt(tb, tt);
+      _q.copy(_p).addScaledVector(_n, o);
+      held?.(s, 0, aa, tt, _q);
+      lay(c.floors, tb, aa, tt, o, _q, s);
+      // (it falls off steeply on one side, and runs out into the cloth on the other)
+      const lean = u * side, x = lean < -0.2 ? (lean + 0.2) / 0.8 : (lean + 0.2) / 1.2, c2 = Math.pow(Math.cos((Math.PI / 2) * x), 2);
+      _q.addScaledVector(_n, high * grow * c2 - (r === 0 || r === n || Math.abs(u) > 0.9 ? 0.0003 : 0));
+      _q.toArray(P, v * 3);
+      _n.toArray(H, v * 3);
+      skins.push(s);
+      at.push(aa, tt);
+      tone.push(1 - 0.13 * grow * Math.exp(-Math.pow((lean + 0.72) / 0.22, 2)) + 0.03 * grow * c2);
+    }
+  }
+  const base = sink.count, idx = sink.idx.length;
+  addGrid(sink, n + 1, nc, P, (r, j) => skins[r * nc + j], { hint: H });
+  // it is shaded as the cloth is there, turned by as much as the fold turns it: nothing at its edges
+  for (let v = 0; v < tone.length; v++) {
+    sink.tones[base + v] = tone[v];
+    const o = (base + v) * 3, r = Math.floor(v / nc), j = v % nc, f = r / n;
+    _n.fromArray(H, v * 3);
+    weaveAt(mid, at[v * 2], at[v * 2 + 1], sink, base + v, _n);
+    const share = Math.min(1, 5 * f) * Math.min(1, 5 * (1 - f)) * (j === 0 || j === nc - 1 ? 0 : 1);
+    for (let k = 0; k < 3; k++) sink.nor[o + k] = lerp(_n.getComponent(k), sink.nor[o + k], share);
+    _n.fromArray(sink.nor, o).normalize().toArray(sink.nor, o);
+  }
+  c.tears.exempt(sink, idx, sink.idx.length);
 }
 
 /** Strokes on the torso, mirrored left and right; angles are measured away from `centre`. */

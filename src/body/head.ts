@@ -1026,6 +1026,8 @@ function finish(data: Uint8Array, size: number, srgb: boolean, name: string, hei
 }
 
 export interface FaceColors {
+  /** How real the face is painted (`realOf`): 0 or nothing for the drawn one, 1 for skin as it is, with no pen and next to no painted light. */
+  real?: number;
   skin: string;
   brows: string;
   mouth: string;
@@ -1033,6 +1035,8 @@ export interface FaceColors {
 export interface FaceTextures {
   map: DataTexture;
   normalMap: DataTexture;
+  /** Where skin shines: only a real face has it. */
+  roughnessMap?: DataTexture;
 }
 
 // 1024 square: the columns are dense over the face, and the rows need the height for drawn lines to stay crisp
@@ -1065,7 +1069,7 @@ function warmUp(p: { rows(y0: number, y1: number): void }, size: number): void {
   for (let y = 5; y < size; y += 24) p.rows(y, y + 1);
 }
 
-const faceKey = (g: HeadGrid, colors: FaceColors) => `${g.key}|${colors.skin}|${colors.brows}|${colors.mouth}`;
+const faceKey = (g: HeadGrid, colors: FaceColors) => `${g.key}|${colors.skin}|${colors.brows}|${colors.mouth}|${colors.real ?? 0}`;
 /** A face already painted for this head at `size` or finer (`exact`: at `size`), if there is one. */
 function cachedFace(g: HeadGrid, colors: FaceColors, size: number, exact = false): FaceTextures | null {
   const key = faceKey(g, colors);
@@ -1112,6 +1116,7 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
   const lipC = new Color(colors.mouth);
   const alb = new Uint8Array(S * SH * 4);
   const hgt = new Float32Array(S * SH);
+  const real = colors.real ?? 0, orm = real ? new Uint8Array(S * SH * 4) : null;
   const { xc, ye, w } = g.eye;
   const wm = g.mouth.w;
   const yN = FN * HH;
@@ -1142,6 +1147,7 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
   const deep = lerp(1, 0.75, soft) * (1 - 0.45 * round);
 
   const g2 = (dx: number, sx: number, dy: number, sy: number) => bell((dx * dx) / (sx * sx) + (dy * dy) / (sy * sy));
+  const mottC = noiser(14), freckles = porer(), grain = porer(), creased = noiser(15);
   const mottA = noiser(1), mottB = noiser(2), creases = noiser(3), hairs = noiser(4), hand = noiser(11), pores = porer(), bristles = porer();
   // the pen: a slightly unsteady hand
   let wob = 0;
@@ -1213,9 +1219,17 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
           0.07 * bell(((turnA - 62) / 15) ** 2) * g2(0, 1, y - ye - 0.018, 0.026) +
           0.1 * (1 - 0.6 * round) * ss(44, 76, turnA) * (1 - ss(0.066, 0.094, y)) +
           0.24 * (1 - ss(0.002, 0.02, y)));
+      if (real) {
+        // the light is the scene's: what is left is where blood lies near the skin, and where a hollow never sees the sky
+        const keep = 1 - 0.8 * real, sk = sock * (1 - 0.4 * real), warm = blush + real * fw * (0.35 * g2(x, 0.013, y - yN - 0.004, 0.012) + 0.25 * g2(ax - xc, 0.017, y - ye + 0.012, 0.007));
+        out[o] = (1 - 0.2 * sk) * (1 + lit * keep) * (1 - 0.6 * shade * keep);
+        out[o + 1] = (1 - 0.2 * warm) * (1 - 0.3 * sk) * (1 + lit * keep) * (1 - 1.02 * shade * keep);
+        out[o + 2] = (1 - 0.24 * warm) * (1 - 0.3 * sk) * (1 + 0.9 * lit * keep) * (1 - 0.98 * shade * keep);
+      } else {
       out[o] = (1 - 0.2 * sock) * (1 + lit) * (1 - 0.6 * shade);
       out[o + 1] = (1 - 0.2 * blush) * (1 - 0.3 * sock) * (1 + lit) * (1 - 1.02 * shade);
       out[o + 2] = (1 - 0.24 * blush) * (1 - 0.3 * sock) * (1 + 0.9 * lit) * (1 - 0.98 * shade);
+      }
       out[o + 3] = lined * fw * g2(ax - xc + 0.001, 0.012, y - (ye - 0.0128), 0.003);
       out[o + 4] = lined * fw * g2(ax - 0.0165 * noseW - (yN + 0.0063 - y) * 0.5, 0.0024, y - yN + 0.0067, 0.013);
     }
@@ -1266,6 +1280,17 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
       let bC = skin.b * (tone - 0.045 * (1 - mott));
       let h = 0.5;
       if (fine > 0.02 && fw > 0.01) h += 0.02 * fine * (pores(sa * 620, y * 620) - 0.6);
+      let shine = 0;
+      if (real) {
+        // blotches a finger wide, spots here and there, and the plates and pores of the skin itself
+        const m2 = mottC(sa * 34 + 9, y * 34) - 0.5, spot = (1 - ss(0.1, 0.34, freckles(sa * 210, y * 210))) * ss(0.5, 0.75, mottA(sa * 45 + 30, y * 45));
+        r *= 1 + real * 0.05 * m2;
+        gC *= 1 + real * (0.1 * m2 - 0.07 * spot);
+        bC *= 1 + real * (0.12 * m2 - 0.1 * spot);
+        if (fine > 0.02) h += real * fine * (0.05 * (grain(sa * 900, y * 900) - 0.5) + 0.03 * (creased(sa * 260, y * 420) - 0.5));
+        // oily down the middle of the forehead, on the nose and the chin
+        shine = fw * (0.5 * g2(x, 0.03, y - ye - 0.045, 0.022) + 0.9 * g2(x, 0.011, y - yN - 0.012, 0.024) + 0.45 * g2(x, 0.012, y - 0.016, 0.01) + 0.4 * g2(axc - 0.04, 0.014, y - 0.093, 0.009));
+      }
       if (fw > 0.01) {
         const kq = Math.floor(tx / Q), kf = tx / Q - kq;
         for (let c = 0, o = kq * 5; c < 5; c++, o++) soft4[c] = lerp(lerp(above[o], above[o + 5], kf), lerp(below[o], below[o + 5], kf), qf);
@@ -1287,9 +1312,12 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
             // the upper lip faces down, so it is drawn in shadow; the lower one catches the light, on a cushion either side of its middle
             const belly = bell(((gi - lerp(row.lipB, row.lineL, 0.56)) / (0.24 * (row.lineL - row.lipB))) ** 2) * (bell(((Math.abs(sM) - 0.2) / 0.2) ** 2) + 0.25 * bell((sM / 0.5) ** 2));
             const k = v * (1 - 0.34 * toLine * toLine) * (gi > row.lineM ? 0.78 : 1.0) * (1 - 0.18 * ss(0.5, 1, Math.abs(sM))) * (1 + (0.16 + 0.2 * soft) * belly);
-            r = lerp(r, lr * k, m);
-            gC = lerp(gC, lg * k, m);
-            bC = lerp(bC, lb * k, m);
+            // (a real lip is nearer the skin, and its border is soft)
+            const kr = real ? lerp(k, 1.02 - 0.2 * toLine * toLine + 0.1 * (crease - 0.5), 0.7 * real) : k, mr = m * (1 - 0.3 * real);
+            r = lerp(r, lr * kr, mr);
+            gC = lerp(gC, lg * kr, mr);
+            bC = lerp(bC, lb * kr, mr);
+            if (real) shine = lerp(shine, 0.85, m);
             h += m * (0.16 * (crease - 0.5) + 0.05);
           }
           const line = ss(row.lineL - 0.4, row.lineL - 0.05, gi) * (1 - ss(row.lineU + 0.1, row.lineU + 0.45, gi)) * (1 - ss(0.93, 1, Math.abs(sM))) * (1 - 0.25 * bell(((Math.abs(sM) - 0.5) / 0.22) ** 2));
@@ -1344,7 +1372,9 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
           // (plain lashes: a thinner line that stops at the corner of the eye, and next to nothing along the lower lid)
           const lashU = bell(((gi - row.lidU - 0.3) / (full ? 0.7 + 0.6 * out : 0.46 + 0.2 * out)) ** 2) * (sE > 0 ? 1 - (full ? ss(1 + 0.0017 / w, 1 + 0.0058 / w, sE) : ss(0.96, 1.08, sE)) : 1 - ss(0.98, 1.1, -sE)) * (0.8 + 0.2 * out);
           const lashL = bell(((gi - row.lidL) / 0.46) ** 2) * inX * (full ? 0.1 + 0.42 * ss(-0.2, 0.8, sE) : 0.05 + 0.2 * ss(-0.2, 0.8, sE));
-          const lash = 1 - (1 - clamp(lashU * 1.25 + lashL, 0, 1)) ** 3;
+          // (hairs, not a brush line: they stand apart, and next to none grow below)
+          const comb = real ? 1 - real * (0.3 + 0.45 * (1 - full) * hairs(sa * 5200, y * 300)) : 1;
+          const lash = 1 - (1 - clamp(lashU * 1.25 * comb + lashL * (1 - 0.6 * real), 0, 1)) ** 3;
           r = lerp(r, 0.009, lash);
           gC = lerp(gC, 0.006, lash);
           bC = lerp(bC, 0.006, lash);
@@ -1371,9 +1401,10 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
             // hairs lean outwards: stretch the noise along a slanted direction
             const hair = hairs(sa * 2600 + y * 1500 * (x > 0 ? 1 : -1), y * 420);
             const m = (1 - (1 - clamp(body * (0.62 + 0.75 * hair) * (1 - 0.1 * t), 0, 1)) ** 2) * fw;
-            r = lerp(r, brow.r * 0.34, m);
-            gC = lerp(gC, brow.g * 0.31, m);
-            bC = lerp(bC, brow.b * 0.31, m);
+            const one = real ? hairs(sa * 5200 + y * 3400 * (x > 0 ? 1 : -1), y * 700 + 50) : 0, mr = real ? m * lerp(1, 0.35 + 0.75 * ss(0.3, 0.7, one), real) : m, dye = 0.4 * real;
+            r = lerp(r, brow.r * (0.34 + dye), mr);
+            gC = lerp(gC, brow.g * (0.31 + dye), mr);
+            bC = lerp(bC, brow.b * (0.31 + dye), mr);
             h += m * 0.2 * (hair - 0.3);
           }
         }
@@ -1392,7 +1423,7 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
         const xl = (y > 0.056 ? 0.041 + (y - 0.056) * 0.46 : 0.041 - (0.056 - y) * 0.22) * wide;
         // (a hard face has it cut in with a line; on any other it is a soft turn of the cheek, or it reads as a scar)
         const hardEdge = heavy ? 0.003 : 0.009;
-        const side = (heavy ? 1 : 0.55 * (1 - 0.5 * soft)) * Math.min(1, hollow) * fw * ss(-hardEdge, hardEdge, ax - xl + wob) * (1 - ss(0.1, 0.104, y)) * ss(0.012, 0.03, y);
+        const side = (1 - real) * (heavy ? 1 : 0.55 * (1 - 0.5 * soft)) * Math.min(1, hollow) * fw * ss(-hardEdge, hardEdge, ax - xl + wob) * (1 - ss(0.1, 0.104, y)) * ss(0.012, 0.03, y);
         r *= 1 - 0.1 * side;
         gC *= 1 - 0.16 * side;
         bC *= 1 - 0.16 * side;
@@ -1461,7 +1492,9 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
       }
       if (ink > 0) {
         // colours are mixed in linear light, where nine parts black to one of skin is still a mid grey: press harder
-        const k = 1 - (1 - Math.min(1, ink)) ** 3;
+        const k = (1 - (1 - Math.min(1, ink)) ** 3) * (1 - 0.86 * real);
+        // (what the pen would draw is a furrow in the skin)
+        h -= 0.3 * real * Math.min(1, ink);
         r = lerp(r, 0.01 + skin.r * 0.012, k);
         gC = lerp(gC, 0.006 + skin.g * 0.006, k);
         bC = lerp(bC, 0.006 + skin.b * 0.006, k);
@@ -1472,6 +1505,7 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
       alb[o + 2] = enc(bC);
       alb[o + 3] = 255;
       hgt[ty * S + tx] = h;
+      if (orm) (orm[o] = 255), (orm[o + 1] = Math.round(255 * clamp(1 - 0.4 * shine, 0.4, 1))), (orm[o + 2] = 0), (orm[o + 3] = 255);
     }
   }
   };
@@ -1481,11 +1515,13 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
       const tex: FaceTextures = {
         map: finish(alb, S, true, 'face_albedo', SH),
         normalMap: finish(normalsFromHeight(hgt, S, SH, 5 * (S / 1024), true), S, false, 'face_normal', SH),
+        ...(orm ? { roughnessMap: finish(orm, S, false, 'face_rough', SH) } : {}),
       };
       faceCache.unshift({ key, size: S, tex });
       for (const old of faceCache.splice(8)) {
         old.tex.map.dispose();
         old.tex.normalMap.dispose();
+        old.tex.roughnessMap?.dispose();
       }
       return tex;
     },
@@ -1495,19 +1531,19 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
 const eyeCache = new Map<string, DataTexture>();
 
 /** A painted eye: sclera, iris fibres, limbal ring, pupil and a soft lid shadow. */
-export function eyeTexture(irisColor: string, irisSize = 1): DataTexture {
+export function eyeTexture(irisColor: string, irisSize = 1, real = 0): DataTexture {
   // the iris against the eyeball, 1 to 1.3 (in steps, so that a crowd shares a few textures)
   const big = Math.round(clamp(irisSize - 1, 0, 0.3) * 10) / 10;
-  const id = irisColor + '|' + big;
+  const id = irisColor + '|' + big + '|' + real;
   let t = eyeCache.get(id);
   if (t) return t;
-  const S = 128;
+  const S = real > 0.4 ? 256 : 128;
   const data = new Uint8Array(S * S * 4);
   const iris = new Color(irisColor);
   // texture radius 0.5 ↔ the whole angle the texture spans (`eye.cap`); rho = (angle / cap)^0.6 / 2
   const rIris = Math.pow(IRIS_AT * (1 + big), 0.6) * 0.5;
-  const rPupil = rIris * 0.56;
-  const veined = noiser(8), fibA = noiser(9), fibB = noiser(10);
+  const rPupil = rIris * lerp(0.56, 0.46, real);
+  const veined = noiser(8), web = noiser(12), fibA = noiser(9), fibB = noiser(10);
   for (let y = 0; y < S; y++)
     for (let x = 0; x < S; x++) {
       const u = (x + 0.5) / S - 0.5;
@@ -1520,10 +1556,17 @@ export function eyeTexture(irisColor: string, irisSize = 1): DataTexture {
       let r = 0.54 - 0.45 * edge;
       let g = 0.52 - 0.45 * edge - 0.02 * veins;
       let b = 0.51 - 0.44 * edge - 0.02 * veins;
+      if (real) {
+        // the white is a warm grey with a few fine veins, and goes on round the ball
+        const e2 = ss(rIris, 0.46, rad), vein = Math.max(0, 1 - Math.abs(web(angle * 7 + 60, rad * 22 + 1.5 * veined(x / 9, y / 9)) - 0.5) * 16) * ss(rIris * 1.15, 0.4, rad);
+        r = lerp(r, 0.62 - 0.2 * e2, real);
+        g = lerp(g, 0.58 - 0.26 * e2 - 0.13 * vein, real);
+        b = lerp(b, 0.545 - 0.25 * e2 - 0.13 * vein, real);
+      }
       const k = rad / rIris;
       if (k < 1.08) {
         const fib = fibA(angle * 9 + 20, k * 3) * 0.6 + fibB(angle * 23 + 5, k * 6) * 0.4;
-        const ring = ss(0.6, 0.94, k);
+        const ring = ss(lerp(0.6, 0.78, real), lerp(0.94, 1.04, real), k) * lerp(1, 0.8, real);
         const inner = 1 - ss(0.44, 0.7, k);
         let ir = iris.r * (0.55 + 0.6 * fib) * (1 - 0.94 * ring) * (1 + 0.3 * inner);
         let ig = iris.g * (0.55 + 0.6 * fib) * (1 - 0.94 * ring) * (1 + 0.26 * inner);
@@ -1538,9 +1581,9 @@ export function eyeTexture(irisColor: string, irisSize = 1): DataTexture {
         b = lerp(b, ib, m);
       }
       // lid shadow from above (+v is up on the eyeball)
-      const shade = 1 - 0.62 * ss(-0.03, 0.2, v) * ss(0.02, 0.2, rad + 0.1);
+      const shade = 1 - lerp(0.62, 0.4, real) * ss(-0.03, 0.2, v) * ss(0.02, 0.2, rad + 0.1);
       // a small painted catch-light, up and to one side of the pupil
-      const cl = 0.85 * Math.exp(-((((u - rIris * 0.4) ** 2 + (v - rIris * 0.4) ** 2) / (rIris * 0.2) ** 2) ** 2));
+      const cl = 0.85 * (1 - real) * Math.exp(-((((u - rIris * 0.4) ** 2 + (v - rIris * 0.4) ** 2) / (rIris * 0.2) ** 2) ** 2));
       const o = (y * S + x) * 4;
       data[o] = enc(r * shade + cl * 0.9);
       data[o + 1] = enc(g * shade + cl * 0.9);

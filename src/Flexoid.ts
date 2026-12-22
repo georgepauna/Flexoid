@@ -9,11 +9,12 @@ import { armTurn } from './core/turn';
 import { buildBody, DEFAULT_FACE, FaceOptions } from './body/body';
 import { beforeEyes, eyeTexture, faceTextures, faceTexturesSliced, FM, HeadGrid } from './body/head';
 import { tuckCollar, tuckLegs, tuckWaist } from './parts/tuck';
-import { Cover, Ctx, getPart, madeAs, PartDef, shapeOf, SlotId, SLOTS, wornAs } from './parts/types';
+import { Cover, Ctx, getPart, madeAs, MatKind, PartDef, shapeOf, SlotId, SLOTS, wornAs } from './parts/types';
 import { clothOf, Trunk } from './parts/lie';
 import { uncover } from './parts/tear';
-import { bustSpan, INK } from './parts/util';
+import { bustSpan, clothUnder, INK } from './parts/util';
 import { grime } from './core/weather';
+import { modelled, realOf, resolveStyle, Style, styledBody, styleJSON, StyleOption } from './style';
 import { Condition, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
 import { bareNails, makeMaterial, weathered } from './materials';
 import { shadeFrom, shadeOcclusion } from './core/occlusion';
@@ -223,6 +224,7 @@ export class Flexoid {
   private current: { name: ClipName; opts: PlayOptions } | null = null;
   private leftHanded = false;
   private caricature = false;
+  private style = resolveStyle();
   private missing: Missing | null = null;
   /** The hand a walking aid is in, kept closed on it while it holds nothing else. */
   private aidGrip: HandGrip | null = null;
@@ -413,6 +415,7 @@ export class Flexoid {
     this.mixer = new AnimationMixer(this.object);
     this.person = personOf(config);
     this.caricature = config.caricature === true;
+    this.restyle(config.style);
     this.body = resolveBody(config.body, personBody(this.person), this.caricature);
     this.palette = { ...DEFAULT_PALETTE, ...personColors(this.person), ...config.colors };
     this.face = { ...DEFAULT_FACE, ...personFace(this.person), ...config.face };
@@ -483,6 +486,7 @@ export class Flexoid {
   setConfig(config: FlexoidConfig): this {
     this.person = personOf(config);
     this.caricature = config.caricature === true;
+    this.restyle(config.style);
     this.body = resolveBody(config.body, personBody(this.person), this.caricature);
     this.palette = { ...DEFAULT_PALETTE, ...personColors(this.person), ...config.colors };
     this.face = { ...DEFAULT_FACE, ...personFace(this.person), ...config.face };
@@ -534,6 +538,28 @@ export class Flexoid {
     return this.caricature;
   }
 
+  /**
+   * How realistic or how drawn it is (`config.style`): 'realistic', 'semirealistic', 'inked', a number from 0 to 1,
+   * or some of its parts (`{ surface: 0 }`: the others stay as they are).
+   */
+  setStyle(style: StyleOption): this {
+    this.restyle(typeof style === 'object' ? { ...this.style, ...style } : style);
+    return this.rebuild();
+  }
+  /** The style's parts, each 0 (realistic) to 1. */
+  getStyle(): Style {
+    return { ...this.style };
+  }
+  private restyle(style?: StyleOption): void {
+    this.style = resolveStyle(style);
+    // what was drawn in another style is no use to this one
+    this.built.clear();
+  }
+  /** The body the skeleton and the skin are made for: the sliders, in the proportions of the style. */
+  private figure(): BodyParams {
+    return styledBody(this.body, this.style.shape);
+  }
+
   /** Wear a part, or pass null to take the slot off. */
   setPart(slot: SlotId, part: string | PartSelection | null): this {
     this.applyParts({ [slot]: part });
@@ -547,6 +573,8 @@ export class Flexoid {
     sel.colors = { ...sel.colors, [channel]: color };
     // in the game build colour lives in the vertex colours of the one mesh
     if (this.game) return this.rebuild();
+    // (a sewn seam takes its colour from the cloth)
+    if (modelled(this.style)) for (const key of this.meshes.keys()) key.startsWith(slot + '_') && this.recolor(key);
     const mat = this.findMaterial(`${slot}_${channel}`);
     if (mat) this.tint(mat, color);
     this.tintThings();
@@ -634,7 +662,7 @@ export class Flexoid {
         parts[s] = out;
       } else parts[s] = sel.id;
     }
-    return { ...this.person, body: { ...this.body }, colors: { ...this.palette }, face: { ...this.face }, parts, condition: this.condition, detail: this.detail, ...(this.caricature ? { caricature: true } : {}), ...(this.leftHanded ? { leftHanded: true } : {}), ...(this.missing ? { missing: { ...this.missing } } : {}) };
+    return { ...this.person, body: { ...this.body }, colors: { ...this.palette }, face: { ...this.face }, parts, condition: this.condition, detail: this.detail, ...(this.caricature ? { caricature: true } : {}), ...styleJSON(this.style), ...(this.leftHanded ? { leftHanded: true } : {}), ...(this.missing ? { missing: { ...this.missing } } : {}) };
   }
 
   /** A bone to parent props to (weapons in a hand, a pet on a shoulder…). */
@@ -1230,7 +1258,7 @@ export class Flexoid {
    * held thing has: the caller's to `hold`, to `release` and to dispose of.
    */
   prop(id: PropId, opts: { colors?: Record<string, string>; condition?: Condition; mirror?: boolean; tall?: number; across?: number } = {}): Group {
-    return makeProp(id, { hand: handSize(this.rig), body: this.rig.K / 0.9632, condition: opts.condition ?? this.condition, colors: opts.colors, mirror: opts.mirror, tall: opts.tall, across: opts.across });
+    return makeProp(id, { hand: handSize(this.rig), body: this.rig.K / 0.9632, condition: opts.condition ?? this.condition, colors: opts.colors, mirror: opts.mirror, surface: this.style.surface, tall: opts.tall, across: opts.across });
   }
 
   /**
@@ -1509,6 +1537,17 @@ export class Flexoid {
     return this.palette[k] ?? (k === 'brows' ? this.palette.hair : k === 'nails' ? bareNails(this.palette.skin) : '#ff00ff');
   }
 
+  /** The colour of a worn part's channel. A seam that is sewn, not drawn, is of the cloth it runs in, and lies in its own shade. */
+  private channelColor(def: PartDef, sel: PartSelection, ch: string): string {
+    const own = sel.colors?.[ch], cloth = !own && modelled(this.style) && def.channels[ch].color === INK.color ? clothUnder(def) : null;
+    if (!cloth) return this.resolveColor(own ?? def.channels[ch].color);
+    return '#' + new Color(this.channelColor(def, sel, cloth)).multiplyScalar(0.6).getHexString();
+  }
+  private channelKind(def: PartDef, ch: string): MatKind {
+    const cloth = modelled(this.style) && def.channels[ch].color === INK.color ? clothUnder(def) : null;
+    return def.channels[cloth ?? ch].kind ?? 'cloth';
+  }
+
   private bodyColor(channel: keyof typeof BODY_CHANNELS): string {
     const cd = BODY_CHANNELS[channel] as { color: string; shade?: number };
     const col = this.resolveColor(cd.color);
@@ -1524,7 +1563,7 @@ export class Flexoid {
   private paintFace(m: MeshStandardMaterial, channel: 'head' | 'eye'): void {
     const before = m.map;
     if (channel === 'eye') {
-      m.map = eyeTexture(this.resolveColor('@eyes'), this.headGrid?.eye.iris);
+      m.map = eyeTexture(this.resolveColor('@eyes'), this.headGrid?.eye.iris, realOf(this.style.surface));
     } else if (this.headGrid) {
       // a face painted finer since (`refineFace`) is what this gives back, for as long as it is the same face;
       // not to a game build, which is laid out by the size of its face
@@ -1532,12 +1571,15 @@ export class Flexoid {
       m.map = tex.map;
       m.normalMap = tex.normalMap;
       m.normalScale.set(0.5, -0.5);
+      m.roughnessMap = tex.roughnessMap ?? null;
+      if (tex.roughnessMap) m.roughness = 0.56;
     }
     if (m.map !== before) m.needsUpdate = true;
   }
 
   private faceColors() {
-    return { skin: this.resolveColor('@skin'), brows: this.resolveColor('@brows'), mouth: this.resolveColor('@mouth') };
+    const real = realOf(this.style.surface);
+    return { ...(real ? { real } : {}), skin: this.resolveColor('@skin'), brows: this.resolveColor('@brows'), mouth: this.resolveColor('@mouth') };
   }
 
   /**
@@ -1574,6 +1616,7 @@ export class Flexoid {
         if (m && m.map !== tex.map) {
           m.map = tex.map;
           m.normalMap = tex.normalMap;
+          m.roughnessMap = tex.roughnessMap ?? null;
           m.needsUpdate = true;
         }
         resolve(true);
@@ -1603,8 +1646,7 @@ export class Flexoid {
     else if (owner === 'body') this.tint(m, this.bodyColor(channel as keyof typeof BODY_CHANNELS));
     else {
       const sel = this.parts[owner as SlotId]!;
-      const def = getPart(owner as SlotId, sel.id)!;
-      this.tint(m, this.resolveColor(sel.colors?.[channel] ?? def.channels[channel].color));
+      this.tint(m, this.channelColor(getPart(owner as SlotId, sel.id)!, sel, channel));
     }
   }
 
@@ -1703,7 +1745,7 @@ export class Flexoid {
       return;
     }
     this.stale = false;
-    const sent = (this.sent = { id: ++asked, body: this.body, rev: this.rev, at: this.at });
+    const sent = (this.sent = { id: ++asked, body: this.figure(), rev: this.rev, at: this.at });
     // sent when the caller is done, so several changes made in a row are one build
     queueMicrotask(() => {
       if (this.sent !== sent) return;
@@ -1714,7 +1756,7 @@ export class Flexoid {
         for (const w of this.waiting.splice(0)) w.resolve(this);
         return;
       }
-      Object.assign(sent, { body: { ...this.body }, rev: this.rev, at: this.at });
+      Object.assign(sent, { body: this.figure(), rev: this.rev, at: this.at });
       // a thing that is out as an object is out there too: its part built without it, and the thing baked by itself
       this.worker!.postMessage({ flexoid: 'build', id: sent.id, config: this.toJSON(), game: this.game, face: this.faceSize, out: [...this.out] });
     });
@@ -1845,6 +1887,7 @@ export class Flexoid {
       c.hoodUp = true;
       if (!c.hideHair && c.hatLine === null) c.hatLine = this.rig.tubes.head.m('ears', -0.02);
     }
+    c.modelled = modelled(this.style);
     c.out = this.out;
     c.stumps = stumpsOf(this.rig, this.missing);
     return { c, worn };
@@ -1869,7 +1912,7 @@ export class Flexoid {
     this.given = null;
     if (given) {
       // a finished build of this configuration: shown as it is
-      const newRig = this.fit(this.body);
+      const newRig = this.fit(this.figure());
       const of = (d: GameData) => JSON.stringify([d.source?.config, d.source?.out]);
       for (const d of [given, ...(given.further ?? [])]) {
         if (d.source && d.source.skeleton !== this.stance.skeleton) throw new Error('The game build given is of another body than this configuration makes');
@@ -1885,12 +1928,12 @@ export class Flexoid {
     }
     if (this.worker) {
       // the first skeleton at once, so clips can be played while the first meshes are on their way
-      if (!this.rigKey) this.fit(this.body);
+      if (!this.rigKey) this.fit(this.figure());
       this.takeAid();
       this.ask();
       return this;
     }
-    const newRig = this.fit(this.body);
+    const newRig = this.fit(this.figure());
     this.takeAid();
     const K = this.rig.K;
 
@@ -1979,7 +2022,7 @@ export class Flexoid {
         const cd = def.channels[ch];
         if (!cd) throw new Error(`Part ${def.id} draws into unknown channel "${ch}"`);
         // skin and hair a part draws (a bare arm in a torn sleeve, a fur-less scalp) stay as they are
-        return makeMaterial(`${slot}_${ch}`, cd.kind ?? 'cloth', this.resolveColor(sel.colors?.[ch] ?? cd.color), { opacity: cd.opacity ?? 1, wear: cd.color.startsWith('@') ? 0 : level });
+        return makeMaterial(`${slot}_${ch}`, this.channelKind(def, ch), this.channelColor(def, sel, ch), { opacity: cd.opacity ?? 1, wear: cd.color.startsWith('@') ? 0 : level, surface: this.style.surface });
       };
       const keys = this.commit(slot, c.b, K, seen, material, level, SLOTS.indexOf(slot) * 13 + 1, pieces, (ch) => def.channels[ch] === INK);
       for (const [id, b] of c.apart ?? []) {
@@ -2015,11 +2058,13 @@ export class Flexoid {
       const keys = this.commit('body', c.b, K, seen, (ch) => {
         const cd = BODY_CHANNELS[ch as keyof typeof BODY_CHANNELS];
         if (ch === 'head' || ch === 'eye') {
-          const m = makeMaterial(`body_${ch}`, cd.kind, '#ffffff', { textures: false });
+          const m = makeMaterial(`body_${ch}`, cd.kind, '#ffffff', { textures: false, surface: this.style.surface });
           this.paintFace(m, ch);
+          // (wet: the light in it is the scene's own, not painted on)
+          if (ch === 'eye' && realOf(this.style.surface) > 0.4) m.roughness = 0.1, m.envMapIntensity = 0.7;
           return m;
         }
-        return makeMaterial(`body_${ch}`, cd.kind, this.bodyColor(ch as keyof typeof BODY_CHANNELS));
+        return makeMaterial(`body_${ch}`, cd.kind, this.bodyColor(ch as keyof typeof BODY_CHANNELS), { surface: this.style.surface });
       }, 0, 0, pieces);
       if (keep) this.built.set('body', { def: null, sig: bodySig, reads: [...c.reads], covers: [], keys, skirts: [], carry: [], eyes: [0, 0], cloth: null });
     }
@@ -2219,7 +2264,7 @@ export class Flexoid {
     const mat = (ch: string) => {
       let m = mats.get(ch);
       const cd = def.channels[ch];
-      if (!m) mats.set(ch, (m = makeMaterial(`${k.holds}_${ch}`, cd.kind ?? 'cloth', this.resolveColor(sel.colors?.[ch] ?? cd.color), { opacity: cd.opacity ?? 1, wear: cd.color.startsWith('@') ? 0 : level })));
+      if (!m) mats.set(ch, (m = makeMaterial(`${k.holds}_${ch}`, this.channelKind(def, ch), this.channelColor(def, sel, ch), { opacity: cd.opacity ?? 1, wear: cd.color.startsWith('@') ? 0 : level, surface: this.style.surface })));
       return m;
     };
     return [...c.solo.build(this.rig.K, (ch) => mat(ch).userData.uvRepeat ?? 1, (ch) => mat(ch).userData.paint ?? 0)].map(({ channel, geometry, sink }) => ({ channel, geometry, material: mat(channel), sink, ink: def.channels[channel] === INK }));
@@ -2234,7 +2279,7 @@ export class Flexoid {
       if (!sel || !def) continue;
       for (const m of g.children as Mesh[]) {
         const ch = m.userData.channel as string;
-        if (def.channels[ch]) this.tint(m.material as MeshStandardMaterial, this.resolveColor(sel.colors?.[ch] ?? def.channels[ch].color));
+        if (def.channels[ch]) this.tint(m.material as MeshStandardMaterial, this.channelColor(def, sel, ch));
       }
     }
   }

@@ -114,6 +114,8 @@ export interface PropOptions {
   hand?: number;
   /** The size of the body it is for, against the usual one of 1.75 m (`Flexoid.prop` gives its own; default: as the hand). Only what lies on the body goes with it: how far a sack's neck reaches over a shoulder. */
   body?: number;
+  /** What its surfaces are, 0 real to 0.7 inked (`Style.surface`; `Flexoid.prop` gives its own). */
+  surface?: number;
   /** A colour a channel, over the prop's own. */
   colors?: Record<string, string>;
   condition?: Condition;

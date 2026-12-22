@@ -14,6 +14,9 @@ import { hyp } from './core/math';
 export interface TextureSet {
   /** Albedo multiplier (sRGB), tinted by material.color. */
   map: DataTexture;
+  /** The grain as normals, and how rough it is (green) and how much metal (blue): only a realistic surface has them. */
+  normalMap?: DataTexture;
+  roughnessMap?: DataTexture;
   /** Tiles per UV unit (0.25 m). Always even, so closed loops stay seamless. */
   repeat: number;
 }
@@ -21,7 +24,7 @@ export interface TextureSet {
 const SIZE = 256;
 
 // ---- tileable noise ----------------------------------------------------------
-function h2(x: number, y: number, seed: number): number {
+export function h2(x: number, y: number, seed: number): number {
   let n = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(seed | 0, 1274126177);
   n = Math.imul(n ^ (n >>> 13), 1103515245);
   n ^= n >>> 16;
@@ -33,7 +36,7 @@ const sm = (t: number) => t * t * (3 - 2 * t);
 // the corners of the cells asked about, per noise (its cells and its seed): drawn once, asked for by every texel of the tile
 let lattices = new Map<number, Float64Array>();
 /** Value noise with fx × fy cells per tile (u, v in 0..1). */
-function noise(u: number, v: number, fx: number, fy: number, seed: number): number {
+export function noise(u: number, v: number, fx: number, fy: number, seed: number): number {
   const id = fx + 256 * (fy + 256 * seed);
   let at = lattices.get(id);
   if (!at) {
@@ -50,7 +53,7 @@ function noise(u: number, v: number, fx: number, fy: number, seed: number): numb
   const a = at[y0 + x0], b = at[y0 + x1], c = at[y1 + x0], d = at[y1 + x1];
   return a + (b - a) * tx + (c - a) * ty + (a - b - c + d) * tx * ty;
 }
-function fbm(u: number, v: number, f: number, oct: number, seed: number): number {
+export function fbm(u: number, v: number, f: number, oct: number, seed: number): number {
   let s = 0, a = 0.5, n = 0;
   for (let o = 0; o < oct; o++) {
     s += a * noise(u, v, f, f, seed + o * 17);
@@ -61,7 +64,7 @@ function fbm(u: number, v: number, f: number, oct: number, seed: number): number
   return s / n;
 }
 /** Worley noise: [F1, F2] distances in cell units, f cells per tile. */
-function cells(u: number, v: number, f: number, seed: number, out: [number, number]): [number, number] {
+export function cells(u: number, v: number, f: number, seed: number, out: [number, number]): [number, number] {
   const x = u * f;
   const y = v * f;
   const ix = Math.floor(x);
@@ -79,16 +82,16 @@ function cells(u: number, v: number, f: number, seed: number, out: [number, numb
   out[1] = f2;
   return out;
 }
-const fr = (x: number) => x - Math.floor(x);
-const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
-const ss = (a: number, b: number, x: number) => sm(sat((x - a) / (b - a)));
+export const fr = (x: number) => x - Math.floor(x);
+export const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+export const ss = (a: number, b: number, x: number) => sm(sat((x - a) / (b - a)));
 
 // ---- ink ---------------------------------------------------------------------
 /**
  * Pen strokes, rasterised into a tile that wraps: clusters of roughly parallel
  * strokes (hatching), each one tapered like a brush-pen line.
  */
-interface StrokeSpec {
+export interface StrokeSpec {
   /** Clusters per tile. */
   n: number;
   /** Strokes per cluster. */
@@ -106,7 +109,7 @@ interface StrokeSpec {
   bow?: number;
 }
 
-function strokes(seed: number, sp: StrokeSpec): Float32Array {
+export function strokes(seed: number, sp: StrokeSpec, SIZE = 256): Float32Array {
   const out = new Float32Array(SIZE * SIZE);
   let k = 0;
   const rnd = () => h2(k++, seed, 77);
@@ -365,8 +368,8 @@ const PATTERNS: Partial<Record<MatKind, Pattern>> = {
   },
 };
 
-function tex(data: Uint8Array, srgb: boolean): DataTexture {
-  const t = new DataTexture(data, SIZE, SIZE, RGBAFormat, UnsignedByteType);
+export function tex(data: Uint8Array, srgb: boolean, size = SIZE): DataTexture {
+  const t = new DataTexture(data, size, size, RGBAFormat, UnsignedByteType);
   t.wrapS = t.wrapT = RepeatWrapping;
   t.magFilter = LinearFilter;
   t.minFilter = LinearMipmapLinearFilter;

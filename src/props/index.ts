@@ -99,7 +99,7 @@ export function propPieces(id: PropId, o: PropOptions = {}): { channel: string; 
   const mat = (ch: string) => {
     let mm = mats.get(ch);
     const cd = def.channels[ch];
-    if (!mm) mats.set(ch, (mm = makeMaterial(`${id}_${ch}`, cd.kind ?? 'cloth', o.colors?.[ch] ?? cd.color, { opacity: cd.opacity ?? 1, wear: worn })));
+    if (!mm) mats.set(ch, (mm = makeMaterial(`${id}_${ch}`, cd.kind ?? 'cloth', o.colors?.[ch] ?? cd.color, { opacity: cd.opacity ?? 1, wear: worn, surface: o.surface })));
     return mm;
   };
   return [...b.build(1, (ch) => mat(ch).userData.uvRepeat ?? 1, (ch) => mat(ch).userData.paint ?? 0)].map(({ channel, geometry, sink }) => ({ channel, geometry, material: mat(channel), sink }));

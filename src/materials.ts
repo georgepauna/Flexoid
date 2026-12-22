@@ -1,5 +1,7 @@
 import { Color, DoubleSide, FrontSide, MeshStandardMaterial } from 'three';
 import { MatKind } from './parts/types';
+import { realTextures } from './real';
+import { realOf, STYLES } from './style';
 import { getTextures, uvRepeat } from './textures';
 
 const NAIL_BARE = new Color('#f4d3c8');
@@ -55,6 +57,8 @@ export interface MaterialOptions {
   opacity?: number;
   /** Wear level 0..3: fades the colour and swaps in a more scuffed and stained texture. */
   wear?: number;
+  /** `Style.surface`: from 0.4 down the tiles are what the material is made of (`real.ts`), over that they are inked. */
+  surface?: number;
   /** Skip the shared detail textures (flat colour, smallest export). */
   textures?: boolean;
 }
@@ -76,8 +80,17 @@ export function makeMaterial(name: string, kind: MatKind, color: string, opts: M
     metalness: look.metalness,
     side: kind === 'skin' || kind === 'eye' ? FrontSide : DoubleSide,
   });
-  const tx = o.textures === false ? null : getTextures(kind, wear);
+  const real = realOf(o.surface ?? STYLES.inked), grain = real > 0.4;
+  // (hatching gives way in steps, so that a crowd shares a few tiles)
+  const tx = o.textures === false ? null : grain ? realTextures(kind, wear) : getTextures(kind, wear, 1 - Math.round(real * 4) / 4);
   if (tx) m.map = tx.map;
+  if (tx?.normalMap) {
+    m.normalMap = tx.normalMap;
+    m.normalScale.set(1, -1);
+    m.roughnessMap = m.metalnessMap = tx.roughnessMap!;
+    m.roughness = kind === 'skin' ? 0.56 : 1;
+    m.metalness = kind === 'metal' || kind === 'mail' ? 1 : 0;
+  }
   if (kind === 'glass' && opacity < 1) {
     m.transparent = true;
     // drawn once, both faces together: three.js draws a pane's back and front apart otherwise, and sets the material up anew for each, every frame
@@ -93,7 +106,8 @@ export function makeMaterial(name: string, kind: MatKind, color: string, opts: M
   // painted shading is baked into the vertex colours (see paintShading); smooth, shiny and lit kinds stay clean
   const paint = kind === 'eye' || kind === 'glass' || kind === 'glow' ? 0 : kind === 'plastic' ? 0.6 : 1;
   if (paint > 0) m.vertexColors = true;
-  m.userData.paint = paint;
+  // (light does by itself most of what the paint is there to say)
+  m.userData.paint = paint * (1 - 0.6 * real);
   m.userData.kind = kind;
   m.userData.wear = wear;
   m.userData.uvRepeat = tx ? tx.repeat : uvRepeat(kind);

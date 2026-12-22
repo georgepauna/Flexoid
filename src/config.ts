@@ -3,6 +3,7 @@ import { FaceOptions } from './body/body';
 import { SlotId } from './parts/types';
 import type { Age, BodyFrame, Build, Features } from './person';
 import type { Missing } from './limbs';
+import type { StyleOption } from './style';
 
 /** How used a piece is: fresh from the shop, lived in, frayed and stained, or falling apart. */
 export const CONDITIONS = ['pristine', 'worn', 'ragged', 'torn'] as const;
@@ -74,6 +75,12 @@ export interface FlexoidConfig {
    * through another now and then. Default false: a slider past its ends is brought back to them.
    */
   caricature?: boolean;
+  /**
+   * How realistic or how drawn the character is: 'realistic' (0), 'semirealistic' (0.35), 'inked' (0.7, the house
+   * style and the default) or a number between them; or its parts one by one, `{ shape: 0.7, surface: 0, lines: 0 }`
+   * (`Style`). `styleScene` sets a scene's light and ink to go with it.
+   */
+  style?: StyleOption;
   colors?: Partial<Palette>;
   face?: Partial<FaceOptions>;
   parts?: Partial<Record<SlotId, PartSelection | string | null>>;

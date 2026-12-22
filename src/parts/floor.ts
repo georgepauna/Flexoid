@@ -79,7 +79,7 @@ function face(f: Floor, theta: number, t: number): Hit | null {
 }
 
 /** The piece that something `off` from the tube lies on there: the outermost one it is over. */
-function under(floors: Floor[], tube: Tube, theta: number, t: number, off: number): Floor | null {
+export function under(floors: Floor[], tube: Tube, theta: number, t: number, off: number): Floor | null {
   let best: Floor | null = null, most = -1;
   for (const f of floors) {
     if (f.tube !== tube) continue;
@@ -118,16 +118,22 @@ export function lay(floors: Floor[], tube: Tube, theta: number, t: number, off: 
 
 /** The weave of a piece runs on from the cloth it is cut from: each point of `grid` takes the texture that `f` has at its place on the tube. */
 export function runOn(f: Floor, sink: Sink, grid: LoftGrid): void {
-  const n = grid.thetas.length, uv = f.sink.uv, g = f.grid, turn = g.closed ? uv[(g.base + g.vc - 1) * 2] - uv[g.base * 2] : 0;
-  for (let i = 0; i < grid.rows; i++) for (let j = 0; j < grid.vc; j++) {
-    const theta = grid.thetas[j % n], h = face(f, theta, grid.t[i * n + (j % n)]);
-    if (!h) continue;
-    let u = 0, v = 0;
-    for (let k = 0; k < 3; k++) (u += uv[h.i[k] * 2] * h.w[k]), (v += uv[h.i[k] * 2 + 1] * h.w[k]);
-    const o = (grid.base + i * grid.vc + j) * 2;
-    sink.uv[o] = u + turn * Math.floor((theta - g.thetas[0]) / TAU);
-    sink.uv[o + 1] = v;
+  const n = grid.thetas.length;
+  for (let i = 0; i < grid.rows; i++) for (let j = 0; j < grid.vc; j++) weaveAt(f, grid.thetas[j % n], grid.t[i * n + (j % n)], sink, grid.base + i * grid.vc + j);
+}
+/** The same for one point of a sink; `n` takes the way the cloth faces there. */
+export function weaveAt(f: Floor, theta: number, t: number, sink: Sink, vertex: number, n?: Vector3): void {
+  const uv = f.sink.uv, g = f.grid, turn = g.closed ? uv[(g.base + g.vc - 1) * 2] - uv[g.base * 2] : 0, h = face(f, theta, t);
+  if (!h) return;
+  if (n) {
+    n.set(0, 0, 0);
+    for (let k = 0; k < 3; k++) for (let a = 0, o = h.i[k] * 3; a < 3; a++) n.setComponent(a, n.getComponent(a) + f.sink.nor[o + a] * h.w[k]);
+    n.normalize();
   }
+  let u = 0, v = 0;
+  for (let k = 0; k < 3; k++) (u += uv[h.i[k] * 2] * h.w[k]), (v += uv[h.i[k] * 2 + 1] * h.w[k]);
+  sink.uv[vertex * 2] = u + turn * Math.floor((theta - g.thetas[0]) / TAU);
+  sink.uv[vertex * 2 + 1] = v;
 }
 
 const value = (e: number | ((th: number) => number) | undefined, th: number, or: number) => (typeof e === 'function' ? e(th) : (e ?? or));
