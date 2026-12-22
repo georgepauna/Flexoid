@@ -592,7 +592,7 @@ export function curtain(c: Ctx, channel: string, o: CurtainOpts): void {
       const back = near(theta, BACK, 1.25);
       neck.pos(neck.tOf(Math.max(y, o.lies ? neckY : lerp(neckY, 0, back))), theta, _k);
       // (what ends above the collar asks nothing about the top, and is not drawn again with it)
-      const low = back * smoothstep(neckY + 0.01, neckY - 0.012, y), flare = napeAt(c, theta, y) + (low > 0 && c.worn.top && !o.lies ? topLayer(c) * low : 0);
+      const low = back * smoothstep(neckY + 0.01, neckY - 0.012, y), flare = napeAt(c, theta, y) + (!o.lies && low > 0 && c.worn.top ? topLayer(c) * low : 0);
       _k.x += flare * Math.cos(theta), _k.z += flare * Math.sin(theta);
       const out0 = (_k.x - _p.x) * Math.cos(theta) + (_k.z - _p.z) * Math.sin(theta), own = smoothstep(-0.012, 0.004, out0) * smoothstep(0, 0.2, v);
       _p.x += (_k.x - _p.x) * own, _p.z += (_k.z - _p.z) * own;
@@ -1117,7 +1117,9 @@ export function offBack(c: Ctx, p: Vector3, off: number): Vector3 {
   const torso = c.t.torso, y = p.y - 0.01;
   if (y > c.d.shoulderY + 0.05) return p;
   torso.pos(torso.tOf(y), BACK, _p);
-  p.z = Math.min(p.z, _p.z - (wornOver(c) + off) * smoothstep(c.d.shoulderY + 0.05, c.d.shoulderY + 0.01, y) + (y > c.d.shoulderY + 0.01 ? 0.004 : 0));
+  const k = smoothstep(c.d.shoulderY + 0.05, c.d.shoulderY + 0.01, y), z = (over: number) => _p.z - (over + off) * k + (y > c.d.shoulderY + 0.01 ? 0.004 : 0);
+  // (as in `lieOn`: what hangs clear of any coat does not ask which)
+  if (p.z > z(MOST_OVER)) p.z = Math.min(p.z, z(wornOver(c)));
   return p;
 }
 
@@ -1305,6 +1307,8 @@ export function plait(c: Ctx, path: Vector3[], r: number, side: Vector3, skinAt:
 }
 
 /** How far whatever is worn on the chest and back stands off the skin, for hair that lies on it. */
+/** The most `wornOver` can be. */
+const MOST_OVER = 0.056;
 export const wornOver = (c: Ctx): number => (c.has('top', 'armor') ? 0.034 : c.has('top', 'outer') ? 0.026 : 0.014) + (c.has('cape') ? 0.022 : 0);
 
 hairPart(
@@ -1459,6 +1463,8 @@ export function lieOn(c: Ctx, p: Vector3, off: number, front: boolean): void {
     if (Math.abs(torso.pos(t, sgn * (left ? m : Math.PI - m), _p).x) > Math.abs(p.x)) a = m;
     else b = m;
   }
+  // (hair that would clear the thickest coat asks nothing about the clothes, and is not drawn again with them)
+  if (sgn * (_p.z + sgn * (MOST_OVER + off) - p.z) <= 0) return;
   const z = lerp(p.z, _p.z + sgn * (wornOver(c) + off), k);
   p.z = front ? Math.max(p.z, z) : Math.min(p.z, z);
 }
