@@ -1,5 +1,5 @@
 import { BuildWorker, Flexoid } from '../Flexoid';
-import { GameData, gameBuffers } from './bake';
+import { GameData, gameBuffers } from './data';
 
 interface Reply {
   flexoid: 'built';

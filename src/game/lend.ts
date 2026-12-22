@@ -1,5 +1,5 @@
 import { BasicDepthPacking, BufferGeometry, Material, Mesh, MeshDepthMaterial, MeshDistanceMaterial, REVISION, RGBADepthPacking, SkinnedMesh } from 'three';
-import { GameBuild, GameData, gameMeshes } from './bake';
+import { copyOf, GameBuild, GameData, gameMeshes } from './data';
 
 /** The meshes of builds that several characters show together, by the data they are of. */
 const lent = new WeakMap<GameData, GameBuild>();
@@ -41,7 +41,5 @@ export function shadowSort(mesh: SkinnedMesh): void {
   [mesh.customDepthMaterial, mesh.customDistanceMaterial] = pair;
 }
 
-/** The materials that are a figure's own over again, for its face and its things: which one each is a copy of. */
-export const copyOf = new WeakMap<Material, Material>();
 /** A mesh's material, or the one it is a copy of. */
 export const firstOf = (mesh: Mesh): Material => copyOf.get(mesh.material as Material) ?? (mesh.material as Material);

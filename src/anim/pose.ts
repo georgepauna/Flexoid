@@ -4,7 +4,7 @@ import { BONE_DEFS, BONE_NAMES, BONE_PARENT, BoneName, FINGERS } from '../core/b
 import type { Aside, Kept } from '../carry';
 import { GRIP_LEAN, gripFrame, pinchedHand } from '../hold';
 import { Rig } from '../core/rig';
-import { eyeOf, mouthOf } from '../body/head';
+import { eyeOf, mouthOf } from '../core/face';
 import { Manner, NO_MANNER } from './manner';
 import type { Workplace } from './gait';
 import { clamp, DEG, lerp, smoothstep, hyp } from '../core/math';

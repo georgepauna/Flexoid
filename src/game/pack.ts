@@ -1,5 +1,5 @@
 import { AnimationClip, QuaternionKeyframeTrack, VectorKeyframeTrack } from 'three';
-import type { GameData } from './bake';
+import type { GameData } from './data';
 
 /**
  * A baked clip as plain arrays, to keep with the build of the character it was baked for (`GameData.clips`): its name,

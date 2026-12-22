@@ -16,7 +16,7 @@ const ALL = '*';
 const slots = (...names) => names.flatMap((s) => [`catalogue: catalogue: every ${s} builds`, `wear: condition: every ${s} builds`]);
 const AREAS = [
   // the body under everything, and how the tests are run
-  [/^src\/(Flexoid|index|node)\.ts$|^src\/core\/(rig|bones|turn|builder|params|math|prims|tube|solid|seat|weld)\.ts$|^src\/body\/(body|muscle|nape|shoulder|lower|hip|foot)\.ts$/, [ALL]],
+  [/^src\/(Flexoid|figure|index|node)\.ts$|^src\/core\/(rig|bones|turn|builder|params|math|prims|tube|solid|seat|weld)\.ts$|^src\/body\/(body|muscle|nape|shoulder|lower|hip|foot)\.ts$/, [ALL]],
   [/^(package-lock\.json|tsconfig\.json|vitest\.config\.\w+|tests\/kit\.ts)$/, [ALL]],
   // clothes: a file of one slot is that slot built, a file of many is the catalogue built
   [/^src\/parts\/(\w+)\.ts$/, (m) => ({ tops: slots('top'), bottoms: slots('bottom'), boots: slots('boots'), hats: slots('hat'), hair: [...slots('hair'), 'catalogue: look: gives a hairstyle'], hairstyles: [...slots('hair'), 'catalogue: look: gives a hairstyle', 'worlds', 'people: people: draws the people'], beards: slots('beard'), glasses: slots('glasses'), ears: slots('ears'), marks: slots('marks'), gloves: slots('gloves'), neck: slots('neck'), back: slots('back'), capes: [...slots('cape'), 'cloth'], limbs: [...slots('falseleg', 'falsehand', 'aid'), 'limbs'], gear: slots('arms', 'belt', 'harness', 'legs', 'neck') })[m[1]]],
@@ -42,11 +42,13 @@ const AREAS = [
   [/^src\/ink\.ts$/, ['catalogue: ink in a game scene']],
   [/^src\/core\/bust\.ts$/, ['people: people: gives a body with a bust', 'game: live changes: keeps what hangs over a skirt']],
   [/^src\/body\/hand\.ts$/, ['people: a bare hand', 'animation: things in hands', 'perform: things that say how they are handled']],
-  [/^src\/body\/head\.ts$|^src\/expression\.ts$/, ['face', 'bearing', 'export: a face that moves', 'people: people: gives people faces', 'people: people: draws a face']],
+  [/^src\/body\/(head|shapes)\.ts$|^src\/core\/face\.ts$|^src\/expression\.ts$/, ['face', 'bearing', 'export: a face that moves', 'people: people: gives people faces', 'people: people: draws a face']],
   [/^src\/bearing\.ts$/, ['bearing']],
   // files and game builds
   [/^src\/export\.ts$/, ['export', 'face: the face a clip asks for: comes back out', 'limbs: a limb missing: is a game build', 'carry: things kept on the body: writes the carry points']],
   [/^src\/game\/props\.ts$/, ['game: a pack of props']],
+  // (what the light door is made of, and what it must not bring along: an import is enough to break that)
+  [/^src\/(play|cel|ink|paint|cull|hold|handling|expression|bearing|carry|style|person)\.ts$|^src\/game\/(data|lend|pack)\.ts$|^src\/core\/face\.ts$|^src\/anim\/(pose|limits|gait|fit|manner|reach)\.ts$|^src\/world\/legs\.ts$/, ['play']],
   [/^src\/game\/(?!props\.ts)|^src\/worker\.ts$/, ['game', 'export: export', 'limbs: a limb missing: is a game build']],
   // clips, and what is laid over them
   [/^src\/anim\/(clips|chores|combat|moves|social|story|pose|fit|motion|gait|going|manner|afoot|bodily|living)\.ts$/, ['style: the style of a character', 'animation', 'limits', 'face: the face a clip asks for', 'cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: goes into a place on one side']],
