@@ -12,7 +12,7 @@ A first-person shooter asked for five things. This page says for each what was b
 
 ## 1. First-person arms
 
-Commit: "One's own arms: a game build of the two arms alone, and a view from the eyes".
+Commit `40d6364`: "One's own arms: a game build of the two arms alone, and a view from the eyes".
 
 ```ts
 const arms = new Flexoid(config, { game: { only: 'arms' } });   // or Flexoid.gameData(config, { only: 'arms' }) in a build step, then packGame
@@ -30,7 +30,7 @@ arms.eyePoint();          // the point between the eyes, in the world
 
 ## 2. Guns that work
 
-Commit: "Guns that work: six guns, three grenades and a breaching charge with parts that move".
+Commit `408a17f`: "Guns that work: six guns, three grenades and a breaching charge with parts that move".
 
 `carbine`, `compactsmg`, `lmg`, `pumpgun`, `marksman`, `sidearm` (`GUN_IDS`), `fraggrenade`, `smokegrenade`, `flashgrenade`, `breachcharge`. The README has the calls ("Guns that work"); in short:
 
@@ -51,7 +51,7 @@ propSpots('carbine');              // muzzle, port, throw, magazine, well, out, 
 
 ## 3. First-person clips
 
-Commit: "One's own hands at work: 21 clips for a camera at the eyes, and the gun's parts with them".
+Commit `7784b54`: "One's own hands at work: 21 clips for a camera at the eyes, and the gun's parts with them".
 
 The table of clips with their moments is in the README ("One's own arms"). The calls:
 
@@ -73,7 +73,7 @@ view.update(dt);
 
 ## 4. Third-person clips and layers
 
-Commit: "A gun held on its target over any gait, leant out of cover, and what else soldiers do with one".
+Commit `94079a0`: "A gun held on its target over any gait, leant out of cover, and what else soldiers do with one".
 
 For the rifle on the move it is a layer and not clips: `AimGun` over whatever `Locomotion` or a gait does, with an `Aimer` that puts the barrel on a line. The README has the calls ("A gun held on its target"). `AimRifle` itself was not usable for it: it is drawn out of a stance turned by 32 degrees.
 
@@ -95,7 +95,7 @@ For the rifle on the move it is a layer and not clips: `AimGun` over whatever `L
 
 ## 5. Downed and revived
 
-Commit: "Down but alive, and brought back: a pistol from the ground, dragging along, a revival of two".
+Commit `181773f`: "Down but alive, and brought back: a pistol from the ground, dragging along, a revival of two".
 
 `DownFall` → `DownAim` (loop) with `DownFire` and `DownDrag` (loop, 0.3 m/s backwards) → `DownRise` alone, or `ReviveTake` with `ReviveGive` beside it. The README has the placing and the marks of the two side by side ("Down, and brought back").
 
@@ -106,3 +106,9 @@ Commit: "Down but alive, and brought back: a pistol from the ground, dragging al
 ## The whole of it
 
 What was measured here was measured on a desktop in Node and in a software renderer. Nothing of these five was run on a handheld, in a WebView or over a network.
+
+**Which door.** `FirstPerson`, `workGun`, `Aimer` and `PropPack` come out of the whole library, `flexoid`. The light door, `flexoid/play`, has none of them: a `PlayFigure` shows a build and plays the clips that came with it, but the clips' `works` and a gun's `moves` are looked up in the library's own tables. So a game that wants these five things sends the whole library along, also when all its figures and guns come out of packs. To carry those tables in the packs, and so make the light door enough, was not done.
+
+**What it changed for what was there.** The bake of every older clip on one body was compared with the library before (`331db19`), and random characters with it: the same, but for `SlateTake` and `SlatePut`. Their hand is now where `TakeNotes` has it on that body; it was where a body of 1.75 m would have it.
+
+**In the preview**, two figures side by side stand face to face, so the pair of a revival does not meet there. Place them as the README says.
