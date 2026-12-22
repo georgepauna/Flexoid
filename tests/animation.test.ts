@@ -4,9 +4,11 @@ import '../src/node';
 import * as FLEXOID from '../src/index';
 import { BOTTLE, BOW, ClipProp, clipsOf, placesOf, describeProps, eyeOf, mouthOf, gripFrame, GAUGE, SCANNER, TELESCOPE, getProp, listProps, makeProp, PROP_IDS, PROP_KINDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody, propHandling, propSpots, Pose } from '../src';
 import { BODIES } from './kit';
+import { HANG_BONES } from '../src';
 import { armTurn, TURN_BONES } from '../src/index';
 
 const DEG = Math.PI / 180;
+const HANGS: readonly string[] = HANG_BONES;
 
 describe('animation', () => {
   it('bakes every clip with finite, loopable keys', () => {
@@ -100,8 +102,8 @@ describe('animation', () => {
           if (n === 4) {
             let dot = 0;
             for (let s = 0; s < 4; s++) dot += got[s] * ref.values[k * 4 + s];
-            // within a fifth of a degree of the frame it replaces
-            expect(1 - Math.abs(dot), `${name}: ${tr.name} at ${ref.times[k]}`).toBeLessThan(2e-6);
+            // within a fifth of a degree of the frame it replaces, and what only swings within half a degree
+            expect(1 - Math.abs(dot), `${name}: ${tr.name} at ${ref.times[k]}`).toBeLessThan(HANGS.includes(tr.name.split('.')[0]) ? 1e-5 : 2e-6);
           } else {
             for (let s = 0; s < n; s++) expect(Math.abs(got[s] - ref.values[k * n + s])).toBeLessThan(0.002);
           }
@@ -1227,7 +1229,8 @@ describe('things in hands', () => {
       f.object.updateMatrixWorld(true);
       return BONE_NAMES.map((b) => f.getBone(b).quaternion.clone());
     };
-    const apart = (a: Quaternion[], b: Quaternion[]) => Math.max(...a.map((q, i) => q.angleTo(b[i]))) / DEG;
+    // (what hangs swings on over the end of a clip: it is near where the next one has it, not on it)
+    const apart = (a: Quaternion[], b: Quaternion[]) => Math.max(...a.map((q, i) => q.angleTo(b[i]) / (HANGS.includes(BONE_NAMES[i]) ? 30 : 1))) / DEG;
     for (const [config, mirror] of [[{}, false], [{ age: 'child' }, false], [{ body: { height: 1.98 }, build: 'heavy' }, true]] as [FlexoidConfig, boolean][]) {
       const f = new Flexoid(config, { faceResolution: 64 }), who = `${f.getBody().height} m`, scene = new Group().add(f.object);
       for (const clip of ['ShoulderSack', 'SetDownSack'] as const) {
@@ -2123,8 +2126,10 @@ describe('gestures over a gait', () => {
     const all = gestureBones('both');
     for (const b of ['Root', 'Hips', 'Spine', 'Chest', 'LeftUpperLeg', 'RightFoot', 'Cape1']) expect(all, b).not.toContain(b);
     for (const b of ['Neck', 'Head', 'LeftShoulder', 'RightHand', 'LeftIndexDistal', 'RightGrip']) expect(all, b).toContain(b);
-    expect(gestureBones('R').filter((b) => b.startsWith('Left'))).toEqual([]);
-    expect(gestureBones('head')).toEqual(['Neck', 'Head']);
+    // (what hangs from the head goes with it, on both sides)
+    const onHead = HANG_BONES.filter((b) => /Tail|Earring/.test(b));
+    expect(gestureBones('R').filter((b) => b.startsWith('Left')).sort()).toEqual(['LeftEarring', 'LeftTail']);
+    expect(gestureBones('head')).toEqual(['Neck', 'Head', ...onHead]);
     expect(gestureBones('L').length).toBe(gestureBones('R').length);
     // by default a clip is split as it says itself, and a tool's grip track goes with its hand
     expect(upperBody(f.getClip('Wave'))).toBe(upperBody(f.getClip('Wave'), 'R'));
