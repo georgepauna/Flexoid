@@ -211,7 +211,7 @@ describe('look', () => {
     expect(changes.map((c) => c.path)).toEqual(['parts.top.variant', 'parts.hair.variant']);
     // and the catalogue says which parts are made another way
     const tops = describeCatalogue().slots.find((s) => s.id === 'top')!.parts;
-    expect(tops.filter((p) => p.variants).map((p) => p.id).sort()).toEqual(['peasant', 'shirt', 'tunic']);
+    expect(tops.filter((p) => p.variants).map((p) => p.id).sort()).toEqual(['peasant', 'shirt', 'trailjacket', 'tunic']);
     expect(tops.find((p) => p.id === 'shirt')!.variants).toEqual({ rolled: 'Sleeves rolled to the elbow' });
     expect(catalogueText()).toContain('variant "rolled"');
     // to the other parts a rolled shirt has half sleeves, the shirt itself still long ones

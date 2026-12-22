@@ -11,7 +11,7 @@ import { legLines } from './bottoms';
 import { button, buttonRow, turnCollar } from './modern';
 import { flapPocket } from './service';
 import { buckle, BootSpec, bootCovers, heelCounter, heelLines, seam, shaft, SHAFT, shoe, sole as bootSole, upper, welt } from './boots';
-import { BREAST_POCKETS } from './pockets';
+import { BREAST_POCKETS, breastPocket } from './pockets';
 import { ribbon, onTorso, torsoSkin } from './back';
 import { on } from './neck';
 import { topGap } from './capes';
@@ -87,6 +87,7 @@ registerPart({
     for (const s of [1, -1]) {
       const th = FRONT + s * 0.94;
       flapPocket(c, { bag: 'pocket', ink: 'ink', button: 'buttons' }, t.m('chest', -0.075), t.m('chest', 0.012), th, 0.25, fit, 0.34);
+      breastPocket(c, t.m('chest', 0.012), th, fit(th, t.m('chest', 0.012)));
       if (!(c.torn && s < 0)) flapPocket(c, { bag: 'pocket', ink: 'ink', button: 'buttons' }, hem + 0.026 / L, t.m('belt', -0.03), FRONT + s * 1.02, 0.33, fit, 0.3);
     }
     buttonRow(c, 'buttons', hem + 0.06 / L, t.m('chest', -0.03), 4, FRONT + gap + 0.075, (th, tt) => fit(th, tt) + 0.0026, 0.0068, 2);
