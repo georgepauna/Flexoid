@@ -1,6 +1,6 @@
 // One character on the stage: a Flexoid, where it stands, what it plays, and what goes into its hands.
 import * as THREE from 'three';
-import { BoneName, BuildWorker, CarryId, ClipMark, ClipName, CLIP_INFO, FaceName, Flexoid, FlexoidConfig, ITEM, itemHand, localWorker } from '../../src';
+import { BoneName, BuildWorker, CarryId, ClipMark, ClipName, CLIP_INFO, FaceName, Flexoid, FlexoidConfig, ITEM, itemHand, localWorker, StyleName } from '../../src';
 import { PROPS } from '../props';
 
 let builder: BuildWorker | null = null;
@@ -60,7 +60,14 @@ export class Actor {
     this.make(config);
   }
 
-  private make(config: FlexoidConfig): void {
+  /** The style every character is drawn in, whatever its configuration says. */
+  static style: StyleName = 'inked';
+  restyle(): void {
+    this.change((f) => f.setStyle(Actor.style), true);
+  }
+
+  private make(own: FlexoidConfig): void {
+    const config = { ...own, style: Actor.style };
     const old = this.flex as Flexoid | undefined;
     const t0 = performance.now();
     const f = (this.flex = this.level === null ? new Flexoid(config, { faceResolution: 384 }) : new Flexoid(config, { game: { lod: this.level, face: true }, worker: shared() }));
@@ -116,7 +123,7 @@ export class Actor {
     this.onChange?.();
   }
   setConfig(config: FlexoidConfig, preset: string | null = null): void {
-    this.change((f) => f.setConfig(config), true);
+    this.change((f) => f.setConfig({ ...config, style: Actor.style }), true);
     this.preset = preset;
     this.onChange?.();
   }

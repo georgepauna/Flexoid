@@ -1,5 +1,5 @@
 // What the views share: the stage, the input, the two characters, time, the menu and what is kept between runs.
-import { ClipMark, ClipName, CLIP_INFO, FlexoidConfig, PRESETS } from '../../src';
+import { ClipMark, ClipName, CLIP_INFO, FlexoidConfig, PRESETS, STYLE_NAMES, StyleName, styleScene } from '../../src';
 import { Actor, Level } from './actor';
 import { Button, Input } from './input';
 import { Stage } from './stage';
@@ -19,6 +19,8 @@ export interface View {
   actions(): Action[];
   /** A flexoid was changed: its outfit, its body, anything of it. */
   remade?(actor: Actor): void;
+  /** The light was set anew, for another style. */
+  relit?(): void;
   /** One line for the bar. */
   who(): string;
   onMark?(mark: ClipMark, clip: ClipName, actor: Actor): void;
@@ -60,7 +62,7 @@ export class App {
   active = 0;
   speed = 1;
   paused = false;
-  settings = { ink: true, scale: 1, stats: true, hints: true, level: null as Level, panel: true };
+  settings = { style: 'inked' as StyleName, ink: true, scale: 1, stats: true, hints: true, level: null as Level, panel: true };
   views: View[] = [];
   view!: View;
   readonly version = typeof __VERSION__ === 'string' ? __VERSION__ : 'dev';
@@ -79,7 +81,7 @@ export class App {
     Object.assign(this.settings, this.saved.settings);
     this.stage = new Stage(document.getElementById('view') as HTMLCanvasElement);
     this.stage.scale = this.settings.scale;
-    this.stage.ink.enabled = this.settings.ink;
+    this.restyle();
     this.stage.resize();
     this.input = new Input(this.stage.canvas);
     this.hud = new Hud(() => this.menu.toggle());
@@ -90,6 +92,17 @@ export class App {
     this.hud.ver.title = typeof __BUILT__ === 'string' ? __BUILT__ : '';
     this.channel.onmessage = (e) => this.heard(e.data);
     if (host?.hasPanel() && this.settings.panel) host.panel(true);
+  }
+
+  /** Everyone drawn in a style, and the scene lit for it. */
+  restyle(name = this.settings.style): void {
+    const { stage, settings: s } = this;
+    s.style = STYLE_NAMES.includes(name) ? name : 'inked';
+    Actor.style = s.style;
+    for (const a of this.actors) a?.restyle();
+    stage.ink.enabled = styleScene(s.style, { renderer: stage.renderer, scene: stage.scene, key: stage.key, rim: stage.rim }).ink && s.ink;
+    this.view?.relit?.();
+    this.changed();
   }
 
   // ---- characters -----------------------------------------------------------------
@@ -178,7 +191,8 @@ export class App {
           { kind: 'toggle', label: 'Paused', on: this.paused, flip: () => this.pause() },
           { kind: 'pick', label: 'Speed', value: `${this.speed}×`, step: (d) => ((this.speed = SPEEDS[(SPEEDS.indexOf(this.speed) + d + SPEEDS.length) % SPEEDS.length]), this.changed()), list: () => SPEEDS.map((v) => ({ label: `${v}×`, current: v === this.speed, pick: () => ((this.speed = v), this.changed()) })) },
           { kind: 'pick', label: 'Build', value: LEVELS[level()][1], step: (d) => setLevel(LEVELS[(level() + d + LEVELS.length) % LEVELS.length][0]), list: () => LEVELS.map(([l, label]) => ({ label, current: l === s.level, pick: () => setLevel(l) })) },
-          { kind: 'toggle', label: 'Ink outline', on: s.ink, flip: () => ((s.ink = this.stage.ink.enabled = !s.ink), this.changed()) },
+          { kind: 'pick', label: 'Style', value: s.style, step: (d) => this.restyle(STYLE_NAMES[(STYLE_NAMES.indexOf(s.style) + d + STYLE_NAMES.length) % STYLE_NAMES.length]), list: () => STYLE_NAMES.map((n) => ({ label: n, current: n === s.style, pick: () => this.restyle(n) })) },
+          { kind: 'toggle', label: 'Ink outline', on: s.ink, flip: () => ((s.ink = !s.ink), this.restyle()) },
           { kind: 'pick', label: 'Resolution', value: `${Math.round(s.scale * 100)}%`, step: (d) => ((s.scale = [0.5, 0.75, 1][([0.5, 0.75, 1].indexOf(s.scale) + d + 3) % 3]), (this.stage.scale = s.scale), this.stage.resize(), this.changed()) },
           { kind: 'toggle', label: 'Statistics', on: s.stats, flip: () => ((s.stats = !s.stats), this.changed()) },
           { kind: 'toggle', label: 'Button list', on: s.hints, flip: () => ((s.hints = !s.hints), this.changed()) },

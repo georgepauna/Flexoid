@@ -504,7 +504,8 @@ const FOLD = [-1, -0.7, -0.42, -0.16, 0.1, 0.36, 0.66, 1];
  */
 function fold(c: Ctx, tb: Tube, off: (theta: number, t: number) => number, [t0, t1, a0, a1]: Stroke, arc: number, bow: number, i: number): void {
   const mid = under(c.floors, tb, (a0 + a1) / 2, (t0 + t1) / 2, off((a0 + a1) / 2, (t0 + t1) / 2));
-  if (!mid || arc < 0.03) return;
+  // (a build with few triangles has better use for them: the cloth's own relief shows it wrinkled)
+  if (c.headDetail !== null || !mid || arc < 0.03) return;
   const sink = mid.sink, n = Math.max(5, Math.min(12, Math.round(arc / 0.011))), nc = FOLD.length, held = c.held(tb);
   const half = clamp(0.24 * arc, 0.007, 0.021), high = 0.17 * half * (0.8 + 0.4 * hash(i * 7.3 + t0 * 91)), side = i % 2 ? -1 : 1, L = Math.abs(tb.length);
   const P = new Float32Array((n + 1) * nc * 3), H = new Float32Array(P.length), skins: Skin[] = [], tone: number[] = [], at: number[] = [];

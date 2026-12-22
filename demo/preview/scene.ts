@@ -82,6 +82,10 @@ export class Scene implements View {
     this.bars();
     this.black.style.opacity = '0';
   }
+  relit(): void {
+    const { stage } = this.app;
+    if (this.light) this.light = { key: stage.key.intensity, env: stage.scene.environmentIntensity, rim: stage.rim.intensity };
+  }
   /** The place lit as it asks at this moment: a set may dim its lamps as the scene goes. */
   private lit(set: StageSet): void {
     const { stage } = this.app, l = this.light!;

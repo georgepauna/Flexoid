@@ -63,6 +63,10 @@ import {
   WALK_LABELS,
   WALKS,
   InkRenderer,
+  STYLE_ABOUT,
+  STYLE_NAMES,
+  STYLES,
+  styleScene,
 } from '../src';
 import { CastFile, CastKept, CastPerson, castConfig, changed as tuned, keepCast, keptCast, readCast, sayer, writeCast } from './castfile';
 
@@ -216,6 +220,11 @@ function start(resumed: Saved): void {
   const rim = new THREE.DirectionalLight(0xdfe8ff, 0.7);
   rim.position.set(-3, 2.5, -3);
   scene.add(rim);
+  /** The scene lit and inked as the character is drawn; the Ink chip still turns the lines off. */
+  const relight = () => {
+    ink.enabled = styleScene(flex.getStyle(), { renderer, scene, key, rim }).ink && inked;
+  };
+  relight();
 
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
   const controls = new OrbitControls(camera, canvas);
@@ -561,7 +570,7 @@ function start(resumed: Saved): void {
             title: 'Comic-book ink lines',
             onclick: () => {
               inked = !inked;
-              ink.enabled = inked;
+              relight();
               paintMotion();
               persist();
             },
@@ -769,6 +778,7 @@ function start(resumed: Saved): void {
   }
 
   const changed = () => {
+    relight();
     frame();
     paintReadout();
     persist();
@@ -1187,8 +1197,26 @@ function start(resumed: Saved): void {
     );
   }
 
+  /** How realistic or how drawn: the three named looks, and the dial between them. */
+  function styleCard(): HTMLElement {
+    const s = flex.getStyle(), even = s.shape === s.surface && s.surface === s.lines, name = STYLE_NAMES.find((n) => even && s.shape === STYLES[n]);
+    const set = (v: number | (typeof STYLE_NAMES)[number]) => (flex.setStyle(v), paintPanel(), changed());
+    const out = el('output', { htmlFor: 'p-style' as any }, s.surface.toFixed(2));
+    const dial = el('input', { type: 'range', id: 'p-style', min: '0', max: '0.7', step: '0.05', value: String(s.surface) });
+    dial.oninput = () => (out.textContent = Number(dial.value).toFixed(2));
+    dial.onchange = () => set(Number(dial.value));
+    return card(
+      'Style',
+      name ?? 'in between',
+      el('div', { class: 'chips' }, ...STYLE_NAMES.map((n) => el('button', { class: 'chip', type: 'button', ariaPressed: String(n === name), onclick: () => set(n) }, n))),
+      el('div', { class: 'slider' }, el('label', { htmlFor: 'p-style' }, 'Real to drawn'), dial, out),
+      el('p', { class: 'hint' }, name ? STYLE_ABOUT[name] : 'Give everyone in a scene the same one.'),
+    );
+  }
+
   function bodyTab(): Node[] {
     return [
+      styleCard(),
       whoCard(),
       card('Skin', '', el('div', { class: 'colors' }, paletteRow('Tone', 'skin', SKIN_TONES))),
       // (how long they are is a slider under Proportions)
@@ -1260,8 +1288,11 @@ function start(resumed: Saved): void {
     toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), 3200);
   }
 
+  /** A look taken from a list is worn in the style the character is in. */
+  const inStyle = (c: FlexoidConfig): FlexoidConfig => ({ ...c, style: flex.toJSON().style });
   function apply(config: FlexoidConfig): void {
     flex.setConfig(config);
+    relight();
     paintPanel();
     frame();
     paintReadout();
@@ -1275,7 +1306,7 @@ function start(resumed: Saved): void {
   );
   preset.onchange = () => {
     if (preset.value) {
-      apply(PRESETS[preset.value]);
+      apply(inStyle(PRESETS[preset.value]));
       // whoever of a cast is on the stage is like this preset from now on
       if (cast?.shape === 'list' && who?.now) {
         who.now.preset = preset.value;
@@ -1284,7 +1315,7 @@ function start(resumed: Saved): void {
     }
     preset.value = '';
   };
-  $('btn-random').onclick = () => apply(randomConfig(undefined, { world, ...(walk ? { walk } : {}) }));
+  $('btn-random').onclick = () => apply(inStyle(randomConfig(undefined, { world, ...(walk ? { walk } : {}) })));
 
   const claude = (window as any).claude;
   const downloads: Promise<any> = claude?.use ? Promise.resolve(claude.use('downloads')).catch(() => null) : Promise.resolve(null);

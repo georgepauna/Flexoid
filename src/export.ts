@@ -476,7 +476,8 @@ export async function exportGLTF(flexoid: Flexoid, options: ExportOptions = {}):
   if (!flexoid.gameOptions)
     for (const o of root.children) {
       const mat = (o as Mesh).material as MeshStandardMaterial | undefined;
-      if (!mat?.normalMap) continue;
+      // (the relief of a real surface is the cloth's own, and stays as it is)
+      if (!mat?.normalMap || o.name !== 'body_head') continue;
       const { map, normalMap } = mat;
       swaps.push(() => void ((mat.map = map), (mat.normalMap = normalMap)));
       if (options.faceResolution && map) mat.map = shrink(map, options.faceResolution, false);

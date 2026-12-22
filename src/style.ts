@@ -1,3 +1,4 @@
+import { ACESFilmicToneMapping, DirectionalLight, NeutralToneMapping, Scene, ToneMapping, WebGLRenderer } from 'three';
 import type { BodyParams } from './core/params';
 
 /**
@@ -42,6 +43,33 @@ export const realOf = (v: number): number => Math.max(0, 1 - v / INKED);
 /** Folds are modelled and seams sewn from here down, and the pen draws them from here up: a line half as black is only dirt. */
 export const modelled = (s: Style): boolean => s.lines <= 0.4;
 
+/** How a scene is lit and drawn for a style. */
+export interface SceneLook {
+  toneMapping: ToneMapping;
+  exposure: number;
+  /** The lamp's strength, the light from behind, and what comes from all round (`Scene.environmentIntensity`). */
+  key: number;
+  rim: number;
+  sky: number;
+  /** Whether the ink is drawn round things (`InkRenderer.enabled`). */
+  ink: boolean;
+}
+/**
+ * The light and the ink that go with a style, and set on what is given of a scene: a comic is lit evenly, so that its
+ * paint is seen; a real surface is told by one strong lamp and what falls dark beside it. The scene needs an
+ * environment (`Scene.environment`) for metal and wet eyes to have something to mirror.
+ */
+export function styleScene(style: StyleOption, on: { renderer?: WebGLRenderer; scene?: Scene; key?: DirectionalLight; rim?: DirectionalLight; ink?: { enabled: boolean } } = {}): SceneLook {
+  const s = resolveStyle(style), r = realOf(s.surface), mix = (a: number, b: number) => a + (b - a) * r;
+  const look: SceneLook = { toneMapping: r > 0.4 ? ACESFilmicToneMapping : NeutralToneMapping, exposure: 1, key: mix(1.15, 3.2), rim: mix(0.7, 1.5), sky: mix(1.05, 0.45), ink: !modelled(s) };
+  if (on.renderer) (on.renderer.toneMapping = look.toneMapping), (on.renderer.toneMappingExposure = look.exposure);
+  if (on.scene) on.scene.environmentIntensity = look.sky;
+  if (on.key) on.key.intensity = look.key;
+  if (on.rim) on.rim.intensity = look.rim;
+  if (on.ink) on.ink.enabled = look.ink;
+  return look;
+}
+
 /** A person's proportions, by slider: [what the everyday build has in the house style, what a person has for that, how much of what departs from it is kept]. */
 const NATURAL: Partial<Record<keyof BodyParams, [number, number, number]>> = {
   shoulders: [0.9, 0.88, 0.7],
@@ -51,8 +79,8 @@ const NATURAL: Partial<Record<keyof BodyParams, [number, number, number]>> = {
   legs: [0.9, 0.86, 0.8],
   hands: [0.86, 0.8, 0.5],
   feet: [0.9, 0.82, 0.5],
-  headSize: [1, 0.96, 0.85],
-  eyeSize: [1, 0.8, 0.6],
+  headSize: [1, 0.96, 0.6],
+  eyeSize: [1, 0.8, 0.45],
   forearms: [1, 0.88, 0.8],
   neckLength: [1, 1.04, 1],
   jaw: [1, 0.97, 0.8],

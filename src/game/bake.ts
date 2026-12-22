@@ -12,7 +12,7 @@ import { INK_ID } from '../ink';
 import { copyOf } from './lend';
 import { hatched } from '../textures';
 import type { ClipData } from './pack';
-import { smoothstep, hyp } from '../core/math';
+import { clamp, smoothstep, hyp } from '../core/math';
 
 /**
  * The game build: the whole character as one skinned mesh with one texture
@@ -219,6 +219,9 @@ export interface GameData {
   made: Uint8Array | null;
   glow: Uint8Array | null;
   small: number;
+  /** A real surface (`Style.surface`), from an atlas of 512 px up: its relief as normals, and its roughness and metalness, each laid out as the atlas is and `side` pixels square. */
+  relief?: Uint8Array;
+  stuff?: Uint8Array;
   stats: GameBuild['stats'];
   /** The carry points the outfit gives (`carry.ts`): they are nodes on the skeleton, not part of the mesh. */
   carry?: KeptData[];
@@ -937,6 +940,10 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
   const E = Math.round(A / 16);
   const MAG = 1;
   const tiles = new Map<string, { data: Uint8Array; size: number; ext: number; area: number }>();
+  // the material each tile and each painted square was first seen on
+  const madeOf = new Map<string, MeshStandardMaterial>();
+  const isReal = A >= 512 && used.some((p) => p.material.roughnessMap);
+  if (isReal) for (const p of used) if (p.material.map && !p.material.transparent) madeOf.set(p.sink.uniqueUV ? p.material.map.uuid : p.material.map.name || p.material.map.uuid, p.material);
   const tileOf = (p: GamePiece): string | null => {
     const map = p.material.map as DataTexture | null;
     if (!map || p.sink.uniqueUV || !map.image?.data) return null;
@@ -1053,6 +1060,66 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
   }
   const whiteU = (wx + G + WHITE / 2) / A, whiteV = (wy + G + WHITE / 2) / A;
 
+  // of a real surface: its relief and what it is made of, laid out as the atlas is
+  let relief: Uint8Array | null = null, stuff: Uint8Array | null = null;
+  const companions = () => {
+    relief = new Uint8Array(A * A * 4), stuff = new Uint8Array(A * A * 4);
+    for (let i = 0; i < relief.length; i += 4) (relief[i] = relief[i + 1] = 128), (relief[i + 2] = relief[i + 3] = 255), (stuff[i] = stuff[i + 3] = 255), (stuff[i + 1] = 230);
+    /** Normals (x, y halved about the middle and scaled) and roughness of a material at `m` pixels a side, or its one value where it has no picture. */
+    const at = (mat: MeshStandardMaterial, m: number) => {
+      const small = (t: DataTexture | null): Uint8Array | null => {
+        if (!t?.image?.data) return null;
+        const src = t.image.data as Uint8Array, S = t.image.width, f = S / m, o = new Uint8Array(m * m * 3);
+        for (let j = 0, q = 0; j < m; j++) for (let i = 0; i < m; i++, q += 3) {
+          const x0 = Math.floor(i * f), x1 = Math.max(x0 + 1, Math.floor((i + 1) * f)), y0 = Math.floor(j * f), y1 = Math.max(y0 + 1, Math.floor((j + 1) * f)), n = (x1 - x0) * (y1 - y0);
+          let r = 0, g = 0, b = 0;
+          for (let y = y0; y < y1; y++) for (let x = x0, k = (y * S + x0) * 4; x < x1; x++, k += 4) (r += src[k]), (g += src[k + 1]), (b += src[k + 2]);
+          (o[q] = Math.round(r / n)), (o[q + 1] = Math.round(g / n)), (o[q + 2] = Math.round(b / n));
+        }
+        return o;
+      };
+      return { nor: small(mat.normalMap as DataTexture | null), orm: small(mat.roughnessMap as DataTexture | null), bump: mat.normalScale.x, rough: mat.roughness, metal: mat.metalness };
+    };
+    const put = (o: number, s: ReturnType<typeof at>, q: number, turned: boolean) => {
+      if (s.nor) {
+        const x = s.nor[q] - 127.5, y = s.nor[q + 1] - 127.5;
+        // (in a band the tile lies on its side: along it runs the tile's v, and across it its u)
+        relief![o] = Math.round(127.5 + s.bump * (turned ? -y : x));
+        relief![o + 1] = Math.round(127.5 + s.bump * (turned ? -x : y));
+        relief![o + 2] = s.nor[q + 2];
+      }
+      stuff![o + 1] = Math.round(s.rough * (s.orm ? s.orm[q + 1] : 255));
+      stuff![o + 2] = Math.round(s.metal * (s.orm ? s.orm[q + 2] : 255));
+    };
+    const m = Math.max(2, Math.round(r)), wrap = (v: number) => ((v % m) + m) % m;
+    for (const s of sharp ? [] : strips) {
+      const from = at(madeOf.get(s.key)!, m), rows = Math.ceil(s.deep * r) + 2 * G;
+      for (let row = 0; row < rows && s.y - G + row < A; row++) {
+        const tu = (row + 0.5 - G) / r, sx = Math.min(m - 1, Math.floor((tu - Math.floor(tu)) * m));
+        for (let x = 0; x < A; x++) {
+          const tv = (x + 0.5) / r;
+          put(((s.y - G + row) * A + x) * 4, from, (Math.min(m - 1, Math.floor((tv - Math.floor(tv)) * m)) * m + sx) * 3, true);
+        }
+      }
+    }
+    if (sharp) for (const [key, q] of sharp.tile) {
+      const from = at(madeOf.get(key)!, m);
+      for (let j = -8; j < q.h + 8; j++) for (let i = -8; i < q.w + 8; i++) put(((q.y + j) * A + q.x + i) * 4, from, (wrap(j) * m + wrap(i)) * 3, false);
+    }
+    const whole = sharp ? [...sharp.square].map(([key, q]) => [key, q.x, q.y, q.w] as const) : [...squares].map(([key, q]) => [key, q.x, q.y, q.side] as const);
+    for (const [key, x, y, side] of whole) {
+      const from = at(madeOf.get(key)!, side);
+      for (let j = -G; j < side + G; j++) for (let i = -G; i < side + G; i++) put(((y + j) * A + x + i) * 4, from, (clamp(j, 0, side - 1) * side + clamp(i, 0, side - 1)) * 3, false);
+    }
+    if (sharp) for (const [key, q] of sharp.plain) {
+      const [rough, metal] = key.split('|').map(Number);
+      for (let j = -8; j < q.h + 8; j++) for (let i = -8; i < q.w + 8; i++) {
+        const o = ((q.y + j) * A + q.x + i) * 4;
+        (stuff[o + 1] = Math.round(rough * 255)), (stuff[o + 2] = Math.round(metal * 255));
+      }
+    }
+  };
+
   // 4. weld
   const fewer = opts.bones === 'few', mitts = fewer && joints ? mittens(joints, K) : null;
   const _w = new Float32Array(BONE_COUNT), _b = [0, 0, 0, 0], _q = [0, 0, 0, 0];
@@ -1101,7 +1168,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     const stripKey = isGlass || sharp ? null : tileOf(p);
     const strip = stripKey ? (stripOf.get(stripKey) ?? null) : null;
     // metal is darker than its colour where nothing bright is mirrored in it; this build has one matte material
-    const grey = sharp ? 1 : (stripKey && !strip ? flat.get(stripKey)! : 1) * (1 - 0.4 * p.material.metalness);
+    const grey = sharp ? 1 : (stripKey && !strip ? flat.get(stripKey)! : 1) * (isReal && strip ? 1 : 1 - 0.4 * p.material.metalness);
     const sq = !sharp && !isGlass && p.sink.uniqueUV && (p.material.map as DataTexture | null)?.image?.data ? square(p, p.key === 'body_head' ? F : E) : null;
     const tiled = at2?.kind === 'tile';
     for (let k = 0; k < ix.length; k += 3) {
@@ -1232,6 +1299,8 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     tints: null,
     ...(channels.has(o) ? { channels: channels.get(o)! } : {}),
   });
+  // (the squares are laid as the pieces that have them are welded)
+  if (isReal) companions();
   const apart = [...things].filter(([, o]) => o.idx.length).map(([id, o]) => ({ id, arrays: rigid(o) }));
   return {
     K,
@@ -1245,6 +1314,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     made: sharp?.made ?? null,
     glow: sharp?.glow ?? null,
     small: sharp?.side ?? 0,
+    ...(relief ? { relief, stuff: stuff! } : {}),
     stats: { triangles: (out.idx.length + glass.idx.length + (faced?.idx.length ?? 0)) / 3, from, hidden: hiddenCount, worst: thinned.worst, tile: Math.round(r), ...(apart.length ? { things: apart.reduce((n, t) => n + t.arrays.index.length / 3, 0) } : {}) },
   };
 }
@@ -1277,7 +1347,7 @@ export function tintGame(a: GameArrays, colors: Record<string, string | number>)
 export function gameBuffers(d: GameData): ArrayBuffer[] {
   const out = new Set<ArrayBuffer>();
   const of = (a: GameArrays | null) => (a ? [a.position, a.normal, a.uv, a.inkId, a.color, a.skinIndex, a.skinWeight, a.index, ...[a.shapes, a.turns, a.tints].flatMap((s) => Object.values(s ?? {}))] : []);
-  for (const a of [d.atlas, d.made, d.glow, ...of(d.opaque), ...of(d.glass), ...of(d.face), ...(d.things ?? []).flatMap((t) => of(t.arrays))]) if (a?.byteLength) out.add(a.buffer as ArrayBuffer);
+  for (const a of [d.atlas, d.made, d.glow, d.relief, d.stuff, ...of(d.opaque), ...of(d.glass), ...of(d.face), ...(d.things ?? []).flatMap((t) => of(t.arrays))]) if (a?.byteLength) out.add(a.buffer as ArrayBuffer);
   for (const c of d.clips ?? []) for (const a of [c.times, c.values]) if (a.byteLength) out.add(a.buffer as ArrayBuffer);
   for (const more of d.further ?? []) for (const b of gameBuffers(more)) out.add(b);
   return [...out];
@@ -1338,6 +1408,22 @@ export function gameMeshes(d: GameData): GameBuild {
   };
   if (d.made) {
     material.roughnessMap = material.metalnessMap = small(d.made, 'flexoid_made', false);
+    material.roughness = material.metalness = 1;
+  }
+  if (d.relief && d.stuff) {
+    const as = (data: Uint8Array, name: string) => {
+      // (a clone would share the atlas's own picture)
+      const t = new DataTexture(data, d.side, d.side, RGBAFormat, UnsignedByteType);
+      t.name = name;
+      (t.wrapS = atlas.wrapS), (t.wrapT = atlas.wrapT), (t.magFilter = atlas.magFilter), (t.minFilter = atlas.minFilter);
+      (t.generateMipmaps = true), (t.anisotropy = 4), (t.colorSpace = NoColorSpace);
+      t.needsUpdate = true;
+      return t;
+    };
+    material.normalMap = as(d.relief, 'flexoid_relief');
+    material.normalScale.set(1, -1);
+    material.roughnessMap?.dispose();
+    material.roughnessMap = material.metalnessMap = as(d.stuff, 'flexoid_stuff');
     material.roughness = material.metalness = 1;
   }
   if (d.glow) {

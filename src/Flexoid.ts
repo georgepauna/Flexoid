@@ -1571,7 +1571,8 @@ export class Flexoid {
       m.map = tex.map;
       m.normalMap = tex.normalMap;
       m.normalScale.set(0.5, -0.5);
-      m.roughnessMap = tex.roughnessMap ?? null;
+      // (one map for both, as glTF has them; its blue is black: no metal)
+      m.roughnessMap = m.metalnessMap = tex.roughnessMap ?? null;
       if (tex.roughnessMap) m.roughness = 0.56;
     }
     if (m.map !== before) m.needsUpdate = true;
@@ -1616,7 +1617,7 @@ export class Flexoid {
         if (m && m.map !== tex.map) {
           m.map = tex.map;
           m.normalMap = tex.normalMap;
-          m.roughnessMap = tex.roughnessMap ?? null;
+          m.roughnessMap = m.metalnessMap = tex.roughnessMap ?? null;
           m.needsUpdate = true;
         }
         resolve(true);
@@ -2362,7 +2363,7 @@ export class Flexoid {
     mesh.geometry.dispose();
     const m = mesh.material as MeshStandardMaterial;
     // a game build's atlas is its own and goes with it; tiles and painted faces are shared between characters
-    if (mesh.name.startsWith('game_')) for (const t of new Set([m.map, m.roughnessMap, m.emissiveMap])) t?.dispose();
+    if (mesh.name.startsWith('game_')) for (const t of new Set([m.map, m.normalMap, m.roughnessMap, m.emissiveMap])) t?.dispose();
     m.dispose();
   }
 

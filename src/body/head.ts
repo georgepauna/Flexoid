@@ -1402,7 +1402,7 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
             // hairs lean outwards: stretch the noise along a slanted direction
             const hair = hairs(sa * 2600 + y * 1500 * (x > 0 ? 1 : -1), y * 420);
             const m = (1 - (1 - clamp(body * (0.62 + 0.75 * hair) * (1 - 0.1 * t), 0, 1)) ** 2) * fw;
-            const one = real ? hairs(sa * 5200 + y * 3400 * (x > 0 ? 1 : -1), y * 700 + 50) : 0, mr = real ? m * lerp(1, 0.35 + 0.75 * ss(0.3, 0.7, one), real) : m, dye = 0.4 * real;
+            const one = real ? hairs(sa * 5200 + y * 3400 * (x > 0 ? 1 : -1), y * 700 + 50) : 0, mr = real ? m * lerp(1, 0.5 + 0.6 * ss(0.3, 0.7, one), real) : m, dye = 0.4 * real;
             r = lerp(r, brow.r * (0.34 + dye), mr);
             gC = lerp(gC, brow.g * (0.31 + dye), mr);
             bC = lerp(bC, brow.b * (0.31 + dye), mr);

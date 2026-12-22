@@ -137,12 +137,12 @@ export class PropPack {
 
   /** The textures of the pack, for a renderer to take before the first frame that shows a prop: `pack.warm(renderer)`. */
   warm(renderer: { initTexture(t: Texture): void }): void {
-    for (const t of [this.material.map, this.material.roughnessMap, this.material.emissiveMap]) if (t) renderer.initTexture(t);
+    for (const t of [this.material.map, this.material.normalMap, this.material.roughnessMap, this.material.emissiveMap]) if (t) renderer.initTexture(t);
   }
 
   dispose(): void {
     for (const p of this.made.values()) p.geometry.dispose();
-    for (const t of [this.material.map, this.material.roughnessMap, this.material.emissiveMap]) t?.dispose();
+    for (const t of [this.material.map, this.material.normalMap, this.material.roughnessMap, this.material.emissiveMap]) t?.dispose();
     this.material.dispose();
     this.made.clear();
   }

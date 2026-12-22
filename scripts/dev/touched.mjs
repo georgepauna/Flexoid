@@ -26,6 +26,8 @@ const AREAS = [
   [/^src\/parts\/(historic|medieval|nations|empire|future|ancient|prehistoric|modern|scifi)\.ts$/, ['presets', 'worlds', 'people: people: draws a face']],
   [/^src\/parts\/(util|floor|tuck)\.ts$/, ['cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: leaves the front of a coat']],
   [/^src\/parts\/(everyday|casual|sport|century|service|worlds|about|clash|all)\.ts$/, ['presets', 'worlds', 'people: people: has ordinary people', 'people: people: draws the people', 'limbs: a limb missing: is in the catalogue']],
+  // (the style's tiles and its dial; what the inked ones look like is asked elsewhere)
+  [/^src\/(style|real)\.ts$/, ['style']],
   [/^src\/parts\/(pockets|things)\.ts$|^src\/carry\.ts$|^src\/anim\/(carry|handle|pockets)\.ts$/, ['carry']],
   [/^src\/(config|presets|random|catalogue)\.ts$/, ['presets', 'worlds', 'limbs: a limb missing: is in the catalogue']],
   [/^src\/person\.ts$/, ['people: people']],
