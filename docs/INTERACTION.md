@@ -276,7 +276,7 @@ doll.release(0.35);                                // go on calling update; `act
   The same laying is what poses the body, so what is seen is always inside `JOINT_LIMITS`; and when the heap comes
   to rest, skeleton and points are brought together once more, so that it lies as its skeleton does and out of the
   ground. A leg out straight says nothing of how it is turned about itself: it is turned as its foot is (the hip
-  takes most of that). A shin or a forearm left balanced on end on its knee or its elbow is tipped over the way it
+  takes most of that). A shin or a forearm left balanced on end on its knee or its elbow, or a trunk sat upright on its hips, is tipped over the way it
   leans. `npx tsx scripts/dev/limits.ts --doll [n]` runs 252 falls (three bodies, three clips, four bones struck,
   seven ways; every `n`th) and prints how many leave a range and where, how long they take to lie still, how far
   the skeleton is from its points and in the ground, and the bones that jump: none of the 252 leaves a range at any
