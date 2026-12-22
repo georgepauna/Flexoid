@@ -141,7 +141,7 @@ const WEAVES: Partial<Record<MatKind, Weave>> = {
       o.h = 0.05 * s;
       o.rough = 1;
       const a = 0.965 + 0.02 * (s - 0.7);
-      o.r = a + 0.05 * m, o.g = a - 0.012 + 0.09 * m - 0.03 * spot, o.b = a - 0.022 + 0.11 * m - 0.045 * spot;
+      o.r = a + 0.05 * m, o.g = a - 0.04 + 0.09 * m - 0.03 * spot, o.b = a - 0.022 + 0.11 * m - 0.045 * spot;
     },
   },
   hair: {

@@ -24,6 +24,8 @@ interface Cell {
   dist?: number;
   y?: number;
   label?: string;
+  /** The style it is shown in (`FlexoidConfig.style`), whatever the config says. */
+  style?: FlexoidConfig['style'];
   wire?: boolean;
   /** Test props in the hands (see props.ts). */
   hold?: { L?: string; R?: string; fingers?: boolean | 'pinch' };
@@ -182,6 +184,7 @@ for (const [i, cell] of spec.cells.entries()) {
   ground.receiveShadow = true;
   ground.userData.noInk = true;
   scene.add(ground);
+  if (typeof cell.config === 'string' && !PRESETS[cell.config]) throw new Error(`no such preset: ${cell.config}`);
   let cfg: FlexoidConfig = typeof cell.config === 'string' ? PRESETS[cell.config] : (cell.config ?? {});
   if (cell.recolor !== undefined) cfg = recolor(cfg, cell.recolor);
   if (cell.dye) {
@@ -192,6 +195,7 @@ for (const [i, cell] of spec.cells.entries()) {
     }
     cfg = { ...cfg, parts: parts as FlexoidConfig['parts'] };
   }
+  if (cell.style !== undefined) cfg = { ...cfg, style: cell.style };
   if (cell.condition) cfg = { ...cfg, condition: cell.condition };
   if (cell.detail !== undefined) cfg = { ...cfg, detail: cell.detail };
   const things: { L?: THREE.Object3D; R?: THREE.Object3D } = {};

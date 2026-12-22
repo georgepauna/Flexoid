@@ -1888,6 +1888,8 @@ export class Flexoid {
       if (!c.hideHair && c.hatLine === null) c.hatLine = this.rig.tubes.head.m('ears', -0.02);
     }
     c.modelled = modelled(this.style);
+    c.natural = realOf(this.style.shape);
+    c.combed = realOf(this.style.surface) > 0.4 && c.headDetail === null;
     c.out = this.out;
     c.stumps = stumpsOf(this.rig, this.missing);
     return { c, worn };

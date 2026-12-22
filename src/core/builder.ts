@@ -33,6 +33,8 @@ export class Sink {
   tones: number[] = [];
   /** Every grid drawn into this sink, as (first vertex, rows, columns) triples: what the game build thins row by row. */
   grids: number[] = [];
+  /** Hair drawn into it is combed out into finer strands (`strand`). */
+  combed = false;
   /** Vertex ranges (start, end) of cloth that hangs free of the body and so hides nothing for good: skirts, cloaks. */
   loose: number[] = [];
   /** Vertex ranges (start, end) that are out of sight at rest and come to light when a face shape moves what is before them (the teeth): a build with a face keeps them. */

@@ -1,4 +1,4 @@
-import { Matrix4, Vector3 } from 'three';
+import { CatmullRomCurve3, Matrix4, Vector3 } from 'three';
 import { BONE_COUNT, BONE_INDEX, Skin } from '../core/bones';
 import { addGrid, Sink, sweep } from '../core/builder';
 import { angDiff, clamp, DEG, hash, lerp, smoothstep, hyp } from '../core/math';
@@ -328,6 +328,12 @@ export function strand(
   /** Without its underside, for a lock that lies on something: a thinned build would show it from within (`thinned`). */
   open = false,
 ): void {
+  if (sink.combed && C.length > 3) {
+    sink.combed = false;
+    combOut(sink, C, N, w, h, skinAt, under);
+    sink.combed = true;
+    return;
+  }
   const n = C.length;
   const cols = 6;
   const rows = n + 1;
@@ -385,6 +391,41 @@ export function strand(
       const k = j % cols, up = k === 1 ? 1.08 : k === 0 || k === 2 ? 0.84 : 0.62;
       sink.tones[first + i * (cols + 1) + j] = up * lerp(0.8, 1, smoothstep(0, 0.3, i / rows));
     }
+}
+
+/**
+ * A lock as hair: the same blade, a little narrower and in its own shade, with fine strands laid over it side by side
+ * that part from each other towards the tip and end each at its own length.
+ */
+function combOut(sink: Sink, C: Vector3[], N: Vector3[], w: (f: number, i: number) => number, h: (f: number, i: number) => number, skinAt: Skin | ((p: Vector3, f: number) => Skin), under: number): void {
+  const n = C.length, first = sink.count, seed = hash(C[0].x * 913 + C[0].y * 377 + C[0].z * 631) * 97;
+  strand(sink, C, N, (f, i) => 0.8 * w(f, i), (f, i) => 0.7 * h(f, i), skinAt, under);
+  for (let v = first; v < sink.count; v++) sink.tones[v] *= 0.72;
+  const side = C.map((_, i) => {
+    const t = C[Math.min(i + 1, n - 1)].clone().sub(C[Math.max(i - 1, 0)]).normalize(), s = new Vector3().crossVectors(t, N[i]);
+    return (s.lengthSq() < 1e-8 ? s.set(1, 0, 0) : s).normalize();
+  });
+  const path = new CatmullRomCurve3(C), p = new Vector3();
+  // (as many as go beside each other at some four millimetres)
+  let widest = 0;
+  for (let i = 0; i < n; i++) widest = Math.max(widest, w(i / (n - 1), i));
+  const many = clamp(Math.round(widest / 0.0021), 3, 11);
+  for (let k = 0; k < many; k++) {
+    const u = (0.9 * (2 * k + 1 - many)) / Math.max(1, many - 1), r = (q: number) => hash(seed + 13.7 * k + q), long = 0.84 + 0.2 * r(1), stray = 0.5 * (r(2) - 0.5), up = 0.1 + 0.34 * r(3), P: Vector3[] = [];
+    for (let i = 0; i < n; i++) {
+      // (its own way along the lock, which it leaves a little at the end)
+      const f = Math.min(1, (i / (n - 1)) * long), g = f * (n - 1), a = Math.min(n - 2, Math.floor(g)), b = g - a;
+      const wide = w(f, Math.round(g)), high = h(f, Math.round(g));
+      path.getPoint(f, p);
+      const out = p.clone().addScaledVector(side[a], (1 - b) * wide * (0.86 * u + stray * f)).addScaledVector(side[a + 1], b * wide * (0.86 * u + stray * f));
+      const nn = high * (up + 0.62 * Math.sqrt(Math.max(0, 1 - u * u))) + 0.05 * wide * f;
+      P.push(out.addScaledVector(N[a], (1 - b) * nn).addScaledVector(N[a + 1], b * nn));
+    }
+    const thick = (1.25 + 0.7 * r(4)) / many, from = sink.count, tone = 0.9 + 0.2 * r(5);
+    const end = (f: number) => Math.pow(Math.max(0, 1 - f ** 3), 0.8);
+    strand(sink, P, N, (f, i) => Math.max(w(f * long, i) * thick, 0.0007 * (1 - f)) * end(f), (f, i) => Math.min(0.3 * h(f * long, i), 0.55 * thick * w(f * long, i)) * end(f), skinAt, under);
+    for (let v = from; v < sink.count; v++) sink.tones[v] *= tone;
+  }
 }
 
 /** A build with few triangles: fewer and broader locks, so that each keeps its bends. */

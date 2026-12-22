@@ -280,7 +280,8 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
   const round = ss(1.12, 1.4, P0.cheeks);
   // how deep the eyes are set: deeper on a hard face, hardly at all on a round one
   const set = (1 - 0.5 * round) * lerp(0.6, 1.6, ss(0.85, 1.15, P0.jaw));
-  const { xc, w, es, tall } = eyePlace(P0, w0), hu = hu0 * tall * (1 + 0.2 * round), hl = hl0 * tall * (1 + 0.1 * round);
+  const { xc, w, es, tall } = eyePlace(P0, w0), // (a drawn eye is wide open; a person's lid lies over the top of the iris)
+    hu = hu0 * tall * (1 + 0.2 * round) * (1 - 0.2 * c.natural), hl = hl0 * tall * (1 + 0.1 * round) * (1 - 0.1 * c.natural);
   // (and so has any wide-open eye, or it is all white and stares)
   const iris = 1 + Math.min(0.3, 0.25 * Math.max(0, es - 1) + 0.1 * round);
   // (a broad face has its eyes and cheekbones further apart)
@@ -790,7 +791,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
       const a = (i * cols + j) * 3, b = a - 3;
       S[i * cols + j] = S[i * cols + j - 1] + hyp(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]) / U;
     }
-  const key = [face.eyes, face.mouth, face.brows, face.stubble, face.lines, face.lashes, P0.headSize, P0.jaw, P0.eyeSize, P0.eyeSpacing, P0.noseSize, P0.faceWidth, P0.cheeks, P0.chin, P0.noseWidth, P0.noseBridge, P0.lips, P0.mouthWidth, P0.eyeTilt, rows, cols].join('|');
+  const key = [face.eyes, face.mouth, face.brows, face.stubble, face.lines, face.lashes, P0.headSize, P0.jaw, P0.eyeSize, P0.eyeSpacing, P0.noseSize, P0.faceWidth, P0.cheeks, P0.chin, P0.noseWidth, P0.noseBridge, P0.lips, P0.mouthWidth, P0.eyeTilt, rows, cols, ...(c.natural ? [c.natural] : [])].join('|');
   const look = { wide, noseW, nose: ns, cheeks, chin: P0.chin, lips };
   // the columns an eye cannot do without: at either corner the first where the lids have met and the last where they are apart, and two between
   const frame = [-1, 1].map((side) => {
@@ -1221,7 +1222,7 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
           0.24 * (1 - ss(0.002, 0.02, y)));
       if (real) {
         // the light is the scene's: what is left is where blood lies near the skin, and where a hollow never sees the sky
-        const keep = 1 - 0.8 * real, sk = sock * (1 - 0.4 * real), warm = blush + real * fw * (0.35 * g2(x, 0.013, y - yN - 0.004, 0.012) + 0.25 * g2(ax - xc, 0.017, y - ye + 0.012, 0.007));
+        const keep = 1 - 0.8 * real, sk = sock * (1 - 0.4 * real), warm = blush + real * fw * (0.35 * g2(x, 0.013, y - yN - 0.004, 0.012) - 0.35 * blush);
         out[o] = (1 - 0.2 * sk) * (1 + lit * keep) * (1 - 0.6 * shade * keep);
         out[o + 1] = (1 - 0.2 * warm) * (1 - 0.3 * sk) * (1 + lit * keep) * (1 - 1.02 * shade * keep);
         out[o + 2] = (1 - 0.24 * warm) * (1 - 0.3 * sk) * (1 + 0.9 * lit * keep) * (1 - 0.98 * shade * keep);
@@ -1276,7 +1277,7 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
       const tone = 0.96 + 0.04 * mott;
       let ink = 0;
       let r = skin.r * (tone + 0.02);
-      let gC = skin.g * (tone - 0.03 * (1 - mott));
+      let gC = skin.g * (tone - 0.03 * (1 - mott) - 0.03 * real);
       let bC = skin.b * (tone - 0.045 * (1 - mott));
       let h = 0.5;
       if (fine > 0.02 && fw > 0.01) h += 0.02 * fine * (pores(sa * 620, y * 620) - 0.6);
@@ -1314,9 +1315,9 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
             const k = v * (1 - 0.34 * toLine * toLine) * (gi > row.lineM ? 0.78 : 1.0) * (1 - 0.18 * ss(0.5, 1, Math.abs(sM))) * (1 + (0.16 + 0.2 * soft) * belly);
             // (a real lip is nearer the skin, and its border is soft)
             const kr = real ? lerp(k, 1.02 - 0.2 * toLine * toLine + 0.1 * (crease - 0.5), 0.7 * real) : k, mr = m * (1 - 0.3 * real);
-            r = lerp(r, lr * kr, mr);
-            gC = lerp(gC, lg * kr, mr);
-            bC = lerp(bC, lb * kr, mr);
+            r = lerp(r, lr * kr * (1 + 0.1 * real), mr);
+            gC = lerp(gC, lg * kr * (1 - 0.2 * real), mr);
+            bC = lerp(bC, lb * kr * (1 - 0.1 * real), mr);
             if (real) shine = lerp(shine, 0.85, m);
             h += m * (0.16 * (crease - 0.5) + 0.05);
           }
@@ -1539,7 +1540,7 @@ export function eyeTexture(irisColor: string, irisSize = 1, real = 0): DataTextu
   if (t) return t;
   const S = real > 0.4 ? 256 : 128;
   const data = new Uint8Array(S * S * 4);
-  const iris = new Color(irisColor);
+  const iris = new Color(irisColor), iris2 = iris.clone(), luma = 0.25 * iris.r + 0.65 * iris.g + 0.1 * iris.b, greyed = new Color(luma, luma, luma);
   // texture radius 0.5 ↔ the whole angle the texture spans (`eye.cap`); rho = (angle / cap)^0.6 / 2
   const rIris = Math.pow(IRIS_AT * (1 + big), 0.6) * 0.5;
   const rPupil = rIris * lerp(0.56, 0.46, real);
@@ -1568,9 +1569,11 @@ export function eyeTexture(irisColor: string, irisSize = 1, real = 0): DataTextu
         const fib = fibA(angle * 9 + 20, k * 3) * 0.6 + fibB(angle * 23 + 5, k * 6) * 0.4;
         const ring = ss(lerp(0.6, 0.78, real), lerp(0.94, 1.04, real), k) * lerp(1, 0.8, real);
         const inner = 1 - ss(0.44, 0.7, k);
-        let ir = iris.r * (0.55 + 0.6 * fib) * (1 - 0.94 * ring) * (1 + 0.3 * inner);
-        let ig = iris.g * (0.55 + 0.6 * fib) * (1 - 0.94 * ring) * (1 + 0.26 * inner);
-        let ib = iris.b * (0.55 + 0.6 * fib) * (1 - 0.94 * ring) * (1 + 0.14 * inner);
+        // (dye-bright in a drawing; in a real eye the colour is greyed, and deep)
+        if (real) iris2.copy(iris).lerp(greyed, 0.42 * real).multiplyScalar(1 - 0.3 * real);
+        let ir = iris2.r * (0.55 + 0.6 * fib) * (1 - 0.94 * ring) * (1 + 0.3 * inner);
+        let ig = iris2.g * (0.55 + 0.6 * fib) * (1 - 0.94 * ring) * (1 + 0.26 * inner);
+        let ib = iris2.b * (0.55 + 0.6 * fib) * (1 - 0.94 * ring) * (1 + 0.14 * inner);
         const pup = 1 - ss(rPupil * 0.92, rPupil * 1.08, rad);
         ir = lerp(ir, 0.004, pup);
         ig = lerp(ig, 0.004, pup);
@@ -1581,7 +1584,7 @@ export function eyeTexture(irisColor: string, irisSize = 1, real = 0): DataTextu
         b = lerp(b, ib, m);
       }
       // lid shadow from above (+v is up on the eyeball)
-      const shade = 1 - lerp(0.62, 0.4, real) * ss(-0.03, 0.2, v) * ss(0.02, 0.2, rad + 0.1);
+      const shade = 1 - lerp(0.62, 0.5, real) * ss(-0.03, 0.2, v) * ss(0.02, 0.2, rad + 0.1);
       // a small painted catch-light, up and to one side of the pupil
       const cl = 0.85 * (1 - real) * Math.exp(-((((u - rIris * 0.4) ** 2 + (v - rIris * 0.4) ** 2) / (rIris * 0.2) ** 2) ** 2));
       const o = (y * S + x) * 4;

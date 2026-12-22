@@ -206,6 +206,10 @@ export class Ctx {
   headDetail: number | null = null;
   /** Folds are modelled in the cloth instead of drawn on it with the pen (`Style.lines`): `strokes` sees to it. */
   modelled = false;
+  /** Hair in fine strands instead of chunky locks: a surface that is real (`Style.surface`), in a build that is not thinned. */
+  combed = false;
+  /** How natural its proportions are, 0 to 1 (`Style.shape`). */
+  natural = 0;
   /** The part being built, and how worn it is: 0 pristine, 1 worn, 2 ragged, 3 torn. */
   part: PartDef | null = null;
   condition = 0;
@@ -429,7 +433,9 @@ export class Ctx {
   }
 
   m(channel: string): Sink {
-    return this.b.sink(channel);
+    const s = this.b.sink(channel);
+    if (this.combed) s.combed = true;
+    return s;
   }
   n(cols: number): number {
     return Math.max(6, Math.round(cols * this.detail));
