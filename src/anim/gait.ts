@@ -69,8 +69,49 @@ export interface ClipPlace {
   prop?: PropId;
   up?: [number, number, number];
   fwd?: [number, number, number];
+  /**
+   * Here is the far end of a cord of the thing in hand, by the cord's name (`PropDef.cords`): the ring of the halter a
+   * lead rope is fast to. With `from` it is thrown and not fast: seconds into the clip at which it is sent on its way
+   * here, there in `time` seconds, and held where it comes with `holds` (`ClipProp.cords`).
+   */
+  end?: string;
+  from?: number;
+  time?: number;
+  holds?: true;
+  /** It is thrown nowhere: what it has at its end is let go of `from` then on (the stone of a sling). */
+  lets?: true;
+  /** And from when to when the other hand has the line again (`PropCord.other`), close to the first: both pull on it. */
+  again?: [number, number];
   /** Where that prop is made to measure (a trivet as high as the hearth was told): how high, and for how wide a pot (`PropOptions`). */
   made?: { tall?: number; across?: number };
+}
+
+/**
+ * A clip whirls a cord of the thing in hand (a sling, a noose, a hook on its line): which way that stands out from the
+ * hand is `whirlAt(w, t)`, and `Flexoid.propAt` has the cord go by it (`Cord.swing`).
+ */
+export interface ClipWhirl {
+  /** The cord, by its name in the prop. */
+  cord: string;
+  /** From when it is swung up to when it is let go, seconds into the clip. */
+  from: number;
+  to: number;
+  /** Turns a second at the start and at the end, and seconds from the one to the other. */
+  turns: [number, number, number];
+  /** Round over the head, from the right to ahead to the left; or round beside the leg, from below to ahead to above. */
+  round: 'over' | 'side';
+  /** Where in its round it is let go, degrees from where that begins (the right; below). */
+  leaves: number;
+}
+/** How far round a whirled cord is `t` seconds into its clip, radians (0: to the right, or below). */
+export const whirlTurn = (w: ClipWhirl, t: number): number => {
+  const [v0, v1, T] = w.turns, gone = (at: number) => { const s = Math.max(0, at - w.from), u = Math.min(s, T); return v0 * u + ((v1 - v0) * u * u) / (2 * T) + v1 * (s - u); };
+  return (gone(t) - gone(w.to)) * 2 * Math.PI + (w.leaves * Math.PI) / 180;
+};
+/** Which way a whirled cord stands out from the hand `t` seconds into its clip, in the character's space (to its left, up, ahead), and how much of it is whirled, 0..1. */
+export function whirlAt(w: ClipWhirl, t: number): { way: [number, number, number]; much: number } {
+  const much = t < w.from || t > w.to ? 0 : Math.min((t - w.from) / 0.45, 1), a = whirlTurn(w, t), low = 0.16 + 0.9 * (1 - much) ** 2, level = Math.cos(low);
+  return { way: w.round === 'over' ? [-Math.cos(a) * level, -Math.sin(low), Math.sin(a) * level] : [-0.12, -Math.cos(a), Math.sin(a)], much };
 }
 
 /**
@@ -145,6 +186,8 @@ export interface ClipInfo {
    * is baked for the body's own size: a small body reaches up to what a tall one bends to.
    */
   world?: ClipPlace[];
+  /** The clip whirls a cord of the thing it is done with. */
+  whirl?: ClipWhirl;
   /** On a baked clip: what it was baked for, where the character was told (`Flexoid.workAt`). `world` and the `desk` of its `contacts` are then where that puts them. */
   work?: Workplace;
   /**

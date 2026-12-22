@@ -111,7 +111,7 @@ Beside `cols`, `w`, `h`, `bg` and `cells` a spec may set a game's light in place
 
 The lamp's shadows are the Workshop's own (the same map and bias), so a sheet shows a face as the Workshop does. A sheet is one page load: more than about 30 cells, or a dozen game builds, and it does not finish in the 30 s `shot.cjs` waits; split it.
 
-**Clips, quickly.** `scripts/reel.cjs` renders strips of clips, twelve moments a row and six rows a sheet, with one lighter figure (no ink) that goes through all of them: 6 clips take about 15 s, all 351 a minute and a half in two halves side by side. The place to look at a change to many clips; the sheets above are for the look of one.
+**Clips, quickly.** `scripts/reel.cjs` renders strips of clips, twelve moments a row and six rows a sheet, with one lighter figure (no ink) that goes through all of them: 6 clips take about 15 s, all 396 a minute and a half in two halves side by side. The place to look at a change to many clips; the sheets above are for the look of one.
 
 ```bash
 node scripts/reel.cjs /tmp/reel Limp,Sneak,Guard --yaw 80

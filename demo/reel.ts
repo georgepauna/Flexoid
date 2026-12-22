@@ -3,7 +3,7 @@
 // scripts/reel.cjs drives it: node scripts/reel.cjs outdir [clips,…|group:Work] [--yaw 30] [--config Scrapper] [--n 12] [--rows 6]
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { CLIP_INFO, ClipName, Flexoid, FlexoidConfig, PRESETS } from '../src';
+import { cordsOf, CLIP_INFO, ClipName, Flexoid, FlexoidConfig, PRESETS } from '../src';
 
 interface Reel { clips: ClipName[]; yaw: number[]; config: string | FlexoidConfig; n: number; w: number; h: number; dist: number; y: number; ahead: boolean }
 
@@ -49,10 +49,26 @@ const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 40);
       const c = (yaw * Math.PI) / 180, at = new THREE.Vector3(0, r.y * tall, 0);
       camera.position.set(-Math.sin(c), 0.12, Math.cos(c)).multiplyScalar(r.dist * tall).add(at);
       camera.lookAt(at);
-      for (let i = 0; i < r.n; i++) {
-        a.time = info.loop ? (T * i) / r.n : ((T - 1e-3) * i) / (r.n - 1);
-        g.mixer.update(0);
+      // (a rope goes by what was before: with one in hand the clip is played up to each moment, a loop from a round before)
+      const roped = props.some((p) => cordsOf(p.object).length);
+      let was = info.loop ? -T : 0;
+      if (roped) {
+        a.time = 0;
+        for (const p of props) g.propAt(p, 0), cordsOf(p.object).forEach((c) => c.settle());
         g.update(0);
+      }
+      for (let i = 0; i < r.n; i++) {
+        const now = info.loop ? (T * i) / r.n : ((T - 1e-3) * i) / (r.n - 1);
+        if (roped)
+          for (const steps = Math.max(1, Math.round((now - was) * 60)), by = (now - was) / steps; was < now - 1e-6; was += by) {
+            a.time = (((was + by) % T) + T) % T;
+            a.timeScale = 0;
+            for (const p of props) g.propAt(p, a.time);
+            g.update(by);
+          }
+        a.time = now;
+        g.mixer.update(0);
+        if (!roped) g.update(0);
         for (const p of props) g.propAt(p, a.time);
         g.object.updateMatrixWorld(true);
         const box: [number, number, number, number] = [i * r.w, H - (row + 1) * r.h, r.w, r.h];

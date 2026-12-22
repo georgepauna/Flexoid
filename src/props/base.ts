@@ -53,6 +53,8 @@ export type PropId =
   | 'parcel' | 'blanket' | 'firewood' | 'crate' | 'timber' | 'ropecoil'
   // road.ts, craft.ts
   | 'suitcase' | 'briefcase' | 'shoppingbag' | 'toolbox' | 'jerrycan' | 'extinguisher' | 'umbrella' | 'sledgehammer' | 'screwdriver' | 'saw'
+  // cords.ts
+  | 'whip' | 'leadrope' | 'sling' | 'lasso' | 'grapplinghook' | 'climbingrope' | 'firehose' | 'reins'
   // food.ts, desk.ts, play.ts, tech.ts
   // guns.ts
   | GunId | 'fraggrenade' | 'smokegrenade' | 'flashgrenade' | 'breachcharge'
@@ -77,10 +79,58 @@ export interface PropMove {
   loose?: true;
 }
 
+/**
+ * A cord of a prop (`PropDef.cords`): a part of it that goes as a rope does (`cord.ts`). It is drawn through
+ * `d.part(name)` in a frame of its own, straight along +Z from where it leaves the thing (`cordTube`), and what is past
+ * its `length` is stiff and hangs on its end: a hook, a loop, a pouch.
+ */
+export interface PropCord {
+  about: string;
+  /** Where on the thing it begins, the prop's frame, metres; and which way it leaves it there (default +Z). */
+  at: [number, number, number];
+  out?: [number, number, number];
+  /** How long it is, metres, and how thick (its radius): it lies on the ground by that. */
+  length: number;
+  thick: number;
+  /** How many joints it moves by (default: one every 8.5 cm, 8 to 30). */
+  points?: number;
+  /** How much lighter it is at its end than where it begins, 1 (as heavy) to 0.05: what makes a whip crack. */
+  taper?: number;
+  /** What hangs at its end, against the whole of the cord (0). */
+  weight?: number;
+  /** 0 limp to 1 a rod: how far round it bends, and how far it keeps the way it leaves the thing. A hose has 0.5. */
+  stiff?: number;
+  /** How fast the air slows it, a second (0.35). */
+  drag?: number;
+  /** What is at its end is this long, stiff, past `length`; and how high its middle lies over the ground it is on. */
+  tip?: number;
+  tipThick?: number;
+  /** Thrown, it runs out to this length (a line off its coil). Left out: it is as long as it is. */
+  runs?: number;
+  /** The other hand can have it, this far along, metres (`Cord.other`): the hand that swings the hook while this one has the coil. */
+  other?: number;
+  /** How long it is while the other hand has it not and nobody has thrown it: the rest is in the coil. Left out: `length`. */
+  idle?: number;
+  /**
+   * What is at its end has a second shape, open: a noose that is swung, a net that is thrown, a sling that has let go
+   * of its stone. `to`: where a point of it (from the cord's end, its +Z on along it) goes then. `part`: another part,
+   * drawn in the same frame as the thing is when it is wide open, that comes in the place of this one and is drawn
+   * together across the cord while it is on its way. It opens swung faster than `from` (2 m/s), or, with `thrown`, only
+   * once it is thrown or let go; `rate`: how fast (9 a second). With `level` it comes to lie flat as it opens; `holds`: how far open it still is where it was thrown and holds (a noose that is drawn in round a neck).
+   */
+  opens?: { to?(p: Vector3, out: Vector3): void; part?: string; from?: number; thrown?: true; rate?: number; level?: true; holds?: number };
+  /** How it lies while nothing moves it, for a catalogue or a shelf: its line in the prop's frame, 0..1. Left out: straight out. */
+  rest?(u: number): [number, number, number];
+}
+
+/** The names a prop's cords are drawn under, each with the cord it is of: its own, and the one its open shape has. */
+export const cordParts = (def: PropDef | undefined): Record<string, string> =>
+  Object.fromEntries(Object.entries(def?.cords ?? {}).flatMap(([name, c]) => [[name, name], ...(c.opens?.part ? [[c.opens.part, name]] : [])]));
+
 /** What a prop is drawn with: a sink a colour channel, and how big the hand is that will hold it (1: an adult's). */
 export interface PropDraw {
   m(channel: string): Sink;
-  /** The sinks of a part that moves (`PropDef.moves`), channel by channel. */
+  /** The sinks of a part that moves (`PropDef.moves`) or of a cord (`PropDef.cords`), channel by channel. */
   part(name: string): (channel: string) => Sink;
   sk: Skin;
   /** For a figure some way off (`PropOptions.plain`): without what is under a centimetre, for the props that ask. */
@@ -129,6 +179,8 @@ export interface PropDef extends Filed {
   draws?: { reach: number; nock: [number, number, number]; with?: string[]; shift(channel: string, p: Vector3, out: Vector3): void };
   /** The parts of it that move, by name: a magazine, a bolt. Each is drawn through `d.part(name)`. */
   moves?: Record<string, PropMove>;
+  /** The cords of it, by name: a thong, a line, a hose. Each is drawn through `d.part(name)`, straight, and moves by itself (`cord.ts`). */
+  cords?: Record<string, PropCord>;
   /** Points of it by name, in its own frame: what it stands on (`foot`) and the way that is up then (`up`, a direction), where else a hand has it. For a thing that is also stood in the world or borne on the body. */
   spots?(o: { hand: number; body: number }): Record<string, [number, number, number]>;
 }

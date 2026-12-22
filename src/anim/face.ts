@@ -404,6 +404,13 @@ const ROWS: Record<ClipName, Rows> = {
 
   // ---- from a distance ----
   WandCast: [[0, 'focus', FIXED], [0.25, 'stern', { amount: 0.7, ease: 0.2 }], [['launch', -0.1], 'shout', { ease: 0.04 }], [['launch', 0.3], 'stern'], [1.35, 'calm']],
+  Lead: over(1, [0, 'calm'], [0.55, 'content', { amount: 0.4 }]),
+  Sling: [[0, 'focus', FIXED], [0.6, 'effort', { amount: 0.5, ease: 0.3 }], [['launch', -0.15], 'strain', { ease: 0.05 }], [['launch', 0.25], 'stern', { look: [0, 0.2], dart: 0 }], [2.8, 'calm']],
+  Lasso: [[0, 'focus', FIXED], [['launch', -0.15], 'effort', { ease: 0.05 }], [['launch', 0.2], 'focus', { look: [0, 0.1], dart: 0 }], [3.6, 'strain', { ease: 0.15 }], [4.8, 'grin', { amount: 0.6 }]],
+  ThrowHook: [[0, 'focus', { look: [-0.3, -0.4], dart: 0 }], [1.9, 'effort', { look: [0, 0.6], dart: 0 }], [['launch', 0.25], 'focus', { look: [0, 0.8], dart: 0 }], [3.8, 'effort', { amount: 0.6, look: [0, 0.6], dart: 0 }], [4.7, 'calm']],
+  Hose: over(1, [0, 'effort', { amount: 0.7, look: [0, 0.1], dart: 0 }], [0.5, 'strain', { amount: 0.5, look: [0, 0.1], dart: 0 }]),
+  CastNet: [[0, 'focus'], [['launch', -0.3], 'effort', { ease: 0.1 }], [['launch', 0.25], 'focus', { look: [0, -0.2], dart: 0 }], [2.7, 'calm']],
+  Crack: [[0, 'focus', FIXED], [0.4, 'effort', { amount: 0.6, ease: 0.15 }], [['strike', -0.25], 'strain', { ease: 0.05 }], [['strike', 0.15], 'stern'], [1.6, 'calm']],
   ThrowSpear: [[0, 'focus', FIXED], [0.3, 'effort', { amount: 0.6, ease: 0.15 }], [['launch', -0.12], 'strain', { ease: 0.04 }], [['launch', 0.2], 'stern', { look: [0, 0.25], dart: 0 }], [1.3, 'calm']],
   Cast: [[0, 'focus', FIXED], [0.3, 'strain', { amount: 0.6, ease: 0.2 }], [['launch', -0.1], 'shout', { ease: 0.04 }], [['launch', 0.3], 'stern'], [1.5, 'calm']],
   // one breath held, and let go with the string

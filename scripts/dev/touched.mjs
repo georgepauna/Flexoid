@@ -33,6 +33,7 @@ const AREAS = [
   [/^src\/person\.ts$/, ['people: people']],
   [/^src\/limbs\.ts$/, ['limbs']],
   [/^src\/hold\.ts$/, ['animation: things in hands', 'limbs: a limb missing: holds nothing', 'perform: flexoids that sit, handle things and say when they are done']],
+  [/^src\/(cord|props\/cords|anim\/roped)\.ts$/, ['cord']],
   [/^src\/props\//,['animation: things in hands', 'animation: animation: cooks, cleans', 'game: a pack of props']],
   [/^src\/handling\.ts$/, ['perform: things that say how they are handled', 'perform: things the scene has, and what the cast tells of them', 'perform: hands that show']],
   // skin, paint and ink

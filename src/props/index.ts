@@ -5,10 +5,11 @@ import { clamp } from '../core/math';
 import { CONDITIONS } from '../config';
 import { girthIn, girthOf } from '../hold';
 import { makeMaterial } from '../materials';
+import { Cord } from '../cord';
 import type { Handling } from '../handling';
 import type { Theme } from '../parts/types';
 import { Culture, culturesIn, Era, erasIn, Genre, genresIn } from '../parts/worlds';
-import { DEFS, listProps, PropDef, propFingers, PropId, PropKind, PropMove, PropOptions } from './base';
+import { cordParts, DEFS, listProps, PropDef, propFingers, PropId, PropKind, PropMove, PropOptions } from './base';
 // Importing a file registers its things, and the order here is the order of the catalogue.
 import './house';
 import './food';
@@ -27,8 +28,10 @@ import './tech';
 import './study';
 import './loads';
 import './guns';
+import './cords';
 
 export * from './base';
+export { coiled, cordTube } from './cords';
 export { BOTTLE, DATAPAD, GAUGE, GRAINSACK, SCANNER, TELESCOPE } from './house';
 export { BOWL, JUG } from './food';
 export { CHISEL } from './craft';
@@ -69,9 +72,10 @@ export function drawProp(id: PropId, at: Matrix4, sk: Skin, to: (channel: string
   const def = DEFS.get(id);
   if (!def) throw new Error(`no such prop: ${id}`);
   const own = new Map<string, Sink>();
-  // (what is kept on a body is one piece with its moving parts)
+  // (what is kept on a body is one piece with its moving parts, and has no cord hanging from it)
+  const none = new Sink();
   const m = (ch: string) => own.get(ch) ?? (own.set(ch, new Sink()), own.get(ch)!);
-  def.build({ m, part: () => m, sk, hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.hand ?? 1, 0.7, 1.25), worn: o.worn ?? 1, tall: 0.4, across: 0.26 });
+  def.build({ m, part: (name) => (cordParts(def)[name] ? () => none : m), sk, hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.hand ?? 1, 0.7, 1.25), worn: o.worn ?? 1, tall: 0.4, across: 0.26 });
   const turn = new Matrix3().getNormalMatrix(at), v = new Vector3();
   for (const [ch, s] of own) {
     const t = to(ch), first = t.count;
@@ -100,7 +104,7 @@ export function propPieces(id: PropId, o: PropOptions = {}): { channel: string; 
   const b = new MeshBuilder();
   const worn = Math.max(0, CONDITIONS.indexOf(o.condition ?? 'worn'));
   // (a part that moves has pieces of its own: `part/channel`)
-  def.build({ m: (ch) => b.sink(ch), part: (name) => (def.moves?.[name] ? (ch) => b.sink(`${name}/${ch}`) : (ch) => b.sink(ch)), sk: rigid('RightHand'), plain: !!o.plain, hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.body ?? o.hand ?? 1, 0.7, 1.25), worn, tall: clamp(o.tall ?? 0.4, 0.1, 1.1), across: clamp(o.across ?? 0.26, 0.16, 0.5) });
+  def.build({ m: (ch) => b.sink(ch), part: (name) => (def.moves?.[name] || cordParts(def)[name] ? (ch) => b.sink(`${name}/${ch}`) : (ch) => b.sink(ch)), sk: rigid('RightHand'), plain: !!o.plain, hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.body ?? o.hand ?? 1, 0.7, 1.25), worn, tall: clamp(o.tall ?? 0.4, 0.1, 1.1), across: clamp(o.across ?? 0.26, 0.16, 0.5) });
   const mats = new Map<string, MeshStandardMaterial>();
   const mat = (key: string) => {
     const ch = key.slice(key.indexOf('/') + 1);
@@ -151,7 +155,7 @@ export function makeProp(id: PropId, o: PropOptions = {}): Group {
   g.userData.prop = id;
   if (def.pinch) g.userData.pinch = true;
   if (o.mirror) g.userData.mirrored = true;
-  const nodes = partNodes(id, g, !!o.mirror);
+  const nodes = partNodes(id, g, !!o.mirror), cords: Record<string, Mesh[]> = {};
   for (const { channel, part, geometry, material } of propPieces(id, o)) {
     geometry.deleteAttribute('skinIndex');
     geometry.deleteAttribute('skinWeight');
@@ -163,13 +167,21 @@ export function makeProp(id: PropId, o: PropOptions = {}): Group {
     mesh.name = `${id}_${channel}`;
     mesh.userData.channel = channel;
     mesh.castShadow = mesh.receiveShadow = true;
-    if (part) (mesh.name = `${id}_${part}_${channel}`), nodes[part].add(mesh.translateX(-nodes[part].position.x).translateY(-nodes[part].position.y).translateZ(-nodes[part].position.z));
+    if (part && cordParts(def)[part]) (mesh.name = `${id}_${part}_${channel}`), (cords[part] ??= []).push(mesh), g.add(mesh);
+    else if (part) (mesh.name = `${id}_${part}_${channel}`), nodes[part].add(mesh.translateX(-nodes[part].position.x).translateY(-nodes[part].position.y).translateZ(-nodes[part].position.z));
     else g.add(mesh);
   }
+  hangCords(id, g, cords, !!o.mirror);
   // what the fist closes on: as the thing says, else as it is found to be where the hand takes it
   if (def.grip === 'handle') g.userData.girth = def.thick ? girthOf(def.thick).map((v) => v * (o.hand ?? 1)) : girthIn(g, o.hand ?? 1);
   if (def.draws) g.userData.strung = { on: false, reach: def.draws.reach, nock: [(o.mirror ? -1 : 1) * def.draws.nock[0], def.draws.nock[1], def.draws.nock[2]], with: def.draws.with ?? [] };
   return g;
+}
+
+/** Make the cords of a prop out of the meshes they are drawn as (each gets a geometry of its own, which the graphics card lets go of when the thing is taken out of the scene). */
+export function hangCords(id: PropId, g: Object3D, meshes: Record<string, Mesh[]>, mirror = false): void {
+  const cords = Object.entries(DEFS.get(id)?.cords ?? {}).map(([name, def]) => new Cord(g, name, def, meshes[name] ?? [], (def.opens?.part && meshes[def.opens.part]) || [], mirror));
+  if (cords.length) g.addEventListener('removed', () => cords.forEach((c) => c.dispose()));
 }
 
 /** The nodes of a prop's moving parts, put into its group: each at its place, knowing its way (`userData.moves`). */

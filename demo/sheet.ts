@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { studio } from '../src/studio';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { BearingName, BoneName, CarryId, Cast, CLIP_INFO, HandledKind, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , Workplace } from '../src';
+import { BearingName, BoneName, CarryId, Cast, CLIP_INFO, ClipProp, cordsOf, HandledKind, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , Workplace } from '../src';
 import { forest } from './forest';
 import { REVIVE, Aimer, FirstPerson, makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
 import { clutter, furniture, KINDS, PROPS, SETS } from './props';
@@ -337,7 +337,21 @@ for (const [i, cell] of spec.cells.entries()) {
       if (PROPS[prop]) f.hold(PROPS[prop](), hand, { fingers: cell.hold?.fingers });
     }
     // the things of the clip, and of a gesture laid over it
-    if (cell.props) for (const name of new Set([cell.anim, cell.over])) if (name) for (const p of f.propsFor(name, { ...(cell.mirror === undefined ? {} : { mirror: cell.mirror }), ...(Array.isArray(cell.props) ? { prefer: cell.props } : {}), ...(cell.pack ? { pack: packOf(cell.pack) } : {}) })) p.world || (things[p.hand] = p.object), cell.inHand && !p.borne && !p.world ? f.hold(p.object, p.hand, p.hold) : f.propAt(p, cell.time ?? 0);
+    const roped: { p: ClipProp; over: boolean }[] = [];
+    if (cell.props) for (const name of new Set([cell.anim, cell.over])) if (name) for (const p of f.propsFor(name, { ...(cell.mirror === undefined ? {} : { mirror: cell.mirror }), ...(Array.isArray(cell.props) ? { prefer: cell.props } : {}), ...(cell.pack ? { pack: packOf(cell.pack) } : {}) })) p.world || (things[p.hand] = p.object), cell.inHand && !p.borne && !p.world ? f.hold(p.object, p.hand, p.hold) : (roped.push(...(cordsOf(p.object).length ? [{ p, over: name === cell.over && name !== cell.anim }] : [])), f.propAt(p, name === cell.over ? cell.overTime ?? 0 : cell.time ?? 0));
+    // (a rope goes by what was before: with one in hand the clip is played up to the moment, a loop from a while before it)
+    if (roped.length && cell.anim && !cell.cloth && !cell.walk) {
+      const info = CLIP_INFO[cell.anim], T = f.getClip(cell.anim).duration, time = cell.time ?? 0, from = info.loop ? time - 2 : 0, n = Math.max(1, Math.round((time - from) * 60));
+      f.play(cell.anim, { fade: 0, mirror: cell.mirror });
+      f.update(((from % T) + T) % T);
+      const over = cell.over ? f.gesture(cell.over, { fade: 0, mirror: cell.mirror }) : null;
+      for (let i = 0; i <= n; i++) {
+        const t = from + ((time - from) * i) / n, o = over ? (((cell.overTime ?? 0) - (time - t)) % over.getClip().duration + over.getClip().duration) % over.getClip().duration : 0;
+        if (over) (over.time = o), (over.timeScale = 0);
+        for (const r of roped) f.propAt(r.p, r.over ? o : ((t % T) + T) % T);
+        f.update(i ? (time - from) / n : 0);
+      }
+    }
   }
   if (cell.seat && cell.anim && CLIP_INFO[cell.anim].seat) {
     // from the file's own numbers when it is shown as a game gets it

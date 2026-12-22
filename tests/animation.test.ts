@@ -301,8 +301,8 @@ describe('animation', () => {
     expect(CLIP_INFO.Stir.hands).toMatchObject({ R: { grip: 'handle' }, L: { grip: 'fixed' } });
     expect(CLIP_INFO.Sweep.hands).toMatchObject({ R: { grip: 'handle' }, L: { grip: 'support' } });
     expect(CLIP_INFO.TakeNotes).toMatchObject({ gesture: 'both', hands: { L: { grip: 'item' }, R: { grip: 'item' } } });
-    // the five done at a thing with its own size say where it is, in metres whoever does them
-    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world)).toEqual(['Stir', 'Slice', 'Hoe', 'Mow', 'Saw', 'Sweep', 'Chainsaw', 'Drill', 'Jackhammer', 'Thresh', 'Lay', 'Snip', 'Pump', 'HangWash', 'Cycle', 'Measure', 'Pitch', 'Wipe', 'Lever', 'PourOut', 'OfferCup', 'Prune', 'ShoulderSack', 'SetDownSack', 'SetDownPail', 'TakeUpPail', 'TugSack']);
+    // the ones done at a thing with its own size say where it is, in metres whoever does them (what is only the far end of a rope is not one)
+    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world?.some((w) => !w.end))).toEqual(['Stir', 'Slice', 'Hoe', 'Mow', 'Saw', 'Sweep', 'Chainsaw', 'Drill', 'Jackhammer', 'Thresh', 'Lay', 'Snip', 'Pump', 'HangWash', 'Cycle', 'Measure', 'Pitch', 'Wipe', 'Lever', 'PourOut', 'OfferCup', 'Prune', 'ShoulderSack', 'SetDownSack', 'SetDownPail', 'TakeUpPail', 'TugSack']);
     const place = (name: ClipName, i: number) => new Vector3(...CLIP_INFO[name].world![i].at);
     for (const config of [{ body: { height: 1.52 }, frame: 'feminine' }, { body: { height: 1.98 }, build: 'heavy' }] as FlexoidConfig[]) {
       const f = new Flexoid(config, { faceResolution: 64 });
@@ -612,11 +612,11 @@ describe('things in hands', () => {
       expect(g.name).toBe(def.id);
       expect(g.userData.prop).toBe(def.id);
       expect(!!g.userData.pinch, def.id).toBe(!!def.pinch);
-      // (a part that moves has meshes of its own in its node, in the thing's channels)
+      // (a part that moves has meshes of its own in its node, in the thing's channels, and so has a cord)
       const meshes: Mesh[] = [];
       g.traverse((o) => (o as Mesh).isMesh && meshes.push(o as Mesh));
       expect([...new Set(meshes.map((c) => c.userData.channel))].sort(), def.id).toEqual(Object.keys(def.channels).sort());
-      if (!def.moves) expect(g.children.map((c) => c.name).sort(), def.id).toEqual(Object.keys(def.channels).map((ch) => `${def.id}_${ch}`).sort());
+      if (!def.moves && !def.cords) expect(g.children.map((c) => c.name).sort(), def.id).toEqual(Object.keys(def.channels).map((ch) => `${def.id}_${ch}`).sort());
       for (const mesh of meshes) {
         const p = mesh.geometry.getAttribute('position');
         expect(p.count, mesh.name).toBeGreaterThan(3);
@@ -637,7 +637,7 @@ describe('things in hands', () => {
     expect(describeProps().find((p) => p.id === 'cup')).toMatchObject({ grip: 'handle', fingers: true, channels: { main: { kind: 'metal' } } });
     expect(describeProps().find((p) => p.id === 'telescope')).toMatchObject({ grip: 'handle', fingers: false });
     // what has a bail says that it hangs
-    expect(describeProps().filter((p) => p.hangs).map((p) => p.id)).toEqual(['bucket', 'basket', 'lantern', 'oillamp', 'milkpail', 'seedbag', 'paintcan', 'minelamp', 'suitcase', 'briefcase', 'shoppingbag', 'tote', 'toolbox', 'jerrycan', 'extinguisher', 'handbag', 'oxybottle', 'hurricane', 'amphora', 'firstaid', 'prayerbeads', 'ropecoil', 'cablecoil', 'castnet']);
+    expect(describeProps().filter((p) => p.hangs).map((p) => p.id)).toEqual(['bucket', 'basket', 'lantern', 'oillamp', 'milkpail', 'seedbag', 'paintcan', 'minelamp', 'suitcase', 'briefcase', 'shoppingbag', 'tote', 'toolbox', 'jerrycan', 'extinguisher', 'handbag', 'oxybottle', 'hurricane', 'amphora', 'firstaid', 'prayerbeads', 'ropecoil', 'cablecoil', 'lasso', 'grapplinghook', 'climbingrope', 'castnet']);
     // in a colour of the caller's, and the other way round for the other hand
     const colour = (g: Group, name: string) => ((g.getObjectByName(name) as Mesh).material as MeshStandardMaterial).color.getHex();
     expect(colour(makeProp('pen', { colors: { main: '#aa2222' } }), 'pen_main')).not.toBe(colour(makeProp('pen'), 'pen_main'));
@@ -1739,11 +1739,14 @@ describe('the moments of a clip', () => {
     }
   });
 
+  const cordsOfClip = (name: ClipName) => (['L', 'R'] as const).some((h) => getProp(CLIP_INFO[name].hands?.[h]?.prop ?? '')?.cords);
   it('land a blow just as the fist, the foot or the tool is fastest, and let fly as the hand is', () => {
     for (const name of Flexoid.animations) {
       for (const m of marks(name)) {
         // a spade is pushed in, a bar borne down on and shears squeezed, not swung; a shot, a spell held overhead and a loosed string are no swing of the hand either
         if (name === 'Dig' || name === 'Lever' || name === 'Prune' || !(m.kind === 'strike' || (m.kind === 'launch' && (name === 'Throw' || name === 'Cast')))) continue;
+        // (what is at the end of a rope gets there when the rope does, after the hand: a whip, a noose, a hook, a net)
+        if (cordsOfClip(name)) continue;
         // where one bone has several blows in a clip (a knife on a board, a spoon on a rim), each is the fastest moment of its own stroke:
         // of the time nearer to it than to the next, and a quarter of a second at most
         const others = marks(name).filter((o) => o !== m && o.kind === m.kind && o.bone === m.bone);
@@ -2101,7 +2104,7 @@ describe('gestures over a gait', () => {
 
   it('names the clips whose arms and head read over a gait, and which of them', () => {
     const named = Flexoid.animations.filter((n) => CLIP_INFO[n].gesture);
-    expect(named.length).toBe(85);
+    expect(named.length).toBe(86);
     for (const n of named) {
       expect(PARTS, n).toContain(CLIP_INFO[n].gesture);
       expect(CLIP_INFO[n].speed, `${n}: a gait is what is under a gesture, not one`).toBeUndefined();

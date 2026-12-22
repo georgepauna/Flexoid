@@ -27,10 +27,10 @@ export { describeCatalogue, catalogueText, configSchema, validateConfig, wornPar
 export type { Catalogue, CataloguePart, ClashSide, SchemaOptions, ConfigChange } from './catalogue';
 export { FACE_OPTIONS, DEFAULT_FACE, faceInfo } from './body/body';
 export type { FaceOptions } from './body/body';
-export { CLIP_INFO, CLIP_GROUPS, actingHand, bakeClip, clipsOf, isHanded, itemHand, lapOf, marksPassed, mouthHand, placesOf } from './anim/clips';
+export { CLIP_INFO, CLIP_GROUPS, actingHand, bakeClip, clipsOf, isHanded, itemHand, lapOf, marksPassed, mouthHand, placesOf, whirlAt, whirlTurn } from './anim/clips';
 export { gestureBones, Gestures, gesturesClash, lowerBody, upperBody } from './anim/layer';
 export type { GestureOptions, GesturePart } from './anim/layer';
-export type { ClipName, ClipInfo, ClipGroup, ClipMark, ClipPlace, ClipContacts, GunWork, HandUse, MarkKind, SeatInfo, Workplace } from './anim/clips';
+export type { ClipName, ClipInfo, ClipGroup, ClipMark, ClipPlace, ClipContacts, ClipWhirl, GunWork, HandUse, MarkKind, SeatInfo, Workplace } from './anim/clips';
 export { Pose, Solver, curve, threaded } from './anim/pose';
 export type { ArmPose, FootPose, GripAim, Reach } from './anim/pose';
 export { cullFigure } from './cull';
@@ -58,8 +58,10 @@ export { closedHand, fingerBones, FIST_MOST, fistOn, girthIn, girthOf, GRIP_CURL
 export type { Fist, Girth, Levelled } from './hold';
 export type { Hand, HoldOptions } from './hold';
 export { BOTTLE, BOW, BOWL, describeProps, GAUGE, getProp, GUNS, GUN_IDS, listProps, makeProp, PALM, PISTOL, propHandling, propPieces, propPart, propParts, propSpots, PROP_IDS, PROP_KINDS, propFingers, RIFLE, SCANNER, TELESCOPE, WATERINGCAN } from './props';
+export { Cord, cordOf, cordsOf } from './cord';
+export type { CordAround } from './cord';
 export { eyeOf, mouthOf } from './core/face';
-export type { Gun, GunId, PropDef, PropDraw, PropId, PropMove, PropKind, PropOptions } from './props';
+export type { Gun, GunId, PropCord, PropDef, PropDraw, PropId, PropMove, PropKind, PropOptions } from './props';
 export { bestGrip, graspsFor, gripOn, handled, handledAs, handlingFor, HANDLED_KINDS, ownBox, handlingOf, handLaid, handOn, handOpen, handPads, laidGap, pointFor, spot, thingTurn, weightOf } from './handling';
 export { bareNails } from './materials';
 export { modelled, photoOf, resolveStyle, surfaceKind, toonOf, STYLE_ABOUT, STYLE_NAMES, STYLES, styledBody, styleScene } from './style';

@@ -1,5 +1,6 @@
 import type { BoneName } from '../core/bones';
 import { CUP } from './chores';
+import { ROPE_THROWS } from './roped';
 import { CLIP_INFO, ClipName, MarkKind } from './clips';
 
 /**
@@ -122,6 +123,7 @@ const ROWS: Record<ClipName, Row[]> = {
   Bat: at(2.5, evade('Dodge'), struck('Hit')),
   Throw: at(3, join('Catch', (when('Throw', 'launch') ?? 0) + 0.25 - (when('Catch', 'reach') ?? 0)), evade('Dodge', 0), struck('Hit')),
   Chop: [], Mine: [], Dig: [], Hammer: [], Chisel: [], Fish: [], Gather: [], Water: [], Repair: [],
+  Lead: [], ThrowHook: [], Hose: [], CastNet: [], Lasso: at(4.6, answer('Stumble', ROPE_THROWS.noose + 1), answer('Startled', ROPE_THROWS.noose + 0.6), evade('Dodge')),
   Hoe: [], Mow: [], Saw: [], Paddle: [], Fiddle: [], PlayLute: [], Smoke: [], Conduct: [], Reap: [], ReadMap: [], Paint: [], Sow: [], Haul: [], Plant: [], Weld: [], Fry: [], RollDough: [], Cycle: [], Curl: [], Measure: [], Pitch: [], Milk: [], HangWash: [], Barrow: [], Snip: [], Pump: [], Thresh: [], Lay: [], Jackhammer: [], Chainsaw: [], Drill: [], Row: [], Wring: [], Forge: [], Sew: [], PresentArms: at(1.6, answer('Salute', 0.4)),
   Stir: [], Slice: [], Sweep: [], Wipe: [], Write: [], TakeNotes: [], Lever: [], Prune: [], CarryHung: [], Spray: [], StrikeLight: [], CarryCrook: [], SetDownPail: [], TakeUpPail: [], CarryShoulder: [], CarryArms: [], ShoulderSack: [], SetDownSack: [],
   // the other one has the sack's other shoulder and hauls when this one eases: the sack between them, 0.46 m before each
@@ -152,13 +154,14 @@ const ROWS: Record<ClipName, Row[]> = {
   SpearThrust: armed(1.9),
   ShieldGuard: [], SpearGuard: [], ShieldBlock: [], HoldTorch: [], RaiseLantern: [], Umbrella: [], Strum: [],
   StaffStrike: armed(1.9, duck),
+  Crack: at(2.6, struck('Hit'), struck('HitHead', 'Head'), answer('Startled', 1), answer('Scared', 1), evade('Dodge'), duck),
   GreatSlash: armed(1.7, duck),
   Smash: at(1.1, struck('Knockdown'), struck('Die'), guard('Block'), evade('Dodge')),
   Guard: [], Block: [], Parry: [], Hit: [], HitHead: [], HitGut: [], Die: [], Knockdown: [], GetUp: [], GetUpFront: [], Stunned: [], Stagger: [], Stumble: [], StaggerSide: [], Duck: [],
 
   // from a distance
   Cast: shot(4),
-  ThrowSpear: shot(6), BlowDart: shot(7),
+  ThrowSpear: shot(6), Sling: shot(8), BlowDart: shot(7),
   WandCast: shot(4),
   Shoot: shot(5),
   FirePistol: shot(4),

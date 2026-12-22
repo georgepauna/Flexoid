@@ -419,7 +419,7 @@ function start(resumed: Saved): void {
   }
   /** Every frame: a thing its clip takes up or leaves (a sack off the floor) is in the hand or stands, as the clip has it now. */
   const propsNow = (f: Flexoid): void => {
-    for (const p of drawn.get(f) ?? []) if (p.from !== undefined || p.to !== undefined) f.propAt(p, f.clipTime);
+    for (const p of drawn.get(f) ?? []) if (p.from !== undefined || p.to !== undefined || p.strung || p.cords || p.whirl) f.propAt(p, f.clipTime);
   };
   /** Before a clip plays: the thing in the pocket for a take, in the hand for a put or a hold, and out of the way of everything else; then the clip's own things. */
   function ready(f: Flexoid, name: ClipName): void {

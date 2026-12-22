@@ -5,6 +5,7 @@ import { Bearing } from './bearing';
 import { celled } from './cel';
 import { Carry, CARRY_NAMES, CarryId, CarryInfo, ClipCarried, KeptData, SLEEVED } from './carry';
 import type { PartSelection } from './config';
+import { type CordAround, cordsOf } from './cord';
 import { BONE_DEFS, BONE_INDEX, BONE_NAMES, BoneName, TURN_BONES } from './core/bones';
 import { eyeOf, FM } from './core/face';
 import { clamp, smoothstep } from './core/math';
@@ -72,6 +73,10 @@ const given = new WeakMap<Mesh, { geometry: BufferGeometry; material: MeshStanda
 const _one = new Vector3(1, 1, 1);
 const _plumb = new Quaternion();
 const _draw = new Vector3();
+
+/** What a cord does not go through on a body: from one joint to another, and how far round that, metres on one of 1.75 m. */
+const SOLID: [BoneName, BoneName, number][] = [['Hips', 'Chest', 0.135], ['Chest', 'Neck', 0.13], ['Head', 'Head', 0.12], ['LeftUpperLeg', 'LeftLowerLeg', 0.085], ['RightUpperLeg', 'RightLowerLeg', 0.085], ['LeftLowerLeg', 'LeftFoot', 0.06], ['RightLowerLeg', 'RightFoot', 0.06]];
+const _other = new Vector3();
 
 /** How a clip is begun: see `PlayOptions`. */
 export interface StartOptions {
@@ -310,6 +315,36 @@ export abstract class Figure<Name extends string = string> {
       if (l?.rate && (l.w -= l.rate * dt) <= 0) l.fingers.release(), delete this.loose[hand];
     }
     this.settleHands();
+    this.trail(dt);
+  }
+
+  /** The things on it that have a cord (`cord.ts`), and what a cord does not go through. */
+  protected *corded(): Iterable<Object3D> {
+    for (const hand of ['L', 'R'] as const) if (this.held[hand]) yield this.held[hand]!.object;
+  }
+  private solid = new Float32Array(SOLID.length * 7);
+  /** The cords of what it has go by where the hand has it now, over its own ground, clear of its trunk, its head and its legs. */
+  protected trail(dt: number): void {
+    let around: CordAround | null = null;
+    for (const object of this.corded()) {
+      for (const cord of cordsOf(object)) {
+        if (!around) {
+          this.object.updateWorldMatrix(true, false);
+          const size = this.object.matrixWorld.getMaxScaleOnAxis() * this.rig.K;
+          SOLID.forEach(([from, to, r], i) => {
+            this.bones[from].getWorldPosition(_draw).toArray(this.solid, i * 7);
+            this.bones[to].getWorldPosition(_draw).toArray(this.solid, i * 7 + 3);
+            // (a head is a ball about its middle, not about the joint under it)
+            if (from === to) this.bones[from].localToWorld(_draw.set(0, 0.1 * this.rig.K, 0.01)).toArray(this.solid, i * 7), _draw.toArray(this.solid, i * 7 + 3);
+            this.solid[i * 7 + 6] = r * size;
+          });
+          around = { ground: _draw.setFromMatrixPosition(this.object.matrixWorld).y, solids: this.solid };
+        }
+        const other = cord.def.other === undefined ? null : object === this.held.L?.object ? 'R' : 'L';
+        around.other = other && this.grips[other].getWorldPosition(_other);
+        cord.update(dt, around);
+      }
+    }
   }
 
   /** The face goes with what `lead` plays. */

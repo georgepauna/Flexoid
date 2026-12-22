@@ -2,7 +2,7 @@ import { BufferGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Texture } 
 import { CLIP_INFO, ClipName } from '../anim/clips';
 import type { Condition } from '../config';
 import { girthOf } from '../hold';
-import { getProp, partNodes, PropId, propPieces } from '../props';
+import { cordParts, getProp, hangCords, partNodes, PropId, propPieces } from '../props';
 import { bakeGameData, GamePiece } from './bake';
 import { GameData, GameOptions, gameMeshes } from './data';
 import { packGame, unpackGame } from './pack';
@@ -68,7 +68,7 @@ export function propPackData(asks: (PropId | PropAsk)[], options: GameOptions = 
   for (const ask of asks) {
     const a: PropAsk = typeof ask === 'string' ? { id: ask } : ask, key = a.key ?? a.id;
     if (props.some((p) => p.key === key)) throw new Error(`Two props called "${key}" in one pack: give one of them a key`);
-    for (const p of propPieces(a.id, { ...a, plain: a.plain ?? a.whole })) if (!(a.whole && p.part && getProp(a.id)?.moves?.[p.part].loose)) pieces.push({ key: `${a.id}_${p.channel}`, geometry: p.geometry, material: p.material, sink: p.sink, ink: false, thing: p.part && !a.whole ? `${key}/${p.part}` : key });
+    for (const p of propPieces(a.id, { ...a, plain: a.plain ?? a.whole })) if (!(a.whole && p.part && getProp(a.id)?.moves?.[p.part]?.loose)) pieces.push({ key: `${a.id}_${p.channel}`, geometry: p.geometry, material: p.material, sink: p.sink, ink: false, thing: p.part && (!a.whole || cordParts(getProp(a.id))[p.part]) ? `${key}/${p.part}` : key });
     props.push({ key, id: a.id, hand: a.hand ?? 1, body: a.body ?? a.hand ?? 1, ...(a.whole ? { whole: true } : {}) });
   }
   const game = bakeGameData(pieces, 1, options);
@@ -87,7 +87,7 @@ export function unpackProps(bytes: ArrayBuffer | Uint8Array): PropPackData {
 
 /**
  * A pack of props opened: its atlas, its one material and the mesh of every prop are made here, once. `make` then
- * gives a prop as a new group with one mesh in it (and one more for each part that moves, `propPart`), which shares the pack's geometry and material: nothing is built,
+ * gives a prop as a new group with one mesh in it (and one more for each part that moves, `propPart`, or is a cord, `cord.ts`), which shares the pack's geometry and material: nothing is built,
  * and nothing of it is the caller's to dispose of (`dispose` of the pack when the game is done with all of them).
  */
 export class PropPack {
@@ -101,7 +101,7 @@ export class PropPack {
     built.opaque.geometry.dispose();
     for (const t of built.things) {
       const p = data.props.find((q) => q.key === t.id);
-      if (p) this.made.set(t.id, { id: p.id, hand: p.hand, body: p.body, geometry: t.geometry, parts: p.whole ? null : {} });
+      if (p) this.made.set(t.id, { id: p.id, hand: p.hand, body: p.body, geometry: t.geometry, parts: p.whole && !getProp(p.id)?.cords ? null : {} });
     }
     // (a part that moves is a thing of its own in the bake: `gun/magazine`)
     for (const t of built.things) {
@@ -142,6 +142,17 @@ export class PropPack {
     if (opts.mirror) (g.userData.mirrored = true), (mesh.scale.x = -1);
     mesh.castShadow = mesh.receiveShadow = true;
     g.add(mesh);
+    // (a cord is bent by itself: each one made has a geometry of its own for it, and the pack's material)
+    const cords: Record<string, Mesh[]> = {};
+    for (const name of Object.keys(cordParts(getProp(p.id)))) {
+      if (!p.parts?.[name]) continue;
+      const cord = new Mesh(p.parts[name], this.material);
+      cord.name = `${key}_${name}`;
+      cord.castShadow = cord.receiveShadow = true;
+      g.add(cord);
+      cords[name] = [cord];
+    }
+    hangCords(p.id, g, cords, opts.mirror);
     if (p.parts && Object.keys(p.parts).length)
       for (const [name, node] of Object.entries(partNodes(p.id, g, opts.mirror))) {
         const part: Object3D | null = p.parts[name] ? new Mesh(p.parts[name], this.material) : null;
