@@ -176,7 +176,7 @@ const ROWS: Record<ClipName, Row[]> = {
   Rack: at(4, answer('HandsUp', 0.4), answer('Scared', 0.4)),
   Reload: [], ReloadPistol: [], Channel: [],
   AimGun: at(4, answer('HandsUp', 0.4), answer('Scared', 0.4), answer('Halt', 0.5)), FireGun: shot(6), BlindFire: at(5, answer('Duck', 0.1), answer('Scared', 0.3)),
-  LeanLeft: at(4, answer('HandsUp', 0.5), answer('Duck', 0.3)), LeanRight: at(4, answer('HandsUp', 0.5), answer('Duck', 0.3)), RadioGun: [], KickDoor: [], PlantCharge: [], ThrowGun: at(6, answer('Duck', 1.5), answer('Startled', 1.4)),
+  LeanLeft: at(4, answer('HandsUp', 0.5), answer('Duck', 0.3)), LeanRight: at(4, answer('HandsUp', 0.5), answer('Duck', 0.3)), RadioGun: [], KickDoor: at(0.8, struck('HitGut', 'Hips'), struck('Knockdown', 'Hips'), guard('Block'), evade('Dodge')), PlantCharge: [], ThrowGun: at(6, answer('Duck', 1.5), answer('Startled', 1.4)),
   // down but alive: one comes to help, and stands beside (`REVIVE`), not before; the two of a revival start together
   DownFall: [], DownAim: at(0.78, answer('ReviveGive', 1)), DownFire: shot(4), DownDrag: [], DownRise: [], ReviveGive: at(0.78, join('ReviveTake', 0)), ReviveTake: at(0.78, join('ReviveGive', 0)),
   // (one's own hands before one's own eyes: what others see of it is the whole figure's clip, and that has the answers)

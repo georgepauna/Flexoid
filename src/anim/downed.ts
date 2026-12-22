@@ -169,6 +169,7 @@ const LH = 'LeftHand' as const, RH = 'RightHand' as const;
 export const DOWNED_MARKS: Record<string, ClipMark[]> = {
   DownFall: [{ t: 0, kind: 'struck', bone: 'Chest' }, { t: 0.7, kind: 'land', bone: 'Hips' }],
   DownFire: [{ t: 0, kind: 'launch', bone: RH }],
-  ReviveGive: [{ t: RV.on, kind: 'reach', bone: LH }, { t: RV.dose, kind: 'reach', bone: RH }, { t: RV.out, kind: 'release', bone: RH }, { t: RV.grip, kind: 'reach', bone: LH }, { t: RV.off, kind: 'release', bone: LH }],
+  DownDrag: [{ t: 1.55, kind: 'step', bone: 'RightFoot' }],
+  ReviveGive: [{ t: RV.on, kind: 'reach', bone: LH }, { t: 0.8, kind: 'take', bone: RH }, { t: RV.dose, kind: 'reach', bone: RH }, { t: RV.out, kind: 'release', bone: RH }, { t: 2.3, kind: 'stow', bone: RH }, { t: RV.grip, kind: 'reach', bone: LH }, { t: RV.off, kind: 'release', bone: LH }],
   ReviveTake: [{ t: RV.dose, kind: 'struck', bone: 'Chest' }, { t: RV.grip, kind: 'reach', bone: LH }, { t: RV.off, kind: 'release', bone: LH }],
 };

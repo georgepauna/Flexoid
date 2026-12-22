@@ -912,7 +912,7 @@ A left-hander's file has the clips for the left hand under the usual names. A fi
 
 ### Moments in a clip
 
-A game hangs things on moments: the footstep on the footfall, the damage on the blow, the item changing hands as the hand closes on it. `CLIP_INFO[name].marks` lists them, in order and in seconds, for the 205 clips that have any:
+A game hangs things on moments: the footstep on the footfall, the damage on the blow, the item changing hands as the hand closes on it. `CLIP_INFO[name].marks` lists them, in order and in seconds, for the 206 clips that have any:
 
 ```ts
 CLIP_INFO.Walk.marks;     // [{ t: 0, kind: 'step', bone: 'LeftFoot' }, { t: 0.52, kind: 'step', bone: 'RightFoot' }]
@@ -1093,8 +1093,10 @@ give.play('ReviveGive'); take.play('ReviveTake');                      // take: 
 | Seconds | `ReviveGive` | `ReviveTake` |
 | --- | --- | --- |
 | 0.75 | `reach`, left hand: laid on them | |
+| 0.8 | `take`, right hand: the injector from its belt | |
 | 1.35 | `reach`, right hand: the injector at the chest | `struck` |
 | 1.95 | `release`, right hand | |
+| 2.3 | `stow`, right hand: the injector back there | |
 | 2.75 | `reach`, left hand: hand in hand | `reach`, left hand |
 | 4.3 | `release`, left hand: both stand | `release`, left hand |
 
